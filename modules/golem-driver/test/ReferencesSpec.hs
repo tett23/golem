@@ -1087,11 +1087,12 @@ bibliographyFormatTests =
       (ds, m) <- bibOf "bibliography = [\"nope.json\"]" []
       map (\d -> (diagCode d, diagSeverity d, diagSpan d, diagMessage d)) ds @?= [(DiagnosticCode "G03026", Error, mkSpan (FileId 0) 16 16, "参考文献のファイルがありません: nope.json")]
       m @?= Map.empty,
-    testCase "a file that is not JSON, or not an array, is G03026" $ do
+    testCase "root ADR 0547 I2, I3: a file that is not JSON is G03160, one that is not an array G03161" $ do
       (ds1, _) <- bibOf "bibliography = [\"refs.json\"]" [("refs.json", "{")]
-      map diagCode ds1 @?= [DiagnosticCode "G03026"]
+      map (\d -> (diagCode d, diagSeverity d)) ds1 @?= [(DiagnosticCode "G03160", Error)]
       assertBool (show ds1) (all (("参考文献のファイルを JSON として読めません: refs.json（" `T.isPrefixOf`) . diagMessage) ds1)
       (ds2, _) <- bibOf "bibliography = [\"refs.json\"]" [("refs.json", "{}")]
+      map (\d -> (diagCode d, diagSeverity d)) ds2 @?= [(DiagnosticCode "G03161", Error)]
       map diagMessage ds2 @?= ["参考文献のファイルは CSL-JSON の配列で書きます: refs.json"],
     unwritableTests,
     testCase "an absolute path is G03003" $ do

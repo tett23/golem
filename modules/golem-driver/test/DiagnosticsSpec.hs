@@ -286,10 +286,10 @@ noticeTests =
         let src = "a\n\n@page-break\n\n@blank-line\n\nb\n"
         n <- buildNotified (noticeProject "\n[diagnostics]\nsilence-info = [\"G07047\"]\n" src) (\o -> o {optVerbose = True})
         codesOf (nDiagnostics n) @?= [],
-      testCase "silence-notices with G07047 is G03024 (docs/adr 0104)" $ do
+      testCase "root ADR 0547 I2: silence-notices with G07047 is G03159 (docs/adr 0104)" $ do
         let src = "a\n\n@page-break\n\n@blank-line\n\nb\n"
         n <- buildNotified (noticeProject "\n[diagnostics]\nsilence-notices = [\"G07047\"]\n" src) id
-        codesOf (nDiagnostics n) @?= ["G03024"],
+        codesOf (nDiagnostics n) @?= ["G03159"],
       testCase "--verbose with --no-notices gives the infos and no notice (docs/adr 0104)" $ do
         let src = noticeSource <> "\na\n\n@page-break\n\n@blank-line\n\nb\n"
         n <- buildNotified (noticeProject "" src) (\o -> o {optVerbose = True, optNoNotices = True})

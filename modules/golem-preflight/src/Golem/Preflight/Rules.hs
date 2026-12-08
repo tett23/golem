@@ -27,7 +27,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length (Sp)
-import Golem.Project.Manifest (decodeStrictWithReasons, naturalOf)
+import Golem.Project.Manifest (decodeStrictWithReasons, failAtCode, naturalOf)
 import Golem.Project.Style.Types (Dim (..), parseDim)
 import Golem.Project.TomlSchema (Leaf (..), Node (..))
 import Golem.Syntax (Diagnostic, FileId)
@@ -187,7 +187,16 @@ newtype RulesFile = RulesFile Rules
 
 -- | @<key> の値が正しくありません: <value>（<why>）@
 bad :: l -> Text -> Text -> Text -> Matcher l a
-bad l key value why = failAt l (T.unpack (key <> " の値が正しくありません: " <> value <> "（" <> why <> "）"))
+bad l key value why = failAt l (badMessage key value why)
+
+{- | 'bad' with its own code (root ADR 0547): G09105, a count out of its
+range, and G09106, an error-below above its warning-below.
+-}
+badAt :: l -> Text -> Text -> Text -> Text -> Matcher l a
+badAt l code key value why = failAtCode l code (badMessage key value why)
+
+badMessage :: Text -> Text -> Text -> String
+badMessage key value why = T.unpack (key <> " の値が正しくありません: " <> value <> "（" <> why <> "）")
 
 instance FromValue RulesFile where
   fromValue = parseTableFromValue $ do
@@ -325,10 +334,10 @@ countOf k low = \case
   v@(Integer' l _) ->
     naturalOf v >>= \n ->
       if n < low
-        then bad l k (T.pack (show n)) (T.pack (show low) <> " 以上の整数にします")
+        then badAt l "G09105" k (T.pack (show n)) (T.pack (show low) <> " 以上の整数にします")
         else
           if n > 1000000
-            then bad l k (T.pack (show n)) "大きすぎます"
+            then badAt l "G09105" k (T.pack (show n)) "大きすぎます"
             else pure n
   v -> typeError "integer" v
 
@@ -344,6 +353,6 @@ tierOf k base v@(Table' l _) = do
   (e, w) <- parseTableFromValue ((,) <$> optKeyOf "error-below" (countOf "error-below" 0) <*> optKeyOf "warning-below" (countOf "warning-below" 0)) v
   let t = Tier (fromMaybe (tierErrorBelow base) e) (fromMaybe (tierWarningBelow base) w)
   when (tierWarningBelow t /= 0 && tierErrorBelow t > tierWarningBelow t) $
-    bad l (k <> ".error-below") (T.pack (show (tierErrorBelow t))) ("warning-below の " <> T.pack (show (tierWarningBelow t)) <> " より大きくできません")
+    badAt l "G09106" (k <> ".error-below") (T.pack (show (tierErrorBelow t))) ("warning-below の " <> T.pack (show (tierWarningBelow t)) <> " より大きくできません")
   pure t
 tierOf _ _ v = typeError "table" v

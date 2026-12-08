@@ -30,7 +30,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Manifest (codedMessage, maxNaturalInt)
+import Golem.Project.Manifest (codedMessage, maxNaturalInt, schemaCauseCode)
 import Golem.Project.Style.Checks
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
@@ -113,7 +113,8 @@ localGradientDef kvs = do
 of style.toml: a string is a string, the words true and false are
 booleans, a word of digits (with a leading -) is an integer, any other
 word is a string. Errors are (code, message): G03021 for the keys of
-kerning, tracking and baseline shift (docs/adr/0020), G03006 for the others.
+kerning, tracking and baseline shift (docs/adr/0020), the code of the
+cause of the others (root ADR 0547, 'schemaCauseCode'), G03006 otherwise.
 -}
 localStyleDef :: StyleKind -> [(Text, LocalValue)] -> Either [(Text, Text)] (Either CharStyleDef ParaStyleDef)
 localStyleDef kind kvs = case kind of
@@ -213,7 +214,7 @@ readLocal kvs = run (Table (table [(k, value k v) | (k, v) <- kvs]))
     -- a negative number at a natural key is G02103 (docs/adr ADR 0102, docs/adr/0261)
     message (MatchMessage _ path coded) =
       let (own, msg) = codedMessage coded
-       in (fromMaybe (if msg == "integer out of range for Natural" then "G02103" else codeOf path) own, schemaMessage path msg)
+       in (fromMaybe (if msg == "integer out of range for Natural" then "G02103" else schemaCauseCode (codeOf path) msg) own, schemaMessage path msg)
     codeOf = \case
       ScopeKey k : _ | k `elem` featureKeys -> "G03021"
       -- an element of features that does not read (docs/adr/0268)

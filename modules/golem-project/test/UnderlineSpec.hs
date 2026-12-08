@@ -34,17 +34,17 @@ tests =
       testCase "offset, color and strikethrough are read" $
         either (const Nothing) (\s -> charStyle s "x" >>= csStrikethrough) (parseStyle (FileId 0) "[color.swatches]\nred = { cmyk = [0, 100, 100, 0] }\n\n[character-styles.x]\nstrikethrough = { weight = \"0.5pt\", color = \"red\", offset = \"-0.05zw\" }\n")
           @?= Just (Just (DecorationSpec (Abs 32768) (Zw (-0.05)) ("solid", Nothing) Nothing Nothing (Just "red") "right")),
-      testCase "the keys of the length and the place of a rule, true-likes and an offset that does not read are G03006" $ do
+      testCase "the keys of the length and the place of a rule are G03136 (root ADR 0547), true-likes and an offset that does not read G03006" $ do
         mapM_
-          (\src -> codes src @?= ["G03006"])
-          [ "underline = { length = \"1zw\" }\n",
-            "underline = { space-before = \"1pt\" }\n",
-            "underline = { keep-in-column = true }\n",
-            "underline = { start-indent = \"1zw\" }\n",
-            "underline = \"yes\"\n",
-            "underline = 1\n",
-            "strikethrough = { weight = \"0pt\" }\n",
-            "underline = { style = \"solid\", dash = \"1pt\" }\n"
+          (\(src, code) -> codes src @?= [code])
+          [ ("underline = { length = \"1zw\" }\n", "G03136"),
+            ("underline = { space-before = \"1pt\" }\n", "G03136"),
+            ("underline = { keep-in-column = true }\n", "G03136"),
+            ("underline = { start-indent = \"1zw\" }\n", "G03136"),
+            ("underline = \"yes\"\n", "G03006"),
+            ("underline = 1\n", "G03006"),
+            ("strikethrough = { weight = \"0pt\" }\n", "G03006"),
+            ("underline = { style = \"solid\", dash = \"1pt\" }\n", "G03006")
           ]
         codes "underline = { offset = \"abc\" }\n" @?= ["G03257"],
       testCase "a color that is not a swatch is G03013" $

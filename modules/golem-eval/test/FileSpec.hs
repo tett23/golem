@@ -1349,7 +1349,7 @@ settingsTests =
         map stripped bs' @?= [(Nothing, ["a1"])],
       testCase "a value of the wrong type in @style-def is in Japanese (golem-project ADR 0007)" $ do
         let (_, ds, _) = runS sctx "@style-def character term font=1\n\nx\n"
-        [(x, diagMessage d) | d <- ds, let { DiagnosticCode x = diagCode d }] @?= [("G03006", "@style-def の値が不正です: font には文字列を書きます（整数が書かれています）")],
+        [(x, diagMessage d) | d <- ds, let { DiagnosticCode x = diagCode d }] @?= [("G03142", "@style-def の値が不正です: font には文字列を書きます（整数が書かれています）")],
       testCase "the errors of @style-def regex (docs/adr ADR 0015)" $ do
         codesS "@style-def regex nope pattern=x style=bold\n" @?= ["G03013"]
         codesS "@style-def regex body style=bold\n" @?= ["G03006"]
@@ -1390,14 +1390,16 @@ settingsTests =
         map stripped bs @?= [(Nothing, ["a"]), (Nothing, ["x", "<bold>", "9"])],
       testCase "an invalid definition is reported at its @style-def and dropped" $ do
         let at src = let (_, ds, _) = runS sctx src in [(x, spanStart (diagSpan d)) | d <- ds, let DiagnosticCode x = diagCode d]
-        at "@style-def paragraph Letter\n" @?= [("G03006", 0)]
+        at "@style-def paragraph Letter\n" @?= [("G03146", 0)]
         at "@style-def paragraph a line-breaks=x\n" @?= [("G03006", 0)]
         at "@style-def paragraph a based-on=nope\n" @?= [("G03013", 0)]
         -- the paths of style.toml are not used for a file (golem-project ADR 0008)
         let grid = either (error . show) id (parseStyle (FileId 0) "[page]\nsize = \"A5\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 40\nlines = 30\nline-pitch = \"16pt\"\nposition = { top = \"14mm\", gutter = \"14mm\" }\n")
             (_, gds, _) = runS sctx {ctxStyle = grid} "@style-def paragraph big size=30Q\n\na\n"
         [(x, spanStart (diagSpan d)) | d <- gds, let { DiagnosticCode x = diagCode d }, x == "G03011"] @?= [("G03011", 0)]
-        codesS "@style-def paragraph a based-on=nope\n\n@style a\nx\n" @?= ["G03013", "G02047"],
+        codesS "@style-def paragraph a based-on=nope\n\n@style a\nx\n" @?= ["G03013", "G02047"]
+        -- root ADR 0547 I2: a cause split off G03013 drops the definition as G03013 did
+        codesS "@style-def paragraph a based-on=a\n\n@style a\nx\n" @?= ["G03147", "G02047"],
       testCase "@manifest and @style-def elsewhere are G02049" $ do
         codesS "a\n\n@style-def paragraph letter\n" @?= ["G02049"]
         codesS "@label x\n@style-def paragraph letter\na\n" @?= ["G02049"]

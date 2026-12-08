@@ -977,10 +977,15 @@ loadFigures inp = do
             Left (P.NoSuchPage requested count) -> pure (Left (MissingPdfPage requested count))
             Left (P.ContentTooLarge _) -> pure (Left ContentTooLarge)
             Left (P.StreamNumberTooLarge k) -> pure (Left (StreamNumberTooLarge k))
-            Left e -> pure (Left (Unplaced (P.importErrorText e)))
+            Left e
+              | unsupportedPdf e -> pure (Left (UnsupportedPdf (P.importErrorText e)))
+              | otherwise -> pure (Left (Unplaced (P.importErrorText e)))
             Right ip -> recolorPdf (P.VectorFigure ip) ip
         | ".svg" `T.isSuffixOf` T.toLower s -> case S.readSvg bytes of
             Left (S.SvgMalformed why) -> pure (Left (unreadable why))
+            Left (S.SvgBadSize why) -> pure $ Left $ case figureColor (piStyle inp) of
+              Nothing -> UnsizedSvg why
+              Just _ -> ColorConversion why
             Left (S.SvgUnsupported us) -> pure $ Left $ case figureColor (piStyle inp) of
               Nothing -> UnsupportedSvg us
               Just _ -> ColorConversion "SVG の色の変換で扱えない要素または属性があります"
@@ -996,6 +1001,16 @@ loadFigures inp = do
                 pure $ case analysis of
                   Left why -> Left (ColorConversion why)
                   Right result -> Right (P.RasterFigure (fromMaybe image (raImage result)))
+
+    -- the features of a PDF Golem does not import (G08123, root ADR 0547)
+    unsupportedPdf = \case
+      P.UnsupportedFilter _ -> True
+      P.FontNotEmbedded _ -> True
+      P.SpotColor -> True
+      P.RgbInlineImage -> True
+      P.OptionalContent -> True
+      P.UnsupportedUserUnit -> True
+      _ -> False
 
     unreadable why = case figureColor (piStyle inp) of
       Nothing -> Unplaced why
@@ -1171,6 +1186,8 @@ figureDiagnostics inp loaded =
     Just (Left why) <- [Map.lookup key loaded],
     d <- case why of
       Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
+      UnsupportedPdf reason -> [diagnostic "G08123" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
+      UnsizedSvg reason -> [diagnostic "G08137" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
       ColorConversion reason -> [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> source <> "（" <> reason <> "）")]
       EncryptedPdf -> [diagnostic "G08105" Error sp ("暗号化された PDF の図版は使えません: " <> source)]
       MissingPdfPage requested count -> [diagnostic "G08106" Error sp ("図版の PDF に " <> T.pack (show requested) <> " ページ目がありません（全 " <> T.pack (show count) <> " ページ）: " <> source)]

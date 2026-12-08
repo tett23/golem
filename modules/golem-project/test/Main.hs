@@ -63,6 +63,7 @@ import SharedValuesSpec qualified
 import SignedDimSpaceSpec qualified
 import SinglePageSpec qualified
 import StyleCauseCodesSpec qualified
+import DiagnosticSplitSpec qualified
 import StylePositionSpec qualified
 import StyleSchemaSpec qualified
 import System.Directory (createDirectoryIfMissing, createFileLink)
@@ -129,7 +130,7 @@ languageTests =
         forM_ ["", "x", "ja_JP", "ja-"] $ \tag ->
           codes (parse tag "") @?= ["G03119"],
       testCase "L1: schema errors precede language validation" $
-        codes (parse "ja_JP" "bogus = 1\n") @?= ["G03001"],
+        codes (parse "ja_JP" "bogus = 1\n") @?= ["G03136"],
       testCase "L3: preserve the spelling of every accepted tag" $
         forM_ ["ja", "ja-JP", "JA-jp", "i-klingon", "en-US", "JP", "US", "DE", "de", "jbo", "sl-rozaj", "ja-x-my-dialect", "x-local"] $ \tag ->
           fmap (mdLanguage . manifestMetadata) (parse tag "") @?= Right tag
@@ -178,15 +179,15 @@ sourceTests =
             Right p -> do
               separators p @?= [("a.gm", BlankLineSeparated)]
               manifestParagraphSeparatorWritten (projectManifest p) @?= False,
-      testCase "an invalid value and an unknown key are G03001" $ do
+      testCase "an invalid value is G03001 and an unknown key G03136 (root ADR 0547)" $ do
         withProject [("manifest.toml", manifestWith ["\"a.gm\""] "[source]\nparagraph-separator = \"lines\"\n"), ("a.gm", "")] $ \root ->
           loadProject root >>= (@?= ["G03001"]) . codes
         withProject [("manifest.toml", manifestWith ["\"a.gm\""] "[source]\nparagraph-separators = \"line\"\n"), ("a.gm", "")] $ \root ->
-          loadProject root >>= (@?= ["G03001"]) . codes
+          loadProject root >>= (@?= ["G03136"]) . codes
         withProject [("manifest.toml", manifest ["{ file = \"a.gm\", paragraph-separator = \"lines\" }"]), ("a.gm", "")] $ \root ->
           loadProject root >>= (@?= ["G03001"]) . codes
         withProject [("manifest.toml", manifest ["{ file = \"a.gm\", unknown = \"x\" }"]), ("a.gm", "")] $ \root ->
-          loadProject root >>= (@?= ["G03001"]) . codes,
+          loadProject root >>= (@?= ["G03136"]) . codes,
       testCase "a chapter entry overrides [source]; imported files take [source]"
         $ withProject
           [ ("manifest.toml", manifestWith ["\"a.gm\"", "{ file = \"b.gm\", paragraph-separator = \"blank-line\" }"] "[source]\nparagraph-separator = \"line\"\n"),
@@ -201,9 +202,9 @@ sourceTests =
             Right p -> do
               separators p @?= [("a.gm", LineSeparated), ("b.gm", BlankLineSeparated), ("c.gm", LineSeparated)]
               map (\(_, m, es) -> (m, length es)) (chapterFiles (manifestChapters (projectManifest p))) @?= [(Nothing, 0), (Nothing, 1)],
-      testCase "the same file twice with different settings is G03001" $ do
+      testCase "root ADR 0547 I2: the same file twice with different settings is G03139" $ do
         withProject [("manifest.toml", manifest ["\"a.gm\"", "{ file = \"a.gm\", paragraph-separator = \"blank-line\" }"]), ("a.gm", "")] $ \root ->
-          loadProject root >>= (@?= ["G03001"]) . codes
+          loadProject root >>= (@?= ["G03139"]) . codes
         withProject [("manifest.toml", manifest ["\"a.gm\"", "{ file = \"a.gm\", paragraph-separator = \"line\" }"]), ("a.gm", "")] $ \root ->
           loadProject root >>= (@?= []) . codes
     ]
@@ -226,28 +227,28 @@ silenceTests =
       testCase "without [diagnostics] and with an empty array nothing is silenced" $ do
         fmap manifestSilencedNotices (parse "") @?= Right Set.empty
         fmap manifestSilencedNotices (parse "[diagnostics]\nsilence-notices = []\n") @?= Right Set.empty,
-      testCase "a code that is no notice, or no code, is G03024 at the element" $
+      testCase "root ADR 0547 I2: a code that is no notice is G03024, and no code G03158, at the element" $
         mapM_
-          ( \c -> do
+          ( \(c, code) -> do
               let extra = "[diagnostics]\nsilence-notices = [\"G02062\", \"" <> c <> "\"]\n"
                   src = manifestWith ["\"a.gm\""] extra
                   at = BS.length (TE.encodeUtf8 (fst (T.breakOn ("\"" <> c <> "\"") src)))
               case parseManifest (FileId 0) src of
-                Left [d] -> (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03024", at)
+                Left [d] -> (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode code, at)
                 other -> assertFailure (T.unpack c <> ": " <> show (codes other))
           )
-          ["G01001", "G02005", "G02048", "G99999", "G0262", "all", "g02062"],
-      testCase "a code of four digits is G03024 with the form of a code (docs/adr 0061)" $
+          [("G01001", "G03024"), ("G02005", "G03024"), ("G02048", "G03024"), ("G99999", "G03024"), ("G0262", "G03158"), ("all", "G03158"), ("g02062", "G03158")],
+      testCase "root ADR 0547 I2: a code of four digits is G03158 with the form of a code (docs/adr 0061)" $
         case parse "[diagnostics]\nsilence-notices = [\"G0262\"]\n" of
           Left [d] -> do
-            diagCode d @?= DiagnosticCode "G03024"
+            diagCode d @?= DiagnosticCode "G03158"
             assertBool (T.unpack (diagMessage d)) ("診断のコードは大文字の G か E の後に 5 桁の数字を続けて書きます: G0262" `T.isInfixOf` diagMessage d)
           other -> assertFailure (show (codes other)),
-      testCase "E and four digits, or a lower-case code, is G03024 naming G and E in upper case (docs/adr/0176)" $
+      testCase "root ADR 0547 I2: E and four digits, or a lower-case code, is G03158 naming G and E in upper case (docs/adr/0176)" $
         mapM_
           ( \(key, c) -> case parse ("[diagnostics]\n" <> key <> " = [\"" <> c <> "\"]\n") of
               Left [d] -> do
-                diagCode d @?= DiagnosticCode "G03024"
+                diagCode d @?= DiagnosticCode "G03158"
                 assertBool (T.unpack (diagMessage d)) (("診断のコードは大文字の G か E の後に 5 桁の数字を続けて書きます: " <> c) `T.isInfixOf` diagMessage d)
               other -> assertFailure (T.unpack c <> ": " <> show (codes other))
           )
@@ -255,14 +256,14 @@ silenceTests =
       testCase "E02109 in silence-notices and E05108 in silence-info are no errors (docs/adr/0176)" $ do
         fmap manifestSilencedNotices (parse "[diagnostics]\nsilence-notices = [\"E02109\"]\n") @?= Right (Set.fromList [DiagnosticCode "E02109"])
         fmap manifestSilencedInfo (parse "[diagnostics]\nsilence-info = [\"E05108\"]\n") @?= Right (Set.fromList [DiagnosticCode "E05108"]),
-      testCase "a string instead of an array is G03001" $
-        codes (parse "[diagnostics]\nsilence-notices = \"all\"\n") @?= ["G03001"],
-      testCase "an unknown key of [diagnostics] is G03001" $
-        codes (parse "[diagnostics]\nsilence-warnings = [\"G02005\"]\n") @?= ["G03001"],
-      testCase "the code of an info in silence-notices is G03024 naming silence-info (docs/adr 0104)" $
+      testCase "root ADR 0547 I2: a string instead of an array is G03137" $
+        codes (parse "[diagnostics]\nsilence-notices = \"all\"\n") @?= ["G03137"],
+      testCase "root ADR 0547 I2: an unknown key of [diagnostics] is G03136" $
+        codes (parse "[diagnostics]\nsilence-warnings = [\"G02005\"]\n") @?= ["G03136"],
+      testCase "the code of an info in silence-notices is G03159 naming silence-info (docs/adr 0104, root ADR 0547)" $
         case parse "[diagnostics]\nsilence-notices = [\"G07047\"]\n" of
           Left [d] -> do
-            (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03024", elementAt "[diagnostics]\nsilence-notices = [\"G07047\"]\n" "\"G07047\"")
+            (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03159", elementAt "[diagnostics]\nsilence-notices = [\"G07047\"]\n" "\"G07047\"")
             assertBool (T.unpack (diagMessage d)) ("抑制できるのはお知らせのコードだけです: G07047（情報のコードは silence-info に書きます）" `T.isInfixOf` diagMessage d)
           other -> assertFailure (show (codes other))
     ]
@@ -281,8 +282,8 @@ pluginDataTests =
           @?= Right (Just (Map.fromList [("dict", "d.bin"), ("table", "data/words.tsv")])),
       testCase "without data a plugin has none" $
         fmap (fmap pdData . Map.lookup "lk" . manifestPlugins) (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\n") @?= Right (Just Map.empty),
-      testCase "a path that is not a string is G03001" $
-        codes (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\ndata = { table = 1 }\n") @?= ["G03001"]
+      testCase "root ADR 0547 I2: a path that is not a string is G03137" $
+        codes (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\ndata = { table = 1 }\n") @?= ["G03137"]
     ]
   where
     parse extra = parseManifest (FileId 0) (manifestWith ["\"a.gm\""] extra)
@@ -315,10 +316,10 @@ pageNumberingTests =
           Left [d] -> (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03122", BS.length (TE.encodeUtf8 (fst (T.breakOn "0 }" src))))
           other -> assertFailure (show (codes other))
         codes (parseManifest (FileId 0) (manifest ["{ file = \"a.gm\", page-numbering = { start = -1 } }"])) @?= ["G02103"],
-      testCase "a start that is no integer, an unknown key, a style that is no string and a value that is no table are G03001" $
+      testCase "root ADR 0547 I2: a start that is no integer, a style that is no string and a value that is no table are G03137, an unknown key G03136" $
         mapM_
-          (\v -> (v, codes (parseManifest (FileId 0) (manifest ["{ file = \"a.gm\", page-numbering = " <> v <> " }"]))) @?= (v, ["G03001"]))
-          ["{ start = \"1\" }", "{ start = 1.5 }", "{ prefix = \"A-\" }", "{ style = 1 }", "\"lower-roman\""],
+          (\(v, c) -> (v, codes (parseManifest (FileId 0) (manifest ["{ file = \"a.gm\", page-numbering = " <> v <> " }"]))) @?= (v, [c]))
+          [("{ start = \"1\" }", "G03137"), ("{ start = 1.5 }", "G03137"), ("{ prefix = \"A-\" }", "G03136"), ("{ style = 1 }", "G03137"), ("\"lower-roman\"", "G03137")],
       testCase "the same file twice with different page-numbering is G03123 at the second, the first related" $ do
         let src = manifest ["{ file = \"a.gm\", page-numbering = { style = \"lower-roman\" } }", "{ file = \"a.gm\", page-numbering = { start = 1 } }"]
             at t = BS.length (TE.encodeUtf8 (fst (T.breakOn t src)))
@@ -344,12 +345,12 @@ keepOptionTests =
       fmap keys (paraStyle s (Just "b")) @?= Just (Just 3, Just True, Just 1, Just 1, Just StartRecto)
       fmap keys (paraStyle s Nothing) @?= Just (Just 0, Just False, Just 2, Just 2, Just StartAnywhere)
       [fmap psPageBreak (paraStyle s' (Just "c")) | v <- paraStartValues, Right s' <- [parseStyle (FileId 0) ("[paragraph-styles.c]\npage-break = \"" <> v <> "\"\n")]] @?= map (Just . Just) [minBound .. maxBound],
-    testCase "values out of their ranges are G03006, a negative number G02103" $ do
+    testCase "values out of their ranges are G03006, a value of a wrong type G03142, a negative number G02103 (root ADR 0547)" $ do
       mapM_
         (\(kv, c) -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.a]\n" <> kv <> "\n"))) @?= (kv, [c]))
         [ ("keep-with-next = 6", "G03006"),
           ("keep-with-next = -1", "G02103"),
-          ("keep-all-lines = \"yes\"", "G03006"),
+          ("keep-all-lines = \"yes\"", "G03142"),
           ("keep-first-lines = 0", "G03006"),
           ("keep-last-lines = -2", "G02103"),
           ("page-break = \"frame\"", "G03006")
@@ -376,13 +377,13 @@ lineAdjustmentTests =
       fmap keys (paraStyle s (Just "b")) @?= Just (Just Balanced, Just 0)
       fmap keys (paraStyle s Nothing) @?= Just (Just PullInFirst, Nothing)
       [fmap psLineAdjustment (paraStyle s' (Just "c")) | v <- lineAdjustmentValues, Right s' <- [parseStyle (FileId 0) ("[paragraph-styles.c]\nline-adjustment = \"" <> v <> "\"\n")]] @?= map (Just . Just) [minBound .. maxBound],
-    testCase "R8: a wrong value of each key is one G03006, a right one none" $ do
+    testCase "R8: a wrong value of each key is one G03006, of a wrong type G03142 (root ADR 0547), a right one none" $ do
       mapM_
         (\(kv, c) -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.a]\n" <> kv <> "\n"))) @?= (kv, c))
         [ ("line-adjustment = \"fast\"", ["G03006"]),
           ("stretch-limit = -1", ["G03006"]),
-          ("stretch-limit = 2.5", ["G03006"]),
-          ("stretch-limit = \"1000\"", ["G03006"]),
+          ("stretch-limit = 2.5", ["G03142"]),
+          ("stretch-limit = \"1000\"", ["G03142"]),
           ("line-adjustment = \"pull-in-first\"", []),
           ("line-adjustment = \"balanced\"", []),
           ("stretch-limit = 0", []),
@@ -397,7 +398,7 @@ lineAdjustmentTests =
         @?= Right (Just (Just Balanced, Just 2500))
       either (map fst) (const []) (localStyleDef ParagraphKind [("line-adjustment", LocalWord "fast")]) @?= ["G03006"]
       either (map fst) (const []) (localStyleDef ParagraphKind [("stretch-limit", LocalWord "-1")]) @?= ["G03006"]
-      either (map fst) (const []) (localStyleDef ParagraphKind [("stretch-limit", LocalWord "2.5")]) @?= ["G03006"]
+      either (map fst) (const []) (localStyleDef ParagraphKind [("stretch-limit", LocalWord "2.5")]) @?= ["G03142"]
   ]
 
 -- | The order of the places of line adjustment of paragraph styles (docs/adr/0278).
@@ -452,12 +453,12 @@ pdfConformanceTests =
         fmap (conformance . manifestTargets) (parse "pdfa = \"2a\"\npdfua = \"1\"\n") @?= Right (Just PdfA2a, Just PdfUa1)
         fmap (conformance . manifestTargets) (parse "pdfua = \"1\"\n") @?= Right (Nothing, Just PdfUa1)
         fmap (conformance . manifestTargets) (parse "") @?= Right (Nothing, Nothing),
-      testCase "other values and values that are not strings are G03001" $
+      testCase "root ADR 0547 I2: other values of pdfa and values that are not strings are G03137, other values of pdfua G03001" $
         mapM_
-          (\v -> (v, codes (parse v)) @?= (v, ["G03001"]))
-          ["pdfa = \"2u\"\n", "pdfa = \"2b\"\n", "pdfa = \"4\"\n", "pdfa = true\n", "pdfua = \"2\"\n", "pdfua = 1\n"],
-      testCase "pdfa is not a key of [targets.epub]" $
-        codes (parseManifest (FileId 0) (manifestWith ["\"a.gm\""] "[targets.epub]\npdfa = \"2a\"\n")) @?= ["G03001"],
+          (\(v, c) -> (v, codes (parse v)) @?= (v, [c]))
+          [("pdfa = \"2u\"\n", "G03137"), ("pdfa = \"2b\"\n", "G03137"), ("pdfa = \"4\"\n", "G03137"), ("pdfa = true\n", "G03137"), ("pdfua = \"2\"\n", "G03001"), ("pdfua = 1\n", "G03137")],
+      testCase "root ADR 0547 I2: pdfa is not a key of [targets.epub], G03136" $
+        codes (parseManifest (FileId 0) (manifestWith ["\"a.gm\""] "[targets.epub]\npdfa = \"2a\"\n")) @?= ["G03136"],
       testCase "the span of a value of the manifest is at the value" $ do
         let src = manifestWith ["\"a.gm\""] "[targets.pdf]\npdfa = \"2a\"\n"
             at t = BS.length (TE.encodeUtf8 (fst (T.breakOn t src)))
@@ -478,10 +479,10 @@ pdfScreenTableTests =
         fmap (tgPdfScreen . manifestTargets) (alone "") @?= Right (Just Nothing),
       testCase "root ADR 0431 I8: pdfua = \"1\" is read" $
         fmap (tgPdfScreen . manifestTargets) (alone "pdfua = \"1\"\n") @?= Right (Just (Just PdfUa1)),
-      testCase "root ADR 0431 I8: a key other than pdfua, and a pdfua other than \"1\", are G03001" $
+      testCase "root ADR 0431 I8, root ADR 0547 I2: a key other than pdfua is G03136, a pdfua other than \"1\" G03001, one that is no string G03137" $
         mapM_
-          (\v -> (v, codes (alone v)) @?= (v, ["G03001"]))
-          ["pdfa = \"2a\"\n", "pdfua = \"2\"\n", "pdfua = 1\n", "isbn = \"978-4-00-000000-0\"\n", "intent = \"x.icc\"\n"],
+          (\(v, c) -> (v, codes (alone v)) @?= (v, [c]))
+          [("pdfa = \"2a\"\n", "G03136"), ("pdfua = \"2\"\n", "G03001"), ("pdfua = 1\n", "G03137"), ("isbn = \"978-4-00-000000-0\"\n", "G03136"), ("intent = \"x.icc\"\n", "G03136")],
       testCase "root ADR 0431 I8: without [targets.pdf-screen] the PDF for the screen is not configured" $
         fmap (tgPdfScreen . manifestTargets) (parseManifest (FileId 0) (manifest ["\"a.gm\""])) @?= Right Nothing,
       testCase "root ADR 0431 I8: pdfua of [targets.pdf-screen] is completed with \"1\"" $
@@ -499,7 +500,7 @@ markdownTableTests =
         fmap (tgMarkdown . manifestTargets) (alone "") @?= Right True
         fmap (tgMarkdown . manifestTargets) (parseManifest (FileId 0) (manifest ["\"a.gm\""])) @?= Right False,
       testCase "root ADR 0606: [targets.markdown] has no keys" $
-        codes (alone "variants = [\"horizontal\"]\n") @?= ["G03001"]
+        codes (alone "variants = [\"horizontal\"]\n") @?= ["G03136"]
     ]
   where
     alone extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.markdown]\n" <> extra) (manifest ["\"a.gm\""]))
@@ -538,34 +539,34 @@ silenceInfoTests =
         let p = parse "[diagnostics]\nsilence-notices = [\"G02062\"]\nsilence-info = [\"G07047\"]\n"
         fmap manifestSilencedNotices p @?= Right (Set.fromList [DiagnosticCode "G02062"])
         fmap manifestSilencedInfo p @?= Right (Set.fromList [DiagnosticCode "G07047"]),
-      testCase "the code of a notice is G03024 naming silence-notices" $
+      testCase "the code of a notice is G03159 naming silence-notices (root ADR 0547)" $
         case parse "[diagnostics]\nsilence-info = [\"G02062\"]\n" of
           Left [d] -> do
-            (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03024", elementAt "[diagnostics]\nsilence-info = [\"G02062\"]\n" "\"G02062\"")
+            (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03159", elementAt "[diagnostics]\nsilence-info = [\"G02062\"]\n" "\"G02062\"")
             assertBool (T.unpack (diagMessage d)) ("silence-info に書けるのは情報のコードだけです: G02062（お知らせのコードは silence-notices に書きます）" `T.isInfixOf` diagMessage d)
           other -> assertFailure (show (codes other)),
-      testCase "an error, no code or no string is G03024 at the element" $
+      testCase "root ADR 0547 I2: an error is G03024, no code or no string G03158, at the element" $
         mapM_
-          ( \(c, lit) -> do
+          ( \(c, lit, code) -> do
               let extra = "[diagnostics]\nsilence-info = [\"G07047\", " <> lit <> "]\n"
               case parse extra of
-                Left [d] -> (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode "G03024", elementAt extra lit)
+                Left [d] -> (diagCode d, spanStart (diagSpan d)) @?= (DiagnosticCode code, elementAt extra lit)
                 other -> assertFailure (T.unpack c <> ": " <> show (codes other))
           )
-          [("G01001", "\"G01001\""), ("G0747", "\"G0747\""), ("1", "1"), ("G99999", "\"G99999\"")],
+          [("G01001", "\"G01001\"", "G03024"), ("G0747", "\"G0747\"", "G03158"), ("1", "1", "G03158"), ("G99999", "\"G99999\"", "G03024")],
       testCase "an error is not named with the other list" $
         case parse "[diagnostics]\nsilence-info = [\"G01001\"]\n" of
           Left [d] -> do
             assertBool (T.unpack (diagMessage d)) ("silence-info に書けるのは情報のコードだけです: G01001" `T.isInfixOf` diagMessage d)
             assertBool (T.unpack (diagMessage d)) (not ("silence-notices" `T.isInfixOf` diagMessage d))
           other -> assertFailure (show (codes other)),
-      testCase "two wrong elements are both reported" $
+      testCase "two wrong elements are both reported, G03024 and G03159 (root ADR 0547 I2)" $
         either (map (\d -> (diagCode d, spanStart (diagSpan d)))) (const []) (parse "[diagnostics]\nsilence-info = [\"G01001\", \"G02062\"]\n")
           @?= [ (DiagnosticCode "G03024", elementAt "[diagnostics]\nsilence-info = [\"G01001\", \"G02062\"]\n" "\"G01001\""),
-                (DiagnosticCode "G03024", elementAt "[diagnostics]\nsilence-info = [\"G01001\", \"G02062\"]\n" "\"G02062\"")
+                (DiagnosticCode "G03159", elementAt "[diagnostics]\nsilence-info = [\"G01001\", \"G02062\"]\n" "\"G02062\"")
               ],
-      testCase "a string instead of an array is G03001" $
-        codes (parse "[diagnostics]\nsilence-info = \"G07047\"\n") @?= ["G03001"]
+      testCase "root ADR 0547 I2: a string instead of an array is G03137" $
+        codes (parse "[diagnostics]\nsilence-info = \"G07047\"\n") @?= ["G03137"]
     ]
   where
     parse extra = parseManifest (FileId 0) (manifestWith ["\"a.gm\""] extra)
@@ -596,11 +597,11 @@ runningHeadTests =
         codes (runningHead "content = \"heading.9.short\"") @?= ["G03014"]
         codes (runningHead "content = [\"{heading.6.short}\"]") @?= []
         codes (runningHead "content = [\"{heading.7.short}\"]") @?= ["G03014"],
-      testCase "content with even or odd, one of even and odd, or none is G03014" $ do
-        codes (runningHead "content = \"title\", odd = \"title\"") @?= ["G03014"]
-        codes (runningHead "even = \"title\"") @?= ["G03014"]
-        codes (runningHead "odd = \"title\"") @?= ["G03014"]
-        codes (runningHead "") @?= ["G03014"],
+      testCase "root ADR 0547 I2: content with even or odd, one of even and odd, or none is G03149" $ do
+        codes (runningHead "content = \"title\", odd = \"title\"") @?= ["G03149"]
+        codes (runningHead "even = \"title\"") @?= ["G03149"]
+        codes (runningHead "odd = \"title\"") @?= ["G03149"]
+        codes (runningHead "") @?= ["G03149"],
       testCase "the message names the value and the vocabulary" $ do
         let ms = messages (runningHead "content = \"chapter\"")
         assertBool (show ms) (any ("heading.<階層>.short" `T.isInfixOf`) ms && any ("chapter" `T.isInfixOf`) ms),
@@ -697,19 +698,19 @@ tomlMessageTests =
         let src = "[page]\nsize = \"A6\"\nbindng = \"left\"\n"
         case parseStyle (FileId 0) src of
           Left [d] -> do
-            diagCode d @?= DiagnosticCode "G03006"
+            diagCode d @?= DiagnosticCode "G03136"
             diagMessage d @?= "知らないキーです: page.bindng"
             lineOf src d @?= 3
           r -> assertFailure (show r),
       testCase "a missing table of manifest.toml" $
         withProject [("manifest.toml", "chapters = [\"a.gm\"]\n\n[targets.html]\n"), ("a.gm", "")] $ \root -> do
           r <- loadProject root
-          codes r @?= ["G03001"]
+          codes r @?= ["G03135"]
           msgs r @?= ["必須のキーがありません: metadata"],
       testCase "a missing key of [metadata]" $
         withProject [("manifest.toml", T.replace "title = \"テスト\"\n" "" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
           r <- loadProject root
-          codes r @?= ["G03001"]
+          codes r @?= ["G03135"]
           msgs r @?= ["必須のキーがありません: metadata.title"],
       -- the ADR's example is bleed = 3, but a dimension says 長さは文字列で書きます
       -- by Golem's own fail (ADR 0006); binding is read by toml-parser's FromValue
@@ -805,10 +806,10 @@ diagnosticCodeTests =
           codes r @?= ["G03005"]
           msgs r @?= ["import が循環しています: a.gm → b.gm → c.gm → a.gm"]
           either (map (length . diagRelated)) (const []) r @?= [3],
-      testCase "an empty [targets] is G03001" $
+      testCase "root ADR 0547 I2: an empty [targets] is G03138" $
         withProject [("manifest.toml", T.replace "[targets.html]" "[targets]" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
           r <- loadProject root
-          codes r @?= ["G03001"]
+          codes r @?= ["G03138"]
           msgs r @?= ["出力ターゲットが一つもありません"],
       testCase "a TOML syntax error in manifest.toml is G03001" $
         withProject [("manifest.toml", "chapters = [\n"), ("a.gm", "")] $ \root -> do
@@ -818,7 +819,7 @@ diagnosticCodeTests =
       testCase "an empty path is not shown" $
         withProject [("manifest.toml", "chapters = [\"a.gm\"]\n\n[targets.html]\n"), ("a.gm", "")] $ \root -> do
           r <- loadProject root
-          codes r @?= ["G03001"]
+          codes r @?= ["G03135"]
           assertBool (show (msgs r)) (any ("必須のキーがありません: metadata" `T.isSuffixOf`) (msgs r))
           assertBool (show (msgs r)) (not (any ("()" `T.isInfixOf`) (msgs r))),
       testCase "a chapter that is not a path, table or array" $
@@ -1050,7 +1051,7 @@ tests =
             Left ds -> assertFailure (show ds)
             Right p -> length (fileTableEntries (projectFiles p)) @?= 4,
       testCase "unknown manifest keys and missing id are errors" $ do
-        withProject [("manifest.toml", manifest ["\"a.gm\""] <> "\n[extra]\nx = 1\n"), ("a.gm", "")] $ \root -> loadProject root >>= (@?= ["G03001"]) . codes
+        withProject [("manifest.toml", manifest ["\"a.gm\""] <> "\n[extra]\nx = 1\n"), ("a.gm", "")] $ \root -> loadProject root >>= (@?= ["G03136"]) . codes
         withProject [("manifest.toml", T.replace "id = " "idd = " (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> loadProject root >>= (@?= True) . (not . null) . codes,
       languageTests,
       sourceTests,
@@ -1098,6 +1099,7 @@ tests =
       SinglePageSpec.tests,
       StylePositionSpec.tests,
       StyleCauseCodesSpec.tests,
+      DiagnosticSplitSpec.tests,
       StyleSchemaSpec.tests,
       HyphenationExceptionsSpec.tests,
       NaturalKeySpec.tests,
@@ -1161,7 +1163,7 @@ tests =
           Left ds -> assertFailure (show ds)
           Right s -> (paraStyle s (Just "quote") >>= psIndent) @?= Just (Zw 1)
         codes (parseStyle (FileId 0) "[values.length]\na = \"1zw\"\n[values.aki]\na = \"二分\"\n") @?= ["G03254"]
-        codes (parseStyle (FileId 0) "[values.length]\na = \"b\"\nb = \"a\"\n") @?= ["G03256"],
+        codes (parseStyle (FileId 0) "[values.length]\na = \"b\"\nb = \"a\"\n") @?= ["G03162"],
       testCase "ADR 0346 I1: count expressions and @style-def share declarations" $ do
         let src = "[values.count]\nmore = \"rows + 1\"\nrows = 2\n[paragraph-styles.quote]\nkeep-with-next = \"more\"\n"
         case parseStyle (FileId 0) src of
@@ -1190,7 +1192,7 @@ tests =
         located nested @?= [(DiagnosticCode "G03257", at nested "\"missing\"")],
       testCase "root ADR 0424 I2: uses, cycles and wrong declared values keep their codes" $ do
         codes (parseStyle (FileId 0) "[values.length]\na = \"3mm\"\n[paragraph-styles.quote]\nindent = \"x\"\n") @?= ["G03257"]
-        codes (parseStyle (FileId 0) "[values.length]\na = \"b\"\nb = \"a\"\n") @?= ["G03256"]
+        codes (parseStyle (FileId 0) "[values.length]\na = \"b\"\nb = \"a\"\n") @?= ["G03162"]
         codes (parseStyle (FileId 0) "[values.length]\na = \"b\"\nb = \"3mx\"\n") @?= ["G03256"],
       testCase "ADR 0346 I3: invalid names and typed references have located errors" $ do
         codes (parseStyle (FileId 0) "[values.length]\nBad = \"1zw\"\n") @?= ["G03255"]
@@ -1237,11 +1239,11 @@ tests =
         -- the millimetres of the table are the inches exactly: one rounding to sp
         fmap (bimap (L.toSp L.Mm) (L.toSp L.Mm)) (pageSize "mass-market") @?= Just (L.toSp L.In (17 / 4), L.toSp L.In (55 / 8)),
       testCase "style.toml errors" $ do
-        codes (parseStyle (FileId 0) "[page]\nsize = \"B6\"\nunknown = 1\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[emphasis]\nstrong = \"underline\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[color.swatches]\na = { cmyk = [0, 0, 0, 101] }\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[page]\nsize = \"B6\"\nunknown = 1\n") @?= ["G03136"]
+        codes (parseStyle (FileId 0) "[emphasis]\nstrong = \"underline\"\n") @?= ["G03145"]
+        codes (parseStyle (FileId 0) "[color.swatches]\na = { cmyk = [0, 0, 0, 101] }\n") @?= ["G03143"]
         codes (parseStyle (FileId 0) "[figures]\nnumber = \"{x}\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[frames]\nx = 1\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[frames]\nx = 1\n") @?= ["G03142"],
       testCase "ADR 0373: block-align is set per heading level, defaults to center, and rejects other values" $ do
         let src = "[headings.1]\nblock-align = \"start\"\n[headings.2]\nlines = 3\n[headings.3]\nblock-align = \"end\"\n"
         fmap (map hsBlockAlign . Map.elems . stHeadings) (parseStyle (FileId 0) src) @?= Right [HeadingStart, HeadingCenter, HeadingEnd]
@@ -1251,15 +1253,15 @@ tests =
         linesOf "[headings.2]\nlines = 3\n" @?= Just (Just (Just 3))
         linesOf "[headings.2]\nnumber = \"{n}\"\n" @?= Just (Just Nothing)
         mapM_
-          (\v -> codes (parseStyle (FileId 0) ("[headings.2]\nlines = " <> v <> "\n")) @?= ["G03006"])
-          ["0", "1.5"]
+          (\(v, c) -> codes (parseStyle (FileId 0) ("[headings.2]\nlines = " <> v <> "\n")) @?= [c])
+          [("0", "G03006"), ("1.5", "G03142")]
         linesOf "[headings.2]\nlines = \"3\"\n" @?= Just (Just (Just 3))
         -- a negative number is G02103 (docs/adr ADR 0102)
         codes (parseStyle (FileId 0) "[headings.2]\nlines = -1\n") @?= ["G02103"],
       testCase "the placement of notes (golem-driver ADR 0026)" $ do
         fmap stNotesPlacement (parseStyle (FileId 0) "") @?= Right PlaceFoot
         fmap stNotesPlacement (parseStyle (FileId 0) "[notes]\nplacement = \"chapter-end\"\n") @?= Right PlaceChapterEnd
-        codes (parseStyle (FileId 0) "[notes]\nchapter-end-title = \"注\"\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[notes]\nchapter-end-title = \"注\"\n") @?= ["G03136"],
       testCase "ADR 0344 I1: note mark size is set by its character style" $
         case parseStyle (FileId 0) "[character-styles.note-mark]\nsize = \"0.65zw\"\n" of
           Left ds -> assertFailure (show ds)
@@ -1282,7 +1284,7 @@ tests =
         assertBool "without side" (isJust (sidenotesOf sn))
         codes (parseStyle (FileId 0) (sn <> "side = \"inside\"\n")) @?= ["G03006"]
         msgs (parseStyle (FileId 0) (sn <> "side = \"inside\"\n")) @?= ["side に使えない値です: inside（outside, left, right のどれか） (sidenotes.side)"]
-        codes (parseStyle (FileId 0) (sn <> "side = 1\n")) @?= ["G03006"],
+        codes (parseStyle (FileId 0) (sn <> "side = 1\n")) @?= ["G03142"],
       testCase "ADR 0345 I1: unitless zero in sidenote dimensions equals 0pt" $ do
         let sidenotesOf t = either (const Nothing) stSidenotes (parseStyle (FileId 0) t)
             unitless = sidenotesOf "[sidenotes]\nwidth = 0\ngap = 0\n"
@@ -1291,7 +1293,7 @@ tests =
         unitless @?= withUnit,
       testCase "the sidenote font and size are the paragraph style sidenote (golem-driver ADR 0011)" $ do
         let retired = either (map (\d -> let DiagnosticCode c = diagCode d in c <> " " <> diagMessage d)) (const [])
-            hasIt ms = assertBool (show ms) (not (null ms) && all (\m -> "G03006" `T.isPrefixOf` m) ms && any ("[paragraph-styles.sidenote]" `T.isInfixOf`) ms)
+            hasIt ms = assertBool (show ms) (not (null ms) && all (\m -> "G03145" `T.isPrefixOf` m) ms && any ("[paragraph-styles.sidenote]" `T.isInfixOf`) ms)
         hasIt (retired (parseStyle (FileId 0) "[sidenotes]\nwidth = \"6zw\"\ngap = \"1zw\"\nsize = \"8pt\"\n"))
         hasIt (retired (parseStyle (FileId 0) "[sidenotes]\nwidth = \"6zw\"\ngap = \"1zw\"\nfont = \"note\"\n"))
         case parseStyle (FileId 0) "[fonts.note]\nlatin = \"n.otf\"\n\n[paragraph-styles.sidenote]\nfont = \"note\"\nsize = \"8pt\"\n" of
@@ -1306,8 +1308,8 @@ tests =
           Right s -> do
             (paraStyle s (Just "caption") >>= psFont) @?= Just "caption"
             (paraStyle s (Just "caption") >>= psSize) @?= Just (Abs (8 * 65536))
-        codes (parseStyle (FileId 0) "[figures]\ncaption = \"x\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[figures.caption]\nfont = \"body\"\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[figures]\ncaption = \"x\"\n") @?= ["G03136"]
+        codes (parseStyle (FileId 0) "[figures.caption]\nfont = \"body\"\n") @?= ["G03136"],
       testCase "[composition] kenten takes the ten shapes (golem-driver ADR 0019)" $ do
         let kentenOf = fmap (compKenten . stComposition) . parseStyle (FileId 0)
         kentenOf "" @?= Right "sesame"
@@ -1318,16 +1320,16 @@ tests =
         fmap (compExplicitHyphenPenalty . stComposition) (parseStyle (FileId 0) "") @?= Right 50
         fmap (compExplicitHyphenPenalty . stComposition) (parseStyle (FileId 0) "[composition]\nexplicit-hyphen-penalty = 100\n") @?= Right 100
         fmap (compExplicitHyphenPenalty . stComposition) (parseStyle (FileId 0) "[composition]\nexplicit-hyphen-penalty = -9999\n") @?= Right (-9999)
-        codes (parseStyle (FileId 0) "[composition]\nexplicit-hyphen-penalty = -10000\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[composition]\nexplicit-hyphen-penalty = 10001\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[composition]\nexplicit-hyphen-penalty = -10000\n") @?= ["G03143"]
+        codes (parseStyle (FileId 0) "[composition]\nexplicit-hyphen-penalty = 10001\n") @?= ["G03143"],
       testCase "number-unit-penalty (docs/adr/0275): 10000 by default, -9999 to 10000 read" $ do
         let nu = fmap (compNumberUnitPenalty . stComposition) . parseStyle (FileId 0)
         nu "" @?= Right 10000
         mapM_ (\v -> nu ("[composition]\nnumber-unit-penalty = " <> T.pack (show v) <> "\n") @?= Right v) [-9999, 0, 50, 9999, 10000 :: Int],
-      testCase "W7 (docs/adr/0275): number-unit-penalty out of its range or not an integer is one G03006" $
+      testCase "W7 (docs/adr/0275), root ADR 0547 I2: number-unit-penalty out of its range is one G03143, not an integer one G03142" $
         mapM_
-          (\v -> (v, codes (parseStyle (FileId 0) ("[composition]\nnumber-unit-penalty = " <> v <> "\n"))) @?= (v, ["G03006"]))
-          ["10001", "-10000", "1.5", "\"10\""],
+          (\(v, c) -> (v, codes (parseStyle (FileId 0) ("[composition]\nnumber-unit-penalty = " <> v <> "\n"))) @?= (v, [c]))
+          [("10001", "G03143"), ("-10000", "G03143"), ("1.5", "G03142"), ("\"10\"", "G03142")],
       testCase "[composition.ruby] (golem-layout ADR 0009)" $ do
         let rubyOf = fmap (compRuby . stComposition) . parseStyle (FileId 0)
         rubyOf "" @?= Right (RubyStyleDef "center" "1:2:1" "1:2:1" (Zw 0.5) "kana" Nothing "jukugo" 0)
@@ -1340,8 +1342,8 @@ tests =
         rubyOf "[composition.ruby]\nadjacent = \"separate\"\n" @?= Right (RubyStyleDef "center" "1:2:1" "1:2:1" (Zw 0.5) "kana" Nothing "separate" 0)
         codes (parseStyle (FileId 0) "[composition.ruby]\nadjacent = \"group\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[composition.ruby]\noverhang = \"-1zw\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[composition.ruby]\nposition = \"mono-center\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[composition]\nruby = { position = \"mono-center\", overhang = \"1zw\" }\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[composition.ruby]\nposition = \"mono-center\"\n") @?= ["G03136"]
+        codes (parseStyle (FileId 0) "[composition]\nruby = { position = \"mono-center\", overhang = \"1zw\" }\n") @?= ["G03136"],
       testCase "root ADR 0507 I6: base-tracking and the tracking of [composition.tate-chu-yoko] out of their range or not integers are one G03021, as tracking" $
         forM_ ["[composition.ruby]\nbase-tracking = ", "[composition.tate-chu-yoko]\ntracking = "] $ \key -> do
           forM_ ["10001", "-1001", "1.5", "\"100\""] $ \v ->
@@ -1355,7 +1357,7 @@ tests =
         fmap (rdBaseTracking . compRuby) (composition "[composition.ruby]\nbase-tracking = -50\n") @?= Right (-50)
         fmap compTcyTracking (composition "[composition.tate-chu-yoko]\ntracking = 120\n") @?= Right 120
         fmap compTcyTracking (composition "[composition.tate-chu-yoko]\n") @?= Right 0
-        codes (parseStyle (FileId 0) "[composition.tate-chu-yoko]\nspacing = 10\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[composition.tate-chu-yoko]\nspacing = 10\n") @?= ["G03136"],
       testCase "[notes] numbering (golem-driver ADR 0018)" $ do
         fmap stNotesNumbering (parseStyle (FileId 0) "") @?= Right NumberPerChapter
         fmap stNotesNumbering (parseStyle (FileId 0) "[notes]\nplacement = \"page-foot\"\n") @?= Right NumberPerChapter
@@ -1447,18 +1449,18 @@ tests =
         fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\nrule-before = { weight = \"1pt\" }\n")) @?= Right (Just (plain 65536))
         fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\nrule-before = false\n")) @?= Right Nothing
         forM_
-          [ "[paragraph-styles.a]\nrule-before = true\n",
-            "[paragraph-styles.a]\nrule-before = { weight = \"1zw\" }\n",
-            "[paragraph-styles.a]\nrule-before = { colour = \"x\" }\n",
-            "[paragraph-styles.caption]\nrule-before = { weight = \"1pt\" }\n",
-            "[paragraph-styles.sidenote]\nrule-after = { weight = \"1pt\" }\n",
-            "[paragraph-styles.code]\nrule-before = { weight = \"1pt\" }\n",
-            "[paragraph-styles.a]\nrule-before = { length = \"10zw\", end-indent = \"1zw\" }\n",
-            "[notes.rule]\nlength = \"10zw\"\nkeep-in-column = false\n",
-            "[notes.rule]\nlength = \"10zw\"\nstart-indent = \"1zw\"\n",
-            "[notes.rule]\nlength = \"10zw\"\nend-indent = \"1zw\"\n"
+          [ ("[paragraph-styles.a]\nrule-before = true\n", "G03006"),
+            ("[paragraph-styles.a]\nrule-before = { weight = \"1zw\" }\n", "G03006"),
+            ("[paragraph-styles.a]\nrule-before = { colour = \"x\" }\n", "G03136"),
+            ("[paragraph-styles.caption]\nrule-before = { weight = \"1pt\" }\n", "G03006"),
+            ("[paragraph-styles.sidenote]\nrule-after = { weight = \"1pt\" }\n", "G03006"),
+            ("[paragraph-styles.code]\nrule-before = { weight = \"1pt\" }\n", "G03006"),
+            ("[paragraph-styles.a]\nrule-before = { length = \"10zw\", end-indent = \"1zw\" }\n", "G03006"),
+            ("[notes.rule]\nlength = \"10zw\"\nkeep-in-column = false\n", "G03006"),
+            ("[notes.rule]\nlength = \"10zw\"\nstart-indent = \"1zw\"\n", "G03006"),
+            ("[notes.rule]\nlength = \"10zw\"\nend-indent = \"1zw\"\n", "G03006")
           ]
-          $ \src -> codes (parseStyle (FileId 0) src) @?= ["G03006"]
+          $ \(src, c) -> codes (parseStyle (FileId 0) src) @?= [c]
         -- 40 characters a line: 30zw from the start and 10zw from the end leave nothing
         let grid = "[page]\nsize = \"A5\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 40\nlines = 30\nline-pitch = \"17pt\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n"
         codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.a]\nrule-before = { start-indent = \"30zw\", end-indent = \"10zw\" }\n")) @?= ["G03006"]
@@ -1487,7 +1489,7 @@ tests =
         fmap stTocLeader (parseStyle (FileId 0) "[toc]\nleader = \"none\"\n") @?= Right "none"
         fmap stTocLeader (parseStyle (FileId 0) "") @?= Right "dots"
         codes (parseStyle (FileId 0) "[toc]\nleader = \"dash\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[toc]\nfont = \"body\"\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[toc]\nfont = \"body\"\n") @?= ["G03136"],
       testCase "[tables] number and caption-position (docs/adr/0262)" $ do
         fmap stTableNumber (parseStyle (FileId 0) "") @?= Right "表{chapter}-{n}"
         fmap stTableCaption (parseStyle (FileId 0) "") @?= Right CaptionAbove
@@ -1495,10 +1497,10 @@ tests =
         fmap stTableCaption (parseStyle (FileId 0) "[tables]\ncaption-position = \"above\"\n") @?= Right CaptionAbove
         fmap stTableCaption (parseStyle (FileId 0) "[tables]\ncaption-position = \"below\"\n") @?= Right CaptionBelow
         codes (parseStyle (FileId 0) "[tables]\ncaption-position = \"left\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[tables]\ncaption-position = 1\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[tables]\ncaption-position = 1\n") @?= ["G03142"]
         codes (parseStyle (FileId 0) "[tables]\nnumber = \"表\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[tables]\nnumber = \"表{x}\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[tables]\nsize = \"8pt\"\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[tables]\nsize = \"8pt\"\n") @?= ["G03136"],
       testCase "root ADR 0509: [figures] caption-position, caption-align and caption-gap, and the errors of their values" $ do
         fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "") @?= Right ("below", "start", Abs 0)
         fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "[figures]\ncaption-position = \"side\"\ncaption-align = \"center\"\ncaption-gap = \"1zw\"\n") @?= Right ("side", "center", Zw 1)
@@ -1546,8 +1548,8 @@ tests =
       testCase "root ADR 0398 A5: invalid separator definitions report G03006" $ do
         codes (parseStyle (FileId 0) "[separators.default]\nkind = \"blank\"\nlines = 0\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[separators.default]\nkind = \"text\"\ntext = \"x\\ny\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[separators.default]\nkind = \"rule\"\n[separators.default.rule]\nspace-before = \"0pt\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[separators.default]\nkind = \"rule\"\n[separators.default.rule]\nkeep-in-column = true\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[separators.default]\nkind = \"rule\"\n[separators.default.rule]\nspace-before = \"0pt\"\n") @?= ["G03136"]
+        codes (parseStyle (FileId 0) "[separators.default]\nkind = \"rule\"\n[separators.default.rule]\nkeep-in-column = true\n") @?= ["G03136"],
       testCase "root ADR 0398 A5: separator function path stays inside the project" $
         codes (parseStyle (FileId 0) "[separators.default]\nfunction = \"../scene.emet\"\ncommand = \"scene\"\n") @?= ["G03006"],
       runningHeadTests,
@@ -1572,7 +1574,7 @@ tests =
       findCycleTests,
       testCase "marks is not a key of the manifest (golem-pdf ADR 0004)" $
         withProject [("manifest.toml", manifest ["\"a.gm\""] <> "\n[targets.pdf]\nmarks = \"japanese\"\n"), ("a.gm", "")] $ \root ->
-          loadProject root >>= (@?= ["G03001"]) . codes
+          loadProject root >>= (@?= ["G03136"]) . codes
     ]
 
 -- | The paths findCycles returns are non-empty (docs/adr ADR 0027).
@@ -1624,10 +1626,10 @@ hiddenFolioTests =
       testCase "the four keys are read" $
         fmap stHiddenFolio (parseStyle (FileId 0) "[hidden-folio]\nenabled = false\npages = \"all\"\nsize = \"8Q\"\ngutter = \"2mm\"\n")
           @?= Right (HiddenFolio False HiddenAll (Abs 371543) (Abs 371543) True Nothing True),
-      testCase "zw, a size or gutter of 0 or less, an unknown pages and an unknown key are G03006" $ do
+      testCase "root ADR 0547 I2: zw, a size or gutter of 0 or less and an unknown pages are G03006, an unknown key G03136" $ do
         mapM_
-          (\body -> codes (parseStyle (FileId 0) ("[hidden-folio]\n" <> body <> "\n")) @?= ["G03006"])
-          ["size = \"1zw\"", "gutter = \"-1mm\"", "size = \"0pt\"", "pages = \"blank\"", "font = \"body\"", "gutter = \"1zw\""]
+          (\(body, c) -> codes (parseStyle (FileId 0) ("[hidden-folio]\n" <> body <> "\n")) @?= [c])
+          [("size = \"1zw\"", "G03006"), ("gutter = \"-1mm\"", "G03006"), ("size = \"0pt\"", "G03006"), ("pages = \"blank\"", "G03006"), ("font = \"body\"", "G03136"), ("gutter = \"1zw\"", "G03006")]
         codes (parseStyle (FileId 0) "[hidden-folio]\nsize = \"abc\"\n") @?= ["G03257"],
       testCase "a gutter less than half the size is G03029 at gutter, with the values to fix (golem-driver ADR 0041)" $ do
         let src = "[hidden-folio]\nsize = \"6pt\"\ngutter = \"2pt\"\n"
@@ -1667,7 +1669,7 @@ hiddenFolioTests =
         let hf = "[hidden-folio]\nsize = \"6pt\"\ngutter = \"2pt\"\n"
             grid = "[page]\nsize = \"A5\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 40\nlines = 30\nline-pitch = \"16pt\"\nposition = { top = \"14mm\", gutter = \"14mm\" }\n"
         Set.fromList (codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.body]\nsize = \"30Q\"\n" <> hf))) @?= Set.fromList ["G03011", "G03029"]
-        codes (parseStyle (FileId 0) (hf <> "font = \"body\"\n")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) (hf <> "font = \"body\"\n")) @?= ["G03136"]
     ]
   where
     -- the gutter and the size in mm the message of G03029 names
@@ -1714,7 +1716,7 @@ indexStyleTests =
         codes r @?= ["G03025"]
         either (map (spanStart . diagSpan)) (const []) r @?= [T.length "[index]\nsection-headings = "],
       testCase "an unknown key of [index] is G03006" $
-        codes (parseStyle (FileId 0) "[index]\ncolums = 2\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[index]\ncolums = 2\n") @?= ["G03136"]
     ]
 
 -- | Character and paragraph styles (docs/adr ADR 0005).
@@ -1767,9 +1769,9 @@ styleTests =
         (charStyle t "term" >>= csColor) @?= Just "accent",
       testCase "references between styles (G03013)" $ do
         codes (parseStyle (FileId 0) "[character-styles.a]\nbased-on = \"nope\"\n") @?= ["G03013"]
-        codes (parseStyle (FileId 0) "[character-styles.a]\nbased-on = \"b\"\n\n[character-styles.b]\nbased-on = \"a\"\n") @?= ["G03013"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.a]\nbased-on = \"a\"\n") @?= ["G03013"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nbased-on = \"verse\"\n") @?= ["G03013"]
+        codes (parseStyle (FileId 0) "[character-styles.a]\nbased-on = \"b\"\n\n[character-styles.b]\nbased-on = \"a\"\n") @?= ["G03147"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.a]\nbased-on = \"a\"\n") @?= ["G03147"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nbased-on = \"verse\"\n") @?= ["G03148"]
         codes (parseStyle (FileId 0) "[character-styles.term]\ncolor = \"accent\"\n") @?= ["G03013"],
       testCase "a paragraph style larger than the grid (G03011)" $ do
         let grid = "[page]\nsize = \"B6\"\n\n[page.grid]\nfont-size = \"13Q\"\ncharacters = 30\nlines = 20\nline-pitch = \"22H\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n"
@@ -1779,13 +1781,13 @@ styleTests =
       testCase "a paragraph style font must name a font role (G03008)" $
         codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nfont = \"nope\"\n") @?= ["G03008"],
       testCase "names and values (G03006)" $ do
-        codes (parseStyle (FileId 0) "[character-styles.Term]\nsize = \"1zw\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[character-styles.Term]\nsize = \"1zw\"\n") @?= ["G03146"]
         codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nline-breaks = \"x\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nspace-between = -1\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nleading = 1\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nleading = 1\n") @?= ["G03136"],
       testCase "retired keys name what replaces them" $ do
-        messages (parseStyle (FileId 0) "[emphasis]\nstrong = \"bold\"\n") `hasAll` ["G03006", "character-styles"]
-        messages (parseStyle (FileId 0) "[verse]\nstanza-gap = 1\n") `hasAll` ["G03006", "paragraph-styles.verse"]
+        messages (parseStyle (FileId 0) "[emphasis]\nstrong = \"bold\"\n") `hasAll` ["G03145", "character-styles"]
+        messages (parseStyle (FileId 0) "[verse]\nstanza-gap = 1\n") `hasAll` ["G03145", "paragraph-styles.verse"]
     ]
   where
     parsed src = either (\ds -> assertFailure (show ds) >> error "unreachable") pure (parseStyle (FileId 0) src)
@@ -1824,7 +1826,7 @@ endnoteStyleTests =
         codes (parseStyle (FileId 0) "[endnotes]\nnumbering = \"section\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[endnotes]\nmark-format = \"{n}{n}\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[endnotes]\nmark-shape = \"tall\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[endnotes]\nplacement = \"page-foot\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[endnotes]\nplacement = \"page-foot\"\n") @?= ["G03136"]
         codes (parseStyle (FileId 0) "[endnotes]\nmark-style = \"nothing\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[endnotes]\nbody-style = \"nothing\"\n") @?= ["G03013"]
     ]
@@ -1868,7 +1870,7 @@ noteBodyStyleTests =
         -- a character style is not a paragraph style
         codes (parseStyle (FileId 0) "[character-styles.mark]\nsize = \"0.5zw\"\n[notes]\nbody-style = \"mark\"\n") @?= ["G03013"],
       testCase "ADR 0366: the values are strings" $
-        codes (parseStyle (FileId 0) "[notes]\nbody-style = 1\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[notes]\nbody-style = 1\n") @?= ["G03142"]
     ]
 
 -- | The marks of notes: their format, their character styles and mark-size (docs/adr/0177).
@@ -2075,7 +2077,7 @@ indentTests =
         codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.quote]\nindent = \"1mm\"\nfirst-line-indent = \"-1zw\"\n")) @?= ["G03012"]
         codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.quote]\nindent = \"4mm\"\nfirst-line-indent = \"-1zw\"\n")) @?= [],
       testCase "[verse] is retired" $
-        messages (parseStyle (FileId 0) "[verse]\nindent = \"0zw\"\n") `hasAll` ["G03006", "[paragraph-styles.verse]"]
+        messages (parseStyle (FileId 0) "[verse]\nindent = \"0zw\"\n") `hasAll` ["G03145", "[paragraph-styles.verse]"]
     ]
   where
     indents = fmap (\d -> (fromMaybe (Zw 99) (psIndent d), fromMaybe (Zw 99) (psFirstLineIndent d)))
@@ -2344,7 +2346,7 @@ codeStyleTests =
         codes (parseStyle (FileId 0) "[color.swatches]\nbg = { cmyk = [0, 0, 0, 8] }\n\n[paragraph-styles.quote]\nbackground = \"bg\"\n") @?= []
         codes (parseStyle (FileId 0) "[paragraph-styles.quote]\npadding = \"1zw\"\n") @?= [],
       testCase "based-on = \"code\" is G03013" $
-        codes (parseStyle (FileId 0) "[paragraph-styles.x]\nbased-on = \"code\"\n") @?= ["G03013"],
+        codes (parseStyle (FileId 0) "[paragraph-styles.x]\nbased-on = \"code\"\n") @?= ["G03148"],
       testCase "a missing swatch is G03013; a padding that is negative or not a dimension G03006" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\nbackground = \"nope\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\npadding = \"-1zw\"\n") @?= ["G03006"]
@@ -2419,10 +2421,10 @@ codeStyleTests =
         s <- styleOf "[character-styles.name]\nno-break = true\n\n[character-styles.full-name]\nbased-on = \"name\"\n"
         (charStyle s "name" >>= csNoBreak) @?= Just True
         (charStyle s "full-name" >>= csNoBreak) @?= Just True
-        codes (parseStyle (FileId 0) "[character-styles.name]\nno-break = 1\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[character-styles.name]\nno-break = 1\n") @?= ["G03142"],
       testCase "C8: wrap-mark on a style that is not code, or not a string, is G03006" $ do
         codes (parseStyle (FileId 0) "[character-styles.term]\nwrap-mark = \"→\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[character-styles.code]\nwrap-mark = 1\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[character-styles.code]\nwrap-mark = 1\n") @?= ["G03142"],
       testCase "a missing background swatch is G03013; a negative or unreadable padding G03006" $ do
         codes (parseStyle (FileId 0) "[character-styles.code]\nbackground = \"none-such\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[character-styles.code]\npadding = \"-1pt\"\n") @?= ["G03006"]
@@ -2471,8 +2473,8 @@ codeStyleTests =
         (cdWrapMark defaultCodeStyle, cdContinued defaultCodeStyle) @?= ("", "")
         cdColors defaultCodeStyle @?= Map.empty,
       testCase "[code]: a wrong line-numbers, an unknown key, an unknown token kind and a number without a placeholder are G03006" $ do
-        codes (parseStyle (FileId 0) "[code]\nline-numbers = \"yes\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[code]\nnumbers = true\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[code]\nline-numbers = \"yes\"\n") @?= ["G03142"]
+        codes (parseStyle (FileId 0) "[code]\nnumbers = true\n") @?= ["G03136"]
         codes (parseStyle (FileId 0) (swatches <> "\n[code.colors]\nkeywords = \"kw\"\n")) @?= ["G03006"]
         codes (parseStyle (FileId 0) "[code]\nnumber = \"リスト\"\n") @?= ["G03006"],
       testCase "[code]: a swatch that is not there is G03013" $ do
@@ -2623,9 +2625,9 @@ characterFeatureTests =
         either (map fst) (const []) (localStyleDef ParagraphKind [("kerning", LocalWord "auto")]) @?= ["G03021"]
         [c | (c, _, _) <- checkLocalStyles defaultStyle noLocalStyles {lsCharStyles = Map.fromList [("a", noCharDef {csKerning = Just KernOptical})]}] @?= ["G03021"]
         either (map fst) (const []) (localStyleDef CharacterKind [("tracking", LocalWord "20000")]) @?= ["G03021"]
-        either (map fst) (const []) (localStyleDef CharacterKind [("colour", LocalWord "x")]) @?= ["G03006"]
+        either (map fst) (const []) (localStyleDef CharacterKind [("colour", LocalWord "x")]) @?= ["G03136"]
         -- a rule is a table, which @style-def cannot write (golem-driver ADR 0027)
-        either (map fst) (const []) (localStyleDef ParagraphKind [("rule-before", LocalWord "x")]) @?= ["G03006"]
+        either (map fst) (const []) (localStyleDef ParagraphKind [("rule-before", LocalWord "x")]) @?= ["G03142"]
     ]
 
 -- | punctuation-width of paragraph and character styles (docs/adr/0302).
@@ -2693,26 +2695,26 @@ akiTests =
           Right s -> do
             fmap asBasedOn (Map.lookup "a" (stAkiSets s)) @?= Just Nothing
             fmap asRules (Map.lookup "a" (stAkiSets s)) @?= Just [AkiRuleDef ["kana", "ideograph"] ["line-end"] (1 / 4) (1 / 4) (1 / 4)],
-      testCase "errors of aki amounts and aki sets are G03020" $ do
+      testCase "root ADR 0547 I2: an aki amount not read is G03020, the order of the amounts G03154, a class G03155, a built-in set name G03156" $ do
         let rule r = "[aki-sets.a]\nrules = [" <> r <> "]\n"
-        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"kana\", optimum = \"四分\", minimum = \"二分\" }")) @?= ["G03020"]
-        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"kana\", optimum = \"四分\", maximum = \"八分\" }")) @?= ["G03020"]
-        codes (parseStyle (FileId 0) (rule "{ before = \"kanji\", after = \"kana\", optimum = \"四分\" }")) @?= ["G03020"]
-        codes (parseStyle (FileId 0) (rule "{ before = \"line-end\", after = \"kana\", optimum = \"四分\" }")) @?= ["G03020"]
-        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"line-start\", optimum = \"四分\" }")) @?= ["G03020"]
-        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"paragraph-start\", optimum = \"四分\" }")) @?= ["G03020"]
+        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"kana\", optimum = \"四分\", minimum = \"二分\" }")) @?= ["G03154"]
+        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"kana\", optimum = \"四分\", maximum = \"八分\" }")) @?= ["G03154"]
+        codes (parseStyle (FileId 0) (rule "{ before = \"kanji\", after = \"kana\", optimum = \"四分\" }")) @?= ["G03155"]
+        codes (parseStyle (FileId 0) (rule "{ before = \"line-end\", after = \"kana\", optimum = \"四分\" }")) @?= ["G03155"]
+        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"line-start\", optimum = \"四分\" }")) @?= ["G03155"]
+        codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"paragraph-start\", optimum = \"四分\" }")) @?= ["G03155"]
         codes (parseStyle (FileId 0) (rule "{ before = \"kana\", after = \"kana\", optimum = \"十分\" }")) @?= ["G03020"]
-        codes (parseStyle (FileId 0) "[aki-sets.gyomatsu-yakumono-hankaku]\nrules = []\n") @?= ["G03020"]
-        codes (parseStyle (FileId 0) "[aki-sets.gyomatsu-yakumono-zenkaku]\n") @?= ["G03020"]
+        codes (parseStyle (FileId 0) "[aki-sets.gyomatsu-yakumono-hankaku]\nrules = []\n") @?= ["G03156"]
+        codes (parseStyle (FileId 0) "[aki-sets.gyomatsu-yakumono-zenkaku]\n") @?= ["G03156"]
         let ms = either (map diagMessage) (const []) (parseStyle (FileId 0) (rule "{ before = \"kanji\", after = \"kana\", optimum = \"四分\" }"))
         assertBool (show ms) (not (null ms) && all ("アキの量の指定が正しくありません: " `T.isPrefixOf`) ms),
-      testCase "an aki name in another dimension is G03020" $ do
-        codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nindent = \"二分\"\n") @?= ["G03020"]
+      testCase "root ADR 0547 I2: an aki name in another dimension is G03157" $ do
+        codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nindent = \"二分\"\n") @?= ["G03157"]
         codes (parseStyle (FileId 0) "[paragraph-styles.quote]\nindent = \"wide\"\n") @?= ["G03257"],
       testCase "references to aki sets are G03013" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\naki-set = \"nope\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[aki-sets.a]\nbased-on = \"nope\"\n") @?= ["G03013"]
-        codes (parseStyle (FileId 0) "[aki-sets.a]\nbased-on = \"b\"\n\n[aki-sets.b]\nbased-on = \"a\"\n") @?= ["G03013"]
+        codes (parseStyle (FileId 0) "[aki-sets.a]\nbased-on = \"b\"\n\n[aki-sets.b]\nbased-on = \"a\"\n") @?= ["G03147"]
         codes (parseStyle (FileId 0) "[aki-sets.a]\nbased-on = \"gyomatsu-yakumono-zenkaku\"\n\n[paragraph-styles.quote]\naki-set = \"a\"\n") @?= [],
       testCase "a paragraph style of a file may name an aki set" $ do
         base <- either (\ds -> assertFailure (show ds) >> error "unreachable") pure (parseStyle (FileId 0) wideWaou)
@@ -2755,8 +2757,8 @@ regexStyleTests =
       testCase "the keys of a regex style (G03006)" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ style = \"bold\" }]\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a' }]\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"bold\", colour = \"x\" }]\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 1, style = \"bold\" }]\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"bold\", colour = \"x\" }]\n") @?= ["G03136"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 1, style = \"bold\" }]\n") @?= ["G03142"],
       testCase "a pattern outside the dialect is G03015, an unknown character style G03013" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = '\\1', style = \"bold\" }]\n") @?= ["G03015"]
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"nope\" }]\n") @?= ["G03013"]
@@ -2764,8 +2766,8 @@ regexStyleTests =
       testCase "the message of G03015 names the style, the place in the array and the offset" $
         messages (parseStyle (FileId 0) "[paragraph-styles.quote]\nregex-styles = [{ pattern = 'a', style = \"bold\" }, { pattern = 'ab\\1', style = \"bold\" }]\n")
           @?= ["G03015 正規表現を解釈できません: 後方参照は使えません（quote の 2 番目の正規表現の 3 字目）"],
-      testCase "the message of G03015 for a repetition count over the bound names the bound" $
-        map (T.isPrefixOf "G03015 正規表現を解釈できません: 繰り返しの回数が上限の 65535 回を超えています") (messages (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = \"a{65536}\", style = \"bold\" }]\n"))
+      testCase "root ADR 0547 I2: the message of G03151 for a repetition count over the bound names the bound" $
+        map (T.isPrefixOf "G03151 正規表現を解釈できません: 繰り返しの回数が上限の 65535 回を超えています") (messages (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = \"a{65536}\", style = \"bold\" }]\n"))
           @?= [True],
       testCase "the message of G03013 for a regex style" $
         messages (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"nope\" }]\n")
@@ -2879,9 +2881,9 @@ localStyleTests =
       testCase "styles defined in a file get the checks of style.toml" $ do
         base <- styleOf "[page]\nsize = \"A6\"\n\n[page.grid]\nfont-size = \"13Q\"\ncharacters = 20\nlines = 10\nline-pitch = \"20H\"\nposition = { top = \"10mm\", gutter = \"10mm\" }\n\n[color.swatches]\naccent = { cmyk = [0, 80, 100, 0] }\n"
         let chk ls = [(c, n) | (c, n, _) <- checkLocalStyles base ls]
-        chk (localPara [("Letter", noParaDef)]) @?= [("G03006", "Letter")]
+        chk (localPara [("Letter", noParaDef)]) @?= [("G03146", "Letter")]
         chk (localPara [("a", noParaDef {psBasedOn = Just "nope"})]) @?= [("G03013", "a")]
-        assertBool "cycle" (("G03013", "a") `elem` chk (localPara [("a", noParaDef {psBasedOn = Just "b"}), ("b", noParaDef {psBasedOn = Just "a"})]))
+        assertBool "cycle" (("G03147", "a") `elem` chk (localPara [("a", noParaDef {psBasedOn = Just "b"}), ("b", noParaDef {psBasedOn = Just "a"})]))
         chk (localChar [("t", noCharDef {csFont = Just "nope"})]) @?= [("G03008", "t")]
         chk (localChar [("t", noCharDef {csColor = Just "nope"})]) @?= [("G03013", "t")]
         chk (localChar [("t", noCharDef {csColor = Just "accent"})]) @?= []
@@ -2900,13 +2902,13 @@ localStyleTests =
         base <- styleOf "[paragraph-styles.quote]\nspace-between = 1\n"
         let s = withLocalStyles base (localPara [("body", noParaDef {psIndent = Just (Zw 1)})])
         fmap psIndent (paraStyle s (Just "quote")) @?= Just (Just (Zw 1)),
-      testCase "based-on cycles through overrides are G03013" $ do
+      testCase "root ADR 0547 I2: based-on cycles through overrides are G03147, body based on another style G03148" $ do
         let chk b ls = [(c, n) | (c, n, _) <- checkLocalStyles b ls]
         base <- styleOf "[paragraph-styles.quote]\nindent = \"1zw\"\n"
-        assertBool "self" (("G03013", "quote") `elem` chk base (localPara [("quote", noParaDef {psBasedOn = Just "quote"})]))
+        assertBool "self" (("G03147", "quote") `elem` chk base (localPara [("quote", noParaDef {psBasedOn = Just "quote"})]))
         ab <- styleOf "[paragraph-styles.a]\nbased-on = \"b\"\n\n[paragraph-styles.b]\nindent = \"1zw\"\n"
-        assertBool "through style.toml" (("G03013", "b") `elem` chk ab (localPara [("b", noParaDef {psBasedOn = Just "a"})]))
-        assertBool "body" (("G03013", "body") `elem` chk base (localPara [("body", noParaDef {psBasedOn = Just "quote"})])),
+        assertBool "through style.toml" (("G03147", "b") `elem` chk ab (localPara [("b", noParaDef {psBasedOn = Just "a"})]))
+        assertBool "body" (("G03148", "body") `elem` chk base (localPara [("body", noParaDef {psBasedOn = Just "quote"})])),
       testCase "an override of body can make a style.toml style hang out (G03012)" $ do
         base <- styleOf "[paragraph-styles.quote]\nspace-between = 1\n"
         assertBool "quote" (("G03012", "quote") `elem` [(c, n) | (c, n, _) <- checkLocalStyles base (localPara [("body", noParaDef {psFirstLineIndent = Just (Zw (-1))})])]),
@@ -2956,18 +2958,18 @@ pageSizeTests =
       trim "\"新書判\"" @?= trim "{ width = \"103mm\", height = \"182mm\" }"
       assertBool "菊判" (isRight (trim "\"菊判\""))
       assertBool "新書判" (isRight (trim "\"新書判\"")),
-    testCase "errors are G03017" $ do
-      g03017 "\"148mm x 210mm\"" "未知の判型です: 148mm x 210mm。表にない判型は size = { width = \"…\", height = \"…\" } で書きます"
-      g03017 "\"A3\"" "未知の判型です: A3"
+    testCase "root ADR 0547 I2: an unknown size and a value not a length are G03017, a missing width or height G03152, a size out of range G03153, an unknown key G03136" $ do
+      sizeError "G03017" "\"148mm x 210mm\"" "未知の判型です: 148mm x 210mm。表にない判型は size = { width = \"…\", height = \"…\" } で書きます"
+      sizeError "G03017" "\"A3\"" "未知の判型です: A3"
       -- a name with x is no longer left to the PDF's G07001 (golem-driver ADR 0016)
-      g03017 "\"148x210\"" "未知の判型です: 148x210"
-      g03017 "\"菊版\"" "未知の判型です: 菊版"
-      g03017 "\"新書版\"" "未知の判型です: 新書版"
-      g03017 "{ width = \"148mm\" }" "判型の width と height はどちらも必須です"
-      g03017 "{ width = \"148mm\", height = \"210mm\", depth = \"1mm\" }" "depth"
-      g03017 "{ width = \"10zw\", height = \"210mm\" }" "判型には zw を使えません"
-      g03017 "{ width = \"0mm\", height = \"210mm\" }" "判型の幅と高さは 0 より大きい寸法です"
-      g03017 "{ width = \"148\", height = \"210mm\" }" "長さの書き方が不正です: 148",
+      sizeError "G03017" "\"148x210\"" "未知の判型です: 148x210"
+      sizeError "G03017" "\"菊版\"" "未知の判型です: 菊版"
+      sizeError "G03017" "\"新書版\"" "未知の判型です: 新書版"
+      sizeError "G03152" "{ width = \"148mm\" }" "判型の width と height はどちらも必須です"
+      sizeError "G03136" "{ width = \"148mm\", height = \"210mm\", depth = \"1mm\" }" "depth"
+      sizeError "G03153" "{ width = \"10zw\", height = \"210mm\" }" "判型には zw を使えません"
+      sizeError "G03153" "{ width = \"0mm\", height = \"210mm\" }" "判型の幅と高さは 0 より大きい寸法です"
+      sizeError "G03017" "{ width = \"148\", height = \"210mm\" }" "長さの書き方が不正です: 148",
     testCase "G03017 is at the value of size" $
       case parseStyle (FileId 0) "[page]\nsize = \"A3\"\n" of
         Left [d] -> spanStart (diagSpan d) @?= 14
@@ -2981,9 +2983,9 @@ pageSizeTests =
       d -> error (show d)
     mm x = Sp (round (x * 72 * 65536 / (254 / 10) :: Rational))
     isRight = either (const False) (const True)
-    g03017 v needle = case parseStyle (FileId 0) (src v) of
+    sizeError code v needle = case parseStyle (FileId 0) (src v) of
       Left ds -> do
-        map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= ["G03017"]
+        map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= [code]
         assertBool (show (map diagMessage ds)) (any ((needle `T.isInfixOf`) . diagMessage) ds)
       Right _ -> assertFailure ("not an error: " <> T.unpack v)
 

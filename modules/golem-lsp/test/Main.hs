@@ -488,7 +488,7 @@ tests =
         BS.writeFile (tmp </> "style.toml") "[page]\nsize = \"B6\"\nunknown = 1\n"
         ws <- openWorkspace tmp
         let codesIn p = [c | d <- fromMaybe [] (Map.lookup p (diagnosticsFor ws)), let DiagnosticCode c = diagCode d]
-        codesIn "style.toml" @?= ["G03006"]
+        codesIn "style.toml" @?= ["G03136"]
         codesIn "manifest.toml" @?= [],
       testCase "ADR 0389 I10: inv10_lsp: the LSP reports neither G07127 nor G07128" $ withSystemTempDirectory "golem-lsp" $ \tmp -> do
         BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"]}))

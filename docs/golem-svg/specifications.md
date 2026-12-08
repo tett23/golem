@@ -34,8 +34,10 @@ golem-svg は、`@figure` の SVG の図版を、PDF に描ける形（パス、
 色の値は `rgb()` の中の数だけを見る。
 16 進数の色の数字を数として読まないためである。
 `marker` の `markerWidth`、`markerHeight`、`refX`、`refY`、`viewBox`、`orient` は、読めなければ既定の値を使うが、範囲の外の数があれば G08011 にする。
-ルートの `width`、`height`、`viewBox` に 10^9 を超える数があれば、`rootGeometry` が `SvgMalformed "大きさの数が大きすぎます"`（G08010）を返す。
-超える数がなく、下限より小さい 0 でない数があれば、`SvgMalformed "大きさの数が小さすぎます"`（G08010）を返す。
+ルートの `width`、`height`、`viewBox` に 10^9 を超える数があれば、`rootGeometry` が `SvgBadSize "大きさの数が大きすぎます"`（G08137）を返す。
+超える数がなく、下限より小さい 0 でない数があれば、`SvgBadSize "大きさの数が小さすぎます"`（G08137）を返す。
+大きさがなければ、`SvgBadSize "SVG の大きさがありません"`（G08137）を返す。
+`SvgBadSize` は、XML として読めないことを表す `SvgMalformed`（G08010）から分けた構成子である（[root ADR 0547](../adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 値を丸めることはしない。
 下限があるので、ルートと `marker` の `viewBox` の倍率は 10^18 までになり、円弧の半径を広げる比 `lambda` も約 10^36 までになる。

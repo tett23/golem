@@ -263,10 +263,10 @@ pdfScreenTests =
         c <- buildTargets [TargetPdfScreen] "" (accentStyle bleedStyle) linkSource [] >>= screenOf
         a == b @? "two builds differ"
         a == c @? "the PDF for the screen differs with the PDF for print",
-      testCase "root ADR 0431 I8: a key of [targets.pdf-screen] other than pdfua, and a pdfua other than \"1\", are G03001 and write no PDF" $
-        forM_ ["pdfa = \"2a\"\n", "pdfua = \"2\"\n"] $ \key -> do
+      testCase "root ADR 0431 I8: a key of [targets.pdf-screen] other than pdfua, and a pdfua other than \"1\", are G03136 and G03001 and write no PDF (root ADR 0547)" $
+        forM_ [("pdfa = \"2a\"\n", "G03136"), ("pdfua = \"2\"\n", "G03001")] $ \(key, wanted) -> do
           o <- buildTargets [TargetPdfScreen] ("\n[targets.pdf-screen]\n" <> key) horizontalStyle "本文。\n" []
-          map diagCode (oErrors o) @?= [DiagnosticCode "G03001"]
+          map diagCode (oErrors o) @?= [DiagnosticCode wanted]
           oScreen o @?= Nothing,
       testCase "root ADR 0431 I9: the PDF for print and the PDF for the screen have the same document ID and other instance IDs" $ do
         o <- buildTargets both "" horizontalStyle "本文。\n" []

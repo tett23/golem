@@ -149,11 +149,18 @@ contentsPdf refs streams =
 
 pdfFigureTests :: [TestTree]
 pdfFigureTests =
-  [ testCase "root ADR 0425 I2: a PDF figure with a Separation colour is G08010, not G08113, when recolouring" $ do
+  [ testCase "root ADR 0425 I2, root ADR 0547 I2: a PDF figure with a Separation colour is G08123, not G08113, when recolouring" $ do
       let spot = streamPdf "<< /ColorSpace << /S [/Separation /Spot /DeviceCMYK 5 0 R] >> >>" "/S cs 1 scn 0 0 10 10 re f" [(5, "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>")]
       (codes, pdf, _) <- colorPdfWith "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", spot), ("images/f.png", png False)]
-      codes @?= [DiagnosticCode "G08010"]
+      codes @?= [DiagnosticCode "G08123"]
       pdf @?= Nothing,
+    testCase "root ADR 0547 I2: a PDF figure with a feature Golem does not import is G08123 at the @figure, and no PDF is written" $ do
+      let spot = streamPdf "<< /ColorSpace << /S [/Separation /Spot /DeviceCMYK 5 0 R] >> >>" "/S cs 1 scn 0 0 10 10 re f" [(5, "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>")]
+      (codes, pdf, messages) <- pdfWith Dev "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", spot), ("images/f.png", png False)]
+      (codes, pdf, messages) @?= ([DiagnosticCode "G08123"], Nothing, ["図版を PDF に置けません: images/f.pdf（特色（Separation か DeviceN）があります）"]),
+    testCase "root ADR 0547 I3: a PDF figure that cannot be read stays G08010" $ do
+      (codes, pdf, _) <- pdfWith Dev "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", "%PDF-1.4\nbroken"), ("images/f.png", png False)]
+      (codes, pdf) @?= ([DiagnosticCode "G08010"], Nothing),
     testCase "root ADR 0425 A1: the CalRGB gray, the Lab gray and the FunctionType 2 gray gradient of a PDF figure are tones of the swatch in the PDF output" $ do
       let figure =
             streamPdf
@@ -450,6 +457,15 @@ svgFigureTests =
         (codes, pdf, msgs) @?= ([DiagnosticCode "G08011"], Nothing, ["SVG の図版に扱えないものがあります: images/g.svg:1:64（linearGradient）"])
       (codes, _, msgs) <- pdfWith Dev "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
       (codes, msgs) @?= ([DiagnosticCode "G08010"], ["図版を PDF に置けません: images/b.svg（開始のタグが壊れています: svg）"]),
+    testCase "root ADR 0547 I2: an SVG without a size, or with a number of its size out of range, is G08137, and no PDF is written" $
+      forM_
+        [ ("<svg xmlns=\"http://www.w3.org/2000/svg\"/>", "SVG の大きさがありません"),
+          ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e9999\" height=\"10\"/>", "大きさの数が大きすぎます"),
+          ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e-10\" height=\"1\"/>", "大きさの数が小さすぎます")
+        ]
+        $ \(svg, why) -> do
+          (codes, pdf, msgs) <- pdfWith Dev "@figure images/n.svg alt=\"t\"\n" [("images/n.svg", svg)]
+          (codes, pdf, msgs) @?= ([DiagnosticCode "G08137"], Nothing, ["図版を PDF に置けません: images/n.svg（" <> why <> "）"]),
     testCase "text is G08011, asking for outlines" $ do
       (codes, _, msgs) <- pdfWith Dev "@figure images/t.svg alt=\"t\"\n" [("images/t.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">\n<text>a</text><use/></svg>")]
       codes @?= [DiagnosticCode "G08011"]
@@ -529,11 +545,9 @@ activeContentTests =
       (errs, _, html, _, _) <- activeBuild Dev [TargetHtml] "@figure images/f.png web=images/s.svg alt=\"t\"\n" [("images/f.png", png False), ("images/s.svg", scriptSvg)]
       map fst errs @?= [DiagnosticCode "G08014"]
       html @?= False,
-    testCase "a broken SVG is G08014 with the reason of G08010; more than one thing adds ほか" $ do
-      (errs, _, _, _, _) <- activeBuild Dev [TargetHtml] "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
-      map fst errs @?= [DiagnosticCode "G08014"]
-      -- the wording of docs/adr ADR 0057
-      assertBool (show errs) (all (("SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: images/b.svg（" `T.isPrefixOf`) . snd) errs)
+    testCase "root ADR 0547 I2: a broken SVG is G08010 for HTML, as for the PDF, and HTML is not written" $ do
+      (errs, _, html, _, _) <- activeBuild Dev [TargetHtml] "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
+      (errs, html) @?= ([(DiagnosticCode "G08010", "SVG の図版を読めません: images/b.svg（開始のタグが壊れています: svg）")], False)
       (errs2, _, _, _, _) <- activeBuild Dev [TargetHtml] "@figure images/s.svg alt=\"t\"\n" [("images/s.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect onclick=\"\"/><script/></svg>")]
       map snd errs2 @?= ["SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: images/s.svg:1:70（onclick）ほか 1 件"],
     testCase "two @figure of one SVG, one in a list, give one G08014 each, at their blocks" $ do
