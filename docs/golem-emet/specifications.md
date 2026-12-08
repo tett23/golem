@@ -179,6 +179,7 @@ pub fn total :: List Nat -> Nat
 | `Inline.RefKind` | `RefNumber`、`RefTitle`、`RefPage` |
 | `Inline.AkiAmount` | `Zw Rat`、`Sp Nat` |
 | `Inline.Deferred` | なし（中身の読めない値） |
+| `Inline.Span` | なし（中身の読めない値。ソースの範囲か、範囲の無いことを表す。[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
 | `Block.Block` | `Paragraph (Maybe String) Inlines`、`KeyedParagraph String (List StyleKey) Inlines`（キーのある段落スタイルの段落。[Golem ADR 0467](../adr/0467-override-paragraph-style-keys-with-style-arguments.md)）、`Heading Nat HeadingAttrs Inlines`、`BulletList (List ListItem)`、`OrderedList (List ListItem)`、`DefList (List DefGroup)`、`TableBlock Table`、`KeyedTableBlock Table (List StyleKey)`（セルの段落スタイルがキーを持つ表）、`CodeBlock Code`、`FigureBlock Figure`、`ChannelOutput Channel`、`ForcedBreak BreakKind`、`PageControl PageControl`、`BlankLines Nat`、`Separator String`、`TextArtBlock (List String) (Maybe Symbol) (Maybe String) Rat`（文字で描いた絵。行、フォントの役割、読み、縮める倍率の下限。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)） |
 | `Block.StyleKey` | `StyleKey String StyleValue`（段落スタイルのキーと値。キーの名前の順に並ぶ） |
 | `Block.StyleValue` | `StyleWord String`、`StyleString String`（書いたとおりの語か文字列） |
@@ -230,15 +231,28 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 | `Block.bullets`、`Block.numbered` | `List Blocks -> Blocks` | 箇条書き、番号付きリスト |
 | `Block.table` | `List Inlines -> List (List Inlines) -> Blocks` | 見出しの行と本体の行の表 |
 | `Block.definitions` | `List (Inlines, Blocks) -> Blocks` | 定義リスト |
+| `Inline.spanOf` | `Inline.Inline -> Nat -> Nat -> Inline.Span` | 地の文の `s` 文字めから `e` 文字めの手前までの文字の、原稿の範囲（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)） |
+| `Block.spanOf` | `Block.Block -> Inline.Span` | ブロックの原稿の範囲 |
+| `Inline.at`、`Block.at` | `Inline.Span -> Inline.Inline -> Inline.Inline`、`Inline.Span -> Block.Block -> Block.Block` | ノードに範囲を与える |
 
 値の中のソースの位置、ブロックのラベルと言語（[docs/adr/0187](../adr/0187-inline-language-switch.md)）、注の番号とラベル（[root ADR 0422](../adr/0422-references-to-notes.md)）、遅延した式は、データ型の欄に出さない（`Golem.Emet.IR`）。
 外から来たノードは、宣言の欄の後ろに、それらを引く添字を一つ多く持つ。
 パターンは宣言の欄だけを照合するので、関数からは見えない。
-関数が作ったノードは添字を持たず、呼び出しの位置（フィルタではファイルの先頭）を持つ。
+関数が作ったノードは添字を持たず、呼び出しの位置を持つ。
+フィルタが作ったノードは、作った構成子の式の `.emet` の範囲（構成の位置）を持ち、意味論 IR に戻すときに、仕様書の「[フィルタが作ったノードの位置](../specifications.md#フィルタが作ったノードの位置)」の規則で原稿の範囲を借りる（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 関数が作ったブロックは言語を持たず、外のブロックの言語を受け継ぐ。
 ただし、`Separator` は言語を持てず、外の `@lang` により言語が付いた結果は不正な IR として拒否する。
 `style.toml` の区切り関数として呼ぶ場合は、言語のない最上位の結果として展開する。
 `Inline.Deferred` のコンストラクタ `Opaque` は利用者に見せず、値は遅延した式の添字である。
+
+`Span` は、原稿の範囲を Emet の値として扱うための型である（[root ADR 0609](../adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+`Inline.spanOf t s e` は、地の文 `t` の出どころの表を引き、`s` 文字めから `e` 文字めの手前までを覆う最小の原稿の範囲を返す。
+`s` と `e` が等しいときの長さ 0 の範囲、`t` が地の文でないとき、`t` が原稿の位置を持たないとき（借りた位置だけを持つときを含む）の値は、仕様書の「[位置の値 `Span`](../specifications.md#位置の値-span)」の節で定める。
+`e` が地の文の長さを超えるときと、`s` が `e` より大きいときは、G02355 のエラーとし、評価を止める。
+主の位置は `spanOf` を呼んだ式の `.emet` の範囲で、`t` が原稿の位置を持つときは、それを副の位置に置く。
+`Block.spanOf` はブロックの原稿の位置を返し、持たないときは空の Span を返す。
+`Inline.at` と `Block.at` は、ノードの原稿の位置を与えた `Span` にして返す。
+空の Span を与えたときは、ノードをそのまま返す。
 
 高階の関数は、渡された関数の要求をそのまま自分の要求にする型を持つ（[docs/adr/0161](../adr/0161-emet-requirements-and-driver-handlers.md)）。
 組み込みのモジュール `File` は `File.read` だけを持つ。
