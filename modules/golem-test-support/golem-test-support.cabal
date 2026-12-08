@@ -47,6 +47,7 @@ library
     Golem.TestSupport.Manifest
     Golem.TestSupport.PackageDirectory
     Golem.TestSupport.Parallel
+    Golem.TestSupport.Sfnt
     Golem.TestSupport.Skipped
     Golem.TestSupport.TimeLimit
     Golem.TestSupport.Wat

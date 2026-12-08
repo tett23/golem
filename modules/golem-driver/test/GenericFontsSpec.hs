@@ -297,8 +297,8 @@ approvalTests =
           withSystemTempDirectory "golem-font-stage" $ \stage -> do
             let provider = FontProvider $ \files _ _ _ -> do
                   input <- filesRead files "fonts/b.otf"
-                  let embed ix vertical glyphs = do
-                        result <- lfEmbed fakeFonts ix vertical glyphs
+                  let embed ix vertical firstUse glyphs = do
+                        result <- lfEmbed fakeFonts ix vertical firstUse glyphs
                         pure $
                           if whole
                             then fmap (\(f, _) -> (f {PDF.fontProgram = PDF.TrueTypeProgram input}, True)) result

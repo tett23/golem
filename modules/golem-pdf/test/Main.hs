@@ -69,7 +69,7 @@ a4 :: Rect
 a4 = Rect 0 0 (595 * 65536) (842 * 65536)
 
 font :: Font
-font = Font "ABCDEF+Dummy" (TrueTypeProgram "not really a font") False [(1, 500), (2, 1000)] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A"), (2, "漢")] ("Adobe", "Identity", 0)
+font = Font "ABCDEF+Dummy" (TrueTypeProgram "not really a font") False [(1, 500), (2, 1000)] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A"), (2, "漢")] ("Adobe", "Identity", 0)
 
 {- | A real 2×3 baseline JPEG (test/fixtures/tiny.jpg, written by macOS sips,
 which main reads) with an APP2 ICC segment spliced in after SOI. qpdf
@@ -1254,6 +1254,7 @@ tests tinyJpeg =
       DrawingSpec.tests,
       HorizontalScalingSpec.tests,
       PaintSpec.tests,
+      testGroup "exact widths and vertical metrics (golem-pdf ADR 0019)" (metricTests tinyJpeg),
       testGroup
         "CIDSystemInfo (ADR 0006)"
         [ testCase "the CIDFont carries the ROS of the font" $ do
@@ -1298,3 +1299,53 @@ tests tinyJpeg =
         ]
         [Translated <$> sp <*> sp <*> Gen.list (Range.linear 0 3) mark]
     pct = Gen.int (Range.linear 0 100)
+
+{- | The widths and the vertical metrics written exactly (golem-pdf ADR
+0019), and the glyphs of a vertical font drawn where the marks put them at
+the nominal position vector (500, 880).
+-}
+metricTests :: ByteString -> [TestTree]
+metricTests tinyJpeg =
+  [ testCase "golem-pdf ADR 0019 I4, I7: W writes 1000/unitsPerEm of an advance exactly, an integer as an integer" $ do
+      let f = font {fontWidths = [(1, 1229 * 1000 / 2048), (2, 600 * 1000 / 1000), (3, 1 * 1000 / 2048)]}
+          -- a font is written when a page draws with it
+          pdf = readable (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
+      assertBool (show (BS.take 80 (snd (BS.breakSubstring "/W [" pdf)))) ("/W [1 [600.09765625] 2 [600] 3 [0.48828125]]" `BS.isInfixOf` pdf),
+    testCase "golem-pdf ADR 0019 I4: a width that is not a terminating decimal is rounded to six decimals, half to even, without trailing zeros" $ do
+      let f = font {fontWidths = [(1, 1 * 1000 / 1536), (2, 2 * 1000 / 3), (3, 1 / 3), (4, 1 / 240)]}
+          -- a font is written when a page draws with it
+          pdf = readable (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
+      -- 0.6510416…, 666.666…, 0.333…, 0.0041666… (to six decimals 0.004167)
+      assertBool (show (BS.take 80 (snd (BS.breakSubstring "/W [" pdf)))) ("/W [1 [0.651042] 2 [666.666667] 3 [0.333333] 4 [0.004167]]" `BS.isInfixOf` pdf),
+    testCase "golem-pdf ADR 0019 I6: W2 and DW2 are written as given, exactly" $ do
+      let f = font {fontVertical = True, fontVerticalMetrics = [(1, (-1000, 250, 880)), (2, (negate (1229 * 1000 / 2048), 300.5, 1 * 1000 / 1536))], fontDefaultVertical = (868, -1024)}
+          -- a font is written when a page draws with it
+          pdf = readable (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
+      assertBool (show (BS.take 80 (snd (BS.breakSubstring "/DW2" pdf)))) ("/DW2 [868 -1024]" `BS.isInfixOf` pdf)
+      assertBool (show (BS.take 80 (snd (BS.breakSubstring "/W2" pdf)))) ("/W2 [1 1 -1000 250 880 2 2 -600.09765625 300.5 0.651042]" `BS.isInfixOf` pdf),
+    testCase "golem-pdf ADR 0019 I6: a glyph of a vertical font moves by the difference of its position vector from (500, 880)" $ do
+      -- at 10 pt, (250, 900) is 2.5 pt left and 0.2 pt up of (500, 880)
+      let f = font {fontVertical = True, fontVerticalMetrics = [(1, (-1000, 250, 900)), (2, (-1000, 500, 880))]}
+          run m = writePdf (documentWith tinyJpeg [page [m]]) {docFonts = Map.fromList [(FontRef 7, f)]}
+          stream m = BS.concat (inflated (run m))
+          ten = 10 * 65536
+      assertBool "upright" ("1 0 0 1 97.5 700.2 Tm <0001> Tj" `BS.isInfixOf` stream (GlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]))
+      assertBool "the nominal vector stays" ("1 0 0 1 100 700 Tm <0002> Tj" `BS.isInfixOf` stream (GlyphRun (FontRef 7) ten [(2, 100 * 65536, 700 * 65536)]))
+      -- horizontal scaling of 50%: the x of the vector is halved
+      assertBool "scaled" ("1 0 0 1 98.75 700.2 Tm <0001> Tj" `BS.isInfixOf` stream (ScaledGlyphRun (FontRef 7) ten 500 [(1, 100 * 65536, 700 * 65536)]))
+      -- the text matrix 0 -1 1 0 turns (-2.5, 0.2) to (0.2, 2.5)
+      assertBool "turned" ("0 -1 1 0 100.2 702.5 Tm <0001> Tj" `BS.isInfixOf` stream (RotatedGlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]))
+      -- a horizontal font does not move
+      let h = font {fontVerticalMetrics = [(1, (-1000, 250, 900))]}
+          horizontal = BS.concat (inflated (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]]]) {docFonts = Map.fromList [(FontRef 7, h)]}))
+      assertBool "horizontal" ("1 0 0 1 100 700 Tm <0001> Tj" `BS.isInfixOf` horizontal)
+  ]
+  where
+    -- the bytes of a PDF with its streams inflated after them, for the dictionaries in object streams
+    readable pdf = pdf <> BS.concat (inflated pdf)
+    inflated pdf = case BS.breakSubstring "stream\n" pdf of
+      (_, rest) | BS.null rest -> []
+      (_, rest) ->
+        let body = BS.drop 7 rest
+            (content, rest') = BS.breakSubstring "\nendstream" body
+         in [BL.toStrict (Z.decompress (BL.fromStrict content)) | BS.take 1 content == "\x78"] <> inflated rest'
