@@ -26,6 +26,12 @@ module Golem.Emet
     showScheme,
     Handlers (..),
     runBundled,
+    BundledSources (..),
+    productBundledSources,
+    BundledProgram,
+    checkBundledSources,
+    bundledProgram,
+    bundledEntryFor,
     runBundledWithLimit,
     runBundledInlinesWithLimit,
     runBundledBodyWithLimit,
@@ -163,12 +169,29 @@ builtins = foldl' step ([], Map.empty, Map.fromList [snd divInfo]) builtinSource
          in (ds <> es, Map.insert name mi' mods, Map.union globals (Map.fromList defs))
     builtinFile = FileId (-1)
 
+{- | The two sources of the bundled commands: the signatures of the
+driver operations (Host) and the entries (Commands).
+-}
+data BundledSources = BundledSources
+  { bundledHost :: !Text,
+    bundledCommands :: !Text
+  }
+
+-- | The sources Golem ships, constants of this build (root ADR 0611).
+productBundledSources :: BundledSources
+productBundledSources = BundledSources bundledHostSource bundledCommandsSource
+
+-- | The checked bundled commands, or the errors of their check.
+type BundledProgram = Either [Diagnostic] (ModInfo, Globals)
+
 {- | The source and the globals of bundled commands are separate from a
 project's Emet modules. Neither scope can resolve the other's names
-or acquire its handlers by invoking a value from that scope.
+or acquire its handlers by invoking a value from that scope. The sources
+are an argument, and the product passes its constants (root ADR 0611):
+no file of a project reaches the check.
 -}
-bundledProgram :: Either [Diagnostic] (ModInfo, Globals)
-bundledProgram = do
+checkBundledSources :: BundledSources -> BundledProgram
+checkBundledSources sources = do
   let (preludeDiags, prelude, globals) = builtins
       fid = FileId (-1)
       compile prims mods path src = do
@@ -177,9 +200,40 @@ bundledProgram = do
             (diags, info, defs) = checkModule prims scope fid path src m
         if any isError diags then Left diags else Right (info, Map.fromList defs)
   when (any isError preludeDiags) (Left preludeDiags)
-  (host, hostDefs) <- compile True prelude "<bundled>/Host.emet" bundledHostSource
-  (commands, commandDefs) <- compile False (Map.insert "Host" host prelude) "<bundled>/Commands.emet" bundledCommandsSource
+  (host, hostDefs) <- compile True prelude "<bundled>/Host.emet" (bundledHost sources)
+  (commands, commandDefs) <- compile False (Map.insert "Host" host prelude) "<bundled>/Commands.emet" (bundledCommands sources)
   pure (commands, Map.unions [globals, hostDefs, commandDefs])
+
+-- | The bundled commands of this build, checked once.
+bundledProgram :: BundledProgram
+bundledProgram = checkBundledSources productBundledSources
+
+{- | The entry of an action in a checked program, for a call of a kind
+(inline or block), or why it cannot be called (root ADR 0611): E06130
+for sources that do not pass their check, E06131 for no function of the
+entry's name, E06134 for an entry that returns the other kind.
+-}
+bundledEntryFor :: BundledProgram -> BundledAction -> Kind -> SrcSpan -> Either Diagnostic (ModInfo, Globals, FunInfo)
+bundledEntryFor program action kind at = case program of
+  Left diags -> Left (invalidSources at name diags)
+  Right (info, globals) -> case Map.lookup name (miFuns info) of
+    Nothing -> Left (missingEntry at name)
+    Just entry
+      | entryKind (fiScheme entry) /= Just kind -> Left (wrongKind at name kind)
+      | otherwise -> Right (info, globals, entry)
+  where
+    name = fst (bundledEntry action Nothing)
+
+-- | Whether a function returns inlines or blocks, after all its arguments.
+entryKind :: Scheme -> Maybe Kind
+entryKind (Scheme _ _ ty) = case result ty of
+  t
+    | t == tInlines -> Just KindInline
+    | t == tBlocks -> Just KindBlock
+    | otherwise -> Nothing
+  where
+    result (TF _ _ next) = result next
+    result t = t
 
 bundledEntry :: BundledAction -> Maybe Text -> (Name, [HostValue])
 bundledEntry action language =
@@ -234,21 +288,19 @@ runBundled action phase handler at initial =
   withoutCost (runBundledWithLimit stepLimit action phase handler at initial)
 
 runBundledWithLimit :: Int64 -> BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> BundledResult state [Block]
-runBundledWithLimit limit action phase handler at initial
-  | action == ReferenceNote = (Left (invalidBundled at "インラインの命令です"), initial, [], 0)
-  | otherwise = runBundledEntry (checkedBlocks action at) limit action Nothing phase handler at initial
+runBundledWithLimit limit action =
+  runBundledEntry (checkedBlocks action) KindBlock limit action Nothing
 
 runBundledBodyWithLimit :: Int64 -> BundledHandler state -> SrcSpan -> Maybe Text -> state -> BundledResult state [Block]
 runBundledBodyWithLimit limit handler at language =
-  runBundledEntry (checkedBlocks BuildBody at) limit BuildBody language EvaluateManuscript handler at
+  runBundledEntry (checkedBlocks BuildBody) KindBlock limit BuildBody language EvaluateManuscript handler at
 
 runBundledInlinesWithLimit :: Int64 -> BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> BundledResult state [Inline]
-runBundledInlinesWithLimit limit action phase handler at initial
-  | action /= ReferenceNote = (Left (invalidBundled at "ブロックの命令です"), initial, [], 0)
-  | otherwise = runBundledEntry checked limit action Nothing phase handler at initial
+runBundledInlinesWithLimit limit action =
+  runBundledEntry checked KindInline limit action Nothing
   where
-    checked carried =
-      checkedIR at IR.decodeInlines (validateInlines (const (Just maxBound)) (IR.carriedDeferred carried)) carried
+    checked name at carried =
+      checkedIR name at IR.decodeInlines (validateInlines (const (Just maxBound)) (IR.carriedDeferred carried)) carried
 
 withoutCost :: BundledResult state a -> (Either Diagnostic a, state, [Diagnostic])
 withoutCost (result, final, reports, _) = (result, final, reports)
@@ -258,7 +310,8 @@ may return a recovered state with an empty IR, as an import does for
 an unreadable module. A failing call keeps the reported diagnostics.
 -}
 runBundledEntry ::
-  (IR.Carried -> Result -> Either Diagnostic a) ->
+  (Name -> SrcSpan -> IR.Carried -> Result -> Either Diagnostic a) ->
+  Kind ->
   Int64 ->
   BundledAction ->
   Maybe Text ->
@@ -267,39 +320,68 @@ runBundledEntry ::
   SrcSpan ->
   state ->
   BundledResult state a
-runBundledEntry checked limit action language phase handler at initial =
-  case bundledProgram of
-    Left diags -> (Left (invalidBundled at (T.intercalate "、" (map diagMessage diags))), initial, [], 0)
-    Right (info, globals) -> case Map.lookup name (miFuns info) of
-      Nothing -> (Left (invalidBundled at ("同梱の命令がありません: " <> name)), initial, [], 0)
-      Just entry
-        | missing@(_ : _) <- Set.toList (Set.filter (not . permits action phase) (entryRequirements (fiScheme entry))) ->
-            (Left (diagnostic "E05109" Error at ("この段階では使えない組み込み命令の要求です: " <> T.intercalate "、" (map showReq missing))), initial, [], 0)
-        | otherwise ->
-            let (value, (world, carried, reports), used) =
-                  evalCallBundled limit globals at (miPath info, name) args (dispatchBundled handler) (initial, IR.emptyBundledCarried, [])
-                result = value >>= checked carried
-             in (result, either (const initial) (const world) result, concat (reverse reports), used)
+runBundledEntry checked kind limit action language phase handler at initial =
+  case bundledEntryFor bundledProgram action kind at of
+    Left d -> (Left d, initial, [], 0)
+    Right (info, globals, entry)
+      | missing@(_ : _) <- Set.toList (Set.filter (not . permits action phase) (entryRequirements (fiScheme entry))) ->
+          (Left (diagnostic "E05109" Error at ("この段階では使えない組み込み命令の要求です: " <> T.intercalate "、" (map showReq missing))), initial, [], 0)
+      | otherwise ->
+          let (value, (world, carried, reports), used) =
+                evalCallBundled limit globals at (miPath info, name) args (withCostChecked (dispatchBundled handler)) (initial, IR.emptyBundledCarried, [])
+              result = value >>= checked name at carried
+           in (result, either (const initial) (const world) result, concat (reverse reports), used)
   where
     (name, args) = bundledEntry action language
+    -- a handler that returns a negative number of steps is Golem's error (E06133)
+    withCostChecked dispatch remaining op hostArgs st = case dispatch remaining op hostArgs st of
+      Just (_, cost, st') | cost < 0 -> Just (Left (negativeCost at name op), 0, st')
+      outcome -> outcome
 
-invalidBundled :: SrcSpan -> Text -> Diagnostic
-invalidBundled at detail = diagnostic "E06104" Error at ("同梱の命令の出力が不正です: " <> detail)
+-- | The closing words of the codes of Golem's errors (docs/diagnostics.md).
+golemError :: Text
+golemError = "Golem の誤りです。この入力を添えて報告してください"
 
-checkedNodes :: SrcSpan -> [Text] -> a -> Either Diagnostic a
-checkedNodes _ [] nodes = Right nodes
-checkedNodes at errors _ = Left (invalidBundled at (T.intercalate "、" errors))
+-- | E06130: the bundled sources do not pass their check (root ADR 0611).
+invalidSources :: SrcSpan -> Name -> [Diagnostic] -> Diagnostic
+invalidSources at name diags =
+  diagnostic "E06130" Error at ("同梱の .emet が検査を通りません（" <> name <> "）: " <> T.intercalate "、" (map diagMessage diags) <> "。" <> golemError)
 
-checkedIR :: SrcSpan -> (IR.Carried -> SrcSpan -> Result -> Either Text a) -> (a -> [Text]) -> IR.Carried -> Result -> Either Diagnostic a
-checkedIR at decode errors carried value = do
+-- | E06131: the bundled sources have no function of an entry's name.
+missingEntry :: SrcSpan -> Name -> Diagnostic
+missingEntry at name = diagnostic "E06131" Error at ("同梱の .emet に入口がありません（" <> name <> "）。" <> golemError)
+
+-- | E06134: an entry called as a command of the other kind.
+wrongKind :: SrcSpan -> Name -> Kind -> Diagnostic
+wrongKind at name kind =
+  diagnostic "E06134" Error at ("同梱の入口を違う種類の命令として呼びました（" <> name <> "）: " <> kindName <> "の命令として呼びました。" <> golemError)
+  where
+    kindName = if kind == KindInline then "インライン" else "ブロック"
+
+-- | E06133: a handler of a bundled command returned a negative number of steps.
+negativeCost :: SrcSpan -> Name -> Text -> Diagnostic
+negativeCost at name operation =
+  diagnostic "E06133" Error at ("同梱の命令のハンドラが負の評価の手数を返しました（" <> name <> " の " <> operation <> "）。" <> golemError)
+
+-- | E06132: the output of a bundled command is against the rules of the semantic IR.
+invalidBundled :: Name -> SrcSpan -> Text -> Diagnostic
+invalidBundled name at detail =
+  diagnostic "E06132" Error at ("同梱の命令の出力が意味論 IR の規則に反しています（" <> name <> "）: " <> detail <> "。" <> golemError)
+
+checkedNodes :: Name -> SrcSpan -> [Text] -> a -> Either Diagnostic a
+checkedNodes _ _ [] nodes = Right nodes
+checkedNodes name at errors _ = Left (invalidBundled name at (T.intercalate "、" errors))
+
+checkedIR :: Name -> SrcSpan -> (IR.Carried -> SrcSpan -> Result -> Either Text a) -> (a -> [Text]) -> IR.Carried -> Result -> Either Diagnostic a
+checkedIR name at decode errors carried value = do
   nodes <- decoded carried
   toValidate <- maybe (Right nodes) decoded (IR.validationCarried carried)
-  checkedNodes at (errors toValidate) nodes
+  checkedNodes name at (errors toValidate) nodes
   where
-    decoded contents = either (Left . invalidBundled at) Right (decode contents at value)
+    decoded contents = either (Left . invalidBundled name at) Right (decode contents at value)
 
-checkedBlocks :: BundledAction -> SrcSpan -> IR.Carried -> Result -> Either Diagnostic [Block]
-checkedBlocks action at carried = checkedIR at IR.decodeBlocks errors carried
+checkedBlocks :: BundledAction -> Name -> SrcSpan -> IR.Carried -> Result -> Either Diagnostic [Block]
+checkedBlocks action name at carried = checkedIR name at IR.decodeBlocks errors carried
   where
     errors blocks =
       map snd (validateDocument (const (Just maxBound)) (IR.carriedDeferred carried) (Document (spanFile at) blocks))

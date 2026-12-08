@@ -1,0 +1,41 @@
+# IR
+## a.gm
+Document
+  docFile = FileId 1
+  docBlocks =
+    - Block
+        blockSpan = @0..88
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody =
+          Paragraph
+            Nothing
+            - Text
+                @0..87
+                "% the commands that the bundled Emet implements (root ADR 0611), each with a diagnostic"
+    - Block
+        blockSpan = @154..170
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody = Paragraph Nothing [Text @156..169 "English text."]
+    - Block
+        blockSpan = @190..232
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody = Paragraph Nothing [Text @190..217 "本文に注を付けます", Text @228..231 "。"]
+## b.gm
+Document {docFile = FileId 2, docBlocks = []}
+## values.gm
+Document {docFile = FileId 3, docBlocks = []}
+# diagnostics
+G02002	Error	(FileId 1,132,139)	未定義の名前 unknown です
+G02002	Error	(FileId 1,280,288)	未定義の名前 untitled です
+G02033	Error	(FileId 1,171,189)	ファイルがありません: absent.tsv
+G02096	Error	(FileId 2,0,13)	@printings は引数を取りません
+G02132	Error	(FileId 1,141,170)	言語のタグの形が誤っています: en_US!
+G02137	Error	(FileId 1,217,228)	定義されていない注の名前です: none
+G02138	Error	(FileId 1,233,267)	使われない注の本文です: one
+G02276	Error	(FileId 1,108,115)	values.gm が公開していない名前です: missing
+# dependencies
+import a.gm -> values.gm
+# outputs

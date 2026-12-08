@@ -11,7 +11,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Eval.Builtin (BuiltinInline (..), OverridableBlock (..), builtinBlockCommands)
+import Golem.Eval.Builtin (BuiltinInline (..), OverridableBlock (..), builtinBlockCommands, parseOverridableBlock)
 import Golem.Eval.File.Block (fileOverrides)
 import Golem.Eval.File.Context (EvalContext (..), Overrides (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Space (..), builtinInlineCommands, callsBuiltin, noPlugins)
 import Golem.Eval.Functions
@@ -93,6 +93,27 @@ overriding =
 -- | The overrides the tools read of a source ('fileOverrides').
 overridesOf :: EvalContext -> Text -> Overrides
 overridesOf c src = let (file, _, _) = parseAst (FileId 1) src in fileOverrides (ctxFunctions c) (ctxPlugins c) file
+
+{- | A context with every hook of the bundled commands (root ADR 0570)
+set: each does what the built-in command does without one, in the
+ways the tests need, so that the evaluation takes the bundled path.
+-}
+bundled :: EvalContext -> EvalContext
+bundled c =
+  c
+    { ctxBuiltinImport = Just (\_ lookupExports bind -> lookupExports >>= bind),
+      ctxBuiltinTable = Just (\_ _ -> pure []),
+      ctxBuiltinSet = Just (\_ bind -> bind),
+      ctxBuiltinBody = Just (\_ language body -> body language),
+      ctxBuiltinFrameValue = Just (\_ _ _ -> pure []),
+      ctxBuiltinPrintings = Just (\_ _ _ -> pure []),
+      ctxBuiltinNote = Just (\_ define -> define),
+      ctxBuiltinNoteRef = Just (\_ reference -> reference)
+    }
+
+-- | The overridable block names in the order of 'builtinBlockCommands'.
+overridableBlockInOrder :: [Text]
+overridableBlockInOrder = filter (`notElem` fixedBlock) builtinBlockCommands
 
 -- | The overridable block names: every built-in block name but the fixed ones.
 overridableBlock :: [Text]
@@ -192,6 +213,14 @@ tests =
       testCase "root ADR 0471 I6: [note x] in a file that overrides the block note is G02137, a @note x after it included" $ do
         codes blockOnly (listed "note" "本文[note x]。\n") @?= ["G02137"]
         codes blockOnly (listed "note" "本文[note x]。\n\n@note x\n  注。\n") @?= ["G02137"],
+      testCase "root ADR 0611 I2: G02270 of the listed names is the same with and without the bundled commands, for every block and inline name" $ do
+        let refused c ns = [n | n <- ns, "G02270" `elem` codes c (listed n "")]
+        refused (bundled blockOnly) builtinBlockCommands @?= refused blockOnly builtinBlockCommands
+        refused (bundled inlineOnly) builtinInlineCommands @?= refused inlineOnly builtinInlineCommands
+        refused (bundled blockOnly) builtinBlockCommands @?= filter (`elem` fixedBlock) builtinBlockCommands,
+      testCase "root ADR 0611 I2: a plugin's block-overrides take the overridable names alone: table is one, frame is not (G06008)" $ do
+        [n | n <- builtinBlockCommands, Just _ <- [parseOverridableBlock n]] @?= overridableBlockInOrder
+        (fmap (const ()) (parseOverridableBlock "table"), fmap (const ()) (parseOverridableBlock "frame")) @?= (Just (), Nothing),
       testCase "root ADR 0471 I8: { style } leaves the next-style to the built-in paragraph style" $ do
         let style = either (error . show) id (parseStyle (FileId 9) "[paragraph-styles.body]\nnext-style = \"after\"\n\n[paragraph-styles.after]\n")
             c = blockOnly {ctxStyle = style, ctxParaStyles = paraLineBreaks style}
