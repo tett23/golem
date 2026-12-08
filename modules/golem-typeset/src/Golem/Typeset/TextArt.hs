@@ -19,12 +19,12 @@ import Data.Map.Strict qualified as Map
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.Read qualified as TR
 import Golem.Assemble (Book (..))
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
-import Data.Text.Encoding qualified as TE
 import Golem.LayoutSpec (PageGeometry (..), baselineRatio, pageGeometry)
 import Golem.Length (Sp, Unit (Pt), fromSp)
 import Golem.Project.Style.Types (Style)
@@ -125,8 +125,10 @@ textArtBook sourceOf fonts style size book =
     block k b@(Block sp lbl lang body) = case body of
       TextArtBlock t -> case textArtDrawing fonts style size t of
         Left why -> (k, ([], [], [diagnostic "G08127" Error sp why]))
-        Right drawing@(D.Drawing w h _ _)
-          | w <= 0 || h <= 0 -> (k, ([], [], []))
+        Right drawing
+          | (w, h) <- D.drawingSize drawing,
+            w <= 0 || h <= 0 ->
+              (k, ([], [], []))
           | otherwise ->
               let src = sourceOf k t
                in (k + 1, ([Block sp lbl lang (FigureBlock (textArtFigure src t))], [(src, drawing)], []))
@@ -157,7 +159,7 @@ textArtWebBook provider inp
           fonts <- loaded
           drawn <- textArtBook web fonts (piStyle inp) (pgFontSize geom) book
           let made = Map.difference (bookDrawings drawn) (bookDrawings book)
-              svg d@(D.Drawing w h alt _) = TE.encodeUtf8 (standaloneDrawingSvg (w, h) [(Just alt, layoutDrawing d)])
+              svg d = TE.encodeUtf8 (standaloneDrawingSvg (D.drawingSize d) [(Just (D.drawingAlt d), layoutDrawing d)])
           pure drawn {bookDrawings = bookDrawings book, bookImages = Map.union (bookImages book) (Map.map svg made)}
   where
     book = piBook inp

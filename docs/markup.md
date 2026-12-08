@@ -394,10 +394,10 @@ v1 で定めるブロックコマンドは次のとおりである。
 
 図番号は章ごとに自動で振られ、表記は `style.toml` のスタイルで決まる。
 
-Emet が返す `Layout.Drawing` を置くときは、`@figure` の位置引数を省き、`:::` で囲った本体の先頭で Emet の公開ブロックコマンドを呼ぶ。
+Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure` の位置引数を省き、`:::` で囲った本体の先頭で Emet の公開ブロックコマンドを呼ぶ。
 呼び出しの後の段落はキャプションになる。
 図の代替テキストは Emet が返す値を使い、`alt` に別のテキストを指定できる。
-ラベル、図番号と幅は、画像ファイルの図版と同じように指定する。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+ラベル、図番号と幅は、画像ファイルの図版と同じように指定する。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)、[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
 
 ```golem
 @import functions/gallery.emet * as gallery

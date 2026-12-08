@@ -11689,8 +11689,8 @@ Emet の言語としての性質は次のとおりである。
 - 評価は正格だが、`where` の束縛は使ったときに一度だけ評価する。末尾呼び出しは深さを増やさない。これは最適化ではなく言語の約束である。
 - `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。`.gm` に返す値の延べの大きさ（共有をほどいた大きさ）も、その呼び出しの手数の上限と比べ、超えれば E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。
 - `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。組み込みのモジュール `List` と `String` は、つねに名前を付けて参照する。
-- 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
-- 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めより後の取り込みは行ごとに一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
+- 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
+- 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めより後の取り込みは行ごとに一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`Pdf`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
 - 誤りのコードは `E` と 5 桁の数字である（[docs/diagnostics.md](diagnostics.md)）。
 
 ### 関数の要求
@@ -12149,7 +12149,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 そのほかに LSP は、`.emet` について次の機能を持つ。
 
 - diagnostics：読み込み、型の検査、宣言の誤り（E06100 から E06106）、lint（E07100 から E07102）を `.emet` の位置に出す。
-- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と、シグネチャの中ではその別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`File`、`Setting`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中で出す種類は `file`、`command`、`setting` である（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。コマンドの引数の値と、式文脈の `pub fn` のキーワード引数の値の頭では、その引数が求める公開のデータ型の構成子だけを出す（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
+- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と、シグネチャの中ではその別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`Pdf`、`File`、`Setting`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中で出す種類は `file`、`command`、`setting` である（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。コマンドの引数の値と、式文脈の `pub fn` のキーワード引数の値の頭では、その引数が求める公開のデータ型の構成子だけを出す（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 - 宣言への移動：`.gm` のコマンドと式の関数の名前から `.emet` の宣言へ、`.emet` の中の名前から同じ `.emet` か `import` した `.emet` の宣言へ移る。
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
 - ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
@@ -12818,6 +12818,48 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
 `@path` と同じ規則で検査し、未知のグラデーションや開いた部分パスは呼び出し位置の G02326 とする。
 
+### Emet が返す PDF の描画命令
+
+`pub block` の返り値を `Pdf.Program` にすると、PDF の描画命令を型付きの値として Emet で並べ、図版として原稿に置ける。 [root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
+`Pdf.Program` は、図版の幅、高さ、代替テキスト、命令の列を持つ。
+使うファイルは `import Golem.Pdf` で `Golem.Pdf` を取り込む。
+寸法はポイントで表し、座標は図版の左上から右と下を正とする。
+命令は列の順に content stream に書く。
+
+命令と、書く PDF の演算子は次のとおりである。
+
+| 命令 | PDF の演算子 | 引数 |
+| --- | --- | --- |
+| `Pdf.MoveTo`、`Pdf.LineTo`、`Pdf.CurveTo`、`Pdf.ClosePath`、`Pdf.Rectangle` | `m`、`l`、`c`、`h`、`re` | 点（`Pdf.Point x y`）、矩形の角と幅と高さ |
+| `Pdf.StrokePath`、`Pdf.FillPath`、`Pdf.FillStrokePath`、`Pdf.EndPath` | `S`、`f` か `f*`、`B` か `B*`、`n` | 塗りの巻き数規則（`Pdf.NonZero`、`Pdf.EvenOdd`） |
+| `Pdf.ClipPath` | `W n` か `W* n` | 塗りと同じ巻き数規則 |
+| `Pdf.Group` | `q`、行列があれば `cm`、子の命令、`Q` | 任意の `Pdf.Matrix`（六要素）と命令の列 |
+| `Pdf.LineWidth`、`Pdf.LineCap`、`Pdf.LineJoin`、`Pdf.MiterLimit`、`Pdf.Dash` | `w`、`J`、`j`、`M`、`d` | 線幅、線端、線の結合、マイター比、破線の長さの列と位相 |
+| `Pdf.FillColor`、`Pdf.StrokeColor` | `cs` と `sc`、`CS` と `SC` | スウォッチの `Symbol` |
+| `Pdf.Shade` | `sh` | `Pdf.Gradient` とグラデーションの `Symbol` |
+
+パスは `Pdf.MoveTo` か `Pdf.Rectangle` で始め、描画の命令か `Pdf.ClipPath` で終える。
+クリップはパスを消費し、後続の描画をそのグループの中に限る。
+パスの構築の途中には、パスの構築、描画、クリップのほかの命令を書けない。
+空でない命令の列は全体を `q` と `Q` で囲むので、図版の後の描画に変換、クリップ、線と色の状態は残らない。
+空の命令の列は、図版の寸法と代替テキストを持つ図版を置き、描画の演算子を書かない。
+
+スウォッチとグラデーションの名前は、レイアウト IR の図版と同じ表から引く。
+グラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
+印刷用 PDF は色を `DeviceCMYK` で、画面用 PDF は `GolemSRGB` の sRGB で書く。
+グラデーションのシェーディングは図版ごとの資源とし、資源名（`/Sh1` など）は Golem が同じ入力から同じ順に割り当てる。
+シェーディングの座標は、その時点の変換を受ける。
+
+次の返り値は呼び出し位置の E06104 とし、図版を置かず、演算子を一つも書かない。
+
+- 正でない幅か高さ、範囲の外の座標や値。
+- 正でない線幅、1 より小さいマイター比、負の破線の長さか位相、長さがすべて 0 の破線、逆行列を持たない行列。
+- `Pdf.MoveTo` か `Pdf.Rectangle` で始まらないパス、パスの無い描画かクリップ、描かずに終わるパス、パスの構築の途中の別の命令。
+- 呼び出し位置から見えないスウォッチかグラデーションの名前。
+
+図版の配置、改ページ、構造タグ、`@figure` の本体での配置、テキスト出力、HTML と EPUB の G08118 は、レイアウト IR の図版と同じである。
+`golem svg` は、`Pdf.Program` の図版を SVG に書き出さず、G08122 とする。
+
 ### Emet のブロックコマンドが返す SVG の図版
 
 `.emet` の公開ブロック関数は、SVG の文字列を持つ図版を返せる（[root ADR 0439](adr/0439-benchmark-path-drawing.md)）。
@@ -13226,6 +13268,7 @@ ktav は、ワークスペースの `.ktav/font-permissions.json` にある個�
 塗りも線スタイルも指定していないパスは、幅 1 pt の黒い線で描く。
 本文の組版を必要とするブロックはエラーになる。
 `.emet` を渡すときは `--entry` に、引数なしで `Layout.Drawing` を返す公開ブロック関数の名前を書く。
+`Pdf.Program` を返す関数は G08122 とする（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 キャンバスには図版の寸法を使う。
 
 SVG は標準出力に書く。

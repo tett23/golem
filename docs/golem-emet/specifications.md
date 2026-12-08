@@ -61,7 +61,7 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 - レコードは、位置で作る（`Book "題" 2020`）ほか、欄の名前で作れる（`Book { title = "題", year = 2020 }`）。名前で作るときは、すべての欄を一度ずつ書く。欄はパターンで取り出す。
 - 型の別名は `pub type` で公開できる。
 - `where` の束縛と同じ名前のパターンの変数は、E02104 とする。どちらを指すかを読み手に推測させないためである。
-- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`File`、`Setting`）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`、`Setting`）は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`Pdf`、`File`、`Setting`）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`、`Setting`）は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 
 ## .gm から使う関数の宣言
 
@@ -137,7 +137,7 @@ Golem のライブラリは Golem に固有の API で、使うファイルが `
 | 分け | 中身 | 見え方 |
 | --- | --- | --- |
 | 言語の核 | モジュール `List`、`String`、`Symbol`、組み込みの型、コンストラクタ `True`、`False`、`Nothing`、`Just`、関数 `div`、型の別名 `Varargs` | どのファイルでも見える |
-| Golem のライブラリ | `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting` | 取り込んだファイルでだけ見える |
+| Golem のライブラリ | `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting` | 取り込んだファイルでだけ見える |
 
 ### Golem のライブラリの取り込み
 

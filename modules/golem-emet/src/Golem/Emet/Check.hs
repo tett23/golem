@@ -43,6 +43,7 @@ module Golem.Emet.Check
     tInlines,
     tBlocks,
     tDrawing,
+    tProgram,
     gmName,
     gmType,
     gmFieldType,
@@ -192,6 +193,7 @@ golemLibrary =
   [ GolemModule "Golem.Inline" "Inline" ["Inlines"],
     GolemModule "Golem.Block" "Block" ["Blocks"],
     GolemModule "Golem.Layout" "Layout" [],
+    GolemModule "Golem.Pdf" "Pdf" [],
     GolemModule "Golem.File" "File" [],
     GolemModule "Golem.Setting" "Setting" []
   ]
@@ -226,6 +228,10 @@ tBlocks = tList (TC blockTypeKey [])
 
 tDrawing :: Ty
 tDrawing = TC "<builtin>/Layout.emet#Drawing" []
+
+-- | The typed PDF drawing operators a public block function may return (root ADR 0580).
+tProgram :: Ty
+tProgram = TC "<builtin>/Pdf.emet#Program" []
 
 {- | The names of the types every module sees besides 'builtinTypes', each
 the name of another type: @Inlines@, @Blocks@ and @Varargs a@, which is
@@ -1901,7 +1907,7 @@ exportOf cx sig = case sigKind sig of
           resultIs kind resLoc tRes tInlines "Inlines"
           ordered kind typeArity shapes
         KindBlock -> do
-          when (tRes /= tDrawing) (resultIs kind resLoc tRes tBlocks "Blocks または Layout.Drawing")
+          when (tRes `notElem` [tDrawing, tProgram]) (resultIs kind resLoc tRes tBlocks "Blocks、Layout.Drawing または Pdf.Program")
           ordered kind typeArity shapes
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]
