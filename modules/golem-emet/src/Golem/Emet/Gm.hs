@@ -13,6 +13,7 @@ module Golem.Emet.Gm
     separatorFunction,
     filterOf,
     filterFuel,
+    withinSpread,
   )
 where
 
@@ -25,10 +26,10 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Made (settleMade)
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
 import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing)
-import Golem.Doc.Made (settleMade)
 import Golem.Emet.Core (CFun (..), Global (..))
 import Golem.Emet.IR
 import Golem.Emet.Syntax (Loc (..))
@@ -115,6 +116,23 @@ invalid sp e why = diagnostic "E06104" Error sp ("関数の出力が意味論 IR
   where
     exPath' = T.pack (exPath e)
 
+{- | E04103 for a value a function returns to .gm whose expanded size is
+over the limit of the call (root ADR 0612), before it is read back: at the
+declaration of the function, with the caller as related, as E04100 is
+without a frame with a place (root ADR 0609).
+-}
+oversized :: Program -> Export -> Int64 -> SrcSpan -> Result -> Maybe Diagnostic
+oversized p e limit caller r
+  | withinSpread (toInteger limit) r = Nothing
+  | otherwise =
+      let d = diagnostic "E04103" Error (fromMaybe caller (declarationOf p (exPath e) (exFunction e))) message
+       in Just d {diagRelated = [(caller, "呼び出しの元")]}
+  where
+    line = case Map.lookup (exPath e, exFunction e) (prGlobals p) of
+      Just (GFun f) -> T.pack (show (cfLine f))
+      _ -> "?"
+    message = "関数が返した値の延べの大きさが上限（" <> T.pack (show limit) <> "）を超えました: " <> exFunction e <> "（" <> T.pack (exPath e) <> ":" <> line <> "）"
+
 inlineFunction :: Handlers -> Program -> Export -> InlineFunction
 inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgProse <- exArgs e]) (exSignature e) call callMetered
   where
@@ -124,6 +142,7 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
           (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) (withNodes carried hs) p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
+            Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
             Right r -> case decodeInlines carried sp r of
               Left why -> Left [invalid sp e why]
               Right out -> case validateInlines (const (Just maxBound)) (carriedDeferred carried) out of
@@ -142,6 +161,7 @@ blockFunction hs p e
           (result, spent) = callFunctionCountedWithLimit (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
+            Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
             Right r -> case decodeDrawing r of
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
@@ -152,6 +172,7 @@ blockFunction hs p e
           (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) (withNodes carried hs) p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
+            Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
             Right r -> case decodeBlocks carried sp r of
               Left why -> Left [invalid sp e why]
               Right out ->
@@ -162,11 +183,15 @@ blockFunction hs p e
                       errs -> Left [invalid sp e (T.intercalate "、" errs)]
        in (checked, warnings, spent)
 
--- | A separator renderer may return top-level blank lines, but no separator.
-separatorFunction :: Handlers -> Program -> Export -> BlockFunction
-separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
+{- | A separator renderer may return top-level blank lines, but no separator.
+Given the place of the value command of its separator style in style.toml,
+the caller of E04103 (root ADR 0612).
+-}
+separatorFunction :: Handlers -> Program -> SrcSpan -> Export -> BlockFunction
+separatorFunction hs p site e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
   case callFunction hs p sp (exPath e) (exFunction e) [] of
     Left d -> Left [d]
+    Right r | Just d <- oversized p e stepLimit site r -> Left [d]
     Right r -> case decodeBlocks emptyCarried sp r of
       Left why -> Left [invalid sp e why]
       Right out ->
@@ -200,6 +225,7 @@ exprFunction hs p constructors e = do
       let (args, _) = runEnc (arguments e values [])
        in case callFunction hs p sp (exPath e) (exFunction e) args of
             Left d -> Left d
+            Right r | Just d <- oversized p e stepLimit sp r -> Left d
             Right r -> maybe (Left (unmapped sp)) Right (fromResult constructors result r)
     -- at the call, with the declaration of the pub fn (root ADR 0609)
     unmapped sp =
@@ -296,6 +322,7 @@ filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExp
         (result, _, warnings, (commands, carried)) = callFunctionFiltered (filterFuel bytes) hs' p top path (exFunction e) [arg] (Calls (commands0, carried0) call)
      in case result of
           Left d -> Left [d]
+          Right r | Just d <- oversized p e (filterFuel bytes) caller r -> Left [d]
           Right r -> case decodeFilterBlocks carried top caller r of
             Left why -> Left [invalid top e why]
             Right out0 ->
@@ -333,3 +360,29 @@ allBlocks = concatMap (\b -> b : allBlocks (inner b))
       FigureBlock f -> figCaption f
       FrameBlock _ bs -> bs
       _ -> []
+
+{- | Whether the expanded size of a value is the limit or less (root ADR
+0612): the size of the value as a tree without sharing, a string 1 and
+its characters, another atom or a character 1, a list, a tuple or a
+constructor 1 and what it holds. The walk stops once the sum is over the
+limit, so that it reads about as many nodes as the limit, however large
+the value is when sharing is undone; the sum is an Integer, and does not
+wrap round.
+-}
+withinSpread :: Integer -> Result -> Bool
+withinSpread limit v = left limit v >= 0
+  where
+    -- what is left of the limit after the value, negative once it is over
+    left !n x
+      | n < 0 = n
+      | otherwise = case x of
+          RPrim (VString s) -> n - 1 - toInteger (T.length s)
+          RCon _ fields -> many (n - 1) fields
+          RList xs -> many (n - 1) xs
+          RTuple xs -> many (n - 1) xs
+          _ -> n - 1
+    many !n = \case
+      [] -> n
+      y : ys
+        | n < 0 -> n
+        | otherwise -> many (left n y) ys
