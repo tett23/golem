@@ -72,10 +72,11 @@ data Ty
 
 {- | A requirement. Project modules have @file@, with the normalised
 path from the project root (docs/adr/0161), and @command@, the calls of
-inline commands from a filter (root ADR 0608). The private scopes of
+inline commands from a filter (root ADR 0608), and @setting@, a
+setting of the book by its name (root ADR 0614). The private scopes of
 bundled commands can also name the driver's effects (root ADR 0570).
 -}
-data Req = ReqFile !Text | ReqCommand | ReqHost !HostEffect
+data Req = ReqFile !Text | ReqCommand | ReqSetting !Text | ReqHost !HostEffect
   deriving stock (Eq, Ord, Show)
 
 {- | A row of requirements: a set, and the variable of the rest for an
@@ -98,6 +99,7 @@ showReq :: Req -> Text
 showReq = \case
   ReqFile p -> "file \"" <> p <> "\""
   ReqCommand -> "command"
+  ReqSetting n -> "setting \"" <> n <> "\""
   ReqHost e -> effectName e
 
 {- | A row as written in .emet, in the order of fmt: @<file "a.tsv"|e>@, a

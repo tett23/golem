@@ -58,7 +58,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 ### Emet の関数
 
 - **式文脈の呼び出しのキーワード引数（未実装）**：`.gm` の式文脈の関数の呼び出しに `名前=式` の形のキーワード引数を足し、Emet の `pub fn` がコマンドと同じ書き方でキーワード引数を持てるようにする。キーワード引数ごとに、名前の始まりから値の終わりまでの範囲を AST と CBOR に持たせる（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)、[root ADR 0618](adr/0618-give-keyword-arguments-of-expression-calls-a-span.md)）。
-- **本の設定を読む要求 `setting`（未実装）**：Emet の要求に、書字方向（`writing-mode`）と数の縦組みの表記（`vertical-numbers`）を読む `setting` を足す。`@set` の変数と `[vars]` を読む要求と、利用者が書くハンドラは足さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
 - **Emet の評価器のリストのパターンと値の写しの線形の費用**：評価器でリストを `(x : xs)` で分けるパターンは、一度の照合でリストの長さに比例して働くので、このパターンで書いた `List.map` は要素の数の二乗の時間になる。main の 1887b5d5c で、`List.map` を 25,000、50,000、100,000 要素に当てると、ビルドがそれぞれ 2.3 秒、8.9 秒、36.7 秒かかった。また、評価器の値を `Result` に写す `toResult` は、共有した値を参照ごとに別の節に写して共有をほどく。延べの大きさが 2^30 の値を上限 1 億で比べたビルドは、最大の residency が 2.29 GB だった。どちらも新しい ADR で直し、直した後に [root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md) の A2 を測り直す。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
 - **本のフィルタ（未実装）**：文書の全体の意味論 IR を受け取って書き換える Emet の本のフィルタ（`pub book`）を足す。[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md) で実装した E05110 と位置を取る警告の組み込みに依る（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
@@ -246,6 +245,7 @@ v3 の GUI は、次の原則に従って作る。
 - **顔文字、AA、絵文字の短縮名の見本**：[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md) の A1（`extensions/` の `kaomoji`、`aa`、`emoji` を使う横組みと縦組みの見本を PDF と HTML に組み、顔文字が途中で分かれず一つの書体で組まれていること、縦組みで顔文字が横に倒れていること、AA が折り返されずに置く場所に収まっていること、短縮名が絵文字になっていることを目で確かめる）が残っている。見本はまだ無いので、確かめるときに作る。
 - **ICC の登録簿の参照名の確かめ**：台帳の `icc-registry-names.tsv` の参照名（`JC200103`、`FOGRA39`、`CGATS TR 001`）が登録簿にあることを、メンテナーがブラウザで登録簿のページ（https://registry.color.org/cmyk-registry/）を見て確かめ、日付を表と `docs/audits/` に書く。ICC の利用規約が自動の道具での取得を禁じているので、エージェントは確かめない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md) の A1）。
 - **組み込みのコマンドを同梱の Emet に書き換える最初のプルリクエスト**：[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md) の A1（v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で最初にコマンドを書き換えるプルリクエストで、I1 の比較のテストが、書き換えの前のコミットで作った期待の値と一致することを確かめる）が残っている。期待の値は、golem-driver のテスト `BundledGoldenSpec` の golden（`test/golden/adr-0611-i1-*.txt`）で、`examples/driver/bundled/` と `modules/golem-driver/test/fixtures/bundled-diagnostics/` から作った。
+- **本の設定を読む要求 `setting` の文書**：[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) の A3（仕様書、golem-emet の仕様書、diagnostic の一覧、マニュアルが `setting`、`Setting`、E05111 を書き、ロードマップの二つの未決事項が消えていることを、メンテナーが文書の差分を読んで確かめる）が残っている。A1、A2 と不変条件は、golem-emet、golem-driver、golem-lsp のテストが確かめる。
 
 ## 未決事項
 

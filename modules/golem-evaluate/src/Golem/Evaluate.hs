@@ -68,7 +68,7 @@ import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, noHandlers, programExports)
+import Golem.Emet (BookSettings (..), Export (..), Handlers (..), Kind (..), Program, Req (..), noHandlers, programExports, programRequirements)
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
@@ -206,6 +206,12 @@ without [numbers] vertical.
 hostContext :: Style -> HostContext
 hostContext style = HostContext (if maybe False pageVertical (stPage style) then "vertical" else "horizontal") (stNumbersVertical style)
 
+{- | The settings of the book the requirement @setting@ of .emet reads
+(root ADR 0614): the context of a plugin, from the same style.
+-}
+bookSettings :: Style -> BookSettings
+bookSettings style = let HostContext mode numbers = hostContext style in BookSettings mode numbers
+
 -- | Everything up to S1. Stops after a stage that produced errors.
 evaluateProject :: Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
 evaluateProject profile root = evaluateProjectWith (diskFiles root) Map.empty profile root
@@ -262,7 +268,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
             if null emetRoots
               then pure (LoadedFunctions [] Map.empty Nothing)
               else loadFunctions files overlay (functionsFileBase project) manifest0 emetRoots
-          let handlers = requirementHandlers required
+          let handlers = requirementHandlers (bookSettings style) required
               table = functionTableOf handlers project emetRoots functions
               functionFilter = functionFilterOf handlers project (lfProgram functions)
               filterNameDiags = unknownFilters project (lfProgram functions)
@@ -279,8 +285,10 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               -- G03308 of line pitches smaller than their sizes, once for each style and heading level (root ADR 0489)
               -- and G03313 of the paths of master pages without a line style (root ADR 0525)
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
-              -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
-              contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
+              -- style.toml, which the context comes from, when a plugin asks for it (docs/adr/0121)
+              -- or a signature of .emet asks for setting (root ADR 0614): the LSP watches it
+              readsSettings = or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- programRequirements p]
+              contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook)) || readsSettings]
               pdfCheck settings source
                 | hasErrors (sfSyntaxDiagnostics source) = []
                 | otherwise =
@@ -805,7 +813,7 @@ evaluateDrawingManuscript root path style = do
     Right project -> do
       let roots = nub [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
       functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
-      let table = functionTableOf drawingHandlers project roots functions
+      let table = functionTableOf (drawingHandlers style) project roots functions
           results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
           infos = Map.map sourceInfoOf (projectSources project) <> lfSources functions
           ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
@@ -837,14 +845,17 @@ evaluateDrawingEntry root path style entry = do
         [] -> bad ("公開ブロック関数がありません: " <> entry)
         (sig : _)
           | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
-          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces drawingHandlers program) >>= Map.lookup entry . fnBlock ->
+          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces (drawingHandlers style) program) >>= Map.lookup entry . fnBlock ->
               case fst (call Nothing [] [] at) of
                 Left ds -> Left (ProjectFailure ds infos)
                 Right declared -> either bad Right (resolveDrawing style declared)
           | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
 
-drawingHandlers :: Handlers
-drawingHandlers = noHandlers
+{- | The handlers of golem svg: no file, and the settings of the style it
+reads, that of --style or the built-in one (root ADR 0614).
+-}
+drawingHandlers :: Style -> Handlers
+drawingHandlers style = noHandlers {handleSettings = bookSettings style}
 
 drawingManifest :: [ChapterEntry] -> Manifest
 drawingManifest chapters =

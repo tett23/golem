@@ -25,6 +25,8 @@ module Golem.Emet
     ConInfo (..),
     showScheme,
     Handlers (..),
+    BookSettings (..),
+    defaultBookSettings,
     runBundled,
     BundledSources (..),
     productBundledSources,
@@ -106,7 +108,8 @@ data Program = Program
 
 {- | The requirements the signatures of the program write, top-level and
 of where, each where it is written, in the order of the files and of the
-text: what manifest.toml must allow (E05104, docs/adr/0161).
+text: @file@, what manifest.toml must allow (E05104, docs/adr/0161), and
+@setting@, for which the LSP watches style.toml (root ADR 0614).
 -}
 programRequirements :: Program -> [(Req, SrcSpan)]
 programRequirements = prRequirements
@@ -266,6 +269,7 @@ stage and the operations exposed by that entry.
 permits :: BundledAction -> BundledPhase -> Req -> Bool
 permits _ _ ReqFile {} = False
 permits _ _ ReqCommand = False
+permits _ _ ReqSetting {} = False
 permits action phase (ReqHost effect) =
   case action of
     CollectImport -> phase == CollectDependencies && effect == ImportDeclarationEffect
@@ -552,13 +556,16 @@ loadProgram source roots = do
       (checkedMods, checkDiags, defs, _) = foldl' check (Map.empty, [], [], ldFailed loaded) (ldOrder loaded)
       diags = preludeDiags <> ldDiags loaded <> checkDiags
       reqs =
-        [ (ReqFile (T.pack p), mkSpan fid (locStart l) (locEnd l))
+        [ (r, mkSpan fid (locStart l) (locEnd l))
         | path <- ldOrder loaded,
           Just (fid, _, Module decls) <- [Map.lookup path (ldFiles loaded)],
           sig <- concatMap signatures decls,
           RowE _ qs _ <- rowsOfSig sig,
-          ReqE l "file" [raw] <- qs,
-          Right p <- [normalizePath (T.unpack raw)]
+          ReqE l kind [raw] <- qs,
+          r <- case kind of
+            "file" -> [ReqFile (T.pack p) | Right p <- [normalizePath (T.unpack raw)]]
+            "setting" -> [ReqSetting raw | raw `elem` settingNames]
+            _ -> []
         ]
       exports = Map.map miExports checkedMods
       others = Map.map othersOf checkedMods
