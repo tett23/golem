@@ -796,6 +796,18 @@ golemPreflightWith files bins args = do
       if exists then BL.readFile pdfPath else pure ""
     pure (code, out, err, const (pure pdf))
 
+-- | Runs golem once in the project with the font copied in: the exit code, stderr, and whether the PDF exists after it.
+golemBuildOnce :: [(FilePath, String)] -> [String] -> IO (ExitCode, String, Bool)
+golemBuildOnce files args = do
+  font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+  withSystemTempDirectory "golem-cli" $ \tmp -> do
+    createDirectoryIfMissing True (tmp </> "fonts")
+    BL.writeFile (tmp </> "fonts/latin.otf") font
+    mapM_ (\(p, c) -> BL.writeFile (tmp </> p) (BL.fromStrict (TE.encodeUtf8 (T.pack c)))) files
+    (code, _, err) <- readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
+    written <- doesFileExist (tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf")
+    pure (code, err, written)
+
 preflightTests :: TestTree
 preflightTests =
   testGroup
@@ -855,7 +867,7 @@ preflightTests =
         assertEqual disabled ExitSuccess off
         assertBool disabled (not ("G09014" `isInfixOf` disabled)),
       testCase "golem build: G08100 is a warning in dev and an error without the PDF in prod (docs/adr 0081)" $ do
-        (code, _, err, prodPdf) <- golemPreflight (preflightProject "Body \xE000 text.\n") ["build", "--target", "pdf", "--format", "json"]
+        (code, _, err, prodPdf) <- golemPreflight (withoutIntent "Body \xE000 text.\n") ["build", "--target", "pdf", "--format", "json"]
         assertEqual err ExitSuccess code
         case J.eitherDecode (BL.fromStrict (TE.encodeUtf8 (T.pack err))) :: Either String J.Value of
           Left e -> assertFailure (e <> "\n" <> err)
@@ -865,9 +877,15 @@ preflightTests =
         -- golemPreflight builds with --profile prod afterwards: no PDF
         pdf <- prodPdf ""
         pdf @?= ""
-        (code', _, err', _) <- golemPreflight (preflightProject "Body \xE000 text.\n") ["build", "--target", "pdf", "--profile", "prod", "--format", "json"]
+        (code', _, err', _) <- golemPreflight (withoutIntent "Body \xE000 text.\n") ["build", "--target", "pdf", "--profile", "prod", "--format", "json"]
         assertEqual err' (ExitFailure 1) code'
         assertBool err' ("\"code\":\"G08100\",\"severity\":\"error\"" `isInfixOf` err'),
+      testCase "golem-pdf ADR 0019 I3: in PDF/X-4 output G08100 is an error in dev too, and no PDF is written" $ do
+        (code, err, written) <- golemBuildOnce (preflightProject "Body \xE000 text.\n") ["build", "--target", "pdf", "--format", "json"]
+        assertEqual err (ExitFailure 1) code
+        assertBool "no PDF" (not written)
+        assertBool err ("\"code\":\"G08100\",\"severity\":\"error\"" `isInfixOf` err)
+        assertBool err (not ("\"severity\":\"warning\"" `isInfixOf` err)),
       exitsWith (ExitFailure 2) ["preflight", "--profile", "dev"],
       exitsWith (ExitFailure 2) ["preflight", "--rules"],
       testCase "--format json: valid, no summary, G09006 with ppi" $ do
@@ -894,6 +912,14 @@ preflightTests =
     ]
 
 -- | Isolate the unrelated checks from the synthetic output intent.
+-- | The project of 'preflightProject' without the output intent: its PDF is not PDF/X-4.
+withoutIntent :: String -> [(FilePath, String)]
+withoutIntent body =
+  [ (path, if path == "style.toml" then T.unpack (T.replace "\n[color]\nintent = \"intent.icc\"\n" "" (T.pack c)) else c)
+  | (path, c) <- preflightProject body,
+    path /= "intent.icc"
+  ]
+
 withPdfXOff :: String -> String -> [(FilePath, String)]
 withPdfXOff config body =
   ("preflight.toml", "[pdf-x]\nseverity = \"off\"\n" <> config) : preflightProject body

@@ -1771,8 +1771,10 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
                 _ -> pure []
               pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs, Nothing)
       where
-        -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081)
-        glyphs = [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+        -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
+        -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
+        x4 = printed && isJust (stIntent (evStyle e))
+        glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
 
 -- | G07128 of an evaluated project, as the PDF is set (docs/adr/0389).
 pdfSidenoteIndents :: BuildOptions -> Evaluated -> FileId -> [Diagnostic]

@@ -8,14 +8,17 @@ check reads, so cutting the declared length by any amount leaves a used
 reference outside the table. The small tables built here call subroutines
 with computed numbers.
 -}
-module CffSpec (cffTests, randomCffTests, seacTests) where
+module CffSpec (cffTests, cidKeyedTests, randomCffTests, seacTests) where
 
+import Control.Monad (forM_)
 import Data.Bits (shiftR)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Maybe (fromMaybe)
 import Data.Word (Word8)
+import Golem.Font (GlyphOutline (..), OutlineSegment (..), fontUnitsPerEm, glyphOutline, loadFont)
 import Golem.Font.Cff
+import Golem.Font.CidKeyed (CidKeyedError (..), cffGlyphTop, cidKeyedCff, seacComponents)
 import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
@@ -352,3 +355,145 @@ asCollection font =
       u32 o = foldl (\a i -> a * 256 + fromIntegral (BS.index font (o + i))) 0 [0 .. 3] :: Int
       record k = let r = 12 + 16 * k in BS.take 8 (BS.drop r font) <> be32 (u32 (r + 8) + 16) <> BS.take 4 (BS.drop (r + 12) font)
    in "ttcf" <> be32 0x00010000 <> be32 1 <> be32 16 <> BS.take 12 font <> BS.concat (map record [0 .. numTables - 1]) <> BS.drop (12 + 16 * numTables) font
+
+{- | A name-keyed CFF table made CID-keyed (golem-pdf ADR 0019). Source Sans
+Pro is name-keyed, the subset of Source Han Sans CID-keyed. The outlines
+are compared as sofel reads them, from the OpenType font before and from
+the bare CFF table after. The seac rows rewrite the glyph b of Source Sans
+Pro as the seac rows of root ADR 0420 do.
+-}
+cidKeyedTests :: (ByteString, Int) -> (ByteString, Int) -> TestTree
+cidKeyedTests (sans, sansGlyphs) (han, _) =
+  testGroup
+    "a name-keyed CFF made CID-keyed (golem-pdf ADR 0019)"
+    [ testCase "golem-pdf ADR 0019 I1: the Top DICT has the ROS and CIDCount, and neither Encoding nor Private" $ do
+        converted <- convert sans
+        let ops = map fst (topDict converted)
+        take 1 ops @?= [1230]
+        assertBool (show ops) (1234 `elem` ops && 1236 `elem` ops && 1237 `elem` ops && 15 `elem` ops)
+        assertBool (show ops) (16 `notElem` ops && 18 `notElem` ops)
+        -- Adobe-Identity-0, CIDCount the number of glyphs
+        let strings = stringIndex converted
+            sid v = if v < 391 then Nothing else Just (strings !! (v - 391))
+        case lookup 1230 (topDict converted) of
+          Just [r, o, s] -> (sid r, sid o, s) @?= (Just "Adobe", Just "Identity", 0)
+          other -> assertFailure (show other)
+        lookup 1234 (topDict converted) @?= Just [sansGlyphs],
+      testCase "golem-pdf ADR 0019 I1: a CID-keyed table stays as it is" $ do
+        let cff = cffOf han
+        cidKeyedCff cff @?= Right cff,
+      testCase "golem-pdf ADR 0019 I2: every CID has the outline of the glyph of its number" $ do
+        converted <- convert sans
+        before <- loadFont sans >>= either (assertFailure . show) pure
+        converted' <- loadFont converted >>= either (assertFailure . show) pure
+        forM_ [0 .. sansGlyphs - 1] $ \g ->
+          assertEqual ("glyph " <> show g) (glyphOutline before g) (glyphOutline converted' g),
+      testCase "golem-pdf ADR 0019 I2: a seac becomes the outline of its base and its moved accent, without hints" $ do
+        -- b as A with grave 120 units right and 30 up, with a width; and with no offset
+        forM_ [num 200 <> num 120 <> num 30 <> num 65 <> num 193 <> [14], num 0 <> num 0 <> num 65 <> num 193 <> [14]] $ \program -> do
+          let font = used program sans
+          converted <- convert font
+          before <- loadFont font >>= either (assertFailure . show) pure
+          converted' <- loadFont converted >>= either (assertFailure . show) pure
+          assertEqual "the outline of b" (glyphOutline before 29) (glyphOutline converted' 29)
+          -- base and accent stay where they were
+          forM_ [2, 1804] $ \g -> assertEqual ("glyph " <> show g) (glyphOutline before g) (glyphOutline converted' g)
+          -- the CharString of b has no hint and no seac: only rmoveto, rlineto, rrcurveto and endchar
+          let cs = charStrings converted !! 29
+          assertBool (show (BS.unpack cs)) (all (`elem` [5, 8, 14, 21]) (operators cs))
+          assertBool "ends in endchar" (BS.last cs == 14)
+          -- the outline is drawn: the seac of b drew nothing by itself
+          assertBool (show (BS.unpack cs)) (21 `elem` operators cs),
+      testCase "golem-pdf ADR 0019 I2: the base and the accent of a seac are kept in the subset; none when the font has not them" $ do
+        -- b as A (glyph 2) with grave (glyph 1804)
+        seacComponents (cffOf (used (num 0 <> num 0 <> num 65 <> num 193 <> [14]) sans)) [29] @?= [2, 1804]
+        seacComponents (cffOf (used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans)) [29] @?= [1804]
+        seacComponents (cffOf sans) [29] @?= [],
+      testCase "golem-pdf ADR 0019 I8: a seac whose base or accent the font has not is CidKeyedMissingComponent" $ do
+        -- bchar 0, then achar 0: the code 0 has no character in StandardEncoding
+        cidKeyedCff (cffOf (used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans)) @?= Left [CidKeyedMissingComponent 29]
+        cidKeyedCff (cffOf (used (num 0 <> num 0 <> num 65 <> num 0 <> [14]) sans)) @?= Left [CidKeyedMissingComponent 29],
+      testCase "golem-pdf ADR 0019 I6: the top of the control box of a CFF glyph" $ do
+        font <- loadFont sans >>= either (assertFailure . show) pure
+        let upem = toRational (fontUnitsPerEm font)
+        forM_ [0, 2, 29, 1804] $ \g -> do
+          let ys = case glyphOutline font g of
+                OutlinePath segs -> concat [segmentYs s | s <- segs]
+                other -> error (show other)
+              expected = if null ys then Nothing else Just (maximum ys * upem)
+          cffGlyphTop (cffOf sans) g @?= Just expected
+    ]
+  where
+    convert f = either (assertFailure . show) pure (cidKeyedCff (cffOf f))
+    used program f = patch 51650 56 14 program f
+    segmentYs = \case
+      OutlineMove (_, y) -> [y]
+      OutlineLine (_, y) -> [y]
+      OutlineQuad (_, a) (_, b) -> [a, b]
+      OutlineCubic (_, a) (_, b) (_, c) -> [a, b, c]
+      OutlineClose -> []
+
+-- | The CFF table of an OpenType font.
+cffOf :: ByteString -> ByteString
+cffOf f = fromMaybe (error "no CFF table") (sfntCffTable f)
+
+-- the reading of a CFF table by the tests, on its own
+
+be :: ByteString -> Int -> Int -> Int
+be b n o = foldl (\a i -> a * 256 + fromIntegral (BS.index b (o + i))) 0 [0 .. n - 1]
+
+-- | The items of an INDEX and the offset after it.
+indexItems :: ByteString -> Int -> ([ByteString], Int)
+indexItems b o =
+  let count = be b 2 o
+      size = be b 1 (o + 2)
+      offs = [be b size (o + 3 + i * size) | i <- [0 .. count]]
+      base = o + 3 + (count + 1) * size - 1
+   in if count == 0 then ([], o + 2) else ([BS.take (y - x) (BS.drop (base + x) b) | (x, y) <- zip offs (drop 1 offs)], base + last offs)
+
+-- | The integer operands of the entries of a DICT (reals as 0).
+dictEntries :: ByteString -> [(Int, [Int])]
+dictEntries = go []
+  where
+    go ops b = case BS.unpack (BS.take 1 b) of
+      [] -> []
+      [b0]
+        | b0 == 12 -> (1200 + fromIntegral (BS.index b 1), reverse ops) : go [] (BS.drop 2 b)
+        | b0 <= 21 -> (fromIntegral b0, reverse ops) : go [] (BS.drop 1 b)
+        | b0 == 28 -> let v = be b 2 1 in go ((if v >= 0x8000 then v - 0x10000 else v) : ops) (BS.drop 3 b)
+        | b0 == 29 -> let v = be b 4 1 in go ((if v >= 0x80000000 then v - 0x100000000 else v) : ops) (BS.drop 5 b)
+        | b0 == 30 -> let n = maybe (BS.length b) (+ 2) (BS.findIndex (\w -> w `mod` 16 == 15 || w `div` 16 == 15) (BS.drop 1 b)) in go (0 : ops) (BS.drop n b)
+        | b0 >= 32 && b0 <= 246 -> go ((fromIntegral b0 - 139) : ops) (BS.drop 1 b)
+        | b0 >= 247 && b0 <= 250 -> go (((fromIntegral b0 - 247) * 256 + fromIntegral (BS.index b 1) + 108) : ops) (BS.drop 2 b)
+        | otherwise -> go (negate ((fromIntegral b0 - 251) * 256 + fromIntegral (BS.index b 1) + 108) : ops) (BS.drop 2 b)
+      _ -> []
+
+topDict :: ByteString -> [(Int, [Int])]
+topDict b =
+  let (_, afterNames) = indexItems b (be b 1 2)
+      (tops, _) = indexItems b afterNames
+   in concatMap dictEntries (take 1 tops)
+
+stringIndex :: ByteString -> [ByteString]
+stringIndex b =
+  let (_, afterNames) = indexItems b (be b 1 2)
+      (_, afterTops) = indexItems b afterNames
+   in fst (indexItems b afterTops)
+
+charStrings :: ByteString -> [ByteString]
+charStrings b = case lookup 17 (topDict b) of
+  Just [o] -> fst (indexItems b o)
+  other -> error (show other)
+
+-- | The operators of a CharString without subroutine calls, numbers skipped.
+operators :: ByteString -> [Int]
+operators b = case BS.unpack (BS.take 1 b) of
+  [] -> []
+  [b0]
+    | b0 == 28 -> operators (BS.drop 3 b)
+    | b0 == 255 -> operators (BS.drop 5 b)
+    | b0 >= 32 && b0 <= 246 -> operators (BS.drop 1 b)
+    | b0 >= 247 -> operators (BS.drop 2 b)
+    | b0 == 12 -> (1200 + fromIntegral (BS.index b 1)) : operators (BS.drop 2 b)
+    | otherwise -> fromIntegral b0 : operators (BS.drop 1 b)
+  _ -> []

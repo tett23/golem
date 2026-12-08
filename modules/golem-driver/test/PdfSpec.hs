@@ -227,8 +227,9 @@ pdfPipelineTests =
         (sans, _) <- realLatinFonts
         let renamed = renameTable "CFF " "CFX " sans
             expected = diagnostic "G08018" Error (mkSpan (FileId 3) 0 0) "フォントから CFF の表を取り出せません: fonts/sans.otf"
-        cffFontProgram (FileId 3) "fonts/sans.otf" renamed @?= Left expected
-        case cffFontProgram (FileId 3) "fonts/sans.otf" sans of
+        let at _ = mkSpan (FileId 3) 0 0
+        cffFontProgram (FileId 3) "fonts/sans.otf" at renamed @?= Left [expected]
+        case cffFontProgram (FileId 3) "fonts/sans.otf" at sans of
           Right (P.CffProgram b) -> BS.take 3 b @?= BS.pack [1, 0, 4]
           other -> assertFailure (either show (const "another program") other),
       testCase "an error the embedding returns stops the build at the top of style.toml, and no PDF is written (golem-pdf ADR 0011, 0013)" $ do
@@ -237,7 +238,7 @@ pdfPipelineTests =
         -- is known to reach G08018 through the real provider (golem-pdf ADR 0013)
         let failing =
               FontProvider $ \files fid style locals ->
-                fmap (\lf -> lf {lfEmbed = \_ _ _ -> pure (Left [diagnostic "G08018" Error (mkSpan fid 0 0) "フォントから CFF の表を取り出せません: fonts/sans.otf"])})
+                fmap (\lf -> lf {lfEmbed = \_ _ _ _ -> pure (Left [diagnostic "G08018" Error (mkSpan fid 0 0) "フォントから CFF の表を取り出せません: fonts/sans.otf"])})
                   <$> loadFonts golemFontProvider files fid style locals
         b <- buildMarksFilesWith "Text.\n" (\o -> o {optFonts = failing}) (Just sansStyle) [("fonts/sans.otf", sans)]
         map diagCode (bErrors b) @?= [DiagnosticCode "G08018"]
@@ -353,11 +354,11 @@ pdfPipelineTests =
           testCase "root ADR 0420 I2: two arguments besides the width are G08114" $
             seacBuild (seacUsed (seacNum 65 <> seacNum 193 <> [14])) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08114"], False)),
           testCase "root ADR 0420 I2: an achar whose character the charset has not is G08115" $
-            -- code 166 is florin (SID 101), which the font has not
-            seacBuild (seacUsed (seacProgram 65 166)) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08115"], False)),
+            -- code 166 is florin (SID 101), which the font has not; G08135 as well, as the CFF cannot be made CID-keyed (golem-pdf ADR 0019)
+            seacBuild (seacUsed (seacProgram 65 166)) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08115", DiagnosticCode "G08135"], False)),
           testCase "root ADR 0420 I2: bchar 0, a code of no character in StandardEncoding, is G08115" $
-            -- FreeType reads it, and the PDF would be written without the check
-            seacBuild (seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115"], False)),
+            -- FreeType reads it, and the PDF would be written without the check; G08135 as well (golem-pdf ADR 0019)
+            seacBuild (seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115", DiagnosticCode "G08135"], False)),
           testCase "root ADR 0420 I2: a component that is a seac itself is G08116" $
             seacBuild (seacAccent (seacProgram 65 66) . seacUsed (seacProgram 65 193)) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08116"], False)),
           testCase "root ADR 0420 I2: a seac in a CID-keyed font is G08117" $ do
