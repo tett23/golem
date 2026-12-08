@@ -330,7 +330,7 @@ silence-info = ["G07047"]
 
 `.emet` で、定義していない名前、型、型変数、コンストラクタ、組み込みのモジュール、レコードの欄を参照した。
 シグネチャだけがあって等式のない関数と束縛も、このコードとする。
-`import` の後に、Golem のライブラリのモジュール（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting`）でない名前を書いたときも、このコードとする（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+`import` の後に、Golem のライブラリのモジュール（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting`）でない名前を書いたときも、このコードとする（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 位置はその名前である。
 
 - メッセージ: `未定義の名前 <名前> です`（型、コンストラクタ、モジュール、欄も同じ形）、`関数 <名前> の等式がありません`、`取り込めるモジュール <名前> はありません`
@@ -438,7 +438,7 @@ silence-info = ["G07047"]
 
 `.emet` の一つのファイルで、型、コンストラクタ、関数のシグネチャ、`where` の束縛のシグネチャ、レコードの欄、一つのパターンの中の変数を二度定義した。
 組み込みの型、コンストラクタ、関数、モジュールの名前と重なる定義と、`where` の束縛と同じ名前のパターンの変数も、このコードとする。
-Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`、`Setting`）も、そのファイルが取り込むかどうかによらず、このコードとする。
+Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`Pdf`、`File`、`Setting`）も、そのファイルが取り込むかどうかによらず、このコードとする。
 位置は二度めの定義である。
 
 - メッセージ: `型 <名前> を二度定義しています`、`型 <名前> は組み込みのモジュールの名前と重なります`、`変数 <名前> を一つのパターンに二度書いています`、`変数 <名前> は where の束縛と同じ名前です` など
@@ -596,7 +596,7 @@ Golem のライブラリのモジュールを取り込んでいません
 ### 意味
 
 `.emet` で、Golem のライブラリのモジュールの修飾名（`Inline.text`、`Block.Paragraph`、`Layout.Drawing`、`File.read`）か型の別名（`Inlines`、`Blocks`）を、そのモジュールを `import` で取り込まずに書いた（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
-Golem のライブラリは `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting` で、取り込んだファイルでだけ見える。
+Golem のライブラリは `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting` で、取り込んだファイルでだけ見える。
 値の位置、型の位置、コンストラクタとパターンの位置のどれでも、書いた箇所ごとに一つ出す。
 位置はその修飾名か別名で、パターンや型の適用の引数を含めない。
 
@@ -1171,11 +1171,12 @@ Golem が同梱する組み込み命令の要求を、登録先の処理段階�
 宣言に文字列の名前を書かず、関数の名前（`taxIncluded` のように英大文字や `_` を含むもの）をそのまま使うときも、このコードとし、メッセージに文字列で書く形を添える。
 `pub fn` に名前の文字列を書いたときも、このコードとする。
 `pub fn` は式文脈から `.emet` の名前のまま呼ぶからである。
+`pub fn` のキーワード引数の名前も、同じ理由で `[a-z][a-z0-9]*` の識別子に限り、文字列で書いた名前と、この規則に合わない名前をこのコードとする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 位置は、その名前である。
 
-- メッセージ: `コマンドとフィルタの名前は、英小文字で始まり、英小文字、数字、- だけで書きます: "<名前>"`、`関数の名前 <名前> は .gm のコマンドの名前になりません。pub <種類> "<候補>" <名前> のように、名前を文字列で書きます`、`キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: <名前>`、`pub fn は .emet の名前のまま式から呼ぶので、名前の文字列を書けません: <名前>`
+- メッセージ: `コマンドとフィルタの名前は、英小文字で始まり、英小文字、数字、- だけで書きます: "<名前>"`、`関数の名前 <名前> は .gm のコマンドの名前になりません。pub <種類> "<候補>" <名前> のように、名前を文字列で書きます`、`キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: <名前>`、`pub fn は .emet の名前のまま式から呼ぶので、名前の文字列を書けません: <名前>`、`pub fn のキーワード引数の名前は、英小文字で始まり、英小文字と数字だけで書きます: <名前>`、`pub fn のキーワード引数の名前は、文字列で書けません: <名前>`
 - 段階とモジュール: `.gm` から使う関数の宣言（golem-emet の `Golem.Emet.Check`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)
 
 ### 主な原因
 
@@ -1199,11 +1200,11 @@ pub inline "tax-included" taxIncluded :: Nat -> Inlines
 
 ### 意味
 
-`pub inline` の戻り値が `Inlines` でない、`pub block` の戻り値が `Blocks` または `Layout.Drawing` でない、`pub filter` の型が `Blocks -> Blocks`（要求の列を付けたものを含む）でない、`pub book` の型が `List Blocks -> List Blocks`（要求の列を付けたものを含む）でない（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）、`pub fn` の戻り値が `.gm` の値に写せない（`Nat`、`Int`、`Rat`、`String`、`Bool`、それらの `List` でない）。
+`pub inline` の戻り値が `Inlines` でない、`pub block` の戻り値が `Blocks`、`Layout.Drawing`、`Pdf.Program` のどれでもない、`pub filter` の型が `Blocks -> Blocks`（要求の列を付けたものを含む）でない、`pub book` の型が `List Blocks -> List Blocks`（要求の列を付けたものを含む）でない（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）、`pub fn` の戻り値が `.gm` の値に写せない（`Nat`、`Int`、`Rat`、`String`、`Bool`、それらの `List` でない）。
 位置は戻り値の型か、フィルタと本のフィルタではシグネチャの型である。
 呼び出しのときに出るものは、呼び出しの位置に出し、副の位置に `pub fn` の宣言の `.emet` の範囲を一つ置き、文言を「pub fn の宣言」とする（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
-- メッセージ: `pub <種類> の戻り値は <型> です: <名前> :: <書いた型>`、`pub block の戻り値は Blocks または Layout.Drawing です: <名前> :: <書いた型>`、`pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: <名前>`、`pub book の型は List Blocks -> List Blocks か、要求の列を付けた List Blocks -> <...> List Blocks です: <名前>`、`pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: <名前> :: <書いた型>`
+- メッセージ: `pub <種類> の戻り値は <型> です: <名前> :: <書いた型>`、`pub block の戻り値は Blocks、Layout.Drawing または Pdf.Program です: <名前> :: <書いた型>`、`pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: <名前>`、`pub book の型は List Blocks -> List Blocks か、要求の列を付けた List Blocks -> <...> List Blocks です: <名前>`、`pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: <名前> :: <書いた型>`
 - 段階とモジュール: `.gm` から使う関数の宣言（golem-emet の `Golem.Emet.Check`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)、[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)
 
@@ -1251,18 +1252,17 @@ pub inline "tax-included" taxIncluded :: Nat -> Inlines
 
 ### 意味
 
-キーワード引数（シグネチャの `(名前 :: 型 = 既定の値)`）に既定の値がない、既定の値がその型のリテラルでない、位置が誤っている（位置引数か可変長引数の前、散文スロットか本体の後ろ）、または `.gm` から呼ぶコマンドでない関数（`pub fn`、`pub filter`、`pub book`、種類の語のない関数、`where` の束縛）、データ型の欄、型の別名にキーワード引数がある。
+キーワード引数（シグネチャの `(名前 :: 型 = 既定の値)`）に既定の値がない、既定の値がその型のリテラルでない、位置が誤っている（位置引数か可変長引数の前、散文スロットか本体の後ろ）、または `.gm` から呼ぶコマンドと `pub fn` でない関数（`pub filter`、`pub book`、種類の語のない関数、`where` の束縛）、データ型の欄、型の別名にキーワード引数がある。
 位置は、そのキーワード引数か既定の値である。
 
-- メッセージ: `キーワード引数には既定の値を書きます: <名前>`、`キーワード引数の既定の値は <型> のリテラルに限ります: <名前>`、`キーワード引数は位置引数と可変長引数の後ろに置きます: <名前>`、`キーワード引数は散文スロットと本体の前に置きます: <名前>`、`キーワード引数は、インラインのコマンドとブロックコマンドだけが持てます: <名前>`、`キーワード引数は、.gm から呼ぶインラインのコマンドとブロックコマンドの引数にだけ書けます`、`フィルタはキーワード引数を持てません: <名前>`、`本のフィルタはキーワード引数を持てません: <名前>`
+- メッセージ: `キーワード引数には既定の値を書きます: <名前>`、`キーワード引数の既定の値は <型> のリテラルに限ります: <名前>`、`キーワード引数は位置引数と可変長引数の後ろに置きます: <名前>`、`キーワード引数は散文スロットと本体の前に置きます: <名前>`、`キーワード引数は、.gm から呼ぶインラインのコマンド、ブロックコマンド、pub fn の関数の引数にだけ書けます`（種類の語のない関数では、後ろに `: <名前>` を付ける）、`フィルタはキーワード引数を持てません: <名前>`、`本のフィルタはキーワード引数を持てません: <名前>`
 - 段階とモジュール: `.gm` から使う関数の宣言（golem-emet の `Golem.Emet.Check`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)（本のフィルタ）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)（本のフィルタ）、[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)
 
 ### 主な原因
 
 - 既定の値を書き忘れた。
 - 既定の値に式（`1 + 1`）を書いた。既定の値はリテラルに限る。
-- `pub fn` にキーワード引数を書いた。式文脈の呼び出しはキーワード引数を持たない。
 
 ### 直し方
 
@@ -1280,7 +1280,7 @@ pub inline price :: Nat -> (tax :: Bool = True) -> Inlines
 ### 意味
 
 `.gm` から呼んだ関数かフィルタが返した値が、意味論 IR の不変条件（`Golem.Doc.Validate`）に反する。
-ルビの中のルビ、整数の欄の範囲の外の値（int64）、レイアウト IR の図版の寸法や描画項目の誤り、ブロックコマンドが返した見出し、一覧の出力、改ページ、改ページの制御、行アキ、フィルタが作った図版などである。
+ルビの中のルビ、整数の欄の範囲の外の値（int64）、レイアウト IR の図版の寸法や描画項目の誤り、`Pdf.Program` の寸法、オペランド、パスの誤りと見えないスウォッチやグラデーションの名前（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）、ブロックコマンドが返した見出し、一覧の出力、改ページ、改ページの制御、行アキ、フィルタが作った図版などである。
 ブロックコマンドが作った図版のうち、出力の最上位にあり、`web` を持たず、`source` が `data:image/svg+xml,` で始まるものは、SVG の図版として受け付ける（[root ADR 0439](adr/0439-benchmark-path-drawing.md)）。
 それ以外の図版（プロジェクトのファイルを指すもの、PNG や JPEG の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）は、このエラーになる。
 ブロックコマンドの出力は、プラグインのブロックコマンドと同じく、文書の最上位でないブロックとして検査する。
@@ -1920,14 +1920,17 @@ LSP では、エディタで開いているファイルにも出す。
 コマンドの引数で、キーワード引数の並びの後に、位置引数の並びの要素がある。
 `*[式]` は位置引数として、`**[式]` はキーワード引数として数える。
 位置引数の並びは位置引数と `*[式]` からなり、キーワード引数の並びは `key=value` と `**[式]` からなる。
+式文脈の関数の呼び出し（`f(式, 名前=式)`）で、キーワード引数の後に位置引数があるときもこのコードとする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
+このときは呼び出しについて一つだけ出し、位置は最初の誤った位置引数の前の `,` から、読み飛ばした最後の引数の終わりまでである。読み飛ばした引数は使わず、関数は呼ばない。
 
-- メッセージ: `位置引数と *[...] は、key=value と **[...] より前に書きます`
+- メッセージ: `位置引数と *[...] は、key=value と **[...] より前に書きます`。式文脈の呼び出しでは `位置引数は、key=value より前に書きます`
 - 段階とモジュール: 構文（golem-parser）
-- ADR: [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md)、[golem-parser ADR 0013](golem-parser/adr/0013-splat-after-keyword-arguments.md)
+- ADR: [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md)、[golem-parser ADR 0013](golem-parser/adr/0013-splat-after-keyword-arguments.md)、[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)
 
 ### 主な原因
 
 - コマンドの引数で、`key=value` の後に位置引数を書いた。
+- 式文脈の呼び出しで、`名前=式` の後に位置引数を書いた（`[= book.yen(tax=false, 1000)]`）。
 - `**[式]` の後に、位置引数か `*[式]` を書いた。
 
 ### 直し方
@@ -3057,7 +3060,7 @@ wrap は start か end です
 
 ### 直し方
 
-画像のパスを一つ書くか、本体の先頭に `Layout.Drawing` を返す Emet の公開ブロックコマンドを書く。
+画像のパスを一つ書くか、本体の先頭に `Layout.Drawing` か `Pdf.Program`（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）を返す Emet の公開ブロックコマンドを書く。
 
 ## G02033
 
@@ -4306,10 +4309,11 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 位置は、二度めから後のそれぞれの引数の全体である。
 `**[式]` を展開したキーが、前のキーワード引数か前の展開のキーと重なるときもこの誤りとする（[docs/adr/0112](adr/0112-spread-arguments.md)）。
 展開したキーの位置は、その `**[...]` である。
+式文脈の関数の呼び出しのキーワード引数にも当てる（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。そのときは関数を呼ばず、位置は二度めから後のそれぞれのキーワード引数の全体である。
 
 - メッセージ: `同じキーを二度書いています: <キー>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Table`、`Golem.Eval.File.Block`）
-- ADR: [golem-parser ADR 0013](golem-parser/adr/0013-splat-after-keyword-arguments.md)、[docs/adr/0112](adr/0112-spread-arguments.md)
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Table`、`Golem.Eval.File.Block`、`Golem.Eval.Expr`）
+- ADR: [golem-parser ADR 0013](golem-parser/adr/0013-splat-after-keyword-arguments.md)、[docs/adr/0112](adr/0112-spread-arguments.md)、[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)
 
 ### 主な原因
 
@@ -5491,12 +5495,13 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 ### 意味
 
 `.emet` の関数のコマンドに、そのシグネチャにないキーワード引数を書いた。
+式文脈の呼び出しで、`pub fn` のシグネチャにないキーワード引数を書いたときと、組み込みの関数かデータ型の構成子にキーワード引数を書いたときもこのコードとする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 関数は呼ばない。
-位置は、そのキーワード引数である。
+位置は、コマンドではそのキーワード引数、式文脈の呼び出しではそのキーワード引数の名前である。
 
 - メッセージ: `シグネチャにないキーワード引数です: <名前>（<コマンド> のキーワード引数: <名前の一覧>）`、`シグネチャにないキーワード引数です: <名前>（<コマンド> はキーワード引数を取りません）`
-- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`、`Golem.Eval.Expr`）。式文脈の呼び出しでは、`<コマンド>` の位置に関数の名前を書く
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)、[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)
 
 ### 主な原因
 
@@ -5550,11 +5555,11 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 語の `true` と `false` は真偽値として写す。
 メッセージには、何番目の値か（キーワード引数ならその名前）と、求めた型と、渡した値の型を書く。
 関数は呼ばない。
-位置は、呼び出しである。
+位置は、呼び出しである。ただし、式文脈の呼び出しのキーワード引数では、その値である（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 
 - メッセージ: `引数の型が合いません: <関数> の <番号> 番目の値は <型> を求めますが、<値の型>です`。キーワード引数では `引数の型が合いません: <関数> のキーワード引数 <名前> は <型> を求めますが、<値の型>です`
 - 段階とモジュール: 静的パスでは位置と値が確定する語や文字列を検査。式と展開から決まる引数は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)、[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)
 
 ### 主な原因
 
@@ -17798,16 +17803,16 @@ FreeType も、CID-keyed のフォントの seac を誤りとして扱い、読�
 
 ### 意味
 
-HTML または EPUB の出力に、Emet のブロックコマンドが返した `Layout.Drawing` の図版がある。
+HTML または EPUB の出力に、Emet のブロックコマンドが返した `Layout.Drawing` か `Pdf.Program` の図版がある。
 位置は、図版を返したブロックコマンドの呼び出し位置である。
 
 - メッセージ: `レイアウト IR の図版は HTML と EPUB に出力できません`
 - 段階とモジュール: 出力（golem-driver の `Golem.Driver`）
-- ADR: [root ADR 0579](adr/0579-draw-emet-gradient-paths-from-ir.md)
+- ADR: [root ADR 0579](adr/0579-draw-emet-gradient-paths-from-ir.md)、[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
 
 ### 主な原因
 
-- PDF で組むレイアウト IR の図版がある原稿を、HTML や EPUB に出力した。
+- PDF で組むレイアウト IR の図版か PDF の描画命令の図版がある原稿を、HTML や EPUB に出力した。
 
 ### 直し方
 
@@ -17899,7 +17904,7 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 
 - メッセージ: 問題のある指定と理由を示す
 - 段階とモジュール: 単体出力（golem-cli、golem-driver、golem-evaluate）
-- ADR: [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)、[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+- ADR: [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)、[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)、[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
 
 ### 主な原因
 
@@ -17907,6 +17912,7 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 - `.emet` の公開ブロック関数が引数を取るか、返り値の型が異なる。
 
 - `--figure` に書いたラベルが対象の図版にないか、一括出力のファイル名が重なっている。
+- SVG にする図版が `Pdf.Program` を返した。PDF の描画命令の図版は SVG に書き出さず、図版の位置にこのエラーを出す。
 
 ### 直し方
 

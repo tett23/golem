@@ -32,6 +32,7 @@ kindForRule = \case
   "PowExpr" -> Just NBinaryExpr
   "UnaryExpr" -> Just NUnaryExpr
   "CallExpr" -> Just NCallExpr
+  "CallKwArg" -> Just NCallKeywordArgument
   "NumberLiteral" -> Just NLiteral
   "StringLiteral" -> Just NLiteral
   "SymbolLiteral" -> Just NLiteral
@@ -114,6 +115,7 @@ kindForToken = \case
   "Keyword" -> KKeyword
   "Rest" -> KError
   "SkippedArgs" -> KError
+  "SkippedCallArgs" -> KError
   "SkippedExpr" -> KError
   "SkippedReserved" -> KError
   "ERROR" -> KError

@@ -202,7 +202,19 @@ publicConstructorTests =
           edited <- updateFile ws "a.gm" complete
           map locPath (definition edited "a.gm" polyAt) @?= ["two.emet"]
           partial <- updateFile edited "a.gm" incomplete
-          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Poly"]
+          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Poly"],
+      testCase "root ADR 0613: constructor completion follows the expected ADT of a keyword argument of a pub fn" $
+        withConstructors $ \ws -> do
+          let imports = "@import kw.emet * as kw\n\n"
+              complete = imports <> "[= kw.pick(1, w=kw.Shared(\"a\"))]\n"
+              incomplete = imports <> "[= kw.pick(1, w=kw."
+              nested = imports <> "[kw.wrap [= kw.pick(1, w=kw."
+          edited <- updateFile ws "a.gm" complete
+          map cmpLabel (completions edited "a.gm" (offsetIn complete "kw.Shared" 5)) @?= ["Shared"]
+          partial <- updateFile edited "a.gm" incomplete
+          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Shared"]
+          inCommand <- updateFile edited "a.gm" nested
+          map cmpLabel (completions inCommand "a.gm" (BS.length (TE.encodeUtf8 nested))) @?= ["Shared"]
     ]
   where
     declarationName path needle source =
@@ -214,7 +226,8 @@ publicConstructorTests =
               ("a.gm", constructorChapter),
               ("one.emet", adtSource),
               ("two.emet", adtSource <> "pub data Extra = TwoOnly\n"),
-              ("function.emet", ordinarySource)
+              ("function.emet", ordinarySource),
+              ("kw.emet", keywordSource)
             ]
       forM_ files $ \(path, source) -> BS.writeFile (tmp </> path) (TE.encodeUtf8 source)
       openWorkspace tmp >>= act
@@ -228,6 +241,16 @@ publicConstructorTests =
           "read _ = \"read\"",
           "pub inline present :: Generic Nat -> Inlines -> Inlines",
           "present _ body = body"
+        ]
+    keywordSource =
+      T.unlines
+        [ "import Golem.Inline",
+          "pub data Wrapper = Shared String",
+          "pub data Other = Elsewhere",
+          "pub fn pick :: Nat -> (w :: Wrapper = Shared \"x\") -> String",
+          "pick _ _ = \"p\"",
+          "pub inline wrap :: Inlines -> Inlines",
+          "wrap body = body"
         ]
     ordinarySource = "pub fn same :: String -> String\nsame value = value\n"
     constructorChapter =

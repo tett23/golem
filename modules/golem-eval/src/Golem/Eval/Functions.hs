@@ -29,6 +29,8 @@ module Golem.Eval.Functions
     unloadedDiagnostic,
     ArgError (..),
     argErrorDiagnostic,
+    unknownKeywordDiagnostic,
+    keywordTypeDiagnostic,
     checkPositionalCount,
     positionalValues,
     fitValue,
@@ -276,6 +278,20 @@ positionalValues ps vs = do
       pure (xs <> [VArray rest])
   where
     fitAt i t v = maybe (Left (WrongType i t v)) Right (fitValue t v)
+
+{- | G02119 at the name of a keyword argument the signature of a function
+has not: the name, and the keyword arguments the function has, or that it
+takes none. The same for a command and for a call in the expression
+context (root ADR 0613).
+-}
+unknownKeywordDiagnostic :: SrcSpan -> Text -> [Text] -> Text -> Diagnostic
+unknownKeywordDiagnostic sp name known k =
+  diagnostic "G02119" Error sp ("シグネチャにないキーワード引数です: " <> k <> "（" <> name <> (if null known then " はキーワード引数を取りません）" else " のキーワード引数: " <> T.intercalate "、" known <> "）"))
+
+-- | G02121 at the value of a keyword argument whose type does not fit (root ADR 0613).
+keywordTypeDiagnostic :: SrcSpan -> Text -> Text -> ArgType -> Value -> Diagnostic
+keywordTypeDiagnostic sp name k t v =
+  diagnostic "G02121" Error sp ("引数の型が合いません: " <> name <> " のキーワード引数 " <> k <> " は " <> argTypeText t <> " を求めますが、" <> typeName v <> "です")
 
 checkPositionalCount :: Params -> Int -> Either ArgError ()
 checkPositionalCount ps count

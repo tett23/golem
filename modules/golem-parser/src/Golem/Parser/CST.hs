@@ -102,6 +102,8 @@ data SyntaxKind
   | NBinaryExpr
   | NUnaryExpr
   | NCallExpr
+  | -- | a keyword argument name=expr of a call in the expression context (root ADR 0613)
+    NCallKeywordArgument
   | NLiteral
   | NVarExpr
   | NArrayExpr

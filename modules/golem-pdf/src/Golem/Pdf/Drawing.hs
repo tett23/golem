@@ -10,6 +10,8 @@ module Golem.Pdf.Drawing
     PathPaint (..),
     PathStroke (..),
     PathSeg (..),
+    DrawOp (..),
+    DrawColor (..),
     drawingContent,
     drawingContentForRecoloring,
     drawingGradients,
@@ -46,6 +48,38 @@ data DrawItem
   | DrawProcessGradient !GradientGeometry ![(Rational, ProcessColor)] ![PathSeg]
   | -- | the matrix [a b c d e f], a clip (x, y, width, height) in the coordinates of the group, the items inside
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
+  | -- | typed PDF drawing operators (root ADR 0580), written inside q and Q when there are any
+    DrawOperators ![DrawOp]
+  deriving stock (Eq, Show)
+
+{- | A PDF drawing operator of 'DrawOperators' (root ADR 0580). A clip
+consumes its path and is written as W n or W* n.
+-}
+data DrawOp
+  = OpMove !(Rational, Rational)
+  | OpLine !(Rational, Rational)
+  | OpCurve !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
+  | OpClose
+  | OpRect !(Rational, Rational) !Rational !Rational
+  | OpStroke
+  | OpFill !FillRule
+  | OpFillStroke !FillRule
+  | OpEndPath
+  | OpClip !FillRule
+  | -- | q, the matrix [a b c d e f] as cm when there is one, the operators, Q
+    OpGroup !(Maybe [Rational]) ![DrawOp]
+  | OpLineWidth !Rational
+  | OpLineCap !LineCap
+  | OpLineJoin !LineJoin
+  | OpMiterLimit !Rational
+  | OpDash ![Rational] !Rational
+  | OpFillColor !DrawColor
+  | OpStrokeColor !DrawColor
+  | OpShade !Gradient
+  deriving stock (Eq, Show)
+
+-- | Process colour in DeviceCMYK for print, sRGB in GolemSRGB for the screen.
+data DrawColor = ProcessColor !ProcessColor | RgbColor !Rgb8
   deriving stock (Eq, Show)
 
 type ProcessColor = (Int, Int, Int, Int)
@@ -109,6 +143,11 @@ drawingGradients = gradientNames . concatMap gradients . drItems
       DrawProcessPath {} -> []
       DrawPath {} -> []
       DrawGroup _ _ inner -> concatMap gradients inner
+      DrawOperators ops -> concatMap shadings ops
+    shadings = \case
+      OpShade g -> [g]
+      OpGroup _ ops -> concatMap shadings ops
+      _ -> []
 
 drawingContentWithPrecision :: Int -> Drawing -> ByteString
 drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
@@ -119,6 +158,8 @@ drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
     names = drawingGradients drawing
     point (x, y) = fixed x <> sp <> fixed y
     item = \case
+      DrawOperators [] -> mempty
+      DrawOperators ops -> "q" <> nl <> mconcat (map operator ops) <> "Q" <> nl
       DrawGroup m clip inner ->
         "q "
           <> mconcat [fixed v <> sp | v <- m]
@@ -170,6 +211,32 @@ drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
               (Nothing, Just _) -> "S"
               (Nothing, Nothing) -> "n"
          in "q" <> nl <> fill <> stroke <> path <> op <> nl <> "Q" <> nl
+    dash ds phase = "[" <> mconcat (zipWith (\i d -> (if i == (0 :: Int) then mempty else sp) <> fixed d) [0 ..] ds) <> "] " <> fixed phase <> " d" <> nl
+    winding NonZero = mempty
+    winding EvenOdd = "*"
+    color space values = case values of
+      ProcessColor (c, m, y, k) -> "/DeviceCMYK " <> space <> nl <> mconcat [fixed (Color.percentRatio v) <> sp | v <- [c, m, y, k]]
+      RgbColor rgb -> let (r, g, b) = Color.rgb8Components rgb in "/GolemSRGB " <> space <> nl <> mconcat [component digits v <> sp | v <- [r, g, b]]
+    operator = \case
+      OpMove p -> point p <> " m" <> nl
+      OpLine p -> point p <> " l" <> nl
+      OpCurve a b c -> point a <> sp <> point b <> sp <> point c <> " c" <> nl
+      OpClose -> "h" <> nl
+      OpRect p w hh -> point p <> sp <> fixed w <> sp <> fixed hh <> " re" <> nl
+      OpStroke -> "S" <> nl
+      OpFill r -> "f" <> winding r <> nl
+      OpFillStroke r -> "B" <> winding r <> nl
+      OpEndPath -> "n" <> nl
+      OpClip r -> "W" <> winding r <> " n" <> nl
+      OpGroup m inner -> "q" <> nl <> maybe mempty (\vs -> mconcat [fixed v <> sp | v <- vs] <> "cm" <> nl) m <> mconcat (map operator inner) <> "Q" <> nl
+      OpLineWidth w -> fixed w <> " w" <> nl
+      OpLineCap c -> B.intDec (capNumber c) <> " J" <> nl
+      OpLineJoin j -> B.intDec (joinNumber j) <> " j" <> nl
+      OpMiterLimit m -> fixed m <> " M" <> nl
+      OpDash ds phase -> dash ds phase
+      OpFillColor c -> color "cs" c <> "sc" <> nl
+      OpStrokeColor c -> color "CS" c <> "SC" <> nl
+      OpShade g -> "/Sh" <> B.intDec (names Map.! g) <> " sh" <> nl
     seg = \case
       SegMove p -> point p <> " m" <> nl
       SegLine p -> point p <> " l" <> nl
@@ -200,4 +267,11 @@ screenDrawing d = d {drItems = map screen (drItems d)}
         DrawPath (PathPaint (rgb <$> fill) NonZero ((\(c, w) -> PathStroke (rgb c) w ButtCap MiterJoin 4 [] 0) <$> stroke)) segs
       DrawProcessGradient geometry stops segs -> DrawGradient NonZero geometry [(at, rgb c) | (at, c) <- stops] segs
       DrawGroup matrix clip items -> DrawGroup matrix clip (map screen items)
+      DrawOperators ops -> DrawOperators (map screenOp ops)
       item -> item
+    screenOp = \case
+      OpFillColor (ProcessColor c) -> OpFillColor (RgbColor (rgb c))
+      OpStrokeColor (ProcessColor c) -> OpStrokeColor (RgbColor (rgb c))
+      OpShade g -> OpShade (screenGradient g)
+      OpGroup m ops -> OpGroup m (map screenOp ops)
+      other -> other

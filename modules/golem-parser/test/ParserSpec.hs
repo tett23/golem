@@ -243,12 +243,16 @@ tests =
       testCase "an empty item followed by a trailing blank line is an error" $ do
         assertBool "- \\n is an error" (not (null (codes "- \n")))
         codes "- \n  " @?= codes "- \n",
-      testCase "every grammar label has its own diagnostic code" $ do
+      -- the order of the arguments of a command and of a call is one cause (root ADR 0613)
+      testCase "every grammar label has its own diagnostic code, but the order of arguments in a command and in a call" $ do
         ls <- grammarLabels
         assertBool "table_row is a label" ("table_row" `elem` ls)
-        let cs = map (fst . labelCode . Just) ls
-        assertBool "no label falls back to G01029" ("G01029" `notElem` cs)
+        assertBool "call_arg_order is a label" ("call_arg_order" `elem` ls)
+        let code = fst . labelCode . Just
+            cs = map code (filter (/= "call_arg_order") ls)
+        assertBool "no label falls back to G01029" ("G01029" `notElem` map code ls)
         sort (nub cs) @?= sort cs
+        code "call_arg_order" @?= code "arg_order"
         fst (labelCode (Just "table_row")) @?= "G01023",
       -- docs/adr ADR 0016
       testCase "a backslash at the end of a line is a hard break" $ do

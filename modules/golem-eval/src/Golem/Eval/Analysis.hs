@@ -114,17 +114,17 @@ inferExpr env (Located _ e) = case e of
         t <- numOf b
         num (f s t)
   -- a pub fn of a .emet returns the type of its signature (docs/adr/0162)
-  ECall "FontTag.Tag" _ -> Just (SChoice "FontTag")
-  ECall "PathFill.Gradient" _ -> Just (SChoice "PathFill")
-  ECall f _ | f `elem` featureConstructorNames -> Just (SChoice "Feature")
-  ECall f _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
+  ECall "FontTag.Tag" _ _ -> Just (SChoice "FontTag")
+  ECall "PathFill.Gradient" _ _ -> Just (SChoice "PathFill")
+  ECall f _ _ | f `elem` featureConstructorNames -> Just (SChoice "Feature")
+  ECall f _ _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
     Just (Loaded fns) -> Map.lookup name (fnExpr fns) >>= argStatic . efResult
     _ -> Nothing
   -- a pub fn listed by @import (root ADR 0451)
-  ECall f _ | Just ref <- Map.lookup f (envListed env) -> case ref of
+  ECall f _ _ | Just ref <- Map.lookup f (envListed env) -> case ref of
     Loaded fns -> Map.lookup f (fnExpr fns) >>= argStatic . efResult
     Unloaded _ -> Nothing
-  ECall f args -> case (f, args) of
+  ECall f args _ -> case (f, args) of
     ("sqrt", [_]) -> num TRat
     ("floor", [x]) -> numOf x >>= num . min TInt
     ("ceil", [x]) -> numOf x >>= num . min TInt
@@ -169,7 +169,7 @@ analyse :: Env -> Located Expr -> Maybe Diagnostic
 analyse env (Located rsp e) = listToMaybe (mapMaybe (analyse env) (children e) <> here)
   where
     here = case e of
-      ECall f [_, d]
+      ECall f [_, d] []
         | f `elem` ["round", "fixed"],
           inferExpr env d /= Just (SNum TNat),
           "doc" `notElem` freeNames d,
@@ -188,7 +188,7 @@ children :: Expr -> [Located Expr]
 children = \case
   EArray xs -> xs
   EHash kvs -> map snd kvs
-  ECall _ xs -> xs
+  ECall _ xs kws -> xs <> map (snd . locValue) kws
   EUnary _ x -> [x]
   EBinary _ a b -> [a, b]
   ERange a b -> [a, b]

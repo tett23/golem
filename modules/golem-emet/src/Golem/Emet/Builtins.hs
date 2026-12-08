@@ -41,6 +41,7 @@ builtinSources =
     ("Inline", "<builtin>/Inline.emet", inlineSource),
     ("Block", "<builtin>/Block.emet", blockSource),
     ("Layout", "<builtin>/Layout.emet", layoutSource),
+    ("Pdf", "<builtin>/Pdf.emet", pdfSource),
     ("Symbol", "<builtin>/Symbol.emet", "pub name :: Symbol -> String\n"),
     ("Setting", "<builtin>/Setting.emet", settingSource)
   ]
@@ -499,6 +500,27 @@ stringSource =
       "",
       "pub map :: (Char -> e Char) -> String -> e String",
       "map f s = fromChars (List.map f (chars s))"
+    ]
+
+{- | The typed PDF drawing operators (root ADR 0580): a program has its
+width, height, alt text and operators; colours and shadings name the
+swatches and gradients visible at the call.
+-}
+pdfSource :: Text
+pdfSource =
+  T.unlines
+    [ "pub data Program = Program Rat Rat String (List Operator)",
+      "pub data Point = Point Rat Rat",
+      "pub data Operator = MoveTo Point | LineTo Point | CurveTo Point Point Point | ClosePath | Rectangle Point Rat Rat",
+      "  | StrokePath | FillPath Fill | FillStrokePath Fill | EndPath | ClipPath Fill",
+      "  | Group (Maybe Transform) (List Operator)",
+      "  | LineWidth Rat | LineCap Cap | LineJoin Join | MiterLimit Rat | Dash (List Rat) Rat",
+      "  | FillColor Symbol | StrokeColor Symbol | Shade Shading",
+      "pub data Fill = NonZero | EvenOdd",
+      "pub data Cap = ButtCap | RoundCap | SquareCap",
+      "pub data Join = MiterJoin | RoundJoin | BevelJoin",
+      "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat",
+      "pub data Shading = Gradient Symbol"
     ]
 
 layoutSource :: Text

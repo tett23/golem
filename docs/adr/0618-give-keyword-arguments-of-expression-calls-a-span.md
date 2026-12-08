@@ -1,6 +1,6 @@
 # ADR 0618: 式文脈の呼び出しのキーワード引数に範囲を持たせる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

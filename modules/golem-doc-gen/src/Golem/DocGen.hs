@@ -5,7 +5,7 @@ golem-doc cannot depend on it, since cabal rejects the cycle with
 golem-doc: the properties of golem-doc that use the generators are in the
 test suite of this package (docs/adr/0197).
 -}
-module Golem.DocGen (genDocument, genInline, genExpr, genInt64) where
+module Golem.DocGen (genDocument, genInline, genExpr, genCallWithKeywords, genInt64) where
 
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
@@ -155,8 +155,33 @@ genExpr =
         AST.EBinary <$> Gen.element binaryOps <*> genExpr <*> genExpr,
         AST.ERange <$> genExpr <*> genExpr,
         AST.EUnary AST.Negate <$> genExpr,
-        AST.ECall <$> genText <*> Gen.list (Range.linear 0 2) genExpr
+        AST.ECall <$> genText <*> Gen.list (Range.linear 0 2) genExpr <*> Gen.list (Range.linear 0 2) genKeyword
       ]
+
+{- | A call with at least one keyword argument (root ADR 0613), its span
+holding those of its arguments.
+-}
+genCallWithKeywords :: Gen (AST.Located AST.Expr)
+genCallWithKeywords = do
+  kws <- Gen.list (Range.linear 1 3) genKeyword
+  f <- genText
+  xs <- Gen.list (Range.linear 0 2) genExpr
+  let end = maximum (map (spanEnd . AST.locSpan) kws)
+  pure (AST.Located (SrcSpan (FileId 0) 0 end) (AST.ECall f xs kws))
+
+{- | A keyword argument whose spans the decoder takes (root ADR 0618): the
+value in its file, after the name, ending where the argument ends.
+-}
+genKeyword :: Gen (AST.Located (Text, AST.Located AST.Expr))
+genKeyword = do
+  name <- genText
+  AST.Located vs v <- genExpr
+  gap <- Gen.int (Range.linear 0 3)
+  let len = spanEnd (AST.keywordNameSpan (AST.Located (SrcSpan (spanFile vs) 0 0) (name, AST.Located vs v)))
+      start = max 0 (spanStart vs - len - gap)
+      valueStart = max (spanStart vs) (start + len)
+      valueEnd = max (spanEnd vs) valueStart
+  pure (AST.Located (SrcSpan (spanFile vs) start valueEnd) (name, AST.Located (SrcSpan (spanFile vs) valueStart valueEnd) v))
 
 binaryOps :: [AST.BinaryOp]
 binaryOps = [AST.Add, AST.Sub, AST.Mul, AST.Div, AST.Mod, AST.Pow, AST.OpEq, AST.OpNe, AST.OpLt, AST.OpLe, AST.OpGt, AST.OpGe]

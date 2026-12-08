@@ -183,6 +183,8 @@ standaloneSvg file width height entry styleFile = do
                       | Just def <- Map.lookup index (erPaths result) ->
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
+                      | Just Drawing.Program {} <- Map.lookup (figSource fig) (erDrawings result) ->
+                          Left (failure infos span' programSvgMessage)
                       | Just native <- Map.lookup (figSource fig) (erDrawings result) ->
                           Right [(Just (figAlt fig), layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
@@ -191,10 +193,12 @@ standaloneSvg file width height entry styleFile = do
       (".gm", Nothing, _, _) -> bad ".gm の SVG に正の絶対長さの --width と --height が必要です"
       (".gm", Just _, _, _) -> bad "--entry は .emet の SVG で使います"
       (".emet", Just public, Nothing, Nothing) ->
-        fmap (\native@(Drawing.Drawing w h alt _) -> standaloneDrawingSvg (w, h) [(Just alt, layoutDrawing native)])
-          <$> evaluateDrawingEntry root name style public
+        (>>= entrySvg) <$> evaluateDrawingEntry root name style public
       (".emet", _, _, _) -> bad ".emet の SVG には --entry だけを指定します。幅と高さは描画の値で決まります"
       _ -> bad "入力ファイルには .gm または .emet を指定します"
+    entrySvg = \case
+      Drawing.Program {} -> Left (failure initial at programSvgMessage)
+      native -> Right (standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
     styles = case styleFile of
       Nothing -> pure (first (\ds -> ProjectFailure ds initial) (loadStyle (FileId 0) Nothing))
       Just path -> do
@@ -255,12 +259,30 @@ withProjectDrawings manifest consume
             failed = failure (projectManifestFile project) sources
         case evBook e of
           Just book | not (null (pageHides book)) -> Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources)
+          Just book
+            | all ((/= Error) . diagSeverity) diagnostics,
+              programs@(_ : _) <- programFigures book ->
+                Left (failed [(sp, programSvgMessage) | sp <- programs] "")
           Just book | all ((/= Error) . diagSeverity) diagnostics -> consume failed (projectDrawings book)
           _ -> Left (ProjectFailure diagnostics sources)
   where
     failure fid sources sites message =
       let causes = if null sites then [(mkSpan fid 0 0, message)] else sites
        in ProjectFailure [diagnostic "G08122" Error sp why | (sp, why) <- causes] sources
+
+-- | The PDF drawing operators of Emet have no SVG form (root ADR 0580).
+programSvgMessage :: Text
+programSvgMessage = "PDF の描画命令の図版は SVG に書き出せません"
+
+-- | The places of the figures of the project drawn by PDF drawing operators.
+programFigures :: Book -> [SrcSpan]
+programFigures book =
+  [ sp
+  | Document _ blocks <- bookDocs book,
+    Block sp _ _ (FigureBlock fig) <- allFigures blocks,
+    Drawing.isFigureDrawingSource (figSource fig),
+    Just Drawing.Program {} <- [Map.lookup (figSource fig) (bookDrawings book)]
+  ]
 
 projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]
 projectDrawings book =

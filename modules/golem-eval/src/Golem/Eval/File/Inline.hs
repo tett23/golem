@@ -41,6 +41,7 @@ module Golem.Eval.File.Inline
     choiceArgument,
     writtenChoice,
     evalAnalysed,
+    evalAnalysedAll,
     NaturalError (..),
     naturalArg,
     LineRange (..),
@@ -208,7 +209,7 @@ functionArgumentDiagnostics :: Bool -> Maybe [Diagnostic] -> SrcSpan -> Text -> 
 functionArgumentDiagnostics checkArity staticArity sp name ps args vals =
   let known = map kpName (prKeywords ps)
       unknown = [(ksp, k) | A.Located _ (A.Keyword (A.Located ksp k) _) <- args, k `notElem` known]
-      unknownDiagnostic (ksp, k) = diagnostic "G02119" Error ksp ("シグネチャにないキーワード引数です: " <> k <> "（" <> name <> (if null known then " はキーワード引数を取りません）" else " のキーワード引数: " <> T.intercalate "、" known <> "）"))
+      unknownDiagnostic (ksp, k) = unknownKeywordDiagnostic ksp name known k
       positionalArguments = [(asp, result) | (A.Located asp (A.Positional _), result) <- zip args vals]
       positional = [(i, asp, v) | (i, (asp, Just v)) <- zip [1 ..] positionalArguments]
       positionalCount = length positionalArguments
@@ -233,7 +234,7 @@ functionArgumentDiagnostics checkArity staticArity sp name ps args vals =
         | (A.Located asp (A.Keyword (A.Located ksp k) _), Just v) <- zip args vals
         ]
       keywordTypeErrors =
-        [ diagnostic "G02121" Error vsp ("引数の型が合いません: " <> name <> " のキーワード引数 " <> k <> " は " <> argTypeText (kpType kp) <> " を求めますが、" <> typeName v <> "です")
+        [ keywordTypeDiagnostic vsp name k (kpType kp) v
         | (vsp, k, v) <- keywordValues,
           Just kp <- [lookupKeyword k],
           isNothing (fitValue (kpType kp) v)
@@ -397,8 +398,8 @@ noteRefs e = do
      in s {stListedRefs = Set.union (stListedRefs s) (Set.intersection listed (Set.fromList (names <> callsOf e)))}
   where
     callsOf (A.Located _ x) = case x of
-      A.ECall f xs | isNothing (splitNamespace f) -> f : concatMap callsOf xs
-      A.ECall _ xs -> concatMap callsOf xs
+      A.ECall f xs kws | isNothing (splitNamespace f) -> f : concatMap callsOf (xs <> map (snd . A.locValue) kws)
+      A.ECall _ xs kws -> concatMap callsOf (xs <> map (snd . A.locValue) kws)
       A.EArray xs -> concatMap callsOf xs
       A.EHash kvs -> concatMap (callsOf . snd) kvs
       A.EUnary _ a -> callsOf a
@@ -411,9 +412,9 @@ noteRefs e = do
       A.EArray xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EHash kvs -> Map.unionsWith Set.union (map (nsRefsOf . snd) kvs)
       -- a function of a .emet uses its namespace (docs/adr/0162)
-      A.ECall f xs | f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureConstructorNames) -> Map.unionsWith Set.union (map nsRefsOf xs)
-      A.ECall f xs | Just (ns, n) <- splitNamespace f -> Map.unionsWith Set.union (Map.singleton ns (Set.singleton n) : map nsRefsOf xs)
-      A.ECall _ xs -> Map.unionsWith Set.union (map nsRefsOf xs)
+      A.ECall f xs kws | f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureConstructorNames) -> Map.unionsWith Set.union (map nsRefsOf (xs <> map (snd . A.locValue) kws))
+      A.ECall f xs kws | Just (ns, n) <- splitNamespace f -> Map.unionsWith Set.union (Map.singleton ns (Set.singleton n) : map nsRefsOf (xs <> map (snd . A.locValue) kws))
+      A.ECall _ xs kws -> Map.unionsWith Set.union (map nsRefsOf (xs <> map (snd . A.locValue) kws))
       A.EUnary _ a -> nsRefsOf a
       A.EBinary _ a b -> Map.unionWith Set.union (nsRefsOf a) (nsRefsOf b)
       A.ERange a b -> Map.unionWith Set.union (nsRefsOf a) (nsRefsOf b)
@@ -457,7 +458,7 @@ substitute en le@(A.Located sp e) = case e of
   A.EVar _ -> either (const le) (valueToExpr le) (evalExpr en le)
   A.EArray xs -> A.Located sp (A.EArray (map (substitute en) xs))
   A.EHash kvs -> A.Located sp (A.EHash [(k, substitute en v) | (k, v) <- kvs])
-  A.ECall f xs -> A.Located sp (A.ECall f (map (substitute en) xs))
+  A.ECall f xs kws -> A.Located sp (A.ECall f (map (substitute en) xs) [A.Located ksp (k, substitute en v) | A.Located ksp (k, v) <- kws])
   A.EUnary o a -> A.Located sp (A.EUnary o (substitute en a))
   A.EBinary o a b -> A.Located sp (A.EBinary o (substitute en a) (substitute en b))
   A.ERange a b -> A.Located sp (A.ERange (substitute en a) (substitute en b))
@@ -502,12 +503,14 @@ evalInline ctx inHeading (A.Located sp i) = case i of
                   -- G02091: an integer of the IR out of int64 (golem-doc ADR 0006)
                   if any overLimit (exprNumbers e')
                     then report (tooBigDiagnostic sp) >> pure []
-                    else
-                      if all (all inInt64 . ratioInts) (exprNumbers e')
-                        then pure [Deferred sp (DeferredExpr e')]
-                        else outOfInt64 sp >> pure []
-        else case evalExpr en e >>= embedValue sp of
-          Left d -> report d >> pure []
+                    else -- keyword arguments here are of functions that take none: errors known now (root ADR 0613)
+                      case keywordDiagnostics e of
+                        ds@(_ : _) -> mapM_ report ds >> pure []
+                        []
+                          | all (all inInt64 . ratioInts) (exprNumbers e') -> pure [Deferred sp (DeferredExpr e')]
+                          | otherwise -> outOfInt64 sp >> pure []
+        else case evalExprAll en e >>= either (Left . pure) Right . embedValue sp of
+          Left ds -> mapM_ report ds >> pure []
           Right t -> pure [Text sp t]
 
 -- | An inline command, its repeated keys dropped (golem-parser ADR 0013).
@@ -1857,7 +1860,11 @@ argValueAtType sp expected = \case
   A.ExprArg e -> do
     noteRefs e
     en <- env
-    pure (maybe (evalExpected en expected e) Left (analyse en e))
+    -- the errors of a call after the first are reported here (root ADR 0613)
+    case maybe (evalExpectedAll en expected e) (Left . pure) (analyse en e) of
+      Left (d : ds) -> mapM_ report ds >> pure (Left d)
+      Left [] -> pure (evalExpected en expected e)
+      Right v -> pure (Right v)
   A.Word w | Just (a, b) <- rangeWord w -> case [q | Just (_, q) <- map numberOf [a, b], overLimit q] of
     _ : _ -> pure (Left (tooBigDiagnostic sp))
     [] -> do
@@ -1907,6 +1914,10 @@ rangeDiagnostic sp w = diagnostic "G02113" Error sp ("範囲を受け取らな�
 -- | The evaluation of an expression after the analysis (docs/adr ADR 0102).
 evalAnalysed :: Env -> A.Located A.Expr -> Either Diagnostic Value
 evalAnalysed en e = maybe (evalExpr en e) Left (analyse en e)
+
+-- | As 'evalAnalysed', with every error of a call with keyword arguments (root ADR 0613).
+evalAnalysedAll :: Env -> A.Located A.Expr -> Either [Diagnostic] Value
+evalAnalysedAll en e = maybe (evalExprAll en e) (Left . pure) (analyse en e)
 
 -- | Why an argument is no natural number (docs/adr ADR 0102).
 data NaturalError
@@ -2153,7 +2164,7 @@ exprNumbers (A.Located _ e) = case e of
   A.ERat q -> [q]
   A.EArray xs -> concatMap exprNumbers xs
   A.EHash kvs -> concatMap (exprNumbers . snd) kvs
-  A.ECall _ xs -> concatMap exprNumbers xs
+  A.ECall _ xs kws -> concatMap exprNumbers (xs <> map (snd . A.locValue) kws)
   A.EUnary _ a -> exprNumbers a
   A.EBinary _ a b -> exprNumbers a <> exprNumbers b
   A.ERange a b -> exprNumbers a <> exprNumbers b

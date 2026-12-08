@@ -190,6 +190,8 @@ labelCode = \case
   Just "close" -> ("G01017", "ここに閉じ括弧 ] が必要です")
   Just "comment_close" -> ("G01018", "コメントが段落の中で閉じていません")
   Just "arg_order" -> ("G01019", "位置引数と *[...] は、key=value と **[...] より前に書きます")
+  -- the same cause in the parentheses of a call, which have no *[...] nor **[...] (root ADR 0613)
+  Just "call_arg_order" -> ("G01019", "位置引数は、key=value より前に書きます")
   Just "expr" -> ("G01020", "式を解釈できません")
   Just "bracket" -> ("G01021", "[ の後にはコマンド名か = が必要です。本文の [ は \\[ と書きます")
   Just "table_row" -> ("G01023", "表の行は | で始まり | で終わります")

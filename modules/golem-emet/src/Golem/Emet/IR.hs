@@ -746,6 +746,7 @@ inlineD cx = \case
       RCon "LocRange" [a, b] -> (\x y -> LocRange (toInteger x) (toInteger y)) <$> natD a <*> natD b
       RCon "LocText" [t] -> LocText <$> strD t
       r -> bad ("引用の位置の値ではない値です: " <> shown r)
+
 akiD :: Result -> Dec AkiAmount
 akiD = \case
   RCon "Zw" [q] -> AkiZw <$> ratD q
@@ -833,9 +834,10 @@ blockD cx = \case
       _ -> arity
     _ -> bad ("ブロックではない値です: " <> c)
     where
-      absolute v = akiD v >>= \case
-        AkiAbs n -> pure n
-        _ -> bad "黒塗りの位置は絶対寸法で指定します"
+      absolute v =
+        akiD v >>= \case
+          AkiAbs n -> pure n
+          _ -> bad "黒塗りの位置は絶対寸法で指定します"
       arity = bad ("欄の数が合いません: " <> c)
       one n k =
         let (xs, Hidden s lbl blang _ outline) = fieldsOf cx n fs
@@ -934,12 +936,53 @@ blockD cx = \case
       RCon "AdjustLines" [n] -> AdjustLines <$> smallD n
       r -> bad ("改ページの制御ではない値です: " <> shown r)
 
--- | The layout drawing returned by a public block function (root ADR 0579).
+{- | The layout drawing (root ADR 0579) or the PDF drawing operators (root
+ADR 0580) returned by a public block function.
+-}
 decodeDrawing :: Result -> Dec D.DeclaredDrawing
 decodeDrawing = \case
   RCon "Drawing" [w, h, alt, items] -> D.Drawing <$> ratD w <*> ratD h <*> strD alt <*> listD item items
-  _ -> bad "Layout.Drawing が必要です"
+  RCon "Program" [w, h, alt, ops] -> D.Program <$> ratD w <*> ratD h <*> strD alt <*> listD operator ops
+  _ -> bad "Layout.Drawing か Pdf.Program が必要です"
   where
+    operator = \case
+      RCon "MoveTo" [p] -> D.OpMoveTo <$> at p
+      RCon "LineTo" [p] -> D.OpLineTo <$> at p
+      RCon "CurveTo" [a, b, c] -> D.OpCurveTo <$> at a <*> at b <*> at c
+      RCon "ClosePath" [] -> pure D.OpClosePath
+      RCon "Rectangle" [p, w, h] -> D.OpRectangle <$> at p <*> ratD w <*> ratD h
+      RCon "StrokePath" [] -> pure D.OpStroke
+      RCon "FillPath" [r] -> D.OpFill <$> winding r
+      RCon "FillStrokePath" [r] -> D.OpFillStroke <$> winding r
+      RCon "EndPath" [] -> pure D.OpEndPath
+      RCon "ClipPath" [r] -> D.OpClip <$> winding r
+      RCon "Group" [t, ops] -> D.OpGroup <$> maybeD transform t <*> listD operator ops
+      RCon "LineWidth" [w] -> D.OpLineWidth <$> ratD w
+      RCon "LineCap" [c] -> D.OpLineCap <$> cap c
+      RCon "LineJoin" [j] -> D.OpLineJoin <$> join j
+      RCon "MiterLimit" [m] -> D.OpMiterLimit <$> ratD m
+      RCon "Dash" [ds, phase] -> D.OpDash <$> listD ratD ds <*> ratD phase
+      RCon "FillColor" [n] -> D.OpFillColor <$> symbolD n
+      RCon "StrokeColor" [n] -> D.OpStrokeColor <$> symbolD n
+      RCon "Shade" [RCon "Gradient" [n]] -> D.OpShade <$> symbolD n
+      _ -> bad "PDF の描画命令が不正です"
+    at = \case
+      RCon "Point" [x, y] -> point x y
+      _ -> bad "PDF の描画命令の点が不正です"
+    winding = \case
+      RCon "NonZero" [] -> pure D.NonZero
+      RCon "EvenOdd" [] -> pure D.EvenOdd
+      _ -> bad "PDF の描画命令の巻き数規則が不正です"
+    cap = \case
+      RCon "ButtCap" [] -> pure D.ButtCap
+      RCon "RoundCap" [] -> pure D.RoundCap
+      RCon "SquareCap" [] -> pure D.SquareCap
+      _ -> bad "PDF の描画命令の線端が不正です"
+    join = \case
+      RCon "MiterJoin" [] -> pure D.MiterJoin
+      RCon "RoundJoin" [] -> pure D.RoundJoin
+      RCon "BevelJoin" [] -> pure D.BevelJoin
+      _ -> bad "PDF の描画命令の線の結合が不正です"
     item = \case
       RCon "Path" [f, s, ps] -> D.Path <$> maybeD fill f <*> maybeD stroke s <*> listD segment ps
       RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items

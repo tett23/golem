@@ -65,7 +65,7 @@ shape (A.Located _ e) = case e of
   A.EArray xs -> Arr (map shape xs)
   A.EHash kvs -> Hash [(k, shape v) | (k, v) <- kvs]
   A.EVar ns -> Var ns
-  A.ECall f xs -> Call f (map shape xs)
+  A.ECall f xs _ -> Call f (map shape xs)
   A.EUnary A.Negate x -> Neg (shape x)
   A.EBinary o a b -> Bin o (shape a) (shape b)
   A.ERange a b -> Range (shape a) (shape b)
