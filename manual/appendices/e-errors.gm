@@ -1501,9 +1501,9 @@ PDF を組むときに出るエラーです。
   関数の名前に大文字があるときは、[code: pub inline "tax-included" taxIncluded] のように、種類の語の後ろに原稿での名前を文字列で書いてください。
 = [strong: E06101 [code: pub … の戻り値は … です: …]] など
   [code: pub inline] の関数は [code: Inlines] を、[code: pub block] の関数は [code: Blocks] または [code: Layout.Drawing] を返します。
-  [code: pub filter] の型は [code: Blocks -> Blocks]、[code: pub book] の型は [code: List Blocks -> List Blocks] で、[code: pub fn] は数、文字列、真偽値か、それらのリストを返します。
+  [code: pub filter] の型は [code: Blocks -> Blocks]、[code: pub book] の型は [code: List Blocks -> List Blocks] で、[code: pub fn] は数、文字列、Symbol、真偽値、すべてのフィールドを原稿へ返せる公開した [code: data] の型か、それらのリストを返します。
 = [strong: E06102 [code: .gm から渡せない型の引数です（…）: …]]
-  原稿から渡せない型（[code: Char]、[code: Maybe]、組、自分で定義した型など）の引数があります。
+  原稿から渡せない型（[code: Char]、[code: Maybe]、組、公開していない [code: data] の型、渡せないフィールドを持つ型など）の引数があります。
 = [strong: E06103 [code: キーワード引数は、.gm から呼ぶインラインのコマンド、ブロックコマンド、pub fn の関数の引数にだけ書けます]] など
   キーワード引数を持てない関数に、キーワード引数を書いています。
   キーワード引数を持てるのは、[code: pub inline]、[code: pub block]、[code: pub fn] の関数だけです。
