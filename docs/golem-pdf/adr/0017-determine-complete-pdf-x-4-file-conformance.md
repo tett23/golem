@@ -1,6 +1,6 @@
 # ADR 0017: PDF/X-4 のファイルの要件への適合を、規則の台帳で判定する検査器を作る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

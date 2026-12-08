@@ -1,6 +1,6 @@
 # ADR 0011: CFF のフォントは CFF の表だけを `CIDFontType0C` で埋め込む
 
-Status: superseded [{"by":["docs/golem-pdf/adr/0013-renamed-cff-table-is-g08003.md"],"part":"テスト設計の二つめの項目と、輪郭の表のないフォントの扱い"}]
+Status: superseded [{"by":["docs/golem-pdf/adr/0013-renamed-cff-table-is-g08003.md"],"part":"テスト設計の二つめの項目と、輪郭の表のないフォントの扱い"},{"part":"実装すること の 埋め込みの形","by":["docs/golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md"],"kind":"replace"}]
 
 ## 文脈
 

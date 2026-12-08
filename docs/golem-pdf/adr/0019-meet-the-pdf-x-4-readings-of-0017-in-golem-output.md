@@ -1,6 +1,6 @@
 # ADR 0019: Golem の PDF/X-4 の出力を、0017 の判定の決定に合わせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
