@@ -1,5 +1,10 @@
 # 構文と Emet の diagnostic の改番案
 
+この案は使わない。
+2026-12-08 のレビューで、[root ADR 0547 の対応表](2026-12-08-adr-0547-diagnostic-split-table.md) がこの案を置き換えると決めた。
+番号は、その表のものが正である。
+この文書は、コミット済みの ADR（[root ADR 0610](../adr/0610-emet-book-filters-over-the-whole-document.md)、[root ADR 0611](../adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)、[root ADR 0613](../adr/0613-keyword-arguments-in-expression-calls.md)）が引いているので消さずに残す。
+
 [root ADR 0547](../adr/0547-split-audited-diagnostics-by-cause-before-v1.md) に従い、[監査の候補](../audits/2026-11-17-diagnostic-cause-audit.md#候補) のうち、構文の E01、G01 と、Emet の型と公開宣言の E02、E06 の割り当てをレビューに出す。
 
 E01 と G01 は別に割り当てる。
