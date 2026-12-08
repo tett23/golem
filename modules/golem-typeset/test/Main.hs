@@ -14,6 +14,7 @@ import FrameAlignSpec (frameAlignTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
+import LatinWordWidthSpec (latinWordWidthTests)
 import MemoSpec (memoTests)
 import NoBreakProductSpec (noBreakProductTests)
 import OpeningIndentSpec (openingIndentTests)
@@ -72,6 +73,7 @@ tests =
       testGroup "the shape and the colour of the wrap mark of inline code (golem-layout ADR 0042)" wrapMarkTests,
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
       noBreakProductTests,
+      latinWordWidthTests,
       positionEnumTests,
       positionedTests,
       openingIndentTests,

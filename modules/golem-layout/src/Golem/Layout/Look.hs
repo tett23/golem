@@ -219,7 +219,13 @@ data Look = Look
     {- | another segment of the same mono ruby follows the base of this
     one: the base-tracking goes after its last base character (root ADR
     0507); set on the look of a composed ruby box alone
-    -} lkRubyFollowed :: !Bool
+    -} lkRubyFollowed :: !Bool,
+    {- | the text is a Latin word outside a language span that a quotation
+    mark, an apostrophe, a hyphen or a dash joined (root ADR 0628): its
+    characters of both scripts are set in the Latin font, as in a Latin
+    span. Only the choice of the font reads it, not the classes of the
+    line breaking
+    -} lkLatinWord :: !Bool
   }
   deriving stock (Eq, Ord, Show)
 
@@ -287,4 +293,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False

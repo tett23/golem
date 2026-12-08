@@ -12,6 +12,7 @@ module Golem.Typeset.Fonts
     bookFontControls,
     bookTextArts,
     runsOf,
+    latinIn,
     lookWidth,
     unitRuns,
     unitAdvance,
@@ -508,9 +509,12 @@ lookWidth fonts look txt =
       | Just matches <- unicodeFontMatcher fonts, any (matches look) (graphemeClusters txt) = shapingForFonts fonts False look
       | otherwise = shapingOf (lfRoleFeatures fonts) False look
 
--- whether a character is Latin in a look
+{- | Whether a character is set in the Latin font of a look: Latin by its
+class in the look, or a character of both scripts in a Latin word outside
+a span (root ADR 0628).
+-}
 latinIn :: Look -> Char -> Bool
-latinIn look = isLatinClass . lookClass look
+latinIn look c = isLatinClass (lookClass look c) || (lkLatinWord look && isDualCharacter c)
 
 {- | The runs of the text of a unit as it is drawn (root ADR 0602), each
 with whether it is set horizontally: the whole text horizontally, or,
@@ -945,7 +949,7 @@ lookFeatures lk = normalTexts (lkFeatures lk <> map snd (lkInlineFeatures lk))
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingWith allowed roleFeatures vertical lk c
   | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped (effectiveRole role latinCharacter) vertical [] latinSpan
-  | isLatinClass (lookClass lk c) = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
+  | latinIn lk c = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
   | otherwise = scoped jaFace vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
   where
     effectiveRole role side = fromMaybe role (lkEmbeddingScope lk >>= Map.lookup (role, side))
@@ -972,8 +976,8 @@ shapingWith allowed roleFeatures vertical lk c
     widened
       | spaced && lkFullWidthPunctuation lk && not (permitted && (on directionTag || lkProportional lk)) && not (any ((`elem` ["fwid", "hwid", "pwid", "twid", "qwid"]) . fst) written) = ["fwid"]
       | otherwise = []
-    -- the characters of both scripts in a Latin span are Latin (docs/adr ADR 0187)
-    latinSpan = maybe False (not . spanIsJapanese) (lkLang lk)
+    -- the characters of both scripts in a Latin span are Latin (docs/adr ADR 0187), and in a Latin word outside a span (root ADR 0628)
+    latinSpan = maybe False (not . spanIsJapanese) (lkLang lk) || lkLatinWord lk
     spaced = punctSpace (lookClass lk c) /= (0, 0)
     directionTag = if vertical then "vpal" else "palt"
     permitted = allowed jaFace && lkKerning lk /= L.KernJapaneseEqualWidth
