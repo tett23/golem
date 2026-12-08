@@ -23,7 +23,7 @@ import Control.Monad (join)
 import Data.Bifunctor (first, second)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (lefts)
-import Data.List (mapAccumL, sortOn)
+import Data.List (mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -42,13 +42,13 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
-import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, spreadPartner)
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, pgBindingRight, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaAlign (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -230,11 +230,13 @@ placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)
         params = adjustedParams st para (feParams fe)
         -- the drop cap of the paragraph style, and its indent (root ADR 0510)
         dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
-        indent = inStart (snd (paraLook st geom (Just (fromMaybe "body" para))))
+        Indent {inStart = indent, inAlign = align} = snd (paraLook st geom (Just (fromMaybe "body" para)))
+        -- a paragraph of a drop cap left-justified, any other by the align of the paragraph style (root ADR 0624)
         paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
-          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines'
-          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0
-        paragraphs = map paragraph (textOf (faContent a))
+          Just (lines', (cut, items, _)) -> (BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines' (breakAlignedIn env (paraLayoutAlign ParaLeftJustified)), Nothing)
+          Nothing -> (BoxParagraph (fst (composeInlines env is)) (const 0) 0 0 (breakAlignedIn env (paraLayoutAlign align)), Just align)
+        (paragraphs, aligns) = unzip (map paragraph (textOf (faContent a)))
+        shiftsOf = maybe (map (const 0)) (frameLineShifts (pgBindingRight geom) n vertical)
      in case flowInBox params box size pitch paragraphs of
           Left misfit -> Left misfit
           Right lss ->
@@ -242,9 +244,9 @@ placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)
               empty
                 { pfrVertical = vertical,
                   pfrLines =
-                    [ (slotRect slot, SetLine l size (offset + bpInset p k) [] [] Nothing)
-                    | (p, ls) <- zip paragraphs lss,
-                      (k, (slot, l), offset) <- zip3 [0 ..] ls (alignedOffsets box (bpAligned p) (map fst ls))
+                    [ (slotRect slot, SetLine l size (offset + bpInset p k + shift) [] [] Nothing)
+                    | (p, pa, ls) <- zip3 paragraphs aligns lss,
+                      (k, (slot, l), offset, shift) <- zip4 [0 ..] ls (alignedOffsets box (bpAligned p) (map fst ls)) (shiftsOf pa (map snd ls))
                     ]
                 }
   where

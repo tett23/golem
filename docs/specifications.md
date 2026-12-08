@@ -4720,6 +4720,7 @@ G07025 は、段落に字下げを掛ける段落スタイルだけを検査す�
 字下げと行揃え（`align`）は、文書の最上位の段落、`@style` の本体の段落、定義リストの説明の段落に適用される。
 リストの項目の中の段落と、図版のキャプション、脚注と傍注の本文、表、見出し、目次、索引、参考文献には適用されない。
 ただし、キャプションと傍注の本文には、どの出力でも `caption` と `sidenote` の字下げを適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)、「組み込みの段落スタイル」の節）。
+PDF のテキストフレームの段落には、行揃えだけを適用する（「フレームに文字を組む」の節、[root ADR 0624](adr/0624-align-the-lines-of-text-frames.md)）。
 
 リストの項目の段落は、段落スタイルの字下げを受けず、リストの字下げで組む（[golem-driver ADR 0013](golem-driver/adr/0013-list-indents.md)）。
 PDF では、項目の印を行の始まりにぶら下げ、項目の二行目以降、二つ目以降の段落、項目の中のコードブロックと定義リストの行を、本文の始まりにそろえる。
@@ -4818,7 +4819,7 @@ class ではなく属性で示すので、class の無い `p` を選ぶ `body` �
 余りが負の行（行分けで縮めた行）は、`left-justified` と同じく縮めて組み、空きを配らない。
 `[fill]` のある行は「行の中の寄せと均等割り付け」の節の規則で組み、書記素のあいだに空きを配らない。
 欧文の語の中も、和文の字のあいだと区別せずに空ける。
-`distributed` は、ほかの `align` の値と同じ箇所（段落と、`paragraph-style` で段落スタイルを結び付けた見出し）で使い、`align` を使わない箇所（フレーム、脚注、傍注、キャプションなど）では使わない。
+`distributed` は、ほかの `align` の値と同じ箇所（段落と、`paragraph-style` で段落スタイルを結び付けた見出しと、PDF のテキストフレームの段落）で使い、`align` を使わない箇所（脚注、傍注、キャプションなど）では使わない。
 `fit-characters` を持つ段落では `fit-characters` を先に当て、`distributed` は字取りに組んだ行を `left` と同じく置く。
 HTML と EPUB では、`text-align: justify`、`text-align-last: justify`、`text-justify: inter-character` を書く。
 
@@ -9148,6 +9149,15 @@ HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">`
 段落スタイルの字下げ（`indent`、`first-line-indent`、`end-indent`）は使わない。
 ただし、ドロップキャップの段落では、`indent` をどの行にも当てる（次の段落）。
 段落と段落のあいだは空けず、次の段落は次の行から始める。
+
+フレームの行は、フレームの段落スタイル（`based-on` をたどった値）の `align` でそろえる（[root ADR 0624](adr/0624-align-the-lines-of-text-frames.md)）。
+値ごとの行の分け方と置き方は、本文と同じく「行揃え」の節の表と規則に従う。
+揃えの基準になる行の領域は、その行が置かれる行の区間（「閉じたパスの内側に文字を置く」の節）である。
+`left`、`center`、`right`、ノド側と小口側の揃えの段落は `\raggedright` と同じ方法で行に分け、`distributed` の段落は最後の行も書記素のあいだに余りを配る。
+`towards-spine` と `away-from-spine` は、横組みのフレームで、フレームを置いたページのノドと小口で読む。
+縦組みのフレームでは、本文と同じく `left` を天付き、`right` を地付きと読み、`towards-spine` と `away-from-spine` は `left` と同じく行の始まりに寄せる。
+`align` を書かない段落スタイルは `left-justified` なので、最後のほかの行を両端揃えで組み、最後の行を行の始まりに寄せる。
+ドロップキャップの段落は、`align` を使わず、`left-justified` と同じく組んで、次の段落の規則でそろえる。
 
 フレームの段落スタイルが `drop-lines = n` を持てば、フレームの中の段落にも、本文と同じ規則でドロップキャップを組む（「ドロップキャップ」の節、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
 `@frame` の本体の段落にも、マスターページが置くフレームの `text` の段落にも当てる。
