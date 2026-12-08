@@ -1,6 +1,6 @@
 # ADR 0594: カラー絵文字のビットマップを PDF に描く
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の縦組みの画像の置き方","by":["docs/adr/0629-place-colour-bitmap-glyphs-in-vertical-writing.md"],"kind":"supplement"}]
 
 ## 文脈
 
