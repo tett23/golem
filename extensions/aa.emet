@@ -1,3 +1,6 @@
+import Golem.Inline
+import Golem.Block
+
 -- AA（文字で描いた絵）を崩さずに組むブロック命令（root ADR 0602）。
 -- 原稿では `@import functions/aa.emet { aa }` で取り込む。
 -- 本体の各行を、文字で描いた絵（Block.TextArtBlock）の行にして返す。絵は

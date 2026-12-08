@@ -398,7 +398,7 @@ blockOverrideTests =
         atManifestTop r >>= (@?= [(DiagnosticCode "G06008", "上書きできる組み込みのブロックコマンドではありません: bb.@frame")]),
     testCase "root ADR 0471: a file that overrides @figure and @table reads none of their files" $
       withBlockProject [] "@import f.emet { figure, table }\n\n@figure a.png\n\n@table t.tsv\n" $ \tmp -> do
-        BS.writeFile (tmp </> "f.emet") "pub block figure :: String -> Blocks\nfigure _ = Block.paragraph (Inline.text \"F\")\n\npub block table :: String -> Blocks\ntable _ = Block.paragraph (Inline.text \"T\")\n"
+        BS.writeFile (tmp </> "f.emet") "import Golem.Inline\nimport Golem.Block\npub block figure :: String -> Blocks\nfigure _ = Block.paragraph (Inline.text \"F\")\n\npub block table :: String -> Blocks\ntable _ = Block.paragraph (Inline.text \"T\")\n"
         BS.writeFile (tmp </> "t.tsv") "a\tb\n1\t2\n"
         e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
         assertBool "t.tsv is not read" ("t.tsv" `notElem` evTableFiles e)
@@ -407,13 +407,13 @@ blockOverrideTests =
         [[t | Paragraph _ is <- [blockBody b], Text _ t <- is] | b <- bs] @?= [["F"], ["T"]],
     testCase "root ADR 0453 I5: a plugin's override and a listed name are G02271 once, and @separator calls the plugin" $
       withBlockProject [("sp", "block-separator.wat", "block-overrides = [\"separator\"]\n")] "@import f.emet { separator }\n\n@separator\n" $ \tmp -> do
-        BS.writeFile (tmp </> "f.emet") "pub block separator :: Blocks\nseparator = Block.paragraph (Inline.text \"EMET\")\n"
+        BS.writeFile (tmp </> "f.emet") "import Golem.Inline\nimport Golem.Block\npub block separator :: Blocks\nseparator = Block.paragraph (Inline.text \"EMET\")\n"
         (bs, ds) <- blocksOf tmp
         ds @?= [(DiagnosticCode "G02271", "プラグインのコマンドと同じ名前は取り込めません: separator")]
         [[t | Paragraph _ is <- [blockBody b], Text _ t <- is] | b <- bs] @?= [["表"]],
     testCase "root ADR 0453: golem lint counts a call of an overridden name as a use of the listed name (G05003)" $
       withBlockProject [] "@import f.emet { toc, bibliography }\n\n@toc\n" $ \tmp -> do
-        BS.writeFile (tmp </> "f.emet") "pub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub block bibliography :: Blocks\nbibliography = Block.paragraph (Inline.text \"B\")\n"
+        BS.writeFile (tmp </> "f.emet") "import Golem.Inline\nimport Golem.Block\npub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub block bibliography :: Blocks\nbibliography = Block.paragraph (Inline.text \"B\")\n"
         (_, ds) <- lintProject Dev False True tmp
         [(diagCode d, diagMessage d) | d <- ds, diagCode d `elem` [DiagnosticCode "G05003", DiagnosticCode "G02270"]] @?= [(DiagnosticCode "G05003", "使われていない import の名前です: bibliography")]
   ]
@@ -631,7 +631,9 @@ autoTcyTests =
     testCase "the filters of .emet and of plugins apply in the order of [[filters]]" $ do
       let emet =
             TE.encodeUtf8 . T.unlines $
-              [ "pub filter add :: Blocks -> Blocks",
+              [ "import Golem.Inline",
+                "import Golem.Block",
+                "pub filter add :: Blocks -> Blocks",
                 "add bs = bs ++ Block.paragraph (Inline.text \"12\")",
                 "",
                 "pub filter count :: Blocks -> Blocks",
@@ -653,10 +655,12 @@ autoTcyTests =
     testCase "root ADR 0398 A3 I8: separators expand once after Emet and plugin filters in either order" $ do
       let emet =
             TE.encodeUtf8 . T.unlines $
-              [ "pub filter add :: Blocks -> Blocks",
+              [ "import Golem.Inline",
+                "import Golem.Block",
+                "pub filter add :: Blocks -> Blocks",
                 "add bs = bs ++ Block.paragraph (Inline.text \"12\") ++ Block.separator \"default\""
               ]
-          definition = "pub block scene :: Blocks\nscene = Block.paragraph (Inline.text \"12\")\n"
+          definition = "import Golem.Inline\nimport Golem.Block\npub block scene :: Blocks\nscene = Block.paragraph (Inline.text \"12\")\n"
           style = verticalStyle <> "\n[separators.default]\nfunction = \"scene.emet\"\ncommand = \"scene\"\n"
           function = "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"add\"\nfiles = [\"a.gm\"]\n"
           ordered order = withSample style "auto-tcy" "" order "本文。\n---\n" [("f.emet", emet), ("scene.emet", definition)] $ \tmp -> do

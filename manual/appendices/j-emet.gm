@@ -99,7 +99,7 @@ LSP に対応したエディタでは、[code: .emet] のファイルでも誤�
 関数は、型を書いた一行（シグネチャ）と、計算を書いた一行以上（等式）からなります。[index reading=しぐねちゃ: シグネチャ]
 税込みの価格を返す関数は、次のように書いています。
 
-@listing functions/book.emet lines=3...6 lang=haskell
+@listing functions/book.emet lines=7...10 lang=haskell
 
 [code: ::] の左が関数の名前、右がその型です。
 型は、値の種類（数、文字列、本文の要素など）を表す名前です。
@@ -125,7 +125,7 @@ Golem は、組む前に、すべての関数の計算が型に合っている�
 | [code: List a] | 同じ型の値の並び（リスト）。[code: \[1, 2, 3\]] のように書きます |
 | [code: Maybe a] | 値があるか（[code: Just 値]）、ないか（[code: Nothing]） |
 | [code: (a, b)] | 二つ以上の値の組。[code: (1, "円")] のように書きます |
-| [code: Inlines]、[code: Blocks] | 本文の要素。[code: Inlines] は段落の中の文字やルビの並び、[code: Blocks] は段落や箇条書きのようなブロックの並び |
+| [code: Inlines]、[code: Blocks] | 本文の要素。[code: Inlines] は段落の中の文字やルビの並び、[code: Blocks] は段落や箇条書きのようなブロックの並び。[code: Inlines] は [code: import Golem.Inline] を、[code: Blocks] は [code: import Golem.Block] を書いたファイルで使えます（この付録の「Golem のライブラリを使う」） |
 
 [code: List a] の [code: a] には、要素の型が入ります（[code: List String] は文字列のリスト）。
 自然数は整数を、整数は有理数を求める位置に、そのまま渡せます。
@@ -158,7 +158,7 @@ Emet には、ほかの言語にある [code: if] と [code: for] がありま�
 上から順に条件を調べ、最初に成り立った行の右辺を返します。
 次の関数は、3 桁に満たない数の前に 0 を補います。
 
-@listing functions/book.emet lines=17...21 lang=haskell
+@listing functions/book.emet lines=21...25 lang=haskell
 
 ガードの並びの最後は、必ず [code: otherwise]（どれにも当たらなかったとき）にします。
 [code: otherwise] で終わらない並びは、値によっては返すものがなくなるので、エラー（E03102）になります。
@@ -166,7 +166,7 @@ Emet には、ほかの言語にある [code: if] と [code: for] がありま�
 三項演算子は、[code: 条件 ? 成り立つときの値 : 成り立たないときの値] と書きます。
 3 桁ごとにカンマを入れる関数は、1000 より小さいかどうかで分けています。
 
-@listing functions/book.emet lines=12...15 lang=haskell
+@listing functions/book.emet lines=16...19 lang=haskell
 
 この関数は、計算の中で自分自身を呼んでいます（再帰）。[index reading=さいき: 再帰]
 1000 以上の数は、1000 で割った商にカンマを入れたものと、余りを 3 桁にしたものをつなぎます。
@@ -177,7 +177,7 @@ Emet では、繰り返しをこのように再帰で書きます。
 パターンは、引数の値の形で等式を選ぶ書き方です。[index reading=ぱたーん: パターン]
 次の関数は、段落を受け取ったら段落スタイルを [code: memo] にし、ほかのブロックはそのまま返します。
 
-@listing functions/book.emet lines=46...49 lang=haskell
+@listing functions/book.emet lines=50...53 lang=haskell
 
 上の等式から順に、引数がパターンの形に合うかを調べます。
 [code: Block.Paragraph _ xs] は「段落スタイルと中身を持つ段落」の形で、[code: _] は使わない値の印です。
@@ -216,7 +216,7 @@ Emet では、改行が等式や選択肢の区切りになります。
 関数の中でだけ使う名前は、関数の最後の等式の後ろの [code: where { }] に書きます。[index reading=うぇあ: where]
 定価の表示の関数は、税込みかどうかの注記を [code: where] の [code: note] で決めています。
 
-@listing functions/book.emet lines=23...29 lang=haskell
+@listing functions/book.emet lines=27...33 lang=haskell
 
 [code: where] の中の名前は、使われたときに一度だけ計算します。
 [code: where] の中からは、等式の引数（ここでは [code: n] と [code: tax]）が見えません。
@@ -247,7 +247,8 @@ Emet では、改行が等式や選択肢の区切りになります。
 | [code: List.concatMap f xs] | 各要素に [code: f] を当てたリストをつなぐ |
 | [code: List.zip xs ys] | 二つのリストの要素の組のリスト |
 
-本文の要素は、組み込みの [code: Inline] と [code: Block] の関数で作ります。
+本文の要素は、Golem のライブラリ（この付録の「Golem のライブラリを使う」）の [code: Inline] と [code: Block] の関数で作ります。
+使うファイルの先頭に [code: import Golem.Inline] と [code: import Golem.Block] を書きます。
 
 | 関数 | 作るもの |
 |:---|:---|
@@ -284,6 +285,31 @@ import "functions/numbers.emet"
 取り込んだ名前が、ほかのファイルから取り込んだ名前や、そのファイルの名前と重なると、エラー（E02108）になります。
 
 @nonumber
+### Golem のライブラリを使う
+
+本文の要素、図版、ファイルの読み込みのような Golem に固有の関数と型は、Golem のライブラリにまとまっています。
+Golem のライブラリのモジュールは、使うファイルの先頭に [code: import Golem.モジュール名] を書いて取り込みます。
+
+```haskell
+import Golem.Inline
+import Golem.Block
+```
+
+| 取り込みの行 | 使えるようになる名前 |
+|:---|:---|
+| [code: import Golem.Inline] | [code: Inline.text] などの [code: Inline.] で始まる名前と、型の [code: Inlines] |
+| [code: import Golem.Block] | [code: Block.paragraph] などの [code: Block.] で始まる名前と、型の [code: Blocks] |
+| [code: import Golem.Layout] | [code: Layout.Drawing] などの [code: Layout.] で始まる名前 |
+| [code: import Golem.File] | [code: File.read] |
+
+取り込まずに使うと、使った箇所ごとにエラー（E02110）になります。
+[code: List]、[code: String]、[code: Symbol] のモジュールは言語に備わったもので、取り込まずに使えます。
+取り込みはファイルごとに要ります。
+ほかのファイルを [code: import "パス"] で取り込んでも、そのファイルが取り込んだ Golem のライブラリは引き継がれません。
+同じモジュールを二度取り込むとエラー（E02108）に、取り込んだのに使わないと [code: golem lint] のエラー（E07101）になります。
+[code: golem repl emet] では、Golem のライブラリをすべて取り込んだ状態で始まるので、取り込みの行を書かずに試せます。
+
+@nonumber
 ## 引数の受け取り方
 
 原稿から関数を呼ぶとき、原稿に書いた値は、次の型の引数として渡ります。
@@ -307,12 +333,12 @@ import "functions/numbers.emet"
 数の決まっていない引数（可変長引数）は、[code: Varargs String] のように書くと、残りの引数をまとめてリストで受け取ります。
 確かめる項目の一覧の関数は、こう書いています。
 
-@listing functions/book.emet lines=35...40 lang=haskell
+@listing functions/book.emet lines=39...44 lang=haskell
 
 段落の中のコマンドの [code: :] の後ろの文章（散文スロット）は、最後の引数の [code: Inlines] で受け取ります。
 次の関数は、散文スロットを【】で囲みます。
 
-@listing functions/book.emet lines=31...33 lang=haskell
+@listing functions/book.emet lines=35...37 lang=haskell
 
 [code: \[book.boxed: 校了\]] は「[book.boxed: 校了]」になります。
 
@@ -339,11 +365,12 @@ Emet の関数の名前には [code: -] を使えないので、[code: -] を含
 読むファイルは、関数のシグネチャと [code: manifest.toml] の両方に書きます。
 次の関数は、[code: data/units.tsv] の 1 列目と 3 列目を表にします。
 
-@listing functions/book.emet lines=51...70 lang=haskell numbers=true
+@listing functions/book.emet lines=55...74 lang=haskell numbers=true
 
-53 行目の [code: <file "data/units.tsv">] が、この関数がファイルを読むことの宣言です（要求）。[index reading=ようきゅう: 要求]
+57 行目の [code: <file "data/units.tsv">] が、この関数がファイルを読むことの宣言です（要求）。[index reading=ようきゅう: 要求]
 要求は、型の [code: ->] の後ろ、返す値の型の前に [code: < >] で囲んで書きます。
 [code: File.read] は、パスのファイルの中身を文字列で返します。
+[code: File.read] を使うファイルには、[code: import Golem.File] を書きます。
 パスは、文字列で直に書きます（変数に入れたパスは読めません）。
 シグネチャに書いていないファイルを読むと、エラー（E05101）になります。
 
@@ -371,6 +398,8 @@ UTF-8 でないファイル（E05103）と、64 MiB を超えるファイル（E
 次のフィルタは、ファイルの中の段落のうち、段落スタイルのないものを段落スタイル [code: lead] で組みます。
 
 ```haskell
+import Golem.Block
+
 pub filter lead :: Blocks -> Blocks
 lead bs = List.map toLead bs
 

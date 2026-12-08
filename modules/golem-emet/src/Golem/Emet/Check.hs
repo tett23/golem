@@ -28,6 +28,13 @@ module Golem.Emet.Check
     checkModuleLocalTypeKeys,
     builtinCons,
     builtinModuleNames,
+    reservedModuleNames,
+    GolemModule (..),
+    golemLibrary,
+    golemQualifiers,
+    coreModuleNames,
+    namedTypeNames,
+    golemUses,
     Export (..),
     ExportArg (..),
     inlineTypeKey,
@@ -138,14 +145,18 @@ data ExportArg
     ArgBody
 
 {- | What a module sees besides itself: its imports in their order, each
-with the range of its path; the built-in modules by their names; and the
-unqualified built-in functions (@div@).
+with the range of its path; the built-in modules by their names; the
+unqualified built-in functions (@div@); and the qualifiers of the modules
+of the Golem library it sees without an @import@ line (root ADR 0616):
+all of them in the built-in sources and the REPL, none elsewhere. A
+module adds those its own @import Golem.X@ lines name.
 -}
 data Scope = Scope
   { scImports :: ![(Loc, ModInfo)],
     scBuiltins :: !(Map Name ModInfo),
     scGlobals :: !(Map Name FunInfo),
-    scBundled :: !Bool
+    scBundled :: !Bool,
+    scGolem :: !(Set Name)
   }
 
 -- | @True@, @False@, @Nothing@ and @Just@.
@@ -161,9 +172,46 @@ builtinCons =
     boolSigs = [("False", 0), ("True", 0)]
     maybeSigs = [("Nothing", 0), ("Just", 1)]
 
--- | The names of the built-in modules, which no type or constructor of a user may take.
+{- | A module of the Golem library (root ADR 0616): the name an @import@
+writes, the last word of it that qualifies its names, and the aliases of
+types it brings.
+-}
+data GolemModule = GolemModule
+  { glName :: !Text,
+    glQualifier :: !Name,
+    glAliases :: ![Name]
+  }
+
+{- | The modules of the Golem library, which a file sees only when it
+imports them (root ADR 0616). The one list the checker, completion and
+rename use.
+-}
+golemLibrary :: [GolemModule]
+golemLibrary =
+  [ GolemModule "Golem.Inline" "Inline" ["Inlines"],
+    GolemModule "Golem.Block" "Block" ["Blocks"],
+    GolemModule "Golem.Layout" "Layout" [],
+    GolemModule "Golem.File" "File" []
+  ]
+
+-- | The qualifiers of the modules of the Golem library.
+golemQualifiers :: [Name]
+golemQualifiers = map glQualifier golemLibrary
+
+-- | The built-in modules of the core of the language, which every file sees (root ADR 0616).
+coreModuleNames :: [Name]
+coreModuleNames = ["List", "String", "Symbol"]
+
+-- | The names of the built-in modules: the core and the Golem library.
 builtinModuleNames :: [Name]
-builtinModuleNames = ["List", "String", "File", "Inline", "Block", "Layout", "Symbol"]
+builtinModuleNames = coreModuleNames <> golemQualifiers
+
+{- | The names no type or constructor of a user may take (E02104): those of
+the built-in modules, and @Setting@ of the Golem library to come (root
+ADR 0616), whether a file imports them or not.
+-}
+reservedModuleNames :: [Name]
+reservedModuleNames = builtinModuleNames <> ["Setting"]
 
 -- | The keys of the data types of the semantic IR (docs/adr/0162).
 inlineTypeKey, blockTypeKey :: Text
@@ -184,6 +232,108 @@ the name of another type: @Inlines@, @Blocks@ and @Varargs a@, which is
 -}
 namedTypes :: Map Name (Int, Ty)
 namedTypes = Map.fromList [("Inlines", (0, tInlines)), ("Blocks", (0, tBlocks)), ("Varargs", (1, tList (TG 0)))]
+
+-- | The names of 'namedTypes': the aliases of the Golem library and @Varargs@ of the core.
+namedTypeNames :: [Name]
+namedTypeNames = Map.keys namedTypes
+
+-- | The qualifier of the module of the Golem library a qualifier or an alias belongs to.
+golemOwner :: Name -> Maybe Name
+golemOwner n = glQualifier <$> find (\g -> glQualifier g == n || n `elem` glAliases g) golemLibrary
+
+-- | Whether a module must import the module of the Golem library a qualifier or an alias belongs to.
+notImported :: Ctx -> Name -> Maybe Name
+notImported cx n = case golemOwner n of
+  Just q | not (Set.member q (scGolem (cxScope cx))) -> Just q
+  _ -> Nothing
+
+{- | E02110: a name of a module of the Golem library that the file does not
+import (root ADR 0616), at the qualified name or the alias.
+-}
+notImportedDiag :: FileId -> Loc -> Name -> Diagnostic
+notImportedDiag fid (Loc s e) q =
+  diagnostic "E02110" Error (mkSpan fid s (max s e)) ("Golem." <> q <> " を取り込んでいません（import Golem." <> q <> " を書いてください）")
+
+-- | The range of a name as written, from the start of a range: @Inline.Text@ of @Inline.Text s@.
+nameLoc :: Loc -> Text -> Loc
+nameLoc (Loc s _) n = Loc s (s + BS.length (TE.encodeUtf8 n))
+
+{- | The uses of the Golem library in a module, in the order of the text:
+each qualified name of a module of it and each of its aliases, with the
+qualifier of the module and the range of the name (root ADR 0616).
+-}
+golemUses :: Module -> [(Name, Loc)]
+golemUses (Module decls) = concatMap decl decls
+  where
+    owned l q = [(o, nameLoc l (qnameText q)) | QName (Just m) _ <- [q], Just o <- [golemOwner m], o == m]
+    aliasUse l n = [(o, nameLoc l n) | Just o <- [golemOwner n], o /= n]
+    decl = \case
+      DImport {} -> []
+      DSig sg -> sig sg
+      DEq q -> equation q
+      DData _ _ _ _ cs -> concatMap con cs
+      DType _ _ _ _ t -> ty t
+    sig sg = maybe [] row (sigRow sg) <> ty (sigType sg)
+    row _ = []
+    con = \case
+      ConPos _ _ ts -> concatMap ty ts
+      ConRec _ _ fs -> concatMap (ty . snd) fs
+    ty = \case
+      TCon l q@(QName Nothing n) as -> (if Map.member n namedTypes then aliasUse l n else []) <> owned l q <> concatMap ty as
+      TCon l q as -> owned l q <> concatMap ty as
+      TVar {} -> []
+      TFun a _ b -> ty a <> ty b
+      TTuple _ ts -> concatMap ty ts
+      TNamed _ _ t d -> ty t <> maybe [] expr d
+    equation q = concatMap pat (eqPats q) <> rhs (eqRhs q) <> concatMap wh (eqWheres q)
+    rhs = \case
+      Plain e -> expr e
+      Guarded gs -> concat [guardE g <> concatMap wh ws | (g, ws) <- gs]
+    guardE g = cond (guardCond g) <> expr (guardBody g)
+    cond = \case
+      GOtherwise _ -> []
+      GExpr e -> expr e
+    wh (Where _ bs) = concatMap binding bs
+    binding = \case
+      BSig sg -> sig sg
+      BEq q -> equation q
+    pat = \case
+      PCon l q ps -> owned l q <> concatMap pat ps
+      PRec l q fs -> owned l q <> concatMap (pat . snd) fs
+      PList _ ps -> concatMap pat ps
+      PCons _ a b -> pat a <> pat b
+      PTuple _ ps -> concatMap pat ps
+      _ -> []
+    expr = \case
+      EVar l q -> owned l q
+      ECon l q -> owned l q
+      EList _ es -> concatMap expr es
+      ETuple _ es -> concatMap expr es
+      EApp f x -> expr f <> expr x
+      EBin _ _ a b -> expr a <> expr b
+      ENeg _ e -> expr e
+      ECase _ e as -> expr e <> concat [pat (altPat a) <> rhs (altRhs a) <> concatMap wh (altWheres a) | a <- as]
+      ETernary _ c a b -> expr c <> expr a <> expr b
+      ERecord l q fs -> owned l q <> concat [expr e | (_, _, e) <- fs]
+      EParen _ e -> expr e
+      ENum {} -> []
+      EStr {} -> []
+      ESymbol {} -> []
+      EChar {} -> []
+
+{- | The @import Golem.X@ lines of a module (root ADR 0616): E02100 for a
+name that is no module of the Golem library, E02108 once at the second
+and later lines of a module imported again, and the qualifiers of the
+modules imported.
+-}
+golemImports :: FileId -> [Decl] -> ([Diagnostic], Set Name)
+golemImports fid decls =
+  let written = [(l, n) | DImport _ (ImportModule n) l <- decls]
+      at (Loc s e) = mkSpan fid s (max s e)
+      known = [(l, g) | (l, n) <- written, Just g <- [find ((== n) . glName) golemLibrary]]
+      unknown = [diagnostic "E02100" Error (at l) ("取り込めるモジュール " <> n <> " はありません") | (l, n) <- written, not (any ((== n) . glName) golemLibrary)]
+      twice = [diagnostic "E02108" Error (at l) (n <> " を二度取り込んでいます") | (n, l) <- duplicates [(glName g, l) | (l, g) <- known]]
+   in (unknown <> twice, Set.fromList [glQualifier g | (_, g) <- known])
 
 -- * The names a module sees
 
@@ -347,8 +497,11 @@ checkedLocals scope fid path src m =
    in locals
 
 checkModuleWith :: Bool -> Bool -> Scope -> FileId -> FilePath -> Text -> Module -> ([Diagnostic], ModInfo, [(GKey, Global)], [(Loc, Name, LocalTy)])
-checkModuleWith record prims scope fid path src (Module decls) =
-  let vis0 = importedNames scope
+checkModuleWith record prims scope0 fid path src (Module decls) =
+  let (golemDiags, golem) = golemImports fid decls
+      scope = scope0 {scGolem = Set.union (scGolem scope0) golem}
+      useDiags = [notImportedDiag fid l q | (q, l) <- golemUses (Module decls), not (Set.member q (scGolem scope))]
+      vis0 = importedNames scope
       cx0 = Ctx fid path src vis0 scope "" "" Set.empty pureRow record
       (typeDiags, types) = collectTypes cx0 decls
       cx1 = withOwn cx0 (ModInfo path types Map.empty Map.empty [])
@@ -364,7 +517,9 @@ checkModuleWith record prims scope fid path src (Module decls) =
       bodyDiags = concat (lefts checked) <> concat [ds | Right (ds, _, _) <- checked]
       defs = [d | Right (_, d, _) <- checked]
       locals = concat [ls | Right (_, _, ls) <- checked]
-   in (importDiags <> typeDiags <> conDiags <> funDiags <> exportDiags <> bodyDiags, own, prim <> defs, locals)
+      -- the checker stops a declaration at its first E02110, which useDiags has already
+      checkerDiags = [d | d <- importDiags <> typeDiags <> conDiags <> funDiags <> exportDiags <> bodyDiags, not (diagCode d == DiagnosticCode "E02110" && d `elem` useDiags)]
+   in (golemDiags <> useDiags <> checkerDiags, own, prim <> defs, locals)
   where
     arity = \case
       TFun _ _ b -> 1 + arity b
@@ -443,7 +598,7 @@ collectTypes cx decls =
       dupDiags =
         [diagnostic "E02104" Error (spanOf cx l) ("型 " <> n <> " を二度定義しています") | (n, l) <- duplicates [(n, l) | (n, (l, _, _)) <- entries]]
           <> [diagnostic "E02104" Error (spanOf cx l) ("型 " <> n <> " は組み込みの型と重なります") | (n, (l, _, _)) <- entries, Map.member n builtinTypes || Map.member n namedTypes]
-          <> [diagnostic "E02104" Error (spanOf cx l) ("型 " <> n <> " は組み込みのモジュールの名前と重なります") | (n, (l, _, _)) <- entries, n `elem` builtinModuleNames, not (Map.member n builtinTypes), not ("<builtin>/" `T.isPrefixOf` T.pack (cxPath cx))]
+          <> [diagnostic "E02104" Error (spanOf cx l) ("型 " <> n <> " は組み込みのモジュールの名前と重なります") | (n, (l, _, _)) <- entries, n `elem` reservedModuleNames, not (Map.member n builtinTypes), not ("<builtin>/" `T.isPrefixOf` T.pack (cxPath cx))]
       base = Map.fromList [(n, td) | (n, (_, td, _)) <- reverse entries]
       -- aliases resolved in order, each against the others (a cycle is E02101)
       resolveAlias seen n = case Map.lookup n aliasBodies of
@@ -493,9 +648,13 @@ typeOf cx vars = go
       QName Nothing n
         | Just (_, td) <- Map.lookup n (vTypes (cxVis cx)) -> Right (tdKey td, length (tdParams td), tdAlias td)
         | Just a <- Map.lookup n builtinTypes -> Right (n, a, Nothing)
-        | Just (a, t) <- Map.lookup n namedTypes -> Right (n, a, Just t)
+        | Just (a, t) <- Map.lookup n namedTypes -> case notImported cx n of
+            Just m -> Left (notImportedDiag (cxFile cx) (nameLoc l n) m)
+            Nothing -> Right (n, a, Just t)
         | Set.member n (vHidden (cxVis cx)) -> Left (diagnostic "E02105" Error (spanOf cx l) ("型 " <> n <> " は公開されていません（pub がありません）"))
         | otherwise -> undef l ("未定義の型 " <> n <> " です")
+      QName (Just m) _
+        | Just o <- notImported cx m -> Left (notImportedDiag (cxFile cx) (nameLoc l (qnameText q)) o)
       QName (Just m) n -> case Map.lookup m (scBuiltins (cxScope cx)) of
         Nothing -> undef l ("未定義のモジュール " <> m <> " です")
         Just mi -> case Map.lookup n (miTypes mi) of
@@ -618,7 +777,7 @@ collectCons cx decls =
       dupDiags =
         [diagnostic "E02104" Error (spanOf cx l) ("コンストラクタ " <> n <> " を二度定義しています") | (n, l) <- duplicates [(n, l) | (n, l, _) <- entries]]
           <> [diagnostic "E02104" Error (spanOf cx l) ("コンストラクタ " <> n <> " は組み込みのコンストラクタと重なります") | (n, l, _) <- entries, Map.member n builtinCons]
-          <> [diagnostic "E02104" Error (spanOf cx l) ("コンストラクタ " <> n <> " は組み込みのモジュールの名前と重なります") | (n, l, _) <- entries, n `elem` builtinModuleNames]
+          <> [diagnostic "E02104" Error (spanOf cx l) ("コンストラクタ " <> n <> " は組み込みのモジュールの名前と重なります") | (n, l, _) <- entries, n `elem` reservedModuleNames]
       built = [(n, mk) | (n, _, mk) <- entries]
    in (dupDiags <> nub (lefts (map snd built)), Map.fromList (reverse [(n, ci) | (n, Right ci) <- built]))
   where
@@ -948,6 +1107,7 @@ instantiate (Scheme names r t) = do
 
 resolveVar :: Ctx -> Locals -> Loc -> QName -> Tc (Ty, CExpr)
 resolveVar cx locals l q = case q of
+  QName (Just m) _ | Just o <- notImported cx m -> lift (Left (notImportedDiag (cxFile cx) (nameLoc l (qnameText q)) o))
   QName (Just "File") "read" -> failAt cx "E05107" l fileReadLiteral
   QName Nothing n
     | Just loc <- Map.lookup n locals -> do
@@ -984,6 +1144,7 @@ fileReadKey = ("<builtin>/File.emet", "read")
 
 resolveCon :: Ctx -> Loc -> QName -> Tc ConInfo
 resolveCon cx l q = case q of
+  QName (Just m) _ | Just o <- notImported cx m -> lift (Left (notImportedDiag (cxFile cx) (nameLoc l (qnameText q)) o))
   QName Nothing n
     | Just (_, ci) <- Map.lookup n (vCons (cxVis cx)) -> pure ci
     | Just ci <- Map.lookup n builtinCons -> pure ci
@@ -1029,7 +1190,7 @@ infer cx locals = \case
     ts <- mapM (infer cx locals) es
     pure (tTuple (map fst ts), CTuple (map snd ts))
   e@EApp {} -> case spine e of
-    (EVar l (QName (Just "File") "read"), a : more) -> case unparen a of
+    (EVar l (QName (Just "File") "read"), a : more) | isNothing (notImported cx "File") -> case unparen a of
       EStr sl raw -> case normalizePath (T.unpack raw) of
         Left why -> failAt cx "G03003" sl (why <> ": " <> raw)
         Right p -> do

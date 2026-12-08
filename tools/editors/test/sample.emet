@@ -4,6 +4,15 @@
 import "fn/lib.emet"
 --<------ keyword.control.emet
 --     ^^^^^^^^^^^^^ string.quoted.double.emet
+import Golem.Inline
+--<------ keyword.control.emet
+--     ^^^^^^^^^^^^ entity.name.namespace.emet
+import Golem.Block
+--<------ keyword.control.emet
+--     ^^^^^^^^^^^ entity.name.namespace.emet
+import Golem.File
+--<------ keyword.control.emet
+--     ^^^^^^^^^^ entity.name.namespace.emet
 
 pub data Shape a = Circle Nat | Square a
 --<--- keyword.control.emet

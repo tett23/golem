@@ -62,7 +62,7 @@ hostTests =
       testCase "root ADR 0570 I6: ordinary Emet can still pattern-match a table cell" $ do
         let input = [IR.Block S.callSpan Nothing Nothing (IR.TableBlock table)]
             (encoded, carried) = Codec.runEnc (Codec.encodeBlocks input)
-            source = "cell :: Blocks -> Inlines\ncell blocks = case blocks of {\n  [Block.TableBlock (Block.Table _ _ _ _ _ _ [[xs]])] -> xs\n  _ -> []\n}\n"
+            source = "import Golem.Inline\nimport Golem.Block\ncell :: Blocks -> Inlines\ncell blocks = case blocks of {\n  [Block.TableBlock (Block.Table _ _ _ _ _ _ [[xs]])] -> xs\n  _ -> []\n}\n"
         result <- S.call source "cell" [encoded] >>= S.ok
         Codec.decodeInlines carried S.callSpan result @?= Right [IR.Text (mkSpan (FileId 72) 8 11) "value"],
       testCase "root ADR 0570 I4, I5: Emet emits the table diagnostics in order" $ do
@@ -119,7 +119,7 @@ hostTests =
         fmap diagCode (either Right (const (Left ())) result) @?= Right (DiagnosticCode "E06104"),
       testCase "root ADR 0570 I6: ordinary Emet still rejects an empty footnote passed through as input" $ do
         let (input, carried) = Codec.runEnc (Codec.encodeInlines [IR.Note S.callSpan 1 Nothing []])
-        output <- S.call "identity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [input] >>= S.ok
+        output <- S.call "import Golem.Inline\nidentity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [input] >>= S.ok
         case Codec.decodeInlines carried S.callSpan output of
           Left err -> assertFailure (show err)
           Right inlines ->
@@ -166,7 +166,7 @@ hostTests =
             diags = fst (S.load src)
         map diagCode (filter isError diags) @?= [DiagnosticCode "E05100"],
       testCase "root ADR 0570 I3, I6: a project module cannot fabricate a private source reference" $ do
-        let (diags, program) = S.load "escape :: Blocks\nescape = List.map Block.TableBlock (Host.readTable Host.TableSource)\n"
+        let (diags, program) = S.load "import Golem.Block\nescape :: Blocks\nescape = List.map Block.TableBlock (Host.readTable Host.TableSource)\n"
         assertBool "the ordinary prelude does not contain the driver's Host module" (any isError diags)
         assertBool "no checked program" (case program of Nothing -> True; Just _ -> False)
     ]

@@ -21,6 +21,9 @@
 -- >>> 令和##6##年##10##月
 -- 令和[number-text 6]年[number-text 10]月 と同じ
 
+import Golem.Inline
+import Golem.Block
+
 pub filter "number-sugar" numberSugar :: Blocks -> <command> Blocks
 numberSugar bs = keep (walkBlocks numberIn bs) bs
 

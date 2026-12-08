@@ -64,7 +64,7 @@ declarations text (Module decls) = concatMap decl decls
     sigOf n = listToMaybe [s | s <- sigs, sigName s == n]
     nameRange l n = (locStart l, locStart l + BS.length (TE.encodeUtf8 n))
     decl = \case
-      DImport l p _ -> [Symbol p SymModule Nothing (locStart l) (locEnd l) (locStart l) (locEnd l) []]
+      DImport l target _ -> [Symbol (importTargetText target) SymModule Nothing (locStart l) (locEnd l) (locStart l) (locEnd l) []]
       DSig s -> [function s (eqsOf (sigName s))]
       -- equations without a signature: once, at their first
       DEq q

@@ -2924,7 +2924,7 @@ combiningTests =
       andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
           phonetics = "t̪ n̩ ã̰ t͡ʃ kʰ"
-          converter = TE.encodeUtf8 ("pub inline ipa :: String -> Inlines\nipa _ = [Inline.Text \"" <> phonetics <> "\"]\n")
+          converter = TE.encodeUtf8 ("import Golem.Inline\npub inline ipa :: String -> Inlines\nipa _ = [Inline.Text \"" <> phonetics <> "\"]\n")
           files = [("fonts/andika.ttf", andika), ("fn/ipa.emet", converter)]
           inspect pdf = do
             streams <- inflateAll pdf

@@ -1,3 +1,4 @@
+import Golem.Layout
 import "functions/shape.emet"
 
 -- A finished line width is measured after plate's 516 / 635 scale.

@@ -1,3 +1,4 @@
+import Golem.Layout
 import "functions/shape.emet"
 
 -- Each series compares five compositions. The second set changes the

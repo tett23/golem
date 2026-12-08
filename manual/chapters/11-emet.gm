@@ -478,6 +478,12 @@ Emet では、改行が等式の区切りになるからです。
 [code: Inlines] は、段落の中の文字やルビの並び（本文の要素）の型です。
 [code: Inline.text] は、文字列から本文の要素を作ります。
 
+一行目の [code: import Golem.Inline] は、本文の要素を扱う Golem のライブラリ [code: Golem.Inline] を取り込みます。
+[code: Inline.text] や [code: Inlines] のような Golem に固有の名前は、その名前の属するモジュール（[code: Inline.text] と [code: Inlines] なら [code: Golem.Inline]）を取り込んだファイルでだけ使えます。
+取り込まずに使うと、エラー（E02110）になります。
+Golem のライブラリには、ほかにブロックの [code: Golem.Block]、図版の [code: Golem.Layout]、ファイルを読む [code: Golem.File] があります。
+[code: List] や [code: String] は言語に備わったモジュールなので、取り込まずに使えます。
+
 原稿では、組み込みのコマンドと同じく角括弧で呼び、引数を空白で区切って並べます。
 
 ```
@@ -492,6 +498,7 @@ Emet では、改行が等式の区切りになるからです。
 関数の種類には、ほかに、行頭の [code: @] で呼ぶブロックコマンドの [code: pub block] と、原稿のファイルの全体を書き換えるフィルタの [code: pub filter] があります。
 
 図版を組み立てるブロックコマンドは [code: Layout.Drawing] を返せます。
+[code: Layout] の名前を使うファイルには、[code: import Golem.Layout] を書きます。
 図版に幅、高さ、代替テキストと、描くパスを順に渡します。
 パスの座標は図版の左上を原点とし、ポイントで指定します。
 [code: Layout.GradientFill] に名前を渡すと、原稿や [code: style.toml] に定義したグラデーションで閉じたパスを塗れます。
@@ -587,6 +594,9 @@ Golem の本体の文法に無い記法は、Emet のフィルタで足します
 例として、本文の [code: (c)] を [code: ©] にするフィルタを書きます。
 
 ```haskell
+import Golem.Inline
+import Golem.Block
+
 pub filter "copyright" copyright :: Blocks -> Blocks
 copyright bs = List.map rewriteBlock bs
 

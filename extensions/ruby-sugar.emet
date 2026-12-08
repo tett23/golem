@@ -16,6 +16,9 @@
 -- >>> 新しい東京((とうきょう))
 -- 新しい[ruby とうきょう: 東京] と同じ
 
+import Golem.Inline
+import Golem.Block
+
 pub filter "ruby-sugar" rubySugar :: Blocks -> Blocks
 rubySugar bs = keep (walkBlocks rubyIn bs) bs
 

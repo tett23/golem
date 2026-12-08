@@ -145,7 +145,13 @@ module.exports = grammar({
 
     // ---------------------------------------------------------- declarations
 
-    import: $ => seq('import', field('path', $.string)),
+    // import "fn/lib.emet", import Golem.Inline (root ADR 0616)
+    import: $ => seq('import', choice(
+      field('path', $.string),
+      field('module', alias($._module_name, $.module)),
+    )),
+
+    _module_name: _ => /[A-Z][A-Za-z0-9_]*(\.[A-Z][A-Za-z0-9_]*)*/,
 
     data: $ => seq(
       optional('pub'),

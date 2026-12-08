@@ -11,6 +11,8 @@ module Golem.Emet.Syntax
     qnameText,
     Module (..),
     Decl (..),
+    ImportTarget (..),
+    importTargetText,
     Signature (..),
     Kind (..),
     kindWord,
@@ -69,8 +71,8 @@ newtype Module = Module [Decl]
   deriving stock (Eq, Show)
 
 data Decl
-  = -- | the whole declaration, the path and the range of the path
-    DImport !Loc !Text !Loc
+  = -- | the whole declaration, what it imports and the range of the path or the name
+    DImport !Loc !ImportTarget !Loc
   | DSig !Signature
   | DEq !Equation
   | {- | @pub@, the name, its parameters and the constructors in the order
@@ -80,6 +82,18 @@ data Decl
   | -- | @pub@, the name, its parameters and the type it names
     DType !Loc !Bool !Name ![Name] !TypeE
   deriving stock (Eq, Show)
+
+{- | What an @import@ names: a file by its path, or a module of the Golem
+library by its name (@Golem.Inline@, root ADR 0616).
+-}
+data ImportTarget = ImportPath !Text | ImportModule !Text
+  deriving stock (Eq, Show)
+
+-- | The path or the name an @import@ writes, without the quotes of a path.
+importTargetText :: ImportTarget -> Text
+importTargetText = \case
+  ImportPath p -> p
+  ImportModule n -> n
 
 {- | The kind of a function .gm uses (docs/adr/0162), the word after @pub@:
 an inline command, a block command, a filter, or a function of the

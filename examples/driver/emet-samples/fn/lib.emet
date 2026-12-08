@@ -1,6 +1,9 @@
 -- Helpers that the other .emet files share through `import "fn/lib.emet"`.
 -- Bare `pub` functions: they are not commands of .gm.
 
+import Golem.Inline
+import Golem.Block
+
 -- The rows of a TSV: one list of cells for each line that is not empty
 -- and does not start with `#`.
 pub tsv :: String -> List (List String)

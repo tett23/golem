@@ -36,7 +36,9 @@ escaped =
 spanSrc :: Text
 spanSrc =
   T.unlines
-    [ "spanOf :: Inline.Inline -> Nat -> Nat -> Inline.Span",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "spanOf :: Inline.Inline -> Nat -> Nat -> Inline.Span",
       "spanOf t s e = Inline.spanOf t s e",
       "blockSpan :: Block.Block -> Inline.Span",
       "blockSpan b = Block.spanOf b",

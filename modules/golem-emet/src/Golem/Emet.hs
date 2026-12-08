@@ -138,8 +138,8 @@ moduleLocals :: (Scope -> FileId -> FilePath -> Text -> Module -> [(Loc, a)]) ->
 moduleLocals check p path = case Map.lookup path (prModules p) of
   Nothing -> []
   Just (fid, src, m@(Module decls)) ->
-    let imports = [(l, mi) | DImport _ raw l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
-        scope = Scope imports (prBuiltinMods p) (Map.fromList [("div", fst divInfo)]) False
+    let imports = [(l, mi) | DImport _ (ImportPath raw) l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
+        scope = Scope imports (prBuiltinMods p) (Map.fromList [("div", fst divInfo)]) False (preImported path)
      in [(locStart l, locEnd l, t) | (l, t) <- check scope fid path src m]
 
 {- | The functions of each module that the expression context of .gm
@@ -155,7 +155,8 @@ builtins = foldl' step ([], Map.empty, Map.fromList [snd divInfo]) builtinSource
     step (ds, mods, globals) (name, path, src) = case parseModule builtinFile src of
       Left es -> (ds <> es, mods, globals)
       Right m ->
-        let scope = Scope [] mods (Map.fromList [("div", fst divInfo)]) False
+        -- the built-in sources see one another without import (root ADR 0616)
+        let scope = Scope [] mods (Map.fromList [("div", fst divInfo)]) False allGolem
             (es, mi, defs) = checkModule True scope builtinFile path src m
             hidden = [c | (mn, c) <- hiddenConstructors, mn == name]
             mi' = mi {miCons = Map.mapWithKey (\c ci -> if c `elem` hidden then ci {ciPub = False} else ci) (miCons mi)}
@@ -172,7 +173,7 @@ bundledProgram = do
       fid = FileId (-1)
       compile prims mods path src = do
         m <- parseModule fid src
-        let scope = Scope [] mods (Map.singleton "div" (fst divInfo)) True
+        let scope = Scope [] mods (Map.singleton "div" (fst divInfo)) True Set.empty
             (diags, info, defs) = checkModule prims scope fid path src m
         if any isError diags then Left diags else Right (info, Map.fromList defs)
   when (any isError preludeDiags) (Left preludeDiags)
@@ -394,6 +395,16 @@ dispatchBundled handler remaining name args (world, carried, diags) = case (name
 sessionPath :: FilePath
 sessionPath = "<repl>"
 
+-- | The qualifiers of every module of the Golem library.
+allGolem :: Set Name
+allGolem = Set.fromList golemQualifiers
+
+{- | The modules of the Golem library a file sees without an import line:
+all of them in the REPL, none in a file (root ADR 0616).
+-}
+preImported :: FilePath -> Set Name
+preImported path = if path == sessionPath then allGolem else Set.empty
+
 -- | Evaluate an expression against the last successfully checked session.
 evaluateExpression :: Maybe Program -> Int64 -> ByteString -> Either [Diagnostic] Result
 evaluateExpression session limit bytes = do
@@ -406,9 +417,9 @@ evaluateExpression session limit bytes = do
   case m of
     Module [DEq Equation {eqName = "entry", eqPats = [], eqRhs = Plain expr, eqWheres = []}] -> do
       let (ds, mods, globals) = builtins
-          imports = [(l, mi) | Just p <- [session], Just (_, _, Module decls) <- [Map.lookup path (prModules p)], DImport _ raw l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
+          imports = [(l, mi) | Just p <- [session], Just (_, _, Module decls) <- [Map.lookup path (prModules p)], DImport _ (ImportPath raw) l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
           own = session >>= Map.lookup path . prModInfos
-          scope = Scope imports mods (Map.singleton "div" (fst divInfo)) False
+          scope = Scope imports mods (Map.singleton "div" (fst divInfo)) False (preImported path)
       case ds of
         [] -> pure ()
         _ -> Left ds
@@ -448,12 +459,12 @@ loadProgram source roots = do
       check (mods, ds, done, failed) path = case Map.lookup path (ldFiles loaded) of
         Nothing -> (mods, ds, done, failed)
         Just (fid, src, m@(Module decls)) ->
-          let imports = [(l, target) | DImport _ p l <- decls, Right target <- [normalizePath (T.unpack p)]]
+          let imports = [(l, target) | DImport _ (ImportPath p) l <- decls, Right target <- [normalizePath (T.unpack p)]]
               broken = [p | (_, p) <- imports, p `elem` failed || not (Map.member p mods)]
            in if not (null broken)
                 then (mods, ds, done, path : failed)
                 else
-                  let scope = Scope [(l, imported) | (l, p) <- imports, Just imported <- [Map.lookup p mods]] builtinMods (Map.fromList [("div", fst divInfo)]) False
+                  let scope = Scope [(l, imported) | (l, p) <- imports, Just imported <- [Map.lookup p mods]] builtinMods (Map.fromList [("div", fst divInfo)]) False (preImported path)
                       (es, mi, fdefs) = checkModule False scope fid path src m
                    in (Map.insert path mi mods, ds <> es, done <> fdefs, if any isError es then path : failed else failed)
       (checkedMods, checkDiags, defs, _) = foldl' check (Map.empty, [], [], ldFailed loaded) (ldOrder loaded)
@@ -506,7 +517,7 @@ loadProgram source roots = do
                           | otherwise -> visit stack' (Just (fid, l)) target acc
                     )
                     ld {ldFiles = here}
-                    [(l, p) | DImport _ p l <- decls]
+                    [(l, p) | DImport _ (ImportPath p) l <- decls]
                 pure ld' {ldOrder = ldOrder ld' <> [path]}
     problemDiag via path problem =
       let sp = maybe (mkSpan (FileId 0) 0 0) (\(f, Loc s e) -> mkSpan f s e) via

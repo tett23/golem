@@ -91,7 +91,7 @@ i5EvalTests =
         let source = "f :: String -> String\nf x = x ++ \"b\"\n"
         compareEval source "f" [str "a"] 100 (Right (str "ab")),
       testCase "I5 the same external input preserves value or failure" $ do
-        let source = "f :: <file \"data/a.tsv\"> String\nf = File.read \"data/a.tsv\" ++ \"b\"\n"
+        let source = "import Golem.File\nf :: <file \"data/a.tsv\"> String\nf = File.read \"data/a.tsv\" ++ \"b\"\n"
         compareEvalWith (fileHandlers (Map.fromList [("data/a.tsv", "a")])) source "f" [] 100 (Right (str "ab"))
         compareEval source "f" [] 100 (Left (DiagnosticCode "E05104")),
       testCase "I5 same budget at boundary preserves value or E04100 (root ADR 0495 I3)" $ do
@@ -208,7 +208,8 @@ printModule (Module ds) = sepBy [Item] (map printDecl ds)
 
 printDecl :: Decl -> [Piece]
 printDecl = \case
-  DImport _ p _ -> [T "import", T (quote p)]
+  DImport _ (ImportPath p) _ -> [T "import", T (quote p)]
+  DImport _ (ImportModule n) _ -> [T "import", T n]
   DSig s -> printSig s
   DEq q -> printEq "=" q
   DData _ pub n vs cs -> [T "pub" | pub] <> [T "data", T n] <> map T vs <> [T "=", Free] <> sepBy [Free, T "|"] (map printCon cs)
@@ -358,7 +359,8 @@ genModule = Module <$> Gen.list (Range.linear 0 6) genDecl
 genDecl :: Gen Decl
 genDecl =
   Gen.choice
-    [ DImport l0 <$> genStr <*> pure l0,
+    [ DImport l0 . ImportPath <$> genStr <*> pure l0,
+      DImport l0 . ImportModule <$> Gen.element ["Golem.Inline", "Golem.Block", "Golem.Foo", "Golem"] <*> pure l0,
       DSig <$> genSig True,
       DEq <$> genEq 2,
       DData l0 <$> Gen.bool <*> genCon <*> Gen.list (Range.linear 0 2) genVar <*> Gen.list (Range.linear 1 3) genConDecl,

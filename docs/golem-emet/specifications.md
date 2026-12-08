@@ -22,7 +22,7 @@ golem-driver が golem-emet に依存し、関数の要求のハンドラを渡�
 - `Golem.Emet.Eval`：評価器。
 - `Golem.Emet.Builtins`、`Golem.Emet.Prim`：組み込みのモジュールの `.emet` の原文と、Haskell で書いたプリミティブ。
 - `Golem.Emet.Fmt`：整形。
-- `Golem.Emet.IR`：意味論 IR と、組み込みのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
+- `Golem.Emet.IR`：意味論 IR と、Golem のライブラリのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
 - `Golem.Emet.Lint`：`.emet` の lint（E07100 から E07102）。
 - `Golem.Emet.Ide`：LSP の補完、ホバー、宣言への移動、参照の検索のための、`.emet` の文字列とプログラムの上の純粋な関数。書きかけの文字列が解析できなければ、カーソルの行の残りを仮の値に替えた文字列、その行を除いた文字列を順に解析し、初めに解析できたものを使う。局所の名前の型のホバー（`emetLocalHover`）も持つ。
 - `Golem.Emet.Highlight`、`Golem.Emet.Outline`、`Golem.Emet.Rename`：LSP の色付け、アウトライン、名前の変更（[docs/adr/0170](../adr/0170-emet-editor-support.md)、下の「エディタ」）。
@@ -60,7 +60,7 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 - レコードは、位置で作る（`Book "題" 2020`）ほか、欄の名前で作れる（`Book { title = "題", year = 2020 }`）。名前で作るときは、すべての欄を一度ずつ書く。欄はパターンで取り出す。
 - 型の別名は `pub type` で公開できる。
 - `where` の束縛と同じ名前のパターンの変数は、E02104 とする。どちらを指すかを読み手に推測させないためである。
-- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`File`、`Inline`、`Block`、`Symbol`）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。
+- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`File`）、`Setting`（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) のために空けてある名前）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`）は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 
 ## .gm から使う関数の宣言
 
@@ -127,6 +127,46 @@ pub fn total :: List Nat -> Nat
 
 ## 組み込みのモジュール
 
+組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+言語の核は、どのファイルからも `import` なしで見える。
+Golem のライブラリは Golem に固有の API で、使うファイルが `import Golem.X` の行で取り込んだときにだけ見える。
+
+| 分け | 中身 | 見え方 |
+| --- | --- | --- |
+| 言語の核 | モジュール `List`、`String`、`Symbol`、組み込みの型、コンストラクタ `True`、`False`、`Nothing`、`Just`、関数 `div`、型の別名 `Varargs` | どのファイルでも見える |
+| Golem のライブラリ | `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File` | 取り込んだファイルでだけ見える |
+
+### Golem のライブラリの取り込み
+
+`import` の後には、文字列のパスのほかに、大文字で始まる語を `.` でつないだモジュールの名前を書ける（`import Golem.Inline`）。
+書く位置の制限は、パスの取り込みと同じく無い。
+取り込んだモジュールの名前は、名前の最後の語で修飾して参照する（`Inline.text`、`Inline.Inline`、`Inline.Text`）。
+`Golem.Inline` を取り込むと型の別名 `Inlines` が、`Golem.Block` を取り込むと型の別名 `Blocks` が見える。
+
+取り込みの誤りは次のとおりである。
+
+- Golem のライブラリのモジュールのどれでもない名前（`import Golem`、`import Golem.Foo`、`import Golem.Inline.Text`、`import Inline`、`import List`）は、名前の位置に E02100「取り込めるモジュール <名前> はありません」とする。小文字で始まる語（`import golem.inline`）は構文の誤り（E01100）である。
+- 同じモジュールを一つのファイルで二度取り込むと、二度めより後の取り込みの行ごとに、その行の名前の位置に E02108「Golem.Inline を二度取り込んでいます」を一つ出す。パスの取り込みのように公開の名前ごとには出さない。
+- 取り込んでいないモジュールの修飾名（`Inline.text`）か別名（`Inlines`）を書くと、書いた箇所ごとに E02110「Golem.Inline を取り込んでいません（import Golem.Inline を書いてください）」を出す。値の位置、型の位置、コンストラクタとパターンの位置のどれでも同じである。位置は修飾名か別名の範囲で、`Inline.Text s` のようなパターンや型の適用でも、引数を含めない。取り込んだモジュールに無い名前（`Inline.cal`）は E02100 のままである。
+- 取り込まずに書いた `File.read` は E02110 だけを出し、E05107 と E05101 を出さない。
+- 検査器は、宣言（関数、データ型、型の別名、シグネチャ）を最初の E02110 で止める。そのため、E02110 のあるシグネチャに種類の検査（E06101 など）は出ない。箇所ごとの E02110 は、検査とは別に構文木の修飾名と別名をすべてたどって出す（`golemUses`）。
+- 使っていない `import Golem.X` は、`import "パス"` と同じく lint の E07101 とする。使っているかどうかは、そのモジュールの修飾名か別名を一つでも書いたかで決める。
+
+取り込みは推移しない。
+`Golem.Inline` を取り込んだファイルを取り込んでも、取り込む側で `Inline.x` を書くには、取り込む側でも `Golem.Inline` を取り込む。
+取り込んだ関数の返す `Inlines` の値を受け渡すだけなら、取り込みは要らない。
+
+検査器の scope は、取り込みの行なしで見える Golem のライブラリのモジュールの集合（`scGolem`）を持つ。
+ファイルではこの集合は空で、ファイルの `import Golem.X` の行の分を足す。
+`<builtin>/` の組み込みのソースは取り込みの規則の対象にせず、すべてのモジュールが見える scope で検査する。組み込みのソースどうしが互いの型を使うからである。
+同梱の `<bundled>/Host.emet` と `<bundled>/Commands.emet` は、使う `Golem.Inline` と `Golem.Block` を取り込む。
+REPL のセッションのモジュールと式は、Golem のライブラリのモジュールをすべて取り込んだ状態で検査する（仕様書の「[関数の言語 Emet](../specifications.md#関数の言語-emet)」）。
+
+Golem のライブラリのモジュールの名前、修飾の語、別名の一覧は、`Golem.Emet.Check` の `golemLibrary` の一か所にあり、補完と名前の変更もこの一覧を使う。
+IR の型のキー（`<builtin>/Inline.emet#Inline` など）、値と IR の変換、シリアライズの形は変わらず、プラグインの ABI の版も変わらない。
+
+### 言語の核のモジュール
+
 組み込みのモジュール `List` と `String` は、`import` なしで `List.map` のように使う。
 二つのモジュールは `.emet` で書いてあり、Haskell で書いたプリミティブの上に高階の関数を載せる。
 高階の関数の再帰は末尾呼び出しで書いてあるので、長いリストでも E04101 にならない。
@@ -166,7 +206,7 @@ pub fn total :: List Nat -> Nat
 
 型クラスを足せば多相になる関数（並べ替え、要素の有無）は、まだ持たない。
 
-組み込みのモジュール `Inline` と `Block` は、意味論 IR のデータ型を持つ（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
+Golem のライブラリのモジュール `Inline` と `Block` は、意味論 IR のデータ型を持つ（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
 コンストラクタは、プラグインとの ABI のシリアライズ形式と同じ範囲である。
 
 | データ型 | コンストラクタ |
@@ -273,9 +313,9 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 `Symbol` は組み込みの型とモジュールの名前なので、利用者の型とコンストラクタの名前に使えない（E02104）。
 
 高階の関数は、渡された関数の要求をそのまま自分の要求にする型を持つ（[docs/adr/0161](../adr/0161-emet-requirements-and-driver-handlers.md)）。
-組み込みのモジュール `File` は `File.read` だけを持つ。
+Golem のライブラリのモジュール `File` は `File.read` だけを持つ。
 `File.read` の型は引数の文字列のリテラルで決まるので、検査器が特別に扱う（「要求」の節）。
-`File` は組み込みのモジュールの名前なので、利用者の型とコンストラクタの名前に使えない（E02104）。
+`File` は組み込みのモジュールの名前なので、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
 
 ### diagnostic を出す組み込み
 
@@ -467,11 +507,13 @@ LSP から見た振る舞いは、仕様書の「[評価の段階](../specificat
 - 小文字の名前は、名前を包む節（`VarNameLoc`、`VarName`）の上の最初のノードで決める。`Signature`、`LocalSignature`、`Equation` なら宣言の関数、`ArrowRow`、`RowTail`、`AType`、`Data`、`TypeAlias` なら型の変数、`Req` なら要求の種類、`ArgNameE` ならキーワード引数の名前、`APat` なら、上の `Equation` と `Alt` のうち近いほうが `Equation` のとき引数、そうでなければ変数、`Atom` なら、それが `App` の先頭（ラベル `f`）で引数（ラベル `as`）があるとき関数、なければ変数とする。ほか（レコードの欄の名前など）は変数とする。
 - 大文字の名前は、`Data` と `TypeAlias` の名前なら宣言の型、`ConDecl` の名前なら宣言のコンストラクタ、`TyConLoc` の中なら型、ほかはコンストラクタとする。
 - `List.map` のような名前は、モジュールの名前と `.` を `namespace` にし、残りを上の規則で分ける。
+- `import Golem.Inline` のモジュールの名前（`ModName`）は、全体を `namespace` にする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 - ノード `Import`、`Data`、`PubOpt`、`TypeAlias`、`SigPub`、`KindWord`、`WhereS`、`Case`、`GuardCond` が直に持つ文字は予約語、`EqS`、`DColonS`、`ArrowS`、`ColonS`、`QuestionS`、`AddOp`、`MulOp`、`CmpOp`、`OrOpS`、`AndOpS`、`AppendOpS`、`PowOpS`、`MinusS`、`DataBarS` が直に持つ文字は演算子、`RowTail` の `|` は要求の列の印とする。
 
 ### アウトライン
 
 `emetOutline` は、AST の最上位の宣言から記号の木を作る。
+`import "パス"` はパスを、`import Golem.Inline` はモジュールの名前を名前とするモジュールの項目にする。
 シグネチャのない等式も関数とする。
 データ型と型の別名の名前の位置は AST にないので、宣言の範囲の中で名前に一致する最初の語とする。
 レコードの欄の名前の位置は、前の欄の型の終わりから欄の型の初めまでで名前に一致する最後の語とする。

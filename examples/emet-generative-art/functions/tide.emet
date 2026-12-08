@@ -1,5 +1,6 @@
 -- Tidal Archive: a section through a fictional ocean current.
 -- All variation is keyed by the edition seed, layer number, and channel.
+import Golem.Layout
 import "functions/shape.emet"
 
 pub tidal :: Int -> List Layout.Item

@@ -15,6 +15,8 @@
 -- 書き換えない。書き換えたノードは、元のノードのラベルと原稿の位置を保つ。
 -- >>> 完成 :tada:
 -- 完成 🎉
+import Golem.Inline
+import Golem.Block
 import "functions/emoji.emet"
 
 pub filter "emoji-sugar" emojiSugar :: Blocks -> Blocks

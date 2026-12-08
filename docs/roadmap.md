@@ -57,7 +57,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### Emet の関数
 
-- **Golem のライブラリの明示の取り込み（未実装）**：Emet の `Inline`、`Block`、`Layout`、`File` を Golem のライブラリ `Golem.Inline` などにし、使うファイルが `import Golem.Inline` で取り込む。取り込まずに使うと E02110 とする。`List`、`String`、`Symbol` は言語の核として今のまま見える（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 - **golem-eval の値の核の境の検査（未実装）**：golem-eval を一つのパッケージのまま保ち、値の核のモジュールの import の境を CI で検査する。golem-emet と golem-plugin のライブラリは、golem-eval のうち値の核だけを import する（[root ADR 0615](adr/0615-keep-golem-eval-one-package-and-fence-its-value-core.md)）。
 - **式文脈の呼び出しのキーワード引数（未実装）**：`.gm` の式文脈の関数の呼び出しに `名前=式` の形のキーワード引数を足し、Emet の `pub fn` がコマンドと同じ書き方でキーワード引数を持てるようにする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 - **本の設定を読む要求 `setting`（未実装）**：Emet の要求に、書字方向（`writing-mode`）と数の縦組みの表記（`vertical-numbers`）を読む `setting` を足す。`@set` の変数と `[vars]` を読む要求と、利用者が書くハンドラは足さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。

@@ -1,5 +1,9 @@
 -- 付録J で使う関数
 
+import Golem.Inline
+import Golem.Block
+import Golem.File
+
 -- 税込みの価格（1 円未満は切り捨て）
 pub fn taxIncluded :: Nat -> Nat -> Nat
 taxIncluded price rate =

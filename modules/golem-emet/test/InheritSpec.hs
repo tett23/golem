@@ -19,7 +19,9 @@ import Test.Tasty.HUnit
 inheritSrc :: Text
 inheritSrc =
   T.unlines
-    [ "toParagraph :: Block.Block -> Block.Block",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "toParagraph :: Block.Block -> Block.Block",
       "toParagraph old = Block.inherit old (Block.Paragraph Nothing [Inline.Text \"new\"])",
       "toHeading :: Block.Block -> Block.Block",
       "toHeading old = Block.inherit old (Block.Heading 1 (Block.HeadingAttrs Nothing Nothing False False) [Inline.Text \"new\"])",
@@ -149,23 +151,23 @@ inheritTests =
               ["code", "emphasis"]
           (ds, Nothing) -> assertFailure (show ds),
       testCase "root ADR 0608 I13: a function that uses Inline.call without command in its signature is one E05101" $
-        filter (`elem` ["E05101", "E05110"]) (codes "f :: Inline.Span -> Inlines\nf sp = Inline.call sp \"number-text\" [Inline.Word \"6\"]\n") @?= ["E05101"],
+        filter (`elem` ["E05101", "E05110"]) (codes "import Golem.Inline\nf :: Inline.Span -> Inlines\nf sp = Inline.call sp \"number-text\" [Inline.Word \"6\"]\n") @?= ["E05101"],
       testCase "root ADR 0608 I13: a function that uses Inline.call with command in its signature checks" $
-        codes "f :: Inline.Span -> <command> Inlines\nf sp = Inline.call sp \"number-text\" [Inline.Word \"6\", Inline.Keyword \"style\" \"kanji\"]\n" @?= [],
+        codes "import Golem.Inline\nf :: Inline.Span -> <command> Inlines\nf sp = Inline.call sp \"number-text\" [Inline.Word \"6\", Inline.Keyword \"style\" \"kanji\"]\n" @?= [],
       testCase "root ADR 0608 I13: a function that calls one that uses Inline.call has command in its type" $
-        filter (== "E05101") (codes "f :: Inline.Span -> <command> Inlines\nf sp = Inline.call sp \"x\" []\ng :: Inline.Span -> Inlines\ng sp = f sp\n") @?= ["E05101"],
+        filter (== "E05101") (codes "import Golem.Inline\nf :: Inline.Span -> <command> Inlines\nf sp = Inline.call sp \"x\" []\ng :: Inline.Span -> Inlines\ng sp = f sp\n") @?= ["E05101"],
       testCase "root ADR 0608 I14: pub inline, pub block and pub fn with command are one E05110 each, at the requirement" $ do
         let check src = do
               let ds = [d | d <- fst (load src), diagCode d == DiagnosticCode "E05110"]
                   at = T.length (fst (T.breakOn "command" src))
               map (\d -> (diagSeverity d, spanStart (diagSpan d), spanEnd (diagSpan d))) ds @?= [(Error, at, at + 7)]
-        check "pub inline f :: String -> <command> Inlines\nf s = Inline.text s\n"
-        check "pub block g :: String -> <command> Blocks\ng s = Block.paragraph (Inline.text s)\n"
+        check "import Golem.Inline\npub inline f :: String -> <command> Inlines\nf s = Inline.text s\n"
+        check "import Golem.Inline\nimport Golem.Block\npub block g :: String -> <command> Blocks\ng s = Block.paragraph (Inline.text s)\n"
         check "pub fn h :: Nat -> <command> Nat\nh n = n\n"
-        check "pub inline \"k\" k :: <command> Inlines\nk = Inline.text \"x\"\n",
+        check "import Golem.Inline\npub inline \"k\" k :: <command> Inlines\nk = Inline.text \"x\"\n",
       testCase "root ADR 0608 I14: pub filter and a function of no kind with command are no E05110" $ do
-        filter (== "E05110") (codes "pub filter \"f\" f :: Blocks -> <command> Blocks\nf bs = bs\n") @?= []
-        filter (== "E05110") (codes "g :: String -> <command> Inlines\ng s = Inline.text s\n") @?= []
+        filter (== "E05110") (codes "import Golem.Block\npub filter \"f\" f :: Blocks -> <command> Blocks\nf bs = bs\n") @?= []
+        filter (== "E05110") (codes "import Golem.Inline\ng :: String -> <command> Inlines\ng s = Inline.text s\n") @?= []
     ]
   where
     first' = either (\why -> Left (diagnostic "decode" Error (mkSpan (FileId 0) 0 0) why)) Right

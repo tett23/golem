@@ -41,9 +41,9 @@ notationTests =
   testGroup
     "notation"
     [ testCase "a row after an arrow, a variable alone, and an open row are read" $ do
-        loads "f :: String -> <file \"data/words.tsv\"> String\nf s = File.read \"data/words.tsv\" ++ s\n"
+        loads "import Golem.File\nf :: String -> <file \"data/words.tsv\"> String\nf s = File.read \"data/words.tsv\" ++ s\n"
         loads "m :: (a -> e b) -> List a -> e (List b)\nm f xs = List.map f xs\n"
-        loads "g :: (String -> e String) -> <file \"a.tsv\", file \"b.tsv\"|e> String\ng f = f (File.read \"a.tsv\" ++ File.read \"b.tsv\")\n",
+        loads "import Golem.File\ng :: (String -> e String) -> <file \"a.tsv\", file \"b.tsv\"|e> String\ng f = f (File.read \"a.tsv\" ++ File.read \"b.tsv\")\n",
       testCase "the same requirement twice is E05102" $
         codes "f :: Nat -> <file \"a.tsv\", file \"a.tsv\"> Nat\nf x = x\n" @?= ["E05102"],
       testCase "data/./a.tsv and data/a.tsv are the same requirement: E05102" $
@@ -78,7 +78,8 @@ arrowTests =
       testCase "a row after the arrow of the body is the row of the function returned" $ do
         let src =
               T.unlines
-                [ "g :: Nat -> Nat -> <file \"a.tsv\"> String",
+                [ "import Golem.File",
+                  "g :: Nat -> Nat -> <file \"a.tsv\"> String",
                   "g _ _ = File.read \"a.tsv\"",
                   "f :: Nat -> (Nat -> <file \"a.tsv\"> String)",
                   "f x = g x",
@@ -93,7 +94,7 @@ arrowTests =
         -- f 1 has no requirement; f 1 2 has
         errorCodes (src <> "bad :: Nat -> String\nbad n = f n 2\n") @?= ["E05101"],
       testCase "a function of no arguments takes its row after ::" $
-        loads "config :: <file \"data/config.tsv\"> String\nconfig = File.read \"data/config.tsv\"\n"
+        loads "import Golem.File\nconfig :: <file \"data/config.tsv\"> String\nconfig = File.read \"data/config.tsv\"\n"
     ]
 
 fileReadTests :: TestTree
@@ -101,17 +102,17 @@ fileReadTests =
   testGroup
     "File.read"
     [ testCase "File.read of a literal has the type <file path> String" $ do
-        loads "r :: <file \"data/a.tsv\"> String\nr = File.read \"data/a.tsv\"\n"
-        errorCodes "r :: <file \"data/a.tsv\"> Nat\nr = File.read \"data/a.tsv\"\n" @?= ["E02101"]
-        errorCodes "r :: String\nr = File.read \"data/a.tsv\"\n" @?= ["E05101"],
+        loads "import Golem.File\nr :: <file \"data/a.tsv\"> String\nr = File.read \"data/a.tsv\"\n"
+        errorCodes "import Golem.File\nr :: <file \"data/a.tsv\"> Nat\nr = File.read \"data/a.tsv\"\n" @?= ["E02101"]
+        errorCodes "import Golem.File\nr :: String\nr = File.read \"data/a.tsv\"\n" @?= ["E05101"],
       testCase "the path of File.read is normalised" $
-        loads "r :: <file \"data/a.tsv\"> String\nr = File.read \"data/./a.tsv\"\n",
+        loads "import Golem.File\nr :: <file \"data/a.tsv\"> String\nr = File.read \"data/./a.tsv\"\n",
       testCase "File.read of a variable is E05107" $
-        codes "f :: String -> <file \"a.tsv\"> String\nf path = File.read path\n" @?= ["E05107"],
+        codes "import Golem.File\nf :: String -> <file \"a.tsv\"> String\nf path = File.read path\n" @?= ["E05107"],
       testCase "File.read passed as a value is E05107" $
-        codes "f :: List String -> <file \"a.tsv\"> List String\nf xs = List.map File.read xs\n" @?= ["E05107"],
+        codes "import Golem.File\nf :: List String -> <file \"a.tsv\"> List String\nf xs = List.map File.read xs\n" @?= ["E05107"],
       testCase "File.read of a path outside the root is G03003" $
-        errorCodes "f :: <file \"a.tsv\"> String\nf = File.read \"../a.tsv\"\n" @?= ["G03003"]
+        errorCodes "import Golem.File\nf :: <file \"a.tsv\"> String\nf = File.read \"../a.tsv\"\n" @?= ["G03003"]
     ]
 
 flowTests :: TestTree
@@ -119,23 +120,24 @@ flowTests =
   testGroup
     "how requirements flow"
     [ testCase "a function without a row that calls File.read is E05101 at the call" $ do
-        let src = "f :: Nat -> String\nf _ = File.read \"a.tsv\"\n"
+        let src = "import Golem.File\nf :: Nat -> String\nf _ = File.read \"a.tsv\"\n"
         codes src @?= ["E05101"]
         map (spanStart . diagSpan) (fst (load src)) @?= [T.length (fst (T.breakOn "File.read" src))],
       testCase "a call of a function of file \"a.tsv\" from one of <file \"b.tsv\"> is E05101 and names file \"a.tsv\"" $ do
-        let src = "a :: Nat -> <file \"a.tsv\"> String\na _ = File.read \"a.tsv\"\nb :: Nat -> <file \"b.tsv\"> String\nb n = a n ++ File.read \"b.tsv\"\n"
+        let src = "import Golem.File\na :: Nat -> <file \"a.tsv\"> String\na _ = File.read \"a.tsv\"\nb :: Nat -> <file \"b.tsv\"> String\nb n = a n ++ File.read \"b.tsv\"\n"
         errorCodes src @?= ["E05101"]
         assertBool (show (messages src)) (any ("file \"a.tsv\"" `T.isInfixOf`) (messages src)),
       testCase "naming a function of no arguments with a requirement is a call: E05101" $
-        errorCodes "config :: <file \"c.tsv\"> String\nconfig = File.read \"c.tsv\"\nf :: Nat -> String\nf _ = config\n" @?= ["E05101"],
+        errorCodes "import Golem.File\nconfig :: <file \"c.tsv\"> String\nconfig = File.read \"c.tsv\"\nf :: Nat -> String\nf _ = config\n" @?= ["E05101"],
       testCase "a partial application has no requirement" $
-        loads "g :: Nat -> Nat -> <file \"a.tsv\"> String\ng _ _ = File.read \"a.tsv\"\nf :: Nat -> Maybe (Nat -> <file \"a.tsv\"> String)\nf n = Just (g n)\n"
+        loads "import Golem.File\ng :: Nat -> Nat -> <file \"a.tsv\"> String\ng _ _ = File.read \"a.tsv\"\nf :: Nat -> Maybe (Nat -> <file \"a.tsv\"> String)\nf n = Just (g n)\n"
     ]
 
 lookupSrc :: Text
 lookupSrc =
   T.unlines
-    [ "lookupReading :: String -> <file \"data/words.tsv\"> Maybe String",
+    [ "import Golem.File",
+      "lookupReading :: String -> <file \"data/words.tsv\"> Maybe String",
       "lookupReading w = List.at 0 (List.select (String.startsWith w) (String.lines (File.read \"data/words.tsv\")))"
     ]
 
@@ -151,7 +153,8 @@ compositionTests =
       testCase "List.foldl, List.select, List.any and String.map pass the requirements on" $ do
         let src =
               T.unlines
-                [ "has :: String -> <file \"w.tsv\"> Bool",
+                [ "import Golem.File",
+                  "has :: String -> <file \"w.tsv\"> Bool",
                   "has w = String.contains w (File.read \"w.tsv\")",
                   "count :: Nat -> String -> <file \"w.tsv\"> Nat",
                   "count n w = has w ? n + 1 : n",
@@ -165,7 +168,8 @@ compositionTests =
       testCase "a higher-order function of the user with an open row takes functions with and without requirements" $ do
         let src =
               T.unlines
-                [ "twice :: (String -> e String) -> String -> e String",
+                [ "import Golem.File",
+                  "twice :: (String -> e String) -> String -> e String",
                   "twice f s = f (f s)",
                   "plain :: String -> String",
                   "plain s = s ++ s",
@@ -179,7 +183,7 @@ compositionTests =
         loads src
         errorCodes (src <> "r :: String -> String\nr s = twice withFile s\n") @?= ["E05101"],
       testCase "an open row with more requirements" $
-        loads "g :: (String -> e String) -> <file \"a.tsv\"|e> String\ng f = f (File.read \"a.tsv\")\nsame :: String -> String\nsame s = s\nh :: <file \"a.tsv\"> String\nh = g same\n",
+        loads "import Golem.File\ng :: (String -> e String) -> <file \"a.tsv\"|e> String\ng f = f (File.read \"a.tsv\")\nsame :: String -> String\nsame s = s\nh :: <file \"a.tsv\"> String\nh = g same\n",
       testCase "a function with a requirement passed where a pure one is wanted is E02101" $
         errorCodes (lookupSrc <> "apply :: (String -> Maybe String) -> String -> Maybe String\napply f s = f s\nh :: String -> <file \"data/words.tsv\"> Maybe String\nh s = apply lookupReading s\n") @?= ["E02101"]
     ]
@@ -189,15 +193,16 @@ inferenceTests =
   testGroup
     "inference"
     [ testCase "the requirements of a function of where without a signature are inferred and checked against the signature outside" $ do
-        loads "f :: String -> <file \"a.tsv\"> String\nf s = g s\n  where {\n    g x = x ++ File.read \"a.tsv\"\n  }\n"
-        errorCodes "f :: String -> String\nf s = g s\n  where {\n    g x = x ++ File.read \"a.tsv\"\n  }\n" @?= ["E05101"],
+        loads "import Golem.File\nf :: String -> <file \"a.tsv\"> String\nf s = g s\n  where {\n    g x = x ++ File.read \"a.tsv\"\n  }\n"
+        errorCodes "import Golem.File\nf :: String -> String\nf s = g s\n  where {\n    g x = x ++ File.read \"a.tsv\"\n  }\n" @?= ["E05101"],
       testCase "a value of where with a requirement" $ do
-        loads "f :: Nat -> <file \"a.tsv\"> List String\nf _ = rows\n  where {\n    rows = String.lines (File.read \"a.tsv\")\n  }\n"
-        errorCodes "f :: Nat -> List String\nf _ = rows\n  where {\n    rows = String.lines (File.read \"a.tsv\")\n  }\n" @?= ["E05101"],
+        loads "import Golem.File\nf :: Nat -> <file \"a.tsv\"> List String\nf _ = rows\n  where {\n    rows = String.lines (File.read \"a.tsv\")\n  }\n"
+        errorCodes "import Golem.File\nf :: Nat -> List String\nf _ = rows\n  where {\n    rows = String.lines (File.read \"a.tsv\")\n  }\n" @?= ["E05101"],
       testCase "the variable of a row of where is generalised" $ do
         let src =
               T.unlines
-                [ "withFile :: String -> <file \"a.tsv\"> String",
+                [ "import Golem.File",
+                  "withFile :: String -> <file \"a.tsv\"> String",
                   "withFile s = s ++ File.read \"a.tsv\"",
                   "plain :: String -> String",
                   "plain s = s",
@@ -214,7 +219,7 @@ inferenceTests =
                 ]
         loads src,
       testCase "a binding of where with a signature is checked against it" $
-        errorCodes "f :: String -> <file \"a.tsv\"> String\nf s = g s\n  where {\n    g :: String -> String\n    g x = x ++ File.read \"a.tsv\"\n  }\n" @?= ["E05101"]
+        errorCodes "import Golem.File\nf :: String -> <file \"a.tsv\"> String\nf s = g s\n  where {\n    g :: String -> String\n    g x = x ++ File.read \"a.tsv\"\n  }\n" @?= ["E05101"]
     ]
 
 unusedTests :: TestTree
@@ -222,14 +227,14 @@ unusedTests =
   testGroup
     "requirements not used"
     [ testCase "a requirement of a closed row that the body does not use is the info E05108" $ do
-        let src = "f :: Nat -> <file \"a.tsv\", file \"b.tsv\"> String\nf _ = File.read \"a.tsv\"\n"
+        let src = "import Golem.File\nf :: Nat -> <file \"a.tsv\", file \"b.tsv\"> String\nf _ = File.read \"a.tsv\"\n"
             (ds, p) = load src
         [(c, diagSeverity d) | d <- ds, let { DiagnosticCode c = diagCode d }] @?= [("E05108", Info)]
         assertBool "a program" (isJust p)
         assertBool (show ds) (all (\d -> "f" `T.isInfixOf` diagMessage d && "file \"b.tsv\"" `T.isInfixOf` diagMessage d) ds)
         map (spanStart . diagSpan) ds @?= [T.length (fst (T.breakOn "file \"b.tsv\"" src))],
       testCase "a variable of an open row that is not used is no info" $
-        load "f :: (Nat -> e Nat) -> Nat -> <file \"a.tsv\"|e> String\nf _ _ = File.read \"a.tsv\"\n" `hasCodes` []
+        load "import Golem.File\nf :: (Nat -> e Nat) -> Nat -> <file \"a.tsv\"|e> String\nf _ _ = File.read \"a.tsv\"\n" `hasCodes` []
     ]
   where
     hasCodes l cs = codesOf l @?= cs
@@ -239,7 +244,7 @@ handlerTests =
   testGroup
     "the handler of file"
     [ testCase "File.read returns the text the handler gives" $ do
-        let src = "f :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/./a.tsv\"\n"
+        let src = "import Golem.File\nf :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/./a.tsv\"\n"
             hs = fileHandlers (Map.fromList [("data/a.tsv", "一\t二\n")])
         r <- callWith hs [("main.emet", src)] "f" [nat 0] >>= ok
         r @?= str "一\t二\n",
@@ -249,12 +254,12 @@ handlerTests =
         r <- callWith hs [("main.emet", src)] "readings" [RList [str "もじ", str "なし"]] >>= ok
         r @?= RList [RCon "Just" [str "もじ\tmoji"], RCon "Nothing" []],
       testCase "a path the handler does not have is E05104 at the call" $ do
-        let src = "f :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
+        let src = "import Golem.File\nf :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
         d <- callWith noHandlers [("main.emet", src)] "f" [nat 0] >>= failure
         diagCode d @?= DiagnosticCode "E05104"
         diagSpan d @?= callSpan,
       testCase "the requirements of the signatures of a program, at their places" $ do
-        let src = "f :: Nat -> <file \"data/./a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
+        let src = "import Golem.File\nf :: Nat -> <file \"data/./a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
         case load src of
           (_, Just p) -> do
             map fst (programRequirements p) @?= [ReqFile "data/a.tsv"]

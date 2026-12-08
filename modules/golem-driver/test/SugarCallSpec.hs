@@ -130,7 +130,9 @@ callsFilter command args =
   ( "functions/calls.emet",
     TE.encodeUtf8 $
       T.unlines
-        [ "pub filter \"calls\" calls :: Blocks -> <command> Blocks",
+        [ "import Golem.Inline",
+          "import Golem.Block",
+          "pub filter \"calls\" calls :: Blocks -> <command> Blocks",
           "calls bs = List.concatMap callAfter bs",
           "callAfter :: Block.Block -> <command> Blocks",
           "callAfter b = [b, Block.Paragraph Nothing (Inline.call (Block.spanOf b) \"" <> command <> "\" " <> args <> ")]"
@@ -149,7 +151,7 @@ noteNumbers :: [Block] -> [Int]
 noteNumbers bs = [n | is <- inlinesIn bs, Note _ n _ _ <- is]
 
 overEmet :: (FilePath, BS.ByteString)
-overEmet = ("functions/over.emet", "pub inline \"number-text\" over :: Int -> Inlines\nover n = Inline.text (\"N\" ++ String.fromInt n)\n")
+overEmet = ("functions/over.emet", "import Golem.Inline\npub inline \"number-text\" over :: Int -> Inlines\nover n = Inline.text (\"N\" ++ String.fromInt n)\n")
 
 sugarCallTests :: TestTree
 sugarCallTests =

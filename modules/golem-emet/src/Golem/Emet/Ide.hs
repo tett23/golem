@@ -31,6 +31,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
+import Golem.Emet.Check (GolemModule (..), coreModuleNames, golemLibrary, golemQualifiers, namedTypeNames)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Rename (Ns (..), Ref (..), declaredTypeName, localDefinition, resolvedOccurrences)
 import Golem.Emet.Syntax
@@ -78,32 +79,44 @@ parsedNear text off =
 
 -- | The modules a file imports, by their normalised paths.
 importsOf :: Module -> [FilePath]
-importsOf (Module decls) = [p | DImport _ raw _ <- decls, Right p <- [normalizePath (T.unpack raw)]]
+importsOf (Module decls) = [p | DImport _ (ImportPath raw) _ <- decls, Right p <- [normalizePath (T.unpack raw)]]
 
 -- | The module of a path: from the text given for the file itself, from the program for the others.
 infoOf :: Program -> FilePath -> Maybe ModInfo
 infoOf p path = Map.lookup path (programModInfos p)
 
-builtinModuleNames' :: [Text]
-builtinModuleNames' = ["List", "String", "File", "Inline", "Block", "Layout", "Symbol"]
+{- | The qualifiers of the modules of the Golem library a file sees: those
+its @import Golem.X@ lines name, and all in the REPL (root ADR 0616).
+-}
+golemSeen :: FilePath -> Maybe Module -> [Name]
+golemSeen path m
+  | path == sessionPath = golemQualifiers
+  | otherwise = [glQualifier g | Just (Module decls) <- [m], DImport _ (ImportModule n) _ <- decls, g <- golemLibrary, glName g == n]
 
-{- | Completion at an offset: the requirements in a row; the names of a
-built-in module after its name and a dot; otherwise the names the place
-sees: the variables of the patterns around it, the bindings of where, the
-declarations of the file, the public names of its imports, the built-in
-modules, types and constructors.
+{- | Completion at an offset: the requirements in a row; the modules of the
+Golem library after @import Golem.@; the names of a built-in module after
+its name and a dot, for a module of the Golem library only when the file
+imports it; otherwise the names the place sees: the variables of the
+patterns around it, the bindings of where, the declarations of the file,
+the public names of its imports, the modules of the core and of the Golem
+library the file imports, the built-in types, the aliases the file sees,
+and the built-in constructors (root ADR 0616).
 -}
 emetCompletions :: Maybe Program -> FilePath -> Text -> Int -> [(Text, IdeKind)]
 emetCompletions program path text off
   | inRow = [("file", IdeRequirement)]
-  | Just q <- qualifier = maybe [] publicOf (program >>= \p -> Map.lookup q (programBuiltins p))
+  | qualifier == Just "Golem", T.strip (T.dropEnd (T.length typed) line) == "import" = [(glQualifier g, IdeModule) | g <- golemLibrary]
+  | Just q <- qualifier =
+      if q `elem` golemQualifiers && q `notElem` seen
+        then []
+        else maybe [] publicOf (program >>= \p -> Map.lookup q (programBuiltins p))
   | otherwise =
       nub $
         locals
           <> own
           <> concatMap publicOf imported
-          <> [(b, IdeModule) | b <- builtinModuleNames']
-          <> [(t, IdeType) | inSignature, t <- ["Nat", "Int", "Rat", "Bool", "Char", "String", "List", "Maybe", "Inlines", "Blocks", "Varargs"]]
+          <> [(b, IdeModule) | b <- coreModuleNames <> seen]
+          <> [(t, IdeType) | inSignature, t <- ["Nat", "Int", "Rat", "Bool", "Char", "String", "List", "Maybe"] <> aliases]
           <> [(c, IdeConstructor) | c <- ["True", "False", "Nothing", "Just"]]
           <> [("div", IdeFunction)]
   where
@@ -119,6 +132,9 @@ emetCompletions program path text off
       (q, _) | not (T.null q), Just (c, _) <- T.uncons q, isUpper c -> Just (T.dropEnd 1 q)
       _ -> Nothing
     m = parsedNear text off
+    seen = golemSeen path m
+    golemAliases = concatMap glAliases golemLibrary
+    aliases = [a | g <- golemLibrary, glQualifier g `elem` seen, a <- glAliases g] <> filter (`notElem` golemAliases) namedTypeNames
     ownInfo = program >>= (`infoOf` path)
     own =
       maybe [] (\mi -> [(n, IdeFunction) | n <- Map.keys (miFuns mi)] <> [(n, IdeType) | inSignature, n <- Map.keys (miTypes mi)] <> [(n, IdeConstructor) | n <- Map.keys (miCons mi)]) ownInfo

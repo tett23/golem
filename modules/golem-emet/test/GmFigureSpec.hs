@@ -23,7 +23,7 @@ figure src web = "Block.FigureBlock (Block.Figure \"" <> src <> "\" " <> web <> 
 
 -- | Calls the block command fig of main.emet without arguments or a body.
 callFig :: Text -> IO (Either [Diagnostic] [Block])
-callFig src = case load ("pub block fig :: Blocks\nfig = " <> src <> "\n") of
+callFig src = case load ("import Golem.Block\npub block fig :: Blocks\nfig = " <> src <> "\n") of
   (ds, Just p) | not (any isError ds) -> case Map.lookup "main.emet" (functionNamespaces noHandlers p) >>= Map.lookup "fig" . fnBlock of
     Just f -> pure (bfCall f [] [] callSpan)
     Nothing -> assertFailure "no block command fig" >> fail "unreachable"

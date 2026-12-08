@@ -269,7 +269,7 @@ standaloneSvgTests =
           golemAt root args >>= (@?= (ExitSuccess, svg, "")),
       testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
-          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
+          writeFile (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
           writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           let args = ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           (code, svg, errors) <- golemAt root args
@@ -285,7 +285,7 @@ standaloneSvgTests =
           readFile (root </> "out.svg") >>= (@?= svg),
       testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
         withSystemTempDirectory "golem-svg-gradient" $ \root -> do
-          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
+          writeFile (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
           writeFile (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
           (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
@@ -297,7 +297,7 @@ standaloneSvgTests =
       testCase "root ADR 0584 I1, I2, A1: a manuscript imports and places a local Emet drawing" $
         withSystemTempDirectory "golem-svg-source-import" $ \root -> do
           writeFile (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
-          writeFile (root </> "art.emet") "pub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
+          writeFile (root </> "art.emet") "import Golem.Layout\npub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
           writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           (code, svg, errors) <- golemAt root ["svg", "art.gm", "--width", "100pt", "--height", "60pt", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
@@ -307,7 +307,7 @@ standaloneSvgTests =
       testCase "root ADR 0584 I4: invalid export preserves the destination" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
           writeFile (root </> "art.gm") "Body text.\n"
-          writeFile (root </> "art.emet") "pub block text :: Blocks\ntext = []\n"
+          writeFile (root </> "art.emet") "import Golem.Block\npub block text :: Blocks\ntext = []\n"
           writeFile (root </> "out.svg") "previous"
           forM_
             [ ("art.gm", ["--width", "0pt", "--height", "60pt"]),
@@ -420,7 +420,9 @@ writeFigureProject root = do
   writeFile (root </> "b.gm") "Two.\n"
   writeFile (root </> "gallery.emet") $
     unlines
-      [ "pub block draw :: Rat -> Layout.Drawing",
+      [ "import Golem.Block",
+        "import Golem.Layout",
+        "pub block draw :: Rat -> Layout.Drawing",
         "draw x = drawAt x (:ink)",
         "pub block glow :: Rat -> Layout.Drawing",
         "glow x = drawAt x (:glow)",
@@ -618,6 +620,28 @@ replTests =
       testCase "root ADR 0348 I6: failed replacement leaves the checked definition callable" $ do
         (code, out, _) <- runRepl "twice :: Nat -> Nat\ntwice n = n + n\n\ntwice 3\ntwice :: Nat -> Nat\ntwice n = False\n\ntwice 4\n"
         (code, out) @?= (ExitFailure 1, "6\n8\n"),
+      testCase "root ADR 0616 I6: the REPL sees the Golem library without an import line" $ do
+        (code, out, err) <- runRepl "List.length (Inline.text \"a\") + List.length (Block.paragraph [])\n"
+        (code, out, err) @?= (ExitSuccess, "2\n", ""),
+      testCase "root ADR 0616 I6: a declaration of the REPL uses the aliases without an import line" $ do
+        (code, out, err) <- runRepl "f :: Inlines\nf = Inline.text \"a\"\n\nList.length f\n"
+        (code, out, err) @?= (ExitSuccess, "1\n", ""),
+      testCase "root ADR 0616 I6: import Golem.Inline written in the REPL is no error" $ do
+        (code, out, err) <- runRepl "import Golem.Inline\nList.length (Inline.text \"a\")\n"
+        (code, out, err) @?= (ExitSuccess, "1\n", ""),
+      testCase "root ADR 0616 I6: File.read in the REPL is E05101, not E02110" $ do
+        (code, out, err) <- runRepl "File.read \"x\"\n"
+        (code, out) @?= (ExitFailure 1, "")
+        map (take 6) (lines err) @?= ["E05101"],
+      testCase "root ADR 0616 I6: a file the REPL imports needs its own import" $
+        withSystemTempDirectory "golem-repl" $ \dir -> do
+          writeFiles dir [("lib.emet", "pub hello :: Inlines\nhello = Inline.text \"a\"\n")]
+          (code, out, err) <-
+            readCreateProcessWithExitCode
+              (proc "golem" ["repl", "emet"]) {cwd = Just dir}
+              "import \"lib.emet\"\n"
+          (code, out) @?= (ExitFailure 1, "")
+          map (take 6) (lines err) @?= ["E02110", "E02110"],
       testCase "root ADR 0348 I2: recover after a syntax error without consuming the next expression" $ do
         (code, out, err) <- runRepl "1 + )\n42\n"
         (code, out) @?= (ExitFailure 1, "42\n")

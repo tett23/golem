@@ -133,6 +133,20 @@ LSP の色付けとアウトラインは、誤りのある文字列でも誤り�
 ガードの並びの最後は [code: otherwise] でなければならない（E03102）。
 条件の意味を解析すると、どの条件の組を網羅と見なすかが解析の強さで決まり、その範囲を仕様の言葉で書きにくいからである。
 
+組み込みのモジュールは、言語の核と Golem のライブラリに分けて扱う（root ADR 0616）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0616-import-the-golem-library-of-emet-explicitly.md]（docs/adr の ADR 0616「Emet の Golem の API を Golem ライブラリとして明示して取り込む」）]
+言語の核（[code: List]、[code: String]、[code: Symbol]、組み込みの型とコンストラクタ、[code: div]、[code: Varargs]）は、どのファイルからも見える。
+Golem のライブラリ（[code: Golem.Inline]、[code: Golem.Block]、[code: Golem.Layout]、[code: Golem.File]）は、[code: import Golem.Inline] の行を書いたファイルでだけ見える。
+Emet を Golem から独立させ、Golem に固有の API に依ることをファイルの頭から読めるようにするためである。
+モジュールの名前、修飾の語、別名の一覧は [code: Golem.Emet.Check] の [code: golemLibrary] の一か所にあり、補完と名前の変更もそれを使う。
+
+検査器の scope の [code: scGolem] は、取り込みの行なしで見える Golem のライブラリのモジュールの集合である。
+ファイルでは空で、[code: checkModuleWith] がファイルの [code: import Golem.X] の行の分を足す。
+組み込みのソース（[code: <builtin>/]）と REPL では、すべてのモジュールが入る。
+取り込まずに書いた修飾名と別名の E02110 は、型の検査とは別に、[code: golemUses] が構文木をすべてたどって箇所ごとに出す。
+型の検査は宣言を最初の誤りで止めるので、同じ関数に二か所あっても一つしか見つけないからである。
+型の検査も同じ箇所で止まり、その E02110 は [code: golemUses] の出したものと重なるので捨てる。
+止まることで、取り込みの無い [code: File.read] の E05107 と E05101 や、シグネチャの種類の検査（E06101）のような派生の誤りが出ない。
+
 @label emet-requirements
 ## 要求とハンドラ
 
@@ -218,7 +232,7 @@ golem-emet の [code: Golem.Emet.Gm] がこの型の値を作り、golem-driver 
 引数の並び（位置引数、可変長引数、キーワード引数、散文スロットか本体）と、渡せない型の引数は、宣言の時点で E06100 から E06106 として検査する。
 誤りのない宣言だけが [code: programExports] に入る。
 
-組み込みのモジュール [code: Inline] と [code: Block] は、意味論 IR を表すデータ型を持つ（第[ref-number ir]章）。
+Golem のライブラリのモジュール [code: Inline] と [code: Block] は、意味論 IR を表すデータ型を持つ（第[ref-number ir]章）。
 コンストラクタの範囲は、プラグインとの ABI のシリアライズ形式と同じである。
 [code: Golem.Emet.IR] が意味論 IR と [code: .emet] の値を相互に変換する。
 ソースの位置、ブロックのラベルと言語、注の番号は、データ型の欄に出さない。
@@ -237,7 +251,7 @@ golem-emet の [code: Golem.Emet.Gm] がこの型の値を作り、golem-driver 
 
 ## lint と fmt
 
-[code: Golem.Emet.Lint] は、使われていない [code: pub] のない最上位の宣言（E07100）、使われていない [code: import]（E07101）、使われていないパターンの変数（E07102）を見つける。
+[code: Golem.Emet.Lint] は、使われていない [code: pub] のない最上位の宣言（E07100）、使われていない [code: import]（E07101。[code: import Golem.X] は、そのモジュールの修飾名と別名を一つも書かないとき）、使われていないパターンの変数（E07102）を見つける。
 どれもエラーで、[code: golem lint] と LSP が、プロジェクトの使う [code: .emet] に当てる。
 読み込みか型の検査に誤りのあるファイルには当てない。
 使われていない [code: where] の束縛（E02109）は lint ではなく型の検査の notice であり、[code: golem build] も出す。

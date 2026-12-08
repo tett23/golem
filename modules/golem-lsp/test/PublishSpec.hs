@@ -93,7 +93,7 @@ publishTests =
   testGroup
     "publishing and evaluation order (golem-lsp ADR 0005)"
     [ testCase "root ADR 0565 A1: LSP publishes the two missing positions in declaration order" $ withFixture $ \dir -> do
-        TIO.writeFile (dir </> "arity.emet") "pub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n"
+        TIO.writeFile (dir </> "arity.emet") "import Golem.Inline\npub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n"
         diagnostics <- session dir $ do
           doc <- LT.openDoc "b.gm" "golem"
           _ <- settle dir doc

@@ -3,6 +3,7 @@ Import, data, type alias
 ================================================================================
 
 import "fn/lib.emet"
+import Golem.Inline
 
 pub data Shape a = Circle Nat
   | Rect { width :: Nat, height :: Nat }
@@ -14,6 +15,8 @@ type Pair a = (a, a)
 (source_file
   (import
     (string))
+  (import
+    (module))
   (data
     (type)
     (type_variable)

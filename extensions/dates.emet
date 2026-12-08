@@ -2,6 +2,7 @@
 -- 原稿では `@import functions/dates.emet * as dates` で取り込む。
 -- 漢数字のために functions/numbers.emet を使う。
 
+import Golem.Inline
 import "functions/numbers.emet"
 
 -- 元号：名前と、始まった年、月、日。新しいものから並べる。

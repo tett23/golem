@@ -54,13 +54,13 @@ fileRenameTests =
         planEmetImports [("lib/a.emet", "lib/b.emet")] "import \"lib/a.emet\"\n-- lib/a.emet\n"
           @?= Right [(7, 19, "\"lib/b.emet\"")],
       testCase "R2: Emet file requirements and File.read literals both change" $ do
-        let source = "r :: <file \"a.tsv\"> String\nr = File.read \"a.tsv\"\n"
+        let source = "import Golem.File\nr :: <file \"a.tsv\"> String\nr = File.read \"a.tsv\"\n"
         case planEmetImports [("a.tsv", "b.tsv")] source of
           Left err -> fail err
           Right edits -> do
             length edits @?= 2
             foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text) source edits
-              @?= "r :: <file \"b.tsv\"> String\nr = File.read \"b.tsv\"\n",
+              @?= "import Golem.File\nr :: <file \"b.tsv\"> String\nr = File.read \"b.tsv\"\n",
       testCase "R2: Emet modules reached through imports are rename sources" $
         withSystemTempDirectory "golem-rename-emet" $ \root -> do
           createDirectory (root </> "fn")

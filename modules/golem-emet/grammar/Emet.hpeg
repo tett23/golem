@@ -128,8 +128,17 @@ Decl <- Import
       / s:Signature { DSig s }
       / q:Equation { DEq q }
 
+# A file by its path, or a module of the Golem library by its name (root ADR 0616).
 Import :: Decl
-Import <- s:KS<'import'>(False) p:StrLitLoc(False) { DImport (s <-> snd p) (fst p) (snd p) }
+Import <- s:KS<'import'>(False) p:StrLitLoc(False) { DImport (s <-> snd p) (ImportPath (fst p)) (snd p) }
+        / s:KS<'import'>(False) m:ModNameLoc { DImport (s <-> snd m) (ImportModule (fst m)) (snd m) }
+
+ModNameLoc :: (Text, Loc)
+ModNameLoc <- m:ModName Sp(False) { m }
+
+# Words with an uppercase head joined by dots: Golem.Inline.
+ModName :: (Text, Loc)
+ModName <- w:$([A-Z] IdChar* ('.' [A-Z] IdChar*)*) !IdChar !'.' { (w, loc _span) }
 
 Data :: Decl
 Data <- p:PubOpt s:KS<'data'>(False) n:ConNameLoc(False) vs:VarName(False)* EqS c:ConDecl cs:(DataBarS ConDecl)* { DData (maybe s id p <-> conDeclLoc (last (c : cs))) (maybe False (const True) p) (fst n) vs (c : cs) }

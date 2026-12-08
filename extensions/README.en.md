@@ -228,6 +228,9 @@ A function that a manuscript calls has `inline` (an inline command) or `block` (
 The kinds of its arguments (positional arguments, variable arguments `Varargs`, keyword arguments, a prose slot, a body) follow from the types of its signature.
 
 ```haskell
+import Golem.Inline
+import Golem.Block
+
 -- 散文スロットの中身を【】で囲む
 pub inline boxed :: Inlines -> Inlines
 boxed xs = Inline.text "【" ++ xs ++ Inline.text "】"
@@ -239,6 +242,9 @@ checklist items = Block.bullets (List.map item items)
 item :: String -> Blocks
 item s = Block.paragraph (Inline.text ("□ " ++ s))
 ```
+
+Names specific to Golem, such as `Inline`, `Block`, `Inlines` and `Blocks`, are in the Golem library, and a file can use them only when a line such as `import Golem.Inline` imports them; by convention such lines go at the head of the file ([root ADR 0616](../docs/adr/0616-import-the-golem-library-of-emet-explicitly.md)).
+Using them without the import is E02110.
 
 How to write them is in chapter 11 "Emet 入門" and appendix J "関数を書く言語 Emet" of the user manual.
 The rules of the language are in [docs/golem-emet/specifications.md](../docs/golem-emet/specifications.md).

@@ -15,7 +15,7 @@ import Data.Text.Lazy qualified as LT
 import Data.Text.Lazy.IO qualified as LTIO
 import Golem.Emet (Program, Result (..), SourceProblem (..), evaluateExpression, loadProgram, parseModule, readEmet, sessionPath, stepLimit)
 import Golem.Emet.Ide (IdeKind (..), emetCompletions)
-import Golem.Emet.Syntax (Decl (..), Equation (..), Loc (..), Module (..), Signature (..))
+import Golem.Emet.Syntax (Decl (..), Equation (..), Loc (..), Module (..), Signature (..), importTargetText)
 import Golem.Eval.Expr (valueText)
 import Golem.Eval.Value (Value (..))
 import Golem.Project.Files (Files (..), diskFiles)
@@ -40,7 +40,7 @@ declare files ref input = case readEmet (FileId 0) input >>= parseModule (FileId
     Session previous _ <- readIORef ref
     let item d =
           let (name, loc) = case d of
-                DImport l raw _ -> ("import " <> raw, l)
+                DImport l target _ -> ("import " <> importTargetText target, l)
                 DSig sig -> (sigName sig, sigLoc sig)
                 DEq eq -> (eqName eq, eqLoc eq)
                 DData l _ n _ _ -> ("type " <> n, l)

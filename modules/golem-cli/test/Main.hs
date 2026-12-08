@@ -213,7 +213,7 @@ tests =
         let files =
               [ ("manifest.toml", crManifest ["a.gm"]),
                 ("a.gm", "@import arity.emet * as arity\n\n[arity.combine]\n"),
-                ("arity.emet", "pub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n")
+                ("arity.emet", "import Golem.Inline\npub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n")
               ]
         ([(status, _, err)], _) <- golemSteps files [["check"]]
         assertEqual err (ExitFailure 1) status
@@ -300,8 +300,8 @@ fmtCrTests =
         lookup "b.gm" files' @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",
       -- docs/adr/0162
       testCase "golem fmt formats a .emet given, and those the project uses without arguments" $ do
-        let messy = "pub inline f :: Inlines\nf = Inline.text \"x\"   \n\n\n\nhelper :: Nat\nhelper = 1\n"
-            tidy = "pub inline f :: Inlines\nf = Inline.text \"x\"\n\nhelper :: Nat\nhelper = 1\n"
+        let messy = "import Golem.Inline\npub inline f :: Inlines\nf = Inline.text \"x\"   \n\n\n\nhelper :: Nat\nhelper = 1\n"
+            tidy = "import Golem.Inline\npub inline f :: Inlines\nf = Inline.text \"x\"\n\nhelper :: Nat\nhelper = 1\n"
         ([(code, _, err)], files') <- golemSteps [("f.emet", messy)] [["fmt", "f.emet"]]
         assertEqual err ExitSuccess code
         lookup "f.emet" files' @?= Just tidy
@@ -732,7 +732,7 @@ noticeTests =
               [ (p, if p == "manifest.toml" then c <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n" else c) | (p, c) <- noticeFiles, p /= "a.gm"
               ]
                 <> [ ("a.gm", "@import f.emet * as f\n\n[f.x]\n"),
-                     ("f.emet", "pub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n"),
+                     ("f.emet", "import Golem.Inline\npub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n"),
                      ("w.tsv", "w\n")
                    ]
         (code, quiet) <- golemIn files ["check"]
