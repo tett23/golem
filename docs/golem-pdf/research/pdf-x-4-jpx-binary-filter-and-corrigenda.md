@@ -1,6 +1,6 @@
 # JPX のバイナリフィルターと訂正票
 
-[JPX ボックスのフィールド台帳](pdf-x-4-codec-t801-box-fields.tsv) の BX080 にある GZIP の条件を分けて記す。
+[JPX ボックスのフィールド台帳](../x4-ledger/codec-t801-box-fields.tsv) の BX080 にある GZIP の条件を分けて記す。
 適用元は [T.801 (08/2002)](https://www.itu.int/rec/T-REC-T.801-200208-S) M.11.14 と表 M.44 である。
 UUID `EC340B04-74C5-11D4-A729-879EA3548F0E` を持つ `bfil` では、`DATA` の形式を [RFC 1952](https://www.rfc-editor.org/rfc/rfc1952)、その圧縮ペイロードを [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951) で判定する。
 表では圧縮側に課される要件もファイルの検査条件に含める。
@@ -67,7 +67,7 @@ ISO 10126-2 第 3 節は暗号モードの参照先を ISO 8732 と記す。
 ## MPEG-7 BiM
 
 BX085 の `mp7b` は T.801 M.11.19 で MPEG-7 BiM を格納する。
-[ISO/IEC 15938-1:2002](https://www.iso.org/standard/34228.html) の [INCITS 同等版の本文](https://www.scribd.com/document/1050208951/Ansi-Incits-Iso-Iec-15938-1-2002) の検索抜粋を読み、初期化、アクセスユニット、更新、スキーマ照合の規則を [BiM 台帳](pdf-x-4-jpx-bim-predicates.tsv) に記した。
+[ISO/IEC 15938-1:2002](https://www.iso.org/standard/34228.html) の [INCITS 同等版の本文](https://www.scribd.com/document/1050208951/Ansi-Incits-Iso-Iec-15938-1-2002) の検索抜粋を読み、初期化、アクセスユニット、更新、スキーマ照合の規則を [BiM 台帳](../x4-ledger/jpx-bim-predicates.tsv) に記した。
 [ISO/IEC 15938-7:2003 §5.8](https://standards.iteh.ai/catalog/standards/iso/f225ef39-2f93-4372-b95b-b76992757a65/iso-iec-15938-7-2003) の適合試験も、§7 と §8 のバイナリー構文と各アクセスユニットから復元される木のスキーマ適合を要求する。
 [ITU-T H.222.0 (05/2006)](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-H.222.0-200605-I%21%21PDF-E&lang=e&type=items#page=100) でも BiM の参照を ISO/IEC 15938-1 と特定できる。
 
@@ -121,7 +121,7 @@ ISO 15930-7:2010 第 2 節と 6.27 は ISO/IEC 15444-2:2004 を年付きで参�
 後発の訂正は対象外の版の比較に記録し、ISO 15930-7:2010 のファイル判定には本文の版を使う。
 
 [初版の記述の照合](pdf-x-4-jpx-edition-ambiguities.tsv) には、英語と [同版フランス語](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-T.801-200208-S%21%21PDF-F&lang=e&type=items) で一致する条件と、両言語版にも残る食い違いを記した。
-`chck` では、対象範囲と方式を確定できる場合に [署名の 9 条件](pdf-x-4-jpx-signature-predicates.tsv) を使える。
+`chck` では、対象範囲と方式を確定できる場合に [署名の 9 条件](../x4-ledger/jpx-signature-predicates.tsv) を使える。
 [MD5 の RFC 1321](https://www.rfc-editor.org/rfc/rfc1321)、[PKCS #1 v1.5 の RFC 2313](https://www.rfc-editor.org/rfc/rfc2313)、[CMS の RFC 2630](https://www.rfc-editor.org/rfc/rfc2630) と [FIPS 186-2](https://csrc.nist.gov/pubs/fips/186-2/final) が出典である。
 
 [追補 3 (2013)](https://www.itu.int/rec/T-REC-T.801-201303-S%21Amd3) は命令のビット位置と ROI の構造を後版で変更する。

@@ -29,8 +29,16 @@ duplicate は、文を覆う規則が二つ以上の台帳に重なってある�
 partial は、規則があるが判定式や適用範囲が足りないことを表す。
 none は、規則が無いことを表す。
 partial と none の行には、適用条件、合格条件、失敗例、根拠からなる規則の案を書いた。
+LedgerRows は、文を覆う [規則の台帳](../x4-ledger/) の行の識別子を、コンマで区切って並べる。
+`@` で始まる値は、台帳の表の全体を指す。
 
 ## 件数
+
+[golem-pdf ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md) の実装で、partial と none の 103 行のそれぞれに、規則の案から台帳の行 `X4-IDX-<条項>-<文>` を作り、Coverage を full に改めた。
+台帳の行は [index-gap-rules.tsv](../x4-ledger/index-gap-rules.tsv) にある。
+読み手、書き手、ファイルの外の証拠の文の行は、台帳では対象外の行になる。
+いまの Coverage は、full が 214 行、duplicate が 19 行である。
+この節の残りの段落は、行を足す前の件数を記録する。
 
 行は全部で 233 行あり、そのうち 18 行が附属書 A の行である。
 Coverage ごとの件数は、full が 111 行、duplicate が 19 行、partial が 31 行、none が 72 行である。

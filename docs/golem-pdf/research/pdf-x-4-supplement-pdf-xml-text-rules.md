@@ -42,10 +42,10 @@ Internet Archive の [2005 年 12 月 5 日保存版](https://web.archive.org/we
 [PDF 1.6 第5版](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.6.pdf)、[Blend Modes Addendum](https://printtechnologies.org/standards/files/pdf-reference-1.6-addendum-blend-modes.pdf)、[Adobe Supplement ExtensionLevel 5](https://www.adobe.com/content/dam/cc1/en/devnet/pdf/pdfs/adobe_supplement_iso32000_1.pdf)、[XMP 2005年6月](https://printtechnologies.org/standards/files/xmp-specification-jun05.pdf)、[XML 1.0 第3版](https://www.w3.org/TR/2004/REC-xml-20040204/)、[RDF/XML 2004年版](https://www.w3.org/TR/2004/REC-rdf-syntax-grammar-20040210/)、[RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) を確認した。
 ISO/IEC 10646 は ISO 公式の [2020年版](https://www.iso.org/standard/76835.html) と [第7版 DIS](https://www.iso.org/standard/89864.html) の状態を確認した。
 2020 年版と 2023、2025 年の追補が公刊され、第 7 版は DIS の審議段階にある。
-XML 1.0 第 3 版の生成規則と整形式、妥当性の制約、RDF/XML 2004 第 7 節の生成規則は [個別行の台帳](pdf-x-4-supplement-xml-rdf-grammar.tsv) に識別子と参照先を展開した。
+XML 1.0 第 3 版の生成規則と整形式、妥当性の制約、RDF/XML 2004 第 7 節の生成規則は [個別行の台帳](../x4-ledger/supplement-xml-rdf-grammar.tsv) に識別子と参照先を展開した。
 これらは自動抽出とアンカー照合を終えた候補であり、各規則の本文から検査条件への展開は未完である。
-XMP 2005 第 3 章の [Storage Model の条件18件](pdf-x-4-supplement-xmp-storage.tsv) と第 4 章の [Property Value Types 37型](pdf-x-4-supplement-xmp-types.tsv) も個別行にまとめた。
-さらに、[schema プロパティと型の結合台帳](pdf-x-4-supplement-xmp-property-type-joins.tsv) は原典から抽出した 285 プロパティに、ISO 15930-7 が要求する 3 プロパティを補って 288 行とした。
+XMP 2005 第 3 章の [Storage Model の条件18件](../x4-ledger/supplement-xmp-storage.tsv) と第 4 章の [Property Value Types 37型](../x4-ledger/supplement-xmp-types.tsv) も個別行にまとめた。
+さらに、[schema プロパティと型の結合台帳](../x4-ledger/supplement-xmp-property-type-joins.tsv) は原典から抽出した 285 プロパティに、ISO 15930-7 が要求する 3 プロパティを補って 288 行とした。
 うち 285 行は型を結合でき、Font 構造で使う String 型の 3 行は 37 型の定義に結び付かなかった。
 名前空間 URI は 280 行で原典または ISO 表 2 から特定でき、Font 構造の 8 行は XMP 2005 の URI 表記に欠けたスラッシュをどう扱うか未確定である。
 ISO 第 6.10.1 節の接頭辞は文字列だけでなく、表 2 の名前空間 URI を解決して照合する。

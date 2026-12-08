@@ -1,0 +1,25 @@
+識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考
+SFNT-01	OpenType 1.4 otff Offset Table	ファイルの規則	いいえ	単独 OpenType プログラムの先頭を読む	12バイトの Offset Table に続けて numTables 個の16バイトのディレクトリ項目を読む。	宣言した項目数を満たす前にテーブルの読み取りに移る。	未実装	確定	-	Kind=structure
+SFNT-02	OpenType 1.4 otff Offset Table	ファイルの規則	いいえ	Offset Table の検索値を算出する	numTables を N とし、entrySelector=floor(log2(N))、searchRange=16×2^entrySelector、rangeShift=16N−searchRange。	5テーブルで searchRange=80 を指定する。	未実装	確定	-	Kind=structure
+SFNT-03	OpenType 1.4 otff Table Directory	ファイルの規則	はい	ディレクトリのタグを読む	タグは4バイトで各バイト32〜126。短い名称は末尾の ASCII 空白で補う。レコードをタグの昇順に並べる。	短い CFF タグを NUL で埋める。	未実装	確定	-	Kind=structure
+SFNT-04	OpenType 1.4 otff Table Directory、Calculating Checksums	ファイルの規則	いいえ	テーブルの範囲を求める	offset はフォントファイル先頭からの値。length は実長で、範囲を読み取れることを確かめる。	復号済みフォントの外に及ぶ offset と length を使う。	未実装	確定	-	Kind=structure
+SFNT-05	OpenType 1.4 otff Calculating Checksums	ファイルの規則	いいえ	OpenType の表の配置	各テーブルを4バイト境界で開始し、テーブルの間に必要な埋め草はゼロ。	表の直前に不必要な非ゼロの埋め草を置く。	未実装	確定	-	Kind=structure
+SFNT-06	OpenType 1.4 otff Calculating Checksums、head	ファイルの規則	いいえ	ディレクトリのチェックサムを照合する	表を4バイト語の符号なし和で照合する。head の場合は checkSumAdjustment を0としたデータで計算する。	現行の checkSumAdjustment を head の和に加える。	未実装	確定	-	Kind=structure
+SFNT-07	OpenType 1.4 otff Calculating Checksums、head	ファイルの規則	いいえ	TTC 以外の OpenType のフォント全体を照合する	checkSumAdjustment を0としたフォント全体の和を 0xB1B0AFBA から2の32乗を法として引く。	TTC と単独フォントに同じ全体チェックを適用する。	未実装	確定	-	Kind=structure
+SFNT-08	OpenType 1.4 head	ファイルの規則	いいえ	フォントの head テーブルを読む	version は1.0、magicNumber は0x5F0F3CF5、unitsPerEm は16〜16384。TrueType 輪郭で2の冪を選ぶ条件は推奨。	unitsPerEm=8 を受け入れる。	未実装	確定	-	Kind=structure
+SFNT-09	OpenType 1.4 head	ファイルの規則	いいえ	TrueType 輪郭の head を読む	indexToLocFormat が0なら短形式、1なら長形式。glyphDataFormat は0。	indexToLocFormat=2 を長形式扱いする。	未実装	確定	-	Kind=structure
+SFNT-10	OpenType 1.4 maxp	ファイルの規則	いいえ	フォントの maxp を読む	CFF は版0.5で0x00005000と numGlyphs の計6バイト、TrueType は版1.0で計32バイト。	CFF の版0.5を通常の16.16形式の0x00008000で識別する。	未実装	確定	-	Kind=structure
+SFNT-11	OpenType 1.4 maxp	ファイルの規則	いいえ	TrueType の maxp に最大値を指定する	maxZones は1または2。単純グリフ、複合グリフ、命令実行の最大値を対応する項目の上限と照合する。	複合グリフの点数を単純グリフの maxPoints とだけ比較する。	未実装	確定	-	Kind=structure
+SFNT-12	OpenType 1.4 loca、Apple TrueType Reference Manual Table 32–34	ファイルの規則	いいえ	loca のオフセットを読む	numGlyphs+1項。短形式では uint16 を2倍し、長形式では uint32 をそのまま使う。起点は glyf の先頭。	最後のグリフの長さを求める境界値を省く。	未実装	確定	-	Kind=structure
+SFNT-13	OpenType 1.4 loca、Apple TrueType Reference Manual Table 32–34	ファイルの規則	はい	隣接する2項から glyf の区間を構成する	後者から前者を引いて長さを得る。差0はデータなし。各境界は glyf 内で、最後の境界が末尾を与える。	空のグリフにヘッダーを要求する。	未実装	確定	-	Kind=structure
+SFNT-14	OpenType 1.4 loca、Apple TrueType Reference Manual Table 32–34	勧告	いいえ	loca のグリフ開始位置を確認する	OpenType 1.4 の4バイト境界は推奨。Apple の TrueType 形式の語境界とは区別する。	4バイト境界にないことだけを OpenType 1.4 の違反とする。	未実装	確定	-	Kind=recommendation
+SFNT-15	OpenType 1.4 glyf Glyph Headers	ファイルの規則	はい	データを持つ glyf の先頭	少なくとも10バイトのヘッダーを読み、輪郭数は符号付き。単純グリフの輪郭数0と loca の空区間を区別する。	9バイトの区間を非空グリフとして読む。	未実装	確定	-	Kind=structure
+SFNT-16	OpenType 1.4 glyf Simple Glyph Description	ファイルの規則	いいえ	単純グリフの点の終端と命令を読む	輪郭数個の終点インデックスと命令長を区間内で読み、末尾の終点までの点数を求める。宣言された命令バイトを確保する。	命令列の宣言長が次のグリフにかかる。	未実装	確定	-	Kind=structure
+SFNT-17	OpenType 1.4 glyf Flags	ファイルの規則	いいえ	単純グリフのフラグを読む	リピート数は直前のフラグの追加回数。展開したフラグの数が点数に一致する。OpenType 1.4 で予約されたビット6と7は0。	リピート数2を元のフラグを含めた全個数と数える。	未実装	確定	-	Kind=structure
+SFNT-18	OpenType 1.4 glyf Simple Glyph Description、Flags	ファイルの規則	いいえ	単純グリフの X 列と Y 列を復号する	先に X の全点、次に Y の全点を読む。各軸のフラグに応じて値を0、1、2バイト消費する。0バイトの値は差分0。最初の点は原点基準、以後は差分。	X と Y の値を点ごとに交互に読む。	未実装	確定	-	Kind=structure
+SFNT-19	OpenType 1.4 glyf Composite Glyph Description	ファイルの規則	いいえ	複合グリフを復号する	成分の flags と glyphIndex を読み、引数の幅と位置指定は各フラグに従う。glyphIndex が maxp.numGlyphs 未満。	未定義の GID を成分に指定する。	未実装	確定	-	Kind=structure
+SFNT-20	OpenType 1.4 glyf Composite Glyph Description	ファイルの規則	いいえ	複合グリフの変換と後続部分を読む	単一倍率、軸別倍率、2×2行列のフラグで指定されたサイズを読む。MORE_COMPONENTS の最終成分の後に、指示された命令を区間内で読む。	指示どおりの変換値が区間内に収まらない。	未実装	確定	-	Kind=structure
+SFNT-21	OpenType 1.4 hhea	ファイルの規則	いいえ	hhea の固定部を読む	version は1.0、予約フィールド4個と metricDataFormat は0。numberOfHMetrics は hmtx と maxp で照合する。	予約値の一つに1を置く。	未実装	確定	-	Kind=structure
+SFNT-22	OpenType 1.4 hhea	ファイルの規則	いいえ	hhea の集計メトリクスを照合する	advanceWidthMax と左右の最小ベアリング、xMaxExtent を定義されたメトリクスと輪郭の境界から照合する。	右ベアリングの最小値に左ベアリングの値を転記する。	未実装	確定	-	Kind=structure
+SFNT-23	OpenType 1.4 hmtx、Apple TrueType Reference Manual hmtx	ファイルの規則	いいえ	hmtx の配列を読む	N=numGlyphs、H=numberOfHMetrics。1≤H≤N。先頭は4Hバイト、続く左ベアリングだけの領域は2(N−H)バイト。末尾では最後の advanceWidth を継承する。	H=0 で継承元を省く。	未実装	確定	-	Kind=structure
+SFNT-24	OpenType 1.4 hmtx	ファイルの規則	いいえ	CFF OpenType の横方向の幅を照合する	全グリフの hmtx.advanceWidth は CFF から復号した x 方向の幅と一致する。	二つの幅の片方だけを更新する。	未実装	確定	-	Kind=structure

@@ -1,0 +1,47 @@
+識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考
+PDF16-DICT-001	PDF Reference §4.8.4 表4.39 p.310	ファイルの規則	いいえ	Type: Image XObject に Type がある	XObject を指定する。	Image を値にする。	未実装	確定	-	Kind=file
+PDF16-DICT-002	PDF Reference §4.8.4 表4.39 p.310	ファイルの規則	いいえ	Subtype: Image XObject	Image を指定する。	Subtype を置かない。	未実装	確定	-	Kind=file
+PDF16-DICT-003	PDF Reference §4.8.4 表4.39 p.310	ファイルの規則	はい	BitsPerComponent: 画像の最終フィルターが CCITTFaxDecode または JBIG2Decode で、深度を指定する	フィルター出力の 1 ビットと一致する。	JBIG2Decode の出力に 8 を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-004	PDF Reference §4.8.4 表4.39 p.310	ファイルの規則	はい	BitsPerComponent: 画像の最終フィルターが RunLengthDecode または DCTDecode で、PDF Reference が指定するサンプル深度と照合する	8 ビットと一致する。	DCTDecode に 4 を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-005	PDF Reference §4.8.4 表4.39 p.310	ファイルの規則	いいえ	BitsPerComponent: LZWDecode または FlateDecode の画像に predictor を使う	Predictor が返すサンプルの深度と画像の深度が一致する。	画像が 8、predictor が 4 を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-006	PDF Reference §4.8.4 表4.39 p.310	読み手の義務	いいえ	BitsPerComponent: JPXDecode の画像	復号した画像の深度を使う。PDF の辞書に同名キーがあってもサンプルの深度には使わない。	PDF 側の深度で JPX のサンプルを切り分ける。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-007	PDF Reference §4.8.4 表4.39 pp.310–311	読み手の義務	いいえ	Intent: Image XObject に Intent がない	グラフィックス状態のレンダリングインテントを使う。	常に Perceptual で処理する。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-008	PDF Reference §4.8.4 表4.39 p.311	読み手の義務	いいえ	SMask: 通常画像にソフトマスク画像がある	その画像の SMask をグラフィックス状態のソフトマスクと同じ画像の Mask より優先し、ブレンドモードとアルファ定数を維持する。	グラフィックス状態のマスクをさらに掛ける。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-009	PDF Reference §4.8.4 表4.39 p.312	勧告	いいえ	SMaskInData、SMask: JPX の SMaskInData が非ゼロ	SMask の併記を避ける。表のこの記述は勧告として扱う。	併記したときにこの勧告だけを根拠に違反とする。	未実装	確定	-	Kind=recommendation
+PDF16-DICT-010	PDF Reference §4.8.4 表4.39 p.312	読み手の義務	いいえ	SMaskInData: JPX の SMaskInData が省略または 0	符号化したソフトマスク情報を使わない。	0 のときに埋め込まれた不透明度を適用する。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-011	PDF Reference §4.8.4 表4.39 p.312	読み手の義務	いいえ	SMaskInData: JPX の SMaskInData が 1	不透明度サンプルをソフトマスクの形状または不透明度に使う。	色チャンネルの一つとして処理する。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-012	PDF Reference §3.3.8 p.65、§4.8.4 表4.39 p.312	ファイルの規則	いいえ	SMaskInData: JPX の SMaskInData が 2	色は背景と事前に混合され、不透明度チャンネルが含まれる。	不透明度チャンネルのないストリームに 2 を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-013	PDF Reference §4.8.4 表4.39 p.313	ファイルの規則	いいえ	OC: Image XObject が OC を持つ	OCG または OCMD として解決する。印刷要件は ISO の該当規則に従って検査する。	OC が通常の画像辞書を指す。	未実装	確定	-	Kind=file
+PDF16-DICT-014	PDF Reference §4.8.4 表4.40 pp.315–316	読み手の義務	いいえ	Decode: 非 JPX の画像で Decode を省略する	DeviceGray、DeviceRGB、DeviceCMYK、CalGray、CalRGB、Separation、DeviceN の各成分は [0 1]。Lab は L が [0 100]、a と b は色空間の Range に従う。	省略した Lab の L に [0 1] を使う。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-015	PDF Reference §4.8.4 表4.40 p.316	読み手の義務	いいえ	Decode: Indexed の非 JPX 画像で Decode を省略する	既定の範囲は [0 2^n−1]。n は BitsPerComponent。	hival をそのまま上限にする。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-016	PDF Reference §4.8.4 表4.40 p.316	読み手の義務	いいえ	Decode: ICCBased の非 JPX 画像で Decode を省略する	既定の成分範囲は ICCBased の Range を使う。	明示の Range を無視して常に [0 1] にする。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-017	PDF Reference §4.8.4 表4.41 p.317	ファイルの規則	いいえ	Image: 代替画像辞書	Image から Image XObject を解決する。	Form XObject を代替画像にする。	未実装	確定	-	Kind=file
+PDF16-DICT-018	PDF Reference §4.8.5 p.321	ファイルの規則	いいえ	Mask: 通常画像の Mask がストリームである	ImageMask=true の Image XObject を参照する。基底画像とサイズが違ってもよい。	ImageMask=false のストリームを参照する。	未実装	確定	-	Kind=file
+PDF16-DICT-019	PDF Reference §4.8.5 p.321	ファイルの規則	いいえ	Mask: 通常画像の Mask が配列である	色成分数 n に対して 2n 個の整数を取り、各値は 0〜2^BitsPerComponent−1。	RGB 用の配列に 8 ビットの上限 256 を使う。	未実装	確定	-	Kind=file
+PDF16-DICT-020	PDF Reference §4.8.5 p.321	読み手の義務	いいえ	Mask: カラーキーの範囲と画像サンプルを比較する	Decode の適用前の全成分がそれぞれ閉区間に入るときだけマスクする。	Decode による反転後に比較する。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-021	PDF Reference §4.9.1 表4.45 p.328	ファイルの規則	いいえ	Type: Form XObject に Type がある	XObject を指定する。	Form を値にする。	未実装	確定	-	Kind=file
+PDF16-DICT-022	PDF Reference §4.9.1 表4.45 p.328	ファイルの規則	いいえ	Subtype: Form XObject	Form を指定する。	Subtype が Image。	未実装	確定	-	Kind=file
+PDF16-DICT-023	PDF Reference §4.9.1 表4.45 p.328	ファイルの規則	いいえ	FormType: Form XObject	既定は 1。指定する値も整数の 1。	FormType=2。	未実装	確定	-	Kind=file
+PDF16-DICT-024	PDF Reference §4.9.1 表4.45 p.328	ファイルの規則	いいえ	BBox: Form XObject	フォーム座標の四数値の矩形を指定し、フォームの描画をその矩形でクリップする。	三数値の配列を置く。	未実装	確定	-	Kind=file
+PDF16-DICT-025	PDF Reference §4.9.1 表4.45 p.328	ファイルの規則	いいえ	Matrix: Form XObject の座標変換	省略時は単位行列。指定時は六数値でフォーム座標をユーザー座標へ写す。	七要素の配列を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-026	PDF Reference §4.9.1 表4.45 p.328	ファイルの規則	いいえ	Resources: PDF 1.2 以後の独立した Form XObject	フォーム自身の Resources から使用するすべての名前付きリソースを解決できる。	独立したフォームで、ページにしか定義されないフォント名を使う。	未実装	確定	-	Kind=file
+PDF16-DICT-027	PDF Reference §4.9.1 表4.45 p.329	ファイルの規則	いいえ	PieceInfo、LastModified: Form XObject に PieceInfo がある	LastModified に PDF 日時を指定する。	PieceInfo を指定して LastModified を省略する。	未実装	確定	-	Kind=file
+PDF16-DICT-028	PDF Reference §4.9.1 表4.45 p.329	ファイルの規則	いいえ	StructParent、StructParents: Form XObject 全体が構造コンテンツ項目である	親ツリーの整数キー StructParent を指定し、StructParents は置かない。	両方を置く。	未実装	確定	-	Kind=file
+PDF16-DICT-029	PDF Reference §4.9.1 表4.45 p.329	ファイルの規則	いいえ	StructParent、StructParents: 内部のマーク付きコンテンツに構造コンテンツ項目を持つ Form XObject	親ツリーの整数キー StructParents を指定し、StructParent は置かない。	子の構造項目があるのに StructParents を省く。	未実装	確定	-	Kind=file
+PDF16-DICT-030	PDF Reference §4.9.2 表4.46 p.331	ファイルの規則	いいえ	Type: グループ属性辞書に Type がある	Group を指定する。	XObject を値にする。	未実装	確定	-	Kind=file
+PDF16-DICT-031	PDF Reference §4.9.2 表4.46 p.331	ファイルの規則	いいえ	S: グループ属性辞書	定義されたサブタイプを名前で指定する。透明グループでは Transparency。	透明グループに S を指定しない。	未実装	確定	-	Kind=file
+PDF16-DICT-032	PDF Reference §5.6.4 表5.18 p.423	ファイルの規則	いいえ	DescendantFonts: Type 0 フォント	一要素の配列で、CIDFont 辞書を解決する。	同じ CIDFont の参照を二つ置く。	未実装	確定	-	Kind=file
+PDF16-DICT-033	PDF Reference §5.6.4 表5.18 p.423	勧告	いいえ	BaseFont: Type 0 フォント	Type 0 CIDFont の子孫では子孫名と CMap 名、Type 2 CIDFont の子孫では子孫名を使う命名慣例を勧告として扱う。	任意の別名をそれだけで違反とする。	未実装	確定	-	Kind=recommendation
+PDF16-DICT-034	PDF Reference §5.6.4 p.425	読み手の義務	いいえ	Encoding: Type 0 の文字コードで通常の CID が使えない	適用できる notdef 写像を照合し、そこでもグリフが得られなければ CID 0 を使う。	通常写像のグリフが存在しない時点で代替グリフなしと判定する。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-035	PDF Reference §5.6.4 p.425	ファイルの規則	いいえ	DescendantFonts: Type 0 の子孫 CIDFont	CID 0 に対応するグリフがある。	CID 0 のグリフをどこからも解決できない。	未実装	確定	-	Kind=file
+PDF16-DICT-036	PDF Reference §5.7 表5.19 p.426	ファイルの規則	いいえ	FontStretch: 記述子の FontStretch を指定する	UltraCondensed、ExtraCondensed、Condensed、SemiCondensed、Normal、SemiExpanded、Expanded、ExtraExpanded、UltraExpanded のいずれか。	Wide を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-037	PDF Reference §5.7 表5.19 p.427	ファイルの規則	いいえ	FontWeight: 記述子の FontWeight を指定する	数値 100〜900 で 100 刻み。	450 を指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-038	PDF Reference §5.7 表5.19 p.427	ファイルの規則	いいえ	FontBBox、Ascent、Descent、StemV: Type 3 以外のフォントの記述子	FontBBox は矩形、残りは数値で必須。	四つのうち StemV を省く。	未実装	確定	-	Kind=file
+PDF16-DICT-039	PDF Reference §5.7 表5.19 p.427	ファイルの規則	いいえ	CapHeight: Type 3 以外で Latin 文字を持つフォントの記述子	数値で指定する。	Latin 文字がある記述子でキーを省く。	未実装	確定	-	Kind=file
+PDF16-DICT-040	PDF Reference §5.7 表5.19 p.428	ファイルの規則	いいえ	FontFile、FontFile2、FontFile3: フォント記述子	三つのうち現れる明示キーは最大一つ。PDF/X-4 の埋め込み必須性は別の条件から求める。	FontFile と FontFile2 を同時に指定する。	未実装	確定	-	Kind=file
+PDF16-DICT-041	PDF Reference §5.7 表5.19 p.428	ファイルの規則	はい	CharSet: Type 1 フォントの記述子に CharSet がある	文字列を PDF の名前の列として読み、各名前は / で始まる。.notdef の省略は勧告。	名前をスラッシュなしの空白区切りで置く。	未実装	確定	-	Kind=file
+PDF16-DICT-042	PDF Reference §5.7.1 表5.20 p.429	ファイルの規則	いいえ	Flags: フォント記述子	符号なし 32 ビット整数。ビット位置 1、2、3、4、6、7、17、18、19 以外は 0。	ビット位置 5 を立てる。	未実装	確定	-	Kind=file
+PDF16-DICT-043	PDF Reference §5.7.1 表5.20 p.429	ファイルの規則	いいえ	Flags: Symbolic と Nonsymbolic を照合する	ビット位置 3 と 6 の片方だけが 1。	両方 1 にする。	未実装	確定	-	Kind=file
+PDF16-DICT-044	PDF Reference §5.7.2 表5.21 p.432	読み手の義務	いいえ	CIDSet: CIDFont の CIDSet がある	復号したビット表の CID の有無を照合する。原典が示すバイト内の順は MSB 側から CID の昇順。	最初のバイトの LSB を CID 0 として扱う。	未実装	対象外	-	Kind=interpretation
+PDF16-DICT-045	PDF Reference §5.7.2 p.432	ファイルの規則	いいえ	Style/Panose: CIDFont の Style に Panose がある	文字列は 12 バイト。最初の 2 バイトはファミリーのクラスとサブクラス、残りは分類値。	分類値だけの 10 バイトを置く。	未実装	確定	-	Kind=file
+PDF16-DICT-046	PDF Reference §5.7.2 表5.22 p.433	ファイルの規則	いいえ	FD: 既知の文字コレクションの CIDFont が FD を指定する	コレクションに対応するグリフクラス名から記述子の上書き辞書を解決する。	Adobe-Japan1 で該当表にないクラスを定義する。	未実装	確定	-	Kind=file
