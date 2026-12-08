@@ -1,5 +1,6 @@
 module Main (main) where
 
+import AliasCycleSpec (aliasCycleTests)
 import BookSpec (bookTests)
 import DiagnosticSplitSpec (diagnosticSplitTests)
 import Data.Ratio ((%))
@@ -103,6 +104,7 @@ tests =
           Right nodes -> assertFailure (show nodes),
       languageTests,
       diagnosticSplitTests,
+      aliasCycleTests,
       requirementTests,
       settingTests,
       spanTests,
