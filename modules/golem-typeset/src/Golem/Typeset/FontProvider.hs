@@ -1,4 +1,4 @@
-{- | The font provider backed by golem-font (HarfBuzz and FreeType): the
+{- | The font provider backed by golem-font (sofel, root ADR 0581): the
 font roles of style.toml that the PDF uses, their Japanese and Latin
 faces, shaping, subsetting and the PDF font descriptions (golem-driver
 ADR 0002 and 0003, golem-font ADR 0001 and 0002).
