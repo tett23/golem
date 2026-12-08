@@ -1,6 +1,6 @@
 # ADR 0627: 型の別名の循環を、別名を書いた場所で報告する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
