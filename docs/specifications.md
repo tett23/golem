@@ -86,6 +86,14 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 その PDF は PDF/X-4 の要件を満たさないので、`golem preflight` の `pdf-x` の検査は、欠けた要件を一つずつ並べず、出力インテントがないことの G09014 を一つだけ出す（「golem preflight」の節）。
 `intent` のファイルがないときは G08006 のエラーとし、PDF を書かない（「style.toml」の節、[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。
 
+`intent` があるときは、PDF/X-4 の要件のために、次の二つの診断をエラーとし、PDF を書かない（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
+
+- フォントにない字の G08100 は、dev でもエラーとする（「フォントにない字」の節）。
+- フォントの `W`、`W2`、`DW2` に書く寸法（グリフの送り、縦の送り、縦の原点の 1000/unitsPerEm 倍）が有限の小数にならないときは、G08134 とする。`intent` が無いときは、その値を小数点以下 6 桁に丸めて書く。
+
+フォントの埋め込みの形と、書く寸法の求め方は、[golem-pdf の仕様書](golem-pdf/specifications.md) の「フォントの埋め込み」の節にある。
+名前キーの CFF は、どの PDF でも CID キーの CFF に直して埋め込み、seac の部品がフォントに無いときは G08135 のエラーとする。
+
 `pdf` のターゲットの PDF では、版（1.6）、各ページの `TrimBox` と `BleedBox`、フォントの埋め込み、文書情報辞書の `Title`、日時、`Producer` を、`intent` の有無によらず書く。
 画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、版を 1.7 とする（「画面で読む PDF」の節）。
 
@@ -5824,7 +5832,7 @@ G08103 は、フォントのファイルと機能のタグの組ごとに一つ�
 `@style-def` だけがその機能を書いた場合は、その行を位置とする。
 事実は `font`、`feature`、`pdf-pages`（その機能のランが現れたページ）である。
 
-G08103 の重大度はプロファイルで変わり、dev では警告、prod ではエラーとする（G08100 と同じ）。
+G08103 の重大度はプロファイルで変わり、dev では警告、prod ではエラーとする（PDF/X-4 でない出力の G08100 と同じ）。
 dev では PDF を書く。
 prod では PDF を書かず（前のビルドの PDF も消す）、ほかのターゲットは書く。
 HTML、EPUB、プレーンテキストのターゲットと、`golem check`、LSP は報告しない。
@@ -6031,6 +6039,10 @@ dev では PDF を書く。
 prod では PDF を書かず（前のビルドの PDF も消す）、ほかのターゲットは書く。
 そのため、書きかけの原稿はフォントにない字が残っていても組んで確かめられ、入稿のために prod で組むときに止まる。
 
+ただし、PDF/X-4 の出力（`style.toml` の `[color]` に `intent` があるときの `pdf` のターゲット）では、G08100 を dev でもエラーとし、PDF を書かない（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
+PDF/X-4 は、フォントに無い字を .notdef のグリフで描くことを許さないためである。
+`intent` の無い `pdf` のターゲットと、`pdf-screen` のターゲットでは、上の重大度のままである。
+
 HTML、EPUB、プレーンテキストのターゲットでは報告しない。
 HTML と EPUB は、フォントを同梱するときもファイルを写すだけで、字を描くのは読書環境だからである（同梱しないときは、書体も読書環境が決める）。
 プレーンテキストはフォントを使わない。
@@ -6176,6 +6188,7 @@ PDF に埋め込むフォントは、Type 0 のフォントと CIDFont で書き
 CID-keyed の CFF のフォントは CID を文字のコードとし、CIDFont の `CIDSystemInfo` をフォントの CFF の ROS（Registry、Ordering、Supplement）とする。
 それ以外のフォント（TrueType と、CID-keyed でない CFF）はグリフ ID を文字のコードとし、`CIDSystemInfo` を Adobe-Identity-0 とする（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
 輪郭が CFF のフォントは `CIDFontType0` とし、サブセットから CFF の表だけを取り出して、`FontFile3` に `/Subtype /CIDFontType0C` で埋め込む。
+名前キーの CFF の表は、埋め込む前に CID キーの CFF に直す（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)、[golem-pdf の仕様書](golem-pdf/specifications.md) の「フォントの埋め込み」の節）。
 輪郭が TrueType のフォントは `CIDFontType2` とし、`FontFile2` に埋め込む（[golem-pdf ADR 0011](golem-pdf/adr/0011-cff-fontfile3-subtype.md)）。
 `FontFile2` のストリームの辞書には、PDF Reference 1.6 の表 5.24 に従い、`Length1` に圧縮する前のフォントのプログラムのバイト数を書く（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
 `cvt `、`prep`、`fpgm` の表を持たないフォントにも、この三つの表は足さない。

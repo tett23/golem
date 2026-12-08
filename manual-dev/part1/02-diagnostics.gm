@@ -159,6 +159,7 @@ CI でコードごとに扱いを分ける仕組み（特定のコードを集�
 
 一部のコードは、プロファイルで重大度が変わる。
 今は G03010（[code: fonts = "embed"] の HTML と EPUB に同梱するフォントの欠け）、G05004（参照されていないラベル）、G08100（PDF のフォントにない字）で、[code: dev] では警告、[code: prod] ではエラーになる。
+ただし、PDF/X-4 の PDF（[code: style.toml] の [code: \[color\]] に [code: intent] があるとき）の G08100 は、[code: dev] でもエラーになる。
 フォントに添えるライセンスの文書の欠け（G03282、G03283）は、どちらのプロファイルでもエラーになる。
 G02005（校正用のコメントの残り）は [code: prod] でだけ出る警告である。
 G09002 から G09021 の重大度は、プリフライトの設定で決まる（[code: Golem.Syntax.Diagnostic.preflightCodes]）。
