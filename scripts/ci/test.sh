@@ -1937,7 +1937,7 @@ expect "pdf-text.sh: an unknown check is a usage error" 2
 # test wrapper is in cabal.project.local, not on the command line of one
 # command. A flag that changes the configuration of the local packages on
 # one command (cabal test --test-wrapper, say) makes the next command
-# configure them again, and golem-font compile HarfBuzz again.
+# configure them again, and golem-font compile its C sources again.
 CI_YML=$HERE/../../.github/workflows/ci.yml
 if grep -nE '\bcabal +(build|test|run|install|list-bin)\b.*--(test-|benchmark-|enable-|disable-|ghc-options|constraint|flags|haddock-)' "$CI_YML" >"$WORK/out"; then
   ng "ci.yml: a cabal command sets the configuration on its command line"
@@ -2073,7 +2073,7 @@ fi
 # every runner of build configures the packages alike: a step before cabal
 # build that adds a directory to PATH changes the configuration of every
 # package on that runner alone, and cabal configures and builds them all
-# again, golem-font and its HarfBuzz too (docs/adr/0097). The GHC
+# again, golem-font and its C sources too (docs/adr/0097). The GHC
 # directory is the same on every runner of an architecture
 build_before_cabal() { awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on && /- id: build$/ { on = 0 } on' "$CI_YML"; }
 if [ "$(build_before_cabal | grep -c 'GITHUB_PATH')" = 1 ] && build_before_cabal | grep -qF 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"'; then ok; else
@@ -7522,6 +7522,7 @@ x4l_fresh() {
     while [ $i -le 86 ]; do printf 'D-%03d\t違反\tX4-A-01\tok\n' $i; i=$((i + 1)); done
   } >"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
   for f in limits spot-name-patterns process-color-words; do printf 'a\tb\nc\td\n' >"$XL/docs/golem-pdf/x4-ledger/$f.tsv"; done
+  printf '参照名\t確かめた日付\nJC200103\t未確認\nFOGRA39\t2026-12-08\n' >"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
   printf 'Clause\tSentenceNo\tCoverage\tLedgerRows\n5\t1\tfull\tX4-A-01,@rules.tsv\n' >"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
 }
 x4l_fresh
@@ -7557,6 +7558,20 @@ printf 'D-087\t違反\tX4-A-01\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.
 x4l_bad "a decision that is not one of the 86"
 printf 'D-001\t違反\tX4-Z-99\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
 x4l_bad "a decision row twice or naming no ledger row"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:登録簿の一覧に無い\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0021: the reason 登録簿の一覧に無い is one of the reasons of the ledger" 0
+x4l_fresh
+printf 'CGATS TR 001\t2026/12/08\n' >>"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+x4l_bad "a registry name whose date is neither 未確認 nor YYYY-MM-DD"
+printf 'JC200103\t未確認\n' >>"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+x4l_bad "a registry name twice"
+printf '参照名\n' >"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+x4l_bad "a registry table of one column and no rows"
+rm "$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0021: a ledger without icc-registry-names.tsv cannot be read" 2
+x4l_fresh
 run sh "$HERE/x4-ledger.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A1: the ledger of the repository is closed" 0
 : >"$WORK/out"; : >"$WORK/err"

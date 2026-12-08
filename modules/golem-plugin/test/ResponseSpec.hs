@@ -102,8 +102,7 @@ originText =
   let a = verbatimOrigins (mkSpan (FileId 1) 10 14) "abcd"
       b = tokenOrigins (mkSpan (FileId 1) 14 16)
       c = verbatimOrigins (mkSpan (FileId 1) 16 20) "fghi"
-      ab = joinOrigins (a, "abcd") (b, "#") (mkSpan (FileId 1) 10 16)
-   in Text (joinOrigins (ab, "abcd#") (c, "fghi") (mkSpan (FileId 1) 10 20)) "abcd#fghi"
+   in Text (withOrigins (concatMap (uncurry textSegments) [(a, "abcd"), (b, "#"), (c, "fghi")]) (mkSpan (FileId 1) 10 20)) "abcd#fghi"
 
 originDoc :: Document
 originDoc = Document (FileId 1) [Block (mkSpan (FileId 1) 10 20) Nothing Nothing (Paragraph Nothing [originText])]

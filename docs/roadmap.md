@@ -33,7 +33,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **IR と ABI の設計と妥当性の検査**：意味論の IR とプラグインの ABI を設計し、その設計が妥当であることを検査する。どちらも v1.0.0 の後に変えると互換を壊すので、v1.0.0 の前に扱う。検査の方法は、着手するときに ADR で決める。記法、IR、ABI を変えるほかの項目は、この項目の後に扱う。
 - **余白などのブロックの命令が重なったときの AST から IR への変換**：`@blank-line`、`@need-lines`、`@page-lines`、`@page-break`、`@column-break`、`@no-page-break` など、余白や改ページを決めるブロックの命令が、ほかのブロックを挟まずに複数並んだときに、AST をどの IR に変換するかを一般の規則として定める。今は `@blank-line` どうしの足し合わせ、`@blank-line` と改ページの組み合わせ（G04010）など、組み合わせごとに個別に決めているだけで（[docs/adr/0046](adr/0046-blank-line-command.md)、[docs/adr/0030](adr/0030-manual-page-break-control.md)）、決めていない組み合わせの変換は定義されていない。段落スタイルの分割禁止と連動（[ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）は改ページの手での制御と同じ仕組みで組んだ。
 - **パス（未実装）**：閉じていないパスの上に文字を置けるようにする。字ごとの位置と回転を有理数で決める方法を ADR で決める。円と星形の閉じたパスのテキストフレームの見本を目で確かめる受けいれ条件 A1 は、「手で確かめる項目」の「閉じたパスのテキストフレームの見本」に移した（[root ADR 0437](adr/0437-paths-and-the-box-model.md)）。
-- **隣り合う地の文を一度に結ぶ（未実装）**：構文木と評価で隣り合う地の文を結ぶ三つの関数（golem-parser の `joinText`、golem-eval の `mergeLocated` と `mergeText`）を、連なりを一度に結ぶ形にする。今は一つずつ結ぶので、一つの長い段落で時間とメモリが段落の長さの二乗に増える。結んだ地の文、範囲、出どころの表は変えない（[root ADR 0617](adr/0617-join-neighbouring-texts-in-one-pass.md)）。
+- **一つの長い段落のレイアウトの二乗**：一つの段落の長さに対して、`golem build` と `golem stats` の時間とメモリが二乗に増える処理を調べ、直す。隣り合う地の文を一度に結ぶようにした後も、1024 文字の行を n 行並べた一つの段落で、n=25、50、100 の `golem build` は 2.81s、11.2s、46.0s かかり、最大常駐メモリは 1.27GB、3.46GB、9.9GB に増えた。同じ文字数を 100 の段落に分けると、0.54s、755MB で終わった。二つのコマンドが共有するレイアウトの経路にあると見ているが、位置は特定していない。位置を特定してから ADR で直し方を決め、長い段落の時間とメモリを CI の予算にするかも、そのときに決める（[root ADR 0617](adr/0617-join-neighbouring-texts-in-one-pass.md) の「結合のほかの二乗」と「トレードオフ」）。
 - **Emet から WebAssembly への変換**：Emet のコードを WebAssembly（Wasm）にコンパイルできるようにする。Emet ですでに動いている処理を、プラグインのために Rust などで書き直す手間を省くためである。重すぎると分かったら v1.x に移す。着手するときに ADR を作る。
   - 変換には LLVM を使わず、関数型の言語に特化した LLVM のようなコンパイラの基盤を自作する。Emet の関数が純粋関数であることを前提にした最適化をするためである。そのほかの部分は LLVM の手法に倣う。
 
@@ -69,9 +69,8 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、fixture をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。台帳の `docs/golem-pdf/research/` から `docs/golem-pdf/x4-ledger/` への移動、台帳が閉じていることの CI の検査、判定のライブラリ（`Golem.Pdf.X4.Validate`）はある。残りは次のとおりである（受けいれ条件は [golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) の「受けいれ条件」の節）。
   - プリフライトの実装が無い規則は、判定不能（読めない）を返す。この規則に実装を足す。
-  - ファイルの規則ごとの、満たす fixture、破る fixture、非該当の fixture の組（A2）。今は、実装がその規則のすべてを確かめる 21 の規則にだけある。
+  - ファイルの規則ごとの、満たす fixture、破る fixture、非該当の fixture の組（A2）。今は、実装がその規則のすべてを確かめる 22 の規則のうち、21 の規則にだけある。残る `X4-IDX-6.4.2.1-11` は、一覧に無い参照名を判定不能にするので違反にならず、破る fixture を作れない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。A2 にどう合わせるかを決める。
   - InDesign と Acrobat の fixture の結論を期待と比べるテスト（A4）は、実装のある規則だけを比べる。実装を足した規則も、期待と比べる。
-  - 出力インテントの登録を、台帳に手で書いた ICC の登録簿の参照名の一覧に照らす規則と、書き出しの一覧が検査器の一覧にあることのテスト。一覧に無い参照名は「登録簿の一覧に無い」の判定不能にする（未実装、[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。
   - PDF/X-4p の外部のプロファイルを、呼び出し側がパスで渡す入力。
   - 台帳を固定する golem-pdf の ADR（A3）。
 - **`golem validate pdf-x4`（未実装）**：検査器を呼ぶコマンド。検査器の台帳を固定する ADR が採択された後に実装し、仕様書とマニュアルに書く（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。

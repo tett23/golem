@@ -12,7 +12,7 @@ X4-INTENT-01	ISO 15930-7 6.4.2.1	ファイルの規則	いいえ	Catalog の Out
 X4-INTENT-02	ISO 15930-7 6.4.2.1	ファイルの規則	いいえ	GTS_PDFX の出力インテントを検査する。	OutputConditionIdentifier が PDF のテキスト文字列として読める。	名前オブジェクトを置く。	output-condition-identifier	確定	-	-
 X4-INTENT-03	ISO 15930-7 6.4.2.1	ファイル外の要件	いいえ	RegistryName がある。	意図する印刷条件が、その特性化データ登録簿で定義されている。	登録のないカスタム条件に RegistryName を付ける。	未実装	対象外	-	-
 X4-INTENT-04	ISO 15930-7 6.4.2.1	ファイル外の要件	いいえ	RegistryName があり登録簿を照合できる。	OutputConditionIdentifier が登録の参照名と完全に一致する。	大小文字や記号が異なる条件名を同じものとして扱う。	未実装	対象外	-	-
-X4-INTENT-05	ISO 15930-7 6.4.2.1	ファイルの規則	いいえ	ICC の特性化データ登録簿にある印刷条件を指定する。	RegistryName の値は http://www.color.org である。	http の指定を別の URI へ置き換える。	output-condition-registry	確定	-	判定の決定 D-026 に合う（登録の有無は X4-IDX-6.4.2.1-11 で写しに照らす）
+X4-INTENT-05	ISO 15930-7 6.4.2.1	ファイルの規則	いいえ	ICC の特性化データ登録簿にある印刷条件を指定する。	RegistryName の値は http://www.color.org である。	http の指定を別の URI へ置き換える。	output-condition-registry	確定	-	判定の決定 D-026 に合う（登録の有無は X4-IDX-6.4.2.1-11 で台帳の参照名の一覧に照らす。golem-pdf ADR 0021）
 X4-INTENT-06	ISO 15930-7 6.4.2.1	ファイルの規則	いいえ	GTS_PDFX の出力インテントを検査する。	DestOutputProfile がファイル内の ICC ストリームを指す。	外部 ICC だけを指定する。	output-profile-missing	確定	-	-
 X4-INTENT-07	ISO 15930-7 6.4.2.1	ファイルの規則	いいえ	GTS_PDFX の出力インテントを検査する。	DestOutputProfileRef を持たない。	埋め込み ICC と外部 ICC の参照を両方指定する。	output-profile-reference	確定	-	-
 X4-INTENT-08	ISO 15930-7 6.4.2.1	ファイルの規則	はい	DestOutputProfile の ICC を解釈する。	ICC ヘッダーのデバイスクラスが prtr である。	ディスプレイ用の mntr を指定する。	未実装	確定	-	-

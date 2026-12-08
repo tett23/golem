@@ -23,6 +23,7 @@ library
     Golem.Eval.File.Block
     Golem.Eval.File.Context
     Golem.Eval.File.Drawing
+    Golem.Eval.File.Inline
     Golem.Eval.File.Table
     Golem.Eval.File.Text
     Golem.Eval.Functions
@@ -35,7 +36,6 @@ library
   other-modules:
     Golem.Eval.File.Code
     Golem.Eval.File.Functions
-    Golem.Eval.File.Inline
     Golem.Eval.Paths
   build-depends:
     , base          >=4.20 && <4.21
@@ -58,7 +58,7 @@ test-suite golem-eval-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    BlockBodySpec BuiltinSpec OriginSpec FillDistributeSpec CitationArgumentSpec CiteSpec DeferredSpec DiagnosticSitesSpec ExceptionsSpec ExprSpec FigureOutlineSpec FigurePlacementSpec FileSpec FollowOnSpec FunctionSpec ImportAliasSpec ImportListSpec OverrideImportSpec OverrideAllSpec IndexKindSpec RubyNotationSpec LangSpec LinkSpec FrameImageSpec MasterSpec NaturalSpec NoteSpec OperatorSpec ParagraphBlocksSpec ParagraphStyleControlsSpec PathSpec RangeSpec RationalSpec RegexStyleSpec ShySpec StaticLiteralSpec StyleArgumentsSpec Support TableAttributesSpec TableSpec TableStyleSpec VarsSpec
+  other-modules:    BlockBodySpec BuiltinSpec OriginSpec FillDistributeSpec CitationArgumentSpec CiteSpec DeferredSpec DiagnosticSitesSpec ExceptionsSpec ExprSpec FigureOutlineSpec FigurePlacementSpec FileSpec FollowOnSpec FunctionSpec ImportAliasSpec JoinTextSpec ImportListSpec OverrideImportSpec OverrideAllSpec IndexKindSpec RubyNotationSpec LangSpec LinkSpec FrameImageSpec MasterSpec NaturalSpec NoteSpec OperatorSpec ParagraphBlocksSpec ParagraphStyleControlsSpec PathSpec RangeSpec RationalSpec RegexStyleSpec ShySpec StaticLiteralSpec StyleArgumentsSpec Support TableAttributesSpec TableSpec TableStyleSpec VarsSpec
   -- GHC.Stats measures the memory of reading a table (docs/adr ADR 0043)
   ghc-options:      -rtsopts "-with-rtsopts=-T"
   build-depends:
