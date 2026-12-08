@@ -1,6 +1,6 @@
 # ADR 0613: 式文脈の関数の呼び出しにキーワード引数を足し、`pub fn` に持たせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

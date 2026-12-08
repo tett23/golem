@@ -1,6 +1,6 @@
 # ADR 0614: Emet の要求に本の設定を読む `setting` を足し、`@set` と `[vars]` を読む要求は足さない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

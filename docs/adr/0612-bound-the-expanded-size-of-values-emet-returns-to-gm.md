@@ -1,6 +1,6 @@
 # ADR 0612: Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

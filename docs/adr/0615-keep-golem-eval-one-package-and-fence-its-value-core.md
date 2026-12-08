@@ -1,6 +1,6 @@
 # ADR 0615: golem-eval を一つのパッケージのまま保ち、値の核の境を CI で守る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
