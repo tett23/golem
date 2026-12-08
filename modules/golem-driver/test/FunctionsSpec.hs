@@ -12,7 +12,7 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR
 import Golem.Driver
-import Golem.Emet (Result (..), callFunction)
+import Golem.Emet (Result (..), callFunction, defaultBookSettings)
 import Golem.Eval.File.Context (EvalResult (erDocument))
 import Golem.Eval.Value (Value (..))
 import Golem.Evaluate.Functions
@@ -184,4 +184,4 @@ functionsTests =
       lf <- functionsOf tmp ["fn.emet"]
       case lfProgram lf of
         Nothing -> assertFailure (show (lfDiagnostics lf)) >> fail "unreachable"
-        Just p -> pure (callFunction (requirementHandlers rf) p (mkSpan (FileId 0) 0 0) "fn.emet" "f" [RPrim (VNat 0)])
+        Just p -> pure (callFunction (requirementHandlers defaultBookSettings rf) p (mkSpan (FileId 0) 0 0) "fn.emet" "f" [RPrim (VNat 0)])

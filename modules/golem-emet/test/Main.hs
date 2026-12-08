@@ -19,6 +19,7 @@ import InheritSpec (inheritTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
+import SettingSpec (settingTests)
 import SpanSpec (spanTests)
 import Support qualified as S
 import Test.Tasty
@@ -99,6 +100,7 @@ tests =
           Right nodes -> assertFailure (show nodes),
       languageTests,
       requirementTests,
+      settingTests,
       spanTests,
       inheritTests,
       hostTests,

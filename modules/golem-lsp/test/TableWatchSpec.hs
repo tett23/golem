@@ -14,6 +14,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Evaluate (Evaluated (..))
 import Golem.Lsp.Features (hover)
 import Golem.Lsp.Server (runGolemLspWithHandles)
 import Golem.Lsp.Workspace
@@ -141,6 +142,25 @@ tableWatchTests =
             LT.sendNotification M.SMethod_WorkspaceDidChangeWatchedFiles (L.DidChangeWatchedFilesParams [L.FileEvent (L.filePathToUri (dir </> "manifest.toml")) L.FileChangeType_Changed])
             waitDiagnostics dir "a.gm" null
           cleared @?= [],
+      testCase "root ADR 0614 I7: a change of style.toml evaluates a function that reads setting again, and publishes its diagnostics again" $
+        withProject [("a.gm", "@import functions/mark.emet * as m\n\n@m.mark\n"), ("functions/mark.emet", settingEmet), ("style.toml", "")] $ \dir -> do
+          ws <- openWorkspace dir
+          codesOf ws "a.gm" @?= []
+          assertBool "style.toml is watched" (Set.member "style.toml" (evTableFilesOf ws))
+          BS.writeFile (dir </> "style.toml") verticalStyle
+          ws' <- reloadWorkspace ws
+          codesOf ws' "a.gm" @?= ["G02047"]
+          (horizontal, vertical) <- lspSession True dir $ do
+            _ <- waitDiagnostics dir "a.gm" (elem "G02047")
+            let change bytes = do
+                  liftIO (BS.writeFile (dir </> "style.toml") bytes)
+                  LT.sendNotification M.SMethod_WorkspaceDidChangeWatchedFiles (L.DidChangeWatchedFilesParams [L.FileEvent (L.filePathToUri (dir </> "style.toml")) L.FileChangeType_Changed])
+            change ""
+            horizontal <- waitDiagnostics dir "a.gm" null
+            change verticalStyle
+            vertical <- waitDiagnostics dir "a.gm" (elem "G02047")
+            pure (horizontal, vertical)
+          (horizontal, vertical) @?= ([], ["G02047"]),
       testCase "a client without dynamic registration is not asked to watch" $ withTableProject $ \dir -> do
         regs <- lspSession False dir $ do
           _ <- waitDiagnostics dir "data/x.tsv" (not . null)
@@ -153,6 +173,31 @@ tableWatchTests =
         [(c, spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws)), let DiagnosticCode c = diagCode d]
           @?= [("G02088", 11, 31)]
     ]
+
+{- | A block command that reads the writing mode (root ADR 0614): in
+vertical writing a paragraph of a style no style.toml defines (G02047).
+-}
+settingEmet :: BS.ByteString
+settingEmet =
+  TE.encodeUtf8 $
+    T.unlines
+      [ "import Golem.Inline",
+        "import Golem.Block",
+        "import Golem.Setting",
+        "pub block mark :: <setting \"writing-mode\"> Blocks",
+        "mark = case Setting.writingMode of {",
+        "  Setting.Vertical -> Block.styled \"nonexistent\" (Inline.text \"v\")",
+        "  Setting.Horizontal -> Block.paragraph (Inline.text \"h\")",
+        "}"
+      ]
+
+-- | A style of vertical writing.
+verticalStyle :: BS.ByteString
+verticalStyle = "[page]\nsize = \"B6\"\nbinding = \"right\"\nwriting-mode = \"vertical\"\n\n[page.grid]\nfont-size = \"13Q\"\ncharacters = 42\nlines = 16\nline-pitch = \"22H\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n"
+
+-- | The files the evaluation of the workspace reads besides the sources.
+evTableFilesOf :: Workspace -> Set.Set FilePath
+evTableFilesOf = maybe Set.empty evTableFiles . wsEvaluated
 
 -- | A session against the server, with or without dynamic registration of watched files.
 lspSession :: Bool -> FilePath -> LT.Session a -> IO a

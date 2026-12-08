@@ -117,7 +117,7 @@ importTests =
         map symName (emetOutline "import Golem.Inline\nimport \"lib.emet\"\n") @?= ["Golem.Inline", "lib.emet"],
       testCase "root ADR 0616: completion after import Golem. gives the modules of the Golem library" $ do
         let src = "import Golem.\n"
-        [n | (n, IdeModule) <- emetCompletions Nothing "main.emet" src (BS.length "import Golem.")] @?= ["Inline", "Block", "Layout", "File"],
+        [n | (n, IdeModule) <- emetCompletions Nothing "main.emet" src (BS.length "import Golem.")] @?= ["Inline", "Block", "Layout", "File", "Setting"],
       testCase "root ADR 0616: completion gives the modules and aliases of the Golem library the file imports" $ do
         let src = "import Golem.Inline\n\nf :: \n"
             off = BS.length (TE.encodeUtf8 "import Golem.Inline\n\nf :: ")

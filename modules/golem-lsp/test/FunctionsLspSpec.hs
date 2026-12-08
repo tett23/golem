@@ -107,7 +107,7 @@ functionsLspTests =
           let names o = map cmpLabel (completions ws "fn/book.emet" o)
           assertBool "n and twice" (all (`elem` names (offsetIn bookEmet "(twice n)" 7)) ["n", "twice", "taxIncluded", "List"])
           assertBool "List.length" ("length" `elem` names (offsetIn bookEmet "List.length" 5))
-          names (offsetIn bookEmet "<file" 1) @?= ["file"],
+          names (offsetIn bookEmet "<file" 1) @?= ["file", "setting"],
       testCase "completion in a .gm after a namespace of a .emet" $
         withFunctions $ \_ ws -> do
           let text = chapter <> "\n[book."
