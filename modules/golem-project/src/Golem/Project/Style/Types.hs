@@ -1581,7 +1581,9 @@ data FrameDef = FrameDef
     frAlt :: !(Maybe Text),
     -- | how its image is fitted to it, and the reference point (root ADR 0527)
     frFit :: !FrameFit,
-    frFitAnchor :: !FitAnchor
+    frFitAnchor :: !FitAnchor,
+    -- | the gap between a frame of wrap around and the body, 1zw by default (root ADR 0625)
+    frWrapGap :: !Dim
   }
   deriving stock (Eq, Show)
 
@@ -3092,7 +3094,8 @@ instance FromValue FrameDef where
     anchor <- optKeyOf "fit-anchor" $ \case
       Text' _ t | Just v <- lookup t fitAnchorNames -> pure v
       v -> failAt (valueAnn v) "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
+    gap <- dimKey "wrap-gap"
+    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor) (fromMaybe (Zw 1) gap))
     where
       written k = case tableValue of
         Table' _ (MkTable entries) -> Map.member k entries

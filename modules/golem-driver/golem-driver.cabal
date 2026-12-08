@@ -204,6 +204,7 @@ test-suite golem-driver-page-test
     AlignSpaceSpec
     StyleArgumentsPdfSpec
     AroundBlocksSpec
+    AroundGapSpec
     BoxesSpec
     CaptionSidenoteIndentSpec
     CaptionSidenoteParagraphsSpec

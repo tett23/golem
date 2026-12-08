@@ -256,9 +256,9 @@ placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)
 (root ADR 0438), by the unit and the line of the unit: how much of the
 start and of the end of the line the frame takes; and the errors. On
 each page, each frame of wrap around of its master page shortens, in
-each column its bounding rectangle overlaps, the lines whose em box
-crosses the rectangle across the lines, by the overlap of the rectangle
-and the column along the lines (the part over the margin does not
+each column its bounding rectangle (widened by its wrap-gap, root ADR
+0625) overlaps, the lines whose em box crosses the rectangle across the
+lines, by the overlap of the rectangle and the column along the lines (the part over the margin does not
 count): the lines of paragraphs, of headings and beside a wrapped
 figure, but not those of tables, which go past the frames (root ADR
 0456). The overlap holds the start or the end edge of the column, or it
@@ -406,11 +406,16 @@ partnerAroundFrames inp geom masters n =
     let r = boundsOn m
   ]
 
--- | The frames of wrap around of a master page, each by its name and its bounding rectangle on a page (root ADR 0438).
+{- | The frames of wrap around of a master page, each by its name and its
+bounding rectangle on a page (root ADR 0438), widened on its four sides by
+its wrap-gap, a zw the size of the grid (root ADR 0625): every judgement
+of the wrapping is made with the widened rectangle.
+-}
 aroundFramesOf :: PdfInput -> PageGeometry -> Text -> [(Text, Int -> Rect)]
 aroundFramesOf inp geom m =
   let style = piStyle inp
-   in [ (name, frameBounds geom style f shape)
+      widen f (Rect x y w h) = let g = dimToSp (pgFontSize geom) (frWrapGap f) in Rect (x - g) (y - g) (w + 2 * g) (h + 2 * g)
+   in [ (name, widen f . frameBounds geom style f shape)
       | Just md <- [Map.lookup m (stMasters style)],
         name <- mdFrames md,
         -- a master frame takes the body, and does not shorten its lines (root ADR 0530)
