@@ -175,7 +175,7 @@ impl Flat {
     fn run(&mut self, xs: &[Inline], editable: bool) {
         for x in xs {
             match x {
-                Inline::Text { span, text } => {
+                Inline::Text { span, text, .. } => {
                     let t = self.texts;
                     self.texts += 1;
                     let l = self.leaf(*span, editable.then_some(t));
@@ -278,7 +278,7 @@ fn split(span: Span, text: String, edits: &[(usize, usize, Kind)]) -> Vec<Inline
     let mut at = 0;
     for (s, e, k) in edits {
         if *s > at {
-            out.push(Inline::Text { span, text: text[at..*s].into() });
+            out.push(Inline::Text { span, text: text[at..*s].into(), origins: None });
         }
         out.push(match k {
             Kind::Number(n) => Inline::Tcy { span, content: golem_plugin_sdk::TcyContent::Number((*n).into()) },
@@ -287,7 +287,7 @@ fn split(span: Span, text: String, edits: &[(usize, usize, Kind)]) -> Vec<Inline
         at = *e;
     }
     if at < text.len() {
-        out.push(Inline::Text { span, text: text[at..].into() });
+        out.push(Inline::Text { span, text: text[at..].into(), origins: None });
     }
     out
 }
@@ -297,12 +297,15 @@ fn rebuild(xs: Vec<Inline>, edits: &Edits, count: &mut usize) -> Vec<Inline> {
     let mut out = vec![];
     for x in xs {
         match x {
-            Inline::Text { span, text } => {
+            Inline::Text { span, text, origins } => {
                 let t = *count;
                 *count += 1;
                 match edits.get(&t) {
+                    // the pieces of a split text have no origins; the host
+                    // places them (root ADR 0609)
                     Some(es) => out.extend(split(span, text, es)),
-                    None => out.push(Inline::Text { span, text }),
+                    // an unchanged text keeps its origins (root ADR 0609 I14)
+                    None => out.push(Inline::Text { span, text, origins }),
                 }
             }
             Inline::CharStyle { span, style, body } => out.push(Inline::CharStyle { span, style, body: rebuild(body, edits, count) }),
@@ -412,7 +415,7 @@ mod tests {
     const S: Span = Span { file: 1, start: 0, end: 10 };
 
     fn t(s: &str) -> Inline {
-        Inline::Text { span: S, text: s.into() }
+        Inline::Text { span: S, text: s.into(), origins: None }
     }
 
     fn tcy(s: &str) -> Inline {
@@ -499,7 +502,7 @@ mod tests {
         let a = Span { file: 1, start: 9, end: 20 };
         let b = Span { file: 1, start: 20, end: 21 };
         let mut ds = vec![];
-        run(&Config::default(), vec![style("strong", vec![Inline::Text { span: a, text: "1".into() }]), Inline::Text { span: b, text: "2".into() }], &mut ds);
+        run(&Config::default(), vec![style("strong", vec![Inline::Text { span: a, text: "1".into(), origins: None }]), Inline::Text { span: b, text: "2".into(), origins: None }], &mut ds);
         assert_eq!(ds.iter().map(|d| d.span).collect::<Vec<_>>(), vec![a]);
     }
 

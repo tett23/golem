@@ -5,7 +5,7 @@ const SP: Span = Span { file: 2, start: 5, end: 9 };
 const TOP: Span = Span { file: 2, start: 0, end: 0 };
 
 fn t(s: &str) -> Inline {
-    Inline::Text { span: SP, text: s.into() }
+    Inline::Text { span: SP, text: s.into(), origins: None }
 }
 
 fn r(segs: &[(&str, Option<&str>)]) -> Inline {

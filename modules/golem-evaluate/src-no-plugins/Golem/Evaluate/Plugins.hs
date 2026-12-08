@@ -33,7 +33,7 @@ data LoadedPlugins = LoadedPlugins
   }
 
 -- | As in src-plugins/Golem/Evaluate/Plugins.hs.
-type FunctionFilter = FilePath -> Text -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
+type FunctionFilter = FilePath -> Text -> Maybe SrcSpan -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
 
 -- | The type of golem-plugin, of the same form (docs/adr/0121).
 data HostContext = HostContext
@@ -60,7 +60,7 @@ filtersOver functionFilter manifest path doc0 =
           | path `notElem` fdFiles f -> Right (doc, ws)
           | otherwise -> case fdSource f of
               FilterPlugin _ -> Right (doc, ws)
-              FilterFunction emet -> case functionFilter emet (fdFilter f) path doc of
+              FilterFunction emet -> case functionFilter emet (fdFilter f) (fdFilterSpan f) path doc of
                 Just (Left ds) -> Left ds
                 Just (Right (doc', ws')) -> Right (doc', ws <> ws')
                 Nothing -> Right (doc, ws)
@@ -71,9 +71,9 @@ filtersOver functionFilter manifest path doc0 =
 {- | The arguments of src-plugins/Golem/Evaluate/Plugins.hs; only the FileId
 of manifest.toml, the filters of the .emet and the manifest are used.
 -}
-loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
-loadPlugins _ _ _ mfid _ _ _ _ functionFilter manifest
-  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ <- manifestFilters manifest] =
+loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> Text -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
+loadPlugins _ _ _ mfid _ _ _ _ _ functionFilter manifest
+  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] =
       pure (LoadedPlugins (Right noPlugins {phApplyFilters = filtersOver functionFilter manifest}) [] Map.empty)
   | otherwise =
       pure (LoadedPlugins (Left [diagnostic "G06106" Error (mkSpan mfid 0 0) "このビルドの Golem にはプラグインの機能がありません"]) [] Map.empty)

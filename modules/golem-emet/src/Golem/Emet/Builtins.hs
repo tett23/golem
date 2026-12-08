@@ -40,10 +40,11 @@ builtinSources =
 
 {- | The constructors of the built-in modules that no module may use: the
 one of @Inline.Deferred@, whose value is the index of a deferred
-expression of the IR (docs/adr/0162).
+expression of the IR (docs/adr/0162), and the one of @Inline.Span@, a range
+of the source only @spanOf@ makes (root ADR 0609).
 -}
 hiddenConstructors :: [(Text, Text)]
-hiddenConstructors = [("Inline", "Opaque")]
+hiddenConstructors = [("Inline", "Opaque"), ("Inline", "SpanOpaque")]
 
 {- | Private signatures for the driver operations of root ADR 0570.
 Only the bundled compiler loads this module.
@@ -207,6 +208,12 @@ inlineSource =
       "",
       "pub data Deferred = Opaque Nat",
       "",
+      "pub data Span = SpanOpaque",
+      "",
+      "pub spanOf :: Inline -> Nat -> Nat -> Span",
+      "",
+      "pub at :: Span -> Inline -> Inline",
+      "",
       "pub text :: String -> List Inline",
       "text s = [Text s]",
       "",
@@ -325,6 +332,10 @@ blockSource =
       "pub data BreakKind = BreakPage | BreakRecto | BreakVerso | BreakColumn",
       "",
       "pub data PageControl = NoBreak | NoBreakLines Nat | NeedLines Nat | AdjustLines Int",
+      "",
+      "pub spanOf :: Block -> Inline.Span",
+      "",
+      "pub at :: Inline.Span -> Block -> Block",
       "",
       "pub paragraph :: Inlines -> Blocks",
       "paragraph xs = [Paragraph Nothing xs]",

@@ -68,7 +68,7 @@ import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExports)
+import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, noHandlers, programExports)
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
@@ -255,7 +255,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
           cacheDir <- defaultCacheDir
           lockText <- readMaybeText files "plugins.lock"
           -- the files functions may read, whether or not a chapter calls a function (docs/adr/0161)
-          required <- loadRequiredFiles files overlay (projectManifestFile project) manifest0
+          required <- loadRequiredFiles files overlay (projectManifestFile project) (projectManifestText project) manifest0
           -- the functions of the .emet of @import and [[filters]] (docs/adr/0162)
           (filterRootDiags, emetRoots) <- functionRoots files project style
           functions <-
@@ -266,7 +266,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               table = functionTableOf handlers project emetRoots functions
               functionFilter = functionFilterOf handlers project (lfProgram functions)
               filterNameDiags = unknownFilters project (lfProgram functions)
-          LoadedPlugins hookE checkWarnings pluginSources <- loadPlugins root overlay cacheDir (projectManifestFile project) (lockFileId project) (fromMaybe "" lockText) (dataFileBase project) (hostContext style) functionFilter manifest0
+          LoadedPlugins hookE checkWarnings pluginSources <- loadPlugins root overlay cacheDir (projectManifestFile project) (projectManifestText project) (lockFileId project) (fromMaybe "" lockText) (dataFileBase project) (hostContext style) functionFilter manifest0
           -- after the plugins failed, a name one might have given is G02282 (root ADR 0461)
           let (pluginErrors, hook) = either (,noPlugins {phFailed = True}) ([],) hookE
               -- the warnings of the checks of the data (docs/adr/0120) do not stop the plugins
@@ -314,7 +314,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
             then do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
-              (bibDiags, citeKeys, _) <- loadBibliography files manifest0
+              (bibDiags, citeKeys, _) <- loadBibliography files project
               let checks = checksFor assets citeKeys
                   staticDiags = concatMap fst (Map.elems checks)
                   staticBook = bookDiagnostics checks
@@ -333,7 +333,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
-              (bibDiags, citeKeys, records) <- loadBibliographyRecords files manifest
+              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project
               let checks = checksFor assets citeKeys
                   staticBook = bookDiagnostics checks
                   results = length staticBook `seq` evalAll project (Map.map snd checks)
@@ -844,7 +844,7 @@ evaluateDrawingEntry root path style entry = do
           | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
 
 drawingHandlers :: Handlers
-drawingHandlers = Handlers (const Nothing)
+drawingHandlers = noHandlers
 
 drawingManifest :: [ChapterEntry] -> Manifest
 drawingManifest chapters =
@@ -992,14 +992,15 @@ assetTextPaths project = [p | (p, us) <- Map.toList (assetUses project), any (`S
 {- | The .emet the project uses (docs/adr/0162), in the order they are met:
 those of @import of the sources, in the order of the files, then those of
 [[filters]]. A .emet of [[filters]] that is missing is G03002, one outside
-the root G03003, at the top of manifest.toml; the project checks those of
+the root G03003, at its value function (root ADR 0609); the project checks those of
 @import as it checks the .gm.
 -}
 functionRoots :: Files -> Project -> Style -> IO ([Diagnostic], [FilePath])
 functionRoots files project style = do
   let imported = [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
-      filtered = [(p, Nothing) | FilterDecl (FilterFunction p) _ _ _ _ <- manifestFilters (projectManifest project)] <> [(p, Just name) | (name, SeparatorFunction p _) <- Map.toList (stSeparators style)]
-      at = mkSpan (projectManifestFile project) 0 0
+      filtered = [(p, Left site) | FilterDecl (FilterFunction p) _ _ _ _ site <- manifestFilters (projectManifest project)] <> [(p, Right name) | (name, SeparatorFunction p _) <- Map.toList (stSeparators style)]
+      -- at the value function of the item of [[filters]] (root ADR 0609)
+      at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
   styleText <- maybe "" TE.decodeUtf8Lenient <$> readMaybeBytes files "style.toml"
   checked <- forM filtered $ \(p, separatorName) ->
     filesResolve files p >>= \case
@@ -1007,16 +1008,16 @@ functionRoots files project style = do
         pure
           ( Left
               ( case separatorName of
-                  Just name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
-                  Nothing -> diagnostic "G03002" Error at ("[[filters]] の function のファイルがありません: " <> T.pack p)
+                  Right name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
+                  Left site -> diagnostic "G03002" Error (at site) ("[[filters]] の function のファイルがありません: " <> T.pack p)
               )
           )
       Left e ->
         pure
           ( Left
               ( case separatorName of
-                  Just name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
-                  Nothing -> diagnostic "G03003" Error at (T.pack (pathErrorMessage e <> ": " <> p))
+                  Right name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
+                  Left site -> diagnostic "G03003" Error (at site) (T.pack (pathErrorMessage e <> ": " <> p))
               )
           )
       Right rel -> pure (Right rel)
@@ -1043,7 +1044,7 @@ calls are G02279 (root ADR 0461).
 -}
 functionTableOf :: Handlers -> Project -> [FilePath] -> LoadedFunctions -> FunctionTable
 functionTableOf hs project roots lf =
-  let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
+  let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
    in case lfProgram lf of
         Just p -> FunctionTable (functionNamespaces hs p) False filterFiles
         Nothing
@@ -1054,24 +1055,24 @@ functionTableOf hs project roots lf =
 bytes for their limit of steps. None after an error of the .emet.
 -}
 functionFilterOf :: Handlers -> Project -> Maybe Program -> FunctionFilter
-functionFilterOf hs project program emet name _path doc = do
+functionFilterOf hs project program emet name site _path doc = do
   p <- program
   rel <- either (const Nothing) Just (normalizeRelative emet)
   f <- filterOf hs p rel name
   let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
-  pure (f bytes doc)
+  pure (f site bytes doc)
 
-{- | G03001 at the top of manifest.toml for a filter of [[filters]] its .emet
-does not have (docs/adr/0162).
+{- | G03001 for a filter of [[filters]] its .emet does not have
+(docs/adr/0162), at the value filter of the item (root ADR 0609).
 -}
 unknownFilters :: Project -> Maybe Program -> [Diagnostic]
 unknownFilters project = \case
   Nothing -> []
   Just p ->
-    [ diagnostic "G03001" Error (mkSpan (projectManifestFile project) 0 0) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name)
-    | FilterDecl (FilterFunction emet) name _ _ _ <- manifestFilters (projectManifest project),
+    [ diagnostic "G03001" Error (fromMaybe (mkSpan (projectManifestFile project) 0 0) site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name)
+    | FilterDecl (FilterFunction emet) name _ _ site _ <- manifestFilters (projectManifest project),
       Right rel <- [normalizeRelative emet],
-      Nothing <- [filterOf (Handlers (const Nothing)) p rel name]
+      Nothing <- [filterOf noHandlers p rel name]
     ]
 
 {- | The first FileId of the .emet (docs/adr/0162): after the files of data
@@ -1189,21 +1190,23 @@ assetRefsWith overrides (A.File _ bs) = concatMap blk bs
 {- | CSL-JSON: G03026 and G03003 for the files of the bibliography that
 cannot be read, G03108 for those with a character that cannot be written to
 the output (docs/adr/0159), the keys, and the entries formatted by golem-doc
-(golem-doc ADR 0004, 0005). The diagnostics point at the head of manifest.toml,
-FileId 0, as G03002 does, because the manifest keeps no positions.
+(golem-doc ADR 0004, 0005). The diagnostics point at the path of the file
+in the value bibliography of manifest.toml (root ADR 0609).
 -}
-loadBibliography :: Files -> Manifest -> IO ([Diagnostic], Set.Set Text, Map Text [EntryPart])
-loadBibliography files manifest = do
-  (diagnostics, keys, records) <- loadBibliographyRecords files manifest
+loadBibliography :: Files -> Project -> IO ([Diagnostic], Set.Set Text, Map Text [EntryPart])
+loadBibliography files project = do
+  (diagnostics, keys, records) <- loadBibliographyRecords files project
   pure (diagnostics, keys, Map.map (formatEntry . recordEntry) records)
 
 {- | The same file and character checks as 'loadBibliography', retaining
 all eligible CSL fields for the declared formatter (root ADR 0470).
 Duplicate IDs retain the last record, as the legacy entry map does.
 -}
-loadBibliographyRecords :: Files -> Manifest -> IO ([Diagnostic], Set.Set Text, Map Text CslRecord)
-loadBibliographyRecords files manifest = do
-  results <- forM (manifestBibliography manifest) $ \p -> do
+loadBibliographyRecords :: Files -> Project -> IO ([Diagnostic], Set.Set Text, Map Text CslRecord)
+loadBibliographyRecords files project = do
+  results <- forM (zip [0 ..] (manifestBibliography (projectManifest project))) $ \(i, p) -> do
+    let manifestHead = bibliographySite i
+        unreadable = diagnostic "G03026" Error manifestHead
     res <- filesResolve files p
     case res of
       Left Missing -> pure (Left (unreadable ("参考文献のファイルがありません: " <> T.pack p)))
@@ -1230,5 +1233,7 @@ loadBibliographyRecords files manifest = do
   let m = Map.fromList [(ceId (recordEntry c), c) | c <- concat (rights results)]
   pure (lefts results, Map.keysSet m, m)
   where
-    manifestHead = mkSpan (FileId 0) 0 0
-    unreadable = diagnostic "G03026" Error manifestHead
+    -- the element of the array bibliography, or its string (root ADR 0609)
+    bibliographySite i =
+      let at = manifestPathSpan (projectManifestFile project) (projectManifestText project)
+       in fromMaybe (mkSpan (projectManifestFile project) 0 0) (at [ValueKey "bibliography", ValueIndex i] <|> at [ValueKey "bibliography"])

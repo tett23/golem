@@ -138,7 +138,7 @@ The caller owns the root settings and need not read any manifest.
 -}
 loadProjectSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> FileTable -> FileId -> Text -> Manifest -> IO (Either ProjectFailure Project)
 loadProjectSources declareImport files overlay root ft0 rootFid settingsText manifest = do
-  loaded <- loadSources declareImport files overlay rootFid ft0 manifest
+  loaded <- loadSources declareImport files overlay rootFid settingsText ft0 manifest
   pure $ case loaded of
     Left (ds, infos) -> Left (ProjectFailure ds infos)
     Right (ft, chapters, sources, graph, settings) ->
@@ -206,10 +206,10 @@ caseDiagnostic sp (later, earlier) = diagnostic "G03004" Error sp (T.pack ("大�
 writtenPath :: FilePath -> FilePath
 writtenPath p = fromRight p (normalizeRelative p)
 
-loadSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
-loadSources declareImport files overlay mfid ft0 manifest = do
-  -- chapters first, in manifest order
-  r <- foldM addChapter (Right (ft0, [], Seen Map.empty Map.empty, Map.empty, Map.empty)) (zip (chapterFiles (manifestChapters manifest)) (chapterNumberings (manifestChapters manifest)))
+loadSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> Text -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
+loadSources declareImport files overlay mfid mtext ft0 manifest = do
+  -- chapters first, in manifest order, each with where its path is written (root ADR 0609)
+  r <- foldM addChapter (Right (ft0, [], Seen Map.empty Map.empty, Map.empty, Map.empty)) (zip3 (chapterFiles (manifestChapters manifest)) (chapterNumberings (manifestChapters manifest)) (chapterSites mfid mtext <> repeat manifestSpan))
   case r of
     Left ds -> pure (Left (ds, Map.empty))
     Right (ft1, chapters, seen, chapterSettings, _) -> do
@@ -224,21 +224,21 @@ loadSources declareImport files overlay mfid ft0 manifest = do
   where
     manifestSpan = mkSpan mfid 0 0
     baseSettings = manifestSource manifest
-    addChapter acc ((p, master, edits), numbering) = case acc of
+    addChapter acc ((p, master, edits), numbering, site) = case acc of
       Left ds -> pure (Left ds)
       Right (ft, chs, seen, settings, numberings) -> do
         res <- filesResolve files p
         pure $ case res of
-          Left e -> Left [pathDiagnostic manifestSpan p e]
+          Left e -> Left [pathDiagnostic site p e]
           Right rel -> case caseCollision seen (writtenPath p) rel of
-            Just c -> Left [caseDiagnostic manifestSpan c]
+            Just c -> Left [caseDiagnostic site c]
             Nothing ->
               let (fid, ft') = registerFile rel ft
                   own = applyEdits edits baseSettings
                in case (Map.lookup fid settings, Map.lookup fid numberings) of
                     (Just earlier, _)
                       | earlier /= own ->
-                          Left [diagnostic "G03001" Error manifestSpan (T.pack ("同じファイルを [source] の設定を変えて章に二度並べています: " <> rel))]
+                          Left [diagnostic "G03001" Error site (T.pack ("同じファイルを [source] の設定を変えて章に二度並べています: " <> rel))]
                     -- the pages of a file are of one section: the two entries must agree (G03123, docs/adr/0260)
                     (_, Just earlier)
                       | not (sameNumbering earlier numbering) ->

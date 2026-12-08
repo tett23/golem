@@ -144,7 +144,7 @@ pub fn plain(xs: &[Inline]) -> String {
 /// The body of the entry of a term: the word, a full-width space and the
 /// definition, and the page of the label after an arrow.
 pub fn entry_body(span: Span, t: &Term) -> Vec<Inline> {
-    let text = |s: &str| Inline::Text { span, text: s.into() };
+    let text = |s: &str| Inline::Text { span, text: s.into(), origins: None };
     let mut body = vec![text(&t.word), text("\u{3000}"), text(&t.definition)];
     if let Some(l) = &t.see {
         body.extend([text("（→"), Inline::Ref { span, kind: RefKind::Page, label: l.clone() }, text("）")]);
@@ -222,7 +222,7 @@ mod tests {
     const SPAN: Span = Span { file: 1, start: 0, end: 12 };
 
     fn text(s: &str) -> Inline {
-        Inline::Text { span: SPAN, text: s.into() }
+        Inline::Text { span: SPAN, text: s.into(), origins: None }
     }
 
     fn terms(tsv: Option<&[u8]>) -> Data {

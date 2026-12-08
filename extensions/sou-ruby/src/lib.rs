@@ -98,7 +98,7 @@ impl Out {
         if let Some(Inline::Text { text, .. }) = self.0.last_mut() {
             text.push_str(s);
         } else {
-            self.0.push(Inline::Text { span, text: s.to_string() });
+            self.0.push(Inline::Text { span, text: s.to_string(), origins: None });
         }
     }
     fn push(&mut self, x: Inline) {
@@ -108,7 +108,7 @@ impl Out {
     fn extend(&mut self, xs: Vec<Inline>) {
         for x in xs {
             match x {
-                Inline::Text { span, text } => self.text(span, &text),
+                Inline::Text { span, text, .. } => self.text(span, &text),
                 other => self.push(other),
             }
         }

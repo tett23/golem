@@ -11,7 +11,7 @@ fn err(line: usize, message: &str) -> TsvError {
 const SP: Span = Span { file: 3, start: 10, end: 20 };
 
 fn t(s: &str) -> Inline {
-    Inline::Text { span: SP, text: s.into() }
+    Inline::Text { span: SP, text: s.into(), origins: None }
 }
 
 #[test]
@@ -107,7 +107,7 @@ struct Seen(Vec<String>);
 impl Visitor for Seen {
     fn text(&mut self, span: Span, text: String) -> Vec<Inline> {
         self.0.push(text.clone());
-        vec![Inline::Text { span, text: format!("<{text}>") }]
+        vec![Inline::Text { span, text: format!("<{text}>"), origins: None }]
     }
     fn ruby(&mut self, base: &str) {
         self.0.push(format!("ruby:{base}"));
@@ -204,4 +204,28 @@ fn the_words_a_project_passes() {
             },
         ])
     );
+}
+
+/// Gives every text back as it is.
+struct Same;
+
+impl Visitor for Same {
+    fn text(&mut self, span: Span, text: String) -> Vec<Inline> {
+        vec![Inline::Text { span, text, origins: None }]
+    }
+    fn ruby(&mut self, _: &str) {}
+}
+
+// root ADR 0609 I14: a text the visitor gives back unchanged keeps its origins;
+// a changed one does not carry the old table.
+#[test]
+fn root_adr_0609_i14_unchanged_text_keeps_its_origins() {
+    let origins = Some(golem_plugin_sdk::Origins(vec![golem_plugin_sdk::Segment { kind: golem_plugin_sdk::SegmentKind::OneToOne, count: 2, span: Span { file: 3, start: 10, end: 12 } }]));
+    let x = Inline::Text { span: SP, text: "ab".into(), origins: origins.clone() };
+    let mut same = Document { file: 3, blocks: vec![para(vec![x.clone()])] };
+    walk(&mut same, false, &mut Same);
+    assert_eq!(same.blocks[0].body, BlockBody::Paragraph { style: None, inlines: vec![x.clone()] });
+    let mut changed = Document { file: 3, blocks: vec![para(vec![x])] };
+    walk(&mut changed, false, &mut Seen::default());
+    assert_eq!(changed.blocks[0].body, BlockBody::Paragraph { style: None, inlines: vec![t("<ab>")] });
 }

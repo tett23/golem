@@ -13,6 +13,7 @@ module Golem.Lsp.Server
     runGolemLspWithHandles,
     rewriteInitializeResponse,
     lspSeverity,
+    toDiagnostic,
     safeRenamePair,
   )
 where
@@ -991,7 +992,12 @@ handlers prepareSupported encVar conn moveWorkspace =
       enc <- encoding
       old <- liftIO (readTVarIO (pjPub proj))
       ours <- answersFor proj (Map.keys (diagnosticsFor ws))
-      let now = Map.mapWithKey (map . toDiagnostic enc . lineIndexOf ws) (Map.filterWithKey (\p _ -> Set.member p ours) (diagnosticsFor ws))
+      let -- a related position in its file (root ADR 0609)
+          locate sp =
+            let p = fromMaybe "manifest.toml" (diagnosticPath ws (S.spanFile sp))
+                li = maybe (lineIndexOf ws p) S.mkLineIndex (F.emetTextOf ws p)
+             in Location (fileUri ws p) (rangeWith enc li (S.spanStart sp) (S.spanEnd sp))
+          now = Map.mapWithKey (\p -> map (toDiagnostic enc (lineIndexOf ws p) locate)) (Map.filterWithKey (\p _ -> Set.member p ours) (diagnosticsFor ws))
           cleared = Map.map (const []) (Map.difference old now)
           new = Map.union now cleared
       forM_ (Map.toList new) $ \(p, ds) ->
@@ -1067,8 +1073,12 @@ lspSeverity = \case
   S.Notice -> DiagnosticSeverity_Information
   S.Info -> DiagnosticSeverity_Hint
 
-toDiagnostic :: F.Encoding -> S.LineIndex -> S.Diagnostic -> Diagnostic
-toDiagnostic enc li d =
+{- | A diagnostic of golem in the LSP, given the encoding, the line index
+of its file and where a span of the related positions is: each related
+position is one of relatedInformation, in order (root ADR 0609).
+-}
+toDiagnostic :: F.Encoding -> S.LineIndex -> (S.SrcSpan -> Location) -> S.Diagnostic -> Diagnostic
+toDiagnostic enc li locate d =
   let sp = S.diagSpan d
       S.DiagnosticCode code = S.diagCode d
    in Diagnostic
@@ -1080,7 +1090,7 @@ toDiagnostic enc li d =
         (Just "golem")
         (S.diagMessage d)
         Nothing
-        Nothing
+        (if null (S.diagRelated d) then Nothing else Just [DiagnosticRelatedInformation (locate rsp) m | (rsp, m) <- S.diagRelated d])
         Nothing
 
 supportsSnippets :: ClientCapabilities -> Bool

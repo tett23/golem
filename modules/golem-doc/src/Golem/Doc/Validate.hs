@@ -34,9 +34,12 @@ import Golem.Unicode.Grapheme (graphemeClusters)
 deferred expressions present in the request; output may only repeat them.
 -}
 validateInlines :: (FileId -> Maybe Int) -> [DeferredExpr] -> [Inline] -> [Text]
-validateInlines fileSize allowed is = concatMap (inlineErrors fileSize allowed) is <> breakErrors False is
+validateInlines fileSize allowed is = map snd (concatMap (inlineErrors fileSize allowed) is) <> breakErrors False is
 
-validateDocument :: (FileId -> Maybe Int) -> [DeferredExpr] -> Document -> [Text]
+{- | The errors of a document, each at the node it is of (root ADR 0609):
+an error of a block at the block, one of an inline at the inline.
+-}
+validateDocument :: (FileId -> Maybe Int) -> [DeferredExpr] -> Document -> [(SrcSpan, Text)]
 validateDocument fileSize allowed (Document _ bs) = blocksAt fileSize allowed True bs
 
 {- | The blocks a block command puts out (docs/adr/0122): not at the top of
@@ -44,7 +47,7 @@ a document, since a block command may stand in a list item, so no forced
 break, page control or blank lines.
 -}
 validateBlocks :: (FileId -> Maybe Int) -> [DeferredExpr] -> [Block] -> [Text]
-validateBlocks fileSize allowed = blocksAt fileSize allowed False
+validateBlocks fileSize allowed = map snd . blocksAt fileSize allowed False
 
 {- | The paths in the number form among the blocks a plugin or Emet gives
 back (root ADR 0525): a number the table of the shapes of the file does
@@ -62,21 +65,23 @@ pathErrors known bs =
 -- | A command result may contain a separator at its outermost level.
 validateCommandBlocks :: (FileId -> Maybe Int) -> [DeferredExpr] -> [Block] -> [Text]
 validateCommandBlocks fileSize allowed = concatMap $ \b -> case blockBody b of
-  Separator _ -> validateDocument fileSize allowed (Document (spanFile (blockSpan b)) [b])
+  Separator _ -> map snd (validateDocument fileSize allowed (Document (spanFile (blockSpan b)) [b]))
   _ -> validateBlocks fileSize allowed [b]
 
-blocksAt :: (FileId -> Maybe Int) -> [DeferredExpr] -> Bool -> [Block] -> [Text]
+blocksAt :: (FileId -> Maybe Int) -> [DeferredExpr] -> Bool -> [Block] -> [(SrcSpan, Text)]
 blocksAt fileSize allowed top0 = concatMap (blockAt top0)
   where
     blockErrors = blockAt False
     -- a forced break stands only at the top of a document, without a label (docs/adr ADR 0017)
     blockAt top (Block sp lbl lang body) =
-      spanErrors fileSize sp <> langTagErrors lang <> case body of
+      at (spanErrors fileSize sp <> langTagErrors lang) <> case body of
         ForcedBreak _ ->
+          at $
           ["改ページは文書の最上位にだけ置けます" | not top]
             <> ["改ページはラベルを持てません" | Just _ <- [lbl]]
         -- a page control likewise, with a valid count (docs/adr ADR 0030)
         PageControl c ->
+          at $
           ["改ページの制御は文書の最上位にだけ置けます" | not top]
             <> ["改ページの制御はラベルを持てません" | Just _ <- [lbl]]
             <> case c of
@@ -85,68 +90,72 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               _ -> []
         -- blank lines likewise, at least one (docs/adr ADR 0046)
         BlankLines n ->
+          at $
           ["行アキは文書の最上位にだけ置けます" | not top]
             <> ["行アキはラベルを持てません" | Just _ <- [lbl]]
             <> ["行アキの行数は 1 以上です" | n < 1]
         Separator name ->
+          at $
           ["区切りは文書の最上位にだけ置けます" | not top]
             <> ["区切りはラベルを持てません" | isJust lbl]
             <> ["区切りは言語を持てません" | isJust lang]
             <> ["区切りの名前は空にできません" | T.null name]
         _ -> bodyErrors body
-    inl is = concatMap (inlineErrors fileSize allowed) is <> breakErrors False is
-    bodyErrors = \case
-      Paragraph st is ->
-        ["段落スタイル body は null で表します" | st == Just "body"]
-          <> styleRefErrors st
-          <> concatMap (inlineErrors fileSize allowed) is
-          <> breakErrors True is
-      Heading l a is ->
-        ["見出しの階層が範囲外です: " <> T.pack (show l) | l < 1 || l > 6]
-          <> maybe [] inl (haTocTitle a)
-          <> inl is
-      BulletList items -> concatMap (concatMap blockErrors . itemBlocks) items
-      OrderedList items -> concatMap (concatMap blockErrors . itemBlocks) items
-      DefList gs -> concatMap (\(DefGroup ts ds) -> concatMap inl ts <> concatMap (concatMap blockErrors) ds) gs
-      TableBlock t -> tableErrors t <> maybe [] inl (tableCaption t) <> concatMap inl (tableHeader t) <> concatMap (concatMap inl) (tableRows t)
-      -- the caption, the callouts and the diff marks (golem-driver ADR 0023)
-      CodeBlock c ->
-        maybe [] inl (codeCaption c)
-          -- the span of each line, as any other span (docs/adr/0218)
-          <> concat [spanErrors fileSize lsp | Just lsp <- map clSpan (codeLines c)]
-          <> ["注釈の印の番号は 1 から 50 までです" | any (any (\n -> n < 1 || n > 50) . clCallouts) (codeLines c)]
-          <> ["差分のコードの行には差分の印が、ほかのコードの行には印がありません" | any (\l -> isJust (clDiff l) /= codeDiff c) (codeLines c)]
-          -- only a code block with a caption has a number to go without (docs/adr/0200; G02134)
-          <> ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません" | codeNoNumber c, isNothing (codeCaption c)]
-      -- a caption holds paragraphs only (docs/adr/0144)
-      FigureBlock f -> captionErrors f <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
-      ChannelOutput _ -> []
-      ForcedBreak _ -> []
-      PageControl _ -> []
-      BlankLines _ -> []
-      Separator _ -> []
-      {- a frame holds paragraphs, or one figure without a caption and the
-      arguments that place it (root ADR 0438, root ADR 0527), and is named as
-      a style is -}
-      FrameBlock name bs ->
-        ["フレームの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
-          <> ["フレームの中身は段落の列か、図版一つです" | not (all isParagraph bs || length [() | Block _ _ _ (FigureBlock _) <- bs] == 1 && length bs == 1)]
-          <> ["フレームの中の図版はキャプションと配置の引数を持てません" | Block _ _ _ (FigureBlock f) <- bs, placed f]
-          <> concatMap blockErrors bs
-      -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
-      PathBlock (PathNumber n) -> ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
-      PathBlock (PathDeclared _) -> []
-      PathBlock (PathPainted _ _) -> []
-      -- a master page is named as a style is (root ADR 0530)
-      HideBlock w h -> hideSizeErrors h <> foldMap hideSizeErrors w
-      HidePage page x y w h -> ["黒塗りのページ位置が範囲外です" | page < 1 || x < 0 || y < 0 || w <= 0 || h <= 0]
-      -- the lines of a picture drawn with characters, and its least scale (root ADR 0602)
-      TextArtBlock (TextArt ls f _ q) ->
-        ["文字で描いた絵の行に改行があります" | any (T.any (`elem` ['\n', '\r'])) ls]
-          <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
-          <> rationalErrors q
-          <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
-      MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
+      where
+        at = map (sp,)
+        inl is = concatMap (inlineErrors fileSize allowed) is <> at (breakErrors False is)
+        bodyErrors = \case
+          Paragraph st is ->
+            at (["段落スタイル body は null で表します" | st == Just "body"] <> styleRefErrors st)
+              <> concatMap (inlineErrors fileSize allowed) is
+              <> at (breakErrors True is)
+          Heading l a is ->
+            at ["見出しの階層が範囲外です: " <> T.pack (show l) | l < 1 || l > 6]
+              <> maybe [] inl (haTocTitle a)
+              <> inl is
+          BulletList items -> concatMap (concatMap blockErrors . itemBlocks) items
+          OrderedList items -> concatMap (concatMap blockErrors . itemBlocks) items
+          DefList gs -> concatMap (\(DefGroup ts ds) -> concatMap inl ts <> concatMap (concatMap blockErrors) ds) gs
+          TableBlock t -> at (tableErrors t) <> maybe [] inl (tableCaption t) <> concatMap inl (tableHeader t) <> concatMap (concatMap inl) (tableRows t)
+          -- the caption, the callouts and the diff marks (golem-driver ADR 0023)
+          CodeBlock c ->
+            maybe [] inl (codeCaption c)
+              -- the span of each line, as any other span (docs/adr/0218)
+              <> concat [map (lsp,) (spanErrors fileSize lsp) | Just lsp <- map clSpan (codeLines c)]
+              <> at ["注釈の印の番号は 1 から 50 までです" | any (any (\n -> n < 1 || n > 50) . clCallouts) (codeLines c)]
+              <> at ["差分のコードの行には差分の印が、ほかのコードの行には印がありません" | any (\l -> isJust (clDiff l) /= codeDiff c) (codeLines c)]
+              -- only a code block with a caption has a number to go without (docs/adr/0200; G02134)
+              <> at ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません" | codeNoNumber c, isNothing (codeCaption c)]
+          -- a caption holds paragraphs only (docs/adr/0144)
+          FigureBlock f -> at (captionErrors f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
+          ChannelOutput _ -> []
+          ForcedBreak _ -> []
+          PageControl _ -> []
+          BlankLines _ -> []
+          Separator _ -> []
+          {- a frame holds paragraphs, or one figure without a caption and the
+          arguments that place it (root ADR 0438, root ADR 0527), and is named as
+          a style is -}
+          FrameBlock name bs ->
+            at ["フレームの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
+              <> at ["フレームの中身は段落の列か、図版一つです" | not (all isParagraph bs || length [() | Block _ _ _ (FigureBlock _) <- bs] == 1 && length bs == 1)]
+              <> at ["フレームの中の図版はキャプションと配置の引数を持てません" | Block _ _ _ (FigureBlock f) <- bs, placed f]
+              <> concatMap blockErrors bs
+          -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
+          PathBlock (PathNumber n) -> at ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
+          PathBlock (PathDeclared _) -> []
+          PathBlock (PathPainted _ _) -> []
+          -- a master page is named as a style is (root ADR 0530)
+          HideBlock w h -> at (hideSizeErrors h <> foldMap hideSizeErrors w)
+          HidePage page x y w h -> at ["黒塗りのページ位置が範囲外です" | page < 1 || x < 0 || y < 0 || w <= 0 || h <= 0]
+          -- the lines of a picture drawn with characters, and its least scale (root ADR 0602)
+          TextArtBlock (TextArt ls f _ q) ->
+            at $
+            ["文字で描いた絵の行に改行があります" | any (T.any (`elem` ['\n', '\r'])) ls]
+              <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
+              <> rationalErrors q
+              <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
+          MasterBlock name -> at ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
@@ -244,90 +253,94 @@ spanErrors fileSize (SrcSpan f s e) = case fileSize f of
   Nothing -> ["存在しないファイルの位置です"]
   Just n -> ["ソース位置がファイルの範囲外です" | s < 0 || e < s || e > n]
 
-inlineErrors :: (FileId -> Maybe Int) -> [DeferredExpr] -> InlineF r -> [Text]
+inlineErrors :: (FileId -> Maybe Int) -> [DeferredExpr] -> InlineF r -> [(SrcSpan, Text)]
 inlineErrors fileSize allowed i =
-  spanErrors fileSize (inlineSpan i) <> case i of
-    Tcy _ (TcyNumber q) -> rationalErrors q
-    Number _ q st -> rationalErrors q <> ["明示した縦中横は TcyNumber で表します" | st == Just StyleTcy]
-    Ruby _ _ a -> rubyErrors a <> concatMap (inlineErrors fileSize allowed) (raBase a)
+  own (spanErrors fileSize (inlineSpan i)) <> case i of
+    Tcy _ (TcyNumber q) -> own (rationalErrors q)
+    Number _ q st -> own (rationalErrors q <> ["明示した縦中横は TcyNumber で表します" | st == Just StyleTcy])
+    Ruby _ _ a -> own (rubyErrors a) <> concatMap (inlineErrors fileSize allowed) (raBase a)
     Kenten _ _ xs -> sub xs
     Color _ _ xs -> sub xs
     CharStyle _ _ xs -> sub xs
     VariationGlyph _ base selector fallback ->
+      own $
       fallbackErrors fallback
         <> ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
     DirectCid _ (numberSpan, number) (roleSpan, role) (collectionSpan, collection) fallback ->
-      concatMap (spanErrors fileSize) [numberSpan, roleSpan, collectionSpan]
-        <> ["CID は 1 から 65535 の範囲です" | number < 1 || number > 65535]
-        <> ["CID のフォントの役割名が空です" | T.null (T.strip role)]
-        <> ["CID の文字集合が不正です" | not (validCollection collection)]
-        <> ["CID の本文は書記素クラスタ一つです" | length (graphemeClusters fallback) /= 1 || T.all isSpace fallback]
+      concat [map (x,) (spanErrors fileSize x) | x <- [numberSpan, roleSpan, collectionSpan]]
+        <> own ["CID は 1 から 65535 の範囲です" | number < 1 || number > 65535]
+        <> own ["CID のフォントの役割名が空です" | T.null (T.strip role)]
+        <> own ["CID の文字集合が不正です" | not (validCollection collection)]
+        <> own ["CID の本文は書記素クラスタ一つです" | length (graphemeClusters fallback) /= 1 || T.all isSpace fallback]
     OpenTypeFeatures _ features fallback xs ->
       sub xs
-        <> fallbackErrors fallback
-        <> concat [spanErrors fileSize at <> ["OpenType の機能が不正です" | isNothing (parseFeature feature)] | (at, feature) <- features]
-        <> ["OpenType の機能と本文が必要です" | null features || null xs]
+        <> own (fallbackErrors fallback)
+        <> concat [map (at,) (spanErrors fileSize at <> ["OpenType の機能が不正です" | isNothing (parseFeature feature)]) | (at, feature) <- features]
+        <> own ["OpenType の機能と本文が必要です" | null features || null xs]
     FontAxes _ instanceName axes xs ->
       sub xs
-        <> concat [spanErrors fileSize at <> ["インスタンス名が空です" | T.null (T.strip name)] | (at, name) <- maybe [] pure instanceName]
-        <> concat [spanErrors fileSize at <> rationalErrors val <> ["軸のタグが不正です" | not (isFeatureTag tag)] | (at, tag, val) <- axes]
-        <> ["インスタンス名または軸の指定と本文が必要です" | null xs || isNothing instanceName && null axes]
-        <> ["軸のタグが重複しています" | let tags = [t | (_, t, _) <- axes], length tags /= length (nub tags)]
+        <> concat [map (at,) (spanErrors fileSize at <> ["インスタンス名が空です" | T.null (T.strip name)]) | (at, name) <- maybe [] pure instanceName]
+        <> concat [map (at,) (spanErrors fileSize at <> rationalErrors val <> ["軸のタグが不正です" | not (isFeatureTag tag)]) | (at, tag, val) <- axes]
+        <> own ["インスタンス名または軸の指定と本文が必要です" | null xs || isNothing instanceName && null axes]
+        <> own ["軸のタグが重複しています" | let tags = [t | (_, t, _) <- axes], length tags /= length (nub tags)]
     Outlined _ xs -> sub xs
     -- one unit of text with no line break, and a role named when one is given (root ADR 0602)
     InlineUnit _ a t ->
+      own $
       ["一塊のインラインの本文が空です" | T.null t]
         <> ["一塊のインラインの本文に改行があります" | T.any (`elem` ['\n', '\r']) t]
         <> ["一塊のインラインのフォントの役割の名前が空です" | Just f <- [unitFont a], T.null (T.strip f)]
     FontFallback _ roles xs ->
       sub xs
-        <> concat [spanErrors fileSize at <> ["代替先の出力または役割の指定が不正です" | t `notElem` ["pdf", "html", "epub"] || T.null role] | (t, at, role) <- roles]
-        <> ["代替先と本文が必要です" | null roles || null xs]
-    Deferred _ e -> ["プラグインが新しい遅延式を作っています" | e `notElem` allowed]
+        <> concat [map (at,) (spanErrors fileSize at <> ["代替先の出力または役割の指定が不正です" | t `notElem` ["pdf", "html", "epub"] || T.null role]) | (t, at, role) <- roles]
+        <> own ["代替先と本文が必要です" | null roles || null xs]
+    Deferred _ e -> own ["プラグインが新しい遅延式を作っています" | e `notElem` allowed]
     Note _ _ _ bs -> noteErrors ["脚注の本文は一つ以上の段落です" | null bs] bs
     Sidenote _ _ _ bs -> noteErrors ["傍注の本文は段落をちょうど一つ持ちます" | length bs /= 1] bs
     -- an endnote, as a footnote (root ADR 0412)
     Endnote _ _ _ bs -> noteErrors ["章末の注の本文は一つ以上の段落です" | null bs] bs
-    Cite _ is -> citeErrors is <> sub (citeInlines is)
+    Cite _ is -> own (citeErrors is) <> sub (citeInlines is)
     IndexMark _ (IndexEntry ts rs k) ->
+      own $
       ["索引の項目の段の数が不正です" | null ts || length ts > 2 || length ts /= length rs]
         -- a target of one level or two, none empty (docs/adr/0265)
         <> case k of
           IndexSee _ target -> ["索引の参照先の段の数が不正です" | null target || length target > 2 || any T.null target]
           _ -> []
     -- negative amounts are not written (docs/adr ADR 0019)
-    Aki _ a -> ["アキの量が負です" | negativeAki a]
-    HideInline _ w -> hideSizeErrors w
-    Kern _ q -> rationalErrors q
+    Aki _ a -> own ["アキの量が負です" | negativeAki a]
+    HideInline _ w -> own (hideSizeErrors w)
+    Kern _ q -> own (rationalErrors q)
     -- a width greater than 0 (root ADR 0491)
-    Distribute _ w xs -> ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
+    Distribute _ w xs -> own ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
     -- the body sends nothing to another channel (golem-doc ADR 0007)
     ChannelItem _ c ->
       sub (ciBody c)
-        <> breakErrors False (ciBody c)
-        <> ["チャネルの項目の本文に置けない要素があります" | any sends (ciBody c)]
+        <> own (breakErrors False (ciBody c))
+        <> own ["チャネルの項目の本文に置けない要素があります" | any sends (ciBody c)]
     -- a URL that passes the checks, and no element inside that is a link itself (docs/adr ADR 0182)
-    Link _ u xs -> linkOwnErrors u xs <> sub xs
+    Link _ u xs -> own (linkOwnErrors u xs) <> sub xs
     -- a tag of the form of BCP 47 (docs/adr ADR 0187)
-    Lang _ l xs -> langTagErrors (Just l) <> sub xs
+    Lang _ l xs -> own (langTagErrors (Just l)) <> sub xs
     -- only the assembly resolves a reference, after the plugins (docs/adr/0215, 0229)
-    Resolved {} -> ["解決した参照は文書の組み立てだけが作ります"]
+    Resolved {} -> own ["解決した参照は文書の組み立てだけが作ります"]
     _ -> []
   where
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
     validCollection collection = case T.splitOn "-" collection of
       [registry, ordering] -> not (T.null registry || T.null ordering || T.any isSpace collection)
       _ -> False
-    sub :: [InlineF q] -> [Text]
+    own = map (inlineSpan i,)
+    sub :: [InlineF q] -> [(SrcSpan, Text)]
     sub = concatMap (inlineErrors fileSize allowed)
     fallbackErrors fallback = ["代替文字は空でない文字列でなければなりません" | maybe False (T.null . T.strip) fallback]
     {- the body of a footnote: one paragraph or more, of a sidenote: one
     paragraph; paragraphs without a paragraph style, their inlines checked
     as those of a note were (docs/adr/0263) -}
     noteErrors counted bs =
-      counted
-        <> ["注の本文には段落スタイルのない段落だけを置けます" | not (all plain bs)]
-        <> concat [spanErrors fileSize bsp <> langTagErrors blang | Block bsp _ blang _ <- bs]
+      own counted
+        <> own ["注の本文には段落スタイルのない段落だけを置けます" | not (all plain bs)]
+        <> concat [map (bsp,) (spanErrors fileSize bsp <> langTagErrors blang) | Block bsp _ blang _ <- bs]
         <> concatMap sub (noteParagraphs bs)
     plain = \case
       Block _ _ _ (Paragraph Nothing _) -> True

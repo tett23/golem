@@ -298,7 +298,7 @@ checkedBlocks :: BundledAction -> SrcSpan -> IR.Carried -> Result -> Either Diag
 checkedBlocks action at carried = checkedIR at IR.decodeBlocks errors carried
   where
     errors blocks =
-      validateDocument (const (Just maxBound)) (IR.carriedDeferred carried) (Document (spanFile at) blocks)
+      map snd (validateDocument (const (Just maxBound)) (IR.carriedDeferred carried) (Document (spanFile at) blocks))
         <> ["命令の署名で許されないブロックです" | not (all permitted blocks)]
     permitted b = case (action, blockBody b) of
       (BuildTable, TableBlock _) -> True
@@ -538,7 +538,7 @@ paths from the root (docs/adr/0161), which the driver reads when the
 project is loaded.
 -}
 fileHandlers :: Map Text Text -> Handlers
-fileHandlers files = Handlers (`Map.lookup` files)
+fileHandlers files = noHandlers {handleFile = (`Map.lookup` files)}
 
 {- | Calls a function of a module of the program with the handlers of the
 requirements. @at@ is the span of the call in .gm, where the limits of

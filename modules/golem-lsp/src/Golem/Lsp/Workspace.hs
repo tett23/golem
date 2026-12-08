@@ -21,6 +21,7 @@ module Golem.Lsp.Workspace
     lineIndexOf,
     settingsText,
     diagnosticsFor,
+    diagnosticPath,
     publishable,
     Summary,
   )
@@ -366,6 +367,15 @@ sourceOf ws path = case wsEvaluated ws >>= \e -> fmap (e,) (findSource e path) o
 -}
 publishable :: Set.Set DiagnosticCode -> Set.Set DiagnosticCode -> [Diagnostic] -> [Diagnostic]
 publishable notices infos = silenceInfo infos . silenceNotices (Just notices)
+
+{- | The path of the file of a FileId the diagnostics point at, as
+'diagnosticsFor' files them: a source, a file of @table or @listing, a
+.emet, style.toml; Nothing for one it does not know.
+-}
+diagnosticPath :: Workspace -> FileId -> Maybe FilePath
+diagnosticPath ws fid = case wsEvaluated ws of
+  Nothing -> siPath <$> Map.lookup fid (wsProjectSources ws)
+  Just e -> lookupPath fid (projectFiles (evProject e)) <|> (siPath <$> Map.lookup fid (evAssetSources e)) <|> (if fid == evStyleFile e then Just "style.toml" else Nothing)
 
 -- | Diagnostics of every known file, with lint in the dev profile.
 diagnosticsFor :: Workspace -> Map FilePath [Diagnostic]

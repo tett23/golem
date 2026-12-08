@@ -6,6 +6,8 @@ module Golem.Syntax.Diagnostic
     Fact (..),
     Profile (..),
     diagnostic,
+    settleDiagnostic,
+    madeHereMessage,
     isCodeShape,
     codeShapeWording,
     notice,
@@ -97,7 +99,22 @@ codeShapeWording :: Text
 codeShapeWording = "G か E の後に 5 桁の数字"
 
 diagnostic :: Text -> Severity -> SrcSpan -> Text -> Diagnostic
-diagnostic code sev sp msg = Diagnostic (DiagnosticCode code) sev sp msg [] [] []
+diagnostic code sev sp msg = settleDiagnostic (Diagnostic (DiagnosticCode code) sev sp msg [] [] [])
+
+{- | A diagnostic about a node a filter made (root ADR 0609): at a range the
+node borrowed, with the construction position as one related position
+('madeHereMessage'); at the construction position for a node without any
+range. Other diagnostics are as they are, and so is one settled before.
+-}
+settleDiagnostic :: Diagnostic -> Diagnostic
+settleDiagnostic d = case spanMade (diagSpan d) of
+  Unmade -> d
+  Borrowed c -> d {diagSpan = plainSpan (diagSpan d), diagRelated = diagRelated d <> [(plainSpan c, madeHereMessage)]}
+  Placeless c -> d {diagSpan = plainSpan c}
+
+-- | The message of the related position of a node a filter made (root ADR 0609).
+madeHereMessage :: Text
+madeHereMessage = "フィルタがこのノードを作った"
 
 -- | A diagnostic of severity 'Notice'; its code must be in 'noticeCodes'.
 notice :: Text -> SrcSpan -> Text -> Diagnostic
@@ -227,7 +244,7 @@ finishDiagnostics prof silenced silencedInfo verbose =
     . (if verbose then id else dropInfo)
     . silenceInfo silencedInfo
     . silenceNotices silenced
-    . map (adjustForProfile prof)
+    . map (adjustForProfile prof . settleDiagnostic)
 
 {- | Deterministic order: errors and warnings first, notices after them
 (golem-syntax ADR 0002), infos last (docs/adr 0104); within each, the code,

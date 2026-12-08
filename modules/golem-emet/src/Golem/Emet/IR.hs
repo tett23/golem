@@ -27,6 +27,8 @@ module Golem.Emet.IR
     validationCarried,
     decodeInlines,
     decodeBlocks,
+    decodeFilterBlocks,
+    hiddenSpan,
     decodeDrawing,
   )
 where
@@ -104,12 +106,45 @@ runEnc = runEncWith emptyCarried
 runEncWith :: Carried -> Enc a -> (a, Carried)
 runEncWith = flip runState
 
--- | A node with the index of what it carries after its fields.
+-- | A node with the index of what it carries after its fields, as @$in@, which no program can write.
 node :: Text -> [Result] -> Hidden -> Enc Result
 node c fs h = do
   i <- gets (Seq.length . cHidden)
   modify' (\s -> s {cHidden = cHidden s Seq.|> h})
-  pure (RCon c (fs <> [nat i]))
+  pure (RCon c (fs <> [RCon "$in" [nat i]]))
+
+-- | The span of a node that came in, by its index (root ADR 0609).
+hiddenSpan :: Carried -> Integer -> Maybe SrcSpan
+hiddenSpan carried i
+  | i < 0 || i > toInteger (maxBound :: Int) = Nothing
+  | otherwise = (\(Hidden sp _ _ _ _) -> sp) <$> Seq.lookup (fromInteger i) (cHidden carried)
+
+{- | What a node carries after its fields (root ADR 0609): the index of
+what came in with it (@$in@), the construction position of a node a
+filter made (@$made@) and the ranges given with @at@ (@$at@), the last
+of which counts.
+-}
+trailing :: Int -> [Result] -> ([Result], Maybe Natural, Maybe SrcSpan, Maybe SrcSpan)
+trailing n fs =
+  let (own, rest) = splitAt n fs
+   in ( own,
+        case [i | RCon "$in" [RPrim (VNat i)] <- rest] of
+          i : _ -> Just i
+          [] -> Nothing,
+        lastOf [sp | RCon "$made" xs <- rest, Just sp <- [rangeOf xs]],
+        lastOf [sp | RCon "$at" xs <- rest, Just sp <- [rangeOf xs]]
+      )
+  where
+    lastOf xs = case reverse xs of
+      x : _ -> Just x
+      [] -> Nothing
+    rangeOf = \case
+      [RPrim (VNat f), RPrim (VNat a), RPrim (VNat b)] | a <= b -> Just (mkSpan (FileId (fromIntegral f)) (fromIntegral a) (fromIntegral b))
+      _ -> Nothing
+
+-- | The index after the fields of a node, Nothing for a node made.
+trailingIndex :: Int -> [Result] -> Maybe Natural
+trailingIndex n fs = let (_, i, _, _) = trailing n fs in i
 
 nat :: (Integral a) => a -> Result
 nat = RPrim . VNat . fromIntegral
@@ -449,15 +484,29 @@ unitVerticalD = \case
 -- | Why a value is no IR; the types of .emet keep it from happening, but for the ranges of integers.
 type Dec = Either Text
 
-data Ctx = Ctx !Carried !SrcSpan
+{- | What a value is read back for: the output of a command, whose new
+nodes take the span of the call, or that of a filter, whose new nodes
+take the top of the file and their construction position, the place of
+the constructor, or the one given for a node without it (root ADR 0609).
+-}
+data Mode = ForCall | ForFilter !SrcSpan
+
+data Ctx = Ctx !Carried !SrcSpan !Mode
 
 {- | The fields of a node of n fields, and what it carries: its own when it
-came in, a new one at the span of new nodes otherwise.
+came in, a new one at the span of new nodes otherwise; a range given with
+@at@ is its range (root ADR 0609).
 -}
 fieldsOf :: Ctx -> Int -> [Result] -> ([Result], Hidden)
-fieldsOf (Ctx carried sp) n fs = case drop n fs of
-  [RPrim (VNat i)] | Just h <- Seq.lookup (fromIntegral i) (cHidden carried) -> (take n fs, h)
-  _ -> (take n fs, Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+fieldsOf (Ctx carried sp mode) n fs =
+  let (own, index, made, given) = trailing n fs
+      fresh = case mode of
+        ForCall -> sp
+        ForFilter c -> sp {spanMade = Placeless (fromMaybe c made)}
+      Hidden hsp lbl lang num extra = case index of
+        Just i | Just h <- Seq.lookup (fromIntegral i) (cHidden carried) -> h
+        _ -> Hidden fresh Nothing Nothing 0 (Nothing, noPlacement, Nothing)
+   in (own, Hidden (fromMaybe hsp given) lbl lang num extra)
 
 bad :: Text -> Dec a
 bad = Left
@@ -525,7 +574,7 @@ shown = \case
 the span of the nodes a function made.
 -}
 decodeInlines :: Carried -> SrcSpan -> Result -> Dec [Inline]
-decodeInlines carried sp = listD (inlineD (Ctx carried sp))
+decodeInlines carried sp = listD (inlineD (Ctx carried sp ForCall))
 
 inlinesD :: Ctx -> Result -> Dec [Inline]
 inlinesD cx = listD (inlineD cx)
@@ -610,10 +659,10 @@ inlineD cx = \case
     where
       arity = bad ("欄の数が合いません: " <> c)
       glyphFallback arityCount = do
-        [RPrim (VNat index)] <- Just (drop arityCount fs)
+        index <- trailingIndex arityCount fs
         Map.lookup index (cGlyphFallbacks carried)
       numberedSpan arityCount i = do
-        [RPrim (VNat index)] <- Just (drop arityCount fs)
+        index <- trailingIndex arityCount fs
         spans <- Map.lookup index (cFontArgumentSpans carried)
         case drop i spans of
           at : _ -> Just at
@@ -631,7 +680,8 @@ inlineD cx = \case
         let (xs, Hidden s lbl _ num _) = fieldsOf cx 1 fs
             decodedBody body
               | cCheckingBundled carried,
-                [RList [], RPrim (VNat index)] <- fs,
+                RList [] : _ <- fs,
+                Just index <- trailingIndex 1 fs,
                 Just kind <- pending,
                 Map.lookup index (cPendingNotes carried) == Just kind =
                   pure [Block s Nothing Nothing (Paragraph Nothing [])]
@@ -641,7 +691,7 @@ inlineD cx = \case
               _ -> arity
   r -> bad ("インラインではない値です: " <> shown r)
   where
-    Ctx carried _ = cx
+    Ctx carried _ _ = cx
     scalarD value =
       strD value >>= \t -> case T.uncons t of
         Just (ch, rest) | T.null rest -> pure ch
@@ -709,7 +759,14 @@ aki = \case
 
 -- | The blocks of a value of @Blocks@, as 'decodeInlines'.
 decodeBlocks :: Carried -> SrcSpan -> Result -> Dec [Block]
-decodeBlocks carried sp = listD (blockD (Ctx carried sp))
+decodeBlocks carried sp = listD (blockD (Ctx carried sp ForCall))
+
+{- | The blocks a filter returns (root ADR 0609): a node it made has the top
+of the file given and its construction position, the place of its
+constructor, or the one given for a node without it.
+-}
+decodeFilterBlocks :: Carried -> SrcSpan -> SrcSpan -> Result -> Dec [Block]
+decodeFilterBlocks carried top made = listD (blockD (Ctx carried top (ForFilter made)))
 
 blockD :: Ctx -> Result -> Dec Block
 blockD cx = \case
@@ -735,7 +792,7 @@ blockD cx = \case
     "DefList" -> one1 (fmap DefList . listD group)
     "TableBlock" -> case fs of
       RCon "$tableMaterial" [RPrim (VNat index)] : _
-        | Ctx carried _ <- cx,
+        | Ctx carried _ _ <- cx,
           cBundled carried,
           index <= fromIntegral (maxBound :: Int),
           Just table <- Seq.lookup (fromIntegral index) (cTables carried) ->
@@ -842,9 +899,9 @@ blockD cx = \case
       r -> bad ("コードの行ではない値です: " <> shown r)
     -- the span a line carries when it came in (docs/adr/0218)
     carriedSpan fs =
-      let Ctx carried _ = cx
-       in case drop 5 fs of
-            [RPrim (VNat i)] | Just (Hidden s _ _ _ _) <- Seq.lookup (fromIntegral i) (cHidden carried) -> Just s
+      let Ctx carried _ _ = cx
+       in case trailingIndex 5 fs of
+            Just i | Just (Hidden s _ _ _ _) <- Seq.lookup (fromIntegral i) (cHidden carried) -> Just s
             _ -> Nothing
     diffMark = \case
       RCon "Added" [] -> pure DiffAdded

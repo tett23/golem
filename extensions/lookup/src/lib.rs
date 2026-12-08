@@ -48,7 +48,7 @@ pub fn invoke(req: Request) -> Response {
                 None => return Response::inlines(vec![]).with(error(c.span, "no-table", "manifest.toml で data の table を渡してください".into())),
             };
             match find(tsv, &key) {
-                Some(v) => Response::inlines(vec![Inline::Text { span: c.span, text: v.into() }]),
+                Some(v) => Response::inlines(vec![Inline::Text { span: c.span, text: v.into(), origins: None }]),
                 None => Response::inlines(vec![]).with(error(c.span, "no-key", format!("table にないキーです: {key}"))),
             }
         }
@@ -79,11 +79,11 @@ mod tests {
         let req = Request::Command(CommandRequest {
             name: "lookup".into(),
             args: vec![],
-            slots: vec![vec![Inline::Text { span, text: "key".into() }]],
+            slots: vec![vec![Inline::Text { span, text: "key".into(), origins: None }]],
             span,
             context: Default::default(),
             data: Data(vec![("table".into(), b"key\tvalue\n".to_vec())]),
         });
-        assert_eq!(invoke(req), Response::inlines(vec![Inline::Text { span, text: "value".into() }]));
+        assert_eq!(invoke(req), Response::inlines(vec![Inline::Text { span, text: "value".into(), origins: None }]));
     }
 }

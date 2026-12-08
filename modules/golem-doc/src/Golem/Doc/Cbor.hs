@@ -38,7 +38,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Void (Void, absurd)
 import GHC.Float (float2Double)
+import Data.Functor.Identity (Identity (..))
 import Golem.Doc.IR
+import Golem.Doc.Made (traverseInlineSpans, withoutOrigins)
 import Golem.Length (Sp (..))
 import Golem.Parser.AST qualified as AST
 import Golem.Syntax.Span
@@ -46,11 +48,15 @@ import Numeric.Natural (Natural)
 
 -- ------------------------------------------------------------------ encoding
 
+{- | The CBOR of a document as an output: without the tables of the
+origins of its texts, which only a request to a plugin carries (root ADR
+0609).
+-}
 encodeDocument :: Document -> ByteString
-encodeDocument = toStrictByteString . encodeTerm . documentTerm
+encodeDocument = toStrictByteString . encodeTerm . documentTerm . withoutOrigins
 
 encodeInlines :: [Inline] -> ByteString
-encodeInlines = toStrictByteString . encodeTerm . inlinesTerm
+encodeInlines = toStrictByteString . encodeTerm . inlinesTerm . map (runIdentity . traverseInlineSpans (\s -> Identity s {spanOrigins = Nothing}))
 
 int :: (Integral a) => a -> Term
 int = TInteger . checked . toInteger
@@ -78,6 +84,10 @@ tagged t xs = TList (int t : xs)
 
 spanT :: SrcSpan -> Term
 spanT (SrcSpan (FileId f) s e) = TList [int f, int s, int e]
+
+-- | A segment of the table of the origins of a text (root ADR 0609): its kind, the number of its characters and its range.
+segmentT :: Segment -> Term
+segmentT (Segment k n sp) = TList [int (fromEnum k), int n, spanT sp]
 
 {- | A rational as the CDDL @rational@: tag 30 of the numerator and the
 denominator in lowest terms (RFC 8949, docs/adr ADR 0101), the
@@ -205,7 +215,8 @@ inlinesTerm = list (inlineT (const TNull))
 
 inlineT :: (r -> Term) -> InlineF r -> Term
 inlineT rt = \case
-  Text s t -> tagged 0 [spanT s, text t]
+  -- the table of the origins of a text, when it has one (root ADR 0609)
+  Text s t -> tagged 0 ([spanT s, text t] <> [list segmentT segs | Just segs <- [spanOrigins s], textSegments s t == segs])
   Ruby s r a -> let _ = rt r in tagged 4 [spanT s, list (inlineT absurd) (raBase a), text (raReading a), opt text (raOtherReading a), rubyOptionsT (raOptions a)]
   Kenten s sh xs -> tagged 5 [spanT s, opt text sh, sub xs]
   Color s c xs -> tagged 6 [spanT s, text c, sub xs]
@@ -443,6 +454,12 @@ termSpan t =
       if s' < 0 || e' < s' then bad "位置の範囲" else Right (SrcSpan (FileId f') s' e')
     _ -> bad "位置"
 
+segment :: Term -> D Segment
+segment t =
+  asList t >>= \case
+    [k, n, sp] -> Segment <$> asEnum k <*> asIntI n <*> termSpan sp
+    _ -> bad "出どころの表の区間"
+
 termDocumentE :: Term -> D Document
 termDocumentE t =
   asList t >>= \case
@@ -635,6 +652,12 @@ termInline rd t =
       let sub x = asList x >>= traverse (termInline rd)
       case (i, fs) of
         (0, [x]) -> Text s <$> asText x
+        -- a table of the origins that fits the text (root ADR 0609)
+        (0, [x, o]) -> do
+          t' <- asText x
+          segs <- asList o >>= traverse segment
+          let s' = withOrigins segs s
+          if textSegments s' t' == segs then Right (Text s' t') else bad "地の文の出どころの表"
         (4, [base, reading, other, options]) -> Ruby s <$> rd TNull <*> termRuby base reading other options
         (5, [sh, x]) -> Kenten s <$> asOpt asText sh <*> sub x
         (6, [c, x]) -> Color s <$> asText c <*> sub x

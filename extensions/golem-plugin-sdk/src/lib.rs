@@ -14,7 +14,7 @@
 //!
 //! fn invoke(req: Request) -> Response {
 //!     match req {
-//!         Request::Command(c) => Response::inlines(vec![Inline::Text { span: c.span, text: "hello".into() }]),
+//!         Request::Command(c) => Response::inlines(vec![Inline::Text { span: c.span, text: "hello".into(), origins: None }]),
 //!         Request::Filter(f) => Response::document(f.document),
 //!     }
 //! }
@@ -35,7 +35,7 @@ pub mod ir;
 pub mod protocol;
 
 pub use cbor::Value;
-pub use ir::{note_body, note_paragraphs_mut, Block, BlockBody, CitationForm, CiteItem, DefGroup, Document, IndexKind, Inline, ListItem, Locator, LocatorValue, NumberStyle, Rational, RefKind, RubyAnnotation, SeeKind, Sp, Span, TcyContent, ABI_VERSION};
+pub use ir::{note_body, note_paragraphs_mut, Block, BlockBody, CitationForm, CiteItem, DefGroup, Document, IndexKind, Inline, ListItem, Locator, LocatorValue, NumberStyle, Origins, Rational, RefKind, RubyAnnotation, SeeKind, Segment, SegmentKind, Sp, Span, SpanOfError, TcyContent, ABI_VERSION};
 pub use protocol::{
     Arg, ArgValue, BlockCommandRequest, ChannelDecl, Image, ImageFormat, ChannelOrder, CommandRequest, Context, Data, DataDiagnostic, Description, Diagnostic, FilterRequest, Output, Request, Response,
     Severity,

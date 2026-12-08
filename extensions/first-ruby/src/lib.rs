@@ -42,7 +42,7 @@ impl Visitor for First<'_> {
             match p {
                 Piece::Word(w, Entry::Ruby(segs)) if !self.seen.contains(&w) => {
                     if !plain.is_empty() {
-                        out.push(Inline::Text { span, text: std::mem::take(&mut plain) });
+                        out.push(Inline::Text { span, text: std::mem::take(&mut plain), origins: None });
                     }
                     out.extend(ruby(span, segs));
                     self.seen.insert(w);
@@ -51,7 +51,7 @@ impl Visitor for First<'_> {
             }
         }
         if !plain.is_empty() {
-            out.push(Inline::Text { span, text: plain });
+            out.push(Inline::Text { span, text: plain, origins: None });
         }
         out
     }
