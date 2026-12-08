@@ -1,7 +1,6 @@
 -- | The drawing of the PDF: the pages as drawn and the PDF written (golem-driver ADR 0002).
 module Golem.Typeset.Draw
-  ( renderPdfOutputs,
-    renderPdfOutputsWithDiagnostics,
+  ( renderPdfOutputsWithDiagnostics,
     PreparedPdf (..),
     preparePdfOutputs,
     PdfFontUse (..),
@@ -120,10 +119,7 @@ data PdfFontUse = PdfFontUse
   }
   deriving stock (Eq, Ord, Show)
 
-renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
-renderPdfOutputs printed screen = renderPdfOutputsWithDiagnostics printed screen []
-
--- | Also takes the errors the caller found while reading output settings.
+-- | The PDFs, with the errors the caller found while reading output settings.
 renderPdfOutputsWithDiagnostics :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
 renderPdfOutputsWithDiagnostics printed screen diagnostics version provider input =
   fmap (fmap (inMemory . fst)) (preparePdfOutputs printed screen diagnostics version provider input)
@@ -248,7 +244,7 @@ masterFlowText provider input = case checkedGeometry inp of
             | T.null t -> []
             | otherwise -> T.splitOn "\n" t
 
-{- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
+{- | 'renderPdfOutputsWithDiagnostics' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
 renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))

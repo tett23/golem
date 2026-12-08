@@ -41,7 +41,6 @@ module Golem.Driver
     Evaluated (..),
     evReassemble,
     evReevaluate,
-    evRecheckPdfSource,
     localStylesOf,
     manuscriptPaths,
     docStyles,

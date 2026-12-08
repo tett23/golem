@@ -6,7 +6,6 @@ module Golem.Evaluate
   ( Evaluated (..),
     evReassemble,
     evReevaluate,
-    evRecheckPdfSource,
     evRecheckPdfSourceFor,
     evaluateProject,
     evaluateProjectWith,
@@ -153,12 +152,6 @@ evReassemble e = evAssembleWith e (evProject e)
 -- | Evaluate one edited file with the current project and its imports.
 evReevaluate :: Evaluated -> FileId -> SourceFile -> EvalResult
 evReevaluate e = evEvaluateWith e (evProject e) (evResults e)
-
--- | Recheck the source without repeating the walk of other files.
-evRecheckPdfSource :: Evaluated -> SourceFile -> [Diagnostic]
-evRecheckPdfSource e source =
-  let A.File fid _ = sfAst source
-   in evRecheckPdfSourceFor e fid source
 
 -- | Select the file's checker without retaining the evaluated workspace.
 evRecheckPdfSourceFor :: Evaluated -> FileId -> SourceFile -> [Diagnostic]

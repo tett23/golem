@@ -60,7 +60,7 @@ main = do
 
 -- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 contentStream :: Map.Map FontRef Int -> Map.Map ImageRef Int -> [Mark] -> ByteString
-contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markBuilder fontNames imageNames Map.empty Map.empty)
+contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markWithCarrier fontNames imageNames Map.empty Map.empty Map.empty)
 
 page :: [Mark] -> Page
 page m = Page a4 a4 a4 [Tagged (LeafId [0]) m] []
@@ -431,14 +431,14 @@ alone, and the swatches in the sRGB of golem-html's cmykToRgb.
 screenTests :: ByteString -> [TestTree]
 screenTests tinyJpeg =
   [ testCase "root ADR 0431 I1: the PDF for the screen is version 1.7, the PDF for print 1.6" $ do
-      assertBool "1.7" ("%PDF-1.7" `BS.isPrefixOf` writePdf (screen [ruleIn (Swatch 0 0 0 100)]))
-      assertBool "1.6" ("%PDF-1.6" `BS.isPrefixOf` writePdf (printed [ruleIn (Swatch 0 0 0 100)])),
+      assertBool "1.7" ("%PDF-1.7" `BS.isPrefixOf` writePdfWithImageDigests Map.empty (screen [ruleIn (Swatch 0 0 0 100)]))
+      assertBool "1.6" ("%PDF-1.6" `BS.isPrefixOf` writePdfWithImageDigests Map.empty (printed [ruleIn (Swatch 0 0 0 100)])),
     testCase "root ADR 0431 I2: the pages of the PDF for the screen have a MediaBox and neither a TrimBox nor a BleedBox" $ do
-      let pdf = writePdf (screen [ruleIn (Swatch 0 0 0 100)])
+      let pdf = writePdfWithImageDigests Map.empty (screen [ruleIn (Swatch 0 0 0 100)])
       assertBool "MediaBox" ("/MediaBox [0 0 595 842]" `BS.isInfixOf` pdf)
       assertBool "no TrimBox" (not ("/TrimBox" `BS.isInfixOf` pdf))
       assertBool "no BleedBox" (not ("/BleedBox" `BS.isInfixOf` pdf))
-      assertBool "the PDF for print keeps them" (all (`BS.isInfixOf` writePdf (printed [ruleIn (Swatch 0 0 0 100)])) ["/TrimBox", "/BleedBox"]),
+      assertBool "the PDF for print keeps them" (all (`BS.isInfixOf` writePdfWithImageDigests Map.empty (printed [ruleIn (Swatch 0 0 0 100)])) ["/TrimBox", "/BleedBox"]),
     testCase "root ADR 0431 I4: a swatch of the PDF for the screen is the sRGB of cmykToRgb, in the digits of the numbers of the PDF" $
       forM_ [(0, 0, 0, 0), (100, 100, 100, 100), (0, 100, 100, 0), (15, 30, 45, 60), (1, 2, 3, 99)] $ \cmyk@(c, m, y, k) -> do
         let content = contentOf (screen [ruleIn (Swatch c m y k)])
@@ -450,7 +450,7 @@ screenTests tinyJpeg =
       cmykToRgb (0, 0, 0, 0) @?= (255, 255, 255)
       cmykToRgb (100, 100, 100, 100) @?= (0, 0, 0),
     testCase "root ADR 0431 I4: GolemSRGB of the pages is the ICCBased space of the document's sRGB profile" $ do
-      let pdf = writePdf (screen [ruleIn (Swatch 0 100 0 0)])
+      let pdf = writePdfWithImageDigests Map.empty (screen [ruleIn (Swatch 0 100 0 0)])
       assertBool "the colour space" ("/ColorSpace << /GolemSRGB [/ICCBased " `BS.isInfixOf` pdf)
       assertBool "the profile" ("/N 3" `BS.isInfixOf` pdf)
   ]
@@ -551,7 +551,7 @@ marksTests tinyJpeg =
         testCase "a page with ActualText passes the PDF/X-4 checks, its font a resource" $ do
           let doc = (documentWith tinyJpeg [page [ActualText "ffi" [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]]) {docPdfX = Just (PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing)}
           filter ((== "6.5.1") . x4Clause) (verify (documentObjects doc)) @?= []
-          assertBool "the font is a resource" ("/Font <<" `BS.isInfixOf` writePdf doc),
+          assertBool "the font is a resource" ("/Font <<" `BS.isInfixOf` writePdfWithImageDigests Map.empty doc),
         testCase "a translated mark moves the origin inside q and Q" $
           contentStream Map.empty Map.empty [Translated 65536 131072 [Rule (Rect 0 0 65536 65536)]] @?= "q 1 0 0 1 1 2 cm\n0 0 1 1 re f\nQ\n",
         testCase "a turned mark turns its frame into the rectangle inside q and Q (golem-driver ADR 0034)" $ do
@@ -560,11 +560,11 @@ marksTests tinyJpeg =
           contentStream Map.empty Map.empty [Turned TurnedRight r inner] @?= "q 0 -1 1 0 1 42.5 cm\n0 0 1 1 re f\nQ\n"
           contentStream Map.empty Map.empty [Turned TurnedLeft r inner] @?= "q 0 1 -1 0 31 2 cm\n0 0 1 1 re f\nQ\n",
         testCase "images and fonts inside turned marks are page resources" $ do
-          let pdf = writePdf (documentWith tinyJpeg [page [Turned TurnedRight (Rect 0 0 65536 65536) [Image (ImageRef 1) (Rect 0 0 65536 65536), GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]])
+          let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [Turned TurnedRight (Rect 0 0 65536 65536) [Image (ImageRef 1) (Rect 0 0 65536 65536), GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]])
           assertBool "XObject" ("/XObject << /Im1 " `BS.isInfixOf` pdf)
           assertBool "Font" ("/Font << /F1 " `BS.isInfixOf` pdf),
         testCase "images and fonts inside translated marks are page resources" $ do
-          let pdf = writePdf (documentWith tinyJpeg [page [Translated 65536 65536 [Saved [Image (ImageRef 1) (Rect 0 0 65536 65536)], GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]])
+          let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [Translated 65536 65536 [Saved [Image (ImageRef 1) (Rect 0 0 65536 65536)], GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]])
           assertBool "XObject" ("/XObject << /Im1 " `BS.isInfixOf` pdf)
           assertBool "Font" ("/Font << /F1 " `BS.isInfixOf` pdf)
           assertBool "jpeg" (jpeg tinyJpeg `BS.isInfixOf` pdf),
@@ -579,35 +579,35 @@ marksTests tinyJpeg =
         testCase "a framed page without marks has no registration rules (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
           forM_ [0, b] $ \bl ->
-            map snd (pdfRegistration (writePdf (documentWith tinyJpeg [framePageWith Nothing bl (w, h) content []]))) @?= [[]],
+            map snd (pdfRegistration (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framePageWith Nothing bl (w, h) content []]))) @?= [[]],
         testCase "registration rules: q, the Separation All fill, the rectangles, Q" $
           contentStream Map.empty Map.empty [RegistrationRules [Rect 0 0 65536 65536]] @?= "q\n/Reg cs 1 scn\n0 0 1 1 re f\nQ\n",
         testCase "a page with registration rules has the Reg colour space resource" $ do
-          let pdf = writePdf (documentWith tinyJpeg [page [RegistrationRules [Rect 0 0 65536 65536]]])
+          let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [RegistrationRules [Rect 0 0 65536 65536]]])
           assertBool (show pdf) (registrationResource `BS.isInfixOf` pdf)
           assertBool "xref" (xrefConsistent pdf),
         testCase "a PDF without registration rules has no ColorSpace and no Separation" $ do
-          let pdf = writePdf (sample tinyJpeg)
+          let pdf = writePdfWithImageDigests Map.empty (sample tinyJpeg)
           assertBool "ColorSpace" (not ("/ColorSpace <<" `BS.isInfixOf` pdf))
           assertBool "Separation" (not ("/Separation" `BS.isInfixOf` pdf)),
         testCase "registration rules inside Translated and Saved still add the resource" $ do
-          let pdf = writePdf (documentWith tinyJpeg [page [Translated 65536 65536 [Saved [RegistrationRules [Rect 0 0 65536 65536]]]]])
+          let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [Translated 65536 65536 [Saved [RegistrationRules [Rect 0 0 65536 65536]]]]])
           assertBool (show pdf) (registrationResource `BS.isInfixOf` pdf),
         testCase "framed pages keep the registration colour out of the BleedBox in the PDF written (ADR 0007, root ADR 0495 I3)" $
           forM_ [(st, bl) | st <- [Japanese, Western], bl <- [0, b]] $ \(st, bl) -> do
-            let pdf = writePdf (documentWith tinyJpeg [framePageWith (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []])
+            let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framePageWith (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []])
             -- every line of the marks is read from the PDF, so the check is not empty
             map (length . snd) (pdfRegistration pdf) @?= [length (markRules st bl (w, h))]
             checkRegistration pdf @?= [],
         testCase "registration rules on the trimmed page are reported by page number in the PDF written (ADR 0007, root ADR 0495 I3)" $ do
           let framed = framePageWith Nothing b (w, h) [] []
               inside = framed {pageContent = [Artifact Layout [Translated b b [RegistrationRules [Rect 0 0 65536 65536]]]]}
-          checkRegistration (writePdf (documentWith tinyJpeg [framed, inside])) @?= [2],
+          checkRegistration (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framed, inside])) @?= [2],
         testCase "registration rules inside Translated are read at their moved positions from the PDF written (ADR 0007, root ADR 0495 I3)" $ do
           -- in whole points, which the PDF writes exactly
           let pt = (* 65536)
               content = [Artifact Layout [Rule (Rect 0 0 (pt 1) (pt 1)), Translated (pt 10) (pt 20) [Saved [RegistrationRules [Rect (pt 1) (pt 2) (pt 3) (pt 4)]], Translated (pt 100) (pt 200) [RegistrationRules [Rect 0 0 (pt 5) (pt 5)]]]]]
-          map snd (pdfRegistration (writePdf (documentWith tinyJpeg [Page a4 a4 a4 content []])))
+          map snd (pdfRegistration (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [Page a4 a4 a4 content []])))
             @?= [[PtRect 11 22 14 26, PtRect 110 220 115 225]],
         needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
           testCase "qpdf --check accepts a page with Japanese marks (ADR 0007, root ADR 0495 I3)" $ do
@@ -615,7 +615,7 @@ marksTests tinyJpeg =
             withSystemTempDirectory "golem-pdf" $ \dir -> do
               let path = dir </> "marks.pdf"
                   framed = framePageWith (Just Japanese) b (w, h) [Tagged (LeafId [0]) [GlyphRun (FontRef 7) (10 * 65536) [(1, 72 * 65536, 700 * 65536)]]] []
-              BS.writeFile path (writePdf (documentWith tinyJpeg [framed]) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)})
+              BS.writeFile path (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framed]) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)})
               (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
               assertEqual (out <> err) ExitSuccess code
       ]
@@ -626,9 +626,9 @@ number of pages, and the pages keep their order.
 -}
 parallelTests :: ByteString -> [TestTree]
 parallelTests tinyJpeg =
-  [ testCase ("I1 I2 " <> show n <> " pages: writePdf gives the bytes of writePdfWith id") $
+  [ testCase ("I1 I2 " <> show n <> " pages: writePdfWithImageDigests gives the bytes of writePdfWith id") $
       let doc = documentWith tinyJpeg (take n (cycle kinds))
-       in writePdf doc == writePdfWith id doc @? "the PDF of the sparks differs from the sequential one"
+       in writePdfWithImageDigests Map.empty doc == writePdfWith id doc @? "the PDF of the sparks differs from the sequential one"
   | n <- [1, 2, 8, 64]
   ]
     <> [ testCase "I2 the content stream of page k is the k-th page of docPages" $
@@ -656,7 +656,7 @@ parallelTests tinyJpeg =
 linkTests :: ByteString -> [TestTree]
 linkTests tinyJpeg =
   [ testCase "a link annotation: its dictionary, referred to from the /Annots of its page" $ do
-      let pdf = writePdf (documentWith tinyJpeg [annotated "https://example.com/"])
+      let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [annotated "https://example.com/"])
       assertBool (show pdf) ("<< /A << /S /URI /URI (https://example.com/) >> /Border [0 0 0] /F 4 /Rect [72 700 172 710] /Subtype /Link /Type /Annot >>" `BS.isInfixOf` pdf)
       -- the catalog, the page tree, the page, its content, the font (5): the annotation after them, before the information
       assertBool (show pdf) ("/Annots [10 0 R]" `BS.isInfixOf` pdf)
@@ -664,12 +664,12 @@ linkTests tinyJpeg =
       assertBool "no /AP" (not ("/AP" `BS.isInfixOf` pdf))
       assertBool "xref" (xrefConsistent pdf),
     testCase "a page without annotations has no /Annots, and the PDF is the same as before" $ do
-      let pdf = writePdf (documentWith tinyJpeg [page [Rule (Rect 0 0 65536 65536)]])
+      let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [Rule (Rect 0 0 65536 65536)]])
       assertBool "no Annots" (not ("/Annots" `BS.isInfixOf` pdf))
-      writePdf (documentWith tinyJpeg [(page []) {pageAnnots = []}]) @?= writePdf (documentWith tinyJpeg [page []]),
+      writePdfWithImageDigests Map.empty (documentWith tinyJpeg [(page []) {pageAnnots = []}]) @?= writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page []]),
     testCase "the annotations of each page in order, the pages in order" $ do
       let two = (page []) {pageAnnots = [LinkAnnotation r (UriAction "https://a.example/") Nothing Nothing, LinkAnnotation r (UriAction "https://b.example/") Nothing Nothing]}
-          pdf = writePdf (documentWith tinyJpeg [two, annotated "https://c.example/"])
+          pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [two, annotated "https://c.example/"])
       assertBool (show pdf) ("/Annots [12 0 R 13 0 R]" `BS.isInfixOf` pdf && "/Annots [14 0 R]" `BS.isInfixOf` pdf)
       map (\u -> BS.length (fst (BS.breakSubstring u pdf))) ["(https://a.example/)", "(https://b.example/)", "(https://c.example/)"]
         @?= sort (map (\u -> BS.length (fst (BS.breakSubstring u pdf))) ["(https://a.example/)", "(https://b.example/)", "(https://c.example/)"])
@@ -677,7 +677,7 @@ linkTests tinyJpeg =
     testCase "a URL outside ASCII as the %XX of its UTF-8 bytes, the %XX written kept" $ do
       asciiUri "https://ja.wikipedia.org/wiki/組版" @?= "https://ja.wikipedia.org/wiki/%E7%B5%84%E7%89%88"
       asciiUri "https://example.com/%E7%B5%84版?q=a&r=%41" @?= "https://example.com/%E7%B5%84%E7%89%88?q=a&r=%41"
-      let pdf = writePdf (documentWith tinyJpeg [annotated "https://example.com/%E7%B5%84版"])
+      let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [annotated "https://example.com/%E7%B5%84版"])
       assertBool (show pdf) ("/URI (https://example.com/%E7%B5%84%E7%89%88)" `BS.isInfixOf` pdf),
     testCase "a framed page moves its annotations with its content" $ do
       let b = 3 * 65536
@@ -692,8 +692,8 @@ linkTests tinyJpeg =
           target = DestXyz 0 0
           plain = (documentWith tinyJpeg [frame {pageAnnots = links <> [LinkAnnotation (Rect 0 0 65536 65536) (GoTo target) (Just aid) Nothing]}]) {docOutline = outlineFromLevels [(1, "outline", target)], docStructure = structElem SDocument [KidElem (structElem SLink [KidLeaf leaf, KidAnnot aid])]}
           printDoc = plain {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)}
-          electronic = writePdf plain
-          printed = writePdf printDoc
+          electronic = writePdfWithImageDigests Map.empty plain
+          printed = writePdfWithImageDigests Map.empty printDoc
       forM_ ["/Annots", "/Subtype /Link", "/Type /OBJR", "/S /URI"] $ \marker -> do
         assertBool (show marker) (marker `BS.isInfixOf` electronic)
         assertBool (show marker) (not (marker `BS.isInfixOf` printed))
@@ -710,7 +710,7 @@ linkTests tinyJpeg =
         exe <- qpdf
         withSystemTempDirectory "golem-pdf" $ \dir -> do
           let path = dir </> "links.pdf"
-          BS.writeFile path (writePdf (documentWith tinyJpeg [annotated "https://ja.wikipedia.org/wiki/組版", annotated "https://example.com/?a=(1)"]))
+          BS.writeFile path (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [annotated "https://ja.wikipedia.org/wiki/組版", annotated "https://example.com/?a=(1)"]))
           (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
           assertEqual (out <> err) ExitSuccess code
   ]
@@ -722,7 +722,7 @@ linkTests tinyJpeg =
 insideTests :: ByteString -> [TestTree]
 insideTests tinyJpeg =
   [ testCase "I1 a link to a place of the document has /Dest [p 0 R /XYZ null t null] and no /A; a link to a URL is as before" $ do
-      let pdf = writePdf (documentWith tinyJpeg [gone (DestXyz 1 (Sp 45907968)), annotatedUri])
+      let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [gone (DestXyz 1 (Sp 45907968)), annotatedUri])
       -- page 1 (from 0) is object 3 + 2
       assertBool (show pdf) ("<< /Border [0 0 0] /Dest [5 0 R /XYZ null 700.5 null] /F 4 /Rect [72 700 172 710] /Subtype /Link /Type /Annot >>" `BS.isInfixOf` pdf)
       assertBool (show pdf) ("<< /A << /S /URI /URI (https://example.com/) >> /Border [0 0 0] /F 4 /Rect [72 700 172 710] /Subtype /Link /Type /Annot >>" `BS.isInfixOf` pdf)
@@ -733,7 +733,7 @@ insideTests tinyJpeg =
       let aid = AnnotId [0, 1]
           link = LinkAnnotation r (GoTo (DestXyz 0 (Sp 0))) (Just aid) (Just "第2章")
           doc = (documentWith tinyJpeg [(page []) {pageAnnots = [link]}]) {docStructure = structElem SDocument [KidElem (structElem SReference [KidElem (structElem SLink [KidAnnot aid])])]}
-          pdf = writePdf doc
+          pdf = writePdfWithImageDigests Map.empty doc
       assertBool (show pdf) ("<< /Border [0 0 0] /Contents <feff" `BS.isInfixOf` pdf)
       assertBool (show pdf) ("/Dest [3 0 R /XYZ null 0 null] /F 4 /Rect [72 700 172 710] /StructParent 1 /Subtype /Link /Type /Annot >>" `BS.isInfixOf` pdf),
     testCase "I6 the parent of an item is the nearest item before it of a smaller level" $ do
@@ -763,25 +763,25 @@ insideTests tinyJpeg =
       keys 10 @?= [("Parent", ORef 8), ("Prev", ORef 9), ("Dest", OArr [ORef 5, OName "XYZ", ONull, OReal "0", ONull])]
       keys 11 @?= [("Parent", ORef 7), ("Prev", ORef 8), ("Dest", OArr [ORef 5, OName "XYZ", ONull, OReal "0", ONull])]
       [t | ODict kvs <- [obj 9], ("Title", t) <- kvs] @?= [pdfTextString "二"]
-      let pdf = writePdf (documentWith tinyJpeg [page [], page []]) {docOutline = items}
+      let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [], page []]) {docOutline = items}
       assertBool (show pdf) ("/Outlines 7 0 R /PageMode /UseOutlines" `BS.isInfixOf` pdf)
       assertBool "xref" (xrefConsistent pdf),
     testCase "I7 the root counts the top items; an item without children has no /Count" $ do
       let items = outlineFromLevels [(1, "a", DestXyz 0 0), (1, "b", DestXyz 0 0), (1, "c", DestXyz 0 0)]
-          pdf = writePdf (documentWith tinyJpeg [page []]) {docOutline = items}
+          pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page []]) {docOutline = items}
       assertBool (show pdf) ("<< /Count 3 /First 6 0 R /Last 8 0 R /Type /Outlines >>" `BS.isInfixOf` pdf)
       countOf "/Count" pdf @?= 2,
     -- the bytes of a PDF of this writer before docs/adr/0267, of every kind of page and a link to a URL
     goldenVsString "I8 a PDF without an outline and links inside the document is the same as before" "test/golden/without-outline.pdf" $
-      pure (BL.fromStrict (writePdf (documentWith tinyJpeg [page [], annotatedUri, page [Image (ImageRef 1) (Rect 0 0 (100 * 65536) (50 * 65536))]]))),
+      pure (BL.fromStrict (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [], annotatedUri, page [Image (ImageRef 1) (Rect 0 0 (100 * 65536) (50 * 65536))]]))),
     testCase "I8 without an outline the catalog has no /Outlines and no /PageMode" $ do
-      let pdf = writePdf (documentWith tinyJpeg [gone (DestXyz 0 0)])
+      let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [gone (DestXyz 0 0)])
       assertBool "no Outlines" (not ("/Outlines" `BS.isInfixOf` pdf))
       assertBool "no PageMode" (not ("/PageMode" `BS.isInfixOf` pdf)),
     testCase "I10 the same document twice is the same bytes; the objects are the annotations, /Outlines, its items, the structure tree" $ do
       let doc = (documentWith tinyJpeg [gone (DestXyz 1 (Sp 65536)), annotatedUri]) {docOutline = outlineFromLevels [(1, "一", DestXyz 0 0), (2, "二", DestXyz 1 0)]}
-          pdf = writePdf doc
-      writePdf doc @?= pdf
+          pdf = writePdfWithImageDigests Map.empty doc
+      writePdfWithImageDigests Map.empty doc @?= pdf
       let at needle = BS.length (fst (BS.breakSubstring needle pdf))
       -- the two annotations, the outline and its two items, the structure tree root
       [at ("\n" <> BC.pack (show n) <> " 0 obj\n" <> what) | (n, what) <- [(12 :: Int, "<< /Border"), (13, "<< /A <<"), (14, "<< /Count 1"), (15, "<< /Count -1"), (16, "<< /Dest"), (17, "<< /K [")]]
@@ -793,7 +793,7 @@ insideTests tinyJpeg =
         exe <- qpdf
         withSystemTempDirectory "golem-pdf" $ \dir -> do
           let path = dir </> "outline.pdf"
-          BS.writeFile path (writePdf (documentWith tinyJpeg [gone (DestXyz 1 (Sp 65536)), annotatedUri]) {docOutline = outlineFromLevels [(1, "一", DestXyz 0 0), (2, "二", DestXyz 1 0), (1, "three", DestXyz 1 0)]})
+          BS.writeFile path (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [gone (DestXyz 1 (Sp 65536)), annotatedUri]) {docOutline = outlineFromLevels [(1, "一", DestXyz 0 0), (2, "二", DestXyz 1 0), (1, "three", DestXyz 1 0)]})
           (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
           assertEqual (out <> err) ExitSuccess code
   ]
@@ -806,10 +806,10 @@ insideTests tinyJpeg =
 producerTests :: ByteString -> [TestTree]
 producerTests tinyJpeg =
   [ testCase "the information dictionary has the Producer without an output intent" $ do
-      let info = infoDict (writePdf (sample tinyJpeg))
+      let info = infoDict (writePdfWithImageDigests Map.empty (sample tinyJpeg))
       assertBool (show info) ("/Producer (Golem 0.0.0-test)" `BS.isInfixOf` info),
     testCase "with an output intent, the information dictionary and XMP both have the Producer" $ do
-      let pdf = writePdf (sample tinyJpeg) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)}
+      let pdf = writePdfWithImageDigests Map.empty (sample tinyJpeg) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)}
       assertBool "Info" ("/Producer (Golem 0.0.0-test)" `BS.isInfixOf` infoDict pdf)
       assertBool "XMP" ("<pdf:Producer>Golem 0.0.0-test</pdf:Producer>" `BS.isInfixOf` pdf),
     testCase "a PDF text string is literal for printable ASCII, otherwise UTF-16BE with a byte order mark" $ do
@@ -827,7 +827,7 @@ producerTests tinyJpeg =
       let y = xmpPacket (Just (PdfX "" "JC200103" ["著者"] [] Nothing)) Nothing "t" "p" (2026, 10, 11) (documentId "x") (instanceId ["a"])
       assertBool (show y) (not ("dc:contributor" `BS.isInfixOf` y)),
     testCase "the information dictionary and XMP agree" $ do
-      let pdf = writePdf (sample tinyJpeg) {docPdfX = Just (PdfX "fake" "JC200103" ["山田 太郎"] [] Nothing)}
+      let pdf = writePdfWithImageDigests Map.empty (sample tinyJpeg) {docPdfX = Just (PdfX "fake" "JC200103" ["山田 太郎"] [] Nothing)}
           info = infoDict pdf
           infoStr k = fromMaybe "" (between ("/" <> k <> " (") ")" info)
           xmp k = maybe "" TE.decodeUtf8 (between ("<" <> k <> ">") ("</" <> k <> ">") pdf)
@@ -904,11 +904,11 @@ pageLabelTests tinyJpeg =
           ([PageLabelRange 0 Nothing "一" 1, PageLabelRange 1 Nothing "二" 1, PageLabelRange 2 (Just LabelDecimal) "" 1, PageLabelRange 4 Nothing "c" 1], ["一", "二", "1", "2", "c"])
         ],
     testCase "I6: /St is left out at 1, /S for the prefix alone, /P for an empty prefix" $ do
-      let pdf = writePdf (docOf [PageLabelRange 0 (Just LabelLowerRoman) "" 1, PageLabelRange 2 (Just LabelDecimal) "" 1, PageLabelRange 4 Nothing "a" 1])
+      let pdf = writePdfWithImageDigests Map.empty (docOf [PageLabelRange 0 (Just LabelLowerRoman) "" 1, PageLabelRange 2 (Just LabelDecimal) "" 1, PageLabelRange 4 Nothing "a" 1])
       assertBool "the tree" ("/PageLabels << /Nums [0 << /S /r >> 2 << /S /D >> 4 << /P (a) >>] >>" `BS.isInfixOf` pdf)
       assertBool "xref" (xrefConsistent pdf),
     testCase "I4: no ranges write the PDF as before" $
-      writePdf (docOf []) @?= writePdf (documentWith tinyJpeg (replicate 5 (page [])))
+      writePdfWithImageDigests Map.empty (docOf []) @?= writePdfWithImageDigests Map.empty (documentWith tinyJpeg (replicate 5 (page [])))
   ]
   where
     docOf rs = (documentWith tinyJpeg (replicate 5 (page []))) {docPageLabels = rs}
@@ -957,10 +957,10 @@ conformanceTests tinyJpeg =
       assertBool "pdfuaid" ("<pdfuaid:part>1</pdfuaid:part>" `BS.isInfixOf` xmp)
       assertBool "no PDF/X" (not ("GTS_PDFXVersion" `BS.isInfixOf` xmp))
       assertBool "no extension schema" (not ("pdfaExtension" `BS.isInfixOf` xmp))
-      assertBool "xref" (xrefConsistent (writePdf (sample tinyJpeg) {docPdfUa = Just PdfUa1})),
+      assertBool "xref" (xrefConsistent (writePdfWithImageDigests Map.empty (sample tinyJpeg) {docPdfUa = Just PdfUa1})),
     testCase "tagged content is /<type> << /MCID n >> BDC ... EMC, from 0 on each page in the order of the stream; artifacts carry their type" $ do
       let glyph = GlyphRun (FontRef 7) 65536 [(1, 0, 0)]
-          (stream, leaves) = pageStream (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") Map.empty [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
+          (stream, leaves) = pageStreamWithCarrier (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") Map.empty Map.empty [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
       leaves @?= [LeafId [1], LeafId [2]]
       stream
         @?= BS.concat
@@ -1002,7 +1002,7 @@ conformanceTests tinyJpeg =
       lookup "ParentTree" (dictAt root) @?= Just (ODict [("Nums", OArr [OInt 0, OArr [ORef pN], OInt 1, OArr [ORef pN, ORef noteN]])])
       lookup "ParentTreeNextKey" (dictAt root) @?= Just (OInt 2)
       lookup "IDTree" (dictAt root) @?= Just (ODict [("Names", OArr [OStr "note-1", ORef noteN])])
-      assertBool "xref" (xrefConsistent (writePdf doc)),
+      assertBool "xref" (xrefConsistent (writePdfWithImageDigests Map.empty doc)),
     testCase "a Link has an OBJR for each annotation of its lines; the annotation has Contents and StructParent; the page /Tabs /S" $ do
       let glyph = GlyphRun (FontRef 7) 65536 [(1, 0, 0)]
           aid = AnnotId [5]
@@ -1026,10 +1026,10 @@ conformanceTests tinyJpeg =
           lookup "K" (dictAt l)
             @?= Just (OArr ([OInt 0, ODict [("Type", OName "MCR"), ("Pg", ORef (pages !! 1)), ("MCID", OInt 0)]] <> [ODict [("Type", OName "OBJR"), ("Obj", ORef a), ("Pg", ORef p)] | (a, p) <- zip annots pages]))
         other -> assertFailure (show other)
-      assertBool "xref" (xrefConsistent (writePdf doc)),
+      assertBool "xref" (xrefConsistent (writePdfWithImageDigests Map.empty doc)),
     testCase "withOrphans is total, root ADR 0495 I3: a leaf drawn but not in the tree becomes a P at the end of the Document of the PDF written (golem checks G07107 first, docs/adr ADR 0216)" $ do
       let doc = (documentWith tinyJpeg [page [GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]) {docStructure = structElem SDocument []}
-      pdfStructureText (writePdf doc) @?= "Document\n  P\n    \"A\"\n",
+      pdfStructureText (writePdfWithImageDigests Map.empty doc) @?= "Document\n  P\n    \"A\"\n",
     testGroup
       "orphanLeaves: the leaves drawn that the tree has not, in the order first drawn (docs/adr ADR 0216)"
       [ testCase "S1: none when every leaf drawn is in the tree" $
@@ -1047,7 +1047,7 @@ conformanceTests tinyJpeg =
       let f = font {fontToUnicode = [(1, "あ"), (2, "い")]}
           tree = (structElem SDocument [KidElem ((structElem SFigure [KidLeaf (LeafId [2])]) {seAlt = Just "絵"}), KidElem (structElem SP [KidLeaf (LeafId [1])])]) {seAttrs = [Attribute "Layout" [("WritingMode", OName "TbRl")]]}
           doc = (documentWith tinyJpeg [Page a4 a4 a4 [Tagged (LeafId [1]) [GlyphRun (FontRef 7) 65536 [(1, 0, 0), (2, 0, 0)]]] []]) {docFonts = Map.fromList [(FontRef 7, f)], docStructure = tree}
-      pdfStructureText (writePdf doc) @?= "Document /Layout /WritingMode /TbRl\n  Figure Alt=\"絵\"\n  P\n    \"あい\"\n",
+      pdfStructureText (writePdfWithImageDigests Map.empty doc) @?= "Document /Layout /WritingMode /TbRl\n  Figure Alt=\"絵\"\n  P\n    \"あい\"\n",
     testCase "without PDF/X-4 and PDF/UA there is no XMP" $
       lookup "Metadata" (catalogOf (documentObjects (sample tinyJpeg))) @?= Nothing
   ]
@@ -1101,14 +1101,14 @@ tests tinyJpeg =
         hex (sha256 "abc") @?= "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         hex (sha256 (BS.replicate 1000 0x61)) @?= "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3",
       testCase "structure: header, xref offsets, trailer ID, sorted keys" $ do
-        let pdf = writePdf (sample tinyJpeg)
+        let pdf = writePdfWithImageDigests Map.empty (sample tinyJpeg)
         BS.take 9 pdf @?= "%PDF-1.6\n"
         assertBool "xref" (xrefConsistent pdf)
         assertBool "ID" ("/ID [<" `BS.isInfixOf` pdf)
         assertBool "dates from metadata" ("/CreationDate (D:20261011000000Z)" `BS.isInfixOf` pdf)
         assertBool "sorted keys" ("<< /Lang (ja) /MarkInfo << /Marked true >> /Pages 2 0 R /StructTreeRoot " `BS.isInfixOf` pdf),
       testCase "JPEG is embedded without decoding and keeps its ICC profile" $ do
-        let pdf = writePdf (sample tinyJpeg)
+        let pdf = writePdfWithImageDigests Map.empty (sample tinyJpeg)
         assertBool "jpeg bytes" (jpeg tinyJpeg `BS.isInfixOf` pdf)
         assertBool "DCT" ("/DCTDecode" `BS.isInfixOf` pdf)
         assertBool "ICC" ("/ICCBased" `BS.isInfixOf` pdf)
@@ -1127,13 +1127,13 @@ tests tinyJpeg =
         -- every tag lies inside the profile
         assertBool "tags" (and [be32 (132 + 12 * k + 4) + be32 (132 + 12 * k + 8) <= BS.length p | k <- [0 .. 9]])
         img <- either assertFailure pure (readImage png)
-        let pdf = writePdf (documentWith tinyJpeg [page [Image (ImageRef 2) (Rect 0 0 65536 65536)]]) {docImages = Map.fromList [(ImageRef 2, img)]}
+        let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [Image (ImageRef 2) (Rect 0 0 65536 65536)]]) {docImages = Map.fromList [(ImageRef 2, img)]}
         assertBool "ICCBased" ("/ICCBased" `BS.isInfixOf` pdf)
         assertBool "N 3" ("/N 3" `BS.isInfixOf` pdf),
       testCase "an RGB image without a profile gets its own sRGB object; Info stays the Info" $ do
         img <- either assertFailure pure (readImage tinyJpeg)
         imgIcc img @?= Nothing
-        let pdf = writePdf (documentWith tinyJpeg [page [Image (ImageRef 2) (Rect 0 0 65536 65536)]]) {docImages = Map.fromList [(ImageRef 2, img)]}
+        let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [Image (ImageRef 2) (Rect 0 0 65536 65536)]]) {docImages = Map.fromList [(ImageRef 2, img)]}
             objectAt n = snd (BS.breakSubstring (BC.pack ("\n" <> show n <> " 0 obj\n")) pdf)
             refAfter key = case BC.readInt (BS.drop (BS.length key) (snd (BS.breakSubstring key pdf))) of
               Just (n, _) -> n
@@ -1169,7 +1169,7 @@ tests tinyJpeg =
             let cs = contentStream (Map.fromList [(FontRef 7, 1)]) Map.empty [TransformedGlyphRun (FontRef 7) (10 * 65536) 16384 [((5 / 4, 0, 1 / 5, 1), 2, 0, 0)]]
             cs @?= "q BT /F1 10 Tf 2 Tr 0.25 w\n1.25 0 0.2 1 0 0 Tm <0002> Tj\nET Q\n",
           testCase "the font of a transformed run is a page resource (docs/adr ADR 0172)" $ do
-            let pdf = writePdf (documentWith tinyJpeg [page [TransformedGlyphRun (FontRef 7) 65536 0 [((1, 0, 0, 1), 1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, font)]}
+            let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [TransformedGlyphRun (FontRef 7) 65536 0 [((1, 0, 0, 1), 1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, font)]}
             assertBool "F1" ("/F1 " `BS.isInfixOf` pdf),
           testCase "saved marks restore the colour" $ do
             let cs = contentStream (Map.fromList [(FontRef 7, 1)]) Map.empty [Saved [SetColor (Swatch 0 80 100 0), GlyphRun (FontRef 7) (10 * 65536) [(2, 0, 0)]]]
@@ -1182,17 +1182,17 @@ tests tinyJpeg =
                   (documentWith tinyJpeg [page [Saved [GlyphRun (FontRef 7) 65536 [(1, 0, 0)]], StyledGlyphRun (RunStyle 1000 False (1 / 5) 0) (FontRef 8) 65536 [(2, 0, 0)]]])
                     { docFonts = Map.fromList [(FontRef 7, font), (FontRef 8, font)]
                     }
-                pdf = writePdf doc
+                pdf = writePdfWithImageDigests Map.empty doc
             assertBool "F1" ("/F1 " `BS.isInfixOf` pdf)
             assertBool "F2" ("/F2 " `BS.isInfixOf` pdf)
             countOf "/Type /FontDescriptor" pdf @?= 2
         ],
       testProperty "any page content is written with consistent xref" $ property $ do
         marks <- forAll (Gen.list (Range.linear 0 20) mark)
-        assert (xrefConsistent (writePdf (documentWith tinyJpeg [page marks]))),
+        assert (xrefConsistent (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page marks]))),
       testCase "PDF/X-4: output intent, XMP version, Trapped, boxes, embedded fonts, nothing forbidden (ADR 0002, root ADR 0495 I3)" $ do
         let px = PdfX "fake-japan-color-profile" "JC200103" ["山田 太郎"] [] Nothing
-            pdf = writePdf (sample tinyJpeg) {docPdfX = Just px}
+            pdf = writePdfWithImageDigests Map.empty (sample tinyJpeg) {docPdfX = Just px}
         BS.take 9 pdf @?= "%PDF-1.6\n"
         assertBool "output intent" ("/S /GTS_PDFX" `BS.isInfixOf` pdf && "/DestOutputProfile" `BS.isInfixOf` pdf)
         assertBool "condition" ("/OutputConditionIdentifier (JC200103)" `BS.isInfixOf` pdf)
@@ -1259,12 +1259,12 @@ tests tinyJpeg =
         "CIDSystemInfo (ADR 0006)"
         [ testCase "the CIDFont carries the ROS of the font" $ do
             let doc = (sample tinyJpeg) {docFonts = Map.fromList [(FontRef 7, font {fontProgram = CffProgram "not really a font", fontCidSystemInfo = ("Adobe", "Japan1", 7)})]}
-                pdf = writePdf doc
+                pdf = writePdfWithImageDigests Map.empty doc
             assertBool "Japan1" ("/CIDSystemInfo << /Ordering (Japan1) /Registry (Adobe) /Supplement 7 >>" `BS.isInfixOf` pdf)
             assertBool "no Identity" (not ("/Ordering (Identity)" `BS.isInfixOf` pdf))
             assertBool "xref" (xrefConsistent pdf),
           testCase "Adobe-Identity-0 is written as before" $
-            assertBool "Identity" ("/CIDSystemInfo << /Ordering (Identity) /Registry (Adobe) /Supplement 0 >>" `BS.isInfixOf` writePdf (sample tinyJpeg))
+            assertBool "Identity" ("/CIDSystemInfo << /Ordering (Identity) /Registry (Adobe) /Supplement 0 >>" `BS.isInfixOf` writePdfWithImageDigests Map.empty (sample tinyJpeg))
         ],
       testGroup "PDF/A-2a and PDF/UA-1 (docs/adr ADR 0183)" (conformanceTests tinyJpeg),
       testGroup "page labels (docs/adr/0260)" (pageLabelTests tinyJpeg),
@@ -1282,7 +1282,7 @@ tests tinyJpeg =
           exe <- qpdf
           withSystemTempDirectory "golem-pdf" $ \dir -> do
             let path = dir </> "sample.pdf"
-            BS.writeFile path (writePdf (sample tinyJpeg))
+            BS.writeFile path (writePdfWithImageDigests Map.empty (sample tinyJpeg))
             (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
             assertEqual (out <> err) ExitSuccess code
     ]
@@ -1309,24 +1309,24 @@ metricTests tinyJpeg =
   [ testCase "golem-pdf ADR 0019 I4, I7: W writes 1000/unitsPerEm of an advance exactly, an integer as an integer" $ do
       let f = font {fontWidths = [(1, 1229 * 1000 / 2048), (2, 600 * 1000 / 1000), (3, 1 * 1000 / 2048)]}
           -- a font is written when a page draws with it
-          pdf = readable (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
+          pdf = readable (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
       assertBool (show (BS.take 80 (snd (BS.breakSubstring "/W [" pdf)))) ("/W [1 [600.09765625] 2 [600] 3 [0.48828125]]" `BS.isInfixOf` pdf),
     testCase "golem-pdf ADR 0019 I4: a width that is not a terminating decimal is rounded to six decimals, half to even, without trailing zeros" $ do
       let f = font {fontWidths = [(1, 1 * 1000 / 1536), (2, 2 * 1000 / 3), (3, 1 / 3), (4, 1 / 240)]}
           -- a font is written when a page draws with it
-          pdf = readable (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
+          pdf = readable (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
       -- 0.6510416…, 666.666…, 0.333…, 0.0041666… (to six decimals 0.004167)
       assertBool (show (BS.take 80 (snd (BS.breakSubstring "/W [" pdf)))) ("/W [1 [0.651042] 2 [666.666667] 3 [0.333333] 4 [0.004167]]" `BS.isInfixOf` pdf),
     testCase "golem-pdf ADR 0019 I6: W2 and DW2 are written as given, exactly" $ do
       let f = font {fontVertical = True, fontVerticalMetrics = [(1, (-1000, 250, 880)), (2, (negate (1229 * 1000 / 2048), 300.5, 1 * 1000 / 1536))], fontDefaultVertical = (868, -1024)}
           -- a font is written when a page draws with it
-          pdf = readable (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
+          pdf = readable (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]) {docFonts = Map.fromList [(FontRef 7, f)]})
       assertBool (show (BS.take 80 (snd (BS.breakSubstring "/DW2" pdf)))) ("/DW2 [868 -1024]" `BS.isInfixOf` pdf)
       assertBool (show (BS.take 80 (snd (BS.breakSubstring "/W2" pdf)))) ("/W2 [1 1 -1000 250 880 2 2 -600.09765625 300.5 0.651042]" `BS.isInfixOf` pdf),
     testCase "golem-pdf ADR 0019 I6: a glyph of a vertical font moves by the difference of its position vector from (500, 880)" $ do
       -- at 10 pt, (250, 900) is 2.5 pt left and 0.2 pt up of (500, 880)
       let f = font {fontVertical = True, fontVerticalMetrics = [(1, (-1000, 250, 900)), (2, (-1000, 500, 880))]}
-          run m = writePdf (documentWith tinyJpeg [page [m]]) {docFonts = Map.fromList [(FontRef 7, f)]}
+          run m = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [m]]) {docFonts = Map.fromList [(FontRef 7, f)]}
           stream m = BS.concat (inflated (run m))
           ten = 10 * 65536
       assertBool "upright" ("1 0 0 1 97.5 700.2 Tm <0001> Tj" `BS.isInfixOf` stream (GlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]))
@@ -1337,7 +1337,7 @@ metricTests tinyJpeg =
       assertBool "turned" ("0 -1 1 0 100.2 702.5 Tm <0001> Tj" `BS.isInfixOf` stream (RotatedGlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]))
       -- a horizontal font does not move
       let h = font {fontVerticalMetrics = [(1, (-1000, 250, 900))]}
-          horizontal = BS.concat (inflated (writePdf (documentWith tinyJpeg [page [GlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]]]) {docFonts = Map.fromList [(FontRef 7, h)]}))
+          horizontal = BS.concat (inflated (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [page [GlyphRun (FontRef 7) ten [(1, 100 * 65536, 700 * 65536)]]]) {docFonts = Map.fromList [(FontRef 7, h)]}))
       assertBool "horizontal" ("1 0 0 1 100 700 Tm <0001> Tj" `BS.isInfixOf` horizontal)
   ]
   where

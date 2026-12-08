@@ -66,7 +66,7 @@ adobe = (0xEE, "Adobe" <> BS.pack [0, 100, 0, 0, 0, 0, 2])
 
 -- | A one-page document with no fonts and the image 1 drawn once.
 withImage :: ImageData -> ByteString
-withImage img = writePdf (document [Image (ImageRef 1) (Rect 0 0 65536 65536)]) {docImages = Map.fromList [(ImageRef 1, img)]}
+withImage img = writePdfWithImageDigests Map.empty (document [Image (ImageRef 1) (Rect 0 0 65536 65536)]) {docImages = Map.fromList [(ImageRef 1, img)]}
 
 document :: [Mark] -> Document
 document marks =
@@ -322,11 +322,11 @@ scaledRunTests =
   testGroup
     "scaled glyph runs in the PDF (golem-layout ADR 0005)"
     [ testCase "the font of a page with only a scaled run is a page resource and embedded" $ do
-        let pdf = writePdf (document [ScaledGlyphRun (FontRef 7) (9 * 65536) 1015 [(1, 0, 0)]]) {docFonts = Map.fromList [(FontRef 7, font)]}
+        let pdf = writePdfWithImageDigests Map.empty (document [ScaledGlyphRun (FontRef 7) (9 * 65536) 1015 [(1, 0, 0)]]) {docFonts = Map.fromList [(FontRef 7, font)]}
         pdf `contains` "/Resources << /Font << /F1 5 0 R >> >>"
         pdf `contains` "/BaseFont /ABCDEF+Dummy",
       testCase "the page content of a scaled run sets Tz in percent" $ do
-        let pdf = writePdf (document [ScaledGlyphRun (FontRef 7) (9 * 65536) 1015 [(1, 65536, 2 * 65536)]]) {docFonts = Map.fromList [(FontRef 7, font)]}
+        let pdf = writePdfWithImageDigests Map.empty (document [ScaledGlyphRun (FontRef 7) (9 * 65536) 1015 [(1, 65536, 2 * 65536)]]) {docFonts = Map.fromList [(FontRef 7, font)]}
         streamOf 4 pdf @?= "/Document << /MCID 0 >> BDC\nq BT /F1 9 Tf 101.5 Tz\n1 0 0 1 1 2 Tm <0001> Tj\nET Q\nEMC\n"
     ]
 

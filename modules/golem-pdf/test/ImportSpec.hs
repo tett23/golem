@@ -222,7 +222,7 @@ xrefTests =
         Left (Malformed _) -> pure ()
         other -> assertFailure (show other),
     testCase "a page written by Golem can be read" $ do
-      let pdf = writePdf golemDoc
+      let pdf = writePdfWithImageDigests Map.empty golemDoc
       assertBool "imported" (isRight (importPage 1 pdf))
   ]
 
@@ -539,7 +539,7 @@ writingTests =
   [ testCase "a form drawn twice is written once" $ do
       p <- importOk 1 rgbPdf
       let r = Rect 0 0 (50 * 65536) (25 * 65536)
-          pdf = writePdf (formDoc [Form (FormRef 1) r, Form (FormRef 1) r] [(FormRef 1, p)])
+          pdf = writePdfWithImageDigests Map.empty (formDoc [Form (FormRef 1) r, Form (FormRef 1) r] [(FormRef 1, p)])
       count "/Subtype /Form" pdf @?= 1
       count "/Subtype /Image" pdf @?= 1
       count "/Fm1 Do" (contentOf pdf) @?= 2,
@@ -558,7 +558,7 @@ writingTests =
       p1 <- importOk 1 pdf
       p2 <- importOk 2 pdf
       let r = Rect 0 0 65536 65536
-          out = writePdf (formDoc [Form (FormRef 1) r, Form (FormRef 2) r] [(FormRef 1, p1), (FormRef 2, p2)])
+          out = writePdfWithImageDigests Map.empty (formDoc [Form (FormRef 1) r, Form (FormRef 2) r] [(FormRef 1, p1), (FormRef 2, p2)])
       count "/Subtype /Form" out @?= 2
       count "/Subtype /Image" out @?= 1,
     testGroup
@@ -567,7 +567,7 @@ writingTests =
       -- so the lower left corner (10, 20) goes to (0, 1), the upper left of the turned figure
       [ testCase ("Rotate " <> show r) $ do
           p <- importOk 1 (classicPdf "" [catalog, (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"), (3, "<< /Type /Page /Parent 2 0 R /MediaBox [10 20 110 70] /Rotate " <> BC.pack (show r) <> " /Resources << >> /Contents 4 0 R >>"), (4, stream "" "0 0 1 1 re f")])
-          let pdf = writePdf (formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)])
+          let pdf = writePdfWithImageDigests Map.empty (formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)])
           assertBool (show pdf) ("/BBox [10 20 110 70]" `BS.isInfixOf` pdf)
           assertBool (show pdf) (("/Matrix [" <> matrix <> "]") `BS.isInfixOf` pdf)
       | (r, matrix) <-
@@ -580,7 +580,7 @@ writingTests =
     testCase "the same document gives the same bytes" $ do
       p <- importOk 1 rgbPdf
       let doc = formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)]
-      writePdf doc @?= writePdf doc
+      writePdfWithImageDigests Map.empty doc @?= writePdfWithImageDigests Map.empty doc
       Right p @?= importPage 1 rgbPdf,
     testCase "golem-pdf ADR 0016 A1: an RGB PDF figure has only the known output intent and ICC violations" $ do
       p <- importOk 1 rgbPdf
@@ -595,7 +595,7 @@ writingTests =
         p <- importOk 1 rgbPdf
         withSystemTempDirectory "golem-pdf" $ \dir -> do
           let path = dir </> "figure.pdf"
-          BS.writeFile path (writePdf (formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)]))
+          BS.writeFile path (writePdfWithImageDigests Map.empty (formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)]))
           (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
           assertEqual (out <> err) ExitSuccess code
   ]

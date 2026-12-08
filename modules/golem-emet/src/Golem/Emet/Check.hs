@@ -45,7 +45,6 @@ module Golem.Emet.Check
     tDrawing,
     tProgram,
     gmName,
-    gmType,
     gmFieldType,
     gmAdtTypes,
     conKey,
@@ -1870,9 +1869,6 @@ tyArrows = \case
   t -> ([], t)
 
 -- | A type .gm passes and a pub fn returns (docs/adr/0162).
-gmType :: Set Text -> Ty -> Maybe ArgType
-gmType adts = gmFieldType adts 0
-
 gmFieldType :: Set Text -> Int -> Ty -> Maybe ArgType
 gmFieldType adts arity = \case
   TC "Nat" [] -> Just ArgNat

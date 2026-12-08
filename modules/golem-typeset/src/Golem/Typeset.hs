@@ -62,7 +62,6 @@ module Golem.Typeset
     bookSections,
     layoutLabels,
     fitFigure,
-    renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
     PreparedPdf (..),
     preparePdfOutputs,
