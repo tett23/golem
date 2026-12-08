@@ -1,6 +1,6 @@
 # ADR 0570: Emet の組み込み命令は意味論 IR を返し、driver の操作を型付きエフェクトで求める
 
-Status: accepted
+Status: superseded [{"part":"実装すること の 操作とハンドラの範囲","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"}]
 
 ## 文脈
 
