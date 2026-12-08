@@ -13,3 +13,27 @@ rules:
         to: パブリックドメインの作品
       - from: ADR 0026「組みにくい公有の作品を fixture に十作加える」
         to: ADR 0026「組みにくい公有の作品を fixture に十作加える」
+  - expected: リソース
+    pattern: /資源(?![^「」\n]*」)/
+    prh: resource は「資源」と書かず、リソースと書く（docs/manual-policy.md）
+    specs:
+      - from: ページの資源を共有する
+        to: ページのリソースを共有する
+      - from: 「資源」と書かず
+        to: 「資源」と書かず
+  - expected: fuel
+    pattern: /燃料(?![^「」\n]*」)/
+    prh: 再帰や手数の上限の fuel は「燃料」と書かず、fuel と書く（docs/manual-policy.md）
+    specs:
+      - from: 燃料が尽きる
+        to: fuelが尽きる
+      - from: 「燃料」と書かず
+        to: 「燃料」と書かず
+  - expected: fixture
+    pattern: /試料(?![^「」\n]*」)/
+    prh: テストの fixture は「試料」と書かず、fixture と書く（開発者のマニュアルの原稿ではフィクスチャと書く。docs/manual-policy.md）
+    specs:
+      - from: 図版の試料を置く
+        to: 図版のfixtureを置く
+      - from: 「試料」と書かず
+        to: 「試料」と書かず

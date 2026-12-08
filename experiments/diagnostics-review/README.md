@@ -23,7 +23,7 @@ TOML 回復の試作だけは専用 CLI の外で、不正な単独の代入を�
 
 次のコマンドを試作差分適用先のルートで実行する。
 `PROBES` にはこの README のディレクトリの絶対パスを設定する。
-Node.js で試料を作って CLI を呼び、期待する位置と結果から外れたら終了 1 となる。
+Node.js で fixture を作って CLI を呼び、期待する位置と結果から外れたら終了 1 となる。
 
 ```sh
 cabal build golem-cli:exe:golem --offline -j2
