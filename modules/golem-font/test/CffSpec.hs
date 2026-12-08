@@ -14,6 +14,7 @@ import Control.Monad (forM_)
 import Data.Bits (shiftR)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.IntSet qualified as IntSet
 import Data.Maybe (fromMaybe)
 import Data.Word (Word8)
 import Golem.Font (GlyphOutline (..), OutlineSegment (..), fontUnitsPerEm, glyphOutline, loadFont)
@@ -381,7 +382,7 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
         lookup 1234 (topDict converted) @?= Just [sansGlyphs],
       testCase "golem-pdf ADR 0019 I1: a CID-keyed table stays as it is" $ do
         let cff = cffOf han
-        cidKeyedCff cff @?= Right cff,
+        cidKeyedCff (IntSet.fromList [0, 503]) cff @?= Right cff,
       testCase "golem-pdf ADR 0019 I2: every CID has the outline of the glyph of its number" $ do
         converted <- convert sans
         before <- loadFont sans >>= either (assertFailure . show) pure
@@ -409,10 +410,31 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
         seacComponents (cffOf (used (num 0 <> num 0 <> num 65 <> num 193 <> [14]) sans)) [29] @?= [2, 1804]
         seacComponents (cffOf (used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans)) [29] @?= [1804]
         seacComponents (cffOf sans) [29] @?= [],
-      testCase "golem-pdf ADR 0019 I8: a seac whose base or accent the font has not is CidKeyedMissingComponent" $ do
+      testCase "golem-pdf ADR 0020 I6: a seac of a glyph used whose base or accent the font has not is CidKeyedMissingComponent" $ do
         -- bchar 0, then achar 0: the code 0 has no character in StandardEncoding
-        cidKeyedCff (cffOf (used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans)) @?= Left [CidKeyedMissingComponent 29]
-        cidKeyedCff (cffOf (used (num 0 <> num 0 <> num 65 <> num 0 <> [14]) sans)) @?= Left [CidKeyedMissingComponent 29],
+        cidKeyedCff (IntSet.fromList [0, 29]) (cffOf (used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans)) @?= Left [CidKeyedMissingComponent 29]
+        cidKeyedCff (IntSet.fromList [0, 29]) (cffOf (used (num 0 <> num 0 <> num 65 <> num 0 <> [14]) sans)) @?= Left [CidKeyedMissingComponent 29],
+      testCase "golem-pdf ADR 0020 I6: two glyphs used whose seacs miss a component are each CidKeyedMissingComponent, in the order of their numbers" $ do
+        -- b (29) without its base, grave (1804) without its accent
+        let font = accent (num 0 <> num 0 <> num 65 <> num 0 <> [14]) (used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans)
+        cidKeyedCff (IntSet.fromList [1804, 0, 29]) (cffOf font) @?= Left [CidKeyedMissingComponent 29, CidKeyedMissingComponent 1804]
+        -- grave not used: b alone
+        cidKeyedCff (IntSet.fromList [0, 29]) (cffOf font) @?= Left [CidKeyedMissingComponent 29],
+      testCase "golem-pdf ADR 0020 I4: a seac of a glyph not used whose base the font has not is a CharString of length 0" $ do
+        let font = used (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans
+        converted <- either (assertFailure . show) pure (cidKeyedCff (IntSet.fromList [0, 2]) (cffOf font))
+        BS.length (charStrings converted !! 29) @?= 0
+        -- the others are written as the other glyphs are
+        length (charStrings converted) @?= sansGlyphs
+        assertBool "glyph 2" (not (BS.null (charStrings converted !! 2))),
+      testCase "golem-pdf ADR 0020 I4: a seac of a glyph not used whose accent is a seac again is a CharString of length 0" $ do
+        -- b as A with grave, grave as A with B: grave converts, b cannot be read
+        let font = accent (num 0 <> num 0 <> num 65 <> num 66 <> [14]) (used (num 0 <> num 0 <> num 65 <> num 193 <> [14]) sans)
+        converted <- either (assertFailure . show) pure (cidKeyedCff (IntSet.fromList [0, 2]) (cffOf font))
+        BS.length (charStrings converted !! 29) @?= 0
+        assertBool "grave" (not (BS.null (charStrings converted !! 1804)))
+        -- used, it cannot be read
+        cidKeyedCff (IntSet.fromList [0, 29]) (cffOf font) @?= Left [CidKeyedUnreadable 29],
       testCase "golem-pdf ADR 0019 I6: the top of the control box of a CFF glyph" $ do
         font <- loadFont sans >>= either (assertFailure . show) pure
         let upem = toRational (fontUnitsPerEm font)
@@ -424,8 +446,10 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
           cffGlyphTop (cffOf sans) g @?= Just expected
     ]
   where
-    convert f = either (assertFailure . show) pure (cidKeyedCff (cffOf f))
+    convert f = either (assertFailure . show) pure (cidKeyedCff (IntSet.fromList [0 .. sansGlyphs - 1]) (cffOf f))
     used program f = patch 51650 56 14 program f
+    -- the CharString of grave (glyph 1804, 15 bytes)
+    accent program f = patch 116734 15 14 program f
     segmentYs = \case
       OutlineMove (_, y) -> [y]
       OutlineLine (_, y) -> [y]

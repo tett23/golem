@@ -22,6 +22,8 @@ import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Function (on)
 import Data.Functor ((<&>))
+import Data.IntSet (IntSet)
+import Data.IntSet qualified as IntSet
 import Data.List (find, groupBy, mapAccumL, nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, maybeToList)
@@ -695,7 +697,7 @@ provide fid colouredFaces body roles ruleFaces variants =
     used whose metrics FreeType cannot read is G08109 (Golem ADR 0390), a
     glyph whose seac is wrong is G08114 to G08117 (root ADR 0420), and
     a font without a CFF table is G08018 (golem-pdf ADR 0011) -}
-    embed ix vertical firstUse used = do
+    embed ix vertical used = do
       let (f, path) = faceAt ix
           upem = toInteger (fontUnitsPerEm f)
           per1000 v = fromInteger (round (toInteger v * 1000 % upem))
@@ -719,10 +721,7 @@ provide fid colouredFaces body roles ruleFaces variants =
             [diagnostic "G08107" Error at ("CFF の内部参照が表の範囲を外れています: " <> T.pack path) | cffCheck checked == CffOutOfTable]
               <> [diagnostic "G08108" Error at ("CFF の参照を確かめきれません: " <> glyphText g) | g <- cffUnverifiable checked]
               <> [diagnostic (seacCode e) Error at (seacMessage e <> glyphText g) | (g, e) <- cffSeac checked]
-              -- the seac of a name-keyed CFF made CID-keyed names a glyph the font has not (golem-pdf ADR 0019)
-              <> [missingComponent g | (g, SeacMissingComponent) <- cffSeac checked]
               <> [diagnostic "G08109" Error at ("フォントのグリフの寸法を読めません: " <> glyphText g) | (g, Nothing) <- read']
-          missingComponent g = diagnostic "G08135" Error (fromMaybe at (firstUse g)) ("CFF の合成のグリフの部品がフォントにありません: " <> glyphText g)
           -- W2 and DW2 from vmtx, VORG and the outlines (golem-pdf ADR 0019); a font without vmtx keeps the values it had
           origins = verticalOrigins (fontBytes f)
           verticalOf g m = case origins of
@@ -742,7 +741,7 @@ provide fid colouredFaces body roles ruleFaces variants =
           subset <- subsetFont f (gids <> components)
           let program = fromMaybe (fontBytes f) subset
           pure $
-            (if fontIsCff f then cffFontProgram fid path (\g -> fromMaybe at (firstUse g)) program else Right (P.TrueTypeProgram program)) <&> \fontProgram ->
+            (if fontIsCff f then cffFontProgram fid path (IntSet.fromList (0 : gids)) program else Right (P.TrueTypeProgram program)) <&> \fontProgram ->
               ( P.Font
                   { P.fontName = name,
                     P.fontProgram = fontProgram,
@@ -783,13 +782,15 @@ the subtype CIDFontType0C (golem-pdf ADR 0011). PDFium takes the codes of a
 CID-keyed CFF wrapped in OpenType as glyph IDs and draws no Japanese, so a
 font whose CFF table cannot be taken out is G08018, at the top of @fid@, and
 is not embedded as OpenType. A name-keyed table is made CID-keyed first
-(golem-pdf ADR 0019): a seac whose component the font has not is G08135 at
-the first character of the glyph, and a seac whose outline cannot be read
-exactly is G08108.
+(golem-pdf ADR 0019): of the glyphs used, given with .notdef, a seac whose
+component the font has not is G08115 at the top of @fid@, as the check
+before the subset gives it, and a seac whose outline cannot be read exactly
+is G08108; a glyph not used whose seac is so is written empty (golem-pdf
+ADR 0020).
 -}
-cffFontProgram :: FileId -> FilePath -> (Int -> SrcSpan) -> BS.ByteString -> Either [Diagnostic] P.FontProgram
-cffFontProgram fid path firstUse program = case sfntTable "CFF " program of
-  Just cff | not (BS.null cff) -> case cidKeyedCff cff of
+cffFontProgram :: FileId -> FilePath -> IntSet -> BS.ByteString -> Either [Diagnostic] P.FontProgram
+cffFontProgram fid path usedGlyphs program = case sfntTable "CFF " program of
+  Just cff | not (BS.null cff) -> case cidKeyedCff usedGlyphs cff of
     Right converted -> Right (P.CffProgram converted)
     Left es -> Left (map problem es)
   _ -> Left [diagnostic "G08018" Error at ("フォントから CFF の表を取り出せません: " <> T.pack path)]
@@ -797,7 +798,7 @@ cffFontProgram fid path firstUse program = case sfntTable "CFF " program of
     at = mkSpan fid 0 0
     glyphText g = T.pack path <> " のグリフ " <> T.pack (show g)
     problem = \case
-      CidKeyedMissingComponent g -> diagnostic "G08135" Error (firstUse g) ("CFF の合成のグリフの部品がフォントにありません: " <> glyphText g)
+      CidKeyedMissingComponent g -> diagnostic (seacCode SeacMissingComponent) Error at (seacMessage SeacMissingComponent <> glyphText g)
       CidKeyedUnreadable g -> diagnostic "G08108" Error at ("CFF の seac を CID キーの CFF に直せません: " <> glyphText g)
       CidKeyedMalformed -> diagnostic "G08108" Error at ("CFF の表を CID キーの CFF に直せません: " <> T.pack path)
 
