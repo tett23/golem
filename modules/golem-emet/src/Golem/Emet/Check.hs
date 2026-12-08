@@ -31,6 +31,7 @@ module Golem.Emet.Check
     reservedModuleNames,
     GolemModule (..),
     golemLibrary,
+    settingNames,
     golemQualifiers,
     coreModuleNames,
     namedTypeNames,
@@ -191,7 +192,8 @@ golemLibrary =
   [ GolemModule "Golem.Inline" "Inline" ["Inlines"],
     GolemModule "Golem.Block" "Block" ["Blocks"],
     GolemModule "Golem.Layout" "Layout" [],
-    GolemModule "Golem.File" "File" []
+    GolemModule "Golem.File" "File" [],
+    GolemModule "Golem.Setting" "Setting" []
   ]
 
 -- | The qualifiers of the modules of the Golem library.
@@ -207,11 +209,10 @@ builtinModuleNames :: [Name]
 builtinModuleNames = coreModuleNames <> golemQualifiers
 
 {- | The names no type or constructor of a user may take (E02104): those of
-the built-in modules, and @Setting@ of the Golem library to come (root
-ADR 0616), whether a file imports them or not.
+the built-in modules, whether a file imports them or not (root ADR 0616).
 -}
 reservedModuleNames :: [Name]
-reservedModuleNames = builtinModuleNames <> ["Setting"]
+reservedModuleNames = builtinModuleNames
 
 -- | The keys of the data types of the semantic IR (docs/adr/0162).
 inlineTypeKey, blockTypeKey :: Text
@@ -446,10 +447,13 @@ zonkM t = gets (\s -> zonk (tsSolve s) t)
 
 -- * Checking a module
 
--- | Infer and check an isolated REPL expression in the same closed, pure row as a pure function.
+{- | Infer and check an isolated REPL expression in a closed row that has
+the settings of the book alone (root ADR 0614): the REPL gives their
+built-in default, and no other requirement.
+-}
 checkExpression :: Maybe ModInfo -> Scope -> FileId -> FilePath -> Text -> Expr -> Either [Diagnostic] CExpr
 checkExpression own scope fid path src expr =
-  let base = Ctx fid path src (importedNames scope) scope "" "" Set.empty pureRow False
+  let base = Ctx fid path src (importedNames scope) scope "" "" Set.empty (Row (Set.fromList (map ReqSetting settingNames)) Nothing) False
       cx = maybe base (withOwn base) own
       inferBody = do
         (_, body) <- infer cx Map.empty expr
@@ -665,9 +669,13 @@ typeOf cx vars = go
 
 -- ** Rows of requirements (docs/adr/0161)
 
--- | The kinds of requirements of v1, and @command@ of the filters (root ADR 0608).
+-- | The kinds of requirements of v1, @command@ of the filters (root ADR 0608) and @setting@ (root ADR 0614).
 requirementKinds :: [Name]
-requirementKinds = ["file", "command"]
+requirementKinds = ["file", "command", "setting"]
+
+-- | The settings of the book @setting@ reads, in code point order (root ADR 0614).
+settingNames :: [Text]
+settingNames = ["vertical-numbers", "writing-mode"]
 
 {- | A written row; the requirements that are not right are left out, as
 'rowDiagnostics' reports them.
@@ -686,13 +694,17 @@ reqOf cx q = (q,) $ case (reqKind q, reqArgs q) of
   ("file", _) -> Left FileArity
   ("command", []) -> Right ReqCommand
   ("command", _) -> Left (HostArity "command")
+  ("setting", [n])
+    | n `elem` settingNames -> Right (ReqSetting n)
+    | otherwise -> Left (UnknownSetting n)
+  ("setting", _) -> Left SettingArity
   (k, args)
     | scBundled (cxScope cx),
       Just effect <- find ((== k) . effectName) [minBound .. maxBound] ->
         if null args then Right (ReqHost effect) else Left (HostArity k)
     | otherwise -> Left (UnknownKind k)
 
-data ReqProblem = UnknownKind !Name | FileArity | HostArity !Name | BadPath !Text !Text
+data ReqProblem = UnknownKind !Name | FileArity | HostArity !Name | BadPath !Text !Text | SettingArity | UnknownSetting !Text
 
 -- | The rows of a type, the one after @::@ first, in the order they are written.
 rowsOf :: Maybe RowE -> TypeE -> [RowE]
@@ -706,9 +718,11 @@ rowsOf lead t = maybe id (:) lead (go t)
       TVar {} -> []
 
 {- | The errors of the requirements of a type: E05100 once for all the
-kinds not in the list, E02101 for @file@ without one path, G03003 for a
-path outside the root, E05102 for a requirement twice in a row, and
-G03004 for two paths of a row that differ only in case.
+kinds not in the list, E02101 for @file@ without one path and @setting@
+without one name, E05111 for each @setting@ of a name that is no setting
+(root ADR 0614), G03003 for a path outside the root, E05102 for a
+requirement twice in a row, and G03004 for two paths of a row that differ
+only in case.
 -}
 rowDiagnostics :: Ctx -> Maybe RowE -> TypeE -> [Diagnostic]
 rowDiagnostics cx lead t =
@@ -722,6 +736,8 @@ rowDiagnostics cx lead t =
         concat
           [ case e of
               FileArity -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) "file には読むファイルのパスを一つだけ書きます"]
+              SettingArity -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) "setting には読む設定の名前を一つだけ書きます"]
+              UnknownSetting n -> [diagnostic "E05111" Error (spanOf cx (reqLoc q)) ("知らない設定の名前です: " <> n <> "（読める設定: " <> T.intercalate "、" settingNames <> "）")]
               HostArity kind -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) (kind <> " に引数はありません")]
               BadPath raw why -> [diagnostic "G03003" Error (spanOf cx (reqLoc q)) (why <> ": " <> raw)]
               UnknownKind _ -> []

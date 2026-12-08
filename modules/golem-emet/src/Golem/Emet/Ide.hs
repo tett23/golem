@@ -104,7 +104,7 @@ and the built-in constructors (root ADR 0616).
 -}
 emetCompletions :: Maybe Program -> FilePath -> Text -> Int -> [(Text, IdeKind)]
 emetCompletions program path text off
-  | inRow = [("file", IdeRequirement)]
+  | inRow = [("file", IdeRequirement), ("setting", IdeRequirement)]
   | qualifier == Just "Golem", T.strip (T.dropEnd (T.length typed) line) == "import" = [(glQualifier g, IdeModule) | g <- golemLibrary]
   | Just q <- qualifier =
       if q `elem` golemQualifiers && q `notElem` seen

@@ -26,6 +26,8 @@ module Golem.Emet.Eval
   ( Result (..),
     Globals,
     Handlers (..),
+    BookSettings (..),
+    defaultBookSettings,
     noHandlers,
     evalCall,
     evalCallCounted,
@@ -175,17 +177,43 @@ when the project was loaded, or Nothing for a path it was not given.
 @node@ gives the span of a node that came in by its index, for
 @Inline.spanOf@ and @Block.spanOf@, and @caller@ the place that called
 the function when it is not the span of the call: the value of @filter@
-of the item of [[filters]] for a filter (root ADR 0609).
+of the item of [[filters]] for a filter (root ADR 0609). @settings@ are
+the settings of the book the requirement @setting@ reads (root ADR 0614).
 -}
 data Handlers = Handlers
   { handleFile :: Text -> Maybe Text,
     handleNode :: Integer -> Maybe SrcSpan,
-    handleCaller :: Maybe SrcSpan
+    handleCaller :: Maybe SrcSpan,
+    handleSettings :: !BookSettings
   }
 
--- | No file: every File.read is E05104; no node came in.
+{- | The settings of the book that @Setting.writingMode@ and
+@Setting.verticalNumbers@ read (root ADR 0614): the values of
+@writing-mode@ and @vertical-numbers@ as the context of a plugin has them
+(docs/adr/0121), @horizontal@ and @kanji-digits@ for instance.
+-}
+data BookSettings = BookSettings
+  { bookWritingMode :: !Text,
+    bookVerticalNumbers :: !Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The built-in default of the settings: horizontal writing and kanji (root ADR 0614).
+defaultBookSettings :: BookSettings
+defaultBookSettings = BookSettings "horizontal" "kanji"
+
+{- | The constructor of @Golem.Setting@ of a value of a setting: its words
+between @-@, each with its head in upper case, joined (@kanji-digits@ is
+@KanjiDigits@, root ADR 0614).
+-}
+settingConstructor :: Text -> Text
+settingConstructor = T.concat . map (\w -> T.toUpper (T.take 1 w) <> T.drop 1 w) . T.splitOn "-"
+
+{- | No file: every File.read is E05104; no node came in; the settings are
+the built-in default, as in the REPL (root ADR 0614).
+-}
 noHandlers :: Handlers
-noHandlers = Handlers (const Nothing) (const Nothing) Nothing
+noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings
 
 {- | Calls a top-level function with arguments. @at@ is the span of the
 call in .gm, where the limits and the cycles of bindings are reported;
@@ -397,6 +425,10 @@ evaluateWith warnings dispatch commandCall limit hs globals files at key entry =
         Just gl@(GFun f) | cfArity f == 0 -> do
           Step c k' n d <- apply steps l (globalValue gl) [] k
           loop c k' (steps + n) (depth + d)
+        -- and so is a primitive of none: Setting.writingMode (root ADR 0614)
+        Just gl@(GPrim _ 0) -> do
+          Step c k' n d <- apply steps l (globalValue gl) [] k
+          loop c k' (steps + n) (depth + d)
         Just gl -> loop (Ret (globalValue gl)) k steps depth
         Nothing -> stop steps (diagnostic "E02100" Error at ("未定義の関数 " <> snd g <> " です"))
       CConV c 0 made -> loop (Ret (VC c (madeMark (made >>= madeAt k)))) k steps depth
@@ -543,6 +575,9 @@ evaluateWith warnings dispatch commandCall limit hs globals files at key entry =
         [VC "$span" [], x] -> Step (Ret x) k 1 0
         [VC "$span" fields, VC c fs] -> Step (Ret (VC c (fs <> [VC "$at" fields]))) k 1 0
         _ -> Step (fault k l (diagnostic "G02007" Error at (name <> " の引数が不正です"))) k 1 0
+      -- a setting of the book the handler has (root ADR 0614): one step
+      FnPrim "Setting.writingMode" _ -> pure (Step (Ret (VC (settingConstructor (bookWritingMode (handleSettings hs))) [])) k 1 0)
+      FnPrim "Setting.verticalNumbers" _ -> pure (Step (Ret (VC (settingConstructor (bookVerticalNumbers (handleSettings hs))) [])) k 1 0)
       -- the text the driver read (docs/adr/0161): one step, as it makes no new string
       FnPrim "File.read" _ -> pure $ case vs of
         [VP (VString p)] -> case handleFile hs p of

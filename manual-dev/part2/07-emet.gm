@@ -135,7 +135,7 @@ LSP の色付けとアウトラインは、誤りのある文字列でも誤り�
 
 組み込みのモジュールは、言語の核と Golem のライブラリに分けて扱う（root ADR 0616）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0616-import-the-golem-library-of-emet-explicitly.md]（docs/adr の ADR 0616「Emet の Golem の API を Golem ライブラリとして明示して取り込む」）]
 言語の核（[code: List]、[code: String]、[code: Symbol]、組み込みの型とコンストラクタ、[code: div]、[code: Varargs]）は、どのファイルからも見える。
-Golem のライブラリ（[code: Golem.Inline]、[code: Golem.Block]、[code: Golem.Layout]、[code: Golem.File]）は、[code: import Golem.Inline] の行を書いたファイルでだけ見える。
+Golem のライブラリ（[code: Golem.Inline]、[code: Golem.Block]、[code: Golem.Layout]、[code: Golem.File]、[code: Golem.Setting]）は、[code: import Golem.Inline] の行を書いたファイルでだけ見える。
 Emet を Golem から独立させ、Golem に固有の API に依ることをファイルの頭から読めるようにするためである。
 モジュールの名前、修飾の語、別名の一覧は [code: Golem.Emet.Check] の [code: golemLibrary] の一か所にあり、補完と名前の変更もそれを使う。
 
@@ -157,7 +157,8 @@ Emet を Golem から独立させ、Golem に固有の API に依ることをフ
 lookupReading :: String -> <file "data/words.tsv"> Maybe String
 ```
 
-利用者の Emet で宣言できる要求は [code: file "パス"] と [code: command] である。
+利用者の Emet で宣言できる要求は [code: file "パス"]、[code: command]、[code: setting "名前"] である。
+[code: setting] は本の書字方向と縦組みの数の表記を読む要求で、値は [code: Golem.Setting] の [code: Setting.writingMode] と [code: Setting.verticalNumbers] で読み、ハンドラは golem-evaluate が [code: style.toml] から作る（root ADR 0614）。
 [code: command] は、フィルタからインラインのコマンドを呼ぶ [code: Inline.call] の要求で、ハンドラはフィルタを当てるときにだけ golem-eval が作って渡す（root ADR 0608）。
 [code: pub inline]、[code: pub block]、[code: pub fn] の関数の型が [code: command] を持てば E05110 である。
 [code: File.read "パス"] の型は [code: <file "パス"> String] で、引数は文字列のリテラルに限る（E05107）。

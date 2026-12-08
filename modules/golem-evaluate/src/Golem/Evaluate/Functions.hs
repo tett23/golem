@@ -51,9 +51,9 @@ reports them.
 requiredFileSet :: Manifest -> Set FilePath
 requiredFileSet m = Set.fromList [rel | p <- fromMaybe [] (manifestRequiredFiles m), Right rel <- [normalizeRelative p]]
 
--- | The handlers of the requirements over the files read.
-requirementHandlers :: RequiredFiles -> Handlers
-requirementHandlers = fileHandlers . rqTexts
+-- | The handlers of the requirements over the settings of the book (root ADR 0614) and the files read.
+requirementHandlers :: BookSettings -> RequiredFiles -> Handlers
+requirementHandlers settings required = (fileHandlers (rqTexts required)) {handleSettings = settings}
 
 {- | Reads the files of [functions.requires] (the files of the project, the
 texts of the editor by their paths, the FileId of manifest.toml, where

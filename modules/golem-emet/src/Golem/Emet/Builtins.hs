@@ -12,7 +12,7 @@ its argument, a string literal: the checker gives it the type
 @<file "path"> String@, and the evaluator calls the handler of the
 driver for it.
 
-@Inline@, @Block@, @Layout@ and @File@ are the Golem library: a file
+@Inline@, @Block@, @Layout@, @File@ and @Setting@ are the Golem library: a file
 sees them only when it imports them (@import Golem.Inline@, root ADR
 0616). The built-in sources see one another without import; the bundled
 commands import what they use.
@@ -41,8 +41,23 @@ builtinSources =
     ("Inline", "<builtin>/Inline.emet", inlineSource),
     ("Block", "<builtin>/Block.emet", blockSource),
     ("Layout", "<builtin>/Layout.emet", layoutSource),
-    ("Symbol", "<builtin>/Symbol.emet", "pub name :: Symbol -> String\n")
+    ("Symbol", "<builtin>/Symbol.emet", "pub name :: Symbol -> String\n"),
+    ("Setting", "<builtin>/Setting.emet", settingSource)
   ]
+
+{- | The settings of the book (root ADR 0614): the writing mode and the
+numbers in vertical text, each read by a primitive of no arguments whose
+requirement is its setting. The evaluator gives the values of the
+handler.
+-}
+settingSource :: Text
+settingSource =
+  T.unlines
+    [ "pub data WritingMode = Horizontal | Vertical",
+      "pub data VerticalNumbers = Kanji | KanjiDigits | Tcy | Auto | AutoDigits",
+      "pub writingMode :: <setting \"writing-mode\"> WritingMode",
+      "pub verticalNumbers :: <setting \"vertical-numbers\"> VerticalNumbers"
+    ]
 
 {- | The constructors of the built-in modules that no module may use: the
 one of @Inline.Deferred@, whose value is the index of a deferred
