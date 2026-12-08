@@ -1,6 +1,6 @@
 # ADR 0622: 絵文字の箱を、アキと禁則で漢字と同じに扱う
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

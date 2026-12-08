@@ -3164,12 +3164,14 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
     firstChar c
       | boxKind c == KindTcy = Just '漢'
       | Just ch <- unitClassChar c = Just ch
+      | isEmojiBox c = Just '漢'
       | otherwise = case T.uncons (baseOf c) of
           Just (ch, _) | not (isRuby c) -> Just ch
           _ -> Nothing
     lastChar c
       | boxKind c == KindTcy = Just '漢'
       | Just ch <- unitClassChar c = Just ch
+      | isEmojiBox c = Just '漢'
       | otherwise = case T.unsnoc (baseOf c) of
           Just (_, ch) | not (isRuby c) -> Just ch
           _ -> Nothing
@@ -3180,6 +3182,14 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
       k | k `elem` [KindUnitWestern, KindUnitUprightWestern] -> Just 'A'
       _ -> Nothing
     isUnit c = isJust (unitClassChar c)
+    {- an emoji box, an emoji cluster that matches a rule of unicode-fonts
+    (root ADR 0549), is an ideograph from outside whatever its characters
+    (root ADR 0622): a keycap or ©️ takes the aki and the kinsoku of an
+    ideograph at its place -}
+    isEmojiBox c =
+      boxKind c `elem` [KindText, KindUpright]
+        && isEmojiCluster (bcText c)
+        && usesUnicodeFont (Just env) (bcLook c) (bcText c)
     firstClass c = lookClass (bcLook c) <$> firstChar c
     lastClass c = lookClass (bcLook c) <$> lastChar c
     {- a character of both scripts in a Latin span (docs/adr ADR 0187): no
