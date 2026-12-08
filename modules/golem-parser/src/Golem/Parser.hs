@@ -197,6 +197,8 @@ labelCode = \case
   Just "table_row" -> ("G01023", "表の行は | で始まり | で終わります")
   Just "hard_break" -> ("G01024", "行末の \\ は段落の中の強制改行です。次の行に段落の続きが要ります。本文の \\ は \\\\ と書きます")
   Just "reserved" -> ("G01100", "予約された記法です。今のバージョンでは使えません")
+  -- the .. of a range, which is fixed otherwise than [! and @! (root ADR 0547)
+  Just "reserved_range" -> ("G01103", "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります")
   Just "range_end" -> ("G02110", "範囲の端には数を書きます")
   Just other -> ("G01029", "構文エラー（" <> other <> "）")
   Nothing -> ("G01022", "解釈できない入力が残っています")

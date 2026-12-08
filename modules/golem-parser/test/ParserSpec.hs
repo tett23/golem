@@ -321,12 +321,14 @@ rangeTests =
     [ testCase "ranges parse" $
         mapM_ parseOk ["[= 1...10]\n", "[= 1.5...2]\n", "[= 1e-3...2]\n", "[= n...n + 4]\n", "[= -1...3]\n", "[= (1...3)]\n", "[= [3, 5...7]]\n", "[= (1...2) == (1...2)]\n", "[= a...b]\n", "[= meta.x...meta.y]\n", "@set r = 1...3\n"],
       -- The recovery of reserved reads the two dots only (docs/adr ADR 0116).
-      testCase ".. is G01100 from the .." $ do
-        map (\(c, s, _) -> (c, s)) (parsed "[= 1..3]\n") @?= [(g "G01100", 4)]
-        map (\(c, s, _) -> (c, s)) (parsed "[= a..b]\n") @?= [(g "G01100", 4)]
-        map (\(c, s, _) -> (c, s)) (parsed "@set r = 1..3\n") @?= [(g "G01100", 10)]
-        map (\(c, s, _) -> (c, s)) (parsed "[= ..5]\n") @?= [(g "G01100", 3)]
-        map (\(c, s, _) -> (c, s)) (parsed "[= 5..]\n") @?= [(g "G01100", 4)],
+      testCase "root ADR 0547 I2: .. is G01103 from the .., and [! in the same file stays G01100" $ do
+        map (\(c, s, _) -> (c, s)) (parsed "[= 1..3]\n") @?= [(g "G01103", 4)]
+        map (\(c, s, _) -> (c, s)) (parsed "[= a..b]\n") @?= [(g "G01103", 4)]
+        map (\(c, s, _) -> (c, s)) (parsed "@set r = 1..3\n") @?= [(g "G01103", 10)]
+        map (\(c, s, _) -> (c, s)) (parsed "[= ..5]\n") @?= [(g "G01103", 3)]
+        map (\(c, s, _) -> (c, s)) (parsed "[= 5..]\n") @?= [(g "G01103", 4)]
+        sort (map (\(c, s, _) -> (c, s)) (parsed "a [!x] b\n\n[= 1..2]\n")) @?= [(g "G01100", 2), (g "G01103", 14)]
+        parseOk "[= 1...2]\n",
       testCase "a range without an end, or with an end that cannot be read, is G02110" $
         mapM_ (\src -> (src, nub (codes src)) @?= (src, [g "G02110"])) ["[= 1....2]\n", "[= 1...2...3]\n", "[= 1...2..3]\n", "[= 5...]\n", "[= ...5]\n"],
       testCase "a comparison is no end, nor a range a side of a comparison" $ do
@@ -359,9 +361,9 @@ narrowReservedTests :: TestTree
 narrowReservedTests =
   testGroup
     "the recovery of the reserved syntax (docs/adr ADR 0116)"
-    [ testCase "the reserved syntax is exactly G01100" $
+    [ testCase "root ADR 0547 I2: the reserved syntax is exactly G01100, and .. of a range G01103" $
         mapM_
-          (\(src, want) -> (src, sort (parsed src)) @?= (src, sort [(g "G01100", s, e) | (s, e) <- want]))
+          (\(src, want) -> (src, sort (parsed src)) @?= (src, sort [(g (reservedCode src), s, e) | (s, e) <- want]))
           [ ("a [!foo bar] b\n", [(2, 12)]),
             ("a [!x\nb] c\n", [(2, 4)]),
             ("# h [!x] t\n", [(4, 8)]),
@@ -402,10 +404,10 @@ narrowReservedTests =
         sort (starts "a [!x] b\nc [ d\n") @?= [(g "G01021", 11), (g "G01100", 2)]
         sort (map fst (starts "# h [!x] t\nnext [ y\n")) @?= [g "G01021", g "G01100"]
         sort (map fst (starts "- a [!x] b\n- c [ d\n")) @?= [g "G01021", g "G01100"]
-        starts "[= 1..3] [= 2..4]\n" @?= [(g "G01100", 4), (g "G01100", 13)]
-        sort (starts "[= 1..3, 4]\n") @?= [(g "G01017", 7), (g "G01100", 4)]
+        starts "[= 1..3] [= 2..4]\n" @?= [(g "G01103", 4), (g "G01103", 13)]
+        sort (starts "[= 1..3, 4]\n") @?= [(g "G01017", 7), (g "G01103", 4)]
         codes "[= 1, 4]\n" @?= [g "G01017"]
-        sort (starts "@set r = 1..3\n@set y = [\n") @?= [(g "G01020", 23), (g "G01100", 10)]
+        sort (starts "@set r = 1..3\n@set y = [\n") @?= [(g "G01020", 23), (g "G01103", 10)]
         filter (\(c, _, _) -> c == g "G01100") (parsed "@!foo bar\nnext [ y\n") @?= [(g "G01100", 0, 9)]
         sort (starts "@!foo bar\nnext [ y\n") @?= [(g "G01021", 15), (g "G01100", 0)]
         sort (starts "@note\n  @!foo\n  next [ y\n") @?= [(g "G01021", 21), (g "G01100", 8)],
@@ -426,6 +428,10 @@ narrowReservedTests =
     ]
   where
     starts = map (\(c, s, _) -> (c, s)) . parsed
+    -- [! and @! are G01100, and .. of a range G01103 (root ADR 0547)
+    reservedCode src
+      | any (`T.isInfixOf` src) ["[!", "@!"] = "G01100"
+      | otherwise = "G01103" :: Text
     shapeOf (Golem.Parser.AST.Located _ b) = case b of
       Golem.Parser.AST.DefList _ -> "deflist" :: Text
       _ -> "other"
@@ -466,7 +472,9 @@ reservedSyntaxTests =
       testCase "[ followed by another character is still G01021" $
         codes "a [A] b\n" @?= [g "G01021"],
       testCase "reserved has its code" $
-        labelCode (Just "reserved") @?= ("G01100", "予約された記法です。今のバージョンでは使えません")
+        labelCode (Just "reserved") @?= ("G01100", "予約された記法です。今のバージョンでは使えません"),
+      testCase "root ADR 0547 I3: reserved_range has its own code" $
+        labelCode (Just "reserved_range") @?= ("G01103", "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります")
     ]
   where
     inlinesOf (Golem.Parser.AST.Located _ b) = case b of

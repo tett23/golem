@@ -132,6 +132,7 @@ inFence n = n >= fenceBit
 %recover bracket SkipParagraph
 %recover hard_break SkipLine
 %recover reserved SkipReserved
+%recover reserved_range SkipReserved
 %recover range_end SkipExpr
 
 # Every label is safe (golem-parser ADR 0007): removing it does not change
@@ -156,6 +157,8 @@ inFence n = n >= fenceBit
 # the characters it only looks at, and no alternative can go on at the
 # same place.
 %safe reserved
+# The same as reserved: the .. of a range has its own code (root ADR 0547).
+%safe reserved_range
 # The same as expr (docs/adr ADR 0113).
 %safe range_end
 %safe arg_order
@@ -490,7 +493,7 @@ RangeExpr <- &'...' (&{ False } '...')^range_end { () }
 # recovery reads the two dots, the end is read as an expression, and the
 # dots after it as well (docs/adr ADR 0116).
 ReservedRange :: ()
-ReservedRange <- !'...' &'..' (&{ False } '..')^reserved
+ReservedRange <- !'...' &'..' (&{ False } '..')^reserved_range
                  (ES AddExpr)? (ES (ReservedRange / RangeOp (ES AddExpr)?))* { () }
 
 RangeOp :: ()
@@ -841,7 +844,8 @@ SkipReserved :: ()
 SkipReserved <- SkippedReserved { () }
 
 # The recovery of the reserved syntax (docs/adr ADR 0116). Every rule that
-# throws reserved looks at [!, @! or .. first, so the two characters at the
+# throws reserved or reserved_range (root ADR 0547) looks at [!, @! or ..
+# first, so the two characters at the
 # throw tell which syntax it is.
 SkippedReserved :: ()
 SkippedReserved <- '[!' ReservedBracketBody ']' { () }

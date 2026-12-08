@@ -1977,7 +1977,7 @@ data ItemError
     ItemBadEnd
   | -- | G02103: the first end read from the start of the item is negative (root ADR 0419)
     ItemNegative Rational
-  | -- | G01100: the reserved ..
+  | -- | G01103: the reserved ..
     ItemReserved
   | -- | G02105: neither a line nor a range
     ItemNeither
@@ -2019,7 +2019,7 @@ lineRanges ctx what sp = \case
     ofText t = case traverse rangeItem (afterCommas (T.splitOn "," t)) of
       Left (ItemBadEnd, i) -> report (rangeEndDiagnostic sp i) >> pure Nothing
       Left (ItemNegative q, _) -> either report (const (pure ())) (naturalOf what sp q) >> pure Nothing
-      Left (ItemReserved, _) -> err "G01100" sp "予約された記法です。今のバージョンでは使えません" >> pure Nothing
+      Left (ItemReserved, _) -> err "G01103" sp "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります" >> pure Nothing
       Left (ItemNeither, i) -> neither i
       Right items -> case [(x, y) | ItemDash x y _ _ <- items] of
         (x, y) : _ -> err "G02251" sp ("- で区切った範囲は使えません。" <> x <> "..." <> y <> " のように両端を残して ... で区切ります") >> pure Nothing
