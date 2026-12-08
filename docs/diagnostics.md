@@ -434,6 +434,7 @@ silence-info = ["G07047"]
 
 `.emet` の一つのファイルで、型、コンストラクタ、関数のシグネチャ、`where` の束縛のシグネチャ、レコードの欄、一つのパターンの中の変数を二度定義した。
 組み込みの型、コンストラクタ、関数、モジュールの名前と重なる定義と、`where` の束縛と同じ名前のパターンの変数も、このコードとする。
+Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`）と、[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) のために空けた `Setting` も、そのファイルが取り込むかどうかによらず、このコードとする。
 位置は二度めの定義である。
 
 - メッセージ: `型 <名前> を二度定義しています`、`型 <名前> は組み込みのモジュールの名前と重なります`、`変数 <名前> を一つのパターンに二度書いています`、`変数 <名前> は where の束縛と同じ名前です` など
@@ -590,7 +591,7 @@ Golem のライブラリのモジュールを取り込んでいません
 
 ### 意味
 
-`.emet` で、Golem のライブラリのモジュールの名前（`Inline.text`、`Block.Paragraph`、`Layout.Drawing`、`File.read`）か型の別名（`Inlines`、`Blocks`）を、そのモジュールを `import` で取り込まずに書いた（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+`.emet` で、Golem のライブラリのモジュールの修飾名（`Inline.text`、`Block.Paragraph`、`Layout.Drawing`、`File.read`）か型の別名（`Inlines`、`Blocks`）を、そのモジュールを `import` で取り込まずに書いた（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 Golem のライブラリは `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File` で、取り込んだファイルでだけ見える。
 値の位置、型の位置、コンストラクタとパターンの位置のどれでも、書いた箇所ごとに一つ出す。
 位置はその修飾名か別名で、パターンや型の適用の引数を含めない。

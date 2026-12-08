@@ -22,7 +22,7 @@ golem-driver が golem-emet に依存し、関数の要求のハンドラを渡�
 - `Golem.Emet.Eval`：評価器。
 - `Golem.Emet.Builtins`、`Golem.Emet.Prim`：組み込みのモジュールの `.emet` の原文と、Haskell で書いたプリミティブ。
 - `Golem.Emet.Fmt`：整形。
-- `Golem.Emet.IR`：意味論 IR と、組み込みのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
+- `Golem.Emet.IR`：意味論 IR と、Golem のライブラリのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
 - `Golem.Emet.Lint`：`.emet` の lint（E07100 から E07102）。
 - `Golem.Emet.Ide`：LSP の補完、ホバー、宣言への移動、参照の検索のための、`.emet` の文字列とプログラムの上の純粋な関数。書きかけの文字列が解析できなければ、カーソルの行の残りを仮の値に替えた文字列、その行を除いた文字列を順に解析し、初めに解析できたものを使う。局所の名前の型のホバー（`emetLocalHover`）も持つ。
 - `Golem.Emet.Highlight`、`Golem.Emet.Outline`、`Golem.Emet.Rename`：LSP の色付け、アウトライン、名前の変更（[docs/adr/0170](../adr/0170-emet-editor-support.md)、下の「エディタ」）。
@@ -60,7 +60,7 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 - レコードは、位置で作る（`Book "題" 2020`）ほか、欄の名前で作れる（`Book { title = "題", year = 2020 }`）。名前で作るときは、すべての欄を一度ずつ書く。欄はパターンで取り出す。
 - 型の別名は `pub type` で公開できる。
 - `where` の束縛と同じ名前のパターンの変数は、E02104 とする。どちらを指すかを読み手に推測させないためである。
-- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`File`）、これから Golem のライブラリに足す `Setting`、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの名前は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`File`）、`Setting`（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) のために空けてある名前）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`）は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 
 ## .gm から使う関数の宣言
 
@@ -146,7 +146,7 @@ Golem のライブラリは Golem に固有の API で、使うファイルが `
 取り込みの誤りは次のとおりである。
 
 - Golem のライブラリのモジュールのどれでもない名前（`import Golem`、`import Golem.Foo`、`import Golem.Inline.Text`、`import Inline`、`import List`）は、名前の位置に E02100「取り込めるモジュール <名前> はありません」とする。小文字で始まる語（`import golem.inline`）は構文の誤り（E01100）である。
-- 同じモジュールを一つのファイルで二度取り込むと、二度めの行の名前の位置に E02108「Golem.Inline を二度取り込んでいます」を一つ出す。パスの取り込みのように公開の名前ごとには出さない。
+- 同じモジュールを一つのファイルで二度取り込むと、二度めより後の取り込みの行ごとに、その行の名前の位置に E02108「Golem.Inline を二度取り込んでいます」を一つ出す。パスの取り込みのように公開の名前ごとには出さない。
 - 取り込んでいないモジュールの修飾名（`Inline.text`）か別名（`Inlines`）を書くと、書いた箇所ごとに E02110「Golem.Inline を取り込んでいません（import Golem.Inline を書いてください）」を出す。値の位置、型の位置、コンストラクタとパターンの位置のどれでも同じである。位置は修飾名か別名の範囲で、`Inline.Text s` のようなパターンや型の適用でも、引数を含めない。取り込んだモジュールに無い名前（`Inline.cal`）は E02100 のままである。
 - 取り込まずに書いた `File.read` は E02110 だけを出し、E05107 と E05101 を出さない。
 - 検査器は、宣言（関数、データ型、型の別名、シグネチャ）を最初の E02110 で止める。そのため、E02110 のあるシグネチャに種類の検査（E06101 など）は出ない。箇所ごとの E02110 は、検査とは別に構文木の修飾名と別名をすべてたどって出す（`golemUses`）。

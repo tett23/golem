@@ -11590,7 +11590,7 @@ Emet の言語としての性質は次のとおりである。
 - `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。
 - `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。組み込みのモジュール `List` と `String` は、つねに名前を付けて参照する。
 - 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
-- 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めの取り込みは二度めの行に一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
+- 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めより後の取り込みは行ごとに一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
 - 誤りのコードは `E` と 5 桁の数字である（[docs/diagnostics.md](diagnostics.md)）。
 
 ### 関数の要求
@@ -11598,6 +11598,8 @@ Emet の言語としての性質は次のとおりである。
 関数が処理系に求めるもの（**要求**）は、Koka にならい、シグネチャの矢印の後ろ、結果の型の前に列で書く（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)）。
 
 ```haskell
+import Golem.File
+
 lookupReading :: String -> <file "data/words.tsv"> Maybe String
 lookupReading w = List.at 0 (List.select (String.startsWith w) (String.lines (File.read "data/words.tsv")))
 ```
@@ -11764,7 +11766,7 @@ tags sep words = Inline.text (String.join sep words)
 
 #### 意味論 IR のデータ型
 
-組み込みのモジュール `Inline` と `Block` が、意味論 IR を表すデータ型を持つ。
+Golem のライブラリのモジュール `Inline` と `Block`（`import Golem.Inline`、`import Golem.Block` で取り込む）が、意味論 IR を表すデータ型を持つ。
 コンストラクタの範囲は、プラグインとの ABI のシリアライズ形式（「シリアライズ形式」の節）と同じである。
 Emet のスタイル名と塗りの名前の欄は `Symbol` を取り、意味論 IR に保存するときは名前の文字列に写す。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
 `Inline.Kenten` の形は `Maybe Inline.KentenShape` である。
@@ -11773,6 +11775,8 @@ Emet のスタイル名と塗りの名前の欄は `Symbol` を取り、意味�
 散文スロットと本体で受け取った `Inlines` と `Blocks` も、パターンマッチで中を読める。
 
 ```haskell
+import Golem.Inline
+
 firstWord :: Inlines -> Inlines
 firstWord (Inline.Text s : _) = Inline.text s
 firstWord _ = []
@@ -11923,7 +11927,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 そのほかに LSP は、`.emet` について次の機能を持つ。
 
 - diagnostics：読み込み、型の検査、宣言の誤り（E06100 から E06106）、lint（E07100 から E07102）を `.emet` の位置に出す。
-- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`File`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。
+- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と、シグネチャの中ではその別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`File`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。
 - 宣言への移動：`.gm` のコマンドと式の関数の名前から `.emet` の宣言へ、`.emet` の中の名前から同じ `.emet` か `import` した `.emet` の宣言へ移る。
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
 - ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。

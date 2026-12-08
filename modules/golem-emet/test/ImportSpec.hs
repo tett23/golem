@@ -5,7 +5,6 @@ import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
 import Golem.Emet.Ide (IdeKind (..), emetCompletions)
 import Golem.Emet.Lint (lintProgram)
@@ -138,4 +137,4 @@ importTests =
 
 -- | The value of @Inline.text "a"@, as the implementation before root ADR 0616 gave it.
 expectedText :: String
-expectedText = "TO BE FIXED"
+expectedText = "RList [RCon \"Text\" [RPrim (VString \"a\")]]"

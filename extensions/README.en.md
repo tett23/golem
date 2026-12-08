@@ -243,7 +243,7 @@ item :: String -> Blocks
 item s = Block.paragraph (Inline.text ("□ " ++ s))
 ```
 
-Names specific to Golem, such as `Inline`, `Block`, `Inlines` and `Blocks`, are in the Golem library, and a file can use them only when a line such as `import Golem.Inline` at its head imports them ([root ADR 0616](../docs/adr/0616-import-the-golem-library-of-emet-explicitly.md)).
+Names specific to Golem, such as `Inline`, `Block`, `Inlines` and `Blocks`, are in the Golem library, and a file can use them only when a line such as `import Golem.Inline` imports them; by convention such lines go at the head of the file ([root ADR 0616](../docs/adr/0616-import-the-golem-library-of-emet-explicitly.md)).
 Using them without the import is E02110.
 
 How to write them is in chapter 11 "Emet 入門" and appendix J "関数を書く言語 Emet" of the user manual.

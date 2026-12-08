@@ -474,15 +474,15 @@ Emet では、改行が等式の区切りになるからです。
 
 @listing functions/intro/authors.emet lang=haskell
 
-一行目の [code: import Golem.Inline] は、本文の要素を扱う Golem のライブラリ [code: Golem.Inline] を取り込みます。
-[code: Inline.text] や [code: Inlines] のような Golem に固有の名前は、その名前のモジュールを取り込んだファイルでだけ使えます。
-取り込まずに使うと、エラー（E02110）になります。
-Golem のライブラリには、ほかにブロックの [code: Golem.Block]、図版の [code: Golem.Layout]、ファイルを読む [code: Golem.File] があります。
-[code: List] や [code: String] は言語に備わったモジュールなので、取り込まずに使えます。
-
 [code: Varargs String] は、数の決まっていない文字列の引数（可変長引数）を、まとめてリストで受け取る型です。
 [code: Inlines] は、段落の中の文字やルビの並び（本文の要素）の型です。
 [code: Inline.text] は、文字列から本文の要素を作ります。
+
+一行目の [code: import Golem.Inline] は、本文の要素を扱う Golem のライブラリ [code: Golem.Inline] を取り込みます。
+[code: Inline.text] や [code: Inlines] のような Golem に固有の名前は、その名前の属するモジュール（[code: Inline.text] と [code: Inlines] なら [code: Golem.Inline]）を取り込んだファイルでだけ使えます。
+取り込まずに使うと、エラー（E02110）になります。
+Golem のライブラリには、ほかにブロックの [code: Golem.Block]、図版の [code: Golem.Layout]、ファイルを読む [code: Golem.File] があります。
+[code: List] や [code: String] は言語に備わったモジュールなので、取り込まずに使えます。
 
 原稿では、組み込みのコマンドと同じく角括弧で呼び、引数を空白で区切って並べます。
 

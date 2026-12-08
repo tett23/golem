@@ -100,20 +100,20 @@ give it, and golem-emet checks it (I10).
 -}
 i1Cases :: [(Text, [(FilePath, Text)], [(FilePath, Text)], Text)]
 i1Cases =
-  [ ("E04100", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = spin bs\nspin :: Blocks -> Blocks\nspin bs = spin bs\n")], filterItem),
-    ("E04101", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = (deep 20000 == 0) ? bs : bs\ndeep :: Int -> Int\ndeep 0 = 0\ndeep n = 1 + deep (n - 1)\n")], filterItem),
-    ("E04102", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = (a == 0) ? bs : bs\n  where {\n    a :: Nat\n    a = a + 1\n  }\n")], filterItem),
-    ("G02355", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = case bs of {\n  [Block.Paragraph s [t]] -> [Block.Paragraph s [Inline.at (Inline.spanOf t 0 99) t]]\n  _ -> bs\n}\n")], filterItem),
-    ("E06104", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n")], filterItem),
-    ("G02017", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = bs ++ Block.paragraph (Inline.color \"nocolor\" (Inline.text \"x\"))\n")], filterItem),
-    ("G02018", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n")], filterItem),
-    ("G02021", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = bs ++ Block.paragraph [Inline.Cite [Inline.CiteYearItem \"nokey\" Nothing [] []]]\n")], filterItem),
+  [ ("E04100", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = spin bs\nspin :: Blocks -> Blocks\nspin bs = spin bs\n")], filterItem),
+    ("E04101", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = (deep 20000 == 0) ? bs : bs\ndeep :: Int -> Int\ndeep 0 = 0\ndeep n = 1 + deep (n - 1)\n")], filterItem),
+    ("E04102", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = (a == 0) ? bs : bs\n  where {\n    a :: Nat\n    a = a + 1\n  }\n")], filterItem),
+    ("G02355", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = case bs of {\n  [Block.Paragraph s [t]] -> [Block.Paragraph s [Inline.at (Inline.spanOf t 0 99) t]]\n  _ -> bs\n}\n")], filterItem),
+    ("E06104", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n")], filterItem),
+    ("G02017", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs ++ Block.paragraph (Inline.color \"nocolor\" (Inline.text \"x\"))\n")], filterItem),
+    ("G02018", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n")], filterItem),
+    ("G02021", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs ++ Block.paragraph [Inline.Cite [Inline.CiteYearItem \"nokey\" Nothing [] []]]\n")], filterItem),
     -- G02039 is left out: the shape of a kenten of Emet is a closed type (root ADR 0583), so a filter cannot make an unknown one
-    ("G02047", [("a.gm", "本文。\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = bs ++ Block.styled \"nostyle\" (Inline.text \"x\")\n")], filterItem),
-    ("G02288", [("a.gm", "@style body colour=\"red\"\n本文\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = bs\n")], filterItem),
+    ("G02047", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs ++ Block.styled \"nostyle\" (Inline.text \"x\")\n")], filterItem),
+    ("G02288", [("a.gm", "@style body colour=\"red\"\n本文\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs\n")], filterItem),
     -- the table style of a table of the source, which an Emet filter keeps; Emet makes no table style
-    ("G02318", [("a.gm", "@style small\n| 項 |\n|---|\n| 幅 |\n")], [("f.emet", "pub filter f :: Blocks -> Blocks\nf bs = bs\n")], filterItem),
-    ("G03001", [("a.gm", "本文。\n")], [("f.emet", "pub filter k :: Blocks -> Blocks\nk bs = bs\n")], filterItem),
+    ("G02318", [("a.gm", "@style small\n| 項 |\n|---|\n| 幅 |\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs\n")], filterItem),
+    ("G03001", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n")], filterItem),
     ("G03002", [("a.gm", "本文。\n")], [], filterItem),
     ("G03003", [("a.gm", "本文。\n")], [], "[[filters]]\nfunction = \"../f.emet\"\nfilter = \"f\"\nfiles = [\"a.gm\"]\n"),
     ("G03102", [("a.gm", "本文。\n")], [("w.tsv", "w\n")], "[functions.requires]\nfile = [\"w.tsv\", \"none.tsv\"]\n"),
@@ -134,7 +134,7 @@ sourcePositionTests =
           assertBool (T.unpack code <> " comes out: " <> show [(diagCode d, diagSpan d, diagMessage d) | d <- all']) (not (null ds))
           forM_ ds $ \d -> assertBool (T.unpack code <> " at the top: " <> show d) (not (isTop (diagSpan d))),
       testCase "root ADR 0609 I7, I8, I12: a paragraph a filter adds after the source takes the range of the last text before it" $
-        withFilter "本文。\n" ("pub filter f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
+        withFilter "本文。\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
           ds <- codeOf "G02018" <$> buildDiagnostics tmp
           case ds of
             [d] -> do
@@ -143,11 +143,11 @@ sourcePositionTests =
               assertBool (show d) (all (inEmet . fst) (diagRelated d))
             _ -> assertFailure (show ds),
       testCase "root ADR 0609 I12: the same unknown name at two places is two diagnostics, each at its place" $
-        withFilter "一\n\n二\n" ("pub filter f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> unknownStyle <> " ++ [b] ++ " <> unknownStyle <> "\n  _ -> bs\n}\n") $ \tmp -> do
+        withFilter "一\n\n二\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> unknownStyle <> " ++ [b] ++ " <> unknownStyle <> "\n  _ -> bs\n}\n") $ \tmp -> do
           ds <- codeOf "G02018" <$> buildDiagnostics tmp
           map diagSpan ds @?= [inChapter "一\n\n二\n" "一", inChapter "一\n\n二\n" "二"],
       testCase "root ADR 0609 I7, I8, I11: a bad paragraph a filter puts first takes the range of the paragraph after it" $
-        withFilter "本文。\n" ("pub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n") $ \tmp -> do
+        withFilter "本文。\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n") $ \tmp -> do
           ds <- codeOf "E06104" <$> buildDiagnostics tmp
           case ds of
             [d] -> do
@@ -157,7 +157,7 @@ sourcePositionTests =
               assertBool (show d) (all (inEmet . fst) (diagRelated d))
             _ -> assertFailure (show ds),
       testCase "root ADR 0609 I7, I8: a bad node of a filter that keeps no node of the source is at the construction position" $
-        withFilter "本文。\n" ("pub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> "\n") $ \tmp -> do
+        withFilter "本文。\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> "\n") $ \tmp -> do
           ds <- codeOf "E06104" <$> buildDiagnostics tmp
           case ds of
             [d] -> do
@@ -165,15 +165,17 @@ sourcePositionTests =
               diagRelated d @?= []
             _ -> assertFailure (show ds),
       testCase "root ADR 0609 I11: two bad nodes are two E06104, each at its node" $
-        withFilter "一\n\n二\n" ("pub filter f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> badParagraph <> " ++ [b] ++ " <> badParagraph <> "\n  _ -> bs\n}\n") $ \tmp -> do
+        withFilter "一\n\n二\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> badParagraph <> " ++ [b] ++ " <> badParagraph <> "\n  _ -> bs\n}\n") $ \tmp -> do
           ds <- codeOf "E06104" <$> buildDiagnostics tmp
           map diagSpan ds @?= [inChapter "一\n\n二\n" "一", inChapter "一\n\n二\n" "二"],
-      testCase "root ADR 0609 I7, I20: a paragraph the first filter adds has no range in the second, and is read back by rule 1 again" $
-        withBook
+      testCase "root ADR 0609 I7, I20: a paragraph the first filter adds has no range in the second, and is read back by rule 1 again"
+        $ withBook
           [("a.gm", "本文。\n")]
           [ ( "f.emet",
               T.unlines
-                [ "pub filter f :: Blocks -> Blocks",
+                [ "import Golem.Inline",
+                  "import Golem.Block",
+                  "pub filter f :: Blocks -> Blocks",
                   "f bs = bs ++ Block.paragraph (Inline.text \"足\")",
                   "pub filter g :: Blocks -> Blocks",
                   "g bs = case bs of {",
@@ -184,17 +186,17 @@ sourcePositionTests =
             )
           ]
           (filterItem <> "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\nfiles = [\"a.gm\"]\n")
-          $ \tmp -> do
-            e <- evaluated tmp
-            let text = inChapter "本文。\n" "本文。"
-            case blocksOf e of
-              [_, added, later] -> do
-                -- both made: the range of the last text of the source, borrowed
-                (blockSpan added, blockSpan later) @?= (text, text)
-                [isBorrowed (spanMade (blockSpan b)) | b <- [added, later]] @?= [True, True]
-              bs -> assertFailure (show bs),
+        $ \tmp -> do
+          e <- evaluated tmp
+          let text = inChapter "本文。\n" "本文。"
+          case blocksOf e of
+            [_, added, later] -> do
+              -- both made: the range of the last text of the source, borrowed
+              (blockSpan added, blockSpan later) @?= (text, text)
+              [isBorrowed (spanMade (blockSpan b)) | b <- [added, later]] @?= [True, True]
+            bs -> assertFailure (show bs),
       testCase "root ADR 0609 I13: a filter the .emet has not is G03001 at the value filter" $
-        withFilter "本文。\n" "pub filter k :: Blocks -> Blocks\nk bs = bs\n" $ \tmp -> do
+        withFilter "本文。\n" "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n" $ \tmp -> do
           ds <- codeOf "G03001" <$> buildDiagnostics tmp
           at <- inManifest tmp "\"f\"\nfiles"
           map diagSpan ds @?= [at],
@@ -226,7 +228,7 @@ sourcePositionTests =
           at <- inManifest tmp "\"b.gm\""
           map diagSpan ds @?= [at],
       testCase "root ADR 0609 I17: the same project twice gives the same diagnostics, at the same primary and related positions" $
-        withFilter "一\n\n二\n" ("pub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
+        withFilter "一\n\n二\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
           a <- buildDiagnostics tmp
           b <- buildDiagnostics tmp
           let sites ds = [(diagCode d, diagSpan d, diagRelated d) | d <- ds]

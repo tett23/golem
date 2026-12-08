@@ -247,7 +247,7 @@ Emet では、改行が等式や選択肢の区切りになります。
 | [code: List.concatMap f xs] | 各要素に [code: f] を当てたリストをつなぐ |
 | [code: List.zip xs ys] | 二つのリストの要素の組のリスト |
 
-本文の要素は、Golem のライブラリの [code: Inline] と [code: Block] の関数で作ります。
+本文の要素は、Golem のライブラリ（この付録の「Golem のライブラリを使う」）の [code: Inline] と [code: Block] の関数で作ります。
 使うファイルの先頭に [code: import Golem.Inline] と [code: import Golem.Block] を書きます。
 
 | 関数 | 作るもの |
@@ -398,6 +398,8 @@ UTF-8 でないファイル（E05103）と、64 MiB を超えるファイル（E
 次のフィルタは、ファイルの中の段落のうち、段落スタイルのないものを段落スタイル [code: lead] で組みます。
 
 ```haskell
+import Golem.Block
+
 pub filter lead :: Blocks -> Blocks
 lead bs = List.map toLead bs
 

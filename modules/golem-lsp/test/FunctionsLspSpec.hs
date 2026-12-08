@@ -37,7 +37,10 @@ import Test.Tasty.Hedgehog (testProperty)
 bookEmet :: Text
 bookEmet =
   T.unlines
-    [ "import \"fn/lib.emet\"",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "import Golem.File",
+      "import \"fn/lib.emet\"",
       "",
       "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
       "taxIncluded n = Inline.text (String.fromNat (twice n))",
@@ -214,7 +217,8 @@ publicConstructorTests =
       openWorkspace tmp >>= act
     adtSource =
       T.unlines
-        [ "pub data Wrapper = Shared String",
+        [ "import Golem.Inline",
+          "pub data Wrapper = Shared String",
           "pub data Generic a = Poly a",
           "data Hidden = Secret",
           "pub fn read :: Wrapper -> String",
@@ -304,14 +308,14 @@ renameTests =
 
 -- | fn/over.emet: a block command toc and an inline command strong, names of built-in commands (root ADR 0453).
 overEmet :: Text
-overEmet = "pub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub inline strong :: Inlines -> Inlines\nstrong xs = xs\n"
+overEmet = "import Golem.Inline\nimport Golem.Block\npub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub inline strong :: Inlines -> Inlines\nstrong xs = xs\n"
 
 {- | fn/all.emet: a block note, an inline ref-number, a block style and an
 inline style, names of built-in commands overridable since root ADR 0471.
 -}
 allEmet :: Text
 allEmet =
-  "pub block note :: Blocks -> Blocks\nnote bs = bs\n\npub inline \"ref-number\" refNumber :: String -> Inlines\nrefNumber _ = Inline.text \"R\"\n\npub block style :: String -> Blocks -> Blocks\nstyle _ bs = bs\n\npub inline \"style\" charStyle :: String -> Inlines -> Inlines\ncharStyle _ xs = xs\n"
+  "import Golem.Inline\nimport Golem.Block\npub block note :: Blocks -> Blocks\nnote bs = bs\n\npub inline \"ref-number\" refNumber :: String -> Inlines\nrefNumber _ = Inline.text \"R\"\n\npub block style :: String -> Blocks -> Blocks\nstyle _ bs = bs\n\npub inline \"style\" charStyle :: String -> Inlines -> Inlines\ncharStyle _ xs = xs\n"
 
 -- | The chapter that overrides @toc and [strong] by the names it lists.
 overChapter :: Text
@@ -536,11 +540,11 @@ sessionTests =
         let names = case syms of
               Right ds -> [n | L.DocumentSymbol n _ _ _ _ _ _ _ <- ds]
               Left _ -> []
-        h <- LT.getHover doc (L.Position 3 12)
+        h <- LT.getHover doc (L.Position 6 12)
         let hovered = case h of
               Just (L.Hover (L.InL (L.MarkupContent _ t)) _) -> Just t
               _ -> Nothing
-        edit <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc (L.Position 8 7) "amount")
+        edit <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc (L.Position 11 7) "amount")
         let renamedFiles = case edit of
               M.TResponseMessage _ _ (Right (L.InL (L.WorkspaceEdit (Just changes) _ _))) -> [drop (length dir + 1) p | u <- Map.keys changes, Just p <- [L.uriToFilePath u]]
               _ -> []
@@ -551,7 +555,7 @@ sessionTests =
         pure (tokens, names, hovered, sortOn id renamedFiles, details)
       hClose clientOut
       assertBool "tokens" (tokens > 10)
-      names @?= ["fn/lib.emet", "taxIncluded", "rule", "total", "tidy"]
+      names @?= ["Golem.Inline", "Golem.Block", "Golem.File", "fn/lib.emet", "taxIncluded", "rule", "total", "tidy"]
       details @?= [("total", Just (L.InL "pub fn total :: List Nat -> <file \"w.tsv\"> Nat"))]
       hovered @?= Just "n :: Nat"
       renamedFiles @?= ["a.gm", "fn/book.emet"]
@@ -576,9 +580,9 @@ prepareRenameTests =
                   (vars, L.Position 0 6),
                   (gm, L.Position 3 4),
                   (gm, L.Position 3 32),
-                  (emet, L.Position 3 51),
-                  (emet, L.Position 3 4),
-                  (emet, L.Position 9 18)
+                  (emet, L.Position 6 51),
+                  (emet, L.Position 6 4),
+                  (emet, L.Position 12 18)
                 ]
             collision <- rename gm (L.Position 0 19) "other"
             LT.changeDoc gm [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "# 章\n"))]
@@ -592,8 +596,8 @@ prepareRenameTests =
                       prepared 0 5 10 "price",
                       pure (L.InR L.Null),
                       pure (L.InR L.Null),
-                      prepared 3 51 52 "n",
-                      prepared 3 0 11 "taxIncluded",
+                      prepared 6 51 52 "n",
+                      prepared 6 0 11 "taxIncluded",
                       pure (L.InR L.Null)
                     ]
               assertBool "the other namespace remains occupied" (either (const True) (const False) collision)

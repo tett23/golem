@@ -59,7 +59,7 @@ functionsOf tmp roots =
     Right p -> loadFunctions (diskFiles tmp) Map.empty (FileId 1000000) (projectManifest p) roots
 
 readA :: BS.ByteString
-readA = "pub f :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
+readA = "import Golem.File\npub f :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
 
 functionsTests :: TestTree
 functionsTests =
@@ -71,7 +71,7 @@ functionsTests =
           codesOf (lfDiagnostics lf) @?= ["E05104"]
           let msg = T.concat (map diagMessage (lfDiagnostics lf))
           assertBool (T.unpack msg) ("file = [\"data/a.tsv\"]" `T.isInfixOf` msg)
-          map (spanStart . diagSpan) (lfDiagnostics lf) @?= [T.length (fst (T.breakOn "file" (T.pack "pub f :: Nat -> <file \"data/a.tsv\"> String")))],
+          map (spanStart . diagSpan) (lfDiagnostics lf) @?= [T.length (fst (T.breakOn "file" (T.pack "import Golem.File\npub f :: Nat -> <file \"data/a.tsv\"> String")))],
       testCase "a requirement of an imported .emet is checked too, and the line names the key" $
         withFunctions "[functions.requires]\nfile = [\"data/b.tsv\"]\n" [("fn.emet", "import \"lib/a.emet\"\ng :: Nat\ng = 1\n"), ("lib/a.emet", readA), ("data/b.tsv", "b\n")] $ \tmp -> do
           lf <- functionsOf tmp ["fn.emet"]
@@ -154,7 +154,7 @@ functionsTests =
                   assertBool "the table and Emet are watched" (all (`Set.member` evTableFiles e) ["rows.tsv", "math.emet"]),
       testCase "root ADR 0570 A2: File.read uses the public requirements after a bundled import" $
         let chapter = "@import fn.emet * as reader\n\n[= reader.readWord(0)]\n"
-            source = "pub fn readWord :: Nat -> <file \"words.txt\"> String\nreadWord _ = File.read \"words.txt\"\n"
+            source = "import Golem.File\npub fn readWord :: Nat -> <file \"words.txt\"> String\nreadWord _ = File.read \"words.txt\"\n"
          in withChapters "" [("a.gm", chapter)] [("fn.emet", source), ("words.txt", "lark")] $ \tmp -> do
               projectCodes tmp >>= assertBool "the unlisted path is rejected" . elem "E05104"
               TIO.appendFile (tmp </> "manifest.toml") "\n[functions.requires]\nfile = [\"words.txt\"]\n"

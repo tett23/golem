@@ -91,7 +91,7 @@ i5EvalTests =
         let source = "f :: String -> String\nf x = x ++ \"b\"\n"
         compareEval source "f" [str "a"] 100 (Right (str "ab")),
       testCase "I5 the same external input preserves value or failure" $ do
-        let source = "f :: <file \"data/a.tsv\"> String\nf = File.read \"data/a.tsv\" ++ \"b\"\n"
+        let source = "import Golem.File\nf :: <file \"data/a.tsv\"> String\nf = File.read \"data/a.tsv\" ++ \"b\"\n"
         compareEvalWith (fileHandlers (Map.fromList [("data/a.tsv", "a")])) source "f" [] 100 (Right (str "ab"))
         compareEval source "f" [] 100 (Left (DiagnosticCode "E05104")),
       testCase "I5 same budget at boundary preserves value or E04100 (root ADR 0495 I3)" $ do
