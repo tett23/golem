@@ -65,7 +65,7 @@ import Data.Char (GeneralCategory (..), generalCategory, isDigit, isLetter, isSp
 import Data.Either (lefts, rights)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy, mapAccumL, sort, zip4, zip5)
+import Data.List (groupBy, mapAccumL, sort, tails, zip4, zip5)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio (denominator, numerator, (%))
@@ -3117,7 +3117,7 @@ normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
         | wordSpace x || IntSet.member k codeSpaces,
           AfterBox p _ _ <- before,
           Just (c, more) <- nextBox rest,
-          prohibitedAcross False p c (wordAfter c more) ->
+          prohibitedAcross False p c (wordAfter c more) || IntSet.member k asciiSpaceKept ->
             Penalty 0 infPenalty NoHyphen : x : go (k + 1) AtStart first rest
       -- a break after a written hyphen or dash: none where a prohibition applies across it (golem-layout ADR 0028)
       Penalty _ _ ExplicitHyphen
@@ -3306,6 +3306,20 @@ normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
         | (k, before2, Just (Box _ p), Box _ c, after) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (map Just (drop 1 its0) <> [Nothing]),
           asciiOpening before2 p || asciiClosing c after
         ]
+    {- the glue of the spaces across which no break is, by the same
+    kinsoku (root ADR 0650, golem-layout ADR 0028): a space right after a
+    box that ends with such an opening bracket, and a space before such a
+    closing bracket with only spaces between -}
+    asciiSpaceKept =
+      IntSet.fromList
+        [ k
+        | (k, before2, before1, Glue {}, rest) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (drop 1 (tails its0)),
+          maybe False (\case Box _ p -> asciiOpening before2 p; _ -> False) before1 || closingAfterSpaces rest
+        ]
+    closingAfterSpaces = \case
+      Glue {} : more -> closingAfterSpaces more
+      Box _ c : more -> asciiClosing c (listToMaybe more)
+      _ -> False
     asciiOpening before2 p = case T.unsnoc (baseOf p) of
       Just (body, ch)
         | ch `elem` ("([{" :: String),

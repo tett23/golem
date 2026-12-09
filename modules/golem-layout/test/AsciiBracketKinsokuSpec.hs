@@ -42,6 +42,17 @@ asciiBracketKinsokuTests =
           breakBetween its o "か" || breakBetween its "な" c
         ]
           @?= [],
+      testCase "root ADR 0650 I1: no break at a space after such an opening bracket nor before such a closing one (golem-layout ADR 0028)" $
+        [ (v, s, o, c, ls)
+        | v <- [False, True],
+          s <- settings,
+          (o, c) <- brackets,
+          let t = "文字" <> o <> " かな " <> c <> "文字",
+          w <- [2 .. 8],
+          let ls = linesIn v s w t,
+          any (\l -> o `T.isSuffixOf` T.stripEnd l) (dropLast ls) || any (\l -> c `T.isPrefixOf` l) (drop 1 ls)
+        ]
+          @?= [],
       testCase "root ADR 0650 I1: the breaks beside the brackets on their outside are kept" $
         [ (o, c)
         | (o, c) <- brackets,
