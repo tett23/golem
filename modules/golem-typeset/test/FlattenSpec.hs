@@ -87,8 +87,8 @@ flattenTests =
         case imagesIn (fst (flattenContents (page under halfRed))) of
           [(img, _)] -> do
             let px col row = BS.unpack (BS.take 4 (BS.drop ((row * 84 + col) * 4) (P.imgData img)))
-            -- the far right column: transparent, the ground
-            px 83 40 @?= [26, 51, 77, 102]
+            -- the far right column: transparent, the ground; 30% of 255 is 76.5, rounded half to even
+            px 83 40 @?= [26, 51, 76, 102]
             -- the far left column: opaque red
             px 0 40 @?= [0, 255, 255, 0]
           other -> assertFailure (show (map snd other)),
@@ -111,7 +111,7 @@ flattenTests =
       testCase "root ADR 0644 I6: each glyph is one issue, with the keys of its glyphs, in the order drawn" $ do
         let other = Rect (Sp 2000000) (Sp 2000000) pt10 pt10
             key2 = [(P.FontRef 4, 8, "\x1F601")]
-            under = [P.SetColor (P.Swatch 10 0 0 0), P.Rule (Rect (Sp 0) (Sp 0) (Sp 1300000) (Sp 100000000)), P.Rule (Rect (Sp 0) (Sp 0) (Sp 2300000) (Sp 100000000))]
+            under = [P.SetColor (P.Swatch 10 0 0 0), P.Rule (Rect (Sp 0) (Sp 0) (Sp 1300000) (Sp 100000000)), P.Rule (Rect (Sp 1800000) (Sp 0) (Sp 500000) (Sp 100000000))]
             contents = [P.Artifact P.Layout (under <> [P.ColourGlyphBox box key [], P.ColourGlyphBox other key2 []])]
         snd (flattenContents contents) @?= [(key, GroundEdge), (key2, GroundEdge)]
     ]
