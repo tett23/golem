@@ -356,9 +356,9 @@ keepOptionTests =
           ("keep-last-lines = -2", "G02103"),
           ("page-break = \"frame\"", "G03006")
         ],
-    testCase "the keys cannot be written in the paragraph style code (G03006)" $
+    testCase "root ADR 0547 I2, I3: the keys cannot be written in the paragraph style code (G03144)" $
       mapM_
-        (\kv -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n"))) @?= (kv, ["G03006"]))
+        (\kv -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n"))) @?= (kv, ["G03144"]))
         ["keep-with-next = 1", "keep-all-lines = true", "keep-first-lines = 3", "keep-last-lines = 3", "page-break = \"page\""],
     testCase "@style-def reads the keys with the same checks" $ do
       fmap (either (const Nothing) (\d -> Just (psKeepWithNext d, psKeepAllLines d, psPageBreak d))) (localStyleDef ParagraphKind [("keep-with-next", LocalWord "2"), ("keep-all-lines", LocalWord "true"), ("page-break", LocalWord "column")])
@@ -390,9 +390,9 @@ lineAdjustmentTests =
           ("stretch-limit = 0", []),
           ("stretch-limit = 1000", [])
         ],
-    testCase "R8: the keys in the paragraph style code are one G03006 each" $
+    testCase "R8, root ADR 0547 I2, I3: the keys in the paragraph style code are one G03144 each" $
       mapM_
-        (\kv -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n"))) @?= (kv, ["G03006"]))
+        (\kv -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n"))) @?= (kv, ["G03144"]))
         ["stretch-limit = 1000", "line-adjustment = \"balanced\""],
     testCase "R8: @style-def reads the keys with the same checks" $ do
       fmap (either (const Nothing) (\d -> Just (psLineAdjustment d, psStretchLimit d))) (localStyleDef ParagraphKind [("line-adjustment", LocalWord "balanced"), ("stretch-limit", LocalWord "2500")])
@@ -433,9 +433,9 @@ adjustOrderTests =
       case parseStyle (FileId 0) src of
         Left ds -> map (\d -> (diagCode d, spanStart (diagSpan d))) ds @?= [(DiagnosticCode "G03006", at "\"brackets\", ")]
         Right _ -> assertFailure "no error",
-    testCase "A10: the keys in the paragraph style code are one G03006 each" $
+    testCase "A10, root ADR 0547 I2, I3: the keys in the paragraph style code are one G03144 each" $
       mapM_
-        (\kv -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n"))) @?= (kv, ["G03006"]))
+        (\kv -> (kv, codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n"))) @?= (kv, ["G03144"]))
         ["stretch-order = []", "shrink-order = [\"word-space\"]"],
     testCase "A10: @style-def reads the keys as names separated by commas, a stage each, with the same checks" $ do
       fmap (either (const Nothing) (\d -> Just (psShrinkOrder d, psStretchOrder d))) (localStyleDef ParagraphKind [("shrink-order", LocalWord "brackets,comma"), ("stretch-order", LocalString "word-space")])
@@ -1403,7 +1403,8 @@ tests =
         ruleOf "[notes.rule]\nlength = \"10zw\"\nspace-after = \"5pt\"\n" @?= Right (Just (RuleSpec (Just (Zw 10)) 19661 (Just (Abs 0)) (Just (Abs (5 * 65536))) Nothing RuleSolid (Zw 0) Nothing True))
         -- a rule with chapter-end notes is not an error
         ruleOf "[notes]\nplacement = \"chapter-end\"\n\n[notes.rule]\nlength = \"10zw\"\n" @?= Right (Just (RuleSpec (Just (Zw 10)) 19661 Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True))
-        codes (parseStyle (FileId 0) "[notes.rule]\nweight = \"0.3pt\"\n") @?= ["G03006"]
+        -- root ADR 0547 I2, I3: a [notes.rule] without length is G03166
+        codes (parseStyle (FileId 0) "[notes.rule]\nweight = \"0.3pt\"\n") @?= ["G03166"]
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"abc\"\n") @?= ["G03257"]
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"0mm\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"10zw\"\nweight = \"1zw\"\n") @?= ["G03006"]
@@ -1436,14 +1437,18 @@ tests =
             "style = \"dashed\"\ndash = \"1zw\"\n",
             "style = \"dashed\"\ngap = \"0pt\"\n",
             "style = \"dashed\"\ndash = \"abc\"\n",
-            "dash = \"3pt\"\n",
-            "style = \"solid\"\ndash = \"3pt\"\n",
-            "style = \"dotted\"\ndash = \"3pt\"\n",
-            "style = \"thin-thin\"\ngap = \"1pt\"\n",
-            "style = \"wavy\"\ngap = \"1pt\"\n",
             "color = 3\n"
           ]
           $ \src -> codes (rule src) @?= ["G03006"]
+        -- root ADR 0547 I2, I3: a dash or a gap on a style that does not use it is G03144
+        forM_
+          [ "dash = \"3pt\"\n",
+            "style = \"solid\"\ndash = \"3pt\"\n",
+            "style = \"dotted\"\ndash = \"3pt\"\n",
+            "style = \"thin-thin\"\ngap = \"1pt\"\n",
+            "style = \"wavy\"\ngap = \"1pt\"\n"
+          ]
+          $ \src -> codes (rule src) @?= ["G03144"]
         let swatch = "[color.swatches]\naccent = { cmyk = [0, 100, 100, 0] }\n\n"
         fmap (fmap rsColor . stNotesRule) (parseStyle (FileId 0) (swatch <> "[notes.rule]\nlength = \"10zw\"\ncolor = \"accent\"\n")) @?= Right (Just (Just "accent"))
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"10zw\"\ncolor = \"accent\"\n") @?= ["G03013"]
@@ -1462,18 +1467,19 @@ tests =
           [ ("[paragraph-styles.a]\nrule-before = true\n", "G03006"),
             ("[paragraph-styles.a]\nrule-before = { weight = \"1zw\" }\n", "G03006"),
             ("[paragraph-styles.a]\nrule-before = { colour = \"x\" }\n", "G03136"),
-            ("[paragraph-styles.caption]\nrule-before = { weight = \"1pt\" }\n", "G03006"),
-            ("[paragraph-styles.sidenote]\nrule-after = { weight = \"1pt\" }\n", "G03006"),
-            ("[paragraph-styles.code]\nrule-before = { weight = \"1pt\" }\n", "G03006"),
-            ("[paragraph-styles.a]\nrule-before = { length = \"10zw\", end-indent = \"1zw\" }\n", "G03006"),
-            ("[notes.rule]\nlength = \"10zw\"\nkeep-in-column = false\n", "G03006"),
-            ("[notes.rule]\nlength = \"10zw\"\nstart-indent = \"1zw\"\n", "G03006"),
-            ("[notes.rule]\nlength = \"10zw\"\nend-indent = \"1zw\"\n", "G03006")
+            ("[paragraph-styles.caption]\nrule-before = { weight = \"1pt\" }\n", "G03144"),
+            ("[paragraph-styles.sidenote]\nrule-after = { weight = \"1pt\" }\n", "G03144"),
+            ("[paragraph-styles.code]\nrule-before = { weight = \"1pt\" }\n", "G03144"),
+            -- root ADR 0547 I2, I3: keys that cannot go together or that [notes.rule] cannot take are G03144
+            ("[paragraph-styles.a]\nrule-before = { length = \"10zw\", end-indent = \"1zw\" }\n", "G03144"),
+            ("[notes.rule]\nlength = \"10zw\"\nkeep-in-column = false\n", "G03144"),
+            ("[notes.rule]\nlength = \"10zw\"\nstart-indent = \"1zw\"\n", "G03144"),
+            ("[notes.rule]\nlength = \"10zw\"\nend-indent = \"1zw\"\n", "G03144")
           ]
           $ \(src, c) -> codes (parseStyle (FileId 0) src) @?= [c]
         -- 40 characters a line: 30zw from the start and 10zw from the end leave nothing
         let grid = "[page]\nsize = \"A5\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 40\nlines = 30\nline-pitch = \"17pt\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n"
-        codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.a]\nrule-before = { start-indent = \"30zw\", end-indent = \"10zw\" }\n")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.a]\nrule-before = { start-indent = \"30zw\", end-indent = \"10zw\" }\n")) @?= ["G03143"]
         codes (parseStyle (FileId 0) (grid <> "[paragraph-styles.a]\nrule-before = { start-indent = \"29zw\", end-indent = \"10zw\" }\n")) @?= []
         rulesOf "a" "[paragraph-styles.a]\nrule-before = { start-indent = \"-2zw\", end-indent = \"-2zw\", keep-in-column = false }\n"
           @?= Right (Just (plain 19661) {rsStartIndent = Zw (-2), rsEndIndent = Just (Zw (-2)), rsKeepInColumn = False}, Nothing)
@@ -1523,12 +1529,12 @@ tests =
         fmap (\s -> (stFigureNumberStyle s, stFigureTitleStyle s)) (parseStyle (FileId 0) "[character-styles.num]\nsynthetic-bold = true\n\n[figures]\nnumber-style = \"num\"\ntitle-style = \"num\"\n") @?= Right (Just "num", Just "num")
         codes (parseStyle (FileId 0) "[figures]\nnumber-style = \"none\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[figures]\ntitle-style = \"none\"\n") @?= ["G03013"],
-      testCase "the built-in table is based on body without indents, and takes no indent, rule or background (docs/adr/0262)" $ do
+      testCase "the built-in table is based on body without indents, and takes no indent, rule or background (docs/adr/0262, root ADR 0547 I2, I3: G03144)" $ do
         let s = defaultStyle
             noBase = fmap (\d -> d {psBasedOn = Nothing})
         noBase (paraStyle s (Just "table")) @?= noBase (paraStyle s Nothing)
         forM_ ["indent = \"1zw\"", "first-line-indent = \"-1zw\"", "end-indent = \"1mm\"", "rule-before = {}", "background = \"x\"", "padding = \"1mm\""] $ \kv ->
-          codes (parseStyle (FileId 0) ("[color.swatches.x]\ncmyk = [0, 0, 0, 10]\n\n[paragraph-styles.table]\n" <> kv <> "\n")) @?= ["G03006"]
+          codes (parseStyle (FileId 0) ("[color.swatches.x]\ncmyk = [0, 0, 0, 10]\n\n[paragraph-styles.table]\n" <> kv <> "\n")) @?= ["G03144"]
         let src = "[paragraph-styles.table]\nindent = \"0zw\"\n"
         codes (parseStyle (FileId 0) src) @?= []
         [(diagCode d, diagMessage d) | d <- styleNotices (FileId 0) src] @?= [(DiagnosticCode "G03100", "表のセルは字下げを掛けないので、table.indent = \"0zw\" は効果がありません")],
@@ -2200,9 +2206,9 @@ captionSidenoteTests =
         s <- styleOf "[paragraph-styles.caption]\nindent = \"2zw\"\nfirst-line-indent = \"-1zw\"\n"
         (paraStyle s (Just "caption") >>= psIndent) @?= Just (Zw 2)
         (paraStyle s (Just "caption") >>= psFirstLineIndent) @?= Just (Zw (-1)),
-      testCase "ADR 0367: a non-zero indent of table is still G03006, by name and key" $ do
+      testCase "ADR 0367, root ADR 0547 I2, I3: a non-zero indent of table is G03144, by name and key" $ do
         let r = parseStyle (FileId 0) "[paragraph-styles.table]\nindent = \"1zw\"\n"
-        codes r @?= ["G03006"]
+        codes r @?= ["G03144"]
         messages r @?= ["段落スタイル table には 0 でない indent、first-line-indent、end-indent を書けません。表のセルは字下げをしません: indent (paragraph-styles.table.indent)"],
       testCase "ADR 0367: a zero indent of caption and sidenote is no notice; one of table is G03100, at the value" $ do
         forM_ ["caption", "sidenote"] $ \n ->
@@ -2238,7 +2244,7 @@ captionSidenoteTests =
         checks "sidenote" [("first-line-indent", LocalWord "1zw")] >>= (@?= [])
         checks "caption" [("indent", LocalWord "0zw")] >>= (@?= [])
         checks "caption" [("size", LocalWord "9pt")] >>= (@?= [])
-        checks "table" [("indent", LocalWord "1zw")] >>= (@?= ["G03006"])
+        checks "table" [("indent", LocalWord "1zw")] >>= (@?= ["G03144"])
     ]
   where
     styleOf t = either (\ds -> assertFailure (show ds) >> pure defaultStyle) pure (parseStyle (FileId 0) t)
@@ -2297,17 +2303,17 @@ alignSpaceTests =
           let ls = noLocalStyles {lsParaStyles = Map.fromList [("quote", noParaDef {psAlign = Just a})]}
           [(c, n) | (c, n, _) <- checkLocalStyles vertical ls] @?= [("G03118", "quote")]
           [(c, n) | (c, n, _) <- checkLocalStyles horizontal ls] @?= [],
-      testCase "the four keys of code are G03006" $
+      testCase "root ADR 0547 I2, I3: the four keys of code are G03144" $
         forM_ ["align = \"center\"", "space-before = 1", "space-after = 1", "end-indent = \"1zw\""] $ \kv ->
-          codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n")) @?= ["G03006"],
-      testCase "a non-zero end-indent of table is G03006, a zero one the notice G03100; caption and sidenote take both (docs/adr/0367)" $ do
+          codes (parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n")) @?= ["G03144"],
+      testCase "a non-zero end-indent of table is G03144 (root ADR 0547), a zero one the notice G03100; caption and sidenote take both (docs/adr/0367)" $ do
         let n = "table"
-        codes (parseStyle (FileId 0) ("[paragraph-styles." <> n <> "]\nend-indent = \"1zw\"\n")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) ("[paragraph-styles." <> n <> "]\nend-indent = \"1zw\"\n")) @?= ["G03144"]
         let src = "[paragraph-styles." <> n <> "]\nend-indent = \"0zw\"\n"
         codes (parseStyle (FileId 0) src) @?= []
         [(diagCode d, diagMessage d) | d <- styleNotices (FileId 0) src] @?= [(DiagnosticCode "G03100", "表のセルは字下げを掛けないので、" <> n <> ".end-indent = \"0zw\" は効果がありません")]
         base <- styleOf ""
-        [c | (c, _, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.fromList [(n, noParaDef {psEndIndent = Just (Zw 1)})]}] @?= ["G03006"]
+        [c | (c, _, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.fromList [(n, noParaDef {psEndIndent = Just (Zw 1)})]}] @?= ["G03144"]
         [c | (c, _, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.fromList [(n, noParaDef {psEndIndent = Just (Zw 0)})]}] @?= []
         captionZeroIndentKeys n noParaDef {psEndIndent = Just (Zw 0)} @?= ["end-indent"]
         forM_ ["caption", "sidenote"] $ \c -> do
@@ -2347,19 +2353,19 @@ codeStyleTests =
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\nsize = \"11Q\"\n") @?= []
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\nfont = \"mono\"\n") @?= ["G03008"]
         codes (parseStyle (FileId 0) "[character-styles.code]\nfont = \"mono\"\n") @?= ["G03008"],
-      testCase "code takes only font, size, background and padding (G03006)" $
+      testCase "root ADR 0547 I2, I3: code takes only font, size, background and padding (G03144)" $
         forM_ ["based-on = \"body\"", "indent = \"1zw\"", "line-breaks = \"keep\"", "regex-styles = []"] $ \kv -> do
           let r = parseStyle (FileId 0) ("[paragraph-styles.code]\n" <> kv <> "\n")
-          codes r @?= ["G03006"]
+          codes r @?= ["G03144"]
           assertBool (show (messages r)) (any ("font、size、background、padding" `T.isInfixOf`) (messages r)),
       testCase "background and padding in other styles too (docs/adr/0271)" $ do
         codes (parseStyle (FileId 0) "[color.swatches]\nbg = { cmyk = [0, 0, 0, 8] }\n\n[paragraph-styles.quote]\nbackground = \"bg\"\n") @?= []
         codes (parseStyle (FileId 0) "[paragraph-styles.quote]\npadding = \"1zw\"\n") @?= [],
       testCase "based-on = \"code\" is G03013" $
         codes (parseStyle (FileId 0) "[paragraph-styles.x]\nbased-on = \"code\"\n") @?= ["G03148"],
-      testCase "a missing swatch is G03013; a padding that is negative or not a dimension G03006" $ do
+      testCase "a missing swatch is G03013; root ADR 0547 I2, I3: a negative padding G03143" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\nbackground = \"nope\"\n") @?= ["G03013"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.code]\npadding = \"-1zw\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.code]\npadding = \"-1zw\"\n") @?= ["G03143"]
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\npadding = \"abc\"\n") @?= ["G03257"],
       testCase "a size larger than the grid is G03011" $
         codes (parseStyle (FileId 0) "[page]\nsize = \"A5\"\n\n[page.grid]\nfont-size = \"13Q\"\ncharacters = 30\nlines = 20\nline-pitch = \"22H\"\nposition = { top = \"20mm\", gutter = \"20mm\" }\n\n[paragraph-styles.code]\nsize = \"14Q\"\n") @?= ["G03011"],
@@ -2371,7 +2377,7 @@ codeStyleTests =
             (paraStyle (withLocalStyles base noLocalStyles {lsParaStyles = Map.fromList [("code", d)]}) (Just "code") >>= psSize) @?= parseDim "10Q"
           other -> assertFailure (show other)
         case localStyleDef ParagraphKind [("indent", LocalWord "1zw")] of
-          Right (Right d) -> [c | (c, _, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.fromList [("code", d)]}] @?= ["G03006"]
+          Right (Right d) -> [c | (c, _, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.fromList [("code", d)]}] @?= ["G03144"]
           other -> assertFailure (show other),
       testCase "a user's [character-styles.code] keeps the built-in font" $ do
         s <- styleOf "[color.swatches]\nx = { cmyk = [90, 50, 0, 20] }\n\n[character-styles.code]\ncolor = \"x\"\n"
@@ -2405,9 +2411,9 @@ codeStyleTests =
         charStyleBackground s "path" @?= Just "code-bg"
         charStyleBackground s "file" @?= Just "other"
         (charStyle s "path" >>= csPadding) @?= Just (Zw 0.25),
-      testCase "background and padding on a style that is not code are G03006" $ do
-        codes (parseStyle (FileId 0) "[color.swatches]\nbg = { cmyk = [0, 0, 0, 8] }\n\n[character-styles.term]\nbackground = \"bg\"\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[character-styles.term]\npadding = \"1zw\"\n") @?= ["G03006"],
+      testCase "root ADR 0547 I2, I3: background and padding on a style that is not code are G03144" $ do
+        codes (parseStyle (FileId 0) "[color.swatches]\nbg = { cmyk = [0, 0, 0, 8] }\n\n[character-styles.term]\nbackground = \"bg\"\n") @?= ["G03144"]
+        codes (parseStyle (FileId 0) "[character-styles.term]\npadding = \"1zw\"\n") @?= ["G03144"],
       -- the wrap mark of inline code (golem-layout ADR 0034)
       testCase "C8: [character-styles.code] wrap-mark defaults to U+23CE; a written one and the empty one are read, and inherited" $ do
         s <- styleOf ""
@@ -2432,12 +2438,12 @@ codeStyleTests =
         (charStyle s "name" >>= csNoBreak) @?= Just True
         (charStyle s "full-name" >>= csNoBreak) @?= Just True
         codes (parseStyle (FileId 0) "[character-styles.name]\nno-break = 1\n") @?= ["G03142"],
-      testCase "C8: wrap-mark on a style that is not code, or not a string, is G03006" $ do
-        codes (parseStyle (FileId 0) "[character-styles.term]\nwrap-mark = \"→\"\n") @?= ["G03006"]
+      testCase "C8, root ADR 0547 I2, I3: wrap-mark on a style that is not code is G03144, not a string G03142" $ do
+        codes (parseStyle (FileId 0) "[character-styles.term]\nwrap-mark = \"→\"\n") @?= ["G03144"]
         codes (parseStyle (FileId 0) "[character-styles.code]\nwrap-mark = 1\n") @?= ["G03142"],
-      testCase "a missing background swatch is G03013; a negative or unreadable padding G03006" $ do
+      testCase "a missing background swatch is G03013; root ADR 0547 I2, I3: a negative padding G03143" $ do
         codes (parseStyle (FileId 0) "[character-styles.code]\nbackground = \"none-such\"\n") @?= ["G03013"]
-        codes (parseStyle (FileId 0) "[character-styles.code]\npadding = \"-1pt\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[character-styles.code]\npadding = \"-1pt\"\n") @?= ["G03143"]
         codes (parseStyle (FileId 0) "[character-styles.code]\npadding = \"abc\"\n") @?= ["G03257"],
       testCase "@style-def character code background=code-bg" $ do
         base <- styleOf "[color.swatches]\ncode-bg = { cmyk = [0, 0, 0, 8] }\n"
@@ -2541,26 +2547,26 @@ boxStyleTests =
       testCase "an empty border-sides, a side twice and a side not of the four are G03006" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder-sides = [\"before\", \"after\", \"start\", \"end\"]\n") @?= []
         forM_ ["[]", "[\"start\", \"start\"]", "[\"top\"]", "\"start\""] $ \v -> codes (parseStyle (FileId 0) ("[paragraph-styles.a]\nborder-sides = " <> v <> "\n")) @?= ["G03006"],
-      testCase "a negative border-radius and one that is not a dimension are G03006; zw is the size of the style" $ do
+      testCase "root ADR 0547 I2, I3: a negative border-radius is G03143; zw is the size of the style" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder-radius = \"1zw\"\n") @?= []
-        codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder-radius = \"-1pt\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder-radius = \"-1pt\"\n") @?= ["G03143"]
         codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder-radius = \"abc\"\n") @?= ["G03257"],
-      testCase "a negative padding and a border-width in zw or negative are G03006 in any style" $ do
-        codes (parseStyle (FileId 0) "[paragraph-styles.a]\npadding = \"-1zw\"\n") @?= ["G03006"]
+      testCase "root ADR 0547 I2, I3: a negative padding is G03143, a border-width in zw stays G03006, in any style" $ do
+        codes (parseStyle (FileId 0) "[paragraph-styles.a]\npadding = \"-1zw\"\n") @?= ["G03143"]
         codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder-width = \"1zw\"\n") @?= ["G03006"],
-      testCase "a box with a rule, its own or through based-on, is G03006" $ do
+      testCase "root ADR 0547 I2, I3: a box with a rule, its own or through based-on, is G03144" $ do
         let r = parseStyle (FileId 0) (swatches <> "\n[paragraph-styles.a]\nbackground = \"gray\"\nrule-before = { weight = \"1pt\" }\n")
-        codes r @?= ["G03006"]
+        codes r @?= ["G03144"]
         messages r @?= ["段落スタイル a には囲みと罫線を一緒に書けません"]
-        codes (parseStyle (FileId 0) (swatches <> "\n[paragraph-styles.a]\nrule-after = { weight = \"1pt\" }\n\n[paragraph-styles.b]\nbased-on = \"a\"\nborder = \"black\"\n")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) (swatches <> "\n[paragraph-styles.a]\nrule-after = { weight = \"1pt\" }\n\n[paragraph-styles.b]\nbased-on = \"a\"\nborder = \"black\"\n")) @?= ["G03144"]
         codes (parseStyle (FileId 0) (swatches <> "\n[paragraph-styles.a]\nbackground = \"gray\"\nrule-after = false\n")) @?= [],
       testCase "a missing swatch of the background or the border is G03013" $ do
         codes (parseStyle (FileId 0) "[paragraph-styles.a]\nbackground = \"nope\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[paragraph-styles.a]\nborder = \"nope\"\n") @?= ["G03013"],
-      testCase "caption, sidenote, table and toc-1 to toc-6 take none of the keys of the box (G03006)" $
+      testCase "root ADR 0547 I2, I3: caption, sidenote, table and toc-1 to toc-6 take none of the keys of the box (G03144)" $
         forM_ ["caption", "sidenote", "table", "toc-1", "toc-6"] $ \n ->
           forM_ ["background = \"gray\"", "padding = \"1zw\"", "border = \"black\"", "border-width = \"1pt\"", "border-style = \"dotted\"", "border-sides = [\"start\"]", "border-radius = \"1pt\""] $ \kv ->
-            (n, kv, codes (parseStyle (FileId 0) (swatches <> "\n[paragraph-styles." <> n <> "]\n" <> kv <> "\n"))) @?= (n, kv, ["G03006"]),
+            (n, kv, codes (parseStyle (FileId 0) (swatches <> "\n[paragraph-styles." <> n <> "]\n" <> kv <> "\n"))) @?= (n, kv, ["G03144"]),
       testCase "code takes border-style, border-sides and border-radius" $
         codes (parseStyle (FileId 0) "[paragraph-styles.code]\nborder-style = \"dotted\"\nborder-sides = [\"start\"]\nborder-radius = \"1mm\"\n") @?= [],
       testCase "@style-def takes the keys, border-sides as words separated by commas" $ do
@@ -2764,9 +2770,9 @@ regexStyleTests =
       testCase "the built-in paragraph styles have no regex styles" $ do
         s <- styleOf ""
         mapM_ (\n -> (paraStyle s (Just n) >>= psRegexStyles) @?= Nothing) ["body", "verse", "caption", "sidenote"],
-      testCase "the keys of a regex style (G03006)" $ do
-        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ style = \"bold\" }]\n") @?= ["G03006"]
-        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a' }]\n") @?= ["G03006"]
+      testCase "root ADR 0547 I2, I3: a missing key of a regex style is G03166, an unknown one G03136" $ do
+        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ style = \"bold\" }]\n") @?= ["G03166"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a' }]\n") @?= ["G03166"]
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"bold\", colour = \"x\" }]\n") @?= ["G03136"]
         codes (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 1, style = \"bold\" }]\n") @?= ["G03142"],
       testCase "a pattern outside the dialect is G03015, an unknown character style G03013" $ do
@@ -3000,7 +3006,7 @@ pageSizeTests =
       Right _ -> assertFailure ("not an error: " <> T.unpack v)
 
 {- | The size conflicts of docs/adr/0214 with [notes] mark-size written:
-G03253 alone, at the value of mark-size, before the conflict G03006
+G03253 alone, at the value of mark-size, before the conflict G03144
 (ADR 0344 I5); without mark-size the same styles give nothing (I1).
 -}
 markSizeConflictTests :: [TestTree]

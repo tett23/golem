@@ -14,6 +14,7 @@ module Golem.Bibliography.Names
     resolveBibliographyNames,
     resolveBibliographyShortNames,
     nameListProblems,
+    NameListCause (..),
     NameFormat (..),
     InitialFormat,
     parseInitialFormat,
@@ -173,7 +174,7 @@ resolveBibliographyShortNames :: Decl.BibliographyNames -> Either Text (NameList
 resolveBibliographyShortNames declaration = do
   case nameListProblems declaration of
     [] -> Right ()
-    (key, reason) : _ -> Left (key <> ": " <> reason)
+    (_, key, reason) : _ -> Left (key <> ": " <> reason)
   delimiter <- requiredOption "delimiter" (Decl.bnDelimiter declaration)
   lastDelimiter <- requiredOption "last-delimiter" (Decl.bnLastDelimiter declaration)
   pure (NameListFormat delimiter lastDelimiter (Decl.bnMax declaration) (fromMaybe 0 (Decl.bnUseFirst declaration)) (fromMaybe "" (Decl.bnEtAl declaration)), nameListExtras declaration)
@@ -181,16 +182,23 @@ resolveBibliographyShortNames declaration = do
 requiredOption :: Text -> Maybe a -> Either Text a
 requiredOption key = maybe (Left (key <> " は必須項目です")) Right
 
+{- | The cause of a problem of 'nameListProblems', for the project checker
+to choose its code (root ADR 0547): a count out of its range, an omission
+without max, a missing option, and retention over max.
+-}
+data NameListCause = CountOutOfRange | OmissionWithoutMaximum | MissingNameOption | RetentionOverMaximum
+  deriving stock (Eq, Show)
+
 -- | Shared count constraints for the project checker and the canonical resolver.
-nameListProblems :: Decl.BibliographyNames -> [(Text, Text)]
+nameListProblems :: Decl.BibliographyNames -> [(NameListCause, Text, Text)]
 nameListProblems names =
   let values = [("max", Decl.bnMax names), ("use-first", Decl.bnUseFirst names), ("use-last", Decl.bnUseLast names)]
       valid number = number >= 0 && toInteger number <= 2147483647
-      bounds = [(key, "名前の数は0以上2147483647以下の整数です") | (key, Just number) <- values, not (valid number)]
-      require key supplied = [(key, "必須項目がありません") | not supplied]
+      bounds = [(CountOutOfRange, key, "名前の数は0以上2147483647以下の整数です") | (key, Just number) <- values, not (valid number)]
+      require key supplied = [(MissingNameOption, key, "必須項目がありません") | not supplied]
    in bounds <> case Decl.bnMax names of
-        Nothing -> [(key, "max のない名前の表に省略の指定は書けません") | (key, supplied) <- [("use-first", isJust (Decl.bnUseFirst names)), ("use-last", isJust (Decl.bnUseLast names)), ("et-al", isJust (Decl.bnEtAl names))], supplied]
+        Nothing -> [(OmissionWithoutMaximum, key, "max のない名前の表に省略の指定は書けません") | (key, supplied) <- [("use-first", isJust (Decl.bnUseFirst names)), ("use-last", isJust (Decl.bnUseLast names)), ("et-al", isJust (Decl.bnEtAl names))], supplied]
         Just limit ->
           require "use-first" (isJust (Decl.bnUseFirst names))
             <> require "et-al" (isJust (Decl.bnEtAl names))
-            <> [(if isJust (Decl.bnUseLast names) then "use-last" else "use-first", "先頭と末尾の保持数の合計が max を超えています") | let lastCount = fromMaybe 0 (Decl.bnUseLast names), Just firstCount <- [Decl.bnUseFirst names], all valid [limit, firstCount, lastCount], toInteger firstCount + toInteger lastCount > toInteger limit]
+            <> [(RetentionOverMaximum, if isJust (Decl.bnUseLast names) then "use-last" else "use-first", "先頭と末尾の保持数の合計が max を超えています") | let lastCount = fromMaybe 0 (Decl.bnUseLast names), Just firstCount <- [Decl.bnUseFirst names], all valid [limit, firstCount, lastCount], toInteger firstCount + toInteger lastCount > toInteger limit]

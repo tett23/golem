@@ -57,13 +57,13 @@ visibleSeparatorTests =
       pdf <- miniPdf fakeProvider True style "前。\n---\n後。\n" []
       content <- BS.concat <$> inflateAll pdf
       length (rulesIn content) @?= 1,
-    testCase "root ADR 0398 A5: oversized text reports G07134 and rule length G03006" $ do
+    testCase "root ADR 0398 A5, root ADR 0547 I2, I3: oversized text reports G07134 and rule length G03143" $ do
       let textStyle = horizontalStyle <> TE.encodeUtf8 "\n[separators.default]\nkind = \"text\"\ntext = \"あいうえおかきくけこさしすせそ\"\n"
           ruleStyle = horizontalStyle <> "\n[separators.default]\nkind = \"rule\"\n[separators.default.rule]\nlength = \"1000zw\"\n"
       (textCodes, _) <- buildMini fakeProvider True textStyle "---\n後。\n" []
       (ruleCodes, _) <- buildMini fakeProvider True ruleStyle "---\n後。\n" []
       assertBool "text too long" (DiagnosticCode "G07134" `elem` textCodes)
-      assertBool "rule length is a style error" (DiagnosticCode "G03006" `elem` ruleCodes)
+      assertBool "rule length is a value out of its range" (DiagnosticCode "G03143" `elem` ruleCodes && DiagnosticCode "G03006" `notElem` ruleCodes)
   ]
     <> [ testCase ("root ADR 0398 I4: rule is centered inside its occupied line in " <> T.unpack mode <> " " <> T.unpack direction) $ do
            let fitting = if direction == "vertical" then replaceIn "lines = 30" "lines = 12" horizontalStyle else horizontalStyle

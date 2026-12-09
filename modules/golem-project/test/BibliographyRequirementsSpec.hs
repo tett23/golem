@@ -2,6 +2,7 @@ module BibliographyRequirementsSpec (tests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Bibliography.Style
 import Golem.Project.BibliographyRequirements
 import Test.Tasty
@@ -17,6 +18,18 @@ tests =
         testCase "root ADR 0475 I5: language collisions carry the original key paths" $
           let style = base {bsLanguages = Map.fromList [("ja", emptyBibliographyStyle), ("JA", emptyBibliographyStyle)]}
            in map (\(_, _, path, _) -> path) (bibliographyAllRequiredChecks (Bibliography "golem" (Map.singleton "mine" style))) @?= map (map ScopeKey) [["bibliography", "styles", "mine", "languages", "JA"], ["bibliography", "styles", "mine", "languages", "ja"]],
+        testCase "root ADR 0547 I2, I3: language tags that differ only in case are G03165" $
+          let style = base {bsLanguages = Map.fromList [("ja", emptyBibliographyStyle), ("JA", emptyBibliographyStyle)]}
+           in map (\(code, _, _, _) -> code) (bibliographyAllRequiredChecks (Bibliography "golem" (Map.singleton "mine" style))) @?= ["G03165", "G03165"],
+        testCase "root ADR 0547 I2, I3: a missing required item is G03166" $
+          codesOf (withoutCitation base) @?= [("citation", "G03166")],
+        testCase "root ADR 0547 I2, I3: use-first without max is G03144, max without use-first G03166, retention over max G03144" $ do
+          let named n = base {bsNames = Map.singleton "short" n}
+          codesOf (named emptyBibliographyNames {bnUseFirst = Just 1}) @?= [("names.short.use-first", "G03144")]
+          codesOf (named emptyBibliographyNames {bnMax = Just 2, bnEtAl = Just ""}) @?= [("names.short.use-first", "G03166")]
+          codesOf (named emptyBibliographyNames {bnMax = Just 2, bnUseFirst = Just 2, bnUseLast = Just 1, bnEtAl = Just ""}) @?= [("names.short.use-last", "G03144")],
+        testCase "root ADR 0547 I2: a missing item and a retention over max are G03166 and G03144 once each" $
+          codesOf (withoutCitation base) {bsNames = Map.singleton "short" emptyBibliographyNames {bnUseFirst = Just 1}} @?= [("citation", "G03166"), ("names.short.use-first", "G03144")],
         testCase "root ADR 0475 I1: a partial language override is checked after inheritance" $
           let style = base {bsLanguages = Map.singleton "en" emptyBibliographyStyle {bsCitationMode = Just "author-year"}}
            in assertBool "language citation-year" (any (\(_, _, path, _) -> path == map ScopeKey ["bibliography", "styles", "mine", "languages", "en", "citation-year"]) (bibliographyAllRequiredChecks (Bibliography "golem" (Map.singleton "mine" style))))
@@ -97,7 +110,7 @@ paths :: BibliographyStyle Int -> [Text]
 paths = pathsFor (BibliographyUse Nothing [])
 
 pathsFor :: BibliographyUse -> BibliographyStyle Int -> [Text]
-pathsFor use style = [foldPath (drop 3 path) | (code, _, path, _) <- bibliographyRequiredChecks "mine" use style, code == "G03006"]
+pathsFor use style = [foldPath (drop 3 path) | (_, _, path, _) <- bibliographyRequiredChecks "mine" use style]
 
 foldPath :: [Scope] -> Text
 foldPath = foldr (\scope rest -> case scope of ScopeKey key -> key <> (if rest == "" then "" else "." <> rest); ScopeIndex _ -> rest) ""
@@ -108,3 +121,11 @@ assertContains key result = assertBool (show (key, result)) (key `elem` result)
 -- | The declaration with every key omitted (root ADR 0495: a test fixture).
 emptyBibliographyStyle :: BibliographyStyle d
 emptyBibliographyStyle = BibliographyStyle Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
+
+-- | The path under the style and the code of each finding (root ADR 0547).
+codesOf :: BibliographyStyle Int -> [(Text, Text)]
+codesOf style = [(T.intercalate "." [k | ScopeKey k <- drop 3 path], code) | (code, _, path, _) <- bibliographyRequiredChecks "mine" (BibliographyUse Nothing []) style]
+
+-- | The base without citation.
+withoutCitation :: BibliographyStyle d -> BibliographyStyle d
+withoutCitation style = style {bsCitation = Nothing}

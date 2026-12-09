@@ -1830,7 +1830,10 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
   case r of
     Left ds -> do
-      when (isNothing approve && not inMemory && not keepPrevious && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) (mapM_ cleanDir dirs)
+      -- with a figure colour, a figure Golem cannot read stops the PDF as a failed conversion did
+      -- (G08010, G08011 and G08137 instead of G08113, root ADR 0547), and removes the stale outputs too (root ADR 0406, root ADR 0407)
+      let stale = map DiagnosticCode (["G08113", "G07145"] <> (if isJust (figureColor style) then ["G08010", "G08011", "G08137"] else []))
+      when (isNothing approve && not inMemory && not keepPrevious && any ((`elem` stale) . diagCode) ds) (mapM_ cleanDir dirs)
       pure ([], ds <> fontNotice, Nothing)
     Right ((output, notices, view, starts, screenOutput), fonts)
       -- golem preflight keeps the PDF in memory (golem-cli ADR 0006)

@@ -485,7 +485,7 @@ tests =
         codesIn "manifest.toml" @?= [],
       testCase "a style.toml error is reported on style.toml (golem-project ADR 0006)" $ withSystemTempDirectory "golem-lsp" $ \tmp -> do
         mapM_ (\f -> createDirectoryIfMissing True (takeDirectory (tmp </> f)) >> copyFile (root </> f) (tmp </> f)) ["manifest.toml", "a.gm", "b.gm", "common/values.gm"]
-        -- with size: without it, the missing key is a second G03006 (docs/adr ADR 0169)
+        -- with size: without it, the missing key is a G03166 (docs/adr ADR 0169, root ADR 0547)
         BS.writeFile (tmp </> "style.toml") "[page]\nsize = \"B6\"\nunknown = 1\n"
         ws <- openWorkspace tmp
         let codesIn p = [c | d <- fromMaybe [] (Map.lookup p (diagnosticsFor ws)), let DiagnosticCode c = diagCode d]

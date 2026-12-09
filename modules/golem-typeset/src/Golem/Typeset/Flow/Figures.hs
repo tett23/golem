@@ -982,18 +982,16 @@ loadFigures inp = do
               | otherwise -> pure (Left (Unplaced (P.importErrorText e)))
             Right ip -> recolorPdf (P.VectorFigure ip) ip
         | ".svg" `T.isSuffixOf` T.toLower s -> case S.readSvg bytes of
-            Left (S.SvgMalformed why) -> pure (Left (unreadable why))
-            Left (S.SvgBadSize why) -> pure $ Left $ case figureColor (piStyle inp) of
-              Nothing -> UnsizedSvg why
-              Just _ -> ColorConversion why
-            Left (S.SvgUnsupported us) -> pure $ Left $ case figureColor (piStyle inp) of
-              Nothing -> UnsupportedSvg us
-              Just _ -> ColorConversion "SVG の色の変換で扱えない要素または属性があります"
+            -- a figure Golem cannot read is G08010, G08137 or G08011 with a colour too;
+            -- G08113 is only for one it reads and cannot recolour (root ADR 0547)
+            Left (S.SvgMalformed why) -> pure (Left (Unplaced why))
+            Left (S.SvgBadSize why) -> pure (Left (UnsizedSvg why))
+            Left (S.SvgUnsupported us) -> pure (Left (UnsupportedSvg us))
             Right svg ->
               let drawing = svgDrawing svg
                in recolorPdf (P.SvgFigure drawing) (drawingImportedPage drawing)
         | otherwise -> case P.readImage bytes of
-            Left why -> pure (Left (unreadable (T.pack why)))
+            Left why -> pure (Left (Unplaced (T.pack why)))
             Right image -> case figureColor (piStyle inp) of
               Nothing -> pure (Right (P.RasterFigure image))
               Just swatch -> do
@@ -1011,10 +1009,6 @@ loadFigures inp = do
       P.OptionalContent -> True
       P.UnsupportedUserUnit -> True
       _ -> False
-
-    unreadable why = case figureColor (piStyle inp) of
-      Nothing -> Unplaced why
-      Just _ -> ColorConversion why
 
     recolorPdf original page = case figureColor (piStyle inp) of
       Nothing -> pure (Right original)

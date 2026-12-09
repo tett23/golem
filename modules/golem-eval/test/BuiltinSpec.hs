@@ -202,7 +202,7 @@ tests =
       ["G02096" | name `elem` ["column-break", "printings"], count > 0]
         <> ["G02096" | name == "no-page-break", count > 1]
         <> ["G02158" | name == "separator", count /= 1 || body]
-        <> ["G02009" | name == "set", count /= 1]
+        <> ["G02183" | name == "set", count /= 1]
         <> ["G02255" | name == "frame", count `notElem` [1, 2]]
         <> ["G02174" | name == "channel", count /= 1]
         <> ["G02032" | name == "figure", count /= 1]

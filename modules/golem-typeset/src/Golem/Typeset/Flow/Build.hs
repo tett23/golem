@@ -1597,7 +1597,8 @@ numberComposedFlow inp geom fe units widths composed =
       codeErrors = concatMap cbErrors (Map.elems codeBlocks)
       dimensionalBetween st name = maybe False (isJust . psSpaceBetweenDim) (paraStyle st (Just name))
       internalSpacingErrors =
-        [ diagnostic "G03006" Error (uSpan u) "キャプション内部の space-between には整数行を指定してください"
+        -- a dimension the caption and the sidenote styles cannot take inside (G03144, root ADR 0547)
+        [ diagnostic "G03144" Error (uSpan u) "キャプション内部の space-between には整数行を指定してください"
         | (_, u) <- units,
           dimensionalBetween (uStyle u) "caption",
           case uKind u of
@@ -1606,7 +1607,7 @@ numberComposedFlow inp geom fe units widths composed =
             UCode _ code -> isJust (codeCaption code)
             _ -> False
         ]
-          <> [ diagnostic "G03006" Error sp "傍注内部の space-between には整数行を指定してください"
+          <> [ diagnostic "G03144" Error sp "傍注内部の space-between には整数行を指定してください"
              | (i, c) <- Map.toList singles <> [(i, c) | (i, (c, _)) <- Map.toList besides],
                Just u <- [Map.lookup i unitAt],
                dimensionalBetween (uStyle u) "sidenote",

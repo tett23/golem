@@ -71,11 +71,11 @@ tests =
              value <- declaration (locatorDeclaration <> "[bibliography.styles.mine.types.book]\npieces=[]\ncitation=['book']\ncitation-year=[]\nsubsequent=['short']\n")
              Map.lookup "book" (Bib.bsTypeCitations value) @?= Just (Bib.BibliographyTypeCitations (Just ["book"]) (Just []) (Just ["short"]))
              Map.lookup "book" (Bib.bsTypes value) @?= Just (Bib.BibliographyType (Just []) Map.empty),
-           testCase "root ADR 0480 I3: typed templates do not replace mandatory global templates" $ do
-             codes (T.replace "citation=[]\n" "" locatorDeclaration <> "[bibliography.styles.mine.types.book]\npieces=[]\ncitation=[]\n") @?= ["G03006"]
-             codes (T.replace "citation-mode='numeric'" "citation-mode='author-year'" locatorDeclaration <> "[bibliography.styles.mine.types.book]\npieces=[]\ncitation-year=[]\n") @?= ["G03006"],
-           testCase "root ADR 0480 I3: citation-only type declarations still require pieces" $
-             codes (locatorDeclaration <> "[bibliography.styles.mine.types.book]\ncitation=[]\n") @?= ["G03006"],
+           testCase "root ADR 0480 I3, root ADR 0547 I2, I3: typed templates do not replace mandatory global templates (G03166)" $ do
+             codes (T.replace "citation=[]\n" "" locatorDeclaration <> "[bibliography.styles.mine.types.book]\npieces=[]\ncitation=[]\n") @?= ["G03166"]
+             codes (T.replace "citation-mode='numeric'" "citation-mode='author-year'" locatorDeclaration <> "[bibliography.styles.mine.types.book]\npieces=[]\ncitation-year=[]\n") @?= ["G03166"],
+           testCase "root ADR 0480 I3, root ADR 0547 I2, I3: citation-only type declarations still require pieces (G03166)" $
+             codes (locatorDeclaration <> "[bibliography.styles.mine.types.book]\ncitation=[]\n") @?= ["G03166"],
            testCase "root ADR 0480 I3: every unused type citation template is syntax checked" $
              mapM_ (\key -> codes (locatorDeclaration <> "[bibliography.styles.mine.types.unused]\npieces=[]\n" <> key <> "=['{typo}']\n") @?= ["G03304"]) ["citation", "citation-year", "subsequent"],
            testCase "root ADR 0480 I3: unused type citation templates require their short names" $

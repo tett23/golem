@@ -93,7 +93,12 @@ namesTests =
         codes (imported <> "[= w.f(1)]\n") @?= ["G02002"]
         codes (imported <> "@w.x\n") @?= ["G02009"]
         codes (imported <> "[w.x]\n") @?= ["G02022"]
-        codes (imported <> "[v.x] [nosuch]\n") @?= ["G02022", "G02160"]
+        codes (imported <> "[v.x] [nosuch]\n") @?= ["G02022", "G02160"],
+      testCase "root ADR 0547 I2, I3: @set without one name of a variable is G02183, an unknown block command G02009" $ do
+        gives "@set\n" ("G02183", 1, 4)
+        gives "@set a b\n" ("G02183", 1, 4)
+        codes "@set a = 1\n" @?= []
+        codes "@set\n\n@nosuch\n" @?= ["G02009", "G02183"]
     ]
 
 manifestKeyTests :: TestTree

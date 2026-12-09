@@ -78,30 +78,30 @@ readingRows =
     Row "a negative gap of lists" "[lists]\ngap = \"-1mm\"\n" "G03022" "\"-1mm\"" 0 Nothing,
     Row "a length that is not a string" "[paragraph-styles.body]\nindent = 1\n" "G03006" "1" 0 Nothing,
     Row "an aki amount in a dimension" "[paragraph-styles.body]\nindent = \"四分\"\n" "G03157" "\"四分\"" 0 Nothing,
-    Row "a rule with length and end-indent" "[paragraph-styles.body]\nrule-before = { length = \"10mm\", end-indent = \"1zw\" }\n" "G03006" "\"1zw\"" 0 Nothing
+    Row "root ADR 0547 I3: a rule with length and end-indent" "[paragraph-styles.body]\nrule-before = { length = \"10mm\", end-indent = \"1zw\" }\n" "G03144" "\"1zw\"" 0 Nothing
   ]
 
 -- | The checks after reading ('styleChecks').
 checkRows :: [Row]
 checkRows =
-  [ Row "a negative padding of code" "[paragraph-styles.code]\npadding = \"-1mm\"\n" "G03006" "\"-1mm\"" 0 Nothing,
+  [ Row "root ADR 0547 I3: a negative padding of code" "[paragraph-styles.code]\npadding = \"-1mm\"\n" "G03143" "\"-1mm\"" 0 Nothing,
     Row "a hidden folio gutter less than half the size (golem-driver ADR 0041)" "[hidden-folio]\nsize = \"6pt\"\ngutter = \"1pt\"\n" "G03029" "\"1pt\"" 0 Nothing,
-    Row "a negative padding of a character style" "[character-styles.code]\npadding = \"-1mm\"\n" "G03006" "\"-1mm\"" 0 Nothing,
-    Row "a key code does not take" "[paragraph-styles.code]\nindent = \"1zw\"\n" "G03006" "\"1zw\"" 0 Nothing,
-    Row "a key table does not take (docs/adr/0367)" "[paragraph-styles.table]\nsize = \"9pt\"\nindent = \"1zw\"\n" "G03006" "\"1zw\"" 0 Nothing,
-    Row "a background of caption (docs/adr/0271)" "[color.swatches.x]\ncmyk = [0, 0, 0, 0]\n[paragraph-styles.caption]\nbackground = \"x\"\n" "G03006" "background = \"x\"" 13 Nothing,
-    Row "a padding of a character style outside code" "[character-styles.em]\npadding = \"1mm\"\n" "G03006" "\"1mm\"" 0 Nothing,
-    Row "a border-width of sidenote (docs/adr/0271)" "[paragraph-styles.sidenote]\nborder-width = \"1mm\"\n" "G03006" "\"1mm\"" 0 Nothing,
+    Row "root ADR 0547 I3: a negative padding of a character style" "[character-styles.code]\npadding = \"-1mm\"\n" "G03143" "\"-1mm\"" 0 Nothing,
+    Row "root ADR 0547 I3: a key code does not take" "[paragraph-styles.code]\nindent = \"1zw\"\n" "G03144" "\"1zw\"" 0 Nothing,
+    Row "root ADR 0547 I3: a key table does not take (docs/adr/0367)" "[paragraph-styles.table]\nsize = \"9pt\"\nindent = \"1zw\"\n" "G03144" "\"1zw\"" 0 Nothing,
+    Row "root ADR 0547 I3: a background of caption (docs/adr/0271)" "[color.swatches.x]\ncmyk = [0, 0, 0, 0]\n[paragraph-styles.caption]\nbackground = \"x\"\n" "G03144" "background = \"x\"" 13 Nothing,
+    Row "root ADR 0547 I3: a padding of a character style outside code" "[character-styles.em]\npadding = \"1mm\"\n" "G03144" "\"1mm\"" 0 Nothing,
+    Row "root ADR 0547 I3: a border-width of sidenote (docs/adr/0271)" "[paragraph-styles.sidenote]\nborder-width = \"1mm\"\n" "G03144" "\"1mm\"" 0 Nothing,
     Row "a border-width of a style in zw (docs/adr/0271)" "[paragraph-styles.body]\nborder-width = \"1zw\"\n" "G03006" "\"1zw\"" 0 Nothing,
-    Row "a negative border-radius (docs/adr/0271)" "[paragraph-styles.body]\nborder-radius = \"-1mm\"\n" "G03006" "\"-1mm\"" 0 Nothing,
+    Row "root ADR 0547 I3: a negative border-radius (docs/adr/0271)" "[paragraph-styles.body]\nborder-radius = \"-1mm\"\n" "G03143" "\"-1mm\"" 0 Nothing,
     Row "a border-width of code in zw" "[paragraph-styles.code]\nborder-width = \"1zw\"\n" "G03006" "\"1zw\"" 0 Nothing,
     Row "a style name with a capital" "[paragraph-styles.Body]\nindent = \"1zw\"\n" "G03146" "Body]" 0 Nothing,
     Row "a number format of a heading" "[headings.1]\nnumber = \"{x}\"\n" "G03006" "\"{x}\"" 0 Nothing,
     Row "a number of code without a placeholder" "[code]\nnumber = \"x\"\n" "G03006" "\"x\"" 0 Nothing,
     Row "a number format of figures" "[figures]\nnumber = \"{x}\"\n" "G03006" "\"{x}\"" 0 Nothing,
     Row "an explicit hyphen penalty out of range" "[composition]\nexplicit-hyphen-penalty = 10001\n" "G03143" "10001" 0 Nothing,
-    Row "a rule of caption" "[paragraph-styles.caption]\nrule-after = { weight = \"1pt\" }\n" "G03006" "{ weight" 0 Nothing,
-    Row "a rule of length 0 or less" (grid <> "[paragraph-styles.body]\nrule-before = { start-indent = \"50zw\" }\n") "G03006" "{ start-indent" 0 Nothing,
+    Row "root ADR 0547 I3: a rule of caption" "[paragraph-styles.caption]\nrule-after = { weight = \"1pt\" }\n" "G03144" "{ weight" 0 Nothing,
+    Row "root ADR 0547 I3: a rule of length 0 or less" (grid <> "[paragraph-styles.body]\nrule-before = { start-indent = \"50zw\" }\n") "G03143" "{ start-indent" 0 Nothing,
     Row "a font role not in [fonts] of a heading" "[headings.1]\nfont = \"nothere\"\n" "G03008" "\"nothere\"" 0 Nothing,
     Row "a font role not in [fonts] of a character style" "[character-styles.em]\nfont = \"nothere\"\n" "G03008" "\"nothere\"" 0 Nothing,
     Row "a font role not in [fonts] of a paragraph style" "[paragraph-styles.body]\nfont = \"nothere\"\n" "G03008" "\"nothere\"" 0 Nothing,

@@ -25,7 +25,7 @@ import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Support
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -209,14 +209,26 @@ callsTests =
         withBook [("a.gm", "前\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"), ("functions/scene.emet", "import Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n")] "" $ \tmp -> do
           e <- evaluated tmp
           functionPaths tmp (evProject e) >>= (@?= ["functions/scene.emet"]),
-      testCase "root ADR 0398 A5: missing separator function points to style.toml" $
+      testCase "root ADR 0398 A5, root ADR 0547 I2, I3: a missing separator function file is G03002 at style.toml" $
         withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/missing.emet\"\ncommand = \"scene-break\"\n")] "" $ \tmp -> do
           e <- evaluated tmp
-          assertEqual (show (evDiagnostics e)) [("G03006", evStyleFile e)] [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code == "G03006"],
-      testCase "root ADR 0398 A5: invalid separator function signature points to style.toml" $
+          assertEqual (show (evDiagnostics e)) [("G03002", evStyleFile e)] [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03002", "G03006"]],
+      -- a path written with .. is refused when style.toml is read; a link that leaves the root reaches the function
+      testCase "root ADR 0547 I2, I3: a separator function file outside the root is G03003 at style.toml" $
+        withSystemTempDirectory "golem-outside" $ \outside -> withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/link.emet\"\ncommand = \"scene-break\"\n")] "" $ \tmp -> do
+          BS.writeFile (outside </> "scene.emet") "import Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n"
+          createDirectoryIfMissing True (tmp </> "functions")
+          createFileLink (outside </> "scene.emet") (tmp </> "functions/link.emet")
+          e <- evaluated tmp
+          assertEqual (show (evDiagnostics e)) [("G03003", evStyleFile e)] [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03003", "G03006"]],
+      testCase "root ADR 0398 A5, root ADR 0547 I2, I3: a separator function with arguments is G03170 at style.toml" $
         withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"), ("functions/scene.emet", "import Golem.Block\npub block \"scene-break\" sceneBreak :: String -> Blocks\nsceneBreak name = []\n")] "" $ \tmp -> do
           e <- evaluated tmp
-          [("G03006", evStyleFile e)] @?= [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code == "G03006"],
+          [("G03170", evStyleFile e)] @?= [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03006", "G03141", "G03170"]],
+      testCase "root ADR 0547 I2, I3: a separator function the .emet does not have is G03141 at style.toml" $
+        withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"nothing\"\n"), ("functions/scene.emet", "import Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n")] "" $ \tmp -> do
+          e <- evaluated tmp
+          [("G03141", evStyleFile e)] @?= [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03006", "G03141", "G03170"]],
       testCase "root ADR 0398 I8 A6: separator function expands empty, blank and multiple blocks" $ do
         let style = "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"
             cases =

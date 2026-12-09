@@ -1150,7 +1150,8 @@ noticeTests =
         at "@style-def paragraph sidenote first-line-indent=\"0mm\"\n\nx\n" @?= []
         at "@style-def paragraph quote indent=0zw\n\nx\n" @?= []
         [c | (c, _, _, _) <- diagsWith sctx "@style-def paragraph caption indent=1zw\n\nx\n", c /= "G02062"] @?= []
-        [c | (c, _, _, _) <- diagsWith sctx "@style-def paragraph table indent=1zw\n\nx\n"] @?= ["G03006"]
+        -- root ADR 0547 I2, I3: an indent table cannot take is G03144
+        [c | (c, _, _, _) <- diagsWith sctx "@style-def paragraph table indent=1zw\n\nx\n"] @?= ["G03144"]
         let (_, ds, _) = runS sctx "@style-def paragraph table indent=0zw\n\nx\n"
         sort [(diagCode d, diagSeverity d) | d <- ds] @?= [(DiagnosticCode "G02062", Notice), (DiagnosticCode "G03100", Notice)],
       -- docs/adr/0189
@@ -1350,13 +1351,13 @@ settingsTests =
       testCase "a value of the wrong type in @style-def is in Japanese (golem-project ADR 0007)" $ do
         let (_, ds, _) = runS sctx "@style-def character term font=1\n\nx\n"
         [(x, diagMessage d) | d <- ds, let { DiagnosticCode x = diagCode d }] @?= [("G03142", "@style-def の値が不正です: font には文字列を書きます（整数が書かれています）")],
-      testCase "the errors of @style-def regex (docs/adr ADR 0015)" $ do
+      testCase "the errors of @style-def regex (docs/adr ADR 0015); root ADR 0547 I2, I3: a missing key G03166, an unknown key G03136" $ do
         codesS "@style-def regex nope pattern=x style=bold\n" @?= ["G03013"]
-        codesS "@style-def regex body style=bold\n" @?= ["G03006"]
+        codesS "@style-def regex body style=bold\n" @?= ["G03166"]
         codesS "@style-def regex body pattern=\"\\\\1\" style=bold\n" @?= ["G03015"]
-        codesS "@style-def regex body\n" @?= ["G03006"]
+        codesS "@style-def regex body\n" @?= ["G03166"]
         codesS "@style-def regex body pattern=x style=nope\n" @?= ["G03013"]
-        codesS "@style-def regex body pattern=x style=bold colour=x\n" @?= ["G03006"]
+        codesS "@style-def regex body pattern=x style=bold colour=x\n" @?= ["G03136"]
         codesS "@style-def regex body pattern=x pattern=y style=bold\n" @?= ["G02077"],
       testCase "a wrong regex style is reported at its line and dropped, the others stay" $ do
         let src = "@style-def regex body pattern=a style=bold\n@style-def regex body pattern=\"\\\\1\" style=bold\n@style-def regex body pattern=b style=nope\n\nab\n"

@@ -1208,7 +1208,7 @@ tomlDiagnosticsBy codeAt fid src = map one
 {- | The code of a message of toml-parser by its cause (root ADR 0547): an
 unknown key of manifest.toml and style.toml is G03136 (the codes of its
 path G03001, G03006, G03017, G03020 and G03022 before), a missing key of
-manifest.toml G03135, and a value of the wrong type G03137 in
+manifest.toml G03135 and of style.toml G03166, and a value of the wrong type G03137 in
 manifest.toml and G03142 in style.toml. The other messages, and those of
 the other paths, keep the code of their path.
 -}
@@ -1216,6 +1216,7 @@ schemaCauseCode :: Text -> String -> Text
 schemaCauseCode code msg
   | "unexpected key: " `isPrefixOf` msg, code `elem` ["G03001", "G03006", "G03017", "G03020", "G03022"] = "G03136"
   | "missing key: " `isPrefixOf` msg, code == "G03001" = "G03135"
+  | "missing key: " `isPrefixOf` msg, code == "G03006" = "G03166"
   | wrongType, code == "G03001" = "G03137"
   | wrongType, code == "G03006" = "G03142"
   | otherwise = code

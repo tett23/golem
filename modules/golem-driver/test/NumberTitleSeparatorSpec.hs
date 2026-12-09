@@ -177,6 +177,6 @@ separatorKeyTests =
   [ testCase "ADR 0372: a separator that is not a string is G03142 (root ADR 0547 I2), in [headings.1] and in a paragraph style" $ do
       errorCodes (sepStyle "number-title-separator = 1\n" "" "") >>= (@?= [DiagnosticCode "G03142"])
       errorCodes (sepStyle "" "" "number-title-separator = true\n") >>= (@?= [DiagnosticCode "G03142"]),
-    testCase "ADR 0372: the paragraph style code cannot have a separator (G03006)" $
-      errorCodes (horizontalStyle <> TE.encodeUtf8 "\n[paragraph-styles.code]\nnumber-title-separator = \"：\"\n") >>= (@?= [DiagnosticCode "G03006"])
+    testCase "ADR 0372, root ADR 0547 I2, I3: the paragraph style code cannot have a separator (G03144)" $
+      errorCodes (horizontalStyle <> TE.encodeUtf8 "\n[paragraph-styles.code]\nnumber-title-separator = \"：\"\n") >>= (@?= [DiagnosticCode "G03144"])
   ]

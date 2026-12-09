@@ -580,6 +580,7 @@ RGB の三つの成分が同じ画素も、白黒の濃淡として扱います�
 HTML と EPUB ではスウォッチの CMYK を RGB に換算し、色を変えた JPEG は PNG として書きます。
 元のファイルは変更しません。
 変換できない画像には G08113 を出し、その図版を使う出力を作りません。
+PDF では、壊れた PNG や JPEG のファイル、インターレースの PNG、読めない SVG は、[code: color] によらず G08010 になります。
 JPEG の色変換は、8-bit の Huffman 符号化による baseline、extended sequential、progressive の DCT 方式を扱います。
 12-bit、lossless、arithmetic coding などの非対応方式を指定すると、G08113 のエラーになります。
 [code: color] を省くと、この復号方式の制限は適用しません。
