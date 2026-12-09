@@ -1919,6 +1919,9 @@ PDF を組むときに出るエラーです。
   保存し終えてから、もう一度 [code: golem migrate] を実行してください。
 = [strong: G03335 [code: ファイルを書き換えられませんでした: …]]
   ファイルのあるフォルダに書く権限と、ディスクの空きを確かめてください。
+= [strong: G03336 [code: 一つの表に @table-style が二つ以上あるので、どれを @style にするか決められず、書き換えません。一つにしてください]]
+  [code: @style] の無い一つの表に、[code: @table-style] が二つ以上付いています。
+  表のスタイルを一つ決め、ほかの [code: @table-style] を消してから、もう一度 [code: golem migrate] を実行してください。
 
 @nonumber
 ## お知らせ

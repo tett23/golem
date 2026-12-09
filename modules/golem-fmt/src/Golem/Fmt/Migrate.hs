@@ -23,7 +23,7 @@ import Control.Monad (foldM)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
-import Data.List (sortOn)
+import Data.List (partition, sortOn)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -91,16 +91,18 @@ data Overrides = Overrides
 
 {- | The source with the rules given applied in the order of 'allRules',
 and the notices of the places left alone; the syntax diagnostics of the
-source when it has a syntax error, or G03332 when a rule made one.
+source when it has a syntax error, the G03336 errors of the tables with
+several @table-style, or G03332 when a rule made a syntax error.
 -}
 migrate :: Overrides -> [Rule] -> Text -> Either [Diagnostic] (Text, [Diagnostic])
 migrate overrides chosen src
   | hasErrors syntax = Left syntax
+  | not (null refused) = Left refused
   | otherwise = (,notices) <$> foldM step src [r | r <- allRules, r `elem` chosen]
   where
     syntax = snd (parse (FileId 0) src)
     -- the places of the source, which the other rules do not move
-    notices = [d | TableStyle0542 `elem` chosen, Left d <- tableStyleSites overrides src]
+    (refused, notices) = partition ((== Error) . diagSeverity) [d | TableStyle0542 `elem` chosen, Left d <- tableStyleSites overrides src]
     step cur r =
       let next = apply overrides r cur
           errors = filter ((== Error) . diagSeverity) (snd (parse (FileId 0) next))
@@ -208,9 +210,10 @@ importedNames = concatMap $ \(A.Located _ b) -> case b of
 -- ------------------------------------------------------------------ @table-style
 
 {- | The name of each sole built-in @table-style of a table to write @style
-(root ADR 0542), or a G03333 notice where the table has @style too. A table
-with two @table-style, or where the project or the file overrides table,
-table-style or style, is left alone without a notice.
+(root ADR 0542), a G03333 notice where the table has @style too, or a G03336
+error at each @table-style from the second of a table without @style. A
+table where the project or the file overrides table, table-style or style
+is left alone without a diagnostic.
 -}
 tableStyleSites :: Overrides -> Text -> [Either Diagnostic SrcSpan]
 tableStyleSites overrides src = sortOn place (concatMap editsOf blocks)
@@ -234,7 +237,9 @@ tableStyleSites overrides src = sortOn place (concatMap editsOf blocks)
                 old : rest <- legacy =
                   if any (isCommand "style") cmds
                     then [Left (notice "G03333" old "同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください")]
-                    else [Right old | null rest]
+                    else case rest of
+                      [] -> [Right old]
+                      _ -> [Left (diagnostic "G03336" Error nsp "一つの表に @table-style が二つ以上あるので、どれを @style にするか決められず、書き換えません。一つにしてください") | nsp <- rest]
               | otherwise = []
          in own <> concatMap editsOf cmds <> maybe [] editsOf body
       A.BlockCommand _ _ body -> concatMap editsOf body

@@ -146,6 +146,13 @@ migrateTests =
         (code, out, codesIn err) @?= (ExitSuccess, "", ["G03333"])
         assertBool err ("notice[G03333]" `isInfixOf` err)
         after @?= files,
+      testCase "root ADR 0657: two @table-style on a table without @style are G03336, with --check too, and no file changes" $ do
+        let files = project ["a.gm", "b.gm"] [("a.gm", oldRuby), ("b.gm", "@table-style a\n@table-style b\n| a |\n|---|\n| b |\n")]
+        ([(c1, o1, e1), (c2, o2, e2)], after) <- runs files [["migrate", "--check"], ["migrate"]]
+        (c1, o1, codesIn e1) @?= (ExitFailure 1, "", ["G03336"])
+        (c2, o2, codesIn e2) @?= (ExitFailure 1, "", ["G03336"])
+        assertBool e2 ("b.gm:2:" `isInfixOf` e2)
+        after @?= files,
       testCase "root ADR 0657 I10: a project whose plugin overrides ruby keeps its rubies" $ do
         let manifest = manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
             files = [("manifest.toml", manifest), ("a.gm", oldRuby <> "\n@import v.gm as v\n"), ("v.gm", "@set x = 1\n")]

@@ -9,7 +9,7 @@ module MigrateSpec (migrateTests, oldNotations) where
 import Control.Monad (forM_)
 import Data.Text (Text)
 import Golem.Fmt.Migrate
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
@@ -87,7 +87,6 @@ cases = \case
       ("@table-style   grid\n|a|\n|---|\n|b|\n", "@style   grid\n|a|\n|---|\n|b|\n"),
       same "@table-style grid\n本文。\n",
       same "@style body\n@table-style grid\n| a |\n|---|\n| b |\n",
-      same "@table-style a\n@table-style b\n| a |\n|---|\n| b |\n",
       same "@import f.emet { table-style }\n\n@table-style grid\n| a |\n|---|\n| b |\n"
     ]
   IndexEscape0544 ->
@@ -140,6 +139,20 @@ migrateTests =
         map (\d -> (diagCode d, diagSeverity d)) ds @?= replicate 2 (DiagnosticCode "G03333", Notice)
         (_, ds') <- after none [Ruby0511] table
         ds' @?= [],
+      testCase "root ADR 0657: several @table-style on a table without @style are a G03336 error at each from the second, and nothing is rewritten" $ do
+        let two = "@table-style a\n@table-style b\n| a |\n|---|\n| b |\n"
+            three = "@table-style a\n@table-style b\n@table-style c\n| a |\n|---|\n| b |\n"
+            sole = "@table-style grid\n| a |\n|---|\n| b |\n"
+            errorsOf src = case migrate none allRules src of
+              Left ds -> pure [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds]
+              Right r -> assertFailure (show r)
+        errorsOf two >>= (@?= [(DiagnosticCode "G03336", Error, 16)])
+        errorsOf three >>= (@?= [(DiagnosticCode "G03336", Error, 16), (DiagnosticCode "G03336", Error, 31)])
+        errorsOf (sole <> "\n" <> two) >>= (@?= [(DiagnosticCode "G03336", Error, 53)])
+        after none [Ruby0511] two >>= (@?= (two, []))
+        after (Overrides [] ["table-style"]) allRules two >>= (@?= (two, []))
+        (_, ds) <- after none [TableStyle0542] ("@style body\n" <> two)
+        map diagCode ds @?= [DiagnosticCode "G03333"],
       testCase "root ADR 0657 I1: every rule, and all of them, rewrite nothing the second time" $
         forM_ ((allRules, [a <> "\n" <> b | a <- oldNotations, b <- oldNotations]) : [([r], map fst (cases r)) | r <- allRules]) $ \(rs, sources) ->
           forM_ sources $ \src -> do
