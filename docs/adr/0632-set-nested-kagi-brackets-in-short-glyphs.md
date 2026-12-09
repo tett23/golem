@@ -1,6 +1,6 @@
 # ADR 0632: 入れ子のかぎ括弧を小かぎで組む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

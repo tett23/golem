@@ -1246,7 +1246,11 @@ data Composition = Composition
     {- | [composition.tate-chu-yoko] tracking: the space between two
     characters inside a tate-chu-yoko, in thousandths of its size (root ADR
     0507)
-    -} compTcyTracking :: !Int
+    -} compTcyTracking :: !Int,
+    {- | [composition] nested-kagi = "short": the nested kagi brackets are
+    set in their short glyphs in the PDF (root ADR 0632); "normal", the
+    default, is False
+    -} compNestedKagiShort :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -2236,7 +2240,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0
+defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
 
 defaultStyle :: Style
 defaultStyle =
@@ -2928,6 +2932,7 @@ instance FromValue Composition where
     hx <- optKey "hyphenation-exceptions"
     parts <- enumKey "keep-parts" keepPartsValues
     tcy <- optKey "tate-chu-yoko"
+    nk <- enumKey "nested-kagi" nestedKagiValues
     let d = defaultComposition
     pure
       Composition
@@ -2944,7 +2949,8 @@ instance FromValue Composition where
           compNumberUnitPenalty = fromMaybe (compNumberUnitPenalty d) nu,
           compHyphenationExceptions = fromMaybe Map.empty hx,
           compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn,
-          compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy
+          compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy,
+          compNestedKagiShort = maybe (compNestedKagiShort d) (== "short") nk
         }
 
 instance FromValue SidenoteStyle where

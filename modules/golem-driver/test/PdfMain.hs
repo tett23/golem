@@ -16,6 +16,7 @@ import KaomojiAaEmojiSpec (kaomojiAaEmojiTests)
 import KunojiSpec (kunojiTests)
 import LatinWordFontSpec (latinWordFontTests)
 import LinkSpec (linkTests)
+import NestedKagiSpec (nestedKagiTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
 import PdfSpec
@@ -59,6 +60,7 @@ tests =
       kaomojiAaEmojiTests,
       kunojiTests,
       latinWordFontTests,
+      nestedKagiTests,
       testGroup "code blocks and code (golem-driver ADR 0017)" codeTests,
       testGroup "the background of inline code (golem-driver ADR 0029)" inlineCodeBackgroundTests,
       testGroup "the link annotations of the PDF (docs/adr ADR 0182)" linkTests,

@@ -692,7 +692,8 @@ buildCore approval inMemory opts0 = do
                 not (hasErrors (finish evDiags)),
                 null marksDiags,
                 let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
-                    checkFonts = bookHasInline isInlineFontControl book,
+                    -- the nested kagi brackets of "short" too: G08138 (root ADR 0632)
+                    checkFonts = bookHasInline isInlineFontControl book || compNestedKagiShort (stComposition (styleFor TargetPdf)),
                 checkHide || checkFit || checkFonts -> do
                   (_, _, bib) <- loadBibliography (optFiles opts) project
                   let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book bib

@@ -71,6 +71,7 @@ import LineBreakingSpec (lineBreakingTests)
 import LinePitchGapSpec (linePitchGapTests)
 import LinkSpec (linkTests)
 import NarrowPunctuationSpec (narrowPunctuationTests)
+import NestedKagiSpec (nestedKagiTests)
 import NoBreakEnum (noBreakTests)
 import NoteSplitSpec (noteSplitTests)
 import NumberUnitSpec (numberUnitTests)
@@ -452,6 +453,7 @@ tests =
       tableCaptionTests,
       noteSplitTests,
       combiningTests,
+      nestedKagiTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,

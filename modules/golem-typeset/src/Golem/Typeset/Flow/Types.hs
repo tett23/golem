@@ -544,6 +544,8 @@ composeEnv bookLang style geom fonts assumed look =
           ceSizeSourceOf = restyleSource style,
           ceVertical = pgVertical geom,
           ceKinsokuStrict = compKinsokuStrict comp,
+          -- [composition] nested-kagi (root ADR 0632)
+          ceNestedKagi = compNestedKagiShort comp,
           ceHanging = compHanging comp,
           ceProtrusion = compProtrusion comp,
           ceExplicitHyphenPenalty = compExplicitHyphenPenalty comp,

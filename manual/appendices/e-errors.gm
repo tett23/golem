@@ -1413,6 +1413,12 @@ PDF を組むときに出るエラーです。
   メッセージの括弧の中の理由を見て、画像を書き出し直してください。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
   HTML と EPUB を組むときも、写す SVG を読めなければ、[code: SVG の図版を読めません: …] のメッセージで出て、HTML と EPUB を書きません。
+= [strong: G08138 [code: フォントに小かぎの字形がありません: …]]
+  [code: style.toml] の [code: \[composition\]] に [code: nested-kagi = "short"] を書きましたが、入れ子のかぎ括弧を組むフォントが小かぎの字形を持ちません。
+  そのかぎ括弧は普通の字形で組み、PDF は書きます。警告は、当たるかぎ括弧の一つずつに出ます。
+  小かぎを持つのは、Adobe-Japan1-4 以降の CID キーのフォントです。Noto Serif JP のような Adobe-Identity のフォントは持ちません。
+  小かぎで組みたいならフォントを替え、替えないなら [code: nested-kagi] を消してください。
+  PDF を組むとき（[code: golem build] の PDF と [code: golem check]）にだけ出ます。
 = [strong: G08123 [code: 図版を PDF に置けません: …]]
   PDF の画像が、Golem が取り込まない機能を使っています。
   フォントを埋め込んでいない、特色やレイヤーを含む、RGB のインライン画像がある、扱わない圧縮（[code: JPXDecode] など）を使う、[code: UserUnit] が 1 でない、といった場合です。
