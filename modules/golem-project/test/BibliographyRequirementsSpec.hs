@@ -28,6 +28,8 @@ tests =
           codesOf (named emptyBibliographyNames {bnUseFirst = Just 1}) @?= [("names.short.use-first", "G03144")]
           codesOf (named emptyBibliographyNames {bnMax = Just 2, bnEtAl = Just ""}) @?= [("names.short.use-first", "G03166")]
           codesOf (named emptyBibliographyNames {bnMax = Just 2, bnUseFirst = Just 2, bnUseLast = Just 1, bnEtAl = Just ""}) @?= [("names.short.use-last", "G03144")],
+        testCase "root ADR 0547 I2, I3: a count of a name table out of its range is G03143" $
+          lookup "names.short.max" (codesOf base {bsNames = Map.singleton "short" emptyBibliographyNames {bnMax = Just (-1)}}) @?= Just "G03143",
         testCase "root ADR 0547 I2: a missing item and a retention over max are G03166 and G03144 once each" $
           codesOf (withoutCitation base) {bsNames = Map.singleton "short" emptyBibliographyNames {bnUseFirst = Just 1}} @?= [("citation", "G03166"), ("names.short.use-first", "G03144")],
         testCase "root ADR 0475 I1: a partial language override is checked after inheritance" $

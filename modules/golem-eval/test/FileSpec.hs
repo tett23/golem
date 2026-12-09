@@ -1359,6 +1359,10 @@ settingsTests =
         codesS "@style-def regex body pattern=x style=nope\n" @?= ["G03013"]
         codesS "@style-def regex body pattern=x style=bold colour=x\n" @?= ["G03136"]
         codesS "@style-def regex body pattern=x pattern=y style=bold\n" @?= ["G02077"],
+      testCase "root ADR 0547 I2, I3: regex-styles in @style-def paragraph is an unknown key (G03136), a rule of a wrong type G03142" $ do
+        codesS "@style-def paragraph p regex-styles=x\n" @?= ["G03136"]
+        codesS "@style-def paragraph p rule-before=solid\n" @?= ["G03142"]
+        codesS "@style-def paragraph p rule-before=true\n" @?= ["G03006"],
       testCase "a wrong regex style is reported at its line and dropped, the others stay" $ do
         let src = "@style-def regex body pattern=a style=bold\n@style-def regex body pattern=\"\\\\1\" style=bold\n@style-def regex body pattern=b style=nope\n\nab\n"
             (bs, ds, r) = runS sctx src

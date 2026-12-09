@@ -60,7 +60,8 @@ tests =
       pageTests,
       akiTests,
       valueTests,
-      restTests
+      restTests,
+      readTests
     ]
 
 manifestTests :: TestTree
@@ -222,4 +223,68 @@ restTests =
         styleCodes (gridPage <> "[paragraph-styles.section]\nrule-before = { weight = \"1pt\", start-indent = \"30zw\" }\n") @?= ["G03143"],
       testCase "root ADR 0547 I2: a key a style cannot take and a negative padding are G03144 and G03143 once each" $
         sort (styleCodes "[character-styles.term]\nwrap-mark = \"→\"\n[character-styles.code]\npadding = \"-1pt\"\n") @?= ["G03143", "G03144"]
+    ]
+
+{- | The causes a reader of style.toml finds when it reads a value, decided
+on 2026-12-09: a value out of its range is G03143 and a value of a wrong
+type G03142 there too, as after reading; a separator whose function is
+outside the root is G03003, as when the build finds it; the other causes
+of a separator take the code of the same cause elsewhere; G03006 keeps the
+values written in a wrong form.
+-}
+readTests :: TestTree
+readTests =
+  testGroup
+    "causes found when style.toml is read"
+    [ testCase "root ADR 0547 I2, I3: a halftone, a hidden folio and a heading level out of their range are G03143" $ do
+        styleCodes "[halftones.a]\ndpi = 100\n" @?= ["G03143"]
+        styleCodes "[hidden-folio]\nsize = \"0pt\"\n" @?= ["G03143"]
+        styleCodes "[headings.7]\n" @?= ["G03143"],
+      testCase "root ADR 0547 I2, I3: a negative dimension where a dimension is not negative is G03143" $ do
+        styleCodes "[paragraph-styles.quote]\nborder-width = \"-1pt\"\n" @?= ["G03143"]
+        styleCodes "[paragraph-styles.quote]\nindent = \"-1zw\"\n" @?= ["G03143"],
+      testCase "root ADR 0547 I2, I3: a gradient stop and a radius out of their range are G03143, from and to at one point G03144" $ do
+        let swatch = "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n"
+            radial written radius = swatch <> "[gradients.g]\nkind = \"radial\"\ncenter = [\"0pt\", \"0pt\"]\nradius = " <> radius <> "\nstops = " <> written <> "\n"
+            stops = "[{ at = 0, color = \"red\" }, { at = 1, color = \"red\" }]"
+        styleCodes (radial stops "\"0pt\"") @?= ["G03143"]
+        styleCodes (radial "[{ at = 0, color = \"red\" }, { at = 2, color = \"red\" }]" "\"5pt\"") @?= ["G03143"]
+        styleCodes (radial "[{ at = 0, color = \"red\" }, { at = \"1\", color = \"red\" }]" "\"5pt\"") @?= ["G03142"]
+        styleCodes (swatch <> "[gradients.g]\nkind = \"linear\"\nfrom = [\"1pt\", \"1pt\"]\nto = [\"1pt\", \"1pt\"]\nstops = " <> stops <> "\n") @?= ["G03144"],
+      testCase "root ADR 0547 I2, I3: a value of a wrong type that a reader of Golem rejects is G03142" $ do
+        styleCodes "[hidden-folio]\nsize = 1\n" @?= ["G03142"]
+        styleCodes "[paragraph-styles.quote]\nline-pitch = 1\n" @?= ["G03142"]
+        styleCodes "[paragraph-styles.quote]\nrule-before = { length = \"10mm\", color = 1 }\n" @?= ["G03142"]
+        styleCodes "[halftones.a]\ndpi = 600\n[halftones.a.c]\nlpi = 175\nangle = \"15\"\n" @?= ["G03142"],
+      testCase "root ADR 0547 I3: values written in a wrong form stay G03006" $ do
+        styleCodes "[hidden-folio]\nsize = \"12\"\n" @?= ["G03006"]
+        styleCodes "[hidden-folio]\nsize = \"1zw\"\n" @?= ["G03006"]
+        styleCodes "[paragraph-styles.quote]\nrule-before = true\n" @?= ["G03006"]
+        styleCodes "[paragraph-styles.quote]\nborder-style = \"wavy\"\n" @?= ["G03006"],
+      testCase "root ADR 0547 I2, I3: an unknown kind of [code.colors] is G03136" $
+        styleCodes "[code.colors]\nnothere = \"x\"\n" @?= ["G03136"],
+      testCase "root ADR 0547 I2, I3: a negative overhang of ruby is G03143" $
+        styleCodes "[composition.ruby]\noverhang = \"-1pt\"\n" @?= ["G03143"],
+      testCase "root ADR 0547 I2, I3: a separator outside the root is G03003" $ do
+        styleCodes "[separators.s]\nfunction = \"../scene.emet\"\ncommand = \"scene\"\n" @?= ["G03003"]
+        styleCodes "[separators.s]\nfunction = \"/abs/scene.emet\"\ncommand = \"scene\"\n" @?= ["G03003"],
+      testCase "root ADR 0547 I2, I3: the causes of a separator have the codes of the same causes elsewhere" $ do
+        let separator body = styleCodes ("[separators.s]\n" <> body)
+        separator "kind = \"blank\"\n" @?= ["G03166"]
+        separator "kind = \"blank\"\nlines = 0\n" @?= ["G03143"]
+        separator "kind = \"blank\"\nlines = 1\ntext = \"*\"\n" @?= ["G03144"]
+        separator "kind = \"rule\"\nspace-before = -1\n" @?= ["G03143"]
+        separator "kind = \"rule\"\nalign = \"middle\"\n" @?= ["G03006"]
+        separator "kind = \"rule\"\nlines = 1\n" @?= ["G03144"]
+        separator "kind = \"text\"\n" @?= ["G03166"]
+        separator "kind = \"text\"\ntext = \"\"\n" @?= ["G03006"]
+        separator "kind = \"text\"\ntext = \"*\"\nrule = { length = \"1zw\" }\n" @?= ["G03144"]
+        separator "kind = \"dots\"\n" @?= ["G03006"]
+        separator "lines = 1\n" @?= ["G03166"]
+        separator "function = \"scene.emet\"\n" @?= ["G03166"]
+        separator "function = \"scene.txt\"\ncommand = \"scene\"\n" @?= ["G03006"]
+        separator "kind = \"blank\"\nlines = 1\nfunction = \"scene.emet\"\ncommand = \"scene\"\n" @?= ["G03144"]
+        separator "function = \"scene.emet\"\ncommand = \"scene\"\nlines = 1\n" @?= ["G03144"],
+      testCase "root ADR 0547 I2: a value out of its range when it is read and an unknown key are G03143 and G03136 once each" $
+        sort (styleCodes "[hidden-folio]\nsize = \"0pt\"\nnosuch = 1\n") @?= ["G03136", "G03143"]
     ]

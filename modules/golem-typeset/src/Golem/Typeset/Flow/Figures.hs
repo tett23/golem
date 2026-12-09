@@ -51,7 +51,6 @@ import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Either (fromRight, lefts)
 import Data.List (nub, sortOn)
-import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
@@ -96,7 +95,7 @@ import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
-import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
+import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, recolorFigure, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtMinScale)
 import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -1185,11 +1184,7 @@ figureDiagnostics inp loaded =
       ColorConversion reason -> [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> source <> "（" <> reason <> "）")]
       EncryptedPdf -> [diagnostic "G08105" Error sp ("暗号化された PDF の図版は使えません: " <> source)]
       MissingPdfPage requested count -> [diagnostic "G08106" Error sp ("図版の PDF に " <> T.pack (show requested) <> " ページ目がありません（全 " <> T.pack (show count) <> " ページ）: " <> source)]
-      UnsupportedSvg ps ->
-        [diagnostic "G08011" Error sp (unsupportedMessage source us) | Just us <- [nonEmpty (S.spUnsupported ps)]]
-          <> [diagnostic "G08016" Error sp (markerMessage "SVG の図版の marker が循環しています: " source rs) | Just rs <- [nonEmpty (S.spMarkerCycles ps)]]
-          <> [diagnostic "G08017" Error sp (markerMessage "SVG の図版の marker の入れ子が 9 段を超えます: " source rs) | Just rs <- [nonEmpty (S.spMarkerDepth ps)]]
-          <> [diagnostic "G08101" Error sp (markerSegmentsMessage source n) | Just n <- [S.spMarkerSegments ps]]
+      UnsupportedSvg ps -> [diagnostic code Error sp message | (code, message) <- svgProblemMessages source ps]
       ContentTooLarge -> [diagnostic "G08015" Error sp ("図版の PDF のページの内容をつなぐと 256 MiB を超えます: " <> source)]
       StreamNumberTooLarge k -> [diagnostic "G08020" Error sp ("図版の PDF のページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます: " <> source <> "（" <> T.pack (show k) <> "）")]
   ]

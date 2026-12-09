@@ -311,7 +311,7 @@ space-after = 1
 [code: \[paragraph-styles.body\]] に書くと、本の全体の既定になります。
 [code: aki-set]、[code: line-adjustment]、[code: stretch-limit]、[code: shrink-order]、[code: stretch-order] は [code: body] から引き継ぐので、[code: body] に書けば本の全体が変わります。
 キャプション、傍注、表のセル、目次の項目は、それぞれの段落スタイルの値で組み、注の本文とリストは [code: body] の値で組みます。
-[code: line-adjustment]、[code: stretch-limit]、[code: shrink-order]、[code: stretch-order] は [code: code] には書けません（G03006）。
+[code: line-adjustment]、[code: stretch-limit]、[code: shrink-order]、[code: stretch-order] は [code: code] には書けません（G03144）。
 [code: body] で書かなければ、組み込みのセット [code: gyomatsu-yakumono-hankaku] になります。
 
 [code: rule-before] と [code: rule-after] の表には、[code: \[notes.rule\]] と同じキー（[code: weight]、[code: space-before]、[code: space-after]、[code: color]、[code: style]、[code: dash]、[code: gap]）と、次のキーを書けます。
@@ -329,12 +329,13 @@ space-after = 1
 間隔は [code: mm]、[code: pt]、[code: Q]、[code: H]、[code: in]、[code: zw] のどれでも書けます。
 間隔の [code: zw] は、PDF でも HTML と EPUB でも、版面の文字の大きさ（[code: \[page.grid\]] の [code: font-size]）を一字とします。
 罫線が仕上がりの線か段間の半分を超えると、版面を計算できないエラー（G07159）です。
-[code: true] を書いたとき、[code: caption]、[code: sidenote]、[code: table]、[code: code] に書いたとき、[code: @style-def] に書いたときはエラー（G03006）です。
+[code: true] を書いたときはエラー（G03006）、[code: caption]、[code: sidenote]、[code: table]、[code: code] に書いたときはエラー（G03144）です。
+[code: @style-def] には罫線の表を書けず、[code: solid] などの語を書くとエラー（G03142）です。
 罫線を持つ段落が一ページ（一段）に入らないときは、お知らせ（G07046）を出し、前と後の罫線を省いて分けて組みます。
 
 [code: background] か [code: border] を持つ段落スタイルの段落を囲みます（「[ref-title paragraph-boxes]」、[ref-page paragraph-boxes] ページ）。
 囲みの七つのキーは、[code: caption]、[code: sidenote]、[code: table]、[code: toc-1] から [code: toc-6] には書けません。
-囲みのある段落スタイルに罫線を書いたときと、表にない値を書いたときはエラー（G03006）です。
+囲みのある段落スタイルに罫線を書いたときはエラー（G03144）、表にない値を書いたときはエラー（G03006）です。
 
 [code: regex-styles] の組は、[code: pattern]（正規表現）と [code: style]（文字スタイルの名前）を持ちます。
 同じ文字に二つの組が一致したときは、後の組が勝ちます。
@@ -351,7 +352,7 @@ space-after = 1
 - [code: table]：表のセルです。[code: caption] と同じく、字下げは 0 です。既定では本文と同じ書体と大きさで組みます。本文より小さい文字の表にするなら、ここに [code: size] を書きます。
 
 [code: table] には、0 でない [code: indent]、[code: first-line-indent]、[code: end-indent] を書けません。
-書くとエラー（G03006）です。
+書くとエラー（G03144）です。
 0 を書いたときは、組んだ結果が変わらないことを知らせるお知らせ（G03100）を出します。
 キャプションと傍注の本文と表のセルに適用されるのは、[code: font]、[code: size]、[code: regex-styles] と、PDF では [code: aki-set] と文字の送りの四つのキーです。
 キャプションと傍注の本文には、[code: caption] と [code: sidenote] の字下げ、[code: space-between]、[code: line-breaks] も適用されます。
@@ -506,8 +507,9 @@ HTML、EPUB、プレーンテキストには線を出しません。
 [code: space-before] と [code: space-after] のどちらか一方だけを書くと、もう一方は 0 になります。
 どちらも書かなければ、本文と脚注のあいだの一行の中央に線を引きます。
 間隔を書くと、本文と脚注のあいだの行の数が、間隔と線の太さが収まるまで増えます。
-[code: length] がないとき、値が 0 以下か負のときはエラー（G03006）、未知のキーを書いたときはエラー（G03136）です。
-[code: style] に表にない値を書いたとき、[code: dash] と [code: gap] を [code: zw] で書いたとき、0 以下のとき、その線の種類に書けないときもエラー（G03006）です。
+[code: length] がないときはエラー（G03166）、値が 0 以下か負のときはエラー（G03143）、未知のキーを書いたときはエラー（G03136）です。
+[code: style] に表にない値を書いたとき、[code: dash] と [code: gap] を [code: zw] で書いたときはエラー（G03006）です。
+[code: dash] と [code: gap] が 0 以下のときはエラー（G03143）、その線の種類に書けないときはエラー（G03144）です。
 [code: color] のスウォッチが [code: \[color.swatches\]] にないときはエラー（G03013）です。
 
 | [code: style] | 形 | [code: gap] の既定 |
@@ -580,7 +582,9 @@ RGB の三つの成分が同じ画素も、白黒の濃淡として扱います�
 HTML と EPUB ではスウォッチの CMYK を RGB に換算し、色を変えた JPEG は PNG として書きます。
 元のファイルは変更しません。
 変換できない画像には G08113 を出し、その図版を使う出力を作りません。
-PDF では、壊れた PNG や JPEG のファイル、インターレースの PNG、読めない SVG は、[code: color] によらず G08010 になります。
+壊れた PNG や JPEG のファイル、インターレースの PNG、読めない SVG は、PDF でも HTML と EPUB でも、[code: color] によらず G08010 になります。
+大きさのない SVG は G08137、Golem が扱わないものを持つ SVG は G08011 です。
+どれも G08113 と同じく、その図版を使う出力を作りません。
 JPEG の色変換は、8-bit の Huffman 符号化による baseline、extended sequential、progressive の DCT 方式を扱います。
 12-bit、lossless、arithmetic coding などの非対応方式を指定すると、G08113 のエラーになります。
 [code: color] を省くと、この復号方式の制限は適用しません。
@@ -664,7 +668,7 @@ string = "code-st"
 [code: \[code.colors\]] を書かなければ、コードを色分けせず、本文の文字の色で組みます。
 墨一色で刷る本で、色を消す設定を書かずに済むようにするためです。
 色の名前は [code: \[color.swatches\]] で付けたものを書き、ないとエラー（G03013）になります。
-一覧にない字句の種類はエラー（G03006）、一覧にないキーはエラー（G03136）になります。
+一覧にない字句の種類と、一覧にないキーはエラー（G03136）になります。
 
 @nonumber
 ## [code: \[toc\]]

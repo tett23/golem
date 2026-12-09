@@ -118,10 +118,10 @@ pageMapTests =
           archive <- toArchive <$> BL.readFile (root </> "build/epub/book.epub")
           fmap (BL.toStrict . fromEntry) (findEntryByPath "OEBPS/mono.svg" archive) @?= Just mono
           fmap (BL.toStrict . fromEntry) (findEntryByPath "OEBPS/multi.svg" archive) @?= Just multi,
-      testCase "root ADR 0403 I1: SVG outside the drawing subset fails when recolouring is requested" $
+      testCase "root ADR 0403 I1, root ADR 0547 I2: SVG outside the drawing subset fails with G08011 when recolouring is requested" $
         withChapters colorStyle [("a.gm", "@nonumber\n@figure text.svg alt=\"text\"\n")] [("text.svg", textSvg)] $ \root -> do
           result <- build (defaultOptions root) {optTargets = Just [TargetHtml, TargetEpub]}
-          codesOf (filter isError (brDiagnostics result)) @?= ["G08113"]
+          codesOf (filter isError (brDiagnostics result)) @?= ["G08011"]
           brWritten result @?= [],
       testCase "root ADR 0403 I2, root ADR 0407 I2: SVG outside the drawing subset retains original bytes without recolouring" $
         withChapters "" [("a.gm", "@nonumber\n@figure text.svg alt=\"text\"\n")] [("text.svg", textSvg)] $ \root -> do
@@ -149,14 +149,14 @@ pageMapTests =
           archive <- toArchive <$> BL.readFile (root </> "build/epub/book.epub")
           fmap (BL.toStrict . fromEntry) (findEntryByPath ("OEBPS/" <> path) archive) @?= Just png
           fmap (BL.toStrict . fromEntry) (findEntryByPath "OEBPS/multi.jpg" archive) @?= Just multiJpeg,
-      testCase "root ADR 0403 I2: malformed recolouring removes stale web outputs with G08113" $
+      testCase "root ADR 0403 I2, root ADR 0547 I2, I3: a JPEG that does not read removes stale web outputs with G08010" $
         withChapters colorStyle [("a.gm", "@nonumber\n@figure gray.jpg alt=\"gray\"\n")] [] $ \root -> do
           BS.writeFile (root </> "gray.jpg") grayJpeg
           good <- build (defaultOptions root) {optTargets = Just [TargetHtml, TargetEpub]}
           codesOf (filter isError (brDiagnostics good)) @?= []
           BS.writeFile (root </> "gray.jpg") (BS.take 24 grayJpeg)
           bad <- build (defaultOptions root) {optTargets = Just [TargetHtml, TargetEpub]}
-          codesOf (filter isError (brDiagnostics bad)) @?= ["G08113"]
+          codesOf (filter isError (brDiagnostics bad)) @?= ["G08010"]
           doesFileExist (root </> "build/html/a.html") >>= (@?= False)
           doesFileExist (root </> "build/epub/book.epub") >>= (@?= False),
       testCase "root ADR 0406 I1, root ADR 0547 I2, I3: JPEG broken before SOF reports G08010 and removes stale PDF" $
@@ -171,7 +171,7 @@ pageMapTests =
           codesOf (filter isError (brDiagnostics bad)) @?= ["G08010"]
           brWritten bad @?= []
           forM_ (brWritten good) $ \path -> doesFileExist path >>= (@?= False),
-      -- the PDF reports the cause (text G08011, broken G08010, no size G08137, root ADR 0547); HTML and EPUB a failed conversion (G08113)
+      -- every target reports the cause (text G08011, broken G08010, no size G08137, root ADR 0547)
       testCase "root ADR 0407 I1, root ADR 0547 I2, I3: malformed and unsupported SVG stop every target and remove stale outputs" $
         forM_ [(textSvg, "G08011"), ("<svg><path", "G08010"), ("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>", "G08137")] $ \(broken, pdfCode) ->
           forM_ [TargetPdf, TargetHtml, TargetEpub] $ \target ->
@@ -182,7 +182,7 @@ pageMapTests =
               codesOf (filter isError (brDiagnostics good)) @?= []
               TIO.writeFile (root </> "mono.svg") broken
               bad <- build options
-              codesOf (filter isError (brDiagnostics bad)) @?= [if target == TargetPdf then pdfCode else "G08113"]
+              codesOf (filter isError (brDiagnostics bad)) @?= [pdfCode]
               brWritten bad @?= []
               forM_ (brWritten good) $ \path -> doesFileExist path >>= (@?= False),
       testCase "root ADR 0406 I1: failed JPEG colour conversion removes a stale PDF and page map" $

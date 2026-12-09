@@ -95,7 +95,7 @@ import Golem.Driver.FontApproval
 import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Html
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
-import Golem.Driver.Svg (activeDiagnostic, activeMessage)
+import Golem.Driver.Svg (activeDiagnostic)
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
 import Golem.Eval.File.Block (collapseBlankLines)
@@ -133,7 +133,7 @@ import Golem.Typeset
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
-import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
+import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive)
@@ -1671,26 +1671,32 @@ recolorWebFigures opts style book site = case figureColor style of
           then pure (Right Nothing)
           else do
             readResult <- try (maybe (filesRead (optFiles opts) path) pure (Map.lookup (T.pack path) (bookImages book))) :: IO (Either IOException BS.ByteString)
+            let source = T.pack path
+                unreadable code why = Left [(code, "図版を読めません: " <> source <> "（" <> why <> "）")]
+                conversion why = [("G08113", "図版の色を変換できません: " <> source <> "（" <> why <> "）")]
+            -- a figure Golem cannot read has the code of its cause, as in the PDF (G08010, G08137,
+            -- G08011, root ADR 0547); G08113 is for one it reads and cannot recolour; each of them
+            -- stops HTML and EPUB and removes their stale outputs (root ADR 0407)
             case readResult of
-              Left problem -> pure (Left (T.pack (show problem)))
+              Left problem -> pure (unreadable "G08010" (T.pack (show problem)))
               Right bytes
-                -- With a swatch this check belongs to the conversion boundary:
-                -- G08113 also removes stale target outputs (root ADR 0407).
-                | svg, Just why <- activeMessage (T.pack path) (activeContent bytes) -> pure (Left why)
                 | svg -> pure $ case Svg.readSvg bytes of
-                    Left problem -> Left $ case problem of
-                      Svg.SvgMalformed why -> why
-                      Svg.SvgBadSize why -> why
-                      Svg.SvgUnsupported _ -> "SVG の色の変換で扱えない要素または属性があります"
-                    Right parsed ->
-                      let original = P.SvgFigure (svgDrawing parsed)
-                       in case recolorFigure swatch original of
-                            P.SvgFigure drawing | P.SvgFigure drawing /= original -> Right (Just (False, TE.encodeUtf8 (drawingSvg drawing)))
-                            _ -> Right Nothing
-                | otherwise -> fmap (fmap (fmap (\(_, png) -> (True, png)))) (safeRecolorRasterBytes swatch bytes)
+                    Left (Svg.SvgMalformed why) -> unreadable "G08010" why
+                    Left (Svg.SvgBadSize why) -> unreadable "G08137" why
+                    Left (Svg.SvgUnsupported problems) -> Left (svgProblemMessages source problems)
+                    Right parsed
+                      -- the active content HTML and EPUB refuse (G08014, docs/adr ADR 0039)
+                      | Just found <- activeDiagnostic source (activeContent bytes) -> Left [found]
+                      | otherwise ->
+                          let original = P.SvgFigure (svgDrawing parsed)
+                           in case recolorFigure swatch original of
+                                P.SvgFigure drawing | P.SvgFigure drawing /= original -> Right (Just (False, TE.encodeUtf8 (drawingSvg drawing)))
+                                _ -> Right Nothing
+                | Left why <- P.readImage bytes -> pure (unreadable "G08010" (T.pack why))
+                | otherwise -> either (Left . conversion) (Right . fmap (\(_, png) -> (True, png))) <$> safeRecolorRasterBytes swatch bytes
       pure (T.pack path, result)
     let failures = Map.fromList [(path, why) | (path, Left why) <- checked]
-        diagnostics = [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> webSource f <> "（" <> why <> "）") | Document _ bs <- bookDocs book, Block sp _ _ (FigureBlock f) <- allFigures bs, Just why <- [Map.lookup (webSource f) failures]]
+        diagnostics = [diagnostic code Error sp message | Document _ bs <- bookDocs book, Block sp _ _ (FigureBlock f) <- allFigures bs, Just found <- [Map.lookup (webSource f) failures], (code, message) <- found]
         taken = Set.fromList (Map.keys (bookImages book) <> [T.pack path | (out, src) <- siteAssets site, path <- [out, src]])
         (paths, images, _) = foldl' allocate (Map.empty, Map.empty, taken) [(path, png, bytes) | (path, Right (Just (png, bytes))) <- checked]
         allocate (pathMap, imageMap, used) (path, png, bytes) =

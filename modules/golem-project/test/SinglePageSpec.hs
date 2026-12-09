@@ -44,7 +44,7 @@ tests =
       testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I4: binding is forbidden even without a grid" $ do
         let src = "[page]\nsize = \"A4\"\nlayout = \"single\"\nbinding = \"right\"\n"
         at src "G03144" "\"right\"",
-      testCase "root ADR 0400 I4: both and missing physical anchors point to the position table" $
+      testCase "root ADR 0400 I4, root ADR 0547 I3: both and missing physical anchors are G03144 at the position table" $
         forM_ ["left = \"25mm\", right = \"20mm\"", ""] $ \pos -> do
           let src = page "layout = \"single\"\n" pos
           at src "G03144" "{ top",

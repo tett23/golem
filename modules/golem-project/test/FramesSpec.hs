@@ -72,9 +72,9 @@ tests =
       testCase "root ADR 0438: a master page keeps the names of its frames in order" $ do
         let src = facing ("[frames.a]\n" <> rect <> "[frames.b]\npath = \"M 0 0 L 1 0 L 1 1 Z\"\n[masters.body]\nframes = [\"b\", \"a\"]\n")
         either (error . show) (fmap mdFrames . Map.lookup "body" . stMasters) (parseStyle (FileId 0) src) @?= Just ["b", "a"],
-      testCase "root ADR 0438: a width of 0, an unknown x-from, wrap and unit and path data that does not read are G03006, an unknown key G03136 (root ADR 0547)"
+      testCase "root ADR 0438: an unknown x-from, wrap and unit and path data that does not read are G03006; root ADR 0547 I2, I3: a width of 0 G03143, an unknown key G03136"
         $ forM_
-          [ ("x = \"0mm\"\ny = \"0mm\"\nwidth = \"0mm\"\nheight = \"10mm\"\n", "G03006"),
+          [ ("x = \"0mm\"\ny = \"0mm\"\nwidth = \"0mm\"\nheight = \"10mm\"\n", "G03143"),
             (rect <> "x-from = \"right\"\n", "G03006"),
             (rect <> "wrap = \"both\"\n", "G03006"),
             ("path = \"M 0 0 L 1 0 L 1 1 Z\"\nunit = \"in\"\n", "G03006"),
@@ -85,13 +85,13 @@ tests =
       testCase "root ADR 0438: the name of a frame is a style name (G03146, root ADR 0547), and its paragraph style must be there" $ do
         codes (facing ("[frames.Bad]\n" <> rect)) @?= [DiagnosticCode "G03146"]
         length (codes (facing ("[frames.a]\n" <> rect <> "paragraph-style = \"none-such\"\n"))) @?= 1,
-      testCase "root ADR 0625 I1: a frame reads wrap-gap in the units of [figures], 1zw by default, and a negative one is G03006 alone" $ do
+      testCase "root ADR 0625 I1: a frame reads wrap-gap in the units of [figures], 1zw by default, and a negative one is G03143 alone (root ADR 0547)" $ do
         let gapOf keys = frWrapGap <$> Map.lookup "a" (framesOf (facing ("[frames.a]\n" <> rect <> keys)))
         gapOf "" @?= Just (Zw 1)
         gapOf "wrap-gap = \"2zw\"\n" @?= Just (Zw 2)
         gapOf "wrap-gap = \"0\"\n" @?= Just (Abs 0)
         gapOf "wrap-gap = \"3mm\"\nwrap = \"none\"\n" @?= Just (Abs (toSp Mm 3))
         forM_ ["\"-1zw\"", "\"-2mm\""] $ \v -> do
-          codes (facing ("[frames.a]\n" <> rect <> "wrap-gap = " <> v <> "\n")) @?= [DiagnosticCode "G03006"]
-          codes (facing ("[figures]\nwrap-gap = " <> v <> "\n")) @?= [DiagnosticCode "G03006"]
+          codes (facing ("[frames.a]\n" <> rect <> "wrap-gap = " <> v <> "\n")) @?= [DiagnosticCode "G03143"]
+          codes (facing ("[figures]\nwrap-gap = " <> v <> "\n")) @?= [DiagnosticCode "G03143"]
     ]

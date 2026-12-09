@@ -22,7 +22,8 @@ tests =
     [ testCase "root ADR 0380 I1: inv1_extended_japanese_composition_case_3: a positive grid character advance is accepted and zero is rejected" $ do
         let source value = "[page]\nsize = \"A5\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"15pt\"\nposition = { top = \"20mm\", gutter = \"20mm\" }\ncharacter-advance = " <> value <> "\n"
         codes (parseStyle (FileId 0) (source "\"8pt\"")) @?= []
-        codes (parseStyle (FileId 0) (source "\"0pt\"")) @?= ["G03006"],
+        -- root ADR 0547 I2, I3: zero is out of its range
+        codes (parseStyle (FileId 0) (source "\"0pt\"")) @?= ["G03143"],
       testCase "root ADR 0380 I1: underline accepts either side and rejects unknown sides" $ do
         codes (parseStyle (FileId 0) "[character-styles.left]\nunderline = { side = \"left\" }\n") @?= []
         codes (parseStyle (FileId 0) "[character-styles.right]\nunderline = { side = \"right\" }\n") @?= []
@@ -49,9 +50,9 @@ tests =
         mapM_ (\setting -> codes (parseStyle (FileId 0) ("[paragraph-styles.body]\n" <> setting <> "\n")) @?= ["G03144"]) ["line-pitch = \"18pt\"", "space-between = \"6pt\"", "space-before = \"6pt\"", "space-after = \"6pt\""],
       testCase "root ADR 0397 I6, root ADR 0547 I2: grid rejects dimensional paragraph settings, G03144" $
         mapM_ (\setting -> codes (parseStyle (FileId 0) (freeSource "grid" ("[paragraph-styles.dialogue]\n" <> setting <> "\n"))) @?= ["G03144"]) ["line-pitch = \"18pt\"", "space-between = \"6pt\"", "space-before = \"6pt\"", "space-after = \"6pt\""],
-      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: free rejects zero pitch after sp rounding (G03143) and negative spacing (G03006)" $ do
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: free rejects zero pitch after sp rounding and negative spacing (G03143)" $ do
         mapM_ (\setting -> codes (parseStyle (FileId 0) (freeSource "free" ("[paragraph-styles.dialogue]\n" <> setting <> "\n"))) @?= ["G03143"]) ["line-pitch = \"0pt\"", "line-pitch = \"0.00000001pt\""]
-        codes (parseStyle (FileId 0) (freeSource "free" "[paragraph-styles.dialogue]\nspace-between = \"-1pt\"\n")) @?= ["G03006"],
+        codes (parseStyle (FileId 0) (freeSource "free" "[paragraph-styles.dialogue]\nspace-between = \"-1pt\"\n")) @?= ["G03143"],
       testCase "root ADR 0384 I1: verse numbering interval is accepted" $
         codes (parseStyle (FileId 0) "[paragraph-styles.verse]\nline-number-interval = 5\n") @?= [],
       testCase "root ADR 0384 I1: interval inherits and a child can override it" $
@@ -89,7 +90,7 @@ tests =
       testCase "I5: the features of a role and of a paragraph style are checked too" $ do
         codes (parseStyle (FileId 0) "[fonts.body]\nja = \"a.otf\"\nfeatures = [\"palt\", \"aalt=on\"]\n") @?= ["G03124"]
         codes (parseStyle (FileId 0) "[paragraph-styles.x]\nfeatures = [\"tnum\", \"\"]\n") @?= ["G03124"]
-        codes (parseStyle (FileId 0) "[character-styles.x]\nfeatures = \"smcp\"\n") @?= ["G03006"],
+        codes (parseStyle (FileId 0) "[character-styles.x]\nfeatures = \"smcp\"\n") @?= ["G03142"],
       testCase "I5: @style-def writes the elements in one string separated by commas" $ do
         localStyleDef CharacterKind [("features", LocalString "smcp,-liga")]
           @?= Right (Left noCharDef {csFeatures = [Feature "smcp" 1 SiteNone, Feature "liga" 0 SiteNone]})

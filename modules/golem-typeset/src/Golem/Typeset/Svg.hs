@@ -11,14 +11,12 @@ module Golem.Typeset.Svg
     layoutDrawing,
     standalonePath,
     figureColor,
-    unsupportedMessage,
-    markerMessage,
-    markerSegmentsMessage,
+    svgProblemMessages,
   )
 where
 
 import Data.Foldable (toList)
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty (NonEmpty (..), nonEmpty)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -121,6 +119,18 @@ markers draw; no line and column, since the count is of the whole drawing.
 -}
 markerSegmentsMessage :: Text -> Integer -> Text
 markerSegmentsMessage path n = "SVG の図版の marker が描くパスの区間が 1000000 を超えます: " <> path <> "（" <> T.pack (show n) <> "）"
+
+{- | The codes and the messages of an SVG figure outside the subset, in
+this order: G08011, G08016, G08017 and G08101, each that applies (golem-pdf
+ADR 0009, docs/adr ADR 0054, 0084). The PDF and, with a figure colour,
+HTML and EPUB report them alike (root ADR 0547).
+-}
+svgProblemMessages :: Text -> S.SvgProblems -> [(Text, Text)]
+svgProblemMessages path ps =
+  [("G08011", unsupportedMessage path us) | Just us <- [nonEmpty (S.spUnsupported ps)]]
+    <> [("G08016", markerMessage "SVG の図版の marker が循環しています: " path rs) | Just rs <- [nonEmpty (S.spMarkerCycles ps)]]
+    <> [("G08017", markerMessage "SVG の図版の marker の入れ子が 9 段を超えます: " path rs) | Just rs <- [nonEmpty (S.spMarkerDepth ps)]]
+    <> [("G08101", markerSegmentsMessage path n) | Just n <- [S.spMarkerSegments ps]]
 
 -- | Reuse the PDF colour traversal without changing the ordinary SVG writer.
 drawingImportedPage :: P.Drawing -> P.ImportedPage

@@ -798,11 +798,11 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 `[bibliography]` の名前と宣言の構造は、`Golem.Project.Bibliography` が読み、`Style` の `stBibliography` に保持する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 宣言の型 `Golem.Bibliography.Style` は、キーの省略と空の値を区別し、言語ごとの部分的な上書きも保持する。
 書式の誤りは値ごとの G03304、無いスタイルの選択は G03303、決まった名前の再定義は G03305 にする。
-キーの型の誤りは G03142、範囲の誤りは G03006 にする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+キーの型の誤りは G03142、範囲の誤りは G03143 にする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 宣言の必須キーと名前の省略の検査は `Golem.Project.BibliographyRequirements` が行う（[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
 `parseStyle` は、未選択の宣言と基礎の宣言も検査し、必須キーの不足を G03166 にする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-名前の表では、`max` のない表の省略の指定（`use-first`、`use-last`、`et-al`）と、`max` を超える保持数の合計を G03144、`max` のある表に無い `use-first` と `et-al` を G03166、範囲の外の数を G03006 にする。
+名前の表では、`max` のない表の省略の指定（`use-first`、`use-last`、`et-al`）と、`max` を超える保持数の合計を G03144、`max` のある表に無い `use-first` と `et-al` を G03166、範囲の外の数を G03143 にする。
 引用のロケーターにラベルが要るのに参考文献のスタイルを宣言していなければ、その引用の位置で G03166 とする。
 書いた文献種別の差し込みが名前を参照するときは、一覧の有無によらず、その名前の書式も検査する。
 必須キーを検査する API は、`sort` が `author` を含む宣言と `citation-sort = "author-year"` の型付きの宣言について、名前の表示や書誌データの明示したキーによらず、`names.author.part-delimiter` を必須にする（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
@@ -2526,7 +2526,7 @@ HTML と EPUB の本文は、階層 l の見出しを `<h{l}>` で書く。
 番号か題の少なくとも一方が空なら、区切りを置かない。
 空文字列を書けば、番号のすぐ後に題が続く。
 書いた区切りは、番号の文字列が空白で終わるときにも置く。
-値が文字列でなければ、`[headings.<階層>]` でも段落スタイルでも `@style-def` でも G03006 とする。
+値が文字列でなければ、`[headings.<階層>]` でも段落スタイルでも `@style-def` でも G03142 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 `number-title-separator` を書かない見出しとキャプションの区切りは、本の言語で決まる（[golem-html ADR 0002](golem-html/adr/0002-heading-number-spacing.md)）。
 `manifest.toml` の `[metadata] language` の主の副タグ（最初の `-` の前を英小文字にしたもの）が `ja` なら全角の空白（U+3000）、それ以外の言語なら半角の空白（U+0020）である。
@@ -2690,7 +2690,7 @@ EPUB のナビゲーション文書とプレーンテキストには何も書か
 可視の区切りは `align`、`space-before`、`space-after` も持ち、一行を占める。
 `function` と `command` の組は、引数のない公開 Emet ブロック関数で内容を生成する。
 これらのキーと `kind` は併用できない。
-`function` は `.emet` で終わる相対パスであり、`..` で外に出るパスと絶対パスは `style.toml` を読むときに G03006 とする。
+`function` は `.emet` で終わる相対パスであり、`..` で外に出るパスと絶対パスは、`style.toml` を読むときに G03003 とする。
 `function` の `.emet` が無ければ G03002、シンボリックリンクを解決した実体がプロジェクトのルートの外なら G03003、`command` のコマンドが `.emet` に無ければ G03141、そのコマンドが引数を取れば G03170 とする。
 位置は、G03002 と G03003 では `function` の値の始まり、G03141 と G03170 では `command` の値の始まりとする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `rule` の区切りの `length` が版面の行長より長ければ G03143 とする。
@@ -2940,7 +2940,7 @@ G03126 から G03130 の位置はその値であり、どれもエラーとし�
 版面は、日本語組版の流儀に従い、文字の大きさ、一行の字数、一ページの行数、行送り、段数で定義する。
 `[page.grid]` では、それぞれ `font-size`、`characters`、`lines`、`line-pitch`、`columns` に書く。
 `character-advance` に正の寸法を書くと、字形の大きさを保ったまま和文の文字枠の送りを変える（[root ADR 0380](adr/0380-extended-japanese-composition.md)）。
-省略時の送りは `font-size` と同じであり、0 は G03006 とする。
+省略時の送りは `font-size` と同じであり、0 以下は G03143 とする。
 版面の一行の長さは `(characters - 1) × character-advance + font-size` で、最後の字の後ろの送りは加えない。
 欧文の語の内部の比例幅は変えない。
 HTML と EPUB は、欧文の文字クラスでない書記素（空白を除く）を指定した送りのインライン枠に入れ、字形の大きさは変えない。
@@ -2972,7 +2972,7 @@ HTML と EPUB のレイアウトには反映しないが、スタイルの設定
 位置の必須検査は `[page.grid]` がある場合に行い、従来どおりそのテーブルを省ける出力では省いてよい。
 
 `[page.grid]` の `characters`、`lines`、`columns` と、見出しのスタイルの `lines` は、2147483647（2 の 31 乗から 1 を引いた数）以下の整数とする。
-それより大きい値は、その値の位置で G03006 とする。
+それより大きい値は、その値の位置で G03143 とする。
 この上限はどのターゲットでも同じであり、wasm32 の `Int` に収まる範囲である（[ADR 0247](adr/0247-keep-the-values-of-golem-wasm-independent-of-the-width-of-int.md)）。
 
 `[page.grid]` の `columns` が 2 以上なら、版面は段組みになる（[docs/adr/0018](adr/0018-multi-column-layout.md)）。
@@ -3243,15 +3243,13 @@ HTML、EPUB、プレーンテキストは、`placement` によらず注を章末
 区切りの罫線には `space-before`、`space-after`、`start-indent`、`end-indent`、`keep-in-column` を書けず、区切りの表の整数行のアキを使う。
 次の値は、その値の位置で G03006 とする。
 
-- `length` が寸法として読めないか、0 以下
-- `weight` が寸法として読めないか、0 以下か、`zw`
-- `space-before` か `space-after` が寸法として読めないか、負
+- `length`、`weight`、`space-before`、`space-after`、`dash`、`gap` が寸法として読めない
+- `weight`、`dash`、`gap` が `zw`
 - `style` が表の値のどれでもない
-- `dash` か `gap` が寸法として読めないか、0 以下か、`zw`
-- `dash` を `"dashed"` のほかの線の種類に書いた。`dash` を書けるのは `"dashed"` のときだけである
-- `gap` を `"dashed"`、`"dotted"`、`"japanese-dots"` のほかの線の種類に書いた
-- 未知のキー
 
+`length`、`weight`、`dash`、`gap` が 0 以下か、`space-before` か `space-after` が負なら G03143、文字列で書いていなければ G03142 とする。
+`dash` を書けるのは `"dashed"` のときだけであり、`gap` を書けるのは `"dashed"`、`"dotted"`、`"japanese-dots"` のときだけである。
+ほかの線の種類に書けば G03144、未知のキーは G03136 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `color` が `[color.swatches]` にない場合は G03013 とする。
 
 使い手ごとに決めるのは、`length` が必須か、間隔を何から測るか、`zw` をどの字の大きさで解決するかである。
@@ -3459,7 +3457,8 @@ G03029 と G07050 の重なりの判定にも、この優先順位を適用し�
 
 `[hidden-folio]` の値の誤りは、`style.toml` を読むときに報告する。
 `size` と `gutter` は文字の大きさに依存しない長さなので、`zw` で書くとエラー（G03006）とする。
-0 以下の値、寸法として読めない値、`pages` の表にない値も G03006 とし、未知のキーは G03136 とする。
+寸法として読めない値と、`pages` の表にない値も G03006 とする。
+0 以下の値は G03143、文字列でない値は G03142、未知のキーは G03136 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `gutter` が `size` の半分より小さい場合は、数字の列がノドの仕上がりの線を越えるので、エラー（G03029）とする（[golem-driver ADR 0041](golem-driver/adr/0041-hidden-folio-overlap-check-by-size.md)）。
 
 G03029 は、`style.toml` をスキーマのとおりに読めた後の検査であり、`enabled`、`--marks`、ターゲットによらず検査する。
@@ -4157,7 +4156,7 @@ PDF では、`url` と、`based-on` をたどって `url` に行き着く文字�
 番号と半角空白を対象行の先頭に生成する。
 PDF、HTML、EPUB、プレーンテキストで同じ原稿行に番号が付き、組版後に折り返す続きの行には重ねて付けない。
 `line-breaks = "join"` の段落と表のセルには適用しない。
-0 は G03006、負の整数は G02103 とする。
+0 は G03143、負の整数は G02103 とする。
 組み込みの段落スタイル `code` には書けない（G03144、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 #### `@style` の本体
@@ -4269,7 +4268,7 @@ Emet の `Block` は、キーのある段落を `KeyedParagraph String (List Sty
 
 五つのキーの誤りは、次のとおりである。
 
-- 範囲の外の整数、真偽値でない値、表にない文字列は G03006 とする。
+- 範囲の外の整数は G03143、真偽値でない値は G03142、表にない文字列は G03006 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 - 負の整数は G02103 とする。
 - 組み込みの段落スタイル `code` には書けない（G03144）。
 
@@ -4295,7 +4294,8 @@ HTML と EPUB の `style.css` には、既定でない値を `break-after: avoid
 | `shrink-order` | グルーの種類の名前か名前の配列の配列 | `["word-space", "middle-dot", ["brackets", "comma"], "japanese-western"]` | 行を詰める段の順 |
 | `stretch-order` | 同上 | `["word-space", "japanese-western", "between-characters"]` | 行を空ける段の順 |
 
-四つのキーの誤りは、その値の位置で G03006 とする。
+四つのキーの誤りは、その値の位置で報告する。
+表にない値と名前、空の内側の配列、同じ名前の重複は G03006、負の `stretch-limit` は G03143、整数でない `stretch-limit`、配列でない値、文字列でも文字列の配列でもない要素は G03142 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 - `line-adjustment` と `stretch-limit`：表にない文字列、負の数、整数でない値
 - `shrink-order` と `stretch-order`：配列でない値、文字列でも文字列の配列でもない要素、空の内側の配列、内側の配列の中の配列、グルーの種類の名前でない名前、同じキーに二度書いた名前（二度めの位置）
@@ -4358,7 +4358,7 @@ InDesign の段落境界線にあたる。
 `based-on` では表ごとに引き継ぎ、書けば親の表を置き換える。
 `false` は親の罫線を引き継がないことを表し、`true` は G03006 とする。
 組み込みの `caption`、`sidenote`、`table`、`code` には書けない（G03144、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-`@style-def` にも書けない（G03006）。
+`@style-def` には罫線の表を書けず、`true` は G03006、`solid` などの語は値の型の誤りとして G03142 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 リストの項目、表のセル、注の本文、定義リストの中の段落には罫線を引かない。
 
 段落の罫線では、`length` は書かなくてよい。
@@ -4400,8 +4400,8 @@ InDesign の段落の囲み罫と段落の背景色にあたり、コラムや�
 - 次の値はエラー（G03006）とする。
   - `border-style` の表のほかの値（多重線、`"japanese-dots"`、`"wavy"` を含む）
   - 空の配列か、同じ辺を二度含むか、表にない値を含む `border-sides`
-  - `zw` か負の `border-width`
-- 負の `padding` と `border-radius` は G03143、寸法として読めない `padding` と `border-radius` は G03006、宣言の無い値の名前は G03257 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+  - `zw` の `border-width`
+- 負の `border-width`、`padding`、`border-radius` は G03143、寸法として読めない `padding` と `border-radius` は G03006、宣言の無い値の名前は G03257 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 - `background` と `border` のスウォッチが `[color.swatches]` にない場合は G03013 とする。
 - 組み込みの `caption`、`sidenote`、`table` と、`toc-1` から `toc-6` には、七つのキーを書けない（G03144）。
 - 囲みを持つ段落スタイルに `rule-before` か `rule-after` を書くと（`based-on` で引き継いだ場合を含む）、エラー（G03144）とする。
@@ -4641,7 +4641,7 @@ HTML と EPUB では `pre` に `border` を書き、`border-style`、`border-sid
 
 ただし、強調の網の既定だけは、名前を持たないプロセスカラーの墨 15% とする。
 強調には行番号や印のような別の手がかりがなく、色を設定しない本で強調が見えなくなるのを避けるためである。
-`[code]` の未知のキーは G03136、真偽値でない `line-numbers` は G03142、`[code.colors]` の未知の字句の種類と差し込みを含まない `number` は G03006、`[color.swatches]` にないスウォッチは G03013 とする。
+`[code]` の未知のキーは G03136、真偽値でない `line-numbers` は G03142、`[code.colors]` の未知の字句の種類は G03136、差し込みを含まない `number` は G03006、`[color.swatches]` にないスウォッチは G03013 とする。
 
 PDF では、コードブロックを次のように組む。
 
@@ -4787,7 +4787,7 @@ HTML と EPUB には印を出さない。
 
 - `indent`：すべての行の始まりの字下げ（InDesign の左インデント）。
 - `first-line-indent`：最初の行に `indent` へ加える量（1 行目左インデント）。負ならぶら下げになる。
-- `end-indent`：すべての行の終わりの側の字下げ（InDesign の右インデント）。負の値は書けず、G03006 とする。
+- `end-indent`：すべての行の終わりの側の字下げ（InDesign の右インデント）。負の値は書けず、G03143 とする。
 
 始め括弧類で始まる段落の最初の行は、`opening-indent` でも変わる（この節の後の段落）。
 
@@ -4936,7 +4936,7 @@ HTML と EPUB では、`text-align: justify`、`text-align-last: justify`、`tex
 #### ドロップキャップ
 
 段落スタイルの `drop-lines = n` は、段落の先頭のテキストの一書記素を、n 行の高さのドロップキャップとして組む（[root ADR 0465](adr/0465-drop-caps.md)）。
-`drop-lines` は 0 より大きい整数であり、それ以外の値は G03006 とする。
+`drop-lines` は 0 より大きい整数であり、0 以下の整数は G03143、整数でない値は G03142 とする。
 字と本文のあいだの空きは、0 以上の寸法の `drop-gap` で指定し、既定は 0 である。
 
 横組みの欧文の字は、キャップハイトの上端を一行目のキャップハイトの上端に、ベースラインを n 行目のベースラインにそろえる。
@@ -4984,7 +4984,7 @@ HTML と EPUB にはフレームの位置と形が無いので、フレームの
 段落スタイルの `fit-characters` は、一行の段落を、段落の文字の大きさの指定した字数分の幅に組む（[root ADR 0466](adr/0466-fit-characters.md)）。
 この幅を、字取りの幅と呼ぶ。
 値は 0 より大きい整数で、`based-on` で引き継ぐ。
-0 と負の数は G03006、整数でない値は G03142 とする。
+0 と負の数は G03143、整数でない値は G03142 とする。
 `@style-def` にも、同じキーを同じ検査で書ける。
 
 空きを配る単位を、ここでは書記素と呼ぶ。
@@ -5323,7 +5323,7 @@ PDF とプレーンテキストは、文書ごとに、`style.toml` にそのフ
 一行が一つの組である。
 同じ段落スタイルに何行でも書け、書いた順に `style.toml` から見た並びの後に加わる（G02053 にはしない）。
 足した組は、`regex-styles` を書かずにその段落スタイルを `based-on` で引き継ぐ段落スタイルにも及ぶ。
-`@style-def paragraph` には `regex-styles` を書けない（G03006）。
+`@style-def paragraph` には `regex-styles` を書けず、未知のキーと同じく G03136 とする。
 
 `@style-def regex` の誤りは次のとおりであり、誤りのある組だけを捨てる。
 
@@ -5429,7 +5429,7 @@ S を改めたファイルの番号が n₁、n₂、… なら、その規則�
 ### 見出しの体裁
 
 見出しの体裁は、階層ごとに `[headings.<階層>]` に書く。
-階層は 1 から 6 であり、ほかの値は G03006（`見出しの段は 1 から 6 のどれかです`）とする（[ADR 0188](adr/0188-headings-beyond-level-3.md)）。
+階層は 1 から 6 であり、ほかの値は G03143（`見出しの段は 1 から 6 のどれかです`）とする（[ADR 0188](adr/0188-headings-beyond-level-3.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 書けるキーは、どの階層でも同じである。
 
 `paragraph-style` に段落スタイルの名前を書くと、その階層の見出しに `line-pitch`、`next-style`、`initial-style`、`align`、`features`、`fit-characters` を当てる（[root ADR 0468](adr/0468-paragraph-styles-for-headings-and-lists.md)）。
@@ -5464,7 +5464,7 @@ PDF では、見出しを `[headings.<階層>]` の `font` の役割の書体と
 
 `[headings.<階層>]` の `number-title-separator` は、その階層の見出しの番号と題のあいだの区切りの文字列である（[Golem ADR 0372](adr/0372-number-title-separator.md)）。
 目次の項目と柱の `heading.<l>.numbered` も、この区切りを使う。
-値が文字列でなければ G03006 とする。
+値が文字列でなければ G03142 とする。
 書かなければ本の言語で決まる区切りを使い、段落スタイル `body` の区切りは引き継がない。
 
 `[headings.<階層>]` の `title-format` は、その階層の番号のある見出しの題の書式である（「見出しの属性と番号」の節、[root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)）。
@@ -5791,7 +5791,7 @@ CSS を書けると、媒体契約の外で見た目を変える抜け道にな�
 - `"center"` は詰めて中央に置き、`"start"` は詰めて始まりの側にそろえる。
 
 読みが一字のときは、`"1:2:1"` と `"0:1:0"` は `"center"` と同じ配置になる。
-寸法が負の値と、列挙にない値は G03006 とする。
+負の寸法は G03143、列挙にない値は G03006 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 ルビが親文字より長いときは、前後それぞれの許された幅まで読みをかけ、残りの分だけ親文字の字間を `base-spacing` で空ける（[Golem ADR 0379](adr/0379-extended-ruby-placement.md)）。
 圏点のない平仮名、片仮名、小書きの仮名、長音記号には、その字の送りの半分までかける。
@@ -6652,8 +6652,8 @@ PDF に置けない図版（読めない画像と、取り込めない PDF）は
 暗号化した PDF の図版は G08105、指定したページがない PDF の図版は G08106 とし、同じ `@figure` の位置を指す（[ADR 0331](adr/0331-encrypted-figure-and-missing-page.md)）。
 Golem が取り込まない機能を使う PDF の図版は G08123、大きさのない SVG と大きさの数が範囲の外の SVG の図版は G08137 とし、同じ `@figure` の位置を指す（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 dev と prod の両方でエラーである。
-HTML、EPUB、プレーンテキストは、読めない SVG のほかに G08010 を出さない。
-HTML と EPUB が図版のファイルを読むのは SVG だけであり、それは動的なコンテンツの検査（G08014、[docs/adr/0039](adr/0039-svg-active-content-in-html-and-epub.md)）のためである。
+HTML、EPUB、プレーンテキストは、読めない SVG と、色を変える図版（後の「単色図版の色」）のほかに G08010 を出さない。
+色を変えないとき、HTML と EPUB が図版のファイルを読むのは SVG だけであり、それは動的なコンテンツの検査（G08014、[docs/adr/0039](adr/0039-svg-active-content-in-html-and-epub.md)）のためである。
 
 ### PDF の図版
 
@@ -6711,7 +6711,7 @@ SVG の図版は、golem-svg が Haskell で読み、PDF の描画の演算子�
   - 区間は、図形とパスを変換した後のパスの区間の一つずつである。
   - 一つの `marker` の区間の数は、中身の図形の区間の数に、中身が置く `marker` の区間の数を置く回数だけ足したものである。図版の延べ数は、図の本体が置く `marker` の区間の数を、置く回数だけ足したものである。
   - 図の本体が直接描く区間と、描かない参照（G08016 の循環の参照、G08017 の深すぎる参照、G08011 の範囲の外の要素の中）は数えない。
-  - 延べ数が上限を超えれば、メッセージに延べ数を書いた G08101 にし、図版を置かず、PDF を書かない。HTML と EPUB は `marker` を展開しないので、G08101 を出さない。
+  - 延べ数が上限を超えれば、メッセージに延べ数を書いた G08101 にし、図版を置かず、PDF を書かない。HTML と EPUB は、図版の色の変換（`[figures].color`）を決めないときは `marker` を展開しないので G08101 を出さず、決めたときは出して HTML と EPUB を書かない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 - 図版の大きさは、ルートの `width` と `height`（なければ `viewBox`）の縦横の比で決める。`viewBox` と `preserveAspectRatio` は Form XObject の中の行列で表す。
 - x86-64 と aarch64 で同じ出力にするため、数は有理数で計算する（[docs/adr/0002](adr/0002-determinism.md)）。三角関数と平方根は、有理数の級数を決まった項数で打ち切って求める。座標と行列の値は、PDF に書くときに 1/65536 に丸める。
 - 色を指定しない SVG は sRGB の ICCBased の色空間（`/GolemSRGB`）で書き、DeviceRGB と CMYK への変換は使わない。sRGB のプロファイルは、画像、PDF の図版、SVG の図版で共有し、PDF に一度だけ書く。
@@ -6971,8 +6971,8 @@ HTML と EPUB はスウォッチの CMYK を RGB に換算し、色を変えた 
 PDF は指定スウォッチの CMYK を直接使い、SVG を RGB の近似へ変換してから CMYK に戻すことはしない。
 元のファイルは変更しない。
 読める画像の色を安全なサイズで変換できない場合は G08113 を出し、影響する出力を削除する。
-PDF では、読めない画像、インターレースの PNG、読めない SVG は、色の指定によらず G08010 とし、大きさのない SVG は G08137、扱わない要素を持つ SVG は G08011 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-色を指定しているときは、この三つのコードでも、G08113 と同じく影響する PDF の出力を削除する。
+読めない画像、インターレースの PNG、読めない SVG は、PDF、HTML、EPUB のどれでも色の指定によらず G08010 とし、大きさのない SVG は G08137、扱わない要素を持つ SVG は G08011 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+色を指定しているときは、色の変換で出すどのエラーでも、G08113 と同じく影響する PDF、HTML、EPUB の出力を削除する。
 JPEG の色変換は、8-bit の Huffman 符号化による baseline、extended sequential、progressive の DCT 方式を扱う（[root ADR 0406](adr/0406-limit-jpeg-figure-color-decoding.md)）。
 12-bit、lossless、arithmetic coding などの非対応方式は、G08113 にする。
 色を指定しない場合は、この復号方式の制限を適用せず、従来と同じように元の JPEG を扱う。
@@ -7120,7 +7120,9 @@ d1 の字形を一つでも持つフォントの文字は、d0 の字形の色�
 未対応の色空間や画像などにより判定か置換を続けられない PDF も G08113 とする。
 
 色を指定した SVG は、判定か置換ができなければ PDF、HTML、EPUB の対象媒体を G08113 で止める（[root ADR 0407](adr/0407-reject-svg-figures-that-cannot-be-recolored.md)）。
-ただし、PDF では、読めない SVG を G08010、大きさのない SVG を G08137、扱わない要素を持つ SVG を G08011 とし、色の指定によらない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+ただし、読めない SVG は G08010、大きさのない SVG は G08137、扱わない要素を持つ SVG は G08011 とし、PDF、HTML、EPUB のどれでも色の指定によらない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+HTML と EPUB では、読める SVG に動的なコンテンツがあれば、色を指定しないときと同じく G08014 とし、marker の誤りは PDF と同じく G08016、G08017、G08101 とする。
+色の変換で出すどのエラーでも、G08113 と同じく対象媒体を止め、すでにある出力を削除する。
 色を指定しない SVG の受け入れ範囲は変えない。
 
 ```toml
@@ -7987,7 +7989,7 @@ PDF では、行アキを、次に置くもの（行、見出し、図版、表�
 
 段落スタイルの `space-before` と `space-after` は、段落の前と後の追加のアキである（[root ADR 0189](adr/0189-paragraph-alignment-spacing-and-end-indent.md)、[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)）。
 0 以上の整数行を指定でき、自由な配置では 0 以上の寸法も指定できる。
-既定は 0 で、負の値は G03006 とする。
+既定は 0 で、負の値は G03143 とする。
 空きは、`space-between` と同じく、ブロックのあいだに置く。
 格子への配置では整数行を使い、自由な配置では実寸に直す（[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)）。
 続いた二つのブロック A と B のあいだの空きは、次のように決める。
@@ -9383,7 +9385,7 @@ HTML と EPUB の出力は変えない。
 
 `wrap = "around"` のフレームは、本文とのあいだに `wrap-gap`（既定は `1zw`）の空きを置く（[root ADR 0625](adr/0625-keep-a-gap-around-wrapped-frames.md)）。
 値の書き方と単位は `[figures]` の `wrap-gap` と同じで、`zw` は版面の文字の大きさ（`[page.grid]` の `font-size`）を一字とする。
-負の値は、長さの書き方の誤りとして G03006 とする。
+負の値は、範囲の誤りとして G03143 とする。
 この節で外接矩形と呼ぶものは、フレームのパスの外接矩形の四辺を `wrap-gap` ずつ外へ広げた矩形（広げた矩形）である。
 そのため、短くする行の範囲と短くする幅、短くできないブロックの送りと G07142、G07136 と G07138 の判定は、どれも広げた矩形で行い、本文はフレームのパスの外接矩形から `wrap-gap` 以上離れる。
 `wrap = "none"` のフレームは `wrap-gap` を使わず、書いても診断を出さない。
@@ -9489,7 +9491,7 @@ PDF のページの任意の位置に、パスを置き、そのパスに沿っ�
 線のスタイルは、`style.toml` の `[line-styles.<名前>]` で定義する。
 名前は、スタイルの名前と同じ形とする（違えば G03146）。
 キーは、罫線の指定のうち線を描く五つ、`weight`（既定は `"0.3pt"`）、`color`、`style`（既定は `"solid"`）、`dash`、`gap` である。
-値の検査は罫線の指定と同じであり、値の誤りは G03006、`color` が `[color.swatches]` に無ければ G03013 とする。
+値の検査とコードは罫線の指定（「罫線の指定」の節）と同じであり、`color` が `[color.swatches]` に無ければ G03013 とする。
 ほかのキー（`length`、`space-before` など）は、未知のキーとして G03136 とする。
 
 罫線の指定（`[notes.rule]` など）は、今までどおり書ける。
@@ -11202,7 +11204,7 @@ PDF のページ下の脚注は、注の印を含む行か見出しと同じペ�
 
 `[endnotes]` に書かないキーは、`[notes]` の値を引き継がず、この表の既定を使う。
 `mark-format` の既定を脚注の `"*{n}"` と変えたのは、一冊の中で二つを一緒に使うとき、既定のままでも印で見分けられるようにするためである。
-`[notes]` の `placement`、`rule`、`[notes.footnote]`、`[notes.chapter-end]` に当たるキーはなく、書けば G03006 とする。
+`[notes]` の `placement`、`rule`、`[notes.footnote]`、`[notes.chapter-end]` に当たるキーはなく、書けば未知のキーとして G03136 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `[notes.chapter-end]` は、`placement = "chapter-end"` の本の脚注の一覧にだけ当て、章末の注の一覧には当てない。
 値の誤りは `[notes]` と同じく扱う（表にない値は G03006、ない文字スタイルと段落スタイルは G03013）。
 本文の印の文字スタイル（`mark-style`）の `position` の規則（G03125）も、`[notes]` と同じである。

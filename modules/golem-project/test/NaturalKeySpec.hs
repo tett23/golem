@@ -60,8 +60,8 @@ tests =
       testCase "lines of a heading and columns of [index]" $ do
         map (\(c, m, _) -> (c, m)) (styleErrors "[headings.1]\nlines = -1\n") @?= [("G02103", "headings.1.lines には 0 以上の整数を書きます")]
         map (\(c, m, _) -> (c, m)) (styleErrors "[index]\ncolumns = -1\n") @?= [("G02103", "index.columns には 0 以上の整数を書きます")],
-      testCase "0 and a float keep their codes" $ do
-        map (\(c, _, _) -> c) (styleErrors "[headings.1]\nlines = 0\n") @?= ["G03006"]
+      testCase "0 is out of the range (G03143, root ADR 0547), a float keeps its code" $ do
+        map (\(c, _, _) -> c) (styleErrors "[headings.1]\nlines = 0\n") @?= ["G03143"]
         map (\(c, _, _) -> c) (styleErrors "[headings.1]\nlines = 1.5\n") @?= ["G03142"]
         map (\(c, _, _) -> c) (styleErrors "[index]\ncolumns = 0\n") @?= ["G03025"],
       testCase "edition = -1 of a printing is G02103 at its value" $ do
@@ -81,9 +81,10 @@ tests =
     outOfInt path = path <> " の整数が大きすぎるか小さすぎます"
     keys =
       [ ("edition of a printing", \v -> let src = manifestOf ("[[metadata.printings]]\nedition = " <> v <> "\nprinting = 1\ndate = 2026-10-11\n") in (manifestErrors src, src), "G03001", outOfInt "metadata.printings[0].edition"),
-        ("characters of [page.grid]", \v -> let src = gridWith "characters" v in (styleErrors src, src), "G03006", outOfInt "page.grid.characters"),
-        ("lines of [page.grid]", \v -> let src = gridWith "lines" v in (styleErrors src, src), "G03006", outOfInt "page.grid.lines"),
-        ("columns of [page.grid]", \v -> let src = grid <> "columns = " <> v <> "\ncolumn-gap = \"1zw\"\n" in (styleErrors src, src), "G03006", outOfInt "page.grid.columns"),
-        ("lines of a heading", \v -> let src = "[headings.1]\nlines = " <> v <> "\n" in (styleErrors src, src), "G03006", outOfInt "headings.1.lines"),
+        -- out of the range of Int in style.toml is G03143 (root ADR 0547)
+        ("characters of [page.grid]", \v -> let src = gridWith "characters" v in (styleErrors src, src), "G03143", outOfInt "page.grid.characters"),
+        ("lines of [page.grid]", \v -> let src = gridWith "lines" v in (styleErrors src, src), "G03143", outOfInt "page.grid.lines"),
+        ("columns of [page.grid]", \v -> let src = grid <> "columns = " <> v <> "\ncolumn-gap = \"1zw\"\n" in (styleErrors src, src), "G03143", outOfInt "page.grid.columns"),
+        ("lines of a heading", \v -> let src = "[headings.1]\nlines = " <> v <> "\n" in (styleErrors src, src), "G03143", outOfInt "headings.1.lines"),
         ("columns of [index]", \v -> let src = "[index]\ncolumns = " <> v <> "\n" in (styleErrors src, src), "G03025", "[index] の columns は 1 以上の整数です (index.columns)")
       ]

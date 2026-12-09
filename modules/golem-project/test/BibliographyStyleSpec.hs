@@ -91,11 +91,11 @@ tests =
          ]
       <> [ testCase ("root ADR 0470 I7, root ADR 0547 I2: invalid declaration value " <> show value) $
              codes ("[bibliography.styles.mine]\n" <> value <> "\n") @?= [code]
-         | (value, code) <- [("citation-mode = 'unknown'", "G03006"), ("citation = 'wrong'", "G03142"), ("citation-sort = 'author'", "G03006"), ("note-channel = 'sidenote'", "G03006"), ("sort = ['unknown']", "G03006"), ("hanging-indent = '-1pt'", "G03006"), ("months = ['Jan.']", "G03006"), ("unknown = true", "G03136")]
+         | (value, code) <- [("citation-mode = 'unknown'", "G03006"), ("citation = 'wrong'", "G03142"), ("citation-sort = 'author'", "G03006"), ("note-channel = 'sidenote'", "G03006"), ("sort = ['unknown']", "G03006"), ("hanging-indent = '-1pt'", "G03143"), ("months = ['Jan.']", "G03006"), ("unknown = true", "G03136")]
          ]
       <> [ testCase ("root ADR 0470 I7, root ADR 0547 I2: invalid name option " <> show value) $
              codes ("[bibliography.styles.mine.names.author]\n" <> value <> "\n") @?= [code]
-         | (value, code) <- [("order = 'unknown'", "G03006"), ("max = -1", "G03006"), ("max = 2147483648", "G03006"), ("max = 1.5", "G03006"), ("initials = 'yes'", "G03142"), ("label = ['ed.', 'eds.']", "G03136")]
+         | (value, code) <- [("order = 'unknown'", "G03006"), ("max = -1", "G03143"), ("max = 2147483648", "G03143"), ("max = 1.5", "G03142"), ("initials = 'yes'", "G03142"), ("label = ['ed.', 'eds.']", "G03136")]
          ]
 
 readable :: Text -> Assertion

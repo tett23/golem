@@ -82,12 +82,14 @@ anchorTests =
         codes (facing ("[paths.guide]\n" <> anchoredFrame "guide" "edge")) @?= [DiagnosticCode "G03309"],
       testCase "root ADR 0571 I4: malformed anchor tables, fields and incompatible frame keys are rejected" $ do
         forM_
-          [ ("anchors = []\n", "G03006"),
+          [ -- a value of a wrong type is G03142 (root ADR 0547)
+            ("anchors = []\n", "G03142"),
             ("anchors = { Bad = [1, 1] }\n", "G03006"),
-            ("anchors = { ok = [1, true] }\n", "G03006"),
+            ("anchors = { ok = [1, true] }\n", "G03142"),
             -- an anchor table without at is G03166 (root ADR 0547)
             ("anchors = { ok = { outgoing = [1, 2] } }\n", "G03166"),
-            ("anchors = { ok = { at = [1, 1], outgoing = [1, nan] } }\n", "G03006"),
+            -- a number that is not finite is out of its range (G03143, root ADR 0547)
+            ("anchors = { ok = { at = [1, 1], outgoing = [1, nan] } }\n", "G03143"),
             -- an unknown key of an anchor is G03136 (root ADR 0547)
             ("anchors = { ok = { at = [1, 1], extra = 1 } }\n", "G03136")
           ]
@@ -107,7 +109,7 @@ anchorTests =
         let plain = "[frames.box]\n" <> rect
             getFrame body = Map.lookup "box" (stFrames (styleOf (facing body)))
         getFrame plain @?= getFrame (guide "M 0 0 L 10 10" <> plain)
-        codes (facing (plain <> "\n[frames.negative]\nx = \"-1pt\"\ny = 0\nwidth = \"10pt\"\nheight = \"10pt\"\n")) @?= [DiagnosticCode "G03006"],
+        codes (facing (plain <> "\n[frames.negative]\nx = \"-1pt\"\ny = 0\nwidth = \"10pt\"\nheight = \"10pt\"\n")) @?= [DiagnosticCode "G03143"],
       testCase "root ADR 0571 I6: one incoming handle turns a line into a cubic" $
         guidePath (guide "M 0 0 L 10 10" <> "anchors = { end = { at = [1, 2], incoming = [-3, 2] } }\n")
           @?= Just (Path [SubPath (0, 0) [CurveTo (0, 0) (pt (7, 12)) (pt (10, 10))] False]),
@@ -177,11 +179,12 @@ tests =
         -- root ADR 0547 I2, I3: an open path filled with a gradient is G03169
         check "G03169" open "\"gradient:dusk\""
         check "G03013" unknown "\"unknown\"",
-      testCase "root ADR 0576 I2: degenerate coordinates, missing endpoints and repeated stops are errors" $ do
-        let check coordinates stops =
-              codes (facing (gradientSwatches <> gradientDeclaration coordinates stops)) @?= [DiagnosticCode "G03006"]
-        check "kind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"0pt\", \"0pt\"]\n" validGradientStops
-        check "kind = \"radial\"\ncenter = [\"0pt\", \"0pt\"]\nradius = \"0pt\"\n" validGradientStops
+      testCase "root ADR 0576 I2, root ADR 0547 I2, I3: degenerate coordinates (G03144), a radius of 0 (G03143), missing endpoints and repeated stops (G03006) are errors" $ do
+        let checkCode code coordinates stops =
+              codes (facing (gradientSwatches <> gradientDeclaration coordinates stops)) @?= [DiagnosticCode code]
+            check = checkCode "G03006"
+        checkCode "G03144" "kind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"0pt\", \"0pt\"]\n" validGradientStops
+        checkCode "G03143" "kind = \"radial\"\ncenter = [\"0pt\", \"0pt\"]\nradius = \"0pt\"\n" validGradientStops
         forM_
           [ "[{ at = 0, color = \"red\" }]",
             "[{ at = 0, color = \"red\" }, { at = 0.5, color = \"red\" }]",
@@ -193,9 +196,9 @@ tests =
         let s = styleOf (facing "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[line-styles.a]\n[line-styles.b]\nweight = \"1pt\"\ncolor = \"red\"\nstyle = \"dashed\"\n")
         Map.lookup "a" (stLineStyles s) @?= Just (LineStyleDef (Sp 19661) Nothing RuleSolid)
         Map.lookup "b" (stLineStyles s) @?= Just (LineStyleDef (Sp 65536) (Just "red") (RuleDashed (Sp 196608) (Sp 131072))),
-      testCase "root ADR 0525: the keys of a line style are checked as those of a rule spec (G03006), other keys are unknown (G03136, root ADR 0547)"
+      testCase "root ADR 0525: the keys of a line style are checked as those of a rule spec (G03006), other keys are unknown (G03136, root ADR 0547), a weight of 0 is out of its range (G03143)"
         $ forM_
-          [ ("weight = \"0pt\"\n", "G03006"),
+          [ ("weight = \"0pt\"\n", "G03143"),
             ("style = \"zigzag\"\n", "G03006"),
             -- a dash on a solid line is G03144 (root ADR 0547)
             ("dash = \"1pt\"\n", "G03144"),

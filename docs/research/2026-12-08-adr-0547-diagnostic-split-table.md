@@ -514,6 +514,7 @@ G08014 の読めない SVG は、同じファイルを PDF に組むと G08010 �
 図版の色の変換が決まっているときは、壊れた PNG、インターレースの PNG、大きさの無い SVG が G08010 ではなく G08113 を出していた（FF:1003, FF:1175）。
 この振り分けは監査の後に足したものである。
 2026-12-09 のレビューで、PDF の図版では、この振り分けを色の変換によらないものにした（根拠の行番号は main のコミット `556e6dc1f` のもの）。
+同じ日に、HTML と EPUB の色の変換にも広げた（下の段落）。
 
 | 候補 | 原因 | 扱い | 付ける番号 | 根拠 | 再現の入力の案 |
 | --- | --- | --- | --- | --- | --- |
@@ -524,9 +525,11 @@ G08014 の読めない SVG は、同じファイルを PDF に組むと G08010 �
 
 色を決めているときに G08113 がしていた、すでにある PDF の出力の削除（root [ADR 0406](../adr/0406-limit-jpeg-figure-color-decoding.md) と root [ADR 0407](../adr/0407-reject-svg-figures-that-cannot-be-recolored.md) の I1）は、移した先の G08010、G08011、G08137 でも行う（DR:1833、`writePdfTarget` の削除の条件）。
 
-HTML と EPUB の色の変換（golem-driver の Driver.hs の `recolorWebFigures`）は、読めない SVG、大きさの無い SVG、変換で扱えない要素を持つ SVG を G08113 のままにする。
-HTML と EPUB は、色を決めなければ大きさの無い SVG も扱わない要素を持つ SVG もそのまま写すので、それらが止まるのは色の変換のためである。
-読めない SVG は、色を決めなければ HTML でも G08010 になるので、root [ADR 0407](../adr/0407-reject-svg-figures-that-cannot-be-recolored.md) の境界の表（色指定あり、壊れた SVG は G08113）と合わせて、別に決める。
+HTML と EPUB の色の変換（golem-driver の Driver.hs の `recolorWebFigures`）も、PDF と同じく原因のコードにする（2026-12-09 に tett23 が決めた）。
+読めない画像と読めない SVG は G08010、大きさの無い SVG は G08137、扱わない要素を持つ SVG は G08011 とし、G08113 は読める図版の色を変換できないときだけに出す。
+読める SVG の動的なコンテンツは G08014、marker の誤りは G08016、G08017、G08101 とする。
+どのコードでも、root [ADR 0407](../adr/0407-reject-svg-figures-that-cannot-be-recolored.md) の I1 のとおり HTML と EPUB を止め、すでにある出力を削除する。
+root [ADR 0407](../adr/0407-reject-svg-figures-that-cannot-be-recolored.md) の境界の表（色指定あり、壊れた SVG は G08113）は、コードの名前だけをこの分割で変えて読む。
 
 ## G09 プリフライト
 

@@ -30,7 +30,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Manifest (codedMessage, maxNaturalInt, schemaCauseCode)
+import Golem.Project.Manifest (maxNaturalInt, messageCode)
 import Golem.Project.Style.Checks
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
@@ -109,20 +109,25 @@ localGradientDef kvs = do
       LocalString t -> t
       LocalWord t -> t
     message (MatchMessage _ path coded) =
-      let (own, msg) = codedMessage coded
-       in (fromMaybe (schemaCauseCode "G03006" msg) own, case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
+      let (code, msg) = messageCode "G03006" coded
+       in (code, case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
 
 {- | The keys of one @style-def as a TOML table, read with the 'FromValue'
 of style.toml: a string is a string, the words true and false are
 booleans, a word of digits (with a leading -) is an integer, any other
 word is a string. Errors are (code, message): G03021 for the keys of
 kerning, tracking and baseline shift (docs/adr/0020), the code of the
-cause of the others (root ADR 0547, 'schemaCauseCode'), G03006 otherwise.
+cause of the others (root ADR 0547, 'messageCode'), G03006 otherwise.
+regex-styles is a key @style-def paragraph does not have, G03136 as
+another unknown key: the regex styles of a file are @style-def regex
+(docs/adr ADR 0015, root ADR 0547).
 -}
 localStyleDef :: StyleKind -> [(Text, LocalValue)] -> Either [(Text, Text)] (Either CharStyleDef ParaStyleDef)
 localStyleDef kind kvs = case kind of
   CharacterKind -> Left <$> readLocal kvs
-  ParagraphKind -> Right <$> readLocal kvs
+  ParagraphKind
+    | any ((== "regex-styles") . fst) kvs -> Left [("G03136", "知らないキーです: regex-styles。正規表現スタイルは @style-def regex で書きます")]
+    | otherwise -> Right <$> readLocal kvs
 
 -- | Read @style-def with the declarations loaded from style.toml (ADR 0346).
 localStyleDefWithValues :: Style -> StyleKind -> [(Text, LocalValue)] -> Either [(Text, Text)] (Either CharStyleDef ParaStyleDef)
@@ -218,8 +223,8 @@ readLocal kvs = run (Table (table [(k, value k v) | (k, v) <- kvs]))
       Success ws _ -> Left (map message ws)
     -- a negative number at a natural key is G02103 (docs/adr ADR 0102, docs/adr/0261)
     message (MatchMessage _ path coded) =
-      let (own, msg) = codedMessage coded
-       in (fromMaybe (if msg == "integer out of range for Natural" then "G02103" else schemaCauseCode (codeOf path) msg) own, schemaMessage path msg)
+      let (code, msg) = messageCode (codeOf path) coded
+       in (if msg == "integer out of range for Natural" then "G02103" else code, schemaMessage path msg)
     codeOf = \case
       ScopeKey k : _ | k `elem` featureKeys -> "G03021"
       -- an element of features that does not read (docs/adr/0268)

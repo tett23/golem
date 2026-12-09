@@ -431,7 +431,9 @@ charKey n k = styleKeys ["character-styles", n, k]
 firstWritten :: (Text -> [Scope]) -> Bool -> Text -> Text -> [Scope]
 firstWritten at written a b = if written then at a else at b
 
--- | G03006: the number formats of figures, listings, headings and folios (docs/adr/0177).
+{- | G03006: the number formats of figures, listings, headings and folios
+(docs/adr/0177); G03143: a negative overhang of ruby (root ADR 0547).
+-}
 numberFormatChecks :: Style -> [(Text, Text, [Scope], Text)]
 numberFormatChecks s =
   [ ("G03006", "", path, m)
@@ -538,10 +540,10 @@ compositionChecks s =
            | let p = compNumberUnitPenalty (stComposition s),
              p < -9999 || p > 10000
            ]
-        <> [ (styleKeys ["composition", "ruby", "overhang"], "ルビのかけの量は 0 以上です（[composition.ruby] の overhang）")
-           | negativeDim (rdOverhang (compRuby (stComposition s)))
-           ]
   ]
+    <> [ ("G03143", "", styleKeys ["composition", "ruby", "overhang"], "ルビのかけの量は 0 以上です（[composition.ruby] の overhang）")
+       | negativeDim (rdOverhang (compRuby (stComposition s)))
+       ]
 
 {- | The paragraph style code takes four keys; background and padding are
 for code only (G03144); a padding is not negative (G03143); a border width
