@@ -8,6 +8,7 @@ causes in one input give each code once (I2). The severity stays an error
 -}
 module DiagnosticSplitSpec (tests) where
 
+import Data.List (sort)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project (parseManifest)
@@ -58,7 +59,8 @@ tests =
       referenceTests,
       pageTests,
       akiTests,
-      valueTests
+      valueTests,
+      restTests
     ]
 
 manifestTests :: TestTree
@@ -185,4 +187,39 @@ valueTests =
         styleCodes "[values]\nlength = 1\n" @?= ["G03163"],
       testCase "root ADR 0547 I3: a declared value out of its kind stays G03256" $
         styleCodes "[values.length]\na = true\n" @?= ["G03256"]
+    ]
+
+-- | A page with a grid of 30 characters of 10pt in facing mode.
+gridPage :: Text
+gridPage = "[page]\nsize = \"A5\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 30\nlines = 30\nline-pitch = \"16pt\"\nposition = { top = \"20mm\", gutter = \"20mm\" }\n"
+
+-- | The causes left on G03006 after the table, decided on 2026-12-09.
+restTests :: TestTree
+restTests =
+  testGroup
+    "G03006 decided on 2026-12-09"
+    [ testCase "root ADR 0547 I2, I3: a missing required key of style.toml is G03166" $
+        styleCodes "[character-styles.em]\nsize = \"10Q\"\n[[paragraph-styles.body.regex-styles]]\npattern = \"a\"\n" @?= ["G03166"],
+      testCase "root ADR 0547 I2, I3: facing mode without a gutter is G03166, with left G03144" $ do
+        styleCodes (T.replace "gutter = \"20mm\"" "" gridPage) @?= ["G03166"]
+        styleCodes (T.replace "gutter = \"20mm\"" "gutter = \"20mm\", left = \"20mm\"" gridPage) @?= ["G03144"],
+      testCase "root ADR 0547 I2, I3: a rule of a separator longer than the line is G03143" $ do
+        styleCodes (gridPage <> "[separators.r]\nkind = \"rule\"\n[separators.r.rule]\nlength = \"40zw\"\n") @?= ["G03143"]
+        styleCodes (gridPage <> "[separators.r]\nkind = \"rule\"\n[separators.r.rule]\nlength = \"20zw\"\n") @?= [],
+      testCase "root ADR 0547 I2, I3: a negative padding and border-radius are G03143, a border-width in zw stays G03006" $ do
+        styleCodes "[paragraph-styles.code]\npadding = \"-1zw\"\n" @?= ["G03143"]
+        styleCodes "[paragraph-styles.quote]\nborder-radius = \"-1pt\"\n" @?= ["G03143"]
+        styleCodes "[character-styles.code]\npadding = \"-1pt\"\n" @?= ["G03143"]
+        styleCodes "[paragraph-styles.quote]\nborder-width = \"1zw\"\n" @?= ["G03006"],
+      testCase "root ADR 0547 I2, I3: keys a style cannot take are G03144" $ do
+        styleCodes "[paragraph-styles.caption]\nrule-before = { weight = \"1pt\" }\n" @?= ["G03144"]
+        styleCodes "[paragraph-styles.caption]\npadding = \"1zw\"\n" @?= ["G03144"]
+        styleCodes "[paragraph-styles.table]\nindent = \"1zw\"\n" @?= ["G03144"]
+        styleCodes "[character-styles.term]\npadding = \"1pt\"\n" @?= ["G03144"]
+        styleCodes "[character-styles.term]\nwrap-mark = \"→\"\n" @?= ["G03144"]
+        styleCodes "[color.swatches.x]\ncmyk = [0, 0, 0, 10]\n[paragraph-styles.quote]\nbackground = \"x\"\nrule-before = { weight = \"1pt\" }\n" @?= ["G03144"],
+      testCase "root ADR 0547 I2, I3: a rule left with no length by its indents is G03143" $
+        styleCodes (gridPage <> "[paragraph-styles.section]\nrule-before = { weight = \"1pt\", start-indent = \"30zw\" }\n") @?= ["G03143"],
+      testCase "root ADR 0547 I2: a key a style cannot take and a negative padding are G03144 and G03143 once each" $
+        sort (styleCodes "[character-styles.term]\nwrap-mark = \"→\"\n[character-styles.code]\npadding = \"-1pt\"\n") @?= ["G03143", "G03144"]
     ]

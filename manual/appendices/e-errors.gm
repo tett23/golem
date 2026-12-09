@@ -804,6 +804,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G03141 [code: function の .emet にないフィルタです: …]] など
   [code: \[\[filters\]\]] か [code: \[\[book-filters\]\]] の [code: filter] の名前が、[code: .emet] にありません。
   本のフィルタは [code: \[\[book-filters\]\]] に、ファイルのフィルタは [code: \[\[filters\]\]] に書きます。
+  [code: style.toml] の区切りの [code: command] のコマンドが [code: .emet] に無いときも、この誤りです。
 = [strong: G03028 [code: metadata.title に出力に書けない文字（U+0001）があります]] など
   [code: manifest.toml] の文字列の値に、[code: \\u0001] のような制御文字のエスケープがあります。
   タブ（[code: \\t]）、改行（[code: \\n]）、復帰（[code: \\r]）は書けます。
@@ -813,7 +814,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   新しいプロジェクトは [code: golem new] で作ります。
 = [strong: G03002 [code: ファイルがありません: …]]
   [code: chapters] や [code: @import] のパスの綴りと、ファイルの置き場所を確かめてください。
-  [code: golem fmt] に渡したファイルのパスも確かめてください。
+  [code: golem fmt] に渡したファイルのパスと、[code: style.toml] の区切りの [code: function] のパスも確かめてください。
 = [strong: G03003 [code: 絶対パスは使えません: …]]、[strong: [code: URL は使えません: …]]、[strong: [code: プロジェクトルートの外を指しています: …]]
   ファイルはプロジェクトのフォルダの中に置き、そこからの相対パスで書いてください。
 = [strong: G03026 [code: 参考文献のファイルがありません: …]]
@@ -928,8 +929,6 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G03006] [code: style.toml] の誤り
   [code: style.toml] の書き方が違います。
   単位と選べる値を、付録C と見比べてください。
-  段落スタイル [code: table] に 0 でない [code: indent]、[code: first-line-indent]、[code: end-indent] を書いたときも、この誤りです。
-  表のセルは字下げをしません。
 = [strong: G03017 [code: 未知の判型です: …]] など
   [code: \[page\]] の [code: size] が違います。
   表の名前を書くか、[code: { width = "148mm", height = "210mm" }] のように幅と高さで書いてください。
@@ -942,8 +941,27 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   数を書くキーに文字列を書いたなら、数に直してください。
 = [strong: G03143 [code: cmyk は 0 から 100 までの整数四つです]] など
   値が、そのキーの範囲の外にあります。
+  0 以下の [code: line-pitch]、負の [code: padding] や [code: border-radius]、行長より長い罫線もこの誤りです。
 = [strong: G03144 [code: columns が 2 以上のときは column-gap が要ります]] など
-  一緒には書けない二つのキーを書いたか、片方に要るキーがありません。
+  一緒には書けない二つのキーを書いたか、そのスタイルに書けないキーを書きました。
+  段落スタイル [code: code] に組み方のキーを書いたとき、[code: table] に 0 でない字下げを書いたとき（表のセルは字下げをしません）、左右固定モードに見開きのためのキーを書いたときなどです。
+= [strong: G03166 [code: 必須のキーがありません: …]] など
+  書かなければならない項目がありません。
+  メッセージの示す項目を書いてください。
+  参考文献のスタイルの宣言に要る項目が無いときも、この誤りです。
+= [strong: G03167 [code: この方向にパスの区間がないため、ハンドルを指定できません]]
+  部分パスの端の節点に、外側へのハンドルを書いています。
+  ハンドルを消すか、区間のある向きに書いてください。
+= [strong: G03168 [code: 同じ節点の同じ方向にハンドルを複数指定できません]]
+  一つの節点の一つの向きには、ハンドルを一つだけ書いてください。
+= [strong: G03169 [code: グラデーションで塗るパスはすべての部分パスを Z で閉じます]]
+  グラデーションで塗るパスの部分パスを、すべて [code: Z] で閉じてください。
+  部分パスが一つも無いパスにも出ます。
+= [strong: G03170 [code: 区切りの Emet 関数には引数を書けません: …]]
+  区切りの [code: command] には、引数を取らないコマンドを書いてください。
+= [strong: G03171 [code: 差し込み {first-note} の数を … で表せません: …]]
+  参考文献の注番号が、[code: {first-note}] に指定した表記で書ける数を超えました。
+  書ける数の多い表記に変えてください。
 = [strong: G03145 [code: \[emphasis\] は廃止しました。…]] など
   廃止した [code: \[emphasis\]]、[code: \[verse\]] などを書いています。
   メッセージの示す書き換え先に移してください。
@@ -1438,7 +1456,7 @@ PDF を組むときに出るエラーです。
 = [strong: G08137 [code: 図版を PDF に置けません: …]]
   SVG の画像に大きさ（[code: width] と [code: height] か [code: viewBox]）がないか、大きさの数が大きすぎる（絶対値が 10 億を超える）か、小さすぎる（0 でなく、絶対値が 10 億分の 1 より小さい）です。
   図の作成ツールで大きさを持つ SVG として書き出すか、ルートに [code: viewBox] を書いてください。
-  図版の色を変える設定（[code: \[figures\]] の [code: color]）があるときは、このエラーではなく G08113 が出ます。
+  図版の色を変える設定（[code: \[figures\]] の [code: color]）があっても、このエラーです。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
 = [strong: G08011 [code: SVG の図版に扱えないものがあります: …]]
   SVG の図版に、PDF に描けないものがあります。

@@ -80,9 +80,11 @@ gradientStyleKeys :: [Text]
 gradientStyleKeys = map fst gradientFields
 
 {- | Expand the comma-separated arguments into the same shape as style.toml.
-Each error carries the written key, if it can be identified.
+Each error carries its code, the code of its cause of style.toml (root ADR
+0547, 'schemaCauseCode'), and the written key, if it can be identified; a
+stop not written as position:name is G03006.
 -}
-localGradientDef :: [(Text, LocalValue)] -> Either [(Text, Text)] GradientDef
+localGradientDef :: [(Text, LocalValue)] -> Either [(Text, Text, Text)] GradientDef
 localGradientDef kvs = do
   fields <- traverse field kvs
   case runMatcher (fromValue (Table (table fields))) of
@@ -101,13 +103,14 @@ localGradientDef kvs = do
         | [(value, "")] <- readSigned readFloat (T.unpack (T.strip position)),
           not (T.null (T.strip color)) ->
             Right (Table (table [("at", Double value), ("color", Text (T.strip color))]))
-      _ -> Left [("stops", "停止点は 0:色名,1:色名 のように書きます")]
+      _ -> Left [("G03006", "stops", "停止点は 0:色名,1:色名 のように書きます")]
     parts = map T.strip . T.splitOn "," . raw
     raw = \case
       LocalString t -> t
       LocalWord t -> t
-    message (MatchMessage _ path msg) =
-      (case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
+    message (MatchMessage _ path coded) =
+      let (own, msg) = codedMessage coded
+       in (fromMaybe (schemaCauseCode "G03006" msg) own, case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
 
 {- | The keys of one @style-def as a TOML table, read with the 'FromValue'
 of style.toml: a string is a string, the words true and false are
@@ -199,9 +202,11 @@ layoutValueNames style kind key =
   where
     prefix = case kind of CharacterKind -> "character-styles"; ParagraphKind -> "paragraph-styles"
 
--- | The keys of one @style-def regex (docs/adr ADR 0015), read as a regex style of style.toml.
-localRegexStyleDef :: [(Text, LocalValue)] -> Either [Text] RegexStyleDef
-localRegexStyleDef = either (Left . map snd) Right . readLocal
+{- | The keys of one @style-def regex (docs/adr ADR 0015), read as a regex
+style of style.toml; each error with its code (root ADR 0547).
+-}
+localRegexStyleDef :: [(Text, LocalValue)] -> Either [(Text, Text)] RegexStyleDef
+localRegexStyleDef = readLocal
 
 readLocal :: (FromValue a) => [(Text, LocalValue)] -> Either [(Text, Text)] a
 readLocal kvs = run (Table (table [(k, value k v) | (k, v) <- kvs]))
@@ -259,7 +264,7 @@ checkLocalStyles :: Style -> LocalStyles -> [(Text, Text, Text)]
 checkLocalStyles s ls =
   let base = checksOf s
       -- the indents of table, as written (golem-driver ADR 0043, docs/adr/0367)
-      indents = [("G03006", n, captionIndentMessage n k) | (n, k) <- captionIndentKeys (lsParaStyles ls)]
+      indents = [("G03144", n, captionIndentMessage n k) | (n, k) <- captionIndentKeys (lsParaStyles ls)]
    in nub (indents <> [c | c <- checksOf (withLocalStyles s ls {lsRegexStyles = Map.empty}), c `notElem` base])
   where
     -- the paths are of style.toml; the errors of a file are at its @style-def

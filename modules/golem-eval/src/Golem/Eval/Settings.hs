@@ -214,7 +214,7 @@ fileStyles style header =
             forbiddenSpineRoots =
               [ name
               | singlePage style,
-                ("G03006", name, _) <- cs,
+                ("G03144", name, _) <- cs,
                 Just d <- [Map.lookup name (lsParaStyles ls)],
                 psAlign d `elem` [Just ParaTowardsSpine, Just ParaAwayFromSpine]
               ]
@@ -228,7 +228,7 @@ fileStyles style header =
                  in (nub (ps <> dependants), chars)
               | (code, name, _) <- cs,
                 -- the causes split off G03006 and G03013 drop the style as before (root ADR 0547)
-                code `elem` ["G03006", "G03008", "G03013", "G03118", "G03136", "G03142", "G03143", "G03144", "G03145", "G03146", "G03147", "G03148"]
+                code `elem` ["G03006", "G03008", "G03013", "G03118", "G03136", "G03142", "G03143", "G03144", "G03145", "G03146", "G03147", "G03148", "G03166"]
               ]
             ls' =
               ls
@@ -337,13 +337,14 @@ fileStyles style header =
                   case kind of
                     -- a word is read as a string: the pattern and the style are strings (docs/adr ADR 0015)
                     RegexKind -> case localRegexStyleDef [(key, asString v) | (key, _, v) <- kvs] of
-                      Left ms -> (defs, ds <> [err "G03006" sp ("@style-def の値が不正です: " <> m) | m <- ms])
+                      -- an unknown key G03136, a missing one G03166, a wrong type G03142 (root ADR 0547)
+                      Left ms -> (defs, ds <> [err code sp ("@style-def の値が不正です: " <> m) | (code, m) <- ms])
                       Right d -> (defs <> [RegexDef sp name d], ds)
                     GradientKind
                       | not (validStyleName name) -> (defs, ds <> [err "G03146" nameSp ("グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name)])
                       | name `elem` [n | GradientDeclaration n _ <- defs] -> (defs, ds <> [err "G02053" nameSp ("同じ名前のグラデーションを二度定義しています: " <> name)])
                       | otherwise -> case localGradientDef [(key, v) | (key, _, v) <- kvs] of
-                          Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" "G03006" (keySpan key sp kvs) m | (key, m) <- ms])
+                          Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" code (keySpan key sp kvs) m | (code, key, m) <- ms])
                           Right d ->
                             let missing = [n | (_, n) <- toList (gradientStops d), Map.notMember n (stSwatches style)]
                              in if null missing

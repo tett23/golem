@@ -159,7 +159,7 @@ pageMapTests =
           codesOf (filter isError (brDiagnostics bad)) @?= ["G08113"]
           doesFileExist (root </> "build/html/a.html") >>= (@?= False)
           doesFileExist (root </> "build/epub/book.epub") >>= (@?= False),
-      testCase "root ADR 0406 I1: JPEG broken before SOF reports G08113 and removes stale PDF" $
+      testCase "root ADR 0406 I1, root ADR 0547 I2, I3: JPEG broken before SOF reports G08010 and removes stale PDF" $
         withChapters "" [("a.gm", "@nonumber\n@figure gray.jpg alt=\"gray\"\n")] [] $ \root -> do
           writeStyleWithFont root (pdfStyle <> colorStyle)
           BS.writeFile (root </> "gray.jpg") grayJpeg
@@ -168,11 +168,12 @@ pageMapTests =
           codesOf (filter isError (brDiagnostics good)) @?= []
           BS.writeFile (root </> "gray.jpg") (BS.take 24 grayJpeg)
           bad <- build options
-          codesOf (filter isError (brDiagnostics bad)) @?= ["G08113"]
+          codesOf (filter isError (brDiagnostics bad)) @?= ["G08010"]
           brWritten bad @?= []
           forM_ (brWritten good) $ \path -> doesFileExist path >>= (@?= False),
-      testCase "root ADR 0407 I1: malformed and unsupported SVG stop every target and remove stale outputs" $
-        forM_ [textSvg, "<svg><path", "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"] $ \broken ->
+      -- the PDF reports the cause (text G08011, broken G08010, no size G08137, root ADR 0547); HTML and EPUB a failed conversion (G08113)
+      testCase "root ADR 0407 I1, root ADR 0547 I2, I3: malformed and unsupported SVG stop every target and remove stale outputs" $
+        forM_ [(textSvg, "G08011"), ("<svg><path", "G08010"), ("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>", "G08137")] $ \(broken, pdfCode) ->
           forM_ [TargetPdf, TargetHtml, TargetEpub] $ \target ->
             withChapters "" [("a.gm", "@nonumber\n@figure mono.svg alt=\"mono\"\n")] [("mono.svg", monoSvg)] $ \root -> do
               writeStyleWithFont root (pdfStyle <> colorStyle)
@@ -181,7 +182,7 @@ pageMapTests =
               codesOf (filter isError (brDiagnostics good)) @?= []
               TIO.writeFile (root </> "mono.svg") broken
               bad <- build options
-              codesOf (filter isError (brDiagnostics bad)) @?= ["G08113"]
+              codesOf (filter isError (brDiagnostics bad)) @?= [if target == TargetPdf then pdfCode else "G08113"]
               brWritten bad @?= []
               forM_ (brWritten good) $ \path -> doesFileExist path >>= (@?= False),
       testCase "root ADR 0406 I1: failed JPEG colour conversion removes a stale PDF and page map" $

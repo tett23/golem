@@ -116,12 +116,13 @@ renumberPageNotes pages built
 
 {- | Check only composed deferred marks after the actual page numbers settle.
 An out-of-range S1 number may become representable on its final page.
+A number the notation cannot write is G03171 (root ADR 0547).
 -}
 citationNoteNumberDiagnostics :: FileId -> Built -> [Diagnostic]
 citationNoteNumberDiagnostics styleFile built =
   nubOrdOn
     (\diagnosis -> (diagSpan diagnosis, diagMessage diagnosis))
-    [ diagnostic "G03006" Error (mkSpan styleFile 0 0) ("差し込み {first-note} の数を " <> name <> " で表せません: " <> T.pack (show number))
+    [ diagnostic "G03171" Error (mkSpan styleFile 0 0) ("差し込み {first-note} の数を " <> name <> " で表せません: " <> T.pack (show number))
     | line <- lines',
       Box _ box <- lineItems line,
       Just mark <- [bcMark box],

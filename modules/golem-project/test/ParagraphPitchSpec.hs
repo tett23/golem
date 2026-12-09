@@ -35,14 +35,16 @@ tests =
       testCase "root ADR 0397 I6: dimensional fields are rejected in grid layout" $
         forM_ ["line-pitch", "space-before", "space-after", "space-between"] $ \key ->
           reject "G03144" (page "" <> "[paragraph-styles.body]\n" <> key <> " = \"1pt\"\n"),
-      testCase "root ADR 0397 I6: invalid free dimensions are rejected" $
-        forM_ ["line-pitch = \"0pt\"", "line-pitch = \"-1pt\"", "space-before = \"-1pt\"", "space-after = \"bad\""] $ \field ->
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: invalid free dimensions are rejected, a line-pitch not positive G03143" $ do
+        forM_ ["line-pitch = \"0pt\"", "line-pitch = \"-1pt\""] $ \field ->
+          reject "G03143" (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\n" <> field <> "\n")
+        forM_ ["space-before = \"-1pt\"", "space-after = \"bad\""] $ \field ->
           reject "G03006" (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\n" <> field <> "\n"),
       testCase "root ADR 0397 I6: code cannot define line pitch" $
         reject "G03144" (page "alignment = \"free\"\n" <> "[paragraph-styles.code]\nline-pitch = \"auto\"\n"),
-      testCase "root ADR 0397 I6: code cannot bypass forbidden spacing with dimensions" $
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: code cannot bypass forbidden spacing with dimensions (G03144)" $
         forM_ ["space-between", "space-before", "space-after"] $ \key ->
-          reject "G03006" (page "alignment = \"free\"\n" <> "[paragraph-styles.code]\n" <> key <> " = \"1pt\"\n"),
+          reject "G03144" (page "alignment = \"free\"\n" <> "[paragraph-styles.code]\n" <> key <> " = \"1pt\"\n"),
       testCase "root ADR 0397 I6: invalid alignment is rejected" $
         reject "G03006" (page "alignment = \"other\"\n"),
       testCase "root ADR 0397 I2: zw resolves against inherited paragraph size" $
@@ -56,6 +58,6 @@ tests =
               (resolvedParagraphSpacing style d . SpacingLines =<< psSpaceBefore d) @?= Just (L.toSp L.Pt 16),
       testCase "root ADR 0397 I6: inherited dimensions fail in grid mode" $
         reject "G03144" (page "" <> "[paragraph-styles.body]\nline-pitch = \"12pt\"\n[paragraph-styles.dialogue]\nbased-on = \"body\"\n"),
-      testCase "root ADR 0397 I6: rounded zero pitch fails" $
-        reject "G03006" (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\nline-pitch = \"0.0000000001pt\"\n")
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: rounded zero pitch fails (G03143)" $
+        reject "G03143" (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\nline-pitch = \"0.0000000001pt\"\n")
     ]

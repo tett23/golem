@@ -85,7 +85,8 @@ anchorTests =
           [ ("anchors = []\n", "G03006"),
             ("anchors = { Bad = [1, 1] }\n", "G03006"),
             ("anchors = { ok = [1, true] }\n", "G03006"),
-            ("anchors = { ok = { outgoing = [1, 2] } }\n", "G03006"),
+            -- an anchor table without at is G03166 (root ADR 0547)
+            ("anchors = { ok = { outgoing = [1, 2] } }\n", "G03166"),
             ("anchors = { ok = { at = [1, 1], outgoing = [1, nan] } }\n", "G03006"),
             -- an unknown key of an anchor is G03136 (root ADR 0547)
             ("anchors = { ok = { at = [1, 1], extra = 1 } }\n", "G03136")
@@ -93,9 +94,11 @@ anchorTests =
           (\(body, code) -> codes (facing (guide "M 0 0 L 10 10" <> body)) @?= [DiagnosticCode code])
         let p = guide "M 0 0 L 10 10" <> "anchors = { edge = [1, 1] }\n"
         forM_
-          [ (anchoredFrame "guide" "edge" <> "x-from = \"left\"\n", "G03006"),
-            (anchoredFrame "guide" "edge" <> "path = \"M 0 0 L 10 10 Z\"\n", "G03006"),
-            ("[frames.box]\n" <> rect <> "position-anchor = { path = \"guide\" }\n", "G03006"),
+          [ -- keys that cannot go with position-anchor are G03144 (root ADR 0547)
+            (anchoredFrame "guide" "edge" <> "x-from = \"left\"\n", "G03144"),
+            (anchoredFrame "guide" "edge" <> "path = \"M 0 0 L 10 10 Z\"\n", "G03144"),
+            -- a position-anchor without point is G03166 (root ADR 0547)
+            ("[frames.box]\n" <> rect <> "position-anchor = { path = \"guide\" }\n", "G03166"),
             -- an unknown key of position-anchor is G03136 (root ADR 0547)
             ("[frames.box]\n" <> rect <> "position-anchor = { path = \"guide\", point = \"edge\", extra = true }\n", "G03136")
           ]
@@ -126,14 +129,13 @@ anchorTests =
       testCase "root ADR 0571 I6, I7: an explicitly closed path bends the written return segment" $
         guidePath (guide "M 0 0 L 10 10 L 0 0 Z" <> "anchors = { end = { at = [1, 3], incoming = [3, 0] } }\n")
           @?= Just (Path [SubPath (0, 0) [LineTo (pt (10, 10)), CurveTo (pt (10, 10)) (pt (3, 0)) (0, 0)] True]),
-      testCase "root ADR 0571 I8: missing adjacency and duplicate handles report the handle fields" $ do
+      testCase "root ADR 0571 I8, root ADR 0547 I2, I3: missing adjacency is G03167 and duplicate handles G03168, at the handle fields" $ do
         let src = facing (guide "M 0 0 L 10 10" <> "anchors = { a = { at = [1, 1], incoming = [1, 2], outgoing = [3, 4] }, b = { at = [1, 1], outgoing = [5, 6] } }\n")
-        sort (map snd (errors src)) @?= map (offsetOf src) ["[1, 2]", "[3, 4]", "[5, 6]"]
-        codes src @?= replicate 3 (DiagnosticCode "G03006"),
-      testCase "root ADR 0571 I8: a handle outside the coordinate range is rejected at that handle" $ do
+        sort (errors src) @?= sort [(DiagnosticCode "G03167", offsetOf src "[1, 2]"), (DiagnosticCode "G03168", offsetOf src "[3, 4]"), (DiagnosticCode "G03168", offsetOf src "[5, 6]")],
+      testCase "root ADR 0571 I8, root ADR 0547 I2, I3: a handle outside the coordinate range is G03143 at that handle" $ do
         let check d value =
               let src = facing (guide d <> "anchors = { start = { at = [1, 1], outgoing = " <> value <> " } }\n")
-               in errors src @?= [(DiagnosticCode "G03006", offsetOf src value)]
+               in errors src @?= [(DiagnosticCode "G03143", offsetOf src value)]
         check "M 140737488355327 0 L 10 10" "[1, 0]"
         check "M -1 0 L 10 10" "[140737488355328, 0]"
     ]
@@ -172,7 +174,8 @@ tests =
             unknown = facing (gradientSwatches <> gradientDeclaration linearGradientCoordinates "[{ at = 0, color = \"unknown\" }, { at = 1, color = \"blue\" }]")
             check code source value = errors source @?= [(DiagnosticCode code, offsetOf source value)]
         check "G03013" missing "\"gradient:missing\""
-        check "G03006" open "\"gradient:dusk\""
+        -- root ADR 0547 I2, I3: an open path filled with a gradient is G03169
+        check "G03169" open "\"gradient:dusk\""
         check "G03013" unknown "\"unknown\"",
       testCase "root ADR 0576 I2: degenerate coordinates, missing endpoints and repeated stops are errors" $ do
         let check coordinates stops =
@@ -194,7 +197,8 @@ tests =
         $ forM_
           [ ("weight = \"0pt\"\n", "G03006"),
             ("style = \"zigzag\"\n", "G03006"),
-            ("dash = \"1pt\"\n", "G03006"),
+            -- a dash on a solid line is G03144 (root ADR 0547)
+            ("dash = \"1pt\"\n", "G03144"),
             ("length = \"10mm\"\n", "G03136"),
             ("space-before = \"1pt\"\n", "G03136")
           ]

@@ -355,7 +355,8 @@ paragraphDimensionChecks s =
          (key, present) <- [("line-pitch", isPitchDim (psLinePitch d)), ("space-between", isJust (psSpaceBetweenDim d)), ("space-before", isJust (psSpaceBeforeDim d)), ("space-after", isJust (psSpaceAfterDim d))],
          present
        ]
-    <> [ ("G03006", n, paraKey n "line-pitch", "line-pitch は sp に変換した後も正の値が必要です")
+    -- a value out of its range is G03143 (root ADR 0547)
+    <> [ ("G03143", n, paraKey n "line-pitch", "line-pitch は sp に変換した後も正の値が必要です")
        | n <- Map.keys (stParaStyles s),
          Just d <- [paraStyle s (Just n)],
          isPitchDim (psLinePitch d),
@@ -441,7 +442,7 @@ separatorChecks s =
        | (n, SeparatorRule _ _ _ RuleSpec {rsColor = Just color}) <- Map.toList (stSeparators s),
          Map.notMember color (stSwatches s)
        ]
-    <> [ ("G03006", n, styleKeys ["separators", n, "rule", "length"], "区切りの罫線の長さが版面の行長を超えます")
+    <> [ ("G03143", n, styleKeys ["separators", n, "rule", "length"], "区切りの罫線の長さが版面の行長を超えます")
        | Just Grid {gridFontSize = Abs fs, gridCharacters = chars} <- [stPage s >>= pageGrid],
          (n, SeparatorRule _ _ _ RuleSpec {rsLength = Just len}) <- Map.toList (stSeparators s),
          dimToSp fs len > fromIntegral chars * fs
@@ -514,28 +515,28 @@ compositionChecks s =
            ]
   ]
 
-{- | G03006: the paragraph style code takes four keys; background and
-padding are for code only; a padding is not negative (golem-driver ADR
-0017).
+{- | The paragraph style code takes four keys; background and padding are
+for code only (G03144); a padding is not negative (G03143); a border width
+is not in zw (G03006) (golem-driver ADR 0017, root ADR 0547).
 -}
 codeStyleChecks :: Style -> [(Text, Text, [Scope], Text)]
 codeStyleChecks s =
-  [ ("G03006", n, path, m)
-  | (n, path, m) <-
-      [ ("code", paraKey "code" k, "段落スタイル code に書けるキーは " <> T.intercalate "、" codeParaKeys <> " だけです: " <> T.intercalate ", " ks)
+  [ (code, n, path, m)
+  | (code, n, path, m) <-
+      [ ("G03144", "code", paraKey "code" k, "段落スタイル code に書けるキーは " <> T.intercalate "、" codeParaKeys <> " だけです: " <> T.intercalate ", " ks)
       | Just d <- [Map.lookup "code" (stParaStyles s)],
         ks@(k : _) <- [writtenOtherKeys d]
       ]
         -- the keys of a box are not for caption, sidenote, table and the entries of the table of contents (docs/adr/0271)
-        <> [ (n, paraKey n k, "段落スタイル " <> n <> " には " <> T.intercalate "、" (map fst (boxKeysOf noParaDef)) <> " を書けません: " <> k)
+        <> [ ("G03144", n, paraKey n k, "段落スタイル " <> n <> " には " <> T.intercalate "、" (map fst (boxKeysOf noParaDef)) <> " を書けません: " <> k)
            | (n, d) <- Map.toList (stParaStyles s),
              n `elem` noBoxStyles,
              k : _ <- [[k | (k, True) <- boxKeysOf d]]
            ]
-        <> [(n, paraKey n "padding", "padding は 0 以上の寸法です") | (n, ParaStyleDef {psPadding = Just p}) <- Map.toList (stParaStyles s), negativeDim p]
-        <> [(n, paraKey n "border-radius", "border-radius は 0 以上の寸法です") | (n, ParaStyleDef {psBorderRadius = Just r}) <- Map.toList (stParaStyles s), negativeDim r]
+        <> [("G03143", n, paraKey n "padding", "padding は 0 以上の寸法です") | (n, ParaStyleDef {psPadding = Just p}) <- Map.toList (stParaStyles s), negativeDim p]
+        <> [("G03143", n, paraKey n "border-radius", "border-radius は 0 以上の寸法です") | (n, ParaStyleDef {psBorderRadius = Just r}) <- Map.toList (stParaStyles s), negativeDim r]
         -- a box and a rule are not written together, through based-on too (docs/adr/0271)
-        <> [ (n, maybe (paraKey n "background") (boxRulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " には囲みと罫線を一緒に書けません")
+        <> [ ("G03144", n, maybe (paraKey n "background") (boxRulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " には囲みと罫線を一緒に書けません")
            | n <- Map.keys (stParaStyles s),
              n `notElem` ("code" : noBoxStyles),
              Just d <- [paraStyle s (Just n)],
@@ -543,24 +544,25 @@ codeStyleChecks s =
              isJust (join (psRuleBefore d)) || isJust (join (psRuleAfter d))
            ]
         -- the background and the padding of inline code are for code styles only (golem-driver ADR 0029)
-        <> [ (n, firstWritten (charKey n) (isJust (csBackground d)) "background" "padding", "文字スタイルの background と padding は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
+        <> [ ("G03144", n, firstWritten (charKey n) (isJust (csBackground d)) "background" "padding", "文字スタイルの background と padding は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
            | (n, d) <- Map.toList (stCharStyles s),
              not (isCodeCharStyle s n),
              isJust (csBackground d) || isJust (csPadding d)
            ]
-        <> [(n, charKey n "padding", "文字スタイル " <> n <> " の padding は 0 以上の寸法です") | (n, CharStyleDef {csPadding = Just p}) <- Map.toList (stCharStyles s), negativeDim p]
+        <> [("G03143", n, charKey n "padding", "文字スタイル " <> n <> " の padding は 0 以上の寸法です") | (n, CharStyleDef {csPadding = Just p}) <- Map.toList (stCharStyles s), negativeDim p]
         -- the wrap mark of inline code is for code styles only (golem-layout ADR 0034)
-        <> [ (n, charKey n "wrap-mark", "文字スタイルの wrap-mark は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
+        <> [ ("G03144", n, charKey n "wrap-mark", "文字スタイルの wrap-mark は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
            | (n, CharStyleDef {csWrapMark = Just _}) <- Map.toList (stCharStyles s),
              not (isCodeCharStyle s n)
            ]
         -- the width of a border is an absolute dimension (golem-driver ADR 0023, docs/adr/0271)
-        <> [ (n, paraKey n "border-width", "border-width は mm、pt、Q、H、in の寸法で書きます")
+        -- a width in zw is no dimension it reads (G03006), a negative one is out of its range (G03143)
+        <> [ (code, n, paraKey n "border-width", m)
            | (n, ParaStyleDef {psBorderWidth = Just w}) <- Map.toList (stParaStyles s),
              n `notElem` noBoxStyles,
-             case w of
-               Zw _ -> True
-               Abs x -> x < 0
+             (code, m) <- case w of
+               Zw _ -> [("G03006", "border-width は mm、pt、Q、H、in の寸法で書きます")]
+               Abs x -> [("G03143", "border-width は 0 以上の寸法です") | x < 0]
            ]
   ]
   where
@@ -617,22 +619,22 @@ codeStyleChecks s =
         written
       ]
 
-{- | G03006: paragraph rules (golem-driver ADR 0027): not on caption,
-sidenote and code; with a grid, a length left by the indents greater than
-0.
+{- | Paragraph rules (golem-driver ADR 0027): not on caption, sidenote and
+code (G03144); with a grid, a length left by the indents greater than 0
+(G03143) (root ADR 0547).
 -}
 ruleStyleChecks :: Style -> [(Text, Text, [Scope], Text)]
 ruleStyleChecks s =
-  [ ("G03006", n, path, m)
-  | (n, path, m) <-
-      [ (n, rulePath n d, "段落スタイル " <> n <> " には rule-before と rule-after を書けません")
+  [ (code, n, path, m)
+  | (code, n, path, m) <-
+      [ ("G03144", n, rulePath n d, "段落スタイル " <> n <> " には rule-before と rule-after を書けません")
       | (n, d) <- Map.toList (stParaStyles s),
         n `elem` ["caption", "sidenote", "table", "code"],
         isJust (psRuleBefore d) || isJust (psRuleAfter d)
       ]
         <> case stPage s >>= pageGrid of
           Just Grid {gridFontSize = Abs fs, gridCharacters = chars} ->
-            [ (n, maybe (paraKey n "rule-before") (rulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください")
+            [ ("G03143", n, maybe (paraKey n "rule-before") (rulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください")
             | n <- Map.keys (stParaStyles s),
               Just d <- [paraStyle s (Just n)],
               let size = maybe fs (dimToSp fs) (psSize d),
@@ -887,10 +889,10 @@ opticalKerningChecks s =
       [("character-styles", "文字スタイル", n) | (n, CharStyleDef {csKerning = Just KernOptical}) <- Map.toList (stCharStyles s)]
         <> [("paragraph-styles", "段落スタイル", n) | (n, ParaStyleDef {psKerning = Just KernOptical}) <- Map.toList (stParaStyles s)]
 
--- | G03118: the spine is beside the lines only in horizontal writing (docs/adr/0189).
+-- | G03118: the spine is beside the lines only in horizontal writing (docs/adr/0189); G03144 in single-page mode (root ADR 0547).
 spineAlignChecks :: Style -> [(Text, Text, [Scope], Text)]
 spineAlignChecks s =
-  [ (if singlePage s then "G03006" else "G03118", n, paraKey n "align", if singlePage s then "左右固定モードでは、段落スタイル " <> n <> " の align に " <> v <> " を書けません。left、right、center などを使います" else "縦組みの本では、段落スタイル " <> n <> " の align に " <> v <> " を書けません。ノドと小口は横組みの本でだけ使えます")
+  [ (if singlePage s then "G03144" else "G03118", n, paraKey n "align", if singlePage s then "左右固定モードでは、段落スタイル " <> n <> " の align に " <> v <> " を書けません。left、right、center などを使います" else "縦組みの本では、段落スタイル " <> n <> " の align に " <> v <> " を書けません。ノドと小口は横組みの本でだけ使えます")
   | singlePage s || maybe False pageVertical (stPage s),
     (n, ParaStyleDef {psAlign = Just a}) <- Map.toList (stParaStyles s),
     (v, a') <- [("towards-spine", ParaTowardsSpine), ("away-from-spine", ParaAwayFromSpine)],
@@ -1080,7 +1082,7 @@ gradientChecks s =
          Just name <- [pdFillName p],
          (code, message) <-
            [("G03013", "グラデーションの名前がありません: " <> name) | isNothing (pdGradient p)]
-             <> [("G03006", "グラデーションで塗るパスはすべての部分パスを Z で閉じます") | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
+             <> [("G03169", "グラデーションで塗るパスはすべての部分パスを Z で閉じます") | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
        ]
 
 -- | Anchor indices and handles, then the anchor references of rectangular frames (root ADR 0571).
@@ -1133,8 +1135,8 @@ singlePageChecks :: Style -> [(Text, Text, [Scope], Text)]
 singlePageChecks s
   | not (singlePage s) = []
   | otherwise =
-      [("G03006", "", styleKeys ["sidenotes", "side"], "左右固定モードの傍注には side = \"left\" または \"right\" を明記します") | Just sn <- [stSidenotes s], snSide sn == "outside"]
-        <> [("G03006", "", styleKeys ["hidden-folio", "enabled"], "左右固定モードでは隠しノンブルを有効にできません") | hfEnabled (stHiddenFolio s)]
+      [("G03144", "", styleKeys ["sidenotes", "side"], "左右固定モードの傍注には side = \"left\" または \"right\" を明記します") | Just sn <- [stSidenotes s], snSide sn == "outside"]
+        <> [("G03144", "", styleKeys ["hidden-folio", "enabled"], "左右固定モードでは隠しノンブルを有効にできません") | hfEnabled (stHiddenFolio s)]
         <> [ ("G03018", "", styleKeys ["masters", name, kind, "position"], "左右固定モードでは柱とノンブルの inside と outside を使えません。left、right、center を使います（masters." <> name <> "." <> kind <> ".position）")
            | (name, md) <- Map.toList (stMasterDefs s),
              (kind, Just pos) <- [("running-head", rhPosition <$> mdRunningHead md), ("folio", fst <$> mdFolio md)],
