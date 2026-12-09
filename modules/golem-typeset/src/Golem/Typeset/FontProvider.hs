@@ -449,7 +449,8 @@ provide fid colouredFaces body roles ruleFaces variants =
     {- the advance of an emoji glyph of horizontal shaping, at most one em
     when the PDF draws it in colour (root ADR 0644): line breaking takes the
     advance the drawing is fitted into. Only the emoji boxes of unicode-fonts
-    take it, not the colour glyphs of other runs. -}
+    and the clusters of unicode-fonts with U+FE0E take it, not the colour
+    glyphs of other runs. -}
     colourAdvance ix g emAdvance
       | emAdvance > 1, Just face <- colourAt ix, colourDrawable face g = 1
       | otherwise = emAdvance
@@ -619,8 +620,24 @@ provide fid colouredFaces body roles ruleFaces variants =
             | otherwise = concatMap units (groupBy ((==) `on` clusterEmoji) planned)
           units ps@(p : _)
             | clusterEmoji p = map emoji ps
-            | otherwise = ordinary ps
+            | otherwise = map textPresentationEm (ordinary ps)
           units [] = []
+          {- a cluster of unicode-fonts with U+FE0E that the PDF draws in colour
+          all the same (G08139, root ADR 0638) is an emoji colour glyph too:
+          its advance in horizontal text is at most one em, and so is the
+          advance of its glyph turned in vertical text, the horizontal box
+          turned (root ADR 0644) -}
+          textPresentationEm (r, gs)
+            | not (T.any (== '\xFE0E') r) = (r, gs)
+            | otherwise = (r, map cap gs)
+            where
+              spans = snd (mapAccumL (\o u -> let n = BS.length (TE.encodeUtf8 u) in (o + n, (o, o + n, u))) 0 (unitsFor r))
+              cap g
+                | vertical && not (shTurned g) = g
+                | otherwise = capped g
+              capped g = case [u | (lo, hi, u) <- spans, lo <= shCluster g, shCluster g < hi] of
+                u : _ | T.any (== '\xFE0E') u, isJust (selectFace u) -> g {shAdvance = colourAdvance (shFace g) (shGlyph g) (shAdvance g)}
+                _ -> g
           offsets = scanl (+) 0 (map (T.length . fst) fragments)
           -- Convert the byte offsets within a run to character indices in t.
           inText r start gs =

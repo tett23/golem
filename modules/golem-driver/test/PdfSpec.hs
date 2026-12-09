@@ -3006,6 +3006,18 @@ ligatureTests =
       -- U+2764 alone is not an emoji cluster without U+FE0F, and keeps its advance, as the digit does
       (_, grin) <- notoEmojiPdf TargetPdf horizontalStyle "海\x1F600海\n"
       withinEmBox grin,
+    testCase "root ADR 0644 I1, I2, I4: a heart with U+FE0E that unicode-fonts draws in colour (G08139) is an emoji colour glyph, fitted to the em and flattened" $ do
+      cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+      noto <- notoBytes
+      let style = horizontalStyle <> unicodeFontsStyle [("U+2764", "fonts/colour.ttf")]
+          files = [("fonts/body.otf", noto), ("fonts/colour.ttf", cbdt)]
+      (r, kept) <- colourPdf style files "海\x2764\xFE0E海\n"
+      map diagCode (onlyCode "G08139" r) @?= [DiagnosticCode "G08139"]
+      withinEmBox kept
+      (flatR, flat) <- colourPdfWith (colorGlyphsManifest "flatten") TargetPdf style files "海\x2764\xFE0E海\n"
+      filter isError (brDiagnostics flatR) @?= []
+      assertBool "no soft mask" (not ("/SMask" `BS.isInfixOf` cpRaw flat))
+      assertBool "a DeviceCMYK image" ("/ColorSpace /DeviceCMYK" `BS.isInfixOf` cpRaw flat),
     testCase "root ADR 0644 I1: the vector emoji of COLR v1 advance one em each" $ do
       noto <- notoBytes
       colr <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-subset.ttf"
@@ -3055,12 +3067,10 @@ ligatureTests =
       cpStreams screenFlatten @?= cpStreams screen,
     testCase "root ADR 0644 I3, I8: colour glyphs within the em and text without colour glyphs are drawn as before" $ do
       (_, v0) <- testGlyphsPdf horizontalStyle "海\xF0E00海\xF0200海\n"
-      (_, vs15) <- notoEmojiPdf TargetPdf horizontalStyle "海\x2764\xFE0E海\n"
       (_, up) <- notoEmojiPdf TargetPdf colourVerticalStyle "海\x1F600海\n"
       -- the sha256 of the content streams before root ADR 0644
-      map (hexOf . sha256 . pageContent) [v0, vs15, up]
+      map (hexOf . sha256 . pageContent) [v0, up]
         @?= [ "f04a33ea03b1d4ff582b17c4694e77c926387af80faaac345d50b7958e8884eb",
-              "2b7007b0d53257ae2cdeff36e8cda24f43c284035b401903dd53083be3e878f0",
               "b2d7e05dfb1d3373ec9ea7a84153705e36ed06992d9d37592494ec90cae1e197"
             ],
     testCase "root ADR 0638 I1, I3, I6: a monochrome emoji font draws the heart with and without VS15 by its outline, without G08139" $ do

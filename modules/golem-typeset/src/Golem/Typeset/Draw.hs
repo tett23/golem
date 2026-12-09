@@ -796,7 +796,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
               (code, why) = case issue of
                 GroundEdge -> ("G08140", "絵文字のカラーグリフの箱に背景の端がかかるため、平らにできません")
                 GroundOverlap -> ("G08141", "絵文字のカラーグリフの箱に図版、グラデーションかほかの字が重なるため、平らにできません")
-                GroundSpot -> ("G08142", "絵文字のカラーグリフの下が特色のため、平らにできません")
+                GroundSpot -> ("G08142", "絵文字のカラーグリフの下がトンボのレジストレーションの色のため、平らにできません")
         ]
       -- each issue with the first use of its first glyph not yet taken
       matchUses candidates = \case
@@ -1266,10 +1266,14 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             records = [(refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)], ix, g) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
             -- upright in vertical text: an emoji is drawn by a horizontal run in its box (root ADR 0594)
             -- otherwise fitted into the advance of one em and the virtual body (root ADR 0644)
-            -- only the emoji boxes of unicode-fonts are fitted and flattened (root ADR 0644)
+            {- only the emoji colour glyphs are fitted and flattened (root ADR
+            0644): an emoji box of unicode-fonts, or a cluster of unicode-fonts
+            with U+FE0E drawn in colour all the same (G08139, root ADR 0638) -}
             emojiBox =
               let u = T.concat [txt' | (_, _, txt', _, _, _, _, p', _, _) <- occ, p' /= ClusterRest]
-               in isEmojiCluster u && maybe False (\matches -> matches look u) (unicodeFontMatcher fonts)
+                  source = sourceOf occ
+                  matched x = maybe False (\matches -> matches look x) (unicodeFontMatcher fonts)
+               in (isEmojiCluster u && matched u) || (textPresentation source && matched source)
             upright placement =
               let standing = pgVertical (deGeom env) && (\(_, b, c, _) -> b == 0 && c == 0) (plMatrix placement)
                in placement {plUpright = standing, plFit = emojiBox && not standing}
