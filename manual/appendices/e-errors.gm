@@ -164,7 +164,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   以前の版の [code: \[ruby: 東京\|とうきょう\]] の書き方でも出ます。
   [code: \[ruby とうきょう: 東京\]] のように、読みを一つ書き、親文字を [code: :] の後に書いてください。
   字ごとに振るときは [code: \[ruby とう: 東\]\[ruby きょう: 京\]] のように一字ずつ書き、空白を含む読みは [code: "…"] で囲みます。
-  以前の版の書き方は、[code: golem fmt] で書き換えられます。
+  以前の版の書き方は、[code: golem migrate] で書き換えられます（「[ref-title migrate]」、[ref-page migrate] ページ）。
 = [strong: G02317 [code: ruby の other には空でない読みを書きます]]
   反対側の読みの [code: other=] が空です。
   反対側の読みを書くか、[code: other=] を消してください。
@@ -827,7 +827,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   新しいプロジェクトは [code: golem new] で作ります。
 = [strong: G03002 [code: ファイルがありません: …]]
   [code: chapters] や [code: @import] のパスの綴りと、ファイルの置き場所を確かめてください。
-  [code: golem fmt] に渡したファイルのパスと、[code: style.toml] の区切りの [code: function] のパスも確かめてください。
+  [code: golem fmt] と [code: golem migrate] に渡したファイルのパスと、[code: style.toml] の区切りの [code: function] のパスも確かめてください。
 = [strong: G03003 [code: 絶対パスは使えません: …]]、[strong: [code: URL は使えません: …]]、[strong: [code: プロジェクトルートの外を指しています: …]]
   ファイルはプロジェクトのフォルダの中に置き、そこからの相対パスで書いてください。
 = [strong: G03026 [code: 参考文献のファイルがありません: …]]
@@ -1915,6 +1915,39 @@ PDF を組むときに出るエラーです。
   透明を受け付けない印刷所に入稿するときに、[code: \[transparency\]] を [code: "warning"] にして使います。
 
 @nonumber
+## 記法の移行（[code: golem migrate]）
+
+[code: golem migrate] が出す診断です（「[ref-title migrate]」、[ref-page migrate] ページ）。
+エラーが一つでも出たときは、どのファイルも書き換えません。
+ただし、G03334 と G03335 は、ファイルを置き換え始めた後に出るので、それより前に置き換えたファイルはそのまま残ります。
+置き換えたファイルのパスは、標準出力に出ています。
+
+= [strong: G03327 [code: 知らない移行の規則です（golem migrate --list で一覧できます）: …]]
+  [code: --rule] に、規則の一覧に無い名前を書いています。
+  [code: golem migrate --list] で規則の名前を確かめてください。
+= [strong: G03328 [code: .gm でないファイルは移行しません: …]]
+  [code: golem migrate] は原稿（[code: .gm]）だけを書き換えます。
+  引数から、[code: .gm] でないファイルを除いてください。
+= [strong: G03329 [code: ファイルを読めません: …]]
+  ファイルを読む権限があるかを確かめてください。
+= [strong: G03330 [code: UTF-8 として読めないため移行しません: …]]
+  ファイルを UTF-8 で保存し直してください。
+= [strong: G03331 [code: シンボリックリンクのパスは移行しません: …]]
+  リンクの指す先のファイルのパスを書いてください。
+= [strong: G03332 [code: 規則 … で書き換えた原稿に構文の誤りがあります（規則の不具合です）: …]]
+  規則の不具合です。
+  再現する原稿とともに報告してください。
+  それまでは、その規則のほかの規則を [code: --rule] で一つずつ並べて移行し、残った書き方を手で直してください。
+= [strong: G03334 [code: 読んだ後にファイルが変わったので、このファイルとこの後のファイルを書き換えません: …]]
+  [code: golem migrate] が動いているあいだに、ファイルが保存されました。
+  保存し終えてから、もう一度 [code: golem migrate] を実行してください。
+= [strong: G03335 [code: ファイルを書き換えられませんでした: …]]
+  ファイルのあるフォルダに書く権限と、ディスクの空きを確かめてください。
+= [strong: G03336 [code: 一つの表に @table-style が二つ以上あるので、どれを @style にするか決められず、書き換えません。一つにしてください]]
+  [code: @style] の無い一つの表に、[code: @table-style] が二つ以上付いています。
+  表のスタイルを一つ決め、ほかの [code: @table-style] を消してから、もう一度 [code: golem migrate] を実行してください。
+
+@nonumber
 ## お知らせ
 
 お知らせは誤りではなく、出力を止めません。
@@ -1973,6 +2006,9 @@ PDF を組むときに出るエラーです。
 = [strong: G03253 [code: \[notes\] の mark-size は使えません。\[character-styles.…\] の size に移します]]
   [code: \[notes\]] の [code: mark-size] を消し、同じ値を印の文字スタイルの [code: size] に書いてください。
   印の文字スタイルは、[code: \[notes\]] の [code: mark-style] に書いた名前で、書いていなければ [code: note-mark] です。
+= [strong: G03333 [code: 同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください]]
+  [code: golem migrate] が、[code: @table-style] と [code: @style] の両方が付いた表を書き換えずに残しました。
+  表のスタイルを決め、[code: @style] 一つにしてください。
 = [strong: G04007 [code: @number … は自動で振られる番号と同じです]]
   見出しやリストの項目の [code: @number] が、書かなくても振られる番号と同じです。
   項目を入れ替えたときに番号が固定されてしまうので、消してください。

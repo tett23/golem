@@ -1,7 +1,7 @@
-{- | golem fmt rewrites the old notation of ruby and index (root ADR 0511
-I9) as exercised by the golden from the version before root ADR 0511.
-For index entries with old separators, use the output of the old formatter
-as input to the current formatter (root ADR 0544).
+{- | The rules of golem migrate rewrite the old notation of ruby and index
+(root ADR 0511 I9, root ADR 0657 I9) as exercised by the golden from the
+version before root ADR 0511: index-levels-0511 moves the levels written
+with / to their names, and index-escape-0544 writes \\/ as / (root ADR 0544).
 -}
 module FmtRubySpec (fmtRubyTests) where
 
@@ -15,7 +15,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
-import Golem.Fmt (FormatResult (..), formatWith)
+import Golem.Fmt.Migrate (Overrides (..), allRules, migrate)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax (Diagnostic (..), Profile (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
@@ -57,26 +57,12 @@ described src = withSystemTempDirectory "golem-0511" $ \tmp -> do
   BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"]}))
   BS.writeFile (tmp </> "style.toml") ""
   -- Keep the golden's original inputs while evaluating the migrated ones.
-  let migrated = migratedIndex src <> "\n"
-      written = case formatWith [] migrated of
-        Formatted out -> out
-        Unformattable _ -> migrated
+  written <- either (assertFailure . show) (pure . fst) (migrate (Overrides [] []) allRules (src <> "\n"))
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 written)
   evaluateProject Dev tmp >>= \case
     Left f -> assertFailure (show (map diagMessage (pfDiagnostics f)))
     Right e ->
       pure (T.unlines (src : filter (not . T.null) [describe x | r <- Map.elems (evResults e), Block _ _ _ (Paragraph _ xs) <- docBlocks (erDocument r), x <- xs]))
-
--- | Output of the pre-v1 formatter for the old two-level examples.
-migratedIndex :: Text -> Text
-migratedIndex = \case
-  "[index reading=くみはん/わぶん: 組版/和文]" ->
-    "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]"
-  "[index reading=わぶんくみはん see=組版/和文組版: 和文組版]" ->
-    "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]"
-  "[index reading=くみはん/わぶん range=begin: 組版/和文]" ->
-    "[index reading=くみはん sub=和文 sub-reading=わぶん range=begin: 組版]"
-  src -> src
 
 -- | A ruby segment that has a reading, or an index mark; nothing for the rest.
 describe :: Inline -> Text
@@ -110,6 +96,6 @@ shown = T.pack . show
 fmtRubyTests :: TestTree
 fmtRubyTests =
   goldenVsString
-    "root ADR 0544 I2: migrated index terms and legacy rubies keep the recorded evaluation"
+    "root ADR 0657 I9: index terms and rubies migrated by every rule keep the recorded evaluation"
     "test/golden/adr-0511-i9.txt"
     (BL.fromStrict . TE.encodeUtf8 . T.concat <$> mapM described oldManuscripts)

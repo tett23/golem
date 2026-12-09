@@ -25,6 +25,7 @@ executable golem
   other-modules:    AozoraImport
                     MarkdownImport
                     Golem.Cli.BuildCommand
+                    Golem.Cli.Migrate
                     Golem.Cli.FontLicense
                     Repl
                     Stats
@@ -75,6 +76,7 @@ test-suite golem-cli-test
   hs-source-dirs:   test shared
   main-is:          Main.hs
   other-modules:    Golem.Cli.BuildCommand
+                    Golem.Cli.Migrate
                     CffRandomSpec
                     CommandsSpec
                     FmtRubySpec
@@ -82,6 +84,7 @@ test-suite golem-cli-test
                     HalftoneSpec
                     KinsokuSpec
                     MarkdownImportSpec
+                    MigrateSpec
                     LocaleSpec
                     PathAnchorSpec
                     RtsSpec

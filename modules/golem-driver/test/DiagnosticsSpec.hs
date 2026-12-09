@@ -476,8 +476,9 @@ noticeTests =
           map withoutInstanceId (nOutputs silencedInfo) @?= map withoutInstanceId (nOutputs loud)
           pure (map diagCode (nDiagnostics loud), [diagCode d | d <- nDiagnostics verbose, diagSeverity d == Info], map fst (nOutputs loud))
         -- a new notice or info must be added to the projects; G03134 is a
-        -- notice of golem new, which builds nothing (docs/adr/0273)
-        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (/= DiagnosticCode "G03134") noticeCodes)
+        -- notice of golem new (docs/adr/0273) and G03333 one of golem migrate
+        -- (root ADR 0657), which build nothing
+        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G03333"]) noticeCodes)
         -- G05100 belongs to golem lint, while these projects exercise golem build.
         sort (nub (concatMap (\(_, i, _) -> i) raised)) @?= sort (filter (/= DiagnosticCode "G05100") infoCodes)
         let written = concatMap (\(_, _, w) -> w) raised
@@ -804,13 +805,13 @@ sourceCodes = do
 {- | The folders of the sources of every package: src, and src-plugins and
 src-no-plugins of golem-evaluate and golem-driver, which their flags
 plugins choose between (docs/adr/0199, root ADR 0434); and the app of
-golem-cli.
+golem-cli and the modules it shares with its tests (root ADR 0657).
 -}
 sourceDirs :: IO [FilePath]
 sourceDirs = do
   pkgs <- listDirectory ".." >>= filterM doesDirectoryExist . map (".." </>)
   dirs <- concat <$> mapM (\p -> map (p </>) . filter isSourceDir <$> listDirectory p) pkgs
-  filterM doesDirectoryExist (dirs <> ["../golem-cli/app"])
+  filterM doesDirectoryExist (dirs <> ["../golem-cli/app", "../golem-cli/shared"])
   where
     isSourceDir d = d == "src" || "src-" `isPrefixOf` d
 

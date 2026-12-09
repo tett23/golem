@@ -1596,7 +1596,7 @@ ruby ctx sp args slots = do
   kw <- keywords ctx args
   let positional = [(asp, v) | A.Located asp (A.Positional v) <- args]
   when (length positional /= 1) $
-    err "G02304" sp "ruby には読みを位置引数に一つ書き、親文字を : の後に書きます（[ruby よみ: 親文字]）。旧記法は golem fmt で書き換えられます"
+    err "G02304" sp "ruby には読みを位置引数に一つ書き、親文字を : の後に書きます（[ruby よみ: 親文字]）。旧記法は golem migrate で書き換えられます"
   when (length slots /= 1) $ err "G02038" sp "ruby には散文スロットが一つ必要です"
   options <- case rubyOptions kw of
     Left message -> err "G02157" sp message >> pure Nothing

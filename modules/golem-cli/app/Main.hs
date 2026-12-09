@@ -34,7 +34,9 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverrides, preprocess)
+import Golem.Cli.Migrate (listRules, migrateCommand)
+import Golem.Fmt (FormatResult (..), formatTable, preprocess)
+import Golem.Fmt qualified as Fmt
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
@@ -79,6 +81,7 @@ data Command
   | Inspect FilePath InspectAs
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
+  | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportMarkdown FilePath FilePath
   | EmetRepl
@@ -170,6 +173,15 @@ marksOpt =
     (choice "トンボの形" [("japanese", JapaneseMarks), ("western", WesternMarks), ("none", NoMarks)])
     (long "marks" <> value NoMarks <> metavar "japanese|western|none" <> help "PDF に付けるトンボ（既定は none）")
 
+-- | golem migrate (root ADR 0657): the rules by name, --check, --list and the files.
+migrateOptions :: Parser Command
+migrateOptions =
+  Migrate
+    <$> many (strOption (long "rule" <> metavar "NAME" <> help "当てる規則（何度でも書ける。省くと既定で当てる規則をすべて当てる）"))
+    <*> switch (long "check" <> help "書き換えずに、変わるファイルを示すだけにする")
+    <*> switch (long "list" <> help "規則の一覧を表示する")
+    <*> many (strArgument (metavar "FILE"))
+
 statsDimension :: String -> String -> Parser Integer
 statsDimension optionName description =
   option (eitherReader positive) (long optionName <> metavar "N" <> value 20 <> showDefault <> help description)
@@ -250,6 +262,7 @@ commands =
           "プラグインを管理する"
         <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
+        <> cmd "migrate" migrateOptions "原稿の旧記法を今の記法に書き換える"
         <> cmd "import" (subparser (commandGroup "コマンド:" <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する" <> cmd "markdown" markdownOptions "Markdown を Golem 原稿に変換する")) "外部の原稿を取り込む"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
@@ -357,6 +370,8 @@ run = \case
     (infos, ds) <- lintProject profile quiet verbose "."
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
+  Migrate _ _ True _ -> listRules
+  Migrate rules check False files -> migrateCommand putHuman rules check files
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportMarkdown input output -> MarkdownImport.run putHuman input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
@@ -744,15 +759,8 @@ formatFiles check files0 = do
   case files of
     Nothing -> pure (ExitFailure 1)
     Just fs -> do
-      -- the inline commands the plugins of the project override keep their old notation (root ADR 0511)
-      overridden <-
-        loadProjectWith (diskFiles ".") Map.empty "." >>= \case
-          Right p ->
-            let plugins = Map.elems (manifestPlugins (projectManifest p))
-             in pure (concatMap pdOverrides plugins, concatMap pdBlockOverrides plugins)
-          Left _ -> pure ([], [])
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
-      results <- mapM (uncurry (one overridden)) fs
+      results <- mapM (uncurry one) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
   where
     -- a file given is a table file by its extension (docs/adr/0186)
@@ -760,32 +768,28 @@ formatFiles check files0 = do
       | map toLower (takeExtension path) `elem` [".csv", ".tsv"] = FmtTable
       | otherwise = FmtSource
     -- a file that is not there is G03002, and the others are formatted (golem-cli ADR 0007)
-    one overridden path kind =
+    one path kind =
       readArgument path >>= \case
         Nothing -> missingArgument path >> pure False
         Just bytes -> case TE.decodeUtf8' bytes of
           Left _ -> TIO.hPutStrLn stderr (T.pack path <> ": UTF-8 として読めないため整形しません") >> pure False
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
-            FmtSource -> formatOne overridden path bytes src
-    formatOne (inlines, blocks) path bytes src
+            FmtSource -> formatOne path bytes src
+    formatOne path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case formatter src of
+      | otherwise = case Fmt.format src of
           Unformattable ds -> do
             let fid = FileId 0
                 (_, cst, _) = parseAst fid src
             putHuman (Map.singleton fid (SourceInfo path (mkLineIndex (concealedSource fid cst src)))) ds
             pure False
           Formatted out -> written path bytes out
-      where
-        formatter
-          | null blocks = formatWith inlines
-          | otherwise = formatWithOverrides inlines blocks
     written path bytes out
       | TE.encodeUtf8 out == bytes = pure True
       | check = putStrLn path >> pure False
