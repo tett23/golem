@@ -1,6 +1,6 @@
 # ADR 0637: 表の行を指す diagnostic の行の番号を、書いた順にそろえる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
