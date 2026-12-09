@@ -1437,7 +1437,7 @@ htmlConfig dev embed e book missing bib resolver =
       hcTableRules = Map.fromList [(n, htmlTableRules style (tableRulesOf style (Just n))) | n <- Map.keys (stTableStyles style)],
       -- [figures] for the figures that do not write their own (root ADR 0509)
       hcFigureCaptionPosition = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition style) figureCaptionPositionNames),
-      hcFigureCaptionAlign = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign style) figureCaptionAlignNames),
+      hcFigureCaptionAlign = stFigureCaptionAlign style >>= (`lookup` figureCaptionAlignNames),
       hcFigureCaptionGap = case stFigureCaptionGap style of
         Abs x -> WidthLength x
         Zw r -> WidthZw r,

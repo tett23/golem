@@ -4,17 +4,25 @@ their length, the gap a least space before the next grid line.
 -}
 module FigureCaptionPlacementSpec (tests) where
 
+import Data.ByteString qualified as BS
+import Data.Char (isDigit)
+import Data.List (isPrefixOf)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Data.Text.IO qualified as TIO
 import Golem.Doc.IR (FigureCaptionPosition (..))
+import Golem.Driver (BuildOptions (..), BuildResult (..), Target (..), build, defaultOptions)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Look (Look (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
-import Golem.Syntax (DiagnosticCode (..), diagCode)
+import Golem.Syntax (DiagnosticCode (..), diagCode, isError)
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..))
 import Golem.Typeset.Flow.Types (FigurePart (..))
 import Support
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -23,17 +31,86 @@ figureWith :: T.Text -> T.Text
 figureWith args = "@figure images/tiny.jpg alt=\"t\"" <> args <> "\n  キャプション。\n\n"
 
 placed :: T.Text -> T.Text -> IO PlacedFigure
-placed figures args = do
+placed figures args = placedCaption figures args "キャプション。"
+
+-- | The figure of a source with the caption, its [figures] and its arguments.
+placedCaption :: T.Text -> T.Text -> T.Text -> IO PlacedFigure
+placedCaption figures args caption = do
   img <- tinyImage
-  (_, pl) <- layoutOk (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24) (figureWith args <> longPara 2) img
+  (_, pl) <- layoutOk (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24) ("@figure images/tiny.jpg alt=\"t\"" <> args <> "\n  " <> caption <> "\n\n" <> longPara 2) img
   (_, pf, _, _) <- theFigure pl
   pure pf
+
+-- | The start tag of the figcaption of the figure in HTML, with its [figures] and its arguments.
+figcaptionTag :: T.Text -> T.Text -> IO T.Text
+figcaptionTag figures args = withSystemTempDirectory "golem-0645" $ \tmp -> do
+  img <- tinyImage
+  BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\n")
+  BS.writeFile (tmp </> "style.toml") (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24)
+  BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 (figureWith args))
+  writeFiles tmp img
+  r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+  assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
+  page <- TIO.readFile (tmp </> "build/html/a.html")
+  pure (T.takeWhile (/= '>') (snd (T.breakOn "<figcaption" page)) <> ">")
+
+{- | The lines of a caption as text, without the places in the source,
+which differ with the arguments written.
+-}
+noSpans :: [PartLine] -> String
+noSpans = go . show
+  where
+    go = \case
+      [] -> []
+      r@(c : rest) -> case [drop (length k) r | k <- ["spanStart = ", "spanEnd = ", "bcAt = "], k `isPrefixOf` r] of
+        (rest' : _) -> go (dropWhile isDigit rest')
+        [] -> c : go rest
+
+-- | The default alignment of the captions of figures (root ADR 0645).
+defaultAlignTests :: [TestTree]
+defaultAlignTests =
+  [ testCase "root ADR 0645 I1: a one-line caption without caption-align is where caption-align=center puts it" $ do
+      dflt <- placed "" " width=8zw"
+      center <- placed "" " width=8zw caption-align=center"
+      start <- placed "" " width=8zw caption-align=start"
+      noSpans (pfCaption dflt) @?= noSpans (pfCaption center)
+      assertBool (show (map ptIndent (pfCaption start), map ptIndent (pfCaption dflt))) (map ptIndent (pfCaption start) < map ptIndent (pfCaption dflt)),
+    testCase "root ADR 0645 I1: every line of a caption of two lines without caption-align is where caption-align=center puts it" $ do
+      let long = T.replicate 40 "あ"
+      dflt <- placedCaption "" " width=8zw" long
+      center <- placedCaption "" " width=8zw caption-align=center" long
+      assertBool (show (length (pfCaption dflt))) (length (pfCaption dflt) >= 2)
+      noSpans (pfCaption dflt) @?= noSpans (pfCaption center),
+    testCase "root ADR 0645 I1: caption-position=above without caption-align is centred too" $ do
+      dflt <- placed "" " width=8zw caption-position=above"
+      center <- placed "" " width=8zw caption-position=above caption-align=center"
+      noSpans (pfCaption dflt) @?= noSpans (pfCaption center),
+    testCase "root ADR 0645 I2: [figures] caption-align = \"start\" sets the caption as caption-align=start, justified from the start" $ do
+      viaFigures <- placedCaption "caption-align = \"start\"\n" " width=8zw" (T.replicate 40 "あ")
+      viaArgument <- placedCaption "" " width=8zw caption-align=start" (T.replicate 40 "あ")
+      noSpans (pfCaption viaFigures) @?= noSpans (pfCaption viaArgument)
+      map ptIndent (pfCaption viaFigures) @?= map (const 0) (pfCaption viaFigures),
+    testCase "root ADR 0645 I3: a caption beside the image without caption-align is set as caption-align=start" $ do
+      dflt <- placed "" " width=8zw caption-position=side"
+      start <- placed "" " width=8zw caption-position=side caption-align=start"
+      (pfCaptionAt dflt, noSpans (pfCaption dflt)) @?= (FigCaptionSide, noSpans (pfCaption start)),
+    testCase "root ADR 0645 I3: [figures] caption-position = \"side\" without caption-align is set as caption-align=start" $ do
+      dflt <- placed "caption-position = \"side\"\n" " width=8zw"
+      start <- placed "caption-position = \"side\"\n" " width=8zw caption-align=start"
+      (pfCaptionAt dflt, noSpans (pfCaption dflt)) @?= (FigCaptionSide, noSpans (pfCaption start)),
+    testCase "root ADR 0645 I1: HTML writes text-align: center on the figcaption of a figure without caption-align" $ do
+      figcaptionTag "" "" >>= (@?= "<figcaption style=\"text-align: center\">")
+      figcaptionTag "" " caption-position=above" >>= (@?= "<figcaption style=\"text-align: center\">"),
+    testCase "root ADR 0645 I2, I3: HTML writes no text-align for caption-align = \"start\" nor for a caption beside the image" $ do
+      figcaptionTag "caption-align = \"start\"\n" "" >>= (@?= "<figcaption>")
+      figcaptionTag "" " caption-position=side" >>= (@?= "<figcaption>")
+  ]
 
 tests :: TestTree
 tests =
   testGroup
     "the captions of figures (root ADR 0509)"
-    [ testCase "root ADR 0509 I3: a figure without the arguments puts its caption below at the grid line after the image" $ do
+    ( [ testCase "root ADR 0509 I3: a figure without the arguments puts its caption below at the grid line after the image" $ do
         pf <- placed "" " width=8zw"
         (pfCaptionAt pf, pfImageOffset pf, pfCaptionOffset pf, pfCaptionStart pf, pfLines pf) @?= (FigCaptionBelow, 0, 120 * pt, 0, 9),
       testCase "root ADR 0509 I4: caption-gap=1zw puts the caption a grid line further" $ do
@@ -67,7 +144,7 @@ tests =
         (_, pf, _, _) <- theFigure pl
         (pfCaptionAt pf, pfImageOffset pf, pfCaptionOffset pf) @?= (FigCaptionSide, 0, 0),
       testCase "root ADR 0509: caption-align=center and end move the line within the measure" $ do
-        start <- placed "" " width=8zw"
+        start <- placed "" " width=8zw caption-align=start"
         center <- placed "" " width=8zw caption-align=center"
         end <- placed "" " width=8zw caption-align=end"
         let indents p = map ptIndent (pfCaption p)
@@ -112,7 +189,9 @@ tests =
         assertBool (show (map (pfAcross . snd) parts)) (all ((<= 135 * pt) . pfAcross . snd) parts)
         length (nubOrd (map (pfAlong . snd) parts)) @?= 1
         filter (== DiagnosticCode "G07039") (map diagCode (plNotices pl)) @?= [DiagnosticCode "G07039"]
-    ]
+      ]
+        <> defaultAlignTests
+    )
   where
     -- the figures of a layout by the place of their slots: page, column and grid line
     placedParts pl = [((poNumber p, poColumn p, slot), pf) | p <- gridPages pl, (slot, SFigure fid) <- poSlots p, Just pf <- [Map.lookup fid (plFigures pl)]]

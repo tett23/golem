@@ -551,7 +551,7 @@ HTML、EPUB、プレーンテキストには線を出しません。
 | [code: wrap-gap] | 回り込ませた図版と本文のあいだの空きです。既定は [code: "1zw"] です。 |
 | [code: color] | 単色図版に使うスウォッチの名前です。省くと元の色のままです。 |
 | [code: caption-position] | [code: caption-position] を書かない図版のキャプションを置く側です。[code: "above"]、[code: "below"]、[code: "side"] のどれかで、既定は [code: "below"] です。 |
-| [code: caption-align] | [code: caption-align] を書かない図版のキャプションの行の揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかで、既定は [code: "start"] です。 |
+| [code: caption-align] | [code: caption-align] を書かない図版のキャプションの行の揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかです。既定は、キャプションを画像の前か後に置く図版では [code: "center"]、画像の横に置く図版では [code: "start"] です。 |
 | [code: caption-gap] | [code: caption-gap] を書かない図版の、画像とキャプションのあいだの空きの最小の長さです。既定は [code: "0"] です。 |
 | [code: number-style] | キャプションの図番号と、番号と題のあいだの区切りに当てる文字スタイルの名前です。省くと段落スタイル [code: caption] のままです。 |
 | [code: title-style] | キャプションの題（本文）に当てる文字スタイルの名前です。省くと段落スタイル [code: caption] のままです。 |
