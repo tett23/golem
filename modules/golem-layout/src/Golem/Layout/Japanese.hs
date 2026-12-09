@@ -65,7 +65,7 @@ import Data.Char (GeneralCategory (..), generalCategory, isDigit, isLetter, isSp
 import Data.Either (lefts, rights)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy, mapAccumL, sort, zip4, zip5)
+import Data.List (groupBy, mapAccumL, sort, tails, zip4, zip5)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio (denominator, numerator, (%))
@@ -1009,9 +1009,9 @@ walk env st@(LeafState next cur seen) run inl = case inl of
         let link = started (lkLink (ceLook restyledEnv))
          in linkedElement link xs (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf (withLink link env) inl]))
   -- [ref-number] and [ref-title] resolved: a reference, with what it holds inside (docs/adr/0215)
-  Resolved _ _ _ xs ->
+  Resolved _ kind _ xs ->
     let link = started (lkLink (ceLook restyledEnv))
-     in linkedElement link xs (\st' -> walkAll (withLink link env) st' xs)
+     in linkedElement link xs (\st' -> walkAll (refNumberEnv kind (withLink link env)) st' xs)
   -- a citation: the number of each work a link to its entry, when it has one (docs/adr/0267)
   Cite sp is
     | isNothing (lkLink lk),
@@ -1125,6 +1125,14 @@ walk env st@(LeafState next cur seen) run inl = case inl of
     isRuby (_, p) = case p of
       PRuby {} -> True
       _ -> False
+
+{- | The composition of what a resolved reference holds: the number of a
+[ref-number] marked as one (root ADR 0653), the text of any other as it is.
+-}
+refNumberEnv :: RefKind -> ComposeEnv -> ComposeEnv
+refNumberEnv kind env = case kind of
+  RefNumber -> env {ceLook = (ceLook env) {lkRefNumber = True}}
+  _ -> env
 
 -- | The end of a paragraph, and of a line broken by a hard break: the rest of the line is fill.
 lineEnd :: [Item]
@@ -1273,7 +1281,7 @@ piecesOf env inl = case inl of
         let num = MarkNumber ch n False True
          in at sp [PMark lk lk (bareNumberParts env n) 0 0 (Just num)]
   -- a resolved reference is set as what it holds (docs/adr/0215)
-  Resolved _ _ _ xs -> piecesAll env xs
+  Resolved _ kind _ xs -> piecesAll (refNumberEnv kind env) xs
   -- the shape is a look of the characters inside; the inner kenten wins (golem-driver ADR 0019)
   Kenten _ sh xs -> piecesAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   Ruby sp _ a -> rubyRunPieces env [(sp, a)]
@@ -3013,7 +3021,7 @@ the glue of the spaces of inline code among the items (golem-layout ADR
 0038).
 -}
 normalize :: ComposeEnv -> IntSet.IntSet -> [Item] -> [Item]
-normalize env codeSpaces = go (0 :: Int) AtStart True
+normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
   where
     set = ceAkiSet env
     go _ _ _ [] = []
@@ -3081,11 +3089,11 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
               explicit hyphen where the word joined breaks there, nothing
               otherwise (docs/adr ADR 0280) -}
               AfterBox p _ (Just joined) | bcExpandable c -> joinedBreak p c next joined
-              AfterBox p _ _ -> between p c next
+              AfterBox p _ _ -> between (IntSet.member k asciiKept) p c next
               AfterKern p joined ->
                 let gaps = case joined of
                       Just _ | bcExpandable c -> []
-                      _ -> [g | g@Glue {} <- between p c next]
+                      _ -> [g | g@Glue {} <- between False p c next]
                  in Penalty 0 infPenalty NoHyphen : gaps
               AtStart -> leading c
               -- the space of the paragraph start, after the mark: no break there
@@ -3109,7 +3117,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
         | wordSpace x || IntSet.member k codeSpaces,
           AfterBox p _ _ <- before,
           Just (c, more) <- nextBox rest,
-          prohibitedAcross False p c (wordAfter c more) ->
+          prohibitedAcross False p c (wordAfter c more) || IntSet.member k asciiSpaceKept ->
             Penalty 0 infPenalty NoHyphen : x : go (k + 1) AtStart first rest
       -- a break after a written hyphen or dash: none where a prohibition applies across it (golem-layout ADR 0028)
       Penalty _ _ ExplicitHyphen
@@ -3285,7 +3293,57 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
       | a == FullStop = FullStopGlue
       | isLatinClass a /= isLatinClass b = JapaneseWesternGlue
       | otherwise = BetweenCharactersGlue
-    between p c next =
+    {- the items before which no break is, by the bracket kinsoku of an
+    ASCII bracket beside Japanese text (root ADR 0650): a box right after a
+    box that ends with an ASCII opening bracket whose character before it,
+    in its box or at the end of the box right before it, is Japanese, and a
+    box that starts with an ASCII closing bracket whose character after it
+    is Japanese, right before a box. Not a bracket of code or of a URL;
+    a bracket inside a Latin word has a Latin character beside it -}
+    asciiKept =
+      IntSet.fromList
+        [ k
+        | (k, before2, Just (Box _ p), Box _ c, after) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (map Just (drop 1 its0) <> [Nothing]),
+          asciiOpening before2 p || asciiClosing c after
+        ]
+    {- the glue of the spaces across which no break is, by the same
+    kinsoku (root ADR 0650, golem-layout ADR 0028): a space right after a
+    box that ends with such an opening bracket, and a space before such a
+    closing bracket with only spaces between -}
+    asciiSpaceKept =
+      IntSet.fromList
+        [ k
+        | (k, before2, before1, Glue {}, rest) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (drop 1 (tails its0)),
+          maybe False (\case Box _ p -> asciiOpening before2 p; _ -> False) before1 || closingAfterSpaces rest
+        ]
+    closingAfterSpaces = \case
+      Glue {} : more -> closingAfterSpaces more
+      Box _ c : more -> asciiClosing c (listToMaybe more)
+      _ -> False
+    asciiOpening before2 p = case T.unsnoc (baseOf p) of
+      Just (body, ch)
+        | ch `elem` ("([{" :: String),
+          lastChar p == Just ch,
+          not (breaksAsCode (bcLook p)) ->
+            japanese (classBefore before2 p body)
+      _ -> False
+    classBefore before2 p body = case (T.unsnoc body, before2) of
+      (Just (_, b), _) -> Just (lookClass (bcLook p) b)
+      (Nothing, Just (Box _ q)) -> lastClass q
+      _ -> Nothing
+    asciiClosing c after = case T.uncons (baseOf c) of
+      Just (ch, rest)
+        | ch `elem` (")]}" :: String),
+          firstChar c == Just ch,
+          not (breaksAsCode (bcLook c)) ->
+            japanese (classAfter c rest after)
+      _ -> False
+    classAfter c rest after = case (T.uncons rest, after) of
+      (Just (b, _), _) -> Just (lookClass (bcLook c) b)
+      (Nothing, Just (Box _ d)) -> firstClass d
+      _ -> Nothing
+    japanese = maybe False (not . isLatinClass)
+    between asciiBracket p c next =
       let pc = lastClass p
           cc = firstClass c
           pk = breakClass lastChar lastClass p
@@ -3296,6 +3354,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
             maybe False (lineStartProhibited strict) ck
               || maybe False lineEndProhibited pk
               || inseparable
+              || asciiBracket
               || (maybe False isLatinClass pc && maybe False isLatinClass cc && bcExpandable p && bcExpandable c)
               -- a Latin unit next to Latin text is one word with it (root ADR 0602)
               || (maybe False isLatinClass pc && maybe False isLatinClass cc && (isUnit p || isUnit c))
@@ -3311,7 +3370,13 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
                 (not (ceVertical env) && isArabicDigit a && isArabicDigit b)
                   || (isPrefixedAbbreviation a && isNumeral b)
                   || (isNumeral a && isPostfixedAbbreviation b)
+                  || refNumberKept
               _ -> False
+          {- the number of a [ref-number] and an ideograph right before it
+          (root ADR 0653): the first box of the number after a box that is
+          not of it, whose last character is of the class ideograph (JLReq
+          cl-19) -}
+          refNumberKept = lkRefNumber (bcLook c) && not (lkRefNumber (bcLook p)) && lastClass p == Just Ideograph
           {- a number and its unit (docs/adr/0275): an Arabic digit and a
           kana or a kanji after it, not between two boxes of code or of a
           URL, nor at the edge of a ruby, in vertical writing too; a box of

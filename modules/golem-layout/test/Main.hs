@@ -3,6 +3,7 @@ module Main (main) where
 import AdjustOrderSpec (adjustOrderTests)
 import AkiTableSpec (akiTableTests)
 import AlignSpec (alignTests)
+import AsciiBracketKinsokuSpec (asciiBracketKinsokuTests)
 import AvoidSpec (avoidTests)
 import BookPartsEnum (bookPartsEnumTests)
 import BookPartsSpec qualified
@@ -85,6 +86,7 @@ import SplitFigureSpec (splitFigureTests)
 import PhoneticSpec (phoneticTests)
 import PullInSpec (pullInTests)
 import PunctuationSpec (punctuationTests)
+import RefNumberKeepSpec (refNumberKeepTests)
 import RubyAdjacentSpec (rubyAdjacentTests)
 import RuleAreaSpec (ruleAreaTests)
 import ScriptSpec (scriptTests)
@@ -441,6 +443,8 @@ tests =
       linePitchGapTests,
       adjustOrderTests,
       unbreakablePairsTests,
+      asciiBracketKinsokuTests,
+      refNumberKeepTests,
       unbreakableSpacingTests,
       tcyBoundaryTests,
       numberUnitTests,

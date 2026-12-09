@@ -1,6 +1,6 @@
 # ADR 0653: 参照の番号と、その前の一字のあいだで改行しない
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
