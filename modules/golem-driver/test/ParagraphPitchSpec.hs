@@ -124,11 +124,11 @@ paragraphPitchTests =
             map diagCode ds @?= [DiagnosticCode "G07130"]
             map (spanFile . diagSpan) ds @?= [FileId 1]
           Right _ -> assertFailure "impossible footnote unexpectedly fitted",
-      testCase "root ADR 0397 I6: dimensional caption interior spacing is diagnosed at use" $ do
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: dimensional caption interior spacing is G03144 at use" $ do
         let style = freeStyle <> "\n[paragraph-styles.caption]\nspace-between = \"2pt\"\n"
         result <- layoutMini style "# 章\n\n@caption 題\n```text\nx\n```\n" []
         case result of
-          Left ds -> assertBool (show ds) (DiagnosticCode "G03006" `elem` map diagCode ds)
+          Left ds -> assertBool (show ds) (DiagnosticCode "G03144" `elem` map diagCode ds && DiagnosticCode "G03006" `notElem` map diagCode ds)
           Right _ -> assertFailure "dimensional caption spacing unexpectedly accepted",
       testCase "root ADR 0397 I10: a wrapping edge touched by a line box does not shorten it" $ do
         imageFiles <- tinyImage

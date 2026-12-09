@@ -81,6 +81,8 @@ data InlineKind
   | KHideInline
   | KUnit
   | KQuoteMark
+  | KJoinLeft
+  | KJoinUp
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 blockKind :: BlockBody -> BlockKind
@@ -142,6 +144,8 @@ inlineKind = \case
   HideInline {} -> KHideInline
   InlineUnit {} -> KUnit
   QuoteMark {} -> KQuoteMark
+  JoinLeft {} -> KJoinLeft
+  JoinUp {} -> KJoinUp
 
 -- | The kinds of the blocks and the inlines in a document, at any depth.
 kinds :: Document -> (Set BlockKind, Set InlineKind)
@@ -198,6 +202,8 @@ kinds = foldMap block . docBlocks
       Upright {} -> mempty
       InlineUnit {} -> mempty
       QuoteMark {} -> mempty
+      JoinLeft {} -> mempty
+      JoinUp {} -> mempty
       Number {} -> mempty
       Ref {} -> mempty
       Deferred {} -> mempty

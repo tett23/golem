@@ -12,7 +12,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Containers.ListUtils (nubOrd)
-import Data.List (isSuffixOf)
+import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Ratio ((%))
@@ -161,6 +161,17 @@ pdfFigureTests =
     testCase "root ADR 0547 I3: a PDF figure that cannot be read stays G08010" $ do
       (codes, pdf, _) <- pdfWith Dev "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", "%PDF-1.4\nbroken"), ("images/f.png", png False)]
       (codes, pdf) @?= ([DiagnosticCode "G08010"], Nothing),
+    testCase "root ADR 0547 I2, I3: with a figure colour, a broken PNG, an interlaced PNG and a broken SVG are G08010, not G08113" $ do
+      let src = "@figure images/a.png alt=\"t\"\n\n@figure images/b.png alt=\"t\"\n\n@figure images/c.svg alt=\"t\"\n"
+      (codes, pdf, msgs) <- colorPdfWith src [("images/a.png", BS.take 20 (png False)), ("images/b.png", png True), ("images/c.svg", "<svg")]
+      (codes, pdf) @?= (replicate 3 (DiagnosticCode "G08010"), Nothing)
+      assertBool (show msgs) (all ("図版を PDF に置けません: " `T.isPrefixOf`) msgs),
+    testCase "root ADR 0547 I2, I3: with a figure colour, an SVG without a size is G08137 and one with an element outside the subset G08011" $ do
+      let src = "@figure images/n.svg alt=\"t\"\n\n@figure images/g.svg alt=\"t\"\n"
+          gradient = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><linearGradient id=\"g\"/></svg>"
+      (codes, pdf, msgs) <- colorPdfWith src [("images/n.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), ("images/g.svg", gradient)]
+      (sort codes, pdf) @?= ([DiagnosticCode "G08011", DiagnosticCode "G08137"], Nothing)
+      sort msgs @?= sort ["図版を PDF に置けません: images/n.svg（SVG の大きさがありません）", "SVG の図版に扱えないものがあります: images/g.svg:1:64（linearGradient）"],
     testCase "root ADR 0425 A1: the CalRGB gray, the Lab gray and the FunctionType 2 gray gradient of a PDF figure are tones of the swatch in the PDF output" $ do
       let figure =
             streamPdf

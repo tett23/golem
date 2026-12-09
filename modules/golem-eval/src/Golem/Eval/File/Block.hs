@@ -258,7 +258,7 @@ holdsNote = \case
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -270,7 +270,7 @@ reconcileStatic :: [Diagnostic] -> [Diagnostic] -> [Diagnostic]
 reconcileStatic static run = sourceOnly <> matched <> unvisited
   where
     key d = (diagCode d, diagSpan d, diagMessage d)
-    (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02160", "G02282", "G02339"]) static
+    (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02160", "G02183", "G02282", "G02339"]) static
     byKey = Map.fromList [(key d, d) | d <- calls]
     reached = Set.fromList (map key matched)
     sourceOnlyKeys = Set.fromList (map key sourceOnly)
@@ -317,7 +317,7 @@ staticChecksOf ctx file one =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -345,7 +345,8 @@ staticChecksOf ctx file one =
             -- Scalar declarations are SetVar; a command-form set needs one name.
             case A.contentVariableName args of
               Just variable -> checkVariableName variable
-              Nothing -> unknownName staticCtx "@set" (diagnostic "G02009" Error nsp "未知のブロックコマンドです: @set")
+              -- not a matter of names, so not G02282 when a plugin fails (root ADR 0547)
+              Nothing -> err "G02183" nsp "@set には変数の名前を一つ書きます"
           A.Located _ "import" -> do
             case importSite sp args of
               Right site -> checkImportNames (isForm site)
@@ -662,9 +663,17 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.OrderedList items -> one . OrderedList <$> mapM (fmap (ListItem Nothing) . evalBlocks ctx) items
   A.DefList gs -> one . DefList <$> mapM (\(A.DefGroup ts ds) -> DefGroup <$> mapM (evalInlines ctx False) ts <*> mapM (evalBlocks ctx) ds) gs
   A.Table al h rows -> do
-    h' <- mapM (evalInlines ctx False) h
-    rows' <- mapM (mapM (evalInlines ctx False)) rows
-    pure [block sp (TableBlock (plainTable (map alignment al) h' rows'))]
+    h' <- mapM (evalCellInlines ctx) h
+    rows' <- mapM (mapM (evalCellInlines ctx)) rows
+    {- joins that do not make rectangles are G02185, once for the table,
+    which is set without any join (root ADR 0636) -}
+    (h'', rows'') <- case tableSpans h' rows' of
+      Right _ -> pure (h', rows')
+      Left _ -> do
+        err "G02185" sp "表の結合の領域が長方形ではありません。結合の無い表として組みます"
+        let unjoined is = if cellJoin is == CellContent then is else []
+        pure (map unjoined h', map (map unjoined) rows')
+    pure [block sp (TableBlock (plainTable (map alignment al) h'' rows''))]
   A.CodeBlock lang args0 ls ->
     prepareArgs args0 >>= \case
       Nothing -> pure []
@@ -758,7 +767,7 @@ builtinBlockKeywordSignature = \case
   "style-def" -> Nothing -- the settings validation depends on the declared kind
   "hyphenation-exceptions" -> Nothing -- G02153 before evaluation
   "import" -> Nothing -- parsed before evaluation
-  "set" -> Nothing -- malformed declarations retain G02009
+  "set" -> Nothing -- G02183 for a malformed declaration
   "label" -> Nothing -- G02026
   "number" -> Nothing -- G02027
   "column-widths" -> Nothing -- G02135

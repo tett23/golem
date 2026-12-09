@@ -2015,7 +2015,8 @@ instance FromValue RuleSpec where
     let endIndent = snd <$> endIndentAt
     keepIn <- optKey "keep-in-column"
     case (len, endIndentAt) of
-      (Just _, Just (l, _)) -> failTableAt l "罫線の length と end-indent は一緒に書けません"
+      -- two keys that cannot go together (G03144, root ADR 0547)
+      (Just _, Just (l, _)) -> failTableAt l (withCode "G03144" "罫線の length と end-indent は一緒に書けません")
       _ -> pure ()
     let w = fromMaybe defaultRuleWeight weight
         abs' = fmap (\case Abs x -> x; Zw _ -> 0)
@@ -2063,7 +2064,7 @@ lineKeys zwAllowed = do
       multi = styleName >>= \(_, _, m) -> m
       -- a key without effect on the style is an error (golem-driver ADR 0028)
       refuse key = \case
-        Just (l, _) -> liftMatcher (failAt l (T.unpack ("罫線の " <> key <> " は style が " <> name <> " のときには書けません")))
+        Just (l, _) -> liftMatcher (failAtCode l "G03144" (T.unpack ("罫線の " <> key <> " は style が " <> name <> " のときには書けません")))
         Nothing -> pure ()
   case (multi, name) of
     (Just _, _) -> refuse "dash" dash >> refuse "gap" gap
@@ -2477,16 +2478,16 @@ positionOf layout v = flip parseTableFromValue v $ do
   right <- optKeyOf "right" (\x -> (valueAnn x,) <$> positionDim layout x)
   pos <- case layout of
     SinglePage -> case gutter of
-      Just (l, DimV _) -> failTableAt l "左右固定モードでは gutter を書けません。left または right を使います"
+      Just (l, DimV _) -> failTableAt l (withCode "G03144" "左右固定モードでは gutter を書けません。left または right を使います")
       Nothing -> case (left, right) of
         (Just (_, DimV d), Nothing) -> pure (LeftPosition d)
         (Nothing, Just (_, DimV d)) -> pure (RightPosition d)
-        _ -> failTableAt (valueAnn v) "左右固定モードの position には left または right のちょうど一方を書きます"
+        _ -> failTableAt (valueAnn v) (withCode "G03144" "左右固定モードの position には left または right のちょうど一方を書きます")
     _ -> case left <|> right of
-      Just (l, DimV _) -> failTableAt l "見開きモードでは left と right を書けません。gutter を使います"
+      Just (l, DimV _) -> failTableAt l (withCode "G03144" "見開きモードでは left と right を書けません。gutter を使います")
       Nothing -> case gutter of
         Just (_, DimV d) -> pure (GutterPosition d)
-        Nothing -> failTableAt (valueAnn v) "必須のキーがありません: page.grid.position.gutter"
+        Nothing -> failTableAt (valueAnn v) (withCode "G03166" "必須のキーがありません: page.grid.position.gutter")
   pure (top, pos)
 
 -- | Negative physical margins reach the geometric G07156 check (root ADR 0547).
@@ -2504,7 +2505,7 @@ instance FromValue Page where
           | binding == Just "right" = FacingRight
           | otherwise = FacingLeft
     when (mode == SinglePage && isJust binding) $
-      failTableAt (keyPosition v "binding") "左右固定モードでは binding を書けません"
+      failTableAt (keyPosition v "binding") (withCode "G03144" "左右固定モードでは binding を書けません")
     wm <- enumKey "writing-mode" writingModeValues
     grid <- optKeyOf "grid" (gridOf mode)
     bleed <-
@@ -2677,8 +2678,13 @@ paragraphPitchOf :: Value' l -> Matcher l ParagraphPitch
 paragraphPitchOf v = case v of
   Text' _ "auto" -> pure PitchAuto
   Text' l raw -> case parseDim raw of
-    Just d | positivePitchDim d -> pure (PitchDim d)
-    _ -> failAt l ("line-pitch は正の寸法か auto です: " <> T.unpack raw)
+    Just d
+      | positivePitchDim d -> pure (PitchDim d)
+      -- a dimension that is not positive is out of the range (G03143, root ADR 0547)
+      | otherwise -> failAtCode l "G03143" (T.unpack ("line-pitch は正の寸法か auto です: " <> raw))
+    Nothing
+      | isJust (parseSignedDim raw) -> failAtCode l "G03143" (T.unpack ("line-pitch は正の寸法か auto です: " <> raw))
+      | otherwise -> failAt l ("line-pitch は正の寸法か auto です: " <> T.unpack raw)
   _ -> failAt (valueAnn v) "line-pitch は正の寸法か auto です"
 
 paragraphSpacingOf :: Text -> Value' l -> Matcher l ParagraphSpacing
@@ -3077,9 +3083,9 @@ instance FromValue FrameDef where
           Nothing -> dimKey key
           Just _ -> signedDimKey key "（2mm や -1zw のように書きます）"
     when (isJust position && written "path") $
-      liftMatcher (inKey "position-anchor" (failAt (keyPosition tableValue "position-anchor") "position-anchor は矩形のフレームにだけ指定します"))
+      liftMatcher (inKey "position-anchor" (failAtCode (keyPosition tableValue "position-anchor") "G03144" "position-anchor は矩形のフレームにだけ指定します"))
     when (isJust position && written "x-from") $
-      liftMatcher (inKey "x-from" (failAt (keyPosition tableValue "x-from") "position-anchor を指定したフレームには x-from を書けません"))
+      liftMatcher (inKey "x-from" (failAtCode (keyPosition tableValue "x-from") "G03144" "position-anchor を指定したフレームには x-from を書けません"))
     x <- dimension "x"
     y <- dimension "y"
     w <- optKeyOf "width" positive
@@ -3359,10 +3365,11 @@ instance FromValue Notes where
         case v of
           Table' l (MkTable m)
             | (k : _) <- filter (`Map.member` m) ["start-indent", "end-indent", "keep-in-column"] ->
-                failAt l (T.unpack ("[notes.rule] には " <> k <> " を書けません。段落スタイルと見出しの罫線だけのキーです"))
+                failAtCode l "G03144" (T.unpack ("[notes.rule] には " <> k <> " を書けません。段落スタイルと見出しの罫線だけのキーです"))
           _ -> pure ()
         r <- fromValue v
-        when (isNothing (rsLength r)) $ failAt (valueAnn v) "[notes.rule] には length が要ります"
+        -- a missing item is G03166, a key the rule cannot take G03144 (root ADR 0547)
+        when (isNothing (rsLength r)) $ failAtCode (valueAnn v) "G03166" "[notes.rule] には length が要ります"
         pure $ case (rsSpaceBefore r, rsSpaceAfter r) of
           (Nothing, Nothing) -> r
           (b, a) -> r {rsSpaceBefore = Just (fromMaybe (Abs 0) b), rsSpaceAfter = Just (fromMaybe (Abs 0) a)}
@@ -3574,7 +3581,7 @@ instance FromValue Style where
             let style = case v of
                   Table' _ (MkTable t) -> maybe v snd (Map.lookup n t)
                   _ -> v
-             in inKey n (inKey k (failAt (keyPosition style k) (T.unpack (captionIndentMessage n k))))
+             in inKey n (inKey k (failAt (keyPosition style k) (withCode "G03144" (T.unpack (captionIndentMessage n k)))))
           [] -> pure styles
     hs <-
       fmap (fromMaybe []) . optKeyOf "headings" $ \v -> do
@@ -3589,7 +3596,7 @@ instance FromValue Style where
         notes@(Notes _ _ _ size _ markStyle _ _ _ _ _ _) <- fromValue v
         -- two values that decide the size of the marks: neither wins (docs/adr/0177)
         case (size, markSizeConflict cstyles markStyle) of
-          (Just _, Just d) -> inKey "mark-size" (failAt (keyPosition v "mark-size") (T.unpack (markSizeConflictMessage markStyle d)))
+          (Just _, Just d) -> inKey "mark-size" (failAtCode (keyPosition v "mark-size") "G03144" (T.unpack (markSizeConflictMessage markStyle d)))
           _ -> pure notes
     -- the endnotes (root ADR 0412)
     endnotes <- fromMaybe defaultEndnotes <$> optKey "endnotes"

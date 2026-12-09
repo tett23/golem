@@ -96,6 +96,12 @@ module Golem.Doc.IR
     noRuby,
     isLineBreak,
     splitAtLineBreaks,
+    CellJoin (..),
+    cellJoin,
+    CellSpan (..),
+    JoinError (..),
+    joinSpans,
+    tableSpans,
     withoutAnchors,
     noteParagraphs,
     noteBody,
@@ -606,6 +612,10 @@ data InlineF r
     opening or a closing bracket in the PDF and as its text elsewhere
     -}
     QuoteMark !SrcSpan !QuoteSide !Text
+  | -- | the mark of a table cell joined to the cell on its left, the only inline of the cell (root ADR 0636)
+    JoinLeft !SrcSpan
+  | -- | the mark of a table cell joined to the cell above it, the only inline of the cell (root ADR 0636)
+    JoinUp !SrcSpan
   deriving stock (Eq, Show, Functor)
 
 -- | The side of a quotation mark placed by [q] (root ADR 0631).
@@ -955,6 +965,8 @@ noRuby = \case
   Lang s l xs -> Lang s l <$> traverse noRuby xs
   Resolved s k l xs -> Resolved s k l <$> traverse noRuby xs
   QuoteMark s q t -> Just (QuoteMark s q t)
+  JoinLeft s -> Just (JoinLeft s)
+  JoinUp s -> Just (JoinUp s)
 
 -- | An item of a citation whose prefix and suffix have no ruby (docs/adr/0266).
 itemNoRuby :: CiteItem () -> Maybe (CiteItem Void)
@@ -1010,6 +1022,85 @@ isLineBreak :: InlineF r -> Bool
 isLineBreak = \case
   LineBreak _ -> True
   _ -> False
+
+{- | What a cell of a table is for its joins (root ADR 0636): content of
+its own, or joined to the cell on its left or above it.
+-}
+data CellJoin = CellContent | CellJoinLeft | CellJoinUp
+  deriving stock (Eq, Show, Enum, Bounded)
+
+-- | A cell whose only inline is a mark of a join is joined; any other cell is content (root ADR 0636).
+cellJoin :: [InlineF r] -> CellJoin
+cellJoin = \case
+  [JoinLeft _] -> CellJoinLeft
+  [JoinUp _] -> CellJoinUp
+  _ -> CellContent
+
+{- | A cell of a table with its joins (root ADR 0636): the first cell of a
+region (the cell at its top left), the number of its columns and of its
+rows; or a cell joined to a region, which holds nothing.
+-}
+data CellSpan = CellOrigin !Int !Int | CellCovered
+  deriving stock (Eq, Show)
+
+{- | Why the joins of a table are refused (root ADR 0636): a join to the
+left in the first column, a join up in the header row or the first body
+row, or a region that is not a rectangle.
+-}
+data JoinError = JoinMisplaced | JoinNotRectangle
+  deriving stock (Eq, Show, Enum, Bounded)
+
+{- | The cells of a grid of joins with their spans (root ADR 0636): the
+rows, the header row first when there is one, and whether there is. A
+join to the left in the first column, or a join up in the header row or
+in the first body row, is 'JoinMisplaced'; a region whose cells do not
+fill the rectangle from its first cell to its last is 'JoinNotRectangle'.
+A row shorter than the others has content in the cells it lacks.
+-}
+joinSpans :: Bool -> [[CellJoin]] -> Either JoinError [[CellSpan]]
+joinSpans hasHeader grid
+  | any (any ((== Nothing) . snd)) resolved = Left JoinMisplaced
+  | not (all rectangle (Map.toList regions)) = Left JoinNotRectangle
+  | otherwise = Right [[spanOf (r, c) o | (c, o) <- row] | (r, row) <- zip [0 ..] resolved]
+  where
+    firstUp = if hasHeader then 2 else 1 :: Int
+    joinAt r c = case drop r grid of
+      (row : _) -> case drop c row of
+        (x : _) -> x
+        [] -> CellContent
+      [] -> CellContent
+    -- the first cell of the region of each cell, row by row; the rows before are resolved
+    resolved = foldl (\done (r, row) -> done <> [resolveRow done r (length row)]) [] (zip [0 ..] grid)
+    resolveRow done r n = foldl (\acc c -> acc <> [(c, origin done acc r c)]) [] [0 .. n - 1]
+    origin done acc r c = case joinAt r c of
+      CellContent -> Just (r, c)
+      CellJoinLeft
+        | c == 0 -> Nothing
+        | otherwise -> lookup (c - 1) acc >>= id
+      CellJoinUp
+        | r < firstUp -> Nothing
+        | otherwise -> case drop (r - 1) done of
+            (above : _) -> lookup c above >>= id
+            [] -> Nothing
+    regions = Map.fromListWith (<>) [(o, [(r, c)]) | (r, row) <- zip [0 ..] resolved, (c, Just o) <- row]
+    rectangle ((r0, c0), cells) =
+      let r1 = maximum (map fst cells)
+          c1 = maximum (map snd cells)
+       in length cells == (r1 - r0 + 1) * (c1 - c0 + 1)
+    spanOf here o
+      | o == Just here = case Map.lookup here regions of
+          Just cells -> CellOrigin (maximum (map snd cells) - snd here + 1) (maximum (map fst cells) - fst here + 1)
+          Nothing -> CellOrigin 1 1
+      | otherwise = CellCovered
+
+{- | The spans of the header cells and of the body cells of a table (root
+ADR 0636); the header row takes part when it has cells.
+-}
+tableSpans :: [[InlineF r]] -> [[[InlineF r]]] -> Either JoinError ([CellSpan], [[CellSpan]])
+tableSpans header rows =
+  let hasHeader = not (null header)
+      grid = [map cellJoin header | hasHeader] <> map (map cellJoin) rows
+   in (\ss -> if hasHeader then (concat (take 1 ss), drop 1 ss) else ([], ss)) <$> joinSpans hasHeader grid
 
 -- | The inlines of a paragraph split at its line breaks.
 splitAtLineBreaks :: [InlineF r] -> [[InlineF r]]

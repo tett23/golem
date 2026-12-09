@@ -110,6 +110,8 @@ unwritableText = concatMap blockDiags . docBlocks
       -- the text of a page is written (docs/adr/0266)
       Cite sp items -> concat [at sp t | Just (Locator _ (LocText t)) <- map citLocator items] <> inlines (citeInlines items)
       LineBreak {} -> []
+      JoinLeft {} -> []
+      JoinUp {} -> []
       Aki {} -> []
       Kern {} -> []
       Fill {} -> []

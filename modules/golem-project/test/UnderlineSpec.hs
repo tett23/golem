@@ -44,7 +44,8 @@ tests =
             ("underline = \"yes\"\n", "G03006"),
             ("underline = 1\n", "G03006"),
             ("strikethrough = { weight = \"0pt\" }\n", "G03006"),
-            ("underline = { style = \"solid\", dash = \"1pt\" }\n", "G03006")
+            -- a dash on a style without dashes is G03144 (root ADR 0547)
+            ("underline = { style = \"solid\", dash = \"1pt\" }\n", "G03144")
           ]
         codes "underline = { offset = \"abc\" }\n" @?= ["G03257"],
       testCase "a color that is not a swatch is G03013" $

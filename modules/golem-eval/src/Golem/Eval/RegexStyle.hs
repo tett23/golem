@@ -188,6 +188,8 @@ targetOf = \case
   -- the phrase of a distribute, likewise (root ADR 0491)
   Distribute _ _ xs -> T.concat (map targetOf xs)
   LineBreak _ -> "\n"
+  JoinLeft _ -> ""
+  JoinUp _ -> ""
   IndexMark _ _ -> ""
   ChannelItem _ _ -> ""
   ProofComment _ _ -> ""
@@ -280,6 +282,8 @@ piecesOfOne labels p = \case
       | all (== lb) rest -> [(Just lb, x)]
       | otherwise -> [(Nothing, Distribute sp w (wrapRuns labels p xs))]
   x@(LineBreak _) -> [(Nothing, x)]
+  x@(JoinLeft _) -> [(Nothing, x)]
+  x@(JoinUp _) -> [(Nothing, x)]
   x@(Note {}) -> [(Nothing, x)]
   x@(Sidenote {}) -> [(Nothing, x)]
   x@(Endnote {}) -> [(Nothing, x)]
@@ -328,6 +332,8 @@ spanOf = \case
   Cite s _ -> s
   ProofComment s _ -> s
   LineBreak s -> s
+  JoinLeft s -> s
+  JoinUp s -> s
   Aki s _ -> s
   Kern s _ -> s
   Fill s -> s

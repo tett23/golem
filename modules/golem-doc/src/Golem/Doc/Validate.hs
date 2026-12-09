@@ -104,6 +104,9 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       where
         at = map (sp,)
         inl is = concatMap (inlineErrors fileSize allowed) is <> at (breakErrors False is)
+        cell is
+          | cellJoin is /= CellContent = []
+          | otherwise = concatMap (inlineErrors fileSize allowed) is <> at (breakErrors True is)
         bodyErrors = \case
           Paragraph st is ->
             at (["段落スタイル body は null で表します" | st == Just "body"] <> styleRefErrors st)
@@ -116,7 +119,9 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
           BulletList items -> concatMap (concatMap blockErrors . itemBlocks) items
           OrderedList items -> concatMap (concatMap blockErrors . itemBlocks) items
           DefList gs -> concatMap (\(DefGroup ts ds) -> concatMap inl ts <> concatMap (concatMap blockErrors) ds) gs
-          TableBlock t -> at (tableErrors t) <> maybe [] inl (tableCaption t) <> concatMap inl (tableHeader t) <> concatMap (concatMap inl) (tableRows t)
+          {- a cell holds a mark of a join alone, or inlines checked as those
+          at the top of a paragraph, its line breaks included (root ADR 0636) -}
+          TableBlock t -> at (tableErrors t) <> maybe [] inl (tableCaption t) <> concatMap cell (tableHeader t) <> concatMap (concatMap cell) (tableRows t)
           -- the caption, the callouts and the diff marks (golem-driver ADR 0023)
           CodeBlock c ->
             maybe [] inl (codeCaption c)
@@ -178,6 +183,8 @@ tableErrors t =
     <> ["キャプションのない表は番号を持たないので、@nonumber は要りません" | tableNoNumber t, isNothing (tableCaption t)]
     <> ["表の段落スタイル table は null で表します" | tableStyle t == Just "table"]
     <> styleRefErrors (tableStyle t)
+    -- the regions of the joins are rectangles (root ADR 0636)
+    <> [joinRegionMessage | Left _ <- [tableSpans h (tableRows t)]]
   where
     h = tableHeader t
     ws = tableWidths t
@@ -186,6 +193,17 @@ tableErrors t =
       ColumnZw q -> q <= 0
       ColumnAbs x -> x <= 0
       ColumnPercent q -> q <= 0
+
+-- | A mark of a join anywhere but as the only inline of a table cell (root ADR 0636).
+joinMarkMessage :: Text
+joinMarkMessage = "結合の印は表のセルのただ一つの中身にだけ置けます"
+
+{- | Joins that do not make rectangles (root ADR 0636): a region that is
+not a rectangle, a join to the left in the first column, a join up in the
+header row or the first body row.
+-}
+joinRegionMessage :: Text
+joinRegionMessage = "表の結合の領域が長方形ではありません"
 
 {- | A caption of a figure holds paragraphs only (docs/adr/0144): the
 outputs set nothing else of it, so anything else would vanish.
@@ -326,6 +344,9 @@ inlineErrors fileSize allowed i =
     Resolved {} -> own ["解決した参照は文書の組み立てだけが作ります"]
     -- one grapheme that is not empty (root ADR 0631)
     QuoteMark _ _ t -> own ["[q] の引用符は書記素一つです" | length (graphemeClusters t) /= 1]
+    -- a mark of a join that is the only inline of a cell is not checked as an inline (root ADR 0636)
+    JoinLeft _ -> own [joinMarkMessage]
+    JoinUp _ -> own [joinMarkMessage]
     _ -> []
   where
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
@@ -491,6 +512,8 @@ inlineSpan = \case
   Lang s _ _ -> s
   Resolved s _ _ _ -> s
   QuoteMark s _ _ -> s
+  JoinLeft s -> s
+  JoinUp s -> s
 
 rationalErrors :: Rational -> [Text]
 rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]

@@ -49,7 +49,7 @@ tests :: TestTree
 tests =
   testGroup
     "paths of the manuscript (root ADR 0525)"
-    [ testCase "root ADR 0576 I5: a local name wins for two references and stays in its file" $ do
+    [ testCase "root ADR 0576 I5: a local name wins for two references and stays in its file; root ADR 0547 I2, I3: an unknown key of a gradient is G03136" $ do
         let styleSource =
               "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
                 <> "[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\n"
@@ -77,7 +77,10 @@ tests =
         codes context (definition <> definition <> "\n" <> filled) @?= ["G02053"]
         codes context (invalid <> definition <> "\n" <> filled) @?= ["G03006", "G02053"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=\"gradient:missing\"\n" @?= ["G02326"]
-        codes context "@path d=\"M 0 0 L 20 0 L 20 20\" fill=\"gradient:dusk\"\n" @?= ["G02326"],
+        codes context "@path d=\"M 0 0 L 20 0 L 20 20\" fill=\"gradient:dusk\"\n" @?= ["G02326"]
+        -- root ADR 0547 I2, I3: an unknown key of a gradient is G03136, a stop not written as position:name stays G03006
+        codes context ("@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:red, 1:blue\" colour=x\n\n" <> filled) @?= ["G03136"]
+        codes context ("@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"red\"\n\n" <> filled) @?= ["G03006"],
       testCase "root ADR 0583 I1, I3, A1: a typed path fill has the legacy gradient's path table and IR" $ do
         let styleSource =
               "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"

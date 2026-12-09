@@ -110,8 +110,8 @@ tests =
         run src @?= (["box:p"], ["G02256"])
         starts src @?= [bytes prefix],
       testCase "root ADR 0531 I6: malformed declarations and extra frame arguments retain their diagnostics" $ do
-        snd (run "@set\n") @?= ["G02009"]
-        snd (run "@set a b\n") @?= ["G02009"]
+        snd (run "@set\n") @?= ["G02183"]
+        snd (run "@set a b\n") @?= ["G02183"]
         snd (run "@frame box a b\n") @?= ["G02255"],
       testCase "root ADR 0531 I6: a content value cannot be embedded in a paragraph" $
         snd (run "@set title\n本文。\n\n[= title]\n") @?= ["G02008"],

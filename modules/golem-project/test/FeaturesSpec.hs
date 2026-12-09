@@ -49,8 +49,9 @@ tests =
         mapM_ (\setting -> codes (parseStyle (FileId 0) ("[paragraph-styles.body]\n" <> setting <> "\n")) @?= ["G03144"]) ["line-pitch = \"18pt\"", "space-between = \"6pt\"", "space-before = \"6pt\"", "space-after = \"6pt\""],
       testCase "root ADR 0397 I6, root ADR 0547 I2: grid rejects dimensional paragraph settings, G03144" $
         mapM_ (\setting -> codes (parseStyle (FileId 0) (freeSource "grid" ("[paragraph-styles.dialogue]\n" <> setting <> "\n"))) @?= ["G03144"]) ["line-pitch = \"18pt\"", "space-between = \"6pt\"", "space-before = \"6pt\"", "space-after = \"6pt\""],
-      testCase "root ADR 0397 I6: free rejects zero pitch after sp rounding and negative spacing" $
-        mapM_ (\setting -> codes (parseStyle (FileId 0) (freeSource "free" ("[paragraph-styles.dialogue]\n" <> setting <> "\n"))) @?= ["G03006"]) ["line-pitch = \"0pt\"", "line-pitch = \"0.00000001pt\"", "space-between = \"-1pt\""],
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: free rejects zero pitch after sp rounding (G03143) and negative spacing (G03006)" $ do
+        mapM_ (\setting -> codes (parseStyle (FileId 0) (freeSource "free" ("[paragraph-styles.dialogue]\n" <> setting <> "\n"))) @?= ["G03143"]) ["line-pitch = \"0pt\"", "line-pitch = \"0.00000001pt\""]
+        codes (parseStyle (FileId 0) (freeSource "free" "[paragraph-styles.dialogue]\nspace-between = \"-1pt\"\n")) @?= ["G03006"],
       testCase "root ADR 0384 I1: verse numbering interval is accepted" $
         codes (parseStyle (FileId 0) "[paragraph-styles.verse]\nline-number-interval = 5\n") @?= [],
       testCase "root ADR 0384 I1: interval inherits and a child can override it" $

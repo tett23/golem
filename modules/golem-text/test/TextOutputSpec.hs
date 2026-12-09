@@ -248,6 +248,9 @@ tests =
     testCase "a table separates the cells by tabs" $
       let table = TableBlock (plainTable [] [[txt "名前"], [txt "値"]] [[[txt "a"], [txt "1"]]])
        in only (horizontal (bookOf [Block (at 0) Nothing Nothing table])) @?= "名前\t値\na\t1\n",
+    testCase "root ADR 0636: a joined cell is an empty cell, a line break in a cell a space" $
+      let table = TableBlock (plainTable [] [[txt "名前"], [JoinLeft (at 0)]] [[[txt "a", LineBreak (at 0), txt "b"], [txt "1"]], [[JoinUp (at 0)], [txt "2"]]])
+       in only (horizontal (bookOf [Block (at 0) Nothing Nothing table])) @?= "名前\t\na b\t1\n\t2\n",
     testCase "a table with a caption: the number, the separator and the caption a line before the rows, or after them below (docs/adr/0262)" $ do
       let t = (plainTable [] [[txt "名前"], [txt "値"]] [[[txt "a"], [txt "1"]]]) {tableCaption = Just [txt "題目"]}
           book = (bookOf [Block (at 0) Nothing Nothing (TableBlock t)]) {bookTables = Map.fromList [(at 0, "表1-1")]}

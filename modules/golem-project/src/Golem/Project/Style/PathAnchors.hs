@@ -115,7 +115,8 @@ applyAnchors unit path@(Path subpaths) originals specs =
               Just (point, orig) -> Right (name, pos, point, orig, spec)
 
     checkControl (sub, node, direction) requests =
-      let issue name = AnchorIssue name [ScopeKey (directionKey direction)] "G03006"
+      -- no segment in the direction G03167, a handle out of the range G03143, two handles G03168 (root ADR 0547)
+      let issue code name = AnchorIssue name [ScopeKey (directionKey direction)] code
           adjacent info =
             implicitReturn info || case direction of
               Incoming -> node > 1
@@ -123,12 +124,12 @@ applyAnchors unit path@(Path subpaths) originals specs =
        in case requests of
             [(name, (x, y), (dx, dy))]
               | not (maybe False adjacent (Map.lookup sub indexed)) ->
-                  Left [issue name "この方向にパスの区間がないため、ハンドルを指定できません"]
+                  Left [issue "G03167" name "この方向にパスの区間がないため、ハンドルを指定できません"]
               | let point = (toSp unit (x + dx), toSp unit (y + dy)),
                 all inRange [toSp unit dx, toSp unit dy, fst point, snd point] ->
                   Right point
-              | otherwise -> Left [issue name "ハンドルの変位か制御点の座標が範囲外です"]
-            _ -> Left [issue name "同じ節点の同じ方向にハンドルを複数指定できません" | (name, _, _) <- requests]
+              | otherwise -> Left [issue "G03143" name "ハンドルの変位か制御点の座標が範囲外です"]
+            _ -> Left [issue "G03168" name "同じ節点の同じ方向にハンドルを複数指定できません" | (name, _, _) <- requests]
 
     inRange (Sp n) = n >= toInteger (minBound :: Int64) && n <= toInteger (maxBound :: Int64)
 

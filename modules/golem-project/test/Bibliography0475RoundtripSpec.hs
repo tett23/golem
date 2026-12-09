@@ -18,12 +18,12 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0475 TOML roundtrip"
-    [ testCase "root ADR 0475 I1: Style rejects every missing mandatory key at runtime" $
+    [ testCase "root ADR 0475 I1, root ADR 0547 I2, I3: Style rejects every missing mandatory key at runtime (G03166)" $
         forM_ ["citation-mode", "citation", "citation-delimiter", "citation-sort", "sort", "hanging-indent", "year-suffix", "page-range", "range-delimiter"] $ \key ->
           let omitted = T.unlines [line | line <- T.lines source, not ((key <> "=") `T.isPrefixOf` line)]
            in case parseStyle (FileId 0) omitted of
                 Left ds -> do
-                  map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= ["G03006"]
+                  map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= ["G03166"]
                   assertBool (T.unpack key) (all (T.isInfixOf key . diagMessage) ds)
                 Right _ -> assertFailure ("missing key accepted: " <> T.unpack key),
       testCase "root ADR 0475 I1: Style rejects incomplete unused declarations" $

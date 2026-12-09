@@ -811,6 +811,8 @@ inlineSpans = \case
   Cite s is -> s : concatMap inlineSpans (citeInlines is)
   ProofComment s _ -> [s]
   LineBreak s -> [s]
+  JoinLeft s -> [s]
+  JoinUp s -> [s]
   Aki s _ -> [s]
   Kern s _ -> [s]
   Fill s -> [s]

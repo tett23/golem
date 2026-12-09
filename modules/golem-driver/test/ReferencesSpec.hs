@@ -441,7 +441,7 @@ bibliographyFormatTests =
           either (assertFailure . show) pure result
       | (name, channel, atChapterEnd, vertical, keeps) <- [(name, channel, atChapterEnd, vertical, False) | (name, channel, atChapterEnd) <- [("footnotes", FootnoteChannel, False), ("chapter notes", FootnoteChannel, True), ("endnotes", EndnoteChannel, False)], vertical <- [False, True]] <> [("sidenotes", SidenoteChannel, False, False, False), ("kept sidenotes", SidenoteChannel, False, False, True)]
       ],
-    testCase "root ADR 0470 I5 root ADR 0495 I3: final page-local first-note notation ranges stop PDF generation" $
+    testCase "root ADR 0470 I5 root ADR 0495 I3, root ADR 0547 I2, I3: final page-local first-note notation ranges stop PDF generation (G03171)" $
       forM_ [(50, False, True), (51, False, True), (51, True, True), (51, False, False)] $ \(targetNumber, resetPage, usePieces) -> do
         let style = replaceIn "size = \"A5\"" "size = { width = \"841mm\", height = \"1189mm\" }" (replaceIn "lines = 30" "lines = 150" horizontalStyle) <> "\n[notes]\nnumbering='page'\n"
         result <- withMiniInput fakeProvider miniManifest style "seed" [] $ \input geom fonts -> do
@@ -465,7 +465,8 @@ bibliographyFormatTests =
               finalReferenceText @?= [if resetPage then "①" else "㊿" | usePieces]
             else case final of
               Left ds -> do
-                codesOf ds @?= ["G03006"]
+                -- root ADR 0547 I2, I3: a first-note number the notation cannot write is G03171
+                codesOf ds @?= ["G03171"]
                 map diagSpan ds @?= [mkSpan (piStyleFile input) 0 0]
               Right _ -> assertFailure "an actual first-note number outside circled must stop the PDF"
         either (assertFailure . show) pure result,
@@ -566,6 +567,10 @@ bibliographyFormatTests =
             (Map.lookup "shared" records >>= recordText "DOI") @?= Just "10.1/later"
             (Map.lookup "shared" records >>= recordText "publisher-place") @?= Just "Kyoto"
             legacy @?= Map.map (formatEntry . recordEntry) records,
+    testCase "root ADR 0547 I2, I3: a locator label without a declared style is G03166 at the citation" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
     testCase "root ADR 0385 I1: locator and literal affixes reach every text output" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2 prefix=\"<a>&[cite x]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
         let declaration = T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ', {locator}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
@@ -671,7 +676,7 @@ bibliographyFormatTests =
         assertBool (T.unpack output) ("[<a>&[cite x]1?]" `T.isInfixOf` output)
         html <- TIO.readFile (tmp </> "build/html/a.html")
         assertBool (T.unpack html) ("&lt;a&gt;&amp;[cite x]" `T.isInfixOf` html),
-    testCase "root ADR 0480 I1: final record language controls the required sort separator" $
+    testCase "root ADR 0480 I1, root ADR 0547 I2, I3: final record language controls the required sort separator (G03166)" $
       forM_ ["en", "ja"] $ \language ->
         withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。\n" [("refs.json", TE.encodeUtf8 ("[{\"id\":\"a\",\"language\":\"" <> language <> "\",\"author\":[{\"family\":\"Smith\",\"given\":\"John\",\"golem-sort-key\":\"Smith\"}]}]"))] $ \tmp -> do
           let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
@@ -681,7 +686,8 @@ bibliographyFormatTests =
           let errors = filter isError (brDiagnostics result)
           if language == "en"
             then do
-              map diagCode errors @?= [DiagnosticCode "G03006"]
+              -- root ADR 0547 I2, I3: a missing item is G03166
+              map diagCode errors @?= [DiagnosticCode "G03166"]
               assertBool (show errors) (all (T.isInfixOf "names.author.part-delimiter" . diagMessage) errors)
             else assertEqual "explicit empty Japanese separator" [] errors,
     testCase "root ADR 0480 I2: explicit locator placement and spacing reach all text outputs" $
@@ -841,8 +847,8 @@ bibliographyFormatTests =
         TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
-    testCase "root ADR 0480 I5: malformed absence guards retain G03304 and required name tables retain G03006" $
-      forM_ [("{!DOI?}", "G03304"), ("{!DOI:kanji}", "G03304"), ("{!unknown}", "G03304"), ("{!author}fallback", "G03006")] $ \(piece, code) ->
+    testCase "root ADR 0480 I5, root ADR 0547 I2, I3: malformed absence guards retain G03304 and a missing name table is G03166" $
+      forM_ [("{!DOI?}", "G03304"), ("{!DOI:kanji}", "G03304"), ("{!unknown}", "G03304"), ("{!author}fallback", "G03166")] $ \(piece, code) ->
         withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
           TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" ("pieces=['" <> piece <> "']") customBibliographyDeclaration))
           result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}

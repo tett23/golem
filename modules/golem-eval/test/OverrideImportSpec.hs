@@ -118,8 +118,8 @@ tests =
           )
           overridableBlockCommands,
       -- the overridable commands of root ADR 0471, which replaced those of 0453
-      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), font commands (root ADR 0582), and q (root ADR 0631)" $
-        length overridableInline + length overridableBlockCommands @?= 55,
+      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), font commands (root ADR 0582), q (root ADR 0631), and br, join-left and join-up (root ADR 0636)" $
+        length overridableInline + length overridableBlockCommands @?= 58,
       testCase "root ADR 0453 I2: a listed fixed block command is G02270 once, and the built-in one is called" $
         mapM_
           ( \n -> do
@@ -155,7 +155,7 @@ tests =
         sites c (listed "separator" "") @?= [g02271 "separator"]
         texts c (listed "separator" "@separator\n") @?= ["PLUGIN"],
       testCase "root ADR 0453 I6: each built-in block command is no G02009, another name is" $ do
-        -- set is the name of @set name = 式, which the parser reads apart; @set alone is G02009 as before (FileSpec)
+        -- set is the name of @set name = 式, which the parser reads apart; @set alone is G02183 (root ADR 0547)
         mapM_ (\n -> assertBool (T.unpack n) ("G02009" `notElem` codes baseCtx ("@" <> n <> "\n"))) (filter (/= "set") builtinBlockCommands)
         codes baseCtx "@nonexistent\n" @?= ["G02009"],
       -- I6 of 0453, as root ADR 0471 replaced it

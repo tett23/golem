@@ -378,18 +378,18 @@ resolveBibliographyRecords style fid manifest records book = case selected of
   Left problems -> (book, problems)
   Right Nothing ->
     let missing = Map.fromListWith (\_ earlier -> earlier) [(locatorLabelName label, sp) | (sp, items) <- bookCitationItems book, item <- items, Just (Locator label _) <- [citLocator item], label /= LocatorPage]
-     in (book, [diagnostic "G03006" Error sp ("引用の位置 " <> label <> " のラベルがありません。参考文献のスタイルを宣言して指定します") | (label, sp) <- Map.toList missing])
+     in (book, [diagnostic "G03166" Error sp ("引用の位置 " <> label <> " のラベルがありません。参考文献のスタイルを宣言して指定します") | (label, sp) <- Map.toList missing])
   Right (Just declaration) ->
     let language = mdLanguage (manifestMetadata manifest)
         effectiveFor record = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
         usedKeys = Set.fromList ([citKey item | (_, items) <- bookCitationItems book, item <- items] <> [key | (_, entries) <- bookBibliographies book, (key, _) <- entries])
         requiredProblems =
           nub
-            [ message
+            [ (code, message)
             | key <- Set.toList usedKeys,
               Just record <- [Map.lookup key records],
               Right effective <- [effectiveFor record],
-              (_, _, _, message) <- bibliographyRequiredChecks (Bib.bibSelected (stBibliography style)) (BibliographyUse Nothing []) effective
+              (code, _, _, message) <- bibliographyRequiredChecks (Bib.bibSelected (stBibliography style)) (BibliographyUse Nothing []) effective
             ]
         suffixes = Map.fromList [((at, key), suffix) | (at, entries) <- bookBibliographies book, let groups = [(key, number, identity) | (key, number) <- entries, Just record <- [Map.lookup key records], Just identity <- [recordIdentity record]], (key, suffix) <- Map.toList (bibliographyYearSuffixes groups)]
         recordIdentity record = do
@@ -483,6 +483,7 @@ resolveBibliographyRecords style fid manifest records book = case selected of
         noteTable = case listControls of
           Right global
             | Bib.bsCitationMode global == Just "note" ->
+                -- the formatting errors are text of more than one cause, such as a value an ordinal cannot write, and stay G03006
                 first (\(occurrence, message) -> diagnostic "G03006" Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
           _ -> Right Map.empty
         results = [entry at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
@@ -507,9 +508,10 @@ resolveBibliographyRecords style fid manifest records book = case selected of
                     ]
               _ -> []
         doubledPeriod key field = diagnostic "G03307" Warning (mkSpan fid 0 0) ("文献 " <> key <> " の " <> field <> " が「.」で終わり、続く書式の文字列が「.」で始まるので、「..」と出力します")
-        problems messages = [diagnostic "G03006" Error (mkSpan fid 0 0) message | message <- messages]
+        -- the code of the required checks of each item (root ADR 0547), G03006 for the formatting errors
+        problems messages = [diagnostic code Error (mkSpan fid 0 0) message | (code, message) <- messages]
      in if null requiredProblems
-          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings <> doubledPeriods)
+          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (map ("G03006",) (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent])) <> lefts [noteTable] <> warnings <> doubledPeriods)
           else (book, problems requiredProblems)
   where
     selected = selectedBibliographyDeclaration style fid
@@ -690,12 +692,17 @@ resolveSeparators handlers program style styleFid styleText docs =
             Just (SeparatorRule before after align rule) ->
               ([b], [Right ((sp, name), SeparatorRuleAppearance before after align (dimension <$> rsLength rule) (unSp (rsWeight rule)) (rsColor rule) (stroke (rsStyle rule)))])
             Just (SeparatorFunction path command) ->
-              case [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command, null (exArgs e)] of
-                e : _ | Just p <- program ->
-                  case bfCall (separatorFunction handlers p (separatorSettingSite styleFid styleText name "command") e) [] [] sp of
-                    Right blocks' -> (blocks', [])
-                    Left ds -> ([], map Left ds)
-                _ -> ([], [Left (diagnostic "G03006" Error (separatorSettingSite styleFid styleText name "command") ("区切りの Emet 関数が見つからないか、引数があります: " <> command))])
+              let named = [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command]
+                  site = separatorSettingSite styleFid styleText name "command"
+               in case filter (null . exArgs) named of
+                    e : _ | Just p <- program ->
+                      case bfCall (separatorFunction handlers p site e) [] [] sp of
+                        Right blocks' -> (blocks', [])
+                        Left ds -> ([], map Left ds)
+                    -- a function the .emet does not have G03141, one with arguments G03170 (root ADR 0547)
+                    _
+                      | null named -> ([], [Left (diagnostic "G03141" Error site ("区切りの Emet 関数が .emet にありません: " <> command))])
+                      | otherwise -> ([], [Left (diagnostic "G03170" Error site ("区切りの Emet 関数には引数を書けません: " <> command))])
     resolveBlock b = ([b], [])
 
 separatorSettingSite :: FileId -> Text -> Text -> Text -> SrcSpan
@@ -1032,9 +1039,10 @@ assetTextPaths project = [p | (p, us) <- Map.toList (assetUses project), any (`S
 
 {- | The .emet the project uses (docs/adr/0162), in the order they are met:
 those of @import of the sources, in the order of the files, then those of
-[[filters]] and [[book-filters]] (root ADR 0610). A .emet of those items that is
-missing is G03002, one outside the root G03003, at its value function (root
-ADR 0609); the project checks those of @import as it checks the .gm.
+[[filters]], [[book-filters]] (root ADR 0610) and the separators of
+style.toml. A .emet of those items that is missing is G03002, one outside
+the root G03003, at its value function (root ADR 0609, root ADR 0547); the
+project checks those of @import as it checks the .gm.
 -}
 functionRoots :: Files -> Project -> Style -> IO ([Diagnostic], [FilePath])
 functionRoots files project style = do
@@ -1049,7 +1057,7 @@ functionRoots files project style = do
         pure
           ( Left
               ( case separatorName of
-                  Right name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
+                  Right name -> diagnostic "G03002" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
                   Left (items, site) -> diagnostic "G03002" Error (at site) (items <> " の function のファイルがありません: " <> T.pack p)
               )
           )
@@ -1057,7 +1065,7 @@ functionRoots files project style = do
         pure
           ( Left
               ( case separatorName of
-                  Right name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
+                  Right name -> diagnostic "G03003" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
                   Left (_, site) -> diagnostic "G03003" Error (at site) (T.pack (pathErrorMessage e <> ": " <> p))
               )
           )

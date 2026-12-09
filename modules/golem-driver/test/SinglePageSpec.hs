@@ -142,18 +142,18 @@ tests =
       testCase "root ADR 0400 I6: a labelled section does not change the parity of later breaks" $ do
         result <- sectionBook 2 "" "甲。\n@page-break recto\n乙。\n"
         expectLayout result $ \pl -> maximum (map poNumber (plPages pl)) @?= 3,
-      testCase "root ADR 0400 I4: an unused manuscript style definition cannot introduce a spine alignment" $ do
+      testCase "root ADR 0400 I4, root ADR 0547 I2, I3: an unused manuscript style definition cannot introduce a spine alignment (G03144)" $ do
         result <- layoutMini singleStyle "@style-def paragraph unused align=towards-spine\n本文。\n" []
         case result of
-          Left ds -> codesOf ds @?= ["G03006"]
+          Left ds -> codesOf ds @?= ["G03144"]
           Right _ -> assertFailure "accepted a spine alignment in an unused definition",
-      testCase "root ADR 0400 I4: local inheritance reports the defining forbidden alignment once" $ do
+      testCase "root ADR 0400 I4, root ADR 0547 I3: local inheritance reports the defining forbidden alignment once (G03144)" $ do
         let prefix = "@style-def paragraph valid align=left\n"
             source = prefix <> "@style-def paragraph parent align=towards-spine\n@style-def paragraph child based-on=parent\n@style-def paragraph grandchild based-on=child\n本文。\n"
         result <- layoutMini singleStyle source []
         case result of
           Left ds -> do
-            codesOf ds @?= ["G03006"]
+            codesOf ds @?= ["G03144"]
             map (spanStart . diagSpan) ds @?= [BS.length (TE.encodeUtf8 prefix)]
           Right _ -> assertFailure "accepted a locally inherited spine alignment",
       testCase "root ADR 0400 I7, root ADR 0495 I3: all crop mark styles and ordinary folio choices leave hidden folios absent" $

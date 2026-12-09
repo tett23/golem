@@ -7,7 +7,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Bibliography.Formats (bibliographyPieceFields, parseBibliographyPiece)
-import Golem.Bibliography.Names (nameListProblems)
+import Golem.Bibliography.Names (NameListCause (..), nameListProblems)
 import Golem.Bibliography.Style
 import Toml.Schema (Scope (..))
 
@@ -21,12 +21,17 @@ data BibliographyUse = BibliographyUse
   }
   deriving stock (Eq, Show)
 
+{- | The items a declaration lacks, G03166, and the counts of its name
+tables (root ADR 0547): a count out of its range G03006, as the reader
+reports it, an omission without max and retention over max G03144, a
+missing option G03166.
+-}
 bibliographyRequiredChecks :: Text -> BibliographyUse -> BibliographyStyle d -> [(Text, Text, [Scope], Text)]
 bibliographyRequiredChecks name use style =
-  [("G03006", name, map ScopeKey (["bibliography", "styles", name] <> path), "参考文献のスタイル " <> name <> " の " <> T.intercalate "." path <> ": " <> reason) | (path, reason) <- issues]
+  [(code, name, map ScopeKey (["bibliography", "styles", name] <> path), "参考文献のスタイル " <> name <> " の " <> T.intercalate "." path <> ": " <> reason) | (code, path, reason) <- issues]
   where
     issues = common <> conditional <> authorSortIssues <> typeIssues <> usedTypes <> nameIssues <> editorLabel <> locatorLabels
-    missing path = [(path, "必須項目がありません")]
+    missing path = [("G03166", path, "必須項目がありません")]
     require path present = if present then [] else missing path
     common =
       concat
@@ -66,11 +71,17 @@ bibliographyRequiredChecks name use style =
                        <> (if bnOrder names `elem` [Just "family-given", Just "first-family-given"] && not (role == "author" && needsAuthorKey) then require (at "part-delimiter") (isJust (bnPartDelimiter names)) else [])
                        <> (if bnInitials names == Just True then require (at "initial-format") (isJust (bnInitialFormat names)) <> require (at "initial-delimiter") (isJust (bnInitialDelimiter names)) else [])
                )
-    countIssues role names = [(["names", role, key], reason) | (key, reason) <- nameListProblems names]
+    countIssues role names = [(countCode cause, ["names", role, key], reason) | (cause, key, reason) <- nameListProblems names]
+    countCode = \case
+      CountOutOfRange -> "G03006"
+      OmissionWithoutMaximum -> "G03144"
+      MissingNameOption -> "G03166"
+      RetentionOverMaximum -> "G03144"
     editorLabel = if "editor-label" `elem` allFields then require ["names", "editor", "label"] (maybe False (isJust . bnLabel) (Map.lookup "editor" (bsNames style))) else []
     locatorLabels = if "locator" `elem` citationFields then concat [require ["locator-labels", kind] (Map.member kind (bsLocatorLabels style)) | kind <- Set.toList (Set.fromList (buLocators use))] else []
 
 -- | Validate declarations even when the selected style is golem or another name.
+-- Language tags that differ only in case are G03165 (root ADR 0547).
 bibliographyAllRequiredChecks :: Bibliography d -> [(Text, Text, [Scope], Text)]
 bibliographyAllRequiredChecks bibliography = concatMap declaration (Map.toList (bibStyles bibliography))
   where
@@ -78,7 +89,7 @@ bibliographyAllRequiredChecks bibliography = concatMap declaration (Map.toList (
     declaration (name, style) =
       let baseIssues = bibliographyRequiredChecks name use style
        in case bibliographyForLanguage "" style of
-            Left keys -> baseIssues <> [("G03006", name, map ScopeKey ["bibliography", "styles", name, "languages", key], "参考文献のスタイル " <> name <> " の languages." <> key <> ": 大文字小文字を区別しない言語タグが重複しています") | key <- keys]
+            Left keys -> baseIssues <> [("G03165", name, map ScopeKey ["bibliography", "styles", name, "languages", key], "参考文献のスタイル " <> name <> " の languages." <> key <> ": 大文字小文字を区別しない言語タグが重複しています") | key <- keys]
             Right _
               | not (null baseIssues) -> baseIssues
               | otherwise ->

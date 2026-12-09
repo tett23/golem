@@ -365,7 +365,8 @@ grid lines of its rows. The writer fills a and d from the glyphs it
 draws in the cells; the layout leaves them 0. The rules of its table
 style, the start and the width of each column from the start of the
 line, the gap between the columns, and the last grid line of each body
-row from its first line (root ADR 0526).
+row from its first line (root ADR 0526); the rules left out inside the
+regions of joined cells (root ADR 0636).
 -}
 data TableGeometry = TableGeometry
   { tgWidth :: !Sp,
@@ -375,7 +376,11 @@ data TableGeometry = TableGeometry
     tgRules :: !TableRules,
     tgColumns :: ![(Sp, Sp)],
     tgColumnGap :: !Sp,
-    tgRowEnds :: ![Int]
+    tgRowEnds :: ![Int],
+    -- | for each grid line from the first line of the table, the rules between the columns it leaves out, the rule after column k as k (root ADR 0636)
+    tgHiddenDowns :: ![[Int]],
+    -- | for each body row, the first and the last column of each region the rule after the row leaves out (root ADR 0636)
+    tgHiddenAcross :: ![[(Int, Int)]]
   }
   deriving stock (Eq, Show)
 
@@ -1223,7 +1228,7 @@ the end of a chapter goes back to its mark in the text.
 unitLabelLink :: Unit -> Maybe LinkTarget
 unitLabelLink u = listToMaybe [LinkTo (DestNoteMark (NoteId sp 0)) | Frame _ (FEndNote _ sp _ _) _ <- uFrames u]
 
--- | Why a table is not set: too many cells (G07108), or its layout (G07041, G07114, G07115).
+-- | Why a table is not set: too many cells (G07108), or its layout (G07041, G07114, G07115, G07163).
 data TableRefusal
   = TooManyCells !Int
   | LayoutRefused ![TableError]
@@ -1238,7 +1243,7 @@ data ComposedUnits = ComposedUnits
     cuFigures :: Map Int (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]),
     -- | the other units of text
     cuSingles :: Map Int Composed,
-    cuTables :: Map Int (Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])),
+    cuTables :: Map Int (Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])),
     cuCodeBlocks :: Map Int SetCode,
     cuBesideControls :: Set.Set Int
   }

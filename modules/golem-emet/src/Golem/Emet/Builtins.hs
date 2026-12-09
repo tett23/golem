@@ -186,6 +186,8 @@ inlineSource =
       "  | Cite (List CiteItem)",
       "  | ProofComment String",
       "  | LineBreak",
+      "  | JoinLeft",
+      "  | JoinUp",
       "  | Aki AkiAmount",
       "  | Kern Rat",
       "  | VariationGlyph String String",
