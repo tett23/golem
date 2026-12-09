@@ -1,6 +1,6 @@
 # ADR 0458: 名前を並べた取り込みで、`as` で別名を付けられるようにする
 
-Status: superseded [{"part":"不変条件の I9","by":["docs/adr/0461-report-the-diagnostics-that-follow-from-another-error.md"],"kind":"replace"},{"part":"別名の意味","by":["docs/adr/0461-report-the-diagnostics-that-follow-from-another-error.md"],"kind":"supplement"}]
+Status: superseded [{"part":"不変条件の I9","by":["docs/adr/0461-report-the-diagnostics-that-follow-from-another-error.md"],"kind":"replace"},{"part":"別名の意味","by":["docs/adr/0461-report-the-diagnostics-that-follow-from-another-error.md"],"kind":"supplement"},{"part":"golem fmt による同じ名前の別名の書き換えと、不変条件の I6 と境界の表の fmt の行","by":["docs/adr/0657-migrate-notation-with-named-rules.md"],"kind":"replace"}]
 
 ## 文脈
 

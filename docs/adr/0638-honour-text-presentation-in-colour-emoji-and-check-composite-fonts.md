@@ -1,6 +1,6 @@
 # ADR 0638: PDF のカラーの絵文字で U+FE0E の文字の表示を守り、ktav の合成フォントで確かめる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

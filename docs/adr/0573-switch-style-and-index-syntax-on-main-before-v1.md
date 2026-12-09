@@ -1,6 +1,6 @@
 # ADR 0573: 表のスタイルと索引の記法を実装のマージ時に切り替える
 
-Status: accepted
+Status: superseded [{"part":"golem fmt による @table-style の書き換えと I2 と境界の表の行、索引の旧記法を古いバイナリで移す手順","by":["docs/adr/0657-migrate-notation-with-named-rules.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -2600,6 +2600,29 @@ imagesDrawn content = length (filter (" Do Q" `BS.isSuffixOf`) (BC.lines content
 colourStyle :: T.Text -> BS.ByteString
 colourStyle match = "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['" <> TE.encodeUtf8 match <> "'], font = 'fonts/colour.ttf'}]\n"
 
+-- | A body font of Noto Serif JP and unicode-fonts of matches and font paths, in order (root ADR 0638).
+unicodeFontsStyle :: [(T.Text, FilePath)] -> BS.ByteString
+unicodeFontsStyle rules =
+  "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = ["
+    <> BS.intercalate ", " ["{match = ['" <> TE.encodeUtf8 m <> "'], font = '" <> BC.pack f <> "'}" | (m, f) <- rules]
+    <> "]\n"
+
+{- | A PDF for print of a source in Noto Serif JP, each match of unicode-fonts
+to its font as fonts/colour-1.ttf, fonts/colour-2.ttf and so on (root ADR 0638).
+-}
+textPresentationPdf :: [(T.Text, BS.ByteString)] -> T.Text -> IO (BuildResult, ColourPdf)
+textPresentationPdf = textPresentationPdfFor TargetPdf
+
+textPresentationPdfFor :: Target -> [(T.Text, BS.ByteString)] -> T.Text -> IO (BuildResult, ColourPdf)
+textPresentationPdfFor target rules source = do
+  noto <- notoBytes
+  let paths = ["fonts/colour-" <> show i <> ".ttf" | i <- [1 :: Int .. length rules]]
+  colourPdfFor target (horizontalStyle <> unicodeFontsStyle (zip (map fst rules) paths)) (("fonts/body.otf", noto) : zip paths (map snd rules)) source
+
+-- | Whether a content stream draws in colour: an sRGB fill, a shading or an image (root ADR 0638).
+colourDrawn :: BS.ByteString -> Bool
+colourDrawn content = not (null (fillColours content)) || " sh\n" `BS.isInfixOf` content || imagesDrawn content > 0
+
 -- | A PDF written by a build: its bytes and its inflated streams.
 data ColourPdf = ColourPdf {cpRaw :: BS.ByteString, cpStreams :: [BS.ByteString]}
   deriving stock (Eq, Show)
@@ -3040,6 +3063,98 @@ ligatureTests =
               "2b7007b0d53257ae2cdeff36e8cda24f43c284035b401903dd53083be3e878f0",
               "b2d7e05dfb1d3373ec9ea7a84153705e36ed06992d9d37592494ec90cae1e197"
             ],
+    testCase "root ADR 0638 I1, I3, I6: a monochrome emoji font draws the heart with and without VS15 by its outline, without G08139" $ do
+      mono <- BS.readFile "test/fixtures/unicode-fonts/NotoEmoji-subset.ttf"
+      let source = "\x2764海\x2764\xFE0E"
+      (r, pdf) <- textPresentationPdf [("U+2764", mono)] (source <> "\n")
+      (onlyCode "G08139" r, filter isError (brDiagnostics r)) @?= ([], [])
+      assertBool "no colour is drawn" (not (colourDrawn (pageContent pdf)))
+      assertBool "the hearts are drawn as text" (length (textGlyphs (pageContent pdf)) >= 3)
+      -- drawn as text: the source with U+FE0E once, by ActualText, as ToUnicode leaves the selector out (golem-pdf ADR 0006)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0638 I1, I2, I4, I6: a COLR v0 glyph with VS15 is drawn in colour as without it, with one G08139" $ do
+      (plain, withoutVs) <- testGlyphsPdf horizontalStyle "\xF0E00\n"
+      (selected, withVs) <- testGlyphsPdf horizontalStyle "\xF0E00\xFE0E\n"
+      onlyCode "G08139" plain @?= []
+      map diagSeverity (onlyCode "G08139" selected) @?= [Notice]
+      assertBool "the colours are drawn" (not (null (fillColours (pageContent withoutVs))))
+      fillColours (pageContent withVs) @?= fillColours (pageContent withoutVs)
+      extractedText (unicodeOf withVs) (pageContent withVs) @?= "\xF0E00\xFE0E",
+    testCase "root ADR 0638 I1: a ZWJ sequence, a flag, a heart with VS16 and a heart alone stay in colour without G08139" $ do
+      cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+      let source = "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466\x1F1EF\x1F1F5\x2764\xFE0F\x2764"
+      (r, pdf) <- textPresentationPdf [("emoji", cbdt), ("U+2764", cbdt)] (source <> "\n")
+      (onlyCode "G08139" r, onlyCode "G08129" r, filter isError (brDiagnostics r)) @?= ([], [], [])
+      imagesDrawn (pageContent pdf) @?= 4
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0638 I3, I6: the glyph format 14 gives the heart with VS15 is drawn as text, without G08139" $ do
+      textFont <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-text-subset.ttf"
+      let source = "\x2764\xFE0E海"
+      (r, pdf) <- textPresentationPdf [("U+2764", textFont)] (source <> "\n")
+      (onlyCode "G08139" r, filter isError (brDiagnostics r)) @?= ([], [])
+      assertBool "no colour is drawn" (not (colourDrawn (pageContent pdf)))
+      length (textGlyphs (pageContent pdf)) @?= 2
+      -- drawn as text: the source with U+FE0E once, by ActualText, as ToUnicode leaves the selector out (golem-pdf ADR 0006)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source
+      -- the heart alone keeps its colour
+      (alone, coloured) <- textPresentationPdf [("U+2764", textFont)] "\x2764\n"
+      onlyCode "G08139" alone @?= []
+      assertBool "the heart alone is in colour" (colourDrawn (pageContent coloured)),
+    testCase "root ADR 0638 I2, I4, I6: a COLR v1 font with the colour heart only draws the heart with VS15 in colour, with one G08139" $ do
+      colr <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-subset.ttf"
+      let source = "\x2764\xFE0E"
+      (r, pdf) <- textPresentationPdf [("U+2764", colr)] (source <> "\n")
+      map diagSeverity (onlyCode "G08139" r) @?= [Notice]
+      filter isError (brDiagnostics r) @?= []
+      assertBool "the heart is in colour" (colourDrawn (pageContent pdf))
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0638 I2, I4, I5, I6: a CBDT font with a space draws the heart with VS15 in colour, with one G08139 and no G08129" $
+      forM_ [TargetPdf, TargetPdfScreen] $ \target -> do
+        cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+        let source = "\x2764\xFE0E"
+        (r, pdf) <- textPresentationPdfFor target [("U+2764", cbdt)] (source <> "\n")
+        (map diagSeverity (onlyCode "G08139" r), onlyCode "G08129" r) @?= ([Notice], [])
+        imagesDrawn (pageContent pdf) @?= 1
+        extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0638 I4: G08139 is one for each cluster drawn in colour, the same character and font too" $ do
+      cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+      (r, pdf) <- textPresentationPdf [("U+2764", cbdt), ("U+1F600", cbdt)] "\x2764\xFE0E海\x2764\xFE0E\n\n\x1F600\xFE0E\n"
+      let notices = onlyCode "G08139" r
+      map diagSeverity notices @?= [Notice, Notice, Notice]
+      length (nub (map diagSpan notices)) @?= 3
+      imagesDrawn (pageContent pdf) @?= 3
+      case notices of
+        d : _ -> diagMessage d @?= "U+FE0E で文字の表示を選んだ字を、フォントに文字の字形が無いため、カラーで描きます: U+2764「\x2764」（fonts/colour-1.ttf）"
+        [] -> assertFailure "no G08139",
+    testCase "root ADR 0638 I3: the copyright sign with VS15 is drawn by the body font when unicode-fonts has emoji only" $ do
+      cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+      let source = "海\xA9\xFE0E海"
+      (r, pdf) <- textPresentationPdf [("emoji", cbdt)] (source <> "\n")
+      (onlyCode "G08139" r, onlyCode "G08100" r) @?= ([], [])
+      assertBool "no colour is drawn" (not (colourDrawn (pageContent pdf)))
+      assertBool "the copyright sign is drawn as text" (length (textGlyphs (pageContent pdf)) >= 3)
+      -- drawn as text: the source with U+FE0E once, by ActualText, as ToUnicode leaves the selector out (golem-pdf ADR 0006)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0638 I3, I7: an OpenType SVG glyph is drawn as text with and without VS15, without G08139" $ do
+      svg <- BS.readFile "test/fixtures/colour-fonts/samples-picosvg.ttf"
+      let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/svg.ttf'\nlatin = 'fonts/svg.ttf'\n"
+          files = [("fonts/svg.ttf", svg)]
+      (plain, withoutVs) <- colourPdf style files "simple_linear\n"
+      (selected, withVs) <- colourPdf style files "simple_linear\xFE0E\n"
+      (onlyCode "G08139" plain, onlyCode "G08139" selected) @?= ([], [])
+      map diagCode (brDiagnostics selected) @?= map diagCode (brDiagnostics plain)
+      assertBool "no colour is drawn" (not (colourDrawn (pageContent withoutVs) || colourDrawn (pageContent withVs)))
+      map dGlyph (take 1 (textGlyphs (pageContent withVs))) @?= map dGlyph (take 1 (textGlyphs (pageContent withoutVs))),
+    testCase "root ADR 0638 A3: a PDF with the hearts and faces of VS15 passes the checks of PDF/X-4" $ do
+      noto <- notoBytes
+      cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+      textFont <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-text-subset.ttf"
+      profile <- BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
+      withSystemTempDirectory "golem-vs15-x4" $ \tmp -> do
+        let style = horizontalStyle <> unicodeFontsStyle [("U+1F600", "fonts/colour-1.ttf"), ("U+2764", "fonts/colour-2.ttf")] <> "\n[color]\nintent = \"x.icc\"\n"
+        writeProject tmp miniManifest style "\x1F600\xFE0E\x2764\xFE0E\x2764\xFE0F海\n" [("fonts/body.otf", noto), ("fonts/colour-1.ttf", cbdt), ("fonts/colour-2.ttf", textFont), ("x.icc", profile)]
+        checked <- preflight (defaultPreflightOptions tmp)
+        [d | d <- prDiagnostics checked, diagCode d == DiagnosticCode "G09014"] @?= [],
     testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
       (_, serif) <- realLatinFonts
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"

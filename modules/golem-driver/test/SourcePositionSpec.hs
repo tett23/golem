@@ -127,12 +127,16 @@ sourcePositionTests :: TestTree
 sourcePositionTests =
   testGroup
     "the positions of the diagnostics of filters, Emet and the manifest (root ADR 0609)"
-    [ testCase "root ADR 0609 I1: none of the diagnostics of the list is at the top of a file" $
-        forM_ i1Cases $ \(code, chapters, files, extra) -> withBook chapters files extra $ \tmp -> do
-          all' <- buildDiagnostics tmp
-          let ds = codeOf code all'
-          assertBool (T.unpack code <> " comes out: " <> show [(diagCode d, diagSpan d, diagMessage d) | d <- all']) (not (null ds))
-          forM_ ds $ \d -> assertBool (T.unpack code <> " at the top: " <> show d) (not (isTop (diagSpan d))),
+    [ -- one test for each project, so that each build has the time limit of one test (ADR 0091)
+      testGroup
+        "root ADR 0609 I1: none of the diagnostics of the list is at the top of a file"
+        [ testCase (T.unpack code) $ withBook chapters files extra $ \tmp -> do
+            all' <- buildDiagnostics tmp
+            let ds = codeOf code all'
+            assertBool (T.unpack code <> " comes out: " <> show [(diagCode d, diagSpan d, diagMessage d) | d <- all']) (not (null ds))
+            forM_ ds $ \d -> assertBool (T.unpack code <> " at the top: " <> show d) (not (isTop (diagSpan d)))
+        | (code, chapters, files, extra) <- i1Cases
+        ],
       testCase "root ADR 0609 I7, I8, I12: a paragraph a filter adds after the source takes the range of the last text before it" $
         withFilter "本文。\n" ("import Golem.Inline\nimport Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
           ds <- codeOf "G02018" <$> buildDiagnostics tmp
