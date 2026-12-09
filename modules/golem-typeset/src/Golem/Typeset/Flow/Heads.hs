@@ -24,6 +24,7 @@ module Golem.Typeset.Flow.Heads
     runningHeadNotices,
     masterLook,
     drawsFolio,
+    masterRuns,
     hiddenFolios,
     TocGeometry (..),
     tocPage,
@@ -389,7 +390,7 @@ runningHeadNotices inp geom fonts layout =
       | (n, ls) <- Map.toList (runningHeads inp geom layout),
         let look = masterLook (piStyle inp) (pgFontSize geom) (Map.lookup n masters >>= mgHeadStyle),
         t <- ls,
-        lookWidth fonts look t > rectW (typeAreaFor geom n)
+        snd (masterRuns inp geom fonts look t) > rectW (typeAreaFor geom n)
       ]
 
 {- | The look of a running head or a folio (docs/adr/0364): the character
@@ -403,6 +404,80 @@ masterLook style grid name =
   let base = plainLook (bodyRole style) grid
    in maybe base (\n -> restyle style base (CharStyle (mkSpan (FileId 0) 0 0) n [])) name
 
+
+{- | A running head or a folio set with the aki set of the paragraph style
+body (root ADR 0651): its text cut into runs where the set puts space
+between two characters or a punctuation mark is narrowed, each run with
+where it is drawn from the start of the text, and the width of the whole.
+
+The space between two runs is what 'composeInlines' puts between the same
+characters in a line of body, at its optimum, in the size of the look;
+nothing stretches or shrinks. A run is drawn in the glyphs of its
+characters as before the ADR. A punctuation mark is a run of its own,
+drawn where a line of body draws it, and the first and the last run keep
+the blank of their glyphs at the ends of the text. A text with no such
+place is one run, drawn and measured as before the ADR; so is a text
+whose boxes cannot be found in it in order.
+-}
+masterRuns :: PdfInput -> PageGeometry -> LoadedFonts -> Look -> Text -> ([(Sp, Text)], Sp)
+masterRuns inp geom fonts look txt = case aligned 0 boxes of
+  Just placed@(_ : _) ->
+    let laid = layOut 0 (segments placed)
+        left = minimum [o | (o, _, _) <- laid]
+        right = maximum [o + w | (o, w, _) <- laid]
+     in ([(o - left, t) | (o, _, t) <- laid], right - left)
+  _ -> ([(0, txt)], lookWidth fonts look txt)
+  where
+    style = piStyle inp
+    env =
+      (composeEnv (bookLanguage inp) style geom {pgVertical = False} fonts (Assumed Map.empty Map.empty Map.empty Map.empty) look)
+        { ceAkiSet = akiSetOf style (Just "body"),
+          ceVertical = False
+        }
+    items = fst (composeInlines env [Text (mkSpan (FileId 0) 0 0) txt])
+    {- each box with the space before it from the box before, and whether
+    the aki set puts any of it, from the first box -}
+    boxes = gaps 0 False (dropWhile (not . isBox) items)
+    gaps gap aki = \case
+      Box w c : rest -> (gap, aki, w, c) : gaps 0 False rest
+      Glue {itemWidth = w, itemKind = k} : rest -> gaps (gap + w) (aki || (k `elem` akiKinds && w /= 0)) rest
+      _ : rest -> gaps gap aki rest
+      [] -> []
+    akiKinds = [MiddleDotGlue, BracketsGlue, CommaGlue, FullStopGlue, JapaneseWesternGlue, BetweenCharactersGlue]
+    isBox = \case
+      Box {} -> True
+      _ -> False
+    -- each box with where its characters are in the text, looked for from the offset given
+    aligned at = \case
+      [] -> Just []
+      (gap, aki, w, c) : rest -> case T.breakOn (bcText c) (T.drop at txt) of
+        (skipped, found)
+          | not (T.null found),
+            not (T.null (bcText c)) ->
+              let start = at + T.length skipped
+                  end = start + T.length (bcText c)
+               in ((gap, aki, w, c, (start, end)) :) <$> aligned end rest
+        _ -> Nothing
+    punct (_, _, _, c, _) = boxKind c == KindPunctuation
+    spaced (_, aki, _, _, _) = aki
+    -- the runs: a new one after a space of the set, at a punctuation mark and after one
+    segments = \case
+      [] -> []
+      p : ps ->
+        let (same, more) = span (\q -> not (spaced q) && not (punct q) && not (punct p)) ps
+         in (p : same) : segments more
+    layOut _ [] = []
+    layOut x (seg : rest) = case seg of
+      [] -> layOut x rest
+      first@(gap, _, w, c, (start, _)) : _ ->
+        let end = maybe start (\(_, _, _, _, (_, e)) -> e) (listToMaybe (reverse seg))
+            t = T.take (end - start) (T.drop start txt)
+            at = x + gap
+            pre = case T.unpack (bcText c) of
+              [ch] | punct first -> punctuationPre fonts False look ch
+              _ -> 0
+            advance = if punct first then w else lookWidth fonts look t
+         in (at - pre, lookWidth fonts look t, t) : layOut (at + advance) rest
 
 {- | Whether a page gets its folio (golem-driver ADR 0021): not a blank
 page, and its master page has a folio. 'masterMarks' and 'hiddenFolios'
