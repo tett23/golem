@@ -307,6 +307,15 @@ tests =
       testCase "figure caption becomes the command body" $ case ast "@figure a.png alt=\"x\"\n  キャプション。\n" of
         [BlockCommand n args [Located _ (Paragraph _)]] -> (locValue n, length args) @?= ("figure", 2)
         other -> assertFailure (show other),
+      testCase "@caption takes the rest of the line: words, escapes and = are positional text" $ do
+        let words' src = case ast src of
+              [BlockCommand n args []] | locValue n == "caption" -> Just [v | Located _ (Positional v) <- args]
+              _ -> Nothing
+        mapM_ (\src -> codes src @?= []) ["@caption 式 a = b の表\n", "@caption 式 a \\= b の表\n", "@caption C:\\\\dir\n", "@caption x=1 の表\n", "@caption \"a b\"\n"]
+        words' "@caption x=1 の表\n" @?= Just [Word "x=1", Word "の表"]
+        words' "@caption C:\\\\dir\n" @?= Just [Word "C:", Word "\\", Word "dir"]
+        words' "@caption \"a b\"\n" @?= Just [StringLit "a b"]
+        codes "@caption a [b\n" @?= codes "a [b\n",
       testCase "root ADR 0398 I1: separator line is an independent block" $ do
         shape "前\n---\n後\n" @?= shape "前\n---   \n後\n"
         case ast "前\n---\n後\n" of

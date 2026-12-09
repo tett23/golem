@@ -1911,6 +1911,18 @@ codeTests =
       testCase "@caption: inlines, code style included" $ do
         c <- oneCode "@caption 設定の [code: x] の読み込み\n```\na\n```\n"
         fmap stripSpans (codeCaption c) @?= Just ["設定の ", "<code>", "x", " の読み込み"],
+      testCase "@caption: the text is the rest of the line, = and escapes included; the quoted form stays" $ do
+        let caption src = fmap stripSpans . codeCaption <$> oneCode ("@caption " <> src <> "\n```\na\n```\n")
+        caption "式 a = b の表" >>= (@?= Just ["式 a = b の表"])
+        caption "式 a \\= b の表" >>= (@?= Just ["式 a = b の表"])
+        caption "C:\\\\dir" >>= (@?= Just ["C:\\dir"])
+        caption "パス C:\\\\dir の表" >>= (@?= Just ["パス C:\\dir の表"])
+        caption "x=1 の表" >>= (@?= Just ["x=1 の表"])
+        caption "a: b | c ]" >>= (@?= Just ["a: b | c ]"])
+        caption "\"式 a = b の表\"" >>= (@?= Just ["式 a = b の表"])
+        caption "x[code: y]z" >>= (@?= Just ["x", "<code>", "y", "z"])
+        caption "式 %% 注 %% の表" >>= (@?= Just ["式 の表"])
+        errs "@caption a \\[ b\n```\na\n```\n" @?= [],
       testCase "@caption on a paragraph is G02013; with no text G02170 (root ADR 0547)" $ do
         errs "@caption 説明\n段落。\n" @?= ["G02013"]
         msgs "@caption\n```\na\n```\n" @?= [("G02170", "@caption には本文を書きます")],

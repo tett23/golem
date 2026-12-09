@@ -2526,10 +2526,10 @@ mapBlockInlines f = map blk
 
 {- | The arguments of @caption as inlines (golem-driver ADR 0023): words
 and strings are text, commands and expressions are themselves, a space
-between two arguments.
+where the line has space between two arguments.
 -}
 captionInlines :: [A.Located A.Argument] -> [A.Located A.Inline]
-captionInlines args = concat (zipWith (\i a -> [space a | i > (0 :: Int)] <> one a) [0 ..] args)
+captionInlines args = concat (zipWith (\prev a -> [space a | Just p <- [prev], spanEnd (A.locSpan p) < spanStart (A.locSpan a)] <> one a) (Nothing : map Just args) args)
   where
     space (A.Located asp _) = A.Located (mkSpan (spanFile asp) (spanStart asp) (spanStart asp)) (A.Text " ")
     one (A.Located asp a) = case a of
