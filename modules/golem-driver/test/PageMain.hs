@@ -25,6 +25,7 @@ import Golem.TestSupport.Watchdog (watchTests)
 import HeadingBoxesSpec (headingBoxesTests)
 import HeadingLevelsSpec (headingLevelsTests)
 import KeepBookPartsSpec qualified
+import TableRowsSpec qualified
 import KeepOptionsSpec (keepOptionsTests)
 import LineAdjustmentSpec (lineAdjustmentTests)
 import MasterPagesSpec (masterPagesTests)
@@ -75,6 +76,7 @@ tests =
   testGroup
     "golem-driver (ADR 0001)"
     [ KeepBookPartsSpec.tests,
+      TableRowsSpec.tests,
       NestedFiguresSpec.tests,
       SinglePageSpec.tests,
       pageLabelsTests,

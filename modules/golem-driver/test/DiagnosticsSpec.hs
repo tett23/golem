@@ -178,6 +178,13 @@ everyNoticeProjects =
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
       ]
         <> fakeFontFiles,
+    -- root ADR 0646: a table of 8 body rows in columns of 5 lines, no break of which keeps 9 rows before it (G07171).
+    \extra ->
+      [ ("manifest.toml", noticeManifest extra),
+        ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[tables]\nkeep-first-rows = 9\n")),
+        ("a.gm", "@column-widths 4zw\n| h |\n| --- |\n" <> BS.concat (replicate 8 "| r |\n"))
+      ]
+        <> fakeFontFiles,
     -- G07151 on the original pixels and G07153 on the C and M screens.
     \extra ->
       [ ("manifest.toml", noticeManifest extra),

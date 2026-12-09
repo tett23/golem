@@ -434,7 +434,9 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: explicit-hyphen-penalty] | [code: 50] | 欧文の語に書かれたハイフンやダッシュの後ろで行を分けるときの、避けたさの度合いです。-9999 から 10000 までで、10000 にするとそこでは分けません。 |
 | [code: number-unit-penalty] | [code: 10000] | 数字とその後の仮名か漢字（[code: 100円]、[code: 3人]）のあいだで行を分けるときの、避けたさの度合いです。-9999 から 10000 までで、既定の 10000 ではそこで分けません。漢数字の後ろと、空白を挟む組には当てません。 |
 | [code: keep-parts] | [code: "column"] | 表、リスト項目、定義用語と最初の説明行、図版とキャプションを保つ単位です。[code: "column"] は段、[code: "page"] は物理ページ、[code: "spread"] は物理ページ2と3、4と5の見開きです。同じ単位の段の間では分けられます。空の単位にも収まらず分けると G07133 の notice を一度出します。図版とキャプションは従来どおり分けず、一段に置きます。 |
-| [code: hyphenation-exceptions] | なし | 本の欧文の語の分け方（分綴の例外）です。[code: \[composition.hyphenation-exceptions\]] の表に、[code: en = \["ta-ble", "pro-ject"\]] のように言語のタグごとに語の配列を書きます。語の分けてよい位置に [code: -] を書き、[code: -] のない語は分けません。PDF でだけ有効です。語と言語のタグの誤りは、原稿の [code: @hyphenation-exceptions] と同じエラー（G03126 から G03130）になります。 |
+| [code: hyphenation-exceptions] | なし | 本の欧文の語の分け方（分綴の例外）です。[code: \[composition.hyphenation-exceptions\]] の表に、[code: en = \["ta-ble", "pro-ject"\]] のように言語のタグごとに語の配列を書きます。語の分けてよい位置に [code: -] を書き、[code: -] のない語は分けません。 |
+
+[code: hyphenation-exceptions] の語と言語のタグの誤りは、原稿の [code: @hyphenation-exceptions] と同じエラー（G03126 から G03130）になります。
 
 @nonumber
 ## [code: \[composition.ruby\]]
@@ -611,9 +613,16 @@ CalRGB は三つの成分が等しいとき、Lab は a* と b* がともに 0 �
 | [code: number] | 表番号の書式です。[code: {n}] などの差し込みを必ず含めます。既定は [code: "表{chapter}-{n}"] で、「表2-1」のように組みます。 |
 | [code: caption-position] | 表のキャプションを置く側です。[code: "above"]（横組みでは上、縦組みでは右）か [code: "below"]（横組みでは下、縦組みでは左）を書きます。既定は [code: "above"] です。 |
 | [code: table-style] | [code: @style] を書かない表の表のスタイルの名前です。既定は [code: "default"] です。 |
+| [code: keep-first-rows] | PDF で表を分けるとき、分け目の前に置く本体の行の最小の数です。1 以上の整数を書きます。既定は [code: 2] です。 |
+| [code: keep-last-rows] | PDF で表を分けるとき、分け目の後に置く本体の行の最小の数です。1 以上の整数を書きます。既定は [code: 2] です。 |
 
 キャプションの位置は本ごとに一つで、表ごとには変えられません。
 PDF では、上のキャプションは見出しの行と本体の最初の行と、下のキャプションは本体の最後の行と、同じページに置きます。
+
+PDF で表を分けるとき、見出しの行は数えず、分け目の前に [code: keep-first-rows] 行以上、後に [code: keep-last-rows] 行以上の本体の行を置きます。
+そのため、既定では、本体の行が 4 行より少ない表は、空の段にも収まらない場合のほかは分けません。
+そう分けられる位置が表の始まりの段に無ければ、表を次の段の先頭に送ります。
+送った先でも分けられなければ、通常の位置で分け、G07171 のお知らせを出します。
 
 @nonumber
 ## [code: \[table-styles.名前\]]
