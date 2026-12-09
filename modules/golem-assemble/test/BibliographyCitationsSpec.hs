@@ -31,7 +31,7 @@ sp = mkSpan (FileId 0) 2 3
 resolved :: CslRecord -> Int -> BibliographyCitationUse -> BibliographyCitationRecord Int
 resolved record number = BibliographyCitationRecord record style number ""
 
-textOf :: Either Text [CitePiece] -> Either Text Text
+textOf :: Either (Text, Text) [CitePiece] -> Either (Text, Text) Text
 textOf = fmap citationText
 
 tests :: TestTree

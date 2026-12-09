@@ -41,7 +41,7 @@ tests =
         <> [ testCase "root ADR 0470: bundled IEEE lists six names and abbreviates seven to the first" $ do
                declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) "ieee") >>= require "bundled IEEE declaration"
                options <- require "IEEE author options" (Map.lookup "author" (Decl.bsNames declaration))
-               (format, extras) <- either (failure . T.unpack) pure (Names.resolveBibliographyNames options)
+               (format, extras) <- either (failure . show) pure (Names.resolveBibliographyNames options)
                let people n = [Names.PersonalName (Just ("N" <> T.pack (show i))) (Just "A") | i <- [1 :: Int .. n]]
                Names.formatBibliographyNamesWith extras format (people 6) @?= "A. N1, A. N2, A. N3, A. N4, A. N5, and A. N6"
                Names.formatBibliographyNamesWith extras format (people 7) @?= "A. N1 et al.",
@@ -52,7 +52,7 @@ tests =
                  records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 source)))
                  case records of
                    [record] -> do
-                     parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
+                     parts <- either (failure . show) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
                      Csl.entryText parts @?= literal
                    _ -> failure "one literal-date record required",
              testCase "root ADR 0470 I8, root ADR 0495 I3: an explicit numeric month overrides the declared month label" $
@@ -75,13 +75,13 @@ apaTests =
       forM_ apaExamples $ \(json, expected, styles) -> do
         records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 json)))
         record <- case records of [one] -> pure one; _ -> failure "one APA record required"
-        parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
+        parts <- either (failure . show) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
         Csl.entryText parts @?= expected
         [(name, Csl.entryText body) | Csl.EntryStyled name body <- parts] @?= styles,
     testCase "root ADR 0470 I2, I6: APA lists twenty names and retains nineteen plus the last of twenty-one" $ do
       declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) "apa") >>= require "bundled APA declaration"
       options <- require "APA author options" (Map.lookup "author" (Decl.bsNames declaration))
-      (format, extras) <- either (failure . T.unpack) pure (Names.resolveBibliographyNames options)
+      (format, extras) <- either (failure . show) pure (Names.resolveBibliographyNames options)
       let people n = [Names.PersonalName (Just ("N" <> T.pack (show i))) (Just "A") | i <- [1 :: Int .. n]]
           written :: Int -> Text
           written i = "N" <> T.pack (show i) <> ", A."
@@ -121,7 +121,7 @@ chicagoTests =
       declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) name) >>= require "bundled Chicago declaration"
       records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 json)))
       record <- case records of [one] -> pure one; _ -> failure "one Chicago record required"
-      parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
+      parts <- either (failure . show) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
       pure (T.map (\c -> if c == '\8220' || c == '\8221' then '"' else c) (Csl.entryText parts))
 
 apaExamples :: [(Text, Text, [(Text, Text)])]
@@ -148,7 +148,7 @@ bundledExample name = testCase ("root ADR 0470 I2, I6, root ADR 0495 I3: bundled
     records <- BL.readFile (fixture ".json") >>= either (failure . show) pure . Json.decodeCslRecords
     case records of
       [record] -> do
-        parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
+        parts <- either (failure . show) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
         expected <- T.stripEnd <$> TIO.readFile (fixture ".txt")
         Csl.entryText parts @?= expected
       _ -> failure "exactly one primary example required"
@@ -212,7 +212,7 @@ verifyExample name changeDeclaration changeExpected = do
   let parts = bibliographyEntryParts (Decl.btCharStyles entry) fragments
   expected <- TIO.readFile (path ".txt") >>= require "expected example ends with newline" . T.stripSuffix "\n"
   Csl.entryText parts @?= changeExpected expected
-  selectedParts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
+  selectedParts <- either (failure . show) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
   selectedParts @?= parts
   [(styleName, Csl.entryText body) | Csl.EntryStyled styleName body <- parts]
     @?= case name of
