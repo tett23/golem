@@ -74,6 +74,7 @@ import TableStylesSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
 import TitleFormatSpec qualified
+import QuotesSpec qualified
 import TomlMessageSpec qualified
 import UnderlineSpec qualified
 import VarsSpec qualified
@@ -1124,6 +1125,7 @@ tests =
             fmap (\d -> (psLinePitch d, psAlign d, psSize d, psIndent d, psSpaceBefore d)) (headingParaStyle st 1) @?= Just (Just (PitchDim (Abs (20 * 65536))), Just ParaCenter, Nothing, Nothing, Nothing)
             (Map.lookup 1 (stHeadings st) >>= hsSize) @?= Just (Abs (16 * 65536)),
       TitleFormatSpec.tests,
+      QuotesSpec.tests,
       FitCharactersSpec.tests,
       Bibliography0475RoundtripSpec.tests,
       BibliographyRequirementsSpec.tests,

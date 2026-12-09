@@ -100,7 +100,16 @@ import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
 (docs/adr ADR 0187), 'charClass' outside one.
 -}
 lookClass :: Look -> Char -> CharClass
-lookClass = charClassIn . lkLang
+lookClass lk c = case lkQuoteClass lk of
+  -- a quotation mark [q] placed (root ADR 0631)
+  Just cls | not (isDualCharacter c) -> cls
+  _ -> charClassIn (lkLang lk) c
+
+-- | The class of a side of a quotation mark [q] placed (root ADR 0631).
+quoteClass :: QuoteSide -> CharClass
+quoteClass = \case
+  QuoteOpening -> Opening
+  QuoteClosing -> Closing
 
 lineStartProhibited :: Bool -> CharClass -> Bool
 lineStartProhibited strict = \case
@@ -1250,6 +1259,8 @@ piecesOf env inl = case inl of
   Link _ _ xs -> restyled xs
   -- the language likewise; the inner span wins (docs/adr ADR 0187)
   Lang _ l xs -> piecesAll env {ceLook = lk {lkLang = Just l}} xs
+  -- a quotation mark [q] placed, set as a bracket of its side (root ADR 0631)
+  QuoteMark sp side t -> at sp (textPiecesFor env lk {lkQuoteClass = Just (quoteClass side)} t)
   -- [ref-number] to a note numbered per page: its number alone in a box that reserves the widest (root ADR 0422)
   Resolved sp RefNumber l _
     | Just (ch, n) <- ceNoteRefOf env l ->
@@ -1886,6 +1897,7 @@ them; notes, index marks and the rest give no characters.
 baseChars :: ComposeEnv -> Look -> InlineNoRuby -> [(Text, Look)]
 baseChars env lk inl = case inl of
   Text _ t -> each t
+  QuoteMark _ side t -> [(u, l {lkQuoteClass = Just (quoteClass side)}) | (u, l) <- each t]
   Color _ _ xs -> inner xs
   CharStyle _ _ xs -> inner xs
   OpenTypeFeatures _ _ _ xs -> inner xs
@@ -1920,6 +1932,7 @@ baseChars env lk inl = case inl of
 withRuby :: InlineNoRuby -> Inline
 withRuby = \case
   Text s t -> Text s t
+  QuoteMark s q t -> QuoteMark s q t
   Kenten s sh xs -> Kenten s sh (map withRuby xs)
   Color s c xs -> Color s c (map withRuby xs)
   CharStyle s c xs -> CharStyle s c (map withRuby xs)

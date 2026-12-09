@@ -202,6 +202,8 @@ import Golem.Project.Position qualified as P
 import Golem.Project.Style.PathAnchors (AnchorIssue (..), applyAnchors, readAnchors)
 import Golem.Project.Style.Read
 import Golem.Syntax
+import Golem.Syntax.LanguageTag (isLanguageTag)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
 import Numeric (readFloat, readSigned)
 import Numeric.Natural (Natural)
@@ -2235,7 +2237,9 @@ data Style = Style
     -- | [code] and [code.colors] (golem-driver ADR 0023)
     stCode :: !CodeStyle,
     -- | [hidden-folio] (golem-driver ADR 0021)
-    stHiddenFolio :: !HiddenFolio
+    stHiddenFolio :: !HiddenFolio,
+    -- | [quotes]: the quotation marks of [q] by primary language, in lower case, outermost first (root ADR 0631)
+    stQuotes :: !(Map Text [Text])
   }
   deriving stock (Eq, Show)
 
@@ -2300,7 +2304,8 @@ defaultStyle =
       stIndex = Nothing,
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
-      stHiddenFolio = defaultHiddenFolio
+      stHiddenFolio = defaultHiddenFolio,
+      stQuotes = Map.empty
     }
 
 -- | JIS B series, A series, 四六判, 菊判, 新書判 and mass-market, in millimetres.
@@ -3625,6 +3630,8 @@ instance FromValue Style where
             Table' _ (MkTable t) -> Map.member "enabled" t
             _ -> False
       pure (if not enabledWritten then h {hfEnabled = hfEnabled hiddenDefault} else h)
+    -- the quotation marks of [q] by language (root ADR 0631)
+    quotes <- fromMaybe Map.empty <$> optKeyOf "quotes" quotesTable
     let d = defaultStyle
     pure
       Style
@@ -3683,13 +3690,39 @@ instance FromValue Style where
           stIndex = index,
           stBibliography = bibliography,
           stCode = code,
-          stHiddenFolio = hidden
+          stHiddenFolio = hidden,
+          stQuotes = quotes
         }
     where
       -- the levels 1 to 6 (docs/adr/0188)
       headingLevel v (k, h) = case T.unpack k of
         [c] | c >= '1', c <= '6' -> pure (fromEnum c - fromEnum '0', h)
         _ -> inKey k (failAt (keyPosition v k) ("見出しの段は 1 から 6 のどれかです: " <> T.unpack k))
+
+{- | [quotes] (root ADR 0631): a table whose keys are primary language
+tags and whose values are non-empty arrays of strings of two graphemes,
+the opening and the closing mark; anything else is G03164 at the value.
+The keys are kept in lower case.
+-}
+quotesTable :: Value' l -> Matcher l (Map Text [Text])
+quotesTable v = case v of
+  Table' _ (MkTable t) -> Map.fromList <$> traverse entry (Map.toList t)
+  _ -> bad (valueAnn v) "[quotes] は言語のタグをキーにした表で書きます"
+  where
+    bad l why = failAtCode l "G03164" (T.unpack why)
+    entry (k, (kl, x)) = inKey k $ do
+      unless (isLanguageTag k && not (T.any (== '-') k)) $
+        bad kl ("[quotes] のキーは ja や fr のような主言語のタグで書きます: " <> k)
+      marks <- case x of
+        List' l [] -> bad l ("[quotes] の " <> k <> " に空の配列は書けません")
+        List' _ ys -> traverse (mark k) ys
+        _ -> bad (valueAnn x) ("[quotes] の " <> k <> " は引用符の文字列の配列で書きます")
+      pure (T.toLower k, marks)
+    mark k = \case
+      Text' l s
+        | length (graphemeClusters s) == 2 -> pure s
+        | otherwise -> bad l ("[quotes] の " <> k <> " の引用符は開きと閉じの二つの字で書きます: " <> s)
+      y -> bad (valueAnn y) ("[quotes] の " <> k <> " は引用符の文字列の配列で書きます")
 
 negativeDim :: Dim -> Bool
 negativeDim = \case

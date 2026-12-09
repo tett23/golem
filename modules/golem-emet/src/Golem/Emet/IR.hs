@@ -217,6 +217,7 @@ withRuby = \case
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
   Resolved s k l xs -> Resolved s k l (map withRuby xs)
+  QuoteMark s q t -> QuoteMark s q t
 
 encodeNote :: Text -> Maybe PendingNote -> SrcSpan -> Int -> Maybe Text -> [Block] -> Enc Result
 encodeNote name pending sp number label body = do
@@ -301,6 +302,8 @@ encodeInline = \case
   {- the functions run in S0, before the assembly resolves the references
   (docs/adr/0215): a resolved one would be the reference as written -}
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
+  -- a quotation mark [q] placed (root ADR 0631)
+  QuoteMark sp q t -> at sp "QuoteMark" [quoteSideR q, str t]
   where
     at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
     carryFallback :: Maybe Text -> Enc ()
@@ -456,6 +459,18 @@ encodeBlock (Block sp lbl blang body) = do
       AdjustLines n -> con "AdjustLines" [int n]
 
 -- | The class of a unit in .emet (root ADR 0602).
+-- | The side of a quotation mark [q] placed in .emet (root ADR 0631).
+quoteSideR :: QuoteSide -> Result
+quoteSideR = \case
+  QuoteOpening -> con "QuoteOpening" []
+  QuoteClosing -> con "QuoteClosing" []
+
+quoteSideD :: Result -> Dec QuoteSide
+quoteSideD = \case
+  RCon "QuoteOpening" [] -> pure QuoteOpening
+  RCon "QuoteClosing" [] -> pure QuoteClosing
+  r -> bad ("引用符の側ではない値です: " <> shown r)
+
 unitClassR :: UnitClass -> Result
 unitClassR = \case
   UnitIdeograph -> con "UnitIdeograph" []
@@ -653,6 +668,7 @@ inlineD cx = \case
     "Link" -> one2 $ \s u xs -> Link s <$> strD u <*> inlinesD cx xs
     "Lang" -> one2 $ \s l xs -> Lang s <$> strD l <*> inlinesD cx xs
     "Fill" -> one 0 $ \s _ -> pure (Fill s)
+    "QuoteMark" -> one2 $ \s q t -> QuoteMark s <$> quoteSideD q <*> strD t
     "HideInline" -> one1 $ \s w -> HideInline s <$> akiD w
     "Distribute" -> one2 $ \s w xs -> Distribute s <$> akiD w <*> inlinesD cx xs
     _ -> bad ("インラインではない値です: " <> c)

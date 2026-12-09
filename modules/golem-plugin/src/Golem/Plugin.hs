@@ -786,6 +786,7 @@ documentItems doc = concat [concatMap inlineItems (blockInlines b) | b <- blocks
 inlineSpans :: InlineF r -> [SrcSpan]
 inlineSpans = \case
   Text s _ -> [s]
+  QuoteMark s _ _ -> [s]
   Ruby s _ a -> s : concatMap inlineSpans (raBase a)
   Kenten s _ xs -> s : concatMap inlineSpans xs
   Color s _ xs -> s : concatMap inlineSpans xs

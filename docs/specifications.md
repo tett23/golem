@@ -3493,6 +3493,22 @@ G07050 は `pageGeometry` で検査し、位置は `style.toml` の先頭とす�
 `golem check` は、`--marks` に `japanese` か `western` を渡したときだけ G07050 を検査する。
 HTML、EPUB、プレーンテキストはページを持たないので、`[hidden-folio]` を読み飛ばす。
 
+### 引用符の既定（`[quotes]`）
+
+`[quotes]` は、インラインのコマンド `[q]` が引数なしで置く引用符を、言語ごとに決める（[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)、「原稿の中の言語」の「引用符（`[q]`）」の節）。
+キーは `ja` や `fr` のような主の副タグ（「区間の言語の決め方」の節）であり、値は引用符の文字列の配列である。
+配列の各要素は開きと閉じの二つの書記素からなる文字列で、外側の深さ（0）から順に並べる。
+
+```toml
+[quotes]
+ja = ["「」", "『』"]
+fr = ["«»", "“”"]
+```
+
+`[quotes]` に書いた言語はその配列を使い、書いていない言語は組み込みの表（`ja` は `「」`、`『』`、ほかの言語は `“”`、`‘’`）を使う。
+キーは英小文字にして持ち、表を引く主言語も英小文字にする。
+`[quotes]` が表でない、キーが副タグを含むか言語のタグとして読めない、値が配列でないか空の配列である、配列に文字列でない値か書記素がちょうど二つでない文字列がある、のどれかは G03164 とし、`style.toml` を読まない。
+
 ### 未知のキーとスキーマ
 
 `style.toml` の未知のキーはエラーとする。
@@ -9772,6 +9788,27 @@ PDF では、両用の文字の役割を区間の言語で決め、次のよう�
 区間の境目は語の箱の境目になる。
 原稿の引用符の文字は置き換えない。
 
+### 引用符（`[q]`）
+
+インラインのコマンド `[q: 散文]` は、散文の前に開きの引用符を、後ろに閉じの引用符を置く（[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)、記法は [docs/markup.md](markup.md) の「引用符」）。
+引用符は原稿に書いた字と同じく、PDF、HTML、EPUB、プレーンテキストのどれにも出る。
+HTML と EPUB では `q` 要素を使わず、字として出す。
+
+書き方と診断は次のとおりである。
+
+- 引数を書かない `[q]` は、位置の言語と入れ子の深さで引用符を選ぶ。位置の言語は「区間の言語の決め方」の言語であり、区間の外なら本の言語である。深さは外側にある `[q]` の数（いちばん外が 0）で、引用符を指定した `[q]` と誤りのある `[q]` も数える。
+- 既定は、主言語の `style.toml` の `[quotes]` の配列、無ければ組み込みの表（`ja` は `「」`、`『』`、ほかの言語は `“”`、`‘’`）である。深さが配列の長さ以上なら、配列を初めから繰り返す。
+- `[q "❝❞": 散文]` の位置引数は、開きと閉じの二つの書記素からなる語か文字列である。二つでなければ G02182、式やコマンドで書けば G02116、位置引数が二つ以上かキーワード引数を書けば G02181、散文スロットがちょうど一つでなければ G02038 とする。どれも引用符を置かずに散文だけを残す。
+- `q` は組み込みのインラインのコマンドの名前であり、プラグインと `.gm` の関数はこの名前のコマンドを持てない。
+
+評価は、置く引用符を字の種類で二つに分ける。
+始め括弧類か終わり括弧類の字（`「」『』〝〟` など）と両用の文字（`“”‘’«»‹›`）は、原稿に直に書いた字と同じテキストとして置き、隣のテキストとつなぐ。
+そのため、区間の言語による両用の文字の役割、欧文の語に入った両用の字のフォント、括弧の空きと禁則は、直に書いた場合と同じになる。
+それ以外の字（`❝❞`、`🙶🙷`、`༺༻` など）は、意味論 IR のインラインの節 `QuoteMark`（開きか閉じかと、一つの書記素）として置く。
+PDF の組版は、`QuoteMark` の字の文字クラスを、開きなら始め括弧類、閉じなら終わり括弧類とし、空き、禁則、段落の頭の始め括弧の字下げ（`opening-indent`）を決める。
+HTML、EPUB、プレーンテキスト、Markdown は、`QuoteMark` の字をそのまま出す。
+フォントは、ほかの字と同じく字の役割とフォントの対応で選び、字形の無い字は今の字形の無い字の扱いに従う。
+
 ### 分綴
 
 語の箱を分綴するパターンは、語の言語からパターンを引く関数（`Golem.Layout.Hyphenation.Languages.patternsFor`）で決める（[ADR 0276](adr/0276-hyphenate-words-by-the-patterns-of-their-language.md)）。
@@ -12557,7 +12594,7 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
-| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
+| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`kern`、`link`、`lang`、`q`、`shy`、`fill`、`distribute`、`ivs`、`cid`、`ot-features`、`font-axes`、`font-fallback`、`outline`、`hide` の三十六） | なし |
 | ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。

@@ -255,6 +255,8 @@ inlines c = T.concat . map one . rubyRuns (cRubyAdjacent c) snd . inlineContexts
 inline :: Ctx -> InlineF r -> Text
 inline c = \case
   Text _ t -> t
+  -- a quotation mark [q] placed, as its text (root ADR 0631)
+  QuoteMark _ _ t -> t
   Ruby _ _ a -> ruby [(c, a)]
   Kenten _ _ xs -> inlines c xs
   Color _ _ xs -> inlines c xs

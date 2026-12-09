@@ -296,7 +296,11 @@ data St = St
     stStaticArityErrors :: !(Map SrcSpan [Diagnostic]),
     -- | The budget of the bundled call currently evaluating an Emet body.
     stBuiltinFuel :: !(Maybe Int64),
-    stDrawings :: !(Map Text ResolvedDrawing)
+    stDrawings :: !(Map Text ResolvedDrawing),
+    -- | the language of the innermost [lang] or @lang around the inline being evaluated; Nothing is the book's (root ADR 0631)
+    stSpanLanguage :: !(Maybe Text),
+    -- | the number of [q] around the inline being evaluated (root ADR 0631)
+    stQuoteDepth :: !Int
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).

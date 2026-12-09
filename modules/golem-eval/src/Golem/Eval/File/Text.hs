@@ -83,6 +83,7 @@ unwritableText = concatMap blockDiags . docBlocks
     inline :: InlineF r -> [Diagnostic]
     inline = \case
       Text sp t -> at sp t
+      QuoteMark sp _ t -> at sp t
       Ruby sp _ a -> inlines (raBase a) <> at sp (raReading a) <> maybe [] (at sp) (raOtherReading a)
       Kenten _ _ xs -> inlines xs
       Color _ _ xs -> inlines xs
@@ -147,6 +148,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
     parts :: InlineF r -> [KernPart]
     parts = \case
       Text _ t -> [KernText t]
+      QuoteMark _ _ t -> [KernText t]
       Kern sp _ -> [KernSite sp]
       Color _ _ xs -> concatMap parts xs
       CharStyle _ "code" xs -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts xs]]

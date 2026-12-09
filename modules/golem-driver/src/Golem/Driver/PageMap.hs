@@ -137,6 +137,7 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
     inlineTexts :: InlineF r -> [(SrcSpan, Text)]
     inlineTexts = \case
       Text sp text -> [(sp, text)]
+      QuoteMark sp _ text -> [(sp, text)]
       Tcy sp _ -> [(sp, "")]
       Number sp _ _ -> [(sp, "")]
       Ref sp _ _ -> [(sp, "")]

@@ -436,6 +436,14 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02132 [code: 言語のタグの形が誤っています: …]]
   [code: \[lang\]] か [code: @lang] のタグが、言語のタグの形ではありません。
   [code: en]、[code: en-US]、[code: zh-Hant-TW] のように書いてください。
+= [strong: G02181 [code: q には引用符の文字列を一つだけ書き、キーワード引数は書きません]]
+  [code: \[q\]] に、文字列を二つ以上か、キーワード引数を書いています。
+  [code: \[q "〝〟": ...\]] のように、開きと閉じの二つの字を一つの文字列にして書いてください。
+  引用符は置かずに、文だけを組みます。
+= [strong: G02182 [code: q の引用符は開きと閉じの二つの字で書きます: …]]
+  [code: \[q\]] に書いた引用符の文字列が、ちょうど二つの字ではありません。
+  開きと閉じの二つの字だけを、空白を入れずに続けて書いてください。
+  引用符は置かずに、文だけを組みます。
 = [strong: G02124 [code: link の引数が誤っています]]
   [code: \[link\]] に、URL を一つだけ書いてください。
   リンクの文字は、[code: :] の後に書きます。
@@ -686,7 +694,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @manifest] に、上書きする設定がありません。
   [code: @manifest paragraph-separator=line] のように書くか、行を消してください。
 = [strong: G02116 [code: 値は語か文字列で書きます]]
-  [code: @manifest] か [code: @style-def] の値、言語のタグ、[code: @column-widths] の値、注の名前を、[code: \[= ...\]] のような式で書いています。
+  [code: @manifest] か [code: @style-def] の値、言語のタグ、[code: @column-widths] の値、注の名前、[code: \[q\]] の引用符を、[code: \[= ...\]] のような式で書いています。
   これらの値は、式を評価する前に読みます。
   値は語か文字列で書いてください。
 = [strong: G02117 [code: 未知のスタイルの種類です: …]]
@@ -1865,6 +1873,10 @@ PDF を組むときに出るエラーです。
   [code: manifest.toml] の [code: \[source\]] に [code: paragraph-separator] を書いていないので、改行ひとつで段落を区切って読みます。
   空行で段落を区切って書いた原稿なら、[code: \[source\]] に [code: paragraph-separator = "blank-line"] と書いてください。
   改行で段落を区切って書いた原稿なら、[code: paragraph-separator = "line"] と書くと、このお知らせは出なくなります。
+= [strong: G03164 [code: \[quotes\] の値が正しくありません]]
+  [code: style.toml] の [code: \[quotes\]] に、空の配列、配列でない値、二つの字でない文字列、[code: ja-JP] のような [code: -] を含むキーなどを書いています。
+  [code: ja = \["「」", "『』"\]] のように、言語のタグをキーにして、二つの字の文字列の配列を書いてください。
+  [code: style.toml] を読めないので、本を組みません。
 = [strong: G03250 [code: \[lists\] の numbers の {{ と }} は使えません。\\{ と \\} と書きます: …]]
   [code: \[lists\]] の [code: numbers] の書式で、括弧そのものを [code: {{] と [code: }}] で書いています。
   [code: '\\{{n}\\}'] のように、[code: \\{] と [code: \\}] をリテラル文字列で書いてください。

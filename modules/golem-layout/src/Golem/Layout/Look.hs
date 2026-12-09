@@ -33,6 +33,7 @@ import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Project.Style.Types (RuleStyle)
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
+import Golem.Unicode.CharClass (CharClass)
 
 {- | Where the size of a box comes from and where its characters are in the
 source (golem-cli ADR 0008), for golem preflight. Kept beside the look,
@@ -225,7 +226,12 @@ data Look = Look
     characters of both scripts are set in the Latin font, as in a Latin
     span. Only the choice of the font reads it, not the classes of the
     line breaking
-    -} lkLatinWord :: !Bool
+    -} lkLatinWord :: !Bool,
+    {- | the class of a quotation mark [q] placed that is no bracket
+    (root ADR 0631): an opening or a closing bracket for the aki and the
+    line breaking, whatever the character; Nothing for any other text.
+    A character of both scripts keeps its own class
+    -} lkQuoteClass :: !(Maybe CharClass)
   }
   deriving stock (Eq, Ord, Show)
 
@@ -298,4 +304,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False Nothing

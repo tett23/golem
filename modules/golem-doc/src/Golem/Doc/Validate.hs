@@ -324,6 +324,8 @@ inlineErrors fileSize allowed i =
     Lang _ l xs -> own (langTagErrors (Just l)) <> sub xs
     -- only the assembly resolves a reference, after the plugins (docs/adr/0215, 0229)
     Resolved {} -> own ["解決した参照は文書の組み立てだけが作ります"]
+    -- one grapheme that is not empty (root ADR 0631)
+    QuoteMark _ _ t -> own ["[q] の引用符は書記素一つです" | length (graphemeClusters t) /= 1]
     _ -> []
   where
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
@@ -488,6 +490,7 @@ inlineSpan = \case
   Link s _ _ -> s
   Lang s _ _ -> s
   Resolved s _ _ _ -> s
+  QuoteMark s _ _ -> s
 
 rationalErrors :: Rational -> [Text]
 rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]

@@ -108,6 +108,7 @@ inline-no-ruby =
   / [39, span, inlines]                              ; PDF outline scope (root ADR 0588)
   / [40, span, font: tstr / null, class: 0..1, vertical: 0..1, alt: tstr / null, tstr] ; unit (root ADR 0602): class 0 ideograph, 1 western; vertical 0 sideways, 1 upright
   / [48, span, hide-size]                            ; hidden inline size (root ADR 0589)
+  / [49, span, side: 0..1, tstr]                    ; quotation mark placed by [q] (root ADR 0631): side 0 opening, 1 closing; one grapheme
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);
 ; 15 (a citation of one key) is retired (docs/adr/0266)

@@ -262,6 +262,8 @@ inlineT rt = \case
   -- a language span (docs/adr ADR 0187)
   Lang s l xs -> tagged 21 [spanT s, text l, sub xs]
   Resolved s k l xs -> tagged 22 [spanT s, int (fromEnum k), text l, sub xs]
+  -- a quotation mark [q] placed, its side and its grapheme (root ADR 0631)
+  QuoteMark s q t -> tagged 49 [spanT s, int (fromEnum q), text t]
   where
     sub = list (inlineT rt)
     citeItemT item = TList ([text (citKey item), opt locatorT (citLocator item), sub (citPrefix item), sub (citSuffix item)] <> [text "year" | citationYearOnly item])
@@ -714,6 +716,8 @@ termInline rd t =
         (21, [l, x]) -> Lang s <$> asText l <*> sub x
         -- a reference that the assembly resolved (docs/adr/0215)
         (22, [k, l, x]) -> Resolved s <$> asEnum k <*> asText l <*> sub x
+        -- a quotation mark [q] placed (root ADR 0631)
+        (49, [q, x]) -> QuoteMark s <$> asEnum q <*> asText x
         -- 1, 2 and 3 (strong, bold, italic) are retired: they are character styles (docs/adr ADR 0005)
         _ -> bad "インラインの種類"
     _ -> bad "インライン"
