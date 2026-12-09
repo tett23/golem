@@ -505,7 +505,8 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
         st <- get
         let cs = nsCounters st
             (cs', nums)
-              | haNoNumber a = (cs, Nothing)
+              -- it takes no number at its level, and still resets the deeper levels (docs/specifications.md)
+              | haNoNumber a = (take l cs <> replicate (headingLevels - l) 0, Nothing)
               | otherwise =
                   let cur = cs !! (l - 1)
                       n = maybe (cur + 1) toInteger (haNumber a)

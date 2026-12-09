@@ -61,6 +61,28 @@ tests =
             nums = map (hiNumberText . snd) (Map.toAscList (bookHeadings book))
         ds @?= []
         nums @?= [Nothing, Just "第一章", Just "1.1", Just "第五章", Just "5.1", Just "第六章"],
+      testCase "a @nonumber heading resets the deeper counters and keeps its own level's counter" $ do
+        let docs =
+              [ Document
+                  (FileId 1)
+                  [ heading 1 0 1 noHeadingAttrs Nothing "一章",
+                    heading 1 1 2 noHeadingAttrs Nothing "節",
+                    heading 1 2 1 noHeadingAttrs Nothing "二章",
+                    heading 1 3 2 noHeadingAttrs Nothing "節",
+                    heading 1 4 2 noHeadingAttrs Nothing "節",
+                    heading 1 5 3 noHeadingAttrs Nothing "項",
+                    heading 1 6 1 noHeadingAttrs {haNoNumber = True} Nothing "付録",
+                    heading 1 7 2 noHeadingAttrs Nothing "節",
+                    heading 1 8 3 noHeadingAttrs Nothing "項",
+                    heading 1 9 2 noHeadingAttrs {haNoNumber = True} Nothing "節",
+                    heading 1 10 3 noHeadingAttrs Nothing "項",
+                    heading 1 11 1 noHeadingAttrs Nothing "三章"
+                  ]
+              ]
+            (book, ds) = assemble cfg noEval docs
+            nums = map (hiNumberText . snd) (Map.toAscList (bookHeadings book))
+        ds @?= []
+        nums @?= [Just "第一章", Just "1.1", Just "第二章", Just "2.1", Just "2.2", Just "2.2.1", Nothing, Just "2.1", Just "2.1.1", Nothing, Just "2.1.1", Just "第三章"],
       sixLevelTests,
       testCase "labels: cross-file references, duplicates, missing" $ do
         let docs =
