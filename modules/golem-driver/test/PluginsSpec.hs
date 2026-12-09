@@ -160,9 +160,12 @@ channelTests =
       withPlugins [("a", "channels.wat"), ("b", "channels.wat"), ("bad", "channels-bad.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "" <> pluginDeclOf "bad" "") $ \tmp -> do
         r <- build (defaultOptions tmp)
         ds <- atManifestTop r
+        -- a and b, both channels.wat, also give the commands term and person, each G06006 once
         sort ds
           @?= sort
-            [ (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: glossary（a、b）"),
+            [ (DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: person（a、b）"),
+              (DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: term（a、b）"),
+              (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: glossary（a、b）"),
               (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: people（a、b）"),
               (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
               (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
