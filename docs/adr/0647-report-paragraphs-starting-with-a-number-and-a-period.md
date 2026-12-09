@@ -1,6 +1,6 @@
 # ADR 0647: 数とピリオドで始まる段落をお知らせで知らせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

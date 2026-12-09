@@ -1,6 +1,6 @@
 # ADR 0648: 番号の無い章の下の見出しに番号を付けない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

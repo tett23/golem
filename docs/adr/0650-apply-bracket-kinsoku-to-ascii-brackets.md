@@ -1,6 +1,6 @@
 # ADR 0650: 和文に隣り合う半角の括弧にも括弧の禁則を当てる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

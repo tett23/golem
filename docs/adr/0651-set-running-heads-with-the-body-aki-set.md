@@ -1,6 +1,6 @@
 # ADR 0651: 柱を本文と同じアキ量のセットで組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
