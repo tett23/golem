@@ -2930,8 +2930,8 @@ ligatureTests =
       (onlyCode "G08139" r, filter isError (brDiagnostics r)) @?= ([], [])
       assertBool "no colour is drawn" (not (colourDrawn (pageContent pdf)))
       assertBool "the hearts are drawn as text" (length (textGlyphs (pageContent pdf)) >= 3)
-      -- drawn as text: the text once, without its variation selector, as ToUnicode is written (golem-pdf ADR 0006)
-      extractedText (unicodeOf pdf) (pageContent pdf) @?= T.filter (/= '\xFE0E') source,
+      -- drawn as text: the source with U+FE0E once, by ActualText, as ToUnicode leaves the selector out (golem-pdf ADR 0006)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
     testCase "root ADR 0638 I1, I2, I4, I6: a COLR v0 glyph with VS15 is drawn in colour as without it, with one G08139" $ do
       (plain, withoutVs) <- testGlyphsPdf horizontalStyle "\xF0E00\n"
       (selected, withVs) <- testGlyphsPdf horizontalStyle "\xF0E00\xFE0E\n"
@@ -2954,8 +2954,8 @@ ligatureTests =
       (onlyCode "G08139" r, filter isError (brDiagnostics r)) @?= ([], [])
       assertBool "no colour is drawn" (not (colourDrawn (pageContent pdf)))
       length (textGlyphs (pageContent pdf)) @?= 2
-      -- drawn as text: the text once, without its variation selector, as ToUnicode is written (golem-pdf ADR 0006)
-      extractedText (unicodeOf pdf) (pageContent pdf) @?= T.filter (/= '\xFE0E') source
+      -- drawn as text: the source with U+FE0E once, by ActualText, as ToUnicode leaves the selector out (golem-pdf ADR 0006)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source
       -- the heart alone keeps its colour
       (alone, coloured) <- textPresentationPdf [("U+2764", textFont)] "\x2764\n"
       onlyCode "G08139" alone @?= []
@@ -2993,8 +2993,8 @@ ligatureTests =
       (onlyCode "G08139" r, onlyCode "G08100" r) @?= ([], [])
       assertBool "no colour is drawn" (not (colourDrawn (pageContent pdf)))
       assertBool "the copyright sign is drawn as text" (length (textGlyphs (pageContent pdf)) >= 3)
-      -- drawn as text: the text once, without its variation selector, as ToUnicode is written (golem-pdf ADR 0006)
-      extractedText (unicodeOf pdf) (pageContent pdf) @?= T.filter (/= '\xFE0E') source,
+      -- drawn as text: the source with U+FE0E once, by ActualText, as ToUnicode leaves the selector out (golem-pdf ADR 0006)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
     testCase "root ADR 0638 I3, I7: an OpenType SVG glyph is drawn as text with and without VS15, without G08139" $ do
       svg <- BS.readFile "test/fixtures/colour-fonts/samples-picosvg.ttf"
       let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/svg.ttf'\nlatin = 'fonts/svg.ttf'\n"

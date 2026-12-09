@@ -1192,7 +1192,16 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
           let (more, rest') = span (\(_, _, _, _, _, _, _, part, _, _) -> part == ClusterRest) rest
            in (x : more) : occurrences rest'
         x : rest -> [x] : occurrences rest
+      {- the characters of a cluster in the text, with the variation
+      selectors that the text of its shaped glyphs leaves out (root ADR 0638) -}
+      sourceOf occ = case occ of
+        (_, _, _, _, _, _, _, _, start, chars) : _ -> T.take (max chars 1) (T.drop start txt)
+        [] -> T.empty
+      textPresentation = T.any (== '\xFE0E')
+      {- a cluster with U+FE0E keeps it in the text layer once, by ActualText,
+      as ToUnicode leaves the selector out (I6, root ADR 0638) -}
       replacement occ = case occ of
+        _ | let src = sourceOf occ, textPresentation src -> Just src
         (ix, _, _, _, tu, _, _, _, _, _) : _
           | [(_, Just t)] <- actualTextOf (Map.findWithDefault Map.empty (refOf ix tu) (deTextEntries env)) [(g, t', part) | (_, g, t', _, _, _, _, part, _, _) <- occ] -> Just t
         _ -> Nothing
@@ -1232,16 +1241,13 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
                         bounds = foldl1 unionRect [b | (_, b, _) <- parts]
                         {- the characters of the cluster in the text: with U+FE0E, which
                         the text of the shaped glyphs leaves out (root ADR 0638) -}
-                        source = case occ of
-                          (_, _, _, _, _, _, _, _, start, chars) : _ -> T.take (max chars 1) (T.drop start txt)
-                          [] -> T.empty
-                        textPresentation = T.any (== '\xFE0E') source
+                        source = sourceOf occ
                         -- a cluster with U+FE0E keeps it in the text layer (I6, root ADR 0638)
-                        t = if textPresentation then source else shapedText
+                        t = if textPresentation source then source else shapedText
                         selected = do
                           (c, _) <- T.uncons source
                           face <- listToMaybe [ix | (_, _, ix, _, Just (Right _)) <- painted]
-                          if textPresentation then Just (c, face) else Nothing
+                          if textPresentation source then Just (c, face) else Nothing
                      in (ColouredGlyph kind inside selected, [P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concatMap (\(ms, _, _) -> ms) parts)])
       outline occ = do
         sp <- outlineSpan occ
@@ -1253,7 +1259,9 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             | any (\(_, _, q) -> q == OutlineReadFailure) loaded -> (FailedOutline sp, [])
             | kind : _ <- [k | (_, _, OutlineUnconvertible k) <- loaded] -> (UnsupportedOutline sp kind, [])
             | otherwise ->
-                let t = T.concat [txt' | (_, _, txt', _, _, _, _, part, _, _) <- occ, part /= ClusterRest]
+                let shapedText = T.concat [txt' | (_, _, txt', _, _, _, _, part, _, _) <- occ, part /= ClusterRest]
+                    -- a cluster with U+FE0E keeps it in the text layer (I6, root ADR 0638)
+                    t = if textPresentation (sourceOf occ) then sourceOf occ else shapedText
                     paths = [(r, m, path) | (r, m, OutlinePath path) <- loaded]
                     (marks, boxes) = unzip [drawOutline r m path | (r, m, path) <- paths]
                     bounds = foldl1 unionRect boxes
