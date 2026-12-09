@@ -1,6 +1,6 @@
 # ADR 0645: 図版のキャプションを既定で中央にそろえる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

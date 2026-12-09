@@ -16780,9 +16780,9 @@ PDF は書く。
 二つ以上の行にまたがる結合したセルの領域の中でも改ページしないので、領域の行は、高さを足して一つの行として比べ、メッセージの番号は領域の最初の行とする（[root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)）。
 キャプションの行を加えて初めて収まらなくなる場合は、このコードではなく [G07116](#g07116) である（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 
-- メッセージ: `表の <番号> 行目が見出しの行とともに一ページに収まりません`。番号は本体の最初の行を 1 行目として数える（[G07163](#g07163) とは数え始めが違う）。自由な配置の実寸検査では `表の最小部分が段に収まりません`
+- メッセージ: `表の <番号> 行目が見出しの行とともに一ページに収まりません`。番号は表を書いた順に数え、[G07163](#g07163) と同じ数え方である（[root ADR 0637](adr/0637-number-table-rows-in-diagnostics-as-written.md)）。`|` の表では見出しの行を 1 行目、区切りの行を 2 行目、本体の最初の行を 3 行目とし、`@table` の表では見出しの行を 1 行目、本体の最初の行を 2 行目とする。関数とプラグインが返す表では、見出しの行があれば、中身がすべて空でも 1 行目とし、無ければ本体の最初の行を 1 行目とする。Emet の関数かプラグインのフィルタが作り直した表は、`|` の表から作ったものでも、関数とプラグインが返す表として数える。自由な配置の実寸検査では `表の最小部分が段に収まりません`
 - 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset`）
-- ADR: [golem-driver ADR 0008](golem-driver/adr/0008-pdf-tables.md)、[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)、[root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)
+- ADR: [golem-driver ADR 0008](golem-driver/adr/0008-pdf-tables.md)、[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)、[root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)、[root ADR 0637](adr/0637-number-table-rows-in-diagnostics-as-written.md)
 
 ### 主な原因
 
@@ -18957,9 +18957,9 @@ PDF の表で、二つ以上の列にまたがる結合したセルの領域の�
 領域ごとに出し、表を組まない。
 位置は表である。
 
-- メッセージ: `表の結合したセルが、またがる列の幅に収まりません（<行> 行目の <列> 列目から）`。行と列は領域の起点のセルのもので、行は見出しの行を 1 行目として書いた順に数える。すべて空のセルの見出しの行も、見出しの行の無い表（関数とプラグインが返す表）の見出しの行の分も数える。[G07042](#g07042) の行の番号とは数え始めが違う
+- メッセージ: `表の結合したセルが、またがる列の幅に収まりません（<行> 行目の <列> 列目から）`。行と列は領域の起点のセルのものである。行は表を書いた順に、[G07042](#g07042) と同じ数え方で数える（[root ADR 0637](adr/0637-number-table-rows-in-diagnostics-as-written.md)）。見出しの行の中の領域の行は 1 である
 - 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset`）
-- ADR: [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)
+- ADR: [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)、[root ADR 0637](adr/0637-number-table-rows-in-diagnostics-as-written.md)
 
 ### 主な原因
 

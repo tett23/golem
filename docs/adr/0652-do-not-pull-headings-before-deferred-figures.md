@@ -1,6 +1,6 @@
 # ADR 0652: 送った図版の前に、後の節の見出しを詰めない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
