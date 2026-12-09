@@ -285,7 +285,7 @@ PDF は書体の送りで測り、HTML と EPUB は一字ずつの等幅枠で�
 両側の読みや圏点が隣の行と重なるときは、版面の行送りを広げます。
 
 以前の版の [code: \[ruby: 東/京\|とう/きょう\]] のように、読みを [code: \|] の後に書く書き方は、エラーになります。
-[code: golem fmt] を実行すると、原稿のこの書き方を新しい書き方に書き換えます。
+[code: golem migrate] を実行すると、原稿のこの書き方を新しい書き方に書き換えます（「[ref-title migrate]」、[ref-page migrate] ページ）。
 
 親文字の中にも、[code: \[ref-number ...\]] と [code: \[ref-title ...\]] を書けます（「[ref-title cross-references]」、[ref-page cross-references] ページ）。
 その参照の文字だけが参照先へのリンクになり、読みはリンクに入りません。
@@ -546,7 +546,7 @@ fr = ["«»", "“”"]
 関数は、第[ref-number emet-intro]章「[ref-title emet-intro]」と[ref-title app-emet]（[ref-page app-emet] ページ）で説明します。
 取り込んだ変数は、[code: as] で付けた名前を前に付けて参照します。
 [code: *] を落とした [code: @import common/values.gm as values] はエラーになります。
-[code: golem fmt] を動かすと、[code: * as] の形に書き換わります。
+[code: golem migrate] を実行すると、[code: * as] の形に書き換わります（「[ref-title migrate]」、[ref-page migrate] ページ）。
 
 使う変数の名前を [code: { }] の中に [code: ,] で区切って並べると、名前を前に付けずに参照できます。
 
@@ -840,7 +840,7 @@ columns = { }
 HTML と EPUB では、罫を CSS の枠線として書きます。
 二重線と三重線は CSS の二重線に、波線は実線になります。
 
-旧 [code: @table-style] のある原稿は [code: golem fmt 原稿.gm] で移行します。
+旧 [code: @table-style] のある原稿は [code: golem migrate] で移行します（「[ref-title migrate]」、[ref-page migrate] ページ）。
 同じ表に新旧の指定があるときは、使う罫を確認して指定を一つにしてください。
 旧 [code: @style] でセルの書体や大きさを変えていた場合は、表ごとに書式を確かめ、すべての表で共通にする値を [code: \[paragraph-styles.table\]] に書きます。
 同じ名前の表のスタイルを作っても、旧指定の書体や大きさは引き継がれません。
@@ -1249,7 +1249,7 @@ HTML と EPUB の目次は、見出しへのリンクの一覧になります。
 二つめのように、副項目の語を [code: sub] に、その読みを [code: sub-reading] に書くと、主項目と副項目の二段になります。
 [code: sub] と [code: sub-reading] は、両方を書きます。
 索引の語、読み、参照先に書いた [code: /] と [code: \\/] は、どちらもスラッシュ一字になります。
-旧記法で [code: /] を段の区切りに使った原稿は、この変更を含まない [code: golem fmt] で先に名前付きの段へ変換してください。
+旧記法で [code: /] を段の区切りに使った原稿は、[code: golem migrate --rule index-levels-0511] で名前付きの段へ変換してください（「[ref-title migrate]」、[ref-page migrate] ページ）。
 配布物は v1.0.0 から、開発用ビルドは索引の変更を含む時点から、新しい規則を使います。
 読みを省くとエラーになります。
 並べ方は、日本語の文字列の照合の規格 JIS X 4061 [cite jisx4061] に基づいています。

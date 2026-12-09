@@ -74,7 +74,7 @@ import Golem.Eval.Functions (BlockFunction (bfParams), ExprFunction (ExprConstru
 import Golem.Eval.Value (ArgType (..), Value (..), nullaryChoiceNames, projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Fmt (FormatResult (..), formatWithOverrides)
+import Golem.Fmt (FormatResult (..), format)
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
@@ -2268,9 +2268,8 @@ formatting ws path
         _ -> Nothing
   | otherwise = do
       src <- sourceOf ws path
-      -- the inline commands the plugins of the project override keep their old notation, as in golem fmt (root ADR 0511)
-      let plugins = maybe [] (Map.elems . manifestPlugins . projectManifest . evProject) (wsEvaluated ws)
-      case formatWithOverrides (concatMap pdOverrides plugins) (concatMap pdBlockOverrides plugins) (srcText src) of
+      -- the old notations are left to golem migrate, as in golem fmt (root ADR 0657)
+      case format (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 

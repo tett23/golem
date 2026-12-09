@@ -126,7 +126,7 @@
   別のファイルの [code: @set] の変数を、名前を付けて取り込みます。
   取り込んだ変数は [code: 名前.変数] で参照します。
   パスの拡張子が [code: .emet] なら、関数を書くファイルの関数を取り込みます（付録J）。
-  [code: *] と [code: as] と名前は省けません。[code: *] のない形はエラーで、[code: golem fmt] が [code: * as] の形に書き換えます。
+  [code: *] と [code: as] と名前は省けません。[code: *] のない形はエラーで、[code: golem migrate] が [code: * as] の形に書き換えます。
   パスはプロジェクトのフォルダからの相対パスで書きます。
   例：[code: @import common/values.gm * as values]
 = [strong: [code: @import パス { 名前, … }]]
@@ -428,7 +428,7 @@
   読みには文字と [code: \[kenten\]] だけを書けます。
   ルビの中にルビは入れられません。
   [code: /] は、親文字にも読みにも、そのまま書けます。
-  以前の版の [code: \[ruby: 親文字\|読み\]] はエラーになり、[code: golem fmt] で書き換えられます。
+  以前の版の [code: \[ruby: 親文字\|読み\]] はエラーになり、[code: golem migrate] で書き換えられます。
 = [strong: [code: \[number-text 数\]]]
   書き方を決めていない数です。
   横組みでは算用数字に、縦組みでは [code: style=] か [code: style.toml] の [code: \[numbers\]] で選んだ表記になります。

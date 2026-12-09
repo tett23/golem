@@ -174,7 +174,8 @@ golem new mybook
 | `golem preflight [--rules FILE] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、書かずに入稿の前の検査（プリフライト）を行う。設定は `--rules` のファイル、なければ `preflight.toml`、それもなければ組み込みの `print`。PDF を組めた場合は SHA-256、組めなかった場合はエラー件数と未検査の項目を出す |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の文字数、ワード数、組版後の行数を数え、ページ数に換算する（[Golem ADR 0355](docs/adr/0355-manuscript-statistics.md)） |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose]` | lint の規則を適用する |
-| `golem fmt [--check] [FILE...]` | 原稿を整形し、表ファイルの先頭に続く BOM をすべて取り除き、改行を直す。通常の実行では対象フォルダーの `.DS_Store` も片付ける |
+| `golem fmt [--check] [FILE...]` | 原稿を整形し、表ファイルの先頭に続く BOM をすべて取り除き、改行を直す。通常の実行では対象フォルダーの `.DS_Store` も片付ける。旧記法は書き換えない |
+| `golem migrate [--rule NAME]... [--check] [FILE...]` | 旧記法の原稿を、名前の付いた規則で今の記法に書き換える。`--list` で規則を一覧する（[root ADR 0657](docs/adr/0657-migrate-notation-with-named-rules.md)） |
 | `golem lsp` | 標準入出力で LSP を話す。ワークスペースフォルダーを登録するクライアントには、一つのプロセスで複数のプロジェクトの文書に、文書を含む最も深いプロジェクトから応える（[root ADR 0595](docs/adr/0595-serve-multiple-projects-in-one-lsp-process.md)）。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。ルビは補完とコードアクションで入力できる |
 | `golem import aozora FILE --output OUTPUT` | 青空文庫のテキストを Golem 原稿に変換する |
 | `golem import markdown INPUT --output OUTPUT` | Markdown を Golem 原稿に変換する。`-` は標準入力と標準出力 |
@@ -351,7 +352,7 @@ HTML と EPUB は、既定ではフォントのファイルを同梱せず、役
 組み方は `[composition.ruby]` の `adjacent`（`"jukugo"` か `"separate"`）で選ぶ。
 `[ruby とうきょう side=after other=Tokyo size=0.75zw overhang-side=start: 東京]` のように、個々のルビの側、大きさ、かける側、反対側の読みも選べる。
 `side=before` は横組みの上と縦組みの右、`after` は反対側で、`other=` の読みは `side` の反対側に置く（[Golem ADR 0379](docs/adr/0379-extended-ruby-placement.md)）。
-旧記法の `[ruby: 東/京|とう/きょう]` は G02304 になり、`golem fmt` で書き換えられる。
+旧記法の `[ruby: 東/京|とう/きょう]` は G02304 になり、`golem migrate` で書き換えられる（[root ADR 0657](docs/adr/0657-migrate-notation-with-named-rules.md)）。
 
 綴じない配布資料は、`[page]` の `layout = "single"` で左右固定にする。
 `binding` を省き、版面の `position` には `top` と、`left` または `right` のちょうど一方を書く。
@@ -482,7 +483,7 @@ CSV や TSV の表は `@table data/sizes.csv` のように書き、ファイル�
 キャプションを表の上と下のどちらに置くかは `[tables]` の `caption-position` で決める（[docs/adr/0262](./docs/adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 表の罫は、`style.toml` の `[table-styles.名前]` に定義した表のスタイルで、表の上下と左右の縁、見出しの下、本体の行のあいだ、列のあいだ（縦の罫）ごとに選べ、`@style 名前` か `[tables]` の `table-style` で表に当てる（[root ADR 0526](./docs/adr/0526-table-styles-with-vertical-rules.md)）。
 
-旧 `@table-style` からの移行には `golem fmt 原稿.gm` を使う。
+旧 `@table-style` からの移行には `golem migrate` を使う（[root ADR 0657](docs/adr/0657-migrate-notation-with-named-rules.md)）。
 同じ表に旧指定と新指定を書いた箇所は、使う罫の指定を確認して一つにする。
 旧 `@style` でセルの段落スタイルを指定した表は、書体や大きさを一つずつ確認し、全表で共通にする値を `[paragraph-styles.table]` に書く。
 この切り替えは実装を含む開発版から有効で、配布版には v1.0.0 で初めて入る。 [root ADR 0573](./docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)
@@ -517,7 +518,7 @@ PDF の索引は、`[index]` の `columns` と `column-gap` で、一段組み�
 索引の項目には、`[index reading=くみはん range=begin: 組版]` と `range=end` でページの範囲を、`see=組版` で「（組版を見よ）」「（組版をも見よ）」の参照を書ける。
 副項目は `sub` と `sub-reading` に、参照先の副項目は `see-sub` に書く（[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 索引に `/` を書くと、そのまま一字になる（[root ADR 0544](docs/adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
-旧記法で段を区切った原稿は、この変更を含まない `golem fmt` で先に名前付きの段へ変換する。
+旧記法で段を区切った原稿は、`golem migrate --rule index-levels-0511` で名前付きの段へ変換する（[root ADR 0657](docs/adr/0657-migrate-notation-with-named-rules.md)）。
 開発用ビルドはこの実装を含む時点で切り替わり、配布物は v1.0.0 から切り替わる（[root ADR 0573](docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)）。
 続くページは「5–6」のように範囲にまとめ、項目は「あ」「か」のような行の見出しの下に並べる（見出しは `[index]` の `section-headings = false` で外せる。[docs/adr/0265](./docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
 

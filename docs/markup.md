@@ -275,7 +275,7 @@ v1 で定めるブロックコマンドは次のとおりである。
 - `@set name = 式`：ファイル単位の変数を定義する。式は式文脈の言語で書く。`@` の無い行頭の `set name = 式` は宣言にならず、本文として読む（[ADR 0391](adr/0391-keep-the-at-sign-on-variable-declarations.md)）。
 - `@set name` とその本体で、段落の列か図版一つを内容の変数として宣言する。宣言の位置には何も出力せず、`@frame フレーム名 name` で中身を使う（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）。
 - `@import path * as ns`：別のファイルで `@set` により定義した変数を、名前空間 `ns` の下に取り込む。名前空間は省略できない。パスはプロジェクトルートの中に限る。パスの拡張子が `.emet` なら、`.emet` の関数を名前空間 `ns` の下に取り込む（[docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)）。取り込んだ名前は、`@import` を書いたファイルの中だけで見える。
-- `@import path { a, b }`：別のファイルの `@set` の変数か `.emet` の関数のうち、並べた名前だけを、名前空間なしで参照できるように取り込む。`*` のない `@import path as ns` は G03295 のエラーで、`golem fmt` が `* as` の形に書き換える。名前の重なりの規則は仕様書の「定義の取り込み」の節にある（[docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)）。
+- `@import path { a, b }`：別のファイルの `@set` の変数か `.emet` の関数のうち、並べた名前だけを、名前空間なしで参照できるように取り込む。`*` のない `@import path as ns` は G03295 のエラーで、`golem migrate` が `* as` の形に書き換える（[root ADR 0657](adr/0657-migrate-notation-with-named-rules.md)）。名前の重なりの規則は仕様書の「定義の取り込み」の節にある（[docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)）。
 - `@label name`：直後のブロックにラベルを付ける。
 - `@separator 名前`：指定した名前の区切りを文書の最上位に置く。`---` は `@separator default` と同じ名前を使う（「区切り」の節を参照）。
 - `@toc depth=N`：目次を出力する。`N` は載せる見出しの階層で、1 から 6 の整数であり、省けば 2 である（[ADR 0188](adr/0188-headings-beyond-level-3.md)）。文書に一つだけ置ける。PDF では、各項目に見出しのページ番号をリーダーとともに出す（[golem-driver ADR 0009](golem-driver/adr/0009-pdf-toc-page-numbers.md)）。
@@ -1674,7 +1674,7 @@ HTML と EPUB では `<code>` の要素になる。
 親文字の中の文字スタイルと色は親文字の字にだけ適用し、読みには適用しない（[golem-layout ADR 0011](golem-layout/adr/0011-ruby-base-character-styles.md)）。
 
 旧記法のルビ（`[ruby: 東/京|とう/きょう]` のように、散文スロットに読みを書き、`/` でセグメントに分けるもの）は、位置引数が無いので G02304 になる。
-`golem fmt` は、旧記法のルビを新しい記法に書き換える（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+`golem migrate` は、旧記法のルビを新しい記法に書き換える（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)、[root ADR 0657](adr/0657-migrate-notation-with-named-rules.md)）。
 
 ### 数の表記
 
@@ -1931,7 +1931,7 @@ HTML、EPUB、プレーンテキストでは、本の通し番号を返す。
 
 索引の語、読み、参照先の `/` は文字の一つである（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
 `[index reading=えー: a/b]` と `[index reading=えー: a\/b]` はどちらも語「a/b」の一段の項目になる。
-旧記法で段を区切った原稿は、この変更を含まない `golem fmt` で先に名前付きの段へ変換する。
+旧記法で段を区切った原稿は、`golem migrate --rule index-levels-0511` で名前付きの段へ変換する（[root ADR 0657](adr/0657-migrate-notation-with-named-rules.md)）。
 配布物は v1.0.0 から切り替わる（[root ADR 0573](adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)）。
 見出しの中の索引の印は、見出しの位置だけを数える。
 目次と `[ref-title]` に写した題には印を含めないので、写しの位置のページは索引に載らない（[docs/adr/0145](adr/0145-title-copies-drop-anchor-inlines.md)）。
