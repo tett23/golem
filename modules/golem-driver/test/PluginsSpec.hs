@@ -299,13 +299,18 @@ blocksOf tmp = do
   pure (bs, [(diagCode d, diagMessage d) | d <- evDiagnostics e])
 
 {- | A one-chapter project, a.gm, with the plugin tb of fixed.wat whose
-block command tbl answers with one table of the table style other, and
-the table styles personal and other (root ADR 0635).
+block command tbl answers with one table of one column, a header cell and
+a body cell, of the table style other, and the table styles personal and
+other (root ADR 0635). The table stands at the span of the call, the line
+of @tbl in a.gm (FileId 1), as the spans of a block command's output are
+the call's or those of its body (docs/adr/0122).
 -}
 withTablePlugin :: T.Text -> (FilePath -> IO a) -> IO a
 withTablePlugin source k = withSystemTempDirectory "golem-style-table" $ \tmp -> do
-  let cell = [Text (mkSpan (FileId 1) 0 0) "表"]
-      table = Block (mkSpan (FileId 1) 0 0) Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [] [[cell]] (Just "other")))
+  let start = BS.length (TE.encodeUtf8 (fst (T.breakOn "@tbl\n" source)))
+      call = mkSpan (FileId 1) start (start + BS.length "@tbl\n")
+      cell = [Text call "表"]
+      table = Block call Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "other")))
       -- [abi, file, blocks]: the blocks after the three bytes of the heads
       blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [table]))
       -- {"blocks": ["tbl"]}, and [[blocks, []], []]: no images, no diagnostics
