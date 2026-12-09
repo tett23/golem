@@ -36,7 +36,8 @@ test-suite golem-preflight-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    PlatesSpec
+  other-modules:    PageColourSpec
+                    PlatesSpec
                     RulesSchemaSpec
   build-depends:
     , base

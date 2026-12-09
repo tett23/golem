@@ -86,7 +86,11 @@ data Rules = Rules
     -- | G09019 to G09021 (docs/adr ADR 0232)
     ruFontEmbedding :: !Level,
     ruSpotColors :: !Level,
-    ruCmyPlates :: !Level
+    ruCmyPlates :: !Level,
+    -- | G09107 to G09109 (root ADR 0644)
+    ruPageImageColorSpace :: !Level,
+    ruPageRgbPaint :: !Level,
+    ruTransparency :: !Level
   }
   deriving stock (Eq, Show)
 
@@ -137,7 +141,10 @@ printRules =
       ruStrokeMin = len "0.1mm",
       ruFontEmbedding = LevelError,
       ruSpotColors = LevelError,
-      ruCmyPlates = LevelOff
+      ruCmyPlates = LevelOff,
+      ruPageImageColorSpace = LevelWarning,
+      ruPageRgbPaint = LevelWarning,
+      ruTransparency = LevelOff
     }
 
 {- | basic: InDesign's [Basic], of the checks the build does not already
@@ -158,7 +165,9 @@ basicRules =
       ruLiveArea = LevelOff,
       ruInkCoverage = LevelOff,
       ruStrokeWeight = LevelOff,
-      ruSpotColors = LevelOff
+      ruSpotColors = LevelOff,
+      ruPageImageColorSpace = LevelOff,
+      ruPageRgbPaint = LevelOff
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -252,7 +261,10 @@ instance FromValue RulesFile where
     r19 <- check "font-embedding" r18 $ \r -> levelKey r ruFontEmbedding (\x -> r {ruFontEmbedding = x})
     r20 <- check "spot-colors" r19 $ \r -> levelKey r ruSpotColors (\x -> r {ruSpotColors = x})
     r21 <- check "cmy-plates" r20 $ \r -> levelKey r ruCmyPlates (\x -> r {ruCmyPlates = x})
-    pure (RulesFile r21)
+    r22 <- check "page-image-color-space" r21 $ \r -> levelKey r ruPageImageColorSpace (\x -> r {ruPageImageColorSpace = x})
+    r23 <- check "page-rgb-paint" r22 $ \r -> levelKey r ruPageRgbPaint (\x -> r {ruPageRgbPaint = x})
+    r24 <- check "transparency" r23 $ \r -> levelKey r ruTransparency (\x -> r {ruTransparency = x})
+    pure (RulesFile r24)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -308,7 +320,10 @@ rulesSchema =
       ("stroke-weight", check [("min", len')]),
       ("font-embedding", check []),
       ("spot-colors", check []),
-      ("cmy-plates", check [])
+      ("cmy-plates", check []),
+      ("page-image-color-space", check []),
+      ("page-rgb-paint", check []),
+      ("transparency", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)

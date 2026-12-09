@@ -36,7 +36,9 @@ viewWith paints fonts spots =
       vwManifestSpan = mkSpan (FileId 8) 0 0,
       vwPaints = paints,
       vwUnembeddedFonts = fonts,
-      vwSpotColorants = spots
+      vwSpotColorants = spots,
+      vwPageImages = [],
+      vwTransparencies = []
     }
 
 -- | All three checks as errors.

@@ -87,7 +87,7 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 [G02005](#g02005) は、prod でだけ出る警告である。
 
 09 のコードは、`golem preflight` だけが出す（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
-[G09002](#g09002) から [G09021](#g09021) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
+[G09002](#g09002) から [G09021](#g09021) と、[G09107](#g09107) から [G09109](#g09109) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
 設定で選べるのはエラー、警告、off で、お知らせと情報は選べない。
 [G09001](#g09001) は設定のファイルの誤りで、常にエラーである。
 09 のコードのメッセージと事実（JSON の `facts`）に書く長さは mm で、小数点以下 2 桁に、等距離なら偶数の側へ丸めて書く。
@@ -11979,13 +11979,13 @@ manifest.toml の値が正しくありません
 
 `manifest.toml` の値の型が、そのキーの型と違うか、値が語彙の外にある（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 以前は [G03001](#g03001) だった。
-`[metadata]` の `creators` と `contributors` の `role` が役割の表の語でない場合と、`[targets.pdf]` の `pdfa` が `"2a"` でない文字列の場合も、この誤りとする。
+`[metadata]` の `creators` と `contributors` の `role` が役割の表の語でない場合、`[targets.pdf]` の `pdfa` が `"2a"` でない文字列の場合、`[targets.pdf]` の `color-glyphs` が `"keep"` と `"flatten"` のほかの文字列の場合も、この誤りとする（[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)）。
 空の `name`、空か改行を含む `publisher-person`、0 の版か刷、`"1"` でない文字列の `pdfua` は、[G03001](#g03001) のままである。
 位置は誤った値の位置である。
 
-- メッセージ: `<経路> には<型>を書きます（<型>が書かれています）`、`役割は語で書きます。"<符号>" は "<語>" です`、`役割は <語の一覧> のどれかです: <値>`、`発行所は [metadata] の publisher に、発行人は publisher-person に書きます`、`pdfa に書けるのは "2a" だけです: <値>`。Golem の検査の文言には、`(metadata.creators[0])` のように経路を後ろに添える
+- メッセージ: `<経路> には<型>を書きます（<型>が書かれています）`、`役割は語で書きます。"<符号>" は "<語>" です`、`役割は <語の一覧> のどれかです: <値>`、`発行所は [metadata] の publisher に、発行人は publisher-person に書きます`、`pdfa に書けるのは "2a" だけです: <値>`、`color-glyphs に書けるのは "keep" か "flatten" です: <値>`。Golem の検査の文言には、`(metadata.creators[0])` のように経路を後ろに添える
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Manifest`）
-- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)、[docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)
+- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)、[docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)、[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
 
 ### 主な原因
 
@@ -11993,6 +11993,7 @@ manifest.toml の値が正しくありません
 - `role` に MARC relator の符号（`aut` など）を書いた。役割は `author` のような語で書く。
 - `role = "publisher"` と書いた。発行所は `[metadata]` の `publisher` に、発行人は `publisher-person` に書く。
 - `pdfa` に `"2a"` のほかの値を書いた。
+- `color-glyphs` に `"keep"` と `"flatten"` のほかの値を書いた。
 
 ### 直し方
 
@@ -20868,6 +20869,96 @@ OpenType SVG のグリフはカラーで描かないので、このお知らせ�
 フォントが cmap の format 14 で（基底の字、U+FE0E）の組に単色の字形を指していれば、カラーのフォントでも単色で描かれる。
 これはフォントを作る人が満たす条件である。
 `manifest.toml` の `[diagnostics]` の `silence-notices` に `"G08139"` を加えると、このお知らせを出さなくなる。
+## G08140
+
+絵文字のカラーグリフの箱に背景の端がかかるため、平らにできません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`manifest.toml` の `[targets.pdf]` に `color-glyphs = "flatten"` を書いた本で、絵文字のカラーグリフの地の CMYK を一つに決められない（[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)）。
+プロセスカラーの塗りか線が、絵文字のグリフの箱（送りの幅と、和文の字の仮想ボディの高さの矩形）の一部にだけかかる。
+グリフごとに一つ出し、同じコードが続いても省かない。
+組版は最後まで進めてほかの診断も集め、PDF は書き出さない。
+印刷用 PDF を組むとき（`golem build` の PDF、`golem preflight`、ページを隠す命令がある本の `golem check`）に出し、HTML、EPUB、画面で読む PDF では出さない。
+位置は、その絵文字の字である。
+
+- メッセージ: `絵文字のカラーグリフの箱に背景の端がかかるため、平らにできません: <絵文字>`
+- 段階とモジュール: PDF 出力（golem-typeset の `Golem.Typeset.Flatten` と `Golem.Typeset.Draw`）
+- ADR: [root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
+
+### 主な原因
+
+- 段落の囲みの背景や行の中のコードの背景の端が、絵文字の途中にある。
+- マスターページのパスの線が、絵文字を横切る。
+
+### 直し方
+
+背景か線が絵文字の箱の全体を覆うか、箱にかからないように、背景の範囲、線の位置、絵文字の位置を直す。
+直せないなら、`color-glyphs` を消すか `"keep"` にする。
+
+## G08141
+
+絵文字のカラーグリフの箱に図版、グラデーションかほかの字が重なるため、平らにできません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`manifest.toml` の `[targets.pdf]` に `color-glyphs = "flatten"` を書いた本で、絵文字のカラーグリフの地の CMYK を一つに決められない（[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)）。
+絵文字のグリフの箱の下に、図版、グラデーションの塗り、ほかのグリフの描画が重なる。
+ほかのグリフは、描いた字のインクの範囲で判定し、インクの範囲が分からない字のランは、どこにでもあるものとして重なるとする。
+グリフごとに一つ出し、同じコードが続いても省かない。
+組版は最後まで進めてほかの診断も集め、PDF は書き出さない。
+印刷用 PDF を組むとき（`golem build` の PDF、`golem preflight`、ページを隠す命令がある本の `golem check`）に出し、HTML、EPUB、画面で読む PDF では出さない。
+位置は、その絵文字の字である。
+
+- メッセージ: `絵文字のカラーグリフの箱に図版、グラデーションかほかの字が重なるため、平らにできません: <絵文字>`
+- 段階とモジュール: PDF 出力（golem-typeset の `Golem.Typeset.Flatten` と `Golem.Typeset.Draw`）
+- ADR: [root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
+
+### 主な原因
+
+- 絵文字を、図版の上か、グラデーションで塗ったパスの上に置いた。
+- 字詰めや負のアキで、絵文字が隣の字に重なる。
+
+### 直し方
+
+絵文字を図版、グラデーション、ほかの字から離す。
+直せないなら、`color-glyphs` を消すか `"keep"` にする。
+
+## G08142
+
+絵文字のカラーグリフの下がトンボのレジストレーションの色のため、平らにできません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`manifest.toml` の `[targets.pdf]` に `color-glyphs = "flatten"` を書いた本で、絵文字のカラーグリフの地の CMYK を一つに決められない（[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)）。
+絵文字のグリフの箱の下で、最も後に塗ったものがトンボのレジストレーションの色（`Separation All`）である。
+平坦化は地をプロセスカラーの CMYK として合成するので、この地とは合成できない。
+グリフごとに一つ出し、同じコードが続いても省かない。
+組版は最後まで進めてほかの診断も集め、PDF は書き出さない。
+印刷用 PDF を組むとき（`golem build` の PDF、`golem preflight`、ページを隠す命令がある本の `golem check`）に出し、HTML、EPUB、画面で読む PDF では出さない。
+位置は、その絵文字の字である。
+
+- メッセージ: `絵文字のカラーグリフの下がトンボのレジストレーションの色のため、平らにできません: <絵文字>`
+- 段階とモジュール: PDF 出力（golem-typeset の `Golem.Typeset.Flatten` と `Golem.Typeset.Draw`）
+- ADR: [root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
+
+### 主な原因
+
+- 絵文字を、トンボの線の上に置いた。
+
+### 直し方
+
+絵文字をトンボの線から離す。
+直せないなら、`color-glyphs` を消すか `"keep"` にする。
 
 ## G09001
 
@@ -21436,7 +21527,7 @@ golem-pdf の `Golem.Pdf.spotColorants` が、書く前の PDF のすべての�
 色材の名前ごとに一つ、見つけた順に出す。
 位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
 事実は `colorant`（色材の名前）である。
-Golem はプロセスカラーだけを書き、取り込む PDF の図版の特色も [G08123](#g08123) で拒むので、今の Golem の出力ではこの diagnostic は出ない。
+Golem は特色の色空間を書かず、取り込む PDF の図版の特色も [G08123](#g08123) で拒むので、今の Golem の出力ではこの diagnostic は出ない。
 
 - メッセージ: `特色の色空間があります: <色材の名前>`
 - 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint`、golem-preflight の `Golem.Preflight`）
@@ -21667,6 +21758,93 @@ TOML のキーかテーブルを二度定義した。
 ### 直し方
 
 `error-below` を `warning-below` 以下にする。
+
+## G09107
+
+この設定では使えない色空間の画像がページにあります
+
+- 重大度: プリフライトの設定による（basic の既定は off、print の既定は warning）
+- 状態: 使用中
+
+### 意味
+
+ページの内容のストリームが直に描く画像（図版の一覧に無いもの）の色空間が、`preflight.toml` の `[image-color-space]` の `allowed` に無い（`page-image-color-space` の検査）。
+画像で描く絵文字のカラーグリフ（`color-glyphs = "keep"`）がこれに当たる。
+Indexed の画像は、基底の色空間で判定する。
+色空間ごとに一つ、最初に現れた順に出す。
+事実は `color-space` と `pdf-pages` である。
+位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
+
+- メッセージ: `この設定では使えない色空間の画像がページにあります: <色空間>（PDF の <ページ> ページ目）`
+- 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint`、golem-preflight の `Golem.Preflight`）
+- ADR: [root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
+
+### 主な原因
+
+- 画像で描く絵文字を、`color-glyphs` を書かずに印刷用 PDF に組んだ。
+
+### 直し方
+
+`manifest.toml` の `[targets.pdf]` に `color-glyphs = "flatten"` を書く。
+画面で読むための本なら、`screen` の設定で検査する。
+
+## G09108
+
+ページに RGB の色があります
+
+- 重大度: プリフライトの設定による（basic の既定は off、print の既定は warning）
+- 状態: 使用中
+
+### 意味
+
+ページの内容のストリームの塗りか線が、DeviceRGB、CalRGB、3 成分の ICCBased の色空間を使う（`page-rgb-paint` の検査）。
+ベクトルで描く絵文字のカラーグリフ（`color-glyphs = "keep"`）がこれに当たる。
+Form XObject の中（図版）は [G09008](#g09008) が受け持つので、読まない。
+[G09021](#g09021) とは原因が違うので、同じ塗りで両方が出る。
+色空間ごとに一つ、最初に現れた順に出す。
+事実は `color-space` と `pdf-pages` である。
+位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
+
+- メッセージ: `ページに RGB の色があります: <色空間>（PDF の <ページ> ページ目）`
+- 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint`、golem-preflight の `Golem.Preflight`）
+- ADR: [root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
+
+### 主な原因
+
+- ベクトルで描く絵文字を、`color-glyphs` を書かずに印刷用 PDF に組んだ。
+
+### 直し方
+
+`manifest.toml` の `[targets.pdf]` に `color-glyphs = "flatten"` を書く。
+
+## G09109
+
+透明を使っています
+
+- 重大度: プリフライトの設定による（basic と print の既定は off）
+- 状態: 使用中
+
+### 意味
+
+図版かページの内容に、画像かグラフィックス状態の soft mask、1 より小さい `ca` か `CA`、`Normal` と `Compatible` のほかの描画モードがある（`transparency` の検査）。
+透明の種類ごとに一つ、最初に現れた順に出す。
+`basic` と `print` のどちらでも既定は off なので、透明を拒む印刷所に入稿するときに `preflight.toml` で `warning` か `error` にする。
+事実は `transparency` と `pdf-pages` である。
+位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
+
+- メッセージ: `透明を使っています: <種類>（PDF の <ページ> ページ目）`
+- 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint`、golem-preflight の `Golem.Preflight`）
+- ADR: [root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md)
+
+### 主な原因
+
+- アルファを持つ PNG の図版や、不透明度を指定した図版を置いた。
+- 絵文字のカラーグリフを `color-glyphs = "keep"` で描いた。
+
+### 直し方
+
+絵文字は `color-glyphs = "flatten"` で平坦にする。
+図版は、透明を含まない形に書き出し直す。
 
 ## G10001
 

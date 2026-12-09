@@ -487,7 +487,16 @@ pdfScreenTableTests =
       testCase "root ADR 0431 I8: without [targets.pdf-screen] the PDF for the screen is not configured" $
         fmap (tgPdfScreen . manifestTargets) (parseManifest (FileId 0) (manifest ["\"a.gm\""])) @?= Right Nothing,
       testCase "root ADR 0431 I8: pdfua of [targets.pdf-screen] is completed with \"1\"" $
-        manifestChoiceValues ["targets", "pdf-screen", "pdfua"] False @?= ["1"]
+        manifestChoiceValues ["targets", "pdf-screen", "pdfua"] False @?= ["1"],
+      testCase "root ADR 0644: color-glyphs of [targets.pdf-screen] is an unknown key, G03136" $
+        codes (alone "color-glyphs = \"flatten\"\n") @?= ["G03136"],
+      testCase "root ADR 0644: color-glyphs of [targets.pdf] is keep when not written, keep or flatten, any other string G03137, and is completed" $ do
+        let pdf extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.pdf]\n" <> extra) (manifest ["\"a.gm\""]))
+        fmap (tgPdfColorGlyphs . manifestTargets) (pdf "") @?= Right ColorGlyphsKeep
+        fmap (tgPdfColorGlyphs . manifestTargets) (pdf "color-glyphs = \"keep\"\n") @?= Right ColorGlyphsKeep
+        fmap (tgPdfColorGlyphs . manifestTargets) (pdf "color-glyphs = \"flatten\"\n") @?= Right ColorGlyphsFlatten
+        codes (pdf "color-glyphs = \"cmyk\"\n") @?= ["G03137"]
+        manifestChoiceValues ["targets", "pdf", "color-glyphs"] False @?= ["keep", "flatten"]
     ]
   where
     alone extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.pdf-screen]\n" <> extra) (manifest ["\"a.gm\""]))
