@@ -2,7 +2,8 @@
 quotation mark, chosen by the language of the place and the depth of the
 nesting, or written as a string of two graphemes. I1, I2 and I5 of the
 ADR, by the table of its boundary inputs and, for I1, by a property over
-the depth and the language.
+the depth and the language; I4 and I5 of root ADR 0634, the depth inside a
+note and around hand-written kagi brackets.
 -}
 module QuoteSpec (tests) where
 
@@ -57,6 +58,7 @@ plain = foldMap $ \case
   Text _ t -> t
   QuoteMark _ _ t -> t
   Lang _ _ xs -> plain xs
+  Note _ _ _ bs -> "{" <> foldMap plain (noteParagraphs bs) <> "}"
   _ -> ""
 
 codesIn :: EvalContext -> Text -> [Text]
@@ -99,7 +101,11 @@ tests =
         inlinesIn ja "[lang en: [q: Tokyo]]" @?= inlinesIn ja "[lang en: “Tokyo”]"
         inlinesIn ja "He said [q \"“”\": Tokyo]." @?= inlinesIn ja "He said “Tokyo”."
         inlinesIn ja "[q: 東京と[q: 大阪]]" @?= inlinesIn ja "「東京と『大阪』」",
-      testProperty "root ADR 0631 I1: the marks by the depth and the language" propDepthAndLanguage
+      testProperty "root ADR 0631 I1: the marks by the depth and the language" propDepthAndLanguage,
+      row "root ADR 0634 I4: [q] in a note counts the [q] outside the note" ja "[q: a[note: [q: b]]]" "「a{『b』}」" [],
+      row "root ADR 0634 I4: [q] in a note without [q] outside is at the depth 0" ja "[note: [q: b]]" "{「b」}" [],
+      row "root ADR 0634 I5: hand-written 「」 around [q] is not counted" ja "「彼は[q: 海]と言った」" "「彼は「海」と言った」" [],
+      row "root ADR 0634 I5: hand-written 『』 around [q] is not counted" ja "『[q: 海]』" "『「海」』" []
     ]
 
 {- | Nested [q] of a depth inside a [lang] of a language (or none) in a

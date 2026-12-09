@@ -28,6 +28,7 @@ import OutputGoldenSpec
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
 import TableCaptionsSpec (tableCaptionsTests)
+import StyleTablesSpec
 import TableFilesSpec
 import TableRulesSpec (tableRulesTests)
 import Test.Tasty
@@ -67,6 +68,7 @@ tests skips =
         versionTests,
         producerTests,
         tableFileTests,
+        styleTablesTests,
         inMemoryTests,
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]

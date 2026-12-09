@@ -22,7 +22,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (join)
 import Data.Char (isLetter)
 import Data.Foldable (toList)
-import Data.List (nub, nubBy)
+import Data.List (nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Set qualified as Set
@@ -112,6 +112,25 @@ styleSyntaxDiagnostics fid src = case Toml.parse src of
       Just off -> mkSpan fid off off
       Nothing -> mkSpan fid 0 0
 
+{- | G03165 (root ADR 0634): the keys of [quotes] that are primary language
+tags and equal in lower case, one at each key after the first in
+style.toml, naming the first. The keys that are no primary language tag
+are G03164 and are not compared.
+-}
+quotesCaseClashes :: FileId -> Text -> [Diagnostic]
+quotesCaseClashes fid src =
+  [ diagnostic "G03165" Error (spanAt pos) ("[quotes] のキーが大文字と小文字だけ違います: " <> k <> " と " <> first)
+  | Right (MkTable top) <- [Toml.parse src],
+    Just (_, Table' _ (MkTable quotes)) <- [Map.lookup "quotes" top],
+    let keys = sortOn (posIndex . fst) [(pos, k) | (k, (pos, _)) <- Map.toList quotes, isLanguageTag k, not (T.any (== '-') k)],
+    (pos, k) <- keys,
+    Just first <- [lookup (T.toLower k) [(T.toLower k', k') | (_, k') <- takeWhile ((< posIndex pos) . posIndex . fst) keys]]
+  ]
+  where
+    spanAt (Position _ l c) = case lineColToOffset (mkLineIndex src) (LineCol (l - 1) (c - 1)) of
+      Just off -> mkSpan fid off off
+      Nothing -> mkSpan fid 0 0
+
 -- | The message of G03100: a zero indent of table, with the value as written (golem-driver ADR 0043, docs/adr/0367).
 captionZeroIndentMessage :: Text -> Text -> Text -> Text
 captionZeroIndentMessage n k v = unindented n <> "は字下げを掛けないので、" <> n <> "." <> k <> " = " <> v <> " は効果がありません"
@@ -189,7 +208,9 @@ parseStyle fid src = do
   case styleLegacyErrors fid src of
     [] -> pure ()
     ds -> Left ds
-  (s0, names) <- case Toml.parse src of
+  -- G03165 fails with the other errors of style.toml (root ADR 0634)
+  let clashes = quotesCaseClashes fid src
+  (s0, names) <- withClashes clashes $ case Toml.parse src of
     Left _ -> (,Map.empty) <$> either (Left . map akiCode) Right (decodeStrictWith styleSchema "G03006" codeAt fid src)
     Right tab -> do
       (resolved, values) <- either (Left . pure) Right (resolveStyleValues fid src tab)
@@ -197,10 +218,17 @@ parseStyle fid src = do
   let s = sited s0 {stIndex = (\ix -> ix {ixColumnsAt = columnsAt}) <$> stIndex s0, stLayoutValues = names}
   -- the same code and message once, at the path that comes first (golem-project ADR 0008);
   -- missing heading references and anchor problems are per value instead (root ADR 0468 I5, root ADR 0571)
-  case nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s] of
-    [] -> Right s
-    ds -> Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds]
+  case (nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s], clashes) of
+    ([], []) -> Right s
+    (ds, _) -> withClashes clashes (Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds])
   where
+    -- the errors of a step with G03165 among them, in the order of their
+    -- places; a step without errors goes on, so that the later steps report
+    -- theirs too, and the last step fails on G03165 alone
+    withClashes clashes = \case
+      Left ds | null clashes -> Left ds
+      Left ds -> Left (sortOn (spanStart . diagSpan) (ds <> clashes))
+      Right x -> Right x
     sameProblem (code, path, message) (otherCode, otherPath, otherMessage) =
       (code, message) == (otherCode, otherMessage)
         && (not (perValue code path || perValue otherCode otherPath) || path == otherPath)

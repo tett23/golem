@@ -480,6 +480,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @style] に書いた名前の表のスタイルがありません。
   名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
   その表は [code: \[tables\]] の [code: table-style] の表のスタイルで組みます。
+  関数やプラグインのブロックコマンドが返した表に [code: @style] を当てたときは、その表が持っていた表のスタイルの名前で組み、名前を持たない表は [code: table-style] で組みます。
 = [strong: G02319 [code: 表に当てる @style には表のスタイルの名前を一つ書きます]]
   [code: @style] の後に、名前を一つだけ書いてください。
 = [strong: G02137 [code: 定義されていない注の名前です: …]]
@@ -1897,6 +1898,10 @@ PDF を組むときに出るエラーです。
 = [strong: G03164 [code: \[quotes\] の値が正しくありません]]
   [code: style.toml] の [code: \[quotes\]] に、空の配列、配列でない値、二つの字でない文字列、[code: ja-JP] のような [code: -] を含むキーなどを書いています。
   [code: ja = \["「」", "『』"\]] のように、言語のタグをキーにして、二つの字の文字列の配列を書いてください。
+  [code: style.toml] を読めないので、本を組みません。
+= [strong: G03165 [code: \[quotes\] のキーが大文字と小文字だけ違います: …]]
+  [code: style.toml] の [code: \[quotes\]] に、[code: ja] と [code: JA] のように、大文字と小文字だけが違うキーを二つ以上書いています。
+  どちらか一方の配列しか使えないので、キーを一つにまとめ、[code: ja] のように小文字で書いてください。
   [code: style.toml] を読めないので、本を組みません。
 = [strong: G03250 [code: \[lists\] の numbers の {{ と }} は使えません。\\{ と \\} と書きます: …]]
   [code: \[lists\]] の [code: numbers] の書式で、括弧そのものを [code: {{] と [code: }}] で書いています。

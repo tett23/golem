@@ -1,6 +1,6 @@
 # ADR 0634: [quotes] の大文字と小文字だけが違うキーをエラーにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -3709,7 +3709,8 @@ instance FromValue Style where
 {- | [quotes] (root ADR 0631): a table whose keys are primary language
 tags and whose values are non-empty arrays of strings of two graphemes,
 the opening and the closing mark; anything else is G03164 at the value.
-The keys are kept in lower case.
+The keys are kept in lower case; keys that differ only in case are G03165
+(root ADR 0634, quotesCaseClashes of "Golem.Project.Style.Checks").
 -}
 quotesTable :: Value' l -> Matcher l (Map Text [Text])
 quotesTable v = case v of

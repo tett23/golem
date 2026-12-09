@@ -2981,8 +2981,9 @@ dev では出力に残し、診断は出さない。
 その種類のブロックに付けられない属性を付けた。
 たとえば、見出しでないブロックへの `@notoc`、図版のキャプションの中の `@style`、`@note` と `@endnote` の外側に続けて書いた属性と `@style` と `@lang`（[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)）、`@note` の本体の段落への `@style`（[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)）、`@frame` の本体の段落への `@style`（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）、コードブロックと表のほかのブロックへの `@caption`、見出しと図版とコードブロックと表のほかのブロック（段落、リストなど）への `@nonumber`、表でないブロックへの `@column-widths` である（表は [docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 キャプションのないコードブロックと表への `@nonumber` は、付けられる種類のブロックに付けたが意味がないので、このコードではなく [G02134](#g02134) である。
+`@style` の本体で表やパスをほかのブロックと混ぜたとき（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）と、`:::` で囲んだ `@style` の本体の `.emet` の関数かプラグインのブロックコマンドが、表とほかのブロック、または表二つ以上を返したとき（[root ADR 0635](adr/0635-apply-table-styles-to-tables-from-block-commands.md)）も、このコードである。
 
-- メッセージ: `@<名前> はこのブロックには付けられません`、`@style は図版のキャプションには付けられません`、`@<名前> は @note には付けられません`、`@style は注の本文には付けられません`
+- メッセージ: `@<名前> はこのブロックには付けられません`、`@style は図版のキャプションには付けられません`、`@<名前> は @note には付けられません`、`@style は注の本文には付けられません`、`@style の本体では表やパスをほかのブロックと混ぜられません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md) が `@style` の条件を加えた。[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md) も触れる。[docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md) が `@nonumber` を図版とコードブロックに広げた。[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md) が `@caption`、`@nonumber`、`@style` を表に広げ、`@column-widths` を加えた。[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md) が `@note` への属性と本体の段落への `@style` を加えた）
 
@@ -9037,14 +9038,16 @@ ruby の other には空でない読みを書きます
 `@style` の名前の表のスタイルが無い（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
 名前は、組み込みの `default` か、`style.toml` の `[table-styles]` のキーでなければならない。
 その表は、`[tables]` の `table-style` の表のスタイルで組む。
+`.emet` の関数かプラグインのブロックコマンドが返した表一つに当てた `@style` の名前が無いときも、このコードとする（[root ADR 0635](adr/0635-apply-table-styles-to-tables-from-block-commands.md)）。
+その表は、出力が持っていた名前で、無ければ `[tables]` の `table-style` で組む。
 プラグインが返した表の名前（意味論 IR の `tableStyleName`）が無いときも、このコードとし、同じく `[tables]` の `table-style` で組む。
 表ごとに一つ出す。
-位置は `@style` の行、フィルタが返した表ではその表の範囲である。
+位置は、`@style` に書いた名前が無いときは `@style` の行、プラグインかフィルタが返した表の名前が無いときはその表の範囲である。
 フィルタが作った表の範囲は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `定義されていない表のスタイルです: <名前>`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
+- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)、[root ADR 0635](adr/0635-apply-table-styles-to-tables-from-block-commands.md)
 
 ### 主な原因
 
@@ -12637,6 +12640,40 @@ values の表の形が正しくありません
 ### 直し方
 
 `ja = ["「」", "『』"]` のように、開きと閉じの二つの字の文字列を、外側の深さから順に配列に書く。
+
+## G03165
+
+[quotes] のキーが大文字と小文字だけ違います
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` の `[quotes]` に、英小文字にすると同じになるキーが二つ以上ある（[root ADR 0634](adr/0634-reject-quotes-keys-that-differ-only-in-case.md)）。
+TOML は大文字と小文字を区別するので `ja` と `JA` は別のキーとして読めるが、Golem は `[quotes]` のキーを英小文字にして持つので、一方の配列が使われない。
+どのキーもそれだけでは正しいので、形の誤りの [G03164](#g03164) とは別のコードにする。
+言語のタグとして読めないキーと、`ja-JP` のように副タグを含むキーは G03164 であり、比べる対象に含めない。
+値が誤っているキーは比べる対象に含める。
+
+`style.toml` は読めず、本を組まない。
+位置は、`style.toml` の中で後に書かれたキーの位置である。
+三つ以上のキーが同じになるときは、二つ目以降のキーごとに一件ずつ出し、どれも最初のキーを先のキーとして示す。
+同じ `style.toml` の値の検査のエラー（[G03164](#g03164) など）があれば、それと一緒に位置の順に出す。
+
+- メッセージ: `[quotes] のキーが大文字と小文字だけ違います: <後のキー> と <先のキー>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.parseStyle`）
+- ADR: [root ADR 0634](adr/0634-reject-quotes-keys-that-differ-only-in-case.md)
+
+### 主な原因
+
+- `ja = ["「」"]` と `JA = ["『』"]` のように、同じ言語を大文字と小文字で二度書いた。
+
+### 直し方
+
+キーを一つにまとめる。
+使う配列を残し、ほかのキーの行を消す。
+キーは `ja` のように英小文字で書く。
 
 ## G03166
 
