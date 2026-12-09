@@ -25,6 +25,7 @@ import PdfX4FontsSpec (pdfX4FontsTests)
 import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
+import RefNumberPdfSpec (refNumberPdfTests)
 import ScriptsSpec (scriptsTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
@@ -63,6 +64,7 @@ tests =
       latinWordFontTests,
       nestedKagiTests,
       quoteMarkPdfTests,
+      refNumberPdfTests,
       testGroup "code blocks and code (golem-driver ADR 0017)" codeTests,
       testGroup "the background of inline code (golem-driver ADR 0029)" inlineCodeBackgroundTests,
       testGroup "the link annotations of the PDF (docs/adr ADR 0182)" linkTests,

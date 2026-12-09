@@ -86,6 +86,7 @@ import SplitFigureSpec (splitFigureTests)
 import PhoneticSpec (phoneticTests)
 import PullInSpec (pullInTests)
 import PunctuationSpec (punctuationTests)
+import RefNumberKeepSpec (refNumberKeepTests)
 import RubyAdjacentSpec (rubyAdjacentTests)
 import RuleAreaSpec (ruleAreaTests)
 import ScriptSpec (scriptTests)
@@ -443,6 +444,7 @@ tests =
       adjustOrderTests,
       unbreakablePairsTests,
       asciiBracketKinsokuTests,
+      refNumberKeepTests,
       unbreakableSpacingTests,
       tcyBoundaryTests,
       numberUnitTests,

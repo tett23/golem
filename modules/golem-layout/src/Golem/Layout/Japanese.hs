@@ -1009,9 +1009,9 @@ walk env st@(LeafState next cur seen) run inl = case inl of
         let link = started (lkLink (ceLook restyledEnv))
          in linkedElement link xs (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf (withLink link env) inl]))
   -- [ref-number] and [ref-title] resolved: a reference, with what it holds inside (docs/adr/0215)
-  Resolved _ _ _ xs ->
+  Resolved _ kind _ xs ->
     let link = started (lkLink (ceLook restyledEnv))
-     in linkedElement link xs (\st' -> walkAll (withLink link env) st' xs)
+     in linkedElement link xs (\st' -> walkAll (refNumberEnv kind (withLink link env)) st' xs)
   -- a citation: the number of each work a link to its entry, when it has one (docs/adr/0267)
   Cite sp is
     | isNothing (lkLink lk),
@@ -1125,6 +1125,14 @@ walk env st@(LeafState next cur seen) run inl = case inl of
     isRuby (_, p) = case p of
       PRuby {} -> True
       _ -> False
+
+{- | The composition of what a resolved reference holds: the number of a
+[ref-number] marked as one (root ADR 0653), the text of any other as it is.
+-}
+refNumberEnv :: RefKind -> ComposeEnv -> ComposeEnv
+refNumberEnv kind env = case kind of
+  RefNumber -> env {ceLook = (ceLook env) {lkRefNumber = True}}
+  _ -> env
 
 -- | The end of a paragraph, and of a line broken by a hard break: the rest of the line is fill.
 lineEnd :: [Item]
@@ -1273,7 +1281,7 @@ piecesOf env inl = case inl of
         let num = MarkNumber ch n False True
          in at sp [PMark lk lk (bareNumberParts env n) 0 0 (Just num)]
   -- a resolved reference is set as what it holds (docs/adr/0215)
-  Resolved _ _ _ xs -> piecesAll env xs
+  Resolved _ kind _ xs -> piecesAll (refNumberEnv kind env) xs
   -- the shape is a look of the characters inside; the inner kenten wins (golem-driver ADR 0019)
   Kenten _ sh xs -> piecesAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   Ruby sp _ a -> rubyRunPieces env [(sp, a)]
@@ -3348,7 +3356,13 @@ normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
                 (not (ceVertical env) && isArabicDigit a && isArabicDigit b)
                   || (isPrefixedAbbreviation a && isNumeral b)
                   || (isNumeral a && isPostfixedAbbreviation b)
+                  || refNumberKept
               _ -> False
+          {- the number of a [ref-number] and an ideograph right before it
+          (root ADR 0653): the first box of the number after a box that is
+          not of it, whose last character is of the class ideograph (JLReq
+          cl-19) -}
+          refNumberKept = lkRefNumber (bcLook c) && not (lkRefNumber (bcLook p)) && lastClass p == Just Ideograph
           {- a number and its unit (docs/adr/0275): an Arabic digit and a
           kana or a kanji after it, not between two boxes of code or of a
           URL, nor at the edge of a ruby, in vertical writing too; a box of

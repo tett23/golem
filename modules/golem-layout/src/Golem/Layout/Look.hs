@@ -231,7 +231,11 @@ data Look = Look
     (root ADR 0631): an opening or a closing bracket for the aki and the
     line breaking, whatever the character; Nothing for any other text.
     A character of both scripts keeps its own class
-    -} lkQuoteClass :: !(Maybe CharClass)
+    -} lkQuoteClass :: !(Maybe CharClass),
+    {- | the text is the number a [ref-number] sets (root ADR 0653): the
+    line does not break between its first character and an ideograph
+    right before it. Only the line breaking reads it
+    -} lkRefNumber :: !Bool
   }
   deriving stock (Eq, Ord, Show)
 
@@ -304,4 +308,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False Nothing
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False Nothing False
