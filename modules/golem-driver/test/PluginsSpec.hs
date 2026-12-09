@@ -1406,17 +1406,20 @@ pluginTests =
               ds -> assertFailure (show ds),
         testCase "root ADR 0609 I7, I8: a table with an unknown table style a plugin puts first is G02318 at the block after it, with the value plugin as related" $
           withSystemTempDirectory "golem-prepend" $ \dir -> do
-            -- a table of one cell, of the table style nostyle, at the top of the file of chapters/01.gm (FileId 1)
-            let cell = [Text (mkSpan (FileId 1) 0 0) "表"]
-                table = Block (mkSpan (FileId 1) 0 0) Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [] [[cell]] (Just "nostyle")))
+            -- a table of one column, a header cell and a body cell, of the table style nostyle,
+            -- at the top of the file of chapters/01.gm (FileId 2, after front.gm)
+            let top = mkSpan (FileId 2) 0 0
+                cell = [Text top "表"]
+                table = Block top Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "nostyle")))
                 -- [abi, file, [table]]: the block after the four bytes of the heads
-                block = BS.drop 4 (encodeDocument (Document (FileId 1) [table]))
+                block = BS.drop 4 (encodeDocument (Document (FileId 2) [table]))
                 escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
             src <- TIO.readFile "../golem-plugin/test/plugins/prepend-block.wat"
             let filled =
                   T.replace "{{BLOCK_LEN_PLUS_2}}" (T.pack (show (BS.length block + 2)))
                     . T.replace "{{BLOCK_LEN}}" (T.pack (show (BS.length block)))
                     . T.replace "{{BLOCK}}" (escape block)
+                    . T.replace "{{FILE}}" "2"
                     . T.replace "{{ABI}}" "9"
                     $ src
             TIO.writeFile (dir </> "prepend.wat") filled
