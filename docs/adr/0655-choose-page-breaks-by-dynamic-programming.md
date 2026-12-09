@@ -1,6 +1,6 @@
 # ADR 0655: 改ページを、原稿の改ページで区切った範囲ごとの動的計画法で選ぶ
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

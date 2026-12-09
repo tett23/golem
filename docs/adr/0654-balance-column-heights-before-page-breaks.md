@@ -1,6 +1,6 @@
 # ADR 0654: 本の終わりと改ページの前で、段の高さをそろえる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
