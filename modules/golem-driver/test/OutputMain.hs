@@ -31,6 +31,7 @@ import TableCaptionsSpec (tableCaptionsTests)
 import StyleTablesSpec
 import TableFilesSpec
 import TableJoinPdfSpec (tableJoinPdfTests)
+import TableRowNumbersSpec (tableRowNumbersTests)
 import TableRulesSpec (tableRulesTests)
 import Test.Tasty
 import TocStylesSpec (tocStylesTests)
@@ -86,6 +87,7 @@ tests skips =
              testGroup "table numbers, captions, column widths and cell styles (docs/adr/0262)" tableCaptionsTests,
              testGroup "the rules of tables by their table styles (root ADR 0526)" tableRulesTests,
              testGroup "joined cells and line breaks in cells in the PDF (root ADR 0636)" tableJoinPdfTests,
+             testGroup "the numbers of the rows of tables in diagnostics (root ADR 0637)" tableRowNumbersTests,
              forceTableTests,
              testGroup "the paragraphs of captions and sidenotes in HTML and EPUB (root ADR 0506)" captionParagraphsHtmlTests,
              testGroup "table column widths (golem-driver ADR 0037)" columnWidthTests,

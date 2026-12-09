@@ -13,7 +13,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..), inlineText)
 import Golem.Doc.Cbor (encodeDocument)
-import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..))
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..), plainTable)
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
@@ -347,6 +347,64 @@ withTablePlugin source k = withSystemTempDirectory "golem-style-table" $ \tmp ->
   BS.writeFile (project </> "style.toml") (horizontalStyle <> "\n[table-styles.personal]\ncolumns = false\n\n[table-styles.other]\nrows = false\n")
   TIO.writeFile (project </> "a.gm") source
   lockIn [("tb", tmp </> "tb.wat")] project (k project)
+
+{- | The codes and the messages of the errors of a one-chapter project, a.gm,
+built to PDF in fiveLines with the plugins (name, wat file) locked and the
+declarations given (root ADR 0637).
+-}
+pdfErrorsWith :: [(T.Text, FilePath)] -> BS.ByteString -> T.Text -> IO [(T.Text, T.Text)]
+pdfErrorsWith plugins decl source = withSystemTempDirectory "golem-row-numbers" $ \tmp -> do
+  let project = tmp </> "p"
+  createDirectoryIfMissing True project
+  writeProject project (miniManifest <> decl) fiveLines source []
+  lockIn plugins project $ do
+    r <- build (defaultOptions project) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+    pure [(c, diagMessage d) | d <- brDiagnostics r, isError d, let DiagnosticCode c = diagCode d]
+
+{- | fixed.wat in a directory as a plugin whose block command tbl answers with
+the table given, at the span of the call @tbl at the start of a.gm; the
+path of its wat file.
+-}
+tablePluginAt :: FilePath -> (SrcSpan -> Table) -> IO FilePath
+tablePluginAt dir table = do
+  let call = mkSpan (FileId 1) 0 (BS.length "@tbl\n")
+      blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [Block call Nothing Nothing (TableBlock (table call))]))
+      describe = "\xa1\x66" <> "blocks" <> "\x81\x63" <> "tbl"
+      response = "\x82\x82" <> blocks <> "\x80\x80"
+      escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
+  src <- TIO.readFile "../golem-plugin/test/plugins/fixed.wat"
+  TIO.writeFile (dir </> "tb.wat") $
+    T.replace "{{ABI}}" "9"
+      . T.replace "{{DESCRIBE}}" (escape describe)
+      . T.replace "{{DESCRIBE_LEN}}" (T.pack (show (BS.length describe)))
+      . T.replace "{{RESPONSE}}" (escape response)
+      . T.replace "{{RESPONSE_LEN}}" (T.pack (show (BS.length response)))
+      $ src
+  pure (dir </> "tb.wat")
+
+-- | A cell of more lines than a page of fiveLines holds.
+tallCell :: T.Text
+tallCell = T.replicate 400 "あ"
+
+-- | G07042 at a row.
+rowTooTall :: Int -> (T.Text, T.Text)
+rowTooTall n = ("G07042", "表の " <> T.pack (show n) <> " 行目が見出しの行とともに一ページに収まりません")
+
+-- | The numbers of the rows of the tables of plugins in diagnostics (root ADR 0637).
+pluginTableRowTests :: [TestTree]
+pluginTableRowTests =
+  [ -- a table of no header row and a body of cells is not valid IR (Golem.Doc.Validate): the plugin's table has one
+    testCase "root ADR 0637 I4: G07042 for the first body row of a table a plugin returns with a header row is row 2" $
+      withSystemTempDirectory "golem-plugin-table" $ \dir -> do
+        wat <- tablePluginAt dir (\call -> plainTable [AlignDefault] [[Text call "項"]] [[[Text call tallCell]]])
+        pdfErrorsWith [("tb", wat)] (pluginDeclOf "tb" "") "@tbl\n" >>= (@?= [rowTooTall 2]),
+    testCase "root ADR 0637 I5: G07042 for the first body row of a | table through a filter of a plugin is row 2" $
+      pdfErrorsWith
+        [("identity", "identity.wat")]
+        (pluginDeclOf "identity" "" <> "\n[[filters]]\nplugin = \"identity\"\nfilter = \"same\"\nfiles = [\"a.gm\"]\n")
+        ("| 項 |\n|---|\n| " <> tallCell <> " |\n")
+        >>= (@?= [rowTooTall 2])
+  ]
 
 -- | The table style names of the tables of a.gm, and the codes of the diagnostics.
 pluginTableStyles :: FilePath -> IO ([Maybe T.Text], [DiagnosticCode])
@@ -1379,7 +1437,7 @@ pluginTests =
     <> kansujiTests
     <> autoTcyTests
     <> tsvTableTests
-    <> map needsWat2wasm (blockCommandTests <> styleTableTests <> blockOverrideTests)
+    <> map needsWat2wasm (blockCommandTests <> styleTableTests <> pluginTableRowTests <> blockOverrideTests)
     <> pluginFigureTests
     <> map needsWat2wasm watPluginTests
   where
