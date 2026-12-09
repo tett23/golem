@@ -64,14 +64,17 @@ data ColourIssue = PaintIssue !Text | ImageTooLarge | BitmapIssue !Text
 {- | Where a glyph is drawn, as its glyph run draws it: the size, the a,
 b, c and d of its text matrix, its origin, the point of the glyph (in em)
 that goes to the origin (the vertical origin of Identity-V, or (0, 0)),
-and whether it stands upright in vertical text.
+whether it stands upright in vertical text, and whether it is fitted into
+the advance of one em and the virtual body (a glyph of horizontal
+shaping, turned in vertical text or not, root ADR 0644).
 -}
 data Placement = Placement
   { plSize :: !Sp,
     plMatrix :: !(Rational, Rational, Rational, Rational),
     plOrigin :: !(Sp, Sp),
     plAnchor :: !(Rational, Rational),
-    plUpright :: !Bool
+    plUpright :: !Bool,
+    plFit :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -187,7 +190,15 @@ drawColourGlyph dpi foreground face g placement = case cfPaint face g of
   GlyphPaint _ commands | colr face g -> Just $ case paintNodes commands of
     Left why -> Left (PaintIssue why)
     Right nodes ->
-      let toPage = placementAffine (cfUnitsPerEm face) placement
+      let placed = placementAffine (cfUnitsPerEm face) placement
+          u = fromIntegral (cfUnitsPerEm face)
+          -- the box the paint covers, in font units
+          extent = do
+            Rect (Sp bx) (Sp by) (Sp bw) (Sp bh) <- paintBox (PaintEnv face foreground identity (defaultBox face)) identity Nothing nodes
+            pure (fromIntegral bx, fromIntegral by, fromIntegral (bx + bw), fromIntegral (by + bh))
+          toPage
+            | plFit placement, Just box <- extent = compose placed (fitAffine u (fromRational (cfAdvance face g) * u) box)
+            | otherwise = placed
           env = PaintEnv face foreground toPage (defaultBox face)
        in case vectorMarks env toPage Nothing nodes of
             Just (marks, Just bounds) -> Right (ColourDrawing VectorColour marks bounds)
@@ -205,6 +216,25 @@ vertical origin (root ADR 0629). A glyph turned in vertical text turns its
 image with it, by the 90 degrees of its matrix, without shrinking it
 (root ADR 0629). The image is drawn without the slant of the run.
 -}
+{- | From the drawing of a glyph to the drawing fitted into the advance of
+one em and the virtual body (root ADR 0644), in units of u to the em, from
+its advance and the box of its drawing (left, bottom, right, top): when the
+advance or the larger side of the box is more than the em, the drawing is
+scaled uniformly so that its larger side is at most the em, its centre
+moved to the middle of the advance of at most one em and to the centre of
+the virtual body, 0.38 em above the baseline. Otherwise it stays.
+-}
+fitAffine :: Double -> Double -> (Double, Double, Double, Double) -> Affine
+fitAffine u advance (l, b, r, t)
+  | advance <= u && largest <= u = identity
+  | otherwise = (s, 0, 0, s, min advance u / 2 - s * (l + r) / 2, 0.38 * u - s * (b + t) / 2)
+  where
+    largest = max (r - l) (t - b)
+    s = if largest > u then u / largest else 1
+
+identity :: Affine
+identity = (1, 0, 0, 1, 0, 0)
+
 bitmapDrawing :: ColourFace -> Int -> Placement -> Maybe (Either ColourIssue ColourDrawing)
 bitmapDrawing face g placement = do
   raw <- cfBitmap face g
@@ -232,7 +262,10 @@ bitmapDrawing face g placement = do
         _ -> cx
       corner (px, py) = (across + scale * (px - cx), cy + scale * (py - cy))
       u = fromIntegral (cfUnitsPerEm face)
-      m = placementAffine (cfUnitsPerEm face) placement
+      fit
+        | plFit placement && not vertical = fitAffine u (fromRational (cfAdvance face g) * u) (left * u, (top - h) * u, (left + w) * u, top * u)
+        | otherwise = identity
+      m = compose (placementAffine (cfUnitsPerEm face) placement) fit
       points = [toSp (apply m (x * u, y * u)) | (x, y) <- map corner [(left, top - h), (left + w, top)]]
       rect = case points of
         [(x0, y0), (x1, y1)] -> Rect (min x0 x1) (min y0 y1) (abs (x1 - x0)) (abs (y1 - y0))
@@ -263,7 +296,7 @@ defaultBox face = let u = fromIntegral (cfUnitsPerEm face) in (0, -0.12 * u, u, 
 by the size over the units per em, about the anchor.
 -}
 placementAffine :: Int -> Placement -> Affine
-placementAffine upem (Placement size (a, b, c, d) (x, y) (ax, ay) _) =
+placementAffine upem (Placement size (a, b, c, d) (x, y) (ax, ay) _ _) =
   let s = fromIntegral (unSp size) / fromIntegral upem
       sz = fromIntegral (unSp size)
       r = fromRational :: Rational -> Double

@@ -443,8 +443,16 @@ provide fid colouredFaces body roles ruleFaces variants =
     faceAt i = faces !! max 0 (min (length faces - 1) i)
     -- the colour glyphs of a face that has them, at its coordinates (root ADR 0596, root ADR 0594)
     colourAt i = case drop (max 0 i) colouredFaces of
-      (f, _, True) : _ -> Just (ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f))
+      (f, _, True) : _ ->
+        Just (ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f) (\g -> maybe 1 (\m -> toInteger (gmAdvance m) % toInteger (fontUnitsPerEm f)) (glyphMetrics f g)))
       _ -> Nothing
+    {- the advance of an emoji glyph of horizontal shaping, at most one em
+    when the PDF draws it in colour (root ADR 0644): line breaking takes the
+    advance the drawing is fitted into. Only the emoji boxes of unicode-fonts
+    take it, not the colour glyphs of other runs. -}
+    colourAdvance ix g emAdvance
+      | emAdvance > 1, Just face <- colourAt ix, colourDrawable face g = 1
+      | otherwise = emAdvance
     fontAt = fst . faceAt
     roleOf role = case Map.lookup role roles of
       Just (Nothing, Nothing, _, _, _) -> roleOf body
@@ -567,7 +575,7 @@ provide fid colouredFaces body roles ruleFaces variants =
                             Just metrics <- glyphMetrics f g,
                             -- an outline, or colour the PDF draws (root ADR 0596, root ADR 0594)
                             gmHasOutline metrics || maybe False (`colourDrawable` g) (colourAt ix) ->
-                              Just (draw ix g (em f xa) (em f xo) (em f yo))
+                              Just (draw ix g (if vertical then em f xa else colourAdvance ix g (em f xa)) (em f xo) (em f yo))
                         _ -> Nothing
                 missing = draw base 0 (maybe 1 (em (fontAt base) . gmAdvance) (glyphMetrics (fontAt base) 0)) 0 0
                 selected = variedIndex s (clusterFace p)

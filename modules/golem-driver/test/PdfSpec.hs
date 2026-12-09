@@ -2260,8 +2260,7 @@ inlineCodeBackgroundTests =
               if isDir then filesUnder f else pure [f]
           )
           names
-    hex = concatMap (\w -> [digits !! fromIntegral (w `div` 16), digits !! fromIntegral (w `mod` 16)]) . BS.unpack
-    digits = "0123456789abcdef" :: String
+    hex = hexOf
     withCodeHtml style src k = withSystemTempDirectory "golem-code-html" $ \tmp -> do
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "\n[targets.html]\n")
       BS.writeFile (tmp </> "style.toml") (withBodyFont style)
@@ -2422,6 +2421,88 @@ notoEmojiPdf target style source = do
   emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
   colourPdfFor target (style <> colourStyle "emoji") [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)] source
 
+-- | The manifest of 'colourPdf' with a value of color-glyphs in [targets.pdf] (root ADR 0644).
+colorGlyphsManifest :: T.Text -> BS.ByteString
+colorGlyphsManifest value = replaceIn "[targets.pdf]\n" ("[targets.pdf]\ncolor-glyphs = \"" <> value <> "\"\n") miniManifest <> "\n[targets.pdf-screen]\n"
+
+{- | A PDF for print with color-glyphs = "flatten" (root ADR 0644), of
+Noto Serif JP and an emoji font of the fixtures, in a style with the
+paths of the master page.
+-}
+flattenedPdf :: FilePath -> BS.ByteString -> T.Text -> IO (BuildResult, ColourPdf)
+flattenedPdf font extra source = do
+  noto <- notoBytes
+  emoji <- BS.readFile ("test/fixtures/colour-fonts/" <> font)
+  colourPdfWith (colorGlyphsManifest "flatten") TargetPdf (horizontalStyle <> colourStyle "emoji" <> extra) [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)] source
+
+{- | The swatches pale (10% cyan) and ink, for the grounds of flattened
+emoji.
+-}
+groundSwatches :: BS.ByteString
+groundSwatches = "\n[color.swatches.pale]\ncmyk = [10, 0, 0, 0]\n[color.swatches.ink]\ncmyk = [0, 0, 0, 100]\n"
+
+{- | A path of the master page stroked with a line of 1pt in pale, in pt
+from the top left corner of the trimmed page: 海😀海 puts the emoji from
+66.69pt to 76.69pt across and from 51.0pt to 61.0pt down.
+-}
+masterLine :: BS.ByteString -> BS.ByteString
+masterLine path =
+  groundSwatches
+    <> "[line-styles.across]\nweight = \"1pt\"\ncolor = \"pale\"\n[paths.ground]\nunit = \"pt\"\npath = \""
+    <> path
+    <> "\"\nline-style = \"across\"\n[masters.body]\npaths = [\"ground\"]\n"
+
+{- | A path of the master page filled with a gradient, in pt as for
+'masterLine'.
+-}
+masterFill :: BS.ByteString -> BS.ByteString -> BS.ByteString
+masterFill path fill =
+  groundSwatches
+    <> "[gradients.wash]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"200pt\", \"0pt\"]\nstops = [{ at = 0, color = \"pale\" }, { at = 1, color = \"ink\" }]\n"
+    <> "[paths.ground]\nunit = \"pt\"\npath = \""
+    <> path
+    <> "\"\nfill = \""
+    <> fill
+    <> "\"\n[masters.body]\npaths = [\"ground\"]\n"
+
+{- | The CMYK samples of the one image of a PDF drawn at 600 pixels an inch,
+found among its streams by their length.
+-}
+cmykSamplesOf :: ColourPdf -> Maybe BS.ByteString
+cmykSamplesOf pdf = case imageSizes (pageContent pdf) of
+  [(w, h)] ->
+    let cols = round (w * 600 / 72) :: Int
+        rows = round (h * 600 / 72) :: Int
+     in case [st | st <- cpStreams pdf, BS.length st == cols * rows * 4] of
+          [st] -> Just st
+          _ -> Nothing
+  _ -> Nothing
+
+{- | 海, an emoji colour glyph, 海 in horizontal text, with no space
+between them: the glyph advances one em, and its one image is in
+the box of that advance and the virtual body, its larger side one em, its
+centre at the centre of the box (root ADR 0644). The size is 10pt; the
+virtual body runs from 1.2pt below the baseline to 8.8pt above it.
+-}
+withinEmBox :: ColourPdf -> Assertion
+withinEmBox pdf = case (imageMatrices (pageContent pdf), textGlyphs (pageContent pdf)) of
+  ([m@(a, b, c, d, e, f)], [g1, g2]) -> do
+    let num t = read (BC.unpack t) :: Double
+        x0 = num (dX g1) + 10
+        base = num (dY g1)
+        near x y = abs (x - y) <= 0.01
+    assertBool (show (dX g1, dX g2)) (near (num (dX g2)) (x0 + 10))
+    assertBool (show m) (b == 0 && c == 0 && near (max a d) 10)
+    assertBool (show (m, x0)) (near (e + a / 2) (x0 + 5) && near (f + d / 2) (base + 3.8))
+    assertBool (show (m, x0)) (e >= x0 - 0.01 && e + a <= x0 + 10.01 && f >= base - 1.21 && f + d <= base + 8.81)
+  other -> assertFailure (show other)
+
+-- | Bytes in lower-case hexadecimal.
+hexOf :: BS.ByteString -> String
+hexOf = concatMap (\w -> [digits !! fromIntegral (w `div` 16), digits !! fromIntegral (w `mod` 16)]) . BS.unpack
+  where
+    digits = "0123456789abcdef"
+
 -- | The style of the colour tests in vertical text (root ADR 0629).
 colourVerticalStyle :: BS.ByteString
 colourVerticalStyle = replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)
@@ -2461,10 +2542,6 @@ imageMatrices content = go [identity] [] (BC.words content)
 -- | The lengths of the two sides of an image, along its width and its height.
 imageSides :: (Double, Double, Double, Double, Double, Double) -> [Double]
 imageSides (a, b, c, d, _, _) = [sqrt (a * a + b * b), sqrt (c * c + d * d)]
-
--- | A matrix as six numbers rounded to four places.
-round6 :: (Double, Double, Double, Double, Double, Double) -> [Double]
-round6 (a, b, c, d, e, f) = [fromIntegral (round (v * 10000) :: Integer) / 10000 | v <- [a, b, c, d, e, f]]
 
 -- | The placements of the images a content stream draws: @w 0 0 h x y cm /ImN Do Q@.
 imagePlacements :: BS.ByteString -> [(Double, Double, Double, Double)]
@@ -2532,8 +2609,12 @@ colourPdf :: BS.ByteString -> [(FilePath, BS.ByteString)] -> T.Text -> IO (Build
 colourPdf = colourPdfFor TargetPdf
 
 colourPdfFor :: Target -> BS.ByteString -> [(FilePath, BS.ByteString)] -> T.Text -> IO (BuildResult, ColourPdf)
-colourPdfFor target style files source = withSystemTempDirectory "golem-colour" $ \tmp -> do
-  writeProject tmp (miniManifest <> "\n[targets.pdf-screen]\n") style source files
+colourPdfFor = colourPdfWith (miniManifest <> "\n[targets.pdf-screen]\n")
+
+-- | 'colourPdfFor' with a manifest.
+colourPdfWith :: BS.ByteString -> Target -> BS.ByteString -> [(FilePath, BS.ByteString)] -> T.Text -> IO (BuildResult, ColourPdf)
+colourPdfWith manifest target style files source = withSystemTempDirectory "golem-colour" $ \tmp -> do
+  writeProject tmp manifest style source files
   r <- build (defaultOptions tmp) {optTargets = Just [target]}
   case filter (".pdf" `isSuffixOf`) (brWritten r) of
     [path] -> do
@@ -2827,8 +2908,9 @@ ligatureTests =
       imagesDrawn (pageContent pdf) @?= 1
       -- the emoji keeps its selector in the text layer
       assertBool "the emoji presentation is extracted" ("\x2764\xFE0F\x2764" `T.isPrefixOf` extractedText (unicodeOf pdf) (pageContent pdf)),
-    testCase "root ADR 0594 I2: an emoji that fits at the end of a line stays there, one that does not goes to the next line" $
-      forM_ [(10, False), (11, True)] $ \(n, moved) -> do
+    -- the advance of the emoji is one em, no longer its 1.245 em (root ADR 0644)
+    testCase "root ADR 0644 I1: an emoji that fits at the end of a line stays there, one that does not goes to the next line" $
+      forM_ [(11, False), (12, True)] $ \(n, moved) -> do
         (_, pdf) <- notoEmojiPdf TargetPdf horizontalStyle (T.replicate n "海" <> "\x1F600\n")
         case (imageOrigins (pageContent pdf), textGlyphs (pageContent pdf)) of
           ([(_, y)], g : _) -> do
@@ -2876,11 +2958,13 @@ ligatureTests =
       filter isError (brDiagnostics hidden) @?= []
       imageCount concealed @?= 0
       extractedText (unicodeOf concealed) (pageContent concealed) @?= "",
-    testCase "root ADR 0629 I1: a bitmap glyph turned in vertical text turns its image, its sides those of horizontal text" $ do
+    testCase "root ADR 0644 I3: a colour digit of unicode-fonts is not an emoji box, and is placed and turned as root ADR 0629 places it" $ do
       (_, flat) <- notoSubsetPdf horizontalStyle '1'
       (_, turned) <- notoSubsetPdf colourVerticalStyle '1'
       case (imageMatrices (pageContent flat), imageMatrices (pageContent turned)) of
-        ([h@(_, _, _, _, _, _)], [v@(a, b, c, d, _, _)]) -> do
+        ([h@(a', b', c', d', e', f')], [v@(a, b, c, d, _, _)]) -> do
+          -- the image of horizontal text before root ADR 0644
+          assertBool (show h) (all (< 0.0001) (zipWith (\x y -> abs (x - y)) [a', b', c', d', e', f'] [12.4771, 0, 0, 11.7431, 69.1929, 532.9749]))
           -- turned 90 degrees clockwise, as the glyph run of the digit is
           assertBool (show v) (abs a < 0.01 && abs d < 0.01 && b < 0 && c > 0)
           assertBool (show (h, v)) (all (< 0.01) (zipWith (\x y -> abs (x - y)) (imageSides h) (imageSides v)))
@@ -2895,11 +2979,67 @@ ligatureTests =
           assertBool (show (m, centre)) (abs (e + (a + c) / 2 - centre) <= 0.01)
           assertBool (show m) (all (<= 10.0001) (imageSides m) && b == 0 && c == 0 && d > 0)
         other -> assertFailure (show other),
-    testCase "root ADR 0629 I4: the images of horizontal text are placed as before" $ do
-      (_, digit) <- notoSubsetPdf horizontalStyle '1'
-      (_, heart) <- notoSubsetPdf horizontalStyle '\x2764'
-      map round6 (imageMatrices (pageContent digit) <> imageMatrices (pageContent heart))
-        @?= [[12.4771, 0, 0, 11.7431, 69.1929, 532.9749], [12.4771, 0, 0, 11.7431, 66.6929, 532.9749]],
+    testCase "root ADR 0644 I1, I2: the images of horizontal text larger than the em are shrunk into the advance of one em and the virtual body" $ do
+      -- U+2764 alone is not an emoji cluster without U+FE0F, and keeps its advance, as the digit does
+      (_, grin) <- notoEmojiPdf TargetPdf horizontalStyle "海\x1F600海\n"
+      withinEmBox grin,
+    testCase "root ADR 0644 I1: the vector emoji of COLR v1 advance one em each" $ do
+      noto <- notoBytes
+      colr <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-subset.ttf"
+      (_, pdf) <- colourPdf (horizontalStyle <> colourStyle "emoji") [("fonts/body.otf", noto), ("fonts/colour.ttf", colr)] "海\x1F600海\x2764\xFE0F海\n"
+      [dX g | g <- textGlyphs (pageContent pdf)] @?= ["56.6929", "76.6929", "96.6929"],
+    testCase "root ADR 0644 I4, I5: flatten draws a bitmap emoji as a DeviceCMYK image without a soft mask, on the white of the paper" $ do
+      (r, pdf) <- flattenedPdf "NotoColorEmoji-subset.ttf" "" "海\x1F600海\n"
+      filter isError (brDiagnostics r) @?= []
+      imagesDrawn (pageContent pdf) @?= 1
+      assertBool "no soft mask" (not ("/SMask" `BS.isInfixOf` cpRaw pdf))
+      assertBool "a DeviceCMYK image" ("/ColorSpace /DeviceCMYK" `BS.isInfixOf` cpRaw pdf)
+      -- the top left corner of the emoji is transparent: the white of the paper
+      fmap (BS.unpack . BS.take 4) (cmykSamplesOf pdf) @?= Just [0, 0, 0, 0],
+    testCase "root ADR 0644 I5: the transparent pixels of a flattened emoji are the process colour of the paragraph background under the whole box" $ do
+      (r, pdf) <- flattenedPdf "NotoColorEmoji-subset.ttf" (groundSwatches <> "[paragraph-styles.body]\nbackground = \"pale\"\npadding = \"1zw\"\n") "海\x1F600海\n"
+      filter isError (brDiagnostics r) @?= []
+      -- 10% cyan
+      fmap (BS.unpack . BS.take 4) (cmykSamplesOf pdf) @?= Just [26, 0, 0, 0],
+    testCase "root ADR 0644 I4: flatten paints a COLR v1 vector emoji in DeviceCMYK, not sRGB" $ do
+      noto <- notoBytes
+      colr <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-subset.ttf"
+      (kept, keep) <- colourPdfWith (colorGlyphsManifest "keep") TargetPdf (horizontalStyle <> colourStyle "emoji") [("fonts/body.otf", noto), ("fonts/colour.ttf", colr)] "海\x1F600海\n"
+      (r, flat) <- flattenedPdf "NotoColorEmojiCOLRv1-subset.ttf" "" "海\x1F600海\n"
+      filter isError (brDiagnostics kept) @?= []
+      filter isError (brDiagnostics r) @?= []
+      assertBool "keep paints in sRGB" ("/GolemSRGB cs" `BS.isInfixOf` pageContent keep)
+      assertBool "flatten does not" (not ("/GolemSRGB cs" `BS.isInfixOf` pageContent flat))
+      imagesDrawn (pageContent flat) @?= 0,
+    testCase "root ADR 0644 I6: an emoji with a line of process colour across part of its box is one G08140, and no PDF" $ do
+      (r, pdf) <- flattenedPdf "NotoColorEmoji-subset.ttf" (masterLine "M 60 56 L 71 56") "海\x1F600海\x1F600\n"
+      map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08140"]
+      cpRaw pdf @?= BS.empty,
+    testCase "root ADR 0644 I6: an emoji over a gradient is G08141, one for each emoji" $ do
+      (r, pdf) <- flattenedPdf "NotoColorEmoji-subset.ttf" (masterFill "M 0 0 L 1000 0 L 1000 1000 L 0 1000 Z" "gradient:wash") "海\x1F600海\x1F600\n"
+      map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08141", DiagnosticCode "G08141"]
+      cpRaw pdf @?= BS.empty,
+    testCase "root ADR 0644 I8: color-glyphs = \"keep\" writes the PDF of no color-glyphs, and the PDF for the screen does not flatten" $ do
+      noto <- notoBytes
+      emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+      let files = [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)]
+          style = horizontalStyle <> colourStyle "emoji"
+      (_, none') <- colourPdfFor TargetPdf style files "海\x1F600海\n"
+      (_, keep) <- colourPdfWith (colorGlyphsManifest "keep") TargetPdf style files "海\x1F600海\n"
+      cpStreams keep @?= cpStreams none'
+      (_, screen) <- colourPdfFor TargetPdfScreen style files "海\x1F600海\n"
+      (_, screenFlatten) <- colourPdfWith (colorGlyphsManifest "flatten") TargetPdfScreen style files "海\x1F600海\n"
+      cpStreams screenFlatten @?= cpStreams screen,
+    testCase "root ADR 0644 I3, I8: colour glyphs within the em and text without colour glyphs are drawn as before" $ do
+      (_, v0) <- testGlyphsPdf horizontalStyle "海\xF0E00海\xF0200海\n"
+      (_, vs15) <- notoEmojiPdf TargetPdf horizontalStyle "海\x2764\xFE0E海\n"
+      (_, up) <- notoEmojiPdf TargetPdf colourVerticalStyle "海\x1F600海\n"
+      -- the sha256 of the content streams before root ADR 0644
+      map (hexOf . sha256 . pageContent) [v0, vs15, up]
+        @?= [ "f04a33ea03b1d4ff582b17c4694e77c926387af80faaac345d50b7958e8884eb",
+              "2b7007b0d53257ae2cdeff36e8cda24f43c284035b401903dd53083be3e878f0",
+              "b2d7e05dfb1d3373ec9ea7a84153705e36ed06992d9d37592494ec90cae1e197"
+            ],
     testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
       (_, serif) <- realLatinFonts
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"

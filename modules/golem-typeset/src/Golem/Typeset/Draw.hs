@@ -75,6 +75,7 @@ import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole 
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
+import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
@@ -710,7 +711,12 @@ data DrawEnv = DrawEnv
     deFrameImageRefs :: Map (Text, Int) P.ImageRef,
     deConcealment :: !Bool,
     -- | whether the PDF is for the screen: colour glyph images at 300 dpi, not 600 (root ADR 0596)
-    deScreen :: !Bool
+    deScreen :: !Bool,
+    {- | whether the colour glyphs of emoji are flattened (color-glyphs =
+    "flatten" of the PDF for print, root ADR 0644): each in its glyph box,
+    and every glyph run with the box of its ink, so that the ground under
+    a box is known
+    -} deFlatten :: !Bool
   }
 
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
@@ -760,15 +766,41 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
             dePageCount = length (pagesOf (plPages layout)),
             deManuscriptPaths = layoutPaths inp layout,
             deFrameImageRefs = Map.fromList frameRasters,
-            deConcealment = not (null hideSites),
-            deScreen = screen
+            deConcealment = not (null hideSites) || flatten,
+            deScreen = screen,
+            deFlatten = flatten
           }
+      flatten = not screen && tgPdfColorGlyphs (manifestTargets (projectManifest (piProject inp))) == ColorGlyphsFlatten
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
       hideSites = concatMap (pageHideCommands . docBlocks) (bookDocs (piBook inp))
       beforeHide = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
-      (hideErrors, drawn, affectedLeaves) = case concealPages (pw, ph) resourceIdentity hideSites beforeHide of
+      (hideErrors, concealed, affectedLeaves) = case concealPages (pw, ph) resourceIdentity hideSites beforeHide of
         Left d -> ([d], [], Set.empty)
         Right (pages, leaves) -> ([], pages, leaves)
+      {- the colour glyphs of emoji flattened onto their grounds, and the
+      glyphs whose ground is not one colour, by page (root ADR 0644) -}
+      (drawn, groundIssues)
+        | flatten = unzip [let (cs, issues) = flattenContents (pdContent pd) in (pd {pdContent = cs}, issues) | pd <- concealed]
+        | otherwise = (concealed, [])
+      -- each glyph whose ground is not one colour at the span of its use, in the order drawn (G08140 to G08142)
+      groundErrors =
+        [ diagnostic code Error sp (why <> ": " <> guText u)
+        | (pd, issues) <- zip drawn groundIssues,
+          (u, issue) <- matchUses [u | u <- pdUses pd, ColouredGlyph {} <- [guOutlineStatus u]] issues,
+          -- at the characters of the emoji, so that each emoji has its own error
+          let sp = guAt u
+              (code, why) = case issue of
+                GroundEdge -> ("G08140", "絵文字のカラーグリフの箱に背景の端がかかるため、平らにできません")
+                GroundOverlap -> ("G08141", "絵文字のカラーグリフの箱に図版、グラデーションかほかの字が重なるため、平らにできません")
+                GroundSpot -> ("G08142", "絵文字のカラーグリフの下が特色のため、平らにできません")
+        ]
+      -- each issue with the first use of its first glyph not yet taken
+      matchUses candidates = \case
+        [] -> []
+        ((key : _), issue) : rest -> case break (\u -> (guRef u, guGlyph u, guText u) == key) candidates of
+          (before, u : after) -> (u, issue) : matchUses (before <> after) rest
+          (_, []) -> matchUses candidates rest
+        ([], _) : rest -> matchUses candidates rest
       resourceIdentity =
         Map.fromList $
           [(Left imageRef, digest) | (imageRef, (source, _), _) <- rasterFigures, Just digest <- [Map.lookup source (plFigureDigests layout)]]
@@ -939,8 +971,13 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                   -- lazy fields: golem build does not read the content streams (docs/adr ADR 0232)
                   V.vwPaints = P.paintsOf objects,
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
-                  V.vwSpotColorants = P.spotColorants objects
+                  V.vwSpotColorants = P.spotColorants objects,
+                  -- the images of the pages that are not figures: the colour emoji drawn as images (root ADR 0644)
+                  V.vwPageImages = [i | i <- P.pageImagesOf objects, P.pimName i `notElem` figureImageNames],
+                  V.vwTransparencies = P.transparenciesOf objects
                 }
+            -- the names of the XObjects of the figures, as the objects name them (root ADR 0644)
+            figureImageNames = [n | (P.ImageRef _, n) <- Map.toList (P.imageResourceNames Map.empty doc)]
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
          in (output, view)
@@ -984,7 +1021,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       bitmapWarnings = [diagnostic "G08131" Warning sp ("ビットマップのグリフの画像を読めないため、通常の文字として描きます（" <> why <> "）") | (sp, BitmapIssue why) <- colourIssues]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
-   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish, firstUses)
+   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors <> groundErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish, firstUses)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -1157,18 +1194,25 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | otherwise = 0
       gs =
         concat
-          [ [(ix, g, a, t, (synSlant s, strokeOf latin s), tu, extra, o, part, start + c, n - c) | (Shaped ix g a t tu c o part, extra) <- zip shaped (trackingAfter r shaped), let n = nextCluster c]
+          [ [(ix, g, along sh, t, (synSlant s, strokeOf latin s), tu, extra, o, part, start + c, n - c) | (sh@(Shaped ix g _ t tu c o part), extra) <- zip shaped (trackingAfter r shaped), let n = nextCluster c]
           | (start, (role, r, latin)) <- zip runStarts runs,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
                 clusterStarts = IntSet.fromList (map shCluster shaped)
                 nextCluster c = fromMaybe (T.length r) (IntSet.lookupGT c clusterStarts)
           ]
+      {- a horizontal run in vertical text (upright, or tate-chu-yoko) keeps
+      the advances of its colour glyphs, not fitted (root ADR 0644) -}
+      along
+        | pgVertical (deGeom env) && not v = uprightAdvance fonts
+        | otherwise = shAdvance
       runs = runsOf fonts look txt
       runStarts = scanl (+) 0 [T.length r | (_, r, _) <- runs]
       advs = map (Sp . squeezed squeeze . unSp) (scanl (+) 0 [toSp size a + extra | (_, _, a, _, _, _, extra, _, _, _, _) <- gs])
       -- a glyph turned in vertical text: drawn with the horizontal font (golem-driver ADR 0015)
       placed = [(ix, g, t, sb, tu && v && not rotated, off, o, part, offText, chars) | ((ix, g, _, t, sb, tu, _, o, part, offText, chars), off) <- zip gs advs]
+      -- the advance in em of each glyph placed, by its place, glyph and character (root ADR 0644)
+      advanceAt = Map.fromList [((off, g, offText), a) | ((_, g, a, _, _, _, _, _, _, offText, _), off) <- zip gs advs]
       -- the glyphs of a font in a row are one run, in the order of the text (docs/adr ADR 0227)
       marksOf seg = [mark k xs | (k, xs) <- glyphRuns [((ix, sb, tu), (g, t, off, o)) | (ix, g, t, sb, tu, off, o, _, _, _) <- seg]]
       refOf ix tu = ref ix (v && not rotated && not tu)
@@ -1200,7 +1244,14 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             foreground = swatchOf env look
             records = [(refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)], ix, g) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
             -- upright in vertical text: an emoji is drawn by a horizontal run in its box (root ADR 0594)
-            upright placement = placement {plUpright = pgVertical (deGeom env) && (\(_, b, c, _) -> b == 0 && c == 0) (plMatrix placement)}
+            -- otherwise fitted into the advance of one em and the virtual body (root ADR 0644)
+            -- only the emoji boxes of unicode-fonts are fitted and flattened (root ADR 0644)
+            emojiBox =
+              let u = T.concat [txt' | (_, _, txt', _, _, _, _, p', _, _) <- occ, p' /= ClusterRest]
+               in isEmojiCluster u && maybe False (\matches -> matches look u) (unicodeFontMatcher fonts)
+            upright placement =
+              let standing = pgVertical (deGeom env) && (\(_, b, c, _) -> b == 0 && c == 0) (plMatrix placement)
+               in placement {plUpright = standing, plFit = emojiBox && not standing}
             painted = [(r, m, ix, g, lfColour fonts ix >>= \cf -> drawColourGlyph dpi foreground cf g (upright (fst (markPlacement r m)))) | (r, m, ix, g) <- records]
             inside = (,ColorGlyph) <$> outlineSpan occ
         _ <- listToMaybe [() | (_, _, _, _, Just _) <- painted]
@@ -1218,7 +1269,14 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
                     let t = T.concat [txt' | (_, _, txt', _, _, _, _, p', _, _) <- occ, p' /= ClusterRest]
                         kind = if any (\(_, _, k) -> k == ImageColour) parts then ImageColour else VectorColour
                         bounds = foldl1 unionRect [b | (_, b, _) <- parts]
-                     in (ColouredGlyph kind inside, [P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concatMap (\(ms, _, _) -> ms) parts)])
+                        drawing = P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concatMap (\(ms, _, _) -> ms) parts)
+                        -- the glyph box: the advance by the virtual body, through the matrix of each glyph (root ADR 0644)
+                        glyphBox (r, m, _, g) (_, _, _, _, _, off, _, _, offText, _) = emBox (fst (markPlacement r m)) (Map.findWithDefault 1 (off, g, offText) advanceAt)
+                        keys = [(r, g, txt') | ((r, _, _, g), (_, _, txt', _, _, _, _, _, _, _)) <- zip records occ]
+                        boxed
+                          | deFlatten env && emojiBox = P.ColourGlyphBox (foldl1 unionRect (zipWith glyphBox records occ)) keys [drawing]
+                          | otherwise = drawing
+                     in (ColouredGlyph kind inside, [boxed])
       outline occ = do
         sp <- outlineSpan occ
         let records = [(ix, g, refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)]) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
@@ -1345,6 +1403,14 @@ outlineGlyph fonts vertical look (r@(P.FontRef k), g, t, part) original = do
     OutlineUnconvertible kind -> pure ([original], (r, g, t, part, UnsupportedOutline sp kind))
     OutlineReadFailure -> pure ([original], (r, g, t, part, FailedOutline sp))
 
+{- | The box of the advance of a glyph (in em) by the virtual body, from 0.12
+em below the baseline to 0.88 em above it, where its placement puts it
+(root ADR 0644).
+-}
+emBox :: Placement -> Rational -> Rect
+emBox (Placement size (a, b, c, d) (x, y) (ax, ay) _ _) advance =
+  boxAtPoints [(x + toSp size (a * (u - ax) + c * (w - ay)), y + toSp size (b * (u - ax) + d * (w - ay))) | u <- [0, advance], w <- [-12 / 100, 88 / 100]]
+
 {- | Where the glyph run of one glyph draws it (root ADR 0588, root ADR
 0596), and the width of its synthetic bold: Identity-V moves a glyph by
 its W2 origin.
@@ -1360,11 +1426,11 @@ markPlacement (P.FontRef k) mark =
            in (s, w, if rotated then (0, negate h, 1, negate slant) else (h, 0, slant, 1), gx, gy)
         P.TransformedGlyphRun _ s w [(m, _, gx, gy)] -> (s, w, m, gx, gy)
         _ -> error "markPlacement: expected one glyph"
-   in (Placement size matrix (x, y) (if odd k then (1 / 2, 88 / 100) else (0, 0)) False, stroke)
+   in (Placement size matrix (x, y) (if odd k then (1 / 2, 88 / 100) else (0, 0)) False False, stroke)
 
 drawOutline :: P.FontRef -> P.Mark -> [OutlineSegment] -> ([P.Mark], Rect)
 drawOutline r mark segments =
-  let (Placement size (a, b, c, d) (x, y) (vx, vy) _, stroke) = markPlacement r mark
+  let (Placement size (a, b, c, d) (x, y) (vx, vy) _ _, stroke) = markPlacement r mark
       point (px, py) = (x + toSp size (a * (px - vx) + c * (py - vy)), y + toSp size (b * (px - vx) + d * (py - vy)))
       paths = subpaths point segments
       coordinates = [p | G.SubPath start segs _ <- paths, p <- start : concatMap segmentPoints segs]
@@ -2008,7 +2074,7 @@ drawLineAt env (x0, y0) sl =
                   | vertical ->
                       let (ox, oy) = origin off
                           flat = look {lkTracking = 0, lkBaselineShift = 0}
-                          width = lookWidth fonts flat (bcText c)
+                          width = lookWidthBy fonts (uprightAdvance fonts) flat (bcText c)
                           baseline = oy - Sp (unSp size `div` 2) - toSp size (lfEmBoxCentral fonts (japaneseFace env look))
                        in whole (runAtU env (whoOf V.PartBase c) flat False False 0 (ox + lkBaselineShift look - Sp (unSp width `div` 2), baseline) (bcText c))
                 KindWarichu ->
@@ -3092,6 +3158,8 @@ concealMarks rs@((firstRequest, _) :| _) position marks = do
       P.ConcealableGlyphs (Just r) _ _ -> bounded r m
       P.ConcealableGlyphs Nothing _ _ -> unknown
       P.OutlineCluster _ r _ _ -> bounded r m
+      -- the glyph box of an emoji to flatten covers its drawing (root ADR 0644)
+      P.ColourGlyphBox r _ _ -> bounded r m
       P.Rule r -> bounded r m
       P.Disc x y d -> bounded (Rect (x - d) (y - d) (2 * d) (2 * d)) m
       P.Image _ r -> bounded r m
@@ -3133,6 +3201,7 @@ markProvenance = \case
   P.ActualText _ ms -> nested ms
   P.Translated _ _ ms -> nested ms
   P.Turned _ _ ms -> nested ms
+  P.ColourGlyphBox _ _ ms -> nested ms
   _ -> mempty
   where
     nested = mconcat . map markProvenance

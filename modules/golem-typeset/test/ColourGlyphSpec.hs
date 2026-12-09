@@ -3,6 +3,7 @@ module ColourGlyphSpec (colourGlyphTests) where
 
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)
+import Data.Ratio ((%))
 import Data.Text (Text)
 import Golem.Font
 import Golem.Length (Sp (..))
@@ -44,8 +45,8 @@ colourGlyphTests =
             rotate = let (c, s') = (cos 0.3, sin 0.3) in (c, s', negate s', c, 10, 20)
             squash = (1, 0, 0, 0.5, 0, 0)
             kindOf commands =
-              let face = ColourFace 1000 (const (GlyphPaint ColrV1 commands)) (const Nothing) (const (OutlinePath square))
-               in fmap (fmap cdKind) (drawColourGlyph 600 Nothing face 1 (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False))
+              let face = ColourFace 1000 (const (GlyphPaint ColrV1 commands)) (const Nothing) (const (OutlinePath square)) (const 1)
+               in fmap (fmap cdKind) (drawColourGlyph 600 Nothing face 1 (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False False))
             clipped t fill = [PushTransform t, PushClipGlyph 2, fill, PopClip, PopTransform]
         kindOf (clipped rotate (FillLinear (0, 0) (500, 0) (0, 500) ExtendPad stops)) @?= Just (Right VectorColour)
         kindOf (clipped rotate (FillLinear (0, 0) (500, 0) (0, 500) ExtendRepeat stops)) @?= Just (Right ImageColour)
@@ -65,8 +66,8 @@ colourGlyphTests =
       testCase "root ADR 0596 I2, I4: a glyph that needs an image gives the same image wherever it is drawn at one size" $ do
         bytes <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
         f <- loadFontAt defaultInstance bytes >>= either (assertFailure . show) pure
-        let face = ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f)
-            at x y = drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (Sp x, Sp y) (0, 0) False)
+        let face = faceOf f
+            at x y = drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (Sp x, Sp y) (0, 0) False False)
             refs d = case d of
               Just (Right (ColourDrawing ImageColour [P.Image r _] _)) -> Just r
               _ -> Nothing
@@ -77,15 +78,16 @@ colourGlyphTests =
           Just (Right (ColourDrawing kind _ _)) -> kind @?= ImageColour
           other -> assertFailure (show other)
         -- an image of more than 2^29 bytes of samples is not drawn (G08133)
-        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (3000 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False) of
+        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (3000 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False False) of
           Just (Left issue) -> issue @?= ImageTooLarge
           other -> assertFailure (show (fmap (fmap cdKind) other))
         -- a COLR v0 glyph is drawn in vectors
-        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0E00") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False) of
+        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0E00") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False False) of
           Just (Right (ColourDrawing kind marks _)) -> (kind, length marks) @?= (VectorColour, 8)
           other -> assertFailure (show other)
     ]
       <> exactEmTests
+      <> fitTests
 
 {- | The rows of the boundaries of root ADR 0629 where the bitmap is
 exactly one em: the bitmap of the heart of Noto Color Emoji, its strike
@@ -95,8 +97,8 @@ exactEmTests :: [TestTree]
 exactEmTests =
   [ testCase "root ADR 0629 I1: a turned bitmap glyph of exactly one em turns its image, the size of horizontal text" $ do
       (face, g) <- exactEmHeart
-      let flat = imageMatrixOf face g (Placement size (1, 0, 0, 1) (Sp 1000000, Sp 2000000) (0, 0) False)
-          turned = imageMatrixOf face g (Placement size (0, -1, 1, 0) (Sp 1000000, Sp 2000000) (0, 0) False)
+      let flat = imageMatrixOf face g (Placement size (1, 0, 0, 1) (Sp 1000000, Sp 2000000) (0, 0) False False)
+          turned = imageMatrixOf face g (Placement size (0, -1, 1, 0) (Sp 1000000, Sp 2000000) (0, 0) False False)
       case (flat, turned) of
         (Just h, Just v@(a, b, c, d, _, _)) -> do
           assertBool (show v) (abs a < tolerance && abs d < tolerance && b < 0 && c > 0)
@@ -105,7 +107,7 @@ exactEmTests =
         other -> assertFailure (show other),
     testCase "root ADR 0629 I2, I3: an upright bitmap glyph of exactly one em is within the em, its centre on the centre line" $ do
       (face, g) <- exactEmHeart
-      case imageMatrixOf face g (Placement size (1, 0, 0, 1) (Sp 1000000, Sp 2000000) (1 / 2, 88 / 100) True) of
+      case imageMatrixOf face g (Placement size (1, 0, 0, 1) (Sp 1000000, Sp 2000000) (1 / 2, 88 / 100) True False) of
         Just m@(a, _, c, _, e, _) -> do
           assertBool (show m) (abs (e + (a + c) / 2 - 1000000) <= tolerance)
           assertBool (show m) (all (<= em + tolerance) (sides m))
@@ -126,7 +128,7 @@ exactEmHeart = do
   bm <- maybe (assertFailure "no bitmap of the heart") pure (glyphBitmap f g)
   let px = maximum [gbAdvance bm, gbWidth bm, gbHeight bm]
       exact = bm {gbPpemX = px, gbPpemY = px}
-  pure (ColourFace (fontUnitsPerEm f) (glyphPaint f) (\h -> if h == g then Just exact else Nothing) (glyphLayerOutline f), g)
+  pure ((faceOf f) {cfBitmap = \h -> if h == g then Just exact else Nothing}, g)
 
 -- | The matrix, in sp, that maps the unit square of the one image of a bitmap glyph onto the page.
 imageMatrixOf :: ColourFace -> Int -> Placement -> Maybe (Double, Double, Double, Double, Double, Double)
@@ -145,6 +147,86 @@ imageMatrixOf face g placement = case drawColourGlyph 600 Nothing face g placeme
       _ -> []
     times (a, b, c, d, e, f) (a', b', c', d', e', f') =
       (a * a' + b * c', a * b' + b * d', c * a' + d * c', c * b' + d * d', e * a' + f * c' + e', e * b' + f * d' + f')
+
+{- | The fit of a colour glyph of horizontal text into the advance of one em
+and the virtual body (root ADR 0644), with the heart of Noto Color Emoji
+(1.2477 em wide and 1.1743 em high, with an advance of 1.245 em) at 10pt,
+its origin at (1000000, 2000000) sp.
+-}
+fitTests :: [TestTree]
+fitTests =
+  [ testCase "root ADR 0644 I1, I2: a bitmap larger than the em is shrunk to the em, centred in the advance and on the centre of the virtual body" $ do
+      (face, g) <- heart
+      case imageMatrixOf face g (fitted (1, 0, 0, 1)) of
+        Just m@(a, b, c, d, e, f) -> do
+          assertBool (show m) (b == 0 && c == 0 && near (max a d) em)
+          assertBool (show m) (near (e + a / 2) (x0 + em / 2) && near (f + d / 2) (y0 + 0.38 * em))
+          assertBool (show m) (within (corners m) (x0, y0 - 0.12 * em, x0 + em, y0 + 0.88 * em))
+        other -> assertFailure (show other),
+    testCase "root ADR 0644 I2: a turned bitmap maps the shrunk box of horizontal text through the matrix of the glyph" $ do
+      (face, g) <- heart
+      case (imageMatrixOf face g (fitted (1, 0, 0, 1)), imageMatrixOf face g (fitted (0, -1, 1, 0))) of
+        (Just h, Just v@(a, b, c, d, _, _)) -> do
+          assertBool (show v) (abs a < tolerance && abs d < tolerance && b < 0 && c > 0)
+          assertBool (show (h, v)) (and (zipWith near (sides h) (sides v)))
+          -- the box (0, -0.12) to (1, 0.88) em turned clockwise
+          assertBool (show v) (within (corners v) (x0 - 0.12 * em, y0 - em, x0 + 0.88 * em, y0))
+        other -> assertFailure (show other),
+    testCase "root ADR 0644 I3: a bitmap within the em with an advance of one em is drawn as before" $ do
+      (face, g) <- exactEmHeart
+      let oneEm = face {cfAdvance = const 1}
+      imageMatrixOf oneEm g (fitted (1, 0, 0, 1)) @?= imageMatrixOf oneEm g (unfitted (1, 0, 0, 1))
+      imageMatrixOf oneEm g (fitted (0, -1, 1, 0)) @?= imageMatrixOf oneEm g (unfitted (0, -1, 1, 0)),
+    testCase "root ADR 0644 I1, I2: a bitmap of 0.9 em with an advance of 1.1 em keeps its size, centred in one em and on the centre of the virtual body" $ do
+      (face, g) <- exactEmHeart
+      bm <- maybe (assertFailure "no bitmap") pure (cfBitmap face g)
+      let px = maximum [gbAdvance bm, gbWidth bm, gbHeight bm]
+          -- the strike scaled so that the largest side is 0.9 em
+          small = bm {gbPpemX = round (fromIntegral px / (0.9 :: Double)), gbPpemY = round (fromIntegral px / (0.9 :: Double))}
+          narrow = face {cfBitmap = \h -> if h == g then Just small else Nothing, cfAdvance = const (11 / 10)}
+      case (imageMatrixOf narrow g (unfitted (1, 0, 0, 1)), imageMatrixOf narrow g (fitted (1, 0, 0, 1))) of
+        (Just before, Just m@(a, _, _, d, e, f)) -> do
+          assertBool (show (before, m)) (and (zipWith near (sides before) (sides m)))
+          assertBool (show m) (maximum (sides m) < 0.95 * em)
+          assertBool (show m) (near (e + a / 2) (x0 + em / 2) && near (f + d / 2) (y0 + 0.38 * em))
+        other -> assertFailure (show other),
+    testCase "root ADR 0644 I1, I2: a vector glyph of 1.5 em is shrunk to the em, centred in the advance and on the centre of the virtual body" $ do
+      let red = PaletteColour 255 0 0 255
+          big = [OutlineMove (0, 0), OutlineLine (3 / 2, 0), OutlineLine (3 / 2, 3 / 2), OutlineLine (0, 3 / 2), OutlineClose]
+          face = ColourFace 1000 (const (GlyphPaint ColrV1 [FillGlyph 2 red])) (const Nothing) (const (OutlinePath big)) (const (3 / 2))
+      case drawColourGlyph 600 Nothing face 1 (fitted (1, 0, 0, 1)) of
+        Just (Right (ColourDrawing VectorColour _ (Rect (Sp x) (Sp y) (Sp w) (Sp h)))) -> do
+          let r = (fromIntegral x, fromIntegral y, fromIntegral w, fromIntegral h) :: (Double, Double, Double, Double)
+              (rx, ry, rw, rh) = r
+          assertBool (show r) (near rw em && near rh em)
+          assertBool (show r) (near (rx + rw / 2) (x0 + em / 2) && near (ry + rh / 2) (y0 + 0.38 * em))
+        other -> assertFailure (show other)
+  ]
+  where
+    size = Sp (10 * 65536)
+    em = 10 * 65536 :: Double
+    (x0, y0) = (1000000, 2000000) :: (Double, Double)
+    fitted m = Placement size m (Sp 1000000, Sp 2000000) (0, 0) False True
+    unfitted m = Placement size m (Sp 1000000, Sp 2000000) (0, 0) False False
+    tolerance = 0.01 * 65536
+    near a b = abs (a - b) <= tolerance
+    sides (a, b, c, d, _, _) = [sqrt (a * a + b * b), sqrt (c * c + d * d)]
+    corners (a, b, c, d, e, f) = [(e + a * u + c * v, f + b * u + d * v) | u <- [0, 1], v <- [0, 1]]
+    within ps (l, b, r, t) = all (\(x, y) -> x >= l - tolerance && x <= r + tolerance && y >= b - tolerance && y <= t + tolerance) ps
+    heart = do
+      bytes <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+      f <- loadFontAt defaultInstance bytes >>= either (assertFailure . show) pure
+      pure (faceOf f, glyphOf f "\x2764")
+
+-- | The colour face of a font, with the advances of its glyphs in em.
+faceOf :: Font -> ColourFace
+faceOf f =
+  ColourFace
+    (fontUnitsPerEm f)
+    (glyphPaint f)
+    (glyphBitmap f)
+    (glyphLayerOutline f)
+    (\g -> maybe 1 (\m -> toInteger (gmAdvance m) % toInteger (fontUnitsPerEm f)) (glyphMetrics f g))
 
 -- | A square of the em, as the outline of a clip.
 square :: [OutlineSegment]

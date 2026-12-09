@@ -14,6 +14,8 @@ module Golem.Typeset.Fonts
     runsOf,
     latinIn,
     lookWidth,
+    lookWidthBy,
+    uprightAdvance,
     unitRuns,
     unitAdvance,
     textArtRole,
@@ -185,7 +187,9 @@ data ColourFace = ColourFace
   { cfUnitsPerEm :: !Int,
     cfPaint :: Int -> GlyphPaint,
     cfBitmap :: Int -> Maybe GlyphBitmap,
-    cfLayerOutline :: Int -> GlyphOutline
+    cfLayerOutline :: Int -> GlyphOutline,
+    -- | the horizontal advance of a glyph in em, from hmtx (root ADR 0644)
+    cfAdvance :: Int -> Rational
   }
 
 -- | A glyph from shaping.
@@ -500,8 +504,14 @@ runsOf fonts look txt
 the look after each character (docs/adr/0020, docs/adr/0364).
 -}
 lookWidth :: LoadedFonts -> Look -> Text -> Sp
-lookWidth fonts look txt =
-  sum [zwToSp size (shAdvance g) | (role, r, _) <- runsOf fonts look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shaping c) {shRole = role, shVertical = False}) r]
+lookWidth fonts = lookWidthBy fonts shAdvance
+
+{- | 'lookWidth' with the advance of each glyph taken by a function: a
+horizontal run upright in vertical text takes 'uprightAdvance'.
+-}
+lookWidthBy :: LoadedFonts -> (Shaped -> Rational) -> Look -> Text -> Sp
+lookWidthBy fonts advanceOf look txt =
+  sum [zwToSp size (advanceOf g) | (role, r, _) <- runsOf fonts look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shaping c) {shRole = role, shVertical = False}) r]
     + Sp (round (fromIntegral (T.length txt) * unSp tr % 1000))
   where
     size = lkSize look
@@ -509,6 +519,16 @@ lookWidth fonts look txt =
     shaping
       | Just matches <- unicodeFontMatcher fonts, any (matches look) (graphemeClusters txt) = shapingForFonts fonts False look
       | otherwise = shapingOf (lfRoleFeatures fonts) False look
+
+{- | The advance of a glyph of horizontal shaping drawn upright in vertical
+text: a colour glyph whose advance shaping capped at one em takes its own
+advance again, since root ADR 0644 fits colour glyphs only in horizontal
+text, and the upright drawing keeps its size and place (root ADR 0629).
+-}
+uprightAdvance :: LoadedFonts -> Shaped -> Rational
+uprightAdvance fonts sh = case lfColour fonts (shFace sh) of
+  Just face | shAdvance sh == 1, cfAdvance face (shGlyph sh) > 1 -> cfAdvance face (shGlyph sh)
+  _ -> shAdvance sh
 
 {- | Whether a character is set in the Latin font of a look: Latin by its
 class in the look, or a character of both scripts in a Latin word outside
