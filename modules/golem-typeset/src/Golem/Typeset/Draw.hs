@@ -159,7 +159,7 @@ and local styles. Books without font requests need no extra layout.
 -}
 inlineFontDiagnostics :: FontProvider -> PdfInput -> IO [Diagnostic]
 inlineFontDiagnostics provider input
-  | ([], _, False) <- bookFontControls (piBook inp) = pure []
+  | ([], _, False) <- bookFontControls (piBook inp), not (compNestedKagiShort (stComposition (piStyle inp))) = pure []
   | otherwise = case checkedGeometry inp of
       Left _ -> pure []
       Right geom -> do
@@ -262,13 +262,15 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
           Left ds -> pure (Left ds)
           Right intent -> do
             laid <- (if printed then layoutPrintPdf else layoutPdf) inp geom fonts
+            -- the errors of the glyphs and axes stop the PDF; G08138, a warning, goes with the notices (root ADR 0632)
+            let inlineChecks layout = maybe [] (\checkFonts -> inlineErrors (pgVertical geom) fonts checkFonts layout) validate
             -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
             case laid of
               Left ds -> pure (Left ds)
               -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
               -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
               Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
-              Right layout | Just checkFonts <- validate, ds@(_ : _) <- inlineErrors (pgVertical geom) fonts checkFonts layout -> pure (Left ds)
+              Right layout | ds@(_ : _) <- filter isError (inlineChecks layout) -> pure (Left ds)
               Right layout | ds@(_ : _) <- kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout -> pure (Left ds)
               Right layout -> do
                 screened <- if printed then halftonePlacements geom (piStyle inp) intent layout else pure (Right (Map.empty, []))
@@ -313,7 +315,7 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                             -- G07101: dashes without ink (docs/adr ADR 0172)
                             -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                             -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                            pure (Right ((output, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenOutput), uses))
+                            pure (Right ((output, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout, view, pageStarts layout, screenOutput), uses))
                           ds -> pure (Left ds)
   where
     inp = codeInput inp0

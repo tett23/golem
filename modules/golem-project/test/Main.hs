@@ -1358,6 +1358,14 @@ tests =
         fmap compTcyTracking (composition "[composition.tate-chu-yoko]\ntracking = 120\n") @?= Right 120
         fmap compTcyTracking (composition "[composition.tate-chu-yoko]\n") @?= Right 0
         codes (parseStyle (FileId 0) "[composition.tate-chu-yoko]\nspacing = 10\n") @?= ["G03136"],
+      testCase "root ADR 0632: nested-kagi is read, normal when not written, and a value not of the choices is G03006 at it" $ do
+        let composition = fmap stComposition . parseStyle (FileId 0)
+        fmap compNestedKagiShort (composition "") @?= Right False
+        fmap compNestedKagiShort (composition "[composition]\nnested-kagi = \"normal\"\n") @?= Right False
+        fmap compNestedKagiShort (composition "[composition]\nnested-kagi = \"short\"\n") @?= Right True
+        let source = "[composition]\nnested-kagi = \"tiny\"\n"
+        codes (parseStyle (FileId 0) source) @?= ["G03006"]
+        either (map (spanStart . diagSpan)) (const []) (parseStyle (FileId 0) source) @?= [T.length "[composition]\nnested-kagi = "],
       testCase "[notes] numbering (golem-driver ADR 0018)" $ do
         fmap stNotesNumbering (parseStyle (FileId 0) "") @?= Right NumberPerChapter
         fmap stNotesNumbering (parseStyle (FileId 0) "[notes]\nplacement = \"page-foot\"\n") @?= Right NumberPerChapter

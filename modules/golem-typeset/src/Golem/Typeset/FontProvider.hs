@@ -39,13 +39,14 @@ import Golem.Font.Vertical (verticalOrigins)
 import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), HtmlGlyphResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
+import Golem.Layout.NestedKagi (shortKagiCid)
 import Golem.Layout.Orientation (turnsInVertical)
 import Golem.Pdf qualified as P
 import Golem.Project.Feature (normalFeatureTexts)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
 import Golem.Project.Style.Local (LocalStyles)
-import Golem.Project.Style.Types (FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..), fontSideInstance)
+import Golem.Project.Style.Types (Composition (..), FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..), fontSideInstance)
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.ColourGlyph (colourDrawable)
@@ -68,7 +69,9 @@ golemFontProvider =
     (\files fid style locals -> fmap (fmap fst) (loadWithControls files fid style locals [] []))
     ( \files fid style locals book ->
         let (scopes, directRoles, glyphs) = bookFontControls book
-            keep (fonts, validate) = (fonts, if glyphs || not (null scopes) then Just validate else Nothing)
+            -- the nested kagi brackets of "short" are checked too (root ADR 0632)
+            nested = compNestedKagiShort (stComposition style)
+            keep (fonts, validate) = (fonts, if glyphs || nested || not (null scopes) then Just validate else Nothing)
          in fmap (fmap keep) (loadWithControls files fid style locals (nubOrd scopes) directRoles)
     )
 
@@ -471,12 +474,11 @@ provide fid colouredFaces body roles ruleFaces variants =
     UAX #50, is turned: its horizontal glyphs and advances (golem-driver ADR
     0015). The clusters are numbered by character in the whole text. -}
     shapeText s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
-      either (const []) (\(ix, gid) -> directGlyph ix gid) (resolveCid s request t)
-      where
-        directGlyph ix gid =
-          let f = fontAt ix
-              metric = if shVertical s then gmVerticalAdvance else gmAdvance
-           in [Shaped ix gid (toInteger (metric m) % toInteger (fontUnitsPerEm f)) t False 0 (0, 0) ClusterWhole | Just m <- [glyphMetrics f gid]]
+      either (const []) (\(ix, gid) -> directGlyph s ix gid t) (resolveCid s request t)
+    {- a nested kagi bracket (root ADR 0632): its short glyph drawn like
+    [cid], or else the bracket shaped as it is -}
+    shapeText s@ScopedShaping {shInlineGlyph = Just ShortKagiRequest {}} t =
+      maybe (shapeText s {shInlineGlyph = Nothing} t) (\(ix, gid) -> directGlyph s ix gid t) (resolveShortKagi s t)
     shapeText s t =
       let role = shRole s
           vertical = shVertical s
@@ -631,6 +633,23 @@ provide fid colouredFaces body roles ruleFaces variants =
                         Nothing -> sh {shCluster = start + before}
              in withParts (map convert gs)
        in concat [inText r start gs | ((r, gs), start) <- zip fragments offsets]
+    -- one glyph by its CID, not shaped, in the advance of the direction ([cid], root ADR 0582)
+    directGlyph s ix gid t =
+      let f = fontAt ix
+          metric = if shVertical s then gmVerticalAdvance else gmAdvance
+       in [Shaped ix gid (toInteger (metric m) % toInteger (fontUnitsPerEm f)) t False 0 (0, 0) ClusterWhole | Just m <- [glyphMetrics f gid]]
+    {- the short glyph of a kagi bracket in the face that sets it (root ADR
+    0632): a CID-keyed face of Adobe-Japan1, Supplement 4 or later, with
+    the glyph of the CID of the direction -}
+    resolveShortKagi s t = do
+      (c, _) <- T.uncons t
+      cid <- shortKagiCid (shVertical s) c
+      let ix = variedIndex s (fontFor (shLatinDual s) (shRole s) c)
+          f = fontAt ix
+      ros <- fontCidSystemInfo f
+      if csiRegistry ros == "Adobe" && csiOrdering ros == "Japan1" && csiSupplement ros >= 4
+        then (ix,) <$> glyphForCid f cid
+        else Nothing
     variedIndex ScopedShaping {shAxes = scope} base =
       case Map.lookup (base, scope) variants of
         Just (Right ix) -> ix
@@ -658,6 +677,7 @@ provide fid colouredFaces body roles ruleFaces variants =
                           Just gid -> Right (ix, gid)
                           Nothing -> Left [diagnostic "G08121" Error cidAt ("指定した CID がフォントにありません: " <> T.pack (show cid))]
         VariationRequest {} -> Left []
+        ShortKagiRequest {} -> Left []
     validate s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
       either id (const []) (resolveCid s request t)
     validate s@ScopedShaping {shInlineGlyph = request} t =
@@ -665,6 +685,10 @@ provide fid colouredFaces body roles ruleFaces variants =
           actual = nubOrd (map shFace gs)
           ds = axesErrors s actual
        in case request of
+            -- G08138: a nested kagi bracket set as it is, its face without the short glyph (root ADR 0632)
+            Just (ShortKagiRequest at)
+              | isNothing (resolveShortKagi s t) ->
+                  ds <> [diagnostic "G08138" Warning at ("フォントに小かぎの字形がありません: " <> T.take 1 t)]
             Just (VariationRequest at c selector)
               | null ds && not (any (\i -> isJust (variationGlyph (fontAt i) c selector)) actual) ->
                   [diagnostic "G08119" Error at ("フォントに指定した異体字シーケンスがありません: " <> T.pack [c, selector])]

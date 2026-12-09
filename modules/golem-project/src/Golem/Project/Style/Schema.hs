@@ -116,6 +116,7 @@ styleSchema =
       NTable
         [ ("keep-parts", enum keepPartsValues),
           ("kinsoku", enum kinsokuValues),
+          ("nested-kagi", enum nestedKagiValues),
           ("hanging-punctuation", bool),
           ( "ruby",
             NTable

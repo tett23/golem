@@ -29,6 +29,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Layout.Warichu
+                    Golem.Layout.NestedKagi
                     Golem.Layout.BoxModel
                     Golem.Layout.KnuthPlass
                     Golem.Layout.Align
@@ -107,6 +108,7 @@ test-suite golem-layout-test
                     CodeSpaceSpec
                     CodeStopSpec
                     CombiningSpec
+                    NestedKagiSpec
                     EmojiBoxClassSpec
                     RubyAdjacentSpec
                     CompressedNoteMarksSpec

@@ -80,6 +80,7 @@ import Golem.Layout.Aki qualified as A
 import Golem.Layout.Hyphenation
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look
+import Golem.Layout.NestedKagi (isKagi, shortKagi)
 import Golem.Layout.PageLabel (PageLabel, pageLabelInlines, plainLabel)
 import Golem.Layout.Ruby
 import Golem.Layout.Warichu (splitWarichu)
@@ -268,7 +269,10 @@ data ComposeEnv = ComposeEnv
     the channel and the layout numbers it again. Nothing for any other label
     -} ceNoteRefOf :: Text -> Maybe (NoteChannel, Int),
     -- | The first note by source and S1 number; a plugin may share one source among notes. Only page-local targets resolve.
-    ceCiteNoteRefOf :: SrcSpan -> Int -> Maybe (NoteChannel, Int)
+    ceCiteNoteRefOf :: SrcSpan -> Int -> Maybe (NoteChannel, Int),
+    {- | [composition] nested-kagi = "short" (root ADR 0632): the nested
+    kagi brackets of a paragraph take the request of their short glyphs
+    -} ceNestedKagi :: !Bool
   }
 
 -- | The mark of a sidenote in the text: its number, ※ or nothing.
@@ -331,7 +335,8 @@ defaultComposeEnv fs =
       ceTextEdges = (False, False),
       ceMarkReserve = Nothing,
       ceNoteRefOf = const Nothing,
-      ceCiteNoteRefOf = \_ _ -> Nothing
+      ceCiteNoteRefOf = \_ _ -> Nothing,
+      ceNestedKagi = False
     }
   where
     defaultAdvance c
@@ -505,7 +510,7 @@ elements of ruby, references, notes and code.
 -}
 composeInlinesTree :: ComposeEnv -> [Inline] -> ([Item], [Anchor], [InlineNode])
 composeInlinesTree env inls =
-  let (nodes, sourced0) = fmap mergeSpaces (structured env {ceManualKern = any hasKern inls} inls)
+  let (nodes, sourced0) = fmap (shortKagiPieces env . mergeSpaces) (structured env {ceManualKern = any hasKern inls} inls)
       sourced = [(src, p) | (_, src, p) <- sourced0]
       leaves = [l | (l, _, _) <- sourced0]
       -- padCode and scriptRanges keep one piece for each piece
@@ -1325,6 +1330,27 @@ piecesOf env inl = case inl of
     -- the number of a mark when notes are numbered per page (docs/adr/0383)
     numbered ch n = MarkNumber ch n True False <$ ceMarkReserve env
     markSource = ceNoteMarkSource env (ceSizeSource env)
+
+{- | With [composition] nested-kagi = "short" (root ADR 0632): the nested
+kagi brackets among the characters of the pieces of a paragraph take the
+request of their short glyphs, at the span of the character. The brackets
+of the paragraph are one sequence, those of [cid] and [ivs] counted, but a
+character that already has an explicit glyph keeps it. Ruby, tate-chu-yoko
+and the other boxes are not characters of the sequence; the body of a note
+is a paragraph of its own.
+-}
+shortKagiPieces :: ComposeEnv -> [(a, Sourced, Piece)] -> [(a, Sourced, Piece)]
+shortKagiPieces env ps
+  | not (ceNestedKagi env) = ps
+  | otherwise = snd (mapAccumL mark (shortKagi [c | (_, _, PChar _ c _) <- ps, isKagi c]) ps)
+  where
+    mark flags x@(l, src@((_, sp), offs), p) = case (p, flags) of
+      (PChar lk c vs, short : rest)
+        | isKagi c ->
+            let at = offs 0
+                request = ShortKagiRequest (mkSpan (spanFile sp) at (at + lengthWord8 (T.singleton c)))
+             in (rest, if short && isNothing (lkInlineGlyph lk) then (l, src, PChar lk {lkInlineGlyph = Just request} c vs) else x)
+      _ -> (flags, x)
 
 -- | One explicit glyph participates in spacing as the first character of its text.
 oneGlyph :: Look -> InlineGlyph -> Text -> [Piece]

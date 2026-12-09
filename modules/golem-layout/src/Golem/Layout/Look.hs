@@ -232,6 +232,11 @@ data Look = Look
 data InlineGlyph
   = VariationRequest !SrcSpan !Char !Char
   | CidRequest !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text)
+  | {- | a nested kagi bracket set in its short glyph, at the span of the
+    character (root ADR 0632): the face of the look draws the CID of the
+    direction, or else the bracket as it is, with G08138
+    -}
+    ShortKagiRequest !SrcSpan
   deriving stock (Eq, Ord, Show)
 
 data AxisSetting = AxisSetting !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)]
