@@ -487,6 +487,16 @@ tests =
         case body "@label intro\n@nonumber\n@toc-title 短い\n# はじめに\n" of
           [Heading 1 (HeadingAttrs (Just t) Nothing True False) _] -> stripSpans t @?= ["短い"]
           other -> assertFailure (show other),
+      testCase "@toc-title: the short title is the rest of the line, =, $, escapes and inlines included" $ do
+        let short src = case run ctx ("@toc-title " <> src <> "\n# 長い題\n") of
+              ([Heading 1 HeadingAttrs {haTocTitle = Just t} _], []) -> pure (stripSpans t)
+              other -> assertFailure (show other) >> pure []
+        short "式 a = b の章" >>= (@?= ["式 a = b の章"])
+        short "式 a \\= b の章" >>= (@?= ["式 a = b の章"])
+        short "C:\\\\dir と $HOME" >>= (@?= ["C:\\dir と $HOME"])
+        short "x=1 の章" >>= (@?= ["x=1 の章"])
+        short "設定の [code: x] の章" >>= (@?= ["設定の ", "<code>", "x", " の章"])
+        short "\"引用 a b\"" >>= (@?= ["引用 a b"]),
       testCase "attribute errors" $ do
         errs "@label a\n@label b\n# x\n" @?= ["G02012"]
         errs "@label a\n" @?= ["G02010"]
@@ -1911,6 +1921,18 @@ codeTests =
       testCase "@caption: inlines, code style included" $ do
         c <- oneCode "@caption 設定の [code: x] の読み込み\n```\na\n```\n"
         fmap stripSpans (codeCaption c) @?= Just ["設定の ", "<code>", "x", " の読み込み"],
+      testCase "@caption: the text is the rest of the line, = and escapes included; the quoted form stays" $ do
+        let caption src = fmap stripSpans . codeCaption <$> oneCode ("@caption " <> src <> "\n```\na\n```\n")
+        caption "式 a = b の表" >>= (@?= Just ["式 a = b の表"])
+        caption "式 a \\= b の表" >>= (@?= Just ["式 a = b の表"])
+        caption "C:\\\\dir" >>= (@?= Just ["C:\\dir"])
+        caption "パス C:\\\\dir の表" >>= (@?= Just ["パス C:\\dir の表"])
+        caption "x=1 の表" >>= (@?= Just ["x=1 の表"])
+        caption "a: b | c ]" >>= (@?= Just ["a: b | c ]"])
+        caption "\"式 a = b の表\"" >>= (@?= Just ["式 a = b の表"])
+        caption "x[code: y]z" >>= (@?= Just ["x", "<code>", "y", "z"])
+        caption "式 %% 注 %% の表" >>= (@?= Just ["式 の表"])
+        errs "@caption a \\[ b\n```\na\n```\n" @?= [],
       testCase "@caption on a paragraph is G02013; with no text G02170 (root ADR 0547)" $ do
         errs "@caption 説明\n段落。\n" @?= ["G02013"]
         msgs "@caption\n```\na\n```\n" @?= [("G02170", "@caption には本文を書きます")],
