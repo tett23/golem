@@ -25,7 +25,7 @@ import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Golem.Length (Sp)
-import Golem.Pdf (FigureContent, Paint, X4Problem)
+import Golem.Pdf (FigureContent, PageImage, Paint, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
@@ -59,7 +59,12 @@ data View = View
     -- | the FontName of the fonts not embedded (Golem.Pdf.unembeddedFonts)
     vwUnembeddedFonts :: [Text],
     -- | the spot colorants of the colour spaces (Golem.Pdf.spotColorants)
-    vwSpotColorants :: [Text]
+    vwSpotColorants :: [Text],
+    {- | the images the content streams of the pages paint themselves, not
+    the images of the figures (Golem.Pdf.pageImagesOf, root ADR 0644); lazy
+    -} vwPageImages :: [PageImage],
+    -- | what is transparent in the pages and their figures (Golem.Pdf.transparenciesOf, root ADR 0644); lazy
+    vwTransparencies :: [Transparency]
   }
   deriving stock (Eq, Show)
 

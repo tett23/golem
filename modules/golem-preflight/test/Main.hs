@@ -14,6 +14,7 @@ import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import PageColourSpec qualified
 import PlatesSpec qualified
 import RulesSchemaSpec qualified
 import Test.Tasty
@@ -55,7 +56,9 @@ emptyView =
       vwManifestSpan = manifestSpan,
       vwPaints = [],
       vwUnembeddedFonts = [],
-      vwSpotColorants = []
+      vwSpotColorants = [],
+      vwPageImages = [],
+      vwTransparencies = []
     }
 
 withPages :: [PageView] -> View
@@ -116,7 +119,8 @@ tests =
       testGroup "checks" checkTests,
       auditTests,
       RulesSchemaSpec.tests,
-      PlatesSpec.tests
+      PlatesSpec.tests,
+      PageColourSpec.tests
     ]
 
 -- | G08100 of golem build groups the glyphs of a whole book: in time n log n (security audit 2026-10-24).
@@ -253,7 +257,10 @@ rulesTests =
                 "[stroke-weight]\nseverity = \"error\"\nmin = \"4pt\"",
                 "[font-embedding]\nseverity = \"warning\"",
                 "[spot-colors]\nseverity = \"warning\"",
-                "[cmy-plates]\nseverity = \"error\""
+                "[cmy-plates]\nseverity = \"error\"",
+                "[page-image-color-space]\nseverity = \"error\"",
+                "[page-rgb-paint]\nseverity = \"error\"",
+                "[transparency]\nseverity = \"warning\""
               ]
           )
           @?= Rules
@@ -292,7 +299,10 @@ rulesTests =
               ruStrokeMin = pt 4,
               ruFontEmbedding = LevelWarning,
               ruSpotColors = LevelWarning,
-              ruCmyPlates = LevelError
+              ruCmyPlates = LevelError,
+              ruPageImageColorSpace = LevelError,
+              ruPageRgbPaint = LevelError,
+              ruTransparency = LevelWarning
             },
       testCase "the edges of the numbers: error-below may equal warning-below, a million is the largest count" $ do
         ruResolutionColor (parsed "[image-resolution]\ncolor = { error-below = 300, warning-below = 300 }\n") @?= Tier 300 300

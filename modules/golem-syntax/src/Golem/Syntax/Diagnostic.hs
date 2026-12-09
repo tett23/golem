@@ -215,13 +215,14 @@ profileDependentCodes =
     DiagnosticCode "G07128" -- sidenote indents that leave no character (docs/adr/0389)
   ]
 
-{- | The codes of golem preflight whose severity the preflight rules decide,
-but G09005, retired (golem-pdf ADR 0008)
+{- | The codes of golem preflight whose severity the preflight rules decide:
+G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), and G09107 to
+G09109 (root ADR 0644)
 (golem-cli ADR 0006). They are neither notices nor profile-dependent, and
 docs/diagnostics.md must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
-preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
+preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 

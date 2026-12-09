@@ -47,6 +47,7 @@ module Golem.Pdf.Writer
     PdfObjects (..),
     documentObjects,
     documentObjectsWith,
+    imageResourceNames,
     writePdfWith,
     writePdfWithImageDigests,
     writePdfFileWithImageDigests,
@@ -239,6 +240,12 @@ data Mark
     ConcealableGlyphs !(Maybe Rect) ![(FontRef, Int, Text)] [Mark]
   | -- | Outlined cluster, with selection bounds and logical text (root ADR 0588).
     OutlineCluster !OutlineDirection !Rect !Text ![Mark]
+  | {- | the drawing of an emoji colour glyph in its glyph box (the advance by
+    the height of the virtual body) and the keys of its glyphs, before the
+    PDF for print with @color-glyphs = "flatten"@ composites it onto the
+    colour under the box (root ADR 0644); written as its marks
+    -}
+    ColourGlyphBox !Rect ![(FontRef, Int, Text)] ![Mark]
   | {- | marks drawn in a frame whose origin is its lower left corner,
     turned and placed in the rectangle, inside q and Q (golem-driver ADR
     0034); the frame is as wide as the rectangle is high
@@ -639,6 +646,7 @@ markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
       ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
       ConcealableGlyphs _ _ ms -> mconcat (map mark ms)
+      ColourGlyphBox _ _ ms -> mconcat (map mark ms)
       OutlineCluster dir (Rect x y w h) t ms ->
         case Map.lookup t carrier of
           Nothing -> mconcat (map mark (outlineSpans ms))
@@ -857,15 +865,24 @@ printLinksAsText doc
 documentObjectsWith :: ([ByteString] -> [ByteString]) -> Document -> PdfObjects
 documentObjectsWith strategy = documentObjectsWithImages strategy Map.empty
 
-documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
-documentObjectsWithImages strategy imageDigests input =
+{- | The document whose pages are written, and those pages: the links of a
+PDF/X printed as text, the swatches of the PDF for the screen in sRGB (root
+ADR 0431), the glyphs of the vertical fonts at their own position vectors
+(golem-pdf ADR 0019).
+-}
+writtenPages :: Document -> (Document, [Page])
+writtenPages input =
   let doc = printLinksAsText input
-      -- the swatches of the PDF for the screen in sRGB (root ADR 0431)
-      -- the glyphs of the vertical fonts at their own position vectors (golem-pdf ADR 0019)
       aligned = map (alignVerticalGlyphs (docFonts doc))
-      pages = [p {pageContent = (if docScreen doc then map screenContent else id) (aligned (pageContent p))} | p <- docPages doc]
-      fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
-      imageRefs = nub [i | p <- pages, m <- pageMarks p, i <- imagesOf m]
+   in (doc, [p {pageContent = (if docScreen doc then map screenContent else id) (aligned (pageContent p))} | p <- docPages doc])
+
+{- | The images of written pages in the order of their XObjects, and the
+number of the XObject of each image and of each image drawn: an image whose
+digest is that of an earlier one is drawn with the XObject of the earlier.
+-}
+imageNumbering :: Map ImageRef ByteString -> [Page] -> ([ImageRef], Map ImageRef Int, Map ImageRef Int)
+imageNumbering imageDigests pages =
+  let imageRefs = nub [i | p <- pages, m <- concatMap contentMarks (pageContent p), i <- markImages m]
       canonical seen i = case Map.lookup i imageDigests of
         Nothing -> (seen, i)
         Just digest
@@ -873,9 +890,39 @@ documentObjectsWithImages strategy imageDigests input =
           | otherwise -> (Map.insert digest i seen, i)
       imageAliases = snd (mapAccumL canonical Map.empty imageRefs)
       imageOrder = nub imageAliases
-      fontNames = Map.fromList (zip fontOrder [1 ..])
       imageNames = Map.fromList (zip imageOrder [1 ..])
-      imageNamesByRef = Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases))
+   in (imageOrder, imageNames, Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases)))
+
+{- | The name of the XObject resource each image of a document is drawn with,
+as 'documentObjectsWithImages' writes it with the same digests: @Im@ and a
+number (root ADR 0644).
+-}
+imageResourceNames :: Map ImageRef ByteString -> Document -> Map ImageRef Text
+imageResourceNames imageDigests input =
+  let (_, _, byRef) = imageNumbering imageDigests (snd (writtenPages input))
+   in Map.map (\n -> "Im" <> T.pack (show n)) byRef
+
+-- | The images a mark draws, in order.
+markImages :: Mark -> [ImageRef]
+markImages = \case
+  Image i _ -> [i]
+  Saved ms -> concatMap markImages ms
+  Clipped _ ms -> concatMap markImages ms
+  ClippedPath _ ms -> concatMap markImages ms
+  ConcealableGlyphs _ _ ms -> concatMap markImages ms
+  ColourGlyphBox _ _ ms -> concatMap markImages ms
+  ActualText _ ms -> concatMap markImages ms
+  OutlineCluster _ _ _ ms -> concatMap markImages ms
+  Translated _ _ ms -> concatMap markImages ms
+  Turned _ _ ms -> concatMap markImages ms
+  _ -> []
+
+documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsWithImages strategy imageDigests input =
+  let (doc, pages) = writtenPages input
+      fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
+      (imageOrder, imageNames, imageNamesByRef) = imageNumbering imageDigests pages
+      fontNames = Map.fromList (zip fontOrder [1 ..])
       formOrder = filter (`Map.member` docForms doc) (nub [f | p <- pages, m <- pageMarks p, f <- formsOf m])
       formNames = Map.fromList (zip formOrder [1 ..])
       nPages = length pages
@@ -1034,6 +1081,7 @@ documentObjectsWithImages strategy imageDigests input =
       Clipped _ ms -> markOutlineTexts ms
       ClippedPath _ ms -> markOutlineTexts ms
       ActualText _ ms -> markOutlineTexts ms
+      ColourGlyphBox _ _ ms -> markOutlineTexts ms
       Translated _ _ ms -> markOutlineTexts ms
       Turned _ _ ms -> markOutlineTexts ms
       _ -> []
@@ -1047,21 +1095,11 @@ documentObjectsWithImages strategy imageDigests input =
       Clipped _ ms -> concatMap fontsOf ms
       ClippedPath _ ms -> concatMap fontsOf ms
       ConcealableGlyphs _ _ ms -> concatMap fontsOf ms
+      ColourGlyphBox _ _ ms -> concatMap fontsOf ms
       ActualText _ ms -> concatMap fontsOf ms
       OutlineCluster _ _ _ ms -> concatMap fontsOf ms
       Translated _ _ ms -> concatMap fontsOf ms
       Turned _ _ ms -> concatMap fontsOf ms
-      _ -> []
-    imagesOf = \case
-      Image i _ -> [i]
-      Saved ms -> concatMap imagesOf ms
-      Clipped _ ms -> concatMap imagesOf ms
-      ClippedPath _ ms -> concatMap imagesOf ms
-      ConcealableGlyphs _ _ ms -> concatMap imagesOf ms
-      ActualText _ ms -> concatMap imagesOf ms
-      OutlineCluster _ _ _ ms -> concatMap imagesOf ms
-      Translated _ _ ms -> concatMap imagesOf ms
-      Turned _ _ ms -> concatMap imagesOf ms
       _ -> []
     formsOf = \case
       Form f _ -> [f]
@@ -1069,6 +1107,7 @@ documentObjectsWithImages strategy imageDigests input =
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
       ConcealableGlyphs _ _ ms -> concatMap formsOf ms
+      ColourGlyphBox _ _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
       OutlineCluster _ _ _ ms -> concatMap formsOf ms
       Translated _ _ ms -> concatMap formsOf ms
@@ -1355,6 +1394,7 @@ usesRgb = \case
   Clipped _ ms -> any usesRgb ms
   ClippedPath _ ms -> any usesRgb ms
   ConcealableGlyphs _ _ ms -> any usesRgb ms
+  ColourGlyphBox _ _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
   OutlineCluster _ _ _ ms -> any usesRgb ms
   Translated _ _ ms -> any usesRgb ms
@@ -1368,6 +1408,7 @@ markGradients = \case
   Clipped _ ms -> concatMap markGradients ms
   ClippedPath _ ms -> concatMap markGradients ms
   ConcealableGlyphs _ _ ms -> concatMap markGradients ms
+  ColourGlyphBox _ _ ms -> concatMap markGradients ms
   ActualText _ ms -> concatMap markGradients ms
   OutlineCluster _ _ _ ms -> concatMap markGradients ms
   Translated _ _ ms -> concatMap markGradients ms
@@ -1419,6 +1460,7 @@ alignVerticalGlyphs fonts = content
       Clipped r ms -> Clipped r (map mark ms)
       ClippedPath p ms -> ClippedPath p (map mark ms)
       ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map mark ms)
+      ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map mark ms)
       ActualText t ms -> ActualText t (map mark ms)
       OutlineCluster d r t ms -> OutlineCluster d r t (map mark ms)
       Translated x y ms -> Translated x y (map mark ms)
@@ -1438,6 +1480,7 @@ screenContent = \case
       Clipped r ms -> Clipped r (map screenMark ms)
       ClippedPath p ms -> ClippedPath p (map screenMark ms)
       ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map screenMark ms)
+      ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
       OutlineCluster d r t ms -> OutlineCluster d r t (map screenMark ms)
       Translated x y ms -> Translated x y (map screenMark ms)
@@ -1451,6 +1494,7 @@ usesRegistration = \case
   Clipped _ ms -> any usesRegistration ms
   ClippedPath _ ms -> any usesRegistration ms
   ConcealableGlyphs _ _ ms -> any usesRegistration ms
+  ColourGlyphBox _ _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
   OutlineCluster _ _ _ ms -> any usesRegistration ms
   Translated _ _ ms -> any usesRegistration ms
