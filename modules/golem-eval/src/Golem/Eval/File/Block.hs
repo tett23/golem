@@ -2691,16 +2691,45 @@ styleBody ctx sp headerEnd args body
           | styleTarget isBuiltin target == Just "path" ->
               prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan target) sp st args')
         _ | any (isJust . styleTarget isBuiltin) body -> do
-          err "G02013" sp "@style の本体では表やパスをほかのブロックと混ぜられません"
+          err "G02013" sp mixedMessage
           fmap concat (mapM (evalBlock ctx) body)
+        [target] | outputCommand isBuiltin target -> commandStyled target
         _ -> paragraphStyled
   where
-    tableStyled target = do
-      let name = oneTableStyle args
-      case name of
-        Nothing -> err "G02319" sp "表に当てる @style には表のスタイルの名前を一つ書きます"
-        Just n -> mapM_ report (tableStyleDiagnostic ctx sp n)
-      map (applyTableStyle name) <$> evalBlock ctx target
+    mixedMessage = "@style の本体では表やパスをほかのブロックと混ぜられません"
+    -- the name is checked before the table, so that its diagnostic comes before those of the attributes
+    tableStyled target = checkTableStyle >> map (applyTableStyle (oneTableStyle args)) <$> evalBlock ctx target
+    tablesStyled bs = checkTableStyle >> pure (map (applyTableStyle (oneTableStyle args)) bs)
+    checkTableStyle = case oneTableStyle args of
+      Nothing -> err "G02319" sp "表に当てる @style には表のスタイルの名前を一つ書きます"
+      Just n -> mapM_ report (tableStyleDiagnostic ctx sp n)
+    {- the output of a block command of .emet or a plugin, by what it is
+    (root ADR 0635): one table takes the name as its table style, as a
+    table of the source; a table with other blocks is G02013, and the
+    output is put out without the style; an output without a table takes
+    the paragraph style, as after 'evalStyled'. G02046 as 'paragraphStyled' -}
+    commandStyled target = bodyValues body (evalBlock ctx target) $ \bs -> do
+      unless (hasParagraphOrTable bs) $ err "G02046" sp "@style の本体に段落がありません"
+      case bs of
+        [Block _ _ _ (TableBlock _)] -> tablesStyled bs
+        _
+          | any isTable bs -> err "G02013" sp mixedMessage >> pure bs
+          | otherwise -> styleName ctx sp args >>= \ref -> mapM (styledOutput ctx (Passed ref)) bs
+    isTable b = case blockBody b of
+      TableBlock _ -> True
+      _ -> False
+    -- a call of a function of .emet or of a block command of a plugin, after its attributes
+    outputCommand isBuiltin target@(A.Located _ node) = case node of
+      A.BlockCommand (A.Located _ n) _ _ -> case builtinCommand isBuiltin target of
+        Nothing -> True
+        Just _ -> isJust (splitNamespace n) || Map.member n (phBlocks (ctxPlugins ctx))
+      A.Attributed cmds child ->
+        let attribute = maybe False (`elem` attributeCommands) . builtinCommand isBuiltin
+         in case child of
+              Just next | all attribute cmds -> outputCommand isBuiltin next
+              Nothing | end : attrs <- reverse cmds, all attribute attrs -> outputCommand isBuiltin end
+              _ -> False
+      _ -> False
     applyTableStyle (Just name) block'
       | hasTableStyle ctx name,
         TableBlock t <- blockBody block' =
