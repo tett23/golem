@@ -1479,17 +1479,17 @@ PDF を組むときに出るエラーです。
   [code: color-glyphs = "flatten"] で、絵文字の一部にだけ、段落の背景やコードの背景の端か、線がかかっています。
   地の色を一つに決められないので、PDF を書きません。エラーは絵文字の一つずつに出ます。
   背景が絵文字の全体を覆うか、絵文字にかからないように直すか、[code: color-glyphs] を [code: "keep"] にしてください。
-  印刷用 PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
+  印刷用 PDF を組むとき（[code: golem build] の PDF、[code: golem preflight]、ページを隠す命令がある本の [code: golem check]）に出ます。
 = [strong: G08141 [code: 絵文字のカラーグリフの箱に図版、グラデーションかほかの字が重なるため、平らにできません: …]]
   [code: color-glyphs = "flatten"] で、絵文字の下に、図版、グラデーションの塗り、ほかの字が重なっています。
   地の色を一つに決められないので、PDF を書きません。エラーは絵文字の一つずつに出ます。
   絵文字をそれらから離すか、[code: color-glyphs] を [code: "keep"] にしてください。
-  印刷用 PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
-= [strong: G08142 [code: 絵文字のカラーグリフの下が特色のため、平らにできません: …]]
+  印刷用 PDF を組むとき（[code: golem build] の PDF、[code: golem preflight]、ページを隠す命令がある本の [code: golem check]）に出ます。
+= [strong: G08142 [code: 絵文字のカラーグリフの下がトンボのレジストレーションの色のため、平らにできません: …]]
   [code: color-glyphs = "flatten"] で、絵文字がトンボの線に重なっています。トンボの線は全部の版に出る色なので、地の色にできません。
   地の色を一つに決められないので、PDF を書きません。エラーは絵文字の一つずつに出ます。
   絵文字をトンボの線から離すか、[code: color-glyphs] を [code: "keep"] にしてください。
-  印刷用 PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
+  印刷用 PDF を組むとき（[code: golem build] の PDF、[code: golem preflight]、ページを隠す命令がある本の [code: golem check]）に出ます。
 = [strong: G08123 [code: 図版を PDF に置けません: …]]
   PDF の画像が、Golem が取り込まない機能を使っています。
   フォントを埋め込んでいない、特色やレイヤーを含む、RGB のインライン画像がある、扱わない圧縮（[code: JPXDecode] など）を使う、[code: UserUnit] が 1 でない、といった場合です。
