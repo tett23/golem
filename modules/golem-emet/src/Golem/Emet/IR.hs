@@ -202,6 +202,8 @@ withRuby = \case
   Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
+  JoinLeft s -> JoinLeft s
+  JoinUp s -> JoinUp s
   Aki s a -> Aki s a
   Kern s q -> Kern s q
   VariationGlyph s b v fallback -> VariationGlyph s b v fallback
@@ -267,6 +269,9 @@ encodeInline = \case
   Cite sp is -> listE citeItemE is >>= \items -> at sp "Cite" [items]
   ProofComment sp t -> at sp "ProofComment" [str t]
   LineBreak sp -> at sp "LineBreak" []
+  -- the marks of the joins of table cells (root ADR 0636)
+  JoinLeft sp -> at sp "JoinLeft" []
+  JoinUp sp -> at sp "JoinUp" []
   Aki sp a -> at sp "Aki" [aki a]
   Kern sp q -> at sp "Kern" [RPrim (VRat q)]
   VariationGlyph sp base selector fallback -> glyphAt sp fallback "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
@@ -626,6 +631,8 @@ inlineD cx = \case
     "Cite" -> one1 $ \s items -> Cite s <$> listD citeItemD items
     "ProofComment" -> one1 $ \s t -> ProofComment s <$> strD t
     "LineBreak" -> one 0 $ \s _ -> pure (LineBreak s)
+    "JoinLeft" -> one 0 $ \s _ -> pure (JoinLeft s)
+    "JoinUp" -> one 0 $ \s _ -> pure (JoinUp s)
     "Aki" -> one1 $ \s a -> Aki s <$> akiD a
     "Kern" -> one1 $ \s q -> Kern s <$> ratD q
     "VariationGlyph" -> one2 $ \s base selector -> VariationGlyph s <$> scalarD base <*> scalarD selector <*> pure (glyphFallback 2)

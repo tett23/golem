@@ -22,6 +22,7 @@ module Golem.Eval.File.Inline
     blankEnd,
     noteRefs,
     evalInlines,
+    evalCellInlines,
     mergeText,
     builtinInlineKeywordSignature,
     builtinKeywordDiagnostics,
@@ -532,6 +533,56 @@ noteRefs e = do
 evalInlines :: EvalContext -> Bool -> [A.Located A.Inline] -> M [Inline]
 evalInlines ctx inHeading is = mergeText . concat <$> mapM (evalInline ctx inHeading) (A.plainEscapes is)
 
+{- | The inlines of a table cell (root ADR 0636). A command at the top of
+the cell may be [br], [join-left] or [join-up]; a mark of a join with
+anything but blanks beside it is G02184 and dropped; a [br] that leaves a
+line without content (at the start or the end of the cell, or after
+another) is G02057 and dropped.
+-}
+evalCellInlines :: EvalContext -> [A.Located A.Inline] -> M [Inline]
+evalCellInlines ctx is = do
+  out <- mergeText . concat <$> mapM top (A.plainEscapes is)
+  let marks = concatMap mark out
+      rest = filter (\x -> null (mark x) && not (blank x)) out
+  joined <- case (marks, rest) of
+    ([(_, _, m)], []) -> pure [m]
+    ([], _) -> pure out
+    _ -> do
+      mapM_ (\(s, name, _) -> err "G02184" s (name <> " は表のセルにただ一つの中身として書きます")) marks
+      pure (filter (null . mark) out)
+  breakLines joined
+  where
+    top located@(A.Located sp i) = case i of
+      A.Command (A.Located _ n) _ _
+        | n `elem` ["br", "join-left", "join-up"] -> do
+            before <- gets stCellCommand
+            modify' (\s -> s {stCellCommand = Just sp})
+            out <- evalInline ctx False located
+            modify' (\s -> s {stCellCommand = before})
+            pure out
+      _ -> evalInline ctx False located
+    mark :: Inline -> [(SrcSpan, Text, Inline)]
+    mark = \case
+      x@(JoinLeft s) -> [(s, "[join-left]", x)]
+      x@(JoinUp s) -> [(s, "[join-up]", x)]
+      _ -> []
+    blank = \case
+      Text _ t -> T.all isSpace t
+      _ -> False
+    {- the lines between the breaks: a break is kept when the line just
+    before it has content and a line with content comes after it, so of
+    breaks written in a row the first is kept and the rest are G02057 -}
+    breakLines xs = case splitAtLineBreaks xs of
+      [_] -> pure xs
+      ls -> do
+        let breaks = [s | LineBreak s <- xs]
+            full = map (not . all blank) ls
+            later = drop 1 (scanr (||) False full)
+            kept = zipWith3 (\b before after -> (b, before && after)) breaks full later
+            contentLines = [l | (l, True) <- zip ls full]
+        mapM_ (\(b, k) -> if k then pure () else err "G02057" b "強制改行の前後に文字がありません") kept
+        pure (concat (take 1 contentLines) <> concat (zipWith (\b l -> LineBreak b : l) [b | (b, True) <- kept] (drop 1 contentLines)))
+
 {- | Each run of neighbouring texts joined into one at once (root ADR 0617):
 the texts in a row, the range from the start of the first to the end of
 the last, and the tables of the texts in a row (root ADR 0609). The range
@@ -943,6 +994,10 @@ builtinWith ctx inHeading sp b args slots = do
     BShy -> marker (Text sp "\xAD")
     -- a space in the line that stretches without bound (root ADR 0491)
     BFill -> marker (Fill sp)
+    -- a line break and the marks of the joins, at the top of a table cell only (root ADR 0636)
+    BBr -> cellCommand (LineBreak sp) "G02186" "[br] は表のセルの最上位にだけ書けます。段落の中の改行は行末の \\ で書きます"
+    BJoinLeft -> cellCommand (JoinLeft sp) "G02184" "[join-left] は表のセルにただ一つの中身として書きます"
+    BJoinUp -> cellCommand (JoinUp sp) "G02184" "[join-up] は表のセルにただ一つの中身として書きます"
     BDistribute -> distribute ctx inHeading sp args slots
     BHide
       | [_ : _] <- slots,
@@ -952,6 +1007,10 @@ builtinWith ctx inHeading sp b args slots = do
           pure [HideInline sp width]
       | otherwise -> err "G02346" sp "hide には空でないスロットと、必要に応じて正の width を書きます" >> pure []
   where
+    cellCommand x code message =
+      gets stCellCommand >>= \case
+        Just at | at == sp -> pure [x]
+        _ -> err code sp message >> pure []
     namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
       [argument] -> case nameArg (A.locValue argument) of
         Just name -> withKnownName name (constructor sp name)

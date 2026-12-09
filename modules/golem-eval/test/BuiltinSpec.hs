@@ -169,12 +169,12 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,
       testCase "takesNoSlot marks the commands without a prose slot" $
-        [builtinName b | b <- allBuiltins, takesNoSlot b] @?= ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill"],
+        [builtinName b | b <- allBuiltins, takesNoSlot b] @?= ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up"],
       testCase "pluginCommandName refuses every built-in name" $ do
         map pluginCommandName builtinInlineCommands @?= map (const Nothing) builtinInlineCommands
         fmap unPluginCommandName (pluginCommandName "greet") @?= Just "greet"
@@ -186,7 +186,7 @@ tests =
     unknowns ds = [(start, end) | ("G02339", _, start, end) <- map diagSite ds]
     site src key = let start = T.length (fst (T.breakOn key src)) in (start, start + T.length key)
     invalidSlots name args slots
-      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill"] = slots > 0
+      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up"] = slots > 0
       | name `elem` ["note", "endnote"] = slots > 1 || slots > 0 && args > 0
       | name == "cites" = slots == 0 || args > 0
       | name == "link" = slots > 1

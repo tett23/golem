@@ -132,6 +132,31 @@ badEmet = "import Golem.Inline\npub inline f :: Nat -> Inlines\nf n = n\n"
 imported :: Text -> Text
 imported body = "@import functions/book.emet * as book\n\n" <> body
 
+{- | A book whose chapter calls a block command of a .emet that returns a
+table of two columns with the body rows given, the cells a and b of text:
+the codes of the evaluation and the number of tables in the chapter
+(root ADR 0636 I10).
+-}
+joinedTable :: Text -> ([Text] -> Int -> IO a) -> IO a
+joinedTable rows k =
+  withBook [("a.gm", imported "@book.joined\n")] [("functions/book.emet", source)] "" $ \tmp -> do
+    e <- evaluated tmp
+    k (codesIn e) (length [() | Block _ _ _ (TableBlock _) <- blocksOf e "a.gm"])
+  where
+    source =
+      T.unlines
+        [ "import Golem.Inline",
+          "import Golem.Block",
+          "pub block joined :: Blocks",
+          "joined = Block.table [Inline.text \"h\", Inline.text \"i\"] " <> rows,
+          "",
+          "a :: Inlines",
+          "a = Inline.text \"a\"",
+          "",
+          "b :: Inlines",
+          "b = Inline.text \"b\""
+        ]
+
 -- | The files under a folder and their bytes, by their paths from it.
 filesUnder :: FilePath -> IO [(FilePath, BS.ByteString)]
 filesUnder dir = do
@@ -332,6 +357,18 @@ callsTests =
         withBook [("a.gm", imported "@book.heading\n\n@book.styled\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["E06104", "G02047"],
+      testCase "root ADR 0636 I10: a table with an L-shaped join from a block command of a .emet is E06104, and not used" $
+        joinedTable "[[a, b], [[Inline.JoinUp], a], [[Inline.JoinUp], [Inline.JoinLeft]]]" $ \codes tables -> do
+          codes @?= ["E06104"]
+          tables @?= 0,
+      testCase "root ADR 0636 I10: a mark of a join beside other content from a block command of a .emet is E06104" $
+        joinedTable "[[a, b ++ [Inline.JoinLeft]]]" $ \codes tables -> do
+          codes @?= ["E06104"]
+          tables @?= 0,
+      testCase "root ADR 0636 I10: a rectangle of joins and a line break at the top of a cell from a .emet are used" $
+        joinedTable "[[a, [Inline.JoinLeft]], [a ++ [Inline.LineBreak] ++ b, a]]" $ \codes tables -> do
+          codes @?= []
+          tables @?= 1,
       testCase "root ADR 0461 I1, I6: a .emet with an error of types: G02279 at each call through its namespace" $
         withBook [("a.gm", imported "[book.x 1]\n\n@book.y\n\n[= book.z(1)]\n")] [("functions/book.emet", badEmet)] "" $ \tmp -> do
           e <- evaluated tmp

@@ -2379,10 +2379,12 @@ drawColumn env p =
         [ ("表の罫線", band, ruleThinnest (lsdWeight ls) (lsdStyle ls), maybe [] sdMarks (shapeMarks (pgPageSize geom) False sw (bandShape (snd (pgPageSize geom)) side band ls)), sw)
         | seg <- poTables p,
           Just tg <- [Map.lookup (tsTable seg) (deTableInks env)],
-          let ends = Set.fromList (map (tsTable seg +) (tgRowEnds tg))
-              -- the grid lines on the page that end a body row, but the last of the part
-              rowEnds = [slot | (slot, SLine lid) <- poSlots p, Set.member lid ends, slot >= tsFirst seg, slot < tsLast seg],
-          (side, band, ls) <- tableRules env ta rowEnds seg tg,
+          let ends = Map.fromList (zip (map (tsTable seg +) (tgRowEnds tg)) [0 :: Int ..])
+              -- the grid lines on the page that end a body row, but the last of the part, with the number of the row
+              rowEnds = [(slot, row) | (slot, SLine lid) <- poSlots p, Just row <- [Map.lookup lid ends], slot >= tsFirst seg, slot < tsLast seg]
+              -- the grid lines of the table on the page, by their lines from the first of the table (root ADR 0636)
+              slots = sortOn fst [(slot, lid - tsTable seg) | (slot, SLine lid) <- poSlots p, slot >= tsFirst seg, slot <= tsLast seg, lid >= tsTable seg, lid < tsTable seg + tgLines tg],
+          (side, band, ls) <- tableRules env ta rowEnds slots seg tg,
           let sw = do
                 name <- lsdColor ls
                 Swatch (sc, sm, sy, sk) <- Map.lookup name (stSwatches style)
@@ -2698,9 +2700,14 @@ end the body rows given. The rules down the lines run from the centre of
 the rule before the part to that of the rule after it, at the start, in
 the middle of each gap between two columns, and at the end; the rules
 across reach the outer edges of those at the start and the end, or the
-width of the table. The rules down come first. -}
-tableRules :: DrawEnv -> Rect -> [Sp] -> TableSegmentAt Sp -> TableGeometry -> [(BandSide, Rect, LineStyleDef)]
-tableRules env ta rowEnds seg tg =
+width of the table. The rules down come first. Inside a region of joined
+cells no rule is drawn (root ADR 0636): a rule between the columns runs in
+pieces over the grid lines that do not leave it out, each from the centre
+of the rule after the row before it, and a rule between the rows leaves
+out the columns of a region over both rows, from the centre of the rule
+before its first column to that after its last. -}
+tableRules :: DrawEnv -> Rect -> [(Sp, Int)] -> [(Sp, Int)] -> TableSegmentAt Sp -> TableGeometry -> [(BandSide, Rect, LineStyleDef)]
+tableRules env ta rowEnds slots seg tg =
   let p = pgLinePitch geom
       fs = pgFontSize geom
       (a, d)
@@ -2720,27 +2727,45 @@ tableRules env ta rowEnds seg tg =
       end = maybe tableEnd (\l -> endCentre - half (lsdWeight l) + lsdWeight l) (trFrameEnd rs)
       top = before (tsFirst seg)
       bottom = after (tsLast seg)
-      -- a rule across the lines, its centre cy from the start of the column
-      across' cy t
-        | vertical = Rect (rectX ta + rectW ta - cy - half t) (rectY ta + rectH ta - end) t (end - start)
-        | otherwise = Rect (rectX ta + start) (rectY ta + rectH ta - cy - half t) (end - start) t
-      -- a rule down the lines, its centre x along the line
-      down' x t
-        | vertical = Rect (rectX ta + rectW ta - bottom) (rectY ta + rectH ta - x - half t) (bottom - top) t
-        | otherwise = Rect (rectX ta + x - half t) (rectY ta + rectH ta - bottom) t (bottom - top)
+      -- a rule across the lines, its centre cy from the start of the column, from s0 to s1 along the line
+      across' cy t (s0, s1)
+        | vertical = Rect (rectX ta + rectW ta - cy - half t) (rectY ta + rectH ta - s1) t (s1 - s0)
+        | otherwise = Rect (rectX ta + s0) (rectY ta + rectH ta - cy - half t) (s1 - s0) t
+      -- a rule down the lines, its centre x along the line, from b0 to b1 across the lines
+      down' x t (b0, b1)
+        | vertical = Rect (rectX ta + rectW ta - b1) (rectY ta + rectH ta - x - half t) (b1 - b0) t
+        | otherwise = Rect (rectX ta + x - half t) (rectY ta + rectH ta - b1) t (b1 - b0)
+      -- the centre of the rule after column k along the line
+      boundary k = case drop k cols of
+        ((s, w) : _) -> s + w + half (tgColumnGap tg)
+        [] -> end
+      hiddenOn line = concat (take 1 (drop line (tgHiddenDowns tg)))
+      -- the pieces of the rule after column k: the runs of grid lines that do not leave it out
+      downPieces k = case tgHiddenDowns tg of
+        [] -> [(top, bottom)]
+        _ ->
+          let marked = [(slot, k `notElem` hiddenOn line) | (slot, line) <- slots]
+              previous = Map.fromList (zip (map fst (drop 1 marked)) (map fst marked))
+              -- a piece starts at the top of the part or after the row before it, and ends at the bottom or after its row
+              from s = maybe top after (Map.lookup s previous)
+              to s = if Just s == fmap fst (listToMaybe (reverse marked)) then bottom else after s
+           in [(from s0, to s1) | run@((s0, True) : _) <- groupBy (\x y -> snd x == snd y) marked, (s1, _) <- take 1 (reverse run)]
+      -- the pieces of the rule after body row i along the line
+      acrossPieces i = foldl cut [(start, end)] [(if c0 == 0 then start else boundary (c0 - 1), if c1 >= length cols - 1 then end else boundary c1) | (c0, c1) <- concat (take 1 (drop i (tgHiddenAcross tg)))]
+      cut pieces (g0, g1) = concat [[(p0, min p1 g0) | p0 < g0] <> [(max p0 g1, p1) | p1 > g1] | (p0, p1) <- pieces]
       (sBefore, sAfter, sStart, sEnd)
         | vertical = (BeforeRight, BeforeLeft, BeforeTop, BeforeBottom)
         | otherwise = (BeforeTop, BeforeBottom, BeforeLeft, BeforeRight)
-      h side cy ls = (side, across' cy (lsdWeight ls), ls)
-      v side x ls = (side, down' x (lsdWeight ls), ls)
+      h side cy ls = (side, across' cy (lsdWeight ls) (start, end), ls)
+      v side x ls = (side, down' x (lsdWeight ls) (top, bottom), ls)
       downs =
         [v sStart 0 l | Just l <- [trFrameStart rs]]
-          <> [v sStart (s + w + half (tgColumnGap tg)) l | Just l <- [trColumns rs], (s, w) <- take (length cols - 1) cols]
+          <> [(sStart, down' (s + w + half (tgColumnGap tg)) (lsdWeight l) piece, l) | Just l <- [trColumns rs], (k, (s, w)) <- zip [0 ..] (take (length cols - 1) cols), piece <- downPieces k]
           <> [v sEnd endCentre l | Just l <- [trFrameEnd rs]]
       acrosses =
         [h sBefore top l | Just l <- [trFrameBefore rs]]
           <> [h sBefore (after e) l | Just l <- [trHeader rs], Just e <- [tsHeaderEnd seg]]
-          <> [h sBefore (after e) l | Just l <- [trRows rs], e <- rowEnds]
+          <> [(sBefore, across' (after e) (lsdWeight l) piece, l) | Just l <- [trRows rs], (e, i) <- rowEnds, piece <- acrossPieces i]
           <> [h sAfter bottom l | Just l <- [trFrameAfter rs]]
    in downs <> acrosses
   where

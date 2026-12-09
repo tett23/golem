@@ -978,7 +978,13 @@ blockHtml c (Block sp lbl blang body) = case body of
           AlignRight -> [("class", "align-right")]
           AlignDefault -> []
         cell = withParaFont c (paraStyleOf c (Just (fromMaybe (StyleRef "table" Map.empty) (tableStyle t))))
-        row tag cells = [el "tr" [] (zipWith (\a x -> el tag (cls a) (inlines cell x)) (al <> repeat AlignDefault) cells), nl]
+        {- the first cell of a region has its colspan and rowspan, a joined
+        cell is not written (root ADR 0636) -}
+        (headerSpans, rowSpans) = either (const ([], [])) id (tableSpans (tableHeader t) (tableRows t))
+        spanAttrs = \case
+          CellOrigin cs rs -> [("colspan", tshow cs) | cs > 1] <> [("rowspan", tshow rs) | rs > 1]
+          CellCovered -> []
+        row tag spans cells = [el "tr" [] [el tag (cls a <> spanAttrs s) (inlines cell x) | (a, s, x) <- zip3 (al <> repeat AlignDefault) (spans <> repeat (CellOrigin 1 1)) cells, s /= CellCovered], nl]
         -- the paragraph style of the cells, the built-in table without a class (docs/adr/0262); a table style but default after it (root ADR 0526)
         styleClass = case maybe [] (pure . styleClasses c) (tableStyle t) <> maybe [] (\n -> ["table-style-" <> n]) (tableStyleClass (cCfg c) t) of
           [] -> []
@@ -991,7 +997,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         colgroup
           | null (tableWidths t) = []
           | otherwise = [el "colgroup" [] [el "col" (maybe [] (\w' -> [("style", "width: " <> w')]) (columnWidthCss w)) [] | w <- tableWidths t], nl]
-     in [el "table" (idAttr lbl <> styleClass) (nl : caption <> colgroup <> [el "thead" [] (nl : row "th" (tableHeader t)), nl, el "tbody" [] (nl : concatMap (row "td") (tableRows t)), nl]), nl] <> sidenotes c blang (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
+     in [el "table" (idAttr lbl <> styleClass) (nl : caption <> colgroup <> [el "thead" [] (nl : row "th" headerSpans (tableHeader t)), nl, el "tbody" [] (nl : concat (zipWith (row "td") (rowSpans <> repeat []) (tableRows t))), nl]), nl] <> sidenotes c blang (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
   CodeBlock code ->
     let co = hcCode (cCfg c)
         lang = codeLang code
@@ -1652,6 +1658,9 @@ inlineBody c = \case
     Nothing -> []
   ProofComment _ t -> [el "span" [("class", "proof")] [textOf t] | hcDev (cCfg c)]
   LineBreak _ -> [el "br" [] []]
+  -- the mark of a join holds nothing (root ADR 0636)
+  JoinLeft _ -> []
+  JoinUp _ -> []
   -- an empty span with a margin; word joiners keep the line from breaking around it (docs/adr ADR 0019)
   Kern {} -> []
   Aki _ a -> [CharRef 0x2060, el "span" [("class", "aki"), ("style", "margin-inline-start: " <> akiLength a)] [], CharRef 0x2060]
