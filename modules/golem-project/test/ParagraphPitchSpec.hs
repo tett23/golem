@@ -38,8 +38,9 @@ tests =
       testCase "root ADR 0397 I6, root ADR 0547 I2, I3: invalid free dimensions are rejected, a line-pitch not positive G03143" $ do
         forM_ ["line-pitch = \"0pt\"", "line-pitch = \"-1pt\""] $ \field ->
           reject "G03143" (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\n" <> field <> "\n")
-        forM_ ["space-before = \"-1pt\"", "space-after = \"bad\""] $ \field ->
-          reject "G03006" (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\n" <> field <> "\n"),
+        -- a negative space is out of its range (G03143), one that does not read G03006
+        forM_ [("space-before = \"-1pt\"", "G03143"), ("space-after = \"bad\"", "G03006")] $ \(field, code) ->
+          reject code (page "alignment = \"free\"\n" <> "[paragraph-styles.body]\n" <> field <> "\n"),
       testCase "root ADR 0397 I6: code cannot define line pitch" $
         reject "G03144" (page "alignment = \"free\"\n" <> "[paragraph-styles.code]\nline-pitch = \"auto\"\n"),
       testCase "root ADR 0397 I6, root ADR 0547 I2, I3: code cannot bypass forbidden spacing with dimensions (G03144)" $

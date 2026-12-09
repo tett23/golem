@@ -75,7 +75,8 @@ tests =
           other -> assertFailure ("project linear gradient was not used: " <> show other)
         let invalid = "@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=0pt stops=\"0:red, 1:blue\"\n"
         codes context (definition <> definition <> "\n" <> filled) @?= ["G02053"]
-        codes context (invalid <> definition <> "\n" <> filled) @?= ["G03006", "G02053"]
+        -- a radius of 0 is out of its range (G03143, root ADR 0547)
+        codes context (invalid <> definition <> "\n" <> filled) @?= ["G03143", "G02053"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=\"gradient:missing\"\n" @?= ["G02326"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20\" fill=\"gradient:dusk\"\n" @?= ["G02326"]
         -- root ADR 0547 I2, I3: an unknown key of a gradient is G03136, a stop not written as position:name stays G03006

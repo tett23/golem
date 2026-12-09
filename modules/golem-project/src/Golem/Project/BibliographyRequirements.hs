@@ -22,7 +22,7 @@ data BibliographyUse = BibliographyUse
   deriving stock (Eq, Show)
 
 {- | The items a declaration lacks, G03166, and the counts of its name
-tables (root ADR 0547): a count out of its range G03006, as the reader
+tables (root ADR 0547): a count out of its range G03143, as the reader
 reports it, an omission without max and retention over max G03144, a
 missing option G03166.
 -}
@@ -73,7 +73,7 @@ bibliographyRequiredChecks name use style =
                )
     countIssues role names = [(countCode cause, ["names", role, key], reason) | (cause, key, reason) <- nameListProblems names]
     countCode = \case
-      CountOutOfRange -> "G03006"
+      CountOutOfRange -> "G03143"
       OmissionWithoutMaximum -> "G03144"
       MissingNameOption -> "G03166"
       RetentionOverMaximum -> "G03144"

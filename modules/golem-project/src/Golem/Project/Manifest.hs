@@ -45,7 +45,11 @@ module Golem.Project.Manifest
     decodeStrictTableWith,
     decodeStrictWithReasons,
     failAtCode,
+    FailureCause (..),
+    failAtCause,
+    withCause,
     codedMessage,
+    messageCode,
     schemaCauseCode,
     withCode,
     naturalOf,
@@ -980,9 +984,10 @@ decodeStrictWithReasons schema fid src =
             report = Left . map one . sortOn (fmap (\(Position _ l c) -> (l, c)) . matchAnn)
             -- a failure that carries its code keeps it (G09105 and G09106, root ADR 0547)
             one (MatchMessage loc path coded) =
-              let (own, msg) = codedMessage coded
+              let msg = snd (codedMessage coded)
+                  (code, _) = messageCode (if msg == naturalOutOfRange then "G02103" else if "unexpected key: " `isPrefixOf` msg then "G09103" else "G09102") coded
                in diagnostic
-                    (fromMaybe (if msg == naturalOutOfRange then "G02103" else if "unexpected key: " `isPrefixOf` msg then "G09103" else "G09102") own)
+                    code
                     Error
                     (positionSpan fid src loc)
                     (schemaMessage path msg)
@@ -1202,8 +1207,8 @@ tomlDiagnosticsBy :: ([Scope] -> Text) -> FileId -> Text -> [MatchMessage Positi
 tomlDiagnosticsBy codeAt fid src = map one
   where
     one (MatchMessage loc path coded) =
-      let (own, msg) = codedMessage coded
-       in diagnostic (fromMaybe (if msg == naturalOutOfRange then "G02103" else schemaCauseCode (codeAt path) msg) own) Error (positionSpan fid src loc) (schemaMessage path msg)
+      let (code, msg) = messageCode (codeAt path) coded
+       in diagnostic (if msg == naturalOutOfRange then "G02103" else code) Error (positionSpan fid src loc) (schemaMessage path msg)
 
 {- | The code of a message of toml-parser by its cause (root ADR 0547): an
 unknown key of manifest.toml and style.toml is G03136 (the codes of its
@@ -1217,11 +1222,52 @@ schemaCauseCode code msg
   | "unexpected key: " `isPrefixOf` msg, code `elem` ["G03001", "G03006", "G03017", "G03020", "G03022"] = "G03136"
   | "missing key: " `isPrefixOf` msg, code == "G03001" = "G03135"
   | "missing key: " `isPrefixOf` msg, code == "G03006" = "G03166"
-  | wrongType, code == "G03001" = "G03137"
-  | wrongType, code == "G03006" = "G03142"
+  | wrongType = causeCode WrongType code
   | otherwise = code
   where
     wrongType = "expected " `isPrefixOf` msg && " but got " `T.isInfixOf` T.pack msg
+
+{- | The causes that a reader of Golem knows when it rejects a value, but
+whose code the path of the value decides (root ADR 0547): a value of a
+wrong type and a value out of its range. Where the path is G03006 of
+style.toml they are G03142 and G03143, as the same causes found by
+toml-parser and by the checks after reading; a wrong type at G03001 of
+manifest.toml is G03137; the other paths keep their code.
+-}
+data FailureCause = WrongType | OutOfRange
+  deriving stock (Eq, Show)
+
+-- | The code of a cause at the code of its path.
+causeCode :: FailureCause -> Text -> Text
+causeCode cause code = case (cause, code) of
+  (WrongType, "G03001") -> "G03137"
+  (WrongType, "G03006") -> "G03142"
+  (OutOfRange, "G03006") -> "G03143"
+  _ -> code
+
+-- | The text a cause rides in, in place of a code ('withCode'); no code has it.
+causeText :: FailureCause -> Text
+causeText = \case
+  WrongType -> "type"
+  OutOfRange -> "range"
+
+-- | A failure of a value of a known cause, as 'failAtCode'; its code is 'causeCode'.
+failAtCause :: l -> FailureCause -> String -> Matcher l a
+failAtCause l cause = failAt l . withCause cause
+
+-- | A message that carries its cause, for 'failAtCause' and the failures of a table.
+withCause :: FailureCause -> String -> String
+withCause = withCode . causeText
+
+{- | The code and the text of a message of toml-parser at a path of the
+given code: the code a reader chose ('failAtCode'), the code of the cause a
+reader knew ('failAtCause'), or else the code of the cause of a message of
+toml-parser ('schemaCauseCode').
+-}
+messageCode :: Text -> String -> (Text, String)
+messageCode code coded = case codedMessage coded of
+  (Just own, msg) -> (maybe own (`causeCode` code) (lookup own [(causeText c, c) | c <- [WrongType, OutOfRange]]), msg)
+  (Nothing, msg) -> (schemaCauseCode code msg, msg)
 
 {- | A failure of a value that carries its code (root ADR 0413): the
 reader that knows the cause chooses the code, where the path of the value
@@ -1271,7 +1317,7 @@ target, so that the native builds and golem.wasm take the same values
 naturalIntOf :: Value' l -> Matcher l Natural
 naturalIntOf v =
   naturalOf v >>= \n ->
-    if n > maxNaturalInt then failAt (valueAnn v) "integer out of range for Int" else pure n
+    if n > maxNaturalInt then failAtCause (valueAnn v) OutOfRange "integer out of range for Int" else pure n
 
 -- | The largest natural number used as an 'Int': 2^31 - 1 on every target (docs/adr ADR 0247).
 maxNaturalInt :: Natural

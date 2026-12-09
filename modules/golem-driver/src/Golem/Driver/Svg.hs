@@ -2,8 +2,7 @@
 and EPUB refuse (docs/adr ADR 0039).
 -}
 module Golem.Driver.Svg
-  ( activeMessage,
-    activeDiagnostic,
+  ( activeDiagnostic,
   )
 where
 

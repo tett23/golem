@@ -10217,13 +10217,14 @@ style.toml の誤りです
 
 `style.toml` が TOML として読めないか、Golem が値を読むときと読んだ後の検査で値を拒む。
 次の原因は、このコードではなく別のコードになる（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-知らないキーは [G03136](#g03136)、値の型の誤りは [G03142](#g03142)、読み込んだ後の検査で見つけた範囲の外の値は [G03143](#g03143)、二つのキーの組み合わせの誤りとそのスタイルや表に書けないキーは [G03144](#g03144)、廃止した欄は [G03145](#g03145)、スタイルとグラデーションの名前の形の誤りは [G03146](#g03146)、必須の項目の欠落は [G03166](#g03166) である。
+知らないキーは [G03136](#g03136)、値の型の誤りは [G03142](#g03142)、範囲の外の値は読み込みのときに見つけても読み込んだ後の検査で見つけても [G03143](#g03143)、二つのキーの組み合わせの誤りとそのスタイルや表に書けないキーは [G03144](#g03144)、廃止した欄は [G03145](#g03145)、スタイルとグラデーションの名前の形の誤りは [G03146](#g03146)、必須の項目の欠落は [G03166](#g03166) である。
 パスのハンドルの誤りは、その向きに区間が無ければ [G03167](#g03167)、一つの節点の一つの向きに二つ以上あれば [G03168](#g03168) である。
 グラデーションで塗るパスを `Z` で閉じていない誤りは [G03169](#g03169) である。
-区切りの Emet 関数の誤りは、`.emet` が無ければ [G03002](#g03002)、パスがルートの外なら [G03003](#g03003)、関数が `.emet` に無ければ [G03141](#g03141)、関数が引数を取れば [G03170](#g03170) である。
+区切りの Emet 関数の誤りは、`.emet` が無ければ [G03002](#g03002)、関数が `.emet` に無ければ [G03141](#g03141)、関数が引数を取れば [G03170](#g03170) である。
+パスがルートの外なら [G03003](#g03003) であり、`..` か絶対パスなら `style.toml` を読むときに、シンボリックリンクの実体が外ならビルドのときに見つける。
 参考文献のページ別脚注の引用で、確定した最初の注番号を指定した数の表記で書けない誤りは [G03171](#g03171) である。
 このコードに残るのは、値の書き方の誤りのうち、より詳しいコードの無いものである。
-読み込みのときに調べる値の範囲（罫線の寸法、`space-before` の負の数、参考文献の名前の表の数など）と、区切りの表の誤り（`kind` に合わないキー、空の `text` など）は、まだ原因ごとのコードに分けておらず、このコードになる。
+書き方の誤りとは、表にない語、寸法として読めない文字列、`zw` を使えないキーの `zw`、空の配列、同じ値の重複、書式の誤りなどである。
 区切りの `character-style` と罫線の `color`、グラデーションの停止点のスウォッチ、`[paths]` の `fill` のグラデーションの名前が無い場合は [G03013](#g03013) である。
 フォントのファイルの欠落には使わない（[G03010](#g03010)、[G08002](#g08002)）。
 フォントと出力インテントのパスがプロジェクトの外を指すときにも使わない（[G03279](#g03279)）。
@@ -10245,7 +10246,7 @@ style.toml の誤りです
 `@style-def gradient` では、誤った引数の位置を報告する。
 [root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
-- メッセージ: `TOML の誤りです: <詳細>`、TOML のスキーマの誤りの文言、または値の検査の文言（`番号の書式が不正です: <書式>`、`塗り足しには zw を使えません`、`<キー> に使えない値です: <値>（<許す値> のどれか）`、`space-between は 0 以上です`、`長さの書き方が不正です: <値>（13Q や 20mm のように書きます）`、`長さは文字列で書きます`、`見出しの段は 1 から 6 のどれかです: <段>`、`見出しの番号の書式の {<k>} は上の階層の番号です。階層 <段> の見出しには書けません: <書式>`、`罫線の <キー> を寸法として読めません: <値>`、`罫線の length は 0 より大きい寸法です`、`罫線の weight には zw を使えません`、`罫線の weight は 0 より大きい寸法です`、`罫線の <キー> は 0 以上の寸法です`、`罫線の style に使えない値です: <値>（<許す値> のどれか）`、`罫線の <キー> には zw を使えません`、`罫線の <キー> は 0 より大きい寸法です`、`[notes] の mark-format が正しくありません（<理由>）: <書式>`、`lines は 1 以上の整数です: <値>`、`罫線には表か false を書きます。true は書けません`、`[tables] の number には {n} などの差し込みを書きます: <書式>` など）。TOML のスキーマの誤りの文言は、文言の中に経路を書く。Golem の検査の文言には、`(page.grid.font-size)` のように経路を後ろに添え、経路が空のときは添えない。TOML の誤りの詳細も、`文字列が閉じていません`、`閉じた表にキーを足しています: page` などの日本語の文言である。
+- メッセージ: `TOML の誤りです: <詳細>`、TOML のスキーマの誤りの文言、または値の検査の文言（`番号の書式が不正です: <書式>`、`塗り足しには zw を使えません`、`<キー> に使えない値です: <値>（<許す値> のどれか）`、`長さの書き方が不正です: <値>（13Q や 20mm のように書きます）`、`長さは文字列で書きます`、`見出しの番号の書式の {<k>} は上の階層の番号です。階層 <段> の見出しには書けません: <書式>`、`罫線の <キー> を寸法として読めません: <値>`、`罫線の weight には zw を使えません`、`罫線の style に使えない値です: <値>（<許す値> のどれか）`、`罫線の <キー> には zw を使えません`、`[notes] の mark-format が正しくありません（<理由>）: <書式>`、`区切りの kind は blank、rule、text のどれかです: <値>`、`罫線には表か false を書きます。true は書けません`、`[tables] の number には {n} などの差し込みを書きます: <書式>` など）。TOML のスキーマの誤りの文言は、文言の中に経路を書く。Golem の検査の文言には、`(page.grid.font-size)` のように経路を後ろに添え、経路が空のときは添えない。TOML の誤りの詳細も、`文字列が閉じていません`、`閉じた表にキーを足しています: page` などの日本語の文言である。
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤りでは誤った値の位置、TOML の構文の誤りではその誤りの位置である。読み込んだ後の検査では、直すべき値の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置、それもなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置は原則としてその `@style-def` の行になる
 - ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)（定めた）。条件を加えた ADR は [golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[docs/adr/0006](adr/0006-paragraph-indent.md)、[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)、[golem-layout ADR 0008](golem-layout/adr/0008-explicit-hyphens.md)、[golem-layout ADR 0009](golem-layout/adr/0009-ruby-placement.md)、[golem-driver ADR 0009](golem-driver/adr/0009-pdf-toc-page-numbers.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-driver ADR 0011](golem-driver/adr/0011-sidenote-font.md)、[docs/adr/0014](adr/0014-in-file-settings.md)、[golem-driver ADR 0021](golem-driver/adr/0021-hidden-folios.md)、[golem-driver ADR 0024](golem-driver/adr/0024-rule-spec-and-footnote-separator.md)、[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)、[golem-driver ADR 0025](golem-driver/adr/0025-note-mark-size-and-format.md)、[golem-driver ADR 0032](golem-driver/adr/0032-default-heading-styles.md)、[golem-driver ADR 0043](golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md)、[docs/adr/0118](adr/0118-ref-page-numerals-in-vertical-text.md)（`[numbers]` の `ref-page`）、[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)（`caption` と `sidenote` の字下げを外した）、[ADR 0188](adr/0188-headings-beyond-level-3.md)（`[headings.N]` の階層と見出しの番号の書式の `{k}`）、[ADR 0375](adr/0375-printings-format.md)（`[printings]` の `format`）、[ADR 0373](adr/0373-heading-block-alignment.md)（`[headings.N]` の `block-align`）である。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が TOML の誤りの文言を日本語にした。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた。[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md) が原因ごとのコードに分けた
 
@@ -10253,25 +10254,25 @@ style.toml の誤りです
 
 - TOML の文法を誤った。
 - 単位か列挙の値を誤った。
-- 値が範囲の外にある。
-- `[separators.名前]` の `kind` と合わないキーを書いたか、`blank` の `lines` を正の整数にしていない。
-  `command` を書いていないか空である。`function` が `.emet` で終わらないか、`..` か絶対パスでルートの外を指す（[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)）。
+- `[separators.名前]` の `kind` に `blank`、`rule`、`text` のほかの値を書いたか、`align` に `start`、`center`、`end` のほかの値を書いたか、`text` を空か二行以上にした。
+  `function` が `.emet` で終わらないか、`command` が空である（[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)）。
+  `kind` に合わないキーと、`kind` と `function` の併用は [G03144](#g03144)、`kind` か `function` の欠落、種類に要るキーの欠落、`function` に添える `command` の欠落は [G03166](#g03166)、負のアキと 0 以下の `lines` は [G03143](#g03143) である（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 - 文字スタイルの `position` に `"normal"`、`"superscript"`、`"subscript"` のほかの値を書いた（[ADR 0269](adr/0269-superscript-and-subscript.md)）。
-- 文字スタイルの `underline` か `strikethrough` に、`true`、`false`、表のほかの値を書いた。`weight`、`dash`、`gap` が寸法として読めないか 0 以下であるか、`offset` が寸法として読めない。表に罫線の長さと位置のキーか未知のキーを書いた誤りは [G03136](#g03136)、`dash` と `gap` を使わない線の種類に書いた誤りは [G03144](#g03144) である（[ADR 0270](adr/0270-underline-and-strikethrough.md)）。
+- 文字スタイルの `underline` か `strikethrough` に、`true`、`false`、表のほかの値を書いた。`weight`、`dash`、`gap`、`offset` が寸法として読めない。0 以下の `weight`、`dash`、`gap` は [G03143](#g03143)、文字列でない値は [G03142](#g03142) である。表に罫線の長さと位置のキーか未知のキーを書いた誤りは [G03136](#g03136)、`dash` と `gap` を使わない線の種類に書いた誤りは [G03144](#g03144) である（[ADR 0270](adr/0270-underline-and-strikethrough.md)）。
 - 段落スタイルの `background` か `border` に `true` を書いた（[docs/adr/0271](adr/0271-paragraph-backgrounds-and-borders.md)）。
-- 段落スタイルの `align` に九つのほかの値を書いたか、`space-before` か `space-after` に負の数を、`end-indent` に負の長さを書いた（[docs/adr/0189](adr/0189-paragraph-alignment-spacing-and-end-indent.md)）。
+- 段落スタイルの `align` に九つのほかの値を書いた。`space-before` か `space-after` の負の数と、`end-indent` の負の長さは [G03143](#g03143) である（[docs/adr/0189](adr/0189-paragraph-alignment-spacing-and-end-indent.md)）。
 - 段落スタイルの `border-width` を zw で書いた（[golem-driver ADR 0023](golem-driver/adr/0023-code-block-book-features.md)）。
 - 段落スタイルの `border-style` に `solid`、`dashed`、`dotted` のほかの値を書いた。`border-sides` が空の配列か、同じ辺を二度含むか、`before`、`after`、`start`、`end` のほかの値を含む（[docs/adr/0271](adr/0271-paragraph-backgrounds-and-borders.md)）。
-- 段落スタイルの `keep-with-next` に 0 から 5 のほかの整数を、`keep-first-lines` か `keep-last-lines` に 0 を、`keep-all-lines` に真偽値でない値を、`page-break` に `"any"`、`"column"`、`"page"`、`"recto"`、`"verso"` のほかの値を書いた。段落スタイル `code` にこれらのキーを書いた場合は [G03144](#g03144) である。負の整数は [G02103](#g02103) とする（[ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）。
-- 段落スタイルの `line-adjustment` に `"pull-in-first"` と `"balanced"` のほかの値を書いたか、`stretch-limit` に負の数か整数でない値を書いた。段落スタイル `code` にこれらのキーを書いた場合は [G03144](#g03144) である（[ADR 0274](adr/0274-prefer-pulling-in-and-limit-the-stretch-of-lines.md)）。
-- 段落スタイルの `shrink-order` か `stretch-order` に、配列でない値、文字列でも文字列の配列でもない要素、空の内側の配列、内側の配列の中の配列、`word-space`、`middle-dot`、`brackets`、`comma`、`full-stop`、`paragraph-start`、`japanese-western`、`between-characters` のほかの名前を書いたか、同じキーに同じ名前を二度書いた（二度めの位置）。段落スタイル `code` にこれらのキーを書いた場合は [G03144](#g03144) である（[ADR 0278](adr/0278-use-the-places-of-line-adjustment-in-the-order-of-jlreq.md)）。
+- 段落スタイルの `page-break` に `"any"`、`"column"`、`"page"`、`"recto"`、`"verso"` のほかの値を書いた。`keep-with-next` の 5 を超える整数と、`keep-first-lines` か `keep-last-lines` の 0 は [G03143](#g03143)、真偽値でない `keep-all-lines` は [G03142](#g03142) である。段落スタイル `code` にこれらのキーを書いた場合は [G03144](#g03144) である。負の整数は [G02103](#g02103) とする（[ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）。
+- 段落スタイルの `line-adjustment` に `"pull-in-first"` と `"balanced"` のほかの値を書いた。負の `stretch-limit` は [G03143](#g03143)、整数でない `stretch-limit` は [G03142](#g03142) である。段落スタイル `code` にこれらのキーを書いた場合は [G03144](#g03144) である（[ADR 0274](adr/0274-prefer-pulling-in-and-limit-the-stretch-of-lines.md)）。
+- 段落スタイルの `shrink-order` か `stretch-order` に、空の内側の配列、内側の配列の中の配列、`word-space`、`middle-dot`、`brackets`、`comma`、`full-stop`、`paragraph-start`、`japanese-western`、`between-characters` のほかの名前を書いたか、同じキーに同じ名前を二度書いた（二度めの位置）。配列でない値と、文字列でも文字列の配列でもない要素は [G03142](#g03142) である。段落スタイル `code` にこれらのキーを書いた場合は [G03144](#g03144) である（[ADR 0278](adr/0278-use-the-places-of-line-adjustment-in-the-order-of-jlreq.md)）。
 - 文字スタイルの `background` に `true` を書いた（[golem-driver ADR 0029](golem-driver/adr/0029-inline-code-background.md)）。
-- `[code.colors]` に未知の字句の種類を書いた。`[code]` の `number` が `{n}` などの差し込みを含まない。
-- `[hidden-folio]` の `size` か `gutter` を `zw` で書いたか、0 以下にしたか、寸法として読めない値にした。`pages` に `unnumbered` と `all` のほかの値を書いた（[golem-driver ADR 0021](golem-driver/adr/0021-hidden-folios.md)）。`gutter` が `size` の半分より小さい誤りは [G03029](#g03029) である。
-- 罫線の指定（`[notes.rule]`）で、`length` が寸法として読めないか 0 以下、`weight` が寸法として読めないか 0 以下か `zw`、`space-before` か `space-after` が寸法として読めないか負である（[golem-driver ADR 0024](golem-driver/adr/0024-rule-spec-and-footnote-separator.md)）。
-- 罫線の指定で、`style` に線の種類の表にない値を書いた。`dash` か `gap` が寸法として読めないか、0 以下か、`zw` である。`color` を文字列で書いていない（[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)）。
-- 段落スタイルか `[headings.N]` の `rule-before`、`rule-after` に、表と `false` のほかの値（`true` を含む）を書いた。`@style-def` に書いた（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
-- `[headings.N]` の N に 1 から 6 のほかの値を書いた。見出しの番号の書式に、その見出しの階層より小さくない `{k}` を書いた（`[headings.2]` の `{2}`、`[headings.1]` の `{1}` など）。図版、コードブロック、ノンブルの番号の書式に `{3}` から `{5}` を書いた（[ADR 0188](adr/0188-headings-beyond-level-3.md)）。
+- `[code]` の `number` が `{n}` などの差し込みを含まない。`[code.colors]` の未知の字句の種類は [G03136](#g03136) である。
+- `[hidden-folio]` の `size` か `gutter` を `zw` で書いたか、寸法として読めない値にした。0 以下の値は [G03143](#g03143) である。`pages` に `unnumbered` と `all` のほかの値を書いた（[golem-driver ADR 0021](golem-driver/adr/0021-hidden-folios.md)）。`gutter` が `size` の半分より小さい誤りは [G03029](#g03029) である。
+- 罫線の指定（`[notes.rule]`）で、`length`、`weight`、`space-before`、`space-after` が寸法として読めないか、`weight` が `zw` である。0 以下の `length` と `weight`、負の `space-before` と `space-after` は [G03143](#g03143) である（[golem-driver ADR 0024](golem-driver/adr/0024-rule-spec-and-footnote-separator.md)）。
+- 罫線の指定で、`style` に線の種類の表にない値を書いた。`dash` か `gap` が寸法として読めないか、`zw` である。0 以下の `dash` と `gap` は [G03143](#g03143)、文字列でない `color` は [G03142](#g03142) である（[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)）。
+- 段落スタイルか `[headings.N]` の `rule-before`、`rule-after` に `true` を書いた。表と `false` のほかの型の値は [G03142](#g03142) である（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
+- 見出しの番号の書式に、その見出しの階層より小さくない `{k}` を書いた（`[headings.2]` の `{2}`、`[headings.1]` の `{1}` など）。図版、コードブロック、ノンブルの番号の書式に `{3}` から `{5}` を書いた（[ADR 0188](adr/0188-headings-beyond-level-3.md)）。
 - `[headings.N]` の `block-align` に `start`、`center`、`end` のほかの値を書いた（[ADR 0373](adr/0373-heading-block-alignment.md)）。
 - `[notes]` の `mark-format` に数の差し込みを書かなかったか、二つ以上書いたか、表にない差し込みか表記の名前を書いたか、`{{`、閉じていない `{`、対応のない `}`、誤ったエスケープ（`\a`、末尾の `\`）を書いた（[ADR 0177](adr/0177-note-mark-style-and-numerals.md)）。
 - 見出し、図版、コードブロック、ノンブルの番号の書式に、表にない差し込みか表記の名前、閉じていない `{`、対応のない `}`、誤ったエスケープを書いた（[ADR 0177](adr/0177-note-mark-style-and-numerals.md)）。
@@ -12151,14 +12152,16 @@ style.toml の値が範囲の外です
 - 正でない `line-pitch`。sp に変えて 0 以下になる値を含む。
 - 段落スタイルの負の `padding` と `border-radius`、文字スタイルの負の `padding`。
 - `start-indent` と `end-indent` を引くと長さが 0 以下になる段落の罫線と、版面の行長より長い区切りの罫線。
-- `[paths]` の `anchors` のハンドルの変位か制御点の座標が、範囲の外にあるもの。
+- `[paths]` の `anchors` のハンドルの変位か制御点の座標が、範囲の外にあるものと、有限でない数。
+- 読み込みのときに調べる範囲の外の値。0 以下の寸法（罫線の `length`、`weight`、`dash`、`gap`、`[hidden-folio]` の `size` と `gutter`、フレームの `width` と `height`、グラデーションの `radius`、`character-advance` など）、負の寸法（`space-before`、`space-after`、`end-indent`、`indent`、`border-width`、`wrap-gap` など）、0 以下の整数（`lines`、`keep-first-lines`、`keep-last-lines`、`drop-lines`、`fit-characters`、`line-number-interval` など）、5 を超える `keep-with-next`、1 から 6 のほかの見出しの階層、0 から 1 の外のグラデーションの停止点、網点の範囲の外の値、2147483647 を超える自然数、参考文献の名前の表の範囲の外の数、区切りの負のアキと 0 以下の `lines`。
+- ルビの負の `overhang`。
 
 `border-width` を zw で書いた誤りは値の書き方の誤りであり、[G03006](#g03006) のままである。
 自然数を読むキーの負の数は、このコードではなく [G02103](#g02103) である。
 位置は誤った値の位置である。
 
-- メッセージ: `cmyk は 0 から 100 までの整数四つです`、`<キー> は -9999 から 10000 までです: <値>`、`line-pitch は正の寸法か auto です: <値>`、`line-pitch は sp に変換した後も正の値が必要です`、`padding は 0 以上の寸法です`、`border-radius は 0 以上の寸法です`、`段落スタイル <名前> の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください`、`区切りの罫線の長さが版面の行長を超えます`、`ハンドルの変位か制御点の座標が範囲外です` など。誤った箇所の経路を添える
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Types`、`Golem.Project.Style.PathAnchors`）。`@style-def` では評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をする
+- メッセージ: `cmyk は 0 から 100 までの整数四つです`、`長さには 0 以上の寸法を書きます: <値>`、`罫線の length は 0 より大きい寸法です`、`見出しの段は 1 から 6 のどれかです: <段>`、`lines は 1 以上の整数です: <値>`、`名前の数は0以上の整数です`、`<キー> は -9999 から 10000 までです: <値>`、`line-pitch は正の寸法か auto です: <値>`、`line-pitch は sp に変換した後も正の値が必要です`、`padding は 0 以上の寸法です`、`border-radius は 0 以上の寸法です`、`段落スタイル <名前> の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください`、`区切りの罫線の長さが版面の行長を超えます`、`ハンドルの変位か制御点の座標が範囲外です` など。誤った箇所の経路を添える
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Types`、`Golem.Project.Style.PathAnchors`、`Golem.Project.Bibliography`、`Golem.Project.BibliographyRequirements`）。`@style-def` では評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をする
 - ADR: [golem-layout ADR 0008](golem-layout/adr/0008-explicit-hyphens.md)、[ADR 0275](adr/0275-keep-numbers-with-the-units-after-them.md)、[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)、[root ADR 0571](adr/0571-name-path-anchor-points.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)
 
 ### 主な原因
@@ -12168,6 +12171,7 @@ style.toml の値が範囲の外です
 - `line-pitch` に 0 か負の寸法を書いた。
 - `padding` か `border-radius` に負の寸法を書いた。
 - 罫線の字下げが大きすぎるか、区切りの罫線の `length` が行長より長い。
+- 0 より大きいはずの寸法か整数に 0 以下の値を、0 以上のはずの値に負の値を書いた。
 
 ### 直し方
 
@@ -19315,10 +19319,10 @@ tRNS を持つ PNG の画素の数（幅 × 高さ）が 2^29 を超えるとき
 SVG の図版は、XML として読めないとき、UTF-8 でないとき、内部サブセットを持つ `DOCTYPE` があるときに出す（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
 大きさのない SVG と、大きさの数が範囲の外の SVG は [G08137](#g08137) である（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 SVG の範囲の外のものは [G08011](#g08011) である。
-PDF を組むときは、読めない画像、インターレースの PNG、読めない SVG を、図版の色の変換（`[figures].color`）を決めていても、このコードとする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+読めない画像、インターレースの PNG、読めない SVG は、図版の色の変換（`[figures].color`）を決めていても、PDF、HTML、EPUB のどれでもこのコードとする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 大きさのない SVG と Golem が扱わない要素を持つ SVG も、色の変換によらず、それぞれ [G08137](#g08137) と [G08011](#g08011) である。
 marker の誤り（[G08016](#g08016)、[G08017](#g08017)、[G08101](#g08101)）も、色の変換によらない。
-色の変換を決めているときは、この三つのコード（G08010、G08011、G08137）でも、[G08113](#g08113) と同じく、すでにある PDF の出力を削除する（[root ADR 0406](adr/0406-limit-jpeg-figure-color-decoding.md)、[root ADR 0407](adr/0407-reject-svg-figures-that-cannot-be-recolored.md)）。
+色の変換を決めているときは、色の変換で出すどのエラー（G08010、G08011、G08137、G08014、G08016、G08017、G08101）でも、[G08113](#g08113) と同じく、その図版を使う PDF、HTML、EPUB の出力を作らず、すでにある出力を削除する（[root ADR 0406](adr/0406-limit-jpeg-figure-color-decoding.md)、[root ADR 0407](adr/0407-reject-svg-figures-that-cannot-be-recolored.md)）。
 PDF の図版を取り込めないのは、次のどれかの場合である。
 暗号化された PDF は [G08105](#g08105)、指定したページがない PDF は [G08106](#g08106) で報告する。
 扱わない圧縮、埋め込んでいないフォント、特色、RGB のインライン画像、レイヤー、1 でない `UserUnit` を使う PDF は、Golem が取り込まない機能を使う PDF として [G08123](#g08123) で報告する（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
@@ -19343,8 +19347,8 @@ HTML と EPUB を組むときは、写す SVG が XML として読めないと�
 プレーンテキストでは出さない。
 位置は、その `@figure` のブロックである。
 
-- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`。HTML と EPUB の読めない SVG は `SVG の図版を読めません: <パス>（<理由>）`
-- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset`、golem-pdf の `Golem.Pdf.Image` と `Golem.Pdf.Import`、golem-svg の `Golem.Svg`）
+- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`。HTML と EPUB の読めない SVG は `SVG の図版を読めません: <パス>（<理由>）`、HTML と EPUB の色の変換で読めない図版は `図版を読めません: <パス>（<理由>）`
+- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset`、golem-pdf の `Golem.Pdf.Image` と `Golem.Pdf.Import`、golem-svg の `Golem.Svg`、golem-driver の `Golem.Driver`）
 - ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[docs/adr/0040](adr/0040-pdf-import-resource-limits.md)、[golem-pdf ADR 0014](golem-pdf/adr/0014-png-trns-transparency.md)（PNG の tRNS）、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)（取り込まない機能の PDF を G08123 に、大きさの誤った SVG を G08137 に、HTML と EPUB の読めない SVG をこのコードに移した）
 
 ### 主な原因
@@ -19384,8 +19388,10 @@ SVG の図版に、Golem が PDF に描ける範囲の外の要素、属性、�
 `@figure` ごとに一つ出し、PDF を書かない。
 同じ `@figure` に G08016、G08017、G08101 も当たれば、このコードの後に続けて出す（[docs/adr/0084](adr/0084-svg-marker-drawn-segment-limit.md)）。
 dev と prod の両方でエラーである。
-PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出し、HTML、EPUB、プレーンテキストでは出さない。
-HTML と EPUB は SVG を PDF の部分集合では検査せず、動的なコンテンツを [G08014](#g08014) で、読めない SVG を [G08010](#g08010) で検査する。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）に出す。
+HTML と EPUB は、図版の色の変換（`[figures].color`）を決めたときだけ SVG を読んで色を変えるので、そのときだけこのコードを出す（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+色を決めなければ、HTML と EPUB は SVG を PDF の部分集合では検査せず、動的なコンテンツを [G08014](#g08014) で、読めない SVG を [G08010](#g08010) で検査する。
+プレーンテキストでは出さない。
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `SVG の図版に扱えないものがあります: <パス>:<行>:<桁>（<名前>）ほか <n> 件`。文字なら `（<名前>: 文字は輪郭にして書き出してください）`。ほかになければ `ほか <n> 件` を書かない。
@@ -19527,7 +19533,8 @@ SVG の図版の `marker` が、自分自身を、ほかの `marker` を経て�
 `@figure` ごとに一つ出し、PDF を書かない。
 同じ `@figure` に [G08011](#g08011) も当たれば、その後に、[G08017](#g08017) か [G08101](#g08101) も当たれば、その前に出す。
 dev と prod の両方でエラーである。
-PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出す。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）に出す。
+HTML と EPUB では、図版の色の変換（`[figures].color`）を決めて SVG を読むときだけ出し、HTML と EPUB を書かない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `SVG の図版の marker が循環しています: <パス>:<行>:<桁>（<id>）ほか <n> 件`。ほかになければ `ほか <n> 件` を書かない。
@@ -19561,7 +19568,8 @@ SVG の図版の `marker` の中の `marker` が、9 段を超えて入れ子に
 `@figure` ごとに一つ出し、PDF を書かない。
 同じ `@figure` に [G08011](#g08011) か G08016 も当たれば、その後に、[G08101](#g08101) も当たれば、その前に出す。
 dev と prod の両方でエラーである。
-PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出す。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）に出す。
+HTML と EPUB では、図版の色の変換（`[figures].color`）を決めて SVG を読むときだけ出し、HTML と EPUB を書かない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `SVG の図版の marker の入れ子が 9 段を超えます: <パス>:<行>:<桁>（<id>）ほか <n> 件`。ほかになければ `ほか <n> 件` を書かない。
@@ -19724,9 +19732,9 @@ SVG の図版の `marker` が描くパスの区間の延べ数が、1,000,000 �
 `@figure` ごとに一つ出し、PDF を書かない。
 同じ `@figure` に G08011、G08016、G08017 も当たれば、その後に出す。
 dev と prod の両方でエラーである。
-PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出す。
-HTML、EPUB、プレーンテキストでは出さない。
-HTML と EPUB は SVG を写すだけで、`marker` を展開しないためである。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）に出す。
+HTML と EPUB は、ふだんは SVG を写すだけで `marker` を展開しないので出さず、図版の色の変換（`[figures].color`）を決めて SVG を読むときだけ出し、HTML と EPUB を書かない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+プレーンテキストでは出さない。
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `SVG の図版の marker が描くパスの区間が 1000000 を超えます: <パス>（<n>）`。`<n>` は延べ数である。延べ数は図版の全体の数であり、一つの図形の位置に帰せないので、SVG のファイルの中の行と桁は書かない。
@@ -20089,9 +20097,9 @@ HTML と EPUB は `axes` を使わないので、出さない。
 
 `[figures].color` を指定した、読める図版を、選んだスウォッチの色に変換できない。
 画像の宣言と実際の寸法が違う場合、安全に変換できるサイズを超える場合、色の変換で扱えない JPEG の符号化方式を使う場合などに出す。
-PDF を組むときは、読めない画像、インターレースの PNG、読めない SVG は、色の指定によらず [G08010](#g08010) である。
+読めない画像、インターレースの PNG、読めない SVG は、色の指定によらず、PDF、HTML、EPUB のどれでも [G08010](#g08010) である。
 大きさのない SVG は [G08137](#g08137)、Golem が扱わない要素を持つ SVG は [G08011](#g08011) である（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-HTML と EPUB の色の変換では、読めない SVG、大きさのない SVG、変換で扱えない要素や属性を持つ SVG も、このコードとする（[root ADR 0407](adr/0407-reject-svg-figures-that-cannot-be-recolored.md)）。
+HTML と EPUB の色の変換でも、これらの図版は対象媒体を止め、すでにある出力を削除する（[root ADR 0407](adr/0407-reject-svg-figures-that-cannot-be-recolored.md)）。
 図版の原稿位置ごとに一つ出し、その図版を使う出力を作らない。
 すでにある同じターゲットの出力も削除する。
 
@@ -20103,7 +20111,7 @@ HTML と EPUB の色の変換では、読めない SVG、大きさのない SVG�
 
 - 色の変換で扱えない JPEG の符号化方式を使っている。
 - 変換後の画素が、画像の展開サイズの上限を超える。
-- HTML と EPUB で、色を指定した SVG が読めないか、大きさがないか、色の変換で扱えない要素や属性を持つ。
+- HTML と EPUB で、色を指定した読める SVG を、指定色に置き換えられない。
 - 取り込んだ PDF の図版が、色を判定できないか、指定色に置き換えられない構成を使っている。次の構成がこれにあたる。
   - ExtGState の BM が Normal か Compatible でないもの。配列は、空でなく、要素がすべて Normal か Compatible のときだけ扱う。
   - ExtGState の TR と TR2 が Identity か Default でないもの。
@@ -20766,11 +20774,13 @@ SVG の図版のルートに大きさ（`width` と `height` か `viewBox`）が
 図版の色の変換（`[figures].color`）を決めていても、このコードである（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `@figure` ごとに一つ出し、PDF を書かない。
 dev と prod の両方でエラーである。
-PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出し、HTML、EPUB、プレーンテキストでは出さない。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）に出す。
+HTML と EPUB では、図版の色の変換を決めたときだけ出し、その図版を使う出力を作らない。
+プレーンテキストでは出さない。
 位置は、その `@figure` のブロックである。
 
-- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`
-- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset.Flow.Figures`、golem-svg の `Golem.Svg`）
+- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`。HTML と EPUB の色の変換では `図版を読めません: <パス>（<理由>）`
+- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset.Flow.Figures`、golem-svg の `Golem.Svg`、golem-driver の `Golem.Driver`）
 - ADR: [golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)（大きさの数）、[docs/adr/0083](adr/0083-svg-number-lower-limit.md)（大きさの小さすぎる数）、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)（G08010 から分けた）
 
 ### 主な原因

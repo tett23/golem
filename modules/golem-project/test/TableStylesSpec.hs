@@ -63,12 +63,12 @@ tests =
         errors src @?= [(DiagnosticCode "G03314", offsetOf src "\"none-such\"")]
         codes (page <> "[tables]\ntable-style = \"default\"\n") @?= []
         codes (page <> "[tables]\ntable-style = \"a\"\n[table-styles.a]\n") @?= [],
-      testCase "root ADR 0526: the keys of a rule are those of a line style, any other is G03136 (root ADR 0547), a wrong value G03006"
+      testCase "root ADR 0526: the keys of a rule are those of a line style, any other is G03136 (root ADR 0547), a wrong value G03006, one out of its range G03143, one of a wrong type G03142"
         $ forM_
           [ ("frame-before = { length = \"10mm\" }\n", "G03136"),
-            ("frame-before = { weight = \"0pt\" }\n", "G03006"),
+            ("frame-before = { weight = \"0pt\" }\n", "G03143"),
             ("frame-before = true\n", "G03006"),
-            ("frame-before = 1\n", "G03006"),
+            ("frame-before = 1\n", "G03142"),
             ("diagonal = false\n", "G03136")
           ]
         $ \(body, code) -> codes (page <> "[table-styles.a]\n" <> body) @?= [DiagnosticCode code],
