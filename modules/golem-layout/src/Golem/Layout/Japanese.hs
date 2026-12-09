@@ -3013,7 +3013,7 @@ the glue of the spaces of inline code among the items (golem-layout ADR
 0038).
 -}
 normalize :: ComposeEnv -> IntSet.IntSet -> [Item] -> [Item]
-normalize env codeSpaces = go (0 :: Int) AtStart True
+normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
   where
     set = ceAkiSet env
     go _ _ _ [] = []
@@ -3081,11 +3081,11 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
               explicit hyphen where the word joined breaks there, nothing
               otherwise (docs/adr ADR 0280) -}
               AfterBox p _ (Just joined) | bcExpandable c -> joinedBreak p c next joined
-              AfterBox p _ _ -> between p c next
+              AfterBox p _ _ -> between (IntSet.member k asciiKept) p c next
               AfterKern p joined ->
                 let gaps = case joined of
                       Just _ | bcExpandable c -> []
-                      _ -> [g | g@Glue {} <- between p c next]
+                      _ -> [g | g@Glue {} <- between False p c next]
                  in Penalty 0 infPenalty NoHyphen : gaps
               AtStart -> leading c
               -- the space of the paragraph start, after the mark: no break there
@@ -3285,7 +3285,43 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
       | a == FullStop = FullStopGlue
       | isLatinClass a /= isLatinClass b = JapaneseWesternGlue
       | otherwise = BetweenCharactersGlue
-    between p c next =
+    {- the items before which no break is, by the bracket kinsoku of an
+    ASCII bracket beside Japanese text (root ADR 0650): a box right after a
+    box that ends with an ASCII opening bracket whose character before it,
+    in its box or at the end of the box right before it, is Japanese, and a
+    box that starts with an ASCII closing bracket whose character after it
+    is Japanese, right before a box. Not a bracket of code or of a URL;
+    a bracket inside a Latin word has a Latin character beside it -}
+    asciiKept =
+      IntSet.fromList
+        [ k
+        | (k, before2, Just (Box _ p), Box _ c, after) <- zip5 [0 ..] (Nothing : Nothing : map Just its0) (Nothing : map Just its0) its0 (map Just (drop 1 its0) <> [Nothing]),
+          asciiOpening before2 p || asciiClosing c after
+        ]
+    asciiOpening before2 p = case T.unsnoc (baseOf p) of
+      Just (body, ch)
+        | ch `elem` ("([{" :: String),
+          lastChar p == Just ch,
+          not (breaksAsCode (bcLook p)) ->
+            japanese (classBefore before2 p body)
+      _ -> False
+    classBefore before2 p body = case (T.unsnoc body, before2) of
+      (Just (_, b), _) -> Just (lookClass (bcLook p) b)
+      (Nothing, Just (Box _ q)) -> lastClass q
+      _ -> Nothing
+    asciiClosing c after = case T.uncons (baseOf c) of
+      Just (ch, rest)
+        | ch `elem` (")]}" :: String),
+          firstChar c == Just ch,
+          not (breaksAsCode (bcLook c)) ->
+            japanese (classAfter c rest after)
+      _ -> False
+    classAfter c rest after = case (T.uncons rest, after) of
+      (Just (b, _), _) -> Just (lookClass (bcLook c) b)
+      (Nothing, Just (Box _ d)) -> firstClass d
+      _ -> Nothing
+    japanese = maybe False (not . isLatinClass)
+    between asciiBracket p c next =
       let pc = lastClass p
           cc = firstClass c
           pk = breakClass lastChar lastClass p
@@ -3296,6 +3332,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
             maybe False (lineStartProhibited strict) ck
               || maybe False lineEndProhibited pk
               || inseparable
+              || asciiBracket
               || (maybe False isLatinClass pc && maybe False isLatinClass cc && bcExpandable p && bcExpandable c)
               -- a Latin unit next to Latin text is one word with it (root ADR 0602)
               || (maybe False isLatinClass pc && maybe False isLatinClass cc && (isUnit p || isUnit c))

@@ -3,6 +3,7 @@ module Main (main) where
 import AdjustOrderSpec (adjustOrderTests)
 import AkiTableSpec (akiTableTests)
 import AlignSpec (alignTests)
+import AsciiBracketKinsokuSpec (asciiBracketKinsokuTests)
 import AvoidSpec (avoidTests)
 import BookPartsEnum (bookPartsEnumTests)
 import BookPartsSpec qualified
@@ -441,6 +442,7 @@ tests =
       linePitchGapTests,
       adjustOrderTests,
       unbreakablePairsTests,
+      asciiBracketKinsokuTests,
       unbreakableSpacingTests,
       tcyBoundaryTests,
       numberUnitTests,
