@@ -326,7 +326,7 @@ withTablePlugin source k = withSystemTempDirectory "golem-style-table" $ \tmp ->
   let start = BS.length (TE.encodeUtf8 (fst (T.breakOn "@tbl\n" source)))
       call = mkSpan (FileId 1) start (start + BS.length "@tbl\n")
       cell = [Text call "表"]
-      table = Block call Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "other")))
+      table = Block call Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "other") False))
       -- [abi, file, blocks]: the blocks after the three bytes of the heads
       blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [table]))
       -- {"blocks": ["tbl"]}, and [[blocks, []], []]: no images, no diagnostics
@@ -1484,7 +1484,7 @@ pluginTests =
             -- at the top of the file of chapters/01.gm (FileId 2, after front.gm)
             let top = mkSpan (FileId 2) 0 0
                 cell = [Text top "表"]
-                table = Block top Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "nostyle")))
+                table = Block top Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "nostyle") False))
                 -- [abi, file, [table]]: the block after the four bytes of the heads
                 block = BS.drop 4 (encodeDocument (Document (FileId 2) [table]))
                 escape = T.pack . concatMap (printf "\\%02x") . BS.unpack

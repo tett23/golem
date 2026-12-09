@@ -40,6 +40,7 @@ Document
                 - [[Text @207..240 "一"], [Text @207..240 "2"]]
                 - [[Text @207..240 "二"], [Text @207..240 "3"]]
               tableStyleName = Nothing
+              tableRuleRow = False
     - Block
         blockSpan = @241..282
         blockLabel = Nothing

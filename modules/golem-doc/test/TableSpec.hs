@@ -33,7 +33,8 @@ full =
       tableStyle = Just "small-table",
       tableHeader = [[Text sp "形式"], [Text sp "用途"]],
       tableRows = [[[Text sp "PDF"], [Text sp "印刷"]]],
-      tableStyleName = Nothing
+      tableStyleName = Nothing,
+      tableRuleRow = False
     }
 
 docOf :: Table -> Document
@@ -52,6 +53,10 @@ tests =
         let widths = full {tableWidths = [ColumnAuto, columnAbsolute 655360]}
         decodeDocument (encodeDocument (docOf widths)) @?= Right (docOf widths)
         decodeDocument (encodeDocument (docOf (plainTable [AlignDefault] [[]] []))) @?= Right (docOf (plainTable [AlignDefault] [[]] [])),
+      testCase "root ADR 0637: the rule row of a table is not in the CBOR, and a table decoded has none" $ do
+        let ruled = full {tableRuleRow = True}
+        encodeDocument (docOf ruled) @?= encodeDocument (docOf full)
+        decodeDocument (encodeDocument (docOf ruled)) @?= Right (docOf full),
       testCase "root ADR 0526 I1: a table without the name of a table style is the seven fields as before" $ do
         let encoded = encodeDocument (docOf full)
             spT = TList [TInt 0, TInt 0, TInt 1]

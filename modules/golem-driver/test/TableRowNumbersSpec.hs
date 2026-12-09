@@ -27,6 +27,10 @@ errorsOf source files = do
 tall :: T.Text
 tall = T.replicate 400 "あ"
 
+-- | A cell of more lines than a page of fiveLines holds, in columns of 10pt: words narrower than the column.
+tallNarrow :: T.Text
+tallNarrow = T.unwords (replicate 300 "a")
+
 -- | G07042 at a row.
 tooTall :: Int -> (T.Text, T.Text)
 tooTall n = ("G07042", "表の " <> T.pack (show n) <> " 行目が見出しの行とともに一ページに収まりません")
@@ -56,11 +60,11 @@ tableRowNumbersTests =
     testCase "root ADR 0637 I1, I2: G07163 for a region from the first body row of a | table is row 3, as G07042 for that row" $ do
       errorsOf "@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| abcdefghijkl | [join-left] |\n" []
         >>= (@?= [("G07163", "表の結合したセルが、またがる列の幅に収まりません（3 行目の 1 列目から）")])
-      errorsOf ("@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| " <> tall <> " | 値 |\n") [] >>= (@?= [tooTall 3]),
+      errorsOf ("@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| " <> tallNarrow <> " | 値 |\n") [] >>= (@?= [tooTall 3]),
     testCase "root ADR 0637 I1, I2: G07163 and G07042 for the second body row of the same | table are row 4" $ do
       errorsOf "@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| 甲 | 乙 |\n| abcdefghijkl | [join-left] |\n" []
         >>= (@?= [("G07163", "表の結合したセルが、またがる列の幅に収まりません（4 行目の 1 列目から）")])
-      errorsOf ("@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| 甲 | 乙 |\n| " <> tall <> " | 値 |\n") [] >>= (@?= [tooTall 4]),
+      errorsOf ("@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| 甲 | 乙 |\n| " <> tallNarrow <> " | 値 |\n") [] >>= (@?= [tooTall 4]),
     testCase "root ADR 0637 I2: G07042 for a region of two rows from the second body row of a | table is row 4" $ do
       -- four lines of a cell: each row with the header row fits a page of fiveLines, the two rows of the region do not
       let four = "あ[br]い[br]う[br]え"
