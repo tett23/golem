@@ -1,6 +1,6 @@
 # ADR 0636: 表のセルを結合し、セルの中で改行する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
