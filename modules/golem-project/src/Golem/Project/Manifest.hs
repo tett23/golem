@@ -23,6 +23,7 @@ module Golem.Project.Manifest
     embedsFonts,
     PdfAPart (..),
     PdfUaPart (..),
+    ColorGlyphs (..),
     TextVariant (..),
     PluginDecl (..),
     PluginSource (..),
@@ -285,6 +286,8 @@ data Targets = Targets
     tgPdfA :: !(Maybe PdfAPart),
     -- | [targets.pdf] pdfua: the PDF/UA the PDF declares (docs/adr ADR 0183)
     tgPdfUa :: !(Maybe PdfUaPart),
+    -- | [targets.pdf] color-glyphs: how the PDF for print draws the colour glyphs of emoji (root ADR 0644)
+    tgPdfColorGlyphs :: !ColorGlyphs,
     {- | [targets.pdf-screen]: the PDF for the screen is configured, with the
     PDF/UA it declares (root ADR 0431); it is built only when chosen
     -} tgPdfScreen :: !(Maybe (Maybe PdfUaPart)),
@@ -295,6 +298,17 @@ data Targets = Targets
     tgEpubFonts :: !WebFonts
   }
   deriving stock (Eq, Show)
+
+{- | How the PDF for print draws the colour glyphs of emoji (root ADR 0644):
+in their sRGB colours and soft masks (the default), or flattened into
+process colour without transparency.
+-}
+data ColorGlyphs = ColorGlyphsKeep | ColorGlyphsFlatten
+  deriving stock (Eq, Show)
+
+-- | The values of color-glyphs in [targets.pdf] (root ADR 0644).
+colorGlyphsValues :: [(Text, ColorGlyphs)]
+colorGlyphsValues = [("keep", ColorGlyphsKeep), ("flatten", ColorGlyphsFlatten)]
 
 {- | How HTML and EPUB give the fonts of the roles (docs/adr/0423): only
 the generic family of each place, without the font files (the default),
@@ -646,7 +660,7 @@ manifestCode = \case
   _ -> "G03001"
 
 defaultTargets :: Targets
-defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric
+defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing ColorGlyphsKeep Nothing Nothing WebFontsGeneric WebFontsGeneric
 
 instance FromValue Metadata where
   fromValue = parseTableFromValue $ do
@@ -768,17 +782,21 @@ instance FromValue Targets where
           tgMarkdown = isJust (markdown :: Maybe MarkdownTable),
           tgPdfA = pdf >>= ptPdfA,
           tgPdfUa = pdf >>= ptPdfUa,
+          tgPdfColorGlyphs = maybe ColorGlyphsKeep ptColorGlyphs pdf,
           tgPdfScreen = fmap screenPdfUa screen,
           tgEpubPageMap = T.unpack <$> (epub >>= epubPageMap),
           tgHtmlFonts = maybe WebFontsGeneric webTableFonts html,
           tgEpubFonts = maybe WebFontsGeneric epubFonts epub
         }
 
--- | [targets.pdf]: the ISBN, and the PDF/A and PDF/UA it declares (docs/adr ADR 0183).
+{- | [targets.pdf]: the ISBN, the PDF/A and PDF/UA it declares (docs/adr ADR
+0183), and how it draws the colour glyphs of emoji (root ADR 0644).
+-}
 data PdfTable = PdfTable
   { ptIsbn :: Maybe Text,
     ptPdfA :: Maybe PdfAPart,
-    ptPdfUa :: Maybe PdfUaPart
+    ptPdfUa :: Maybe PdfUaPart,
+    ptColorGlyphs :: ColorGlyphs
   }
 
 {- | pdfa takes "2a" alone and pdfua "1" alone; any other value, and a
@@ -800,6 +818,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["metadata", group, "role"], False) | group `elem` ["creators", "contributors"] -> map roleWord [minBound .. maxBound]
   (["targets", "pdf", "pdfa"], False) -> map fst pdfAValues
   (["targets", "pdf", "pdfua"], False) -> map fst pdfUaValues
+  (["targets", "pdf", "color-glyphs"], False) -> map fst colorGlyphsValues
   (["targets", "pdf-screen", "pdfua"], False) -> map fst pdfUaValues
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
   (["targets", "text", "variants"], True) -> map fst textVariantNames
@@ -811,11 +830,16 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
     separators = map fst paragraphSeparators
 
 instance FromValue PdfTable where
-  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue)
+  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> (fromMaybe ColorGlyphsKeep <$> optKeyOf "color-glyphs" colorGlyphs))
     where
       pdfa = \case
         Text' _ v | Just part <- lookup v pdfAValues -> pure part
         Text' l v -> failAtCode l "G03137" (T.unpack ("pdfa に書けるのは \"2a\" だけです: " <> v))
+        v -> typeError "string" v
+      -- "keep" or "flatten"; any other string is G03137 at the value (root ADR 0644)
+      colorGlyphs = \case
+        Text' _ v | Just c <- lookup v colorGlyphsValues -> pure c
+        Text' l v -> failAtCode l "G03137" (T.unpack ("color-glyphs に書けるのは \"keep\" か \"flatten\" です: " <> v))
         v -> typeError "string" v
 
 {- | [targets.pdf-screen] (root ADR 0431): pdfua alone, "1" alone, as in

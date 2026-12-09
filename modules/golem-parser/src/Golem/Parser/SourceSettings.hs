@@ -77,6 +77,7 @@ manifestKeys =
     "isbn",
     "pdfa",
     "pdfua",
+    "color-glyphs",
     "pdf-screen",
     "epub",
     "page-map",
