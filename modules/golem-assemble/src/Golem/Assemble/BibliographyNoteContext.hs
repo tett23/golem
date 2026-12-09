@@ -19,9 +19,9 @@ import Data.Bifunctor (first)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
-import Data.Text (Text)
 import Golem.Assemble (NoteChannelKind (..), NoteCitationContext (..))
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord, formatBibliographyCitationMark)
+import Golem.Assemble.BibliographyRecords (BibliographyProblem)
 import Golem.Bibliography.Style (BibliographyStyle)
 import Golem.Doc.Citation (CitePiece, citationCount, citationOffsets)
 import Golem.Doc.IR
@@ -44,7 +44,7 @@ The first resolver or formatter error retains its structural occurrence;
 no partial table is returned. This pass neither generates notes nor chooses
 between note channels, and it does not connect the normal CLI's note mode.
 -}
-formatBibliographyNoteCitations :: BibliographyStyle d -> (NoteCitationOccurrence -> Int -> CiteItem () -> Either Text (BibliographyCitationRecord d)) -> [Document] -> Either (NoteCitationOccurrence, Text) (Map.Map NoteCitationContext (SrcSpan, [CiteItem ()], [CitePiece]))
+formatBibliographyNoteCitations :: BibliographyStyle d -> (NoteCitationOccurrence -> Int -> CiteItem () -> Either BibliographyProblem (BibliographyCitationRecord d)) -> [Document] -> Either (NoteCitationOccurrence, BibliographyProblem) (Map.Map NoteCitationContext (SrcSpan, [CiteItem ()], [CitePiece]))
 formatBibliographyNoteCitations global resolve documents = Map.fromList <$> traverse format (bibliographyNoteCitations documents)
   where
     format occurrence = first (occurrence,) $ do

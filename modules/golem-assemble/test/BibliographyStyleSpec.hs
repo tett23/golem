@@ -106,7 +106,7 @@ locatorTests =
         let kind = locatorLabelName label
             declaration = locatorStyle {bsLocatorLabels = Map.singleton kind ("one", "many"), bsLocatorPositions = Map.singleton kind position, bsLocatorDelimiters = Map.singleton kind delimiter}
             expectedText = if position == "before" then word <> delimiter <> rendered else rendered <> delimiter <> word
-        pieces <- either (locatorFailure . T.unpack) pure (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" declaration 1 (Just (Locator label value)) record)
+        pieces <- either (locatorFailure . show) pure (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" declaration 1 (Just (Locator label value)) record)
         citationText pieces @?= expectedText,
     testCase "root ADR 0480 I2, root ADR 0495 I3: record language overlays locator position and delimiter independently" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\"}]")
@@ -114,7 +114,7 @@ locatorTests =
       let declaration = locatorStyle {bsLocatorLabels = Map.singleton "page" ("p.", "pp."), bsLanguages = Map.fromList [("ja", emptyBibliographyStyle {bsLocatorLabels = Map.singleton "page" ("頁", "頁"), bsLocatorPositions = Map.singleton "page" "after", bsLocatorDelimiters = Map.singleton "page" ""}), ("ja-JP", emptyBibliographyStyle {bsLocatorDelimiters = Map.singleton "page" " | "})]}
       forM_ [("en", "JA-jp", "5 | 頁"), ("ja", "en", "p. 5")] $ \(bookLanguage, recordLanguage, expectedText) -> do
         effective <- either (locatorFailure . show) pure (bibliographyForLanguages bookLanguage recordLanguage declaration)
-        pieces <- either (locatorFailure . T.unpack) pure (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" effective 1 (Just (Locator LocatorPage (LocNumber 5))) record)
+        pieces <- either (locatorFailure . show) pure (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" effective 1 (Just (Locator LocatorPage (LocNumber 5))) record)
         citationText pieces @?= expectedText
   ]
 
@@ -186,7 +186,7 @@ subsequentTests =
             metadata kind = emptyBibliographyTypeCitations {btcCitation = Just ["wrong-type-initial"], btcSubsequent = if Just kind == selected then typed else Just ["wrong-default-subsequent"]}
             declaration = locatorStyle {bsCitationMode = Just "note", bsCitation = initial, bsSubsequent = later, bsTypes = Map.fromList [(kind, BibliographyType (Just []) Map.empty) | kind <- tables], bsTypeCitations = Map.fromList [(kind, metadata kind) | kind <- tables]}
             effectiveTyped = selected >> typed
-            expectedText = maybe (Left "citation がありません") (Right . T.concat) (effectiveTyped <|> later <|> initial)
+            expectedText = maybe (Left ("G03166", "citation がありません")) (Right . T.concat) (effectiveTyped <|> later <|> initial)
         fmap citationText (formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 3) "" declaration 1 Nothing record) @?= expectedText,
     testCase "root ADR 0470 I5, root ADR 0495 I3: the caller supplies the first displayed note number and its explicit notation" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"first-note\":99}]")
