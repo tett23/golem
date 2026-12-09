@@ -755,9 +755,13 @@ data Notified = Notified
 
 -- | Builds a project of the given files with the options.
 buildNotified :: [(FilePath, BS.ByteString)] -> (BuildOptions -> BuildOptions) -> IO Notified
-buildNotified files f = withSystemTempDirectory "golem-notice" $ \tmp -> do
+buildNotified = buildNotifiedWith fakeProvider
+
+-- | 'buildNotified' with the fonts of a provider: the real fonts for the colour glyphs (root ADR 0638).
+buildNotifiedWith :: FontProvider -> [(FilePath, BS.ByteString)] -> (BuildOptions -> BuildOptions) -> IO Notified
+buildNotifiedWith provider files f = withSystemTempDirectory "golem-notice" $ \tmp -> do
   writeFiles tmp files
-  r <- build (f (defaultOptions tmp) {optFonts = fakeProvider})
+  r <- build (f (defaultOptions tmp) {optFonts = provider})
   outs <- forM (sort (brWritten r)) $ \p -> (drop (length (tmp </> "build/")) p,) <$> BS.readFile p
   pure (Notified (brDiagnostics r) outs)
 

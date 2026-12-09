@@ -566,8 +566,12 @@ data OutlineStatus
   | OutlinedGlyph
   | UnsupportedOutline !SrcSpan !NonOutlineGlyph
   | FailedOutline !SrcSpan
-  | -- | drawn in colour (root ADR 0596), inside an outline command then (root ADR 0598)
-    ColouredGlyph !ColourKind !(Maybe (SrcSpan, NonOutlineGlyph))
+  | {- | drawn in colour (root ADR 0596), inside an outline command then (root
+    ADR 0598); on the first glyph of a cluster that selects the text
+    presentation with U+FE0E, the first character of the cluster and the
+    face of its colour glyph, for G08139 (root ADR 0638)
+    -}
+    ColouredGlyph !ColourKind !(Maybe (SrcSpan, NonOutlineGlyph)) !(Maybe (Char, Int))
   | -- | a colour glyph drawn by its outline, and why (root ADR 0596)
     ColourFallback !ColourIssue !(Maybe (SrcSpan, NonOutlineGlyph))
   deriving stock (Eq, Ord)
@@ -583,7 +587,7 @@ drawnAsMarks = \case
 keptInOutline :: OutlineStatus -> Maybe (SrcSpan, NonOutlineGlyph)
 keptInOutline = \case
   UnsupportedOutline sp kind -> Just (sp, kind)
-  ColouredGlyph _ inside -> inside
+  ColouredGlyph _ inside _ -> inside
   ColourFallback _ inside -> inside
   _ -> Nothing
 
@@ -861,7 +865,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
          in if maybe False (isLatin look . fst) (T.uncons (guText u)) then lkLatinFace look else lkFace look
       roles = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- uses]
       -- the fonts and roles of the colour glyphs drawn as images (root ADR 0596)
-      colourImages = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | pd <- drawn, u <- pdUses pd, ColouredGlyph ImageColour _ <- [guOutlineStatus u]]
+      colourImages = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | pd <- drawn, u <- pdUses pd, ColouredGlyph ImageColour _ _ <- [guOutlineStatus u]]
       -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
       glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
@@ -982,9 +986,16 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       colourErrors = [diagnostic "G08133" Error sp "カラーグリフの画像が大きすぎるため、PDF に描けません" | (sp, ImageTooLarge) <- colourIssues]
       -- the bitmaps that cannot be read (G08131, root ADR 0594)
       bitmapWarnings = [diagnostic "G08131" Warning sp ("ビットマップのグリフの画像を読めないため、通常の文字として描きます（" <> why <> "）") | (sp, BitmapIssue why) <- colourIssues]
+      -- each cluster with U+FE0E drawn in colour, one by one (G08139, root ADR 0638)
+      textPresentationNotices =
+        [ notice "G08139" (guAt u) (T.pack (printf "U+FE0E で文字の表示を選んだ字を、フォントに文字の字形が無いため、カラーで描きます: U+%04X「%c」（%s）" (fromEnum c) c (fst (lfFaceFile fonts face))))
+        | pd <- drawn,
+          u <- pdUses pd,
+          ColouredGlyph _ _ (Just (c, face)) <- [guOutlineStatus u]
+        ]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
-   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish, firstUses)
+   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices <> textPresentationNotices, colourImages, finish, firstUses)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -1181,7 +1192,16 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
           let (more, rest') = span (\(_, _, _, _, _, _, _, part, _, _) -> part == ClusterRest) rest
            in (x : more) : occurrences rest'
         x : rest -> [x] : occurrences rest
+      {- the characters of a cluster in the text, with the variation
+      selectors that the text of its shaped glyphs leaves out (root ADR 0638) -}
+      sourceOf occ = case occ of
+        (_, _, _, _, _, _, _, _, start, chars) : _ -> T.take (max chars 1) (T.drop start txt)
+        [] -> T.empty
+      textPresentation = T.any (== '\xFE0E')
+      {- a cluster with U+FE0E keeps it in the text layer once, by ActualText,
+      as ToUnicode leaves the selector out (I6, root ADR 0638) -}
       replacement occ = case occ of
+        _ | let src = sourceOf occ, textPresentation src -> Just src
         (ix, _, _, _, tu, _, _, _, _, _) : _
           | [(_, Just t)] <- actualTextOf (Map.findWithDefault Map.empty (refOf ix tu) (deTextEntries env)) [(g, t', part) | (_, g, t', _, _, _, _, part, _, _) <- occ] -> Just t
         _ -> Nothing
@@ -1194,7 +1214,8 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       {- a cluster with a colour glyph, drawn in colour with its text once
       (root ADR 0596); inside an outline command too, with G08128 (root
       ADR 0598). A glyph that cannot be drawn in colour leaves the whole
-      cluster to the drawing of text. -}
+      cluster to the drawing of text. A cluster with U+FE0E is drawn so
+      too, and marked for G08139 (root ADR 0638). -}
       colour occ = do
         let dpi = if deScreen env then 300 else 600
             foreground = swatchOf env look
@@ -1215,10 +1236,19 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
              in case traverse part painted of
                   Nothing -> (ColourFallback (PaintIssue "同じクラスタのほかのグリフの輪郭を読み取れません") inside, [])
                   Just parts ->
-                    let t = T.concat [txt' | (_, _, txt', _, _, _, _, p', _, _) <- occ, p' /= ClusterRest]
+                    let shapedText = T.concat [txt' | (_, _, txt', _, _, _, _, p', _, _) <- occ, p' /= ClusterRest]
                         kind = if any (\(_, _, k) -> k == ImageColour) parts then ImageColour else VectorColour
                         bounds = foldl1 unionRect [b | (_, b, _) <- parts]
-                     in (ColouredGlyph kind inside, [P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concatMap (\(ms, _, _) -> ms) parts)])
+                        {- the characters of the cluster in the text: with U+FE0E, which
+                        the text of the shaped glyphs leaves out (root ADR 0638) -}
+                        source = sourceOf occ
+                        -- a cluster with U+FE0E keeps it in the text layer (I6, root ADR 0638)
+                        t = if textPresentation source then source else shapedText
+                        selected = do
+                          (c, _) <- T.uncons source
+                          face <- listToMaybe [ix | (_, _, ix, _, Just (Right _)) <- painted]
+                          if textPresentation source then Just (c, face) else Nothing
+                     in (ColouredGlyph kind inside selected, [P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concatMap (\(ms, _, _) -> ms) parts)])
       outline occ = do
         sp <- outlineSpan occ
         let records = [(ix, g, refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)]) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
@@ -1229,7 +1259,9 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             | any (\(_, _, q) -> q == OutlineReadFailure) loaded -> (FailedOutline sp, [])
             | kind : _ <- [k | (_, _, OutlineUnconvertible k) <- loaded] -> (UnsupportedOutline sp kind, [])
             | otherwise ->
-                let t = T.concat [txt' | (_, _, txt', _, _, _, _, part, _, _) <- occ, part /= ClusterRest]
+                let shapedText = T.concat [txt' | (_, _, txt', _, _, _, _, part, _, _) <- occ, part /= ClusterRest]
+                    -- a cluster with U+FE0E keeps it in the text layer (I6, root ADR 0638)
+                    t = if textPresentation (sourceOf occ) then sourceOf occ else shapedText
                     paths = [(r, m, path) | (r, m, OutlinePath path) <- loaded]
                     (marks, boxes) = unzip [drawOutline r m path | (r, m, path) <- paths]
                     bounds = foldl1 unionRect boxes
@@ -1325,7 +1357,11 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       groupInk (b : bs) =
         let (x, y, r, t) = foldl' (\(l, d, h, u) (l', d', h', u') -> (min l l', min d d', max h h', max u u')) b bs
          in Just (Rect x y (r - x) (t - y))
-   in (draws, [(refOf ix tu, g, t, part, status) | (occ, (status, _)) <- classified, (ix, g, t, _, tu, _, _, part, _, _) <- occ])
+      -- G08139 is once for each cluster: on its first glyph (root ADR 0638)
+      onFirst status i = case status of
+        ColouredGlyph kind inside _ | i > (0 :: Int) -> ColouredGlyph kind inside Nothing
+        _ -> status
+   in (draws, [(refOf ix tu, g, t, part, onFirst status i) | (occ, (status, _)) <- classified, (i, (ix, g, t, _, tu, _, _, part, _, _)) <- zip [0 ..] occ])
   where
     fonts = deFonts env
 
