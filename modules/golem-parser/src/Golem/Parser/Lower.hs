@@ -472,7 +472,7 @@ argValue = \case
   PT KString _ t -> Just (StringLit (unquote t))
   PT KSymbol sp t -> Just (ExprArg (Located sp (ESymbol (unquoteSymbol t))))
   PT KWord _ t -> Just (Word t)
-  -- an escaped character in the text of @caption is the character (docs/markup.md)
+  -- an escaped character in the text of @caption or @toc-title is the character (docs/markup.md)
   PT KEscape _ t -> Just (Word (T.drop 1 t))
   PN NExpr sp cs -> Just (ExprArg (Located sp (locValue (exprOf sp (filter isExprNode cs)))))
   p@(PN NInlineCommand _ _) -> Just (CommandArg (command p))

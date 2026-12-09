@@ -2092,8 +2092,9 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
     ("label", _) -> case map A.locValue args of
       [A.Positional v] | Just l <- nameArg v, validLabel l -> pure (Just l, body)
       _ -> report (labelDefinitionDiagnostic sp) >> pure (label, body)
+    -- the short title: the rest of the line, inlines included, as the text of @caption (docs/markup.md)
     ("toc-title", Heading l a is) -> do
-      t <- evalInlines ctx True [A.Located sp (A.Text (T.unwords (map (argText . positional) args)))]
+      t <- evalInlines ctx True (captionInlines args)
       pure (label, Heading l a {haTocTitle = Just t} is)
     ("number", Heading l a is) -> withNumber $ \n -> Heading l a {haNumber = Just n} is
     ("number", OrderedList (ListItem _ bs : rest)) -> withNumber $ \n -> OrderedList (ListItem (Just n) bs : rest)
@@ -2126,11 +2127,6 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
         n <- headingNumber ctx sp args
         pure (label, maybe body f n)
   _ -> pure (label, body)
-  where
-    positional = \case
-      A.Located _ (A.Positional v) -> v
-      A.Located _ (A.Keyword _ v) -> v
-      A.Located _ _ -> A.Word ""
 
 -- | The name of a table style when its arguments are one name (root ADR 0542).
 oneTableStyle :: [A.Located A.Argument] -> Maybe Text

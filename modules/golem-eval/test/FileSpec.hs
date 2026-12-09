@@ -487,6 +487,16 @@ tests =
         case body "@label intro\n@nonumber\n@toc-title 短い\n# はじめに\n" of
           [Heading 1 (HeadingAttrs (Just t) Nothing True False) _] -> stripSpans t @?= ["短い"]
           other -> assertFailure (show other),
+      testCase "@toc-title: the short title is the rest of the line, =, $, escapes and inlines included" $ do
+        let short src = case run ctx ("@toc-title " <> src <> "\n# 長い題\n") of
+              ([Heading 1 HeadingAttrs {haTocTitle = Just t} _], []) -> pure (stripSpans t)
+              other -> assertFailure (show other) >> pure []
+        short "式 a = b の章" >>= (@?= ["式 a = b の章"])
+        short "式 a \\= b の章" >>= (@?= ["式 a = b の章"])
+        short "C:\\\\dir と $HOME" >>= (@?= ["C:\\dir と $HOME"])
+        short "x=1 の章" >>= (@?= ["x=1 の章"])
+        short "設定の [code: x] の章" >>= (@?= ["設定の ", "<code>", "x", " の章"])
+        short "\"引用 a b\"" >>= (@?= ["引用 a b"]),
       testCase "attribute errors" $ do
         errs "@label a\n@label b\n# x\n" @?= ["G02012"]
         errs "@label a\n" @?= ["G02010"]

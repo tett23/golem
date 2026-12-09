@@ -316,6 +316,11 @@ tests =
         words' "@caption C:\\\\dir\n" @?= Just [Word "C:", Word "\\", Word "dir"]
         words' "@caption \"a b\"\n" @?= Just [StringLit "a b"]
         codes "@caption a [b\n" @?= codes "a [b\n",
+      testCase "@toc-title takes the rest of the line as @caption does" $ do
+        mapM_ (\src -> codes (src <> "# 題\n") @?= []) ["@toc-title 式 a = b\n", "@toc-title a \\= b\n", "@toc-title C:\\\\dir $HOME\n", "@toc-title x=1 [code: y]\n"]
+        case ast "@toc-title x=1 の章\n" of
+          [BlockCommand n args []] -> (locValue n, [v | Located _ (Positional v) <- args]) @?= ("toc-title", [Word "x=1", Word "の章"])
+          other -> assertFailure (show other),
       testCase "root ADR 0398 I1: separator line is an independent block" $ do
         shape "前\n---\n後\n" @?= shape "前\n---   \n後\n"
         case ast "前\n---\n後\n" of

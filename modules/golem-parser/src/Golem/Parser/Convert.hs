@@ -21,9 +21,9 @@ kindForRule = \case
   "Paragraph" -> Just NParagraph
   "InlineCommand" -> Just NInlineCommand
   "Argument" -> Just NArgument
-  -- the parts of the text of @caption (docs/markup.md)
-  "CaptionArgument" -> Just NArgument
-  "CaptionQuoted" -> Just NArgument
+  -- the parts of the text of @caption and @toc-title (docs/markup.md)
+  "LineTextArgument" -> Just NArgument
+  "LineTextQuoted" -> Just NArgument
   "KeywordArgument" -> Just NKeywordArgument
   "SplatArgument" -> Just NSplatArgument
   "ProseSlot" -> Just NProseSlot
@@ -82,7 +82,7 @@ kindForToken = \case
   "ExprIdent" -> KIdent
   "SetIdent" -> KIdent
   "Word" -> KWord
-  "CaptionWord" -> KWord
+  "LineTextWord" -> KWord
   "Number" -> KNumber
   "StringLit" -> KString
   "SymbolLit" -> KSymbol

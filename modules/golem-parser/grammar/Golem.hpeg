@@ -78,7 +78,7 @@ inFence n = n >= fenceBit
 %token Delim
 %token Keyword
 %token Rest
-%token CaptionWord
+%token LineTextWord
 %token SkippedArgs
 %token SkippedCallArgs
 %token SkippedExpr
@@ -680,7 +680,7 @@ AttributedBlock <- ( Heading(ind)
 
 BlockCommand(ind :: Int) :: Bool
 BlockCommand <- Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.) { False }
-              / Ind(ind) At &CaptionName Ident CaptionText? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
+              / Ind(ind) At &LineTextName Ident LineText? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
               / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols) Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
 
 At :: ()
@@ -692,35 +692,35 @@ SetIdent <- 'set' ![a-z0-9\-] { () }
 SetName :: ()
 SetName <- ExprIdent { () }
 
-# The text of @caption is the rest of the line, as body text is
+# The text of @caption and @toc-title is the rest of the line, as body text is
 # (docs/markup.md): = and : are text, and a backslash escapes the next
 # character. A string literal alone between spaces keeps the quoted form.
 # Each part is an argument; the evaluation puts a space only where the
 # source has one between two parts.
-CaptionName :: ()
-CaptionName <- 'caption' ![a-z0-9.\-] { () }
+LineTextName :: ()
+LineTextName <- ('caption' / 'toc-title') ![a-z0-9.\-] { () }
 
-CaptionText :: ()
-CaptionText <- (Ws (CaptionQuoted / CaptionPart+))+ { () }
+LineText :: ()
+LineText <- (Ws (LineTextQuoted / LineTextPart+))+ { () }
 
-CaptionQuoted :: ()
-CaptionQuoted <- StringLit &([ \t] / Nl / !.) { () }
+LineTextQuoted :: ()
+LineTextQuoted <- StringLit &([ \t] / Nl / !.) { () }
 
-CaptionPart :: ()
-CaptionPart <- ProofComment { () }
-             / Comment { () }
-             / CaptionArgument { () }
+LineTextPart :: ()
+LineTextPart <- ProofComment { () }
+              / Comment { () }
+              / LineTextArgument { () }
 
-CaptionArgument :: ()
-CaptionArgument <- ExprCtx { () }
-                 / ReservedBracket { () }
-                 / InlineCommand(0) { () }
-                 / BadBracket { () }
-                 / Escape { () }
-                 / CaptionWord { () }
+LineTextArgument :: ()
+LineTextArgument <- ExprCtx { () }
+                  / ReservedBracket { () }
+                  / InlineCommand(0) { () }
+                  / BadBracket { () }
+                  / Escape { () }
+                  / LineTextWord { () }
 
-CaptionWord :: ()
-CaptionWord <- (![ \t\n\[\\] !'%%' .)+ { () }
+LineTextWord :: ()
+LineTextWord <- (![ \t\n\[\\] !'%%' .)+ { () }
 
 CommandBody(ind :: Int) :: ()
 CommandBody <-&(Ind(col ind + 2) ![ \t] !BlankLine .) Blocks(col ind + 2) { () }
