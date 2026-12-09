@@ -10140,7 +10140,7 @@ manifest.toml の誤りです
 `bibliography` ではその値（配列なら、その要素）、プラグインでは `[plugins.<名前>]` のその値（`data` のパスなら `data` のその値）、フィルタでは `function` の値、`[functions] requires` ではその要素である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 `style.toml` の区切りの `function` のパスが、シンボリックリンクを解決してルートの外にあるときも対象であり、位置は `[separators.<名前>]` の `function` の値の始まりである。
 以前は [G03006](#g03006) だった。
-`..` や絶対パスで書いた区切りの `function` は、`style.toml` を読むときに [G03006](#g03006) で拒む（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+`..` や絶対パスで書いた区切りの `function` は、`style.toml` を読むときに、このコードで拒む（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 - メッセージ: `絶対パスは使えません: <パス>`、`URL は使えません: <パス>`、`プロジェクトルートの外を指しています: <パス>`
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project`）。章と `@import` の位置は [G03002](#g03002) と同じである
@@ -10222,7 +10222,7 @@ style.toml の誤りです
 グラデーションで塗るパスを `Z` で閉じていない誤りは [G03169](#g03169) である。
 区切りの Emet 関数の誤りは、`.emet` が無ければ [G03002](#g03002)、関数が `.emet` に無ければ [G03141](#g03141)、関数が引数を取れば [G03170](#g03170) である。
 パスがルートの外なら [G03003](#g03003) であり、`..` か絶対パスなら `style.toml` を読むときに、シンボリックリンクの実体が外ならビルドのときに見つける。
-参考文献のページ別脚注の引用で、確定した最初の注番号を指定した数の表記で書けない誤りは [G03171](#g03171) である。
+参考文献の書式で、差し込みの数を指定した数の表記で書けない誤り（確定した最初の注番号、書誌データの数、並びの番号）は [G03171](#g03171) である。
 このコードに残るのは、値の書き方の誤りのうち、より詳しいコードの無いものである。
 書き方の誤りとは、表にない語、寸法として読めない文字列、`zw` を使えないキーの `zw`、空の配列、同じ値の重複、書式の誤りなどである。
 区切りの `character-style` と罫線の `color`、グラデーションの停止点のスウォッチ、`[paths]` の `fill` のグラデーションの名前が無い場合は [G03013](#g03013) である。
@@ -12795,14 +12795,16 @@ Golem は言語のタグを英小文字にして重ねるので、どちらの�
 - `[notes.rule]` に `length` が無い。
 - 参考文献のスタイルの宣言に、種類ごとのテンプレートや名前の表など、その宣言が求める項目が無い。`max` のある名前の表に `use-first` か `et-al` が無い場合を含む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)、[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
 - 同梱の参考文献スタイルに、名前の表が無い。
-- 引用の位置の `chapter=` などのロケーターに、ラベルが無い。参考文献のスタイルを宣言していない場合である。
+- 引用の位置の `chapter=` などのロケーターに、ラベルが無い。参考文献のスタイルを宣言していない場合と、宣言したスタイルの `locator-labels` にその種類が無い場合である。
+- 書誌データの文献の種別に、宣言の書式（`types.<種別>`）も `types.default` も無い。
 - `@style-def gradient` に必須の引数が無い。位置はその `@style-def` の行である（[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)）。
 
 位置は、無い項目を持つはずの表か値の位置である。
-引用のロケーターのラベルでは、その引用の位置である。
+参考文献のスタイルを宣言していない引用のロケーターのラベルでは、その引用の位置である。
+評価で書誌データを書式に当てたときに見つけた欠け（宣言したスタイルのロケーターのラベル、文献の種別の書式）では、`style.toml` の先頭である。注の中の引用では、その注の引用の位置である。
 
-- メッセージ: `必須のキーがありません: <経路>`、`必須項目がありません`、`[notes.rule] には length が要ります`、`同梱の参考文献スタイルに名前の表がありません: <名前>`、`引用の位置 <ラベル> のラベルがありません。参考文献のスタイルを宣言して指定します` など
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Manifest`、`Golem.Project.Style.Types`、`Golem.Project.BibliographyRequirements`、`Golem.Project.Bibliography.Builtin`）と評価（golem-eval の `Golem.Eval.Settings`、golem-evaluate の `Golem.Evaluate`）
+- メッセージ: `必須のキーがありません: <経路>`、`必須項目がありません`、`[notes.rule] には length が要ります`、`同梱の参考文献スタイルに名前の表がありません: <名前>`、`引用の位置 <ラベル> のラベルがありません。参考文献のスタイルを宣言して指定します`、`文献種別の書式がありません`、`locator-labels.<種類> がありません` など
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Manifest`、`Golem.Project.Style.Types`、`Golem.Project.BibliographyRequirements`、`Golem.Project.Bibliography.Builtin`）と評価（golem-eval の `Golem.Eval.Settings`、golem-evaluate の `Golem.Evaluate`、golem-assemble の `Golem.Assemble.BibliographyRecords`）
 - ADR: [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)、[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)
 
 ### 主な原因
@@ -12919,30 +12921,33 @@ Golem は言語のタグを英小文字にして重ねるので、どちらの�
 
 ## G03171
 
-差し込み {first-note} の数を表記で書けません
+参考文献の差し込みの数を表記で書けません
 
 - 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
-参考文献のページ別脚注の引用で、確定した最初の注番号が、`{first-note}` に指定した数の表記（丸数字など）で書ける範囲の外にある（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)、[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
-このとき PDF の生成を中止する。
+参考文献の書式の差し込みの数が、その差し込みに指定した数の表記（丸数字、`ordinal-en` など）で書ける範囲の外にある（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)、[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 以前は [G03006](#g03006) だった。
-注番号はページが確定してから決まるので、この検査は PDF の組版（golem-typeset の `Golem.Typeset.Flow.Notes`）で行う。
-位置は `style.toml` の先頭である。
+数は、ページ別脚注の引用で確定した最初の注番号（`{first-note}`）、書誌データの欄の数（`{edition:ordinal-en}` の 0 と負数など）、並びの番号（`{number}`）である。
+ページ別脚注の注番号はページが確定してから決まるので、PDF の組版（golem-typeset の `Golem.Typeset.Flow.Notes`）で調べ、このとき PDF の生成を中止する。
+ほかの数は、評価で書式に当てるときに調べる。
+エラーなので、ビルドは失敗する。
+位置は `style.toml` の先頭である。注の中の引用の評価では、その注の引用の位置である。
 
-- メッセージ: `差し込み {first-note} の数を <表記> で表せません: <数>`
-- 段階とモジュール: 組版（golem-typeset の `Golem.Typeset.Flow.Notes`）
+- メッセージ: `差し込み {<欄>} の数を <表記> で表せません: <数>`
+- 段階とモジュール: 組版（golem-typeset の `Golem.Typeset.Flow.Notes`）と評価（golem-evaluate の `Golem.Evaluate`、golem-assemble の `Golem.Assemble.BibliographyRecords`）
 - ADR: [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)
 
 ### 主な原因
 
-- 丸数字のように書ける数の少ない表記を、注の多い章の `{first-note}` に指定した。
+- 丸数字のように書ける数の少ない表記を、注の多い章の `{first-note}` か、文献の多い並びの `{number}` に指定した。
+- 書誌データの `edition` などに 0 か負の数があり、その欄に `ordinal-en` を指定した。
 
 ### 直し方
 
-書ける数の多い表記に変える。
+書ける数の多い表記に変えるか、書誌データの数を直す。
 
 ## G03250
 

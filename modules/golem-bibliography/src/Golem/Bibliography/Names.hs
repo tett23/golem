@@ -15,6 +15,7 @@ module Golem.Bibliography.Names
     resolveBibliographyShortNames,
     nameListProblems,
     NameListCause (..),
+    NameProblem (..),
     NameFormat (..),
     InitialFormat,
     parseInitialFormat,
@@ -150,8 +151,16 @@ formatListWith extras options names
 formatBibliographyNamesWith :: NameListExtras -> NameFormat -> [BibliographyName] -> Text
 formatBibliographyNamesWith extras options = formatListWith extras (nfList options) . renderedNames options
 
+{- | Why a declaration of names does not resolve, for the caller to
+choose its code (root ADR 0547): a cause of 'nameListProblems' (a missing
+option is 'MissingNameOption'), an order not of the three, or an
+initial format that does not read.
+-}
+data NameProblem = NameListProblem NameListCause Text | UnknownNameOrder Text | UnreadableInitialFormat Text
+  deriving stock (Eq, Show)
+
 -- | Resolve a complete declaration without borrowing another style's values.
-resolveBibliographyNames :: Decl.BibliographyNames -> Either Text (NameFormat, NameListExtras)
+resolveBibliographyNames :: Decl.BibliographyNames -> Either NameProblem (NameFormat, NameListExtras)
 resolveBibliographyNames declaration = do
   (names, extras) <- resolveBibliographyShortNames declaration
   writtenOrder <- requiredOption "order" (Decl.bnOrder declaration)
@@ -159,28 +168,28 @@ resolveBibliographyNames declaration = do
     "family-given" -> Right FamilyGiven
     "given-family" -> Right GivenFamily
     "first-family-given" -> Right FirstFamilyGiven
-    _ -> Left "order に使えない値です"
+    _ -> Left (UnknownNameOrder "order に使えない値です")
   initials <- requiredOption "initials" (Decl.bnInitials declaration)
   partDelimiter <- if order == GivenFamily then Right (fromMaybe "" (Decl.bnPartDelimiter declaration)) else requiredOption "part-delimiter" (Decl.bnPartDelimiter declaration)
   initial <- case Decl.bnInitialFormat declaration of
-    Just text -> parseInitialFormat text
-    Nothing | initials -> Left "initial-format は必須項目です"
+    Just text -> first UnreadableInitialFormat (parseInitialFormat text)
+    Nothing | initials -> Left (NameListProblem MissingNameOption "initial-format は必須項目です")
     -- This value is never observed when initials is false; no other style is borrowed.
-    Nothing -> parseInitialFormat "{i}"
+    Nothing -> first UnreadableInitialFormat (parseInitialFormat "{i}")
   initialDelimiter <- if initials then requiredOption "initial-delimiter" (Decl.bnInitialDelimiter declaration) else Right (fromMaybe "" (Decl.bnInitialDelimiter declaration))
   pure (NameFormat order partDelimiter initials initial initialDelimiter names, extras)
 
-resolveBibliographyShortNames :: Decl.BibliographyNames -> Either Text (NameListFormat, NameListExtras)
+resolveBibliographyShortNames :: Decl.BibliographyNames -> Either NameProblem (NameListFormat, NameListExtras)
 resolveBibliographyShortNames declaration = do
   case nameListProblems declaration of
     [] -> Right ()
-    (_, key, reason) : _ -> Left (key <> ": " <> reason)
+    (cause, key, reason) : _ -> Left (NameListProblem cause (key <> ": " <> reason))
   delimiter <- requiredOption "delimiter" (Decl.bnDelimiter declaration)
   lastDelimiter <- requiredOption "last-delimiter" (Decl.bnLastDelimiter declaration)
   pure (NameListFormat delimiter lastDelimiter (Decl.bnMax declaration) (fromMaybe 0 (Decl.bnUseFirst declaration)) (fromMaybe "" (Decl.bnEtAl declaration)), nameListExtras declaration)
 
-requiredOption :: Text -> Maybe a -> Either Text a
-requiredOption key = maybe (Left (key <> " は必須項目です")) Right
+requiredOption :: Text -> Maybe a -> Either NameProblem a
+requiredOption key = maybe (Left (NameListProblem MissingNameOption (key <> " は必須項目です"))) Right
 
 {- | The cause of a problem of 'nameListProblems', for the project checker
 to choose its code (root ADR 0547): a count out of its range, an omission
