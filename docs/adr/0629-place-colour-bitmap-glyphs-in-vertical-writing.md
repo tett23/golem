@@ -1,6 +1,6 @@
 # ADR 0629: 縦組みのビットマップのカラーのグリフを、字の向きと行の中心に合わせて置く
 
-Status: accepted
+Status: superseded [{"part":"実装すること の横組みの置き方と横に倒す字を縮めない決まり","by":["docs/adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md"],"kind":"replace"}]
 
 ## 文脈
 
