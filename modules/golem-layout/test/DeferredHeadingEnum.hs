@@ -20,7 +20,7 @@ import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
 import Data.Set qualified as Set
 import PaginateEnum (Element (..), Input (..), enumFlows, paginateInput)
-import PaginateFixtures (noAvoid)
+import PaginateFixtures (breakingBefore, noAvoid)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 
@@ -135,7 +135,7 @@ deferredHeadingTests =
         layoutHash [input | input <- cases, not (headingAfterFigure (inElements input))] @?= i3Pinned,
       testCase "root ADR 0652 I1: in free placement, the figure sent on goes before the heading" $ do
         let line i = LineBox i [] [] [] 0
-            cfg = PhysicalSettings 10 10 60 60 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+            cfg = PhysicalSettings 10 10 60 60 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty breakingBefore
             flows = [FParagraph defaultKeep [line 0, line 1], FFigure 1000 (Sp 50) [] [], FParagraph defaultKeep [line 2], FHeading 2 False (Sp 10) [line 3], FParagraph defaultKeep [line 4]]
         fmap (\ps -> [(poNumber p, map snd (poSlots p)) | p <- ps, not (poBlank p)]) (paginatePhysical cfg flows)
           @?= Right [(1, [SLine 0, SLine 1, SLine 2]), (2, [SFigure 1000]), (3, [SHeading 3 1, SLine 4])]

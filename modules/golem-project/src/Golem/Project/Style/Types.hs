@@ -2272,6 +2272,9 @@ data Style = Style
     -- | the table styles by their names, default when it is written, and [tables] table-style as written (root ADR 0526)
     stTableStyles :: !(Map Text TableStyleDef),
     stTableStyle :: !(Maybe Text),
+    -- | [tables] keep-first-rows and keep-last-rows: the body rows kept on each side of a break of a table (root ADR 0646)
+    stTableKeepFirstRows :: !Int,
+    stTableKeepLastRows :: !Int,
     -- | the outlines of figures by their names (root ADR 0464)
     stOutlines :: !(Map Text OutlineDef),
     -- | [toc] leader: "dots" or "none" (golem-driver ADR 0009)
@@ -2347,6 +2350,8 @@ defaultStyle =
       stGradients = Map.empty,
       stTableStyles = Map.empty,
       stTableStyle = Nothing,
+      stTableKeepFirstRows = 2,
+      stTableKeepLastRows = 2,
       stOutlines = Map.empty,
       stTocLeader = "dots",
       stPrintingsFormat = Nothing,
@@ -3489,11 +3494,25 @@ the table (on its right in vertical text), below after it (on its left).
 data CaptionPosition = CaptionAbove | CaptionBelow
   deriving stock (Eq, Show)
 
--- | [tables] (docs/adr/0262): the number format, the side of the captions and the table style of the tables (root ADR 0526).
-data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text)
+{- | [tables] (docs/adr/0262): the number format, the side of the captions
+and the table style of the tables (root ADR 0526), and the body rows kept
+on each side of a break (root ADR 0646).
+-}
+data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Int) (Maybe Int)
 
 instance FromValue TablesSec where
-  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style")
+  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style" <*> optKeyOf "keep-first-rows" rowsKept <*> optKeyOf "keep-last-rows" rowsKept)
+
+{- | The body rows kept on a side of a break of a table (root ADR 0646): an
+integer of 1 or more; 0 is G03143, a negative one G02103 and any other
+value G03142, as keep-first-lines.
+-}
+rowsKept :: Value' l -> Matcher l Int
+rowsKept v =
+  naturalIntOf v >>= \n ->
+    if n < 1
+      then failAtCause (valueAnn v) OutOfRange ("1 以上の整数を書きます: " <> show n)
+      else pure (fromIntegral n)
 
 {- | A rule of a table style (root ADR 0526): false, the name of a line
 style, or the keys of a line style ('LineStyleDef'); true is G03006, any
@@ -3683,7 +3702,7 @@ instance FromValue Style where
     side <- optKey "sidenotes"
     Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
-    TablesSec tnum tcap tstyle <- fromMaybe (TablesSec Nothing Nothing Nothing) <$> optKey "tables"
+    TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
     ColorSec intent swatches <- fromMaybe (ColorSec Nothing Map.empty) <$> optKey "color"
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
@@ -3769,6 +3788,8 @@ instance FromValue Style where
           stGradients = gradients,
           stTableStyles = tableStyles,
           stTableStyle = tstyle,
+          stTableKeepFirstRows = fromMaybe (stTableKeepFirstRows d) tkf,
+          stTableKeepLastRows = fromMaybe (stTableKeepLastRows d) tkl,
           stOutlines = outlines,
           stTocLeader = fromMaybe (stTocLeader d) leader,
           stPrintingsFormat = fromMaybe Nothing printingFormat,

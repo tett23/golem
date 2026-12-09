@@ -18,7 +18,7 @@ import Data.Set qualified as Set
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
-import PaginateFixtures (noAvoid, paginate)
+import PaginateFixtures (breakingBefore, noAvoid, paginate)
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
@@ -129,7 +129,7 @@ pitch = 16
 physicalOf :: Case -> PhysicalSettings
 physicalOf c =
   let capacity = pitch * fromIntegral (cCapacity c)
-   in PhysicalSettings pitch 10 capacity capacity 0 (ColumnSet (cColumns c) 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+   in PhysicalSettings pitch 10 capacity capacity 0 (ColumnSet (cColumns c) 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty breakingBefore
 
 freeOrder :: Case -> [At]
 freeOrder c = either (const []) ordered (paginatePhysical (physicalOf c) (flowOf pitch c))

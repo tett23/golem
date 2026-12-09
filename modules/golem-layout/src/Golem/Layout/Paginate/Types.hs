@@ -30,6 +30,7 @@ module Golem.Layout.Paginate.Types
     AvoidAt,
     clearFrom,
     Spot (..),
+    PageBreaking (..),
   )
 where
 
@@ -341,6 +342,11 @@ data Unmet
     the id of the block
     -}
     UnplacedBlock !Int
+  | {- | a table broken where no break keeps the body rows that
+    keep-first-rows and keep-last-rows ask for, in the column it starts in
+    nor in the next (root ADR 0646): the id of the table
+    -}
+    UnkeptTableRows !Int
   | {- | a first or last part shorter than its keep, placed in an empty
     column (docs/adr/0261): which part, the id of the first line of the
     paragraph, the lines asked for and the lines placed
@@ -396,4 +402,14 @@ current column (root ADR 0456): from a position, past the areas of the
 frames it overlaps; nowhere in this column; or nowhere at all, left out.
 -}
 data Spot position = SpotAt !position | SpotNone | SpotUnplaced
+  deriving stock (Eq, Show)
+
+{- | How the pages of the book are broken, from style.toml: the body rows
+of a table kept on each side of a break, [tables] keep-first-rows and
+keep-last-rows (root ADR 0646).
+-}
+data PageBreaking = PageBreaking
+  { pbKeepFirstRows :: !Int,
+    pbKeepLastRows :: !Int
+  }
   deriving stock (Eq, Show)

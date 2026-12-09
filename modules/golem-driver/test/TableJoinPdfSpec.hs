@@ -100,11 +100,13 @@ tableJoinPdfTests =
         other -> assertFailure (show other),
     testCase "root ADR 0636 I5: a region over two rows at the end of a column goes to the next with both rows" $ do
       let source = "一。\n\n| 項 | 値 |\n|---|---|\n| 甲 | 1 |\n| 乙 | 2 |\n| [join-up] | 3 |\n"
-      pages <- miniPdf fakeProvider True fiveLines source [] >>= pageContents
+      -- keep-first-rows = 1 and keep-last-rows = 1, which break the rows as before root ADR 0646
+      pages <- miniPdf fakeProvider True (fiveLines <> "\n[tables]\nkeep-first-rows = 1\nkeep-last-rows = 1\n") source [] >>= pageContents
       [(drawn p '甲', drawn p '乙', drawn p '2', drawn p '3') | p <- pages] @?= [(True, False, False, False), (False, True, True, True)],
     testCase "root ADR 0636 I5: without the join the same rows go two and one" $ do
       let source = "一。\n\n| 項 | 値 |\n|---|---|\n| 甲 | 1 |\n| 乙 | 2 |\n| 丙 | 3 |\n"
-      pages <- miniPdf fakeProvider True fiveLines source [] >>= pageContents
+      -- keep-first-rows = 1 and keep-last-rows = 1, which break the rows as before root ADR 0646
+      pages <- miniPdf fakeProvider True (fiveLines <> "\n[tables]\nkeep-first-rows = 1\nkeep-last-rows = 1\n") source [] >>= pageContents
       [(drawn p '甲', drawn p '乙', drawn p '3') | p <- pages] @?= [(True, True, False), (False, False, True)],
     testCase "root ADR 0636, root ADR 0637: G07042 for a region whose rows with the header row do not fit a column, at its first row as written" $ do
       -- three lines of a cell take two grid lines of fiveLines: each row with the header row fits, the three rows of the region do not

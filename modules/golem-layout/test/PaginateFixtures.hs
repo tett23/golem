@@ -11,6 +11,7 @@ module PaginateFixtures
     paginateWithin,
     paginateHeld,
     paginateAvoiding,
+    breakingBefore,
     noAvoid,
     lookAhead,
     keptLookAhead,
@@ -44,7 +45,13 @@ paginateHeld = paginateAvoiding noAvoid
 
 -- | The flow with the areas of the frames of wrap around of each column.
 paginateAvoiding :: AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateAvoiding = paginateHardPrefixes Map.empty
+paginateAvoiding = paginateHardPrefixes breakingBefore Map.empty
+
+{- | The page breaking of the tests written before root ADR 0646: tables
+broken as before it, with keep-first-rows = 1 and keep-last-rows = 1.
+-}
+breakingBefore :: PageBreaking
+breakingBefore = PageBreaking 1 1
 
 -- | No frame of wrap around in any column.
 noAvoid :: AvoidAt position
@@ -60,4 +67,4 @@ keptLookAhead = keptNeed . lookAheadEnv
 
 -- | A page of one column of the given grid lines.
 lookAheadEnv :: Int -> Env
-lookAheadEnv capacity = Env maxBound 1 (ColumnSet 1 0 0 0) KeepColumn Nothing capacity Set.empty noAvoid Map.empty
+lookAheadEnv capacity = Env maxBound 1 (ColumnSet 1 0 0 0) KeepColumn Nothing capacity Set.empty noAvoid Map.empty breakingBefore
