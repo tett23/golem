@@ -91,7 +91,7 @@ import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNota
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Types (Dim (..), dimToSp)
-import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), diagnostic, mkSpan, spanLength)
+import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), charSpans, diagnostic, mkSpan, plainSpan, spanLength)
 import Golem.Unicode.CharClass
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
@@ -526,11 +526,11 @@ composeInlinesTree env inls =
       pieces = scriptRanges env (padCode (map snd sourced))
       (items, anchors, codeSpaces, locatorBounds) = foldl' emit ([], [], IntSet.empty, []) (zip5 leaves (map fst sourced) prevs (zip leads pieces) nexts)
       emit (acc, as, cs, bounds) (_, _, _, (_, PAnchor f), _) = (acc, (length acc, f) : as, cs, bounds)
-      emit (acc, as, cs, bounds) (l, (src, offs), pv, (lead, PLocator lk label delimiter value after inner), nx) =
+      emit (acc, as, cs, bounds) (l, (src, offs, _), pv, (lead, PLocator lk label delimiter value after inner), nx) =
         let (new, boundary) = locatorItems env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv nx lk label delimiter value after inner
          in (acc <> new, as, cs, bounds <> [(length acc + a, length acc + b) | (a, b) <- boundary])
       -- the boxes of a piece carry its source (golem-cli ADR 0008) and its leaf (docs/adr ADR 0183)
-      emit (acc, as, cs, bounds) (l, (src, offs), pv, (lead, p), nx) =
+      emit (acc, as, cs, bounds) (l, (src, offs, _), pv, (lead, p), nx) =
         let new = itemsFor env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv p nx
             -- the glue of a space of inline code, by its index (golem-layout ADR 0037)
             cs' = case p of
@@ -769,7 +769,7 @@ source ('ceSourceAt'; -1 where the source does not have it), and why.
 softHyphenSites :: ComposeEnv -> [Inline] -> [(SrcSpan, Int, SoftHyphenNote)]
 softHyphenSites env inls =
   let (nodes, sourced) = structured env inls
-      here = [(snd src, offs (at' 0), note) | (_, (src, offs), piece) <- sourced, (at', PShy _ _ (Just note)) <- inside piece]
+      here = [(snd src, offs (at' 0), note) | (_, (src, offs, _), piece) <- sourced, (at', PShy _ _ (Just note)) <- inside piece]
       inside (PLocator _ _ _ _ _ inner) = inner
       inside piece = [(id, piece)]
    in here <> concatMap (softHyphenSites env) (concatMap bodies nodes)
@@ -1042,14 +1042,14 @@ walk env st@(LeafState next cur seen) run inl = case inl of
   -- the phrase of a [distribute] between the pieces of its start and its end (root ADR 0491)
   Distribute sp w xs ->
     let (st1, ns, ps) = walkAll env st xs
-        here = [(((ceSizeSource env, sp), const (spanStart sp)), p) | p <- [PDistributeStart lk w, PDistributeEnd]]
+        here = [(((ceSizeSource env, sp), const (spanStart sp), const sp), p) | p <- [PDistributeStart lk w, PDistributeEnd]]
      in (st1, ns, [(cur, src, p) | (src, p) <- take 1 here] <> ps <> [(leafOf st1, src, p) | (src, p) <- drop 1 here])
   _ -> (st, [], [(cur, src, p) | (src, p) <- piecesOf env inl])
   where
     lk = ceLook env
     restyledEnv = env {ceLook = ceRestyle env lk inl, ceSizeSource = ceSizeSourceOf env (ceSizeSource env) inl}
     leafOf (LeafState _ c _) = c
-    at sp = map (((ceSizeSource env, sp), const (spanStart sp)),)
+    at sp = map (((ceSizeSource env, sp), const (spanStart sp), const sp),)
     -- the link an inline starts: one the look around it does not have (docs/adr/0267)
     started t = if isJust (lkLink lk) then Nothing else t
     -- a link to the body of a note, at its place among the notes of its span
@@ -1226,11 +1226,13 @@ alignPositions = go 0 0
       Penalty _ _ ExplicitHyphen : _ -> True
       _ -> False
 
-{- | The source of a piece (golem-cli ADR 0008), and where each of its
+{- | The source of a piece (golem-cli ADR 0008), where each of its
 characters is in the source (docs/adr ADR 0195): the start of the span
-for a piece that is not of a text.
+for a piece that is not of a text, and the range each of its characters
+maps to by the origins of its text (root ADR 0609): the span of the
+inline for a piece that is not of a text.
 -}
-type Sourced = (BoxSource, Int -> Int)
+type Sourced = (BoxSource, Int -> Int, Int -> SrcSpan)
 
 {- | The pieces of an inline, each with its source (golem-cli ADR 0008): the
 size source of the look it is set in and the span of the inline it
@@ -1240,7 +1242,11 @@ piecesOf :: ComposeEnv -> Inline -> [(Sourced, Piece)]
 piecesOf env inl = case inl of
   Text sp t ->
     let offs = ceSourceAt env sp t
-     in [(((ceSizeSource env, pieceSpan sp t (at' 0) p), offs . at'), p) | (at', p) <- textPiecesWith (Just env) (ceTextEdges env) lk t]
+        spans = charSpans sp t
+        origin i = case drop i spans of
+          s : _ -> plainSpan s
+          [] -> plainSpan sp
+     in [(((ceSizeSource env, pieceSpan sp t (at' 0) p), offs . at', origin . at'), p) | (at', p) <- textPiecesWith (Just env) (ceTextEdges env) lk t]
   Color _ _ xs -> restyled xs
   CharStyle _ _ xs -> restyled xs
   OpenTypeFeatures _ _ _ xs -> restyled xs
@@ -1294,16 +1300,16 @@ piecesOf env inl = case inl of
   -- a mark is set in the character style of [notes] mark-style (docs/adr/0177)
   Note sp n lbl body ->
     let MarkFormat pre notation suf = ceNoteMarkFormat env
-     in [(((ceSizeSource env, sp), const (spanStart sp)), PAnchor (\i -> AnchorNote i n sp (noteParagraphsIn lk sp body))), (((markSource, sp), const (spanStart sp)), markPiece (numbered ChannelNote n) (markPartsShaped (ceVertical env) (ceNoteMarkFlat env) pre notation (toInteger n) suf))] <> labelled sp lbl
+     in [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorNote i n sp (noteParagraphsIn lk sp body))), (((markSource, sp), const (spanStart sp), const sp), markPiece (numbered ChannelNote n) (markPartsShaped (ceVertical env) (ceNoteMarkFlat env) pre notation (toInteger n) suf))] <> labelled sp lbl
   -- the mark of an endnote in the character style of [endnotes] mark-style; its body is in the list (root ADR 0412)
   Endnote sp n lbl _ ->
     let MarkFormat pre notation suf = ceEndnoteMarkFormat env
-     in [(((ceEndnoteMarkSource env (ceSizeSource env), sp), const (spanStart sp)), PMark lk (ceEndnoteMarkLook env lk) (markPartsShaped (ceVertical env) (ceEndnoteMarkFlat env) pre notation (toInteger n) suf) 0 0 Nothing)] <> labelled sp lbl
+     in [(((ceEndnoteMarkSource env (ceSizeSource env), sp), const (spanStart sp), const sp), PMark lk (ceEndnoteMarkLook env lk) (markPartsShaped (ceVertical env) (ceEndnoteMarkFlat env) pre notation (toInteger n) suf) 0 0 Nothing)] <> labelled sp lbl
   Sidenote sp n lbl body ->
-    (((ceSizeSource env, sp), const (spanStart sp)), PAnchor (\i -> AnchorSidenote i n sp (noteParagraphsIn lk sp body)))
+    (((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorSidenote i n sp (noteParagraphsIn lk sp body)))
       : labelled sp lbl <> case ceSidenoteMarker env of
         -- the number alone, neither the format nor the notation of [notes] (docs/adr/0177)
-        MarkerNumber -> [(((markSource, sp), const (spanStart sp)), markPiece (numbered ChannelSidenote n) (markParts (ceVertical env) "" arabic (toInteger n) ""))]
+        MarkerNumber -> [(((markSource, sp), const (spanStart sp), const sp), markPiece (numbered ChannelSidenote n) (markParts (ceVertical env) "" arabic (toInteger n) ""))]
         {- ※ in the look of its place, or in that of marker-style, measured
         in it; the body of the sidenote does not take it (docs/adr/0371) -}
         MarkerSymbol -> case ceSidenoteMarkStyle env of
@@ -1311,7 +1317,7 @@ piecesOf env inl = case inl of
           Just name ->
             let styled = CharStyle sp name []
                 lk' = ceRestyle env lk styled
-             in [(((ceSizeSourceOf env (ceSizeSource env) styled, sp), const (spanStart sp)), PBox lk' "※" KindText (lkSize lk'))]
+             in [(((ceSizeSourceOf env (ceSizeSource env) styled, sp), const (spanStart sp), const sp), PBox lk' "※" KindText (lkSize lk'))]
         MarkerNone -> []
   IndexMark sp e -> at sp [PAnchor (\i -> AnchorIndex i sp e)]
   -- nothing shows; its page is followed like that of an index mark (golem-doc ADR 0007)
@@ -1330,21 +1336,24 @@ piecesOf env inl = case inl of
   Distribute sp w xs -> at sp [PDistributeStart lk w] <> piecesAll env xs <> at sp [PDistributeEnd]
   where
     lk = ceLook env
-    at sp = map (((ceSizeSource env, sp), const (spanStart sp)),)
+    at sp = map (((ceSizeSource env, sp), const (spanStart sp), const sp),)
     -- the look inside: the inner setting wins, the rest is inherited (golem-driver ADR 0004)
     restyled = piecesAll env {ceLook = ceRestyle env lk inl, ceSizeSource = ceSizeSourceOf env (ceSizeSource env) inl}
     -- the mark of a note or a numbered sidenote (golem-driver ADR 0018) in the look of mark-style (docs/adr/0177)
     markPiece num parts = PMark lk (ceNoteMarkLook env lk) parts 0 0 num
     {- a labelled note is followed like an index mark, by its span: the page
     of its mark is the page of its label (root ADR 0422) -}
-    labelled sp lbl = [(((ceSizeSource env, sp), const (spanStart sp)), PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))) | isJust lbl]
+    labelled sp lbl = [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))) | isJust lbl]
     -- the number of a mark when notes are numbered per page (docs/adr/0383)
     numbered ch n = MarkNumber ch n True False <$ ceMarkReserve env
     markSource = ceNoteMarkSource env (ceSizeSource env)
 
 {- | With [composition] nested-kagi = "short" (root ADR 0632): the nested
 kagi brackets among the characters of the pieces of a paragraph take the
-request of their short glyphs, at the span of the character. The brackets
+request of their short glyphs, at the span of the character: its bytes
+where the source has it, else the range it maps to by the origins of its
+text, which for a bracket [q] places is the opening or the closing
+delimiter of the [q] (root ADR 0631). The brackets
 of the paragraph are one sequence, those of [cid] and [ivs] counted, but a
 character that already has an explicit glyph keeps it. Ruby, tate-chu-yoko
 and the other boxes are not characters of the sequence; the body of a note
@@ -1355,11 +1364,11 @@ shortKagiPieces env ps
   | not (ceNestedKagi env) = ps
   | otherwise = snd (mapAccumL mark (shortKagi [c | (_, _, PChar _ c _) <- ps, isKagi c]) ps)
   where
-    mark flags x@(l, src@((_, sp), offs), p) = case (p, flags) of
+    mark flags x@(l, src@((_, sp), offs, origin), p) = case (p, flags) of
       (PChar lk c vs, short : rest)
         | isKagi c ->
             let at = offs 0
-                request = ShortKagiRequest (mkSpan (spanFile sp) at (at + lengthWord8 (T.singleton c)))
+                request = ShortKagiRequest (if at >= 0 then mkSpan (spanFile sp) at (at + lengthWord8 (T.singleton c)) else origin 0)
              in (rest, if short && isNothing (lkInlineGlyph lk) then (l, src, PChar lk {lkInlineGlyph = Just request} c vs) else x)
       _ -> (flags, x)
 
@@ -1840,7 +1849,7 @@ of its first ruby, as one ruby of their segments was.
 -}
 rubyRunPieces :: ComposeEnv -> [(SrcSpan, RubyAnnotation)] -> [(Sourced, Piece)]
 rubyRunPieces env run = case run of
-  (sp, _) : _ -> map (((ceSizeSource env, sp), const (spanStart sp)),) (rubyPieces env (map snd run))
+  (sp, _) : _ -> map (((ceSizeSource env, sp), const (spanStart sp), const sp),) (rubyPieces env (map snd run))
   [] -> []
 
 {- | Ruby: half-size reading above the base. The rubies of a run of two or
@@ -2737,7 +2746,7 @@ wordElements word = zip (scanl (+) 0 (map T.length ps)) ps
 -- | The outline scope is invisible to the word shaper. Join two word
 -- pieces split solely by this scope before finding hyphenation points.
 joinOutlineWords :: [(Int, Sourced, Piece)] -> [(Int, Sourced, Piece)]
-joinOutlineWords ((leaf, ((a, sa), srcA), PWord l x as _) : (leafB, ((b, sb), srcB), PWord r y bs _) : rest)
+joinOutlineWords ((leaf, ((a, sa), srcA, originA), PWord l x as _) : (leafB, ((b, sb), srcB, originB), PWord r y bs _) : rest)
   | leaf == leafB,
     a == b,
     spanFile sa == spanFile sb,
@@ -2752,7 +2761,9 @@ joinOutlineWords ((leaf, ((a, sa), srcA), PWord l x as _) : (leafB, ((b, sb), sr
           spanBoth = mkSpan (spanFile sa) (min (spanStart sa) (spanStart sb)) (max (spanEnd sa) (spanEnd sb))
           source i | i < n = srcA i
                    | otherwise = srcB (i - n)
-       in joinOutlineWords ((leaf, ((a, spanBoth), source), PWord look (x <> y) (as <> map (+ n) bs) Nothing) : rest)
+          origin i | i < n = originA i
+                   | otherwise = originB (i - n)
+       in joinOutlineWords ((leaf, ((a, spanBoth), source, origin), PWord look (x <> y) (as <> map (+ n) bs) Nothing) : rest)
   where
     withoutOutline look = look {lkOutline = Nothing, lkOutlineRanges = []}
 joinOutlineWords (x : xs) = x : joinOutlineWords xs
@@ -2775,7 +2786,7 @@ joinShys source
   where
     locator (_, _, PLocator {}) = True
     locator _ = False
-    expand (leaf, (src, offs), PLocator _ _ _ _ _ inner) = [(leaf, (src, offs . at'), p) | (at', p) <- inner]
+    expand (leaf, (src, offs, origin), PLocator _ _ _ _ _ inner) = [(leaf, (src, offs . at', origin . at'), p) | (at', p) <- inner]
     expand x = [x]
     restore [] _ = []
     restore ((leaf, src, PLocator lk label delimiter value after inner) : rest) joined =

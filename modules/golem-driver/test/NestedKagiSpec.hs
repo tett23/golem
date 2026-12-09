@@ -145,6 +145,15 @@ nestedKagiTests =
         shortOf "「東京』」" >>= (@?= [])
         shortOf "（「東京」）" >>= (@?= [])
         shortOf "東京は晴れ" >>= (@?= []),
+      testCase "root ADR 0632 I2: the brackets [q] places count as written ones: [q: 東京と[q: 大阪]] and 「東京と[q: 大阪]」" $ do
+        font <- aj1Font
+        let shortOf source = do
+              d <- drawing font (styleWith horizontalStyle (Just "short")) (source <> "\n")
+              (errorsOf d, g08138 (dwDiagnostics d)) @?= ([], [])
+              pure [(i, g) | (i, g) <- zip [0 :: Int ..] (map dGlyph (dwGlyphs d)), g `elem` shortCids]
+        shortOf "[q: 東京と[q: 大阪]]" >>= (@?= [(4, 12125), (7, 12126)])
+        shortOf "「東京と[q: 大阪]」" >>= (@?= [(4, 12123), (7, 12124)])
+        shortOf "[q: 東京]" >>= (@?= []),
       testCase "root ADR 0632 I1, I4: with the advances of the short glyphs equal to the others, the lines and every position are those of normal" $ do
         font <- aj1Font
         let source = T.replicate 3 "「あいうえお『かきくけこ』あいうえお「かきくけこ」あいうえお」" <> "\n"
@@ -171,6 +180,14 @@ nestedKagiTests =
           checked <- buildWith (\o -> o {optCheckOnly = True}) font (styleWith horizontalStyle (Just "short")) source
           map (spanStart . diagSpan) (g08138 (dwDiagnostics checked)) @?= map (spanStart . diagSpan) (g08138 (dwDiagnostics short))
           g08138 (dwDiagnostics normal) @?= [],
+      testCase "root ADR 0632 I5: G08138 for a bracket [q] places is at the opening or the closing delimiter of the [q]" $ do
+        identity <- identityFont
+        let source = "「東京と[q: 大阪]」\n"
+            opening = BS.length (TE.encodeUtf8 "「東京と")
+            closing = BS.length (TE.encodeUtf8 "「東京と[q: 大阪")
+        short <- drawing identity (styleWith horizontalStyle (Just "short")) source
+        errorsOf short @?= []
+        [(diagSeverity d, spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- g08138 (dwDiagnostics short)] @?= [(Warning, opening, opening + 1), (Warning, closing, closing + 1)],
       testCase "root ADR 0632 I5: a font of Adobe-Japan1-4 has no G08138" $ do
         aj1 <- aj1Font
         short <- drawing (withSupplement 4 aj1) (styleWith horizontalStyle (Just "short")) "「彼は『海』と言った」\n"
