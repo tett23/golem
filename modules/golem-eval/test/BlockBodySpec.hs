@@ -266,8 +266,9 @@ styleTests =
                in Right (tables <> body, Map.empty, [])
             styleCtx = ctx {ctxPlugins = noPlugins {phBlocks = Map.singleton "box" hook}}
             source = "@style quote\n:::\n@box\n  本文\n:::\n"
-        codes styleCtx source @?= []
-        paragraphs styleCtx source @?= [(Just "quote", "本文")]
+        -- an output of tables and a paragraph is G02013, without the style (root ADR 0635)
+        codes styleCtx source @?= ["G02013"]
+        paragraphs styleCtx source @?= [(Nothing, "本文")]
         [tableStyle t | TableBlock t <- resultBodies (evalResult styleCtx (src source))] @?= [Nothing, Just "t"],
       testCase "root ADR 0460 I8: a style that keeps its lines keeps those of a bullet list and of @lang" $ do
         assertBool "a bullet list" (keepsLines ctx "@style v\n  - 一\n    二\n")

@@ -1,6 +1,6 @@
 # ADR 0635: ブロックコマンドが返した表に `@style` の表のスタイルを当てる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

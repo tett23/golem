@@ -477,6 +477,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @style] に書いた名前の表のスタイルがありません。
   名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
   その表は [code: \[tables\]] の [code: table-style] の表のスタイルで組みます。
+  関数やプラグインのブロックコマンドが返した表に [code: @style] を当てたときは、その表が持っていた表のスタイルの名前で組み、名前を持たない表は [code: table-style] で組みます。
 = [strong: G02319 [code: 表に当てる @style には表のスタイルの名前を一つ書きます]]
   [code: @style] の後に、名前を一つだけ書いてください。
 = [strong: G02137 [code: 定義されていない注の名前です: …]]
