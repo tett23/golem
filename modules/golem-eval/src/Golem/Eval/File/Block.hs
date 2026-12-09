@@ -258,7 +258,7 @@ holdsNote = \case
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -2029,7 +2029,8 @@ langBody ctx = langBodyWith ctx (evalBlocks ctx)
 langBodyWith :: EvalContext -> ([A.Located A.Block] -> M [Block]) -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 langBodyWith ctx evalBody sp args body = do
   tag <- langTag sp args
-  let evaluate requested = bodyValues body (evalBody body) $ \bs ->
+  -- the language of the body is that of the [q] inside it (root ADR 0631)
+  let evaluate requested = bodyValues body (withSpanLanguage requested (evalBody body)) $ \bs ->
         pure [if isBreakBlock (blockBody b) then b else withLang requested b | b <- bs]
   maybe (evaluate tag) (\runBody -> runBody sp tag evaluate) (ctxBuiltinBody ctx)
 

@@ -58,6 +58,7 @@ module Golem.Doc.IR
     UnitAttrs (..),
     UnitClass (..),
     UnitVertical (..),
+    QuoteSide (..),
     splitInitialText,
     AkiAmount (..),
     pageHideCommands,
@@ -600,7 +601,16 @@ data InlineF r
     Lang !SrcSpan !Text [InlineF r]
   | -- | [ref-number] and [ref-title] after S1: the kind, the label and the inlines they resolve to (docs/adr/0215)
     Resolved !SrcSpan !RefKind !Text [InlineF r]
+  | {- | a quotation mark [q] placed that is neither a bracket nor a
+    character of both scripts (root ADR 0631): one grapheme, set as an
+    opening or a closing bracket in the PDF and as its text elsewhere
+    -}
+    QuoteMark !SrcSpan !QuoteSide !Text
   deriving stock (Eq, Show, Functor)
+
+-- | The side of a quotation mark placed by [q] (root ADR 0631).
+data QuoteSide = QuoteOpening | QuoteClosing
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 {- | How a 'Unit' is set (root ADR 0602): the font role of both scripts
 (Nothing: the body role), the class it has from outside, its orientation
@@ -944,6 +954,7 @@ noRuby = \case
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs
   Resolved s k l xs -> Resolved s k l <$> traverse noRuby xs
+  QuoteMark s q t -> Just (QuoteMark s q t)
 
 -- | An item of a citation whose prefix and suffix have no ruby (docs/adr/0266).
 itemNoRuby :: CiteItem () -> Maybe (CiteItem Void)
@@ -1020,6 +1031,8 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       Text _ t -> [Just t]
       VariationGlyph _ base selector _ -> [Just (T.pack [base, selector])]
       DirectCid _ _ _ _ fallback -> [Just fallback]
+      -- a mark [q] placed is a grapheme of the text (root ADR 0631)
+      QuoteMark _ _ t -> [Just t]
       CharStyle _ _ xs -> concatMap segments xs
       OpenTypeFeatures _ _ _ xs -> concatMap segments xs
       FontAxes _ _ _ xs -> concatMap segments xs
@@ -1046,6 +1059,7 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
               else (0, [Text sp a | not (T.null a)], remaining <> xs)
       VariationGlyph {} -> atomic x 2 n xs
       DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
+      QuoteMark _ _ t -> atomic x (T.length t) n xs
       CharStyle sp name ys -> wrapped (CharStyle sp name) n ys xs
       OpenTypeFeatures sp fs fallback ys -> wrapped (OpenTypeFeatures sp fs fallback) n ys xs
       FontAxes sp name axes ys -> wrapped (FontAxes sp name axes) n ys xs

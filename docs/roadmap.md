@@ -245,6 +245,7 @@ v3 の GUI は、次の原則に従って作る。
 - **ICC の登録簿の参照名の確かめ**：台帳の `icc-registry-names.tsv` の参照名（`JC200103`、`FOGRA39`、`CGATS TR 001`）が登録簿にあることを、メンテナーがブラウザで登録簿のページ（https://registry.color.org/cmyk-registry/）を見て確かめ、日付を表と `docs/audits/` に書く。ICC の利用規約が自動の道具での取得を禁じているので、エージェントは確かめない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md) の A1）。
 - **組み込みのコマンドを同梱の Emet に書き換える最初のプルリクエスト**：[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md) の A1（v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で最初にコマンドを書き換えるプルリクエストで、I1 の比較のテストが、書き換えの前のコミットで作った期待の値と一致することを確かめる）が残っている。期待の値は、golem-driver のテスト `BundledGoldenSpec` の golden（`test/golden/adr-0611-i1-*.txt`）で、`examples/driver/bundled/` と `modules/golem-driver/test/fixtures/bundled-diagnostics/` から作った。
 - **本の設定を読む要求 `setting` の文書**：[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) の A3（仕様書、golem-emet の仕様書、diagnostic の一覧、マニュアルが `setting`、`Setting`、E05111 を書き、ロードマップの二つの未決事項が消えていることを、メンテナーが文書の差分を読んで確かめる）が残っている。A1、A2 と不変条件は、golem-emet、golem-driver、golem-lsp のテストが確かめる。
+- **`[q]` の引用符の見本**：[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md) の A1（日本語の本で `[q: 東京]`、`[q "❝❞": 東京]`、`[q "〝〟": 東京]` を組み、引用符と前後の字の空きが括弧として組まれていることを、メンテナーがページの画像で目で確かめる）が残っている。実装のときに、入れ子の `[q]`、`[lang en: [q: Tokyo]]`、`[q "🙶🙷": 東京]` を加えた縦組みと横組みの見本を組んでページの画像にしたが、メンテナーの確かめはまだである。
 
 ## 未決事項
 

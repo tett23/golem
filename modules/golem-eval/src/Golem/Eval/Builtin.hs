@@ -77,6 +77,8 @@ data BuiltinInline
     BLink
   | -- | a language span (docs/adr ADR 0187)
     BLang
+  | -- | prose between quotation marks (root ADR 0631)
+    BQuote
   | -- | a soft hyphen, U+00AD (docs/adr ADR 0272)
     BShy
   | -- | a space in the line that stretches without bound (root ADR 0491)
@@ -129,6 +131,7 @@ builtinName = \case
   BOutline -> "outline"
   BLink -> "link"
   BLang -> "lang"
+  BQuote -> "q"
   BShy -> "shy"
   BFill -> "fill"
   BDistribute -> "distribute"
@@ -256,6 +259,7 @@ inlineSignature = \case
   BOutline -> signature none [] OneSlot
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
+  BQuote -> signature (Arguments [] ["marks"] Nothing) [] OneSlot
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
   BHide -> signature none ["width"] OneSlot

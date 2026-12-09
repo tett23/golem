@@ -446,6 +446,7 @@ headingAnchor Nothing (SrcSpan (FileId f) s _) = "h-" <> T.pack (show f) <> "-" 
 inlineText :: InlineF r -> Text
 inlineText = \case
   Text _ t -> t
+  QuoteMark _ _ t -> t
   Ruby _ _ a -> foldMap inlineText (raBase a)
   Kenten _ _ xs -> foldMap inlineText xs
   Color _ _ xs -> foldMap inlineText xs
@@ -1006,6 +1007,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
 relocate :: SrcSpan -> Inline -> Inline
 relocate sp = \case
   Text _ t -> Text sp t
+  QuoteMark _ q t -> QuoteMark sp q t
   Number _ n s -> Number sp n s
   other -> other
 

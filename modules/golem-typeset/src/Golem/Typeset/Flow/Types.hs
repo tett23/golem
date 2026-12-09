@@ -978,6 +978,8 @@ firstCharOf lang = \case
     let inner l ys = firstCharOf l ys <|> firstCharOf lang xs
      in case x of
           Text _ t -> maybe (firstCharOf lang xs) (\(c, _) -> Just (lang, c)) (T.uncons t)
+          -- a quotation mark [q] placed is a bracket of its side, whatever its character (root ADR 0631)
+          QuoteMark _ side _ -> Just (lang, if side == QuoteOpening then '「' else '」')
           Kenten _ _ ys -> inner lang ys
           Color _ _ ys -> inner lang ys
           CharStyle _ _ ys -> inner lang ys

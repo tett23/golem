@@ -890,6 +890,8 @@ firstCharOf lang = \case
     let inner l ys = firstCharOf l ys <|> firstCharOf lang xs
      in case x of
           Text _ t -> maybe (firstCharOf lang xs) (\(ch, _) -> Just (lang, ch)) (T.uncons t)
+          -- a quotation mark [q] placed is a bracket of its side, whatever its character (root ADR 0631)
+          QuoteMark _ side _ -> Just (lang, if side == QuoteOpening then '「' else '」')
           Kenten _ _ ys -> inner lang ys
           Color _ _ ys -> inner lang ys
           CharStyle _ _ ys -> inner lang ys
@@ -1666,6 +1668,8 @@ inlineBody c = \case
   Resolved _ _ _ xs -> inlines c xs
   -- one space: the line is not aligned inside (root ADR 0491)
   Fill _ -> [textOf " "]
+  -- a quotation mark [q] placed, as its text: no q element (root ADR 0631)
+  QuoteMark _ _ t -> textHtml c t
   HideInline _ w ->
     [el "span" [("role", "img"), ("aria-label", "黒塗り"), ("style", "display:inline-block;background:black;inline-size:" <> akiLength w <> ";block-size:1em")] []]
   {- a block in the line as wide as written, the phrase spread over it,

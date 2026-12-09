@@ -1,6 +1,6 @@
 # ADR 0631: 散文を引用符で囲むインラインのコマンド
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -71,7 +71,9 @@ styleSchema =
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
       ("code", codeNode),
-      ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)])
+      ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)]),
+      -- the quotation marks of [q] by primary language (root ADR 0631)
+      ("quotes", NNamed Nothing (NArray str))
     ]
   where
     plateNode = NTable [("lpi", int), ("angle", numberNode), ("origin", NArray str)]

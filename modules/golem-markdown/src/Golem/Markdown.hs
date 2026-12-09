@@ -356,6 +356,8 @@ inlines c xs = T.concat [inline context x | (context, x) <- inlineContexts c xs]
 inline :: Ctx -> InlineF r -> Text
 inline c = \case
   Text _ t -> esc c t
+  -- a quotation mark [q] placed, as its text (root ADR 0631)
+  QuoteMark _ _ t -> esc c t
   Ruby _ _ a
     | cMode c == Raw -> inlines c (raBase a)
     | otherwise -> "<ruby>" <> inlines (inHtml c) (raBase a) <> "<rp>（</rp><rt>" <> esc (inHtml c) (raReading a) <> "</rt><rp>）</rp></ruby>"

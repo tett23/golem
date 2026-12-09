@@ -61,6 +61,8 @@ genInlineWith mr =
         DirectCid <$> genSpan <*> ((,) <$> genSpan <*> Gen.int (Range.linear 0 65535)) <*> located <*> located <*> genText,
         -- a concealed inline of a fixed width (root ADR 0589)
         HideInline <$> genSpan <*> genHideSize,
+        -- a quotation mark [q] placed, one grapheme (root ADR 0631)
+        QuoteMark <$> genSpan <*> Gen.enumBounded <*> Gen.element ["❝", "❞", "🙶", "🙷", "༺", "❤️"],
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText))
       ]

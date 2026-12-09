@@ -80,6 +80,7 @@ data InlineKind
   | KOutlined
   | KHideInline
   | KUnit
+  | KQuoteMark
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 blockKind :: BlockBody -> BlockKind
@@ -140,6 +141,7 @@ inlineKind = \case
   Outlined {} -> KOutlined
   HideInline {} -> KHideInline
   InlineUnit {} -> KUnit
+  QuoteMark {} -> KQuoteMark
 
 -- | The kinds of the blocks and the inlines in a document, at any depth.
 kinds :: Document -> (Set BlockKind, Set InlineKind)
@@ -195,6 +197,7 @@ kinds = foldMap block . docBlocks
       Warichu {} -> mempty
       Upright {} -> mempty
       InlineUnit {} -> mempty
+      QuoteMark {} -> mempty
       Number {} -> mempty
       Ref {} -> mempty
       Deferred {} -> mempty

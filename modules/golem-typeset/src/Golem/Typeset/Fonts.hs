@@ -301,6 +301,7 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDoc
       Sidenote _ _ _ bs -> blocks covered bs
       Endnote _ _ _ bs -> blocks covered bs
       Text _ t -> not covered && not (T.all isSpace t)
+      QuoteMark _ _ t -> not covered && not (T.all isSpace t)
       InlineUnit _ _ t -> not covered && not (T.all isSpace t)
       VariationGlyph {} -> not covered
       DirectCid {} -> not covered

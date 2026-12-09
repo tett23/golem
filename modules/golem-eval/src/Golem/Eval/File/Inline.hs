@@ -12,6 +12,7 @@ module Golem.Eval.File.Inline
     builtinInlineCall,
     builtinBlockedInHeading,
     langTag,
+    withSpanLanguage,
     writtenLanguageTagDiagnostic,
     noteNameArgumentDiagnostic,
     labelDefinitionDiagnostic,
@@ -56,6 +57,7 @@ module Golem.Eval.File.Inline
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Monad (forM, void, when)
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
@@ -85,11 +87,12 @@ import Golem.Eval.Value
 import Golem.Length (Sp (..))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower qualified as A (numberWord)
-import Golem.Project.Style.Types (Dim (..), Style (stFonts), parseAki, parseDim)
+import Golem.Project.Style.Types (Dim (..), Style (stFonts, stQuotes), parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Golem.Syntax.OpenType (featureText)
 import Golem.Syntax.Text (isSpaceTab, tshow)
+import Golem.Unicode.CharClass (CharClass (..), charClass, isDualCharacter)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (readHex)
 import Numeric.Natural (Natural)
@@ -332,9 +335,89 @@ langSpan ctx inHeading sp args slots = do
   tag <- langTag sp args
   case slots of
     [s] -> do
-      is <- evalInlines ctx inHeading s
+      is <- withSpanLanguage tag (evalInlines ctx inHeading s)
       pure (maybe is (\t -> [Lang sp t is]) tag)
     _ -> err "G02038" sp "lang には散文スロットが一つ必要です" >> pure []
+
+{- | Evaluate inside the span of a language, when there is one (root ADR
+0631): the [q] inside take their default marks from it.
+-}
+withSpanLanguage :: Maybe Text -> M a -> M a
+withSpanLanguage Nothing action = action
+withSpanLanguage (Just tag) action = do
+  outer <- gets stSpanLanguage
+  modify' (\s -> s {stSpanLanguage = Just tag})
+  out <- action
+  modify' (\s -> s {stSpanLanguage = outer})
+  pure out
+
+{- | @[q: 散文]@ and @[q "ab": 散文]@ (root ADR 0631): the prose between an
+opening and a closing quotation mark. Without an argument the marks are
+those of the depth of the nesting (the number of [q] outside, from 0) in
+the table of the language of the place: the innermost [lang] or @lang,
+else the book's. A [q] with an error in its arguments or its slots puts
+the prose alone. Each mark at the opening or the closing bracket of the
+command.
+-}
+quoteSpan :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+quoteSpan ctx inHeading sp args slots = do
+  marks <- either (\d -> report d >> pure Nothing) (pure . Just) (quoteMarksArgument sp args)
+  mapM_ report (builtinSlotDiagnostic sp BQuote args (length slots))
+  depth <- gets stQuoteDepth
+  language <- gets (\s -> stSpanLanguage s <|> bookLanguage)
+  modify' (\s -> s {stQuoteDepth = depth + 1})
+  body <- concat <$> mapM (evalInlines ctx inHeading) slots
+  modify' (\s -> s {stQuoteDepth = depth})
+  pure $ case (slots, marks) of
+    ([_], Just written) ->
+      let (open, close) = fromMaybe (defaultQuoteMarks (stQuotes (ctxStyle ctx)) language depth) written
+       in mergeText ([quoteMark (at (spanStart sp)) QuoteOpening open] <> body <> [quoteMark (at (spanEnd sp - 1)) QuoteClosing close])
+    _ -> body
+  where
+    at start = mkSpan (spanFile sp) start (start + 1)
+    bookLanguage = case Map.lookup "language" (ctxMeta ctx) of
+      Just (VString t) -> Just t
+      _ -> Nothing
+
+{- | The marks written for [q] (root ADR 0631): none, or one positional
+argument, a word or a string of two graphemes. Two positional arguments
+or more, or a keyword argument, is G02181; one written as an expression
+or a command G02116; a string of other than two graphemes G02182.
+-}
+quoteMarksArgument :: SrcSpan -> [A.Located A.Argument] -> Either Diagnostic (Maybe (Text, Text))
+quoteMarksArgument sp = \case
+  [] -> Right Nothing
+  [A.Located _ (A.Positional v)] -> case nameArg v of
+    Just t
+      | [open, close] <- graphemeClusters t -> Right (Just (open, close))
+      | otherwise -> Left (diagnostic "G02182" Error sp ("q の引用符は開きと閉じの二つの字で書きます: " <> t))
+    Nothing -> Left (diagnostic "G02116" Error sp "q の引用符は語か文字列で書きます")
+  [A.Located _ (A.SplatPositional _)] -> Left (diagnostic "G02116" Error sp "q の引用符は語か文字列で書きます")
+  _ -> Left (diagnostic "G02181" Error sp "q には引用符の文字列を一つだけ書き、キーワード引数は書きません")
+
+{- | The default marks of [q] at a depth in a language (root ADR 0631):
+those of [quotes] of style.toml for the primary language, else 「」 and
+『』 for ja and “” and ‘’ for any other, the list repeated from its start.
+-}
+defaultQuoteMarks :: Map.Map Text [Text] -> Maybe Text -> Int -> (Text, Text)
+defaultQuoteMarks quotes language depth = case graphemeClusters (table !! (depth `mod` length table)) of
+  [open, close] -> (open, close)
+  _ -> ("“", "”")
+  where
+    primary = T.toLower (T.takeWhile (/= '-') (fromMaybe "" language))
+    table = case Map.lookup primary quotes of
+      Just marks@(_ : _) -> marks
+      _ | primary == "ja" -> ["「」", "『』"]
+      _ -> ["“”", "‘’"]
+
+{- | A mark [q] places (root ADR 0631): the text written directly when it
+is a bracket or a character of both scripts, so that it is set as that
+text; else a 'QuoteMark', set as a bracket of its side.
+-}
+quoteMark :: SrcSpan -> QuoteSide -> Text -> Inline
+quoteMark sp side t = case T.uncons t of
+  Just (c, _) | isDualCharacter c || charClass c `elem` [Opening, Closing] -> Text sp t
+  _ -> QuoteMark sp side t
 
 -- | The label and note-name diagnostics of written arguments.
 labelDefinitionDiagnostic :: SrcSpan -> Diagnostic
@@ -608,6 +691,7 @@ builtinSlotDiagnostic sp b args count = case signatureSlots (inlineSignature b) 
 builtinInlineArgument :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Maybe Diagnostic
 builtinInlineArgument sp b args
   | b == BLang && isNothing (langArgument args) = Just (langArgumentDiagnostic sp args)
+  | b == BQuote = either Just (const Nothing) (quoteMarksArgument sp args)
   | not (acceptsPositionals (signaturePositionals (inlineSignature b)) (length args)) = case b of
       BShy -> bad "G02152" "shy は引数を取りません。[shy] とだけ書きます"
       BFill -> bad "G02301" "fill は引数を取りません"
@@ -854,6 +938,7 @@ builtinWith ctx inHeading sp b args slots = do
     BOutline -> oneSlot (\xs -> pure [Outlined sp xs | not (null xs)])
     BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
+    BQuote -> quoteSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
     BShy -> marker (Text sp "\xAD")
     -- a space in the line that stretches without bound (root ADR 0491)
@@ -988,6 +1073,7 @@ builtinInlineKeywordSignature = \case
   BAki -> Nothing -- G02055
   BLink -> Nothing -- G02124
   BLang -> Nothing -- G02131
+  BQuote -> Nothing -- G02181
   BShy -> Nothing -- G02152
   BFill -> Nothing -- G02301
   BDistribute -> Nothing -- G02302

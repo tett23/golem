@@ -434,6 +434,7 @@ ICC を解釈せず、印刷色の一致と総インク量を保証しない（[
 原稿の一部の言語は `[lang en: “Tokyo”]` と、ブロックの言語は `@lang en` と書く。
 PDF では引用符、ダッシュ、三点リーダーをその言語で欧文か和文として組み、英語のほかの言語では分綴しない。
 HTML には `lang` を、EPUB には `lang` と `xml:lang` を、PDF には `/Lang` を書く（[docs/adr/0187](./docs/adr/0187-inline-language-switch.md)、[docs/adr/0432](./docs/adr/0432-write-the-html-target-in-the-html-syntax.md)）。
+`[q: 東京]` は、位置の言語と入れ子の深さで選んだ引用符（日本語なら「」と『』、ほかの言語なら “” と ‘’）で囲み、`[q "❝❞": 東京]` は指定した引用符で囲む（[root ADR 0631](./docs/adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)）。
 
 PDF の欧文の語の分け方は、三つの方法で変えられる（[ADR 0272](./docs/adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)）。
 

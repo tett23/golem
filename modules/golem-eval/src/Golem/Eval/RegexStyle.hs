@@ -168,6 +168,7 @@ wrap rs is =
 targetOf :: InlineF r -> Text
 targetOf = \case
   Text _ x -> x
+  QuoteMark _ _ x -> x
   Ruby _ _ a -> T.concat (map targetOf (raBase a))
   Kenten _ _ xs -> T.concat (map targetOf xs)
   Color _ _ xs -> T.concat (map targetOf xs)
@@ -302,6 +303,7 @@ piecesOfOne labels p = \case
 spanOf :: InlineF r -> SrcSpan
 spanOf = \case
   Text s _ -> s
+  QuoteMark s _ _ -> s
   Ruby s _ _ -> s
   Kenten s _ _ -> s
   Color s _ _ -> s
@@ -359,6 +361,7 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
     refValues r = [(k, case v of StyleWord w -> LocalWord w; StyleString t -> LocalString t) | (k, v) <- Map.toAscList (styleRefKeys r)]
     draws = \case
       Text _ t -> not (T.null t)
+      QuoteMark {} -> True
       CharStyle _ _ xs -> any draws xs
       OpenTypeFeatures _ _ _ xs -> any draws xs
       FontAxes _ _ _ xs -> any draws xs
