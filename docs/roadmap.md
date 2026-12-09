@@ -57,6 +57,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### Emet の関数
 
+- **tett23/emet の埋め込み（未実装）**：Golem の Haskell で書いた Emet を、tett23/emet の静的ライブラリの埋め込みに替え、Golem のライブラリを emet のソースの prelude として渡す（[root ADR 0659](adr/0659-embed-tett23-emet.md)）。tett23/emet に前提の P1 から P9 が入ってから実装する。機能の移し先、`golem migrate` の規則、診断のコードの廃止、Haskell の実装を消す時期は、続きの ADR で決める。
 - **Emet の評価器のリストのパターンと値の写しの線形の費用**：評価器でリストを `(x : xs)` で分けるパターンは、一度の照合でリストの長さに比例して働くので、このパターンで書いた `List.map` は要素の数の二乗の時間になる。main の 1887b5d5c で、`List.map` を 25,000、50,000、100,000 要素に当てると、ビルドがそれぞれ 2.3 秒、8.9 秒、36.7 秒かかった。また、評価器の値を `Result` に写す `toResult` は、共有した値を参照ごとに別の節に写して共有をほどく。延べの大きさが 2^30 の値を上限 1 億で比べたビルドは、最大の residency が 2.29 GB だった。どちらも新しい ADR で直し、直した後に [root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md) の A2 を測り直す。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
 
