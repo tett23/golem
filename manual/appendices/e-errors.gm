@@ -806,7 +806,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   キーは、[code: 知らないキーです: page.bindng] のように、テーブルとキーをつなげた名前で示します。
   綴りを直すか、そのキーを書ける表に移してください。
 = [strong: G03137 [code: 役割は語で書きます。…]] など
-  [code: manifest.toml] の値の種類が違うか、[code: role] や [code: pdfa] に書けない値を書いています。
+  [code: manifest.toml] の値の種類が違うか、[code: role]、[code: pdfa]、[code: color-glyphs] に書けない値を書いています。
   値を付録B と見比べてください。
 = [strong: G03138 [code: 出力ターゲットが一つもありません]]
   [code: \[targets\]] を書くときは、形式を一つ以上置きます。
@@ -1470,6 +1470,21 @@ PDF を組むときに出るエラーです。
   小かぎを持つのは、Adobe-Japan1-4 以降の CID キーのフォントです。Noto Serif JP のような Adobe-Identity のフォントは持ちません。
   小かぎで組みたいならフォントを替え、替えないなら [code: nested-kagi] を消してください。
   PDF を組むとき（[code: golem build] の PDF と [code: golem check]）にだけ出ます。
+= [strong: G08140 [code: 絵文字のカラーグリフの箱に背景の端がかかるため、平らにできません: …]]
+  [code: color-glyphs = "flatten"] で、絵文字の一部にだけ、段落の背景やコードの背景の端か、線がかかっています。
+  地の色を一つに決められないので、PDF を書きません。エラーは絵文字の一つずつに出ます。
+  背景が絵文字の全体を覆うか、絵文字にかからないように直すか、[code: color-glyphs] を [code: "keep"] にしてください。
+  印刷用 PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
+= [strong: G08141 [code: 絵文字のカラーグリフの箱に図版、グラデーションかほかの字が重なるため、平らにできません: …]]
+  [code: color-glyphs = "flatten"] で、絵文字の下に、図版、グラデーションの塗り、ほかの字が重なっています。
+  地の色を一つに決められないので、PDF を書きません。エラーは絵文字の一つずつに出ます。
+  絵文字をそれらから離すか、[code: color-glyphs] を [code: "keep"] にしてください。
+  印刷用 PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
+= [strong: G08142 [code: 絵文字のカラーグリフの下が特色のため、平らにできません: …]]
+  [code: color-glyphs = "flatten"] で、絵文字がトンボの線に重なっています。トンボの線は全部の版に出る色なので、地の色にできません。
+  地の色を一つに決められないので、PDF を書きません。エラーは絵文字の一つずつに出ます。
+  絵文字をトンボの線から離すか、[code: color-glyphs] を [code: "keep"] にしてください。
+  印刷用 PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）に出ます。
 = [strong: G08123 [code: 図版を PDF に置けません: …]]
   PDF の画像が、Golem が取り込まない機能を使っています。
   フォントを埋め込んでいない、特色やレイヤーを含む、RGB のインライン画像がある、扱わない圧縮（[code: JPXDecode] など）を使う、[code: UserUnit] が 1 でない、といった場合です。
@@ -1879,11 +1894,20 @@ PDF を組むときに出るエラーです。
   再現する原稿とともに報告してください。
 = [strong: G09020 [code: 特色の色空間があります: …]]（print ではエラー）
   PDF に特色の色空間があります。
-  Golem はプロセスカラーだけを書くので、この診断が出たら Golem の誤りです。
+  Golem は特色の色空間を書かないので、この診断が出たら Golem の誤りです。
   再現する原稿とともに報告してください。
 = [strong: G09021 [code: C、M、Y の版に出る色があります: …]]（検査しない）
   墨一色で刷る本で、C、M、Y の版に出る色を文字、罫線、地の色に使っています。
   メッセージのスウォッチを、墨だけの値に直してください。
+= [strong: G09107 [code: この設定では使えない色空間の画像がページにあります: …]]（警告）
+  図版のほかに、ページに直に描いた画像の色空間が、[code: \[image-color-space\]] で許していないものです。
+  カラーの絵文字を画像で描いた PDF で出ます。[code: manifest.toml] の [code: \[targets.pdf\]] に [code: color-glyphs = "flatten"] を書いてください。
+= [strong: G09108 [code: ページに RGB の色があります: …]]（警告）
+  ページの文字や塗りに RGB の色があります。図版の中の色は G09008 で検査します。
+  カラーの絵文字をベクトルで描いた PDF で出ます。[code: color-glyphs = "flatten"] を書いてください。
+= [strong: G09109 [code: 透明を使っています: …]]（検査しない）
+  図版かページに、透明（soft mask、1 より小さい不透明度、通常のほかの描画モード）があります。
+  透明を受け付けない印刷所に入稿するときに、[code: \[transparency\]] を [code: "warning"] にして使います。
 
 @nonumber
 ## お知らせ

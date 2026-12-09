@@ -45,6 +45,9 @@
 | [code: \[font-embedding\]] | [code: "error"] | 埋め込んでいないフォント（G09019）。出力インテントがなくても検査します |
 | [code: \[spot-colors\]] | [code: "error"] | 特色の色空間（G09020）。トンボのレジストレーションの色は数えません |
 | [code: \[cmy-plates\]] | [code: "off"] | C、M、Y の版に出る色（G09021）。墨一色で刷る本のための検査です |
+| [code: \[page-image-color-space\]] | [code: "warning"] | 図版のほかにページに直に描いた画像の色空間（G09107）。許す色空間は [code: \[image-color-space\]] の [code: allowed] を使います |
+| [code: \[page-rgb-paint\]] | [code: "warning"] | ページの文字や塗りの RGB の色（G09108）。図版の中は検査しません |
+| [code: \[transparency\]] | [code: "off"] | 図版とページの透明（G09109） |
 
 [code: \[pdf-x\]] を [code: "error"]、[code: \[font-embedding\]] を [code: "off"] にすると、埋め込んでいないフォントはどちらの検査でも報告されません。
 一つの原因を一つの診断だけで報告するためです。
@@ -217,6 +220,9 @@ PDF の図版の中の色の情報を持たない RGB の色と、SVG の図版�
 | [code: font-embedding] | error | error |
 | [code: spot-colors] | off | error |
 | [code: cmy-plates] | off | off |
+| [code: page-image-color-space] | off | warning（[code: cmyk] と [code: gray] を許す） |
+| [code: page-rgb-paint] | off | warning |
+| [code: transparency] | off | off |
 
 [code: basic] は、InDesign の \[基本\] のプロファイルに当たります。
 [code: screen] は [code: basic] の検査から PDF/X-4 の検査を外した設定です。
