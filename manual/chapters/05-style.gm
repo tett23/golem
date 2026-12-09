@@ -355,7 +355,7 @@ PDF の格子モードでは、表の行がセルの全体を収める最も少�
 背景か枠のあるコードブロックの直後の行に、背景に届くルビか圏点があれば、そのあいだに空きの行を一行入れて、読みと圏点が網に重ならないようにします。
 原稿で [code: @style code] とは書けず、コードは [code: ```] か [code: @listing] で書きます（「[ref-title code-blocks]」、[ref-page code-blocks] ページ）。
 
-[code: rule-before] と [code: rule-after] には、脚注の区切り線と同じ形の表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
+[code: rule-before] と [code: rule-after] には、脚注の区切り線と同じキーの表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
 InDesign の段落境界線に当たり、節の区切りの罫線に使います。
 
 ```toml
@@ -381,6 +381,11 @@ PDF でも HTML と EPUB でも同じです。
 weight = "0.3pt"
 space-before = "2mm"
 ```
+
+この例のように [code: space-before] と [code: space-after] の片方だけを書くと、書かなかったほうも同じ値になります。
+段落と罫線のあいだが 2mm 空くのに加えて、罫線の外側にも 2mm 以上（格子への配置では、行の格子にそろうまで）の空きができます。
+罫線の外側に空きを取らないときは、[code: space-after = 0] のように [code: 0] を書きます。
+この扱いは脚注の区切り線とは違い、脚注の区切り線では書かなかったほうが 0 になります。
 
 罫線を持つ段落は、罫線とともに一つの段に置き、ページの境で分けません。
 一つの段に入らないほど長い段落だけは、前と後の罫線を省いて分けて組み、お知らせ（G07046）を出します。

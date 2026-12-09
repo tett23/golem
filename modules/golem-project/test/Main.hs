@@ -1464,10 +1464,11 @@ tests =
         let rulesOf n src = fmap (\st -> paraRules st (Just n)) (parseStyle (FileId 0) src)
             plain w = RuleSpec Nothing w Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True
         rulesOf "section" "[paragraph-styles.section]\nrule-before = { weight = \"0.5pt\" }\n" @?= Right (Just (plain 32768), Nothing)
+        -- one space written alone stands for both (root ADR 0649)
         rulesOf "lead" "[paragraph-styles.lead]\nrule-after = { length = \"10zw\", space-before = \"0.5zw\" }\n"
-          @?= Right (Nothing, Just (plain 19661) {rsLength = Just (Zw 10), rsSpaceBefore = Just (Zw 0.5)})
+          @?= Right (Nothing, Just (plain 19661) {rsLength = Just (Zw 10), rsSpaceBefore = Just (Zw 0.5), rsSpaceAfter = Just (Zw 0.5)})
         let parent = "[paragraph-styles.section]\nrule-before = { weight = \"0.5pt\", space-before = \"1zw\" }\n\n"
-        fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\n")) @?= Right (Just (plain 32768) {rsSpaceBefore = Just (Zw 1)})
+        fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\n")) @?= Right (Just (plain 32768) {rsSpaceBefore = Just (Zw 1), rsSpaceAfter = Just (Zw 1)})
         fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\nrule-before = { weight = \"1pt\" }\n")) @?= Right (Just (plain 65536))
         fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\nrule-before = false\n")) @?= Right Nothing
         forM_
@@ -1497,7 +1498,7 @@ tests =
       testCase "heading rules (golem-driver ADR 0027)" $ do
         let headingOf src = fmap (Map.lookup 2 . stHeadings) (parseStyle (FileId 0) src)
         fmap (fmap hsRuleAfter) (headingOf "[headings.2]\nrule-after = { space-before = \"0.25zw\" }\n")
-          @?= Right (Just (Just (RuleSpec Nothing 19661 (Just (Zw 0.25)) Nothing Nothing RuleSolid (Zw 0) Nothing True)))
+          @?= Right (Just (Just (RuleSpec Nothing 19661 (Just (Zw 0.25)) (Just (Zw 0.25)) Nothing RuleSolid (Zw 0) Nothing True)))
         fmap (fmap hsRuleBefore) (headingOf "[headings.2]\nrule-before = false\n") @?= Right (Just Nothing)
         codes (parseStyle (FileId 0) "[headings.2]\nrule-before = true\n") @?= ["G03006"],
       testCase "the spaces of a rule in mm (golem-driver ADR 0035)" $ do

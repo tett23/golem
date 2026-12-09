@@ -1,7 +1,7 @@
 -- | The rules of paragraph styles and headings (golem-driver ADR 0027, 0028).
 module ParagraphRuleSpec (paragraphRuleTests) where
 
-import Control.Monad (zipWithM_)
+import Control.Monad (forM_, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isSuffixOf, nub)
@@ -39,9 +39,70 @@ withRule style r = style <> "\n[paragraph-styles.sec]\nrule-before = { " <> r <>
 section :: T.Text
 section = "前。\n\n@style sec\n  節。\n"
 
+-- | A style with a paragraph style sec of a rule (rule-before or rule-after) written.
+withRuleKey :: BS.ByteString -> BS.ByteString -> BS.ByteString -> BS.ByteString
+withRuleKey key style r = style <> "\n[paragraph-styles.sec]\n" <> key <> " = { " <> r <> " }\n"
+
+-- | horizontalStyle laid out freely (root ADR 0397).
+freeStyle :: BS.ByteString
+freeStyle = replaceIn "[page.grid]\n" "[page.grid]\nalignment = \"free\"\n" horizontalStyle
+
+{- | The rules drawn, and the origins of the first glyphs of 節 (or 章) and
+後, of a source with a paragraph before and after the ruled one.
+-}
+ruleLayout :: BS.ByteString -> T.Text -> Char -> IO ([(Rational, Rational, Rational, Rational)], (Rational, Rational), (Rational, Rational))
+ruleLayout style source c = do
+  content <- miniPdf fakeProvider True style source [] >>= fmap BS.concat . inflateAll
+  ruled <- glyphAt content c
+  next <- glyphAt content '後'
+  pure (rects content, ruled, next)
+
+-- | The rules of root ADR 0649: the space not written is the one written.
+mirrorTests :: [TestTree]
+mirrorTests =
+  [ testCase "root ADR 0649 I1: grid: a rule after with the inner space 0.25zw alone is drawn and followed as with both spaces 0.25zw" $ do
+      one <- ruleLayout (withRuleKey "rule-after" horizontalStyle "weight = \"0.5pt\", space-before = \"0.25zw\"") sectioned '節'
+      both <- ruleLayout (withRuleKey "rule-after" horizontalStyle "weight = \"0.5pt\", space-before = \"0.25zw\", space-after = \"0.25zw\"") sectioned '節'
+      one @?= both,
+    testCase "root ADR 0649 I1: grid: a rule before with the outer space 1mm alone is drawn and followed as with both spaces 1mm" $ do
+      one <- ruleLayout (withRuleKey "rule-before" horizontalStyle "weight = \"0.5pt\", space-before = \"1mm\"") sectioned '節'
+      both <- ruleLayout (withRuleKey "rule-before" horizontalStyle "weight = \"0.5pt\", space-before = \"1mm\", space-after = \"1mm\"") sectioned '節'
+      one @?= both,
+    testCase "root ADR 0649 I1: free placement: a rule after with the inner space 0.25zw alone is as with both" $ do
+      one <- ruleLayout (withRuleKey "rule-after" freeStyle "weight = \"0.5pt\", space-before = \"0.25zw\"") sectioned '節'
+      both <- ruleLayout (withRuleKey "rule-after" freeStyle "weight = \"0.5pt\", space-before = \"0.25zw\", space-after = \"0.25zw\"") sectioned '節'
+      one @?= both,
+    testCase "root ADR 0649 I1: free placement: a rule before with the outer space 1mm alone is as with both" $ do
+      one <- ruleLayout (withRuleKey "rule-before" freeStyle "weight = \"0.5pt\", space-before = \"1mm\"") sectioned '節'
+      both <- ruleLayout (withRuleKey "rule-before" freeStyle "weight = \"0.5pt\", space-before = \"1mm\", space-after = \"1mm\"") sectioned '節'
+      one @?= both,
+    testCase "root ADR 0649 I1: a heading rule after with the inner space alone is as with both, in both placements" $ do
+      let heading st r = st <> "\n[headings.1]\nrule-after = { weight = \"0.5pt\", " <> r <> " }\n"
+      forM_ [horizontalStyle, freeStyle] $ \st -> do
+        one <- ruleLayout (heading st "space-before = \"0.25zw\"") "# 章\n\n後。\n" '章'
+        both <- ruleLayout (heading st "space-before = \"0.25zw\", space-after = \"0.25zw\"") "# 章\n\n後。\n" '章'
+        one @?= both,
+    testCase "root ADR 0649 I1: HTML: the margin of a rule with one space written has it on both sides" $ do
+      (_, afterCss) <- htmlMini (withRuleKey "rule-after" horizontalStyle "space-before = \"3mm\"") sectioned
+      assertBool (T.unpack afterCss) ("margin-block: 8.5039pt 8.5039pt;" `T.isInfixOf` afterCss)
+      (_, before) <- htmlMini (withRuleKey "rule-before" horizontalStyle "space-after = \"1zw\"") sectioned
+      assertBool (T.unpack before) ("margin-block: 10pt 10pt;" `T.isInfixOf` before),
+    testCase "root ADR 0649 I2: grid: a rule after with both spaces keeps the inner space and at least the outer one" $ do
+      ([(_, y, _, h)], (_, ySetsu), (_, yAto)) <- ruleLayout (withRuleKey "rule-after" horizontalStyle "weight = \"0.5pt\", space-before = \"3pt\", space-after = \"5pt\"") sectioned '節'
+      -- the face of 節 ends 1.2pt below its baseline, that of 後 starts 8.8pt above it
+      near ((ySetsu - 1.2) - (y + h)) 3
+      assertBool (show (fromRational (y - (yAto + 8.8)) :: Double)) (y - (yAto + 8.8) >= 5),
+    testCase "root ADR 0649 I2: grid: a rule after with neither space is in the middle between the faces" $ do
+      ([(_, y, _, h)], (_, ySetsu), (_, yAto)) <- ruleLayout (withRuleKey "rule-after" horizontalStyle "weight = \"0.5pt\"") sectioned '節'
+      near ((ySetsu - 1.2) - (y + h)) (y - (yAto + 8.8))
+  ]
+  where
+    sectioned = "前。\n\n@style sec\n  節。\n\n後。\n"
+
 paragraphRuleTests :: [TestTree]
 paragraphRuleTests =
-  [ testCase "horizontal: the rule before over the measure, the inner space to the em box of the first line" $ do
+  mirrorTests
+    <> [ testCase "horizontal: the rule before over the measure, the inner space to the em box of the first line" $ do
       content <- miniPdf fakeProvider True (withRule horizontalStyle "weight = \"0.5pt\", space-before = \"3pt\", space-after = \"2pt\"") section [] >>= fmap BS.concat . inflateAll
       (_, ySetsu) <- glyphAt content '節'
       (_, yMae) <- glyphAt content '前'
@@ -223,7 +284,7 @@ paragraphRuleTests =
       map diagMessage (g07046 n) @?= ["罫線を持つ段落が版面に入らないため、罫線を省いて分けて組みました（段落スタイル sec）"],
     testCase "golem-driver ADR 0027, root ADR 0397 I8, I9: laid out freely, the rule after of a paragraph with a note stays above the notes" $ do
       -- 5 lines of 15pt laid out freely; a paragraph of two lines whose first line has a note of three lines
-      let style = withRule (replaceIn "[page.grid]\n" "[page.grid]\nalignment = \"free\"\n" (replaceIn "lines = 30" "lines = 5" horizontalStyle)) "weight = \"0.5pt\"" <> "rule-after = { weight = \"0.5pt\", space-before = \"10pt\" }\n"
+      let style = withRule (replaceIn "[page.grid]\n" "[page.grid]\nalignment = \"free\"\n" (replaceIn "lines = 30" "lines = 5" horizontalStyle)) "weight = \"0.5pt\"" <> "rule-after = { weight = \"0.5pt\", space-before = \"10pt\", space-after = 0 }\n"
           source = "@style sec\n  あ[note: " <> T.replicate 30 "注" <> "。]" <> T.replicate 18 "い" <> "。\n\n次。\n"
       pages <- miniPdf fakeProvider True style source [] >>= pageContents
       let top = 595.2756 - mmPt 18
@@ -261,16 +322,16 @@ paragraphRuleTests =
       (_, ySetsu) <- glyphAt content '節'
       near small body
       near (ySetsu + 8.8 - body) (-10),
-    testCase "HTML: the spaces of a rule in mm are pt; zw is the size of the grid in pt (golem-driver ADR 0035)" $ do
+    testCase "HTML: the spaces of a rule in mm are pt; zw is the size of the grid in pt, one space on both sides (golem-driver ADR 0035, root ADR 0649)" $ do
       (_, mmCss) <- htmlMini (withRule horizontalStyle "space-before = \"3mm\"") section
-      assertBool (T.unpack mmCss) ("margin-block: 8.5039pt 0;" `T.isInfixOf` mmCss)
+      assertBool (T.unpack mmCss) ("margin-block: 8.5039pt 8.5039pt;" `T.isInfixOf` mmCss)
       (_, css) <- htmlMini (withRule horizontalStyle "space-before = \"1zw\", space-after = \"0.5zw\", length = \"10zw\"" <> "size = \"0.5zw\"\n") section
       assertBool (T.unpack css) ("margin-block: 10pt 5pt;" `T.isInfixOf` css)
       assertBool (T.unpack css) ("width: 10em" `T.isInfixOf` css)
       (_, hCss) <- htmlMini (horizontalStyle <> "\n[headings.2]\nrule-after = { space-before = \"1zw\" }\n") "## 節\n"
-      assertBool (T.unpack hCss) ("margin-block: 10pt 0;" `T.isInfixOf` hCss)
+      assertBool (T.unpack hCss) ("margin-block: 10pt 10pt;" `T.isInfixOf` hCss)
       (_, noGrid) <- htmlMini "[paragraph-styles.sec]\nrule-before = { space-before = \"1zw\" }\n" section
-      assertBool (T.unpack noGrid) ("margin-block: 1rem 0;" `T.isInfixOf` noGrid),
+      assertBool (T.unpack noGrid) ("margin-block: 1rem 1rem;" `T.isInfixOf` noGrid),
     testCase "HTML: the rule before is ::before with a block border; 10zw is 10em" $ do
       (_, css) <- htmlMini (withRule horizontalStyle "weight = \"0.5pt\", space-before = \"1zw\", space-after = \"0.5zw\"") section
       assertBool (T.unpack css) ("p.ps-sec::before { content: \"\"; display: block; width: 100%; border-block-start: 0.5pt solid; margin-block: 10pt 5pt; }" `T.isInfixOf` css)
