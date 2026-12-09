@@ -814,12 +814,27 @@ bibliographyFormatTests =
           assertBool (T.unpack page) ("href=\"https://example.org/c?q=1&amp;x=2\"" `T.isInfixOf` page)
           assertBool "DOI suppresses the alternative URL" (not ("https://example.org/hidden" `T.isInfixOf` page))
           assertBool "literal values are escaped once" (not ("&amp;lt;" `T.isInfixOf` page)),
-    testCase "root ADR 0480 I6: zero and negative string or JSON integer ordinals report G03006" $
+    testCase "root ADR 0480 I6, root ADR 0547 I2, I3: zero and negative string or JSON integer ordinals report G03171" $
       forM_ ["0", "-1", "\"0\"", "\"-1\""] $ \edition ->
         withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":" <> edition <> "}]")] $ \tmp -> do
           TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
           result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-          map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
+          map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03171"],
+    testCase "root ADR 0547 I2, I3: a record whose type has no format and no default is G03166" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"type\":\"article-journal\",\"DOI\":\"10.1/a\"}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") customBibliographyDeclaration
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
+    testCase "root ADR 0547 I2, I3: a locator of a declared style without its label is G03166" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ' {locator}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
+    testCase "root ADR 0547 I2: a key not in the data is G02021 at the citation alone" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a] [cite nosuch]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G02021"],
     testCase "root ADR 0480 I6: unscaled JSON integer coefficients reach explicit ordinal formatting without narrowing" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":123456789012345678901,\"volume\":123456789012345678903,\"issued\":{\"date-parts\":[[1e1000000000]]}}]")] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "citation=['ref-{number}']" "citation=['citation={edition}', 'ref-{number}']" (T.replace "pieces=['DOI {DOI}.']" "pieces=['edition={edition:ordinal-en}', ' plain={edition}', '{!edition} ABSENT', ' other={volume}', ' year={year:kanji}']" customBibliographyDeclaration)))
@@ -842,11 +857,11 @@ bibliographyFormatTests =
         assertEqual "no errors" [] (filter isError (brDiagnostics result))
         output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
         forM_ ["E=2.5\n", "E=100th\n", "E=2nd\n", "E=1234567890123456789010th\n", "E=1.0e1000000000\n"] $ \expected -> assertBool (T.unpack output) (expected `T.isInfixOf` output),
-    testCase "root ADR 0480 I6: negative unscaled JSON integer coefficients retain G03006" $
+    testCase "root ADR 0480 I6, root ADR 0547 I2, I3: negative unscaled JSON integer coefficients report G03171" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":-123456789012345678901}]")] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03171"],
     testCase "root ADR 0480 I5, root ADR 0547 I2, I3: malformed absence guards retain G03304 and a missing name table is G03166" $
       forM_ [("{!DOI?}", "G03304"), ("{!DOI:kanji}", "G03304"), ("{!unknown}", "G03304"), ("{!author}fallback", "G03166")] $ \(piece, code) ->
         withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
@@ -1367,7 +1382,7 @@ tableTests =
           dX a @?= dX b
           assertBool (show (dY a, dY b)) (ptToRational (dY b) < ptToRational (dY a))
         other -> assertFailure (show other),
-    testCase "columns too wide for the measure, or a row taller than a page, are errors" $ do
+    testCase "columns too wide for the measure, or a row taller than a page, are errors (root ADR 0637: the row as written)" $ do
       let wide = "| " <> T.intercalate " | " (replicate 13 "字") <> " |\n|" <> T.replicate 13 "---|" <> "\n| " <> T.intercalate " | " (replicate 13 "字") <> " |\n"
       (e1, p1) <- buildMini fakeProvider True horizontalStyle wide []
       (e1, p1) @?= ([DiagnosticCode "G07041"], Nothing)
@@ -1375,7 +1390,7 @@ tableTests =
       let tall = "| 項目 | 値 |\n|---|---|\n| " <> T.replicate 60 "あ" <> " | 1 |\n"
       (e2, p2) <- buildMini fakeProvider True fiveLines tall []
       (e2, p2) @?= ([DiagnosticCode "G07042"], Nothing)
-      layoutMini fiveLines tall [] >>= (@?= [("G07042", "表の 1 行目が見出しの行とともに一ページに収まりません", FileId 1, 0, 216)]) . layoutErrors,
+      layoutMini fiveLines tall [] >>= (@?= [("G07042", "表の 3 行目が見出しの行とともに一ページに収まりません", FileId 1, 0, 216)]) . layoutErrors,
     testCase "a table from CSV is set the same way" $ do
       content <- miniPdf fakeProvider True horizontalStyle "@table data.csv\n" [("data.csv", TE.encodeUtf8 "項目,値\n幅,10\n")] >>= fmap BS.concat . inflateAll
       length (rulesIn content) @?= 3

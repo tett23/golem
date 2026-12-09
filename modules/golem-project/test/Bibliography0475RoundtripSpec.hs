@@ -34,16 +34,16 @@ tests =
         style <- declaration source
         bibliographyRequiredChecks "mine" (BibliographyUse Nothing []) style @?= []
         names <- maybe (assertFailure "author" >> fail "author") pure (Map.lookup "author" (D.bsNames style))
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyNames names)
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyNames names)
         formatBibliographyNamesWith extras options people @?= "Alpha, Ann; …; Gina Gamma"
         formatBibliographyNamesWith extras options (take 2 people) @?= "Alpha, Ann and Bea Beta"
         (D.bsCitationPrefix style, D.bsCitationSuffix style) @?= (Just "(", Just ")"),
       testCase "root ADR 0475 I2: no max means unlimited instead of a borrowed cap" $ do
         let names = raw {D.bnMax = Nothing, D.bnUseFirst = Nothing, D.bnUseLast = Nothing, D.bnEtAl = Nothing}
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyNames names)
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyNames names)
         formatBibliographyNamesWith extras options people @?= "Alpha, Ann, Bea Beta, and Gina Gamma",
       testCase "root ADR 0475 I3: et-al is literal and the empty pair delimiter stays empty" $ do
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyNames raw {D.bnEtAl = Just "&[cite x]<>", D.bnPairDelimiter = Just ""})
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyNames raw {D.bnEtAl = Just "&[cite x]<>", D.bnPairDelimiter = Just ""})
         formatBibliographyNamesWith extras options people @?= "Alpha, Ann&[cite x]<>Gina Gamma"
         formatBibliographyNamesWith extras options (take 2 people) @?= "Alpha, AnnBea Beta",
       testCase "root ADR 0475 I1: canonical name resolution rejects invalid retention sums" $ do
@@ -51,7 +51,7 @@ tests =
         assertBool "no max" (isLeft (resolveBibliographyNames raw {D.bnMax = Nothing})),
       testCase "root ADR 0475 I2: short-name resolution needs no full-name defaults" $ do
         let names = D.emptyBibliographyNames {D.bnDelimiter = Just ", ", D.bnLastDelimiter = Just " & ", D.bnPairDelimiter = Just " and "}
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyShortNames names)
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyShortNames names)
         formatShortNamesWith extras options (take 2 people) @?= "Alpha and Beta",
       testCase "root ADR 0475 A3: language overlay preserves explicit zero and empty new controls" $ do
         style <- declaration (source <> "\n[bibliography.styles.mine.languages.JA.names.author]\nuse-last=0\npair-delimiter=''\n")

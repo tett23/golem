@@ -1,6 +1,6 @@
 # ADR 0002: 重大度のお知らせ（notice）
 
-Status: superseded [{"by":["docs/golem-parser/adr/0012-keep-trailing-escaped-space.md"],"part":"G02079"},{"by":["docs/golem-syntax/adr/0003-diagnostic-order.md"],"part":"エラーと警告のあいだとお知らせどうしの並び順"},{"by":["docs/adr/0104-info-severity.md"],"part":"notice の下の info と並び順の最後の段と `silence-info`"}]
+Status: superseded [{"by":["docs/golem-parser/adr/0012-keep-trailing-escaped-space.md"],"part":"G02079"},{"by":["docs/golem-syntax/adr/0003-diagnostic-order.md"],"part":"エラーと警告のあいだとお知らせどうしの並び順"},{"by":["docs/adr/0104-info-severity.md"],"part":"notice の下の info と並び順の最後の段と `silence-info`"},{"part":"lint の規則（G05xxx）はお知らせにしない","by":["docs/adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md"],"kind":"replace"}]
 
 ## 文脈
 

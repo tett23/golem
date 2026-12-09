@@ -66,8 +66,8 @@ data TableError
   = ColumnsTooWide !Sp !Sp
   | WidthsTooWide !Sp !Sp
   | ColumnTooNarrow !Int !Sp !Sp
-  | -- | a region of joined cells wider than its columns, none of them auto: the row of its first cell, from the header row as 0 whether it is set or not, and its column, from 0 (G07163, root ADR 0636)
-    RegionTooNarrow !Int !Int
+  | -- | a region of joined cells wider than its columns, none of them auto: the body row of its first cell, from 0, Nothing for the header row (root ADR 0637), and its column, from 0 (G07163, root ADR 0636)
+    RegionTooNarrow !(Maybe Int) !Int
   deriving stock (Eq, Show)
 
 {- | Column widths from the width available and each column's (minimum,
@@ -247,6 +247,11 @@ layoutTable params measure gap specs aligns spans header rows = do
         stSpans = spans
       }
   where
+    -- the body row of a row of the grid, from 0; Nothing for the header row (root ADR 0637)
+    bodyRow r
+      | null header = Just r
+      | r == 0 = Nothing
+      | otherwise = Just (r - 1)
     widen autos ws0 regions =
       let step (ws, errs) (r, c, cs, mn) =
             let inside = [c .. c + cs - 1]
@@ -261,7 +266,7 @@ layoutTable params measure gap specs aligns spans header rows = do
                   then (ws, errs)
                   else
                     if null open
-                      then (ws, errs <> [RegionTooNarrow (if null header then r + 1 else r) c])
+                      then (ws, errs <> [RegionTooNarrow (bodyRow r) c])
                       else ([w + extra k | (k, w) <- zip [0 ..] ws], errs)
           (widened, errors) = foldl step (ws0, []) regions
           total = sum widened

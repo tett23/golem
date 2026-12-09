@@ -367,7 +367,7 @@ tableMaterialValue :: TableMaterial -> Result
 tableMaterialValue (TableMaterial index) = con "$tableMaterial" [nat index]
 
 encodeTable :: Table -> Enc Result
-encodeTable (Table al ws cap nonum st h rows _) = do
+encodeTable (Table al ws cap nonum st h rows _ _) = do
   c <- maybeE encodeInlines cap
   hs <- listE encodeInlines h
   rs <- listE (listE encodeInlines) rows
@@ -821,7 +821,7 @@ blockD cx = \case
           index <= fromIntegral (maxBound :: Int),
           Just table <- Seq.lookup (fromIntegral index) (cTables carried) ->
             let (fields, Hidden source label lang _ _) = fieldsOf cx 1 fs
-                view = if cCheckingBundled carried then Table [] [] Nothing False Nothing [] [] Nothing else table
+                view = if cCheckingBundled carried then Table [] [] Nothing False Nothing [] [] Nothing False else table
              in case fields of
                   [_] -> pure (Block source label lang (TableBlock view))
                   _ -> arity
@@ -908,7 +908,7 @@ blockD cx = \case
       RCon "AlignRight" [] -> pure AlignRight
       r -> bad ("揃えではない値です: " <> shown r)
     tableD = \case
-      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . symbolD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing
+      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . symbolD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing <*> pure False
       r -> bad ("表ではない値です: " <> shown r)
     columnWidthD = \case
       RCon "ColumnAuto" [] -> pure ColumnAuto

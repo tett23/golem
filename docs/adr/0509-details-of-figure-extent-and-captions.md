@@ -1,6 +1,6 @@
 # ADR 0509: 図版の分割、見開き、裁ち落としとキャプションの細部を決める
 
-Status: superseded-pending [{"part":"不変条件の I6 の境界の表の split=2 spread=true wrap=start の行","by":["docs/adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md"],"kind":"replace"},{"part":"実装すること","by":["docs/adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md"],"kind":"supplement"},{"part":"テスト設計","by":["docs/adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md"],"kind":"supplement"},{"part":"diagnostic","by":["docs/adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md"],"kind":"supplement"},{"part":"不変条件 の I2","by":["docs/adr/0623-keep-the-parts-of-a-split-figure-together.md"],"kind":"supplement"}]
+Status: superseded-pending [{"part":"不変条件の I6 の境界の表の split=2 spread=true wrap=start の行","by":["docs/adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md"],"kind":"replace"},{"part":"実装すること","by":["docs/adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md"],"kind":"supplement"},{"part":"テスト設計","by":["docs/adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md"],"kind":"supplement"},{"part":"diagnostic","by":["docs/adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md"],"kind":"supplement"},{"part":"不変条件 の I2","by":["docs/adr/0623-keep-the-parts-of-a-split-figure-together.md"],"kind":"supplement"},{"part":"引数の表の caption-align の既定値と不変条件の I3","by":["docs/adr/0645-center-figure-captions-by-default.md"],"kind":"replace"}]
 
 ## 文脈
 

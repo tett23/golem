@@ -381,7 +381,11 @@ resolveBibliographyRecords style fid manifest records book = case selected of
      in (book, [diagnostic "G03166" Error sp ("引用の位置 " <> label <> " のラベルがありません。参考文献のスタイルを宣言して指定します") | (label, sp) <- Map.toList missing])
   Right (Just declaration) ->
     let language = mdLanguage (manifestMetadata manifest)
-        effectiveFor record = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
+        -- language tags that differ only in case, as the declaration checks them (G03165, root ADR 0547)
+        sameTags = Left . ("G03165",) . T.intercalate ", "
+        -- a key not in the data is G02021 at its citation, which then cites nothing, so these keys are found
+        unknownKey = Left ("G02021", "文献キーがありません")
+        effectiveFor record = either sameTags Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
         usedKeys = Set.fromList ([citKey item | (_, items) <- bookCitationItems book, item <- items] <> [key | (_, entries) <- bookBibliographies book, (key, _) <- entries])
         requiredProblems =
           nub
@@ -403,16 +407,16 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           | Bib.bsYearSuffix effective == Just True = Map.findWithDefault "" (at, key) suffixes
           | otherwise = ""
         entry at (key, number) = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          record <- maybe unknownKey Right (Map.lookup key records)
           effective <- effectiveFor record
           parts <- formatBibliographyRecordWithSuffix (suffixFor at key effective) effective number record
           pure ((at, key), parts)
         label at (key, number) = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          record <- maybe unknownKey Right (Map.lookup key records)
           effective <- effectiveFor record
           text <- formatBibliographyLabelWithSuffix (suffixFor at key effective) effective number record
           pure ((at, key), text)
-        listControls = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+        listControls = either sameTags Right (Bib.bibliographyForLanguage language declaration)
         bibName = \case
           PersonalName family given -> BibNames.PersonalName family given
           LiteralName literal -> BibNames.LiteralName literal
@@ -420,7 +424,7 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           CslPerson person reading : _ -> (Just (bibName person), reading)
           [] -> (Nothing, Nothing)
         fields (key, number) = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          record <- maybe unknownKey Right (Map.lookup key records)
           effective <- effectiveFor record
           let separator = fromMaybe "" (Map.lookup "author" (Bib.bsNames effective) >>= Bib.bnPartDelimiter)
               year = case recordDate "issued" record of Just (DateParts value _ _) -> Just value; _ -> Nothing
@@ -451,13 +455,14 @@ resolveBibliographyRecords style fid manifest records book = case selected of
                 ]
           ]
         mark (sp, items) = do
-          global <- either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+          global <- either sameTags Right (Bib.bibliographyForLanguage language declaration)
           values <- traverse (citation sp) items
           pieces <- formatBibliographyCitationMark global values
           pure (sp, [(items, pieces)])
         citation sp item = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
-          number <- maybe (Left "引用番号がありません") Right (citeNumber book sp (citKey item))
+          record <- maybe unknownKey Right (Map.lookup (citKey item) records)
+          -- numberCitations numbers each mark it collects, as the note citations below read it
+          let number = fromMaybe 0 (citeNumber book sp (citKey item))
           effective <- effectiveFor record
           let at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
           pure (item, BibliographyCitationRecord record effective number (suffixFor at (citKey item) effective) BibliographyInitialCitation)
@@ -473,7 +478,7 @@ resolveBibliographyRecords style fid manifest records book = case selected of
             | otherwise -> (firsts, Map.insert (context, index) (BibliographyDeferredSubsequentCitation (nccNoteSpan earlier) (nccNumber earlier)) uses)
         sameNote left right = left {nccOccurrence = 0} == right {nccOccurrence = 0}
         noteCitation occurrence index item = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
+          record <- maybe unknownKey Right (Map.lookup (citKey item) records)
           effective <- effectiveFor record
           let sp = ncoSpan occurrence
               at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
@@ -483,8 +488,8 @@ resolveBibliographyRecords style fid manifest records book = case selected of
         noteTable = case listControls of
           Right global
             | Bib.bsCitationMode global == Just "note" ->
-                -- the formatting errors are text of more than one cause, such as a value an ordinal cannot write, and stay G03006
-                first (\(occurrence, message) -> diagnostic "G03006" Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
+                -- each formatting error has the code of its cause (root ADR 0547)
+                first (\(occurrence, (code, message)) -> diagnostic code Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
           _ -> Right Map.empty
         results = [entry at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
         -- G03307: a field's period before a literal's, per list entry and per note citation (root ADR 0487)
@@ -508,10 +513,10 @@ resolveBibliographyRecords style fid manifest records book = case selected of
                     ]
               _ -> []
         doubledPeriod key field = diagnostic "G03307" Warning (mkSpan fid 0 0) ("文献 " <> key <> " の " <> field <> " が「.」で終わり、続く書式の文字列が「.」で始まるので、「..」と出力します")
-        -- the code of the required checks of each item (root ADR 0547), G03006 for the formatting errors
+        -- the code of the required checks of each item, and of the cause of each formatting error (root ADR 0547)
         problems messages = [diagnostic code Error (mkSpan fid 0 0) message | (code, message) <- messages]
      in if null requiredProblems
-          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (map ("G03006",) (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent])) <> lefts [noteTable] <> warnings <> doubledPeriods)
+          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings <> doubledPeriods)
           else (book, problems requiredProblems)
   where
     selected = selectedBibliographyDeclaration style fid
