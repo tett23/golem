@@ -31,6 +31,8 @@ struct golem_font {
   uint32_t num_glyphs;
   uint8_t cff;
   uint8_t cff2;
+  /* No glyf, CFF or CFF2 table: a CBDT or sbix font (root ADR 0638). */
+  uint8_t no_outlines;
   int32_t cid_keyed;
   char *postscript_name;
   char *registry;
@@ -201,6 +203,9 @@ golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_p
   f->cff = !plain_cff && has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' '));
   f->cff2 = has_table(f->font, SOFEL_TAG('C', 'F', 'F', '2'));
   if (!f->bare_cff && !has_sfnt_glyph_data(f)) goto failed;
+  f->no_outlines = !f->bare_cff && !plain_cff && !has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' ')) && !f->cff2 &&
+                   !has_table(f->font, SOFEL_TAG('g', 'l', 'y', 'f')) &&
+                   !has_table(f->font, SOFEL_TAG('G', 'L', 'Y', 'F'));
   if (keep_cmap_error_behavior(f) != 0) goto failed;
   f->outline = sofel_outline_scratch_create();
   if (!f->outline) goto failed;
@@ -392,6 +397,14 @@ static int glyph_outline(golem_font *f, uint32_t gid, int colour, int32_t **out,
     uint32_t index = 0, range[2];
     if (sofel_svg_document(f->font, gid, &svg, &svg_len, &index, range) == SOFEL_OK && svg_len > 0)
       return 1;
+  }
+  /* A font without glyf, CFF or CFF2 (a CBDT or sbix font): a glyph with
+     a bitmap is a bitmap glyph, any other glyph has an empty outline
+     rather than one that cannot be read (root ADR 0638). */
+  if (f->no_outlines) {
+    if (has_bitmap(f, gid)) return 2;
+    *units = (uint32_t)golem_font_upem(f);
+    return *units ? 0 : -1;
   }
   struct outline_path path = {NULL, 0, 0, 0};
   int32_t box[4];

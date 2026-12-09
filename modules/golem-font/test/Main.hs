@@ -295,6 +295,15 @@ tests race han sans serif noto =
               Just b -> (gbFormat b, gbWidth b, gbHeight b, BS.take 4 (gbData b)) @?= (BitmapPng, 136, 128, "\x89PNG")
               Nothing -> assertFailure "no bitmap of U+1F600"
             bitmap sbix "a" @?= Nothing,
+          testCase "root ADR 0638 I5: in a font without glyf, CFF or CFF2 a glyph without a bitmap has an empty outline" $ do
+            cbdt <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            let glyphOf t = case shapeUnits cbdt (shapeRequest t) of
+                  [(g, _, _)] -> g
+                  _ -> 0
+            assertBool "the subset keeps space" (glyphOf " " /= 0)
+            glyphOutline cbdt (glyphOf " ") @?= OutlinePath []
+            glyphLayerOutline cbdt (glyphOf " ") @?= OutlinePath []
+            glyphOutline cbdt (glyphOf "\x2764") @?= OutlineUnconvertible BitmapGlyph,
           testCase "fsType as the OpenType specification reads it: the least restrictive usage, no subsetting (golem-driver ADR 0016)" $ do
             sequence_ [loadFont (withFsType v serif) >>= (@?= Left (EmbeddingRestricted v)) . void | v <- [0x0102, 0x0100, 0x0302]]
             sequence_ [loadFont (withFsType v serif) >>= (@?= Right ()) . void | v <- [0x0000, 0x0004, 0x0008, 0x0006, 0x000A]],

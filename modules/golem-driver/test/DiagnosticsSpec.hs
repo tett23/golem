@@ -234,6 +234,17 @@ everyNoticeProjects =
           "@page-break\n\n@blank-line\n" -- G04008 and G04009
         ]
 
+{- | A project that gives the notice G08139 (root ADR 0638) with the real
+fonts: a heart with VS15 drawn in colour by the bitmap of Noto Color Emoji,
+which has no glyph of the text presentation.
+-}
+colourNoticeProject :: IO (BS.ByteString -> [(FilePath, BS.ByteString)])
+colourNoticeProject = do
+  noto <- notoBytes
+  emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+  let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['U+2764'], font = 'fonts/colour.ttf'}]\n"
+  pure $ \extra -> [("manifest.toml", noticeManifest extra), ("style.toml", style), ("a.gm", TE.encodeUtf8 "\x6D77\x2764\xFE0E\x6D77\n"), ("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)]
+
 -- | The PDF without its instance ID, which is computed from the text of manifest.toml.
 withoutInstanceId :: (FilePath, BS.ByteString) -> (FilePath, BS.ByteString)
 withoutInstanceId (p, b)
@@ -446,20 +457,21 @@ noticeTests =
         assertBool "notices after the error" (length (nDiagnostics n') > 1),
       -- the spec: a notice or an info does not change the bytes of the outputs (docs/adr 0104)
       testCase "no notice of noticeCodes and no info of infoCodes changes the outputs of the four targets" $ do
-        raised <- forM everyNoticeProjects $ \project -> do
-          loud <- buildNotified (project "") id
+        colour <- colourNoticeProject
+        raised <- forM (map (\p -> (fakeProvider, p)) everyNoticeProjects <> [(realProvider, colour)]) $ \(provider, project) -> do
+          loud <- buildNotifiedWith provider (project "") id
           [diagCode d | d <- nDiagnostics loud, diagSeverity d /= Notice] @?= []
-          quiet <- buildNotified (project silenceAllNotices) id
+          quiet <- buildNotifiedWith provider (project silenceAllNotices) id
           nDiagnostics quiet @?= []
           map withoutInstanceId (nOutputs quiet) @?= map withoutInstanceId (nOutputs loud)
-          none <- buildNotified (project "") (\o -> o {optNoNotices = True})
+          none <- buildNotifiedWith provider (project "") (\o -> o {optNoNotices = True})
           nDiagnostics none @?= []
           nOutputs none @?= nOutputs loud
-          verbose <- buildNotified (project "") (\o -> o {optVerbose = True})
+          verbose <- buildNotifiedWith provider (project "") (\o -> o {optVerbose = True})
           [diagCode d | d <- nDiagnostics verbose, diagSeverity d `notElem` [Notice, Info]] @?= []
           [d | d <- nDiagnostics verbose, diagSeverity d /= Info] @?= nDiagnostics loud
           nOutputs verbose @?= nOutputs loud
-          silencedInfo <- buildNotified (project silenceAllInfo) (\o -> o {optVerbose = True})
+          silencedInfo <- buildNotifiedWith provider (project silenceAllInfo) (\o -> o {optVerbose = True})
           nDiagnostics silencedInfo @?= nDiagnostics loud
           map withoutInstanceId (nOutputs silencedInfo) @?= map withoutInstanceId (nOutputs loud)
           pure (map diagCode (nDiagnostics loud), [diagCode d | d <- nDiagnostics verbose, diagSeverity d == Info], map fst (nOutputs loud))
