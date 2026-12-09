@@ -232,7 +232,8 @@ tests =
             invalid = Document (FileId 1) [Block callSpan Nothing (Just "en") (Separator "scene")]
         p <- load =<< fixed abi (responseWith (documentTerm invalid))
         case applyFilter p "upper" (mkSpan (FileId 0) 0 0) doc of
-          Left (BadOutput _) -> pure ()
+          -- an error of the IR is at its node (root ADR 0609)
+          Left (InvalidNodes [(nodeAt, why)]) -> (nodeAt, why) @?= (callSpan, "区切りは言語を持てません")
           other -> assertFailure (show other),
       testCase "a paragraph with aki survives a filter unchanged (docs/adr ADR 0019)" $ do
         p <- load =<< compile =<< wat "identity.wat"
@@ -252,14 +253,16 @@ tests =
             nested = Document (FileId 1) [Block callSpan Nothing Nothing (BulletList [ListItem Nothing [Block callSpan Nothing Nothing (PageControl NoBreak)]])]
         p <- load =<< fixed abi (responseWith (documentTerm nested))
         case applyFilter p "upper" (mkSpan (FileId 0) 0 0) (Document (FileId 1) [para]) of
-          Left (BadOutput _) -> pure ()
+          -- an error of the IR is at its node (root ADR 0609)
+          Left (InvalidNodes [(nodeAt, why)]) -> (nodeAt, why) @?= (callSpan, "改ページの制御は文書の最上位にだけ置けます")
           other -> assertFailure (show other),
       testCase "a filter that puts a forced break below the top gives bad output (docs/adr ADR 0017)" $ do
         let para = Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])
             nested = Document (FileId 1) [Block callSpan Nothing Nothing (BulletList [ListItem Nothing [Block callSpan Nothing Nothing (ForcedBreak BreakPage)]])]
         p <- load =<< fixed abi (responseWith (documentTerm nested))
         case applyFilter p "upper" (mkSpan (FileId 0) 0 0) (Document (FileId 1) [para]) of
-          Left (BadOutput _) -> pure ()
+          -- an error of the IR is at its node (root ADR 0609)
+          Left (InvalidNodes [(nodeAt, why)]) -> (nodeAt, why) @?= (callSpan, "改ページは文書の最上位にだけ置けます")
           other -> assertFailure (show other),
       testCase "an endless loop runs out of fuel, at the same place every time" $ do
         w <- compile =<< wat "loop.wat"

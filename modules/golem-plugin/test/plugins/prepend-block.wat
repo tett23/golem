@@ -1,7 +1,8 @@
-;; A template: the filter "prepend" returns the document it receives with
-;; one block put first, the CBOR of which the test fills in for
-;; {{BLOCK}} ({{BLOCK_LEN}} bytes), for the positions of the nodes a
-;; plugin makes (root ADR 0609). The request is as in identity.wat; the
+;; A template: the filter "prepend" returns the document of the file
+;; {{FILE}} with one block put first, the CBOR of which the test fills in
+;; for {{BLOCK}} ({{BLOCK_LEN}} bytes), for the positions of the nodes a
+;; plugin makes (root ADR 0609); the documents of the other files it
+;; returns as they came, as the block stands at the top of its file. The request is as in identity.wat; the
 ;; document is [abi, file, [* block]] with an abi and a file below 24 and
 ;; fewer than 23 blocks, so its array of blocks starts at its fourth byte
 ;; with one byte of length.
@@ -27,6 +28,13 @@
     (local.set $doc (i32.sub (i32.sub (local.get $len) (local.get $skip)) (i32.const 2)))
     ;; response = [document, []] at 1024
     (i32.store8 (i32.const 1024) (i32.const 0x82))
+    ;; a document of another file, as it came
+    (if (i32.ne (i32.load8_u (i32.add (local.get $at) (i32.const 2))) (i32.const {{FILE}}))
+      (then
+        (memory.copy (i32.const 1025) (local.get $at) (local.get $doc))
+        (i32.store8 (i32.add (i32.const 1025) (local.get $doc)) (i32.const 0x80))
+        (return (i64.or (i64.shl (i64.const 1024) (i64.const 32))
+          (i64.extend_i32_u (i32.add (local.get $doc) (i32.const 2)))))))
     ;; the head of the document: the array of three, the abi, the file
     (memory.copy (i32.const 1025) (local.get $at) (i32.const 3))
     ;; the array of blocks, one longer

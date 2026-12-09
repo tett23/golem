@@ -114,6 +114,19 @@ atManifestTop r0 = do
   assertEqual "at the top of manifest.toml" (map (const (topOf r "manifest.toml")) ds) (map (Just . diagSpan) ds)
   pure [(diagCode d, diagMessage d) | d <- ds]
 
+{- | The codes and messages of the diagnostics, all at the start of the
+value of the first key of manifest.toml written as @key = @ (root ADR 0609).
+-}
+atManifestValue :: BuildResult -> FilePath -> BS.ByteString -> IO [(DiagnosticCode, T.Text)]
+atManifestValue r0 tmp key = do
+  m <- BS.readFile (tmp </> "manifest.toml")
+  let r = withoutFollowOns r0
+      ds = brDiagnostics r
+      start = BS.length (fst (BS.breakSubstring (key <> " = ") m)) + BS.length (key <> " = ")
+      at = (\fid -> mkSpan fid start start) <$> sourceFileId r "manifest.toml"
+  assertEqual ("at the value of " <> show key <> " in manifest.toml") (map (const at) ds) (map (Just . diagSpan) ds)
+  pure [(diagCode d, diagMessage d) | d <- ds]
+
 {- | A build without G02282, which follows from an error of the plugins at
 each name of a command they might have given (root ADR 0461).
 -}
@@ -160,9 +173,12 @@ channelTests =
       withPlugins [("a", "channels.wat"), ("b", "channels.wat"), ("bad", "channels-bad.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "" <> pluginDeclOf "bad" "") $ \tmp -> do
         r <- build (defaultOptions tmp)
         ds <- atManifestTop r
+        -- a and b, both channels.wat, also give the commands term and person, each G06006 once
         sort ds
           @?= sort
-            [ (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: glossary（a、b）"),
+            [ (DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: person（a、b）"),
+              (DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: term（a、b）"),
+              (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: glossary（a、b）"),
               (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: people（a、b）"),
               (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
               (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
@@ -299,13 +315,18 @@ blocksOf tmp = do
   pure (bs, [(diagCode d, diagMessage d) | d <- evDiagnostics e])
 
 {- | A one-chapter project, a.gm, with the plugin tb of fixed.wat whose
-block command tbl answers with one table of the table style other, and
-the table styles personal and other (root ADR 0635).
+block command tbl answers with one table of one column, a header cell and
+a body cell, of the table style other, and the table styles personal and
+other (root ADR 0635). The table stands at the span of the call, the line
+of @tbl in a.gm (FileId 1), as the spans of a block command's output are
+the call's or those of its body (docs/adr/0122).
 -}
 withTablePlugin :: T.Text -> (FilePath -> IO a) -> IO a
 withTablePlugin source k = withSystemTempDirectory "golem-style-table" $ \tmp -> do
-  let cell = [Text (mkSpan (FileId 1) 0 0) "表"]
-      table = Block (mkSpan (FileId 1) 0 0) Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [] [[cell]] (Just "other")))
+  let start = BS.length (TE.encodeUtf8 (fst (T.breakOn "@tbl\n" source)))
+      call = mkSpan (FileId 1) start (start + BS.length "@tbl\n")
+      cell = [Text call "表"]
+      table = Block call Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "other")))
       -- [abi, file, blocks]: the blocks after the three bytes of the heads
       blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [table]))
       -- {"blocks": ["tbl"]}, and [[blocks, []], []]: no images, no diagnostics
@@ -1015,12 +1036,12 @@ localPluginTests =
     testCase "G06104: a plugin of the project's path that is not there" $
       withLocal "path = \"plugins/none.wasm\"\n" "本文\n" [] $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06104", "プラグインのファイルがありません: lk: plugins/none.wasm")]),
+        atManifestValue r tmp "path" >>= (@?= [(DiagnosticCode "G06104", "プラグインのファイルがありません: lk: plugins/none.wasm")]),
     testCase "G03003: a path of a plugin outside the project, absolute or a URL" $
       mapM_
         ( \(path, why) -> withLocal ("path = \"" <> path <> "\"\n") "本文\n" [] $ \tmp -> do
             r <- build (defaultOptions tmp)
-            atManifestTop r >>= (@?= [(DiagnosticCode "G03003", why <> ": lk: " <> TE.decodeUtf8 path)])
+            atManifestValue r tmp "path" >>= (@?= [(DiagnosticCode "G03003", why <> ": lk: " <> TE.decodeUtf8 path)])
         )
         [ ("../datum.wasm", "プロジェクトルートの外を指しています"),
           ("/etc/hosts", "絶対パスは使えません"),
@@ -1281,7 +1302,7 @@ dataTests =
       mapM_
         ( \(path, why) -> withDatum ("data = { table = \"" <> path <> "\" }\n") "[datum]\n" [] $ \tmp -> do
             r <- build (defaultOptions tmp)
-            atManifestTop r >>= (@?= [(DiagnosticCode "G03003", why <> ": lk.table: " <> TE.decodeUtf8 path)])
+            atManifestValue r tmp "table" >>= (@?= [(DiagnosticCode "G03003", why <> ": lk.table: " <> TE.decodeUtf8 path)])
         )
         [ ("../w.tsv", "プロジェクトルートの外を指しています"),
           ("/etc/hosts", "絶対パスは使えません"),
@@ -1293,7 +1314,7 @@ dataTests =
         withDatum "data = { table = \"w.tsv\" }\n" "[datum]\n" [] $ \tmp -> do
           createFileLink (out </> "w.tsv") (tmp </> "w.tsv")
           r <- build (defaultOptions tmp)
-          atManifestTop r >>= (@?= [DiagnosticCode "G03003"]) . map fst,
+          atManifestValue r tmp "table" >>= (@?= [DiagnosticCode "G03003"]) . map fst,
     testCase "G06103: data over the limit, all the files of a plugin together" $
       withDatum "data = { table = \"big.tsv\" }\n" "[datum]\n" [] $ \tmp -> do
         BS.writeFile (tmp </> "big.tsv") (BS.replicate (fromIntegral maxDataBytes + 1) 0x20)
@@ -1401,17 +1422,20 @@ pluginTests =
               ds -> assertFailure (show ds),
         testCase "root ADR 0609 I7, I8: a table with an unknown table style a plugin puts first is G02318 at the block after it, with the value plugin as related" $
           withSystemTempDirectory "golem-prepend" $ \dir -> do
-            -- a table of one cell, of the table style nostyle, at the top of the file of chapters/01.gm (FileId 1)
-            let cell = [Text (mkSpan (FileId 1) 0 0) "表"]
-                table = Block (mkSpan (FileId 1) 0 0) Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [] [[cell]] (Just "nostyle")))
+            -- a table of one column, a header cell and a body cell, of the table style nostyle,
+            -- at the top of the file of chapters/01.gm (FileId 2, after front.gm)
+            let top = mkSpan (FileId 2) 0 0
+                cell = [Text top "表"]
+                table = Block top Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "nostyle")))
                 -- [abi, file, [table]]: the block after the four bytes of the heads
-                block = BS.drop 4 (encodeDocument (Document (FileId 1) [table]))
+                block = BS.drop 4 (encodeDocument (Document (FileId 2) [table]))
                 escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
             src <- TIO.readFile "../golem-plugin/test/plugins/prepend-block.wat"
             let filled =
                   T.replace "{{BLOCK_LEN_PLUS_2}}" (T.pack (show (BS.length block + 2)))
                     . T.replace "{{BLOCK_LEN}}" (T.pack (show (BS.length block)))
                     . T.replace "{{BLOCK}}" (escape block)
+                    . T.replace "{{FILE}}" "2"
                     . T.replace "{{ABI}}" "9"
                     $ src
             TIO.writeFile (dir </> "prepend.wat") filled
