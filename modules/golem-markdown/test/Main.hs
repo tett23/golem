@@ -297,6 +297,9 @@ tests commonMark gfm =
         case parseMarkdown (one [Heading 1 noHeadingAttrs [txt "a\x3000"]]) of
           [P.Heading _ 1 is] -> plainOf is @?= Just "a\x3000"
           other -> assertFailure (show other),
+      testCase "root ADR 0636: a joined cell is an empty cell of the GFM table, a line break in a cell br" $
+        T.lines (one [TableBlock (plainTable [AlignLeft, AlignLeft] [[txt "h"], [JoinLeft sp]] [[[txt "a", LineBreak sp, txt "b"], [txt "x"]], [[JoinUp sp], [txt "y"]]])])
+          @?= ["| h |  |", "| :--- | :--- |", "| a<br>b | x |", "|  | y |"],
       testCase "root ADR 0606 I3, I4: a cell with a pipe is not split" $
         case parseMarkdown (one [TableBlock (plainTable [AlignLeft] [[txt "h"]] [[[txt "a|b"]]])]) of
           [P.Table _ _ [_] [[cell]]] -> plainOf cell @?= Just "a|b"

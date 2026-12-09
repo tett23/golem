@@ -1114,6 +1114,32 @@ blockTests =
             "<tr><td class=\"align-right\">1</td><td class=\"align-center\">2</td><td class=\"align-left\">3</td><td>4</td></tr>\n",
             "</tbody>\n</table>\n"
           ],
+    testCase "root ADR 0636 I6: a region over two columns: colspan on its first cell, the joined cell not written" $
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [] [[txt "a"], [txt "b"]] [[[txt "1"], [JoinLeft (at 0)]]]))])
+        @?= "<table>\n<thead>\n<tr><th>a</th><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td colspan=\"2\">1</td></tr>\n</tbody>\n</table>\n",
+    testCase "root ADR 0636 I6: a region over three rows: rowspan on its first cell" $
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [] [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]], [[JoinUp (at 0)], [txt "3"]], [[JoinUp (at 0)], [txt "4"]]]))])
+        @?= "<table>\n<thead>\n<tr><th>a</th><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td rowspan=\"3\">1</td><td>2</td></tr>\n<tr><td>3</td></tr>\n<tr><td>4</td></tr>\n</tbody>\n</table>\n",
+    testCase "root ADR 0636 I6: the colspans of each row and of the regions from the rows above make the columns, a 2 × 2 region and joins in the header" $ do
+      let j = JoinLeft (at 0)
+          u = JoinUp (at 0)
+          t = plainTable [] [[txt "a"], [j], [txt "c"]] [[[txt "1"], [j], [txt "2"]], [[u], [u], [txt "3"]], [[txt "4"], [txt "5"], [j]]]
+          out = bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock t)])
+          rows = filter ("<tr>" `T.isPrefixOf`) (T.lines out)
+          spanOf key cellText = case T.breakOn (key <> "=\"") cellText of
+            (_, rest) | not (T.null rest) -> read (T.unpack (T.takeWhile (/= '"') (T.drop (T.length key + 2) rest)))
+            _ -> 1 :: Int
+          cellsOf r = drop 2 (T.splitOn "<t" r)
+          -- the columns each row's cells take, and those the regions from the rows above take
+          widths = [sum [spanOf "colspan" x | x <- cellsOf r] | r <- rows]
+          spans = [[(spanOf "colspan" x, spanOf "rowspan" x) | x <- cellsOf r] | r <- rows]
+          fromAbove k = sum [cs | (i, r) <- zip [0 ..] spans, i < k, (cs, rs) <- r, i + rs > k]
+      out
+        @?= "<table>\n<thead>\n<tr><th colspan=\"2\">a</th><th>c</th></tr>\n</thead>\n<tbody>\n<tr><td colspan=\"2\" rowspan=\"2\">1</td><td>2</td></tr>\n<tr><td>3</td></tr>\n<tr><td>4</td><td colspan=\"2\">5</td></tr>\n</tbody>\n</table>\n"
+      [w + fromAbove k | (k, w) <- zip [0 ..] widths] @?= [3, 3, 3, 3],
+    testCase "root ADR 0636 I6: a line break in a cell is br" $
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [] [[txt "a"]] [[[txt "1", LineBreak (at 0), txt "2"]]]))])
+        @?= "<table>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n<tr><td>1<br/>2</td></tr>\n</tbody>\n</table>\n",
     testCase "the cells after the last alignment are not dropped" $
       bodyA cfg0 (bookOf [Block (at 0) (Just "t") Nothing (TableBlock (plainTable [AlignLeft] [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]], [[txt "3"], [txt "4"]]]))])
         @?= "<table id=\"t\">\n<thead>\n<tr><th class=\"align-left\">a</th><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td class=\"align-left\">1</td><td>2</td></tr>\n<tr><td class=\"align-left\">3</td><td>4</td></tr>\n</tbody>\n</table>\n",

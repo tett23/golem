@@ -118,6 +118,8 @@ inlineT f g = \case
   Lang s l xs -> Lang <$> f s <*> pure l <*> inls xs
   Resolved s k l xs -> Resolved <$> f s <*> pure k <*> pure l <*> inls xs
   QuoteMark s q t -> (\s' -> QuoteMark s' q t) <$> f s
+  JoinLeft s -> JoinLeft <$> f s
+  JoinUp s -> JoinUp <$> f s
   where
     inls = traverse (inlineT f g)
     item = \case

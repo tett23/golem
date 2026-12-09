@@ -264,6 +264,9 @@ inlineT rt = \case
   Resolved s k l xs -> tagged 22 [spanT s, int (fromEnum k), text l, sub xs]
   -- a quotation mark [q] placed, its side and its grapheme (root ADR 0631)
   QuoteMark s q t -> tagged 49 [spanT s, int (fromEnum q), text t]
+  -- the marks of the joins of table cells (root ADR 0636)
+  JoinLeft s -> tagged 50 [spanT s]
+  JoinUp s -> tagged 51 [spanT s]
   where
     sub = list (inlineT rt)
     citeItemT item = TList ([text (citKey item), opt locatorT (citLocator item), sub (citPrefix item), sub (citSuffix item)] <> [text "year" | citationYearOnly item])
@@ -718,6 +721,8 @@ termInline rd t =
         (22, [k, l, x]) -> Resolved s <$> asEnum k <*> asText l <*> sub x
         -- a quotation mark [q] placed (root ADR 0631)
         (49, [q, x]) -> QuoteMark s <$> asEnum q <*> asText x
+        (50, []) -> Right (JoinLeft s)
+        (51, []) -> Right (JoinUp s)
         -- 1, 2 and 3 (strong, bold, italic) are retired: they are character styles (docs/adr ADR 0005)
         _ -> bad "インラインの種類"
     _ -> bad "インライン"

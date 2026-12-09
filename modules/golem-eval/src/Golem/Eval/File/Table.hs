@@ -27,6 +27,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (unless)
 import Data.Bifunctor qualified as Bi
+import Data.List (intercalate)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isNothing, listToMaybe)
 import Data.Text (Text)
@@ -118,7 +119,7 @@ csvTableValid ctx reading sp args = do
                   asset ctx sp path >>= \case
                     Just (AssetText fid content) ->
                       let (rows, cell) = case fmt of
-                            TableCsv -> (parseCsv fid content, \t -> [Text sp t])
+                            TableCsv -> (parseCsv fid content, csvCell sp)
                             -- an empty cell of a TSV has no inlines, as in a | table
                             TableTsv -> (parseTsv fid content, \t -> [Text sp t | not (T.null t)])
                        in case rows of
@@ -250,6 +251,15 @@ parseTsv fid t0 = do
     tsvLines !off (l : ls) =
       let content = fromMaybe l (T.stripSuffix "\r" l)
        in Right (off, off + byteLen content, take (tableMaxCells + 1) (T.split (== '\t') content)) : tsvLines (off + byteLen l + 1) ls
+
+{- | The inlines of a cell of a CSV file (root ADR 0636): a line break in
+quotes is a 'LineBreak'; the line breaks at the start and the end of the
+cell are dropped, and a run of them is one, without a diagnostic.
+-}
+csvCell :: SrcSpan -> Text -> [Inline]
+csvCell sp t
+  | T.any (== '\n') t = intercalate [LineBreak sp] [[Text sp l] | l <- T.split (== '\n') t, not (T.null l)]
+  | otherwise = [Text sp t]
 
 {- | A CSV file as rows of cells (RFC 4180): comma-separated, double-quoted
 fields with "" escapes, LF or CRLF ending a record; CRLF in quotes is LF

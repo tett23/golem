@@ -556,7 +556,7 @@ forceComposed c = evaluate (length (show (map lineRatio (cLines c))) + length (c
 (golem-driver ADR 0008), with the notes, sidenotes and index marks of each
 line of each row, the header row first.
 -}
-composeTable :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])
+composeTable :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 composeTable fe i fid st lang t
   -- counted before any cell is composed (docs/adr/0224)
   | cells > maxTableCells = Left (TooManyCells cells)
@@ -590,7 +590,7 @@ forceTable r = evaluate (either refusal (table . fst) r) >> pure r
     spine :: [b] -> ()
     spine = foldr seq ()
 
-composeTableCells :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])
+composeTableCells :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 composeTableCells fe i fid st lang t =
   let env = withFileExceptions fe fid (tableEnv fe st lang t)
       h = tableHeader t
@@ -599,24 +599,31 @@ composeTableCells fe i fid st lang t =
       cellOf r c is = first keepLastTwo (composeInlines env {ceSite = cellSite i r c} is)
       hCells = zipWith (cellOf 0) [0 ..] h
       rCells = [zipWith (cellOf r) [0 ..] row | (r, row) <- zip [1 ..] rows]
-      rowAttached cells setCells height =
-        let perCell = [anchoredByLine fe st items anchors (scLines sc) | ((items, anchors), sc) <- zip cells setCells]
-         in [(concat [Map.findWithDefault [] k ns | (ns, _, _) <- perCell], concat [Map.findWithDefault [] k sn | (_, sn, _) <- perCell], concat [Map.findWithDefault [] k ms | (_, _, ms) <- perCell]) | k <- [0 .. height - 1]]
+      -- the notes, sidenotes and index marks of each line of each cell (root ADR 0636: a cell may run into the rows below)
+      rowAttached cells setCells =
+        [ [(Map.findWithDefault [] k ns, Map.findWithDefault [] k sn, Map.findWithDefault [] k ms) | k <- [0 .. length (scLines sc) - 1]]
+        | ((items, anchors), sc) <- zip cells setCells,
+          let (ns, sn, ms) = anchoredByLine fe st items anchors (scLines sc)
+        ]
       {- a header row of empty cells: a table without a header row
       (golem-driver ADR 0031) -}
       blank = \case
         Box _ c -> T.all isSpace (bcText c)
         _ -> True
       header = if all (all blank . fst) hCells then [] else hCells
+      -- the spans of the joined cells, the header row first when it is set (root ADR 0636)
+      spans = case tableSpans h rows of
+        Right (hs, bs) | any (any (/= CellOrigin 1 1)) (hs : bs) -> [hs | not (null header)] <> bs
+        _ -> []
       -- the line less half a gap at each edge with a rule, the columns from half a gap after frame-start (root ADR 0526)
       (_, shift, measure) = tableFrame fe st t
       shifted c = c {scOffset = scOffset c + shift}
    in -- the gap between columns: one character of the cells (docs/adr/0262)
-      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (feParams fe)) measure (tableCellSize fe st t) (tableWidths t) (tableAligns t) (map fst header) (map (map fst) rCells) of
+      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (feParams fe)) measure (tableCellSize fe st t) (tableWidths t) (tableAligns t) spans (map fst header) (map (map fst) rCells) of
         Left e -> Left e
         Right set0 ->
           let set = set0 {stHeader = map shifted (stHeader set0), stRows = map (map shifted) (stRows set0)}
-           in Right (set, rowAttached header (stHeader set) (stHeaderLines set) : zipWith3 rowAttached rCells (stRows set) (stRowLines set))
+           in Right (set, rowAttached header (stHeader set) : zipWith rowAttached rCells (stRows set))
 
 {- | The caption of a table (docs/adr/0262): the table number, the
 separator of the language of the book (golem-driver ADR 0042) and the

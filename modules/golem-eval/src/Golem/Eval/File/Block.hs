@@ -258,7 +258,7 @@ holdsNote = \case
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -663,9 +663,17 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.OrderedList items -> one . OrderedList <$> mapM (fmap (ListItem Nothing) . evalBlocks ctx) items
   A.DefList gs -> one . DefList <$> mapM (\(A.DefGroup ts ds) -> DefGroup <$> mapM (evalInlines ctx False) ts <*> mapM (evalBlocks ctx) ds) gs
   A.Table al h rows -> do
-    h' <- mapM (evalInlines ctx False) h
-    rows' <- mapM (mapM (evalInlines ctx False)) rows
-    pure [block sp (TableBlock (plainTable (map alignment al) h' rows'))]
+    h' <- mapM (evalCellInlines ctx) h
+    rows' <- mapM (mapM (evalCellInlines ctx)) rows
+    {- joins that do not make rectangles are G02185, once for the table,
+    which is set without any join (root ADR 0636) -}
+    (h'', rows'') <- case tableSpans h' rows' of
+      Right _ -> pure (h', rows')
+      Left _ -> do
+        err "G02185" sp "表の結合の領域が長方形ではありません。結合の無い表として組みます"
+        let unjoined is = if cellJoin is == CellContent then is else []
+        pure (map unjoined h', map (map unjoined) rows')
+    pure [block sp (TableBlock (plainTable (map alignment al) h'' rows''))]
   A.CodeBlock lang args0 ls ->
     prepareArgs args0 >>= \case
       Nothing -> pure []

@@ -300,7 +300,9 @@ data St = St
     -- | the language of the innermost [lang] or @lang around the inline being evaluated; Nothing is the book's (root ADR 0631)
     stSpanLanguage :: !(Maybe Text),
     -- | the number of [q] around the inline being evaluated (root ADR 0631)
-    stQuoteDepth :: !Int
+    stQuoteDepth :: !Int,
+    -- | the span of the command at the top of a table cell being evaluated, where [br], [join-left] and [join-up] are written (root ADR 0636)
+    stCellCommand :: !(Maybe SrcSpan)
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).

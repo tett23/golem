@@ -173,7 +173,8 @@ block c ind (Block sp _ _ body) = case body of
   -- the caption a line before or after the rows, as that of a code block (docs/adr/0262)
   TableBlock t ->
     let caption = [numbered sp Nothing (inlines c is) (Map.lookup sp (bookTables (cBook c))) | Just is <- [tableCaption t]]
-        rows = map (T.intercalate "\t" . map (inlines c)) (tableHeader t : tableRows t)
+        -- a joined cell is empty, and the lines of a cell are joined by a space (root ADR 0636)
+        rows = map (T.intercalate "\t" . map (T.intercalate " " . map (inlines c) . splitAtLineBreaks)) (tableHeader t : tableRows t)
      in T.intercalate "\n" (if cTableCaptionBelow c then rows <> caption else caption <> rows) <> sidenotes (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
   -- the caption, the file name, the diff marks and the callouts (golem-driver ADR 0023)
   CodeBlock code ->
@@ -292,6 +293,8 @@ inline c = \case
     Nothing -> ""
   ProofComment _ t -> if cProfileDev c then "【校正：" <> t <> "】" else ""
   LineBreak _ -> "\n"
+  JoinLeft _ -> ""
+  JoinUp _ -> ""
   -- the whole part of an amount in zw as ideographic spaces; less than one, and absolute amounts, are nothing (docs/adr ADR 0019)
   Kern {} -> ""
   Aki _ (AkiZw r) -> T.replicate (fromInteger (max 0 (floor r))) "\x3000"

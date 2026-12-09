@@ -398,6 +398,8 @@ inline c = \case
     Nothing -> ""
   ProofComment _ t -> if mcDev (cCfg c) then esc c ("【校正：" <> t <> "】") else ""
   LineBreak _ -> if cMode c == Raw then " " else cBreak c
+  JoinLeft _ -> ""
+  JoinUp _ -> ""
   Kern {} -> ""
   Aki _ (AkiZw r) -> T.replicate (fromInteger (max 0 (floor r))) "\x3000"
   Aki _ (AkiAbs _) -> ""

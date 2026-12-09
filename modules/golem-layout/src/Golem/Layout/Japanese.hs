@@ -1328,6 +1328,9 @@ piecesOf env inl = case inl of
   -- the lines of a keep style are split before they are composed (docs/adr
   -- ADR 0005); what reaches here is a hard break (docs/adr ADR 0016)
   LineBreak sp -> at sp [PForcedBreak]
+  -- the mark of a join holds nothing (root ADR 0636)
+  JoinLeft _ -> []
+  JoinUp _ -> []
   Aki sp a -> at sp [PAki lk a]
   Kern sp q -> at sp [PKern lk q]
   -- root ADR 0491
@@ -1965,6 +1968,8 @@ withRuby = \case
   Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
+  JoinLeft s -> JoinLeft s
+  JoinUp s -> JoinUp s
   Aki s a -> Aki s a
   Kern s q -> Kern s q
   Fill s -> Fill s

@@ -83,6 +83,12 @@ data BuiltinInline
     BShy
   | -- | a space in the line that stretches without bound (root ADR 0491)
     BFill
+  | -- | a line break at the top of a table cell (root ADR 0636)
+    BBr
+  | -- | a table cell joined to the cell on its left (root ADR 0636)
+    BJoinLeft
+  | -- | a table cell joined to the cell above it (root ADR 0636)
+    BJoinUp
   | -- | a phrase spread evenly over a width (root ADR 0491)
     BDistribute
   | BIvs
@@ -134,6 +140,9 @@ builtinName = \case
   BQuote -> "q"
   BShy -> "shy"
   BFill -> "fill"
+  BBr -> "br"
+  BJoinLeft -> "join-left"
+  BJoinUp -> "join-up"
   BDistribute -> "distribute"
   BHide -> "hide"
 
@@ -262,6 +271,9 @@ inlineSignature = \case
   BQuote -> signature (Arguments [] ["marks"] Nothing) [] OneSlot
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
+  BBr -> signature none [] NoSlots
+  BJoinLeft -> signature none [] NoSlots
+  BJoinUp -> signature none [] NoSlots
   BHide -> signature none ["width"] OneSlot
   BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where

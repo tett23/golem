@@ -51,6 +51,9 @@ genInlineWith mr =
         IndexMark <$> genSpan <*> (IndexEntry <$> Gen.list (Range.singleton 1) genText <*> Gen.list (Range.singleton 1) genText <*> genIndexKind),
         ProofComment <$> genSpan <*> genText,
         LineBreak <$> genSpan,
+        -- the marks of the joins of table cells (root ADR 0636)
+        JoinLeft <$> genSpan,
+        JoinUp <$> genSpan,
         Kern <$> genSpan <*> genRational,
         Aki <$> genSpan <*> Gen.choice [AkiZw <$> genRatio, AkiAbs . Sp <$> genNonNegative64],
         -- a fill (root ADR 0491)
