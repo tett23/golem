@@ -1902,6 +1902,8 @@ PDF を組むときに出るエラーです。
 = [strong: G03165 [code: \[quotes\] のキーが大文字と小文字だけ違います: …]]
   [code: style.toml] の [code: \[quotes\]] に、[code: ja] と [code: JA] のように、大文字と小文字だけが違うキーを二つ以上書いています。
   どちらか一方の配列しか使えないので、キーを一つにまとめ、[code: ja] のように小文字で書いてください。
+  参考文献のスタイルの [code: languages] に、[code: en] と [code: EN] のような二つの表を書いたときも、このエラーになります。
+  表を一つにまとめてください。
   [code: style.toml] を読めないので、本を組みません。
 = [strong: G03250 [code: \[lists\] の numbers の {{ と }} は使えません。\\{ と \\} と書きます: …]]
   [code: \[lists\]] の [code: numbers] の書式で、括弧そのものを [code: {{] と [code: }}] で書いています。

@@ -818,6 +818,7 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 
 `bibliographyForLanguages` は、本の言語で引用全体の並べ方や囲みを、各文献の言語で個々の名前や差し込みを解決する API である。
 言語タグの ASCII の大文字小文字を区別せず、`ja`、`ja-JP` のように粗い指定から細かい指定へ重ねる。
+このため、一つのスタイルの `languages` に、`en` と `EN` のように ASCII の英小文字にすると同じになるキーが二つ以上あれば、どちらを重ねるかが決まらないので、そのキーのすべてを G03165 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `joinBibliographyCitations` は、個々の引用を区切りで連結し、文字列の `citation-prefix` と `citation-suffix` で全体を一度だけ囲む。
 空の引用しかなければ囲みも出さず、値を原稿や HTML として読み直さない。
 

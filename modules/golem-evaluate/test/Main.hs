@@ -20,9 +20,9 @@ tests =
       -- DiagnosticsSpec checks it), and needs no file on wasm32
       testCase "root ADR 0600 I3: docs/diagnostics.md has one G08126 and one G08128, each with its ADRs" $
         map (rootAdrsOf documentText) ["G08126", "G08128"] @?= [[["0591", "0592"]], [["0598"]]],
-      testCase "root ADR 0634 A2: golem explain G03165 shows its one section, with root ADR 0634" $ do
+      testCase "root ADR 0634 A2, root ADR 0547 I2: golem explain G03165 shows its one section, with root ADRs 0547 and 0634" $ do
         exTitle <$> lookupExplanation "G03165" @?= Just "[quotes] のキーが大文字と小文字だけ違います"
-        rootAdrsOf documentText "G03165" @?= [["0634"]]
+        rootAdrsOf documentText "G03165" @?= [["0547", "0634"]]
     ]
 
 {- | For each section headed @## CODE@, the numbers of the root ADRs that its

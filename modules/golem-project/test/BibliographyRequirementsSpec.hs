@@ -18,6 +18,9 @@ tests =
         testCase "root ADR 0475 I5: language collisions carry the original key paths" $
           let style = base {bsLanguages = Map.fromList [("ja", emptyBibliographyStyle), ("JA", emptyBibliographyStyle)]}
            in map (\(_, _, path, _) -> path) (bibliographyAllRequiredChecks (Bibliography "golem" (Map.singleton "mine" style))) @?= map (map ScopeKey) [["bibliography", "styles", "mine", "languages", "JA"], ["bibliography", "styles", "mine", "languages", "ja"]],
+        testCase "root ADR 0547 I2, I3: language tags that differ only in case are G03165" $
+          let style = base {bsLanguages = Map.fromList [("ja", emptyBibliographyStyle), ("JA", emptyBibliographyStyle)]}
+           in map (\(code, _, _, _) -> code) (bibliographyAllRequiredChecks (Bibliography "golem" (Map.singleton "mine" style))) @?= ["G03165", "G03165"],
         testCase "root ADR 0547 I2, I3: a missing required item is G03166" $
           codesOf (withoutCitation base) @?= [("citation", "G03166")],
         testCase "root ADR 0547 I2, I3: use-first without max is G03144, max without use-first G03166, retention over max G03144" $ do

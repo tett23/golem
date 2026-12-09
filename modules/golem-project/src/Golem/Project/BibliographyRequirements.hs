@@ -81,6 +81,7 @@ bibliographyRequiredChecks name use style =
     locatorLabels = if "locator" `elem` citationFields then concat [require ["locator-labels", kind] (Map.member kind (bsLocatorLabels style)) | kind <- Set.toList (Set.fromList (buLocators use))] else []
 
 -- | Validate declarations even when the selected style is golem or another name.
+-- Language tags that differ only in case are G03165 (root ADR 0547).
 bibliographyAllRequiredChecks :: Bibliography d -> [(Text, Text, [Scope], Text)]
 bibliographyAllRequiredChecks bibliography = concatMap declaration (Map.toList (bibStyles bibliography))
   where
@@ -88,7 +89,7 @@ bibliographyAllRequiredChecks bibliography = concatMap declaration (Map.toList (
     declaration (name, style) =
       let baseIssues = bibliographyRequiredChecks name use style
        in case bibliographyForLanguage "" style of
-            Left keys -> baseIssues <> [("G03006", name, map ScopeKey ["bibliography", "styles", name, "languages", key], "参考文献のスタイル " <> name <> " の languages." <> key <> ": 大文字小文字を区別しない言語タグが重複しています") | key <- keys]
+            Left keys -> baseIssues <> [("G03165", name, map ScopeKey ["bibliography", "styles", name, "languages", key], "参考文献のスタイル " <> name <> " の languages." <> key <> ": 大文字小文字を区別しない言語タグが重複しています") | key <- keys]
             Right _
               | not (null baseIssues) -> baseIssues
               | otherwise ->
