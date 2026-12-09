@@ -14683,6 +14683,9 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
   関数の宣言は、新しい ADR を起草して決め直す（[docs/roadmap.md](roadmap.md)）。
 - **両用の字の役割を選ぶ `[dual]`（[root ADR 0630](adr/0630-choose-the-role-of-characters-of-both-scripts-in-the-manuscript.md)）**：原稿に書いた引用符などの両用の字を、欧文と和文のどちらとして組むかを選ぶコマンドの草案だった。採択する前に破棄した。
   メンテナーは 2026-12-09 に、引用符の字を選べないこの案ではなく、散文を引用符で囲み、言語で既定の引用符を選び、使う引用符も指定できるコマンドを選んだ（[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)）。
+- **Emet の Golem のライブラリを prelude として自動で取り込む案（[root ADR 0658](adr/0658-golem-prelude-for-emet.md)）**：Golem の Haskell で書いた Emet に、Golem のライブラリを prelude として足し、空の取り込み `import M ()` で外す草案だった。採択する前に破棄した。
+  メンテナーは 2026-12-10 に、Golem の Emet を tett23/emet の埋め込みに替え、prelude を emet のソースで渡す案を採択した（[root ADR 0659](adr/0659-embed-tett23-emet.md)）。
+  [tett23/emet ADR 0028](https://github.com/tett23/emet/blob/b9149dc98cbc9089d61926e72de8b57df2bd574f/docs/adr/0028-empty-import-syntax-and-semantics.md) がこの草案を根拠に引いているので、草案をリポジトリに残した。
 
 ## 既知の不具合
 

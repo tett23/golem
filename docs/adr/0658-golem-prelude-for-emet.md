@@ -1,6 +1,6 @@
 # ADR 0658: Emet の Golem のライブラリを prelude として自動で取り込み、空の取り込み `import M ()` で外す
 
-Status: proposed
+Status: discarded
 
 ## 文脈
 
