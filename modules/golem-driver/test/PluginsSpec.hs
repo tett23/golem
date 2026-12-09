@@ -114,6 +114,19 @@ atManifestTop r0 = do
   assertEqual "at the top of manifest.toml" (map (const (topOf r "manifest.toml")) ds) (map (Just . diagSpan) ds)
   pure [(diagCode d, diagMessage d) | d <- ds]
 
+{- | The codes and messages of the diagnostics, all at the start of the
+value of the first key of manifest.toml written as @key = @ (root ADR 0609).
+-}
+atManifestValue :: BuildResult -> FilePath -> BS.ByteString -> IO [(DiagnosticCode, T.Text)]
+atManifestValue r0 tmp key = do
+  m <- BS.readFile (tmp </> "manifest.toml")
+  let r = withoutFollowOns r0
+      ds = brDiagnostics r
+      start = BS.length (fst (BS.breakSubstring (key <> " = ") m)) + BS.length (key <> " = ")
+      at = (\fid -> mkSpan fid start start) <$> sourceFileId r "manifest.toml"
+  assertEqual ("at the value of " <> show key <> " in manifest.toml") (map (const at) ds) (map (Just . diagSpan) ds)
+  pure [(diagCode d, diagMessage d) | d <- ds]
+
 {- | A build without G02282, which follows from an error of the plugins at
 each name of a command they might have given (root ADR 0461).
 -}
@@ -1023,12 +1036,12 @@ localPluginTests =
     testCase "G06104: a plugin of the project's path that is not there" $
       withLocal "path = \"plugins/none.wasm\"\n" "本文\n" [] $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06104", "プラグインのファイルがありません: lk: plugins/none.wasm")]),
+        atManifestValue r tmp "path" >>= (@?= [(DiagnosticCode "G06104", "プラグインのファイルがありません: lk: plugins/none.wasm")]),
     testCase "G03003: a path of a plugin outside the project, absolute or a URL" $
       mapM_
         ( \(path, why) -> withLocal ("path = \"" <> path <> "\"\n") "本文\n" [] $ \tmp -> do
             r <- build (defaultOptions tmp)
-            atManifestTop r >>= (@?= [(DiagnosticCode "G03003", why <> ": lk: " <> TE.decodeUtf8 path)])
+            atManifestValue r tmp "path" >>= (@?= [(DiagnosticCode "G03003", why <> ": lk: " <> TE.decodeUtf8 path)])
         )
         [ ("../datum.wasm", "プロジェクトルートの外を指しています"),
           ("/etc/hosts", "絶対パスは使えません"),
@@ -1289,7 +1302,7 @@ dataTests =
       mapM_
         ( \(path, why) -> withDatum ("data = { table = \"" <> path <> "\" }\n") "[datum]\n" [] $ \tmp -> do
             r <- build (defaultOptions tmp)
-            atManifestTop r >>= (@?= [(DiagnosticCode "G03003", why <> ": lk.table: " <> TE.decodeUtf8 path)])
+            atManifestValue r tmp "table" >>= (@?= [(DiagnosticCode "G03003", why <> ": lk.table: " <> TE.decodeUtf8 path)])
         )
         [ ("../w.tsv", "プロジェクトルートの外を指しています"),
           ("/etc/hosts", "絶対パスは使えません"),
@@ -1301,7 +1314,7 @@ dataTests =
         withDatum "data = { table = \"w.tsv\" }\n" "[datum]\n" [] $ \tmp -> do
           createFileLink (out </> "w.tsv") (tmp </> "w.tsv")
           r <- build (defaultOptions tmp)
-          atManifestTop r >>= (@?= [DiagnosticCode "G03003"]) . map fst,
+          atManifestValue r tmp "table" >>= (@?= [DiagnosticCode "G03003"]) . map fst,
     testCase "G06103: data over the limit, all the files of a plugin together" $
       withDatum "data = { table = \"big.tsv\" }\n" "[datum]\n" [] $ \tmp -> do
         BS.writeFile (tmp </> "big.tsv") (BS.replicate (fromIntegral maxDataBytes + 1) 0x20)
