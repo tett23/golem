@@ -365,7 +365,8 @@ data Alignment = AlignDefault | AlignLeft | AlignCenter | AlignRight
 
 {- | A table (docs/adr/0262): the alignments of its columns, their widths,
 its caption and whether it goes without a table number, the paragraph
-style of its cells, its header row and its body rows.
+style of its cells, its header row and its body rows, the name of its
+table style and whether it has a rule row (root ADR 0637).
 -}
 data Table = Table
   { tableAligns :: ![Alignment],
@@ -379,13 +380,18 @@ data Table = Table
     tableHeader :: ![[Inline]],
     tableRows :: ![[[Inline]]],
     -- | the name of the table style of its rules (root ADR 0526); Nothing is that of [tables] table-style
-    tableStyleName :: !(Maybe Text)
+    tableStyleName :: !(Maybe Text),
+    {- | whether the table has a rule row (|---|) after its header row, as one
+    written with | in the source has (root ADR 0637): the host's alone, not
+    in the CBOR of plugins nor in the tables of Emet, False in the tables
+    they return; the numbers of the rows in diagnostics count it -}
+    tableRuleRow :: !Bool
   }
   deriving stock (Eq, Show)
 
 -- | A table without widths, caption or paragraph style: what a table was before docs/adr/0262.
 plainTable :: [Alignment] -> [[Inline]] -> [[[Inline]]] -> Table
-plainTable al h rows = Table al [] Nothing False Nothing h rows Nothing
+plainTable al h rows = Table al [] Nothing False Nothing h rows Nothing False
 
 -- | The width of a column of a table (docs/adr/0262).
 data ColumnWidth

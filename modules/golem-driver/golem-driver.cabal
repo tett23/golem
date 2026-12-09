@@ -298,6 +298,7 @@ test-suite golem-driver-output-test
     TableRulesSpec
     StyleTablesSpec
     TableJoinPdfSpec
+    TableRowNumbersSpec
     TableFilesSpec
     TocStylesSpec
 

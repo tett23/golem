@@ -673,7 +673,8 @@ evalBlockRaw ctx (A.Located sp b) = case b of
         err "G02185" sp "表の結合の領域が長方形ではありません。結合の無い表として組みます"
         let unjoined is = if cellJoin is == CellContent then is else []
         pure (map unjoined h', map (map unjoined) rows')
-    pure [block sp (TableBlock (plainTable (map alignment al) h'' rows''))]
+    -- a table written with | has its rule row (root ADR 0637)
+    pure [block sp (TableBlock ((plainTable (map alignment al) h'' rows'') {tableRuleRow = True}))]
   A.CodeBlock lang args0 ls ->
     prepareArgs args0 >>= \case
       Nothing -> pure []

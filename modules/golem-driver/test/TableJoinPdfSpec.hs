@@ -106,15 +106,15 @@ tableJoinPdfTests =
       let source = "一。\n\n| 項 | 値 |\n|---|---|\n| 甲 | 1 |\n| 乙 | 2 |\n| 丙 | 3 |\n"
       pages <- miniPdf fakeProvider True fiveLines source [] >>= pageContents
       [(drawn p '甲', drawn p '乙', drawn p '3') | p <- pages] @?= [(True, True, False), (False, False, True)],
-    testCase "root ADR 0636: G07042 for a region whose rows with the header row do not fit a column, at its first row" $ do
+    testCase "root ADR 0636, root ADR 0637: G07042 for a region whose rows with the header row do not fit a column, at its first row as written" $ do
       -- three lines of a cell take two grid lines of fiveLines: each row with the header row fits, the three rows of the region do not
       let three = "あ[br]い[br]う"
           joined = "| 項 | 値 |\n|---|---|\n| 甲 | " <> three <> " |\n| [join-up] | " <> three <> " |\n| [join-up] | " <> three <> " |\n"
-      errorsOf fiveLines joined [] >>= (@?= [("G07042", "表の 1 行目が見出しの行とともに一ページに収まりません")])
+      errorsOf fiveLines joined [] >>= (@?= [("G07042", "表の 3 行目が見出しの行とともに一ページに収まりません")])
       errorsOf fiveLines (T.replace "[join-up]" "乙" joined) [] >>= (@?= []),
-    testCase "root ADR 0636 I3: G07163 for a region wider than its columns, none of them auto" $
+    testCase "root ADR 0636 I3, root ADR 0637 I2: G07163 for a region wider than its columns, none of them auto, at its first row as written" $
       errorsOf horizontalStyle "@column-widths 10pt 10pt\n| 項 | 値 |\n|---|---|\n| abcdefghijkl | [join-left] |\n" []
-        >>= (@?= [("G07163", "表の結合したセルが、またがる列の幅に収まりません（2 行目の 1 列目から）")]),
+        >>= (@?= [("G07163", "表の結合したセルが、またがる列の幅に収まりません（3 行目の 1 列目から）")]),
     testCase "root ADR 0636 I7: a cell a[br]b has two lines" $ do
       c <- content horizontalStyle "| h |\n|---|\n| a[br]b |\n" []
       (xa, ya) <- at c 'a'

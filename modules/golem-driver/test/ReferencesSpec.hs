@@ -1367,7 +1367,7 @@ tableTests =
           dX a @?= dX b
           assertBool (show (dY a, dY b)) (ptToRational (dY b) < ptToRational (dY a))
         other -> assertFailure (show other),
-    testCase "columns too wide for the measure, or a row taller than a page, are errors" $ do
+    testCase "columns too wide for the measure, or a row taller than a page, are errors (root ADR 0637: the row as written)" $ do
       let wide = "| " <> T.intercalate " | " (replicate 13 "字") <> " |\n|" <> T.replicate 13 "---|" <> "\n| " <> T.intercalate " | " (replicate 13 "字") <> " |\n"
       (e1, p1) <- buildMini fakeProvider True horizontalStyle wide []
       (e1, p1) @?= ([DiagnosticCode "G07041"], Nothing)
@@ -1375,7 +1375,7 @@ tableTests =
       let tall = "| 項目 | 値 |\n|---|---|\n| " <> T.replicate 60 "あ" <> " | 1 |\n"
       (e2, p2) <- buildMini fakeProvider True fiveLines tall []
       (e2, p2) @?= ([DiagnosticCode "G07042"], Nothing)
-      layoutMini fiveLines tall [] >>= (@?= [("G07042", "表の 1 行目が見出しの行とともに一ページに収まりません", FileId 1, 0, 216)]) . layoutErrors,
+      layoutMini fiveLines tall [] >>= (@?= [("G07042", "表の 3 行目が見出しの行とともに一ページに収まりません", FileId 1, 0, 216)]) . layoutErrors,
     testCase "a table from CSV is set the same way" $ do
       content <- miniPdf fakeProvider True horizontalStyle "@table data.csv\n" [("data.csv", TE.encodeUtf8 "項目,値\n幅,10\n")] >>= fmap BS.concat . inflateAll
       length (rulesIn content) @?= 3

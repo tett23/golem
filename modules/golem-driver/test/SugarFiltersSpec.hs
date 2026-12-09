@@ -78,8 +78,10 @@ note it makes has no number until the assembly numbers every note again
 (renumberNotes of golem-assemble).
 -}
 positionless :: [Block] -> Text
-positionless = noteNumbers "Endnote (" . noteNumbers "Sidenote (" . noteNumbers "Note (" . blankAfter "spanEnd = " . blankAfter "spanStart = " . T.pack . show
+positionless = noteNumbers "Endnote (" . noteNumbers "Sidenote (" . noteNumbers "Note (" . blankAfter "spanEnd = " . blankAfter "spanStart = " . noRuleRow . T.pack . show
   where
+    -- a sugar filter is a filter of Emet: a | table it rebuilds has no rule row (root ADR 0637)
+    noRuleRow = T.replace "tableRuleRow = True" "tableRuleRow = False"
     blankAfter key t = case T.splitOn key t of
       first : rest -> T.intercalate key (first : map (T.dropWhile isDigit) rest)
       [] -> t

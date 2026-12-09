@@ -1178,10 +1178,18 @@ tests =
             let spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
                 cell w = [box w] <> finish
             fmap stWidths (layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAuto] [] spans [cell fs, cell fs] [[cell (3 * fs + 5), []]]) @?= Right [fs, fs + 5],
-          testCase "root ADR 0636 I3: a region whose columns are none auto and too narrow is an error, its row and column" $ do
+          testCase "root ADR 0636 I3, root ADR 0637: a region whose columns are none auto and too narrow is an error, its body row from 0 and its column" $ do
             let spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
                 cell w = [box w] <> finish
-            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [cell fs, cell fs] [[cell (3 * fs + 1), []]] @?= Left [RegionTooNarrow 1 0],
+            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [cell fs, cell fs] [[cell (3 * fs + 1), []]] @?= Left [RegionTooNarrow (Just 0) 0],
+          testCase "root ADR 0637: a region too narrow in the header row is Nothing for its row" $ do
+            let spans = [[CellOrigin 2 1, CellCovered], [CellOrigin 1 1, CellOrigin 1 1]]
+                cell w = [box w] <> finish
+            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [cell (3 * fs + 1), []] [[cell fs, cell fs]] @?= Left [RegionTooNarrow Nothing 0],
+          testCase "root ADR 0637: a region too narrow in the first body row of a table without a header row is body row 0" $ do
+            let spans = [[CellOrigin 2 1, CellCovered]]
+                cell w = [box w] <> finish
+            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [] [[cell (3 * fs + 1), []]] @?= Left [RegionTooNarrow (Just 0) 0],
           testCase "root ADR 0636 I3: columns widened past the measure are G07041" $ do
             let spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
                 cell w = [box w] <> finish

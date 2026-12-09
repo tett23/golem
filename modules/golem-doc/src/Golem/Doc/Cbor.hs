@@ -165,10 +165,11 @@ pageControlT = \case
   AdjustLines n -> TList [int (2 :: Int), int n]
 
 {- | A table (docs/adr/0262); the name of its table style is an eighth
-field, written only when it has one (root ADR 0526).
+field, written only when it has one (root ADR 0526). Whether it has a
+rule row is the host's alone and not written (root ADR 0637).
 -}
 tableT :: Table -> Term
-tableT (Table al ws cap nn st h rows tsn) =
+tableT (Table al ws cap nn st h rows tsn _) =
   TList ([list (int . fromEnum) al, list columnWidthT ws, opt inlinesTerm cap, TBool nn, opt styleRefT st, list inlinesTerm h, list (list inlinesTerm) rows] <> maybe [] (pure . text) tsn)
 
 -- | The width of a column: auto, zw, sp or percent (docs/adr/0262).
@@ -543,6 +544,8 @@ termTable t =
         <*> (asList h >>= traverse termInlinesE)
         <*> (asList rows >>= traverse (asList >=> traverse termInlinesE))
         <*> asOpt asText tsn
+        -- the rule row is not in the CBOR (root ADR 0637)
+        <*> pure False
     _ -> bad "表"
 
 {- | A paragraph style (root ADR 0467): a name, or a name and its keys,

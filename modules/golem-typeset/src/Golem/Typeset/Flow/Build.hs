@@ -1072,7 +1072,7 @@ numberTable fe u tbl r nb = case r of
         nb
           { nuErrors =
               nuErrors nb
-                <> [diagnostic "G07042" Error (uSpan u) ("表の " <> T.pack (show row) <> " 行目が見出しの行とともに一ページに収まりません") | row <- tall]
+                <> [diagnostic "G07042" Error (uSpan u) ("表の " <> T.pack (show (row + rowsBefore)) <> " 行目が見出しの行とともに一ページに収まりません") | row <- tall]
                 <> captionTall
           }
     | otherwise ->
@@ -1183,6 +1183,8 @@ numberTable fe u tbl r nb = case r of
           capN > capacity || (compKeepParts (stComposition (piStyle (feInput fe))) == KeepColumn && toInteger headerLines + sum (map toInteger touching) + toInteger capN > retentionCapacity)
         ]
   where
+    -- the rows written before the first body row: the header row, if any, and the rule row of a | table (root ADR 0637)
+    rowsBefore = (if null (tableHeader tbl) then 0 else 1) + (if tableRuleRow tbl then 1 else 0)
     nextId = nuNext nb
     fs = pgFontSize (feGeom fe)
     pitch = pgLinePitch (feGeom fe)
@@ -1203,8 +1205,8 @@ numberTable fe u tbl r nb = case r of
     layoutError = \case
       ColumnsTooWide mn avail -> diagnostic "G07041" Error (uSpan u) ("表の列の最小の幅の合計（" <> L.mmText mn <> "）が使える幅（" <> L.mmText avail <> "）に収まりません")
       WidthsTooWide total avail -> diagnostic "G07114" Error (uSpan u) ("表の列に指定した幅の合計（" <> L.mmText total <> "）が、列の間隔を除いた行長（" <> L.mmText avail <> "）を超えます")
-      -- the rows counted as written, the header row the first (root ADR 0636)
-      RegionTooNarrow row c -> diagnostic "G07163" Error (uSpan u) ("表の結合したセルが、またがる列の幅に収まりません（" <> T.pack (show (row + 1)) <> " 行目の " <> T.pack (show (c + 1)) <> " 列目から）")
+      -- the rows counted as written, the header row the first (root ADR 0637)
+      RegionTooNarrow row c -> diagnostic "G07163" Error (uSpan u) ("表の結合したセルが、またがる列の幅に収まりません（" <> T.pack (show (maybe 1 (\k -> k + 1 + rowsBefore) row)) <> " 行目の " <> T.pack (show (c + 1)) <> " 列目から）")
       ColumnTooNarrow c w mn -> diagnostic "G07115" Error (uSpan u) ("表の " <> T.pack (show (c + 1)) <> " 列目に指定した幅（" <> L.mmText w <> "）が、列のセルの最小の幅（" <> L.mmText mn <> "）より狭くなっています")
 
 {- | The numbers of the body rows held together, in order (root ADR 0636):
