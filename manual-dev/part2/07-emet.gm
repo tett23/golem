@@ -8,7 +8,7 @@ golem-emet が言語の全体（読み込み、型の検査、評価、整形）
 文法、型の規則、組み込みの関数の一覧は、golem-emet の仕様書にある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-emet/specifications.md]（golem-emet の仕様書）]
 使い手から見た書き方は、使い手のマニュアルの付録J「関数を書く言語 Emet」にある。
 
-Emet は 1.x のあいだ実験的な機能であり、互換の約束に含めない。
+Emet は 1.x のあいだ実験的な機能でであり、互換の約束に含めない。
 [code: E] で始まる diagnostic のコードも約束しない（第[ref-number diagnostics]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
 
 ## 関数とプラグインの立ち位置
