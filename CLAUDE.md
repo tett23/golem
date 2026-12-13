@@ -7,6 +7,7 @@ Golem はユーザーに組版システムと組版にまつわるワークフ�
 `docs/` は、グローバルの CLAUDE.md の「docs/ の構成」に従う。
 ここには、Golem に固有の決まりだけを書く。
 
+- **README.md** 概要と文書への案内、導入、最初の使い方、開発の手順だけを書く。コマンド、オプション、記法、設定、diagnostics、出力の振る舞いのような仕様書が書く内容は書かず、仕様書へリンクする。仕様が変わっても README は直さない（[root ADR 0704](docs/adr/0704-keep-the-specification-out-of-the-readme.md)）。
 - **docs/** specifications.md に代表されるプロダクトのドキュメントを配置する
   - **docs/research/** 調査のまとめを置く。コミットした後も変えてよい。
   - **docs/roadmap.md** どのバージョンで何を扱うかの予定、まだ実装していない項目、手で確かめる項目、未決事項、課題にしなかった事項を配置する。書き方は `roadmap` スキルに従う。specifications.md には今の振る舞いだけを書き、バージョンの予定を書かない
