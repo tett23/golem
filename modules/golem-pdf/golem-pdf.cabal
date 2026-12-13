@@ -73,6 +73,7 @@ test-suite golem-pdf-test
                     SecuritySpec
                     StructureReader
                     UuidSpec
+                    VersionSpec
                     X4ConformanceSpec
                     X4OutputSpec
                     X4ExpectationsSpec

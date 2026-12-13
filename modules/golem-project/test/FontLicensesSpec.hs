@@ -5,7 +5,7 @@ import Control.Monad (forM_)
 import Data.List (subsequences)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Project.Manifest (Targets (..), WebFonts (..), embedsFonts)
+import Golem.Project.Manifest (PdfVersionSetting (Default), Targets (..), WebFonts (..), embedsFonts)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
 import Golem.Project.Style.Schema (styleSchema)
@@ -74,6 +74,6 @@ tests =
     missingMessage :: (Text, Text, Text) -> Text
     missingMessage (r, k, p) = "フォントのライセンスの文書を指定していません: [fonts." <> r <> "] の " <> k <> "-license（" <> p <> "）"
     targetsOf :: WebFonts -> WebFonts -> Targets
-    targetsOf hf ef = Targets {tgPdf = Nothing, tgEpub = Just Nothing, tgHtml = True, tgText = [], tgPdfA = Nothing, tgPdfUa = Nothing, tgPdfScreen = Nothing, tgEpubPageMap = Nothing, tgHtmlFonts = hf, tgEpubFonts = ef}
+    targetsOf hf ef = Targets {tgPdf = Nothing, tgEpub = Just Nothing, tgHtml = True, tgText = [], tgPdfA = Nothing, tgPdfUa = Nothing, tgPdfScreen = Nothing, tgPdfVersion = Default, tgPdfScreenVersion = Default, tgEpubPageMap = Nothing, tgHtmlFonts = hf, tgEpubFonts = ef}
     licensesOf :: Text -> Style -> Maybe (Maybe FilePath, Maybe FilePath)
     licensesOf role s = (\fr -> (frJaLicense fr, frLatinLicense fr)) <$> Map.lookup role (stFonts s)

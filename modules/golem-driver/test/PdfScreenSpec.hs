@@ -121,11 +121,85 @@ both = [TargetPdf, TargetPdfScreen]
 rgbText :: (Int, Int, Int) -> BS.ByteString
 rgbText (r, g, b) = BS.intercalate " " [TE.encodeUtf8 (P.showRational4 (toInteger v % 255)) | v <- [r, g, b]]
 
+pdfVersionTests :: TestTree
+pdfVersionTests =
+  testGroup
+    "PDF version (root ADR 0686)"
+    [ testCase "root ADR 0686 I2, I4: PDF 2.0 is selected per target without moving the text or link" $
+        forM_ [horizontalStyle, pdfStyle] $ \style -> do
+          let source = "# 章\n\n[link \"https://example.com/\": 本文]です。\n"
+              screenTable = "\n[targets.pdf-screen]\npdf-version = \"2.0\"\n"
+              intent = style <> "\n[color]\nintent = \"x.icc\"\n"
+          legacy <- buildTargets both "" style source []
+          print20 <- buildTargets both "pdf-version = \"2.0\"\n" style source []
+          printPdf <- printOf print20
+          BS.take 8 printPdf @?= "%PDF-2.0"
+          screenOf print20 >>= (@?= "%PDF-1.7") . BS.take 8
+          printOf legacy >>= sameLayout printPdf
+          screen20 <- buildTargets both screenTable intent source [("x.icc", "fake profile")]
+          pdf <- printOf screen20
+          BS.take 8 pdf @?= "%PDF-1.6"
+          assertBool "print keeps its PDF/X-4 intent" (has pdf "/GTS_PDFX")
+          screen <- screenOf screen20
+          BS.take 8 screen @?= "%PDF-2.0"
+          screenOf legacy >>= sameLayout screen,
+      testCase "root ADR 0686 I3: check and build report the same setting conflicts and value range" $
+        withSystemTempDirectory "golem-pdf20-conflicts" $ \tmp ->
+          forM_
+            [ ("pdf-version = \"2.0\"\npdfa = \"2a\"\n", horizontalStyle, TargetPdf, "pdfa"),
+              ("pdf-version = \"2.0\"\npdfua = \"1\"\n", horizontalStyle, TargetPdf, "pdfua"),
+              ("pdf-version = \"2.0\"\n", intentStyle, TargetPdf, "intent"),
+              ("\n[targets.pdf-screen]\npdf-version = \"2.0\"\npdfua = \"1\"\n", horizontalStyle, TargetPdfScreen, "pdfua")
+            ]
+            $ \(extra, style, selected, blocker) -> do
+              let manifest = miniManifest <> extra
+                  token = "\"2.0\""
+                  start = BS.length (fst (BS.breakSubstring token manifest))
+                  site = mkSpan (FileId 0) start (start + BS.length token)
+                  conflicts =
+                    filter (\d -> isError d && all (\t -> T.isInfixOf t (diagMessage d)) ["PDF 2.0", blocker]) . brDiagnostics
+                  opts = (defaultOptions tmp) {optFonts = fakeProvider}
+              writeProject tmp manifest style "本文です。\n" []
+              checked <- build opts {optCheckOnly = True, optTargets = Just allTargets}
+              built <- build opts {optTargets = Just [selected]}
+              map diagSpan (conflicts checked) @?= [site]
+              conflicts built @?= conflicts checked
+              brWritten built @?= [],
+      testCase "root ADR 0686 I3: check and build reject the same invalid version value" $
+        withSystemTempDirectory "golem-pdf20-value" $ \tmp ->
+          forM_ [("", TargetPdf), ("\n[targets.pdf-screen]\n", TargetPdfScreen)] $ \(header, selected) -> do
+            let value = "true"
+                manifest = miniManifest <> header <> "pdf-version = " <> value <> "\n"
+                start = BS.length (fst (BS.breakSubstring value manifest))
+                opts = (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [selected]}
+                errors = filter isError . brDiagnostics
+            writeProject tmp manifest horizontalStyle "本文です。\n" []
+            checked <- build opts {optCheckOnly = True}
+            built <- build opts
+            map (\d -> (diagCode d, diagSpan d)) (errors checked) @?= [(DiagnosticCode "G03001", mkSpan (FileId 0) start (start + BS.length value))]
+            errors built @?= errors checked
+            brWritten built @?= [],
+      testCase "root ADR 0686 I3: a print conflict leaves the valid screen output eligible" $ do
+        let extra = "pdf-version = \"2.0\"\n\n[targets.pdf-screen]\n"
+        o <- buildTargets both extra intentStyle "本文です。\n" []
+        length [() | d <- oErrors o, T.isInfixOf "PDF 2.0" (diagMessage d)] @?= 1
+        oPdf o @?= Nothing
+        fmap (BS.take 8) (oScreen o) @?= Just "%PDF-1.7"
+    ]
+  where
+    sameLayout actual expected = do
+      forM_ ["MediaBox", "TrimBox"] $ \name -> boxes name actual @?= boxes name expected
+      links actual @?= links expected
+      actualGlyphs <- map drawnGlyphs <$> pageContents actual
+      expectedGlyphs <- map drawnGlyphs <$> pageContents expected
+      actualGlyphs @?= expectedGlyphs
+
 pdfScreenTests :: TestTree
 pdfScreenTests =
   testGroup
     "the PDF for the screen (root ADR 0431, root ADR 0445)"
-    [ testCase "root ADR 0576 I2: native gradients use CMYK in print and ICCBased sRGB on screen" $ do
+    [ pdfVersionTests,
+      testCase "root ADR 0576 I2: native gradients use CMYK in print and ICCBased sRGB on screen" $ do
         let st = accentStyle horizontalStyle <> "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n"
             source =
               "@style-def gradient shade kind=linear from=\"20mm,20mm\" to=\"80mm,20mm\" stops=\"0:paper,0.5:accent,1:paper\"\n\nBody.\n\n"
@@ -250,7 +324,7 @@ pdfScreenTests =
         c <- buildTargets [TargetPdfScreen] "" (accentStyle bleedStyle) linkSource [] >>= screenOf
         a == b @? "two builds differ"
         a == c @? "the PDF for the screen differs with the PDF for print",
-      testCase "root ADR 0431 I8: a key of [targets.pdf-screen] other than pdfua, and a pdfua other than \"1\", are G03001 and write no PDF" $
+      testCase "root ADR 0431 I8: a print-only setting or an unsupported screen PDF/UA value writes no PDF" $
         forM_ ["pdfa = \"2a\"\n", "pdfua = \"2\"\n"] $ \key -> do
           o <- buildTargets [TargetPdfScreen] ("\n[targets.pdf-screen]\n" <> key) horizontalStyle "本文。\n" []
           map diagCode (oErrors o) @?= [DiagnosticCode "G03001"]

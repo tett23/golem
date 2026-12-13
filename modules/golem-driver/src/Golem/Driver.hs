@@ -297,12 +297,17 @@ buildCore inMemory opts0 = do
           reportWithStatic diagnostics = finish (static <> withoutBookDuplicates early diagnostics)
           early = Map.fromListWith (+) [(bookFindingKey d, 1 :: Int) | d <- static]
           targets = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
+          declared = manifestTargets (projectManifest project)
+          -- The ordinary CLI check also validates a configured screen version.
+          checkAll = optCheckOnly opts0 && maybe True (== allTargets) (optTargets opts0)
+          versionTargets = targets <> [TargetPdfScreen | checkAll, isJust (tgPdfScreen declared), TargetPdfScreen `notElem` targets]
+          versionConflicts = [(t, d) | t <- versionTargets, Just d <- [pdfVersionConflict e t]]
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}
           pdfAny = any isPdfTarget targets
           staticPdf =
             [d | pdfAny, d <- pdfStaticDiagnostics e]
-              <> [d | TargetPdf `elem` targets, d <- evPdfaIntentDiagnostics e]
+              <> [d | TargetPdf `elem` targets, isNothing (lookup TargetPdf versionConflicts), d <- evPdfaIntentDiagnostics e]
           staticKey d = (diagCode d, diagSpan d)
           staticSites = Set.fromList (map staticKey staticPdf)
           mergePdf ds = staticPdf <> filter (\d -> Set.notMember (staticKey d) staticSites) ds
@@ -342,15 +347,14 @@ buildCore inMemory opts0 = do
           then pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles fileStyle locals]
           else pure []
       -- G03284: files of the same name and other bytes under fonts/, for the targets that embed the fonts (root ADR 0433)
-      let declared = manifestTargets (projectManifest project)
       clashes <-
         if embedsFonts declared (TargetHtml `elem` targets) (TargetEpub `elem` targets)
           then fontClashDiagnostics (optFiles opts) diagFid fileStyle missing
           else pure []
       let perTarget = [(t, map (adjustForProfile (optProfile opts)) (targetFileDiagnostics diagFid declared fileStyle locals missing clashes t <> (if isPdfTarget t then cff2Diags else []))) | t <- targets]
-          fileDiags = nub (concatMap snd perTarget)
+          fileDiags = nub (map snd versionConflicts <> concatMap snd perTarget)
           -- G07001, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
-          writable = [t | (t, ds) <- perTarget, not (hasErrors ds), t /= TargetPdf || null marksDiags, t /= TargetPdfScreen || null screenStops]
+          writable = [t | (t, ds) <- perTarget, isNothing (lookup t versionConflicts), not (hasErrors ds), t /= TargetPdf || null marksDiags, t /= TargetPdfScreen || null screenStops]
           -- the variables of the running heads, after S0, only for the PDF (golem-driver ADR 0022)
           evDiags =
             evDiagnostics e
@@ -414,6 +418,26 @@ buildCore inMemory opts0 = do
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
     finishWith silenced silencedInfo =
       finishDiagnostics (optProfile opts0) (if optNoNotices opts0 then Nothing else Just silenced) silencedInfo (optVerbose opts0)
+
+-- | Reject PDF 2.0 with a conformance declaration of the selected output.
+pdfVersionConflict :: Evaluated -> Target -> Maybe Diagnostic
+pdfVersionConflict e target
+  | isPdfTarget target,
+    pdfVersionFor declared screen == Pdf20,
+    not (null blockers),
+    Just site <- manifestValueSpan (projectManifestFile project) (projectManifestText project) ["targets", table, "pdf-version"] =
+      Just (diagnostic "G03001" Error site ("PDF 2.0 の pdf-version は " <> T.intercalate "、" blockers <> " と一緒に指定できません"))
+  | otherwise = Nothing
+  where
+    project = evProject e
+    declared = manifestTargets (projectManifest project)
+    screen = target == TargetPdfScreen
+    table = if screen then "pdf-screen" else "pdf"
+    ua = if screen then join (tgPdfScreen declared) else tgPdfUa declared
+    blockers =
+      ["pdfa" | not screen && isJust (tgPdfA declared)]
+        <> ["pdfua" | isJust ua]
+        <> ["style.toml の intent" | not screen && isJust (stIntent (evStyle e))]
 
 {- | The same condition may recur at the same source site when a chapter is
 reused. Remove only as many later reports as the source pass supplied.
@@ -1352,10 +1376,14 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
         ]
       dirs = [dir | printed] <> [screenDir | screen]
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
-      screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
-      render = case [d | printed, d <- evPdfaIntentDiagnostics e] of
-        [] -> renderPdfOutputs printed screenUa
-        declarationErrors -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
+      declared = manifestTargets (projectManifest project)
+      screenUa = if screen then Just (join (tgPdfScreen declared)) else Nothing
+      versions = (if printed then pdfVersionFor declared False else Pdf16, if screen then pdfVersionFor declared True else Pdf17)
+      declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
+      render = case (versions, declarationErrors) of
+        ((Pdf16, Pdf17), []) -> renderPdfOutputs printed screenUa
+        ((Pdf16, Pdf17), _) -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
+        _ -> renderPdfOutputsWithVersions printed screenUa versions declarationErrors
   r <- render golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
