@@ -1,6 +1,6 @@
 # ADR 0696: 行頭の > とフェンスで散文を組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

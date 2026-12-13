@@ -1,6 +1,6 @@
 # ADR 0695: Emet を通した表で原稿の区切り行を保持する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

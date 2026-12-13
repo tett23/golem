@@ -1,6 +1,6 @@
 # ADR 0703: PoC の数式パーサーと評価器を本実装へ移す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

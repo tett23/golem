@@ -1,6 +1,6 @@
 # ADR 0657: 記法の移行を `golem migrate` の名前付きの規則にまとめ、`golem fmt` は原稿の意味を変えない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0694: Emet のフィルタで縦組みの算用数字に縦中横を当てる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

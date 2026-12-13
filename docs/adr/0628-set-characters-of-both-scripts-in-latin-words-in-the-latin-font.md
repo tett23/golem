@@ -1,6 +1,6 @@
 # ADR 0628: 区間の外で欧文の語に入った両用の字を、欧文のフォントで組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

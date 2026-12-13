@@ -1,6 +1,6 @@
 # ADR 0630: 両用の字の組み方を、原稿のインラインのコマンドで選ぶ
 
-Status: proposed
+Status: discarded
 
 ## 文脈
 

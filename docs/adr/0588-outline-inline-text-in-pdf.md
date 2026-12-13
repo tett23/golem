@@ -1,6 +1,6 @@
 # ADR 0588: PDF の指定範囲を文字のアウトラインで描く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

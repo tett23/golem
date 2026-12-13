@@ -1,6 +1,6 @@
 # ADR 0693: Emet のブロック命令にインラインの散文を渡す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
