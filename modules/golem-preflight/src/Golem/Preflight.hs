@@ -495,7 +495,7 @@ pdfXFacts p =
     <> [("rule", FactText (x4Rule p)) | not (T.null (x4Rule p))]
     <> [("verification", FactText (if x4Unchecked p then "unchecked" else "violation")) | not (T.null (x4Rule p))]
     <> [("ledger-rule", FactText (x4Ledger p)) | not (T.null (x4Ledger p))]
-    <> [("unchecked-reason", FactText (reasonText r)) | Just r <- [x4Reason p], x4Unchecked p]
+    <> [("unchecked-reason", FactText (reasonText r)) | x4Unchecked p, Just r <- [x4Reason p]]
     <> [("pdf-object", FactInt (toInteger n)) | Just n <- [x4Object p]]
     <> [pagesFact [n] | Just n <- [x4Page p]]
 

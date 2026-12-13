@@ -200,7 +200,7 @@ parseLedger files = do
   unless (limits == checkerLimits) (Left "台帳の上限が検査器の上限と違います")
   registryNames <- table registryTable >>= fmap (map head') . rows 2
   unless (sort registryNames == sort checkerRegistryNames) (Left "台帳の ICC の登録簿の参照名が検査器の一覧と違います")
-  patterns <- table "spot-name-patterns.tsv" >>= fmap (map pattern) . rows 4
+  patterns <- table "spot-name-patterns.tsv" >>= fmap (map parseSpotPattern) . rows 4
   words' <- table "process-color-words.tsv" >>= fmap (map head') . rows 3
   pure
     Ledger
@@ -214,7 +214,7 @@ parseLedger files = do
     head' = \case
       (w : _) -> w
       [] -> ""
-    pattern = \case
+    parseSpotPattern = \case
       [i, prefix, suffixes, _] -> SpotPattern i prefix [if s == "-" then "" else s | s <- T.splitOn "," suffixes]
       _ -> SpotPattern "" "" []
     hex = T.pack . concatMap (printf "%02x") . BS.unpack

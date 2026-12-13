@@ -32,6 +32,7 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isDigit, isSpace)
+import Data.Either (fromRight)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
@@ -376,7 +377,7 @@ inventory objects trailer =
       _ -> []
     notSpots = ["All", "None", "Cyan", "Magenta", "Yellow", "Black"]
     -- the name as UTF-8 after #xx; a name that is not UTF-8 stays as written (PDF16-NAME-01 reports it)
-    spotText n = either (const n) id (TE.decodeUtf8' (rawName n))
+    spotText n = fromRight n (TE.decodeUtf8' (rawName n))
 
 judgeAdvice :: Inventory -> Callers -> Ledger -> LedgerRule -> AdviceResult
 judgeAdvice inv callers ledger r = AdviceResult (ruleId r) (ruleImplementations r) outcome (sort offending)

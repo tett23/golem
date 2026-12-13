@@ -9,7 +9,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (mapMaybe)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -148,7 +148,7 @@ x4ValidateTests =
           let v = check full (pageWith "/PresSteps << >>" "" minimalPdf)
           validationConclusion v @?= Nonconforming
           length (validationRules v) @?= length [r | r <- ledgerRules full, ruleKind r == FileRule, isJudged (ruleState r)]
-          assertBool "undecided rules remain" (any (\r -> reasonOf (resultOutcome r) /= Nothing) (validationRules v)),
+          assertBool "undecided rules remain" (any (\r -> isJust (reasonOf (resultOutcome r))) (validationRules v)),
       testCase "golem-pdf ADR 0017 I4: a colour space direct or indirect, a content stream compressed or not, give the same states of the rules that are not lexical" $
         withLedger $ \full -> do
           let fn = length (pdfBodies minimalPdf) + 1
@@ -245,7 +245,7 @@ x4ValidateTests =
             forM_ (Map.toList (Map.fromListWith (<>) [(x4Ledger f, [f]) | f <- findings])) $ \(row, fs) ->
               outcomeOf row v
                 @?= Just
-                  ( if any (not . x4Unchecked) fs
+                  ( if not (all x4Unchecked fs)
                       then Violates
                       else Undetermined (minimum (mapMaybe x4Reason fs))
                   ),
@@ -423,7 +423,7 @@ evidenceTests =
           validationConclusion v @?= Nonconforming
           outcomeOf rule v @?= Just (Undetermined PendingEvidence)
           [(x4Unchecked p, x4Reason p) | p <- fs, x4Ledger p == rule] @?= [(True, Just PendingEvidence)]
-          assertBool "retains an independent violation" (any (not . x4Unchecked) fs),
+          assertBool "retains an independent violation" (not (all x4Unchecked fs)),
       testCase "golem-pdf ADR 0024 I4: 固定した台帳で結果を再現する" $ do
         names <- filter (T.isSuffixOf ".tsv" . T.pack) <$> listDirectory ledgerDir
         files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) names

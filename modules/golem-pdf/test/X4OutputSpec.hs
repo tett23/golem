@@ -7,6 +7,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -45,7 +46,7 @@ x4OutputTests =
           length intents @?= maybe 1 (const 2) pdfA
           forM_ intents $ \intent -> do
             lookup "RegistryName" intent @?= Nothing
-            assertBool (show intent) (lookup "Info" intent /= Nothing),
+            assertBool (show intent) (isJust (lookup "Info" intent)),
       testCase "golem-pdf ADR 0018 I4: the identifier, OutputCondition and Info are the text strings of the table" $
         forM_ [(c, pdfA) | c <- registered : unregistered, pdfA <- pdfAs] $ \(condition, pdfA) -> do
           let intents = intentsOf (fontDoc [] (Just (condition, cmyk)) pdfA)
@@ -160,7 +161,7 @@ intentsOf d =
         _ -> []
 
 pdfX :: Text -> ByteString -> Maybe PdfALevel -> PdfX
-pdfX condition profile pdfA = PdfX profile condition [] [] pdfA
+pdfX condition profile = PdfX profile condition [] []
 
 trueType :: Text -> ByteString -> Bool -> Font
 trueType name program vertical =
