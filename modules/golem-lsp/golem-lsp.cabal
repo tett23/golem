@@ -22,6 +22,7 @@ library
                     Golem.Lsp.FileMove.Chapters
                     Golem.Lsp.Server
                     Golem.Lsp.Toml
+  other-modules:    Golem.Lsp.MarkdownMove
   build-depends:
     , aeson         >=2.0  && <2.3
     , base          >=4.20 && <4.21
@@ -34,6 +35,7 @@ library
     , golem-eval
     , golem-fmt
     , golem-lint
+    , golem-markdown
     , golem-parser
     , golem-preflight
     , golem-project

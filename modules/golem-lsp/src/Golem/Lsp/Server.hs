@@ -90,7 +90,8 @@ runGolemLspWithHandles readMetadata hin hout = do
   encVar <- newTVarIO F.Utf16
   initIdVar <- newTVarIO Nothing
   rewritten <- newTVarIO False
-  def <- serverDefinition readMetadata encVar initIdVar
+  moveWorkspace <- newTVarIO Nothing
+  def <- serverDefinition readMetadata encVar initIdVar moveWorkspace
   let rewrite out = do
         done <- readTVarIO rewritten
         if done
@@ -98,7 +99,12 @@ runGolemLspWithHandles readMetadata hin hout = do
           else do
             mid <- readTVarIO initIdVar
             enc <- readTVarIO encVar
-            case mid >>= \i -> rewriteInitializeResponse i enc out of
+            registration <- readTVarIO moveWorkspace
+            let version = maybe Move.MoveV1 fst registration
+            let rewriteResponse = case version of
+                  Move.MoveV1 -> rewriteInitializeResponse
+                  Move.MoveV2 -> rewriteInitializeResponseForMove Move.MoveV2
+            case mid >>= \i -> rewriteResponse i enc out of
               Just out' -> atomically (writeTVar rewritten True) >> pure out'
               Nothing -> pure out
   runServerWithConfig
@@ -123,26 +129,28 @@ runGolemLspWithHandles readMetadata hin hout = do
 the given id to the negotiated encoding. Anything else is 'Nothing'.
 -}
 rewriteInitializeResponse :: LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
-rewriteInitializeResponse lid enc bytes = do
+rewriteInitializeResponse = rewriteInitializeResponseForMove Move.MoveV1
+
+rewriteInitializeResponseForMove :: Move.MoveVersion -> LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
+rewriteInitializeResponseForMove version lid enc bytes = do
   J.Object msg <- J.decode bytes
   i <- KM.lookup "id" msg
   guard (i == J.toJSON lid)
   J.Object result <- KM.lookup "result" msg
   J.Object caps <- KM.lookup "capabilities" result
   let caps' =
-        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= (1 :: Int), "planMovedReferences" J..= (1 :: Int)]]) $
+        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= Move.moveVersionNumber version, "planMovedReferences" J..= (1 :: Int)]]) $
           KM.insert "positionEncoding" (J.toJSON (F.encodingKind enc)) caps
       result' = KM.insert "capabilities" (J.Object caps') result
   pure (J.encode (J.Object (KM.insert "result" (J.Object result') msg)))
 
-serverDefinition :: F.FontMetadataReader -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> IO (ServerDefinition ())
-serverDefinition readMetadata encVar initIdVar = do
+serverDefinition :: F.FontMetadataReader -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
+serverDefinition readMetadata encVar initIdVar moveWorkspace = do
   wsVar <- newTVarIO Nothing
   gen <- newTVarIO 0
   rootVar <- newTVarIO "."
   plotVar <- newTVarIO Nothing
   wikiVar <- newTVarIO Nothing
-  moveWorkspace <- newTVarIO Nothing
   watchVar <- newTVarIO Nothing
   lock <- newMVar ()
   dirtyVar <- newTVarIO Set.empty
@@ -252,7 +260,7 @@ supportsPrepareRename _ = False
 -- | The registration of the watched table files (golem-eval ADR 0004).
 type WatchToken = RegistrationToken Method_WorkspaceDidChangeWatchedFiles
 
-handlers :: F.FontMetadataReader -> Bool -> TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe FilePath) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
+handlers :: F.FontMetadataReader -> Bool -> TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
 handlers readMetadata prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
@@ -306,12 +314,17 @@ handlers readMetadata prepareSupported encVar rootVar plotVar wikiVar moveWorksp
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planFileMove")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding
         registration <- liftIO (readTVarIO moveWorkspace)
-        result <- liftIO (Move.planFileMove enc registration params)
+        result <- liftIO $ case registration of
+          Just (Move.MoveV2, root) -> Move.planFileMoveVersion Move.MoveV2 enc (Just root) params
+          _ -> Move.planFileMove enc (snd <$> registration) params
         respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan file move" . Just) Right result),
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planMovedReferences")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding
         registration <- liftIO (readTVarIO moveWorkspace)
-        result <- liftIO (Move.planMovedReferences enc registration params)
+        let legacy = do
+              (Move.MoveV1, root) <- registration
+              pure root
+        result <- liftIO (Move.planMovedReferences enc legacy params)
         respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan moved references" . Just) Right result),
       requestHandler SMethod_WorkspaceWillRenameFiles $ \(TRequestMessage _ _ _ (RenameFilesParams renames)) respond -> do
         st <- state

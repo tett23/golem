@@ -52,7 +52,56 @@ fileMoveTests :: TestTree
 fileMoveTests =
   testGroup
     "root ADR 0399"
-    [ testCase "root ADR 0399 A1: a single request plans both manifests and returns the open Wiki snapshot" $
+    [ testCase "root ADR 0687 I1, I3, A1: version two changes Markdown destinations across projects" $
+        fixture $ \root -> do
+          let notes = "😀 [章](<../元 作品/章/a.gm#top> \"見出し\")\n![画像](<../元 作品/章/figure.png?rev=1#thumb>)\n[章参照][key]\n\n[key]: <../元 作品/章/a.gm#ref>\n"
+              path = root </> "別 作品" </> "notes.md"
+          createDirectoryIfMissing True (root </> "別 作品" </> "build")
+          TIO.writeFile (root </> "元 作品" </> "章" </> "figure.png") "fixture"
+          TIO.writeFile path notes
+          BS.writeFile (root </> "別 作品" </> "build" </> "ignored.md") (BS.pack [0xff])
+          createFileLink (root </> "notes.md") (root </> "別 作品" </> "alias.md")
+          (caps, result) <- sessionVersion 2 root (request root True)
+          look ["capabilities", "experimental", "golem", "planFileMove"] caps @?= Number 2
+          case result of
+            Left err -> assertFailure (show err)
+            Right plan -> do
+              look ["version"] plan @?= Number 2
+              let edits = concatMap (values . look ["edits"]) (values (look ["groups"] plan))
+                  changed = [values (look ["edits"] t) | t <- edits, look ["textDocument", "uri"] t == uri root "別 作品/notes.md"]
+              case changed of
+                [changes] -> do
+                  map (look ["newText"]) changes @?= map String ["新章/a.gm", "新章/figure.png", "新章/a.gm"]
+                  map (look ["range", "start", "line"]) changes @?= map Number [0, 1, 4]
+                _ -> assertFailure (show changed)
+              let docs = values (look ["snapshot", "documents"] plan)
+              assertBool "Markdown document was snapshotted" (uri root "別 作品/notes.md" `elem` map (look ["uri"]) docs)
+              assertBool "generated and symlink entries are excluded as sources" $
+                all (\d -> look ["uri"] d `notElem` [uri root "別 作品/build/ignored.md", uri root "別 作品/alias.md"]) docs
+          TIO.readFile path >>= (@?= notes)
+          doesPathExist (root </> "元 作品" </> "章" </> "figure.png") >>= (@?= True)
+          (_, legacy) <- session root (request root True)
+          case legacy of
+            Right p -> do
+              look ["version"] p @?= Null
+              let edits = concatMap (values . look ["edits"]) (values (look ["groups"] p))
+              assertBool "v1 does not claim to edit ordinary Markdown" (uri root "別 作品/notes.md" `notElem` map (look ["textDocument", "uri"]) edits)
+            Left e -> assertFailure (show e),
+      testCase "root ADR 0687 I2: an invalid Markdown input or a missing moved target fails" $
+        fixture $ \root -> do
+          let path = root </> "元 作品" </> "章" </> "notes.md"
+              rejected = do
+                (_, result) <- sessionVersion 2 root (request root True)
+                case result of
+                  Left (M.TResponseError _ _ (Just payload)) ->
+                    map (look ["uri"]) (values (look ["issues"] payload)) @?= [uri root "元 作品/章/notes.md"]
+                  other -> assertFailure (show other)
+          BS.writeFile path (BS.pack [0xff])
+          rejected
+          TIO.writeFile path "[missing](missing.png?rev=1#top)\n"
+          rejected
+          TIO.readFile path >>= (@?= "[missing](missing.png?rev=1#top)\n"),
+      testCase "root ADR 0399 A1: a single request plans both manifests and returns the open Wiki snapshot" $
         fixture $ \root -> do
           (caps, result) <- session root (request root True)
           look ["capabilities", "experimental", "golem", "planFileMove"] caps @?= Number 1
@@ -269,11 +318,14 @@ request root complete =
     ]
 
 session :: FilePath -> Value -> IO (Value, Either (M.TResponseError (M.Method_CustomMethod "golem/planFileMove" :: M.Method M.ClientToServer M.Request)) Value)
-session root params = do
+session = sessionVersion 1
+
+sessionVersion :: Int -> FilePath -> Value -> IO (Value, Either (M.TResponseError (M.Method_CustomMethod "golem/planFileMove" :: M.Method M.ClientToServer M.Request)) Value)
+sessionVersion version root params = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
   void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
-  let config = LT.defaultConfig {LT.messageTimeout = 10, LT.lspConfig = KM.singleton "golem" (object ["fileMove" .= object ["version" .= Number 1, "workspaceUri" .= uri root ""]])}
+  let config = LT.defaultConfig {LT.messageTimeout = 10, LT.lspConfig = KM.singleton "golem" (object ["fileMove" .= object ["version" .= version, "workspaceUri" .= uri root ""]])}
   flip finally (hClose clientOut >> hClose clientIn) $
     LT.runSessionWithHandles clientOut clientIn config LT.fullLatestClientCaps root $ do
       M.TResponseMessage _ _ initResult <- LT.initializeResponse
