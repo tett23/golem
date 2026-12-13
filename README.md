@@ -563,8 +563,8 @@ git config core.hooksPath .githooks
 ```
 
 `core.hooksPath` はクローンごとのローカル設定であり、リポジトリには保存されないため、クローンのたびに実行が必要になる。
-フックは [adr-guard](https://github.com/tett23/adr-guard) の v0.13.1 以降を呼び出すので、あらかじめインストールしておく（[docs/adr/0387](./docs/adr/0387-update-adr-guard-to-v0.13.1-and-migrate-status-lines.md)）。
-ソースからは `cargo install --git https://github.com/tett23/adr-guard --tag v0.13.1` で入る。
+フックは [adr-guard](https://github.com/tett23/adr-guard) の v0.14.0 以降を呼び出すので、あらかじめインストールしておく（[ADR 0680](docs/adr/0680-update-adr-guard-to-v0.14.0.md)）。
+ソースからは `cargo install --git https://github.com/tett23/adr-guard --tag v0.14.0` で入る。
 
 ADR はコミット後に変更しない規約であり、変更が必要な場合は新しい連番の ADR を作成する（詳細は [CLAUDE.md](./CLAUDE.md)）。
 `.githooks/pre-commit` は、次のものを含むコミットを拒否する。
@@ -594,7 +594,7 @@ ADR の参照の書き方にも、決まりがある。
 マニュアルの変わらない変更では、コミットのメッセージの末尾に `Manual: unchanged` のトレーラーを書く。
 `main` への push とブランチの削除は検査しない。
 
-フックと同じ検査は、CI の `adr` ジョブでも、adr-guard の v0.13.1 の action に `allow-status: true` と `allow-links: true` を付けて行う。
+フックと同じ検査は、CI の `adr` ジョブでも、adr-guard の v0.14.0 の action に `allow-status: true` と `allow-links: true` を付けて行う。
 この action は、ADR の参照のリンクと番号の重複も検査する。
 
 `.githooks/pre-push` は、ビルドがリンクする wasmtime が固定した版と違うときも push を止める（`scripts/check-local-wasmtime.sh`、[docs/adr/0418](./docs/adr/0418-stop-a-push-when-the-local-wasmtime-is-not-the-pinned-one.md)）。
