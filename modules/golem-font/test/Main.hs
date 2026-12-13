@@ -308,6 +308,22 @@ tests race han sans serif noto =
             n <- numGlyphs sans
             map (glyphCid sans) [0, 1, 2, n + 3] @?= [0, 1, 2, n + 3]
         ],
+      testGroup
+        "explicit glyphs (root ADR 0582)"
+        [ testCase "default and alternate format 14 sequences use their mapped glyphs" $ do
+            let glyphs t = [g | (g, _, _) <- shapeUnits noto (shapeRequest t)]
+            variationGlyph noto '\x3402' '\xE0100' @?= Just (head' (glyphs "\x3402"))
+            variationGlyph noto '\x3402' '\xE0101' @?= Just (head' (glyphs "\x3402\xE0101"))
+            assertBool "the nondefault sequence selects a distinct glyph" (glyphs "\x3402" /= glyphs "\x3402\xE0101"),
+          testCase "absent format 14 sequences do not fall back to nominal mappings" $ do
+            variationGlyph noto 'A' '\xE0100' @?= Nothing
+            variationGlyph han '日' '\xE0100' @?= Nothing,
+          testCase "only mapped CIDs of a CID-keyed font resolve" $ do
+            let gid = head' [g | (g, _, _) <- shapeUnits han (shapeRequest "日")]
+            glyphForCid han (glyphCid han gid) @?= Just gid
+            glyphForCid han 65535 @?= Nothing
+            glyphForCid sans 2 @?= Nothing
+        ],
       concurrencyTests race han noto,
       cmapTests notoPath
     ]

@@ -26,6 +26,9 @@ int golem_font_embox_central(golem_font *f);
    nonempty outline flag. 0 on success. */
 int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out7);
 
+/* A glyph explicitly covered by cmap format 14. Zero on success. */
+int golem_font_variation_glyph(golem_font *f, uint32_t base, uint32_t selector, uint32_t *out);
+
 /* The vertical origin of a glyph: the point that vertical shaping subtracts from each glyph's offsets; font units. */
 void golem_font_v_origin(golem_font *f, uint32_t gid, int32_t *x, int32_t *y);
 

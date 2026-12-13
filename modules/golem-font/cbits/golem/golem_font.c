@@ -314,6 +314,11 @@ static int read_bare_cff_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   return 0;
 }
 
+int golem_font_variation_glyph(golem_font *f, uint32_t base, uint32_t selector, uint32_t *out) {
+  if (f->bare_cff) return -1;
+  return sofel_font_variation_glyph(f->font, base, selector, out);
+}
+
 static int read_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   if (f->bare_cff) return read_bare_cff_metrics(f, gid, out);
   int32_t metrics[8];
@@ -563,7 +568,7 @@ done:
 
 uint32_t golem_font_cid(golem_font *f, uint32_t gid) {
   uint32_t cid = 0;
-  return f->cid_keyed && sofel_font_cid(f->font, gid, &cid) == SOFEL_OK ? cid : gid;
+  return f->cid_keyed && sofel_font_cid(f->font, gid, &cid) == SOFEL_OK ? cid : UINT32_MAX;
 }
 
 int golem_font_is_cid_keyed(golem_font *f) { return f->cid_keyed; }

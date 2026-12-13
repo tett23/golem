@@ -10,6 +10,7 @@ module Golem.Typeset.Flow.Geometry
     columnSetRects,
     checkedGeometry,
     kentenGlyphDiagnostics,
+    layoutLines,
     kernAdvanceDiagnostics,
     dashInkNotices,
     punctuationInkNotices,

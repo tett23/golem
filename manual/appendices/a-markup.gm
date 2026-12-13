@@ -468,6 +468,19 @@
   PDF で隣り合う二文字のペアカーニングを手動の量に置き換えます。
   量は [code: -0.05zw] のように書き、0 のときだけ単位を省けます。
   置ける位置と書きかたは「[ref-title inline-kerning]」を参照してください。
+= [strong: [code: \[ivs "U+E0100": 葛\]]]
+  一文字に Unicode 異体字セレクタを付けます。
+  PDF では使う書体にその組が必要です。
+= [strong: [code: \[cid 1234 font="body" collection="Adobe-Japan1": 葛\]]]
+  PDF で指定したフォントの役割と集合から字形を選びます。
+  PDF のテキスト抽出と、HTML、EPUB、プレーンテキストでは、スロットの文字を使います。
+= [strong: [code: \[ot-features "smcp,-liga": office\]]]
+  指定した範囲の OpenType の機能を変えます。
+  指定はコンマで区切ります。
+  たとえば [code: ss03] はスタイルセット、[code: salt=2] は代替字形、[code: swsh=2] はスウォッシュを選びます。
+= [strong: [code: \[font-axes axes="wght=650": Example\]]]
+  指定した範囲の可変フォントの座標を変えます。
+  インスタンスは [code: instance="Semibold"]、軸は [code: axes="wght=650,opsz=12"] のように指定します。
 = [strong: [code: \[fill\]]]
   行の中で伸びる空きを置き、行の余りをその位置に配ります。
   [code: 本文\[fill\]署名] は署名を行末（縦組みでは地）に寄せ、[code: \[fill\]中央\[fill\]] は語句を行の中央に置きます。

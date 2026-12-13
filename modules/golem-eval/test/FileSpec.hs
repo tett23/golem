@@ -2053,6 +2053,37 @@ diagnosticTests =
         g02055 "a[aki -1zw]\n"
         g02055 "a[aki x=四分]\n"
         g02055 "a[aki [= 1]]\n",
+      testCase "root ADR 0582 A3, I5: written glyph and font options share the inline argument checks" $ do
+        let style = either (error . show) id (parseStyle (FileId 9) "[fonts.body]\nja = \"font.otf\"\n")
+            errors = snd . run (ctx {ctxStyle = style})
+        mapM_
+          (\src -> errors src @?= [])
+          [ "[ivs \"U+E0100\": 葛]\n",
+            "[cid 1234 font=\"body\" collection=\"Adobe-Japan1\": 葛]\n",
+            "[ot-features \"smcp,-liga\": office]\n",
+            "[font-axes instance=\"Semibold\" axes=\"wght=650,opsz=12\": Example]\n"
+          ]
+        mapM_
+          (\src -> errs src @?= ["G02342"])
+          [ "[ivs \"U+E01F0\": 葛]\n",
+            "[cid 0 font=\"body\" collection=\"Adobe-Japan1\": 葛]\n",
+            "[ot-features \"smcp,\": office]\n",
+            "[font-axes axes=\"wght=650,wght=700\": Example]\n"
+          ],
+      testCase "root ADR 0582 A3, I5: scopes reject split graphemes and stay literal in code" $ do
+        errs "e[ot-features \"smcp\": \x0301]\n" @?= ["G02343"]
+        errs "[font-axes axes=\"wght=600\": e]\x0301\n" @?= ["G02343"]
+        let unknownKey = "[ot-features \"smcp\" wrong=1: text]\n"
+        errs unknownKey @?= ["G02339"]
+        [() | Paragraph _ xs <- body unknownKey, OpenTypeFeatures {} <- xs] @?= []
+        let invalidTag = "[ot-features \"smcp, liga=not-a-number\": text]\n"
+            (ast, _, _) = parseAst (FileId 1) invalidTag
+            featureAt ds = [(start, end) | ("G02342", _, start, end) <- ds]
+        featureAt (map diagSite (staticCommandDiagnostics ctx ast)) @?= [spanOf invalidTag "liga=not-a-number"]
+        featureAt (diags invalidTag) @?= [spanOf invalidTag "liga=not-a-number"]
+        let src = "[code: [ivs \"U+E0100\": 葛]]\n"
+        errs src @?= []
+        [t | Paragraph _ [CharStyle _ "code" [Text _ t]] <- body src] @?= ["[ivs \"U+E0100\": 葛]"],
       testCase "root ADR 0551 I5, A2: invalid amounts, keywords and slots report at their source" $ do
         let sites src = [(code, start, end) | (code, _, start, end) <- diags src]
         forM_ ["[kern]", "[kern 1]", "[kern -1mm]", "[kern 1e-1zw]", "[kern 0 0]", "[kern 0: V]"] $ \command ->

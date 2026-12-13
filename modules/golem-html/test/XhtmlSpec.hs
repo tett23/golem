@@ -20,6 +20,7 @@ import Golem.Html
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Notation (arabic, kanjiNotation)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
+import Golem.Syntax.Diagnostic (Severity (Error), diagnostic)
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
 import Hedgehog (forAll, property, (===))
@@ -87,6 +88,8 @@ cfg0 =
       hcHeadingRules = Map.empty,
       hcHeadingStyles = Map.empty,
       hcLocalHeadingStyles = Map.empty,
+      hcFontRoleFeatures = Map.empty,
+      hcInlineFontAxes = Nothing,
       hcNoteNotation = arabic,
       hcEndnoteNotation = arabic,
       hcEmbedFonts = True,
@@ -1295,7 +1298,7 @@ langTests =
     ]
 
 xhtmlTests :: TestTree
-xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests])
+xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests])
 
 -- | A book of the paragraph styles caption and sidenote, and body of the defaults.
 captionCfg :: HtmlParaStyle -> HtmlParaStyle -> HtmlConfig
@@ -1606,3 +1609,33 @@ dropCapsTests =
     dropped = plainPara {hpsDropCap = Just (3, "2pt")}
     cfg = cfg0 {hcParaStyles = Map.singleton "lead" dropped}
     paragraph xs = Block (at 0) Nothing Nothing (Paragraph (Just (styleNamed "lead")) xs)
+
+inlineFontTests :: TestTree
+inlineFontTests =
+  testGroup
+    "inline font controls"
+    [ testCase "root ADR 0582 I1, I2: both web syntaxes keep variation sequences and CID slot text" $
+        checkBoth cfg0 [VariationGlyph (at 1) '葛' '\xE0100', DirectCid (at 2) (at 2, 83) (at 2, "body") (at 2, "Adobe-Japan1") "永"] "<p>葛\xE0100\&永</p>\n",
+      testCase "root ADR 0582 I3: inline features keep role, paragraph and character features in both syntaxes" $
+        let role = Map.singleton "body" [("liga", 1), ("onum", 1)]
+            ps = plainPara {hpsFeatures = noFeatures {hfOpenType = [("kern", 0)]}}
+            cs = HtmlCharStyle Nothing False False Nothing noFeatures {hfOpenType = [("ss07", 1)]} False Nothing Nothing Nothing [] False Nothing
+            cfg = cfg0 {hcFontRoleFeatures = role, hcParaStyles = Map.singleton "body" ps, hcCharStyles = Map.singleton "custom" cs}
+            phrase = OpenTypeFeatures (at 1) [(at 1, "smcp"), (at 1, "-liga")] [CharStyle (at 2) "custom" [OpenTypeFeatures (at 3) [(at 3, "salt=2")] [txt "abc"]]]
+         in checkBoth cfg [txt "before", phrase, txt "after"] "<p>before<span class=\"cs-custom\"><span style=\"font-feature-settings: &quot;kern&quot; 0, &quot;liga&quot; 0, &quot;onum&quot; 1, &quot;salt&quot; 2, &quot;smcp&quot; 1, &quot;ss07&quot; 1\">abc</span></span>after</p>\n",
+      testCase "root ADR 0582 I3, A2: variation CSS splits Japanese and Latin runs and keeps graphemes together" $
+        let resolve _ isLatin _ = Just (if isLatin then "latin" else "ja", Right [("wght", if isLatin then 700 else 500)])
+            cfg = cfg0 {hcEmbedFonts = False, hcInlineFontAxes = Just resolve}
+            phrase = FontAxes (at 1) Nothing [(at 2, "wght", 650)] [txt "A\x0301\&B葛"]
+         in checkBoth cfg [txt "(", phrase, txt ")"] "<p>(<span style=\"font-variation-settings: &quot;wght&quot; 700\">A\x0301\&B</span><span style=\"font-variation-settings: &quot;wght&quot; 500\">葛</span>)</p>\n",
+      testCase "root ADR 0582 I5: web diagnostics keep the axis argument's source span" $ do
+        let finding = diagnostic "G08111" Error (at 2) "bad axis"
+            cfg = cfg0 {hcInlineFontAxes = Just (\_ _ _ -> Just ("body", Left [finding]))}
+            book = bookOf [para 0 [FontAxes (at 1) Nothing [(at 2, "wght", 650)] [txt "aa"]]]
+        forM_ [renderHtml, renderXhtml] $ \render ->
+          siteDiagnostics (render cfg ft book) @?= [finding]
+    ]
+  where
+    checkBoth cfg xs expected =
+      forM_ [renderHtml, renderXhtml] $ \render ->
+        map (bodyOf . snd) (sitePages (render cfg ft (bookOf [para 0 xs]))) @?= [expected]

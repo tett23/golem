@@ -258,7 +258,10 @@ inline inCode = \case
   PN NBlankLines _ _ -> []
   PN NExpr sp cs -> [Located sp (Expr (exprOf sp (filter isExprNode cs)))]
   p@(PN NInlineCommand sp cs)
-    | inCode, "kern" : _ <- [t | PT KIdent _ t <- cs] -> [Located sp (Text (written p))]
+    | inCode,
+      name : _ <- [t | PT KIdent _ t <- cs],
+      name `elem` ["kern", "ivs", "cid", "ot-features", "font-axes"] ->
+        [Located sp (Text (written p))]
     | otherwise -> [commandWithin inCode p]
   -- from the backslash to the end of the newline; the newline is no SoftBreak
   PN NHardBreak sp cs ->

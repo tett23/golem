@@ -5,6 +5,7 @@ module Golem.Typeset.Draw
     headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
+    inlineFontDiagnostics,
     orphanErrors,
     linkDestinationErrors,
     folioText,
@@ -65,7 +66,7 @@ import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
-import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, pageColumnSet, punctuationInkNotices)
+import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
@@ -111,16 +112,64 @@ the fonts stop the PDF, which the PDF reports itself.
 fitCharacterDiagnostics :: FontProvider -> PdfInput -> IO [Diagnostic]
 fitCharacterDiagnostics provider input = case checkedGeometry inp of
   Left _ -> pure []
-  Right geom -> either (const []) (fitCharacterWarnings inp geom) <$> loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
+  Right geom -> either (const []) (fitCharacterWarnings inp geom) <$> loadPdfFonts provider inp
   where
     inp = codeInput input
+
+{- | Check the font which composition selects, including Unicode font rules
+and local styles. Books without font requests need no extra layout.
+-}
+inlineFontDiagnostics :: FontProvider -> PdfInput -> IO [Diagnostic]
+inlineFontDiagnostics provider input
+  | ([], _, False) <- bookFontControls (piBook inp) = pure []
+  | otherwise = case checkedGeometry inp of
+      Left _ -> pure []
+      Right geom -> do
+        loaded <- loadPdfFontsWithChecks provider inp
+        case loaded of
+          Left ds -> pure ds
+          Right (_, Nothing) -> pure []
+          Right (fonts, Just validate) -> do
+            laid <- layoutPdf inp geom fonts
+            pure (either (const []) (inlineErrors (pgVertical geom) fonts validate) laid)
+  where
+    inp = codeInput input
+
+inlineErrors :: Bool -> LoadedFonts -> InlineFontCheck -> PdfLayout -> [Diagnostic]
+inlineErrors vertical fonts validate layout =
+  nubOrd (concatMap (inLine vertical) body <> frames)
+  where
+    body =
+      layoutLines layout
+        <> [ptLine l | caption <- Map.elems (plTableCaptions layout), l <- ccLines caption]
+        <> [ptLine l | code <- Map.elems (plCodes layout), l <- ciCaption code]
+    frames = concat [inLine (pfrVertical frame) (slLine line) | fs <- Map.elems (plFrames layout), frame <- fs, (_, line) <- pfrLines frame]
+    inLine v line =
+      concat
+        [ if boxKind c `elem` [KindRuby, KindGroupRuby]
+            then concat [at v look t | (t, look) <- rubyBaseUnits (bcLook c) (bcBaseLooks c) (T.takeWhile (/= '|') (bcText c))]
+            else at (v && boxKind c /= KindRotated) (bcLook c) (bcText c)
+        | Box _ c <- lineItems (flattenLine line)
+        ]
+    at v look t
+      | null (lkAxisSettings look), Nothing <- lkInlineGlyph look = []
+      | otherwise =
+          concat
+            [ validate (chosen {shVertical = v}) text
+            | (role, text, _) <- runsOf fonts look t,
+              Just (c, _) <- [T.uncons text],
+              let shaped = shapingForFonts fonts v look c
+                  chosen = case lkInlineGlyph look of
+                    Just CidRequest {} -> shaped
+                    _ -> shaped {shRole = role}
+            ]
 
 -- | The logical lines before wrapping and the line boxes composed in the master flow.
 masterFlowText :: FontProvider -> PdfInput -> IO (Either [Diagnostic] ([Text], Integer))
 masterFlowText provider input = case checkedGeometry inp of
   Left ds -> pure (Left ds)
   Right geom -> do
-    loaded <- loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
+    loaded <- loadPdfFonts provider inp
     case loaded of
       Left ds -> pure (Left ds)
       Right fonts -> fmap counts <$> layoutPdf inp geom fonts
@@ -164,10 +213,10 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
-    lf <- loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
+    lf <- loadPdfFontsWithChecks provider inp
     case lf of
       Left ds -> pure (Left ds)
-      Right fonts -> do
+      Right (fonts, validate) -> do
         -- a missing profile is reported before any time is spent on the layout (golem-project ADR 0004);
         -- the PDF for the screen alone has no output intent (root ADR 0431)
         li <- if printed then loadIntent inp else pure (Right Nothing)
@@ -181,6 +230,7 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
               -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
               -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
               Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
+              Right layout | Just checkFonts <- validate, ds@(_ : _) <- inlineErrors (pgVertical geom) fonts checkFonts layout -> pure (Left ds)
               Right layout | ds@(_ : _) <- kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout -> pure (Left ds)
               Right layout -> do
                 screened <- if printed then halftonePlacements geom (piStyle inp) intent layout else pure (Right (Map.empty, []))
@@ -810,18 +860,18 @@ makes them errors in prod.
 -}
 featureWarnings :: PdfInput -> LoadedFonts -> [(Int, [GlyphUse])] -> [Diagnostic]
 featureWarnings inp fonts pages =
-  [ (diagnostic "G08103" Warning (siteOf tag) ("フォント " <> T.pack path <> " に OpenType の機能 " <> tag <> " がありません"))
+  [ (diagnostic "G08103" Warning (fromMaybe (siteOf tag) source) ("フォント " <> T.pack path <> " に OpenType の機能 " <> tag <> " がありません"))
       { diagFacts = [("font", FactText (T.pack path)), ("feature", FactText tag), ("pdf-pages", FactInts (map toInteger (Set.toAscList ps)))]
       }
-  | ((path, tag), ps) <- Map.toAscList missing
+  | ((path, tag, source), ps) <- Map.toAscList missing
   ]
   where
     missing =
       Map.fromListWith
         Set.union
-        [ ((fst (lfFaceFile fonts face), tag), Set.singleton i)
+        [ ((fst (lfFaceFile fonts face), tag, inlineSource look tag), Set.singleton i)
         | (i, us) <- pages,
-          run@(u0 : _) <- groupBy (\a b -> guLook a == guLook b) [u | u <- us, guGlyphPart u /= V.PartKenten],
+          run@(u0 : _) <- groupBy (\a b -> guLook a == guLook b) [u | u <- us, guGlyphPart u /= V.PartKenten, not (direct (guLook u))],
           let look = guLook u0
               ja = enabled look False
               la = enabled look True,
@@ -832,10 +882,15 @@ featureWarnings inp fonts pages =
           not (any (\face -> lfHasFeature fonts face tag) faces),
           face <- faces
         ]
+    direct look = case lkInlineGlyph look of
+      Just CidRequest {} -> True
+      _ -> False
+    inlineSource look tag =
+      listToMaybe [sp | (sp, feature) <- reverse (lkInlineFeatures look), Just (provided, _) <- [parseFeature feature], provided == tag]
     -- the tags turned on in the role of a side and the look
     enabled look latin =
       let role = if latin then lkLatinFace look else lkFace look
-       in [t | (t, v) <- normalFeatures (mapMaybe parseFeature (lfRoleFeatures fonts role <> lkFeatures look)), v /= 0]
+       in [t | (t, v) <- normalFeatures (mapMaybe parseFeature (lfRoleFeatures fonts role <> lookFeatures look)), v /= 0]
     style = piStyle inp
     written = concat (Map.elems (Map.map frFeatures (stFonts style))) <> concatMap csFeatures (Map.elems (stCharStyles style)) <> concatMap psFeatures (Map.elems (stParaStyles style))
     locals = concat [concatMap csFeatures (Map.elems (lsCharStyles ls)) <> concatMap psFeatures (Map.elems (lsParaStyles ls)) | ls <- Map.elems (piLocalStyles inp)]
@@ -893,7 +948,11 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       (x0, y0) = if v then (bx + shift, by) else (bx, by + shift)
       -- shaped with the features of the look; rotated Latin is shaped horizontally
       vv = v && not rotated
-      shapingFor role r = (shapingForFonts fonts vv look (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = vv}
+      shapingFor role r =
+        let shaped = shapingForFonts fonts vv look (maybe ' ' fst (T.uncons r))
+         in case lkInlineGlyph look of
+              Just CidRequest {} -> shaped
+              _ -> shaped {shRole = role, shVertical = vv}
       -- the gap after the last glyph of each cluster (docs/adr/0020)
       trackingAfter r shaped =
         let starts = map shCluster shaped

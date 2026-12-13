@@ -39,6 +39,8 @@ numberVerseDocument style doc = doc {docBlocks = map block (docBlocks doc)}
       Sidenote sp n lbl bs -> Sidenote sp n lbl (map block bs)
       Endnote sp n lbl bs -> Endnote sp n lbl (map block bs)
       CharStyle sp n xs -> CharStyle sp n (map inline xs)
+      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features (map inline xs)
+      FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map inline xs)
       Color sp n xs -> Color sp n (map inline xs)
       Kenten sp n xs -> Kenten sp n (map inline xs)
       Link sp n xs -> Link sp n (map inline xs)
@@ -75,6 +77,8 @@ hasContent = \case
   Sidenote {} -> True
   Endnote {} -> True
   CharStyle _ _ xs -> any hasContent xs
+  OpenTypeFeatures _ _ xs -> any hasContent xs
+  FontAxes _ _ _ xs -> any hasContent xs
   Color _ _ xs -> any hasContent xs
   Kenten _ _ xs -> any hasContent xs
   Link _ _ xs -> any hasContent xs

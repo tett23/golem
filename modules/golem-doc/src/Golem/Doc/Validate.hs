@@ -15,7 +15,7 @@ module Golem.Doc.Validate
   )
 where
 
-import Data.Char (isAsciiLower, isDigit)
+import Data.Char (isAsciiLower, isDigit, isSpace)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
@@ -26,7 +26,9 @@ import Golem.Doc.IR
 import Golem.Doc.Url
 import Golem.Length (Sp (..))
 import Golem.Syntax.LanguageTag (isLanguageTag)
+import Golem.Syntax.OpenType (isFeatureTag, parseFeature)
 import Golem.Syntax.Span
+import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | @fileSize@ gives the byte length of each known file. @allowed@ are the
 deferred expressions present in the request; output may only repeat them.
@@ -199,6 +201,8 @@ breakErrors top is =
       Kenten _ _ xs -> deep xs
       Color _ _ xs -> deep xs
       CharStyle _ _ xs -> deep xs
+      OpenTypeFeatures _ _ xs -> deep xs
+      FontAxes _ _ _ xs -> deep xs
       Note _ _ _ bs -> deep (concat (noteParagraphs bs))
       Sidenote _ _ _ bs -> deep (concat (noteParagraphs bs))
       Endnote _ _ _ bs -> deep (concat (noteParagraphs bs))
@@ -239,6 +243,24 @@ inlineErrors fileSize allowed i =
     Kenten _ _ xs -> sub xs
     Color _ _ xs -> sub xs
     CharStyle _ _ xs -> sub xs
+    VariationGlyph _ base selector ->
+      ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
+    DirectCid _ (numberSpan, number) (roleSpan, role) (collectionSpan, collection) fallback ->
+      concatMap (spanErrors fileSize) [numberSpan, roleSpan, collectionSpan]
+        <> ["CID は 1 から 65535 の範囲です" | number < 1 || number > 65535]
+        <> ["CID のフォントの役割名が空です" | T.null (T.strip role)]
+        <> ["CID の文字集合が不正です" | not (validCollection collection)]
+        <> ["CID の本文は書記素クラスタ一つです" | length (graphemeClusters fallback) /= 1 || T.all isSpace fallback]
+    OpenTypeFeatures _ features xs ->
+      sub xs
+        <> concat [spanErrors fileSize at <> ["OpenType の機能が不正です" | isNothing (parseFeature feature)] | (at, feature) <- features]
+        <> ["OpenType の機能と本文が必要です" | null features || null xs]
+    FontAxes _ instanceName axes xs ->
+      sub xs
+        <> concat [spanErrors fileSize at <> ["インスタンス名が空です" | T.null (T.strip name)] | (at, name) <- maybe [] pure instanceName]
+        <> concat [spanErrors fileSize at <> rationalErrors val <> ["軸のタグが不正です" | not (isFeatureTag tag)] | (at, tag, val) <- axes]
+        <> ["インスタンス名または軸の指定と本文が必要です" | null xs || isNothing instanceName && null axes]
+        <> ["軸のタグが重複しています" | let tags = [t | (_, t, _) <- axes], length tags /= length (nub tags)]
     Deferred _ e -> ["プラグインが新しい遅延式を作っています" | e `notElem` allowed]
     Note _ _ _ bs -> noteErrors ["脚注の本文は一つ以上の段落です" | null bs] bs
     Sidenote _ _ _ bs -> noteErrors ["傍注の本文は段落をちょうど一つ持ちます" | length bs /= 1] bs
@@ -270,6 +292,10 @@ inlineErrors fileSize allowed i =
     _ -> []
   where
     rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]
+    isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
+    validCollection collection = case T.splitOn "-" collection of
+      [registry, ordering] -> not (T.null registry || T.null ordering || T.any isSpace collection)
+      _ -> False
     sub :: [InlineF q] -> [Text]
     sub = concatMap (inlineErrors fileSize allowed)
     {- the body of a footnote: one paragraph or more, of a sidenote: one
@@ -310,6 +336,8 @@ inlineErrors fileSize allowed i =
       Kenten _ _ xs -> any sends xs
       Color _ _ xs -> any sends xs
       CharStyle _ _ xs -> any sends xs
+      OpenTypeFeatures _ _ xs -> any sends xs
+      FontAxes _ _ _ xs -> any sends xs
       Link _ _ xs -> any sends xs
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
@@ -338,6 +366,8 @@ linkErrors = concatMap $ \case
   Kenten _ _ xs -> linkErrors xs
   Color _ _ xs -> linkErrors xs
   CharStyle _ _ xs -> linkErrors xs
+  OpenTypeFeatures _ _ xs -> linkErrors xs
+  FontAxes _ _ _ xs -> linkErrors xs
   Note _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
@@ -369,6 +399,8 @@ langErrors = concatMap $ \case
   Kenten _ _ xs -> langErrors xs
   Color _ _ xs -> langErrors xs
   CharStyle _ _ xs -> langErrors xs
+  OpenTypeFeatures _ _ xs -> langErrors xs
+  FontAxes _ _ _ xs -> langErrors xs
   Note _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
@@ -385,6 +417,10 @@ inlineSpan = \case
   Kenten s _ _ -> s
   Color s _ _ -> s
   CharStyle s _ _ -> s
+  OpenTypeFeatures s _ _ -> s
+  FontAxes s _ _ _ -> s
+  VariationGlyph s _ _ -> s
+  DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
   Warichu s _ -> s
   Upright s _ -> s

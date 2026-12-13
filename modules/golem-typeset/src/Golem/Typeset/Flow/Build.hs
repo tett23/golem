@@ -2125,6 +2125,8 @@ inlinesReferToPage = any $ \case
   Kenten _ _ is -> inlinesReferToPage is
   Color _ _ is -> inlinesReferToPage is
   CharStyle _ _ is -> inlinesReferToPage is
+  OpenTypeFeatures _ _ is -> inlinesReferToPage is
+  FontAxes _ _ _ is -> inlinesReferToPage is
   Note _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
   Sidenote _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
   Endnote _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
