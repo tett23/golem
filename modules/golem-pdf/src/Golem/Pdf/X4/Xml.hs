@@ -53,7 +53,8 @@ data Node
 
 data Document = Document
   { docRoot :: !Element,
-    docProlog :: ![Instruction]
+    docProlog :: ![Instruction],
+    docHasDoctype :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -69,7 +70,7 @@ type P a = Text -> Either Text (a, Text)
 {- | Read a Unicode XML packet with its original namespace prefixes and
 prolog instructions. XMP packets may use UTF-8, UTF-16 or UTF-32.
 -}
-parseXmlPacket :: ByteString -> Either Text Document
+parseXmlPacket :: ByteString -> Either Text (Maybe Document)
 parseXmlPacket bytes = do
   (encoding, decoded) <- decodePacket bytes
   unless (T.all xmlChar decoded) (Left "XML に使えない文字があります")
@@ -122,14 +123,55 @@ xmlChar :: Char -> Bool
 xmlChar c =
   c `elem` ['\t', '\n', '\r'] || c >= '\x20' && c <= '\xd7ff' || c >= '\xe000' && c <= '\xfffd' || c >= '\x10000'
 
-parseDocument :: [Text] -> Text -> Either Text Document
+parseDocument :: [Text] -> Text -> Either Text (Maybe Document)
 parseDocument encodings decoded = do
   start <- declaration encodings decoded
-  (before, root) <- misc [] start
-  (el, rest) <- element Map.empty root
-  (_, end) <- misc [] rest
-  unless (T.null end) (Left "ルートの要素の後に余分なものがあります")
-  pure (Document el (reverse before))
+  (prolog, next) <- misc [] start
+  (hasDoctype, before, root) <- case T.stripPrefix "<!DOCTYPE" next of
+    Nothing -> pure (False, prolog, next)
+    Just body -> do
+      rest <- doctype body
+      (instructions, after) <- misc prolog rest
+      pure (True, instructions, after)
+  case element Map.empty root of
+    Left err | hasDoctype && "知らない実体参照です:" `T.isPrefixOf` err -> Right Nothing
+    Left err -> Left err
+    Right (el, rest) -> do
+      (_, end) <- misc [] rest
+      unless (T.null end) (Left "ルートの要素の後に余分なものがあります")
+      pure (Just (Document el (reverse before) hasDoctype))
+
+-- | Recognise a document type declaration in the prolog only. Read just
+-- the name and optional external identifier, never the referenced resource.
+doctype :: Text -> Either Text Text
+doctype input = do
+  start <- spaced input
+  let (n, rest) = T.span isNameChar start
+  unless (validQName n) invalid
+  after <- case skipSpace rest of
+    t | Just suffix <- T.stripPrefix "SYSTEM" t -> spaced suffix >>= literal
+    t | Just suffix <- T.stripPrefix "PUBLIC" t -> spaced suffix >>= literal >>= spaced >>= literal
+    t -> pure t
+  end <- case T.stripPrefix "[" (skipSpace after) of
+    Nothing -> pure after
+    Just body -> skipSubset body
+  maybe invalid Right (T.stripPrefix ">" (skipSpace end))
+  where
+    -- Skip opaque declarations. A ']' in a quote, comment or processing
+    -- instruction does not terminate the internal subset.
+    skipSubset t = case T.dropWhile (\c -> c `notElem` ("<]\"'" :: String)) t of
+      s | Just body <- T.stripPrefix "]" s -> pure body
+      s | Just body <- T.stripPrefix "<!--" s -> comment body >>= skipSubset . snd
+      s | Just body <- T.stripPrefix "<?" s -> instruction body >>= skipSubset . snd
+      s | Just body <- T.stripPrefix "<" s -> skipSubset body
+      s -> literal s >>= skipSubset
+    invalid = Left "文書型宣言が不正です"
+    spaced t = case T.uncons t of
+      Just (c, body) | isSpace c -> Right (skipSpace body)
+      _ -> invalid
+    literal t = case T.uncons t of
+      Just (q, body) | q == '\'' || q == '"' -> snd <$> upTo "文書型宣言の引用符" (T.singleton q) body
+      _ -> invalid
 
 isSpace :: Char -> Bool
 isSpace c = c `elem` [' ', '\t', '\n', '\r']

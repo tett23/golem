@@ -25,6 +25,7 @@ module Golem.Pdf.X4.Validate
     Callers (..),
     Validation (..),
     validate,
+    preflightWithLedger,
     conclude,
   )
 where
@@ -43,8 +44,8 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Normalize (NormalizationMode (NFKC), normalize)
 import Golem.Pdf.Import (ImportError (..), externalFileStream, importErrorOverLimit, readInspectionObjects)
 import Golem.Pdf.Object
-import Golem.Pdf.X4 (verifyObjects)
-import Golem.Pdf.X4.Check (Objects, X4Problem, field, name, objectNumber, pdfText, rawName, string, x4Detail, x4Ledger, x4Object, x4Page, x4Reason, x4Rule)
+import Golem.Pdf.X4 (verifyObjects, verifyPdf)
+import Golem.Pdf.X4.Check (Location (..), Objects, X4Problem, field, name, objectNumber, order, pdfText, rawName, reasonText, string, unchecked, x4Detail, x4Ledger, x4Object, x4Page, x4Reason, x4Rule)
 import Golem.Pdf.X4.Color (decodeObjectStream, iccRegistry)
 import Golem.Pdf.X4.Ledger
 
@@ -152,6 +153,26 @@ validate ledger callers bytes =
             inv = inventory objects trailer
          in (map (judgeRule inv found) fileRules, map (judgeAdvice inv callers ledger) recommendations)
 
+-- | Add uninspected conditions from the frozen ledger to the shared
+-- preflight findings. Do not duplicate a finding or replace a more
+-- specific inspection failure with a pending decision.
+preflightWithLedger :: Ledger -> BS.ByteString -> [X4Problem]
+preflightWithLedger ledger bytes = case readInspectionObjects bytes of
+  Left _ -> verifyPdf bytes
+  Right (objects, trailer) ->
+    let issues = verifyObjects objects trailer
+        found = Map.fromListWith (flip (<>)) [(x4Ledger p, [p]) | p <- issues]
+        inv = inventory objects trailer
+        pending =
+          [ unchecked "" "pending-evidence" (ruleId r) (Location Nothing Nothing) (reasonText PendingEvidence)
+          | r <- ledgerRules ledger,
+            ruleKind r == FileRule,
+            ruleState r == Undecidable PendingEvidence,
+            Map.notMember (ruleId r) found,
+            resultOutcome (judgeRule inv found r) == Undetermined PendingEvidence
+          ]
+     in order (issues <> pending)
+
 -- | The row of reading the file itself (golem-pdf ADR 0017 I6).
 readRule :: Text
 readRule = "X4-READ-01"
@@ -173,6 +194,11 @@ judgeRule inv found r =
     outcome
       | not (null violations) = Violates
       | (reason : _) <- reasons = Undetermined reason
+      | ruleId r == "XMP-013", Map.member "X4-XMP-06" found = Undetermined Unreadable
+      | ruleId r == "XMP-013" = NotApplicable
+      | Undecidable PendingEvidence <- ruleState r,
+        family /= Just False,
+        maybe True ($ inv) (lookup (ruleId r) complete) = Undetermined PendingEvidence
       | "permission" `elem` ruleImplementations r = if family == Just False then NotApplicable else Conforms
       | Just applies <- lookup (ruleId r) complete = if applies inv then Conforms else NotApplicable
       | family == Just False = NotApplicable

@@ -1,10 +1,10 @@
 #!/bin/sh
 # Checks acceptance criterion A1 of golem-pdf ADR 0017: the PDF/X-4 rule
-# ledger under docs/golem-pdf/x4-ledger/ is closed, the clause-rule index
+# ledger under docs/golem-pdf/x4-ledger/ is closed with --require-resolved, the clause-rule index
 # has no sentence left without a rule, and each of the 86 decisions maps to
 # ledger rows.
 #
-#   x4-ledger.sh [ROOT]
+#   x4-ledger.sh [--require-resolved] [ROOT]
 #
 # The rule tables are the *.tsv files of the ledger directory but five
 # tables that are not rows of rules: decisions.tsv (the decisions to rows),
@@ -19,8 +19,8 @@
 #   - 種類 is ファイルの規則, 勧告, ファイル外の要件, 書き手の義務 or 読み手の義務;
 #   - 字句の規則 is はい or いいえ; 実装の規則名 is not empty; 根拠 is not -;
 #   - 状態 is 確定, 判定不能:<reason> with the reason 実行が要る, 鍵が要る,
-#     リソースの上限を超えた, 読めない or 登録簿の一覧に無い (golem-pdf ADR
-#     0021), 対象外, or 参照;
+#     リソースの上限を超えた, 読めない 登録簿の一覧に無い (golem-pdf ADR 0021)
+#     or 判定の根拠が未確定 (golem-pdf ADR 0024), 対象外, or 参照;
 #   - 対象外 is the state of the three kinds outside the file
 #     (ファイル外の要件, 書き手の義務, 読み手の義務) and only of them;
 #   - a row that is 確定 or 判定不能 has 適用の条件, 合格の条件 and 失敗の例;
@@ -41,6 +41,11 @@
 # Each problem is a line on stderr; the exit code is 1 when there is one and
 # 2 when the repository cannot be read.
 set -eu
+resolved=0
+if [ "${1:-}" = --require-resolved ]; then
+  resolved=1
+  shift
+fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "${1:-$HERE/../..}" && pwd) || exit 2
 LEDGER=$ROOT/docs/golem-pdf/x4-ledger
@@ -68,12 +73,12 @@ done
 
 status=0
 # shellcheck disable=SC2086
-LC_ALL=C awk -F '\t' -v work="$WORK" '
+LC_ALL=C awk -F '\t' -v work="$WORK" -v resolved="$resolved" '
   BEGIN {
     header = "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考"
     kinds["ファイルの規則"] = 1; kinds["勧告"] = 1
     outside["ファイル外の要件"] = 1; outside["書き手の義務"] = 1; outside["読み手の義務"] = 1
-    reasons["実行が要る"] = 1; reasons["鍵が要る"] = 1; reasons["リソースの上限を超えた"] = 1; reasons["読めない"] = 1; reasons["登録簿の一覧に無い"] = 1
+    reasons["実行が要る"] = 1; reasons["鍵が要る"] = 1; reasons["リソースの上限を超えた"] = 1; reasons["読めない"] = 1; reasons["登録簿の一覧に無い"] = 1; reasons["判定の根拠が未確定"] = 1
     bad = 0
   }
   function fail(msg) { printf "x4-ledger: %s:%d: %s\n", file, FNR, msg > "/dev/stderr"; bad = 1 }
@@ -96,7 +101,8 @@ LC_ALL=C awk -F '\t' -v work="$WORK" '
     state = $9
     if (state ~ /^判定不能:/) {
       reason = substr(state, length("判定不能:") + 1)
-      if (!(reason in reasons)) fail(id ": the reason " reason " is not one of the five")
+      if (!(reason in reasons)) fail(id ": the reason " reason " is not a known reason")
+      if (resolved && reason == "判定の根拠が未確定") fail(id ": pending evidence")
       state = "判定不能"
     }
     if (state != "確定" && state != "判定不能" && state != "対象外" && state != "参照") fail(id ": 状態 " $9 " is not closed")
@@ -154,17 +160,42 @@ LC_ALL=C awk -F '\t' -v ids="$WORK/ids" -v tables="$WORK/tables" '
 ' "$INDEX" || status=1
 
 # the decisions
-LC_ALL=C awk -F '\t' -v ids="$WORK/ids" '
+: >"$WORK/evidence"
+LC_ALL=C awk -v evidence="$WORK/evidence" -F '\t' -v ids="$WORK/ids" -v resolved="$resolved" '
   BEGIN { while ((getline l < ids) > 0) known[l] = 1; bad = 0 }
   FNR == 1 {
-    if ($0 != "決定\t判定\t台帳の行\t合わせ方") { print "x4-ledger: decisions.tsv: the header is not 決定 判定 台帳の行 合わせ方" > "/dev/stderr"; bad = 1 }
+    if ($0 != "決定\t判定\t台帳の行\t合わせ方\t判定根拠\t従来との差\t根拠の詳細\t保留する行") { print "x4-ledger: decisions.tsv: unexpected decision review header" > "/dev/stderr"; bad = 1 }
     next
   }
   {
-    if (NF != 4) { printf "x4-ledger: decisions.tsv:%d: %d columns, not 4\n", FNR, NF > "/dev/stderr"; bad = 1; next }
+    if (NF != 8) { printf "x4-ledger: decisions.tsv:%d: %d columns, not 8\n", FNR, NF > "/dev/stderr"; bad = 1; next }
     if ($1 in seen) { printf "x4-ledger: decisions.tsv:%d: %s twice\n", FNR, $1 > "/dev/stderr"; bad = 1 }
     seen[$1] = 1
-    if ($4 == "" || $4 == "-") { printf "x4-ledger: decisions.tsv:%d: %s has no 合わせ方\n", FNR, $1 > "/dev/stderr"; bad = 1 }
+    if ($4 ~ /^([[:space:]]*|-|未記入)$/) { printf "x4-ledger: decisions.tsv:%d: %s has no 合わせ方\n", FNR, $1 > "/dev/stderr"; bad = 1 }
+    if ($5 == "Acrobat") {
+      n = split($7, fields, " ")
+      if (n < 3 || $7 !~ /^(矛盾|記述なし):[^ ]/ || fields[n-1] !~ /^evidence\/[A-Za-z0-9_-]+\.md$/ ||
+          length(fields[n]) != 64 || fields[n] !~ /^[0-9a-f]+$/ || $6 !~ /^(維持|変更)$/ || $3 == "-") {
+        print "x4-ledger: incomplete evidence for " $1 > "/dev/stderr"; bad = 1
+      } else print $1, fields[n-1], fields[n] > evidence
+    } else if (($5 != "規格" && $5 != "保留" && $5 != "対象外") ||
+        ($5 == "保留" ? $6 != "保留" : $6 != "維持") ||
+        $7 ~ /^([[:space:]]*|-|未記入)$/ || ($3 == "-" && $5 != "対象外")) {
+      print "x4-ledger: invalid decision review for " $1 > "/dev/stderr"; bad = 1
+    }
+    if (resolved && $5 == "保留") {
+      print "x4-ledger: pending evidence for " $1 > "/dev/stderr"; bad = 1
+    }
+    if ($8 == "") { print "x4-ledger: empty scope for " $1 > "/dev/stderr"; bad = 1 }
+    if ($8 != "-") {
+      m = split($8, held, ",")
+      for (j = 1; j <= m; j++) {
+        if ($5 != "保留" || held[j] == "" || !index("," $3 ",", "," held[j] ",") || (($1 SUBSEP held[j]) in used)) {
+          print "x4-ledger: invalid held rule for " $1 > "/dev/stderr"; bad = 1
+        }
+        used[$1, held[j]] = 1
+      }
+    }
     if ($3 == "-") next
     n = split($3, tok, ",")
     for (i = 1; i <= n; i++) if (!(tok[i] in known)) { printf "x4-ledger: decisions.tsv:%d: %s names %s, which is not a ledger row\n", FNR, $1, tok[i] > "/dev/stderr"; bad = 1 }
@@ -178,6 +209,52 @@ LC_ALL=C awk -F '\t' -v ids="$WORK/ids" '
     exit bad
   }
 ' "$LEDGER/decisions.tsv" || status=1
+
+# The evidence path is a single file relative to the ledger. Never read
+# arbitrary paths supplied in the table, or follow a link out of the tree.
+while read -r decision relative expected; do
+  record="$LEDGER/$relative"
+  if [ -L "$LEDGER/evidence" ] || [ -L "$record" ] || [ ! -f "$record" ]; then
+    echo "x4-ledger: missing evidence for $decision" >&2
+    status=1
+    continue
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(sha256sum <"$record")
+  else
+    digest=$(shasum -a 256 <"$record")
+  fi
+  if [ "${digest%% *}" != "$expected" ]; then
+    echo "x4-ledger: evidence hash mismatch for $decision" >&2
+    status=1
+  fi
+  LC_ALL=C awk -F '[|]' -v id="$decision" '
+    function trim(v) { sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v); return v }
+    /^\|/ {
+      key = trim($2); value = trim($3)
+      if (key ~ /^(決定|OS|Acrobat|プロファイル|プロファイルの版|解析設定|条件|変更点)$/) {
+        if (NF != 4 || meta[key]++ || !length(value) || value == "-") bad = 1
+        if (key == "決定" && value != id) bad = 1
+        if (key == "プロファイル" && value != "PDF/X-4 への準拠を確認") bad = 1
+        count++
+      }
+      if (key ~ /^(陽性対照|陰性対照|対象)$/) {
+        a = trim($4); b = trim($5)
+        if (NF != 6 || runs[key]++ || length(value) != 64 || value !~ /^[0-9a-f]+$/ ||
+            a != b || a !~ /^(エラー .+|警告 .+|指摘なし)$/) bad = 1
+        if ((key == "陽性対照" && a !~ /^エラー /) || (key == "陰性対照" && a ~ /^エラー /)) bad = 1
+        hash[key] = value
+      }
+    }
+    END {
+      if (bad || count != 8 || !runs["対象"] || !runs["陽性対照"] || !runs["陰性対照"] ||
+          hash["陽性対照"] == hash["陰性対照"]) exit 1
+    }
+  ' "$record" || {
+    echo "x4-ledger: incomplete or inconsistent controls for $decision" >&2
+    status=1
+  }
+done <"$WORK/evidence"
 
 # the names of the ICC registry (golem-pdf ADR 0021)
 LC_ALL=C awk -F '\t' '

@@ -90,9 +90,10 @@ x4Page X4Finding {findingPage = page} = page
 running a program, a key, more resources than the fixed limits, or a
 structure the checker cannot interpret but the standard does not reject;
 or a reference name of the ICC registry that is not in the list of the
-ledger (golem-pdf ADR 0021).
+ledger (golem-pdf ADR 0021), or a condition whose basis is not yet
+established (golem-pdf ADR 0024).
 -}
-data Reason = NeedsExecution | NeedsKey | OverLimit | Unreadable | NotInRegistryList
+data Reason = NeedsExecution | NeedsKey | OverLimit | Unreadable | NotInRegistryList | PendingEvidence
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The words of the ledger for the reasons (golem-pdf ADR 0017).
@@ -103,6 +104,7 @@ reasonText = \case
   OverLimit -> "リソースの上限を超えた"
   Unreadable -> "読めない"
   NotInRegistryList -> "登録簿の一覧に無い"
+  PendingEvidence -> "判定の根拠が未確定"
 
 {- | The reasons that an uninspected finding gives when a fixed limit
 stopped the reading: they are 'OverLimit', every other one 'Unreadable'.
@@ -125,6 +127,7 @@ x4Reason p
   | not (x4Unchecked p) = Nothing
   | x4Detail p `elem` limitMessages = Just OverLimit
   | x4Detail p == notInRegistryList = Just NotInRegistryList
+  | x4Rule p `elem` ["xmp-doctype", "pending-evidence"] = Just PendingEvidence
   | otherwise = Just Unreadable
 
 {- | The row of the rule ledger (docs/golem-pdf/x4-ledger/) a finding is
@@ -196,6 +199,8 @@ x4Ledger p = case x4Rule p of
   "xmp-metadata" -> "X4-XMP-01"
   "xmp-filter" -> "X4-XMP-02"
   "xmp-xml" -> "X4-XMP-06"
+  "xmp-doctype" -> "XMP-013"
+  "pending-evidence" -> x4Requirement p
   "xmp-rdf" -> "X4-XMP-06"
   "xmp-prefix" -> "X4-XMP-03"
   "xmp-packet-header"

@@ -23,12 +23,16 @@ metadata get catalogLoc catalog trailer =
       let object = get raw
           l = catalogLoc {locationObject = objectNumber raw <|> locationObject catalogLoc}
           invalid rule = issue "6.10.6" rule "XMP" l
+          pending = unchecked "6.10.6" "xmp-doctype" "XMP" l (reasonText PendingEvidence)
           skipped = unchecked "6.10.6" "xmp-xml" "XMP" l
        in [issue "6.10.1" "xmp-filter" "XMP" l "XMP のストリーム辞書に Filter を指定できません" | Right x <- [object], containsKey "Filter" x]
             <> case (object, decodeObjectStream get raw) of
               (Right OStream {}, Right bytes) -> case XML.parseXmlPacket bytes of
                 Left reason -> [invalid "xmp-xml" reason]
-                Right doc -> checkPacket get l info doc
+                Right Nothing -> [pending, skipped "文書型宣言の実体参照は展開しません"]
+                Right (Just doc) ->
+                  [pending | XML.docHasDoctype doc]
+                    <> checkPacket get l info doc
               (Right OStream {}, Left reason) -> [skipped reason]
               (Left reason, _) -> [skipped reason]
               _ -> [invalid "xmp-xml" "Metadata がストリームではありません"]
