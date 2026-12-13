@@ -1,3 +1,5 @@
+{-# LANGUAGE PatternSynonyms #-}
+
 {- | The tree of a Markdown document as CommonMark 0.31.2 and the GFM
 extensions read it (root ADR 0607): the blocks, their inlines, and the
 byte offsets in the input of the elements a diagnostic points at.
@@ -10,7 +12,8 @@ module Golem.Markdown.Tree
     Item,
     ListKind (..),
     Alignment (..),
-    Inline (..),
+    Inline (.., Link, Image),
+    DestinationSpan (..),
     blockOffset,
   )
 where
@@ -62,6 +65,10 @@ data ListKind = Bullet Char | Ordered Int Char
 data Alignment = AlignNone | AlignLeft | AlignCenter | AlignRight
   deriving stock (Eq, Show)
 
+-- | The UTF-8 byte range of a destination's path, excluding the query and fragment.
+data DestinationSpan = DestinationSpan !Offset !Offset
+  deriving stock (Eq, Ord, Show)
+
 data Inline
   = Str Text
   | SoftBreak
@@ -71,15 +78,27 @@ data Inline
   | Strong [Inline]
   | Strikethrough Offset [Inline]
   | -- | the destination, the title and the text
-    Link Text Text [Inline]
+    LinkAt (Maybe DestinationSpan) Text Text [Inline]
   | -- | the destination and the text of an autolink
     Autolink Text Text
   | -- | the destination, the title and the description
-    Image Offset Text Text [Inline]
+    ImageAt Offset (Maybe DestinationSpan) Text Text [Inline]
   | RawHtml Offset Text
   | -- | the label as written
     FootnoteRef Offset Text
   deriving stock (Eq, Show)
+
+pattern Link :: Text -> Text -> [Inline] -> Inline
+pattern Link url title children <- LinkAt _ url title children
+  where
+    Link url title children = LinkAt Nothing url title children
+
+pattern Image :: Offset -> Text -> Text -> [Inline] -> Inline
+pattern Image offset url title children <- ImageAt offset _ url title children
+  where
+    Image offset url title children = ImageAt offset Nothing url title children
+
+{-# COMPLETE Str, SoftBreak, HardBreak, CodeSpan, Emph, Strong, Strikethrough, Link, Autolink, Image, RawHtml, FootnoteRef #-}
 
 blockOffset :: BlockOf a -> Offset
 blockOffset = \case

@@ -7,10 +7,12 @@ and at the end.
 module Golem.Markdown.Inline
   ( Src,
     Context (..),
+    Destination,
     parseInlines,
     normalizeLabel,
     linkLabel,
     linkDestination,
+    linkDestinationWithSpan,
     linkTitle,
     unescapeText,
     htmlTag,
@@ -42,8 +44,10 @@ type Src = [(Char, Offset)]
 definitions by their normalized labels, and the normalized labels of the
 footnote definitions.
 -}
+type Destination = (Text, Maybe DestinationSpan)
+
 data Context = Context
-  { ctxRefs :: Map Text (Text, Text),
+  { ctxRefs :: Map Text (Destination, Text),
     ctxNotes :: Set Text
   }
 
@@ -195,8 +199,8 @@ closeBracket ctx o acc rest = case break isOpener acc of
     | otherwise ->
         let raw = takeWhile ((< o) . snd) (oAfter op)
             content = resolve (reverse inner)
-            made dest title r =
-              let node = if oImage op then Image (oOff op) dest title content else Link dest title content
+            made (dest, destinationSpan) title r =
+              let node = if oImage op then ImageAt (oOff op) destinationSpan dest title content else LinkAt destinationSpan dest title content
                   older' = if oImage op then older else map deactivate older
                in scan ctx (Just ']') (NI node : older') r
          in case inlineLink rest >>= \(d, t, r) -> Just (made d t r) of
@@ -228,13 +232,13 @@ bracketText :: Opener -> Text
 bracketText op = if oImage op then "![" else "["
 
 -- | The destination, the title and the rest after @(dest "title")@.
-inlineLink :: Src -> Maybe (Text, Text, Src)
+inlineLink :: Src -> Maybe (Destination, Text, Src)
 inlineLink = \case
   ('(', _) : r0 -> do
     let r1 = skipWhitespace r0
     (dest, r2) <- case r1 of
-      (')', _) : _ -> Just ("", r1)
-      _ -> linkDestination r1
+      (')', _) : _ -> Just (("", Nothing), r1)
+      _ -> linkDestinationWithSpan r1
     let r3 = skipWhitespace r2
     (title, r4) <-
       if length r3 < length r2
@@ -278,13 +282,17 @@ normalizeLabel = T.unwords . T.words . T.toCaseFold
 
 -- | A link destination, its backslash escapes and references undone.
 linkDestination :: Src -> Maybe (Text, Src)
-linkDestination = \case
+linkDestination = fmap (\((text, _), rest) -> (text, rest)) . linkDestinationWithSpan
+
+-- | Capture the path before unescaping the destination.
+linkDestinationWithSpan :: Src -> Maybe (Destination, Src)
+linkDestinationWithSpan = \case
   ('<', _) : r -> pointy [] r
   s -> plain (0 :: Int) [] s
   where
     pointy before = \case
-      ('\\', _) : (c, o) : r | isAsciiPunct c -> pointy ((c, o) : ('\\', o) : before) r
-      ('>', _) : r -> Just (unescapeText (T.pack (map fst (reverse before))), r)
+      ('\\', escape) : (c, o) : r | isAsciiPunct c -> pointy ((c, o) : ('\\', escape) : before) r
+      ('>', _) : r -> Just (destination (reverse before), r)
       (c, _) : _ | c == '\n' || c == '<' -> Nothing
       x : r -> pointy (x : before) r
       [] -> Nothing
@@ -295,7 +303,36 @@ linkDestination = \case
       x@(c, _) : r | not (c <= ' ' || c == '\DEL' || c == ')') -> plain depth (x : before) r
       _
         | depth /= 0 || null before -> Nothing
-        | otherwise -> Just (unescapeText (T.pack (map fst (reverse before))), xs)
+        | otherwise -> Just (destination (reverse before), xs)
+
+-- | The decoded URL and the original range of its path.
+destination :: Src -> Destination
+destination source = (unescapeText (T.pack (map fst source)), spanOf source)
+  where
+    spanOf [] = Nothing
+    spanOf chars@((_, start) : _) =
+      let end = pathEnd start chars
+       in if end == start then Nothing else Just (DestinationSpan start end)
+    pathEnd end [] = end
+    pathEnd _ (('\\', o) : (c, next) : rest)
+      | isAsciiPunct c = if delimiter c then o else pathEnd (next + 1) rest
+    pathEnd _ chars@(('&', o) : rest)
+      | Just (decoded, _) <- entity (map fst chars),
+        Just (c, _) <- T.uncons decoded,
+        delimiter c =
+          o
+      | Just (_, n) <- entity (map fst chars),
+        Just (_, lastOffset) <- listToMaybe (drop (n - 1) chars) =
+          pathEnd (lastOffset + 1) (drop (n - 1) rest)
+    pathEnd _ ((c, o) : rest)
+      | delimiter c = o
+      | otherwise = pathEnd (o + width c) rest
+    delimiter c = c == '?' || c == '#'
+    width c
+      | c < '\x80' = 1
+      | c < '\x800' = 2
+      | c < '\x10000' = 3
+      | otherwise = 4
 
 -- | A link title in double quotes, single quotes or parentheses.
 linkTitle :: Src -> Maybe (Text, Src)

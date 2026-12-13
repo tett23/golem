@@ -8,10 +8,12 @@ import Golem.Markdown.Tree (Inline (..))
 
 main :: IO ()
 main = do
-  check "root ADR 0687 I1: inline destinations preserve title and punctuation"
+  check
+    "root ADR 0687 I1: inline destinations preserve title and punctuation"
     "[chapter](<a b.gm#section> \"label\") ![plate](a(b).png?rev=1#crop)"
     ["a b.gm#section", "a(b).png?rev=1#crop"]
-  check "root ADR 0687 I1: used definitions resolve and code is literal"
+  check
+    "root ADR 0687 I1: used definitions resolve and code is literal"
     "[chapter][r]\n\n[r]: a.gm#section\n\n`[sample](example.gm)`\n\n    ![code](code.png)\n"
     ["a.gm#section"]
 

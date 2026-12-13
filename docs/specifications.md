@@ -9928,8 +9928,14 @@ Aleph が初期化時に指定した場合だけ、`plot.csv` の `file` 列と�
 ### プロジェクトをまたぐ移動の計画
 
 LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペース内でファイルやフォルダを移す前に、章登録と参照の編集計画を返す（[root ADR 0399](adr/0399-plan-moves-across-project-boundaries.md)）。
-`initialize` の `capabilities.experimental.golem.planFileMove` は契約の版 `1` を返す。
-クライアントは `initializationOptions.golem.fileMove` に `version: 1` と `workspaceUri` を指定する。
+`initialize` の `initializationOptions.golem.fileMove` で、クライアントは契約の版と `workspaceUri` を渡す。
+版 `1` の登録には `capabilities.experimental.golem.planFileMove` に `1` を返し、章登録、原稿や設定、プロット、Wiki リンクの従来の計画を返す。
+版 `2` の登録を受け付けると同欄に `2` を返し、成功応答にも `version: 2` を含める。[root ADR 0687](adr/0687-version-complete-workspace-rename-plans.md)
+
+版 `2` は、ワークスペースにある Markdown 文書の相対リンクと画像参照を追加で調べる。
+移動前の参照元のディレクトリを基準に相対パスを解決し、移動後の参照元から同じ対象を指すようにパスの部分だけを書く。
+ラベル、タイトル、クエリとフラグメントの表記を保ち、外部 URL、プロジェクト直下の `build`、`.git`、シンボリックリンクを編集対象から外す。
+移動に関係する参照先が見つからない場合や、検査対象の文書を取得できない場合は、位置と理由を持つエラーを返す。
 
 クライアントは移動元と移動先、プロジェクトと可視シートの一覧、開いている文書の本文と版を渡す。
 プロジェクトの一覧には参照を更新するプロットの URI、可視シートの一覧にはシートのタイトルを含める。
@@ -9950,7 +9956,7 @@ LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペ
 
 ### 移動し終えたファイルの参照の編集
 
-LSP の `golem/planMovedReferences` は、ターミナルの `git mv` や Finder でエディタの外から移し終えたファイルとフォルダについて、`golem/planFileMove` と同じ計画を返す（[root ADR 0426](adr/0426-plan-reference-edits-after-a-move.md)）。
+LSP の `golem/planMovedReferences` は、ターミナルの `git mv` や Finder でエディタの外から移し終えたファイルとフォルダについて、`golem/planFileMove` の版 `1` と同じ計画を返す（[root ADR 0426](adr/0426-plan-reference-edits-after-a-move.md)）。
 `initialize` の応答は、`capabilities.experimental.golem.planMovedReferences` に契約の版 `1` を返す。
 クライアントがこの要求を使えるのは、`golem/planFileMove` と同じく、`initializationOptions.golem.fileMove` に `version: 1` と `workspaceUri` を指定したときだけである。
 移動を見つけて要求を送り、編集を当てるのはクライアントの役目であり、LSP はファイルシステムを見張らない。
