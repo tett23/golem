@@ -12,6 +12,7 @@ import Golem.Layout.Hyphenation.EnUs (englishUS)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (InlineGlyph (..), Look (..))
+import Golem.Syntax.Span
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -28,11 +29,49 @@ stripMarks = \case
 boxTexts :: [Item] -> [Text]
 boxTexts items = [bcText c | Box _ c <- items]
 
+tracked :: [(Int, Int, Int)] -> SrcSpan
+tracked pieces = withOrigins (map piece pieces) (mkSpan fid 0 40)
+  where
+    fid = FileId 0
+    site = SourceNode [AnchorStep "NParagraph" 0] (mkSpan fid 0 40)
+    piece (start, end, count) =
+      Segment OneToOneSegment count ((mkSpan fid start end) {spanSourceNode = Just site})
+
+boxesOf :: Line -> [BoxContent]
+boxesOf line = [c | Box _ c <- lineItems line]
+
+originalRanges :: BoxContent -> [Maybe (Int, Int)]
+originalRanges box =
+  map (fmap (\p -> (spanStart p, spanEnd p))) (sourceCharacters (snd (bcSource box)) (bcText box))
+
 combiningTests :: TestTree
 combiningTests =
   testGroup
     "combining characters (golem-driver ADR 0036)"
-    [ testCase "isExtending: Mn, Mc and Me, variation selectors included" $ do
+    [ testCase "root ADR 0663 I2, I4: repeated Latin words keep the source of every ligature member" $ do
+        let env = (defaultComposeEnv fs) {ceSourceAt = \_ _ i -> 100 + i}
+            origin = tracked [(0, 3, 3), (9, 10, 1), (17, 20, 3)]
+            items = fst (composeInlines env [IR.Text origin "ffi ffi"])
+            boxes = [c | Box _ c <- items]
+        map bcText boxes @?= ["ffi", "ffi"]
+        map bcAt boxes @?= [100, 104]
+        map originalRanges boxes @?= [map Just [(0, 1), (1, 2), (2, 3)], map Just [(17, 18), (18, 19), (19, 20)]]
+        case fitItems env (8 * fs) items of
+          Just (fitted, _) -> [orig | Box _ c <- fitted, orig <- originalRanges c] @?= map Just [(0, 1), (1, 2), (2, 3), (17, 18), (18, 19), (19, 20)]
+          Nothing -> assertFailure "the words did not fit",
+      testCase "root ADR 0663 I2, I4: a repeated grapheme on the next line keeps its own original start" $ do
+        let env = markless
+            origin = tracked [(0, 6, 2), (7, 13, 2)]
+            items = fst (composeInlines env [IR.Text origin "か\x3099か\x3099"])
+            lines' = brLines (breakParagraph defaultParams (const fs) items)
+        map (map originalRanges . boxesOf) lines' @?= [[map Just [(0, 3), (3, 6)]], [map Just [(7, 10), (10, 13)]]],
+      testCase "root ADR 0663 I2: written tate-chu-yoko keeps both characters and a generated number has neither" $ do
+        let env = (defaultComposeEnv fs) {ceVertical = True}
+            origin = tracked [(7, 8, 1), (17, 18, 1)]
+            items = fst (composeInlines env [IR.Tcy origin (IR.TcyLiteral "12"), IR.Tcy origin (IR.TcyNumber 12)])
+            boxes = [c | Box _ c <- items, boxKind c == KindTcy]
+        map originalRanges boxes @?= [[Just (7, 8), Just (17, 18)], [Nothing, Nothing]],
+      testCase "isExtending: Mn, Mc and Me, variation selectors included" $ do
         map isExtending "\x301\x308\x3099\xFE00\xE0100" @?= replicate 5 True
         map isExtending "eか\x309B\x200D" @?= replicate 4 False,
       testCase "cafe◌́ au lait: the first box is cafe◌́, with nothing inside it" $ do

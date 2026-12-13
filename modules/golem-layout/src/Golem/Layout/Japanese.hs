@@ -86,7 +86,8 @@ import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNota
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Types (Dim (..), dimToSp)
-import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), diagnostic, mkSpan, spanLength)
+import Golem.Syntax (Diagnostic, Severity (..), diagnostic)
+import Golem.Syntax.Span (Segment (..), SegmentKind (..), SrcSpan (..), mkSpan, sliceOrigins, sourceCharacters, spanLength, withOrigins)
 import Golem.Unicode.CharClass
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -682,10 +683,19 @@ fitItemsWith ends env w items0
         gs@(_ : _ : _) <- graphemeClusters (bcText c) =
           let lk = bcLook c
               tr = Sp (round (toInteger (lkTracking lk) * unSp (lkSize lk) % 1000))
-              starts = scanl (+) 0 (map lengthWord8 gs)
+              bytes = scanl (+) 0 (map lengthWord8 gs)
+              characters = scanl (+) 0 (map T.length gs)
            in Just
-                [ Box (L.zwToSp (lkSize lk) (ceWordAdvance env lk g) + tr * fromIntegral (T.length g)) (still c {bcText = g, bcAt = if bcAt c >= 0 then bcAt c + off else bcAt c})
-                | (g, off) <- zip gs starts
+                [ Box
+                    (L.zwToSp (lkSize lk) (ceWordAdvance env lk g) + tr * fromIntegral (T.length g))
+                    ( still
+                        c
+                          { bcText = g,
+                            bcSource = sliceBoxSource (bcSource c) (bcText c) start g,
+                            bcAt = if bcAt c >= 0 then bcAt c + byte else bcAt c
+                          }
+                    )
+                | (g, start, byte) <- zip3 gs characters bytes
                 ]
       | otherwise = Nothing
 
@@ -1175,7 +1185,10 @@ piecesOf :: ComposeEnv -> Inline -> [(Sourced, Piece)]
 piecesOf env inl = case inl of
   Text sp t ->
     let offs = ceSourceAt env sp t
-     in [(((ceSizeSource env, pieceSpan sp t (at' 0) p), offs . at'), p) | (at', p) <- textPiecesWith (Just env) (ceTextEdges env) lk t]
+        indexed = writtenCharacters sp t
+     in [ (((ceSizeSource env, pieceOrigins indexed at' p (pieceSpan sp t (at' 0) p)), offs . at'), p)
+        | (at', p) <- textPiecesWith (Just env) (ceTextEdges env) lk t
+        ]
   Color _ _ xs -> restyled xs
   CharStyle _ _ xs -> restyled xs
   OpenTypeFeatures _ _ xs -> restyled xs
@@ -1196,8 +1209,16 @@ piecesOf env inl = case inl of
   -- the shape is a look of the characters inside; the inner kenten wins (golem-driver ADR 0019)
   Kenten _ sh xs -> piecesAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   Ruby sp _ a -> rubyRunPieces env [(sp, a)]
-  Tcy sp content -> at sp (tcyPieces env content)
-  Upright sp t -> at sp (if ceVertical env then [PBox lk u KindUpright (L.zwToSp (lkSize lk) (ceCellRatio env)) | u <- graphemeClusters t] else textPiecesFor env lk t)
+  Tcy sp content@(TcyLiteral t) -> literal sp t [(id, p) | p <- tcyPieces env content]
+  Tcy sp content -> at sp {spanOrigins = Nothing} (tcyPieces env content)
+  Upright sp t ->
+    let units = graphemeClusters t
+        offsets = scanl (+) 0 (map T.length units)
+        w = L.zwToSp (lkSize lk) (ceCellRatio env)
+        pieces
+          | ceVertical env = [((i +), PBox lk u KindUpright w) | (i, u) <- zip offsets units]
+          | otherwise = textPiecesWith (Just env) (False, False) lk t
+     in literal sp t pieces
   Warichu sp t ->
     let half = lk {lkSize = L.zwToSp (lkSize lk) (1 % 2)}
         measure text = sum [L.zwToSp (lkSize half) (ceWordAdvance env half u) + tracking half | u <- graphemeClusters text]
@@ -1255,6 +1276,9 @@ piecesOf env inl = case inl of
   where
     lk = ceLook env
     at sp = map (((ceSizeSource env, sp), const (spanStart sp)),)
+    literal sp t ps =
+      let indexed = writtenCharacters sp t
+       in [(((ceSizeSource env, pieceOrigins indexed at' p sp), const (spanStart sp)), p) | (at', p) <- ps]
     -- the look inside: the inner setting wins, the rest is inherited (golem-driver ADR 0004)
     restyled = piecesAll env {ceLook = ceRestyle env lk inl, ceSizeSource = ceSizeSourceOf env (ceSizeSource env) inl}
     -- the mark of a note or a numbered sidenote (golem-driver ADR 0018) in the look of mark-style (docs/adr/0177)
@@ -1350,6 +1374,37 @@ pieceSpan sp t i = \case
         let s = spanStart sp + lengthWord8 (T.take i t)
          in mkSpan (spanFile sp) s (s + lengthWord8 d)
   _ -> sp
+
+-- Index the original coordinates once per inline, using the same character
+-- offsets as the text splitter. An absent table is the ordinary build path.
+writtenCharacters :: SrcSpan -> Text -> Maybe (IntMap.IntMap SrcSpan)
+writtenCharacters sp t =
+  IntMap.fromDistinctAscList [(i, original) | (i, Just original) <- zip [0 ..] (sourceCharacters sp t)]
+    <$ spanOrigins sp
+
+-- Keep the diagnostic span, with a table indexed by each piece's own text.
+-- Every entry maps one scalar, including one made from a whole escape token.
+pieceOrigins :: Maybe (IntMap.IntMap SrcSpan) -> (Int -> Int) -> Piece -> SrcSpan -> SrcSpan
+pieceOrigins Nothing _ _ sp = sp
+pieceOrigins (Just indexed) at' p sp =
+  withOrigins [sourceAt i | i <- [0 .. size p - 1]] sp
+  where
+    sourceAt i = case IntMap.lookup (at' i) indexed of
+      Just original -> Segment TokenSegment 1 original
+      Nothing -> Segment NodeSegment 1 sp {spanOrigins = Nothing}
+    size = \case
+      PChar _ _ selectors -> 1 + T.length selectors
+      PWord _ t _ _ -> T.length t
+      PBox _ t _ _ -> T.length t
+      PCode _ t _ _ -> T.length t
+      PDashes _ t -> T.length t
+      _ -> 0
+
+-- A piece can make more than one box, and fitting can split a box again.
+sliceBoxSource :: BoxSource -> Text -> Int -> Text -> BoxSource
+sliceBoxSource original@(style, sp) text start part
+  | isNothing (spanOrigins sp) = original
+  | otherwise = (style, sliceOrigins sp text start (start + T.length part))
 
 {- | The characters a run of which in Japanese text is one box, an em for
 each, drawn as one line (docs/adr ADR 0172): the full-width dashes. The
@@ -2391,7 +2446,7 @@ protrusion or expansion.
 -}
 codeItems :: ComposeEnv -> Look -> Text -> Sp -> Sp -> [Item]
 codeItems env lk run padStart padEnd =
-  [ Box (w + tr * fromIntegral (if emoji then 1 else trackedChars seg) + ps + pe) (BoxContent seg False 0 0 (fromEnum tag) lk 0 (negate tr) [] ps pe (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
+  [ Box (w + tr * fromIntegral (if emoji then 1 else trackedChars seg) + ps + pe) (BoxContent seg False 0 0 (fromEnum tag) lk 0 (negate tr) [] ps pe (sliceBoxSource (ceBoxSource env) run k seg) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
   | let lastIx = length segs - 1,
     -- the index of the first character of each part in the run (docs/adr ADR 0195)
     (i, k, seg) <- zip3 [0 :: Int ..] (scanl (\n x -> n + T.length x) 0 segs) segs,
@@ -2592,7 +2647,7 @@ wordItems env lk lead word shys joinedShys =
         let w = L.zwToSp (lkSize lk) (ceWordAdvance env lk t)
             ps = maybe 0 (min w . protIn t fst . fst) (T.uncons t)
             pe = maybe 0 (min w . protIn t snd . snd) (T.unsnoc t)
-         in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag lk 0 (negate tr) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
+         in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag lk 0 (negate tr) [] 0 0 (sliceBoxSource (ceBoxSource env) word k t) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
       -- the advance of the character at the line end, without tracking, by its ratio (golem-layout ADR 0014)
       protAt pick c = if ceProtrusion env then Sp (unSp (advance env lk c) * pick (protrusionRatio c) `div` 1000) else 0
       -- that of a character at an end of a box, in the font of the box (docs/adr/0222)
