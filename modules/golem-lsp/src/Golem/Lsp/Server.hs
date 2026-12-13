@@ -74,15 +74,15 @@ findRoot dir0 = do
 debounceMicros :: Int
 debounceMicros = 100000
 
-runGolemLsp :: IO Int
-runGolemLsp = runGolemLspWithHandles stdin stdout
+runGolemLsp :: F.FontMetadataReader -> IO Int
+runGolemLsp readMetadata = runGolemLspWithHandles readMetadata stdin stdout
 
 {- | The server over the given input and output. Messages pass through
 'rewriteInitializeResponse' until the initialize response has been
 rewritten; the header is added afterwards, since the length may change.
 -}
-runGolemLspWithHandles :: Handle -> Handle -> IO Int
-runGolemLspWithHandles hin hout = do
+runGolemLspWithHandles :: F.FontMetadataReader -> Handle -> Handle -> IO Int
+runGolemLspWithHandles readMetadata hin hout = do
   hSetBuffering hin NoBuffering
   hSetEncoding hin utf8
   hSetBuffering hout NoBuffering
@@ -90,7 +90,7 @@ runGolemLspWithHandles hin hout = do
   encVar <- newTVarIO F.Utf16
   initIdVar <- newTVarIO Nothing
   rewritten <- newTVarIO False
-  def <- serverDefinition encVar initIdVar
+  def <- serverDefinition readMetadata encVar initIdVar
   let rewrite out = do
         done <- readTVarIO rewritten
         if done
@@ -135,8 +135,8 @@ rewriteInitializeResponse lid enc bytes = do
       result' = KM.insert "capabilities" (J.Object caps') result
   pure (J.encode (J.Object (KM.insert "result" (J.Object result') msg)))
 
-serverDefinition :: TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> IO (ServerDefinition ())
-serverDefinition encVar initIdVar = do
+serverDefinition :: F.FontMetadataReader -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> IO (ServerDefinition ())
+serverDefinition readMetadata encVar initIdVar = do
   wsVar <- newTVarIO Nothing
   gen <- newTVarIO 0
   rootVar <- newTVarIO "."
@@ -164,7 +164,7 @@ serverDefinition encVar initIdVar = do
             writeTVar encVar (F.chooseEncoding (offeredEncodings params))
             writeTVar initIdVar (Just lid)
           pure (Right env),
-        staticHandlers = \caps -> handlers (supportsPrepareRename caps) encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar,
+        staticHandlers = \caps -> handlers readMetadata (supportsPrepareRename caps) encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar,
         interpretHandler = \env -> Iso (runLspT env) liftIO,
         options =
           defaultOptions
@@ -252,8 +252,8 @@ supportsPrepareRename _ = False
 -- | The registration of the watched table files (golem-eval ADR 0004).
 type WatchToken = RegistrationToken Method_WorkspaceDidChangeWatchedFiles
 
-handlers :: Bool -> TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe FilePath) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
-handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar =
+handlers :: F.FontMetadataReader -> Bool -> TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe FilePath) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
+handlers readMetadata prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
         root <- liftIO (readTVarIO rootVar)
@@ -424,7 +424,7 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
               off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
               pure (F.tomlFileCompletions p text off)
           _ -> atPosition doc pos $ \ws p off -> do
-            fontCandidates <- liftIO (F.fontMetadataCompletions ws p off)
+            fontCandidates <- liftIO (F.fontMetadataCompletions readMetadata ws p off)
             pure (F.completions ws p off <> fontCandidates)
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),

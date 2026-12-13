@@ -25,6 +25,8 @@ module Golem.Lsp.Features
     emetUnusedPatternEdits,
     CompletionKind (..),
     completions,
+    FontMetadata (..),
+    FontMetadataReader,
     fontMetadataCompletions,
     tomlFileCompletions,
     isSettingsFile,
@@ -52,7 +54,7 @@ import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
 import Data.Either (fromRight, rights)
 import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -72,7 +74,6 @@ import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
 import Golem.Fmt (FormatResult (..), formatWithOverrides)
-import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
@@ -1431,9 +1432,14 @@ argumentPrefix key text = case T.breakOnEnd (" " <> key <> "=") text of
   (after, value) | not (T.null after), let quoted = T.isPrefixOf "\"" value, if quoted then T.count "\"" value == 1 else not (T.any (== ' ') value) -> Just value
   _ -> Nothing
 
+-- | Candidate instance names and axis defaults of one resolved font face.
+data FontMetadata = FontMetadata ![Text] ![(Text, Double)]
+
+type FontMetadataReader = BS.ByteString -> IO (Maybe FontMetadata)
+
 -- | Query a project-local face only when the role and the file are known.
-fontMetadataCompletions :: Workspace -> FilePath -> Int -> IO [Completion]
-fontMetadataCompletions ws path off = case context of
+fontMetadataCompletions :: FontMetadataReader -> Workspace -> FilePath -> Int -> IO [Completion]
+fontMetadataCompletions readMetadata ws path off = case context of
   Nothing -> pure []
   Just (key, prefix, file) -> do
     let root = wsRoot ws
@@ -1443,10 +1449,9 @@ fontMetadataCompletions ws path off = case context of
             Left _ -> pure []
             Right rel -> do
               bytes <- BS.readFile (root </> rel)
-              result <- loadFont bytes
-              pure (either (const []) (candidates key prefix) result)
+              maybe [] (candidates key prefix) <$> readMetadata bytes
     checked <- try @IOException query
-    pure (either (const []) id checked)
+    pure (fromRight [] checked)
   where
     context = do
       src <- sourceOf ws path
@@ -1468,7 +1473,7 @@ fontMetadataCompletions ws path off = case context of
       (key, prefix) <- listToMaybe [(key, p) | key <- ["instance", "axes"], Just p <- [argumentPrefix key command]]
       font <- Map.lookup role (stFonts style)
       guard (null (frUnicodeFonts font))
-      case nub (mapMaybe id [frJa font, frLatin font]) of
+      case nub (catMaybes [frJa font, frLatin font]) of
         [file] -> Just (key, prefix, file)
         _ -> Nothing
 
@@ -1480,15 +1485,15 @@ fontMetadataCompletions ws path off = case context of
              in if T.null rest then Nothing else Just (T.dropAround (== '"') (T.strip name))
       _ -> Nothing
 
-    candidates key prefix font =
+    candidates key prefix (FontMetadata instances axes) =
       let quoted = T.isPrefixOf "\"" prefix
           part = T.stripStart (T.takeWhileEnd (/= ',') (T.dropWhile (== '"') prefix))
           label = fontCompletionValue quoted
        in case key of
             "instance" ->
-              [Completion (label name) CkSettingValue | name <- fontInstanceNames font, T.toCaseFold part `T.isPrefixOf` T.toCaseFold name]
+              [Completion (label name) CkSettingValue | name <- instances, T.toCaseFold part `T.isPrefixOf` T.toCaseFold name]
             _ ->
-              [Completion (label (axisTag axis <> "=" <> T.pack (showFFloat Nothing (axisDefault axis) ""))) CkSettingValue | axis <- fontAxes font, part `T.isPrefixOf` axisTag axis]
+              [Completion (label (tag <> "=" <> T.pack (showFFloat Nothing value ""))) CkSettingValue | (tag, value) <- axes, part `T.isPrefixOf` tag]
 
 -- | The names a source lists by @import of a .emet that are functions of a kind, by their aliases (root ADR 0451, root ADR 0458).
 listedNamesOf :: Workspace -> Source -> Kind -> [Text]

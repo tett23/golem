@@ -398,7 +398,7 @@ buildCore inMemory opts0 = do
                 not (hasErrors (finish evDiags)),
                 bookHasInline isFontAxes book -> do
                   let modes = webFontModes declared targets
-                  resolver <- webAxisResolver opts e diagFid missing book (True `elem` modes)
+                  resolver <- webAxisResolver opts e diagFid missing book (or modes)
                   let sites =
                         [ renderXhtml (htmlConfig (optProfile opts == Dev) embed e book missing Map.empty (resolver embed)) (projectFiles project) book
                         | embed <- modes
@@ -972,7 +972,7 @@ writeTargetsChecked inMemory opts e diagFid book missing targets = do
   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
   let declared = manifestTargets (projectManifest (evProject e))
       modes = webFontModes declared targets
-  resolver <- webAxisResolver opts e diagFid missing book (True `elem` modes)
+  resolver <- webAxisResolver opts e diagFid missing book (or modes)
   let hcfgOf embed = htmlConfig (optProfile opts == Dev) embed e book missing bib (resolver embed)
       originalSite = renderXhtml (hcfgOf True) ft book
   (webBook, webDiags) <-
@@ -1014,7 +1014,7 @@ webAxisResolver opts e fid missing book needsEmbed
       let present = mfilter (`Map.notMember` missing)
           roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
       embedded <- if needsEmbed then Just <$> webInlineFontAxes (optFiles opts) fid roles else pure Nothing
-      pure (\embed -> Just (select embedded embed))
+      pure (Just . select embedded)
   where
     select embedded embed role latin scope =
       (if embed then (\resolve -> resolve role latin scope) =<< embedded else Nothing)

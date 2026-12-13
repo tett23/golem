@@ -32,7 +32,6 @@ library
     , golem-emet
     , golem-evaluate
     , golem-eval
-    , golem-font
     , golem-fmt
     , golem-lint
     , golem-parser

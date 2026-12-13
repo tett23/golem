@@ -156,7 +156,7 @@ fileRenameTests =
           TIO.writeFile (root </> "旧 章.gm") "# Old\n"
           (serverIn, clientOut) <- createPipe
           (clientIn, serverOut) <- createPipe
-          void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
           (edits, noSecondEdit) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} LT.fullLatestClientCaps root $ do
             let L.Uri old = L.filePathToUri (root </> "旧 章.gm")
                 L.Uri new = L.filePathToUri (root </> "新 章.gm")

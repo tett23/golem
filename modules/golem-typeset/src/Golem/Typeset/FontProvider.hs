@@ -16,6 +16,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM)
+import Data.Either (fromLeft)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Function (on)
@@ -182,7 +183,7 @@ scopedCoordinates fid path font = foldM apply (fontCoordinates font)
           axisSource tag = fromMaybe (mkSpan fid 0 0) (lookup tag [(t, at) | (at, t, _) <- axes])
           outside = [AxisOutOfRange tag (fromRational v) (lo, hi) | (_, tag, v) <- axes, Just (lo, hi) <- [Map.lookup tag bounds], v < toRational lo || v > toRational hi]
           result = fontInstanceCoordinates font requested
-          errors = either id (const []) result
+          errors = fromLeft [] result
           located e = [(d {diagSpan = source e}) | d <- instanceDiagnostics fid "inline" path [e]]
           failures = concatMap located (nub (errors <> outside))
        in case (failures, result, name) of
@@ -372,7 +373,7 @@ provide fid faces body roles ruleFaces variants =
     UAX #50, is turned: its horizontal glyphs and advances (golem-driver ADR
     0015). The clusters are numbered by character in the whole text. -}
     shapeText s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
-      either (const []) (\(ix, gid) -> directGlyph ix gid) (resolveCid s request t)
+      either (const []) (uncurry directGlyph) (resolveCid s request t)
       where
         directGlyph ix gid =
           let f = fontAt ix
@@ -522,7 +523,7 @@ provide fid faces body roles ruleFaces variants =
                           Nothing -> Left [diagnostic "G08121" Error cidAt ("指定した CID がフォントにありません: " <> T.pack (show cid))]
         VariationRequest {} -> Left []
     validate s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
-      either id (const []) (resolveCid s request t)
+      fromLeft [] (resolveCid s request t)
     validate s@ScopedShaping {shInlineGlyph = request} t =
       let gs = shaped s t
           actual = nubOrd (map shFace gs)

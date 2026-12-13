@@ -1624,7 +1624,7 @@ fontText c emit input
     f = cInlineFont c
     role = ifRole f
     initial = Map.fromList (Map.findWithDefault [] role (hcFontRoleFeatures cfg))
-    proportional = Map.fromList [((if hcVertical cfg then "vpal" else "palt"), 1) | ifProportional f]
+    proportional = Map.fromList [(if hcVertical cfg then "vpal" else "palt", 1) | ifProportional f]
     settings = Map.unions [fromMaybe Map.empty (ifOverrides f), proportional, ifStyleFeatures f, initial]
     feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]
     render :: Maybe (Text, Either [Diagnostic] [(Text, Double)]) -> Text -> [Node]

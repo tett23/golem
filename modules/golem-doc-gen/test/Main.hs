@@ -48,6 +48,10 @@ data InlineKind
   | KKenten
   | KColor
   | KCharStyle
+  | KVariationGlyph
+  | KDirectCid
+  | KOpenTypeFeatures
+  | KFontAxes
   | KTcy
   | KWarichu
   | KUpright
@@ -97,6 +101,10 @@ inlineKind = \case
   Kenten {} -> KKenten
   Color {} -> KColor
   CharStyle {} -> KCharStyle
+  VariationGlyph {} -> KVariationGlyph
+  DirectCid {} -> KDirectCid
+  OpenTypeFeatures {} -> KOpenTypeFeatures
+  FontAxes {} -> KFontAxes
   Tcy {} -> KTcy
   Warichu {} -> KWarichu
   Upright {} -> KUpright
@@ -152,6 +160,8 @@ kinds = foldMap block . docBlocks
       Kenten _ _ is -> inlines is
       Color _ _ is -> inlines is
       CharStyle _ _ is -> inlines is
+      OpenTypeFeatures _ _ is -> inlines is
+      FontAxes _ _ _ is -> inlines is
       Note _ _ _ bs -> foldMap inlines (noteParagraphs bs)
       Sidenote _ _ _ bs -> foldMap inlines (noteParagraphs bs)
       Endnote _ _ _ bs -> foldMap inlines (noteParagraphs bs)
@@ -162,6 +172,8 @@ kinds = foldMap block . docBlocks
       Distribute _ _ is -> inlines is
       Fill {} -> mempty
       Text {} -> mempty
+      VariationGlyph {} -> mempty
+      DirectCid {} -> mempty
       Tcy {} -> mempty
       Warichu {} -> mempty
       Upright {} -> mempty

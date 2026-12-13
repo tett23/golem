@@ -388,7 +388,7 @@ typeDefinitionTests =
         withTypes $ \dir _ -> do
           (serverIn, clientOut) <- createPipe
           (clientIn, serverOut) <- createPipe
-          void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
           (initialized, reply) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
             initialized <- LT.initializeResponse
             doc <- LT.openDoc "a.gm" "golem"
@@ -445,7 +445,7 @@ sessionTests =
     withFunctions $ \dir _ -> do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
-      void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
       (tokens, names, hovered, renamedFiles, details) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
         doc <- LT.openDoc "fn/book.emet" "emet"
         rsp <- LT.request M.SMethod_TextDocumentSemanticTokensFull (L.SemanticTokensParams Nothing Nothing doc)
@@ -536,7 +536,7 @@ prepareRenameTests =
     inSession dir caps act = do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
-      void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
       LT.runSessionWithHandles clientOut clientIn LT.defaultConfig caps dir act
       hClose clientOut
     prepareProvider = do
@@ -558,7 +558,7 @@ quickFixTests =
     withFunctions $ \dir _ -> do
       (serverIn, clientOut) <- createPipe
       (clientIn, serverOut) <- createPipe
-      void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+      void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
       let uri = L.filePathToUri (dir </> "fn/lib.emet")
           doc = L.TextDocumentIdentifier uri
           unused = "pub twice :: Nat -> Nat -> Nat\ntwice n x = n * 2\n"
