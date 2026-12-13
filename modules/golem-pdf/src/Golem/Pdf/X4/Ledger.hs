@@ -13,6 +13,11 @@ module Golem.Pdf.X4.Ledger
     LedgerRule (..),
     RuleKind (..),
     RuleState (..),
+    Reading (..),
+    Condition (..),
+    Observation (..),
+    Comparison (..),
+    resolveCondition,
     Reason (..),
     Limits (..),
     SpotPattern (..),
@@ -26,8 +31,10 @@ where
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Char (isAlphaNum, isAscii)
 import Data.List (sort, sortOn)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -44,7 +51,47 @@ import Text.Read (readMaybe)
 data RuleKind = FileRule | Recommendation | ExternalRequirement | WriterDuty | ReaderDuty
   deriving stock (Eq, Ord, Show)
 
--- | The state of a row: closed in one of these (acceptance criterion A1).
+-- | The reading of one condition, after checking the normative references.
+data Reading = Specified !Condition | Contradiction | Omission | Unverified
+  deriving stock (Eq, Show)
+
+data Condition = Permitted | Prohibited
+  deriving stock (Eq, Show)
+
+-- | The text identifies the item, page and location of a particular finding.
+-- A skipped or interrupted inspection is Inconclusive, never NoError.
+data Observation = TargetError !Text | TargetWarning !Text | NoError | Inconclusive
+  deriving stock (Eq, Show)
+
+-- | Two runs each of the positive control, negative control and subject
+-- for one condition, with the same pinned Acrobat build and profile.
+data Comparison = Comparison
+  { positiveControl :: !(Observation, Observation),
+    negativeControl :: !(Observation, Observation),
+    subjectRuns :: !(Observation, Observation)
+  }
+  deriving stock (Eq, Show)
+
+-- | Resolve a condition when reviewing a ledger (golem-pdf ADR 0024).
+-- The checker uses the frozen result, never a local Acrobat installation.
+resolveCondition :: Reading -> Maybe Comparison -> Either Reason Condition
+resolveCondition (Specified c) _ = Right c
+resolveCondition Unverified _ = Left PendingEvidence
+resolveCondition _ (Just (Comparison positive negative subject))
+  | Just Prohibited <- result positive,
+    Just Permitted <- result negative,
+    Just c <- result subject = Right c
+  where
+    result (a, b)
+      | a /= b = Nothing
+      | otherwise = case a of
+          TargetError t | not (T.null (T.strip t)) -> Just Prohibited
+          TargetWarning t | not (T.null (T.strip t)) -> Just Permitted
+          NoError -> Just Permitted
+          _ -> Nothing
+resolveCondition _ _ = Left PendingEvidence
+
+-- | PendingEvidence leaves a decision open (golem-pdf ADR 0024).
 data RuleState
   = Decided
   | -- | a rule that may not be decided, for this reason
@@ -135,7 +182,12 @@ parseLedger files = do
   let sorted = sortOn fst files
       table name = maybe (Left (T.pack name <> " がありません")) Right (lookup name sorted)
       ruleTables = [f | f@(name, _) <- sorted, takeExtension name == ".tsv", name `notElem` otherTables]
-  rules <- concat <$> traverse (uncurry ruleRows) ruleTables
+  rawRules <- concat <$> traverse (uncurry ruleRows) ruleTables
+  pending <- table "decisions.tsv" >>= pendingDecisions
+  let hold r
+        | ruleId r `Set.member` pending, ruleState r == Decided = r {ruleState = Undecidable PendingEvidence}
+        | otherwise = r
+      rules = map hold rawRules
   let ids = Map.fromListWith (+) [(ruleId r, 1 :: Int) | r <- rules]
   case [i | (i, n) <- Map.toList ids, n > 1] of
     [] -> pure ()
@@ -162,6 +214,48 @@ parseLedger files = do
       [i, prefix, suffixes, _] -> SpotPattern i prefix [if s == "-" then "" else s | s <- T.splitOn "," suffixes]
       _ -> SpotPattern "" "" []
     hex = T.pack . concatMap (printf "%02x") . BS.unpack
+
+-- | Only the last column identifies whole conditions to defer. The third
+-- column also lists mixed rules with independent normative requirements.
+pendingDecisions :: ByteString -> Either Text (Set.Set Text)
+pendingDecisions bytes = do
+  let header = "決定\t判定\t台帳の行\t合わせ方\t判定根拠\t従来との差\t根拠の詳細\t保留する行"
+  unless (take 1 (lines' bytes) == [header]) (Left "判定の決定の見出しが台帳の列でありません")
+  body <- rows 8 bytes
+  let ids = [i | i : _ <- body]
+  unless (sort ids == [T.pack (printf "D-%03d" n) | n <- [1 .. 86 :: Int]]) (Left "判定の決定 D-001 から D-086 に漏れか重複があります")
+  Set.fromList . concat <$> traverse held body
+  where
+    held [i, _, linked, adjusted, basis, difference, detail, targets] = do
+      let names = if targets == "-" then [] else T.splitOn "," targets
+          reviewed = case basis of
+            "規格" -> difference == "維持"
+            "対象外" -> difference == "維持"
+            "保留" -> difference == "保留"
+            "Acrobat" -> difference `elem` ["維持", "変更"] && pinnedRecord detail
+            _ -> False
+      when (any ((`elem` ["", "-", "未記入"]) . T.strip) [adjusted, detail]) (Left (i <> " の合わせ方か根拠がありません"))
+      unless (reviewed && (linked /= "-" || basis == "対象外")) (Left (i <> " の判定根拠か従来との差が不正です"))
+      unless (null names || (basis == "保留" && Set.size (Set.fromList names) == length names && all (\n -> not (T.null n) && n `elem` T.splitOn "," linked) names))
+        (Left (i <> " の保留する行が判定根拠か台帳の行と一致しません"))
+      pure names
+    held _ = Left "判定の決定の列が足りません"
+
+-- | The evidence bytes are checked when freezing the ledger. A run does
+-- not read external files or inspect the installed Acrobat version.
+pinnedRecord :: Text -> Bool
+pinnedRecord detail = case reverse (T.splitOn " " detail) of
+  digest : path : rest
+    | Just file <- T.stripPrefix "evidence/" path >>= T.stripSuffix ".md" ->
+        let reason = T.intercalate " " (reverse rest)
+            explained prefix = maybe False (not . T.null . T.strip) (T.stripPrefix prefix reason)
+            allowed c = isAscii c && (isAlphaNum c || c `elem` ("_-" :: String))
+         in any explained ["矛盾:", "記述なし:"]
+              && not (T.null file)
+              && T.all allowed file
+              && T.length digest == 64
+              && T.all (\c -> c `elem` ("0123456789abcdef" :: String)) digest
+  _ -> False
 
 -- | The rows of a table of n columns after its header.
 rows :: Int -> ByteString -> Either Text [[Text]]

@@ -12,10 +12,12 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Pdf (reasonText, verifyPdf, x4Ledger, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Writer (registeredConditions)
 import Golem.Pdf.X4.Ledger
 import Golem.Pdf.X4.Validate
+import System.Directory (listDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
 import X4Pdf
@@ -261,6 +263,7 @@ x4ValidateTests =
         let changed = [(n, if n == "limits.tsv" then BC.pack (map (\c -> if c == '6' then '7' else c) (BC.unpack b)) else b) | (n, b) <- files]
         either (const (pure ())) (const (assertFailure "accepted")) (parseLedger changed)
         unless (either (const False) (const True) (parseLedger files)) (assertFailure "the tables alone are refused"),
+      evidenceTests,
       registryTests
     ]
 
@@ -347,3 +350,120 @@ hexOf :: ByteString -> ByteString
 hexOf = BS.concatMap (\w -> BC.pack [digit (w `div` 16), digit (w `mod` 16)])
   where
     digit d = "0123456789abcdef" !! fromIntegral d
+
+evidenceTests :: TestTree
+evidenceTests =
+  testGroup
+    "golem-pdf ADR 0024: evidence"
+    [ testCase "golem-pdf ADR 0024 I3: a ledger row with an unresolved basis is not a pass" $ do
+        files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) ["limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv", "decisions.tsv", "icc-registry-names.tsv"]
+        let sample = TE.encodeUtf8 $ T.unlines
+              [ "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考",
+                "X4-ENCRYPT-01\tD-001\tファイルの規則\tいいえ\t常時\t未確定\t-\tencryption\t判定不能:判定の根拠が未確定\t-\t-"
+              ]
+        ledger <- either (assertFailure . T.unpack) pure (parseLedger (("sample.tsv", sample) : files))
+        let checked = check ledger minimalPdf
+        validationConclusion checked @?= Undecided
+        fmap reasonText (outcomeOf "X4-ENCRYPT-01" checked >>= reasonOf) @?= Just "判定の根拠が未確定",
+      testCase "golem-pdf ADR 0024 I3: D-050 separates a document type declaration from malformed XML" $
+        withLedger $ \full -> do
+          let rule = "XMP-013"
+              xmp = BC.breakSubstring "<x:xmpmeta" minimalXmp
+              sample insertion = setObject 3 (stream "/Type /Metadata /Subtype /XML" (fst xmp <> insertion <> snd xmp)) minimalPdf
+              document = sample "<!DOCTYPE x:xmpmeta>"
+              findings = verifyPdf (render document)
+          outcomeOf rule (check full minimalPdf) @?= Just NotApplicable
+          outcomeOf rule (check full document) @?= Just (Undetermined PendingEvidence)
+          [(x4Ledger p, x4Reason p) | p <- findings] @?= [(rule, Just PendingEvidence)]
+          outcomeOf rule (check full (sample "<!-- <!DOCTYPE x:xmpmeta> -->")) @?= Just NotApplicable
+          outcomeOf "X4-XMP-06" (check full (sample "<!BAD>")) @?= Just Violates
+          outcomeOf "X4-XMP-06" (check full (sample "<!DOCTYPE x:xmpmeta><!BAD>")) @?= Just Violates
+          outcomeOf "X4-PRESENT-02" (check full (pageWith "/PresSteps << >>" "" document)) @?= Just Violates
+          let internal = sample "<!DOCTYPE x:xmpmeta [<!ENTITY label 'example'>]>"
+          outcomeOf rule (check full internal) @?= Just (Undetermined PendingEvidence)
+          assertBool "no DTD expansion" (all x4Unchecked (verifyPdf (render internal)))
+          outcomeOf rule (check full (sample "<!DOCTYPE x:xmpmeta SYSTEM 'urn:example:dtd'>")) @?= Just (Undetermined PendingEvidence),
+      testCase "golem-pdf ADR 0024 I1, I2: 規格と実測の優先順位を守る" $ do
+        let errorHit = TargetError "1:4 エラー"
+            yes = repeated errorHit
+            no = repeated NoError
+            evidence pair = Just (Comparison yes no pair)
+        forM_ [evidence yes, evidence no, Nothing] $ \proof ->
+          forM_ [Permitted, Prohibited] $ \rule ->
+            resolveCondition (Specified rule) proof @?= Right rule
+        forM_ [Contradiction, Omission] $ \gap -> do
+          resolveCondition gap (evidence yes) @?= Right Prohibited
+          resolveCondition gap (evidence no) @?= Right Permitted
+          resolveCondition gap (evidence (repeated (TargetWarning "1:4 警告"))) @?= Right Permitted,
+      testCase "golem-pdf ADR 0024 I3: 根拠の保留を集約しても失わない" $ do
+        let hit = TargetError "1:4 エラー"
+            yes = repeated hit
+            no = repeated NoError
+            both = Comparison yes no
+        forM_
+          [ (Unverified, Just (both yes)),
+            (Omission, Nothing),
+            (Omission, Just (Comparison no no no)),
+            (Contradiction, Just (Comparison yes yes yes)),
+            (Omission, Just (both (hit, NoError))),
+            (Omission, Just (both (hit, TargetError "1:5 エラー"))),
+            (Contradiction, Just (both (repeated Inconclusive)))
+          ]
+          $ \(basis, proof) -> resolveCondition basis proof @?= Left PendingEvidence
+        withLedger $ \full -> do
+          let rule = "X4-ENCRYPT-01"
+              held r = if ruleId r == rule then r {ruleState = Undecidable PendingEvidence} else r
+              subset = only [rule, "X4-PRESENT-02"] full
+              ledger = subset {ledgerRules = map held (ledgerRules subset)}
+              invalid = pageWith "/PresSteps << >>" "" minimalPdf
+              v = check ledger invalid
+              fs = preflightWithLedger ledger (render invalid)
+          validationConclusion v @?= Nonconforming
+          outcomeOf rule v @?= Just (Undetermined PendingEvidence)
+          [(x4Unchecked p, x4Reason p) | p <- fs, x4Ledger p == rule] @?= [(True, Just PendingEvidence)]
+          assertBool "retains an independent violation" (any (not . x4Unchecked) fs),
+      testCase "golem-pdf ADR 0024 I4: 固定した台帳で結果を再現する" $ do
+        names <- filter (T.isSuffixOf ".tsv" . T.pack) <$> listDirectory ledgerDir
+        files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) names
+        let run tables = do
+              ledger <- parseLedger tables
+              let pdf = render (pageWith "/PresSteps << >>" "" minimalPdf)
+              pure (TE.encodeUtf8 (T.pack (show (validate ledger none pdf, preflightWithLedger ledger pdf))))
+        normal <- either (assertFailure . T.unpack) pure (run files)
+        run (reverse files) @?= Right normal,
+      testCase "golem-pdf ADR 0024 A1: reject unreviewed or contradictory rows" $ do
+        files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) ["limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv", "icc-registry-names.tsv"]
+        decisions <- TE.decodeUtf8 <$> BS.readFile (ledgerDir <> "/decisions.tsv")
+        let change i value line
+              | "D-050\t" `T.isPrefixOf` line = T.intercalate "\t" (take i cells <> [value] <> drop (i + 1) cells)
+              | otherwise = line
+              where
+                cells = T.splitOn "\t" line
+            bad source = case parseLedger (("decisions.tsv", TE.encodeUtf8 source) : files) of
+              Left _ -> pure ()
+              Right _ -> assertFailure "accepted invalid decision"
+        let proof reason path digest = T.unlines (map (change 4 "Acrobat" . change 5 "変更" . change 6 (T.intercalate " " [reason, path, digest]) . change 7 "-") (T.lines decisions))
+            hash = T.replicate 64 "a"
+            evidence = "evidence/d-050.md"
+        forM_ ["矛盾:二つの規定", "記述なし:規範参照に条件がない"] $ \reason ->
+          case parseLedger (("decisions.tsv", TE.encodeUtf8 (proof reason evidence hash)) : files) of
+            Right _ -> pure ()
+            Left err -> assertFailure (T.unpack err)
+        bad (proof "矛盾:" evidence hash)
+        bad (proof "未確認" evidence hash)
+        bad (proof "記述なし:範囲" "evidence/../sample.md" hash)
+        bad (proof "矛盾:規定" evidence (T.toUpper hash))
+        bad (proof "矛盾:規定" evidence (T.drop 1 hash))
+        bad (T.replace "判定根拠" "別の列" decisions)
+        forM_ [(4,"Acrobat"),(5,"維持"),(6,"-"),(6,"未記入"),(7,"XMP-013,XMP-013")] $ \(i, value) ->
+          bad (T.unlines (map (change i value) (T.lines decisions))),
+      testCase "golem-pdf ADR 0024 A1: every pending condition is linked to a reviewed decision" $ do
+        rows <- drop 1 . map (T.splitOn "\t") . T.lines . TE.decodeUtf8 <$> BS.readFile (ledgerDir <> "/decisions.tsv")
+        let pending = [i | [_, _, _, _, "保留", _, _, ids] <- rows, ids /= "-", i <- T.splitOn "," ids]
+        assertBool "no held rules in the review" (not (null pending))
+        withLedger $ \ledger -> do
+          let states = Map.fromList [(ruleId r, ruleState r) | r <- ledgerRules ledger]
+          forM_ pending $ \i -> Map.lookup i states @?= Just (Undecidable PendingEvidence)
+    ]
+  where
+    repeated r = (r, r)
