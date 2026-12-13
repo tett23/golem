@@ -1,6 +1,6 @@
 # ADR 0690: TikZ の直線を二重線で描く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

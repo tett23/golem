@@ -1,6 +1,6 @@
 # ADR 0642: TikZ の図
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"範囲","by":["docs/adr/0690-draw-tikz-double-lines.md"],"kind":"supplement"}]
 
 ## 文脈
 
