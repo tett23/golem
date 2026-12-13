@@ -22,6 +22,7 @@ import Golem.Driver (CropMarks (NoMarks), Evaluated (..), Target (TargetHtml), e
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Svg (readSvg)
+import Golem.Svg qualified as Svg
 import Golem.Syntax (Diagnostic (..), FileId (..), Profile (..))
 import Golem.Syntax.ShowTree (showTree)
 import Golem.TestSupport.Heading (headingLimitSource)
@@ -74,17 +75,56 @@ standaloneSvgTests =
           golemAt root args >>= (@?= (ExitSuccess, svg, ""))
           golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
           readFile (root </> "out.svg") >>= (@?= svg),
-      testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
-        withSystemTempDirectory "golem-svg-gradient" $ \root -> do
-          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
-          writeFile (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
+      testCase "root ADR 0584 I2, I3, A2: the SVG reader preserves both curved fills in their translated group" $
+        withSystemTempDirectory "golem-svg-gradients" $ \root -> do
+          writeFile (root </> "art.emet") $
+            unlines
+              [ "pub block art :: Layout.Drawing",
+                "art = Layout.Drawing 100 90 \"Curved gradients\" [",
+                "  Layout.Group (Layout.Translate 4 8) [",
+                "    Layout.Path (Just (Layout.GradientFill \"axial\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath],",
+                "    Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 45 4, Layout.CurveTo 42 8 56 20 64 12, Layout.ClosePath]",
+                "  ]",
+                "]"
+              ]
+          writeFile (root </> "paint.toml") $
+            unlines
+              [ "[color.swatches]",
+                "black = { cmyk = [0, 0, 0, 100] }",
+                "white = { cmyk = [0, 0, 0, 0] }",
+                "[gradients.axial]",
+                "kind = \"linear\"",
+                "from = [\"0pt\", \"0pt\"]",
+                "to = [\"24pt\", \"12pt\"]",
+                "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]",
+                "[gradients.focal]",
+                "kind = \"radial\"",
+                "center = [\"55pt\", \"11pt\"]",
+                "radius = \"12pt\"",
+                "stops = [{ at = 0, color = \"white\" }, { at = 1, color = \"black\" }]"
+              ]
           (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
-          forM_ ["matrix(1 0 0 1 4 8)", "<radialGradient", "gradientUnits=\"userSpaceOnUse\"", "cx=\"10\" cy=\"11\" r=\"12\"", "fill=\"url(#g-0-0-0)\""] $ \part ->
-            assertBool svg (part `isInfixOf` svg)
           case readSvg (TE.encodeUtf8 (T.pack svg)) of
             Left problem -> assertFailure (show problem)
-            Right _ -> pure (),
+            Right drawing -> do
+              let viewport = Svg.Matrix (4 / 3) 0 0 (4 / 3) 0 0
+              Svg.svgSize drawing @?= (400 / 3, 120)
+              case Svg.svgDrawing drawing of
+                [Svg.DGroup outer Nothing [Svg.DGroup local Nothing [Svg.DPath linear first, Svg.DPath radial second]]] -> do
+                  outer @?= viewport
+                  local @?= Svg.Matrix 1 0 0 1 4 8
+                  first @?= [Svg.MoveTo (3, 4), Svg.CurveTo (2, 8) (16, 20) (24, 12), Svg.ClosePath]
+                  second @?= [Svg.MoveTo (45, 4), Svg.CurveTo (42, 8) (56, 20) (64, 12), Svg.ClosePath]
+                  -- The reader resolves url(#...) into the referenced paint.
+                  case (Svg.paGradient linear, Svg.paGradient radial) of
+                    (Just (Svg.LinearGradient from to [(la, dark), (lb, light)]), Just (Svg.RadialGradient center radius [(ra, light'), (rb, dark')])) -> do
+                      (from, to, center, radius) @?= ((0, 0), (24, 12), (55, 11), 12)
+                      (la, lb, ra, rb) @?= (0, 1, 0, 1)
+                      assertBool "the two stop colours differ" (dark /= light)
+                      (dark, light) @?= (dark', light')
+                    gradients -> assertFailure (show gradients)
+                operations -> assertFailure (show operations),
       testCase "root ADR 0584 I1, I2, A1: a manuscript imports and places a local Emet drawing" $
         withSystemTempDirectory "golem-svg-source-import" $ \root -> do
           writeFile (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
