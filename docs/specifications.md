@@ -7890,6 +7890,14 @@ HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素�
 `@need-lines` と `@page-lines` は、Web の媒体が版面の行の格子を持たないので、何も出力しない。
 プレーンテキストは三つの印を出力しない。
 
+### 原稿の範囲を指すアンカー
+
+`Golem.Parser.Anchor` が公開する `anchorV1` は、原稿の UTF-8 バイト列と選択した半開区間を受け取る（[root ADR 0663](adr/0663-layout-source-map.md)）。
+選択範囲を含む最も小さい CST ノードを選び、元のバイト列の SHA-256、CST の経路、そのノードに対する相対バイト区間を返す。
+経路は、子の種類と、同じ種類の兄弟の中で 0 から数えた添字を根からの順に記録する。
+`resolveAnchorV1` に今の原稿と経路を渡すと、対応するノードの元の UTF-8 バイト区間か、該当なしを返す。
+アンカーでは CRLF を一つの改行として解析し、元のバイト範囲とハッシュを保つ。
+
 ### ページの始まりの原稿の位置
 
 `golem build` は、PDF を書くとき、同じ `build/pdf/` に `pages.json` を書く（[docs/adr/0195](adr/0195-page-start-positions-of-pdf.md)）。
