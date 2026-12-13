@@ -468,6 +468,33 @@ pdfConformanceTests =
     parse extra = parseManifest (FileId 0) (manifestWith ["\"a.gm\""] ("[targets.pdf]\n" <> extra))
     conformance t = (tgPdfA t, tgPdfUa t)
 
+pdfVersionTests :: TestTree
+pdfVersionTests =
+  testGroup
+    "PDF version (root ADR 0686)"
+    [ testCase "root ADR 0686 I2: the two PDF tables accept 2.0 independently" $
+        forM_ ["pdf", "pdf-screen"] $ \target -> do
+          let src = fixture target "\"2.0\""
+          case parseManifest (FileId 0) src of
+            Left ds -> assertFailure (show ds)
+            Right m ->
+              map (pdfVersionFor (manifestTargets m)) [False, True]
+                @?= (if target == "pdf" then [Pdf20, Pdf17] else [Pdf16, Pdf20])
+          manifestChoiceValues ["targets", target, "pdf-version"] False @?= ["2.0"],
+      testCase "root ADR 0686 I3: unsupported version values report their full token range" $
+        forM_ ["pdf", "pdf-screen"] $ \target ->
+          forM_ ["\"1.6\"", "'1.7'", "true", "2.0", "[ [\"2.0\"], { item = \"2.0\" } ]"] $ \value -> do
+            let src = fixture target value
+                key = "pdf-version = "
+                start = BS.length (TE.encodeUtf8 (fst (T.breakOn key src) <> key))
+                end = start + BS.length (TE.encodeUtf8 value)
+            case parseManifest (FileId 0) src of
+              Left ds -> map (\d -> (diagCode d, diagSpan d)) ds @?= [(DiagnosticCode "G03001", mkSpan (FileId 0) start end)]
+              Right _ -> assertFailure "accepted an unsupported PDF version"
+    ]
+  where
+    fixture target value = manifestWith ["\"a.gm\""] ("[targets." <> target <> "]\npdf-version = " <> value <> " # comment\n")
+
 -- | [targets.pdf-screen] (root ADR 0431).
 pdfScreenTableTests :: TestTree
 pdfScreenTableTests =
@@ -477,7 +504,7 @@ pdfScreenTableTests =
         fmap (tgPdfScreen . manifestTargets) (alone "") @?= Right (Just Nothing),
       testCase "root ADR 0431 I8: pdfua = \"1\" is read" $
         fmap (tgPdfScreen . manifestTargets) (alone "pdfua = \"1\"\n") @?= Right (Just (Just PdfUa1)),
-      testCase "root ADR 0431 I8: a key other than pdfua, and a pdfua other than \"1\", are G03001" $
+      testCase "root ADR 0431 I8: print-only keys and unsupported screen PDF/UA values are G03001" $
         mapM_
           (\v -> (v, codes (alone v)) @?= (v, ["G03001"]))
           ["pdfa = \"2a\"\n", "pdfua = \"2\"\n", "pdfua = 1\n", "isbn = \"978-4-00-000000-0\"\n", "intent = \"x.icc\"\n"],
@@ -1548,6 +1575,7 @@ tests =
       pluginDataTests,
       pluginPathTests,
       pdfConformanceTests,
+      pdfVersionTests,
       pdfScreenTableTests,
       pageNumberingTests,
       indexStyleTests,

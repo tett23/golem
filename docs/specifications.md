@@ -47,7 +47,7 @@ Golem はこの性質をプレーンテキストの上で実現する。
 
 同一の原稿から次の四つを生成する。
 
-- 商業入稿に耐える印刷用 PDF（PDF/X-4、ISO 15930-7:2010）。`--target pdf-screen` で選んだときだけ、同じ組版から画面で読むための PDF 1.7 も作る（「画面で読む PDF」の節）
+- 商業入稿に耐える印刷用 PDF（PDF/X-4、ISO 15930-7:2010）。`--target pdf-screen` で選んだときだけ、同じ組版から画面で読むための PDF も作る（「画面で読む PDF」の節）
 - EPUB
 - HTML
 - プレーンテキスト（縦書きと横書きの二変種。横書きはブログ等への転載用）
@@ -78,8 +78,9 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 その PDF は PDF/X-4 の要件を満たさないので、`golem preflight` の `pdf-x` の検査は、欠けた要件を一つずつ並べず、出力インテントがないことの G09014 を一つだけ出す（「golem preflight」の節）。
 `intent` のファイルがないときは G08006 のエラーとし、PDF を書かない（「style.toml」の節、[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。
 
-`pdf` のターゲットの PDF では、版（1.6）、各ページの `TrimBox` と `BleedBox`、フォントの埋め込み、文書情報辞書の `Title`、日時、`Producer` を、`intent` の有無によらず書く。
-画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、版を 1.7 とする（「画面で読む PDF」の節）。
+`pdf` のターゲットの PDF では、各ページの `TrimBox` と `BleedBox` とフォントの埋め込みを `intent` の有無によらず書く。
+版を指定しない `pdf` では、版を 1.6 とし、文書情報辞書に `Title`、日時、`Producer` を書く。
+画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、既定の版を 1.7 とする（「画面で読む PDF」の節）。
 
 ### PDF の題と言語
 
@@ -237,9 +238,20 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 `verapdf.sh` は、`screen/` の PDF を `-f ua1` だけで検証する。
 画面で読む PDF は PDF/A を宣言しないので、`-f 2a` では検証しない。
 
+### PDF 2.0
+
+`manifest.toml` の `[targets.pdf]` と `[targets.pdf-screen]` で、`pdf-version = "2.0"` を出力ごとに選べる（[root ADR 0686](adr/0686-select-pdf-2-0-output.md)）。
+同じターゲットで `pdfa` または `pdfua` が有効なら、版を指定した位置にエラーを出す。
+`pdf` で印刷用の `intent` が有効な場合も同じ位置にエラーを出す。
+
+PDF 2.0 では `%PDF-2.0` をヘッダーに書き、最初のトレーラの二つの `ID` に同じ値を入れる。
+この値は、入力、ターゲットと版を区別するインスタンス ID である。
+Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時、Producer、文書 ID とインスタンス ID を含める。
+タグは PDF 1.7 の既定の名前空間で扱う。
+
 ### 画面で読む PDF
 
-`pdf-screen` のターゲットは、PDF/X-4 の制約を持たない、画面で読むための PDF 1.7 を書く（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
+`pdf-screen` のターゲットは、PDF/X-4 の制約を持たない、画面で読むための PDF を書く（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
 電子配布、校正の回覧、ウェブでの公開に使う PDF を、入稿の PDF と同じビルドで作るためである。
 `--target pdf-screen` で選んだときだけ作り、`--target` を省いたビルドでは作らない。
 `--target pdf --target pdf-screen` は、二つの PDF を一度に作る。
@@ -252,7 +264,7 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 
 | 項目 | `pdf` | `pdf-screen` |
 | --- | --- | --- |
-| 版 | 1.6 | 1.7（PDF/UA-1 が基礎とする版。1.7 の機能は新たに使わない） |
+| 既定の版 | 1.6 | 1.7 |
 | 出力インテント | `intent` があれば `OutputIntents`、`GTS_PDFXVersion`、`Trapped` を書く | `intent` があっても書かない |
 | ページの寸法 | `MediaBox`、`TrimBox`、`BleedBox`。`--marks` があればトンボを、`[page]` の `bleed` が 0 より大きければ塗り足しを描く | `pdf` の `TrimBox` の大きさの `MediaBox` を原点に置き、`TrimBox` と `BleedBox` を書かない。塗り足しに伸びた背景と図版は仕上がりの寸法で切れる。トンボ、隠しノンブル、Separation の色空間を書かない |
 | リンク | `intent` があればリンクの注釈を書かず、構造の Link を Span にする | ページのリンクの注釈と文書内の行き先を書き、構造の Link を Link のまま書く |
@@ -271,7 +283,8 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 
 `manifest.toml` の `[targets.pdf-screen]` は、画面で読む PDF の設定の表である。
 書いても、`--target` を省いたビルドのターゲットは変わらない（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)）。
-書けるキーは `pdfua` だけで、値は `[targets.pdf]` と同じく `"1"` だけを受け付ける。
+書けるキーは `pdfua` と `pdf-version` である。
+`pdfua` は `[targets.pdf]` と同じく `"1"` だけを受け付ける。
 `pdfua = "1"` を書けば、XMP に `pdfuaid:part`（`1`）を書いて PDF/UA-1 を宣言し、`pdfua` を書いた `pdf` と同じく G07103 を検査する。
 `pdfa` を含むほかのキーと、`"1"` でない `pdfua` の値は G03001 とし、PDF を書かない。
 `intent` の無い PDF/A を作らないという [docs/adr/0183](adr/0183-tagged-pdf-and-pdf-a.md) の決定に合わせるためである。

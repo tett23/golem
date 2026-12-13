@@ -6,6 +6,7 @@ module Golem.Pdf.X4
     PdfALevel (..),
     PdfUaPart (..),
     xmpPacket,
+    xmpPacket20,
     uuidText,
     X4Problem (..),
     x4Rule,
@@ -72,10 +73,16 @@ schemas it does not define (docs/adr ADR 0183). Fixed key order and
 layout, so it is deterministic.
 -}
 xmpPacket :: Maybe PdfX -> Maybe PdfUaPart -> Text -> Text -> (Integer, Int, Int) -> ByteString -> ByteString -> ByteString
-xmpPacket mpx ua title producer (y, m, d) docId inst =
+xmpPacket mpx ua =
+  xmpWithPeople mpx ua (maybe [] pxCreators mpx, maybe [] pxContributors mpx)
+
+-- | UTF-8 XMP for PDF 2.0, with people from the project metadata.
+xmpPacket20 :: ([Text], [Text]) -> Text -> Text -> (Integer, Int, Int) -> ByteString -> ByteString -> ByteString
+xmpPacket20 = xmpWithPeople Nothing Nothing
+
+xmpWithPeople :: Maybe PdfX -> Maybe PdfUaPart -> ([Text], [Text]) -> Text -> Text -> (Integer, Int, Int) -> ByteString -> ByteString -> ByteString
+xmpWithPeople mpx ua (creators, contributors) title producer (y, m, d) docId inst =
   let date = T.pack (printf "%04d-%02d-%02dT00:00:00Z" y m d)
-      creators = maybe [] pxCreators mpx
-      contributors = maybe [] pxContributors mpx
       pdfA = mpx >>= pxPdfA
       people =
         [ "   <dc:creator><rdf:Seq>" <> T.concat ["<rdf:li>" <> escapeXml c <> "</rdf:li>" | c <- creators] <> "</rdf:Seq></dc:creator>"

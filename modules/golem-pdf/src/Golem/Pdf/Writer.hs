@@ -41,6 +41,7 @@ module Golem.Pdf.Writer
     FontProgram (..),
     Font (..),
     Document (..),
+    PdfVersion (..),
     PageLabelRange (..),
     PageLabelStyle (..),
     Obj,
@@ -51,6 +52,7 @@ module Golem.Pdf.Writer
     writePdf,
     writePdfWith,
     writePdfWithImageDigests,
+    writePdfWithVersion,
     parPages,
     pageStream,
     markBuilder,
@@ -671,6 +673,10 @@ reference name, with their names (golem-pdf ADR 0018): only Japan Color
 registeredConditions :: [(Text, Text)]
 registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
 
+-- | The version selected for a PDF target (root ADR 0686).
+data PdfVersion = Pdf16 | Pdf17 | Pdf20
+  deriving stock (Eq, Show)
+
 -- | Writes the document: 'documentObjects', serialized.
 writePdf :: Document -> ByteString
 writePdf = writePdfWith parPages
@@ -687,6 +693,12 @@ writePdfWithImageDigests :: Map ImageRef ByteString -> Document -> ByteString
 writePdfWithImageDigests digests
   | Map.null digests = writePdf
   | otherwise = serializePdf . documentObjectsWithImages parPages digests
+
+{- | Writes the selected PDF version. The ordered creators and contributors
+supply the metadata for PDF 2.0. Colours and page boxes follow the target.
+-}
+writePdfWithVersion :: PdfVersion -> ([Text], [Text]) -> Map ImageRef ByteString -> Document -> ByteString
+writePdfWithVersion version people digests = serializePdf . documentObjectsForVersion version people parPages digests
 
 {- | Every element of a list sparked to weak head normal form, then each
 waited for in order, and the list itself (parList rseq of the parallel
@@ -753,8 +765,13 @@ documentObjectsWith :: ([ByteString] -> [ByteString]) -> Document -> PdfObjects
 documentObjectsWith strategy = documentObjectsWithImages strategy Map.empty
 
 documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
-documentObjectsWithImages strategy imageDigests input =
-  let doc = printLinksAsText input
+documentObjectsWithImages strategy imageDigests doc =
+  documentObjectsForVersion (if docScreen doc then Pdf17 else Pdf16) ([], []) strategy imageDigests doc
+
+documentObjectsForVersion :: PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsForVersion version people strategy imageDigests input =
+  let isPdf20 = version == Pdf20
+      doc = if isPdf20 then input else printLinksAsText input
       -- the swatches of the PDF for the screen in sRGB (root ADR 0431)
       pages = [if docScreen doc then p {pageContent = map screenContent (pageContent p)} else p | p <- docPages doc]
       fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
@@ -802,25 +819,29 @@ documentObjectsWithImages strategy imageDigests input =
       {- PDF/X-4: the output profile and the XMP metadata come last before
       the information dictionary; PDF/A adds its output intent on the same
       profile, and PDF/UA alone writes XMP too (docs/adr ADR 0183) -}
-      xmp = OStream [("Type", OName "Metadata"), ("Subtype", OName "XML")] (xmpPacket (docPdfX doc) (docPdfUa doc) (docTitle doc) (docProducer doc) (docDate doc) (docId doc) (docInstanceId doc))
-      (xObjs, xCatalog) = case (docPdfX doc, docPdfUa doc) of
-        (Nothing, Nothing) -> ([], [])
-        (Nothing, Just _) -> ([xmp], [("Metadata", ORef afterImages)])
-        (Just px, _) ->
-          let intent s' =
-                ODict
-                  ( [ ("Type", OName "OutputIntent"),
-                      ("S", OName s'),
-                      ("OutputConditionIdentifier", pdfTextString (pxCondition px))
+      packet = if isPdf20 then xmpPacket20 people else xmpPacket (docPdfX doc) (docPdfUa doc)
+      xmp = OStream [("Type", OName "Metadata"), ("Subtype", OName "XML")] (packet (docTitle doc) (docProducer doc) (docDate doc) (docId doc) (docInstanceId doc))
+      metadataOnly = ([xmp], [("Metadata", ORef afterImages)])
+      (xObjs, xCatalog)
+        | isPdf20 = metadataOnly
+        | otherwise = case (docPdfX doc, docPdfUa doc) of
+            (Nothing, Nothing) -> ([], [])
+            (Nothing, Just _) -> metadataOnly
+            (Just px, _) ->
+              let intent s' =
+                    ODict
+                      ( [ ("Type", OName "OutputIntent"),
+                          ("S", OName s'),
+                          ("OutputConditionIdentifier", pdfTextString (pxCondition px))
+                        ]
+                          <> outputConditionEntries (pxCondition px)
+                          <> [("DestOutputProfile", ORef afterImages)]
+                      )
+               in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flate (pxProfile px)), xmp],
+                    [ ("OutputIntents", OArr (intent "GTS_PDFX" : [intent "GTS_PDFA1" | Just _ <- [pxPdfA px]])),
+                      ("Metadata", ORef (afterImages + 1))
                     ]
-                      <> outputConditionEntries (pxCondition px)
-                      <> [("DestOutputProfile", ORef afterImages)]
                   )
-           in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flate (pxProfile px)), xmp],
-                [ ("OutputIntents", OArr (intent "GTS_PDFX" : [intent "GTS_PDFA1" | Just _ <- [pxPdfA px]])),
-                  ("Metadata", ORef (afterImages + 1))
-                ]
-              )
       -- the annotations of each page, the pages in order (docs/adr ADR 0182)
       plateBase = afterImages + length xObjs
       (plateColors, plateStates) = plateResources plateBase marks
@@ -913,11 +934,19 @@ documentObjectsWithImages strategy imageDigests input =
           `addInfo` [("Trapped", OName "False"), ("GTS_PDFXVersion", OStr "PDF/X-4")]
       addInfo (ODict kvs) extra = ODict (kvs <> (if isJust (docPdfX doc) then extra else []))
       addInfo o _ = o
-      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info]
+      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info | not isPdf20]
       size = length objects + 1
       marks = [m | p <- pages, m <- pageMarks p]
       screenRgb = any usesRgb marks
-   in PdfObjects (if docScreen doc then "1.7" else "1.6") objects (ODict [("Size", OInt (fromIntegral size)), ("Root", ORef 1), ("Info", ORef infoObj), ("ID", OArr [OHex (docId doc), OHex (docInstanceId doc)])])
+   in PdfObjects
+        (case version of Pdf16 -> "1.6"; Pdf17 -> "1.7"; Pdf20 -> "2.0")
+        objects
+        ( ODict
+            ( [("Size", OInt (fromIntegral size)), ("Root", ORef 1)]
+                <> [("Info", ORef infoObj) | not isPdf20]
+                <> [("ID", OArr [OHex (if isPdf20 then docInstanceId doc else docId doc), OHex (docInstanceId doc)])]
+            )
+        )
   where
     pageMarks = concatMap contentMarks . pageContent
     fontsOf = \case
