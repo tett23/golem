@@ -482,6 +482,9 @@ CI がその PDF を veraPDF で検証する（[docs/adr/0183](docs/adr/0183-tag
 `manifest.toml` の `[targets.pdf-screen]` に `pdfua = "1"` を書けば、画面で読む PDF に PDF/UA-1 を宣言する。
 
 入稿する PDF は `golem build --target pdf --profile prod` で作る。
+特色や加工版は `style.toml` の `[[plate]]` に宣言し、スウォッチの `plates` で版ごとの濃度を指定する。
+版を宣言した入稿用 PDF の隣に `plates.json` が出る。
+Shem で版別の TIFF を作るときは、PDF と `plates.json` を一緒に渡す。 [root ADR 0660](docs/adr/0660-print-plate-contract.md)
 prod の PDF ビルドがエラーで書けなければ、前の `build/pdf/` と `pages.json` を片付ける。dev では前の結果を残す（[ADR 0326](./docs/adr/0326-discard-stale-pdf-after-build-errors.md)）。
 通常の `golem build` は、プロジェクトのルートと今回選んだ出力フォルダーにある通常の `.DS_Store` を片付ける（[ADR 0329](./docs/adr/0329-output-path-file-diagnostic.md)）。
 出力フォルダーと同じパスがリンクなら G08013、通常のファイルなら G08104 を出し、上書きしない。

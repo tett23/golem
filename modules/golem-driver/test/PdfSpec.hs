@@ -9,7 +9,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.Either (isRight)
 #endif
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.List (isSuffixOf, nub, sort, sortOn, zip4)
+import Data.List (isPrefixOf, isSuffixOf, nub, sort, sortOn, zip4)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
@@ -41,7 +41,7 @@ import Golem.TestSupport.ExternalTool (needsTool)
 import Golem.Typeset (ClusterPart (..), CodeInfo (..), GlyphFrame (..), PartLine (..), PdfInput (..), PdfLayout (..), SetLine (..), Shaped (..), Shaping (..), hiddenFolios, layoutPdf, offsetOrigin, shapingOf)
 import Golem.Typeset.FontProvider (actualTextOf, cffFontProgram, golemFontProvider, toUnicodeOf)
 import Golem.Typeset.Overhang (kentenOverhang, lineOverhang, reachesBackground, rubyOverhang)
-import Numeric (readHex)
+import Numeric (readHex, showHex)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, findExecutable, listDirectory)
 import System.FilePath (takeFileName, (</>))
@@ -49,11 +49,60 @@ import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
 
+printPlate :: T.Text -> T.Text -> BS.ByteString
+printPlate name role =
+  TE.encodeUtf8 ("\n[[plate]]\nname = \"" <> name <> "\"\nrole = \"" <> role <> "\"\ncmyk = [0, 50000, 20000, 0]\n")
+
+hexByte :: Word8 -> BS.ByteString
+hexByte b = BC.pack (if b < 16 then '0' : value else value)
+  where
+    value = showHex b ""
+
 pdfPipelineTests :: TestTree
 pdfPipelineTests =
   testGroup
     "PDF pipeline (ADR 0002)"
-    [ testCase "a missing body font is reported before the fonts are loaded (root ADR 0503 I4)" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+    [ testCase "root ADR 0660 I1: root_adr0660_i1_book_names and root_adr0660_i1_order" $
+        withSystemTempDirectory "golem-driver-plates" $ \tmp -> do
+          let declarations = [printPlate "DIC 1" "spot", printPlate "PANTONE 185 C" "spot", printPlate "PANTONE 185 U" "spot", printPlate "PANTONE 185 c" "spot", printPlate "OP varnish" "op-varnish", printPlate "疑似エンボス" "pseudo-emboss"]
+              mixed = "[color.swatches.mixture]\nplates = {\"PANTONE 185 C\" = 20000, \"DIC 1\" = 65535}\n"
+              finish = "[color.swatches.finish]\nplates = {\"OP varnish\" = 32768, \"疑似エンボス\" = 65535}\noverprint-stroke = false\noverprint-fill = true\noverprint-mode = 1\n"
+              artwork = "[color mixture: Spot colors] [color finish: Varnish and emboss]\n"
+              style ds = horizontalStyle <> BS.concat ds <> mixed <> TE.encodeUtf8 finish
+              opts = (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetPdfScreen], optFonts = fakeProvider}
+              run ds = do
+                writeProject tmp miniManifest (style ds) artwork []
+                result <- build opts
+                assertEqual "no errors" [] (filter isError (brDiagnostics result))
+                assertEqual "screen shows the alternate colors" 1 (length (diagnosticsOf "G07155" (brDiagnostics result)))
+                buildFiles (tmp </> "build")
+          a <- run declarations
+          b <- run (reverse declarations)
+          a @?= b
+          let prints = [pdf | (path, pdf) <- Map.toList a, "pdf/" `isPrefixOf` path, ".pdf" `isSuffixOf` path]
+              screens = [pdf | (path, pdf) <- Map.toList a, "pdf-screen/" `isPrefixOf` path, ".pdf" `isSuffixOf` path]
+              digest pdf = BS.concat (map hexByte (BS.unpack (sha256 pdf)))
+              byteNames = ["/DIC#201", "/PANTONE#20185#20C", "/PANTONE#20185#20U", "/PANTONE#20185#20c", "/OP#20varnish", "/#E7#96#91#E4#BC#BC#E3#82#A8#E3#83#B3#E3#83#9C#E3#82#B9"]
+          case (prints, screens, Map.lookup ("pdf" </> "plates.json") a) of
+            ([printPdf], [screenPdf], Just json) -> do
+              mapM_ (\name -> assertBool (BC.unpack name) (name `BS.isInfixOf` printPdf)) byteNames
+              mapM_
+                (\name -> assertBool (BC.unpack name) (name `BS.isInfixOf` printPdf))
+                ["/Separation", "/DeviceN", "/Colorants", "/FunctionType 4", "/OP false /OPM 1 /Type /ExtGState /op true"]
+              assertBool "SHA-256" (digest printPdf `BS.isInfixOf` json)
+              assertBool "canonical JSON fields" ("{\"version\":1,\"pdfSha256\":" `BS.isPrefixOf` json && BS.last json == 125)
+              assertBool "Screen has no colorants" (not ("/Separation" `BS.isInfixOf` screenPdf))
+              assertBool "Screen has no sidecar" (Map.notMember ("pdf-screen" </> "plates.json") a)
+            _ -> assertFailure ("unexpected files: " <> show (Map.keys a)),
+      testCase "root ADR 0660 I2: root_adr0660_i2_missing" $
+        withSystemTempDirectory "golem-driver-plates" $ \tmp -> do
+          let style = horizontalStyle <> "[color.swatches.foil]\nplates = {\"Unknown foil\" = 65535}\noverprint-stroke = false\noverprint-fill = false\n"
+          writeProject tmp miniManifest style "[color foil: no foil declared]\n" []
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+          assertBool "diagnostic for undeclared plate" (any (T.isInfixOf "Unknown foil" . diagMessage) (filter isError (brDiagnostics result)))
+          brWritten result @?= []
+          assertBool "no print output" . not =<< doesDirectoryExist (tmp </> "build" </> "pdf"),
+      testCase "a missing body font is reported before the fonts are loaded (root ADR 0503 I4)" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
         copyTree fixture tmp
         BS.writeFile (tmp </> "style.toml") pdfStyle
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf]}

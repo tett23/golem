@@ -49,6 +49,7 @@ docWith steps leaf = go [] steps
               (["separators", _], "kind", Text' _ "text") -> [("text", Text "x")]
               (["separators", _], "kind", Text' _ "rule") -> []
               (["gradients", _], "kind", Text' _ "radial") -> required here "center"
+              (["plate", "[]"], "role", Text' _ "height") -> ("maxUm", Integer 150) : required here k
               _ -> requiredFor here k
          in Table (table ((k, go (here <> [k]) rest) : [kv | kv@(k', _) <- extras, k' /= k]))
       SName : rest ->
@@ -58,9 +59,13 @@ docWith steps leaf = go [] steps
     -- Physical anchors are meaningful only without a gutter in single mode.
     physical = keysOf steps `elem` [["page", "grid", "position", "left"], ["page", "grid", "position", "right"]]
     requiredFor here k
+      | null here && plateSwatch = [("plate", List [Table (table (required ["plate", "[]"] ""))])]
       | physical && here == ["page"] = ("layout", Text "single") : required here k
       | physical && here == ["page", "grid", "position"] = [("top", Text "10mm")]
       | otherwise = required here k
+    plateSwatch = case keysOf steps of
+      "color" : "swatches" : _ : "plates" : _ -> True
+      _ -> False
     arraySiblings ["halftones", _, _, "origin"] = [Text "0pt"]
     arraySiblings ["gradients", _, key] | key `elem` ["from", "to", "center"] = [Text "0pt"]
     arraySiblings ["gradients", _, "stops"] = [stop 1]
@@ -93,7 +98,9 @@ required here k = case here of
   ["masters", _, "folio"] -> [("position", Text "bottom-center")]
   ["frames", _, "position-anchor"] -> [("path", Text "guide"), ("point", Text "start")]
   ["paths", _, "anchors", _] -> [("at", List [Integer 1, Integer 1])]
-  ["color", "swatches", _] -> [("cmyk", cmyk)]
+  ["plate", "[]"] ->
+    [("name", Text "x"), ("role", Text (if k == "maxUm" then "height" else "spot")), ("cmyk", cmyk)]
+  ["color", "swatches", _] -> [("cmyk", cmyk) | k /= "plates"]
   ["halftones", _] -> [("dpi", Integer 300)]
   ["halftones", _, _] -> [("lpi", Integer 30), ("angle", Integer 0)]
   ["gradients", _] ->
@@ -136,6 +143,7 @@ sample here node = case (reverse here, node) of
   (_, NArray _) | Just count <- bibliographyArrayLength here -> List (replicate count (Text "x"))
   (k : _, _) | k `elem` ["content", "even", "odd"], "running-head" `elem` here -> Text "title"
   ("cmyk" : _, _) -> cmyk
+  (["plates", _, "swatches", "color"], _) -> Table (table [("x", Integer 1)])
   (["dpi", _, "halftones"], _) -> Integer 300
   (["origin", _, _, "halftones"], _) -> List [Text "0pt", Text "0pt"]
   (["[]", "origin", _, _, "halftones"], _) -> Text "0pt"

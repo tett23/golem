@@ -569,8 +569,11 @@ spotColors :: Rules -> View -> [Diagnostic]
 spotColors r v =
   concat
     [ at (ruSpotColors r) "G09020" (vwStyleSpan v) ("特色の色空間があります: " <> name) [("colorant", FactText name)]
-    | name <- nubOrdered (vwSpotColorants v)
+    | name <- nubOrdered (vwSpotColorants v),
+      not (maybe False (\role -> (name, role) `Set.member` allowed) (Map.lookup name (vwSpotRoles v)))
     ]
+  where
+    allowed = Set.fromList (ruSpotColorsAllowed r)
 
 {- | G09021: a colour of the content of a page on the C, M or Y plate, one
 per colour space and components in the order they first appear, with

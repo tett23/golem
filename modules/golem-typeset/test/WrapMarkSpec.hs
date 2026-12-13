@@ -119,8 +119,11 @@ wrapMarkTests =
       wrapMarkSwatch (Just (P.Swatch 0 0 0 100)) @?= P.Swatch 0 0 0 50,
     testCase "W12: the total ink of the mark is not more than the code's" $
       mapM_
-        ( \sw@(P.Swatch c m y k) -> case wrapMarkSwatch (Just sw) of
-            P.Swatch c' m' y' k' -> assertBool (show sw) (c' + m' + y' + k' <= c + m + y + k)
+        ( \(c, m, y, k) ->
+            let sw = P.Swatch c m y k
+             in case wrapMarkSwatch (Just sw) of
+                  P.Swatch c' m' y' k' -> assertBool (show sw) (c' + m' + y' + k' <= c + m + y + k)
+                  other -> assertFailure (show other)
         )
-        [P.Swatch c m y k | c <- [0, 1, 99, 100], m <- [0, 33, 100], y <- [0, 7], k <- [0, 15, 100]]
+        [(c, m, y, k) | c <- [0, 1, 99, 100], m <- [0, 33, 100], y <- [0, 7], k <- [0, 15, 100]]
   ]

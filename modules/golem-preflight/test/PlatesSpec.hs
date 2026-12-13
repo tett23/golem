@@ -36,7 +36,8 @@ viewWith paints fonts spots =
       vwManifestSpan = mkSpan (FileId 8) 0 0,
       vwPaints = paints,
       vwUnembeddedFonts = fonts,
-      vwSpotColorants = spots
+      vwSpotColorants = spots,
+      vwSpotRoles = Map.empty
     }
 
 -- | All three checks as errors.
@@ -78,8 +79,8 @@ rulesTests =
           @?= Right noneRules {ruFontEmbedding = LevelWarning, ruSpotColors = LevelError, ruCmyPlates = LevelError},
       testCase "another key of the three tables is G09103" $
         either (map diagCode) (const []) (parseRules (FileId 0) "[cmy-plates]\nmax = 1\n") @?= [DiagnosticCode "G09103"],
-      testCase "the schema has the three tables with severity" $
-        [k | NTable kvs <- [rulesSchema], (k, NTable [("severity", _)]) <- kvs, k `elem` ["font-embedding", "spot-colors", "cmy-plates"]]
+      testCase "the schema has severity in the three tables" $
+        [k | NTable kvs <- [rulesSchema], (k, NTable entries) <- kvs, "severity" `elem` map fst entries, k `elem` ["font-embedding", "spot-colors", "cmy-plates"]]
           @?= ["font-embedding", "spot-colors", "cmy-plates"]
     ]
 
@@ -122,6 +123,22 @@ g09020Tests =
           @?= [("G09020", Error, styleSpan, "特色の色空間があります: PANTONE 185 C", [("colorant", FactText "PANTONE 185 C")])],
       testCase "I4: one per colorant, in their order" $
         map diagMessage (only "G09020" (check allOn (viewWith [] [] ["Spot1", "Gold"]))) @?= ["特色の色空間があります: Spot1", "特色の色空間があります: Gold"],
+      testCase "root ADR 0660: only exact pairs of name and role are allowed" $ do
+        let configured = "[spot-colors]\nallowed = [{name = \"PANTONE 185 C\", role = \"spot\"}, {name = \"OP Varnish\", role = \"op-varnish\"}, {name = \"Imported\", role = \"spot\"}]\n"
+            spots = ["PANTONE 185 C", "PANTONE 185 c", "OP Varnish", "Imported"]
+            view = (viewWith [] [] spots) {vwSpotRoles = Map.fromList [("PANTONE 185 C", "spot"), ("PANTONE 185 c", "spot"), ("OP Varnish", "varnish")]}
+        case parseRules (FileId 0) configured of
+          Left ds -> assertFailure (show ds)
+          Right rules ->
+            map diagFacts (only "G09020" (check rules view))
+              @?= [[("colorant", FactText name)] | name <- ["PANTONE 185 c", "OP Varnish", "Imported"]],
+      testCase "root ADR 0660: a profile without the approved pair keeps the prohibition" $
+        length
+          ( only
+              "G09020"
+              (check printRules (viewWith [] [] ["OP Varnish"]) {vwSpotRoles = Map.singleton "OP Varnish" "op-varnish"})
+          )
+          @?= 1,
       testCase "off in basic" $
         only "G09020" (check basicRules (viewWith [] [] ["Gold"])) @?= []
     ]

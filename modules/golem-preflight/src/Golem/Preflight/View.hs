@@ -58,7 +58,9 @@ data View = View
     -- | the FontName of the fonts not embedded (Golem.Pdf.unembeddedFonts)
     vwUnembeddedFonts :: [Text],
     -- | the spot colorants of the colour spaces (Golem.Pdf.spotColorants)
-    vwSpotColorants :: [Text]
+    vwSpotColorants :: [Text],
+    -- | The roles declared for the print plate colorants.
+    vwSpotRoles :: Map Text Text
   }
   deriving stock (Eq, Show)
 

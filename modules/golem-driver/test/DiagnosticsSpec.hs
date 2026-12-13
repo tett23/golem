@@ -234,6 +234,18 @@ everyNoticeProjects =
           "@page-break\n\n@blank-line\n" -- G04008 and G04009
         ]
 
+-- | G07155 is emitted for the explicitly selected screen PDF target.
+buildScreenPlateNotice :: BS.ByteString -> (BuildOptions -> BuildOptions) -> IO Notified
+buildScreenPlateNotice extra configure =
+  buildNotified files (\opts -> configure opts {optTargets = Just [TargetPdfScreen]})
+  where
+    files =
+      [ ("manifest.toml", miniManifest <> extra),
+        ("style.toml", withBodyFont (horizontalStyle <> "\n[[plate]]\nname = \"Spot\"\nrole = \"spot\"\ncmyk = [0, 50000, 20000, 0]\n[color.swatches.spot]\nplates = {Spot = 65535}\n")),
+        ("a.gm", "[color spot: x]\n")
+      ]
+        <> fakeFontFiles
+
 -- | The PDF without its instance ID, which is computed from the text of manifest.toml.
 withoutInstanceId :: (FilePath, BS.ByteString) -> (FilePath, BS.ByteString)
 withoutInstanceId (p, b)
@@ -446,20 +458,21 @@ noticeTests =
         assertBool "notices after the error" (length (nDiagnostics n') > 1),
       -- the spec: a notice or an info does not change the bytes of the outputs (docs/adr 0104)
       testCase "no notice of noticeCodes and no info of infoCodes changes the outputs of the four targets" $ do
-        raised <- forM everyNoticeProjects $ \project -> do
-          loud <- buildNotified (project "") id
+        let builds = map (buildNotified .) everyNoticeProjects <> [buildScreenPlateNotice]
+        raised <- forM builds $ \buildProject -> do
+          loud <- buildProject "" id
           [diagCode d | d <- nDiagnostics loud, diagSeverity d /= Notice] @?= []
-          quiet <- buildNotified (project silenceAllNotices) id
+          quiet <- buildProject silenceAllNotices id
           nDiagnostics quiet @?= []
           map withoutInstanceId (nOutputs quiet) @?= map withoutInstanceId (nOutputs loud)
-          none <- buildNotified (project "") (\o -> o {optNoNotices = True})
+          none <- buildProject "" (\o -> o {optNoNotices = True})
           nDiagnostics none @?= []
           nOutputs none @?= nOutputs loud
-          verbose <- buildNotified (project "") (\o -> o {optVerbose = True})
+          verbose <- buildProject "" (\o -> o {optVerbose = True})
           [diagCode d | d <- nDiagnostics verbose, diagSeverity d `notElem` [Notice, Info]] @?= []
           [d | d <- nDiagnostics verbose, diagSeverity d /= Info] @?= nDiagnostics loud
           nOutputs verbose @?= nOutputs loud
-          silencedInfo <- buildNotified (project silenceAllInfo) (\o -> o {optVerbose = True})
+          silencedInfo <- buildProject silenceAllInfo (\o -> o {optVerbose = True})
           nDiagnostics silencedInfo @?= nDiagnostics loud
           map withoutInstanceId (nOutputs silencedInfo) @?= map withoutInstanceId (nOutputs loud)
           pure (map diagCode (nDiagnostics loud), [diagCode d | d <- nDiagnostics verbose, diagSeverity d == Info], map fst (nOutputs loud))

@@ -10,6 +10,9 @@ module Golem.Pdf.Writer
     ImageRef (..),
     FormRef (..),
     Swatch (..),
+    SpotInk (..),
+    Overprint (..),
+    alternateSwatch,
     cmykToRgb,
     RunStyle (..),
     Turn (..),
@@ -74,6 +77,7 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, isJust)
 import Data.Ratio (denominator, numerator, (%))
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -109,8 +113,21 @@ newtype FormRef = FormRef Int
   deriving stock (Eq, Ord, Show)
 
 -- | Process colour in percent.
-data Swatch = Swatch !Int !Int !Int !Int
+data Swatch
+  = Swatch !Int !Int !Int !Int
+  | PrintSwatch !(Int, Int, Int, Int) ![(SpotInk, Int)] !Overprint
   deriving stock (Eq, Show)
+
+-- | A colorant name and its 16-bit alternate process color.
+data SpotInk = SpotInk !Text !(Int, Int, Int, Int)
+  deriving stock (Eq, Ord, Show)
+
+data Overprint = Overprint !Bool !Bool !Int
+  deriving stock (Eq, Ord, Show)
+
+alternateSwatch :: Swatch -> (Int, Int, Int, Int)
+alternateSwatch (Swatch c m y k) = (c, m, y, k)
+alternateSwatch (PrintSwatch cmyk _ _) = cmyk
 
 {- | A swatch on the screen (root ADR 0431): each of R, G and B from 0 to
 255, using the shared approximation without a dependency on golem-html.
@@ -161,6 +178,7 @@ data Mark
     StrokedPath !LineStroke !Path
   | Image !ImageRef !Rect
   | SetColor !Swatch
+  | DeclaredPlates ![SpotInk]
   | {- | a colour of sRGB, each of R, G and B from 0 to 255, in the
     ICCBased space of the document's sRGB profile: what 'SetColor' becomes
     in the PDF for the screen (root ADR 0431)
@@ -530,6 +548,13 @@ markBuilder fontNames imageNames formNames shadingNames = mark
       SetColor (Swatch c m y k) ->
         let vs = mconcat [ratio (Color.percentRatio v) <> sp | v <- [c, m, y, k]]
          in vs <> "k " <> vs <> "K" <> nl
+      SetColor (PrintSwatch (c, m, y, k) inks overprint) ->
+        let graphics = "/" <> B.byteString (TE.encodeUtf8 (overprintName overprint)) <> " gs" <> nl
+            cs = "/" <> B.byteString (TE.encodeUtf8 (spotSpaceName (map fst inks)))
+            values = mconcat [B.byteString (TE.encodeUtf8 (componentRatio t)) <> sp | (_, t) <- inks]
+            components = cs <> " cs " <> values <> "scn" <> nl <> cs <> " CS " <> values <> "SCN" <> nl
+         in graphics <> if null inks then mark (SetColor (Swatch c m y k)) else components
+      DeclaredPlates _ -> mempty
       -- the components in the digits of the other numbers of the content (root ADR 0431)
       SetRgbColor r g b ->
         let vs = mconcat [ratio (Color.sampleRatio v 255) <> sp | v <- [r, g, b]]
@@ -784,7 +809,10 @@ documentObjectsWithImages strategy imageDigests input =
                 ]
               )
       -- the annotations of each page, the pages in order (docs/adr ADR 0182)
-      annotBase = afterImages + length xObjs
+      plateBase = afterImages + length xObjs
+      (plateColors, plateStates) = plateResources plateBase marks
+      plateObjects = snd plateColors
+      annotBase = plateBase + length plateObjects
       annotNums = drop 1 (scanl (+) annotBase (map (length . pageAnnots) pages))
       annotRefs = [[ORef n | n <- take (length (pageAnnots p)) [from ..]] | (p, from) <- zip pages (annotBase : annotNums)]
       -- each annotation with its object, its page and its key in the ParentTree after the pages (docs/adr ADR 0183)
@@ -815,7 +843,12 @@ documentObjectsWithImages strategy imageDigests input =
                )
              | not (null imageOrder && null formOrder)
              ]
-          <> [("ColorSpace", ODict ([("Reg", registrationColorSpace) | any usesRegistration marks] <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb])) | any usesRegistration marks || screenRgb]
+          <> [("ColorSpace", ODict spaces) | not (null spaces)]
+          <> [("ExtGState", ODict plateStates) | not (null plateStates)]
+      spaces =
+        [("Reg", registrationColorSpace) | any usesRegistration marks]
+          <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb]
+          <> fst plateColors
       resources shades = ODict (commonResources <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) shades)
       -- the language of the book and its title shown by viewers, in every PDF (docs/adr ADR 0183)
       catalog =
@@ -867,7 +900,7 @@ documentObjectsWithImages strategy imageDigests input =
           `addInfo` [("Trapped", OName "False"), ("GTS_PDFXVersion", OStr "PDF/X-4")]
       addInfo (ODict kvs) extra = ODict (kvs <> (if isJust (docPdfX doc) then extra else []))
       addInfo o _ = o
-      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> annotObjs <> outlineObjs <> structObjs <> [info]
+      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info]
       size = length objects + 1
       marks = [m | p <- pages, m <- pageMarks p]
       screenRgb = any usesRgb marks
@@ -1211,7 +1244,8 @@ screenContent = \case
   Moved m cs -> Moved m (map screenContent cs)
   where
     screenMark = \case
-      SetColor (Swatch c m y k) -> let (r, g, b) = cmykToRgb (c, m, y, k) in SetRgbColor r g b
+      SetColor swatch -> let (r, g, b) = cmykToRgb (alternateSwatch swatch) in SetRgbColor r g b
+      DeclaredPlates _ -> Saved []
       GradientPath rule path gradient -> GradientPath rule path (screenGradient gradient)
       Saved ms -> Saved (map screenMark ms)
       Clipped r ms -> Clipped r (map screenMark ms)
@@ -1220,6 +1254,94 @@ screenContent = \case
       Translated x y ms -> Translated x y (map screenMark ms)
       Turned t r ms -> Turned t r (map screenMark ms)
       other -> other
+
+-- | The original colorant names are written with uppercase PDF name escapes.
+colorantName :: Text -> Text
+colorantName = T.pack . concatMap escape . BS.unpack . TE.encodeUtf8
+  where
+    escape b
+      | b >= 33 && b <= 126 && toEnum (fromIntegral b) `notElem` ("()<>[]{}/%#" :: String) = [toEnum (fromIntegral b)]
+      | otherwise = printf "#%02X" b
+
+spotSpaceName :: [SpotInk] -> Text
+spotSpaceName inks =
+  "Plate" <> TE.decodeUtf8 (BL.toStrict (B.toLazyByteString (B.byteStringHex digest)))
+  where
+    digest = sha256 (BS.intercalate "\0" [TE.encodeUtf8 name | SpotInk name _ <- inks])
+
+overprintName :: Overprint -> Text
+overprintName (Overprint stroke fill mode) =
+  "PlateOP" <> (if stroke then "1" else "0") <> (if fill then "1" else "0") <> tshow mode
+
+plateResources :: Int -> [Mark] -> (([(Text, Obj)], [Obj]), [(Text, Obj)])
+plateResources base marks = ((singleSpaces <> multiSpaces, map separation separations <> map calculator combinations), states)
+  where
+    (declared, paintStyles) = mconcat (map plateUses marks)
+    separations = Set.toAscList (Set.fromList (declared <> concatMap fst paintStyles))
+    combinations = Set.toAscList (Set.fromList [inks | (inks@(_ : _ : _), _) <- paintStyles])
+    references = Map.fromList (zip separations [base ..])
+    singleSpaces = [(spotSpaceName [ink], ORef ref) | (ink, ref) <- Map.toAscList references]
+    multiSpaces = [(spotSpaceName inks, deviceN inks ref) | (inks, ref) <- zip combinations [base + length separations ..]]
+    deviceN inks ref =
+      OArr
+        [ OName "DeviceN",
+          OArr [OName (colorantName name) | SpotInk name _ <- inks],
+          OName "DeviceCMYK",
+          ORef ref,
+          ODict [("Colorants", ODict [(colorantName name, ORef (references Map.! ink)) | ink@(SpotInk name _) <- inks])]
+        ]
+    states = [(overprintName o, overprintState o) | o <- Set.toAscList (Set.fromList (map snd paintStyles))]
+    overprintState (Overprint stroke fill mode) =
+      ODict [("Type", OName "ExtGState"), ("OP", OBool stroke), ("op", OBool fill), ("OPM", OInt (toInteger mode))]
+
+plateUses :: Mark -> ([SpotInk], [([SpotInk], Overprint)])
+plateUses = \case
+  DeclaredPlates inks -> (inks, [])
+  SetColor (PrintSwatch _ inks state) -> ([], [(map fst inks, state)])
+  Saved ms -> children ms
+  Clipped _ ms -> children ms
+  ClippedPath _ ms -> children ms
+  ActualText _ ms -> children ms
+  Translated _ _ ms -> children ms
+  Turned _ _ ms -> children ms
+  _ -> ([], [])
+  where
+    children = mconcat . map plateUses
+
+separation :: SpotInk -> Obj
+separation (SpotInk name (c, m, y, k)) =
+  OArr
+    [ OName "Separation",
+      OName (colorantName name),
+      OName "DeviceCMYK",
+      ODict
+        [ ("FunctionType", OInt 2),
+          ("Domain", OArr [OInt 0, OInt 1]),
+          ("C0", OArr (replicate 4 (OInt 0))),
+          ("C1", OArr (map (OReal . componentRatio) [c, m, y, k])),
+          ("N", OInt 1)
+        ]
+    ]
+
+componentRatio :: Int -> Text
+componentRatio value = showRationalDigits 8 (toInteger value % 65535)
+
+calculator :: [SpotInk] -> Obj
+calculator inks =
+  OStream
+    [ ("FunctionType", OInt 4),
+      ("Domain", bounds (length inks)),
+      ("Range", bounds 4)
+    ]
+    (TE.encodeUtf8 ("{ " <> T.intercalate " " outputs <> " " <> tshow (n + 4) <> " 4 roll" <> T.replicate n " pop" <> " }"))
+  where
+    n = length inks
+    bounds count = OArr (concat (replicate count [OInt 0, OInt 1]))
+    outputs = zipWith output [0 ..] [\(c, _, _, _) -> c, \(_, m, _, _) -> m, \(_, _, y, _) -> y, \(_, _, _, k) -> k]
+    output j f =
+      "0"
+        <> T.concat [" " <> tshow (n - i + j) <> " index " <> componentRatio (f cmyk) <> " mul add" | (i, SpotInk _ cmyk) <- zip [0 ..] inks]
+        <> " dup 1 gt { pop 1 } if"
 
 usesRegistration :: Mark -> Bool
 usesRegistration = \case

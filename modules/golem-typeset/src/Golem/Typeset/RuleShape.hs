@@ -12,6 +12,7 @@ module Golem.Typeset.RuleShape
     ShapeDrawn (..),
     shapeMarks,
     pathFillMarks,
+    pdfSwatch,
     ruleShape,
     BandSide (..),
     bandShape,
@@ -32,7 +33,7 @@ import Golem.Length
   )
 import Golem.Length qualified as L
 import Golem.Pdf qualified as P
-import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), RuleStyle (..), Swatch (..), gradientStops)
+import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), PrintPaint (..), PrintPlate (..), RuleStyle (..), Style (..), Swatch (..), gradientStops, swatchInput)
 
 -- | A filled shape on the page.
 data RuleShape
@@ -148,6 +149,16 @@ ruleThinnest w = \case
   RuleWavy -> w `divSp` 4
   _ -> w
 
+-- | A swatch of the ink and graphics state used by PDF marks.
+pdfSwatch :: Style -> Text -> Maybe P.Swatch
+pdfSwatch style name = do
+  (Swatch cmyk@(c, m, y, k), paint) <- swatchInput style name
+  pure $ case paint of
+    Nothing -> P.Swatch c m y k
+    Just (PrintPaint tints stroke fill mode) ->
+      let inks = [(P.SpotInk n (plateCmyk plate), tint) | (n, tint) <- Map.toAscList tints, Just plate <- [Map.lookup n (stPlates style)]]
+       in P.PrintSwatch cmyk inks (P.Overprint stroke fill mode)
+
 -- | The marks of the shapes, filled with a swatch inside q and Q when there is one.
 ruleMarks :: Maybe P.Swatch -> [RuleShape] -> [P.Mark]
 ruleMarks sw shapes = maybe id (\c ms -> [P.Saved (P.SetColor c : ms)]) sw (map mark shapes)
@@ -221,7 +232,10 @@ shapeMarks (pw, ph) mirrored sw shape = do
       st = lsdStyle ls
       outline@(Path subs) = upPath (shPath shape)
       frame = shContent shape /= NoContent
-      parts = [subpathParts w st frame outline sub | sub <- subs, isBand sub || not (zeroLength sub)]
+      bandRendering = case sw of
+        Just P.PrintSwatch {} -> False
+        _ -> True
+      parts = [subpathParts bandRendering w st frame outline sub | sub <- subs, isBand sub || not (zeroLength sub)]
       mirrorX x = pw - x
       mirrorPart = \case
         Left shapes -> Left (map (mirrorShape mirrorX) shapes)
@@ -292,9 +306,9 @@ mirrorShape m = \case
 {- | What a subpath draws (root ADR 0525), y going up: the filled shapes
 of a band, or the strokes along it.
 -}
-subpathParts :: Sp -> RuleStyle -> Bool -> Path -> SubPath -> Either [RuleShape] [(P.LineStroke, Path)]
-subpathParts w st frame outline sub = case sub of
-  SubPath a [LineTo b] False | isBand sub -> Left (bandShapes w st a b)
+subpathParts :: Bool -> Sp -> RuleStyle -> Bool -> Path -> SubPath -> Either [RuleShape] [(P.LineStroke, Path)]
+subpathParts bands w st frame outline sub = case sub of
+  SubPath a [LineTo b] False | bands, isBand sub -> Left (bandShapes w st a b)
   _ ->
     let closed = subClosed sub
         pts0 = polylineOf sub

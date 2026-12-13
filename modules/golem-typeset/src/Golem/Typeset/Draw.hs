@@ -60,7 +60,7 @@ import Golem.Project.Feature
   )
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
@@ -74,7 +74,7 @@ import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
-import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
+import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
@@ -660,9 +660,11 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       {- the link annotations, each of the Link of the structure tree that holds
       the first box of its line (docs/adr ADR 0183): to a URL, or to the
       destination of its target (docs/adr/0267) -}
+      plates = [P.SpotInk name (plateCmyk plate) | (name, plate) <- Map.toAscList (stPlates style)]
+      plateDeclaration = [P.Artifact P.Layout [P.DeclaredPlates plates] | not screen, not (null plates)]
       pdfPages =
-        [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), Just action <- [actionOf t]]
-        | pd <- drawn
+        [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd <> [decl | i == (1 :: Int), decl <- plateDeclaration]) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), Just action <- [actionOf t]]
+        | (i, pd) <- zip [1 ..] drawn
         ]
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
@@ -745,7 +747,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
                   V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd))
                 }
-            swatchName sw = listToMaybe [n | (n, Swatch (c, m, y', k)) <- Map.toList (stSwatches style), P.Swatch c m y' k == sw]
+            swatchName sw = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just sw]
             used' = nub ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
             view =
               V.View
@@ -761,7 +763,8 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                   -- lazy fields: golem build does not read the content streams (docs/adr ADR 0232)
                   V.vwPaints = P.paintsOf objects,
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
-                  V.vwSpotColorants = P.spotColorants objects
+                  V.vwSpotColorants = P.spotColorants objects,
+                  V.vwSpotRoles = Map.map plateRole (stPlates style)
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
@@ -1174,12 +1177,7 @@ japaneseFace env look = maybe 0 shFace (listToMaybe (lfShape fonts (Shaping (lkF
 
 -- the swatch of a look, when it names one (golem-driver ADR 0004)
 swatchOf :: DrawEnv -> Look -> Maybe P.Swatch
-swatchOf env look = do
-  name <- lkColor look
-  Swatch (cc, cm, cy, ck) <- Map.lookup name (stSwatches style)
-  pure (P.Swatch cc cm cy ck)
-  where
-    style = piStyle (deInput env)
+swatchOf env look = lkColor look >>= pdfSwatch (piStyle (deInput env))
 
 -- runAt env with the face, size, swatch and role of each glyph, for the view (golem-cli ADR 0006)
 -- who: the size source, the part and the span of the glyphs (golem-cli ADR 0008)
@@ -1293,10 +1291,7 @@ decorationBands env (x0, y0) sl =
 
 -- | The swatch of a name of [color.swatches].
 decorationSwatch :: DrawEnv -> Maybe Text -> Maybe P.Swatch
-decorationSwatch env name = do
-  n <- name
-  Swatch (cc, cm, cy, ck) <- Map.lookup n (stSwatches (piStyle (deInput env)))
-  pure (P.Swatch cc cm cy ck)
+decorationSwatch env name = name >>= pdfSwatch (piStyle (deInput env))
 
 {- the backgrounds of inline code on a line (golem-driver ADR 0029): each
 run of boxes of one swatch, with the spaces between them, from the
@@ -1312,10 +1307,9 @@ codeBackgrounds env (x0, y0) sl =
       rectOf = faceRect vertical size (x0, y0)
    in [ (sw, rectOf (slIndent sl + s0) (slIndent sl + e0))
       | run@((s0, _, c) : _) <- runs,
+        let e0 = maximum [o + w | (o, w, _) <- run],
         Just name <- [lkBackground (bcLook c)],
-        Just (Swatch (cc, cm, cy, ck)) <- [Map.lookup name (stSwatches style)],
-        let sw = P.Swatch cc cm cy ck
-            e0 = maximum [o + w | (o, w, _) <- run]
+        Just sw <- [pdfSwatch style name]
       ]
   where
     style = piStyle (deInput env)
@@ -1939,10 +1933,7 @@ drawColumn env p =
               -- the grid lines on the page that end a body row, but the last of the part
               rowEnds = [slot | (slot, SLine lid) <- poSlots p, Set.member lid ends, slot >= tsFirst seg, slot < tsLast seg],
           (side, band, ls) <- tableRules env ta rowEnds seg tg,
-          let sw = do
-                name <- lsdColor ls
-                Swatch (sc, sm, sy, sk) <- Map.lookup name (stSwatches style)
-                pure (P.Swatch sc sm sy sk)
+          let sw = lsdColor ls >>= pdfSwatch style
         ]
           -- the rules of paragraphs and headings (golem-driver ADR 0027, 0028)
           <> [ (riKind info, band, ruleThinnest (rsWeight spec) (rsStyle spec), ruleShapeMarks env band (specLineStyle spec) sw, sw)
@@ -1973,10 +1964,7 @@ drawColumn env p =
                      StrokeDotted gap -> RuleDotted (Sp gap)
                      StrokeJapaneseDots gap -> RuleJapaneseDots (Sp gap)
                      StrokeWavy -> RuleWavy
-                   sw = do
-                     name <- color
-                     Swatch (c, m, y, k) <- Map.lookup name (stSwatches style)
-                     pure (P.Swatch c m y k)
+                   sw = color >>= pdfSwatch style
              ]
           <> [ ("脚注の罫線", r, ruleThinnest t (rsStyle rule), ruleShapeMarks env r (specLineStyle rule) sw, sw)
              | not (null noteLines),
@@ -2117,9 +2105,7 @@ drawPage env clip ps named bodyFrame = case ps of
         frameContent (img, border, ls) = img <> [P.Artifact P.Layout (bdMarks b) | Just b <- [border]] <> concatMap (fst . snd) ls
         shapeSwatch sh = do
           ls <- LS.shLineStyle sh
-          c <- lsdColor ls
-          Swatch (cy, mg, yl, bk) <- Map.lookup c (stSwatches style)
-          pure (P.Swatch cy mg yl bk)
+          lsdColor ls >>= pdfSwatch style
         {- the image of each frame that holds one, clipped to the outline of the
         frame, as an artifact of the pages, before the borders (root ADR 0527) -}
         frameImagesOn = [(i, f) | not coveredPage, f <- Map.findWithDefault [] n (plFrames layout), Just i <- [pfrImage f]]
@@ -2217,12 +2203,7 @@ specLineStyle spec = LineStyleDef (rsWeight spec) (rsColor spec) (rsStyle spec)
 
 -- the swatch of a rule, if it has one (golem-driver ADR 0028)
 ruleSwatch :: DrawEnv -> RuleSpec -> Maybe P.Swatch
-ruleSwatch env rule = do
-  name <- rsColor rule
-  Swatch (c, m, y, k) <- Map.lookup name (stSwatches style)
-  pure (P.Swatch c m y k)
-  where
-    style = piStyle (deInput env)
+ruleSwatch env rule = rsColor rule >>= pdfSwatch (piStyle (deInput env))
 
 {- the rule before the footnotes from grid line firstLine (golem-driver ADR
 0024): without spaces through the middle of the em box of the line
