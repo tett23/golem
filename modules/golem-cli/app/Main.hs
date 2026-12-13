@@ -2,6 +2,7 @@
 module Main (main) where
 
 import AozoraImport qualified
+import Control.Exception (IOException, bracketOnError, finally, try)
 import Control.Monad (forM_, unless, when)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
@@ -52,11 +53,11 @@ import Options.Applicative.Extra (helperWith)
 import Repl qualified
 import Specimen qualified
 import Stats (printStats)
-import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute)
+import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute, removeFile, renameFile)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
-import System.IO (hFlush, hPutStrLn, hSetEncoding, stderr, stdout, utf8)
+import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdout, utf8)
 import Text.Printf (printf)
 
 data Format = Human | Json
@@ -81,6 +82,7 @@ data Command
   | Lsp
   | Explain [T.Text]
   | Kinsoku (Maybe FilePath)
+  | Svg FilePath (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath) Format
 
 main :: IO ()
 main = do
@@ -269,6 +271,7 @@ commands =
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
         <> cmd "inspect" (Inspect <$> strArgument (metavar "FILE") <*> inspectAsOpt) "ファイルの CST、AST、IR を表示する"
         <> cmd "explain" (Explain <$> many (strArgument (metavar "CODE..."))) "診断のコードの説明を表示する"
+        <> cmd "svg" svgOptions "原稿の図形を単体の SVG に書き出す"
         <> cmd "kinsoku" (Kinsoku <$> optional (strArgument (metavar "PATH"))) "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
     )
   where
@@ -279,6 +282,17 @@ bibtexOptions =
   ImportBibtex
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
+
+svgOptions :: Parser Command
+svgOptions =
+  Svg
+    <$> strArgument (metavar "FILE")
+    <*> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
+    <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
+    <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
+    <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
+    <*> optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
+    <*> formatOpt
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -341,6 +355,31 @@ run = \case
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
+  Svg file width height entry stylePath output format -> svgRun file width height entry stylePath output format
+
+svgRun :: FilePath -> Maybe T.Text -> Maybe T.Text -> Maybe T.Text -> Maybe FilePath -> Maybe FilePath -> Format -> IO ExitCode
+svgRun input width height entry stylePath output fmt = do
+  result <- (try (standaloneSvg input width height entry stylePath) :: IO (Either IOException (Either ProjectFailure T.Text)))
+  case result of
+    Left problem -> fileFailure input (show problem)
+    Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
+    Right (Right svg) -> do
+      written <- (try (maybe (BS.hPut stdout (TE.encodeUtf8 svg)) (\path -> writeSvg path (TE.encodeUtf8 svg)) output) :: IO (Either IOException ()))
+      case written of
+        Right () -> report fmt (BuildResult [] Map.empty [])
+        Left problem -> fileFailure (fromMaybe input output) (show problem)
+  where
+    fileFailure path problem =
+      let fid = FileId 0
+          infos = Map.singleton fid (SourceInfo path (mkLineIndex ""))
+       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) (T.pack problem)] infos [])
+
+writeSvg :: FilePath -> BS.ByteString -> IO ()
+writeSvg output bytes =
+  bracketOnError
+    (openBinaryTempFile (takeDirectory output) ".golem-svg")
+    (\(temp, handle) -> hClose handle `finally` removeFile temp)
+    (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> renameFile temp output)
 
 -- | Pass the LSP only the face metadata it needs for completion.
 readFontMetadata :: FontMetadataReader

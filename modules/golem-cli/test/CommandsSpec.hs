@@ -21,6 +21,7 @@ import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver (CropMarks (NoMarks), Evaluated (..), Target (TargetHtml), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
+import Golem.Svg (readSvg)
 import Golem.Syntax (Diagnostic (..), FileId (..), Profile (..))
 import Golem.Syntax.ShowTree (showTree)
 import Golem.TestSupport.Heading (headingLimitSource)
@@ -38,7 +39,80 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests]
+
+standaloneSvgTests :: TestTree
+standaloneSvgTests =
+  testGroup
+    "standalone SVG"
+    [ testCase "root ADR 0584 I1, I2, A1: path order and dimensions are independent of a manifest" $
+        withSystemTempDirectory "golem-standalone-svg" $ \root -> do
+          writeFile (root </> "art.gm") "@path d=\"M 1 2 L 3 4\" unit=pt\n\n@path d=\"M 10 11 C 12 13 14 15 16 17\" unit=pt\n"
+          let args = ["svg", "art.gm", "--width", "100pt", "--height", "60pt"]
+          (before, svg, errors) <- golemAt root args
+          assertEqual errors ExitSuccess before
+          assertBool svg ("width=\"100pt\"" `isInfixOf` svg && "viewBox=\"0 0 100 60\"" `isInfixOf` svg)
+          assertBool svg ("M 1 2" `isInfixOf` svg && "C 12 13 14 15 16 17" `isInfixOf` svg)
+          case readSvg (TE.encodeUtf8 (T.pack svg)) of
+            Left problem -> assertFailure (show problem)
+            Right _ -> pure ()
+          writeFile (root </> "manifest.toml") "this file cannot be read as TOML"
+          golemAt root args >>= (@?= (ExitSuccess, svg, "")),
+      testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
+        withSystemTempDirectory "golem-standalone-svg" $ \root -> do
+          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
+          writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          let args = ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
+          (code, svg, errors) <- golemAt root args
+          assertEqual errors ExitSuccess code
+          assertBool svg ("Shapes &lt; &amp; &gt;" `isInfixOf` svg)
+          assertBool svg ("stroke-width=\"0.00002\"" `isInfixOf` svg)
+          golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
+          readFile (root </> "out.svg") >>= (@?= svg)
+          writeFile (root </> "manifest.toml") "broken = ["
+          writeFile (root </> "style.toml") "ignored = ["
+          golemAt root args >>= (@?= (ExitSuccess, svg, ""))
+          golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
+          readFile (root </> "out.svg") >>= (@?= svg),
+      testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
+        withSystemTempDirectory "golem-svg-gradient" $ \root -> do
+          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
+          writeFile (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
+          (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
+          assertEqual errors ExitSuccess code
+          forM_ ["matrix(1 0 0 1 4 8)", "<radialGradient", "gradientUnits=\"userSpaceOnUse\"", "cx=\"10\" cy=\"11\" r=\"12\"", "fill=\"url(#g-0-0-0)\""] $ \part ->
+            assertBool svg (part `isInfixOf` svg)
+          case readSvg (TE.encodeUtf8 (T.pack svg)) of
+            Left problem -> assertFailure (show problem)
+            Right _ -> pure (),
+      testCase "root ADR 0584 I1, I2, A1: a manuscript imports and places a local Emet drawing" $
+        withSystemTempDirectory "golem-svg-source-import" $ \root -> do
+          writeFile (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
+          writeFile (root </> "art.emet") "pub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
+          writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          (code, svg, errors) <- golemAt root ["svg", "art.gm", "--width", "100pt", "--height", "60pt", "--style", "paint.toml"]
+          assertEqual errors ExitSuccess code
+          assertBool svg ("viewBox=\"0 0 100 60\"" `isInfixOf` svg)
+          let (_, afterFirstPath) = T.breakOn "M 1 2" (T.pack svg)
+          assertBool svg ("<desc>Imported figure</desc>" `T.isInfixOf` afterFirstPath && "M 5 6 L 8 9" `T.isInfixOf` afterFirstPath),
+      testCase "root ADR 0584 I4: invalid export preserves the destination" $
+        withSystemTempDirectory "golem-standalone-svg" $ \root -> do
+          writeFile (root </> "art.gm") "Body text.\n"
+          writeFile (root </> "art.emet") "pub block text :: Blocks\ntext = []\n"
+          writeFile (root </> "out.svg") "previous"
+          forM_
+            [ ("art.gm", ["--width", "0pt", "--height", "60pt"]),
+              ("art.gm", ["--width", "100pt", "--height", "60pt"]),
+              ("art.emet", ["--entry", "text"]),
+              ("art.emet", ["--entry", "missing"])
+            ]
+            $ \(source, flags) -> do
+              (code, output, errors) <- golemAt root (["svg", source] <> flags <> ["-o", "out.svg", "--format", "json"])
+              code @?= ExitFailure 1
+              output @?= ""
+              assertBool errors (source `isInfixOf` errors)
+              readFile (root </> "out.svg") >>= (@?= "previous")
+    ]
 
 aozoraTests :: TestTree
 aozoraTests =
