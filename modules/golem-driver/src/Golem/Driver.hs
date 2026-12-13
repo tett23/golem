@@ -184,7 +184,7 @@ standaloneSvg file width height entry styleFile = do
       (".emet", _, _, _) -> bad ".emet の SVG には --entry だけを指定します。幅と高さは描画の値で決まります"
       _ -> bad "入力ファイルには .gm または .emet を指定します"
     styles = case styleFile of
-      Nothing -> pure (first (\ds -> ProjectFailure ds initial) (loadStyle (FileId 0) Nothing))
+      Nothing -> pure (first (`ProjectFailure` initial) (loadStyle (FileId 0) Nothing))
       Just path -> do
         input <- (try (BS.readFile path) :: IO (Either IOException BS.ByteString))
         let fid = FileId (-1)
