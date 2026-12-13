@@ -111,6 +111,26 @@ Visual Studio Code では、LSP の言語サーバーを起動する汎用の拡
 エディタが UTF-8 のバイトで数えると伝えてくればそれを使い、そうでなければ UTF-16 の単位で数えます。
 どちらになっても、使う人が設定する必要はありません。
 
+## Golem と Aleph を構成するソフトウェア
+
+Aleph は、Golem の原稿を書きながら、組んだページを確かめられるデスクトップのエディタです。
+Aleph で原稿を組むと、Golem が PDF などを作り、shem が PDF のページを画面で見られる画像にします。
+Golem はターミナルからも使えます。
+
+| ソフトウェア | 何をするか |
+| --- | --- |
+| [link "https://github.com/tett23/golem": Golem] | 原稿を検査して組み、PDF、HTML、EPUB などを作ります。入力の補完や誤りの位置もエディタに返します。 |
+| [link "https://github.com/tett23/aleph": Aleph] | 原稿と設定を編集し、Golem の診断や組んだページを表示します。図版やフォントなど、原稿に使うファイルも管理できます。 |
+| [link "https://github.com/tett23/sofel": sofel] | Golem が使う字形と字間を計算し、PDF に必要なフォントの部分を取り出します。Aleph では、選んだ書体で見本文字を描きます。 |
+| [link "https://github.com/tett23/shem": shem] | PDF のページを画像にします。Aleph のページプレビューや、組んだページの見た目を比較する検査に使います。 |
+| [link "https://github.com/tett23/ktav": ktav] | フォントを探し、ライセンスの文書と一緒に管理します。フォントを共有ライブラリや本のプロジェクトに入れるときに Aleph が使います。 |
+| [link "https://github.com/tett23/emet": tett23/emet] | 原稿から呼び出す関数を書く言語 Emet の実装です。v1 までに Golem に組み込む予定です。Emet の書き方は第[ref-number emet-intro]章で説明します。 |
+| [link "https://github.com/tett23/megillah": Megillah] | v1 で追加する予定の EPUB 閲覧アプリです。単体で本を読めるほか、Aleph でも同じ仕組みで EPUB の表示を確かめられるようにします。 |
+| [link "https://github.com/tett23/panini-lint": panini-lint] | 原稿の文章を校正します。Aleph では、別に用意した [code: panini] を実験的な機能として使えます。 |
+
+Apple Silicon 向けの Aleph の配布物には、Golem、shem、ktav、sofel が入っています。
+同じ本を別の端末で組み直すときに、ツールの版をそろえる仕組みは「[ref-title suite-lock-plan]」（[ref-page suite-lock-plan] ページ）にあります。
+
 ## LSP が動く前の色付け
 
 色付けは LSP の機能なので、LSP が動き出すまでのあいだと、LSP を使わないエディタでは、原稿に色が付きません。

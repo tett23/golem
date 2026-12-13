@@ -153,6 +153,30 @@ hyph-utf8 は欧文の八つの言語（英語の米国と英国、フランス�
 
 どれも出力の決定性のためにバージョンを固定しており、バージョンを上げるときは ADR を書く（第[ref-number determinism]章）。
 
+## Golem と Aleph を構成するソフトウェア
+
+Golem が原稿と設定を組版し、Aleph が編集、言語サーバーとの接続、プレビュー、ファイルの管理を受け持つ。
+Aleph は Tauri のデスクトップアプリケーションとして、Golem のコマンドを子プロセスで実行する。
+ライブラリをリンクする箇所と、独立した実行ファイルを呼ぶ箇所では、再現に必要な入力が異なる。
+
+下の一覧には、[code: suite.lock.toml] のツール一覧に入る九つのリポジトリと、Aleph のソース依存として記録する Megillah を示す。
+
+| ソフトウェア | 組版と編集の中での役割 |
+| --- | --- |
+| [link "https://github.com/tett23/golem": Golem] | 原稿の検査、組版と出力、LSP。Aleph は同梱版か設定で選んだ [code: golem] を呼ぶ。 |
+| [link "https://github.com/tett23/aleph": Aleph] | 原稿の編集と素材の管理。ページプレビューとフォントの見本では、同梱または設定されたツールを呼ぶ。 |
+| [link "https://github.com/tett23/sofel": sofel] | フォントを読み、シェイピング、グリフの処理、フォントの部分集合化を行う。Golem は C API を静的にリンクし、Aleph は書体見本を描く実行ファイルを同梱する。 |
+| [link "https://github.com/tett23/shem": shem] | PDF を画像に変換する。Aleph のプレビューと、Golem の視覚回帰テストで使う実行ファイルである。 |
+| [link "https://github.com/tett23/ktav": ktav] | フォントのカタログ検索、取得、ファイルの検査とライセンス管理を行う。Aleph は [code: ktav] を同梱する。 |
+| [link "https://github.com/tett23/emet": tett23/emet] | 関数型言語 Emet の Rust 実装。v1 までに Golem に静的ライブラリとして組み込む。現行 Golem の [code: .emet] は Haskell の golem-emet が扱う。 |
+| [link "https://github.com/tett23/mimoid": mimoid] | Rust 版 Emet が使う、関数型言語向けのコンパイラバックエンド。 |
+| [link "https://github.com/tett23/megillah": Megillah] | v1 の EPUB 閲覧ソフトウェア。単体版と Aleph で Rust の閲覧コアと表示部を共用する。現時点では設計段階である。 |
+| [link "https://github.com/tett23/peg-hs": peg-hs] | [code: .hpeg] の文法から Haskell のパーサーを生成する。Golem の開発とビルドで使う。 |
+| [link "https://github.com/tett23/panini-lint": panini-lint] | 文章を検査する。Aleph は実験的な機能で、利用者が用意した [code: panini] を呼ぶ。 |
+
+現行の Aleph はローカルで動くアシスタントのため、llama.cpp の [code: llama-server] も同梱する。
+ロックの項目と検査の順は、第[ref-number release]章の「[ref-title suite-lock]」に示す。
+
 ## 処理の流れ
 
 [code: golem build] の処理は、golem-driver が次の段階に分けて進める。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0001-build-pipeline.md]（golem-driver ADR 0001「ビルドのパイプライン」）]
