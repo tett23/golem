@@ -339,7 +339,7 @@ buildPlan enc locate shown req files docs = do
             | extension path == ".emet" = R.planEmetMove rewrite src
             | extension path == ".md" =
                 (<>)
-                  <$> (if elem relativeWiki (map fst indexed) then R.planWikiMove wikiPairs relativeWiki indexed src else Right [])
+                  <$> (if relativeWiki `elem` map fst indexed then R.planWikiMove wikiPairs relativeWiki indexed src else Right [])
                   <*> (if moveVersion req == MoveV2 then markdownEdits (resolveMarkdown path) src else Right [])
             | otherwise = Right []
       references <- first (siteIssue enc doc (fromMaybe (takeDirectory path) existingOwner)) planner
@@ -357,7 +357,7 @@ buildPlan enc locate shown req files docs = do
               target = movedPath req original
               newSource = movedPath req from
               relevant = newSource /= from || target /= original
-              covered = elem (Map.lookup original files) [Just File, Just Directory]
+              covered = Map.lookup original files `elem` [Just File, Just Directory]
               symbolic = throughSymlink original
           if not relevant || symbolic || excluded req original
             then Right Nothing

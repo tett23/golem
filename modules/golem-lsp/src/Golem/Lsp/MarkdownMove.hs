@@ -49,7 +49,7 @@ decodePath path = do
       | hex a && hex b = fromIntegral (16 * digitToInt a + digitToInt b) : bytes rest
     bytes (c : rest) = BS.unpack (TE.encodeUtf8 (T.singleton c)) <> bytes rest
     bytes [] = []
-    hex c = elem c ("0123456789abcdefABCDEF" :: String)
+    hex c = c `elem` ("0123456789abcdefABCDEF" :: String)
 
 -- | The resulting path is valid as either a bare or an angle-bracket destination.
 encodePath :: FilePath -> Text

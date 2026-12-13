@@ -376,7 +376,7 @@ entity = \case
   '&' : r ->
     let name = takeWhile (\c -> isAscii c && isAlphaNum c) r
      in if not (null name) && length name <= 32 && take 1 (drop (length name) r) == ";"
-          then (\t -> (t, length name + 2)) <$> namedEntity (T.pack name)
+          then (,length name + 2) <$> namedEntity (T.pack name)
           else Nothing
   _ -> Nothing
   where
@@ -417,11 +417,11 @@ autolink = \case
             && case r of
               '@' : domain -> all validLabel (splitOn '.' domain)
               _ -> False
-    validLabel l =
-      not (null l)
-        && length l <= 63
+    validLabel [] = False
+    validLabel l@(first : _) =
+      length l <= 63
         && all (\x -> isAscii x && (isAlphaNum x || x == '-')) l
-        && isAlphaNum (l !! 0)
+        && isAlphaNum first
         && isAlphaNum (l !! (length l - 1))
 
 splitOn :: Char -> String -> [String]
@@ -442,7 +442,7 @@ tagLength s = case s of
   '<' : '!' : '-' : '-' : r -> comment r
   '<' : '?' : r -> (+ 2) <$> upTo "?>" r
   '<' : '!' : '[' : 'C' : 'D' : 'A' : 'T' : 'A' : '[' : r -> (+ 9) <$> upTo "]]>" r
-  '<' : '!' : c : r | isAsciiUpper c || isAsciiLower c -> (\n -> n + 3) <$> upTo ">" r
+  '<' : '!' : c : r | isAsciiUpper c || isAsciiLower c -> (+ 3) <$> upTo ">" r
   '<' : '/' : r -> do
     (name, r1) <- tagName r
     let (sp, r2) = whitespace r1
@@ -459,7 +459,7 @@ tagLength s = case s of
       | ">" `isPrefixOf` r = Just 5
       | "->" `isPrefixOf` r = Just 6
       | otherwise = (+ 4) <$> upTo "-->" r
-    upTo end r = go 0 r
+    upTo end = go 0
       where
         go n xs
           | end `isPrefixOf` xs = Just (n + length end)
@@ -506,7 +506,7 @@ attributes s =
                     '"' : r4 -> let (v, r5) = break (== '"') r4 in if null r5 then Nothing else Just (sp1 + 1 + sp2 + length v + 2, drop 1 r5)
                     '\'' : r4 -> let (v, r5) = break (== '\'') r4 in if null r5 then Nothing else Just (sp1 + 1 + sp2 + length v + 2, drop 1 r5)
                     _ ->
-                      let v = takeWhile (\x -> not (x `elem` (" \t\n\"'=<>`" :: String))) r3
+                      let v = takeWhile (\x -> x `notElem` (" \t\n\"'=<>`" :: String)) r3
                        in if null v then Nothing else Just (sp1 + 1 + sp2 + length v, drop (length v) r3)
             _ -> Just (0, r)
 
@@ -516,7 +516,7 @@ and @ftp://@, after which the previous character allows it.
 extendedAutolink :: Maybe Char -> Src -> Maybe (Inline, Src)
 extendedAutolink prev s
   | "www." `isPrefixOf` cs && maybe True (\p -> isUnicodeSpace p || p `elem` ("*_~(" :: String)) prev = do
-      n <- domainLength (drop 0 cs) False
+      n <- domainLength cs False
       linkOf "http://" (afterDomain n)
   | Just scheme <- schemeOf,
     maybe True (not . isAlpha) prev = do
@@ -599,7 +599,7 @@ splitEmails t = case T.breakOn "@" t of
           not (T.null local)
             && T.isInfixOf "." domain
             && not (T.null (T.takeWhileEnd (/= '.') domain))
-            && not (T.last domain `elem` ("-_" :: String))
+            && T.last domain `notElem` ("-_" :: String)
             && not (T.isPrefixOf "." domain)
      in if valid
           then
@@ -637,7 +637,10 @@ emphasis i s
         | dChar c == '~' && dCount o /= dCount c ->
             emphasis (i + 1) (Seq.mapWithIndex (\k n -> if k >= j && k <= i then plain n else n) s)
         | otherwise ->
-            let use = if dChar c == '~' then dCount c else if dCount o >= 2 && dCount c >= 2 then 2 else 1
+            let use
+                  | dChar c == '~' = dCount c
+                  | dCount o >= 2 && dCount c >= 2 = 2
+                  | otherwise = 1
                 inner = resolveInner (Seq.take (i - j - 1) (Seq.drop (j + 1) s))
                 made = case (dChar c, use) of
                   ('~', _) -> Strikethrough (dOff o) inner

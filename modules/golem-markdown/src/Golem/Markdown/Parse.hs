@@ -319,7 +319,7 @@ processLine s0 ln0 =
         Matched k allMatched ln1 -> openNew s (length path - k) allMatched ln1
 
 matchOpen :: [Open] -> Ln -> Match
-matchOpen path ln0 = go 1 (drop 1 path) ln0
+matchOpen path = go 1 (drop 1 path)
   where
     go k [] l = Matched k True l
     go k (o : more) l = case continues o (not (null more)) l of
@@ -400,7 +400,7 @@ openNew s unmatched allMatched ln0 =
             KIndented _ -> True
             KHtml _ _ -> True
             _ -> False
-          push kind st' = (closeUnmatched st' u) `addChild` Open kind start (sLine st) [] False
+          push kind st' = closeUnmatched st' u `addChild` Open kind start (sLine st) [] False
        in if stopsHere
             then addText st u ln opened
             else case () of
@@ -445,7 +445,7 @@ openNew s unmatched allMatched ln0 =
           start = case rest of
             (_, o) : _ -> o
             [] -> lnEnd ln
-          push kind st' = (closeUnmatched st' u) `addChild` Open kind start (sLine st) [] False
+          push kind st' = closeUnmatched st' u `addChild` Open kind start (sLine st) [] False
        in case () of
             _
               | not indented,
@@ -858,7 +858,7 @@ tableHeader ls rest = case rowCells rest of
       let t = map fst cell
           core = dropWhile (== ':') (reverse (dropWhile (== ':') (reverse t)))
        in not (null core) && all (== '-') core && length (filter (== ':') t) <= 2
-    delimiterRow r = all (`elem` ("|:- \t\v\f" :: String)) r
+    delimiterRow = all (`elem` ("|:- \t\v\f" :: String))
     align cell =
       let t = map fst cell
        in case (take 1 t == ":", take 1 (reverse t) == ":") of

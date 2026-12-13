@@ -1,7 +1,6 @@
 module Main (main) where
 
 import Control.Monad (unless)
-import Data.Foldable (toList)
 import Data.Text (Text)
 import Golem.Markdown.Parse (parseMarkdown)
 import Golem.Markdown.Tree (Inline (..))
@@ -19,7 +18,7 @@ main = do
 
 check :: String -> Text -> [Text] -> IO ()
 check label source expected = do
-  let actual = concatMap (concatMap (concatMap urls) . toList) (parseMarkdown source)
+  let actual = concatMap (concatMap (concatMap urls)) (parseMarkdown source)
   unless (actual == expected) (fail (label ++ ": " ++ show actual))
   putStrLn label
   where
