@@ -1,6 +1,6 @@
 # ADR 0657: 記法の移行を `golem migrate` の名前付きの規則にまとめ、`golem fmt` は原稿の意味を変えない
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"移行先を決められない旧記法と書き込み条件","by":["docs/adr/0691-stop-migration-when-a-legacy-form-has-no-mapping.md"],"kind":"replace"}]
 
 ## 文脈
 

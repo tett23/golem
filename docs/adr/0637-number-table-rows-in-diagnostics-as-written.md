@@ -1,6 +1,6 @@
 # ADR 0637: 表の行を指す diagnostic の行の番号を、書いた順にそろえる
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"Emet から戻る表の区切り行","by":["docs/adr/0695-preserve-the-source-rule-row-through-emet.md"],"kind":"replace"}]
 
 ## 文脈
 

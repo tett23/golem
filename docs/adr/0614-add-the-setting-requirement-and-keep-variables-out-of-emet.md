@@ -1,6 +1,6 @@
 # ADR 0614: Emet の要求に本の設定を読む `setting` を足し、`@set` と `[vars]` を読む要求は足さない
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の 組み込みのモジュール `Setting`","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"supplement"}]
 
 ## 文脈
 
