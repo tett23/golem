@@ -585,6 +585,7 @@ projectNameHover ws key = do
       LineStyles -> "線のスタイル"
       Paths -> "パス"
       TableStyles -> "表のスタイル"
+      KinsokuSets -> "禁則の集合"
     valueAt [n] table = Map.lookup n table
     valueAt (n : rest) table = case Map.lookup n table of
       Just (VHash nested) -> valueAt rest nested
@@ -623,13 +624,14 @@ resolveProjectTarget ws path off = do
         : [(srcPath src, concatMap (snd . projectFormatSites (srcPath src)) (sourceFormats src)) | src <- allSources ws, srcInProject src]
     renamed new (StyleName ns n)
       | elem n (reserved ns) || elem new (reserved ns) = Left (ProjectNameTaken new)
-      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles] && not (validStyleName new) = Left (InvalidProjectName new)
+      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles, KinsokuSets] && not (validStyleName new) = Left (InvalidProjectName new)
       | otherwise = Right (StyleName ns new)
     renamed new key@(ManifestName ks)
       | validSource new key = Right (ManifestName (init ks <> [new]))
       | otherwise = Left (InvalidProjectName new)
     renamed _ LayoutName {} = Left NotAProjectName
     reserved FontRoles = ["body"]
+    reserved KinsokuSets = ["none"]
     reserved ns = builtinNames ns
     validateSource key = do
       let settings = case key of ManifestName {} -> "manifest.toml"; _ -> "style.toml"
@@ -1232,6 +1234,7 @@ codeBlockAt off (File _ blocks) = any inside blocks
 -- | Completion from the text before the cursor on its line.
 completions :: Workspace -> FilePath -> Int -> [Completion]
 completions ws path off = case sourceOf ws path of
+  _ | path == "style.toml" -> maybe [] (\t -> tomlFileCompletions path t off) (settingsText ws path)
   _ | isSettingsFile path -> maybe [] (\t -> tomlFileCompletions path t off) (Map.lookup path (wsOverlay ws))
   -- a .emet (docs/adr/0162)
   Nothing -> [Completion n (emetKind k) | Just text <- [emetText ws path], (n, k) <- emetCompletions (programOf ws) path text off]
@@ -1741,7 +1744,9 @@ tomlCompletions schema text off = case contextAt text off of
           NEither ns -> concatMap kinds ns
           _ -> []
     -- the names a namespace has: the built-in ones, then those of the file in its order
-    names ns = nub (builtinNames ns <> [n | (ns', n) <- concatMap (namesOn schema) defined, ns' == ns])
+    names ns = nub (builtinNames ns <> [n | (ns', n) <- concatMap (namesOn schema) defined, ns' == ns, validName ns n])
+    validName KinsokuSets n = n /= "none" && validStyleName n
+    validName _ _ = True
     namesUnder ns path = case ns of
       Just x -> [Completion n (nameKind x) | n <- names x]
       Nothing -> [Completion n CkSettingValue | n <- nub [last p | p <- defined, length p == length path + 1, take (length path) p == path]]
