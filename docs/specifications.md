@@ -12427,6 +12427,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem plugin fetch` | `plugins.lock` のとおりにプラグインを取得し、キャッシュする |
 | `golem plugin lock` | `plugins.lock` を更新する |
 | `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
+| `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
@@ -12594,6 +12595,33 @@ G07002 は、`[page]` の `bleed` に 0 より大きい長さを書くよう案�
 未対応または壊れた記法と文字コードの誤りでは入力ファイルと位置を報告する。
 変換を終えた原稿だけを出力先に置く。
 出力先が既にある場合はエラーにする。
+
+### golem import bibtex
+
+`golem import bibtex INPUT --output OUTPUT` は、UTF-8 の BibTeX ファイル一つを CSL-JSON に変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)）。
+変換後のファイルは `manifest.toml` の `bibliography` に指定する。
+引用キーの綴りと入力の項目順は保つ。
+
+項目には `@article`、`@book`、`@incollection`、`@inproceedings`、`@phdthesis`、`@mastersthesis`、`@techreport`、`@misc` が使える。
+項目の種別とフィールド名の ASCII の大小文字は区別しない。
+フィールドの値は十進数字、波括弧で囲んだ文字列、または二重引用符で囲んだ文字列とする。
+`@comment{…}` は読み飛ばす。
+
+`author` と `editor` の名前は、波括弧の外で両側に空白がある `and` で分ける。
+全体を波括弧で囲んだ名前は団体名として取り込む。
+個人名を姓と名に分けるには、`姓, 名` または空白で区切った二語の `名 姓` で書く。
+姓と名が曖昧な場合は入力の順に名前を保ち、警告を出す。
+TeX の制御綴りは文字列に残し、警告を出す。
+
+未対応のフィールドは位置付きの警告を出して省く。
+`@string`、`@preamble`、マクロ、値の連結、`crossref`、未知の項目種別はエラーにする。
+重複する引用キー、値のないフィールド、フィールド名や変換先の重複、空の名前、1 から 9999 の十進整数でない年もエラーにする。
+
+変換後の配列を組版時の CSL-JSON 読込処理に通し、出力に書けない文字と引用キーの欠落を検査する。
+結果は余分な空白を含まない UTF-8 と末尾の LF 一つで書き、オブジェクトのキーは UTF-8 のバイト順に並べる。
+警告とエラーは入力位置の順に標準エラー出力に書く。
+警告だけなら終了コード 0、変換または出力の失敗なら 1 とする。
+出力先は新規ファイルに限り、変換に失敗した場合は新しいファイルを残さない。
 
 ### golem inspect
 

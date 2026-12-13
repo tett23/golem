@@ -1,6 +1,6 @@
 #!/bin/sh
 # Regenerates the Golem parser from its grammar (golem-parser ADR 0002),
-# and the parser of .emet from its own (docs/adr/0160).
+# the parser of .emet (docs/adr/0160), and the BibTeX parser (root ADR 0682).
 # Each module exports only the names that Golem uses (peg-hs ADR 0061):
 # Golem.Parser uses parseSyntaxRecover, Golem.Parser.Convert uses
 # nameOfSyntaxKind, and LabelSafetySpec uses parse of StrippedGrammar.
@@ -19,3 +19,6 @@ PEG=$("$CABAL" list-bin -v0 peg-cli:exe:peg-hs)
 "$PEG" gen modules/golem-emet/grammar/Emet.hpeg --Werror \
   --export parse --export parseSyntax --export nameOfSyntaxKind \
   -o modules/golem-emet/src/Golem/Emet/Generated.hs
+# the supported BibTeX subset for the native importer
+"$PEG" gen modules/golem-cli/grammar/Bibtex.hpeg --Werror --export parse \
+  -o modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
