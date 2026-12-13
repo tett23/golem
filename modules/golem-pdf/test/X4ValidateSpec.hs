@@ -148,7 +148,7 @@ x4ValidateTests =
           let v = check full (pageWith "/PresSteps << >>" "" minimalPdf)
           validationConclusion v @?= Nonconforming
           length (validationRules v) @?= length [r | r <- ledgerRules full, ruleKind r == FileRule, isJudged (ruleState r)]
-          assertBool "undecided rules remain" (any (\r -> isJust (reasonOf (resultOutcome r))) (validationRules v)),
+          assertBool "undecided rules remain" (any (isJust . reasonOf . resultOutcome) (validationRules v)),
       testCase "golem-pdf ADR 0017 I4: a colour space direct or indirect, a content stream compressed or not, give the same states of the rules that are not lexical" $
         withLedger $ \full -> do
           let fn = length (pdfBodies minimalPdf) + 1
