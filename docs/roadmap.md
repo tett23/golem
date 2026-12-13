@@ -53,6 +53,13 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
 
+### DNP の RIP 検査に向けた特色と加工版
+
+  DIC・PANTONE の版名を保持し、白インク、ニス、OPニス、厚盛 UV ニス、箔押し、エンボス、疑似エンボスを独立した版で渡す（[root ADR 0660](adr/0660-print-plate-contract.md) 、未実装）。
+- **DNP での実機検査**：入稿形式と版名を確認し、抜き、重ね刷り、濃度と総インキ量の境界を含む見本を作る。
+  Acrobat と shem の分版を DNP に依頼する RIP 検査の結果と照合し、不一致を直して再検査する。
+  検証と公開許諾を終えた工程だけを入稿用プリセットにする（[root ADR 0667](adr/0667-verified-printer-presets.md) 、未実装）。
+
 ### フォント、PDF、EPUB の出力
 
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
@@ -107,6 +114,17 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **レイヤーとレイヤーグループ**：InDesign のレイヤーのように、ページの上の線、フレーム、図版、本文を、名前の付いたレイヤーとその入れ子のグループに分け、重なりの順、表示と印刷の有無、ロックを、レイヤーごとに選べるようにする。PDF ではオプショナルコンテンツ（OCG）に写すかを含めて、フレームとパスをレイアウト IR の形にまとめた後に、着手するときに ADR を作る。
 - **効果**：InDesign の効果パネルにあたる、不透明度、描画モード、ドロップシャドウ、光彩、ベベルとエンボス、サテン、ぼかし（基本、方向性、グラデーション）を、線、フレーム、図版、文字に当てられるようにする。PDF/X-4 の透明の扱いと、ラスタライズせずに書ける効果の範囲を、着手するときに ADR で決める。
 
+- **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。
+  パッケージ文書の `version="3.0"` だけでは両者を区別できないため、メタデータ、目次、本文とスタイルで使える機能を版ごとに定める。
+  着手時の ADR で版の選択方法と検証手順を決め、版ごとに [root ADR 0361](adr/0361-epub-byte-determinism.md) のバイト一致を確かめる。
+- **EPUB 2.0.1 の出力**：EPUB 2 系を指定する配信先のために、EPUB の版の選択肢に 2.0.1 を加える。
+  パッケージ文書、NCX の目次と本文を同じ読書順で生成し、章間のリンクを検査する。
+  縦組み、ルビ、数式などの変換方法と、変換できない場合の診断を着手時の ADR で決める。
+- **PowerPoint（PPTX）の出力**：原稿から発表資料を作れるように、見出し、本文、図版、表をスライドに配置する。
+  描画できない装飾は省き、表現できる本文と見出しは読み順を保って残す。
+  スライドの区切り方、収まらない内容の扱いと省略する要素を着手時の ADR で決める。
+  同じ入力でのバイト一致と、PowerPoint で開いたときの表示を確かめる。
+
 ## v2 以降に回した事項
 
 v1 の範囲から外し、v2 以降に送ると決めた事項である。
@@ -129,7 +147,6 @@ v2.0.0-rc1 は、数式の組版かその下準備、あるいはその両方を
 - **縦組みの傍注**：v1 の傍注は横組みに限る（[golem-layout ADR 0006](golem-layout/adr/0006-sidenotes.md)）。
 - **索引の拡張**：索引の三段以上の階層（v1 は二段まで）、副項目の折り返した行の字下げ、縦組みの本の索引を横組みにして巻末から始めること（[golem-doc ADR 0002](golem-doc/adr/0002-document-assembly.md)、[golem-driver ADR 0007](golem-driver/adr/0007-pdf-index-and-bibliography.md)）。
 - **Web 経路のスタイル**：HTML と EPUB で、見出しの `font` と `size`、文字スタイルの `size`、`caption` と `sidenote` 以外の段落スタイルの `size` を使うこと、Web 経路のフォントのサブセット化（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-html ADR 0001](golem-html/adr/0001-xhtml-serializer.md)）。
-- **特色（スポットカラー）**：Separation と DeviceN の色空間。今の Golem はプロセスカラーだけを扱う（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)）。
 - **プラグインの配布機構**：レジストリと、許容するバージョンの範囲を宣言して解決する方式、配布されたバイナリがどのソースから作られたかの検証、キャッシュの削除と整理のコマンド（[golem-plugin ADR 0002](golem-plugin/adr/0002-distribution-and-lock.md)）。
 - **配布の拡張**：macOS の実行ファイルの署名（Developer ID）と公証、Homebrew の tap とインストール用のスクリプト、再現可能なビルド、`-split-sections` による実行ファイルの縮小（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)）。
 - **傍注の拡張**：段組みの版面での傍注の領域、収まらない傍注を脚注に回すことと傍注のために本文の行を次のページに送ること、脚注の本文とキャプションの中の傍注の配置（[golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)）、複数の段落の傍注（意味論 IR の傍注の本文はブロックの並びだが、`Golem.Doc.Validate` が段落をちょうど一つに限る。[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)）。
@@ -165,6 +182,11 @@ v3 の GUI は、次の原則に従って作る。
 - **アクセシビリティの基準**：GUI が満たすアクセシビリティの基準（準拠する規格と水準、キーボードだけでの操作、スクリーンリーダー、色のコントラスト、文字の拡大など）を定める。デザインシステムの構築と同時に決め、デザインシステムの部品はこの基準を満たすように作る。
 - **GUI**：原稿とスタイルを編集し、組版の結果を確かめる画面。v2 までの Golem は CLI と CI で完結させる。ページ画像の差分を取る仕組みを自前で持つ場合も、GUI より後に扱う。
 - **GUI の作り方**：GUI は Tauri で作り、すべての描画を canvas に任せる。描く内容は Golem が決め、canvas はそれを描くだけにする（グリフのアウトラインを座標と一緒に受け取ってパスとして描くか、Golem がページを画像にしたものを並べる）。ブラウザの文字の描画（`fillText`）には頼らないので、プレビューは PDF と同じ見た目になり、OS ごとの WebView の違いは表示の速さしか左右しない。Golem の本体は今のまま CLI と LSP で動かし、GUI はそれと通信する別のプロセスにする。原稿の入力欄には WebView の入力の仕組みを使い、日本語の IME と縦書きの入力を扱う。Linux の WebKitGTK の canvas の性能が足りなければ、そのときに代わりを検討する。着手するときに ADR を作成する。
+
+## 時期を決めていない事項
+
+- **ジェネラティブアートを使った特殊装丁**：表紙の絵と加工版の見当を合わせるため、同じシード値と版面座標から絵と加工用のマスクを生成する。
+  [root ADR 0660](adr/0660-print-plate-contract.md) の版の用途に従って、白インク、ニス、箔押し、エンボスと立体プリントの高さを絵に重ねて確認し、版ごとに出力する手順を定める。
 
 ## 手で確かめる項目
 
