@@ -27,6 +27,7 @@ import Data.List (nub, nubBy)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ratio ((%))
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry.Along (zeroLength)
@@ -47,6 +48,7 @@ import Golem.Project.Style.Types
 import Golem.Regex (RegexError (..), compile)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Toml qualified
 import Toml.Pretty (prettyToml)
 import Toml.Schema
@@ -208,14 +210,14 @@ parseStyle fid src = do
   -- the same code and message once, at the path that comes first (golem-project ADR 0008);
   -- missing heading references and anchor problems are per value instead (root ADR 0468 I5, root ADR 0571)
   case nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s] of
-    [] -> Right s
+    [] -> Right s {stKinsokuSets = Map.map canonicalKinsokuSet (stKinsokuSets s)}
     ds -> Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds]
   where
     sameProblem (code, path, message) (otherCode, otherPath, otherMessage) =
       (code, message) == (otherCode, otherMessage)
         && (not (perValue code path || perValue otherCode otherPath) || path == otherPath)
     perValue code path =
-      code `elem` ["G03302", "G03324", "G03325", "G03326"] || case path of
+      code `elem` ["G03302", "G03324", "G03325", "G03326", "G03395", "G03396", "G03397"] || case path of
         ScopeKey "paths" : _ : ScopeKey "anchors" : _ -> True
         _ -> False
     -- the facts of G03029 (golem-driver ADR 0041); the other checks have none
@@ -251,6 +253,7 @@ parseStyle fid src = do
       ScopeKey "lists" : _ -> "G03022"
       -- errors of [aki-sets] are G03020 (docs/adr ADR 0019)
       ScopeKey "aki-sets" : _ -> "G03020"
+      ScopeKey "kinsoku-sets" : _ : ScopeKey k : _ | k `elem` ["start-add", "start-remove", "end-add", "end-remove"] -> "G03397"
       -- the values of [index] are G03025, an unknown key G03006 (docs/adr ADR 0025)
       ScopeKey "index" : ScopeKey k : _ | k `elem` ["columns", "column-gap", "section-headings"] -> "G03025"
       -- the contents of a running head are G03014, the retired running-head of a heading G03019 (golem-driver ADR 0014)
@@ -282,6 +285,7 @@ styleChecks owner s =
     <> styleNameChecks s
     <> separatorChecks s
     <> compositionChecks s
+    <> kinsokuSetChecks s
     <> hyphenationExceptionChecks s
     <> codeStyleChecks s
     <> paragraphDimensionChecks s
@@ -441,6 +445,53 @@ separatorChecks s =
          (n, SeparatorRule _ _ _ RuleSpec {rsLength = Just len}) <- Map.toList (stSeparators s),
          dimToSp fs len > fromIntegral chars * fs
        ]
+
+-- | Check names, references and individual entries before sorting the arrays.
+kinsokuSetChecks :: Style -> [(Text, Text, [Scope], Text)]
+kinsokuSetChecks style =
+  concatMap checkSet (Map.toList sets)
+    <> checkChoice "" (styleKeys ["composition", "kinsoku-set"]) (compKinsokuSet (stComposition style))
+    <> concat [checkChoice name (paraKey name "kinsoku-set") (psKinsokuSet para) | (name, para) <- Map.toList (stParaStyles style)]
+  where
+    sets = stKinsokuSets style
+    setPath name = styleKeys ["kinsoku-sets", name]
+    invalidName name = "禁則の集合名は英小文字で始まり、英小文字、数字、- だけからなります。名前の形式を直してください: " <> name
+    checkChoice owner path (NamedKinsoku name)
+      | not (validStyleName name) = [("G03395", owner, path, invalidName name)]
+      | Map.notMember name sets = [("G03395", owner, path, "禁則の集合が定義されていません: " <> name)]
+    checkChoice _ _ _ = []
+    checkSet (name, set)
+      | name == "none" = [("G03395", name, setPath name, "禁則の集合名 none は解除のために予約されています")]
+      | not (validStyleName name) = [("G03395", name, setPath name, invalidName name)]
+      | otherwise =
+          checkSide name "start-add" "start-remove" (ksStartAdd set) (ksStartRemove set)
+            <> checkSide name "end-add" "end-remove" (ksEndAdd set) (ksEndRemove set)
+    checkSide name addKey removeKey additions removals =
+      entries addKey Set.empty additions <> entries removeKey (Set.fromList additions) removals
+      where
+        entries key other xs =
+          [ (code, name, setPath name <> [ScopeKey key, ScopeIndex index], message)
+          | (index, value) <- zip [0 ..] xs,
+            (code, message) <- problem key other value
+          ]
+        problem key other value
+          | not (validCluster value) = [("G03397", key <> " には改行を含まない一つの書記素を要素として書きます")]
+          | Set.member value other = [("G03396", key <> " の要素が " <> addKey <> " にもあります: " <> value)]
+          | otherwise = []
+    validCluster value = case graphemeClusters value of
+      [_] -> not (T.any (`elem` ("\n\r\v\f\x0085\x2028\x2029" :: String)) value)
+      _ -> False
+
+-- | The same sets have the same representation regardless of entry order.
+canonicalKinsokuSet :: KinsokuSet -> KinsokuSet
+canonicalKinsokuSet set =
+  KinsokuSet
+    (ordered (ksStartAdd set))
+    (ordered (ksStartRemove set))
+    (ordered (ksEndAdd set))
+    (ordered (ksEndRemove set))
+  where
+    ordered = Set.toAscList . Set.fromList
 
 {- | G03126 to G03130 (docs/adr ADR 0272): the tags and the words of
 [composition.hyphenation-exceptions], each at its value.

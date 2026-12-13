@@ -78,6 +78,9 @@ module Golem.Project.Style.Types
     headingParaStyle,
     KeepParts (..),
     Composition (..),
+    KinsokuChoice (..),
+    KinsokuSet (..),
+    resolveKinsokuSet,
     RubyStyleDef (..),
     SidenoteStyle (..),
     IndexStyle (..),
@@ -618,7 +621,9 @@ data ParaStyleDef = ParaStyleDef
     -- | the gap between a drop cap and the text (root ADR 0465), zero when absent
     psDropGap :: !(Maybe Dim),
     -- | the characters of the width a one-line paragraph is set to (root ADR 0466)
-    psFitCharacters :: !(Maybe Int)
+    psFitCharacters :: !(Maybe Int),
+    -- | The named exception set for this paragraph (root ADR 0675).
+    psKinsokuSet :: !KinsokuChoice
   }
   deriving stock (Eq, Show)
 
@@ -764,7 +769,7 @@ noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | A paragraph style with no key written.
 noParaDef :: ParaStyleDef
-noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing InheritKinsoku
 
 -- | The keys body has without a definition (docs/adr ADR 0005, 0006, 0019; docs/adr/0020, 0189).
 bodyDefaults :: ParaStyleDef
@@ -1096,6 +1101,7 @@ overPara u b =
     (psDropLines u <|> psDropLines b)
     (psDropGap u <|> psDropGap b)
     (psFitCharacters u <|> psFitCharacters b)
+    (case psKinsokuSet u of InheritKinsoku -> psKinsokuSet b; choice -> choice)
 
 {- | The parent of a paragraph style: body and code have none (golem-driver
 ADR 0017), the others are based on body by default.
@@ -1184,8 +1190,44 @@ headingParaStyle style level = do
 data KeepParts = KeepColumn | KeepPage | KeepSpread
   deriving stock (Eq, Ord, Show)
 
+-- | Select the book's set, go back to the built-in rules, or select a name.
+data KinsokuChoice = InheritKinsoku | ResetKinsoku | NamedKinsoku !Text
+  deriving stock (Eq, Show)
+
+-- | Additions and removals for the two sides of a line (root ADR 0675).
+data KinsokuSet = KinsokuSet
+  { ksStartAdd :: ![Text],
+    ksStartRemove :: ![Text],
+    ksEndAdd :: ![Text],
+    ksEndRemove :: ![Text]
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue KinsokuSet where
+  fromValue = parseTableFromValue (KinsokuSet <$> list "start-add" <*> list "start-remove" <*> list "end-add" <*> list "end-remove")
+    where
+      list key = fromMaybe [] <$> optKey key
+
+instance FromValue KinsokuChoice where
+  fromValue = \case
+    Text' _ "none" -> pure ResetKinsoku
+    Text' _ name -> pure (NamedKinsoku name)
+    v -> failAtCode (valueAnn v) "G03395" "kinsoku-set には集合名か none を文字列で書きます"
+
+-- | Resolve a paragraph's inherited choice against the book's settings.
+resolveKinsokuSet :: Style -> KinsokuChoice -> KinsokuSet
+resolveKinsokuSet style choice = case selected of
+  NamedKinsoku name -> Map.findWithDefault empty name (stKinsokuSets style)
+  _ -> empty
+  where
+    selected = case choice of
+      InheritKinsoku -> compKinsokuSet (stComposition style)
+      explicit -> explicit
+    empty = KinsokuSet [] [] [] []
+
 data Composition = Composition
   { compKinsokuStrict :: !Bool,
+    compKinsokuSet :: !KinsokuChoice,
     compHanging :: !Bool,
     -- | [composition.ruby] (golem-layout ADR 0009)
     compRuby :: !RubyStyleDef,
@@ -2135,6 +2177,7 @@ data Style = Style
     stSeparators :: !(Map Text SeparatorDef),
     stHeadings :: !(Map Int HeadingStyle),
     stComposition :: !Composition,
+    stKinsokuSets :: !(Map Text KinsokuSet),
     stNumbersVertical :: !Text,
     -- | [numbers] ref-page: the numerals of [ref-page] in vertical text; Nothing follows vertical (docs/adr/0118)
     stNumbersRefPage :: !(Maybe Text),
@@ -2222,7 +2265,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0
+defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0
 
 defaultStyle :: Style
 defaultStyle =
@@ -2235,6 +2278,7 @@ defaultStyle =
       stSeparators = Map.empty,
       stHeadings = Map.empty,
       stComposition = defaultComposition,
+      stKinsokuSets = Map.empty,
       stNumbersVertical = "kanji",
       stNumbersRefPage = Nothing,
       stNotesPlacement = PlaceFoot,
@@ -2665,6 +2709,7 @@ instance FromValue ParaStyleDef where
     fli' <- signedDimKey "first-line-indent" "（1zw や -1zw のように書きます）"
     rs <- optKey "regex-styles"
     aki <- optKey "aki-set"
+    kinsoku <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     (k, t, p, bs, pw) <- featureKeysOf
     -- a swatch or false (docs/adr/0271)
     bg <- optKeyOf "background" (swatchOrFalse "background")
@@ -2719,7 +2764,7 @@ instance FromValue ParaStyleDef where
     drop' <- optKeyOf "drop-lines" (positiveCount "drop-lines")
     gap <- dimKey "drop-gap"
     fit <- optKeyOf "fit-characters" (positiveCount "fit-characters")
-    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit)
+    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit kinsoku)
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAt l (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
@@ -2879,6 +2924,7 @@ instance FromValue Expansion where
 instance FromValue Composition where
   fromValue = parseTableFromValue $ do
     k <- enumKey "kinsoku" kinsokuValues
+    choice <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     h <- optKey "hanging-punctuation"
     r <- optKey "ruby"
     kt <- enumKey "kenten" kentenShapeNames
@@ -2896,6 +2942,7 @@ instance FromValue Composition where
     pure
       Composition
         { compKinsokuStrict = maybe (compKinsokuStrict d) (== "strict") k,
+          compKinsokuSet = choice,
           compHanging = fromMaybe (compHanging d) h,
           compRuby = fromMaybe (compRuby d) r,
           compKenten = fromMaybe (compKenten d) kt,
@@ -3586,6 +3633,7 @@ instance FromValue Style where
         (headings :: Map Text HeadingStyle) <- fromValue v
         traverse (headingLevel v) (Map.toList headings)
     comp <- fromMaybe defaultComposition <$> optKey "composition"
+    kinsokuSets <- fromMaybe Map.empty <$> optKey "kinsoku-sets"
     Numbers nv nrp <- fromMaybe (Numbers Nothing Nothing) <$> optKey "numbers"
     -- the value of a retired table fails with how to rewrite it
     (_ :: Maybe EmphasisV) <- optKey "emphasis"
@@ -3656,6 +3704,7 @@ instance FromValue Style where
           stSeparators = separators,
           stHeadings = Map.fromList hs,
           stComposition = comp,
+          stKinsokuSets = kinsokuSets,
           stNumbersVertical = fromMaybe (stNumbersVertical d) nv,
           stNumbersRefPage = nrp,
           stNotesPlacement = maybe (stNotesPlacement d) (\p -> if p == "chapter-end" then PlaceChapterEnd else PlaceFoot) np,

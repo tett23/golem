@@ -49,6 +49,7 @@ import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
+import KinsokuSetsSpec qualified
 import LinePitchWarningSpec qualified
 import MasterPagesSpec qualified
 import NamedPdfSpec qualified
@@ -1114,6 +1115,7 @@ tests =
       StyleSchemaSpec.tests,
       HyphenationExceptionsSpec.tests,
       NamedPdfSpec.tests,
+      KinsokuSetsSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
       FilesSpec.tests,
