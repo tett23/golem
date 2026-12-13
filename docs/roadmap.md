@@ -193,6 +193,9 @@ v3 の GUI は、次の原則に従って作る。
 実装は終わり、自動のテストも通っているが、ADR が求める手作業の確かめがまだ残っている項目をここにまとめる。
 確かめたら、結果を実装のプルリクエストか `docs/audits/` の記録に書き、この一覧から消す。
 
+- **特色と加工版の出力プレビュー**：[root ADR 0660](adr/0660-print-plate-contract.md) の A1 が残っている。
+  Acrobat Pro で版を一つずつ切り替えて、白版と特色の抜きと重ね刷りを確かめる。
+  印刷所の RIP に出る版名を照合し、PDF/X-4 のプリフライト結果を記録する。
 - **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、この三つと四つ目の `unsupervised-proofreading` が診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
 - **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）と、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md) の A1（同じ三つの見本のテキストフレーム `opening` の中のドロップキャップを目で確かめる）が残っている。見本は `examples/driver/specimens/drop-caps/` の三つのプロジェクトで、どれも本文の段落のほかに、ドロップキャップの段落を持つテキストフレームを一つ置く。
 - **図版の分割、見開き、裁ち落としの見本**：[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) の A1（`split`、`spread`、`extent=bleed`、`caption-position` の三つの値の図版を持つ見本を、横組みと縦組みの PDF で組み、メンテナーが目で確かめる。見開きの図版は、左右のページを並べて表示し、のどで画像がつながっていることを確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/figure-extent/horizontal/` と `vertical/` であり、フォントを写してから `golem build` で組む。[root ADR 0382](adr/0382-figure-extent-and-captions.md) と 0509 は、この確かめを終えるまで `superseded-pending` のままとする。
