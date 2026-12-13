@@ -1,6 +1,8 @@
 # ADR 0018: Golem の PDF/X-4 の出力を、ISO 15930-7 の検査に通す
 
+```text
 Status: superseded-pending [{"part":"実装しないこと の フォントに無い字が .notdef を描く場合の扱い","by":["docs/golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md"],"kind":"supplement"}]
+```
 
 ## 文脈
 
@@ -62,7 +64,7 @@ PDF/X-4 の検査は、規格の文面か Acrobat のプリフライトのどち
 - 今の検査器は、`Length1` を見ない。
 - 次のテストは、今の出力が二つの違反を持つことを前提にしている。
   - golem-pdf のテストの `Main.hs` の 1204 行、`DrawingSpec.hs` の 153 行、`ImportSpec.hs` の 587 行、`X4ConformanceSpec.hs` の 62–64 行。
-  - [docs/golem-pdf/specifications.md](../specifications.md) の 12 行は、試料に残る `Info` の欠落と v4.3 のプロファイルを、検出の回帰テストに使うと書いている。
+  - [docs/golem-pdf/specifications.md](../specifications.md) の 12 行は、fixture に残る `Info` の欠落と v4.3 のプロファイルを、検出の回帰テストに使うと書いている。
 
 ## 実装すること
 
@@ -104,7 +106,7 @@ sRGB のプロファイルの中身（白色点、原色、応答曲線）は変
 
 `docs/golem-pdf/specifications.md` と `docs/specifications.md` の PDF/X-4 の出力の節に、出力インテントの項目と、sRGB のプロファイルの版を書く。
 `docs/specifications.md` の 206 行（PDF/A の出力インテント）にも、同じ項目を書く。
-`docs/golem-pdf/specifications.md` の 12 行は、回帰テストが自分で違反の試料を作ると書き直す。
+`docs/golem-pdf/specifications.md` の 12 行は、回帰テストが自分で違反の fixture を作ると書き直す。
 
 違反を前提にしたテスト（「調査した事項」の四つ）は、違反を持つ PDF をテストの中で組み立てて、検出を確かめる形に直す。
 
@@ -130,7 +132,7 @@ sRGB のプロファイルの中身（白色点、原色、応答曲線）は変
 | 入力 | 期待 | 不変条件 |
 | --- | --- | --- |
 | Japan Color 2001 Coated の出力インテントで、画像の無い本 | `RegistryName` が `http://www.color.org`、`OutputCondition` が `Japan Color 2001 Coated`、`Info` 無し、違反なし | I2, I4, I6 |
-| 同じ出力インテントで、色のグリフの画像を含む本（root ADR 0596 A3 の試料） | sRGB のプロファイルの版が v4.2、違反なし | I1, I6 |
+| 同じ出力インテントで、色のグリフの画像を含む本（root ADR 0596 A3 のfixture） | sRGB のプロファイルの版が v4.2、違反なし | I1, I6 |
 | ファイルの名前が ASCII の、登録簿に無いプロファイル | `RegistryName` 無し、`Info` と `OutputCondition` がファイルの名前、違反なし | I3, I4, I6 |
 | ファイルの名前に日本語を含む、登録簿に無いプロファイル | 識別子、`OutputCondition`、`Info` が UTF-16BE のテキスト文字列、違反なし | I3, I4, I6 |
 | PDF/A を重ねた出力（`GTS_PDFA1` の出力インテントも書く） | 二つの出力インテントの両方に同じ項目 | I2, I3, I4 |
@@ -169,7 +171,7 @@ InDesign の出力も同じく落ちるので、印刷の受け手がその検�
 
 - Adobe Systems, PDF Reference, fifth edition, Version 1.6, 2004（表 5.24 と 5.8 節）
 - Adobe Acrobat のプリフライト、「PDF/X-4 への準拠を確認」（Acrobat 26.003、プロファイルの変更日 2021-03-16）
-- ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6
-- ISO 15076-1:2005, Image technology colour management — Architecture, profile format and data structure — Part 1: Based on ICC.1:2004-10
+- `ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6`
+- `ISO 15076-1:2005, Image technology colour management — Architecture, profile format and data structure — Part 1: Based on ICC.1:2004-10`
 - [golem-pdf ADR 0016](0016-check-generated-pdf-x-4-against-iso-15930-7.md)
 - root ADR 0596

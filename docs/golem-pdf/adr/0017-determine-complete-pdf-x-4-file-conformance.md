@@ -1,6 +1,8 @@
 # ADR 0017: PDF/X-4 のファイルの要件への適合を、規則の台帳で判定する検査器を作る
 
+```text
 Status: superseded-pending [{"part":"実装すること の 判定する範囲","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"replace"},{"part":"実装すること の 静的な判定と上限","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"supplement"},{"part":"不変条件 の I7","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"supplement"},{"part":"テスト設計","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"replace"},{"part":"実装すること の 判定の決め方","by":["docs/golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md"],"kind":"replace"},{"part":"静的な判定と上限 と 不変条件 の I7 の判定不能の理由","by":["docs/golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md"],"kind":"supplement"},{"part":"実装すること の 規則の台帳と ADR の関係 の 判定の決定との照合","by":["docs/golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md"],"kind":"replace"}]
+```
 
 ## 文脈
 
@@ -100,7 +102,7 @@ Acrobat が指摘したが本文から導けない形を規則にするときは
 - 6.10.4 の DocumentID は、有無と型を判定する。
   uuid の形は勧告として判定し、一意性は判定しない。
 
-PDF Reference 1.6 の規則は、6.2 が第 6 条から外すもの（非印刷の注釈の外観ストリームと、それだけが参照する資源）のほかの、ファイルのすべての構造に当てる。
+PDF Reference 1.6 の規則は、6.2 が第 6 条から外すもの（非印刷の注釈の外観ストリームと、それだけが参照するリソース）のほかの、ファイルのすべての構造に当てる。
 アウトライン、注釈、3D、動画などの印刷に関わらない構造の誤りも、ファイルの不適合とする。
 埋め込んだ TrueType のフォントのストリームの `Length1` も、この規則として判定する。
 
@@ -110,8 +112,8 @@ PDF Reference 1.6 の規則は、6.2 が第 6 条から外すもの（非印刷�
 判定不能の理由の種類は、次の四つである。
 
 - 実行が要る：実行が要る性質（Type 1 の任意の PostScript の手続き、TrueType の命令の実行時の性質など）。
-- 鍵が要る：鍵が無ければ中身を読めないもの（JPX の DES の bfil など）。
-- 資源の上限を超えた：読む手数、入れ子の深さ、使うメモリーの上限を超えたもの。
+- `鍵が要る`：復号用のキーが無ければ中身を読めないもの（JPX の DES の bfil など）。
+- リソースの上限を超えた：読む手数、入れ子の深さ、使うメモリーの上限を超えたもの。
 - 読めない：規格が違反と決めていない構造かストリームを、検査器が解釈できないもの。
 
 上限の値は、台帳に固定の値として書き、呼び出し側は変えられない。
@@ -182,7 +184,7 @@ PDF Reference から作った `PDF16-` の行が同じ要件を持つときは�
 - この ADR を足したコミットの `docs/golem-pdf/research/` の `pdf-x-4-*.tsv` のファイルのうち、次の九つを除くものを、台帳の最初の版とする。
   除く九つは、規則の行でなく、規則を作るための分類、索引、照合、版の比べの表である。
   `pdf-x-4-sentence-classes.tsv`、`pdf-x-4-clause-rule-index.tsv`、`pdf-x-4-annex-bc-crosscheck.tsv`、`pdf-x-4-pdf16-model-crosscheck.tsv`、`pdf-x-4-pdf16-prose-locations.tsv`、`pdf-x-4-jpx-edition-ambiguities.tsv`、`pdf-x-4-jpx-edition-followup.tsv`、`pdf-x-4-predefined-cmap-archive-comparison.tsv`、`pdf-x-4-predefined-cmap-supplement-evidence.tsv`。
-- 同じディレクトリの md のファイル、除いた九つの表、試料の PDF、Acrobat の記録は、台帳の根拠であり、台帳ではない。
+- 同じディレクトリの md のファイル、除いた九つの表、fixture の PDF、Acrobat の記録は、台帳の根拠であり、台帳ではない。
 - 最初の版の行には、判定の決定と食い違う行がある（たとえば cvt、prep、fpgm を常に必須とする行）。
   食い違うときは、判定の決定を正とする。
 - 実装は、台帳を `docs/golem-pdf/x4-ledger/` に移し、行を判定の決定に合わせ、規則の無い行を埋めて、台帳を後の受けいれ条件の A1 を満たす形にする。
@@ -203,7 +205,7 @@ CI は、固定した SHA-256 と作業ツリーの台帳が一致すること�
 プリフライトは、今のとおり違反と未検査だけを表示し、表示の語は「未検査」のまま残す。
 規則の名前は今の名前を残し、結果には台帳の識別子と実装の規則名の両方を書く。
 
-### 診断の原則
+### diagnostic の原則
 
 一つの規則に一つの原因を持たせる。
 文書情報辞書と XMP の比較（6.10.2 の表 3）が失敗したときは、値が無い、型が違う、値が違う、などの原因ごとに別の規則にする。
@@ -250,7 +252,7 @@ CI は、固定した SHA-256 と作業ツリーの台帳が一致すること�
 - I4: 規格の上で同じ意味の、直接のオブジェクトと間接の参照、圧縮しないストリームと許されたフィルターで圧縮したストリームは、台帳の「字句の規則」の列が「いいえ」の規則の結果を変えない。
 - I5: 同じ PDF、同じ台帳、同じ上限、同じ呼び出し側の名前と語の一覧からは、同じ順の同じ結果と同じ結論が出る。
 - I6: 修復しなければ読めない構造を持つファイルの結論は、「ファイルの要件に適合」でない。
-- I7: 判定不能の規則は、理由の種類（実行が要る、鍵が要る、資源の上限を超えた、読めない、のどれか）を一つ持つ。
+- I7: 判定不能の規則は、理由の種類（実行が要る、`鍵が要る`、リソースの上限を超えた、読めない、のどれか）を一つ持つ。
 - I8: 勧告の結果は、ファイルの結論を変えない。
 - I9: 結果は、ファイル外の要件の一覧と、使った台帳の SHA-256 の一覧を、結論によらず持つ。
 - I10: 結果の規則のそれぞれは、台帳の識別子を持ち、実装の規則名を持つ規則は、それも持つ。
@@ -264,7 +266,7 @@ CI は、固定した SHA-256 と作業ツリーの台帳が一致すること�
 | 違反が無く、Type 1 の標準でない手続きが一つある PDF | 判定不能、理由は実行が要る | I1, I7 |
 | 違反が一つと、DES の bfil が一つある PDF | 不適合、bfil の規則は判定不能で残る | I3, I7 |
 | 同じ色空間を直接と間接の参照で書いた二つの PDF | 色空間の規則の結果が等しい | I4 |
-| 上限をちょうど超える入れ子 | その規則は判定不能、理由は資源の上限、上限の値が結果にある | I7 |
+| 上限をちょうど超える入れ子 | その規則は判定不能、理由はリソースの上限、上限の値が結果にある | I7 |
 | 上限ちょうどの入れ子 | その規則は判定不能にならない | I7 |
 | 規格に反すると決まらない、検査器が解釈できないストリームを持つ PDF | その規則は判定不能、理由は読めない | I7 |
 | 壊れた xref を持ち、修復すれば読める PDF | ファイルの要件に適合でない | I6 |
@@ -279,7 +281,7 @@ CI は、固定した SHA-256 と作業ツリーの台帳が一致すること�
 - A1: 台帳のすべての行が、確定した規則、理由の種類を持つ判定不能の規則、根拠を持つ対象外（ファイル外の要件、書き手と読み手の義務）のどれかに閉じている。
   台帳の行が判定の決定と食い違わない。
   条項から規則への索引に、規則が足りない行と規則が無い行が残っていない。
-- A2: 台帳のファイルの規則ごとに、その規則だけを満たす試料と破る試料の組があり、条件つきの規則には非該当の試料もある。
+- A2: 台帳のファイルの規則ごとに、その規則だけを満たす fixture と破る fixture の組があり、条件つきの規則には非該当の fixture もある。
 - A3: 台帳を A1 の形にした版を、新しい golem-pdf の ADR で、パス、コミットのハッシュ、SHA-256 の一覧とともに固定した。
 - A4: [indesign-x4-fixtures/](../research/indesign-x4-fixtures/) と [acrobat-x4-probes/](../research/acrobat-x4-probes/) の PDF の結論と違反の規則が、判定の決定から導いた期待と一致する。
 
@@ -287,11 +289,11 @@ A1 から A3 を満たすまでは、検査器を完全な判定として公開�
 
 ## テスト設計
 
-- I1 から I12 は、golem-pdf のテストで、境界の表の入力を試料として作り、検査器を直に呼んで確かめる。
+- I1 から I12 は、golem-pdf のテストで、境界の表の入力を fixture として作り、検査器を直に呼んで確かめる。
   テストの名前は `golem-pdf ADR 0017 I<番号>: …` とする。
 - A1 は、CI のスクリプトで、台帳のすべての行の種類と状態の列を読み、閉じていない行と、条項から規則への索引の足りない行が無いことを確かめる。
   判定の決定との食い違いは、判定の決定の 86 項目のそれぞれに台帳の行を対応づける表を作って確かめる。
-- A2 は、CI のスクリプトで、台帳のファイルの規則と試料の識別子を双方向に照らし、試料を持たない規則と、規則を持たない試料が無いことを確かめる。
+- A2 は、CI のスクリプトで、台帳のファイルの規則と fixture の識別子を双方向に照らし、fixture を持たない規則と、規則を持たない fixture が無いことを確かめる。
 - A3 は、固定した SHA-256 の一覧と作業ツリーの台帳の一致を、CI で確かめる。
 - 写しとコードの一覧の関係は、golem-pdf のテストで、[golem-pdf ADR 0018](0018-make-golem-pdf-x-4-output-pass-its-own-checks.md) のコードの一覧の各印刷条件が、固定した登録簿の写しにあることを確かめる。
 - A4 は、golem-pdf のテストで、二つのディレクトリの PDF を判定し、期待の表と比べる。
@@ -313,7 +315,7 @@ A1 から A3 を満たすまでは、検査器を完全な判定として公開�
 
 ## 参考文献
 
-- ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6。
+- `ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6。`
 - Adobe, PDF Reference, sixth edition, version 1.6（2004）。
 - [docs/golem-pdf/research/](../research/) の調べの文書と台帳。
 - [golem-pdf ADR 0003](0003-pdf-x-4-validator.md)、[golem-pdf ADR 0018](0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)、[golem-pdf ADR 0016](0016-check-generated-pdf-x-4-against-iso-15930-7.md)、[golem-cli ADR 0001](../../golem-cli/adr/0001-command-line-interface.md)、[golem-cli ADR 0006](../../golem-cli/adr/0006-preflight.md)。

@@ -26,7 +26,7 @@ ICC の利用規約が、サイトの資料をほかの計算機環境に複製�
 
 ### ICC の利用規約と登録簿のページ
 
-2026-12-08 に、ICC の利用規約（https://www.color.org/terms-of-service/）と登録簿のページ（https://registry.color.org/cmyk-registry/）を読んだ。
+2026-12-08 に、[ICC の利用規約](https://www.color.org/terms-of-service/) と [登録簿のページ](https://registry.color.org/cmyk-registry/) を読んだ。
 
 - 利用規約は、2026-01-01 に改めた版である。
 - 利用規約は、サイトの資料をほかのサイトや計算機環境に複製することを、目的によらず禁じている。
@@ -47,7 +47,7 @@ ICC の利用規約が、サイトの資料をほかの計算機環境に複製�
 - この三つが登録簿の参照名であることは、確かめていない。
   仕様書は、三つの参照名を「登録を確認できる」と書いている（`docs/golem-pdf/specifications.md` の 111 行）。
 - 未検査の `output-condition-registry` は、どれも台帳の X4-IDX-6.4.2.1-11 に対応づき、上限の文言でなければ理由は「読めない」になる（[Check.hs#L112-L129](https://github.com/tett23/golem/blob/29e7ce1d0787b92ffb13f7afdfaf85ec7b657fcb/modules/golem-pdf/src/Golem/Pdf/X4/Check.hs#L112-L129)）。
-- 理由の種類は、コードでは実行が要る、鍵が要る、リソースの上限を超えた、読めない、の四つである（[Check.hs#L92](https://github.com/tett23/golem/blob/29e7ce1d0787b92ffb13f7afdfaf85ec7b657fcb/modules/golem-pdf/src/Golem/Pdf/X4/Check.hs#L92)）。
+- 理由の種類は、コードでは実行が要る、`鍵が要る`、リソースの上限を超えた、読めない、の四つである（[Check.hs#L92](https://github.com/tett23/golem/blob/29e7ce1d0787b92ffb13f7afdfaf85ec7b657fcb/modules/golem-pdf/src/Golem/Pdf/X4/Check.hs#L92)）。
   [golem-pdf ADR 0017](0017-determine-complete-pdf-x-4-file-conformance.md) は、同じ四つを「静的な判定と上限」の節と I7 で定める（I7 の語は「資源の上限を超えた」）。
   「読めない」の定義は、規格が違反と決めていない構造かストリームを、検査器が解釈できないもの、である。
 - 検査器は、指摘の無い行でも、完全な実装の一覧 `complete` に無い行を「読めない」の判定不能にする（[Validate.hs#L170-L180](https://github.com/tett23/golem/blob/29e7ce1d0787b92ffb13f7afdfaf85ec7b657fcb/modules/golem-pdf/src/Golem/Pdf/X4/Validate.hs#L170-L180)）。
@@ -226,4 +226,4 @@ A1 は手で確かめる。
 
 - ICC, Terms of Service, https://www.color.org/terms-of-service/
 - ICC, CMYK Characterization Data registry, https://registry.color.org/cmyk-registry/
-- ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6
+- `ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6`
