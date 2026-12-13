@@ -72,7 +72,7 @@ decimal s0 =
   let (sign, s) = maybe (1, s0) (-1,) (BC.stripPrefix "-" s0)
       (i, f) = BC.break (== '.') s
       frac = BS.drop 1 f
-      digits t = BC.all (`elem` ['0' .. '9']) t
+      digits = BC.all (`elem` ['0' .. '9'])
    in if BS.null s || not (digits i && digits frac)
         then Nothing
         else Just (sign * ((if BS.null i then 0 else fromInteger (read (BC.unpack i))) + (if BS.null frac then 0 else (read (BC.unpack frac) :: Integer) % (10 ^ BS.length frac))))
@@ -140,8 +140,9 @@ i1Expected = \case
 i1Holds :: Int -> [Rational] -> Bool
 i1Holds rot m = length m == 6 && take 4 m == i1Expected rot
 
--- | The exact source-to-target corner correspondence, without consulting
--- the writer's dimensions or rounding.
+{- | The exact source-to-target corner correspondence, without consulting
+the writer's dimensions or rounding.
+-}
 placementHolds :: Rational -> Int -> [Rational] -> [Rational] -> [Rational] -> [Rational] -> SpRect -> Bool
 placementHolds tolerance rot source emitted matrix cm (x, y, w, h) =
   and
@@ -302,13 +303,15 @@ tests =
         (bbox, matrix, cm) <- evalEither (writtenAlone f r)
         annotateShow (bbox, matrix, cm)
         assert (placementHolds (1 / 65536) rot (sourceBox f) bbox matrix cm r),
-      testGroup "golem-pdf ADR 0023 I2: terminating transforms are exact"
-        (testCase "translation by 1 sp" (exact 0 (drawing (20, 10)) (1, 1, 40 * 65536, 10 * 65536))
-           : [ testCase ("Rotate " <> show rot) $ do
-                 f <- importedIO "-10.0000001 -20.0000001 89.9999999 29.9999999" rot
-                 exact rot f (rectPt 0 0 50 100)
-             | rot <- [0, 90, 180, 270]
-             ]),
+      testGroup
+        "golem-pdf ADR 0023 I2: terminating transforms are exact"
+        ( testCase "translation by 1 sp" (exact 0 (drawing (20, 10)) (1, 1, 40 * 65536, 10 * 65536))
+            : [ testCase ("Rotate " <> show rot) $ do
+                  f <- importedIO "-10.0000001 -20.0000001 89.9999999 29.9999999" rot
+                  exact rot f (rectPt 0 0 50 100)
+              | rot <- [0, 90, 180, 270]
+              ]
+        ),
       testCase "golem-pdf ADR 0023 I3: shared box preserves extents" $ do
         let f = drawing (1 / 3, 4 / 10000000)
             small = rectPt 0 0 1 1

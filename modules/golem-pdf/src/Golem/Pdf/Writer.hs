@@ -75,7 +75,7 @@ import Data.Char (isAscii)
 import Data.List (mapAccumL, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -1204,8 +1204,9 @@ terminatingDigits value =
             (q, 0) -> go (n + 1) q
             _ -> (n, remaining)
 
--- | For a shared Form, use the largest placement along each source axis
--- to limit the error from rounding its edges to half a sp.
+{- | For a shared Form, use the largest placement along each source axis
+to limit the error from rounding its edges to half a sp.
+-}
 renderBox :: Int -> (Rational, Rational) -> (Rational, Rational, Rational, Rational) -> FormBox
 renderBox rotation (w, h) (x0, y0, x1, y1) =
   let (px, py) = rotatedSize rotation (w, h)
@@ -1221,7 +1222,7 @@ renderBox rotation (w, h) (x0, y0, x1, y1) =
           let l = maybe (fromInteger (floor (lo * scale)) / scale) (const lo) lower
               u = maybe (fromInteger (ceiling (hi * scale)) / scale) (const hi) upper
            in if extent * max (lo - l) (u - hi) <= halfSp * (u - l)
-                then (FormEdge l (maybe digits id lower), FormEdge u (maybe digits id upper))
+                then (FormEdge l (fromMaybe digits lower), FormEdge u (fromMaybe digits upper))
                 else choose (digits + 1) (10 * scale)
 
 rotatedSize :: Int -> (a, a) -> (a, a)
@@ -1268,8 +1269,9 @@ drawnObject srgbRef box d =
   where
     srgb = OArr [OName "ICCBased", ORef srgbRef]
 
--- | The Form XObject of a PDF figure turns its emitted box by Rotate and
--- moves it exactly to the origin, without scaling it.
+{- | The Form XObject of a PDF figure turns its emitted box by Rotate and
+moves it exactly to the origin, without scaling it.
+-}
 formObject :: (ObjOf ObjNum -> Obj) -> Int -> FormBox -> ImportedPage -> Obj
 formObject remap rotation box@(x0, y0, x1, y1) ip =
   let matrix = case rotation of
