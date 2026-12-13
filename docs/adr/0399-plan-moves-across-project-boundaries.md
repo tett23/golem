@@ -1,6 +1,6 @@
 # ADR 0399: プロジェクトをまたぐ移動の章登録と参照編集を計画する
 
-Status: accepted
+Status: superseded [{"part":"初期化で交渉する契約版と Markdown の参照形式","by":["docs/adr/0687-version-complete-workspace-rename-plans.md"],"kind":"supplement"}]
 
 ## 文脈
 
