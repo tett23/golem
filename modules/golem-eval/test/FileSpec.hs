@@ -9,19 +9,23 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (nub, sort)
 import Data.Map.Lazy qualified as ML
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Void (absurd)
+import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
+import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Usage (..), VarImports (..), kentenShapes, noPlugins)
 import Golem.Eval.Number (renderIRNumber)
 import Golem.Eval.Value
-import Golem.Parser (parseAst)
+import Golem.Parser (parse, parseAst)
+import Golem.Parser.Anchor (resolveAnchorV1)
+import Golem.Parser.Lower (lowerWithOrigins)
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (importsOf)
 import Golem.Project.Paths (PathError (..))
@@ -373,11 +377,65 @@ outputCharTests =
         errs "a\DELb\x85\&c\n" @?= []
     ]
 
+evalOriginSource :: EvalContext -> Text -> EvalResult
+evalOriginSource c source =
+  let fid = ctxFile c
+   in evalFile c (lowerWithOrigins fid (fst (parse fid source)))
+
+ranges :: SrcSpan -> Text -> [Maybe (Int, Int)]
+ranges sp = map (fmap (\range -> (spanStart range, spanEnd range))) . sourceCharacters sp
+
+sourced :: [(Int, Int)] -> [Maybe (Int, Int)]
+sourced = map Just
+
 tests :: TestTree
 tests =
   testGroup
     "file evaluation, S0 (ADR 0002)"
-    [ testCase "root ADR 0380 I1: cutting notes and upright prose retain their source text" $ do
+    [ testCase "root ADR 0663 I2, I4: written character ranges survive escaping and the removal of a soft break" $ do
+        let source = "か\x3099\\[😀\nか\x3099😀\n"
+            result = evalOriginSource ctx source
+        encodeDocument (erDocument result) @?= encodeDocument (erDocument (evalResult ctx source))
+        case resultBodies result of
+          [Paragraph _ [Text sp text]] -> do
+            text @?= "か\x3099[😀か\x3099😀"
+            ranges sp text @?= sourced [(0, 3), (3, 6), (6, 8), (8, 12), (13, 16), (16, 19), (19, 23)]
+            let positions = catMaybes (sourceCharacters sp text)
+                index = mkLineIndex source
+            map (offsetToUtf16LineCol index . spanStart) positions
+              @?= [LineCol 0 0, LineCol 0 1, LineCol 0 2, LineCol 0 4, LineCol 1 0, LineCol 1 1, LineCol 1 2]
+            forM_ positions $ \origin -> case spanSourceNode origin of
+              Just (SourceNode path nodeRange) -> do
+                path @?= [AnchorStep "NParagraph" 0]
+                assertBool "the original character is inside the CST node" (spanContains nodeRange origin)
+                resolveAnchorV1 (TE.encodeUtf8 source) path @?= Just (spanStart nodeRange, spanEnd nodeRange)
+              Nothing -> assertFailure "missing CST node"
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2, I4: an expression has no written character mixed with repeated prose" $
+        case resultBodies (evalOriginSource ctx "x[= \"x\"]x\n") of
+          [Paragraph _ [Text sp "xxx"]] -> ranges sp "xxx" @?= [Just (0, 1), Nothing, Just (8, 9)]
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2: a ruby preserves the ranges of its base and both readings" $
+        case resultBodies (evalOriginSource ctx "[ruby よみ other=別: 字字]\n") of
+          [Paragraph _ [Ruby sp () annotation]] -> do
+            ranges sp (raReading annotation <> fromMaybe "" (raOtherReading annotation)) @?= sourced [(6, 9), (9, 12), (19, 22)]
+            case raBase annotation of
+              [Text base "字字"] -> ranges base "字字" @?= sourced [(24, 27), (27, 30)]
+              other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2, I4: regex styles and initial graphemes slice the source ranges with the text" $ do
+        let source = "@style-def regex body pattern=😀 style=bold\n\nか\x3099😀か\x3099\n"
+            prefixBytes = BS.length (TE.encodeUtf8 (T.takeWhile (/= '\n') source)) + 2
+            at a b = (prefixBytes + a, prefixBytes + b)
+        case resultBodies (evalOriginSource ctx source) of
+          [Paragraph _ is@[Text _ _, CharStyle _ "bold" [Text emoji "😀"], Text rest _]] -> do
+            ranges emoji "😀" @?= sourced [at 6 10]
+            ranges rest "か\x3099" @?= sourced [at 10 13, at 13 16]
+            case splitInitialText is of
+              Just ([Text initial "か\x3099"], CharStyle {} : _) -> ranges initial "か\x3099" @?= sourced [at 0 3, at 3 6]
+              other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0380 I1: cutting notes and upright prose retain their source text" $ do
         let (ds, result) = evalSource baseCtx "[warichu: 注記][upright: AB]\n"
         map diagCodeText ds @?= []
         case resultBodies result of

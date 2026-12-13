@@ -363,14 +363,16 @@ trimLine = trimEnd . trimStart
       (x : rest) | blankEnd x -> trimStart rest
       (A.Located tsp (A.Text t) : rest) ->
         let t' = T.dropWhile isSpaceTab t
-            tsp' = mkSpan (spanFile tsp) (spanStart tsp + T.length t - T.length t') (spanEnd tsp)
+            removed = T.length t - T.length t'
+            tsp' = cutOrigins tsp t removed (T.length t) (mkSpan (spanFile tsp) (spanStart tsp + removed) (spanEnd tsp))
          in [A.Located tsp' (A.Text t') | not (T.null t')] <> rest
       is -> is
     trimEnd is = case reverse is of
       (x : rest) | blankEnd x -> trimEnd (reverse rest)
       (A.Located tsp (A.Text t) : rest) ->
         let t' = T.dropWhileEnd isSpaceTab t
-            tsp' = mkSpan (spanFile tsp) (spanStart tsp) (spanEnd tsp - (T.length t - T.length t'))
+            remaining = T.length t'
+            tsp' = cutOrigins tsp t 0 remaining (mkSpan (spanFile tsp) (spanStart tsp) (spanEnd tsp - (T.length t - remaining)))
          in reverse rest <> [A.Located tsp' (A.Text t') | not (T.null t')]
       _ -> is
 
@@ -417,9 +419,22 @@ evalInlines :: EvalContext -> Bool -> [A.Located A.Inline] -> M [Inline]
 evalInlines ctx inHeading is = mergeText . concat <$> mapM (evalInline ctx inHeading) (A.plainEscapes is)
 
 mergeText :: [Inline] -> [Inline]
-mergeText (Text a x : Text b y : rest) = mergeText (Text (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (x <> y) : rest)
-mergeText (x : rest) = x : mergeText rest
-mergeText [] = []
+mergeText = \case
+  Text a x : rest@(Text _ _ : _) ->
+    let (run, after) = span isText rest
+        pieces = (a, x) : [(b, y) | Text b y <- run]
+        start = spanStart a
+        end = case [e | e <- map (spanEnd . fst) (drop 1 pieces), start < 0 || e < start] of
+          bad : _ -> bad
+          [] -> spanEnd (fst (last pieces))
+        sp = joinOrigins pieces (mkSpan (spanFile a) start end)
+     in seq sp (Text sp (T.concat (map snd pieces)) : mergeText after)
+  x : rest -> x : mergeText rest
+  [] -> []
+  where
+    isText = \case
+      Text {} -> True
+      _ -> False
 
 -- | Whether an expression needs document structure (refers to doc).
 usesDoc :: A.Located A.Expr -> Bool
@@ -731,7 +746,9 @@ builtinWith ctx inHeading sp b args slots = do
       plainComposition = plainCompositionWith oneSlot
       plainCompositionWith slot constructor = slot $ \xs ->
         if all isPlain xs
-          then pure [constructor sp (T.concat [t | Text _ t <- xs])]
+          then
+            let pieces = [(range, t) | Text range t <- xs]
+             in pure [constructor (joinOrigins pieces sp) (T.concat (map snd pieces))]
           else err "G02040" sp (builtinName b <> " の中身は地の文に限ります") >> pure []
       isPlain Text {} = True
       isPlain _ = False
@@ -767,7 +784,7 @@ builtinWith ctx inHeading sp b args slots = do
     BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
     BUpright -> plainComposition Upright
     BTcy -> oneSlotIn "縦中横" $ \case
-      [Text _ t] -> mapM_ report (tcyNumberNotice sp t) >> pure [Tcy sp (TcyLiteral t)]
+      [Text range t] -> mapM_ report (tcyNumberNotice sp t) >> pure [Tcy (joinOrigins [(range, t)] sp) (TcyLiteral t)]
       [] -> pure []
       _ -> err "G02040" sp "縦中横の中身は地の文に限ります" >> pure []
     BNumberText -> case [A.Located asp v | A.Located asp (A.Positional v) <- args] of
@@ -1250,17 +1267,23 @@ akiAmounts = "量には、ベタ、全角、二分、三分、四分、五分、
 plainText :: [Inline] -> Maybe Text
 plainText is = T.concat <$> traverse (\case Text _ t -> Just t; _ -> Nothing) is
 
--- | Per-ruby overrides. Dimensions remain exact until the font size is known.
-rubyReading :: [Inline] -> Maybe (Text, [Maybe Text])
-rubyReading xs = do
+data RubyReading = RubyReading
+  { readingSpan :: !SrcSpan,
+    readingText :: !Text,
+    readingMarks :: [Maybe Text]
+  }
+
+rubyReading :: SrcSpan -> [Inline] -> Maybe RubyReading
+rubyReading sp xs = do
   chunks <- traverse readPart xs
-  let marks = concatMap snd chunks
-  pure (T.concat (map fst chunks), if all (== Nothing) marks then [] else marks)
+  let pieces = concatMap fst chunks
+      marks = concatMap snd chunks
+  pure (RubyReading (joinOrigins pieces sp) (T.concat (map snd pieces)) (if all isNothing marks then [] else marks))
   where
-    readPart (Text _ t) = Just (t, replicate (T.length t) Nothing)
+    readPart (Text range t) = Just ([(range, t)], replicate (T.length t) Nothing)
     readPart (Kenten _ shape ys) = do
       t <- plainText ys
-      pure (t, replicate (T.length t) (Just (fromMaybe "sesame" shape)))
+      pure ([(range, text) | Text range text <- ys], replicate (T.length t) (Just (fromMaybe "sesame" shape)))
     readPart _ = Nothing
 
 -- | The dimensions cross the same int64 boundary as the rest of the IR.
@@ -1324,7 +1347,7 @@ ruby ctx sp args slots = do
     [] -> pure (Just Nothing)
     (asp, v) : _ ->
       readingOf asp v >>= \case
-        Just (t, _) | T.null t -> err "G02317" asp "ruby の other には空でない読みを書きます" >> pure Nothing
+        Just r | T.null (readingText r) -> err "G02317" asp "ruby の other には空でない読みを書きます" >> pure Nothing
         r -> pure (Just <$> r)
   -- no [fill] nor [distribute] in the base (root ADR 0491)
   base <- case slots of
@@ -1334,12 +1357,16 @@ ruby ctx sp args slots = do
         b -> pure b
     _ -> pure Nothing
   pure $ case (base, reading, other, options) of
-    (Just b, Just (r, marks), Just o, Just opts) | length positional == 1 -> [Ruby sp () (RubyAnnotation b r (fst <$> o) opts {roReadingKenten = marks, roOtherKenten = maybe [] snd o})]
+    (Just b, Just r, Just o, Just opts)
+      | length positional == 1 ->
+          let origins = joinOrigins [(readingSpan part, readingText part) | part <- r : maybeToList o] sp
+              rubyOpts = opts {roReadingKenten = readingMarks r, roOtherKenten = maybe [] readingMarks o}
+           in [Ruby origins () (RubyAnnotation b (readingText r) (readingText <$> o) rubyOpts)]
     _ -> []
   where
     -- a reading as prose: text and kenten, without [fill] nor [distribute]
     readingOf asp v =
-      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= withoutRubyKerns >>= \xs -> case rubyReading xs of
+      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= withoutRubyKerns >>= \xs -> case rubyReading asp xs of
         Nothing -> err "G02043" asp "ルビの読みは地の文に限ります" >> pure Nothing
         r -> pure r
 

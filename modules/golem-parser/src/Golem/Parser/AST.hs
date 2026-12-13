@@ -188,10 +188,18 @@ shorthandsAsText = joinText . map (fmap inline)
 joined (golem-parser ADR 0010).
 -}
 joinText :: [Located Inline] -> [Located Inline]
-joinText (Located a (Text x) : Located b (Text y) : rest) =
-  joinText (Located (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (Text (x <> y)) : rest)
-joinText (x : rest) = x : joinText rest
-joinText [] = []
+joinText = \case
+  Located a (Text x) : rest@(Located _ (Text _) : _) ->
+    let (run, after) = span isText rest
+        pieces = (a, x) : [(b, y) | Located b (Text y) <- run]
+        range = mkSpan (spanFile a) (spanStart a) (spanEnd (fst (last pieces)))
+     in Located (joinOrigins pieces range) (Text (T.concat (map snd pieces))) : joinText after
+  x : rest -> x : joinText rest
+  [] -> []
+  where
+    isText = \case
+      Located _ (Text _) -> True
+      _ -> False
 
 {- | The escaped characters that match made text, everywhere in a file:
 in every block, slot and argument (golem-parser ADR 0010). The formatter

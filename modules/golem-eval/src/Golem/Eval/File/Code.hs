@@ -151,17 +151,21 @@ codeOf bsp ca0 start lang inSource ls = do
       | d == Just DiffRemoved = (n, CodeLine t Nothing d False cs tsp)
       | otherwise = (n + 1, CodeLine t (Just (fromInteger n)) d False cs tsp)
     -- the text of a line in the source: the end of the line, the diff mark taken off
-    textSpan lsp t = mkSpan (spanFile lsp) (max (spanStart lsp) (spanEnd lsp - lengthWord8 t)) (spanEnd lsp)
-    afterMark tsp = tsp {spanStart = min (spanEnd tsp) (spanStart tsp + 1)}
+    textSpan lsp t =
+      let range = mkSpan (spanFile lsp) (max (spanStart lsp) (spanEnd lsp - lengthWord8 t)) (spanEnd lsp)
+       in joinOrigins [(lsp, t)] range
+    afterMark t tsp =
+      let range = tsp {spanStart = min (spanEnd tsp) (spanStart tsp + 1)}
+       in cutOrigins tsp t 1 (T.length t) range
     diffOf (lsp, t) =
       let tsp = if inSource then Just (textSpan lsp t) else Nothing
        in if not (caDiff ca0)
             then pure (lsp, t, Nothing, tsp)
             else case T.uncons t of
               Nothing -> pure (lsp, t, Just DiffContext, tsp)
-              Just ('+', rest) -> pure (lsp, rest, Just DiffAdded, afterMark <$> tsp)
-              Just ('-', rest) -> pure (lsp, rest, Just DiffRemoved, afterMark <$> tsp)
-              Just (' ', rest) -> pure (lsp, rest, Just DiffContext, afterMark <$> tsp)
+              Just ('+', rest) -> pure (lsp, rest, Just DiffAdded, afterMark t <$> tsp)
+              Just ('-', rest) -> pure (lsp, rest, Just DiffRemoved, afterMark t <$> tsp)
+              Just (' ', rest) -> pure (lsp, rest, Just DiffContext, afterMark t <$> tsp)
               Just _ -> err "G02069" lsp "diff=true のコードの行は +、-、空白のどれかで始めます" >> pure (lsp, t, Just DiffContext, tsp)
     calloutsOf (lsp, t, d, tsp)
       | not (caCallouts ca0) = pure (t, d, [], tsp)
@@ -169,7 +173,7 @@ codeOf bsp ca0 start lang inSource ls = do
           let (t', ns) = lineCallouts t
               bad = [n | n <- ns, n < 1 || n > 50]
           mapM_ (\n -> err "G02069" lsp ("注釈の印の番号は 1 から 50 までです: " <> T.pack (show n))) bad
-          pure (t', d, [fromInteger n | n <- ns, n >= 1, n <= 50], tsp)
+          pure (t', d, [fromInteger n | n <- ns, n >= 1, n <= 50], (\range -> sliceOrigins range t 0 (T.length t')) <$> tsp)
 
 {- | The callouts at the end of a line (golem-driver ADR 0023): each @<N>@
 after the text, with the spaces before them taken off; a line without

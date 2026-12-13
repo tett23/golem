@@ -232,7 +232,7 @@ whose span covers both (docs/adr ADR 0003). Inlines nested in commands
 are joined too.
 -}
 joinSoftBreaks :: [A.Located A.Inline] -> [A.Located A.Inline]
-joinSoftBreaks = mergeLocated . dropSoft False . map nestedInline
+joinSoftBreaks = A.joinText . dropSoft False . map nestedInline
   where
     -- 'A.HardBreak' stays (docs/adr ADR 0016), and so does a newline right
     -- after it: the line after the hard break is empty, which the
@@ -250,12 +250,6 @@ isSoftBreak _ = False
 isHardBreak :: A.Located A.Inline -> Bool
 isHardBreak (A.Located _ A.HardBreak) = True
 isHardBreak _ = False
-
-mergeLocated :: [A.Located A.Inline] -> [A.Located A.Inline]
-mergeLocated (A.Located a (A.Text x) : A.Located b (A.Text y) : rest) =
-  mergeLocated (A.Located (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (A.Text (x <> y)) : rest)
-mergeLocated (x : rest) = x : mergeLocated rest
-mergeLocated [] = []
 
 -- | The newlines inside an inline (its slots and arguments) are dropped.
 nestedInline :: A.Located A.Inline -> A.Located A.Inline
@@ -371,7 +365,8 @@ splitParagraph = concatMap paragraph . chunks
       (A.Located tsp (A.Text t) : rest) ->
         let t' = T.dropWhile (\c -> c == ' ' || c == '\t') t
             -- the characters dropped are one byte each
-            tsp' = mkSpan (spanFile tsp) (spanStart tsp + T.length t - T.length t') (spanEnd tsp)
+            removed = T.length t - T.length t'
+            tsp' = cutOrigins tsp t removed (T.length t) (mkSpan (spanFile tsp) (spanStart tsp + removed) (spanEnd tsp))
          in [A.Located tsp' (A.Text t') | not (T.null t')] <> rest
       is -> is
 
