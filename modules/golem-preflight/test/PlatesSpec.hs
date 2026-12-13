@@ -134,7 +134,8 @@ g09020Tests =
               @?= [[("colorant", FactText name)] | name <- ["PANTONE 185 c", "OP Varnish", "Imported"]],
       testCase "root ADR 0660: a profile without the approved pair keeps the prohibition" $
         length
-          ( only "G09020"
+          ( only
+              "G09020"
               (check printRules (viewWith [] [] ["OP Varnish"]) {vwSpotRoles = Map.singleton "OP Varnish" "op-varnish"})
           )
           @?= 1,
