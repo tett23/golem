@@ -479,15 +479,12 @@ ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
 order of the stream, each tagged piece with marks one. A piece without
 marks writes nothing. The tag of each leaf is the type of its element.
 -}
-pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
-pageStream = pageStreamWithForms Map.empty
-
-pageStreamWithForms :: Map FormRef (Rational, Rational) -> Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
-pageStreamWithForms formSizes fontNames imageNames formNames tagOf shadingNames contents =
+pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
+pageStream fontNames imageNames forms tagOf shadingNames contents =
   let (leaves, b) = go [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markBuilderWithForms formSizes fontNames imageNames formNames shadingNames)
+    marks = mconcat . map (markBuilder fontNames imageNames forms shadingNames)
     nl = B.char7 '\n'
     go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
     one ls = \case
@@ -505,11 +502,8 @@ pageStreamWithForms formSizes fontNames imageNames formNames tagOf shadingNames 
          in (ls', open <> inner <> "Q" <> nl)
 
 -- | The operators of a mark.
-markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
-markBuilder = markBuilderWithForms Map.empty
-
-markBuilderWithForms :: Map FormRef (Rational, Rational) -> Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
-markBuilderWithForms formSizes fontNames imageNames formNames shadingNames = mark
+markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Mark -> B.Builder
+markBuilder fontNames imageNames forms shadingNames = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
@@ -604,10 +598,10 @@ markBuilderWithForms formSizes fontNames imageNames formNames shadingNames = mar
       -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
       RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
       Form f (Rect x y w h) ->
-        let (sx, sy, tx, ty) = case Map.lookup f formSizes of
-              Just (fw, fh) -> (factor fw w, factor fh h, exactPosition x, exactPosition y)
-              Nothing -> (num w, num h, num x, num y)
-         in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec (Map.findWithDefault 0 f formNames) <> " Do Q" <> nl
+        let (n, sx, sy, tx, ty) = case Map.lookup f forms of
+              Just (n', (fw, fh)) -> (n', factor fw w, factor fh h, exactPosition x, exactPosition y)
+              Nothing -> (0, num w, num h, num x, num y)
+         in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec n <> " Do Q" <> nl
     factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
     exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
     point (x, y) = num x <> sp <> num y
@@ -777,9 +771,8 @@ documentObjectsWithImages strategy imageDigests input =
       imageNamesByRef = Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases))
       formPlacements = concatMap formsOf marks
       formOrder = filter (`Map.member` docForms doc) (nub (map fst formPlacements))
-      formNames = Map.fromList (zip formOrder [1 ..])
       formExtents = Map.fromListWith (\(a, b) (c, d) -> (max a c, max b d)) [(f, (abs (fromSp Pt w), abs (fromSp Pt h))) | (f, Rect _ _ w h) <- formPlacements]
-      formSizes = Map.fromList [(f, formSize rotation box) | (f, _, rotation, box) <- forms]
+      formNames = Map.fromList [(f, (n, formSize rotation box)) | ((f, _, rotation, box), n) <- zip forms [1 ..]]
       nPages = length pages
       pageObj i = 3 + 2 * i
       afterPages = 3 + 2 * nPages
@@ -845,7 +838,7 @@ documentObjectsWithImages strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
-      streams = [pageStreamWithForms formSizes fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
+      streams = [pageStream fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
@@ -858,7 +851,7 @@ documentObjectsWithImages strategy imageDigests input =
           <> [ ( "XObject",
                  ODict
                    ( [("Im" <> tshow n, ORef (imageBase Map.! i)) | (i, n) <- Map.toList imageNames]
-                       <> [("Fm" <> tshow n, ORef (formBase Map.! f)) | (f, n) <- Map.toList formNames]
+                       <> [("Fm" <> tshow n, ORef (formBase Map.! f)) | (f, (n, _)) <- Map.toList formNames]
                    )
                )
              | not (null imageOrder && null formOrder)
