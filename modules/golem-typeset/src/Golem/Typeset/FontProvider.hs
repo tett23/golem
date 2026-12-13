@@ -16,9 +16,9 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM)
-import Data.Either (fromLeft)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
+import Data.Either (fromLeft)
 import Data.Function (on)
 import Data.Functor ((<&>))
 import Data.List (find, groupBy, mapAccumL, nub)
