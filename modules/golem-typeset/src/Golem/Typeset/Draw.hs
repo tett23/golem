@@ -1307,9 +1307,9 @@ codeBackgrounds env (x0, y0) sl =
       rectOf = faceRect vertical size (x0, y0)
    in [ (sw, rectOf (slIndent sl + s0) (slIndent sl + e0))
       | run@((s0, _, c) : _) <- runs,
+        let e0 = maximum [o + w | (o, w, _) <- run],
         Just name <- [lkBackground (bcLook c)],
-        Just sw <- [pdfSwatch style name],
-        let e0 = maximum [o + w | (o, w, _) <- run]
+        Just sw <- [pdfSwatch style name]
       ]
   where
     style = piStyle (deInput env)

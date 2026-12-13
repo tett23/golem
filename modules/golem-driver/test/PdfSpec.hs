@@ -99,7 +99,7 @@ pdfPipelineTests =
           let style = horizontalStyle <> "[color.swatches.foil]\nplates = {\"Unknown foil\" = 65535}\noverprint-stroke = false\noverprint-fill = false\n"
           writeProject tmp miniManifest style "[color foil: no foil declared]\n" []
           result <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
-          assertBool "diagnostic for undeclared plate" (any ((T.isInfixOf "Unknown foil" . diagMessage)) (filter isError (brDiagnostics result)))
+          assertBool "diagnostic for undeclared plate" (any (T.isInfixOf "Unknown foil" . diagMessage) (filter isError (brDiagnostics result)))
           brWritten result @?= []
           assertBool "no print output" . not =<< doesDirectoryExist (tmp </> "build" </> "pdf"),
       testCase "a missing body font is reported before the fonts are loaded (root ADR 0503 I4)" $ withSystemTempDirectory "golem-driver" $ \tmp -> do

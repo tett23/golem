@@ -169,7 +169,7 @@ module Golem.Project.Style.Types
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (join, unless, when)
+import Control.Monad (join, unless, void, when)
 import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit, isSpace)
@@ -3541,7 +3541,7 @@ instance FromValue SwatchInput where
     case (process, tints) of
       (Just _, Nothing) -> pure ()
       (Nothing, Just ts) | not (Map.null ts) && all (\i -> i >= 0 && i <= 65535) ts -> pure ()
-      (Nothing, Nothing) -> parseTableFromValue (reqKeyOf "cmyk" (cmykOf 100)) v >> pure ()
+      (Nothing, Nothing) -> void (parseTableFromValue (reqKeyOf "cmyk" (cmykOf 100)) v)
       _ -> inKey "plates" (failAt (keyPosition v "plates") "plates に版名と 0 から 65535 までの濃度を書きます。cmyk と併用できません")
     unless (mode == 0 || mode == 1) (inKey "overprint-mode" (failAt (keyPosition v "overprint-mode") "overprint-mode は 0 または 1 です"))
     pure sw
