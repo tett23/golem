@@ -1,6 +1,6 @@
 # ADR 0641: 定理の段落と、数式と図版の番号
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

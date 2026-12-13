@@ -1,6 +1,6 @@
 # ADR 0664: 出版プロファイルから組版と検査の入力を一組に固定する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

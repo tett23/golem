@@ -1,6 +1,6 @@
 # ADR 0682: BibTeX の書誌を CSL-JSON に変換する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0683: golem build の処理時間と GC 統計を成果物から分けて記録する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

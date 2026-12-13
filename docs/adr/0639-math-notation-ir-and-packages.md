@@ -1,6 +1,6 @@
 # ADR 0639: 数式の記法、意味論 IR、パッケージの分け方
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

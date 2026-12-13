@@ -1,6 +1,6 @@
 # ADR 0672: API の実例と製品ページを検証した版に合わせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

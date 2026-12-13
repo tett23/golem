@@ -1,6 +1,6 @@
 # ADR 0667: 実機で検証した入稿条件をプリフライトの基準にする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

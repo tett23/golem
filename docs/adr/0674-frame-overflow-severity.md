@@ -1,6 +1,6 @@
 # ADR 0674: テキストフレームに続きを流し末尾のあふれにプロファイル別の diagnostic を出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

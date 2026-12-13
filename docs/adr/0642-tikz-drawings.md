@@ -1,6 +1,6 @@
 # ADR 0642: TikZ の図
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

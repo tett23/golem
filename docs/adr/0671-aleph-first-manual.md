@@ -1,6 +1,6 @@
 # ADR 0671: Aleph で最初の一冊を作る入門と使い手のマニュアルを分ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
