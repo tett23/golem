@@ -1,6 +1,6 @@
 # ADR 0023: 図版 Form の配置を有理数で決め、PDF に書く誤差を 1 sp 以内にする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
