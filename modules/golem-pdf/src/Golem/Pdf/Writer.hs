@@ -84,7 +84,7 @@ import Data.Text.Encoding qualified as TE
 import GHC.Conc (par, pseq)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), solidStroke)
-import Golem.Length (Sp (..))
+import Golem.Length (Sp (..), Unit (Pt), fromSp)
 import Golem.Pdf.Drawing
 import Golem.Pdf.Gradient
 import Golem.Pdf.Image
@@ -480,11 +480,14 @@ order of the stream, each tagged piece with marks one. A piece without
 marks writes nothing. The tag of each leaf is the type of its element.
 -}
 pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
-pageStream fontNames imageNames formNames tagOf shadingNames contents =
+pageStream = pageStreamWithForms Map.empty
+
+pageStreamWithForms :: Map FormRef (Rational, Rational) -> Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
+pageStreamWithForms formSizes fontNames imageNames formNames tagOf shadingNames contents =
   let (leaves, b) = go [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markBuilder fontNames imageNames formNames shadingNames)
+    marks = mconcat . map (markBuilderWithForms formSizes fontNames imageNames formNames shadingNames)
     nl = B.char7 '\n'
     go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
     one ls = \case
@@ -503,7 +506,10 @@ pageStream fontNames imageNames formNames tagOf shadingNames contents =
 
 -- | The operators of a mark.
 markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
-markBuilder fontNames imageNames formNames shadingNames = mark
+markBuilder = markBuilderWithForms Map.empty
+
+markBuilderWithForms :: Map FormRef (Rational, Rational) -> Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
+markBuilderWithForms formSizes fontNames imageNames formNames shadingNames = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
@@ -597,9 +603,13 @@ markBuilder fontNames imageNames formNames shadingNames = mark
       Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
       -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
       RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
-      -- the form maps its crop box to the unit square (its Matrix), so it is placed as an image is
       Form f (Rect x y w h) ->
-        "q " <> num w <> " 0 0 " <> num h <> sp <> num x <> sp <> num y <> " cm /Fm" <> B.intDec (Map.findWithDefault 0 f formNames) <> " Do Q" <> nl
+        let (sx, sy, tx, ty) = case Map.lookup f formSizes of
+              Just (fw, fh) -> (factor fw w, factor fh h, exactPosition x, exactPosition y)
+              Nothing -> (num w, num h, num x, num y)
+         in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec (Map.findWithDefault 0 f formNames) <> " Do Q" <> nl
+    factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
+    exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
     point (x, y) = num x <> sp <> num y
     curve (a, b, c) = point a <> sp <> point b <> sp <> point c <> " c" <> nl
     segment = \case
@@ -765,8 +775,11 @@ documentObjectsWithImages strategy imageDigests input =
       fontNames = Map.fromList (zip fontOrder [1 ..])
       imageNames = Map.fromList (zip imageOrder [1 ..])
       imageNamesByRef = Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases))
-      formOrder = filter (`Map.member` docForms doc) (nub [f | p <- pages, m <- pageMarks p, f <- formsOf m])
+      formPlacements = concatMap formsOf marks
+      formOrder = filter (`Map.member` docForms doc) (nub (map fst formPlacements))
       formNames = Map.fromList (zip formOrder [1 ..])
+      formExtents = Map.fromListWith (\(a, b) (c, d) -> (max a c, max b d)) [(f, (abs (fromSp Pt w), abs (fromSp Pt h))) | (f, Rect _ _ w h) <- formPlacements]
+      formSizes = Map.fromList [(f, formSize rotation box) | (f, _, rotation, box) <- forms]
       nPages = length pages
       pageObj i = 3 + 2 * i
       afterPages = 3 + 2 * nPages
@@ -776,11 +789,18 @@ documentObjectsWithImages strategy imageDigests input =
       imageSizes = [(i, imageObjCount i) | i <- imageOrder]
       imageBase = Map.fromList (zip imageOrder (scanl (+) afterFonts (map snd imageSizes)))
       afterImages0 = afterFonts + sum (map snd imageSizes)
-      forms = [(f, fc) | f <- formOrder, Just fc <- [Map.lookup f (docForms doc)]]
+      forms =
+        [ (f, fc, rotation, renderBox rotation (formExtents Map.! f) box)
+        | f <- formOrder,
+          Just fc <- [Map.lookup f (docForms doc)],
+          let (rotation, box) = case fc of
+                DrawnForm d -> let (w, h) = drSize d in (0, (0, 0, w, h))
+                ImportedForm ip -> (ipRotate ip, ipBox ip)
+        ]
       -- one sRGB profile for images without a profile, PDF figures and drawings (ADR 0009)
       needSrgb =
         any defaultSrgb [img | i <- imageOrder, Just img <- [Map.lookup i (docImages doc)]]
-          || any (\case (_, DrawnForm _) -> True; (_, ImportedForm ip) -> any ((== 0) . fst) (ipObjects ip)) forms
+          || any (\case (_, DrawnForm _, _, _) -> True; (_, ImportedForm ip, _, _) -> any ((== 0) . fst) (ipObjects ip)) forms
           || screenRgb
       srgbRef = afterImages0
       srgbObjs = [OStream [("N", OInt 3), ("Filter", OName "FlateDecode")] (flate srgbProfile) | needSrgb]
@@ -825,7 +845,7 @@ documentObjectsWithImages strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
-      streams = [pageStream fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
+      streams = [pageStreamWithForms formSizes fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
@@ -930,7 +950,7 @@ documentObjectsWithImages strategy imageDigests input =
       Turned _ _ ms -> concatMap imagesOf ms
       _ -> []
     formsOf = \case
-      Form f _ -> [f]
+      Form f r -> [(f, r)]
       Saved ms -> concatMap formsOf ms
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
@@ -1135,15 +1155,15 @@ the file, an 'ObjNum', which is numbered again as an 'Int' of the PDF
 written; docs/adr ADR 0247). Returns the number of each form, the objects
 and the next number.
 -}
-formObjects :: Int -> Int -> [(FormRef, FormContent)] -> (Map FormRef Int, [Obj], Int)
+formObjects :: Int -> Int -> [(FormRef, FormContent, Int, FormBox)] -> (Map FormRef Int, [Obj], Int)
 formObjects srgbRef base forms =
-  let step (fm, nums, acc, next) (f, DrawnForm d) = (Map.insert f next fm, nums, acc <> [[drawnObject srgbRef d]], next + 1)
-      step (fm, nums, acc, next) (f, ImportedForm ip) =
+  let step (fm, nums, acc, next) (f, DrawnForm d, _, box) = (Map.insert f next fm, nums, acc <> [[drawnObject srgbRef box d]], next + 1)
+      step (fm, nums, acc, next) (f, ImportedForm ip, rotation, box) =
         -- key 0 is the sRGB profile, written once for the whole document
         let new = nub [k | (k, _) <- ipObjects ip, k /= 0, Map.notMember (ipFile ip, k) nums]
             nums' = Map.union nums (Map.fromList [((ipFile ip, k), i) | (k, i) <- zip new [next + 1 ..]])
             remap = renumber (\k -> if k == 0 then Just srgbRef else Map.lookup (ipFile ip, k) nums')
-            objs = formObject remap ip : [remap o | k <- new, Just o <- [lookup k (ipObjects ip)]]
+            objs = formObject remap rotation box ip : [remap o | k <- new, Just o <- [lookup k (ipObjects ip)]]
          in (Map.insert f next fm, nums', acc <> [objs], next + 1 + length new)
       (formNums, _, objss, after) = foldl step (Map.empty, Map.empty :: Map (ByteString, ObjNum) Int, [], base) forms
    in (formNums, concat objss, after)
@@ -1163,42 +1183,106 @@ renumber f = \case
   OBool b -> OBool b
   ONull -> ONull
 
-{- | The Form XObject of a drawing (ADR 0009): its size as BBox, a Matrix
-that maps it to the unit square, and its colour space and shadings.
--}
-drawnObject :: Int -> Drawing -> Obj
-drawnObject srgbRef d =
-  let (w, h) = drSize d
-   in OStream
-        [ ("Type", OName "XObject"),
-          ("Subtype", OName "Form"),
-          ("BBox", OArr [OInt 0, OInt 0, OReal (showRationalDigits 6 w), OReal (showRationalDigits 6 h)]),
-          ("Matrix", OArr [OReal (showRationalDigits 10 v) | v <- [1 / w, 0, 0, 1 / h, 0, 0]]),
-          ("Resources", ODict (("ColorSpace", ODict [("GolemSRGB", srgb)]) : gradientResources srgb (drawingGradients d))),
-          ("Filter", OName "FlateDecode")
-        ]
-        (flate (drawingContent d))
+-- | A finite decimal endpoint with its exact value and decimal precision.
+data FormEdge = FormEdge !Rational !Int
+
+type FormBox = (FormEdge, FormEdge, FormEdge, FormEdge)
+
+halfSp :: Rational
+halfSp = 1 / 131072
+
+terminatingDigits :: Rational -> Maybe Int
+terminatingDigits value =
+  let (twos, withoutTwos) = removeFactors 2 (denominator value)
+      (fives, rest) = removeFactors 5 withoutTwos
+   in if rest == 1 then Just (max twos fives) else Nothing
+  where
+    removeFactors factor = go 0
+      where
+        go n remaining =
+          case remaining `quotRem` factor of
+            (q, 0) -> go (n + 1) q
+            _ -> (n, remaining)
+
+-- | For a shared Form, use the largest placement along each source axis
+-- to limit the error from rounding its edges to half a sp.
+renderBox :: Int -> (Rational, Rational) -> (Rational, Rational, Rational, Rational) -> FormBox
+renderBox rotation (w, h) (x0, y0, x1, y1) =
+  let (px, py) = rotatedSize rotation (w, h)
+      (l, r) = roundedAxis px x0 x1
+      (b, t) = roundedAxis py y0 y1
+   in (l, b, r, t)
+  where
+    roundedAxis extent lo hi = choose 6 1000000
+      where
+        lower = terminatingDigits lo
+        upper = terminatingDigits hi
+        choose digits scale =
+          let l = maybe (fromInteger (floor (lo * scale)) / scale) (const lo) lower
+              u = maybe (fromInteger (ceiling (hi * scale)) / scale) (const hi) upper
+           in if extent * max (lo - l) (u - hi) <= halfSp * (u - l)
+                then (FormEdge l (maybe digits id lower), FormEdge u (maybe digits id upper))
+                else choose (digits + 1) (10 * scale)
+
+rotatedSize :: Int -> (a, a) -> (a, a)
+rotatedSize rotation (w, h)
+  | rotation == 90 || rotation == 270 = (h, w)
+  | otherwise = (w, h)
+
+formSize :: Int -> FormBox -> (Rational, Rational)
+formSize rotation (FormEdge l _, FormEdge b _, FormEdge r _, FormEdge t _) = rotatedSize rotation (r - l, t - b)
+
+placementFactor :: Rational -> Rational -> Text
+placementFactor size width = case terminatingDigits ratioValue of
+  Just digits -> showRationalDigits digits ratioValue
+  Nothing -> choose 10 (10 ^ (10 :: Int))
+  where
+    ratioValue = width / size
+    choose digits scale =
+      let q = fromInteger (round (ratioValue * scale)) / scale
+       in if abs (q * size - width) <= halfSp && signum q == signum width
+            then showRationalDigits digits q
+            else choose (digits + 1) (10 * scale)
+
+formEdge :: FormEdge -> Obj
+formEdge (FormEdge value digits) = OReal (showRationalDigits digits value)
+
+negateEdge :: FormEdge -> FormEdge
+negateEdge (FormEdge value digits) = FormEdge (negate value) digits
+
+boxObj :: FormBox -> Obj
+boxObj (x0, y0, x1, y1) = OArr (map formEdge [x0, y0, x1, y1])
+
+-- | The Form XObject of a drawing keeps its own size and identity Matrix.
+drawnObject :: Int -> FormBox -> Drawing -> Obj
+drawnObject srgbRef box d =
+  OStream
+    [ ("Type", OName "XObject"),
+      ("Subtype", OName "Form"),
+      ("BBox", boxObj box),
+      ("Matrix", OArr (map OInt [1, 0, 0, 1, 0, 0])),
+      ("Resources", ODict (("ColorSpace", ODict [("GolemSRGB", srgb)]) : gradientResources srgb (drawingGradients d))),
+      ("Filter", OName "FlateDecode")
+    ]
+    (flate (drawingContent d))
   where
     srgb = OArr [OName "ICCBased", ORef srgbRef]
 
-{- | The Form XObject of a page of a PDF figure (ADR 0008): its crop box as
-BBox, and a Matrix that turns it by Rotate and maps it to the unit square.
--}
-formObject :: (ObjOf ObjNum -> Obj) -> ImportedPage -> Obj
-formObject remap ip =
-  let (x0, y0, x1, y1) = ipBox ip
-      w = x1 - x0
-      h = y1 - y0
-      matrix = case ipRotate ip of
-        90 -> [0, -(1 / w), 1 / h, 0, -(y0 / h), x1 / w]
-        180 -> [-(1 / w), 0, 0, -(1 / h), x1 / w, y1 / h]
-        270 -> [0, 1 / w, -(1 / h), 0, y1 / h, -(x0 / w)]
-        _ -> [1 / w, 0, 0, 1 / h, -(x0 / w), -(y0 / h)]
+-- | The Form XObject of a PDF figure turns its emitted box by Rotate and
+-- moves it exactly to the origin, without scaling it.
+formObject :: (ObjOf ObjNum -> Obj) -> Int -> FormBox -> ImportedPage -> Obj
+formObject remap rotation box@(x0, y0, x1, y1) ip =
+  let matrix = case rotation of
+        90 -> ([0, -1, 1, 0], negateEdge y0, x1)
+        180 -> ([-1, 0, 0, -1], x1, y1)
+        270 -> ([0, 1, -1, 0], y1, negateEdge x0)
+        _ -> ([1, 0, 0, 1], negateEdge x0, negateEdge y0)
+      (linear, tx, ty) = matrix
    in OStream
         ( [ ("Type", OName "XObject"),
             ("Subtype", OName "Form"),
-            ("BBox", OArr [OReal (showRationalDigits 6 v) | v <- [x0, y0, x1, y1]]),
-            ("Matrix", OArr [OReal (showRationalDigits 10 v) | v <- matrix]),
+            ("BBox", boxObj box),
+            ("Matrix", OArr (map OInt linear <> map formEdge [tx, ty])),
             ("Resources", remap (ipResources ip)),
             ("Filter", OName "FlateDecode")
           ]

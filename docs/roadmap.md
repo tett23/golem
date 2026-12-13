@@ -191,6 +191,8 @@ v3 の GUI は、次の原則に従って作る。
 
 ## 手で確かめる項目
 
+- **ベクター図版の細い線**：作例の SVG と PDF の図版を macOS のプレビューで開き、二重線、矢印、細い線の見え方を確かめる。作例三冊のページを PDFKit で 300 dpi に描き、配置の変更前後で画素の差を測る。 [golem-pdf ADR 0022](golem-pdf/adr/0022-draw-figure-forms-at-their-own-size.md) [golem-pdf ADR 0023](golem-pdf/adr/0023-bound-figure-form-placement-rounding.md)
+
 実装は終わり、自動のテストも通っているが、ADR が求める手作業の確かめがまだ残っている項目をここにまとめる。
 確かめたら、結果を実装のプルリクエストか `docs/audits/` の記録に書き、この一覧から消す。
 

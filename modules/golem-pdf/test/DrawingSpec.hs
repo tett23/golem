@@ -144,11 +144,11 @@ tests =
                  let expected = " w " <> capNumber <> " J " <> joinNumber <> " j "
                ]
         ),
-      testCase "the Form XObject of a drawing has its size as BBox and a Matrix to the unit square" $ do
+      testCase "golem-pdf ADR 0022 I1: a drawing keeps its size and identity Matrix" $ do
         let pdf = writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
-        -- redSquare is 20 by 10: the Matrix scales by 1/20 and 1/10
+        -- redSquare keeps its 20 by 10 box without scaling in the Matrix
         assertBool (show pdf) ("/BBox [0 0 20 10]" `BS.isInfixOf` pdf)
-        assertBool (show pdf) ("/Matrix [0.05 0 0 0.1 0 0]" `BS.isInfixOf` pdf),
+        assertBool (show pdf) ("/Matrix [1 0 0 1 0 0]" `BS.isInfixOf` pdf),
       testCase "golem-pdf ADR 0016 A1: a drawing has only the known output intent and ICC violations" $ do
         let objects = documentObjects (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty) {docPdfX = Just (PdfX "fake-cmyk-profile" "JC200103" [] [] Nothing)}
         -- the fake output profile is a violation of the fixture

@@ -17,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import DrawingSpec qualified
+import FormMatrixSpec qualified
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Writer (Mark (..))
@@ -1239,6 +1240,7 @@ tests tinyJpeg =
       UuidSpec.tests,
       HexSpec.tests,
       DrawingSpec.tests,
+      FormMatrixSpec.tests,
       HorizontalScalingSpec.tests,
       PaintSpec.tests,
       testGroup
