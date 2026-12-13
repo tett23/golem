@@ -101,7 +101,10 @@ runGolemLspWithHandles readMetadata hin hout = do
             enc <- readTVarIO encVar
             registration <- readTVarIO moveWorkspace
             let version = maybe Move.MoveV1 fst registration
-            case mid >>= \i -> rewriteInitializeResponseForMove version i enc out of
+            let rewriteResponse = case version of
+                  Move.MoveV1 -> rewriteInitializeResponse
+                  Move.MoveV2 -> rewriteInitializeResponseForMove Move.MoveV2
+            case mid >>= \i -> rewriteResponse i enc out of
               Just out' -> atomically (writeTVar rewritten True) >> pure out'
               Nothing -> pure out
   runServerWithConfig
@@ -311,7 +314,9 @@ handlers readMetadata prepareSupported encVar rootVar plotVar wikiVar moveWorksp
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planFileMove")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding
         registration <- liftIO (readTVarIO moveWorkspace)
-        result <- liftIO (Move.planFileMoveVersion (maybe Move.MoveV1 fst registration) enc (snd <$> registration) params)
+        result <- liftIO $ case registration of
+          Just (Move.MoveV2, root) -> Move.planFileMoveVersion Move.MoveV2 enc (Just root) params
+          _ -> Move.planFileMove enc (snd <$> registration) params
         respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan file move" . Just) Right result),
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planMovedReferences")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding

@@ -14,7 +14,6 @@ module Golem.Markdown.Tree
     Alignment (..),
     Inline (.., Link, Image),
     DestinationSpan (..),
-    blockOffset,
   )
 where
 
@@ -99,15 +98,3 @@ pattern Image offset url title children <- ImageAt offset _ url title children
     Image offset url title children = ImageAt offset Nothing url title children
 
 {-# COMPLETE Str, SoftBreak, HardBreak, CodeSpan, Emph, Strong, Strikethrough, Link, Autolink, Image, RawHtml, FootnoteRef #-}
-
-blockOffset :: BlockOf a -> Offset
-blockOffset = \case
-  Paragraph o _ -> o
-  Heading o _ _ -> o
-  ThematicBreak o -> o
-  CodeBlock o _ _ -> o
-  HtmlBlock o _ -> o
-  BlockQuote o _ -> o
-  List o _ _ _ -> o
-  Table o _ _ _ -> o
-  FootnoteDef o _ _ -> o
