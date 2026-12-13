@@ -357,10 +357,12 @@ evidenceTests =
     "golem-pdf ADR 0024: evidence"
     [ testCase "golem-pdf ADR 0024 I3: a ledger row with an unresolved basis is not a pass" $ do
         files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) ["limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv", "decisions.tsv", "icc-registry-names.tsv"]
-        let sample = TE.encodeUtf8 $ T.unlines
-              [ "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考",
-                "X4-ENCRYPT-01\tD-001\tファイルの規則\tいいえ\t常時\t未確定\t-\tencryption\t判定不能:判定の根拠が未確定\t-\t-"
-              ]
+        let sample =
+              TE.encodeUtf8 $
+                T.unlines
+                  [ "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考",
+                    "X4-ENCRYPT-01\tD-001\tファイルの規則\tいいえ\t常時\t未確定\t-\tencryption\t判定不能:判定の根拠が未確定\t-\t-"
+                  ]
         ledger <- either (assertFailure . T.unpack) pure (parseLedger (("sample.tsv", sample) : files))
         let checked = check ledger minimalPdf
         validationConclusion checked @?= Undecided
@@ -455,7 +457,7 @@ evidenceTests =
         bad (proof "矛盾:規定" evidence (T.toUpper hash))
         bad (proof "矛盾:規定" evidence (T.drop 1 hash))
         bad (T.replace "判定根拠" "別の列" decisions)
-        forM_ [(4,"Acrobat"),(5,"維持"),(6,"-"),(6,"未記入"),(7,"XMP-013,XMP-013")] $ \(i, value) ->
+        forM_ [(4, "Acrobat"), (5, "維持"), (6, "-"), (6, "未記入"), (7, "XMP-013,XMP-013")] $ \(i, value) ->
           bad (T.unlines (map (change i value) (T.lines decisions))),
       testCase "golem-pdf ADR 0024 A1: every pending condition is linked to a reviewed decision" $ do
         rows <- drop 1 . map (T.splitOn "\t") . T.lines . TE.decodeUtf8 <$> BS.readFile (ledgerDir <> "/decisions.tsv")

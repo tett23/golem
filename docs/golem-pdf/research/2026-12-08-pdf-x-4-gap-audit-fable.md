@@ -7,14 +7,16 @@
 
 ---
 
-推論量: 設定値は自分からは読めない。低めの推論量で、原文の読取りとコマンドの実行による確認を中心に行った。リポジトリのファイルは変更していない(`git status --short` は開始時と同じ `?? docs/golem-pdf/adr/0017-…`、`?? docs/golem-pdf/research/` の 2 行)。
+推論量: 設定値は自分からは読めない。
+低めの推論量で、原文の読取りとコマンドの実行による確認を中心に行った。
+リポジトリのファイルは変更していない(`git status --short` は開始時と同じ `?? docs/golem-pdf/adr/0017-…`、`?? docs/golem-pdf/research/` の 2 行)。
 
-略記: WT = /Users/tett23/repositories/src/github.com/tett23/golem/.worktrees/proposal-pdf-x4-complete、R = WT/docs/golem-pdf/research、X4 = WT/modules/golem-pdf/src/Golem/Pdf/X4、NORM = /private/tmp/golem-pdfx4-normative(Codex が取得した原典の写し)。
+略記: WT = `/Users/tett23/repositories/src/github.com/tett23/golem/.worktrees/proposal-pdf-x4-complete`、R = WT/docs/golem-pdf/research、X4 = WT/modules/golem-pdf/src/Golem/Pdf/X4、NORM = `/private/tmp/golem-pdfx4-normative`(Codex が取得した原典の写し)。
 ISO 本文は pdftotext が無いため PDFKit で $TMPDIR に抽出して全 36 ページを読んだ。
 
 ## 1. 条項の網羅
 
-- 1-1 重大度: 高。ISO 6.20 のファイル規則が無い。根拠: `awk -F'\t' 'NR>1{print $2}' R/../x4-ledger/iso-file-rules.tsv | sort | uniq -c` に 6.20 が出ない。他の台帳で 6.20 を引くのは R/../x4-ledger/pdf16-context-rules.tsv:41 (PDF16-GROUP-06、interpretation) だけ。R/../x4-ledger/pdf16-transparency-predicates.tsv:4 は「ISO の blend mode 制約があれば別途適用」と書くだけ。足りないもの: 「Group の CS は 6.4.3 に従う」「BM は PDF Reference が定める値だけ」の 2 規則。
+- 1-1 重大度: 高。ISO 6.20 のファイル規則が無い。根拠: `awk -F'\t' 'NR>1{print $2}' R/../x4-ledger/iso-file-rules.tsv | sort | uniq -c` に 6.20 が出ない。他の台帳で 6.20 を引くのは R/../x4-ledger/pdf16-context-rules.tsv:41 (PDF16-GROUP-06、interpretation) だけ。R/../x4-ledger/pdf16-transparency-predicates.tsv:4 は「ISO の blend mode 制約があれば別途適用」と書くだけ。足りないものは「Group の CS は 6.4.3 に従う」「BM は PDF Reference が定める値だけ」の 2 規則。
 - 1-2 重大度: 高。6.5.1〜6.5.3 は各 1 行しか無い (R/../x4-ledger/pdf16-context-rules.tsv:113-115)。6.5.1 の "related metrics, and font encodings" の埋め込みは規則になっていない。6.5.3 の PDF16-FONT-15 は「同一単位で整合する」とだけ書き、許容差も丸めも無い (ISO 自体も "consistent" としか書かない)。足りないもの: 幅の一致の判定式と、メトリクス、エンコーディングの埋め込みの規則。
 - 1-3 重大度: 中。6.10.2 の「Info に表 3 の項目があれば XMP にも同等の値を埋め込む」の存在条件が規則に無い。PDF16-INFO-02 (context-rules.tsv:124) は「比較する」ときの一致だけ。表 3 の 10 行に対して規則は 5 行で、Trapped (name と Text) と Keywords などは行が無い。
 - 1-4 重大度: 中。6.10.1 の「メタデータストリームは XMP Specification に適合する」「必須のメタデータは XMP パケットで埋め込む」に ISO 側の規則行が無い。X4-XMP-01 は「ストリームに解決される」だけ。R/../x4-ledger/supplement-xmp-storage.tsv の 18 行は列名が「判定条件候補」で、9 行が未検査の印を持つ。X4-XMP-02 (Filter 禁止) がどのメタデータストリームに及ぶかも決まっていない。
@@ -34,14 +36,14 @@ ISO 本文は pdftotext が無いため PDFKit で $TMPDIR に抽出して全 36
 - 2-3 ISO/IEC 14492:2001: T.88 で展開。ISO 6.8 の本文は年を付けずに引くが、台帳に扱いの記載は無い。
 - 2-4 ISO/IEC 15444-2:2004: T.801 (08/2002) で展開。8 行が保留 ([ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md):27-28)。XML box、T.800 から継ぐ JP2 box、附属書 N の残りは件数の外 (R/pdf-x-4-codec-requirements.md の末尾)。
 - 2-5 ISO 15076-1:2005、ICC.1:1998-09、2001-12、2003-09: 版別のタグ 168 行と型 107 行。型の内部の残りは台帳が認める (normative-ledger.md:164)。
-- 2-6 PDF Reference 1.6: 辞書キー 1,280 行は `source-located` だけ、key-predicates 1,549 行は `derived-label` (表のラベルから機械的に導出)、prose-locations 1,514 行は位置だけ、model-crosscheck 2,841 行は候補。本文と照合済みの規則は合計で千行弱。台帳が認める (同 :92-94)。
+- 2-6 PDF Reference 1.6: 辞書キー 1,280 行は `source-located` だけ、key-predicates 1,549 行は `derived-label` (表のラベルから自動で導出)、prose-locations 1,514 行は位置だけ、model-crosscheck 2,841 行は候補。本文と照合済みの規則は合計で千行弱。台帳が認める (同 :92-94)。
 - 2-7 正誤表 2005-08-31、Blend Modes Addendum、Adobe Supplement EL5 §3: R/pdf-x-4-supplement-pdf-xml-text-rules.md の P-01〜06、B-01〜02、S-01〜04 の 12 行。TSV の規則にはなっていない。
 - 2-8 XMP 2005-06: プロパティ 285 行は位置だけ、型 37、格納 18 は候補。XML 1.0 第 3 版と RDF/XML: 文法 156 行は「自動抽出とアンカー照合を終えた候補」(同 md:46)、具体条件は 18 件。RFC 3629: U-01 の 1 行。
 - 2-9 台帳が認める未了 (normative-ledger.md:109、162-164): Type 1 の任意の PostScript 手続きと組み込み Flex、CMap の対象版の全コード表、継承の上限、Encoding のヘッダー、描画回復、TrueType 命令と残りのテーブル、CFF の残り、ICC の型の内部、画像の符号化、XMP と XML/RDF の残り。
 - 2-10 重大度: 高 (台帳が認めていない)。ISO/IEC の版と ITU-T の版が同じ内容である根拠が台帳に無い (10918-1:1994 と T.81、14492:2001 と T.88、15444-2:2004 と T.801 08/2002、15076-1:2005 と ICC v4.2)。[ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md):24 は「同じ初版に当たる」と書くだけ。
 - 2-11 重大度: 中 (認めていない)。Namespaces in XML が台帳に無い (`grep 'Namespaces in XML\|xml-names'` は 0 件)。RDF/XML と XMP の接頭辞の判定 (ISO 表 2) の前提である。ISO 6.10.2 が名指しする "Date and Time Formats" も原典として挙がっていない (`grep 'Date and Time\|NOTE-datetime'` は 0 件。XT-04 が XMP 経由で触れるだけ)。
 - 2-12 重大度: 中 (認めていない)。再照合できる原典の写しが足りない。NORM にあるのは PDF Reference、XMP、T.800、TN5014、5176、5177、T1_SPEC、Type1_Supp だけ。T.81、T.88、T.801、ICC の 4 版、正誤表、Addendum、Supplement、XML、RDF は無い。SHA-256 を記録したのは 4 件 (normative-ledger.md:52、81、86、167)。
-- 2-13 重大度: 低 (認めていない)。台帳の種別の語彙と列が TSV ごとに違う (file/interpretation/external、stream/decoder/evidence、明示規則/部分確認、confirmed、delegated、未実装)。必須条件の総数を機械的に数えられない。
+- 2-13 重大度: 低 (認めていない)。台帳の種別の語彙と列が TSV ごとに違う (file/interpretation/external、stream/decoder/evidence、明示規則/部分確認、confirmed、delegated、未実装)。必須条件の総数を自動で数えられない。
 
 ## 3. 台帳の品質 (標本 40 行超)
 
@@ -58,7 +60,7 @@ ISO 本文は pdftotext が無いため PDFKit で $TMPDIR に抽出して全 36
 
 ## 4. 実装と規格
 
-検査していない (未検査の報告も出ない):
+### 検査していない (未検査の報告も出ない)
 - 4-1 重大度: 高。6.21、6.24、6.25、6.27、6.16、6.1.2、6.5.3、6.5.4、6.9 の TrapNet (Trapped=True、FontFauxing、PCM) は検査も未検査の報告も無い。X4/X4.hs:167-186 の呼び出しに該当が無い。WT/docs/golem-pdf/specifications.md:28-32 は「該当する検査なし」と明記している。
 - 4-2 重大度: 高。Separation の同名の整合 (6.4.3.4) を調べず、未検査も出さない (X4/Draw.hs:268)。DeviceN は未検査を出す (同 :270)。
 - 4-3 重大度: 中。Type 3 の CharProcs を実行しない (Draw.hs:304 で埋め込みを免除するだけ)。中の色と画像は検査されない。
@@ -68,14 +70,14 @@ ISO 本文は pdftotext が無いため PDFKit で $TMPDIR に抽出して全 36
 - 4-7 重大度: 中。6.10.1 の Filter は Catalog の Metadata だけ (X4/Metadata.hs:27)。接頭辞は最上位の Description の直下だけ (同 :71、81-95)。表 3 に無い Info の項目の禁止は無い。
 - 4-8 重大度: 低。Filespec は Type=Filespec のものだけ (Structure.hs:203)。アクションは Type=Action と A/AA/OpenAction だけ (同 :202、211-222)。JPX で ColorSpace の無い画像は未検査になる (Draw.hs:225)。
 
-規格より厳しい、または誤り:
+### 規格より厳しい、または誤り
 - 4-9 重大度: 高。rdf:about が空でない Description を文書の記述と見なさず、6.10.6 の違反にする (Metadata.hs:69、87-90)。XMP 2005 は URI を許す (NORM/xmp-jun2005.txt:785-788 "Otherwise it may be a URI")。他社製の PDF で誤検出になる。
 - 4-10 重大度: 中。ICCBased のデータ色空間を GRAY、RGB、CMYK に限り、ほかを違反にする (X4/Color.hs:142、124)。Lab のプロファイルは違反になる。ICC の失敗理由は一つの文に束ねられている (同 :124)。
 - 4-11 重大度: 中。SMask 画像の DeviceGray に 6.4.3.2 を当てる (Draw.hs:211、218、256)。RGB の出力条件で DefaultGray が無いと、ソフトマスク付きの画像がすべて違反になる。マスクの値は色ではない。
 - 4-12 重大度: 低。Movie 注釈の A (起動辞書) をアクションと見なす (Structure.hs:213-221)。日付は構成要素の個数まで一致を求める (Metadata.hs:199-215)。XML は独自の読み手で、読めない構文は未検査でなく違反になる (同 :30)。
 
-Golem の出力が今破りうる要件:
-- 4-13 重大度: 高。埋め込んだ TrueType に cvt、prep、fpgm が無い。確かめ: /private/tmp/golem-0016-conformance/tempest.pdf のストリームを展開して sfnt のテーブルを列挙した。出力は `sfnt 24620 ['BASE','GDEF','GPOS','GSUB','OS/2','STAT','cmap','glyf','head','hhea','hmtx','loca','maxp','name','post']`。PDF Reference 5.8 の字義 (3-10) では違反で、今の検査は見ない。
+### Golem の出力が今破りうる要件
+- 4-13 重大度: 高。埋め込んだ TrueType に cvt、prep、fpgm が無い。確かめ: `/private/tmp/golem-0016-conformance/tempest.pdf` のストリームを展開して sfnt のテーブルを列挙した。出力は `sfnt 24620 ['BASE','GDEF','GPOS','GSUB','OS/2','STAT','cmap','glyf','head','hhea','hmtx','loca','maxp','name','post']`。PDF Reference 5.8 の字義 (3-10) では違反で、今の検査は見ない。
 - 4-14 重大度: 中 (既知)。出力インテントに Info、RegistryName、OutputCondition を書かない (WT/modules/golem-pdf/src/Golem/Pdf/Writer.hs:753-759)。識別子は UTF-8 のまま OStr に入れる (同 :757)。N は 4 に固定 (同 :760)。照合記録 WT/docs/audits/2026-12-05-pdf-x-4-iso-15930-7.md:12-14 と同じ。
 - 4-15 重大度: 中。取り込んだ PDF 図版が持ち込むもの。同名の Separation で tintTransform が違う二つの図版、Type 3 の中身、単純 TrueType のエンコーディング (6.5.4)、幅 (6.5.3)、q の深さ 28 超と 127 バイト超の名前 (6.25) は、4-1〜4-3 のとおり検出されない。
 - 4-16 重大度: 低。W の幅は整数の千分率 (Writer.hs:1258) で、hmtx との差は丸めの分だけ出る。照合記録 :83 は 1 フォントで 0.5/1000 em 以内と記す。6.5.3 の許容差が決まらないので合否は決まらない (1-2)。
@@ -102,7 +104,7 @@ Golem の出力が今破りうる要件:
 - ICC v2 のタグデータの 4 バイト整列が必須か (Color.hs:148 が違反にする根拠)。
 - PDF16-DICT-004 (RunLength と DCT は 8 ビット) は記憶との一致だけで、写しでは引いていない。
 - CIDFontType0C に入れる CFF が CID キーかどうか (Writer.hs:1240)。CI の PDF の CFF は先頭 4 バイトしか見ていない。
-- tempest.pdf は /private/tmp に残っていた 0016 の作業時の出力で、今の main で組み直していない。
+- tempest.pdf は `/private/tmp` に残っていた 0016 の作業時の出力で、今の main で組み直していない。
 - OpenType 1.4 を参照版に選んだ根拠 (PDF Reference の参考文献の版との一致)。
 
 ## 残る調査 (優先順、各 1 サブエージェント)

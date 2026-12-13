@@ -12,7 +12,6 @@ import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Golem.TestSupport.ExternalTool (needsTool)
 import ImportSpec (minimalPdf)
-import X4OutputSpec (withOldViolations)
 import System.Directory (findExecutable)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -20,6 +19,7 @@ import System.IO.Temp (withSystemTempDirectory)
 import System.Process (readProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit
+import X4OutputSpec (withOldViolations)
 
 -- | An sRGB colour from 0 to 255.
 rgb :: Int -> Int -> Int -> Color.Rgb8

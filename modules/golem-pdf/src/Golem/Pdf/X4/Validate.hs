@@ -153,9 +153,10 @@ validate ledger callers bytes =
             inv = inventory objects trailer
          in (map (judgeRule inv found) fileRules, map (judgeAdvice inv callers ledger) recommendations)
 
--- | Add uninspected conditions from the frozen ledger to the shared
--- preflight findings. Do not duplicate a finding or replace a more
--- specific inspection failure with a pending decision.
+{- | Add uninspected conditions from the frozen ledger to the shared
+preflight findings. Do not duplicate a finding or replace a more
+specific inspection failure with a pending decision.
+-}
 preflightWithLedger :: Ledger -> BS.ByteString -> [X4Problem]
 preflightWithLedger ledger bytes = case readInspectionObjects bytes of
   Left _ -> verifyPdf bytes
@@ -198,7 +199,8 @@ judgeRule inv found r =
       | ruleId r == "XMP-013" = NotApplicable
       | Undecidable PendingEvidence <- ruleState r,
         family /= Just False,
-        maybe True ($ inv) (lookup (ruleId r) complete) = Undetermined PendingEvidence
+        maybe True ($ inv) (lookup (ruleId r) complete) =
+          Undetermined PendingEvidence
       | "permission" `elem` ruleImplementations r = if family == Just False then NotApplicable else Conforms
       | Just applies <- lookup (ruleId r) complete = if applies inv then Conforms else NotApplicable
       | family == Just False = NotApplicable
