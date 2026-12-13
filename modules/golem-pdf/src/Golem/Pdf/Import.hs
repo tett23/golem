@@ -33,6 +33,10 @@ module Golem.Pdf.Import
     decodeImportedStream,
     maxDecodedBytes,
     maxNesting,
+    maxRevisions,
+    maxXrefEntries,
+    importErrorOverLimit,
+    externalFileStream,
   )
 where
 
@@ -137,6 +141,8 @@ data ImportError
     ContentTooLarge !Int
   | -- | the number of a stream that the page names more than once, 2^31 or more, which the key of its inner Form cannot hold (G08020, docs/adr ADR 0259)
     StreamNumberTooLarge !ObjNum
+  | -- | more cross-reference entries, all the revisions together, than 'maxXrefEntries'; its text is that of a broken cross-reference (docs/adr ADR 0040), the PDF/X-4 checker tells it apart (golem-pdf ADR 0017)
+    TooManyXrefEntries
   deriving stock (Eq, Show)
 
 -- | What a figure placed in a PDF is (golem-pdf ADR 0008, 0009).
@@ -166,6 +172,7 @@ importErrorText = \case
   UnsupportedUserUnit -> "UserUnit が 1 でないページは使えません"
   ContentTooLarge _ -> "ページの内容をつなぐと 256 MiB を超えます"
   StreamNumberTooLarge k -> "ページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます（" <> tshow k <> "）"
+  TooManyXrefEntries -> importErrorText (Malformed "相互参照")
 
 -- ------------------------------------------------------------------ limits
 
@@ -206,6 +213,25 @@ maxInnerFormStream = 2147483647
 -- | The reason when decoding passes 'maxStreamBytes' or 'maxDecodedBytes' (docs/adr ADR 0040).
 tooLarge :: Text
 tooLarge = "展開した大きさが上限を超えました"
+
+-- | The reasons when the nesting passes 'maxNesting' and the revisions 'maxRevisions'.
+tooDeep, tooManyRevisions :: Text
+tooDeep = "入れ子が深すぎます"
+tooManyRevisions = "相互参照の版が多すぎます"
+
+-- | The reason when a stream has its data in an external file (F): PDF/X-4 6.7 forbids it.
+externalFileStream :: Text
+externalFileStream = "外部のファイルのストリーム"
+
+{- | Whether reading stopped at a fixed limit rather than at a broken
+structure: the PDF/X-4 checker reports it as over the limits (golem-pdf
+ADR 0017).
+-}
+importErrorOverLimit :: ImportError -> Bool
+importErrorOverLimit = \case
+  Malformed reason -> reason `elem` [tooLarge, tooDeep, tooManyRevisions]
+  TooManyXrefEntries -> True
+  _ -> False
 
 -- ------------------------------------------------------------------ reading with a budget
 
@@ -257,11 +283,12 @@ spend :: Int -> M ()
 spend n = M (\s -> if n > stLeft s then Left (Malformed tooLarge) else Right ((), s {stLeft = stLeft s - n}))
 
 {- | An action whose failure is given as a value, with the state as it was
-before it; passing the budget is not given but ends the import.
+before it; passing a fixed limit (the budget, the nesting, the revisions)
+is not given but ends the import.
 -}
 attempt :: M a -> M (Either ImportError a)
 attempt (M g) = M $ \s -> case g s of
-  Left e | e == Malformed tooLarge -> Left e
+  Left e | importErrorOverLimit e -> Left e
   Left e -> Right (Left e, s)
   Right (a, s') -> Right (Right a, s')
 
@@ -345,7 +372,7 @@ keyword kw s0 =
 -- | Reads one value, with the nesting so far.
 parseObj :: Int -> ByteString -> R (V, ByteString)
 parseObj depth s0
-  | depth > maxNesting = bad "入れ子が深すぎます"
+  | depth > maxNesting = bad tooDeep
   | otherwise = case BS.uncons s of
       Nothing -> bad "ファイルの終わり"
       Just (w, r)
@@ -654,7 +681,7 @@ objectAt d depth want off = do
     if "stream" `BS.isPrefixOf` s5
       then case v of
         VDict dict -> do
-          when (isJust (lookup "F" dict)) (badM "外部のファイルのストリーム")
+          when (isJust (lookup "F" dict)) (badM externalFileStream)
           let s6 = dropEol (BS.drop 6 s5)
           len <- streamLength d depth num dict
           when (len > BS.length s6) (badM "ストリームの長さ")
@@ -663,7 +690,8 @@ objectAt d depth want off = do
           pure (VStream dict body)
         _ -> badM where'
       else pure v
-  either (const (badM where')) pure r
+  -- an external-file stream keeps its reason: PDF/X-4 6.7 forbids it (golem-pdf ADR 0017)
+  either (\e -> if e == Malformed externalFileStream then liftR (Left e) else badM where') pure r
   where
     dropEol t
       | "\r\n" `BS.isPrefixOf` t = BS.drop 2 t
@@ -739,9 +767,10 @@ readXref bytes = do
   where
     len = BS.length bytes
     offset o = if o >= 0 && o < toInteger len then pure (fromInteger o) else badM "相互参照"
-    counted t = if t > maxXrefEntries then badM "相互参照" else pure t
+    counted t = if t > maxXrefEntries then liftR (Left TooManyXrefEntries) else pure t
     chain seen depth total off
-      | depth > maxRevisions || off < 0 || off >= len = badM "相互参照"
+      | depth > maxRevisions = badM tooManyRevisions
+      | off < 0 || off >= len = badM "相互参照"
       | Set.member off seen = pure ([], [])
       | otherwise = do
           (sec, trailer, n) <- section total off
@@ -776,7 +805,8 @@ readXref bytes = do
                 else do
                   (start, t1) <- uint t
                   (count64, t2) <- uint t1 :: R (ObjNum, ByteString)
-                  when (count64 > fromIntegral (BS.length t2 `div` 18 + 1) || fromIntegral total + count64 > fromIntegral maxXrefEntries) (bad "相互参照")
+                  when (count64 > fromIntegral (BS.length t2 `div` 18 + 1)) (bad "相互参照")
+                  when (fromIntegral total + count64 > fromIntegral maxXrefEntries) (Left TooManyXrefEntries)
                   -- at most maxXrefEntries, an Int on every target
                   let count = fromIntegral count64
                   (acc', t3) <- entries start count acc t2

@@ -13,8 +13,13 @@ module Golem.Pdf.X4
     x4Unchecked,
     x4Object,
     x4Page,
+    x4Ledger,
+    x4Reason,
+    Reason (..),
+    reasonText,
     verify,
     verifyPdf,
+    verifyObjects,
   )
 where
 

@@ -7272,5 +7272,114 @@ for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scrip
   fi
 done
 
+# ---------------------------------------------------------------- x4-ledger.sh
+# golem-pdf ADR 0017 A1: the rule ledger is closed, the clause-rule index has
+# no sentence without a row, and the 86 decisions map to rows
+XL=$WORK/x4l
+x4l_fresh() {
+  rm -rf "$XL"
+  mkdir -p "$XL/docs/golem-pdf/x4-ledger" "$XL/docs/golem-pdf/research"
+  h='識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考'
+  {
+    printf '%s\n' "$h"
+    printf 'X4-A-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t確定\t-\t-\n'
+    printf 'PDF16-A-01\tPDF 3.1\tファイルの規則\tはい\ta\t-\t-\t未実装\t参照\tX4-A-01\t-\n'
+    printf 'X4-R-01\tISO 5\t読み手の義務\tいいえ\ta\tb\tc\t未実装\t対象外\t-\t-\n'
+    printf 'X4-U-01\tISO 6.2\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:鍵が要る\t-\t-\n'
+  } >"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+  {
+    printf '決定\t判定\t台帳の行\t合わせ方\n'
+    i=1
+    while [ $i -le 86 ]; do printf 'D-%03d\t違反\tX4-A-01\tok\n' $i; i=$((i + 1)); done
+  } >"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+  for f in limits spot-name-patterns process-color-words; do printf 'a\tb\nc\td\n' >"$XL/docs/golem-pdf/x4-ledger/$f.tsv"; done
+  printf '参照名\t確かめた日付\nJC200103\t未確認\nFOGRA39\t2026-12-08\n' >"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+  printf 'Clause\tSentenceNo\tCoverage\tLedgerRows\n5\t1\tfull\tX4-A-01,@rules.tsv\n' >"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
+}
+x4l_fresh
+: >"$WORK/in"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0017 A1: a closed ledger passes" 0
+x4l_bad() { # NAME: the check fails and names the problem
+  run sh "$HERE/x4-ledger.sh" "$XL"
+  if [ "$CODE" = 1 ] && [ -s "$WORK/err" ]; then ok; else ng "golem-pdf ADR 0017 A1: $1 fails"; fi
+  x4l_fresh
+}
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t未定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a row that is not closed"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:未実装\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a reason that is not one of the four"
+printf 'X4-A-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t確定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "an identifier twice"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t対象外\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a file rule that is 対象外"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\t-\tc\t未実装\t確定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a rule without 合格の条件"
+printf 'PDF16-B-01\tPDF 3\tファイルの規則\tいいえ\ta\t-\t-\t未実装\t参照\tPDF16-A-01\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a row that points to a 参照 row"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a row of 7 columns"
+printf '5\t2\tnone\tX4-A-01\n' >>"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
+x4l_bad "an index row of none coverage"
+printf '5\t2\tfull\tX4-Z-99\n' >>"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
+x4l_bad "an index row that names no ledger row"
+sed -i.bak '/^D-050/d' "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_bad "a decision that is missing"
+printf 'D-087\t違反\tX4-A-01\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_bad "a decision that is not one of the 86"
+printf 'D-001\t違反\tX4-Z-99\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_bad "a decision row twice or naming no ledger row"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:登録簿の一覧に無い\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0021: the reason 登録簿の一覧に無い is one of the reasons of the ledger" 0
+x4l_fresh
+printf 'CGATS TR 001\t2026/12/08\n' >>"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+x4l_bad "a registry name whose date is neither 未確認 nor YYYY-MM-DD"
+printf 'JC200103\t未確認\n' >>"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+x4l_bad "a registry name twice"
+printf '参照名\n' >"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+x4l_bad "a registry table of one column and no rows"
+rm "$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0021: a ledger without icc-registry-names.tsv cannot be read" 2
+x4l_fresh
+run sh "$HERE/x4-ledger.sh" "$HERE/../.."
+expect "golem-pdf ADR 0017 A1: the ledger of the repository is closed" 0
+: >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- x4-fixtures.sh
+# golem-pdf ADR 0017 A2: the fixtures name file rules of the ledger, each
+# with a fixture that conforms and one that violates
+x4f_fresh() {
+  x4l_fresh
+  mkdir -p "$XL/modules/golem-pdf/test"
+  printf '規則\tfixture\t期待\nX4-A-01\tminimal\t適合\nX4-A-01\tbroken\t違反\nX4-U-01\tminimal\t適合\nX4-U-01\tbroken\t違反\n' >"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+}
+x4f_fresh
+run sh "$HERE/x4-fixtures.sh" "$XL"
+expect "golem-pdf ADR 0017 A2: fixtures of every judged file rule pass" 0
+run sh "$HERE/x4-fixtures.sh" --all "$XL"
+expect "golem-pdf ADR 0017 A2: fixtures of every judged file rule pass --all" 0
+x4f_bad() { # NAME ARGS...: the check fails and names the problem
+  name=$1
+  shift
+  run sh "$HERE/x4-fixtures.sh" "$@" "$XL"
+  if [ "$CODE" = 1 ] && [ -s "$WORK/err" ]; then ok; else ng "golem-pdf ADR 0017 A2: $name fails"; fi
+  x4f_fresh
+}
+printf 'PDF16-A-01\tminimal\t適合\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a fixture of a 参照 row"
+printf 'X4-R-01\tminimal\t適合\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a fixture of a row outside the file"
+printf 'X4-A-01\tminimal\t判定不能\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a fixture that expects no state of the three"
+sed -i.bak '/broken/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a rule without a fixture that violates"
+sed -i.bak '/X4-U-01/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a judged file rule without fixtures under --all" --all
+run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
+expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
+: >"$WORK/out"; : >"$WORK/err"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

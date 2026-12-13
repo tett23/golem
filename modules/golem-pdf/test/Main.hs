@@ -47,6 +47,10 @@ import Test.Tasty.HUnit hiding (assert)
 import Test.Tasty.Hedgehog (testProperty)
 import UuidSpec qualified
 import X4ConformanceSpec qualified
+import X4ExpectationsSpec (x4ExpectationTests)
+import X4FixturesSpec (x4FixtureTests)
+import X4OutputSpec qualified
+import X4ValidateSpec (x4ValidateTests)
 
 main :: IO ()
 main = do
@@ -1187,9 +1191,13 @@ tests tinyJpeg =
         assertBool "no forbidden entries" (not (any (`BS.isInfixOf` pdf) ["/Encrypt", "/JavaScript", "/JS ", "/URI", "/Launch", "/GoToR"]))
         assertBool "xref" (xrefConsistent pdf)
         -- the same checks as golem preflight (golem-cli ADR 0006)
-        let findings = verify (documentObjects (sample tinyJpeg) {docPdfX = Just px})
-        map x4Rule findings @?= ["output-condition-info", "output-profile-icc", "print-icc-profile"]
+        let objects = documentObjects (sample tinyJpeg) {docPdfX = Just px}
+            findings = verify objects
+        -- the fake output profile and the fake profile of the JPEG are violations of the fixture
+        map x4Rule findings @?= ["output-profile-icc", "print-icc-profile"]
         verifyPdf pdf @?= findings
+        -- the output intent Golem wrote before golem-pdf ADR 0018, built back, is found
+        map x4Rule (verify (X4OutputSpec.withOldViolations objects)) @?= ["output-condition-info", "output-profile-icc", "print-icc-profile"]
         boxProblems tinyJpeg [inPoints (Rect 0 0 10 10, Rect 0 0 10 10, Rect (-1) 0 10 10)] @?= [1],
       testCase "the page box check: each edge of the TrimBox and the BleedBox, and boxes that meet (ADR 0002, root ADR 0495 I3)" $ do
         let media = Rect 0 0 100 100
@@ -1216,6 +1224,7 @@ tests tinyJpeg =
         uuidText (BS.pack [0 .. 15]) @?= "00010203-0405-0607-0809-0a0b0c0d0e0f",
       testGroup "X4.verify (golem-pdf ADR 0016)" verifyTests,
       X4ConformanceSpec.conformanceTests,
+      X4OutputSpec.x4OutputTests,
       testGroup "crop marks and bleed (ADR 0004)" (marksTests tinyJpeg),
       testGroup "Producer (ADR 0005)" (producerTests tinyJpeg),
       testGroup "link annotations (docs/adr ADR 0182)" (linkTests tinyJpeg),
@@ -1224,6 +1233,9 @@ tests tinyJpeg =
       ImageSpec.tests,
       ImportSpec.tests,
       SecuritySpec.tests,
+      x4ValidateTests,
+      x4FixtureTests,
+      x4ExpectationTests,
       UuidSpec.tests,
       HexSpec.tests,
       DrawingSpec.tests,

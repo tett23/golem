@@ -1,0 +1,45 @@
+識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考
+PDF16-FS-001	PDF §3.9 表3.34（p.141）	ファイルの規則	いいえ	全 function の Domain を読む	各上下限の左値が右値以下で、入力時は境界へクリップする	逆順または域外入力を未クリップのまま評価する	未実装	確定	-	PDFXOverride=ISO §6.4 の色変換関数にも適用; RelatedExisting=PDF16-FUNC-01
+PDF16-FS-002	PDF §3.9 表3.34（p.141）	ファイルの規則	いいえ	Range を持つ function を評価する	各上下限の左値が右値以下で、出力を境界へクリップする	逆順または域外出力を未クリップのまま利用する	未実装	確定	-	PDFXOverride=ISO §6.4 の色変換関数にも適用; RelatedExisting=PDF16-FUNC-02
+PDF16-FS-003	PDF §3.9.1 表3.35（p.143）	ファイルの規則	いいえ	Type0 function の Size を読む	各入力次元の sample 数が正の整数である	0・負数・非整数を含む	未実装	確定	-	RelatedExisting=PDF16-FUNC-03
+PDF16-FS-004	PDF §3.9.1 表3.35（p.143）	ファイルの規則	いいえ	Type0 function に Encode がない	入力次元ごとに 0 と Size−1 を既定値とする	別の既定値を用いて評価する	未実装	確定	-	RelatedExisting=PDF16-SYN-062
+PDF16-FS-005	PDF §3.9.1 表3.35（p.143）	ファイルの規則	いいえ	Type0 function に Decode がない	Range と同じ値を既定値とする	別の既定値を用いて評価する	未実装	確定	-	RelatedExisting=PDF16-SYN-063
+PDF16-FS-006	PDF §3.9.1 本文（p.144）	ファイルの規則	いいえ	Type0 function の多次元 sample を読む	最初の入力次元の値が最速で変わる順に sample を対応づける	次元の並び順を取り違える	未実装	確定	-	RelatedExisting=PDF16-SYN-072
+PDF16-FS-007	PDF §3.9.1 本文（p.144）	ファイルの規則	いいえ	Type0 function の sample stream を読む	Size の積と出力次元で決まる sample 個数を読める	必要個数に満たない	未実装	確定	-	RelatedExisting=PDF16-SYN-072
+PDF16-FS-008	PDF §3.9.2 表3.36（p.146）	ファイルの規則	いいえ	Type2 function に C0 がない	単一値 0.0 を既定値とする	別の既定値・次元を用いる	未実装	確定	-	RelatedExisting=PDF16-SYN-065
+PDF16-FS-009	PDF §3.9.2 表3.36（p.146）	ファイルの規則	いいえ	Type2 function に C1 がない	単一値 1.0 を既定値とする	別の既定値・次元を用いる	未実装	確定	-	RelatedExisting=PDF16-SYN-065
+PDF16-FS-010	PDF §3.9.3 本文（p.147）	ファイルの規則	いいえ	Type3 function の Functions が1個	Domain の下限と上限は等しくてもよい	単一関数にも厳密増加を要求する	未実装	確定	-	RelatedExisting=PDF16-SYN-073
+PDF16-FS-011	PDF §3.9.4 本文（p.148-149）	ファイルの規則	いいえ	Type4 function を読む	function 自体が stream で、計算コード全体を波括弧で囲む	辞書のみ、または外側の波括弧を欠く	未実装	確定	-	RelatedExisting=PDF16-FUNC-07
+PDF16-FS-012	PDF §3.9.4 本文（p.149）	ファイルの規則	はい	Type4 function の条件式を読む	if・ifelse の各分岐式を波括弧で区切る	分岐式の区切りが不正	未実装	確定	-	RelatedExisting=PDF16-FUNC-07
+PDF16-FS-013	PDF §4.6.3 表4.28（p.275）	ファイルの規則	いいえ	shading 辞書を読む	ShadingType は1から7の整数である	欠落・型違い・範囲外である	未実装	確定	-	PDFXOverride=ISO §6.4.3.1 は印刷用 shading の色空間も制限; RelatedExisting=PDF16-GP-27
+PDF16-FS-014	PDF §4.6.3 表4.28（p.275）	ファイルの規則	いいえ	shading の ColorSpace を読む	存在し、Device・CIE・特殊色空間のいずれかで Pattern ではない	欠落・不正型・Pattern である	未実装	確定	-	PDFXOverride=印刷要素では ISO §6.4.3.1 の許容色空間も確認; RelatedExisting=PDF16-GP-27
+PDF16-FS-015	PDF §4.6.3 本文（p.277）	ファイルの規則	いいえ	shading 辞書に Function がある	ColorSpace は Indexed 以外である	Indexed を指定する	未実装	確定	-	PDFXOverride=印刷要素では ISO §6.4.3.1 も適用; RelatedExisting=PDF16-GP-11
+PDF16-FS-016	PDF §4.6.3 表4.28（p.275）	ファイルの規則	いいえ	shading に Background がある	色空間の成分数に合う色値配列である	成分数・型が合わない	未実装	確定	-	PDFXOverride=印刷要素では ISO §6.4.3.1 も適用
+PDF16-FS-017	PDF §4.6.3 表4.28（p.275）	ファイルの規則	いいえ	shading に BBox がある	四つの数値からなる矩形である	個数・型が違う	未実装	確定	-	-
+PDF16-FS-018	PDF §4.6.3 表4.28（p.275）	ファイルの規則	いいえ	shading に AntiAlias がある	boolean である	boolean でない	未実装	確定	-	-
+PDF16-FS-019	PDF §4.6.3 本文（p.276）	ファイルの規則	いいえ	ShadingType が4から7	shading object は stream で必要な stream 辞書を持つ	stream でない	未実装	確定	-	-
+PDF16-FS-020	PDF §4.6.3 表4.29（p.278）	ファイルの規則	いいえ	ShadingType が1	Function は必須で、2入力n出力を1個または2入力1出力をn個持つ	欠落・次元・個数の不一致	未実装	確定	-	PDFXOverride=印刷要素では ISO §6.4.3.1 も適用
+PDF16-FS-021	PDF §4.6.3 表4.29（p.278）	ファイルの規則	いいえ	Type1 shading に Domain がある	四つの数値で矩形域を定め、ないときは 0,1,0,1 とする	個数・型または既定値が違う	未実装	確定	-	-
+PDF16-FS-022	PDF §4.6.3 表4.29（p.278）	ファイルの規則	いいえ	Type1 shading に Matrix がある	六つの数値で変換を定め、ないときは単位行列とする	個数・型または既定値が違う	未実装	確定	-	RelatedExisting=PDF16-GP-28
+PDF16-FS-023	PDF §4.6.3 表4.29（p.278）	ファイルの規則	いいえ	Type1 shading の Function を読む	各 function の Domain が shading Domain を含む	含まない	未実装	確定	-	-
+PDF16-FS-024	PDF §4.6.3 表4.30（p.279）	ファイルの規則	いいえ	ShadingType が2	Coords は四つの数値である	欠落・個数・型違い	未実装	確定	-	-
+PDF16-FS-025	PDF §4.6.3 表4.30（p.279）	ファイルの規則	いいえ	Type2 shading の Domain を読む	二つの数値で、ないときは 0,1 とする	個数・型または既定値が違う	未実装	確定	-	-
+PDF16-FS-026	PDF §4.6.3 表4.30（p.279）	ファイルの規則	いいえ	Type2 shading の Function を読む	必須で、1入力n出力を1個または1入力1出力をn個持ち、Domain が shading Domain を含む	欠落・次元・個数・包含の不一致	未実装	確定	-	-
+PDF16-FS-027	PDF §4.6.3 表4.30（p.279）	ファイルの規則	いいえ	Type2 shading の Extend を読む	二つの boolean で、ないときは false,false とする	個数・型または既定値が違う	未実装	確定	-	-
+PDF16-FS-028	PDF §4.6.3 表4.31（p.281）	ファイルの規則	いいえ	ShadingType が3	Coords は六つの数値で、両半径は0以上である	欠落・個数・型違い・負半径	未実装	確定	-	-
+PDF16-FS-029	PDF §4.6.3 表4.31（p.281）	ファイルの規則	いいえ	Type3 shading の Domain を読む	二つの数値で、ないときは 0,1 とする	個数・型または既定値が違う	未実装	確定	-	-
+PDF16-FS-030	PDF §4.6.3 表4.31（p.281）	ファイルの規則	いいえ	Type3 shading の Function を読む	必須で、1入力n出力を1個または1入力1出力をn個持ち、Domain が shading Domain を含む	欠落・次元・個数・包含の不一致	未実装	確定	-	-
+PDF16-FS-031	PDF §4.6.3 表4.31（p.281）	ファイルの規則	いいえ	Type3 shading の Extend を読む	二つの boolean で、ないときは false,false とする	個数・型または既定値が違う	未実装	確定	-	-
+PDF16-FS-032	PDF §4.6.3 表4.32-4.34（p.285,290,294）	ファイルの規則	いいえ	ShadingType が4から7	BitsPerCoordinate は1,2,4,8,12,16,24,32の整数	欠落・型違い・列挙外	未実装	確定	-	-
+PDF16-FS-033	PDF §4.6.3 表4.32-4.34（p.285,290,294）	ファイルの規則	いいえ	ShadingType が4から7	BitsPerComponent は1,2,4,8,12,16の整数	欠落・型違い・列挙外	未実装	確定	-	-
+PDF16-FS-034	PDF §4.6.3 表4.32,4.34（p.285,294）	ファイルの規則	いいえ	ShadingType が4,6,7	BitsPerFlag は2,4,8の整数	欠落・型違い・列挙外	未実装	確定	-	-
+PDF16-FS-035	PDF §4.6.3 表4.32-4.34（p.285,290,294）	ファイルの規則	いいえ	ShadingType が4から7	Decode は座標2組と、Function 有りならパラメータ1組、無ければ色成分数だけの組を持つ	欠落・個数・型違い	未実装	確定	-	-
+PDF16-FS-036	PDF §4.6.3 表4.32-4.34（p.285,290,294）	ファイルの規則	いいえ	ShadingType が4から7で Function がある	各 function は1入力で色成分次元と合い、Domain は Decode のパラメータ区間を含む	次元・個数・包含の不一致	未実装	確定	-	-
+PDF16-FS-037	PDF §4.6.3 表4.32（p.285）	ファイルの規則	いいえ	ShadingType が4	各頂点の flag は0,1,2である	3を使う	未実装	確定	-	-
+PDF16-FS-038	PDF §4.6.3 本文（p.286-287）	ファイルの規則	いいえ	Type4 mesh の頂点列を読む	flag 0は後続2頂点と三角形を作り、flag 1・2は直前の三角形の対応辺へ続ける	未完の三角形・参照不能な接続である	未実装	確定	-	-
+PDF16-FS-039	PDF §4.6.3 表4.33（p.290）	ファイルの規則	いいえ	ShadingType が5	VerticesPerRow は2以上の整数である	欠落・非整数・2未満	未実装	確定	-	-
+PDF16-FS-040	PDF §4.6.3 本文（p.290-291）	ファイルの規則	いいえ	Type5 mesh stream を読む	各行は VerticesPerRow 個の頂点を連続して持つ	行の頂点数がそろわない	未実装	確定	-	-
+PDF16-FS-041	PDF §4.6.3 表4.34（p.294）	ファイルの規則	いいえ	ShadingType が6または7	patch flag は0,1,2,3である	範囲外	未実装	確定	-	-
+PDF16-FS-042	PDF §4.6.3 本文・表4.35（p.291,297）	ファイルの規則	いいえ	ShadingType が6	少なくとも1個の完全な patch を持ち、flag 0は12座標対と4隅色、flag 1-3は8座標対と2隅色を持つ	patch 不足・必要データ不足・前 patch を参照できない	未実装	確定	-	-
+PDF16-FS-043	PDF §4.6.3 本文・表4.36（p.297,301）	ファイルの規則	いいえ	ShadingType が7	flag 0は16座標対と4隅色、flag 1-3は12座標対と2隅色を持つ	必要データ不足・前 patch を参照できない	未実装	確定	-	-
+PDF16-FS-044	PDF §4.6.3 表4.32-4.34（p.285,290,294）	ファイルの規則	いいえ	Type4から7の mesh に Function がある	頂点または隅の色データを色成分の組でなく単一パラメータ値として読む	色成分数の値を渡す、またはパラメータ値を色成分として扱う	未実装	確定	-	-
