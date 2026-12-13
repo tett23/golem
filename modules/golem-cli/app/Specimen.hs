@@ -1,5 +1,4 @@
 {-# LANGUAGE CPP #-}
-{-# LANGUAGE ForeignFunctionInterface #-}
 
 -- | The versioned, isolated font specimen path (root ADR 0688).
 module Specimen (run) where
