@@ -846,7 +846,8 @@ preflightTests =
           Left problem -> assertFailure (problem <> "\n" <> violations)
           Right findings -> do
             let matching = [(clause, rule, page) | ("G09014", "error", Just clause, Just rule, Just "violation", Just object, page) <- findings, object > 0]
-            assertBool violations (("6.4.2.1", "output-condition-info", Nothing) `elem` matching)
+            -- the fake profile of the project is a violation of the fixture (golem-pdf ADR 0018)
+            assertBool violations (("6.4.2.1", "output-profile-icc", Nothing) `elem` matching)
             assertBool violations (("6.5.2", "glyph-notdef", Just [1]) `elem` matching)
         let warnings = ("preflight.toml", "[pdf-x]\nseverity = \"warning\"\n") : preflightProject body
         (success, _, warning, _) <- golemPreflight warnings ["preflight"]

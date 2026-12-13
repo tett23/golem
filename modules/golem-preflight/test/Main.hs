@@ -558,6 +558,13 @@ checkTests =
       map (lookup "pdf-pages" . diagFacts) results @?= map (Just . FactInts) [[3], [4]]
       map (T.isInfixOf "検査できませんでした" . diagMessage) results @?= [False, True]
       inspect printRules {ruPdfX = LevelOff} @?= [],
+    testCase "golem-pdf ADR 0017 I11: G09014 shows the uninspected rule as before, with the ledger row and the undecided reason" $ do
+      let finding = X4Finding "出力インテント" "詳細" "output-condition-info" "6.4.2.1" False (Just 4) Nothing
+          unread = X4Finding "描画命令" "解釈できません" "content-stream" "6.19" True (Just 7) (Just 1)
+          results = only "G09014" (check printRules {ruPdfX = LevelWarning} emptyView {vwX4 = [finding, unread]})
+      map (lookup "ledger-rule" . diagFacts) results @?= map (Just . FactText) ["X4-INTENT-14", "X4-OPERATOR-01"]
+      map (lookup "unchecked-reason" . diagFacts) results @?= [Nothing, Just (FactText "読めない")]
+      map (T.isInfixOf "検査できませんでした" . diagMessage) results @?= [False, True],
     testCase "G09015: 400% is too much, and only colours used count" $ do
       length (only "G09015" (check printRules emptyView {vwSwatchesUsed = Map.fromList [("rich", (100, 100, 100, 100))]})) @?= 1
       only "G09015" (check printRules emptyView {vwSwatchesUsed = Map.fromList [("plain", (0, 0, 0, 100))]}) @?= [],

@@ -1,0 +1,10 @@
+fixture	結論	違反	違反でない	決定
+indesign-x4-fixtures/3d-spot-names.pdf	不適合	PDF16-LIMIT-06,PDF16-NAME-01	-	D-011、6.6
+indesign-x4-fixtures/3f-rgb-blend.pdf	不適合	X4-IDX-6.20-3	-	D-032
+indesign-x4-fixtures/probe1-mixed.pdf	不適合	PDF16-SYN-021	-	D-080
+indesign-x4-fixtures/d-arial-pua.pdf	不適合	X4-IDX-6.5.2-1	-	.notdef の参照
+indesign-x4-fixtures/4c-minion-many.pdf	不適合	X4-IDX-6.5.2-1	-	.notdef の参照
+indesign-x4-fixtures/probe2-fonts.pdf	不適合	X4-IDX-6.5.2-1	-	.notdef の参照
+acrobat-x4-probes/x4-ss4.pdf	不適合	F-04	-	D-043
+acrobat-x4-probes/p1-rgb-blend-forms-only.pdf	-	-	X4-IDX-6.20-3,OP-008	D-032
+acrobat-x4-probes/p2-spot-name-long-before-expansion.pdf	-	-	PDF16-LIMIT-06,OP-008	D-011
