@@ -1,6 +1,6 @@
 # ADR 0686: PDF 2.0 を出力時に選べるようにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
