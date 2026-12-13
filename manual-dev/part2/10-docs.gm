@@ -19,7 +19,7 @@ Golem のリポジトリの [code: docs/] には、性質の違う文書が並�
 | [code: docs/adr/]、[code: docs/<モジュール>/adr/] | ADR | ステータスの行とリンクだけの変更を除き変えない |
 | [code: docs/audits/] など | 監査と性能計測の記録 | コミットした後は変えない |
 | [code: docs/manual-policy.md] | 二つのマニュアルの方針 | 第[ref-number manuals]章 |
-| [code: README.md] | 概要、導入、使い方、開発の手順 | ADR に合わせて直す。[code: main] で常に最新 |
+| [code: README.md] | 概要と文書への案内、導入、最初の使い方、開発の手順。仕様書の内容は書かない | それらが変わったときに直す。[code: main] で常に最新 |
 | [code: CONTRIBUTING.md] | 貢献の手順と約束ごと | 日本語を正とし、英語の翻訳を合わせる |
 
 仕様書には実装の詳細を書かない。
@@ -28,8 +28,11 @@ Golem のリポジトリの [code: docs/] には、性質の違う文書が並�
 
 ## 仕様書と README を最新に保つ
 
-ADR で仕様が変わったら、同じプルリクエストで [code: docs/specifications.md] と [code: README.md] も直す。[index reading=しようしょ: 仕様書]
-この二つは、[code: main] で常に最新でなければならない。[note: [style url: https://github.com/tett23/golem/blob/main/CONTRIBUTING.md]（CONTRIBUTING.md の「ドキュメント」の節）]
+ADR で仕様が変わったら、同じプルリクエストで [code: docs/specifications.md] も直す。[index reading=しようしょ: 仕様書]
+[code: README.md] には、コマンド、記法、設定、diagnostics、出力の振る舞いのような、仕様書が書く内容を書かない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0704-keep-the-specification-out-of-the-readme.md]（docs/adr の ADR 0704「README に仕様書の内容を書かない」）]
+README は概要と文書への案内、導入、最初の使い方、開発の手順だけを書き、そのどれかが変わったときに同じプルリクエストで直す。
+同じ振る舞いを二か所に書くと、片方だけを直したときに食い違い、どちらが正しいかを README から判断できないからである。
+仕様書と README は、[code: main] で常に最新でなければならない。[note: [style url: https://github.com/tett23/golem/blob/main/CONTRIBUTING.md]（CONTRIBUTING.md の「ドキュメント」の節）]
 
 「常に最新」は、プルリクエストを分けないということである。
 実装だけを先にマージして、仕様書を後で直す、という進め方をすると、そのあいだの [code: main] では仕様書が実装と食い違う。

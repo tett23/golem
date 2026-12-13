@@ -1,6 +1,6 @@
 # ADR 0704: README に仕様書の内容を書かない
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
