@@ -300,7 +300,7 @@ buildCore inMemory opts0 = do
           declared = manifestTargets (projectManifest project)
           -- The ordinary CLI check also validates a configured screen version.
           checkAll = optCheckOnly opts0 && maybe True (== allTargets) (optTargets opts0)
-          versionTargets = targets <> [TargetPdfScreen | checkAll, isJust (tgPdfScreen declared), notElem TargetPdfScreen targets]
+          versionTargets = targets <> [TargetPdfScreen | checkAll, isJust (tgPdfScreen declared), TargetPdfScreen `notElem` targets]
           versionConflicts = [(t, d) | t <- versionTargets, Just d <- [pdfVersionConflict e t]]
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}

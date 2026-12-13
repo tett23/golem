@@ -126,7 +126,7 @@ pdfVersionTests =
   testGroup
     "PDF version (root ADR 0686)"
     [ testCase "root ADR 0686 I2, I4: PDF 2.0 is selected per target without moving the text or link" $
-        forM_ [horizontalStyle, replaceIn "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" horizontalStyle] $ \style -> do
+        forM_ [horizontalStyle, pdfStyle] $ \style -> do
           let source = "# 章\n\n[link \"https://example.com/\": 本文]です。\n"
               screenTable = "\n[targets.pdf-screen]\npdf-version = \"2.0\"\n"
               intent = style <> "\n[color]\nintent = \"x.icc\"\n"
@@ -134,7 +134,7 @@ pdfVersionTests =
           print20 <- buildTargets both "pdf-version = \"2.0\"\n" style source []
           printPdf <- printOf print20
           BS.take 8 printPdf @?= "%PDF-2.0"
-          (BS.take 8 <$> screenOf print20) >>= (@?= "%PDF-1.7")
+          screenOf print20 >>= (@?= "%PDF-1.7") . BS.take 8
           printOf legacy >>= sameLayout printPdf
           screen20 <- buildTargets both screenTable intent source [("x.icc", "fake profile")]
           pdf <- printOf screen20

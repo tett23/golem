@@ -803,7 +803,7 @@ pdfVersionSetting = fmap (fromMaybe Default) (optKeyOf "pdf-version" value)
       v -> typeError "string" v
 
 pdfVersionKey :: [Text] -> Bool
-pdfVersionKey ["targets", target, "pdf-version"] = elem target ["pdf", "pdf-screen"]
+pdfVersionKey ["targets", target, "pdf-version"] = target `elem` ["pdf", "pdf-screen"]
 pdfVersionKey _ = False
 
 -- | A value of pdfua: "1" alone; any other value, and a value that is not a string, is G03001 at the value (docs/adr ADR 0183).
