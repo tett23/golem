@@ -1,6 +1,6 @@
 # ADR 0024: PDF/X-4 の規格を優先し、規定が矛盾するか欠ける場合に Acrobat に合わせる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
