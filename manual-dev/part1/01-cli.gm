@@ -2,7 +2,8 @@
 # コマンドと終了コード
 
 Golem の操作は、すべて [code: golem] という一つの実行ファイルのコマンドで行う。
-対話的な入力はなく、すべての操作が引数だけで完結する。
+コマンドは対話形式で質問しない。
+呼び出し側は引数を渡し、コマンドに応じて標準入力にデータを渡す。
 CI から呼ぶことを前提にした設計であり、呼ぶ側は引数を渡し、終了コードと出力を読めばよい。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0001-command-line-interface.md]（golem-cli ADR 0001「コマンドラインのインターフェース」）]
 
 golem-cli は実行ファイルを持つ唯一のモジュールであり、引数を解釈して各モジュールを呼ぶだけの薄い層である。
@@ -17,6 +18,7 @@ golem-cli は実行ファイルを持つ唯一のモジュールであり、引�
 | --- | --- |
 | [code: golem new DIR] | プロジェクトを作る |
 | [code: golem build] | 出力を [code: build/] に書く |
+| [code: golem specimen] | 原稿とフォントを受け取り、隔離して見本の PDF に組む |
 | [code: golem check] | 出力を書かずに検査する |
 | [code: golem preflight] | PDF を prod で組み、書かずに入稿の前の検査をする |
 | [code: golem lint] | lint の規則を適用する |
@@ -253,6 +255,16 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 閉じていない [code: \[] を含むファイルの CST のように、エラーがあっても、表示は作れる限り標準出力に書く。
 引数のファイルがないときは、G03002 になる。
 意味論 IR と CBOR の形は第[ref-number ir]章で説明する。
+
+## フォント見本を隔離して組む
+
+[code: golem specimen] は、エディタから受け取ったフォント見本を PDF に組む。
+呼び出し側は、標準入力に原稿とフォントを渡し、標準出力から PDF を受け取る。
+入力の組み立て方は、仕様書の見本用の契約に従う。
+
+[code: golem specimen --capabilities] は、見本を組めるかと契約版を JSON で返す。
+macOS で入出力の制約を確立できた場合は、[code: available] が [code: true] になる。
+制約や入力に問題がある場合は、PDF を書かず、標準エラー出力に diagnostics を書いて終了する。
 
 ## 1.x で守ること
 

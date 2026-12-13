@@ -1927,6 +1927,18 @@ case $1 in
     done
     # as golem build --format json: the list of diagnostics, on stderr
     if [ -n "${FAKE_BUILD_ERR-}" ]; then printf "%s\n" "$FAKE_BUILD_ERR" >&2; elif [ -n "$json" ]; then echo "[]" >&2; fi ;;
+  specimen)
+    if [ "${2-}" = --capabilities ]; then
+      if [ -n "${FAKE_SPECIMEN_CAPABILITIES-}" ]; then printf "%s\n" "$FAKE_SPECIMEN_CAPABILITIES"; else printf "%s\n" "{\"version\":1,\"available\":true}"; fi
+    else
+      [ "$(head -c 4)" = GSP1 ] || exit 2
+      if grep -aq "@import"; then
+        printf "%s\n" "[{\"code\":\"G03002\",\"severity\":\"error\"}]" >&2
+        exit 1
+      fi
+      printf "%%PDF-1.7\n"
+      echo "[]" >&2
+    fi ;;
   *) exit 2 ;;
 esac'
   : >"$SM/$SMOKE_NAME/LICENSE"
@@ -1941,6 +1953,11 @@ smoke_archive
 run smoke 1.2.3
 expect "smoke: an archive with everything" 0
 if grep -qx '== skipped: golem new with fonts (--offline)' "$WORK/out"; then ok; else ng "smoke: --offline fetches no fonts"; fi
+if [ "$(uname -s)" = Darwin ]; then
+  if grep -qx "== golem specimen (root ADR 0688)" "$WORK/out"; then ok; else ng "smoke: root ADR 0688 checks the packaged specimen route"; fi
+  run env FAKE_SPECIMEN_CAPABILITIES='{"version":1,"available":false}' sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
+  expect "smoke: root ADR 0688 rejects an unavailable specimen sandbox on macOS" 1
+fi
 run smoke 1.2.4
 expect "smoke: another version" 1
 for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README; do

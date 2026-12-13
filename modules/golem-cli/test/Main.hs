@@ -29,6 +29,7 @@ import KinsokuSpec (kinsokuTests)
 import LocaleSpec (localeTests)
 import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
+import SpecimenSpec (specimenTests)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -209,6 +210,7 @@ tests =
       cffRandomTests,
       localeTests,
       rtsTests,
+      specimenTests,
       testCase "root ADR 0565 A1: golem check lists the two missing positions in declaration order" $ do
         let files =
               [ ("manifest.toml", crManifest ["a.gm"]),

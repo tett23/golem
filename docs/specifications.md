@@ -1042,6 +1042,27 @@ golem-project は、プロジェクトのファイルの読み方を表す値 `F
 golem-driver の `buildPdfInMemory` は、表のファイルから `golem build --target pdf` と同じ手順で PDF を組み、何も書き込まずに、PDF のバイト列と diagnostics を返す。
 PDF と diagnostics の JSON は、同じファイルを `golem build --target pdf --format json` で組んだものと同じになる。
 
+### フォント見本を隔離して組む
+
+`golem specimen --capabilities` は、見本専用の経路を使えるかを標準出力の JSON 一行で返す。[root ADR 0688](adr/0688-isolate-typesetting-for-font-specimens.md)
+契約版 1 の値は `version` に、入出力の制約を確立できたかは `available` に入る。
+対応するネイティブ macOS 版は、標準入力、標準出力、標準エラー出力を残す。
+ほかの継承ファイル記述子は起動時に閉じる。
+その後、原稿を受け取る前に、ファイル、通信、子プロセスへのアクセスを OS の Seatbelt で拒否する。
+この経路には非推奨の macOS API が必要で、OS が設定を拒否した場合や、ほかの実行環境では `available` が偽になる。
+
+`golem specimen` の標準入力は `GSP1` に続く三つの欄である。
+各欄は 4 バイトのビッグエンディアンの長さと、その長さのバイト列である。
+順に UTF-8 の原稿、和文フォント、欧文フォントを渡す。
+原稿は 256 KiB までで、フォントは各 32 MiB までとする。
+使わないフォント欄は長さを 0 にし、少なくとも一つのフォントを渡す。
+
+見本の設定は組み込みのマニフェストと組版設定で固定する。
+ファイルの読み込みは、原稿と入力フォントを加えたメモリ上の表に限る。
+呼び出し元は、その表に渡すフォントを選び、入力と出力のファイルを自分の領域に置く。
+組版の成功時は PDF を標準出力、診断の JSON 配列を標準エラーに書く。
+制約を確立できない場合や入力、組版のエラーでは、標準出力に PDF を書かずに終了コード 1 を返す。
+
 ### プラグインのない版
 
 golem-evaluate と golem-driver の cabal は、どちらもプラグインの機能を外すフラグ `plugins` を持つ（[ADR 0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
