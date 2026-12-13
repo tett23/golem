@@ -1,0 +1,293 @@
+@label ch-groups
+# 群の定義と例
+
+## 群の公理
+
+数の足し算、正方形を回したり裏返したりする操作、文字の並べ替えには、共通の形がある。どれも二つのものを組み合わせて同じ種類のものを作り、三つ以上を組み合わせるときは括弧の付け方によらず結果が決まり、何もしない操作があり、どの操作も元に戻せる。この形を取り出したものが群である。
+
+@label def-gr-group
+@style definition
+集合 $G$ と写像 $G \times G \to G$, $(a, b) \mapsto ab$ の組が次の三つの条件を満たすとき、$G$ を[strong: 群]という。写像 $(a, b) \mapsto ab$ を $G$ の[strong: 演算]または積と呼ぶ。
+
+```math
+\begin{align}
+&(ab)c = a(bc) && (a, b, c \in G) \label{eq-gr-assoc} \\
+&ea = ae = a && (a \in G) \label{eq-gr-unit} \\
+&a a^{-1} = a^{-1} a = e && (a \in G) \label{eq-gr-inverse}
+\end{align}
+```
+
+式 [ref-number eq-gr-assoc] を[strong: 結合法則]という。式 [ref-number eq-gr-unit] は、すべての $a$ について成り立つ元 $e \in G$ が一つあることを求めており、この $e$ を[strong: 単位元]という。式 [ref-number eq-gr-inverse] は、各 $a$ に対してこの等式を満たす元 $a^{-1}$ があることを求めており、$a^{-1}$ を $a$ の[strong: 逆元]という。
+
+@style definition
+すべての $a, b \in G$ について $ab = ba$ が成り立つ群を[strong: 可換群]または[strong: アーベル群]という。可換群では演算を $a + b$ と書き、単位元を $0$、逆元を $-a$ と書くことが多い。この書き方を加法的な記法という。$G$ の元の個数 $\lvert G \rvert$ を $G$ の[strong: 位数]という。
+
+@label ex-gr-numbers
+@style example
+整数の全体 $\mathbb{Z}$ は足し算について可換群である。単位元は $0$、$a$ の逆元は $-a$ である。同じように $\mathbb{Q}$, $\mathbb{R}$, $\mathbb{C}$ も足し算について群になる。$0$ を除いた有理数の全体 $\mathbb{Q}^{\times}$ は掛け算について群になるが、$0$ を含めた $\mathbb{Q}$ は掛け算について群にならない。$0$ には逆元がないからである。また、正の整数の全体 $\mathbb{N}$ は足し算について群にならない。単位元となるべき $0$ を含まない。
+
+公理から直ちにわかる性質をまとめておく。
+
+@label prop-gr-basic
+@style proposition
+群 $G$ において次が成り立つ。(1) 単位元はただ一つである。(2) 各元の逆元はただ一つである。(3) $(ab)^{-1} = b^{-1}a^{-1}$, $(a^{-1})^{-1} = a$。(4) $ab = ac$ ならば $b = c$ であり、$ba = ca$ ならば $b = c$ である。
+
+@style proof
+(1) $e$ と $e'$ がともに単位元なら、$e = ee' = e'$ である。最初の等号は $e'$ が単位元であることから、二つめの等号は $e$ が単位元であることから従う。(2) $b$ と $c$ がともに $a$ の逆元なら、結合法則により $b = b(ac) = (ba)c = c$ である。(3) $(ab)(b^{-1}a^{-1}) = a(bb^{-1})a^{-1} = aa^{-1} = e$ であり、逆の順の積も同様に $e$ になる。(2) により $b^{-1}a^{-1}$ が $ab$ の逆元である。$(a^{-1})^{-1} = a$ も、$a$ が $a^{-1}$ の逆元の条件を満たすことから従う。(4) $ab = ac$ の両辺に左から $a^{-1}$ を掛ければ $b = c$ を得る。右の場合も同様である。
+
+元 $a$ と整数 $n$ に対し、$a^n$ を、$n > 0$ のときは $a$ を $n$ 個掛けたもの、$a^0 = e$、$n < 0$ のときは $(a^{-1})^{-n}$ と定める。このとき指数法則 $a^m a^n = a^{m+n}$ と $(a^m)^n = a^{mn}$ が、すべての整数 $m$, $n$ について成り立つ。加法的な記法では $a^n$ の代わりに $na$ と書く。
+
+## 巡回群と元の位数
+
+整数 $n \ge 1$ を一つ固定する。$n$ で割った余りが等しい整数を同じものと見なすと、$n$ 個の類 $\overline{0}, \overline{1}, \ldots, \overline{n-1}$ ができる。$\overline{a} + \overline{b} = \overline{a + b}$ と定めると、この足し算は代表の選び方によらない。こうして得られる位数 $n$ の可換群を $\mathbb{Z}/n\mathbb{Z}$ と書く。以下では、誤解のおそれがないときは $\overline{a}$ を単に $a$ と書く。
+
+@label tab-gr-z6
+@caption Z/6Z の加法の表
+| $+$ | $0$ | $1$ | $2$ | $3$ | $4$ | $5$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $0$ | $0$ | $1$ | $2$ | $3$ | $4$ | $5$ |
+| $1$ | $1$ | $2$ | $3$ | $4$ | $5$ | $0$ |
+| $2$ | $2$ | $3$ | $4$ | $5$ | $0$ | $1$ |
+| $3$ | $3$ | $4$ | $5$ | $0$ | $1$ | $2$ |
+| $4$ | $4$ | $5$ | $0$ | $1$ | $2$ | $3$ |
+| $5$ | $5$ | $0$ | $1$ | $2$ | $3$ | $4$ |
+
+有限群の演算は、表 [ref-number tab-gr-z6] のような表で書き尽くせる。行の見出しの元 $a$ と列の見出しの元 $b$ の交わるところに積 $ab$ を書いたものを、群の[strong: 乗積表]またはケイリー表という。命題 [ref-number prop-gr-basic] の (4) により、乗積表のどの行にもどの列にも、すべての元がちょうど一度ずつ現れる。
+
+@label def-gr-order
+@style definition
+群 $G$ の元 $a$ について、$a^k = e$ となる正の整数 $k$ があるとき、その最小のものを $a$ の[strong: 位数]といい、$\operatorname{ord}(a)$ と書く。そのような $k$ がないとき、$a$ の位数は無限であるという。ある元 $a$ について $G = \{\, a^k \mid k \in \mathbb{Z} \,\}$ となるとき、$G$ を[strong: 巡回群]といい、$a$ を[strong: 生成元]と呼んで $G = \langle a \rangle$ と書く。
+
+$\mathbb{Z}$ は $1$ で生成される無限巡回群であり、$\mathbb{Z}/n\mathbb{Z}$ は $\overline{1}$ で生成される位数 $n$ の巡回群である。表 [ref-number tab-gr-z6] から、$\mathbb{Z}/6\mathbb{Z}$ の元の位数は $0, 1, 2, 3, 4, 5$ の順に $1, 6, 3, 2, 3, 6$ であることが読み取れる。
+
+@label prop-gr-order
+@style proposition
+元 $a$ の位数が有限の $n$ であるとき、整数 $k$ について $a^k = e$ となるのは $n \mid k$ のときに限る。また $e, a, a^2, \ldots, a^{n-1}$ は互いに異なり、$\langle a \rangle = \{e, a, \ldots, a^{n-1}\}$ の位数は $n$ である。
+
+@style proof
+$k$ を $n$ で割って $k = qn + r$ ($0 \le r < n$) と書くと、$a^k = (a^n)^q a^r = a^r$ である。$a^k = e$ なら $a^r = e$ であり、$n$ の最小性から $r = 0$、すなわち $n \mid k$ である。逆は明らかである。$0 \le i < j < n$ で $a^i = a^j$ なら $a^{j-i} = e$ かつ $0 < j - i < n$ となり、最小性に反する。どの $a^k$ も $a^r$ ($0 \le r < n$) のどれかに等しいことは、最初の計算からわかる。
+
+すべての群が巡回群なのではない。$8$ と互いに素な余りの類 $\{1, 3, 5, 7\}$ は、$8$ を法とする掛け算について群になる（表 [ref-number tab-gr-u8]）。この群を $(\mathbb{Z}/8\mathbb{Z})^{\times}$ と書く。単位元以外の三つの元の位数はどれも $2$ なので、位数 $4$ の元はなく、巡回群ではない。単位元以外の元の位数がすべて $2$ である位数 $4$ の群を、[strong: クラインの四元群]と呼び、$V_4$ と書く。
+
+@label tab-gr-u8
+@caption 8 を法とする掛け算の表
+| $\cdot$ | $1$ | $3$ | $5$ | $7$ |
+|:---:|:---:|:---:|:---:|:---:|
+| $1$ | $1$ | $3$ | $5$ | $7$ |
+| $3$ | $3$ | $1$ | $7$ | $5$ |
+| $5$ | $5$ | $7$ | $1$ | $3$ |
+| $7$ | $7$ | $5$ | $3$ | $1$ |
+
+## 二面体群
+
+$n \ge 3$ とし、平面の上に正 $n$ 角形を置く。この図形をそれ自身に重ねる平面の合同変換を、正 $n$ 角形の[strong: 対称変換]という。対称変換は合成について群をなし、この群を[strong: 二面体群]と呼んで $D_n$ と書く。
+
+中心のまわりに $2\pi/n$ だけ回す回転を $r$ とし、一つの対称軸についての鏡映を $s$ とする。対称変換は頂点の並びを保つので、一つの頂点の行き先と、向きを保つか裏返すかで決まる。行き先は $n$ 通り、向きは $2$ 通りだから、$\lvert D_n \rvert = 2n$ である。回転は $e, r, \ldots, r^{n-1}$ の $n$ 個、鏡映は $s, sr, \ldots, sr^{n-1}$ の $n$ 個である。図 [ref-number fig-gr-polygons] のように、$n$ が偶数のときは対称軸のうち $n/2$ 本が向かい合う頂点を、残りの $n/2$ 本が向かい合う辺の中点を通る。$n$ が奇数のときは、どの軸も一つの頂点と向かいの辺の中点を通る。
+
+@label fig-gr-polygons
+```tikz caption="正方形と正五角形の対称軸と回転 $r$" alt="左に正方形と四本の破線の対称軸、右に正五角形と五本の破線の対称軸。どちらの中心にも反時計回りの赤い矢印 r がある"
+\draw[thick] (45:1.3) -- (135:1.3) -- (225:1.3) -- (315:1.3) -- cycle;
+\foreach \a in {0,45,90,135} { \draw[dashed, blue] (\a:1.7) -- (\a+180:1.7); }
+\foreach \a/\k in {45/1,135/2,225/3,315/4} { \node at (\a+16:1.6) {$\k$}; }
+\draw[->, red, thick] (0.45,0) arc (0:80:0.45);
+\node[red] at (0.62,0.42) {$r$};
+\begin{scope}[xshift=4.8cm]
+\draw[thick] (90:1.3) -- (162:1.3) -- (234:1.3) -- (306:1.3) -- (18:1.3) -- cycle;
+\foreach \a in {90,162,234,306,18} { \draw[dashed, blue] (\a:1.7) -- (\a+180:1.25); }
+\foreach \a/\k in {90/1,162/2,234/3,306/4,18/5} { \node at (\a:1.95) {$\k$}; }
+\draw[->, red, thick] (0.45,0) arc (0:72:0.45);
+\node[red] at (0.62,0.42) {$r$};
+\end{scope}
+```
+
+$r$ と $s$ のあいだには次の関係がある。
+
+@label eq-gr-dihedral
+```math
+r^n = e, \qquad s^2 = e, \qquad srs = r^{-1}
+```
+
+三つめの等式は、裏返してから回し、もう一度裏返すと、逆向きに回したことになるという意味である。式 [ref-number eq-gr-dihedral] から $r^k s = s r^{-k}$ が従い、$D_n$ の二つの元の積は、すべて $s^a r^b$ の形に書き直せる。
+
+@label eq-gr-dihedral-product
+```math
+(s^a r^b)(s^c r^d) = s^{a+c}\, r^{(-1)^c b + d} \qquad (a, c \in \{0, 1\},\ b, d \in \mathbb{Z})
+```
+
+式 [ref-number eq-gr-dihedral-product] を使って $D_4$ の乗積表を作ると、表 [ref-number tab-gr-d4] のようになる。この表から、$D_4$ は可換でないこと ($rs = sr^3 \ne sr$)、回転のなす部分 $\{e, r, r^2, r^3\}$ が左上の $4 \times 4$ の区画に閉じていることが読み取れる。
+
+@label tab-gr-d4
+@caption D4 の乗積表（行の元 × 列の元）
+| $\cdot$ | $e$ | $r$ | $r^2$ | $r^3$ | $s$ | $sr$ | $sr^2$ | $sr^3$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $e$ | $e$ | $r$ | $r^2$ | $r^3$ | $s$ | $sr$ | $sr^2$ | $sr^3$ |
+| $r$ | $r$ | $r^2$ | $r^3$ | $e$ | $sr^3$ | $s$ | $sr$ | $sr^2$ |
+| $r^2$ | $r^2$ | $r^3$ | $e$ | $r$ | $sr^2$ | $sr^3$ | $s$ | $sr$ |
+| $r^3$ | $r^3$ | $e$ | $r$ | $r^2$ | $sr$ | $sr^2$ | $sr^3$ | $s$ |
+| $s$ | $s$ | $sr$ | $sr^2$ | $sr^3$ | $e$ | $r$ | $r^2$ | $r^3$ |
+| $sr$ | $sr$ | $sr^2$ | $sr^3$ | $s$ | $r^3$ | $e$ | $r$ | $r^2$ |
+| $sr^2$ | $sr^2$ | $sr^3$ | $s$ | $sr$ | $r^2$ | $r^3$ | $e$ | $r$ |
+| $sr^3$ | $sr^3$ | $s$ | $sr$ | $sr^2$ | $r$ | $r^2$ | $r^3$ | $e$ |
+
+## 対称群
+
+集合 $X$ からそれ自身への全単射を $X$ の[strong: 置換]という。$X$ の置換の全体は写像の合成について群をなす。これを $X$ の[strong: 対称群]という。$X = \{1, 2, \ldots, n\}$ のとき、この群を $S_n$ と書く。$\lvert S_n \rvert = n!$ である。
+
+置換 $\sigma \in S_n$ は、上の行に $1, \ldots, n$ を、下の行にその行き先を書いて表せる。たとえば $S_6$ の元
+
+@label eq-gr-two-line
+```math
+\sigma = \begin{pmatrix} 1 & 2 & 3 & 4 & 5 & 6 \\ 3 & 5 & 4 & 1 & 2 & 6 \end{pmatrix}
+```
+
+は $1 \mapsto 3 \mapsto 4 \mapsto 1$ と $2 \mapsto 5 \mapsto 2$ の二つの輪に分かれ、$6$ を動かさない。この様子を図 [ref-number fig-gr-cycles] に描いた。
+
+@label fig-gr-cycles
+```tikz caption="置換 $\sigma = (1\ 3\ 4)(2\ 5)$ の輪" alt="左に 1、3、4 を三角形に並べて 1 から 3、3 から 4、4 から 1 への矢印、中央に 2 と 5 を往復する二本の矢印、右に動かない 6 と自分自身への矢印"
+\node[circle, draw, inner sep=1.5pt] (a1) at (90:1) {$1$};
+\node[circle, draw, inner sep=1.5pt] (a3) at (210:1) {$3$};
+\node[circle, draw, inner sep=1.5pt] (a4) at (330:1) {$4$};
+\draw[->, thick, blue] (a1) to[bend right=25] (a3);
+\draw[->, thick, blue] (a3) to[bend right=25] (a4);
+\draw[->, thick, blue] (a4) to[bend right=25] (a1);
+\node[circle, draw, inner sep=1.5pt] (b2) at (2.6,0.6) {$2$};
+\node[circle, draw, inner sep=1.5pt] (b5) at (2.6,-0.9) {$5$};
+\draw[->, thick, red] (b2) to[bend left=35] (b5);
+\draw[->, thick, red] (b5) to[bend left=35] (b2);
+\node[circle, draw, inner sep=1.5pt] (c6) at (4.6,-0.1) {$6$};
+\draw[->, thick] (4.48,0.1) .. controls (4.25,0.75) and (4.95,0.75) .. (4.72,0.1);
+```
+
+一般に、相異なる $a_1, \ldots, a_k$ を $a_1 \mapsto a_2 \mapsto \cdots \mapsto a_k \mapsto a_1$ と巡回させ、ほかを動かさない置換を、長さ $k$ の[strong: 巡回置換]といい、$(a_1\ a_2\ \cdots\ a_k)$ と書く。長さ $2$ の巡回置換を[strong: 互換]という。式 [ref-number eq-gr-two-line] の $\sigma$ は $\sigma = (1\ 3\ 4)(2\ 5)$ と書ける。動かす文字に共通のものがない巡回置換どうしは可換であることに注意する。
+
+@label thm-gr-cycle-decomposition
+@style theorem
+$S_n$ のどの元も、互いに共通の文字を持たない巡回置換の積に書ける。その書き方は、長さ $1$ の巡回置換を省き、積の順序を無視すれば、ただ一通りである。
+
+@style proof
+$\sigma \in S_n$ について、$a \sim b$ を「ある整数 $k$ について $b = \sigma^k(a)$」と定めると、これは同値関係である。各同値類 $\{a, \sigma(a), \ldots, \sigma^{m-1}(a)\}$ の上で $\sigma$ は巡回置換 $(a\ \sigma(a)\ \cdots\ \sigma^{m-1}(a))$ として働き、類の外の文字を動かさない。したがって $\sigma$ は、長さが $2$ 以上の類から作った巡回置換の積に等しい。逆に、そのような分解があれば、各因子の文字の集合は $\sigma$ の同値類にほかならず、各因子は $\sigma$ の制限で決まる。よって分解は一意である。
+
+巡回置換は互換の積に書ける。実際、次の等式が成り立つ。
+
+@nonumber
+```math
+(a_1\ a_2\ \cdots\ a_k) = (a_1\ a_k)(a_1\ a_{k-1}) \cdots (a_1\ a_2)
+```
+
+したがって、定理 [ref-number thm-gr-cycle-decomposition] から、すべての置換は互換の積に書ける。書き方は一通りではないが、使う互換の個数の偶奇は置換によって決まることが知られている。そこで次のように符号を定める。
+
+@label eq-gr-sign
+```math
+\operatorname{sgn}(\sigma) = \begin{cases} 1 & (\sigma \text{ が偶数個の互換の積のとき}) \\ -1 & (\sigma \text{ が奇数個の互換の積のとき}) \end{cases}
+```
+
+符号が $1$ の置換を[strong: 偶置換]、$-1$ の置換を[strong: 奇置換]という。二つの置換の積の符号は、それぞれの符号の積に等しい。長さ $k$ の巡回置換の符号は $(-1)^{k-1}$ である。偶置換の全体を $A_n$ と書き、[strong: 交代群]と呼ぶ。
+
+$S_3$ の乗積表を表 [ref-number tab-gr-s3] に示す。$S_3$ は可換でない群のうち位数が最小のものである。
+
+@label tab-gr-s3
+@caption S3 の乗積表（行の元に列の元を合成）
+| $\circ$ | $e$ | $(1\ 2)$ | $(1\ 3)$ | $(2\ 3)$ | $(1\ 2\ 3)$ | $(1\ 3\ 2)$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $e$ | $e$ | $(1\ 2)$ | $(1\ 3)$ | $(2\ 3)$ | $(1\ 2\ 3)$ | $(1\ 3\ 2)$ |
+| $(1\ 2)$ | $(1\ 2)$ | $e$ | $(1\ 3\ 2)$ | $(1\ 2\ 3)$ | $(2\ 3)$ | $(1\ 3)$ |
+| $(1\ 3)$ | $(1\ 3)$ | $(1\ 2\ 3)$ | $e$ | $(1\ 3\ 2)$ | $(1\ 2)$ | $(2\ 3)$ |
+| $(2\ 3)$ | $(2\ 3)$ | $(1\ 3\ 2)$ | $(1\ 2\ 3)$ | $e$ | $(1\ 3)$ | $(1\ 2)$ |
+| $(1\ 2\ 3)$ | $(1\ 2\ 3)$ | $(1\ 3)$ | $(2\ 3)$ | $(1\ 2)$ | $(1\ 3\ 2)$ | $e$ |
+| $(1\ 3\ 2)$ | $(1\ 3\ 2)$ | $(2\ 3)$ | $(1\ 2)$ | $(1\ 3)$ | $e$ | $(1\ 2\ 3)$ |
+
+## 行列群
+
+実数を成分とする $n \times n$ の正則行列の全体 $\mathrm{GL}_n(\mathbb{R})$ は、行列の積について群をなす。これを[strong: 一般線形群]という。$\det(AB) = \det A \det B$ なので、行列式が $1$ の行列の全体 $\mathrm{SL}_n(\mathbb{R})$ も積について閉じ、群になる。これを[strong: 特殊線形群]という。実数の代わりに有理数、複素数、あるいは素数 $p$ を法とする整数の体 $\mathbb{F}_p$ を使っても、同じように $\mathrm{GL}_n$ と $\mathrm{SL}_n$ が定まる。
+
+平面の回転と鏡映は、次の行列で表せる。
+
+@label eq-gr-rotation
+```math
+R_\theta = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}, \qquad S = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}
+```
+
+$R_\alpha R_\beta = R_{\alpha + \beta}$ と $S R_\theta S = R_{-\theta}$ は、成分を計算すれば確かめられる。したがって $r = R_{2\pi/n}$, $s = S$ とおけば式 [ref-number eq-gr-dihedral] が成り立ち、$\{\, S^a R_{2\pi k/n} \mid a \in \{0, 1\},\ 0 \le k < n \,\}$ は $\mathrm{GL}_2(\mathbb{R})$ のなかで $D_n$ と同じ乗積表を持つ群になる。
+
+複素数の行列からは、もう一つの位数 $8$ の群が得られる。
+
+@label eq-gr-quaternion
+```math
+\mathbf{1} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad \mathbf{i} = \begin{pmatrix} i & 0 \\ 0 & -i \end{pmatrix}, \quad \mathbf{j} = \begin{pmatrix} 0 & 1 \\ -1 & 0 \end{pmatrix}, \quad \mathbf{k} = \begin{pmatrix} 0 & i \\ i & 0 \end{pmatrix}
+```
+
+式 [ref-number eq-gr-quaternion] の四つの行列とその $-1$ 倍の計 $8$ 個は積について閉じており、$\mathbf{i}^2 = \mathbf{j}^2 = \mathbf{k}^2 = -\mathbf{1}$, $\mathbf{i}\mathbf{j} = \mathbf{k}$, $\mathbf{j}\mathbf{i} = -\mathbf{k}$ を満たす。これを[strong: 四元数群]と呼び、$Q_8$ と書く。以下では太字を省いて $Q_8 = \{\pm 1, \pm i, \pm j, \pm k\}$ と書く。乗積表は表 [ref-number tab-gr-q8] のとおりである。$D_4$ と $Q_8$ はどちらも位数 $8$ の非可換群だが、$D_4$ には位数 $2$ の元が $5$ 個あり、$Q_8$ には $-1$ の一つしかない。
+
+@label tab-gr-q8
+@caption Q8 の乗積表（行の元 × 列の元）
+| $\cdot$ | $1$ | $-1$ | $i$ | $-i$ | $j$ | $-j$ | $k$ | $-k$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $1$ | $1$ | $-1$ | $i$ | $-i$ | $j$ | $-j$ | $k$ | $-k$ |
+| $-1$ | $-1$ | $1$ | $-i$ | $i$ | $-j$ | $j$ | $-k$ | $k$ |
+| $i$ | $i$ | $-i$ | $-1$ | $1$ | $k$ | $-k$ | $-j$ | $j$ |
+| $-i$ | $-i$ | $i$ | $1$ | $-1$ | $-k$ | $k$ | $j$ | $-j$ |
+| $j$ | $j$ | $-j$ | $-k$ | $k$ | $-1$ | $1$ | $i$ | $-i$ |
+| $-j$ | $-j$ | $j$ | $k$ | $-k$ | $1$ | $-1$ | $-i$ | $i$ |
+| $k$ | $k$ | $-k$ | $j$ | $-j$ | $-i$ | $i$ | $-1$ | $1$ |
+| $-k$ | $-k$ | $k$ | $-j$ | $j$ | $i$ | $-i$ | $1$ | $-1$ |
+
+## ケイリーグラフ
+
+群の構造を図で見る方法の一つがケイリーグラフである。群 $G$ とその元の集まり $T$ で、$G$ のどの元も $T$ の元とその逆元の積で書けるものを選ぶ。$G$ の元を頂点とし、各 $g \in G$ と $t \in T$ について $g$ から $gt$ へ矢印を引いて、$t$ ごとに色を変えたものを、$T$ に関する[strong: ケイリーグラフ]という。
+
+図 [ref-number fig-gr-cayley-z6] は $\mathbb{Z}/6\mathbb{Z}$ の $T = \{1\}$ に関するケイリーグラフである。巡回群のケイリーグラフは、生成元を一つ選べば一つの輪になる。
+
+@label fig-gr-cayley-z6
+```tikz caption="$\mathbb{Z}/6\mathbb{Z}$ の $\{1\}$ に関するケイリーグラフ" alt="0 から 5 までの頂点を六角形に並べ、各頂点から次の数への青い矢印を引いた輪"
+\foreach \i in {0,...,5} { \node[circle, draw, inner sep=1.5pt] (v\i) at ({90-60*\i}:1.5) {$\i$}; }
+\foreach \i/\j in {0/1,1/2,2/3,3/4,4/5,5/0} { \draw[->, blue, thick] (v\i) -- (v\j); }
+```
+
+図 [ref-number fig-gr-cayley-d4] は $D_4$ の $T = \{r, s\}$ に関するケイリーグラフである。$s^2 = e$ なので、$g$ から $gs$ への矢印と $gs$ から $g$ への矢印は対になる。そこで $s$ については向きのない赤い線で描いた。外側の輪は回転 $e, r, r^2, r^3$ を、内側の輪は鏡映を結んでいる。$r^k s = s r^{-k}$ なので、外の $r^k$ は内の $sr^{-k}$ と結ばれ、内側の輪は外側と逆の向きに回る。この向きの反転が、式 [ref-number eq-gr-dihedral] の関係 $srs = r^{-1}$ を目に見える形にしたものである。
+
+@label fig-gr-cayley-d4
+```tikz caption="$D_4$ の $\{r, s\}$ に関するケイリーグラフ（青は $r$、赤は $s$）" alt="外側の正方形の頂点に e、r、r^2、r^3 を反時計回りに置き、内側の正方形に s、sr^3、sr^2、sr を置く。外側の青い矢印は反時計回り、内側の青い矢印は時計回り。対応する頂点を赤い線で結ぶ"
+\node (e) at (90:2.2) {$e$};
+\node (r1) at (180:2.2) {$r$};
+\node (r2) at (270:2.2) {$r^2$};
+\node (r3) at (0:2.2) {$r^3$};
+\node (s0) at (90:0.95) {$s$};
+\node (s3) at (180:0.95) {$sr^3$};
+\node (s2) at (270:0.95) {$sr^2$};
+\node (s1) at (0:0.95) {$sr$};
+\draw[->, blue, thick] (e) -- (r1);
+\draw[->, blue, thick] (r1) -- (r2);
+\draw[->, blue, thick] (r2) -- (r3);
+\draw[->, blue, thick] (r3) -- (e);
+\draw[->, blue, thick] (s0) -- (s1);
+\draw[->, blue, thick] (s1) -- (s2);
+\draw[->, blue, thick] (s2) -- (s3);
+\draw[->, blue, thick] (s3) -- (s0);
+\draw[red, thick] (e) -- (s0);
+\draw[red, thick] (r1) -- (s3);
+\draw[red, thick] (r2) -- (s2);
+\draw[red, thick] (r3) -- (s1);
+```
+
+## 演習問題
+
+@style exercise
+群 $G$ のすべての元 $a$ が $a^2 = e$ を満たすなら、$G$ は可換であることを示せ。
+
+@style exercise
+表 [ref-number tab-gr-d4] を使って、$D_4$ の各元の位数を求めよ。また表 [ref-number tab-gr-q8] を使って $Q_8$ の各元の位数を求め、$D_4$ と $Q_8$ が同じ乗積表を持たないことを確かめよ。
+
+@style exercise
+$\sigma = (1\ 2\ 3\ 4)$ と $\tau = (1\ 3)$ について、$\sigma\tau$, $\tau\sigma$, $\sigma^{-1}$ を互いに素な巡回置換の積で書け。また長さ $k$ の巡回置換の位数が $k$ であることを示せ。
+
+@style exercise
+互いに素な巡回置換の積 $\sigma = c_1 c_2 \cdots c_m$ の位数は、各 $c_i$ の長さの最小公倍数であることを示せ。$S_6$ の元の位数として現れる数をすべて求めよ。
+
+@style exercise
+$\mathbb{F}_2$ 上の $2 \times 2$ の正則行列をすべて書き出し、$\mathrm{GL}_2(\mathbb{F}_2)$ の位数が $6$ であることを確かめよ。この群が非可換であることを示せ。
+
+@style exercise
+$D_3$ の $\{r, s\}$ に関するケイリーグラフを、図 [ref-number fig-gr-cayley-d4] にならって描け。
+
+@style exercise
+$\mathbb{Z}/n\mathbb{Z}$ の元 $\overline{k}$ の位数は $n / \gcd(n, k)$ であることを示せ。特に $\overline{k}$ が生成元になるのは $\gcd(n, k) = 1$ のときに限ることを導け。

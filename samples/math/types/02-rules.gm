@@ -1,0 +1,325 @@
+@label ch-rules
+# 帰納的定義と推論規則
+
+## 判断と推論規則
+
+第 [ref-number ch-peano] 章では、自然数を五つの公理で特徴づけ、加法と乗法を $0$ の場合と $S(n)$ の場合に分けて定めた。この章では、その「場合に分けて定める」作業を、[strong: 推論規則]という一つの書式にまとめる。推論規則は、この本の後半で項の簡約や型付けを定めるときの共通の言葉になる。
+
+推論規則が扱うのは[strong: 判断]（judgement）である。判断とは「$n$ は自然数である」「$m$ と $n$ を足すと $p$ になる」のような、成り立つか成り立たないかが問われる主張のことをいう。この本では判断を $n\ \mathsf{nat}$ や $\mathsf{plus}(m, n, p)$ のような記号の列で書く。推論規則は、いくつかの判断（[strong: 前提]）から一つの判断（[strong: 結論]）を導いてよいという許可であり、次の形に書く。
+
+@nonumber
+```math
+\infrule{R}{J_1 \qquad J_2 \qquad \cdots \qquad J_k}{J}
+```
+
+横線の上が前提、下が結論、右の $\mathsf{R}$ が規則の名前である。前提が一つも無い規則を[strong: 公理]という。規則の中の $n$ や $m$ は、どんな項に置き換えてもよい変数であり、規則は実際には置き換え方の数だけある規則をまとめて書いた「型紙」である。変数に具体的な項を入れたものを、規則の[strong: 例]（instance）という。
+
+まず自然数そのものを規則で定める。第 [ref-number ch-peano] 章の $0$ と $S(n)$ に当たる記号として、ここでは $\mathsf{Z}$ と $\mathsf{S}$ を使う。$\mathsf{S}\,\mathsf{S}\,\mathsf{Z}$ は $\mathsf{S}\,(\mathsf{S}\,\mathsf{Z})$ の略であり、$2$ を表す。これらは計算の結果ではなく、ただの記号の並びである点に注意してほしい。
+
+@label def-ru-nat
+@style definition
+:::
+判断 $n\ \mathsf{nat}$ を、次の二つの規則で定める。
+
+@label eq-ru-nat
+```math
+\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}}
+\qquad\qquad
+\infrule{N‐Succ}{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}}
+```
+
+規則を使って導ける判断だけが成り立つものとし、それ以外は成り立たないとする。
+:::
+
+最後の一文が大切である。規則は「導いてよい」と言うだけで、「それ以外は導けない」とは言っていない。$\mathsf{Z}\ \mathsf{nat}$ と $\mathsf{S}\,n\ \mathsf{nat}$ が成り立つという条件だけなら、どんな記号の並びも $\mathsf{nat}$ だとする解釈でも満たされてしまう。規則で導けるものだけに限ると決めて、はじめて $\mathsf{nat}$ の範囲が一つに定まる。これは、ペアノの公理で帰納法の公理が果たしていた役割と同じである。このように規則と「それだけ」という約束で集合を定めることを、[strong: 帰納的定義]という。
+
+## 導出木
+
+判断が規則で導けることは、規則を積み重ねた木で示す。この木を[strong: 導出木]（derivation）という。導出木の各段は一つの規則の例であり、上の段の結論が下の段の前提になる。葉には公理が置かれ、根に示したい判断が来る。たとえば $\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}$ の導出木は次のとおりである。
+
+@nonumber
+```math
+\infrule{N‐Succ}{\infrule{N‐Succ}{\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}
+```
+
+導出木は上から読むと「$\mathsf{Z}$ は自然数、だからその後者も自然数、だからさらにその後者も自然数」という推論の記録になる。下から読むと「$\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}$ を示すには、どの規則を使えばよいか」と問いを分解していく探索の記録になる。実際に導出木を組むときは、たいてい下から考える。結論の形を見て使える規則を選び、その前提を新しい目標にする。
+
+次に、加法を三つ組の判断として定める。第 [ref-number ch-peano] 章では加法を等式で定めたが、ここでは「足した結果が $p$ である」という関係として書く。
+
+@label def-ru-plus
+@style definition
+:::
+判断 $\mathsf{plus}(m, n, p)$ を、次の二つの規則で帰納的に定める。
+
+@label eq-ru-plus
+```math
+\infrule{P‐Zero}{m\ \mathsf{nat}}{\mathsf{plus}(m, \mathsf{Z}, m)}
+\qquad\qquad
+\infrule{P‐Succ}{\mathsf{plus}(m, n, p)}{\mathsf{plus}(m, \mathsf{S}\,n, \mathsf{S}\,p)}
+```
+:::
+
+二つの規則は、第 [ref-number ch-peano] 章の $m + 0 = m$ と $m + S(n) = S(m + n)$ をそのまま写したものである。P‐Zero に前提 $m\ \mathsf{nat}$ を置いたのは、$\mathsf{plus}$ の引数がいつも自然数であるようにするためである。この前提が無いと、たとえば $\mathsf{plus}(\mathsf{true}, \mathsf{Z}, \mathsf{true})$ のような意味の無い判断まで導けてしまう。
+
+@label ex-ru-plus
+@style example
+:::
+$\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})$、つまり $2 + 1 = 3$ の導出木は次のとおりである。
+
+@nonumber
+```math
+\infrule{P‐Succ}{\infrule{P‐Zero}{\infrule{N‐Succ}{\infrule{N‐Succ}{\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{Z})}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})}
+```
+
+根から上へ読むと、P‐Succ で第2引数と第3引数の $\mathsf{S}$ を一つずつはがし、第2引数が $\mathsf{Z}$ になったところで P‐Zero に切り替えている。上の三段は、第1引数が自然数であることの確認である。
+:::
+
+この導出木は、等式による計算 $2 + 1 = S(2 + 0) = S(2) = 3$ と同じ手順をたどっている。違いは、計算の一歩ごとに「どの規則を使ったか」が名前つきで残る点にある。導出木は、計算の結果ではなく計算の証拠そのものである。
+
+もう一つの例として、偶数と奇数を互いに参照しあう規則で定める。
+
+@label def-ru-parity
+@style definition
+:::
+判断 $n\ \mathsf{even}$ と $n\ \mathsf{odd}$ を、次の三つの規則で同時に定める。
+
+@label eq-ru-parity
+```math
+\infrule{E‐Zero}{}{\mathsf{Z}\ \mathsf{even}}
+\qquad
+\infrule{E‐Succ}{n\ \mathsf{odd}}{\mathsf{S}\,n\ \mathsf{even}}
+\qquad
+\infrule{O‐Succ}{n\ \mathsf{even}}{\mathsf{S}\,n\ \mathsf{odd}}
+```
+:::
+
+二つの判断を一度に定めるので、このような定義を[strong: 相互帰納的定義]という。$\mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}$ の導出木では、E と O の規則が交互に現れる。
+
+@nonumber
+```math
+\infrule{O‐Succ}{\infrule{E‐Succ}{\infrule{O‐Succ}{\infrule{E‐Zero}{}{\mathsf{Z}\ \mathsf{even}}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{even}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}}
+```
+
+一方、$\mathsf{Z}\ \mathsf{odd}$ の導出木はどう探しても見つからない。結論が $\cdots\ \mathsf{odd}$ の形をした規則は O‐Succ だけであり、その結論は $\mathsf{S}\,n\ \mathsf{odd}$ の形をしていて $\mathsf{Z}$ とは合わないからである。導けないことを示すこの種の議論は、後で逆転補題として整理する。
+
+## 規則帰納法
+
+帰納的に定めた判断について何かを示すには、規則に沿った帰納法を使う。
+
+@label thm-ru-rule-induction
+@style theorem
+:::
+規則の集まりで定めた判断について、性質 $P$ が次を満たすとする。どの規則の例
+
+@nonumber
+```math
+\infrule{R}{J_1 \qquad \cdots \qquad J_k}{J}
+```
+
+についても、$P(J_1), \ldots, P(J_k)$ がすべて成り立つならば $P(J)$ が成り立つ。このとき、導出木を持つすべての判断 $J$ について $P(J)$ が成り立つ。
+:::
+
+これを[strong: 規則帰納法]という。公理は前提が無いので、公理については仮定なしに $P(J)$ を示す必要がある。これが普通の帰納法の基底段階に当たる。
+
+@style proof
+導出木の[strong: 高さ]を、公理一段だけの木で $1$、それ以外では前提の部分木の高さの最大に $1$ を足したものと定める。「高さ $h$ の導出木を持つ判断はすべて $P$ を満たす」を $h$ についての完全帰納法で示す。根の規則を R とすると、前提 $J_1, \ldots, J_k$ の部分木はどれも高さが $h$ より小さいので、帰納法の仮定から $P(J_1), \ldots, P(J_k)$ が成り立つ。仮定により $P(J)$ も成り立つ。
+
+この証明が示すとおり、規則帰納法は導出木の高さについての完全帰納法にほかならない。別の見方もできる。$P$ を満たす判断の集まりは、仮定によって規則で閉じている。規則で導ける判断の集まりは、規則で閉じた集まりのうちで最小のものだから、$P$ を満たす判断の集まりに含まれる。第 [ref-number ch-peano] 章の帰納法の公理が述べていたのは、$\mathbb{N}$ がこの意味で最小だということであった。
+
+規則帰納法を $n\ \mathsf{nat}$ に当てはめると、示すべきことは「$P(\mathsf{Z})$」と「$P(n)$ ならば $P(\mathsf{S}\,n)$」の二つになり、数学的帰納法と一致する。一般に、項の構文に沿って規則が一つずつ用意されているときは、規則帰納法は項の形についての帰納法と同じになる。これを[strong: 構造帰納法]という。たとえば $\mathsf{nat}$ の規則は $\mathsf{Z}$ と $\mathsf{S}\,n$ の二つの形にちょうど一つずつ対応しているので、「$n\ \mathsf{nat}$ の導出についての帰納法」と「項 $n$ の構造についての帰納法」は区別しなくてよい。
+
+@label prop-ru-plus-nat
+@style proposition
+$\mathsf{plus}(m, n, p)$ が導けるならば、$m\ \mathsf{nat}$、$n\ \mathsf{nat}$、$p\ \mathsf{nat}$ がすべて導ける。
+
+@style proof
+$\mathsf{plus}(m, n, p)$ の導出についての規則帰納法で示す。根が P‐Zero のとき、$n = \mathsf{Z}$ かつ $p = m$ であり、$m\ \mathsf{nat}$ は前提として導けている。$\mathsf{Z}\ \mathsf{nat}$ は N‐Zero で導ける。根が P‐Succ のとき、結論は $\mathsf{plus}(m, \mathsf{S}\,n', \mathsf{S}\,p')$ で前提は $\mathsf{plus}(m, n', p')$ である。帰納法の仮定から $m$, $n'$, $p'$ について $\mathsf{nat}$ が導け、$n'$ と $p'$ に N‐Succ を一度ずつ使えば $\mathsf{S}\,n'\ \mathsf{nat}$ と $\mathsf{S}\,p'\ \mathsf{nat}$ が得られる。
+
+@label prop-ru-parity-total
+@style proposition
+$n\ \mathsf{nat}$ が導けるならば、$n\ \mathsf{even}$ か $n\ \mathsf{odd}$ の少なくとも一方が導ける。
+
+@style proof
+$n\ \mathsf{nat}$ の導出についての規則帰納法で示す。根が N‐Zero なら $n = \mathsf{Z}$ であり、E‐Zero で $\mathsf{Z}\ \mathsf{even}$ が導ける。根が N‐Succ なら $n = \mathsf{S}\,n'$ であり、帰納法の仮定から $n'\ \mathsf{even}$ か $n'\ \mathsf{odd}$ が導ける。前者なら O‐Succ で $\mathsf{S}\,n'\ \mathsf{odd}$ が、後者なら E‐Succ で $\mathsf{S}\,n'\ \mathsf{even}$ が導ける。
+
+規則帰納法でどの判断について帰納するかは、証明の成否を左右する。命題 [ref-number prop-ru-parity-total] を $n\ \mathsf{even}$ の導出で帰納しようとしても、仮定に $\mathsf{even}$ の導出が無いので始められない。仮定のうち、もっとも情報の多い導出を選んで帰納するのが基本である。
+
+## 逆転補題
+
+規則帰納法は「導けるものはすべて $P$ を満たす」を示す道具であった。逆向きに「この判断が導けたなら、その導出の根はこの形をしているはずだ」と推論したいことも多い。これを可能にするのが逆転補題である。
+
+@label lem-ru-inversion
+@style lemma
+:::
+次が成り立つ。
+
++ $\mathsf{plus}(m, \mathsf{Z}, q)$ が導けるならば $q = m$ である。
++ $\mathsf{plus}(m, \mathsf{S}\,n, q)$ が導けるならば、$\mathsf{plus}(m, n, p)$ が導けて $q = \mathsf{S}\,p$ となる $p$ がある。
++ $\mathsf{S}\,n\ \mathsf{even}$ が導けるならば $n\ \mathsf{odd}$ が導け、$\mathsf{S}\,n\ \mathsf{odd}$ が導けるならば $n\ \mathsf{even}$ が導ける。
++ $\mathsf{Z}\ \mathsf{odd}$ は導けない。
+:::
+
+@style proof
+どれも、導出の根に来うる規則を調べ尽くすことで示せる。一つめでは、結論の第2引数が $\mathsf{Z}$ である規則は P‐Zero だけであり、その結論は $\mathsf{plus}(m, \mathsf{Z}, m)$ の形に限られる。二つめでは、第2引数が $\mathsf{S}\,n$ の形の結論を持つ規則は P‐Succ だけであり、その前提が求める判断になっている。三つめと四つめも、結論の形が合う規則が E‐Succ と O‐Succ のそれぞれ一つだけであること、$\mathsf{Z}\ \mathsf{odd}$ の形の結論を持つ規則が無いことから従う。
+
+逆転補題が成り立つのは、どの判断の形についても、結論として合う規則が高々一つしか無いからである。このような規則の集まりを[strong: 構文主導]（syntax-directed）という。構文主導な規則では、判断を見ただけで導出木の形が決まり、導出木を下から機械的に組み立てられる。後の章で型検査の手続きを作るときは、型付け規則がこの性質を持つかどうかが鍵になる。
+
+逆転補題を規則帰納法と組み合わせると、判断が関数のように振る舞うことを示せる。
+
+@label thm-ru-plus-func
+@style theorem
+$\mathsf{plus}(m, n, p)$ と $\mathsf{plus}(m, n, q)$ がともに導けるならば $p = q$ である。
+
+@style proof
+一つめの導出についての規則帰納法で、$q$ について一般に示す。根が P‐Zero なら $n = \mathsf{Z}$、$p = m$ であり、逆転補題の一つめから $q = m$ である。根が P‐Succ なら $n = \mathsf{S}\,n'$、$p = \mathsf{S}\,p'$ で、$\mathsf{plus}(m, n', p')$ が導ける。逆転補題の二つめから $q = \mathsf{S}\,q'$ と書けて $\mathsf{plus}(m, n', q')$ が導けるので、帰納法の仮定から $p' = q'$、よって $p = q$ である。
+
+同じ手順で、$n\ \mathsf{even}$ と $n\ \mathsf{odd}$ が同時には導けないことも示せる（演習問題）。基底の場合には逆転補題の四つめが、帰納段階には三つめが使われる。
+
+## 二分木と文字列
+
+推論規則は自然数に限らず、記号でできたどんな対象の定義にも使える。ここでは、後で使う二つの例を挙げる。
+
+@label def-ru-tree
+@style definition
+:::
+判断 $t\ \mathsf{tree}$ を次の規則で定める。$t\ \mathsf{tree}$ が導ける $t$ を[strong: 二分木]という。
+
+@label eq-ru-tree
+```math
+\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}}
+\qquad\qquad
+\infrule{Tr‐Node}{t_1\ \mathsf{tree} \qquad t_2\ \mathsf{tree}}{\mathsf{node}(t_1, t_2)\ \mathsf{tree}}
+```
+:::
+
+$\mathsf{node}(\mathsf{leaf}, \mathsf{node}(\mathsf{leaf}, \mathsf{leaf}))\ \mathsf{tree}$ の導出木を次に示す。Tr‐Node は前提を二つ持つので、導出木は枝分かれする。
+
+@nonumber
+```math
+\infrule{Tr‐Node}{\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}} \qquad \infrule{Tr‐Node}{\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}} \qquad \infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}}}{\mathsf{node}(\mathsf{leaf}, \mathsf{leaf})\ \mathsf{tree}}}{\mathsf{node}(\mathsf{leaf}, \mathsf{node}(\mathsf{leaf}, \mathsf{leaf}))\ \mathsf{tree}}
+```
+
+導出木の形が、定義される二分木の形をそのまま写していることに注目してほしい。二分木の葉の数 $\mathrm{lf}(t)$ と節の数 $\mathrm{nd}(t)$ を、$\mathrm{lf}(\mathsf{leaf}) = 1$、$\mathrm{lf}(\mathsf{node}(t_1, t_2)) = \mathrm{lf}(t_1) + \mathrm{lf}(t_2)$、$\mathrm{nd}(\mathsf{leaf}) = 0$、$\mathrm{nd}(\mathsf{node}(t_1, t_2)) = \mathrm{nd}(t_1) + \mathrm{nd}(t_2) + 1$ で定める。
+
+@label prop-ru-leaves
+@style proposition
+どの二分木 $t$ についても $\mathrm{lf}(t) = \mathrm{nd}(t) + 1$ が成り立つ。
+
+@style proof
+構造帰納法で示す。$t = \mathsf{leaf}$ なら両辺は $1$ である。$t = \mathsf{node}(t_1, t_2)$ なら、帰納法の仮定を $t_1$ と $t_2$ の両方に使って、$\mathrm{lf}(t) = (\mathrm{nd}(t_1) + 1) + (\mathrm{nd}(t_2) + 1) = \mathrm{nd}(t) + 1$ を得る。帰納法の仮定が二つあるのは、Tr‐Node の前提が二つあるからである。
+
+次に、記号 $0$ と $1$ からなる文字列を定める。[strong: アルファベット] $\Sigma = \{0, 1\}$ の要素を $a$ で表し、空の文字列を $\varepsilon$ と書く。
+
+@label def-ru-string
+@style definition
+:::
+判断 $w\ \mathsf{str}$ を次の規則で定める。$wa$ は、文字列 $w$ の右端に文字 $a$ を一つつないだものである。
+
+@label eq-ru-string
+```math
+\infrule{St‐Empty}{}{\varepsilon\ \mathsf{str}}
+\qquad\qquad
+\infrule{St‐Snoc}{w\ \mathsf{str}}{w a\ \mathsf{str}}
+\quad (a \in \Sigma)
+```
+:::
+
+文字を右端に足していく定義にしたのは、次の節で文字列を左から右へ一文字ずつ読む機械を扱うためである。左端に足す定義でも同じ集合が得られるが、帰納法の形が変わる。文字列 $w$ を $2$ 進数として読んだ値 $\mathrm{val}(w)$ を、$\mathrm{val}(\varepsilon) = 0$、$\mathrm{val}(wa) = 2 \cdot \mathrm{val}(w) + a$ で定める。たとえば $\mathrm{val}(110) = 6$ である。
+
+## 有限オートマトンと到達関係
+
+文字列を一文字ずつ読み、そのたびに有限個の状態の間を移る機械を[strong: 決定性有限オートマトン]（DFA）という。ここでは、$2$ 進数として読んだ値が $3$ で割り切れる文字列だけを受理する DFA を作る。
+
+考え方は、読んだところまでの値を $3$ で割った余りだけを覚えておくことである。余りが $r$ の文字列の後に文字 $a$ をつなぐと、値は $2 \cdot \mathrm{val}(w) + a$ になるので、新しい余りは $(2r + a) \bmod 3$ で決まる。余りは $0$, $1$, $2$ の三通りしかないので、それぞれを状態 $q_0$, $q_1$, $q_2$ とすればよい。
+
+@label def-ru-dfa
+@style definition
+:::
+DFA $M_3$ を、状態の集合 $Q = \{q_0, q_1, q_2\}$、初期状態 $q_0$、受理状態の集合 $\{q_0\}$、遷移関数 $\delta(q_r, a) = q_{(2r + a) \bmod 3}$ で定める。遷移を表にすると表 [ref-number tab-ru-dfa] になり、図にすると図 [ref-number fig-ru-dfa] になる。
+:::
+
+@label fig-ru-dfa
+```tikz caption="3 の倍数を受理する DFA" alt="三つの状態 q0, q1, q2 を横に並べた状態遷移図。q0 は開始の矢印と二重丸を持ち、0 で自分に戻る。q0 と q1 は 1 で行き来し、q1 と q2 は 0 で行き来する。q2 は 1 で自分に戻る。"
+\node[circle, draw, minimum size=0.9cm] (q0) at (0,0) {$q_0$};
+\node[circle, draw, minimum size=0.9cm] (q1) at (3,0) {$q_1$};
+\node[circle, draw, minimum size=0.9cm] (q2) at (6,0) {$q_2$};
+\draw (q0) circle (0.37);
+\draw[->] ($(q0.west)+(-0.8,0)$) -- (q0);
+\draw[->] (q0) to[out=60, in=120, looseness=6] node[above] {$0$} (q0);
+\draw[->] (q2) to[out=60, in=120, looseness=6] node[above] {$1$} (q2);
+\draw[->] (q0) to[bend left] node[above] {$1$} (q1);
+\draw[->] (q1) to[bend left] node[below] {$1$} (q0);
+\draw[->] (q1) to[bend left] node[above] {$0$} (q2);
+\draw[->] (q2) to[bend left] node[below] {$0$} (q1);
+```
+
+図では、状態を丸で、遷移を文字のラベルつきの矢印で描いている。左端の矢印が初期状態を、二重丸が受理状態を表す。$q_0$ と $q_1$ の間、$q_1$ と $q_2$ の間には、同じ文字で行き来する一対の矢印がある。$2r + a$ を $3$ で割った余りが、$r$ と $a$ の組ごとに表のとおりになることは、六通りを計算すれば確かめられる。表 [ref-number tab-ru-dfa] では、各行が一つの状態、各列が読む文字に当たる。
+
+@label tab-ru-dfa
+@caption DFA の遷移表
+| 状態 | 余り | 文字 0 | 文字 1 |
+| --- | --- | --- | --- |
+| $q_0$（初期、受理） | $0$ | $q_0$ | $q_1$ |
+| $q_1$ | $1$ | $q_2$ | $q_0$ |
+| $q_2$ | $2$ | $q_1$ | $q_2$ |
+
+DFA が文字列全体を読んだ後にいる状態は、遷移関数を繰り返し使って決まる。これを判断 $\delta^{*}(q, w) = q'$ として規則で定める。$q$ から出発して $w$ を読み終えると $q'$ にいる、と読む。
+
+@label def-ru-delta-star
+@style definition
+:::
+判断 $\delta^{*}(q, w) = q'$ を次の規則で定める。
+
+@label eq-ru-delta-star
+```math
+\infrule{D‐Empty}{}{\delta^{*}(q, \varepsilon) = q}
+\qquad\qquad
+\infrule{D‐Step}{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}
+```
+
+$\delta^{*}(q_0, w) = q_0$ が導けるとき、$M_3$ は $w$ を[strong: 受理する]という。
+:::
+
+D‐Step の結論の右辺 $\delta(q', a)$ は、遷移表を引いて得られる状態をその場で書き込むという意味である。規則の形が St‐Empty と St‐Snoc にそろっているので、$\delta^{*}$ の導出木は文字列 $w$ の導出木と同じ形になる。
+
+@label ex-ru-accept
+@style example
+:::
+$w = 110$（値は $6$）の導出木は次のとおりである。表 [ref-number tab-ru-dfa] から $\delta(q_0, 1) = q_1$、$\delta(q_1, 1) = q_0$、$\delta(q_0, 0) = q_0$ である。
+
+@nonumber
+```math
+\infrule{D‐Step}{\infrule{D‐Step}{\infrule{D‐Step}{\infrule{D‐Empty}{}{\delta^{*}(q_0, \varepsilon) = q_0}}{\delta^{*}(q_0, 1) = q_1}}{\delta^{*}(q_0, 11) = q_0}}{\delta^{*}(q_0, 110) = q_0}
+```
+
+根の右辺が受理状態 $q_0$ なので、$M_3$ は $110$ を受理する。一方、$111$（値は $7$）では最後の一段が $\delta(q_0, 1) = q_1$ となり、受理されない。
+:::
+
+最後に、この DFA が意図どおりに働くことを、規則帰納法で確かめる。
+
+@label thm-ru-dfa-correct
+@style theorem
+$\delta^{*}(q_0, w) = q_r$ が導けるならば、$r = \mathrm{val}(w) \bmod 3$ である。特に、$M_3$ が $w$ を受理するのは、$\mathrm{val}(w)$ が $3$ で割り切れるときに限る。
+
+@style proof
+:::
+$\delta^{*}(q_0, w) = q_r$ の導出についての規則帰納法で示す。根が D‐Empty なら $w = \varepsilon$ かつ $r = 0$ であり、$\mathrm{val}(\varepsilon) \bmod 3 = 0$ と一致する。
+
+根が D‐Step なら、$w = va$ で、前提 $\delta^{*}(q_0, v) = q_s$ が導けており、$q_r = \delta(q_s, a)$ である。帰納法の仮定から $s = \mathrm{val}(v) \bmod 3$ である。遷移関数の定義から $r = (2s + a) \bmod 3$ であり、$2s + a$ と $2 \cdot \mathrm{val}(v) + a$ は $3$ で割った余りが等しいので、$r = \mathrm{val}(va) \bmod 3$ となる。
+
+どの文字列 $w$ についても $\delta^{*}(q_0, w) = q'$ となる $q'$ がちょうど一つ導けることは、$w$ の構造帰納法と逆転補題から示せる。したがって、受理されるのは $\mathrm{val}(w) \bmod 3 = 0$ のときであり、そのときに限る。
+:::
+
+この証明の形は、この本でこれから何度も現れる。規則で定めた関係について、根の規則で場合を分け、前提には帰納法の仮定を使い、結論の形を逆転補題で読み取る。型システムの安全性の証明も、骨組みはこれと同じである。
+
+## 演習問題
+
++ $\mathsf{plus}(\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})$ の導出木を書け。使った規則の名前をすべて添えよ。
++ 乗法の判断 $\mathsf{times}(m, n, p)$ を、$\mathsf{plus}$ を前提に使う二つの規則で定めよ。$\mathsf{times}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{Z})$ の導出木を書け。
++ $n\ \mathsf{even}$ と $n\ \mathsf{odd}$ が同時には導けないことを示せ。どの判断について帰納するか述べよ。
++ $n\ \mathsf{nat}$ が導けるならば $\mathsf{plus}(\mathsf{Z}, n, n)$ が導けることを示せ。
++ $\mathsf{plus}(m, n, p)$ が導けるならば $\mathsf{plus}(\mathsf{S}\,m, n, \mathsf{S}\,p)$ が導けることを示せ。
++ 判断 $m \le n$ を二つの規則で帰納的に定め、$\mathsf{Z} \le \mathsf{S}\,\mathsf{S}\,\mathsf{Z}$ の導出木を書け。
++ 二分木の高さ $\mathrm{ht}(t)$ を定め、$\mathrm{lf}(t) \le 2^{\mathrm{ht}(t)}$ を構造帰納法で示せ。
++ 文字列 $1001$ について $\delta^{*}(q_0, 1001)$ の導出木を書き、$M_3$ が受理するかを答えよ。
++ $2$ 進数として読んだ値が $2$ で割り切れる文字列だけを受理する DFA を作り、遷移表と状態遷移図を書け。

@@ -1,0 +1,65 @@
+[page]
+size = "A4"
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "10.5pt"
+characters = 39
+lines = 42
+line-pitch = "17.5pt"
+columns = 1
+position = { top = "19mm", gutter = "26mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/ShipporiMinchoB1-Medium.ttf"
+ja-license = "fonts/LICENSE-shipporiminchob1.txt"
+latin = "fonts/ShipporiMinchoB1-Medium.ttf"
+latin-license = "fonts/LICENSE-shipporiminchob1.txt"
+
+[headings.1]
+font = "heading"
+size = "37pt"
+block-align = "end"
+
+[headings.2]
+font = "heading"
+size = "21pt"
+
+[headings.3]
+font = "heading"
+size = "12pt"
+
+[paragraph-styles.body]
+first-line-indent = "0zw"
+kerning = "metrics"
+proportional-metrics = true
+align = "left"
+
+[figures]
+number = "図{n}"
+
+[color]
+intent = "icc/JapanColor2001Coated.icc"
+
+[color.swatches]
+pond = { cmyk = [80, 43, 59, 41] }
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+
+[character-styles.pond]
+color = "pond"
+
+[paragraph-styles.essay]
+space-after = 1
+
+[paragraph-styles.work-credit]
+size = "9pt"

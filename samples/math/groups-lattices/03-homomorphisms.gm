@@ -1,0 +1,212 @@
+@label ch-hom
+# 準同型と同型定理
+
+## 準同型
+
+群と群を比べる道具は、演算を保つ写像である。
+
+@label def-hom-hom
+@style definition
+群 $G$, $H$ のあいだの写像 $\varphi \colon G \to H$ が、すべての $a, b \in G$ について $\varphi(ab) = \varphi(a)\varphi(b)$ を満たすとき、$\varphi$ を[strong: 準同型]という。全単射である準同型を[strong: 同型]といい、$G$ から $H$ への同型があるとき、$G$ と $H$ は同型であるといって $G \cong H$ と書く。
+
+同型な群は、元の名前を付け替えれば同じ乗積表を持つ。群論では同型な群を区別しないことが多い。たとえば第1章で見た $(\mathbb{Z}/8\mathbb{Z})^{\times}$ はクラインの四元群 $V_4$ と同型であり、行列で作った $\{\, S^a R_{2\pi k/n} \,\}$ は $D_n$ と同型である。
+
+@label prop-hom-basic
+@style proposition
+準同型 $\varphi \colon G \to H$ について、$\varphi(e_G) = e_H$ と $\varphi(a^{-1}) = \varphi(a)^{-1}$ が成り立つ。
+
+@style proof
+$\varphi(e_G) = \varphi(e_G e_G) = \varphi(e_G)\varphi(e_G)$ の両辺に $\varphi(e_G)^{-1}$ を掛けると $e_H = \varphi(e_G)$ を得る。次に $\varphi(a)\varphi(a^{-1}) = \varphi(aa^{-1}) = \varphi(e_G) = e_H$ なので、命題 [ref-number prop-gr-basic] により $\varphi(a^{-1}) = \varphi(a)^{-1}$ である。
+
+@label ex-hom-examples
+@style example
+次の写像はどれも準同型である。行列式 $\det \colon \mathrm{GL}_n(\mathbb{R}) \to \mathbb{R}^{\times}$。符号 $\operatorname{sgn} \colon S_n \to \{1, -1\}$。指数関数 $\exp \colon (\mathbb{R}, +) \to (\mathbb{R}_{>0}, \times)$。余りをとる写像 $\mathbb{Z} \to \mathbb{Z}/n\mathbb{Z}$, $a \mapsto \overline{a}$。$D_n$ の回転に $1$ を、鏡映に $-1$ を対応させる写像 $D_n \to \{1, -1\}$。指数関数は全単射なので同型であり、足し算の群と掛け算の群が同じ構造を持つことを示している。
+
+@label def-hom-kernel
+@style definition
+準同型 $\varphi \colon G \to H$ について、$\ker \varphi = \{\, a \in G \mid \varphi(a) = e_H \,\}$ を $\varphi$ の[strong: 核]、$\operatorname{Im} \varphi = \{\, \varphi(a) \mid a \in G \,\}$ を[strong: 像]という。
+
+核は $G$ の部分群、像は $H$ の部分群である。どちらも命題 [ref-number prop-sub-criterion] で確かめられる。さらに、$\varphi$ が単射であるのは $\ker \varphi = \{e_G\}$ のときに限る。実際 $\varphi(a) = \varphi(b)$ は $\varphi(a^{-1}b) = e_H$、すなわち $a^{-1}b \in \ker \varphi$ と同値である。上の例では、$\ker \det = \mathrm{SL}_n(\mathbb{R})$, $\ker \operatorname{sgn} = A_n$ であり、余りをとる写像の核は $n\mathbb{Z}$ である。
+
+## 正規部分群
+
+核には、ふつうの部分群にはない性質がある。$a \in \ker \varphi$ と $g \in G$ について $\varphi(gag^{-1}) = \varphi(g)\varphi(g)^{-1} = e_H$ となり、$gag^{-1}$ も核に入る。
+
+@label def-hom-normal
+@style definition
+$N \le G$ が、すべての $g \in G$ について $gNg^{-1} = N$ を満たすとき、$N$ を $G$ の[strong: 正規部分群]といい、$N \unlhd G$ と書く。ここで $gNg^{-1} = \{\, gng^{-1} \mid n \in N \,\}$ である。元 $gng^{-1}$ を $n$ の $g$ による[strong: 共役]という。
+
+@label prop-hom-normal
+@style proposition
+$N \le G$ について、次の三つは同値である。(1) $N \unlhd G$。(2) すべての $g \in G$ について $gNg^{-1} \subseteq N$。(3) すべての $g \in G$ について $gN = Ng$。
+
+@style proof
+(1) から (2) は明らかである。(2) を仮定すると、$g^{-1}$ にも当てはめて $g^{-1}Ng \subseteq N$、すなわち $N \subseteq gNg^{-1}$ を得るので (1) が従う。(1) と (3) の同値は、$gNg^{-1} = N$ の両辺に右から $g$ を掛けると $gN = Ng$ になり、逆に $gN = Ng$ に右から $g^{-1}$ を掛けると $gNg^{-1} = N$ になることからわかる。
+
+@label ex-hom-normal
+@style example
+可換群のすべての部分群は正規である。準同型の核、群の中心 $Z(G)$ は正規である。$D_n$ の回転の部分群 $\langle r \rangle$ は正規である。一方、例 [ref-number ex-sub-s3-cosets] で見たように、$S_3$ の部分群 $\langle (1\ 2) \rangle$ は左剰余類と右剰余類が一致しないので、正規でない。四元数群 $Q_8$ では、表 [ref-number tab-gr-q8] からわかるように、すべての部分群が正規である。$Q_8$ は、可換でないのにすべての部分群が正規である群の例になっている。
+
+@label prop-hom-index2
+@style proposition
+指数が $2$ の部分群は正規である。
+
+@style proof
+$[G : N] = 2$ とする。$g \in N$ なら $gN = N = Ng$ である。$g \notin N$ なら、左剰余類は $N$ と $gN$ の二つしかないので $gN = G \setminus N$ である。同じように右剰余類についても $Ng = G \setminus N$ である。よって $gN = Ng$ であり、命題 [ref-number prop-hom-normal] により $N \unlhd G$ である。
+
+命題 [ref-number prop-hom-index2] から、$A_n \unlhd S_n$ と $\langle r \rangle \unlhd D_n$ がふたたび得られる。
+
+## 剰余群
+
+正規部分群があると、左剰余類の集合に演算を入れられる。
+
+@label thm-hom-quotient
+@style theorem
+$N \unlhd G$ のとき、$G/N$ の上の演算 $(aN)(bN) = abN$ は代表の選び方によらずに定まり、$G/N$ はこの演算で群になる。単位元は $N$、$aN$ の逆元は $a^{-1}N$ である。写像 $\pi \colon G \to G/N$, $a \mapsto aN$ は全射準同型であり、$\ker \pi = N$ である。
+
+@style proof
+$aN = a'N$, $bN = b'N$ とすると、$a' = an$, $b' = bm$ ($n, m \in N$) と書ける。$Nb = bN$ なので $nb = bn'$ となる $n' \in N$ があり、$a'b' = anbm = ab(n'm)$ となる。よって $a'b'N = abN$ であり、演算は代表によらない。結合法則、単位元、逆元の条件は $G$ のものから直ちに従う。$\pi(ab) = abN = \pi(a)\pi(b)$ であり、$\pi(a) = N$ となるのは $a \in N$ のときに限る。
+
+この群 $G/N$ を $N$ による[strong: 剰余群]または商群といい、$\pi$ を[strong: 自然な射影]という。$\mathbb{Z}/n\mathbb{Z}$ は、この意味で $\mathbb{Z}$ の $n\mathbb{Z}$ による剰余群である。
+
+@label ex-hom-d4-center
+@style example
+$G = D_4$, $N = Z(D_4) = \{e, r^2\}$ とする。左剰余類は $\overline{e} = \{e, r^2\}$, $\overline{r} = \{r, r^3\}$, $\overline{s} = \{s, sr^2\}$, $\overline{sr} = \{sr, sr^3\}$ の四つである。表 [ref-number tab-gr-d4] から乗積表を作ると表 [ref-number tab-hom-d4-center] になる。単位元以外の三つの元の位数はどれも $2$ なので、$D_4 / Z(D_4) \cong V_4$ である。
+
+@label tab-hom-d4-center
+@caption D4 をその中心で割った剰余群の乗積表
+| $\cdot$ | $\overline{e}$ | $\overline{r}$ | $\overline{s}$ | $\overline{sr}$ |
+|:---:|:---:|:---:|:---:|:---:|
+| $\overline{e}$ | $\overline{e}$ | $\overline{r}$ | $\overline{s}$ | $\overline{sr}$ |
+| $\overline{r}$ | $\overline{r}$ | $\overline{e}$ | $\overline{sr}$ | $\overline{s}$ |
+| $\overline{s}$ | $\overline{s}$ | $\overline{sr}$ | $\overline{e}$ | $\overline{r}$ |
+| $\overline{sr}$ | $\overline{sr}$ | $\overline{s}$ | $\overline{r}$ | $\overline{e}$ |
+
+## 第一同型定理
+
+準同型の像は、定義域を核で割った剰余群と同型になる。これが群論でもっともよく使われる定理である。
+
+@label thm-hom-first
+@style theorem
+（第一同型定理）準同型 $\varphi \colon G \to H$ について、写像 $\overline{\varphi} \colon G/\ker\varphi \to \operatorname{Im}\varphi$, $a \ker\varphi \mapsto \varphi(a)$ は矛盾なく定まり、同型である。したがって次が成り立つ。
+
+@label eq-hom-first
+```math
+G/\ker\varphi \cong \operatorname{Im}\varphi
+```
+
+図式で書くと、図 [ref-number fig-hom-first] の四角形が可換になる。すなわち $\varphi = \iota \circ \overline{\varphi} \circ \pi$ である。ここで $\pi$ は自然な射影、$\iota$ は包含写像である。二つの頭を持つ矢印は全射を、鉤のついた矢印は単射を表す。
+
+@label fig-hom-first
+```tikz caption="第一同型定理の可換図式" alt="上の段に G から H への矢印 φ、左に G から G/ker φ への全射 π、下の段に G/ker φ から Im φ への同型、右に Im φ から H への包含"
+\begin{tikzcd}[column sep=huge, row sep=large]
+G \arrow[r, "\varphi"] \arrow[d, two heads, "\pi"'] & H \\
+G/\ker\varphi \arrow[r, "\overline{\varphi}", "\cong"'] & \operatorname{Im}\varphi \arrow[u, hook, "\iota"']
+\end{tikzcd}
+```
+
+@style proof
+$N = \ker\varphi$ とおく。$aN = bN$ なら $a^{-1}b \in N$ なので $\varphi(a)^{-1}\varphi(b) = \varphi(a^{-1}b) = e$、すなわち $\varphi(a) = \varphi(b)$ であり、$\overline{\varphi}$ は代表によらない。逆をたどれば $\overline{\varphi}(aN) = \overline{\varphi}(bN)$ から $aN = bN$ が従うので、$\overline{\varphi}$ は単射である。全射であることは像の定義から明らかである。$\overline{\varphi}(aN \cdot bN) = \varphi(ab) = \varphi(a)\varphi(b)$ なので準同型である。
+
+@label ex-hom-first
+@style example
+第一同型定理を例 [ref-number ex-hom-examples] の準同型に当てはめると、次の同型が得られる。
+
+```math
+\begin{align}
+\mathrm{GL}_n(\mathbb{R}) / \mathrm{SL}_n(\mathbb{R}) &\cong \mathbb{R}^{\times} \label{eq-hom-gl} \\
+S_n / A_n &\cong \{1, -1\} \qquad (n \ge 2) \label{eq-hom-sn} \\
+\mathbb{R} / \mathbb{Z} &\cong \{\, z \in \mathbb{C} \mid \lvert z \rvert = 1 \,\} \label{eq-hom-circle}
+\end{align}
+```
+
+式 [ref-number eq-hom-gl] は、行列式が全射であることから従う。式 [ref-number eq-hom-circle] は、$x \mapsto e^{2\pi i x}$ が $(\mathbb{R}, +)$ から絶対値 $1$ の複素数の掛け算の群への全射準同型で、核が $\mathbb{Z}$ であることから従う。実数の直線を整数の分だけずらして重ねると円になる、という直観を式にしたものである。
+
+## 第二同型定理
+
+部分群と正規部分群の組からも、同型が一つ得られる。
+
+@label thm-hom-second
+@style theorem
+（第二同型定理）$H \le G$, $N \unlhd G$ とする。このとき $HN$ は $G$ の部分群であり、$N \unlhd HN$, $H \cap N \unlhd H$ が成り立って、次の同型がある。
+
+@label eq-hom-second
+```math
+H / (H \cap N) \cong HN / N
+```
+
+@style proof
+$N$ が正規なので $hN = Nh$ がすべての $h \in H$ について成り立ち、$HN = NH$ である。よって $(h_1 n_1)(h_2 n_2)^{-1} = h_1 n_1 n_2^{-1} h_2^{-1} \in h_1 N h_2^{-1} = h_1 h_2^{-1} N \subseteq HN$ となり、$HN$ は部分群である。$N \unlhd HN$ は定義から明らかである。写像 $\psi \colon H \to HN/N$, $h \mapsto hN$ は準同型である。全射であることは、$hnN = hN$ からわかる。核は $\{\, h \in H \mid h \in N \,\} = H \cap N$ である。核なので $H \cap N \unlhd H$ であり、第一同型定理により式 [ref-number eq-hom-second] が従う。
+
+第二同型定理は、図 [ref-number fig-hom-diamond] のように部分群を並べると覚えやすい。式 [ref-number eq-hom-second] は、ひし形の向かい合う二本の赤い辺について、それぞれの下の部分群が上の部分群のなかで正規であり、二つの剰余群が同型であることを述べている。特に有限群なら、二辺の指数が等しい。このため、第二同型定理はひし形の定理とも呼ばれる。
+
+@label fig-hom-diamond
+```tikz caption="第二同型定理のひし形" alt="上に HN、左に H、右に N、下に H と N の共通部分を置いたひし形。H と N の共通部分から H への辺と、N から HN への辺を赤い太線にして、同型の印を添えている"
+\node (HN) at (0,2.4) {$HN$};
+\node (H) at (-1.7,1.2) {$H$};
+\node (N) at (1.7,1.2) {$N$};
+\node (I) at (0,0) {$H \cap N$};
+\draw (I) -- (N);
+\draw (H) -- (HN);
+\draw[red, very thick] (I) -- (H);
+\draw[red, very thick] (N) -- (HN);
+\node[red] at (-1.15,0.35) {$\cong$};
+\node[red] at (1.15,2.05) {$\cong$};
+```
+
+## 第三同型定理と対応定理
+
+正規部分群を二段階で割ることは、一度に割ることと同じである。
+
+@label thm-hom-third
+@style theorem
+（第三同型定理）$N \le M$ をともに $G$ の正規部分群とする。このとき $M/N$ は $G/N$ の正規部分群であり、次の同型がある。
+
+@label eq-hom-third
+```math
+(G/N) / (M/N) \cong G/M
+```
+
+@style proof
+写像 $\psi \colon G/N \to G/M$, $gN \mapsto gM$ を考える。$gN = g'N$ なら $g^{-1}g' \in N \subseteq M$ なので $gM = g'M$ であり、$\psi$ は代表によらない。$\psi$ は全射準同型であり、$\psi(gN) = M$ となるのは $g \in M$ のとき、すなわち $gN \in M/N$ のときに限る。よって $\ker\psi = M/N$ であり、核なので正規である。第一同型定理により式 [ref-number eq-hom-third] が従う。
+
+この証明に現れる写像を図式に描くと、図 [ref-number fig-hom-third] のようになる。
+
+@label fig-hom-third
+```tikz caption="第三同型定理の可換図式" alt="左上の G から右上の G/N への射影と、左下の G/M への射影。右上から右下の (G/N)/(M/N) への射影と、右下から左下への同型"
+\begin{tikzcd}[column sep=huge, row sep=large]
+G \arrow[r, two heads, "\pi_N"] \arrow[d, two heads, "\pi_M"'] & G/N \arrow[d, two heads] \arrow[dl, "\psi"'] \\
+G/M & (G/N)/(M/N) \arrow[l, "\cong"]
+\end{tikzcd}
+```
+
+同じ考え方を部分群の全体に広げると、剰余群の部分群は元の群の部分群で完全に記述できる。
+
+@label thm-hom-correspondence
+@style theorem
+（対応定理）$N \unlhd G$ とし、$\pi \colon G \to G/N$ を自然な射影とする。$N$ を含む $G$ の部分群 $H$ に $H/N = \pi(H)$ を対応させる写像は、$N$ を含む $G$ の部分群の全体から $G/N$ の部分群の全体への全単射である。この全単射は包含関係を保ち、逆も保つ。さらに $H \unlhd G$ となるのは $H/N \unlhd G/N$ のときに限る。
+
+@style proof
+$\overline{K} \le G/N$ に対して $\pi^{-1}(\overline{K})$ は $N$ を含む部分群であり、$\pi$ が全射なので $\pi(\pi^{-1}(\overline{K})) = \overline{K}$ である。逆に $N \le H$ なら、$\pi(g) \in \pi(H)$ は $gN = hN$ となる $h \in H$ があることを意味し、そのとき $g \in hN \subseteq H$ なので $\pi^{-1}(\pi(H)) = H$ である。よって二つの対応は互いに逆である。包含を保つことは定義から明らかである。正規性については、$\pi(gHg^{-1}) = \pi(g)\pi(H)\pi(g)^{-1}$ と、いま示した全単射性から従う。
+
+例として $G = \mathbb{Z}$, $N = 12\mathbb{Z}$ をとる。$12\mathbb{Z}$ を含む $\mathbb{Z}$ の部分群は $d\mathbb{Z}$ ($d \mid 12$) の六つであり、対応定理によって $\mathbb{Z}/12\mathbb{Z}$ の六つの部分群に一つずつ対応する。これは図 [ref-number fig-sub-z12] で見たとおりである。対応定理は、第12章で「部分群の束の区間が同型である」という形に言い直される。
+
+## 演習問題
+
+@style exercise
+準同型 $\varphi \colon G \to H$ と $\psi \colon H \to K$ の合成 $\psi \circ \varphi$ は準同型であることを示せ。また同型の逆写像は同型であることを示せ。
+
+@style exercise
+$D_4$ の正規部分群をすべて求めよ。それぞれについて剰余群の位数を答え、剰余群が巡回群かどうかを判定せよ。
+
+@style exercise
+交代群 $A_4$ には位数 $6$ の部分群がないことを示せ。（ヒント: 位数 $6$ の部分群 $H$ があれば指数は $2$ なので正規であり、$H$ は $A_4$ のすべての元の $2$ 乗を含む。長さ $3$ の巡回置換はある長さ $3$ の巡回置換の $2$ 乗であり、$A_4$ には長さ $3$ の巡回置換が $8$ 個ある。）
+
+@style exercise
+群 $G$ について、$G/Z(G)$ が巡回群なら $G$ は可換であることを示せ。このことから、例 [ref-number ex-hom-d4-center] で $D_4/Z(D_4)$ が巡回群でないことを、乗積表を見ずに説明せよ。
+
+@style exercise
+$\mathbb{Z}/m\mathbb{Z}$ から $\mathbb{Z}/n\mathbb{Z}$ への準同型は $\overline{1}$ の行き先で決まり、その個数は $\gcd(m, n)$ であることを示せ。
+
+@style exercise
+$\mathrm{GL}_2(\mathbb{F}_2)$ は $\mathbb{F}_2^2$ の零でない三つのベクトルを並べ替える。この作用から同型 $\mathrm{GL}_2(\mathbb{F}_2) \cong S_3$ を導け。

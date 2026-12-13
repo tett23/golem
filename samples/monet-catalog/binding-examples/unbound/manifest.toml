@@ -1,0 +1,8 @@
+chapters = ["sample.gm"]
+[metadata]
+id = "urn:uuid:5b4cce6b-4d29-46e1-85cc-18a247fc8c97"
+title = "紙のかたち"
+language = "ja"
+date = 2026-12-13
+[source]
+paragraph-separator = "blank-line"

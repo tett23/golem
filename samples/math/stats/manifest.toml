@@ -1,0 +1,17 @@
+chapters = ["front.gm", "01-probability.gm", "02-distributions.gm", "03-likelihood.gm", "04-conjugate.gm", "05-summaries.gm", "06-hierarchical.gm", "07-regression.gm", "08-comparison.gm", "09-mcmc.gm", "10-variational.gm", "11-frequentist.gm", "12-appendix.gm"]
+
+[metadata]
+id = "urn:uuid:51f3a8bc-e913-4bbb-947a-a91b5557cf55"
+title = "ベイズ統計入門"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

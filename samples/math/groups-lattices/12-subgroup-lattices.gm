@@ -1,0 +1,162 @@
+@label ch-sublattice
+# 部分群の束とガロア理論
+
+## 部分群の束
+
+第8章の例 [ref-number ex-pos-lattices] で見たように、群 $G$ の部分群の全体 $\operatorname{Sub}(G)$ は、交わり $H \wedge K = H \cap K$ と結び $H \vee K = \langle H \cup K \rangle$ について束になる。第10章の例 [ref-number ex-cpl-examples] で見たように、これは完備束でもある。この章では、第I部で調べた群の部分群の束を、第II部の言葉で見直す。
+
+まず巡回群を考える。第2章の定理 [ref-number thm-sub-cyclic] により、位数 $n$ の巡回群の部分群は $n$ の約数に一つずつ対応し、$H \le K$ となるのは $\lvert H \rvert$ が $\lvert K \rvert$ を割り切るときに限る。したがって次が成り立つ。
+
+@label prop-sl-cyclic
+@style proposition
+位数 $n$ の巡回群 $G$ について、$H \mapsto \lvert H \rvert$ は束同型 $\operatorname{Sub}(G) \cong D(n)$ を与える。特に $\operatorname{Sub}(G)$ は分配束である。
+
+図 [ref-number fig-sub-z12] の $\operatorname{Sub}(\mathbb{Z}/12\mathbb{Z})$ と、第9章の図 [ref-number fig-mod-d60-check] の右の $D(12)$ は、同じ形をしている。逆に、部分群の束が分配束である有限群は巡回群に限ることが知られている（オアの定理）。
+
+非可換な群の部分群の束は、もっと複雑である。図 [ref-number fig-sl-d4] は $D_4$ の部分群の束である。部分群は全部で $10$ 個あり、位数 $4$ の部分群は、回転の部分群 $\langle r \rangle$ と、二つのクラインの四元群 $V = \{e, r^2, s, sr^2\}$, $V' = \{e, r^2, sr, sr^3\}$ である。位数 $2$ の部分群は、$\langle r^2 \rangle$ と四つの鏡映で生成されるものである。
+
+@label fig-sl-d4
+```tikz caption="$D_4$ の部分群の束（赤は $N_5$ をなす部分群）" alt="下に単位元だけの部分群、その上に位数 2 の部分群五つ、位数 4 の部分群三つ、上に D_4。単位元、s で生成される部分群、V、sr で生成される部分群、D_4 の五つを赤で示している"
+\node[red] (e) at (0,0) {$\{e\}$};
+\node[red] (s0) at (-3.8,1.5) {$\langle s \rangle$};
+\node (s2) at (-2.1,1.5) {$\langle sr^2 \rangle$};
+\node (z) at (0,1.5) {$\langle r^2 \rangle$};
+\node[red] (s1) at (2.1,1.5) {$\langle sr \rangle$};
+\node (s3) at (3.8,1.5) {$\langle sr^3 \rangle$};
+\node[red] (V) at (-2.4,3.0) {$V$};
+\node (R) at (0,3.0) {$\langle r \rangle$};
+\node (W) at (2.4,3.0) {$V'$};
+\node[red] (D) at (0,4.5) {$D_4$};
+\draw (e) -- (s2) (e) -- (z) (e) -- (s3);
+\draw[red, thick] (e) -- (s0) (e) -- (s1);
+\draw (s2) -- (V) (z) -- (V) (z) -- (R) (z) -- (W) (s1) -- (W) (s3) -- (W);
+\draw[red, thick] (s0) -- (V) (V) -- (D);
+\draw (R) -- (D) (W) -- (D);
+```
+
+$\operatorname{Sub}(D_4)$ はモジュラー束でない。実際、赤で示した五つの部分群 $\{e\}$, $\langle s \rangle$, $V$, $\langle sr \rangle$, $D_4$ は $N_5$ と同型な部分束をなす。$\langle s \rangle < V$ であり、$\langle sr \rangle$ との交わりはどちらも $\{e\}$、結びはどちらも $D_4$ だからである。$s$ と $sr$ の積は $s \cdot sr = r$ なので、$\langle s, sr \rangle$ は $r$ と $s$ を含み、$D_4$ 全体になる。デデキントの判定法（定理 [ref-number thm-mod-dedekind]）により、$\operatorname{Sub}(D_4)$ はモジュラーでない。モジュラー法則で書けば、$\langle s \rangle \le V$ なのに次のようになる。
+
+```math
+\begin{align}
+\langle s \rangle \vee (\langle sr \rangle \wedge V) &= \langle s \rangle \vee \{e\} = \langle s \rangle \label{eq-sl-d4-nonmodular} \\
+(\langle s \rangle \vee \langle sr \rangle) \wedge V &= D_4 \wedge V = V \ne \langle s \rangle \notag
+\end{align}
+```
+
+一方、四元数群 $Q_8$ の部分群の束（図 [ref-number fig-sl-q8]）は、$\{e\}$ の上に $\{\pm 1\}$ があり、その上に $\langle i \rangle$, $\langle j \rangle$, $\langle k \rangle$ が並び、$Q_8$ に合流する。上の四つの部分群は $M_3$ をなすので、$\operatorname{Sub}(Q_8)$ は分配束でないが、モジュラー束である。$Q_8$ のすべての部分群は正規なので、これは次の節の定理の例にもなっている。
+
+@label fig-sl-q8
+```tikz caption="$Q_8$ の部分群の束" alt="下から単位元だけの部分群、プラスマイナス 1、その上に i、j、k で生成される三つの部分群が横に並び、上の Q_8 に合流する"
+\node (e) at (0,0) {$\{1\}$};
+\node (m) at (0,1.2) {$\{\pm 1\}$};
+\node (i) at (-1.6,2.6) {$\langle i \rangle$};
+\node (j) at (0,2.6) {$\langle j \rangle$};
+\node (k) at (1.6,2.6) {$\langle k \rangle$};
+\node (Q) at (0,4.0) {$Q_8$};
+\draw (e) -- (m) -- (i) -- (Q) (m) -- (j) -- (Q) (m) -- (k) -- (Q);
+```
+
+## 正規部分群の束のモジュラー性
+
+部分群の束がモジュラーでなくても、正規部分群だけを集めるとモジュラーになる。その鍵は次の等式である。
+
+@label lem-sl-dedekind
+@style lemma
+（デデキントの法則）群 $G$ の部分群 $H$, $K$, $L$ で $H \le L$ となるものについて、集合として次が成り立つ。
+
+@label eq-sl-dedekind
+```math
+H(K \cap L) = HK \cap L
+```
+
+@style proof
+$H \le L$ と $K \cap L \le L$ から、左辺は $L$ に含まれ、明らかに $HK$ にも含まれる。逆に $x \in HK \cap L$ とし、$x = hk$ ($h \in H$, $k \in K$) と書く。$k = h^{-1}x$ であり、$h^{-1} \in H \le L$ と $x \in L$ から $k \in L$ である。よって $k \in K \cap L$ であり、$x = hk \in H(K \cap L)$ となる。
+
+群 $G$ の正規部分群の全体を $\operatorname{N}(G)$ と書く。$N$, $M$ が正規部分群なら、$NM$ は正規部分群であり（第3章の定理 [ref-number thm-hom-second] の証明を参照）、$N$ と $M$ を含む部分群はすべて $NM$ を含むので、$\operatorname{Sub}(G)$ における結びは $N \vee M = NM$ である。正規部分群の共通部分も正規部分群である。したがって $\operatorname{N}(G)$ は $\operatorname{Sub}(G)$ の部分束である。
+
+@label thm-sl-normal-modular
+@style theorem
+群 $G$ の正規部分群の束 $\operatorname{N}(G)$ はモジュラー束である。
+
+@style proof
+$N, M, L \in \operatorname{N}(G)$ で $N \le L$ とする。$\operatorname{N}(G)$ の結びは積なので、示すべきモジュラー法則は $N(M \cap L) = NM \cap L$ である。これは補題 [ref-number lem-sl-dedekind] で $H = N$, $K = M$ としたものにほかならない。
+
+同じ証明で、もっと一般に、互いに交換可能な（$HK = KH$ となる）部分群からなる部分束はモジュラーであることがわかる。可換群ではすべての部分群が互いに交換可能なので、可換群の部分群の束はモジュラーである（第9章の演習問題）。$D_4$ の例は、非可換群では部分群の束全体がモジュラーとは限らないことを示している。$\operatorname{N}(D_4)$ は図 [ref-number fig-sl-d4] の $\{e\}$, $\langle r^2 \rangle$, $V$, $\langle r \rangle$, $V'$, $D_4$ の六つからなり、モジュラー束である。
+
+第3章の同型定理は、束の言葉で言い直せる。対応定理（定理 [ref-number thm-hom-correspondence]）は、$N \unlhd G$ について、$\operatorname{Sub}(G)$ の区間 $[N, G] = \{\, H \mid N \le H \le G \,\}$ が $\operatorname{Sub}(G/N)$ と束同型であることを述べている。第二同型定理（定理 [ref-number thm-hom-second]）のひし形は、モジュラー束で区間 $[H \cap N, H]$ と $[N, HN]$ が同型になる（第9章の演習問題）ことの、群における影である。また、有限群の正規部分群だけからなる極大な列（主組成列と呼ばれる）の長さが一定であることは、長さが有限のモジュラー束では極大な鎖の長さがすべて等しいという束の定理を、$\operatorname{N}(G)$ に当てはめたものである。
+
+## ガロア理論への橋渡し
+
+部分群の束がもっとも劇的な役割を演じるのが、ガロア理論である。ここでは一つの例を通して、その基本定理の形を眺める。
+
+体 $E = \mathbb{Q}(\sqrt{2}, \sqrt{3})$ を考える。これは有理数に $\sqrt{2}$ と $\sqrt{3}$ を付け加えてできる最小の体であり、$\{1, \sqrt{2}, \sqrt{3}, \sqrt{6}\}$ を基底とする $\mathbb{Q}$ 上の $4$ 次元のベクトル空間である。$E$ から $E$ への体の同型で、有理数を動かさないものを、$E$ の自己同型という。自己同型は $\sqrt{2}$ を $x^2 = 2$ の根に、$\sqrt{3}$ を $x^2 = 3$ の根に送るので、次の四つしかない。
+
+@label eq-sl-galois-group
+```math
+\begin{align*}
+&\mathrm{id} \colon \sqrt{2} \mapsto \sqrt{2},\ \sqrt{3} \mapsto \sqrt{3}, && \sigma \colon \sqrt{2} \mapsto -\sqrt{2},\ \sqrt{3} \mapsto \sqrt{3}, \\
+&\tau \colon \sqrt{2} \mapsto \sqrt{2},\ \sqrt{3} \mapsto -\sqrt{3}, && \sigma\tau \colon \sqrt{2} \mapsto -\sqrt{2},\ \sqrt{3} \mapsto -\sqrt{3}
+\end{align*}
+```
+
+これらは合成について群をなし、$\sigma^2 = \tau^2 = \mathrm{id}$, $\sigma\tau = \tau\sigma$ なのでクラインの四元群 $V_4$ と同型である。この群を $E$ の $\mathbb{Q}$ 上の[strong: ガロア群]といい、$\operatorname{Gal}(E/\mathbb{Q})$ と書く。
+
+ガロア群は $E$ に作用しているので、第11章の例 [ref-number ex-gc-fixed] のガロア接続が得られる。部分群 $H$ には、$H$ のすべての元が動かさない元の全体 $E^H$ を対応させる。$E^H$ は $E$ の部分体である。$\sigma\tau(\sqrt{6}) = (-\sqrt{2})(-\sqrt{3}) = \sqrt{6}$ に注意すると、対応は次のようになる。
+
+@label tab-sl-galois
+@caption ガロア群の部分群と固定体の対応
+| 部分群 $H$ | 位数 | 固定体 $E^H$ | $E^H$ の $\mathbb{Q}$ 上の次元 |
+|:---:|:---:|:---:|:---:|
+| $\{\mathrm{id}\}$ | $1$ | $\mathbb{Q}(\sqrt{2}, \sqrt{3})$ | $4$ |
+| $\langle \sigma \rangle$ | $2$ | $\mathbb{Q}(\sqrt{3})$ | $2$ |
+| $\langle \tau \rangle$ | $2$ | $\mathbb{Q}(\sqrt{2})$ | $2$ |
+| $\langle \sigma\tau \rangle$ | $2$ | $\mathbb{Q}(\sqrt{6})$ | $2$ |
+| $\operatorname{Gal}(E/\mathbb{Q})$ | $4$ | $\mathbb{Q}$ | $1$ |
+
+表 [ref-number tab-sl-galois] の対応を図にすると、図 [ref-number fig-sl-galois] のようになる。左は $\operatorname{Gal}(E/\mathbb{Q})$ の部分群の束、右は $\mathbb{Q}$ と $E$ のあいだの体（中間体）の束であり、右の図は左の図を上下に裏返した形をしている。大きい部分群ほど、固定される元は少なく、固定体は小さい。
+
+@label fig-sl-galois
+```tikz caption="ガロア対応: 部分群の束（左）と中間体の束（右）" alt="左に V_4 の部分群のひし形、右に Q を底、Q(√2, √3) を頂点とする中間体のひし形。左の上の V_4 は右の下の Q に、左の下の単位群は右の上の E に対応する"
+\node (g0) at (0,0) {$\{\mathrm{id}\}$};
+\node (gs) at (-1.5,1.6) {$\langle \sigma \rangle$};
+\node (gt) at (0,1.6) {$\langle \tau \rangle$};
+\node (gst) at (1.5,1.6) {$\langle \sigma\tau \rangle$};
+\node (g1) at (0,3.2) {$V_4$};
+\draw (g0) -- (gs) -- (g1) (g0) -- (gt) -- (g1) (g0) -- (gst) -- (g1);
+\node (f1) at (6.2,3.2) {$\mathbb{Q}(\sqrt{2}, \sqrt{3})$};
+\node (f3) at (4.6,1.6) {$\mathbb{Q}(\sqrt{3})$};
+\node (f2) at (6.2,1.6) {$\mathbb{Q}(\sqrt{2})$};
+\node (f6) at (7.8,1.6) {$\mathbb{Q}(\sqrt{6})$};
+\node (f0) at (6.2,0) {$\mathbb{Q}$};
+\draw (f0) -- (f3) -- (f1) (f0) -- (f2) -- (f1) (f0) -- (f6) -- (f1);
+```
+
+この例で観察したことは、一般に成り立つ。体の有限次拡大 $E/F$ がガロア拡大（正規かつ分離的な拡大）であるとき、次が成り立つ。これが[strong: ガロア理論の基本定理]である。
+
+@label thm-sl-galois
+@style theorem
+（ガロア理論の基本定理）$E/F$ を有限次ガロア拡大とし、$G = \operatorname{Gal}(E/F)$ とする。(1) 部分群 $H$ に固定体 $E^H$ を、中間体 $M$ に $\operatorname{Gal}(E/M)$ を対応させる写像は、$\operatorname{Sub}(G)$ と中間体の束のあいだの、順序を逆にする互いに逆の全単射である。(2) $[E : E^H] = \lvert H \rvert$ である。(3) $H$ が $G$ の正規部分群であることと、$E^H$ が $F$ のガロア拡大であることは同値であり、そのとき $\operatorname{Gal}(E^H/F) \cong G/H$ である。
+
+第11章の言葉で言えば、ガロア拡大では、ガロア接続（例 [ref-number ex-gc-fixed]）の閉じた元が、両側ですべての元に一致する。つまり、すべての部分群とすべての中間体が閉じている。定理 [ref-number thm-gc-closed] が与える逆順序の同型が、部分群の束全体と中間体の束全体のあいだの同型になるのである。
+
+基本定理の (3) は、正規部分群と剰余群という第3章の概念が、体の側では「それ自身がガロア拡大になる中間体」に対応することを述べている。この対応を通して、第6章の可解群が方程式論に現れる。多項式の根が四則演算とべき根だけで表せることは、その分解体のガロア群が可解群であることと同値である。一般の五次方程式のガロア群は $S_5$ であり、$S_5$ は可解でないので、五次方程式には係数の四則演算とべき根による根の公式が存在しない。群の構造、部分群の束、体の拡大という三つの見方が一つに結びつくところで、この本を閉じることにする。
+
+## 演習問題
+
+@style exercise
+$S_3$ の部分群の束（図 [ref-number fig-sub-s3]）はモジュラー束であるが分配束でないことを、デデキントとバーコフの判定法を使って示せ。$\operatorname{N}(S_3)$ を求めよ。
+
+@style exercise
+$\mathbb{Z}/2\mathbb{Z} \times \mathbb{Z}/4\mathbb{Z}$ の部分群をすべて求めてハッセ図を描き、それがモジュラー束であるが分配束でないことを確かめよ。
+
+@style exercise
+$S_4$ の正規部分群の束を描け。$S_4$ の部分群の束がモジュラーでないことを、$D_4$ の例を使って示せ。
+
+@style exercise
+群 $G$ の部分群 $H$, $K$ について $HK = KH$ なら、$H \vee K = HK$ であることを示せ。また、交換可能な部分群からなる部分束がモジュラーであることを、補題 [ref-number lem-sl-dedekind] を使って示せ。
+
+@style exercise
+$E = \mathbb{Q}(\sqrt{2}, \sqrt{3})$ のなかで、$\sqrt{2} + \sqrt{3}$ を固定するガロア群の元は恒等写像だけであることを示し、$\mathbb{Q}(\sqrt{2} + \sqrt{3}) = E$ を導け。
+
+@style exercise
+$\mathbb{Q}(\sqrt[3]{2}, \omega)$（$\omega$ は $1$ の原始三乗根）のガロア群は $S_3$ と同型であることが知られている。図 [ref-number fig-sub-s3] を上下に裏返して中間体の束を描き、どの中間体が $\mathbb{Q}$ のガロア拡大であるかを答えよ。

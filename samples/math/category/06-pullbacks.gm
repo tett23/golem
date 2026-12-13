@@ -1,0 +1,252 @@
+@label ch-pb
+# イコライザと引き戻し
+
+## 二つの射を等しくする
+
+第5章で見た積は、二つの対象を「並べる」構成であった。この章では、二つの射を「等しくする」構成を調べる。集合の言葉で言えば、方程式 $f(x) = g(x)$ の解の集合を作ることと、二つの元を同一視して商をとることである。圏論では、これらもまた普遍性で特徴づけられる。
+
+さらに、積とこの構成を組み合わせると引き戻しが得られる。引き戻しは、逆像、共通部分、ファイバー積をまとめて扱う構成であり、幾何でも代数でも広く使われる。その双対である押し出しは、位相空間の貼り合わせを表す。
+
+## イコライザ
+
+@label c6-def-equalizer
+@style definition
+平行な二つの射 $f, g \colon A \to B$ の[strong: イコライザ]とは、対象 $E$ と射 $e \colon E \to A$ の組であって、$f \circ e = g \circ e$ を満たし、次の性質を持つものをいう。任意の対象 $X$ と、$f \circ x = g \circ x$ を満たす任意の射 $x \colon X \to A$ に対して、$e \circ u = x$ を満たす射 $u \colon X \to E$ がただ一つ存在する。
+
+図 [ref-number c6-fig-equalizer] は、この性質を図式で表したものである。平行な二本の射を上下にずらして描き、破線で一意な射 $u$ を描く。
+
+@label c6-fig-equalizer
+```tikz caption="イコライザの普遍性" alt="E から A への射 e、A から B への平行な二本の射 f と g、下の X から A への射 x と、X から E への破線の射 u を描いた図"
+\begin{tikzcd}[column sep=large, row sep=large]
+E \arrow[r, "e"] & A \arrow[r, shift left, "f"] \arrow[r, shift right, "g"'] & B \\
+X \arrow[u, dashed, "u"] \arrow[ur, "x"'] & &
+\end{tikzcd}
+```
+
+積と同じく、イコライザは存在すれば同型を除いて一意である。証明は第5章の命題と同じ型の議論で、往復の合成を「ただ一つ」の性質で恒等射と比べればよい。
+
+@label c6-ex-equalizer-set
+@style example
+$\mathbf{Set}$ では、写像 $f, g \colon A \to B$ のイコライザは、次の部分集合 $E$ と、その包含写像 $e \colon E \hookrightarrow A$ である。
+
+@label c6-eq-equalizer-set
+```math
+E = \{\, a \in A \mid f(a) = g(a) \,\}
+```
+
+実際、写像 $x \colon X \to A$ が $f \circ x = g \circ x$ を満たせば、$x$ の値はすべて $E$ に入るので、$u(t) = x(t)$ と定めた $u \colon X \to E$ が $e \circ u = x$ を満たす。$e$ は単射なので、そのような $u$ はほかにない。式 [ref-number c6-eq-equalizer-set] は、方程式 $f(a) = g(a)$ の解の集合にほかならない。
+
+@label c6-ex-equalizer-grp
+@style example
+$\mathbf{Grp}$ では、準同型 $f, g \colon G \to H$ のイコライザは部分群 $\{ x \in G \mid f(x) = g(x) \}$ である。$f(x) = g(x)$ と $f(y) = g(y)$ から $f(xy^{-1}) = g(xy^{-1})$ が従うので、これは部分群になる。特に、$g$ をすべてを単位元に送る準同型 $0$ にとれば、$f$ と $0$ のイコライザは核 $\operatorname{Ker} f = \{ x \in G \mid f(x) = e \}$ である。$\mathbf{Ab}$ や $\mathbf{Vect}_K$ では、$f$ と $g$ のイコライザは $f - g$ の核に一致する。
+
+@label c6-prop-equalizer-mono
+@style proposition
+イコライザ $e \colon E \to A$ はモノである。
+
+@style proof
+射 $h, k \colon X \to E$ が $e \circ h = e \circ k$ を満たすとする。$x = e \circ h$ とおくと、$f \circ x = f \circ e \circ h = g \circ e \circ h = g \circ x$ となるので、$x$ はイコライザの普遍性の仮定を満たす。したがって $e \circ u = x$ を満たす $u$ はただ一つである。ところが $h$ も $k$ もこの等式を満たすので、$h = k$ となる。よって $e$ はモノである。
+
+命題 [ref-number c6-prop-equalizer-mono] の逆は成り立たない。モノであってもイコライザにならない射がある。たとえば $\mathbf{Mon}$ で、自然数の加法モノイド $\mathbb{N}$ から整数の加法モノイド $\mathbb{Z}$ への包含はモノだが、どの平行な射の組のイコライザでもない。イコライザとして書けるモノを、[strong: 正則なモノ]と呼ぶ。
+
+## コイコライザ
+
+イコライザの矢印をすべて逆にしたものがコイコライザである。
+
+@label c6-def-coequalizer
+@style definition
+平行な二つの射 $f, g \colon A \to B$ の[strong: コイコライザ]とは、対象 $Q$ と射 $q \colon B \to Q$ の組であって、$q \circ f = q \circ g$ を満たし、$y \circ f = y \circ g$ を満たす任意の射 $y \colon B \to Y$ に対して $u \circ q = y$ を満たす $u \colon Q \to Y$ がただ一つ存在するものをいう。
+
+@label c6-fig-coequalizer
+```tikz caption="コイコライザの普遍性" alt="A から B への平行な二本の射 f と g、B から Q への射 q、B から下の Y への射 y と、Q から Y への破線の射 u を描いた図"
+\begin{tikzcd}[column sep=large, row sep=large]
+A \arrow[r, shift left, "f"] \arrow[r, shift right, "g"'] & B \arrow[r, "q"] \arrow[dr, "y"'] & Q \arrow[d, dashed, "u"] \\
+  & & Y
+\end{tikzcd}
+```
+
+双対原理と命題 [ref-number c6-prop-equalizer-mono] から、コイコライザ $q$ はエピである。図 [ref-number c6-fig-coequalizer] は、図 [ref-number c6-fig-equalizer] の矢印を逆にし、左右を入れ替えたものである。
+
+@label c6-ex-coequalizer-set
+@style example
+$\mathbf{Set}$ では、$f, g \colon A \to B$ のコイコライザは次のように作る。$B$ の上の関係 $f(a) \sim g(a)$($a \in A$) を含む最小の同値関係を $\sim$ とし、商集合 $Q = B / {\sim}$ と商写像 $q(b) = [b]$ をとる。写像 $y \colon B \to Y$ が $y \circ f = y \circ g$ を満たせば、$y$ は生成元の関係を保つので、それを含む最小の同値関係 $\sim$ も保つ。したがって $u([b]) = y(b)$ がうまく定義され、$u \circ q = y$ となる。$q$ は全射なので、$u$ はただ一つである。
+
+特に、$B$ 上の同値関係 $R \subseteq B \times B$ が与えられたとき、二つの射影 $R \to B$ のコイコライザは商集合 $B / R$ である。商をとるという操作も、普遍性で特徴づけられるのである。
+
+## 引き戻し
+
+@label c6-def-pullback
+@style definition
+終域が同じ二つの射 $f \colon A \to C$ と $g \colon B \to C$ の[strong: 引き戻し]とは、対象 $P$ と射 $p_1 \colon P \to A$, $p_2 \colon P \to B$ の組であって、$f \circ p_1 = g \circ p_2$ を満たし、次の性質を持つものをいう。任意の対象 $X$ と、$f \circ x_1 = g \circ x_2$ を満たす任意の射 $x_1 \colon X \to A$, $x_2 \colon X \to B$ に対して、$p_1 \circ u = x_1$ かつ $p_2 \circ u = x_2$ を満たす射 $u \colon X \to P$ がただ一つ存在する。
+
+引き戻しの対象 $P$ を $A \times_C B$ と書き、[strong: ファイバー積]とも呼ぶ。四角形が引き戻しであることを、図 [ref-number c6-fig-pullback] のように、$P$ の角に小さな印 $\lrcorner$ を付けて示す。外側の $X$ からの二本の曲がった射が可換な四角形を作るとき、破線の射 $u$ がただ一つ決まる。
+
+@label c6-fig-pullback
+```tikz caption="引き戻しの四角形と普遍性" alt="P、B、A、C を四隅に置いた四角形の P の角に引き戻しの印を付け、外側の X から A と B へ曲がった矢印 x_1 と x_2、X から P へ破線の矢印 u を描いた図"
+\begin{tikzcd}
+X \arrow[drr, bend left, "x_2"] \arrow[ddr, bend right, "x_1"'] \arrow[dr, dashed, "u" description] & & \\
+  & P \arrow[r, "p_2"] \arrow[d, "p_1"'] \arrow[dr, phantom, "\lrcorner", very near start] & B \arrow[d, "g"] \\
+  & A \arrow[r, "f"'] & C
+\end{tikzcd}
+```
+
+引き戻しは、平行な射ではなく、一点に集まる二本の射に対するイコライザのようなものである。実際、後の命題 [ref-number c6-prop-pb-from-eq] で見るように、引き戻しは積とイコライザから作れる。
+
+@label c6-ex-pullback-set
+@style example
+$\mathbf{Set}$ では、$f \colon A \to C$ と $g \colon B \to C$ の引き戻しは、次の集合と、二つの射影の制限 $p_1(a, b) = a$, $p_2(a, b) = b$ である。
+
+@label c6-eq-pullback-set
+```math
+A \times_C B = \{\, (a, b) \in A \times B \mid f(a) = g(b) \,\}
+```
+
+実際、$f \circ x_1 = g \circ x_2$ なら、$u(t) = (x_1(t), x_2(t))$ は式 [ref-number c6-eq-pullback-set] の集合に入り、条件を満たす $u$ はこれしかない。$C$ の元 $c$ ごとに見ると、$A \times_C B$ は $f^{-1}(c) \times g^{-1}(c)$ をすべての $c$ にわたって集めたものである。ファイバー積という名前は、このことに由来する。
+
+@label c6-ex-pullback-preimage
+@style example
+式 [ref-number c6-eq-pullback-set] で $g$ を部分集合の包含 $B \hookrightarrow C$ にとると、$A \times_C B = \{ (a, b) \mid f(a) = b \}$ は、$a \mapsto (a, f(a))$ によって逆像 $f^{-1}(B) = \{ a \in A \mid f(a) \in B \}$ と同一視できる。さらに $f$ も包含 $A \hookrightarrow C$ なら、引き戻しは共通部分 $A \cap B$ である。また $C$ を一点集合にとると、$f(a) = g(b)$ はいつも成り立ち、引き戻しは積 $A \times B$ になる。一般に、終対象 $1$ への射の引き戻しは積である。
+
+## 積とイコライザから引き戻しを作る
+
+$\mathbf{Set}$ の式 [ref-number c6-eq-pullback-set] は、直積集合の中で方程式を解く形をしている。この形は一般の圏でも使える。射 $f \colon A \to C$ と $g \colon B \to C$ に対し、積 $A \times B$ から $C$ への平行な二つの射
+
+@label c6-eq-pb-pair
+```math
+f \circ \pi_1, \ g \circ \pi_2 \colon A \times B \to C
+```
+
+を考え、そのイコライザ $e \colon E \to A \times B$ をとる（図 [ref-number c6-fig-pb-from-eq]）。
+
+@label c6-fig-pb-from-eq
+```tikz caption="積とイコライザによる引き戻しの構成" alt="E から A×B への射 e、A×B から C への平行な二本の射 f∘π_1 と g∘π_2、A×B から下の A と B への射影 π_1 と π_2 を描いた図"
+\begin{tikzcd}[column sep=large, row sep=large]
+E \arrow[r, "e"] & A \times B \arrow[r, shift left, "f \circ \pi_1"] \arrow[r, shift right, "g \circ \pi_2"'] \arrow[d, "\pi_1"'] \arrow[dr, "\pi_2" near end] & C \\
+  & A & B
+\end{tikzcd}
+```
+
+@label c6-prop-pb-from-eq
+@style proposition
+圏 $\mathcal{C}$ が二項積とイコライザを持つならば、$\mathcal{C}$ は引き戻しを持つ。具体的には、式 [ref-number c6-eq-pb-pair] の二つの射のイコライザを $e \colon E \to A \times B$ とすれば、$(E, \pi_1 \circ e, \pi_2 \circ e)$ は $f$ と $g$ の引き戻しである。
+
+@style proof
+$p_1 = \pi_1 \circ e$, $p_2 = \pi_2 \circ e$ とおく。$e$ は式 [ref-number c6-eq-pb-pair] の二つの射を等しくするので、$f \circ p_1 = f \circ \pi_1 \circ e = g \circ \pi_2 \circ e = g \circ p_2$ となる。次に、$f \circ x_1 = g \circ x_2$ を満たす $x_1 \colon X \to A$, $x_2 \colon X \to B$ をとる。積の普遍性から $x = \langle x_1, x_2 \rangle \colon X \to A \times B$ が定まり、$f \circ \pi_1 \circ x = f \circ x_1 = g \circ x_2 = g \circ \pi_2 \circ x$ となる。イコライザの普遍性から、$e \circ u = x$ を満たす $u \colon X \to E$ がただ一つある。この $u$ は $p_i \circ u = \pi_i \circ x = x_i$ を満たす。逆に $u'$ が $p_i \circ u' = x_i$($i = 1, 2$) を満たせば、$\pi_i \circ (e \circ u') = x_i$ なので積の一意性から $e \circ u' = x$ となり、イコライザの一意性から $u' = u$ である。
+
+$\mathbf{Set}$ では、命題 [ref-number c6-prop-pb-from-eq] の構成は、直積集合 $A \times B$ のうちで方程式 $f(a) = g(b)$ を満たす部分をとることにあたり、式 [ref-number c6-eq-pullback-set] と一致する。逆に、引き戻しと終対象があれば積が作れることは、前節の例で見たとおりである。
+
+## 貼り合わせの補題
+
+引き戻しの四角形を横に二つ並べると、外側にもう一つ四角形ができる。図 [ref-number c6-fig-pasting] の図式を考える。
+
+@label c6-fig-pasting
+```tikz caption="二つの四角形の貼り合わせ" alt="上の段に A、B、C、下の段に D、E、F を並べ、横の矢印 f、g と h、k、縦の矢印 a、b、c で二つの四角形を作り、右の四角形の B の角に引き戻しの印を付けた図"
+\begin{tikzcd}[column sep=large, row sep=large]
+A \arrow[r, "f"] \arrow[d, "a"'] & B \arrow[r, "g"] \arrow[d, "b"] \arrow[dr, phantom, "\lrcorner", very near start] & C \arrow[d, "c"] \\
+D \arrow[r, "h"'] & E \arrow[r, "k"'] & F
+\end{tikzcd}
+```
+
+@label c6-lem-pasting
+@style lemma
+（貼り合わせの補題）図 [ref-number c6-fig-pasting] の二つの四角形がともに可換で、右の四角形が引き戻しであるとする。このとき、左の四角形が引き戻しであることと、外側の長方形（$g \circ f$ と $k \circ h$ を辺とするもの）が引き戻しであることは同値である。
+
+@style proof
+(1) 左の四角形が引き戻しであるとする。$c \circ y = k \circ h \circ x$ を満たす $x \colon X \to D$, $y \colon X \to C$ をとる。右の四角形は引き戻しで、$c \circ y = k \circ (h \circ x)$ なので、$g \circ v = y$ かつ $b \circ v = h \circ x$ を満たす $v \colon X \to B$ がただ一つある。次に左の四角形の普遍性から、$f \circ u = v$ かつ $a \circ u = x$ を満たす $u \colon X \to A$ がただ一つある。この $u$ は $g \circ f \circ u = y$ と $a \circ u = x$ を満たす。一意性を示す。$u'$ も $g \circ f \circ u' = y$ と $a \circ u' = x$ を満たせば、$v' = f \circ u'$ は $g \circ v' = y$ と $b \circ v' = h \circ a \circ u' = h \circ x$ を満たすので、右の四角形の一意性から $v' = v$ となる。すると $u'$ は $f \circ u' = v$ と $a \circ u' = x$ を満たすので、左の四角形の一意性から $u' = u$ である。(2) 外側の長方形が引き戻しであるとする。$b \circ v = h \circ x$ を満たす $v \colon X \to B$, $x \colon X \to D$ をとる。$y = g \circ v$ とおくと $c \circ y = c \circ g \circ v = k \circ b \circ v = k \circ h \circ x$ なので、外側の普遍性から $g \circ f \circ u = y$ かつ $a \circ u = x$ を満たす $u$ がただ一つある。$f \circ u$ と $v$ は、$g$ との合成がともに $y$ であり、$b$ との合成がともに $h \circ x$ である($b \circ f \circ u = h \circ a \circ u = h \circ x$) から、右の四角形の一意性により $f \circ u = v$ となる。$f \circ u' = v$ と $a \circ u' = x$ を満たす $u'$ は外側の条件も満たすので、$u' = u$ である。
+
+補題 [ref-number c6-lem-pasting] の仮定のうち、右の四角形が引き戻しであることは外せない。$\mathbf{Set}$ で考えると、外側の長方形と左の四角形が引き戻しでも、右の四角形が引き戻しとは限らない。たとえば $C$, $E$, $F$ を一点集合とし、$B$ を二点集合、$A$ と $D$ を空集合にとればよい。この補題によって、引き戻しの計算を小さな四角形に分けて行える。逆像の逆像が合成の逆像になること、すなわち $f^{-1}(g^{-1}(S)) = (g \circ f)^{-1}(S)$ も、この補題の特別な場合である。
+
+## 引き戻しとモノ
+
+@label c6-prop-mono-stable
+@style proposition
+図 [ref-number c6-fig-pullback] の四角形が引き戻しで、$g$ がモノならば、$p_1$ もモノである。
+
+@style proof
+$h, k \colon X \to P$ が $p_1 \circ h = p_1 \circ k$ を満たすとする。すると $g \circ p_2 \circ h = f \circ p_1 \circ h = f \circ p_1 \circ k = g \circ p_2 \circ k$ となり、$g$ はモノなので $p_2 \circ h = p_2 \circ k$ を得る。$h$ と $k$ は、$p_1$ との合成も $p_2$ との合成も等しい。引き戻しの普遍性の一意性の部分（$x_1 = p_1 \circ h$, $x_2 = p_2 \circ h$ とおいたもの）から $h = k$ となる。
+
+$\mathbf{Set}$ では、命題 [ref-number c6-prop-mono-stable] は「部分集合の逆像はまた部分集合である」という事実にあたる。モノの性質は、引き戻しで保たれるのである。
+
+射 $f \colon A \to B$ の自分自身との引き戻し $A \times_B A$ を、$f$ の[strong: 核対]と呼ぶ。$\mathbf{Set}$ では核対は $\{ (a, a') \mid f(a) = f(a') \}$ であり、$f$ で同じ値に送られる元の組を集めたものである。$f$ が単射なら、核対は対角集合 $\{ (a, a) \}$ だけになる。この観察は、一般の圏で次の形になる。
+
+@label c6-fig-kernel-pair
+```tikz caption="核対が自明であることを表す四角形" alt="左上に A、右上に A、左下に A、右下に B を置き、上と左の辺を恒等射、右と下の辺を f とし、左上の角に引き戻しの印を付けた図"
+\begin{tikzcd}[column sep=large, row sep=large]
+A \arrow[r, equal] \arrow[d, equal] \arrow[dr, phantom, "\lrcorner", very near start] & A \arrow[d, "f"] \\
+A \arrow[r, "f"'] & B
+\end{tikzcd}
+```
+
+@label c6-prop-mono-kernel
+@style proposition
+射 $f \colon A \to B$ について、次の二つは同値である。(a) $f$ はモノである。(b) 図 [ref-number c6-fig-kernel-pair] の四角形、すなわち $(A, \mathrm{id}_A, \mathrm{id}_A)$ が $f$ と $f$ の引き戻しである。
+
+@style proof
+(a) ならば (b): $f \circ x_1 = f \circ x_2$ を満たす $x_1, x_2 \colon X \to A$ をとる。$f$ はモノなので $x_1 = x_2$ である。$u = x_1$ とおけば $\mathrm{id}_A \circ u = x_1$ かつ $\mathrm{id}_A \circ u = x_2$ を満たし、これを満たす $u$ は $x_1$ のほかにない。(b) ならば (a): $f \circ h = f \circ k$ とする。(b) の普遍性から、$\mathrm{id}_A \circ u = h$ かつ $\mathrm{id}_A \circ u = k$ を満たす $u$ がある。よって $h = u = k$ であり、$f$ はモノである。
+
+命題 [ref-number c6-prop-mono-kernel] によって、モノという性質は引き戻しの言葉で書ける。第3章の関手のうち引き戻しを保つものは、この同値によって、モノも保つ。
+
+## 押し出し
+
+@label c6-def-pushout
+@style definition
+始域が同じ二つの射 $f \colon C \to A$ と $g \colon C \to B$ の[strong: 押し出し]とは、対象 $Q$ と射 $q_1 \colon A \to Q$, $q_2 \colon B \to Q$ の組であって、$q_1 \circ f = q_2 \circ g$ を満たし、$y_1 \circ f = y_2 \circ g$ を満たす任意の射 $y_1 \colon A \to Y$, $y_2 \colon B \to Y$ に対して $u \circ q_1 = y_1$ かつ $u \circ q_2 = y_2$ を満たす $u \colon Q \to Y$ がただ一つ存在するものをいう。
+
+押し出しは $\mathcal{C}^{\mathrm{op}}$ の引き戻しである。押し出しの対象を $A \,⊔_C\, B$ と書き、図 [ref-number c6-fig-pushout] のように、$Q$ の角に印 $\ulcorner$ を付けて示す。双対原理から、エピの押し出しはエピであり、押し出しの貼り合わせの補題も成り立つ。
+
+@label c6-fig-pushout
+```tikz caption="押し出しの四角形と普遍性" alt="C、B、A、Q を四隅に置いた四角形の Q の角に押し出しの印を付け、A と B から外側の Y へ曲がった矢印 y_1 と y_2、Q から Y へ破線の矢印 u を描いた図"
+\begin{tikzcd}
+C \arrow[r, "g"] \arrow[d, "f"'] & B \arrow[d, "q_2"] \arrow[ddr, bend left, "y_2"] & \\
+A \arrow[r, "q_1"'] \arrow[drr, bend right, "y_1"'] & Q \arrow[ul, phantom, "\ulcorner", very near start] \arrow[dr, dashed, "u" description] & \\
+  & & Y
+\end{tikzcd}
+```
+
+@label c6-ex-pushout-set
+@style example
+$\mathbf{Set}$ では、$f \colon C \to A$ と $g \colon C \to B$ の押し出しは、直和 $A \sqcup B$ を、$c \in C$ ごとの関係 $\iota_1(f(c)) \sim \iota_2(g(c))$ で生成される同値関係で割った商集合である。これは、二つの射 $\iota_1 \circ f, \iota_2 \circ g \colon C \to A \sqcup B$ のコイコライザにほかならない。命題 [ref-number c6-prop-pb-from-eq] の双対である。$f$ と $g$ がともに包含で $C = A \cap B$ なら、押し出しは和集合 $A \cup B$ である。
+
+@label c6-ex-pushout-top
+@style example
+$\mathbf{Top}$ でも、押し出しは直和空間の商空間として作れる。商空間には、商写像が連続になる最も細かい位相を入れる。$D^2$ を閉円板とし、その境界の円周 $S^1$ の包含 $i \colon S^1 \to D^2$ を考える。$i$ と $i$ の押し出し $D^2 \,⊔_{S^1}\, D^2$ は、二枚の円板を縁どうしで貼り合わせた空間であり、球面 $S^2$ と同相である（図 [ref-number c6-fig-gluing]）。二つの円周を一点で貼り合わせて八の字の形の空間を作るのも、区間の両端を一点に貼り合わせて円周を作るのも、同じ構成である。
+
+@label c6-fig-gluing
+```tikz caption="二枚の円板を境界で貼り合わせて球面を作る" alt="左に二枚の円板を上下に並べ、境界の円周を太線で示し、右向きの矢印の先に、赤道を破線の楕円で描いた球面を置いた図"
+\tikzset{disk/.style={draw, fill=gray!15, thick}}
+\draw[disk] (0, 1.1) circle (0.75);
+\draw[disk] (0, -1.1) circle (0.75);
+\node at (0, 1.1) {$D^2$};
+\node at (0, -1.1) {$D^2$};
+\node[left] at (-0.8, 1.1) {$S^1$};
+\node[left] at (-0.8, -1.1) {$S^1$};
+\draw[->, thick] (1.3, 0) -- (2.9, 0) node[midway, below] {貼り合わせ};
+\draw[fill=gray!15, thick] (4.6, 0) circle (1.2);
+\draw[dashed] (3.4, 0) arc (180:0:1.2 and 0.35);
+\draw[thick] (3.4, 0) arc (180:360:1.2 and 0.35);
+\node at (4.6, 0.6) {$S^2$};
+\draw[->, dotted] (0.8, 1.3) .. controls (2.1, 1.5) .. (3.3, 0.15);
+\draw[->, dotted] (0.8, -0.9) .. controls (2.1, -1.2) .. (3.3, -0.15);
+```
+
+図 [ref-number c6-fig-gluing] では、二枚の円板の縁がともに球面の赤道に送られる。押し出しの普遍性は、「球面から空間 $Y$ への連続写像を与えることは、上半球と下半球からの連続写像を、赤道の上で値が一致するように与えることと同じである」と述べている。
+
+## 演習問題
+
+@style exercise
+$\mathbf{Set}$ で、恒等写像 $\mathrm{id}_A$ と $\mathrm{id}_A$ のイコライザと、$f \colon A \to B$ と $f$ のイコライザを求めよ。同型射のイコライザについて何が言えるか。
+
+@style exercise
+半順序集合を圏と見なしたとき、イコライザと引き戻しがどうなるかを答えよ。特に、$a \le c$ と $b \le c$ の引き戻しは何か。
+
+@style exercise
+$\mathbf{Set}$ において、$f \colon A \to B$ がエピであることと、$f$ と $f$ の押し出しが $(B, \mathrm{id}_B, \mathrm{id}_B)$ であることが同値であることを示せ。命題 [ref-number c6-prop-mono-kernel] の双対である。
+
+@style exercise
+$\mathcal{C}$ が終対象と引き戻しを持つならば、$\mathcal{C}$ は二項積とイコライザを持つことを示せ。イコライザについては、$f, g \colon A \to B$ に対し $\langle \mathrm{id}_A, f \rangle$ と $\langle \mathrm{id}_A, g \rangle$ の引き戻しを考えよ。
+
+@style exercise
+$\mathbf{Grp}$ で、準同型 $f \colon G \to H$ と自明群からの射 $\{e\} \to H$ の引き戻しが核 $\operatorname{Ker} f$ になることを確かめよ。
+
+@style exercise
+$\mathbf{Top}$ で、閉区間 $[0, 1]$ の両端 $\{0, 1\}$ の包含と、$\{0, 1\}$ から一点空間への写像の押し出しが、円周 $S^1$ と同相であることを説明せよ。

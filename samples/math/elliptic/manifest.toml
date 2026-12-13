@@ -1,0 +1,17 @@
+chapters = ["00-front.gm", "01-curves.gm", "02-discriminant.gm", "03-group.gm", "04-formulas.gm", "05-projective.gm", "06-mordell.gm", "07-torsion.gm", "08-finite.gm", "09-integrals.gm", "10-lattice.gm", "11-torus.gm", "12-properties.gm", "13-jacobi.gm", "14-crypto.gm", "15-answers.gm"]
+
+[metadata]
+id = "urn:uuid:04700000-0000-4000-8000-0000000000b3"
+title = "楕円曲線関数入門"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

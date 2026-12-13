@@ -1,0 +1,151 @@
+@label ch-complete
+# 完備束とブール代数
+
+## 完備束
+
+束では二元の上限と下限が存在するので、帰納法により有限個の元の上限と下限も存在する。無限個の元については、そうとは限らない。
+
+@label def-cpl-complete
+@style definition
+半順序集合 $L$ のすべての部分集合 $S$ について上限と下限が存在するとき、$L$ を[strong: 完備束]という。上限を $\bigvee S$、下限を $\bigwedge S$ と書く。
+
+空集合の上限は $L$ の最小元であり、空集合の下限は $L$ の最大元である。どの元も空集合の上界だからである。したがって完備束は最小元 $0 = \bigvee \varnothing$ と最大元 $1 = \bigwedge \varnothing$ を持つ。
+
+@label prop-cpl-sup-enough
+@style proposition
+半順序集合 $L$ のすべての部分集合が上限を持つなら、$L$ は完備束である。
+
+@style proof
+部分集合 $S$ の下界の全体を $T$ とし、$m = \bigvee T$ とおく。$S$ の各元 $s$ は $T$ の上界なので $m \le s$ であり、$m$ は $S$ の下界、すなわち $m \in T$ である。$T$ のどの元も $m$ 以下なので、$m$ は $S$ の下界のうち最大のもの、すなわち $S$ の下限である。
+
+@label ex-cpl-examples
+@style example
+(1) 有限の束は完備束である。(2) $\mathcal{P}(X)$ は完備束であり、$\bigvee$ と $\bigwedge$ は和集合と共通部分である。(3) 群 $G$ の部分群の束 $\operatorname{Sub}(G)$ は完備束である。部分群の族の共通部分は部分群なので、命題 [ref-number prop-cpl-sup-enough] の双対を使えばよい。結び $\bigvee H_i$ は $\bigcup H_i$ で生成される部分群である。(4) 閉区間 $[0, 1]$ は通常の大小について完備束であるが、$\mathbb{R}$ や $[0, 1] \cap \mathbb{Q}$ は完備束でない。(5) $0$ を含む非負整数の全体は、割り切る関係について完備束である。どの整数も $0$ を割り切るので、$0$ が最大元になる。
+
+## タルスキーの不動点定理
+
+完備束の上の順序を保つ写像は、必ず不動点を持つ。
+
+@label thm-cpl-tarski
+@style theorem
+（タルスキーの不動点定理）$L$ を完備束とし、$f \colon L \to L$ を順序を保つ写像とする。$f(x) = x$ となる $x$ を $f$ の不動点という。このとき $f$ の不動点の全体 $\operatorname{Fix}(f)$ は空でなく、それ自身が（もとの順序について）完備束である。特に最小の不動点と最大の不動点が存在し、次の式で与えられる。
+
+@label eq-cpl-lfp
+```math
+\begin{align}
+\mu f &= \bigwedge \{\, x \in L \mid f(x) \le x \,\} \label{eq-cpl-least} \\
+\nu f &= \bigvee \{\, x \in L \mid x \le f(x) \,\} \label{eq-cpl-greatest}
+\end{align}
+```
+
+@style proof
+$D = \{\, x \mid f(x) \le x \,\}$ とし、$m = \bigwedge D$ とおく。$x \in D$ なら $m \le x$ なので $f(m) \le f(x) \le x$ であり、$f(m)$ は $D$ の下界である。よって $f(m) \le m$、すなわち $m \in D$ である。このとき $f(f(m)) \le f(m)$ なので $f(m) \in D$ であり、$m \le f(m)$ を得る。合わせて $f(m) = m$ である。不動点はすべて $D$ に属するので、$m$ は最小の不動点である。式 [ref-number eq-cpl-greatest] は双対である。最後に、不動点の任意の集合 $S$ について、$u = \bigvee S$ とおくと、区間 $[u, 1] = \{\, x \mid u \le x \,\}$ は完備束であり、$S$ の各元 $s$ について $s = f(s) \le f(u)$ なので $f$ は $[u, 1]$ をそれ自身に写す。$[u, 1]$ に前半を当てはめると、$u$ 以上の最小の不動点が得られ、これが $\operatorname{Fix}(f)$ における $S$ の上限である。命題 [ref-number prop-cpl-sup-enough] により、$\operatorname{Fix}(f)$ は完備束である。
+
+不動点の全体は一般には $L$ の部分束でない。$\operatorname{Fix}(f)$ における二つの不動点の結びは、$L$ における結びより大きくなることがある。
+
+@label ex-cpl-d12
+@style example
+$L = D(12)$ の上の写像 $f$ を、$f(1) = 2$, $f(2) = 2$, $f(3) = 6$, $f(4) = 12$, $f(6) = 6$, $f(12) = 12$ で定める。$a \mid b$ なら $f(a) \mid f(b)$ であることは、七本の被覆の辺について確かめればよい。不動点は $2$, $6$, $12$ であり、鎖をなす。式 [ref-number eq-cpl-least] の集合 $\{\, x \mid f(x) \mid x \,\}$ は $\{2, 6, 12\}$ であり、その下限 $2$ が最小の不動点である。図 [ref-number fig-cpl-fixed] に $f$ を矢印で示した。
+
+@label fig-cpl-fixed
+```tikz caption="$D(12)$ 上の写像 $f$ と不動点（赤丸）" alt="12 の約数のハッセ図に、1 から 2、3 から 6、4 から 12 への赤い曲がった矢印を描き、不動点 2、6、12 を赤い丸で囲んだ図"
+\node (d1) at (0,0) {$1$};
+\node[circle, draw=red, thick, inner sep=1.5pt] (d2) at (1.5,1.2) {$2$};
+\node (d3) at (-1.5,1.2) {$3$};
+\node (d4) at (3,2.4) {$4$};
+\node[circle, draw=red, thick, inner sep=1.5pt] (d6) at (0,2.4) {$6$};
+\node[circle, draw=red, thick, inner sep=1.5pt] (d12) at (1.5,3.6) {$12$};
+\draw (d1) -- (d2) -- (d4) -- (d12) (d1) -- (d3) -- (d6) -- (d12) (d2) -- (d6);
+\draw[->, red, thick] (d1) to[bend right=30] (d2);
+\draw[->, red, thick] (d3) to[bend left=30] (d6);
+\draw[->, red, thick] (d4) to[bend right=30] (d12);
+```
+
+タルスキーの定理は、集合論の古典的な定理に短い証明を与える。
+
+@label thm-cpl-csb
+@style theorem
+（カントール・シュレーダー・ベルンシュタインの定理）単射 $f \colon A \to B$ と $g \colon B \to A$ があれば、全単射 $A \to B$ がある。
+
+@style proof
+$\mathcal{P}(A)$ の上の写像 $\Phi(S) = A \setminus g(B \setminus f(S))$ を考える。$S \subseteq S'$ なら $f(S) \subseteq f(S')$ であり、補集合を二回とるので $\Phi(S) \subseteq \Phi(S')$ となり、$\Phi$ は順序を保つ。定理 [ref-number thm-cpl-tarski] により不動点 $S$ がある。$S = A \setminus g(B \setminus f(S))$ なので、$A \setminus S = g(B \setminus f(S))$ である。そこで $h$ を、$S$ の上では $f$、$A \setminus S$ の上では $g$ の逆写像と定めると、$h$ は $S$ を $f(S)$ に、$A \setminus S$ を $B \setminus f(S)$ に全単射で写し、全体として全単射 $A \to B$ になる。
+
+## ブール代数
+
+集合の束 $\mathcal{P}(X)$ には、結びと交わりのほかに補集合という操作がある。これを抽象したものがブール代数である。
+
+@label def-cpl-boolean
+@style definition
+最小元 $0$ と最大元 $1$ を持つ束 $L$ の元 $x$ に対して、$x \vee y = 1$ かつ $x \wedge y = 0$ となる $y$ を $x$ の[strong: 補元]という。最小元と最大元を持つ分配束で、すべての元が補元を持つものを[strong: ブール代数]という。
+
+@label prop-cpl-complement
+@style proposition
+分配束では、補元は存在すればただ一つである。ブール代数で $x$ の補元を $\neg x$ と書くと、$\neg\neg x = x$ とド・モルガンの法則 $\neg(x \vee y) = \neg x \wedge \neg y$, $\neg(x \wedge y) = \neg x \vee \neg y$ が成り立つ。
+
+@style proof
+$y$ と $y'$ がともに $x$ の補元なら、$y = y \wedge 1 = y \wedge (x \vee y') = (y \wedge x) \vee (y \wedge y') = y \wedge y'$ であり、同様に $y' = y' \wedge y$ なので $y = y'$ である。$\neg\neg x = x$ は、$x$ が $\neg x$ の補元の条件を満たすことと一意性から従う。ド・モルガンの法則は、$\neg x \wedge \neg y$ が $x \vee y$ の補元の条件を満たすことを分配法則で確かめればよい。たとえば $(x \vee y) \vee (\neg x \wedge \neg y) = (x \vee y \vee \neg x) \wedge (x \vee y \vee \neg y) = 1$ である。
+
+$\mathcal{P}(X)$ は補集合を補元とするブール代数である。$M_3$ と $N_5$ では補元が一意でないので、これらはブール代数でない。$D(n)$ がブール代数になるのは、$n$ が平方因子を持たないときに限る。たとえば $D(30)$ は図 [ref-number fig-pos-cube] のように $\mathcal{P}(\{1, 2, 3\})$ と同型であり、$\neg d = 30/d$ である。一方 $D(12)$ では、$2$ の補元となる $d$ は $\operatorname{lcm}(2, d) = 12$ と $\gcd(2, d) = 1$ を満たさなければならないが、そのような約数はない。
+
+ブール代数 $B$ の元 $a \ne 0$ で、$0 < x < a$ となる $x$ がないものを[strong: 原子]という。有限のブール代数は、原子の集合の冪集合と同じものである。
+
+@label thm-cpl-finite-boolean
+@style theorem
+有限のブール代数 $B$ の原子の集合を $A$ とすると、写像 $\theta \colon B \to \mathcal{P}(A)$, $\theta(x) = \{\, a \in A \mid a \le x \,\}$ はブール代数の同型である。特に $B$ の元の個数は $2$ のべきである。
+
+@style proof
+$\theta$ が順序を保ち、$\theta(x \wedge y) = \theta(x) \cap \theta(y)$ となることは定義から明らかである。原子 $a$ について $a \le x \vee y$ なら、分配法則により $a = (a \wedge x) \vee (a \wedge y)$ であり、$a \wedge x$ と $a \wedge y$ はそれぞれ $0$ か $a$ なので、$a \le x$ か $a \le y$ である。よって $\theta(x \vee y) = \theta(x) \cup \theta(y)$ である。単射であることを示すには、$x = \bigvee \theta(x)$ を言えばよい。$y = \bigvee \theta(x) \le x$ とおき、$x \wedge \neg y \ne 0$ と仮定すると、有限性から $x \wedge \neg y$ 以下の原子 $a$ がある。$a \le x$ なので $a \in \theta(x)$ であり $a \le y$ だが、$a \le \neg y$ でもあるので $a \le y \wedge \neg y = 0$ となって矛盾する。よって $x \wedge \neg y = 0$ であり、$x = x \wedge (y \vee \neg y) = x \wedge y = y$ となる。全射であることは、$S \subseteq A$ について $\theta(\bigvee S) = S$ となることを、相異なる原子の交わりが $0$ であることから確かめればよい。
+
+図 [ref-number fig-cpl-b16] は、元の個数が $16$ のブール代数 $\mathcal{P}(\{1, 2, 3, 4\})$ である。部分集合 $\{1, 2\}$ を $12$ のように略記した。各行の元の個数は $1, 4, 6, 4, 1$ であり、二項係数 $\binom{4}{k}$ に等しい。
+
+@label fig-cpl-b16
+```tikz caption="16 元のブール代数 $\mathcal{P}(\{1, 2, 3, 4\})$" alt="空集合を底、1234 を頂点とし、1 元、2 元、3 元の部分集合をそれぞれ 4 個、6 個、4 個ずつ横に並べ、包含関係の被覆を線で結んだハッセ図"
+\node (e) at (0.00,0.0) {$\varnothing$};
+\node (s1) at (-1.95,1.3) {$1$};
+\node (s2) at (-0.65,1.3) {$2$};
+\node (s3) at (0.65,1.3) {$3$};
+\node (s4) at (1.95,1.3) {$4$};
+\node (s12) at (-3.25,2.6) {$12$};
+\node (s13) at (-1.95,2.6) {$13$};
+\node (s14) at (-0.65,2.6) {$14$};
+\node (s23) at (0.65,2.6) {$23$};
+\node (s24) at (1.95,2.6) {$24$};
+\node (s34) at (3.25,2.6) {$34$};
+\node (s123) at (-1.95,3.9) {$123$};
+\node (s124) at (-0.65,3.9) {$124$};
+\node (s134) at (0.65,3.9) {$134$};
+\node (s234) at (1.95,3.9) {$234$};
+\node (s1234) at (0.00,5.2) {$1234$};
+\draw (e) -- (s1) (e) -- (s2) (e) -- (s3) (e) -- (s4) (s1) -- (s12) (s1) -- (s13) (s1) -- (s14) (s2) -- (s12) (s2) -- (s23) (s2) -- (s24) (s3) -- (s13) (s3) -- (s23) (s3) -- (s34) (s4) -- (s14) (s4) -- (s24) (s4) -- (s34) (s12) -- (s123) (s12) -- (s124) (s13) -- (s123) (s13) -- (s134) (s14) -- (s124) (s14) -- (s134) (s23) -- (s123) (s23) -- (s234) (s24) -- (s124) (s24) -- (s234) (s34) -- (s134) (s34) -- (s234) (s123) -- (s1234) (s124) -- (s1234) (s134) -- (s1234) (s234) -- (s1234);
+```
+
+## ストーンの表現定理
+
+無限のブール代数は、原子を持たないこともある。たとえば $\mathbb{R}$ の区間 $[a, b)$, $(-\infty, b)$, $[a, \infty)$ ($a < b$) の有限個の和集合の全体は、補集合と和と共通部分について閉じたブール代数だが、原子を持たない。どの空でない集合も、もっと小さな空でない集合を含むからである。それでも、ブール代数はいつも集合の代数として実現できる。
+
+ブール代数 $B$ の部分集合 $U$ が次の三つを満たすとき、$U$ を[strong: 超フィルター]という。(1) $0 \notin U$。(2) $x, y \in U$ なら $x \wedge y \in U$ であり、$x \in U$, $x \le y$ なら $y \in U$。(3) 各 $x \in B$ について、$x$ と $\neg x$ のちょうど一方が $U$ に属する。超フィルターは、$B$ の元を「真」と「偽」に矛盾なく振り分ける方法と考えられる。
+
+@label thm-cpl-stone
+@style theorem
+（ストーンの表現定理）ブール代数 $B$ の超フィルターの全体を $X$ とする。写像 $x \mapsto \{\, U \in X \mid x \in U \,\}$ は、$B$ から $\mathcal{P}(X)$ への単射なブール代数の準同型である。したがって、どのブール代数も、ある集合の冪集合の部分ブール代数と同型である。
+
+準同型であることは超フィルターの定義から直ちに従う。単射であることは、$x \ne 0$ ならば $x$ を含む超フィルターが存在することに帰着する。有限の場合は原子 $a \le x$ をとって $\{\, y \mid a \le y \,\}$ とすればよいが、無限の場合はツォルンの補題（選択公理と同値な原理）を使って超フィルターを作る。有限のブール代数では、超フィルターは原子と一対一に対応し、ストーンの表現定理は定理 [ref-number thm-cpl-finite-boolean] に一致する。
+
+ストーンはさらに、$X$ に位相を入れると、$B$ が $X$ の開かつ閉な集合の全体として復元されることを示した。これはブール代数と、ある種のコンパクトな位相空間とが、互いに逆向きの対応で結ばれていることを意味する。代数の対象と幾何の対象のあいだに順序を逆にする対応がある、という形は、第11章のガロア接続と第12章のガロア理論でもう一度現れる。
+
+## 演習問題
+
+@style exercise
+完備束 $L$ の上の順序を保つ写像 $f$ について、$0 \le f(0) \le f(f(0)) \le \cdots$ の上限が不動点になるとは限らないことを、例で示せ。$L$ が有限ならば、この列は最小の不動点で止まることを示せ。
+
+@style exercise
+例 [ref-number ex-cpl-d12] の $f$ について、$\operatorname{Fix}(f)$ における $2$ と $6$ の結びと交わりを求め、$D(12)$ における結びと交わりと比べよ。$\operatorname{Fix}(f)$ が $D(12)$ の部分束でない例になるように $f$ を変えよ。
+
+@style exercise
+ブール代数 $B$ に $x + y = (x \wedge \neg y) \vee (\neg x \wedge y)$, $xy = x \wedge y$ と演算を定めると、$B$ は可換環になり、すべての元が $x^2 = x$ を満たすことを示せ。$\mathcal{P}(X)$ では $+$ は何にあたるか。
+
+@style exercise
+$D(n)$ がブール代数であることと、$n$ が平方因子を持たないことが同値であることを示せ。
+
+@style exercise
+$\mathbb{N}$ の有限部分集合と、補集合が有限な部分集合の全体 $B$ はブール代数であることを示せ。$B$ の原子は何か。$B$ の超フィルターのうち、原子で決まらないものがただ一つあることを示せ。
