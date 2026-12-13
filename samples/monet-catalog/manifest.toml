@@ -1,0 +1,12 @@
+chapters = ["catalog.gm", "collection.gm"]
+
+[metadata]
+id = "urn:uuid:c5966263-e1d5-4cb4-9855-ee1c2c9703d6"
+title = "水面の庭"
+language = "ja"
+date = 2026-12-13
+
+[targets.pdf]
+
+[source]
+paragraph-separator = "blank-line"

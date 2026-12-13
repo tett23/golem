@@ -1,0 +1,179 @@
+@label ch-subgroups
+# 部分群と剰余類
+
+## 部分群
+
+群の部分集合のうち、それ自身が同じ演算で群になるものを調べる。
+
+@label def-sub-subgroup
+@style definition
+群 $G$ の部分集合 $H$ が、$G$ の演算について閉じており、その演算で群になるとき、$H$ を $G$ の[strong: 部分群]といい、$H \le G$ と書く。$H \le G$ かつ $H \ne G$ のとき $H < G$ と書き、真部分群という。
+
+$H \le G$ なら、$H$ の単位元は $G$ の単位元 $e$ に等しい。実際、$H$ の単位元 $e_H$ は $e_H e_H = e_H$ を満たし、両辺に $G$ のなかで $e_H^{-1}$ を掛ければ $e_H = e$ を得る。同じ理由で、$H$ のなかでの逆元は $G$ のなかでの逆元に一致する。部分群であるかどうかは、次の一つの条件で判定できる。
+
+@label prop-sub-criterion
+@style proposition
+群 $G$ の空でない部分集合 $H$ が部分群であるための必要十分条件は、すべての $a, b \in H$ について $ab^{-1} \in H$ となることである。
+
+@style proof
+必要であることは明らかである。逆に条件を仮定する。$H$ は空でないので元 $a$ を含み、$e = aa^{-1} \in H$ である。次に $b \in H$ なら $b^{-1} = eb^{-1} \in H$ である。最後に $a, b \in H$ なら $b^{-1} \in H$ なので $ab = a(b^{-1})^{-1} \in H$ である。結合法則は $G$ で成り立つから $H$ でも成り立ち、$H$ は群である。
+
+@label ex-sub-examples
+@style example
+次はどれも部分群である。$\mathbb{Z}$ のなかの $n$ の倍数の全体 $n\mathbb{Z}$。$\mathrm{GL}_n(\mathbb{R})$ のなかの $\mathrm{SL}_n(\mathbb{R})$。$S_n$ のなかの交代群 $A_n$。$D_n$ のなかの回転の全体 $\{e, r, \ldots, r^{n-1}\}$。群 $G$ の[strong: 中心] $Z(G) = \{\, z \in G \mid \text{すべての } g \in G \text{ について } zg = gz \,\}$ も $G$ の部分群である。たとえば $Z(D_4) = \{e, r^2\}$, $Z(Q_8) = \{1, -1\}$ であることが、第1章の乗積表から読み取れる。
+
+部分群の族 $(H_i)_{i \in I}$ の共通部分 $\bigcap_{i \in I} H_i$ も部分群である。命題 [ref-number prop-sub-criterion] の条件が、各 $H_i$ で成り立つからである。そこで、部分集合 $S \subseteq G$ を含む部分群のすべての共通部分を $\langle S \rangle$ と書き、$S$ で[strong: 生成される部分群]と呼ぶ。$\langle S \rangle$ は $S$ を含む最小の部分群であり、$S$ の元とその逆元の有限個の積の全体に等しい。$S = \{a\}$ のときの $\langle a \rangle$ は、第1章で見た巡回群である。
+
+## 巡回群の部分群
+
+巡回群の部分群は、完全に決定できる。
+
+@label thm-sub-cyclic
+@style theorem
+巡回群の部分群は巡回群である。さらに $G = \langle a \rangle$ の位数が $n$ のとき、$n$ の各約数 $d$ について位数 $d$ の部分群がただ一つあり、それは $\langle a^{n/d} \rangle$ である。$G$ の部分群はこれで尽きる。
+
+@style proof
+$H \le \langle a \rangle$ とする。$H = \{e\}$ なら $H = \langle e \rangle$ である。そうでなければ、$a^k \in H$ となる正の整数 $k$ があり、その最小のものを $m$ とする。$a^k \in H$ なら、$k = qm + r$ ($0 \le r < m$) と割ると $a^r = a^k (a^m)^{-q} \in H$ であり、$m$ の最小性から $r = 0$ となる。よって $H = \langle a^m \rangle$ である。位数が $n$ のときは $a^n = e \in H$ なので $m \mid n$ であり、$H = \langle a^m \rangle$ の位数は $n/m$ である。したがって位数 $d$ の部分群は $m = n/d$ のときの $\langle a^{n/d} \rangle$ に限られる。逆に、$\langle a^{n/d} \rangle$ の位数は命題 [ref-number prop-gr-order] により $d$ である。
+
+定理 [ref-number thm-sub-cyclic] により、$\mathbb{Z}/12\mathbb{Z}$ の部分群は $12$ の約数 $1, 2, 3, 4, 6, 12$ に一つずつ対応する。部分群の包含関係を図 [ref-number fig-sub-z12] に示す。この図では、部分群 $H$ が部分群 $K$ に含まれ、そのあいだに別の部分群がないとき、$H$ を下に、$K$ を上に置いて線で結んでいる。このような図を[strong: ハッセ図]という。ハッセ図は第8章で改めて定義する。
+
+@label fig-sub-z12
+```tikz caption="$\mathbb{Z}/12\mathbb{Z}$ の部分群のハッセ図（右は位数）" alt="下から 0、その上に左に 6 で生成される部分群と右に 4 で生成される部分群、その上に 3 と 2 で生成される部分群、いちばん上に全体。右に位数 1、2、3、4、6、12 の目盛り"
+\node (z0) at (0,0) {$\{0\}$};
+\node (z6) at (-1.2,1.1) {$\langle 6 \rangle$};
+\node (z4) at (1.2,1.6) {$\langle 4 \rangle$};
+\node (z3) at (-1.2,2.7) {$\langle 3 \rangle$};
+\node (z2) at (1.2,3.2) {$\langle 2 \rangle$};
+\node (z1) at (0,4.3) {$\mathbb{Z}/12\mathbb{Z}$};
+\draw (z0) -- (z6) -- (z3) -- (z1);
+\draw (z0) -- (z4) -- (z2) -- (z1);
+\draw (z6) -- (z2);
+\foreach \y/\k in {0/1,1.1/2,1.6/3,2.7/4,3.2/6,4.3/12} { \node[blue] at (3.2,\y) {$\k$}; }
+\draw[blue, dashed] (2.8,-0.2) -- (2.8,4.5);
+```
+
+図 [ref-number fig-sub-z12] では、位数の大きい部分群ほど上に来るように置いた。$\langle a \rangle \le \langle b \rangle$ となるのは $\langle b \rangle$ の位数が $\langle a \rangle$ の位数で割り切れるときに限るので、この図は $12$ の約数を割り切る関係で並べた図と同じ形をしている。
+
+## 対称群 $S_3$ の部分群
+
+巡回群でない群の例として、$S_3$ の部分群をすべて求める。ラグランジュの定理（定理 [ref-number thm-sub-lagrange]）を先取りすると、部分群の位数は $6$ の約数 $1, 2, 3, 6$ のどれかである。位数 $2$ の部分群は位数 $2$ の元で生成されるので、三つの互換に対応する $\langle (1\ 2) \rangle$, $\langle (1\ 3) \rangle$, $\langle (2\ 3) \rangle$ の三つである。位数 $3$ の部分群は位数 $3$ の元で生成され、$\langle (1\ 2\ 3) \rangle = \langle (1\ 3\ 2) \rangle = A_3$ ただ一つである。
+
+ほかに部分群がないことも確かめられる。二つの異なる互換を含む部分群は、表 [ref-number tab-gr-s3] によりその積である長さ $3$ の巡回置換を含み、元が $4$ 個以上になるので $S_3$ 全体である。互換と長さ $3$ の巡回置換を含む部分群も、同じ理由で $S_3$ 全体である。こうして $S_3$ の部分群は図 [ref-number fig-sub-s3] の六つになる。
+
+@label fig-sub-s3
+```tikz caption="$S_3$ の部分群のハッセ図" alt="下に単位元だけの部分群、上に S_3。そのあいだに、位数 2 の部分群三つと、少し高い位置に A_3 が並ぶ"
+\node (e) at (0,0) {$\{e\}$};
+\node (t12) at (-2.7,1.6) {$\langle (1\ 2) \rangle$};
+\node (t13) at (-1.1,1.6) {$\langle (1\ 3) \rangle$};
+\node (t23) at (0.5,1.6) {$\langle (2\ 3) \rangle$};
+\node (a3) at (2.4,2.2) {$A_3$};
+\node (s3) at (0,3.6) {$S_3$};
+\foreach \n in {t12,t13,t23,a3} { \draw (e) -- (\n) -- (s3); }
+```
+
+$\mathbb{Z}/12\mathbb{Z}$ の図と比べると、$S_3$ の図には、どの二つも包含関係にない部分群が四つ横に並んでいる。図の形の違いは、第9章と第12章で束の言葉を使って調べる。
+
+## 剰余類
+
+部分群 $H$ を一つ固定し、$G$ の元を $H$ を使って仕分ける。
+
+@label def-sub-coset
+@style definition
+$H \le G$ と $a \in G$ について、$aH = \{\, ah \mid h \in H \,\}$ を $H$ の[strong: 左剰余類]、$Ha = \{\, ha \mid h \in H \,\}$ を[strong: 右剰余類]という。左剰余類の全体の集合を $G/H$ と書く。$G/H$ の元の個数を $H$ の $G$ における[strong: 指数]といい、$[G : H]$ と書く。
+
+@label prop-sub-coset
+@style proposition
+$H \le G$ とする。(1) $a, b \in G$ について、$aH = bH$ となるのは $a^{-1}b \in H$ のときに限る。(2) 二つの左剰余類は、一致するか交わらないかのどちらかである。(3) 各左剰余類 $aH$ と $H$ のあいだには全単射 $h \mapsto ah$ がある。
+
+@style proof
+(1) $aH = bH$ なら $b = be \in aH$ なので、$b = ah$ となる $h \in H$ があり、$a^{-1}b = h \in H$ である。逆に $a^{-1}b = h \in H$ なら、$bH = ahH = aH$ である。最後の等号は $hH = H$ による。(2) $c \in aH \cap bH$ なら $c = ah = bh'$ と書け、$a^{-1}c = h \in H$ と $b^{-1}c = h' \in H$ から、(1) により $aH = cH = bH$ である。(3) 写像 $h \mapsto ah$ は定義から全射であり、命題 [ref-number prop-gr-basic] の (4) により単射である。
+
+$a \sim b$ を $a^{-1}b \in H$ で定めると、これは同値関係であり、その同値類が左剰余類である。命題 [ref-number prop-sub-coset] は、$G$ が同じ大きさの左剰余類に分割されることを述べている。
+
+@label ex-sub-s3-cosets
+@style example
+$G = S_3$, $H = \langle (1\ 2) \rangle = \{e, (1\ 2)\}$ とする。表 [ref-number tab-gr-s3] を使うと、左剰余類と右剰余類は次のようになる。
+
+```math
+\begin{align*}
+&eH = \{e, (1\ 2)\}, && He = \{e, (1\ 2)\}, \\
+&(1\ 3)H = \{(1\ 3), (1\ 2\ 3)\}, && H(1\ 3) = \{(1\ 3), (1\ 3\ 2)\}, \\
+&(2\ 3)H = \{(2\ 3), (1\ 3\ 2)\}, && H(2\ 3) = \{(2\ 3), (1\ 2\ 3)\}
+\end{align*}
+```
+
+どちらも $S_3$ を $2$ 元ずつの三つの組に分けるが、分け方は一致しない。左剰余類と右剰余類が一致する部分群が、第3章で扱う正規部分群である。
+
+## ラグランジュの定理
+
+命題 [ref-number prop-sub-coset] から、有限群の部分群の位数について強い制約が得られる。
+
+@label thm-sub-lagrange
+@style theorem
+（ラグランジュの定理）$G$ を有限群とし、$H \le G$ とする。このとき次が成り立つ。特に、部分群の位数は群の位数を割り切る。
+
+@label eq-sub-lagrange
+```math
+\lvert G \rvert = [G : H]\, \lvert H \rvert
+```
+
+@style proof
+命題 [ref-number prop-sub-coset] の (2) により、$G$ は互いに交わらない $[G : H]$ 個の左剰余類の和集合である。(3) により、各左剰余類の元の個数は $\lvert H \rvert$ である。よって式 [ref-number eq-sub-lagrange] が成り立つ。
+
+ラグランジュの定理から、いくつかの帰結が直ちに得られる。
+
+@label cor-sub-lagrange
+@style corollary
+$G$ を位数 $n$ の有限群とする。(1) 各元 $a \in G$ の位数は $n$ を割り切り、$a^n = e$ である。(2) $n$ が素数なら、$G$ は巡回群であり、単位元以外のどの元も生成元である。
+
+@style proof
+(1) 命題 [ref-number prop-gr-order] により $\operatorname{ord}(a) = \lvert \langle a \rangle \rvert$ であり、これは定理 [ref-number thm-sub-lagrange] により $n$ を割り切る。$n = \operatorname{ord}(a)\, m$ と書けば $a^n = (a^{\operatorname{ord}(a)})^m = e$ である。(2) $a \ne e$ なら $\operatorname{ord}(a)$ は $1$ でない $n$ の約数であり、$n$ が素数なので $n$ に等しい。よって $\langle a \rangle = G$ である。
+
+整数 $n \ge 2$ について、$n$ と互いに素な余りの類は $n$ を法とする掛け算について群をなす。この群を $(\mathbb{Z}/n\mathbb{Z})^{\times}$ と書き、その位数をオイラーの関数 $\varphi(n)$ で表す。系 [ref-number cor-sub-lagrange] をこの群に当てはめると、整数論の古典的な定理が得られる。
+
+@label cor-sub-euler
+@style corollary
+（オイラーの定理）$\gcd(a, n) = 1$ なら $a^{\varphi(n)} \equiv 1 \pmod{n}$ である。特に素数 $p$ と $p$ で割り切れない $a$ について $a^{p-1} \equiv 1 \pmod{p}$ である（フェルマーの小定理）。
+
+ラグランジュの定理の逆は成り立たない。$12$ 個の元を持つ交代群 $A_4$ には、$6$ は $12$ の約数であるにもかかわらず、位数 $6$ の部分群がない。このことは第3章の演習問題で示す。
+
+## 二つの部分群の積
+
+二つの部分群 $H$, $K$ に対して、$HK = \{\, hk \mid h \in H,\ k \in K \,\}$ とおく。$HK$ は部分群になるとは限らないが、その元の個数は次のように数えられる。
+
+@label prop-sub-product
+@style proposition
+$H$, $K$ を有限群 $G$ の部分群とすると、次が成り立つ。
+
+@label eq-sub-product
+```math
+\lvert HK \rvert = \frac{\lvert H \rvert\, \lvert K \rvert}{\lvert H \cap K \rvert}
+```
+
+@style proof
+写像 $H \times K \to HK$, $(h, k) \mapsto hk$ は全射である。$hk = h'k'$ となるのは、$x = h^{-1}h' = k k'^{-1}$ とおくと $x \in H \cap K$ であり、$h' = hx$, $k' = x^{-1}k$ となるときに限る。逆にどの $x \in H \cap K$ についても $(hx, x^{-1}k)$ は同じ積を与える。したがって、各元 $hk$ の逆像はちょうど $\lvert H \cap K \rvert$ 個の元からなり、式 [ref-number eq-sub-product] が従う。
+
+たとえば $S_3$ で $H = \langle (1\ 2) \rangle$, $K = \langle (1\ 3) \rangle$ とすると、$\lvert HK \rvert = 2 \cdot 2 / 1 = 4$ である。$4$ は $6$ を割り切らないので、ラグランジュの定理により $HK$ は部分群ではない。
+
+## 演習問題
+
+@style exercise
+群 $G$ の空でない有限部分集合 $H$ が演算について閉じていれば、$H$ は部分群であることを示せ。無限の部分集合ではこれが成り立たない例を挙げよ。
+
+@style exercise
+$D_4$ の部分群をすべて求め、図 [ref-number fig-sub-s3] にならってハッセ図を描け。（部分群は全部で $10$ 個ある。答えは第12章で確かめる。）
+
+@style exercise
+$\mathbb{Z}/12\mathbb{Z}$ の各元の位数を求め、各部分群の生成元をすべて挙げよ。
+
+@style exercise
+$H$, $K$ を $G$ の部分群とする。$HK$ が部分群になるのは $HK = KH$ のときに限ることを示せ。
+
+@style exercise
+位数 $4$ の群は、$\mathbb{Z}/4\mathbb{Z}$ かクラインの四元群 $V_4$ と同じ乗積表を持つことを示せ。
+
+@style exercise
+$H \le K \le G$ で、$G$ が有限群なら $[G : H] = [G : K]\,[K : H]$ であることを示せ。
+
+@style exercise
+$\varphi(n)$ を $n = 12$ と $n = 15$ について求め、$7^{\varphi(12)}$ を $12$ で割った余りを、オイラーの定理を使って求めよ。

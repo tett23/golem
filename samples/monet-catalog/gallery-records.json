@@ -1,0 +1,1198 @@
+[
+  {
+    "title": "Bridge on the Saône River at Mâcon",
+    "artist": "Jean-Baptiste-Camille Corot",
+    "date": "1834",
+    "medium": "oil on paper on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52166",
+    "image": "https://api.nga.gov/iiif/173199d6-cab0-4c52-9d36-25da0c54f10e/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52166",
+    "accession": "1970.17.22",
+    "path": "gallery/washington52166.jpg",
+    "pixels": [
+      4096,
+      3012
+    ],
+    "sha256": "a2cd70adc7f10943116aec0918de50a9ea9c908bdd722647ddddc53120ceea16",
+    "catalogueNumber": 5,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      120.89
+    ],
+    "page": 10
+  },
+  {
+    "title": "Washerwomen at the Oise River near Valmondois",
+    "artist": "Charles-François Daubigny",
+    "date": "1865",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/35087",
+    "image": "https://api.nga.gov/iiif/3a27c023-34bd-4171-aeea-1e243969c130/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "35087",
+    "accession": "1949.1.3",
+    "path": "gallery/washington35087.jpg",
+    "pixels": [
+      4096,
+      2124
+    ],
+    "sha256": "a9cb2d0fbfe3c1776ff8394945ac002ae4a3cc0ad9d64687c55e8725b18700f3",
+    "catalogueNumber": 6,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      85.25
+    ],
+    "page": 11
+  },
+  {
+    "title": "River View",
+    "artist": "Jean-Baptiste-Camille Corot",
+    "date": "1868/1872",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/35086",
+    "image": "https://api.nga.gov/iiif/28847b06-0eb8-406e-befc-5867fd9651c2/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "35086",
+    "accession": "1949.1.2",
+    "path": "gallery/washington35086.jpg",
+    "pixels": [
+      4096,
+      3246
+    ],
+    "sha256": "c9fa41d63ff3b5aab009ae71311c15334051277e705717e8b76e3390463b6be1",
+    "catalogueNumber": 7,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      130.28
+    ],
+    "page": 12
+  },
+  {
+    "title": "Houses on the Achterzaan",
+    "artist": "Claude Monet",
+    "date": "1871",
+    "medium": "Oil on canvas",
+    "collection": "Met",
+    "source": "https://commons.wikimedia.org/wiki/File:Houses_on_the_Achterzaan_MET_DT719.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/07/Houses_on_the_Achterzaan_MET_DT719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC0",
+    "id": "57395705",
+    "accession": "",
+    "path": "gallery/met57395705.jpg",
+    "pixels": [
+      3811,
+      2506
+    ],
+    "sha256": "dde52aba81dec961267634d35cc2a2e5c064dbb6558674393877ae297bd8fc86",
+    "catalogueNumber": 8,
+    "section": "川と橋",
+    "effectivePpi": 588.8,
+    "placedMm": [
+      164.39,
+      108.1
+    ],
+    "page": 13
+  },
+  {
+    "title": "Boulevard Héloïse, Argenteuil",
+    "artist": "Alfred Sisley",
+    "date": "1872",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52226",
+    "image": "https://api.nga.gov/iiif/0408957a-17a2-49d8-96dd-f3ee2acb77b3/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52226",
+    "accession": "1970.17.82",
+    "path": "gallery/washington52226.jpg",
+    "pixels": [
+      4096,
+      2675
+    ],
+    "sha256": "da19d2498c5b7c34dfac6f3926f49582fd3f231b318fc6450dd525d236fd22db",
+    "catalogueNumber": 9,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      107.36
+    ],
+    "page": 14
+  },
+  {
+    "title": "Sunset on the River",
+    "artist": "Charles-François Daubigny",
+    "date": "1874",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/195142",
+    "image": "https://api.nga.gov/iiif/6cee81b7-71a6-4cc4-9446-2ada168eebc2/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "195142",
+    "accession": "2014.136.28",
+    "path": "gallery/washington195142.jpg",
+    "pixels": [
+      4096,
+      2369
+    ],
+    "sha256": "8a9f73f35b197e4fbc7bf5a100d100e78da35d44d313af98edecfec7dcad5c1e",
+    "catalogueNumber": 10,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      95.08
+    ],
+    "page": 15
+  },
+  {
+    "title": "The Bridge at Argenteuil",
+    "artist": "Claude Monet",
+    "date": "1874",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61374",
+    "image": "https://api.nga.gov/iiif/7372b15a-3830-43bf-8c41-4836619312b7/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61374",
+    "accession": "1983.1.24",
+    "path": "gallery/washington61374.jpg",
+    "pixels": [
+      4096,
+      3071
+    ],
+    "sha256": "e34509ef9b4b6ffcb64fe9dfdb595ef359d24ffe4b1b80ac8eee63793a8531c6",
+    "catalogueNumber": 11,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      123.26
+    ],
+    "page": 16
+  },
+  {
+    "title": "The Banks of the Oise",
+    "artist": "Alfred Sisley",
+    "date": "1877/1878",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46689",
+    "image": "https://api.nga.gov/iiif/a167f440-ad1c-481e-ada0-2f6962d54e64/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46689",
+    "accession": "1963.10.214",
+    "path": "gallery/washington46689.jpg",
+    "pixels": [
+      4096,
+      3394
+    ],
+    "sha256": "1bffa217014b8a2a7976cef69f33007a207270c21dd10b978fc62fcd7a861411",
+    "catalogueNumber": 12,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      136.22
+    ],
+    "page": 17
+  },
+  {
+    "title": "Banks of the Seine, Vétheuil",
+    "artist": "Claude Monet",
+    "date": "1880",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46652",
+    "image": "https://api.nga.gov/iiif/5dd2009f-7782-43d8-9892-be5733d8f43b/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46652",
+    "accession": "1963.10.177",
+    "path": "gallery/washington46652.jpg",
+    "pixels": [
+      4096,
+      2985
+    ],
+    "sha256": "65e5e19dccdff6b90298bd1a4ad3ce3691098a815eb5f27b32066de842fcf483",
+    "catalogueNumber": 13,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      119.8
+    ],
+    "page": 18
+  },
+  {
+    "title": "Vétheuil in Summer",
+    "artist": "Claude Monet",
+    "date": "1880",
+    "medium": "Oil on canvas",
+    "collection": "Met",
+    "source": "https://commons.wikimedia.org/wiki/File:V%C3%A9theuil_in_Summer_MET_DT1898.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/f/f7/V%C3%A9theuil_in_Summer_MET_DT1898.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC0",
+    "id": "57670806",
+    "accession": "",
+    "path": "gallery/met57670806.jpg",
+    "pixels": [
+      3811,
+      2292
+    ],
+    "sha256": "9e4a00631651c5d5ec0b66e475fda836b5c9093dc182d87cf4dc1d88d84dafdd",
+    "catalogueNumber": 14,
+    "section": "川と橋",
+    "effectivePpi": 588.8,
+    "placedMm": [
+      164.39,
+      98.87
+    ],
+    "page": 19
+  },
+  {
+    "title": "Île aux Fleurs near Vétheuil",
+    "artist": "Claude Monet",
+    "date": "1880",
+    "medium": "Oil on canvas",
+    "collection": "Met",
+    "source": "https://commons.wikimedia.org/wiki/File:%C3%8Ele_aux_Fleurs_near_V%C3%A9theuil_MET_DT1901.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a8/%C3%8Ele_aux_Fleurs_near_V%C3%A9theuil_MET_DT1901.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC0",
+    "id": "57670843",
+    "accession": "",
+    "path": "gallery/met57670843.jpg",
+    "pixels": [
+      3809,
+      3083
+    ],
+    "sha256": "a2765ba1cbcda5bae4b7fd585e820e409176efebfecace7ea0b102c65992f543",
+    "catalogueNumber": 15,
+    "section": "川と橋",
+    "effectivePpi": 588.5,
+    "placedMm": [
+      164.39,
+      133.06
+    ],
+    "page": 20
+  },
+  {
+    "title": "The Seine at Giverny",
+    "artist": "Claude Monet",
+    "date": "1897",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46655",
+    "image": "https://api.nga.gov/iiif/9b536eb8-6b53-42d5-aa3c-5e8b02f0b37a/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46655",
+    "accession": "1963.10.180",
+    "path": "gallery/washington46655.jpg",
+    "pixels": [
+      4096,
+      3306
+    ],
+    "sha256": "944863b119b54b2af65d6a285718ae74d38ea026082d3326217330d48961ea12",
+    "catalogueNumber": 16,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      132.69
+    ],
+    "page": 21
+  },
+  {
+    "title": "Argenteuil",
+    "artist": "Claude Monet",
+    "date": "c. 1872",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52186",
+    "image": "https://api.nga.gov/iiif/c6780a7f-2720-433c-9562-552c996c6d04/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52186",
+    "accession": "1970.17.42",
+    "path": "gallery/washington52186.jpg",
+    "pixels": [
+      4096,
+      3131
+    ],
+    "sha256": "f5181643ba0f713c574db7b9f3bd044361fad1534aedad2d634fa1d385318076",
+    "catalogueNumber": 17,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      125.66
+    ],
+    "page": 22
+  },
+  {
+    "title": "Bridge at Argenteuil on a Gray Day",
+    "artist": "Claude Monet",
+    "date": "c. 1876",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52188",
+    "image": "https://api.nga.gov/iiif/823405e0-599f-4fd8-ae71-4d901edc36b0/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52188",
+    "accession": "1970.17.44",
+    "path": "gallery/washington52188.jpg",
+    "pixels": [
+      4096,
+      3085
+    ],
+    "sha256": "6b056fda6a1ebe2e2e0cfd0d72b4655a84b743b1f0852feeebe92f347a36ea5e",
+    "catalogueNumber": 18,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      123.82
+    ],
+    "page": 23
+  },
+  {
+    "title": "The Blue River",
+    "artist": "Auguste Renoir",
+    "date": "c. 1890/1900",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52219",
+    "image": "https://api.nga.gov/iiif/6d47c316-c131-460f-9b1e-77f501bf0633/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52219",
+    "accession": "1970.17.75",
+    "path": "gallery/washington52219.jpg",
+    "pixels": [
+      4096,
+      3262
+    ],
+    "sha256": "4359541cd663734f4e8463c74301b58790ebb4addd315ed19489ec6db71d04eb",
+    "catalogueNumber": 19,
+    "section": "川と橋",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      130.92
+    ],
+    "page": 24
+  },
+  {
+    "title": "Landscape at Les Pâtis, Pontoise",
+    "artist": "Camille Pissarro",
+    "date": "1868",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/72886",
+    "image": "https://api.nga.gov/iiif/39a9ac6c-8098-491f-8a9f-b517567275d5/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "72886",
+    "accession": "1991.101.1",
+    "path": "gallery/washington72886.jpg",
+    "pixels": [
+      4096,
+      3321
+    ],
+    "sha256": "edcc3cc63bdef01ac0db68340a3086837ca2689496faee1366f4afcdea06f9e7",
+    "catalogueNumber": 20,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      133.29
+    ],
+    "page": 25
+  },
+  {
+    "title": "Landscape, Ile-de-France",
+    "artist": "Camille Pissarro",
+    "date": "1873",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/164950",
+    "image": "https://api.nga.gov/iiif/30176908-83b2-4f53-9e84-1af98c8db759/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "164950",
+    "accession": "2014.18.40",
+    "path": "gallery/washington164950.jpg",
+    "pixels": [
+      4096,
+      2763
+    ],
+    "sha256": "2fb79080f0110eef10cab910287c5a5afabd4eabda3dd76383da9467d8d255e9",
+    "catalogueNumber": 21,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      110.89
+    ],
+    "page": 26
+  },
+  {
+    "title": "Spring (Fruit Trees in Bloom)",
+    "artist": "Claude Monet",
+    "date": "1873",
+    "medium": "Oil on canvas",
+    "collection": "Met",
+    "source": "https://commons.wikimedia.org/wiki/File:Spring_(Fruit_Trees_in_Bloom)_MET_DT1902.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a6/Spring_%28Fruit_Trees_in_Bloom%29_MET_DT1902.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC0",
+    "id": "57670802",
+    "accession": "",
+    "path": "gallery/met57670802.jpg",
+    "pixels": [
+      3811,
+      2363
+    ],
+    "sha256": "08c31777b1a7385dc1eef6cc58e2b095a00906d6359f0ff19454de6690b077ba",
+    "catalogueNumber": 22,
+    "section": "庭と岸辺",
+    "effectivePpi": 588.8,
+    "placedMm": [
+      164.39,
+      101.93
+    ],
+    "page": 27
+  },
+  {
+    "title": "The Artist's Garden in Argenteuil (A Corner of the Garden with Dahlias)",
+    "artist": "Claude Monet",
+    "date": "1873",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/72138",
+    "image": "https://api.nga.gov/iiif/4196f97b-1edb-4fae-aa9f-882afe35978b/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "72138",
+    "accession": "1991.27.1",
+    "path": "gallery/washington72138.jpg",
+    "pixels": [
+      4096,
+      3064
+    ],
+    "sha256": "5e427556ca96ad1fa89681b2bc35f4701d795106f0b6c51f102d8eac393d294e",
+    "catalogueNumber": 23,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      122.97
+    ],
+    "page": 28
+  },
+  {
+    "title": "The Artist's Garden at Vétheuil",
+    "artist": "Claude Monet",
+    "date": "1881",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52189",
+    "image": "https://api.nga.gov/iiif/9fc88734-2f9a-4da8-8d46-2b570b201223/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52189",
+    "accession": "1970.17.45",
+    "path": "gallery/washington52189.jpg",
+    "pixels": [
+      3273,
+      4096
+    ],
+    "sha256": "6820e478ba891b99fed87d0f612a71506749a2bbb09ee2b182cf65731cc4902a",
+    "catalogueNumber": 24,
+    "section": "庭と岸辺",
+    "effectivePpi": 584.0,
+    "placedMm": [
+      142.36,
+      178.15
+    ],
+    "page": 29
+  },
+  {
+    "title": "Dahlias, Garden at Petit Gennevilliers",
+    "artist": "Gustave Caillebotte",
+    "date": "1893",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/110067",
+    "image": "https://api.nga.gov/iiif/db9c0b9a-9e47-45a3-837f-554a8871710f/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "110067",
+    "accession": "2016.48.1",
+    "path": "gallery/washington110067.jpg",
+    "pixels": [
+      2934,
+      4096
+    ],
+    "sha256": "cec58663b954374eea9abf44ad96ba763a25815225ad022b68675d8fb95ce648",
+    "catalogueNumber": 25,
+    "section": "庭と岸辺",
+    "effectivePpi": 584.0,
+    "placedMm": [
+      127.61,
+      178.15
+    ],
+    "page": 30
+  },
+  {
+    "title": "The Artist's Garden at Eragny",
+    "artist": "Camille Pissarro",
+    "date": "1898",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52198",
+    "image": "https://api.nga.gov/iiif/e291058c-0769-493c-a5f3-8e0e64e9ea46/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52198",
+    "accession": "1970.17.54",
+    "path": "gallery/washington52198.jpg",
+    "pixels": [
+      4096,
+      3259
+    ],
+    "sha256": "bdbb892214356cc55f8bd00a93e3573b2361f1551a9dd36141680f9ae6d377a6",
+    "catalogueNumber": 26,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      130.8
+    ],
+    "page": 31
+  },
+  {
+    "title": "Landscape",
+    "artist": "Jean-Baptiste-Camille Corot",
+    "date": "c. 1870/1875",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/195138",
+    "image": "https://api.nga.gov/iiif/64190215-4741-4d33-a20d-be79ef4202c1/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "195138",
+    "accession": "2015.143.9",
+    "path": "gallery/washington195138.jpg",
+    "pixels": [
+      4096,
+      2978
+    ],
+    "sha256": "4faddb624662ec8a9197211942bc996e2e624f99f84bd3ae46205f142759b744",
+    "catalogueNumber": 27,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      119.52
+    ],
+    "page": 32
+  },
+  {
+    "title": "Landscape, Distant Village",
+    "artist": "Charles-François Daubigny",
+    "date": "c. 1870/1875",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/177919",
+    "image": "https://api.nga.gov/iiif/35295bb4-6f47-432f-9253-f1c2e6fa4ce4/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "177919",
+    "accession": "2015.19.10",
+    "path": "gallery/washington177919.jpg",
+    "pixels": [
+      4096,
+      2574
+    ],
+    "sha256": "40f589bebbd6b4f985c98bfa523e28d3d484a70adb8ced74803ca052efa56767",
+    "catalogueNumber": 28,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      103.31
+    ],
+    "page": 33
+  },
+  {
+    "title": "Landscape at Vétheuil",
+    "artist": "Auguste Renoir",
+    "date": "c. 1890",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52216",
+    "image": "https://api.nga.gov/iiif/c986c2b3-cb9f-4c57-a888-217eedc8330a/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52216",
+    "accession": "1970.17.72",
+    "path": "gallery/washington52216.jpg",
+    "pixels": [
+      4096,
+      2819
+    ],
+    "sha256": "cc81e851a2c39dcbe0b2e2904284222b3076fc6706ea2860f266ca23bb6c1e90",
+    "catalogueNumber": 29,
+    "section": "庭と岸辺",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      113.14
+    ],
+    "page": 34
+  },
+  {
+    "title": "Charing Cross Bridge, London",
+    "artist": "Camille Pissarro",
+    "date": "1890",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/66430",
+    "image": "https://api.nga.gov/iiif/b4419dc5-cea3-4a69-9c48-60a896901ca1/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "66430",
+    "accession": "1985.64.32",
+    "path": "gallery/washington66430.jpg",
+    "pixels": [
+      4096,
+      2658
+    ],
+    "sha256": "2428def057972bd11cc79d6b9a406bab1581e22362d234094d25a80b9e760341",
+    "catalogueNumber": 30,
+    "section": "水面と光",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      106.68
+    ],
+    "page": 35
+  },
+  {
+    "title": "Waterloo Bridge, Gray Day",
+    "artist": "Claude Monet",
+    "date": "1903",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46658",
+    "image": "https://api.nga.gov/iiif/5f0f2f71-1428-4fc7-a951-0fab4fe39ffd/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46658",
+    "accession": "1963.10.183",
+    "path": "gallery/washington46658.jpg",
+    "pixels": [
+      4096,
+      2641
+    ],
+    "sha256": "42ac83c1ff7f8d5f389b93540fca4c14575619f7870ab5988725e798c7339454",
+    "catalogueNumber": 31,
+    "section": "水面と光",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      106.0
+    ],
+    "page": 36
+  },
+  {
+    "title": "Waterloo Bridge, London, at Dusk",
+    "artist": "Claude Monet",
+    "date": "1904",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61377",
+    "image": "https://api.nga.gov/iiif/a7858589-5528-4273-bb1a-638c6a3caca7/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61377",
+    "accession": "1983.1.27",
+    "path": "gallery/washington61377.jpg",
+    "pixels": [
+      4096,
+      2630
+    ],
+    "sha256": "f2c1ee3b5147d869894a12d46736dd9536122e082f69aa7291fd13e4768c5699",
+    "catalogueNumber": 32,
+    "section": "水面と光",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      105.56
+    ],
+    "page": 37
+  },
+  {
+    "title": "Waterloo Bridge, London, at Sunset",
+    "artist": "Claude Monet",
+    "date": "1904",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61378",
+    "image": "https://api.nga.gov/iiif/e5c0853d-e3ac-49c2-884e-c0ac3b0af597/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61378",
+    "accession": "1983.1.28",
+    "path": "gallery/washington61378.jpg",
+    "pixels": [
+      4096,
+      2886
+    ],
+    "sha256": "dc9c4bb4e459809443a40a568e2ca938d49a01f38b1d00d73487386697a36d67",
+    "catalogueNumber": 33,
+    "section": "水面と光",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      115.83
+    ],
+    "page": 38
+  },
+  {
+    "title": "Two Women Chatting by the Sea, St. Thomas",
+    "artist": "Camille Pissarro",
+    "date": "1856",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/66428",
+    "image": "https://api.nga.gov/iiif/fdfa01c4-7334-4a34-a1fa-64429773e96e/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "66428",
+    "accession": "1985.64.30",
+    "path": "gallery/washington66428.jpg",
+    "pixels": [
+      4096,
+      2754
+    ],
+    "sha256": "454ab8f7f69f6580cb63a472125462f4f6ab7968c9af839343cdd9372c8a3623",
+    "catalogueNumber": 34,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      110.53
+    ],
+    "page": 39
+  },
+  {
+    "title": "Festival in the Harbor of Honfleur",
+    "artist": "Eugène Boudin",
+    "date": "1858",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61360",
+    "image": "https://api.nga.gov/iiif/d6f248cf-a24b-4053-9d2a-b22c2276836d/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61360",
+    "accession": "1983.1.10",
+    "path": "gallery/washington61360.jpg",
+    "pixels": [
+      4096,
+      2794
+    ],
+    "sha256": "2c5bb1a07a1ad4489780d83301aa9eb9d6c90876fa5a302ba039980b09037b24",
+    "catalogueNumber": 35,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      112.14
+    ],
+    "page": 40
+  },
+  {
+    "title": "Beach Scene",
+    "artist": "Eugène Boudin",
+    "date": "1862",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61363",
+    "image": "https://api.nga.gov/iiif/208a01da-c708-4b7e-980b-9dfffb94cbf1/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61363",
+    "accession": "1983.1.13",
+    "path": "gallery/washington61363.jpg",
+    "pixels": [
+      4096,
+      2660
+    ],
+    "sha256": "bd1f4070aee2b54ecaf9e3098cda4fb46a2973e14da24406cb8ba547a1cb2090",
+    "catalogueNumber": 36,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      106.76
+    ],
+    "page": 41
+  },
+  {
+    "title": "Beach Scene at Trouville",
+    "artist": "Eugène Boudin",
+    "date": "1863",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61364",
+    "image": "https://api.nga.gov/iiif/85f2142e-1b34-4e75-a077-62de44276f88/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61364",
+    "accession": "1983.1.14",
+    "path": "gallery/washington61364.jpg",
+    "pixels": [
+      4096,
+      2461
+    ],
+    "sha256": "ccd4228e86376fb541396837395b9b9c2a02a0752684a6a81ed049a4d2ee63bf",
+    "catalogueNumber": 37,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      98.77
+    ],
+    "page": 42
+  },
+  {
+    "title": "The Beach at Villerville",
+    "artist": "Eugène Boudin",
+    "date": "1864",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46479",
+    "image": "https://api.nga.gov/iiif/b94db39d-9c08-4e31-9373-a042b662ead6/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46479",
+    "accession": "1963.10.4",
+    "path": "gallery/washington46479.jpg",
+    "pixels": [
+      4096,
+      2430
+    ],
+    "sha256": "b8c72d5a9f972d03de01573ada3d1fa4286effee4bed81a48ea3466678ed0148",
+    "catalogueNumber": 38,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      97.53
+    ],
+    "page": 43
+  },
+  {
+    "title": "Beach at Trouville",
+    "artist": "Eugène Boudin",
+    "date": "1864/1865",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52156",
+    "image": "https://api.nga.gov/iiif/c50251b6-5e1f-4fdc-a37c-153a42b2fe2b/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52156",
+    "accession": "1970.17.12",
+    "path": "gallery/washington52156.jpg",
+    "pixels": [
+      4096,
+      2200
+    ],
+    "sha256": "547700ae0da370502bf0eee3820ca29b1d59662a9bc9614eabd22b6ef3f76d97",
+    "catalogueNumber": 39,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      88.3
+    ],
+    "page": 44
+  },
+  {
+    "title": "Regatta at Sainte-Adresse",
+    "artist": "Claude Monet",
+    "date": "1867",
+    "medium": "Oil on canvas",
+    "collection": "Met",
+    "source": "https://commons.wikimedia.org/wiki/File:Regatta_at_Sainte-Adresse_MET_DT1401.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2c/Regatta_at_Sainte-Adresse_MET_DT1401.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC0",
+    "id": "57670838",
+    "accession": "",
+    "path": "gallery/met57670838.jpg",
+    "pixels": [
+      3811,
+      2822
+    ],
+    "sha256": "92c1e29c24291ea09389798d0d809f1fcc14696df525e07a5208e8cfec80ef47",
+    "catalogueNumber": 40,
+    "section": "海と港",
+    "effectivePpi": 588.8,
+    "placedMm": [
+      164.39,
+      121.73
+    ],
+    "page": 45
+  },
+  {
+    "title": "Ships Riding on the Seine at Rouen",
+    "artist": "Claude Monet",
+    "date": "1872/1873",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52187",
+    "image": "https://api.nga.gov/iiif/73069488-cbc0-412b-a9fd-8094e24e2915/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52187",
+    "accession": "1970.17.43",
+    "path": "gallery/washington52187.jpg",
+    "pixels": [
+      4096,
+      3332
+    ],
+    "sha256": "fda793e713841a1219c163102087e1f5688e5870a8636142fb4c7ad11c35726a",
+    "catalogueNumber": 41,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      133.73
+    ],
+    "page": 46
+  },
+  {
+    "title": "Regatta at Argenteuil",
+    "artist": "Auguste Renoir",
+    "date": "1874",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52203",
+    "image": "https://api.nga.gov/iiif/bb8d8019-7d4b-4b27-8098-436ff7b1d3f6/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52203",
+    "accession": "1970.17.59",
+    "path": "gallery/washington52203.jpg",
+    "pixels": [
+      4096,
+      2893
+    ],
+    "sha256": "9187bf58ca120f61260d5a61033c178a6bd60f3d6c47edf401337c9dd7647aa1",
+    "catalogueNumber": 42,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      116.11
+    ],
+    "page": 47
+  },
+  {
+    "title": "Women on the Beach at Berck",
+    "artist": "Eugène Boudin",
+    "date": "1881",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52159",
+    "image": "https://api.nga.gov/iiif/02c8ff0d-dc16-4120-b611-90a2ed8de407/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52159",
+    "accession": "1970.17.15",
+    "path": "gallery/washington52159.jpg",
+    "pixels": [
+      4096,
+      2818
+    ],
+    "sha256": "a7a17707d893ab7c166d564b5015888e55d797b5481ca1892fc11ca252f0c393",
+    "catalogueNumber": 43,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      113.1
+    ],
+    "page": 48
+  },
+  {
+    "title": "Entrance to the Harbor, Le Havre",
+    "artist": "Eugène Boudin",
+    "date": "1883",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61366",
+    "image": "https://api.nga.gov/iiif/05d1b6ea-8357-4fe6-a2ca-2db4fff480c6/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61366",
+    "accession": "1983.1.16",
+    "path": "gallery/washington61366.jpg",
+    "pixels": [
+      4096,
+      3004
+    ],
+    "sha256": "2b169809a8b90b22df8f43ff4450c6ad8e49f0bf84919783f65965923fc1b07a",
+    "catalogueNumber": 44,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      120.57
+    ],
+    "page": 49
+  },
+  {
+    "title": "Low Tide, Sailboats Run Aground",
+    "artist": "Eugène Boudin",
+    "date": "1885-1890",
+    "medium": "oil on panel",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/231682",
+    "image": "https://api.nga.gov/iiif/5d97fa47-7318-4666-9439-198592ae196c/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "231682",
+    "accession": "2025.11.8",
+    "path": "gallery/washington231682.jpg",
+    "pixels": [
+      3310,
+      4096
+    ],
+    "sha256": "43072d5549c08353da2334cf63efb247bb5daf5493261f9a8b2124f51819f999",
+    "catalogueNumber": 45,
+    "section": "海と港",
+    "effectivePpi": 584.0,
+    "placedMm": [
+      143.97,
+      178.15
+    ],
+    "page": 50
+  },
+  {
+    "title": "On the Beach, Trouville",
+    "artist": "Eugène Boudin",
+    "date": "1887",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46480",
+    "image": "https://api.nga.gov/iiif/647b0ec9-3894-4e13-b0ae-a263b4898abe/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46480",
+    "accession": "1963.10.5",
+    "path": "gallery/washington46480.jpg",
+    "pixels": [
+      4096,
+      2294
+    ],
+    "sha256": "ec65872850c8f852ddbb0f653327d97bd383e21d27c5f53f6868976e6efecca1",
+    "catalogueNumber": 46,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      92.07
+    ],
+    "page": 51
+  },
+  {
+    "title": "Ships and Sailing Boats Leaving Le Havre",
+    "artist": "Eugène Boudin",
+    "date": "1887",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/61357",
+    "image": "https://api.nga.gov/iiif/ea13b48c-eb3e-4e22-a46f-eca7f63b46d2/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "61357",
+    "accession": "1983.1.7",
+    "path": "gallery/washington61357.jpg",
+    "pixels": [
+      4096,
+      2811
+    ],
+    "sha256": "a169b341fb970b850cefd894a499d7d8e882d2ef8a96c92803552eea7675a72d",
+    "catalogueNumber": 47,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      112.82
+    ],
+    "page": 52
+  },
+  {
+    "title": "On the Beach",
+    "artist": "Eugène Boudin",
+    "date": "1894",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/46481",
+    "image": "https://api.nga.gov/iiif/23a2e880-4b64-4ac1-95de-42f391a759ea/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "46481",
+    "accession": "1963.10.6",
+    "path": "gallery/washington46481.jpg",
+    "pixels": [
+      4096,
+      2350
+    ],
+    "sha256": "98bf25950396bd5596f1a3cc023ab862ea2e45dc185691fb6f2b8a33dd39cec4",
+    "catalogueNumber": 48,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      94.32
+    ],
+    "page": 53
+  },
+  {
+    "title": "Washerwomen on the Beach of Etretat",
+    "artist": "Eugène Boudin",
+    "date": "1894",
+    "medium": "oil on wood",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52161",
+    "image": "https://api.nga.gov/iiif/5258dd44-266b-4d20-b4eb-d8a26f5ecdda/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52161",
+    "accession": "1970.17.17",
+    "path": "gallery/washington52161.jpg",
+    "pixels": [
+      4096,
+      2789
+    ],
+    "sha256": "a02d0c8b85bf210c7b91b0c157d0970e907e1bcd38a231542a4156e36d96ec44",
+    "catalogueNumber": 49,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      111.94
+    ],
+    "page": 54
+  },
+  {
+    "title": "Beach near Etretat",
+    "artist": "Jean-Baptiste-Camille Corot",
+    "date": "c. 1872",
+    "medium": "oil on canvas",
+    "collection": "Washington",
+    "source": "https://www.nga.gov/artworks/52261",
+    "image": "https://api.nga.gov/iiif/fc7081c4-1dcb-4436-84e8-3ea0dd73ee1f/full/full/0/default.jpg",
+    "license": "CC0",
+    "id": "52261",
+    "accession": "1970.17.117",
+    "path": "gallery/washington52261.jpg",
+    "pixels": [
+      4096,
+      1968
+    ],
+    "sha256": "cbfd078eb5c2d326e97090bceec6a9a8298ff9a5b64d0009822d45dcc71b7215",
+    "catalogueNumber": 50,
+    "section": "海と港",
+    "effectivePpi": 632.9,
+    "placedMm": [
+      164.39,
+      78.99
+    ],
+    "page": 55
+  }
+]

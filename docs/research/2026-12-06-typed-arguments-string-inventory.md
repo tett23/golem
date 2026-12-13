@@ -40,7 +40,7 @@ Emet は直和と直積、型引数、レコード、構築子パターンと網
 
 `git ls-files '*.emet'` は 47 ファイルを返した。
 `git grep -o -E '"ink-[0-9a-f]{6}"' -- 'examples/emet-generative-art/functions/*.emet'` の結果は 143 出現、105 種類である。
-この見本ではリテラルと一緒に、色を選ぶ補助関数とリストの型も移行する必要がある。 [作品の関数](../../examples/emet-generative-art/functions/gallery.emet) [図形の補助関数](../../examples/emet-generative-art/functions/shape.emet)
+この見本ではリテラルと一緒に、色を選ぶ補助関数とリストの型も移行する必要がある。 [作品の関数](../../samples/emet-generative-art/functions/gallery.emet) [図形の補助関数](../../samples/emet-generative-art/functions/shape.emet)
 
 ## フォント、文法、公開境界
 

@@ -1,0 +1,222 @@
+@label ch-freq
+# 頻度論との比較
+
+## 二つの確率の読み方
+
+この本はここまで、未知のパラメータ $\theta$ を確率変数として扱い、データを見た後の不確かさを事後分布で表してきた。統計学にはもう一つの大きな流れがある。$\theta$ は固定された未知の定数であり、確率はデータを生む仕組みの繰り返しについてだけ語れる、とする立場である。これを[strong: 頻度論]という。統計学の教科書の多くはこちらの立場で書かれており、$p$ 値と信頼区間はその代表的な道具である。
+
+二つの立場の違いは、確率の記号がどの変数にかかるかに集約される。ベイズ統計が答えるのは $p(\theta \mid y)$、すなわち観測した $y$ のもとでの $\theta$ の確率である。頻度論が扱うのは $p(y \mid \theta)$ を使った手続きの性質、すなわち $\theta$ を固定してデータを何度も取り直したときに、その手続きがどれだけの割合で正しく振る舞うかである。この章では、第 [ref-number ch-conj] 章から使ってきた硬貨の例（$20$ 回中 $14$ 回の表）を題材にして、二つの読み方を並べる。
+
+## $p$ 値
+
+@label def-freq-pvalue
+@style definition
+帰無仮説 $H_0$ のもとでデータを取り直したとき、検定統計量 $T$ が観測値 $t_{\mathrm{obs}}$ と同じかそれ以上に極端な値をとる確率を[strong: $p$ 値]という。
+
+@label eq-freq-pvalue
+```math
+p = \Pr\bigl( T(Y) \ge t_{\mathrm{obs}} \bigm| H_0 \bigr)
+```
+
+@label ex-freq-coin
+@style example
+:::
+硬貨に偏りがないという帰無仮説 $H_0 \colon \theta = 0{.}5$ を、表の回数 $Y$ を統計量として検定する。$H_0$ のもとで $Y \sim \mathrm{Bin}(20, 0{.}5)$ なので、表が $14$ 回以上出る確率は次のとおりである。
+
+@label eq-freq-onesided
+```math
+\Pr(Y \ge 14 \mid \theta = 0{.}5) = \frac{1}{2^{20}} \sum_{k=14}^{20} \binom{20}{k} = \frac{60460}{1048576} \approx 0{.}0577
+```
+
+表に偏る場合と裏に偏る場合の両方を極端とみなす両側検定では、分布の対称性から $p \approx 0{.}1153$ となる。慣習的な基準 $0{.}05$ と比べると、片側でも両側でも「有意でない」と判定される。
+:::
+
+@label fig-freq-null
+```tikz caption="帰無仮説のもとでの表の回数の分布。赤は両側の $p$ 値に入る部分" alt="0 から 20 までの棒グラフ。10 を中心とする山形で、6 以下と 14 以上の棒が赤く塗られている"
+\begin{axis}[xlabel={表の回数 $y$}, ylabel={確率}, xmin=-0.8, xmax=20.8, ymin=0, ymax=0.2, width=11cm, height=5.5cm, xtick={0,2,4,6,8,10,12,14,16,18,20}, ytick={0,0.05,0.1,0.15,0.2}, yticklabels={$0$, $0{.}05$, $0{.}1$, $0{.}15$, $0{.}2$}]
+\draw[fill=red!60] (-0.4,0) rectangle (0.4,0.0000);
+\draw[fill=red!60] (0.6,0) rectangle (1.4,0.0000);
+\draw[fill=red!60] (1.6,0) rectangle (2.4,0.0002);
+\draw[fill=red!60] (2.6,0) rectangle (3.4,0.0011);
+\draw[fill=red!60] (3.6,0) rectangle (4.4,0.0046);
+\draw[fill=red!60] (4.6,0) rectangle (5.4,0.0148);
+\draw[fill=red!60] (5.6,0) rectangle (6.4,0.0370);
+\draw[fill=blue!25] (6.6,0) rectangle (7.4,0.0739);
+\draw[fill=blue!25] (7.6,0) rectangle (8.4,0.1201);
+\draw[fill=blue!25] (8.6,0) rectangle (9.4,0.1602);
+\draw[fill=blue!25] (9.6,0) rectangle (10.4,0.1762);
+\draw[fill=blue!25] (10.6,0) rectangle (11.4,0.1602);
+\draw[fill=blue!25] (11.6,0) rectangle (12.4,0.1201);
+\draw[fill=blue!25] (12.6,0) rectangle (13.4,0.0739);
+\draw[fill=red!60] (13.6,0) rectangle (14.4,0.0370);
+\draw[fill=red!60] (14.6,0) rectangle (15.4,0.0148);
+\draw[fill=red!60] (15.6,0) rectangle (16.4,0.0046);
+\draw[fill=red!60] (16.6,0) rectangle (17.4,0.0011);
+\draw[fill=red!60] (17.6,0) rectangle (18.4,0.0002);
+\draw[fill=red!60] (18.6,0) rectangle (19.4,0.0000);
+\draw[fill=red!60] (19.6,0) rectangle (20.4,0.0000);
+\draw[-{Stealth}] (16.5,0.06) -- (14.3,0.03);
+\node[anchor=south west] at (16,0.06) {観測値 $14$};
+\end{axis}
+```
+
+$p$ 値は「$H_0$ が正しい確率」ではない。$p = 0{.}0577$ は、$\theta = 0{.}5$ と仮定したときに今回以上に偏った結果が出る頻度であって、$\theta = 0{.}5$ である確率を述べてはいない。後者を問えるのは、$\theta$ に確率分布を置くベイズの立場だけである。
+
+比較のために、一様な事前分布 $\mathrm{Beta}(1, 1)$ のもとで、硬貨が裏に偏っているか公平である事後確率 $\Pr(\theta \le 0{.}5 \mid y)$ を計算してみる。事後分布は $\mathrm{Beta}(y + 1, 21 - y)$ である。$y = 14$ では $0{.}0392$ となる。図 [ref-number fig-freq-pp] は、$y$ を $10$ から $18$ まで変えたときの片側 $p$ 値とこの事後確率を並べたものである。
+
+@label fig-freq-pp
+```tikz caption="片側の $p$ 値と事後確率 $\Pr(\theta \le 0{.}5 \mid y)$" alt="表の回数を横軸に、青い p 値と赤い事後確率の二本の折れ線が、ともに右へ向かって 0 に下がる図。赤は常に青の少し下にある"
+\begin{axis}[xlabel={表の回数 $y$}, xmin=9.5, xmax=18.5, ymin=0, ymax=0.65, width=10cm, height=5.5cm, xtick={10,11,12,13,14,15,16,17,18}, ytick={0,0.2,0.4,0.6}, yticklabels={$0$, $0{.}2$, $0{.}4$, $0{.}6$}, legend pos=north east]
+\addplot[blue, mark=*] coordinates {(10,0.5881) (11,0.4119) (12,0.2517) (13,0.1316) (14,0.0577) (15,0.0207) (16,0.0059) (17,0.0013) (18,0.0002)};
+\addplot[red, mark=square*] coordinates {(10,0.5000) (11,0.3318) (12,0.1917) (13,0.0946) (14,0.0392) (15,0.0133) (16,0.0036) (17,0.0007) (18,0.0001)};
+\addplot[black, dotted, domain=9.5:18.5, samples=2] {0.05};
+\legend{片側 $p$ 値, 事後確率}
+\end{axis}
+```
+
+二つの量は数値としてはよく似た動きをする。実際、一様な事前分布のもとでは $\Pr(\theta \le 0{.}5 \mid y) = \Pr(\mathrm{Bin}(21, 0{.}5) \ge y + 1)$ が成り立ち（演習問題 3）、$p$ 値と事後確率は同じ二項分布の裾の確率を一つずらしたものになっている。それでも、何についての確率かという意味はまったく違う。
+
+## 信頼区間と確信区間
+
+@label def-freq-ci
+@style definition
+データの関数として作る区間 $[L(Y), U(Y)]$ が、すべての $\theta$ について $\Pr\bigl( L(Y) \le \theta \le U(Y) \bigm| \theta \bigr) \ge 1 - \alpha$ を満たすとき、これを信頼係数 $1 - \alpha$ の[strong: 信頼区間]という。
+
+確率がかかっているのは区間の端点 $L(Y)$, $U(Y)$ であって、$\theta$ ではない。$95\%$ 信頼区間とは、データを取り直して区間を作ることを繰り返せば、そのうち $95\%$ が真の $\theta$ を含むような作り方のことである。
+
+@label ex-freq-cover
+@style example
+:::
+分散 $\sigma^2 = 4$ が既知の正規分布 $\mathcal{N}(\mu, 4)$ から $n = 10$ 個のデータを取り、平均の $95\%$ 信頼区間を次で作る。
+
+@label eq-freq-zci
+```math
+\bar{y} \pm 1{.}96\, \frac{\sigma}{\sqrt{n}} = \bar{y} \pm 1{.}2396
+```
+
+真の値を $\mu = 5$ として、この手続きを $25$ 回繰り返したのが図 [ref-number fig-freq-cover] である。$25$ 本のうち $1$ 本（赤）が真の値を含んでいない。同じ実験を $10000$ 回繰り返すと、真の値を含んだ割合は $95{.}16\%$ であった。
+:::
+
+@label fig-freq-cover
+```tikz caption="95％ 信頼区間を 25 回作った結果" alt="縦に並んだ 25 本の横線と中央の点。真の値 5 を示す縦の破線を、1 本の赤い線を除いてすべての線がまたいでいる"
+\begin{axis}[xlabel=$\mu$, ylabel={試行}, xmin=2.5, xmax=7.5, ymin=0, ymax=26, width=9cm, height=8cm, xtick={3,4,5,6,7}, ytick={1,5,10,15,20,25}]
+\draw[dashed] (5,0) -- (5,26);
+\draw[blue] (3.340,1) -- (5.819,1);
+\fill[blue] (4.580,1) circle (1.3pt);
+\draw[blue] (3.695,2) -- (6.175,2);
+\fill[blue] (4.935,2) circle (1.3pt);
+\draw[blue] (3.485,3) -- (5.964,3);
+\fill[blue] (4.725,3) circle (1.3pt);
+\draw[blue] (3.993,4) -- (6.472,4);
+\fill[blue] (5.232,4) circle (1.3pt);
+\draw[blue] (3.823,5) -- (6.302,5);
+\fill[blue] (5.062,5) circle (1.3pt);
+\draw[blue] (3.450,6) -- (5.929,6);
+\fill[blue] (4.690,6) circle (1.3pt);
+\draw[blue] (2.623,7) -- (5.102,7);
+\fill[blue] (3.862,7) circle (1.3pt);
+\draw[blue] (4.028,8) -- (6.507,8);
+\fill[blue] (5.267,8) circle (1.3pt);
+\draw[blue] (3.644,9) -- (6.123,9);
+\fill[blue] (4.883,9) circle (1.3pt);
+\draw[blue] (2.975,10) -- (5.454,10);
+\fill[blue] (4.214,10) circle (1.3pt);
+\draw[blue] (4.189,11) -- (6.668,11);
+\fill[blue] (5.429,11) circle (1.3pt);
+\draw[red, thick] (2.497,12) -- (4.976,12);
+\fill[red] (3.736,12) circle (1.3pt);
+\draw[blue] (4.188,13) -- (6.667,13);
+\fill[blue] (5.428,13) circle (1.3pt);
+\draw[blue] (4.389,14) -- (6.869,14);
+\fill[blue] (5.629,14) circle (1.3pt);
+\draw[blue] (4.386,15) -- (6.865,15);
+\fill[blue] (5.626,15) circle (1.3pt);
+\draw[blue] (4.226,16) -- (6.705,16);
+\fill[blue] (5.465,16) circle (1.3pt);
+\draw[blue] (2.785,17) -- (5.264,17);
+\fill[blue] (4.024,17) circle (1.3pt);
+\draw[blue] (3.193,18) -- (5.672,18);
+\fill[blue] (4.433,18) circle (1.3pt);
+\draw[blue] (4.116,19) -- (6.595,19);
+\fill[blue] (5.355,19) circle (1.3pt);
+\draw[blue] (4.226,20) -- (6.705,20);
+\fill[blue] (5.465,20) circle (1.3pt);
+\draw[blue] (3.368,21) -- (5.847,21);
+\fill[blue] (4.608,21) circle (1.3pt);
+\draw[blue] (3.138,22) -- (5.617,22);
+\fill[blue] (4.378,22) circle (1.3pt);
+\draw[blue] (3.705,23) -- (6.185,23);
+\fill[blue] (4.945,23) circle (1.3pt);
+\draw[blue] (4.932,24) -- (7.412,24);
+\fill[blue] (6.172,24) circle (1.3pt);
+\draw[blue] (2.929,25) -- (5.408,25);
+\fill[blue] (4.169,25) circle (1.3pt);
+\end{axis}
+```
+
+一回ごとの区間について言えるのは、「真の値を含む」か「含まない」かのどちらかであり、手元の一本の区間が $95\%$ の確率で $\mu$ を含む、とは言えない。それに対して第 [ref-number ch-summ] 章の確信区間は、事後分布のもとで $\theta$ が区間に入る確率そのものであり、手元のデータについて直接そう言える。表 [ref-number tab-freq-coin] に、硬貨の例での区間を並べる。
+
+@label tab-freq-coin
+@caption 20 回中 14 回の表に対する 95％ 区間
+| 方法 | 下端 | 上端 | 確率の意味 |
+|:---|---:|---:|:---|
+| 確信区間（事前 Beta(2, 2)） | 0.471 | 0.836 | $\theta$ について |
+| 確信区間（事前 Beta(1, 1)） | 0.478 | 0.854 | $\theta$ について |
+| ワルドの信頼区間 | 0.499 | 0.901 | 手続きについて |
+| クロッパー・ピアソンの信頼区間 | 0.457 | 0.881 | 手続きについて |
+
+ワルドの区間 $\hat{\theta} \pm 1{.}96\sqrt{\hat{\theta}(1 - \hat{\theta})/n}$ は正規近似に頼るので、$n = 20$ では信頼係数が名目の $95\%$ を下回りやすく、端点が $0$ や $1$ をはみ出すこともある。クロッパー・ピアソンの区間は二項分布から正確に作るが、保守的で幅が広い。ベイズの区間は事前分布の分だけ $0{.}5$ の側へ引き寄せられている。
+
+二つの立場の考え方の違いを表 [ref-number tab-freq-compare] にまとめる。
+
+@label tab-freq-compare
+@caption ベイズ統計と頻度論の比較
+| 項目 | ベイズ統計 | 頻度論 |
+|:---|:---|:---|
+| パラメータ | 確率変数 | 未知の定数 |
+| 確率の対象 | 仮説やパラメータ | データと手続き |
+| 事前の知識 | 事前分布で明示する | 手続きの選択に含まれる |
+| 区間の意味 | 事後確率 $0{.}95$ | 繰り返しでの被覆率 |
+| 検定 | 事後確率、ベイズ因子 | $p$ 値、有意水準 |
+| 計算 | 積分（MCMC など） | 最適化と標本分布 |
+
+## 二つが一致するとき
+
+立場の違いにもかかわらず、データが多いときには二つの区間は数値としてほぼ一致する。これを保証するのが次の定理である。
+
+@label thm-freq-bvm
+@style theorem
+（ベルンシュタイン・フォン・ミーゼスの定理）モデルが正則で、事前分布が真の値 $\theta_0$ の近くで連続かつ正であるとする。このとき、$n \to \infty$ で事後分布は次の正規分布に近づく。ここで $\hat{\theta}_n$ は最尤推定量、$I(\theta_0)$ は一つの観測あたりのフィッシャー情報量である。
+
+@label eq-freq-bvm
+```math
+p(\theta \mid y_{1:n}) \approx \mathcal{N}\!\left( \hat{\theta}_n,\ \frac{1}{n\, I(\theta_0)} \right)
+```
+
+この正規分布は、最尤推定量の標本分布（第 [ref-number ch-lik] 章）と同じ形をしている。したがって、事後分布の $95\%$ 確信区間と、最尤推定量にもとづく $95\%$ 信頼区間は、$n$ が大きいとほぼ同じ区間になり、確信区間の頻度論的な被覆率も $95\%$ に近づく。事前分布の影響は $n$ に比べて小さくなり、データに押し流されるのである。
+
+@label fig-freq-bvm
+```tikz caption="$\hat{\theta} = 0{.}3$ のときの事後分布（実線）と正規近似（破線）" alt="データ数 10、40、160 の三組の曲線。データが増えるほど曲線は細く高くなり、実線と破線の違いが小さくなる"
+\begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=0, xmax=0.8, ymin=0, ymax=12, width=11cm, height=6cm, xtick={0,0.2,0.4,0.6,0.8}, xticklabels={$0$, $0{.}2$, $0{.}4$, $0{.}6$, $0{.}8$}, ytick={0,4,8,12}, legend pos=north east]
+\addplot[blue, thick, domain=0.005:0.8, samples=160] {exp(8.769507+4*ln(x)+8*ln(1-x))};
+\addplot[red, thick, domain=0.005:0.8, samples=160] {exp(27.723879+13*ln(x)+29*ln(1-x))};
+\addplot[black, thick, domain=0.005:0.8, samples=200] {exp(101.703670+49*ln(x)+113*ln(1-x))};
+\addplot[blue, dashed, forget plot, domain=0:0.8, samples=120] {exp(-(x-0.3)^2/(2*0.021000))/(0.144914*2.506628)};
+\addplot[red, dashed, forget plot, domain=0:0.8, samples=120] {exp(-(x-0.3)^2/(2*0.005250))/(0.072457*2.506628)};
+\addplot[black, dashed, forget plot, domain=0:0.8, samples=160] {exp(-(x-0.3)^2/(2*0.0013125))/(0.036228*2.506628)};
+\legend{$n = 10$, $n = 40$, $n = 160$}
+\end{axis}
+```
+
+図 [ref-number fig-freq-bvm] は、表の割合がちょうど $0{.}3$ になるデータ（$n = 10, 40, 160$ でそれぞれ $3, 12, 48$ 回）に事前分布 $\mathrm{Beta}(2, 2)$ を置いた事後分布と、式 [ref-number eq-freq-bvm] の近似 $\mathcal{N}(0{.}3,\ 0{.}3 \cdot 0{.}7/n)$ を比べたものである。$n = 10$ では事後分布の山が $1/3$ へずれ（事後平均は $0{.}357$）、右に裾を引いているが、$n = 160$ では二つの曲線はほとんど重なる。
+
+逆に言えば、二つの立場の違いが結論に効いてくるのは、データが少ないとき、パラメータがデータに比べて多いとき（第 [ref-number ch-hier] 章の階層モデルはその典型である）、そして事前の知識が実際に存在してそれを使いたいときである。この本でベイズの方法を学んできた理由の多くは、まさにそうした場面にある。
+
+## 演習問題
+
++ 例 [ref-number ex-freq-coin] で、表が $15$ 回だった場合の片側と両側の $p$ 値を求めよ。
++ $p$ 値が $0{.}05$ を下回ったとき「帰無仮説が正しい確率は $5\%$ 未満である」と述べるのはなぜ誤りか。事前確率と検出力を使って説明せよ。
++ $\mathrm{Beta}(a, b)$ の分布関数について、正の整数 $a, b$ のとき $\Pr(\theta \le x) = \Pr\bigl(\mathrm{Bin}(a + b - 1, x) \ge a\bigr)$ を示せ。これを使って、図 [ref-number fig-freq-pp] の事後確率が $\Pr(\mathrm{Bin}(21, 0{.}5) \ge y + 1)$ に等しいことを確かめよ。
++ 例 [ref-number ex-freq-cover] で、平均 $\mu$ に一様な（非正則な）事前分布を置くと、$95\%$ 確信区間が式 [ref-number eq-freq-zci] と一致することを示せ。
++ 表 [ref-number tab-freq-coin] のワルドの区間を自分で計算せよ。$20$ 回中 $19$ 回が表のとき、ワルドの区間はどうなるか。
++ 二項モデルのフィッシャー情報量が $I(\theta) = 1/\{\theta(1 - \theta)\}$ であることを示し、図 [ref-number fig-freq-bvm] の破線の分散を確かめよ。

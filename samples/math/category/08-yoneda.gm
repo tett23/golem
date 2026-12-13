@@ -1,0 +1,232 @@
+@label ch-yoneda
+# 米田の補題
+
+ある対象を知るには、その中身を覗くのではなく、ほかの対象からその対象へ向かう射をすべて調べればよい。米田の補題は、この標語を正確な定理にしたものである。主張は短く、証明も数行で済む。それでも、圏論のほとんどすべての議論がどこかでこの補題に頼っている。この章では、補題の舞台となる前層の圏を用意し、補題を証明して、そこから出てくる帰結を順に見ていく。この章を通じて、圏 $\mathcal{C}$ は局所的に小さい、つまり $\operatorname{Hom}(A, B)$ がいつも集合であるとする。
+
+## 前層
+
+@label c8-def-presheaf
+@style definition
+圏 $\mathcal{C}$ 上の[strong: 前層]とは、関手 $F \colon \mathcal{C}^{\mathrm{op}} \to \mathbf{Set}$ のことである。前層を対象とし、前層のあいだの自然変換を射とする関手圏 $[\mathcal{C}^{\mathrm{op}}, \mathbf{Set}]$ を、$\mathcal{C}$ 上の[strong: 前層の圏]と呼ぶ。
+
+前層 $F$ は、各対象 $A$ に集合 $F(A)$ を、各射 $f \colon X \to A$ に逆向きの写像 $F(f) \colon F(A) \to F(X)$ を割り当てる。$F(A)$ の元を「$A$ の上の $F$ の元」と思い、$F(f)$ を「$f$ に沿った制限」と思うとよい。名前の由来も制限にある。位相空間 $T$ の開集合の包含関係がなす半順序集合を圏と見ると、開集合 $V$ に $V$ 上の連続関数 $V \to \mathbb{R}$ の集合を割り当て、包含 $W \subseteq V$ に関数の $W$ への制限を割り当てる対応は、この圏の上の前層である。
+
+前層の圏の射は自然変換 $\theta \colon F \Rightarrow G$ である。自然性の条件は、射 $f \colon X \to A$ と元 $x \in F(A)$ について $\theta_X(F(f)(x)) = G(f)(\theta_A(x))$ が成り立つこと、つまり「制限してから移しても、移してから制限しても同じ」ということである。
+
+@label c8-ex-graph
+@style example
+二つの対象 $V$, $E$ と、恒等射のほかに二つの射 $\sigma, \tau \colon V \to E$ だけを持つ圏を $\mathcal{G}$ とする。双対圏 $\mathcal{G}^{\mathrm{op}}$ は、二本の平行な射 $E \rightrightarrows V$ からなる平行対である。$\mathcal{G}$ 上の前層 $G$ は、集合 $G(V)$, $G(E)$ と二つの写像 $G(\sigma), G(\tau) \colon G(E) \to G(V)$ の組である。$G(V)$ の元を頂点、$G(E)$ の元を辺と呼び、辺 $e$ を始点 $G(\sigma)(e)$ から終点 $G(\tau)(e)$ への矢印と読めば、前層とは有向グラフ（多重辺と輪を許すもの）にほかならない。前層の射 $\theta \colon G \Rightarrow H$ の自然性は、$\theta_V$ と $\theta_E$ が始点と終点を保つことを言っている。つまり $[\mathcal{G}^{\mathrm{op}}, \mathbf{Set}]$ はグラフとその準同型の圏である。
+
+この例では、表現可能関手もグラフとして描ける。第3章で見たように、前層 $F$ が $\mathcal{C}$ の対象 $A$ によって[strong: 表現可能]であるとは、自然同型 $F \cong \operatorname{Hom}(-, A)$ があることであった。$\operatorname{Hom}(-, V)$ は、頂点の集合が $\operatorname{Hom}(V, V) = \{\mathrm{id}_V\}$、辺の集合が $\operatorname{Hom}(E, V) = \varnothing$ なので、一つの頂点だけのグラフである。$\operatorname{Hom}(-, E)$ は、頂点の集合が $\operatorname{Hom}(V, E) = \{\sigma, \tau\}$、辺の集合が $\{\mathrm{id}_E\}$ である。辺 $\mathrm{id}_E$ の始点は $\mathrm{id}_E \circ \sigma = \sigma$、終点は $\tau$ なので、これは一本の辺だけのグラフである（図 [ref-number c8-fig-graphs]）。
+
+@label c8-fig-graphs
+```tikz caption="グラフとしての前層" alt="左に一つの頂点だけのグラフ Hom(−,V)、中央に頂点 σ から頂点 τ への一本の辺 id_E だけのグラフ Hom(−,E)、右に三つの頂点 a、b、c と四本の辺を持つグラフ G を描いた図"
+\tikzset{v/.style={circle, fill, inner sep=1.3pt}, cap/.style={font=\small}}
+\node[v, label=above:$\mathrm{id}_V$] (p) at (0,0) {};
+\node[cap] at ($(p)+(0,-1)$) {$\operatorname{Hom}(-, V)$};
+\node[v, label=above:$\sigma$, right=1.4cm of p] (s) {};
+\node[v, label=above:$\tau$, right=1.4cm of s] (t) {};
+\draw[->, shorten >=3pt, shorten <=3pt] (s) -- node[below] {$\mathrm{id}_E$} (t);
+\node[cap] at ($(s)!0.5!(t)+(0,-1)$) {$\operatorname{Hom}(-, E)$};
+\node[v, label=left:$a$, right=1.6cm of t] (a) {};
+\node[v, label=above:$b$] (b) at ($(a)+(1.2,1.1)$) {};
+\node[v, label=right:$c$] (c) at ($(a)+(2.4,0)$) {};
+\draw[->, shorten >=4pt, shorten <=4pt] (a) -- (b);
+\draw[->, shorten >=4pt, shorten <=4pt] (b) -- (c);
+\draw[->] ($(a)+(0.15,0)$) -- ($(c)+(-0.15,0)$);
+\draw[->] ($(a)+(0.1,-0.1)$) .. controls ($(a)+(0.8,-0.8)$) and ($(c)+(-0.8,-0.8)$) .. ($(c)+(-0.1,-0.1)$);
+\node[cap] at ($(a)!0.5!(c)+(0,-1)$) {$G$};
+```
+
+## 米田の補題
+
+前層 $F$ と対象 $A$ を固定する。表現可能関手 $\operatorname{Hom}(-, A)$ から $F$ への自然変換の集合を $\operatorname{Nat}(\operatorname{Hom}(-, A), F)$ と書く。これは前層の圏での射の集合 $\operatorname{Hom}_{[\mathcal{C}^{\mathrm{op}}, \mathbf{Set}]}(\operatorname{Hom}(-, A), F)$ である。その元 $\alpha$ は、図 [ref-number c8-fig-nat] のように二つの関手のあいだの 2-セルとして描ける。
+
+@label c8-fig-nat
+```tikz caption="自然変換 $\alpha \colon \operatorname{Hom}(-, A) \Rightarrow F$" alt="左の C^op から右の Set へ上下二本の曲がった矢印 Hom(−,A) と F があり、そのあいだに下向きの二重矢印 α がある"
+\begin{tikzcd}[column sep=huge]
+\mathcal{C}^{\mathrm{op}} \arrow[r, bend left=40, "{\operatorname{Hom}(-, A)}", ""{name=U, below}] \arrow[r, bend right=40, "F"', ""{name=D, above}] & \mathbf{Set} \arrow[Rightarrow, from=U, to=D, "\alpha"]
+\end{tikzcd}
+```
+
+この集合と $F(A)$ のあいだに、二つの写像を次のように定める。$\Phi$ は自然変換 $\alpha$ の $A$ 成分に恒等射を入れ、$\Psi$ は元 $x \in F(A)$ を射 $f \colon X \to A$ に沿って制限する。
+
+```math
+\begin{align}
+\Phi(\alpha) &= \alpha_A(\mathrm{id}_A) \label{c8-eq-phi} \\
+\Psi(x)_X(f) &= F(f)(x) \qquad (f \colon X \to A) \label{c8-eq-psi}
+\end{align}
+```
+
+@label c8-thm-yoneda
+@style theorem
+（米田の補題）前層 $F \colon \mathcal{C}^{\mathrm{op}} \to \mathbf{Set}$ と対象 $A$ について、式 [ref-number c8-eq-phi] の $\Phi$ と式 [ref-number c8-eq-psi] の $\Psi$ は互いに逆の全単射であり、式 [ref-number c8-eq-yoneda] を与える。この全単射は $A$ についても $F$ についても自然である。
+
+@label c8-eq-yoneda
+```math
+\operatorname{Nat}(\operatorname{Hom}(-, A), F) \cong F(A)
+```
+
+証明の鍵は、自然変換 $\alpha$ の自然性の四角形を、射 $f \colon X \to A$ について描いた図 [ref-number c8-fig-square] である。左上の集合 $\operatorname{Hom}(A, A)$ には特別な元 $\mathrm{id}_A$ があり、それを右回りと下回りで追いかけると、図 [ref-number c8-fig-chase] のように二つの道が同じ元に着く。
+
+@label c8-fig-square
+```tikz caption="$\alpha$ の自然性の四角形" alt="左上に Hom(A,A)、右上に F(A)、左下に Hom(X,A)、右下に F(X) を置き、横に α_A と α_X、縦に f を合成する写像と F(f) を描いた四角形"
+\begin{tikzcd}[column sep=huge, row sep=large]
+\operatorname{Hom}(A, A) \arrow[r, "\alpha_A"] \arrow[d, "- \circ f"'] & F(A) \arrow[d, "F(f)"] \\
+\operatorname{Hom}(X, A) \arrow[r, "\alpha_X"'] & F(X)
+\end{tikzcd}
+```
+
+@label c8-fig-chase
+```tikz caption="元 $\mathrm{id}_A$ の追跡" alt="左上の id_A が右へ α_A(id_A) に、下へ f に移り、右下で F(f)(α_A(id_A)) と α_X(f) が等しくなることを示す図"
+\begin{tikzcd}[column sep=huge, row sep=large]
+\mathrm{id}_A \arrow[r, maps to] \arrow[d, maps to] & \alpha_A(\mathrm{id}_A) \arrow[d, maps to] \\
+f \arrow[r, maps to] & \alpha_X(f) = F(f)(\alpha_A(\mathrm{id}_A))
+\end{tikzcd}
+```
+
+@style proof
+(1) $\Psi(x)$ が自然変換であること。$f \colon X \to A$ と $g \colon Y \to X$ について、$F$ が反変なので $\Psi(x)_Y(f \circ g) = F(f \circ g)(x) = F(g)(F(f)(x)) = F(g)(\Psi(x)_X(f))$ となり、これが自然性である。(2) $\Phi(\Psi(x)) = \Psi(x)_A(\mathrm{id}_A) = F(\mathrm{id}_A)(x) = x$ である。(3) 逆向きには、図 [ref-number c8-fig-chase] から $\alpha_X(f) = F(f)(\alpha_A(\mathrm{id}_A)) = \Psi(\Phi(\alpha))_X(f)$ がすべての $X$ と $f$ で成り立つので、$\Psi(\Phi(\alpha)) = \alpha$ である。(4) $F$ についての自然性。前層の射 $\theta \colon F \Rightarrow G$ について、$\Phi(\theta \cdot \alpha) = \theta_A(\alpha_A(\mathrm{id}_A)) = \theta_A(\Phi(\alpha))$ である。(5) $A$ についての自然性。$g \colon B \to A$ は $\operatorname{Hom}(-, g) \colon \operatorname{Hom}(-, B) \Rightarrow \operatorname{Hom}(-, A)$ を与え、これとの合成で左辺の写像が決まる。$\Phi(\alpha \cdot \operatorname{Hom}(-, g)) = \alpha_B(g \circ \mathrm{id}_B) = \alpha_B(g) = F(g)(\alpha_A(\mathrm{id}_A)) = F(g)(\Phi(\alpha))$ であり、最後から二つ目の等号は (3) の式で $f = g$ としたものである。
+
+証明の (3) は、自然変換 $\alpha$ が一つの元 $\alpha_A(\mathrm{id}_A)$ だけで決まってしまうことを言っている。$\operatorname{Hom}(-, A)$ のどの元 $f \colon X \to A$ も、$\mathrm{id}_A$ を $f$ に沿って制限したもの $\mathrm{id}_A \circ f$ として得られるからである。表現可能関手は、一つの元 $\mathrm{id}_A$ から「自由に」生成された前層だと言ってよい。例 [ref-number c8-ex-graph] では、$\operatorname{Nat}(\operatorname{Hom}(-, E), G) \cong G(E)$ は「一本の辺からグラフ $G$ への準同型は $G$ の辺を一本選ぶことと同じ」という当たり前の事実になる。
+
+矢印をすべて逆にすれば、共変関手についての同じ主張が得られる。関手 $F \colon \mathcal{C} \to \mathbf{Set}$ と対象 $A$ について、$\alpha \mapsto \alpha_A(\mathrm{id}_A)$ は全単射 $\operatorname{Nat}(\operatorname{Hom}(A, -), F) \cong F(A)$ を与え、逆写像は $x$ を $f \mapsto F(f)(x)$ に送る。ここで $f \colon A \to X$ である。これは定理 [ref-number c8-thm-yoneda] を $\mathcal{C}^{\mathrm{op}}$ に当てはめたものである。
+
+## 米田埋め込み
+
+対象 $A$ に前層 $\operatorname{Hom}(-, A)$ を、射 $g \colon A \to B$ に合成 $g \circ -$ で与えられる自然変換 $\operatorname{Hom}(-, g) \colon \operatorname{Hom}(-, A) \Rightarrow \operatorname{Hom}(-, B)$ を対応させると、関手 $\mathbf{y} \colon \mathcal{C} \to [\mathcal{C}^{\mathrm{op}}, \mathbf{Set}]$ が得られる。これを[strong: 米田埋め込み]と呼ぶ。
+
+@label c8-cor-ff
+@style corollary
+米田埋め込み $\mathbf{y}$ は充満忠実である。すなわち、写像 $g \mapsto \mathbf{y}(g)$ は全単射 $\operatorname{Hom}(A, B) \cong \operatorname{Nat}(\operatorname{Hom}(-, A), \operatorname{Hom}(-, B))$ を与える。
+
+@style proof
+定理 [ref-number c8-thm-yoneda] を $F = \operatorname{Hom}(-, B)$ に当てはめると、$\Psi$ は $\operatorname{Hom}(A, B)$ から $\operatorname{Nat}(\operatorname{Hom}(-, A), \operatorname{Hom}(-, B))$ への全単射である。式 [ref-number c8-eq-psi] により、$\Psi(g)_X(f) = \operatorname{Hom}(f, B)(g) = g \circ f$ なので、$\Psi(g) = \mathbf{y}(g)$ である。
+
+系 [ref-number c8-cor-ff] により、$\mathcal{C}$ は前層の圏の充満部分圏と同一視できる。前層の圏は完備かつ余完備で、$\mathbf{Set}$ に似た扱いやすい圏である。米田埋め込みは、扱いにくいかもしれない $\mathcal{C}$ を、より広くて扱いやすい圏の中に、情報を失わずに置く方法を与えている。
+
+@label c8-ex-cayley
+@style example
+モノイド $M$ を対象が一つ $\ast$ の圏と見る。この圏の上の前層は、集合 $S$ と、$M$ の元 $m$ ごとの写像 $S \to S$ の組で、積の順序を逆にして合成と整合するもの、つまり右からの $M$ の作用を持つ集合である。表現可能関手 $\operatorname{Hom}(-, \ast)$ は、$M$ 自身に右からの積で作用させたものである。系 [ref-number c8-cor-ff] により、この右作用と可換な写像 $M \to M$ は、左から元 $m$ を掛ける写像 $x \mapsto m x$ に限られ、$m$ と一対一に対応する。こうして $M$ は、写像 $M \to M$ のなすモノイドの部分モノイドと同型になる。$M$ が群なら、これは「任意の群は置換群の部分群と同型である」というケイリーの定理にほかならない。
+
+@label c8-cor-iso
+@style corollary
+自然同型 $\operatorname{Hom}(-, A) \cong \operatorname{Hom}(-, B)$ があれば、$A \cong B$ である。
+
+@style proof
+自然同型 $\alpha$ とその逆 $\beta$ は、系 [ref-number c8-cor-ff] により $\alpha = \mathbf{y}(g)$, $\beta = \mathbf{y}(h)$ となる射 $g \colon A \to B$, $h \colon B \to A$ から来る。$\mathbf{y}(h \circ g) = \beta \cdot \alpha = \mathrm{id} = \mathbf{y}(\mathrm{id}_A)$ で、$\mathbf{y}$ は忠実なので $h \circ g = \mathrm{id}_A$ である。同様に $g \circ h = \mathrm{id}_B$ となる。
+
+## 普遍要素
+
+米田の補題によれば、自然変換 $\operatorname{Hom}(-, A) \Rightarrow F$ は元 $u \in F(A)$ と同じものである。では、その自然変換が同型になるのは、$u$ がどんな元のときか。それに答えるのが普遍要素である。
+
+@label c8-def-universal
+@style definition
+前層 $F \colon \mathcal{C}^{\mathrm{op}} \to \mathbf{Set}$ の[strong: 普遍要素]とは、対象 $A$ と元 $u \in F(A)$ の組 $(A, u)$ であって、任意の対象 $X$ と元 $x \in F(X)$ に対し、$F(f)(u) = x$ を満たす射 $f \colon X \to A$ がただ一つ存在するものである。共変関手 $F \colon \mathcal{C} \to \mathbf{Set}$ については、任意の $x \in F(X)$ に対し $F(f)(u) = x$ を満たす射 $f \colon A \to X$ がただ一つ存在するとき、$(A, u)$ を普遍要素と呼ぶ。
+
+@label c8-prop-universal
+@style proposition
+$(A, u)$ が $F$ の普遍要素であることと、$\Psi(u) \colon \operatorname{Hom}(-, A) \Rightarrow F$ が自然同型であることは同値である。とくに、$F$ が表現可能であることと、$F$ が普遍要素を持つことは同値である。
+
+@style proof
+式 [ref-number c8-eq-psi] により $\Psi(u)_X(f) = F(f)(u)$ なので、普遍要素の条件は、各成分 $\Psi(u)_X$ が全単射であることそのものである。第4章で見たように、成分がすべて同型な自然変換は自然同型である。後半は、任意の自然同型 $\alpha \colon \operatorname{Hom}(-, A) \Rightarrow F$ が定理 [ref-number c8-thm-yoneda] により $\alpha = \Psi(\alpha_A(\mathrm{id}_A))$ と書けることから従う。
+
+@label c8-ex-powerset
+@style example
+冪集合の反変関手 $P \colon \mathbf{Set}^{\mathrm{op}} \to \mathbf{Set}$ を、$P(X)$ を $X$ の部分集合の全体、$P(f)(S) = f^{-1}(S)$ で定める。$2 = \{0, 1\}$ とすると、組 $(2, \{1\})$ は $P$ の普遍要素である。実際、部分集合 $S \subseteq X$ に対し、$\chi^{-1}(\{1\}) = S$ を満たす写像 $\chi \colon X \to 2$ は、$S$ の特性関数 $\chi_S$ ただ一つである。したがって $P \cong \operatorname{Hom}(-, 2)$ である。図 [ref-number c8-fig-powerset] のとおり、$S$ は $\{1\} \hookrightarrow 2$ の $\chi_S$ に沿った引き戻しである。
+
+@label c8-fig-powerset
+```tikz caption="部分集合と特性関数" alt="左上に S、右上に一点集合 {1}、左下に X、右下に 2 を置いた四角形。S から X へ包含、{1} から 2 へ包含、X から 2 へ破線の χ_S を描き、S の角に引き戻しの印がある"
+\begin{tikzcd}[row sep=large, column sep=large]
+S \arrow[r] \arrow[d, hook] \arrow[dr, phantom, "\lrcorner", very near start] & \{1\} \arrow[d, hook] \\
+X \arrow[r, dashed, "\chi_S"'] & 2
+\end{tikzcd}
+```
+
+@label c8-ex-grp
+@style example
+忘却関手 $U \colon \mathbf{Grp} \to \mathbf{Set}$ では、組 $(\mathbb{Z}, 1)$ が普遍要素である。群 $G$ の元 $g$ に対し、$U(f)(1) = g$ を満たす準同型 $f \colon \mathbb{Z} \to G$ は $f(n) = g^n$ ただ一つだからである（図 [ref-number c8-fig-grp]）。命題 [ref-number c8-prop-universal] の共変版により $U \cong \operatorname{Hom}(\mathbb{Z}, -)$ であり、第7章で $U$ が極限を保つことを示したときに使った同型は、この普遍要素から来ている。
+
+@label c8-fig-grp
+```tikz caption="$U$ の普遍要素 $(\mathbb{Z}, 1)$" alt="左上に一点集合 1、右上に U(Z)、右下に U(G) を置いた三角形。1 から U(Z) へ元 1、1 から U(G) へ元 g、U(Z) から U(G) へ破線の U(f) を描く"
+\begin{tikzcd}[row sep=large, column sep=large]
+1 \arrow[r, "1"] \arrow[dr, "g"'] & U\mathbb{Z} \arrow[d, dashed, "U(f)"] \\
+  & UG
+\end{tikzcd}
+```
+
+## 米田の補題を使った証明
+
+系 [ref-number c8-cor-iso] は、二つの対象が同型であることを示すのに、それらへの射の集合が自然に一対一に対応することを示せば十分だと言っている。集合の計算は具体的なので、この方法は強力である。例として、積の結合法則を示す。
+
+@label c8-prop-assoc
+@style proposition
+積を持つ圏で、$(A \times B) \times C \cong A \times (B \times C)$ である。
+
+任意の対象 $X$ について、積の普遍性と集合の直積の結合法則から、次の全単射の列がある。
+
+```math
+\begin{align}
+\operatorname{Hom}(X, (A \times B) \times C) &\cong \operatorname{Hom}(X, A \times B) \times \operatorname{Hom}(X, C) \label{c8-eq-assoc1} \\
+&\cong (\operatorname{Hom}(X, A) \times \operatorname{Hom}(X, B)) \times \operatorname{Hom}(X, C) \notag \\
+&\cong \operatorname{Hom}(X, A) \times (\operatorname{Hom}(X, B) \times \operatorname{Hom}(X, C)) \label{c8-eq-assoc2} \\
+&\cong \operatorname{Hom}(X, A \times (B \times C)) \notag
+\end{align}
+```
+
+@style proof
+式 [ref-number c8-eq-assoc1] の全単射は $u \mapsto (\pi_1 \circ u, \pi_2 \circ u)$ で与えられ、$g \colon Y \to X$ との合成と可換なので $X$ について自然である。式 [ref-number c8-eq-assoc2] は集合の直積の結合法則 $((a, b), c) \mapsto (a, (b, c))$ で、これも自然である。残りの二つも同様に積の普遍性から来る。自然同型の合成は自然同型なので $\operatorname{Hom}(-, (A \times B) \times C) \cong \operatorname{Hom}(-, A \times (B \times C))$ であり、系 [ref-number c8-cor-iso] から結論が従う。
+
+この証明では、積の対象のあいだの射を一度も具体的に書いていない。それでも、系 [ref-number c8-cor-ff] をたどれば、同型は全単射の列が $\mathrm{id}$ をどこへ送るかで決まり、それは $\langle \pi_1 \circ \pi_1, \langle \pi_2 \circ \pi_1, \pi_2 \rangle \rangle$ である。同型の存在だけでなく、同型そのものまで米田の補題が組み立ててくれるのである。
+
+## 対象はほかの対象との関係で決まる
+
+射 $x \colon X \to A$ を、$A$ の「形 $X$ の元」と呼ぶことがある。$\mathbf{Set}$ では、一点集合 $1$ からの射 $1 \to A$ が普通の意味での元であり、集合は元だけで決まる。$\mathbf{Grp}$ では、例 [ref-number c8-ex-grp] のとおり形 $\mathbb{Z}$ の元が群の元にあたる。しかし、一つの形だけでは足りない圏もある。例 [ref-number c8-ex-graph] のグラフの圏では、形 $\operatorname{Hom}(-, V)$ の元は頂点しか見ず、辺を見るには形 $\operatorname{Hom}(-, E)$ の元が要る。
+
+米田の補題が保証するのは、あらゆる形の元を、形を取り替える操作、つまり射との合成と一緒に集めれば、対象は同型を除いて決まるということである。それが前層 $\operatorname{Hom}(-, A)$ であり、系 [ref-number c8-cor-iso] がその決まり方を述べている。対象の「中身」を問わずに、ほかの対象からどう見えるかだけで対象を扱う。第5章以来の普遍性による定義は、すべてこの考え方の上に立っている。積 $A \times B$ を定義したのは、実は前層 $\operatorname{Hom}(-, A) \times \operatorname{Hom}(-, B)$ を表現する対象としてであった。
+
+## 前層は表現可能関手の余極限
+
+最後に、前層の圏の中で表現可能関手がどんな位置にあるかを見る。グラフはどれも、頂点一つのグラフと辺一本のグラフを貼り合わせて作れる。これを一般の前層に広げたのが次の定理である。そのために、前層の元を対象とする圏を用意する。
+
+@label c8-def-elements
+@style definition
+小さな圏 $\mathcal{C}$ 上の前層 $F$ の[strong: 要素の圏] $\mathbf{El}(F)$ とは、対象 $A$ と元 $x \in F(A)$ の組 $(A, x)$ を対象とし、$(A, x)$ から $(B, y)$ への射を、$F(f)(y) = x$ を満たす $\mathcal{C}$ の射 $f \colon A \to B$ とする圏である。$(A, x) \mapsto A$ は関手 $\pi_F \colon \mathbf{El}(F) \to \mathcal{C}$ を定める。
+
+@label c8-thm-density
+@style theorem
+小さな圏 $\mathcal{C}$ 上の前層 $F$ は、図式 $\mathbf{y} \circ \pi_F \colon \mathbf{El}(F) \to [\mathcal{C}^{\mathrm{op}}, \mathbf{Set}]$ の余極限であり、入射は $\Psi(x) \colon \operatorname{Hom}(-, A) \Rightarrow F$ である。
+
+証明の筋道を述べる。まず、元 $x \in F(A)$ ごとに米田の補題の自然変換 $\Psi(x)$ がある。$\mathbf{El}(F)$ の射 $f \colon (A, x) \to (B, y)$ について、図 [ref-number c8-fig-cocone] の三角形は可換である。実際、$g \colon X \to A$ について $\Psi(y)_X(f \circ g) = F(g)(F(f)(y)) = F(g)(x) = \Psi(x)_X(g)$ である。よって $\Psi(x)$ の族は余錐をなす。
+
+@label c8-fig-cocone
+```tikz caption="表現可能関手からの余錐" alt="左上に Hom(−,A)、右上に Hom(−,B)、下に F を置いた三角形。上の辺は y(f)、両側から F へ Ψ(x) と Ψ(y) を描く"
+\begin{tikzcd}[row sep=large, column sep=large]
+\operatorname{Hom}(-, A) \arrow[rr, "\mathbf{y}(f)"] \arrow[dr, "\Psi(x)"'] & & \operatorname{Hom}(-, B) \arrow[dl, "\Psi(y)"] \\
+  & F &
+\end{tikzcd}
+```
+
+次に普遍性を見る。別の余錐 $\beta_{(A, x)} \colon \operatorname{Hom}(-, A) \Rightarrow G$ が与えられたとする。求める $\theta \colon F \Rightarrow G$ は $\theta \cdot \Psi(x) = \beta_{(A, x)}$ を満たさなければならず、両辺の $A$ 成分に $\mathrm{id}_A$ を入れると $\theta_A(x) = \Phi(\beta_{(A, x)})$ となる。したがって $\theta$ はあるとすればこれしかない。逆にこの式で $\theta$ を定めると、余錐の条件から $\theta$ が自然であり、米田の補題の $F$ についての自然性から $\theta \cdot \Psi(x) = \beta_{(A, x)}$ が成り立つ。
+
+グラフの圏でこの定理を読むと、$\mathbf{El}(G)$ の対象は $G$ の頂点 $(V, v)$ と辺 $(E, e)$ であり、射 $\sigma \colon (V, G(\sigma)(e)) \to (E, e)$ と $\tau$ は、辺とその端点の関係を表している。余極限は、辺ごとに一本の辺のグラフを用意し、端点を頂点のところで貼り合わせる操作である。前層の圏は、表現可能関手から余極限で自由に組み立てた圏であり、米田埋め込みは $\mathcal{C}$ に余極限を「自由に付け足す」操作だと見ることができる。
+
+## 演習問題
+
+@style exercise
+共変版の米田の補題 $\operatorname{Nat}(\operatorname{Hom}(A, -), F) \cong F(A)$ を、写像 $\Phi$, $\Psi$ を書き下して直接証明せよ。
+
+@style exercise
+例 [ref-number c8-ex-graph] の圏 $\mathcal{G}$ について、米田の補題を使わずに、グラフの準同型 $\operatorname{Hom}(-, E) \Rightarrow G$ が $G$ の辺と一対一に対応することを確かめよ。
+
+@style exercise
+冪集合の反変関手 $P$ からそれ自身への自然変換をすべて求めよ。例 [ref-number c8-ex-powerset] と米田の補題から $\operatorname{Nat}(P, P) \cong \operatorname{Nat}(\operatorname{Hom}(-, 2), P) \cong P(2)$ となることを使え。
+
+@style exercise
+忘却関手 $U \colon \mathbf{Ring} \to \mathbf{Set}$ が、多項式環 $\mathbb{Z}[x]$ と元 $x$ の組を普遍要素として表現可能であることを示せ。
+
+@style exercise
+米田の補題を使って、積を持つ圏で $A \times B \cong B \times A$ と $A \times 1 \cong A$ を示せ。
+
+@style exercise
+対象 $A$, $B$ の積が存在することと、前層 $\operatorname{Hom}(-, A) \times \operatorname{Hom}(-, B)$ が表現可能であることが同値であることを示せ。積が存在するとき、普遍要素は何か。

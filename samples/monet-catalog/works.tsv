@@ -1,0 +1,51 @@
+no	museum	title	artist	source	effective_ppi	image_source	image_license
+01	Met	Morning on the Seine near Giverny	Claude Monet	https://www.metmuseum.org/art/collection/search/437125	668.7	https://commons.wikimedia.org/wiki/File:Morning_on_the_Seine_near_Giverny_MET_DT1903.jpg	CC0
+02	Met	Bridge over a Pond of Water Lilies	Claude Monet	https://www.metmuseum.org/art/collection/search/437127	523.2	https://commons.wikimedia.org/wiki/File:Bridge_over_a_Pond_of_Water_Lilies_MET_DT1854.jpg	CC0
+03	Washington	The Japanese Footbridge	Claude Monet	https://www.nga.gov/artworks/74796-japanese-footbridge	722.5	https://api.nga.gov/iiif/0b9cefb5-1ee4-401a-8154-8d4039191a28/full/full/0/default.jpg	CC0
+04	Chicago	Water Lilies	Claude Monet	https://api.artic.edu/api/v1/artworks/16568	529.2	https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1933.1157_-_Art_Institute_of_Chicago.jpg	CC0
+5	Washington	Bridge on the Saône River at Mâcon	Jean-Baptiste-Camille Corot	https://www.nga.gov/artworks/52166	632.9	https://api.nga.gov/iiif/173199d6-cab0-4c52-9d36-25da0c54f10e/full/full/0/default.jpg	CC0
+6	Washington	Washerwomen at the Oise River near Valmondois	Charles-François Daubigny	https://www.nga.gov/artworks/35087	632.9	https://api.nga.gov/iiif/3a27c023-34bd-4171-aeea-1e243969c130/full/full/0/default.jpg	CC0
+7	Washington	River View	Jean-Baptiste-Camille Corot	https://www.nga.gov/artworks/35086	632.9	https://api.nga.gov/iiif/28847b06-0eb8-406e-befc-5867fd9651c2/full/full/0/default.jpg	CC0
+8	Met	Houses on the Achterzaan	Claude Monet	https://commons.wikimedia.org/wiki/File:Houses_on_the_Achterzaan_MET_DT719.jpg	588.8	https://upload.wikimedia.org/wikipedia/commons/0/07/Houses_on_the_Achterzaan_MET_DT719.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original	CC0
+9	Washington	Boulevard Héloïse, Argenteuil	Alfred Sisley	https://www.nga.gov/artworks/52226	632.9	https://api.nga.gov/iiif/0408957a-17a2-49d8-96dd-f3ee2acb77b3/full/full/0/default.jpg	CC0
+10	Washington	Sunset on the River	Charles-François Daubigny	https://www.nga.gov/artworks/195142	632.9	https://api.nga.gov/iiif/6cee81b7-71a6-4cc4-9446-2ada168eebc2/full/full/0/default.jpg	CC0
+11	Washington	The Bridge at Argenteuil	Claude Monet	https://www.nga.gov/artworks/61374	632.9	https://api.nga.gov/iiif/7372b15a-3830-43bf-8c41-4836619312b7/full/full/0/default.jpg	CC0
+12	Washington	The Banks of the Oise	Alfred Sisley	https://www.nga.gov/artworks/46689	632.9	https://api.nga.gov/iiif/a167f440-ad1c-481e-ada0-2f6962d54e64/full/full/0/default.jpg	CC0
+13	Washington	Banks of the Seine, Vétheuil	Claude Monet	https://www.nga.gov/artworks/46652	632.9	https://api.nga.gov/iiif/5dd2009f-7782-43d8-9892-be5733d8f43b/full/full/0/default.jpg	CC0
+14	Met	Vétheuil in Summer	Claude Monet	https://commons.wikimedia.org/wiki/File:V%C3%A9theuil_in_Summer_MET_DT1898.jpg	588.8	https://upload.wikimedia.org/wikipedia/commons/f/f7/V%C3%A9theuil_in_Summer_MET_DT1898.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original	CC0
+15	Met	Île aux Fleurs near Vétheuil	Claude Monet	https://commons.wikimedia.org/wiki/File:%C3%8Ele_aux_Fleurs_near_V%C3%A9theuil_MET_DT1901.jpg	588.5	https://upload.wikimedia.org/wikipedia/commons/a/a8/%C3%8Ele_aux_Fleurs_near_V%C3%A9theuil_MET_DT1901.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original	CC0
+16	Washington	The Seine at Giverny	Claude Monet	https://www.nga.gov/artworks/46655	632.9	https://api.nga.gov/iiif/9b536eb8-6b53-42d5-aa3c-5e8b02f0b37a/full/full/0/default.jpg	CC0
+17	Washington	Argenteuil	Claude Monet	https://www.nga.gov/artworks/52186	632.9	https://api.nga.gov/iiif/c6780a7f-2720-433c-9562-552c996c6d04/full/full/0/default.jpg	CC0
+18	Washington	Bridge at Argenteuil on a Gray Day	Claude Monet	https://www.nga.gov/artworks/52188	632.9	https://api.nga.gov/iiif/823405e0-599f-4fd8-ae71-4d901edc36b0/full/full/0/default.jpg	CC0
+19	Washington	The Blue River	Auguste Renoir	https://www.nga.gov/artworks/52219	632.9	https://api.nga.gov/iiif/6d47c316-c131-460f-9b1e-77f501bf0633/full/full/0/default.jpg	CC0
+20	Washington	Landscape at Les Pâtis, Pontoise	Camille Pissarro	https://www.nga.gov/artworks/72886	632.9	https://api.nga.gov/iiif/39a9ac6c-8098-491f-8a9f-b517567275d5/full/full/0/default.jpg	CC0
+21	Washington	Landscape, Ile-de-France	Camille Pissarro	https://www.nga.gov/artworks/164950	632.9	https://api.nga.gov/iiif/30176908-83b2-4f53-9e84-1af98c8db759/full/full/0/default.jpg	CC0
+22	Met	Spring (Fruit Trees in Bloom)	Claude Monet	https://commons.wikimedia.org/wiki/File:Spring_(Fruit_Trees_in_Bloom)_MET_DT1902.jpg	588.8	https://upload.wikimedia.org/wikipedia/commons/a/a6/Spring_%28Fruit_Trees_in_Bloom%29_MET_DT1902.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original	CC0
+23	Washington	The Artist's Garden in Argenteuil (A Corner of the Garden with Dahlias)	Claude Monet	https://www.nga.gov/artworks/72138	632.9	https://api.nga.gov/iiif/4196f97b-1edb-4fae-aa9f-882afe35978b/full/full/0/default.jpg	CC0
+24	Washington	The Artist's Garden at Vétheuil	Claude Monet	https://www.nga.gov/artworks/52189	584.0	https://api.nga.gov/iiif/9fc88734-2f9a-4da8-8d46-2b570b201223/full/full/0/default.jpg	CC0
+25	Washington	Dahlias, Garden at Petit Gennevilliers	Gustave Caillebotte	https://www.nga.gov/artworks/110067	584.0	https://api.nga.gov/iiif/db9c0b9a-9e47-45a3-837f-554a8871710f/full/full/0/default.jpg	CC0
+26	Washington	The Artist's Garden at Eragny	Camille Pissarro	https://www.nga.gov/artworks/52198	632.9	https://api.nga.gov/iiif/e291058c-0769-493c-a5f3-8e0e64e9ea46/full/full/0/default.jpg	CC0
+27	Washington	Landscape	Jean-Baptiste-Camille Corot	https://www.nga.gov/artworks/195138	632.9	https://api.nga.gov/iiif/64190215-4741-4d33-a20d-be79ef4202c1/full/full/0/default.jpg	CC0
+28	Washington	Landscape, Distant Village	Charles-François Daubigny	https://www.nga.gov/artworks/177919	632.9	https://api.nga.gov/iiif/35295bb4-6f47-432f-9253-f1c2e6fa4ce4/full/full/0/default.jpg	CC0
+29	Washington	Landscape at Vétheuil	Auguste Renoir	https://www.nga.gov/artworks/52216	632.9	https://api.nga.gov/iiif/c986c2b3-cb9f-4c57-a888-217eedc8330a/full/full/0/default.jpg	CC0
+30	Washington	Charing Cross Bridge, London	Camille Pissarro	https://www.nga.gov/artworks/66430	632.9	https://api.nga.gov/iiif/b4419dc5-cea3-4a69-9c48-60a896901ca1/full/full/0/default.jpg	CC0
+31	Washington	Waterloo Bridge, Gray Day	Claude Monet	https://www.nga.gov/artworks/46658	632.9	https://api.nga.gov/iiif/5f0f2f71-1428-4fc7-a951-0fab4fe39ffd/full/full/0/default.jpg	CC0
+32	Washington	Waterloo Bridge, London, at Dusk	Claude Monet	https://www.nga.gov/artworks/61377	632.9	https://api.nga.gov/iiif/a7858589-5528-4273-bb1a-638c6a3caca7/full/full/0/default.jpg	CC0
+33	Washington	Waterloo Bridge, London, at Sunset	Claude Monet	https://www.nga.gov/artworks/61378	632.9	https://api.nga.gov/iiif/e5c0853d-e3ac-49c2-884e-c0ac3b0af597/full/full/0/default.jpg	CC0
+34	Washington	Two Women Chatting by the Sea, St. Thomas	Camille Pissarro	https://www.nga.gov/artworks/66428	632.9	https://api.nga.gov/iiif/fdfa01c4-7334-4a34-a1fa-64429773e96e/full/full/0/default.jpg	CC0
+35	Washington	Festival in the Harbor of Honfleur	Eugène Boudin	https://www.nga.gov/artworks/61360	632.9	https://api.nga.gov/iiif/d6f248cf-a24b-4053-9d2a-b22c2276836d/full/full/0/default.jpg	CC0
+36	Washington	Beach Scene	Eugène Boudin	https://www.nga.gov/artworks/61363	632.9	https://api.nga.gov/iiif/208a01da-c708-4b7e-980b-9dfffb94cbf1/full/full/0/default.jpg	CC0
+37	Washington	Beach Scene at Trouville	Eugène Boudin	https://www.nga.gov/artworks/61364	632.9	https://api.nga.gov/iiif/85f2142e-1b34-4e75-a077-62de44276f88/full/full/0/default.jpg	CC0
+38	Washington	The Beach at Villerville	Eugène Boudin	https://www.nga.gov/artworks/46479	632.9	https://api.nga.gov/iiif/b94db39d-9c08-4e31-9373-a042b662ead6/full/full/0/default.jpg	CC0
+39	Washington	Beach at Trouville	Eugène Boudin	https://www.nga.gov/artworks/52156	632.9	https://api.nga.gov/iiif/c50251b6-5e1f-4fdc-a37c-153a42b2fe2b/full/full/0/default.jpg	CC0
+40	Met	Regatta at Sainte-Adresse	Claude Monet	https://commons.wikimedia.org/wiki/File:Regatta_at_Sainte-Adresse_MET_DT1401.jpg	588.8	https://upload.wikimedia.org/wikipedia/commons/2/2c/Regatta_at_Sainte-Adresse_MET_DT1401.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original	CC0
+41	Washington	Ships Riding on the Seine at Rouen	Claude Monet	https://www.nga.gov/artworks/52187	632.9	https://api.nga.gov/iiif/73069488-cbc0-412b-a9fd-8094e24e2915/full/full/0/default.jpg	CC0
+42	Washington	Regatta at Argenteuil	Auguste Renoir	https://www.nga.gov/artworks/52203	632.9	https://api.nga.gov/iiif/bb8d8019-7d4b-4b27-8098-436ff7b1d3f6/full/full/0/default.jpg	CC0
+43	Washington	Women on the Beach at Berck	Eugène Boudin	https://www.nga.gov/artworks/52159	632.9	https://api.nga.gov/iiif/02c8ff0d-dc16-4120-b611-90a2ed8de407/full/full/0/default.jpg	CC0
+44	Washington	Entrance to the Harbor, Le Havre	Eugène Boudin	https://www.nga.gov/artworks/61366	632.9	https://api.nga.gov/iiif/05d1b6ea-8357-4fe6-a2ca-2db4fff480c6/full/full/0/default.jpg	CC0
+45	Washington	Low Tide, Sailboats Run Aground	Eugène Boudin	https://www.nga.gov/artworks/231682	584.0	https://api.nga.gov/iiif/5d97fa47-7318-4666-9439-198592ae196c/full/full/0/default.jpg	CC0
+46	Washington	On the Beach, Trouville	Eugène Boudin	https://www.nga.gov/artworks/46480	632.9	https://api.nga.gov/iiif/647b0ec9-3894-4e13-b0ae-a263b4898abe/full/full/0/default.jpg	CC0
+47	Washington	Ships and Sailing Boats Leaving Le Havre	Eugène Boudin	https://www.nga.gov/artworks/61357	632.9	https://api.nga.gov/iiif/ea13b48c-eb3e-4e22-a46f-eca7f63b46d2/full/full/0/default.jpg	CC0
+48	Washington	On the Beach	Eugène Boudin	https://www.nga.gov/artworks/46481	632.9	https://api.nga.gov/iiif/23a2e880-4b64-4ac1-95de-42f391a759ea/full/full/0/default.jpg	CC0
+49	Washington	Washerwomen on the Beach of Etretat	Eugène Boudin	https://www.nga.gov/artworks/52161	632.9	https://api.nga.gov/iiif/5258dd44-266b-4d20-b4eb-d8a26f5ecdda/full/full/0/default.jpg	CC0
+50	Washington	Beach near Etretat	Jean-Baptiste-Camille Corot	https://www.nga.gov/artworks/52261	632.9	https://api.nga.gov/iiif/fc7081c4-1dcb-4436-84e8-3ea0dd73ee1f/full/full/0/default.jpg	CC0

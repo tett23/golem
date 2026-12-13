@@ -1,0 +1,166 @@
+@label ch-properties
+# 楕円関数の性質
+
+## 楕円関数
+
+この章では、$\wp$ に限らず、二重周期を持つ有理型関数の一般的な性質を調べる。前の二つの章で先送りにした事実の証明もここで与える。
+
+@label def-elliptic-function
+@style definition
+複素平面で有理型であり、格子 $\Lambda$ のすべての元を周期に持つ関数を、$\Lambda$ に関する[strong: 楕円関数]という。基本平行四辺形の中の極の個数を、重複度を数に入れて数えたものを、楕円関数の[strong: 位数]という。
+
+楕円関数の和、差、積、商（分母が恒等的に $0$ でないもの）はまた楕円関数であり、導関数も楕円関数である。したがって楕円関数の全体は体をなす。$\wp$ は位数 $2$、$\wp'$ は位数 $3$ の楕円関数である。
+
+基本平行四辺形の辺の上に極や零点があると議論が面倒になる。そこで、平行四辺形を少しずらした $D = \{\alpha + s\omega_1 + t\omega_2 \mid 0 \le s, t \le 1\}$ を使う。$\alpha$ をうまく選べば、境界 $\partial D$ の上に極も零点も来ないようにできる。図 [ref-number fig-contour] では、破線がもとの平行四辺形、黒丸が格子の点であり、実線の境界 $\partial D$ を矢印の向きに一周する。
+
+@label fig-contour
+```tikz caption="ずらした平行四辺形 $D$ とその境界" alt="破線の平行四辺形の四隅に黒丸があり、それを少し左下にずらした実線の平行四辺形の辺に、反時計回りの矢印が付いている図"
+\draw[thick, ->] (-0.3,-0.3) -- (1.8,-0.3);
+\draw[thick] (1.7,-0.3) -- (3.7,-0.3);
+\draw[thick, ->] (3.7,-0.3) -- (4.25,0.9);
+\draw[thick] (4.2,0.8) -- (4.7,1.9);
+\draw[thick, ->] (4.7,1.9) -- (2.6,1.9);
+\draw[thick] (2.7,1.9) -- (0.7,1.9);
+\draw[thick, ->] (0.7,1.9) -- (0.15,0.7);
+\draw[thick] (0.2,0.8) -- (-0.3,-0.3);
+\draw[gray, dashed] (0,0) -- (4,0) -- (5,2.2) -- (1,2.2) -- cycle;
+\foreach \p in {(0,0),(4,0),(5,2.2),(1,2.2)} { \fill \p circle (0.07); }
+\node[below left] at (-0.3,-0.3) {$\alpha$};
+\node[right] at (4.25,0.9) {$\partial D$};
+```
+
+## リウヴィルの定理
+
+楕円関数の基本的な性質は、リウヴィルによって整理された。以下の定理は、どれも図 [ref-number fig-contour] の境界に沿った積分で証明できる。
+
+@label thm-liouville1
+@style theorem
+極を持たない楕円関数は定数である。
+
+@style proof
+極がなければ、関数は基本平行四辺形の閉包という有界閉集合の上で連続なので有界である。周期性からすべての値はそこでとられるので、関数は複素平面全体で有界な正則関数である。複素関数論のリウヴィルの定理により定数である。
+
+@label thm-liouville2
+@style theorem
+楕円関数 $f$ の、$D$ の中の極での留数の和は $0$ である。
+
+@style proof
+留数定理により、留数の和は $\frac{1}{2\pi i}\oint_{\partial D} f(z)\,dz$ に等しい。$\partial D$ の向かい合う辺は $\omega_1$ または $\omega_2$ だけずれており、向きは逆である。$f$ の周期性から、向かい合う辺の積分は打ち消し合う。よって積分は $0$ である。
+
+@label cor-no-order-one
+@style corollary
+位数 $1$ の楕円関数は存在しない。定数でない楕円関数の位数は $2$ 以上である。
+
+@style proof
+位数 $1$ なら、$D$ の中の極はただ一つで一位の極である。その留数は $0$ でないので、定理 [ref-number thm-liouville2] に反する。位数 $0$ なら定理 [ref-number thm-liouville1] により定数である。
+
+@label thm-liouville3
+@style theorem
+定数でない楕円関数 $f$ と任意の複素数 $c$ について、$f(z) = c$ の $D$ の中の解の個数は、重複度を数に入れて、$f$ の位数に等しい。
+
+@style proof
+$f - c$ も楕円関数であり、極は $f$ と同じである。$g = (f - c)'/(f - c)$ は楕円関数であり、その極は $f - c$ の零点と極にある。零点 $z_0$ での留数はその重複度に、極での留数は重複度の $-1$ 倍に等しい。定理 [ref-number thm-liouville2] を $g$ に使うと、零点の個数から極の個数を引いたものが $0$ になる。
+
+定理 [ref-number thm-liouville3] によって、$\wp$ は基本平行四辺形の中で、どの値もちょうど二回ずつとる。前の章の定理 [ref-number thm-uniformization] の証明で使ったのは、この事実である。
+
+@label thm-abel
+@style theorem
+楕円関数 $f$ の $D$ の中の零点を $a_1, \ldots, a_n$、極を $b_1, \ldots, b_n$ とする（重複度の分だけ繰り返して並べる）。このとき次が成り立つ。
+
+@label eq-abel
+```math
+a_1 + a_2 + \cdots + a_n \equiv b_1 + b_2 + \cdots + b_n \pmod{\Lambda}
+```
+
+@style proof
+留数定理から $\frac{1}{2\pi i}\oint_{\partial D} z\,f'(z)/f(z)\,dz = \sum a_k - \sum b_k$ である。向かい合う辺の組、たとえば $\alpha \to \alpha + \omega_1$ と $\alpha + \omega_2 + \omega_1 \to \alpha + \omega_2$ の積分を合わせると、$z$ の差 $\omega_2$ のために $-\frac{\omega_2}{2\pi i}\int_\alpha^{\alpha + \omega_1} f'(z)/f(z)\,dz$ が残る。この積分は $\log f$ の変化量なので $2\pi i$ の整数倍であり、残る量は $\omega_2$ の整数倍である。もう一組の辺からは $\omega_1$ の整数倍が残る。よって左辺と右辺の差は $\Lambda$ に入る。
+
+## $\wp$ と $\wp'$ で書けること
+
+楕円関数の体は、$\wp$ と $\wp'$ だけで生成される。
+
+@label thm-field
+@style theorem
+$\Lambda$ に関する任意の楕円関数 $f$ は、有理関数 $R_1$, $R_2$ を使って $f = R_1(\wp) + \wp' R_2(\wp)$ と書ける。とくに、偶関数の楕円関数は $\wp$ の有理関数である。
+
+@style proof
+$f(z) = \frac{f(z) + f(-z)}{2} + \wp'(z) \cdot \frac{f(z) - f(-z)}{2\wp'(z)}$ と分けると、二つの分数はどちらも偶関数の楕円関数である。よって偶関数の場合を示せばよい。偶関数 $f$ の零点と極は、$\pm$ の対で現れる。$D$ の中の零点 $a$（半周期でも格子の点でもないもの）ごとに $\wp(z) - \wp(a)$ を掛け、極 $b$ ごとに $\wp(z) - \wp(b)$ で割る。半周期の零点や極は偶数位なので、その半分の回数だけ同じ操作をする。こうしてできた積 $g$ と $f$ の比は、格子の点の外に零点も極もない偶関数の楕円関数である。零点と極の個数は等しいので、比は格子の点でも零点も極も持たず、定理 [ref-number thm-liouville1] により定数である。
+
+## 加法定理
+
+定理 [ref-number thm-field] によれば、$\wp(z + w)$ も $\wp(z)$, $\wp'(z)$ と $w$ の関数で書けるはずである。その具体的な形が $\wp$ の加法定理である。
+
+@label thm-wp-addition
+@style theorem
+$z$, $w$, $z \pm w$ がどれも $\Lambda$ に入らないとき、次の等式が成り立つ。
+
+@label eq-wp-addition
+```math
+\wp(z + w) = -\wp(z) - \wp(w) + \frac{1}{4} \left( \frac{\wp'(z) - \wp'(w)}{\wp(z) - \wp(w)} \right)^{2}
+```
+
+@style proof
+$A$, $B$ を $\wp'(z) = A\wp(z) + B$, $\wp'(w) = A\wp(w) + B$ となるように決める。$\wp(z) \neq \wp(w)$ なので、これは可能である。関数 $h(u) = \wp'(u) - A\wp(u) - B$ は、原点に三位の極を持つ位数 $3$ の楕円関数である。$h$ は $z$ と $w$ で $0$ になるので、定理 [ref-number thm-liouville3] により三つめの零点 $u_3$ があり、定理 [ref-number thm-abel] により $z + w + u_3 \equiv 0$ である。三つの零点での $\wp$ の値 $\wp(z)$, $\wp(w)$, $\wp(u_3) = \wp(z + w)$ は、方程式 $(A x + B)^2 = 4x^3 - g_2 x - g_3$ の三つの根である。根の和は $A^2/4$ なので、$\wp(z) + \wp(w) + \wp(z + w) = A^2/4$ となり、$A = (\wp'(z) - \wp'(w))/(\wp(z) - \wp(w))$ を代入すれば式 [ref-number eq-wp-addition] を得る。
+
+証明の中身は、三点 $(\wp(u), \wp'(u))$（$u = z, w, -(z + w)$）が一直線に並ぶということである。これを行列式で書くと、対称な形の加法定理になる。
+
+@label eq-wp-determinant
+```math
+\det \begin{pmatrix}
+1 & \wp(z) & \wp'(z) \\
+1 & \wp(w) & \wp'(w) \\
+1 & \wp(z + w) & -\wp'(z + w)
+\end{pmatrix} = 0
+```
+
+$x_1 = \wp(z)$, $x_2 = \wp(w)$, $y_i = \wp'/2$ と置くと、式 [ref-number eq-wp-addition] の括弧の中は $2\lambda$ に等しく、$\frac{1}{4}(2\lambda)^2 = \lambda^2$ となる。つまり式 [ref-number eq-wp-addition] は、第 [ref-number ch-formulas] 章の式 [ref-number eq-x3] とまったく同じ形である。$y$ 座標についても同様である。これで、定理 [ref-number thm-uniformization] の写像 $\Phi$ が群の準同型であることが示された。
+
+## 倍角公式
+
+式 [ref-number eq-wp-addition] で $w \to z$ とすると、倍角公式が得られる。括弧の中は $\wp''(z)/\wp'(z)$ に近づく。微分方程式 [ref-number eq-ode] を微分すると $2\wp'\wp'' = 12\wp^2\wp' - g_2\wp'$ なので、$\wp'' = 6\wp^2 - g_2/2$ である。
+
+@label eq-wp-duplication
+```math
+\wp(2z) = -2\wp(z) + \frac{1}{4} \left( \frac{6\wp(z)^2 - g_2/2}{\wp'(z)} \right)^{2}
+```
+
+格子 $\Lambda = \mathbb{Z} + (0.3 + 1.1i)\mathbb{Z}$ と $z = 0.21 + 0.13i$, $w = 0.4 - 0.27i$ で数値を確かめると、式 [ref-number eq-wp-addition] と式 [ref-number eq-wp-duplication] の両辺の差は、どちらも数値微分の誤差の程度（$10^{-7}$ 程度）に収まる。
+
+## 結合法則がなぜ成り立つか
+
+ここまでで、第 [ref-number ch-group] 章で後回しにした問題に、別の方向から答えが出た。
+
+@label cor-associative
+@style corollary
+複素数の上の楕円曲線の足し算は、結合法則を満たす。
+
+@style proof
+定理 [ref-number thm-every-curve] により、曲線は $E_\Lambda$ の形に書ける。写像 $\Phi \colon \mathbb{C}/\Lambda \to E_\Lambda(\mathbb{C})$ は全単射であり、加法定理により $\Phi(z + w) = \Phi(z) + \Phi(w)$ を満たす。複素数の足し算は結合法則を満たすので、曲線の足し算も満たす。
+
+曲線の係数が複素数の部分体（たとえば $\mathbb{Q}$ や $\mathbb{R}$）に入る場合は、$E(\mathbb{Q}) \subset E(\mathbb{C})$ の部分集合で同じ式が成り立つので、結合法則はそのまま従う。有限体のように複素数に埋め込めない体の場合は、結合法則が多項式の恒等式であることを使えばよい。複素数で成り立つ多項式の恒等式は、係数を整数にそろえれば、どの体でも成り立つ。
+
+## シグマ関数とゼータ関数
+
+$\wp$ の「積分」にあたる関数も重要である。ワイエルシュトラスの[strong: シグマ関数]を次の無限積で定める。
+
+@label eq-sigma
+```math
+\sigma(z) = z \prod_{\omega \in \Lambda \setminus \{0\}} \left( 1 - \frac{z}{\omega} \right) \exp\!\left( \frac{z}{\omega} + \frac{z^2}{2\omega^2} \right)
+```
+
+$\sigma$ は整関数で、零点は格子の点の一位の零点だけである。その対数微分 $\zeta(z) = \sigma'(z)/\sigma(z)$ を[strong: ゼータ関数]といい、$\zeta'(z) = -\wp(z)$ が成り立つ。$\zeta$ は周期関数ではない。$\zeta(z + \omega_i) - \zeta(z)$ は、$\wp$ の周期性から定数であり、これを $\eta_i$ と書く。
+
+@label eq-legendre-eta
+```math
+\eta_1 \omega_2 - \eta_2 \omega_1 = 2\pi i \qquad (\mathrm{Im}(\omega_2/\omega_1) > 0)
+```
+
+式 [ref-number eq-legendre-eta] は、$\zeta$ を図 [ref-number fig-contour] の境界に沿って積分すると得られる。$D$ の中の $\zeta$ の極は留数 $1$ の一つだけなので、積分は $2\pi i$ であり、向かい合う辺の差から左辺が現れる。正方形の格子 $\mathbb{Z} + \mathbb{Z}i$ では $\eta_1 = \pi$, $\eta_2 = -\pi i$ であり、$\pi \cdot i - (-\pi i) \cdot 1 = 2\pi i$ と確かめられる。これは第 [ref-number ch-integrals] 章のルジャンドルの関係式 [ref-number eq-legendre-relation] と同じ内容を、格子の言葉で述べたものである。
+
+## 演習問題
+
++ 楕円関数の導関数が、もとの関数と同じ格子に関する楕円関数であることを確かめよ。導関数の位数はどうなるか。
++ 定理 [ref-number thm-abel] を使って、$\wp'$ の三つの零点の和が $\Lambda$ に入ることを、半周期の値から直接確かめよ。
++ $\wp'(z)^2$ を $\wp$ の多項式として表し、定理 [ref-number thm-field] の具体例になっていることを確かめよ。
++ 倍角公式 [ref-number eq-wp-duplication] を、第 [ref-number ch-formulas] 章の倍加公式 [ref-number eq-duplication] と比べよ。
++ $\sigma(-z) = -\sigma(z)$ を示し、$\zeta$ が奇関数であることを導け。

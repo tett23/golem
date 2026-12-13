@@ -1,0 +1,17 @@
+chapters = ["01-unicode.gm", "02-alphabets.gm"]
+
+[metadata]
+id = "urn:uuid:04700000-0000-4000-8000-0000000000b4"
+title = "unicode-math の試験"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

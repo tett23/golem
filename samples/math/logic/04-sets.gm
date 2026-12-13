@@ -1,0 +1,436 @@
+@label ch-sets
+# 集合
+
+## 集合の書き方
+
+ものの集まりで、何が属し何が属さないかがはっきり決まっているものを[strong: 集合]といい、集合に属するものをその[strong: 要素]または元という。$a$ が集合 $A$ に属することを $a \in A$ と書き、属さないことを $a \notin A$ と書く。この本では、数の集合として $\mathbb{N}$（自然数、$0$ を含む）、$\mathbb{Z}$（整数）、$\mathbb{Q}$（有理数）、$\mathbb{R}$（実数）を使う。
+
+集合を表すには二つの書き方がある。一つは、要素を波括弧の中に並べる[strong: 外延的記法]である。もう一つは、ある集合 $X$ の要素のうち条件 $P(x)$ を満たすものを切り出す[strong: 内包的記法]であり、$\{\, x \in X \mid P(x) \,\}$ と書く。縦線は「ただし」と読めばよい。
+
+@label eq-sets-builder
+```math
+A = \{1, 2, 3, 4\}, \qquad B = \{\, x \in \mathbb{Z} \mid x^2 < 10 \,\}
+```
+
+式 [ref-number eq-sets-builder] の $B$ を外延的に書けば $\{-3, -2, -1, 0, 1, 2, 3\}$ である。外延的記法では、要素を並べる順序と重複は意味を持たない。たとえば $\{1, 2, 2\}$ と $\{2, 1\}$ は同じ集合である。偶数の集合のように要素が無限にあるときは、$\{0, 2, 4, \ldots\}$ と規則が読みとれるように書くこともあるが、厳密には $\{\, n \in \mathbb{N} \mid \exists k \in \mathbb{N}\ (n = 2k) \,\}$ のように内包的に書く。
+
+内包的記法で、切り出す元の集合 $X$ を省いて $\{\, x \mid P(x) \,\}$ と書くことは避ける。どんな条件でも集合を作れるとすると、$\{\, x \mid x \notin x \,\}$ のような集まりが矛盾を生むことが知られている（ラッセルの逆理）。
+
+要素を一つも持たない集合を[strong: 空集合]といい、$\emptyset$ と書く。$\emptyset$ と $\{\emptyset\}$ は異なる。前者は要素を持たず、後者は $\emptyset$ という要素を一つ持つ。このように、集合の要素がまた集合であってもかまわない。$\{\{1, 2\}, \{3\}\}$ は二つの要素 $\{1, 2\}$ と $\{3\}$ を持つ集合であり、$1$ はこの集合の要素ではない。
+
+実数の集合を切り出す内包的記法のうち、よく使うものには略記がある。実数 $a < b$ に対して、次のように[strong: 区間]を定める。
+
+```math
+\begin{align*}
+[a, b] &= \{\, x \in \mathbb{R} \mid a \le x \le b \,\}, & (a, b) &= \{\, x \in \mathbb{R} \mid a < x < b \,\} \\
+{}[a, b) &= \{\, x \in \mathbb{R} \mid a \le x < b \,\}, & (a, b] &= \{\, x \in \mathbb{R} \mid a < x \le b \,\}
+\end{align*}
+```
+
+開区間 $(a, b)$ は順序対 $(a, b)$ と同じ形をしているので、どちらの意味かは文脈で判断する。
+
+## 包含と相等
+
+@label def-sets-subset
+@style definition
+集合 $A$ のどの要素も集合 $B$ の要素であるとき、$A$ は $B$ の[strong: 部分集合]である、または $A$ は $B$ に含まれるといい、$A \subseteq B$ と書く。$A \subseteq B$ かつ $A \ne B$ のとき、$A$ は $B$ の[strong: 真部分集合]であるといい、この本では $A \subset B$ と書く。
+
+論理式で書けば、$A \subseteq B$ は $\forall x\, (x \in A \to x \in B)$ のことである。この形から、どの集合 $A$ についても $\emptyset \subseteq A$ と $A \subseteq A$ が成り立つ。前者は、$x \in \emptyset$ が常に偽であるから含意が常に真になることによる。
+
+二つの集合は、同じ要素を持つとき[strong: 等しい]という。これを部分集合の言葉で言い換えたものが次の命題であり、集合の等式を示すときの基本の手順になる。
+
+@label prop-sets-ext
+@style proposition
+:::
+集合 $A$, $B$ について、次が成り立つ。
+
+@label eq-sets-ext
+```math
+A = B \iff (A \subseteq B) \land (B \subseteq A)
+```
+:::
+
+@style proof
+$A = B$ は $\forall x\, (x \in A \leftrightarrow x \in B)$ のことである。双条件 $\leftrightarrow$ は二つの向きの含意の連言と同値であり、全称は連言に分配するから、これは $A \subseteq B$ かつ $B \subseteq A$ と同値である。
+
+命題 [ref-number prop-sets-ext] を使って二つの集合が等しいことを示すには、「$A$ の任意の要素をとると $B$ に属する」と「$B$ の任意の要素をとると $A$ に属する」の二つを別々に示す。この手順を[strong: 二重包含]による証明という。
+
+@label prop-sets-six
+@style proposition
+$A = \{\, n \in \mathbb{Z} \mid 2 \mid n \land 3 \mid n \,\}$、$B = \{\, n \in \mathbb{Z} \mid 6 \mid n \,\}$ とすると、$A = B$ である。
+
+@style proof
+:::
+$B \subseteq A$ を示す。$n \in B$ とすると、整数 $k$ によって $n = 6k$ と書けるから、$n = 2(3k) = 3(2k)$ であり、$n \in A$ である。
+
+$A \subseteq B$ を示す。$n \in A$ とすると、整数 $k$ によって $n = 2k$ と書け、$3 \mid 2k$ である。$k = 3q + r$（$r \in \{0, 1, 2\}$）と書けば $2k = 6q + 2r$ であり、$3 \mid 2r$ となる $r$ は $0$ だけであるから $r = 0$ である。よって $n = 6q$ であり、$n \in B$ である。
+:::
+
+二重包含の二つの向きは、難しさが違うことが多い。この例では $B \subseteq A$ はほとんど自明であるが、$A \subseteq B$ には割り算の余りを使う議論が要った。
+
+空集合が一つしかないことも、この命題から従う。
+
+@label prop-sets-empty
+@style proposition
+要素を持たない集合はただ一つである。
+
+@style proof
+$E$ と $E'$ がともに要素を持たないとする。$x \in E$ は常に偽であるから、$\forall x\, (x \in E \to x \in E')$ は真であり、$E \subseteq E'$ である。同じ理由で $E' \subseteq E$ であるから、命題 [ref-number prop-sets-ext] により $E = E'$ である。
+
+これは第 [ref-number ch-proof] 章で見た一意性の証明の形、すなわち条件を満たす二つのものをとって等しいことを示す形になっている。記号 $\emptyset$ で「その」空集合を指してよいのは、この命題があるからである。
+
+@label prop-sets-trans
+@style proposition
+$A \subseteq B$ かつ $B \subseteq C$ ならば、$A \subseteq C$ である。
+
+@style proof
+$x \in A$ とすると、$A \subseteq B$ より $x \in B$ であり、$B \subseteq C$ より $x \in C$ である。
+
+## 集合の演算
+
+以下では、考える集合がすべてある集合 $U$ の部分集合であるとする。$U$ を[strong: 全体集合]という。
+
+@label def-sets-ops
+@style definition
+:::
+$U$ の部分集合 $A$, $B$ に対して、[strong: 和集合] $A \cup B$、[strong: 共通部分] $A \cap B$、[strong: 差] $A \setminus B$、[strong: 補集合] $A^{c}$、[strong: 対称差] $A \:\triangle\: B$ を次のように定める。
+
+```math
+\begin{align}
+A \cup B &= \{\, x \in U \mid x \in A \lor x \in B \,\} \label{eq-sets-cup} \\
+A \cap B &= \{\, x \in U \mid x \in A \land x \in B \,\} \label{eq-sets-cap} \\
+A \setminus B &= \{\, x \in U \mid x \in A \land x \notin B \,\} \notag \\
+A^{c} &= U \setminus A \notag \\
+A \:\triangle\: B &= (A \setminus B) \cup (B \setminus A) \label{eq-sets-symdiff}
+\end{align}
+```
+:::
+
+$A \cap B = \emptyset$ のとき、$A$ と $B$ は[strong: 互いに素]であるという。
+
+これらの演算は、図 [ref-number fig-sets-cap] から図 [ref-number fig-sets-three] のような[strong: ベン図]で表すと見通しがよい。長方形が全体集合 $U$ を、円が各集合を表し、色をつけた部分が演算の結果である。ただし、ベン図は理解を助ける道具であって証明ではない。
+
+@label fig-sets-cap
+```tikz caption="共通部分 $A \cap B$（左）と差 $A \setminus B$（右）" alt="左の図では二つの円の重なりに色がつき、右の図では円 A のうち円 B に重ならない部分に色がつく"
+\draw (-1.6,-1.3) rectangle (3.0,1.3);
+\begin{scope}
+\clip (0,0) circle (1.0);
+\fill[blue, fill opacity=0.35] (1.4,0) circle (1.0);
+\end{scope}
+\draw (0,0) circle (1.0) (1.4,0) circle (1.0);
+\node at (-0.5,0) {$A$};
+\node at (1.9,0) {$B$};
+\node at (2.7,1.0) {$U$};
+\draw (3.6,-1.3) rectangle (8.2,1.3);
+\begin{scope}
+\clip (3.6,-1.3) rectangle (6.4,1.3);
+\fill[blue, fill opacity=0.35] (5.2,0) circle (1.0);
+\end{scope}
+\begin{scope}
+\clip (5.2,0) circle (1.0);
+\fill[white] (6.6,0) circle (1.0);
+\end{scope}
+\draw (5.2,0) circle (1.0) (6.6,0) circle (1.0);
+\node at (4.7,0) {$A$};
+\node at (7.1,0) {$B$};
+\node at (7.9,1.0) {$U$};
+```
+
+@label fig-sets-symdiff
+```tikz caption="対称差 $A \:\triangle\: B$" alt="二つの円のうち、重なりを除いた部分に色がつく"
+\draw (-1.6,-1.3) rectangle (3.0,1.3);
+\fill[red, fill opacity=0.3] (0,0) circle (1.0);
+\fill[red, fill opacity=0.3] (1.4,0) circle (1.0);
+\begin{scope}
+\clip (0,0) circle (1.0);
+\fill[white] (1.4,0) circle (1.0);
+\end{scope}
+\draw (0,0) circle (1.0) (1.4,0) circle (1.0);
+\node at (-0.5,0) {$A$};
+\node at (1.9,0) {$B$};
+\node at (2.7,1.0) {$U$};
+```
+
+@style example
+$U = \{1, 2, \ldots, 8\}$、$A = \{1, 2, 3, 4\}$、$B = \{3, 4, 5, 6\}$ とする。このとき、$A \cup B = \{1, 2, 3, 4, 5, 6\}$、$A \cap B = \{3, 4\}$、$A \setminus B = \{1, 2\}$、$A^{c} = \{5, 6, 7, 8\}$、$A \:\triangle\: B = \{1, 2, 5, 6\}$ である。
+
+定義 [ref-number def-sets-ops] の各演算は、表 [ref-number tab-sets-logic] のように論理の結合子と対応している。$x \in A$ を命題 $P$、$x \in B$ を命題 $Q$ と見れば、集合の演算は、要素ごとに論理の演算を行うことにほかならない。
+
+@label tab-sets-logic
+@caption 集合の演算と論理の結合子
+| 集合 | 要素であるための条件 | 結合子 |
+|:---:|:---:|:---:|
+| $A \cup B$ | $x \in A \lor x \in B$ | 選言 |
+| $A \cap B$ | $x \in A \land x \in B$ | 連言 |
+| $A^{c}$ | $\neg (x \in A)$ | 否定 |
+| $A \setminus B$ | $x \in A \land \neg (x \in B)$ | 連言と否定 |
+| $A \:\triangle\: B$ | $\neg (x \in A \leftrightarrow x \in B)$ | 排他的論理和 |
+| $A \subseteq B$ | $\forall x\, (x \in A \to x \in B)$ | 含意 |
+
+定義 [ref-number def-sets-ops] から、差は補集合で $A \setminus B = A \cap B^{c}$ と書ける。また対称差は、$x \in A$ と $x \in B$ の排他的論理和で決まる集合であり、$A \:\triangle\: B = (A \cup B) \setminus (A \cap B)$ とも書ける（演習問題 3）。
+
+## 集合演算の法則
+
+式 [ref-number eq-sets-cup] と式 [ref-number eq-sets-cap] の右辺には、第 [ref-number ch-prop] 章の結合子 $\lor$, $\land$ がそのまま現れる。したがって、論理の恒真式はそのまま集合の等式に移る。
+
+@label thm-sets-laws
+@style theorem
+:::
+全体集合 $U$ の部分集合 $A$, $B$, $C$ について、次が成り立つ。
+
+```math
+\begin{align}
+A \cup B &= B \cup A, \quad A \cap B = B \cap A \notag \\
+(A \cup B) \cup C &= A \cup (B \cup C), \quad (A \cap B) \cap C = A \cap (B \cap C) \notag \\
+A \cap (B \cup C) &= (A \cap B) \cup (A \cap C) \label{eq-sets-dist1} \\
+A \cup (B \cap C) &= (A \cup B) \cap (A \cup C) \label{eq-sets-dist2} \\
+(A^{c})^{c} &= A, \quad A \cup A^{c} = U, \quad A \cap A^{c} = \emptyset \notag
+\end{align}
+```
+:::
+
+一行めを[strong: 交換法則]、二行めを[strong: 結合法則]、式 [ref-number eq-sets-dist1] と式 [ref-number eq-sets-dist2] を[strong: 分配法則]という。
+
+@style proof
+式 [ref-number eq-sets-dist1] を示す。$x \in U$ について、$x \in A \cap (B \cup C)$ は $x \in A \land (x \in B \lor x \in C)$ と同じである。論理の分配法則によりこれは $(x \in A \land x \in B) \lor (x \in A \land x \in C)$ と同値であり、これは $x \in (A \cap B) \cup (A \cap C)$ のことである。ほかの等式も、対応する論理の同値から同じように示せる。
+
+@label thm-sets-demorgan
+@style theorem
+:::
+全体集合 $U$ の部分集合 $A$, $B$ について、次が成り立つ。
+
+@label eq-sets-demorgan
+```math
+\begin{aligned}
+(A \cup B)^{c} &= A^{c} \cap B^{c} \\
+(A \cap B)^{c} &= A^{c} \cup B^{c}
+\end{aligned}
+```
+:::
+
+@style proof
+:::
+一つめを、命題 [ref-number prop-sets-ext] に従って二つの包含に分けずに、同値の連鎖で示す。$x \in U$ について次が成り立つ。
+
+```math
+\begin{align*}
+x \in (A \cup B)^{c} &\iff \neg (x \in A \lor x \in B) \\
+&\iff x \notin A \land x \notin B \\
+&\iff x \in A^{c} \cap B^{c}
+\end{align*}
+```
+
+二行めで第 [ref-number ch-prop] 章のド・モルガンの法則を使った。二つめも、$\land$ と $\lor$ を入れ替えて同じように示せる。
+:::
+
+定理 [ref-number thm-sets-laws] と定理 [ref-number thm-sets-demorgan] の等式は、$\cup$ と $\cap$、$\emptyset$ と $U$ を同時に入れ替えると、また成り立つ等式に移る。この性質を[strong: 双対性]という。たとえば式 [ref-number eq-sets-dist1] と式 [ref-number eq-sets-dist2] は互いに双対である。一方を示せば、双対な等式も同じ手順で示せる。
+
+法則を組み合わせると、複雑な式を簡単にできる。
+
+@style example
+:::
+$(A \cap B) \cup (A \cap B^{c}) = A$ を、定理 [ref-number thm-sets-laws] の等式だけを使って示す。
+
+```math
+\begin{align*}
+(A \cap B) \cup (A \cap B^{c}) &= A \cap (B \cup B^{c}) \\
+&= A \cap U = A
+\end{align*}
+```
+
+一行めは式 [ref-number eq-sets-dist1] を右から左に読んだものであり、二行めは $B \cup B^{c} = U$ による。
+:::
+
+定理 [ref-number thm-sets-demorgan] を[strong: ド・モルガンの法則]という。三つの集合についての法則をベン図で確かめるときは、図 [ref-number fig-sets-three] のように三つの円を重ねる。三つの円は平面を全体集合の内側で八つの部分に分け、それぞれが「$A$, $B$, $C$ のどれに属するか」の八通りに対応する。
+
+@label fig-sets-three
+```tikz caption="三つの集合と $A \cap (B \cup C)$" alt="三つの円 A, B, C が重なり、円 A のうち円 B または円 C と重なる部分に色がつく"
+\draw (-1.8,-2.2) rectangle (3.2,1.8);
+\begin{scope}
+\clip (0,0) circle (1.1);
+\fill[blue, fill opacity=0.35] (1.4,0) circle (1.1);
+\fill[blue, fill opacity=0.35] (0.7,-1.1) circle (1.1);
+\end{scope}
+\draw (0,0) circle (1.1) (1.4,0) circle (1.1) (0.7,-1.1) circle (1.1);
+\node at (-0.5,0.4) {$A$};
+\node at (1.9,0.4) {$B$};
+\node at (0.7,-1.7) {$C$};
+\node at (2.9,1.5) {$U$};
+```
+
+この図で $B$ と $C$ の両方に重なる $A$ の部分は二度塗られて濃くなっているが、集合としては一度数えるだけである。
+
+この「重なりを二度数えない」という見方を、要素の個数について式にしたものが次の定理である。有限集合 $A$ の要素の個数を $\lvert A \rvert$ と書く。
+
+@label thm-sets-incl-excl
+@style theorem
+:::
+有限集合 $A$, $B$, $C$ について、次が成り立つ。
+
+```math
+\begin{align}
+\lvert A \cup B \rvert &= \lvert A \rvert + \lvert B \rvert - \lvert A \cap B \rvert \label{eq-sets-ie2} \\
+\lvert A \cup B \cup C \rvert &= \lvert A \rvert + \lvert B \rvert + \lvert C \rvert \notag \\
+&\qquad - \lvert A \cap B \rvert - \lvert B \cap C \rvert - \lvert C \cap A \rvert + \lvert A \cap B \cap C \rvert \label{eq-sets-ie3}
+\end{align}
+```
+:::
+
+@style proof
+:::
+$A \cup B$ は互いに素な三つの集合 $A \setminus B$、$A \cap B$、$B \setminus A$ の和集合である。$\lvert A \rvert = \lvert A \setminus B \rvert + \lvert A \cap B \rvert$、$\lvert B \rvert = \lvert B \setminus A \rvert + \lvert A \cap B \rvert$ であるから、これらを足して $\lvert A \cap B \rvert$ を一つ引けば式 [ref-number eq-sets-ie2] が得られる。
+
+式 [ref-number eq-sets-ie3] は、$A \cup B$ と $C$ に式 [ref-number eq-sets-ie2] を当てはめ、分配法則 $(A \cup B) \cap C = (A \cap C) \cup (B \cap C)$ の右辺にもう一度式 [ref-number eq-sets-ie2] を使えば得られる。
+:::
+
+これを[strong: 包除原理]という。図 [ref-number fig-sets-three] の八つの部分のそれぞれについて、式 [ref-number eq-sets-ie3] の右辺で何回足され何回引かれるかを数えると、どの部分もちょうど一回ずつ数えられていることが確かめられる。
+
+@style example
+$1$ から $100$ までの整数のうち、$2$ でも $3$ でも割り切れないものの個数を求める。$2$ の倍数の集合を $A$、$3$ の倍数の集合を $B$ とすれば、$\lvert A \rvert = 50$、$\lvert B \rvert = 33$、$\lvert A \cap B \rvert = 16$ である（命題 [ref-number prop-sets-six] により $A \cap B$ は $6$ の倍数の集合である）。式 [ref-number eq-sets-ie2] から $\lvert A \cup B \rvert = 67$ となり、求める個数は $100 - 67 = 33$ である。
+
+## 集合族
+
+集合 $I$ の各要素 $i$ に集合 $A_i$ が一つずつ対応しているとき、これを $I$ を添字集合とする[strong: 集合族]といい、$\{A_i\}_{i \in I}$ と書く。
+
+@label def-sets-family
+@style definition
+:::
+全体集合 $U$ の部分集合の族 $\{A_i\}_{i \in I}$ に対して、その和集合と共通部分を次のように定める。
+
+```math
+\begin{align}
+\bigcup_{i \in I} A_i &= \{\, x \in U \mid \exists i \in I\ (x \in A_i) \,\} \label{eq-sets-bigcup} \\
+\bigcap_{i \in I} A_i &= \{\, x \in U \mid \forall i \in I\ (x \in A_i) \,\} \label{eq-sets-bigcap}
+\end{align}
+```
+:::
+
+$I = \{1, 2, \ldots, n\}$ のときは、$\bigcup_{i \in I} A_i$ を $\bigcup_{i=1}^{n} A_i$ とも書く。$I = \{1, 2\}$ ならば、式 [ref-number eq-sets-bigcup] と式 [ref-number eq-sets-bigcap] は $A_1 \cup A_2$ と $A_1 \cap A_2$ に一致する。$I$ が空のときは、存在量化子はいつも偽、全称量化子はいつも真になるから、和集合は $\emptyset$、共通部分は $U$ である。
+
+@style example
+:::
+正の整数 $n$ に対して、実数の区間 $A_n = \{\, x \in \mathbb{R} \mid 0 < x < 1/n \,\}$ を考える。このとき次が成り立つ。
+
+```math
+\bigcup_{n=1}^{\infty} A_n = A_1, \qquad \bigcap_{n=1}^{\infty} A_n = \emptyset
+```
+
+二つめは、どの正の実数 $x$ に対しても $1/n \le x$ となる $n$ がある（アルキメデスの性質）ことから従う。区間は一つずつ空でないのに、すべての共通部分は空になる。
+:::
+
+分配法則も集合族に広がる。集合 $B$ と族 $\{A_i\}_{i \in I}$ について、次が成り立つ。
+
+@label eq-sets-dist-family
+```math
+B \cap \bigcup_{i \in I} A_i = \bigcup_{i \in I} (B \cap A_i), \qquad
+B \cup \bigcap_{i \in I} A_i = \bigcap_{i \in I} (B \cup A_i)
+```
+
+一つめの左辺に $x$ が属することは $x \in B \land \exists i \in I\ (x \in A_i)$ と同じであり、$i$ を含まない命題は存在量化子の中に入れてよいから、これは $\exists i \in I\ (x \in B \land x \in A_i)$ と同値である。二つめも、全称量化子と選言について同じことを使えば示せる。
+
+ド・モルガンの法則は集合族にも広がる。第 [ref-number ch-pred] 章の量化子の否定の規則 $\neg \exists i\, P(i) \equiv \forall i\, \neg P(i)$ を使えば、次が得られる。
+
+@label thm-sets-demorgan-family
+@style theorem
+:::
+全体集合 $U$ の部分集合の族 $\{A_i\}_{i \in I}$ について、次が成り立つ。
+
+```math
+\Bigl( \bigcup_{i \in I} A_i \Bigr)^{c} = \bigcap_{i \in I} A_i^{c}, \qquad
+\Bigl( \bigcap_{i \in I} A_i \Bigr)^{c} = \bigcup_{i \in I} A_i^{c}
+```
+:::
+
+@style proof
+$x \in U$ について、$x$ が左の等式の左辺に属することは $\neg \exists i \in I\ (x \in A_i)$ と同じであり、これは $\forall i \in I\ (x \notin A_i)$ と同値で、右辺に属することと同じである。二つめも同様である。
+
+## 冪集合
+
+@label def-sets-power
+@style definition
+集合 $A$ の部分集合をすべて集めた集合を $A$ の[strong: 冪集合]といい、$\mathcal{P}(A)$ と書く。すなわち $\mathcal{P}(A) = \{\, S \mid S \subseteq A \,\}$ である。
+
+たとえば $\mathcal{P}(\{0, 1\}) = \{\emptyset, \{0\}, \{1\}, \{0, 1\}\}$ であり、$\mathcal{P}(\emptyset) = \{\emptyset\}$ である。$S \in \mathcal{P}(A)$ と $S \subseteq A$ は同じことを言っているが、$\in$ と $\subseteq$ を取り違えないように注意する。
+
+@label thm-sets-power-count
+@style theorem
+:::
+有限集合 $A$ について、次が成り立つ。
+
+@label eq-sets-power-count
+```math
+\lvert \mathcal{P}(A) \rvert = 2^{\lvert A \rvert}
+```
+:::
+
+@style proof
+:::
+$n = \lvert A \rvert$ についての帰納法で示す。$n = 0$ のとき $A = \emptyset$ であり、$\mathcal{P}(\emptyset) = \{\emptyset\}$ の要素の個数は $1 = 2^0$ である。
+
+$n$ 個の要素を持つすべての集合で式 [ref-number eq-sets-power-count] が成り立つと仮定し、$\lvert A \rvert = n + 1$ とする。要素 $a \in A$ を一つ選び、$A' = A \setminus \{a\}$ とおく。$A$ の部分集合は、$a$ を含まないものと含むものに分かれる。前者はちょうど $A'$ の部分集合であり、帰納法の仮定により $2^n$ 個ある。後者は $A'$ の部分集合 $S$ に $a$ を加えた $S \cup \{a\}$ の形にただ一通りに書けるから、やはり $2^n$ 個ある。二つの組は互いに素であるから、$\lvert \mathcal{P}(A) \rvert = 2^n + 2^n = 2^{n+1}$ となる。
+:::
+
+この証明の考え方は、「各要素を入れるか入れないかを独立に選ぶ」と言い換えられる。要素が $n$ 個あれば選び方は $2 \cdot 2 \cdots 2 = 2^n$ 通りである。
+
+部分集合を要素の個数で分けて数えることもできる。$\lvert A \rvert = n$ のとき、要素を $k$ 個持つ $A$ の部分集合は $\binom{n}{k}$ 個ある。表 [ref-number tab-sets-power] は $A = \{a, b, c\}$ の場合である。各行の個数 $1, 3, 3, 1$ を足すと $8 = 2^3$ になり、第 [ref-number ch-proof] 章の二項定理で $x = y = 1$ とおいた等式 $\sum_{k=0}^{n} \binom{n}{k} = 2^n$ の一つの場合になっている。
+
+@label tab-sets-power
+@caption 冪集合の要素を個数で分けたもの
+| 要素の個数 | 部分集合 | 個数 |
+|:---:|:---:|:---:|
+| $0$ | $\emptyset$ | $1$ |
+| $1$ | $\{a\}$, $\{b\}$, $\{c\}$ | $3$ |
+| $2$ | $\{a, b\}$, $\{a, c\}$, $\{b, c\}$ | $3$ |
+| $3$ | $\{a, b, c\}$ | $1$ |
+
+冪集合を作る操作は何度でも繰り返せる。$\mathcal{P}(\emptyset) = \{\emptyset\}$ から始めると、$\mathcal{P}(\mathcal{P}(\emptyset)) = \{\emptyset, \{\emptyset\}\}$ となり、要素の個数は $1, 2, 4, 16, \ldots$ と急速に増える。有限集合では $2^n > n$ であるから、冪集合はもとの集合より常に大きい。無限集合でも冪集合がもとの集合より「大きい」ことは、第 [ref-number ch-card] 章で写像の言葉を使って示す。
+
+## 直積
+
+二つのもの $a$, $b$ を順序をつけて組にしたものを[strong: 順序対]といい、$(a, b)$ と書く。順序対は、$(a, b) = (a', b')$ が $a = a'$ かつ $b = b'$ と同値になるように定める。集合 $\{a, b\}$ と違い、$(1, 2) \ne (2, 1)$ である。
+
+@label def-sets-product
+@style definition
+集合 $A$, $B$ に対して、$a \in A$ と $b \in B$ の順序対をすべて集めた集合 $A \times B = \{\, (a, b) \mid a \in A,\ b \in B \,\}$ を、$A$ と $B$ の[strong: 直積]という。
+
+平面の点の集合 $\mathbb{R}^2 = \mathbb{R} \times \mathbb{R}$ は直積の代表例である。三つ以上の集合についても、$A_1 \times A_2 \times \cdots \times A_n$ を $n$ 個組 $(a_1, \ldots, a_n)$ の集合として定める。
+
+@label prop-sets-product
+@style proposition
+有限集合 $A$, $B$ について $\lvert A \times B \rvert = \lvert A \rvert \cdot \lvert B \rvert$ である。また、どの集合 $A$, $B$, $C$ についても $A \times (B \cup C) = (A \times B) \cup (A \times C)$ が成り立つ。
+
+@style proof
+一つめは、$A \times B$ が $a \in A$ ごとの互いに素な集合 $\{a\} \times B$ の和集合であり、それぞれが $\lvert B \rvert$ 個の要素を持つことから従う。二つめは、$(a, b)$ が左辺に属することが $a \in A \land (b \in B \lor b \in C)$ と同じであることに論理の分配法則を使えば得られる。
+
+直積では交換法則が成り立たない。$A \ne B$ で、どちらも空でなければ $A \times B \ne B \times A$ である。実際、$a \in A \setminus B$ があるとし、$b \in B$ を一つとれば、$(a, b)$ は $A \times B$ に属するが、$a \notin B$ だから $B \times A$ には属さない。$B \setminus A$ に要素があるときも同様である。
+
+直積と共通部分の関係は、和集合のときより単純である。
+
+@label prop-sets-product-cap
+@style proposition
+:::
+集合 $A$, $B$, $C$, $D$ について、次が成り立つ。
+
+@label eq-sets-product-cap
+```math
+(A \times B) \cap (C \times D) = (A \cap C) \times (B \cap D)
+```
+:::
+
+@style proof
+順序対 $(x, y)$ が左辺に属することは、$(x \in A \land y \in B) \land (x \in C \land y \in D)$ と同じである。連言の交換法則と結合法則によりこれは $(x \in A \land x \in C) \land (y \in B \land y \in D)$ と同値であり、右辺に属することと同じである。
+
+式 [ref-number eq-sets-product-cap] で $\cap$ を $\cup$ に替えた等式は一般には成り立たない（演習問題 10）。直積を平面の長方形の領域と見れば、二つの長方形の共通部分はまた長方形であるが、和集合は長方形とは限らないことに対応している。
+
+## 演習問題
+
++ $U = \{1, 2, \ldots, 10\}$、$A = \{\, n \in U \mid n \text{ は偶数} \,\}$、$B = \{\, n \in U \mid n \text{ は } 3 \text{ の倍数} \,\}$ とする。$A \cup B$、$A \cap B$、$A \setminus B$、$(A \cup B)^{c}$、$A \:\triangle\: B$ を外延的に書け。
++ $\emptyset$、$\{\emptyset\}$、$\{\{\emptyset\}\}$、$\{\emptyset, \{\emptyset\}\}$ のうち、どれがどれの要素で、どれがどれの部分集合かを答えよ。
++ $A \:\triangle\: B = (A \cup B) \setminus (A \cap B)$ を示せ。
++ 対称差について結合法則 $(A \:\triangle\: B) \:\triangle\: C = A \:\triangle\: (B \:\triangle\: C)$ が成り立つことを示せ。三つの円のベン図で、両辺がどの部分になるかを描け。
++ $A \subseteq B$ と $A \cap B = A$ と $A \cup B = B$ が互いに同値であることを示せ。
++ 定理 [ref-number thm-sets-laws] の式 [ref-number eq-sets-dist2] を示せ。
++ $A \setminus (B \cup C) = (A \setminus B) \cap (A \setminus C)$ を示せ。
++ 正の整数 $n$ に対して $B_n = \{\, x \in \mathbb{R} \mid -1/n \le x \le 1/n \,\}$ とする。$\bigcup_{n=1}^{\infty} B_n$ と $\bigcap_{n=1}^{\infty} B_n$ を求めよ。
++ $\mathcal{P}(A) \subseteq \mathcal{P}(B)$ と $A \subseteq B$ が同値であることを示せ。$\mathcal{P}(A \cup B) = \mathcal{P}(A) \cup \mathcal{P}(B)$ は常に成り立つか。
++ $A \times B = \emptyset$ となるのは、$A = \emptyset$ または $B = \emptyset$ のときに限ることを示せ。また、$(A \times B) \cup (C \times D) = (A \cup C) \times (B \cup D)$ が成り立たない例を挙げよ。

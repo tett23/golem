@@ -1,0 +1,51 @@
+@label ch-alphabets
+# 英字の書体
+
+## 命令と書体の対応
+
+表 [ref-number tbl-alphabets] は、書体の命令ごとに、ラテン文字の大文字と小文字、数字、ギリシャ文字を組んだ結果である。数学用英数字記号の区画に字の無いところ（筆記体の数字など）は、もとの字のまま残る。
+
+@label tbl-alphabets
+@caption 書体の命令と組んだ結果
+| 命令 | 大文字 | 小文字 | 数字 | ギリシャ文字 |
+|:---|:---|:---|:---|:---|
+| なし | $ABCXYZ$ | $abcxyz$ | $0123$ | $αβγ ΓΔΩ$ |
+| [code: \\symup] | $\symup{ABCXYZ}$ | $\symup{abcxyz}$ | $\symup{0123}$ | $\symup{αβγ ΓΔΩ}$ |
+| [code: \\symit] | $\symit{ABCXYZ}$ | $\symit{abcxyz}$ | $\symit{0123}$ | $\symit{αβγ ΓΔΩ}$ |
+| [code: \\symbf] | $\symbf{ABCXYZ}$ | $\symbf{abcxyz}$ | $\symbf{0123}$ | $\symbf{αβγ ΓΔΩ}$ |
+| [code: \\symbfit] | $\symbfit{ABCXYZ}$ | $\symbfit{abcxyz}$ | $\symbfit{0123}$ | $\symbfit{αβγ ΓΔΩ}$ |
+| [code: \\symbb] | $\symbb{ABCXYZ}$ | $\symbb{abcxyz}$ | $\symbb{0123}$ | $\symbb{αβγ}$ |
+| [code: \\symcal] | $\symcal{ABCXYZ}$ | $\symcal{abcxyz}$ | $\symcal{0123}$ | $\symcal{αβγ}$ |
+| [code: \\symscr] | $\symscr{ABCXYZ}$ | $\symscr{abcxyz}$ | $\symscr{0123}$ | $\symscr{αβγ}$ |
+| [code: \\symbfscr] | $\symbfscr{ABCXYZ}$ | $\symbfscr{abcxyz}$ | $\symbfscr{0123}$ | $\symbfscr{αβγ}$ |
+| [code: \\symfrak] | $\symfrak{ABCXYZ}$ | $\symfrak{abcxyz}$ | $\symfrak{0123}$ | $\symfrak{αβγ}$ |
+| [code: \\symbffrak] | $\symbffrak{ABCXYZ}$ | $\symbffrak{abcxyz}$ | $\symbffrak{0123}$ | $\symbffrak{αβγ}$ |
+| [code: \\symsf] | $\symsf{ABCXYZ}$ | $\symsf{abcxyz}$ | $\symsf{0123}$ | $\symsf{αβγ}$ |
+| [code: \\symbfsf] | $\symbfsf{ABCXYZ}$ | $\symbfsf{abcxyz}$ | $\symbfsf{0123}$ | $\symbfsf{αβγ ΓΔΩ}$ |
+| [code: \\symsfit] | $\symsfit{ABCXYZ}$ | $\symsfit{abcxyz}$ | $\symsfit{0123}$ | $\symsfit{αβγ}$ |
+| [code: \\symtt] | $\symtt{ABCXYZ}$ | $\symtt{abcxyz}$ | $\symtt{0123}$ | $\symtt{αβγ}$ |
+
+## LaTeX の名前
+
+LaTeX の \\mathbf などの命令は、unicode-math では対応する \\sym の命令の別名として働く。次の式の左右は同じに組まれるはずである。
+
+```math
+\begin{gather*}
+\mathbf{v} = \symbf{v}, \quad \mathbb{R} = \symbb{R} = ℝ, \quad \mathcal{L} = \symcal{L}, \quad \mathfrak{g} = \symfrak{g}, \\
+\mathsf{T} = \symsf{T}, \quad \mathtt{x} = \symtt{x}, \quad \mathit{fi} = \symit{fi}, \quad \mathrm{d}x = \symup{d}x
+\end{gather*}
+```
+
+## 使い分けの例
+
+書体の違いは意味の違いを表すことが多い。ベクトルを太字の立体で、行列を太字の斜体で、集合族を筆記体で、リー環をフラクトゥールで書く流儀では、次のような式になる。
+
+@label eq-styles
+```math
+\symbf{y} = \symbfit{A}\,\symbf{x} + \symbf{b}, \qquad
+\symcal{F} \subseteq \symcal{P}(X), \qquad
+[\symfrak{g}, \symfrak{g}] \subseteq \symfrak{g}, \qquad
+\symbb{E}[X] = ∑_{x} x\, \symbb{P}(X = x)
+```
+
+式 [ref-number eq-styles] の最後の式は、期待値と確率に黒板太字を使っている。

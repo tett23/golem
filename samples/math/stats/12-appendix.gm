@@ -1,0 +1,100 @@
+@label ch-app
+# 付録　分布の表
+
+## 離散分布
+
+この付録では、本文で使った確率分布の確率関数（密度関数）、とりうる値の範囲（台）、平均と分散をまとめる。パラメータの置き方は本によって異なるので、他の本と式を比べるときは注意が要る。この本では、ガンマ分布を形状 $a$ と率 $b$ で、正規分布を平均と分散で表す。$\Gamma$ はガンマ関数、$B(a, b) = \Gamma(a)\Gamma(b)/\Gamma(a + b)$ はベータ関数である。
+
+@label tab-app-discrete
+@caption 離散分布
+| 分布 | 確率関数 $p(k)$ | 台 | 平均 | 分散 |
+|:---|:---|:---|:---:|:---:|
+| ベルヌーイ $\mathrm{Bern}(\theta)$ | $\theta^k (1 - \theta)^{1 - k}$ | $\{0, 1\}$ | $\theta$ | $\theta(1 - \theta)$ |
+| 二項 $\mathrm{Bin}(n, \theta)$ | $\binom{n}{k} \theta^k (1 - \theta)^{n - k}$ | $0, \ldots, n$ | $n\theta$ | $n\theta(1 - \theta)$ |
+| ポアソン $\mathrm{Pois}(\lambda)$ | $\lambda^k e^{-\lambda}/k!$ | $0, 1, 2, \ldots$ | $\lambda$ | $\lambda$ |
+| 幾何 $\mathrm{Geom}(\theta)$ | $\theta (1 - \theta)^{k}$ | $0, 1, 2, \ldots$ | $(1 - \theta)/\theta$ | $(1 - \theta)/\theta^2$ |
+| 負の二項 $\mathrm{NB}(r, \theta)$ | $\binom{k + r - 1}{k} \theta^r (1 - \theta)^k$ | $0, 1, 2, \ldots$ | $r(1 - \theta)/\theta$ | $r(1 - \theta)/\theta^2$ |
+
+ベータ二項分布 $\mathrm{BetaBin}(n, a, b)$ は、二項分布の $\theta$ をベータ分布 $\mathrm{Beta}(a, b)$ で平均したもので、ベータ・二項モデルの事後予測分布として現れる。確率関数、平均、分散は次のとおりである。
+
+```math
+\begin{align*}
+p(k) &= \binom{n}{k} \frac{B(k + a,\ n - k + b)}{B(a, b)}, \qquad k = 0, 1, \ldots, n \\
+\mathbb{E}[k] &= \frac{na}{a + b}, \qquad \mathrm{Var}[k] = \frac{nab\,(a + b + n)}{(a + b)^2 (a + b + 1)}
+\end{align*}
+```
+
+同様に、ポアソン分布の $\lambda$ をガンマ分布 $\mathrm{Gamma}(a, b)$ で平均すると、負の二項分布 $\mathrm{NB}(a,\ b/(b + 1))$ になる。
+
+## 連続分布
+
+@label tab-app-continuous
+@caption 連続分布
+| 分布 | 密度関数 $p(x)$ | 台 | 平均 | 分散 |
+|:---|:---|:---|:---:|:---:|
+| 一様 $\mathrm{U}(\alpha, \beta)$ | $1/(\beta - \alpha)$ | $(\alpha, \beta)$ | $(\alpha + \beta)/2$ | $(\beta - \alpha)^2/12$ |
+| 正規 $\mathcal{N}(\mu, \sigma^2)$ | $e^{-(x - \mu)^2/(2\sigma^2)}/(\sqrt{2\pi}\,\sigma)$ | $\mathbb{R}$ | $\mu$ | $\sigma^2$ |
+| 指数 $\mathrm{Exp}(\lambda)$ | $\lambda e^{-\lambda x}$ | $(0, \infty)$ | $1/\lambda$ | $1/\lambda^2$ |
+| ガンマ $\mathrm{Gamma}(a, b)$ | $b^a x^{a - 1} e^{-bx}/\Gamma(a)$ | $(0, \infty)$ | $a/b$ | $a/b^2$ |
+| 逆ガンマ $\mathrm{IG}(a, b)$ | $b^a x^{-a - 1} e^{-b/x}/\Gamma(a)$ | $(0, \infty)$ | $b/(a - 1)$ | $b^2/\{(a - 1)^2 (a - 2)\}$ |
+| ベータ $\mathrm{Beta}(a, b)$ | $x^{a - 1}(1 - x)^{b - 1}/B(a, b)$ | $(0, 1)$ | $a/(a + b)$ | $ab/\{(a + b)^2 (a + b + 1)\}$ |
+
+逆ガンマ分布の平均は $a > 1$、分散は $a > 2$ のときに限って有限である。自由度 $\nu$、位置 $\mu$、尺度 $s$ の $t$ 分布 $t_\nu(\mu, s^2)$ は、表に収めるには式が長いので、次に別に書く。
+
+```math
+\begin{align*}
+p(x) &= \frac{\Gamma\bigl((\nu + 1)/2\bigr)}{\Gamma(\nu/2) \sqrt{\nu\pi}\, s} \left( 1 + \frac{(x - \mu)^2}{\nu s^2} \right)^{-(\nu + 1)/2}, \qquad x \in \mathbb{R} \\
+\mathbb{E}[x] &= \mu \quad (\nu > 1), \qquad \mathrm{Var}[x] = \frac{\nu s^2}{\nu - 2} \quad (\nu > 2)
+\end{align*}
+```
+
+$t$ 分布は、正規分布の精度をガンマ分布で平均したものであり、分散が未知の正規モデルで平均の周辺事後分布や予測分布として現れる。$\nu \to \infty$ で正規分布 $\mathcal{N}(\mu, s^2)$ に近づく。
+
+## 多変量分布
+
+$d$ 次元の多変量正規分布 $\mathcal{N}_d(\mu, \Sigma)$ は、平均ベクトル $\mu$ と正定値の共分散行列 $\Sigma$ をもつ。$K$ 個のカテゴリへの確率 $\theta = (\theta_1, \ldots, \theta_K)$ についての分布にはディリクレ分布を使う。ここで $\alpha_0 = \sum_k \alpha_k$ である。
+
+```math
+\begin{align*}
+\mathcal{N}_d(x \mid \mu, \Sigma) &= (2\pi)^{-d/2} \lvert\Sigma\rvert^{-1/2} \exp\Bigl( -\frac{1}{2} (x - \mu)^\top \Sigma^{-1} (x - \mu) \Bigr) \\
+\mathrm{Dir}(\theta \mid \alpha) &= \frac{\Gamma(\alpha_0)}{\prod_{k=1}^{K} \Gamma(\alpha_k)} \prod_{k=1}^{K} \theta_k^{\alpha_k - 1}, \qquad \theta_k > 0,\ \sum_{k} \theta_k = 1
+\end{align*}
+```
+
+多変量正規分布の平均は $\mu$、共分散は $\Sigma$ である。ディリクレ分布の各成分の平均は $\alpha_k/\alpha_0$、分散は $\alpha_k(\alpha_0 - \alpha_k)/\{\alpha_0^2(\alpha_0 + 1)\}$ であり、$K = 2$ のときはベータ分布に一致する。多変量正規分布 $x = (x_a, x_b)$ を二つに分けたとき、$x_b$ を与えた $x_a$ の条件付き分布は再び正規分布で、平均は $\mu_a + \Sigma_{ab}\Sigma_{bb}^{-1}(x_b - \mu_b)$、共分散は $\Sigma_{aa} - \Sigma_{ab}\Sigma_{bb}^{-1}\Sigma_{ba}$ である。
+
+## 共役事前分布
+
+表 [ref-number tab-app-conj] に、本文で使った共役な組み合わせをまとめる。データは $y_1, \ldots, y_n$ で、$s = \sum_i y_i$、$\bar{y} = s/n$ とする。
+
+@label tab-app-conj
+@caption 共役事前分布と事後分布
+| 尤度 | 未知のもの | 事前分布 | 事後分布 |
+|:---|:---|:---|:---|
+| ベルヌーイ、二項 | $\theta$ | $\mathrm{Beta}(a, b)$ | $\mathrm{Beta}(a + s,\ b + n - s)$ |
+| ポアソン | $\lambda$ | $\mathrm{Gamma}(a, b)$ | $\mathrm{Gamma}(a + s,\ b + n)$ |
+| 指数 | $\lambda$ | $\mathrm{Gamma}(a, b)$ | $\mathrm{Gamma}(a + n,\ b + s)$ |
+| 正規（分散 $\sigma^2$ 既知） | $\mu$ | $\mathcal{N}(m_0, s_0^2)$ | $\mathcal{N}(m_n, s_n^2)$ |
+| 正規（平均 $\mu$ 既知） | $\tau$ | $\mathrm{Gamma}(a, b)$ | $\mathrm{Gamma}\bigl(a + n/2,\ b + \sum_i (y_i - \mu)^2/2\bigr)$ |
+| 多項 | $\theta$ | $\mathrm{Dir}(\alpha)$ | $\mathrm{Dir}(\alpha + c)$ |
+
+正規分布の平均の行では、$1/s_n^2 = 1/s_0^2 + n/\sigma^2$、$m_n = s_n^2 \,(m_0/s_0^2 + n\bar{y}/\sigma^2)$ である。精度が足し算で合わさり、事後平均は事前平均と標本平均を精度で重み付けした平均になる。多項の行の $c$ は、カテゴリごとの度数を並べたベクトルである。
+
+## 記号
+
+@label tab-app-notation
+@caption この本の記号
+| 記号 | 意味 |
+|:---|:---|
+| $p(\cdot)$, $p(\cdot \mid \cdot)$ | 確率（密度）関数と条件付き確率（密度）関数 |
+| $\theta$, $y$ | パラメータとデータ |
+| $p(\theta)$, $p(\theta \mid y)$ | 事前分布と事後分布 |
+| $p(y \mid \theta)$, $L(\theta)$ | 尤度 |
+| $p(y)$ | 周辺尤度（証拠） |
+| $\tilde{y}$ | 将来のデータ（予測の対象） |
+| $X \sim F$ | $X$ が分布 $F$ に従う |
+| $\mathbb{E}[\cdot]$, $\mathrm{Var}[\cdot]$ | 期待値と分散 |
+| $\mathrm{KL}(q \,\lVert\, p)$ | カルバック・ライブラー情報量 |
+| $\propto$ | 定数倍を除いて等しい |
+| $\hat{\theta}$ | 推定量（最尤推定量など） |
+| $\theta^{(t)}$ | MCMC の $t$ 回目の値 |
