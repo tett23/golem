@@ -5840,7 +5840,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # checks root ADR 0520 I2 on the pull requests.
 # Golem-pdf ADR 0016 adds the checks of the written print PDFs.
 # Root ADR 0585 adds the shaping test after generating the Japanese locales.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' "$WORK/out" |
+# Root ADR 0687 adds the Markdown parser suite for workspace rename plans.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
