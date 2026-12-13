@@ -376,6 +376,27 @@ pdf-version = "2.0"
 PDF 2.0 を選んだ出力では [code: pdfa] と [code: pdfua] を省きます。
 [code: \[targets.pdf\]] で選んだ場合は、[code: style.toml] の印刷用の [code: intent] も省きます。
 
+## 名前付き PDF をまとめて作る
+
+印刷所に渡す PDF と、閲覧や交換に使う PDF を同時に作るには、[code: manifest.toml] の [code: \[pdf-outputs.<名前>\]] に名前ごとの設定を書きます。
+次の例は、画面用の設定を継承し、交換用 PDF の版だけを PDF 2.0 にします。
+元の設定が PDF/UA-1 を指定していても、この出力では [code: pdfua = "none"] で解除します。
+
+```toml
+[pdf-outputs.exchange]
+from = "pdf-screen"
+pdf-version = "2.0"
+pdfua = "none"
+```
+
+```sh
+$ golem build --target pdf --target pdf:exchange
+$ golem preflight --target pdf:exchange
+```
+
+交換用の PDF は [code: build/pdf-outputs/exchange/] に入ります。
+名前付き PDF ごとに [code: --target pdf:<名前>] を追加すると、一度のビルドで出力を増やせます。
+
 ## HTML
 
 ```sh

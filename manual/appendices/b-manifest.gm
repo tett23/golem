@@ -31,6 +31,7 @@ TOML の書き方は、第[ref-number basics]章「[ref-title toml]」で説明�
 | [code: bibliography] | 文献のデータ（CSL-JSON）のファイルです（文字列の配列）。省くと文献を引用できません[note: CSL-JSON のスキーマ。[code: https://github.com/citation-style-language/schema]]。 |
 | [code: \[metadata\]] | 書名などの本の情報です（テーブル、必須）。 |
 | [code: \[targets\]] | 出力の形式ごとの設定です。 |
+| [code: \[pdf-outputs.<名前>\]] | 名前付き PDF の設定です。[code: from] で [code: "pdf"] または [code: "pdf-screen"] を選び、版と適合宣言を出力ごとに上書きできます。 |
 | [code: \[plugins.名前\]] | 使うプラグインの宣言です（テーブル）。 |
 | [code: \[\[filters\]\]] | フィルタのプラグインと関数を当てるファイルです（テーブルの並び）。 |
 | [code: \[functions.requires\]] | 関数に読ませるファイルです（テーブル）。 |

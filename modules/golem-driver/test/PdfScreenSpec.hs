@@ -5,6 +5,7 @@ import Codec.Picture qualified as J
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
@@ -16,9 +17,10 @@ import Data.Word (Word16, Word8)
 import Golem.Driver
 import Golem.Html qualified as H
 import Golem.Pdf qualified as P
+import Golem.Project (pdfOutputName)
 import Golem.Syntax
 import Support
-import System.Directory (doesDirectoryExist, listDirectory, removeFile)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory, removeFile)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -194,11 +196,114 @@ pdfVersionTests =
       expectedGlyphs <- map drawnGlyphs <$> pageContents expected
       actualGlyphs @?= expectedGlyphs
 
+namedPdfTests :: TestTree
+namedPdfTests =
+  testGroup
+    "named PDFs (root ADR 0689)"
+    [ testCase "root_adr0689_i1_legacy: definitions leave the legacy paths and bytes unchanged" $
+        forM_ [Nothing, Just both] $ \selection -> do
+          let buildLegacyPair extra = buildOut extra horizontalStyle source [] (\o -> o {optTargets = selection})
+          original <- buildLegacyPair ""
+          extended <- buildLegacyPair definitions
+          oErrors extended @?= oErrors original
+          oFiles extended @?= oFiles original,
+      testCase "root_adr0689_i2_named: duplicates are discarded and unknown names stop all output" $ do
+        single <- run ["press"]
+        repeated <- run ["press", "press"]
+        oFiles repeated @?= oFiles single
+        assertBool "a PDF and page map in one output" (Map.size (oFiles single) == 2)
+        unknown <- run ["press", "missing"]
+        assertBool "unknown target is reported" (any (elem ("target", FactText "pdf:missing") . diagFacts) (oErrors unknown))
+        oFiles unknown @?= Map.empty,
+      testCase "root_adr0689_i4_shared_layout: batch, reversed, and individual outputs are equivalent" $ do
+        batch <- run ["press", "exchange", "reader"]
+        backward <- run ["reader", "exchange", "press"]
+        singles <- traverse (run . pure) ["press", "exchange", "reader"]
+        map oErrors (batch : backward : singles) @?= replicate 5 []
+        oFiles batch @?= Map.unions (map oFiles singles)
+        oFiles batch @?= oFiles backward
+        let pdf name = Map.lookup (outputPath name) (oFiles batch)
+        map (fmap (BS.take 8) . pdf) ["press", "exchange", "reader"] @?= map Just ["%PDF-1.6", "%PDF-2.0", "%PDF-1.7"],
+      testCase "root_adr0689_i4_shared_layout: one preparation for the batch with equal marks" $ do
+        calls <- newIORef (0 :: Int)
+        let counted = FontProvider (\a b c d -> modifyIORef' calls (+ 1) >> loadFonts fakeProvider a b c d)
+            withCount targets = buildOut definitions horizontalStyle source [] (\o -> o {optTargets = Just targets, optFonts = counted})
+        single <- withCount [named "exchange"]
+        readIORef calls >>= (@?= 1)
+        batch <- withCount [TargetPdf, named "press", named "exchange", named "reader"]
+        readIORef calls >>= (@?= 2)
+        legacy <- buildTargets [TargetPdf] "" horizontalStyle source []
+        oErrors batch @?= []
+        oPdf batch @?= oPdf legacy
+        Map.lookup (outputPath "exchange") (oFiles batch) @?= Map.lookup (outputPath "exchange") (oFiles single),
+      testCase "root_adr0689_i3_profiles: check the emitted XMP, intent, and preflight bytes" $
+        withSystemTempDirectory "golem-named-formats" $ \tmp -> do
+          let conforming =
+                "[pdf-outputs.press]\nfrom = \"pdf\"\npdfa = \"2a\"\n"
+                  <> "\n[pdf-outputs.exchange]\nfrom = \"pdf\"\nintent = \"none\"\npdf-version = \"2.0\"\n"
+                  <> "\n[pdf-outputs.reader]\nfrom = \"pdf-screen\"\npdfua = \"1\"\n"
+                  <> "[pdf-outputs.proof]\nfrom = \"pdf-screen\"\n"
+              opts = (defaultOptions tmp) {optProfile = Prod, optTargets = Just (map named ["press", "exchange", "reader", "proof"]), optFonts = fakeProvider}
+              po name = (defaultPreflightOptions tmp) {poTarget = pdfOutputName name, poFonts = fakeProvider}
+          writeProject tmp (miniManifest <> conforming) intentStyle source [("x.icc", "fake profile")]
+          result <- build opts
+          map diagCode (filter isError (brDiagnostics result)) @?= []
+          forM_ [("press", "PDF 1.6 / PDF/X-4 / PDF/A-2a"), ("exchange", "PDF 2.0"), ("reader", "PDF 1.7 / PDF/UA-1"), ("proof", "PDF 1.7")] $ \(name, expected) -> do
+            bytes <- BS.readFile (tmp </> outputPath name)
+            checked <- preflight (po (T.pack name))
+            prPdf checked @?= Just bytes
+            prOutputFormat checked @?= Just expected,
+      testCase "root_adr0689_i5_publication_failure: one unusable output directory does not stop another" $
+        withSystemTempDirectory "golem-named-pdf" $ \tmp -> do
+          writeProject tmp (miniManifest <> definitions) horizontalStyle source []
+          let groupDir = tmp </> "build/pdf-outputs"
+              blocked = groupDir </> "press"
+              opts = (defaultOptions tmp) {optTargets = Just [named "press", named "exchange"], optFonts = fakeProvider}
+          createDirectoryIfMissing True groupDir
+          BS.writeFile blocked "keep this file"
+          forM_ [Dev, Prod] $ \profile -> do
+            result <- build opts {optProfile = profile}
+            let failures = filter isError (brDiagnostics result)
+            assertBool "the blocked name is reported" $
+              any (\d -> diagCode d == DiagnosticCode "G08104" && ("target", FactText "pdf:press") `elem` diagFacts d) failures
+            map (takeDirectory . drop (length tmp + 1)) (brWritten result) @?= replicate 2 "build/pdf-outputs/exchange"
+            BS.readFile blocked >>= (@?= "keep this file"),
+      testCase "root_adr0689_i5_publication_failure: retain the previous failed output in dev and clean it in prod" $
+        withSystemTempDirectory "golem-named-cleanup" $ \tmp -> do
+          let opts = (defaultOptions tmp) {optTargets = Just [named "press", named "exchange"], optFonts = fakeProvider}
+              pressDir = takeDirectory (tmp </> outputPath "press")
+              pressHeader = "[pdf-outputs.press]\nfrom = \"pdf\"\n"
+              badPress = replaceIn pressHeader (pressHeader <> "pdf-version = \"2.0\"\npdfua = \"1\"\n") definitions
+          writeProject tmp (miniManifest <> definitions) horizontalStyle source []
+          _ <- build opts
+          previous <- BS.readFile (tmp </> outputPath "press")
+          BS.writeFile (tmp </> "manifest.toml") (miniManifest <> badPress)
+          dev <- build opts
+          BS.readFile (tmp </> outputPath "press") >>= (@?= previous)
+          prod <- build opts {optProfile = Prod}
+          doesDirectoryExist pressDir >>= (@?= False)
+          forM_ [dev, prod] $ \result -> do
+            map (takeDirectory . drop (length tmp + 1)) (brWritten result) @?= replicate 2 "build/pdf-outputs/exchange"
+            let failures = filter isError (brDiagnostics result)
+            assertBool "only press has the PDF 2.0 conflict" $
+              any (elem ("target", FactText "pdf:press") . diagFacts) failures
+    ]
+  where
+    source = "# 章\n\n本文です。\n"
+    definitions =
+      "[pdf-outputs.press]\nfrom = \"pdf\"\n"
+        <> "\n[pdf-outputs.exchange]\nfrom = \"pdf\"\npdf-version = \"2.0\"\n"
+        <> "\n[pdf-outputs.reader]\nfrom = \"pdf-screen\"\n"
+    named name = TargetNamedPdf (fromMaybe (error "invalid test target") (pdfOutputName name))
+    run names = buildTargets (map named names) definitions horizontalStyle source []
+    outputPath name = "build/pdf-outputs" </> name </> "urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
+
 pdfScreenTests :: TestTree
 pdfScreenTests =
   testGroup
     "the PDF for the screen (root ADR 0431, root ADR 0445)"
     [ pdfVersionTests,
+      namedPdfTests,
       testCase "root ADR 0576 I2: native gradients use CMYK in print and ICCBased sRGB on screen" $ do
         let st = accentStyle horizontalStyle <> "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n"
             source =

@@ -3,6 +3,10 @@ module Golem.Typeset.Draw
   ( renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
     renderPdfOutputsWithVersions,
+    renderNamedPdfOutputs,
+    PdfComposition,
+    preparePdfComposition,
+    renderPdfOutputsWithComposition,
     headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
@@ -15,6 +19,8 @@ module Golem.Typeset.Draw
 where
 
 import Control.Applicative ((<|>))
+import Control.Concurrent.MVar (modifyMVar, newMVar)
+import Control.Exception (IOException, try)
 import Control.Monad (forM, join)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
@@ -103,7 +109,49 @@ renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsWithVersions pr
 
 -- | Write the selected PDFs with the resolved print and screen versions, in that order.
 renderPdfOutputsWithVersions :: Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsWithVersions printed screen (printVersion, screenVersion) = renderPdfOutputsUsing (PdfOutputs printed screen printVersion screenVersion)
+renderPdfOutputsWithVersions printed screen (printVersion, screenVersion) = renderPdfOutputsUsing Nothing (PdfOutputs printed screen printVersion screenVersion)
+
+-- | A composition shared by outputs whose layout inputs, including marks, agree.
+data PdfComposition = PdfComposition
+  { compositionFonts :: IO (Either [Diagnostic] (LoadedFonts, Maybe InlineFontCheck)),
+    compositionLayout :: Bool -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+  }
+
+{- | Prepare the shared font and layout actions on first use. A print-only
+image check can fail before composition while the screen remains usable.
+-}
+preparePdfComposition :: Bool -> Bool -> FontProvider -> PdfInput -> IO PdfComposition
+preparePdfComposition wantPrint wantScreen provider input = do
+  fonts <- memoPdfAction (loadPdfFontsWithChecks provider inp)
+  layout <- memoPdfActionWith $ \(geom, loaded) -> do
+    laid <- (if wantPrint then layoutPrintPdf else layoutPdf) inp geom loaded
+    case laid of
+      Left ds
+        | wantPrint && wantScreen && any ((== DiagnosticCode "G07154") . diagCode) ds ->
+            (,ds) <$> layoutPdf inp geom loaded
+      _ -> pure (laid, [])
+  pure $ PdfComposition fonts $ \printed geom loaded -> do
+    (laid, printStops) <- layout (geom, loaded)
+    pure (if printed && not (null printStops) then Left printStops else laid)
+  where
+    inp = codeInput input
+
+memoPdfAction :: IO a -> IO (IO a)
+memoPdfAction action = ($ ()) <$> memoPdfActionWith (const action)
+
+memoPdfActionWith :: (a -> IO b) -> IO (a -> IO b)
+memoPdfActionWith action = do
+  cached <- newMVar Nothing
+  pure $ \arg -> modifyMVar cached $ \case
+    Just result -> pure (Just result, result)
+    Nothing -> do
+      result <- action arg
+      pure (Just result, result)
+
+-- | The legacy writer and its checks, with an independently shared composition.
+renderPdfOutputsWithComposition :: PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsWithComposition shared printed screen (printVersion, screenVersion) =
+  renderPdfOutputsUsing (Just shared) (PdfOutputs printed screen printVersion screenVersion)
 
 {- | Which PDFs are written from one layout (root ADRs 0431, 0686):
 that for print, that for the screen with its PDF/UA, and their versions.
@@ -213,12 +261,12 @@ masterFlowText provider input = case checkedGeometry inp of
 {- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing (PdfOutputs printed screen printVersion screenVersion) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing :: Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing shared (PdfOutputs printed screen printVersion screenVersion) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
-    lf <- loadPdfFontsWithChecks provider inp
+    lf <- maybe (loadPdfFontsWithChecks provider inp) compositionFonts shared
     case lf of
       Left ds -> pure (Left ds)
       Right (fonts, validate) -> do
@@ -228,7 +276,7 @@ renderPdfOutputsUsing (PdfOutputs printed screen printVersion screenVersion) dia
         case li of
           Left ds -> pure (Left ds)
           Right intent -> do
-            laid <- (if printed then layoutPrintPdf else layoutPdf) inp geom fonts
+            laid <- maybe ((if printed then layoutPrintPdf else layoutPdf) inp geom fonts) (\c -> compositionLayout c printed geom fonts) shared
             -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
             case laid of
               Left ds -> pure (Left ds)
@@ -271,6 +319,70 @@ renderPdfOutputsUsing (PdfOutputs printed screen printVersion screenVersion) dia
                           ds -> pure (Left ds)
   where
     inp = codeInput inp0
+
+{- | Write independent named PDFs from one composition. The caller groups
+requests by the composition inputs (including whether there are crop marks).
+-}
+renderNamedPdfOutputs :: PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)])]
+renderNamedPdfOutputs composition version input = traverse render
+  where
+    inp = codeInput input
+    printed = (== PdfBasePrint) . resolvedPdfBase
+    screenUa setting = if printed setting then Nothing else Just (resolvedPdfUa setting)
+    render request@(_, output) = do
+      attempt <- try (renderOutput request)
+      pure $ case attempt of
+        Left (err :: IOException) ->
+          Left [diagnostic "G08123" Error (mkSpan (piStyleFile output) 0 0) ("PDF を書き出せません: " <> T.pack (show err))]
+        Right rendered -> rendered
+    renderOutput (setting, output) = case (declarationErrors (printed setting) (screenUa setting) output, checkedGeometry inp) of
+      (ds, Left gs) -> pure (Left (ds <> gs))
+      (ds@(_ : _), _) -> pure (Left ds)
+      ([], Right geom) -> do
+        intentResult <- if printed setting then loadIntent output else pure (Right Nothing)
+        case intentResult of
+          Left ds -> pure (Left ds)
+          Right intent -> do
+            lf <- compositionFonts composition
+            case lf of
+              Left ds -> pure (Left ds)
+              Right (fonts, validate) -> do
+                laid <- compositionLayout composition (printed setting) geom fonts
+                case laid of
+                  Left ds -> pure (Left ds)
+                  Right layout
+                    | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
+                    | Just checkFonts <- validate, ds@(_ : _) <- inlineErrors (pgVertical geom) fonts checkFonts layout -> pure (Left ds)
+                    | ds@(_ : _) <-
+                        kernAdvanceDiagnostics (pgVertical geom) fonts layout
+                          <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout ->
+                        pure (Left ds)
+                    | otherwise -> draw setting output intent geom fonts layout
+    draw setting output intent geom fonts layout = do
+      let outputInput = codeInput output
+      drawn <-
+        if printed setting
+          then fmap (first PrintPdf) <$> halftonePlacements geom (piStyle outputInput) intent layout
+          else Right . (,[]) . ScreenPdf (resolvedPdfUa setting) <$> loadScreenFigures outputInput
+      case drawn of
+        Left ds -> pure (Left ds)
+        Right (variant, notices) -> do
+          let (used, stops, overfull, missingFeatures, finish) = writeDocumentView (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent
+          if not (null stops)
+            then pure (Left stops)
+            else do
+              embedded <- Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts) used
+              case nub (concat (lefts (Map.elems embedded))) of
+                ds@(_ : _) -> pure (Left ds)
+                [] ->
+                  let (bytes, view) = finish (Map.mapMaybe (either (const Nothing) Just) embedded)
+                      layoutNotices =
+                        plNotices layout
+                          <> sectionNotices inp layout
+                          <> runningHeadNotices inp geom fonts layout
+                          <> dashInkNotices (pgVertical geom) fonts layout
+                          <> punctuationInkNotices (pgVertical geom) fonts layout
+                   in pure (Right (bytes, layoutNotices <> overfullWarnings overfull <> missingFeatures <> notices, view, pageStarts layout))
 
 {- | The section of each page (docs/adr/0260), by its number: the last
 section whose first page is the page or one before it. The pages before
