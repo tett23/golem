@@ -3,6 +3,7 @@
 -}
 module Main (main) where
 
+import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
 import Control.Monad (forM_)
@@ -204,6 +205,7 @@ tests =
       tomlMessageTests,
       noticeTests,
       commandsTests,
+      bibtexImportTests,
       pathAnchorTests,
       halftoneTests,
       kinsokuTests,

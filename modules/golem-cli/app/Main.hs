@@ -17,6 +17,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
+import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
@@ -75,6 +76,7 @@ data Command
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
+  | ImportBibtex FilePath FilePath
   | EmetRepl
   | Lsp
   | Explain [T.Text]
@@ -237,7 +239,15 @@ commands =
           "プラグインを管理する"
         <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
-        <> cmd "import" (subparser (commandGroup "コマンド:" <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する")) "外部の原稿を取り込む"
+        <> cmd
+          "import"
+          ( subparser
+              ( commandGroup "コマンド:"
+                  <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する"
+                  <> cmd "bibtex" bibtexOptions "BibTeX の書誌を CSL-JSON に変換する"
+              )
+          )
+          "外部の原稿と書誌を取り込む"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -247,6 +257,12 @@ commands =
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
+
+bibtexOptions :: Parser Command
+bibtexOptions =
+  ImportBibtex
+    <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -304,6 +320,7 @@ run = \case
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
+  ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
