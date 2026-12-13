@@ -1,0 +1,17 @@
+chapters = ["sample.gm"]
+
+[metadata]
+id = "urn:uuid:ea85f1c8-28c7-4c74-82a6-c98c7ab67909"
+title = "算用数字の縦中横"
+language = "ja"
+date = 2026-12-13
+
+[targets.html]
+
+[source]
+paragraph-separator = "blank-line"
+
+[[filters]]
+function = "auto-tcy-digits.emet"
+filter = "auto-tcy-digits"
+files = ["sample.gm"]
