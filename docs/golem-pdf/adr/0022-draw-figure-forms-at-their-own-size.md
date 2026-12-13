@@ -1,6 +1,6 @@
 # ADR 0022: 図版の Form XObject を、単位の正方形に縮めずに元の大きさで書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

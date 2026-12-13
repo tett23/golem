@@ -1,6 +1,6 @@
 # ADR 0675: 行頭と行末の禁則を名前付きの集合で調整する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

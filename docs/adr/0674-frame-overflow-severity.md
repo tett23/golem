@@ -1,6 +1,6 @@
 # ADR 0674: テキストフレームに続きを流し末尾のあふれをプロファイル別に診断する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

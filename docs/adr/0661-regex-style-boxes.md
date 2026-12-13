@@ -1,6 +1,6 @@
 # ADR 0661: 正規表現スタイルで任意の一致列を指定した字数幅に組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

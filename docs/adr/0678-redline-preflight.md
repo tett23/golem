@@ -1,6 +1,6 @@
 # ADR 0678: 未解決の赤字と反映を確認できない提案が残る入稿を止める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

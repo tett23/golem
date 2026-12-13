@@ -1,6 +1,6 @@
 # ADR 0677: Aleph の見本と同じ組版と校正を公式 Docker イメージで実行する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0673: ひらがなとカタカナに濁点を付けて一字に組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

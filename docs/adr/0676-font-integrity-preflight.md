@@ -1,6 +1,6 @@
 # ADR 0676: プリフライトでフォントのテーブル、埋め込んだ字と配置を照合する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

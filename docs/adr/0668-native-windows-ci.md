@@ -1,6 +1,6 @@
 # ADR 0668: Windows ネイティブで suite を検査し Linux の出力と照合する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

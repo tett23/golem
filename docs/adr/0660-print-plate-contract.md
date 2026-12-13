@@ -1,6 +1,6 @@
 # ADR 0660: 印刷用 PDF の色材と加工指示を対応付ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

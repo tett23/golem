@@ -1,6 +1,6 @@
 # ADR 0665: suite のツールと配布物を一つのロックファイルで固定する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

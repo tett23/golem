@@ -1,6 +1,6 @@
 # ADR 0662: 標準ゲラを本組から独立して組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

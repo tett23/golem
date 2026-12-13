@@ -1,6 +1,6 @@
 # ADR 0663: 組版結果から原稿の文字位置とページ・段の対応表を出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
