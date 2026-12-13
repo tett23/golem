@@ -249,6 +249,33 @@ PDF 2.0 では `%PDF-2.0` をヘッダーに書き、最初のトレーラの二
 Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時、Producer、文書 ID とインスタンス ID を含める。
 タグは PDF 1.7 の既定の名前空間で扱う。
 
+### 名前付き PDF
+
+`manifest.toml` の `[pdf-outputs.<name>]` は、同じ本から書き出す PDF の設定を名前で区別する（[root ADR 0689](adr/0689-build-multiple-named-pdf-outputs.md)）。
+`from` に `"pdf"` または `"pdf-screen"` を指定する。
+名前は小文字の英字で始め、小文字の英字、数字、ハイフンを使う。
+`con`、`prn`、`aux`、`nul`、`com1` から `com9`、`lpt1` から `lpt9` は予約名とする。
+
+省いた項目は `from` で指定したターゲットから継承する。
+`pdf-version` は `"2.0"` で版を選び、`"default"` で元のターゲットの既定版に戻す。
+`pdfa` と `pdfua` は `"none"` でそれぞれの宣言を解除する。
+`from = "pdf"` では `intent = "none"` で印刷用の出力インテントを解除する。
+`from = "pdf-screen"` には `pdfa = "2a"` や `intent` を指定できない。
+版と適合宣言の組み合わせは、継承と解除を適用してから検査する。
+
+`golem build --target pdf:<name>` は、指定した PDF を `build/pdf-outputs/<name>/` に書く。
+同じ名前を複数回指定すると一つにまとめ、未定義の名前があれば書き出しの前にエラーにする。
+従来のターゲットと同時に選べる。
+名前付き PDF を作るには、個別に `--target` で選ぶ。
+組版の入力が同じ出力は評価と組版を共有する。
+名前と解決した設定をインスタンス ID の入力に加え、文書 ID は同じ本の出力で共有する。
+
+元のターゲットが `pages.json` を書く場合は、PDF と同じ名前付きディレクトリに書く。
+前回の成果物を dev で残し、prod で片付ける規則は名前ごとに適用する。
+共有する組版が成功していれば、ある名前の書き出しに失敗しても、ほかの出力の書き出しを続ける。
+書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
+`golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
+
 ### 画面で読む PDF
 
 `pdf-screen` のターゲットは、PDF/X-4 の制約を持たない、画面で読むための PDF を書く（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
@@ -12429,9 +12456,9 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
-| `golem preflight [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |

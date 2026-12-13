@@ -8,7 +8,7 @@ import Data.ByteString qualified as BS
 import Data.Char (isDigit, isSpace, toLower)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (partitionEithers, rights)
-import Data.List (intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
+import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isNothing)
 import Data.Ord (Down (..))
@@ -38,7 +38,7 @@ import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Manifest (Manifest (..), PluginDecl (..), PluginSource (..), parseManifest)
+import Golem.Project.Manifest (Manifest (..), PdfOutputName, PluginDecl (..), PluginSource (..), parseManifest, pdfOutputName, pdfOutputNameText)
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
 import Golem.Project.Style.Checks (styleNotices)
 import Golem.Project.Style.Fonts (loadStyle)
@@ -68,7 +68,7 @@ data Command
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
-  | Preflight (Maybe FilePath) CropMarks Format
+  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
@@ -112,8 +112,10 @@ versionOption = infoOption ("golem " <> T.unpack golemVersion) (long "version" <
 
 -- | Reads one of the given words.
 choice :: String -> [(String, a)] -> ReadM a
-choice what values =
-  eitherReader $ \s -> maybe (Left ("未知の" <> what <> "です: " <> s <> "（" <> intercalate "、" (map fst values) <> " のいずれか）")) Right (lookup s values)
+choice what values = eitherReader (choose what values)
+
+choose :: String -> [(String, a)] -> String -> Either String a
+choose what values s = maybe (Left ("未知の" <> what <> "です: " <> s <> "（" <> intercalate "、" (map fst values) <> " のいずれか）")) Right (lookup s values)
 
 profileOpt :: Parser Profile
 profileOpt =
@@ -146,8 +148,22 @@ verboseOpt = switch (long "verbose" <> short 'v' <> help "情報（info）の di
 targetOpt :: Parser Target
 targetOpt =
   option
-    (choice "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)])
-    (long "target" <> metavar "html|epub|text|pdf|pdf-screen" <> help "作るターゲット（省くと pdf-screen を除くすべて）")
+    (eitherReader buildTarget)
+    (long "target" <> metavar "TARGET" <> help "出力の種類または pdf:<名前> を選ぶ（複数指定可）。省くと pdf-screen を除く従来のターゲットを作る。")
+  where
+    buildTarget arg
+      | "pdf:" `isPrefixOf` arg = TargetNamedPdf <$> namedPdfTarget arg
+      | otherwise = choose "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)] arg
+
+preflightTargetOpt :: Parser PdfOutputName
+preflightTargetOpt =
+  option (eitherReader namedPdfTarget) (long "target" <> metavar "pdf:<名前>" <> help "名前付き PDF の設定でプリフライトする")
+
+namedPdfTarget :: String -> Either String PdfOutputName
+namedPdfTarget arg
+  | Just name <- stripPrefix "pdf:" arg =
+      maybe (Left ("名前付き PDF の名前が不正です: " <> arg)) Right (pdfOutputName (T.pack name))
+  | otherwise = Left ("名前付き PDF は pdf:<名前> で指定します: " <> arg)
 
 -- | The crop marks of the PDF (golem-pdf ADR 0004).
 marksOpt :: Parser CropMarks
@@ -224,7 +240,7 @@ commands =
         <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
-        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
+        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
           ( subparser
@@ -269,7 +285,8 @@ localize = intercalate "\n" . go . lines
         | Just rest <- stripPrefix "Usage: " l ->
             -- 使い方 is one column wider than Usage, so continued lines move by one
             let (cont, after) = span (" " `isPrefixOf`) ls
-             in ("使い方: " <> rest) : map (' ' :) cont <> go after
+                trim = dropWhileEnd (== ' ')
+             in ("使い方: " <> trim rest) : map ((' ' :) . trim) cont <> go after
         | otherwise -> line l : go ls
     line l
       | l == "Available options:" = "オプション:"
@@ -289,7 +306,7 @@ run = \case
   Build tgs profile marks quiet verbose fmt -> report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
-  Preflight rules marks fmt -> preflightRun rules marks fmt
+  Preflight rules target marks fmt -> preflightRun rules target marks fmt
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -356,10 +373,14 @@ report fmt r = do
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> CropMarks -> Format -> IO ExitCode
-preflightRun rules marks fmt = do
-  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poMarks = marks}
-  let ds = prDiagnostics r
+preflightRun :: Maybe FilePath -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
+preflightRun rules target marks fmt = do
+  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks}
+  let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
+      formatSummary = case target of
+        Nothing -> "PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。"
+        Just _ -> maybe "" (\output -> "出力形式: " <> output <> "。") (prOutputFormat r)
+      ds = prDiagnostics r
       count sev = length (filter ((== sev) . diagSeverity) ds)
       skips = prSkipped r
       summaryFacts =
@@ -374,11 +395,13 @@ preflightRun rules marks fmt = do
     Human -> do
       putHuman (prSources r) ds
       when (isNothing (prPdf r)) $ do
-        TIO.hPutStrLn stderr ("プリフライト: エラー " <> T.pack (show (count Error)))
+        TIO.hPutStrLn stderr ("プリフライト" <> maybe "" (\label -> "（" <> label <> "）") targetLabel <> ": エラー " <> T.pack (show (count Error)))
         forM_ skips $ \(name, reason) -> TIO.hPutStrLn stderr ("未検査: " <> name <> "（" <> reason <> "）")
       forM_ (prPdf r) $ \pdf ->
         TIO.hPutStrLn stderr $
-          "プリフライト（設定: "
+          "プリフライト（"
+            <> maybe "" (<> "、") targetLabel
+            <> "設定: "
             <> prRulesLabel r
             <> "、基にした設定: "
             <> prBasedOn r
@@ -386,7 +409,9 @@ preflightRun rules marks fmt = do
             <> T.pack (show (count Error))
             <> "、警告 "
             <> T.pack (show (count Warning))
-            <> "。PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。検査した PDF の SHA-256: "
+            <> "。"
+            <> formatSummary
+            <> "検査した PDF の SHA-256: "
             <> T.pack (concatMap (printf "%02x") (BS.unpack (sha256 pdf)))
   pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
 

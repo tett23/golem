@@ -51,6 +51,7 @@ import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
 import LinePitchWarningSpec qualified
 import MasterPagesSpec qualified
+import NamedPdfSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified
 import OutputCharsSpec qualified
@@ -1112,6 +1113,7 @@ tests =
       StyleCauseCodesSpec.tests,
       StyleSchemaSpec.tests,
       HyphenationExceptionsSpec.tests,
+      NamedPdfSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
       FilesSpec.tests,

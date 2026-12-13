@@ -26,6 +26,14 @@ module Golem.Project.Manifest
     PdfVersionSetting (..),
     PdfVersion (..),
     pdfVersionFor,
+    PdfOutputName,
+    pdfOutputName,
+    pdfOutputNameText,
+    PdfBase (..),
+    PdfOutput (..),
+    ResolvedPdfOutput (..),
+    resolvePdfOutput,
+    manifestForPdfId,
     TextVariant (..),
     PluginDecl (..),
     PluginSource (..),
@@ -52,14 +60,15 @@ module Golem.Project.Manifest
   )
 where
 
-import Control.Monad (unless, zipWithM_)
+import Control.Monad (join, unless, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Int (Int32)
 import Data.List (isPrefixOf, sortOn)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -83,6 +92,7 @@ import Toml.Semantics
     valueAnn,
   )
 import Toml.Syntax (Located (..), Position (..), parseRawToml)
+import Toml.Syntax qualified as Raw
 import Toml.Syntax.Lexer qualified as Lexer
 import Toml.Syntax.Position (startPos)
 import Prelude hiding (fail)
@@ -91,6 +101,7 @@ data Manifest = Manifest
   { manifestMetadata :: !Metadata,
     manifestChapters :: ![ChapterEntry],
     manifestTargets :: !Targets,
+    manifestPdfOutputs :: !(Map PdfOutputName PdfOutput),
     manifestPlugins :: !(Map Text PluginDecl),
     manifestFilters :: ![FilterDecl],
     manifestBibliography :: ![FilePath],
@@ -330,6 +341,136 @@ pdfVersionFor targets screen = case (screen, tgPdfVersion targets, tgPdfScreenVe
   (True, _, Default) -> Pdf17
   _ -> Pdf20
 
+-- | A directory component shared by the manifest and the target selector.
+newtype PdfOutputName = PdfOutputName {pdfOutputNameText :: Text}
+  deriving stock (Eq, Ord, Show)
+
+pdfOutputName :: Text -> Maybe PdfOutputName
+pdfOutputName name = case T.uncons name of
+  Just (first, rest)
+    | isAsciiLower first,
+      T.all (\c -> isAsciiLower c || isDigit c || c == '-') rest,
+      name `notElem` reserved ->
+        Just (PdfOutputName name)
+  _ -> Nothing
+  where
+    reserved = ["con", "prn", "aux", "nul"] <> [prefix <> T.singleton n | prefix <- ["com", "lpt"], n <- ['1' .. '9']]
+
+data PdfBase = PdfBasePrint | PdfBaseScreen
+  deriving stock (Eq, Ord, Show)
+
+-- | Omitted overrides inherit. An explicit @none@ is represented by @Just Nothing@.
+data PdfOutput = PdfOutput
+  { pdfOutputBase :: !PdfBase,
+    pdfOutputVersion :: !(Maybe PdfVersionSetting),
+    pdfOutputA :: !(Maybe (Maybe PdfAPart)),
+    pdfOutputUa :: !(Maybe (Maybe PdfUaPart)),
+    pdfOutputRemoveIntent :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+data ResolvedPdfOutput = ResolvedPdfOutput
+  { resolvedPdfBase :: !PdfBase,
+    resolvedPdfVersion :: !PdfVersion,
+    resolvedPdfA :: !(Maybe PdfAPart),
+    resolvedPdfUa :: !(Maybe PdfUaPart),
+    resolvedPdfIntent :: !(Maybe FilePath)
+  }
+  deriving stock (Eq, Show)
+
+-- | Resolve a named PDF independently of any other selected output.
+resolvePdfOutput :: Targets -> Maybe FilePath -> PdfOutput -> Either Text ResolvedPdfOutput
+resolvePdfOutput targets intent output
+  | version == Pdf20 && (isJust partA || isJust partUa || isJust outputIntent) =
+      Left "PDF 2.0 では PDF/A、PDF/UA、PDF/X-4 の適合宣言を選べません"
+  | otherwise = Right (ResolvedPdfOutput base version partA partUa outputIntent)
+  where
+    base = pdfOutputBase output
+    screen = base == PdfBaseScreen
+    version = case pdfOutputVersion output of
+      Nothing -> pdfVersionFor targets screen
+      Just Default -> if screen then Pdf17 else Pdf16
+      Just SelectPdf20 -> Pdf20
+    partA = fromMaybe (if screen then Nothing else tgPdfA targets) (pdfOutputA output)
+    partUa = fromMaybe (if screen then join (tgPdfScreen targets) else tgPdfUa targets) (pdfOutputUa output)
+    outputIntent = if screen || pdfOutputRemoveIntent output then Nothing else intent
+
+instance FromValue PdfOutput where
+  fromValue = parseTableFromValue $ do
+    base <- reqKeyOf "from" (pdfOutputChoice "from" [("pdf", PdfBasePrint), ("pdf-screen", PdfBaseScreen)])
+    version <- optKeyOf "pdf-version" (pdfOutputChoice "pdf-version" [("default", Default), ("2.0", SelectPdf20)])
+    partA <- optKeyOf "pdfa" (pdfOutputChoice "pdfa" (("none", Nothing) : [("2a", Just PdfA2a) | base == PdfBasePrint]))
+    partUa <- optKeyOf "pdfua" (pdfOutputChoice "pdfua" [("none", Nothing), ("1", Just PdfUa1)])
+    intent <- optKeyOf "intent" (pdfOutputChoice "intent" [("none", ()) | base == PdfBasePrint])
+    pure (PdfOutput base version partA partUa (isJust intent))
+
+pdfOutputChoice :: Text -> [(Text, a)] -> Value' l -> Matcher l a
+pdfOutputChoice key choices = \case
+  Text' loc text -> case lookup text choices of
+    Just value -> pure value
+    Nothing
+      | null choices -> failAt loc (T.unpack ("pdf-screen から作る出力には " <> key <> " を書けません"))
+      | otherwise -> failAt loc (T.unpack (key <> " には " <> T.intercalate "、" (map fst choices) <> " のいずれかを書きます"))
+  value -> typeError "string" value
+
+pdfOutputTable :: Value' l -> Matcher l (Map PdfOutputName PdfOutput)
+pdfOutputTable = \case
+  Table' _ (MkTable entries) -> Map.fromList <$> traverse readEntry (Map.toList entries)
+    where
+      readEntry (key, (loc, value)) = inKey key $ case pdfOutputName key of
+        Just name -> (name,) <$> fromValue value
+        Nothing -> failAt loc "出力名には小文字の英字で始まる英小文字、数字、ハイフンを使えます。予約されたパス名は使えません"
+  value -> typeError "table" value
+
+{- | The manifest bytes shared by the legacy and named PDF ID inputs.
+Named declarations and blank lines between them are skipped using the TOML
+expressions and their source offsets. Standalone comments and the bytes
+outside those ranges are preserved.
+-}
+manifestForPdfId :: Text -> Text
+manifestForPdfId source = case parseRawToml source of
+  Left _ -> source
+  Right exprs -> case foldr joinNamed [] (ranges Nothing exprs) of
+    [] -> source
+    excluded -> TE.decodeUtf8 (BS.concat (copyKept 0 excluded))
+  where
+    bytes = TE.encodeUtf8 source
+    index = mkLineIndex source
+    bytesBetween start end = BS.take (end - start) (BS.drop start bytes)
+    copyKept offset [] = [BS.drop offset bytes]
+    copyKept offset ((start, end) : rest) = bytesBetween offset start : copyKept end rest
+    joinNamed (start, end) ((next, lastEnd) : rest)
+      | BS.all blank (bytesBetween end next) = (start, lastEnd) : rest
+    joinNamed range rest = range : rest
+    blank byte = byte `elem` [9, 10, 13, 32]
+    ranges _ [] = []
+    ranges section (expr : rest) = case expr of
+      Raw.TableExpr key -> tableRange key rest
+      Raw.ArrayTableExpr key -> tableRange key rest
+      Raw.KeyValExpr key value ->
+        let (pos, root) = NonEmpty.head key
+            named = section == Just "pdf-outputs" || (isNothing section && root == "pdf-outputs")
+            end = spanEnd (pdfVersionValueSpan (FileId 0) source (Just (valueStart value)))
+            LineCol lastLine _ = offsetToLineCol index end
+         in [lineRange pos lastLine | named] <> ranges section rest
+    tableRange key rest =
+      let (pos@(Position _ line _), root) = NonEmpty.head key
+       in [lineRange pos (line - 1) | root == "pdf-outputs"] <> ranges (Just root) rest
+    lineRange (Position _ firstLine _) lastLine =
+      (lineStart (firstLine - 1), lineStart (lastLine + 1))
+    lineStart line = fromMaybe (BS.length bytes) (lineColToOffset index (LineCol line 0))
+    valueStart = \case
+      Raw.ValInteger pos _ -> pos
+      Raw.ValFloat pos _ -> pos
+      Raw.ValArray pos _ -> pos
+      Raw.ValTable pos _ -> pos
+      Raw.ValBool pos _ -> pos
+      Raw.ValString pos _ -> pos
+      Raw.ValTimeOfDay pos _ -> pos
+      Raw.ValZonedTime pos _ -> pos
+      Raw.ValLocalTime pos _ -> pos
+      Raw.ValDay pos _ -> pos
+
 data PluginDecl = PluginDecl
   { pdSource :: !PluginSource,
     pdOverrides :: ![Text],
@@ -395,6 +536,7 @@ instance FromValue Manifest where
     md <- reqKey "metadata"
     chs <- reqKey "chapters"
     tg <- optKey "targets"
+    pdfOutputs <- optKeyOf "pdf-outputs" pdfOutputTable
     pl <- optKey "plugins"
     fl <- optKey "filters"
     bib <- optKey "bibliography"
@@ -407,6 +549,7 @@ instance FromValue Manifest where
         { manifestMetadata = md,
           manifestChapters = chs,
           manifestTargets = fromMaybe defaultTargets tg,
+          manifestPdfOutputs = fromMaybe Map.empty pdfOutputs,
           manifestPlugins = fromMaybe Map.empty pl,
           manifestFilters = fromMaybe [] fl,
           manifestBibliography = maybe [] (map T.unpack) bib,
@@ -771,6 +914,11 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (pathKeys, False) | pdfVersionKey pathKeys -> map fst pdfVersionValues
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
   (["targets", "text", "variants"], True) -> map fst textVariantNames
+  (["pdf-outputs", _, "from"], False) -> ["pdf", "pdf-screen"]
+  (["pdf-outputs", _, "pdf-version"], False) -> ["default", "2.0"]
+  (["pdf-outputs", _, "pdfa"], False) -> ["none", "2a"]
+  (["pdf-outputs", _, "pdfua"], False) -> ["none", "1"]
+  (["pdf-outputs", _, "intent"], False) -> ["none"]
   (["diagnostics", "silence-notices"], True) -> [n | DiagnosticCode n <- noticeCodes]
   (["diagnostics", "silence-info"], True) -> [n | DiagnosticCode n <- infoCodes]
   _ -> []
@@ -805,6 +953,10 @@ pdfVersionSetting = fmap (fromMaybe Default) (optKeyOf "pdf-version" value)
 pdfVersionKey :: [Text] -> Bool
 pdfVersionKey ["targets", target, "pdf-version"] = target `elem` ["pdf", "pdf-screen"]
 pdfVersionKey _ = False
+
+pdfVersionValueKey :: [Text] -> Bool
+pdfVersionValueKey ["pdf-outputs", _, "pdf-version"] = True
+pdfVersionValueKey keys = pdfVersionKey keys
 
 -- | A value of pdfua: "1" alone; any other value, and a value that is not a string, is G03001 at the value (docs/adr ADR 0183).
 pdfUaValue :: Value' l -> Matcher l PdfUaPart
@@ -1113,7 +1265,7 @@ manifestValueSpan fid src keys = case parseToml src of
   Left _ -> Nothing
   Right tab -> spanOf . Just <$> go tab keys
   where
-    spanOf = if pdfVersionKey keys then pdfVersionValueSpan fid src else positionSpan fid src
+    spanOf = if pdfVersionValueKey keys then pdfVersionValueSpan fid src else positionSpan fid src
     go (MkTable kvs) = \case
       [k] -> valueAnn . snd <$> Map.lookup k kvs
       k : rest -> case snd <$> Map.lookup k kvs of
@@ -1175,7 +1327,7 @@ tomlDiagnosticsBy codeAt fid src = map one
     one (MatchMessage loc path coded) =
       let (own, msg) = codedMessage coded
           site = case path of
-            [ScopeKey a, ScopeKey b, ScopeKey c] | pdfVersionKey [a, b, c] -> pdfVersionValueSpan fid src loc
+            [ScopeKey a, ScopeKey b, ScopeKey c] | pdfVersionValueKey [a, b, c] -> pdfVersionValueSpan fid src loc
             _ -> positionSpan fid src loc
        in diagnostic (fromMaybe (if msg == naturalOutOfRange then "G02103" else codeAt path) own) Error site (schemaMessage path msg)
 

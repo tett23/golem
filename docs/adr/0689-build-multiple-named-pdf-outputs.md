@@ -1,6 +1,6 @@
 # ADR 0689: 一度のビルドで名前付き PDF を複数書き出す
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
