@@ -52,7 +52,8 @@ styleSchema =
       ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str)]),
       ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
       ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles)]),
-      ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) (NTable [("cmyk", NArray int)]))]),
+      ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int)])),
+      ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) swatchNode)]),
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)
       ("frames", NNamed (Just Frames) frameNode),
@@ -74,6 +75,7 @@ styleSchema =
       ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)])
     ]
   where
+    swatchNode = NTable [("cmyk", NArray int), ("plates", NNamed Nothing int), ("overprint-stroke", bool), ("overprint-fill", bool), ("overprint-mode", int)]
     plateNode = NTable [("lpi", int), ("angle", numberNode), ("origin", NArray str)]
     pageNode =
       NTable

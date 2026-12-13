@@ -79,5 +79,10 @@ colour. Its total ink is never more than the code's.
 -}
 wrapMarkSwatch :: Maybe P.Swatch -> P.Swatch
 wrapMarkSwatch = \case
-  Just (P.Swatch c m y k) -> P.Swatch (c `div` 2) (m `div` 2) (y `div` 2) (k `div` 2)
+  Just swatch ->
+    let half = (`div` 2)
+        (c, m, y, k) = P.alternateSwatch swatch
+     in case swatch of
+          P.Swatch {} -> P.Swatch (half c) (half m) (half y) (half k)
+          P.PrintSwatch _ inks state -> P.PrintSwatch (half c, half m, half y, half k) [(ink, half tint) | (ink, tint) <- inks] state
   Nothing -> P.Swatch 0 0 0 50

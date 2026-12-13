@@ -135,6 +135,10 @@ module Golem.Project.Style.Types
     RuleStyle (..),
     ruleStyleNames,
     Swatch (..),
+    PrintPlate (..),
+    PrintPaint (..),
+    printPlateRoles,
+    swatchInput,
     Halftone (..),
     HalftonePlate (..),
     ProcessInk (..),
@@ -171,6 +175,7 @@ import Data.Bifunctor qualified as Bifunctor
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit, isSpace)
 import Data.Foldable (asum, toList)
 import Data.List (find, nub)
+import Data.List qualified as List
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -2046,6 +2051,33 @@ defaultRuleWeight = L.toSp L.Pt (3 % 10)
 newtype Swatch = Swatch (Int, Int, Int, Int)
   deriving stock (Eq, Show)
 
+-- | A named colorant and its production role (root ADR 0660).
+data PrintPlate = PrintPlate
+  { plateName :: !Text,
+    plateRole :: !Text,
+    plateCmyk :: !(Int, Int, Int, Int),
+    plateMaxUm :: !(Maybe Integer)
+  }
+  deriving stock (Eq, Show)
+
+data PrintPaint = PrintPaint
+  { paintTints :: !(Map Text Int),
+    paintStroke :: !Bool,
+    paintFill :: !Bool,
+    paintMode :: !Int
+  }
+  deriving stock (Eq, Show)
+
+printPlateRoles :: [Text]
+printPlateRoles = ["spot", "white", "varnish", "op-varnish", "high-uv", "emboss", "pseudo-emboss", "foil", "height"]
+
+-- | The alternate process color and graphics state for one swatch.
+data SwatchInput = SwatchInput !(Maybe Swatch) !(Maybe (Map Text Int)) !(Maybe Bool) !(Maybe Bool) !Int
+  deriving stock (Eq, Show)
+
+swatchInput :: Style -> Text -> Maybe (Swatch, Maybe PrintPaint)
+swatchInput style name = (,Map.lookup name (stPrintPaints style)) <$> Map.lookup name (stSwatches style)
+
 -- | A project separator before layout (root ADR 0398).
 data SeparatorDef
   = SeparatorBlank !Int
@@ -2154,6 +2186,8 @@ data Style = Style
     stFigureTitleStyle :: !(Maybe Text),
     stIntent :: !(Maybe FilePath),
     stSwatches :: !(Map Text Swatch),
+    stPlates :: !(Map Text PrintPlate),
+    stPrintPaints :: !(Map Text PrintPaint),
     -- | the master pages with what they take over from their parents (root ADR 0530, 'resolveMasters')
     stMasters :: !(Map Text MasterDef),
     -- | the master pages as written, which the checks of the style read (root ADR 0530)
@@ -2231,6 +2265,8 @@ defaultStyle =
       stFigureTitleStyle = Nothing,
       stIntent = Nothing,
       stSwatches = Map.empty,
+      stPlates = Map.empty,
+      stPrintPaints = Map.empty,
       stMasters = Map.empty,
       stMasterDefs = Map.empty,
       stFrames = Map.empty,
@@ -3470,10 +3506,63 @@ newtype TocSec = TocSec (Maybe Text)
 instance FromValue TocSec where
   fromValue = parseTableFromValue (TocSec <$> enumKey "leader" leaderValues)
 
-data ColorSec = ColorSec (Maybe Text) (Map Text Swatch)
+data ColorSec = ColorSec (Maybe Text) (Map Text SwatchInput)
 
 instance FromValue ColorSec where
   fromValue = parseTableFromValue (ColorSec <$> optKey "intent" <*> (fromMaybe Map.empty <$> optKey "swatches"))
+
+instance FromValue PrintPlate where
+  fromValue v = do
+    plate@(PrintPlate name role _ height) <-
+      parseTableFromValue
+        (PrintPlate <$> reqKey "name" <*> reqKey "role" <*> reqKeyOf "cmyk" (cmykOf 65535) <*> optKey "maxUm")
+        v
+    let invalidName = T.null name || T.any (== '\0') name || name `elem` ["C", "M", "Y", "K", "Cyan", "Magenta", "Yellow", "Black", "All", "None"]
+    when invalidName (inKey "name" (failAt (keyPosition v "name") "版名が空か、予約された色材名です"))
+    unless (role `elem` printPlateRoles) (inKey "role" (failAt (keyPosition v "role") "版の role が不正です"))
+    case (role == "height", height) of
+      (True, Just h) | h > 0 -> pure ()
+      (False, Nothing) -> pure ()
+      _ -> inKey "maxUm" (failAt (keyPosition v "maxUm") "maxUm は高さ版だけに正の整数で指定します")
+    pure plate
+
+instance FromValue SwatchInput where
+  fromValue v = do
+    sw@(SwatchInput process tints _ _ mode) <-
+      parseTableFromValue
+        ( SwatchInput
+            <$> optKeyOf "cmyk" (fmap Swatch . cmykOf 100)
+            <*> optKey "plates"
+            <*> optKey "overprint-stroke"
+            <*> optKey "overprint-fill"
+            <*> (fromMaybe 0 <$> optKey "overprint-mode")
+        )
+        v
+    case (process, tints) of
+      (Just _, Nothing) -> pure ()
+      (Nothing, Just ts) | not (Map.null ts) && all (\i -> i >= 0 && i <= 65535) ts -> pure ()
+      (Nothing, Nothing) -> parseTableFromValue (reqKeyOf "cmyk" (cmykOf 100)) v >> pure ()
+      _ -> inKey "plates" (failAt (keyPosition v "plates") "plates に版名と 0 から 65535 までの濃度を書きます。cmyk と併用できません")
+    unless (mode == 0 || mode == 1) (inKey "overprint-mode" (failAt (keyPosition v "overprint-mode") "overprint-mode は 0 または 1 です"))
+    pure sw
+
+cmykOf :: Int -> Value' l -> Matcher l (Int, Int, Int, Int)
+cmykOf limit = withValue $ \l cs -> case cs of
+  [c, m, y, k] | all (\x -> x >= 0 && x <= limit) cs -> pure (c, m, y, k)
+  _ -> failAt l ("cmyk は 0 から " <> show limit <> " までの整数四つです")
+
+resolvePaint :: Map Text PrintPlate -> SwatchInput -> Either String (Swatch, Maybe PrintPaint)
+resolvePaint plates (SwatchInput process tints stroke fill mode) = do
+  resolved <- Map.traverseWithKey (\name tint -> maybe (Left ("宣言されていない版です: " <> T.unpack name)) (Right . (tint,)) (Map.lookup name plates)) density
+  when
+    (any ((/= "spot") . plateRole . snd) resolved && (isNothing stroke || isNothing fill))
+    (Left "加工版のスウォッチには overprint-stroke と overprint-fill を両方書きます")
+  let processColor = fromMaybe (Swatch (component (\(c, _, _, _) -> c), component (\(_, m, _, _) -> m), component (\(_, _, y, _) -> y), component (\(_, _, _, k) -> k))) process
+      component f = min 100 (round (sum [toInteger tint * toInteger (f (plateCmyk plate)) * 100 | (tint, plate) <- Map.elems resolved] % (65535 * 65535)))
+      graphics = if isJust tints || isJust stroke || isJust fill || mode /= 0 then Just (PrintPaint density (fromMaybe False stroke) (fromMaybe False fill) mode) else Nothing
+  pure (processColor, graphics)
+  where
+    density = fromMaybe Map.empty tints
 
 instance FromValue Style where
   fromValue = parseTableFromValue $ do
@@ -3513,7 +3602,17 @@ instance FromValue Style where
     Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
     TablesSec tnum tcap tstyle <- fromMaybe (TablesSec Nothing Nothing Nothing) <$> optKey "tables"
-    ColorSec intent swatches <- fromMaybe (ColorSec Nothing Map.empty) <$> optKey "color"
+    plateDeclarations <- fmap (fromMaybe []) . optKeyOf "plate" $ \v -> do
+      declarations <- fromValue v
+      let names = map plateName declarations
+      case names List.\\ List.nub names of
+        [] -> pure declarations
+        name : _ -> failAt (valueAnn v) ("版名が重複しています: " <> T.unpack name)
+    let plates = Map.fromList [(plateName p, p) | p <- plateDeclarations]
+    (intent, swatches) <- fmap (fromMaybe (Nothing, Map.empty)) . optKeyOf "color" $ \v -> do
+      ColorSec intent source <- fromValue v
+      resolved <- Map.traverseWithKey (\name input -> either (inKey "swatches" . inKey name . failAt (valueAnn v)) pure (resolvePaint plates input)) source
+      pure (intent, resolved)
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
     frames <- fromMaybe Map.empty <$> optKey "frames"
@@ -3586,7 +3685,9 @@ instance FromValue Style where
           stFigureNumberStyle = fnstyle,
           stFigureTitleStyle = ftstyle,
           stIntent = T.unpack <$> intent,
-          stSwatches = swatches,
+          stSwatches = Map.map fst swatches,
+          stPlates = plates,
+          stPrintPaints = Map.mapMaybe snd swatches,
           stMasters = resolveMasters masters,
           stMasterDefs = masters,
           stFrames = frames,

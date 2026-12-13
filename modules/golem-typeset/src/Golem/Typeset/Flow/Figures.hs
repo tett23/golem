@@ -84,7 +84,7 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.PathData (outlineScale)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesOf)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
 import Golem.Svg.Number (cosDeg, sinDeg)
 import Golem.Syntax
@@ -97,6 +97,7 @@ import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
+import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -737,8 +738,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       wrapMark = cdWrapMark cs
       avail = full - (if T.null wrapMark then 0 else widthOf wrapMark)
       swatchOf name = do
-        Swatch (cc, cm, cy, ck) <- Map.lookup name (stSwatches st)
-        pure (P.Swatch cc cm cy ck)
+        pdfSwatch st name
       -- the tokens of each line in their swatches; the colour of the text without [code.colors]
       tokens = case codeTokens (codeLang code) (T.intercalate "\n" (map clText ls)) of
         Just tls

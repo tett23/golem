@@ -55,7 +55,8 @@ emptyView =
       vwManifestSpan = manifestSpan,
       vwPaints = [],
       vwUnembeddedFonts = [],
-      vwSpotColorants = []
+      vwSpotColorants = [],
+      vwSpotRoles = Map.empty
     }
 
 withPages :: [PageView] -> View
@@ -244,7 +245,7 @@ rulesTests =
                 "[blank-pages]\nseverity = \"warning\"",
                 "[stroke-weight]\nseverity = \"error\"\nmin = \"4pt\"",
                 "[font-embedding]\nseverity = \"warning\"",
-                "[spot-colors]\nseverity = \"warning\"",
+                "[spot-colors]\nseverity = \"warning\"\nallowed = [{ name = \"Gold\", role = \"foil\" }]",
                 "[cmy-plates]\nseverity = \"error\""
               ]
           )
@@ -284,6 +285,7 @@ rulesTests =
               ruStrokeMin = pt 4,
               ruFontEmbedding = LevelWarning,
               ruSpotColors = LevelWarning,
+              ruSpotColorsAllowed = [("Gold", "foil")],
               ruCmyPlates = LevelError
             },
       testCase "the edges of the numbers: error-below may equal warning-below, a million is the largest count" $ do

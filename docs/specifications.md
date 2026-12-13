@@ -5612,13 +5612,11 @@ Golem が想定する出力インテントは、Japan Color 2001 Coated であ�
 別に、共通の色計算モジュールには RGB から CMYK への固定の近似があるが、色指定のない図版や出力インテントによって自動的に呼ばない。
 式と量子化は [golem-color の仕様書](golem-color/specifications.md) に定める（[root ADR 0474](adr/0474-centralize-color-conversions-with-a-fixed-approximation.md)）。
 
-PDF の文字の色（`[color スウォッチ: ...]`）は、スウォッチの CMYK の値を、そのまま DeviceCMYK のプロセスカラーとして書く（[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)）。
-RGB への変換も、特色の色空間も使わない。
+印刷用 PDF では、`cmyk` を指定した文字と罫線を DeviceCMYK で描く（[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)）。
 色を指定しない文字は、色を設定せずに描く。
-罫線の色（罫線の指定の `color`）も、スウォッチの CMYK を DeviceCMYK で塗る（[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)）。
+`plates` を指定したスウォッチの色空間は「特色と加工版」の節で定める。
 
-したがって、PDF の色はプロセスカラーだけである。
-例外は、トンボのレジストレーションの色（Separation の `All`）だけである（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。
+トンボのレジストレーションの色には Separation の `All` を使う（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。
 レジストレーションの色を使えるのは golem-pdf の中のトンボだけであり、`style.toml` のスウォッチから使う手段はない。
 
 しかし、写真などの画像の色は、ここまでの規則の例外とする。
@@ -5641,6 +5639,27 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 - SVG の図版の色も sRGB のまま、sRGB のプロファイルの ICCBased で書き、CMYK に変換しない（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
 
 `[figures].color` を指定した図版は、対応する単色か白黒の濃淡をスウォッチの CMYK で直接描く（[root ADR 0403](adr/0403-include-grayscale-tones-in-single-color-figures.md)）。
+
+### 特色と加工版
+
+特色と加工版の名前、用途、代替色は、`style.toml` の `[[plate]]` に宣言する。 [root ADR 0660](adr/0660-print-plate-contract.md)
+`name` は発注先と合意した名前を使い、空白と大文字小文字を含めて照合する。
+`role` は `spot`、`white`、`varnish`、`op-varnish`、`high-uv`、`emboss`、`pseudo-emboss`、`foil`、`height` のいずれかとする。
+`cmyk` は 0 から 65535 の整数を 4 成分並べる。
+`role = "height"` には正の整数の `maxUm` を書き、濃度を 0 µm から指定した最大高さまでの比例値として扱う。
+
+スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
+一つの版は `Separation`、複数の版は版名の UTF-8 のバイト順で並べた `DeviceN` で書く。
+代替色は濃度で重み付けした各色の合計を成分ごとに 1 以下に収めた DeviceCMYK とする。
+加工版を使うスウォッチには `overprint-stroke` と `overprint-fill` を明示する。
+`overprint-mode` は 0 または 1 で、既定は 0 である。
+画面で読む PDF は代替色で描き、特色を代替色で描いたことを知らせる。
+
+印刷用 PDF と同じフォルダーに書く `plates.json` は、`version`、`pdfSha256`、`plates` の順を持つ。
+版の項目は `name`、`role`、`cmyk`、`maxUm` の順で、`maxUm` は高さ版以外では `null` とする。
+版の配列は名前の UTF-8 のバイト順で、SHA-256 は小文字の十六進数で書く。
+JSON に空白と末尾改行は加えない。
+特色と加工版の分版には、同じハッシュの PDF とこの JSON を Shem に渡す。
 
 ## フォント
 
@@ -12840,7 +12859,7 @@ G09019 から G09021 は、写しの三つの欄を読む（[docs/adr/0232](adr/
 | 欄 | 作る関数 | 中身 | 検査 |
 | --- | --- | --- | --- |
 | `vwUnembeddedFonts` | golem-pdf の `unembeddedFonts` | `FontFile`、`FontFile2`、`FontFile3` のどれも持たないフォントの記述子の `FontName` を、オブジェクトの順に並べる | 出力インテントの指定がなければ、この欄の名前ごとに一つ出す。指定があれば `vwX4` の埋め込み違反を使う |
-| `vwSpotColorants` | `spotColorants` | すべてのオブジェクトの `Separation` と `DeviceN` の色材の名前のうち、`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` でないものを、見つけた順に一度ずつ並べる。使われているかは問わない | G09020 は、その名前ごとに一つ出す |
+| `vwSpotColorants` | `spotColorants` | すべてのオブジェクトの `Separation` と `DeviceN` の色材の名前のうち、`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` でないものを、見つけた順に一度ずつ並べる。使われているかは問わない | G09020 は、名前と用途の組を許可されていない色材ごとに一つ出す |
 | `vwPaints` | `paintsOf` | ページの内容のストリームの塗りと線を、そのときの色空間と色の成分（ストリームに書かれた文字列のまま）とともに、描く順に並べる | G09021 |
 
 `vwPaints` が数える塗りと線は、演算子 `f`、`f*`、`B`、`B*`、`b`、`b*`、`S`、`s`、`Tj`、`TJ`、`'`、`"`、`sh` による。
@@ -12860,8 +12879,15 @@ C、M、Y の版に出る色は、次のとおりである。
 
 Form XObject の中の色（PDF と SVG の図版）と画像は G09008 が受け持つので、G09021 は数えない。
 
-今の Golem の出力では、G09019 と G09020 は出ない。
-Golem はプロセスカラーだけを書き、取り込む PDF の図版の特色と埋め込まないフォントを G08010 で拒むからである。
+取り込む PDF の図版の特色と、埋め込まないフォントは G08010 で拒む。
+`style.toml` で宣言した版は、`preflight.toml` の `[spot-colors]` の `allowed` に同じ `name` と `role` を書いた場合に限り、G09020 の対象から除く。
+組み込みの `print` の許可リストは空であるため、案件で照合した版名と用途を指定する。
+
+```toml
+[spot-colors]
+severity = "error"
+allowed = [{ name = "OP Varnish", role = "op-varnish" }]
+```
 
 #### 終了コードと要約
 

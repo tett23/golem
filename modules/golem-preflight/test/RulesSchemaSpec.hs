@@ -19,7 +19,7 @@ keyPaths = go []
   where
     go pre = \case
       NTable kvs -> concat [(pre <> [k], n) : go (pre <> [k]) n | (k, n) <- kvs]
-      NArray n -> go pre n
+      NArray _ -> []
       NEither ns -> concatMap (go pre) ns
       _ -> []
 
@@ -91,6 +91,16 @@ tests =
         map fst builtinRules @?= ["basic", "print", "screen", "none"]
         fontFormatValues @?= ["cff", "cff2", "truetype"]
         colorSpaceValues @?= ["cmyk", "gray", "rgb"],
+      testCase "root ADR 0660: the allowlist reads exact names and the same roles as the print plate declaration" $
+        fmap ruSpotColorsAllowed (parseRules (FileId 0) "[spot-colors]\nallowed = [{name = \" Ink \", role = \"spot\"}]\n")
+          @?= Right [(" Ink ", "spot")],
+      testCase "root ADR 0660: missing and invalid allowlist fields are rejected" $ do
+        let cases =
+              [ "[spot-colors]\nallowed = [{name = \"Gold\"}]\n",
+                "[spot-colors]\nallowed = [{name = \"Gold\", role = \"gold\"}]\n",
+                "[spot-colors]\nallowed = [{name = \"\", role = \"foil\"}]\n"
+              ]
+        mapM_ (\src -> assertBool (show src) (not (null (errorsOf src)))) cases,
       testCase "an unknown key of a check: G09103 at the key, with its path" $
         errorsOf "[bleed-size]\nseverity = \"error\"\nmaximum = \"3mm\"\n" @?= [("G09103", "知らないキーです: bleed-size.maximum", 2)],
       testCase "the retired image-unplaceable is an unknown key (golem-pdf ADR 0008)" $

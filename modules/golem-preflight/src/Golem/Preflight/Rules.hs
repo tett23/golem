@@ -28,7 +28,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length (Sp)
 import Golem.Project.Manifest (decodeStrictWithReasons, naturalOf)
-import Golem.Project.Style.Types (Dim (..), parseDim)
+import Golem.Project.Style.Types (Dim (..), parseDim, printPlateRoles)
 import Golem.Project.TomlSchema (Leaf (..), Node (..))
 import Golem.Syntax (Diagnostic, FileId)
 import Numeric.Natural (Natural)
@@ -86,6 +86,7 @@ data Rules = Rules
     -- | G09019 to G09021 (docs/adr ADR 0232)
     ruFontEmbedding :: !Level,
     ruSpotColors :: !Level,
+    ruSpotColorsAllowed :: ![(Text, Text)],
     ruCmyPlates :: !Level
   }
   deriving stock (Eq, Show)
@@ -137,6 +138,7 @@ printRules =
       ruStrokeMin = len "0.1mm",
       ruFontEmbedding = LevelError,
       ruSpotColors = LevelError,
+      ruSpotColorsAllowed = [],
       ruCmyPlates = LevelOff
     }
 
@@ -241,7 +243,10 @@ instance FromValue RulesFile where
       a <- levelKey r ruStrokeWeight (\x -> r {ruStrokeWeight = x})
       lengthKey "min" a ruStrokeMin (\x -> a {ruStrokeMin = x})
     r19 <- check "font-embedding" r18 $ \r -> levelKey r ruFontEmbedding (\x -> r {ruFontEmbedding = x})
-    r20 <- check "spot-colors" r19 $ \r -> levelKey r ruSpotColors (\x -> r {ruSpotColors = x})
+    r20 <- check "spot-colors" r19 $ \r -> do
+      a <- levelKey r ruSpotColors (\x -> r {ruSpotColors = x})
+      allowed <- optKey "allowed"
+      pure (maybe a (\xs -> a {ruSpotColorsAllowed = [pair | SpotAllowance pair <- xs]}) allowed)
     r21 <- check "cmy-plates" r20 $ \r -> levelKey r ruCmyPlates (\x -> r {ruCmyPlates = x})
     pure (RulesFile r21)
     where
@@ -256,6 +261,18 @@ instance FromValue RulesFile where
       positiveKey k r _ set = maybe r set <$> optKeyOf k (countOf k 1)
       textsKey k allowed r _ set = maybe r set <$> optKeyOf k (textsOf k allowed)
       tierKey k r get set = maybe r set <$> optKeyOf k (tierOf k (get r))
+
+newtype SpotAllowance = SpotAllowance (Text, Text)
+
+instance FromValue SpotAllowance where
+  fromValue = parseTableFromValue $ do
+    name <- reqKeyOf "name" $ \case
+      Text' l t | T.null t -> bad l "name" t "空でない版名を指定します"
+      v -> fromValue v
+    role <- reqKeyOf "role" $ \case
+      Text' l t | t `notElem` printPlateRoles -> bad l "role" t (T.intercalate "、" printPlateRoles <> " のどれかにします")
+      v -> fromValue v
+    pure (SpotAllowance (name, role))
 
 levelOf :: Value' l -> Matcher l Level
 levelOf = \case
@@ -298,7 +315,7 @@ rulesSchema =
       ("blank-pages", check []),
       ("stroke-weight", check [("min", len')]),
       ("font-embedding", check []),
-      ("spot-colors", check []),
+      ("spot-colors", check [("allowed", NArray (NTable [("name", NValue LString), ("role", NValue (LEnum printPlateRoles))]))]),
       ("cmy-plates", check [])
     ]
   where
