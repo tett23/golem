@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "mode": "pdfx4",
+  "plates": [
+    "C",
+    "M",
+    "Y",
+    "K",
+    "OP Varnish",
+    "Paper White",
+    "Relief Height"
+  ],
+  "tacPercent": 400,
+  "checks": [
+    {
+      "id": "plate-set",
+      "kind": "plateSet",
+      "stage": "input",
+      "expected": 7
+    },
+    {
+      "id": "magenta-knockout",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "M",
+        "x": 165,
+        "y": 155
+      },
+      "expected": 0
+    },
+    {
+      "id": "magenta-overprint",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "M",
+        "x": 335,
+        "y": 155
+      },
+      "expected": 191
+    },
+    {
+      "id": "yellow-knockout",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "Y",
+        "x": 165,
+        "y": 155
+      },
+      "expected": 0
+    },
+    {
+      "id": "yellow-overprint",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "Y",
+        "x": 335,
+        "y": 155
+      },
+      "expected": 217
+    },
+    {
+      "id": "paper-white-knockout",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "Paper White",
+        "x": 165,
+        "y": 155
+      },
+      "expected": 65535
+    },
+    {
+      "id": "paper-white-overprint",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "Paper White",
+        "x": 335,
+        "y": 155
+      },
+      "expected": 65535
+    },
+    {
+      "id": "varnish-knockout",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "OP Varnish",
+        "x": 165,
+        "y": 155
+      },
+      "expected": 65535
+    },
+    {
+      "id": "varnish-overprint",
+      "kind": "sample",
+      "stage": "tiff",
+      "point": {
+        "page": 1,
+        "plate": "OP Varnish",
+        "x": 335,
+        "y": 155
+      },
+      "expected": 65535
+    }
+  ]
+}
