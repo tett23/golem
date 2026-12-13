@@ -174,4 +174,49 @@ if [ -n "$DETERMINISM" ]; then
   step "scripts/determinism.sh"
   GOLEM=$GOLEM sh "$ROOT/scripts/determinism.sh" >"$DETERMINISM"
 fi
+# 8. The macOS release must provide the isolated font specimen path (root ADR 0688).
+if [ "$(uname -s)" = Darwin ]; then
+  step "golem specimen (root ADR 0688)"
+  CAPABILITIES=$("$GOLEM" specimen --capabilities) || fail "golem specimen --capabilities failed"
+  printf '%s\n' "$CAPABILITIES" | grep -Eq '"available"[[:space:]]*:[[:space:]]*true[[:space:]]*[,}]' ||
+    fail "specimen isolation is unavailable: $CAPABILITIES"
+  printf '%s\n' "$CAPABILITIES" | grep -Eq '"version"[[:space:]]*:[[:space:]]*1[[:space:]]*[,}]' ||
+    fail "unexpected specimen protocol: $CAPABILITIES"
+
+  # GSP1 carries three byte strings, each prefixed by its big-endian length.
+  specimen_field() {
+    length=$(wc -c <"$1")
+    for shift in 24 16 8 0; do
+      octal=$(printf '%03o' "$(((length >> shift) & 255))")
+      printf '%b' "\0$octal"
+    done
+    cat "$1"
+  }
+  specimen_request() {
+    printf 'GSP1'
+    specimen_field "$1"
+    specimen_field "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+    specimen_field "$ROOT/examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+  }
+  cat >"$WORK/specimen.gm" <<'GM'
+[ivs "U+E0101": 㐂] [cid 1403 font="body" collection="Adobe-Identity": 日]
+
+[ot-features "-liga": office] [font-axes axes="wght=650": Example]
+GM
+  specimen_request "$WORK/specimen.gm" >"$WORK/specimen.request"
+  "$GOLEM" specimen <"$WORK/specimen.request" >"$WORK/specimen.pdf" 2>"$WORK/specimen.err" ||
+    fail "specimen rendering failed: $(cat "$WORK/specimen.err")"
+  [ "$(head -c 5 "$WORK/specimen.pdf")" = '%PDF-' ] || fail "specimen did not produce a PDF"
+  [ "$(cat "$WORK/specimen.err")" = '[]' ] ||
+    fail "specimen rendering reported diagnostics: $(cat "$WORK/specimen.err")"
+
+  printf '# Outside specimen input\n' >"$WORK/outside.gm"
+  printf '@import outside.gm * as hidden\n' >"$WORK/specimen.gm"
+  specimen_request "$WORK/specimen.gm" >"$WORK/specimen.request"
+  CODE=0
+  "$GOLEM" specimen <"$WORK/specimen.request" >"$WORK/refused.pdf" 2>"$WORK/refused.err" || CODE=$?
+  [ "$CODE" -eq 1 ] && [ ! -s "$WORK/refused.pdf" ] && grep -Eq '"code"[[:space:]]*:[[:space:]]*"G03002"' "$WORK/refused.err" ||
+    fail "specimen did not reject the outside import: $(cat "$WORK/refused.err")"
+fi
+
 step "ok"

@@ -486,6 +486,7 @@ opaqueStops env stops = do
 foregroundRgb :: Maybe P.Swatch -> (Int, Int, Int)
 foregroundRgb = \case
   Just (P.Swatch c m y k) -> P.cmykToRgb (c, m, y, k)
+  Just (P.PrintSwatch alternate _ _) -> P.cmykToRgb alternate
   Nothing -> (0, 0, 0)
 
 -- | Segments in em to subpaths of the page, quadratic curves raised to cubic ones.

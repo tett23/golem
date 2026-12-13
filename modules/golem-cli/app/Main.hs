@@ -37,6 +37,8 @@ import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Fmt (FormatResult (..), formatTable, preprocess)
 import Golem.Fmt qualified as Fmt
+import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
+import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
@@ -58,6 +60,7 @@ import MarkdownImport qualified
 import Options.Applicative
 import Options.Applicative.Extra (helperWith)
 import Repl qualified
+import Specimen qualified
 import Stats (printStats)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute, removeFile, renameFile)
 import System.Environment (getArgs)
@@ -73,6 +76,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 data Command
   = New FilePath Language Bool Bool
   | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions
+  | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
   | Preflight (Maybe FilePath) CropMarks Format
@@ -248,6 +252,7 @@ commands =
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
         <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions) "出力を build/ に書く"
+        <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
         <> cmd
@@ -355,6 +360,7 @@ run = \case
         else report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
     (True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
     _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
+  Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules marks fmt -> preflightRun rules marks fmt
   PluginFetch -> pluginFetch
@@ -374,7 +380,7 @@ run = \case
   Migrate rules check False files -> migrateCommand putHuman rules check files
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportMarkdown input output -> MarkdownImport.run putHuman input output
-  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
+  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
   Svg file mode format -> svgRun file mode format
@@ -467,6 +473,15 @@ writeSvg output bytes =
     (openBinaryTempFile (takeDirectory output) ".golem-svg")
     (\(temp, handle) -> hClose handle `finally` removeFile temp)
     (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> renameFile temp output)
+
+-- | Pass the LSP only the face metadata it needs for completion.
+readFontMetadata :: FontMetadataReader
+readFontMetadata bytes = do
+  loaded <- loadFont bytes
+  pure $ case loaded of
+    Left _ -> Nothing
+    Right font ->
+      Just (FontMetadata (fontInstanceNames font) [(axisTag axis, axisDefault axis) | axis <- fontAxes font])
 
 {- | golem explain (golem-cli ADR 0005, 0009): the sections of the codes in
 the order given, each once (by 'dedupKey', docs/adr/0164), a blank

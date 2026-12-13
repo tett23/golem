@@ -55,7 +55,7 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
-import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
+import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes)
 import Golem.Typeset.Flow.Figures
@@ -69,6 +69,7 @@ import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
+import Golem.Typeset.RuleShape (pdfSwatch)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -1505,8 +1506,7 @@ style of a style, from its first line to its last.
 boxInfoOf :: Style -> Text -> UnitBox -> Int -> Int -> BoxInfo
 boxInfoOf st name ub firstLine lastLine =
   let swatchOf n = do
-        Swatch (c, m, y, k) <- Map.lookup n (stSwatches st)
-        pure (P.Swatch c m y k)
+        pdfSwatch st n
       border = do
         sw <- ubBorder ub >>= swatchOf
         pure (sw, ubBorderWidth ub, ubBorderStyle ub)

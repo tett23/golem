@@ -7,6 +7,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -45,7 +46,7 @@ x4OutputTests =
           length intents @?= maybe 1 (const 2) pdfA
           forM_ intents $ \intent -> do
             lookup "RegistryName" intent @?= Nothing
-            assertBool (show intent) (lookup "Info" intent /= Nothing),
+            assertBool (show intent) (isJust (lookup "Info" intent)),
       testCase "golem-pdf ADR 0018 I4: the identifier, OutputCondition and Info are the text strings of the table" $
         forM_ [(c, pdfA) | c <- registered : unregistered, pdfA <- pdfAs] $ \(condition, pdfA) -> do
           let intents = intentsOf (fontDoc [] (Just (condition, cmyk)) pdfA)
@@ -78,8 +79,8 @@ x4OutputTests =
             programOf d key = [(name, obj n) | Just (OName name) <- [lookup "FontName" d], Just (ORef n) <- [lookup key d]]
             twos = concatMap (`programOf` "FontFile2") descriptors
             threes = concatMap (`programOf` "FontFile3") descriptors
-        -- the three TrueType fonts and the carrier of the outlined text
-        map fst twos @?= ["ABCDEF+SourceSerif", "ABCDEG+Andika", "ABCDEH+SourceSerifVertical", "GolemTextCarrier"]
+        -- the three TrueType fonts
+        map fst twos @?= ["ABCDEF+SourceSerif", "ABCDEG+Andika", "ABCDEH+SourceSerifVertical"]
         forM_ twos $ \(name, program) -> case program of
           OStream d bytes -> do
             lookup "Length1" d @?= Just (OInt (fromIntegral (BS.length (inflate bytes))))
@@ -160,21 +161,20 @@ intentsOf d =
         _ -> []
 
 pdfX :: Text -> ByteString -> Maybe PdfALevel -> PdfX
-pdfX condition profile pdfA = PdfX profile condition [] [] pdfA
+pdfX condition profile = PdfX profile condition [] []
 
 trueType :: Text -> ByteString -> Bool -> Font
 trueType name program vertical =
-  Font name (TrueTypeProgram program) vertical [(1, 500)] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A")] ("Adobe", "Identity", 0)
+  Font name (TrueTypeProgram program) vertical [(1, 500)] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A")] ("Adobe", "Identity", 0)
 
 a4 :: Rect
 a4 = Rect 0 0 (595 * 65536) (842 * 65536)
 
--- | A page with a run of each font, and a text drawn as outlines, which brings the carrier font.
+-- | A page with a run of each font.
 fontDoc :: [(FontRef, Font)] -> Maybe (Text, ByteString) -> Maybe PdfALevel -> Document
 fontDoc fonts px pdfA =
   let runs = [GlyphRun f (10 * 65536) [(1, 72 * 65536, 700 * 65536)] | (f, _) <- fonts]
-      outlined = OutlineCluster OutlineHorizontal (Rect 0 0 65536 65536) "字" []
-   in (base [Page a4 a4 a4 [Tagged (LeafId [0]) (runs <> [outlined])] []])
+   in (base [Page a4 a4 a4 [Tagged (LeafId [0]) runs] []])
         { docFonts = Map.fromList fonts,
           docPdfX = fmap (\(c, p) -> pdfX c p pdfA) px
         }

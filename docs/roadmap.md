@@ -45,6 +45,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - **文法のモデルと実装の一般的な対応（未実装）**：子ルールを含む再帰全体、Haskell が返す値、AST、コメントの保存、復旧と診断の位置、整形と評価の往復の一般的な対応を証明し、実装と照合する（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
   - **Alloy のモデルの撤去（未実装）**：ページ分割の Lean 検証を終えた後に、Alloy のモデル（`docs/golem-layout/models/`）、検査のスクリプト、CI のワークフロー、依存と文書の記述を消す。同じ規則を二つの道具で保たないためである（[root ADR 0499](adr/0499-remove-alloy-after-the-lean-proof.md)）。この項目は、ページ分割の Lean 検証の後に扱う。
+- **Windows 向けのビルドと CI での検証**：WSL を使わずに Windows で動く `golem` をビルドできるようにする。Windows の CI ランナーでビルドし、生成した実行ファイルを使ってテストを走らせる。対応するアーキテクチャ、テストの範囲、CI を走らせる条件は、着手時に ADR で決める（[root ADR 0001](adr/0001-haskell-workspace-and-ci.md)、[root ADR 0004](adr/0004-binary-distribution-and-release.md)）。
 
 ### 記法と設定の値
 
@@ -60,9 +61,15 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **tett23/emet の埋め込み（未実装）**：Golem の Haskell で書いた Emet を、tett23/emet の静的ライブラリの埋め込みに替え、Golem のライブラリを emet のソースの prelude として渡す（[root ADR 0659](adr/0659-embed-tett23-emet.md)）。tett23/emet に前提の P1 から P9 が入ってから実装する。機能の移し先、`golem migrate` の規則、診断のコードの廃止、Haskell の実装を消す時期は、続きの ADR で決める。
 - **Emet の評価器のリストのパターンと値の写しの線形の費用**：評価器でリストを `(x : xs)` で分けるパターンは、一度の照合でリストの長さに比例して働くので、このパターンで書いた `List.map` は要素の数の二乗の時間になる。main の 1887b5d5c で、`List.map` を 25,000、50,000、100,000 要素に当てると、ビルドがそれぞれ 2.3 秒、8.9 秒、36.7 秒かかった。また、評価器の値を `Result` に写す `toResult` は、共有した値を参照ごとに別の節に写して共有をほどく。延べの大きさが 2^30 の値を上限 1 億で比べたビルドは、最大の residency が 2.29 GB だった。どちらも新しい ADR で直し、直した後に [root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md) の A2 を測り直す。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
+### DNP の RIP 検査に向けた特色と加工版
+
+- **DNP での実機検査**：入稿形式と版名を確認し、抜き、重ね刷り、濃度と総インキ量の境界を含む見本を作る。
+  Acrobat と shem の分版を DNP に依頼する RIP 検査の結果と照合し、不一致を直して再検査する。
+  検証と公開許諾を終えた工程だけを入稿用プリセットにする（[root ADR 0667](adr/0667-verified-printer-presets.md) 、未実装）。
 
 ### フォント、PDF、EPUB の出力
 
+- **Megillah で EPUB を閲覧する（未実装）**：Golem が出力したリフロー型の EPUB を読めるようにする。Megillah の単体版と Aleph で閲覧コアと表示部を共用し、同じ EPUB で読書順、リンク先、縦組みと横組みの表示を照合する。Aleph が組み込むソースの版とハッシュは `suite.lock.toml` に記録する。 [Megillah ADR 0001](https://github.com/tett23/megillah/blob/main/docs/adr/0001-epub-reader.md) · [root ADR 0665](https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md)
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
@@ -137,6 +144,17 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **OpenType の SVG のカラーグリフ**：OpenType の SVG のカラーグリフを PDF に描く。描き方は、着手するときに ADR で決める。今の SVG のグリフはカラーで描けるグリフに入らないので、U+FE0E のクラスタでも G08139 を出さない（[root ADR 0638](adr/0638-honour-text-presentation-in-colour-emoji-and-check-composite-fonts.md)）。SVG を描くようにするときは、U+FE0E のクラスタの SVG のグリフを G08139 の対象にするかも合わせて決める。
 - **カラーグリフのアウトライン化**：`[outline: …]` の中のカラーグリフとビットマップグリフのペイントや画像を、パスに変換する。変換できる範囲は、着手するときに ADR で決める。今は元の表示で残し、G08128 を出す（[root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)）。
 
+- **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。
+  パッケージ文書の `version="3.0"` だけでは両者を区別できないため、メタデータ、目次、本文とスタイルで使える機能を版ごとに定める。
+  着手時の ADR で版の選択方法と検証手順を決め、版ごとに [root ADR 0361](adr/0361-epub-byte-determinism.md) のバイト一致を確かめる。
+- **EPUB 2.0.1 の出力**：EPUB 2 系を指定する配信先のために、EPUB の版の選択肢に 2.0.1 を加える。
+  パッケージ文書、NCX の目次と本文を同じ読書順で生成し、章間のリンクを検査する。
+  縦組み、ルビ、数式などの変換方法と、変換できない場合の診断を着手時の ADR で決める。
+- **PowerPoint（PPTX）の出力**：原稿から発表資料を作れるように、見出し、本文、図版、表をスライドに配置する。
+  描画できない装飾は省き、表現できる本文と見出しは読み順を保って残す。
+  スライドの区切り方、収まらない内容の扱いと省略する要素を着手時の ADR で決める。
+  同じ入力でのバイト一致と、PowerPoint で開いたときの表示を確かめる。
+
 ## v2 以降に回した事項
 
 v1 の範囲から外し、v2 以降に送ると決めた事項である。
@@ -152,7 +170,6 @@ v2 では、InDesign との互換性を高める。
 - **縦組みの傍注**：v1 の傍注は横組みに限る（[golem-layout ADR 0006](golem-layout/adr/0006-sidenotes.md)）。
 - **索引の拡張**：索引の三段以上の階層（v1 は二段まで）、副項目の折り返した行の字下げ、縦組みの本の索引を横組みにして巻末から始めること（[golem-doc ADR 0002](golem-doc/adr/0002-document-assembly.md)、[golem-driver ADR 0007](golem-driver/adr/0007-pdf-index-and-bibliography.md)）。
 - **Web 経路のスタイル**：HTML と EPUB で、見出しの `font` と `size`、文字スタイルの `size`、`caption` と `sidenote` 以外の段落スタイルの `size` を使うこと、Web 経路のフォントのサブセット化（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-html ADR 0001](golem-html/adr/0001-xhtml-serializer.md)）。
-- **特色（スポットカラー）**：Separation と DeviceN の色空間。今の Golem はプロセスカラーだけを扱う（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)）。
 - **プラグインの配布機構**：レジストリと、許容するバージョンの範囲を宣言して解決する方式、配布されたバイナリがどのソースから作られたかの検証、キャッシュの削除と整理のコマンド（[golem-plugin ADR 0002](golem-plugin/adr/0002-distribution-and-lock.md)）。
 - **配布の拡張**：macOS の実行ファイルの署名（Developer ID）と公証、Homebrew の tap とインストール用のスクリプト、再現可能なビルド、`-split-sections` による実行ファイルの縮小（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)）。
 - **傍注の拡張**：段組みの版面での傍注の領域、収まらない傍注を脚注に回すことと傍注のために本文の行を次のページに送ること、脚注の本文とキャプションの中の傍注の配置（[golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)）、複数の段落の傍注（意味論 IR の傍注の本文はブロックの並びだが、`Golem.Doc.Validate` が段落をちょうど一つに限る。[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)）。
@@ -187,6 +204,11 @@ v3 の GUI は、次の原則に従って作る。
 - **アクセシビリティの基準**：GUI が満たすアクセシビリティの基準（準拠する規格と水準、キーボードだけでの操作、スクリーンリーダー、色のコントラスト、文字の拡大など）を定める。デザインシステムの構築と同時に決め、デザインシステムの部品はこの基準を満たすように作る。
 - **GUI**：原稿とスタイルを編集し、組版の結果を確かめる画面。v2 までの Golem は CLI と CI で完結させる。ページ画像の差分を取る仕組みを自前で持つ場合も、GUI より後に扱う。
 - **GUI の作り方**：GUI は Tauri で作り、すべての描画を canvas に任せる。描く内容は Golem が決め、canvas はそれを描くだけにする（グリフのアウトラインを座標と一緒に受け取ってパスとして描くか、Golem がページを画像にしたものを並べる）。ブラウザの文字の描画（`fillText`）には頼らないので、プレビューは PDF と同じ見た目になり、OS ごとの WebView の違いは表示の速さしか左右しない。Golem の本体は今のまま CLI と LSP で動かし、GUI はそれと通信する別のプロセスにする。原稿の入力欄には WebView の入力の仕組みを使い、日本語の IME と縦書きの入力を扱う。Linux の WebKitGTK の canvas の性能が足りなければ、そのときに代わりを検討する。着手するときに ADR を作成する。
+
+## 時期を決めていない事項
+
+- **ジェネラティブアートを使った特殊装丁**：表紙の絵と加工版の見当を合わせるため、同じシード値と版面座標から絵と加工用のマスクを生成する。
+  [root ADR 0660](adr/0660-print-plate-contract.md) の版の用途に従って、白インク、ニス、箔押し、エンボスと立体プリントの高さを絵に重ねて確認し、版ごとに出力する手順を定める。
 
 ## 手で確かめる項目
 
@@ -317,8 +339,8 @@ ADR と仕様が扱わないと決めたもので、課題として残さない�
 扱う必要が出てきた場合は、新しい ADR で決め直す。
 
 - **Emet の汎用プログラミング言語への拡張**：依存型を含め、Emet を汎用のプログラミング言語に広げることは、Golem の範囲の外とする。正式なリリースの後に、あらためて考える。
-- **macOS と Windows での CI、stack によるビルド**：決定性の検査は Linux の二つのアーキテクチャで足り、依存のバージョンは cabal と freeze ファイルで固定できるので採らない（[docs/adr/0001](adr/0001-haskell-workspace-and-ci.md)）。
-- **Windows と Intel の CPU の macOS の実行ファイル**：Windows では、WSL の上で Linux の静的な実行ファイルを使えば足りる。Windows でそのまま動く実行ファイルは、CI、リンク、改行の扱い、`scripts/` の検査を Windows のために保守する費用に見合わず、担当する人が現れても貢献が続く保証はないので作らない。Intel の CPU の macOS は、次の macOS のバージョンで Rosetta が使えなくなるので、対応しない。どちらも v2 の「配布の拡張」から移した（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)）。
+- **macOS での CI、Stack によるビルド**：決定性の検査は Linux の二つのアーキテクチャで足り、依存のバージョンは Cabal と freeze ファイルで固定できるので採らない（[root ADR 0001](adr/0001-haskell-workspace-and-ci.md)）。
+- **Windows と Intel の CPU の macOS 向けの実行ファイルの配布**：Windows では WSL2 の上で Linux の静的な実行ファイルを使える。Intel の CPU の macOS は、次の macOS のバージョンで Rosetta が使えなくなるので、対応しない。どちらも配布の対象にしない（[root ADR 0004](adr/0004-binary-distribution-and-release.md)）。
 - **異なるバージョンの Golem の間での出力の一致**：Golem のバージョンは入力の一部であり、バージョンが変われば出力が変わってよいので求めない（[docs/adr/0002](adr/0002-determinism.md)）。
 - **決定性に反する処理の静的な検出**：決定性の規則はレビューとテストで守ると決めたので作らない（[docs/adr/0002](adr/0002-determinism.md)）。
 - **リリースの運用の自動化**：リリースの自動公開、リリースで確かめる項目の自動化、監査の記録を仕組みで変更できなくすることは、公開を人が行い、確かめは繰り返しが重くなってから自動化を考え、記録は約束とレビューで守ると決めたので扱わない（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)、[docs/adr/0008](adr/0008-first-release-verification.md)、[docs/adr/0011](adr/0011-update-adr-guard-to-v0.8.0.md)）。

@@ -170,13 +170,14 @@ golem new mybook
 | `golem plugin lock` | マニフェストのプラグインを取得し、ハッシュを `plugins.lock` に書く |
 | `golem plugin fetch` | `plugins.lock` のとおりにプラグインを取得してキャッシュに置く |
 | `golem build [--target html\|epub\|text\|markdown\|pdf\|pdf-screen] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose]` | 出力を `build/` に書く。`--target` は何度でも書ける。`--target` を省くと、画面で読む PDF（`pdf-screen`）を除く四つのターゲットをすべて作り、マニフェストに `[targets.markdown]` があれば Markdown も作る。`--marks` は PDF に付けるトンボ（既定は none）。`--no-notices` はその実行に限り notice を出さない。`--verbose`（`-v`）は info も出す |
+| `golem specimen [--capabilities]` | 標準入力で見本原稿と書体を受け、隔離して組んだ PDF を標準出力に写す。呼び出し元は `--capabilities` で対応と契約版を調べる。 [root ADR 0688](docs/adr/0688-isolate-typesetting-for-font-specimens.md) |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose]` | 出力を書かずに検査する |
 | `golem preflight [--rules FILE] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、書かずに入稿の前の検査（プリフライト）を行う。設定は `--rules` のファイル、なければ `preflight.toml`、それもなければ組み込みの `print`。PDF を組めた場合は SHA-256、組めなかった場合はエラー件数と未検査の項目を出す |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の文字数、ワード数、組版後の行数を数え、ページ数に換算する（[Golem ADR 0355](docs/adr/0355-manuscript-statistics.md)） |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose]` | lint の規則を適用する |
 | `golem fmt [--check] [FILE...]` | 原稿を整形し、表ファイルの先頭に続く BOM をすべて取り除き、改行を直す。通常の実行では対象フォルダーの `.DS_Store` も片付ける。旧記法は書き換えない |
 | `golem migrate [--rule NAME]... [--check] [FILE...]` | 旧記法の原稿を、名前の付いた規則で今の記法に書き換える。`--list` で規則を一覧する（[root ADR 0657](docs/adr/0657-migrate-notation-with-named-rules.md)） |
-| `golem lsp` | 標準入出力で LSP を話す。ワークスペースフォルダーを登録するクライアントには、一つのプロセスで複数のプロジェクトの文書に、文書を含む最も深いプロジェクトから応える（[root ADR 0595](docs/adr/0595-serve-multiple-projects-in-one-lsp-process.md)）。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。ルビは補完とコードアクションで入力できる |
+| `golem lsp` | 標準入出力で LSP を話す。ワークスペースフォルダーを登録するクライアントには、一つのプロセスで複数のプロジェクトの文書に、文書を含む最も深いプロジェクトから応える（[root ADR 0595](docs/adr/0595-serve-multiple-projects-in-one-lsp-process.md)）。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。改名前の計画の版 2 は Markdown の相対リンクと画像参照も更新対象に含める（[root ADR 0687](docs/adr/0687-version-complete-workspace-rename-plans.md)）。ルビは補完とコードアクションで入力できる |
 | `golem import aozora FILE --output OUTPUT` | 青空文庫のテキストを Golem 原稿に変換する |
 | `golem import markdown INPUT --output OUTPUT` | Markdown を Golem 原稿に変換する。`-` は標準入力と標準出力 |
 | `golem inspect FILE --as cst\|ast\|ir\|cbor` | 構文木と IR を表示する |
@@ -619,6 +620,9 @@ Markdown は CommonMark 0.31.2 と GFM の表、取り消し線、タスクリ�
 `INPUT` と `OUTPUT` に `-` を書けば、標準入力から読み、標準出力に書く。
 
 入稿する PDF は `golem build --target pdf --profile prod` で作る。
+特色や加工版は `style.toml` の `[[plate]]` に宣言し、スウォッチの `plates` で版ごとの濃度を指定する。
+版を宣言した入稿用 PDF の隣に `plates.json` が出る。
+Shem で版別の TIFF を作るときは、PDF と `plates.json` を一緒に渡す。 [root ADR 0660](docs/adr/0660-print-plate-contract.md)
 prod の PDF ビルドがエラーで書けなければ、前の `build/pdf/` と `pages.json` を片付ける。dev では前の結果を残す（[ADR 0326](./docs/adr/0326-discard-stale-pdf-after-build-errors.md)）。
 通常の `golem build` は、プロジェクトのルートと今回選んだ出力フォルダーにある通常の `.DS_Store` を片付ける（[ADR 0329](./docs/adr/0329-output-path-file-diagnostic.md)）。
 出力フォルダーと同じパスがリンクなら G08013、通常のファイルなら G08104 を出し、上書きしない。
@@ -707,8 +711,8 @@ git config core.hooksPath .githooks
 ```
 
 `core.hooksPath` はクローンごとのローカル設定であり、リポジトリには保存されないため、クローンのたびに実行が必要になる。
-フックは [adr-guard](https://github.com/tett23/adr-guard) の v0.13.1 以降を呼び出すので、あらかじめインストールしておく（[docs/adr/0387](./docs/adr/0387-update-adr-guard-to-v0.13.1-and-migrate-status-lines.md)）。
-ソースからは `cargo install --git https://github.com/tett23/adr-guard --tag v0.13.1` で入る。
+フックは [adr-guard](https://github.com/tett23/adr-guard) の v0.14.0 以降を呼び出すので、あらかじめインストールしておく（[ADR 0680](docs/adr/0680-update-adr-guard-to-v0.14.0.md)）。
+ソースからは `cargo install --git https://github.com/tett23/adr-guard --tag v0.14.0` で入る。
 
 ADR はコミット後に変更しない規約であり、変更が必要な場合は新しい連番の ADR を作成する（詳細は [CLAUDE.md](./CLAUDE.md)）。
 `.githooks/pre-commit` は、次のものを含むコミットを拒否する。
@@ -738,7 +742,7 @@ ADR の参照の書き方にも、決まりがある。
 マニュアルの変わらない変更では、コミットのメッセージの末尾に `Manual: unchanged` のトレーラーを書く。
 `main` への push とブランチの削除は検査しない。
 
-フックと同じ検査は、CI の `adr` ジョブでも、adr-guard の v0.13.1 の action に `allow-status: true` と `allow-links: true` を付けて行う。
+フックと同じ検査は、CI の `adr` ジョブでも、adr-guard の v0.14.0 の action に `allow-status: true` と `allow-links: true` を付けて行う。
 この action は、ADR の参照のリンクと番号の重複も検査する。
 
 `.githooks/pre-push` は、ビルドがリンクする wasmtime が固定した版と違うときも push を止める（`scripts/check-local-wasmtime.sh`、[docs/adr/0418](./docs/adr/0418-stop-a-push-when-the-local-wasmtime-is-not-the-pinned-one.md)）。

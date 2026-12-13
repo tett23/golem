@@ -141,8 +141,9 @@ parseDocument encodings decoded = do
       unless (T.null end) (Left "ルートの要素の後に余分なものがあります")
       pure (Just (Document el (reverse before) hasDoctype))
 
--- | Recognise a document type declaration in the prolog only. Read just
--- the name and optional external identifier, never the referenced resource.
+{- | Recognise a document type declaration in the prolog only. Read just
+the name and optional external identifier, never the referenced resource.
+-}
 doctype :: Text -> Either Text Text
 doctype input = do
   start <- spaced input

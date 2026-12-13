@@ -191,7 +191,7 @@ multiRootTests =
           let caps = withoutFolders LT.fullLatestClientCaps
           (serverIn, clientOut) <- createPipe
           (clientIn, serverOut) <- createPipe
-          void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+          void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
           r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 20} caps (dir </> "A") $ do
             a <- LT.openDoc chapter "golem"
             codes0 <- codesFor (dir </> "A" </> chapter)
@@ -262,7 +262,7 @@ multiSession :: FilePath -> [FilePath] -> LT.Session a -> IO a
 multiSession dir folders act = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 20, LT.initialWorkspaceFolders = Just (map folder folders)} LT.fullLatestClientCaps dir act
   hClose clientOut
   pure r

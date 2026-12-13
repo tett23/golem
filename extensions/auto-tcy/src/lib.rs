@@ -186,7 +186,15 @@ impl Flat {
                 // the text of a link is set as that of a character style (docs/adr ADR 0182)
                 Inline::Link { body, .. } => self.run(body, editable),
                 // the text of a language span likewise (docs/adr ADR 0187)
-                Inline::Lang { body, .. } => self.run(body, editable),
+                Inline::Lang { body, .. } | Inline::OpenTypeFeatures { body, .. } | Inline::FontAxes { body, .. } => self.run(body, editable),
+                Inline::VariationGlyph { span, base, .. } => {
+                    let leaf = self.leaf(*span, None);
+                    self.items.push(Item::Ch(*base, leaf, 0));
+                }
+                Inline::DirectCid { span, fallback, .. } => {
+                    let leaf = self.leaf(*span, None);
+                    self.chars(fallback, leaf);
+                }
                 Inline::Kenten { body, .. } => self.run(body, false),
                 Inline::Ruby { ruby, .. } => self.run(&ruby.base, false),
                 Inline::Tcy { span, content: golem_plugin_sdk::TcyContent::Literal(text) } => {
@@ -312,6 +320,8 @@ fn rebuild(xs: Vec<Inline>, edits: &Edits, count: &mut usize) -> Vec<Inline> {
             Inline::Color { span, swatch, body } => out.push(Inline::Color { span, swatch, body: rebuild(body, edits, count) }),
             Inline::Link { span, uri, body } => out.push(Inline::Link { span, uri, body: rebuild(body, edits, count) }),
             Inline::Lang { span, lang, body } => out.push(Inline::Lang { span, lang, body: rebuild(body, edits, count) }),
+            Inline::OpenTypeFeatures { span, features, body } => out.push(Inline::OpenTypeFeatures { span, features, body: rebuild(body, edits, count) }),
+            Inline::FontAxes { span, instance, axes, body } => out.push(Inline::FontAxes { span, instance, axes, body: rebuild(body, edits, count) }),
             Inline::Kenten { span, shape, body } => out.push(Inline::Kenten { span, shape, body: rebuild(body, edits, count) }),
             Inline::Ruby { span, ruby } => out.push(Inline::Ruby { span, ruby: RubyAnnotation { base: rebuild(ruby.base, edits, count), ..ruby } }),
             other => out.push(other),
@@ -479,6 +489,23 @@ mod tests {
         assert_eq!(go(vec![t("第"), style("strong", vec![t("12")]), t("回")]), (vec![t("第"), style("strong", vec![num(12)]), t("回")], none()));
         let color = Inline::Color { span: S, swatch: "red".into(), body: vec![t("!?")] };
         assert_eq!(go(vec![color]).0, vec![Inline::Color { span: S, swatch: "red".into(), body: vec![tcy("!?")] }]);
+    }
+
+    #[test]
+    fn root_adr_0582_i1_i2_i3_keeps_glyphs_and_font_scopes() {
+        let cid = Inline::DirectCid { span: S, cid: (S, 12), role: (S, "body".into()), collection: (S, "Adobe-Japan1".into()), fallback: "1".into() };
+        let variation = Inline::VariationGlyph { span: S, base: '1', selector: '\u{fe00}' };
+        for glyph in [cid, variation] {
+            let xs = vec![glyph, t("2")];
+            assert_eq!(go(xs.clone()), (xs, vec!["split".to_owned()]));
+        }
+        let scope = |body| Inline::FontAxes {
+            span: S,
+            instance: None,
+            axes: vec![(S, "wght".into(), 500.into())],
+            body: vec![Inline::OpenTypeFeatures { span: S, features: vec![(S, "-liga".into())], body }],
+        };
+        assert_eq!(go(vec![scope(vec![t("12")]), t("月34日")]), (vec![scope(vec![num(12)]), t("月"), num(34), t("日")], none()));
     }
 
     #[test]

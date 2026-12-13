@@ -9,7 +9,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (mapMaybe)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -148,7 +148,7 @@ x4ValidateTests =
           let v = check full (pageWith "/PresSteps << >>" "" minimalPdf)
           validationConclusion v @?= Nonconforming
           length (validationRules v) @?= length [r | r <- ledgerRules full, ruleKind r == FileRule, isJudged (ruleState r)]
-          assertBool "undecided rules remain" (any (\r -> reasonOf (resultOutcome r) /= Nothing) (validationRules v)),
+          assertBool "undecided rules remain" (any (isJust . reasonOf . resultOutcome) (validationRules v)),
       testCase "golem-pdf ADR 0017 I4: a colour space direct or indirect, a content stream compressed or not, give the same states of the rules that are not lexical" $
         withLedger $ \full -> do
           let fn = length (pdfBodies minimalPdf) + 1
@@ -245,7 +245,7 @@ x4ValidateTests =
             forM_ (Map.toList (Map.fromListWith (<>) [(x4Ledger f, [f]) | f <- findings])) $ \(row, fs) ->
               outcomeOf row v
                 @?= Just
-                  ( if any (not . x4Unchecked) fs
+                  ( if not (all x4Unchecked fs)
                       then Violates
                       else Undetermined (minimum (mapMaybe x4Reason fs))
                   ),
@@ -357,10 +357,12 @@ evidenceTests =
     "golem-pdf ADR 0024: evidence"
     [ testCase "golem-pdf ADR 0024 I3: a ledger row with an unresolved basis is not a pass" $ do
         files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) ["limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv", "decisions.tsv", "icc-registry-names.tsv"]
-        let sample = TE.encodeUtf8 $ T.unlines
-              [ "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考",
-                "X4-ENCRYPT-01\tD-001\tファイルの規則\tいいえ\t常時\t未確定\t-\tencryption\t判定不能:判定の根拠が未確定\t-\t-"
-              ]
+        let sample =
+              TE.encodeUtf8 $
+                T.unlines
+                  [ "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考",
+                    "X4-ENCRYPT-01\tD-001\tファイルの規則\tいいえ\t常時\t未確定\t-\tencryption\t判定不能:判定の根拠が未確定\t-\t-"
+                  ]
         ledger <- either (assertFailure . T.unpack) pure (parseLedger (("sample.tsv", sample) : files))
         let checked = check ledger minimalPdf
         validationConclusion checked @?= Undecided
@@ -421,7 +423,7 @@ evidenceTests =
           validationConclusion v @?= Nonconforming
           outcomeOf rule v @?= Just (Undetermined PendingEvidence)
           [(x4Unchecked p, x4Reason p) | p <- fs, x4Ledger p == rule] @?= [(True, Just PendingEvidence)]
-          assertBool "retains an independent violation" (any (not . x4Unchecked) fs),
+          assertBool "retains an independent violation" (not (all x4Unchecked fs)),
       testCase "golem-pdf ADR 0024 I4: 固定した台帳で結果を再現する" $ do
         names <- filter (T.isSuffixOf ".tsv" . T.pack) <$> listDirectory ledgerDir
         files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) names
@@ -455,7 +457,7 @@ evidenceTests =
         bad (proof "矛盾:規定" evidence (T.toUpper hash))
         bad (proof "矛盾:規定" evidence (T.drop 1 hash))
         bad (T.replace "判定根拠" "別の列" decisions)
-        forM_ [(4,"Acrobat"),(5,"維持"),(6,"-"),(6,"未記入"),(7,"XMP-013,XMP-013")] $ \(i, value) ->
+        forM_ [(4, "Acrobat"), (5, "維持"), (6, "-"), (6, "未記入"), (7, "XMP-013,XMP-013")] $ \(i, value) ->
           bad (T.unlines (map (change i value) (T.lines decisions))),
       testCase "golem-pdf ADR 0024 A1: every pending condition is linked to a reviewed decision" $ do
         rows <- drop 1 . map (T.splitOn "\t") . T.lines . TE.decodeUtf8 <$> BS.readFile (ledgerDir <> "/decisions.tsv")

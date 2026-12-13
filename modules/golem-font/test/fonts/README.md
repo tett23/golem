@@ -13,9 +13,8 @@ Open Font License 1.1 with the Reserved Font Name "Source"
 subset, so that it stays an Original Version under the licence.
 
 `Andika-Regular.ttf` is [Andika 7.000](https://software.sil.org/andika/release-7-000/)
-by SIL Global. The file is unchanged from the macOS verification fixture
-for [root ADR 0597](../../../../docs/adr/0597-typeset-complex-ipa-in-pdf.md)
-and includes its SIL Open Font License 1.1 as `Andika-LICENSE.txt`.
+by SIL Global. The PDF/X-4 tests check the embedded program length of this hinted TrueType font.
+The license is in `Andika-LICENSE.txt` (SIL Open Font License 1.1).
 
 | File | Font | Outlines |
 |---|---|---|

@@ -1614,10 +1614,9 @@ InDesign のスウォッチ[index reading=すうぉっち: スウォッチ]に�
 原稿に CMYK の値を直接書くことはできません。
 色を名前で扱うので、色を変えたいときは [code: style.toml] の値を一か所直せば、その名前を使うすべての箇所が変わります。
 
-InDesign のスウォッチとの違いは、色がプロセスカラーの CMYK だけであることです。
-特色（スポットカラー）、RGB や Lab のスウォッチ、濃淡（平網）のスウォッチは作れません。
-二色刷り（墨と特色のように、二つの版で刷る印刷）のためのデータも、今の Golem では作れません（今後の予定は付録H）。
-PDF には、スウォッチの CMYK の値をそのまま書きます。
+プロセスカラーに加えて、印刷用 PDF には特色や加工版も指定できます。
+版には、発注先と合意した名前と、白版、ニス、箔押しなどの用途を指定します。
+印刷用 PDF には、プロセスカラーの CMYK 値をそのまま書きます。
 HTML と EPUB では、その値を画面の色に近づけて表示します。
 
 Golem には、呼出側が明示的に選ぶ場合だけ使う、RGB から CMYK への固定の近似もあります。
@@ -1639,6 +1638,34 @@ intent = "icc/JapanColor2001Coated.icc"
 
 入稿用の PDF では、これが PDF/X-4 の出力インテントになります。
 ICC プロファイルと出力インテントについては、「[ref-title pdf-x4]」（[ref-page pdf-x4] ページ）で説明します。
+
+### 特色と加工版
+
+印刷所に渡す版は [code: \[\[plate\]\]] に宣言します。
+[code: name] には印刷所が指定した名前を書き、[code: role] には用途を書きます。
+[code: cmyk] には代替色の 4 成分を 0 から 65535 で指定します。
+
+```toml
+[[plate]]
+name = "OP Varnish"
+role = "op-varnish"
+cmyk = [0, 0, 0, 0]
+
+[color.swatches.finish]
+plates = { "OP Varnish" = 65535 }
+overprint-stroke = true
+overprint-fill = true
+overprint-mode = 1
+```
+
+原稿で [code: \[color finish: 加工する文字\]] と書くと、OP ニス版を最大濃度で重ね刷りします。
+加工版を使うときは、線と塗りの両方について、下の版に重ねるかどうかを書きます。
+高さ版は [code: role = "height"] とし、最大高さを [code: maxUm] に µm 単位の正の整数で書きます。
+
+[code: golem build --target pdf --profile prod] は、印刷用 PDF の隣に [code: plates.json] を書き出します。
+分版するときは、この二つのファイルを Shem に渡します。
+入稿前の検査では、案件で合意した版名と用途の組を [code: preflight.toml] の [code: \[spot-colors\]] の [code: allowed] に指定します。
+指定がない版には G09020 が出ます。
 
 @label composition
 ## 行分割と和文組版

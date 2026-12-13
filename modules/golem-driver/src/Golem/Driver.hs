@@ -66,8 +66,11 @@ import Control.Exception (IOException, SomeException, try)
 import Control.Exception qualified as Exception
 #endif
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, when)
+import Data.Aeson qualified as Aeson
+import Data.Aeson.Encoding qualified as Json
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromRight)
 import Data.IORef (newIORef, readIORef, writeIORef)
@@ -120,11 +123,11 @@ import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Checks (parseStyle, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -1445,7 +1448,7 @@ webAxisResolver opts fid roles book needsEmbed
   | not (bookHasInline isFontAxes book || needsEmbed && any (hasAxisDefaults . snd) roles) = pure (const Nothing)
   | otherwise = do
       embedded <- if needsEmbed then Just <$> webInlineFontAxes (optFiles opts) fid roles else pure Nothing
-      pure (\embed -> Just (select embedded embed))
+      pure (Just . select embedded)
   where
     select embedded embed role latin scope
       | null scope && not (embed && roleHasDefaults role latin) = Nothing
@@ -1824,6 +1827,13 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
       out = dir </> name
       screenOut = screenDir </> name
       pagesOut = dir </> "pages.json"
+      platesOut = dir </> "plates.json"
+      plates = Map.elems (stPlates style)
+      screenPlateNotice =
+        [ notice "G07168" (mkSpan diagFid 0 0) "画面用 PDF では、特色と加工版を代替色で表示します"
+        | screen,
+          not (null plates)
+        ]
       dirs = [dir | printed] <> [screenDir | screen]
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
       screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
@@ -1859,11 +1869,16 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
                   then do
                     cleanDir dir
                     createDirectoryIfMissing True dir
-                    writePdfToFile output out
                     -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
                     let sourceStarts = if keepPrevious then map (const Nothing) starts else starts
                     writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
-                    pure [out, pagesOut]
+                    if null plates
+                      then writePdfToFile output out
+                      else do
+                        let bytes = pdfBytes output
+                        BL.writeFile platesOut (printPlatesJson bytes plates)
+                        BS.writeFile out bytes
+                    pure ([out, pagesOut] <> [platesOut | not (null plates)])
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
@@ -1873,12 +1888,32 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
                   writePdfToFile prepared screenOut
                   pure [screenOut]
                 _ -> pure []
-              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs, Nothing)
+              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice, Nothing)
       where
         -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
         x4 = printed && isJust (stIntent (evStyle e))
         glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+
+-- | The version 1 plate contract of root ADR 0660. Encoding pairs preserve key order.
+printPlatesJson :: BS.ByteString -> [PrintPlate] -> BL.ByteString
+printPlatesJson pdf plates =
+  Json.encodingToLazyByteString
+    ( Json.pairs
+        ( "version" Aeson..= (1 :: Int)
+            <> "pdfSha256" Aeson..= pdfDigestHex
+            <> Json.pair "plates" (Json.list plateEntry plates)
+        )
+    )
+  where
+    pdfDigestHex = TE.decodeUtf8 (BL.toStrict (B.toLazyByteString (B.byteStringHex (P.sha256 pdf))))
+    plateEntry (PrintPlate name role (c, m, y, k) maxHeight) =
+      Json.pairs
+        ( "name" Aeson..= name
+            <> "role" Aeson..= role
+            <> "cmyk" Aeson..= [c, m, y, k]
+            <> "maxUm" Aeson..= maxHeight
+        )
 
 -- | G07128 of an evaluated project, as the PDF is set (docs/adr/0389).
 pdfSidenoteIndents :: BuildOptions -> Evaluated -> FileId -> [Diagnostic]
@@ -1899,7 +1934,7 @@ pdfInputOf opts e diagFid book bib =
           let source = sfText sf,
           not (hasConcealmentSyntax source) || null (concealedSpans fid (sfCst sf))
         ]
-      inputs = projectManifestText project : evStyleText e : publicSources <> [optionsInput opts]
+      inputs = projectManifestText project : styleWithoutPlateOrder (evStyle e) (evStyleText e) : publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.

@@ -64,7 +64,9 @@ data View = View
     the images of the figures (Golem.Pdf.pageImagesOf, root ADR 0644); lazy
     -} vwPageImages :: [PageImage],
     -- | what is transparent in the pages and their figures (Golem.Pdf.transparenciesOf, root ADR 0644); lazy
-    vwTransparencies :: [Transparency]
+    vwTransparencies :: [Transparency],
+    -- | The roles declared for the print plate colorants.
+    vwSpotRoles :: Map Text Text
   }
   deriving stock (Eq, Show)
 

@@ -35,6 +35,9 @@ v1 までの予定を示します。
 - [link "https://github.com/tett23/emet": tett23/emet] を Golem に組み込み、原稿から呼び出す Emet の関数を実行すること
 - [link "https://github.com/tett23/megillah": Megillah] で Golem が書き出した EPUB を読み、Aleph でも同じ仕組みで表示を確かめられるようにすること
 
+- [link "https://github.com/tett23/emet": tett23/emet] を Golem に組み込み、原稿から呼び出す Emet の関数を実行すること
+- [link "https://github.com/tett23/megillah": Megillah] で Golem が書き出した EPUB を読み、Aleph でも同じ仕組みで表示を確かめられるようにすること
+
 @nonumber
 ## v2 で予定していること
 
@@ -82,8 +85,6 @@ v1 までの予定を示します。
 @nonumber
 ### 色と印刷
 
-- 特色（スポットカラー）
-- 二色刷り
 - 面付け（組んだページを、刷る紙の大きさに折りと製本の順で並べること）
 - JAN コード（バーコード）を扱うこと
 

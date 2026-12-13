@@ -14,6 +14,8 @@ Golem は CLI で動作する統合組版システムである。
 - 各モジュールの設計決定と実装ステップ：同じディレクトリの `adr/` に、連番の ADR として置く
 - 特定のモジュールに属さない横断的な決定：`docs/adr/`
 
+CI の `adr` ジョブは SHA で固定した adr-guard v0.14.0 を使う（[ADR 0680](adr/0680-update-adr-guard-to-v0.14.0.md)）。
+
 ADR と記録には、次の決まりがある。
 
 - ADR はコミット後、ステータスの行と、リンクを付ける、外す、リンク先を変えるだけの変更を除いて変更しない（[docs/adr/0032](adr/0032-update-adr-guard-to-v0.8.2.md)）。
@@ -1101,6 +1103,27 @@ golem-project は、プロジェクトのファイルの読み方を表す値 `F
 
 golem-driver の `buildPdfInMemory` は、表のファイルから `golem build --target pdf` と同じ手順で PDF を組み、何も書き込まずに、PDF のバイト列と diagnostics を返す。
 PDF と diagnostics の JSON は、同じファイルを `golem build --target pdf --format json` で組んだものと同じになる。
+
+### フォント見本を隔離して組む
+
+`golem specimen --capabilities` は、見本専用の経路を使えるかを標準出力の JSON 一行で返す。[root ADR 0688](adr/0688-isolate-typesetting-for-font-specimens.md)
+契約版 1 の値は `version` に、入出力の制約を確立できたかは `available` に入る。
+対応するネイティブ macOS 版は、標準入力、標準出力、標準エラー出力を残す。
+ほかの継承ファイル記述子は起動時に閉じる。
+その後、原稿を受け取る前に、ファイル、通信、子プロセスへのアクセスを OS の Seatbelt で拒否する。
+この経路には非推奨の macOS API が必要で、OS が設定を拒否した場合や、ほかの実行環境では `available` が偽になる。
+
+`golem specimen` の標準入力は `GSP1` に続く三つの欄である。
+各欄は 4 バイトのビッグエンディアンの長さと、その長さのバイト列である。
+順に UTF-8 の原稿、和文フォント、欧文フォントを渡す。
+原稿は 256 KiB までで、フォントは各 32 MiB までとする。
+使わないフォント欄は長さを 0 にし、少なくとも一つのフォントを渡す。
+
+見本の設定は組み込みのマニフェストと組版設定で固定する。
+ファイルの読み込みは、原稿と入力フォントを加えたメモリ上の表に限る。
+呼び出し元は、その表に渡すフォントを選び、入力と出力のファイルを自分の領域に置く。
+組版の成功時は PDF を標準出力、診断の JSON 配列を標準エラーに書く。
+制約を確立できない場合や入力、組版のエラーでは、標準出力に PDF を書かずに終了コード 1 を返す。
 
 ### プラグインのない版
 
@@ -5894,13 +5917,12 @@ Golem が想定する出力インテントは、Japan Color 2001 Coated であ�
 別に、共通の色計算モジュールには RGB から CMYK への固定の近似があるが、色指定のない図版や出力インテントによって自動的に呼ばない。
 式と量子化は [golem-color の仕様書](golem-color/specifications.md) に定める（[root ADR 0474](adr/0474-centralize-color-conversions-with-a-fixed-approximation.md)）。
 
-PDF の文字の色（`[color スウォッチ: ...]`）は、スウォッチの CMYK の値を、そのまま DeviceCMYK のプロセスカラーとして書く（[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)）。
-RGB への変換も、特色の色空間も使わない。
+印刷用 PDF では、`cmyk` を指定した文字と罫線を DeviceCMYK で描く（[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)）。
 色を指定しない文字は、色を設定せずに描く。
-罫線の色（罫線の指定の `color`）も、スウォッチの CMYK を DeviceCMYK で塗る（[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)）。
+`plates` を指定したスウォッチの色空間は「特色と加工版」の節で定める。
 
-したがって、PDF の色はプロセスカラーだけである。
-例外は、トンボのレジストレーションの色（Separation の `All`）と、カラーグリフの sRGB の色（「PDF のカラーグリフ」の節）である（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。
+トンボのレジストレーションの色には Separation の `All` を使う（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。
+カラーグリフの sRGB については「PDF のカラーグリフ」の節を参照する。
 レジストレーションの色を使えるのは golem-pdf の中のトンボだけであり、`style.toml` のスウォッチから使う手段はない。
 
 しかし、写真などの画像の色は、ここまでの規則の例外とする。
@@ -5923,6 +5945,29 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 - SVG の図版の色も sRGB のまま、sRGB のプロファイルの ICCBased で書き、CMYK に変換しない（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
 
 `[figures].color` を指定した図版は、対応する単色か白黒の濃淡をスウォッチの CMYK で直接描く（[root ADR 0403](adr/0403-include-grayscale-tones-in-single-color-figures.md)）。
+
+### 特色と加工版
+
+特色と加工版の名前、用途、代替色は、`style.toml` の `[[plate]]` に宣言する。 [root ADR 0660](adr/0660-print-plate-contract.md)
+`name` は発注先と合意した名前を使い、空白と大文字小文字を含めて照合する。
+`role` は `spot`、`white`、`varnish`、`op-varnish`、`high-uv`、`emboss`、`pseudo-emboss`、`foil`、`height` のいずれかとする。
+`cmyk` は 0 から 65535 の整数を 4 成分並べる。
+`role = "height"` には正の整数の `maxUm` を書き、濃度を 0 µm から指定した最大高さまでの比例値として扱う。
+
+スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
+特色と加工版の色材は、文字、罫線、背景とパスの線に使える。
+図版の単色化とグラデーションでは、スウォッチの代替色を使う。
+一つの版は `Separation`、複数の版は版名の UTF-8 のバイト順で並べた `DeviceN` で書く。
+代替色は濃度で重み付けした各色の合計を成分ごとに 1 以下に収めた DeviceCMYK とする。
+加工版を使うスウォッチには `overprint-stroke` と `overprint-fill` を明示する。
+`overprint-mode` は 0 または 1 で、既定は 0 である。
+画面用 PDF では特色と加工版を代替色で描き、版を宣言した場合は G07168 で知らせる。
+
+印刷用 PDF と同じフォルダーに書く `plates.json` は、`version`、`pdfSha256`、`plates` の順を持つ。
+版の項目は `name`、`role`、`cmyk`、`maxUm` の順で、`maxUm` は高さ版以外では `null` とする。
+版の配列は名前の UTF-8 のバイト順で、SHA-256 は小文字の十六進数で書く。
+JSON に空白と末尾改行は加えない。
+特色と加工版の分版には、同じハッシュの PDF とこの JSON を Shem に渡す。
 
 ## フォント
 
@@ -10759,8 +10804,14 @@ Aleph が初期化時に指定した場合だけ、`plot.csv` の `file` 列と�
 ### プロジェクトをまたぐ移動の計画
 
 LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペース内でファイルやフォルダを移す前に、章登録と参照の編集計画を返す（[root ADR 0399](adr/0399-plan-moves-across-project-boundaries.md)）。
-`initialize` の `capabilities.experimental.golem.planFileMove` は契約の版 `1` を返す。
-クライアントは `initializationOptions.golem.fileMove` に `version: 1` と `workspaceUri` を指定する。
+`initialize` の `initializationOptions.golem.fileMove` で、クライアントは契約の版と `workspaceUri` を渡す。
+版 `1` の登録には `capabilities.experimental.golem.planFileMove` に `1` を返し、章登録、原稿や設定、プロット、Wiki リンクの従来の計画を返す。
+版 `2` の登録を受け付けると同欄に `2` を返し、成功応答にも `version: 2` を含める。[root ADR 0687](adr/0687-version-complete-workspace-rename-plans.md)
+
+版 `2` は、ワークスペースにある Markdown 文書の相対リンクと画像参照を追加で調べる。
+移動前の参照元のディレクトリを基準に相対パスを解決し、移動後の参照元から同じ対象を指すようにパスの部分だけを書く。
+ラベル、タイトル、クエリとフラグメントの表記を保ち、外部 URL、プロジェクト直下の `build`、`.git`、シンボリックリンクを編集対象から外す。
+移動に関係する参照先が見つからない場合や、検査対象の文書を取得できない場合は、位置と理由を持つエラーを返す。
 
 クライアントは移動元と移動先、プロジェクトと可視シートの一覧、開いている文書の本文と版を渡す。
 プロジェクトの一覧には参照を更新するプロットの URI、可視シートの一覧にはシートのタイトルを含める。
@@ -10781,7 +10832,7 @@ LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペ
 
 ### 移動し終えたファイルの参照の編集
 
-LSP の `golem/planMovedReferences` は、ターミナルの `git mv` や Finder でエディタの外から移し終えたファイルとフォルダについて、`golem/planFileMove` と同じ計画を返す（[root ADR 0426](adr/0426-plan-reference-edits-after-a-move.md)）。
+LSP の `golem/planMovedReferences` は、ターミナルの `git mv` や Finder でエディタの外から移し終えたファイルとフォルダについて、`golem/planFileMove` の版 `1` と同じ計画を返す（[root ADR 0426](adr/0426-plan-reference-edits-after-a-move.md)）。
 `initialize` の応答は、`capabilities.experimental.golem.planMovedReferences` に契約の版 `1` を返す。
 クライアントがこの要求を使えるのは、`golem/planFileMove` と同じく、`initializationOptions.golem.fileMove` に `version: 1` と `workspaceUri` を指定したときだけである。
 移動を見つけて要求を送り、編集を当てるのはクライアントの役目であり、LSP はファイルシステムを見張らない。
@@ -14301,7 +14352,7 @@ G09019 から G09021 は、写しの三つの欄を読む（[docs/adr/0232](adr/
 | 欄 | 作る関数 | 中身 | 検査 |
 | --- | --- | --- | --- |
 | `vwUnembeddedFonts` | golem-pdf の `unembeddedFonts` | `FontFile`、`FontFile2`、`FontFile3` のどれも持たないフォントの記述子の `FontName` を、オブジェクトの順に並べる | 出力インテントの指定がなければ、この欄の名前ごとに一つ出す。指定があれば `vwX4` の埋め込み違反を使う |
-| `vwSpotColorants` | `spotColorants` | すべてのオブジェクトの `Separation` と `DeviceN` の色材の名前のうち、`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` でないものを、見つけた順に一度ずつ並べる。使われているかは問わない | G09020 は、その名前ごとに一つ出す |
+| `vwSpotColorants` | `spotColorants` | すべてのオブジェクトの `Separation` と `DeviceN` の色材の名前のうち、`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` でないものを、見つけた順に一度ずつ並べる。使われているかは問わない | G09020 は、名前と用途の組を許可されていない色材ごとに一つ出す |
 | `vwPaints` | `paintsOf` | ページの内容のストリームの塗りと線を、そのときの色空間と色の成分（ストリームに書かれた文字列のまま）とともに、描く順に並べる | G09021 |
 
 `vwPaints` が数える塗りと線は、演算子 `f`、`f*`、`B`、`B*`、`b`、`b*`、`S`、`s`、`Tj`、`TJ`、`'`、`"`、`sh` による。
@@ -14321,8 +14372,15 @@ C、M、Y の版に出る色は、次のとおりである。
 
 Form XObject の中の色（PDF と SVG の図版）と画像は G09008 が受け持つので、G09021 は数えない。
 
-今の Golem の出力では、G09019 と G09020 は出ない。
-Golem は特色の色空間を書かず、取り込む PDF の図版の特色と埋め込まないフォントを G08123 で拒むからである。
+取り込む PDF の図版の特色と、埋め込まないフォントは G08123 で拒む。
+`style.toml` で宣言した版は、`preflight.toml` の `[spot-colors]` の `allowed` に同じ `name` と `role` を書いた場合に限り、G09020 の対象から除く。
+組み込みの `print` の許可リストは空であるため、案件で照合した版名と用途を指定する。
+
+```toml
+[spot-colors]
+severity = "error"
+allowed = [{ name = "OP Varnish", role = "op-varnish" }]
+```
 
 #### 図版の外の色と透明の検査
 

@@ -32,6 +32,7 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isDigit, isSpace)
+import Data.Either (fromRight)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
@@ -153,9 +154,10 @@ validate ledger callers bytes =
             inv = inventory objects trailer
          in (map (judgeRule inv found) fileRules, map (judgeAdvice inv callers ledger) recommendations)
 
--- | Add uninspected conditions from the frozen ledger to the shared
--- preflight findings. Do not duplicate a finding or replace a more
--- specific inspection failure with a pending decision.
+{- | Add uninspected conditions from the frozen ledger to the shared
+preflight findings. Do not duplicate a finding or replace a more
+specific inspection failure with a pending decision.
+-}
 preflightWithLedger :: Ledger -> BS.ByteString -> [X4Problem]
 preflightWithLedger ledger bytes = case readInspectionObjects bytes of
   Left _ -> verifyPdf bytes
@@ -198,7 +200,8 @@ judgeRule inv found r =
       | ruleId r == "XMP-013" = NotApplicable
       | Undecidable PendingEvidence <- ruleState r,
         family /= Just False,
-        maybe True ($ inv) (lookup (ruleId r) complete) = Undetermined PendingEvidence
+        maybe True ($ inv) (lookup (ruleId r) complete) =
+          Undetermined PendingEvidence
       | "permission" `elem` ruleImplementations r = if family == Just False then NotApplicable else Conforms
       | Just applies <- lookup (ruleId r) complete = if applies inv then Conforms else NotApplicable
       | family == Just False = NotApplicable
@@ -374,7 +377,7 @@ inventory objects trailer =
       _ -> []
     notSpots = ["All", "None", "Cyan", "Magenta", "Yellow", "Black"]
     -- the name as UTF-8 after #xx; a name that is not UTF-8 stays as written (PDF16-NAME-01 reports it)
-    spotText n = either (const n) id (TE.decodeUtf8' (rawName n))
+    spotText n = fromRight n (TE.decodeUtf8' (rawName n))
 
 judgeAdvice :: Inventory -> Callers -> Ledger -> LedgerRule -> AdviceResult
 judgeAdvice inv callers ledger r = AdviceResult (ruleId r) (ruleImplementations r) outcome (sort offending)

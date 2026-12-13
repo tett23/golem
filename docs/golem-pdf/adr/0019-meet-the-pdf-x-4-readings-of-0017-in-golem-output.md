@@ -1,6 +1,6 @@
 # ADR 0019: Golem の PDF/X-4 の出力を、0017 の判定の決定に合わせる
 
-Status: superseded [{"part":"実装すること の CID キーの CFF","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"実装すること の diagnostic","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"不変条件 の I8","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"テスト設計 の I8","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"}]
+Status: accepted-pending
 
 ## 文脈
 
@@ -41,7 +41,7 @@ Acrobat の検証では、3 本の出力はどれもエラーが 0 件だった�
   Georgia の 22 グリフのすべてで、フォントの送りとの差が出て、最大は 0.484375/1000 em だった（[フォントの規則](../research/pdf-x-4-font-rules.md) の F-27）。
   判定の決定 D-034 は、6.5.3 の幅の整合に、単位を換算した後の完全な一致を求めた。
   判定の決定 D-010 は、小数部が 6 桁を超える実数を違反にしない。
-- 縦の幅：Golem は、縦組みのフォントの `DW2` を [880 -1000] と書き、`W2` に、縦の送りと、位置のベクトル（500、880）を決め打ちで書く（[Writer.hs の 1422–1426 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-pdf/src/Golem/Pdf/Writer.hs#L1422-L1426)）。
+- 縦の幅：Golem は、縦組みのフォントの `DW2` を `[880 -1000]` と書き、`W2` に、縦の送りと、位置のベクトル（500、880）を決め打ちで書く（[Writer.hs の 1422–1426 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-pdf/src/Golem/Pdf/Writer.hs#L1422-L1426)）。
   縦の送りも、1000/unitsPerEm 倍して整数に丸める（[FontProvider.hs の 727 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-typeset/src/Golem/Typeset/FontProvider.hs#L727)）。
   Golem の縦組みの出力が D-041 を満たすかは、確かめていない。
 - CI の PDF/X-4 の出力：[scripts/ci/conformance-pdfs.sh](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/scripts/ci/conformance-pdfs.sh) は、kanikosen、tempest、figures、conformance、languages の本に出力インテントを足し、`--profile` を付けない dev で組む。

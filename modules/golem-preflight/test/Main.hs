@@ -58,7 +58,8 @@ emptyView =
       vwUnembeddedFonts = [],
       vwSpotColorants = [],
       vwPageImages = [],
-      vwTransparencies = []
+      vwTransparencies = [],
+      vwSpotRoles = Map.empty
     }
 
 withPages :: [PageView] -> View
@@ -256,7 +257,7 @@ rulesTests =
                 "[blank-pages]\nseverity = \"warning\"",
                 "[stroke-weight]\nseverity = \"error\"\nmin = \"4pt\"",
                 "[font-embedding]\nseverity = \"warning\"",
-                "[spot-colors]\nseverity = \"warning\"",
+                "[spot-colors]\nseverity = \"warning\"\nallowed = [{ name = \"Gold\", role = \"foil\" }]",
                 "[cmy-plates]\nseverity = \"error\"",
                 "[page-image-color-space]\nseverity = \"error\"",
                 "[page-rgb-paint]\nseverity = \"error\"",
@@ -299,6 +300,7 @@ rulesTests =
               ruStrokeMin = pt 4,
               ruFontEmbedding = LevelWarning,
               ruSpotColors = LevelWarning,
+              ruSpotColorsAllowed = [("Gold", "foil")],
               ruCmyPlates = LevelError,
               ruPageImageColorSpace = LevelError,
               ruPageRgbPaint = LevelError,

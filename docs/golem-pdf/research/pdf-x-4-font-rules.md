@@ -20,7 +20,7 @@
 6.5.3 は、フォント辞書の幅と埋め込んだプログラムの幅が "shall be consistent" であることを求め、許容差も丸めも書かない。
 6.5.3 の第 2 段はリーダーに辞書の幅を優先させる規定で、ファイルの条件ではない。
 6.5.4 は、非記号の TrueType に MacRomanEncoding か WinAnsiEncoding を求め、Encoding が辞書なら Differences を禁じる。
-6.5.4 は、記号の TrueType に Encoding の鍵を禁じ、cmap が "exactly one encoding" を持つことを求める。
+6.5.4 は、記号の TrueType に Encoding のキーを禁じ、cmap が "exactly one encoding" を持つことを求める。
 6.5.4 の注は、これらが PDF Reference 5.5.5 の推奨を必須にしたものだと述べる。
 ISO は記号と非記号の判定のしかたを定義しない。
 6.2 は非印刷要素の外観ストリームとその専用のリソースを第 6 条の対象から除き、6.24 は任意内容の中のフォントにも 6.5 を当てる。

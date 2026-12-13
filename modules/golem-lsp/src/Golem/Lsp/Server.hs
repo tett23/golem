@@ -76,15 +76,15 @@ findRoot dir0 = do
 debounceMicros :: Int
 debounceMicros = 100000
 
-runGolemLsp :: IO Int
-runGolemLsp = runGolemLspWithHandles stdin stdout
+runGolemLsp :: F.FontMetadataReader -> IO Int
+runGolemLsp readMetadata = runGolemLspWithHandles readMetadata stdin stdout
 
 {- | The server over the given input and output. Messages pass through
 'rewriteInitializeResponse' until the initialize response has been
 rewritten; the header is added afterwards, since the length may change.
 -}
-runGolemLspWithHandles :: Handle -> Handle -> IO Int
-runGolemLspWithHandles hin hout = do
+runGolemLspWithHandles :: F.FontMetadataReader -> Handle -> Handle -> IO Int
+runGolemLspWithHandles readMetadata hin hout = do
   hSetBuffering hin NoBuffering
   hSetEncoding hin utf8
   hSetBuffering hout NoBuffering
@@ -92,7 +92,8 @@ runGolemLspWithHandles hin hout = do
   encVar <- newTVarIO F.Utf16
   initIdVar <- newTVarIO Nothing
   rewritten <- newTVarIO False
-  def <- serverDefinition encVar initIdVar
+  moveWorkspace <- newTVarIO Nothing
+  def <- serverDefinition readMetadata encVar initIdVar moveWorkspace
   let rewrite out = do
         done <- readTVarIO rewritten
         if done
@@ -100,7 +101,12 @@ runGolemLspWithHandles hin hout = do
           else do
             mid <- readTVarIO initIdVar
             enc <- readTVarIO encVar
-            case mid >>= \i -> rewriteInitializeResponse i enc out of
+            registration <- readTVarIO moveWorkspace
+            let version = maybe Move.MoveV1 fst registration
+            let rewriteResponse = case version of
+                  Move.MoveV1 -> rewriteInitializeResponse
+                  Move.MoveV2 -> rewriteInitializeResponseForMove Move.MoveV2
+            case mid >>= \i -> rewriteResponse i enc out of
               Just out' -> atomically (writeTVar rewritten True) >> pure out'
               Nothing -> pure out
   runServerWithConfig
@@ -127,14 +133,17 @@ experimental capabilities, the routing of each document to its project
 among them (root ADR 0595). Anything else is 'Nothing'.
 -}
 rewriteInitializeResponse :: LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
-rewriteInitializeResponse lid enc bytes = do
+rewriteInitializeResponse = rewriteInitializeResponseForMove Move.MoveV1
+
+rewriteInitializeResponseForMove :: Move.MoveVersion -> LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
+rewriteInitializeResponseForMove version lid enc bytes = do
   J.Object msg <- J.decode bytes
   i <- KM.lookup "id" msg
   guard (i == J.toJSON lid)
   J.Object result <- KM.lookup "result" msg
   J.Object caps <- KM.lookup "capabilities" result
   let caps' =
-        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= (1 :: Int), "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)]]) $
+        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= Move.moveVersionNumber version, "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)]]) $
           KM.insert "positionEncoding" (J.toJSON (F.encodingKind enc)) caps
       result' = KM.insert "capabilities" (J.Object caps') result
   pure (J.encode (J.Object (KM.insert "result" (J.Object result') msg)))
@@ -189,10 +198,9 @@ data Conn = Conn
     cnWatchLock :: !(MVar ())
   }
 
-serverDefinition :: TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> IO (ServerDefinition ())
-serverDefinition encVar initIdVar = do
+serverDefinition :: F.FontMetadataReader -> TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> TVar (Maybe (Move.MoveVersion, FilePath)) -> IO (ServerDefinition ())
+serverDefinition readMetadata encVar initIdVar moveWorkspace = do
   conn <- Conn <$> newTVarIO False <*> newTVarIO Nothing <*> newTVarIO P.emptyRegistry <*> newTVarIO Map.empty <*> newTVarIO Nothing <*> newMVar () <*> newTVarIO (Nothing, []) <*> newMVar ()
-  moveWorkspace <- newTVarIO Nothing
   pure $
     ServerDefinition
       { parseConfig = const (const (Right ())),
@@ -218,7 +226,7 @@ serverDefinition encVar initIdVar = do
               proj <- newProj Nothing 0 root options
               atomically (writeTVar (cnSingle conn) (Just proj))
           pure (Right env),
-        staticHandlers = \caps -> handlers (supportsPrepareRename caps) encVar conn moveWorkspace,
+        staticHandlers = \caps -> handlers readMetadata (supportsPrepareRename caps) encVar conn moveWorkspace,
         interpretHandler = \env -> Iso (runLspT env) liftIO,
         options =
           defaultOptions
@@ -348,8 +356,8 @@ gatherFacts reg docs = do
           pure (not (any (`P.within` real) bases))
         pure (fromRight True (r :: Either IOException Bool))
 
-handlers :: Bool -> TVar F.Encoding -> Conn -> TVar (Maybe FilePath) -> Handlers (LspM ())
-handlers prepareSupported encVar conn moveWorkspace =
+handlers :: F.FontMetadataReader -> Bool -> TVar F.Encoding -> Conn -> TVar (Maybe (Move.MoveVersion, FilePath)) -> Handlers (LspM ())
+handlers readMetadata prepareSupported encVar conn moveWorkspace =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
         multi <- liftIO (readTVarIO (cnMulti conn))
@@ -431,12 +439,17 @@ handlers prepareSupported encVar conn moveWorkspace =
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planFileMove")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding
         registration <- liftIO (readTVarIO moveWorkspace)
-        result <- liftIO (Move.planFileMove enc registration params)
+        result <- liftIO $ case registration of
+          Just (Move.MoveV2, root) -> Move.planFileMoveVersion Move.MoveV2 enc (Just root) params
+          _ -> Move.planFileMove enc (snd <$> registration) params
         respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan file move" . Just) Right result),
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planMovedReferences")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding
         registration <- liftIO (readTVarIO moveWorkspace)
-        result <- liftIO (Move.planMovedReferences enc registration params)
+        let legacy = do
+              (Move.MoveV1, root) <- registration
+              pure root
+        result <- liftIO (Move.planMovedReferences enc legacy params)
         respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan moved references" . Just) Right result),
       requestHandler SMethod_WorkspaceWillRenameFiles $ \(TRequestMessage _ _ _ (RenameFilesParams renames)) respond -> do
         enc <- encoding
@@ -519,7 +532,7 @@ handlers prepareSupported encVar conn moveWorkspace =
               off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
               pure (F.tomlFileCompletions p text off)
           _ -> atPosition doc pos $ \ws p off -> do
-            fontCandidates <- liftIO (F.fontMetadataCompletions ws p off)
+            fontCandidates <- liftIO (F.fontMetadataCompletions readMetadata ws p off)
             pure (F.completions ws p off <> fontCandidates)
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),

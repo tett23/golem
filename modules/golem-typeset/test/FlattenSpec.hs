@@ -102,6 +102,11 @@ flattenTests =
         issuesOf [P.Image (P.ImageRef 1) (Rect (Sp 0) (Sp 0) (Sp 100000000) (Sp 100000000))] @?= [GroundOverlap]
         issuesOf [P.OutlineCluster P.OutlineHorizontal (Rect (Sp 1300000) (Sp 2100000) pt10 pt10) "x" []] @?= [GroundOverlap]
         issuesOf [P.GlyphRun (P.FontRef 2) pt10 [(1, Sp 1100000, Sp 2100000)]] @?= [GroundOverlap],
+      testCase "root ADRs 0644 and 0660: a named plate cannot serve as a process ground" $ do
+        let fill inks op = issuesOf [P.SetColor (P.PrintSwatch (10, 0, 0, 0) inks (P.Overprint False op 0)), P.Rule (Rect (Sp 0) (Sp 0) (Sp 100000000) (Sp 100000000))]
+        fill [(P.SpotInk "Gold" (0, 0, 0, 0), 65535)] False @?= [GroundSpot]
+        fill [] True @?= [GroundOverlap]
+        fill [] False @?= [],
       testCase "root ADR 0644 I6: the registration colour under the box is a spot colour, G08142" $
         issuesOf [W.RegistrationRules [Rect (Sp 0) (Sp 0) (Sp 100000000) (Sp 100000000)]] @?= [GroundSpot],
       testCase "root ADR 0644 I6: what is painted after the box, or apart from it, does not count" $ do

@@ -501,7 +501,7 @@ pdfXFacts p =
     <> [("rule", FactText (x4Rule p)) | not (T.null (x4Rule p))]
     <> [("verification", FactText (if x4Unchecked p then "unchecked" else "violation")) | not (T.null (x4Rule p))]
     <> [("ledger-rule", FactText (x4Ledger p)) | not (T.null (x4Ledger p))]
-    <> [("unchecked-reason", FactText (reasonText r)) | Just r <- [x4Reason p], x4Unchecked p]
+    <> [("unchecked-reason", FactText (reasonText r)) | x4Unchecked p, Just r <- [x4Reason p]]
     <> [("pdf-object", FactInt (toInteger n)) | Just n <- [x4Object p]]
     <> [pagesFact [n] | Just n <- [x4Page p]]
 
@@ -575,8 +575,11 @@ spotColors :: Rules -> View -> [Diagnostic]
 spotColors r v =
   concat
     [ at (ruSpotColors r) "G09020" (vwStyleSpan v) ("特色の色空間があります: " <> name) [("colorant", FactText name)]
-    | name <- nubOrdered (vwSpotColorants v)
+    | name <- nubOrdered (vwSpotColorants v),
+      not (maybe False (\role -> (name, role) `Set.member` allowed) (Map.lookup name (vwSpotRoles v)))
     ]
+  where
+    allowed = Set.fromList (ruSpotColorsAllowed r)
 
 {- | G09021: a colour of the content of a page on the C, M or Y plate, one
 per colour space and components in the order they first appear, with

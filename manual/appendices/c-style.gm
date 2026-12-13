@@ -833,8 +833,8 @@ PDF でだけ有効です。
 | [code: intent] | 印刷所から指定された印刷の色の条件のファイル（ICC プロファイル）です。書けば PDF に出力インテントとして埋め込みます[note: ICC.1:2022（ICC プロファイルの仕様）。[code: https://www.color.org/specification/ICC.1-2022-05.pdf]]。 |
 | [code: \[color.swatches\]] | 色に名前を付けます。[code: accent = { cmyk = \[0, 80, 100, 0\] }] のように、C、M、Y、K の網点の割合を 0 から 100 の整数で書きます。 |
 
-PDF の文字と罫線の指定色は、プロセスカラー（CMYK）だけです。
-特色の版は作らず、二色刷りのためのデータも作れません（今後の予定は付録H）。
+印刷用 PDF の文字と罫線には、プロセスカラーのほかに特色や加工版を指定できます。
+版は [code: \[\[plate\]\]] に宣言し、スウォッチの [code: plates] に版名と濃度を書きます。
 HTML と EPUB では、CMYK の値を RGB に近似して使います。
 
 @nonumber

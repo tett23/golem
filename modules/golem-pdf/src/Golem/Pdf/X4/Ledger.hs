@@ -58,13 +58,15 @@ data Reading = Specified !Condition | Contradiction | Omission | Unverified
 data Condition = Permitted | Prohibited
   deriving stock (Eq, Show)
 
--- | The text identifies the item, page and location of a particular finding.
--- A skipped or interrupted inspection is Inconclusive, never NoError.
+{- | The text identifies the item, page and location of a particular finding.
+A skipped or interrupted inspection is Inconclusive, never NoError.
+-}
 data Observation = TargetError !Text | TargetWarning !Text | NoError | Inconclusive
   deriving stock (Eq, Show)
 
--- | Two runs each of the positive control, negative control and subject
--- for one condition, with the same pinned Acrobat build and profile.
+{- | Two runs each of the positive control, negative control and subject
+for one condition, with the same pinned Acrobat build and profile.
+-}
 data Comparison = Comparison
   { positiveControl :: !(Observation, Observation),
     negativeControl :: !(Observation, Observation),
@@ -72,15 +74,17 @@ data Comparison = Comparison
   }
   deriving stock (Eq, Show)
 
--- | Resolve a condition when reviewing a ledger (golem-pdf ADR 0024).
--- The checker uses the frozen result, never a local Acrobat installation.
+{- | Resolve a condition when reviewing a ledger (golem-pdf ADR 0024).
+The checker uses the frozen result, never a local Acrobat installation.
+-}
 resolveCondition :: Reading -> Maybe Comparison -> Either Reason Condition
 resolveCondition (Specified c) _ = Right c
 resolveCondition Unverified _ = Left PendingEvidence
 resolveCondition _ (Just (Comparison positive negative subject))
   | Just Prohibited <- result positive,
     Just Permitted <- result negative,
-    Just c <- result subject = Right c
+    Just c <- result subject =
+      Right c
   where
     result (a, b)
       | a /= b = Nothing
@@ -196,7 +200,7 @@ parseLedger files = do
   unless (limits == checkerLimits) (Left "台帳の上限が検査器の上限と違います")
   registryNames <- table registryTable >>= fmap (map head') . rows 2
   unless (sort registryNames == sort checkerRegistryNames) (Left "台帳の ICC の登録簿の参照名が検査器の一覧と違います")
-  patterns <- table "spot-name-patterns.tsv" >>= fmap (map pattern) . rows 4
+  patterns <- table "spot-name-patterns.tsv" >>= fmap (map parseSpotPattern) . rows 4
   words' <- table "process-color-words.tsv" >>= fmap (map head') . rows 3
   pure
     Ledger
@@ -210,13 +214,14 @@ parseLedger files = do
     head' = \case
       (w : _) -> w
       [] -> ""
-    pattern = \case
+    parseSpotPattern = \case
       [i, prefix, suffixes, _] -> SpotPattern i prefix [if s == "-" then "" else s | s <- T.splitOn "," suffixes]
       _ -> SpotPattern "" "" []
     hex = T.pack . concatMap (printf "%02x") . BS.unpack
 
--- | Only the last column identifies whole conditions to defer. The third
--- column also lists mixed rules with independent normative requirements.
+{- | Only the last column identifies whole conditions to defer. The third
+column also lists mixed rules with independent normative requirements.
+-}
 pendingDecisions :: ByteString -> Either Text (Set.Set Text)
 pendingDecisions bytes = do
   let header = "決定\t判定\t台帳の行\t合わせ方\t判定根拠\t従来との差\t根拠の詳細\t保留する行"
@@ -236,13 +241,15 @@ pendingDecisions bytes = do
             _ -> False
       when (any ((`elem` ["", "-", "未記入"]) . T.strip) [adjusted, detail]) (Left (i <> " の合わせ方か根拠がありません"))
       unless (reviewed && (linked /= "-" || basis == "対象外")) (Left (i <> " の判定根拠か従来との差が不正です"))
-      unless (null names || (basis == "保留" && Set.size (Set.fromList names) == length names && all (\n -> not (T.null n) && n `elem` T.splitOn "," linked) names))
+      unless
+        (null names || (basis == "保留" && Set.size (Set.fromList names) == length names && all (\n -> not (T.null n) && n `elem` T.splitOn "," linked) names))
         (Left (i <> " の保留する行が判定根拠か台帳の行と一致しません"))
       pure names
     held _ = Left "判定の決定の列が足りません"
 
--- | The evidence bytes are checked when freezing the ledger. A run does
--- not read external files or inspect the installed Acrobat version.
+{- | The evidence bytes are checked when freezing the ledger. A run does
+not read external files or inspect the installed Acrobat version.
+-}
 pinnedRecord :: Text -> Bool
 pinnedRecord detail = case reverse (T.splitOn " " detail) of
   digest : path : rest

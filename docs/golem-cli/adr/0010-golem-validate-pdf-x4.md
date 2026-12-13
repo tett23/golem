@@ -16,7 +16,7 @@ Status: accepted-pending
 
 - Golem のコマンドの終了コードは、成功が 0、diagnostic によるエラーが 1、コマンドの使い方の誤りが 2 である（[golem-cli ADR 0001](0001-command-line-interface.md) の「終了コード」）。
   警告があっても 0 とする。
-- 診断は標準エラー出力に、それ以外の出力は標準出力に書く（同じ ADR の「診断の出力」）。
+- diagnostic は標準エラー出力に、それ以外の出力は標準出力に書く（同じ ADR の「診断の出力」）。
 - `golem fmt` は、引数のファイルが無いか通常のファイルでないとき G03002 とし、終了コードを 1 にする（`docs/specifications.md` のコマンドの表）。
 - [golem-pdf ADR 0017](../../golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) は、結論を「不適合」「判定不能」「ファイルの要件に適合」の三つとし、規則の結果、ファイル外の要件の一覧、台帳の SHA-256 の一覧を結果に持たせると決めた。
   特色名の勧告には、呼び出し側が渡す名前の一覧と語の一覧を使う。
@@ -131,7 +131,7 @@ I1 から I7 は、自動のテストで確かめる。
 
 ## テスト設計
 
-- I1 から I7 は、golem-cli のテストで、[golem-pdf ADR 0017](../../golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) のテストの試料の PDF を使い、コマンドを実行して確かめる。
+- I1 から I7 は、golem-cli のテストで、[golem-pdf ADR 0017](../../golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) のテストの fixture の PDF を使い、コマンドを実行して確かめる。
   テストの名前は `golem-cli ADR 0010 I<番号>: …` とする。
 
 ## トレードオフ

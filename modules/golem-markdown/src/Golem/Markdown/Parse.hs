@@ -7,6 +7,7 @@ link reference definition is known.
 -}
 module Golem.Markdown.Parse
   ( parseMarkdown,
+    parseLinkDestinations,
   )
 where
 
@@ -31,6 +32,20 @@ parseMarkdown input =
       notes = Set.fromList [normalizeLabel l | l <- concatMap footnoteLabels raw]
       ctx = Context (sRefs s) notes
    in map (fmap (parseInlines ctx)) raw
+
+{- | The local source positions of links and images, including reference definitions
+that the document actually uses. One definition is returned once.
+-}
+parseLinkDestinations :: Text -> [(DestinationSpan, Text)]
+parseLinkDestinations = Map.toAscList . Map.fromList . concatMap (foldMap (concatMap visit)) . parseMarkdown
+  where
+    visit = \case
+      LinkAt span' url _ xs -> [(range, url) | Just range <- [span']] <> concatMap visit xs
+      ImageAt _ span' url _ xs -> [(range, url) | Just range <- [span']] <> concatMap visit xs
+      Emph xs -> concatMap visit xs
+      Strong xs -> concatMap visit xs
+      Strikethrough _ xs -> concatMap visit xs
+      _ -> []
 
 footnoteLabels :: BlockOf a -> [Text]
 footnoteLabels = \case
@@ -169,7 +184,7 @@ data Done = Done
 
 data S = S
   { sStack :: [Open],
-    sRefs :: Map Text (Text, Text),
+    sRefs :: Map Text (Destination, Text),
     sLine :: Int
   }
 
@@ -198,7 +213,7 @@ isParagraph o = case oKind o of KParagraph _ _ -> True; _ -> False
 leaf :: BlockOf Src -> Bool -> Done
 leaf b blank = Done (DBlock b) blank blank False []
 
-close :: Map Text (Text, Text) -> Open -> (Maybe Done, Map Text (Text, Text))
+close :: Map Text (Destination, Text) -> Open -> (Maybe Done, Map Text (Destination, Text))
 close refs o = case oKind o of
   KDocument -> (Nothing, refs)
   KQuote -> (Just (leaf (BlockQuote (oOff o) (kidBlocks o)) (oBlank o)), refs)
@@ -253,13 +268,13 @@ taskOf = \case
     safeHead = \case x : _ -> Just x; [] -> Nothing
 
 -- | Link reference definitions at the start of the content of a paragraph.
-resolveRefs :: Map Text (Text, Text) -> Src -> (Map Text (Text, Text), Src)
+resolveRefs :: Map Text (Destination, Text) -> Src -> (Map Text (Destination, Text), Src)
 resolveRefs refs content = case refDef content of
   Just ((label, dest, title), rest) ->
     resolveRefs (Map.insertWith (\_ old -> old) (normalizeLabel label) (dest, title) refs) rest
   Nothing -> (refs, content)
 
-refDef :: Src -> Maybe ((Text, Text, Text), Src)
+refDef :: Src -> Maybe ((Text, Destination, Text), Src)
 refDef s = do
   (lab, r1) <- linkLabel s
   r2 <- case r1 of
@@ -267,8 +282,8 @@ refDef s = do
     _ -> Nothing
   let r3 = skipWs r2
   (dest, r4) <- case r3 of
-    ('<', _) : _ -> linkDestination r3
-    _ -> linkDestination r3
+    ('<', _) : _ -> linkDestinationWithSpan r3
+    _ -> linkDestinationWithSpan r3
   let label = T.pack (map fst lab)
       r5 = skipWs r4
       titled
@@ -304,7 +319,7 @@ processLine s0 ln0 =
         Matched k allMatched ln1 -> openNew s (length path - k) allMatched ln1
 
 matchOpen :: [Open] -> Ln -> Match
-matchOpen path ln0 = go 1 (drop 1 path) ln0
+matchOpen path = go 1 (drop 1 path)
   where
     go k [] l = Matched k True l
     go k (o : more) l = case continues o (not (null more)) l of
@@ -385,7 +400,7 @@ openNew s unmatched allMatched ln0 =
             KIndented _ -> True
             KHtml _ _ -> True
             _ -> False
-          push kind st' = (closeUnmatched st' u) `addChild` Open kind start (sLine st) [] False
+          push kind st' = closeUnmatched st' u `addChild` Open kind start (sLine st) [] False
        in if stopsHere
             then addText st u ln opened
             else case () of
@@ -430,7 +445,7 @@ openNew s unmatched allMatched ln0 =
           start = case rest of
             (_, o) : _ -> o
             [] -> lnEnd ln
-          push kind st' = (closeUnmatched st' u) `addChild` Open kind start (sLine st) [] False
+          push kind st' = closeUnmatched st' u `addChild` Open kind start (sLine st) [] False
        in case () of
             _
               | not indented,
@@ -843,7 +858,7 @@ tableHeader ls rest = case rowCells rest of
       let t = map fst cell
           core = dropWhile (== ':') (reverse (dropWhile (== ':') (reverse t)))
        in not (null core) && all (== '-') core && length (filter (== ':') t) <= 2
-    delimiterRow r = all (`elem` ("|:- \t\v\f" :: String)) r
+    delimiterRow = all (`elem` ("|:- \t\v\f" :: String))
     align cell =
       let t = map fst cell
        in case (take 1 t == ":", take 1 (reverse t) == ":") of

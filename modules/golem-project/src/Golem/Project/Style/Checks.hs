@@ -4,6 +4,7 @@ module Golem.Project.Style.Checks
     captionZeroIndentMessage,
     checkPosition,
     parseStyle,
+    styleWithoutPlateOrder,
     styleChecks,
     fitCharacters,
     paragraphDimensionChecks,
@@ -49,6 +50,7 @@ import Golem.Regex (RegexError (..), RegexErrorKind (..), compile)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Toml qualified
+import Toml.Pretty (prettyToml)
 import Toml.Schema
 import Toml.Semantics (valueAnn)
 import Toml.Syntax (Position (..))
@@ -199,6 +201,16 @@ checkPosition top path = valueAt path <|> (case reverse path of _ : parent@(_ : 
       ScopeKey k : rest | Table' _ (MkTable t) <- v -> Map.lookup k t >>= \(_, x) -> go x rest
       ScopeIndex i : rest | List' _ xs <- v, i >= 0, (x : _) <- drop i xs -> go x rest
       _ -> Nothing
+
+{- | The text hashed into the PDF instance ID when a project declares plates.
+TOML array order is otherwise part of the source fingerprint.
+-}
+styleWithoutPlateOrder :: Style -> Text -> Text
+styleWithoutPlateOrder style source = case Toml.parse source of
+  Right (MkTable entries)
+    | not (Map.null (stPlates style)) ->
+        T.pack (show (prettyToml (MkTable (Map.delete "plate" entries))) <> show (Map.elems (stPlates style)))
+  _ -> source
 
 {- | Parses style.toml and checks what can be checked without the
 filesystem.

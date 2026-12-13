@@ -1164,7 +1164,7 @@ isFontControl :: BuiltinInline -> Bool
 isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes, BFontFallback]
 
 fontControlDiagnostic :: SrcSpan -> Text -> Diagnostic
-fontControlDiagnostic sp = diagnostic "G02342" Error sp
+fontControlDiagnostic = diagnostic "G02342" Error
 
 fontControlArguments :: [A.Located A.Argument] -> [(Maybe Text, A.Located A.ArgValue)]
 fontControlArguments args =
@@ -1238,7 +1238,7 @@ fontControl ctx command sp args slots getValue = do
               Left (diagnostic "G03008" Error at ("style.toml にないフォントの役割です: " <> name))
         _ -> pure ()
       collection <- required "collection" "CID の集合を Registry-Ordering の形式で書きます" readCollection
-      pure (makeCid text <$> ((A.locSpan arg,) <$> cid) <*> role <*> collection)
+      pure (makeCid text . (A.locSpan arg,) <$> cid <*> role <*> collection)
     (BOtFeatures, [arg]) -> do
       value <- getValue arg
       features <- traverse (readFeatures arg) value
@@ -1290,7 +1290,7 @@ fontControl ctx command sp args slots getValue = do
     makeCid text cid role collection _ = DirectCid sp cid role collection text
     nonEmpty t = if T.null (T.strip t) then Nothing else Just t
     readCollection t = case T.splitOn "-" t of
-      [registry, ordering] | all (not . T.null) [registry, ordering] && not (T.any isSpace t) -> Just t
+      [registry, ordering] | not (T.null registry || T.null ordering) && not (T.any isSpace t) -> Just t
       _ -> Nothing
     readCid t
       | not (T.null t) && T.all isDigit t,

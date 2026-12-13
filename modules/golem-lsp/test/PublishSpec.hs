@@ -44,7 +44,7 @@ session :: FilePath -> LT.Session a -> IO a
 session dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir s
   hClose clientOut
   pure r

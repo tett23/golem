@@ -9,6 +9,7 @@
 コマンド:
   new                      プロジェクトを作る
   build                    出力を build/ に書く
+  specimen                 隔離した経路でフォント見本を組む
   check                    出力を書かずに検査する
   preflight                入稿の前に PDF を検査する
   plugin                   プラグインを管理する

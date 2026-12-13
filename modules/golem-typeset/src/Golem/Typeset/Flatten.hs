@@ -185,6 +185,9 @@ groundOf b = \case
     (Disjoint, _) -> groundOf b rest
     (_, SpotPaint) -> Left GroundSpot
     (_, CoveringPaint) -> Left GroundOverlap
+    (_, ProcessPaint (P.PrintSwatch _ (_ : _) _)) -> Left GroundSpot
+    (_, ProcessPaint (P.PrintSwatch _ [] (P.Overprint _ True _))) -> Left GroundOverlap
+    (Covers, ProcessPaint (P.PrintSwatch (c, m, y, k) [] _)) -> Right (percent c, percent m, percent y, percent k)
     (Covers, ProcessPaint (P.Swatch c m y k)) -> Right (percent c, percent m, percent y, percent k)
     (Partial, ProcessPaint _) -> Left GroundEdge
   where

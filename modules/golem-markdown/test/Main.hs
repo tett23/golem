@@ -3,6 +3,7 @@ module Main (main) where
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Control.Monad (unless)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
@@ -27,6 +28,7 @@ import Test.Tasty.Hedgehog (testProperty)
 main :: IO ()
 main = do
   enterPackageDirectory
+  checkDestinations
   commonMark <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/spec.txt"
   gfm <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/gfm-extensions.txt"
   defaultMain (tests commonMark gfm)
@@ -397,3 +399,28 @@ tests commonMark gfm =
         let (_, ds) = convertMarkdown (FileId 0) "a\n\n~~b~~\n"
         map (spanStart . diagSpan) ds @?= [3]
     ]
+
+checkDestinations :: IO ()
+checkDestinations = do
+  checkDestination
+    "root ADR 0687 I1: inline destinations preserve title and punctuation"
+    "[chapter](<a b.gm#section> \"label\") ![plate](a(b).png?rev=1#crop)"
+    ["a b.gm#section", "a(b).png?rev=1#crop"]
+  checkDestination
+    "root ADR 0687 I1: used definitions resolve and code is literal"
+    "[chapter][r]\n\n[r]: a.gm#section\n\n`[sample](example.gm)`\n\n    ![code](code.png)\n"
+    ["a.gm#section"]
+
+checkDestination :: String -> Text -> [Text] -> IO ()
+checkDestination caseName source expected = do
+  let actual = concatMap (concatMap (concatMap urls)) (parseMarkdown source)
+  unless (actual == expected) (fail (caseName ++ ": " ++ show actual))
+  putStrLn caseName
+  where
+    urls = \case
+      P.Link url _ xs -> url : concatMap urls xs
+      P.Image _ url _ xs -> url : concatMap urls xs
+      P.Emph xs -> concatMap urls xs
+      P.Strong xs -> concatMap urls xs
+      P.Strikethrough _ xs -> concatMap urls xs
+      _ -> []
