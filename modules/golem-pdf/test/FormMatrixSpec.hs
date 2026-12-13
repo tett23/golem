@@ -304,9 +304,9 @@ tests =
         annotateShow (bbox, matrix, cm)
         assert (placementHolds (1 / 65536) rot (sourceBox f) bbox matrix cm r),
       testGroup
-        "golem-pdf ADR 0023 I2: terminating transforms are exact"
-        ( testCase "translation by 1 sp" (exact 0 (drawing (20, 10)) (1, 1, 40 * 65536, 10 * 65536))
-            : [ testCase ("Rotate " <> show rot) $ do
+        "terminating transforms are exact"
+        ( testCase "golem-pdf ADR 0023 I2: terminating transforms are exact at a translation of 1 sp" (exact 0 (drawing (20, 10)) (1, 1, 40 * 65536, 10 * 65536))
+            : [ testCase ("golem-pdf ADR 0023 I2: terminating transforms are exact at Rotate " <> show rot) $ do
                   f <- importedIO "-10.0000001 -20.0000001 89.9999999 29.9999999" rot
                   exact rot f (rectPt 0 0 50 100)
               | rot <- [0, 90, 180, 270]
