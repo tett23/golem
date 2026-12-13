@@ -417,7 +417,7 @@ hlint は [code: -j] でランナーのすべてのコアを使う。
 
 ただし、テストを走らせるのは、前回の成功した実行から [code: main] が変わった日だけである。
 判定は [code: scripts/ci/race-needed.sh] が行い、起動した実行のコミットと、[code: gh run list] で得た [code: race.yml] の直近の成功した実行のコミットを比べる。
-時刻の窓ではなくコミットで比べるのは、[code: schedule] の起動が遅れても判定が変わらないようにするためである。
+コミットを比べれば、[code: schedule] の起動が遅れても判定は変わらない。
 [code: workflow_dispatch] で手で起動したときは、判定せずに走らせる。
 権限は [code: contents: read] と [code: actions: read] だけで、キャッシュは復元するだけで保存しない。
 
