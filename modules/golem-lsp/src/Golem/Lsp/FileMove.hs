@@ -1,8 +1,8 @@
-module Golem.Lsp.FileMove (fileMoveRegistration, planFileMove, planMovedReferences) where
+module Golem.Lsp.FileMove (MoveVersion (..), moveVersionNumber, fileMoveRegistration, planFileMove, planFileMoveVersion, planMovedReferences) where
 
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
-import Control.Monad (foldM, forM_, guard, unless, when)
+import Control.Monad (foldM, forM_, unless, when)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types qualified as J
@@ -10,7 +10,7 @@ import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Char (isControl, toLower)
 import Data.Int (Int32)
-import Data.List (find, findIndex, isPrefixOf, nub, sort, sortOn)
+import Data.List (find, findIndex, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
@@ -20,6 +20,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove.Chapters (ByteEdit, ChapterTransfer (..), Placement (..), partitionChapters, partitionOutgoing, partitionTransfers, rebuildChapters)
 import Golem.Lsp.FileRename qualified as R
+import Golem.Lsp.MarkdownMove (markdownEdits, relativeTarget)
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Syntax qualified as S
 import Language.LSP.Protocol.Types qualified as L
@@ -39,8 +40,16 @@ data Document = Document
     docVersion :: !(Maybe Int32)
   }
 
+data MoveVersion = MoveV1 | MoveV2
+  deriving stock (Eq)
+
+moveVersionNumber :: MoveVersion -> Int
+moveVersionNumber MoveV1 = 1
+moveVersionNumber MoveV2 = 2
+
 data Request = Request
-  { workspace :: !FilePath,
+  { moveVersion :: !MoveVersion,
+    workspace :: !FilePath,
     -- | Independent moves: source and destination of each pair.
     moves :: ![(FilePath, FilePath)],
     projects :: ![Project],
@@ -57,14 +66,17 @@ data Issue = Issue !FilePath !(Maybe L.Range) !(Maybe FilePath) !String
 
 type Result = Either Issue
 
-fileMoveRegistration :: J.Value -> Maybe FilePath
+fileMoveRegistration :: J.Value -> Maybe (MoveVersion, FilePath)
 fileMoveRegistration (J.Object params) = do
   J.Object opts <- KM.lookup "initializationOptions" params
   J.Object golem <- KM.lookup "golem" opts
   J.Object settings <- KM.lookup "fileMove" golem
-  guard (KM.lookup "version" settings == Just (J.Number 1))
+  version <- case KM.lookup "version" settings of
+    Just (J.Number 1) -> Just MoveV1
+    Just (J.Number 2) -> Just MoveV2
+    _ -> Nothing
   J.String uri <- KM.lookup "workspaceUri" settings
-  either (const Nothing) Just (fileUri uri)
+  (version,) <$> either (const Nothing) Just (fileUri uri)
 fileMoveRegistration _ = Nothing
 
 fileUri :: Text -> Either String FilePath
@@ -89,11 +101,11 @@ parseDocument :: J.Value -> J.Parser Document
 parseDocument = J.withObject "open document" $ \o ->
   Document <$> (o J..: "uri" >>= parseUri) <*> o J..: "text" <*> (Just <$> o J..: "version")
 
-parseRequest :: J.Value -> J.Parser Request
-parseRequest = J.withObject "file move" $ \o -> do
+parseRequest :: MoveVersion -> J.Value -> J.Parser Request
+parseRequest version = J.withObject "file move" $ \o -> do
   complete <- o J..: "inventoryComplete"
   unless complete (fail "workspace inventory is incomplete")
-  Request
+  Request version
     <$> (o J..: "workspaceUri" >>= parseUri)
     <*> (pure <$> movePair o)
     <*> (o J..: "projects" >>= traverse parseProject)
@@ -104,8 +116,11 @@ movePair :: J.Object -> J.Parser (FilePath, FilePath)
 movePair o = (,) <$> (o J..: "oldUri" >>= parseUri) <*> (o J..: "newUri" >>= parseUri)
 
 planFileMove :: F.Encoding -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
-planFileMove encoding registration params = fmap (first issueJson) $
-  case J.parseEither parseRequest params of
+planFileMove = planFileMoveVersion MoveV1
+
+planFileMoveVersion :: MoveVersion -> F.Encoding -> Maybe FilePath -> J.Value -> IO (Either J.Value J.Value)
+planFileMoveVersion version encoding registration params = fmap (first issueJson) $
+  case J.parseEither (parseRequest version) params of
     Left e -> pure (Left (problem root e))
     Right r
       | Just (workspace r) /= registration -> pure (Left (problem (workspace r) "workspace was not registered at initialize"))
@@ -115,15 +130,15 @@ planFileMove encoding registration params = fmap (first issueJson) $
 
 planRegistered :: F.Encoding -> Request -> IO (Result J.Value)
 planRegistered enc req = do
-  readRoot <- readWorkspace (workspace req)
+  readRoot <- readWorkspace (excluded req) (workspace req)
   case readRoot of
     Left e -> pure (Left e)
     Right dirs -> planIndexed enc id dirs req dirs
 
-readWorkspace :: FilePath -> IO (Result DirectoryIndex)
-readWorkspace root = attempt root $ do
+readWorkspace :: (FilePath -> Bool) -> FilePath -> IO (Result DirectoryIndex)
+readWorkspace skip root = attempt root $ do
   canonical <- canonicalizePath root
-  if canonical /= root then pure (Left (problem root "workspace traverses a symbolic link")) else indexTree root
+  if canonical /= root then pure (Left (problem root "workspace traverses a symbolic link")) else indexTree skip root
 
 {- | Plan the moves of a request on an index of the workspace before them.
 @locate@ maps a path before the moves to where it is now on the disk and
@@ -139,21 +154,21 @@ planIndexed enc locate shown req dirs = case checkInventory req dirs of
 
 -- Index physical directories without following symbolic links, including
 -- conventional build directory names that can contain source documents.
-indexTree :: FilePath -> IO (Result DirectoryIndex)
-indexTree dir = attempt dir $ do
+indexTree :: (FilePath -> Bool) -> FilePath -> IO (Result DirectoryIndex)
+indexTree skip dir = attempt dir $ do
   canonical <- canonicalizePath dir
   if canonical /= dir
     then pure (Left (problem dir "indexed directory now traverses a symbolic link"))
-    else scanDirectory dir
+    else scanDirectory skip dir
 
-scanDirectory :: FilePath -> IO (Result DirectoryIndex)
-scanDirectory dir = do
+scanDirectory :: (FilePath -> Bool) -> FilePath -> IO (Result DirectoryIndex)
+scanDirectory skip dir = do
   names <- sort <$> listDirectory dir
   entries <- traverse (kindOf dir) names
   case sequence entries of
     Left e -> pure (Left e)
     Right children -> do
-      descendants <- traverse indexTree [p | (p, Directory) <- children]
+      descendants <- traverse (indexTree skip) [p | (p, Directory) <- children, not (skip p)]
       pure (Map.unions . (Map.singleton dir children :) <$> sequence descendants)
 
 kindOf :: FilePath -> FilePath -> IO (Result (FilePath, EntryKind))
@@ -185,6 +200,14 @@ attempt path action = do
 within :: FilePath -> FilePath -> Bool
 within root path = splitDirectories root `isPrefixOf` splitDirectories path
 
+-- A directory called build elsewhere can hold sources (root ADR 0399).
+excluded :: Request -> FilePath -> Bool
+excluded req path =
+  moveVersion req == MoveV2
+    && ( elem ".git" (splitDirectories (makeRelative (workspace req) path))
+           || any (\p -> within (projectPath p </> "build") path) (projects req)
+       )
+
 problem :: FilePath -> String -> Issue
 problem uri = Issue uri Nothing Nothing
 
@@ -204,6 +227,8 @@ checkInventory req dirs = do
   unless (noNesting declared && noNesting (map (movedPath req) declared)) $
     Left (problem root "nested Golem projects are not supported")
   forM_ (moves req) $ \(old, new) -> do
+    when (excluded req old || excluded req new) $
+      Left (problem old "move source or destination is a generated entry")
     unless (old /= root && within root old && within root new && not (within old new)) $
       Left (problem old "move is outside the workspace or into its own subtree")
     unless (safe old File || safe old Directory) (Left (problem old "missing or symbolic-link source"))
@@ -254,8 +279,10 @@ readDocuments locate req files = do
   let plots = [p | Project _ (Just p) <- projects req]
       projectFiles = [projectPath p </> name | p <- projects req, name <- ["manifest.toml", "style.toml"], Map.member (projectPath p </> name) files]
       sheets = [p | Sheet p _ <- wikiSheets req]
-      sources = [p | (p, k) <- Map.toList files, k /= Directory, extension p `elem` [".gm", ".emet"]]
-      markdown = [p | p <- sheets, extension p == ".md"]
+      sources = [p | (p, k) <- Map.toList files, k /= Directory, moveVersion req == MoveV1 || k == File, not (excluded req p), extension p `elem` [".gm", ".emet"]]
+      markdown
+        | moveVersion req == MoveV2 = [p | (p, File) <- Map.toList files, extension p == ".md", not (excluded req p)]
+        | otherwise = [p | p <- sheets, extension p == ".md"]
       pathways = Set.toAscList (Set.fromList (plots <> projectFiles <> sources <> markdown <> map docPath (documents req)))
       opening = Map.fromList [(docPath d, d) | d <- documents req]
   checked <- traverse (\p -> attempt p (Right <$> withBinaryFile (locate p) ReadMode (const (pure ())))) (filter (`notElem` pathways) sheets)
@@ -279,13 +306,14 @@ buildPlan :: F.Encoding -> (FilePath -> FilePath) -> DirectoryIndex -> Request -
 buildPlan enc locate shown req files docs = do
   (chapterEdits, summary) <- chapterPlan req files docs
   editGroups <- foldM (collect chapterEdits) Map.empty docs
-  pure $
-    J.object
-      [ "complete" J..= True,
+  pure
+    $ J.object
+    $ [ "complete" J..= True,
         "groups" J..= [J.object ["projectUri" J..= fmap (L.filePathToUri . locate) p, "edits" J..= reverse edits] | (p, edits) <- Map.toList editGroups],
         "snapshot" J..= J.object ["documents" J..= map (documentJson locate) docs, "projects" J..= map (projectJson locate) (projects req), "wikiSheets" J..= map (sheetJson locate) (wikiSheets req), "directories" J..= map directoryJson (Map.toList shown)],
         "chapters" J..= summary
       ]
+      <> ["version" J..= moveVersionNumber MoveV2 | moveVersion req == MoveV2]
   where
     roots = map projectPath (projects req)
     postRoots = map (movedPath req) roots
@@ -309,13 +337,38 @@ buildPlan enc locate shown req files docs = do
             | path `elem` plotFiles = R.planPlotWith rewrite src
             | extension path == ".gm" = R.planImportsMove rewrite src
             | extension path == ".emet" = R.planEmetMove rewrite src
-            | extension path == ".md" && relativeWiki `elem` map fst indexed = R.planWikiMove wikiPairs relativeWiki indexed src
+            | extension path == ".md" =
+                (<>)
+                  <$> (if relativeWiki `elem` map fst indexed then R.planWikiMove wikiPairs relativeWiki indexed src else Right [])
+                  <*> (if moveVersion req == MoveV2 then markdownEdits (resolveMarkdown path) src else Right [])
             | otherwise = Right []
       references <- first (siteIssue enc doc (fromMaybe (takeDirectory path) existingOwner)) planner
       edits <- mergeEdits path (structural <> references)
       if null edits
         then pure groups
         else pure (Map.insertWith (<>) existingOwner [documentEdit enc locate doc edits] groups)
+    resolveMarkdown from spelling =
+      case normalizeRelative (makeRelative workspaceRoot (takeDirectory from) </> spelling) of
+        Left _
+          | movedPath req from /= from -> Left "Markdown reference target is outside the workspace"
+          | otherwise -> Right Nothing
+        Right workspacePath -> do
+          let original = workspaceRoot </> workspacePath
+              target = movedPath req original
+              newSource = movedPath req from
+              relevant = newSource /= from || target /= original
+              covered = Map.lookup original files `elem` [Just File, Just Directory]
+              symbolic = throughSymlink original
+          if not relevant || symbolic || excluded req original
+            then Right Nothing
+            else do
+              unless covered (Left "Markdown reference target is missing")
+              let newPath = relativeTarget (takeDirectory newSource) target
+                  suffix = ['/' | "/" `isSuffixOf` spelling]
+              pure (if newPath == relativeTarget (takeDirectory from) original then Nothing else Just (newPath <> suffix))
+    throughSymlink path =
+      Map.lookup path files == Just Symlink
+        || (path /= workspaceRoot && within workspaceRoot path && throughSymlink (takeDirectory path))
     rewriteRef from before _ _ spelling
       | "://" `T.isInfixOf` T.pack spelling = Right Nothing
       | otherwise = do
@@ -460,7 +513,7 @@ parseMovedRequest :: J.Value -> J.Parser Request
 parseMovedRequest = J.withObject "moved references" $ \o -> do
   complete <- o J..: "inventoryComplete"
   unless complete (fail "workspace inventory is incomplete")
-  Request
+  Request MoveV1
     <$> (o J..: "workspaceUri" >>= parseUri)
     <*> (o J..: "moves" >>= traverse (J.withObject "move" movePair))
     <*> (o J..: "projects" >>= traverse parseProject)
@@ -469,7 +522,7 @@ parseMovedRequest = J.withObject "moved references" $ \o -> do
 
 planMoved :: F.Encoding -> Request -> IO (Result J.Value)
 planMoved enc after = do
-  readRoot <- readWorkspace root
+  readRoot <- readWorkspace (const False) root
   case readRoot >>= \dirs -> dirs <$ checkMoved after dirs of
     Left e -> pure (Left e)
     Right dirs -> do

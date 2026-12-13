@@ -1042,6 +1042,27 @@ golem-project は、プロジェクトのファイルの読み方を表す値 `F
 golem-driver の `buildPdfInMemory` は、表のファイルから `golem build --target pdf` と同じ手順で PDF を組み、何も書き込まずに、PDF のバイト列と diagnostics を返す。
 PDF と diagnostics の JSON は、同じファイルを `golem build --target pdf --format json` で組んだものと同じになる。
 
+### フォント見本を隔離して組む
+
+`golem specimen --capabilities` は、見本専用の経路を使えるかを標準出力の JSON 一行で返す。[root ADR 0688](adr/0688-isolate-typesetting-for-font-specimens.md)
+契約版 1 の値は `version` に、入出力の制約を確立できたかは `available` に入る。
+対応するネイティブ macOS 版は、標準入力、標準出力、標準エラー出力を残す。
+ほかの継承ファイル記述子は起動時に閉じる。
+その後、原稿を受け取る前に、ファイル、通信、子プロセスへのアクセスを OS の Seatbelt で拒否する。
+この経路には非推奨の macOS API が必要で、OS が設定を拒否した場合や、ほかの実行環境では `available` が偽になる。
+
+`golem specimen` の標準入力は `GSP1` に続く三つの欄である。
+各欄は 4 バイトのビッグエンディアンの長さと、その長さのバイト列である。
+順に UTF-8 の原稿、和文フォント、欧文フォントを渡す。
+原稿は 256 KiB までで、フォントは各 32 MiB までとする。
+使わないフォント欄は長さを 0 にし、少なくとも一つのフォントを渡す。
+
+見本の設定は組み込みのマニフェストと組版設定で固定する。
+ファイルの読み込みは、原稿と入力フォントを加えたメモリ上の表に限る。
+呼び出し元は、その表に渡すフォントを選び、入力と出力のファイルを自分の領域に置く。
+組版の成功時は PDF を標準出力、診断の JSON 配列を標準エラーに書く。
+制約を確立できない場合や入力、組版のエラーでは、標準出力に PDF を書かずに終了コード 1 を返す。
+
 ### プラグインのない版
 
 golem-evaluate と golem-driver の cabal は、どちらもプラグインの機能を外すフラグ `plugins` を持つ（[ADR 0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
@@ -9928,8 +9949,14 @@ Aleph が初期化時に指定した場合だけ、`plot.csv` の `file` 列と�
 ### プロジェクトをまたぐ移動の計画
 
 LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペース内でファイルやフォルダを移す前に、章登録と参照の編集計画を返す（[root ADR 0399](adr/0399-plan-moves-across-project-boundaries.md)）。
-`initialize` の `capabilities.experimental.golem.planFileMove` は契約の版 `1` を返す。
-クライアントは `initializationOptions.golem.fileMove` に `version: 1` と `workspaceUri` を指定する。
+`initialize` の `initializationOptions.golem.fileMove` で、クライアントは契約の版と `workspaceUri` を渡す。
+版 `1` の登録には `capabilities.experimental.golem.planFileMove` に `1` を返し、章登録、原稿や設定、プロット、Wiki リンクの従来の計画を返す。
+版 `2` の登録を受け付けると同欄に `2` を返し、成功応答にも `version: 2` を含める。[root ADR 0687](adr/0687-version-complete-workspace-rename-plans.md)
+
+版 `2` は、ワークスペースにある Markdown 文書の相対リンクと画像参照を追加で調べる。
+移動前の参照元のディレクトリを基準に相対パスを解決し、移動後の参照元から同じ対象を指すようにパスの部分だけを書く。
+ラベル、タイトル、クエリとフラグメントの表記を保ち、外部 URL、プロジェクト直下の `build`、`.git`、シンボリックリンクを編集対象から外す。
+移動に関係する参照先が見つからない場合や、検査対象の文書を取得できない場合は、位置と理由を持つエラーを返す。
 
 クライアントは移動元と移動先、プロジェクトと可視シートの一覧、開いている文書の本文と版を渡す。
 プロジェクトの一覧には参照を更新するプロットの URI、可視シートの一覧にはシートのタイトルを含める。
@@ -9950,7 +9977,7 @@ LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペ
 
 ### 移動し終えたファイルの参照の編集
 
-LSP の `golem/planMovedReferences` は、ターミナルの `git mv` や Finder でエディタの外から移し終えたファイルとフォルダについて、`golem/planFileMove` と同じ計画を返す（[root ADR 0426](adr/0426-plan-reference-edits-after-a-move.md)）。
+LSP の `golem/planMovedReferences` は、ターミナルの `git mv` や Finder でエディタの外から移し終えたファイルとフォルダについて、`golem/planFileMove` の版 `1` と同じ計画を返す（[root ADR 0426](adr/0426-plan-reference-edits-after-a-move.md)）。
 `initialize` の応答は、`capabilities.experimental.golem.planMovedReferences` に契約の版 `1` を返す。
 クライアントがこの要求を使えるのは、`golem/planFileMove` と同じく、`initializationOptions.golem.fileMove` に `version: 1` と `workspaceUri` を指定したときだけである。
 移動を見つけて要求を送り、編集を当てるのはクライアントの役目であり、LSP はファイルシステムを見張らない。

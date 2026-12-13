@@ -49,6 +49,7 @@ import Golem.Syntax.ShowTree (showTree)
 import Options.Applicative
 import Options.Applicative.Extra (helperWith)
 import Repl qualified
+import Specimen qualified
 import Stats (printStats)
 import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute)
 import System.Environment (getArgs)
@@ -64,6 +65,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 data Command
   = New FilePath Language Bool Bool
   | Build [Target] Profile CropMarks Bool Bool Format
+  | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
   | Preflight (Maybe FilePath) CropMarks Format
@@ -220,6 +222,7 @@ commands =
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
         <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を build/ に書く"
+        <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
         <> cmd
@@ -284,6 +287,7 @@ run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
   Build tgs profile marks quiet verbose fmt -> report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
+  Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules marks fmt -> preflightRun rules marks fmt
   PluginFetch -> pluginFetch
