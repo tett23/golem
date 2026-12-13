@@ -1607,7 +1607,7 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
                         ]
                   outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages)) :: IO (Either IOException [FilePath])
                   pure $ case outcome of
-                    Left err -> ([], diagnostic "G08122" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
+                    Left err -> ([], diagnostic "G08123" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
                     Right paths -> (paths, ds, Nothing)
               where
                 ds = notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]

@@ -333,7 +333,7 @@ renderNamedPdfOutputs composition version input = traverse render
       attempt <- try (renderOutput request)
       pure $ case attempt of
         Left (err :: IOException) ->
-          Left [diagnostic "G08122" Error (mkSpan (piStyleFile output) 0 0) ("PDF を書き出せません: " <> T.pack (show err))]
+          Left [diagnostic "G08123" Error (mkSpan (piStyleFile output) 0 0) ("PDF を書き出せません: " <> T.pack (show err))]
         Right rendered -> rendered
     renderOutput (setting, output) = case (declarationErrors (printed setting) (screenUa setting) output, checkedGeometry inp) of
       (ds, Left gs) -> pure (Left (ds <> gs))
