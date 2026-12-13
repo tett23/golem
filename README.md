@@ -517,6 +517,11 @@ PDF と同じ `build/pdf/` には、各ページの最初の行が原稿のど�
 印刷用 PDF では、直接置いた PNG と JPEG の実効解像度がカラーで 300 ppi、グレースケールで 600 ppi、二値で 1200 ppi 未満なら G07151 で知らせる（[root ADR 0548](docs/adr/0548-report-low-image-resolution-in-print-pdf-builds.md)）。
 エディタが改ページの位置の印を出すためのものである（[docs/adr/0195](./docs/adr/0195-page-start-positions-of-pdf.md)）。
 
+### 原稿の範囲を指すアンカー
+
+`Golem.Parser.Anchor` の `anchor-v1` API は、原稿の範囲に対応する CST の経路と、元のバイトを識別する SHA-256 を返す。
+経路を新しい原稿に渡すと、対応する CST ノードのバイト区間を探せる（[root ADR 0663](docs/adr/0663-layout-source-map.md)）。
+
 ### diagnostics と終了コード
 
 diagnostics は `--format json` で JSON にできる。
