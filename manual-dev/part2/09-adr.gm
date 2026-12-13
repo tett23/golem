@@ -131,7 +131,7 @@ ADR はレビューを受けるまでコミットしない。
 ## adr-guard
 
 この規則は、adr-guard が自動で強制する。[index reading=adr-guard: adr-guard]
-今使っているバージョンは v0.13.1 である。[note: [style url: https://github.com/tett23/adr-guard]（adr-guard）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0387-update-adr-guard-to-v0.13.1-and-migrate-status-lines.md]（docs/adr の ADR 0387「adr-guard を v0.13.1 に上げ、ADR のステータスの行を新しい形に移す」）]
+今使っているバージョンは v0.14.0 である。[note: [style url: https://github.com/tett23/adr-guard]（adr-guard）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0680-update-adr-guard-to-v0.14.0.md]（docs/adr の ADR 0680「adr-guard を v0.14.0 に更新する」）]
 
 [code: .githooks/pre-commit] の中身は一行である。
 
@@ -151,7 +151,7 @@ exec adr-guard pre-commit --allow-status --allow-links
 監査の記録（[code: docs/audit/]、[code: docs/audits/]）と性能計測の記録（[code: docs/benchmarks/]、[code: docs/benchmark/]）も、コミットした後の変更、削除、移動を拒む。
 記録には、[code: --allow-status] と [code: --allow-links] の例外も適用されない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0011-update-adr-guard-to-v0.8.0.md]（docs/adr の ADR 0011「adr-guard を v0.8.0 に上げ、ステータスの行の数と記録の保護も検査する」）]
 
-同じ検査は、CI の [code: docs.yml] の [code: adr] ジョブでも、adr-guard の v0.13.1 の action に [code: allow-status: true] と [code: allow-links: true] を付けて行う。
+同じ検査は、CI の [code: docs.yml] の [code: adr] ジョブでも、adr-guard の v0.14.0 の action に [code: allow-status: true] と [code: allow-links: true] を付けて行う。
 フックは手元の設定なので外せるが、CI の検査は外せない。
 
 ## ADR の参照にはリンクを付ける

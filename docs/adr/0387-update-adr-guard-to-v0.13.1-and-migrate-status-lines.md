@@ -1,6 +1,6 @@
 # ADR 0387: adr-guard を v0.13.1 に上げ、ADR のステータスの行を新しい形に移す
 
-Status: superseded [{"by":["docs/adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md"],"part":"テストの名前の番号","kind":"supplement"}]
+Status: superseded [{"by":["docs/adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md"],"part":"テストの名前の番号","kind":"supplement"},{"part":"CI の action の版","by":["docs/adr/0680-update-adr-guard-to-v0.14.0.md"]}]
 
 ## 文脈
 

@@ -32,7 +32,7 @@ jobs:
       # (docs/audit/, docs/audits/, docs/benchmarks/, docs/benchmark/) fail
       # (docs/adr/0010, docs/adr/0011, docs/adr/0012, docs/adr/0032,
       # docs/adr/0048, docs/adr/0194, docs/adr/0387)
-      - uses: tett23/adr-guard@ab55769152ed0f8a3465ee3435a2df43ab9d067f # v0.13.1
+      - uses: tett23/adr-guard@5d3187d7d8a818c1130a42bffd316f8011de2385 # v0.14.0
         with:
           allow-status: true
           allow-links: true
