@@ -85,7 +85,7 @@ bibtexImportTests =
             code @?= ExitFailure 1
           BS.readFile (root </> "refs.bib") >>= (@?= "@book{a}")
           BS.readFile (root </> "refs.json") >>= (@?= "occupied")
-          sort <$> listDirectory root >>= (@?= ["refs.bib", "refs.json"]),
+          listDirectory root >>= (@?= ["refs.bib", "refs.json"]) . sort,
       testCase "root ADR 0682 I3: quote, reverse solidus, controls, LF, and UTF-8 have fixed bytes" $
         withInput (utf8 "@book{a, sChOoL={校}, YEAR=0026, TITLE={A\"\\B\t\r\n書}}") $ \root -> do
           (code, _, diagnostics) <- importAt root "refs.json"

@@ -6,11 +6,11 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
-import Data.Char (isSpace)
+import Data.Char (isDigit, isSpace)
 import Data.List (intersperse, mapAccumL, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes)
+import Data.Maybe (mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -91,7 +91,7 @@ convertItems items
     (_, results) = mapAccumL convertItem Set.empty items
     issues = sortIssues (concatMap fst results)
     keys = [key | Entry _ _ key _ <- items]
-    encoded = B.toLazyByteString (render (Array (catMaybes (map snd results))) <> B.char8 '\n')
+    encoded = B.toLazyByteString (render (Array (mapMaybe snd results)) <> B.char8 '\n')
     failReadback message =
       let start = case items of
             Entry range _ _ _ : _ -> spanStart range
@@ -159,7 +159,7 @@ fieldValue name raw = case name of
   "author" -> Just (name, namesValue raw)
   "editor" -> Just (name, namesValue raw)
   "year" -> Just ("issued", yearValue raw)
-  _ -> (\dest -> (dest, Right (String raw, []))) <$> Map.lookup name fieldKeys
+  _ -> (,Right (String raw, [])) <$> Map.lookup name fieldKeys
 
 fieldKeys :: Map Text Text
 fieldKeys =
@@ -184,7 +184,7 @@ yearValue :: Text -> Either Text (Json, [Text])
 yearValue raw
   | not (T.null digits),
     T.length digits <= 4,
-    T.all (\c -> '0' <= c && c <= '9') raw =
+    T.all isDigit raw =
       let year = T.foldl' (\n c -> n * 10 + fromEnum c - fromEnum '0') 0 digits
        in Right (Object (Map.singleton "date-parts" (Array [Array [Number year]])), [])
   | otherwise = Left "year は 1 から 9999 までの十進年に限ります"
