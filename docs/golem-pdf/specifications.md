@@ -307,7 +307,7 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 
 ## 図版の Form XObject の配置
 
-図版の Form XObject は元の大きさで書き、配置の `cm` で拡大と縮小を行う。
+図版の Form XObject は元の大きさで書き、配置の `cm` で拡大または縮小する。
 描いた図版の `Matrix` は単位行列とし、取り込んだ PDF の図版では切り抜きの枠を回転して原点に移す。
 拡大率は回転後の幅と高さを使い、配置先の矩形の幅と高さにそれぞれ合わせる。
 [golem-pdf ADR 0022](adr/0022-draw-figure-forms-at-their-own-size.md)
