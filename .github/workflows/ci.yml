@@ -48,10 +48,8 @@ env:
   VERAPDF_STORE_PATH: "/nix/store/6bmwf91qar7fx3kcmq402mbh1k7ihwyk-verapdf-1.30.2"
 
 jobs:
-  # Whether the change needs the build and the checks: not when it touches
-  # only docs/ and the Markdown files at the root (docs/adr/0009). The tests
-  # of the scripts run beside it, in scripts-linux, so that the build does
-  # not wait for them (docs/adr/0097)
+  # Classify the change for the build and test jobs (root ADR 0681).
+  # A build waits for this classification, but not for the script tests.
   changes:
     runs-on: ubuntu-24.04
     outputs:
@@ -97,48 +95,64 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
+        shell: bash
         run: |
-          # a pull request from its merge base, a push to main from the
-          # commit before; called from release.yml (a tag push or
-          # workflow_dispatch) there is no range, and everything is built
-          # (docs/adr/0021)
-          case "$EVENT" in
-            pull_request) BASE=$PR_BASE HEAD=$PR_HEAD ;;
-            push) if [ "$GITHUB_REF" = refs/heads/main ]; then BASE=$BEFORE HEAD=$GITHUB_SHA; else BASE= HEAD=; fi ;;
-            *) BASE= HEAD= ;;
+          build=true
+          tmp=$(mktemp -d "$RUNNER_TEMP/golem-paths.XXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          classify() {
+            sh "$paths_script" --null "$EVENT" "$1" "$2" > "$tmp/paths" &&
+              bash "$build_script" --null < "$tmp/paths"
+          }
+          paths_script=scripts/ci/changed-paths.sh
+          build_script=scripts/ci/needs-build.sh
+          case "$EVENT:$GITHUB_REF" in
+            pull_request:*)
+              if [[ "$PR_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+                git show "$PR_BASE:$paths_script" > "$tmp/changed-paths.sh" 2>/dev/null &&
+                git show "$PR_BASE:$build_script" > "$tmp/needs-build.sh" 2>/dev/null; then
+                paths_script=$tmp/changed-paths.sh
+                build_script=$tmp/needs-build.sh
+                build=$(classify "$PR_BASE" "$PR_HEAD") || build=true
+              fi
+              ;;
+            push:refs/heads/*)
+              build=$(classify "$BEFORE" "$GITHUB_SHA") || build=true
+              ;;
           esac
-          if PATHS=$(sh scripts/ci/changed-paths.sh "$EVENT" "$BASE" "$HEAD"); then
-            printf '%s\n' "$PATHS"
-            BUILD=$(printf '%s\n' "$PATHS" | sh scripts/ci/needs-build.sh)
-          else
-            BUILD=true
-          fi
-          echo "build=$BUILD"
-          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          [[ "$build" == false ]] || build=true
+          printf 'build=%s\n' "$build" | tee -a "$GITHUB_OUTPUT"
 
-  # The tests of the scripts, never skipped: they ran in changes before
-  # (docs/adr/0009, docs/adr/0097)
+  # Check the action pins on every change. Run the script tests only for a
+  # change that needs the build (root ADR 0681).
   scripts-linux:
+    needs: changes
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Every action is pinned by the SHA of a commit (docs/adr/0296)
+        run: sh scripts/ci/actions-pins.sh check
       # the node of the tests of scripts/wasm/legacy-eh.sh (docs/adr/0238)
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.changes.outputs.build != 'false'
         with:
           node-version: lts/*
       - name: Tests of the CI scripts (docs/adr/0009)
+        if: needs.changes.outputs.build != 'false'
         run: sh scripts/ci/test.sh
-      - name: Every action is pinned by the SHA of a commit (docs/adr/0296)
-        run: sh scripts/ci/actions-pins.sh check
       - name: Tests of the scripts of the manuals (docs/adr/0022, docs/adr/0024)
+        if: needs.changes.outputs.build != 'false'
         run: sh scripts/manual/test.sh
       - name: Tests of the environment check (docs/adr/0029)
+        if: needs.changes.outputs.build != 'false'
         run: sh scripts/env-determinism/test.sh
       - name: Tests of the scripts run by hand (docs/adr/0078)
+        if: needs.changes.outputs.build != 'false'
         run: sh scripts/test.sh
       - name: Tests of the scripts of the visual regression test (docs/adr/0093)
+        if: needs.changes.outputs.build != 'false'
         run: sh scripts/visual/test.sh
 
   build:
@@ -1414,9 +1428,10 @@ jobs:
   # tree-sitter and vscode-tmgrammar-test at the versions of its
   # package-lock.json, the generated parsers, the tests of both kinds of
   # grammars on the same samples, and a parse of every .gm and .emet of the
-  # fixtures and the manuals. Never skipped: a change of a manual alone can
-  # break the parse
+  # fixtures and the manuals, whose sources require the build.
   editors:
+    needs: changes
+    if: needs.changes.outputs.build != 'false'
     timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
@@ -1687,8 +1702,8 @@ jobs:
           chmod +x golem-linux-x86_64/golem
           sh scripts/ci/sample-papers.sh "$PWD/golem-linux-x86_64/golem"
 
-  # The one check of ci.yml that the protection of main requires: every job
-  # succeeded, or was skipped for a change of documents only (docs/adr/0021)
+  # The required result of ci.yml: gate.sh allows skips only when changes
+  # classified the update as documents only (root ADR 0681).
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:

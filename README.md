@@ -473,11 +473,15 @@ API の計測では不足するコミットを同じリポジトリの origin �
 
 #### どのジョブを走らせるか
 
-変更が `docs/` の下のファイル、`tools/textlint/` の下のファイル、リポジトリの根の Markdown のファイルだけの場合、`build`、`determinism`、`visual`、`format`、`release-scripts`、`scripts-macos`、`plugins`、`editors-lsp`、`verapdf` は省かれる（[docs/adr/0009](./docs/adr/0009-ci-speed.md)、[docs/adr/0036](./docs/adr/0036-textlint-for-documents.md)）。
-ただし、ビルドやテストが読む文書（今は `docs/diagnostics.md`）を変えた場合はビルドする（[docs/adr/0021](./docs/adr/0021-docs-workflow-and-ci-gate.md)）。
-判定は `scripts/ci/needs-build.sh` が行い、プルリクエストの変更のパスは分岐点からの差分で取る（`scripts/ci/changed-paths.sh`）。
-ファイルの移動は、移動元と移動先の両方を変更のパスとして数える（[docs/adr/0070](./docs/adr/0070-changed-paths-without-rename-detection.md)）。
-`adr` と `textlint` は、変更のパスにかかわらず常に走る。
+変更が README、CONTRIBUTING、調査記録など、ビルドやテストが読まないと確認した文書だけなら、CI はビルドとテストを省く（[root ADR 0681](docs/adr/0681-docs-only-ci.md)）。
+文書、ADR、監査とベンチマークの記録の検査は続ける。
+`scripts-linux` は action の固定を確かめ、Node の準備とスクリプトのテストを省く。
+コード、設定、ビルドやテストが読む文書（たとえば `docs/diagnostics.md`）が一つでも変わると、CI はビルドとテストを実行する。
+
+プルリクエストでは、ベース側のスクリプトが分岐点からヘッドまでの差分を分類する。
+既存ブランチへの push では、push の前後のコミットを比べる。
+ファイルを移動した場合は、移動元と移動先の両方を調べる。
+変更を分類できないときも、ビルドとテストを実行する。
 
 `main` の保護の規則が必須とする検査は、`ci`、`adr`、`manual`、`textlint` の四つである。
 同じプルリクエストに新しいコミットを push すると、走っている前の実行は取り消される。
@@ -520,7 +524,8 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 対象は、`scripts/ci/`、`scripts/manual/`、`scripts/env-determinism/`、`scripts/visual/` のスクリプトと、手でだけ動くスクリプト（`scripts/gen-vertical-orientation.sh`、`scripts/fixtures/` の二本、`scripts/plugin-licenses.sh`、`scripts/wasmtime-advisories.sh`）と、`scripts/gen-embedded.sh` のテスト（`scripts/ci/test.sh`、`scripts/manual/test.sh`、`scripts/env-determinism/test.sh`、`scripts/visual/test.sh`、`scripts/test.sh`、[docs/adr/0078](./docs/adr/0078-tests-for-release-and-hand-run-scripts.md)、[docs/adr/0093](./docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md)）である。
 `scripts/ci/test.sh` は、`modules/` の Haskell のソースの `unsafe` の FFI の呼び出しが `scripts/ci/unsafe-ffi.tsv` の一覧のとおりであることと、どの `foreign import` も `safe` か `unsafe` を書くことも確かめる（[root ADR 0435](./docs/adr/0435-call-long-ffi-functions-safely.md)）。
 ワークフローのすべての action がコミットの SHA と版の注釈で指定されていることも、`scripts/ci/actions-pins.sh check` で確かめる（[docs/adr/0296](./docs/adr/0296-pin-every-github-action-by-commit-sha.md)）。
-`needs` も条件も持たず、文書だけの変更でも走る（[docs/adr/0097](./docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md)）。
+`changes` の判定を待つ。
+文書だけの変更では action の固定を確かめ、スクリプトのテストを省く（[root ADR 0681](docs/adr/0681-docs-only-ci.md)）。
 
 ##### `build`
 
@@ -657,7 +662,7 @@ shem は、shem のアーカイブを `third_party/downloads` に `scripts/visua
 テストの道具は `tools/editors/package-lock.json` で固定し、tree-sitter の実行ファイルの SHA-256 を照合する。
 あわせて、`tools/editors/helix/test.sh` で、`tools/editors/README.md` の Helix の手順のとおりに Helix 25.07.1 が二つの文法を作り、パーサーと強調の問い合わせを見つけることを確かめる。
 Helix は版とアーカイブの SHA-256 で固定する。
-`needs` も条件も持たず、文書だけの変更でも走る。
+文書だけの変更では `editors` を省く。
 
 ##### `editors-lsp`
 
@@ -708,7 +713,9 @@ sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofe
 
 ##### `ci`
 
-`ci` は、`ci.yml` のほかのジョブ（`caches` を除く）がすべて成功したか、省かれたことを確かめる（`scripts/ci/gate.sh`）。
+`ci` は、依存するジョブの結果を `scripts/ci/gate.sh` で検査する。
+`changes` が成功してビルドは不要と判定した場合に限り、ビルドやテストを行うジョブの省略を認める。
+必要なジョブが失敗、中断または省略になると `ci` も失敗する。
 別の step で、同じ実行の終わったジョブ（省かれたもの、step を一つも走らせずに取り消されたもの、`ci` 自身を除く）のログを読み、`scripts/ci/warnings-allowed.tsv` にない warning がないことを確かめる（`scripts/ci/job-logs.sh`、`scripts/ci/log-warnings.sh`、[docs/adr/0245](./docs/adr/0245-keep-the-warnings-of-ci-at-zero.md)、[docs/adr/0427](./docs/adr/0427-warning-gate-and-jobs-without-logs.md)）。
 step を一つも走らせずに取り消されたジョブは、ジョブの一覧の `steps` が空のものである。
 あるジョブのログが取れなくても残りのジョブのログを読み、すべてを読んだ後で、取れないログがあるか、読むジョブが一つも無ければ失敗する。
