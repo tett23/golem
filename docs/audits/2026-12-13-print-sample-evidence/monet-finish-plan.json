@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "mode": "pdf",
+  "plates": [
+    "C",
+    "M",
+    "Y",
+    "K",
+    "OP Varnish",
+    "Pseudo Emboss",
+    "Relief Height"
+  ],
+  "tacPercent": 400,
+  "checks": [
+    {
+      "id": "plate-set",
+      "kind": "plateSet",
+      "stage": "input",
+      "expected": 7
+    }
+  ]
+}
