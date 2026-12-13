@@ -185,6 +185,13 @@ everyNoticeProjects =
         ("a.gm", "@nonumber\n@figure images/low.jpg width=18pt alt=\"low\" halftone=press\n"),
         ("images/low.jpg", BS.toStrict (Jpeg.encodeDirectJpegAtQualityWithMetadata 100 mempty (Image.generateImage (\_ _ -> Image.PixelCMYK8 128 128 0 0) 8 8)))
       ]
+        <> fakeFontFiles,
+    -- G07155 on the alternate color used by the screen PDF.
+    \extra ->
+      [ ("manifest.toml", replaceIn "[targets.pdf]" "[targets.pdf-screen]" miniManifest <> extra),
+        ("style.toml", withBodyFont (horizontalStyle <> "\n[[plate]]\nname = \"Spot\"\nrole = \"spot\"\ncmyk = [0, 50000, 20000, 0]\n[color.swatches.spot]\nplates = {Spot = 65535}\n")),
+        ("a.gm", "[color spot: x]\n")
+      ]
         <> fakeFontFiles
   ]
   where

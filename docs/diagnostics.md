@@ -15927,6 +15927,10 @@ PDF の出力は続ける。
 - 段階とモジュール: 出力（golem-driver の `Golem.Driver`）
 - ADR: [root ADR 0660](adr/0660-print-plate-contract.md)
 
+### 主な原因
+
+`style.toml` に `[[plate]]` を宣言したプロジェクトで画面用 PDF を出力した。
+
 ### 直し方
 
 色材と加工指示には、印刷用 PDF の隣にある `plates.json` を使う。

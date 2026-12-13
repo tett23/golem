@@ -1346,7 +1346,7 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       platesOut = dir </> "plates.json"
       plates = Map.elems (stPlates style)
       screenPlateNotice =
-        [ diagnostic "G07155" Notice (mkSpan diagFid 0 0) "画面用 PDF では、特色と加工版を代替色で表示します"
+        [ notice "G07155" (mkSpan diagFid 0 0) "画面用 PDF では、特色と加工版を代替色で表示します"
         | screen,
           not (null plates)
         ]
