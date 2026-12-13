@@ -468,6 +468,10 @@ HTML と EPUB では、`[ref-number]` と `[ref-title]` もラベルの行先へ
 
 ### PDF の出力と入稿
 
+PDF のベクター図版は元の大きさで保存し、ページに置くときに指定の大きさに合わせる。
+配置の数値は、図版の四隅が配置先と各軸で 1 sp 以内に一致する精度で書く。
+[図版の Form XObject の配置](docs/golem-pdf/specifications.md#図版の-form-xobject-の配置)
+
 どの PDF もタグ付き PDF で、`manifest.toml` の `[targets.pdf]` に `pdfa = "2a"` と `pdfua = "1"` を書けば PDF/A-2a と PDF/UA-1 に準拠させる。
 CI がその PDF を veraPDF で検証する（[docs/adr/0183](docs/adr/0183-tagged-pdf-and-pdf-a.md)）。
 タグ付き PDF の構造の木では、相互参照は `Reference` になる。

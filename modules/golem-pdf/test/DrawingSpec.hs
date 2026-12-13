@@ -111,6 +111,41 @@ tests =
       testCase "a group without a clip has no re W n" $
         drawingContent (Drawing (1, 1) [DrawGroup [2, 0, 0, 2, 0, 0] Nothing []] [1, 0, 0, 1, 0, 0])
           @?= "1 0 0 -1 0 1 cm\n/GolemSRGB cs /GolemSRGB CS\nq 2 0 0 2 0 0 cm\nQ\n",
+      testGroup
+        "isolated lines in drawing Forms"
+        [ testCase "golem-pdf ADR 0022 A2: a horizontal stroke keeps both endpoints and its quantized axis" $
+            formStroke (DrawPath (strokeOnly black) [SegMove (10, 1 / 3), SegLine (110, 1 / 3)])
+              @?= ["10 0.333328 m", "35 0.333328 85 0.333328 110 0.333328 c"],
+          testCase "golem-pdf ADR 0022 A2: a descending vertical stroke keeps both endpoints and its axis" $
+            formStroke (DrawPath (strokeOnly black) [SegMove (-(1 / 3), 9), SegLine (-(1 / 3), 1)])
+              @?= ["-0.333328 9 m", "-0.333328 7 -0.333328 3 -0.333328 1 c"],
+          testCase "filled, dashed, hairline, degenerate, diagonal and connected paths retain their line operators" $ do
+            let start = SegMove (0, 0)
+                stop = SegLine (8, 0)
+                side = [start, stop]
+                withFill = (strokeOnly black) {ppFill = Just (rgb 20 30 40)}
+                dashed = strokeOnly black {psDash = [1]}
+                hairline = strokeOnly black {psWidth = 0}
+            map
+              formStroke
+              [ DrawPath withFill side,
+                DrawPath dashed side,
+                DrawPath hairline side,
+                DrawPath (strokeOnly black) [start, SegLine (0, 0)],
+                DrawPath (strokeOnly black) [start, SegLine (8, 4)],
+                DrawPath (strokeOnly black) (side <> [SegLine (8, 2)])
+              ]
+              @?= [ ["0 0 m", "8 0 l"],
+                    ["0 0 m", "8 0 l"],
+                    ["0 0 m", "8 0 l"],
+                    ["0 0 m", "0 0 l"],
+                    ["0 0 m", "8 4 l"],
+                    ["0 0 m", "8 0 l", "8 2 l"]
+                  ],
+          testCase "the input to SVG recoloring retains the line operator" $
+            pathOperators (drawingContentForRecoloring (strokeDrawing (DrawPath (strokeOnly black) [SegMove (0, 0), SegLine (8, 0)])))
+              @?= ["0 0 m", "8 0 l"]
+        ],
       testCase "a dashed stroke writes its colour, width, cap, join, miter limit and dash array" $
         drawingContent (Drawing (1, 1) [DrawPath (PathPaint Nothing NonZero (Just (PathStroke (rgb 0 255 0) (1 / 2) RoundCap BevelJoin 10 [1, 2, 3] (1 / 2)))) [SegMove (0, 0), SegCurve (1, 0) (1, 1) (0, 1)]] [1, 0, 0, 1, 0, 0])
           @?= "1 0 0 -1 0 1 cm\n/GolemSRGB cs /GolemSRGB CS\nq\n0 1 0 SC 0.5 w 1 J 2 j 10 M [1 2 3] 0.5 d\n0 0 m\n1 0 1 1 0 1 c\nS\nQ\n",
@@ -144,11 +179,11 @@ tests =
                  let expected = " w " <> capNumber <> " J " <> joinNumber <> " j "
                ]
         ),
-      testCase "the Form XObject of a drawing has its size as BBox and a Matrix to the unit square" $ do
+      testCase "golem-pdf ADR 0022 I1: a drawing keeps its size and identity Matrix" $ do
         let pdf = writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
-        -- redSquare is 20 by 10: the Matrix scales by 1/20 and 1/10
+        -- redSquare keeps its 20 by 10 box without scaling in the Matrix
         assertBool (show pdf) ("/BBox [0 0 20 10]" `BS.isInfixOf` pdf)
-        assertBool (show pdf) ("/Matrix [0.05 0 0 0.1 0 0]" `BS.isInfixOf` pdf),
+        assertBool (show pdf) ("/Matrix [1 0 0 1 0 0]" `BS.isInfixOf` pdf),
       testCase "golem-pdf ADR 0016 A1: a drawing has only the known output intent and ICC violations" $ do
         let objects = documentObjects (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty) {docPdfX = Just (PdfX "fake-cmyk-profile" "JC200103" [] [] Nothing)}
         -- the fake output profile is a violation of the fixture
@@ -177,6 +212,20 @@ tests =
     black = PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0
     -- a PDF figure in DeviceRGB, which gets the sRGB profile
     rgbFigure = minimalPdfWith "1 0 0 rg 0 0 1 1 re f"
+
+strokeOnly :: PathStroke -> PathPaint
+strokeOnly s = PathPaint Nothing NonZero (Just s)
+
+strokeDrawing :: DrawItem -> Drawing
+strokeDrawing item = Drawing (120, 30) [item] [1, 0, 0, 1, 0, 0]
+
+formStroke :: DrawItem -> [ByteString]
+formStroke item =
+  pathOperators . BS.concat . streams . writePdf $
+    doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm (strokeDrawing item))] Map.empty
+
+pathOperators :: ByteString -> [ByteString]
+pathOperators = filter (\line -> any (`BS.isSuffixOf` line) [" m", " l", " c"]) . BC.lines
 
 -- | The one-page PDF of ImportSpec with another content.
 minimalPdfWith :: ByteString -> ByteString

@@ -305,6 +305,20 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 判定は IDAT を展開する前に `Integer` で行う。
 フィルタの前の画素のデータの上限を先に調べ、それを超える PNG は `PNG の画像が大きすぎます` になる。
 
+## 図版の Form XObject の配置
+
+図版の Form XObject は元の大きさで書き、配置の `cm` で拡大または縮小する。
+描いた図版の `Matrix` は単位行列とし、取り込んだ PDF の図版では切り抜きの枠を回転して原点に移す。
+拡大率は回転後の幅と高さを使い、配置先の矩形の幅と高さにそれぞれ合わせる。
+[golem-pdf ADR 0022](adr/0022-draw-figure-forms-at-their-own-size.md)
+
+図版の枠と配置先の座標は有理数で扱う。
+有限十進小数で表せる枠の端と倍率は正確に書き、有限でない枠の端は外側に丸める。
+同じ Form の枠はすべての配置で共有し、必要な桁数は各軸で最も大きい配置を基準に決める。
+枠と倍率の丸めの誤差はそれぞれ 1/2 sp 以下とし、配置先の原点は sp から正確に換算する。
+これにより、元の枠と出力した枠の四隅は配置先と各軸で 1 sp 以内に一致する。
+[golem-pdf ADR 0023](adr/0023-bound-figure-form-placement-rounding.md)
+
 ## PDF の図版の取り込み
 
 `Golem.Pdf.Import` は、`@figure` の PDF の図版の 1 ページを読み、Form XObject として写せる形にする（[golem-pdf ADR 0008](adr/0008-pdf-figures.md)）。

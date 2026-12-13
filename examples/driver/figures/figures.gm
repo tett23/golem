@@ -12,6 +12,17 @@ PDF の図版は、そのページをベクターのまま置く。
 @figure images/chart.pdf web=images/chart.svg alt="四角と斜めの線"
   PDF の図版。
 
+図版は縮めずに元の大きさで Form XObject に書き、置く側で拡大と縮小をする（golem-pdf ADR 0022）。
+次の SVG の図版は、太さ 2.7 pt の黒の線に太さ 1.9 pt の白の線を重ねた二重線と、太さ 0.4 pt の矢印を描く。
+
+@figure images/thin-lines.svg alt="細い二重線と細い矢印"
+  細い線の SVG の図版。
+
+次の PDF の図版は、太さ 0.4 pt と 0.1 pt の黒の線と、塗った四角を描く。
+
+@figure images/thin-lines.pdf web=images/thin-lines-web.svg alt="細い線と灰色の四角"
+  細い線の PDF の図版。
+
 JPEG の図版も置ける。
 
 @figure images/photo.jpg alt="小さな写真"
