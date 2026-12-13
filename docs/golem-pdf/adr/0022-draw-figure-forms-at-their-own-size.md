@@ -1,6 +1,6 @@
 # ADR 0022: 図版の Form XObject を、単位の正方形に縮めずに元の大きさで書く
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"固定の小数桁数と I2 および対応するテスト","by":["docs/golem-pdf/adr/0023-bound-figure-form-placement-rounding.md"],"kind":"replace"}]
 
 ## 文脈
 

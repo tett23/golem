@@ -1,6 +1,6 @@
 # ADR 0639: 数式の記法、意味論 IR、パッケージの分け方
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"データ構造","by":["docs/adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md"],"kind":"supplement"},{"part":"ディスプレイの数式とマクロ展開","by":["docs/adr/0702-preserve-display-math-rows-and-columns.md"],"kind":"supplement"},{"part":"数式プラグインの有効範囲","by":["docs/adr/0703-port-the-math-parser-and-evaluator.md"],"kind":"supplement"}]
 
 ## 文脈
 
