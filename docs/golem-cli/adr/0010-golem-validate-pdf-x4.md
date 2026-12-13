@@ -1,6 +1,6 @@
 # ADR 0010: golem validate pdf-x4 で、完成した PDF の PDF/X-4 のファイルの要件への適合を判定する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0021: 出力インテントの登録を、手で書いた参照名の一覧に照らす
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
