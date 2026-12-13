@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests of the CI scripts (docs/adr/0009-ci-speed.md). The scripts-linux job of
-# .github/workflows/ci.yml runs this, beside the changes job (docs/adr/0097).
+# .github/workflows/ci.yml runs this when changes requires a build (root ADR 0681).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
@@ -110,9 +110,9 @@ paths "Markdown under modules/" true modules/golem-layout/test/data/knuth-plass/
 paths "VERSION" true VERSION
 paths "a directory that starts with docs" true docsx/a.md
 paths "a file named docs" true docs
-paths "a path with a space" false "docs/a b.md"
+paths "a path with a space" false "docs/research/a b.md"
 
-printf 'docs/a.md' >"$WORK/in"
+printf 'docs/research/a.md' >"$WORK/in"
 run needs_build
 expect "needs-build: no newline at the end" 0 false
 
@@ -120,11 +120,17 @@ paths "a document that the tests read" true docs/diagnostics.md
 paths "it with another document" true docs/diagnostics.md docs/specifications.md
 paths "the policy of the manuals (docs/adr/0024)" false docs/manual-policy.md
 paths "the developer manual (docs/adr/0024)" true manual-dev/style.toml
-paths "the textlint tool (docs/adr/0036)" false tools/textlint/package-lock.json tools/textlint/rules/scan.js
-paths "the textlint tool and docs (docs/adr/0036)" false tools/textlint/config/docs.js docs/specifications.md
+paths "the textlint dependency lock (root ADR 0681)" true tools/textlint/package-lock.json tools/textlint/rules/scan.js
+paths "the textlint configuration and docs (root ADR 0681)" true tools/textlint/config/docs.js docs/specifications.md
 paths "the textlint tool and a module (docs/adr/0036)" true tools/textlint/package.json modules/golem-font/src/Golem/Font.hs
 paths "the textlint script (docs/adr/0036)" true scripts/ci/textlint.sh
 paths "a directory that starts with tools/textlint" true tools/textlintx/a.js
+
+paths "root_adr0681_i1_docs: README, CONTRIBUTING, research and budgets" false README CONTRIBUTING docs/research/report.md docs/budgets.md
+paths "root_adr0681_i2_inputs: the Emet recipe catalog" true extensions/recipes.toml
+paths "root_adr0681_i2_inputs: an input referenced by the recipe catalog" true extensions/recipes/number/input.gm
+paths "root_adr0681_i2_inputs: an unclassified path" true docs/unclassified.md
+paths "root_adr0681_i2_inputs: a configuration file under docs" true docs/research/suite.toml
 
 needs_build_list() { sh "$HERE/needs-build.sh" --list; }
 : >"$WORK/in"
@@ -2158,11 +2164,11 @@ if grep -qxF "$SM_RUN" "$SM" && [ "$(grep -c 'run: ' "$SM")" = 1 ]; then ok; els
 # written (docs/adr/0154)
 SM_MIN=$(sed -n 's/^    timeout-minutes: \([0-9]*\)$/\1/p' "$SM")
 if [ -n "$SM_MIN" ] && [ 600 -lt $((SM_MIN * 60)) ]; then ok; else ng "ci.yml: the deadline of scripts-macos is shorter than the timeout of its job"; fi
-# the tests of the scripts run in scripts-linux, beside changes, so that the
-# build does not wait for them; it is never skipped (docs/adr/0097)
+# scripts-linux always checks the action pins after classification. Its tests
+# are conditional, and the build does not depend on them (root ADR 0681).
 SL=$WORK/scripts-linux.yml
 job_lines scripts-linux >"$SL"
-if grep -qx '    runs-on: ubuntu-24.04' "$SL" && ! grep -Eq '^    (needs|if):' "$SL"; then ok; else ng "ci.yml: scripts-linux runs on ubuntu-24.04, with no needs and no condition"; fi
+if grep -qx '    runs-on: ubuntu-24.04' "$SL" && grep -qx '    needs: changes' "$SL" && ! grep -q '^    if:' "$SL"; then ok; else ng "root_adr0681_i1_docs: scripts-linux runs on ubuntu-24.04 after changes without a job condition"; fi
 for t in scripts/ci/test.sh scripts/manual/test.sh scripts/env-determinism/test.sh scripts/test.sh scripts/visual/test.sh; do
   if grep -qx "        run: sh $t" "$SL"; then ok; else ng "ci.yml: scripts-linux runs $t"; fi
   if job_lines changes | grep -qx "        run: sh $t"; then ng "ci.yml: changes does not run $t"; else ok; fi
@@ -2702,38 +2708,168 @@ unset FAKE_GH_FAIL
 
 gate() { sh "$HERE/gate.sh" "$@"; }
 needs() { # needs NAME=RESULT...: the JSON of the needs context
+  build=$1
+  shift
   printf '{'
   sep=
   for nr in "$@"; do
-    printf '%s"%s":{"result":"%s","outputs":{}}' "$sep" "${nr%%=*}" "${nr#*=}"
+    outputs='{}'
+    if [ "${nr%%=*}" = changes ]; then outputs=$(printf '{"build":"%s"}' "$build"); fi
+    printf '%s"%s":{"result":"%s","outputs":%s}' "$sep" "${nr%%=*}" "${nr#*=}" "$outputs"
     sep=,
   done
   printf '}\n'
 }
-needs changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=success editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
-needs changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a failed build" 1
 if grep -q 'build' "$WORK/err" && grep -q 'failure' "$WORK/err"; then ok; else ng "gate: the failed job is named"; fi
-needs changes=success scripts-linux=success build=success determinism=cancelled visual=cancelled release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=cancelled visual=cancelled release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a cancelled job" 1
-needs changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a missing job" 1
 if grep -q 'format' "$WORK/err"; then ok; else ng "gate: the missing job is named"; fi
-needs changes=success scripts-linux=success build=success determinism=success visual=failure release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=failure release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a failed visual (docs/adr/0095)" 1
 if grep -q 'visual' "$WORK/err"; then ok; else ng "gate: the failed visual is named"; fi
 echo 'not json' >"$WORK/in"
 run gate
 expect "gate: not JSON" 1
+
+gate_needs() {
+  build=$1
+  job=$2
+  result=$3
+  set --
+  for j in $(gate --names); do
+    if [ "$j" = "$job" ]; then r=$result; else r=success; fi
+    set -- "$@" "$j=$r"
+  done
+  needs "$build" "$@"
+}
+for job in $(gate --names); do
+  for result in failure cancelled skipped; do
+    gate_needs true "$job" "$result" >"$WORK/in"
+    run gate
+    expect "root_adr0681_i3_gate: $job is $result on a build" 1
+  done
+done
+for job in changes scripts-linux; do
+  gate_needs false "$job" skipped >"$WORK/in"
+  run gate
+  expect "root_adr0681_i3_gate: $job is required on a docs-only change" 1
+done
+gate_needs '' editors skipped >"$WORK/in"
+run gate
+expect "root_adr0681_i3_gate: an absent classification does not allow the editors to skip" 1
+
+DOCS_YML=$HERE/../../.github/workflows/docs.yml
+if job_of "$CI_YML" changes | grep -qxF '        run: sh scripts/ci/docs-refs.sh' &&
+  job_of "$CI_YML" changes | grep -qxF '        run: sh scripts/ci/suite-limits.sh --check' &&
+  job_of "$CI_YML" scripts-linux | grep -qxF '        run: sh scripts/ci/actions-pins.sh check' &&
+  job_of "$DOCS_YML" adr | grep -q 'uses: tett23/adr-guard@' &&
+  job_of "$DOCS_YML" textlint | grep -q 'run: sh scripts/ci/textlint.sh'; then
+  ok
+else
+  ng "root_adr0681_i1_docs: document, record, existing budget and action-pin checks remain"
+fi
+if [ "$(job_of "$CI_YML" editors | sed -n 's/^    if: //p')" = "needs.changes.outputs.build != 'false'" ] &&
+  [ "$(job_of "$CI_YML" editors | sed -n 's/^    needs: //p')" = changes ] &&
+  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 6 ] &&
+  ! job_of "$CI_YML" scripts-linux | grep -q '^    if:'; then
+  ok
+else
+  ng "root_adr0681_i1_docs: skip only the test environment, script tests and editors job"
+fi
+
+# Exercise the actual workflow step against commits with independent PR/push ranges.
+classify_repo() (
+  set -e
+  git_repo "$WORK/classify"
+  cd "$WORK/classify"
+  mkdir -p scripts/ci docs/research
+  printf '%s\n' '# Initial content' >README.md
+  git add . && git commit -qm before
+  git tag before
+  cp "$HERE/changed-paths.sh" "$HERE/needs-build.sh" scripts/ci/
+  git add . && git commit -qm classifier
+  git tag classifier
+  git checkout -qb topic
+  printf 'study\n' >"docs/research/first
+second.md"
+  git add . && git commit -qm study
+  printf 'other\n' >CONTRIBUTING
+  git add . && git commit -qm contribution
+  git tag docs-only
+  git checkout -q main
+  printf 'code\n' >code.hs
+  git add . && git commit -qm code
+  git tag with-code
+  mkdir -p docs/research
+  git mv code.hs docs/research/moved.md && git commit -qm rename
+  git tag to-docs
+  git mv docs/research/moved.md other.hs && git commit -qm back
+  git tag from-docs
+  git checkout -qb push-mixed with-code
+  mkdir -p docs/research
+  printf 'study\n' >docs/research/study.md
+  git add . && git commit -qm study
+  git checkout -q topic
+  printf 'printf "false\\n"\n' >scripts/ci/needs-build.sh
+  git add . && git commit -qm classifier-on-head
+  git tag pr-changed-classifier
+)
+fixture "root ADR 0681 classification repository" classify_repo
+job_of "$CI_YML" changes | awk '
+  /^      - id: decide$/ { step = 1 }
+  step && /^        run: \|/ { body = 1; next }
+  body && /^          / { print substr($0, 11); next }
+  body { exit }
+' >"$WORK/classify-step"
+classify_step() (
+  cd "$WORK/classify" || exit 1
+  event=$1
+  base=$(git rev-parse --verify "$2" 2>/dev/null || printf '%s\n' "$2")
+  head=$(git rev-parse --verify "$3") || exit 1
+  git checkout -q --detach "$head" || exit 1
+  output=$WORK/classification
+  : >"$output"
+  EVENT=$event PR_BASE=$base PR_HEAD=$head BEFORE=$base GITHUB_SHA=$head \
+    GITHUB_REF=${4:-refs/heads/main} GITHUB_OUTPUT=$output RUNNER_TEMP=$WORK bash -eo pipefail "$WORK/classify-step" >/dev/null &&
+    cat "$output"
+)
+: >"$WORK/in"
+run classify_step pull_request with-code docs-only
+expect "root_adr0681_a1_events: PR uses merge base and retains a newline within its document path" 0 'build=false'
+run classify_step push classifier docs-only refs/heads/topic
+expect "root_adr0681_a1_events: a push to an existing named branch" 0 'build=false'
+run classify_step push classifier push-mixed
+expect "root_adr0681_a1_events: a multi-commit push includes the first commit" 0 'build=true'
+run classify_step push with-code to-docs
+expect "root_adr0681_i2_inputs: renaming code to docs builds" 0 'build=true'
+run classify_step push to-docs from-docs
+expect "root_adr0681_i2_inputs: renaming docs to code builds" 0 'build=true'
+run classify_step pull_request classifier pr-changed-classifier
+expect "root_adr0681_a2_fallback: the PR's classifier is not used" 0 'build=true'
+run classify_step pull_request before docs-only
+expect "root_adr0681_a2_fallback: missing classifier on the base" 0 'build=true'
+run classify_step push classifier classifier
+expect "root_adr0681_a2_fallback: empty diff" 0 'build=true'
+run classify_step push 0000000000000000000000000000000000000000 docs-only
+expect "root_adr0681_a2_fallback: new branch" 0 'build=true'
+run classify_step pull_request 1111111111111111111111111111111111111111 docs-only
+expect "root_adr0681_a2_fallback: unavailable base commit" 0 'build=true'
+run classify_step workflow_dispatch classifier docs-only
+expect "root_adr0681_a2_fallback: release workflow event" 0 'build=true'
 
 # the jobs of ci.yml, but ci itself, and caches and cache-dist, which ci
 # does not need (docs/adr/0228, root ADR 0416), are the jobs that gate.sh
@@ -2750,8 +2886,8 @@ names_match() {
 if names_match "$HERE/gate.sh"; then ok; else ng "gate: the names are the jobs of ci.yml"; fi
 # the same comparison finds a job missing from the names, in a copy of
 # gate.sh without format (docs/adr/0077)
-sed 's/^NAMES="\(.*\) format\(.*\)"$/NAMES="\1\2"/' "$HERE/gate.sh" >"$WORK/gate-fewer.sh"
-if grep -q '^NAMES=.*format' "$WORK/gate-fewer.sh" || cmp -s "$HERE/gate.sh" "$WORK/gate-fewer.sh"; then
+sed 's/^BUILD_JOBS="\(.*\) format\(.*\)"$/BUILD_JOBS="\1\2"/' "$HERE/gate.sh" >"$WORK/gate-fewer.sh"
+if grep -q '^BUILD_JOBS=.*format' "$WORK/gate-fewer.sh" || cmp -s "$HERE/gate.sh" "$WORK/gate-fewer.sh"; then
   ng "gate: the copy of gate.sh has no format"
 elif names_match "$WORK/gate-fewer.sh"; then
   ng "gate: a job missing from the names is found"
@@ -5268,9 +5404,8 @@ cp_files() {
 }
 : >"$WORK/in"
 
-# needs read from the ci.yml of now are those of the ADR: changes,
-# scripts-linux and editors wait for no job; ci waits for all but caches
-# and cache-dist (root ADR 0416)
+# ci waits for all jobs except caches and cache-dist (root ADR 0416).
+# scripts-linux and editors now wait for changes (root ADR 0681).
 cp_norm() {
   while read -r job deps; do
     printf '%s %s\n' "$job" "$(printf '%s\n' $deps | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
@@ -5292,11 +5427,13 @@ scripts-macos: changes
 verapdf: changes
 visual: changes
 wasm: changes'
-# root ADR 0351 adds independent proof and manuscript jobs to the current
-# workflow. Keep the ADR 0392 fixture and all its original edges unchanged.
+# Apply new job dependencies to the current workflow and retain the
+# original ADR 0392 fixture.
 CP_CURRENT_NEEDS=$(
   {
-    printf '%s\n' "$CP_NEEDS" | sed '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers/'
+    printf '%s\n' "$CP_NEEDS" | sed \
+      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers/' \
+      -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
     printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build'
   } | cp_norm
 )

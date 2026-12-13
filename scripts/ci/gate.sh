@@ -6,33 +6,33 @@
 #   gate.sh < needs.json    the needs context (toJSON(needs)) of the job ci
 #   gate.sh --names         the jobs that the job ci needs
 #
-# Every job must be in the JSON with the result success or skipped (a change
-# of documents only skips the build). A failure, a cancellation or a job
-# missing from the JSON is written to stderr, and the exit code is 1. Add a
-# new job of ci.yml both to the needs of the job ci and to NAMES; caches,
-# which deletes the stale dist- caches of main, is in neither
-# (docs/adr/0228).
+# Required jobs must succeed. Jobs in BUILD_JOBS may be skipped if changes
+# succeeded and gave the explicit build=false result (root ADR 0681).
+# Add new jobs here and to the needs of ci. The optional caches and
+# cache-dist jobs are in neither list (docs/adr/0228).
 set -eu
-NAMES="changes scripts-linux build determinism visual release-scripts scripts-macos format plugins editors editors-lsp verapdf wasm parser-fmt-proofs parser-fmt-manuscripts sample-papers"
+BUILD_JOBS="build determinism visual release-scripts scripts-macos format plugins editors editors-lsp verapdf wasm parser-fmt-proofs parser-fmt-manuscripts sample-papers"
+NAMES="changes scripts-linux $BUILD_JOBS"
 if [ "${1-}" = --names ]; then
   printf '%s\n' $NAMES
   exit 0
 fi
 command -v jq >/dev/null 2>&1 || { echo "gate.sh needs jq" >&2; exit 1; }
-JSON=$(cat)
-printf '%s\n' "$JSON" | jq -e 'type == "object"' >/dev/null 2>&1 || {
-  echo "gate: the needs context is not a JSON object" >&2
+BAD=$(jq -rs --arg names "$NAMES" --arg build_jobs "$BUILD_JOBS" '
+  if length != 1 or (.[0] | type) != "object" then
+    error("the needs context is not a JSON object")
+  else .[0] end
+  | . as $needs
+  | ($needs.changes.result == "success" and $needs.changes.outputs.build == "false") as $docs_only
+  | ($build_jobs | split(" ")) as $skippable
+  | ($names | split(" "))[] as $job
+  | ($needs[$job].result // "missing") as $result
+  | if $result == "success" then empty
+    elif $result == "skipped" and $docs_only and ($skippable | index($job)) != null then empty
+    else "gate: \($job): \($result)"
+    end
+') || exit 1
+if [ -n "$BAD" ]; then
+  printf '%s\n' "$BAD" >&2
   exit 1
-}
-BAD=
-for n in $NAMES; do
-  r=$(printf '%s\n' "$JSON" | jq -r --arg n "$n" '.[$n].result // "missing"')
-  case "$r" in
-    success | skipped) ;;
-    *)
-      echo "gate: $n: $r" >&2
-      BAD=1
-      ;;
-  esac
-done
-[ -z "$BAD" ]
+fi

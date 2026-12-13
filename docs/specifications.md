@@ -974,7 +974,16 @@ step を一つも走らせずに取り消されたジョブ（`conclusion` が `
 行の頭の形だけを当てるので、golem の diagnostic（`warning[G03010]`）とテストの名前は warning にならない。
 許可の一覧 `scripts/ci/warnings-allowed.tsv` は、一行に、`grep -E` の正規表現、直せない理由、上流の URL をタブで区切って書き、golem の外から来る warning だけを載せる。
 
-CI の `build` ジョブのテストのランナーは、文書だけの変更（`scripts/ci/needs-build.sh` がビルドを要らないとするもの）を除き、どの変更でも `scripts/ci/test-suites.sh` が挙げるすべてのテストのスイートを走らせ、変更のないパッケージのテストを省かない（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
+CI は、変更が確認済みの文書だけであればビルドとテストを省く（[root ADR 0681](adr/0681-docs-only-ci.md)）。
+`changes` は、プルリクエストでは分岐点からヘッドまでの差分をベース側の判定器で調べ、既存ブランチへの push では push 前後の差分を調べる。
+変更パスは NUL で区切り、移動は移動元と移動先の両方を調べる。
+ビルドやテストの入力、空の差分、取得できない差分、未分類のパスと分類対象外のイベントではビルドとテストを実行する。
+
+文書だけの変更でも、文書、ADR、記録、テストスイートの時間予算の設定と action の固定を検査する。
+`scripts-linux` は Node の準備とスクリプトのテストを省き、`editors` はジョブを省く。
+`ci` は `changes` が成功してビルド不要と判定した場合に限り、ビルドとテストのジョブの省略を受け入れる。
+
+CI の `build` ジョブを実行するときは、`scripts/ci/test-suites.sh` が挙げるすべてのテストスイートを走らせる（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
 CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs` か `env` である。
 2026-11-10 に数えると、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
 テストは、`build-depends` に現れないほかのパッケージのファイル（フォント、フィクスチャ、`VERSION` など）も相対のパスで読むので、省く規則には、テストが読むファイルの一覧と、その一覧の検査が要る。
