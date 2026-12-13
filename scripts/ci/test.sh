@@ -94,6 +94,9 @@ paths() {
   expect "needs-build: $name" 0 "$expected"
 }
 
+paths "golem-pdf ADR 0024 A1: ledger decisions" true docs/golem-pdf/x4-ledger/decisions.tsv
+paths "golem-pdf ADR 0024 A2: pinned record" true docs/golem-pdf/x4-ledger/evidence/control.md
+paths "golem-pdf ADR 0024 A1: ordinary notes" false docs/golem-pdf/research/notes.md
 paths "empty input" true
 paths "an ADR" false docs/adr/0009-ci-speed.md
 paths "Markdown at the root" false README.md CONTRIBUTING.en.md
@@ -7288,9 +7291,9 @@ x4l_fresh() {
     printf 'X4-U-01\tISO 6.2\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:鍵が要る\t-\t-\n'
   } >"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
   {
-    printf '決定\t判定\t台帳の行\t合わせ方\n'
+    printf '決定\t判定\t台帳の行\t合わせ方\t判定根拠\t従来との差\t根拠の詳細\t保留する行\n'
     i=1
-    while [ $i -le 86 ]; do printf 'D-%03d\t違反\tX4-A-01\tok\n' $i; i=$((i + 1)); done
+    while [ $i -le 86 ]; do printf 'D-%03d\t違反\tX4-A-01\tok\t規格\t維持\tISO 6.1\t-\n' $i; i=$((i + 1)); done
   } >"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
   for f in limits spot-name-patterns process-color-words; do printf 'a\tb\nc\td\n' >"$XL/docs/golem-pdf/x4-ledger/$f.tsv"; done
   printf '参照名\t確かめた日付\nJC200103\t未確認\nFOGRA39\t2026-12-08\n' >"$XL/docs/golem-pdf/x4-ledger/icc-registry-names.tsv"
@@ -7323,11 +7326,69 @@ printf '5\t2\tnone\tX4-A-01\n' >>"$XL/docs/golem-pdf/research/pdf-x-4-clause-rul
 x4l_bad "an index row of none coverage"
 printf '5\t2\tfull\tX4-Z-99\n' >>"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
 x4l_bad "an index row that names no ledger row"
+# golem-pdf ADR 0024 A1: every changed decision needs a ground and a scope.
+for edit in 's/ISO 6.1/-/' 's/規格/不明/' 's/維持/保留/' 's/規格/Acrobat/' 's/-$/X4-A-01/' 's/規格/保留/;s/維持/保留/;s/-$/X4-U-01/'; do
+  sed -i.bak "2{ $edit; }" "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+  run sh "$HERE/x4-ledger.sh" "$XL"
+  expect "golem-pdf ADR 0024 A1: reject invalid decision $edit" 1
+  x4l_fresh
+done
+sed -i.bak '2{s/規格/保留/;s/維持/保留/;s/-$/X4-A-01/;}' "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0024 A1: a scoped hold is recorded" 0
+run sh "$HERE/x4-ledger.sh" --require-resolved "$XL"
+expect "golem-pdf ADR 0024 A1: a scoped hold blocks closure" 1
+x4l_fresh
+run sh "$HERE/x4-ledger.sh" --require-resolved "$XL"
+expect "golem-pdf ADR 0024 A1: all conditions resolved" 0
+x4l_fresh
+# golem-pdf ADR 0024 A2: synthetic, never an observation about Acrobat.
+x4l_record="$XL/docs/golem-pdf/x4-ledger/evidence/control.md"
+mkdir -p "$(dirname "$x4l_record")"
+cat >"$x4l_record" <<'RECORD'
+# Synthetic D-001
+
+| 項目 | 値 |
+| --- | --- |
+| 決定 | D-001 |
+| OS | Test |
+| Acrobat | Test build |
+| プロファイル | PDF/X-4 への準拠を確認 |
+| プロファイルの版 | 2026-12-13 |
+| 解析設定 | テスト |
+| 条件 | X4-A-01 |
+| 変更点 | 値だけを変更 |
+
+| 試料 | SHA-256 | 1 回目 | 2 回目 |
+| --- | --- | --- | --- |
+| 陽性対照 | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | エラー p1 item | エラー p1 item |
+| 陰性対照 | bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | 指摘なし | 指摘なし |
+| 対象 | cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc | エラー p3 item | エラー p3 item |
+RECORD
+x4l_pin() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(sha256sum "$x4l_record")
+  else
+    digest=$(shasum -a 256 "$x4l_record")
+  fi
+  sed -i.bak "2s@規格.*@Acrobat	維持	矛盾:Test evidence/control.md ${digest%% *}	-@" "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+}
+x4l_pin
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0024 A2: a pinned comparison is traceable" 0
+sed -i.bak 's/エラー p3 item |$/指摘なし |/' "$x4l_record"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0024 A2: a changed record fails its hash" 1
+sed -i.bak '2s/Acrobat/規格/' "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_pin
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0024 A2: inconsistent repetitions fail with a current hash" 1
+x4l_fresh
 sed -i.bak '/^D-050/d' "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
 x4l_bad "a decision that is missing"
-printf 'D-087\t違反\tX4-A-01\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+printf 'D-087\t違反\tX4-A-01\tok\t規格\t維持\tISO 6.1\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
 x4l_bad "a decision that is not one of the 86"
-printf 'D-001\t違反\tX4-Z-99\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+printf 'D-001\t違反\tX4-Z-99\tok\t規格\t維持\tISO 6.1\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
 x4l_bad "a decision row twice or naming no ledger row"
 printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:登録簿の一覧に無い\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
 run sh "$HERE/x4-ledger.sh" "$XL"
@@ -7344,7 +7405,7 @@ run sh "$HERE/x4-ledger.sh" "$XL"
 expect "golem-pdf ADR 0021: a ledger without icc-registry-names.tsv cannot be read" 2
 x4l_fresh
 run sh "$HERE/x4-ledger.sh" "$HERE/../.."
-expect "golem-pdf ADR 0017 A1: the ledger of the repository is closed" 0
+expect "golem-pdf ADR 0017 A1: the structure of the repository ledger is valid" 0
 : >"$WORK/out"; : >"$WORK/err"
 
 # ---------------------------------------------------------------- x4-fixtures.sh

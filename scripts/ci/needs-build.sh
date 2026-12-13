@@ -29,6 +29,8 @@ awk -v docs="$BUILD_DOCS" '
   /^$/ { next }
   { n++ }
   $0 in read { build = 1; next }
+  # The checker reads the ledger, including future tables and pinned evidence.
+  /^docs\/golem-pdf\/x4-ledger\// { build = 1; next }
   /^docs\// { next }
   /^[^\/]+\.md$/ { next }
   /^tools\/textlint\// { next }

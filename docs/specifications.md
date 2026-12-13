@@ -12797,6 +12797,10 @@ G09014 は、`Golem.Pdf.X4.verify` が組版後の PDF オブジェクトで見�
 違反と未検査には、対応する条項と、判定に使った PDF のオブジェクト番号やページ番号を示す。
 JSON は要件の名前を `requirement`、検査の識別子を `rule`、条項を `iso-clause`、判定を `verification`（`violation` または `unchecked`）に出す。
 位置があれば `pdf-object` と `pdf-pages` に出す。
+規則の台帳の識別子は `ledger-rule` に、未検査の理由（`実行が要る`、`鍵が要る`、`リソースの上限を超えた`、`読めない`、`登録簿の一覧に無い`、`判定の根拠が未確定`）は `unchecked-reason` に出す（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)、[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。
+表示の語は「未検査」のままである。
+規格の規定が矛盾するか欠ける場合に限り、検査の条件を決める時点で Acrobat の実測を参照する（[golem-pdf ADR 0024](golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md)）。
+実行時に Acrobat は要らない。
 
 フォントの埋め込み違反は G09019 が報告する。
 そのため、`font-embedding` を `off` にすると、`pdf-x` を有効にしていても埋め込み違反を報告しない（[root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。

@@ -9,5 +9,6 @@ modules/golem-syntax/src/Golem/Syntax/Diagnostic.hs	preflightCodes	docs/golem-cl
 # fontCoordinatesFor to check invariant 1 of root ADR 0358 (shaping, the
 # metrics and the subset hold the same coordinates); the product does not.
 modules/golem-font/src/Golem/Font.hs	fontCoordinatesFor	docs/adr/0504-keep-fontcoordinatesfor-to-check-the-instance-coordinates.md
-modules/golem-pdf/src/Golem/Pdf/X4.hs	verifyPdf	docs/golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md
 modules/golem-pdf/src/Golem/Pdf/X4/Ledger.hs	loadLedger	docs/golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md
+modules/golem-pdf/src/Golem/Pdf/X4/Ledger.hs	resolveCondition	docs/golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md,docs/golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md
+modules/golem-pdf/src/Golem/Pdf/X4/Validate.hs	preflightWithLedger	docs/golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md,docs/golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md
