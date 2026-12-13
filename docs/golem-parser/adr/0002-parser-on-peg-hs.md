@@ -1,6 +1,6 @@
 # ADR 0002: peg-hs によるパーサー本体
 
-Status: superseded [{"by":["docs/golem-parser/adr/0009-syntax-diagnostic-codes.md"],"part":"診断コードの割り当てと、単独の CR の扱い"}]
+Status: superseded [{"by":["docs/golem-parser/adr/0009-syntax-diagnostic-codes.md"],"part":"診断コードの割り当てと、単独の CR の扱い"},{"part":"原稿の CRLF の扱い","by":["docs/adr/0685-read-manuscripts-with-crlf.md"],"kind":"replace"}]
 
 ## 文脈
 

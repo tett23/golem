@@ -1,6 +1,6 @@
 # ADR 0700: 数式と定理の意味論 IR をプラグイン ABI に載せる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
