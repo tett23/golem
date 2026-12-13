@@ -209,15 +209,17 @@ nameValue raw
   | T.null cleaned = Left "空の名前は使えません"
   | wrappedInBraces name =
       pure (literal, [])
-  | [family, given] <- splitOutside (const (T.stripPrefix ",")) name =
+  | [family, given] <- commaParts =
       person family given
-  | [given, family] <- splitOutside spaceSeparator name =
+  | [_] <- commaParts,
+    [given, family] <- splitOutside spaceSeparator name =
       person family given
   | otherwise =
       pure (literal, ["名前の姓と名を特定できないため入力の並びを保ちます: " <> name])
   where
     name = T.strip raw
     cleaned = cleanName name
+    commaParts = splitOutside (const (T.stripPrefix ",")) name
     literal = Object (Map.singleton "literal" (String cleaned))
     person family given
       | T.null lastName || T.null firstName = Left "空の名前は使えません"

@@ -59,11 +59,12 @@ bibtexImportTests =
                       )
                 ),
       testCase "root ADR 0682 I1: an ambiguous name is preserved and warned about at its field" $
-        withInput "@book{a, author={Ludwig van Beethoven}}" $ \root -> do
-          (code, out, diagnostics) <- importAt root "refs.json"
-          assertEqual diagnostics (ExitSuccess, "") (code, out)
-          assertBool diagnostics ("refs.bib:1:10: warning:" `isPrefixOf` diagnostics)
-          BS.readFile (root </> "refs.json") >>= (@?= "[{\"author\":[{\"literal\":\"Ludwig van Beethoven\"}],\"id\":\"a\",\"type\":\"book\"}]\n"),
+        forM_ ["Ludwig van Beethoven", "Doe,, J"] $ \name ->
+          withInput (utf8 ("@book{a, author={" <> name <> "}}")) $ \root -> do
+            (code, out, diagnostics) <- importAt root "refs.json"
+            assertEqual diagnostics (ExitSuccess, "") (code, out)
+            assertBool diagnostics ("refs.bib:1:10: warning:" `isPrefixOf` diagnostics)
+            BS.readFile (root </> "refs.json") >>= (@?= utf8 ("[{\"author\":[{\"literal\":\"" <> name <> "\"}],\"id\":\"a\",\"type\":\"book\"}]\n")),
       testCase "root ADR 0682 I2: invalid source creates no file and keeps the input byte-for-byte" $
         forM_ invalidInputs $ \source -> withInput source $ \root -> do
           (code, out, diagnostics) <- importAt root "refs.json"
