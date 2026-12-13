@@ -66,6 +66,7 @@ module Golem.Typeset
     renderPdfOutputsWithDiagnostics,
     masterFlowText,
     fitCharacterDiagnostics,
+    inlineFontDiagnostics,
     LinkDest (..),
     orphanErrors,
     TableRefusal (..),

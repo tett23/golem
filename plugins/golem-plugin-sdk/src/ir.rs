@@ -185,6 +185,14 @@ pub enum Inline {
     Link { span: Span, uri: String, body: Vec<Inline> },
     /// 21: a language span, the tag as written (docs/adr ADR 0187)
     Lang { span: Span, lang: String, body: Vec<Inline> },
+    /// 32: one source scalar and its requested variation selector (root ADR 0582)
+    VariationGlyph { span: Span, base: char, selector: char },
+    /// 33: the selected CID, font role and collection, with their source spans
+    DirectCid { span: Span, cid: (Span, u64), role: (Span, String), collection: (Span, String), fallback: String },
+    /// 34: OpenType feature overrides for a scope
+    OpenTypeFeatures { span: Span, features: Vec<(Span, String)>, body: Vec<Inline> },
+    /// 35: a variable font instance and axis overrides for a scope
+    FontAxes { span: Span, instance: Option<(Span, String)>, axes: Vec<(Span, String, Rational)>, body: Vec<Inline> },
 }
 
 impl Inline {
@@ -211,7 +219,11 @@ impl Inline {
             | Inline::Aki { span, .. }
             | Inline::ChannelItem { span, .. }
             | Inline::Link { span, .. }
-            | Inline::Lang { span, .. } => *span,
+            | Inline::Lang { span, .. }
+            | Inline::VariationGlyph { span, .. }
+            | Inline::DirectCid { span, .. }
+            | Inline::OpenTypeFeatures { span, .. }
+            | Inline::FontAxes { span, .. } => *span,
         }
     }
 }
@@ -405,6 +417,10 @@ pub fn span_value(s: Span) -> Value {
     Value::Array(vec![int(s.file), int(s.start), int(s.end)])
 }
 
+fn located_value(span: Span, value: Value) -> Value {
+    Value::Array(vec![span_value(span), value])
+}
+
 pub fn inlines_value(xs: &[Inline]) -> Value {
     Value::Array(xs.iter().map(inline_value).collect())
 }
@@ -476,6 +492,24 @@ pub fn inline_value(x: &Inline) -> Value {
         }
         Inline::Link { span, uri, body } => t(20, span, vec![text(uri), inlines_value(body)]),
         Inline::Lang { span, lang, body } => t(21, span, vec![text(lang), inlines_value(body)]),
+        Inline::VariationGlyph { span, base, selector } => t(
+            32, span, vec![Value::Text(base.to_string()), Value::Text(selector.to_string())],
+        ),
+        Inline::DirectCid { span, cid, role, collection, fallback } => t(
+            33,
+            span,
+            vec![located_value(cid.0, int(cid.1)), located_value(role.0, text(&role.1)), located_value(collection.0, text(&collection.1)), text(fallback)],
+        ),
+        Inline::OpenTypeFeatures { span, features, body } => t(
+            34,
+            span,
+            vec![Value::Array(features.iter().map(|(at, feature)| located_value(*at, text(feature))).collect()), inlines_value(body)],
+        ),
+        Inline::FontAxes { span, instance, axes, body } => {
+            let instance = instance.as_ref().map_or(Value::Null, |(at, name)| located_value(*at, text(name)));
+            let axes = Value::Array(axes.iter().map(|(at, tag, value)| Value::Array(vec![span_value(*at), text(tag), rational_value(*value)])).collect());
+            t(35, span, vec![instance, axes, inlines_value(body)])
+        }
     }
 }
 
@@ -704,6 +738,22 @@ pub fn inlines_of(v: &Value) -> R<Vec<Inline>> {
     arr(v)?.iter().map(inline_of).collect()
 }
 
+fn located_of<T>(value: &Value, field_of: fn(&Value) -> R<T>) -> R<(Span, T)> {
+    match arr(value)? {
+        [at, field] => Ok((span_of(at)?, field_of(field)?)),
+        _ => Err(DecodeError::Shape("located value")),
+    }
+}
+
+fn scalar_of(value: &Value) -> R<char> {
+    let source = text_of(value)?;
+    let mut chars = source.chars();
+    match (chars.next(), chars.next()) {
+        (Some(scalar), None) => Ok(scalar),
+        _ => Err(DecodeError::Shape("Unicode scalar")),
+    }
+}
+
 pub fn inline_of(v: &Value) -> R<Inline> {
     let xs = arr(v)?;
     let (tag, span) = match xs {
@@ -776,6 +826,28 @@ pub fn inline_of(v: &Value) -> R<Inline> {
         },
         (20, [u, body]) => Inline::Link { span, uri: text_of(u)?, body: inlines_of(body)? },
         (21, [l, body]) => Inline::Lang { span, lang: text_of(l)?, body: inlines_of(body)? },
+        (32, [base, selector]) => Inline::VariationGlyph { span, base: scalar_of(base)?, selector: scalar_of(selector)? },
+        (33, [cid, role, collection, fallback]) => Inline::DirectCid {
+            span,
+            cid: located_of(cid, u64_of)?,
+            role: located_of(role, text_of)?,
+            collection: located_of(collection, text_of)?,
+            fallback: text_of(fallback)?,
+        },
+        (34, [features, body]) => Inline::OpenTypeFeatures {
+            span,
+            features: arr(features)?.iter().map(|feature| located_of(feature, text_of)).collect::<R<_>>()?,
+            body: inlines_of(body)?,
+        },
+        (35, [instance, axes, body]) => Inline::FontAxes {
+            span,
+            instance: opt(instance, |name| located_of(name, text_of))?,
+            axes: arr(axes)?.iter().map(|axis| match arr(axis)? {
+                [at, tag, value] => Ok((span_of(at)?, text_of(tag)?, rational_of(value)?)),
+                _ => Err(DecodeError::Shape("font axis")),
+            }).collect::<R<_>>()?,
+            body: inlines_of(body)?,
+        },
         _ => return Err(bad()),
     })
 }
@@ -954,6 +1026,32 @@ mod tests {
         ];
         let bytes = encode(&inlines_value(&xs));
         assert_eq!(inlines_of(&decode(&bytes).unwrap()).unwrap(), xs);
+    }
+
+    #[test]
+    fn root_adr_0582_i1_i2_i3_font_controls_survive_filter_document_roundtrip() {
+        let span = span_value(sp(0, 20));
+        let argument = span_value(sp(3, 5));
+        let feature = Value::Array(vec![argument.clone(), text("salt=2")]);
+        let instance = Value::Array(vec![argument.clone(), text("Semibold")]);
+        let axis = Value::Array(vec![argument.clone(), text("wght"), rational_value(Rational::new(1101, 2).unwrap())]);
+        let variation = Value::Array(vec![int(32u8), span.clone(), text("葛"), text("\u{e0100}")]);
+        let cid = Value::Array(vec![
+            int(33u8),
+            span.clone(),
+            Value::Array(vec![argument.clone(), int(1234u64)]),
+            Value::Array(vec![argument.clone(), text("body")]),
+            Value::Array(vec![argument, text("Adobe-Japan1")]),
+            text("葛"),
+        ]);
+        let features = Value::Array(vec![int(34u8), span.clone(), Value::Array(vec![feature]), Value::Array(vec![variation, cid])]);
+        let axes = Value::Array(vec![int(35u8), span.clone(), instance, Value::Array(vec![axis]), Value::Array(vec![features])]);
+        let paragraph = Value::Array(vec![int(10u8), Value::Null, Value::Array(vec![axes])]);
+        let block = Value::Array(vec![span, Value::Null, Value::Null, paragraph]);
+        let original = Value::Array(vec![int(ABI_VERSION), int(1u64), Value::Array(vec![block])]);
+        let mut doc = document_of(&original).expect("the SDK must decode the host's font controls");
+        doc.map_inlines(&mut |inlines| inlines);
+        assert_eq!(encode(&document_value(&doc)), encode(&original));
     }
 
     /// the bytes of a language span are those of the host: [21, span, lang, inlines] (docs/adr ADR 0187)

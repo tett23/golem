@@ -55,7 +55,8 @@ where
 
 import Control.Monad (forM, when)
 import Control.Monad.State.Strict
-import Data.Char (isAscii, isAsciiLower, isDigit)
+import Data.ByteString qualified as BS
+import Data.Char (chr, isAscii, isAsciiLower, isDigit, isHexDigit, isSpace, ord)
 import Data.Either (lefts, rights)
 import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
@@ -64,6 +65,7 @@ import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage)
 import Golem.Doc.Validate (langTagMessage)
@@ -80,10 +82,13 @@ import Golem.Eval.Value
 import Golem.Length (Sp (..))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower qualified as A (numberWord)
-import Golem.Project.Style.Types (Dim (..), parseAki, parseDim)
+import Golem.Project.Style.Types (Dim (..), Style (stFonts), parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
+import Golem.Syntax.OpenType (featureText, isFeatureTag, parseFeature)
 import Golem.Syntax.Text (isSpaceTab, tshow)
+import Golem.Unicode.Grapheme (graphemeClusters)
+import Numeric (readHex)
 import Numeric.Natural (Natural)
 
 -- | A function listed by @import in a space of use, its use noted for the lint (G05003, root ADR 0451).
@@ -635,6 +640,13 @@ inlineNameDiagnostic ctx sp rule = literalNameDiagnostic rule known sp
 
 -- | Check written values from the signature without evaluating an expression.
 staticInlineValueDiagnostics :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Diagnostic]
+staticInlineValueDiagnostics ctx sp command args slots
+  | isFontControl command && length slots == 1 && null (spreadsOf args) =
+      pure (lefts [fontControl ctx command sp args slots writtenValue])
+  where
+    writtenValue v@(A.Located _ value) = case value of
+      A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
+      _ -> Right (nameArg value)
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
     Just (FirstPositionalName rule) ->
@@ -810,6 +822,10 @@ builtinWith ctx inHeading sp b args slots = do
     BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
     BKern -> kern sp args slots
+    BIvs -> font
+    BCid -> font
+    BOtFeatures -> font
+    BFontAxes -> font
     BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
@@ -818,6 +834,27 @@ builtinWith ctx inHeading sp b args slots = do
     BFill -> marker (Fill sp)
     BDistribute -> distribute ctx inHeading sp args slots
   where
+    font = case builtinSlotDiagnostic sp b args (length slots) of
+      Just d -> report d >> pure []
+      Nothing -> do
+        values <- traverse readArgument (fontControlArguments args)
+        case fontControl ctx b sp args slots (fromMaybe (Right Nothing) . (`lookup` values)) of
+          Left d -> report d >> pure []
+          Right (Just wrap) -> concat <$> traverse (fmap (pure . wrap) . evalInlines ctx inHeading) slots
+          Right Nothing -> pure []
+    readArgument (key, v@(A.Located asp value)) =
+      (v,) <$> case nameArg value of
+        Just text -> pure (Right (Just text))
+        Nothing -> do
+          result <- plainArgValue ctx sp v
+          pure $ do
+            val <- result
+            let number = b == BCid && isNothing key
+            case val of
+              VString text | not number -> Right (Just text)
+              VNat n | number -> Right (Just (tshow n))
+              VInt n | number -> Right (Just (tshow n))
+              _ -> Left (fontControlDiagnostic asp "引数の型が不正です")
     marker out = case builtinInlineArgument sp b args of
       Just d -> report d >> pure []
       Nothing -> pure [out]
@@ -894,6 +931,146 @@ builtinInlineKeywordSignature = \case
   BFill -> Nothing -- G02301
   BDistribute -> Nothing -- G02302
   b -> Just (inlineSignature b)
+
+isFontControl :: BuiltinInline -> Bool
+isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes]
+
+fontControlDiagnostic :: SrcSpan -> Text -> Diagnostic
+fontControlDiagnostic = diagnostic "G02342" Error
+
+fontControlArguments :: [A.Located A.Argument] -> [(Maybe Text, A.Located A.ArgValue)]
+fontControlArguments args =
+  [(Nothing, A.Located asp value) | A.Located asp (A.Positional value) <- args]
+    <> [(Just key, A.Located (valueSpan asp key value) value) | A.Located asp (A.Keyword (A.Located _ key) value) <- args]
+  where
+    valueSpan asp key = \case
+      A.Word text -> clipped (utf8Size text)
+      A.StringLit text | spanLength asp == utf8Size key + utf8Size text + 3 -> clipped (utf8Size text + 2)
+      A.ExprArg (A.Located at _) -> at
+      _ -> asp
+      where
+        clipped len = asp {spanStart = max (spanStart asp) (spanEnd asp - len)}
+
+utf8Size :: Text -> Int
+utf8Size = BS.length . TE.encodeUtf8
+
+-- Read the known part of a call. During static checking an expression has
+-- no value yet, while the count, slots and other arguments are already known.
+fontControl ::
+  EvalContext ->
+  BuiltinInline ->
+  SrcSpan ->
+  [A.Located A.Argument] ->
+  [[A.Located A.Inline]] ->
+  (A.Located A.ArgValue -> Either Diagnostic (Maybe Text)) ->
+  Either Diagnostic (Maybe ([Inline] -> Inline))
+fontControl ctx command sp args slots getValue = do
+  slot <- case slots of
+    [xs] | any hasContent xs -> Right xs
+    _ -> Left (bad sp "空でない散文スロットを一つ書きます")
+  case (command, pos) of
+    (BIvs, [arg]) -> do
+      text <- cluster slot
+      base <- case T.uncons text of
+        Just (c, rest) | T.null rest && not (isSpace c || selector c) -> Right c
+        _ -> Left (bad sp "基底文字にはセレクタの付いていない空白以外の一文字を使います")
+      vs <- argument arg "異体字セレクタの符号位置が不正です" readSelector
+      pure (const . VariationGlyph sp base <$> vs)
+    (BCid, [arg]) -> do
+      text <- cluster slot
+      case A.locValue arg of
+        A.StringLit _ -> Left (bad (A.locSpan arg) "CID は引用符で囲まずに書きます")
+        _ -> pure ()
+      cid <- argument arg "CID には 1 から 65535 の十進整数を書きます" readCid
+      role <- required "font" "フォントの役割名が空です" nonEmpty
+      case role of
+        Just (at, name)
+          | Map.notMember name (stFonts (ctxStyle ctx)) ->
+              Left (diagnostic "G03008" Error at ("style.toml にないフォントの役割です: " <> name))
+        _ -> pure ()
+      collection <- required "collection" "CID の集合を Registry-Ordering の形式で書きます" readCollection
+      pure (makeCid text . (A.locSpan arg,) <$> cid <*> role <*> collection)
+    (BOtFeatures, [arg]) -> do
+      text <- getValue arg
+      features <- traverse (traverse readFeature . locatedCommaValues arg) text
+      pure (OpenTypeFeatures sp <$> features)
+    (BFontAxes, []) | any (isJust . key) ["instance", "axes"] -> do
+      name <- traverse (\arg -> fmap (A.locSpan arg,) <$> argument arg "インスタンス名が空です" nonEmpty) (key "instance")
+      axes <- traverse (\arg -> getValue arg >>= traverse (readAxes arg)) (key "axes")
+      pure (FontAxes sp <$> sequence name <*> fmap (fromMaybe []) (sequence axes))
+    _ -> Left (bad sp "引数の数が不正です")
+  where
+    bad at detail = fontControlDiagnostic at (builtinName command <> " の指定が不正です。 " <> detail)
+    named = fontControlArguments args
+    pos = [value | (Nothing, value) <- named]
+    key k = lookup (Just k) named
+    argument arg message parse = do
+      written <- getValue arg
+      traverse (maybe (Left (bad (A.locSpan arg) message)) Right . parse) written
+    required k message parse = case key k of
+      Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse
+      Nothing -> Left (bad sp (k <> " は必須です"))
+    cluster xs = case traverse plain (A.plainEscapes xs) of
+      Just parts | let text = T.concat parts, [_] <- graphemeClusters text, not (T.all isSpace text) -> Right text
+      _ -> Left (bad sp "スロットには命令を含まない書記素クラスタを一つ書きます")
+    plain (A.Located _ inline) = case inline of
+      A.Text t -> Just t
+      A.SoftBreak -> Just ""
+      _ -> Nothing
+    hasContent (A.Located _ inline) = case inline of
+      A.Text t -> not (T.all isSpace t)
+      A.SoftBreak -> False
+      _ -> True
+    makeCid text cid role collection _ = DirectCid sp cid role collection text
+    nonEmpty t = if T.null (T.strip t) then Nothing else Just t
+    readCollection t = case T.splitOn "-" t of
+      [registry, ordering] | not (T.null registry || T.null ordering) && not (T.any isSpace t) -> Just t
+      _ -> Nothing
+    readCid t
+      | not (T.null t) && T.all isDigit t,
+        let n = T.foldl' (\total c -> min 65536 (10 * total + ord c - ord '0')) 0 t,
+        n >= 1 && n <= 65535 =
+          Just n
+      | otherwise = Nothing
+    selector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
+    readSelector t = do
+      hex <- T.stripPrefix "U+" t
+      case readHex (T.unpack hex) of
+        [(n, "")] | T.length hex `elem` [4, 5], T.all isHexDigit hex, let v = chr n, selector v -> Just v
+        _ -> Nothing
+    readFeature (at, text) = case parseFeature text of
+      Just feature -> Right (at, featureText feature)
+      Nothing -> Left (bad at "OpenType の機能はタグと値をコンマで区切って指定します")
+    readAxes arg text = do
+      axes <- traverse (\(at, value) -> maybe (Left (bad at "軸は四文字のタグと有限な十進数で指定します")) Right (readAxis at value)) (locatedCommaValues arg text)
+      let duplicates = [(at, tag) | (previous, (at, tag, _)) <- zip (scanl (flip Set.insert) Set.empty [t | (_, t, _) <- axes]) axes, Set.member tag previous]
+      case duplicates of
+        (at, tag) : _ -> Left (bad at ("軸のタグが重複しています: " <> tag))
+        [] -> Right axes
+    readAxis at input = do
+      let (tag, rest) = T.breakOn "=" input
+      t <- T.stripPrefix "=" rest
+      let decimal = fromMaybe t (T.stripPrefix "+" t)
+          unsigned = fromMaybe decimal (T.stripPrefix "-" decimal)
+      if isFeatureTag tag && T.all (\c -> isDigit c || c == '.') unsigned
+        then do
+          q <- A.numberWord decimal
+          if all inInt64 [numerator q, denominator q] then Just (at, tag, q) else Nothing
+        else Nothing
+
+-- Spans of the elements of a plain quoted list. For an expression or an
+-- escaped string use the whole argument, which is the origin of its value.
+locatedCommaValues :: A.Located A.ArgValue -> Text -> [(SrcSpan, Text)]
+locatedCommaValues (A.Located sp arg) text =
+  let pieces = T.splitOn "," text
+      locate start written =
+        let strippedStart = T.stripStart written
+            trimmed = T.stripEnd strippedStart
+            first = start + utf8Size written - utf8Size strippedStart
+         in (start + utf8Size written + 1, (sp {spanStart = first, spanEnd = first + utf8Size trimmed}, trimmed))
+   in case arg of
+        A.StringLit _ | spanLength sp == utf8Size text + 2 -> snd (mapAccumL locate (spanStart sp + 1) pieces)
+        _ -> [(sp, T.strip piece) | piece <- pieces]
 
 -- | One decimal in zw, or the literal 0 (root ADR 0551).
 kern :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
@@ -1059,6 +1236,8 @@ withoutFillIn phrase place = fmap (mergeText . concat) . mapM one
       Kenten s sh xs -> pure . Kenten s sh <$> go xs
       Color s c xs -> pure . Color s c <$> go xs
       CharStyle s c xs -> pure . CharStyle s c <$> go xs
+      OpenTypeFeatures s features xs -> pure . OpenTypeFeatures s features <$> go xs
+      FontAxes s instanceName axes xs -> pure . FontAxes s instanceName axes <$> go xs
       Link s u xs -> pure . Link s u <$> go xs
       Lang s l xs -> pure . Lang s l <$> go xs
       Resolved s k l xs -> pure . Resolved s k l <$> go xs
@@ -1175,6 +1354,8 @@ withoutRubyKerns = fmap concat . mapM one
       Kenten sp sh xs -> pure . Kenten sp sh <$> withoutRubyKerns xs
       Color sp c xs -> pure . Color sp c <$> withoutRubyKerns xs
       CharStyle sp n xs -> pure . CharStyle sp n <$> withoutRubyKerns xs
+      OpenTypeFeatures sp features xs -> pure . OpenTypeFeatures sp features <$> withoutRubyKerns xs
+      FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> withoutRubyKerns xs
       Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
       Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs
       x -> pure [x]
@@ -1265,13 +1446,19 @@ knownBuiltinArguments signature = filter $ \case
 
 -- | Remove unknown keys before checking duplicates and evaluating the known arguments.
 prepareBuiltinArgs :: Text -> CommandSignature -> [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
-prepareBuiltinArgs name signature args =
-  expandBuiltinArgs name signature args >>= traverse finish
-  where
-    -- [kern] suppresses the kern when any keyword was supplied.
-    finish expanded
-      | name == "kern" = pure expanded
-      | otherwise = uniqueKeys (knownBuiltinArguments signature expanded)
+prepareBuiltinArgs name signature args = do
+  expanded <- expandBuiltinArgs name signature args
+  case expanded of
+    Nothing -> pure Nothing
+    Just values
+      -- [kern] suppresses the kern when any keyword was supplied.
+      | name == "kern" -> pure expanded
+      | otherwise -> do
+          let known = knownBuiltinArguments signature values
+          unique <- uniqueKeys known
+          if maybe False isFontControl (parseBuiltin name) && length unique /= length values
+            then pure Nothing
+            else pure (Just unique)
 
 -- | Only keywords from a spread need a diagnostic during evaluation.
 expandBuiltinArgs :: Text -> CommandSignature -> [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])

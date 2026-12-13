@@ -65,6 +65,28 @@ tests =
         a <- miniPdf realProvider False style "Some text.\n" [("fonts/serif.ttf", serif)]
         b <- miniPdf realProvider True style "Some text.\n" [("fonts/serif.ttf", serif)]
         a @?= b,
+      testCase "root ADR 0582 I3, I4, A2: inline coordinates share an embedded instance with the same coordinates" $ do
+        serif <- serifBytes
+        let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n"
+            source = "Plain [font-axes instance=\"Bold\": bold] [font-axes axes=\"wght=700\": same] [font-axes axes=\"wght=500\": medium].\n"
+        pdf <- miniPdf realProvider False style source [("fonts/serif.ttf", serif)]
+        programs <- filter isSfnt <$> inflateAll pdf
+        length programs @?= 3,
+      testCase "root ADR 0582 I5, A3: invalid inline settings agree in check, build, and preflight" $ do
+        serif <- serifBytes
+        let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n"
+        withSystemTempDirectory "golem-inline-font-check" $ \tmp -> do
+          writeFiles tmp [("manifest.toml", miniManifest), ("style.toml", style), ("a.gm", "[font-axes axes=\"wght=900.000001\": Text.]\n"), ("fonts/serif.ttf", serif)]
+          let opts = defaultOptions tmp
+              onlyAxis = map (\d -> (diagCode d, diagSpan d)) . filter ((== DiagnosticCode "G08112") . diagCode)
+          checked <- build opts {optCheckOnly = True}
+          built <- build opts
+          preflighted <- preflight (defaultPreflightOptions tmp)
+          let buildDiags = onlyAxis (brDiagnostics built)
+          map fst buildDiags @?= [DiagnosticCode "G08112"]
+          onlyAxis (brDiagnostics checked) @?= buildDiags
+          onlyAxis (prDiagnostics preflighted) @?= buildDiags
+          brWritten built @?= [],
       testCase "G08110, G08111, G08112: an unknown instance, an unknown axis and a value outside the axis stop the PDF, in golem build and golem check, but not HTML" $ do
         serif <- serifBytes
         let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\ninstance = \"Heavy\"\naxes = { wdth = 90, wght = 1000 }\n"

@@ -28,6 +28,8 @@ import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverrides, preprocess)
+import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
+import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
@@ -298,9 +300,18 @@ run = \case
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
-  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
+  Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
+
+-- | Pass the LSP only the face metadata it needs for completion.
+readFontMetadata :: FontMetadataReader
+readFontMetadata bytes = do
+  loaded <- loadFont bytes
+  pure $ case loaded of
+    Left _ -> Nothing
+    Right font ->
+      Just (FontMetadata (fontInstanceNames font) [(axisTag axis, axisDefault axis) | axis <- fontAxes font])
 
 {- | golem explain (golem-cli ADR 0005, 0009): the sections of the codes in
 the order given, each once (by 'dedupKey', docs/adr/0164), a blank

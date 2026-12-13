@@ -41,6 +41,8 @@ genInlineWith mr =
   Gen.recursive
     Gen.choice
     ( [ Text <$> genSpan <*> genText,
+        VariationGlyph <$> genSpan <*> Gen.element ['葛', '㐂'] <*> Gen.element ['\xFE00', '\xE0100', '\xE0101'],
+        DirectCid <$> genSpan <*> ((,) <$> genSpan <*> Gen.int (Range.linear 1 65535)) <*> ((,"body") <$> genSpan) <*> ((,"Adobe-Japan1") <$> genSpan) <*> Gen.element ["葛", "日"],
         Tcy <$> genSpan <*> Gen.choice [TcyLiteral <$> genText, TcyNumber <$> genRational],
         Warichu <$> genSpan <*> genText,
         Upright <$> genSpan <*> genText,
@@ -63,6 +65,8 @@ genInlineWith mr =
     [ Kenten <$> genSpan <*> Gen.maybe genText <*> sub,
       Color <$> genSpan <*> genText <*> sub,
       CharStyle <$> genSpan <*> genText <*> sub,
+      OpenTypeFeatures <$> genSpan <*> Gen.list (Range.linear 1 3) ((,) <$> genSpan <*> Gen.element ["smcp", "-liga", "salt=2"]) <*> fontScope,
+      FontAxes <$> genSpan <*> Gen.maybe ((,"Bold") <$> genSpan) <*> Gen.list (Range.singleton 1) ((\at value -> (at, "wght", value)) <$> genSpan <*> genRational) <*> fontScope,
       -- the body of a note: paragraphs without a style, one for a sidenote (docs/adr/0263); a label or none (root ADR 0422)
       Note <$> genSpan <*> Gen.int (Range.linear 1 99) <*> Gen.maybe genText <*> Gen.list (Range.linear 1 3) para,
       Sidenote <$> genSpan <*> Gen.int (Range.linear 1 99) <*> Gen.maybe genText <*> fmap pure para,
@@ -79,6 +83,7 @@ genInlineWith mr =
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)
+    fontScope = Gen.list (Range.linear 1 3) (genInlineWith mr)
     para = (\sp is -> Block sp Nothing Nothing (Paragraph Nothing is)) <$> genSpan <*> Gen.list (Range.linear 0 3) genInline
     citeItems = do
       keys <- nub <$> Gen.list (Range.linear 1 3) genText

@@ -7,14 +7,18 @@ module Golem.Typeset.FontProvider
   ( golemFontProvider,
     cffFontProgram,
     pdfFontDiagnostics,
+    scopedCoordinates,
+    webInlineFontAxes,
     toUnicodeOf,
     actualTextOf,
   )
 where
 
 import Control.Applicative ((<|>))
+import Control.Monad (foldM)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
+import Data.Either (fromLeft)
 import Data.Function (on)
 import Data.Functor ((<&>))
 import Data.List (find, groupBy, mapAccumL, nub)
@@ -27,15 +31,19 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Font
 import Golem.Font.Cff (CffCheck (..), CffResult (..), SeacError (..), checkCffReferences)
+import Golem.Html (HtmlAxisResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
+import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.Orientation (turnsInVertical)
 import Golem.Pdf qualified as P
 import Golem.Project.Feature (normalFeatureTexts)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
+import Golem.Project.Style.Local (LocalStyles)
 import Golem.Project.Style.Types (FontRole (..), Style (..), UnicodeFontRule (..))
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
+import Golem.Typeset.Fonts (InlineFontCheck, bookFontControls)
 import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (isDualCharacter)
@@ -49,7 +57,17 @@ G08003, G08004); G08005 is checked only when all are loaded. The
 diagnostics are at the top of @fid@ (golem-driver ADR 0016).
 -}
 golemFontProvider :: FontProvider
-golemFontProvider = FontProvider $ \files fid style locals ->
+golemFontProvider =
+  BookFontProvider
+    (\files fid style locals -> fmap (fmap fst) (loadWithControls files fid style locals [] []))
+    ( \files fid style locals book ->
+        let (scopes, directRoles, glyphs) = bookFontControls book
+            keep (fonts, validate) = (fonts, if glyphs || not (null scopes) then Just validate else Nothing)
+         in fmap (fmap keep) (loadWithControls files fid style locals (nubOrd scopes) directRoles)
+    )
+
+loadWithControls :: Files -> FileId -> Style -> [LocalStyles] -> [[AxisSetting]] -> [Text] -> IO (Either [Diagnostic] (LoadedFonts, InlineFontCheck))
+loadWithControls files fid style locals scopes directRoles =
   let body = bodyRole style
       err code = diagnostic code Error (mkSpan fid 0 0)
       read' path = do
@@ -74,7 +92,7 @@ golemFontProvider = FontProvider $ \files fid style locals ->
         -- reported by the driver before the fonts are loaded; kept for a provider used alone
         ds@(_ : _) -> pure (Left ds)
         [] -> do
-          let roles = [(r, fr) | r <- usedRoles style locals, Just fr <- [Map.lookup r (stFonts style)]]
+          let roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles), Just fr <- [Map.lookup r (stFonts style)]]
               basicKeys = [(p, roleInstance fr) | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]]
               ruleKeys = [(ufFont rule, defaultInstance) | (_, fr) <- roles, rule <- frUnicodeFonts fr]
               keys = nubOrd (basicKeys <> ruleKeys)
@@ -98,8 +116,8 @@ golemFontProvider = FontProvider $ \files fid style locals ->
               fileErrors = nub [d | p <- paths, ((p', _), Left (Left d)) <- Map.toList loadedKeys, p' == p]
               -- the instances of each role and face (G08110, G08111, G08112; Golem ADR 0358)
               roleErrors = [d | (r, fr) <- roles, p <- nubOrd (catMaybes [frJa fr, frLatin fr]), Just (Left (Right es)) <- [Map.lookup (p, roleInstance fr) loadedKeys], d <- instanceDiagnostics fid r p es]
-          pure $ case fileErrors <> roleErrors of
-            ds@(_ : _) -> Left ds
+          case fileErrors <> roleErrors of
+            ds@(_ : _) -> pure (Left ds)
             [] ->
               let -- faces in order: body Japanese, body Latin, then the other roles by name; the same bytes at the same coordinates are one face
                   ordered = concat [catMaybes [ja, la] | (_, _, ja, la) <- roleFiles] <> [f | (_, fr) <- roles, (_, f) <- ruleFiles fr]
@@ -110,16 +128,103 @@ golemFontProvider = FontProvider $ \files fid style locals ->
                   ruleFaces = Map.fromList [(r, [(predicates, faceOf f) | (predicates, f) <- ruleFiles fr]) | (r, fr) <- roles, not (null (frUnicodeFonts fr))]
                   clashes =
                     [ (n, p1, p2)
-                    | ((_, f1, p1), i) <- zip faces [0 :: Int ..],
-                      ((_, f2, p2), j) <- zip faces [0 ..],
+                    | ((b1, f1, p1), i) <- zip faces [0 :: Int ..],
+                      ((b2, f2, p2), j) <- zip faces [0 ..],
                       i < j,
+                      b1 /= b2,
                       let n = fontPostScriptName f1,
                       not (T.null n),
                       n == fontPostScriptName f2
                     ]
                in case clashes of
-                    ((n, p1, p2) : _) -> Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")]
-                    [] -> Right (provide fid [(f, p) | (_, f, p) <- faces] body roleFaces ruleFaces)
+                    ((n, p1, p2) : _) -> pure (Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")])
+                    [] -> do
+                      (allFaces, variants) <- loadVariants fid faces scopes
+                      pure (Right (provide fid [(f, p) | (_, f, p) <- allFaces] body roleFaces ruleFaces variants))
+
+type Face = (BS.ByteString, Font, FilePath)
+
+type Variants = Map.Map (Int, [AxisSetting]) (Either [Diagnostic] Int)
+
+{- | Resolve the scope for each possible base face. Only a face actually
+selected for text reports its errors. Equal locations share one face.
+-}
+loadVariants :: FileId -> [Face] -> [[AxisSetting]] -> IO ([Face], Variants)
+loadVariants fid faces scopes = do
+  ((_, _, additions), variants) <- foldM load ((index, length faces, []), Map.empty) requests
+  pure (faces <> reverse additions, variants)
+  where
+    index = Map.fromList [((bytes, fontCoordinates font), i) | (i, (bytes, font, _)) <- zip [0 ..] faces]
+    requests = [(i, face, stack) | (i, face) <- zip [0 ..] faces, stack <- scopes]
+    load (state@(known, next, acc), variants) (i, (bytes, font, path), stack) =
+      let save st result = pure (st, Map.insert (i, stack) result variants)
+       in case scopedCoordinates fid path font stack of
+            Left ds -> save state (Left ds)
+            Right coords ->
+              let key = (bytes, coords)
+               in case Map.lookup key known of
+                    Just j -> save state (Right j)
+                    Nothing -> do
+                      loaded <- loadFontAt (FontInstance Nothing coords) bytes
+                      case loaded of
+                        Right varied -> save (Map.insert key next known, next + 1, (bytes, varied, path) : acc) (Right next)
+                        Left _ -> save state (Left [diagnostic "G08003" Error (mkSpan fid 0 0) ("フォントを読み込めません: " <> T.pack path)])
+
+scopedCoordinates :: FileId -> FilePath -> Font -> [AxisSetting] -> Either [Diagnostic] [(Text, Double)]
+scopedCoordinates fid path font = foldM apply (fontCoordinates font)
+  where
+    bounds = Map.fromList [(axisTag a, (axisMinimum a, axisMaximum a)) | a <- fontAxes font]
+    apply outer (AxisSetting name axes) =
+      let requested = FontInstance (snd <$> name) [(tag, fromRational v) | (_, tag, v) <- axes]
+          source = \case
+            UnknownInstance _ -> maybe (mkSpan fid 0 0) fst name
+            UnknownAxis tag -> axisSource tag
+            AxisOutOfRange tag _ _ -> axisSource tag
+          axisSource tag = fromMaybe (mkSpan fid 0 0) (lookup tag [(t, at) | (at, t, _) <- axes])
+          outside = [AxisOutOfRange tag (fromRational v) (lo, hi) | (_, tag, v) <- axes, Just (lo, hi) <- [Map.lookup tag bounds], v < toRational lo || v > toRational hi]
+          result = fontInstanceCoordinates font requested
+          errors = fromLeft [] result
+          located e = [(d {diagSpan = source e}) | d <- instanceDiagnostics fid "inline" path [e]]
+          failures = concatMap located (nub (errors <> outside))
+       in case (failures, result, name) of
+            ([], Right coords, Just _) -> Right coords
+            ([], Right coords, Nothing) -> Right [(tag, if any (\(_, t, _) -> t == tag) axes then fromMaybe v (lookup tag coords) else v) | (tag, v) <- outer]
+            (_, _, _) -> Left failures
+
+{- | Only the web builds with inline axes load these faces. CFF2 fonts can
+be used on the web, and diagnoses only attach to faces selected by text.
+-}
+webInlineFontAxes :: Files -> FileId -> [(Text, FontRole)] -> IO HtmlAxisResolver
+webInlineFontAxes files fid roles = do
+  let entries = [(role, side, p, roleInstance fr) | (role, fr) <- roles, (side, Just p) <- [(False, frJa fr), (True, frLatin fr)]]
+      paths = nubOrd [p | (_, _, p, _) <- entries]
+  contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) paths
+  faces <- Map.fromList <$> mapM (load contents) entries
+  pure $ \role latin scope -> do
+    (family, path, font) <-
+      Map.lookup (role, latin) faces
+        <|> Map.lookup (role, not latin) faces
+        <|> Map.lookup ("body", latin) faces
+        <|> Map.lookup ("body", not latin) faces
+    pure (family, font >>= \f -> scopedCoordinates fid path f [AxisSetting name axes | (name, axes) <- scope])
+  where
+    read' path =
+      filesResolve files path >>= \case
+        Right rel -> Right <$> filesRead files rel
+        Left e -> pure (Left [diagnostic "G03279" Error (mkSpan fid 0 0) (T.pack (pathErrorMessage e <> ": " <> path))])
+    load contents (role, latin, path, instance') = do
+      let errorAtStart code = diagnostic code Error (mkSpan fid 0 0)
+          unreadable = errorAtStart "G08003" ("フォントを読み込めません: " <> T.pack path)
+      face <- case Map.lookup path contents of
+        Just (Right bytes) ->
+          loadFontAt instance' bytes >>= \case
+            Right font -> pure (Right font)
+            Left Unreadable -> pure (Left [unreadable])
+            Left (InstanceErrors es) -> pure (Left (instanceDiagnostics fid role path es))
+            Left (EmbeddingRestricted _) -> pure (Left [errorAtStart "G08004" ("ライセンスが埋め込みを禁じているフォントです: " <> T.pack path)])
+        Just (Left ds) -> pure (Left ds)
+        Nothing -> pure (Left [unreadable])
+      pure ((role, latin), (htmlFontFamily role latin, path, face))
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
 embedded in the PDF. At the top of @fid@, as the other font diagnostics.
@@ -195,43 +300,53 @@ and its OpenType features. A role that is not loaded is the body role.
 The measures are kept by the shaping too: its features change them
 (docs/adr/0020).
 -}
-provide :: FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> LoadedFonts
-provide fid faces body roles ruleFaces =
-  LoadedFonts
-    { lfAdvance = advance,
-      -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
-      lfWordAdvance = \s t -> sum (map shAdvance (shaped s t)),
-      -- the pair shaped together less the two shaped apart (docs/adr/0020)
-      lfPairKern = \s a b -> pairKern (s, T.pack [a, b]),
-      lfShape = shaped,
-      lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
-      lfCode = glyphCid . fontAt,
-      lfEmbed = embed,
-      lfEmBoxCentral = \ix -> let f = fontAt ix in toInteger (fontEmBoxCentral f) % toInteger (fontUnitsPerEm f),
-      lfCapHeight = \ix -> let f = fontAt ix; (_, _, cap) = fontExtents f in toInteger cap % toInteger (fontUnitsPerEm f),
-      -- the path in style.toml and the form of a face (golem-cli ADR 0006)
-      lfFaceFile = \ix -> let (f, p) = faceAt ix in (p, faceForm f),
-      -- the ink box of a glyph from FreeType, in em (golem-driver ADR 0019)
-      lfInkBox = \ix g ->
-        let f = fontAt ix
-            em v = toInteger v % toInteger (fontUnitsPerEm f)
-         in (\m -> let (x0, y0, x1, y1) = gmBBox m in (em x0, em y0, em x1, em y1)) <$> glyphMetrics f g,
-      lfRoleFeatures = \role -> let (_, _, fs, _) = roleOf role in fs,
-      lfPunctuationProportional = \role -> let (_, _, _, allowed) = roleOf role in allowed,
-      -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
-      lfHasFeature = fontHasFeature . fontAt
-    }
+provide :: FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> Variants -> (LoadedFonts, InlineFontCheck)
+provide fid faces body roles ruleFaces variants =
+  (fonts, validate)
   where
+    fonts =
+      LoadedFonts
+        { lfAdvance = advance,
+          -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
+          lfWordAdvance = \s t -> sum (map shAdvance (shaped s t)),
+          -- the pair shaped together less the two shaped apart (docs/adr/0020)
+          lfPairKern = kern,
+          lfShape = shaped,
+          lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
+          lfCode = glyphCid . fontAt,
+          lfEmbed = embed,
+          lfEmBoxCentral = \ix -> let f = fontAt ix in toInteger (fontEmBoxCentral f) % toInteger (fontUnitsPerEm f),
+          lfCapHeight = \ix -> let f = fontAt ix; (_, _, cap) = fontExtents f in toInteger cap % toInteger (fontUnitsPerEm f),
+          -- the path in style.toml and the form of a face (golem-cli ADR 0006)
+          lfFaceFile = \ix -> let (f, p) = faceAt ix in (p, faceForm f),
+          -- the ink box of a glyph from FreeType, in em (golem-driver ADR 0019)
+          lfInkBox = \ix g ->
+            let f = fontAt ix
+                em v = toInteger v % toInteger (fontUnitsPerEm f)
+             in (\m -> let (x0, y0, x1, y1) = gmBBox m in (em x0, em y0, em x1, em y1)) <$> glyphMetrics f g,
+          lfRoleFeatures = \role -> let (_, _, fs, _) = roleOf role in fs,
+          lfPunctuationProportional = \role -> let (_, _, _, allowed) = roleOf role in allowed,
+          -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
+          lfHasFeature = fontHasFeature . fontAt
+        }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}
     advanceOf = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)))
-    advance s c = advanceOf (s, T.singleton c)
+    advance s c = case s of
+      Shaping {} -> advanceOf (s, T.singleton c)
+      ScopedShaping {} -> sum (map shAdvance (shapeText s (T.singleton c)))
     pairKern = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)) - sum [advance s c | c <- T.unpack t])
+    kern s a b = case s of
+      Shaping {} -> pairKern (s, T.pack [a, b])
+      ScopedShaping {shInlineGlyph = Nothing} -> sum (map shAdvance (shapeText s (T.pack [a, b]))) - advance s a - advance s b
+      ScopedShaping {} -> 0
     {- the shaping of words and runs is remembered too, so that a text
     shaped in the composition is not shaped again when it is drawn, nor in
     the second round of the page references (docs/adr/0253) -}
     shapedOf = memoWith key unkey (uncurry shapeText)
-    shaped = curry shapedOf
+    shaped s t = case s of
+      Shaping {} -> shapedOf (s, t)
+      ScopedShaping {} -> shapeText s t
     -- the roles by their order in the table, a short key (docs/adr/0253)
     key = shapingTextKey (Map.keys roles)
     unkey = fromShapingTextKey (Map.keys roles)
@@ -257,8 +372,19 @@ provide fid faces body roles ruleFaces =
     glyphs vert leaves as they are, and whose first character is R or Tr in
     UAX #50, is turned: its horizontal glyphs and advances (golem-driver ADR
     0015). The clusters are numbered by character in the whole text. -}
-    shapeText (Shaping role vertical extra dual) t =
-      let (_, la, roleFeatures, _) = roleOf role
+    shapeText s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
+      either (const []) (uncurry directGlyph) (resolveCid s request t)
+      where
+        directGlyph ix gid =
+          let f = fontAt ix
+              metric = if shVertical s then gmVerticalAdvance else gmAdvance
+           in [Shaped ix gid (toInteger (metric m) % toInteger (fontUnitsPerEm f)) t False 0 (0, 0) ClusterWhole | Just m <- [glyphMetrics f gid]]
+    shapeText s t =
+      let role = shRole s
+          vertical = shVertical s
+          extra = shExtra s
+          dual = shLatinDual s
+          (_, la, roleFeatures, _) = roleOf role
           -- the last value of each tag, in the normal form (docs/adr/0268)
           features = normalTexts (roleFeatures <> extra)
           shapeIn f r dir = shapeUnits f ((shapeRequest r) {srDirection = dir, srFeatures = features})
@@ -271,7 +397,7 @@ provide fid faces body roles ruleFaces =
              in Shaped ix g (em f (if dir == Vertical then negate ya else xa)) (clusterText r starts c) turned c (em f (xo + ox), em f (yo + oy)) ClusterWhole
           clusters gs = [(c, [x | x@(_, c', _) <- gs, c' == c]) | c <- nubOrd [c | (_, c, _) <- gs]]
           gids = map (\(g, _, _) -> g)
-          run (ix, r) = withParts $ case () of
+          run (base, r) = withParts $ case () of
             _
               | not vertical -> let gs = shapeIn f r Horizontal in map (glyph ix f r (startsOf gs) False Horizontal) gs
               | latinRun -> let gs = shapeIn f r Vertical in map (glyph ix f r (startsOf gs) False Vertical) gs
@@ -289,6 +415,7 @@ provide fid faces body roles ruleFaces =
                         | (c, vs) <- clusters vgs
                         ]
             where
+              ix = variedIndex s base
               f = fontAt ix
               -- a run for which fontFor chose the Latin face
               latinRun = isJust la && maybe False (latinIn dual . fst) (T.uncons r)
@@ -325,7 +452,7 @@ provide fid faces body roles ruleFaces =
           -- compensate when centring the horizontal glyph in a vertical cell.
           emoji p =
             let r = clusterSource p
-                base = clusterFallback p
+                base = variedIndex s (clusterFallback p)
                 draw ix gid horizontalAdvance dx dy =
                   let f = fontAt ix
                       offset
@@ -342,7 +469,7 @@ provide fid faces body roles ruleFaces =
                               Just (draw ix g (em f xa) (em f xo) (em f yo))
                         _ -> Nothing
                 missing = draw base 0 (maybe 1 (em (fontAt base) . gmAdvance) (glyphMetrics (fontAt base) 0)) 0 0
-                selected = clusterFace p
+                selected = variedIndex s (clusterFace p)
              in (r, [fromMaybe missing (one selected <|> (if selected == base then Nothing else one base))])
           selectFace = ruleFace role
           plan r =
@@ -368,6 +495,45 @@ provide fid faces body roles ruleFaces =
           -- Convert the byte offsets within a run to character indices in t.
           inText r start sh = sh {shCluster = start + T.length (TE.decodeUtf8Lenient (BS.take (shCluster sh) (TE.encodeUtf8 r)))}
        in concat [map (inText r start) gs | ((r, gs), start) <- zip fragments offsets]
+    variedIndex ScopedShaping {shAxes = scope} base =
+      case Map.lookup (base, scope) variants of
+        Just (Right ix) -> ix
+        _ -> base
+    variedIndex Shaping {} base = base
+    axesErrors ScopedShaping {shAxes = scope} bases =
+      nub [d | ix <- bases, Just (Left ds) <- [Map.lookup (ix, scope) variants], d <- ds]
+    axesErrors Shaping {} _ = []
+    resolveCid s request t =
+      case request of
+        CidRequest (cidAt, cid) (roleAt, role) (collectionAt, collection)
+          | Map.notMember role roles -> Left [diagnostic "G08120" Error roleAt ("指定したフォントの役割がありません: " <> role)]
+          | otherwise ->
+              let base = maybe 0 (fontFor (shLatinDual s) role . fst) (T.uncons t)
+                  ix = variedIndex s base
+                  f = fontAt ix
+                  system = (\ros -> csiRegistry ros <> "-" <> csiOrdering ros) <$> fontCidSystemInfo f
+                  axisDs = axesErrors s [base]
+               in if not (null axisDs)
+                    then Left axisDs
+                    else
+                      if system /= Just collection
+                        then Left [diagnostic "G08120" Error collectionAt ("指定したフォントの CID 集合が一致しません: " <> collection)]
+                        else case glyphForCid f cid of
+                          Just gid -> Right (ix, gid)
+                          Nothing -> Left [diagnostic "G08121" Error cidAt ("指定した CID がフォントにありません: " <> T.pack (show cid))]
+        VariationRequest {} -> Left []
+    validate s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
+      fromLeft [] (resolveCid s request t)
+    validate s@ScopedShaping {shInlineGlyph = request} t =
+      let gs = shaped s t
+          actual = nubOrd (map shFace gs)
+          ds = axesErrors s actual
+       in case request of
+            Just (VariationRequest at c selector)
+              | null ds && not (any (\i -> isJust (variationGlyph (fontAt i) c selector)) actual) ->
+                  [diagnostic "G08119" Error at ("フォントに指定した異体字シーケンスがありません: " <> T.pack [c, selector])]
+            _ -> ds
+    validate Shaping {} _ = []
     {- the text of a glyph for ToUnicode: its whole cluster, from its byte
     offset to the start of the next cluster of the run (golem-driver ADR
     0030), without variation selectors, so that a variant is found by its
@@ -404,7 +570,10 @@ provide fid faces body roles ruleFaces =
           read' = [(g, glyphMetrics f g) | g <- gids]
           metrics = [(g, m) | (g, Just m) <- read']
           (asc, desc, cap) = fontExtents f
-          name = subsetTag gids <> "+" <> (if T.null (fontPostScriptName f) then "GolemFont" else fontPostScriptName f)
+          psName = if T.null (fontPostScriptName f) then "GolemFont" else fontPostScriptName f
+          sameName (earlier, _) = fontPostScriptName earlier == fontPostScriptName f
+          instanceSuffix = if any sameName (take ix faces) then "-" <> T.pack (show ix) else ""
+          name = subsetTag gids <> "+" <> psName <> instanceSuffix
           (bx0, by0, bx1, by1) = foldr (\(_, m) (a, b, c, d) -> let (x0, y0, x1, y1) = gmBBox m in (min a x0, min b y0, max c x1, max d y1)) (0, 0, 0, 0) metrics
           -- the used references of the CFF table, before the subset (Golem ADR 0357, Golem ADR 0390)
           checked = if fontIsCff f then checkCffReferences (fontBytes f) (0 : gids) else CffResult CffInTable [] [] []

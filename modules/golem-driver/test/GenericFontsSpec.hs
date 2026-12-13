@@ -76,6 +76,36 @@ genericFontsTests =
       with' <- withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp -> map diagCode . brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optProfile = Prod}
       without <- withFontProject (Just "generic") Nothing Nothing [] $ \tmp -> map diagCode . brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optProfile = Prod}
       with' @?= without,
+    testCase "root ADR 0582 I3, I5: generic axis CSS preserves the scope and diagnoses an unresolved instance" $
+      forM_ [[], fakeFontFiles] $ \files ->
+        withFontProject (Just "generic") Nothing Nothing files $ \tmp -> do
+          let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+          BS.writeFile (tmp </> "a.gm") "[font-axes axes=\"wght=610\": first [font-axes axes=\"wght=700,wdth=80\": second] third]\n"
+          report <- build opts
+          map diagCode (brDiagnostics report) @?= []
+          let range = "font-variation-settings: &quot;wdth&quot; 80, &quot;wght&quot; 700"
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          xhtml <- epubText tmp "OEBPS/a.xhtml"
+          forM_ [html, xhtml] $ \page -> assertBool "both properties in the inner scope" (range `T.isInfixOf` page)
+          BS.writeFile (tmp </> "a.gm") "[font-axes instance=\"Bold\": second]\n"
+          checked <- build opts {optCheckOnly = True}
+          written <- build opts
+          let errors = filter isError . brDiagnostics
+          map diagCode (errors checked) @?= [DiagnosticCode "G08110"]
+          errors written @?= errors checked
+          doesFileExist (tmp </> "build/html/a.html") >>= assertBool "stale HTML removed" . not
+          doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "stale EPUB removed" . not,
+    testCase "root ADR 0582 I4, A2: a name unresolvable in generic Web still produces a PDF" $ do
+      serif <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      let manifest = manifestOf "[targets.pdf]\n\n[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n"
+          style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n"
+      withProjectOf manifest style [("fonts/serif.ttf", serif)] $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "[font-axes instance=\"Bold\": Bold]\n"
+        report <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
+        map diagCode (filter isError (brDiagnostics report)) @?= [DiagnosticCode "G08110"]
+        assertBool "one PDF was written" (length (filter (T.isSuffixOf ".pdf" . T.pack) (brWritten report)) == 1)
+        doesFileExist (tmp </> "build/html/a.html") >>= assertBool "no HTML written" . not
+        doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "no EPUB written" . not,
     testCase "root ADR 0423 I4: with fonts = \"generic\", a font outside the project is still G03279" $
       withProjectOf (manifestOf "[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n") (horizontalStyle <> "\n[fonts.body]\nja = \"../fonts/a.otf\"\n") [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}

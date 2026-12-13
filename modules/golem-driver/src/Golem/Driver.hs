@@ -1,5 +1,6 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE ForeignFunctionInterface #-}
+{-# LANGUAGE RankNTypes #-}
 
 {- | The build pipeline (golem-driver ADR 0001): project → parse → S0 → S1
 → outputs. PDF (S2 and later) is added by golem-driver ADR 0002.
@@ -48,6 +49,7 @@ module Golem.Driver
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Exception (IOException, SomeException, try)
 #if !defined(wasm32_HOST_ARCH)
 import Control.Exception qualified as Exception
@@ -99,6 +101,7 @@ import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pag
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
 import Golem.Preflight.View (View)
 import Golem.Project
+import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Checks (parseStyle)
@@ -112,7 +115,7 @@ import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
-import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics)
+import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes)
 import Golem.Typeset.Svg (drawingSvg, figureColor, recolorFigure, svgDrawing)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive)
@@ -373,17 +376,36 @@ buildCore inMemory opts0 = do
         _ -> do
           {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
           G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
-          fitDiags <- case evBook e of
+          checkPdfDiags <- case evBook e of
             Just book
               | optCheckOnly opts,
                 pdfAny,
                 not (hasErrors (finish evDiags)),
                 null marksDiags,
-                any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || holdsDistribute book -> do
+                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
+                    checkFonts = bookHasInline isInlineFontControl book,
+                checkFit || checkFonts -> do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
-                  fitCharacterDiagnostics (optFonts opts) (pdfInputOf opts e diagFid book bib)
+                  let input = pdfInputOf opts e diagFid book bib
+                  fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
+                  inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
+                  pure (fitDiags <> inlineDiags)
             _ -> pure []
-          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf fitDiags)) infos [], Nothing, bleed, Just targets)
+          checkWebDiags <- case evBook e of
+            Just book
+              | optCheckOnly opts,
+                any (`elem` targets) [TargetHtml, TargetEpub],
+                not (hasErrors (finish evDiags)),
+                bookHasInline isFontAxes book -> do
+                  let modes = webFontModes declared targets
+                  resolver <- webAxisResolver opts e diagFid missing book (or modes)
+                  let sites =
+                        [ renderXhtml (htmlConfig (optProfile opts == Dev) embed e book missing Map.empty (resolver embed)) (projectFiles project) book
+                        | embed <- modes
+                        ]
+                  pure (nub (concatMap siteDiagnostics sites))
+            _ -> pure []
+          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
@@ -406,9 +428,22 @@ withoutBookDuplicates early (d : ds) =
 bookFindingKey :: Diagnostic -> (DiagnosticCode, SrcSpan, Text)
 bookFindingKey d = (diagCode d, diagSpan d, diagMessage d)
 
--- | Whether a book holds a [distribute], at any depth of its blocks and inlines (root ADR 0491).
-holdsDistribute :: Book -> Bool
-holdsDistribute book = any (any block . docBlocks) (bookDocs book)
+isDistribute :: InlineF r -> Bool
+isDistribute Distribute {} = True
+isDistribute _ = False
+
+isInlineFontControl :: InlineF r -> Bool
+isInlineFontControl VariationGlyph {} = True
+isInlineFontControl DirectCid {} = True
+isInlineFontControl value = isFontAxes value
+
+isFontAxes :: InlineF r -> Bool
+isFontAxes FontAxes {} = True
+isFontAxes _ = False
+
+-- | Find inline commands before running the PDF checks that need layout.
+bookHasInline :: (forall r. InlineF r -> Bool) -> Book -> Bool
+bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
   where
     block :: Block -> Bool
     block (Block _ _ _ b) = case b of
@@ -423,21 +458,24 @@ holdsDistribute book = any (any block . docBlocks) (bookDocs book)
       FrameBlock _ bs -> any block bs
       _ -> False
     inline :: InlineF r -> Bool
-    inline = \case
-      Distribute {} -> True
-      Ruby _ _ a -> any inline (raBase a)
-      Kenten _ _ xs -> any inline xs
-      Color _ _ xs -> any inline xs
-      CharStyle _ _ xs -> any inline xs
-      Link _ _ xs -> any inline xs
-      Lang _ _ xs -> any inline xs
-      Resolved _ _ _ xs -> any inline xs
-      Note _ _ _ bs -> any block bs
-      Sidenote _ _ _ bs -> any block bs
-      Endnote _ _ _ bs -> any block bs
-      Cite _ items -> any inline (citeInlines items)
-      ChannelItem _ c -> any inline (ciBody c)
-      _ -> False
+    inline x =
+      matches x || case x of
+        Distribute _ _ xs -> any inline xs
+        OpenTypeFeatures _ _ xs -> any inline xs
+        FontAxes _ _ _ xs -> any inline xs
+        Ruby _ _ a -> any inline (raBase a)
+        Kenten _ _ xs -> any inline xs
+        Color _ _ xs -> any inline xs
+        CharStyle _ _ xs -> any inline xs
+        Link _ _ xs -> any inline xs
+        Lang _ _ xs -> any inline xs
+        Resolved _ _ _ xs -> any inline xs
+        Note _ _ _ bs -> any block bs
+        Sidenote _ _ _ bs -> any block bs
+        Endnote _ _ _ bs -> any block bs
+        Cite _ items -> any inline (citeInlines items)
+        ChannelItem _ c -> any inline (ciBody c)
+        _ -> False
 
 {- | G08102 (docs/adr/0123): a figure of the source whose image HTML and
 EPUB copy (its web image, or itself) would be written under
@@ -932,38 +970,70 @@ writeTargetsChecked inMemory opts e diagFid book missing targets = do
   let root = optRoot opts
       ft = projectFiles (evProject e)
   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
-  let hcfgOf embed = htmlConfig (optProfile opts == Dev) embed e book missing bib
+  let declared = manifestTargets (projectManifest (evProject e))
+      modes = webFontModes declared targets
+  resolver <- webAxisResolver opts e diagFid missing book (or modes)
+  let hcfgOf embed = htmlConfig (optProfile opts == Dev) embed e book missing bib (resolver embed)
       originalSite = renderXhtml (hcfgOf True) ft book
-      declared = manifestTargets (projectManifest (evProject e))
   (webBook, webDiags) <-
-    if any (`elem` targets) [TargetHtml, TargetEpub]
-      then do
+    if null modes
+      then pure (book, [])
+      else do
         (colored, ds) <- recolorWebFigures opts (evStyle e) book originalSite
         if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
-      else pure (book, [])
   {- the site with the fonts embedded or of generic families (docs/adr/0423),
   in the HTML syntax for HTML and in the XHTML syntax for EPUB (root ADR 0432) -}
-  let web render fonts = let hcfg = hcfgOf (fonts == WebFontsEmbed) in (hcfg, render hcfg ft webBook)
+  let web dir render fonts write = do
+        let hcfg = hcfgOf (fonts == WebFontsEmbed)
+            site = render hcfg ft webBook
+            ds = siteDiagnostics site
+        if null ds && null webDiags
+          then write hcfg ft webBook site
+          else cleanDir (root </> "build" </> dir) >> pure ([], ds, Nothing)
   results <- forM targets $ \case
-    TargetHtml | not (null webDiags) -> cleanDir (root </> "build" </> "html") >> pure ([], [], Nothing)
-    TargetEpub | not (null webDiags) -> cleanDir (root </> "build" </> "epub") >> pure ([], [], Nothing)
-    TargetHtml -> let (hcfg, site) = web renderHtml (tgHtmlFonts declared) in writeHtmlTarget root hcfg ft webBook site
-    TargetEpub -> let (hcfg, site) = web renderXhtml (tgEpubFonts declared) in writeEpubTarget opts e hcfg ft webBook site
+    TargetHtml -> web "html" renderHtml (tgHtmlFonts declared) (writeHtmlTarget root)
+    TargetEpub -> web "epub" renderXhtml (tgEpubFonts declared) (writeEpubTarget opts e)
     TargetText -> writeTextTarget root (optProfile opts == Dev) e bib ft book
     -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
     TargetPdf -> writePdfTarget inMemory True (TargetPdfScreen `elem` targets) opts e diagFid book bib
     TargetPdfScreen
       | TargetPdf `elem` targets -> pure ([], [], Nothing)
       | otherwise -> writePdfTarget inMemory False True opts {optMarks = NoMarks} e diagFid book bib
-  pure (concat [w | (w, _, _) <- results], webDiags <> concat [d | (_, d, _) <- results], listToMaybe [x | (_, _, Just x) <- results])
+  let rawDiags = concat [d | (_, d, _) <- results]
+      otherDiags = if null modes || not (bookHasInline isFontAxes book) then rawDiags else nub rawDiags
+  pure (concat [w | (w, _, _) <- results], filter (`notElem` otherDiags) webDiags <> otherDiags, listToMaybe [x | (_, _, Just x) <- results])
+
+webFontModes :: Targets -> [Target] -> [Bool]
+webFontModes declared targets =
+  nub [fonts == WebFontsEmbed | (target, fonts) <- [(TargetHtml, tgHtmlFonts declared), (TargetEpub, tgEpubFonts declared)], target `elem` targets]
+
+webAxisResolver :: BuildOptions -> Evaluated -> FileId -> Map FilePath PathError -> Book -> Bool -> IO (Bool -> Maybe HtmlAxisResolver)
+webAxisResolver opts e fid missing book needsEmbed
+  | not (bookHasInline isFontAxes book) = pure (const Nothing)
+  | otherwise = do
+      let present = mfilter (`Map.notMember` missing)
+          roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
+      embedded <- if needsEmbed then Just <$> webInlineFontAxes (optFiles opts) fid roles else pure Nothing
+      pure (Just . select embedded)
+  where
+    select embedded embed role latin scope =
+      (if embed then (\resolve -> resolve role latin scope) =<< embedded else Nothing)
+        <|> generic role latin scope
+    generic _ _ scope =
+      Just
+        ( "",
+          case [(at, name) | (Just (at, name), _) <- scope] of
+            [] -> Right (Map.toAscList (Map.fromList [(tag, fromRational v) | (_, axes) <- scope, (_, tag, v) <- axes]))
+            (at, name) : _ -> Left [diagnostic "G08110" Error at ("閲覧環境で選ばれるフォントの名前付きインスタンスを解決できません: " <> name)]
+        )
 
 {- | The configuration of the HTML of a book from its style.toml and the
 styles of its files: @dev@ for the profile dev, @embed@ for fonts =
 "embed" (docs/adr/0423), the fonts that are @missing@ left out, the
 entries of the bibliography.
 -}
-htmlConfig :: Bool -> Bool -> Evaluated -> Book -> Map FilePath PathError -> Map Text [EntryPart] -> HtmlConfig
-htmlConfig dev embed e book missing bib =
+htmlConfig :: Bool -> Bool -> Evaluated -> Book -> Map FilePath PathError -> Map Text [EntryPart] -> Maybe HtmlAxisResolver -> HtmlConfig
+htmlConfig dev embed e book missing bib resolver =
   HtmlConfig
     { hcTitle = mdTitle md,
       hcLanguage = mdLanguage md,
@@ -977,6 +1047,8 @@ htmlConfig dev embed e book missing bib =
       hcSwatches = Map.map (\(Swatch c) -> c) (stSwatches style),
       -- missing fonts are left out of the site (golem-project ADR 0004)
       hcFonts = Map.map (\fr -> (present (frJa fr), present (frLatin fr))) (stFonts style),
+      hcFontRoleFeatures = Map.map (map (\f -> (ftTag f, ftValue f)) . frFeatures) (stFonts style),
+      hcInlineFontAxes = resolver,
       -- the resolved styles (docs/adr ADR 0005)
       hcCharStyles = htmlCharStyles style,
       -- table is the style of the cells of tables: its rules for paragraphs only when a paragraph has it (docs/adr/0262)

@@ -570,7 +570,7 @@ session :: FilePath -> Value -> IO (Value, Either (M.TResponseError (M.Method_Cu
 session root params = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
   let config = LT.defaultConfig {LT.messageTimeout = 10, LT.lspConfig = KM.singleton "golem" (object ["fileMove" .= object ["version" .= Number 1, "workspaceUri" .= uri root ""]])}
   flip finally (hClose clientOut >> hClose clientIn) $
     LT.runSessionWithHandles clientOut clientIn config LT.fullLatestClientCaps root $ do

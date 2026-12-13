@@ -83,6 +83,10 @@ data BuiltinInline
     BFill
   | -- | a phrase spread evenly over a width (root ADR 0491)
     BDistribute
+  | BIvs
+  | BCid
+  | BOtFeatures
+  | BFontAxes
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -114,6 +118,10 @@ builtinName = \case
   BCites -> "cites"
   BAki -> "aki"
   BKern -> "kern"
+  BIvs -> "ivs"
+  BCid -> "cid"
+  BOtFeatures -> "ot-features"
+  BFontAxes -> "font-axes"
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
@@ -234,6 +242,10 @@ inlineSignature = \case
   BCites -> signature none [] OneOrMoreSlots
   BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
   BKern -> signature (one "amount") [] NoSlots
+  BIvs -> signature (one "selector") [] OneSlot
+  BCid -> signature (one "cid") ["font", "collection"] OneSlot
+  BOtFeatures -> signature (one "features") [] OneSlot
+  BFontAxes -> signature none ["instance", "axes"] OneSlot
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots

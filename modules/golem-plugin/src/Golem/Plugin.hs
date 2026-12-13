@@ -721,6 +721,8 @@ inlineItems = \case
   Kenten _ _ xs -> concatMap inlineItems xs
   Color _ _ xs -> concatMap inlineItems xs
   CharStyle _ _ xs -> concatMap inlineItems xs
+  OpenTypeFeatures _ _ xs -> concatMap inlineItems xs
+  FontAxes _ _ _ xs -> concatMap inlineItems xs
   Link _ _ xs -> concatMap inlineItems xs
   Lang _ _ xs -> concatMap inlineItems xs
   Resolved _ _ _ xs -> concatMap inlineItems xs
@@ -741,6 +743,10 @@ inlineSpans = \case
   Kenten s _ xs -> s : concatMap inlineSpans xs
   Color s _ xs -> s : concatMap inlineSpans xs
   CharStyle s _ xs -> s : concatMap inlineSpans xs
+  VariationGlyph s _ _ -> [s]
+  DirectCid s (cid, _) (role, _) (collection, _) _ -> [s, cid, role, collection]
+  OpenTypeFeatures s features xs -> s : map fst features <> concatMap inlineSpans xs
+  FontAxes s instanceName axes xs -> s : maybe [] (pure . fst) instanceName <> [at | (at, _, _) <- axes] <> concatMap inlineSpans xs
   Tcy s _ -> [s]
   Warichu s _ -> [s]
   Upright s _ -> [s]

@@ -985,6 +985,10 @@ firstCharOf lang = \case
           Kenten _ _ ys -> inner lang ys
           Color _ _ ys -> inner lang ys
           CharStyle _ _ ys -> inner lang ys
+          OpenTypeFeatures _ _ ys -> inner lang ys
+          FontAxes _ _ _ ys -> inner lang ys
+          VariationGlyph _ c _ -> Just (lang, c)
+          DirectCid _ _ _ _ t -> maybe (firstCharOf lang xs) (\(c, _) -> Just (lang, c)) (T.uncons t)
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
@@ -1141,6 +1145,8 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
       Kenten _ _ xs -> concatMap inlineNotes xs
       Color _ _ xs -> concatMap inlineNotes xs
       CharStyle _ _ xs -> concatMap inlineNotes xs
+      OpenTypeFeatures _ _ xs -> concatMap inlineNotes xs
+      FontAxes _ _ _ xs -> concatMap inlineNotes xs
       Lang _ _ xs -> concatMap inlineNotes xs
       Link _ _ xs -> concatMap inlineNotes xs
       Resolved _ _ _ xs -> concatMap inlineNotes xs

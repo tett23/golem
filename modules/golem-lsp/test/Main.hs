@@ -6,6 +6,7 @@ import AliasLspSpec (aliasLspTests)
 import Control.Concurrent (forkIO)
 import Control.Monad (forM_, void)
 import Data.Aeson qualified as J
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
@@ -194,6 +195,31 @@ tests =
         assertBool "commands" ("color" `elem` names (offsetIn src "[co" 3))
         names (offsetIn src "[color " 7) @?= ["accent"]
         assertBool "paths" ("common/values.gm" `elem` names (offsetIn src "@import " 8)),
+      testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
+        let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
+            src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"
+            whereRole = offsetIn src "\"headline\"" 2
+        withFrameProject styleText src $ \ws -> do
+          map locPath (definition ws "a.gm" whereRole) @?= ["style.toml"]
+          hover ws "a.gm" whereRole @?= Just "headline :: フォント役割（見出し書体）"
+          hover ws "a.gm" (offsetIn src "collection=" 2) @?= Just "CFF の文字集合を `Registry-Ordering` の形式で指定します。"
+          fmap (map (first locPath)) (renameAt ws Nothing Nothing "a.gm" whereRole "display")
+            @?= Right [("style.toml", "display"), ("a.gm", "display")]
+          let candidates = cmpLabel <$> completions ws "a.gm" (offsetIn src "font=\"" 6)
+          assertBool "quoted font candidate" ("headline" `elem` candidates),
+      testCase "root ADR 0582 A3: axis and instance candidates come from the resolved face" $ do
+        let styleText = "[fonts.body]\nlatin = \"serif.ttf\"\n"
+            src = "[font-axes instance=\"Bold\" axes=\"wght=650\": text]\n"
+        withFrameProject styleText src $ \ws -> do
+          let fontBytes = "the local face"
+              readMetadata bytes = do
+                bytes @?= fontBytes
+                pure (Just (FontMetadata ["Regular", "Bold"] [("wght", 389.34425354003906), ("opsz", 12)]))
+          BS.writeFile (wsRoot ws </> "serif.ttf") fontBytes
+          instances <- fontMetadataCompletions readMetadata ws "a.gm" (offsetIn src "instance=\"B" 11)
+          axes <- fontMetadataCompletions readMetadata ws "a.gm" (offsetIn src "axes=\"wg" 8)
+          map cmpLabel instances @?= ["Bold"]
+          map cmpLabel axes @?= ["wght=389.34425354003906"],
       testCase "root ADR 0422: completion of label= after a note command, of the labels of notes after a reference, definition and rename" $ do
         ws0 <- openWorkspace root
         let src = "本文[note label=n-one: 注。]と[endnote label=n-two: 後。]。\n\n[note \n\n[sidenote \n\n[ref-number \n\n[ref-page n-one]\n"
@@ -217,7 +243,7 @@ tests =
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["
         map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n["))) @?= builtinInlineCommands
-        length builtinInlineCommands @?= 28
+        length builtinInlineCommands @?= 32
         assertBool "root ADR 0551: kern is a command completion" ("kern" `elem` builtinInlineCommands)
         assertBool "cites" ("cites" `elem` builtinInlineCommands)
         -- [endnote] is built in, and @endnote is a block command (root ADR 0412)
@@ -727,7 +753,7 @@ session spec = do
   aSource <- TE.decodeUtf8 <$> BS.readFile (root </> "a.gm")
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig (withEncodings (ssEncodings spec) LT.fullLatestClientCaps) absRoot $ do
     initResp <- LT.initializeResponse
     doc <- LT.openDoc "a.gm" "golem"
