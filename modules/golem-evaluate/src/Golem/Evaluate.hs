@@ -820,7 +820,8 @@ drawingManifest chapters =
   Manifest
     (Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [])
     chapters
-    (Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric)
+    (Targets Nothing Nothing False [] Nothing Nothing Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric)
+    Map.empty
     Map.empty
     []
     []
