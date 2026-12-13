@@ -1,6 +1,6 @@
 # ADR 0687: 全参照を対象にする改名計画の契約版を通知する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

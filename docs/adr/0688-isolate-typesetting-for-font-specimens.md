@@ -1,6 +1,6 @@
 # ADR 0688: フォント見本を入力と出力を限定した経路で組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
