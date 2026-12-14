@@ -70,6 +70,16 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 - **カタログの `OutputIntents`**：`S` を `GTS_PDFX` とした辞書を置く（PDF/A では二つめを足す。次の「PDF/A と PDF/UA の宣言」）。
   `DestOutputProfile` には、`intent` のファイルのバイト列を、`N` を 4 としたストリームとして埋め込む。
   `OutputConditionIdentifier` は、`intent` のパスが `JapanColor2001Coated` を含めば `JC200103`、含まなければファイル名から拡張子を除いたものとする。
+  この識別子を、ここでは印刷条件の識別子と呼ぶ。
+  出力インテントには、印刷条件の識別子に応じて、次の表の `RegistryName`、`OutputCondition`、`Info` も書く（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+
+  | 印刷条件 | `RegistryName` | `OutputCondition` | `Info` |
+  | --- | --- | --- | --- |
+  | ICC の登録簿にある（`JC200103` だけ） | `http://www.color.org` | `Japan Color 2001 Coated` | 書かない |
+  | 登録簿に無い（ほかのすべて） | 書かない | 印刷条件の識別子 | 印刷条件の識別子 |
+
+  `OutputConditionIdentifier`、`OutputCondition`、`Info` は、PDF のテキスト文字列で書く。
+  印字できる ASCII の文字だけなら PDFDocEncoding のリテラル文字列、それ以外の文字を含めば BOM を付けた UTF-16BE の 16 進文字列である。
 - **カタログの `Metadata`**：XMP のメタデータのストリームである。
   `pdfxid:GTS_PDFXVersion` を `PDF/X-4`、`pdf:Trapped` を `False` とし、題名、関係者の名前、日時、文書 ID とインスタンス ID、Producer を書く（[docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[golem-pdf ADR 0005](golem-pdf/adr/0005-producer.md)）。
 - **文書情報辞書の `Trapped` と `GTS_PDFXVersion`**：`Trapped` を `False`、`GTS_PDFXVersion` を `PDF/X-4` とする。
@@ -81,6 +91,12 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 `pdf` のターゲットの PDF では、各ページの `TrimBox` と `BleedBox` とフォントの埋め込みを `intent` の有無によらず書く。
 版を指定しない `pdf` では、版を 1.6 とし、文書情報辞書に `Title`、日時、`Producer` を書く。
 画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、既定の版を 1.7 とする（「画面で読む PDF」の節）。
+
+Golem が内蔵する sRGB の ICC プロファイルは、ヘッダーの版を v4.2 とする（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+このプロファイルは、プロファイルの無い RGB の画像、PDF の図版の DeviceRGB、SVG の図版に付ける（「色」の節）。
+ISO 15930-7:2010 は、印刷に使う ICC プロファイルに ISO 15076-1:2005（ICC v4.2）までの版を求める。
+利用者が渡した ICC プロファイル（`intent` と、画像に埋め込まれたもの）は、版を変えずに埋め込む。
+その版が v4.2 より新しければ、`golem preflight` が G09014 で知らせる。
 
 ### PDF の題と言語
 
@@ -206,7 +222,7 @@ dev と prod の両方で同じである。
 `pdfa = "2a"` の PDF には、PDF/X-4 の PDF に次のものを足す。
 
 - カタログの `OutputIntents` の二つめに、`S` を `GTS_PDFA1` とした出力インテントを置く。
-  `DestOutputProfile` と `OutputConditionIdentifier` は、`GTS_PDFX` の出力インテントと同じにする。
+  `DestOutputProfile`、`OutputConditionIdentifier`、`RegistryName`、`OutputCondition`、`Info` は、`GTS_PDFX` の出力インテントと同じにする（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
 - XMP に `pdfaid:part`（`2`）と `pdfaid:conformance`（`A`）を書き、PDF/A が定義しない `pdf:Trapped` と `pdfxid:GTS_PDFXVersion` を、PDF/A の拡張スキーマ（`pdfaExtension:schemas`）で定義する。
   値の型は `Text`、分類は `internal` である。
 
@@ -6171,6 +6187,9 @@ CID-keyed の CFF のフォントは CID を文字のコードとし、CIDFont �
 それ以外のフォント（TrueType と、CID-keyed でない CFF）はグリフ ID を文字のコードとし、`CIDSystemInfo` を Adobe-Identity-0 とする（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
 輪郭が CFF のフォントは `CIDFontType0` とし、サブセットから CFF の表だけを取り出して、`FontFile3` に `/Subtype /CIDFontType0C` で埋め込む。
 輪郭が TrueType のフォントは `CIDFontType2` とし、`FontFile2` に埋め込む（[golem-pdf ADR 0011](golem-pdf/adr/0011-cff-fontfile3-subtype.md)）。
+`FontFile2` のストリームの辞書には、PDF Reference 1.6 の表 5.24 に従い、`Length1` に圧縮する前のフォントのプログラムのバイト数を書く（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+`cvt `、`prep`、`fpgm` の表を持たないフォントにも、この三つの表は足さない。
+InDesign も Acrobat のプリフライトも、この三つの表が無いことを PDF/X-4 の違反にしないためである。
 OpenType に包んだ CFF（`/Subtype /OpenType`）は、ISO 32000-1 が認める形だが、埋め込まない。
 Chromium の PDF のビューアー（PDFium）が、OpenType に包んだ CID-keyed の CFF の文字のコードをグリフ ID として読み、和文を描かないためである。
 そのため、CFF の表を取り出せないフォントは、OpenType のまま埋め込まずにエラー（G08018）とし、PDF を書かない。
