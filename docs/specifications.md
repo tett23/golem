@@ -944,7 +944,7 @@ N は全角の数字も半角の数字も読む。
   このワークフローは、毎晩（`main` が前の成功から変わった日）と手での起動（`workflow_dispatch`）で、x86-64 と aarch64 の実行機で動く。
   `scripts/ci/debug-rts.sh config` が書く各パッケージの `flags: +debug-rts` の行を `cabal.project.local` に足し、9 つのスイートだけを組む。
   組んだ後に、`scripts/ci/debug-rts.sh check` が、`+RTS --info` の `RTS way` で、golem が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを確かめる。
-  スイートは、`SUITE_LIMITS` を空にして、スイートの時間の上限（`scripts/ci/suite-limits.tsv`）なしで走らせる。見張りの 300 秒とスイートの打ち切りの 600 秒は残る。
+  スイートは、`SUITE_LIMITS` を空にして、スイートの時間の上限（`scripts/ci/suite-limits.tsv`）なしで走らせる。見張りの 300 秒は残り、スイートの打ち切りは `SUITE_TIMEOUT` で 1200 秒にする（[root ADR 0705](adr/0705-lift-the-suite-stop-of-the-debug-rts-nightly.md)）。プルリクエストの CI は `SUITE_TIMEOUT` を渡さず、打ち切りは既定の 600 秒のままである。
   テストの出力と各スイートのログは、ワークフローの成果物 `debug-rts-<実行機>` として 30 日残る。
   止まりを捕まえたら、スレッドの一覧を [docs/research/2026-12-03-watchdog-hang-haskell-threads.md](research/2026-12-03-watchdog-hang-haskell-threads.md) に足す。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。

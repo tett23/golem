@@ -10,8 +10,8 @@ name: Debug RTS nightly
 # debug RTS makes the suites about twice as slow (root ADR 0523). Once a
 # day on main, on the days main has changed since the last successful run
 # of this workflow, and whenever it is started by hand. The suites have no
-# limit of suite-limits.tsv; the watchdog of 300 seconds and the stop of a
-# suite after 600 seconds stay. The output of the tests is kept as an
+# limit of suite-limits.tsv; the watchdog of 300 seconds stays, and a
+# suite is stopped after 1200 seconds (root ADR 0705). The output of the tests is kept as an
 # artifact, so that the threads of a hang can be added to
 # docs/research/2026-12-03-watchdog-hang-haskell-threads.md.
 on:
@@ -69,8 +69,9 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.run == 'true'
     # the four packages are built again with the flag, and the suites take
-    # about twice their time of ci.yml (root ADR 0523)
-    timeout-minutes: 120
+    # about twice their time of ci.yml (root ADR 0523); the step of the
+    # suites below and 65 minutes for the steps before it (root ADR 0705)
+    timeout-minutes: 250
     strategy:
       fail-fast: false
       matrix:
@@ -185,10 +186,15 @@ jobs:
       # the environment of the tests of ci.yml, without the limits of
       # suite-limits.tsv (root ADR 0523); the output goes to the artifact.
       # The debug suites share the runner CPU and memory, so execute them
-      # one at a time while keeping the build above parallel.
-      - name: The suites with the debug RTS (root ADR 0520, root ADR 0523)
-        timeout-minutes: 60
+      # one at a time while keeping the build above parallel. Each suite is
+      # stopped after 1200 seconds, twice the latest time of the longest
+      # suite (root ADR 0705); the step holds the nine suites at 1200
+      # seconds and the 10 seconds before SIGKILL each, 182 minutes, so
+      # that the stop of a suite, not the step, ends a slow run.
+      - name: The suites with the debug RTS (root ADR 0520, root ADR 0523, root ADR 0705)
+        timeout-minutes: 185
         env:
+          SUITE_TIMEOUT: "1200"
           SUITE_LIMITS: ""
           GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
           GOLEM_PD_BOOKS: "1"
