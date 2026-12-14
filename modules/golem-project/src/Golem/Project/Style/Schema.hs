@@ -58,6 +58,8 @@ styleSchema =
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)
       ("frames", NNamed (Just Frames) frameNode),
+      -- where the text of a frame goes on (root ADR 0674)
+      ("frame-links", NNamed Nothing (NTable [("next", ref Frames), ("page-offset", int)])),
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),

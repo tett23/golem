@@ -254,6 +254,9 @@ parseStyle fid src = do
       -- errors of [aki-sets] are G03020 (docs/adr ADR 0019)
       ScopeKey "aki-sets" : _ -> "G03020"
       ScopeKey "kinsoku-sets" : _ : ScopeKey k : _ | k `elem` ["start-add", "start-remove", "end-add", "end-remove"] -> "G03397"
+      -- a page offset of [frame-links] is G03394, its next and the table G03390 (root ADR 0674)
+      ScopeKey "frame-links" : _ : ScopeKey "page-offset" : _ -> "G03394"
+      ScopeKey "frame-links" : _ : ScopeKey "next" : _ -> "G03390"
       -- the values of [index] are G03025, an unknown key G03006 (docs/adr ADR 0025)
       ScopeKey "index" : ScopeKey k : _ | k `elem` ["columns", "column-gap", "section-headings"] -> "G03025"
       -- the contents of a running head are G03014, the retired running-head of a heading G03019 (golem-driver ADR 0014)
@@ -292,6 +295,7 @@ styleChecks owner s =
     <> ruleStyleChecks s
     <> singlePageChecks s
     <> frameChecks s
+    <> frameLinkChecks s
     <> masterChecks s
     <> pathChecks s
     <> gradientChecks s
@@ -931,6 +935,53 @@ frameChecks s =
          isJust (frText f),
          isJust (frImage f)
        ]
+
+{- | The checks of [frame-links] (root ADR 0674), each at its value: a
+name of a link or its next that [frames] does not have (G03390), a link
+whose nexts lead back to it, itself included (G03391), a frame that is the
+next of two links (G03392, at the later one), a next that a master page
+also puts by itself (G03393) and a page offset other than 0 and 1 (G03394).
+-}
+frameLinkChecks :: Style -> [(Text, Text, [Scope], Text)]
+frameLinkChecks s =
+  [ ("G03390", "", styleKeys ["frame-links", n], "frame-links の名前のフレームが [frames] にありません: " <> n)
+  | n <- Map.keys links,
+    Map.notMember n (stFrames s)
+  ]
+    <> [ ("G03390", "", styleKeys ["frame-links", n], "frame-links." <> n <> " に next を書きます")
+       | (n, l) <- Map.toList links,
+         T.null (flNext l)
+       ]
+    <> [ ("G03390", "", styleKeys ["frame-links", n, "next"], "frame-links." <> n <> " の next のフレームが [frames] にありません: " <> flNext l)
+       | (n, l) <- Map.toList links,
+         not (T.null (flNext l)),
+         Map.notMember (flNext l) (stFrames s)
+       ]
+    <> [ ("G03391", "", styleKeys ["frame-links", n, "next"], "frame-links." <> n <> " の next をたどると、フレーム " <> n <> " に戻ります")
+       | n <- Map.keys links,
+         n `elem` drop 1 (chainFrom n)
+       ]
+    <> [ ("G03392", "", styleKeys ["frame-links", n, "next"], "フレーム " <> flNext l <> " は、frame-links." <> earlier <> " と frame-links." <> n <> " の二つの next です")
+       | (n, l) <- Map.toList links,
+         earlier : _ <- [[m | (m, l') <- Map.toList links, m < n, flNext l' == flNext l]]
+       ]
+    <> [ ("G03393", "", styleKeys ["frame-links", n, "next"], "frame-links." <> n <> " の next のフレーム " <> flNext l <> " を、マスター " <> m <> " も単独で置きます")
+       | (n, l) <- Map.toList links,
+         (m, md) <- Map.toList (stMasterDefs s),
+         flNext l `elem` mdFrames md || Just (flNext l) == mdBodyFrame md
+       ]
+    <> [ ("G03394", "", styleKeys ["frame-links", n, "page-offset"], "frame-links." <> n <> " の page-offset は 0 か 1 です: " <> T.pack (show (flPageOffset l)))
+       | (n, l) <- Map.toList links,
+         flPageOffset l `notElem` [0, 1]
+       ]
+  where
+    links = stFrameLinks s
+    -- the names from n along the nexts, each once
+    chainFrom = go []
+      where
+        go seen n
+          | n `elem` seen = [n]
+          | otherwise = n : maybe [] (go (n : seen) . flNext) (Map.lookup n links)
 
 {- | The checks of the parents and the master frames of the master pages
 (root ADR 0530), each at the value of its key, for each master page as

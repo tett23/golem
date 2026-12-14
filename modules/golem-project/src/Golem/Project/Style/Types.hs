@@ -106,6 +106,7 @@ module Golem.Project.Style.Types
     frameFitNames,
     fitAnchorNames,
     FrameDef (..),
+    FrameLink (..),
     FramePositionAnchor (..),
     LineStyleDef (..),
     TableRuleDef (..),
@@ -1588,6 +1589,21 @@ data FrameDef = FrameDef
   }
   deriving stock (Eq, Show)
 
+{- | Where the text of a frame goes on (root ADR 0674): the frame of
+@[frame-links.<name>]@ goes on in the frame @next@, on the same page
+(page-offset 0) or on the next (1). The checks of the style make sure that
+next names a frame (G03390) and keep the page offset to those two (G03394).
+-}
+data FrameLink = FrameLink
+  { flNext :: !Text,
+    flPageOffset :: !Integer
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue FrameLink where
+  -- next not written is empty, which the checks of the style report (G03390)
+  fromValue = parseTableFromValue (FrameLink <$> (fromMaybe "" <$> optKey "next") <*> (fromMaybe 0 <$> optKey "page-offset"))
+
 -- | The named path and the named node a rectangular frame starts from (root ADR 0571).
 data FramePositionAnchor = FramePositionAnchor
   { fpaPath :: !Text,
@@ -2237,6 +2253,8 @@ data Style = Style
     stMasterDefs :: !(Map Text MasterDef),
     -- | the text frames by their names (root ADR 0438)
     stFrames :: !(Map Text FrameDef),
+    -- | the frames the text of a frame goes on in, by the name of the frame (root ADR 0674)
+    stFrameLinks :: !(Map Text FrameLink),
     -- | the line styles and the paths by their names (root ADR 0525)
     stLineStyles :: !(Map Text LineStyleDef),
     stPaths :: !(Map Text PathDef),
@@ -2314,6 +2332,7 @@ defaultStyle =
       stMasters = Map.empty,
       stMasterDefs = Map.empty,
       stFrames = Map.empty,
+      stFrameLinks = Map.empty,
       stLineStyles = Map.empty,
       stPaths = Map.empty,
       stGradients = Map.empty,
@@ -3664,6 +3683,8 @@ instance FromValue Style where
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
     frames <- fromMaybe Map.empty <$> optKey "frames"
+    -- where the text of a frame goes on (root ADR 0674)
+    frameLinks <- fromMaybe Map.empty <$> optKey "frame-links"
     -- the line styles and the paths (root ADR 0525)
     lineStyles <- fromMaybe Map.empty <$> optKey "line-styles"
     paths <- fromMaybe Map.empty <$> optKey "paths"
@@ -3740,6 +3761,7 @@ instance FromValue Style where
           stMasters = resolveMasters masters,
           stMasterDefs = masters,
           stFrames = frames,
+          stFrameLinks = frameLinks,
           stLineStyles = lineStyles,
           stPaths = Map.map (\p -> p {pdGradient = pdFillName p >>= (`Map.lookup` gradients)}) paths,
           stGradients = gradients,

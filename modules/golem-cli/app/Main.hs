@@ -19,8 +19,8 @@ import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
-import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
-import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile)
+import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
+import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.New
@@ -67,7 +67,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool
+  | Build [Target] Profile CropMarks Bool Bool Format Bool Bool
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -242,7 +242,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する")) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする")) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
@@ -342,7 +342,9 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt sourceMap -> report fmt =<< runBuild "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+  Build tgs profile marks quiet verbose fmt sourceMap snapshot
+    | snapshot -> buildSnapshot tgs profile marks quiet verbose fmt sourceMap
+    | otherwise -> report fmt =<< runBuild "." (WriteTargets tgs sourceMap) profile marks quiet verbose
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules target marks fmt -> preflightRun rules target marks fmt
@@ -553,6 +555,26 @@ inspect path mode =
     finishWith sources ds = do
       putHuman sources (dropInfo ds)
       pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
+
+{- | golem build --snapshot-stdin (root ADR 0674): a trial build of the PDF
+in dev that reads the unsaved files of standard input before the disk
+(root ADR 0675), each diagnostic with the revision of the input as its
+fact revision. With prod, or with targets other than --target pdf alone,
+it is refused: 2; a snapshot that cannot be read is 1.
+-}
+buildSnapshot :: [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
+buildSnapshot tgs profile marks quiet verbose fmt sourceMap
+  | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
+  | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
+  | otherwise =
+      parseSnapshot <$> BS.getContents >>= \case
+        Left why -> refuse 1 why
+        Right snap -> do
+          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+          let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
+          report fmt r {brDiagnostics = map revision (brDiagnostics r)}
+  where
+    refuse code why = TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure code)
 
 {- | golem kinsoku (root ADR 0417): the kinsoku and the hanging punctuation
 of the nearest project upwards from the path, resolved from its style.toml
