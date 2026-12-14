@@ -134,8 +134,9 @@ data LoadedFonts = LoadedFonts
     vertical use, with the glyphs used and their text; IO, since the
     subset is made as the PDF is written (docs/adr ADR 0034); a font that
     cannot be embedded is its diagnostics (G08018, golem-pdf ADR 0011;
-    G08107, Golem ADR 0357; G08108 and G08109, Golem ADR 0390)
-    -} lfEmbed :: Int -> Bool -> [(Int, Text)] -> IO (Either [Diagnostic] P.Font),
+    G08107, Golem ADR 0357; G08108 and G08109, Golem ADR 0390; G08135 at the
+    first character of a glyph by the function given, golem-pdf ADR 0019)
+    -} lfEmbed :: Int -> Bool -> (Int -> Maybe SrcSpan) -> [(Int, Text)] -> IO (Either [Diagnostic] P.Font),
     {- | the height of the centre of the ideographic em box above the
     baseline of a face number, in em (golem-driver ADR 0015)
     -} lfEmBoxCentral :: Int -> Rational,

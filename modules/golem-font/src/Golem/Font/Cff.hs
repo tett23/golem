@@ -27,6 +27,8 @@ module Golem.Font.Cff
     bareCffMetadata,
     checkCffTable,
     checkCffReferences,
+    sidGlyph,
+    standardEncoding,
   )
 where
 

@@ -165,7 +165,7 @@ pdfX condition profile = PdfX profile condition [] []
 
 trueType :: Text -> ByteString -> Bool -> Font
 trueType name program vertical =
-  Font name (TrueTypeProgram program) vertical [(1, 500)] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A")] ("Adobe", "Identity", 0)
+  Font name (TrueTypeProgram program) vertical [(1, 500)] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A")] ("Adobe", "Identity", 0)
 
 a4 :: Rect
 a4 = Rect 0 0 (595 * 65536) (842 * 65536)

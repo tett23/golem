@@ -1666,8 +1666,10 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
             _ -> pure []
           pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice, Nothing)
       where
-        -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081)
-        glyphs = [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+        -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
+        -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
+        x4 = printed && isJust (stIntent (evStyle e))
+        glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
 
 -- | The version 1 plate contract of root ADR 0660. Encoding pairs preserve key order.
 printPlatesJson :: BS.ByteString -> [PrintPlate] -> BL.ByteString

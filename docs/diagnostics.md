@@ -79,6 +79,7 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 
 重大度がプロファイルで変わるコードは `Golem.Syntax.Diagnostic.profileDependentCodes` にまとめてあり、dev では警告、prod ではエラーになる。
 今は [G03010](#g03010)、[G03282](#g03282)、[G03283](#g03283)、[G05004](#g05004)、[G07127](#g07127)、[G07128](#g07128)、[G08100](#g08100)、[G08103](#g08103) の八つである。
+ただし、[G08100](#g08100) は、PDF/X-4 の出力（`style.toml` の `[color] intent` があるときの `pdf` のターゲット）では、プロファイルによらずエラーになる（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
 [G02005](#g02005) は、prod でだけ出る警告である。
 
 09 のコードは、`golem preflight` だけが出す（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
@@ -16611,6 +16612,8 @@ PDF をターゲットに含む `golem build` で、シェイピングの結果�
 位置は、その文字を含む行のブロックの位置である。
 dev では PDF を書き、終了コードを変えない。
 prod ではエラーなので PDF を書かず（前のビルドの PDF も消す）、終了コードは 1 になる。
+PDF/X-4 の出力（`style.toml` の `[color] intent` があるときの `pdf` のターゲット）では、dev でもエラーとし、PDF を書かない。
+PDF/X-4 は、フォントに無い字を .notdef で描くことを許さないためである。
 ほかのターゲットは書く。
 HTML、EPUB、プレーンテキストのターゲットと、`golem check`、LSP では出さない。
 `golem preflight` はビルドを prod で走らせるので、同じ文字を [G09002](#g09002) とともにエラーで出す。
@@ -16618,7 +16621,7 @@ HTML、EPUB、プレーンテキストのターゲットと、`golem check`、LS
 
 - メッセージ: `フォントにグリフのない文字です: U+<16 進数>「<文字>」（<フォントのパス>、PDF の <ページ> ページ目）`。結合文字と制御文字は「」の字を省く。ページは 10 ページまで並べ、残りを「ほか <n> ページ」とする
 - 段階とモジュール: 出力（golem-driver の `Golem.Driver`、golem-preflight の `Golem.Preflight`）
-- ADR: [docs/adr/0081](adr/0081-missing-glyphs-warn-in-build.md)
+- ADR: [docs/adr/0081](adr/0081-missing-glyphs-warn-in-build.md)、[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)
 
 ### 主な原因
 
@@ -16861,8 +16864,12 @@ G08107 とは独立に出す。
 位置は `style.toml` の先頭（`style.toml` がなければマニフェストの先頭）である。
 同じコードのものは、メッセージの文字列の順に並ぶので、同じフォントのグリフ 10 はグリフ 9 より先に出る。
 
+名前キーの CFF を CID キーの CFF に直すとき（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）に、seac の形の `endchar` を持つグリフか、その部品の輪郭を、ちょうどの値で読めない場合も、このエラーになる。
+輪郭が `div`、`mul`、`sqrt`、`random` を使う場合と、表の構造を読めない場合である。
+このときのメッセージは `CFF の seac を CID キーの CFF に直せません: <パス> のグリフ <番号>` か `CFF の表を CID キーの CFF に直せません: <パス>` である。
+
 - メッセージ: `CFF の参照を確かめきれません: <パス> のグリフ <番号>`
-- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset.FontProvider`、golem-font の `Golem.Font.Cff`）
+- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset.FontProvider`、golem-font の `Golem.Font.Cff`、`Golem.Font.CidKeyed`）
 - ADR: [Golem ADR 0390](adr/0390-deterministic-and-exhaustive-cff-random.md)、[Golem ADR 0394](adr/0394-order-cff-glyph-diagnostics-like-the-others.md)
 
 ### 主な原因
@@ -17306,6 +17313,63 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 ### 直し方
 
 メッセージに示されたファイルシステムの状態を直して、もう一度ビルドする。
+
+## G08134
+
+フォントの寸法をちょうどの値で書けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+PDF/X-4 の出力（`style.toml` の `[color] intent` があるときの `pdf` のターゲット）で、フォントの `W`、`W2` または `DW2` に書く値が、有限の小数にならない。
+書く値は、グリフの送り、縦の送り、縦の原点のそれぞれを 1000/unitsPerEm 倍した有理数である。
+PDF/X-4 の出力では、この値を丸めずに書くので、有限の小数にならない値は書けない。
+フォントとグリフごとに一つ出し、`DW2` の値はグリフ 0 として数える。
+位置は、そのグリフを使った最初の文字で、`DW2` のときは、そのフォントを縦組みで使った最初の文字である。
+対象の PDF は書かない。
+PDF/X-4 でない出力では出さず、値を小数点以下 6 桁に、等距離なら偶数の側へ丸め、末尾の 0 を省いて書く。
+
+- メッセージ: `フォントの寸法をちょうどの値で書けません: <フォントのパス> のグリフ <グリフ番号>`
+- 段階とモジュール: PDF 出力（golem-typeset）
+- ADR: [golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)
+
+### 主な原因
+
+- フォントの unitsPerEm が 2 と 5 のほかの素因数を持ち（1536 は 3 を持つ）、グリフの送りなどの値を 1000/unitsPerEm 倍すると、分母にその素因数が残る。
+
+### 直し方
+
+unitsPerEm が 1000 や 2048 などのフォントを指定するか、PDF/X-4 でない PDF を出力する。
+
+## G08135
+
+CFF の合成のグリフの部品がフォントにありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+名前キーの CFF のフォントを PDF に埋め込むために CID キーの CFF に直すとき、seac の形の `endchar` が指す基のグリフか付けるグリフが、元のフォントに無い。
+CID キーの CFF は seac を持てないので、Golem は二つの部品の輪郭を一つのグリフに描き直す。
+部品が無いと描き直せない。
+フォントとグリフごとに一つ出し、位置はそのグリフを使った最初の文字である。
+対象の PDF は書かない。
+同じ原因は、サブセットを作る前の検査の [G08115](#g08115) としても出る。
+
+- メッセージ: `CFF の合成のグリフの部品がフォントにありません: <パス> のグリフ <番号>`。番号は使う字のグリフの番号である
+- 段階とモジュール: PDF 出力（golem-typeset の `Golem.Typeset.FontProvider`、golem-font の `Golem.Font.CidKeyed`）
+- ADR: [golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)
+
+### 主な原因
+
+- フォントが壊れているか、部品のグリフを除いて作られている。
+
+### 直し方
+
+フォントを直すか、別のフォントを指定する。
 
 ## G09001
 

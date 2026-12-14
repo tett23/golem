@@ -185,8 +185,9 @@ isError = (== Error) . diagSeverity
 hasErrors :: [Diagnostic] -> Bool
 hasErrors = any isError
 
-{- | Codes whose severity depends on the profile: a warning in dev and an
-error in prod.
+{- | Codes whose severity depends on the profile: an error in prod, and in
+dev the severity they are reported with, a warning but for G08100 of a
+PDF/X-4, which is an error in every profile (golem-pdf ADR 0019).
 -}
 profileDependentCodes :: [DiagnosticCode]
 profileDependentCodes =
@@ -214,7 +215,7 @@ preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: I
 adjustForProfile :: Profile -> Diagnostic -> Diagnostic
 adjustForProfile prof d
   | diagCode d `elem` profileDependentCodes =
-      d {diagSeverity = if prof == Prod then Error else Warning}
+      d {diagSeverity = if prof == Prod then Error else diagSeverity d}
   | otherwise = d
 
 {- | The single place where a command finishes its list of diagnostics
