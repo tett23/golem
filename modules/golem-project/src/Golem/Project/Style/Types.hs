@@ -2669,8 +2669,7 @@ instance FromValue CharStyleDef where
       optKeyOf "inner-tracking" $
         withValue $ \l n ->
           if n < -1000 || n > 10000 then failAt l (T.unpack ("inner-tracking の値が正しくありません: " <> T.pack (show n) <> "（-1000 から 10000 までです）")) else pure n
-    bw <- boxWidthKey
-    pure (CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw box inner bw)
+    CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw box inner <$> boxWidthKey
 
 -- | The key box (root ADR 0661): fit or tcy.
 boxKey :: ParseTable l (Maybe CharBox)
