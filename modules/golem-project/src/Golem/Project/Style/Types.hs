@@ -3720,7 +3720,7 @@ instance FromValue SwatchInput where
 cmykOf :: Int -> Value' l -> Matcher l (Int, Int, Int, Int)
 cmykOf limit = withValue $ \l cs -> case cs of
   [c, m, y, k] | all (\x -> x >= 0 && x <= limit) cs -> pure (c, m, y, k)
-  _ -> failAt l ("cmyk は 0 から " <> show limit <> " までの整数四つです")
+  _ -> failAtCause l OutOfRange ("cmyk は 0 から " <> show limit <> " までの整数四つです")
 
 resolvePaint :: Map Text PrintPlate -> SwatchInput -> Either String (Swatch, Maybe PrintPaint)
 resolvePaint plates (SwatchInput process tints stroke fill mode) = do

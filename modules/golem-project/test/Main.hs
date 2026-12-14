@@ -487,13 +487,13 @@ pdfVersionTests =
           manifestChoiceValues ["targets", target, "pdf-version"] False @?= ["2.0"],
       testCase "root ADR 0686 I3: unsupported version values report their full token range" $
         forM_ ["pdf", "pdf-screen"] $ \target ->
-          forM_ ["\"1.6\"", "'1.7'", "true", "2.0", "[ [\"2.0\"], { item = \"2.0\" } ]"] $ \value -> do
+          forM_ [("\"1.6\"", "G03001"), ("'1.7'", "G03001"), ("true", "G03137"), ("2.0", "G03137"), ("[ [\"2.0\"], { item = \"2.0\" } ]", "G03137")] $ \(value, code) -> do
             let src = fixture target value
                 key = "pdf-version = "
                 start = BS.length (TE.encodeUtf8 (fst (T.breakOn key src) <> key))
                 end = start + BS.length (TE.encodeUtf8 value)
             case parseManifest (FileId 0) src of
-              Left ds -> map (\d -> (diagCode d, diagSpan d)) ds @?= [(DiagnosticCode "G03001", mkSpan (FileId 0) start end)]
+              Left ds -> map (\d -> (diagCode d, diagSpan d)) ds @?= [(DiagnosticCode code, mkSpan (FileId 0) start end)]
               Right _ -> assertFailure "accepted an unsupported PDF version"
     ]
   where
