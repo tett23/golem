@@ -2784,7 +2784,7 @@ else
 fi
 if [ "$(job_of "$CI_YML" editors | sed -n 's/^    if: //p')" = "needs.changes.outputs.build != 'false'" ] &&
   [ "$(job_of "$CI_YML" editors | sed -n 's/^    needs: //p')" = changes ] &&
-  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 6 ] &&
+  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 7 ] &&
   ! job_of "$CI_YML" scripts-linux | grep -q '^    if:'; then
   ok
 else
