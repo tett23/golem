@@ -22,7 +22,7 @@ PDF は [code: build/pdf/] のフォルダに書かれます。
 [code: --profile dev] では、前の結果と比べられるように残します。
 ファイルの名前は、[code: manifest.toml] の [code: id] から作ります。
 エディタに組版結果と原稿の対応を渡したいときは、[code: --source-map] を付けます。
-PDF の隣に [code: layout-map.json] を書き、各ページの仕上がりの寸法と段の位置を記録します。
+PDF の隣に [code: layout-map.json] を書き、各ページの仕上がりの寸法と段の位置、描いた文字ごとの原稿の位置、各段と各ページの本文が始まる原稿の位置を記録します。
 
 フォントは、使った文字だけを含む形（サブセット）で埋め込みます。
 埋め込みを許さないフォントを使うと、エラーになります（「[ref-title fonts]」、[ref-page fonts] ページ）。

@@ -87,7 +87,7 @@ import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Types (Dim (..), KinsokuSet (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), diagnostic)
-import Golem.Syntax.Span (Segment (..), SegmentKind (..), SrcSpan (..), mkSpan, sliceOrigins, sourceCharacters, spanLength, withOrigins)
+import Golem.Syntax.Span (Segment (..), SegmentKind (..), SrcSpan (..), mkSpan, sliceOrigins, sourceCharacters, spanLength, textSegments, tracedCharacters, withOrigins)
 import Golem.Unicode.CharClass
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -1798,8 +1798,42 @@ of its first ruby, as one ruby of their segments was.
 -}
 rubyRunPieces :: ComposeEnv -> [(SrcSpan, RubyAnnotation)] -> [(Sourced, Piece)]
 rubyRunPieces env run = case run of
-  (sp, _) : _ -> map (((ceSizeSource env, sp), const (spanStart sp)),) (rubyPieces env (map snd run))
+  (sp, _) : _ ->
+    let pieces = rubyPieces env (map snd run)
+        bases = T.concat [base | PRuby _ _ base _ _ <- pieces]
+        -- the places of the base characters when the bases are of texts alone (root ADR 0663)
+        traced = case concat <$> traverse (fmap concat . traverse rubyBaseSegments . raBase . snd) run of
+          Just segs | let whole = withOrigins segs sp, isJust (tracedCharacters whole bases) -> Just whole
+          _ -> Nothing
+        sourced from = \case
+          PRuby _ _ base _ reading
+            | Just whole <- traced ->
+                let after = maybe 0 ((+ 1) . T.length) reading
+                 in withOrigins (textSegments (sliceOrigins whole bases from (from + T.length base)) base <> [Segment NodeSegment after sp {spanOrigins = Nothing} | after > 0]) sp
+          _ -> sp
+        froms = scanl (+) 0 [case p of PRuby _ _ base _ _ -> T.length base; _ -> 0 | p <- pieces]
+     in [(((ceSizeSource env, sourced from p), const (spanStart sp)), p) | (p, from) <- zip pieces froms]
   [] -> []
+
+{- | The table of the origins of the characters of a ruby base made of
+texts alone, in the order 'baseChars' gives them (root ADR 0663); nothing
+for a base with a character of another kind, or a text without a table.
+-}
+rubyBaseSegments :: InlineNoRuby -> Maybe [Segment]
+rubyBaseSegments = \case
+  Text sp t | isJust (spanOrigins sp) -> Just (textSegments sp t)
+  Color _ _ xs -> inner xs
+  CharStyle _ _ xs -> inner xs
+  OpenTypeFeatures _ _ xs -> inner xs
+  FontAxes _ _ _ xs -> inner xs
+  Link _ _ xs -> inner xs
+  Lang _ _ xs -> inner xs
+  Resolved _ _ _ xs -> inner xs
+  Distribute _ _ xs -> inner xs
+  Kenten _ _ xs -> inner xs
+  _ -> Nothing
+  where
+    inner = fmap concat . traverse rubyBaseSegments
 
 {- | Ruby: half-size reading above the base. The rubies of a run of two or
 more, or of one base character, are mono ruby; one ruby over several

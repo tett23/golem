@@ -9,6 +9,8 @@ module Golem.Preflight.View
     FontView (..),
     PageView (..),
     PageFrame (..),
+    SourceRun (..),
+    RunRole (..),
     ImageView (..),
     LineView (..),
     GlyphView (..),
@@ -79,9 +81,31 @@ data PageFrame = PageFrame
   { pfMediaBox :: !Rect,
     pfTrimBox :: !Rect,
     pfVertical :: !Bool,
-    pfColumns :: ![Rect]
+    pfColumns :: ![Rect],
+    -- | the clusters drawn on the page, in reading order
+    pfRuns :: ![SourceRun]
   }
   deriving stock (Eq, Show)
+
+{- | A cluster drawn, as the source map gives it (root ADR 0663): its
+column from 1 when it is in one, the line of the page it is on, its
+rectangle in the default user space, what it is, the places in the
+source of its characters in the order of the source, and the place of
+its first character when that is known.
+-}
+data SourceRun = SourceRun
+  { srColumn :: !(Maybe Int),
+    srLine :: !Int,
+    srRect :: !Rect,
+    srRole :: !RunRole,
+    srSources :: ![SrcSpan],
+    srFirst :: !(Maybe SrcSpan)
+  }
+  deriving stock (Eq, Show)
+
+-- | What a cluster is: of the body, of a ruby, of a line drawn again, or generated (root ADR 0663).
+data RunRole = RoleBody | RoleRuby | RoleCopy | RoleGenerated
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | An embedded font: its path in style.toml and its form (@cff@, @cff2@ or @truetype@).
 data FontView = FontView

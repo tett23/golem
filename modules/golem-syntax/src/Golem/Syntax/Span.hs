@@ -10,6 +10,7 @@ module Golem.Syntax.Span
     withOrigins,
     textSegments,
     sourceCharacters,
+    tracedCharacters,
     joinOrigins,
     cutOrigins,
     verbatimOrigins,
@@ -29,7 +30,7 @@ where
 import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -123,9 +124,13 @@ text, each count is above 0, a token has one character and each segment
 written as it is covers the bytes of its characters.
 -}
 textSegments :: SrcSpan -> Text -> [Segment]
-textSegments sp t = case spanOrigins sp of
-  Just segs | fits segs (T.unpack t) -> segs
-  _ -> [Segment NodeSegment n (withoutOrigins sp) | let n = T.length t, n > 0]
+textSegments sp t = fromMaybe [Segment NodeSegment n (withoutOrigins sp) | let n = T.length t, n > 0] (fittingSegments sp t)
+
+-- | The table a span carries when it fits the text.
+fittingSegments :: SrcSpan -> Text -> Maybe [Segment]
+fittingSegments sp t = case spanOrigins sp of
+  Just segs | fits segs (T.unpack t) -> Just segs
+  _ -> Nothing
   where
     fits [] cs = null cs
     fits (Segment k n s : rest) cs
@@ -143,7 +148,17 @@ utf8Length = BS.length . TE.encodeUtf8 . T.pack
 CST nodes. A text run can mix original characters and generated ones.
 -}
 sourceCharacters :: SrcSpan -> Text -> [Maybe SrcSpan]
-sourceCharacters sp t = go (textSegments sp t) (T.unpack t)
+sourceCharacters sp t = charactersOf (textSegments sp t) t
+
+{- | 'sourceCharacters' when the span carries a table that fits the text,
+nothing when it does not: the origins of its characters are not known
+(root ADR 0663).
+-}
+tracedCharacters :: SrcSpan -> Text -> Maybe [Maybe SrcSpan]
+tracedCharacters sp t = (`charactersOf` t) <$> fittingSegments sp t
+
+charactersOf :: [Segment] -> Text -> [Maybe SrcSpan]
+charactersOf segments t = go segments (T.unpack t)
   where
     go [] _ = []
     go (Segment k n s : rest) cs =
