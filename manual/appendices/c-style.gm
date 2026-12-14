@@ -275,6 +275,7 @@ space-after = 1
 | [code: space-before] | 段落の前の追加のアキです。0 以上の整数行を使い、自由な配置では 0 以上の寸法も書けます。既定は [code: 0] です。 |
 | [code: space-after] | 段落の後の追加のアキです。0 以上の整数行を使い、自由な配置では 0 以上の寸法も書けます。前の段落の [code: space-after] と次の段落の [code: space-before] は、大きいほうを取ります。既定は [code: 0] です。 |
 | [code: aki-set] | 字間の空きを決めるアキ量のセットの名前です。[code: \[aki-sets.名前\]] で定義したものか、組み込みのセットを書きます。書かなければ [code: body] と同じセットです。 |
+| [code: kinsoku-set] | 禁則に足し引きする字の集合の名前か、集合を使わない [code: "none"] です。書かなければ [code: \[composition\]] の [code: kinsoku-set] に従います。 |
 | [code: line-adjustment] | 行に字が収まらないときの組み方です。[code: "pull-in-first"] は、約物の空きや語間を詰めて字を前の行に入れること（追い込み）を優先します。[code: "balanced"] は、詰める行と字間を空ける行を同じ基準で比べます。既定は [code: "pull-in-first"] です。 |
 | [code: stretch-limit] | 行の字間を空ける量の上限を、伸びの最大に対する千分率の整数で書きます。上限を超える分は行末に残します。既定は上限なしです。 |
 | [code: shrink-order] | 行を詰める空きの種類の順です。名前か、同じ段で詰める名前の配列を、使う順に配列で書きます。名前は [code: word-space]、[code: middle-dot]、[code: brackets]、[code: comma]、[code: full-stop]、[code: paragraph-start]、[code: japanese-western]、[code: between-characters] です。書かなかった種類は最後に使います。既定は [code: \["word-space", "middle-dot", \["brackets", "comma"\], "japanese-western"\]] です。 |
@@ -350,7 +351,7 @@ space-after = 1
 [code: table] には、0 でない [code: indent]、[code: first-line-indent]、[code: end-indent] を書けません。
 書くとエラー（G03006）です。
 0 を書いたときは、組んだ結果が変わらないことを知らせるお知らせ（G03100）を出します。
-キャプションと傍注の本文と表のセルに適用されるのは、[code: font]、[code: size]、[code: regex-styles] と、PDF では [code: aki-set] と文字の送りの四つのキーです。
+キャプションと傍注の本文と表のセルに適用されるのは、[code: font]、[code: size]、[code: regex-styles] と、PDF では [code: aki-set]、[code: kinsoku-set] と文字の送りの五つのキーです。
 キャプションと傍注の本文には、[code: caption] と [code: sidenote] の字下げ、[code: space-between]、[code: line-breaks] も適用されます。
 傍注の本文は一つの段落なので、傍注の組版を変えるのは、このうち字下げだけです。
 キャプションには、[code: caption] の [code: number-title-separator] も適用されます。
@@ -417,6 +418,7 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | キー | 既定 | 意味 |
 |:---|:---|:---|
 | [code: kinsoku] | [code: "strict"] | 禁則の強さです。[code: "loose"] にすると、小書きの仮名と長音記号の行頭を許します。 |
+| [code: kinsoku-set] | なし | 禁則に足し引きする字の集合の名前です。[code: \[kinsoku-sets.名前\]] で定義したものか、集合を使わない [code: "none"] を書きます。 |
 | [code: hanging-punctuation] | [code: false] | [code: true] にすると、行末の句読点のぶら下げを許します。囲みを持つ段落ではぶら下げません。 |
 | [code: kenten] | [code: "sesame"] | 圏点の形の既定です。値は [code: \[kenten: ...\]] の [code: shape] と同じです（付録A）。 |
 | [code: pretolerance] | [code: 100] | 欧文の段落を、ハイフンを入れずに行に分けるときの、語間の伸び縮みの許容度です。 |
@@ -739,6 +741,27 @@ PDF、HTML、EPUB、プレーンテキストのどれにも適用されます。
 
 以前の書き方の [code: {{] と [code: }}]、一字の見本の差し込み（[code: {1}]、[code: {一}]、[code: {①}]、[code: {a}]、[code: {A}]、[code: {i}]、[code: {I}]、[code: {ア}]、[code: {イ}]）は使えず、書くとエラー（G03250、G03251）になります。
 見本の差し込みは、[code: {n:arabic}]、[code: {n:kanji}]、[code: {n:circled}]、[code: {n:lower-alpha}]、[code: {n:upper-alpha}]、[code: {n:lower-roman}]、[code: {n:upper-roman}]、[code: {n:aiueo}]、[code: {n:iroha}] に書き換えます。
+
+@nonumber
+## [code: \[kinsoku-sets.名前\]]
+
+行頭と行末の禁則に、書籍ごとに字を足し引きする集合です。
+[code: \[composition\]] と段落スタイルの [code: kinsoku-set] で選びます。
+PDF でだけ有効です。
+名前は英小文字で始め、英小文字、数字、[code: -] だけで書きます。
+[code: none] は集合を使わないことを表すので、集合の名前にできません。
+
+| キー | 意味 |
+|:---|:---|
+| [code: start-add] | 行頭に置かない字に足す字の配列です。既定は [code: \[\]] です。 |
+| [code: start-remove] | 行頭に置かない字から除く字の配列です。既定は [code: \[\]] です。 |
+| [code: end-add] | 行末に置かない字に足す字の配列です。既定は [code: \[\]] です。 |
+| [code: end-remove] | 行末に置かない字から除く字の配列です。既定は [code: \[\]] です。 |
+
+配列の要素には、一つの字を文字列で書きます。
+結合文字の付いた字や絵文字の列も一つの字として書けます。
+字は原稿に書いたままの形で比べるので、合成済みの「が」と、「か」に濁点を結合した列は別の字です。
+同じ字を、同じ側の足す配列と除く配列の両方に書くとエラー（G03396）です。
 
 @nonumber
 ## [code: \[aki-sets.名前\]]

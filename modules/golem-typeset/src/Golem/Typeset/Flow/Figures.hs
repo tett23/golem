@@ -113,7 +113,7 @@ place of the caption (docs/adr ADR 0183).
 captionEnv :: FlowEnv -> Unit -> ComposeEnv
 captionEnv fe u =
   let (captionRole, cs) = paraFace (uStyle u) (feGeom fe) "caption"
-   in (withFileExceptions fe (spanFile (uSpan u)) (withDocStyle (uStyle u) (lookEnv fe ((styleLook (uStyle u) (Just "caption") captionRole cs) {lkLang = lkLang (uLook u)})))) {ceAkiSet = akiSetOf (uStyle u) (Just "caption"), ceSizeSource = paraSizeSource (uStyle u) (Just "caption"), ceSite = captionSite (uIndex u)}
+   in (withFileExceptions fe (spanFile (uSpan u)) (withDocStyle (uStyle u) (lookEnv fe ((styleLook (uStyle u) (Just "caption") captionRole cs) {lkLang = lkLang (uLook u)})))) {ceAkiSet = akiSetOf (uStyle u) (Just "caption"), ceKinsokuSet = kinsokuSetOf (uStyle u) (Just "caption"), ceSizeSource = paraSizeSource (uStyle u) (Just "caption"), ceSite = captionSite (uIndex u)}
 
 {- | The composition of the cells of a table: the role, the size, the aki
 set and the keys of the paragraph style of its cells, table when it has
@@ -124,7 +124,7 @@ tableEnv :: FlowEnv -> Style -> Maybe Text -> Table -> ComposeEnv
 tableEnv fe st lang t =
   let name = tableCellStyle t
       (role, ts) = paraFace st (feGeom fe) name
-   in (withDocStyle st (lookEnv fe ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
+   in (withDocStyle st (lookEnv fe ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceKinsokuSet = kinsokuSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
 
 -- | The paragraph style of the cells of a table (docs/adr/0262).
 tableCellStyle :: Table -> Text

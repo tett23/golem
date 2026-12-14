@@ -242,6 +242,7 @@ v3 の GUI は、次の原則に従って作る。
 - **仮名の濁点の見本**：[root ADR 0673](adr/0673-kana-dakuten.md) の A1（縦横のゲラと本組で任意の仮名に濁点が付き、PDF から対応する文字列を抽出できることを、メンテナーが目で確かめる）が残っている。見本は `examples/driver/specimens/dakuten/horizontal/` と `vertical/` の二冊で、本文の書体が合成するか位置を合わせる字と、文字スタイル `substitute` の書体（golem-font のテストの Source Han Sans の部分集合）が代用の濁点を重ねる `ャ` を並べる。フォントを写してから `golem build` で組む。文字列の抽出は golem-driver のテスト `root_adr0673_a1_extract` が確かめるので、目で確かめるのは濁点の位置と大きさである。確かめるまで、0673 は `accepted-pending` のままとする。
 - **引用の版面と抽出文字**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) の A2（出典を省いた複数段落の引用を横組みと縦組みの PDF に出し、版面をまたぐ場合の配置と、PDF から抽出した文字を、メンテナーが照合する）が残っている。引用の段落は通常の段落と同じ行分割と改ページで組み、タグ付き PDF では `BlockQuote` の中の `P` になる。
 - **PDF/X-4 の判定の決定に合わせた出力の Acrobat での確かめ**：[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md) の A1（[acrobat-x4-probes/](golem-pdf/research/acrobat-x4-probes/) の x4-ss4、x4-georgia、x4-tag に当たる三つの出力を、名前キーの CFF を CID キーに直し、幅をちょうどの値で書くようにした後の Golem で組み直し、Acrobat の「PDF/X-4 への準拠を確認」にかけて、どれもエラーが 0 件であることを確かめる）が残っている。x4-georgia と x4-tag の PDF はリポジトリに無いので、組み直した入力（プロジェクトとフォント）も記録に書く。結果は `docs/audits/` に記録する。この確かめを終えるまで、ADR は `accepted-pending` のままにする。
+- **Aleph のパネルで保存した禁則の集合**：[root ADR 0675](adr/0675-custom-kinsoku.md) の A1（Aleph のパネルで禁則の集合を保存し、読み込み直したときと PDF の行分割に同じように反映されることを、メンテナーが Aleph の画面と PDF で確かめる）が残っている。Golem の側は、`golem kinsoku --schema 2` の結果と組版の分割の候補が一致することを `root_adr0675_a1_panel` が確かめる。
 
 ## 未決事項
 

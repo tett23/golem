@@ -85,7 +85,7 @@ import Golem.Numerals.Format (MarkFormat (..), defaultMarkFormat)
 import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNotation, notationNamed, ordinalEnNotation, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style.Types (Dim (..), dimToSp)
+import Golem.Project.Style.Types (Dim (..), KinsokuSet (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), diagnostic)
 import Golem.Syntax.Span (Segment (..), SegmentKind (..), SrcSpan (..), mkSpan, sliceOrigins, sourceCharacters, spanLength, withOrigins)
 import Golem.Unicode.CharClass
@@ -158,6 +158,8 @@ data ComposeEnv = ComposeEnv
     ceKern :: Look -> Char -> Char -> Rational,
     ceVertical :: !Bool,
     ceKinsokuStrict :: !Bool,
+    -- | the named kinsoku set of the paragraph, resolved (root ADR 0675): removed from and added to the prohibitions of ceKinsokuStrict
+    ceKinsokuSet :: !KinsokuSet,
     ceHanging :: !Bool,
     ceProtrusion :: !Bool,
     -- | the placement of ruby (golem-layout ADR 0009)
@@ -281,6 +283,7 @@ defaultComposeEnv fs =
       ceKern = \_ _ _ -> 0,
       ceVertical = False,
       ceKinsokuStrict = True,
+      ceKinsokuSet = KinsokuSet [] [] [] [],
       ceHanging = False,
       ceProtrusion = False,
       ceRuby = defaultRubyStyle fs,
@@ -3070,9 +3073,23 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
     prohibitedAcross hyphen p c next =
       let pk = breakClass lastChar lastClass p
           ck = startClass c next
-       in maybe False (lineStartProhibited (ceKinsokuStrict env)) ck
-            || maybe False lineEndProhibited pk
+       in startProhibited c ck
+            || endProhibited p pk
             || (hyphen && pk == Just Inseparable && ck == Just Inseparable)
+    {- the line-start and line-end prohibitions of the classes, with the
+    named kinsoku set of the paragraph (root ADR 0675): a grapheme it
+    removes is allowed, one it adds is prohibited, matched in the text as
+    written; a ruby and a tate-chu-yoko are matched by their classes only -}
+    startProhibited c = kinsokuSetAdjusted ksStartAdd ksStartRemove (firstCluster c) . maybe False (lineStartProhibited (ceKinsokuStrict env))
+    endProhibited p = kinsokuSetAdjusted ksEndAdd ksEndRemove (lastCluster p) . maybe False lineEndProhibited
+    kinsokuSetAdjusted add remove cluster byClass = case cluster of
+      Just g
+        | g `elem` add (ceKinsokuSet env) -> True
+        | g `elem` remove (ceKinsokuSet env) -> False
+      _ -> byClass
+    edgeText c = if boxKind c == KindTcy || isRuby c then [] else graphemeClusters (bcText c)
+    firstCluster = listToMaybe . edgeText
+    lastCluster = listToMaybe . reverse . edgeText
     sizeOf = lkSize . bcLook
     -- the glue of an aki, of its kind, in the size its amounts are of (docs/adr/0278)
     glueOf kind base (A.Aki n o m) =
@@ -3148,11 +3165,10 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
           cc = firstClass c
           pk = breakClass lastChar lastClass p
           ck = startClass c next
-          strict = ceKinsokuStrict env
           inseparable = pk == Just Inseparable && ck == Just Inseparable
           noBreak =
-            maybe False (lineStartProhibited strict) ck
-              || maybe False lineEndProhibited pk
+            startProhibited c ck
+              || endProhibited p pk
               || inseparable
               || (pc == Just Western && cc == Just Western && bcExpandable p && bcExpandable c)
           noAkiHere = latinDual p (lastChar p) || latinDual c (firstChar c)

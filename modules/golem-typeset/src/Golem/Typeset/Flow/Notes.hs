@@ -383,7 +383,7 @@ noteCounts book =
 document's style without one (docs/adr/0366).
 -}
 noteEnv :: FlowEnv -> Style -> ComposeEnv
-noteEnv fe st0 = let st = noteStyleFor PlaceFoot st0 in (withDocStyle st (lookEnv fe (noteBodyLook st (feGeom fe)))) {ceAkiSet = akiSetOf st (stNotesBodyStyle st), ceSizeSource = noteBodySource st}
+noteEnv fe st0 = let st = noteStyleFor PlaceFoot st0 in (withDocStyle st (lookEnv fe (noteBodyLook st (feGeom fe)))) {ceAkiSet = akiSetOf st (stNotesBodyStyle st), ceKinsokuSet = kinsokuSetOf st (stNotesBodyStyle st), ceSizeSource = noteBodySource st}
 
 {- | The look of the bodies of footnotes and of notes at the end of a
 chapter (docs/adr/0366): the role, the size and the keys of the paragraph
@@ -476,7 +476,7 @@ sidenoteLines fe st sp n snBody =
 sidenoteEnv :: FlowEnv -> Style -> ComposeEnv
 sidenoteEnv fe st =
   let (snRole, snSize', _) = sidenoteMetrics st (feGeom fe)
-   in (withDocStyle st (lookEnv fe (styleLook st (Just "sidenote") snRole snSize'))) {ceAkiSet = akiSetOf st (Just "sidenote"), ceSizeSource = paraSizeSource st (Just "sidenote")}
+   in (withDocStyle st (lookEnv fe (styleLook st (Just "sidenote") snRole snSize'))) {ceAkiSet = akiSetOf st (Just "sidenote"), ceKinsokuSet = kinsokuSetOf st (Just "sidenote"), ceSizeSource = paraSizeSource st (Just "sidenote")}
 
 -- | The number of a sidenote before its body; it is at the sidenote (golem-cli ADR 0008).
 sidenotePrefix :: FlowEnv -> SrcSpan -> Int -> [Inline]

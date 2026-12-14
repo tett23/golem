@@ -18,14 +18,14 @@ tests :: TestTree
 tests =
   testGroup
     "kinsoku sets (root ADR 0675)"
-    [ testCase "a valid set allows combined graphemes and none as a choice" $
+    [ testCase "root_adr0675_a1_help: a valid set allows combined graphemes and none as a choice" $
         diagnostics
           ( source "start-add = [\"が\", \"👩\x200d\&💻\"]\nend-remove = [\"ー\"]\n"
               <> "[composition]\nkinsoku = \"loose\"\nkinsoku-set = \"a-1\"\n"
               <> "[paragraph-styles.dialogue]\nkinsoku-set = \"none\"\n"
           )
           @?= [],
-      testCase "G03395 distinguishes forbidden, invalid and unknown names" $ do
+      testCase "root_adr0675_a1_help: G03395 distinguishes forbidden, invalid and unknown names" $ do
         let cases =
               [ ("[kinsoku-sets.none]\n", "予約"),
                 ("[kinsoku-sets.Bad]\n", "名前の形式"),
@@ -40,7 +40,7 @@ tests =
               ds -> assertFailure (show ds)
           )
           cases,
-      testCase "G03396 points to a removal that conflicts on the same side" $ do
+      testCase "root_adr0675_i2_sets: G03396 points to a removal that conflicts on the same side" $ do
         let src = source "start-add = [\"★\"]\nstart-remove = [\"★\"]\nend-add = [\"★\"]\n"
             removeValue = lengthWord8 (fst (T.breakOn "start-remove = " src) <> "start-remove = [")
         locations src @?= [(DiagnosticCode "G03396", removeValue)],
@@ -52,7 +52,7 @@ tests =
           ["\"\"", "\"二字\"", "\"\\n\"", "\"\\r\\n\"", "\"\\u2028\"", "1"],
       testCase "an unknown set key remains G03006" $
         map diagCode (diagnostics (source "unrecognized = []\n")) @?= [DiagnosticCode "G03006"],
-      testCase "I1: omission and an empty named set resolve to the same delta" $ do
+      testCase "root_adr0675_i1_default: omission and an empty named set resolve to the same delta" $ do
         let resolveBook style = resolveKinsokuSet style InheritKinsoku
         fmap resolveBook (parseStyle (FileId 0) "") @?= Right emptySet
         fmap resolveBook (parseStyle (FileId 0) (source "" <> "[composition]\nkinsoku-set = \"a-1\"\n")) @?= Right emptySet,
@@ -82,7 +82,7 @@ tests =
                   (ResetKinsoku, emptySet)
                 ]
             ),
-      testCase "I2: the four deltas preserve original graphemes in sorted unique order" $ do
+      testCase "root_adr0675_i2_sets: the four deltas preserve original graphemes in sorted unique order" $ do
         let first = source "start-add = [\"★\", \"a\", \"★\", \"が\"]\nstart-remove = [\"が\"]\nend-add = [\"※\"]\nend-remove = [\"ー\"]\n"
             second = source "end-remove = [\"ー\"]\nstart-add = [\"a\", \"が\", \"★\"]\nend-add = [\"※\"]\nstart-remove = [\"が\"]\n"
             expected = Right (Map.singleton "a-1" (KinsokuSet ["a", "★", "が"] ["が"] ["※"] ["ー"]))

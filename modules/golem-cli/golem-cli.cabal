@@ -29,6 +29,7 @@ executable golem
                     Golem.Cli.Bibtex.Source
                     Golem.Cli.BibtexImport
                     Golem.Cli.BuildCommand
+                    Golem.Cli.Snapshot
                     Golem.Cli.NewFile
                     Repl
                     Stats
@@ -87,6 +88,7 @@ test-suite golem-cli-test
                     FmtRubySpec
                     FmtTableSpec
                     HalftoneSpec
+                    KinsokuSetsSpec
                     KinsokuSpec
                     LocaleSpec
                     PathAnchorSpec
@@ -112,11 +114,13 @@ test-suite golem-cli-test
     , golem-evaluate
     , golem-eval
     , golem-fmt
+    , golem-layout
     , golem-pdf
     , golem-project
     , golem-svg
     , golem-syntax
     , golem-test-support
+    , golem-typeset
     , hedgehog       >=1.4 && <1.6
     , process
     , tasty          >=1.4 && <1.6

@@ -59,6 +59,7 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import InseparableSpec (inseparableTests)
+import KinsokuSetSpec (kinsokuSetTests)
 import InsideTrackingSpec qualified
 import JoinedWordEnum (joinedWordTests)
 import KnuthPlassReference
@@ -420,6 +421,7 @@ tests =
       testGroup "boundaries and invariants" [BookPartsSpec.tests, bookPartsEnumTests, paginateTests, paginateElementsTests, invariantTests, punctuationTests, lineBreakingTests, lineInvariantTests, noBreakTests, columnWidthInvariantTests, citeBreakTests, joinedWordTests, enumSplitTests, softHyphenTests, exceptionsTests, overflowTests, boxModelTests, wrapOutlineTests, alignTests, fillTests, expansionStepTests, charClassTests],
       testGroup "the areas of paragraph rules (golem-driver ADR 0027)" ruleAreaTests,
       inseparableTests,
+      kinsokuSetTests,
       doubleDashTests,
       testGroup "the kanji numbers of note marks set flat (docs/adr/0381)" compressedNoteMarksTests,
       narrowPunctuationTests,
