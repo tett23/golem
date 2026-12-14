@@ -1,0 +1,23 @@
+# root ADR 0673 A1: the kana with U+3099 in a font that composes or positions
+# them (body) and in one that draws the substitute of the voiced sound mark.
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "14pt"
+characters = 18
+lines = 12
+line-pitch = "24pt"
+position = { top = "24mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[fonts.substitute]
+ja = "fonts/substitute.otf"
+
+[character-styles.substitute]
+font = "substitute"

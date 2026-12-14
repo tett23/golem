@@ -172,7 +172,10 @@ data Shaped = Shaped
     glyph is drawn in, y up (golem-driver ADR 0020)
     -} shOffset :: !(Rational, Rational),
     -- | which glyph of its cluster the glyph is, for ToUnicode (golem-driver ADR 0030)
-    shPart :: !ClusterPart
+    shPart :: !ClusterPart,
+    {- | the scale of the glyph about its origin, 1 but for the drawn
+    substitute of a voiced sound mark (root ADR 0673)
+    -} shScale :: !Rational
   }
   deriving stock (Eq, Show)
 

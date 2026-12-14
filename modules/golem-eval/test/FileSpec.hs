@@ -2084,6 +2084,36 @@ diagnosticTests =
         let src = "[code: [ivs \"U+E0100\": 葛]]\n"
         errs src @?= []
         [t | Paragraph _ [CharStyle _ "code" [Text _ t]] <- body src] @?= ["[ivs \"U+E0100\": 葛]"],
+      testCase "root_adr0673_i2_mark: the result of dakuten has one voiced sound mark after decomposition" $ do
+        let texts input = [t | Paragraph _ xs <- body ("[dakuten: " <> input <> "]\n"), Text _ t <- xs]
+            -- the canonical decomposition of the voiced kana below, the halfwidth marks read as U+3099 and U+309A
+            decomposed = T.concatMap $ \case
+              'が' -> "か\x3099"
+              '\xFF9E' -> "\x3099"
+              '\xFF9F' -> "\x309A"
+              c -> T.singleton c
+            voicedMarks = T.count "\x3099" . decomposed
+        forM_
+          [ ("あ", "あ\x3099"),
+            ("ン", "ン\x3099"),
+            ("ャ", "ャ\x3099"),
+            ("ゝ", "ゝ\x3099"),
+            ("\x1B001", "\x1B001\x3099"),
+            ("ｱ", "ｱ\x3099"),
+            ("か", "か\x3099"),
+            ("が", "が"),
+            ("か\x3099", "か\x3099"),
+            ("ぱ", "は\x3099"),
+            ("ひ\x309A", "ひ\x3099"),
+            ("ﾊﾟ", "ﾊ\x3099"),
+            ("ﾊﾞ", "ﾊﾞ")
+          ]
+          $ \(input, expected) -> do
+            errs ("[dakuten: " <> input <> "]\n") @?= []
+            texts input @?= [expected]
+            (input, voicedMarks expected, T.count "\x309A" (decomposed expected)) @?= (input, 1, 0)
+        forM_ ["", "あい", "\x3099", "\xFF9E", "漢", "a", "ー", "が\x3099", "か\x309A\x3099", "あ\xFF9E", "[strong: あ]"] $ \input ->
+          (input, errs ("[dakuten: " <> input <> "]\n")) @?= (input, ["G02820"]),
       testCase "root ADR 0551 I5, A2: invalid amounts, keywords and slots report at their source" $ do
         let sites src = [(code, start, end) | (code, _, start, end) <- diags src]
         forM_ ["[kern]", "[kern 1]", "[kern -1mm]", "[kern 1e-1zw]", "[kern 0 0]", "[kern 0: V]"] $ \command ->

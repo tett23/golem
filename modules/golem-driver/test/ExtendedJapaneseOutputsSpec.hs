@@ -55,5 +55,21 @@ extendedJapaneseOutputTests =
         T.count "class=\"warichu-line\"" epub @?= 2
         forM_ ["horizontal", "vertical"] $ \variant -> do
           text <- TIO.readFile (tmp </> "build/text" </> variant </> "a.txt")
-          assertBool "original text order" ("前漢字仮名AB後" `T.isInfixOf` text)
+          assertBool "original text order" ("前漢字仮名AB後" `T.isInfixOf` text),
+    testCase "root_adr0673_a1_extract: HTML, EPUB and text give the kana and U+3099 of the command and the sequence as written" $
+      withSystemTempDirectory "golem-0673-outputs" $ \tmp -> do
+        let source = "前[dakuten: あ][dakuten: ン][dakuten: ャ][dakuten: ぱ][dakuten: が]か\x3099後\n"
+            expected = "前あ\x3099ン\x3099ャ\x3099は\x3099がか\x3099後"
+            manifest = miniManifest <> "\n[targets.html]\n\n[targets.epub]\n\n[targets.text]\n"
+        writeProject tmp manifest horizontalStyle source []
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub, TargetText]}
+        assertEqual "no output errors" [] [diagCode d | d <- brDiagnostics result, isError d]
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool "HTML" (expected `T.isInfixOf` html)
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let epub = T.concat [TE.decodeUtf8 (BL.toStrict (fromEntry entry)) | entry <- zEntries archive, ".xhtml" `isSuffixOf` eRelativePath entry]
+        assertBool "EPUB" (expected `T.isInfixOf` epub)
+        forM_ ["horizontal", "vertical"] $ \variant -> do
+          text <- TIO.readFile (tmp </> "build/text" </> variant </> "a.txt")
+          assertBool variant (expected `T.isInfixOf` text)
   ]
