@@ -197,7 +197,8 @@ golemIn dir args input = do
   code <- waitForProcess h
   pure (code, utf8 out, utf8 err)
   where
-    utf8 = T.unpack . TE.decodeUtf8
+    -- as a handle in text mode reads it: a CRLF of Windows is one newline
+    utf8 = filter (/= '\r') . T.unpack . TE.decodeUtf8
 
 -- | A project of one chapter with the given style.toml.
 writeProject :: FilePath -> String -> IO ()
