@@ -1,0 +1,67 @@
+{
+  "tag": "it",
+  "threshold": 4,
+  "checks": 62950,
+  "comparisons": [
+    {
+      "corpus": "heldout",
+      "words": 2347,
+      "baseline": {
+        "fp": 10,
+        "fn": 130
+      },
+      "combination": {
+        "fp": 2,
+        "fn": 93
+      }
+    },
+    {
+      "corpus": "fresh",
+      "words": 1617,
+      "baseline": {
+        "fp": 3,
+        "fn": 97
+      },
+      "combination": {
+        "fp": 0,
+        "fn": 71
+      }
+    },
+    {
+      "corpus": "confirmation",
+      "words": 3680,
+      "baseline": {
+        "fp": 10,
+        "fn": 224
+      },
+      "combination": {
+        "fp": 0,
+        "fn": 160
+      }
+    },
+    {
+      "corpus": "novel",
+      "words": 4000,
+      "baseline": {
+        "fp": 41,
+        "fn": 319
+      },
+      "combination": {
+        "fp": 25,
+        "fn": 278
+      }
+    },
+    {
+      "corpus": "blind-remainder",
+      "words": 946,
+      "baseline": {
+        "fp": 11,
+        "fn": 71
+      },
+      "combination": {
+        "fp": 8,
+        "fn": 63
+      }
+    }
+  ]
+}

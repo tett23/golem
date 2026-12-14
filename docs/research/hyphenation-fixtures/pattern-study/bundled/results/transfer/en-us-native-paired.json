@@ -1,0 +1,32 @@
+{
+  "uniqueTestSpellings": 21688,
+  "officialOnly": [
+    "nonessential",
+    "preselected",
+    "creation",
+    "barkeeper",
+    "anteater",
+    "usually",
+    "tax-supported"
+  ],
+  "paired": {
+    "moby": {
+      "fpRemoved": 901,
+      "fpAdded": 436,
+      "fnRemoved": 4312,
+      "fnAdded": 2086
+    },
+    "gcide": {
+      "fpRemoved": 924,
+      "fpAdded": 425,
+      "fnRemoved": 2155,
+      "fnAdded": 1040
+    },
+    "celex": {
+      "fpRemoved": 133,
+      "fpAdded": 126,
+      "fnRemoved": 904,
+      "fnAdded": 676
+    }
+  }
+}

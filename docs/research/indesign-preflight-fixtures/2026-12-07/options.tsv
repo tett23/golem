@@ -1,0 +1,94 @@
+rule_id	option	type	default	unit_or_codes	ui_label_key	ui_label_ja
+ADBE_BlankPages	ignore_master	boolean	true		kParamIgnoreMasterLabel	ページに親ページアイテムしか含まれない場合、空のページとして認識
+ADBE_BlankPages	ignore_nonprinting	boolean	true		kParamIgnoreNonprintingLabel	ページに印刷しないアイテムしか含まれない場合、空のページとして認識
+ADBE_BleedSlug	bleed_b	real	9	pt	kParamBleedBLabel	下
+ADBE_BleedSlug	bleed_b_aux	real	9	範囲の上限 (bleed_comparison_type=4 のとき。sweep3 で実測)	kParamBleedB2Label	下 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	bleed_comparison_type	integer	3	1=指定値 2=最大 3=最小 4=範囲 (sweep2, sweep3 で実測)。0 と 5 以上は 30477 で拒否	kComparison_Equal / kComparison_Maximum / kComparison_Minimum / kComparison_Between	選択肢は「指定値を使用」「最大値」「最小値」「範囲」。値 1 2 3 4 との対応は、キーの名前と実測の意味が一致することからの推定で、UI では未確認
+ADBE_BleedSlug	bleed_enabled	boolean	true		kParamBleedEnabledLabel	裁ち落としのサイズ :
+ADBE_BleedSlug	bleed_l	real	9	pt	kParamBleedLLabel	左
+ADBE_BleedSlug	bleed_l_aux	real	9	範囲の上限 (bleed_comparison_type=4 のとき。sweep3 で実測)	kParamBleedL2Label	左 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	bleed_r	real	9	pt	kRuleParamBleedRLabel	右
+ADBE_BleedSlug	bleed_r_aux	real	9	範囲の上限 (bleed_comparison_type=4 のとき。sweep3 で実測)	kParamBleedR2Label	右 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	bleed_t	real	9	pt	kParamBleedTLabel	上
+ADBE_BleedSlug	bleed_t_aux	real	9	範囲の上限 (bleed_comparison_type=4 のとき。sweep3 で実測)	kParamBleedT2Label	上 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	slug_b	real	18	pt	kParamSlugBLabel	下
+ADBE_BleedSlug	slug_b_aux	real	18	範囲の上限 (slug_comparison_type=4 のとき)	kParamSlugB2Label	下 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	slug_comparison_type	integer	3	bleed_comparison_type と同じ値の組 (sweep3 で同時に指定して実測)	kComparison_Equal / kComparison_Maximum / kComparison_Minimum / kComparison_Between	選択肢は「指定値を使用」「最大値」「最小値」「範囲」。値 1 2 3 4 との対応は、キーの名前と実測の意味が一致することからの推定で、UI では未確認
+ADBE_BleedSlug	slug_enabled	boolean	false		kParamSlugEnabledLabel	印刷可能領域のサイズ :
+ADBE_BleedSlug	slug_l	real	18	pt	kParamSlugLLabel	左
+ADBE_BleedSlug	slug_l_aux	real	18	範囲の上限 (slug_comparison_type=4 のとき)	kParamSlugL2Label	左 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	slug_r	real	18	pt	kRuleParamSlugRLabel	右
+ADBE_BleedSlug	slug_r_aux	real	18	範囲の上限 (slug_comparison_type=4 のとき)	kParamSlugR2Label	右 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	slug_t	real	18	pt	kParamSlugTLabel	上
+ADBE_BleedSlug	slug_t_aux	real	18	範囲の上限 (slug_comparison_type=4 のとき)	kParamSlugT2Label	上 (範囲の二つ目の欄と推定)
+ADBE_BleedSlug	tolerance	real	0.01	許容誤差。UI のラベルは未確認	kParamBleedToleranceLabel / kParamSlugToleranceLabel	候補は「裁ち落としの範囲」と「印刷可能領域の範囲」。データオブジェクトは一つで、どちらのラベルに当たるかは未確認
+ADBE_BleedTrimHazard	binding_enabled	boolean	false		kParamBindingEnabledLabel	ノド元に近いオブジェクトをチェック
+ADBE_BleedTrimHazard	binding_width	real	1	ノド元の幅 (pt)。UI のラベルは未確認	kParamBindingSafeZoneWidthLabel	余白幅 (名前からの推定)
+ADBE_BleedTrimHazard	live_b	real	18	pt	kParamLiveAreaBLabel	下
+ADBE_BleedTrimHazard	live_l	real	18	pt	kParamLiveAreaLLabel	左 / 内側
+ADBE_BleedTrimHazard	live_r	real	18	pt	kParamLiveAreaRLabel	右 / 外側
+ADBE_BleedTrimHazard	live_t	real	18	pt	kParamLiveAreaTLabel	上
+ADBE_BleedTrimHazard	tolerance	real	0.01	許容誤差。UI のラベルは未確認	kParamToleranceLabel	範囲 (候補。未確認)
+ADBE_Colorspace	no_cmyk	boolean	false		kParamNoCMYKLabel	CMYK
+ADBE_Colorspace	no_gray	boolean	false		kParamNoGrayLabel	グレー
+ADBE_Colorspace	no_hsb	boolean	false		kParamNoHSBLabel	HSB
+ADBE_Colorspace	no_lab	boolean	false		kParamNoLABLabel	Lab
+ADBE_Colorspace	no_rgb	boolean	false		kParamNoRGBLabel	RGB
+ADBE_Colorspace	no_spot	boolean	false		kParamNoSpotLabel	特色
+ADBE_CrossReferences	xrefs_out_of_date	boolean	true		kParamXRefsOutOfDateLabel	相互参照が期限切れ
+ADBE_CrossReferences	xrefs_unresolved	boolean	true		kParamXRefsUnresolvedLabel	相互参照が未解決
+ADBE_FontUsage	no_ATC	boolean	false		kParamNoATCLabel	ATC (Adobe Type Composer)
+ADBE_FontUsage	no_Bitmap	boolean	false		kParamNoBitmapLabel	ビットマップ
+ADBE_FontUsage	no_CID	boolean	false		kFontType_CID	CID
+ADBE_FontUsage	no_MultipleMaster	boolean	false		kFontType_MultipleMaster	マルチプルマスター
+ADBE_FontUsage	no_OpenTypeCFF	boolean	false		kParamNoOpenTypeCFFLabel	OpenType CFF
+ADBE_FontUsage	no_OpenTypeCID	boolean	false		kParamNoOpenTypeCIDLabel	OpenType CFF CID
+ADBE_FontUsage	no_OpenTypeTT	boolean	false		kParamNoOpenTypeTTLabel	OpenType TT
+ADBE_FontUsage	no_TrueType	boolean	false		kParamNoTrueTypeLabel	TrueType
+ADBE_FontUsage	no_Type1	boolean	false		kFontType_Type1	Type 1
+ADBE_FontUsage	no_protected	boolean	true		kParamNoProtectedLabel	保護されたフォント
+ADBE_ImageColorManagement	no_cmyk_profiles	boolean	true		kParamNoCMYKProfilesLabel	プロファイル設定により CMYK 変換の可能性あり
+ADBE_ImageColorManagement	no_image_overrides	boolean	true		kParamNoImageOverridesLabel	任意のプロファイルのオーバーライド
+ADBE_ImageColorManagement	overrides_exclude_uncal	boolean	true		kParamOverrideExcludeUncalLabel	埋め込みプロファイルがない画像を除外
+ADBE_ImageResolution	bw_max_enabled	boolean	false		kParamBWMaxEnabledLabel	1 ビット画像の最大解像度 :
+ADBE_ImageResolution	bw_max_res	real	2400	ppi	kParamBWMaxEnabledLabel	数値の欄は同じ行のチェックボックスのラベルを共有すると推定 (専用のラベルのキーは無い)
+ADBE_ImageResolution	bw_min_enabled	boolean	true		kParamBWMinEnabledLabel	1 ビット画像の最小解像度 :
+ADBE_ImageResolution	bw_min_res	real	800	ppi	kParamBWMinEnabledLabel	数値の欄は同じ行のチェックボックスのラベルを共有すると推定 (専用のラベルのキーは無い)
+ADBE_ImageResolution	color_max_enabled	boolean	false		kParamColorMaxEnabledLabel	カラー画像の最大解像度 :
+ADBE_ImageResolution	color_max_res	real	1200	ppi	kParamColorMaxEnabledLabel	数値の欄は同じ行のチェックボックスのラベルを共有すると推定 (専用のラベルのキーは無い)
+ADBE_ImageResolution	color_min_enabled	boolean	true		kParamColorMinEnabledLabel	カラー画像の最小解像度 :
+ADBE_ImageResolution	color_min_res	real	250	ppi	kParamColorMinEnabledLabel	数値の欄は同じ行のチェックボックスのラベルを共有すると推定 (専用のラベルのキーは無い)
+ADBE_ImageResolution	gray_max_enabled	boolean	false		kParamGrayMaxEnabledLabel	グレースケール画像の最大解像度 :
+ADBE_ImageResolution	gray_max_res	real	1200	ppi	kParamGrayMaxEnabledLabel	数値の欄は同じ行のチェックボックスのラベルを共有すると推定 (専用のラベルのキーは無い)
+ADBE_ImageResolution	gray_min_enabled	boolean	true		kParamGrayMinEnabledLabel	グレースケール画像の最小解像度 :
+ADBE_ImageResolution	gray_min_res	real	250	ppi	kParamGrayMinEnabledLabel	数値の欄は同じ行のチェックボックスのラベルを共有すると推定 (専用のラベルのキーは無い)
+ADBE_ImageResolution	tolerance	real	0.5	許容誤差。UI のラベルは未確認	kParamToleranceLabel	範囲 (候補。未確認)
+ADBE_InteractiveContent	no_AnimatedObject	boolean	true		kParamNoAnimatedObjectLabel	アニメーション化されたオブジェクト
+ADBE_InteractiveContent	no_Audio	boolean	true		kParamNoAudioLabel	オーディオ
+ADBE_InteractiveContent	no_Button	boolean	true		kParamNoButtonLabel	ボタン
+ADBE_InteractiveContent	no_FormField	boolean	true		kParamNoFormFieldLabel	フィールドを形成
+ADBE_InteractiveContent	no_MSO	boolean	true		kParamNoMSOLabel	マルチステートオブジェクト
+ADBE_InteractiveContent	no_Video	boolean	true		kParamNoVideoLabel	ビデオ
+ADBE_PageCount	comparison_type	integer	2	1=正確 2=最低 3=最大 4=倍数 5=範囲 (comparison_value から comparison_value_aux) (sweep2, sweep3 で実測)。0 と 6 以上は 30477 で拒否	kParamCountComparisonTypeLabel; kComparison_Equal / kComparison_AtLeast / kComparison_AtMost / kComparison_MultipleOf / kComparison_Between	必要なページ数 : 。選択肢は「指定値を使用」「最小」「最大」「倍数」「範囲」。値 1 から 5 との対応は、キーの名前と実測の意味が一致することからの推定で、UI では未確認
+ADBE_PageCount	comparison_value	integer	1			未確認
+ADBE_PageCount	comparison_value_aux	integer	1	範囲の上限 (comparison_type=5 のとき)		未確認
+ADBE_PageSizeOrientation	height	real	792	pt	kParamHeightDataLabel	高さ
+ADBE_PageSizeOrientation	ignore_orientation	boolean	false		kParamIgnoreOrientationLabel	方向を無視
+ADBE_PageSizeOrientation	tolerance	real	0.01	許容誤差。UI のラベルは未確認	kParamToleranceLabel	範囲 (候補。未確認)
+ADBE_PageSizeOrientation	width	real	612	pt	kParamWidthDataLabel	幅
+ADBE_ScaledGraphics	max_scale	real	100.5	倍率の上限 (%)。UI のラベルは未確認	kParamMaxScaleLabel	許可される最大スケール (名前からの推定)
+ADBE_ScaledType	ignore_justification	boolean	true	均等配置による変形を無視する旨と推定。UI のラベルは未確認	kParamIgnoreJustificationLabel	配置による拡大 / 縮小を無視
+ADBE_ScaledType	max_scale	real	100.5	倍率の上限 (%)。UI のラベルは未確認	kParamMaxScaleLabel	許可される最大スケール (名前からの推定)
+ADBE_SmallText	minSize	real	4	pt	kParamMinSizeLabel	最小文字サイズ :
+ADBE_SmallText	minSize_trap_safe_only	boolean	false		kParamMinSizeTrapSafeOnlyLabel	複数のインキまたは白を使用するテキストに制限する
+ADBE_SpotColorSetup	lab_spots	boolean	true	特色に標準 Lab 値を使用を要求 (trigger-results の文面)	kSpotSetupUseLabValues / kSpotSetupUseCMYKEquivalents	選択肢は「Lab 値を使用」と「CMYK 相当を使用」。true が「Lab 値を使用」に当たると推定
+ADBE_SpotColorSetup	lab_spots_enabled	boolean	false		kParamLABSpotsEnabledLabel	定義済みの特色で必要な設定 :
+ADBE_SpotColorSetup	max_spots	integer	1	許容される特色の数	kParamMaxSpotsEnabledLabel	許容される特色の最大数 : の欄 (チェックボックスと同じ行の数値と推定)
+ADBE_SpotColorSetup	max_spots_enabled	boolean	true		kParamMaxSpotsEnabledLabel	許容される特色の最大数 :
+ADBE_StrokeRequirements	min_width	real	0.125	pt	kParamMinWidthLabel	最小線幅 :
+ADBE_StrokeRequirements	min_width_trap_safe_only	boolean	false		kParamMinWidthTrapSafeOnlyLabel	複数のインキまたは白を使用する線に制限する
+ADBE_TextOverrides	ignore_color_overrides	boolean	false		kParamIgnoreColorOverridesLabel	カラーのオーバーライドを無視
+ADBE_TextOverrides	ignore_font_overrides	boolean	false		kParamIgnoreFontOverridesLabel	フォントスタイルのオーバーライドを無視
+ADBE_TextOverrides	ignore_kerning_tracking_overrides	boolean	false		kParamIgnoreKernTrackingOverridesLabel	カーニング/トラッキングのオーバーライドを無視
+ADBE_TextOverrides	ignore_language_overrides	boolean	false		kParamIgnoreLanguageOverridesLabel	言語のオーバーライドを無視
+ADBE_TransparencyBlending	space	integer	3	2=RGB 3=CMYK を要求 (sweep2, sweep3 で実測)。0 1 4 5 はどちらのブレンドスペースでも指摘なし	kDocumentRGBSpace / kDocumentCMYKSpace	選択肢は「RGB」と「CMYK」

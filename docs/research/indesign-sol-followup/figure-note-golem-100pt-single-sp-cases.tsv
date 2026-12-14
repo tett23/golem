@@ -1,0 +1,9 @@
+case	pages	tcy	comma	note	figure	postfigure_start	diagnostics
+continuous-end-long-10-off	4	3	3	1,2,3,4	4	4	-
+continuous-end-long-10-on	4	2	2	1,2,3,4	3	3	-
+continuous-end-long-10.0000152587890625-off	4	3	3	1,2,3,4	4	4	-
+continuous-end-long-10.0000152587890625-on	4	2	2	1,2,3,4	3	3	-
+continuous-none-long-10-off	5	3	3	1,2,3,4	4	5	-
+continuous-none-long-10-on	4	2	2	1,2,3,4	3	4	-
+continuous-none-long-10.0000152587890625-off	5	3	3	1,2,3,4	4	5	-
+continuous-none-long-10.0000152587890625-on	4	2	2	1,2,3,4	3	4	-

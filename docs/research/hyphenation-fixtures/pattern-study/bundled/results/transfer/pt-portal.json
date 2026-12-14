@@ -1,0 +1,124 @@
+{
+  "pagesRead": {
+    "a": 100,
+    "b": 100,
+    "c": 100,
+    "d": 100,
+    "e": 100,
+    "f": 100,
+    "g": 100,
+    "h": 100,
+    "i": 100,
+    "j": 100,
+    "k": 100,
+    "l": 100,
+    "m": 100,
+    "n": 100,
+    "o": 100,
+    "p": 100,
+    "q": 100,
+    "r": 100,
+    "s": 100,
+    "t": 100,
+    "u": 100,
+    "v": 100,
+    "w": 100,
+    "x": 100,
+    "y": 29,
+    "z": 100
+  },
+  "counts": {
+    "known": 607,
+    "notSingleWord": 150,
+    "duplicate": 311,
+    "unparsed": 18,
+    "conflicting": 4
+  },
+  "rowsSha256": "f61ffab2e97b98f69246fc14d6442a76f3250a922164b93cf0ecb1da7b59711c",
+  "results": {
+    "black": {
+      "baseline": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2809,
+        "fp": 4,
+        "fn": 16,
+        "wordsFP": 4,
+        "wordsFN": 14,
+        "exact": 1324
+      },
+      "porlex": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2722,
+        "fp": 34,
+        "fn": 133,
+        "wordsFP": 28,
+        "wordsFN": 124,
+        "exact": 1202
+      },
+      "wiki": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2793,
+        "fp": 20,
+        "fn": 48,
+        "wordsFP": 19,
+        "wordsFN": 45,
+        "exact": 1281
+      },
+      "mixed": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2795,
+        "fp": 16,
+        "fn": 42,
+        "wordsFP": 15,
+        "wordsFN": 39,
+        "exact": 1291
+      }
+    },
+    "gray": {
+      "baseline": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 191,
+        "fp": 3,
+        "fn": 17,
+        "wordsFP": 3,
+        "wordsFN": 17,
+        "exact": 78
+      },
+      "porlex": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 191,
+        "fp": 18,
+        "fn": 32,
+        "wordsFP": 18,
+        "wordsFN": 30,
+        "exact": 59
+      },
+      "wiki": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 189,
+        "fp": 13,
+        "fn": 29,
+        "wordsFP": 13,
+        "wordsFN": 26,
+        "exact": 67
+      },
+      "mixed": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 185,
+        "fp": 9,
+        "fn": 29,
+        "wordsFP": 9,
+        "wordsFN": 26,
+        "exact": 67
+      }
+    }
+  }
+}

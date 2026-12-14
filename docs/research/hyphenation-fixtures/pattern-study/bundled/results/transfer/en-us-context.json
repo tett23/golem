@@ -1,0 +1,183 @@
+{
+  "train": {
+    "moby": 122009,
+    "gcide": 75479
+  },
+  "trainedUnique": 153705,
+  "validation": {
+    "baselines": {
+      "moby": {
+        "words": 15088,
+        "fp": 1220,
+        "fn": 8248,
+        "exact": 8667,
+        "gold": 31171
+      },
+      "gcide": {
+        "words": 9226,
+        "fp": 1851,
+        "fn": 4819,
+        "exact": 5023,
+        "gold": 15918
+      }
+    },
+    "selections": [
+      {
+        "config": {
+          "mix": 0.75,
+          "on": 0.8,
+          "off": 0.8,
+          "usesBaseline": false
+        },
+        "results": {
+          "moby": {
+            "words": 15088,
+            "fp": 506,
+            "fn": 5082,
+            "exact": 10863,
+            "gold": 31171
+          },
+          "gcide": {
+            "words": 9226,
+            "fp": 1144,
+            "fn": 2420,
+            "exact": 6689,
+            "gold": 15918
+          }
+        },
+        "objective": 0.6180443003781739,
+        "mean": 0.5377816608920727
+      },
+      {
+        "config": {
+          "mix": 0.5,
+          "on": 0.6,
+          "off": 0.75,
+          "usesBaseline": true
+        },
+        "results": {
+          "moby": {
+            "words": 15088,
+            "fp": 621,
+            "fn": 5112,
+            "exact": 10858,
+            "gold": 31171
+          },
+          "gcide": {
+            "words": 9226,
+            "fp": 1202,
+            "fn": 2160,
+            "exact": 6858,
+            "gold": 15918
+          }
+        },
+        "objective": 0.6493787142085359,
+        "mean": 0.5566018738925149
+      }
+    ]
+  },
+  "test": {
+    "moby": {
+      "baseline": {
+        "words": 15079,
+        "fp": 1186,
+        "fn": 8110,
+        "exact": 8717,
+        "gold": 31422
+      },
+      "candidates": [
+        {
+          "words": 15079,
+          "fp": 519,
+          "fn": 4935,
+          "exact": 10923,
+          "gold": 31422
+        },
+        {
+          "words": 15079,
+          "fp": 635,
+          "fn": 4971,
+          "exact": 10915,
+          "gold": 31422
+        }
+      ]
+    },
+    "gcide": {
+      "baseline": {
+        "words": 9266,
+        "fp": 1799,
+        "fn": 4831,
+        "exact": 5102,
+        "gold": 15988
+      },
+      "candidates": [
+        {
+          "words": 9266,
+          "fp": 1177,
+          "fn": 2421,
+          "exact": 6690,
+          "gold": 15988
+        },
+        {
+          "words": 9266,
+          "fp": 1239,
+          "fn": 2184,
+          "exact": 6860,
+          "gold": 15988
+        }
+      ]
+    },
+    "celex": {
+      "baseline": {
+        "words": 28045,
+        "fp": 715,
+        "fn": 6872,
+        "exact": 21937,
+        "gold": 40086
+      },
+      "candidates": [
+        {
+          "words": 28045,
+          "fp": 1153,
+          "fn": 6512,
+          "exact": 21806,
+          "gold": 40086
+        },
+        {
+          "words": 28045,
+          "fp": 1393,
+          "fn": 5920,
+          "exact": 22153,
+          "gold": 40086
+        }
+      ]
+    }
+  },
+  "inputDigests": {
+    "moby": "eeb30474c86b8af3469035ec1a0913e35905325ca885290db9dfed9881e230ac",
+    "gcide": "3e41f57d319432be78838a50d73ec2d94a2c68520bce31306fa7153c315c1682",
+    "celex": "722cc944fc9da080df7a70d2a777ca9982b94a66bfa194627fcc1d4b0deb7525",
+    "patterns": "0f57318b878b132547ae92db39a6e1d1cf2a05d9008874955d6ecb910007a463",
+    "exceptions": "5e785c27e151f878c312991d937b5582615b77737ab30bac413d5967d6aa21da"
+  },
+  "overlap": {
+    "moby/gcide": {
+      "shared": 5428,
+      "differing": 638,
+      "firstOnly": 901,
+      "secondOnly": 305
+    },
+    "moby/celex": {
+      "shared": 3573,
+      "differing": 27,
+      "firstOnly": 22,
+      "secondOnly": 23
+    },
+    "gcide/celex": {
+      "shared": 2681,
+      "differing": 268,
+      "firstOnly": 97,
+      "secondOnly": 365
+    }
+  }
+}

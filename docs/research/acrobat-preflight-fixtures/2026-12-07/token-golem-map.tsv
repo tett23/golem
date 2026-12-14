@@ -1,0 +1,822 @@
+token	name_ja	name_en	golem_class	golem_codes	golem_reason	needs_placed_pdf
+ACROFORM::AP_appeaContaiOnlyNEntry	AP (Appearance) 辞書に N エントリのみが含まれる	AP (appearance) contains only N entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::DisplaNameOfFormField	フォームフィールドの名前を表示	Display name of form field	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::FormFieldHasAA_additActionEnt	フォームフィールドに AA (追加アクション) エントリがある	Form field has AA (additional action) entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::FormFieldHasANeedApFlag	フォームフィールドに NeedAppearances フラグがある	Form field has a NeedAppearances flag	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::FormFieldHasANeedApFlagWithAV	フォームフィールドの NeedAppearances フラグの値が true	Form field has a NeedAppearances flag with a value of true	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::FormFieldHasAnAppearDictionar	フォームフィールドに Appearance 辞書がある	Form field has an appearance dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::FormFieldHasTUKey	フォームフィールドに TU (ツールヒント) エントリがある	Form field has TU (tooltips) entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::FormFieldIsOutsideCropBox	フォームフィールドがトリミングサイズの外側	Form field is outside CropBox	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::HasActions	アクションあり	Has actions	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::HasExplicTabOrder	明示的なタブの順序がある	Has explicit Tab order	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::InsideBleedOrTrimBox	裁ち落とし領域以内にフォームフィールドがある	Form field is inside BleedBox or TrimBox	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::NAppearanceIsASubdirectory	N 表示は辞書である	N appearance is a dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::SizeOfFormFieldRectangleIsZero	フォームフィールドの長方形のサイズがゼロ	Size of Form field rectangle is zero	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::TabOrderValue	タブの順序値	Tab order value	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ACROFORM::TypeOfFormField	フォームフィールドの種類	Type of form field	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+ANNOT::AFEntryIsArrayOfFileSpecDict	AF エントリがファイル指定辞書の配列である	AF entry is an array of file specification dictionaries	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::APAppearanceEntryContainsOnlyN	AP (Appearance) エントリに N のみが含まれる	AP (appearance) entry contains only N	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AltMissInMediaClipDataDict	メディアクリップに Alt エントリがある	Media clip has Alt entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotaHasCAEntry	注釈に CA エントリがある	Annotation has CA entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotaIsOfType	注釈の種類	Annotation is of type	both		リンクの位置と種類は原稿と組版で決まるが、注釈の辞書は書き出しで決まる	no
+ANNOT::AnnotationHasACColorEntry	注釈に C (カラー) エントリがある	Annotation has a C (color) entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotationHasAnAppearanceDiction	注釈に Appearance 辞書がある	Annotation has an appearance dictionary	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotationHasAnICInteriorColorEn	注釈に IC (塗りつぶしカラー) エントリがある	Annotation has an IC (interior color) entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotationHasContentsKey	注釈に Contents キーがある	Annotation has Contents key	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotationHasFlagsEntry	注釈にフラグエントリがある	Annotation has Flags entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::AnnotationIsOutsideCropBox	注釈がトリミングサイズの外側にある	Annotation is outside CropBox	both		リンクの位置と種類は原稿と組版で決まるが、注釈の辞書は書き出しで決まる	no
+ANNOT::AppeaContNwithMoreThanOneStrm	Appearance 辞書の N エントリに複数のストリームがある	Appearance contains N entry with more than one stream	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::CTMissInMediaClipDataDict	メディアクリップに CT エントリがある	Media clip has CT entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::CentryIsRGB	C エントリは RGB (3 つの値を持つ)	C entry is RGB (has three values)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag1IsSet_Invisible	フラグ 1 が設定されている (Invisible)	Flag 1 is set (Invisible)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag2IsSet_Hidden	フラグ 2 が設定されている (Hidden)	Flag 2 is set (Hidden)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag3IsSet_Print	フラグ 3 が設定されている (Print)	Flag 3 is set (Print)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag4IsSet_NoZoom	フラグ 4 が設定されている (NoZoom)	Flag 4 is set (NoZoom)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag5IsSet_NoRotate	フラグ 5 が設定されている (NoRotate)	Flag 5 is set (NoRotate)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag6IsSet_NoView	フラグ 6 が設定されている (NoView)	Flag 6 is set (NoView)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Flag9IsSet_ToggleNoVIew	フラグ 9 が設定されている (ToggleNoVIew)	Flag 9 is set (ToggleNoVIew)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::HasActions	アクションあり	Has actions	both		リンクの位置と種類は原稿と組版で決まるが、注釈の辞書は書き出しで決まる	no
+ANNOT::HasAdditiActions	追加アクションがある	Has additional actions	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::HasExplicTabOrder	明示的なタブの順序がある	Has explicit Tab order	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::HasResEntryIn3DStrmDict	3D ストリーム辞書にリソースエントリがある	3D stream dictionary has Resources entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::ICentryIsRGB	IC エントリは RGB (3 つの値がある)	IC entry is RGB (has three values)	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::InsideBleedOrTrimBox	裁ち落としサイズまたは仕上がりサイズ内に注釈がある	Annotation is inside BleedBox or TrimBox	both		リンクの位置と種類は原稿と組版で決まるが、注釈の辞書は書き出しで決まる	no
+ANNOT::MultimediaObjDictHasMHEntry	マルチメディアオブジェクト辞書に MH (要対応) エントリがある	Multimedia object dictionary has MH (must honor) entry	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::NAppearanceIsAStream	N 表示はストリームである	N appearance is a stream	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::PrinteAnnotaIsInsideTrimBoOrA	PrinterMark 注釈が仕上がりサイズまたはアートサイズ内にある	PrinterMark annotation is inside TrimBox or ArtBox	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::SizeOfAnnotationRectangleIsZero	注釈の長方形のサイズがゼロ	Size of Annotation rectangle is zero	both		リンクの位置と種類は原稿と組版で決まるが、注釈の辞書は書き出しで決まる	no
+ANNOT::SubtypeEntryIn3DStrmDict	3D ストリーム辞書のサブタイプエントリの値	Value of Subtype entry in 3D stream dictionary	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::TabOrderValue	タブの順序値	Tab order value	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::TriggerValueInAddAction	追加アクションのトリガー値	Trigger value in additional action	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::Type	注釈の種類	Type of annotation	both		リンクの位置と種類は原稿と組版で決まるが、注釈の辞書は書き出しで決まる	no
+ANNOT::TypeOfAnnotaIsNotDefinePDFSpe	PDF 仕様に定義されていない種類の注釈	Type of annotation is not defined in PDF specification	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::UniqueNameOfAnnotation	注釈の固有な名前	Unique name of annotation	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+ANNOT::ValueForCAEntryInAnnotation	注釈内の CA エントリの値	Value for CA entry in annotation	pdf		注釈の辞書と外観の書き方で、PDF の書き出しで決まる	no
+CERTIFY::CertifyFieldPreflightRes	プリフライト証明書フィールド "preflight_results"	Preflight Certificate field "preflight_results"	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CERTIFY::CertifySigIsPresent	プリフライト証明書署名が存在する	Preflight Certificate signature is present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CERTIFY::CertifySigIsSyntactValid	プリフライト証明書署名の構文は有効	Preflight Certificate signature is syntactically valid	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CERTIFY::CertifyValidReportsNoErrors	プリフライト証明書は有効で、エラーなし	Preflight Certificate is valid and reports no errors	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CERTIFY::CertifyXMPIsPresent	プリフライト証明書 XMP メタデータが存在する	Preflight Certificate XMP metadata is present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CERTIFY::CertifyXMPIsSyntactValid	プリフライト証明書 XMP メタデータの構文は有効	Preflight Certificate XMP metadata is syntactically valid	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CERTIFY::DocModSinceCertifyApplied	プリフライト証明書の適用後に文書が変更された	Document modified since Preflight Certificate was applied	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+CONTSTM::IsAnyPageObject	任意のページオブジェクトである	Is any page object	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsBitmapImage	ビットマップ画像である	Is bitmap image	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsBitmapImageOrImageMask	ビットマップ画像または画像マスクである	Is bitmap image or image mask	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsColorImage	カラー画像である	Is color image	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsDuotonImage	ダブルトーン画像である	Is duotone image	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsFilledArea	塗りつぶし領域である	Is filled area	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsGrayscImage	グレースケール画像である	Is grayscale image	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsImage	画像である	Is image	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsImageMask	画像マスクである	Is image mask	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsLine	線である	Is line	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsSmoothShade	スムーズシェードである	Is smooth shade	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsText	テキストである	Is text	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::IsVectorObject	ベクトルオブジェクトである	Is vector object	source		オブジェクトの種類は組版の結果と素材で決まる	if_placed
+CONTSTM::NestinLevelOfQ_QOperator	q / Q オペレーターの入れ子レベル	Nesting level of q/Q operator	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CONTSTM::NumberOfNodesInPath	パス内のノード数	Number of nodes in path	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CONTSTM::ObjectIsInsideTrimBoAndArtBox	オブジェクトは仕上がりサイズおよびアートサイズの内側にある	Object is inside TrimBox and ArtBox	source		組版の結果 (位置、寸法、ページ) で決まる	if_placed
+CONTSTM::ObjectIsOutsidBleedBox	オブジェクトは裁ち落としサイズの外側にある	Object is outside BleedBox	source		組版の結果 (位置、寸法、ページ) で決まる	if_placed
+CONTSTM::ObjectIsOutsidMediaBox	オブジェクトはメディアサイズの外側にある	Object is outside MediaBox	source		組版の結果 (位置、寸法、ページ) で決まる	if_placed
+CONTSTM::RefFormXObjHasIDKey	参照フォーム XObject に ID キーがある	Reference Form XObject has ID key	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CONTSTM::ResourcesDictIsInherited	リソース辞書が継承されている	Resources dictionary is inherited	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CONTSTM::ResourcesUsedButResourcesDictiMissing	リソース (resource) は使用されているが、Resources 辞書がない	Resources used but Resources dictionary missing	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CONTSTM::ShadingDictHasValidBBoxEntry	シェーディング辞書に有効な境界線ボックスエントリがある	Shading dictionary has valid bounding box entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CONTSTM::SizeOfFilledVecObj	塗りつぶしベクトルオブジェクトのサイズ	Size of filled vector object	source		組版の結果 (位置、寸法、ページ) で決まる	if_placed
+CONTSTM::SmallestDistFromTrimBox	仕上がりサイズからの最小の距離	Smallest distance from TrimBox	source	G09011 G09012	組版の結果 (位置、寸法、ページ) で決まる。G09011 は図版、G09012 は文字だけを測る	if_placed
+CONTSTM::SmallestDistInTBoxBorder_pt	仕上がりサイズの境界から内側に最小の距離 (pt)	Smallest distance inside from TrimBox border (pt)	source	G09011 G09012	組版の結果 (位置、寸法、ページ) で決まる。G09011 は図版、G09012 は文字だけを測る	if_placed
+CONTSTM::UnknowOperatInPDF1_3ThrougPDF	PDF 1.3 ～ PDF 1.6 で不明なオペレーター	Unknown operator in PDF 1.3 through PDF 1.6	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSCOLOR::AltBaseColorSpaceName	代替ベースカラースペース名	Alternate base color space name	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::BaseColorSpaceName	ベースカラースペース名	Base color space name	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::BlackObjUsesCMYwithAPercentageOf	ブラックオブジェクトは、シアン、マゼンタ、イエローを次の混合パーセントで使用 :	Black object uses Cyan, Magenta and Yellow with a combined percentage of	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::BlendingColorSpaceMatchesPDFXOut	描画カラースペースが PDF/X 出力インテントと一致する	Blending color space matches PDF/X OutputIntent	both		透明グループの色空間は図版と書き出しの両方で決まる	if_placed
+CSCOLOR::CMYKProfIdenticalWithPDFAOIProf	CMYK ソースプロファイルが、PDF/X 出力インテントの変換先プロファイルと同じ	CMYK source profile is identical with destination profile in PDF/A OutputIntent	source		素材の ICC と出力インテントの比較	if_placed
+CSCOLOR::CMYKProfIdenticalWithPDFXOIProf	CMYK ソースプロファイルが、PDF/X 出力インテントの変換先プロファイルと同じ	CMYK source profile is identical with destination profile in PDF/X OutputIntent	source	G09009	素材の ICC と style.toml の出力インテントの比較。G09009 は CMYK の画像だけを比べる	if_placed
+CSCOLOR::DevNAttrDictContainsProcessKey	DeviceN カラースペース属性辞書にプロセスキーが含まれる	DeviceN color space Attributes dictionary contains Process key	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::DeviceNColorSpaceHasColorantEntr	DeviceN カラースペースにすべての特色の色材エントリがある	DeviceN color space has Colorant entries for all spot colors	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::DeviceNContSameNameMoreTOnce	同じ色分解名が DeviceN に複数回含まれる	DeviceN contains same separation name more than once	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::DeviceNNChannelMixingHintsDictio	DeviceN/NChannel の MixingHints 辞書に DotGain エントリが含まれている	DeviceN/NChannel MixingHints dictionary contains DotGain entry	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::DeviceNNChannelProcessColorSpace	DeviceN/NChannel プロセスカラースペース	DeviceN/NChannel process color space	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::DifBetweenColorantChannels	色材のチャンネル間の差異	Difference between colorant channels	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::DirectColorSpaceName	ダイレクトカラースペース名	Direct color space name	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::IdenticalAppearanceForTwoMoreSpo	2 つ以上の特色の同一表示方法	Identical appearance for two or more spot colors	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::IsSeparaColorSpace	Separation カラースペースである	Is Separation color space	source	G09020	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09020 は特色の Separation と DeviceN を数える	if_placed
+CSCOLOR::NrOfComponents	コンポーネント数	Number of components	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::NumberOfNonZeroCMYKComponents	ゼロ以外の CMYK コンポーネントの数	Number of non-zero CMYK components	source	G09021	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09021 は C、M、Y の版に出る色を数える	if_placed
+CSCOLOR::NumberOfNonZeroComponents	ゼロ以外のコンポーネントの数	Number of non-zero components	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectHasNonZeroValuesAndLowe	オブジェクトにはゼロ以外の値があり、最低値は次の値 :	Object has non-zero values and lowest value is	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectIs100_Black	オブジェクトは 100% の黒	Object is 100% Black	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectIsWhite	オブジェクトは白	Object is white	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectUsesBlackOnly	オブジェクトは黒のみを使用	Object uses Black only	source	G09021	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09021 は C、M、Y の版に出る色を数える	if_placed
+CSCOLOR::ObjectUsesBlackWithAPercenOf	オブジェクトが使用する黒の割合 (%)	Object uses Black with a percentage of	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectUsesCMYKOnly_noSpotColo	オブジェクトは CMYK のみを使用 (特色なし)	Object uses CMYK only (no spot colors)	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectUsesCMYKOrSpotColorsOnl	オブジェクトは CMYK または特色のみを使用	Object uses CMYK or spot colors only	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::ObjectUsesSpotColor_Only_noCM	オブジェクトは特色のみを使用 (CMY なし)	Object uses spot colors only (no CMYK)	source	G09020	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09020 は特色の Separation と DeviceN を数える	if_placed
+CSCOLOR::ObjectUsesSpotColor_OrBlackOn	オブジェクトは特色または黒のみを使用 (CMY なし)	Object uses spot colors or Black only (no CMY)	source	G09021	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09021 は C、M、Y の版に出る色を数える	if_placed
+CSCOLOR::RefUnusedDeviceCMYK	未使用の DeviceCMYK を参照	References unused DeviceCMYK	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::RefUnusedDeviceGray	未使用の DeviceGray を参照	References unused DeviceGray	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::RefUnusedDeviceRGB	未使用の DeviceRGB を参照	References unused DeviceRGB	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::SeparationNameUsesProperEscaping	色分解名に適切なエスケープが使用されている	Separation name uses proper escaping	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::SpotColorName	特色名	Spot color name	source	G09020	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09020 は特色の Separation と DeviceN を数える	if_placed
+CSCOLOR::SpotColorNameHasPantoneSuffix	特色名に特定の接尾辞がある	Spot color name has a certain suffix	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::SpotColorNameIsUTFEncoded	特色名は UTF-8 エンコード	Spot color name is UTF-8 encoded	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::UsesICCbasedCMYK	ICCbased CMYK を使用	Uses ICCbased CMYK	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::UsesICCbasedRGB	ICCbased RGB を使用	Uses ICCbased RGB	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::UsesNChannColor	NChannel カラーを使用	Uses NChannel color	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::ValueOfDevNAttrDictSubtype	DeviceN カラースペースの Attributes 辞書に含まれる Subtype エントリの値	Value of DeviceN color space Attributes dictionarie’s Subtype entry	pdf		色空間の辞書の書き方で、PDF の書き出しで決まる	no
+CSCOLOR::hasProcessColorAsSeparation	分解色としてのプロセスカラーあり	Has process color as Separation	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::hasProcessColorsAsDeviceN	DeviceN としてのプロセスカラーあり	Has process colors as DeviceN	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::isCIEBasedColorSpace	CIE ベースのカラースペースである	Is CIE based color space	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::isCalColorSpace	Cal カラースペースである	Is Cal color space	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::isDeviceCMYK	DeviceCMYK である	Is DeviceCMYK	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::isDeviceGray	DeviceGray である	Is DeviceGray	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::isDeviceN	DeviceN である	Is DeviceN	source	G09020	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09020 は特色の Separation と DeviceN を数える	if_placed
+CSCOLOR::isDeviceRGB	DeviceRGB である	Is DeviceRGB	source	G09008 G09014	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間、G09014 は ICC の無い RGB を見る	if_placed
+CSCOLOR::isICCBasedColorSpace	ICC ベースのカラースペースである	Is ICC based color space	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::isLabColorSpace	Lab カラースペースである	Is Lab color space	source	G09008	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09008 は画像の色空間だけを見る	if_placed
+CSCOLOR::isPattern	パターンである	Is Pattern	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::isRegistrationColor	レジストレーションカラーである	Is registration color	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSCOLOR::isSpotColor	特色である	Is spot color	source	G09020	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09020 は特色の Separation と DeviceN を数える	if_placed
+CSFONT::AllGlyphsInDifListedInAdobeGL	Differences 配列内のすべてのグリフ名が Adobe グリフリストに一覧表示されている	All glyph names in Differences array are listed in Adobe Glyph List	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::AllTextCanBeMappedToUnicode	すべてのテキストを Unicode にマッピングできる	All text can be mapped to Unicode	both		Golem の書き出しと図版の PDF のフォントの両方で決まる	if_placed
+CSFONT::BaseFontName	ベースフォント名	Base font name	source		フォントのファイルで決まる	if_placed
+CSFONT::BitmapEmbeddingOnly	埋め込みフラグ "Bitmap embedding only" が埋め込み TrueType フォントで設定されている	Embedding flag "Bitmap embedding only" is set in embedded TrueType font	source		フォントのファイルで決まる	if_placed
+CSFONT::CIDFonDictinContaiACIDToGWith	CIDFont 辞書に、ストリームあるいは Identity という名前の CIDToGIDMap が含まれる	CIDFont dictionary contains a CIDToGIDMap with a stream or the name Identity	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CIDFontDescriptorContainsCIDSetS	CIDFont 記述子に CIDSet ストリーム が含まれる	CIDFont descriptor contains CIDSet stream	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CIDFontSubsetContaiCIDsetForA	CID フォントのサブセットにすべての CID の CIDSet が含まれる	CID font subset contains CIDSet for all CIDs	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CIDSetStreamContainsAllCIDsPrese	CIDSet ストリームに、埋め込みの CIDFont に存在するすべての CID が含まれる	CIDSet stream contains all CIDs present in embedded CIDFont	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CIDSysAndCMapDictioAreCompati	CIDSystemInfo と CMap 辞書に互換性がある	CIDSystemInfo and CMap dictionaries are compatible	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CMapForCIDFontIsEmbedded	CIDFont の CMap が埋め込まれている	CMap for CIDFont is embedded	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CMapIsPredefinedInISO32000	CMap が ISO 32000-1 であらかじめ定義されている	CMap is predefined in ISO 32000-1	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CMapRefsCMapIsNotDefInISO32000	CMap が、ISO 32000-1 であらかじめ定義されていない CMap を参照している	CMap references CMap which is not predefined in ISO 32000-1	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CharEncodingsOfSubtInCmap	CMap サブテーブルに文字エンコーディングがある	Character encodings present in cmap subtables	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CharSetContAllCharPresInEmbFont	CharSet 文字列に、埋め込みフォントにあるすべての文字名が含まれる	CharSet string contains all character names present in embedded font	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::CharacterRevertsToNotdef	文字を .notdef に戻します	Character reverts to .notdef	source	G09002 G08100	シェイピングの結果のグリフ番号で決まる	if_placed
+CSFONT::EditableEmbedding	埋め込みフラグ "Editable embedding" が埋め込み TrueType フォントで設定されている	Embedding flag "Editable embedding" is set in embedded TrueType font	source		フォントのファイルで決まる	if_placed
+CSFONT::EmbFlagHasUnknownValue	埋め込み TrueType フォントの埋め込みフラグの値が不明である	Embedding flag in embedded TrueType font has unknown value	source		フォントのファイルで決まる	if_placed
+CSFONT::EmbFontContCharEncForMsSymbol3_0	埋め込みフォントに Microsoft Symbol (3.0) の文字エンコーディングが含まれる	Embedded font contains character encoding for Microsoft Symbol (3.0)	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::EmbFontContainsCharEncForMsUC3_1	埋め込みフォントに Microsoft Unicode (3.1) の文字エンコーディングが含まれる	Embedded font contains character encoding for Microsoft Unicode (3.1)	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::EmbeddedFontContainsAllGlyphs	埋め込みフォントに PDF で必要なすべてのグリフが含まれる	Embedded font contains all glyphs needed in PDF	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::EmbeddingFlagIsPresent	埋め込み TrueType フォントに埋め込みフラグが含まれる	Embedding flag is present in embedded TrueType font	source		フォントのファイルで決まる	if_placed
+CSFONT::FlagKeyisSympolic	シンボリックフォントである	Is symbolic font	source		フォントのファイルで決まる	if_placed
+CSFONT::FontCanBeEmbedded	埋め込み TrueType フォントの埋め込みフラグにより埋め込みが許可されている	Embedding flag in embedded TrueType font allows for embedding	source	G08004	フォントの OS/2 の fsType で決まる	if_placed
+CSFONT::FontIsNotValid	フォントが有効ではない	Font is not valid	source		フォントのファイルで決まる	if_placed
+CSFONT::FontNameIsUTFEncoded	フォント名は UTF-8 エンコード	Font name is UTF-8 encoded	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::FontNameIsUniqueThroughout	PDF 内のフォント名は一意である	Font name is unique throughout the PDF	both	G08005	PostScript 名はフォントのファイルで決まるが、サブセットの接頭辞は書き出しで決まる	if_placed
+CSFONT::FontNameUsesProperEscaping			pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::FontSubsetContaiAllGlyphsUsed	フォントのサブセットにページ記述で使用されるすべてのグリフが含まれる	Font subset contains all glyphs used in page description	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::FontType	フォントの種類	Font type	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsCID	フォントの種類は CID	Font type is CID	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsCID_TrueType	フォントの種類は CID (TrueType)	Font type is CID (TrueType)	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsCID_Type1	フォントの種類は CID (Type 1)	Font type is CID (Type 1)	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsMultipMasterType1	フォントの種類は Multiple Master Type 1	Font type is Multiple Master Type 1	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsOpenType	フォントの種類は OpenType	Font type is OpenType	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsTrueType	フォントの種類は TrueType	Font type is TrueType	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsType1OrMultipMaster	フォントの種類は Type 1 または Multiple Master Type 1	Font type is Type 1 or Multiple Master Type 1	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::FontTypeIsType3	フォントの種類は Type 3	Font type is Type 3	source	G09003	フォントのファイルの形式で決まる。G09003 は cff と truetype だけを区別する	if_placed
+CSFONT::GlyphWidthMatchesInEmbedFont	PDF 内のグリフ幅情報が埋め込みフォント内の幅情報と一致する	Glyph width info in PDF matches width info in embedded font	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::InstallableEmbedding	埋め込みフラグ "Installable embedding" が埋め込み TrueType フォントで設定されている	Embedding flag "Installable embedding" is set in embedded TrueType font	source		フォントのファイルで決まる	if_placed
+CSFONT::LargestCIDUsed	最大の CID (文字識別子) が使用されている	Largest CID (character identifier) used	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::NoSubsetting	埋め込みフラグ "No subsetting" が埋め込み TrueType フォントで設定されている	Embedding flag "No subsetting" is set in embedded TrueType font	source		フォントのファイルで決まる	if_placed
+CSFONT::NonSymbolTrueTyFontSpecifMacR	非シンボリック TrueType フォントで MacRomanEncoding または WinAnsiEncoding を指定	Non-symbolic TrueType font specifies MacRomanEncoding or WinAnsiEncoding	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::NonsymbolicTrueTypeFontHasDiffer	非シンボリック TrueType フォントに Differences 配列がある	Non-symbolic TrueType font has Differences array	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::NumberOfEncodingsInCmapEntryOfEm	埋め込み TrueType フォントの CMap エントリ内のエンコード数	Number of encodings in cmap entry of embedded TrueType font	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::OrderiStringInCIDSysAreIdenti	CIDSystemInfo の Ordering エントリが同じ	Ordering entries in CIDSystemInfo are identical	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::PreviewPrintEmbedding	埋め込みフラグ "Preview & Print embedding" が埋め込み TrueType フォントで設定されている	Embedding flag "Preview & Print embedding" is set in embedded TrueType font	source		フォントのファイルで決まる	if_placed
+CSFONT::RegistEntrieInCIDSysAreIdenti	CIDSystemInfo のレジストリエントリが同じ	Registry entries in CIDSystemInfo are identical	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::RestrictedLicenseEmbedding	埋め込みフラグ "Restricted License embedding" が埋め込み TrueType フォントで設定されている	Embedding flag "Restricted License embedding" is set in embedded TrueType font	source	G08004	フォントの OS/2 の fsType で決まる	if_placed
+CSFONT::SupEntInCIDSysIEqOrGrInCIDFont	CIDSystemInfo の Supplement の値が CIDFont の Supplement の値以上である	CIDSystemInfo Supplement value is equal to or greater than Supplement value in CIDFont	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::SymbolTrueTyFontHasEncoodDict	シンボリック TrueType フォントにエンコーディング辞書がある	Symbolic TrueType font has Encoding dictionary	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::Type1FontDesContainsCharSet	Type 1 フォント記述子に CharSet 文字列が含まれる	Type 1 font descriptor contains CharSet string	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::Type1FontSubsetContaiCharSeSt	Type 1 フォントのサブセットに、すべての文字名の CharSet 文字列が含まれる	Type 1 font subset contains CharSet string with all character names	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::UsesIdentiHOrIdentiVEncoding	Identity-H または Identity-V エンコーディングを使用	Uses Identity-H or Identity-V encoding	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::WModeInCMapDictioIsIdentiToWM	Cmap 辞書の WMode と CMap ストリームの WMode は同じ	WMode in CMap dictionary is identical to WMode in CMap stream	pdf		フォントの辞書、CMap、埋め込んだプログラムの書き方で、PDF の書き出しで決まる	no
+CSFONT::isEmbedded	埋め込みである	Is embedded	source	G09019	Golem はフォントを必ず埋め込み、図版の PDF のフォントは素材を読めば分かる	if_placed
+CSFONT::isSubset	サブセットである	Is subset	both		Golem の書き出しと図版の PDF のフォントの両方で決まる	if_placed
+CSGST_F::ConstantAlphaFill	塗りの定数アルファ	Constant alpha for fill	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_F::NumberOfColoraWhichAreNonZero	ゼロ以外の色材の数	Number of colorants which are non-zero	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_F::TotalAmountOfInk	塗りのインキ総量	Total amount of ink for fill	source	G09015	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09015 は文字と地のスウォッチだけを見る	if_placed
+CSGST_F::TypeOfSmoothShading	塗りのスムーズシェーディングの種類	Type of smooth shading for fill	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_F::isOverPrintEnabledFill	塗りのオーバープリントが有効である	Is overprint enabled for fill	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_G::BaseColorSpaceForTransparencyGro	透明グループのベースカラースペース	Base color space for transparency group	both		図版の PDF から引き継ぐ値は素材で分かるが、辞書の書き方は書き出しで決まる	if_placed
+CSGST_G::BelongsToTransparencyGroup	透明グループに所属	Belongs to transparency group	source		不透明度、描画モード、OPM は素材 (図版と画像のアルファ) で決まる	if_placed
+CSGST_G::BlendCSpaceIsDeviceIndependent	描画カラースペースはデバイスに依存しない	Blending color space is device independent	both		図版の PDF から引き継ぐ値は素材で分かるが、辞書の書き方は書き出しで決まる	if_placed
+CSGST_G::BlendColorSpace	描画カラースペース	Blending color space	both		図版の PDF から引き継ぐ値は素材で分かるが、辞書の書き方は書き出しで決まる	if_placed
+CSGST_G::BlendMode	描画モード (直接)	Blend mode (direct)	source		不透明度、描画モード、OPM は素材 (図版と画像のアルファ) で決まる	if_placed
+CSGST_G::BlendSpaceInLumiSMask	Luminosity ソフトマスクのブレンドスペース	Blend space in Luminosity soft mask	both		図版の PDF から引き継ぐ値は素材で分かるが、辞書の書き方は書き出しで決まる	if_placed
+CSGST_G::Flatness	平滑度	Flatness	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasBGEntry	BG エントリがある	Has BG entry	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasBlackPointCompeEntry	黒点の補正エントリがある	Has Black Point Compensation entry	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasSMaskEntry	SMask エントリがある	Has SMask entry	source		不透明度、描画モード、OPM は素材 (図版と画像のアルファ) で決まる	if_placed
+CSGST_G::HasSMaskEntryWithAValueOfNone	「None」という値の SMask エントリがある	Has SMask entry with a value of None	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasTR2EntryWithAValueOfDefaul	値が Default の TR2 エントリがある	Has TR2 entry with a value of Default	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasTREntry	TR2 エントリがある	Has TR2 entry	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasTransferFunction	トランスファー関数あり	Has transfer function	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::HasTransparency	透明効果あり	Has transparency	source		不透明度、描画モード、OPM は素材 (図版と画像のアルファ) で決まる	if_placed
+CSGST_G::HasUCREntry	UCR エントリがある	Has UCR entry	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::RefUnusedBlendMode	未使用の描画モードを参照	References unused blend mode	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::RenderingIntent	レンダリング設定	Rendering intent	both		図版の PDF から引き継ぐ値は素材で分かるが、辞書の書き方は書き出しで決まる	if_placed
+CSGST_G::RenderingIntentSetExplicitly	レンダリングインテントが明示的に設定されている	Rendering intent set explicitly	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::TFInHalftoneDictNotCompliant	ハーフトーン辞書の TransferFunction は PDF 参照に必須ではない	TransferFunction in halftone dictionary not required by PDF reference	pdf		ExtGState の項目の有無で、PDF の書き出しと図版の辞書の写し方で決まる	no
+CSGST_G::TransparencySoftmaskIsOfTypeLumi	透明ソフトマスクがタイプ Luminosity である	Transparency softmask is of type Luminosity	source		不透明度、描画モード、OPM は素材 (図版と画像のアルファ) で決まる	if_placed
+CSGST_G::isIllustratorOverPrintMode	Illustrator のオーバープリントモードである	Is Illustrator overprint mode	source		不透明度、描画モード、OPM は素材 (図版と画像のアルファ) で決まる	if_placed
+CSGST_S::ConstantAlphaStroke	線の定数アルファ	Constant alpha for stroke	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_S::LineWidth	実効線幅	Effective line width	source	G09018	組版の結果 (位置、寸法、ページ) で決まる。G09018 は線の太さを見る	if_placed
+CSGST_S::LineWidthColorIndependent	線幅	Line width	source	G09018	組版の結果 (位置、寸法、ページ) で決まる。G09018 は線の太さを見る	if_placed
+CSGST_S::NumberOfColoraWhichAreNonZero	ゼロ以外の色材の数	Number of colorants which are non-zero	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_S::TotalAmountOfInk	線のインキ総量	Total amount of ink for stroke	source	G09015	スタイルの色と線の指定と、図版の PDF の中身で決まる。G09015 は文字と地のスウォッチだけを見る	if_placed
+CSGST_S::TypeOfSmoothShading	線のスムーズシェーディングの種類	Type of smooth shading for stroke	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSGST_S::isOverPrintEnabledStroke	線のオーバープリントが有効である	Is overprint enabled for stroke	source		スタイルの色と線の指定と、図版の PDF の中身で決まる	if_placed
+CSHALFTONE::HT_Type	ハーフトーンのタイプ	Halftone type	both		ハーフトーンの辞書は図版の PDF から写る。Golem は自分では書かない	if_placed
+CSHALFTONE::HasHalftoPhase_HTP_Informatio	ハーフトーンのフェーズ (HTP) 情報がある	Has halftone phase (HTP) information	both		ハーフトーンの辞書は図版の PDF から写る。Golem は自分では書かない	if_placed
+CSHALFTONE::HasHalftoneOriginEntry	ハーフトーンの原点エントリ (HTO)	Has halftone origin entry (HTO)	both		ハーフトーンの辞書は図版の PDF から写る。Golem は自分では書かない	if_placed
+CSHALFTONE::hasName	ハーフトーンに名前を含む	Halftone has name	both		ハーフトーンの辞書は図版の PDF から写る。Golem は自分では書かない	if_placed
+CSHALFTONE::isHalftonePresent	ハーフトーンを含む	Is Halftone present	both		ハーフトーンの辞書は図版の PDF から写る。Golem は自分では書かない	if_placed
+CSICC::icColorSpace	データのカラ―スペース	Color space of data	source		素材の ICC プロファイルのヘッダで決まる	if_placed
+CSICC::icDeviceClass	プロファイルの種類	Type of profile	source		素材の ICC プロファイルのヘッダで決まる	if_placed
+CSICC::icICCProfileIsNotValid	ICC プロファイルが有効ではない	ICC profile is not valid	source		素材の ICC プロファイルのヘッダで決まる	if_placed
+CSICC::icVersion	フォーマットバージョン	Format version	source		素材の ICC プロファイルのヘッダで決まる	if_placed
+CSIMAGE::AFEntryIsArrayOfFileSpecDict	AF エントリがファイル指定辞書の配列である	AF entry is an array of file specification dictionaries	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::ALTCompressionFilter	代替画像の圧縮フィルター形式	Alternate image type of compression filter	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::ALTIsDefaultForPrinting	代替画像が印刷時のデフォルト	Alternate image is default for printing	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::AllColorChInJPXHaveSameBitDepth	JPEG2000 圧縮画像のすべてのカラーチャンネルのビット深度が同じ	All color channels in JPEG2000 compressed image have same bit-depth	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::AlternateImageHasSameSizeAndPosi	代替画像のサイズと位置がマスタ画像と同じ	Alternate image has same size and position as master image	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::AlternateImageUsesOC	代替画像で OC キーを使用する	Alternate image uses OC key	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::BitsPerColourComponent	カラーコンポーネント当たりのビット数	Bits per color component	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::CompressionFilter	圧縮フィルター形式	Type of compression filter	both		素材の形式で決まるが、書き出しで再圧縮や変換をすると変わる	if_placed
+CSIMAGE::HasSMaskEntry	SMask エントリがある	Has SMask entry	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::Height	高さ	Height	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::ImageContainsIntentEntry	画像にインテントエントリが含まれている	Image contains Intent entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::ImageHasProperLength	インライン画像に適切な長さのエントリがある	Inline image has proper length entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::ImageIsNotValid	画像が有効ではない	Image is not valid	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::InterpEntryIsSetTo	補間エントリの値	Value of Interpolate entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::JPEG2000ImgUsesCIEJabColorSpace	JPEG2000 圧縮画像が CIEJab カラースペースを使用	JPEG2000 compressed image uses CIEJab color space	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::NumOfColorChannelsForJPEG2000Img	JPEG2000 圧縮画像のカラーチャンネル数	Number of color channels for JPEG2000 compressed image	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::NumOfColorSpacesInJPEG2000Img	JPEG2000 圧縮画像のカラースペース数	Number of color spaces in JPEG2000 compressed image	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::NumberOf0x01APPROXInJPXImg	JPEG2000 画像データの「0x01」 APPROX エントリの数	Number of '0x01' APPROX entries in JPEG2000 image data	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::RenderingIntent	レンダリング設定	Rendering intent	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::Resolution	画像の解像度	Image resolution	source	G09006 G09007 G07151	画素数と配置の寸法から実効の解像度が決まる	if_placed
+CSIMAGE::TotalAmountOfInk	画像の最大インキ量	Max. amount of ink for image	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::ValueOfMETHIn_col_BoxOfAJPXImg	JPEG2000 圧縮画像の "colr" ボックスの METH エントリの値	Value of the METH entry in 'colr' box of a JPEG2000 compressed image	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::Width	幅	Width	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSIMAGE::hasAltImage	代替画像あり	Has alternate image	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::hasOPIInfo	OPI 情報あり	Has OPI information	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::isCompressed	圧縮されている	Is compressed	both		素材の形式で決まるが、書き出しで再圧縮や変換をすると変わる	if_placed
+CSIMAGE::isInline	インライン画像である	Is inline image	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+CSIMAGE::isLossyCompressed	非可逆圧縮を使用	Uses lossy compression	both		素材の形式で決まるが、書き出しで再圧縮や変換をすると変わる	if_placed
+CSIMAGE::isStencilMask	ステンシルマスクである	Is stencil mask	source		素材 (画像、図版の PDF、フォントのファイル) を読めば決まる	if_placed
+CSTEXT::CharIsMappedToUnicodePUA	文字が Unicode の私用領域 (PUA) にマッピングされている	Character is mapped to Unicode Private Use Area (PUA)	source	G07104	原稿の文字の符号位置で決まる。G07104 は PDF/A-2a のときだけ見る	if_placed
+CSTEXT::CharacterHasActualTextEntry	文字に ActualText エントリがある	Character has ActualText entry	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::EffectiveTextxHeight	有効な x-height	Effective x-height	source	G09004	文字の大きさとフォントの x ハイトで決まる。G09004 は文字の大きさで判定する	if_placed
+CSTEXT::EffectiveTextxHeight_mm	有効な x-height (mm)	Effective x-height (mm)	source	G09004	文字の大きさとフォントの x ハイトで決まる。G09004 は文字の大きさで判定する	if_placed
+CSTEXT::GlyphHasContour	グリフの輪郭を参照	Character references glyph with contours	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::GlyphIsUndefined	文字は .notdef グリフを参照	Character references .notdef glyph	source	G09002 G08100	シェイピングの結果のグリフ番号で決まる	if_placed
+CSTEXT::GlyphIsWhitespace	空白文字が含まれる	Contains white space characters	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::TextIsFilledAndStroked	テキストは塗りつぶしで線付き	Text is filled and stroked	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::TextIsNotRenderAndNotUsedAsCl	テキストはレンダリングされず、クリッピングパスとしても使用されない	Text is not rendered and not used as clipping path	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::TextIsSlanted	テキストは傾斜している	Text is slanted	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::TextIsStroked	テキストは線付き	Text is stroked	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::TextIsUsedAsClippiPath	テキストはクリッピングパスとして使用されている	Text is used as clipping path	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::TextRenderMode	テキストのレンダリングモード	Text rendering mode	source		文字の描き方は組版の結果で決まる	if_placed
+CSTEXT::Textsize	テキストサイズ	Text size	source	G09004	組版の結果の文字の大きさ	if_placed
+CSTEXT::ToUnicodeCMapUseZeroUnicodeVal	ToUnicode CMap は Unicode 値にゼロを使用している	ToUnicode CMap uses zero as Unicode value	both		ToUnicode の値は原稿の文字から決まるが、CMap の書き方は書き出しで決まる	if_placed
+CSTEXT::ToUnicodeCMapUsesInappUnicodeVal	ToUnicode CMap が不適切な Unicode 値を使用している	ToUnicode CMap uses inappropriate Unicode values	both		ToUnicode の値は原稿の文字から決まるが、CMap の書き方は書き出しで決まる	if_placed
+DOC::AFEntryIsArrayOfFileSpecDict	AF エントリがファイル指定辞書の配列である	AF entry is an array of file specification dictionaries	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::AFRelshipEntryPresentForEmbFile	埋め込みファイル用に AFRelationship エントリが存在する	AFRelationship entry present for embedded file	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::AStreamObjectContaiFDecodEntr	ストリームオブジェクトに FDecodeParams エントリが含まれる	A stream object contains FDecodeParams entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::AStreamObjectContaiFEntry	ストリームオブジェクトに F エントリが含まれる	A stream object contains F entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::AStreamObjectContaiFFilteEntr	ストリームオブジェクトに FFilter エントリが含まれる	A stream object contains FFilter entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::AcroFormDictionaryContainsXFAEnt	AcroForm 辞書に XFA エントリが含まれる	AcroForm dictionary contains XFA entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ArrayEntryInCryptFilterIsDirect	暗号フィルター辞書の配列エントリは直接オブジェクトである	Array entry in crypt filter dictionary is direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ArrayInEncryptDictIsDirect	暗号辞書の配列エントリは直接オブジェクトである	Array entry in encryption dictionary is direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::CRSubsectionHdrImproperlyFormat	相互参照サブセクションヘッダーの書式が正しくない	Cross reference subsection header improperly formatted	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::CRSubsectionNotSeparatedByEOL	相互参照サブセクションが 1 つの EOL マーカーで区切られていない	Cross reference subsection not separated by a single EOL marker	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DictEntryInCryptFilterIsDirect	暗号フィルター辞書の辞書エントリは直接オブジェクトである	Dictionary entry in crypt filter dictionary is direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DictEntryInEncryptDictIsDirect	暗号辞書の辞書エントリは直接オブジェクトである	Dictionary entry in encryption dictionary is direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DocumentHasMarkInfoDictionary	文書に MarkInfo 辞書がある	Document has MarkInfo dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DocumentHasMarkedEntryInMarkInfo	文書の MarkInfo 辞書にタグ付きエントリがある	Document has Marked entry in MarkInfo dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DocumentHasNeedsRenderingEntry	文書に NeedsRendering エントリがある	Document has NeedsRendering entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DocumentIDisADirectObject	文書 ID は直接オブジェクトである	Document ID is a direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::DynamicXFAFormUsed	PDF がダイナミックな XFA フォームである	PDF is dynamic XFA form	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileAFRelEntry	埋め込みファイルの AFRelationship エントリ	Embedded file AFRelationship entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileDoesNotHaveAFEntry	埋め込みファイルに AF エントリがない	Embedded file does not have AF entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileHasEntryInNames	埋め込みファイルの名前ツリーにエントリがある	Embedded file has entry in Names tree	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileHasMIMETypeEntry	埋め込みファイルに MIME タイプエントリがある	Embedded file has MIME type entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileHasParamDictWoutModDEnt	埋め込みファイルに、更新日エントリを含んでいないパラメーター辞書がある	Embedded file has Parameter Dictionary without modification date entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileHasValidMIMETypeEntry	埋め込みファイルに有効な MIME タイプエントリがある	Embedded file has valid MIME type entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileIsAPDFFile	埋め込みファイルが PDF ファイルである	Embedded file is a PDF file	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EmbFileStreamDictHasTypeEntry	埋め込みファイルストリーム辞書に Type エントリがある	Embedded file stream dictionary has Type entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EncryptDictHasPEntry	暗号化された PDF に P (権限) エントリがある	Encrypted PDF has P (permissions) entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::EncryptionDictHasVentry	暗号辞書に V エントリがある	Encryption dictionary has V entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ErrorInStructPDF	構造化 PDF 内のエラー	Error in structured PDF	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::FileRefByRefXObjNotFound	参照 XObject が参照するファイルが見つかりません	File referenced by reference XObject not found	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::FileSpecDictContainsFKey	埋め込みファイルのファイル指定辞書に F キーがない	File specification dictionary for embedded file has no F key	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::FileSpecDictContainsUFKey	埋め込みファイルのファイル指定辞書に UF キーがない	File specification dictionary for embedded file has no UF key	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::FileTraileHasEncrypEntry	ファイルトレーラーに Encrypt エントリがある	File trailer has Encrypt entry	pdf	G09014	Golem は暗号化も JavaScript も書かない。G09014 は書く前の PDF にそれらが無いことを見る	no
+DOC::FileTraileHasIDArrayWithTwoHe	ファイルトレーラーに 2 つの 16 進文字列で構成される ID 配列がある	File trailer has ID array with two hex strings	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::Filesize	ファイルサイズ	File size	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::FormXObjectContainsRefReferenced	フォーム XObject に Ref (参照 PDF) エントリが含まれる	Form XObject contains Ref (referenced PDF) entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeGoTo3DView	GoTo3DView タイプのアクションがある	Has action of type GoTo3DView	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeHide	Hide タイプのアクションがある	Has action of type Hide	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeImportData	ImportData タイプのアクションがある	Has action of type ImportData	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeJavaScript	JavaScript タイプのアクションがある	Has action of type JavaScript	pdf	G09014	Golem は暗号化も JavaScript も書かない。G09014 は書く前の PDF にそれらが無いことを見る	no
+DOC::HasActionOfTypeLaunch	Launch タイプのアクションがある	Has action of type Launch	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeMovie	Movie タイプのアクションがある	Has action of type Movie	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeOtherThanPageN	ページナビゲーション以外の値を持つ名前付きアクションがある	Has named action with value other than page navigation	both		リンクと表示の設定は原稿とマニフェストで決まるが、アクションの辞書は書き出しで決まる	no
+DOC::HasActionOfTypeRendition	Rendition タイプのアクションがある	Has action of type Rendition	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeResetForm	ResetForm タイプのアクションがある	Has action of type ResetForm	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeSetOCGState	SetOCGState タイプのアクションがある	Has action of type SetOCGState	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeSound	Sound タイプのアクションがある	Has action of type Sound	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActionOfTypeTrans	Trans タイプのアクションがある	Has action of type Trans	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasActions	アクションあり	Has actions	both		リンクと表示の設定は原稿とマニフェストで決まるが、アクションの辞書は書き出しで決まる	no
+DOC::HasAdditiActions	追加アクションがある	Has additional actions	both		リンクと表示の設定は原稿とマニフェストで決まるが、アクションの辞書は書き出しで決まる	no
+DOC::HasAlternatePresentations	代替プレゼンテーションがある	Has alternate presentations	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasDocumeID	文書 ID がある	Has document ID	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasEF_embedFile_Entry	EF (埋め込みファイル) エントリがある	PDF contains EF (embedded file) entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasEmbeddFileEntrieInNamesDic	Names 辞書に埋め込みファイルエントリがある	Has embedded file entries in Names dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasFileSpecification	ファイル指定がある	Has file specification	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasJavaScripts	JavaScript あり	Has JavaScripts	pdf	G09014	Golem は暗号化も JavaScript も書かない。G09014 は書く前の PDF にそれらが無いことを見る	no
+DOC::HasNonPlainTextXMPMetadata	テキスト XMP メタデータがない	Has non plain text XMP Metadata	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasPDF_ALabel	PDF/A エントリがある	Has PDF/A entry	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::HasPDF_ELabel	PDF/E エントリがある	Has PDF/E entry	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::HasPieceInfoOnDoc	他のアプリケーションからのプライベート情報を文書レベルで保持	Has private information from other applications on document level	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasValidAFRelshipEachZUGFeRD	各 ZUGFeRD XML に有効な AFRelationship エントリがある	Has valid AFRelationship entry for each ZUGFeRD XML	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HasXMPMetadata	XMP メタデータがある	Has XMP Metadata	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HexStringContainsInvalidChar	16 進数文字列に無効な文字が含まれている	Hexadecimal string contains invalid character	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::HexStringHasEvenNumOfNonWSChars	16 進文字列は空白を含まない偶数個の文字で構成される	Hexadecimal string has even number of non-white-space characters	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IDPresentInLastTrailerDict	最後の Trailer 辞書に ID キーワードがある	ID keyword present in last trailer dict	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IObjHasObjNumNotPrecededByEOL	間接オブジェクトのオブジェクト番号の前に EOL マーカーがない	Indirect object has object number not preceded by an EOL marker	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IObjUseImproperObjAndGenNum	間接オブジェクトのオブジェクト番号と世代番号が正しく区切られていない	Indirect object uses improper separation between object number and generation number	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IObjUseImproper_objKeyAndGenNum	間接オブジェクトの obj キーワードと世代番号が正しく区切られていない	Indirect object uses improper separation between obj keyword and generation number	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IObj_endobjKeyNotFollowedByEOL	間接オブジェクトのキーワード "endobj" の後に EOL マーカーがない	Indirect object "endobj" keyword not followed by an EOL marker	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IObj_endobjKeyNotPrecededByEOL	間接オブジェクトのキーワード "endobj" の前に EOL マーカーがない	Indirect object "endobj" keyword not preceded by an EOL marker	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IObj_objKeyNotFollowedByEOL	間接オブジェクトのキーワード "obj" の後に EOL マーカーがない	Indirect object "obj" keyword not followed by an EOL marker	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IsDamaged	壊れている	Is damaged	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::IsEncrypted	暗号化されている	Is encrypted	pdf	G09014	Golem は暗号化も JavaScript も書かない。G09014 は書く前の PDF にそれらが無いことを見る	no
+DOC::LargestNegativeIntegerUsed	最大の負の整数が使用されている	Largest negative integer used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LargestNegativeRealNumberUsed	最大の負の実数が使用されている	Largest negative real number used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LargestNumOfEntriesInArrayUsed	配列の最大のエントリ数が使用されている	Largest number of entries in an array used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LargestNumOfEntriesInDict	辞書の最大のエントリ数	Largest number of entries in a dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LargestPositiveIntegerUsed	最大の正の整数が使用されている	Largest positive integer used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LargestPositiveRealNumberUsed	最大の正の実数が使用されている	Largest positive real number used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LengthOfNameObj	名前オブジェクトの長さ	Length of name object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LongestStrUsedInContentStrm	コンテンツストリームで最大長の文字列が使用されている	Longest string used in content stream	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::LongestStringUsed	最大長の文字列が使用されている	Longest string used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::MarkedContTagsUsedAssFileEntry	関連するファイルエントリと共に、マークされたコンテンツタグ DP または MP が使用されている	Marked content tags DP or MP used with associated file entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::MismatchIDInLinInfoAndMainCRT	線形化情報の ID とメイン相互参照テーブルの ID が不一致	Mismatch between ID in linearization info and ID in main cross reference table	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::NameInDecodePDictOfCryptFilter	暗号フィルターのデコードパラメーター辞書の Name キー	Name key in decode parameters dictionary of Crypt filter	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::NameObjectIsUTF8Encoded	名前オブジェクトは UTF-8 でエンコードされている	Name object is UTF-8 encoded	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::NumberOfIObj	間接オブジェクトの数	Number of indirect objects	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::NumberOfPages	ページ数	Number of pages	source	G09016	ページ数は組版の結果。G09016 はページ数が倍数かを見る	no
+DOC::NumberOfPlates	版数	Number of plates	source	G09020 G09021	版の数はスタイルの色と図版で決まる	no
+DOC::NumberOfSpotPlates	特色版の数	Number of spot color plates	source	G09020 G09021	版の数はスタイルの色と図版で決まる	no
+DOC::NumberOfZUGFeRDXMLFiles	ZUGFeRD XML ファイルの数	Number of ZUGFeRD XML files	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::OrientSizeEqualAllPagesWithTol	すべてのページの向きとサイズが同じか許容範囲内にある	Orientation and size equal for all pages with tolerance	source		ページの寸法はスタイルで決まる	no
+DOC::PDFFileContainsDataAfterTheEndof	PDF ファイルのファイルの終わりマーカーの後にデータが含まれる	PDF file contains data after the end-of-file marker	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFFileHeaderIsCompliantWithPDF2	PDF ファイルヘッダーが、PDF 2.0 ベースの ISO 規格に準拠している	PDF file header is compliant with PDF 2.0 based ISO standards	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFFileHeaderIsCompliantWithPDFA	PDF ファイルヘッダーが PDF/A に準拠	PDF file header is compliant with PDF/A	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFFileHeaderIsCompliantWithPDFA2	PDF ファイルヘッダーが PDF/A-2 に準拠	PDF file header is compliant with PDF/A-2	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFFileHeaderIsCompliantWithPDFE	PDF ファイルヘッダーが PDF/E-1 に準拠	PDF file header is compliant with PDF/E-1	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFHasLinearizationInfo	PDF に線形化情報が含まれる	PDF has linearization info	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFVersion	PDF 形式のバージョン	PDF format version	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::PDFX5HasCircularReference	PDF/X-5 に循環参照が含まれる	PDF/X-5 has circular reference	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PDFXLabel	PDF/X エントリ	PDF/X entry	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::PDF_AConforLevel	PDF/A 準拠レベル	PDF/A conformance level	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::PDF_ALabelIsWellFormed	PDF/A エントリは整形式である	PDF/A entry is well formed	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::PDF_AVersion	PDF/A バージョン	PDF/A version	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::PDF_EVersion	PDF/E バージョン	PDF/E version	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::PermissionsDictionaryHasKeysOthe	権限辞書に UR および UR3 以外のキーがある	Permissions dictionary has keys other than UR and UR3	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::PrintingOrderEntriesInDeviceNNCh	文書全体で一貫した、DeviceN/NChannel MixingHints 辞書の PrintingOrder エントリ	PrintingOrder entries in DeviceN/NChannel MixingHints dictionary consistent across document	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::RealNumberClosestToZero_negUsed	ゼロに最も近い実数 (負) が使用されている	Real number closest to zero (negative) used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::RealNumberClosestToZero_posUsed	ゼロに最も近い実数 (正) が使用されている	Real number closest to zero (positive) used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::RegProcColorRepresInconsist	レジストレーションカラーまたはプロセスカラーの表現が一貫していない	Registration or process color representations are inconsistent	source		スウォッチの定義と図版の特色で決まる	no
+DOC::RequirementsKeyIsPDF20	カタログの Requirements 配列が PDF 2.0 を要求	Requirements array in Catalog requires PDF 2.0	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::RequirementsKeyIsPresent	Requirements キーがある	Requirements key is present	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ShowDocumentTitle	ViewerPreferences が「文書のタイトルを表示」に設定されている	Viewer preferences set to "Show document title"	both		リンクと表示の設定は原稿とマニフェストで決まるが、アクションの辞書は書き出しで決まる	no
+DOC::SoliditiesEntriesInDeviceNNChann	文書全体で一貫した、DeviceN/NChannel MixingHints 辞書の Solidities エントリ	Solidities entries in DeviceN/NChannel MixingHints dictionary consistent across document	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::SpotColorNamesAreEquivalent	特色名が似ているが同じではない	Spot color names are similar but not the same	source		スウォッチの定義と図版の特色で決まる	no
+DOC::SpotColorNamesAreInconsistent	特色名が一貫していない	Spot color names are inconsistent	source		スウォッチの定義と図版の特色で決まる	no
+DOC::SpotColorRepresAreInconsisten	特色の表現が一貫していない	Spot color representations are inconsistent	source		スウォッチの定義と図版の特色で決まる	no
+DOC::StreamDictHasInvalidLengthEntry	ストリーム辞書の Length エントリが無効	Stream dictionary has invalid length entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::StreamDictImproperlyFormatted	ストリーム辞書の書式が正しくない	Stream dictionary improperly formatted	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::StreamSize	ストリームサイズ	Stream size	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::StreamUsesCryptFilter	ストリームに暗号フィルターが使用されている	Stream uses Crypt filter	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::StreamUsesLZWCompression	ストリームに LZW 圧縮が使用されている	Stream uses LZW compression	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::StringEntryInCryptFilterIsDirect	暗号フィルター辞書の文字列エントリは直接オブジェクトである	String entry in crypt filter dictionary is direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::StringInEncryptDictIsDirect	暗号辞書の文字列エントリは直接オブジェクトである	String entry in encryption dictionary is direct object	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::TextMayNotExtractFromEncrypPDF	暗号化された PDF がコンテキスト抽出を許可している	Encrypted PDF allows content extraction	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::TriggerValueInAddAction	追加アクションのトリガー値	Trigger value in additional action	both		リンクと表示の設定は原稿とマニフェストで決まるが、アクションの辞書は書き出しで決まる	no
+DOC::TypeOfAction	アクションのタイプ	Type of action	both		リンクと表示の設定は原稿とマニフェストで決まるが、アクションの辞書は書き出しで決まる	no
+DOC::TypeOfCompreInStream	ストリームの圧縮の種類	Type of compression in stream	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::UseObjectStream	圧縮されたオブジェクトストリームあり	Has compressed object streams	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::UsesCompressedObjExceptTags	圧縮されたオブジェクトストリームを使用 (タグを除く)	Uses compressed object streams (except for tags)	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ValOfTypeEntryInEmbFileStrmDict	埋め込みファイルストリーム辞書の Type エントリの値	Value of Type entry in Embedded file stream dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ValueForMarkedEntryInMarkInfoDi1	MarkInfo 辞書のタグ付きエントリの値のタイプは論理型	Value for Marked entry in MarkInfo dictionary is of type boolean	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ValueForMarkedEntryInMarkInfoDic	MarkInfo 辞書のタグ付きエントリの値	Value for Marked entry in MarkInfo dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ValueOfNeedsRenderingEntryIsTrue	NeedsRendering エントリの値が True である	Value of NeedsRendering entry is true	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ValueOfVentryInEncryptionDict	暗号辞書の V エントリの値	Value of V entry in encryption dictionary	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::VersionEntryCatalog	カタログの Version エントリ	Version entry in Catalog	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOC::ViewerClipBleedBox	ViewerPreferences がメディアサイズまたは裁ち落としサイズではない	ViewerPreferences not MediaBox or BleedBox	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ViewerPreferencesEntries	ViewerPreferences エントリ	ViewerPreferences entries	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::XMPMetadaEntryConforToXMP1_5	XMP メタデータのエントリは XMP 1.5 に準拠	XMP Metadata entry conforms to XMP 1.5	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::XMPMetadaIsPlainText	XMP メタデータはテキスト	XMP Metadata is plain text	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::ZUGFeRDXMLIsValid	ZUGFeRD XML が有効	ZUGFeRD XML is valid	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOC::isOptContPresent	レイヤーあり	Has layers	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+DOCINFO::AuthorMatchesMetadataAccordingTo	文書情報の作成者エントリが XMP メタデータと一致	Author entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::Created	文書作成日	Document created	both		値はマニフェストとビルドで決まるが、Info 辞書の書き方は書き出しで決まる	no
+DOCINFO::CreationDateMatchesMetadataAccor	文書情報の作成日時エントリが XMP メタデータと一致	Creation date entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::Creator	アプリケーション	Creator	both		値はマニフェストとビルドで決まるが、Info 辞書の書き方は書き出しで決まる	no
+DOCINFO::CreatorMatchesMetadataAccordingT	文書情報のアプリケーションエントリが XMP メタデータと一致	Creator entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::DateStringUsesUnicode	日付文字列に Unicode を使用	Date string uses Unicode	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::DocuInfoDictHasOtherThanModDate	変更日以外の文書情報フィールドが存在します	Has document info fields other than modification date	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::GTS_PDFXConformanceLevelIsString	GTS_PDFXConformanceLevel のタイプが文字列	GTS_PDFXConformanceLevel is of type string	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::GTS_PDFXVersionIsString	GTS_PDFXVersion のタイプが文字列	GTS_PDFXVersion is of type string	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::HasDocumeInfoFields	文書情報フィールドがある	Has document info fields	both		値はマニフェストとビルドで決まるが、Info 辞書の書き方は書き出しで決まる	no
+DOCINFO::HasPDF_XConforLevelField	PDF/X 準拠レベルフィールドがある	Has PDF/X Conformance level field	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCINFO::HasPDF_XFields	PDF/X フィールドがある	Has PDF/X fields	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCINFO::HasPdfXVersion	PDF/X バージョンあり	Has PDF/X version	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCINFO::ISOPDFEVerEntryMatchesXMPToPDFE	PDF/E に基づいて ISO_PDFEVersion エントリがメタデータと一致	ISO_PDFEVersion entry matches metadata according to PDF/E	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::ISOPDFEVerEntryUsesUnicodeEnc	ISO_PDFEVersion エントリに Unicode エンコーディングを使用	ISO_PDFEVersion entry uses Unicode encoding	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::InfoMatcheMetadaAccordToPDF_A	文書情報の情報エントリが XMP メタデータと一致	Info entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::KeywordsMatchesMetadataAccording	文書情報のキーワードエントリが XMP メタデータと一致	Keywords entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::LastModificationDateMatchesMetad	文書情報の最終更新日が XMP メタデータと一致	Last modification date entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::Modified	文書更新日	Document modified	both		値はマニフェストとビルドで決まるが、Info 辞書の書き方は書き出しで決まる	no
+DOCINFO::PDFXVersEntryInDocInfoMatchesXMP	文書情報の PDFXVersion エントリが XMP メタデータと一致	PDFXVersion entry in Document information matches XMP metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::PdfXConformance	PDF/X 準拠レベル	PDF/X conformance level	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCINFO::Producer	PDF 変換	Producer	both		値はマニフェストとビルドで決まるが、Info 辞書の書き方は書き出しで決まる	no
+DOCINFO::ProducerMatchesMetadataAccording	文書情報の PDF 変換エントリが XMP メタデータと一致	Producer entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::SubjectMatchesMetadataAccordingT	文書情報のサブタイトルエントリが XMP メタデータと一致	Subject entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::Title	タイトル	Title	both		値はマニフェストとビルドで決まるが、Info 辞書の書き方は書き出しで決まる	no
+DOCINFO::TitleMatchesMetadataAccordingToP	文書情報のタイトルエントリが XMP メタデータと一致	Title entry in Document information matches XMP Metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::TrapEntryInDocInfoMatchesXMP	文書情報のトラッピングエントリが XMP メタデータと一致	Trapped entry in Document information matches XMP metadata	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::Trapped	トラップされている	Is Trapped	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCINFO::TrappedKeyIsName	トラッピングキーのタイプは名前	Trapped key is of type name	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCINFO::ValueForGTSPDFXVersionEntryUsesP	GTS_PDFXVersion エントリの値に PDFDocEncoding を使用	Value for GTS_PDFXVersion entry uses PDFDocEncoding	pdf		Info 辞書と XMP の整合や型で、PDF の書き出しで決まる	no
+DOCXMP::DescriptionDocumentTitle	説明 : タイトル	Description: Document Title	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::DocXMPisNotValid	文書の XMP メタデータが有効ではない	Document XMP metadata is not valid	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::DublinCoreMetadataUsesDCprefix	Dublin Core スキーマのメタデータ名前空間に "dc" 接頭辞が含まれる	Metadata namespace for Dublin Core Schema uses 'dc' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::ExtensionSchemaInXMPisValid	XMP の拡張スキーマが有効ではない	Extension schema in XMP is valid	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::ExtensionSchemaIsPresentInXMP	XMP に拡張スキーマがある	Extension schema is present in XMP	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::HasZUGFeRDEntriesInXMP	XMP に ZUGFeRD エントリがある	Has ZUGFeRD entries in XMP	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::Has_dctitleEntry	Dublin Core スキーマに "title" エントリ (文書のタイトル) がある	Has “title” entry in the Dublin Core Schema (Document Title)	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::Has_xmpCreateDateEntry	XMP Basic スキーマに “CreateDate” エントリがある	Has “CreateDate” entry in the XMP Basic Schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::Has_xmpMMDocumentIDEntry	XMP Media Management スキーマに “DocumentID” エントリがある	Has “DocumentID” entry in the XMP Media Management Schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::Has_xmpMMRenditionClass	XMP Media Management スキーマに “RenditionClass” エントリがある	Has “RenditionClass” entry in the XMP Media Management Schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::Has_xmpMMVersionID	XMP Media Management スキーマに “VersionID” エントリがある	Has “VersionID” entry in the XMP Media Management Schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::Has_xmpMetadataDate	XMP Basic スキーマに “MetadataDate” エントリがある	Has “MetadataDate” entry in the XMP Basic Schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::Has_xmpModifyDate	XMP Basic スキーマに "ModifyDate" エントリ がある	Has “ModifyDate” entry in the XMP Basic Schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::MetaNsForPDFAExtSPdfaExtePrefix	PDF/A 拡張スキーマのコンテナスキーマのメタデータ名前空間に "pdfaExtension" 接頭辞が含まれる	Metadata namespace for PDF/A extension schema container schema uses 'pdfaExtension' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::MetaNsForPDFAIdSUsesPdfaidPrefix	PDF/A Identification スキーマのメタデータ名前空間に "pdfaid" 接頭辞が含まれる	Metadata namespace for PDF/A Identification schema uses 'pdfaid' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::MetaPrefixforSpecifiedNS	指定された XMP メタデータ名前空間で、指定された接頭辞を使用しない	Specified XMP Metadata namespace does not use specified prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::NamespaceInXMP	XMP の名前空間 URI	Namespace URI in XMP	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PDFAIDConformance	PDF/A ID : Conformance	PDF/A ID: Conformance	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::PDFAIDPart	PDF/A ID : Part	PDF/A ID: Part	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::PDFUAIDPart	PDF/UA ID : part	PDF/UA ID: part	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::PDFUAIDPartPresent	PDF/UA ID : part がある	PDF/UA ID: part present	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::PDFUAIDPresent	PDF/UA エントリ "pdfuaid" がメタデータに存在する	PDF/UA entry 'pdfuaid' present in metadata	both		規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::PDFVTHasPropertiesNotDefInPDFVT	PDF/VT のメタデータ名前空間に、PDF/VT で定義されていないプロパティがある	Metadata namespace for PDF/VT has properties not defined in PDF/VT	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PDFVTrevEntryHasFourDigits	PDF/VT pdfvtid : リビジョンエントリに 4 桁の数字がある	PDF/VT pdfvtid:rev entry has exactly four digits	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PDFVTrevEntryPresent	PDF/VT pdfvtid : リビジョンエントリが存在する	PDF/VT pdfvtid:rev entry present	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PDFXIDmetadataUsesPDFXIDprefix	PDF/X ID のメタデータ名前空間に "pdfxid" 接頭辞が含まれる	Metadata namespace for PDF/X ID uses 'pdfxid' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PDFXIDnsHasOnlyGTS_PDFXVerEntry	PDF/X ID のメタデータ名前空間に GTS_PDFXVersion エントリのみが含まれる	Metadata namespace for PDF/X ID has only GTS_PDFXVersion entry	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PDFmetadataUsesPDFprefix	Adobe PDF スキーマのメタデータ名前空間に "pdf" 接頭辞が含まれる	Metadata namespace for Adobe PDF Schema uses 'pdf' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PredefXMPPropPDFA2MatchesDef	PDF/A-2 規格のあらかじめ定義された XMP プロパティが定義に一致する	Predefined XMP property in PDF/A-2 standard matches definition	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PredefXMPPropPDFAMatchesDef	PDF/A-1 規格のあらかじめ定義された XMP プロパティが定義に一致する	Predefined XMP property in PDF/A-1 standard matches definition	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PropertyExistsInPDFAStandard	PDF/A にプロパティが存在する	Property exists in PDF/A standard	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PropertyExistsInPDFA_2Standard	PDF/A-2 規格にプロパティが存在する	Property exists in PDF/A-2 standard	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PropertyExistsInPDFE1Standard	PDF/E-1 にプロパティが存在する	Property exists in PDF/E-1 standard	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PropertyIsDefInExtensionSchema	拡張スキーマにプロパティが定義されている	Property is defined in extension schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::PropertyMatchesDefInExtSchema	プロパティが拡張スキーマの定義と一致	Property matches definition in extension schema	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::RelaxNGSchemaInvalid	Relax NG スキーマが無効です	Relax NG schema is invalid	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::TrappedEntryPresent	トラッピングエントリが存在	Trapped entry present	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::XMPBasicCreationDate	XMP Basic : Creation Date	XMP Basic: Creation Date	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::XMPBasicLastModifiedDate	XMP Basic : Modified Date	XMP Basic: Last Modified Date	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::XMPBasicMetadataDate	XMP Basic : Metadata Date	XMP Basic: Metadata Date	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::XMPMMmetadataUsesXMPMMprefix	XMP Media Management スキーマのメタデータ名前空間に "xmpMM" 接頭辞が含まれる	Metadata namespace for XMP Media Management Schema uses 'xmpMM' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::XMPUserDefinedGTSPDFXVersion	XMP ユーザー定義 : GTS_PDFXVersion	XMP User Defined: GTS_PDFXVersion	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::XMPUserDefinedTrapped	XMP ユーザー定義 : Trapped	XMP User Defined: Trapped	both	G09014	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる	no
+DOCXMP::XMPUsesByteAttribute	XMP メタデータにバイト属性が含まれる	XMP metadata uses bytes attribute	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::XMPUsesEncodingAttribute	XMP メタデータにエンコーディング属性が含まれる	XMP metadata uses encoding attribute	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DOCXMP::XMPmetadataUsesXMPprefix	XMP Basic スキーマのメタデータ名前空間に "xmp" 接頭辞が含まれる	Metadata namespace for XMP Basic Schema uses 'xmp' prefix	pdf		XMP の直列化で、PDF の書き出しで決まる	no
+DVACSTRM::CSFamilyUnknown	不明なカラースペースファミリ	Unknown colorspace family	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::CorruptDictInStream	インライン画像を解析できない	Parsing inline image failed	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::FailedToCollectRes	カラースペースが検証不可 (リソース辞書を照合できない)	Unable to validate color space (collating resource dictionaries failed)	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::InvalidOperandType	オペランドのタイプが正しくない	Incorrect type of operand	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::InvalidOperands	オペレーターのオペランドが無効	Invalid operand(s) for operator	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::InvalidOperatorState	オペレーターのコンテンツストリームの状態が無効	Invalid content stream state for operator	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::InvalidStreamState	コンテンツストリームの末尾の状態が無効	Invalid state at end of content stream	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::NamedResourceMissing	名前付きのリソースがない	Named resource missing	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::NestedStructMC	禁止されている構造化タグ付きコンテンツの入れ子がある	Nested structural marked content prohibited	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::NoOperandsAccepted	オペランドのないオペレーターにオペランドがある	Operands found for operand-less operator	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::PropertyListNotFound	タグ付きコンテンツオペレーターのプロパティ一覧が見つからない	Property list not found for marked content operator	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::UnbalancedCSOps	オペレーター q とオペレーター Q が対応していない	Unbalanced q and Q operators	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::UnbalancedOperator	コンテンツストリーム解析の終わりに対応していないオペレーターを検出	Unbalanced operators at end of content stream analysis	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::UnknownOperandValue	予期しないオペランドの値	Unexpected value for operand	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::UnknownOperator	オペレーターが不明	Unknown operator	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::UnmatchedOperator	オペレーターがスタック上の正しいオペレーターと一致しない	Operator not matched with correct operator on stack	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVACSTRM::UnusedOperands	コンテンツストリーム解析の終わりに未使用のオペランドを検出	Unused operands at end of content stream analysis	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::DanglingMCRef	Pg キーで指定されたページでタグ付きコンテンツが見つからない	Marked content not found in page designated by Pg key	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::InconsistentParentTreeRef	ParentTree マッピングが矛盾している	Inconsistent ParentTree mapping	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::InvalidClass	属性クラスがクラスマップ内にない	Attribute class not in class map	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::MCRefWithoutPG	直接の kid MCID の Pg 参照がない	Pg reference missing for direct kid MCID	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::MalformedClassArray	属性クラス配列が正しくない	Malformed attribute class array	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::NoClassMap	構造ツリーのルートに ClassMap エントリが見つからない	ClassMap entry not found in structure tree root	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::NoEntryInParentTree	ParentTree に StructParent のエントリがない	Entry in ParentTree missing for StructParent	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::NoParentMCID	構造エレメントに MCID はあるがページ参照がない	Structure element has MCID but no page reference	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::NoParentTree	構造ツリーのルートに ParentTree がない	ParentTree not found in root of structure tree	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::NoStructTree	構造ツリーがない	Structure tree missing	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::NotStandardType	エレメントを標準タイプにマッピングできない	Element cannot be mapped to standard type	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::OBJRWithoutStructParent	OBJR 参照オブジェクトに StructParent がない	StructParent missing in OBJR referenced object	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::PGKeyIncorrectType	/Pg キーがページオブジェクトを示していない	/Pg key does not point to page object	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::RefToObjWithoutMC	タグ付きコンテンツを持たないストリームへのタグ付きコンテンツ参照	Marked content reference to stream without marked content	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::RefToObjWithoutParentKey	Pg キーによって参照されるオブジェクトに StructParents キーがない	No StructParents key in object referenced by Pg key	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::UnReferencedMC	構造化タグ付きコンテンツシーケンスが構造ツリーで参照されていない	Structural marked content sequence not referenced in structure tree	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASTRUCT::UnreferencedStructObj	オブジェクトが構造ツリーから参照されていない	Object not referenced from structure tree	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ArrayElemInvalidType	インデックス N の配列要素の値のタイプが正しくない	Incorrect value type for array element at index N	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ArrayUnexpectedValue	インデックス N の配列要素の値が正しくない	Unexpected value for array element at index N	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ArrayValMustBeIndirect	インデックス N の値が間接オブジェクトでない	Value at index N is not an indirect object	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ArrayWrongSize	配列の要素数が正しくない	Incorrect number of elements in array	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::DependentKeyMissing	他のキーで必要なキーがない	Key missing though required by other key	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ErrorInFonts	フォントのエラー	Errors in fonts	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ErrorsInICCProfiles	ICC プロファイルのエラー	Errors in ICC profiles	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ErrorsInImages	画像のエラー	Errors in images	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ErrorsInXMPMetadata	XMP メタデータのエラー	Errors in XMP metadata	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::ExclusiveKeyConflict	辞書内に矛盾するキーがある	Mutually exclusive keys in dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::FilterHasNoParams	DecodeParms はあるがフィルターに DecodeParms がない	DecodeParms present but Filter has no DecodeParms	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::FilterKeyMissing	DecodeParms はあるがフィルターがない	DecodeParms present but no Filter	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::IncorrectType	このキーの値のタイプが正しくない	Incorrect value type for this key	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::KeyOutsideVersion	文書の PDF バージョンで使用できないキー	Key prohibited in document's PDF version	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::KeyUnknown	PDF 仕様で定義されていないキー	Key not defined in PDF specification	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::MultipleParamsReq	DecodeParms がフィルター数未満	Fewer DecodeParms than filters	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::MustBeAbsent	他のキーが存在する場合は使用できないキー	Key prohibited if other key present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::MustBeIndirect	このキーの値が間接オブジェクトではない	Value for this key not an indirect object	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::RequiredKeyMissing	必要なキーがない	Required key missing	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+DVASYNTAX::UnexpectedValue	このキーの値が正しくない	Unexpected value for this key	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OBJXMP::ExtSchemaInXMPIsValid	XMP の拡張スキーマが有効である	Extension Schema in XMP is valid	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::ExtensionSchemaIsPresentInXMP	XMP に拡張スキーマがある	Extension schema is present in XMP	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::PredefXMPPropPDFA2MatchesDef	PDF/A-2 規格のあらかじめ定義された XMP プロパティが定義に一致する	Predefined XMP property in PDF/A-2 standard matches definition	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::PropertyExistsInPDFA_2Standard	PDF/A-2 規格にプロパティが存在する	Property exists in PDF/A-2 standard	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::PropertyIsDefInExtensionSchema	拡張スキーマにプロパティが定義されている	Property is defined in extension schema	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::PropertyMatchesDefInExtSchema	プロパティが拡張スキーマの定義と一致	Property matches definition in extension schema	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::RefFXObjHasRes_stRefDocIDEntry	参照フォーム XObject の ResourceRef に stRef:documentID エントリがある	Reference Form XObject has ResourceRef with stRef:documentID entry	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::RefFXObjHasRes_stRefRendClEntry	参照フォーム XObject の ResourceRef に stRef:renditionClass エントリがある	Reference Form XObject has ResourceRef with stRef:renditionClass entry	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::RefFXObjHasRes_stRefVersIDEntry	参照フォーム XObject の ResourceRef に stRef:versionID エントリがある	Reference Form XObject has ResourceRef with stRef:versionID entry	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::RefFormXObjHas_xmpMMRendOfEntry	参照フォーム XObject の XMP Media Management スキーマに RenditionOf エントリがある	Reference Form XObject has RenditionOf entry in the XMP Media Management Schema	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::RefFormXObjectHasMetadataEntry	参照フォーム XObject に Metadata エントリがある	Reference Form XObject has Metadata entry	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::RelaxNGSchemaInvalid	Relax NG スキーマが無効です	Relax NG schema is invalid	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::XMPMetadaIsPlainText	ページオブジェクトの XMP メタデータがテキスト	XMP Metadata for page object is plain text	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::XMPUsesByteAttribute	XMP メタデータにバイト属性が含まれる	XMP metadata uses bytes attribute	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::XMPUsesEncodingAttribute	XMP メタデータにエンコーディング属性が含まれる	XMP metadata uses encoding attribute	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OBJXMP::XMPisNotValid	オブジェクトの XMP メタデータが有効ではない	Object XMP metadata is not valid	pdf		オブジェクトに付いた XMP で、PDF の中にしかない	no
+OPTIONALCONT::BelongsToALayer	レイヤーに属する	Belongs to a layer	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::DocHasProcStepsMetadata	ドキュメントには 処理手順 のメタデータがある	Document has Processing Steps metadata	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::HasCreatorInfoInUsageAppDict	Usage Application 辞書の Category 配列に CreatorInfo がある	Has CreatorInfo in Category array of Usage Application Dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::HasUserInUsageAppDict	Usage Application 辞書の Category 配列に User がある	Has User in Category array of Usage Application Dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::LayerMetadata	レイヤーのメタデータ	Layer metadata	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OCCDHasNameEntry	オプショナルコンテンツ設定辞書に名前エントリがある	Optional content configuration dictionary has Name entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OCCDHasOrderEntry	オプショナルコンテンツ設定辞書に順序エントリがある	Optional content configuration dictionary has Order entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OCCDNameEntry	オプショナルコンテンツ設定辞書に Name エントリがある	Name entry in optional content configuration dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OCCDNameIsUnique	オプショナルコンテンツ設定辞書の名前が一意である	Optional content configuration dictionary name is unique	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OCPropertiesDictionaryHasDEntry	OCProperties 辞書に D エントリがある	OCProperties dictionary has D entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OCPropertiesHasConfigsKey	OCProperties に Configs キーがある	OCProperties has Configs key	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OptionalContentConfigurationHasA	オプショナルコンテンツ設定に AS エントリがある	Optional content configuration has AS entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OptionalContentGroupLayerIsConta	オプショナルコンテンツグループ (レイヤー) が OCProperties に含まれている	Optional content group (layer) is contained in OCProperties	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::OrderEntryInOCCDRefsAllOCGs	OCCD の順序エントリがすべての OCG を参照している	Order entry in OCCD references all OCGs	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::PageHasProcStepsMetadata	ページには 処理手順 のメタデータがある	Page has Processing Steps metadata	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::ProcStepsPresent	処理手順 のメタデータが存在する	Processing Steps metadata present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::ProcStepsUsesCustomVal	処理手順 のメタデータでカスタム値が使用されている	Processing Steps metadata uses custom values	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::ProcessingSteps	処理手順	Processing Steps	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OPTIONALCONT::SameProcStepsInMoreLayer	複数のレイヤーで同じ 処理手順 のメタデータが使用されている	Same Processing Steps metadata used for more than one layer	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+OUTINTENTS::ColorantTblDOPRDictUseBlack	DestOutputProfileRef 辞書の ColorantTable が黒色材を使用	ColorantTable in DestOutputProfileRef dictionary uses a colorant Black	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::ColorantTblDOPRDictUseCMYK	DestOutputProfileRef 辞書内の ColorantTable でシアン、マゼンタ、イエローおよび黒の色材を使用	ColorantTable in DestOutputProfileRef dictionary uses colorants Cyan, Magenta, Yellow and Black	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::CxFConformanceLevelIsCxFX4	CxF 準拠レベルが CxF/X-4	CxF conformance level is CxF/X-4	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::CxFConformanceLevelIsCxFX4a	CxF 準拠レベルが CxF/X-4a	CxF conformance level is CxF/X-4a	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::CxFConformanceLevelIsCxFX4b	CxF 準拠レベルが CxF/X-4b	CxF conformance level is CxF/X-4b	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::CxFEntryConfToCxFX4XMLSchema	CxF エントリが CxF/X-4 XML スキーマに準拠	CxF entry conforms to CxF/X-4 XML schema	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRContainsColorantTableEntry	DestOutputProfileRef に ColorantTable エントリが含まれている	DestOutputProfileRef contains ColorantTable entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasAProfCSEntryContainGRC	DestOutputProfileRef 辞書に "GRAY"、"RGB" または "CMYK" を含む ProfileCS エントリがある	DestOutputProfileRef dictionary has a ProfileCS entry containing "GRAY", "RGB" or "CMYK"	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasAProfCSEntryOfTypeString	DestOutputProfileRef 辞書の ProfileCS エントリのタイプが文字列	DestOutputProfileRef dictionary has a ProfileCS entry of type string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasAnICCVersContainICCVersN	DestOutputProfileRef 辞書に ICC プロファイルバージョン番号を含む ICCVersion エントリがある	DestOutputProfileRef dictionary has an ICCVersion entry containing an ICC profile version number	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasAnICCVersOfTypeString	DestOutputProfileRef 辞書の ICCVersion エントリのタイプが文字列	DestOutputProfileRef dictionary has an ICCVersion entry of type string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasCheckSumEntry	DestOutputProfileRef 辞書に CheckSum エントリがある	DestOutputProfileRef dictionary has CheckSum entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasCheckSumEntryWith16ByteS	DestOutputProfileRef 辞書の CheckSum エントリが 16 バイトの文字列	DestOutputProfileRef dictionary has CheckSum entry with a 16 byte string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasICCVersEntry	DestOutputProfileRef 辞書に ICCVersion エントリがある	DestOutputProfileRef dictionary has ICCVersion entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasProfNameEntry	DestOutputProfileRef 辞書に ProfileName エントリがある	DestOutputProfileRef dictionary has ProfileName entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasProfNameEntryOfString	DestOutputProfileRef 辞書の ProfileName エントリのタイプが文字列	DestOutputProfileRef dictionary has ProfileName entry of type String	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasURLEntriesOfTypeURLFSpec	DestOutputProfileRef 辞書の URL エントリのタイプが URL ファイル指定	DestOutputProfileRef dictionary has URL entries of type URL file specification	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasURLEntriesWithFSystemKey	DestOutputProfileRef 辞書にファイルシステムキーを含む URL エントリがある	DestOutputProfileRef dictionary has URL entries with file system keys	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDHasURLsEntry	DestOutputProfileRef 辞書に URL エントリがある	DestOutputProfileRef dictionary has URLs entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDictHasColorantTblColNames	DestOutputProfileRef が色材名の配列として ColorantTable を含む	DestOutputProfileRef has a ColorantTable as an array of colorant names	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDictHasProfileCSEntry	DestOutputProfileRef 辞書に ProfileCS エントリがある	DestOutputProfileRef dictionary has ProfileCS entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::DOPRDictHasProfileCSxCLREntry	DestOutputProfileRef 辞書に xCLR 署名を持つ ProfileCS エントリがある	DestOutputProfileRef dictionary has a ProfileCS entry with an xCLR signature	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::HasOutputIntent	出力インテントがある	Has Output Intent	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::HasOutputProfile	ICC 出力プロファイルあり	Has ICC output profile	both	G08006 G09014	style.toml の [color] intent のファイルで決まるが、埋め込みは書き出しで決まる	no
+OUTINTENTS::HasRegistryName	レジストリ名エントリがある	Has RegistryName entry	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::Info	情報	Info	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::InfoIsString	情報のタイプが文字列	Info is of type string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::NumOfCxFEntries	CxF のエントリ数	Number of CxF entries	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::NumOfSpotColWithoutCxFEntry	CxF エントリを持たない特色の色材の数	Number of spot colorants without CxF entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::NumberOfPDFXOutputIntentEntries	PDF/X 出力インテントのエントリ数	Number of PDF/X OutputIntent entries	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::NumberOfRefICCProfInXOI	PDF/X 出力インテント内の参照 ICC プロファイル数	Number of referenced ICC profiles in PDF/X Output Intents	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::OIHasMixingHintsEntry	出力インテントに MixingHints エントリがある	Output Intent has Mixing Hints entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::OutputConditInPDF	PDF 内の出力条件	Output condition in PDF	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::OutputCondition	出力条件	Output condition	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::OutputConditionIdentifier	出力条件識別子	Output condition identifier	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::OutputConditionIdentifierIsString	出力条件 ID のタイプが文字列	OutputConditionIdentifier is of type string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::OutputConditionIsString	出力条件のタイプが文字列	OutputCondition is of type string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::OutputIntentHasDestOutputProfile	出力インテントに DestOutputProfileRef エントリがある	OutputIntent has DestOutputProfileRef entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::PCMOfTrapNeAnnotaIsDeviceCMYK	TrapNet 注釈の PCM が DeviceCMYK	PCM of TrapNet annotation is DeviceCMYK	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::PCM_proceColorModel_OfTrapNeA	TrapNet 注釈の PCM (プロセスカラーモデル)	PCM (process color model) of TrapNet annotation	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::RefDestinationProfileIsAvailable	参照された変換先ファイルがある	Referenced destination profile is available	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::RegistryName	レジストリ名	RegistryName	both	G09014	style.toml の [color] intent で決まるが、出力インテントの辞書は書き出しで決まる	no
+OUTINTENTS::RegistryNameIsString	レジストリ名のタイプは文字列	RegistryName is of type string	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::SubType	サブタイプ	Subtype	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::TheValOfDestOutputProfRefIsADict	DestOutputProfileRef の値が辞書	The value of DestOutputProfileRef is a dictionary	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::TrapNeAnnotaHasANonEmptyFontF	TrapNet 注釈に空でない FontFauxing 配列がある	TrapNet annotation has a non-empty FontFauxing array	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTS::TrapNeAnnotaIsBad	TrapNet の注釈エラー	TrapNet Annotation error	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSA::DestOutputProfileIsTheSameInAllO	すべての出力インテントで出力先プロファイルが同じ	DestOutputProfile is the same in all OutputIntents	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSA::HasOutputIntent	出力インテントがある	Has Output Intent	both	G03113	規格の選択はマニフェストとスタイルで決まるが、値の直列化は PDF の書き出しで決まる。G03113 は PDF/A に [color] intent が無いことを見る	no
+OUTINTENTSA::HasOutputProfile	ICC 出力プロファイルあり	Has ICC output profile	both		Golem は PDF/A と PDF/E の出力インテントを書かない。G08006 と G09014 は PDF/X の出力インテントだけを扱う	no
+OUTINTENTSA::NNotMatchICCProf	ICC プロファイル辞書の N エントリのコンポーネント数が、ICC プロファイルと一致しません	Number of components in ICC profile dictionaries N entry does not match ICC profile	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSA::NumberOfPDFAOutputIntentEntries	PDF/A-1 出力インテントのエントリ数	Number of PDF/A-1 OutputIntent entries	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSA::OIHasMixingHintsEntry	出力インテントに MixingHints エントリがある	Output Intent has Mixing Hints entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSA_ICC::icColorSpace	データのカラ―スペース	Color space of data	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTSA_ICC::icDeviceClass	プロファイルの種類	Type of profile	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTSA_ICC::icICCProfileIsNotValid	ICC プロファイルが有効ではない	ICC profile is not valid	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTSA_ICC::icVersion	フォーマットバージョン	Format version	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTSE::DestOutputProfileIsTheSameInAllO	すべての出力インテントで出力先プロファイルが同じ	DestOutputProfile is the same in all OutputIntents	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSE::HasOutputIntent	出力インテントがある	Has Output Intent	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSE::HasOutputProfile	ICC 出力プロファイルあり	Has ICC output profile	both		Golem は PDF/A と PDF/E の出力インテントを書かない。G08006 と G09014 は PDF/X の出力インテントだけを扱う	no
+OUTINTENTSE::OIHasMixingHintsEntry	出力インテントに MixingHints エントリがある	Output Intent has Mixing Hints entry	pdf		出力インテントの辞書の書き方で、PDF の書き出しで決まる	no
+OUTINTENTSE_ICC::icColorSpace	データのカラ―スペース	Color space of data	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTSE_ICC::icDeviceClass	プロファイルの種類	Type of profile	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTSE_ICC::icICCProfileIsNotValid	ICC プロファイルが有効ではない	ICC profile is not valid	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTS_ICC::ICCProfileHasCMYKChannels	出力インテント ICC プロファイルに、シアン、マゼンタ、イエロー、黒のカラーがある	OutputIntent ICC profile has colorants for Cyan, Magenta, Yellow and Black	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTS_ICC::icColorSpace	データのカラ―スペース	Color space of data	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTS_ICC::icDeviceClass	プロファイルの種類	Type of profile	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTS_ICC::icICCProfileIsNotValid	ICC プロファイルが有効ではない	ICC profile is not valid	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTS_ICC::icISO15076ProfileID	ICC プロファイルの MD5 チェックサム (ISO 32000 に従って計算)	MD5 checksum of ICC profile (computed according to ISO 32000)	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+OUTINTENTS_ICC::icVersion	フォーマットバージョン	Format version	source		style.toml の [color] intent の ICC ファイルのヘッダで決まる	no
+PAGE::AFEntryIsArrayOfFileSpecDict	AF エントリがファイル指定辞書の配列である	AF entry is an array of file specification dictionaries	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::ArtBoxHeightDefaultUserSpace	アートサイズの高さ (デフォルトのユーザースペース)	ArtBox height (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::ArtBoxWidthDefaultUserSpace	アートサイズの幅 (デフォルトのユーザースペース)	ArtBox width (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::AspectRatioOfTrimBox	仕上がりサイズの縦横比	Aspect ratio of TrimBox	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::BoxesNestedProperly	メディアサイズ、裁ち落としサイズ、仕上がりサイズ、アートサイズは正しく入れ子になっている	Media-, Bleed-, Trim-, ArtBox nested properly	source	G09014	ページのボックスはスタイルで決まる。G09014 はボックスを見る	no
+PAGE::ContentsStreamCompression	ページ記述の圧縮形式	Type of compression for page description	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::CropBoIsSameAsMediaBox	トリミングサイズはメディアサイズと同じ	CropBox is same as MediaBox	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::CropBoxHeightDefaultUserSpace	トリミングサイズの高さ (デフォルトのユーザースペース)	CropBox height (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::CropBoxWidthDefaultUserSpace	トリミングサイズの幅 (デフォルトのユーザースペース)	CropBox width (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::DetectVisualDifferences	生成されるファイルと元のファイルとの相違 (視覚的な比較)	Result file different from original (visual comparison)	meta		フィックスアップの前後の描画を比べるプロパティで、Golem の原稿とは関係しない	no
+PAGE::EffectiveInkCoverage	実効インク総量	Effective ink coverage	source	G09015	インキの量は色と画像で決まる。G09015 はスウォッチだけを見て画像の画素を見ない	no
+PAGE::ErrorInPageDescription	ページ記述内のエラー	Error in page description	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::ExtSchemaInXMPIsValid	XMP の拡張スキーマが有効である	Extension Schema in XMP is valid	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::ExtensionSchemaIsPresentInXMP	XMP に拡張スキーマがある	Extension schema is present in XMP	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::HasAdditiActions	追加アクションがある	Has additional actions	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::HasArtBox	アートサイズあり	Has ArtBox	source	G09014	ページのボックスはスタイルで決まる。G09014 はボックスを見る	no
+PAGE::HasBleedBox	裁ち落としサイズあり	Has BleedBox	source	G09010 G09014	塗り足しはスタイルで決まる。G09010 は塗り足しの幅、G09014 はボックスの有無を見る	no
+PAGE::HasCropBox	トリミングサイズあり	Has CropBox	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::HasMediaBox	メディアサイズあり	Has MediaBox	source	G09014	ページのボックスはスタイルで決まる。G09014 はボックスを見る	no
+PAGE::HasPagelevelOI	PDF/X のページレベル出力インテントがある	Has page level Output Intent for PDF/X	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::HasPrivateIllustratorInfo	Illustrator の個人情報がある	Has private Illustrator information	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::HasSeparationInfo	色分解版である	Is separated	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::HasTrimBox	仕上がりサイズあり	Has TrimBox	source	G09014	ページのボックスはスタイルで決まる。G09014 はボックスを見る	no
+PAGE::IsContentsStreamCompressed	ページ記述が圧縮されている	Page description is compressed	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::IsRotated	回転されている	Is rotated	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::MediaBoxHeightDefaultUserSpace	メディアサイズの高さ (デフォルトのユーザースペース)	MediaBox height (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::MediaBoxWidthDefaultUserSpace	メディアサイズの幅 (デフォルトのユーザースペース)	MediaBox width (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::NumberOfHitsOnPage	このチェックでのヒット数	Number of hits in this check	meta		ほかのチェックの該当数を数えるプロパティで、判定の材料は組み合わせたチェックに従う	no
+PAGE::PageHasOnlyOneImage	ページに 1 つの画像のみがある	Page has only one image	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::PageHasPresStepsEntry	ページに PresSteps エントリがある	Page has PresSteps entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::PageIsATransparencyGroup	ページが透明グループである	Page is a transparency group	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::PageIsAnEvenPage	ページが偶数	Page is an even page	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::PageIsAnOddPage	ページが奇数	Page is an odd page	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::PageIsEmpty	ページが空である	Page is empty	source	G09017	組版の結果 (位置、寸法、ページ) で決まる。G09017 はマスターページの要素のほかに何も無いページを見る	no
+PAGE::PageIsEmptyInsideTrimBox_Blee	ページの仕上がりサイズ / 裁ち落としサイズ内が空である	Page is empty inside TrimBox/BleedBox	source	G09017	組版の結果 (位置、寸法、ページ) で決まる。G09017 はマスターページの要素のほかに何も無いページを見る	no
+PAGE::PageIsScaled	ページの拡大 / 縮小率が使用されている	Page scaling factor used	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::PageNo	ページ通し番号	Sequential page number	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::PageSize	ページサイズ	Page size	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::PageUsesSpecificPlates	色分解版の実効インキ総量	Effective ink coverage for separated plates	source	G09015	インキの量は色と画像で決まる。G09015 はスウォッチだけを見て画像の画素を見ない	no
+PAGE::PredefXMPPropPDFA2MatchesDef	PDF/A-2 規格のあらかじめ定義された XMP プロパティが定義に一致する	Predefined XMP property in PDF/A-2 standard matches definition	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::PropertyExistsInPDFA_2Standard	PDF/A-2 規格にプロパティが存在する	Property exists in PDF/A-2 standard	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::PropertyIsDefInExtensionSchema	拡張スキーマにプロパティが定義されている	Property is defined in extension schema	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::PropertyMatchesDefInExtSchema	プロパティが拡張スキーマの定義と一致	Property matches definition in extension schema	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::ResourcesDictIsMissing	リソース辞書がない	Resources dictionary is missing	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::SyntaxCheck			pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::TransGroupHasTransObj	透明グループに透明オブジェクトがある	Transparency group has transparent objects	source		組版の結果 (位置、寸法、ページ) で決まる	no
+PAGE::TransparencyGroupHasACSColorSpac	透明グループに CS (カラースペース) エントリがある	Transparency group has a CS (color space) entry	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::TriggerValueInAddAction	追加アクションのトリガー値	Trigger value in additional action	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::TrimBoxHeightDefaultUserSpace	仕上がりサイズの高さ (デフォルトのユーザースペース)	TrimBox height (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::TrimBoxWidthDefaultUserSpace	仕上がりサイズの幅 (デフォルトのユーザースペース)	TrimBox width (default user space)	source		ページのボックスの寸法はスタイルで決まる	no
+PAGE::XMPMetadaIsPlainText	ページの XMP メタデータがテキスト	XMP Metadata for page is plain text	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::XMPUsesByteAttribute	XMP メタデータにバイト属性が含まれる	XMP metadata uses bytes attribute	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PAGE::XMPUsesEncodingAttribute	XMP メタデータにエンコーディング属性が含まれる	XMP metadata uses encoding attribute	pdf		PDF の書き出し方 (辞書、ストリーム、構文) で決まり、原稿からは決まらない	no
+PDFVT::AllEncapsulatedXObjIndependent	すべてのカプセル化された XObject が呼び出しコンテキストから独立している	All encapsulated XObjects are independent from calling context	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::AllEntInNodeNameListAreTypeName	NodeNameList 内のすべてのエントリがタイプ名になっている	All entries in NodeNameList are of type name	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::CatalogContainsDPartRootEntry	カタログに DPartRoot エントリが含まれる	Catalog contains DPartRoot entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPMDictContGTSManagedOfTypeDict	DPM 辞書にタイプが辞書の GTS_Managed が含まれる	DPM dictionary contains GTS_Managed of type dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPMDictContGTSSuspectOfTypeDict	DPM 辞書にタイプが辞書の GTS_Suspect が含まれる	DPM dictionary contains GTS_Suspect of type dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPMDictContainsGTSManagedEntry	DPM 辞書に GTS_Managed エントリが含まれる	DPM dictionary contains GTS_Managed entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPMDictContainsGTSSuspectEntry	DPM 辞書に GTS_Suspect エントリが含まれる	DPM dictionary contains GTS_Suspect entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPMKeyIsUniqueWithinDPartDict	DPM キーが DPart 辞書内で一意である	DPM key is unique within DPart dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPMKeyIsValidXMLNMTOKEN	DPM キーが有効な XML NMTOKEN である	DPM key is valid XML NMTOKEN	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPRootDictContRecordLevelEntry	DPartRoot 辞書に RecordLevel エントリが含まれる	DPartRoot dictionary contains RecordLevel entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPRootDictHasRefToDPartRootNode	DPartRootDictionary に DPart ルートノードへの参照がある	DPartRootDictionary has reference to DPart root node	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartEntryContainsDPartsEntry	DPart エントリに DParts エントリが含まれる	DPart entry contains DParts entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartEntryContainsEndEntry	DPart エントリに End エントリが含まれる	DPart entry contains End entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartEntryContainsParentEntry	DPart エントリに Parent エントリが含まれる	DPart entry contains Parent entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartEntryContainsStartEntry	DPart エントリに Start エントリが含まれる	DPart entry contains Start entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartEntryContainsTypeEntry	DPart エントリに Type エントリが含まれる	DPart entry contains Type entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartHasMoreThanOneParent	DPart に複数の親がある	DPart has more than one parent	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartHasNoParent	DPart に親が存在しない	DPart has no parent	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartParentPointsToDPartOrDPRoot	DPart の Parent エントリが DPart または DPartRoot を示している	DPart Parent entry points to DPart or DPartRoot	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartRootContainsNodeNameList	DPartRoot に NodeNameList が含まれる	DPartRoot contains NodeNameList	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::DPartRootRefValidDPartRootDict	DPartRoot が有効な DPartRoot 辞書を参照している	DPartRoot references valid DPartRoot dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::GTSEnvEntryPresent	GTS_Env エントリが存在する	GTS_Env entry present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::GTSScopeEntryPresent	GTS_Scope エントリが存在する	GTS_Scope entry present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::GrStParamInXObjSetExpBeforeUse	XObject 内のグラフィック状態パラメーターが使用前に明示的に設定されている	Graphic state parameter in XObject is set explicitly before use	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ImageXObjIsEncapsulatedXObj	画像 XObject がカプセル化された XObject である	Image XObject is encapsulated XObject	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::LastModEntryPresent	PDF/VT 最終更新日エントリが存在する	PDF/VT last modification entry present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::NumOfNodeNameListNotMatchDepth	NodeNameList 内のエントリ数が実際の DPart のレベルの深さに一致しない	Number of entries in NodeNameList does not match actual DPart level depth	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::NumOfTimesPageIsRefDPartEntries	DPart エントリによってページが参照される回数	Number of times page is referenced by DPart entries	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::NumberOfTimesXObjReferenced	XObject が参照されている回数	Number of times a XObject is being referenced	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ObjectIsInsideEncapsulatedXObj	オブジェクトはカプセル化された XObject 内にある	Object is inside encapsulated XObject	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::PageContInStartEndRangeParentDP	ページは親 DPart の Start / End の範囲内に含まれる	Page is contained in Start/End range of parent DPart	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::PageContainsDPartEntry	ページに DPart エントリが含まれる	Page contains DPart entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::PageOrderDPartStructIdentical	PDF と DPart 構造でのページの順序が同じ	Page order in PDF and in DPart structure are identical	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::PageRefDPartWithStartEndEntries	ページが Start エントリを含む DPart エントリを参照している	Page references a DPart entry containing a Start entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::TypeEntryPresentInDPartRootDict	Type エントリが DPartRoot 辞書に存在する	Type entry present in DPartRoot dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::TypeGTSEnvEntryIsText	GTS_Env エントリのタイプがテキスト文字列である	Type of GTS_Env entry is text string	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::TypeOfLastModEntryIsDate	PDF/VT 最終更新日エントリのタイプが日付である	Type of PDF/VT last modification entry is date	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ValueOfGTSScopeEntry	GTS_Scope エントリの値	Value of GTS_Scope entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ValueOfRecordLevelInDPRootDict	DPartRoot 辞書内の RecordLevel の値	Value of RecordLevel in DPartRoot dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ValueOfTypeEntryInDPartEntry	DPart エントリ内の Type エントリの値	Value of Type entry in DPart entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ValueOfTypeEntryInDPartRootDict	DPartRoot 辞書内の Type エントリの値	Value of Type entry in DPartRoot dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ValueOfVersionEntry	PDF/VT バージョンエントリの値	Value of PDF/VT version entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::ValuesOfFileLastModEntriesMatch	PDF/VT とファイルの最終更新日エントリの値が一致する	Values of PDF/VT and file last modification entries match	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::VersionEntryPresent	PDF/VT バージョンエントリが存在する	PDF/VT version entry present	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+PDFVT::XObjIsRefFromMultiDPartRecords	XObject が複数の DPart レコードから参照されている	XObject is referenced from multiple DPart records	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+POSTSCRIPT::UsesPSOperator	PostScript オペレーターを使用	Uses PostScript operator	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+POSTSCRIPT::UsesPSXObj	PostScript XObject を使用	Uses PostScript XObject	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+POSTSCRIPT::UsesPostScriptFormXObject	PostScript フォーム XObject を使用	Uses PostScript Form XObject	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::AtLeastOneSignatureHasVentry	署名フィールドに V エントリがある	Signature field has V entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::ByteRangeInSigDictSpansEntireDoc	署名辞書の ByteRange が文書全体に及ぶ	ByteRange in signature dictionary spans entire document	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::DocumentHasSignatureFields	文書に署名フィールドがある	Document has signature fields	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::PermDictOtherThanDocMDPAndUR3	権限辞書に DocMDP および UR3 以外のキーがある	Permissions dictionary has key other than DocMDP and UR3	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::PermissionsDictHasDocMDPentry	権限辞書に DocMDP エントリがある	Permissions dictionary has DocMDP entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::PermissionsDictHasUR3entry	権限辞書に UR3 エントリがある	Permissions dictionary has UR3 entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::PermissionsDictHasURentry	権限辞書に UR エントリがある	Permissions dictionary has UR entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SigExistFlagSetInSigFlagsEntry			pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SigFieldHasSigFlagsEntry	署名フィールドに SigFlags エントリがある	Signature field has SigFlags entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SigRefDictHasDigestLocationEntry	署名参照辞書に DigestLocation エントリがある	Signature reference dictionary has DigestLocation entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SigRefDictHasDigestMethodEntry	署名参照辞書に DigestMethod エントリがある	Signature reference dictionary has DigestMethod entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SigRefDictHasDigestValueEntry	署名参照辞書に DigestValue エントリがある	Signature reference dictionary has DigestValue entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SigRefDictHasTransformMetEntry	署名参照辞書に TransformMethod エントリがある	Signature reference dictionary has TransformMethod entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::SignatureHasByteRangeEntry	署名に ByteRange エントリがある	Signature has ByteRange entry	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::ValueForPentryInTransformPDict	TransformParams 辞書の P エントリの値	Value for P entry in TransformParams dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+SIGNATURES::ValueOfTfMethodEntInSigRefDict	署名参照辞書の TransformMethod エントリの値	Value of TransformMethod entry in signature reference dictionary	pdf		Golem が書かない機能 (フォーム、署名、PDF/VT など) の辞書で、書き出した PDF を読むしかない	no
+STRUCTPDF::AFEntryIsArrayOfFileSpecDict	AF エントリがファイル指定辞書の配列である	AF entry is an array of file specification dictionaries	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::ActualTextMappeddToPUA	ActualText 文字が Unicode の私用領域 (PUA) にマッピングされている	ActualText character is mapped to Unicode Private Use Area (PUA)	source	G07104	原稿の文字の符号位置で決まる	no
+STRUCTPDF::AnnotHasAltDescAltEntryInStruct	注釈に代替説明がある (構造内の Alt エントリ)	Annotation has alternative description (Alt entry in structure)	both		リンクは原稿で決まるが、構造ツリーへの入れ方は書き出しで決まる	no
+STRUCTPDF::AnnotNotNestedInAnAnnotTag	Annot タグで囲まれた注釈	Annotation enclosed in Annot tag	both		リンクは原稿で決まるが、構造ツリーへの入れ方は書き出しで決まる	no
+STRUCTPDF::CaptInTabNeitherFirstNorLastElem	テーブルのキャプションが最初のエレメントでも最後のエレメントでもない	Caption in table neither first nor last element	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::CaptionInListIsFirstElem	一覧にあるキャプションが最初のエレメントである	Caption in list is first element	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::CircularMappingInRoleMapForTags	ロールマップに循環マッピングがある	Circular mapping in role map	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::ContMarkedAsArtifactInTaggedCont	ページ装飾としてマークされているコンテンツが、タグ付きコンテンツに含まれている	Content marked as Artifact is inside tagged content	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::DocUsesNumberedHeadings	文書で番号付けされた見出しを使用	Document uses numbered headings	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::DocumentUsesBothHTags	番号付けされた見出しと番号付けされていない見出しのタグを使用	Uses numbered and unnumbered heading tags	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::ElementDoesNotUseStandardType	エレメントは標準タイプを使用していない (PDF 1.4)	Element does not use standard type (PDF 1.4)	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::ElementDoesNotUseStdTypeISO3200	エレメントで標準タイプ (ISO 32000-1) が使用されていない	Element does not use standard type (ISO 32000-1)	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::FigHasActualTextEntry	図に ActualText エントリがある	Figure has ActualText entry	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::FigHasAltEntry	図に Alt エントリがある	Figure has Alt entry	source	G02028	原稿の図版の alt で決まる	no
+STRUCTPDF::FirstNumberedHeadingIsH1	番号付けされた最初の見出しが H1 である	First numbered heading is H1	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::FormFHasAltDescAltEntryInStruct	フォームフィールドに代替説明がある (構造内の Alt エントリ)	Form field has alternative description (Alt entry in structure)	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::FormFieldNotNestedWithinFormTag	フォームフィールドが Form タグで囲まれている	Form field enclosed in Form tag	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::FormulaTagIsMissingAnAltAttr	数式に Alt エントリがある	Formula has Alt entry	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::HasSuspectsValueInMarkContent	Suspects エントリがある	Suspects entry present	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::IDKeyOfTheNoteTagIsNonUnique	ノートの ID が一意である	ID of Note is unique	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::IDKeyOfTheNoteTagIsNotPresent	ノートに ID がある	Note has ID	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::LangLanguageEntryIsValid	Lang (言語) エントリが有効である	Lang (language) entry is valid	source	G02132 G03119	原稿とスタイルの言語のタグで決まる	no
+STRUCTPDF::LinkAnnotHasAltDescInContentsKey	リンクの注釈の代替説明が Contents キーにある	Link annotation has alternate description in Contents key	both		リンクは原稿で決まるが、構造ツリーへの入れ方は書き出しで決まる	no
+STRUCTPDF::LinkAnnotNotNestedWithinLinkTag	リンクがリンクタグに含まれている	Link enclosed in Link tag	both		リンクは原稿で決まるが、構造ツリーへの入れ方は書き出しで決まる	no
+STRUCTPDF::NatLangActualTextCanBeDeter	ActualText エントリの自然言語を特定可能	Natural language for ActualText entry can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NatLangAltCanBeDeter	Alt エントリの自然言語を特定可能	Natural language for Alt entry can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NatLangECanBeDeter	E エントリの自然言語を特定可能	Natural language for E entry can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NatLangForDoMetadataNotBeDeter	文書メタデータの自然言語を特定可能	Natural language for document metadata can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NatLangInContForAnnotNotBeDeter	注釈の Content エントリの自然言語を特定可能	Natural language for annotation's Content entry can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NatLangInOutlineNotBeDeter	ブックマークエントリの自然言語を特定可能	Natural language for bookmark entries can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NatLangInTUFormFieldsNotBeDeter	フォームフィールドのツールヒントの自然言語を特定可能	Natural language for form field's tooltip can be determined	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NodeInTagTreeMoreThanOneHTag	複数の H タグが直接、親タグ内に含まれている	More than one H tag directly inside parent tag	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NumHeadLevelInDescSequAreSkipped	見出しレベルに連続した番号が付けられている	Numbered Heading levels used contiguously	source	G07103	原稿の見出しの段で決まる。G07103 は PDF/UA のときだけ見る	no
+STRUCTPDF::NumberOfTFootElementsInsideTable	テーブルに含まれる TFoot エレメントの数	Number of TFoot elements inside table	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::NumberOfTHeadElementsInsideTable	テーブルに含まれる TH エレメントの数	Number of THead elements inside table	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::PageContNotStructOrArtifact	構造にもページ装飾にも含まれないページコンテンツ	Page content neither in structure nor an artifact	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::PrinterMarkAnnotInLogicalStruct	論理構造の PrinterMark 注釈	PrinterMark annotation in logical structure	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::PrinterMarkAnnotNotArtifact	PrinterMark 注釈の表示ストリームがページ装飾としてマークされている	Appearance stream of PrinterMark annotation marked as Artifact	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::StdTypeMappedToNonStdType	ロールマップで標準タグが標準以外のタグにマッピングされている	Standard tag mapped to non-standard tag in role map	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::StructTypeNameIsUTF8Encoded	構造タイプ名は UTF-8 でエンコードされている	Structure type name is UTF-8 encoded	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::StructureTreeRootEntryMissing	構造ツリーのルートエントリがない	Structure tree root entry missing	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::SuspectsValueInMarkContentIsTrue	Suspects エントリの値が True である	Suspects entry has a value of true	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no
+STRUCTPDF::THCellWithoutScopeAttribute	TH セルの Scope または Headers/ID がない	Neither Scope nor Headers/IDs for TH cell	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::TableContainsTFootButNoTBody	TFoot を含むが TBody は含まないテーブル	Table contains TFoot but no TBody	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::TableContainsTHeadButNoTBody	THead を含むが TBody は含まないテーブル	Table contains THead but no TBody	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::TableEvenlyStructured	均等に構造化されたテーブル	Table evenly structured	source		原稿の構造 (見出し、表、キャプション、言語) で決まる	no
+STRUCTPDF::TaggedContInContMarkedAsArtifact	ページ装飾としてマークされたコンテンツ内にあるタグ付きコンテンツ	Tagged content present inside content marked as Artifact	pdf		構造ツリーとマーク付きの内容の書き方で、PDF の書き出しで決まる	no

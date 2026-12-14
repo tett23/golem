@@ -1,0 +1,82 @@
+group	name	dict_key	name_ja	name_en	in_binary_as_group_colon_name	in_binary_as_dict_key	in_binary_as_bare_name	hit_class_in_binary	kind	same_property_in_properties_tsv
+CONTSTM	SmallestDistOutTBoxBorder_in	CONTSTM_SmallestDistOutTBoxBorder_in_long	仕上がりサイズの境界から外側に最小の距離 (インチ)	Smallest distance outside from TrimBox border (in)	no	yes	yes	no	distance_unit	
+CONTSTM	SmallestDistOutTBoxBorder_mm	CONTSTM_SmallestDistOutTBoxBorder_mm_long	仕上がりサイズの境界から外側に最小の距離 (mm)	Smallest distance outside from TrimBox border (mm)	no	yes	yes	no	distance_unit	
+CONTSTM	SmallestDistOutTBoxBorder_pt	CONTSTM_SmallestDistOutTBoxBorder_pt_long	仕上がりサイズの境界から外側に最小の距離 (pt)	Smallest distance outside from TrimBox border (pt)	no	yes	yes	no	distance_unit	
+CONTSTM	UsesICCbasedCMYK	CONTSTM_UsesICCbasedCMYK_long	ICCbased CMYK を使用	Uses ICCbased CMYK	no	yes	yes	no	other	
+CSCOLOR	ListOfComponentsInDeviceNProcess	CSCOLOR_ListOfComponentsInDeviceNProcess_long	DeviceN プロセス辞書内のコンポーネントの一覧	List of Components in DeviceN Process dictionary	no	yes	yes	no	other	
+CSCOLOR	NumberOfComponentsInDeviceNProce	CSCOLOR_NumberOfComponentsInDeviceNProce_long	DeviceN プロセス辞書内のコンポーネント数	Number of Components in DeviceN Process dictionary	no	yes	yes	no	other	
+CSFONT	CIDValue	CSFONT_CIDValue_long	CID 値	CID value	no	yes	yes	no	other	
+CSFONT	FontNameUsesProperEscaping␣	CSFONT_FontNameUsesProperEscaping _long	フォント名に適切なエスケープが使用されている	Font name uses proper escaping 	no	yes	yes	no	other	CSFONT::FontNameUsesProperEscaping
+CSICC	ICCProfileHasCMYKChannels	CSICC_ICCProfileHasCMYKChannels_long	出力インテント ICC プロファイルに、シアン、マゼンタ、イエロー、黒のカラーがある	OutputIntent ICC profile has colorants for Cyan, Magenta, Yellow and Black	no	yes	yes	no	other	
+CSICC	ICCProfileIsNotValid	CSICC_ICCProfileIsNotValid_long	ICC プロファイルが有効ではない	ICC profile is not valid	no	yes	yes	no	other	
+CSICC	icMaxEnumTag	CSICC_icMaxEnumTag_long	最大列挙タグ	Max Enum Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigAToB0Tag	CSICC_icSigAToB0Tag_long	AToB0 タグ	AToB0 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigAToB1Tag	CSICC_icSigAToB1Tag_long	AToB1 タグ	AToB1 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigAToB2Tag	CSICC_icSigAToB2Tag_long	AToB2 タグ	AToB2 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigBToA0Tag	CSICC_icSigBToA0Tag_long	BToA0 タグ	BToA0 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigBToA1Tag	CSICC_icSigBToA1Tag_long	BToA1 タグ	BToA1 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigBToA2Tag	CSICC_icSigBToA2Tag_long	BToA2 タグ	BToA2 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigBlueColorantTag	CSICC_icSigBlueColorantTag_long	青色材タグ	Blue Colorant Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigBlueTRCTag	CSICC_icSigBlueTRCTag_long	青の TRC タグ	Blue TRC Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigCharTargetTag	CSICC_icSigCharTargetTag_long	キャラクタリゼーションターゲットタグ	Char Target Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigGamutTag	CSICC_icSigGamutTag_long	色域タグ	Gamut Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigGrayTRCTag	CSICC_icSigGrayTRCTag_long	グレーの TRC タグ	Gray TRC Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigGreenColorantTag	CSICC_icSigGreenColorantTag_long	緑の色材タグ	Green Colorant Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigGreenTRCTag	CSICC_icSigGreenTRCTag_long	緑の TRC タグ	Green TRC Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigLuminanceTag	CSICC_icSigLuminanceTag_long	輝度タグ	Luminance Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigMeasurementTag	CSICC_icSigMeasurementTag_long	測定単位タグ	Measurement Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigMediaBlackPointTag	CSICC_icSigMediaBlackPointTag_long	メディアのブラックポイント (黒点) タグ	Media Black Point Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigMediaWhitePointTag	CSICC_icSigMediaWhitePointTag_long	メディアのホワイトポイントタグ	Media White Point Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigNamedColorTag	CSICC_icSigNamedColorTag_long	名前付きカラータグ	Named Color Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPreview0Tag	CSICC_icSigPreview0Tag_long	プレビュー 0 タグ	Preview 0 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPreview1Tag	CSICC_icSigPreview1Tag_long	プレビュー 1 タグ	Preview 1 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPreview2Tag	CSICC_icSigPreview2Tag_long	プレビュー 2 タグ	Preview 2 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigProfileSequenceDescTag	CSICC_icSigProfileSequenceDescTag_long	プロファイルシーケンスの説明タグ	Profile Sequence Desc Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPs2CRD0Tag	CSICC_icSigPs2CRD0Tag_long	Ps2CRD0 タグ	Ps2CRD0 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPs2CRD1Tag	CSICC_icSigPs2CRD1Tag_long	Ps2CRD1 タグ	Ps2CRD1 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPs2CRD2Tag	CSICC_icSigPs2CRD2Tag_long	Ps2CRD2 タグ	Ps2CRD2 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPs2CRD3Tag	CSICC_icSigPs2CRD3Tag_long	Ps2CRD3 タグ	Ps2CRD3 Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPs2CSATag	CSICC_icSigPs2CSATag_long	Ps2CSA タグ	Ps2CSA Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigPs2RenderingIntentTag	CSICC_icSigPs2RenderingIntentTag_long	Ps2 レンダリング設定タグ	Ps2Rendering Intent Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigRedColorantTag	CSICC_icSigRedColorantTag_long	赤の色材タグ	Red Colorant Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigRedTRCTag	CSICC_icSigRedTRCTag_long	赤の TRC タグ	RedTRC Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigScreeningTag	CSICC_icSigScreeningTag_long	スクリーニングタグ	Screening Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigUcrBgTag	CSICC_icSigUcrBgTag_long	UcrBg タグ	UcrBg Tag	no	yes	yes	no	icc_tag	
+CSICC	icSigViewingConditionsTag	CSICC_icSigViewingConditionsTag_long	表示条件タグ	Viewing Conditions Tag	no	yes	yes	no	icc_tag	
+CSIMAGE	ALTASCIIFilter	CSIMAGE_ALTASCIIFilter_long	代替画像の ASCII フィルターの種類	Alternate image type of ASCII filter	no	yes	yes	no	other	
+CSIMAGE	ASCIIFilter	CSIMAGE_ASCIIFilter_long	ASCII フィルターの種類	Type of ASCII filter	no	yes	yes	no	other	
+CSIMAGE	HasSMaskEntryWithAValueOfNone	CSIMAGE_HasSMaskEntryWithAValueOfNone_long	@NO_TRANSLATION(Dict_CSGST_G_HasSMaskEntryWithAValueOfNone_long)	@NO_TRANSLATION(Dict_CSGST_G_HasSMaskEntryWithAValueOfNone_long)	no	yes	yes	no	other	
+CSTEXT	TextContent	CSTEXT_TextContent_long	テキストコンテンツ	Text content	no	yes	yes	no	other	
+DOC	FileStructIsPDF_ACompliant	DOC_FileStructIsPDF_ACompliant_long	ファイル構造が PDF/A に準拠している	File structure is PDF/A compliant	no	yes	yes	no	other	
+DOC	FilesizeBytes	DOC_FilesizeBytes_long	ファイルサイズ (バイト数) : @NO_TRANSLATION(FILESIZE_VALUE)	File size (Bytes): @NO_TRANSLATION(FILESIZE_VALUE)	no	yes	yes	no	filesize	
+DOC	FilesizeGB	DOC_FilesizeGB_long	ファイルサイズ (GB) : @NO_TRANSLATION(FILESIZE_VALUE)	File size (GB): @NO_TRANSLATION(FILESIZE_VALUE)	no	yes	yes	no	filesize	
+DOC	FilesizeKB	DOC_FilesizeKB_long	ファイルサイズ (KB) : @NO_TRANSLATION(FILESIZE_VALUE)	File size (KB): @NO_TRANSLATION(FILESIZE_VALUE)	no	yes	yes	no	filesize	
+DOC	FilesizeMB	DOC_FilesizeMB_long	ファイルサイズ (MB) : @NO_TRANSLATION(FILESIZE_VALUE)	File size (MB): @NO_TRANSLATION(FILESIZE_VALUE)	no	yes	yes	no	filesize	
+DOC	ImplemLimitsForAcroba5AreHono	DOC_ImplemLimitsForAcroba5AreHono_long	Acrobat 5 の実装上の制限に対応	Implementation limits for Acrobat 5 are honored	no	yes	yes	no	other	
+DOC	SpotNamesAreEquivNoSuffix	DOC_SpotNamesAreEquivNoSuffix_long	特色名が同等 (接尾辞は除く)	Spot color names are equivalent (ignoring suffixes)	no	yes	yes	no	other	
+DOC	XMPMetadaUsesBytesAttribute	DOC_XMPMetadaUsesBytesAttribute_long	XMP メタデータにバイト属性が含まれる	XMP Metadata uses bytes attribute	no	yes	yes	no	other	
+OPTIONALCONT	OnlyLayersForViewedPageAreListed	OPTIONALCONT_OnlyLayersForViewedPageAreListed_long	表示したページのレイヤーだけを「レイヤーの移動」タブに一覧表示	Only layers for viewed page are listed in Layers Navigation Tab	no	yes	yes	no	other	
+PAGE	EffectivInkCustomAreaDefinition	PAGE_EffectivInkCustomAreaDefinition_long	実効インキ総量 - カスタム領域の定義	Effective ink coverage - custom area definition	no	yes	yes	no	other	
+PAGE	EfficiOfClippiPathOperators	PAGE_EfficiOfClippiPathOperators_long	クリッピングパスオペレーターの効率	Efficiency of clipping path operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfColorOperators	PAGE_EfficiOfColorOperators_long	カラーオペレーターの効率	Efficiency of color operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfCompatOperators	PAGE_EfficiOfCompatOperators_long	互換性オペレーターの効率	Efficiency of compatibility operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfGeneraGraphiStateOper	PAGE_EfficiOfGeneraGraphiStateOper_long	一般的なグラフィック状態オペレーターの効率	Efficiency of general graphics state operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfInlineImageOperators	PAGE_EfficiOfInlineImageOperators_long	インライン画像オペレーターの効率	Efficiency of inline image operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfMarkedContenOperators	PAGE_EfficiOfMarkedContenOperators_long	タグ付きコンテンツオペレーターの効率	Efficiency of marked content operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfPathConstrOperators	PAGE_EfficiOfPathConstrOperators_long	パス構築オペレーターの効率	Efficiency of path construction operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfPathPaintiOperators	PAGE_EfficiOfPathPaintiOperators_long	パス描画オペレーターの効率	Efficiency of path painting operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfShadinOperators	PAGE_EfficiOfShadinOperators_long	シェーディングオペレーターの効率	Efficiency of shading operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfSpeciaGraphiStateOper	PAGE_EfficiOfSpeciaGraphiStateOper_long	特殊なグラフィック状態オペレーターの効率	Efficiency of special graphics state operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfTextObjectOperators	PAGE_EfficiOfTextObjectOperators_long	テキストオブジェクトオペレーターの効率	Efficiency of text object operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfTextPositiOperators	PAGE_EfficiOfTextPositiOperators_long	テキスト配置オペレーターの効率	Efficiency of text positioning operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfTextShowinOperators	PAGE_EfficiOfTextShowinOperators_long	テキスト表示オペレーターの効率	Efficiency of text showing operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfTextStateOperators	PAGE_EfficiOfTextStateOperators_long	テキスト状態オペレーターの効率	Efficiency of text state operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfType3FontOperators	PAGE_EfficiOfType3FontOperators_long	Type 3 フォントオペレーターの効率	Efficiency of Type 3 font operators	no	yes	yes	no	efficiency	
+PAGE	EfficiOfXObjecOperators	PAGE_EfficiOfXObjecOperators_long	XObject オペレーターの効率	Efficiency of XObject operators	no	yes	yes	no	efficiency	
+PAGE	EfficiencyCommon	PAGE_EfficiencyCommon_long	レポートされる効率の値の範囲は 0 ? 100% で、値が小さいほど効率が高くなります。	Values reported for efficiency are within a range of 0 to 100 percent where a smaller value means higher efficiency.	no	yes	yes	no	efficiency	
+PAGE	PageLabel	PAGE_PageLabel_long	ページラベル	Page label	no	yes	yes	no	other	
+PAGE	SpotNamesAreEquivNoSuffix	PAGE_SpotNamesAreEquivNoSuffix_long	@NO_TRANSLATION(Dict_DOC_SpotNamesAreEquivNoSuffix_long)	@NO_TRANSLATION(Dict_DOC_SpotNamesAreEquivNoSuffix_long)	no	yes	yes	no	other	
+SIGNATURES	AppendOnlyFlagSetInSigFlagsEntry␣	SIGNATURES_AppendOnlyFlagSetInSigFlagsEntry _long	SigFlags エントリに AppendOnly フラグが設定されている	AppendOnly flag set in SigFlags entry 	no	yes	yes	no	other	SIGNATURES::AppendOnlyFlagSetInSigFlagsEntry
+SIGNATURES	DocMDPSigFieldHasSigFlagsEntry	SIGNATURES_DocMDPSigFieldHasSigFlagsEntry_long	DocMDP 署名フィールドに SigFlags エントリがある	DocMDP signature field has SigFlags entry	no	yes	yes	no	other	
+SIGNATURES	NoFlagSetInSigFlagsEntry␣	SIGNATURES_NoFlagSetInSigFlagsEntry _long	SigFlags エントリにフラグが設定されていない	No flag set in SigFlags entry 	no	yes	yes	no	other	SIGNATURES::NoFlagSetInSigFlagsEntry
+SIGNATURES	SigExistFlagSetInSigFlagsEntry␣	SIGNATURES_SigExistFlagSetInSigFlagsEntry _long	SigFlags エントリに SignaturesExist フラグが 設定されている 	SignaturesExist flag set in SigFlags entry 	no	yes	yes	no	other	SIGNATURES::SigExistFlagSetInSigFlagsEntry

@@ -1,0 +1,31 @@
+rule_id	category_in_results	problem_heading	evidence
+ADBE_MissingModifiedGraphics	リンク	無効なリンク	raw/sweep.tsv
+ADBE_TransparencyBlending	カラー	透明ブレンドスペースの設定が正しくありません	raw/trigger-results.tsv
+ADBE_CMYPlates	カラー	シアン、マゼンタまたはイエロープレート	raw/trigger-results.tsv
+ADBE_Colorspace	カラー	カラースペースが許可されていません	raw/trigger-results.tsv
+ADBE_SpotColorSetup	カラー	インキ管理の設定が正しくありません / 特色の数が正しくありません	raw/trigger-results.tsv
+ADBE_Overprint	カラー	オーバープリント	raw/trigger-results.tsv
+ADBE_Registration	カラー	レジストレーションカラーが許可されていません	raw/trigger-results.tsv
+ADBE_ImageResolution	画像とオブジェクト	画像解像度	raw/trigger-results.tsv
+ADBE_ScaledGraphics	画像とオブジェクト	縦横の比率を固定しない拡大 / 縮小	raw/sweep2.tsv
+ADBE_TransparencyUsage	画像とオブジェクト	透明は許可されていません	raw/trigger-results.tsv
+ADBE_InteractiveContent	画像とオブジェクト	インタラクティブ	raw/trigger-results.tsv
+ADBE_BleedTrimHazard	画像とオブジェクト	裁ち落とし / トンボの危険性	raw/trigger-results.tsv
+ADBE_HiddenPageItem	画像とオブジェクト	非表示のページアイテム	raw/trigger-results.tsv
+ADBE_OversetText	テキスト	オーバーセットテキスト	raw/trigger-results.tsv
+ADBE_TextOverrides	テキスト	スタイルのオーバーライド	raw/trigger-results.tsv
+ADBE_ScaledType	テキスト	縦横の比率を固定しない拡大 / 縮小	raw/sweep2.tsv
+ADBE_SmallText	テキスト	文字が小さすぎます	raw/trigger-results.tsv
+ADBE_CrossReferences	テキスト	相互参照が期限切れです	raw/trigger-results.tsv
+ADBE_ConditionIndicators	テキスト	条件テキストインジケーターをプリント	raw/trigger-results.tsv
+ADBE_SpanColumns	テキスト	段抜きと段分割設定が有効ではありません。	raw/trigger-results.tsv
+ADBE_TrackedChange	テキスト	トラックされた変更	raw/trigger-results.tsv
+ADBE_MissingGlyph	テキスト	見つからない字形	raw/sweep.tsv
+ADBE_FontUsage	テキスト	フォントが許可されていません	raw/sweep.tsv
+ADBE_PageSizeOrientation	ドキュメント	ページのサイズまたは向きが正しくありません	raw/trigger-results.tsv
+ADBE_BlankPages	ドキュメント	白紙のページは許可されていません	raw/trigger-results.tsv
+ADBE_BleedSlug	ドキュメント	裁ち落としと印刷可能領域	raw/trigger-results.tsv
+ADBE_MultiPageSizes	ドキュメント	それぞれのページのサイズまたは向きが異なります	raw/trigger-results.tsv
+ADBE_PageCount	ドキュメント	ページ数が正しくありません / ページが多すぎます / ページが少なすぎます	raw/sweep2.tsv raw/sweep3.tsv
+ADBE_StrokeRequirements	画像とオブジェクト	線の幅が小さすぎます	raw/round2/thin.tsv
+ADBE_SpellCheck	テキスト	ダイナミックスペルチェックの問題	raw/round2/live-read.tsv

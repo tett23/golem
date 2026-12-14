@@ -1,0 +1,67 @@
+links-status	red20.png=1852797549,blue-tmp.png=1819109747,red20.png=1852797549
+reopen	ADBE_MissingModifiedGraphics	1:リンク (1) ;; 2:無効なリンク (1) ;; 3:blue-tmp.png@p3 {問題=リンクされたファイルが見つかりません。 | 修復=リンクパネルで、「再リンク」ボタンを使用してリンクされたファイルを検索します。}
+reopen	ADBE_InaccessibleUrlLinks	
+reopen	ADBE_SpellCheck	
+reopen	ADBE_MissingGlyph	
+reopen	ADBE_MissingFonts	
+reopen	ADBE_ImageColorManagement	
+reopen	ADBE_LayerVisibility	
+reopen	ADBE_OPI	
+reopen	ADBE_UnresolvedCaption	
+reopen	ADBE_MathExprPlaceHolders	
+reopen	ADBE_WhiteOverprint	
+reopen	ADBE_PageCount	
+reopen	ADBE_FontUsage	
+fontusage-all	1:テキスト (5) ;; 2:フォントが許可されていません (5) ;; 3:小塚明朝 Pr6N R (5) ;; 4:Teh quick brwn fox. Small... (346 文字)@p1 {問題=フォントが許可されていません : OpenType (CID) | 修復=書式／フォント検索を選択し、このフォントを許可されているフォントに置き換えます。} ;; 4:See  ページの「Second paragra... (101 文字)@p1 {問題=フォントが許可されていません : OpenType (CID) | 修復=書式／フォント検索を選択し、このフォントを許可されているフォントに置き換えます。} ;; 4:Span heading  (13 文字)@p1 {問題=フォントが許可されていません : OpenType (CID) | 修復=書式／フォント検索を選択し、このフォントを許可されているフォントに置き換えます。} ;; 4:body  (5 文字)@p1 {問題=フォントが許可されていません : OpenType (CID) | 修復=書式／フォント検索を選択し、このフォントを許可されているフォントに置き換えます。} ;; 4:bad url  (8 文字)@p3 {問題=フォントが許可されていません : OpenType (CID) | 修復=書式／フォント検索を選択し、このフォントを許可されているフォントに置き換えます。}
+fontstyle-missing	error:要求されたフォントスタイルは利用できません。 (15874)
+glyph	1:テキスト (2) ;; 2:見つからない字形 (2) ;; 3:<private use area-E000> (UID : e000)@p1 {問題=フォントに元のファイルで指定された字形がありません。 | 修復=字形を含むフォントを適用するか、または書式／字形を選択して適用されたフォントで同様の字形を検索します。} ;; 3:GRINNING FACE (UID : 1f600)@p1 {問題=フォントに元のファイルで指定された字形がありません。 | 修復=字形を含むフォントを適用するか、または書式／字形を選択して適用されたフォントで同様の字形を検索します。}
+fonts	
+spell	
+pages	4
+pagecount-type	0	error:パラメーターが不正です。 (30477)
+pagecount-type	1	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagecount-type	2	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagecount-type	3	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagecount-type	4	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagecount-type	5	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagecount-type	6	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagecount-type	7	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	0	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	1	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	2	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	3	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	4	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	5	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	6	error:プリフライトプロファイル名は既に存在します。 (80389)
+bleed-type	7	error:プリフライトプロファイル名は既に存在します。 (80389)
+blend-space	0	error:プリフライトプロファイル名は既に存在します。 (80389)
+blend-space	1	error:プリフライトプロファイル名は既に存在します。 (80389)
+blend-space	2	error:プリフライトプロファイル名は既に存在します。 (80389)
+blend-space	3	error:プリフライトプロファイル名は既に存在します。 (80389)
+blend-space	4	error:プリフライトプロファイル名は既に存在します。 (80389)
+blend-space	5	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagesize-ignore-orient	error:プリフライトプロファイル名は既に存在します。 (80389)
+pagesize-swapped	error:プリフライトプロファイル名は既に存在します。 (80389)
+blank-include-nonprinting	error:プリフライトプロファイル名は既に存在します。 (80389)
+smalltext-trapsafe	error:プリフライトプロファイル名は既に存在します。 (80389)
+imageres	error:プリフライトプロファイル名は既に存在します。 (80389)
+textoverrides-ignore-kern	error:プリフライトプロファイル名は既に存在します。 (80389)
+textoverrides	error:プリフライトプロファイル名は既に存在します。 (80389)
+interactive	error:プリフライトプロファイル名は既に存在します。 (80389)
+trim	error:プリフライトプロファイル名は既に存在します。 (80389)
+stroke	error:プリフライトプロファイル名は既に存在します。 (80389)
+cmy	error:プリフライトプロファイル名は既に存在します。 (80389)
+colorspace-all	error:プリフライトプロファイル名は既に存在します。 (80389)
+xref	error:プリフライトプロファイル名は既に存在します。 (80389)
+scaledgraphics	error:プリフライトプロファイル名は既に存在します。 (80389)
+transparencyusage	error:プリフライトプロファイル名は既に存在します。 (80389)
+hidden	error:プリフライトプロファイル名は既に存在します。 (80389)
+overprint	error:プリフライトプロファイル名は既に存在します。 (80389)
+registration	error:プリフライトプロファイル名は既に存在します。 (80389)
+span	error:プリフライトプロファイル名は既に存在します。 (80389)
+condition	error:プリフライトプロファイル名は既に存在します。 (80389)
+tracked	error:プリフライトプロファイル名は既に存在します。 (80389)
+overset	error:プリフライトプロファイル名は既に存在します。 (80389)
+scaledtype	error:プリフライトプロファイル名は既に存在します。 (80389)
+multipage	error:プリフライトプロファイル名は既に存在します。 (80389)
+spot	error:プリフライトプロファイル名は既に存在します。 (80389)

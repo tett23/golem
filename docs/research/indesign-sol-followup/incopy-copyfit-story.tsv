@@ -1,0 +1,15 @@
+phase	label	measurement	y1_x1_y2_x2_pt	frame_overflows	story_overflows	frame_lines	story_lines	story_chars	visible_start_0based	visible_end_exclusive	visible_chars	story_text	visible_text	unshown_suffix
+copy	suffix_0	fit	40,49.9999999999998,59,150	false	false	1	1	6	0	6	6	東京。AB 	東京。AB 	
+copy	suffix_1	fit	40,49.9999999999998,59,150	false	false	1	1	7	0	7	7	東京。AB 語	東京。AB 語	
+copy	suffix_2	fit	40,49.9999999999998,59,150	false	false	1	1	8	0	8	8	東京。AB 語語	東京。AB 語語	
+copy	suffix_3	fit	40,49.9999999999998,59,150	false	false	1	1	9	0	9	9	東京。AB 語語語	東京。AB 語語語	
+copy	suffix_4	fit	40,49.9999999999998,59,150	false	false	1	1	10	0	10	10	東京。AB 語語語語	東京。AB 語語語語	
+copy	suffix_5	fit	40,49.9999999999998,59,150	false	false	1	1	11	0	11	11	東京。AB 語語語語語	東京。AB 語語語語語	
+copy	suffix_6	fit	40,49.9999999999998,59,150	false	false	1	1	12	0	12	12	東京。AB 語語語語語語	東京。AB 語語語語語語	
+copy	suffix_7	fit	40,49.9999999999998,59,150	false	true	1	2	13	0	12	12	東京。AB 語語語語語語語	東京。AB 語語語語語語	語
+copy	suffix_8	fit	40,49.9999999999998,59,150	false	true	1	2	14	0	12	12	東京。AB 語語語語語語語語	東京。AB 語語語語語語	語語
+copy	suffix_9	fit	40,49.9999999999998,59,150	false	true	1	2	15	0	12	12	東京。AB 語語語語語語語語語	東京。AB 語語語語語語	語語語
+copy	suffix_10	fit	40,49.9999999999998,59,150	false	true	1	2	16	0	12	12	東京。AB 語語語語語語語語語語	東京。AB 語語語語語語	語語語語
+copy	suffix_11	fit	40,49.9999999999998,59,150	false	true	1	2	17	0	12	12	東京。AB 語語語語語語語語語語語	東京。AB 語語語語語語	語語語語語
+copy	suffix_12	fit	40,49.9999999999998,59,150	false	true	1	2	18	0	12	12	東京。AB 語語語語語語語語語語語語	東京。AB 語語語語語語	語語語語語語
+copy	recipient_after_checkin	fit	40,49.9999999999998,59,150	false	true	1	2	18	0	12	12	東京。AB 語語語語語語語語語語語語	東京。AB 語語語語語語	語語語語語語

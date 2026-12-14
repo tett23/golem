@@ -1,0 +1,89 @@
+run	fixture	direction	limit_ppi	detected_or_error	diagnostic
+media	identity.pdf	min	250	false	--
+media	identity.pdf	min	301	false	--
+media	identity.pdf	min	350	true	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 324 ppi
+media	identity.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	identity.pdf	max	410	false	--
+media	identity.pdf	max	500	false	--
+media	identity.pdf	max	600	false	--
+media	orthogonal.pdf	min	250	false	--
+media	orthogonal.pdf	min	301	false	--
+media	orthogonal.pdf	min	350	false	--
+media	orthogonal.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	orthogonal.pdf	max	410	false	--
+media	orthogonal.pdf	max	500	false	--
+media	orthogonal.pdf	max	600	false	--
+media	shear30.pdf	min	250	false	--
+media	shear30.pdf	min	301	false	--
+media	shear30.pdf	min	350	false	--
+media	shear30.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	shear30.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 463 ppi
+media	shear30.pdf	max	500	false	--
+media	shear30.pdf	max	600	false	--
+media	shear60.pdf	min	250	false	--
+media	shear60.pdf	min	301	false	--
+media	shear60.pdf	min	350	false	--
+media	shear60.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	shear60.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 463 ppi
+media	shear60.pdf	max	500	false	--
+media	shear60.pdf	max	600	false	--
+media	shearmirror.pdf	min	250	false	--
+media	shearmirror.pdf	min	301	false	--
+media	shearmirror.pdf	min	350	false	--
+media	shearmirror.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	shearmirror.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 463 ppi
+media	shearmirror.pdf	max	500	false	--
+media	shearmirror.pdf	max	600	false	--
+media	shear_rotate90.pdf	min	250	false	--
+media	shear_rotate90.pdf	min	301	false	--
+media	shear_rotate90.pdf	min	350	false	--
+media	shear_rotate90.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	shear_rotate90.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 463 ppi
+media	shear_rotate90.pdf	max	500	false	--
+media	shear_rotate90.pdf	max	600	false	--
+media	shear_nested.pdf	min	250	false	--
+media	shear_nested.pdf	min	301	false	--
+media	shear_nested.pdf	min	350	false	--
+media	shear_nested.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	shear_nested.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 463 ppi
+media	shear_nested.pdf	max	500	false	--
+media	shear_nested.pdf	max	600	false	--
+media	wide_shear.pdf	min	250	false	--
+media	wide_shear.pdf	min	301	true	問題: カラー画像は最低 301 ppi である必要があります / 有効解像度: 257 ppi
+media	wide_shear.pdf	min	350	true	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 257 ppi
+media	wide_shear.pdf	max	301	error	Error: データが範囲外です。 (JSX line 14)
+media	wide_shear.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 450 ppi
+media	wide_shear.pdf	max	500	false	--
+media	wide_shear.pdf	max	600	false	--
+controls	identity.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 324 ppi
+controls	orthogonal.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 405 ppi
+controls	shear30.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 463 ppi
+controls	shear60.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 463 ppi
+controls	shearmirror.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 463 ppi
+controls	shear_rotate90.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 463 ppi
+controls	shear_nested.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 463 ppi
+controls	wide_shear.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 450 ppi
+controls	shear_x.pdf	min	250	false	--
+controls	shear_x.pdf	min	301	false	--
+controls	shear_x.pdf	min	350	false	--
+controls	shear_x.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 572 ppi
+controls	shear_x.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 572 ppi
+controls	shear_x.pdf	max	500	true	問題: カラー画像は最大 500 ppi である必要があります / 有効解像度: 572 ppi
+controls	shear_x.pdf	max	550	true	問題: カラー画像は最大 550 ppi である必要があります / 有効解像度: 572 ppi
+controls	shear_x.pdf	max	600	false	--
+controls	shear_xy.pdf	min	250	false	--
+controls	shear_xy.pdf	min	301	false	--
+controls	shear_xy.pdf	min	350	false	--
+controls	shear_xy.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 594 ppi
+controls	shear_xy.pdf	max	410	true	問題: カラー画像は最大 410 ppi である必要があります / 有効解像度: 594 ppi
+controls	shear_xy.pdf	max	500	true	問題: カラー画像は最大 500 ppi である必要があります / 有効解像度: 594 ppi
+controls	shear_xy.pdf	max	550	true	問題: カラー画像は最大 550 ppi である必要があります / 有効解像度: 594 ppi
+controls	shear_xy.pdf	max	600	false	--
+controls	shear_x_wide.pdf	min	250	false	--
+controls	shear_x_wide.pdf	min	301	false	--
+controls	shear_x_wide.pdf	min	350	true	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 318 ppi
+controls	shear_x_wide.pdf	max	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 392 ppi
+controls	shear_x_wide.pdf	max	410	false	--
+controls	shear_x_wide.pdf	max	500	false	--
+controls	shear_x_wide.pdf	max	550	false	--
+controls	shear_x_wide.pdf	max	600	false	--

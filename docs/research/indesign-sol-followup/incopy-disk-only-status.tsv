@@ -1,0 +1,12 @@
+disk-only	before	identity	/private/tmp/golem-incopy-package-sol-FeRBvJ/sender/Package Probe.indd	22.0.0.104	Golem Package Sender
+disk-only	before	assignment	true	true	true	1
+disk-only	before	story	LOCKED_STORY	LINK_OUT_OF_DATE	/tmp/golem-incopy-package-sol-FeRBvJ/sender/Body.icml	東京。Sender text.	0
+disk-only	before	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+disk-only	before	rectangle_pt	222,55,232,175
+disk-only	open_return	[object Document]	false
+disk-only	after_open	identity	/private/tmp/golem-incopy-package-sol-FeRBvJ/sender/Package Probe.indd	22.0.0.104	Golem Package Sender
+disk-only	after_open	assignment	true	false		1
+disk-only	after_open	story	CHECKED_IN_STORY	LINK_OUT_OF_DATE	/tmp/golem-incopy-package-sol-FeRBvJ/sender/Body.icml	東京。Sender text.	0
+disk-only	after_open	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+disk-only	after_open	rectangle_pt	222,55,232,175
+disk-only	restored	true	true

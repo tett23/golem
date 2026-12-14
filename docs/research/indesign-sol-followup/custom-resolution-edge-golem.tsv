@@ -1,0 +1,10 @@
+image_px	direction	limit_ppi	level	exit	diagnostics
+602	max	301	warning	0	[]
+604	max	301	warning	0	[{"code":"G09007","severity":"warning","span":{"file":"chapters/01.gm","start":0,"end":53,"line":1,"column":1},"message":"図版の実効の解像度が高すぎます: 604.jpg（302ppi、301ppi 超）","related":[],"fixes":[],"facts":{"ppi":302,"limit":301,"pixels":[604,604],"pdf-pages":[1]}}]
+604	max	302	warning	0	[]
+603	min	302	warning	0	[{"code":"G09006","severity":"warning","span":{"file":"chapters/01.gm","start":0,"end":53,"line":1,"column":1},"message":"図版の実効の解像度が足りません: 603.jpg（301ppi、302ppi 未満、PDF の 1 ページ目）","related":[],"fixes":[],"facts":{"ppi":301,"limit":302,"pixels":[603,603],"pdf-pages":[1]}}]
+800x400	min	301	warning	0	[{"code":"G09006","severity":"warning","span":{"file":"chapters/01.gm","start":0,"end":57,"line":1,"column":1},"message":"図版の実効の解像度が足りません: 800x400.jpg（200ppi、301ppi 未満、PDF の 1 ページ目）","related":[],"fixes":[],"facts":{"ppi":200,"limit":301,"pixels":[800,400],"pdf-pages":[1]}}]
+800x400	max	301	warning	0	[]
+400x800	min	301	warning	0	[{"code":"G09006","severity":"warning","span":{"file":"chapters/01.gm","start":0,"end":57,"line":1,"column":1},"message":"図版の実効の解像度が足りません: 400x800.jpg（200ppi、301ppi 未満、PDF の 1 ページ目）","related":[],"fixes":[],"facts":{"ppi":200,"limit":301,"pixels":[400,800],"pdf-pages":[1]}}]
+400x800	max	301	warning	0	[]
+603	max	301	warning	0	[]

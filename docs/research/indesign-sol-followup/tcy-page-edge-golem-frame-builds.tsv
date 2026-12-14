@@ -1,0 +1,13 @@
+case	frame_x	neighbor_x	height	status	pdf_count	diagnostics
+left-half-0	-7	7	80	1	0	error[G03006]
+left-half-5	-2	12	80	1	0	error[G03006]
+left-half-40	33	47	80	0	1	notice[G02063]
+left-full-0	-7	7	80	1	0	error[G03006]
+left-full-5	-2	12	80	1	0	error[G03006]
+left-full-40	33	47	80	0	1	
+right-half-0	263	249	80	0	1	notice[G02063]
+right-half-5	258	244	80	0	1	notice[G02063]
+right-half-40	223	209	80	0	1	notice[G02063]
+right-full-0	263	249	80	0	1	
+right-full-5	258	244	80	0	1	
+right-full-40	223	209	80	0	1	

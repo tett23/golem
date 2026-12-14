@@ -1,0 +1,520 @@
+{
+  "baseline": {
+    "summary": {
+      "89": {
+        "words": 6,
+        "missedAll": 0,
+        "missing": 6,
+        "discouraged": 0
+      },
+      "90": {
+        "words": 10,
+        "missedAll": 0,
+        "missing": 10,
+        "discouraged": 0
+      },
+      "84-E2": {
+        "words": 3,
+        "missedAll": 0,
+        "missing": 0,
+        "discouraged": 0
+      }
+    },
+    "rows": [
+      {
+        "word": "analphabet",
+        "rule": "84-E2",
+        "found": [
+          2,
+          7
+        ],
+        "missing": [],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "sprecherziehung",
+        "rule": "84-E2",
+        "found": [
+          6,
+          11
+        ],
+        "missing": [],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "urinstinkt",
+        "rule": "84-E2",
+        "found": [
+          2
+        ],
+        "missing": [],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "noble",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "zyklus",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "magnet",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "februar",
+        "rule": "89",
+        "found": [
+          2,
+          5
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "hydrant",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "arthritis",
+        "rule": "89",
+        "found": [
+          2,
+          6
+        ],
+        "missing": [
+          4
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "hinauf",
+        "rule": "90",
+        "found": [
+          3
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "heran",
+        "rule": "90",
+        "found": [
+          3
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "darum",
+        "rule": "90",
+        "found": [
+          3
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "warum",
+        "rule": "90",
+        "found": [
+          3
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "chrysantheme",
+        "rule": "90",
+        "found": [
+          4,
+          7,
+          10
+        ],
+        "missing": [
+          5
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "hektar",
+        "rule": "90",
+        "found": [
+          4
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "helikopter",
+        "rule": "90",
+        "found": [
+          2,
+          4,
+          6
+        ],
+        "missing": [
+          7
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "interessant",
+        "rule": "90",
+        "found": [
+          2,
+          5,
+          7
+        ],
+        "missing": [
+          4
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "linoleum",
+        "rule": "90",
+        "found": [
+          3,
+          6
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "pädagogik",
+        "rule": "90",
+        "found": [
+          3,
+          6
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      }
+    ]
+  },
+  "utfpatgenFirst": {
+    "summary": {
+      "89": {
+        "words": 6,
+        "missedAll": 0,
+        "missing": 6,
+        "discouraged": 0
+      },
+      "90": {
+        "words": 10,
+        "missedAll": 4,
+        "missing": 14,
+        "discouraged": 0
+      },
+      "84-E2": {
+        "words": 3,
+        "missedAll": 1,
+        "missing": 1,
+        "discouraged": 1
+      }
+    },
+    "rows": [
+      {
+        "word": "analphabet",
+        "rule": "84-E2",
+        "found": [
+          2,
+          7
+        ],
+        "missing": [],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "sprecherziehung",
+        "rule": "84-E2",
+        "found": [
+          4,
+          8,
+          11
+        ],
+        "missing": [
+          6
+        ],
+        "discouraged": [
+          8
+        ],
+        "matched": false
+      },
+      {
+        "word": "urinstinkt",
+        "rule": "84-E2",
+        "found": [
+          2
+        ],
+        "missing": [],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "noble",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "zyklus",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "magnet",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "februar",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "hydrant",
+        "rule": "89",
+        "found": [
+          2
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "arthritis",
+        "rule": "89",
+        "found": [
+          2,
+          6
+        ],
+        "missing": [
+          4
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "hinauf",
+        "rule": "90",
+        "found": [
+          3
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "heran",
+        "rule": "90",
+        "found": [
+          3
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "darum",
+        "rule": "90",
+        "found": [],
+        "missing": [
+          2,
+          3
+        ],
+        "discouraged": [],
+        "matched": false
+      },
+      {
+        "word": "warum",
+        "rule": "90",
+        "found": [],
+        "missing": [
+          2,
+          3
+        ],
+        "discouraged": [],
+        "matched": false
+      },
+      {
+        "word": "chrysantheme",
+        "rule": "90",
+        "found": [
+          4,
+          7,
+          10
+        ],
+        "missing": [
+          5
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "hektar",
+        "rule": "90",
+        "found": [
+          4
+        ],
+        "missing": [
+          3
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "helikopter",
+        "rule": "90",
+        "found": [
+          2,
+          4
+        ],
+        "missing": [
+          6,
+          7
+        ],
+        "discouraged": [],
+        "matched": false
+      },
+      {
+        "word": "interessant",
+        "rule": "90",
+        "found": [
+          2,
+          5,
+          7
+        ],
+        "missing": [
+          4
+        ],
+        "discouraged": [],
+        "matched": true
+      },
+      {
+        "word": "linoleum",
+        "rule": "90",
+        "found": [
+          6
+        ],
+        "missing": [
+          2,
+          3
+        ],
+        "discouraged": [],
+        "matched": false
+      },
+      {
+        "word": "pädagogik",
+        "rule": "90",
+        "found": [
+          3,
+          6
+        ],
+        "missing": [
+          2
+        ],
+        "discouraged": [],
+        "matched": true
+      }
+    ]
+  }
+}
