@@ -62,7 +62,7 @@ ranges = ['\x3000' .. '\x30FF'] <> ['\xFF00' .. '\xFFEF']
 word is a Latin word box, spaced as western (root ADR 0601).
 -}
 positions :: [AkiPos]
-positions = map AkiChar [c | c <- [minBound .. maxBound], c /= Phonetic] <> [AkiLineStart, AkiParagraphStart, AkiLineEnd]
+positions = [AkiChar c | c <- [minBound .. maxBound], c /= Phonetic] <> [AkiLineStart, AkiParagraphStart, AkiLineEnd]
 
 -- | The name of a class in the rules of style.toml.
 className :: CharClass -> Text

@@ -6,7 +6,7 @@ that are rejected or artifacts that are already in the cache.
 -}
 module CommandsSpec (commandsTests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
@@ -15,7 +15,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub, sort, stripPrefix)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), LabelTarget (..))
@@ -88,9 +88,7 @@ fontApprovalTests =
         withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
           (Just stdin, Just stdout, Just stderr) -> do
             empty <- hIsEOF stdout
-            if empty
-              then BS.hGetContents stderr >>= assertFailure . show
-              else pure ()
+            when empty $ BS.hGetContents stderr >>= assertFailure . show
             raw <- B8.hGetLine stdout
             (kind, plan, targets, fonts) <- either assertFailure pure $ J.eitherDecodeStrict' raw >>= parseEither parsePlan
             kind @?= ("font-plan" :: T.Text)
@@ -118,7 +116,7 @@ fontApprovalTests =
             errors <- BS.hGetContents stderr
             exit <- waitForProcess process
             readFile priorPdf >>= (@?= "previous")
-            if reply == Approve && replacement == Nothing
+            if reply == Approve && isNothing replacement
               then do
                 assertEqual (show errors) ExitSuccess exit
                 (complete, confirmedPlan, written) <- either assertFailure pure $ J.eitherDecodeStrict' out >>= parseEither parseComplete

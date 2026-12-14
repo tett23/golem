@@ -275,7 +275,7 @@ bookFiltersTests =
           (_, Just prog) | Just run <- bookFilterOf noHandlers prog "main.emet" "f" -> case run Nothing 0 files of
             Right (out, _) -> do
               let received = Set.fromList (map show (concatMap (deferredIn . docBlocks) files))
-              assert (all ((`Set.member` received) . show) (concatMap (deferredIn . docBlocks) out))
+              assert (all (all ((`Set.member` received) . show) . deferredIn . docBlocks) out)
             Left _ -> pure ()
           _ -> assert False,
       testCase "root ADR 0610 I12: the diagnostics of a book filter are not at the top of a file" $ do

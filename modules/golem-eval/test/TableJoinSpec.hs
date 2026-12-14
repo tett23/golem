@@ -4,6 +4,7 @@ tables up to 3 × 3, I7, I8 and I9 by the table of the boundary inputs.
 -}
 module TableJoinSpec (tests) where
 
+import Control.Monad (replicateM)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
@@ -110,7 +111,7 @@ acceptedPlacements nrows ncols = Set.fromList (concatMap placements (partitions 
 
 -- | Every grid of cells of a shape.
 allGrids :: Int -> Int -> [[[Cell]]]
-allGrids nrows ncols = sequence (replicate nrows (sequence (replicate ncols [minBound .. maxBound])))
+allGrids nrows ncols = replicateM nrows (replicateM ncols [minBound .. maxBound])
 
 i1 :: TestTree
 i1 =
@@ -123,7 +124,7 @@ i1 =
               | g <- allGrids nrows ncols,
                 let (cs, found) = cellsOf (tableSource g)
                     ok = g `Set.member` accepted
-                    expectedCodes = if ok then [] else ["G02185"]
+                    expectedCodes = ["G02185" | not ok]
                     -- an accepted table keeps its marks; a refused one is a table without joins
                     expectedCells = Just (concatMap (map (cellIR ok)) (take 1 g), map (map (cellIR ok)) (drop 1 g)),
                 cs /= expectedCodes || found /= expectedCells

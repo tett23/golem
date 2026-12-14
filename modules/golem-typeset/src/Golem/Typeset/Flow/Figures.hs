@@ -273,8 +273,8 @@ placeFigure fe u fig content =
           isNothing textArtScale
         ]
           <> [ diagnostic "G07167" Warning (uSpan u) ("文字で描いた絵を置く場所に収めるため、min-scale より小さい " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました")
-             | Just q <- [textArtScale],
-               not tooDeep,
+             | not tooDeep,
+               Just q <- [textArtScale],
                toInteger (unSp alongFit) % max 1 (toInteger (unSp alongSp)) < q
              ]
           <> sideWarnings

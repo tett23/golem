@@ -5,6 +5,7 @@ command is called.
 -}
 module OverrideAllSpec (tests) where
 
+import Control.Monad (void)
 import Data.List (sort, (\\))
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -220,7 +221,7 @@ tests =
         refused (bundled blockOnly) builtinBlockCommands @?= filter (`elem` fixedBlock) builtinBlockCommands,
       testCase "root ADR 0611 I2: a plugin's block-overrides take the overridable names alone: table is one, frame is not (G06008)" $ do
         [n | n <- builtinBlockCommands, Just _ <- [parseOverridableBlock n]] @?= overridableBlockInOrder
-        (fmap (const ()) (parseOverridableBlock "table"), fmap (const ()) (parseOverridableBlock "frame")) @?= (Just (), Nothing),
+        (void (parseOverridableBlock "table"), void (parseOverridableBlock "frame")) @?= (Just (), Nothing),
       testCase "root ADR 0471 I8: { style } leaves the next-style to the built-in paragraph style" $ do
         let style = either (error . show) id (parseStyle (FileId 9) "[paragraph-styles.body]\nnext-style = \"after\"\n\n[paragraph-styles.after]\n")
             c = blockOnly {ctxStyle = style, ctxParaStyles = paraLineBreaks style}

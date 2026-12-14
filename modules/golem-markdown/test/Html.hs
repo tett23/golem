@@ -16,7 +16,7 @@ import Numeric (showHex)
 
 -- | The HTML of the blocks, as cmark renders a document.
 renderHtml :: [Block] -> Text
-renderHtml = T.concat . foldl (\acc b -> block False acc b) [] . withoutNotes
+renderHtml = T.concat . foldl (block False) [] . withoutNotes
   where
     withoutNotes = filter (\case FootnoteDef {} -> False; _ -> True)
 

@@ -7,6 +7,7 @@ module PathSpec (tests) where
 
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -94,7 +95,7 @@ tests =
             (inlineDs, inline) = evalSource c (path <> "[= PathFill.Gradient(:dusk)]\n")
             (boundDs, fromVariable) = evalSource c (bound <> path <> "[= paint]\n")
         (legacyDs, inlineDs, boundDs) @?= ([], [], [])
-        assertBool "the recorded gradient is resolved" (any (maybe False (const True) . pdGradient) (erPaths legacy))
+        assertBool "the recorded gradient is resolved" (any (isJust . pdGradient) (erPaths legacy))
         erPaths inline @?= erPaths legacy
         erPaths fromVariable @?= erPaths legacy
         resultBodies inline @?= resultBodies legacy

@@ -22,6 +22,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (join)
 import Data.Char (isLetter)
+import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.List (nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
@@ -738,7 +739,7 @@ fontEmbeddingChecks style =
       | (role, fr) <- Map.toAscList roles,
         (side, file, Just policy) <- fontEmbeddingSides fr
       ]
-    identity file = either (const file) id (normalizeRelative file)
+    identity file = fromRight file (normalizeRelative file)
     byFile = Map.fromListWith (<>) [(identity file, [policy]) | (_, _, Just file, policy) <- entries]
     reaches goal side target seen role
       | role == goal = True

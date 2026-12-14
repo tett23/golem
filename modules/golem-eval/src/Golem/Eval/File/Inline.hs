@@ -64,6 +64,7 @@ import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (chr, isAsciiLower, isDigit, isHexDigit, isSpace, ord)
 import Data.Either (lefts, rights)
+import Data.Functor ((<&>))
 import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
@@ -1987,7 +1988,7 @@ choiceArgument ctx sp argument legacy project =
   case writtenChoice value of
     Just choice -> pure (typed choice)
     Nothing -> case value of
-      A.ExprArg _ -> plainArgValue ctx sp argument >>= pure . (>>= fromValue)
+      A.ExprArg _ -> plainArgValue ctx sp argument <&> (>>= fromValue)
       _ -> pure (legacy (argText value))
   where
     value = A.locValue argument

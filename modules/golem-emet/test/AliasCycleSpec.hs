@@ -60,7 +60,7 @@ aliasCycleTests =
       testCase "root ADR 0627 I1: type G = G written twice is E02104 alone" $
         codes "type G = G\ntype G = G\n" @?= ["E02104"],
       testCase "root ADR 0627 I1: a qualified name is no reference" $
-        assertBool "no E02116" (notElem "E02116" (codes "type Q = M.Q\n")),
+        assertBool "no E02116" ("E02116" `notElem` codes "type Q = M.Q\n"),
       testCase "root ADR 0627 I2: E02116 is at the declaration of the alias" $ do
         let src = "f :: Nat\nf = 1\ntype A = List B\ntype B = List A\n"
         [d | d <- diags src, diagCode d == DiagnosticCode "E02116"] `startsAt` [offsetOf "type A" src, offsetOf "type B" src],

@@ -30,6 +30,7 @@ module Golem.Eval.Expr
   )
 where
 
+import Control.Monad (zipWithM)
 import Control.Monad.State.Strict (StateT, get, lift, modify', runStateT)
 import Data.Bifunctor (first)
 import Data.Char (isAlphaNum, isAscii)
@@ -39,7 +40,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -453,7 +454,7 @@ keywordArgs env name params kws = case NE.nonEmpty (concatMap fst results) of
   Just ds -> Left ds
   Nothing ->
     let given = [x | (_, Just x) <- results]
-     in Right [maybe (kpDefault kp) id (lookup (kpName kp) given) | kp <- params]
+     in Right [fromMaybe (kpDefault kp) (lookup (kpName kp) given) | kp <- params]
   where
     known = map kpName params
     results = zipWith check [0 :: Int ..] kws
@@ -563,8 +564,8 @@ planCall env expected at name fn args = do
   positional <- traverse rename (prPositional params)
   varargs <- traverse rename (prVarargs params)
   result <- rename (efResult fn)
-  traverse_ (\want -> observeType want result) expected
-  values <- sequence (zipWith (planArgument env) (positional <> maybe [] repeat varargs) args)
+  traverse_ (`observeType` result) expected
+  values <- zipWithM (planArgument env) (positional <> maybe [] repeat varargs) args
   pure $ \bindings -> do
     let resolve ty = maybe (typeArgumentsError at name) pure (instantiateBoundType bindings ty)
     resultType <- resolve result

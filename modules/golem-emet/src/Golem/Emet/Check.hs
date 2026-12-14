@@ -1938,7 +1938,7 @@ exportOf cx sig = case sigKind sig of
           resultIs kind resLoc tRes tInlines "Inlines"
           ordered kind typeArity shapes
         KindBlock -> do
-          when (tRes `notElem` [tDrawing, tProgram]) (resultIs kind resLoc tRes tBlocks "Blocks、Layout.Drawing または Pdf.Program")
+          unless (tRes `elem` [tDrawing, tProgram]) (resultIs kind resLoc tRes tBlocks "Blocks、Layout.Drawing または Pdf.Program")
           ordered kind typeArity shapes
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]

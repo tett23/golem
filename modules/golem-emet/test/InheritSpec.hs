@@ -170,4 +170,4 @@ inheritTests =
         filter (== "E05110") (codes "import Golem.Inline\ng :: String -> <command> Inlines\ng s = Inline.text s\n") @?= []
     ]
   where
-    first' = either (\why -> Left (diagnostic "decode" Error (mkSpan (FileId 0) 0 0) why)) Right
+    first' = either (Left . diagnostic "decode" Error (mkSpan (FileId 0) 0 0)) Right

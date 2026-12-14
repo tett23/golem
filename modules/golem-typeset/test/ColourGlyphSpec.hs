@@ -226,7 +226,7 @@ faceOf f =
     (glyphPaint f)
     (glyphBitmap f)
     (glyphLayerOutline f)
-    (\g -> maybe 1 (\m -> toInteger (gmAdvance m) % toInteger (fontUnitsPerEm f)) (glyphMetrics f g))
+    (maybe 1 (\m -> toInteger (gmAdvance m) % toInteger (fontUnitsPerEm f)) . glyphMetrics f)
 
 -- | A square of the em, as the outline of a clip.
 square :: [OutlineSegment]

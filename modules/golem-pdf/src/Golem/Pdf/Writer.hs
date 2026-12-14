@@ -143,7 +143,7 @@ glyphImageRef :: ImageData -> ImageRef
 glyphImageRef img =
   GlyphImageRef (sha256 (BS.concat (BC.pack (show (imgWidth img, imgHeight img, imgBits img, imgColor img, imgDct img, imgInvertedCmyk img, fmap alphaBits (imgAlpha img))) : concatMap part parts))) img
   where
-    parts = [imgData img, maybe BS.empty id (imgIcc img), maybe BS.empty alphaSamples (imgAlpha img)]
+    parts = [imgData img, fromMaybe BS.empty (imgIcc img), maybe BS.empty alphaSamples (imgAlpha img)]
     part b = [BC.pack (show (BS.length b) <> ":"), b]
 
 -- | A Form XObject: a page of a PDF figure (ADR 0008).
@@ -1849,7 +1849,7 @@ terminatingDigits :: Rational -> Maybe Int
 terminatingDigits v = go (denominator v) 0 0
   where
     go d twos fives
-      | d `mod` 2 == 0 = go (d `div` 2) (twos + 1) fives
+      | even d = go (d `div` 2) (twos + 1) fives
       | d `mod` 5 == 0 = go (d `div` 5) twos (fives + 1)
       | d == 1 = Just (max twos fives)
       | otherwise = Nothing

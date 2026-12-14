@@ -133,7 +133,7 @@ migrateTests =
           fmap (fmap diagCode) stopped @?= Just ("b.gm", DiagnosticCode "G03334")
           readIORef replaced >>= (@?= ["a.gm"])
           mapM (BS.readFile . (tmp </>)) ["a.gm", "b.gm", "c.gm"] >>= (@?= ["A2\n", "B changed\n", "C\n"])
-          sort <$> listDirectory tmp >>= (@?= ["a.gm", "b.gm", "c.gm"]),
+          listDirectory tmp >>= (@?= ["a.gm", "b.gm", "c.gm"]) . sort,
       testCase "root ADR 0657 I6, I9: the / of an index moves to a level only with --rule index-levels-0511" $ do
         let files = project ["a.gm"] [("a.gm", "[index reading=くみはん/わぶん: 組版/和文]\n")]
         ([(c1, o1, _), (c2, o2, _)], after) <- runs files [["migrate"], ["migrate", "--rule", "index-levels-0511"]]

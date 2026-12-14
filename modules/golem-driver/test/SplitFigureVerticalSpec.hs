@@ -37,7 +37,7 @@ flowOf n m = do
   img <- tinyImage
   (_, pl) <- layoutOk (figStyle pdfStyle) (longPara n <> figure <> afterPara m) img
   let pages = sortOn (\p -> (poNumber p, poColumn p)) (filter (not . poBlank) (gridPages pl))
-      element (SFigure fid) = (\pf -> Part (maybe 0 fprIndex (pfPart pf))) <$> Map.lookup fid (plFigures pl)
+      element (SFigure fid) = Part . maybe 0 fprIndex . pfPart <$> Map.lookup fid (plFigures pl)
       element (SLine lid) = (\sl -> if "後" `T.isInfixOf` setLineText sl then After else Before) <$> Map.lookup lid (plLines pl)
       element _ = Nothing
       flow = sortOn fst [((poNumber p, poColumn p, slot), e) | p <- pages, (slot, s) <- poSlots p, Just e <- [element s]]

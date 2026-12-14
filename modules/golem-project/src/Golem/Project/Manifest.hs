@@ -1390,7 +1390,7 @@ manifestPathSpan :: FileId -> Text -> [ValuePath] -> Maybe SrcSpan
 manifestPathSpan fid src keys = case parseToml src of
   Left _ -> Nothing
   Right (MkTable top) -> case keys of
-    ValueKey k : rest -> spanOf . Just . valueAnn <$> (snd <$> Map.lookup k top >>= (`go` rest))
+    ValueKey k : rest -> spanOf . Just . valueAnn <$> (Map.lookup k top >>= (`go` rest) . snd)
     _ -> Nothing
   where
     spanOf = case traverse (\case ValueKey k -> Just k; ValueIndex _ -> Nothing) keys of
@@ -1398,7 +1398,7 @@ manifestPathSpan fid src keys = case parseToml src of
       _ -> positionSpan fid src
     go v = \case
       [] -> Just v
-      ValueKey k : rest | Table' _ (MkTable kvs) <- v -> snd <$> Map.lookup k kvs >>= (`go` rest)
+      ValueKey k : rest | Table' _ (MkTable kvs) <- v -> Map.lookup k kvs >>= (`go` rest) . snd
       ValueIndex i : rest | List' _ xs <- v, i >= 0, x : _ <- drop i xs -> go x rest
       _ -> Nothing
 

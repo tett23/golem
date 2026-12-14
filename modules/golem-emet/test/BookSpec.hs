@@ -5,6 +5,7 @@ returns (root ADR 0612).
 -}
 module BookSpec (bookTests) where
 
+import Control.Monad (void)
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -70,8 +71,8 @@ bookTests =
         filter (== "E05110") (codes (header <> "pub book f :: List Blocks -> <command> List Blocks\nf bs = bs\n")) @?= ["E05110"],
       testCase "root ADR 0610: a pub book is a book filter and no filter, and a pub filter no book filter" $ do
         p <- program (header <> "pub book \"b\" f :: List Blocks -> List Blocks\nf bs = bs\n\npub filter \"g\" g :: Blocks -> Blocks\ng bs = bs\n")
-        fmap (const ()) (bookFilterOf noHandlers p "main.emet" "b") @?= Just ()
-        fmap (const ()) (bookFilterOf noHandlers p "main.emet" "g") @?= Nothing,
+        void (bookFilterOf noHandlers p "main.emet" "b") @?= Just ()
+        void (bookFilterOf noHandlers p "main.emet" "g") @?= Nothing,
       testCase "root ADR 0610: a pub book is a function the other .emet call" $
         codesOf (fst (loadMany [("main.emet", "import \"lib.emet\"\nimport Golem.Block\ng :: List Blocks -> List Blocks\ng bs = f bs\n"), ("lib.emet", header <> "pub book f :: List Blocks -> List Blocks\nf bs = bs\n")])) @?= [],
       testCase "root ADR 0610 I3: the identity returns each chapter as it is, in its file" $ do
@@ -82,7 +83,7 @@ bookTests =
         r <- runBook (header <> "pub book f :: List Blocks -> List Blocks\nf bs = List.map clear bs\nclear :: Blocks -> Blocks\nclear _ = []\n") 30 [chapter 1 "一", chapter 2 "二"]
         either (Left . codesOf) (Right . map D.docBlocks . fst) r @?= Right [[], []],
       testCase "root ADR 0610 I4, I12: one more element and one less are one E06120 each, at the value filter" $ do
-        src <- pure (header <> "pub book f :: List Blocks -> List Blocks\nf bs = bs ++ [[]]\n")
+        let src = header <> "pub book f :: List Blocks -> List Blocks\nf bs = bs ++ [[]]\n"
         more <- runBook src 30 [chapter 1 "一", chapter 2 "二"]
         case more of
           Left [d] -> do

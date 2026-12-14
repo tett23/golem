@@ -8,6 +8,7 @@ note and around hand-written kagi brackets.
 module QuoteSpec (tests) where
 
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
@@ -122,7 +123,7 @@ propDepthAndLanguage = property $ do
   let style = if french then "[quotes]\nfr = [\"«»\", \"‹›\", \"“”\"]\n" else ""
       nest k = "[q: x" <> (if k > 1 then nest (k - 1) else "") <> "]"
       source = maybe (nest depth) (\l -> "[lang " <> l <> ": " <> nest depth <> "]") spanLanguage
-      primary = T.takeWhile (/= '-') (maybe bookLanguage id spanLanguage)
+      primary = T.takeWhile (/= '-') (fromMaybe bookLanguage spanLanguage)
       table = case primary of
         "ja" -> ["「」", "『』"]
         "fr" | french -> ["«»", "‹›", "“”"]

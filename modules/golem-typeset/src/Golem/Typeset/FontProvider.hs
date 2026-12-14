@@ -20,6 +20,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
+import Data.Either (fromLeft)
 import Data.Function (on)
 import Data.Functor ((<&>))
 import Data.IntSet (IntSet)
@@ -201,7 +202,7 @@ scopedCoordinates fid path font = foldM apply (fontCoordinates font)
           axisSource tag = fromMaybe (mkSpan fid 0 0) (lookup tag [(t, at) | (at, t, _) <- axes])
           outside = [AxisOutOfRange tag (fromRational v) (lo, hi) | (_, tag, v) <- axes, Just (lo, hi) <- [Map.lookup tag bounds], v < toRational lo || v > toRational hi]
           result = fontInstanceCoordinates font requested
-          errors = either id (const []) result
+          errors = fromLeft [] result
           located e = [(d {diagSpan = source e}) | d <- instanceDiagnostics fid "inline" path [e]]
           failures = concatMap located (nub (errors <> outside))
        in case (failures, result, name) of
@@ -281,7 +282,7 @@ webGlyphSupported :: Font -> HtmlGlyphRequest -> Bool
 webGlyphSupported font = \case
   HtmlVariation base selector -> isJust (variationGlyph font base selector)
   HtmlAlternate lang vertical settings tag input ->
-    fontHasFeature font tag && not (null selected) && not (elem 0 selected) && selected /= without
+    fontHasFeature font tag && not (null selected) && notElem 0 selected && selected /= without
     where
       selected = shape settings
       without = shape [(key, if key == tag then 0 else value) | (key, value) <- settings]
@@ -444,7 +445,7 @@ provide fid colouredFaces body roles ruleFaces variants =
     -- the colour glyphs of a face that has them, at its coordinates (root ADR 0596, root ADR 0594)
     colourAt i = case drop (max 0 i) colouredFaces of
       (f, _, True) : _ ->
-        Just (ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f) (\g -> maybe 1 (\m -> toInteger (gmAdvance m) % toInteger (fontUnitsPerEm f)) (glyphMetrics f g)))
+        Just (ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f) (maybe 1 (\m -> toInteger (gmAdvance m) % toInteger (fontUnitsPerEm f)) . glyphMetrics f))
       _ -> Nothing
     {- the advance of an emoji glyph of horizontal shaping, at most one em
     when the PDF draws it in colour (root ADR 0644): line breaking takes the
@@ -704,7 +705,7 @@ provide fid colouredFaces body roles ruleFaces variants =
         VariationRequest {} -> Left []
         ShortKagiRequest {} -> Left []
     validate s@ScopedShaping {shInlineGlyph = Just request@CidRequest {}} t =
-      either id (const []) (resolveCid s request t)
+      fromLeft [] (resolveCid s request t)
     validate s@ScopedShaping {shInlineGlyph = request} t =
       let gs = shaped s t
           actual = nubOrd (map shFace gs)
@@ -786,7 +787,7 @@ provide fid colouredFaces body roles ruleFaces variants =
         then pure (Left errors)
         else do
           -- the components of the seacs stay in the subset, for the CFF made CID-keyed (golem-pdf ADR 0019)
-          let components = maybe [] (\cff -> seacComponents cff gids) (if fontIsCff f then sfntTable "CFF " (fontBytes f) else Nothing)
+          let components = maybe [] (`seacComponents` gids) (if fontIsCff f then sfntTable "CFF " (fontBytes f) else Nothing)
           subset <- subsetFont f (gids <> components)
           let program = fromMaybe (fontBytes f) subset
           pure $

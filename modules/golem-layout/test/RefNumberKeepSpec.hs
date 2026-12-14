@@ -95,7 +95,7 @@ linesOf v s n is =
 
 -- | Whether the last character given and the start of the number are on one line.
 sameLine :: Text -> Text -> [Text] -> Bool
-sameLine before number ls = any (\l -> (before <> T.take 1 number) `T.isInfixOf` l) ls
+sameLine before number = any (\l -> (before <> T.take 1 number) `T.isInfixOf` l)
 
 -- | The items between the box that ends with the first text and the next box, which starts with the second.
 between' :: [Item] -> Text -> Text -> [Item]

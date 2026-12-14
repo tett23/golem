@@ -203,7 +203,7 @@ kaomojiAaEmojiTests =
           writeProject tmp miniManifest style (imports <> "@aa alt=猫\n:::\n```\nab\n```\n:::\n") (fakeFontFiles <> files)
           let unreadable = FontProvider (\_ _ _ _ -> pure (Right fakeFonts {lfGlyphOutline = \_ _ -> OutlineReadFailure}))
           r <- build (defaultOptions tmp) {optTargets = Just [TargetMarkdown], optFonts = unreadable}
-          map diagCode [d | d <- brDiagnostics r, diagSeverity d == Error] @?= [DiagnosticCode "G08127"]
+          [diagCode d | d <- brDiagnostics r, diagSeverity d == Error] @?= [DiagnosticCode "G08127"]
           codes "G08136" (brDiagnostics r) @?= []
           brWritten r @?= [],
       testCase "root ADR 0602 I6: a shortcode of the table is its emoji, an unknown one stays with one G02348" $ do

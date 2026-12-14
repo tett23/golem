@@ -5,7 +5,6 @@ reference functions, on every small sequence of inlines (root ADR 0204).
 module JoinTextSpec (tests) where
 
 import Control.Exception (ErrorCall (..), evaluate, try)
-import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
@@ -148,7 +147,7 @@ inRow bs = or (zipWith (&&) bs (drop 1 bs))
 
 -- | I5 at every text joined from two or more.
 countsFit :: [Int] -> [(SrcSpan, Text)] -> Bool
-countsFit rs ts = and [sum (map segCount (fromMaybe [] (spanOrigins s))) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2]
+countsFit rs ts = and [sum (maybe [] (map segCount) (spanOrigins s)) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2]
 
 {- | The result of a join, or the message of its error, after forcing the
 spine and each element, which forces its span (root ADR 0617, test design).

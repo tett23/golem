@@ -11,6 +11,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
@@ -76,7 +77,7 @@ withSupplement n font =
   let u16 p = fromIntegral (BS.index font p) `shiftL` 8 .|. fromIntegral (BS.index font (p + 1)) :: Int
       u32 p = u16 p `shiftL` 16 .|. u16 (p + 2)
       tables = [(BS.take 4 (BS.drop r font), u32 (r + 8)) | i <- [0 .. u16 4 - 1], let r = 12 + 16 * i]
-      cff = maybe (error "no CFF table") id (lookup "CFF " tables)
+      cff = fromMaybe (error "no CFF table") (lookup "CFF " tables)
       offsetAt size p = foldl (\acc k -> acc `shiftL` 8 .|. fromIntegral (BS.index font (p + k))) 0 [0 .. size - 1] :: Int
       -- the start of the data of an INDEX, its offsets and where it ends
       index p =

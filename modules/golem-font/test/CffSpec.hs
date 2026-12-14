@@ -447,9 +447,9 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
     ]
   where
     convert f = either (assertFailure . show) pure (cidKeyedCff (IntSet.fromList [0 .. sansGlyphs - 1]) (cffOf f))
-    used program f = patch 51650 56 14 program f
+    used = patch 51650 56 14
     -- the CharString of grave (glyph 1804, 15 bytes)
-    accent program f = patch 116734 15 14 program f
+    accent = patch 116734 15 14
     segmentYs = \case
       OutlineMove (_, y) -> [y]
       OutlineLine (_, y) -> [y]

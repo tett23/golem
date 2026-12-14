@@ -18,7 +18,7 @@ module Golem.Emet.Gm
   )
 where
 
-import Control.Monad (guard, (>=>))
+import Control.Monad (guard, zipWithM, (>=>))
 import Data.Either (partitionEithers)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
@@ -90,7 +90,7 @@ fromResult constructors = readValue
       c <- Map.lookup key constructors
       guard (ciTypeKey c == typeKey && ciParams c == length typeArgs && length (ciArgs c) == length fields)
       types <- traverse (gmFieldType adts (ciParams c) >=> instantiateArgType typeArgs) (ciArgs c)
-      VPublicAdt typeKey typeArgs key <$> sequence (zipWith readValue types fields)
+      VPublicAdt typeKey typeArgs key <$> zipWithM readValue types fields
     readValue t (RPrim v) = fitValue t v
     readValue _ _ = Nothing
 

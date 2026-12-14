@@ -2166,7 +2166,7 @@ columnWidthArg sp t = case columnWidthOf t of
 
 -- | G02177: a width of a figure or a column that is 0 (root ADR 0547).
 zeroWidthDiagnostic :: SrcSpan -> Text -> Diagnostic
-zeroWidthDiagnostic sp = diagnostic "G02177" Error sp
+zeroWidthDiagnostic = diagnostic "G02177" Error
 
 -- | A width of a column as written: auto, or a width as that of a figure (docs/adr/0190, docs/adr/0262).
 columnWidthOf :: Text -> Maybe ColumnWidth
@@ -3152,8 +3152,7 @@ figure ctx sp args body =
     wrap = look "wrap" >>= figureWrap
     rotate = look "rotate" == Just "true"
     outline = knownFigureOutline (ctxStyle ctx) wrap (look "outline")
-    independent path namedArgument missing =
-      figureIndependentErrors (ctxStyle ctx) sp path namedArgument missing
+    independent = figureIndependentErrors (ctxStyle ctx) sp
     makeFigure path web alt caption pages placement =
       block sp (FigureBlock (Figure path web alt wrap (look "width") caption pages rotate False outline placement))
     fileFigure path = do

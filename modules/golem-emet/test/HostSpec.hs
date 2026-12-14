@@ -6,6 +6,7 @@ import Control.Monad (forM_)
 import Data.Either (isRight)
 import Data.Int (Int64)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR qualified as IR
@@ -217,23 +218,22 @@ bundledErrorTests =
         let (result, _, _, _) = runBundledInlinesWithLimit 100 BuildTable EvaluateManuscript handler S.callSpan []
         codeOf result @?= Just "E06134",
       testCase "root ADR 0611 I8: the check of the bundled sources is the same after loading projects that differ" $ do
-        let schemes = fmap (Map.map (showScheme . fiScheme) . miFuns . (\(info, _) -> info)) (checkBundledSources productBundledSources)
+        let schemes = fmap (Map.map (showScheme . fiScheme) . miFuns . fst) (checkBundledSources productBundledSources)
             before = schemes
             (_, withTable) = S.load "import Golem.Block\npub block table :: Blocks\ntable = []\n"
             (_, plain) = S.load "pub fn one :: Nat\none = 1\n"
-        assertBool "both projects load" (isJust' withTable && isJust' plain)
+        assertBool "both projects load" (isJust withTable && isJust plain)
         let afterTable = schemes
             afterPlain = schemes
         afterTable @?= before
         afterPlain @?= before
-        fmap (Map.map (showScheme . fiScheme) . miFuns . (\(info, _) -> info)) bundledProgram @?= before
+        fmap (Map.map (showScheme . fiScheme) . miFuns . fst) bundledProgram @?= before
     ]
   where
     codeOf = either (Just . diagCodeText) (const Nothing)
     messageOf = either (Just . diagMessage) (const Nothing)
     diagCodeText d = let DiagnosticCode c = diagCode d in c
     golemError = "Golem の誤りです。この入力を添えて報告してください"
-    isJust' = maybe False (const True)
     malformedNote :: BundledHandler ()
     malformedNote = BundledHandler $ \request st -> case request of
       ReferenceNamedNote -> (Right [IR.Note S.callSpan 0 Nothing []], st, [])

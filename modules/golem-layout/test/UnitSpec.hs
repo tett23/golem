@@ -75,7 +75,7 @@ unitTests =
         let its = items (defaultComposeEnv fs) [unit IR.UnitIdeograph IR.UnitUpright Nothing "(^_^)"]
         [boxKind c | Box _ c <- its] @?= [KindUnitIdeograph],
       testCase "root ADR 0602 I9: a unit with a reading is an element of its reading, one without is not" $ do
-        let structure is = inlineStructure (defaultComposeEnv fs) is
+        let structure = inlineStructure (defaultComposeEnv fs)
             alts ns = [a | NodeElem (RoleAlt a) _ <- ns]
         alts (structure [sp0 "あ", unit IR.UnitIdeograph IR.UnitSideways (Just "喜ぶ顔") "ヽ(°∀°)ノ"]) @?= ["喜ぶ顔"]
         alts (structure [sp0 "あ", unit IR.UnitIdeograph IR.UnitSideways Nothing "(^_^)"]) @?= []

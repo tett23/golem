@@ -15,7 +15,7 @@ import Data.ByteString qualified as BS
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (nub, (\\))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -159,7 +159,7 @@ readAnswer format usage font = J.withObject "ktav license report" $ \report -> d
         _
           | face /= pfFace font -> pure (Left badIdentity)
           | (status :: Text) /= "enabled" ->
-              pure (Left ("ktav がこの用途での使用を許可していません（" <> maybe "判定不能" id reason <> "）"))
+              pure (Left ("ktav がこの用途での使用を許可していません（" <> fromMaybe "判定不能" reason <> "）"))
           | digest /= pfSha256 font -> pure (Left badIdentity)
           | otherwise -> do
               permission <- row J..:? "manual_permission_id"
@@ -182,7 +182,7 @@ readAnswer format usage font = J.withObject "ktav license report" $ \report -> d
         then Just <$> ((,) <$> document J..: "path" <*> document J..: "sha256")
         else pure Nothing
     hasDocument permission (path, digest) =
-      any (\document -> pdSha256 document == digest && (permission == Nothing || pdPath document == path)) (pfDocuments font)
+      any (\document -> pdSha256 document == digest && (isNothing permission || pdPath document == path)) (pfDocuments font)
 
 {- | Put unselected outputs alongside the staged results before publication.
 Readers then see the previous directory or the complete new directory.

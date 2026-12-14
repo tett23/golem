@@ -33,7 +33,7 @@ import Data.Either (lefts)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List (groupBy, mapAccumL, nub, nubBy, partition, sortOn)
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -388,7 +388,7 @@ inexactMetrics fonts firstUses embedded =
     spanOrder sp = (spanFile sp, spanStart sp)
     inexact v = not (terminating (denominator v))
     terminating d
-      | d `mod` 2 == 0 = terminating (d `div` 2)
+      | even d = terminating (d `div` 2)
       | d `mod` 5 == 0 = terminating (d `div` 5)
       | otherwise = d == 1
     found =
@@ -919,7 +919,7 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
       -- each issue with the first use of its first glyph not yet taken
       matchUses candidates = \case
         [] -> []
-        ((key : _), issue) : rest -> case break (\u -> (guRef u, guGlyph u, guText u) == key) candidates of
+        (key : _, issue) : rest -> case break (\u -> (guRef u, guGlyph u, guText u) == key) candidates of
           (before, u : after) -> (u, issue) : matchUses (before <> after) rest
           (_, []) -> matchUses candidates rest
         ([], _) : rest -> matchUses candidates rest
@@ -982,11 +982,11 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
       vertical' = pgVertical geom
       -- the outline: the entries of the table of contents, nested by their levels (docs/adr/0267)
       touchedUnit i = any (\(P.LeafId leaf) -> take 2 leaf == unitSite i) (Set.toList affectedLeaves)
-      touchedHeadings = Set.fromList [uSpan u | (i, u) <- plUnits layout, UHeading {} <- [uKind u], touchedUnit i]
+      touchedHeadings = Set.fromList [uSpan u | (i, u) <- plUnits layout, touchedUnit i, UHeading {} <- [uKind u]]
       tocEntries = filter (\e -> Set.notMember (teSpan e) touchedHeadings) (tocWithinDepth (piBook inp))
       -- A title may already have been copied into other layout units.
       derivedTitles =
-        any (not . null) (Map.elems (deHeads env))
+        not (all null (Map.elems (deHeads env)))
           || any (\(_, u) -> case uKind u of UTocEntry {} -> True; _ -> any derivedInline (uInlines u)) (plUnits layout)
       derivedInline = \case
         Resolved _ RefTitle _ _ -> True
@@ -1004,7 +1004,7 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
-      uses = filter (not . drawnAsMarks . guOutlineStatus) (concatMap (reverse . pdUses) (reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn])))
+      uses = concatMap (reverse . filter (not . drawnAsMarks . guOutlineStatus) . pdUses) (reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]))
       drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | u <- uses]
       -- the first character drawn with each glyph of each font, in the order of the pages (golem-pdf ADR 0019)
       -- the first character of the source drawn with each glyph of each font (golem-pdf ADR 0019)
@@ -1576,7 +1576,7 @@ em below the baseline to 0.88 em above it, where its placement puts it
 -}
 emBox :: Placement -> Rational -> Rect
 emBox (Placement size (a, b, c, d) (x, y) (ax, ay) _ _) advance =
-  boxAtPoints [(x + toSp size (a * (u - ax) + c * (w - ay)), y + toSp size (b * (u - ax) + d * (w - ay))) | u <- [0, advance], w <- [-12 / 100, 88 / 100]]
+  boxAtPoints [(x + toSp size (a * (u - ax) + c * (w - ay)), y + toSp size (b * (u - ax) + d * (w - ay))) | u <- [0, advance], w <- [-(12 / 100), 88 / 100]]
 
 {- | Where the glyph run of one glyph draws it (root ADR 0588, root ADR
 0596), and the width of its synthetic bold: Identity-V moves a glyph by
@@ -2277,10 +2277,10 @@ drawLineAt env (x0, y0) sl =
                       let (ox, oy) = origin off
                           runs = unitRuns True look (bcText c)
                           widths = [zwToSp size (unitAdvance fonts True look r) | (_, r) <- runs]
-                          run ((turned, r), pos)
+                          run (turned, r) pos
                             | turned = runAtU env (whoOf V.PartBase c) look True True 0 (ox - Sp (unSp (size * 3) `div` 10), oy - pos) r
                             | otherwise = runAtU env (whoOf V.PartBase c) look True False 0 (ox, oy - pos) r
-                       in whole (mconcat (map run (zip runs (scanl (+) 0 widths))))
+                       in whole (mconcat (zipWith run runs (scanl (+) 0 widths)))
                 _ ->
                   let pre = case T.unpack (bcText c) of
                         [ch] | boxKind c == KindPunctuation -> punctuationPre fonts vertical look ch
@@ -2607,7 +2607,7 @@ drawColumn env p =
           Just tg <- [Map.lookup (tsTable seg) (deTableInks env)],
           let ends = Map.fromList (zip (map (tsTable seg +) (tgRowEnds tg)) [0 :: Int ..])
               -- the grid lines on the page that end a body row, but the last of the part, with the number of the row
-              rowEnds = [(slot, row) | (slot, SLine lid) <- poSlots p, Just row <- [Map.lookup lid ends], slot >= tsFirst seg, slot < tsLast seg]
+              rowEnds = [(slot, row) | (slot, SLine lid) <- poSlots p, slot >= tsFirst seg, slot < tsLast seg, Just row <- [Map.lookup lid ends]]
               -- the grid lines of the table on the page, by their lines from the first of the table (root ADR 0636)
               slots = sortOn fst [(slot, lid - tsTable seg) | (slot, SLine lid) <- poSlots p, slot >= tsFirst seg, slot <= tsLast seg, lid >= tsTable seg, lid < tsTable seg + tgLines tg],
           (side, band, ls) <- tableRules env ta rowEnds slots seg tg,

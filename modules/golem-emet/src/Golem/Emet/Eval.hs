@@ -377,7 +377,7 @@ evaluateWith warnings dispatch commandCall limit hs globals files at key entry =
     in the module of the function it belongs to: the nearest call or binding
     at it or below it, or the function called first -}
     innermost k =
-      case [spanAt p l | (i, fr) <- zip [0 :: Int ..] k, Just l <- [placeOf fr], let p = ownerPath (drop i k), Map.member p files] of
+      case [spanAt p l | (i, fr) <- zip [0 :: Int ..] k, let p = ownerPath (drop i k), Map.member p files, Just l <- [placeOf fr]] of
         sp : _ -> Just sp
         [] -> Nothing
 

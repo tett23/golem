@@ -3,10 +3,11 @@ module Golem.Driver.FontEmbedding (fontEmbeddingPlans) where
 
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
+import Data.Either (fromLeft, fromRight)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -63,7 +64,7 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
           inspectFonts = hasPolicies || needsWeb || not (null scoped)
       inventory <- Map.fromList <$> traverse (inspect inspectFonts) paths
       availableLicenses <- Set.fromList . map fst . filter (either (const False) (const True) . snd) <$> traverse (\p -> (p,) <$> filesResolve files p) licensePaths
-      let identity p = maybe (either (const p) id (normalizeRelative p)) fst (Map.lookup p inventory)
+      let identity p = maybe (fromRight p (normalizeRelative p)) fst (Map.lookup p inventory)
           policies = Map.fromListWith (<>) [(identity (facePath face), [policy]) | face <- allFaces, Just policy <- [facePolicy face]]
           policyOf face = facePolicy face <|> (listFirst =<< Map.lookup (identity (facePath face)) policies)
           conflicts =
@@ -114,14 +115,14 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
           -- the ipa face is kept or denied, never replaced in a scope (root ADR 0601)
           (ipa, ipaErrors, _) = select "ipa"
           (unicode, unicodeErrors) = unzip (map selectOverride (frUnicodeFonts fr))
-          override fr' = fr' {frUnicodeFonts = [u | Just u <- unicode]}
+          override fr' = fr' {frUnicodeFonts = catMaybes unicode}
        in (override (setFaces ja latin ipa fr), jaErrors <> latinErrors <> ipaErrors <> concat unicodeErrors, Map.fromList (jaRoles <> latinRoles))
       where
         select side = case lookup side (faces fr) of
           Nothing -> (Nothing, [], [])
           Just original
-            | target == "pdf" && not (isJust (policyOf original)) && (null arguments || not (restricted original)) -> (Just original, [], [])
-            | not (isJust (policyOf original)) && not (restricted original) -> (Just original, [], [])
+            | target == "pdf" && isNothing (policyOf original) && (null arguments || not (restricted original)) -> (Just original, [], [])
+            | isNothing (policyOf original) && not (restricted original) -> (Just original, [], [])
             | role `notElem` used ->
                 let neededScope = any ((== role) . snd) arguments
                  in (if neededScope && checkFace True original == Right () then Just original else Nothing, [], [])
@@ -190,7 +191,7 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
             at
             (target <> " にフォントを埋め込めません: " <> T.pack (facePath original) <> "（" <> reason <> "）" <> detail)
           where
-            reason = either id (const "埋め込み不可") (checkFace False original)
+            reason = fromLeft "埋め込み不可" (checkFace False original)
             at =
               fromMaybe (mkSpan fid 0 0) $
                 (fst <$> attemptedInline) <|> do

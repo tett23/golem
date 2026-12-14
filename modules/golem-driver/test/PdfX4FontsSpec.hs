@@ -9,6 +9,7 @@ module PdfX4FontsSpec (pdfX4FontsTests) where
 import Data.Bits (shiftR)
 import Data.ByteString qualified as BS
 import Data.List (nub)
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Word (Word8)
 import Golem.Driver (BuildOptions (..))
@@ -31,7 +32,7 @@ pdfX4FontsTests =
         noto <- notoBytes
         plain <- buildWith False (bodyStyle horizontalStyle) [("fonts/body.otf", noto)] "本文\xE000の文字。\n"
         ofCode "G08100" plain @?= []
-        assertBool "a PDF" (bPdf plain /= Nothing),
+        assertBool "a PDF" (isJust (bPdf plain)),
       testCase "golem-pdf ADR 0019 I5: a glyph whose width is not a terminating decimal is one G08134 in a PDF/X-4, however often it is used, and no PDF" $ do
         noto <- notoBytes
         sans <- setUnitsPerEm 1536 <$> BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
@@ -49,7 +50,7 @@ pdfX4FontsTests =
         sans <- setUnitsPerEm 1536 <$> BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
         b <- buildWith False (latinStyle horizontalStyle) [("fonts/body.otf", noto), ("fonts/latin.otf", sans)] "本文AAAの文字。\n"
         ofCode "G08134" b @?= []
-        assertBool "a PDF" (bPdf b /= Nothing),
+        assertBool "a PDF" (isJust (bPdf b)),
       testCase "golem-pdf ADR 0019 I5: DW2 counts as glyph 0, once, at the first character set vertically" $ do
         noto <- setUnitsPerEm 1536 <$> notoBytes
         b <- buildWith True (bodyStyle pdfStyle) [("fonts/body.otf", noto)] "本文の文字。\n"
@@ -61,7 +62,7 @@ pdfX4FontsTests =
         andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
         b <- buildWith True (latinStyle horizontalStyle) [("fonts/body.otf", noto), ("fonts/latin.otf", andika)] "本文 Andika ABC の文字。\n"
         bErrors b @?= []
-        assertBool "a PDF" (bPdf b /= Nothing),
+        assertBool "a PDF" (isJust (bPdf b)),
       testCase "golem-pdf ADR 0019 I1: the CFF of a name-keyed font is written CID-keyed, its Top DICT starting with the ROS" $ do
         noto <- notoBytes
         (sans, _) <- realLatinFonts

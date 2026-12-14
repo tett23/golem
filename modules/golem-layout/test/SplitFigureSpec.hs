@@ -11,7 +11,7 @@ each of @h@ grid lines; a figure after them, when there is one, is 2000.
 -}
 module SplitFigureSpec (splitFigureTests) where
 
-import Data.List (sortOn)
+import Data.List (elemIndex, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Set qualified as Set
@@ -87,7 +87,7 @@ ordered pages =
 
 -- | The index in the order of the flow of each part.
 indexOf :: [At] -> Placed -> Maybe Int
-indexOf xs what = lookup what (zip (map atWhat xs) [0 ..])
+indexOf xs what = elemIndex what (map atWhat xs)
 
 -- | The column after a column on pages of @cols@ columns.
 nextColumnOf :: Int -> (Int, Int) -> (Int, Int)

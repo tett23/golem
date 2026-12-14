@@ -710,7 +710,7 @@ checkDiagnosticSpans allowed = checkDiagnosticsBy (`Set.member` allowed)
 
 checkDiagnosticsBy :: (SrcSpan -> Bool) -> [Diagnostic] -> Either PluginError ()
 checkDiagnosticsBy fits ds
-  | any (not . fits . diagSpan) ds = Left (BadOutput "診断が要求にないソース位置を指しています")
+  | not (all (fits . diagSpan) ds) = Left (BadOutput "診断が要求にないソース位置を指しています")
   | otherwise = Right ()
 
 {- | The output may only carry source positions and deferred expressions
@@ -721,7 +721,7 @@ checkOutput allowedSpans = checkOutputBy (`Set.member` allowedSpans)
 
 checkOutputBy :: (SrcSpan -> Bool) -> [DeferredExpr] -> [SrcSpan] -> [DeferredExpr] -> Either PluginError ()
 checkOutputBy fits allowedDeferred spans deferred
-  | any (not . fits) spans = Left (BadOutput "要求にないソース位置を含んでいます")
+  | not (all fits spans) = Left (BadOutput "要求にないソース位置を含んでいます")
   | any (`notElem` allowedDeferred) deferred = Left (BadOutput "要求にない DeferredExpr を含んでいます")
   | otherwise = Right ()
 

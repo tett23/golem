@@ -124,9 +124,9 @@ concealedSpans :: FileId -> Node -> [SrcSpan]
 concealedSpans fid = walk . annotate fid
   where
     walk (PN NInlineCommand _ cs)
-      | commandName cs == "hide" = map pspan [slot | slot@(PN NProseSlot _ _) <- cs]
+      | commandName cs == "hide" = [pspan slot | slot@(PN NProseSlot _ _) <- cs]
     walk (PN NBlockCommand _ cs)
-      | commandName cs == "hide" = map pspan [body | body@(PN NCommandBody _ _) <- cs]
+      | commandName cs == "hide" = [pspan body | body@(PN NCommandBody _ _) <- cs]
     walk (PN NAttributed _ cs) =
       let commandNodes = [c | c@(PN NBlockCommand _ _) <- cs]
           muted = [pspan c | group <- commandGroups commandNodes, c <- concealedCommands group]
@@ -436,7 +436,7 @@ commandWithin inCode (PN _ sp cs) =
       args = arguments sig
       code = inCode || locValue name == "code" || (locValue name == "style" && codeArg args)
       slots =
-        [ if locValue name == "hide" then [Located ssp ErrorInline | any (not . isTriviaP) scs] else inlinesWithin code scs
+        [ if locValue name == "hide" then [Located ssp ErrorInline | not (all isTriviaP scs)] else inlinesWithin code scs
         | PN NProseSlot ssp scs <- cs
         ]
    in Located sp (Command name args slots)

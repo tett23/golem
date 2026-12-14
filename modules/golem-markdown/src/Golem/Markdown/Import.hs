@@ -14,7 +14,7 @@ import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
 import Data.List (intercalate)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -42,7 +42,7 @@ invalidUtf8 :: ByteString -> Int
 invalidUtf8 bs = go 0
   where
     n = BS.length bs
-    at i = BS.index bs i
+    at = BS.index bs
     cont i lo hi = i < n && at i >= lo && at i <= hi
     go i
       | i >= n = n
@@ -284,7 +284,7 @@ noteChunk env (k, (_, _, bs)) = do
     indent l = if T.null l then l else "  " <> l
 
 mapMaybeM :: (a -> M (Maybe b)) -> [a] -> M [b]
-mapMaybeM f xs = mapMaybe id <$> mapM f xs
+mapMaybeM f xs = catMaybes <$> mapM f xs
 
 -- ------------------------------------------------------------ inlines
 
@@ -485,4 +485,4 @@ argument t
   | not (T.null t) && T.all wordChar t = t
   | otherwise = quoted t
   where
-    wordChar c = not (c `elem` (" \t\n]:|=[\"\\%" :: String))
+    wordChar c = c `notElem` (" \t\n]:|=[\"\\%" :: String)

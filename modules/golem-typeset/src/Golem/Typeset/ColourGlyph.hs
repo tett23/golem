@@ -31,7 +31,7 @@ module Golem.Typeset.ColourGlyph
   )
 where
 
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Control.Monad.ST (runST)
 import Data.ByteString qualified as BS
 import Data.List (sortOn)
@@ -291,7 +291,7 @@ data PaintEnv = PaintEnv
 
 -- | The em box of a face in font units, from the baseline down 0.12 em.
 defaultBox :: ColourFace -> (Double, Double, Double, Double)
-defaultBox face = let u = fromIntegral (cfUnitsPerEm face) in (0, -0.12 * u, u, 0.88 * u)
+defaultBox face = let u = fromIntegral (cfUnitsPerEm face) in (0, -(0.12 * u), u, 0.88 * u)
 
 {- | From font units to the page in sp: the matrix of the glyph run, scaled
 by the size over the units per em, about the anchor.
@@ -530,7 +530,7 @@ rasterDrawing dpi env placement nodes =
       w = i1 - i0
       h = j1 - j0
       -- the page point of a pixel's corner: column i, row j from the top
-      grid = Grid w h (\i j -> (fx + (fromIntegral (i0 + i)) * pixel, fy + fromIntegral (j1 - j) * pixel)) pixel
+      grid = Grid w h (\i j -> (fx + fromIntegral (i0 + i) * pixel, fy + fromIntegral (j1 - j) * pixel)) pixel
       at n = Sp (round (fromIntegral n * pixel))
       rect = Rect (ox + at i0) (oy + at j0) (at i1 - at i0) (at j1 - at j0)
    in if toInteger h * (4 * toInteger w + 1) > 2 ^ (29 :: Int)
@@ -548,7 +548,7 @@ paintBox env m region = foldr (unionBox . one) Nothing
       Transformed t kids -> paintBox env (compose m t) region kids
       ClippedBy clip kids ->
         let box = pathBox (clipPath (peFace env) m clip)
-         in maybe Nothing (\b -> paintBox env m (Just b) kids) box
+         in box >>= \b -> paintBox env m (Just b) kids
       Group _ kids -> paintBox env m region kids
       Filled _ -> Just (fromMaybe (defaultRegion env m) region)
 
@@ -564,7 +564,7 @@ type Surface = U.Vector Double
 type Mask = U.Vector Double
 
 render :: PaintEnv -> Grid -> Affine -> Maybe Mask -> [PaintNode] -> Surface -> Surface
-render env grid m mask nodes dst = foldl (\s n -> one n s) dst nodes
+render env grid m mask nodes dst = foldl (flip one) dst nodes
   where
     Grid w h _ _ = grid
     one node s = case node of
@@ -587,7 +587,7 @@ fillSurface env (Grid w h corner pixel) m fill = U.generate (4 * w * h) componen
       let (row, col) = k `quotRem` w
           (x, y) = corner col row
        in apply inverse (x + pixel / 2, y - pixel / 2)
-    pixels = U.generate (w * h) (\k -> colourAt (centre k))
+    pixels = U.generate (w * h) (colourAt . centre)
     component k = let (p, c) = k `quotRem` 4 in let (r, g, b, a) = pixels U.! p in [r, g, b, a] !! c
     colourAt (x, y) = case fill of
       Solid colour -> premultiplied (paintColour env colour)
@@ -618,7 +618,7 @@ radialT (cx0, cy0, r0) (cx1, cy1, r1) (px, py) =
   let (cdx, cdy, dr) = (cx1 - cx0, cy1 - cy0, r1 - r0)
       (dpx, dpy) = (px - cx0, py - cy0)
       a = cdx * cdx + cdy * cdy - dr * dr
-      b = -2 * (dpx * cdx + dpy * cdy + r0 * dr)
+      b = -(2 * (dpx * cdx + dpy * cdy + r0 * dr))
       c = dpx * dpx + dpy * dpy - r0 * r0
       valid t = r0 + t * dr >= 0
    in if abs a > 1e-10
@@ -693,7 +693,7 @@ coverage (Grid w h corner pixel) (G.Path subs) = runST $ do
     let y = top - (fromIntegral row + 0.5) * step
         crossings = sortOn fst [(x0 + (y - y0) * (x1 - x0) / (y1 - y0), if y1 > y0 then 1 else -1 :: Int) | (x0, y0, x1, y1) <- edges, y0 /= y1, y >= min y0 y1, y < max y0 y1]
         j = row `quot` samples
-    when (not (null crossings)) $ do
+    unless (null crossings) $ do
       wind <- newSTRef (0 :: Int, crossings)
       forM_ [0 .. w * samples - 1] $ \col -> do
         let x = left + (fromIntegral col + 0.5) * step

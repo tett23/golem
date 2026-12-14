@@ -17,7 +17,8 @@ import Test.Tasty.Hedgehog (testProperty)
 
 tests :: TestTree
 tests =
-  testGroup "root ADR 0626: URLs in bibliography pieces" $
+  testGroup
+    "root ADR 0626: URLs in bibliography pieces"
     [ testCase "root ADR 0626 I1, I2: https://doi.org/{DOI} is one URL part" $
         parts Map.empty doi ["https://doi.org/{DOI}"] @?= Right [EntryUrl "https://doi.org/10.1/x"],
       testCase "root ADR 0626 I3, I4: {URL} alone is the whole value as a URL part" $
@@ -69,7 +70,7 @@ tests =
             pieceUrls = [u | EntryUrl u <- concatMap flatten (bibliographyEntryParts styles pieces), u `notElem` fieldUrls]
             expected = concatMap (concatMap schemeRuns . runsOf) pieces
         map T.toLower pieceUrls === map T.toLower (filter (`notElem` fieldUrls) expected)
-        mapM_ (\u -> assert (not (T.any isSpace u) && not (T.last u `elem` (".,;:" :: String)))) pieceUrls,
+        mapM_ (\u -> assert (not (T.any isSpace u) && T.last u `notElem` (".,;:" :: String))) pieceUrls,
       testProperty "root ADR 0626 I4: every URL value is exactly one URL part" $ property $ do
         pieces <- forAll genPieces
         let values = [t | BibliographyField "URL" t <- concat pieces]

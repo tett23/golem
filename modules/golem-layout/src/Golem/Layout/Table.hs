@@ -16,7 +16,7 @@ module Golem.Layout.Table
   )
 where
 
-import Data.List (sortOn)
+import Data.List (elemIndex, sortOn)
 import Data.Maybe (catMaybes, isJust, listToMaybe)
 import Golem.Doc.IR (Alignment (..), CellSpan (..), ColumnWidth (..))
 import Golem.Layout.KnuthPlass
@@ -259,7 +259,7 @@ layoutTable params measure gap specs aligns spans header rows = do
                 open = [k | k <- inside, autos !! k]
                 d = mn - have
                 n = fromIntegral (length open)
-                extra k = case lookup k (zip open [0 ..]) of
+                extra k = case toInteger <$> elemIndex k open of
                   Just i -> Sp (unSp d `div` n) + (if i < unSp d `mod` n then 1 else 0)
                   Nothing -> 0
              in if mn <= have

@@ -4,7 +4,6 @@ function, on every small sequence of inlines (root ADR 0204).
 -}
 module JoinTextSpec (tests) where
 
-import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Parser.AST
@@ -115,7 +114,7 @@ inRow bs = or (zipWith (&&) bs (drop 1 bs))
 
 -- | I5 at every text joined from two or more.
 countsFit :: [Int] -> [(SrcSpan, Text)] -> Bool
-countsFit rs ts = and [sum (map segCount (fromMaybe [] (spanOrigins s))) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2]
+countsFit rs ts = and [sum (maybe [] (map segCount) (spanOrigins s)) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2]
 
 {- | Equal by '==', and by the made and the table of every span ('=='
 does not compare them).

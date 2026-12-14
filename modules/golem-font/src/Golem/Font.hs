@@ -610,7 +610,7 @@ decodePaint commands stopRows bytes = go commands stopRows
 ADR 0594), read once when its faces are made ready for drawing.
 -}
 fontHasColour :: Font -> IO Bool
-fontHasColour f = withForeignPtr (fontPtr f) $ \p -> (/= 0) <$> c_hasColour p
+fontHasColour f = withForeignPtr (fontPtr f) $ fmap (/= 0) . c_hasColour
 
 data BitmapFormat = BitmapPng | BitmapJpeg
   deriving stock (Eq, Ord, Show)

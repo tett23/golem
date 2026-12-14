@@ -8,6 +8,8 @@ takes it within; the tests find it so, and compute no size of their own.
 module SpreadSpec (spreadTests) where
 
 import Control.Exception (evaluate)
+import Control.Monad (void)
+import Data.Either (fromLeft)
 import Data.Int (Int64)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -206,7 +208,7 @@ spreadTests =
         let (r, _, _) = meteredInline f (Just 1000)
         either codesOf (const []) r @?= ["E04103"],
       testCase "root ADR 0612 I2, I3, I9: an inline command of an expanded size of the limit passes as before, one more is E04103 alone" $ do
-        let src = "import Golem.Inline\n" <> sharedList (\s -> "Inline.Text " <> s) "Inline.Inline" 40 50 7 <> "pub inline many :: Inlines\nmany = items\n"
+        let src = "import Golem.Inline\n" <> sharedList ("Inline.Text " <>) "Inline.Inline" 40 50 7 <> "pub inline many :: Inlines\nmany = items\n"
         s <- spreadOf <$> valueOf src "many"
         p <- program src
         f <- inlineOf p "many"
@@ -216,7 +218,7 @@ spreadTests =
         assertBool ("the steps are under the limit: " <> show (spent, s)) (toInteger spent < s - 1)
         fmap length whole @?= Right 41
         atLimit @?= (whole, ws, spent)
-        assertE04103 callSpan (fromInteger s - 1) "many" (either id (const []) over),
+        assertE04103 callSpan (fromInteger s - 1) "many" (fromLeft [] over),
       testCase "root ADR 0612 I2, I3, I9: a block command of an expanded size of the limit passes, one more is E04103 alone" $ do
         let src = "import Golem.Inline\nimport Golem.Block\n" <> sharedList paragraph "Block.Block" 40 50 7 <> "pub block many :: Blocks\nmany = items\n"
         s <- spreadOf <$> valueOf src "many"
@@ -256,7 +258,7 @@ spreadTests =
         atLimit <- callRep m'
         case atLimit of
           Right (VArray xs) -> length xs @?= 9999
-          other -> assertFailure (show (fmap (const ()) other))
+          other -> assertFailure (show (void other))
         over <- callRep (m' + 1)
         case over of
           Left d -> assertE04103 callSpan stepLimit "rep" [d]
@@ -273,7 +275,7 @@ spreadTests =
         atLimit <- callSep m'
         fmap length atLimit @?= Right (fromInteger n + 1)
         over <- callSep (m' + 1)
-        assertE04103 site stepLimit "sep" (either id (const []) over),
+        assertE04103 site stepLimit "sep" (fromLeft [] over),
       testCase "root ADR 0612 I2, I9: a filter that returns its document as it is passes as before" $ do
         p <- program "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs\n"
         let doc = D.Document (FileId 1) [D.Block callSpan Nothing Nothing (D.Paragraph Nothing [D.Text callSpan "本文"])]
@@ -297,7 +299,7 @@ spreadTests =
         atLimit <- runFilter m'
         either (Left . codesOf) (\(d, _, _) -> Right (length (D.docBlocks d))) atLimit @?= Right (fromInteger n + 1)
         over <- runFilter (m' + 1)
-        assertE04103 site limit "f" (either id (const []) over),
+        assertE04103 site limit "f" (fromLeft [] over),
       testCase "root ADR 0612 I3, I4, I5: nest 70 of an inline command is E04103, within 64 MiB" $ do
         p <- program (nestSource 70)
         f <- inlineOf p "big"
@@ -325,11 +327,11 @@ spreadTests =
         f <- inlineOf p "big"
         let once = meteredInline f (Just 1000)
             (r, _, _) = once
-            ds = either id (const []) r
+            ds = fromLeft [] r
         assertE04103 callSpan 1000 "big" ds
         -- the declaration of big, from its signature on line 2
         map (\d -> T.isPrefixOf "pub inline big" (T.drop (spanStart (diagSpan d)) src)) ds @?= [True]
         map diagMessage ds @?= ["関数が返した値の延べの大きさが上限（1000）を超えました: big（main.emet:2）"]
         let (r', _, _) = meteredInline f (Just 1000)
-        either id (const []) r' @?= ds
+        fromLeft [] r' @?= ds
     ]

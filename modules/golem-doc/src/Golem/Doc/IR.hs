@@ -109,6 +109,7 @@ module Golem.Doc.IR
   )
 where
 
+import Control.Monad (join)
 import Data.ByteString qualified as BS
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
@@ -1082,11 +1083,11 @@ joinSpans hasHeader grid
       CellContent -> Just (r, c)
       CellJoinLeft
         | c == 0 -> Nothing
-        | otherwise -> lookup (c - 1) acc >>= id
+        | otherwise -> join (lookup (c - 1) acc)
       CellJoinUp
         | r < firstUp -> Nothing
         | otherwise -> case drop (r - 1) done of
-            (above : _) -> lookup c above >>= id
+            (above : _) -> join (lookup c above)
             [] -> Nothing
     regions = Map.fromListWith (<>) [(o, [(r, c)]) | (r, row) <- zip [0 ..] resolved, (c, Just o) <- row]
     rectangle ((r0, c0), cells) =

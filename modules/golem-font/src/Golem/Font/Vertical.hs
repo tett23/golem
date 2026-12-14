@@ -57,7 +57,7 @@ verticalOrigins file = do
         | g < longMetrics = i16 vmtx (4 * g + 2)
         | otherwise = i16 vmtx (4 * longMetrics + 2 * (g - longMetrics))
   Just $ case table "VORG" file of
-    Just vorg | Just origin <- vorgOrigins vorg -> \g -> Just (fromIntegral (origin g))
+    Just vorg | Just origin <- vorgOrigins vorg -> Just . fromIntegral . origin
     _ -> \g -> do
       side <- tsb g
       top <- glyphTop g

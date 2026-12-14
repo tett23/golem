@@ -70,7 +70,7 @@ import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromRight, partitionEithers)
+import Data.Either (fromLeft, fromRight, partitionEithers)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, isPrefixOf, nub, partition, sort)
@@ -204,7 +204,7 @@ standaloneSvg file width height entry styleFile = do
       Drawing.Program {} -> Left (failure initial at programSvgMessage)
       native -> Right (standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
     styles = case styleFile of
-      Nothing -> pure (first (\ds -> ProjectFailure ds initial) (loadStyle (FileId 0) Nothing))
+      Nothing -> pure (first (`ProjectFailure` initial) (loadStyle (FileId 0) Nothing))
       Just path -> do
         input <- (try (BS.readFile path) :: IO (Either IOException BS.ByteString))
         let fid = FileId (-1)
@@ -624,7 +624,7 @@ buildCore approval inMemory opts0 = do
           finish = finishWith (manifestSilencedNotices (projectManifest project)) (manifestSilencedInfo (projectManifest project))
           reportWithStatic diagnostics = finish (static <> withoutBookDuplicates early diagnostics)
           -- G08136 at the manifest for a requested target left unwritten (root ADR 0620)
-          reportWritten written = settleUnwritten (mkSpan (projectManifestFile project) 0 0) reportWithStatic targets written
+          reportWritten = settleUnwritten (mkSpan (projectManifestFile project) 0 0) reportWithStatic targets
           early = Map.fromListWith (+) [(bookFindingKey d, 1 :: Int) | d <- static]
           requested = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
           -- without --target, the Markdown too when the manifest declares it (root ADR 0606)
@@ -688,7 +688,7 @@ buildCore approval inMemory opts0 = do
                 frIpa = mfilter present (frIpa fr),
                 frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
               }
-      let requiredRoles = usedRoles fileStyle locals <> maybe [] (\(_, roles, _) -> roles) (bookFontControls <$> evBook e)
+      let requiredRoles = usedRoles fileStyle locals <> maybe [] ((\(_, roles, _) -> roles) . bookFontControls) (evBook e)
       plans <-
         fontEmbeddingPlans
           (optFiles opts)
@@ -801,7 +801,7 @@ buildCore approval inMemory opts0 = do
                         let printPdf = TargetPdf `elem` targets
                             screenUa = if TargetPdfScreen `elem` targets then Just (join (tgPdfScreen declared)) else Nothing
                         result <- renderPdfOutputsWithDiagnostics printPdf screenUa [] golemVersion (optFonts opts) input
-                        pure (either id (const []) result)
+                        pure (fromLeft [] result)
                       else pure []
                   pure (fitDiags <> inlineDiags <> hideDiags)
             _ -> pure []
@@ -2174,8 +2174,8 @@ pdfInputOf opts e diagFid book bib =
       -- Document IDs must not depend on the private content or its length.
       publicSources =
         [ source
-        | (fid, sf) <- Map.toList sources,
-          not concealCoordinates,
+        | not concealCoordinates,
+          (fid, sf) <- Map.toList sources,
           let source = sfText sf,
           not (hasConcealmentSyntax source) || null (concealedSpans fid (sfCst sf))
         ]

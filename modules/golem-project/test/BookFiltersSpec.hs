@@ -1,6 +1,7 @@
 -- | The table [[book-filters]] of manifest.toml (root ADR 0610).
 module BookFiltersSpec (tests) where
 
+import Data.Either (fromLeft)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project.Manifest (BookFilterDecl (..), Manifest (..), parseManifest)
@@ -31,7 +32,7 @@ parsed src = case parseManifest (FileId 0) src of
   Left ds -> Left [c | d <- ds, let DiagnosticCode c = diagCode d]
 
 codesOf :: Text -> [Text]
-codesOf = either id (const []) . parsed
+codesOf = fromLeft [] . parsed
 
 tests :: TestTree
 tests =

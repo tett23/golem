@@ -1161,9 +1161,9 @@ trueTypeGlyphPresent font gid =
     [ gid < readAt 2 (maxp + 4)
         && readAt entry (loca + gid * entry) < readAt entry (loca + (gid + 1) * entry)
     | headTable <- table "head",
+      let entry = if readAt 2 (headTable + 50) == 0 then 2 else 4,
       loca <- table "loca",
-      maxp <- table "maxp",
-      let entry = if readAt 2 (headTable + 50) == 0 then 2 else 4
+      maxp <- table "maxp"
     ]
   where
     readAt :: Int -> Int -> Int

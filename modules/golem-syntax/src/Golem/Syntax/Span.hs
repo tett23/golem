@@ -74,11 +74,11 @@ instance Show SrcSpan where
   showsPrec d sp =
     showParen (d >= 11) $
       showString "SrcSpan {spanFile = "
-        . showsPrec 0 (spanFile sp)
+        . shows (spanFile sp)
         . showString ", spanStart = "
-        . showsPrec 0 (spanStart sp)
+        . shows (spanStart sp)
         . showString ", spanEnd = "
-        . showsPrec 0 (spanEnd sp)
+        . shows (spanEnd sp)
         . showString "}"
 
 {- | Where the range of a node a filter made comes from (root ADR 0609):

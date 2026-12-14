@@ -15,9 +15,10 @@ module Golem.Cli.Migrate
 where
 
 import Control.Exception (IOException, try)
+import Control.Monad (void)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrdOn)
-import Data.Either (isLeft, partitionEithers)
+import Data.Either (fromRight, isLeft, partitionEithers)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
@@ -126,7 +127,7 @@ checkFile :: Report -> (FilePath, FilePath) -> IO (Maybe (FilePath, FilePath, BS
 checkFile report (shown, path)
   | takeExtension path /= ".gm" = refuse "G03328" ".gm でないファイルは移行しません: "
   | otherwise = do
-      link <- either (const False) id <$> try @IOException (pathIsSymbolicLink path)
+      link <- fromRight False <$> try @IOException (pathIsSymbolicLink path)
       exists <- doesFileExist path
       if
         | link -> refuse "G03331" "シンボリックリンクのパスは移行しません: "
@@ -173,7 +174,7 @@ replaceFiles replaced = \case
       Right (temporary, handle) -> do
         written <- try @IOException (BS.hPut handle (plMigrated p) >> hClose handle >> copyPermissions (plPath p) temporary)
         current <- try @IOException (BS.readFile (plPath p))
-        let discard = try @IOException (removeFile temporary) >> pure ()
+        let discard = void (try @IOException (removeFile temporary))
         case (written, current) of
           (Right (), Right bytes)
             | bytes /= plOriginal p -> discard >> stop p "G03334" "読んだ後にファイルが変わったので、このファイルとこの後のファイルを書き換えません: "

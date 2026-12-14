@@ -222,7 +222,7 @@ joinItem = \case
   [(_, t)] -> t
   (_, t) : rest@((Block _ _ _ next, u) : _) -> t <> (if tight next u then "\n" else "\n\n") <> joinItem rest
   where
-    firstLine u = T.takeWhile (/= '\n') u
+    firstLine = T.takeWhile (/= '\n')
     tight next u = case next of
       BulletList _ -> T.length (firstLine u) > 1
       OrderedList items | take 1 (itemNumbers items) == [1] -> T.length (firstLine u) > 2

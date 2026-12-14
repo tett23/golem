@@ -107,7 +107,7 @@ latinWordWidthTests =
     "the width of a Latin word outside a span is as it is drawn (root ADR 0628)"
     ( [ testCase ("root ADR 0628 I4: the words of the table, " <> (if vertical then "vertical" else "horizontal")) $ do
           (env, fonts) <- setupOf vertical
-          mapM_ (checkWords (\w drawn measured -> assertEqual w drawn measured) env fonts) tableWords
+          mapM_ (checkWords assertEqual env fonts) tableWords
       | vertical <- [False, True]
       ]
         <> [ testProperty ("root ADR 0628 I4: Latin letters and characters of both scripts, " <> (if vertical then "vertical" else "horizontal")) $ property $ do

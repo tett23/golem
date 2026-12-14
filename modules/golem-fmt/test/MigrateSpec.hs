@@ -128,17 +128,17 @@ migrateTests =
           \(src, out) -> after none [ImportAlias0458] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I2: table-style-0542 renames a sole built-in @table-style of a table" $
         forM_ (cases TableStyle0542) $
-          \(src, out) -> fst <$> after none [TableStyle0542] src >>= (@?= out),
+          \(src, out) -> after none [TableStyle0542] src >>= (@?= out) . fst,
       testCase "root ADR 0657 I2: index-escape-0544 writes \\/ of a built-in index term as /" $
         forM_ (cases IndexEscape0544) $
           \(src, out) -> after none [IndexEscape0544] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I2: a rule keeps every byte around the places it rewrites" $
         forM_ allRules $
-          \r -> forM_ (cases r) $ \(src, out) -> fst <$> after none [r] (around src) >>= (@?= around out),
+          \r -> forM_ (cases r) $ \(src, out) -> after none [r] (around src) >>= (@?= around out) . fst,
       testCase "root ADR 0657 I2: the other rules leave the old notation of a rule alone" $
         forM_ allRules $ \r -> forM_ (cases r) $ \(src, _) ->
-          fst <$> after none (filter (/= r) allRules) src >>= \out ->
-            assertBool (show (r, src, out)) (out == src || any (\r' -> any (\(s, o) -> s == src && o /= s) (cases r')) (filter (/= r) allRules)),
+          after none (filter (/= r) allRules) src >>= \(out, _) ->
+            assertBool (show (r, src, out)) (out == src || any (any (\(s, o) -> s == src && o /= s) . cases) (filter (/= r) allRules)),
       testCase "root ADR 0657: @table-style and @style of one table give one G03333 notice per table" $ do
         let table = "@style body\n@table-style grid\n| a |\n|---|\n| b |\n"
         (out, ds) <- after none [TableStyle0542] (table <> "\n" <> table)

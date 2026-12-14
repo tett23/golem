@@ -46,6 +46,7 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiUpper, isDigit)
+import Data.Either (fromRight)
 import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
@@ -982,7 +983,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         cell = withParaFont c (paraStyleOf c (Just (fromMaybe (StyleRef "table" Map.empty) (tableStyle t))))
         {- the first cell of a region has its colspan and rowspan, a joined
         cell is not written (root ADR 0636) -}
-        (headerSpans, rowSpans) = either (const ([], [])) id (tableSpans (tableHeader t) (tableRows t))
+        (headerSpans, rowSpans) = fromRight ([], []) (tableSpans (tableHeader t) (tableRows t))
         spanAttrs = \case
           CellOrigin cs rs -> [("colspan", tshow cs) | cs > 1] <> [("rowspan", tshow rs) | rs > 1]
           CellCovered -> []
@@ -1521,7 +1522,7 @@ inlineBody c = \case
             }
         original = inlines (mapInlineFont scoped c) xs
         checked = Map.fromListWith (<>) [(tag, [result]) | (tag, result) <- concatMap (M.nodeGlyphChecks sp) original]
-        failed = filter (not . elem (Just True)) [Map.findWithDefault [] tag checked | tag <- Map.keys alternates]
+        failed = filter (notElem (Just True)) [Map.findWithDefault [] tag checked | tag <- Map.keys alternates]
         unknown = any (all isNothing) failed
      in if null failed then original else useGlyphFallback c sp "ot-features" unknown fallback original
   FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
@@ -1793,7 +1794,7 @@ fontSettings cfg f role =
   Map.unions [fromMaybe Map.empty (ifOverrides f), proportional, ifStyleFeatures f, initial]
   where
     initial = Map.fromList (Map.findWithDefault [] role (hcFontRoleFeatures cfg))
-    proportional = Map.fromList [((if hcVertical cfg then "vpal" else "palt"), 1) | ifProportional f]
+    proportional = Map.fromList [(if hcVertical cfg then "vpal" else "palt", 1) | ifProportional f]
 
 glyphChecks :: Ctx -> Text -> [Node]
 glyphChecks c input

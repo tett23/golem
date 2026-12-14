@@ -28,7 +28,7 @@ where
 import Data.List (find, isPrefixOf, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import System.FilePath (splitDirectories, takeDirectory, takeExtension)
@@ -104,7 +104,7 @@ changeFolders removed added folders = foldr Set.insert (foldr Set.delete folders
 contains the folder, or the folder itself.
 -}
 scopesOf :: Facts -> Set FilePath -> Set FilePath
-scopesOf facts = Set.map (\f -> maybe f id (find (`Set.member` fcManifests facts) (ancestors f)))
+scopesOf facts = Set.map (\f -> fromMaybe f (find (`Set.member` fcManifests facts) (ancestors f)))
 
 {- | The owner of a document: the deepest project root that contains it in
 the registered range; a .gm or .emet no project contains stands alone;
@@ -139,7 +139,7 @@ reconcile facts reg = (reg', Change dropped started moved)
       Project r -> r `Set.member` fcManifests facts && inScope r
       Standalone d -> Map.lookup d owners == Just (Just (Standalone d))
     wanted =
-      Set.fromList ([Project s | s <- Set.toList scopes, s `Set.member` fcManifests facts] <> mapMaybe id (Map.elems owners))
+      Set.fromList ([Project s | s <- Set.toList scopes, s `Set.member` fcManifests facts] <> catMaybes (Map.elems owners))
         <> Set.filter keep (Map.keysSet (rgLive reg))
     kept = Map.filterWithKey (\o _ -> o `Set.member` wanted) (rgLive reg)
     started = [o | o <- Set.toList wanted, not (o `Map.member` kept)]

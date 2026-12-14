@@ -104,7 +104,7 @@ writeNodes syntax = TL.toStrict . B.toLazyText . foldMap (node syntax False)
 node :: Syntax -> Bool -> Node -> Builder
 node syntax inSvg = \case
   DiagnosticNode _ -> mempty
-  GlyphCheck _ _ _ -> mempty
+  GlyphCheck {} -> mempty
   TextNode t -> B.fromText (escapeXml t)
   CharRef n -> "&#x" <> B.fromString (showHex n "") <> ";"
   Element name attrs children

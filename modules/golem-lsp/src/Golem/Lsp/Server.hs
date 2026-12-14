@@ -473,7 +473,7 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
                   edits -> respond (Right (InL (WorkspaceEdit Nothing (Just edits) Nothing))),
       notificationHandler SMethod_WorkspaceDidRenameFiles $ \(TNotificationMessage _ _ (RenameFilesParams renames)) -> do
         grouped <- renameGroups renames
-        forM_ (either (const []) id grouped) $ \(proj, pairs) ->
+        forM_ (fromRight [] grouped) $ \(proj, pairs) ->
           serially proj $ withWs proj $ \ws -> do
             ws' <- liftIO (renameWorkspace ws pairs)
             commit proj Set.empty ws',

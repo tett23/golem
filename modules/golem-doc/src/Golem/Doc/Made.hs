@@ -101,13 +101,13 @@ inlineT f g = \case
   OpenTypeFeatures s fs fb xs ->
     (\s' fs' xs' -> OpenTypeFeatures s' fs' fb xs') <$> f s <*> traverse (\(at, x) -> (,x) <$> f at) fs <*> inls xs
   FontAxes s name axes xs ->
-    (\s' name' axes' xs' -> FontAxes s' name' axes' xs')
+    FontAxes
       <$> f s
       <*> traverse (\(at, x) -> (,x) <$> f at) name
-      <*> traverse (\(at, tag, v) -> (\at' -> (at', tag, v)) <$> f at) axes
+      <*> traverse (\(at, tag, v) -> (,tag,v) <$> f at) axes
       <*> inls xs
   FontFallback s roles xs ->
-    (\s' roles' xs' -> FontFallback s' roles' xs') <$> f s <*> traverse (\(t, at, r) -> (\at' -> (t, at', r)) <$> f at) roles <*> inls xs
+    FontFallback <$> f s <*> traverse (\(t, at, r) -> (t,,r) <$> f at) roles <*> inls xs
   Outlined s xs -> Outlined <$> f s <*> inls xs
   InlineUnit s a t -> (\s' -> InlineUnit s' a t) <$> f s
   Fill s -> Fill <$> f s

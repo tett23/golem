@@ -16,6 +16,7 @@ where
 
 import Data.List (mapAccumL)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -47,7 +48,7 @@ textArtDrawing fonts style size t = do
   rows <- traverse row (zip [0 :: Integer ..] (taLines t))
   let width = maximum (0 : map fst rows)
       height = fromIntegral (length (taLines t)) * pt
-  pure (D.Drawing width height (maybe "" id (taAlt t)) (concatMap snd rows))
+  pure (D.Drawing width height (fromMaybe "" (taAlt t)) (concatMap snd rows))
   where
     pt = fromSp Pt size
     shaping = Shaping (textArtRole style t) False plainFeatures False
@@ -101,7 +102,7 @@ textArtMinScale src = do
 
 -- | The figure of a picture: its source, its reading (empty without one), no caption and no number.
 textArtFigure :: Text -> TextArt -> Figure
-textArtFigure src t = Figure src Nothing (maybe "" id (taAlt t)) Nothing Nothing [] Nothing False True Nothing noPlacement
+textArtFigure src t = Figure src Nothing (fromMaybe "" (taAlt t)) Nothing Nothing [] Nothing False True Nothing noPlacement
 
 {- | A book with each picture drawn with characters a figure of its drawing
 (root ADR 0602), numbered from 1 in the order of the book, its drawing

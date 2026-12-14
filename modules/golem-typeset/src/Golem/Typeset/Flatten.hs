@@ -207,7 +207,7 @@ relation region b@(x0, y0, x1, y1) = case region of
     | otherwise -> Disjoint
   Lines w ls ->
     let h = w / 2
-     in if any (crosses (x0 - h, y0 - h, x1 + h, y1 + h)) (concatMap segmentsOf ls) then Partial else Disjoint
+     in if any (any (crosses (x0 - h, y0 - h, x1 + h, y1 + h)) . segmentsOf) ls then Partial else Disjoint
   Within a c -> case (relation a b, relation c b) of
     (Disjoint, _) -> Disjoint
     (_, Disjoint) -> Disjoint
@@ -216,7 +216,7 @@ relation region b@(x0, y0, x1, y1) = case region of
   where
     -- two sp inside, so that a paint that only touches the box does not meet it
     inner = (x0 + 2, y0 + 2, x1 - 2, y1 - 2)
-    edges polys = concatMap (\p -> segmentsOf (p <> take 1 p)) polys
+    edges = concatMap (\p -> segmentsOf (p <> take 1 p))
     segmentsOf ps = zip ps (drop 1 ps)
 
 -- | Whether a segment passes through the open inside of a box (Liang and Barsky).
