@@ -15,6 +15,7 @@ import Golem.Preflight.View
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import PlatesSpec qualified
+import RedlinesSpec qualified
 import RulesSchemaSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -115,7 +116,8 @@ tests =
       testGroup "checks" checkTests,
       auditTests,
       RulesSchemaSpec.tests,
-      PlatesSpec.tests
+      PlatesSpec.tests,
+      RedlinesSpec.tests
     ]
 
 -- | G08100 of golem build groups the glyphs of a whole book: in time n log n (security audit 2026-10-24).
@@ -246,7 +248,8 @@ rulesTests =
                 "[stroke-weight]\nseverity = \"error\"\nmin = \"4pt\"",
                 "[font-embedding]\nseverity = \"warning\"",
                 "[spot-colors]\nseverity = \"warning\"\nallowed = [{ name = \"Gold\", role = \"foil\" }]",
-                "[cmy-plates]\nseverity = \"error\""
+                "[cmy-plates]\nseverity = \"error\"",
+                "[redlines]\nseverity = \"error\""
               ]
           )
           @?= Rules
@@ -286,7 +289,8 @@ rulesTests =
               ruFontEmbedding = LevelWarning,
               ruSpotColors = LevelWarning,
               ruSpotColorsAllowed = [("Gold", "foil")],
-              ruCmyPlates = LevelError
+              ruCmyPlates = LevelError,
+              ruRedlines = LevelError
             },
       testCase "the edges of the numbers: error-below may equal warning-below, a million is the largest count" $ do
         ruResolutionColor (parsed "[image-resolution]\ncolor = { error-below = 300, warning-below = 300 }\n") @?= Tier 300 300

@@ -45,6 +45,7 @@
 | [code: \[font-embedding\]] | [code: "error"] | 埋め込んでいないフォント（G09019）。出力インテントがなくても検査します |
 | [code: \[spot-colors\]] | [code: "error"] | 特色の色空間（G09020）。トンボのレジストレーションの色は数えません |
 | [code: \[cmy-plates\]] | [code: "off"] | C、M、Y の版に出る色（G09021）。墨一色で刷る本のための検査です |
+| [code: \[redlines\]] | [code: "error"] | 未解決の赤字（G09115）と、反映を確認できない赤字（G09116）。[code: basic] と [code: screen] の既定は [code: "warning"] です |
 
 [code: \[pdf-x\]] を [code: "error"]、[code: \[font-embedding\]] を [code: "off"] にすると、埋め込んでいないフォントはどちらの検査でも報告されません。
 一つの原因を一つの診断だけで報告するためです。
@@ -67,6 +68,15 @@ severity = "error"
 [image-color-space]
 allowed = ["gray"]
 ```
+
+[code: \[redlines\]] は、Aleph がプロジェクトの [code: .golem/redlines/] に書いた赤字を、本全体について検査します。
+表示中の章や担当者で絞った赤字だけを見るのではありません。
+返事を待っている赤字、却下してから再開した赤字が残っていると G09115 です。
+採用した修正提案の結果が今の原稿に見当たらないとき、チケットのファイルを読めないとき、履歴が食い違うときは G09116 です。
+たとえば Git のマージでチケットの変更だけが残り、原稿の変更が失われると G09116 になります。
+どちらも、Aleph で赤字を開いて反映、却下、解決をし直せば消えます。
+診断には赤字の ID、原稿のパス、種類と理由だけを出し、赤字の本文や書いた人の名前は出しません。
+[code: off] にすると、赤字のフォルダを読みません。
 
 @nonumber
 ## [code: \[font-formats\]]
@@ -221,6 +231,7 @@ PDF の図版の中の色の情報を持たない RGB の色と、SVG の図版�
 | [code: font-embedding] | error | error |
 | [code: spot-colors] | off | error |
 | [code: cmy-plates] | off | off |
+| [code: redlines] | warning | error |
 
 [code: basic] は、InDesign の \[基本\] のプロファイルに当たります。
 [code: screen] は [code: basic] の検査から PDF/X-4 の検査を外した設定です。
