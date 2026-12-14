@@ -2974,7 +2974,7 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/samples"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
@@ -2982,7 +2982,10 @@ for f in sample functions emet-samples complex-vertical complex-horizontal; do
   cp -R "$HERE/../../examples/driver/$f" "$DR/examples/driver/"
   rm -rf "${DR:?}/examples/driver/$f/build"
 done
+cp -R "$HERE/../../samples/resumes" "$DR/samples/"
+rm -rf "${DR:?}/samples/resumes/build" "${DR:?}/samples/resumes/fonts"
 : >"$DR/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+: >"$DR/examples/driver/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
 : >"$DR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 determinism() {
   GOLEM=$DET/bin/golem GOLEM_MANUAL_ROOT=$DET/root GOLEM_MANUAL_SKIP_FONTS=1 \
@@ -3000,6 +3003,8 @@ for book in complex-vertical complex-horizontal; do
   if grep -qx "exit 0  $book" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stdout\$" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stderr\$" "$WORK/out"; then ok; else ng "determinism: the book $book (docs/adr/0175)"; fi
   if grep -qE "^[0-9a-f]{64}  $book/build/fonts\$" "$WORK/out"; then ok; else ng "determinism: $book is built with the fonts copied in (docs/adr/0175)"; fi
 done
+if grep -qx 'exit 0  resumes' "$WORK/out" && grep -qE '^[0-9a-f]{64}  resumes/build/out$' "$WORK/out"; then ok; else ng "determinism: the résumés of samples/resumes (root ADR 0525 I1)"; fi
+if [ -e "$DR/samples/resumes/fonts" ] || [ -e "$DR/samples/resumes/build" ]; then ng "determinism: the résumés are built in a copy"; else ok; fi
 if grep -qE '^[0-9a-f]{64}  diagnostics/stderr$' "$WORK/out"; then ok; else ng "determinism: the stderr of diagnostics"; fi
 if grep -qx 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  sample/stdout' "$WORK/out"; then ok; else ng "determinism: the empty stdout of sample"; fi
 if grep -qE '^[0-9a-f]{64}  manual/build/out$' "$WORK/out"; then ok; else ng "determinism: the files of a manual"; fi
