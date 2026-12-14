@@ -133,6 +133,7 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
       TableBlock table -> concatMap (concatMap inlineTexts) (tableHeader table <> concat (tableRows table))
       FigureBlock figure -> concatMap blockTexts (figCaption figure)
       FrameBlock _ bs -> concatMap blockTexts bs
+      QuoteBlock bs -> concatMap blockTexts bs
       _ -> []
     inlineTexts :: InlineF r -> [(SrcSpan, Text)]
     inlineTexts = \case

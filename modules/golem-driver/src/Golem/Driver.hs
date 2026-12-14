@@ -699,6 +699,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
       CodeBlock c -> maybe False (any inline) (codeCaption c)
       FigureBlock f -> any block (figCaption f)
       FrameBlock _ bs -> any block bs
+      QuoteBlock bs -> any block bs
       _ -> False
     inline :: InlineF r -> Bool
     inline x =
@@ -1439,6 +1440,7 @@ htmlConfig dev embed e book missing bib resolver =
       DefList gs -> concat (concatMap dgDefs gs)
       FigureBlock f -> figCaption f
       FrameBlock _ bs -> bs
+      QuoteBlock bs -> bs
       _ -> []
     ruby = compRuby (stComposition style)
 
@@ -1518,6 +1520,7 @@ recolorWebFigures opts style book site = case figureColor style of
                 OrderedList items -> OrderedList [item {itemBlocks = map rewrite (itemBlocks item)} | item <- items]
                 DefList groups -> DefList [group {dgDefs = map (map rewrite) (dgDefs group)} | group <- groups]
                 FrameBlock name bs -> FrameBlock name (map rewrite bs)
+                QuoteBlock bs -> QuoteBlock (map rewrite bs)
                 other -> other
             }
         docs = [Document fid (map rewrite bs) | Document fid bs <- bookDocs book]

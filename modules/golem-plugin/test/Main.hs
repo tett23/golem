@@ -44,6 +44,7 @@ import Network.Wai qualified as W
 import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Handler.WarpTLS qualified as WT
 import NumbersSpec (numberTests)
+import QuoteFilterSpec (quoteFilterTests)
 import ResponseSpec (responseTests)
 import Support (callSpan, cbor)
 import System.Directory
@@ -63,7 +64,7 @@ import Text.Printf (printf)
 SKIP without it (root ADR 0495).
 -}
 main :: IO ()
-main = defaultMainReportingSkips (const (testGroup "golem-plugin" [needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm manualTests]))
+main = defaultMainReportingSkips (const (testGroup "golem-plugin" [needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm quoteFilterTests, needsWat2wasm manualTests]))
 
 wat :: FilePath -> IO Text
 wat name = TIO.readFile ("test/plugins/" <> name)

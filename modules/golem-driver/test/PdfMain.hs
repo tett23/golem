@@ -19,6 +19,7 @@ import PdfSpec
 import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
+import QuoteSpec (quoteTests)
 import ScriptsSpec (scriptsTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
@@ -69,6 +70,7 @@ tests =
       codeFontTests,
       openTypeFeaturesTests,
       punctuationWidthTests,
+      quoteTests,
       scriptsTests,
       decorationsTests,
       pdfPipelineTests,

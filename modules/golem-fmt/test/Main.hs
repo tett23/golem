@@ -187,6 +187,15 @@ tests =
             expected = "[cmd %%注%%]\n\n[cmd x %%注%%: 本文]\n\n[cmd \"x\" %%甲%% %%乙%% key=y]\n\n[= 1+ %%注%% 2]\n"
         formatted source @?= expected
         formatted expected @?= expected,
+      testCase "root ADR 0696 I4: formatting preserves quote and fence boundaries" $ do
+        let source = "前。\n\n\n> 山を越え、  \n>   \n> 夜。\n本文。\n\n```quote\n山。\n\n\n夜。\n```\n\n```prose\n散文。\n```\n\n```\n> コード\n```\n"
+            expected = "前。\n\n> 山を越え、\n>\n> 夜。\n本文。\n\n```quote\n山。\n\n夜。\n```\n\n```prose\n散文。\n```\n\n```\n> コード\n```\n"
+        formatted source @?= expected
+        formatted expected @?= expected
+        astFingerprintWith (const False) expected @?= astFingerprintWith (const False) source
+        -- a quote, a fence of prose and code are told apart
+        let fingerprints = map (astFingerprintWith (const False)) ["```quote\n散文。\n```\n", "```prose\n散文。\n```\n", "```\n散文。\n```\n", "散文。\n"]
+        length (filter id [a' == b' | (i, a') <- zip [0 :: Int ..] fingerprints, (j, b') <- zip [0 ..] fingerprints, i < j]) @?= 0,
       testCase "root ADR 0525: @path and the @style before it are formatted as other block commands" $ do
         let source = "前。\n\n\n@style   resume-rule\n@path   d=\"M 20 40 L 190 40\"   unit=mm\n"
         formatted source @?= "前。\n\n@style resume-rule\n@path d=\"M 20 40 L 190 40\" unit=mm\n"

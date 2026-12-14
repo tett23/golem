@@ -226,6 +226,8 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (lineStyle || isSinglePath body) sp name args <> concatMap block body
       Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
+      Quoted fbs -> concatMap block fbs
+      ProseFence fbs -> concatMap block fbs
       _ -> []
     tailsAfter [] _ = []
     tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
@@ -1137,6 +1139,8 @@ rubyEdit src text start end = do
       DefList groups -> [p | DefGroup _ items <- groups, bs <- items, b' <- bs, p <- paragraphs b']
       BlockCommand _ _ body -> concatMap paragraphs body
       Fenced _ body -> concatMap paragraphs body
+      Quoted body -> concatMap paragraphs body
+      ProseFence body -> concatMap paragraphs body
       Attributed _ body -> maybe [] paragraphs body
       _ -> []
 
@@ -1218,6 +1222,8 @@ codeBlockAt off (File _ blocks) = any inside blocks
       BlockCommand _ _ body -> any inside body
       Attributed commands body -> any inside commands || maybe False inside body
       Fenced _ fbs -> any inside fbs
+      Quoted fbs -> any inside fbs
+      ProseFence fbs -> any inside fbs
       BulletList items -> any (any inside) items
       OrderedList items -> any (any inside) items
       DefList groups -> any (any (any inside) . dgDefs) groups
@@ -1914,6 +1920,8 @@ outline ws path = case sourceOf ws path of
       Heading l is -> [(sp, l, is)]
       Attributed _ (Just t) -> h t
       Fenced _ fbs -> concatMap h fbs
+      Quoted fbs -> concatMap h fbs
+      ProseFence fbs -> concatMap h fbs
       _ -> []
     title src is = T.strip (T.concat (map (piece src) is))
     piece src (Located sp i) = case i of
@@ -2081,6 +2089,8 @@ tokenType (Place parent inExpr first idents word) = \case
   C.KPipe -> plain SemanticTokenTypes_Operator
   C.KDelim -> plain SemanticTokenTypes_Operator
   C.KFence -> plain SemanticTokenTypes_Keyword
+  -- the > of a quote line (root ADR 0696)
+  C.KQuoteMark -> plain SemanticTokenTypes_Keyword
   -- the ::: of the lines around a body (root ADR 0459)
   C.KDivMark -> plain SemanticTokenTypes_Keyword
   -- \*[ and **[ and their closing bracket (golem-lsp ADR 0008)
@@ -2118,6 +2128,8 @@ setSites (File _ bs) = concatMap go bs
         [(n, asp) | name == "set", Just (Located asp n) <- [contentVariableName args]] <> concatMap go body
       Attributed cs t -> concatMap go cs <> maybe [] go t
       Fenced _ fbs -> concatMap go fbs
+      Quoted fbs -> concatMap go fbs
+      ProseFence fbs -> concatMap go fbs
       _ -> []
 
 setNamesOf :: Source -> [Text]

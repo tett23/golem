@@ -210,6 +210,7 @@ block c ind (Block sp _ _ body) = case body of
     Nothing -> ""
   -- the paragraphs of a text frame at the place of the command, an empty line between two (root ADR 0438)
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
+  QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)

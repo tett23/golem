@@ -595,6 +595,7 @@ allFigures = concatMap go
       FigureBlock _ -> [b]
       -- the figure of a frame (root ADR 0527)
       FrameBlock _ bs -> allFigures bs
+      QuoteBlock bs -> allFigures bs
       BulletList items -> allFigures (concatMap itemBlocks items)
       OrderedList items -> allFigures (concatMap itemBlocks items)
       DefList gs -> allFigures (concat (concatMap dgDefs gs))
@@ -1005,6 +1006,8 @@ blockHtml c (Block sp lbl blang body) = case body of
   FrameBlock name [Block _ _ _ (FigureBlock f)] -> [el "aside" [("class", "frame frame-" <> name)] [nl, el "img" [("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] [], nl], nl]
   -- a text frame at the place of the command; its position and shape are for the PDF only (root ADR 0438)
   FrameBlock name bs -> [el "aside" [("class", "frame frame-" <> name)] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
+  -- a quote: its paragraphs in a blockquote (root ADR 0696)
+  QuoteBlock bs -> [el "blockquote" [] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -1177,6 +1180,7 @@ hasCaptions book = any captioned (blocksIn (concatMap docBlocks (bookDocs book))
       OrderedList items -> blocksIn (concat [bs | ListItem _ bs <- items])
       DefList gs -> blocksIn (concat (concat [ds | DefGroup _ ds <- gs]))
       FrameBlock _ bs -> blocksIn bs
+      QuoteBlock bs -> blocksIn bs
       _ -> []
     captioned b = case blockBody b of
       FigureBlock _ -> True
@@ -2568,6 +2572,7 @@ tableStyleClasses cfg book = nub [n | TableBlock t <- map blockBody (blocksIn (c
       DefList gs -> blocksIn (concat (concat [ds | DefGroup _ ds <- gs]))
       FigureBlock f -> blocksIn (figCaption f)
       FrameBlock _ bs -> blocksIn bs
+      QuoteBlock bs -> blocksIn bs
       _ -> []
 
 {- | The rules of a table style as CSS (root ADR 0526), for the tables a

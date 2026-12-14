@@ -24,7 +24,29 @@ fenced :: Int -> Int
 fenced n = col n + fenceBit
 
 inFence :: Int -> Bool
-inFence n = n >= fenceBit
+inFence n = mod n quoteBit >= fenceBit
+
+-- Whether the lines of a paragraph are the lines of a quote that start
+-- with > (quoteBit), or the lines of a fence of prose that end at its
+-- closing fence (proseBit) (root ADR 0696). The bits sit above fenceBit,
+-- and col drops them with it.
+quoteBit :: Int
+quoteBit = 2097152
+
+proseBit :: Int
+proseBit = 4194304
+
+quoted :: Int -> Int
+quoted n = mod n quoteBit + quoteBit
+
+prosed :: Int -> Int
+prosed n = mod n quoteBit + proseBit
+
+inQuote :: Int -> Bool
+inQuote n = mod n proseBit >= quoteBit
+
+inProse :: Int -> Bool
+inProse n = n >= proseBit
 }%
 
 %token Text
@@ -45,6 +67,8 @@ inFence n = n >= fenceBit
 %token Number
 %token StringLit
 %token Fence
+%token QuoteMark
+%token ProseLang
 %token DivMark
 %token CodeLine
 %token Lang
@@ -199,6 +223,8 @@ Block <- ( BadIndent(ind)
          / OrderedList(ind)
          / DefList(ind)
          / Table(ind)
+         / Quote(ind)
+         / ProseBlock(ind)
          / CodeBlock(ind)
          / Paragraph(ind)
          )^block { () }
@@ -255,6 +281,7 @@ BlockStart <- '---' Sp (Nl / !.) { () }
             / '=' [ \t:] { () }
             / '|' { () }
             / '```' { () }
+            / '>' ([ \t\n] / !.) { () }
             / '@' [a-z] { () }
             / '@!' { () }
 
@@ -289,8 +316,13 @@ HashMark <- '######' { () } / '#####' { () } / '####' { () } / '###' { () } / '#
 Paragraph(ind :: Int) :: ()
 Paragraph <- Ind(ind) ![ \t] !BlockStart Inline(ind)+ (Nl / !.) { () }
 
+# In a quote, the next line goes on when it starts with > and a space and
+# is not empty; in a fence of prose, when it is not blank and does not
+# close the fence (root ADR 0696).
 LineContinuation(ind :: Int) :: ()
-LineContinuation <- Nl !BlankLine Ind(ind) !BlockStart !(&{ inFence ind } DivLine) { () }
+LineContinuation <- &{ inQuote ind } Nl Ind(ind) QuoteMark Ws !(Nl / !.) { () }
+                  / &{ inProse ind } Nl !BlankLine !CodeClose(ind) Ind(ind) { () }
+                  / &{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart !(&{ inFence ind } DivLine) { () }
 
 Inline(ind :: Int) :: ()
 Inline <- Escape { () }
@@ -637,6 +669,8 @@ AttributedBlock <- ( Heading(ind)
                    / OrderedList(ind)
                    / DefList(ind)
                    / Table(ind)
+                   / Quote(ind)
+                   / ProseBlock(ind)
                    / CodeBlock(ind)
                    / Paragraph(ind)
                    ) { () }
@@ -747,6 +781,37 @@ TableDelimiter <- Ind(ind) (Pipe Delim)+ Pipe Sp { () }
 
 Delim :: ()
 Delim <- Sp ':'? '-'+ ':'? Sp { () }
+
+# ------------------------------------------------------------ quotes and prose
+
+# The lines that start with > and a space or a newline (root ADR 0696): a
+# line of > alone parts the paragraphs, and the first line that does not
+# start with > ends the quote. Each paragraph is prose; nothing in it
+# starts a block.
+Quote(ind :: Int) :: ()
+Quote <- (QuoteGap(ind) / QuoteParagraph(ind))+ { () }
+
+QuoteGap(ind :: Int) :: ()
+QuoteGap <- Ind(ind) QuoteMark Sp (Nl / !.) { () }
+
+QuoteParagraph(ind :: Int) :: ()
+QuoteParagraph <- Ind(ind) QuoteMark Ws Inline(quoted ind)+ (Nl / !.) { () }
+
+QuoteMark :: ()
+QuoteMark <- '>' &([ \t\n] / !.) { () }
+
+# A fence of quote or prose (root ADR 0696): paragraphs parted by blank
+# lines up to the closing fence, read as the paragraphs outside it.
+ProseBlock(ind :: Int) :: ()
+ProseBlock <- Ind(ind) Fence ProseLang Sp Nl
+              (BlankLines? !CodeClose(ind) ProseParagraph(ind))* BlankLines?
+              (CodeClose(ind))^code_close { () }
+
+ProseLang :: ()
+ProseLang <- ('quote' / 'prose') ![a-zA-Z0-9_+\-] { () }
+
+ProseParagraph(ind :: Int) :: ()
+ProseParagraph <- Ind(ind) Sp Inline(prosed ind)+ (Nl / !.) { () }
 
 # ------------------------------------------------------------ code blocks
 

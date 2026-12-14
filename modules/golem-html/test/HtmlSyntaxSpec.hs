@@ -206,6 +206,19 @@ fillSample = sample "fill" $ bookOf [para 0 [txt "本文", Fill (at 1), txt "署
 frameSample :: Sample
 frameSample = sample "frame" $ bookOf [para 0 [txt "前の段落"], Block (at 1) Nothing Nothing (FrameBlock "quote" [para 2 [txt "枠の一"], para 3 [txt "枠の二"]]), para 4 [txt "後の段落"]]
 
+-- | A quote between two paragraphs (root ADR 0696).
+quoteSample :: Sample
+quoteSample = sample "quote" $ bookOf [para 0 [txt "前の段落"], Block (at 1) Nothing Nothing (QuoteBlock [para 2 [txt "引用の一"], para 3 [txt "引用の二"]]), para 4 [txt "後の段落"]]
+
+-- | The quote sample: its two paragraphs in a blockquote, and the paragraphs around outside it (root ADR 0696).
+assertQuoteInPlace :: Text -> Assertion
+assertQuoteInPlace page = do
+  let order = ["前の段落", "<blockquote>", "<p", "引用の一", "<p", "引用の二", "</blockquote>", "後の段落"]
+      positions = scanl (\pos t -> pos + 1 + T.length (fst (T.breakOn t (T.drop (pos + 1) page)))) (-1) order
+  assertBool ("every piece is on the page: " <> T.unpack page) (and [t `T.isInfixOf` page | t <- order])
+  assertBool ("the pieces are in order: " <> show positions) (and (zipWith (<) positions (drop 1 positions)) && last positions < T.length page)
+  T.count "<blockquote>" page @?= 1
+
 {- | The page of the frame sample has the paragraph before, the aside of
 the frame with its two paragraphs, and the paragraph after, in this
 order (root ADR 0438 I6).
@@ -351,6 +364,10 @@ htmlSyntaxTests =
           assertFrameInPlace (T.concat (map snd (htmlPages frameSample))),
       testCase "root ADR 0438 I6: the paragraphs of @frame are in an aside at the place of the command in EPUB" $
         assertFrameInPlace (allEpub frameSample),
+      testCase "root ADR 0696 A3: the paragraphs of a quote are in a blockquote in HTML and EPUB" $ do
+        forM_ (htmlPages quoteSample) (uncurry assertHtmlSyntax)
+        assertQuoteInPlace (T.concat (map snd (htmlPages quoteSample)))
+        assertQuoteInPlace (allEpub quoteSample),
       testCase "root ADR 0525 I2: a path of the manuscript writes nothing in HTML and EPUB, nor changes the blank lines around it" $ do
         let withPath = sample "path" $ bookOf [para 0 [txt "前"], Block (at 1) Nothing Nothing (BlankLines 2), Block (at 2) Nothing Nothing (PathBlock (PathNumber 1)), para 3 [txt "後"]]
             without = sample "path" $ bookOf [para 0 [txt "前"], Block (at 1) Nothing Nothing (BlankLines 2), para 3 [txt "後"]]

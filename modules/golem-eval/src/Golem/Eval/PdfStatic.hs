@@ -52,6 +52,8 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
       A.Heading level _ -> Just (headingParaStyle style level)
       A.SetVar {} -> Nothing
       A.Fenced _ body -> lastOf inherited body
+      A.Quoted body -> lastOf inherited body
+      A.ProseFence body -> lastOf inherited body
       A.Attributed commands target -> lastInRow inherited commands target
       A.BlockCommand (A.Located _ name) args body
         | builtin BlockSpace sp name,
@@ -101,6 +103,8 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
         concatMap (walkInlines (InlineContext (Just (bcFlow context)) False (Just False))) (headers <> concat rows)
       A.Attributed commands target -> walkRow context commands target
       A.Fenced _ body -> concatMap (walkBlock context) body
+      A.Quoted body -> concatMap (walkBlock context) body
+      A.ProseFence body -> concatMap (walkBlock context) body
       A.BlockCommand (A.Located _ name) args body
         | builtin BlockSpace sp name,
           name /= "set" ->

@@ -262,6 +262,7 @@ blockSource =
       "  | BlankLines Nat",
       "  | Separator String",
       "  | FrameBlock String (List Block)",
+      "  | QuoteBlock (List Block)",
       "  | PathBlock PathRef",
       "",
       "pub data PathRef = PathNumber Nat | PathDeclared String String String (Maybe String) | PathPainted String String String (Maybe String) PathFill",

@@ -148,6 +148,8 @@ migrateTableStyles overridden source =
          in own <> concatMap (editsOf isBuiltin) commands <> maybe [] (editsOf isBuiltin) body
       A.BlockCommand _ _ body -> concatMap (editsOf isBuiltin) body
       A.Fenced _ body -> concatMap (editsOf isBuiltin) body
+      A.Quoted body -> concatMap (editsOf isBuiltin) body
+      A.ProseFence body -> concatMap (editsOf isBuiltin) body
       A.BulletList items -> concatMap (concatMap (editsOf isBuiltin)) items
       A.OrderedList items -> concatMap (concatMap (editsOf isBuiltin)) items
       A.DefList groups -> concat [concatMap (editsOf isBuiltin) body | A.DefGroup _ items <- groups, body <- items]

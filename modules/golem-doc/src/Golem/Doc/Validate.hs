@@ -133,6 +133,10 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
           <> ["フレームの中身は段落の列か、図版一つです" | not (all isParagraph bs || length [() | Block _ _ _ (FigureBlock _) <- bs] == 1 && length bs == 1)]
           <> ["フレームの中の図版はキャプションと配置の引数を持てません" | Block _ _ _ (FigureBlock f) <- bs, placed f]
           <> concatMap blockErrors bs
+      -- a quote holds paragraphs only (root ADR 0696)
+      QuoteBlock bs ->
+        ["引用の中身は段落の列です" | not (all isParagraph bs)]
+          <> concatMap blockErrors bs
       -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
       PathBlock (PathNumber n) -> ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
       PathBlock (PathDeclared _) -> []

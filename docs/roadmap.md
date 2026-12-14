@@ -66,6 +66,8 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
+- **Markdown の出力の引用（未実装）**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) は、Markdown の出力で引用の段落を `>` で書くと決めた。今の main には Markdown を出力するターゲットがないので、ターゲットを入れるときに引用の書き方を合わせて実装する。
+
 ### 本の部品の拡張
 
 
@@ -237,6 +239,7 @@ v3 の GUI は、次の原則に従って作る。
 - **リリースノートのプロンプトの大きさ**：プロンプトの ADR を題名とステータスの行に絞り、プルリクエストの本文を 4000 バイトで切った後のリリースで、ジョブ `notes` のログのプロンプトのバイト数と、AI のノートが `check-notes.sh` を通ったことを確かめていない。v0.1.0-rc3 から v0.1.0-rc4 までの範囲では、手元で組んだプロンプトは 885692 バイトだった。次のリリースの `notes` のログか、タグの前に `workflow_dispatch` で動かした `release.yml` のログで確かめ、項目を外す（[docs/adr/0246](adr/0246-bound-the-prompt-of-the-release-notes.md)）。
 - **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
 - **仮名の濁点の見本**：[root ADR 0673](adr/0673-kana-dakuten.md) の A1（縦横のゲラと本組で任意の仮名に濁点が付き、PDF から対応する文字列を抽出できることを、メンテナーが目で確かめる）が残っている。見本は `examples/driver/specimens/dakuten/horizontal/` と `vertical/` の二冊で、本文の書体が合成するか位置を合わせる字と、文字スタイル `substitute` の書体（golem-font のテストの Source Han Sans の部分集合）が代用の濁点を重ねる `ャ` を並べる。フォントを写してから `golem build` で組む。文字列の抽出は golem-driver のテスト `root_adr0673_a1_extract` が確かめるので、目で確かめるのは濁点の位置と大きさである。確かめるまで、0673 は `accepted-pending` のままとする。
+- **引用の版面と抽出文字**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) の A2（出典を省いた複数段落の引用を横組みと縦組みの PDF に出し、版面をまたぐ場合の配置と、PDF から抽出した文字を、メンテナーが照合する）が残っている。引用の段落は通常の段落と同じ行分割と改ページで組み、タグ付き PDF では `BlockQuote` の中の `P` になる。
 
 ## 未決事項
 

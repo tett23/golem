@@ -177,6 +177,8 @@ data BlockBody
     Separator !Text
   | -- | a text frame named in style.toml, holding paragraphs; it takes no room in the flow (root ADR 0438)
     FrameBlock !Text [Block]
+  | -- | a quote: its paragraphs, in the flow as paragraphs (root ADR 0696)
+    QuoteBlock [Block]
   | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
@@ -223,6 +225,7 @@ pathNumbers = concatMap blk
       DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
+      QuoteBlock bs -> concatMap blk bs
       _ -> []
 
 {- | The paragraph style of a paragraph or of the cells of a table (root
@@ -270,6 +273,7 @@ mapStyleRefs f = map blk
       DefList gs -> DefList [DefGroup ts (map (map blk) ds) | DefGroup ts ds <- gs]
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
+      QuoteBlock bs -> QuoteBlock (map blk bs)
       other -> other
 
 {- | The paragraph styles with keys of the blocks, in the order of the
@@ -287,6 +291,7 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
       DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
+      QuoteBlock bs -> concatMap blk bs
       _ -> []
     keyed = \case
       Just r | not (Map.null (styleRefKeys r)) -> [r]

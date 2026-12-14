@@ -8,9 +8,10 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import LabelSafetySpec qualified
 import LowerSpec qualified
 import ParserSpec qualified
+import QuoteSpec qualified
 import SourceSettingsSpec qualified
 import SplatEscapeSpec qualified
 import Test.Tasty
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CSTSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CSTSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests])

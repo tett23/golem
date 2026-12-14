@@ -26,6 +26,7 @@ prepareBibliographyNotes style
       CodeBlock code -> CodeBlock code {codeCaption = map inline <$> codeCaption code}
       FigureBlock figure -> FigureBlock figure {figCaption = map block (figCaption figure)}
       FrameBlock name blocks -> FrameBlock name (map block blocks)
+      QuoteBlock blocks -> QuoteBlock (map block blocks)
       other -> other
     item entry = entry {itemBlocks = map block (itemBlocks entry)}
     inline :: InlineF r -> InlineF r
