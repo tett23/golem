@@ -122,6 +122,7 @@ import Golem.Preflight.View (FontView (..), View (..))
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
+import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Checks (parseStyle, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
@@ -1734,8 +1735,10 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
 
 {- | layout-map.json of a PDF for print when --source-map is given (root
 ADR 0663), with the inputs of the build: the manuscripts and the settings
-by their paths in the project, the fonts embedded, and the version of
-Golem.
+by their paths in the project, plugins.lock when there is one, the
+extensions of the project by their names, the fonts embedded, and the
+version of Golem; and the places in the manuscripts of the clusters
+drawn.
 -}
 sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BS.ByteString)]
 sourceMapArtifact opts e pdf view
@@ -1755,8 +1758,11 @@ sourceMapArtifact opts e pdf view
       manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
       settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
       fonts <- traverse fontInput (vwFonts view)
-      let inputs = catMaybes (manuscripts <> settings <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
-      pure [("layout-map.json", layoutMapJson pdf inputs (vwFrames view))]
+      lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
+      extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
+      let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
+          texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
+      pure [("layout-map.json", layoutMapJson pdf inputs texts (vwFrames view))]
 
 -- | The version 1 plate contract of root ADR 0660. Encoding pairs preserve key order.
 printPlatesJson :: BS.ByteString -> [PrintPlate] -> BL.ByteString

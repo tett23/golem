@@ -47,11 +47,11 @@ where
 
 import Control.Exception (evaluate)
 import Control.Monad (join)
-import Data.Bifunctor (first)
+import Data.Bifunctor (first, second)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Either (fromRight, lefts)
-import Data.List (nub, sortOn)
+import Data.List (nub, sortOn, zipWith4)
 import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -87,6 +87,7 @@ import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesO
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
 import Golem.Syntax
+import Golem.Syntax.Span (verbatimOrigins, withOrigins)
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
@@ -770,31 +771,53 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       swatch, leaf); line numbers and wrap marks are of no leaf: artifacts
       (docs/adr ADR 0183); every box of a row is at the source of its row
       (docs/adr/0218) -}
-      lineOf off pieces =
+      lineOf off = lineOfSourced off . map (\(o, t, w, latin, col, leaf) -> (o, t, w, latin, col, leaf, source))
+      -- each piece at the place of its characters in the source (root ADR 0663)
+      lineOfSourced off pieces =
         let go _ [] = []
-            go x ((o, t, w, latin, col, leaf) : rest) =
+            go x ((o, t, w, latin, col, leaf, src) : rest) =
               [emptyBox off (o - x) | o > x]
-                <> [Box w (BoxContent t False 0 0 (tagOf latin) (lookOf col) 0 0 [] 0 0 source Nothing leaf off Nothing Nothing)]
+                <> [Box w (BoxContent t False 0 0 (tagOf latin) (lookOf col) 0 0 [] 0 0 src Nothing leaf off Nothing Nothing)]
                 <> go (o + w) rest
-         in Line (go 0 (sortOn (\(o, _, _, _, _, _) -> o) pieces)) 0 (measure - lead - 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
+         in Line (go 0 (sortOn (\(o, _, _, _, _, _, _) -> o) pieces)) 0 (measure - lead - 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
       at leaf o col t = [(o + cpOffset p, cpText p, cpWidth p, cpLatin p, col, leaf) | p <- oneRow t]
+      {- the table of the origins of the text of a line written as it is
+      in the source, and the indexes in the text of its glyph characters
+      in order, of which the pieces of its rows are made (root ADR 0663) -}
+      lineOrigins l atoms = case clSpan l of
+        Just lsp | isJust (spanOrigins (verbatimOrigins lsp (clText l))) -> Just (verbatimOrigins lsp (clText l), glyphIndexes atoms)
+        _ -> Nothing
+      glyphIndexes = go 0
+        where
+          go _ [] = []
+          go i (a : rest) = case a of
+            AGlyph t _ _ _ -> [i .. i + T.length t - 1] <> go (i + T.length t) rest
+            _ -> go (i + 1) rest
+      pieceSource l origins from t = case origins of
+        Just (verbatim, indexes) ->
+          let mine = take (T.length t) (drop from indexes)
+           in second (withOrigins (concat [fromMaybe [] (spanOrigins (sliceOrigins verbatim (clText l) k (k + 1))) | k <- mine])) source
+        Nothing -> source
       rowLeaf j = Leaf (codeRowSite (uIndex u) j) 0
       lineNumberColor = cdLineNumberColor cs
-      rowLine j l n off (i, (row, markAt)) =
-        lineOf
+      rowLine j l origins n off (i, (row, markAt), from) =
+        lineOfSourced
           off
-          ( concat [at noLeaf (numberWidth - widthOf num) lineNumberColor num | i == 0, numbered, Just k <- [clNumber l], let num = T.pack (show k)]
-              <> concat [at (rowLeaf j) numberColumn Nothing m | i == 0, Just m <- [diffMark (clDiff l)]]
-              <> [(codeStart + cpOffset p, cpText p, cpWidth p, cpLatin p, cpColor p, rowLeaf j) | p <- crPieces row]
-              <> concat [at noLeaf (codeStart + avail) lineNumberColor wrapMark | i < n - 1, not (T.null wrapMark)]
-              <> [(codeStart + o + cpOffset p, cpText p, cpWidth p, cpLatin p, Nothing, rowLeaf j) | Just o <- [markAt], p <- marksOf (clCallouts l)]
+          ( map
+              (\(o, t, w, latin, col, leaf) -> (o, t, w, latin, col, leaf, source))
+              ( concat [at noLeaf (numberWidth - widthOf num) lineNumberColor num | i == 0, numbered, Just k <- [clNumber l], let num = T.pack (show k)]
+                  <> concat [at (rowLeaf j) numberColumn Nothing m | i == 0, Just m <- [diffMark (clDiff l)]]
+                  <> concat [at noLeaf (codeStart + avail) lineNumberColor wrapMark | i < n - 1, not (T.null wrapMark)]
+                  <> [(codeStart + o + cpOffset p, cpText p, cpWidth p, cpLatin p, Nothing, rowLeaf j) | Just o <- [markAt], p <- marksOf (clCallouts l)]
+              )
+              <> [(codeStart + cpOffset p, cpText p, cpWidth p, cpLatin p, cpColor p, rowLeaf j, pieceSource l origins k (cpText p)) | (p, k) <- zip (crPieces row) (scanl (+) from (map (T.length . cpText) (crPieces row)))]
           )
       diffMark = \case
         Just DiffAdded -> Just "+"
         Just DiffRemoved -> Just "-"
         _ -> Nothing
       fileRows = [lineOf blockStart (at (Leaf (codeFileSite (uIndex u)) 0) codeStart Nothing f) | Just f <- [codeFile code]]
-      codeRows = concat [zipWith3 (\i a r -> rowLine j l (length rs) a (i, r)) [0 :: Int ..] (rowSources l atoms rs) rs | (j, (l, atoms, rs)) <- zip [0 ..] (zip3 ls atomsOf perLine)]
+      codeRows = concat [zipWith4 (\i a r from -> rowLine j l (lineOrigins l atoms) (length rs) a (i, r, from)) [0 :: Int ..] (rowSources l atoms rs) rs (scanl (+) 0 [sum (map (T.length . cpText) (crPieces r)) | (r, _) <- rs]) | (j, (l, atoms, rs)) <- zip [0 ..] (zip3 ls atomsOf perLine)]
       {- where each row of a line starts in the source (docs/adr/0218): the
       first character of its text, the start of the line when it is empty,
       the block when the line is not in the source (@listing, Emet) -}
