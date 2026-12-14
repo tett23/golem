@@ -226,6 +226,15 @@ jobs:
             New-Item -ItemType Directory -Force $isolated | Out-Null
             Copy-Item $golem $isolated
             Copy-Item third_party/wasmtime/bin/*.dll, third_party/sofel/x86_64-pc-windows-msvc/bin/*.dll $isolated
+            # the winpthreads of the MinGW toolchain of GHC, which the C
+            # runtime of GHC's clang links dynamically
+            $libdir = ghc --print-libdir
+            $found = @(Get-ChildItem -LiteralPath (Split-Path (Split-Path $libdir)) -Recurse -Filter libwinpthread-1.dll)
+            $found | ForEach-Object { "winpthreads: $($_.FullName)" }
+            if ($found.Count -eq 0) { throw 'no libwinpthread-1.dll in the toolchain of GHC' }
+            Copy-Item $found[0].FullName $isolated
+            # and on PATH for the tests, which run golem.exe
+            $found[0].DirectoryName | Add-Content -LiteralPath $env:GITHUB_PATH
             $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
             & (Join-Path $isolated 'golem.exe') --version
           } else {
