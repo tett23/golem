@@ -8,6 +8,7 @@ module Golem.Preflight.View
     View (..),
     FontView (..),
     PageView (..),
+    PageFrame (..),
     ImageView (..),
     LineView (..),
     GlyphView (..),
@@ -60,7 +61,25 @@ data View = View
     -- | the spot colorants of the colour spaces (Golem.Pdf.spotColorants)
     vwSpotColorants :: [Text],
     -- | The roles declared for the print plate colorants.
-    vwSpotRoles :: Map Text Text
+    vwSpotRoles :: Map Text Text,
+    {- | the boxes, the writing mode and the column rectangles of each page,
+    in the order of the pages (root ADR 0663); lazy, read only for the
+    source map
+    -} vwFrames :: [PageFrame]
+  }
+  deriving stock (Eq, Show)
+
+{- | A page as the source map gives it (root ADR 0663): its MediaBox and
+TrimBox, whether its body is set vertically, and the rectangles of the
+columns of its body in their reading order. Unlike the rest of a view,
+these are in the default user space of the PDF, crop marks and bleed
+included.
+-}
+data PageFrame = PageFrame
+  { pfMediaBox :: !Rect,
+    pfTrimBox :: !Rect,
+    pfVertical :: !Bool,
+    pfColumns :: ![Rect]
   }
   deriving stock (Eq, Show)
 

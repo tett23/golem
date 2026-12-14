@@ -57,7 +57,8 @@ emptyView =
       vwPaints = [],
       vwUnembeddedFonts = [],
       vwSpotColorants = [],
-      vwSpotRoles = Map.empty
+      vwSpotRoles = Map.empty,
+      vwFrames = []
     }
 
 withPages :: [PageView] -> View

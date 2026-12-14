@@ -8168,6 +8168,37 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 行分割、字形の選択、描画はこの位置を読まないので、位置を持っても PDF は変わらない。
 `pages.json` は原稿と組版の結果だけで決まり、ほかの出力と同じく同じ入力から同じバイト列になる（[docs/adr/0002](adr/0002-determinism.md)）。
 
+### 組版結果と原稿の対応表
+
+`golem build` に `--source-map` を付けると、印刷用の PDF を書くとき、同じディレクトリに `layout-map.json` を書く（[root ADR 0663](adr/0663-layout-source-map.md)）。
+`--source-map` を付けないビルドと比べて、PDF と `pages.json` のバイト列は変わらない。
+`layout-map.json` は PDF と同じ組版結果から作り、PDF と同じときに書くので、エラーで PDF を書かないときは書かない。
+画面用の PDF（`pdf-screen` と、`base` が画面用の名前付き PDF）には書かない。
+
+ファイルは UTF-8 の JSON で、各オブジェクトのキーを UTF-8 のバイト列の昇順に並べ、空白と末尾の改行を置かない。
+整数は十進で書く。
+版 1 のキーは `inputs`、`mode`、`pages`、`pdfSha256`、`runs`、`version` である。
+
+- `version`：1 である。
+- `pdfSha256`：同じディレクトリの PDF のバイト列の SHA-256 を、小文字の十六進で書いたものである。
+- `mode`：本組の組版結果なので `final` である。
+- `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
+- `pages`：PDF の物理ページの順に、白ページと生成物だけのページも含めて、ページごとに一つのオブジェクトを並べる。
+- `runs`：描いたクラスタの列である。今は記録せず、空の配列とする。
+
+ページのオブジェクトは、次のキーを持つ。
+矩形は、回転前の PDF の既定のユーザー空間の絶対座標で、左、下、右、上の順の整数四つであり、ポイントを 65536 倍した値である。
+トンボと塗り足しの分を差し引かない。
+
+- `mediaBox`、`trimBox`：PDF のそのページの `MediaBox` と `TrimBox` である。
+- `writingMode`：本文の組み方向で、`horizontal` か `vertical` である。
+- `columnRects`：そのページの本文の段の矩形を、[docs/adr/0018](adr/0018-multi-column-layout.md) の読み順（横組みは左から右、縦組みは上から下）に並べる。配列の長さが段数で、一段組は一要素、空の段も一要素とする。索引のように段組みを変えたページでは、その段組みの段とする。
+- `firstRunByColumn`、`starts`：`columnRects` と同じ長さの配列で、添字は段の番号から 1 を引いた値である。段の最初の本文の run と、その原稿の位置を置く。今は run を記録しないので、要素はすべて `null` とする。
+- `pageStart`：ページの本文の始まりの原稿の位置である。今は `null` とする。
+
+同じ入力を別のディレクトリや別の並列度で組んでも、`layout-map.json` のバイト列は同じである。
+run、段とページの始まりの位置、校閲用の範囲の逆引きは、まだ書かない（[docs/roadmap.md](roadmap.md)）。
+
 ## 行分割
 
 PDF 経路の段落は、Knuth と Plass の方式で行に分ける（[golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md)）。
@@ -12641,7 +12672,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |

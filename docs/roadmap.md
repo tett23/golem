@@ -53,6 +53,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 ### diagnostics とビルドの結果
 
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
+- **組版結果と原稿の対応表の run と始まりの位置（未実装）**：`golem build --source-map` は `layout-map.json` に入力とページの枠と段の矩形を書くが、描いたクラスタごとの `runs`、段の `firstRunByColumn` と `starts`、ページの `pageStart`、拡張の入力を書かない（[root ADR 0663](adr/0663-layout-source-map.md)）。
 
 ### DNP の RIP 検査に向けた特色と加工版
 
