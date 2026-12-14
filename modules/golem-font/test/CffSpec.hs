@@ -16,12 +16,13 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Maybe (fromMaybe)
 import Data.Word (Word8)
-import Golem.Font (GlyphOutline (..), OutlineSegment (..), fontUnitsPerEm, glyphOutline, loadFont)
+import Golem.Font (fontUnitsPerEm, loadFont)
 import Golem.Font.Cff
 import Golem.Font.CidKeyed (CidKeyedError (..), cffGlyphTop, cidKeyedCff, seacComponents)
 import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
+import Outline (GlyphOutline (..), OutlineSegment (..), glyphOutline)
 import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Hedgehog (testPropertyNamed)
@@ -384,20 +385,16 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
         cidKeyedCff cff @?= Right cff,
       testCase "golem-pdf ADR 0019 I2: every CID has the outline of the glyph of its number" $ do
         converted <- convert sans
-        before <- loadFont sans >>= either (assertFailure . show) pure
-        converted' <- loadFont converted >>= either (assertFailure . show) pure
         forM_ [0 .. sansGlyphs - 1] $ \g ->
-          assertEqual ("glyph " <> show g) (glyphOutline before g) (glyphOutline converted' g),
+          assertEqual ("glyph " <> show g) (glyphOutline sans g) (glyphOutline converted g),
       testCase "golem-pdf ADR 0019 I2: a seac becomes the outline of its base and its moved accent, without hints" $ do
         -- b as A with grave 120 units right and 30 up, with a width; and with no offset
         forM_ [num 200 <> num 120 <> num 30 <> num 65 <> num 193 <> [14], num 0 <> num 0 <> num 65 <> num 193 <> [14]] $ \program -> do
           let font = used program sans
           converted <- convert font
-          before <- loadFont font >>= either (assertFailure . show) pure
-          converted' <- loadFont converted >>= either (assertFailure . show) pure
-          assertEqual "the outline of b" (glyphOutline before 29) (glyphOutline converted' 29)
+          assertEqual "the outline of b" (glyphOutline font 29) (glyphOutline converted 29)
           -- base and accent stay where they were
-          forM_ [2, 1804] $ \g -> assertEqual ("glyph " <> show g) (glyphOutline before g) (glyphOutline converted' g)
+          forM_ [2, 1804] $ \g -> assertEqual ("glyph " <> show g) (glyphOutline font g) (glyphOutline converted g)
           -- the CharString of b has no hint and no seac: only rmoveto, rlineto, rrcurveto and endchar
           let cs = charStrings converted !! 29
           assertBool (show (BS.unpack cs)) (all (`elem` [5, 8, 14, 21]) (operators cs))
@@ -417,7 +414,7 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
         font <- loadFont sans >>= either (assertFailure . show) pure
         let upem = toRational (fontUnitsPerEm font)
         forM_ [0, 2, 29, 1804] $ \g -> do
-          let ys = case glyphOutline font g of
+          let ys = case glyphOutline sans g of
                 OutlinePath segs -> concat [segmentYs s | s <- segs]
                 other -> error (show other)
               expected = if null ys then Nothing else Just (maximum ys * upem)
