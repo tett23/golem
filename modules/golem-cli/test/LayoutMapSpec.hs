@@ -274,7 +274,7 @@ readMap root = do
   let objects k = [o | Just (J.Array xs) <- [m >>= at [k]], J.Object o <- toList xs]
   pure (map runOf (objects "runs"), map pageOf (objects "pages"))
   where
-    field k o = KeyMap.lookup (Key.fromText k) o
+    field k = KeyMap.lookup (Key.fromText k)
     int v = case J.fromJSON v of
       J.Success n -> n :: Int
       J.Error _ -> -1

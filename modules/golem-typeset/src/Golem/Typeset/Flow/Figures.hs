@@ -47,7 +47,7 @@ where
 
 import Control.Exception (evaluate)
 import Control.Monad (join)
-import Data.Bifunctor (first)
+import Data.Bifunctor (first, second)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Either (fromRight, lefts)
@@ -796,7 +796,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       pieceSource l origins from t = case origins of
         Just (verbatim, indexes) ->
           let mine = take (T.length t) (drop from indexes)
-           in (fst source, withOrigins (concat [fromMaybe [] (spanOrigins (sliceOrigins verbatim (clText l) k (k + 1))) | k <- mine]) (snd source))
+           in second (withOrigins (concat [fromMaybe [] (spanOrigins (sliceOrigins verbatim (clText l) k (k + 1))) | k <- mine])) source
         Nothing -> source
       rowLeaf j = Leaf (codeRowSite (uIndex u) j) 0
       lineNumberColor = cdLineNumberColor cs

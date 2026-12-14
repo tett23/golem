@@ -2769,7 +2769,7 @@ sourceRuns manuscripts pd =
       u : rest -> let (more, rest') = span (\x -> T.null (guText x) || guJoined x) rest in (u : more) : drawnClusters rest'
     run column i kind copy cluster@(u : _) =
       let chars = traverse guOrigins cluster
-          known = maybe [] (catMaybes . concat) chars
+          known = maybe [] (concatMap catMaybes) chars
           inManuscript = Set.member (spanFile (guSpan u)) manuscripts && spanLength (guSpan u) > 0
           sources = case chars of
             Just _ -> merged known
