@@ -67,7 +67,7 @@ absolute path and for one that goes out of the project.
 snapshotPath :: Text -> Maybe Text
 snapshotPath path
   | T.null path || T.isPrefixOf "/" path || T.isPrefixOf "\\" path || T.isInfixOf ":" path = Nothing
-  | otherwise = T.intercalate "/" . reverse <$> foldM step [] (T.split (\c -> c == '/' || c == '\\') path) >>= nonEmpty
+  | otherwise = foldM step [] (T.split (\c -> c == '/' || c == '\\') path) >>= nonEmpty . T.intercalate "/" . reverse
   where
     step acc = \case
       "" -> Just acc

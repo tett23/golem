@@ -31,35 +31,35 @@ kinsokuSetTests =
       testGroup "root_adr0675_i2_sets" $
         [ testCase ("start-add keeps ★ off the line start " <> show vertical) $ do
             let env = (defaultComposeEnv fs) {ceVertical = vertical}
-            elem "あ" (candidates env "あ★い") @?= True
-            elem "あ" (candidates env {ceKinsokuSet = none {ksStartAdd = ["★"]}} "あ★い") @?= False
+            "あ" `elem` candidates env "あ★い" @?= True
+            "あ" `elem` candidates env {ceKinsokuSet = none {ksStartAdd = ["★"]}} "あ★い" @?= False
         | vertical <- [False, True]
         ]
           <> [ testCase "start-remove lets ー start a line under strict kinsoku, other breaks kept" $ do
                  let removed = (defaultComposeEnv fs) {ceKinsokuSet = none {ksStartRemove = ["ー"]}}
-                 elem "あ" (candidates (defaultComposeEnv fs) "あーい") @?= False
-                 (elem "あ" (candidates removed "あーい"), elem "あー" (candidates removed "あーい")) @?= (True, True),
+                 "あ" `elem` candidates (defaultComposeEnv fs) "あーい" @?= False
+                 ("あ" `elem` candidates removed "あーい", "あー" `elem` candidates removed "あーい") @?= (True, True),
                testCase "start-add keeps ー off the line start under loose kinsoku" $ do
                  let loose = (defaultComposeEnv fs) {ceKinsokuStrict = False}
-                 elem "あ" (candidates loose "あーい") @?= True
-                 elem "あ" (candidates loose {ceKinsokuSet = none {ksStartAdd = ["ー"]}} "あーい") @?= False,
+                 "あ" `elem` candidates loose "あーい" @?= True
+                 "あ" `elem` candidates loose {ceKinsokuSet = none {ksStartAdd = ["ー"]}} "あーい" @?= False,
                testCase "end-add keeps ※ off the line end, end-remove lets an opening bracket end a line" $ do
                  let env = defaultComposeEnv fs
-                 elem "い※" (candidates env "い※あ") @?= True
-                 elem "い※" (candidates env {ceKinsokuSet = none {ksEndAdd = ["※"]}} "い※あ") @?= False
-                 elem "い（" (candidates env "い（あ）") @?= False
-                 elem "い（" (candidates env {ceKinsokuSet = none {ksEndRemove = ["（"]}} "い（あ）") @?= True,
+                 "い※" `elem` candidates env "い※あ" @?= True
+                 "い※" `elem` candidates env {ceKinsokuSet = none {ksEndAdd = ["※"]}} "い※あ" @?= False
+                 "い（" `elem` candidates env "い（あ）" @?= False
+                 "い（" `elem` candidates env {ceKinsokuSet = none {ksEndRemove = ["（"]}} "い（あ）" @?= True,
                testCase "a removal does not split two inseparable characters" $ do
                  let env = (defaultComposeEnv fs) {ceKinsokuSet = none {ksStartRemove = ["…"], ksEndRemove = ["…"]}}
-                 elem "あ…" (candidates env "あ……い") @?= False,
+                 "あ…" `elem` candidates env "あ……い" @?= False,
                testCase "the set is matched in the text as written, not normalized" $ do
                  let env = (defaultComposeEnv fs) {ceKinsokuSet = none {ksEndAdd = ["か\x3099"]}}
-                 elem "か\x3099" (candidates env "か\x3099い") @?= False
-                 elem "が" (candidates env "がい") @?= True,
+                 "か\x3099" `elem` candidates env "か\x3099い" @?= False
+                 "が" `elem` candidates env "がい" @?= True,
                testCase "across a space the same set applies" $ do
                  let env = defaultComposeEnv fs
-                 elem "Golem" (candidates env "Golem ★です") @?= True
-                 elem "Golem" (candidates env {ceKinsokuSet = none {ksStartAdd = ["★"]}} "Golem ★です") @?= False,
+                 "Golem" `elem` candidates env "Golem ★です" @?= True
+                 "Golem" `elem` candidates env {ceKinsokuSet = none {ksStartAdd = ["★"]}} "Golem ★です" @?= False,
                testCase "the order of the entries does not change the candidates" $ do
                  let env s = (defaultComposeEnv fs) {ceKinsokuSet = s}
                  candidates (env none {ksStartAdd = ["★", "☆"], ksEndAdd = ["※", "〒"]}) "あ★い☆う※え〒お"
