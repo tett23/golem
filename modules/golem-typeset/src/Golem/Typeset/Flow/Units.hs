@@ -350,6 +350,7 @@ fitBroken u = any (\(Frame _ k _) -> k == FPara) (uFrames u) || any hasLineBreak
       Lang _ _ ys -> any hasLineBreak ys
       Resolved _ _ _ ys -> any hasLineBreak ys
       Distribute _ _ ys -> any hasLineBreak ys
+      Boxed _ _ ys -> any hasLineBreak ys
       _ -> False
 
 -- | The text items of a paragraph of fit-characters fitted to its width, when it fits (root ADR 0466).

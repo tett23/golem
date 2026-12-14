@@ -212,7 +212,12 @@ data Look = Look
     {- | another segment of the same mono ruby follows the base of this
     one: the base-tracking goes after its last base character (root ADR
     0507); set on the look of a composed ruby box alone
-    -} lkRubyFollowed :: !Bool
+    -} lkRubyFollowed :: !Bool,
+    {- | of the box of a regex style (root ADR 0661): its width along the
+    line, or across it for a tate-chu-yoko, in sp, and the tracking
+    between its graphemes in 1/1000 of the size when its style writes
+    one; set on the look of the box alone
+    -} lkBox :: !(Maybe (Sp, Maybe Int))
   }
   deriving stock (Eq, Ord, Show)
 
@@ -280,4 +285,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False Nothing

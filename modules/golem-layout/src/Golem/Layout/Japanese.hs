@@ -87,7 +87,7 @@ import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Types (Dim (..), KinsokuSet (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), diagnostic)
-import Golem.Syntax.Span (Segment (..), SegmentKind (..), SrcSpan (..), mkSpan, sliceOrigins, sourceCharacters, spanLength, textSegments, tracedCharacters, withOrigins)
+import Golem.Syntax.Span (Segment (..), SegmentKind (..), SrcSpan (..), joinOrigins, mkSpan, sliceOrigins, sourceCharacters, spanLength, textSegments, tracedCharacters, withOrigins)
 import Golem.Unicode.CharClass
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -370,7 +370,7 @@ the number of a note mark set flat, a part of the box of the mark only
 0491), and 'KindDistributeStart' and 'KindDistributeEnd' the empty boxes
 around the items of its phrase until they are laid in it.
 -}
-data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern
+data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern | KindFit
   deriving stock (Eq, Show, Enum, Bounded)
 
 boxKind :: BoxContent -> BoxKind
@@ -542,6 +542,7 @@ hasKern = \case
   Link _ _ xs -> any hasKern xs
   Resolved _ _ _ xs -> any hasKern xs
   Distribute _ _ xs -> any hasKern xs
+  Boxed _ _ xs -> any hasKern xs
   _ -> False
 
 {- | The phrase of each [distribute] laid in one box (root ADR 0491): the
@@ -1276,6 +1277,8 @@ piecesOf env inl = case inl of
   -- root ADR 0491
   Fill sp -> at sp [PFill lk]
   Distribute sp w xs -> at sp [PDistributeStart lk w] <> piecesAll env xs <> at sp [PDistributeEnd]
+  -- the run of a box of a regex style, one box from outside (root ADR 0661)
+  Boxed sp b xs -> boxedPieces env sp b xs
   where
     lk = ceLook env
     at sp = map (((ceSizeSource env, sp), const (spanStart sp)),)
@@ -1770,6 +1773,29 @@ tcyText (TcyLiteral t) = t
 tcyText (TcyNumber q) = renderIRNumber q
 
 -- The same visible text and look always use the same TCY box factory.
+
+{- | The box of a regex style (root ADR 0661): its characters as one box
+in the look of the first of them, a tate-chu-yoko of one em in vertical
+text or a box of its width along the line, the width in the size of the
+paragraph. The look of the box carries the width and the tracking inside.
+-}
+boxedPieces :: ComposeEnv -> SrcSpan -> InlineBox -> [Inline] -> [(Sourced, Piece)]
+boxedPieces env sp b xs =
+  let inner = piecesAll env xs
+      chars = displayedInlines env xs
+      look = fromMaybe (ceLook env) (listToMaybe (mapMaybe (pieceLook . snd) inner))
+      width = L.zwToSp (ceFontSize env) (ibWidth b)
+      tcy = ibKind b == BoxTcy && ceVertical env
+      boxed = look {lkBox = Just (width, ibInnerTracking b)}
+      traced = joinOrigins [(s, t) | Text s t <- universeOf xs] sp
+      indexed = writtenCharacters traced chars
+   in [ (((ceSizeSource env, pieceOrigins indexed id p traced), const (spanStart sp)), p)
+      | not (T.null chars),
+        let p = if tcy then PBox boxed chars KindTcy (lkSize look) else PBox boxed chars KindFit width
+      ]
+  where
+    universeOf = concatMap (\case CharStyle _ _ ys -> universeOf ys; Boxed _ _ ys -> universeOf ys; y -> [y])
+
 tcyPieces :: ComposeEnv -> TcyContent -> [Piece]
 tcyPieces env content = case content of
   TcyNumber _ | not (ceVertical env) -> textPiecesFor env look value
@@ -1830,6 +1856,7 @@ rubyBaseSegments = \case
   Lang _ _ xs -> inner xs
   Resolved _ _ _ xs -> inner xs
   Distribute _ _ xs -> inner xs
+  Boxed _ _ xs -> inner xs
   Kenten _ _ xs -> inner xs
   _ -> Nothing
   where
@@ -1901,6 +1928,7 @@ baseChars env lk inl = case inl of
   Resolved _ _ _ xs -> concatMap (baseChars env lk) xs
   -- the phrase of a [distribute] a plugin put in a base, not laid (root ADR 0491)
   Distribute _ _ xs -> concatMap (baseChars env lk) xs
+  Boxed _ _ xs -> concatMap (baseChars env lk) xs
   Kenten _ _ xs -> concatMap (baseChars env lk) xs
   Tcy _ t -> each (tcyText t)
   Warichu _ t -> each t
@@ -1944,6 +1972,7 @@ withRuby = \case
   Kern s q -> Kern s q
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
+  Boxed s w xs -> Boxed s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
@@ -2230,7 +2259,7 @@ itemsFor env lead prev p next = case p of
   -- a tate-chu-yoko is one box from outside: the tracking after it, given back at the line end (docs/adr/0370)
   PBox lk t kind w ->
     let extra =
-          if kind `elem` [KindTcy, KindUpright] || (kind == KindText && isEmojiCluster t && usesUnicodeFont (Just env) lk t)
+          if kind `elem` [KindTcy, KindUpright, KindFit] || (kind == KindText && isEmojiCluster t && usesUnicodeFont (Just env) lk t)
             then tracking lk
             else 0
         end = if kind == KindUpright then lkSize lk - w else 0
@@ -3121,7 +3150,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
         | g `elem` add (ceKinsokuSet env) -> True
         | g `elem` remove (ceKinsokuSet env) -> False
       _ -> byClass
-    edgeText c = if boxKind c == KindTcy || isRuby c then [] else graphemeClusters (bcText c)
+    edgeText c = if boxKind c `elem` [KindTcy, KindFit] || isRuby c then [] else graphemeClusters (bcText c)
     firstCluster = listToMaybe . edgeText
     lastCluster = listToMaybe . reverse . edgeText
     sizeOf = lkSize . bcLook
@@ -3148,12 +3177,12 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
     -- Other edges come from base characters without combining characters.
     baseOf = baseText . bcText
     firstChar c
-      | boxKind c == KindTcy = Just '漢'
+      | boxKind c `elem` [KindTcy, KindFit] = Just '漢'
       | otherwise = case T.uncons (baseOf c) of
           Just (ch, _) | not (isRuby c) -> Just ch
           _ -> Nothing
     lastChar c
-      | boxKind c == KindTcy = Just '漢'
+      | boxKind c `elem` [KindTcy, KindFit] = Just '漢'
       | otherwise = case T.unsnoc (baseOf c) of
           Just (_, ch) | not (isRuby c) -> Just ch
           _ -> Nothing
@@ -3281,6 +3310,7 @@ verticalSidenotes env inls
       Lang _ _ xs -> concatMap go xs
       Resolved _ _ _ xs -> concatMap go xs
       Distribute _ _ xs -> concatMap go xs
+      Boxed _ _ xs -> concatMap go xs
       Note _ _ _ bs -> concatMap go' (concat (noteParagraphs bs))
       Endnote _ _ _ bs -> concatMap go' (concat (noteParagraphs bs))
       _ -> []

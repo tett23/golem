@@ -1207,7 +1207,7 @@ singlePageChecks s
 style that does not exist G03013.
 -}
 regexStyleErrors :: Text -> Style -> Text -> Int -> RegexStyleDef -> [(Text, [Scope], Text)]
-regexStyleErrors owner s para i (RegexStyleDef p st) =
+regexStyleErrors owner s para i (RegexStyleDef p st box width) =
   [ ( "G03015",
       at "pattern",
       "正規表現を解釈できません: "
@@ -1223,7 +1223,16 @@ regexStyleErrors owner s para i (RegexStyleDef p st) =
   | Left e <- [compile p]
   ]
     <> [("G03013", at "style", owner <> "スタイルの参照が不正です: 正規表現スタイルの文字スタイルがありません: " <> st) | Map.notMember st (stCharStyles s)]
+    -- G03338: the width of a box, by the regex style or else by its character style (root ADR 0661)
+    <> case (width, charStyle s st) of
+      (Just w, _) -> boxWidthErrors (at "box-width") w
+      (Nothing, Just CharStyleDef {csBoxWidth = Just w}) -> boxWidthErrors [ScopeKey "character-styles", ScopeKey st, ScopeKey "box-width"] w
+      _ -> []
   where
+    boxed = isJust (box <|> (charStyle s st >>= csBox))
+    boxWidthErrors path w =
+      [("G03338", path, "box-width は 0 より大きい数です（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | w <= 0]
+        <> [("G03338", path, "箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | not boxed]
     -- the key of the i-th regex style of the paragraph style (golem-project ADR 0008)
     at k = [ScopeKey "paragraph-styles", ScopeKey para, ScopeKey "regex-styles", ScopeIndex i, ScopeKey k]
 

@@ -82,6 +82,7 @@ bibliographyNoteCitations documents =
       Lang _ _ xs -> notesInlines xs
       Resolved _ _ _ xs -> notesInlines xs
       Distribute _ _ xs -> notesInlines xs
+      Boxed _ _ xs -> notesInlines xs
       _ -> []
     inNote sp channel number blocks =
       [NoteCitationOccurrence (NoteCitationContext sp channel number occurrence) at items | (occurrence, (at, items)) <- zip [0 ..] (concatMap citationsInlines (blockLists blocks))]
@@ -121,5 +122,6 @@ citationsInlines = concatMap citation
       Lang _ _ xs -> citationsInlines xs
       Resolved _ _ _ xs -> citationsInlines xs
       Distribute _ _ xs -> citationsInlines xs
+      Boxed _ _ xs -> citationsInlines xs
       -- A nested note, if present before validation, has its own context.
       _ -> []

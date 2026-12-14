@@ -45,7 +45,7 @@ import Golem.Project.Style.Fonts (fontFiles, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
-import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
@@ -2758,14 +2758,14 @@ regexStyleTests =
     "regex styles (docs/adr ADR 0015)"
     [ testCase "regex-styles is read as an array of tables" $ do
         s <- styleOf "[paragraph-styles.body]\nregex-styles = [{ pattern = '[0-9]+', style = \"bold\" }]\n"
-        (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold"],
+        (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing],
       testCase "regex-styles is inherited through based-on, and replaced as a whole" $ do
         s <- styleOf (body <> "[paragraph-styles.quote]\nindent = \"1zw\"\n")
-        (paraStyle s (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold"]
+        (paraStyle s (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing]
         e <- styleOf (body <> "[paragraph-styles.quote]\nregex-styles = []\n")
         (paraStyle e (Just "quote") >>= psRegexStyles) @?= Just []
         o <- styleOf (body <> "[paragraph-styles.quote]\nregex-styles = [{ pattern = 'x', style = \"italic\" }]\n")
-        (paraStyle o (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "x" "italic"],
+        (paraStyle o (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "x" "italic" Nothing Nothing],
       testCase "the built-in paragraph styles have no regex styles" $ do
         s <- styleOf ""
         mapM_ (\n -> (paraStyle s (Just n) >>= psRegexStyles) @?= Nothing) ["body", "verse", "caption", "sidenote"],
@@ -2784,37 +2784,54 @@ regexStyleTests =
       testCase "the message of G03015 for a repetition count over the bound names the bound" $
         map (T.isPrefixOf "G03015 正規表現を解釈できません: 繰り返しの回数が上限の 65535 回を超えています") (messages (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = \"a{65536}\", style = \"bold\" }]\n"))
           @?= [True],
+      testCase "root_adr0661_settings: box, inner-tracking and box-width of a character style and a regex style" $ do
+        s <- styleOf "[character-styles.dash]\nbox = \"fit\"\ninner-tracking = -50\nbox-width = 1.5\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = '[―]{2}', style = \"dash\", box = \"tcy\", box-width = 2 }]\n"
+        fmap (\d -> (csBox d, csInnerTracking d, csBoxWidth d)) (charStyle s "dash") @?= Just (Just CharBoxFit, Just (-50), Just (3 / 2))
+        (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[―]{2}" "dash" (Just CharBoxTcy) (Just 2)]
+        codes (parseStyle (FileId 0) "[character-styles.d]\nbox = \"round\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[character-styles.d]\ninner-tracking = 10001\n") @?= ["G03006"],
+      testCase "root_adr0661_settings: G03338 at a box-width of 0 or less, or without a box, where it is written" $ do
+        let regex more = "[character-styles.d]\nsynthetic-bold = true\n" <> more <> "\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box = \"fit\", box-width = 0 }, { pattern = 'b', style = \"d\", box-width = 2 }]\n"
+        messages (parseStyle (FileId 0) (regex ""))
+          @?= [ "G03338 box-width は 0 より大きい数です（body の 1 番目の正規表現）",
+                "G03338 箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（body の 2 番目の正規表現）"
+              ]
+        -- the width of the character style, where the character style writes it
+        codes (parseStyle (FileId 0) "[character-styles.d]\nbox-width = -1\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box = \"fit\" }]\n") @?= ["G03338"]
+        -- a box of the character style takes the width of the regex style
+        codes (parseStyle (FileId 0) "[character-styles.d]\nbox = \"tcy\"\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box-width = 0.5 }]\n") @?= [],
       testCase "the message of G03013 for a regex style" $
         messages (parseStyle (FileId 0) "[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"nope\" }]\n")
           @?= ["G03013 style.toml のスタイルの参照が不正です: 正規表現スタイルの文字スタイルがありません: nope"],
       testCase "a regex style of a file goes after style.toml's, and reaches the styles based on it" $ do
         base <- styleOf (body <> "[paragraph-styles.quote]\nindent = \"1zw\"\n")
-        let ls = noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "x" "italic"])]}
+        let ls = noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "x" "italic" Nothing Nothing])]}
             s = withLocalStyles base ls
-        (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold", RegexStyleDef "x" "italic"]
-        (paraStyle s (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold", RegexStyleDef "x" "italic"]
-        (paraStyle base (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold"],
+        (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing, RegexStyleDef "x" "italic" Nothing Nothing]
+        (paraStyle s (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing, RegexStyleDef "x" "italic" Nothing Nothing]
+        (paraStyle base (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing],
       testCase "a regex style of a file does not reach a style with its own regex-styles" $ do
         base <- styleOf (body <> "[paragraph-styles.quote]\nregex-styles = [{ pattern = 'q', style = \"bold\" }]\n")
-        let s = withLocalStyles base noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "x" "italic"])]}
-        (paraStyle s (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "q" "bold"],
+        let s = withLocalStyles base noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "x" "italic" Nothing Nothing])]}
+        (paraStyle s (Just "quote") >>= psRegexStyles) @?= Just [RegexStyleDef "q" "bold" Nothing Nothing],
       testCase "a regex style of a file can use a character style of the file" $ do
         base <- styleOf ""
-        let ls = noLocalStyles {lsCharStyles = Map.fromList [("n", noCharDef)], lsRegexStyles = Map.fromList [("body", [RegexStyleDef "a" "n"])]}
+        let ls = noLocalStyles {lsCharStyles = Map.fromList [("n", noCharDef)], lsRegexStyles = Map.fromList [("body", [RegexStyleDef "a" "n" Nothing Nothing])]}
         checkLocalRegexStyles base ls @?= [],
       testCase "the errors of a file's regex styles, each at its place" $ do
         base <- styleOf body
-        let ls = noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "a" "bold", RegexStyleDef "\\1" "bold", RegexStyleDef "b" "nope"]), ("nope", [RegexStyleDef "a" "bold"])]}
+        let ls = noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "a" "bold" Nothing Nothing, RegexStyleDef "\\1" "bold" Nothing Nothing, RegexStyleDef "b" "nope" Nothing Nothing]), ("nope", [RegexStyleDef "a" "bold" Nothing Nothing])]}
         [(n, i, c) | (n, i, c, _) <- checkLocalRegexStyles base ls] @?= [("body", 1, "G03015"), ("body", 2, "G03013"), ("nope", 0, "G03013")],
       testCase "the errors of a file's regex styles are not reported twice" $ do
         base <- styleOf body
-        checkLocalStyles base noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "\\1" "bold"])]} @?= [],
-      testCase "a regex style in a file takes exactly a pattern and a style" $ do
-        localRegexStyleDef [("pattern", LocalString "[0-9]+"), ("style", LocalWord "bold")] @?= Right (RegexStyleDef "[0-9]+" "bold")
+        checkLocalStyles base noLocalStyles {lsRegexStyles = Map.fromList [("body", [RegexStyleDef "\\1" "bold" Nothing Nothing])]} @?= [],
+      testCase "a regex style in a file takes a pattern, a style, and a box and its width (root ADR 0661)" $ do
+        localRegexStyleDef [("pattern", LocalString "!?"), ("style", LocalWord "bold"), ("box", LocalWord "tcy"), ("box-width", LocalWord "0.5")] @?= Right (RegexStyleDef "!?" "bold" (Just CharBoxTcy) (Just (1 / 2)))
+        localRegexStyleDef [("pattern", LocalString "[0-9]+"), ("style", LocalWord "bold")] @?= Right (RegexStyleDef "[0-9]+" "bold" Nothing Nothing)
         assertBool "missing style" (isLeftE (localRegexStyleDef [("pattern", LocalString "a")]))
         assertBool "missing pattern" (isLeftE (localRegexStyleDef [("style", LocalWord "bold")]))
         assertBool "unknown key" (isLeftE (localRegexStyleDef [("pattern", LocalString "a"), ("style", LocalWord "bold"), ("colour", LocalWord "x")]))
-        regexStyleKeys @?= ["pattern", "style"],
+        regexStyleKeys @?= ["pattern", "style", "box", "box-width"],
       testCase "regex-styles cannot be written in @style-def paragraph" $
         assertBool "G03006" (isLeftE (localStyleDef ParagraphKind [("regex-styles", LocalString "x")]))
     ]
@@ -2883,6 +2900,10 @@ localStyleTests =
               "drop-lines" -> "2"
               "drop-gap" -> "2pt"
               "fit-characters" -> "4"
+              -- the box of a regex style (root ADR 0661)
+              "box" -> "fit"
+              "inner-tracking" -> "-50"
+              "box-width" -> "1.5"
               _ -> "x"
             known k key = not (isLeftE (localStyleDef k [(key, LocalWord (valueOf key))]))
         assertBool "char" (all (known CharacterKind) charStyleKeys)

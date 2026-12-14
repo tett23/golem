@@ -70,6 +70,7 @@ data InlineKind
   | KKern
   | KFill
   | KDistribute
+  | KBoxed
   | KChannelItem
   | KLink
   | KLang
@@ -124,6 +125,7 @@ inlineKind = \case
   Kern {} -> KKern
   Fill {} -> KFill
   Distribute {} -> KDistribute
+  Boxed {} -> KBoxed
   ChannelItem {} -> KChannelItem
   Link {} -> KLink
   Lang {} -> KLang
@@ -173,6 +175,7 @@ kinds = foldMap block . docBlocks
       Lang _ _ is -> inlines is
       Resolved _ _ _ is -> inlines is
       Distribute _ _ is -> inlines is
+      Boxed _ _ is -> inlines is
       Fill {} -> mempty
       Text {} -> mempty
       VariationGlyph {} -> mempty

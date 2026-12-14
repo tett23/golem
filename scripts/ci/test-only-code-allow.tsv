@@ -14,3 +14,4 @@ modules/golem-pdf/src/Golem/Pdf/X4/Ledger.hs	resolveCondition	docs/golem-pdf/adr
 modules/golem-pdf/src/Golem/Pdf/X4/Validate.hs	preflightWithLedger	docs/golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md,docs/golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md
 modules/golem-parser/src/Golem/Parser/Anchor.hs	anchorV1	docs/adr/0663-layout-source-map.md
 modules/golem-parser/src/Golem/Parser/Anchor.hs	resolveAnchorV1	docs/adr/0663-layout-source-map.md
+modules/golem-driver/src/Golem/Driver/RegexMatches.hs	regexMatchesV1	docs/adr/0661-regex-style-boxes.md

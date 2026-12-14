@@ -70,12 +70,14 @@ data Carried = Carried
     cPendingNotes :: !(Map.Map Natural PendingNote),
     cTables :: !(Seq Table),
     cFontArgumentSpans :: !(Map.Map Natural [SrcSpan]),
+    -- | the boxes of regex styles that came in, by the index of their text (root ADR 0661)
+    cBoxes :: !(Map.Map Natural Inline),
     cBundled :: !Bool,
     cCheckingBundled :: !Bool
   }
 
 emptyCarried :: Carried
-emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty False False
+emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty False False
 
 emptyBundledCarried :: Carried
 emptyBundledCarried = emptyCarried {cBundled = True}
@@ -167,10 +169,15 @@ withRuby = \case
   FontAxes s name axes xs -> FontAxes s name axes (map withRuby xs)
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
+  Boxed s w xs -> Boxed s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
   Resolved s k l xs -> Resolved s k l (map withRuby xs)
+
+-- | The characters of the inlines of a box (root ADR 0661): texts in character styles.
+boxedText :: [Inline] -> Text
+boxedText = T.concat . map (\case Text _ t -> t; CharStyle _ _ ys -> boxedText ys; Boxed _ _ ys -> boxedText ys; _ -> "")
 
 encodeNote :: Text -> Maybe PendingNote -> SrcSpan -> Int -> Maybe Text -> [Block] -> Enc Result
 encodeNote name pending sp number label body = do
@@ -241,6 +248,13 @@ encodeInline = \case
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill sp -> at sp "Fill" []
   Distribute sp w xs -> encodeInlines xs >>= \b -> at sp "Distribute" [aki w, b]
+  {- the functions run in S0, before the regex styles lay their boxes
+  (root ADR 0661): a box is the text of its characters, and comes back
+  as it came in when the text is the same -}
+  x@(Boxed sp _ xs) -> do
+    index <- gets (fromIntegral . Seq.length . cHidden)
+    modify' (\cx -> cx {cBoxes = Map.insert index x (cBoxes cx)})
+    at sp "Text" [str (boxedText xs)]
   {- the functions run in S0, before the assembly resolves the references
   (docs/adr/0215): a resolved one would be the reference as written -}
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
@@ -475,7 +489,11 @@ inlinesD cx = listD (inlineD cx)
 inlineD :: Ctx -> Result -> Dec Inline
 inlineD cx = \case
   RCon c fs -> case c of
-    "Text" -> one1 $ \s t -> Text s <$> strD t
+    "Text" -> one1 $ \s t -> do
+      written <- strD t
+      pure $ case drop 1 fs of
+        [RPrim (VNat i)] | Just x@(Boxed _ _ ys) <- Map.lookup i (cBoxes carried), boxedText ys == written -> x
+        _ -> Text s written
     "Ruby" -> one1 $ \s a -> Ruby s () <$> annotation a
     "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD strD sh <*> inlinesD cx xs
     "Color" -> one2 $ \s n xs -> Color s <$> strD n <*> inlinesD cx xs

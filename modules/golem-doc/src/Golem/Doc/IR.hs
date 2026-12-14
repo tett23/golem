@@ -56,6 +56,8 @@ module Golem.Doc.IR
     InlineF (..),
     splitInitialText,
     AkiAmount (..),
+    InlineBox (..),
+    InlineBoxKind (..),
     akiAbsolute,
     akiAbsoluteSp,
     Inline,
@@ -567,6 +569,8 @@ data InlineF r
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
     Distribute !SrcSpan !AkiAmount [InlineF r]
+  | -- | a run a regex style sets in a box of a width (root ADR 0661): the box and the run
+    Boxed !SrcSpan !InlineBox [InlineF r]
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -576,6 +580,21 @@ data InlineF r
   | -- | [ref-number] and [ref-title] after S1: the kind, the label and the inlines they resolve to (docs/adr/0215)
     Resolved !SrcSpan !RefKind !Text [InlineF r]
   deriving stock (Eq, Show, Functor)
+
+{- | The box of a regex style (root ADR 0661): its kind, its width in the
+em of the body of the paragraph (above 0), and the tracking between its
+graphemes in 1/1000 of the size, when the style writes one.
+-}
+data InlineBox = InlineBox
+  { ibKind :: !InlineBoxKind,
+    ibWidth :: !Rational,
+    ibInnerTracking :: !(Maybe Int)
+  }
+  deriving stock (Eq, Show)
+
+-- | Set along the line, or across it in vertical text (tate-chu-yoko).
+data InlineBoxKind = BoxFit | BoxTcy
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The amount of an [aki]: in zw (the size of the type there), or absolute in sp.
 data AkiAmount = AkiZw !Rational | AkiAbs !Sp
@@ -889,6 +908,7 @@ noRuby = \case
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
   Fill s -> Just (Fill s)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
+  Boxed s b xs -> Boxed s b <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs

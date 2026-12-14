@@ -344,7 +344,7 @@ tests =
             paras = found (offsetIn src "@style-def regex \n" 17)
         assertBool (show paras) (all (`elem` map cmpLabel paras) ["body", "verse", "letter"])
         assertBool "paragraph kinds" (all ((== CkParaStyle) . cmpKind) paras)
-        found (offsetIn src "@style-def regex body \n" 22) @?= [Completion "pattern=" CkSettingKey, Completion "style=" CkSettingKey]
+        found (offsetIn src "@style-def regex body \n" 22) @?= [Completion "pattern=" CkSettingKey, Completion "style=" CkSettingKey, Completion "box=" CkSettingKey, Completion "box-width=" CkSettingKey]
         let chars = found (offsetIn src "style=\n" 6)
         map cmpLabel chars @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "toc-page-number", "url"]
         assertBool "character kinds" (all ((== CkCharStyle) . cmpKind) chars),

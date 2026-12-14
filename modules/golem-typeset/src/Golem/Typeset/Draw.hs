@@ -1203,13 +1203,15 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       at off = if v then (x0, y0 - off) else (x0 + off, y0)
       -- the baseline of a turned glyph: left of the centre line by the centre of its em box
       turnedAt ix off = (x0 - toSp size (lfEmBoxCentral fonts ix), y0 - off)
+      -- a squeeze down the line in vertical text, that of a box of a regex style (root ADR 0661)
+      down = if v then toRational squeeze / 1000 else 1
       mark (ix, (sl, stroke), turned, sc) xs
         -- a glyph scaled about its origin by the text matrix (root ADR 0673)
-        | sc /= 1 =
+        | sc /= 1 || down /= 1 =
             let slant = if sl then syntheticSlant else 0
                 matrix
-                  | v && (rotated || turned) = (0, negate sc, sc, negate (sc * slant))
-                  | otherwise = (sc * (if v then 1 else toRational (1000 + scale) / 1000), 0, sc * slant, sc)
+                  | v && (rotated || turned) = (0, negate (sc * down), sc, negate (sc * slant))
+                  | otherwise = (sc * (if v then 1 else toRational (1000 + scale) / 1000), 0, sc * slant * down, sc * down)
                 pos off = if turned then turnedAt ix off else at off
              in P.TransformedGlyphRun (ref ix (v && not rotated && not turned)) size stroke [(matrix, code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (pos off)]
         | sl || stroke > 0 =
@@ -1246,13 +1248,37 @@ tcyAt env look (xc, y0) txt =
   let s = lkSize look
       flat = look {lkTracking = 0, lkBaselineShift = 0}
       shapingFor role r = (shapingForFonts fonts False flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = False}
-      -- the tracking inside, between two clusters, not after the last (root ADR 0507)
-      gap = thousandths (compTcyTracking (stComposition (piStyle (deInput env)))) s
+      -- the tracking inside, between two clusters, not after the last (root ADR 0507); of the box of a regex style, its own (root ADR 0661)
+      gap = thousandths (fromMaybe (compTcyTracking (stComposition (piStyle (deInput env)))) (lkBox look >>= snd)) s
       advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf fonts flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
-      fit = tcyFit (unSp s) advances
+      -- the width of a box of a regex style across the line (root ADR 0661)
+      fit = tcyFit (unSp (maybe s fst (lkBox look))) advances
       left = xc + lkBaselineShift look - Sp (tfWidth fit `div` 2)
       base = y0 - Sp (unSp s `div` 2) - toSp s (lfEmBoxCentral fonts (japaneseFace env look))
       (marks, uses) = runAtSqueezed env flat False False (tfScale fit - 1000) (tfScale fit) (const gap) (left, base) txt
+   in (if tfScale fit /= 1000 then [P.Saved marks] else marks, uses)
+  where
+    fonts = deFonts env
+
+{- | The run of a box of a regex style along the line (root ADR 0661),
+from the start of its box of width w: its glyphs as wide as the sum of
+their advances W and the tracking inside between two of its clusters,
+centred in the box when W ≤ w, otherwise squeezed along the line by
+⌊1000 × w / W⌋ permille ('tcyFit') to fill it. In vertical text the
+glyphs are upright and scaled down the line by the text matrix.
+-}
+fitAt :: DrawEnv -> Look -> Bool -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart, Rect)])
+fitAt env look v (bx, by) txt =
+  let s = lkSize look
+      flat = look {lkTracking = 0}
+      shapingFor role r = (shapingForFonts fonts v flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = v}
+      gap = thousandths (fromMaybe 0 (lkBox look >>= snd)) s
+      room = maybe s fst (lkBox look)
+      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf fonts flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
+      fit = tcyFit (unSp room) advances
+      start = Sp ((unSp room - tfWidth fit) `div` 2)
+      origin = if v then (bx, by - start) else (bx + start, by)
+      (marks, uses) = runAtSqueezed env flat v False (if v then 0 else tfScale fit - 1000) (tfScale fit) (const gap) origin txt
    in (if tfScale fit /= 1000 then [P.Saved marks] else marks, uses)
   where
     fonts = deFonts env
@@ -1876,6 +1902,8 @@ drawLineAt env (x0, y0) sl =
                          in mconcat (map run placedUnits)
                    in whole (row firstRow a <> row second b)
                 KindTcy | vertical -> whole (joined (usesOf (whoOf V.PartBase c) look (tcyAt env look (origin (off + bcPadStart c)) (bcText c))))
+                -- the run of a box of a regex style, fitted to its box along the line (root ADR 0661)
+                KindFit -> whole (joined (usesOf (whoOf V.PartBase c) look (fitAt env look vertical (origin off) (bcText c))))
                 -- the empty box of an [aki] draws nothing (golem-layout ADR 0012)
                 KindAki -> ([], [])
                 KindKern -> ([], [])

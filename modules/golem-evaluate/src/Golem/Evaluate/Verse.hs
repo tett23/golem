@@ -48,6 +48,7 @@ numberVerseDocument style doc = doc {docBlocks = map block (docBlocks doc)}
       Lang sp n xs -> Lang sp n (map inline xs)
       Resolved sp kind n xs -> Resolved sp kind n (map inline xs)
       Distribute sp w xs -> Distribute sp w (map inline xs)
+      Boxed sp w xs -> Boxed sp w (map inline xs)
       Ruby sp kind a -> Ruby sp kind a {raBase = map inline (raBase a)}
       other -> other
 
@@ -86,5 +87,6 @@ hasContent = \case
   Lang _ _ xs -> any hasContent xs
   Resolved _ _ _ xs -> any hasContent xs
   Distribute _ _ xs -> any hasContent xs
+  Boxed _ _ xs -> any hasContent xs
   Ruby _ _ a -> any hasContent (raBase a)
   other -> not (T.null (T.strip (inlineText other)))

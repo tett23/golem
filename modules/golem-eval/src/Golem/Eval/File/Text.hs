@@ -94,6 +94,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Lang _ _ xs -> inlines xs
       Resolved _ _ _ xs -> inlines xs
       Distribute _ _ xs -> inlines xs
+      Boxed _ _ xs -> inlines xs
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.
@@ -146,6 +147,8 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       Cite _ items -> [KernBarrier (concat [inlines (citPrefix item) <> inlines (citSuffix item) | item <- items])]
       ChannelItem _ item -> [KernBarrier (inlines (ciBody item))]
       Distribute _ _ xs -> [KernBarrier (inlines xs)]
+      -- the box of a regex style holds the characters of the text around it (root ADR 0661)
+      Boxed _ _ xs -> concatMap parts xs
       _ -> [KernBarrier []]
 
     runs = checkTextRuns checkRun
