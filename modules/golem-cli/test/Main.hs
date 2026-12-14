@@ -27,6 +27,7 @@ import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest
 import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneSpec (halftoneTests)
 import KinsokuSetsSpec (kinsokuSetsTests)
+import FrameSnapshotSpec (frameSnapshotTests)
 import KinsokuSpec (kinsokuTests)
 import LayoutMapSpec (layoutMapTests)
 import LocaleSpec (localeTests)
@@ -213,6 +214,7 @@ tests =
       halftoneTests,
       kinsokuTests,
       kinsokuSetsTests,
+      frameSnapshotTests,
       layoutMapTests,
       cffRandomTests,
       localeTests,

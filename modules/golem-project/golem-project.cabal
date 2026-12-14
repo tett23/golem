@@ -95,6 +95,7 @@ test-suite golem-project-test
                     HyphenationExceptionsSpec
                     NamedPdfSpec
                     KinsokuSetsSpec
+                    FrameLinksSpec
                     OutputCharsSpec
                     LinePitchWarningSpec
                     ParagraphPitchSpec

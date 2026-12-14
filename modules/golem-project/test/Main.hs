@@ -24,6 +24,7 @@ import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
 import FrameImagesSpec qualified
+import FrameLinksSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
@@ -1116,6 +1117,7 @@ tests =
       HyphenationExceptionsSpec.tests,
       NamedPdfSpec.tests,
       KinsokuSetsSpec.tests,
+      FrameLinksSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
       FilesSpec.tests,
