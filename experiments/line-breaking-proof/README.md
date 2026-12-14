@@ -1,0 +1,65 @@
+# [root ADR 0670](../../docs/adr/0670-staged-line-breaking-proofs.md) の行分割の Lean 証明
+
+このディレクトリは、golem-layout の行分割（`Golem.Layout.KnuthPlass.breakParagraph`）の性質を Lean 4.7.0 で証明する場所である。
+[root ADR 0670](../../docs/adr/0670-staged-line-breaking-proofs.md) は、作業を命題のレビューと証明の二段に分ける。
+今は第一段で、定義を書き、補題と結論の証明を `by sorry` で仮置きして、メンテナーのレビューを待っている。
+メンテナーが公理、定義、命題と依存関係を承認するまで、証明に入らない。
+命題、定義、前提の根拠と予定の依存関係は [Lean の依存関係](../../docs/lean-dependencies.md) にまとめる。
+
+## ファイル
+
+モジュールは二つで、`modules.txt` に取り込みの順に並べる。
+`LineBreakingModel.lean` は行分割のモデルの定義で、`sorry` を使わない。
+`LineBreaking.lean` はモデルを取り込み、補題と結論を述べる。
+補題の名前は `L` と番号で、結論の名前は `C` と番号で始める。
+
+`check.sh` は、改ページの[検査](../pagination-proof/check.sh)と別に、このディレクトリのモジュールを確かめる。
+使い方と報告の形は `check.sh` の頭の注釈に書いた。
+引数なしでは穴を挙げるだけで、`--complete` を付けると穴があれば失敗する。
+`test.sh` は、`fixtures/` の小さなモジュールで `check.sh` を確かめる。
+Lean は環境変数 `LEAN` で指定でき、指定がなければ `PATH` の `lean` を使う。
+手元では次のように動かす。
+
+```sh
+LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-breaking-proof/check.sh
+```
+
+## Haskell の実装との対応
+
+モデルは、コミット `6afbee312a27d1be9d9cd19b1e3ec0211836e39d` の `KnuthPlass.hs` を書き写した。
+次の表で、Lean の定義と Haskell の行を対応づける。
+対応は書き写しによるもので、Lean で証明していない。
+
+| Lean の定義 | Haskell |
+| --- | --- |
+| `Hyphen`、`Hyphen.endsWithHyphen` | [`Hyphen`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L165)、[`endsWithHyphen`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L194) |
+| `Hyphen.flagged` | [`itemFlagged`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L308) |
+| `Item` | [`Item`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L200) |
+| `infPenalty` | [`infPenalty`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L315) |
+| `Params` | [`Params`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L328) |
+| `badness`、`fitnessOf`、`lineDemerits` | [`badness`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L401)、[`fitnessOf`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L415)、[`lineDemerits`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L422) |
+| `Eval`、`Node` | [`Eval`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L436)、[`Node`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L442) |
+| `Input.breakParagraph`、`Input.passes` | [`breakParagraph`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L454)、[`passes`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L460) |
+| `Input.prefixSum`、`Input.sumOver` | [`prefix`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L481)、[`sumsTo`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L487) |
+| `Input.isBreak` | [`isBreak`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L488) |
+| `Input.after`、`Input.skipAux` | [`after`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L498) |
+| `Input.run`、`Input.candidates`、`Input.best` | [`run`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L510)、[`ends`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L561) |
+| `Input.step`、`Input.insertNode`、`Input.isForced` | [`step`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L513)、[`forced`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L516)、[`newNodes`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L521) |
+| `Input.goAux`、`Input.fuel` | [`go`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L534) |
+| `Input.pushOut`、`Input.latestFitting` | [`pushOut`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L545) |
+| `Input.overfullRescue`、`Input.overflow` | [`overfullRescue`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L555) |
+| `Input.evaluate` | [`evaluate`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L574)、[`alive`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L610) |
+| `Input.flaggedAt`、`Input.patternAt` | [`flaggedAt`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L612)、[`patternAt`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L613) |
+| `Input.toLines`、`Line`、`Breaks` | [`assemble`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L639)、[`mkLine`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L645)、[`Breaks`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L388) |
+| `WellFormed.endsForced` | 段落の終わりの [`lineEnd`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/Japanese.hs#L1066) |
+
+## モデルに含めないもの
+
+モデルは、命題が扱う分割点、行の範囲、行を置いた理由を決める部分だけを書き写した。
+次の部分は含めないので、結論はこれらを使わない入力についての主張である。
+
+- 突き出し（[`protrusionOf`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L616)）と、行頭と行末の箱の端（[`edgesOf`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L628)）は、行の自然な幅に加えない。
+- 字幅の伸縮（[`expansionOf`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L633)）は、伸びと縮みに加えない。
+- 同じ罰点の和の終わりの節点から選ぶ規則（[`key`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L566)）は、先に見つけた節点を選ぶ規則に置き換えた。節点の並びも、Haskell の `Map` のキーの順ではなく、作った順である。
+- 行の比、字幅の伸縮の量、はみ出しの量など、`Line` の置き方の値は出力しない。
+- Haskell の `Line` は行を置いた理由を持たず、成功した段階 `brPass` とはみ出しの量 `lineOverflow` だけを持つ。モデルの `Reason` は、追い出し（`pushOut`）とはみ出しの救済（`overfullRescue`）で作った節点を区別して記録する。
