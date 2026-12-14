@@ -480,7 +480,11 @@ debug の RTS ではスイートがおよそ 2 倍遅くなり、プルリクエ
 [code: scripts/ci/debug-rts.sh config] が書く行を [code: cabal.project.local] に足し、golem-cli、golem-driver、golem-emet、golem-test-support の cabal のフラグ [code: debug-rts] を有効にする。
 フラグは、見張りを使う test-suite の節だけに [code: -debug] を付け、[code: golem] の実行ファイルには付けない。
 組んだ後に、[code: scripts/ci/debug-rts.sh check] が、[code: golem] が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを、[code: +RTS --info] で確かめる。
-スイートの時間の上限（[code: suite-limits.tsv]）は当てず、見張りの 300 秒とスイートの打ち切りの 600 秒だけを残す。
+スイートの時間の上限（[code: suite-limits.tsv]）は当てず、見張りの 300 秒を残す。
+スイートの打ち切りは、[code: SUITE_TIMEOUT] で 1200 秒にする。
+debug の RTS ではスイートがおよそ 2 倍遅く、最も長いスイートが既定の 600 秒を超えるようになったからである。
+スイートを走らせるステップの上限は、9 つのスイートがどれも 1200 秒で打ち切られても収まる 185 分にする。
+プルリクエストの CI は [code: SUITE_TIMEOUT] を渡さないので、打ち切りは既定の 600 秒のままである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0705-lift-the-suite-stop-of-the-debug-rts-nightly.md]（root ADR 0705「debug の RTS の毎晩の CI で、スイートの打ち切りを 1200 秒にする」）]
 
 テストの出力と各スイートのログは、成果物 [code: debug-rts-<実行機>] として 30 日残る。
 見張りが止めたときは、ログの [code: watchdog: the Haskell threads, by printAllThreads of the debug RTS:] の行の後に、スレッドごとの状態と止まっている理由が出る。

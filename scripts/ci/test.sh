@@ -7437,6 +7437,34 @@ for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scrip
     ng "root ADR 0523: debug-rts-nightly.yml has $want"
   fi
 done
+# the stop of a suite: 1200 seconds in the step of the debug suites of the
+# nightly workflow (root ADR 0705 I1), the default 600 seconds in ci.yml,
+# which never passes SUITE_TIMEOUT (I2). nightly_timeout FILE prints the
+# SUITE_TIMEOUT of the step "The suites with the debug RTS"
+nightly_timeout() {
+  awk '/^      - name: / { step = index($0, "The suites with the debug RTS") > 0; next }
+    step && /^          SUITE_TIMEOUT:/ { v = $2; gsub(/"/, "", v); print v }' "$1"
+}
+D705=$WORK/adr0705
+mkdir -p "$D705"
+if [ -f "$NIGHTLY" ] && [ "$(nightly_timeout "$NIGHTLY")" = 1200 ]; then ok; else
+  ng "root_adr0705_i1_nightly_timeout: debug-rts-nightly.yml passes SUITE_TIMEOUT 1200 to the debug suites"
+fi
+grep -v '^          SUITE_TIMEOUT:' "$NIGHTLY" >"$D705/none.yml"
+if [ -z "$(nightly_timeout "$D705/none.yml")" ]; then ok; else
+  ng "root_adr0705_i1_nightly_timeout: a workflow without SUITE_TIMEOUT fails the check"
+fi
+sed 's/^\(          SUITE_TIMEOUT:\).*/\1 "600"/' "$NIGHTLY" >"$D705/600.yml"
+if [ "$(nightly_timeout "$D705/600.yml")" != 1200 ]; then ok; else
+  ng "root_adr0705_i1_nightly_timeout: a workflow with SUITE_TIMEOUT 600 fails the check"
+fi
+if grep -n 'SUITE_TIMEOUT' "$CI_YML"; then
+  ng "root_adr0705_i2_pr_timeout: ci.yml does not pass SUITE_TIMEOUT"
+else ok; fi
+{ cat "$CI_YML"; printf '          SUITE_TIMEOUT: "1200"\n'; } >"$D705/ci.yml"
+if grep -q 'SUITE_TIMEOUT' "$D705/ci.yml"; then ok; else
+  ng "root_adr0705_i2_pr_timeout: a ci.yml that passes SUITE_TIMEOUT fails the check"
+fi
 
 # ---------------------------------------------------------------- x4-ledger.sh
 # golem-pdf ADR 0017 A1: the rule ledger is closed, the clause-rule index has
