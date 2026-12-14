@@ -547,6 +547,9 @@ PR の head のコミットを、実行したマージ版の代わりに使わ�
 保存入力に `workflow_files` があれば、該当する YAML の内容を一時ディレクトリに展開して使う。
 パスは `.github/workflows/` の直下の YAML に限り、ディレクトリの外へ書かない。
 この欄がない場合は実行版を Git のローカルの履歴から読み、API の計測で不足するコミットは、同じリポジトリの origin から取得する。
+`GH_TOKEN` があれば、この取得だけをそのトークンで認証する。
+チェックアウトは認証情報を残さず、ランナーからの認証の無い取得を github.com が 403 で拒んだためである。
+トークンは環境変数で git に渡し、コマンドの引数に置かない。
 版とファイルの指定のない保存入力は、`--workflow FILE` または既定のファイルを使う（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
 
 予算の一覧（`docs/budgets.md`）の予算は、ワークフロー `.github/workflows/budget.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で確かめる（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。

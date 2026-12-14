@@ -232,7 +232,16 @@ else
         "https://github.com/$REPO"|"https://github.com/$REPO.git"|"git@github.com:$REPO"|"git@github.com:$REPO.git"|"ssh://git@github.com/$REPO"|"ssh://git@github.com/$REPO.git") ;;
         *) echo 'ci-critical-path: requested repository differs from origin; fetch the execution revision first' >&2; exit 1 ;;
       esac
-      GIT_TERMINAL_PROMPT=0 git -C "$HERE/../.." fetch --no-tags origin "$revision" >&2
+      # the checkout keeps no credentials, and github.com answers an
+      # anonymous fetch of a merge commit from a runner with 403: GH_TOKEN
+      # authenticates this one fetch, from its environment, not its arguments
+      if [ -n "${GH_TOKEN:-}" ]; then
+        auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+        GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+          GIT_TERMINAL_PROMPT=0 git -C "$HERE/../.." fetch --no-tags origin "$revision" >&2
+      else
+        GIT_TERMINAL_PROMPT=0 git -C "$HERE/../.." fetch --no-tags origin "$revision" >&2
+      fi
     fi
     jq --arg revision "$revision" '. + {workflow_revision:$revision}' "$TMP/$run.json" >"$TMP/with-revision.json"
     mv "$TMP/with-revision.json" "$TMP/$run.json"
