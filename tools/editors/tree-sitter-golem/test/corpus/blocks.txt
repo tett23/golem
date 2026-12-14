@@ -234,3 +234,24 @@ code at the left
   (heading
     (heading_marker)
     (text)))
+
+================================================================================
+A Symbol names the style of a block, and @set may take a body (root ADR 0583, root ADR 0611)
+================================================================================
+
+@style :adr
+本文。
+
+@set title
+
+--------------------------------------------------------------------------------
+
+(document
+  (block_command
+    (command_name)
+    (argument
+      (symbol)))
+  (paragraph
+    (text))
+  (set_command
+    (set_name)))

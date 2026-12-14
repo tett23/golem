@@ -94,3 +94,31 @@ Expressions
     (text)
     (expression
       (keyword))))
+
+================================================================================
+Symbols as arguments and keyword values (root ADR 0583)
+================================================================================
+
+[style :em: 強調] [cid 1 font=:"本文": 葛]
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_command
+      (command_name)
+      (argument
+        (symbol))
+      (prose_slots
+        (prose_slot
+          (text))))
+    (inline_command
+      (command_name)
+      (argument
+        (word))
+      (keyword_argument
+        (argument_name)
+        (symbol))
+      (prose_slots
+        (prose_slot
+          (text))))))

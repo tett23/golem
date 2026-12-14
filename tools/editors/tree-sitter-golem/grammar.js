@@ -149,6 +149,7 @@ module.exports = grammar({
 
     _argument_value: $ => choice(
       alias($._string, $.string),
+      $.symbol,
       $.expression,
       $.inline_command,
       alias($._word, $.word),
@@ -158,6 +159,9 @@ module.exports = grammar({
     splat_argument: $ => seq(choice('*[', '**['), $._expr, ']'),
 
     _word: _ => /[^ \t\n\]:|=\["\\]+/,
+
+    // :name, :"本文の強調" (root ADR 0583)
+    symbol: _ => token(seq(':', choice(/[A-Za-z_][A-Za-z0-9_\-]*/, /"(\\.|[^"\\\n])*"/))),
 
     _string: _ => /"(\\.|[^"\\\n])*"/,
 
@@ -254,13 +258,15 @@ module.exports = grammar({
       optional($.body),
     ),
 
-    // @set name = expression
+    // @set name = expression, and @set name with a body (root ADR 0611)
     set_command: $ => seq(
       '@',
       token.immediate('set'),
       field('name', alias($._identifier, $.set_name)),
-      '=',
-      field('value', $._expr),
+      choice(
+        seq('=', field('value', $._expr)),
+        seq(repeat($._argument), optional($.body)),
+      ),
     ),
 
     // ---------------------------------------------------------- lists
