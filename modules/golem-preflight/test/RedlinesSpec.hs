@@ -1,7 +1,7 @@
 {- | The redlines of a book at preflight (root ADR 0678): the unresolved
 tickets of .golem/redlines/ and the proposals whose application cannot be
 confirmed stop a submission. The fixtures are written for Golem until the
-data shared with Aleph ADR 0246 exists (docs/roadmap.md).
+data shared with Aleph ADR 0246 exists (the roadmap).
 -}
 module RedlinesSpec (tests) where
 
