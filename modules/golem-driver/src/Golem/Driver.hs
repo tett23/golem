@@ -52,7 +52,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, SomeException, mask_, onException, try)
-#if !defined(wasm32_HOST_ARCH)
+#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import Control.Exception qualified as Exception
 #endif
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, zipWithM)
@@ -73,7 +73,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-#if !defined(wasm32_HOST_ARCH)
+#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
@@ -128,7 +128,7 @@ import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
-#if !defined(wasm32_HOST_ARCH)
+#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import System.FilePath qualified as FilePath
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
@@ -274,7 +274,7 @@ targetsOf m =
   let t = manifestTargets m
    in [TargetHtml | tgHtml t] <> [TargetEpub | isJust (tgEpub t)] <> [TargetText | not (null (tgText t))] <> [TargetPdf | isJust (tgPdf t)]
 
-#if !defined(wasm32_HOST_ARCH)
+#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 foreign import ccall safe "golem_lock_directory" lockDirectory :: CInt -> IO CInt
 foreign import ccall safe "golem_clean_finder_info" cleanFinderInfoAt :: CString -> CString -> IO CInt
 
@@ -302,6 +302,9 @@ withOutputLock root action = do
       action
     else action
 #else
+-- wasm32 has no flock, and Windows cannot lock a directory handle with
+-- LockFileEx: neither locks the project yet, and neither has a Finder
+-- file to remove (root ADR 0668)
 withOutputLock :: FilePath -> IO a -> IO a
 withOutputLock _ action = action
 

@@ -78,7 +78,8 @@ library
     , text          >=2.0  && <2.2
     , vector        >=0.13 && <0.14
   default-language: GHC2021
-  if !arch(wasm32)
+  -- the lock of the project directory: POSIX only (root ADR 0668)
+  if !arch(wasm32) && !os(windows)
     c-sources:     cbits/output_lock.c
     build-depends: unix >=2.8 && <3
   -- golem new, only with the plugins (docs/adr/0199, root ADR 0434)
