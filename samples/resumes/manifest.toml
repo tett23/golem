@@ -1,0 +1,12 @@
+chapters = ["jis-photo.gm", "jis.gm", "mhlw-photo.gm", "mhlw.gm"]
+
+[metadata]
+id = "urn:uuid:05250000-0000-4000-8000-000000000001"
+title = "履歴書の見本"
+language = "ja"
+date = 2026-12-15
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
