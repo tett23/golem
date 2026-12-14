@@ -1,0 +1,694 @@
+# The four résumés of samples/resumes: the JIS form and the form of the
+# Ministry of Health, Labour and Welfare, each with and without the photo
+# field (root ADR 0525, 0527, 0530 and 0531).
+#
+# Every coordinate is in mm from the top left corner of the A4 page. The rows
+# of the tables are 8 mm high. The body of the manuscript is the history of
+# education and work, which the master frames p1-body and p2-body take row by
+# row; the type area is not used. The type area is as wide as those frames
+# (G03321): 25 characters of 28Q, the largest size of the résumés, which the
+# frames write as 25zw of the paragraph style measure. In the free alignment
+# a frame E high takes floor((E - 7 mm) / 8 mm) lines, so p1-body (20 rows)
+# and p2-body (12 rows) reach 7 mm below their last rows; they draw nothing.
+
+[page]
+size = "A4"
+layout = "single"
+writing-mode = "horizontal"
+
+[page.grid]
+alignment = "free"
+font-size = "28Q"
+characters = 25
+lines = 20
+line-pitch = "8mm"
+position = { top = "121mm", left = "16.75mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/NotoSerifJP-Regular.otf"
+latin-license = "fonts/LICENSE-NotoSerifJP.txt"
+
+[paragraph-styles.body]
+size = "14Q"
+first-line-indent = "0zw"
+
+# The size of the type area, for the frames that take the body (root ADR 0530)
+[paragraph-styles.measure]
+size = "28Q"
+
+[paragraph-styles.history-head]
+indent = "8zw"
+align = "center"
+
+[paragraph-styles.history-note]
+indent = "8zw"
+
+[paragraph-styles.history-end]
+align = "right"
+end-indent = "1zw"
+
+[paragraph-styles.title]
+size = "28Q"
+line-pitch = "10mm"
+
+[paragraph-styles.head]
+size = "12Q"
+line-pitch = "4mm"
+align = "center"
+
+[paragraph-styles.label]
+size = "10Q"
+line-pitch = "4mm"
+
+[paragraph-styles.kana]
+size = "11Q"
+line-pitch = "4mm"
+
+[paragraph-styles.name]
+size = "26Q"
+line-pitch = "10mm"
+
+[paragraph-styles.value]
+size = "13Q"
+line-pitch = "5.5mm"
+
+[paragraph-styles.value-end]
+based-on = "value"
+align = "right"
+
+[paragraph-styles.value-center]
+based-on = "value"
+align = "center"
+
+[paragraph-styles.value-small]
+size = "11Q"
+line-pitch = "5mm"
+
+[paragraph-styles.value-small-end]
+based-on = "value-small"
+align = "right"
+
+[paragraph-styles.row]
+size = "14Q"
+line-pitch = "8mm"
+
+[paragraph-styles.free]
+size = "12Q"
+line-pitch = "5.5mm"
+
+[line-styles.outer]
+weight = "0.8pt"
+
+[line-styles.rule]
+weight = "0.3pt"
+
+[line-styles.kana]
+weight = "0.3pt"
+style = "dotted"
+
+# Master pages. page-1 and page-2 are the parts every form shares; the
+# forms add their own fields with based-on (root ADR 0530).
+
+[masters.page-1]
+frames = ["title", "p1-head-year", "p1-head-month", "p1-head-entry", "name-kana-label", "name-label", "birth-label", "address-kana-label", "address-label", "address-phone-label", "address-email-label", "contact-kana-label", "contact-label", "contact-note", "contact-phone-label", "contact-email-label", "p1-body"]
+paths = ["p1-address-outer", "p1-address-rules", "p1-address-kana", "p1-history-outer", "p1-history-rules"]
+body-frame = "p1-body"
+
+[masters.jis-1]
+based-on = "page-1"
+frames = ["jis-sex-label-wide"]
+paths = ["p1-person-wide-outer", "p1-person-wide-rules", "p1-person-wide-kana"]
+
+[masters.jis-1-photo]
+based-on = "page-1"
+frames = ["jis-sex-label-narrow"]
+paths = ["p1-person-narrow-outer", "p1-person-narrow-rules", "p1-person-narrow-kana"]
+
+[masters.mhlw-1]
+based-on = "page-1"
+frames = ["mhlw-sex-label-wide", "mhlw-note"]
+paths = ["p1-person-wide-outer", "p1-person-wide-rules", "p1-person-wide-kana"]
+
+[masters.mhlw-1-photo]
+based-on = "page-1"
+frames = ["mhlw-sex-label-narrow", "mhlw-note"]
+paths = ["p1-person-narrow-outer", "p1-person-narrow-rules", "p1-person-narrow-kana"]
+
+[masters.page-2]
+frames = ["p2-head-year", "p2-head-month", "p2-head-entry", "p2-licenses-head-year", "p2-licenses-head-month", "p2-licenses-head-entry", "wishes-label", "p2-body"]
+paths = ["p2-history-outer", "p2-history-rules", "p2-licenses-outer", "p2-licenses-rules", "p2-wishes-outer"]
+body-frame = "p2-body"
+
+[masters.jis-2]
+based-on = "page-2"
+frames = ["jis-motive-label", "commute-label", "dependents-label", "spouse-label", "spouse-support-label"]
+paths = ["p2-jis-motive-outer", "p2-jis-family-outer", "p2-jis-family-rules"]
+
+[masters.mhlw-2]
+based-on = "page-2"
+frames = ["mhlw-motive-label"]
+paths = ["p2-mhlw-motive-outer"]
+
+# Frames. The labels of the form are text of the master pages; the frames
+# without text are filled by @frame in the manuscript. A frame of text is at
+# least eight characters of its paragraph style wide, so a narrow label is
+# centred in a frame wider than its cell.
+
+[frames.title]
+x = "15mm"
+y = "13mm"
+width = "60mm"
+height = "10mm"
+paragraph-style = "title"
+text = "履　歴　書"
+
+[frames.p1-head-year]
+x = "11.75mm"
+y = "115.5mm"
+width = "24mm"
+height = "4mm"
+paragraph-style = "head"
+text = "年"
+
+[frames.p1-head-month]
+x = "25.75mm"
+y = "115.5mm"
+width = "24mm"
+height = "4mm"
+paragraph-style = "head"
+text = "月"
+
+[frames.p1-head-entry]
+x = "43mm"
+y = "115.5mm"
+width = "152mm"
+height = "4mm"
+paragraph-style = "head"
+text = "学歴・職歴（各別にまとめて書く）"
+
+[frames.p2-head-year]
+x = "11.75mm"
+y = "17.5mm"
+width = "24mm"
+height = "4mm"
+paragraph-style = "head"
+text = "年"
+
+[frames.p2-head-month]
+x = "25.75mm"
+y = "17.5mm"
+width = "24mm"
+height = "4mm"
+paragraph-style = "head"
+text = "月"
+
+[frames.p2-head-entry]
+x = "43mm"
+y = "17.5mm"
+width = "152mm"
+height = "4mm"
+paragraph-style = "head"
+text = "学歴・職歴（各別にまとめて書く）"
+
+[frames.p2-licenses-head-year]
+x = "11.75mm"
+y = "127.5mm"
+width = "24mm"
+height = "4mm"
+paragraph-style = "head"
+text = "年"
+
+[frames.p2-licenses-head-month]
+x = "25.75mm"
+y = "127.5mm"
+width = "24mm"
+height = "4mm"
+paragraph-style = "head"
+text = "月"
+
+[frames.p2-licenses-head-entry]
+x = "43mm"
+y = "127.5mm"
+width = "152mm"
+height = "4mm"
+paragraph-style = "head"
+text = "免許・資格"
+
+[frames.name-kana-label]
+x = "16mm"
+y = "27.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "ふりがな"
+
+[frames.name-label]
+x = "16mm"
+y = "33.5mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "氏名"
+
+[frames.birth-label]
+x = "16mm"
+y = "52mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "生年月日"
+
+[frames.jis-sex-label-narrow]
+x = "121mm"
+y = "52mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "性別"
+
+[frames.jis-sex-label-wide]
+x = "166mm"
+y = "52mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "性別"
+
+[frames.mhlw-sex-label-narrow]
+x = "121mm"
+y = "52mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "※性別"
+
+[frames.mhlw-sex-label-wide]
+x = "166mm"
+y = "52mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "※性別"
+
+[frames.mhlw-note]
+x = "15mm"
+y = "283mm"
+width = "180mm"
+height = "4mm"
+paragraph-style = "label"
+text = "※「性別」欄：記載は任意です。未記載とすることも可能です。"
+
+[frames.address-kana-label]
+x = "16mm"
+y = "61.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "ふりがな"
+
+[frames.address-label]
+x = "16mm"
+y = "67.5mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "現住所"
+
+[frames.address-phone-label]
+x = "151mm"
+y = "61.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "電話"
+
+[frames.address-email-label]
+x = "151mm"
+y = "73.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "E-mail"
+
+[frames.contact-kana-label]
+x = "16mm"
+y = "85.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "ふりがな"
+
+[frames.contact-label]
+x = "16mm"
+y = "91.5mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "連絡先"
+
+[frames.contact-phone-label]
+x = "151mm"
+y = "85.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "電話"
+
+[frames.contact-email-label]
+x = "151mm"
+y = "97.25mm"
+width = "20mm"
+height = "4mm"
+paragraph-style = "label"
+text = "E-mail"
+
+[frames.contact-note]
+x = "30mm"
+y = "91.5mm"
+width = "110mm"
+height = "4mm"
+paragraph-style = "label"
+text = "（現住所以外に連絡を希望する場合のみ記入）"
+
+[frames.wishes-label]
+x = "17mm"
+y = "244.5mm"
+width = "176mm"
+height = "4mm"
+paragraph-style = "label"
+text = "本人希望記入欄（特に給料・職種・勤務時間・勤務地・その他についての希望などがあれば記入）"
+
+[frames.jis-motive-label]
+x = "17mm"
+y = "188.5mm"
+width = "116mm"
+height = "4mm"
+paragraph-style = "label"
+text = "志望の動機、特技、好きな学科、アピールポイントなど"
+
+[frames.commute-label]
+x = "136.5mm"
+y = "188.5mm"
+width = "57mm"
+height = "4mm"
+paragraph-style = "label"
+text = "通勤時間"
+
+[frames.dependents-label]
+x = "136.5mm"
+y = "200.5mm"
+width = "57mm"
+height = "4mm"
+paragraph-style = "label"
+text = "扶養家族数（配偶者を除く）"
+
+[frames.spouse-label]
+x = "136.5mm"
+y = "212.5mm"
+width = "27mm"
+height = "4mm"
+paragraph-style = "label"
+text = "配偶者"
+
+[frames.spouse-support-label]
+x = "166.5mm"
+y = "212.5mm"
+width = "28mm"
+height = "4mm"
+paragraph-style = "label"
+text = "配偶者の扶養義務"
+
+[frames.mhlw-motive-label]
+x = "17mm"
+y = "188.5mm"
+width = "176mm"
+height = "4mm"
+paragraph-style = "label"
+text = "志望の動機、特技、自己PR、アピールポイントなど"
+
+[frames.p1-body]
+x = "16.75mm"
+y = "121mm"
+width = "25zw"
+height = "168mm"
+paragraph-style = "measure"
+
+[frames.p2-body]
+x = "16.75mm"
+y = "23mm"
+width = "25zw"
+height = "103mm"
+paragraph-style = "measure"
+
+[frames.date-narrow]
+x = "75mm"
+y = "19.5mm"
+width = "73mm"
+height = "5mm"
+paragraph-style = "value-small-end"
+
+[frames.date-wide]
+x = "120mm"
+y = "19.5mm"
+width = "73mm"
+height = "5mm"
+paragraph-style = "value-small-end"
+
+[frames.photo]
+x = "155mm"
+y = "15mm"
+width = "30mm"
+height = "40mm"
+fit = "fill-proportionally"
+line-style = "rule"
+
+[frames.name-kana]
+x = "35mm"
+y = "27.5mm"
+width = "80mm"
+height = "4mm"
+paragraph-style = "kana"
+
+[frames.name]
+x = "35mm"
+y = "38mm"
+width = "80mm"
+height = "10mm"
+paragraph-style = "name"
+
+[frames.birth]
+x = "35mm"
+y = "51.75mm"
+width = "80mm"
+height = "5mm"
+paragraph-style = "value"
+
+[frames.sex-narrow]
+x = "121mm"
+y = "51.75mm"
+width = "28mm"
+height = "5mm"
+paragraph-style = "value-center"
+
+[frames.sex-wide]
+x = "166mm"
+y = "51.75mm"
+width = "28mm"
+height = "5mm"
+paragraph-style = "value-center"
+
+[frames.address-kana]
+x = "35mm"
+y = "61.5mm"
+width = "110mm"
+height = "4mm"
+paragraph-style = "kana"
+
+[frames.address]
+x = "18mm"
+y = "71.5mm"
+width = "130mm"
+height = "11mm"
+paragraph-style = "value"
+
+[frames.address-phone]
+x = "152mm"
+y = "66.25mm"
+width = "42mm"
+height = "5mm"
+paragraph-style = "value-small"
+
+[frames.address-email]
+x = "152mm"
+y = "78.25mm"
+width = "42mm"
+height = "5mm"
+paragraph-style = "value-small"
+
+[frames.contact-kana]
+x = "35mm"
+y = "85.5mm"
+width = "110mm"
+height = "4mm"
+paragraph-style = "kana"
+
+[frames.contact]
+x = "18mm"
+y = "95.5mm"
+width = "130mm"
+height = "11mm"
+paragraph-style = "value"
+
+[frames.contact-phone]
+x = "152mm"
+y = "90.25mm"
+width = "42mm"
+height = "5mm"
+paragraph-style = "value-small"
+
+[frames.contact-email]
+x = "152mm"
+y = "102.25mm"
+width = "42mm"
+height = "5mm"
+paragraph-style = "value-small"
+
+[frames.licenses]
+x = "16.75mm"
+y = "135.25mm"
+width = "50zw"
+height = "43.5mm"
+paragraph-style = "row"
+
+[frames.jis-motive]
+x = "18mm"
+y = "194mm"
+width = "114mm"
+height = "41mm"
+paragraph-style = "free"
+
+[frames.mhlw-motive]
+x = "18mm"
+y = "194mm"
+width = "174mm"
+height = "41mm"
+paragraph-style = "free"
+
+[frames.commute]
+x = "137mm"
+y = "193.5mm"
+width = "56mm"
+height = "5mm"
+paragraph-style = "value-end"
+
+[frames.dependents]
+x = "137mm"
+y = "205.5mm"
+width = "56mm"
+height = "5mm"
+paragraph-style = "value-end"
+
+[frames.spouse]
+x = "136mm"
+y = "225mm"
+width = "28mm"
+height = "5mm"
+paragraph-style = "value-center"
+
+[frames.spouse-support]
+x = "166mm"
+y = "225mm"
+width = "28mm"
+height = "5mm"
+paragraph-style = "value-center"
+
+[frames.wishes]
+x = "18mm"
+y = "250.5mm"
+width = "174mm"
+height = "30.5mm"
+paragraph-style = "free"
+
+# Rules of the tables (root ADR 0525)
+
+[paths.p1-history-outer]
+path = "M 15 113 L 195 113 L 195 281 L 15 281 Z"
+line-style = "outer"
+
+[paths.p1-history-rules]
+path = "M 15 121 L 195 121 M 15 129 L 195 129 M 15 137 L 195 137 M 15 145 L 195 145 M 15 153 L 195 153 M 15 161 L 195 161 M 15 169 L 195 169 M 15 177 L 195 177 M 15 185 L 195 185 M 15 193 L 195 193 M 15 201 L 195 201 M 15 209 L 195 209 M 15 217 L 195 217 M 15 225 L 195 225 M 15 233 L 195 233 M 15 241 L 195 241 M 15 249 L 195 249 M 15 257 L 195 257 M 15 265 L 195 265 M 15 273 L 195 273 M 32.5 113 L 32.5 281 M 43 113 L 43 281"
+line-style = "rule"
+
+[paths.p2-history-outer]
+path = "M 15 15 L 195 15 L 195 119 L 15 119 Z"
+line-style = "outer"
+
+[paths.p2-history-rules]
+path = "M 15 23 L 195 23 M 15 31 L 195 31 M 15 39 L 195 39 M 15 47 L 195 47 M 15 55 L 195 55 M 15 63 L 195 63 M 15 71 L 195 71 M 15 79 L 195 79 M 15 87 L 195 87 M 15 95 L 195 95 M 15 103 L 195 103 M 15 111 L 195 111 M 32.5 15 L 32.5 119 M 43 15 L 43 119"
+line-style = "rule"
+
+[paths.p2-licenses-outer]
+path = "M 15 125 L 195 125 L 195 181 L 15 181 Z"
+line-style = "outer"
+
+[paths.p2-licenses-rules]
+path = "M 15 133 L 195 133 M 15 141 L 195 141 M 15 149 L 195 149 M 15 157 L 195 157 M 15 165 L 195 165 M 15 173 L 195 173 M 32.5 125 L 32.5 181 M 43 125 L 43 181"
+line-style = "rule"
+
+[paths.p1-person-narrow-outer]
+path = "M 15 26 L 150 26 L 150 58 L 15 58 Z"
+line-style = "outer"
+
+[paths.p1-person-narrow-rules]
+path = "M 15 50 L 150 50 M 120 50 L 120 58"
+line-style = "rule"
+
+[paths.p1-person-narrow-kana]
+path = "M 15 32 L 150 32"
+line-style = "kana"
+
+[paths.p1-person-wide-outer]
+path = "M 15 26 L 195 26 L 195 58 L 15 58 Z"
+line-style = "outer"
+
+[paths.p1-person-wide-rules]
+path = "M 15 50 L 195 50 M 165 50 L 165 58"
+line-style = "rule"
+
+[paths.p1-person-wide-kana]
+path = "M 15 32 L 195 32"
+line-style = "kana"
+
+[paths.p1-address-outer]
+path = "M 15 60 L 195 60 L 195 108 L 15 108 Z"
+line-style = "outer"
+
+[paths.p1-address-rules]
+path = "M 15 84 L 195 84 M 150 60 L 150 108 M 150 72 L 195 72 M 150 96 L 195 96"
+line-style = "rule"
+
+[paths.p1-address-kana]
+path = "M 15 66 L 150 66 M 15 90 L 150 90"
+line-style = "kana"
+
+[paths.p2-wishes-outer]
+path = "M 15 243 L 195 243 L 195 283 L 15 283 Z"
+line-style = "outer"
+
+[paths.p2-jis-motive-outer]
+path = "M 15 187 L 135 187 L 135 237 L 15 237 Z"
+line-style = "outer"
+
+[paths.p2-jis-family-outer]
+path = "M 135 187 L 195 187 L 195 237 L 135 237 Z"
+line-style = "outer"
+
+[paths.p2-jis-family-rules]
+path = "M 135 199 L 195 199 M 135 211 L 195 211 M 165 211 L 165 237"
+line-style = "rule"
+
+[paths.p2-mhlw-motive-outer]
+path = "M 15 187 L 195 187 L 195 237 L 15 237 Z"
+line-style = "outer"
