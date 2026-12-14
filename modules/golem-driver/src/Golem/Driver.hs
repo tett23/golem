@@ -111,7 +111,7 @@ import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower (numberWord)
-import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
+import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
@@ -208,7 +208,7 @@ standaloneSvg file width height entry styleFile = do
           Right bytes ->
             first
               (\ds -> ProjectFailure ds (infos bytes))
-              (first rfDiagnostics (readSourceFile fid path bytes) >>= loadStyle fid . Just)
+              (first rfDiagnostics (readTomlFile fid path bytes) >>= loadStyle fid . Just)
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR
 0431), which is built only when it is chosen.
@@ -1087,7 +1087,7 @@ independentBleed files infos
         Right rel -> do
           bytes <- filesRead files rel
           let fid = case Map.lookupMax infos of Nothing -> FileId 0; Just (FileId n, _) -> FileId (n + 1)
-          pure $ case readSourceFile fid "style.toml" bytes of
+          pure $ case readTomlFile fid "style.toml" bytes of
             Right src
               | Right style <- parseStyle fid src ->
                   (Map.insert fid (readInfo "style.toml" bytes) infos, Just (mkSpan fid 0 0, maybe 0 pageBleed (stPage style)))

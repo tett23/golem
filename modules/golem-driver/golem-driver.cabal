@@ -209,6 +209,7 @@ test-suite golem-driver-page-test
     CaptionSidenoteIndentSpec
     CaptionSidenoteParagraphsSpec
     ChapterNotesSpec
+    CrlfSpec
     EndnotesSpec
     CompressedNoteMarksSpec
     FigureSpec

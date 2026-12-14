@@ -48,13 +48,19 @@ data LineCol = LineCol {lcLine :: !Int, lcColumn :: !Int}
 lineCount :: LineIndex -> Int
 lineCount li = snd (bounds (liStarts li)) + 1
 
+{- | The start and the end of a line, without its newline: LF, or CRLF
+(root ADR 0685). A lone CR stays in the line.
+-}
 lineStartAndEnd :: LineIndex -> Int -> (Int, Int)
 lineStartAndEnd li n =
   let starts = liStarts li
+      s = starts ! n
       e
-        | n + 1 < lineCount li = starts ! (n + 1) - 1
+        | n + 1 < lineCount li =
+            let lf = starts ! (n + 1) - 1
+             in if lf > s && BS.index (liBytes li) (lf - 1) == 13 then lf - 1 else lf
         | otherwise = BS.length (liBytes li)
-   in (starts ! n, e)
+   in (s, e)
 
 -- | 行の末尾（改行の直前）のバイト位置。行がなければ Nothing。
 lineEndOffset :: LineIndex -> Int -> Maybe Int

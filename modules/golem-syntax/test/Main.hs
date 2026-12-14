@@ -30,6 +30,15 @@ main = enterPackageDirectory >> defaultMain tests
 boundaries :: Text -> [Int]
 boundaries t = scanl (+) 0 [BS.length (TE.encodeUtf8 (T.singleton c)) | c <- T.unpack t]
 
+{- | The boundaries that are positions in a line: not between the CR and
+the LF of a CRLF, which ends the line before its CR (root ADR 0685).
+-}
+positions :: Text -> [Int]
+positions t = filter (`notElem` insideCrlf) (boundaries t)
+  where
+    bs = TE.encodeUtf8 t
+    insideCrlf = [i | i <- BS.elemIndices 10 bs, i > 0, BS.index bs (i - 1) == 13]
+
 -- | A list-based line index measuring columns with the given function.
 naiveLineCol :: (BS.ByteString -> Int) -> Text -> Int -> LineCol
 naiveLineCol measure t off =
@@ -64,17 +73,17 @@ tests =
         ],
       testProperty "offset -> line/col -> offset" $ property $ do
         t <- forAll genText
-        off <- forAll (Gen.element (boundaries t))
+        off <- forAll (Gen.element (positions t))
         let li = mkLineIndex t
         lineColToOffset li (offsetToLineCol li off) === Just off,
       testProperty "offset -> utf16 line/col -> offset" $ property $ do
         t <- forAll genText
-        off <- forAll (Gen.element (boundaries t))
+        off <- forAll (Gen.element (positions t))
         let li = mkLineIndex t
         utf16LineColToOffset li (offsetToUtf16LineCol li off) === Just off,
       testProperty "offset -> utf8 line/col -> offset (golem-lsp ADR 0002)" $ property $ do
         t <- forAll genText
-        off <- forAll (Gen.element (boundaries t))
+        off <- forAll (Gen.element (positions t))
         let li = mkLineIndex t
         utf8LineColToOffset li (offsetToUtf8LineCol li off) === Just off,
       testProperty "the line index agrees with a naive list-based index (golem-lsp ADR 0002)" $ property $ do
@@ -99,6 +108,17 @@ tests =
         lineEndOffset li 1 @?= Just 9
         lineEndOffset li 2 @?= Nothing
         lineEndOffset (mkLineIndex "a\n") 1 @?= Just 2,
+      testCase "root_adr0685_i2_line_end: CRLF ends a line before its CR, and the next line starts at column 0" $ do
+        let li = mkLineIndex "絵😀\r\n二行目\r\n"
+        lineEndOffset li 0 @?= Just 7
+        lineText li 0 @?= "絵😀"
+        lineText li 1 @?= "二行目"
+        offsetToUtf16LineCol li 9 @?= LineCol 1 0
+        utf16LineColToOffset li (LineCol 0 3) @?= Just 7
+        utf16LineColToOffset li (LineCol 0 4) @?= Nothing
+        utf8LineColToOffset li (LineCol 0 8) @?= Nothing
+        -- a lone CR is not a newline: it stays in the line
+        lineText (mkLineIndex "a\rb\n") 0 @?= "a\rb",
       -- The time-out only detects a hang, 30 seconds as every other
       -- (docs/adr/0073). The test takes about 0.06 s (2026-10), while a
       -- search linear in the line count would make the 100001 round trips

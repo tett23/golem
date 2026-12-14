@@ -261,8 +261,9 @@ Ws <- [ \t]+ { () }
 Sp :: ()
 Sp <- Ws? { () }
 
+# A newline is LF or CRLF; a CR before LF never starts text (root ADR 0685).
 Nl :: ()
-Nl <- '\n' { () }
+Nl <- '\r\n' { () } / '\n' { () }
 
 EOL :: ()
 EOL <- Sp (Nl / !.) { () }
@@ -281,7 +282,7 @@ BlockStart <- '---' Sp (Nl / !.) { () }
             / '=' [ \t:] { () }
             / '|' { () }
             / '```' { () }
-            / '>' ([ \t\n] / !.) { () }
+            / '>' ([ \t] / Nl / !.) { () }
             / '@' [a-z] { () }
             / '@!' { () }
 
@@ -339,7 +340,7 @@ Inline <- Escape { () }
         / LineContinuation(ind) { () }
 
 Text :: ()
-Text <- (![\[\\\n] !'%%' !NumberOpen .)+ { () }
+Text <- (![\[\\\n] !'\r\n' !'%%' !NumberOpen .)+ { () }
 
 # The number shorthand ##N## (golem-parser ADR 0011): ## followed by an
 # ASCII digit opens it wherever text may be written. The grammar reads up
@@ -356,10 +357,10 @@ NumberMark :: ()
 NumberMark <- '##' { () }
 
 NumberBody :: ()
-NumberBody <- (![#\n\[\]|\\] !'%%' .)+ { () }
+NumberBody <- (![#\n\[\]|\\] !'\r\n' !'%%' .)+ { () }
 
 Escape :: ()
-Escape <- '\\' ![\n] . { () }
+Escape <- '\\' !Nl . { () }
 
 # A backslash at the end of a line breaks the line in the paragraph; the
 # next line must continue the paragraph (docs/adr ADR 0016). A newline at
@@ -368,7 +369,7 @@ HardBreak(ind :: Int) :: ()
 HardBreak <- Backslash LineContinuation(ind) &. { () }
 
 Backslash :: ()
-Backslash <- '\\' &'\n' { () }
+Backslash <- '\\' &Nl { () }
 
 # a backslash that escapes nothing: before a newline that does not continue
 # the paragraph, or at the end of input
@@ -439,14 +440,14 @@ ArgValue <- StringLit { () }
 Word :: ()
 # A proof-looking value after key= keeps its equals sign in the word so the
 # missing-quote diagnostic covers the entire value.
-Word <- '%%=' (![ \t\n\]:|\["\\] .)* { () }
-      / (![ \t\n\]:|=\["\\] .)+ { () }
+Word <- '%%=' (![ \t\n\]:|\["\\] !'\r\n' .)* { () }
+      / (![ \t\n\]:|=\["\\] !'\r\n' .)+ { () }
 
 Eq :: ()
 Eq <- '=' { () }
 
 StringLit :: ()
-StringLit <- '"' ('\\' . / !["\n] .)* '"' { () }
+StringLit <- '"' ('\\' ('\r\n' / .) / !["\n] !'\r\n' .)* '"' { () }
 
 ProseSlots(ind :: Int) :: ()
 ProseSlots <- Sp Colon Sp ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))* { () }
@@ -475,7 +476,7 @@ SlotInline <- Escape { () }
             / LineContinuation(ind) { () }
 
 SlotText :: ()
-SlotText <- (![\[\\\n|\]] !'%%' !NumberOpen .)+ { () }
+SlotText <- (![\[\\\n|\]] !'\r\n' !'%%' !NumberOpen .)+ { () }
 
 # ------------------------------------------------------------ expressions
 
@@ -754,7 +755,7 @@ TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak? { length cs }
 # (docs/adr ADR 0016); it throws hard_break so that the row stays a row
 # (golem-parser ADR 0010)
 RowBreak :: ()
-RowBreak <- &('\\' ('\n' / !.)) BadBreak { () }
+RowBreak <- &('\\' (Nl / !.)) BadBreak { () }
 
 TableCellAndPipe :: ()
 TableCellAndPipe <- Pipe TableCell &(Pipe) { () }
@@ -774,7 +775,7 @@ CellInline <- Escape { () }
             / CellText { () }
 
 CellText :: ()
-CellText <- (![\[\\\n|] !'%%' !NumberOpen .)+ { () }
+CellText <- (![\[\\\n|] !'\r\n' !'%%' !NumberOpen .)+ { () }
 
 TableDelimiter(ind :: Int) :: ()
 TableDelimiter <- Ind(ind) (Pipe Delim)+ Pipe Sp { () }
@@ -798,7 +799,7 @@ QuoteParagraph(ind :: Int) :: ()
 QuoteParagraph <- Ind(ind) QuoteMark Ws Inline(quoted ind)+ (Nl / !.) { () }
 
 QuoteMark :: ()
-QuoteMark <- '>' &([ \t\n] / !.) { () }
+QuoteMark <- '>' &([ \t] / Nl / !.) { () }
 
 # A fence of quote or prose (root ADR 0696): paragraphs parted by blank
 # lines up to the closing fence, read as the paragraphs outside it.
@@ -827,7 +828,7 @@ Lang :: ()
 Lang <- [a-zA-Z0-9_+\-]+ { () }
 
 CodeLine :: ()
-CodeLine <- (![\n] .)* Nl { () }
+CodeLine <- (!Nl .)* Nl { () }
 
 CodeClose(ind :: Int) :: ()
 CodeClose <- Ind(ind) Fence Sp (Nl / !.) { () }
@@ -844,7 +845,7 @@ SkipParagraph :: ()
 SkipParagraph <- Rest { () }
 
 SkipLine :: ()
-SkipLine <- (![\n] .)* { () }
+SkipLine <- (!Nl .)* { () }
 
 SkipAll :: ()
 SkipAll <- .* { () }
@@ -870,13 +871,13 @@ SkipReserved <- SkippedReserved { () }
 SkippedReserved :: ()
 SkippedReserved <- '[!' ReservedBracketBody ']' { () }
                  / '[!' { () }
-                 / '@!' (![\n] .)* { () }
+                 / '@!' (!Nl .)* { () }
                  / '..' { () }
 
 # Up to the ] that closes [! on the same line.
 ReservedBracketBody :: ()
-ReservedBracketBody <- ( '\\' ![\n] .
-                       / '%%' (!'%%' ![\n] .)* '%%'
+ReservedBracketBody <- ( '\\' !Nl .
+                       / '%%' (!'%%' !Nl .)* '%%'
                        / '[' ReservedBracketBody ']'
-                       / ![\[\]\\\n] .
+                       / ![\[\]\\\n] !'\r\n' .
                        )* { () }

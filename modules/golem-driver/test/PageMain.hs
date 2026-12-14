@@ -8,6 +8,7 @@ import CaptionSidenoteIndentSpec (captionSidenoteIndentTests)
 import CaptionSidenoteParagraphsSpec (captionSidenoteParagraphsTests)
 import ChapterNotesSpec
 import CompressedNoteMarksSpec (compressedNoteMarksTests)
+import CrlfSpec (crlfTests)
 import DropCapsSpec (dropCapsTests)
 import EndnotesSpec (endnoteTests)
 import FigureCaptionPlacementSpec qualified
@@ -107,6 +108,7 @@ tests =
       testGroup "blocks around the frames of wrap around (root ADR 0456)" aroundBlocksTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,
       pageStartsTests,
+      crlfTests,
       pageMapTests,
       testGroup "paragraph separator (docs/adr ADR 0013)" separatorTests,
       testGroup "hard line breaks (docs/adr ADR 0016)" hardBreakTests,

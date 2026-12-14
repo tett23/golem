@@ -277,7 +277,8 @@ jobs:
       # root ADR 0682 I3 among them (root ADR 0668):
       # - the test writes its input with writeFile, appendFile or the stdin of
       #   readCreateProcessWithExitCode, which write CRLF on Windows, and golem
-      #   rejects CR with G01003 as its specification says
+      #   rejects the CR of manifest.toml, style.toml and .emet with G01003 as
+      #   its specification says (a manuscript takes CRLF, root ADR 0685)
       # - golem new and the tests' listings write paths with the native
       #   separator (book\manifest.toml), and the tests expect /
       # - a Windows file name cannot have a quotation mark
