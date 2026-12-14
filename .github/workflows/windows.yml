@@ -178,8 +178,10 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 30
         run: |
-          $dirs = pwsh -NoProfile -File scripts/windows/fetch-deps.ps1
+          $dirs = @(pwsh -NoProfile -File scripts/windows/fetch-deps.ps1)
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          $dirs = @($dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) })
+          if ($dirs.Count -ne 2) { throw "fetch-deps.ps1 printed $($dirs.Count) directories" }
           $dirs | Add-Content -LiteralPath $env:GITHUB_PATH
           $dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ }
           rustc "+$((Select-String -Path scripts/fetch-sofel.sh -Pattern '^RUST_VERSION=(.+)$').Matches[0].Groups[1].Value)" --version --verbose

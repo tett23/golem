@@ -488,6 +488,15 @@ debug の RTS ではスイートがおよそ 2 倍遅くなり、プルリクエ
 プルリクエストの CI は、このフラグを使わない。
 [code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
 
+## windows.yml
+
+出版社が使う Windows の golem が、Linux と同じ原稿から同じ出力を作ることを確かめる。[index reading="windows.yml": windows.yml]
+[code: .github/workflows/windows.yml] は、プルリクエスト、[code: main] への push、夜間と手で起動したときに動き、文書だけの変更ではビルドとテストを省く。
+[code: native] ジョブが [code: windows-latest] と [code: ubuntu-24.04] で golem と golem-cli-test をネイティブに組み、[code: scripts/windows/outputs.ps1] で同じ入力から出力を作る。
+[code: compare] ジョブは、両 OS の出力の長さと SHA-256 を [code: scripts/windows/compare.sh] で照合し、一バイトでも違えば失敗する。
+Windows の wasmtime と sofel は、[code: scripts/windows/fetch-deps.ps1] が POSIX の取得のスクリプトと同じ版で用意し、DLL としてリンクする。
+wasmtime か sofel の版を上げるときは、このワークフローも通ることを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0668-native-windows-ci.md]（root ADR 0668「Windows ネイティブで suite を検査し Linux の出力と照合する」）]
+
 ## 取り消しと時間
 
 同じプルリクエストに新しいコミットを push すると、走っている前の実行は取り消される。
