@@ -223,6 +223,7 @@ pretty root = T.unlines (map line (withPositions (FileId 0) root))
         <> T.pack (show (spanEnd (posSpan p)))
         <> maybe "" (\t -> " \"" <> T.concatMap esc t <> "\"") (posText p)
     esc '\n' = "\\n"
+    esc '\r' = "\\r"
     esc '"' = "\\\""
     esc '\\' = "\\\\"
     esc c = T.singleton c

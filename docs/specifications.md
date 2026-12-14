@@ -7331,6 +7331,7 @@ G02035（`@table` のコマンドを指した CSV の誤り）は、G02085 に�
 LSP は、プロジェクトの段階の diagnostics を位置の指すファイルに載せ、どのファイルも指さない diagnostic を `manifest.toml` に載せる。
 
 構文の段階のコード（G01001 から G01003、G01010 から G01022、G01029）は、出す条件、メッセージ、位置を [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md) が定める。
+原稿の G01003 の条件、メッセージ、位置は [root ADR 0685](adr/0685-read-manuscripts-with-crlf.md) が定める。
 
 静的パスは、原稿の AST と評価前に揃う宣言を照合する（[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)）。
 未知のコマンド名は、ブロックでは G02009、インラインでは G02022 を名前の位置に出す。
@@ -7456,6 +7457,20 @@ Emet やプラグインが受け取るキーワードは、解決先のコマン
 読み込みの段階（BOM、UTF-8、CR の検査）は、原稿のほかに `manifest.toml` と `style.toml` にも行い、失敗したファイルの位置で表示する。
 `style.toml` の G01003 には、`golem fmt` で直す修正案を付けない（`golem fmt` は `style.toml` を整形しない）。
 
+原稿は、LF と CRLF を改行として読み、LF の前にない CR（単独の CR）だけを G01003 とする（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。
+G01003 の位置は、最初の単独の CR の 1 バイトである。
+`manifest.toml` と `style.toml` では、CRLF の CR も G01003 とする。
+章、取り込んだ原稿、LSP のエディタのバッファは、同じ読み込みの規則を使う。
+
+CRLF を読んだ後の構文木と位置は、次のとおりである。
+CST の改行の字句は、読んだ LF か CRLF をそのまま持つので、CST から元の原稿を復元できる。
+AST の値では、コードの行から末尾の改行（LF か CRLF）を取り除く。
+校正のコメントの中の CRLF と、文字列の中のエスケープした CRLF は、LF として扱う。
+そのため、LF の原稿と、その LF を CRLF に置き換えた原稿からは、位置のほかは同じ AST と組版結果を得る。
+構文と評価の diagnostic の範囲は、CRLF の 2 バイトを含めて元の UTF-8 で数える。
+行と列では CRLF で一行進み、CRLF の直後が次の行の列 0 になる。
+行の末尾は CRLF の CR の前である。
+
 表のファイル（CSV と TSV）は、表のファイルのための読み込みの段階で検査する（[golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)）。
 UTF-8 として不正なバイト列は、原稿と同じく G01001 とする。
 先頭の BOM は読み飛ばし、G01002 にしない。
@@ -7483,7 +7498,7 @@ CRLF は受け付け、LF の前にない CR（単独の CR）を G02082 とす�
 端が 0 なら、`lines` ではファイルの行を外れた範囲として G02037、`highlight` ではそのコードにない行として G02069 とする。
 端のない範囲と、`a...3` や `-a` のように端が数でない項目は G02110 とする。
 一般の式の範囲の負の端（`[= -2...3]`）は、これまでどおり値として受け付ける。
-LSP では、エディタで開いているファイルの BOM と CR も G01002 と G01003 にするが、プロジェクトの読み込みは止めない。
+LSP では、エディタで開いているファイルの BOM と単独の CR も G01002 と G01003 にするが、プロジェクトの読み込みは止めない。
 
 プロジェクトの外のファイルに構文エラーがあるときは、構文の diagnostics だけを出し、評価の diagnostics を出さない。
 プロジェクトの外のファイルの評価は、変数のファイルと `.emet` の取り込みを解かない（「定義の取り込み」の節、[root ADR 0455](adr/0455-resolve-variable-imports-through-the-import-graph.md)）。
@@ -8113,6 +8128,7 @@ HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素�
 経路は、子の種類と、同じ種類の兄弟の中で 0 から数えた添字を根からの順に記録する。
 `resolveAnchorV1` に今の原稿と経路を渡すと、対応するノードの元の UTF-8 バイト区間か、該当なしを返す。
 アンカーでは CRLF を一つの改行として解析し、元のバイト範囲とハッシュを保つ。
+アンカーは原稿の構文解析と同じ CST を使うので、そのバイト区間は diagnostic の範囲と同じく元の UTF-8 を指す（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。
 
 ### ページの始まりの原稿の位置
 
@@ -10037,7 +10053,7 @@ AST はエスケープした文字を残すので、エスケープを外すと 
 ### 引数なしの `golem fmt` と回復できる原稿
 
 引数なしの `golem fmt` は、プロジェクトを読み込み、そのソース（章と、`@import` で読むファイル）を整形する。
-原稿の CR で読み込みが止まっても、CR を含む原稿を整形できる（[golem-fmt ADR 0004](golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md)）。
+原稿の単独の CR で読み込みが止まっても、単独の CR を含む原稿を整形できる（[golem-fmt ADR 0004](golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md)）。
 その手順は次のとおりである。
 
 1. 読み込みが失敗し、エラーの diagnostic がすべて原稿のファイルの G01003 であれば、そのファイルの中身を前処理にかけたものを `loadProjectWith` の差し替え（LSP が未保存の編集を渡すのと同じ仕組み）に加えて、読み込み直す。

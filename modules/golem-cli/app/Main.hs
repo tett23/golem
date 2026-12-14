@@ -36,7 +36,7 @@ import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
-import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
+import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
@@ -580,7 +580,7 @@ kinsoku path schema useSnapshot
               bytes <- readSnapshotFile snap root file
               let sources = Map.singleton fid (maybe (SourceInfo file (mkLineIndex "")) (readInfo file) bytes)
                   -- style.toml passes the reading stage first, as in evaluateProject
-                  text = first rfDiagnostics (traverse (readSourceFile fid file) bytes)
+                  text = first rfDiagnostics (traverse (readTomlFile fid file) bytes)
               case text >>= \t -> (t,) <$> loadStyle fid t of
                 Left ds -> putHuman sources ds >> pure (ExitFailure 1)
                 Right (t, resolved) -> do

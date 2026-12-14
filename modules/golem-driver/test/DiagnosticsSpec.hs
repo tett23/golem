@@ -32,8 +32,8 @@ import Test.Tasty.HUnit
 -- | The reading stage of every file of a project (golem-parser ADR 0009).
 readingTests :: [TestTree]
 readingTests =
-  [ testCase "an imported file with CRLF is shown at its path" $
-      withChapters "" [("a.gm", "@import y.gm * as y\n\n一。\n")] [("y.gm", "a\r\nb\n")] $ \tmp -> do
+  [ testCase "an imported file with a bare CR is shown at its path (root ADR 0685)" $
+      withChapters "" [("a.gm", "@import y.gm * as y\n\n一。\n")] [("y.gm", "a\rb\r\n")] $ \tmp -> do
         (codes, out) <- checked tmp
         codes @?= [DiagnosticCode "G01003"]
         assertBool (T.unpack out) ("y.gm:1:2:" `T.isPrefixOf` out),

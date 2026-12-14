@@ -91,7 +91,9 @@
 = [strong: 改行コード]
   行の終わりを表す文字です。[index reading=かいぎょうこーど: 改行コード]
   LF と、CR に LF を続けた CRLF があります。
-  Golem のファイルは LF に限り、CR を含むとエラーになります。
+  Golem は、原稿の改行として LF と CRLF を読みます。
+  原稿に LF の前にない CR があるとエラーになります。
+  [code: manifest.toml]、[code: style.toml]、関数のファイルの改行は LF に限ります。
   「[ref-title text-files]」（[ref-page text-files] ページ）。
 = [strong: Unicode の正規化]
   見た目や意味が同じとされる別の文字を、一つの文字にそろえる処理です。[index reading=ゆにこーどのせいきか: Unicode の正規化][note: The Unicode Standard。[code: https://www.unicode.org/versions/latest/]]

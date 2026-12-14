@@ -12,8 +12,9 @@
 InDesign のブックでは個々のドキュメントがそれぞれスタイルを持ち、それらをそろえる操作が要りますが、Golem の一冊の本は [code: style.toml] を一つだけ持ちます。
 章のファイルは体裁を持たないので、章のあいだで体裁が食い違うことはありません。
 
-[code: manifest.toml] と [code: style.toml] も、原稿と同じく文字コードは UTF-8、改行は LF とし、BOM を付けません（「[ref-title text-files]」、[ref-page text-files] ページ）。
-BOM や CR があると、原稿と同じエラー（G01002、G01003）が出ます。
+[code: manifest.toml] と [code: style.toml] も、原稿と同じく文字コードは UTF-8 とし、BOM を付けません（「[ref-title text-files]」、[ref-page text-files] ページ）。
+ただし、原稿と違って改行は LF に限ります。
+BOM や CR（CRLF の CR を含みます）があると、原稿と同じコードのエラー（G01002、G01003）が出ます。
 
 ## マニフェストの全体
 

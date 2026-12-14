@@ -2,7 +2,7 @@
 # 原稿の記法
 
 原稿は、拡張子が [code: .gm] のテキストのファイルに書きます。
-文字コードは UTF-8、改行は LF で保存し、BOM を付けません。
+文字コードは UTF-8、改行は LF か CRLF で保存し、BOM を付けません。
 この決まりの理由は「[ref-title text-files]」（[ref-page text-files] ページ）で説明しました。
 
 Golem の記法は二つの層に分かれます。

@@ -1,9 +1,10 @@
--- | The reading stage before parsing (golem-parser ADR 0002, ADR 0009).
+-- | The reading stage before parsing (golem-parser ADR 0002, ADR 0009, root ADR 0685).
 module Golem.Parser.Read
   ( readSource,
     checkText,
     ReadFailure (..),
     readSourceFile,
+    readTomlFile,
     readInfo,
     readTableSource,
     checkTableText,
@@ -11,6 +12,7 @@ module Golem.Parser.Read
 where
 
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -18,7 +20,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8', decodeUtf8Lenient)
 import Data.Text.Unsafe (lengthWord8)
 import Golem.Syntax
-import Golem.Syntax.Read (checkSourceText, invalidOffset, readSourceBytes)
+import Golem.Syntax.Read (bomDiagnostic, invalidOffset, readSourceBytes)
 
 {- | A failure of the reading stage ('readSource'). The file that failed is
 in the table too, with its line index, so that the diagnostics show where
@@ -29,12 +31,24 @@ data ReadFailure = ReadFailure
     rfSources :: !(Map FileId SourceInfo)
   }
 
-{- | Rejects a BOM at the start, invalid UTF-8 and any CR, in this order;
-only the first that applies is reported (golem-syntax's 'readSourceBytes',
-shared with golem-emet, docs/adr/0173).
+{- | Rejects a BOM at the start, invalid UTF-8 and a CR not before an LF
+(a bare CR), in this order; only the first that applies is reported. LF
+and CRLF both end a line of a manuscript (root ADR 0685).
 -}
 readSource :: FileId -> ByteString -> Either [Diagnostic] Text
-readSource = readSourceBytes
+readSource fid bs
+  | "\xEF\xBB\xBF" `BS.isPrefixOf` bs = Left [bomDiagnostic fid]
+  | otherwise = case decodeUtf8' bs of
+      Left _ -> Left [invalidDiagnostic fid bs]
+      Right t -> case checkText fid t of
+        [] -> Right t
+        ds -> Left ds
+
+-- | G01001 at the first byte that is not UTF-8.
+invalidDiagnostic :: FileId -> ByteString -> Diagnostic
+invalidDiagnostic fid bs =
+  let bad = invalidOffset bs
+   in diagnostic "G01001" Error (mkSpan fid bad (bad + 1)) "UTF-8 として不正なバイト列があります"
 
 {- | The reading stage of a table file, a CSV or a TSV (golem-eval ADR
 0004): invalid UTF-8 is G01001, as in a source file; a BOM at the start is
@@ -43,9 +57,7 @@ its bytes); a CR not before an LF is G02082. CRLF is not an error.
 -}
 readTableSource :: FileId -> ByteString -> Either [Diagnostic] Text
 readTableSource fid bs = case decodeUtf8' bs of
-  Left _ ->
-    let bad = invalidOffset bs
-     in Left [diagnostic "G01001" Error (mkSpan fid bad (bad + 1)) "UTF-8 として不正なバイト列があります"]
+  Left _ -> Left [invalidDiagnostic fid bs]
   Right t -> case checkTableText fid t of
     [] -> Right t
     ds -> Left ds
@@ -54,22 +66,36 @@ readTableSource fid bs = case decodeUtf8' bs of
 is not before an LF, G02082 (golem-eval ADR 0004). At most one diagnostic.
 -}
 checkTableText :: FileId -> Text -> [Diagnostic]
-checkTableText fid = go 0
+checkTableText fid t =
+  [diagnostic "G02082" Error (mkSpan fid i (i + 1)) "単独の CR があります。表のファイルの改行は LF か CRLF に限ります" | Just i <- [bareCr t]]
+
+-- | The byte offset of the first CR that is not before an LF.
+bareCr :: Text -> Maybe Int
+bareCr = go 0
   where
     go !off t = case T.break (== '\r') t of
       (pre, rest) -> case T.uncons rest of
-        Nothing -> []
+        Nothing -> Nothing
         Just (_, r) -> case T.uncons r of
           Just ('\n', r') -> go (off + lengthWord8 pre + 2) r'
-          _ ->
-            let i = off + lengthWord8 pre
-             in [diagnostic "G02082" Error (mkSpan fid i (i + 1)) "単独の CR があります。表のファイルの改行は LF か CRLF に限ります"]
+          _ -> Just (off + lengthWord8 pre)
 
 {- | 'readSource' for the file at @path@: on failure, the diagnostics and
 the file's entry in the source table.
 -}
 readSourceFile :: FileId -> FilePath -> ByteString -> Either ReadFailure Text
-readSourceFile fid path bs = case readSource fid bs of
+readSourceFile = readFileWith readSource
+
+{- | The reading stage of manifest.toml and style.toml: a BOM at the start,
+invalid UTF-8 and any CR, CRLF too, in this order (golem-syntax's
+'readSourceBytes', golem-parser ADR 0009); CRLF of a manuscript does not
+change it (root ADR 0685).
+-}
+readTomlFile :: FileId -> FilePath -> ByteString -> Either ReadFailure Text
+readTomlFile = readFileWith readSourceBytes
+
+readFileWith :: (FileId -> ByteString -> Either [Diagnostic] Text) -> FileId -> FilePath -> ByteString -> Either ReadFailure Text
+readFileWith reader fid path bs = case reader fid bs of
   Left ds -> Left (ReadFailure ds (Map.singleton fid (readInfo path bs)))
   Right t -> Right t
 
@@ -81,7 +107,15 @@ readInfo :: FilePath -> ByteString -> SourceInfo
 readInfo path = SourceInfo path . mkLineIndex . decodeUtf8Lenient
 
 {- | The checks of 'readSource' left after decoding: a BOM (U+FEFF at the
-start) and CR. At most one diagnostic.
+start), then the first bare CR, G01003 (root ADR 0685). At most one
+diagnostic.
 -}
 checkText :: FileId -> Text -> [Diagnostic]
-checkText = checkSourceText
+checkText fid t
+  | "\xFEFF" `T.isPrefixOf` t = [bomDiagnostic fid]
+  | otherwise =
+      [ (diagnostic "G01003" Error (mkSpan fid i (i + 1)) "単独の CR があります。原稿の改行は LF か CRLF に限ります")
+          { diagFixes = [Fix "golem fmt で LF に直す" []]
+          }
+      | Just i <- [bareCr t]
+      ]

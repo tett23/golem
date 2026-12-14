@@ -36,7 +36,7 @@ isTriviaP p = pkind p `elem` [KWhitespace, KComment, KNewline]
 significant :: [P] -> [P]
 significant = filter (not . isTriviaP)
 
-{- | Lower a CST parsed from LF source and retain the original UTF-8 byte
+{- | Lower a CST parsed from LF or CRLF source and retain the original UTF-8 byte
 ranges of its written characters and their CST nodes for the source map
 (root ADR 0663). The origins take no part in comparing or showing spans.
 -}
@@ -167,8 +167,13 @@ codeBlock cs =
    in CodeBlock lang (arguments (significant cs)) ls
   where
     stripIndent n t = let (pre, rest) = T.splitAt n t in if T.all (== ' ') pre then rest else t
-    dropNewline t = fromMaybe t (T.stripSuffix "\n" t)
-    withoutNewline sp t = if "\n" `T.isSuffixOf` t then mkSpan (spanFile sp) (spanStart sp) (spanEnd sp - 1) else sp
+    -- the newline of a code line is LF or CRLF (root ADR 0685)
+    newlineLength t
+      | "\r\n" `T.isSuffixOf` t = 2
+      | "\n" `T.isSuffixOf` t = 1
+      | otherwise = 0
+    dropNewline t = T.dropEnd (newlineLength t) t
+    withoutNewline sp t = mkSpan (spanFile sp) (spanStart sp) (spanEnd sp - newlineLength t)
 
 {- | The commands written in a row and their body (root ADR 0459). A
 command with an indented body ends the commands: those after it are
@@ -302,8 +307,9 @@ inline inCode = \case
   PN NNumberShorthand sp cs -> [Located sp (NumberShorthand (T.concat [t | PT _ _ t <- cs]))]
   PN _ _ cs -> concatMap (inline inCode) cs
 
+-- | The text of a proof comment, its CRLF read as LF (root ADR 0685).
 proofText :: Text -> Text
-proofText = T.strip . dropEnd . T.drop 3
+proofText = T.strip . T.replace "\r\n" "\n" . dropEnd . T.drop 3
   where
     dropEnd t = fromMaybe t (T.stripSuffix "%%" t)
 
@@ -354,11 +360,10 @@ argumentOrigins sp = \case
   PT KString raw t
     | Just nodeSite <- spanSourceNode raw ->
         let walk _ [] = []
-            walk offset ((escaped, c) : rest) =
-              let mark = fromEnum escaped
-                  end = offset + mark + utf8Len (T.singleton c)
+            walk offset ((mark, c) : rest) =
+              let end = offset + mark + utf8Len (T.singleton c)
                   range = (mkSpan (spanFile raw) offset end) {spanSourceNode = Just nodeSite}
-                  kind = if escaped then TokenSegment else OneToOneSegment
+                  kind = if mark > 0 then TokenSegment else OneToOneSegment
                in Segment kind 1 range : walk end rest
          in withOrigins (walk (spanStart raw + 1) (quotedCharacters t)) sp
   _ -> sp
@@ -374,11 +379,17 @@ argValue = \case
 unquote :: Text -> Text
 unquote = T.pack . map snd . quotedCharacters
 
-quotedCharacters :: Text -> [(Bool, Char)]
+{- | The characters of a string literal, each with the bytes of its escape
+before it.
+-}
+quotedCharacters :: Text -> [(Int, Char)]
 quotedCharacters = go . T.unpack . T.dropEnd 1 . T.drop 1
   where
-    go ('\\' : c : rest) = (True, c) : go rest
-    go (c : rest) = (False, c) : go rest
+    -- an escaped CRLF is a newline, as an escaped LF, and its escape is
+    -- the backslash and the CR (root ADR 0685)
+    go ('\\' : '\r' : '\n' : rest) = (2, '\n') : go rest
+    go ('\\' : c : rest) = (1, c) : go rest
+    go (c : rest) = (0, c) : go rest
     go [] = []
 
 -- ------------------------------------------------------------------ expressions

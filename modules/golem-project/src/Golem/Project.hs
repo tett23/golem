@@ -33,7 +33,7 @@ import Golem.Parser (parse)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
 import Golem.Parser.Lower (lower)
-import Golem.Parser.Read (ReadFailure (..), checkText, readSourceFile)
+import Golem.Parser.Read (ReadFailure (..), checkText, readSourceFile, readTomlFile)
 import Golem.Parser.SourceSettings (SourceSettings)
 import Golem.Project.Files
 import Golem.Project.Imports
@@ -126,7 +126,7 @@ loadProjectWithImportDeclaration declareImport files overlay root = do
       let mtext = TE.decodeUtf8Lenient mbytes
           manifestInfo = Map.singleton mfid (SourceInfo "manifest.toml" (mkLineIndex mtext))
           failure ds infos = Left (ProjectFailure ds (Map.union manifestInfo infos))
-      case first readFailure (readSourceFile mfid "manifest.toml" mbytes) >>= first (`ProjectFailure` Map.empty) . parseManifest mfid of
+      case first readFailure (readTomlFile mfid "manifest.toml" mbytes) >>= first (`ProjectFailure` Map.empty) . parseManifest mfid of
         Left f -> pure (failure (pfDiagnostics f) (pfSources f))
         Right manifest ->
           first (\f -> ProjectFailure (pfDiagnostics f) (Map.union manifestInfo (pfSources f)))

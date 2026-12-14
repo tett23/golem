@@ -9,7 +9,6 @@ where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.IntMap.Strict qualified as IntMap
 import Data.List (find)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -38,33 +37,33 @@ end of file it can belong to a node that ends there.
 -}
 anchorV1 :: ByteString -> (Int, Int) -> Maybe Anchor
 anchorV1 source selected@(start, end) = do
-  (cst, originalOffset) <- sourceTree source
-  (steps, (nodeStart, _)) <- locateNode originalOffset cst selected
+  cst <- sourceTree source
+  (steps, (nodeStart, _)) <- locateNode cst selected
   pure (Anchor (hashHex source) steps (start - nodeStart) (end - nodeStart))
 
 -- | Resolve a path to the absolute half-open range in the current source.
 resolveAnchorV1 :: ByteString -> [AnchorStep] -> Maybe (Int, Int)
 resolveAnchorV1 source steps = do
-  (cst, originalOffset) <- sourceTree source
+  cst <- sourceTree source
   (start, found) <- follow 0 cst steps
-  pure (originalOffset start, originalOffset (start + nodeWidth found))
+  pure (start, start + nodeWidth found)
   where
     follow start current [] = Just (start, current)
     follow start current (step : rest) = do
       (_, childStart, child) <- find (\(route, _, _) -> route == step) (nodeChildrenAt start current)
       follow childStart child rest
 
-locateNode :: (Int -> Int) -> Node -> (Int, Int) -> Maybe ([AnchorStep], (Int, Int))
-locateNode originalOffset cst (start, end)
+locateNode :: Node -> (Int, Int) -> Maybe ([AnchorStep], (Int, Int))
+locateNode cst (start, end)
   | start < 0 || end < start || end > sourceEnd = Nothing
   | otherwise = Just (descend [] 0 cst)
   where
-    sourceEnd = originalOffset (nodeWidth cst)
+    sourceEnd = nodeWidth cst
     descend steps offset current =
       case find isContaining (nodeChildrenAt offset current) of
         Just (step, childStart, child) -> descend (step : steps) childStart child
         Nothing -> (reverse steps, bounds offset current)
-    bounds offset current = (originalOffset offset, originalOffset (offset + nodeWidth current))
+    bounds offset current = (offset, offset + nodeWidth current)
     isContaining (_, offset, current) =
       let (low, high) = bounds offset current
        in low <= start
@@ -75,18 +74,14 @@ locateNode originalOffset cst (start, end)
 nodeChildrenAt :: Int -> Node -> [(AnchorStep, Int, Node)]
 nodeChildrenAt start current = [(step, offset, child) | ChildNode offset step child <- indexedChildrenAt start current]
 
--- The parser sees LF at each CRLF. The normalized LF maps to the CR byte,
--- and each boundary after it includes the extra byte.
-sourceTree :: ByteString -> Maybe (Node, Int -> Int)
+-- The parser reads CRLF as one newline of two bytes, so the offsets of
+-- the CST are those of the original bytes (root ADR 0685).
+sourceTree :: ByteString -> Maybe Node
 sourceTree source = do
   decoded <- either (const Nothing) Just (TE.decodeUtf8' source)
-  let normalized = T.replace "\r\n" "\n" decoded
-      fid = FileId 0
-      crs = [lf - 1 | lf <- BS.elemIndices 10 source, lf > 0, BS.index source (lf - 1) == 13]
-      normalizedCRs = IntMap.fromDistinctAscList (zip (zipWith (-) crs [0 ..]) [1 ..])
-      originalOffset offset = offset + maybe 0 snd (IntMap.lookupLT offset normalizedCRs)
-  case checkText fid normalized of
-    [] -> Just (fst (parse fid normalized), originalOffset)
+  let fid = FileId 0
+  case checkText fid decoded of
+    [] -> Just (fst (parse fid decoded))
     _ -> Nothing
 
 hashHex :: ByteString -> Text

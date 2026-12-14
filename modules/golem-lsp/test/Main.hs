@@ -384,15 +384,43 @@ tests =
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n本文 [!foo bar] です。\n"
         [(c, diagSeverity d) | d <- fromMaybe [] (Map.lookup "b.gm" (diagnosticsFor ws)), let { DiagnosticCode c = diagCode d }, c == "G01100"] @?= [("G01100", Error)],
-      testCase "a buffer with CR or a BOM is G01003 or G01002, in and outside the project" $ do
+      testCase "a buffer with a bare CR or a BOM is G01003 or G01002, in and outside the project (root ADR 0685)" $ do
         ws0 <- openWorkspace root
-        let cases = [("b.gm", "@label second\r\n# 次の章\n", "G01003"), ("b.gm", "\xFEFF@label second\n# 次の章\n", "G01002"), ("loose.gm", "本文\r\n", "G01003"), ("loose.gm", "\xFEFF本文\n", "G01002")]
+        let cases = [("b.gm", "@label second\r# 次の章\n", "G01003"), ("b.gm", "\xFEFF@label second\n# 次の章\n", "G01002"), ("loose.gm", "本文\r", "G01003"), ("loose.gm", "\xFEFF本文\n", "G01002")]
         mapM_
           ( \(p, t, c) -> do
               ws <- updateFile ws0 p t
               assertBool (show (p, codesOf ws p)) (c `elem` codesOf ws p)
           )
           cases,
+      testCase "root_adr0685_a2_diagnostics: an error after CRLF has the LSP range of LF, and its bytes count CRLF" $
+        withSystemTempDirectory "golem-lsp-crlf" $ \tmp0 -> do
+          tmp <- canonicalizePath tmp0
+          let lf = "一。\n\n  二つ空け\n" :: Text
+              crlf = T.replace "\n" "\r\n" lf
+          TIO.writeFile (tmp </> "manifest.toml") (manifestToml testManifest {tmChapters = ["a.gm"]})
+          BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 crlf)
+          disk <- openWorkspace tmp
+          let found w =
+                [ (toLineCol Utf16 li (spanStart sp), toLineCol Utf16 li (spanEnd sp), spanStart sp, spanEnd sp)
+                | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor w)),
+                  diagCode d == DiagnosticCode "G01011",
+                  let sp = diagSpan d
+                      li = lineIndexOf w "a.gm"
+                ]
+              json w =
+                let ds = [d | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor w)), diagCode d == DiagnosticCode "G01011"]
+                 in renderJson (Map.fromList [(spanFile (diagSpan d), SourceInfo "a.gm" (lineIndexOf w "a.gm")) | d <- ds]) ds
+          bufferLf <- updateFile disk "a.gm" lf
+          bufferCrlf <- updateFile disk "a.gm" crlf
+          map (\(s, e, _, _) -> (s, e)) (found disk) @?= [(LineCol 2 0, LineCol 2 6)]
+          map (\(s, e, _, _) -> (s, e)) (found bufferLf) @?= map (\(s, e, _, _) -> (s, e)) (found disk)
+          found bufferCrlf @?= found disk
+          -- the bytes count the two newlines before the error: LF at 8, CRLF at 10
+          map (\(_, _, s, e) -> (s, e)) (found bufferLf) @?= [(8, 22)]
+          map (\(_, _, s, e) -> (s, e)) (found disk) @?= [(10, 24)]
+          assertBool (T.unpack (json disk)) ("\"start\":10,\"end\":24,\"line\":3,\"column\":1" `T.isInfixOf` json disk)
+          filter (== "G01003") (codesOf disk "a.gm") @?= [],
       testCase "definition: a style defined in the file (docs/adr ADR 0014)" $ do
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "@style-def paragraph letter\n@style-def paragraph verse line-breaks=join\n\n@label second\n# 次の章\n\n@style letter\n本文。\n\n@style verse\n詩。\n\n@style quote\n引用。\n"
