@@ -116,23 +116,45 @@ jobs:
           ghc --version
           cabal --version
           ghc --info | Select-String -Pattern '"(Target platform|C compiler command|ld command|ld flags|Merge objects command|ar command)"'
-      - name: Cache the cabal store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Linux restores the caches that ci.yml saved on main and saves none,
+      # so that this workflow adds no copy of them (docs/adr/0228)
+      - name: Restore the cabal store of ci.yml (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.setup.outputs.cabal-store }}
           key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
           restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
-      # the dist-newstyle of this workflow: its own key, since the build
-      # targets differ from those of ci.yml; on Linux, the dist-newstyle
-      # that ci.yml saved on main is the fallback
-      - name: Cache dist-newstyle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the dist-newstyle of ci.yml (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: windows-yml-dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.sha }}
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
           restore-keys: |
-            windows-yml-dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-
             dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+      # Windows saves its caches after cabal build, even when the build
+      # failed, so that a long first build is not lost
+      - id: store
+        name: Restore the cabal store (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      # a pull request saves its own and restores it on its next push, or
+      # that of main; the key starts with dist-, so that pr-caches.yml
+      # keeps only the last of each pull request (docs/adr/0395)
+      - name: Restore dist-newstyle (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}${{ github.sha }}
+          restore-keys: |
+            dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}
+            dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-
       - name: Restore the archives of the downloads (docs/adr/0243)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -168,8 +190,21 @@ jobs:
         with:
           path: third_party/downloads
           key: downloads-windows-yml-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}
-      - name: cabal build
+      - id: build
+        name: cabal build
         run: cabal build golem-cli:exe:golem golem-cli:test:golem-cli-test
+      - name: Save the cabal store (Windows)
+        if: always() && runner.os == 'Windows' && steps.build.outcome != 'skipped' && steps.store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+      - name: Save dist-newstyle (Windows)
+        if: always() && runner.os == 'Windows' && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}${{ github.sha }}
       - name: golem is a native executable that runs with only its DLLs
         run: |
           $golem = cabal list-bin -v0 golem
