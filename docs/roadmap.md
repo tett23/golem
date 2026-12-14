@@ -236,7 +236,6 @@ v3 の GUI は、次の原則に従って作る。
 - **CI のキャッシュの量**：`caches` ジョブを入れた後、`main` の 24 時間後と 7 日後（2026-11-15 ごろ）にキャッシュの量が 10 GB を下回り、プルリクエストのキャッシュが消えていることを確かめていない（[docs/adr/0228](adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md) の I5）。結果は `docs/ci-timings/2026-11-08-ci-caches-under-the-limit.md` とは別の記録として `docs/ci-timings/` に書き、項目を外す。所要時間の数え直しは、`verapdf` を臨界経路から外した後の記録で代える（[docs/adr/0244](adr/0244-take-verapdf-off-the-critical-path-of-ci.md)）。
 - **リリースノートのプロンプトの大きさ**：プロンプトの ADR を題名とステータスの行に絞り、プルリクエストの本文を 4000 バイトで切った後のリリースで、ジョブ `notes` のログのプロンプトのバイト数と、AI のノートが `check-notes.sh` を通ったことを確かめていない。v0.1.0-rc3 から v0.1.0-rc4 までの範囲では、手元で組んだプロンプトは 885692 バイトだった。次のリリースの `notes` のログか、タグの前に `workflow_dispatch` で動かした `release.yml` のログで確かめ、項目を外す（[docs/adr/0246](adr/0246-bound-the-prompt-of-the-release-notes.md)）。
 - **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
-- **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
 
 ## 未決事項
 
