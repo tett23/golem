@@ -816,8 +816,10 @@ ProseParagraph <- Ind(ind) Sp Inline(prosed ind)+ (Nl / !.) { () }
 
 # ------------------------------------------------------------ code blocks
 
+# A fence of quote or prose is never a code block (root ADR 0696), so the
+# grammar without its labels does not read a failed ProseBlock as code.
 CodeBlock(ind :: Int) :: ()
-CodeBlock <- Ind(ind) Fence Lang? Arguments Sp Nl
+CodeBlock <- Ind(ind) Fence !(ProseLang Sp Nl) Lang? Arguments Sp Nl
              (!CodeClose(ind) CodeLine)*
              (CodeClose(ind))^code_close { () }
 

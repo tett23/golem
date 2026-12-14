@@ -88,6 +88,13 @@ tests =
       testCase "a fenced block with a heading closed by an escaped fence" $ do
         let src = "@label a\n:::\n\26412\25991\n\n# \35211\20986\12375\n:::\\\n:::"
         assertBool (show (isRight (Stripped.parse src), snd (G.parseSyntaxRecover src))) (agree src),
+      -- root ADR 0696: a fence of quote or prose is never a code block, so a
+      -- quote fence that fails inside is not read again as code without the
+      -- labels (the counterexample of the property below on main after PR #1570)
+      testCase "a quote or prose fence that fails is not a code block" $ do
+        let srcs = ["```quote\n%%\n```", "```prose\n%%\n```", "```quote\n[\n```", "```prose\nx\n"]
+        allAgree srcs
+        mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse src)))) srcs,
       testProperty "arbitrary fragments" $ withTests 500 $ property $ do
         src <- forAll (T.concat <$> Gen.list (Range.linear 0 30) fragment)
         assert (agree src),
