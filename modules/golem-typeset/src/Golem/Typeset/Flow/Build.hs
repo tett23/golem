@@ -195,9 +195,10 @@ numberPages (Settled inp geom built0 pages) =
         [] ->
           let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
               -- the text frames, once, on the settled pages (root ADR 0438)
-              (frameErrors0, frames) = layoutFrames inp geom (bFrameImages built0) layout0
+              (frameErrors0, frameWarnings, frames) = layoutFrames inp geom (bFrameImages built0) layout0
               frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
-           in if null frameErrors then Right layout0 {plFrames = frames} else Left (frameErrors <> bCaptionWarnings built)
+           in -- the text of linked frames may go on after the last page (root ADR 0674)
+              if null frameErrors then Right layout0 {plFrames = frames, plPages = pages <> continuationPages pages frames, plNotices = plNotices layout0 <> frameWarnings} else Left (frameErrors <> bCaptionWarnings built)
         ds -> Left (ds <> bCaptionWarnings built)
 
 {- | G07142: a table, a code block or a figure that the pagination left out

@@ -17,6 +17,7 @@ import FigureSpec
 import FileSpacesSpec (fileSpacesTests)
 import FillDistributeSpec (fillDistributeTests)
 import FitCharactersSpec (fitCharactersTests)
+import FrameLinksSpec (frameLinkTests)
 import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
@@ -101,6 +102,7 @@ tests =
       testGroup "figures of zero extent across the lines (root ADR 0440)" zeroExtentFigureTests,
       testGroup "PDF sidenotes (ADR 0006)" sidenoteTests,
       testGroup "text frames (root ADR 0438)" framesTests,
+      frameLinkTests,
       testGroup "master pages from manuscripts (root ADR 0530)" masterPagesTests,
       testGroup "fit-characters (root ADR 0466)" fitCharactersTests,
       testGroup "root ADR 0491: fill and distribute" fillDistributeTests,

@@ -5740,7 +5740,8 @@ HTML と EPUB は、文字スタイルの宣言を `ruby > rt` の CSS に書き
 ### フレーム
 
 フレームのレベル 2（名前の付いたフレームのあいだを利用者の決めた順に流すこと）と 3（フレームをまたぐ行の位置の合わせと見開きの制約）の型は無い（予定は [docs/roadmap.md](roadmap.md) の「フレーム」）。
-`[frames]` の表は、ほかのフレームへ文字を流さない、独立したテキストフレームを定義する表であり、レベル 2 と 3 のフレームとは別のものである（「フレーム」の節、[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）。
+`[frames]` の表は、テキストフレームを定義する表であり、レベル 2 と 3 のフレームとは別のものである。
+テキストフレームの続きは `[frame-links]` で指定する（「フレーム」の節、[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0674](adr/0674-frame-overflow-severity.md)）。
 レベル 2 と 3 のフレームを入れるときは、`[frames]` とは別のキーの名前を使う。
 
 ## 色
@@ -8953,6 +8954,7 @@ SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちら�
 最少の行数までの行のうち、ボックスの行に当たるものの幅が 0 以下になれば、文字を置かずに、そのことを返す（`BoxNoRoom`）。
 テキストフレームのドロップキャップの段落は、これで脇の行を短くする。
 ボックスに文字を流すのはテキストフレームであり、収まらないことは G07139 として報告する（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0447](adr/0447-find-the-strip-intervals-by-pieces-between-vertices-and-crossings.md)）。
+続きのフレームへ流すときは、入る行だけを置き、残りを次のボックスに渡す（「フレームの続き」の節、[root ADR 0674](adr/0674-frame-overflow-severity.md)）。
 
 一つの行の帯に区間が二つ以上ある形では、一つの区間にしか文字を置かないので、凹んだ形の残りは空く。
 開いたパスの上に文字を置くことは、まだ無い（[docs/roadmap.md](roadmap.md) の「パス」）。
@@ -9079,6 +9081,73 @@ G02256 で捨てたブロックは、G02329 と G02330 の数に入れない（[
 
 一つのページには、マスターページが置くフレームを先に、`@frame` のフレームを本の順に置く。
 一つのページに同じ名前のフレームが二つ置かれるときは G07140 とし、二つめ以降は置かない。
+続きのフレーム（「フレームの続き」の節）が、同じページのほかのフレームと同じ名前になるときも G07140 とする。
+
+### フレームの続き
+
+テキストフレームに入らない文字は、`style.toml` の `[frame-links.<名前>]` で指定した次のフレームに流す（[root ADR 0674](adr/0674-frame-overflow-severity.md)）。
+フレームの形と位置は `[frames.<名前>]` に書き、続きの指定だけを別の表に書く。
+
+```toml
+[frame-links.lead]
+next = "middle"
+
+[frame-links.middle]
+next = "end"
+page-offset = 1
+```
+
+この例では、`@frame lead` の本文を、同じページの `lead`、`middle`、次のページの `end` の順に流す。
+`next` は続きのフレームの名前であり、`page-offset` は直前のフレームからのページの差で、0（既定）か 1 である。
+最初のフレームと、`next` をたどって通るフレームを、そのフレームの列と呼ぶ。
+続きを指定していないフレームは、長さ一の列である。
+
+設定の誤りは、プロファイルによらずエラーとし、あふれとは別のコードにする。
+
+- 表の名前か `next` のフレームが `[frames]` に無いか、`next` を書いていない：G03390
+- `next` をたどると元のフレームに戻る（自分を `next` にした場合を含む）：G03391
+- 二つの表が同じフレームを `next` にする：G03392
+- `next` のフレームを、マスターページの `frames` か `body-frame`、または `@frame` でも置く：G03393
+- `page-offset` が 0 と 1 のどちらでもない：G03394
+
+本文を持つのは最初のフレームだけであり、続きのフレームは最初のフレームの中身だけを受ける。
+列のフレームは、最初のフレームを置いたときに、それぞれのページに置く。
+続きのフレームが本の最後のページより後になり、そこに流す文字があるときは、本の最後に続きのためのページを足す。
+そのページは、最後のページと同じ段を持ち、本文を持たない。
+文字の無い続きのフレームのためには、ページを足さない。
+
+マスターページが置くフレームの列は、ページごとに新しく始める。
+ページの差が 1 の続きは原稿の `@frame` からだけ始めるので、マスターページの列は、ページの差が 1 の続きの手前で終える。
+マスターページのフレームのうち回り込む（`wrap = "around"`）ものは、同じページの続きのフレームの回り込みも、本文を割り付ける前に決める。
+続きのフレームの使い方で、本文を割り付け直さない。
+
+列のフレームには、最初のフレームの段落スタイルと書字の方向で、段落を順に流す。
+各フレームでは、「パスとボックスモデル」の節の区間に、入りきる行だけを置く。
+入らない行があれば、その行の始まりから後を、次のフレームの区間の長さで分け直す。
+一行も入らないフレームでも、同じ位置のまま次のフレームへ進む。
+行の途中の分け方は、本文の行分けと同じなので、書記素、ルビ、縦中横などの分けられない組は途中で切らない。
+同じ段落の続きには、ドロップキャップと段落の前の空きを、もう一度は付けない。
+ドロップキャップの段落の最少の行数が入らないフレームには、その段落を置かない。
+文字を使い切れば、後のフレームは空のままにする。
+見開きに描くフレームの中身は、一度だけ数える。
+
+列の最後のフレームまで流しても文字が残るときだけ、G07139 を一件出す。
+G07139 の重大度はプロファイルで変わり、dev では警告、prod と `golem preflight` ではエラーである。
+dev では、入った行を置き、残りを捨てて PDF を書く。
+prod では PDF を書かない。
+ほかのページの diagnostic は集める。
+マスターページの列は、フレームごとに一件だけ出し、残ったページを事実の `occurrences` に並べる。
+事実には、起点のフレーム、通ったフレームとそのページと外接矩形、残った最初の字と最後の字の原稿の位置、残った拡張書記素の数を書く（[G07139](diagnostics.md#g07139)）。
+外接矩形は、トリムした紙面の左下を原点とする sp の左、下、右、上であり、`layout-map.json`（「組版結果と原稿の対応表」の節、[root ADR 0663](adr/0663-layout-source-map.md)）と同じ単位で数える。
+マスターページのフレームの文字のように原稿の位置が分からない中身では、原稿の位置を書かない。
+画像のフレームと G07150 の規則は変わらない。
+
+HTML と EPUB は、`@frame` の位置に中身を一度だけ書き、続きのフレームを書かない。
+エディタの試し組みには、`golem build --target pdf --profile dev --snapshot-stdin` を使う。
+`--snapshot-stdin` は、`golem kinsoku` と同じ形の JSON（「golem kinsoku」の節、[root ADR 0675](adr/0675-custom-kinsoku.md)）を標準入力から読み、`files` にあるファイルをディスクのファイルの代わりに使って組む。
+各 diagnostic の事実には、入力の `revision` を `revision` として足す。
+dev で PDF だけを組むためのものなので、`--profile prod` と併用したときと、ターゲットを `--target pdf` 一つだけにしていないときは、使い方の誤りとして終了コード 2 で終える。
+標準入力を読めないときは、終了コード 1 で終える。
 
 `frame` は組み込みのブロックコマンドの名前なので、プラグインが `frame` という名前のブロックコマンドを定義すると、ほかの組み込みの名前と同じ diagnostic になる。
 
@@ -12717,7 +12786,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |

@@ -89,6 +89,7 @@ test-suite golem-cli-test
                     FmtTableSpec
                     HalftoneSpec
                     KinsokuSetsSpec
+                    FrameSnapshotSpec
                     KinsokuSpec
                     LayoutMapSpec
                     LocaleSpec

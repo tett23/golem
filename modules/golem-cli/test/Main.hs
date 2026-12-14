@@ -20,6 +20,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
+import FrameSnapshotSpec (frameSnapshotTests)
 import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
 import Golem.Syntax.Sha256 (sha256)
@@ -213,6 +214,7 @@ tests =
       halftoneTests,
       kinsokuTests,
       kinsokuSetsTests,
+      frameSnapshotTests,
       layoutMapTests,
       cffRandomTests,
       localeTests,

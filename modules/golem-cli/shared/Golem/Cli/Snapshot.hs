@@ -10,6 +10,7 @@ module Golem.Cli.Snapshot
     parseSnapshot,
     snapshotPath,
     readSnapshotFile,
+    snapshotFiles,
   )
 where
 
@@ -23,6 +24,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Project.Files (Files (..))
 import Numeric.Natural (Natural)
 import System.Directory (doesFileExist)
 import System.FilePath (makeRelative, normalise)
@@ -110,3 +112,19 @@ value = \case
       TkRecordEnd k -> Right (JObject (reverse acc), k)
       TkRecordErr e -> Left (malformed e)
     malformed e = "標準入力の JSON を読めません: " <> T.pack e
+
+{- | The files of a build with the unsaved texts of a snapshot over those
+of the disk (root ADR 0674): a path the table has is read from it as
+UTF-8, and any other path as the files given read it.
+-}
+snapshotFiles :: Snapshot -> Files -> Files
+snapshotFiles snap disk =
+  Files
+    { filesResolve = \p -> case snapshotPath (T.pack p) of
+        Just key | Map.member key (snapFiles snap) -> pure (Right (T.unpack key))
+        _ -> filesResolve disk p,
+      filesRead = \rel -> maybe (filesRead disk rel) (pure . TE.encodeUtf8) (unsaved rel),
+      filesSize = \rel -> maybe (filesSize disk rel) (pure . toInteger . BS.length . TE.encodeUtf8) (unsaved rel)
+    }
+  where
+    unsaved rel = snapshotPath (T.pack rel) >>= (`Map.lookup` snapFiles snap)

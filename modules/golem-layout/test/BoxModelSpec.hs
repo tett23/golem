@@ -204,3 +204,11 @@ prongs :: Rational -> Rational -> Rational -> Path
 prongs l g r =
   let w = (l + g + r) * 10
    in polygonPath [(0, 0), (w, 0), (w, 100), ((l + g) * 10, 100), ((l + g) * 10, 20), (l * 10, 20), (l * 10, 100), (0, 100)]
+
+{- | 'flowInBoxAsFar' that fails when text is left, as a frame without
+links (root ADR 0438, root ADR 0674): the lines of each paragraph.
+-}
+flowInBox :: Params -> LayoutBox -> Sp -> Sp -> [BoxParagraph] -> Either BoxOverflow [[(LineSlot, Line)]]
+flowInBox params box size' pitch' ps =
+  flowInBoxAsFar params box size' pitch' ps >>= \(pieces, rest) ->
+    if all (null . bpItems) rest then Right (map snd pieces) else Left BoxOverflow
