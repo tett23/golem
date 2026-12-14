@@ -59,9 +59,9 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import InseparableSpec (inseparableTests)
-import KinsokuSetSpec (kinsokuSetTests)
 import InsideTrackingSpec qualified
 import JoinedWordEnum (joinedWordTests)
+import KinsokuSetSpec (kinsokuSetTests)
 import KnuthPlassReference
 import LangSpec (langTests)
 import LanguagesSpec (languagesTests)

@@ -113,7 +113,7 @@ import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), KinsokuChoice (..), KinsokuSet, ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolveKinsokuSet, resolvedParagraphSpacing)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..))
@@ -576,7 +576,8 @@ composeEnv bookLang style geom fonts assumed look =
           of the file too ('withFileExceptions') -}
           cePatterns = exceptionPatterns bookLang Map.empty (compHyphenationExceptions comp),
           -- the set of body; a paragraph, a caption and a sidenote take their style's (docs/adr ADR 0019)
-          ceAkiSet = akiSetOf style Nothing, ceKinsokuSet = kinsokuSetOf style Nothing,
+          ceAkiSet = akiSetOf style Nothing,
+          ceKinsokuSet = kinsokuSetOf style Nothing,
           -- the text of note marks (golem-driver ADR 0025) and their character style (docs/adr/0177)
           ceNoteMarkFormat = stNotesMarkFormat style,
           -- the kanji of the numbers set flat in vertical text (docs/adr/0381)

@@ -18,8 +18,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Doc.IR qualified as IR
+import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Layout.Japanese (ComposeEnv (..), composeInlines, defaultComposeEnv)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), infPenalty)
 import Golem.Project (ProjectFailure (..))
@@ -30,8 +30,8 @@ import Golem.Typeset.Flow.Types (kinsokuSetOf)
 import System.Directory (createDirectoryIfMissing)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
-import System.IO.Temp (withSystemTempDirectory)
 import System.IO (hClose)
+import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, waitForProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
