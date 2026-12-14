@@ -11,6 +11,7 @@ module Golem.Markdown.Parse
   )
 where
 
+import Data.Bifunctor qualified as Bifunctor
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, toLower)
 import Data.List (dropWhileEnd, isInfixOf, isPrefixOf)
 import Data.Map.Strict (Map)
@@ -38,7 +39,7 @@ parseMarkdown input =
 that the document actually uses. One definition is returned once.
 -}
 parseLinkDestinations :: Text -> [(DestinationSpan, Text)]
-parseLinkDestinations input = Map.toAscList (Map.fromList (map (\(range, url) -> (tableEscape range, url)) (concatMap (foldMap (concatMap visit)) (parseMarkdown input))))
+parseLinkDestinations input = Map.toAscList (Map.fromList (map (Bifunctor.first tableEscape) (concatMap (foldMap (concatMap visit)) (parseMarkdown input))))
   where
     -- A table cell drops the backslash of an escaped pipe before its inlines
     -- are read; that backslash is still the source of the path (root ADR 0687).
