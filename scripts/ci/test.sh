@@ -5647,6 +5647,20 @@ jq 'del(.workflow_revision)' "$CP/snapshot-meta.json" >"$CP/snapshot-no-revision
 run cpath --workflow "$CPD/flat.yml" "$CP/snapshot-no-revision.json"
 if [ "$CODE" != 0 ] && [ ! -s "$WORK/out" ]; then ok; else ng 'root ADR 0472 I5: saved workflows require an execution revision'; fi
 
+# root ADR 0536 I2: measuring the same saved runs again, in any order, gives
+# the same critical path of each run and the same median; the longest of the
+# rest legs (tests-rest-c in two of them) is the build on the path.
+cp_files "$CP/r536-1.json" "$(cp_all 5 'build (ubuntu-24.04, tests-rest-a):200' 'build (ubuntu-24.04, tests-rest-b):250' 'build (ubuntu-24.04, tests-rest-c):280')"
+cp_files "$CP/r536-2.json" "$(cp_all 5 'build (ubuntu-24.04, tests-rest-a):200' 'build (ubuntu-24.04, tests-rest-b):260' 'build (ubuntu-24.04, tests-rest-c):240')"
+cp_files "$CP/r536-3.json" "$(cp_all 5 'build (ubuntu-24.04, tests-rest-a):200' 'build (ubuntu-24.04, tests-rest-b):250' 'build (ubuntu-24.04, tests-rest-c):310')"
+run cpath --workflow "$CPD/ci.yml" "$CP/r536-1.json" "$CP/r536-2.json" "$CP/r536-3.json"
+expect 'root ADR 0536 I2: the median of the saved runs is that of the longest rest leg of each' 0 295
+cp "$WORK/err" "$CP/r536-first.err"
+run cpath --workflow "$CPD/ci.yml" "$CP/r536-1.json" "$CP/r536-2.json" "$CP/r536-3.json"
+if [ "$CODE" = 0 ] && cmp -s "$WORK/err" "$CP/r536-first.err" && [ "$(cut -f2 "$WORK/err" | tr '\n' ' ')" = "295 275 325 " ]; then ok; else ng 'root ADR 0536 I2: measuring the same saved runs again gives the same critical path of each run'; fi
+run cpath --workflow "$CPD/ci.yml" "$CP/r536-3.json" "$CP/r536-1.json" "$CP/r536-2.json"
+if [ "$CODE" = 0 ] && [ "$(cat "$WORK/out")" = 295 ] && [ "$(LC_ALL=C sort "$WORK/err")" = "$(LC_ALL=C sort "$CP/r536-first.err")" ]; then ok; else ng 'root ADR 0536 I2: the order of the saved runs changes neither the critical paths nor the median'; fi
+
 # ---------------------------------------------------------------- the CI of pull requests under five minutes
 # (docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)
 
