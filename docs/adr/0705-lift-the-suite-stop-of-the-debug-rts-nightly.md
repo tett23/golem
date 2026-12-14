@@ -1,6 +1,6 @@
 # ADR 0705: debug の RTS の毎晩の CI で、スイートの打ち切りを 1200 秒にする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
