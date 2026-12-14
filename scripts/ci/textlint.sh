@@ -146,8 +146,19 @@ if [ "$key" != - ] && grep -q -x -F -e "$key" "$OUT/cache"; then
   echo "$key" >"$OUT/$n.clean"
   exit 0
 fi
-# shellcheck disable=SC2086
-if "$TEXTLINT" --config "$TOOL/config/$profile.js" ${TEXTLINT_ARGS-} "$@" >"$OUT/$n" 2>&1; then
+# The status line of an ADR is the syntax of adr-guard (superseded [...]
+# with its JSON), not a sentence: an ADR is checked with that line read as
+# "Status: proposed", which keeps the line numbers. --fix reads the file.
+lint() {
+  if [ "$profile" = adr ] && [ $# -eq 1 ] && [ -z "${TEXTLINT_ARGS-}" ]; then
+    sed "s/^Status: .*/Status: proposed/" "$1" |
+      "$TEXTLINT" --config "$TOOL/config/$profile.js" --stdin --stdin-filename "$1"
+  else
+    # shellcheck disable=SC2086
+    "$TEXTLINT" --config "$TOOL/config/$profile.js" ${TEXTLINT_ARGS-} "$@"
+  fi
+}
+if lint "$@" >"$OUT/$n" 2>&1; then
   if [ "$key" != - ] && [ ! -s "$OUT/$n" ]; then
     echo "$key" >"$OUT/$n.clean"
   fi

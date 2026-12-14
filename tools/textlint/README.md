@@ -48,6 +48,8 @@ Markdown の文書は一つずつ、マニュアルはプロファイルごと�
 | `manual-dev` | `manual-dev/` の `.gm` |
 
 コミット済みの ADR は変えられないので検査しない。
+ADR のステータスの行は adr-guard の構文（`superseded [...]` とその JSON）で文ではないので、`Status: proposed` に置き換えて検査する。
+行の番号は変わらない。
 CONTRIBUTING.en.md は英語なので検査しない。
 マニュアルの `.gm` は平文として読み、Golem の規則と prh だけを当てる。
 インラインのコマンド（`[code: ...]`、`[note: ...]`、`[index ...]`）が文に混ざるので、公開のプリセットは数千件の誤検知を出すからである。
