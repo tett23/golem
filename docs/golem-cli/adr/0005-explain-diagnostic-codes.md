@@ -130,7 +130,7 @@ golem-cli に `golem explain [CODE]` を加える。
 
 golem-lsp の `toDiagnostic` で、文書にあるコードの診断に `codeDescription` を付ける。
 
-- `href` は `https://github.com/tett23/golem/blob/main/docs/diagnostics.md#g07001` の形とし、`codeDescriptionUrl` が作る。
+- `href` は `https://github.com/tett23/golem/blob/main/docs/diagnostics/07.md#g07001` の形とし、`codeDescriptionUrl` が作る。
 - 版のタグではなく `main` を指す。開発中の版は対応するタグを持たず、コードは別の意味に再利用しないので、`main` の説明は古い版の Golem が出したコードにも当てはまる。
 - プラグインのコードには付けない。
 - クライアントの能力の `codeDescriptionSupport` は見ない。LSP 3.17 では任意の欄であり、対応しないクライアントは無視する。
@@ -187,7 +187,7 @@ golem-lsp の `toDiagnostic` で、文書にあるコードの診断に `codeDes
 
 ### LSP（`modules/golem-lsp/test/Main.hs`）
 
-- `protocol` のセッションの golden（`test/golden/protocol.txt`、`protocol-utf8.txt`）に、診断の `codeDescription` の行を加える。G01017 の診断で `https://github.com/tett23/golem/blob/main/docs/diagnostics.md#g01017` になる。
+- `protocol` のセッションの golden（`test/golden/protocol.txt`、`protocol-utf8.txt`）に、診断の `codeDescription` の行を加える。G01017 の診断で `https://github.com/tett23/golem/blob/main/docs/diagnostics/01.md#g01017` になる。
 - 単体：`codeDescriptionUrl (DiagnosticCode "X001")` が `Nothing` になる。
 
 ### 実装の後の確かめ

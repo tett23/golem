@@ -255,7 +255,7 @@ golem-typeset はすでに golem-layout と golem-project に依存している�
 
 - [仕様書](../specifications.md) の「行分割」に、ソフトハイフン、例外の一覧、改行しない範囲の規則を書く。「原稿の中の言語」の「分綴」に、例外を引く言語の規則を書く。「style.toml」の `[composition]` に `hyphenation-exceptions` を、文字スタイルの欄の表と組み込みの文字スタイルの一覧に `no-break` を書く。HTML の文字スタイルの表に `white-space: nowrap` を書く。
 - [docs/markup.md](../markup.md) に `[shy]` の節を足し、「文字スタイル」の組み込みの文字スタイルの一覧に `no-break` を足す。「ファイルの設定」の節に `@hyphenation-exceptions` を足す。
-- [docs/diagnostics.md](../diagnostics.md) に、5 のコードの節を足す。G07105 の節に、改行しない範囲によるはみ出しは G07122 になることを書く。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に、5 のコードの節を足す。G07105 の節に、改行しない範囲によるはみ出しは G07122 になることを書く。
 - マニュアルの付録 A（`manual/appendices/a-markup.gm`）と付録 C（`manual/appendices/c-style.gm`）に、記法と欄を書く。付録 H（`manual/appendices/h-roadmap.gm`）の「欧文の語を分けてよい位置の指定、分綴の例外の一覧、改行しない範囲の指定」の行を消す。
 - README の機能の一覧に、PDF の分綴の指定が書けることを足す。
 - [docs/adr/0209](0209-line-breaking-invariants-by-exhaustive-small-inputs.md) の L8 と L9 を、この ADR の I2 と I3 のとおりに広げる。0209 のステータスの行に、L8 と L9 の広げ方はこの ADR と書き足す。

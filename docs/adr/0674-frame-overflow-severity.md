@@ -69,7 +69,7 @@ prod とプリフライトでは error とし、不完全な PDF を発行しな
 ほかのページの diagnostic は集める。
 マスターで同じ定義が繰り返される場合は一件に集約し、発生ページを添える。
 画像と G07150 の規則は変えない。
-[diagnostics の一覧](../diagnostics.md#g07139) とプロファイル別の重大度の表、style.toml のスキーマと補完を実装と同時に更新する。
+[diagnostics の一覧](../diagnostics/07.md#g07139) とプロファイル別の重大度の表、style.toml のスキーマと補完を実装と同時に更新する。
 
 diagnostic の facts に起点、通過した枠名とページ、各枠の外接矩形、未配置先頭と末尾の原稿範囲、残る書記素数を付ける。
 位置と座標の単位は [root ADR 0663](0663-layout-source-map.md) に合わせる。

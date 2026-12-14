@@ -322,7 +322,7 @@ Emet の誤りには、新しい接頭辞 `E` のコードを作る（「決め�
 | E07 | lint | [ADR 0162](0162-calling-emet-functions-from-gm.md) |
 
 `.gm` の原稿の側で起きる誤り（引数の数と型、`manifest.toml` の誤りなど）は、原因が `.gm` の側にあるので、今の `G` のコードを使う。
-`E` のコードは、`.gm` の `G` のコードと同じ形で JSON の diagnostics と [docs/diagnostics.md](../diagnostics.md) に載せる。
+`E` のコードは、`.gm` の `G` のコードと同じ形で JSON の diagnostics と [docs/diagnostics.md](../diagnostics/diagnostics.md) に載せる。
 コードの体系は、v1 で廃止したコードを整理するときに見直してよい（「決めたことの記録」）。
 この ADR が使うコードは次のとおりである。
 

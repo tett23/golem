@@ -9,7 +9,7 @@ Status: accepted
 
 ## 調査した事項
 
-[仕様書の Emet の引数の写し方](../specifications.md#引数の写し方) と [G02120 の説明](../diagnostics.md#g02120) では、原稿のコマンドで必須の位置引数が足りない場合、呼び出しの末尾に不足した引数ごとの G02120 を宣言順に出すとしている。
+[仕様書の Emet の引数の写し方](../specifications.md#引数の写し方) と [G02120 の説明](../diagnostics/02.md#g02120) では、原稿のコマンドで必須の位置引数が足りない場合、呼び出しの末尾に不足した引数ごとの G02120 を宣言順に出すとしている。
 [root ADR 0515](0515-command-signature-table-and-static-arity-checks.md) の「数え方」は G02120 を呼び出しごとに一つとするが、同じ節と I4 は現行の件数を保つとしている。
 [実装 PR #1457](https://github.com/tett23/golem/pull/1457) では不足した引数ごとの出力を維持し、件数の決定が残っている。
 
@@ -65,4 +65,4 @@ root [ADR 0515](0515-command-signature-table-and-static-arity-checks.md) の実�
 
 - [root ADR 0351](0351-prove-parser-formatter-round-trips.md)
 - [root ADR 0515](0515-command-signature-table-and-static-arity-checks.md)
-- [G02120](../diagnostics.md#g02120)
+- [G02120](../diagnostics/02.md#g02120)

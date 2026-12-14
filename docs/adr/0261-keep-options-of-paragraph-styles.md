@@ -199,7 +199,7 @@ EPUB の読書環境がこれらを読むかは確かめていない。
 ### 文書
 
 - [docs/specifications.md](../specifications.md) の「style.toml」の段落スタイルのキーの節と、「改ページ」の節に、上の規則を書く。「改ページ」の節の段落の規則は、`keep-first-lines` と `keep-last-lines` の既定の値として書き直す。不変条件とテストの場所の段落に K1 から K6 を足す。
-- [docs/diagnostics.md](../diagnostics.md) に G07111 から G07113 を足し、G03006 の主な原因に新しいキーの値の誤りを足す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G07111 から G07113 を足し、G03006 の主な原因に新しいキーの値の誤りを足す。
 - docs/markup.md は変えない（記法を変えないため）。
 - マニュアルの style.toml の章（`manual/chapters/05-style.gm`）と InDesign との対応の付録（`manual/appendices/f-indesign.gm`）に欄を足す。
 - [ロードマップ](../roadmap.md) から次を消す。

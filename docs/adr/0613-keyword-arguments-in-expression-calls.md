@@ -69,7 +69,7 @@ G02119 のメッセージには、キーワード引数を取らない関数の�
 
 golem-emet の宣言の検査は、コマンドでない関数（`pub fn` を含む）のキーワード引数を E06103 にする（[`Golem.Emet.Check`](https://github.com/tett23/golem/blob/d1c48f0b6469225ad47fc21ae5baec72c272a783/modules/golem-emet/src/Golem/Emet/Check.hs#L1761-L1769)）。
 同じ箇所で、キーワード引数の名前がコマンドの名前の規則に従わなければ E06100 に、既定の値がなければ E06103 にする。
-`pub fn` の関数の名前に文字列を書くことも E06100 である（[docs/diagnostics.md](../diagnostics.md) の E06100）。
+`pub fn` の関数の名前に文字列を書くことも E06100 である（[docs/diagnostics.md](../diagnostics/diagnostics.md) の E06100）。
 `pub fn` は式文脈から `.emet` の名前のまま呼ぶからである。
 
 ### 整形と言語サーバー
@@ -203,7 +203,7 @@ diagnostic は、呼び出しの中の位置の順に出す。
 
 - [docs/markup.md](../markup.md) の「式文脈」に、キーワード引数の書き方を足す。
 - 仕様書の「.gm から関数を使う」に、`pub fn` のキーワード引数を足す。
-- [docs/diagnostics.md](../diagnostics.md) の G01019、G02077、G02119、G02121、E06100、E06103 の意味とメッセージに、式文脈の呼び出しと `pub fn` を足す。E06103 の「主な原因」の「`pub fn` にキーワード引数を書いた」を消す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G01019、G02077、G02119、G02121、E06100、E06103 の意味とメッセージに、式文脈の呼び出しと `pub fn` を足す。E06103 の「主な原因」の「`pub fn` にキーワード引数を書いた」を消す。
 - [docs/golem-emet/specifications.md](../golem-emet/specifications.md) のキーワード引数の説明に、`pub fn` を足す。
 - [docs/roadmap.md](../roadmap.md) の「未決事項」から「Emet の式文脈のキーワード引数」を消す。
 
@@ -295,7 +295,7 @@ golem-parser ADR 0013: {"part":"G01019 のメッセージ","by":["docs/adr/0613-
 
 ## 受けいれ条件
 
-- A1: [docs/roadmap.md](../roadmap.md) の「未決事項」から「Emet の式文脈のキーワード引数」が消え、仕様書、[docs/markup.md](../markup.md)、[docs/diagnostics.md](../diagnostics.md)、[docs/golem-emet/specifications.md](../golem-emet/specifications.md) が「文書」の節のとおりに改まっている。レビューで手で確かめる。
+- A1: [docs/roadmap.md](../roadmap.md) の「未決事項」から「Emet の式文脈のキーワード引数」が消え、仕様書、[docs/markup.md](../markup.md)、[docs/diagnostics.md](../diagnostics/diagnostics.md)、[docs/golem-emet/specifications.md](../golem-emet/specifications.md) が「文書」の節のとおりに改まっている。レビューで手で確かめる。
 
 I1 から I14 は、自動のテストで確かめる。
 

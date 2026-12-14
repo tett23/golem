@@ -105,7 +105,7 @@ HTML の見出しの要素が `h1` から `h6` までなので、本の構造を
 
 - 仕様書の見出し、番号、目次、柱、`[headings.N]` の既定の表を 6 階層にする。
 - [docs/markup.md](../markup.md) の見出しの節と `@toc` の行を改める。
-- [docs/diagnostics.md](../diagnostics.md) の G01012、G02025、G03006、G03014 を改める。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G01012、G02025、G03006、G03014 を改める。
 - 使い手のマニュアルの見出しの記法と `[headings.<階層>]` の説明を改める。番号の書式の説明の「`{1}` と `{2}` が上の階層の番号」を、`{1}` から `{5}` に改める。
 - [golem-parser ADR 0003](../golem-parser/adr/0003-block-grammar.md) と [golem-driver ADR 0032](../golem-driver/adr/0032-default-heading-styles.md) はコミット済みなので書き換えず、ステータスの行から、この ADR へのリンクを付ける。
 

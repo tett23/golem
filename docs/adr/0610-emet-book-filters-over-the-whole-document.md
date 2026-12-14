@@ -214,7 +214,7 @@ golem-evaluate は、今すでに golem-emet と golem-project に依存して�
 
 - [docs/specifications.md](../specifications.md)：「.gm から関数を使う」の種類の表に `pub book` を、「フィルタ」の節の後に「本のフィルタ」の節を足す。「実行の範囲」に、本のフィルタが S0 の後、S1 の前に動くことを書く。「評価の階層」に、S0 と S1 のあいだに本のフィルタの段があることを書く。
 - [docs/golem-emet/specifications.md](../golem-emet/specifications.md)：予約語と種類の語に `book` を足す。
-- [docs/diagnostics.md](../diagnostics.md)：E06120 の節を足す。E06101、E06103、E06104、E06105、E05110、G03001 の節に、本のフィルタの場合を書く。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md)：E06120 の節を足す。E06101、E06103、E06104、E06105、E05110、G03001 の節に、本のフィルタの場合を書く。
 - [docs/roadmap.md](../roadmap.md)：未決事項の「Emet の関数で IR を書き換えること」を消す（`roadmap` スキルの手順）。
 
 ### 新しい diagnostic

@@ -87,7 +87,7 @@ golem-evaluate は、二つの値を `style.toml` から `hostContext` で作る
 
 E05111 は、`git grep E05111` が何も返さず、使われていない。
 E05109 は 0570 が、E05110 は 0608 が使う。
-`<set "x">` や `<vars "x">` のような一覧にない種類は、今も E05100 である（[`reqOf`](https://github.com/tett23/golem/blob/d1c48f0b6469225ad47fc21ae5baec72c272a783/modules/golem-emet/src/Golem/Emet/Check.hs#L524-L534)、[docs/diagnostics.md](../diagnostics.md#e05100)）。
+`<set "x">` や `<vars "x">` のような一覧にない種類は、今も E05100 である（[`reqOf`](https://github.com/tett23/golem/blob/d1c48f0b6469225ad47fc21ae5baec72c272a783/modules/golem-emet/src/Golem/Emet/Check.hs#L524-L534)、[docs/diagnostics.md](../diagnostics/e05.md#e05100)）。
 [root ADR 0547](0547-split-audited-diagnostics-by-cause-before-v1.md)（`accepted-pending`）は、監査したコードを原因ごとに分け、段階ごとに番号を割り当て直す。
 
 ## 実装すること

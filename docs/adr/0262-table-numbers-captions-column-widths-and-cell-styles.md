@@ -238,7 +238,7 @@ G07114 と G07115 は、G07041 と同じく PDF を組むときにだけ出す�
 
 - [仕様書](../specifications.md) の「表」の節、「目次と文書構造の参照」の節（番号を持つ要素、題を持つ要素、表番号の数え方）、「style.toml」の節（`[tables]` の `number` と `caption-position`、組み込みの段落スタイル）、段落スタイルの欄が適用される場所の記述（キャプションと表）、HTML の CSS、タグ付き PDF の表、プラグインのシリアライズ形式を改める。
 - [docs/markup.md](../markup.md) の「表」の節、「ブロックへの属性」の節（`@caption`、`@nonumber`、`@style`、`@column-widths`）、「段落スタイル」の節（組み込みの段落スタイル、正規表現スタイルを当てる場所）を改める。
-- [docs/diagnostics.md](../diagnostics.md) に G02135、G02136、G04100、G07114、G07115、G07116 を足し、G02013、G02134、G04004、G04005、G04006 の意味を改める。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G02135、G02136、G04100、G07114、G07115、G07116 を足し、G02013、G02134、G04004、G04005、G04006 の意味を改める。
 - マニュアルの記法の付録（`manual/appendices/a-markup.gm`）、スタイルの章と付録、InDesign との対応の付録（`manual/appendices/f-indesign.gm`）に、表番号、キャプション、列の幅、表の段落スタイルを書く。
 - docs/roadmap.md から次を消す。
   - v1.0.0 の「LaTeX との差を埋める項目」の「表の番号とキャプション、列の幅、文字の大きさ」の項目。

@@ -53,7 +53,7 @@ Golem の使い手は日本語の本を書くことが多いので、メンテ�
 
 - [docs/specifications.md](../specifications.md) と [docs/markup.md](../markup.md) の「既定は空行の様式である」を、改行の様式に直す。
 - 使い手のマニュアル（第 4 章と付録 A、付録 B）の `paragraph-separator` の説明で、既定と例を直す。例は、改行の様式を既定とし、空行の様式を書く場合の例に入れ替える。マニュアルの見た目の参照（`scripts/visual/pages/`）は、CI の成果物から写して直す。
-- [docs/diagnostics.md](../diagnostics.md) に G03120 を加える。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G03120 を加える。
 - [ADR 0013](0013-paragraph-separator.md) のステータスの行に、既定と `golem new` の雛形をこの ADR が改めたことを書く。
 
 ## 実装しないこと

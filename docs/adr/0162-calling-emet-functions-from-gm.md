@@ -359,7 +359,7 @@ fixture は、インラインのコマンド、キーワード引数を持つコ
 
 - [docs/specifications.md](../specifications.md)：「関数」の節を足し、プラグインとの立ち位置の違い、`@import`、関数の種類、フィルタ、IR のデータ型、手数と深さの上限を書く。モジュールの図に golem-emet を足す。「lint」の節に `.emet` の規則を足す。
 - [docs/markup.md](../markup.md)：上の「立場の変更」の書き換えと、名前空間を付けたコマンドの名前、式文脈の関数の呼び方。
-- [docs/diagnostics.md](../diagnostics.md)：接頭辞 `E` のコードの体系と、三つの ADR のコードの節。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md)：接頭辞 `E` のコードの体系と、三つの ADR のコードの節。
 - [docs/roadmap.md](../roadmap.md)：「`.gmx` の関数の宣言」の項目を消し、文書の全体を書き換える関数、組み込みのコマンドの書き換え、式文脈のキーワード引数を、未決の項目として足す。
 
 ### 誤りのコード
