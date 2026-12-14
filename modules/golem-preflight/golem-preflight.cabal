@@ -16,9 +16,11 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Preflight
+                    Golem.Preflight.Redlines
                     Golem.Preflight.Rules
                     Golem.Preflight.View
   build-depends:
+    , aeson             >=2.2  && <2.3
     , base              >=4.20 && <4.21
     , bytestring        >=0.11 && <0.13
     , containers        >=0.6  && <0.8
@@ -27,8 +29,10 @@ library
     , golem-pdf
     , golem-project
     , golem-syntax
+    , scientific        >=0.3  && <0.4
     , text              >=2.0  && <2.2
     , toml-parser       >=2.0  && <2.1
+    , vector            >=0.13 && <0.14
   default-language: GHC2021
 
 test-suite golem-preflight-test
@@ -37,11 +41,14 @@ test-suite golem-preflight-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    PlatesSpec
+                    RedlinesSpec
                     RulesSchemaSpec
   build-depends:
     , base
     , bytestring
     , containers
+    , directory
+    , filepath
     , golem-length
     , golem-pdf
     , golem-preflight

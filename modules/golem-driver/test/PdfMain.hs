@@ -21,6 +21,7 @@ import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
 import QuoteSpec (quoteTests)
+import RedlinesSpec (redlinesTests)
 import ScriptsSpec (scriptsTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
@@ -86,6 +87,7 @@ tests =
       testGroup "variation selectors and CIDSystemInfo (golem-pdf ADR 0006)" variationTests,
       testGroup "kerning, proportional metrics and baseline shift (docs/adr/0020)" characterFeatureTests,
       testGroup "the plates of the PDF and G09019 to G09021 (docs/adr ADR 0232)" platesTests,
+      redlinesTests,
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
       FontInstanceSpec.tests

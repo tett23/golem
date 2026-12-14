@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000011",
+  "target_file": "chapters/01.gm",
+  "anchor": {
+    "sha256": "0f8e0df836da42c9a461591196e34252d229a0b82ce97eee140c34258260d47b",
+    "byte_range": [
+      84,
+      84
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "前はもう有る。\n\nどこで生れたか",
+    "exact": "",
+    "suffix": "見当がつかぬ。\n\n何でも真っ暗な",
+    "fingerprint": "2b010c29032eeaffb8e574c05081bbd5fbfe397043a0bda96af484f5ab7cc848",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "suggestion",
+  "intent": "削除",
+  "assignee": "u-author",
+  "status": "accepted",
+  "thread": [],
+  "suggestion_text": "",
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000011",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/01.gm",
+        "anchor": {
+          "sha256": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+          "byte_range": [
+            84,
+            93
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "前はまだ無い。\n\nどこで生れたか",
+          "exact": "とんと",
+          "suffix": "見当がつかぬ。\n\n何でも薄暗いじ",
+          "fingerprint": "ab5e07a63614b415de2e96a427bb4e6bb1f75b630658a4ebd4f0f272484f8b0d",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "suggestion",
+        "intent": "削除",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": [],
+        "suggestion_text": ""
+      },
+      "id": "e30731549bed732b7380e17e40a96eafc44997c8bb789e7396e1fd04d028cc38"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000011",
+      "type": "apply",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "e30731549bed732b7380e17e40a96eafc44997c8bb789e7396e1fd04d028cc38"
+      ],
+      "change": {
+        "before": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+        "after": "9877cf0b1a6dd0b3c4d8e6675928d156ad6d223a62962e7fb7206a98a925593e",
+        "old": {
+          "sha256": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+          "byte_range": [
+            84,
+            93
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "前はまだ無い。\n\nどこで生れたか",
+          "exact": "とんと",
+          "suffix": "見当がつかぬ。\n\n何でも薄暗いじ",
+          "fingerprint": "ab5e07a63614b415de2e96a427bb4e6bb1f75b630658a4ebd4f0f272484f8b0d",
+          "state": "confirmed"
+        },
+        "new": {
+          "sha256": "9877cf0b1a6dd0b3c4d8e6675928d156ad6d223a62962e7fb7206a98a925593e",
+          "byte_range": [
+            84,
+            84
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "前はもう有る。\n\nどこで生れたか",
+          "exact": "",
+          "suffix": "見当がつかぬ。\n\n何でも暗いじめ",
+          "fingerprint": "340814ee39cd5929d0494b5dea1f079c715b0e91c1292f0ea4db7ab06f7baa6c",
+          "state": "confirmed"
+        }
+      },
+      "id": "3e5ff2a0b580b559e3341dab78f15b9f846b960c68879d41d49047d5452e667d"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000011",
+      "type": "shift",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-03T10:00:00+09:00",
+      "parents": [
+        "3e5ff2a0b580b559e3341dab78f15b9f846b960c68879d41d49047d5452e667d"
+      ],
+      "change": {
+        "anchor": {
+          "sha256": "0f8e0df836da42c9a461591196e34252d229a0b82ce97eee140c34258260d47b",
+          "byte_range": [
+            84,
+            84
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "前はもう有る。\n\nどこで生れたか",
+          "exact": "",
+          "suffix": "見当がつかぬ。\n\n何でも真っ暗な",
+          "fingerprint": "2b010c29032eeaffb8e574c05081bbd5fbfe397043a0bda96af484f5ab7cc848",
+          "state": "confirmed"
+        }
+      },
+      "id": "8ee01c0f9113b36d50a2bff9a759dc99723de4e56d63988f47c325ceb6f6989d"
+    }
+  ]
+}

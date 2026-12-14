@@ -180,6 +180,7 @@ test-suite golem-driver-pdf-test
     PopplerSpec
     PunctuationWidthSpec
     QuoteSpec
+    RedlinesSpec
     ScriptsSpec
     SpecimenGeometrySpec
     Support

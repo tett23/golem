@@ -87,7 +87,9 @@ data Rules = Rules
     ruFontEmbedding :: !Level,
     ruSpotColors :: !Level,
     ruSpotColorsAllowed :: ![(Text, Text)],
-    ruCmyPlates :: !Level
+    ruCmyPlates :: !Level,
+    -- | G09115 and G09116: the redlines of .golem/redlines/ (root ADR 0678)
+    ruRedlines :: !Level
   }
   deriving stock (Eq, Show)
 
@@ -139,7 +141,8 @@ printRules =
       ruFontEmbedding = LevelError,
       ruSpotColors = LevelError,
       ruSpotColorsAllowed = [],
-      ruCmyPlates = LevelOff
+      ruCmyPlates = LevelOff,
+      ruRedlines = LevelError
     }
 
 {- | basic: InDesign's [Basic], of the checks the build does not already
@@ -160,7 +163,8 @@ basicRules =
       ruLiveArea = LevelOff,
       ruInkCoverage = LevelOff,
       ruStrokeWeight = LevelOff,
-      ruSpotColors = LevelOff
+      ruSpotColors = LevelOff,
+      ruRedlines = LevelWarning
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -175,7 +179,8 @@ noneRules =
       ruGlyphMissing = LevelOff,
       ruOverfullLines = LevelOff,
       ruPdfX = LevelOff,
-      ruFontEmbedding = LevelOff
+      ruFontEmbedding = LevelOff,
+      ruRedlines = LevelOff
     }
 
 builtinRules :: [(Text, Rules)]
@@ -248,7 +253,8 @@ instance FromValue RulesFile where
       allowed <- optKey "allowed"
       pure (maybe a (\xs -> a {ruSpotColorsAllowed = [pair | SpotAllowance pair <- xs]}) allowed)
     r21 <- check "cmy-plates" r20 $ \r -> levelKey r ruCmyPlates (\x -> r {ruCmyPlates = x})
-    pure (RulesFile r21)
+    r22 <- check "redlines" r21 $ \r -> levelKey r ruRedlines (\x -> r {ruRedlines = x})
+    pure (RulesFile r22)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -316,7 +322,8 @@ rulesSchema =
       ("stroke-weight", check [("min", len')]),
       ("font-embedding", check []),
       ("spot-colors", check [("allowed", NArray (NTable [("name", NValue LString), ("role", NValue (LEnum printPlateRoles))]))]),
-      ("cmy-plates", check [])
+      ("cmy-plates", check []),
+      ("redlines", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)

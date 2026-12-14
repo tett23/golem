@@ -115,6 +115,7 @@ import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
+import Golem.Preflight.Redlines (Entry (..), Finding (..), changedDuring, findings, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
 import Golem.Preflight.View (View)
 import Golem.Project
@@ -135,7 +136,7 @@ import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
 import Numeric (showHex)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
 #if !defined(wasm32_HOST_ARCH)
@@ -1007,6 +1008,10 @@ preflight po = do
   case rulesE of
     Left (ds, src) -> pure (PreflightResult (sortDiagnostics ds) (Map.singleton rulesFid (SourceInfo path (mkLineIndex src))) Nothing Nothing "" [] "" Nothing)
     Right (rules, label) -> do
+      -- the redlines before the build, and again after the checks (root ADR 0678)
+      let redlinesOn = ruRedlines rules /= LevelOff
+      redlinesBefore <- if redlinesOn then readRedlines (poRoot po) else pure []
+      manuscripts <- readTargets (poRoot po) (ticketTargets redlinesBefore)
       let opts = (defaultOptions (poRoot po)) {optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po}
       (r, pdf, pageBleedInput, _) <- buildCore True opts
       (sources, bleed) <- case (pdf, pageBleedInput) of
@@ -1019,8 +1024,58 @@ preflight po = do
                 [(name, "ページ情報を作れませんでした") | name <- pageChecks rules]
                   <> [("bleed-size", "版面設定を読み取れませんでした") | isNothing bleed, ruBleedSize rules /= LevelOff]
               )
-      let tagged = maybe diagnostics (\name -> map (forNamedPdf name) diagnostics) (poTarget po)
-      pure (PreflightResult (sortDiagnostics tagged) sources ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+      redlinesAfter <- if redlinesOn then readRedlines (poRoot po) else pure []
+      let (redlineDs, redlineSources) = redlineChecks (ruRedlines rules) sources (findings redlinesBefore manuscripts <> changedDuring redlinesBefore redlinesAfter)
+          tagged = maybe (diagnostics <> redlineDs) (\name -> map (forNamedPdf name) (diagnostics <> redlineDs)) (poTarget po)
+      pure (PreflightResult (sortDiagnostics tagged) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+
+{- | The paths of .golem/redlines/ (root ADR 0678), each with its bytes or
+why it is not a ticket: a link, a directory, a file other than JSON, or
+one that cannot be read. A book without the directory has no redlines;
+a listing that cannot be read is not empty.
+-}
+readRedlines :: FilePath -> IO [(FilePath, Entry)]
+readRedlines root = do
+  let dir = root </> redlinesDir
+  exists <- doesPathExist dir
+  if not exists
+    then pure []
+    else do
+      link <- pathIsSymbolicLink dir
+      isDir <- doesDirectoryExist dir
+      if link || not isDir
+        then pure [(redlinesDir, EntryUnreadable (if link then "リンクです" else "ディレクトリではありません"))]
+        else
+          try (listDirectory dir) >>= \case
+            Left (_ :: IOException) -> pure [(redlinesDir, EntryUnreadable "一覧を読めません")]
+            Right names -> mapM (entry dir) names
+  where
+    entry dir name = do
+      let path = dir </> name
+      link <- pathIsSymbolicLink path
+      isDir <- doesDirectoryExist path
+      (redlinesDir <> "/" <> name,) <$> ticketEntry link isDir name path
+    ticketEntry link isDir name path
+      | link = pure (EntryUnreadable "リンクです")
+      | isDir = pure (EntryUnreadable "想定外のディレクトリです")
+      | takeExtension name /= ".json" = pure (EntryUnreadable "想定外のファイル")
+      | otherwise = either (\(_ :: IOException) -> EntryUnreadable "読めません") EntryBytes <$> try (BS.readFile path)
+
+-- | The manuscripts the tickets name, the ones that can be read.
+readTargets :: FilePath -> [FilePath] -> IO (Map FilePath BS.ByteString)
+readTargets root targets =
+  Map.fromList . catMaybes
+    <$> mapM (\t -> either (\(_ :: IOException) -> Nothing) (Just . (t,)) <$> try (BS.readFile (root </> t))) targets
+
+{- | G09115 and G09116 at the level of the rules, each at the start of its
+ticket, the tickets numbered after the sources in the order of their paths.
+-}
+redlineChecks :: Level -> Map FileId SourceInfo -> [Finding] -> ([Diagnostic], Map FileId SourceInfo)
+redlineChecks level sources fs = (redlineDiagnostics level fileOf fs, Map.fromList [(fid, SourceInfo p (mkLineIndex "")) | (p, fid) <- Map.toList fids])
+  where
+    next = maybe 0 (\(FileId n, _) -> n + 1) (Map.lookupMax sources)
+    fids = Map.fromList (zip (Set.toAscList (Set.fromList (map fiTicket fs))) (map FileId [next ..]))
+    fileOf p = Map.findWithDefault (FileId next) p fids
 
 -- | A manifest or source failure can precede the build's first read of the style.
 independentBleed :: Files -> Map FileId SourceInfo -> IO (Map FileId SourceInfo, Maybe (SrcSpan, Sp))

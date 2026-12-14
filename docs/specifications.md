@@ -13096,6 +13096,66 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `font-embedding`（埋め込んでいないフォント） | G09019 | error | error |
 | `spot-colors`（特色の色空間） | G09020 | off | error |
 | `cmy-plates`（C、M、Y の版に出る色） | G09021 | off | off |
+| `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
+
+#### 赤字の検査
+
+`redlines` の検査は、プロジェクトの `.golem/redlines/` にある赤字のチケットを読み、未解決の赤字と、反映を確認できない提案が残る入稿を止める（[root ADR 0678](adr/0678-redline-preflight.md)）。
+チケットは [Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md) の版 1 の JSON で、Aleph が書く。
+重大度の既定は `print` で error、`basic` と `screen` で warning、`none` で off である。
+off のときはチケットを読まない。
+PDF とページ情報を作れないときも、読めるチケットを検査する。
+`golem build` は、どのターゲットでもチケットを読まないので、赤字だけを変えても PDF と EPUB のバイト列は変わらない。
+
+検査の対象は本全体で、表示中の章、担当者、ゲラに出した範囲に限らない。
+`.golem/redlines/` が無い本は赤字なしとする。
+`.golem/redlines/` 自体がリンクかディレクトリでないとき、一覧を読めないとき、一覧にリンク、ディレクトリ、拡張子が `.json` でないファイル、読めないファイルがあるときは、それぞれを G09116 にし、空とはみなさない。
+チケットはパスの UTF-8 の順に検査するので、ファイルを書いた順や列挙の順で diagnostics は変わらない。
+Git の履歴、システム時計、ログイン名、ファイルの更新日時は読まない。
+PDF を組む前に一覧と内容を読み、検査の後にもう一度読んで、変わっていれば G09116 を一つ出す。
+プリフライトには結果のキャッシュが無いので、チケットを毎回読み直す。
+
+チケットは次の順で検査する。
+
+1. JSON のオブジェクトで、`version` が 1、`redline_id` が `rl-` と小文字の UUIDv7 で、ファイル名が `<redline_id>.json` であること。
+2. 各イベントの `id` が、`id` を除いたイベントの RFC 8785 の形の SHA-256 であること。イベントは `redline_id`、`type`、`actor`、`at`、`parents`、`change` を持つ。
+3. 起票（`create`）がちょうど一つで親を持たず、統合（`merge`）は二つ以上の親を昇順で持ち、ほかのイベントは親を一つ持ち、親がすべてあり、履歴が循環しないこと。
+4. 親を先に、同時に選べるものは ID の順にイベントを再生する。親を持たれないイベント（先端）が複数あり、返信の欄のほかで再生結果が食い違えば、両枝を取り込んだ統合が無いので競合とする。返信は両方の枝のものを残す。
+5. `target_file`、`anchor`、`author`、`created_at`、`kind`、`intent`、`assignee`、`status`、`thread`、`suggestion_text` の欄が、再生結果と一致すること。status を書き換えただけのチケットは、ここで止まる。
+
+再生でイベントの種別ごとに変える欄は、次のとおりである。
+
+| 種別 | 変える欄 |
+| --- | --- |
+| `create` | すべて（`change` が初期の状態） |
+| `revise` | `suggestion_text` |
+| `respond` | `thread` に `change.reply` を足す |
+| `assign` | `assignee` |
+| `apply` | `status` を accepted、`anchor` を `change.new` |
+| `resolve` | `status` を accepted |
+| `reject` | `status` を rejected |
+| `reopen` | `status` を open、`anchor` を `change.anchor` |
+| `shift`、`confirm` | `anchor` を `change.anchor` |
+| `merge` | すべて（`change.state`） |
+
+再生した status と kind で、チケットを次のように扱う。
+
+| 状態 | diagnostic |
+| --- | --- |
+| open（起票したまま、再開したもの） | G09115 |
+| rejected | なし |
+| accepted のコメントと確認依頼 | なし |
+| accepted の修正提案で、反映を確認できたもの | なし |
+| accepted の修正提案で、反映を確認できないもの | G09116 |
+| 読めないもの、上の検査に通らないもの | G09116 |
+
+修正提案の反映は、最後の `apply` のイベントと、その後の位置の更新と再確認で確かめる。
+反映直後の引用（`change.new.exact`）が `suggestion_text` に等しく、最新の `anchor` の `state` が confirmed で、その `sha256` が今の原稿の SHA-256 に、`byte_range` の UTF-8 のバイトが `exact` に一致することを求める。
+反映後の引用が変わっていれば、反映より後に、同じ引用の位置と理由と確認した人の ID を持つ `confirm` のイベントを求める。
+削除（`suggestion_text` が空）では、さらに `fingerprint` が `prefix`、`exact`、`suffix` の配列の RFC 8785 の形の SHA-256 に等しく、`prefix` と `suffix` が原稿の範囲の前と後に続くことを求める。
+同じ原稿への関係のない編集で位置の更新が欠けたときも、採用済みとは推定せず G09116 にする。
+
+diagnostics の事実と、本文や氏名を出さない決まりは、[G09115](diagnostics.md#g09115) と [G09116](diagnostics.md#g09116) に書く。
 
 #### 図版の検査
 

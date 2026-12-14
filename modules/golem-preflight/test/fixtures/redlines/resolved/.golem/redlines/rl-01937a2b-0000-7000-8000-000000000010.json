@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000010",
+  "target_file": "chapters/01.gm",
+  "anchor": {
+    "sha256": "0f8e0df836da42c9a461591196e34252d229a0b82ce97eee140c34258260d47b",
+    "byte_range": [
+      46,
+      58
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "第一章\n\n吾輩は猫である。名前は",
+    "exact": "もう有る",
+    "suffix": "。\n\nどこで生れたか見当がつかぬ",
+    "fingerprint": "512f6735b478306061358b210a49ac98ec91614b6d19b1307cc5f0cea1179cf0",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "suggestion",
+  "intent": "表記",
+  "assignee": "u-author",
+  "status": "accepted",
+  "thread": [],
+  "suggestion_text": "もう有る",
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000010",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/01.gm",
+        "anchor": {
+          "sha256": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+          "byte_range": [
+            46,
+            58
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "第一章\n\n吾輩は猫である。名前は",
+          "exact": "まだ無い",
+          "suffix": "。\n\nどこで生れたかとんと見当が",
+          "fingerprint": "668e9eb3e85fb97280ac7863ffc305aa03a19909d126e5775ee5d6a9a4a99f94",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "suggestion",
+        "intent": "表記",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": [],
+        "suggestion_text": "もう有る"
+      },
+      "id": "d36e308718ae60f74ea4721e7e9398b78e68f5324d43a11689cc93fc7af22228"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000010",
+      "type": "apply",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "d36e308718ae60f74ea4721e7e9398b78e68f5324d43a11689cc93fc7af22228"
+      ],
+      "change": {
+        "before": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+        "after": "9877cf0b1a6dd0b3c4d8e6675928d156ad6d223a62962e7fb7206a98a925593e",
+        "old": {
+          "sha256": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+          "byte_range": [
+            46,
+            58
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "第一章\n\n吾輩は猫である。名前は",
+          "exact": "まだ無い",
+          "suffix": "。\n\nどこで生れたかとんと見当が",
+          "fingerprint": "668e9eb3e85fb97280ac7863ffc305aa03a19909d126e5775ee5d6a9a4a99f94",
+          "state": "confirmed"
+        },
+        "new": {
+          "sha256": "9877cf0b1a6dd0b3c4d8e6675928d156ad6d223a62962e7fb7206a98a925593e",
+          "byte_range": [
+            46,
+            58
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "第一章\n\n吾輩は猫である。名前は",
+          "exact": "もう有る",
+          "suffix": "。\n\nどこで生れたか見当がつかぬ",
+          "fingerprint": "512f6735b478306061358b210a49ac98ec91614b6d19b1307cc5f0cea1179cf0",
+          "state": "confirmed"
+        }
+      },
+      "id": "e13bab7ee9a08f6fd482e6efa762d4e040e05b5a9a931fe6ed27302225b464b2"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000010",
+      "type": "shift",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-03T10:00:00+09:00",
+      "parents": [
+        "e13bab7ee9a08f6fd482e6efa762d4e040e05b5a9a931fe6ed27302225b464b2"
+      ],
+      "change": {
+        "anchor": {
+          "sha256": "0f8e0df836da42c9a461591196e34252d229a0b82ce97eee140c34258260d47b",
+          "byte_range": [
+            46,
+            58
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "第一章\n\n吾輩は猫である。名前は",
+          "exact": "もう有る",
+          "suffix": "。\n\nどこで生れたか見当がつかぬ",
+          "fingerprint": "512f6735b478306061358b210a49ac98ec91614b6d19b1307cc5f0cea1179cf0",
+          "state": "confirmed"
+        }
+      },
+      "id": "cba4a9a363c78492bdf89cc39310981442af3204f6bdc53a266def25fd75e6ea"
+    }
+  ]
+}
