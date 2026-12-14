@@ -124,7 +124,7 @@ text, each count is above 0, a token has one character and each segment
 written as it is covers the bytes of its characters.
 -}
 textSegments :: SrcSpan -> Text -> [Segment]
-textSegments sp t = fromMaybe [Segment NodeSegment n (withoutOrigins sp) | let n = T.length t, n > 0] (fittingSegments sp t)
+textSegments sp t = fromMaybe [Segment NodeSegment (T.length t) (withoutOrigins sp) | not (T.null t)] (fittingSegments sp t)
 
 -- | The table a span carries when it fits the text.
 fittingSegments :: SrcSpan -> Text -> Maybe [Segment]

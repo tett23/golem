@@ -5,14 +5,16 @@ directory with golem as a process.
 -}
 module LayoutMapSpec (layoutMapTests) where
 
-import Control.Monad (forM_)
+import Control.Monad
+  ( forM_,
+    join,
+  )
 import Data.Aeson qualified as J
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
-import Data.Foldable (toList)
-import Control.Monad (join)
 import Data.Containers.ListUtils (nubOrd)
+import Data.Foldable (toList)
 import Data.List (isInfixOf, sort)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
@@ -131,8 +133,9 @@ layoutMapTests =
             (runs, pages) <- readMap root
             let body = [r | r <- runs, rRole r == "body"]
             forM_ body $ \r -> case (rColumn r, drop (rPage r - 1) pages) of
-              (Just col, pg : _) | (l, b, rt, t) : _ <- drop (col - 1) (pgColumns pg) ->
-                let (x0, y0, x1, y1) = rRect r in assertBool (mode <> show (r, pgColumns pg)) (l <= x0 && b <= y0 && x1 <= rt && y1 <= t)
+              (Just col, pg : _)
+                | (l, b, rt, t) : _ <- drop (col - 1) (pgColumns pg) ->
+                    let (x0, y0, x1, y1) = rRect r in assertBool (mode <> show (r, pgColumns pg)) (l <= x0 && b <= y0 && x1 <= rt && y1 <= t)
               _ -> assertFailure (mode <> show r)
             -- the column the command begins starts at the paragraph after it
             case pages of
