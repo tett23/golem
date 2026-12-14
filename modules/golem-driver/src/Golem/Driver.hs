@@ -143,10 +143,10 @@ import Golem.Typeset.TextArt (textArtWebBook)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, makeRelative, takeDirectory, takeExtension, takeFileName, (</>))
+import System.FilePath qualified as FilePath
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
 #if !defined(wasm32_HOST_ARCH)
-import System.FilePath qualified as FilePath
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 #endif
