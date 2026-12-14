@@ -533,6 +533,17 @@ PR の head のコミットを、実行したマージ版の代わりに使わ�
 この欄がない場合は実行版を Git のローカルの履歴から読み、API の計測で不足するコミットは、同じリポジトリの origin から取得する。
 版とファイルの指定のない保存入力は、`--workflow FILE` または既定のファイルを使う（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
 
+予算の一覧（`docs/budgets.md`）の予算は、ワークフロー `.github/workflows/budget.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で確かめる（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
+確かめるのは、固定したコミットの dotfiles の `bin/budget-check` で、超えた予算は、ラベル `budget-violation`、題 `予算違反: <名前> (docs/budgets.md)` の issue になる。
+同じ題の開いた issue があれば、そこにコメントを足し、issue は自動では閉じない。
+ジョブは三つで、トークンを分ける。
+`collect` は、読み出しのトークンで、`ci-critical-path.sh --collect` が数える直近の実行のジョブの応答と、キャッシュの使用量の応答をファイルに書く。
+`--collect` は、各実行を、その実行版の `.github/workflows/` の YAML とともに `<実行の番号>.json` に書くので、読むときに Git の履歴は要らない。
+`measure` は、トークンを持たずに、`enum.yml` と同じキャッシュで golem-layout-test を組み、予算の一覧の計測のコマンドを動かす。
+このとき、`ci-critical-path.sh` は環境変数 `GOLEM_CI_JOBS_DIR` の指すディレクトリの `*.json` を、`scripts/ci/cache-usage.sh` は環境変数 `GOLEM_CACHE_USAGE` の指すファイルを読み、`gh` を呼ばない。
+環境変数を置かない手元では、どちらも今のとおり `gh` で読む。
+`report` だけが issue の書き込みの権限を持ち、計測の結果のファイルから issue を書く。
+
 CI は、検査を減らさずに時間を縮める（[ADR 0395](adr/0395-bring-the-pull-request-ci-under-five-minutes.md)）。
 `build` のランナーは、自分が使うものだけを組む（`scripts/ci/build-targets.sh`）。
 テストのランナーは自分が走らせるテストのスイートを、出力と環境の検査のランナーは実行ファイルの `golem` だけを組む。
@@ -586,6 +597,10 @@ CI は、これを強制しない。
 `ci.yml` はこのワークフローを呼ばないので、プルリクエストの CI では動かない。
 ジョブは、Lean 4.7.0 と GHC 9.10.3 を用意し、`cabal build all` で全パッケージを組んでから `check.sh` を動かし、120 分で打ち切る。
 失敗した夜間の実行は、メンテナーへの知らせになり、その日のマージから原因を探して直す。
+この知らせは、失敗したジョブごとの issue である。
+ワークフロー `.github/workflows/ci-failure.yml` は、`on.schedule` を持つすべてのワークフローの、`main` の上の `schedule` と `workflow_dispatch` の実行が終わるたびに動き、実行全体が `cancelled` でなければ、固定したコミットの dotfiles の `bin/report-ci-failure --run` で、失敗したジョブをラベル `ci-failure`、題 `定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
+同じ題の開いた issue があれば、そこにコメントを足す。
+省いたジョブは失敗に数えない。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。
@@ -945,6 +960,7 @@ N は全角の数字も半角の数字も読む。
   `scripts/ci/debug-rts.sh config` が書く各パッケージの `flags: +debug-rts` の行を `cabal.project.local` に足し、9 つのスイートだけを組む。
   組んだ後に、`scripts/ci/debug-rts.sh check` が、`+RTS --info` の `RTS way` で、golem が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを確かめる。
   スイートは、`SUITE_LIMITS` を空にして、スイートの時間の上限（`scripts/ci/suite-limits.tsv`）なしで走らせる。見張りの 300 秒は残り、スイートの打ち切りは `SUITE_TIMEOUT` で 1200 秒にする（[root ADR 0705](adr/0705-lift-the-suite-stop-of-the-debug-rts-nightly.md)）。プルリクエストの CI は `SUITE_TIMEOUT` を渡さず、打ち切りは既定の 600 秒のままである。
+  失敗した脚は、`.github/workflows/ci-failure.yml` が `定期の CI の失敗: debug-rts-nightly.yml/<ジョブの名前>` の `ci-failure` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
   テストの出力と各スイートのログは、ワークフローの成果物 `debug-rts-<実行機>` として 30 日残る。
   止まりを捕まえたら、スレッドの一覧を [docs/research/2026-12-03-watchdog-hang-haskell-threads.md](research/2026-12-03-watchdog-hang-haskell-threads.md) に足す。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
