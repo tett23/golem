@@ -74,11 +74,15 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 #if defined(mingw32_HOST_OS)
-import Foreign.C.String (CWString, withCWString)
+import Control.Concurrent (rtsSupportsBoundThreads, runInBoundThread)
+import Foreign.C.String (CWString, peekCWStringLen, withCWString)
+import Foreign.C.Types (CInt (..))
+import Foreign.Marshal.Array (allocaArray)
 import Foreign.Ptr (Ptr)
+import Golem.Syntax.Sha256 (sha256)
 import System.Directory (removeFile)
 import System.IO.Error (isDoesNotExistError)
-import System.Win32.Types (failIfNull)
+import System.Win32.Types (failIfNull, failIfZero)
 #elif !defined(wasm32_HOST_ARCH)
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
@@ -283,11 +287,11 @@ targetsOf m =
    in [TargetHtml | tgHtml t] <> [TargetEpub | isJust (tgEpub t)] <> [TargetText | not (null (tgText t))] <> [TargetPdf | isJust (tgPdf t)]
 
 #if defined(mingw32_HOST_OS)
--- the same lock and the same cleaning on Windows (root ADR 0668): the
--- directory, opened with FILE_FLAG_BACKUP_SEMANTICS, is locked with
--- LockFileEx (cbits/output_lock_windows.c)
-foreign import ccall safe "golem_lock_directory" lockDirectory :: CWString -> IO (Ptr ())
-foreign import ccall safe "golem_unlock_directory" unlockDirectory :: Ptr () -> IO ()
+-- the lock and the cleaning on Windows (root ADR 0668): a named mutex
+-- of the project (cbits/output_lock_windows.c)
+foreign import ccall safe "golem_project_key" projectKey :: CWString -> CWString -> CInt -> IO CInt
+foreign import ccall safe "golem_lock_project" lockProject :: CWString -> IO (Ptr ())
+foreign import ccall safe "golem_unlock_project" unlockProject :: Ptr () -> IO ()
 
 -- | Remove only a regular Finder file in real project directories: no
 -- directory on the way may be a link or have a name that starts with a dot.
@@ -321,7 +325,14 @@ withOutputLock :: FilePath -> IO a -> IO a
 withOutputLock root action = do
   exists <- doesDirectoryExist root
   if exists
-    then Exception.bracket (withCWString root (failIfNull "lock project directory" . lockDirectory)) unlockDirectory (const action)
+    then (if rtsSupportsBoundThreads then runInBoundThread else id) $ do
+      -- Local\golem-project-<SHA-256 of the UTF-8 of the key>
+      key <- withCWString root $ \path -> allocaArray 32768 $ \buffer -> do
+        n <- failIfZero "lock project directory" (projectKey path buffer 32768)
+        peekCWStringLen (buffer, fromIntegral n)
+      let digest = BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 (TE.encodeUtf8 (T.pack key)))))
+          name = "Local\\golem-project-" <> T.unpack (TE.decodeUtf8 digest)
+      Exception.bracket (withCWString name (failIfNull "lock project directory" . lockProject)) unlockProject (const action)
     else action
 #elif !defined(wasm32_HOST_ARCH)
 foreign import ccall safe "golem_lock_directory" lockDirectory :: CInt -> IO CInt

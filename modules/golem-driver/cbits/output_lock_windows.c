@@ -1,29 +1,44 @@
-/* The lock of the project directory on Windows (root ADR 0668), as
-   output_lock.c locks it with flock elsewhere: the directory itself is the
-   lock, so a build leaves no lock file in the project. The directory is
-   opened with FILE_FLAG_BACKUP_SEMANTICS, which a directory needs, and
-   sharing every access, so that the lock stops only another lock; the
-   exclusive LockFileEx waits until the other holder closes its handle,
-   which the system also does when that process ends. */
+/* The lock of a project on Windows (root ADR 0668). A directory cannot be
+   locked with LockFileEx, so the lock is a named mutex of the session:
+   golem processes that build the same project wait for each other, the
+   project gets no lock file, and the system releases the mutex when its
+   owner ends. Golem.Driver names it from the key below, and acquires and
+   releases it on one bound thread, since a mutex belongs to a thread. */
 #include <windows.h>
 
-/* The handle that holds the lock, or NULL with the error in GetLastError. */
-void *golem_lock_directory(const wchar_t *path) {
-    HANDLE dir = CreateFileW(path, GENERIC_READ,
-                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                             NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
-    if (dir == INVALID_HANDLE_VALUE) return NULL;
-    OVERLAPPED whole = {0};
-    if (!LockFileEx(dir, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, MAXDWORD, &whole)) {
-        DWORD error = GetLastError();
-        CloseHandle(dir);
+/* The key of a project: the full path of GetFullPathNameW, without
+   trailing separators (but the one of a drive's root), upper-cased as the
+   file system compares names. Its length, or 0 with the error in
+   GetLastError. */
+int golem_project_key(const wchar_t *path, wchar_t *out, int capacity) {
+    DWORD n = GetFullPathNameW(path, (DWORD)capacity, out, NULL);
+    if (n == 0) return 0;
+    if (n >= (DWORD)capacity) {
+        SetLastError(ERROR_FILENAME_EXCED_RANGE);
+        return 0;
+    }
+    while (n > 3 && (out[n - 1] == L'\\' || out[n - 1] == L'/')) out[--n] = L'\0';
+    CharUpperBuffW(out, n);
+    return (int)n;
+}
+
+/* Waits for the mutex of the name and returns it, owned; an abandoned
+   mutex, whose owner ended, is owned too. NULL with the error in
+   GetLastError. */
+void *golem_lock_project(const wchar_t *name) {
+    HANDLE mutex = CreateMutexW(NULL, FALSE, name);
+    if (mutex == NULL) return NULL;
+    DWORD waited = WaitForSingleObject(mutex, INFINITE);
+    if (waited != WAIT_OBJECT_0 && waited != WAIT_ABANDONED) {
+        DWORD error = waited == WAIT_FAILED ? GetLastError() : ERROR_INVALID_HANDLE;
+        CloseHandle(mutex);
         SetLastError(error);
         return NULL;
     }
-    return dir;
+    return mutex;
 }
 
-/* Closing the handle releases the lock. */
-void golem_unlock_directory(void *dir) {
-    CloseHandle((HANDLE)dir);
+void golem_unlock_project(void *mutex) {
+    ReleaseMutex((HANDLE)mutex);
+    CloseHandle((HANDLE)mutex);
 }
