@@ -120,6 +120,31 @@ layoutMapTests =
           T.concat (map (TE.decodeUtf8 . BS.concat . texts) split) @?= filler
           assertBool "in the order of the source" (and (zipWith (<) (map firstByte split) (drop 1 (map firstByte split))))
           assertBool "on two lines or more" (length (nubOrd (map rLine split)) >= 2),
+      testCase "root_adr0663_i2_span_crlf: with CRLF the places are the original bytes, and the lines and UTF-16 columns are those of LF" $ do
+        -- root ADR 0685: CRLF is one newline, and the bytes of the source are not rewritten
+        let lf = "前の段落の👍本文。\n二行目。\n\n@page-break\n\nか\x3099次の頁。\n\n```\nco de\n```\n\n@page-break\n\n" <> T.replicate 40 "語" <> "\n"
+            crlf = T.replace "\n" "\r\n" lf
+            build source = withManuscript "horizontal" 1 Nothing source $ \root -> do
+              (c, _, err) <- golem root Nothing ["build", "--target", "pdf", "--source-map"]
+              assertEqual err ExitSuccess c
+              readMap root
+            lineColumn (Position _ l k) = (l, k)
+            places runs = [(lineColumn s, lineColumn e) | r <- runs, (_, s, e) <- rSources r]
+            texts bytes runs = [slice bytes s e | r <- runs, (_, s, e) <- rSources r]
+            startsOf pages = [fmap (lineColumn . snd) (pgPageStart pg) | pg <- pages]
+        (runsLf, pagesLf) <- build lf
+        (runsCrlf, pagesCrlf) <- build crlf
+        let bytes = TE.encodeUtf8 crlf
+        assertBool "three pages" (length pagesCrlf == 3)
+        places runsCrlf @?= places runsLf
+        texts bytes runsCrlf @?= texts (TE.encodeUtf8 lf) runsLf
+        startsOf pagesCrlf @?= startsOf pagesLf
+        forM_ runsCrlf $ \r -> forM_ (rSources r) $ \(_, s, e) -> do
+          (s, e) @?= (positionOf bytes (pByte s), positionOf bytes (pByte e))
+          assertBool (show r) (BS.notElem 13 (slice bytes s e))
+        forM_ pagesCrlf $ \pg -> forM_ (pgPageStart pg) $ \(_, p) -> do
+          p @?= positionOf bytes (pByte p)
+          assertBool (show p) (BS.take 1 (BS.drop (pByte p) bytes) `notElem` ["", "\r", "\n"]),
       testCase "root_adr0663_a1_columns: after a chapter that starts on the page, the clusters of a column break made by a command and by the length lie in the rectangles of their columns" $
         forM_ ["horizontal", "vertical"] $ \mode -> do
           let long = T.replicate 50 "あいうえおかきくけこ"

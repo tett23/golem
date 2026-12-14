@@ -123,5 +123,44 @@ crlfTests =
           )
           starts
         -- the page after @page-break starts at the text after its CRLF
-        assertBool (show starts) (any (\(l, c) -> (T.lines (T.replace "\r\n" "\n" src) !! l, c) == ("改ページの後の本文。", 0)) starts)
+        assertBool (show starts) (any (\(l, c) -> (T.lines (T.replace "\r\n" "\n" src) !! l, c) == ("改ページの後の本文。", 0)) starts),
+      testCase "root_adr0685_a1_project: with --source-map the PDF and pages.json do not change, and each pageStart is the original bytes after CRLF" $
+        withSystemTempDirectory "golem-crlf-map" $ \tmp -> do
+          let src = mixed source
+              bytes = TE.encodeUtf8 src
+              run sourceMap = do
+                r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optSourceMap = sourceMap}
+                assertEqual "no errors" [] [diagMessage d | d <- brDiagnostics r, isError d]
+                traverse BS.readFile (filter (".pdf" `isSuffixOf`) (brWritten r) <> [tmp </> "build/pdf/pages.json"])
+          writeProject tmp miniManifest horizontalPages src (fakeFontFiles <> [("values.gm", TE.encodeUtf8 (mixed values))])
+          withMap <- run True
+          json <- TE.decodeUtf8 <$> BS.readFile (tmp </> "build/pdf/layout-map.json")
+          withoutMap <- run False
+          withMap @?= withoutMap
+          let starts = pageStarts json
+              li = mkLineIndex src
+          assertBool ("pages after CRLF: " <> show starts) (length starts > 1)
+          mapM_
+            ( \(b, l, c) -> do
+                let ch = T.take 1 (TE.decodeUtf8 (BS.drop b bytes))
+                    end = b + BS.length (TE.encodeUtf8 ch)
+                assertBool ("a character of the text at " <> show b) (ch `notElem` ["", "\r", "\n"])
+                utf16LineColToOffset li (LineCol l c) @?= Just b
+                case anchorV1 bytes (b, end) of
+                  Nothing -> assertFailure ("no anchor at " <> show b)
+                  Just a -> case resolveAnchorV1 bytes (anchorPath a) of
+                    Nothing -> assertFailure "the path does not resolve"
+                    Just (s, _) -> TE.decodeUtf8 (BS.take (anchorEnd a - anchorStart a) (BS.drop (s + anchorStart a) bytes)) @?= ch
+            )
+            starts
+          assertBool (show starts) (any (\(b, _, c) -> c == 0 && T.isPrefixOf "改ページの後の本文。" (TE.decodeUtf8 (BS.drop b bytes))) starts)
     ]
+
+-- | The byte, line and UTF-16 column of the pageStart of each page of layout-map.json that has one.
+pageStarts :: T.Text -> [(Int, Int, Int)]
+pageStarts json = catMaybes [one o | o <- drop 1 (T.splitOn "\"pageStart\":{" json)]
+  where
+    one o = (,,) <$> field "\"byte\":" o <*> field "\"line\":" o <*> field "\"column\":" o
+    field k o = case T.breakOn k (T.takeWhile (/= '}') (snd (T.breakOn "\"position\":" o))) of
+      (_, rest) | not (T.null rest) -> Just (read (T.unpack (T.takeWhile isDigit (T.drop (T.length k) rest))))
+      _ -> Nothing
