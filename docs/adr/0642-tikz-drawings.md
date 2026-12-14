@@ -1,6 +1,6 @@
 # ADR 0642: TikZ の図
 
-Status: superseded-pending [{"part":"範囲","by":["docs/adr/0690-draw-tikz-double-lines.md"],"kind":"supplement"}]
+Status: superseded-pending [{"part":"範囲","by":["docs/adr/0690-draw-tikz-double-lines.md"],"kind":"supplement"},{"part":"範囲","by":["docs/adr/0692-connect-tikz-cd-arrows-to-named-labels.md"],"kind":"supplement"},{"part":"図版の意味論 IR","by":["docs/adr/0701-carry-tikz-source-in-the-figure-ir.md"],"kind":"supplement"},{"part":"TikZ の有効化","by":["docs/adr/0703-port-the-math-parser-and-evaluator.md"],"kind":"supplement"}]
 
 ## 文脈
 

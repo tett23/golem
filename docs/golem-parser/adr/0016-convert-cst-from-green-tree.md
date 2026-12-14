@@ -1,6 +1,6 @@
 # ADR 0016: peg-hs の green tree から CST に変換する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

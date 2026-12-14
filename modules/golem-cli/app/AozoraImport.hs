@@ -1,7 +1,6 @@
 -- | The native CLI entry point of root ADR 0541.
 module AozoraImport (Encoding (..), run) where
 
-import Control.Exception (bracket, finally)
 import Control.Monad (zipWithM)
 import Data.ByteString qualified as BS
 import Data.Text (Text)
@@ -9,13 +8,11 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
 import GHC.Foreign qualified as Foreign
+import Golem.Cli.NewFile (writeNew)
 import Golem.Fixtures.Aozora (AozoraError (..), AozoraMode, importAozora)
-import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory)
-import System.IO (TextEncoding, hClose, hPrint, hPutStrLn, mkTextEncoding, openBinaryTempFile, stderr)
+import System.IO (TextEncoding, hPrint, hPutStrLn, mkTextEncoding, stderr)
 import System.IO.Error (tryIOError)
-import System.Posix.Files (createLink)
 
 data Encoding = Utf8 | ShiftJis
 
@@ -34,16 +31,6 @@ run encoding mode input output = do
   case result of
     Left problem -> hPrint stderr problem >> pure (ExitFailure 1)
     Right code -> pure code
-
-{- | Link only the fully written file into place. An occupied path makes
-createLink fail, including if a second importer finished during this one.
--}
-writeNew :: FilePath -> BS.ByteString -> IO ()
-writeNew output bytes =
-  bracket
-    (openBinaryTempFile (takeDirectory output) ".golem-aozora")
-    (\(temp, handle) -> hClose handle `finally` removeFile temp)
-    (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> createLink temp output)
 
 decode :: Encoding -> BS.ByteString -> IO (Either AozoraError Text)
 decode encoding bytes = do

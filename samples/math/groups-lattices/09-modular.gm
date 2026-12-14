@@ -1,0 +1,191 @@
+@label ch-modular
+# モジュラー束と分配束
+
+## 分配束
+
+数の足し算と掛け算のあいだには分配法則がある。束の結びと交わりのあいだにも分配法則を考えられるが、それはいつも成り立つわけではない。第8章の演習問題で見たように、どの束でも不等式 $x \wedge (y \vee z) \ge (x \wedge y) \vee (x \wedge z)$ は成り立つ。等号が成り立つ束が、この章の主役の一つである。
+
+@label def-mod-distributive
+@style definition
+束 $L$ の任意の元 $x$, $y$, $z$ について次が成り立つとき、$L$ を[strong: 分配束]という。
+
+@label eq-mod-dist
+```math
+x \wedge (y \vee z) = (x \wedge y) \vee (x \wedge z)
+```
+
+@label prop-mod-dual
+@style proposition
+束において、式 [ref-number eq-mod-dist] がすべての元について成り立つことと、その双対 $x \vee (y \wedge z) = (x \vee y) \wedge (x \vee z)$ がすべての元について成り立つことは同値である。
+
+@style proof
+式 [ref-number eq-mod-dist] を仮定する。$(x \vee y) \wedge (x \vee z)$ に式 [ref-number eq-mod-dist] を（$x \vee y$ を左に置いて）使い、吸収法則を使うと、$((x \vee y) \wedge x) \vee ((x \vee y) \wedge z) = x \vee ((x \wedge z) \vee (y \wedge z)) = (x \vee (x \wedge z)) \vee (y \wedge z) = x \vee (y \wedge z)$ を得る。途中で交換法則と結合法則も使った。逆は双対原理による。
+
+@label ex-mod-distributive
+@style example
+鎖は分配束である。$x$, $y$, $z$ の大小を場合分けすれば確かめられる。$\mathcal{P}(X)$ は分配束である。式 [ref-number eq-mod-dist] は集合の等式 $A \cap (B \cup C) = (A \cap B) \cup (A \cap C)$ にほかならない。分配束の直積は分配束なので、鎖の直積と同型な $D(n)$ も分配束である。最大公約数と最小公倍数について $\gcd(a, \operatorname{lcm}(b, c)) = \operatorname{lcm}(\gcd(a, b), \gcd(a, c))$ が成り立つことが、これからわかる。
+
+## モジュラー束
+
+分配法則より弱い法則として、次のものがある。
+
+@label def-mod-modular
+@style definition
+束 $L$ の任意の元 $x$, $y$, $z$ について、$x \le z$ ならば次が成り立つとき、$L$ を[strong: モジュラー束]という。式 [ref-number eq-mod-mod] を[strong: モジュラー法則]という。
+
+@label eq-mod-mod
+```math
+x \vee (y \wedge z) = (x \vee y) \wedge z
+```
+
+分配束はモジュラー束である。$x \le z$ なら $x \vee z = z$ なので、分配法則の双対から $x \vee (y \wedge z) = (x \vee y) \wedge (x \vee z) = (x \vee y) \wedge z$ となる。また、どの束でも $x \le z$ なら $x \vee (y \wedge z) \le (x \vee y) \wedge z$ が成り立つ。左辺の $x$ と $y \wedge z$ はどちらも右辺の二つの因子以下だからである。モジュラー法則は、この不等式で等号が成り立つことを求めている。
+
+@label prop-mod-subspaces
+@style proposition
+体 $K$ 上のベクトル空間 $V$ の部分空間の全体 $\operatorname{Sub}(V)$ は、包含関係についてモジュラー束である。結びは和 $X + Y$、交わりは共通部分 $X \cap Y$ である。
+
+@style proof
+$X \subseteq Z$ とし、$X + (Y \cap Z) = (X + Y) \cap Z$ を示す。左辺が右辺に含まれることは、上で述べたとおり一般に成り立つ。逆に $v \in (X + Y) \cap Z$ とし、$v = x + y$ ($x \in X$, $y \in Y$) と書く。$y = v - x$ であり、$v \in Z$ と $x \in X \subseteq Z$ から $y \in Z$ である。よって $y \in Y \cap Z$ であり、$v \in X + (Y \cap Z)$ となる。
+
+ベクトル空間の部分空間の束は、一般には分配束でない。平面 $\mathbb{R}^2$ のなかの原点を通る三本の異なる直線 $\ell_1$, $\ell_2$, $\ell_3$ を考える（図 [ref-number fig-mod-lines]）。どの二本の和も $\mathbb{R}^2$ 全体であり、どの二本の共通部分も原点だけである。したがって
+
+```math
+\begin{align}
+\ell_1 \cap (\ell_2 + \ell_3) &= \ell_1 \cap \mathbb{R}^2 = \ell_1 \label{eq-mod-lines} \\
+(\ell_1 \cap \ell_2) + (\ell_1 \cap \ell_3) &= \{0\} + \{0\} = \{0\} \notag
+\end{align}
+```
+
+となり、分配法則は成り立たない。
+
+@label fig-mod-lines
+```tikz caption="平面の三本の直線と、それらが作る部分空間の束" alt="左に原点を通る三本の直線 l1、l2、l3 を色を変えて描き、右に下の 0、中段の l1、l2、l3、上の R^2 からなるハッセ図を描いた"
+\draw[->, gray] (-1.6,0) -- (1.6,0);
+\draw[->, gray] (0,-1.6) -- (0,1.6);
+\draw[thick, blue] (-1.5,-0.5) -- (1.5,0.5);
+\draw[thick, red] (-0.6,-1.5) -- (0.6,1.5);
+\draw[thick] (-1.3,1.3) -- (1.3,-1.3);
+\node[blue] at (1.75,0.7) {$\ell_1$};
+\node[red] at (0.8,1.55) {$\ell_2$};
+\node at (1.5,-1.3) {$\ell_3$};
+\fill (0,0) circle (1.5pt);
+\node (z) at (5,-1.4) {$\{0\}$};
+\node[blue] (a) at (3.8,0) {$\ell_1$};
+\node[red] (b) at (5,0) {$\ell_2$};
+\node (c) at (6.2,0) {$\ell_3$};
+\node (o) at (5,1.4) {$\mathbb{R}^2$};
+\draw (z) -- (a) -- (o) (z) -- (b) -- (o) (z) -- (c) -- (o);
+```
+
+## 二つの小さな束 $N_5$ と $M_3$
+
+モジュラー束と分配束を特徴づけるのは、図 [ref-number fig-mod-n5-m3] の二つの五元の束である。左の束を $N_5$ と書き、ペンタゴンとも呼ぶ。右の束を $M_3$ と書き、ダイヤモンドとも呼ぶ。図 [ref-number fig-mod-lines] の右の束は $M_3$ と同型である。
+
+@label fig-mod-n5-m3
+```tikz caption="五元の束 $N_5$（左）と $M_3$（右）" alt="左は 0 の上に a と c の二段と b の一段が並び、上で 1 に合流する五角形。右は 0 の上に x、y、z が横に並び、1 に合流するひし形"
+\node (n0) at (0,0) {$0$};
+\node (na) at (-1,1) {$a$};
+\node (nc) at (-1,2.2) {$c$};
+\node (nb) at (1,1.6) {$b$};
+\node (n1) at (0,3.2) {$1$};
+\draw (n0) -- (na) -- (nc) -- (n1) -- (nb) -- (n0);
+\node (m0) at (5,0) {$0$};
+\node (mx) at (3.8,1.6) {$x$};
+\node (my) at (5,1.6) {$y$};
+\node (mz) at (6.2,1.6) {$z$};
+\node (m1) at (5,3.2) {$1$};
+\draw (m0) -- (mx) -- (m1) (m0) -- (my) -- (m1) (m0) -- (mz) -- (m1);
+```
+
+@label prop-mod-n5-m3
+@style proposition
+$N_5$ はモジュラー束でない。$M_3$ はモジュラー束であるが、分配束でない。
+
+@style proof
+$N_5$ で $a \le c$ をとると、$a \vee (b \wedge c) = a \vee 0 = a$ だが、$(a \vee b) \wedge c = 1 \wedge c = c$ であり、$a \ne c$ なのでモジュラー法則が成り立たない。$M_3$ では $x \wedge (y \vee z) = x \wedge 1 = x$ だが $(x \wedge y) \vee (x \wedge z) = 0$ なので、分配法則が成り立たない。$M_3$ がモジュラーであることを示す。$u \le w$ かつ $u \ne w$ なら、$M_3$ の形から $u = 0$ か $w = 1$ である。$u = 0$ なら両辺はどちらも $v \wedge w$ であり、$w = 1$ なら両辺はどちらも $u \vee v$ である。$u = w$ のときは、両辺がどちらも $u$ になることが吸収法則からわかる。
+
+## デデキントの判定法とバーコフの判定法
+
+驚くべきことに、モジュラー性と分配性は、$N_5$ と $M_3$ を含むかどうかだけで判定できる。
+
+@label thm-mod-dedekind
+@style theorem
+（デデキントの判定法）束 $L$ がモジュラー束であるための必要十分条件は、$N_5$ と同型な部分束を含まないことである。
+
+@style proof
+モジュラー束の部分束はモジュラー束であり、$N_5$ はモジュラーでないので、必要性は明らかである。十分性を示すために、$L$ がモジュラーでないとし、$x \le z$ で $u = x \vee (y \wedge z)$ と $v = (x \vee y) \wedge z$ が異なるものをとる。先に述べた不等式から $u < v$ である。$y \wedge v = y \wedge (x \vee y) \wedge z = y \wedge z$ であり、$y \wedge z \le y \wedge u \le y \wedge v$ なので $y \wedge u = y \wedge v = y \wedge z$ である。双対的に $y \vee u = y \vee v = x \vee y$ である。このとき五つの元 $y \wedge z$, $u$, $v$, $y$, $x \vee y$ は $N_5$ と同型な部分束をなす。実際、$y \le v$ なら $y = y \wedge v = y \wedge u \le u$ となり、$y \vee u = u$ と $y \vee v = v$ から $u = v$ となって矛盾する。$u \le y$ でも双対的に矛盾する。よって $y$ は $u$, $v$ のどちらとも比較できず、五つの元は相異なり、結びと交わりは図 [ref-number fig-mod-n5-m3] の左のとおりになる。
+
+証明のなかで作った五つの元の配置を、図 [ref-number fig-mod-dedekind-proof] に示す。$N_5$ の $a$, $c$, $b$ にあたるのが、それぞれ $u$, $v$, $y$ である。
+
+@label fig-mod-dedekind-proof
+```tikz caption="デデキントの判定法の証明で作る $N_5$" alt="下に y と z の交わり、左に u と v を縦に二段、右に y、上に x と y の結びを置いた五角形"
+\node (b) at (0,0) {$y \wedge z$};
+\node (u) at (-1.6,1.2) {$u = x \vee (y \wedge z)$};
+\node (v) at (-1.6,2.6) {$v = (x \vee y) \wedge z$};
+\node (y) at (1.6,1.9) {$y$};
+\node (t) at (0,3.8) {$x \vee y$};
+\draw (b) -- (u) -- (v) -- (t) -- (y) -- (b);
+```
+
+分配束についても、同じ形の判定法がある。
+
+@label thm-mod-birkhoff
+@style theorem
+（バーコフの判定法）束 $L$ が分配束であるための必要十分条件は、$N_5$ とも $M_3$ とも同型な部分束を含まないことである。
+
+必要性は命題 [ref-number prop-mod-n5-m3] から明らかである。十分性の証明の概略を述べる。定理 [ref-number thm-mod-dedekind] により $L$ はモジュラーであるとしてよい。分配法則が成り立たない $x$, $y$, $z$ をとり、次の二つの元を作る。
+
+@label eq-mod-birkhoff
+```math
+\begin{align*}
+d &= (x \wedge y) \vee (y \wedge z) \vee (z \wedge x) \\
+e &= (x \vee y) \wedge (y \vee z) \wedge (z \vee x)
+\end{align*}
+```
+
+さらに $x_1 = (x \wedge e) \vee d$, $y_1 = (y \wedge e) \vee d$, $z_1 = (z \wedge e) \vee d$ とおく。モジュラー法則を繰り返し使うと、$x_1$, $y_1$, $z_1$ のどの二つの結びも $e$、交わりも $d$ であり、$d < e$ であることが示せる。こうして $\{d, x_1, y_1, z_1, e\}$ は $M_3$ と同型な部分束になる。
+
+## 例と応用
+
+判定法を使うと、束の性質を図から読み取れる。図 [ref-number fig-mod-d60-check] の左の束は、六つの元からなり、$0 < p < q < 1$ と $0 < r < 1$ に加えて $0 < s < q$ を持つ。$\{0, p, q, r, 1\}$ は $N_5$ と同型な部分束であり、この束はモジュラーでない。右の束は $D(12)$ である。$D(12)$ は鎖の直積なので分配束であり、判定法のとおり $N_5$ とも $M_3$ とも同型な部分束を含まない。
+
+@label fig-mod-d60-check
+```tikz caption="モジュラーでない束（左）と分配束 $D(12)$（右）" alt="左は 0 の上に p と s、その上に q、右側に r があり、上で 1 に合流する六元の束で、0、p、q、r、1 を赤で強調している。右は 12 の約数のハッセ図"
+\node[red] (z) at (0,0) {$0$};
+\node[red] (p) at (-1.3,1.1) {$p$};
+\node (s) at (0,1.1) {$s$};
+\node[red] (q) at (-0.65,2.3) {$q$};
+\node[red] (r) at (1.5,1.7) {$r$};
+\node[red] (o) at (0,3.4) {$1$};
+\draw[red, thick] (z) -- (p) -- (q) -- (o) -- (r) -- (z);
+\draw (z) -- (s) -- (q);
+\node (d1) at (5,0) {$1$};
+\node (d2) at (5.9,0.8) {$2$};
+\node (d3) at (4.1,0.8) {$3$};
+\node (d4) at (6.8,1.6) {$4$};
+\node (d6) at (5,1.6) {$6$};
+\node (d12) at (5.9,2.4) {$12$};
+\draw (d1) -- (d2) -- (d4) -- (d12) (d1) -- (d3) -- (d6) -- (d12) (d2) -- (d6);
+```
+
+ベクトル空間の部分空間の束（命題 [ref-number prop-mod-subspaces]）は、次元が $2$ 以上なら $M_3$ を含むので分配束でない。第12章では、群の正規部分群の束がいつもモジュラーであること、そして部分群の束は一般にはモジュラーでないことを示す。
+
+## 演習問題
+
+@style exercise
+分配束では、$x \wedge y = x \wedge z$ かつ $x \vee y = x \vee z$ なら $y = z$ であることを示せ。$N_5$ と $M_3$ ではこれが成り立たない例を挙げよ。
+
+@style exercise
+$M_3$ と $N_5$ が、それぞれ五元の束のうちで分配束でないものの全部であることを示せ。（五元の束は同型を除いて五つある。）
+
+@style exercise
+アーベル群 $A$ の部分群の束 $\operatorname{Sub}(A)$ はモジュラー束であることを、命題 [ref-number prop-mod-subspaces] の証明をまねて示せ。
+
+@style exercise
+$\mathbb{F}_2^2$ の部分空間をすべて書き出し、その束が $M_3$ と同型であることを確かめよ。$\mathbb{F}_3^2$ の部分空間の束は、中段に何個の元を持つか。
+
+@style exercise
+モジュラー束の元 $a$, $b$ について、区間 $[a \wedge b, a]$ の元 $x$ に $x \vee b$ を対応させる写像は、区間 $[b, a \vee b]$ への束同型であることを示せ。ここで区間 $[u, w]$ は $u \le x \le w$ を満たす元 $x$ の全体である。
+
+@style exercise
+$D(n)$ が鎖であるのはどのようなときか。

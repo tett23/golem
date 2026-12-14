@@ -1,6 +1,6 @@
 # ADR 0691: 移行先を決められない旧記法をエラーにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,0 +1,371 @@
+@label ch-adj
+# 随伴
+
+## 自由と忘却
+
+第3章で、集合 $X$ から自由モノイドを作る自由関手と、モノイドから台集合を取り出す忘却関手を見た。この二つは逆向きの関手であるが、互いの逆ではない。集合 $X$ から自由モノイドを作って台集合を取り出すと、$X$ よりずっと大きな集合、すなわち $X$ の元の有限列の全体が得られる。それでも二つの関手のあいだには、偶然とは言えない対応がある。
+
+自由モノイド $X^{\ast}$ からモノイド $M$ への準同型は、生成元の行き先を決めれば一つに決まり、行き先はどう選んでもよい。言い換えると、準同型 $X^{\ast} \to M$ を与えることと、写像 $X \to U(M)$ を与えることは同じである。左辺はモノイドの世界の射、右辺は集合の世界の射であり、二つの世界の射の集合が一対一に対応している。この章の主題である随伴は、この対応を一般の圏で述べたものである。
+
+随伴は、圏論の中でもっとも多くの場所に現れる概念である。積と余積、極限、指数、量化子、自由な構成は、どれも随伴の例として理解できる。この章では、まず随伴を三通りに定義し、それらが同値であることを示す。次に例を集め、最後に右随伴が極限を保つことを証明する。
+
+## 随伴の定義
+
+@label c9-def-adj
+@style definition
+圏 $\mathcal{C}$, $\mathcal{D}$ と関手 $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ を考える。$\mathcal{C}$ の各対象 $A$ と $\mathcal{D}$ の各対象 $B$ に全単射
+
+@label c9-eq-hom-iso
+```math
+\varphi_{A,B} \colon \operatorname{Hom}_{\mathcal{D}}(FA, B) \to \operatorname{Hom}_{\mathcal{C}}(A, GB)
+```
+
+が与えられ、それが $A$ と $B$ について自然であるとき、$F$ を $G$ の[strong: 左随伴]、$G$ を $F$ の[strong: 右随伴]といい、$F \dashv G$ と書く。この組 $(F, G, \varphi)$ を[strong: 随伴]という。
+
+ここで「$A$ と $B$ について自然」とは、射 $h \colon A' \to A$ と $g \colon B \to B'$ と $k \colon FA \to B$ について、次の等式が成り立つことをいう。
+
+@label c9-eq-hom-nat
+```math
+\varphi_{A',B'}(g \circ k \circ F(h)) = G(g) \circ \varphi_{A,B}(k) \circ h
+```
+
+左辺では $k$ の前後に $\mathcal{D}$ の射 $F(h)$ と $g$ を合成し、右辺では $\varphi(k)$ の前後に $\mathcal{C}$ の射 $h$ と $G(g)$ を合成している。式 [ref-number c9-eq-hom-nat] は、$\varphi$ がこの二通りの操作と両立することを述べている。$\operatorname{Hom}_{\mathcal{D}}(F-, -)$ と $\operatorname{Hom}_{\mathcal{C}}(-, G-)$ をどちらも $\mathcal{C}^{\mathrm{op}} \times \mathcal{D}$ から $\mathbf{Set}$ への関手と見れば、$\varphi$ はその間の自然同型であり、式 [ref-number c9-eq-hom-nat] は図 [ref-number c9-fig-hom-nat] の四角形の可換性にほかならない。$h$ と $g$ の一方を恒等射にとれば、$\varphi$ は $A$ と $B$ の一方ずつについて自然である。
+
+@label c9-fig-hom-nat
+```tikz caption="$\varphi$ の自然性" alt="上の段に Hom_D(FA,B) から Hom_C(A,GB) への φ、下の段に Hom_D(FA',B') から Hom_C(A',GB') への φ、縦の矢印は合成による写像である四角形"
+\begin{tikzcd}[column sep=large, row sep=large]
+\operatorname{Hom}_{\mathcal{D}}(FA, B) \arrow[r, "\varphi_{A,B}"] \arrow[d, "g \circ - \circ F(h)"'] & \operatorname{Hom}_{\mathcal{C}}(A, GB) \arrow[d, "G(g) \circ - \circ h"] \\
+\operatorname{Hom}_{\mathcal{D}}(FA', B') \arrow[r, "\varphi_{A',B'}"'] & \operatorname{Hom}_{\mathcal{C}}(A', GB')
+\end{tikzcd}
+```
+
+随伴は、図 [ref-number c9-fig-adj] のように二つの圏のあいだを行き来する二本の矢印で描く。記号 $\dashv$ の太い側を左随伴に向けて書く習慣である。$\varphi(k)$ を $k$ の[strong: 転置]と呼ぶこともある。
+
+@label c9-fig-adj
+```tikz caption="随伴 $F \;⊣\; G$" alt="下に C、上に D を置き、左側を回って C から D へ上がる矢印 F と、右側を回って D から C へ下りる矢印 G を描き、そのあいだに ⊣ を置いた図"
+\begin{tikzcd}[row sep=huge]
+\mathcal{D} \arrow[d, bend left=50, "G"] \\
+\mathcal{C} \arrow[u, bend left=50, "F"] \arrow[u, phantom, "⊣"]
+\end{tikzcd}
+```
+
+## 単位と余単位
+
+全単射 $\varphi$ は、恒等射の行き先によって決まってしまう。そのことを見るために、恒等射の転置に名前を付ける。
+
+@label c9-def-unit
+@style definition
+随伴 $F \dashv G$ について、$\mathcal{C}$ の対象 $A$ と $\mathcal{D}$ の対象 $B$ に対し、射
+
+@label c9-eq-unit-counit
+```math
+\eta_A = \varphi_{A,FA}(\mathrm{id}_{FA}) \colon A \to GFA, \qquad \varepsilon_B = \varphi^{-1}_{GB,B}(\mathrm{id}_{GB}) \colon FGB \to B
+```
+
+を定める。$\eta$ を随伴の[strong: 単位]、$\varepsilon$ を[strong: 余単位]という。
+
+@label c9-lem-transpose
+@style lemma
+$\eta$ は自然変換 $\mathrm{id}_{\mathcal{C}} \Rightarrow GF$、$\varepsilon$ は自然変換 $FG \Rightarrow \mathrm{id}_{\mathcal{D}}$ である。また、$k \colon FA \to B$ と $f \colon A \to GB$ について次が成り立つ。
+
+@label c9-eq-transpose
+```math
+\varphi(k) = G(k) \circ \eta_A, \qquad \varphi^{-1}(f) = \varepsilon_B \circ F(f)
+```
+
+@style proof
+式 [ref-number c9-eq-hom-nat] で $h = \mathrm{id}_A$ とし、$\mathrm{id}_{FA}$ と $k$ をそれぞれ式の $k$ と $g$ に当てはめると、$\varphi(k) = G(k) \circ \varphi(\mathrm{id}_{FA}) = G(k) \circ \eta_A$ を得る。後半の等式も、$\varphi^{-1}$ が同じ自然性を満たすことから同様に従う。$\eta$ の自然性を示す。$h \colon A \to A'$ について、$\varphi(F(h))$ を二通りに計算する。$F(h) = \mathrm{id}_{FA'} \circ F(h)$ と見て式 [ref-number c9-eq-hom-nat] を使えば $\eta_{A'} \circ h$ になり、$F(h) = F(h) \circ \mathrm{id}_{FA}$ と見て前半の等式を使えば $GF(h) \circ \eta_A$ になる。よって $GF(h) \circ \eta_A = \eta_{A'} \circ h$ である。$\varepsilon$ の自然性も双対的に示せる。
+
+単位と余単位は、次の二つの等式を満たす。これを[strong: 三角等式]という。
+
+@label c9-thm-triangle
+@style theorem
+（三角等式）随伴 $F \dashv G$ の単位 $\eta$ と余単位 $\varepsilon$ について、次が成り立つ。
+
+```math
+\begin{align}
+\varepsilon_{FA} \circ F(\eta_A) &= \mathrm{id}_{FA} \label{c9-eq-tri-1} \\
+G(\varepsilon_B) \circ \eta_{GB} &= \mathrm{id}_{GB} \label{c9-eq-tri-2}
+\end{align}
+```
+
+@style proof
+補題 [ref-number c9-lem-transpose] の後半の等式で $f = \eta_A$, $B = FA$ とおくと、$\varepsilon_{FA} \circ F(\eta_A) = \varphi^{-1}(\eta_A) = \varphi^{-1}(\varphi(\mathrm{id}_{FA})) = \mathrm{id}_{FA}$ となり、式 [ref-number c9-eq-tri-1] を得る。前半の等式で $k = \varepsilon_B$, $A = GB$ とおくと、$G(\varepsilon_B) \circ \eta_{GB} = \varphi(\varepsilon_B) = \mathrm{id}_{GB}$ となり、式 [ref-number c9-eq-tri-2] を得る。
+
+三角等式を図式で書くと、図 [ref-number c9-fig-triangles] の二つの三角形が可換であることになる。自然変換の言葉で書けば、$\varepsilon F \cdot F\eta = \mathrm{id}_F$ と $G\varepsilon \cdot \eta G = \mathrm{id}_G$ である。
+
+@label c9-fig-triangles
+```tikz caption="三角等式の二つの三角形" alt="左は FA から FGFA へ F(η_A)、FGFA から FA へ ε_FA、FA から FA へ恒等射の三角形。右は GB から GFGB へ η_GB、GFGB から GB へ G(ε_B)、GB から GB へ恒等射の三角形"
+\begin{tikzcd}[column sep=large, row sep=large]
+FA \arrow[r, "F(\eta_A)"] \arrow[dr, equal] & FGFA \arrow[d, "\varepsilon_{FA}"] & GB \arrow[r, "\eta_{GB}"] \arrow[dr, equal] & GFGB \arrow[d, "G(\varepsilon_B)"] \\
+ & FA & & GB
+\end{tikzcd}
+```
+
+三角等式は、2-セルの貼り合わせとして描くといっそう見通しがよい。図 [ref-number c9-fig-zigzag] は、$\mathcal{C}$ と $\mathcal{D}$ を交互に並べ、単位 $\eta$ と余単位 $\varepsilon$ を三角形の中の二重矢印として描いたものである。下の三角形に $\eta$、上の三角形に $\varepsilon$ を置いて貼り合わせると、左下の $\mathcal{C}$ から右上の $\mathcal{D}$ への 2-セル $F \Rightarrow F$ が得られる。式 [ref-number c9-eq-tri-1] は、それが恒等 2-セルに等しいことを言う。ジグザグの線を引き伸ばせば一本の $F$ になる、という見方から、三角等式をジグザグ等式と呼ぶこともある。
+
+@label c9-fig-zigzag
+```tikz caption="三角等式 $\varepsilon F \cdot F\eta = \mathrm{id}_F$ の貼り合わせ図" alt="下の段に C と C、上の段に D と D を置き、C から D へ F、D から C へ G、C から D へ F のジグザグと、下の恒等関手との間の η、上の恒等関手との間の ε を二重矢印で描いた図"
+\node (c1) at (0,0) {$\mathcal{C}$};
+\node (d1) at (2,1.6) {$\mathcal{D}$};
+\node (c2) at (4,0) {$\mathcal{C}$};
+\node (d2) at (6,1.6) {$\mathcal{D}$};
+\draw[->] (c1) -- node[above left] {$F$} (d1);
+\draw[->] (d1) -- node[above right] {$G$} (c2);
+\draw[->] (c2) -- node[below right] {$F$} (d2);
+\draw[->] (c1) -- node[below] {$\mathrm{id}$} (c2);
+\draw[->] (d1) -- node[above] {$\mathrm{id}$} (d2);
+\draw[->, double, double distance=1.4pt] (2,0.15) -- node[right] {$\eta$} (2,0.95);
+\draw[->, double, double distance=1.4pt] (4,1.45) -- node[right] {$\varepsilon$} (4,0.65);
+```
+
+## 二つの定義の同値
+
+単位と余単位は随伴から作られたが、逆に、三角等式を満たす二つの自然変換があれば随伴が得られる。
+
+@label c9-thm-equiv
+@style theorem
+関手 $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ について、次の二つのデータは一対一に対応する。(a) 定義 [ref-number c9-def-adj] の自然な全単射 $\varphi$。(b) 三角等式 [ref-number c9-eq-tri-1] と [ref-number c9-eq-tri-2] を満たす自然変換 $\eta \colon \mathrm{id}_{\mathcal{C}} \Rightarrow GF$ と $\varepsilon \colon FG \Rightarrow \mathrm{id}_{\mathcal{D}}$ の組。
+
+(b) から (a) を作るときは、補題 [ref-number c9-lem-transpose] の式を定義として使う。すなわち、二つの写像を次で定める。
+
+@label c9-eq-phi-psi
+```math
+\varphi(k) = G(k) \circ \eta_A, \qquad \psi(f) = \varepsilon_B \circ F(f)
+```
+
+@style proof
+(a) から (b) へ。定義 [ref-number c9-def-unit] で $\eta$ と $\varepsilon$ を作れば、補題 [ref-number c9-lem-transpose] によりそれらは自然変換であり、定理 [ref-number c9-thm-triangle] により三角等式を満たす。(b) から (a) へ。式 [ref-number c9-eq-phi-psi] の $\varphi$ と $\psi$ が互いに逆であることを示す。$k \colon FA \to B$ について、$\psi(\varphi(k)) = \varepsilon_B \circ FG(k) \circ F(\eta_A)$ である。$\varepsilon$ の自然性から $\varepsilon_B \circ FG(k) = k \circ \varepsilon_{FA}$ なので、これは $k \circ \varepsilon_{FA} \circ F(\eta_A) = k$ に等しい（式 [ref-number c9-eq-tri-1]）。同様に $f \colon A \to GB$ について、$\eta$ の自然性 $GF(f) \circ \eta_A = \eta_{GB} \circ f$ と式 [ref-number c9-eq-tri-2] から $\varphi(\psi(f)) = G(\varepsilon_B) \circ \eta_{GB} \circ f = f$ を得る。$\varphi$ の自然性は、$G$ が関手であることと $\eta$ の自然性から $G(g \circ k \circ F(h)) \circ \eta_{A'} = G(g) \circ G(k) \circ \eta_A \circ h$ となることでわかる。最後に、二つの構成が互いに逆であることは、補題 [ref-number c9-lem-transpose] と、(b) から作った $\varphi$ で $\varphi(\mathrm{id}_{FA}) = \eta_A$ となることからわかる。
+
+## 単位の普遍性
+
+単位 $\eta_A \colon A \to GFA$ は、$A$ から $G$ の像への射のうちで「もっとも一般的なもの」である。この性質を使って随伴を定義することもできる。
+
+@label c9-prop-universal
+@style proposition
+随伴 $F \dashv G$ と $\mathcal{C}$ の対象 $A$ を考える。$\mathcal{D}$ の任意の対象 $B$ と任意の射 $f \colon A \to GB$ に対し、$G(k) \circ \eta_A = f$ を満たす $\mathcal{D}$ の射 $k \colon FA \to B$ がただ一つ存在する。
+
+@style proof
+式 [ref-number c9-eq-transpose] より、$G(k) \circ \eta_A = f$ は $\varphi(k) = f$ と同じ条件である。$\varphi$ は全単射なので、そのような $k$ は $k = \varphi^{-1}(f)$ ただ一つである。
+
+命題 [ref-number c9-prop-universal] の状況を図 [ref-number c9-fig-universal] に示す。左の三角形は $\mathcal{C}$ の中の可換図式で、右の破線の矢印 $k$ は $\mathcal{D}$ の中の一意な射である。このように、$\eta_A$ は「$A$ から $G$ への普遍射」になっている。逆に、各 $A$ について普遍射 $\eta_A \colon A \to G(F_0 A)$ が与えられていれば、対象の対応 $F_0$ は一意に関手 $F$ に延び、$F \dashv G$ となることが知られている。自由な構成を定義するのに、この形がもっともよく使われる。
+
+@label c9-fig-universal
+```tikz caption="単位 $\eta_A$ の普遍性" alt="左に A から GFA への η_A と A から GB への f、GFA から GB への破線 G(k) の三角形、右に FA から B への破線 k を描いた図"
+\begin{tikzcd}[column sep=large, row sep=large]
+A \arrow[r, "\eta_A"] \arrow[dr, "f"'] & GFA \arrow[d, dashed, "G(k)"] & FA \arrow[d, dashed, "k"] \\
+ & GB & B
+\end{tikzcd}
+```
+
+## 随伴の例
+
+### 自由モノイドと忘却
+
+@label c9-ex-free-monoid
+@style example
+集合 $X$ に、$X$ の元の有限列の全体 $X^{\ast}$ を連結で積とするモノイドを対応させる自由関手 $F \colon \mathbf{Set} \to \mathbf{Mon}$ と、忘却関手 $U \colon \mathbf{Mon} \to \mathbf{Set}$ について、$F \dashv U$ である。写像 $f \colon X \to U(M)$ の転置は準同型 $[x_1, \ldots, x_n] \mapsto f(x_1) \cdots f(x_n)$ であり、空の列は単位元に移る。
+
+この随伴の単位と余単位は、次のとおり具体的に書ける。
+
+@label c9-eq-monoid-unit
+```math
+\eta_X(x) = [x], \qquad \varepsilon_M([m_1, \ldots, m_n]) = m_1 m_2 \cdots m_n
+```
+
+単位は元を長さ1の列として包み、余単位は列をモノイドの積で一つの元に潰す。三角等式 [ref-number c9-eq-tri-2] は、元 $m$ を長さ1の列 $[m]$ にしてから潰すと $m$ に戻ることを言っている。式 [ref-number c9-eq-tri-1] は、列 $[x_1, \ldots, x_n]$ の各文字を包んで列の列 $[[x_1], \ldots, [x_n]]$ にしてから連結で潰すと元の列に戻ることを言っている。
+
+### 自由ベクトル空間と忘却
+
+@label c9-ex-free-vect
+@style example
+体 $K$ と集合 $X$ に対し、有限個を除いて $0$ である関数 $X \to K$ の全体を $K^{(X)}$ と書く。$x \in X$ で $1$、ほかで $0$ の関数を $e_x$ とすれば、$(e_x)_{x \in X}$ は $K^{(X)}$ の基底である。$F(X) = K^{(X)}$ とおくと $F \colon \mathbf{Set} \to \mathbf{Vect}_K$ は忘却関手 $U$ の左随伴になる。線形写像は基底の行き先で決まり、行き先は自由に選べるからである。単位は $\eta_X(x) = e_x$、余単位は形式的な一次結合を実際の和にする写像 $\sum_v a_v e_v \mapsto \sum_v a_v v$ である。
+
+### 対角関手と積・余積
+
+圏 $\mathcal{C}$ の[strong: 対角関手] $\Delta \colon \mathcal{C} \to \mathcal{C} \times \mathcal{C}$ を $\Delta(A) = (A, A)$ で定める。積圏 $\mathcal{C} \times \mathcal{C}$ の射は射の組であるから、第5章の積と余積の普遍性は、次の二つの全単射として書き直せる。
+
+```math
+\begin{align}
+\operatorname{Hom}_{\mathcal{C} \times \mathcal{C}}((A, A), (B_1, B_2)) &\cong \operatorname{Hom}_{\mathcal{C}}(A, B_1 \times B_2) \label{c9-eq-diag-prod} \\
+\operatorname{Hom}_{\mathcal{C}}(A_1 \sqcup A_2, B) &\cong \operatorname{Hom}_{\mathcal{C} \times \mathcal{C}}((A_1, A_2), (B, B)) \label{c9-eq-diag-coprod}
+\end{align}
+```
+
+@label c9-ex-diag
+@style example
+$\mathcal{C}$ がすべての二つの対象の積を持つとき、式 [ref-number c9-eq-diag-prod] の全単射 $(f, g) \mapsto \langle f, g \rangle$ は自然であり、$\Delta \dashv \times$ である。単位は対角射 $\langle \mathrm{id}_A, \mathrm{id}_A \rangle \colon A \to A \times A$、余単位は射影の組 $(\pi_1, \pi_2)$ である。双対的に、すべての二つの対象の余積を持つとき、式 [ref-number c9-eq-diag-coprod] により $\sqcup \dashv \Delta$ である。こうして積は対角関手の右随伴、余積は左随伴として特徴づけられる。
+
+### カリー化
+
+@label c9-ex-curry
+@style example
+集合 $A$ を一つ固定する。関手 $(-) \times A \colon \mathbf{Set} \to \mathbf{Set}$ と、$A$ から $Y$ への写像の集合 $Y^A$ を対応させる関手 $(-)^A$ について、$(-) \times A \dashv (-)^A$ である。全単射は二変数の写像を一変数ずつに分ける[strong: カリー化]である。
+
+@nonumber
+```math
+\varphi(f)(x) = (a \mapsto f(x, a)) \qquad (f \colon X \times A \to Y)
+```
+
+この随伴の余単位は評価写像 $\mathrm{ev} \colon Y^A \times A \to Y$, $(u, a) \mapsto u(a)$ であり、単位は $x \mapsto (a \mapsto (x, a))$ である。補題 [ref-number c9-lem-transpose] によれば、$f$ は転置 $\varphi(f)$ から $f = \mathrm{ev} \circ (\varphi(f) \times \mathrm{id}_A)$ として復元される。これを図 [ref-number c9-fig-curry] に示す。一般に、すべての対象 $A$ について $(-) \times A$ が右随伴を持つ圏を[strong: デカルト閉圏]という。
+
+@label c9-fig-curry
+```tikz caption="カリー化と評価写像" alt="上に Y^A × A から Y への ev、左下の X × A から Y への f、X × A から Y^A × A への破線 φ(f) × id_A を描いた三角形"
+\begin{tikzcd}[column sep=huge, row sep=large]
+Y^A \times A \arrow[r, "\mathrm{ev}"] & Y \\
+X \times A \arrow[u, dashed, "\varphi(f) \times \mathrm{id}_A"] \arrow[ur, "f"'] &
+\end{tikzcd}
+```
+
+### ガロア接続
+
+半順序集合を圏と見ると、Hom 集合は空か一点なので、全単射 $\varphi$ の条件は単なる同値になり、自然性は自動的に成り立つ。また関手は単調写像である。
+
+@label c9-def-galois
+@style definition
+半順序集合 $P$, $Q$ のあいだの単調写像 $f \colon P \to Q$, $g \colon Q \to P$ が、すべての $p \in P$, $q \in Q$ について
+
+@label c9-eq-galois
+```math
+f(p) \le q \iff p \le g(q)
+```
+
+を満たすとき、組 $(f, g)$ を[strong: ガロア接続]という。これは $f \dashv g$ にほかならない。
+
+@label c9-ex-floor
+@style example
+実数の集合 $\mathbb{R}$ と整数の集合 $\mathbb{Z}$ を通常の順序で半順序集合と見て、包含を $\iota \colon \mathbb{Z} \to \mathbb{R}$ と書く。$x \in \mathbb{R}$, $n \in \mathbb{Z}$ について、次の二つの同値が成り立つ。
+
+```math
+\begin{align}
+\lceil x \rceil \le n &\iff x \le \iota(n) \label{c9-eq-ceil} \\
+\iota(n) \le x &\iff n \le \lfloor x \rfloor \label{c9-eq-floor}
+\end{align}
+```
+
+式 [ref-number c9-eq-ceil] は $\lceil - \rceil \dashv \iota$、式 [ref-number c9-eq-floor] は $\iota \dashv \lfloor - \rfloor$ を表すので、随伴の列 $\lceil - \rceil \dashv \iota \dashv \lfloor - \rfloor$ が得られる。切り上げは包含の左随伴、切り捨ては右随伴である。向きを取り違えないためには、図 [ref-number c9-fig-floor] のように数直線で考えるとよい。$\lceil x \rceil$ は $x$ 以上の整数のうち最小のもの、$\lfloor x \rfloor$ は $x$ 以下の整数のうち最大のものである。単位 $x \le \lceil x \rceil$ と余単位 $\lfloor x \rfloor \le x$ は、どちらも数直線上で一目でわかる。
+
+@label c9-fig-floor
+```tikz caption="切り捨てと切り上げ" alt="数直線上に整数 -1 から 3 の目盛りを打ち、1 と 2 のあいだの点 x を示し、左の 1 を切り捨て、右の 2 を切り上げとして矢印で示した図"
+\draw[->] (-0.6,0) -- (8.6,0);
+\foreach \i/\n in {0/-1, 2/0, 4/1, 6/2, 8/3} {
+  \draw (\i,0.12) -- (\i,-0.12);
+  \node[below] at (\i,-0.15) {$\n$};
+}
+\fill (5.2,0) circle (0.07);
+\node[above] at (5.2,0.1) {$x$};
+\draw[->] (5.1,0.55) to[bend right=30] node[above] {$\lfloor x \rfloor$} (4.05,0.2);
+\draw[->] (5.3,0.55) to[bend left=30] node[above] {$\lceil x \rceil$} (5.95,0.2);
+```
+
+### 像と逆像
+
+@label c9-ex-image
+@style example
+写像 $f \colon X \to Y$ に対し、部分集合の半順序集合 $\mathcal{P}(X)$, $\mathcal{P}(Y)$ のあいだに、逆像 $f^{-1} \colon \mathcal{P}(Y) \to \mathcal{P}(X)$ と、次の二つの写像 $\mathcal{P}(X) \to \mathcal{P}(Y)$ を考える。
+
+@nonumber
+```math
+\exists_f(S) = \{\, f(x) \mid x \in S \,\}, \qquad \forall_f(S) = \{\, y \in Y \mid f^{-1}(\{y\}) \subseteq S \,\}
+```
+
+$S \subseteq X$ と $T \subseteq Y$ について、$\exists_f(S) \subseteq T$ と $S \subseteq f^{-1}(T)$ はどちらも「$S$ のどの元も $f$ で $T$ に入る」ことを言う。また $f^{-1}(T) \subseteq S$ と $T \subseteq \forall_f(S)$ はどちらも「$T$ の元に移る $X$ の元はみな $S$ に入る」ことを言う。よって $\exists_f \dashv f^{-1} \dashv \forall_f$ である。$X = Y \times Z$ で $f$ が射影のとき、$\exists_f(S)$ は「ある $z$ について $(y, z) \in S$」となる $y$ の集合、$\forall_f(S)$ は「すべての $z$ について $(y, z) \in S$」となる $y$ の集合である。存在量化子と全称量化子は、代入（逆像）の左右の随伴なのである。
+
+## 随伴の性質
+
+@label c9-prop-unique
+@style proposition
+$F \dashv G$ かつ $F \dashv G'$ ならば、$G$ と $G'$ は自然同型である。双対的に、左随伴も同型を除いて一意である。
+
+証明では、$\mathcal{D}$ の対象 $B$ を固定して、二つの随伴の全単射を次のように合成する。
+
+@label c9-eq-unique
+```math
+\operatorname{Hom}(A, GB) \cong \operatorname{Hom}(FA, B) \cong \operatorname{Hom}(A, G'B)
+```
+
+@style proof
+式 [ref-number c9-eq-unique] の合成は $A$ について自然なので、$\operatorname{Hom}(-, GB) \cong \operatorname{Hom}(-, G'B)$ である。第8章で見た米田埋め込みが充満忠実であることから、同型 $\theta_B \colon GB \to G'B$ がただ一つ定まる。この同型は $B$ についても自然である。$\varphi$ と $\varphi'$ が $B$ について自然なので、上の合成は $B$ について自然であり、米田埋め込みの忠実性からその自然性が $\theta$ に移るからである。
+
+この命題により、「$G$ の左随伴」を、存在すれば同型を除いて一つに決まるものとして語ることができる。たとえば第5章の積が同型を除いて一意であることは、例 [ref-number c9-ex-diag] とこの命題からも従う。
+
+@label c9-prop-compose
+@style proposition
+関手 $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$, $F' \colon \mathcal{D} \to \mathcal{E}$, $G' \colon \mathcal{E} \to \mathcal{D}$ について、$F \dashv G$ かつ $F' \dashv G'$ ならば $F' F \dashv G G'$ である。
+
+$\mathcal{C}$ の対象 $A$ と $\mathcal{E}$ の対象 $B$ について、二つの随伴の全単射を合成すると次が得られる。
+
+@label c9-eq-compose
+```math
+\operatorname{Hom}_{\mathcal{E}}(F'FA, B) \cong \operatorname{Hom}_{\mathcal{D}}(FA, G'B) \cong \operatorname{Hom}_{\mathcal{C}}(A, GG'B)
+```
+
+@style proof
+式 [ref-number c9-eq-compose] の一つめの全単射は $FA$ と $B$ について、二つめは $A$ と $G'B$ について自然なので、合成は $A$ と $B$ について自然である。
+
+命題 [ref-number c9-prop-compose] の状況を図 [ref-number c9-fig-compose] に示す。左随伴は左随伴どうし、右随伴は右随伴どうしで、順序を逆にして合成される。たとえば $\mathbf{Set} \to \mathbf{Mon} \to \mathbf{Grp}$ と自由な構成を重ねたものは、忘却を二回重ねた関手の左随伴である。
+
+@label c9-fig-compose
+```tikz caption="随伴の合成" alt="C、D、E を横に並べ、C と D のあいだに F と G、D と E のあいだに F' と G' の上下の曲がった矢印を描き、それぞれの間に ⊥ の印を置いた図"
+\begin{tikzcd}[column sep=huge]
+\mathcal{C} \arrow[r, bend left=35, "F"] \arrow[r, phantom, "\bot"] & \mathcal{D} \arrow[l, bend left=35, "G"] \arrow[r, bend left=35, "F'"] \arrow[r, phantom, "\bot"] & \mathcal{E} \arrow[l, bend left=35, "G'"]
+\end{tikzcd}
+```
+
+## 右随伴は極限を保つ
+
+随伴のもっとも重要な性質の一つは、極限との関係である。
+
+@label c9-thm-rapl
+@style theorem
+$F \dashv G$ とし、$G \colon \mathcal{D} \to \mathcal{C}$ とする。図式 $D \colon \mathcal{J} \to \mathcal{D}$ が極限 $(L, (\lambda_j)_j)$ を持てば、$(GL, (G\lambda_j)_j)$ は図式 $GD$ の極限である。双対的に、左随伴は余極限を保つ。
+
+証明の要点は、$\mathcal{C}$ の対象 $A$ について、次の全単射の列が得られることである。ここで $\operatorname{Cone}(A, D)$ は頂点 $A$ の $D$ への錐の集合を表す。
+
+@label c9-eq-rapl
+```math
+\operatorname{Hom}_{\mathcal{C}}(A, GL) \cong \operatorname{Hom}_{\mathcal{D}}(FA, L) \cong \operatorname{Cone}(FA, D) \cong \operatorname{Cone}(A, GD)
+```
+
+@style proof
+式 [ref-number c9-eq-rapl] の一つめは $\varphi^{-1}$、二つめは $L$ が極限であることによる全単射 $u \mapsto (\lambda_j \circ u)_j$ である。三つめは、射の族 $(k_j \colon FA \to Dj)_j$ を各成分ごとに転置して $(\varphi(k_j))_j$ に移す写像である。これが錐を錐に移すことは、$\mathcal{J}$ の射 $\alpha \colon j \to j'$ について、式 [ref-number c9-eq-hom-nat] から $G(D\alpha) \circ \varphi(k_j) = \varphi(D\alpha \circ k_j) = \varphi(k_{j'})$ となることでわかる。逆向きも $\varphi^{-1}$ で同様である。三つを合成した全単射は、再び式 [ref-number c9-eq-hom-nat] により $f \colon A \to GL$ を $(\varphi(\lambda_j \circ \varphi^{-1}(f)))_j = (G\lambda_j \circ f)_j$ に移す。したがって、$GD$ への任意の錐 $(A, (c_j)_j)$ に対して $G\lambda_j \circ f = c_j$ を満たす $f$ がただ一つ存在する。これは $(GL, (G\lambda_j)_j)$ が極限であることにほかならない。
+
+定理 [ref-number c9-thm-rapl] の結論を図 [ref-number c9-fig-rapl] に示す。$A$ から $GD$ への錐は、破線の射 $f$ を通ってただ一通りに $GL$ を経由する。
+
+@label c9-fig-rapl
+```tikz caption="右随伴 $G$ による極限の像" alt="上に A、中段に GL、下段に GDj と GDj' を置き、A から GL へ破線 f、GL から下段へ Gλ_j と Gλ_j'、A から下段へ曲がった矢印 c_j と c_j'、下段のあいだに G(Dα) を描いた錐の図"
+\begin{tikzcd}[column sep=large, row sep=large]
+ & A \arrow[d, dashed, "f"] \arrow[ddl, bend right=30, "c_j"'] \arrow[ddr, bend left=30, "c_{j'}"] & \\
+ & GL \arrow[dl, "G\lambda_j" description] \arrow[dr, "G\lambda_{j'}" description] & \\
+GDj \arrow[rr, "G(D\alpha)"'] & & GDj'
+\end{tikzcd}
+```
+
+@label c9-cor-forget
+@style corollary
+忘却関手 $U \colon \mathbf{Mon} \to \mathbf{Set}$ は積を保つ。すなわち、モノイド $M$, $N$ の積の台集合は、台集合の直積 $U(M) \times U(N)$ と同型である。$\mathbf{Grp}$, $\mathbf{Vect}_K$ からの忘却関手についても同じことが成り立つ。
+
+@style proof
+例 [ref-number c9-ex-free-monoid] より $U$ は右随伴なので、定理 [ref-number c9-thm-rapl] から極限を保ち、特に積を保つ。ほかの忘却関手も自由関手を左随伴に持つので同様である。
+
+定理 [ref-number c9-thm-rapl] は、ある関手が随伴を持たないことを示すのにも使える。たとえば忘却関手 $U \colon \mathbf{Mon} \to \mathbf{Set}$ は始対象を保たない。$\mathbf{Mon}$ の始対象は一点のモノイドであるが、$\mathbf{Set}$ の始対象は空集合だからである。始対象は空の図式の余極限なので、$U$ は右随伴を持たない。
+
+## 演習問題
+
+@style exercise
+定義 [ref-number c9-def-adj] の $\varphi$ について、式 [ref-number c9-eq-hom-nat] が、$g = \mathrm{id}$ の場合（$A$ についての自然性）と $h = \mathrm{id}$ の場合（$B$ についての自然性）の二つから従うことを示せ。
+
+@style exercise
+例 [ref-number c9-ex-curry] の随伴 $(-) \times A \dashv (-)^A$ について、三角等式 [ref-number c9-eq-tri-1] と [ref-number c9-eq-tri-2] を元を使って直接確かめよ。
+
+@style exercise
+半順序集合のあいだのガロア接続 $f \dashv g$ について、$f \circ g \circ f = f$ と $g \circ f \circ g = g$ が成り立つことを示せ。さらに、$g \circ f$ が閉包作用素であること、すなわち単調で $p \le gf(p)$ と $gfgf = gf$ を満たすことを示せ。
+
+@style exercise
+例 [ref-number c9-ex-image] で、$f^{-1}$ が和集合と共通部分の両方を保つこと、$\exists_f$ は和集合を保つが共通部分を保つとは限らないことを、定理 [ref-number c9-thm-rapl] と具体例で説明せよ。
+
+@style exercise
+忘却関手 $U \colon \mathbf{Top} \to \mathbf{Set}$ は左随伴と右随伴の両方を持つことを示せ （ヒント：離散位相と密着位相）。
+
+@style exercise
+$F \dashv G$ とする。$G$ が充満忠実であることと、余単位 $\varepsilon$ が自然同型であることが同値であることを示せ。

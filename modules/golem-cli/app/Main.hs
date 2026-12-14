@@ -23,6 +23,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
+import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Doc.Cbor (encodeDocument)
@@ -48,7 +49,7 @@ import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Manifest (Manifest (..), PluginDecl (..), PluginSource (..), parseManifest)
+import Golem.Project.Manifest (Manifest (..), PdfOutputName, PluginDecl (..), PluginSource (..), parseManifest, pdfOutputName, pdfOutputNameText)
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
 import Golem.Project.Style.Checks (styleNotices)
 import Golem.Project.Style.Fonts (loadStyle)
@@ -79,7 +80,7 @@ data Command
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
-  | Preflight (Maybe FilePath) CropMarks Format
+  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
@@ -88,6 +89,7 @@ data Command
   | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportMarkdown FilePath FilePath
+  | ImportBibtex FilePath FilePath
   | EmetRepl
   | Lsp
   | Explain [T.Text]
@@ -126,8 +128,10 @@ versionOption = infoOption ("golem " <> T.unpack golemVersion) (long "version" <
 
 -- | Reads one of the given words.
 choice :: String -> [(String, a)] -> ReadM a
-choice what values =
-  eitherReader $ \s -> maybe (Left ("未知の" <> what <> "です: " <> s <> "（" <> intercalate "、" (map fst values) <> " のいずれか）")) Right (lookup s values)
+choice what values = eitherReader (choose what values)
+
+choose :: String -> [(String, a)] -> String -> Either String a
+choose what values s = maybe (Left ("未知の" <> what <> "です: " <> s <> "（" <> intercalate "、" (map fst values) <> " のいずれか）")) Right (lookup s values)
 
 profileOpt :: Parser Profile
 profileOpt =
@@ -167,8 +171,22 @@ verboseOpt = switch (long "verbose" <> short 'v' <> help "情報（info）の di
 targetOpt :: Parser Target
 targetOpt =
   option
-    (choice "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("markdown", TargetMarkdown), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)])
-    (long "target" <> metavar "html|epub|text|markdown|pdf|pdf-screen" <> help "作るターゲット（省くと pdf-screen を除くすべて。markdown はマニフェストに [targets.markdown] があるときだけ）")
+    (eitherReader buildTarget)
+    (long "target" <> metavar "TARGET" <> help "出力の種類または pdf:<名前> を選ぶ（複数指定可）。省くと pdf-screen を除く従来のターゲットを作る。markdown はマニフェストに [targets.markdown] があるときだけ。")
+  where
+    buildTarget arg
+      | "pdf:" `isPrefixOf` arg = TargetNamedPdf <$> namedPdfTarget arg
+      | otherwise = choose "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("markdown", TargetMarkdown), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)] arg
+
+preflightTargetOpt :: Parser PdfOutputName
+preflightTargetOpt =
+  option (eitherReader namedPdfTarget) (long "target" <> metavar "pdf:<名前>" <> help "名前付き PDF の設定でプリフライトする")
+
+namedPdfTarget :: String -> Either String PdfOutputName
+namedPdfTarget arg
+  | Just name <- stripPrefix "pdf:" arg =
+      maybe (Left ("名前付き PDF の名前が不正です: " <> arg)) Right (pdfOutputName (T.pack name))
+  | otherwise = Left ("名前付き PDF は pdf:<名前> で指定します: " <> arg)
 
 -- | The crop marks of the PDF (golem-pdf ADR 0004).
 marksOpt :: Parser CropMarks
@@ -254,7 +272,7 @@ commands =
         <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
-        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
+        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
           ( subparser
@@ -268,7 +286,16 @@ commands =
         <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
         <> cmd "migrate" migrateOptions "原稿の旧記法を今の記法に書き換える"
-        <> cmd "import" (subparser (commandGroup "コマンド:" <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する" <> cmd "markdown" markdownOptions "Markdown を Golem 原稿に変換する")) "外部の原稿を取り込む"
+        <> cmd
+          "import"
+          ( subparser
+              ( commandGroup "コマンド:"
+                  <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する"
+                  <> cmd "markdown" markdownOptions "Markdown を Golem 原稿に変換する"
+                  <> cmd "bibtex" bibtexOptions "BibTeX の書誌を CSL-JSON に変換する"
+              )
+          )
+          "外部の原稿と書誌を取り込む"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -307,6 +334,12 @@ svgOptions =
             (Just name, False, Nothing) | standalone -> SvgFigure name output
             (Nothing, True, Just dir) | standalone && isNothing output -> SvgFigures dir
             _ -> SvgInvalid "--figure LABEL [-o FILE] または --figures --out-dir DIR を指定します。単体の図形を出力する引数とは組み合わせられません"
+
+bibtexOptions :: Parser Command
+bibtexOptions =
+  ImportBibtex
+    <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -362,7 +395,7 @@ run = \case
     _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
-  Preflight rules marks fmt -> preflightRun rules marks fmt
+  Preflight rules target marks fmt -> preflightRun rules target marks fmt
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -380,6 +413,7 @@ run = \case
   Migrate rules check False files -> migrateCommand putHuman rules check files
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportMarkdown input output -> MarkdownImport.run putHuman input output
+  ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
@@ -522,10 +556,14 @@ report fmt r = do
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> CropMarks -> Format -> IO ExitCode
-preflightRun rules marks fmt = do
-  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poMarks = marks}
-  let ds = prDiagnostics r
+preflightRun :: Maybe FilePath -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
+preflightRun rules target marks fmt = do
+  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks}
+  let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
+      formatSummary = case target of
+        Nothing -> "PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。"
+        Just _ -> maybe "" (\output -> "出力形式: " <> output <> "。") (prOutputFormat r)
+      ds = prDiagnostics r
       count sev = length (filter ((== sev) . diagSeverity) ds)
       skips = prSkipped r
       summaryFacts =
@@ -540,11 +578,13 @@ preflightRun rules marks fmt = do
     Human -> do
       putHuman (prSources r) ds
       when (isNothing (prPdf r)) $ do
-        TIO.hPutStrLn stderr ("プリフライト: エラー " <> T.pack (show (count Error)))
+        TIO.hPutStrLn stderr ("プリフライト" <> maybe "" (\label -> "（" <> label <> "）") targetLabel <> ": エラー " <> T.pack (show (count Error)))
         forM_ skips $ \(name, reason) -> TIO.hPutStrLn stderr ("未検査: " <> name <> "（" <> reason <> "）")
       forM_ (prPdf r) $ \pdf ->
         TIO.hPutStrLn stderr $
-          "プリフライト（設定: "
+          "プリフライト（"
+            <> maybe "" (<> "、") targetLabel
+            <> "設定: "
             <> prRulesLabel r
             <> "、基にした設定: "
             <> prBasedOn r
@@ -552,7 +592,9 @@ preflightRun rules marks fmt = do
             <> T.pack (show (count Error))
             <> "、警告 "
             <> T.pack (show (count Warning))
-            <> "。PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。検査した PDF の SHA-256: "
+            <> "。"
+            <> formatSummary
+            <> "検査した PDF の SHA-256: "
             <> T.pack (concatMap (printf "%02x") (BS.unpack (sha256 pdf)))
   pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
 

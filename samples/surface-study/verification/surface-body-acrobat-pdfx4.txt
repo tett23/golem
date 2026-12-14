@@ -1,0 +1,21 @@
+Acrobat=26.0032211; profile=PDF/X-4 への準拠を確認; pages=12
+Errors=3; Warnings=0; Info=0; Fixed=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+		<result severity="Error">
+			<rule>PDF/X-4 エントリがないか、または正しくない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>メタデータがない (XMP)</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>文書情報と XMP でトラッピングエントリが一致していない</rule>
+			<doc hits="1"></doc>
+		</result>
+	</results>
+</report>

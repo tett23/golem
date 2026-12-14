@@ -5,6 +5,7 @@ import Codec.Picture qualified as J
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -16,9 +17,10 @@ import Data.Word (Word16, Word8)
 import Golem.Driver
 import Golem.Html qualified as H
 import Golem.Pdf qualified as P
+import Golem.Project (pdfOutputName)
 import Golem.Syntax
 import Support
-import System.Directory (doesDirectoryExist, listDirectory, removeFile)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory, removeFile)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -121,11 +123,188 @@ both = [TargetPdf, TargetPdfScreen]
 rgbText :: (Int, Int, Int) -> BS.ByteString
 rgbText (r, g, b) = BS.intercalate " " [TE.encodeUtf8 (P.showRational4 (toInteger v % 255)) | v <- [r, g, b]]
 
+pdfVersionTests :: TestTree
+pdfVersionTests =
+  testGroup
+    "PDF version (root ADR 0686)"
+    [ testCase "root ADR 0686 I2, I4: PDF 2.0 is selected per target without moving the text or link" $
+        forM_ [horizontalStyle, pdfStyle] $ \style -> do
+          let source = "# 章\n\n[link \"https://example.com/\": 本文]です。\n"
+              screenTable = "\n[targets.pdf-screen]\npdf-version = \"2.0\"\n"
+              intent = style <> "\n[color]\nintent = \"x.icc\"\n"
+          legacy <- buildTargets both "" style source []
+          print20 <- buildTargets both "pdf-version = \"2.0\"\n" style source []
+          printPdf <- printOf print20
+          BS.take 8 printPdf @?= "%PDF-2.0"
+          screenOf print20 >>= (@?= "%PDF-1.7") . BS.take 8
+          printOf legacy >>= sameLayout printPdf
+          screen20 <- buildTargets both screenTable intent source [("x.icc", "fake profile")]
+          pdf <- printOf screen20
+          BS.take 8 pdf @?= "%PDF-1.6"
+          assertBool "print keeps its PDF/X-4 intent" (has pdf "/GTS_PDFX")
+          screen <- screenOf screen20
+          BS.take 8 screen @?= "%PDF-2.0"
+          screenOf legacy >>= sameLayout screen,
+      testCase "root ADR 0686 I3: check and build report the same setting conflicts and value range" $
+        withSystemTempDirectory "golem-pdf20-conflicts" $ \tmp ->
+          forM_
+            [ ("pdf-version = \"2.0\"\npdfa = \"2a\"\n", horizontalStyle, TargetPdf, "pdfa"),
+              ("pdf-version = \"2.0\"\npdfua = \"1\"\n", horizontalStyle, TargetPdf, "pdfua"),
+              ("pdf-version = \"2.0\"\n", intentStyle, TargetPdf, "intent"),
+              ("\n[targets.pdf-screen]\npdf-version = \"2.0\"\npdfua = \"1\"\n", horizontalStyle, TargetPdfScreen, "pdfua")
+            ]
+            $ \(extra, style, selected, blocker) -> do
+              let manifest = miniManifest <> extra
+                  token = "\"2.0\""
+                  start = BS.length (fst (BS.breakSubstring token manifest))
+                  site = mkSpan (FileId 0) start (start + BS.length token)
+                  conflicts =
+                    filter (\d -> isError d && all (\t -> T.isInfixOf t (diagMessage d)) ["PDF 2.0", blocker]) . brDiagnostics
+                  opts = (defaultOptions tmp) {optFonts = fakeProvider}
+              writeProject tmp manifest style "本文です。\n" []
+              checked <- build opts {optCheckOnly = True, optTargets = Just allTargets}
+              built <- build opts {optTargets = Just [selected]}
+              map diagSpan (conflicts checked) @?= [site]
+              conflicts built @?= conflicts checked
+              brWritten built @?= [],
+      testCase "root ADR 0686 I3: check and build reject the same invalid version value" $
+        withSystemTempDirectory "golem-pdf20-value" $ \tmp ->
+          forM_ [("", TargetPdf), ("\n[targets.pdf-screen]\n", TargetPdfScreen)] $ \(header, selected) -> do
+            let value = "true"
+                manifest = miniManifest <> header <> "pdf-version = " <> value <> "\n"
+                start = BS.length (fst (BS.breakSubstring value manifest))
+                opts = (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [selected]}
+                errors = filter isError . brDiagnostics
+            writeProject tmp manifest horizontalStyle "本文です。\n" []
+            checked <- build opts {optCheckOnly = True}
+            built <- build opts
+            map (\d -> (diagCode d, diagSpan d)) (errors checked) @?= [(DiagnosticCode "G03137", mkSpan (FileId 0) start (start + BS.length value))]
+            errors built @?= errors checked
+            brWritten built @?= [],
+      testCase "root ADR 0686 I3: a print conflict leaves the valid screen output eligible" $ do
+        let extra = "pdf-version = \"2.0\"\n\n[targets.pdf-screen]\n"
+        o <- buildTargets both extra intentStyle "本文です。\n" []
+        length [() | d <- oErrors o, T.isInfixOf "PDF 2.0" (diagMessage d)] @?= 1
+        oPdf o @?= Nothing
+        fmap (BS.take 8) (oScreen o) @?= Just "%PDF-1.7"
+    ]
+  where
+    sameLayout actual expected = do
+      forM_ ["MediaBox", "TrimBox"] $ \name -> boxes name actual @?= boxes name expected
+      links actual @?= links expected
+      actualGlyphs <- map drawnGlyphs <$> pageContents actual
+      expectedGlyphs <- map drawnGlyphs <$> pageContents expected
+      actualGlyphs @?= expectedGlyphs
+
+namedPdfTests :: TestTree
+namedPdfTests =
+  testGroup
+    "named PDFs (root ADR 0689)"
+    [ testCase "root_adr0689_i1_legacy: definitions leave the legacy paths and bytes unchanged" $
+        forM_ [Nothing, Just both] $ \selection -> do
+          let buildLegacyPair extra = buildOut extra horizontalStyle source [] (\o -> o {optTargets = selection})
+          original <- buildLegacyPair ""
+          extended <- buildLegacyPair definitions
+          oErrors extended @?= oErrors original
+          oFiles extended @?= oFiles original,
+      testCase "root_adr0689_i2_named: duplicates are discarded and unknown names stop all output" $ do
+        single <- run ["press"]
+        repeated <- run ["press", "press"]
+        oFiles repeated @?= oFiles single
+        assertBool "a PDF and page map in one output" (Map.size (oFiles single) == 2)
+        unknown <- run ["press", "missing"]
+        assertBool "unknown target is reported" (any (elem ("target", FactText "pdf:missing") . diagFacts) (oErrors unknown))
+        oFiles unknown @?= Map.empty,
+      testCase "root_adr0689_i4_shared_layout: batch, reversed, and individual outputs are equivalent" $ do
+        batch <- run ["press", "exchange", "reader"]
+        backward <- run ["reader", "exchange", "press"]
+        singles <- traverse (run . pure) ["press", "exchange", "reader"]
+        map oErrors (batch : backward : singles) @?= replicate 5 []
+        oFiles batch @?= Map.unions (map oFiles singles)
+        oFiles batch @?= oFiles backward
+        let pdf name = Map.lookup (outputPath name) (oFiles batch)
+        map (fmap (BS.take 8) . pdf) ["press", "exchange", "reader"] @?= map Just ["%PDF-1.6", "%PDF-2.0", "%PDF-1.7"],
+      testCase "root_adr0689_i4_shared_layout: one preparation for the batch with equal marks" $ do
+        calls <- newIORef (0 :: Int)
+        let counted = FontProvider (\a b c d -> modifyIORef' calls (+ 1) >> loadFonts fakeProvider a b c d)
+            withCount targets = buildOut definitions horizontalStyle source [] (\o -> o {optTargets = Just targets, optFonts = counted})
+        single <- withCount [named "exchange"]
+        readIORef calls >>= (@?= 1)
+        batch <- withCount [TargetPdf, named "press", named "exchange", named "reader"]
+        readIORef calls >>= (@?= 2)
+        legacy <- buildTargets [TargetPdf] "" horizontalStyle source []
+        oErrors batch @?= []
+        oPdf batch @?= oPdf legacy
+        Map.lookup (outputPath "exchange") (oFiles batch) @?= Map.lookup (outputPath "exchange") (oFiles single),
+      testCase "root_adr0689_i3_profiles: check the emitted XMP, intent, and preflight bytes" $
+        withSystemTempDirectory "golem-named-formats" $ \tmp -> do
+          let conforming =
+                "[pdf-outputs.press]\nfrom = \"pdf\"\npdfa = \"2a\"\n"
+                  <> "\n[pdf-outputs.exchange]\nfrom = \"pdf\"\nintent = \"none\"\npdf-version = \"2.0\"\n"
+                  <> "\n[pdf-outputs.reader]\nfrom = \"pdf-screen\"\npdfua = \"1\"\n"
+                  <> "[pdf-outputs.proof]\nfrom = \"pdf-screen\"\n"
+              opts = (defaultOptions tmp) {optProfile = Prod, optTargets = Just (map named ["press", "exchange", "reader", "proof"]), optFonts = fakeProvider}
+              po name = (defaultPreflightOptions tmp) {poTarget = pdfOutputName name, poFonts = fakeProvider}
+          writeProject tmp (miniManifest <> conforming) intentStyle source [("x.icc", "fake profile")]
+          result <- build opts
+          map diagCode (filter isError (brDiagnostics result)) @?= []
+          forM_ [("press", "PDF 1.6 / PDF/X-4 / PDF/A-2a"), ("exchange", "PDF 2.0"), ("reader", "PDF 1.7 / PDF/UA-1"), ("proof", "PDF 1.7")] $ \(name, expected) -> do
+            bytes <- BS.readFile (tmp </> outputPath name)
+            checked <- preflight (po (T.pack name))
+            prPdf checked @?= Just bytes
+            prOutputFormat checked @?= Just expected,
+      testCase "root_adr0689_i5_publication_failure: one unusable output directory does not stop another" $
+        withSystemTempDirectory "golem-named-pdf" $ \tmp -> do
+          writeProject tmp (miniManifest <> definitions) horizontalStyle source []
+          let groupDir = tmp </> "build/pdf-outputs"
+              blocked = groupDir </> "press"
+              opts = (defaultOptions tmp) {optTargets = Just [named "press", named "exchange"], optFonts = fakeProvider}
+          createDirectoryIfMissing True groupDir
+          BS.writeFile blocked "keep this file"
+          forM_ [Dev, Prod] $ \profile -> do
+            result <- build opts {optProfile = profile}
+            let failures = filter isError (brDiagnostics result)
+            assertBool "the blocked name is reported" $
+              any (\d -> diagCode d == DiagnosticCode "G08104" && ("target", FactText "pdf:press") `elem` diagFacts d) failures
+            map (takeDirectory . drop (length tmp + 1)) (brWritten result) @?= replicate 2 "build/pdf-outputs/exchange"
+            BS.readFile blocked >>= (@?= "keep this file"),
+      testCase "root_adr0689_i5_publication_failure: retain the previous failed output in dev and clean it in prod" $
+        withSystemTempDirectory "golem-named-cleanup" $ \tmp -> do
+          let opts = (defaultOptions tmp) {optTargets = Just [named "press", named "exchange"], optFonts = fakeProvider}
+              pressDir = takeDirectory (tmp </> outputPath "press")
+              pressHeader = "[pdf-outputs.press]\nfrom = \"pdf\"\n"
+              badPress = replaceIn pressHeader (pressHeader <> "pdf-version = \"2.0\"\npdfua = \"1\"\n") definitions
+          writeProject tmp (miniManifest <> definitions) horizontalStyle source []
+          _ <- build opts
+          previous <- BS.readFile (tmp </> outputPath "press")
+          BS.writeFile (tmp </> "manifest.toml") (miniManifest <> badPress)
+          dev <- build opts
+          BS.readFile (tmp </> outputPath "press") >>= (@?= previous)
+          prod <- build opts {optProfile = Prod}
+          doesDirectoryExist pressDir >>= (@?= False)
+          forM_ [dev, prod] $ \result -> do
+            map (takeDirectory . drop (length tmp + 1)) (brWritten result) @?= replicate 2 "build/pdf-outputs/exchange"
+            let failures = filter isError (brDiagnostics result)
+            assertBool "only press has the PDF 2.0 conflict" $
+              any (elem ("target", FactText "pdf:press") . diagFacts) failures
+    ]
+  where
+    source = "# 章\n\n本文です。\n"
+    definitions =
+      "[pdf-outputs.press]\nfrom = \"pdf\"\n"
+        <> "\n[pdf-outputs.exchange]\nfrom = \"pdf\"\npdf-version = \"2.0\"\n"
+        <> "\n[pdf-outputs.reader]\nfrom = \"pdf-screen\"\n"
+    named name = TargetNamedPdf (fromMaybe (error "invalid test target") (pdfOutputName name))
+    run names = buildTargets (map named names) definitions horizontalStyle source []
+    outputPath name = "build/pdf-outputs" </> name </> "urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
+
 pdfScreenTests :: TestTree
 pdfScreenTests =
   testGroup
     "the PDF for the screen (root ADR 0431, root ADR 0445)"
-    [ testCase "root ADR 0576 I2: native gradients use CMYK in print and ICCBased sRGB on screen" $ do
+    [ pdfVersionTests,
+      namedPdfTests,
+      testCase "root ADR 0576 I2: native gradients use CMYK in print and ICCBased sRGB on screen" $ do
         let st = accentStyle horizontalStyle <> "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n"
             source =
               "@style-def gradient shade kind=linear from=\"20mm,20mm\" to=\"80mm,20mm\" stops=\"0:paper,0.5:accent,1:paper\"\n\nBody.\n\n"

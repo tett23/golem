@@ -1,0 +1,19 @@
+[page]
+size = { width = "55mm", height = "75mm" }
+binding = "left"
+bleed = "3mm"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "7pt"
+characters = 12
+lines = 14
+line-pitch = "10pt"
+position = { top = "8mm", gutter = "8mm" }
+
+[hidden-folio]
+enabled = false
+
+[fonts.body]
+ja = "NotoSerifJP-Regular.otf"
+ja-license = "LICENSE-NotoSerifJP.txt"

@@ -175,7 +175,7 @@ migrateTests =
 
 {- | I8: the book of a project before and after the rules that keep the
 output gives the same PDF, but for the second element of /ID, which is
-made from the input (docs/specifications.md, root ADR 0475 A1), and the
+made from the input (the specification, root ADR 0475 A1), and the
 same codes but those the old notation caused. Before import-star-0451 the
 build stops at G03295; before table-style-0542 at G02009 and at G02011,
 which the unknown @table-style in the attributes of the table also causes.

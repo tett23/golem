@@ -1,0 +1,293 @@
+@label ch-fun
+# 関手
+
+第1章と第2章では、一つの圏の中で対象と射を調べた。この章では、圏から圏への写像にあたる関手を導入する。関手は対象を対象に、射を射に移し、しかも合成と恒等射を保つ。圏が「構造を持つ集合と、構造を保つ写像」の抽象化だったように、関手は「圏という構造を保つ写像」である。
+
+## 関手の定義
+
+@label c3-def-functor
+@style definition
+圏 $\mathcal{C}$ から圏 $\mathcal{D}$ への[strong: 関手] $F \colon \mathcal{C} \to \mathcal{D}$ は、各対象 $A \in \operatorname{Ob}(\mathcal{C})$ に対象 $F(A) \in \operatorname{Ob}(\mathcal{D})$ を、各射 $f \colon A \to B$ に射 $F(f) \colon F(A) \to F(B)$ を対応させる規則であって、次の二つの等式を満たすものである。
+
+```math
+\begin{align}
+F(g \circ f) &= F(g) \circ F(f) \label{c3-eq-comp} \\
+F(\mathrm{id}_A) &= \mathrm{id}_{F(A)} \label{c3-eq-id}
+\end{align}
+```
+
+ここで式 [ref-number c3-eq-comp] は合成できる任意の射 $f \colon A \to B$, $g \colon B \to C$ について、式 [ref-number c3-eq-id] は任意の対象 $A$ について成り立つことを要求する。誤解のおそれがなければ、括弧を省いて $FA$, $Ff$ とも書く。
+
+関手の定義で大切なのは、射の始域と終域が保たれることである。$f \colon A \to B$ は $F(A)$ から $F(B)$ への射に移るので、$\mathcal{C}$ で合成できる二つの射は、$\mathcal{D}$ でも合成できる。式 [ref-number c3-eq-comp] は、合成してから移しても、移してから合成しても同じ結果になることを述べている。
+
+@label c3-prop-diagram
+@style proposition
+関手は可換図式を可換図式に移す。すなわち、$\mathcal{C}$ の図式が可換なら、その各対象と各射を $F$ で移した $\mathcal{D}$ の図式も可換である。
+
+@style proof
+可換性は「同じ始点と終点を持つ二つの道の合成が等しい」という等式の集まりである。道 $A_0 \to A_1 \to \cdots \to A_n$ の射を $f_1, \ldots, f_n$ とすると、式 [ref-number c3-eq-comp] を繰り返し使って $F(f_n \circ \cdots \circ f_1) = F(f_n) \circ \cdots \circ F(f_1)$ を得る。したがって $\mathcal{C}$ で二つの道の合成が等しければ、それぞれを $F$ で移した道の合成も等しい。長さ $0$ の道（恒等射）は式 [ref-number c3-eq-id] で扱える。
+
+たとえば図 [ref-number c3-fig-square] の左の四角形が可換、すなわち $g \circ f = k \circ h$ なら、右の四角形も可換で $F(g) \circ F(f) = F(k) \circ F(h)$ が成り立つ。
+
+@label c3-fig-square
+```tikz caption="関手 $F$ は可換な四角形を可換な四角形に移す" alt="左に A、B、C、D の可換な四角形、右にそれを F で移した F(A)、F(B)、F(C)、F(D) の四角形を並べ、あいだに F による対応を示す矢印を置いた図"
+\begin{tikzcd}[column sep=normal, row sep=normal]
+A \arrow[r, "f"] \arrow[dd, "h"'] & B \arrow[dd, "g"] & & & F(A) \arrow[r, "F(f)"] \arrow[dd, "F(h)"'] & F(B) \arrow[dd, "F(g)"] \\
+ & & {} \arrow[r, maps to, "F"] & {} & & \\
+C \arrow[r, "k"'] & D & & & F(C) \arrow[r, "F(k)"'] & F(D)
+\end{tikzcd}
+```
+
+## 関手の例
+
+関手の例を、構造を保つ写像の圏から挙げる。まずもっとも単純な例である。
+
+@style example
+どの圏 $\mathcal{C}$ にも、各対象と各射をそれ自身に移す[strong: 恒等関手] $\mathrm{id}_{\mathcal{C}} \colon \mathcal{C} \to \mathcal{C}$ がある。また、$\mathcal{C}$ の部分圏 $\mathcal{S}$ に対して、包含 $\mathcal{S} \hookrightarrow \mathcal{C}$ も関手である。
+
+@label c3-ex-forget
+@style example
+群 $G$ にその台集合 $U(G)$ を、準同型 $f \colon G \to H$ にその写像 $U(f) = f$ を対応させると、関手 $U \colon \mathbf{Grp} \to \mathbf{Set}$ が得られる。式 [ref-number c3-eq-comp] と式 [ref-number c3-eq-id] は、準同型の合成と恒等写像が写像として合成と恒等写像であることから明らかである。このように構造の一部を忘れる関手を[strong: 忘却関手]という。$\mathbf{Top} \to \mathbf{Set}$, $\mathbf{Vect}_K \to \mathbf{Set}$, $\mathbf{Mon} \to \mathbf{Set}$ のほか、環から加法群だけを残す $\mathbf{Ring} \to \mathbf{Ab}$ のように、構造の一部だけを忘れるものもある。
+
+忘却関手と逆向きに、集合から「もっとも制約の少ない」構造を作る関手がある。これを[strong: 自由関手]と呼ぶ。自由関手が「もっとも制約の少ない」ことの正確な意味は第9章で随伴として述べる。ここでは関手であることだけを確かめる。
+
+@label c3-ex-list
+@style example
+集合 $X$ の元の有限列 $(x_1, \ldots, x_n)$($n \ge 0$) の全体を $X^{\ast}$ と書く。連結を積、空列 $()$ を単位元として、$X^{\ast}$ はモノイドになる。これを $X$ 上の[strong: 自由モノイド]と呼ぶ。プログラミングの言葉でいえば、型 $X$ の値のリストの全体である。写像 $f \colon X \to Y$ に対し、各成分に $f$ を施す写像を次で定める。
+
+@label c3-eq-map
+```math
+f^{\ast}(x_1, \ldots, x_n) = (f(x_1), \ldots, f(x_n))
+```
+
+式 [ref-number c3-eq-map] の $f^{\ast}$ は連結と空列を保つのでモノイドの準同型であり、$(g \circ f)^{\ast} = g^{\ast} \circ f^{\ast}$ と $(\mathrm{id}_X)^{\ast} = \mathrm{id}_{X^{\ast}}$ も成分ごとに見れば明らかである。こうして関手 $(-)^{\ast} \colon \mathbf{Set} \to \mathbf{Mon}$ が得られる。関数型言語の  map  は、この関手の射への作用にほかならない。
+
+@style example
+体 $K$ と集合 $X$ に対し、$X$ の元を基底とするベクトル空間 $K[X]$ を、有限個の $x$ を除いて $0$ となる写像 $X \to K$ の全体として定める。元は形式的な一次結合 $\sum_i a_i x_i$ と書ける。写像 $f \colon X \to Y$ を基底の行き先と見て線形に延ばすと、線形写像 $K[f] \colon K[X] \to K[Y]$, $\sum_i a_i x_i \mapsto \sum_i a_i f(x_i)$ が得られる。これは関手 $K[-] \colon \mathbf{Set} \to \mathbf{Vect}_K$ であり、[strong: 自由ベクトル空間]の関手と呼ばれる。同じように、集合 $X$ 上の自由群 $F(X)$ も関手 $\mathbf{Set} \to \mathbf{Grp}$ を与える。
+
+@label c3-ex-power-cov
+@style example
+集合 $X$ の部分集合の全体を $\mathcal{P}(X)$ と書く。写像 $f \colon X \to Y$ に、部分集合をその像に移す写像 $f_{!} \colon \mathcal{P}(X) \to \mathcal{P}(Y)$, $S \mapsto f(S)$ を対応させると、$(g \circ f)(S) = g(f(S))$ より関手 $\mathcal{P}_{!} \colon \mathbf{Set} \to \mathbf{Set}$ が得られる。これを[strong: 共変冪集合関手]と呼ぶ。
+
+## 反変関手
+
+部分集合の像の代わりに逆像をとると、矢印の向きが逆になる。写像 $f \colon X \to Y$ に対し、逆像は $f^{-1} \colon \mathcal{P}(Y) \to \mathcal{P}(X)$ という、$Y$ の側から $X$ の側への写像である。さらに合成の順序も入れ替わる。
+
+@label c3-eq-preimage
+```math
+(g \circ f)^{-1}(T) = f^{-1}(g^{-1}(T)), \quad \text{すなわち} \quad (g \circ f)^{-1} = f^{-1} \circ g^{-1}
+```
+
+式 [ref-number c3-eq-preimage] の形の対応を扱うには、第2章の双対圏を使えばよい。
+
+@label c3-def-contra
+@style definition
+圏 $\mathcal{C}$ から $\mathcal{D}$ への[strong: 反変関手]とは、関手 $F \colon \mathcal{C}^{\mathrm{op}} \to \mathcal{D}$ のことである。これと区別するとき、ふつうの関手を[strong: 共変関手]と呼ぶ。
+
+$\mathcal{C}^{\mathrm{op}}$ の射 $A \to B$ は $\mathcal{C}$ の射 $B \to A$ であり、$\mathcal{C}^{\mathrm{op}}$ での合成は $\mathcal{C}$ での合成を逆順に行ったものである。したがって反変関手 $F$ は、$\mathcal{C}$ の射 $f \colon A \to B$ に射 $F(f) \colon F(B) \to F(A)$ を対応させ、$F(g \circ f) = F(f) \circ F(g)$ と $F(\mathrm{id}_A) = \mathrm{id}_{F(A)}$ を満たす規則と言い換えられる。
+
+@label c3-ex-power-contra
+@style example
+式 [ref-number c3-eq-preimage] により、$X \mapsto \mathcal{P}(X)$, $f \mapsto f^{-1}$ は反変関手 $\mathcal{P}^{\ast} \colon \mathbf{Set}^{\mathrm{op}} \to \mathbf{Set}$ を与える。これを[strong: 反変冪集合関手]と呼ぶ。対象への作用は共変冪集合関手と同じであり、違うのは射への作用だけである。
+
+@label c3-ex-dual
+@style example
+体 $K$ 上のベクトル空間 $V$ の双対空間を $V^{\ast} = \operatorname{Hom}(V, K)$ とする。線形写像 $T \colon V \to W$ に対し、その双対写像 $T^{\ast} \colon W^{\ast} \to V^{\ast}$ を $T^{\ast}(\varphi) = \varphi \circ T$ と定める。$S \colon W \to U$ をもう一つとると、$\psi \in U^{\ast}$ について $(S \circ T)^{\ast}(\psi) = \psi \circ S \circ T = T^{\ast}(S^{\ast}(\psi))$ であるから $(S \circ T)^{\ast} = T^{\ast} \circ S^{\ast}$ が成り立つ。こうして[strong: 双対空間関手] $(-)^{\ast} \colon \mathbf{Vect}_K^{\mathrm{op}} \to \mathbf{Vect}_K$ が得られる。
+
+## Hom 関手
+
+圏 $\mathcal{C}$ のどの二つの対象についても $\operatorname{Hom}(A, B)$ が集合であるとき、$\mathcal{C}$ は[strong: 局所的に小さい]という。この本に現れる具体的な圏はどれも局所的に小さい。局所的に小さい圏では、射の集合そのものから関手が作れる。
+
+@label c3-def-hom
+@style definition
+局所的に小さい圏 $\mathcal{C}$ と対象 $A$ を固定する。[strong: 共変 Hom 関手] $\operatorname{Hom}(A, -) \colon \mathcal{C} \to \mathbf{Set}$ は、対象 $X$ を集合 $\operatorname{Hom}(A, X)$ に、射 $f \colon X \to Y$ を後から $f$ を合成する写像 $f \circ - \colon \operatorname{Hom}(A, X) \to \operatorname{Hom}(A, Y)$, $h \mapsto f \circ h$ に移す。[strong: 反変 Hom 関手] $\operatorname{Hom}(-, A) \colon \mathcal{C}^{\mathrm{op}} \to \mathbf{Set}$ は、$X$ を $\operatorname{Hom}(X, A)$ に、$f \colon X \to Y$ を前に $f$ を合成する写像 $- \circ f \colon \operatorname{Hom}(Y, A) \to \operatorname{Hom}(X, A)$, $k \mapsto k \circ f$ に移す。
+
+二つの作用を図 [ref-number c3-fig-hom] に描く。左では $A$ から出る射 $h$ に $f$ を後ろから継ぎ足し、右では $A$ に入る射 $k$ に $f$ を前から継ぎ足している。どちらも結合法則によって関手の等式を満たす。たとえば共変の場合、$(g \circ f) \circ h = g \circ (f \circ h)$ が式 [ref-number c3-eq-comp] にあたり、$\mathrm{id}_X \circ h = h$ が式 [ref-number c3-eq-id] にあたる。
+
+@label c3-fig-hom
+```tikz caption="$\operatorname{Hom}(A, -)$ と $\operatorname{Hom}(-, A)$ の射への作用" alt="左の図では A から X への h と X から Y への f があり、A から Y への f∘h が下側に描かれている。右の図では X から Y への f と Y から A への k があり、X から A への k∘f が下側に描かれている"
+\begin{tikzcd}[column sep=large, row sep=large]
+A \arrow[r, "h"] \arrow[dr, "f \circ h"'] & X \arrow[d, "f"] & & X \arrow[r, "f"] \arrow[dr, "k \circ f"'] & Y \arrow[d, "k"] \\
+ & Y & & & A
+\end{tikzcd}
+```
+
+二つの Hom 関手は、一つの関手の二つの変数の片方を固定したものと見られる。積圏 $\mathcal{C}^{\mathrm{op}} \times \mathcal{C}$ の対象は対象の組 $(X, Y)$ であり、$(X, Y)$ から $(X', Y')$ への射は $\mathcal{C}$ の射の組 $f \colon X' \to X$, $g \colon Y \to Y'$ である。
+
+@label c3-def-hom2
+@style definition
+[strong: 二変数の Hom 関手] $\operatorname{Hom} \colon \mathcal{C}^{\mathrm{op}} \times \mathcal{C} \to \mathbf{Set}$ は、$(X, Y)$ を $\operatorname{Hom}(X, Y)$ に移し、射の組 $(f, g)$ を次の写像に移す。
+
+@label c3-eq-hom2
+```math
+\operatorname{Hom}(f, g) \colon \operatorname{Hom}(X, Y) \to \operatorname{Hom}(X', Y'), \qquad h \mapsto g \circ h \circ f
+```
+
+式 [ref-number c3-eq-hom2] は、図 [ref-number c3-fig-hom2] の上の道を下の破線の射に移すことを表す。$f = \mathrm{id}$ とおけば $\operatorname{Hom}(X, -)$ の作用が、$g = \mathrm{id}$ とおけば $\operatorname{Hom}(-, Y)$ の作用が得られる。
+
+@label c3-fig-hom2
+```tikz caption="二変数の Hom 関手は $h$ を $g \circ h \circ f$ に移す" alt="X' から X へ f、X から Y へ h、Y から Y' へ g の三本の矢印が横に並び、その下に X' から Y' への破線の曲がった矢印 g∘h∘f が描かれている"
+\begin{tikzcd}[column sep=large]
+X' \arrow[r, "f"] \arrow[rrr, bend right=20, dashed, "g \circ h \circ f"'] & X \arrow[r, "h"] & Y \arrow[r, "g"] & Y'
+\end{tikzcd}
+```
+
+## 表現可能関手
+
+$\mathbf{Set}$ への関手のうち、Hom 関手と「同じ」ものは特別な役割を果たす。二つの関手が同じであることの正確な言葉（自然同型）は第4章で導入するので、ここでは条件を具体的に書く。
+
+@label c3-def-rep
+@style definition
+局所的に小さい圏 $\mathcal{C}$ からの関手 $F \colon \mathcal{C} \to \mathbf{Set}$ が[strong: 表現可能]であるとは、ある対象 $A$ と全単射の族 $\theta_X \colon \operatorname{Hom}(A, X) \to F(X)$ があって、どの射 $f \colon X \to Y$ についても $F(f) \circ \theta_X = \theta_Y \circ (f \circ -)$ が成り立つことをいう。このとき $A$ を $F$ の[strong: 表現対象]と呼ぶ。反変関手 $F \colon \mathcal{C}^{\mathrm{op}} \to \mathbf{Set}$ についても、$\operatorname{Hom}(-, A)$ を使って同じように定める。
+
+条件 $F(f) \circ \theta_X = \theta_Y \circ (f \circ -)$ は、$\theta$ による Hom 関手と $F$ の同一視が、射の作用とも整合することを述べている。全単射の族を勝手に選んでも表現にはならない。
+
+@label c3-ex-rep-grp
+@style example
+忘却関手 $U \colon \mathbf{Grp} \to \mathbf{Set}$ は、整数の加法群 $\mathbb{Z}$ で表現される。$\theta_G \colon \operatorname{Hom}(\mathbb{Z}, G) \to U(G)$ を $\theta_G(\varphi) = \varphi(1)$ と定める。準同型 $\varphi \colon \mathbb{Z} \to G$ は $\varphi(n) = \varphi(1)^n$ を満たすので $\varphi(1)$ で決まり、逆に各 $g \in G$ に対して $n \mapsto g^n$ は準同型である（図 [ref-number c3-fig-rep-z]）。よって $\theta_G$ は全単射である。準同型 $f \colon G \to H$ について $f(\varphi(1)) = (f \circ \varphi)(1)$ であるから、整合性の条件も成り立つ。
+
+@label c3-fig-rep-z
+```tikz caption="$1 \mapsto g$ で決まる準同型" alt="上の段で 1 が g に写ることを示し、下の段で Z から G への破線の矢印 n ↦ g^n を描いた図"
+\begin{tikzcd}[column sep=huge, row sep=small]
+1 \arrow[r, maps to] & g \\
+\mathbb{Z} \arrow[r, dashed, "n \,\mapsto\, g^n"'] & G
+\end{tikzcd}
+```
+
+@label c3-ex-rep-power
+@style example
+反変冪集合関手 $\mathcal{P}^{\ast}$ は、二点集合 $2 = \{0, 1\}$ で表現される。部分集合 $S \subseteq X$ にその特性関数 $\chi_S \colon X \to 2$（$x \in S$ なら $1$、そうでなければ $0$）を対応させると、全単射 $\mathcal{P}(X) \to \operatorname{Hom}(X, 2)$ が得られ、その逆は $\chi \mapsto \chi^{-1}(1)$ である。写像 $f \colon X \to Y$ と $T \subseteq Y$ について $\chi_{f^{-1}(T)} = \chi_T \circ f$ が成り立つので、この全単射は $f^{-1}$ と $- \circ f$ の作用とも整合する。
+
+表現対象は同型を除いて一意に決まる。このことと、表現可能関手の一般論は第8章の米田の補題で扱う。
+
+## 関手の合成と圏の圏
+
+関手 $F \colon \mathcal{C} \to \mathcal{D}$ と $G \colon \mathcal{D} \to \mathcal{E}$ があれば、対象と射の両方で続けて移すことで、[strong: 合成] $G \circ F \colon \mathcal{C} \to \mathcal{E}$ が定まる。これを $GF$ とも書く。$GF$ が関手であることは、次の計算でわかる。
+
+@label c3-eq-gf
+```math
+GF(g \circ f) = G(F(g) \circ F(f)) = GF(g) \circ GF(f)
+```
+
+恒等射についても $GF(\mathrm{id}_A) = G(\mathrm{id}_{F(A)}) = \mathrm{id}_{GF(A)}$ である。関手の合成は対象と射の上の写像の合成なので結合的であり、恒等関手はその単位になる。図 [ref-number c3-fig-compose] は三つの圏と二つの関手、およびその合成を描いたものである。
+
+@label c3-fig-compose
+```tikz caption="関手の合成 $G \circ F$" alt="C から D への F、D から E への G、C から E へ上に曲がった矢印 G∘F を描いた三角形"
+\begin{tikzcd}[column sep=large, row sep=large]
+\mathcal{C} \arrow[r, "F"'] \arrow[rr, bend left=40, "G \circ F"] & \mathcal{D} \arrow[r, "G"'] & \mathcal{E}
+\end{tikzcd}
+```
+
+対象の集まりと射の集まりがどちらも集合である圏を[strong: 小さい圏]という。モノイド、半順序集合、有限の圏などは小さい。
+
+@style definition
+小さい圏を対象とし、関手を射とし、関手の合成を合成とする圏を $\mathbf{Cat}$ と書き、[strong: 圏の圏]と呼ぶ。
+
+$\mathbf{Cat}$ そのものは小さくない。$\mathbf{Cat}$ の対象には、どの集合 $X$ についても $X$ を対象とする離散圏が含まれるので、対象の集まりは集合にならない。したがって $\mathbf{Cat}$ は自分自身を対象として含まない。
+
+## 関手は同型を保つ
+
+@label c3-prop-iso
+@style proposition
+関手 $F \colon \mathcal{C} \to \mathcal{D}$ と同型射 $f \colon A \to B$ について、$F(f)$ は同型射であり、$F(f)^{-1} = F(f^{-1})$ が成り立つ。特に $A \cong B$ なら $F(A) \cong F(B)$ である。
+
+@style proof
+式 [ref-number c3-eq-comp] と式 [ref-number c3-eq-id] から $F(f^{-1}) \circ F(f) = F(f^{-1} \circ f) = F(\mathrm{id}_A) = \mathrm{id}_{F(A)}$ であり、同様に $F(f) \circ F(f^{-1}) = \mathrm{id}_{F(B)}$ である。よって $F(f^{-1})$ は $F(f)$ の逆射である。
+
+命題 [ref-number c3-prop-iso] の対偶から、ある関手で移した対象が同型でなければ、もとの対象も同型でない。たとえば台集合 $U(G)$ と $U(H)$ の濃度が異なれば、群 $G$ と $H$ は同型でない。逆は一般に成り立たない。忘却関手 $U \colon \mathbf{Top} \to \mathbf{Set}$ は、二点集合上の離散位相から密着位相への恒等写像を全単射、すなわち $\mathbf{Set}$ の同型射に移すが、この連続写像は同相写像ではない。
+
+## 忠実、充満、本質的全射
+
+関手 $F \colon \mathcal{C} \to \mathcal{D}$ は、対象の各組 $A$, $B$ について、射の集合のあいだの写像を定める。
+
+@label c3-eq-fab
+```math
+F_{A,B} \colon \operatorname{Hom}_{\mathcal{C}}(A, B) \to \operatorname{Hom}_{\mathcal{D}}(F(A), F(B)), \qquad f \mapsto F(f)
+```
+
+@label c3-def-ff
+@style definition
+式 [ref-number c3-eq-fab] の $F_{A,B}$ がすべての $A$, $B$ について単射のとき $F$ は[strong: 忠実]、全射のとき[strong: 充満]であるという。両方を満たすとき[strong: 充満忠実]という。また、$\mathcal{D}$ のどの対象 $Y$ にも $F(A) \cong Y$ となる $\mathcal{C}$ の対象 $A$ があるとき、$F$ は[strong: 本質的全射]であるという。
+
+これらの条件は、どれも「射の集合ごと」あるいは「同型を除いて」述べられていることに注意する。忠実な関手は対象の上で単射とは限らず、本質的全射な関手は対象の上で全射とは限らない。
+
+@style example
+忘却関手 $U \colon \mathbf{Grp} \to \mathbf{Set}$ は忠実である。準同型は写像として等しければ等しいからである。しかし充満ではない。たとえば $\mathbb{Z}$ の台集合の写像 $n \mapsto n + 1$ は準同型ではない。また部分圏の包含は忠実であり、充満であるのは充満部分圏のときに限る。たとえば包含 $\mathbf{Ab} \hookrightarrow \mathbf{Grp}$ は充満忠実である。
+
+@style example
+自由モノイドの関手 $(-)^{\ast} \colon \mathbf{Set} \to \mathbf{Mon}$ は忠実である。$f^{\ast}$ を長さ $1$ の列に施せば $f$ が復元できるからである。しかし充満ではない。$X = \{a\}$ のとき、$(a) \mapsto (a, a)$ で決まる準同型 $X^{\ast} \to X^{\ast}$ は、長さを $2$ 倍にするので、どの $f^{\ast}$ とも一致しない。
+
+@style example
+自然数 $n \ge 0$ について $K^n$ の形のベクトル空間だけからなる、有限次元ベクトル空間の圏の充満部分圏を考える。その包含は充満忠実であり、さらに本質的全射である。次元 $n$ の空間は、基底を一つ選べば $K^n$ と同型だからである。この例は第4章で圏同値の例として再び現れる。
+
+充満忠実な関手は、同型であるかどうかを正確に映す。これは命題 [ref-number c3-prop-iso] の逆が、充満忠実な関手については成り立つということである。
+
+@label c3-prop-reflect
+@style proposition
+$F$ が充満忠実で、$F(f) \colon F(A) \to F(B)$ が同型射なら、$f \colon A \to B$ も同型射である。
+
+@style proof
+$F$ は充満なので、$F(f)^{-1} = F(g)$ となる $g \colon B \to A$ がある。すると $F(g \circ f) = F(g) \circ F(f) = \mathrm{id}_{F(A)} = F(\mathrm{id}_A)$ であり、$F$ は忠実なので $g \circ f = \mathrm{id}_A$ となる。同様に $f \circ g = \mathrm{id}_B$ である。
+
+## 前順序とモノイドの関手
+
+第1章で、前順序集合とモノイドがそれぞれ圏と見なせることを見た。このような圏のあいだの関手は、よく知られた概念に一致する。
+
+@label c3-prop-monotone
+@style proposition
+前順序集合 $(P, \le)$ と $(Q, \le)$ を圏と見るとき、関手 $P \to Q$ は単調写像、すなわち $x \le y$ なら $F(x) \le F(y)$ を満たす写像 $F \colon P \to Q$ と一対一に対応する。
+
+@style proof
+関手 $F$ は射 $x \to y$ を射 $F(x) \to F(y)$ に移すので、$x \le y$ なら $F(x) \le F(y)$ である。逆に単調写像 $F$ が与えられたとき、射への作用は、$x \le y$ に対してただ一つの射 $F(x) \to F(y)$ を対応させるほかない。$Q$ では二つの対象のあいだの射は高々一つなので、式 [ref-number c3-eq-comp] と式 [ref-number c3-eq-id] の両辺は自動的に等しい。
+
+図 [ref-number c3-fig-monotone] は、三つの元からなる全順序から、二つの元からなる全順序への単調写像の例である。順序の矢印は、順序の矢印に移っている。
+
+@label c3-fig-monotone
+```tikz caption="単調写像は前順序のあいだの関手である" alt="左に下から 0、1、2 と縦に並んだ三つの点、右に下から a、b と並んだ二つの点があり、0 と 1 は a に、2 は b に破線で写されている"
+\tikzset{pt/.style={circle, fill, inner sep=1.4pt}}
+\node[pt, label=left:$0$] (p0) at (0,0) {};
+\node[pt, above=0.9cm of p0, label=left:$1$] (p1) {};
+\node[pt, above=0.9cm of p1, label=left:$2$] (p2) {};
+\node[pt, right=3.2cm of p0, label=right:$a$] (q0) {};
+\node[pt, above=1.8cm of q0, label=right:$b$] (q1) {};
+\draw[->] (p0) -- (p1);
+\draw[->] (p1) -- (p2);
+\draw[->] (q0) -- (q1);
+\draw[->, dashed, gray] (p0) -- (q0);
+\draw[->, dashed, gray] (p1) -- (q0);
+\draw[->, dashed, gray] (p2) -- (q1);
+\node at ($(p1)!0.5!(q0) + (0,1.75)$) {$F$};
+```
+
+@label c3-prop-monoid
+@style proposition
+モノイド $M$, $N$ を対象が一つの圏と見るとき、関手 $M \to N$ はモノイドの準同型と一対一に対応する。
+
+@style proof
+対象はただ一つなので、関手は射への作用 $F \colon M \to N$ だけで決まる。式 [ref-number c3-eq-comp] は $F(m \cdot n) = F(m) \cdot F(n)$ に、式 [ref-number c3-eq-id] は $F(e) = e$ にあたり、これはちょうど準同型の条件である。
+
+関手の行き先を $\mathbf{Set}$ にすると、さらに興味深い概念が現れる。モノイド $M$ から $\mathbf{Set}$ への関手 $F$ は、集合 $X = F(\ast)$ と、各 $m \in M$ に対する写像 $F(m) \colon X \to X$ からなる。$m \cdot x = F(m)(x)$ と書けば、関手の二つの等式は次のようになる。
+
+@label c3-eq-action
+```math
+(m \cdot n) \cdot x = m \cdot (n \cdot x), \qquad e \cdot x = x
+```
+
+式 [ref-number c3-eq-action] は、$M$ の $X$ への左作用の公理そのものである。つまり関手 $M \to \mathbf{Set}$ は、$M$ が作用する集合（$M$-集合）にほかならない。$M$ が群なら、群の作用である。たとえば加法モノイド $\mathbb{N}$ から $\mathbf{Set}$ への関手は、集合 $X$ と一つの写像 $s = F(1) \colon X \to X$ で決まり、$n$ は $s$ の $n$ 回の反復 $s^n$ に移る。状態 $X$ と遷移 $s$ を持つ離散時間の力学系である。
+
+## 演習問題
+
+@style exercise
+集合 $X$ に $X \times X$ を、写像 $f$ に $f \times f \colon (x, y) \mapsto (f(x), f(y))$ を対応させる規則が関手 $\mathbf{Set} \to \mathbf{Set}$ であることを示せ。
+
+@style exercise
+集合 $X$ に $\mathcal{P}(X)$ を、写像 $f \colon X \to Y$ に $\mathcal{P}(Y) \to \mathcal{P}(X)$, $T \mapsto X \setminus f^{-1}(T)$ を対応させる規則は反変関手になるか。理由を添えて答えよ。
+
+@style exercise
+群 $G$ にその中心 $Z(G)$ を対応させる規則は、準同型への作用をうまく定めて関手 $\mathbf{Grp} \to \mathbf{Grp}$ にできるか。$\mathbb{Z}/2 \to S_3 \to \mathbb{Z}/2$ の形の準同型を使って考えよ。
+
+@style exercise
+関手 $F \colon \mathcal{C} \to \mathcal{D}$ と $G \colon \mathcal{D} \to \mathcal{E}$ がともに忠実（充満）なら $GF$ も忠実（充満）であることを示せ。また $GF$ が忠実なら $F$ が忠実であることを示せ。
+
+@style exercise
+忘却関手 $U \colon \mathbf{Mon} \to \mathbf{Set}$ は、自由モノイド $\{a\}^{\ast}$ で表現されることを示せ。全単射 $\theta$ と整合性の条件を具体的に書くこと。

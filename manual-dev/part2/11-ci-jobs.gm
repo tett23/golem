@@ -29,14 +29,14 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 | ジョブ | 内容 |
 | --- | --- |
 | [code: changes] | ビルドが読む文書の一覧の検査、不完全なパターンをエラーにするフラグの検査、capability の数を実行中に変えないことの検査、プラグインの ABI のバージョンの検査、diagnostic のコードの約束の検査、ビルドの要否の判定 |
-| [code: scripts-linux] | Linux での、スクリプトのテスト |
+| [code: scripts-linux] | action の固定の検査と、Linux でのスクリプトのテスト |
 | [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、二つのマニュアル、ビジュアルリグレッションテストの PDF、実行の環境を変える検査 |
 | [code: determinism] | 二つのアーキテクチャの出力のハッシュの比較 |
 | [code: visual] | ビジュアルリグレッションテスト（PDF のページの画像と、コミットした参照の比較） |
 | [code: release-scripts] | [code: VERSION] と全パッケージのバージョンの一致、リリースのスクリプトのテスト |
 | [code: scripts-macos] | macOS の BSD 版の道具での、スクリプトのテスト |
 | [code: format] | fourmolu と hlint |
-| [code: ci] | ほかのジョブがすべて成功したか、省かれたことの確認 |
+| [code: ci] | 必要なジョブがすべて成功したことの確認 |
 
 [code: main] の保護の規則が必須とする検査は、[code: ci]、[code: adr]、[code: manual]、[code: textlint] の四つである。
 以前は、[code: ci.yml] のジョブを名前で七つ、必須の検査に並べていた。[index reading="ciのじょぶ": ci のジョブ]
@@ -66,12 +66,12 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 [code: -N] でリンクすれば、capability の数は起動のときからプロセッサの数で、実行中に変わらない。
 
 そのあと、変更のパスから、ビルドが要るかを決める。
-パスは [code: scripts/ci/changed-paths.sh] が取り、判定は [code: scripts/ci/needs-build.sh] が行う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0009-ci-speed.md]（docs/adr の ADR 0009「CI の高速化」）]
+パスは [code: scripts/ci/changed-paths.sh] が NUL で区切って出力し、[code: scripts/ci/needs-build.sh] が判定する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0681-docs-only-ci.md]（root ADR 0681「文書だけの変更で CI のビルドとテストを省く」）]
 
 | 起動 | 変更のパスの範囲 |
 | --- | --- |
-| プルリクエスト | 分岐点からヘッドまで（[code: BASE...HEAD]） |
-| [code: main] への push | push の前のコミットから後のコミットまで |
+| プルリクエスト | 分岐点からヘッドまで（ベース側の判定器で調べる） |
+| 既存ブランチへの push | push の前のコミットから後のコミットまで |
 | リリースからの呼び出し | 範囲がないので、常にビルドする |
 
 分岐点からの差分にするのは、ベースのブランチの先端がほかのプルリクエストのマージで進むからである。
@@ -79,15 +79,13 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 ファイルの移動は、移動元と移動先の両方を変更のパスとして数える。
 [code: modules/] の下のファイルを [code: docs/] へ移すと、移動元が消えたことでビルドの結果が変わりうるので、ビルドする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0070-changed-paths-without-rename-detection.md]（docs/adr の ADR 0070「変更のパスを取るときにリネームの検出を切り、移動元のパスも数える」）]
 
-[code: needs-build.sh] は、変更が [code: docs/] の下のファイル、[code: tools/textlint/] の下のファイル、リポジトリのルートの Markdown のファイルだけなら [code: false] を、それ以外なら [code: true] を書く。
-ビルドが読む文書（今は [code: docs/diagnostics.md]）の変更は [code: true] になる。
-[code: manual/] と [code: manual-dev/] は [code: docs/] の外にあるので、マニュアルの変更はビルドする側になる。
-[code: docs/manual-policy.md] は Golem の振る舞いを定めないので、その変更だけならビルドしない。
-[code: tools/textlint/] は文書を検査する道具であり、ビルドもテストも読まないので、その変更だけならビルドしない。
-変更のパスが空のときと、パスを取れなかったときも、検査を飛ばさないように [code: true] にする。
+[code: needs-build.sh] は、変更が README、CONTRIBUTING、調査記録など、入力に使わないと確認した文書だけなら [code: false] を書く。
+[code: docs/diagnostics.md] やマニュアルの原稿のように、ビルドやテストが読む文書を変えたときは [code: true] を書く。
+判定器が見つからないときや差分を取得できないときも、ビルドとテストを実行する。
 
-[code: changes] が [code: false] を出すと、[code: build]、[code: determinism]、[code: visual]、[code: release-scripts]、[code: scripts-macos]、[code: format] は省かれる。
-[code: scripts-linux] と、[code: docs.yml] の [code: adr] と [code: textlint] は、変更のパスにかかわらず常に走る。
+[code: changes] が [code: false] を出すと、ビルドとテストのジョブは省かれる。
+[code: scripts-linux] は action の固定を検査し、Node の準備とスクリプトのテストを省く。
+[code: docs.yml] の [code: adr] と [code: textlint] は文書だけの変更でも走る。
 
 ## scripts-linux
 
@@ -103,7 +101,7 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 
 以前は、これらのテストを [code: changes] が実行していた。
 [code: build] と [code: scripts-macos] は [code: changes] の後に始まるので、ビルドの要否の判定に使わないテストの十数秒を、毎回待っていた。
-[code: scripts-linux] は [code: needs] も条件も持たないので、[code: changes] と同時に始まり、文書だけの変更でも走る。
+[code: scripts-linux] は [code: changes] の判定を待ち、ビルドが要ると判定された場合にスクリプトをテストする。
 スクリプトのテストが失敗しても [code: build] は止まらないが、[code: ci] が両方の結果を見るので、必須の検査の結果は変わらない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md]（docs/adr の ADR 0097「build のランナーの PATH をそろえ、環境を変える検査とスクリプトのテストを臨界経路から外す」）]
 
 ## build
@@ -371,10 +369,12 @@ hlint は [code: -j] でランナーのすべてのコアを使う。
 
 ## ci
 
-[code: ci] は、[code: changes]、[code: scripts-linux]、[code: build]、[code: determinism]、[code: visual]、[code: release-scripts]、[code: scripts-macos]、[code: format] のすべての後に、失敗したジョブがあっても必ず走る。
-各ジョブの結果を [code: scripts/ci/gate.sh] に渡し、すべてが成功か省略なら成功、一つでも失敗、取り消し、欠けがあれば失敗とする。
+[code: ci] は、依存するジョブがすべて終わったら、失敗したジョブがあっても走る。
+各ジョブの結果を [code: scripts/ci/gate.sh] に渡し、必要なジョブが失敗、取り消し、省略になったか、結果が欠けていれば失敗する。
+[code: changes] が成功してビルド不要と判定した場合に限り、ビルドとテストのジョブの省略を認める。
 
-[code: ci.yml] に新しいジョブを足すときは、[code: ci] ジョブの [code: needs] と、[code: gate.sh] の [code: NAMES] の両方に加える。
+[code: ci.yml] に新しいジョブを足すときは、[code: ci] ジョブの [code: needs] と [code: gate.sh] の両方に加える。
+文書だけの変更で省くジョブは [code: gate.sh] の [code: BUILD_JOBS] に置く。
 片方だけに加えると、新しいジョブが失敗しても [code: ci] が成功してしまうか、[code: ci] が新しいジョブの欠けで常に失敗する。
 ただし、[code: main] の古いキャッシュを消す [code: caches] と、[code: dist-newstyle] を保存する [code: cache-dist] は、[code: ci] が待たないジョブなので、どちらにも加えない。
 [code: cache-dist] が失敗しても [code: ci] は失敗せず、次の実行が古いキャッシュから組むだけである。

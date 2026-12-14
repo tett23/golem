@@ -1,6 +1,6 @@
 # ADR 0681: 文書だけの変更で CI のビルドとテストを省く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

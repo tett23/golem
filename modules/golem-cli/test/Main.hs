@@ -3,6 +3,7 @@
 -}
 module Main (main) where
 
+import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
 import Control.Monad (forM_)
@@ -202,10 +203,12 @@ tests =
       marksTests,
       shortFootnoteTests,
       preflightTests,
+      namedPdfTests,
       explainTests,
       tomlMessageTests,
       noticeTests,
       commandsTests,
+      bibtexImportTests,
       pathAnchorTests,
       halftoneTests,
       kinsokuTests,
@@ -785,21 +788,91 @@ golemPreflight :: [(FilePath, String)] -> [String] -> IO (ExitCode, String, Stri
 golemPreflight files = golemPreflightWith files []
 
 golemPreflightWith :: [(FilePath, String)] -> [(FilePath, BL.ByteString)] -> [String] -> IO (ExitCode, String, String, FilePath -> IO BL.ByteString)
-golemPreflightWith files bins args = do
+golemPreflightWith files bins args =
+  withPreflightProject files bins $ \tmp -> do
+    (code, out, err) <- runIn tmp args
+    -- the PDF of golem build in the same project, read before the directory goes
+    _ <- runIn tmp ["build", "--target", "pdf", "--profile", "prod"]
+    let pdfPath = tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
+    exists <- doesFileExist pdfPath
+    pdf <- if exists then BL.readFile pdfPath else pure ""
+    pure (code, out, err, const (pure pdf))
+
+runIn :: FilePath -> [String] -> IO (ExitCode, String, String)
+runIn tmp args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
+
+withPreflightProject :: [(FilePath, String)] -> [(FilePath, BL.ByteString)] -> (FilePath -> IO a) -> IO a
+withPreflightProject files bins action = do
   font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
   withSystemTempDirectory "golem-cli" $ \tmp -> do
     createDirectoryIfMissing True (tmp </> "fonts")
     BL.writeFile (tmp </> "fonts/latin.otf") font
     mapM_ (\(p, c) -> BL.writeFile (tmp </> p) (BL.fromStrict (TE.encodeUtf8 (T.pack c)))) files
     mapM_ (\(p, b) -> BL.writeFile (tmp </> p) b) bins
-    (code, out, err) <- readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
-    -- the PDF of golem build in the same project, read before the directory goes
-    pdf <- do
-      _ <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf", "--profile", "prod"]) {cwd = Just tmp} ""
-      let pdfPath = tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
-      exists <- doesFileExist pdfPath
-      if exists then BL.readFile pdfPath else pure ""
-    pure (code, out, err, const (pure pdf))
+    action tmp
+
+namedPdfTests :: TestTree
+namedPdfTests =
+  testGroup
+    "root ADR 0689 named PDF selection"
+    [ testCase "root_adr0689_i2_named: help lists the selectors for both commands" $
+        forM_ [("build", "--target TARGET"), ("preflight", "--target pdf:<名前>")] $ \(command, usage) -> do
+          (code, out, err) <- golemSplit [command, "--help"]
+          assertEqual err ExitSuccess code
+          assertBool out (usage `isInfixOf` out && "pdf:<名前>" `isInfixOf` out),
+      testCase "root_adr0689_i2_named: invalid names are usage errors" $
+        forM_ ["build", "preflight"] $ \command ->
+          forM_ ["pdf:", "pdf:Reader", "pdf:a/b", "pdf:com1", "pdf:nul", "pdf:日本語"] $ \target -> do
+            (code, _, err) <- golemSplit [command, "--target", target]
+            assertEqual err (ExitFailure 2) code
+            assertBool err ("名前付き PDF" `isInfixOf` err && target `isInfixOf` err),
+      testCase "root_adr0689_i2_named: preflight accepts a single named PDF" $ do
+        (legacy, _, legacyError) <- golemSplit ["preflight", "--target", "pdf"]
+        assertEqual legacyError (ExitFailure 2) legacy
+        (repeatTarget, _, repeatError) <- golemSplit ["preflight", "--target", "pdf:exchange", "--target", "pdf:exchange"]
+        assertEqual repeatError (ExitFailure 2) repeatTarget
+        (code, _, err) <- golemSplit ["preflight", "--target", "pdf:exchange"]
+        assertEqual err (ExitFailure 1) code,
+      testCase "root_adr0689_i2_named: an undefined name stops all writes" $
+        withPreflightProject files [] $ \tmp -> do
+          (code, _, err) <- runIn tmp ["build", "--target", "pdf:exchange", "--target", "pdf:missing"]
+          assertEqual err (ExitFailure 1) code
+          assertBool err ("pdf:missing" `isInfixOf` err)
+          doesFileExist (tmp </> built "exchange") >>= (@?= False),
+      testCase "root_adr0689_i2_named: duplicate and reordered selections keep one PDF per name" $
+        withPreflightProject files [] $ \tmp -> do
+          let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
+              readBuilt = mapM (BL.readFile . (tmp </>) . built) ["exchange", "reader"]
+          (code, _, err) <- buildNamed ["exchange", "reader", "exchange"]
+          assertEqual err ExitSuccess code
+          initial <- readBuilt
+          map (BL.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
+          (reordered, _, reorderedErr) <- buildNamed ["reader", "exchange"]
+          assertEqual reorderedErr ExitSuccess reordered
+          readBuilt >>= (@?= initial),
+      testCase "root_adr0689_i3_profiles: preflight checks each named PDF that build would write" $
+        forM_ [("exchange", "2.0"), ("reader", "1.7")] $ \(name, version) ->
+          withPreflightProject files [] $ \tmp -> do
+            let target = ["--target", "pdf:" <> name]
+            (code, _, err) <- runIn tmp (["preflight"] <> target)
+            assertEqual err ExitSuccess code
+            assertBool err (("pdf:" <> name) `isInfixOf` err)
+            assertBool err (("出力形式: PDF " <> version <> "。") `isInfixOf` err)
+            assertBool err (not ("PDF/X-4" `isInfixOf` err))
+            doesFileExist (tmp </> built name) >>= (@?= False)
+            (builtCode, _, builtErr) <- runIn tmp (["build", "--profile", "prod"] <> target)
+            assertEqual builtErr ExitSuccess builtCode
+            pdf <- BS.readFile (tmp </> built name)
+            assertBool err (sha256Hex pdf `isInfixOf` err)
+    ]
+  where
+    files =
+      ("preflight.toml", "based-on = \"screen\"\n")
+        : [ (path, content <> if path == "manifest.toml" then outputs else "")
+          | (path, content) <- preflightProject "Body text.\n"
+          ]
+    outputs = "\n[pdf-outputs.exchange]\nfrom = \"pdf\"\npdf-version = \"2.0\"\nintent = \"none\"\n[pdf-outputs.reader]\nfrom = \"pdf-screen\"\n"
+    built name = "build/pdf-outputs" </> name </> "urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
 
 -- | Runs golem once in the project with the font copied in: the exit code, stderr, and whether the PDF exists after it.
 golemBuildOnce :: [(FilePath, String)] -> [String] -> IO (ExitCode, String, Bool)

@@ -1,0 +1,449 @@
+@label ch-prop
+# 命題論理
+
+## 命題と結合子
+
+数学の文章は、正しいか正しくないかを問える主張を積み重ねてできている。真か偽かのどちらか一方にはっきり決まる主張を[strong: 命題]と呼ぶ。「$2$ は素数である」は真の命題であり、「$9$ は素数である」は偽の命題である。一方、「$x$ は正である」は $x$ が何を指すか決まるまで真偽が定まらないので、それだけでは命題ではない。このような変数を含む主張は第 [ref-number ch-pred] 章で扱う。
+
+命題の真偽を[strong: 真理値]という。この本では、真を $\top$、偽を $\bot$ で表す。この章では命題の中身には立ち入らず、真理値だけに注目する。命題を表す文字 $P$, $Q$, $R$ などを[strong: 命題変数]と呼び、各命題変数は $\top$ か $\bot$ のどちらかをとるものとして扱う。
+
+命題から新しい命題を作る操作を[strong: 結合子]という。この本では次の五つを使う。
+
+@label def-prop-connectives
+@style definition
+:::
+命題 $P$, $Q$ に対し、次の命題を定める。
+
+- [strong: 否定] $\neg P$（$P$ でない）は、$P$ が偽のときに限り真である。
+- [strong: 連言] $P \land Q$（$P$ かつ $Q$）は、$P$ と $Q$ がともに真のときに限り真である。
+- [strong: 選言] $P \lor Q$（$P$ または $Q$）は、$P$ と $Q$ の少なくとも一方が真のときに限り真である。
+- [strong: 含意] $P \to Q$（$P$ ならば $Q$）は、$P$ が真で $Q$ が偽のときに限り偽である。
+- [strong: 同値] $P \leftrightarrow Q$（$P$ と $Q$ は同値）は、$P$ と $Q$ の真理値が等しいときに限り真である。
+:::
+
+選言の「または」は、両方が真の場合も含む。日常の言葉で「コーヒーまたは紅茶をどうぞ」と言うときの、どちらか一方だけという意味とは違うので注意する。含意 $P \to Q$ で、$P$ を[strong: 前件]、$Q$ を[strong: 後件]という。
+
+命題変数と $\top$, $\bot$ から、結合子を繰り返し使って作った式を[strong: 論理式]と呼ぶ。括弧を減らすため、結合の強さを $\neg$, $\land$, $\lor$, $\to$, $\leftrightarrow$ の順とする。たとえば $\neg P \land Q \to R$ は $((\neg P) \land Q) \to R$ を表す。
+
+## 真理値表とトートロジー
+
+結合子の定義は、命題変数の真理値のすべての組み合わせを並べた表にまとめられる。これを[strong: 真理値表]という。
+
+@label tab-prop-connectives
+@caption 結合子の真理値表
+| $P$ | $Q$ | $\neg P$ | $P \land Q$ | $P \lor Q$ | $P \to Q$ | $P \leftrightarrow Q$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $\top$ | $\top$ | $\bot$ | $\top$ | $\top$ | $\top$ | $\top$ |
+| $\top$ | $\bot$ | $\bot$ | $\bot$ | $\top$ | $\bot$ | $\bot$ |
+| $\bot$ | $\top$ | $\top$ | $\bot$ | $\top$ | $\top$ | $\bot$ |
+| $\bot$ | $\bot$ | $\top$ | $\bot$ | $\bot$ | $\top$ | $\top$ |
+
+表 [ref-number tab-prop-connectives] の含意の列は、慣れないうちは奇妙に見える。前件 $P$ が偽のとき、$P \to Q$ は $Q$ によらず真になる。「雨が降ったら試合を中止する」という約束は、雨が降らなかった日にはどう転んでも破られない、と考えるとよい。含意が偽になるのは、約束が破られる場合、すなわち前件が真で後件が偽の場合だけである。
+
+論理式に命題変数が $n$ 個あれば、真理値の組み合わせは $2^{n}$ 通りある。真理値表の各行で、論理式の値は内側の部分式から順に計算して決まる。
+
+@label def-prop-tautology
+@style definition
+命題変数の真理値をどう選んでも真になる論理式を[strong: トートロジー]（恒真式）という。どう選んでも偽になる論理式を[strong: 矛盾]（恒偽式）という。真になる選び方が少なくとも一つある論理式は[strong: 充足可能]であるという。
+
+@label ex-prop-excluded-middle
+@style example
+$P \lor \neg P$ はトートロジーである。$P$ が真なら左の選言肢が、偽なら右の選言肢が真になるからである。これを[strong: 排中律]という。一方、$P \land \neg P$ は矛盾である。
+
+トートロジーかどうかは、真理値表を作れば機械的に判定できる。次の例では、表の右端の列がすべて $\top$ になることを確かめる。
+
+@label tab-prop-peirce
+@caption パースの法則の真理値表
+| $P$ | $Q$ | $P \to Q$ | $(P \to Q) \to P$ | $((P \to Q) \to P) \to P$ |
+|:---:|:---:|:---:|:---:|:---:|
+| $\top$ | $\top$ | $\top$ | $\top$ | $\top$ |
+| $\top$ | $\bot$ | $\bot$ | $\top$ | $\top$ |
+| $\bot$ | $\top$ | $\top$ | $\bot$ | $\top$ |
+| $\bot$ | $\bot$ | $\top$ | $\bot$ | $\top$ |
+
+表 [ref-number tab-prop-peirce] の論理式はパースの法則と呼ばれる。$\to$ しか含まないのに $P$ の真偽の場合分けを要する点で、見た目より手ごわい。
+
+命題変数が三つになると、表は八行になる。次の論理式 $A$ を考える。
+
+@label eq-prop-syllogism
+```math
+A = \bigl((P \to Q) \land (Q \to R)\bigr) \to (P \to R)
+```
+
+表 [ref-number tab-prop-syllogism] の各行では、まず $P \to Q$, $Q \to R$, $P \to R$ の三つの列を表 [ref-number tab-prop-connectives] から求め、次に前の二つの列の連言と三つめの列から $A$ の列を求めている。$A$ の列はすべて $\top$ なので、$A$ はトートロジーである。
+
+@label tab-prop-syllogism
+@caption 三つの命題変数を含む論理式の真理値表
+| $P$ | $Q$ | $R$ | $P \to Q$ | $Q \to R$ | $P \to R$ | $A$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| $\top$ | $\top$ | $\top$ | $\top$ | $\top$ | $\top$ | $\top$ |
+| $\top$ | $\top$ | $\bot$ | $\top$ | $\bot$ | $\bot$ | $\top$ |
+| $\top$ | $\bot$ | $\top$ | $\bot$ | $\top$ | $\top$ | $\top$ |
+| $\top$ | $\bot$ | $\bot$ | $\bot$ | $\top$ | $\bot$ | $\top$ |
+| $\bot$ | $\top$ | $\top$ | $\top$ | $\top$ | $\top$ | $\top$ |
+| $\bot$ | $\top$ | $\bot$ | $\top$ | $\bot$ | $\top$ | $\top$ |
+| $\bot$ | $\bot$ | $\top$ | $\top$ | $\top$ | $\top$ | $\top$ |
+| $\bot$ | $\bot$ | $\bot$ | $\top$ | $\top$ | $\top$ | $\top$ |
+
+トートロジーには、命題変数に別の論理式を代入してもトートロジーのままだという性質がある。この性質のおかげで、一度確かめたトートロジーを部品として使い回せる。
+
+@label prop-prop-substitution
+@style proposition
+$A$ を命題変数 $P_1, \ldots, P_n$ を含むトートロジーとし、$B_1, \ldots, B_n$ を論理式とする。$A$ の中の各 $P_i$ を一斉に $B_i$ で置き換えた論理式もトートロジーである。
+
+@style proof
+すべての命題変数の真理値を一つ選んで固定し、そのときの $B_i$ の真理値を $b_i$ とする。置き換えた論理式の真理値は、$A$ で各 $P_i$ に真理値 $b_i$ を与えたときの $A$ の真理値に等しい。$A$ はトートロジーなので、これは $\top$ である。
+
+たとえば排中律 $P \lor \neg P$ の $P$ に $Q \land R$ を代入すると、$(Q \land R) \lor \neg (Q \land R)$ もトートロジーだとわかる。八行の真理値表を作り直す必要はない。
+
+## 論理的同値と同値変形
+
+二つの論理式 $A$, $B$ が、命題変数の真理値をどう選んでも同じ真理値をとるとき、$A$ と $B$ は[strong: 論理的に同値]であるといい、$A \equiv B$ と書く。$A \equiv B$ であることと、$A \leftrightarrow B$ がトートロジーであることは同じである。記号 $\equiv$ は論理式についての主張を表すもので、論理式の中に現れる結合子 $\leftrightarrow$ とは区別する。
+
+@label thm-prop-laws
+@style theorem
+:::
+任意の論理式 $P$, $Q$, $R$ について、次が成り立つ。
+
+@label eq-prop-double-negation
+```math
+\neg \neg P \equiv P
+```
+
+@label eq-prop-demorgan
+```math
+\neg (P \land Q) \equiv \neg P \lor \neg Q, \qquad \neg (P \lor Q) \equiv \neg P \land \neg Q
+```
+
+@label eq-prop-distributive
+```math
+P \land (Q \lor R) \equiv (P \land Q) \lor (P \land R), \qquad P \lor (Q \land R) \equiv (P \lor Q) \land (P \lor R)
+```
+
+さらに、$\land$ と $\lor$ はそれぞれ交換律と結合律を満たし、$P \land P \equiv P$ と $P \lor P \equiv P$（べき等律）が成り立つ。
+:::
+
+式 [ref-number eq-prop-double-negation] を二重否定の法則、式 [ref-number eq-prop-demorgan] をド・モルガンの法則、式 [ref-number eq-prop-distributive] を分配法則という。
+
+@style proof
+:::
+どの式も、両辺の真理値表を作って比べればよい。ド・モルガンの法則の第一の式を例にとる。左辺 $\neg (P \land Q)$ が偽になるのは $P \land Q$ が真のとき、すなわち $P$ と $Q$ がともに真の行だけである。右辺 $\neg P \lor \neg Q$ が偽になるのは $\neg P$ と $\neg Q$ がともに偽のとき、すなわちやはり $P$ と $Q$ がともに真の行だけである。
+
+ほかの式も同じように四行または八行の表で確かめられる。
+:::
+
+論理的同値は、論理式の一部を同値な式で置き換えても保たれる。この性質を使うと、真理値表を作らずに式を変形していける。変形には定理 [ref-number thm-prop-laws] の法則のほかに、真理値の定数 $\top$, $\bot$ を含む次の法則がよく使われる。
+
+@label prop-prop-constants
+@style proposition
+:::
+任意の論理式 $P$, $Q$ について、次が成り立つ。
+
+```math
+\begin{align}
+P \land \top &\equiv P, & P \lor \bot &\equiv P \label{eq-prop-identity} \\
+P \land \bot &\equiv \bot, & P \lor \top &\equiv \top \label{eq-prop-domination} \\
+P \land \neg P &\equiv \bot, & P \lor \neg P &\equiv \top \label{eq-prop-complement} \\
+P \land (P \lor Q) &\equiv P, & P \lor (P \land Q) &\equiv P \label{eq-prop-absorption}
+\end{align}
+```
+
+式 [ref-number eq-prop-identity] を単位律、式 [ref-number eq-prop-domination] を零律、式 [ref-number eq-prop-complement] を補元律、式 [ref-number eq-prop-absorption] を吸収律という。
+:::
+
+@style proof
+吸収律の第一の式を示す。$P$ が真なら $P \lor Q$ も真なので、左辺は真である。$P$ が偽なら連言の一方が偽なので、左辺は偽である。いずれの場合も左辺の真理値は $P$ に等しい。ほかの式も、$P$ の真偽で場合を分ければすぐに確かめられる。
+
+これらの法則を使って式を簡単にする例を示す。変形の各段で使った法則を右に書き添えておくと、あとで検算しやすい。
+
+@label ex-prop-simplify
+@style example
+:::
+$(P \land Q) \lor (P \land \neg Q)$ は $P$ と同値である。
+
+```math
+\begin{align*}
+(P \land Q) \lor (P \land \neg Q) &\equiv P \land (Q \lor \neg Q) && \text{（分配法則）} \\
+&\equiv P \land \top && \text{（補元律）} \\
+&\equiv P && \text{（単位律）}
+\end{align*}
+```
+
+一行めでは、分配法則を右辺から左辺の向きに使っている。
+:::
+
+含意も、否定と選言で書き直せる。
+
+@label eq-prop-implication
+```math
+P \to Q \equiv \neg P \lor Q
+```
+
+これは表 [ref-number tab-prop-connectives] の含意の列と見比べればわかる。式 [ref-number eq-prop-implication] と定理 [ref-number thm-prop-laws] を組み合わせると、[strong: 対偶]の法則が導ける。
+
+```math
+\begin{align}
+P \to Q &\equiv \neg P \lor Q \notag \\
+        &\equiv Q \lor \neg P \notag \\
+        &\equiv \neg \neg Q \lor \neg P \notag \\
+        &\equiv \neg Q \to \neg P \label{eq-prop-contrapositive}
+\end{align}
+```
+
+二行めは交換律、三行めは二重否定の法則、四行めは式 [ref-number eq-prop-implication] を $\neg Q$ と $\neg P$ に当てはめたものである。$\neg Q \to \neg P$ をもとの命題 $P \to Q$ の対偶という。式 [ref-number eq-prop-contrapositive] により、$P \to Q$ を示すかわりに対偶を示してもよい。
+
+これに対して、$Q \to P$（[strong: 逆]）と $\neg P \to \neg Q$（[strong: 裏]）はもとの命題と同値ではない。$P$ が偽で $Q$ が真の行で、$P \to Q$ は真だが $Q \to P$ は偽になる。
+
+同値変形のもう一つの例として、含意の否定を求める。
+
+```math
+\begin{align}
+\neg (P \to Q) &\equiv \neg (\neg P \lor Q) \notag \\
+               &\equiv \neg \neg P \land \neg Q \notag \\
+               &\equiv P \land \neg Q \label{eq-prop-neg-implication}
+\end{align}
+```
+
+式 [ref-number eq-prop-neg-implication] は、「$P$ ならば $Q$」が成り立たないとは「$P$ なのに $Q$ でない」場合があることだ、と述べている。これは含意の定義そのものと合っている。
+
+## 選言標準形と連言標準形
+
+真理値表が与えられたとき、その表を持つ論理式をいつでも作れるだろうか。答えは肯定的であり、しかも決まった形で作れる。
+
+@label def-prop-normal-forms
+@style definition
+:::
+命題変数か、その否定を[strong: リテラル]という。リテラルをいくつか $\land$ で結んだものを[strong: 連言節]、$\lor$ で結んだものを[strong: 選言節]という。
+
+連言節をいくつか $\lor$ で結んだ論理式を[strong: 選言標準形]という。選言節をいくつか $\land$ で結んだ論理式を[strong: 連言標準形]という。
+:::
+
+たとえば $(P \land \neg Q) \lor (\neg P \land Q \land R)$ は選言標準形であり、$(P \lor Q) \land (\neg P \lor R)$ は連言標準形である。
+
+@label thm-prop-dnf
+@style theorem
+命題変数 $P_1, \ldots, P_n$ の真理値の各組み合わせに $\top$ か $\bot$ を対応させる表がどれでも、その表を真理値表に持つ選言標準形の論理式がある。
+
+@style proof
+:::
+表で値が $\top$ になる行をすべて取り出す。そのような行が一つもなければ、$P_1 \land \neg P_1$ が求める論理式である。そうでなければ、取り出した各行について、その行で $P_i$ が真なら $P_i$ を、偽なら $\neg P_i$ をリテラルとし、$n$ 個のリテラルを $\land$ で結んだ連言節を作る。この連言節は、その行でだけ真になり、ほかのどの行でも偽になる。
+
+最後に、作った連言節をすべて $\lor$ で結ぶ。できた論理式は、取り出した行のどれかでちょうど一つの連言節が真になるので真であり、それ以外の行ではすべての連言節が偽なので偽である。したがって、この論理式の真理値表はもとの表と一致する。
+:::
+
+定理 [ref-number thm-prop-dnf] の手順を、表 [ref-number tab-prop-dnf] の $F$ で試してみる。$F$ は、$P$, $Q$, $R$ のうちちょうど二つが真のときに真になる。
+
+@label tab-prop-dnf
+@caption 選言標準形を作る例
+| $P$ | $Q$ | $R$ | $F$ |
+|:---:|:---:|:---:|:---:|
+| $\top$ | $\top$ | $\top$ | $\bot$ |
+| $\top$ | $\top$ | $\bot$ | $\top$ |
+| $\top$ | $\bot$ | $\top$ | $\top$ |
+| $\top$ | $\bot$ | $\bot$ | $\bot$ |
+| $\bot$ | $\top$ | $\top$ | $\top$ |
+| $\bot$ | $\top$ | $\bot$ | $\bot$ |
+| $\bot$ | $\bot$ | $\top$ | $\bot$ |
+| $\bot$ | $\bot$ | $\bot$ | $\bot$ |
+
+@label ex-prop-dnf
+@style example
+:::
+表 [ref-number tab-prop-dnf] で値が $\top$ の行は二行め、三行め、五行めである。定理 [ref-number thm-prop-dnf] の証明の手順に従うと、次の選言標準形が得られる。
+
+@label eq-prop-dnf-example
+```math
+F \equiv (P \land Q \land \neg R) \lor (P \land \neg Q \land R) \lor (\neg P \land Q \land R)
+```
+
+右辺の三つの連言節は、それぞれ表の二行め、三行め、五行めでだけ真になる。
+:::
+
+連言標準形も同じように作れる。値が $\bot$ になる行に注目し、その行でだけ偽になる選言節を作って $\land$ で結べばよい。$P_i$ が真の行では $\neg P_i$ を、偽の行では $P_i$ をリテラルにする。あるいは、$\neg F$ の選言標準形を作ってから、ド・モルガンの法則で全体の否定を内側に押し込んでもよい。表 [ref-number tab-prop-dnf] の $F$ では、値が $\bot$ の行は一行め、四行め、六行め、七行め、八行めなので、連言標準形は次のようになる。
+
+```math
+\begin{align}
+F &\equiv (\neg P \lor \neg Q \lor \neg R) \land (\neg P \lor Q \lor R) \land (P \lor \neg Q \lor R) \notag \\
+&\qquad \land (P \lor Q \lor \neg R) \land (P \lor Q \lor R) \label{eq-prop-cnf-example}
+\end{align}
+```
+
+真理値表から機械的に作った標準形は、短いとは限らない。たとえば含意 $P \to Q$ の真理値表から選言標準形を作ると、値が $\top$ の三行から、次の変形の一行めにある三つの連言節の選言が得られる。これは、前の節の法則で次のように簡単にできる。
+
+```math
+\begin{align*}
+&(P \land Q) \lor (\neg P \land Q) \lor (\neg P \land \neg Q) \\
+&\qquad \equiv \bigl((P \lor \neg P) \land Q\bigr) \lor (\neg P \land \neg Q) && \text{（分配法則）} \\
+&\qquad \equiv Q \lor (\neg P \land \neg Q) && \text{（補元律、単位律）} \\
+&\qquad \equiv (Q \lor \neg P) \land (Q \lor \neg Q) && \text{（分配法則）} \\
+&\qquad \equiv \neg P \lor Q && \text{（補元律、単位律、交換律）}
+\end{align*}
+```
+
+最後の式は式 [ref-number eq-prop-implication] の右辺であり、それ自体が一つの連言節からなる選言標準形でもある。
+
+## 推論
+
+数学の証明は、正しいと認めた命題から新しい命題を導く手順の連なりである。命題論理の範囲で、どのような導き方が正しいのかを定めておく。
+
+@label def-prop-valid
+@style definition
+論理式 $A_1, \ldots, A_n$ と $B$ について、$A_1, \ldots, A_n$ がすべて真になる真理値の選び方では必ず $B$ も真になるとき、$A_1, \ldots, A_n$ から $B$ への推論は[strong: 妥当]であるという。$A_1, \ldots, A_n$ を[strong: 前提]、$B$ を[strong: 結論]と呼ぶ。
+
+推論が妥当であることは、$(A_1 \land \cdots \land A_n) \to B$ がトートロジーであることと同じである。前提がすべて真になる行がないときも、推論は妥当になる。
+
+@label prop-prop-rules
+@style proposition
+:::
+次の推論はいずれも妥当である。
+
+- [strong: モーダスポネンス] 前提 $P$ と $P \to Q$ から、結論 $Q$。
+- [strong: モーダストレンス] 前提 $\neg Q$ と $P \to Q$ から、結論 $\neg P$。
+- [strong: 仮言三段論法] 前提 $P \to Q$ と $Q \to R$ から、結論 $P \to R$。
+- [strong: 選言三段論法] 前提 $P \lor Q$ と $\neg P$ から、結論 $Q$。
+- [strong: 場合分け] 前提 $P \lor Q$, $P \to R$, $Q \to R$ から、結論 $R$。
+:::
+
+@style proof
+:::
+仮言三段論法を示す。$P \to Q$ と $Q \to R$ がともに真であるとして、$P \to R$ が真であることを示せばよい。$P$ が偽なら $P \to R$ は真である。$P$ が真なら、$P \to Q$ が真なので $Q$ が真であり、$Q \to R$ が真なので $R$ が真である。よって $P \to R$ は真である。
+
+これは、表 [ref-number tab-prop-syllogism] で $A$ がトートロジーであることを、行ごとに言い直したものでもある。ほかの推論も、前提がすべて真になる行を真理値表から拾い、その行で結論が真であることを確かめればよい。
+:::
+
+証明でよく使われる推論をもう一つ挙げる。
+
+@label prop-prop-reductio
+@style proposition
+前提 $\neg P \to (Q \land \neg Q)$ から結論 $P$ への推論は妥当である。
+
+@style proof
+前提が真になる真理値の選び方をとる。$P$ が偽だとすると $\neg P$ は真なので、前提から $Q \land \neg Q$ が真になる。しかし $Q \land \neg Q$ は矛盾であり、どの選び方でも偽である。よって $P$ は偽ではありえず、真である。
+
+命題 [ref-number prop-prop-reductio] は、$P$ を否定すると矛盾が導けることを示して $P$ を結論する証明法、すなわち背理法の根拠である。証明の方法は第 [ref-number ch-proof] 章で詳しく扱う。
+
+妥当な推論をつなげると、長い推論を組み立てられる。推論を、前提を上に、結論を下に書いて線で区切ると、その連なりは木の形になる。図 [ref-number fig-prop-tree] は、前提 $P$, $P \to Q$, $Q \to R$ から $R$ を導く推論を、モーダスポネンスを二回使って組み立てたものである。
+
+@label fig-prop-tree
+```tikz caption="モーダスポネンスを二回使う推論の木" alt="上段に前提 P と P→Q が並び、その下の線の下に Q がある。Q と前提 Q→R の下の線の下に結論 R がある。"
+\node at (0,2.4) {$P$};
+\node at (2,2.4) {$P \to Q$};
+\draw (-0.4,2.0) -- (2.8,2.0);
+\node[right] at (2.9,2.0) {MP};
+\node at (1.2,1.6) {$Q$};
+\node at (4.4,1.6) {$Q \to R$};
+\draw (0.8,1.2) -- (5.2,1.2);
+\node[right] at (5.3,1.2) {MP};
+\node at (3.0,0.8) {$R$};
+```
+
+逆に、妥当に見えて妥当でない推論もある。前提 $Q$ と $P \to Q$ から $P$ を結論する推論は[strong: 後件肯定]と呼ばれ、妥当ではない。$P$ が偽で $Q$ が真の行で、前提はともに真なのに結論は偽になるからである。「$n$ が $4$ の倍数ならば $n$ は偶数である」と「$6$ は偶数である」から「$6$ は $4$ の倍数である」を導くのは、この誤りにあたる。
+
+同じように、前提 $\neg P$ と $P \to Q$ から $\neg Q$ を結論する推論は[strong: 前件否定]と呼ばれ、やはり妥当ではない。反例となる行は後件肯定と同じく、$P$ が偽で $Q$ が真の行である。後件肯定は逆 $Q \to P$ を、前件否定は裏 $\neg P \to \neg Q$ を、もとの命題と取り違えたときに起こる誤りだといえる。
+
+## 完全な結合子系
+
+定理 [ref-number thm-prop-dnf] は、$\neg$, $\land$, $\lor$ の三つだけでどんな真理値表も表せることを示している。このように、どの真理値表を持つ論理式もその結合子だけで書ける結合子の集まりを、[strong: 完全]な結合子系という。
+
+二つの命題変数をとる結合子は、真理値表の四つの行それぞれに $\top$ か $\bot$ を割り当てるやり方の数、すなわち $2^{4} = 16$ 個ある。表 [ref-number tab-prop-sixteen] はそのすべてを、$\neg$, $\land$, $\lor$ などで書いた論理式とともに並べたものである。見出しの $\top\top$ などは、$P$ と $Q$ の真理値の組を表す。
+
+@label tab-prop-sixteen
+@caption 二変数の結合子の一覧
+| $\top\top$ | $\top\bot$ | $\bot\top$ | $\bot\bot$ | 論理式 | 呼び名 |
+|:---:|:---:|:---:|:---:|:---|:---|
+| $\bot$ | $\bot$ | $\bot$ | $\bot$ | $\bot$ | 恒偽 |
+| $\top$ | $\bot$ | $\bot$ | $\bot$ | $P \land Q$ | 連言 |
+| $\bot$ | $\top$ | $\bot$ | $\bot$ | $P \land \neg Q$ | |
+| $\top$ | $\top$ | $\bot$ | $\bot$ | $P$ | |
+| $\bot$ | $\bot$ | $\top$ | $\bot$ | $\neg P \land Q$ | |
+| $\top$ | $\bot$ | $\top$ | $\bot$ | $Q$ | |
+| $\bot$ | $\top$ | $\top$ | $\bot$ | $\neg (P \leftrightarrow Q)$ | 排他的選言 |
+| $\top$ | $\top$ | $\top$ | $\bot$ | $P \lor Q$ | 選言 |
+| $\bot$ | $\bot$ | $\bot$ | $\top$ | $\neg (P \lor Q)$ | 否定論理和 |
+| $\top$ | $\bot$ | $\bot$ | $\top$ | $P \leftrightarrow Q$ | 同値 |
+| $\bot$ | $\top$ | $\bot$ | $\top$ | $\neg Q$ | |
+| $\top$ | $\top$ | $\bot$ | $\top$ | $Q \to P$ | |
+| $\bot$ | $\bot$ | $\top$ | $\top$ | $\neg P$ | |
+| $\top$ | $\bot$ | $\top$ | $\top$ | $P \to Q$ | 含意 |
+| $\bot$ | $\top$ | $\top$ | $\top$ | $\neg (P \land Q)$ | 否定論理積 |
+| $\top$ | $\top$ | $\top$ | $\top$ | $\top$ | 恒真 |
+
+@label prop-prop-complete
+@style proposition
+$\{\neg, \land\}$ と $\{\neg, \lor\}$ はどちらも完全な結合子系である。
+
+@style proof
+ド・モルガンの法則と二重否定の法則から $P \lor Q \equiv \neg (\neg P \land \neg Q)$ が成り立つので、$\lor$ は $\neg$ と $\land$ で書ける。よって $\{\neg, \land, \lor\}$ で書いた論理式は $\{\neg, \land\}$ だけで書き直せ、定理 [ref-number thm-prop-dnf] により $\{\neg, \land\}$ は完全である。$P \land Q \equiv \neg (\neg P \lor \neg Q)$ を使えば、$\{\neg, \lor\}$ についても同じように示せる。
+
+ただ一つの結合子で完全になるものもある。$P$ と $Q$ がともに真のときに限り偽になる結合子を[strong: 否定論理積]（NAND）といい、$P \uparrow Q$ と書く。すなわち $P \uparrow Q \equiv \neg (P \land Q)$ である。
+
+@label prop-prop-nand
+@style proposition
+:::
+$\{\uparrow\}$ は完全な結合子系である。実際、次が成り立つ。
+
+@label eq-prop-nand
+```math
+\begin{aligned}
+\neg P &\equiv P \uparrow P, \\
+P \land Q &\equiv (P \uparrow Q) \uparrow (P \uparrow Q)
+\end{aligned}
+```
+
+これと命題 [ref-number prop-prop-complete] から結論が従う。
+:::
+
+@style proof
+$P \uparrow P \equiv \neg (P \land P) \equiv \neg P$ である。これを $P \uparrow Q$ に当てはめると、$(P \uparrow Q) \uparrow (P \uparrow Q) \equiv \neg (P \uparrow Q) \equiv \neg \neg (P \land Q) \equiv P \land Q$ となる。$\{\neg, \land\}$ は完全なので、$\{\uparrow\}$ も完全である。
+
+NAND は電子回路の論理ゲートとしても重要である。式 [ref-number eq-prop-nand] の第二の式を回路の図にすると、図 [ref-number fig-prop-nand] のようになる。二つの NAND ゲートだけで AND ゲートが作れる。
+
+@label fig-prop-nand
+```tikz caption="NAND ゲート二つで作った $P \land Q$" alt="入力 P と Q が一つめの NAND ゲートに入り、その出力が二股に分かれて二つめの NAND ゲートの両方の入力に入る。二つめのゲートの出力が P かつ Q である。"
+\draw[thick, rounded corners] (1,0) rectangle (2.4,1.2);
+\node at (1.7,0.6) {NAND};
+\draw[thick, rounded corners] (4.6,0) rectangle (6.0,1.2);
+\node at (5.3,0.6) {NAND};
+\node[left] at (0,0.9) {$P$};
+\node[left] at (0,0.3) {$Q$};
+\draw[->] (0,0.9) -- (1,0.9);
+\draw[->] (0,0.3) -- (1,0.3);
+\draw (2.4,0.6) -- (3.8,0.6);
+\fill (3.8,0.6) circle (0.05);
+\draw[->] (3.8,0.6) -- (3.8,0.9) -- (4.6,0.9);
+\draw[->] (3.8,0.6) -- (3.8,0.3) -- (4.6,0.3);
+\node[above] at (3.05,0.62) {$P \uparrow Q$};
+\draw[->] (6.0,0.6) -- (7.0,0.6);
+\node[right] at (7.0,0.6) {$P \land Q$};
+```
+
+ほかにも、$P \lor Q \equiv \neg P \to Q$ なので $\{\neg, \to\}$ は完全である。一方、$\{\land, \lor\}$ は完全ではない。命題変数をすべて真にすると、$\land$ と $\lor$ だけで作った論理式はどれも真になるので、たとえば $\neg P$ を表せないからである。
+
+## 演習問題
+
++ 次の論理式の真理値表を作れ。
+
+  ```math
+  \begin{align*}
+  &\text{(a)}\ P \to (Q \to P) \\
+  &\text{(b)}\ (P \lor Q) \land \neg (P \land Q) \\
+  &\text{(c)}\ (P \to Q) \land (Q \to P)
+  \end{align*}
+  ```
++ 次の論理式がトートロジー、矛盾、どちらでもないもの（充足可能だがトートロジーでない）のどれにあたるかを判定せよ。
+
+  ```math
+  \begin{align*}
+  &\text{(a)}\ (P \to Q) \lor (Q \to P) \\
+  &\text{(b)}\ (P \lor Q) \land \neg P \land \neg Q \\
+  &\text{(c)}\ (P \to Q) \to (\neg P \to \neg Q)
+  \end{align*}
+  ```
++ 同値変形によって $P \to (Q \to R) \equiv (P \land Q) \to R$ を示せ。
++ $P \leftrightarrow Q \equiv (P \land Q) \lor (\neg P \land \neg Q)$ を示せ。
++ 「$x^{2} = 4$ ならば $x = 2$」の逆、裏、対偶を書き、$x$ を実数としてそれぞれの真偽を調べよ。
++ $(P \to Q) \land (P \to R) \equiv P \to (Q \land R)$ は正しいか。また、$(P \to R) \lor (Q \to R)$ と $(P \land Q) \to R$ は同値か。
++ 論理式 $P \to (Q \land R)$ の選言標準形と連言標準形を、真理値表から作れ。また、それぞれをできるだけ簡単にせよ。
++ $P$, $Q$, $R$ のうち奇数個が真のときに限り真になる論理式を、選言標準形で書け。
++ 前提 $P \lor Q$, $P \to R$, $\neg R$ から結論 $Q$ を導く推論は妥当であることを、命題 [ref-number prop-prop-rules] の推論を組み合わせて示せ。
++ $P$ と $Q$ がともに偽のときに限り真になる結合子を否定論理和（NOR）といい $P \downarrow Q$ と書く。$\{\downarrow\}$ が完全な結合子系であることを示せ。

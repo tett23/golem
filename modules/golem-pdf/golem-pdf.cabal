@@ -64,6 +64,7 @@ test-suite golem-pdf-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    DrawingSpec
+                    FormMatrixSpec
                     HexSpec
                     HorizontalScalingSpec
                     ImageSpec
@@ -73,6 +74,7 @@ test-suite golem-pdf-test
                     SecuritySpec
                     StructureReader
                     UuidSpec
+                    VersionSpec
                     X4ConformanceSpec
                     X4OutputSpec
                     X4ExpectationsSpec

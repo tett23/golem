@@ -1,0 +1,60 @@
+# The supported BibTeX syntax of root ADR 0682.
+%module Golem.Cli.Bibtex.Generated
+%language OverloadedStrings
+
+%{
+import Data.Char (isSpace)
+import Data.Maybe (maybeToList)
+import qualified Data.Text as T
+import Golem.Cli.Bibtex.Source (Item (..), Field (..), asciiLower)
+}%
+
+File :: [Item]
+File <- Space items:PaddedItem* !. { concat items }
+
+PaddedItem :: [Item]
+PaddedItem <- i:Item Space { i }
+
+Item :: [Item]
+Item <- '@' k:Identifier &{ asciiLower k == "comment" } Space Braced { [] }
+      / '@' k:Identifier &{ asciiLower k == "string" || asciiLower k == "preamble" } Space Braced { [Unsupported _span k] }
+      / '@' k:Identifier Space '{' Space key:Identifier Space fields:EntryFields '}' { [Entry _span (asciiLower k) key fields] }
+
+EntryFields :: [Field]
+EntryFields <- ',' Space fs:CommaField* f:Field? Space { fs ++ maybeToList f }
+             / { [] }
+
+CommaField :: Field
+CommaField <- f:Field Space ',' Space { f }
+
+Field :: Field
+Field <- name:Identifier Space '=' Space raw:Value { Field _span (asciiLower name) raw }
+
+Value :: T.Text
+Value <- '{' raw:$(BracePart*) '}' { raw }
+       / '"' raw:$(QuotePart*) '"' { raw }
+       / raw:$([0-9]+) { raw }
+
+Braced :: ()
+Braced <- '{' BracePart* '}' { () }
+
+BracePart :: ()
+BracePart <- Braced / Escape / ![{}\\] . { () }
+
+QuotePart :: ()
+QuotePart <- Braced / '\\' !'"' . { () } / ![{}"] . { () }
+
+Escape :: ()
+Escape <- '\\' . { () }
+
+Identifier :: T.Text
+Identifier <- raw:$(IdentifierChar+) { raw }
+
+IdentifierChar :: ()
+IdentifierChar <- ![{}(),="\\\\#@] c:$. &{ not (T.any isSpace c) } { () }
+
+Space :: ()
+Space <- SpaceChar* { () }
+
+SpaceChar :: ()
+SpaceChar <- c:$. &{ T.all isSpace c } { () }

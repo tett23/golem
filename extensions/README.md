@@ -25,7 +25,7 @@ Emet は、Golem の 1.x のあいだ実験的な機能である。
 - Cargo のワークスペースの `Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、プラグインを作るスクリプト `build.sh`、`rustc-wrapper.sh`、`rustc-wrapper-test.sh`、絵文字の短縮名の表を作るスクリプト `gen-emoji-names.sh` は直下に置く。
 - ライセンス文は、見本ごとのファイル名で直下に置く（`gemoji-LICENSE`）。
 
-本を作る見本のプロジェクトは、[`examples/emet-generative-art/`](../examples/emet-generative-art/) にある。
+本を作る見本のプロジェクトは、[`samples/emet-generative-art/`](../samples/emet-generative-art/) にある。
 Emet の関数で描いた図を使う本で、関数をプロジェクトの中に置く例になる。
 
 ## 見本の一覧

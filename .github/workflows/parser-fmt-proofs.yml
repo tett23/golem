@@ -44,19 +44,54 @@ jobs:
       - name: cabal's directory (docs/adr/0201)
         if: matrix.model != 'arguments/Arguments'
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
-      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+      - name: GHC directory for the comparison models
+        if: matrix.model != 'arguments/Arguments'
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/9.10.3" >> "$GITHUB_ENV"
+      - name: Restore the pinned GHC for the comparison models (root ADR 0536)
+        if: matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-9.10.3-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim
+      - id: cabal
+        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
         if: matrix.model != 'arguments/Arguments'
         with:
           ghc-version: "9.10.3"
           cabal-version: "3.18.2.0"
+          cabal-update: false
+      - name: Put the installed compiler on PATH
+        if: matrix.model != 'arguments/Arguments'
+        run: |
+          if [ ! -x "$GHC_DIR/bin/ghc-9.10.3" ]; then
+            test -x "$GHC_DIR/bin/ghc"
+            ln -s ghc "$GHC_DIR/bin/ghc-9.10.3"
+          fi
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
       - name: cabal uses ~/.cabal (docs/adr/0201)
         if: matrix.model != 'arguments/Arguments'
         run: |
           test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
           test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
           test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: Restore the Hackage index for the comparison models
+        id: comparison-index
+        if: matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-no-gz-cabal-3.18.2.0-${{ hashFiles('cabal.project.freeze') }}
+      - name: Restore the Cabal store for the comparison models (root ADR 0536)
+        if: matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.cabal.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-9.10.3-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
       - name: Update the Cabal index
-        if: matrix.model != 'arguments/Arguments'
+        if: matrix.model != 'arguments/Arguments' && steps.comparison-index.outputs.cache-hit != 'true'
         run: cabal update
       - name: Build the pinned grammar tools
         if: matrix.model == 'grammar'

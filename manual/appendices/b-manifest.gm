@@ -31,6 +31,7 @@ TOML の書き方は、第[ref-number basics]章「[ref-title toml]」で説明�
 | [code: bibliography] | 文献のデータ（CSL-JSON）のファイルです（文字列の配列）。省くと文献を引用できません[note: CSL-JSON のスキーマ。[code: https://github.com/citation-style-language/schema]]。 |
 | [code: \[metadata\]] | 書名などの本の情報です（テーブル、必須）。 |
 | [code: \[targets\]] | 出力の形式ごとの設定です。 |
+| [code: \[pdf-outputs.<名前>\]] | 名前付き PDF の設定です。[code: from] で [code: "pdf"] または [code: "pdf-screen"] を選び、版と適合宣言を出力ごとに上書きできます。 |
 | [code: \[plugins.名前\]] | 使うプラグインの宣言です（テーブル）。 |
 | [code: \[\[filters\]\]] | フィルタのプラグインと関数を当てるファイルです（テーブルの並び）。 |
 | [code: \[\[book-filters\]\]] | 本の全体に当てる本のフィルタの関数です（テーブルの並び）。 |
@@ -111,8 +112,8 @@ chapters = [
 
 | キー | 意味 |
 |:---|:---|
-| [code: \[targets.pdf\]] | PDF の設定です。[code: isbn] に紙の本の ISBN を書けます。[code: pdfa = "2a"] で PDF/A-2a に、[code: pdfua = "1"] で PDF/UA-1 に準拠させます。[code: color-glyphs = "flatten"] で、カラーの絵文字を CMYK にし、透明を無くして描きます（既定は [code: "keep"]。「[ref-title color-glyphs]」、[ref-page color-glyphs] ページ）。 |
-| [code: \[targets.pdf-screen\]] | 画面で読む PDF の設定です。書けるのは [code: pdfua = "1"] だけで、PDF/UA-1 に準拠させます。書いても、[code: --target] を省いた [code: golem build] は画面で読む PDF を作りません（「[ref-title pdf-screen]」、[ref-page pdf-screen] ページ）。 |
+| [code: \[targets.pdf\]] | PDF の設定です。[code: isbn] に紙の本の ISBN を書けます。[code: pdfa = "2a"] で PDF/A-2a に、[code: pdfua = "1"] で PDF/UA-1 に準拠させます。[code: pdf-version = "2.0"] で PDF 2.0 を選べます。[code: color-glyphs = "flatten"] で、カラーの絵文字を CMYK にし、透明を無くして描きます（既定は [code: "keep"]。「[ref-title color-glyphs]」、[ref-page color-glyphs] ページ）。 |
+| [code: \[targets.pdf-screen\]] | 画面で読む PDF の設定です。[code: pdfua = "1"] で PDF/UA-1 を宣言し、[code: pdf-version = "2.0"] で PDF 2.0 を選べます。書いても、[code: --target] を省いた [code: golem build] は画面で読む PDF を作りません（「[ref-title pdf-screen]」、[ref-page pdf-screen] ページ）。 |
 | [code: \[targets.epub\]] | EPUB の設定です。[code: isbn] に電子版の ISBN を書けます。書けば EPUB の識別子に使います。[code: page-map] には、固定ページ版と本文の対応表の JSON のパスを書けます（「[ref-title epub-page-list]」、[ref-page epub-page-list] ページ）。[code: fonts] は HTML と同じです。 |
 | [code: \[targets.html\]] | HTML の設定です。[code: fonts] に [code: "embed"] を書くとフォントのファイルを同梱し、[code: "generic"]（既定）では総称の書体だけを指定します（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: \[targets.text\]] | プレーンテキストの設定です。[code: variants] に [code: "vertical"]（縦書き用）と [code: "horizontal"]（横書き用）の一方か両方を並べます。省くと両方を作ります。 |

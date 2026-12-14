@@ -1,0 +1,18 @@
+[page]
+size = "A5"
+layout = "single"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "10pt"
+characters = 30
+lines = 26
+line-pitch = "16pt"
+position = { top = "18mm", left = "16mm" }
+
+[hidden-folio]
+enabled = false
+
+[fonts.body]
+ja = "NotoSerifJP-Regular.otf"
+ja-license = "LICENSE-NotoSerifJP.txt"

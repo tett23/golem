@@ -1,0 +1,17 @@
+chapters = ["front.gm", "01-propositional.gm", "02-predicate.gm", "03-proofs.gm", "04-sets.gm", "05-relations.gm", "06-maps.gm", "07-cardinality.gm", "08-choice.gm", "09-appendix.gm"]
+
+[metadata]
+id = "urn:uuid:04700000-0000-4000-8000-0000000000b1"
+title = "論理、集合と写像"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

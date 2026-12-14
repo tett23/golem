@@ -25,7 +25,7 @@ The directory is laid out as follows.
 - At the top: `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml` of the Cargo workspace, `build.sh`, `rustc-wrapper.sh` and `rustc-wrapper-test.sh`, which build the plugins, and `gen-emoji-names.sh`, which makes the table of emoji shortcodes.
 - At the top: the license texts, each named after its sample (`gemoji-LICENSE`).
 
-A sample project of a book is in [`examples/emet-generative-art/`](../examples/emet-generative-art/).
+A sample project of a book is in [`samples/emet-generative-art/`](../samples/emet-generative-art/).
 It is a book of figures drawn by Emet functions, and an example of keeping functions inside a project.
 
 ## The samples

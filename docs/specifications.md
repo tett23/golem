@@ -47,7 +47,7 @@ Golem はこの性質をプレーンテキストの上で実現する。
 
 同一の原稿から次の四つを生成する。
 
-- 商業入稿に耐える印刷用 PDF（PDF/X-4、ISO 15930-7:2010）。`--target pdf-screen` で選んだときだけ、同じ組版から画面で読むための PDF 1.7 も作る（「画面で読む PDF」の節）
+- 商業入稿に耐える印刷用 PDF（PDF/X-4、ISO 15930-7:2010）。`--target pdf-screen` で選んだときだけ、同じ組版から画面で読むための PDF も作る（「画面で読む PDF」の節）
 - EPUB
 - HTML
 - プレーンテキスト（縦書きと横書きの二変種。横書きはブログ等への転載用）
@@ -103,8 +103,9 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 フォントの埋め込みの形と、書く寸法の求め方は、[golem-pdf の仕様書](golem-pdf/specifications.md) の「フォントの埋め込み」の節にある。
 名前キーの CFF は、どの PDF でも CID キーの CFF に直して埋め込み、使う字のグリフの seac の部品がフォントに無いときは G08115 のエラーとする（[golem-pdf ADR 0020](golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
 
-`pdf` のターゲットの PDF では、版（1.6）、各ページの `TrimBox` と `BleedBox`、フォントの埋め込み、文書情報辞書の `Title`、日時、`Producer` を、`intent` の有無によらず書く。
-画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、版を 1.7 とする（「画面で読む PDF」の節）。
+`pdf` のターゲットの PDF では、各ページの `TrimBox` と `BleedBox` とフォントの埋め込みを `intent` の有無によらず書く。
+版を指定しない `pdf` では、版を 1.6 とし、文書情報辞書に `Title`、日時、`Producer` を書く。
+画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、既定の版を 1.7 とする（「画面で読む PDF」の節）。
 
 Golem が内蔵する sRGB の ICC プロファイルは、ヘッダーの版を v4.2 とする（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
 このプロファイルは、プロファイルの無い RGB の画像、PDF の図版の DeviceRGB、SVG の図版に付ける（「色」の節）。
@@ -268,9 +269,47 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 `verapdf.sh` は、`screen/` の PDF を `-f ua1` だけで検証する。
 画面で読む PDF は PDF/A を宣言しないので、`-f 2a` では検証しない。
 
+### PDF 2.0
+
+`manifest.toml` の `[targets.pdf]` と `[targets.pdf-screen]` で、`pdf-version = "2.0"` を出力ごとに選べる（[root ADR 0686](adr/0686-select-pdf-2-0-output.md)）。
+同じターゲットで `pdfa` または `pdfua` が有効なら、版を指定した位置にエラーを出す。
+`pdf` で印刷用の `intent` が有効な場合も同じ位置にエラーを出す。
+
+PDF 2.0 では `%PDF-2.0` をヘッダーに書き、最初のトレーラの二つの `ID` に同じ値を入れる。
+この値は、入力、ターゲットと版を区別するインスタンス ID である。
+Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時、Producer、文書 ID とインスタンス ID を含める。
+タグは PDF 1.7 の既定の名前空間で扱う。
+
+### 名前付き PDF
+
+`manifest.toml` の `[pdf-outputs.<name>]` は、同じ本から書き出す PDF の設定を名前で区別する（[root ADR 0689](adr/0689-build-multiple-named-pdf-outputs.md)）。
+`from` に `"pdf"` または `"pdf-screen"` を指定する。
+名前は小文字の英字で始め、小文字の英字、数字、ハイフンを使う。
+`con`、`prn`、`aux`、`nul`、`com1` から `com9`、`lpt1` から `lpt9` は予約名とする。
+
+省いた項目は `from` で指定したターゲットから継承する。
+`pdf-version` は `"2.0"` で版を選び、`"default"` で元のターゲットの既定版に戻す。
+`pdfa` と `pdfua` は `"none"` でそれぞれの宣言を解除する。
+`from = "pdf"` では `intent = "none"` で印刷用の出力インテントを解除する。
+`from = "pdf-screen"` には `pdfa = "2a"` や `intent` を指定できない。
+版と適合宣言の組み合わせは、継承と解除を適用してから検査する。
+
+`golem build --target pdf:<name>` は、指定した PDF を `build/pdf-outputs/<name>/` に書く。
+同じ名前を複数回指定すると一つにまとめ、未定義の名前があれば書き出しの前にエラーにする。
+従来のターゲットと同時に選べる。
+名前付き PDF を作るには、個別に `--target` で選ぶ。
+組版の入力が同じ出力は評価と組版を共有する。
+名前と解決した設定をインスタンス ID の入力に加え、文書 ID は同じ本の出力で共有する。
+
+元のターゲットが `pages.json` を書く場合は、PDF と同じ名前付きディレクトリに書く。
+前回の成果物を dev で残し、prod で片付ける規則は名前ごとに適用する。
+共有する組版が成功していれば、ある名前の書き出しに失敗しても、ほかの出力の書き出しを続ける。
+書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
+`golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
+
 ### 画面で読む PDF
 
-`pdf-screen` のターゲットは、PDF/X-4 の制約を持たない、画面で読むための PDF 1.7 を書く（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
+`pdf-screen` のターゲットは、PDF/X-4 の制約を持たない、画面で読むための PDF を書く（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
 電子配布、校正の回覧、ウェブでの公開に使う PDF を、入稿の PDF と同じビルドで作るためである。
 `--target pdf-screen` で選んだときだけ作り、`--target` を省いたビルドでは作らない。
 `--target pdf --target pdf-screen` は、二つの PDF を一度に作る。
@@ -283,7 +322,7 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 
 | 項目 | `pdf` | `pdf-screen` |
 | --- | --- | --- |
-| 版 | 1.6 | 1.7（PDF/UA-1 が基礎とする版。1.7 の機能は新たに使わない） |
+| 既定の版 | 1.6 | 1.7 |
 | 出力インテント | `intent` があれば `OutputIntents`、`GTS_PDFXVersion`、`Trapped` を書く | `intent` があっても書かない |
 | ページの寸法 | `MediaBox`、`TrimBox`、`BleedBox`。`--marks` があればトンボを、`[page]` の `bleed` が 0 より大きければ塗り足しを描く | `pdf` の `TrimBox` の大きさの `MediaBox` を原点に置き、`TrimBox` と `BleedBox` を書かない。塗り足しに伸びた背景と図版は仕上がりの寸法で切れる。トンボ、隠しノンブル、Separation の色空間を書かない |
 | リンク | `intent` があればリンクの注釈を書かず、構造の Link を Span にする | ページのリンクの注釈と文書内の行き先を書き、構造の Link を Link のまま書く |
@@ -304,7 +343,8 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 
 `manifest.toml` の `[targets.pdf-screen]` は、画面で読む PDF の設定の表である。
 書いても、`--target` を省いたビルドのターゲットは変わらない（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)）。
-書けるキーは `pdfua` だけで、値は `[targets.pdf]` と同じく `"1"` だけを受け付ける。
+書けるキーは `pdfua` と `pdf-version` である。
+`pdfua` は `[targets.pdf]` と同じく `"1"` だけを受け付ける。
 `pdfua = "1"` を書けば、XMP に `pdfuaid:part`（`1`）を書いて PDF/UA-1 を宣言し、`pdfua` を書いた `pdf` と同じく G07103 を検査する。
 `pdfa` を含むほかのキーは G03136、`"1"` でない `pdfua` の文字列は G03001 とし、PDF を書かない。
 `intent` の無い PDF/A を作らないという [docs/adr/0183](adr/0183-tagged-pdf-and-pdf-a.md) の決定に合わせるためである。
@@ -544,18 +584,18 @@ golem-driver のテストのスイートは、どちらのアーキテクチャ�
 | `tests-driver-a` | golem-driver-pdf-test、golem-driver-cli-test、golem-driver-global-test |
 | `tests-driver-b` | golem-driver-page-test、golem-driver-output-test、golem-driver-parallel-test |
 
-golem-driver に属さないテストのスイートも、どちらのアーキテクチャでも `tests-rest-a` と `tests-rest-b` の二つのランナーに分け、どのスイートもちょうど一つのランナーで走る（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の I1）。
-振り分けは `scripts/ci/test-suites.sh` の `rest-a` と `rest-b` が決め、`REST_A` に挙げないスイートは `tests-rest-b` で走る。
-最も長い golem-emet-test と、最後に終わる golem-pdf-test を別のランナーに置き、golem-pdf-test が始まるまでの待ちを減らす。
+golem-driver に属さないテストのスイートは、どちらのアーキテクチャでも三つのランナーで、各スイートを一度ずつ走らせる（[root ADR 0536](adr/0536-shorten-the-rest-b-ci-critical-path.md)）。
+振り分けは `scripts/ci/test-suites.sh` が決め、`REST_A` と `REST_C` に挙げないスイートは `tests-rest-b` で走る。
 golem-typeset-test は、golem-pdf-test と golem-layout-test と同じランナーで走らせると上限の 10 秒を超えたので、`tests-rest-a` に置く（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の割り当ての入れ替え）。
 生成したパーサーと文法の照合（`scripts/gen-parser.sh`）と、埋め込んだモジュールの照合（`scripts/gen-embedded.sh`）は、`peg-hs` を組む `tests-rest-a` でだけ走る（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の I6）。
 
 | ランナー | スイート |
 | --- | --- |
 | `tests-rest-a` | golem-emet-test、golem-parser-test、golem-typeset-test |
-| `tests-rest-b` | golem-driver に属さないスイートのうち、`tests-rest-a` のほかのすべて |
+| `tests-rest-b` | golem-driver に属さないスイートのうち、`tests-rest-a` と `tests-rest-c` のほかのすべて |
+| `tests-rest-c` | golem-layout-test、golem-pdf-test、golem-test-support-test |
 
-rest の両脚では、`scripts/ci/run-rest-suites.sh` が `test-suites.sh` の一覧と終了コードを受け取ってから、一覧の順に各対象を `cabal test --jobs=1 TARGET` で一つずつ実行する（[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md)）。
+rest の各脚では、`scripts/ci/run-rest-suites.sh` が `test-suites.sh` の一覧と終了コードを受け取ってから、一覧の順に各対象を `cabal test --jobs=1 TARGET` で一つずつ実行する（[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md)）。
 一覧の取得が失敗したら、スイートを実行せず失敗する。
 空の一覧なら成功し、一つ以上のスイートが失敗しても残りを実行して終了コード 1 を返す。
 未知の脚と引数の過不足は、実行前に終了コード 2 で拒む。
@@ -1036,7 +1076,16 @@ step を一つも走らせずに取り消されたジョブ（`conclusion` が `
 行の頭の形だけを当てるので、golem の diagnostic（`warning[G03010]`）とテストの名前は warning にならない。
 許可の一覧 `scripts/ci/warnings-allowed.tsv` は、一行に、`grep -E` の正規表現、直せない理由、上流の URL をタブで区切って書き、golem の外から来る warning だけを載せる。
 
-CI の `build` ジョブのテストのランナーは、文書だけの変更（`scripts/ci/needs-build.sh` がビルドを要らないとするもの）を除き、どの変更でも `scripts/ci/test-suites.sh` が挙げるすべてのテストのスイートを走らせ、変更のないパッケージのテストを省かない（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
+CI は、変更が確認済みの文書だけであればビルドとテストを省く（[root ADR 0681](adr/0681-docs-only-ci.md)）。
+`changes` は、プルリクエストでは分岐点からヘッドまでの差分をベース側の判定器で調べ、既存ブランチへの push では push 前後の差分を調べる。
+変更パスは NUL で区切り、移動は移動元と移動先の両方を調べる。
+ビルドやテストの入力、空の差分、取得できない差分、未分類のパスと分類対象外のイベントではビルドとテストを実行する。
+
+文書だけの変更でも、文書、ADR、記録、テストスイートの時間予算の設定と action の固定を検査する。
+`scripts-linux` は Node の準備とスクリプトのテストを省き、`editors` はジョブを省く。
+`ci` は `changes` が成功してビルド不要と判定した場合に限り、ビルドとテストのジョブの省略を受け入れる。
+
+CI の `build` ジョブを実行するときは、`scripts/ci/test-suites.sh` が挙げるすべてのテストスイートを走らせる（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
 CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs` か `env` である。
 2026-11-10 に数えると、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
 テストは、`build-depends` に現れないほかのパッケージのファイル（フォント、フィクスチャ、`VERSION` など）も相対のパスで読むので、省く規則には、テストが読むファイルの一覧と、その一覧の検査が要る。
@@ -8503,6 +8552,14 @@ HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素�
 `@need-lines` と `@page-lines` は、Web の媒体が版面の行の格子を持たないので、何も出力しない。
 プレーンテキストは三つの印を出力しない。
 
+### 原稿の範囲を指すアンカー
+
+`Golem.Parser.Anchor` が公開する `anchorV1` は、原稿の UTF-8 バイト列と選択した半開区間を受け取る（[root ADR 0663](adr/0663-layout-source-map.md)）。
+選択範囲を含む最も小さい CST ノードを選び、元のバイト列の SHA-256、CST の経路、そのノードに対する相対バイト区間を返す。
+経路は、子の種類と、同じ種類の兄弟の中で 0 から数えた添字を根からの順に記録する。
+`resolveAnchorV1` に今の原稿と経路を渡すと、対応するノードの元の UTF-8 バイト区間か、該当なしを返す。
+アンカーでは CRLF を一つの改行として解析し、元のバイト範囲とハッシュを保つ。
+
 ### ページの始まりの原稿の位置
 
 `golem build` は、PDF を書くとき、同じ `build/pdf/` に `pages.json` を書く（[docs/adr/0195](adr/0195-page-start-positions-of-pdf.md)）。
@@ -13738,9 +13795,9 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
-| `golem preflight [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |
@@ -13751,6 +13808,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem plugin lock` | `plugins.lock` を更新する |
 | `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
 | `golem import markdown INPUT --output OUTPUT` | Markdown を UTF-8 の Golem 原稿に変換する。`-` は標準入力と標準出力（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)） |
+| `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
@@ -14070,6 +14128,33 @@ Markdown の文字から作った本文は、Golem の記法として読まれ�
 フロントマター、数式、定義リスト、Wiki リンク、Markdown の外のルビの記法（`｜漢字《かんじ》`）は読まない。
 ファイルの先頭の `---` は、CommonMark の規則のとおりに主題の区切りか Setext の見出しとして読む。
 `@style quote` の段落スタイルは `style.toml` に足さないので、定義の無いプロジェクトでは `golem check` が未定義の段落スタイルを報告する。
+
+### golem import bibtex
+
+`golem import bibtex INPUT --output OUTPUT` は、UTF-8 の BibTeX ファイル一つを CSL-JSON に変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)）。
+変換後のファイルは `manifest.toml` の `bibliography` に指定する。
+引用キーの綴りと入力の項目順は保つ。
+
+項目には `@article`、`@book`、`@incollection`、`@inproceedings`、`@phdthesis`、`@mastersthesis`、`@techreport`、`@misc` が使える。
+項目の種別とフィールド名の ASCII の大小文字は区別しない。
+フィールドの値は十進数字、波括弧で囲んだ文字列、または二重引用符で囲んだ文字列とする。
+`@comment{…}` は読み飛ばす。
+
+`author` と `editor` の名前は、波括弧の外で両側に空白がある `and` で分ける。
+全体を波括弧で囲んだ名前は団体名として取り込む。
+個人名を姓と名に分けるには、`姓, 名` または空白で区切った二語の `名 姓` で書く。
+姓と名が曖昧な場合は入力の順に名前を保ち、警告を出す。
+TeX の制御綴りは文字列に残し、警告を出す。
+
+未対応のフィールドは位置付きの警告を出して省く。
+`@string`、`@preamble`、マクロ、値の連結、`crossref`、未知の項目種別はエラーにする。
+重複する引用キー、値のないフィールド、フィールド名や変換先の重複、空の名前、1 から 9999 の十進整数でない年もエラーにする。
+
+変換後の配列を組版時の CSL-JSON 読込処理に通し、出力に書けない文字と引用キーの欠落を検査する。
+結果は余分な空白を含まない UTF-8 と末尾の LF 一つで書き、オブジェクトのキーは UTF-8 のバイト順に並べる。
+警告とエラーは入力位置の順に標準エラー出力に書く。
+警告だけなら終了コード 0、変換または出力の失敗なら 1 とする。
+出力先は新規ファイルに限り、変換に失敗した場合は新しいファイルを残さない。
 
 ### golem inspect
 

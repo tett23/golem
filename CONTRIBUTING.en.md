@@ -30,7 +30,7 @@ The section "Git フックの有効化" of README describes the check.
 1. Write an ADR and get it reviewed.
 2. Write the tests listed in the ADR's test design and confirm that they fail.
 3. Implement until the tests pass.
-4. Update the specification and the README.
+4. Update the specification. Update the README too when the installation, the first steps, or the development procedures change.
 5. Push a branch and open a pull request.
 6. Once CI passes, merge it into `main` with no-ff.
 
@@ -268,8 +268,11 @@ When adding a label to the grammar, make sure that removing it does not change t
 
 ## Documentation
 
-When an ADR changes the specification, update [docs/specifications.md](./docs/specifications.md) and [README.md](./README.md) in the same pull request.
-These two must always be up to date on `main`.
+When an ADR changes the specification, update [docs/specifications.md](./docs/specifications.md) in the same pull request.
+[README.md](./README.md) does not contain what the specification covers (the behavior of commands, options, markup, settings, diagnostics, and outputs) ([docs/adr/0704](./docs/adr/0704-keep-the-specification-out-of-the-readme.md)).
+The README holds only the overview and pointers to the documents, the installation, the first steps, and the development procedures, and it points to the specification for behavior.
+Update the README in the same pull request when any of these change.
+The specification and the README must always be up to date on `main`.
 Implementation details of a module go in `docs/<module>/specifications.md`.
 Which version handles what, items not implemented yet, items awaiting a check by hand, open questions, and matters not taken up go in [docs/roadmap.md](./docs/roadmap.md), not in the specification.
 When an item is implemented, remove it from roadmap.md and describe the behavior in the specification.

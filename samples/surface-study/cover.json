@@ -1,0 +1,25 @@
+{
+  "kind": "cover",
+  "binding": "left",
+  "widthMm": 176,
+  "heightMm": 250,
+  "bodyPaper": {
+    "name": "Coated art paper",
+    "weight": {
+      "grammageGsm": 170
+    },
+    "thicknessMm": 0.15
+  },
+  "outputPaper": {
+    "name": "Casewrap coated sheet",
+    "weight": {
+      "grammageGsm": 157
+    }
+  },
+  "spine": {
+    "widthMm": 9
+  },
+  "bleedMm": 3,
+  "artwork": "cover-artwork.pdf",
+  "finish": "pp-matte"
+}

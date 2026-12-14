@@ -30,7 +30,7 @@ git config core.hooksPath .githooks
 1. ADR を書いて、レビューを受ける。
 2. ADR のテスト設計にあるテストを書き、失敗することを確かめる。
 3. 実装して、テストを通す。
-4. 仕様書と README を更新する。
+4. 仕様書を更新する。導入、最初の使い方、開発の手順が変わったときは README も更新する。
 5. ブランチを push して、プルリクエストを作る。
 6. CI が通ったら、`main` に no-ff でマージする。
 
@@ -331,8 +331,11 @@ golem-parser のテストは、二つの文法が同じ入力を受理するこ�
 
 ## ドキュメント
 
-ADR で仕様が変わったら、同じプルリクエストで [docs/specifications.md](./docs/specifications.md) と [README.md](./README.md) も更新する。
-この二つは、`main` で常に最新でなければならない。
+ADR で仕様が変わったら、同じプルリクエストで [docs/specifications.md](./docs/specifications.md) も更新する。
+[README.md](./README.md) には、仕様書が書く内容（コマンド、オプション、記法、設定、diagnostics、出力の振る舞い）を書かない（[docs/adr/0704](./docs/adr/0704-keep-the-specification-out-of-the-readme.md)）。
+README に書くのは、概要と文書への案内、導入、最初の使い方、開発の手順だけで、振る舞いは仕様書へのリンクで示す。
+README は、そのどれかが変わったときに、同じプルリクエストで更新する。
+仕様書と README は、`main` で常に最新でなければならない。
 モジュールの実装の詳細は `docs/<モジュール>/specifications.md` に書く。
 どのバージョンで何を扱うか、まだ実装していない項目、手で確かめる項目、未決事項、課題にしなかった事項は [docs/roadmap.md](./docs/roadmap.md) に書き、仕様書には書かない。
 実装を終えたら、その項目を roadmap.md から消し、振る舞いを仕様書に書く。

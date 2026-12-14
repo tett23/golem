@@ -1,0 +1,11 @@
+/gallery/
+/icc/
+/build/
+/fonts/NotoSerifJP-Regular.otf
+/fonts/LICENSE-NotoSerifJP.txt
+/fonts/SourceSerif4-Regular.otf
+/fonts/LICENSE-SourceSerif4.md
+/binding-examples/*/NotoSerifJP-Regular.otf
+/binding-examples/*/LICENSE-NotoSerifJP.txt
+/binding-examples/*/build/
+/rip/finish-proof/tiff-*/

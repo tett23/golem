@@ -5,7 +5,7 @@ application/epub+zip
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
 <rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>
-== OEBPS/package.opf (deflate, time 315532800, 1492 bytes)
+== OEBPS/package.opf (deflate, time 315532800, 1648 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="ja">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -25,10 +25,12 @@ application/epub+zip
 <item id="item7" href="images/palette.png" media-type="image/png"/>
 <item id="item8" href="images/photo.jpg" media-type="image/jpeg"/>
 <item id="item9" href="images/rgba.png" media-type="image/png"/>
-<item id="item10" href="images/trns-gray.png" media-type="image/png"/>
-<item id="item11" href="images/trns-palette.png" media-type="image/png"/>
-<item id="item12" href="images/trns-rgb.png" media-type="image/png"/>
-<item id="item13" href="images/trns-rgb16.png" media-type="image/png"/>
+<item id="item10" href="images/thin-lines-web.svg" media-type="image/svg+xml"/>
+<item id="item11" href="images/thin-lines.svg" media-type="image/svg+xml"/>
+<item id="item12" href="images/trns-gray.png" media-type="image/png"/>
+<item id="item13" href="images/trns-palette.png" media-type="image/png"/>
+<item id="item14" href="images/trns-rgb.png" media-type="image/png"/>
+<item id="item15" href="images/trns-rgb16.png" media-type="image/png"/>
 </manifest>
 <spine>
 <itemref idref="item1"/>
@@ -42,7 +44,7 @@ application/epub+zip
 <body>
 <nav epub:type="toc" id="toc">
 <h1>図版の本</h1>
-<ol><li><a href="figures.xhtml#h-1-0">1　図版</a></li><li><a href="figures.xhtml#h-1-1434">あとがき</a></li></ol>
+<ol><li><a href="figures.xhtml#h-1-0">1　図版</a></li><li><a href="figures.xhtml#h-1-2033">あとがき</a></li></ol>
 </nav>
 </body>
 </html>
@@ -86,7 +88,7 @@ li p, li p[class] { padding-inline-start: 0; text-indent: 0; }
 .line + br { display: none; }
 code { padding-inline: 0.25em; }
 .cs-no-break { white-space: nowrap; }
-== OEBPS/figures.xhtml (deflate, time 315532800, 3355 bytes)
+== OEBPS/figures.xhtml (deflate, time 315532800, 4155 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -107,46 +109,56 @@ code { padding-inline: 0.25em; }
 <img src="images/chart.svg" alt="四角と斜めの線"/>
 <figcaption><span class="para"><span class="number">図2</span>　PDF の図版。</span></figcaption>
 </figure>
+<p>図版は縮めずに元の大きさで Form XObject に書き、置く側で拡大と縮小をする（golem-pdf ADR 0022）。次の SVG の図版は、太さ 2.7 pt の黒の線に太さ 1.9 pt の白の線を重ねた二重線と、太さ 0.4 pt の矢印を描く。</p>
+<figure>
+<img src="images/thin-lines.svg" alt="細い二重線と細い矢印"/>
+<figcaption><span class="para"><span class="number">図3</span>　細い線の SVG の図版。</span></figcaption>
+</figure>
+<p>次の PDF の図版は、太さ 0.4 pt と 0.1 pt の黒の線と、塗った四角を描く。</p>
+<figure>
+<img src="images/thin-lines-web.svg" alt="細い線と灰色の四角"/>
+<figcaption><span class="para"><span class="number">図4</span>　細い線の PDF の図版。</span></figcaption>
+</figure>
 <p>JPEG の図版も置ける。</p>
 <figure>
 <img src="images/photo.jpg" alt="小さな写真"/>
-<figcaption><span class="para"><span class="number">図3</span>　JPEG の図版。</span></figcaption>
+<figcaption><span class="para"><span class="number">図5</span>　JPEG の図版。</span></figcaption>
 </figure>
 <p>PNG の図版は、画素を取り出して圧縮しなおす。</p>
 <figure>
 <img src="images/gray.png" alt="四段階の灰色"/>
-<figcaption><span class="para"><span class="number">図4</span>　グレースケールの PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図6</span>　グレースケールの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/rgba.png" alt="赤、半透明の緑、青、透明の黄"/>
-<figcaption><span class="para"><span class="number">図5</span>　アルファのある RGB の PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図7</span>　アルファのある RGB の PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/palette.png" alt="黒、赤、緑、青の帯"/>
-<figcaption><span class="para"><span class="number">図6</span>　パレットの PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図8</span>　パレットの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/gray-icc.png" alt="四段階の灰色"/>
-<figcaption><span class="para"><span class="number">図7</span>　ICC プロファイルのあるグレースケールの PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図9</span>　ICC プロファイルのあるグレースケールの PNG。</span></figcaption>
 </figure>
 <p>tRNS で透過する PNG も、PDF で透過を保つ。</p>
 <figure>
 <img src="images/trns-palette.png" alt="透明の赤、半透明の緑、青、黄"/>
-<figcaption><span class="para"><span class="number">図8</span>　tRNS のあるパレットの PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図10</span>　tRNS のあるパレットの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/trns-gray.png" alt="黒、暗い灰色、透明、白"/>
-<figcaption><span class="para"><span class="number">図9</span>　tRNS のあるグレースケールの PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図11</span>　tRNS のあるグレースケールの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/trns-rgb.png" alt="赤、透明の緑、青、黄"/>
-<figcaption><span class="para"><span class="number">図10</span>　tRNS のある RGB の PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図12</span>　tRNS のある RGB の PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/trns-rgb16.png" alt="透明の画素と黒"/>
-<figcaption><span class="para"><span class="number">図11</span>　tRNS のある 16 ビットの RGB の PNG。</span></figcaption>
+<figcaption><span class="para"><span class="number">図13</span>　tRNS のある 16 ビットの RGB の PNG。</span></figcaption>
 </figure>
-<h1 id="h-1-1434">あとがき</h1>
+<h1 id="h-1-2033">あとがき</h1>
 <p>章の外の図版は、@nonumber を付けると番号なしで組む（docs/adr/0200）。</p>
 <figure>
 <img src="images/diagram.svg" alt="番号のない図版"/>
@@ -187,6 +199,23 @@ code { padding-inline: 0.25em; }
 [binary: 776 bytes, SHA-256 675c0358609d02ae2a40f61036f7cdcf9d9e7a7472b0f0080e3648878e4eac84]
 == OEBPS/images/rgba.png (deflate, time 315532800, 86 bytes)
 [binary: 86 bytes, SHA-256 9ef92685c6f26af45ab899942a20697868909c22e0d10201205cc19126d57ded]
+== OEBPS/images/thin-lines-web.svg (deflate, time 315532800, 432 bytes)
+<svg xmlns="http://www.w3.org/2000/svg" width="200pt" height="100pt" viewBox="0 0 200 100">
+  <g fill="none" stroke="#000000">
+    <path d="M10 15 L190 15" stroke-width="0.4"/>
+    <path d="M10 28 L190 28" stroke-width="0.1"/>
+    <path d="M10 45 L60 65 L110 45 L160 65" stroke-width="0.4"/>
+    <path d="M10 70 C60 95 140 95 190 70" stroke-width="0.1"/>
+  </g>
+  <rect x="150" y="40" width="30" height="20" fill="#b3b3b3"/>
+</svg>
+== OEBPS/images/thin-lines.svg (deflate, time 315532800, 485 bytes)
+<svg xmlns="http://www.w3.org/2000/svg" width="120pt" height="50pt" viewBox="0 0 120 50">
+  <path d="M10 15 L110 15" fill="none" stroke="#000000" stroke-width="2.7"/>
+  <path d="M10 15 L110 15" fill="none" stroke="#ffffff" stroke-width="1.9"/>
+  <path d="M10 35 L109.6 35" fill="none" stroke="#000000" stroke-width="0.4"/>
+  <path d="M106 31.5 Q108 34.4 110 35 Q108 35.6 106 38.5" fill="none" stroke="#000000" stroke-width="0.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
 == OEBPS/images/trns-gray.png (deflate, time 315532800, 84 bytes)
 [binary: 84 bytes, SHA-256 d46e076ef1e3cb087497ad99bfcfc6593c999adbff01b869e83a01e05d55ef9c]
 == OEBPS/images/trns-palette.png (deflate, time 315532800, 110 bytes)

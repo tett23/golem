@@ -152,7 +152,8 @@ pathDrawingTests =
                     forM_ ["/ShadingType 2", "/ShadingType 3", "/Alt (Alt from Emet)", "/BBox [0 0 50 50]"] $ \needle ->
                       assertBool (show needle) (needle `BS.isInfixOf` pdf)
                     ops <- inflateAll pdf
-                    let atSize stream = any (\line -> "q 50 0 0 50 " `BS.isPrefixOf` line && " Do Q" `BS.isSuffixOf` line) (BS8.lines stream)
+                    -- the form is 50 by 50 at its own size, so the cm does not scale it (golem-pdf ADR 0022)
+                    let atSize stream = any (\line -> "q 1 0 0 1 " `BS.isPrefixOf` line && " Do Q" `BS.isSuffixOf` line) (BS8.lines stream)
                     assertBool "place the figure at its declared physical size" (any atSize ops)
                     let afterFirst = snd . BS.breakSubstring "/Sh1 sh"
                     assertBool "draw both clipped shadings in order" (any (BS.isInfixOf "/Sh2 sh" . afterFirst) ops)

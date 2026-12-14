@@ -1,0 +1,17 @@
+chapters = ["front.gm", "01-peano.gm", "02-rules.gm", "03-lambda.gm", "04-stlc.gm", "05-curry-howard.gm", "06-polymorphism.gm", "07-subtyping.gm", "08-ts-types.gm", "09-ts-type-level.gm", "10-appendix.gm"]
+
+[metadata]
+id = "urn:uuid:1b46865f-d304-4b92-98b0-0d274a6aaaea"
+title = "ペアノ数から型システムへ"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

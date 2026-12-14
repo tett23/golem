@@ -18,3 +18,5 @@ modules/golem-pdf/src/Golem/Pdf/Writer.hs	writePdfWith	docs/adr/0252-draw-and-se
 # golem-lsp ADR 0004 adds evReassemble to Evaluated; the product reassembles
 # through evAssembleWith, the tests through evReassemble.
 modules/golem-evaluate/src/Golem/Evaluate.hs	evReassemble	docs/golem-lsp/adr/0004-stale-s1-diagnostics.md
+modules/golem-parser/src/Golem/Parser/Anchor.hs	anchorV1	docs/adr/0663-layout-source-map.md
+modules/golem-parser/src/Golem/Parser/Anchor.hs	resolveAnchorV1	docs/adr/0663-layout-source-map.md

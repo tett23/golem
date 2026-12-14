@@ -1,0 +1,85 @@
+{
+  "dpi": 96,
+  "box": "bleed",
+  "plates": {
+    "C": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "M": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Y": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "K": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "OP Varnish": {
+      "kind": "gray",
+      "bits": 16
+    },
+    "Pseudo Emboss": {
+      "kind": "gray",
+      "bits": 16
+    },
+    "Relief Height": {
+      "kind": "gray",
+      "bits": 16
+    }
+  },
+  "delivery": {
+    "C": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "M": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Y": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "K": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "OP Varnish": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        16
+      ]
+    },
+    "Pseudo Emboss": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        16
+      ]
+    },
+    "Relief Height": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        16
+      ]
+    }
+  }
+}

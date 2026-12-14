@@ -1,0 +1,17 @@
+chapters = ["front.gm", "part1.gm", "01-groups.gm", "02-subgroups.gm", "03-homomorphisms.gm", "04-actions.gm", "05-sylow.gm", "06-solvable.gm", "07-abelian-free.gm", "part2.gm", "08-posets.gm", "09-modular.gm", "10-complete-boolean.gm", "11-galois-connections.gm", "part3.gm", "12-subgroup-lattices.gm", "13-notation.gm"]
+
+[metadata]
+id = "urn:uuid:bd0c098e-bab0-472b-bd2c-2db2e1065dc9"
+title = "群と束"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

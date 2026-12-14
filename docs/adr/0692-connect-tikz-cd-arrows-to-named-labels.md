@@ -1,6 +1,6 @@
 # ADR 0692: tikz-cd の矢印をラベルの名前で接続する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

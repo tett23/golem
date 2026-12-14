@@ -17,6 +17,7 @@ library
   hs-source-dirs:   src
   exposed-modules:
     Golem.Parser
+    Golem.Parser.Anchor
     Golem.Parser.AST
     Golem.Parser.CST
     Golem.Parser.Convert
@@ -38,7 +39,7 @@ test-suite golem-parser-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AstShapeSpec CSTSpec DivSpec JoinTextSpec ParserSpec LowerSpec LabelSafetySpec ExprKeywordSpec SourceSettingsSpec SplatEscapeSpec StrippedGrammar
+  other-modules:    AnchorSpec AstShapeSpec CSTSpec DivSpec JoinTextSpec ParserSpec LowerSpec LabelSafetySpec ExprKeywordSpec SourceSettingsSpec SplatEscapeSpec StrippedGrammar
   build-depends:
     , base
     , bytestring

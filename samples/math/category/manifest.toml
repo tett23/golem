@@ -1,0 +1,17 @@
+chapters = ["front.gm", "01-categories.gm", "02-morphisms.gm", "03-functors.gm", "04-natural.gm", "05-products.gm", "06-pullbacks.gm", "07-limits.gm", "08-yoneda.gm", "09-adjunctions.gm", "10-monads.gm", "11-notation.gm"]
+
+[metadata]
+id = "urn:uuid:04700000-0000-4000-8000-0000000000b2"
+title = "圏論入門"
+language = "ja"
+date = 2026-12-09
+
+[[metadata.creators]]
+name = "Golem 数式組版の試作"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.text]

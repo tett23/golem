@@ -318,7 +318,7 @@ CSL（Citation Style Language）は、引用と参考文献の一覧の書式を
 CSL-JSON[index reading=しーえすえるじぇいそん: CSL-JSON] は、CSL が書式を当てる対象の文献のデータを、JSON という形式で書いたものです [cite csl-json][note: CSL-JSON のスキーマ。[code: https://github.com/citation-style-language/schema]]。
 Zotero のような文献管理のソフトウェアの多くが、文献の一覧を CSL-JSON で書き出せます。
 
-Golem が読むのは、このうち CSL-JSON の文献のデータだけです。
+Golem の組版では、CSL-JSON の文献のデータを読みます。
 CSL の書式のファイルは読まず、一覧は Golem が持つ一種類の書式で組みます。
 書式を選ぶ機能は、今の Golem にはありません。
 
@@ -327,6 +327,16 @@ CSL の書式のファイルは読まず、一覧は Golem が持つ一種類の
 ```toml
 bibliography = ["references.json"]
 ```
+
+BibTeX の文献データがあれば、ターミナルで次のように実行して CSL-JSON に変換します。
+この例では、UTF-8 で保存した [code: refs.bib] から、新しい [code: references.json] を作ります。
+
+```sh
+golem import bibtex refs.bib --output references.json
+```
+
+変換後も、原稿で使う引用キーは同じです。
+変換時に警告が出たら、ターミナルに表示された入力の位置と、出力ファイルの中身を確かめてください。
 
 CSL-JSON は、文献を一件ずつ JSON のオブジェクト（波括弧で囲んだ、名前と値の組の集まり）にし、それを角括弧で囲んで並べた配列です。
 このマニュアルの参考文献のデータは、次のように始まります。

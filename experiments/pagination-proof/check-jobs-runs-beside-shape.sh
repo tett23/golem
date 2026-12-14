@@ -1,8 +1,8 @@
 #!/bin/sh
 # Root ADR 0352: the lines of the modules of Golem.Typeset.Flow
-# (Flow/*.hs) that JobsRunsBeside reads are each once in them: besideParagraphs takes the keys of beside from the unit after the
-# figure, passes over the units besideControlFlow gives flows and ends at
-# anything else; numberFigure sets beside a wrapped figure the paragraphs
+# (Flow/*.hs) that JobsRunsBeside reads: besideParagraphs takes the keys of
+# beside from the unit after the figure, passes over the units
+# besideControlFlow gives flows and ends at anything else; numberFigure sets beside a wrapped figure the paragraphs
 # of besideRows, which are those of besideParagraphs, and its FContinued has
 # their lines past narrowCount; numberUnit numbers every unit that is not a
 # table by numberOther and headingAndTocLines, which adds no flow;
@@ -16,6 +16,22 @@ flow=$(mktemp)
 trap 'rm -f "$flow"' EXIT
 cat "$dir"/*.hs > "$flow"
 status=0
+# A guard such as "| otherwise = []" occurs in unrelated functions.
+# Compare the full definition, including the order of its guards.
+beside=$(awk '
+  /^[^[:space:]]/ { in_definition = /^besideParagraphs .*=/ }
+  in_definition { print }
+' "$dir/Frames.hs")
+expected='besideParagraphs units beside = go . (+ 1)
+  where
+    go j
+      | Map.member j beside = j : go (j + 1)
+      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = go (j + 1)
+      | otherwise = []'
+if [ "$beside" != "$expected" ]; then
+  echo "JobsRunsBeside does not match besideParagraphs in $dir/Frames.hs" >&2
+  status=1
+fi
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)
   if [ "$count" != 1 ]; then
@@ -23,10 +39,6 @@ while IFS= read -r line; do
     status=1
   fi
 done <<'EOF2'
-besideParagraphs units beside = go . (+ 1)
-      | Map.member j beside = j : go (j + 1)
-      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = go (j + 1)
-      | otherwise = []
 besideRows fe cu i = snd (mapAccumL step (i, 0) paras)
     paras = [(j, c, off) | j <- besideParagraphs unitAt besides i, let (c, off) = besides Map.! j]
             parasAt = besideRows fe cu i

@@ -1,0 +1,418 @@
+@nonumber
+@label ch-appendix
+# 付録　規則の一覧
+
+@nonumber
+## この付録について
+
+本文で導入した推論規則を、章ごとに、導入した順に並べる。規則の名前は本文と同じである。各規則の意味と使い方は、各節の冒頭に示した章を見てほしい。前の章で導入した規則と同じ名前の規則は、最初の章にだけ載せた。導出木の例は本文にだけ載せ、ここには規則そのものだけを置く。
+
+@nonumber
+## 帰納的定義と推論規則の規則
+
+第 [ref-number ch-rules] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}} \qquad \infrule{N‐Succ}{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}} \qquad \infrule{P‐Zero}{m\ \mathsf{nat}}{\mathsf{plus}(m, \mathsf{Z}, m)}
+```
+
+@nonumber
+```math
+\infrule{P‐Succ}{\mathsf{plus}(m, n, p)}{\mathsf{plus}(m, \mathsf{S}\,n, \mathsf{S}\,p)} \qquad \infrule{E‐Zero}{}{\mathsf{Z}\ \mathsf{even}}
+```
+
+@nonumber
+```math
+\infrule{E‐Succ}{n\ \mathsf{odd}}{\mathsf{S}\,n\ \mathsf{even}} \qquad \infrule{O‐Succ}{n\ \mathsf{even}}{\mathsf{S}\,n\ \mathsf{odd}}
+```
+
+@nonumber
+```math
+\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}} \qquad \infrule{Tr‐Node}{t_1\ \mathsf{tree} \qquad t_2\ \mathsf{tree}}{\mathsf{node}(t_1, t_2)\ \mathsf{tree}}
+```
+
+@nonumber
+```math
+\infrule{St‐Empty}{}{\varepsilon\ \mathsf{str}} \qquad \infrule{St‐Snoc}{w\ \mathsf{str}}{w a\ \mathsf{str}} \qquad \infrule{D‐Empty}{}{\delta^{*}(q, \varepsilon) = q}
+```
+
+@nonumber
+```math
+\infrule{D‐Step}{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}
+```
+
+@nonumber
+## 型なしラムダ計算の規則
+
+第 [ref-number ch-lambda] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{FV‐Var}{}{x \in \mathrm{FV}(x)} \qquad \infrule{FV‐Abs}{x \in \mathrm{FV}(M) \qquad x \neq y}{x \in \mathrm{FV}(\lambda y.\, M)}
+```
+
+@nonumber
+```math
+\infrule{FV‐AppL}{x \in \mathrm{FV}(M)}{x \in \mathrm{FV}(M\, N)} \qquad \infrule{FV‐AppR}{x \in \mathrm{FV}(N)}{x \in \mathrm{FV}(M\, N)}
+```
+
+@nonumber
+```math
+\infrule{R‐Beta}{}{(\lambda x.\, M)\, N \to_\beta M[x := N]} \qquad \infrule{R‐Abs}{M \to_\beta M'}{\lambda x.\, M \to_\beta \lambda x.\, M'}
+```
+
+@nonumber
+```math
+\infrule{R‐AppL}{M \to_\beta M'}{M\, N \to_\beta M'\, N} \qquad \infrule{R‐AppR}{N \to_\beta N'}{M\, N \to_\beta M\, N'}
+```
+
+@nonumber
+## 単純型付きラムダ計算の規則
+
+第 [ref-number ch-stlc] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{T‐Var}{x{:}A \in \Gamma}{\Gamma \vdash x : A} \qquad \infrule{T‐Abs}{\Gamma, x{:}A \vdash M : B}{\Gamma \vdash \lambda x{:}A.\, M : A \to B}
+```
+
+@nonumber
+```math
+\infrule{T‐App}{\Gamma \vdash M : A \to B \qquad \Gamma \vdash N : A}{\Gamma \vdash M\, N : B}
+```
+
+@nonumber
+```math
+\infrule{T‐True}{}{\Gamma \vdash \mathsf{true} : \mathsf{Bool}} \qquad \infrule{T‐False}{}{\Gamma \vdash \mathsf{false} : \mathsf{Bool}}
+```
+
+@nonumber
+```math
+\infrule{T‐If}{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : A \qquad \Gamma \vdash N_2 : A}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A} \qquad \infrule{T‐Zero}{}{\Gamma \vdash \mathsf{0} : \mathsf{Nat}}
+```
+
+@nonumber
+```math
+\infrule{T‐Succ}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{succ}\ M : \mathsf{Nat}} \qquad \infrule{T‐Pred}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{pred}\ M : \mathsf{Nat}}
+```
+
+@nonumber
+```math
+\infrule{T‐IsZero}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{iszero}\ M : \mathsf{Bool}} \qquad \infrule{E‐App1}{M \longrightarrow M'}{M\, N \longrightarrow M'\, N}
+```
+
+@nonumber
+```math
+\infrule{E‐App2}{N \longrightarrow N'}{v\, N \longrightarrow v\, N'} \qquad \infrule{E‐AppAbs}{}{(\lambda x{:}A.\, M)\, v \longrightarrow M[x := v]}
+```
+
+@nonumber
+```math
+\infrule{E‐IfTrue}{}{\mathsf{if}\ \mathsf{true}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_1}
+```
+
+@nonumber
+```math
+\infrule{E‐IfFalse}{}{\mathsf{if}\ \mathsf{false}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_2}
+```
+
+@nonumber
+```math
+\infrule{E‐If}{M \longrightarrow M'}{\mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow \mathsf{if}\ M'\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2}
+```
+
+@nonumber
+```math
+\infrule{E‐Pred}{M \longrightarrow M'}{\mathsf{pred}\ M \longrightarrow \mathsf{pred}\ M'} \qquad \infrule{E‐PredZero}{}{\mathsf{pred}\ \mathsf{0} \longrightarrow \mathsf{0}}
+```
+
+@nonumber
+```math
+\infrule{E‐PredSucc}{}{\mathsf{pred}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathit{nv}}
+```
+
+@nonumber
+```math
+\infrule{E‐IsZero}{M \longrightarrow M'}{\mathsf{iszero}\ M \longrightarrow \mathsf{iszero}\ M'}
+```
+
+@nonumber
+```math
+\infrule{E‐IsZeroZero}{}{\mathsf{iszero}\ \mathsf{0} \longrightarrow \mathsf{true}}
+```
+
+@nonumber
+```math
+\infrule{E‐IsZeroSucc}{}{\mathsf{iszero}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathsf{false}}
+```
+
+@nonumber
+```math
+\infrule{T‐Fix}{\Gamma \vdash M : A \to A}{\Gamma \vdash \mathsf{fix}\ M : A}
+```
+
+@nonumber
+## カリー・ハワード対応の規則
+
+第 [ref-number ch-ch] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{Ax}{A \in \Gamma}{\Gamma \vdash A} \qquad \infrule{{\to}I}{\Gamma, A \vdash B}{\Gamma \vdash A \to B} \qquad \infrule{{\to}E}{\Gamma \vdash A \to B \qquad \Gamma \vdash A}{\Gamma \vdash B}
+```
+
+@nonumber
+```math
+\infrule{{\land}I}{\Gamma \vdash A \qquad \Gamma \vdash B}{\Gamma \vdash A \land B} \qquad \infrule{{\land}E_1}{\Gamma \vdash A \land B}{\Gamma \vdash A} \qquad \infrule{{\land}E_2}{\Gamma \vdash A \land B}{\Gamma \vdash B}
+```
+
+@nonumber
+```math
+\infrule{{\lor}I_1}{\Gamma \vdash A}{\Gamma \vdash A \lor B} \qquad \infrule{{\lor}I_2}{\Gamma \vdash B}{\Gamma \vdash A \lor B} \qquad \infrule{{\bot}E}{\Gamma \vdash \bot}{\Gamma \vdash C}
+```
+
+@nonumber
+```math
+\infrule{{\lor}E}{\Gamma \vdash A \lor B \qquad \Gamma, A \vdash C \qquad \Gamma, B \vdash C}{\Gamma \vdash C} \qquad \infrule{T‐Pair}{\Gamma \vdash M : A \qquad \Gamma \vdash N : B}{\Gamma \vdash \langle M, N \rangle : A \times B}
+```
+
+@nonumber
+```math
+\infrule{T‐Abort}{\Gamma \vdash M : \bot}{\Gamma \vdash \mathsf{abort}\, M : C} \qquad \infrule{T‐Fst}{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_1 M : A} \qquad \infrule{T‐Snd}{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_2 M : B}
+```
+
+@nonumber
+```math
+\infrule{T‐Inl}{\Gamma \vdash M : A}{\Gamma \vdash \mathsf{inl}\, M : A + B} \qquad \infrule{T‐Inr}{\Gamma \vdash M : B}{\Gamma \vdash \mathsf{inr}\, M : A + B}
+```
+
+@nonumber
+```math
+\infrule{T‐Case}{\Gamma \vdash M : A + B \qquad \Gamma, x : A \vdash N_1 : C \qquad \Gamma, y : B \vdash N_2 : C}{\Gamma \vdash \mathsf{case}(M;\, x.N_1;\, y.N_2) : C}
+```
+
+@nonumber
+## 多相の規則
+
+第 [ref-number ch-poly] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{T‐TAbs}{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A} \qquad \infrule{T‐TApp}{\Gamma \vdash M : \forall \alpha.\, A}{\Gamma \vdash M\, [B] : A[\alpha := B]}
+```
+
+@nonumber
+```math
+\infrule{HM‐Var}{x : \sigma \in \Gamma}{\Gamma \vdash x : \sigma} \qquad \infrule{HM‐Inst}{\Gamma \vdash M : \forall \alpha.\, \sigma}{\Gamma \vdash M : \sigma[\alpha := \tau]} \qquad \infrule{HM‐Gen}{\Gamma \vdash M : \sigma}{\Gamma \vdash M : \forall \alpha.\, \sigma}
+```
+
+@nonumber
+```math
+\infrule{HM‐Abs}{\Gamma, x : \tau_1 \vdash M : \tau_2}{\Gamma \vdash \lambda x.\, M : \tau_1 \to \tau_2} \qquad \infrule{HM‐App}{\Gamma \vdash M : \tau_1 \to \tau_2 \qquad \Gamma \vdash N : \tau_1}{\Gamma \vdash M\, N : \tau_2}
+```
+
+@nonumber
+```math
+\infrule{HM‐Let}{\Gamma \vdash M : \sigma \qquad \Gamma, x : \sigma \vdash N : \tau}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau} \qquad \infrule{HM‐Var'}{x : \sigma \in \Gamma \qquad \sigma \geq \tau}{\Gamma \vdash x : \tau}
+```
+
+@nonumber
+```math
+\infrule{HM‐Let'}{\Gamma \vdash M : \tau_1 \qquad \Gamma, x : \mathrm{Gen}(\Gamma, \tau_1) \vdash N : \tau_2}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau_2} \qquad \infrule{C‐Var}{x : \tau \in \Gamma}{\Gamma \vdash x : \tau \mid \emptyset}
+```
+
+@nonumber
+```math
+\infrule{C‐Abs}{\Gamma, x : \alpha \vdash M : \tau \mid C}{\Gamma \vdash \lambda x.\, M : \alpha \to \tau \mid C} \qquad \infrule{C‐App}{\Gamma \vdash M : \tau_1 \mid C_1 \qquad \Gamma \vdash N : \tau_2 \mid C_2}{\Gamma \vdash M\, N : \beta \mid C_1 \cup C_2 \cup \{\tau_1 = \tau_2 \to \beta\}}
+```
+
+@nonumber
+```math
+\infrule{U‐Empty}{}{\emptyset \Downarrow [\,]} \qquad \infrule{U‐Same}{C \Downarrow \theta}{\{\tau = \tau\} \cup C \Downarrow \theta}
+```
+
+@nonumber
+```math
+\infrule{U‐VarL}{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\alpha = \tau\} \cup C \Downarrow \theta \circ [\alpha := \tau]}
+```
+
+@nonumber
+```math
+\infrule{U‐VarR}{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\tau = \alpha\} \cup C \Downarrow \theta \circ [\alpha := \tau]}
+```
+
+@nonumber
+```math
+\infrule{U‐Arrow}{\{\tau_1 = \tau'_1,\ \tau_2 = \tau'_2\} \cup C \Downarrow \theta}{\{\tau_1 \to \tau_2 = \tau'_1 \to \tau'_2\} \cup C \Downarrow \theta}
+```
+
+@nonumber
+## 部分型の規則
+
+第 [ref-number ch-sub] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{T‐Sub}{\Gamma \vdash M : S \qquad S <: T}{\Gamma \vdash M : T} \qquad \infrule{S‐Refl}{}{S <: S} \qquad \infrule{S‐Trans}{S <: U \qquad U <: T}{S <: T}
+```
+
+@nonumber
+```math
+\infrule{S‐Top}{}{S <: \mathsf{Top}}
+```
+
+@nonumber
+```math
+\infrule{T‐Rcd}{\Gamma \vdash M_i : T_i \quad (i \in 1..n)}{\Gamma \vdash \{\, l_i = M_i \,\}_{i \in 1..n} : \{\, l_i : T_i \,\}_{i \in 1..n}}
+```
+
+@nonumber
+```math
+\infrule{T‐Proj}{\Gamma \vdash M : \{\, l_i : T_i \,\}_{i \in 1..n}}{\Gamma \vdash M.l_j : T_j}
+```
+
+@nonumber
+```math
+\infrule{S‐RcdWidth}{}{\{\, l_i : T_i \,\}_{i \in 1..n+k} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+```
+
+@nonumber
+```math
+\infrule{S‐RcdDepth}{S_i <: T_i \quad (i \in 1..n)}{\{\, l_i : S_i \,\}_{i \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+```
+
+@nonumber
+```math
+\infrule{S‐RcdPerm}{\{\, k_j : S_j \,\}_{j \in 1..n} \text{ は } \{\, l_i : T_i \,\}_{i \in 1..n} \text{ の並べ替え}}{\{\, k_j : S_j \,\}_{j \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+```
+
+@nonumber
+```math
+\infrule{S‐Arrow}{T_1 <: S_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2} \qquad \infrule{S‐Ref}{S <: T \qquad T <: S}{\mathsf{Ref}\ S <: \mathsf{Ref}\ T}
+```
+
+@nonumber
+```math
+\infrule{S‐Bot}{}{\mathsf{Bot} <: T} \qquad \infrule{SA‐Top}{}{\mapsto S <: \mathsf{Top}} \qquad \infrule{SA‐Base}{}{\mapsto B <: B}
+```
+
+@nonumber
+```math
+\infrule{SA‐Arrow}{\mapsto T_1 <: S_1 \qquad \mapsto S_2 <: T_2}{\mapsto S_1 \to S_2 <: T_1 \to T_2}
+```
+
+@nonumber
+```math
+\infrule{SA‐Rcd}{\{\, l_i \,\}_{i} \subseteq \{\, k_j \,\}_{j} \qquad \mapsto S_j <: T_i \ \ (k_j = l_i)}{\mapsto \{\, k_j : S_j \,\}_{j \in 1..m} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+```
+
+@nonumber
+```math
+\infrule{TA‐App}{\Gamma \vdash_{\mathsf{a}} M : T_1 \to T_2 \qquad \Gamma \vdash_{\mathsf{a}} N : S \qquad \mapsto S <: T_1}{\Gamma \vdash_{\mathsf{a}} M\ N : T_2}
+```
+
+@nonumber
+## TypeScript の型と部分型の規則
+
+第 [ref-number ch-ts] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{S‐Lit}{\ell \text{ は基本型 } B \text{ のリテラル}}{\ell <: B} \qquad \infrule{S‐UnionL}{S_1 <: T \qquad S_2 <: T}{S_1 \mid S_2 <: T}
+```
+
+@nonumber
+```math
+\infrule{S‐UnionR1}{S <: T_1}{S <: T_1 \mid T_2} \qquad \infrule{S‐UnionR2}{S <: T_2}{S <: T_1 \mid T_2}
+```
+
+@nonumber
+```math
+\infrule{S‐InterL1}{S_1 <: T}{S_1 \;\&\; S_2 <: T} \qquad \infrule{S‐InterL2}{S_2 <: T}{S_1 \;\&\; S_2 <: T}
+```
+
+@nonumber
+```math
+\infrule{S‐InterR}{S <: T_1 \qquad S <: T_2}{S <: T_1 \;\&\; T_2}
+```
+
+@nonumber
+```math
+\infrule{N‐If}{\Gamma \vdash x : T \qquad \Gamma,\, x : T \downarrow P_g \vdash s_1 \qquad \Gamma,\, x : T \setminus P_g \vdash s_2}{\Gamma \vdash \mathtt{if}\ (g)\ s_1\ \mathtt{else}\ s_2}
+```
+
+@nonumber
+```math
+\infrule{S‐Unknown}{}{T <: \mathtt{unknown}} \qquad \infrule{S‐Never}{}{\mathtt{never} <: T}
+```
+
+@nonumber
+```math
+\infrule{S‐Method}{S_1 <: T_1 \text{ または } T_1 <: S_1 \qquad S_2 <: T_2}{\{\, m(x{:}S_1) : S_2 \,\} <: \{\, m(x{:}T_1) : T_2 \,\}}
+```
+
+@nonumber
+```math
+\infrule{S‐Array}{S <: T}{S[\,] <: T[\,]}
+```
+
+@nonumber
+## TypeScript の型レベル計算の規則
+
+第 [ref-number ch-tl] 章で導入した規則である。
+
+@nonumber
+```math
+\infrule{T‐BTAbs}{\Gamma, \alpha <: U \vdash M : A}{\Gamma \vdash \Lambda \alpha <: U.\, M : \forall \alpha <: U.\, A}
+```
+
+@nonumber
+```math
+\infrule{T‐BTApp}{\Gamma \vdash M : \forall \alpha <: U.\, A \qquad \Gamma \vdash B <: U}{\Gamma \vdash M\,[B] : A[\alpha := B]}
+```
+
+@nonumber
+```math
+\infrule{C‐True}{A <: B}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X}
+```
+
+@nonumber
+```math
+\infrule{C‐False}{A <: B\ \text{が成り立たない}}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow Y}
+```
+
+@nonumber
+```math
+\infrule{C‐Dist}{}{C[A_1 \mid A_2] \longrightarrow C[A_1] \mid C[A_2]} \qquad \infrule{C‐Never}{}{C[\mathtt{never}] \longrightarrow \mathtt{never}}
+```
+
+@nonumber
+```math
+\infrule{C‐Infer}{A <: P\sigma}{(A\ \mathtt{extends}\ P\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X\sigma}
+```
+
+@nonumber
+```math
+\infrule{M‐Map}{}{\{\, [K\ \mathtt{in}\ k_1 \mid \cdots \mid k_n] : F \,\} \longrightarrow \{\, k_1 : F_1;\ \ldots;\ k_n : F_n \,\}}
+```
+
+@nonumber
+```math
+\infrule{A‐Zero}{}{\mathtt{Add}\langle M, \overline{0} \rangle \Downarrow M} \qquad \infrule{A‐Succ}{\mathtt{Add}\langle M, P \rangle \Downarrow R}{\mathtt{Add}\langle M, \mathtt{Succ}\langle P \rangle \rangle \Downarrow \mathtt{Succ}\langle R \rangle}
+```
+
+@nonumber
+```math
+\infrule{M‐Zero}{}{\mathtt{Mul}\langle M, \overline{0} \rangle \Downarrow \overline{0}} \qquad \infrule{M‐Succ}{\mathtt{Mul}\langle M, P \rangle \Downarrow R \qquad \mathtt{Add}\langle R, M \rangle \Downarrow S}{\mathtt{Mul}\langle M, \mathtt{Succ}\langle P \rangle \rangle \Downarrow S}
+```
+
+@nonumber
+```math
+\infrule{L‐Zero}{}{\mathtt{Leq}\langle \overline{0}, N \rangle \Downarrow \mathtt{true}} \qquad \infrule{L‐Fail}{}{\mathtt{Leq}\langle \mathtt{Succ}\langle P \rangle, \overline{0} \rangle \Downarrow \mathtt{false}}
+```
+
+@nonumber
+```math
+\infrule{L‐Succ}{\mathtt{Leq}\langle P, Q \rangle \Downarrow b}{\mathtt{Leq}\langle \mathtt{Succ}\langle P \rangle, \mathtt{Succ}\langle Q \rangle \rangle \Downarrow b}
+```

@@ -1,6 +1,6 @@
 # ADR 0005: PDF の Producer に Golem の版を書く
 
-Status: accepted
+Status: superseded [{"part":"PDF 2.0 の文書情報辞書にも Producer を書く部分","by":["docs/adr/0686-select-pdf-2-0-output.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -883,7 +883,7 @@ readInspectionObjects bytes =
   fst <$> runM readObjects (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
   where
     readObjects = do
-      liftR (checkHeader bytes)
+      _ <- liftR (readHeaderVersion bytes)
       (xref, trailer) <- readXref bytes
       let doc = Doc bytes xref
           numbers = Set.toAscList (Set.fromList (concatMap sectionNumbers xref))
@@ -1265,13 +1265,24 @@ importPage n bytes = do
 
 importM :: Int -> ByteString -> M ImportedPage
 importM n bytes = do
-  liftR (checkHeader bytes)
+  headerVersion <- liftR (readHeaderVersion bytes)
   (xref, trailer) <- readXref bytes
   when (isJust (lookup "Encrypt" trailer)) (liftR (Left Encrypted))
   let doc = Doc bytes xref
   root <- maybe (badM "トレーラー") (resolve doc) (lookup "Root" trailer)
+  catalogVersion <- case look "Version" root of
+    Nothing -> pure headerVersion
+    Just v ->
+      attempt (resolve doc v) >>= \case
+        Right (VName version) | supportedVersion version -> pure version
+        _ -> pure headerVersion
+  let effectiveVersion = max headerVersion catalogVersion
   pagesRoot <- maybe (badM "ページの木") pure (look "Pages" root)
   (page, inh) <- pageAt doc n pagesRoot >>= either (liftR . Left . NoSuchPage n) pure
+  -- PDF 2.0 can set the output intent on a page (ISO 32000-2, 14.11.5).
+  -- Placing the page as a form would discard that intent.
+  when (effectiveVersion == "2.0" && maybe False (/= VNull) (lookup "OutputIntents" page)) $
+    badM "ページ単位の OutputIntents は使えません"
   userUnit <- maybe (pure Nothing) (fmap numberOf . resolve doc) (lookup "UserUnit" page)
   when (maybe False (/= 1) userUnit) (liftR (Left UnsupportedUserUnit))
   media <- maybe (badM "ページの大きさ") (boxOf doc) (inMediaBox inh)
@@ -1369,12 +1380,15 @@ importM n bytes = do
       }
 
 -- | @%PDF-1.0@ to @%PDF-1.7@ and @%PDF-2.0@.
-checkHeader :: ByteString -> R ()
-checkHeader b =
+readHeaderVersion :: ByteString -> R ByteString
+readHeaderVersion b =
   let v = BS.take 3 (BS.drop 5 b)
-   in if "%PDF-" `BS.isPrefixOf` b && (v `elem` ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "2.0"])
-        then Right ()
+   in if "%PDF-" `BS.isPrefixOf` b && supportedVersion v
+        then Right v
         else bad "ヘッダー"
+
+supportedVersion :: ByteString -> Bool
+supportedVersion v = v `elem` ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "2.0"]
 
 {- | The streams of the content of a page, decoded, in order, with the
 numbers of those that are objects. A stream named more than once is

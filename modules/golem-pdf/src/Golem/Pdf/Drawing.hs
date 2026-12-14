@@ -126,13 +126,13 @@ then each item. Fill colours use @sc@ and stroke colours @SC@ in the
 colour space GolemSRGB, which the resources must name.
 -}
 drawingContent :: Drawing -> ByteString
-drawingContent = drawingContentWithPrecision 4
+drawingContent = drawingContentWithPrecision 4 True
 
 {- | Avoid an intermediate four-digit RGB rounding before process-colour conversion.
 The ordinary writer retains its historical precision and byte output.
 -}
 drawingContentForRecoloring :: Drawing -> ByteString
-drawingContentForRecoloring = drawingContentWithPrecision 12
+drawingContentForRecoloring = drawingContentWithPrecision 12 False
 
 drawingGradients :: Drawing -> Map Gradient Int
 drawingGradients = gradientNames . concatMap gradients . drItems
@@ -149,8 +149,8 @@ drawingGradients = gradientNames . concatMap gradients . drItems
       OpGroup _ ops -> concatMap shadings ops
       _ -> []
 
-drawingContentWithPrecision :: Int -> Drawing -> ByteString
-drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
+drawingContentWithPrecision :: Int -> Bool -> Drawing -> ByteString
+drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items _) =
   BL.toStrict (B.toLazyByteString ("1 0 0 -1 0 " <> fixed h <> " cm\n/GolemSRGB cs /GolemSRGB CS\n" <> mconcat (map item items)))
   where
     sp = B.char7 ' '
@@ -204,7 +204,7 @@ drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
                   <> fixed (psDashOffset s)
                   <> " d"
                   <> nl
-            path = mconcat (map seg segs)
+            path = mconcat (map seg (strokeSegments p segs))
             op = case (ppFill p, ppStroke p) of
               (Just _, Just _) -> case ppFillRule p of NonZero -> "B"; EvenOdd -> "B*"
               (Just _, Nothing) -> case ppFillRule p of NonZero -> "f"; EvenOdd -> "f*"
@@ -237,6 +237,18 @@ drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
       OpFillColor c -> color "cs" c <> "sc" <> nl
       OpStrokeColor c -> color "CS" c <> "SC" <> nl
       OpShade g -> "/Sh" <> B.intDec (names Map.! g) <> " sh" <> nl
+    -- Preview can thicken an isolated horizontal or vertical line inside
+    -- a native-size SVG Form. Collinear control points keep the same path,
+    -- and fixed still writes both endpoints and the common axis as before.
+    strokeSegments PathPaint {ppFill = Nothing, ppStroke = Just stroke} [SegMove start@(x0, y0), SegLine end@(x1, y1)]
+      | straightCurves,
+        psWidth stroke > 0,
+        null (psDash stroke),
+        start /= end,
+        x0 == x1 || y0 == y1 =
+          let at fraction = (x0 + fraction * (x1 - x0), y0 + fraction * (y1 - y0))
+           in [SegMove start, SegCurve (at (1 / 4)) (at (3 / 4)) end]
+    strokeSegments _ segs = segs
     seg = \case
       SegMove p -> point p <> " m" <> nl
       SegLine p -> point p <> " l" <> nl

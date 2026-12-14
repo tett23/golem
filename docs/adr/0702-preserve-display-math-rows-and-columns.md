@@ -1,6 +1,6 @@
 # ADR 0702: ディスプレイ数式の行の原文と整列列を保持する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

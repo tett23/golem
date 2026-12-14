@@ -1,0 +1,195 @@
+@label ch-abelian
+# 有限アーベル群と自由群
+
+## 直積
+
+二つの群から新しい群を作るもっとも簡単な方法は、組をとることである。
+
+@label def-ab-product
+@style definition
+群 $G$, $H$ について、直積集合 $G \times H$ に成分ごとの演算 $(g, h)(g', h') = (gg', hh')$ を入れた群を、$G$ と $H$ の[strong: 直積]という。
+
+$(g, h)$ の位数は $g$ の位数と $h$ の位数の最小公倍数である。$(g, h)^k = (g^k, h^k)$ が単位元になるのは、$k$ が両方の位数で割り切れるときに限るからである。たとえば $\mathbb{Z}/2\mathbb{Z} \times \mathbb{Z}/2\mathbb{Z}$ の単位元以外の元の位数はすべて $2$ なので、これはクラインの四元群 $V_4$ と同型であり、$\mathbb{Z}/4\mathbb{Z}$ とは同型でない。群のなかに直積が隠れているかどうかは、次の命題で判定できる。
+
+@label prop-ab-internal
+@style proposition
+群 $G$ の正規部分群 $N$, $M$ が $N \cap M = \{e\}$ と $NM = G$ を満たすなら、写像 $N \times M \to G$, $(n, m) \mapsto nm$ は同型である。
+
+@style proof
+$n \in N$, $m \in M$ について、交換子 $nmn^{-1}m^{-1}$ は、$M$ の正規性から $M$ に、$N$ の正規性から $N$ に入るので、$e$ である。よって $nm = mn$ であり、写像は準同型になる。$nm = e$ なら $n = m^{-1} \in N \cap M = \{e\}$ なので単射であり、$NM = G$ から全射である。
+
+第5章の命題 [ref-number prop-syl-15] の証明は、位数 $15$ の群が $\mathbb{Z}/3\mathbb{Z} \times \mathbb{Z}/5\mathbb{Z}$ と同型であることを示していた。この群は巡回群でもある。一般に次が成り立つ。
+
+@label thm-ab-crt
+@style theorem
+（中国剰余定理）正の整数 $m$, $n$ について、$\mathbb{Z}/mn\mathbb{Z} \cong \mathbb{Z}/m\mathbb{Z} \times \mathbb{Z}/n\mathbb{Z}$ となるのは、$\gcd(m, n) = 1$ のときに限る。
+
+@style proof
+右辺の元の位数は、$m$ の約数と $n$ の約数の最小公倍数なので、$\operatorname{lcm}(m, n)$ を超えない。右辺が位数 $mn$ の巡回群であるためには、位数 $mn$ の元が要るので、$\operatorname{lcm}(m, n) = mn$、すなわち $\gcd(m, n) = 1$ が必要である。逆に $\gcd(m, n) = 1$ なら、元 $(1, 1)$ の位数は $\operatorname{lcm}(m, n) = mn$ なので、右辺は $(1, 1)$ で生成される巡回群であり、$\mathbb{Z}/mn\mathbb{Z}$ と同型である。
+
+## 有限アーベル群の基本定理
+
+この節では可換群を加法的に書き、直積を $\oplus$ で書いて直和と呼ぶ。有限な可換群は、巡回群の直和に分解される。
+
+@label thm-ab-fundamental
+@style theorem
+（有限アーベル群の基本定理）有限可換群 $A$ は、素数のべきを位数に持つ巡回群の直和と同型である。
+
+@label eq-ab-elementary
+```math
+A \cong \mathbb{Z}/p_1^{e_1}\mathbb{Z} \oplus \mathbb{Z}/p_2^{e_2}\mathbb{Z} \oplus \cdots \oplus \mathbb{Z}/p_k^{e_k}\mathbb{Z}
+```
+
+ここで $p_i$ は素数（等しいものがあってもよい）であり、組 $(p_1^{e_1}, \ldots, p_k^{e_k})$ は並べ替えを除いて $A$ で決まる。この組を $A$ の[strong: 単因子]という。
+
+証明は二段階に分かれる。第一段は素数ごとの分解である。$\lvert A \rvert = p_1^{m_1} \cdots p_r^{m_r}$（$p_i$ は相異なる素数）とし、$A(p_i) = \{\, a \in A \mid p_i^{m_i} a = 0 \,\}$ とおく。
+
+@label lem-ab-primary
+@style lemma
+$A = A(p_1) \oplus \cdots \oplus A(p_r)$ であり、$A(p_i)$ の位数は $p_i^{m_i}$ である。
+
+@style proof
+$n = \lvert A \rvert$, $n_i = n / p_i^{m_i}$ とおくと、$\gcd(n_1, \ldots, n_r) = 1$ なので、整数 $c_i$ で $\sum_i c_i n_i = 1$ となるものがある。$a \in A$ について $a = \sum_i c_i n_i a$ と書くと、$p_i^{m_i} c_i n_i a = c_i n a = 0$ なので $c_i n_i a \in A(p_i)$ であり、$A = \sum_i A(p_i)$ である。和が直和であることは、$A(p_i)$ の元の位数が $p_i$ のべき、ほかの $A(p_j)$ の和の元の位数が $p_i$ と素であることから従う。位数については、$A(p_i)$ の元の位数は $p_i$ のべきなので、コーシーの定理（第5章のシローの定理の特別な場合）により $\lvert A(p_i) \rvert$ も $p_i$ のべきであり、直和の位数が $n$ であることから $p_i^{m_i}$ に等しい。
+
+第二段は、$p$ 群である可換群を巡回群の直和に分けることである。$A$ を位数 $p^m$ の可換群とし、位数が最大の元 $a$ をとる。すると、$A = \langle a \rangle \oplus B$ となる部分群 $B$ があることが示せる。$B$ の位数は $A$ より小さいので、帰納法により $B$ も巡回群の直和になる。$B$ の存在の証明は少し技巧的なので、ここでは省略する。
+
+一意性は、$p^i A = \{\, p^i a \mid a \in A \,\}$ の位数から単因子を読み取れることによる。$A \cong \bigoplus_j \mathbb{Z}/p^{e_j}\mathbb{Z}$ なら、$p^i A / p^{i+1} A$ の位数は $p$ の（指数 $e_j$ が $i$ より大きい $j$ の個数）乗である。左辺は $A$ だけで決まるので、各 $e$ について $e_j = e$ となる $j$ の個数も $A$ で決まる。
+
+中国剰余定理を使って、同じ素数でない単因子を一つの巡回群にまとめていくと、基本定理を次の形にも書ける。
+
+@label eq-ab-invariant
+```math
+A \cong \mathbb{Z}/d_1\mathbb{Z} \oplus \mathbb{Z}/d_2\mathbb{Z} \oplus \cdots \oplus \mathbb{Z}/d_l\mathbb{Z}, \qquad d_1 \mid d_2 \mid \cdots \mid d_l
+```
+
+式 [ref-number eq-ab-invariant] の $d_1, \ldots, d_l$ ($d_1 > 1$) も $A$ で決まり、[strong: 不変因子]と呼ばれる。いちばん大きい $d_l$ は、$A$ の元の位数の最大値である。
+
+@label ex-ab-72
+@style example
+位数 $72 = 2^3 \cdot 3^2$ の可換群を分類する。$2$ の部分の単因子は $3$ の分割 $3 = 2 + 1 = 1 + 1 + 1$ に対応して $(8)$, $(4, 2)$, $(2, 2, 2)$ の三通り、$3$ の部分は $2$ の分割に対応して $(9)$, $(3, 3)$ の二通りある。したがって位数 $72$ の可換群は、同型を除いて $3 \times 2 = 6$ 個ある。それぞれの単因子と不変因子を表 [ref-number tab-ab-72] に示す。
+
+@label tab-ab-72
+@caption 位数 72 の可換群
+| 単因子 | 不変因子 | 元の位数の最大値 |
+|:---:|:---:|:---:|
+| $8,\ 9$ | $72$ | $72$ |
+| $8,\ 3,\ 3$ | $3,\ 24$ | $24$ |
+| $4,\ 2,\ 9$ | $2,\ 36$ | $36$ |
+| $4,\ 2,\ 3,\ 3$ | $6,\ 12$ | $12$ |
+| $2,\ 2,\ 2,\ 9$ | $2,\ 2,\ 18$ | $18$ |
+| $2,\ 2,\ 2,\ 3,\ 3$ | $2,\ 6,\ 6$ | $6$ |
+
+不変因子は、単因子を素数ごとに大きい順に並べ、各素数からいちばん大きいものを一つずつとって掛けたものを $d_l$ とし、残りについて同じことを繰り返して得られる。たとえば $4, 2, 3, 3$ からは、$d_2 = 4 \cdot 3 = 12$, $d_1 = 2 \cdot 3 = 6$ である。
+
+## 自由群
+
+ここからは非可換な群に戻る。どんな関係も満たさない群、すなわち自由群を作る。
+
+集合 $S$ を文字の集合とし、各 $s \in S$ に対して新しい文字 $s^{-1}$ を用意する。$s$ と $s^{-1}$ の有限列を[strong: 語]という。語のなかで $s s^{-1}$ や $s^{-1} s$ が隣り合う箇所を消す操作を、できなくなるまで繰り返したものを[strong: 簡約語]という。消す順序によらず同じ簡約語に行き着くことが示せる。空の語も簡約語であり、$e$ と書く。
+
+@label def-ab-free
+@style definition
+$S$ 上の簡約語の全体に、「つないでから簡約する」という演算を入れたものを、$S$ 上の[strong: 自由群]といい、$F(S)$ と書く。$S$ が $n$ 個の元からなるとき、$F_n$ とも書く。
+
+$F(S)$ の単位元は空の語であり、語 $s_1^{\epsilon_1} \cdots s_k^{\epsilon_k}$ の逆元は $s_k^{-\epsilon_k} \cdots s_1^{-\epsilon_1}$ である。$F_1$ は $\mathbb{Z}$ と同型である。$F_2$ の二つの文字を $a$, $b$ とすると、$ab$ と $ba$ はどちらも簡約語で、異なるので、$F_2$ は可換でない。
+
+$F_2$ の $\{a, b\}$ に関するケイリーグラフは、図 [ref-number fig-ab-tree] のような木になる。各頂点から四本の辺が出ており、輪が一つもない。輪がないことは、簡約語の表し方が一意であることを、図の言葉で言い換えたものである。
+
+@label fig-ab-tree
+```tikz caption="自由群 $F_2$ のケイリーグラフ（青は $a$、赤は $b$）" alt="中心の e から左右に青の辺、上下に赤の辺が出て、それぞれの先からさらに半分の長さの辺が三方向に出る、二段の木"
+\node[circle, fill, inner sep=1.2pt, label=below left:$e$] (o) at (0,0) {};
+\foreach \x/\y/\n in {2/0/a, -2/0/A, 0/2/b, 0/-2/B} { \node[circle, fill, inner sep=1.2pt] (\n) at (\x,\y) {}; }
+\draw[->, blue, thick] (o) -- (a);
+\draw[->, blue, thick] (A) -- (o);
+\draw[->, red, thick] (o) -- (b);
+\draw[->, red, thick] (B) -- (o);
+\node[below right] at (a) {$a$};
+\node[below left] at (A) {$a^{-1}$};
+\node[below right] at (b) {$b$};
+\node[above right] at (B) {$b^{-1}$};
+\draw[->, blue, thick] (2,0) -- (3,0);
+\draw[->, red, thick] (2,0) -- (2,1);
+\draw[->, red, thick] (2,-1) -- (2,0);
+\draw[->, blue, thick] (-3,0) -- (-2,0);
+\draw[->, red, thick] (-2,0) -- (-2,1);
+\draw[->, red, thick] (-2,-1) -- (-2,0);
+\draw[->, red, thick] (0,2) -- (0,3);
+\draw[->, blue, thick] (0,2) -- (1,2);
+\draw[->, blue, thick] (-1,2) -- (0,2);
+\draw[->, red, thick] (0,-3) -- (0,-2);
+\draw[->, blue, thick] (0,-2) -- (1,-2);
+\draw[->, blue, thick] (-1,-2) -- (0,-2);
+\node[right] at (3,0) {$a^2$};
+\node[above] at (2,1) {$ab$};
+\node[below] at (2,-1) {$ab^{-1}$};
+\node[above] at (0,3) {$b^2$};
+\node[right] at (1,2) {$ba$};
+\node[left] at (-1,2) {$ba^{-1}$};
+```
+
+自由群の基本的な性質は、文字の行き先を自由に決められることである。
+
+@label thm-ab-universal
+@style theorem
+（自由群の普遍性）集合 $S$、群 $G$、写像 $f \colon S \to G$ が与えられたとき、準同型 $\varphi \colon F(S) \to G$ で $\varphi \circ \iota = f$ を満たすものがただ一つある。ここで $\iota \colon S \to F(S)$ は、文字 $s$ に一文字の語 $s$ を対応させる写像である（図 [ref-number fig-ab-universal]）。
+
+@label fig-ab-universal
+```tikz caption="自由群の普遍性" alt="左上の S から右上の F(S) への ι、S から下の G への f、F(S) から G への破線の φ からなる三角形"
+\begin{tikzcd}[column sep=large, row sep=large]
+S \arrow[r, "\iota"] \arrow[dr, "f"'] & F(S) \arrow[d, dashed, "\varphi"] \\
+ & G
+\end{tikzcd}
+```
+
+@style proof
+$\varphi(s_1^{\epsilon_1} \cdots s_k^{\epsilon_k}) = f(s_1)^{\epsilon_1} \cdots f(s_k)^{\epsilon_k}$ と定める。$G$ のなかでは $f(s)f(s)^{-1} = e$ なので、簡約の前後で右辺は変わらず、$\varphi$ は準同型になる。$\varphi \circ \iota = f$ は定義から明らかである。$F(S)$ は $\iota(S)$ で生成されるので、準同型は $\iota(S)$ の上の値で決まり、一意性が従う。
+
+普遍性から、$S$ で生成される群 $G$ はどれも $F(S)$ の剰余群であることがわかる。$f$ を包含写像にとれば $\varphi$ は全射になり、第一同型定理により $G \cong F(S)/\ker\varphi$ となるからである。
+
+## 群の表示
+
+$F(S)$ の元の集合 $R$ について、$R$ を含む最小の正規部分群を $N(R)$ と書き、剰余群 $F(S)/N(R)$ を $\langle S \mid R \rangle$ と書く。$R$ の元を[strong: 関係子]と呼び、$\langle S \mid R \rangle$ を群の[strong: 表示]という。関係子 $w$ の代わりに等式 $w = e$ を書くことも多い。
+
+@label prop-ab-dyck
+@style proposition
+（フォン・ダイクの定理）群 $G$ と写像 $f \colon S \to G$ について、$R$ のすべての語が $f$ で $G$ の単位元に送られるなら、$f$ は準同型 $\langle S \mid R \rangle \to G$ を引き起こす。$G$ が $f(S)$ で生成されるなら、この準同型は全射である。
+
+@style proof
+定理 [ref-number thm-ab-universal] の $\varphi$ について、仮定から $R \subseteq \ker\varphi$ であり、核は正規部分群なので $N(R) \subseteq \ker\varphi$ である。よって $\varphi$ は $F(S)/N(R)$ 上の準同型を引き起こす。後半は $\varphi$ の像が $f(S)$ を含む部分群であることから従う。
+
+@label ex-ab-presentations
+@style example
+次の表示が成り立つ。
+
+```math
+\begin{align}
+\mathbb{Z}/n\mathbb{Z} &\cong \langle a \mid a^n \rangle \label{eq-ab-pres-cyclic} \\
+\mathbb{Z} \times \mathbb{Z} &\cong \langle a, b \mid aba^{-1}b^{-1} \rangle \label{eq-ab-pres-z2} \\
+D_n &\cong \langle r, s \mid r^n,\ s^2,\ srsr \rangle \label{eq-ab-pres-dn} \\
+Q_8 &\cong \langle i, j \mid i^4,\ i^2 j^{-2},\ j i j^{-1} i \rangle \label{eq-ab-pres-q8}
+\end{align}
+```
+
+式 [ref-number eq-ab-pres-dn] を確かめる。$P = \langle r, s \mid r^n, s^2, srsr \rangle$ とおく。第1章の式 [ref-number eq-gr-dihedral] により、$D_n$ の $r$ と $s$ は三つの関係子を単位元に送るので、フォン・ダイクの定理により全射 $P \to D_n$ がある。一方 $P$ のなかでは $sr = r^{-1}s$ なので、どの語も $s$ を右端へ集めて $r^k s^a$ ($0 \le k < n$, $a \in \{0, 1\}$) の形に書き直せ、$\lvert P \rvert \le 2n$ である。全射で $\lvert D_n \rvert = 2n$ なので、この全射は同型である。
+
+表示は群を有限の情報で書く便利な方法だが、二つの表示が同じ群を表すかどうか、あるいは与えられた語が単位元を表すかどうかを判定することは、一般には非常に難しい。後者は語の問題と呼ばれ、有限個の生成元と関係子で表示されていても、判定するアルゴリズムが存在しない群があることが知られている。
+
+## 演習問題
+
+@style exercise
+位数 $36$ の可換群を同型を除いてすべて挙げ、それぞれの単因子と不変因子を書け。
+
+@style exercise
+$(\mathbb{Z}/15\mathbb{Z})^{\times}$ と $(\mathbb{Z}/16\mathbb{Z})^{\times}$ を、有限アーベル群の基本定理の形に分解せよ。
+
+@style exercise
+有限可換群 $A$ が巡回群であることと、各素数 $p$ について位数 $p$ の元が高々 $p - 1$ 個であることは同値であることを示せ。
+
+@style exercise
+$F_2$ のなかで $ab$ と $ba$ が共役であることを示せ。一方、$ab$ と $ab^{-1}$ は共役でないことを、$F_2$ から $\mathbb{Z} \times \mathbb{Z}$ への準同型を使って示せ。
+
+@style exercise
+表示 $\langle a, b \mid a^2, b^2, (ab)^3 \rangle$ が $S_3$ と同型であることを示せ。
+
+@style exercise
+式 [ref-number eq-ab-pres-q8] の表示で、$k = ij$ とおくと $Q_8$ の乗積表（表 [ref-number tab-gr-q8]）の関係がすべて導かれることを確かめよ。

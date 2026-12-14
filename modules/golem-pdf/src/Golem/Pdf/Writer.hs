@@ -43,6 +43,7 @@ module Golem.Pdf.Writer
     FontProgram (..),
     Font (..),
     Document (..),
+    PdfVersion (..),
     PageLabelRange (..),
     PageLabelStyle (..),
     Obj,
@@ -54,6 +55,8 @@ module Golem.Pdf.Writer
     writePdfWith,
     writePdfWithImageDigests,
     writePdfFileWithImageDigests,
+    writePdfFileWithVersion,
+    writePdfWithVersion,
     parPages,
     pageStreamWithCarrier,
     markWithCarrier,
@@ -88,7 +91,7 @@ import Data.Text.Encoding qualified as TE
 import GHC.Conc (par, pseq)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), solidStroke)
-import Golem.Length (Sp (..))
+import Golem.Length (Sp (..), Unit (Pt), fromSp)
 import Golem.Pdf.Drawing
 import Golem.Pdf.Gradient
 import Golem.Pdf.Image
@@ -539,12 +542,12 @@ marks writes nothing. The tag of each leaf is the type of its element. The
 carrier gives the text of each outlined cluster its carrier font and code;
 a cluster it lacks is drawn without a text layer.
 -}
-pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
-pageStreamWithCarrier fontNames imageNames formNames tagOf shadingNames carrier contents =
+pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
+pageStreamWithCarrier fontNames imageNames forms tagOf shadingNames carrier contents =
   let (leaves, b) = go [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markWithCarrier fontNames imageNames formNames shadingNames carrier) . outlineSpans
+    marks = mconcat . map (markWithCarrier fontNames imageNames forms shadingNames carrier) . outlineSpans
     nl = B.char7 '\n'
     go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
     one ls = \case
@@ -582,8 +585,8 @@ outlineSpans = go
        in Rect l b (max (x + w) (x' + w') - l) (max (y + h) (y' + h') - b)
 
 -- | The operators of a mark, with the carrier of 'pageStreamWithCarrier'.
-markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
-markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
+markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
+markWithCarrier fontNames imageNames forms shadingNames carrier = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
@@ -720,9 +723,13 @@ markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
       Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
       RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
-      -- the form maps its crop box to the unit square (its Matrix), so it is placed as an image is
       Form f (Rect x y w h) ->
-        "q " <> num w <> " 0 0 " <> num h <> sp <> num x <> sp <> num y <> " cm /Fm" <> B.intDec (Map.findWithDefault 0 f formNames) <> " Do Q" <> nl
+        let (n, sx, sy, tx, ty) = case Map.lookup f forms of
+              Just (n', (fw, fh)) -> (n', factor fw w, factor fh h, exactPosition x, exactPosition y)
+              Nothing -> (0, num w, num h, num x, num y)
+         in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec n <> " Do Q" <> nl
+    factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
+    exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
     point (x, y) = num x <> sp <> num y
     curve (a, b, c) = point a <> sp <> point b <> sp <> point c <> " c" <> nl
     segment = \case
@@ -790,6 +797,10 @@ reference name, with their names (golem-pdf ADR 0018): only Japan Color
 registeredConditions :: [(Text, Text)]
 registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
 
+-- | The version selected for a PDF target (root ADR 0686).
+data PdfVersion = Pdf16 | Pdf17 | Pdf20
+  deriving stock (Eq, Show)
+
 {- | Writes the document: 'documentObjects', serialized, with the
 compressed content streams of the pages, in their order, passed through a
 function: 'parPages' computes them in parallel, 'id' in order (the tests of
@@ -804,9 +815,16 @@ writePdfWithImageDigests digests = serializePdf . documentObjectsWithImages parP
 
 -- | Write each object directly to disk and use its file position in the cross-reference table.
 writePdfFileWithImageDigests :: Map ImageRef ByteString -> Document -> FilePath -> IO ()
-writePdfFileWithImageDigests digests doc path =
-  let PdfObjects version objects trailerDict = documentObjectsWithImages parPages digests doc
-   in withBinaryFile path WriteMode $ \handle -> do
+writePdfFileWithImageDigests digests doc = writePdfObjectsFile (documentObjectsWithImages parPages digests doc)
+
+-- | 'writePdfWithVersion', written directly to disk as 'writePdfFileWithImageDigests'.
+writePdfFileWithVersion :: PdfVersion -> ([Text], [Text]) -> Map ImageRef ByteString -> Document -> FilePath -> IO ()
+writePdfFileWithVersion version people digests doc = writePdfObjectsFile (documentObjectsForVersion version people parPages digests doc)
+
+-- | Write the objects to disk one by one, with their file positions in the cross-reference table.
+writePdfObjectsFile :: PdfObjects -> FilePath -> IO ()
+writePdfObjectsFile (PdfObjects version objects trailerDict) path =
+  withBinaryFile path WriteMode $ \handle -> do
         B.hPutBuilder handle (pdfHeader (TE.encodeUtf8 version))
         reversedOffsets <-
           foldM
@@ -819,6 +837,12 @@ writePdfFileWithImageDigests digests doc path =
             (zip [1 ..] objects)
         xrefAt <- fromIntegral <$> hTell handle
         B.hPutBuilder handle (pdfEnd (reverse reversedOffsets) xrefAt trailerDict)
+
+{- | Writes the selected PDF version. The ordered creators and contributors
+supply the metadata for PDF 2.0. Colours and page boxes follow the target.
+-}
+writePdfWithVersion :: PdfVersion -> ([Text], [Text]) -> Map ImageRef ByteString -> Document -> ByteString
+writePdfWithVersion version people digests = serializePdf . documentObjectsForVersion version people parPages digests
 
 {- | Every element of a list sparked to weak head normal form, then each
 waited for in order, and the list itself (parList rseq of the parallel
@@ -896,8 +920,14 @@ ADR 0431), the glyphs of the vertical fonts at their own position vectors
 (golem-pdf ADR 0019).
 -}
 writtenPages :: Document -> (Document, [Page])
-writtenPages input =
-  let doc = printLinksAsText input
+writtenPages = writtenPagesFor True
+
+{- | 'writtenPages', printing the links as text only when asked: PDF 2.0
+keeps its links (root ADR 0686).
+-}
+writtenPagesFor :: Bool -> Document -> (Document, [Page])
+writtenPagesFor printLinks input =
+  let doc = (if printLinks then printLinksAsText else id) input
       aligned = map (alignVerticalGlyphs (docFonts doc))
    in (doc, [p {pageContent = (if docScreen doc then map screenContent else id) (aligned (pageContent p))} | p <- docPages doc])
 
@@ -943,13 +973,20 @@ markImages = \case
   _ -> []
 
 documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
-documentObjectsWithImages strategy imageDigests input =
-  let (doc, pages) = writtenPages input
+documentObjectsWithImages strategy imageDigests doc =
+  documentObjectsForVersion (if docScreen doc then Pdf17 else Pdf16) ([], []) strategy imageDigests doc
+
+documentObjectsForVersion :: PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsForVersion version people strategy imageDigests input =
+  let isPdf20 = version == Pdf20
+      (doc, pages) = writtenPagesFor (not isPdf20) input
       fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
       (imageOrder, imageNames, imageNamesByRef) = imageNumbering imageDigests pages
       fontNames = Map.fromList (zip fontOrder [1 ..])
-      formOrder = filter (`Map.member` docForms doc) (nub [f | p <- pages, m <- pageMarks p, f <- formsOf m])
-      formNames = Map.fromList (zip formOrder [1 ..])
+      formPlacements = concatMap formsOf marks
+      formOrder = filter (`Map.member` docForms doc) (nub (map fst formPlacements))
+      formExtents = Map.fromListWith (\(a, b) (c, d) -> (max a c, max b d)) [(f, (abs (fromSp Pt w), abs (fromSp Pt h))) | (f, Rect _ _ w h) <- formPlacements]
+      formNames = Map.fromList [(f, (n, formSize rotation box)) | ((f, _, rotation, box), n) <- zip forms [1 ..]]
       nPages = length pages
       pageObj i = 3 + 2 * i
       afterPages = 3 + 2 * nPages
@@ -964,11 +1001,18 @@ documentObjectsWithImages strategy imageDigests input =
       imageSizes = [(i, imageObjCount i) | i <- imageOrder]
       imageBase = Map.fromList (zip imageOrder (scanl (+) afterFonts (map snd imageSizes)))
       afterImages0 = afterFonts + sum (map snd imageSizes)
-      forms = [(f, fc) | f <- formOrder, Just fc <- [Map.lookup f (docForms doc)]]
+      forms =
+        [ (f, fc, rotation, renderBox rotation (formExtents Map.! f) box)
+        | f <- formOrder,
+          Just fc <- [Map.lookup f (docForms doc)],
+          let (rotation, box) = case fc of
+                DrawnForm d -> let (w, h) = drSize d in (0, (0, 0, w, h))
+                ImportedForm ip -> (ipRotate ip, ipBox ip)
+        ]
       -- one sRGB profile for images without a profile, PDF figures and drawings (ADR 0009)
       needSrgb =
         any defaultSrgb [img | i <- imageOrder, Just img <- [imageOf i]]
-          || any (\case (_, DrawnForm _) -> True; (_, ImportedForm ip) -> any ((== 0) . fst) (ipObjects ip)) forms
+          || any (\case (_, DrawnForm _, _, _) -> True; (_, ImportedForm ip, _, _) -> any ((== 0) . fst) (ipObjects ip)) forms
           || screenRgb
       srgbRef = afterImages0
       srgbObjs = [OStream [("N", OInt 3), ("Filter", OName "FlateDecode")] (flate srgbProfile) | needSrgb]
@@ -977,25 +1021,29 @@ documentObjectsWithImages strategy imageDigests input =
       {- PDF/X-4: the output profile and the XMP metadata come last before
       the information dictionary; PDF/A adds its output intent on the same
       profile, and PDF/UA alone writes XMP too (docs/adr ADR 0183) -}
-      xmp = OStream [("Type", OName "Metadata"), ("Subtype", OName "XML")] (xmpPacket (docPdfX doc) (docPdfUa doc) (docTitle doc) (docProducer doc) (docDate doc) (docId doc) (docInstanceId doc))
-      (xObjs, xCatalog) = case (docPdfX doc, docPdfUa doc) of
-        (Nothing, Nothing) -> ([], [])
-        (Nothing, Just _) -> ([xmp], [("Metadata", ORef afterImages)])
-        (Just px, _) ->
-          let intent s' =
-                ODict
-                  ( [ ("Type", OName "OutputIntent"),
-                      ("S", OName s'),
-                      ("OutputConditionIdentifier", pdfTextString (pxCondition px))
+      packet = if isPdf20 then xmpPacket20 people else xmpPacket (docPdfX doc) (docPdfUa doc)
+      xmp = OStream [("Type", OName "Metadata"), ("Subtype", OName "XML")] (packet (docTitle doc) (docProducer doc) (docDate doc) (docId doc) (docInstanceId doc))
+      metadataOnly = ([xmp], [("Metadata", ORef afterImages)])
+      (xObjs, xCatalog)
+        | isPdf20 = metadataOnly
+        | otherwise = case (docPdfX doc, docPdfUa doc) of
+            (Nothing, Nothing) -> ([], [])
+            (Nothing, Just _) -> metadataOnly
+            (Just px, _) ->
+              let intent s' =
+                    ODict
+                      ( [ ("Type", OName "OutputIntent"),
+                          ("S", OName s'),
+                          ("OutputConditionIdentifier", pdfTextString (pxCondition px))
+                        ]
+                          <> outputConditionEntries (pxCondition px)
+                          <> [("DestOutputProfile", ORef afterImages)]
+                      )
+               in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flate (pxProfile px)), xmp],
+                    [ ("OutputIntents", OArr (intent "GTS_PDFX" : [intent "GTS_PDFA1" | Just _ <- [pxPdfA px]])),
+                      ("Metadata", ORef (afterImages + 1))
                     ]
-                      <> outputConditionEntries (pxCondition px)
-                      <> [("DestOutputProfile", ORef afterImages)]
                   )
-           in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flate (pxProfile px)), xmp],
-                [ ("OutputIntents", OArr (intent "GTS_PDFX" : [intent "GTS_PDFA1" | Just _ <- [pxPdfA px]])),
-                  ("Metadata", ORef (afterImages + 1))
-                ]
-              )
       -- the annotations of each page, the pages in order (docs/adr ADR 0182)
       plateBase = afterImages + length xObjs
       (plateColors, plateStates) = plateResources plateBase marks
@@ -1028,7 +1076,7 @@ documentObjectsWithImages strategy imageDigests input =
           <> [ ( "XObject",
                  ODict
                    ( [("Im" <> tshow n, ORef (imageBase Map.! i)) | (i, n) <- Map.toList imageNames]
-                       <> [("Fm" <> tshow n, ORef (formBase Map.! f)) | (f, n) <- Map.toList formNames]
+                       <> [("Fm" <> tshow n, ORef (formBase Map.! f)) | (f, (n, _)) <- Map.toList formNames]
                    )
                )
              | not (null imageOrder && null formOrder)
@@ -1094,11 +1142,19 @@ documentObjectsWithImages strategy imageDigests input =
           `addInfo` [("Trapped", OName "False"), ("GTS_PDFXVersion", OStr "PDF/X-4")]
       addInfo (ODict kvs) extra = ODict (kvs <> (if isJust (docPdfX doc) then extra else []))
       addInfo o _ = o
-      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> carrierObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info]
+      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> carrierObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info | not isPdf20]
       size = length objects + 1
       marks = [m | p <- pages, m <- pageMarks p]
       screenRgb = any usesRgb marks
-   in PdfObjects (if docScreen doc then "1.7" else "1.6") objects (ODict [("Size", OInt (fromIntegral size)), ("Root", ORef 1), ("Info", ORef infoObj), ("ID", OArr [OHex (docId doc), OHex (docInstanceId doc)])])
+   in PdfObjects
+        (case version of Pdf16 -> "1.6"; Pdf17 -> "1.7"; Pdf20 -> "2.0")
+        objects
+        ( ODict
+            ( [("Size", OInt (fromIntegral size)), ("Root", ORef 1)]
+                <> [("Info", ORef infoObj) | not isPdf20]
+                <> [("ID", OArr [OHex (if isPdf20 then docInstanceId doc else docId doc), OHex (docInstanceId doc)])]
+            )
+        )
   where
     pageMarks = concatMap contentMarks . pageContent
     chunksOf _ [] = []
@@ -1135,7 +1191,7 @@ documentObjectsWithImages strategy imageDigests input =
       Turned _ _ ms -> concatMap fontsOf ms
       _ -> []
     formsOf = \case
-      Form f _ -> [f]
+      Form f r -> [(f, r)]
       Saved ms -> concatMap formsOf ms
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
@@ -1343,15 +1399,15 @@ the file, an 'ObjNum', which is numbered again as an 'Int' of the PDF
 written; docs/adr ADR 0247). Returns the number of each form, the objects
 and the next number.
 -}
-formObjects :: Int -> Int -> [(FormRef, FormContent)] -> (Map FormRef Int, [Obj], Int)
+formObjects :: Int -> Int -> [(FormRef, FormContent, Int, FormBox)] -> (Map FormRef Int, [Obj], Int)
 formObjects srgbRef base forms =
-  let step (fm, nums, acc, next) (f, DrawnForm d) = (Map.insert f next fm, nums, acc <> [[drawnObject srgbRef d]], next + 1)
-      step (fm, nums, acc, next) (f, ImportedForm ip) =
+  let step (fm, nums, acc, next) (f, DrawnForm d, _, box) = (Map.insert f next fm, nums, acc <> [[drawnObject srgbRef box d]], next + 1)
+      step (fm, nums, acc, next) (f, ImportedForm ip, rotation, box) =
         -- key 0 is the sRGB profile, written once for the whole document
         let new = nub [k | (k, _) <- ipObjects ip, k /= 0, Map.notMember (ipFile ip, k) nums]
             nums' = Map.union nums (Map.fromList [((ipFile ip, k), i) | (k, i) <- zip new [next + 1 ..]])
             remap = renumber (\k -> if k == 0 then Just srgbRef else Map.lookup (ipFile ip, k) nums')
-            objs = formObject remap ip : [remap o | k <- new, Just o <- [lookup k (ipObjects ip)]]
+            objs = formObject remap rotation box ip : [remap o | k <- new, Just o <- [lookup k (ipObjects ip)]]
          in (Map.insert f next fm, nums', acc <> [objs], next + 1 + length new)
       (formNums, _, objss, after) = foldl step (Map.empty, Map.empty :: Map (ByteString, ObjNum) Int, [], base) forms
    in (formNums, concat objss, after)
@@ -1371,42 +1427,95 @@ renumber f = \case
   OBool b -> OBool b
   ONull -> ONull
 
-{- | The Form XObject of a drawing (ADR 0009): its size as BBox, a Matrix
-that maps it to the unit square, and its colour space and shadings.
+-- | A finite decimal endpoint with its exact value and decimal precision.
+data FormEdge = FormEdge !Rational !Int
+
+type FormBox = (FormEdge, FormEdge, FormEdge, FormEdge)
+
+halfSp :: Rational
+halfSp = 1 / 131072
+
+{- | For a shared Form, use the largest placement along each source axis
+to limit the error from rounding its edges to half a sp.
 -}
-drawnObject :: Int -> Drawing -> Obj
-drawnObject srgbRef d =
-  let (w, h) = drSize d
-   in OStream
-        [ ("Type", OName "XObject"),
-          ("Subtype", OName "Form"),
-          ("BBox", OArr [OInt 0, OInt 0, OReal (showRationalDigits 6 w), OReal (showRationalDigits 6 h)]),
-          ("Matrix", OArr [OReal (showRationalDigits 10 v) | v <- [1 / w, 0, 0, 1 / h, 0, 0]]),
-          ("Resources", ODict (("ColorSpace", ODict [("GolemSRGB", srgb)]) : gradientResources srgb (drawingGradients d))),
-          ("Filter", OName "FlateDecode")
-        ]
-        (flate (drawingContent d))
+renderBox :: Int -> (Rational, Rational) -> (Rational, Rational, Rational, Rational) -> FormBox
+renderBox rotation (w, h) (x0, y0, x1, y1) =
+  let (px, py) = rotatedSize rotation (w, h)
+      (l, r) = roundedAxis px x0 x1
+      (b, t) = roundedAxis py y0 y1
+   in (l, b, r, t)
+  where
+    roundedAxis extent lo hi = choose 6 1000000
+      where
+        lower = terminatingDigits lo
+        upper = terminatingDigits hi
+        choose digits scale =
+          let l = maybe (fromInteger (floor (lo * scale)) / scale) (const lo) lower
+              u = maybe (fromInteger (ceiling (hi * scale)) / scale) (const hi) upper
+           in if extent * max (lo - l) (u - hi) <= halfSp * (u - l)
+                then (FormEdge l (fromMaybe digits lower), FormEdge u (fromMaybe digits upper))
+                else choose (digits + 1) (10 * scale)
+
+rotatedSize :: Int -> (a, a) -> (a, a)
+rotatedSize rotation (w, h)
+  | rotation == 90 || rotation == 270 = (h, w)
+  | otherwise = (w, h)
+
+formSize :: Int -> FormBox -> (Rational, Rational)
+formSize rotation (FormEdge l _, FormEdge b _, FormEdge r _, FormEdge t _) = rotatedSize rotation (r - l, t - b)
+
+placementFactor :: Rational -> Rational -> Text
+placementFactor size width = case terminatingDigits ratioValue of
+  Just digits -> showRationalDigits digits ratioValue
+  Nothing -> choose 10 (10 ^ (10 :: Int))
+  where
+    ratioValue = width / size
+    choose digits scale =
+      let q = fromInteger (round (ratioValue * scale)) / scale
+       in if abs (q * size - width) <= halfSp && signum q == signum width
+            then showRationalDigits digits q
+            else choose (digits + 1) (10 * scale)
+
+formEdge :: FormEdge -> Obj
+formEdge (FormEdge value digits) = OReal (showRationalDigits digits value)
+
+negateEdge :: FormEdge -> FormEdge
+negateEdge (FormEdge value digits) = FormEdge (negate value) digits
+
+boxObj :: FormBox -> Obj
+boxObj (x0, y0, x1, y1) = OArr (map formEdge [x0, y0, x1, y1])
+
+-- | The Form XObject of a drawing keeps its own size and identity Matrix.
+drawnObject :: Int -> FormBox -> Drawing -> Obj
+drawnObject srgbRef box d =
+  OStream
+    [ ("Type", OName "XObject"),
+      ("Subtype", OName "Form"),
+      ("BBox", boxObj box),
+      ("Matrix", OArr (map OInt [1, 0, 0, 1, 0, 0])),
+      ("Resources", ODict (("ColorSpace", ODict [("GolemSRGB", srgb)]) : gradientResources srgb (drawingGradients d))),
+      ("Filter", OName "FlateDecode")
+    ]
+    (flate (drawingContent d))
   where
     srgb = OArr [OName "ICCBased", ORef srgbRef]
 
-{- | The Form XObject of a page of a PDF figure (ADR 0008): its crop box as
-BBox, and a Matrix that turns it by Rotate and maps it to the unit square.
+{- | The Form XObject of a PDF figure turns its emitted box by Rotate and
+moves it exactly to the origin, without scaling it.
 -}
-formObject :: (ObjOf ObjNum -> Obj) -> ImportedPage -> Obj
-formObject remap ip =
-  let (x0, y0, x1, y1) = ipBox ip
-      w = x1 - x0
-      h = y1 - y0
-      matrix = case ipRotate ip of
-        90 -> [0, -(1 / w), 1 / h, 0, -(y0 / h), x1 / w]
-        180 -> [-(1 / w), 0, 0, -(1 / h), x1 / w, y1 / h]
-        270 -> [0, 1 / w, -(1 / h), 0, y1 / h, -(x0 / w)]
-        _ -> [1 / w, 0, 0, 1 / h, -(x0 / w), -(y0 / h)]
+formObject :: (ObjOf ObjNum -> Obj) -> Int -> FormBox -> ImportedPage -> Obj
+formObject remap rotation box@(x0, y0, x1, y1) ip =
+  let matrix = case rotation of
+        90 -> ([0, -1, 1, 0], negateEdge y0, x1)
+        180 -> ([-1, 0, 0, -1], x1, y1)
+        270 -> ([0, 1, -1, 0], y1, negateEdge x0)
+        _ -> ([1, 0, 0, 1], negateEdge x0, negateEdge y0)
+      (linear, tx, ty) = matrix
    in OStream
         ( [ ("Type", OName "XObject"),
             ("Subtype", OName "Form"),
-            ("BBox", OArr [OReal (showRationalDigits 6 v) | v <- [x0, y0, x1, y1]]),
-            ("Matrix", OArr [OReal (showRationalDigits 10 v) | v <- matrix]),
+            ("BBox", boxObj box),
+            ("Matrix", OArr (map OInt linear <> map formEdge [tx, ty])),
             ("Resources", remap (ipResources ip)),
             ("Filter", OName "FlateDecode")
           ]

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests of the CI scripts (docs/adr/0009-ci-speed.md). The scripts-linux job of
-# .github/workflows/ci.yml runs this, beside the changes job (docs/adr/0097).
+# .github/workflows/ci.yml runs this when changes requires a build (root ADR 0681).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
@@ -110,9 +110,9 @@ paths "Markdown under modules/" true modules/golem-layout/test/data/knuth-plass/
 paths "VERSION" true VERSION
 paths "a directory that starts with docs" true docsx/a.md
 paths "a file named docs" true docs
-paths "a path with a space" false "docs/a b.md"
+paths "a path with a space" false "docs/research/a b.md"
 
-printf 'docs/a.md' >"$WORK/in"
+printf 'docs/research/a.md' >"$WORK/in"
 run needs_build
 expect "needs-build: no newline at the end" 0 false
 
@@ -120,11 +120,17 @@ paths "a document that the tests read" true docs/diagnostics.md
 paths "it with another document" true docs/diagnostics.md docs/specifications.md
 paths "the policy of the manuals (docs/adr/0024)" false docs/manual-policy.md
 paths "the developer manual (docs/adr/0024)" true manual-dev/style.toml
-paths "the textlint tool (docs/adr/0036)" false tools/textlint/package-lock.json tools/textlint/rules/scan.js
-paths "the textlint tool and docs (docs/adr/0036)" false tools/textlint/config/docs.js docs/specifications.md
+paths "the textlint dependency lock (root ADR 0681)" true tools/textlint/package-lock.json tools/textlint/rules/scan.js
+paths "the textlint configuration and docs (root ADR 0681)" true tools/textlint/config/docs.js docs/specifications.md
 paths "the textlint tool and a module (docs/adr/0036)" true tools/textlint/package.json modules/golem-font/src/Golem/Font.hs
 paths "the textlint script (docs/adr/0036)" true scripts/ci/textlint.sh
 paths "a directory that starts with tools/textlint" true tools/textlintx/a.js
+
+paths "root_adr0681_i1_docs: README, CONTRIBUTING, research and budgets" false README CONTRIBUTING docs/research/report.md docs/budgets.md
+paths "root_adr0681_i2_inputs: the Emet recipe catalog" true extensions/recipes.toml
+paths "root_adr0681_i2_inputs: an input referenced by the recipe catalog" true extensions/recipes/number/input.gm
+paths "root_adr0681_i2_inputs: an unclassified path" true docs/unclassified.md
+paths "root_adr0681_i2_inputs: a configuration file under docs" true docs/research/suite.toml
 
 needs_build_list() { sh "$HERE/needs-build.sh" --list; }
 : >"$WORK/in"
@@ -1978,11 +1984,12 @@ matrix_rows() {
 # the x86-64 outputs are split in two runners: outputs makes the artifacts
 # that other jobs wait for, outputs-checks the rest (docs/adr/0395); the
 # tests of golem-driver are split in two runners (root ADR 0416), and the
-# other tests in two runners (root ADR 0457)
+# other tests in three runners (root ADR 0536)
 if [ "$(matrix_rows "$CI_YML")" = "ubuntu-24.04 tests-driver-a true false false false driver-a driver-a
 ubuntu-24.04 tests-driver-b true false false false driver-b driver-b
 ubuntu-24.04 tests-rest-a true false false false rest-a rest-a
 ubuntu-24.04 tests-rest-b true false false false rest-b rest-b
+ubuntu-24.04 tests-rest-c true false false false rest-c rest-c
 ubuntu-24.04 outputs false false true false none golem
 ubuntu-24.04 outputs-checks false true false false none golem
 ubuntu-24.04 env false false false true none golem
@@ -1990,7 +1997,8 @@ ubuntu-24.04-arm tests-driver-a true false false false driver-a driver-a
 ubuntu-24.04-arm tests-driver-b true false false false driver-b driver-b
 ubuntu-24.04-arm tests-rest-a true false false false rest-a rest-a
 ubuntu-24.04-arm tests-rest-b true false false false rest-b rest-b
-ubuntu-24.04-arm outputs false true false false none golem" ]; then ok; else ng "ci.yml: the matrix of build has four runners of the tests on each architecture, the outputs of both in two runners on x86-64, and the environment check of x86-64 (docs/adr/0155, docs/adr/0395, root ADR 0416, root ADR 0457)"; fi
+ubuntu-24.04-arm tests-rest-c true false false false rest-c rest-c
+ubuntu-24.04-arm outputs false true false false none golem" ]; then ok; else ng "ci.yml: the matrix of build has five runners of the tests on each architecture, the outputs of both in two runners on x86-64, and the environment check of x86-64 (docs/adr/0155, docs/adr/0395, root ADR 0416, root ADR 0457)"; fi
 # no runner of build has save (root ADR 0416)
 if awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "$CI_YML" | grep -q '^            save:'; then ng "ci.yml: no row of the matrix of build has save (root ADR 0416)"; else ok; fi
 # the step that starts at a line that matches $1 has a line that matches $2
@@ -2162,11 +2170,11 @@ if grep -qxF "$SM_RUN" "$SM" && [ "$(grep -c 'run: ' "$SM")" = 1 ]; then ok; els
 # written (docs/adr/0154)
 SM_MIN=$(sed -n 's/^    timeout-minutes: \([0-9]*\)$/\1/p' "$SM")
 if [ -n "$SM_MIN" ] && [ 600 -lt $((SM_MIN * 60)) ]; then ok; else ng "ci.yml: the deadline of scripts-macos is shorter than the timeout of its job"; fi
-# the tests of the scripts run in scripts-linux, beside changes, so that the
-# build does not wait for them; it is never skipped (docs/adr/0097)
+# scripts-linux always checks the action pins after classification. Its tests
+# are conditional, and the build does not depend on them (root ADR 0681).
 SL=$WORK/scripts-linux.yml
 job_lines scripts-linux >"$SL"
-if grep -qx '    runs-on: ubuntu-24.04' "$SL" && ! grep -Eq '^    (needs|if):' "$SL"; then ok; else ng "ci.yml: scripts-linux runs on ubuntu-24.04, with no needs and no condition"; fi
+if grep -qx '    runs-on: ubuntu-24.04' "$SL" && grep -qx '    needs: changes' "$SL" && ! grep -q '^    if:' "$SL"; then ok; else ng "root_adr0681_i1_docs: scripts-linux runs on ubuntu-24.04 after changes without a job condition"; fi
 for t in scripts/ci/test.sh scripts/manual/test.sh scripts/env-determinism/test.sh scripts/test.sh scripts/visual/test.sh; do
   if grep -qx "        run: sh $t" "$SL"; then ok; else ng "ci.yml: scripts-linux runs $t"; fi
   if job_lines changes | grep -qx "        run: sh $t"; then ng "ci.yml: changes does not run $t"; else ok; fi
@@ -2706,38 +2714,168 @@ unset FAKE_GH_FAIL
 
 gate() { sh "$HERE/gate.sh" "$@"; }
 needs() { # needs NAME=RESULT...: the JSON of the needs context
+  build=$1
+  shift
   printf '{'
   sep=
   for nr in "$@"; do
-    printf '%s"%s":{"result":"%s","outputs":{}}' "$sep" "${nr%%=*}" "${nr#*=}"
+    outputs='{}'
+    if [ "${nr%%=*}" = changes ]; then outputs=$(printf '{"build":"%s"}' "$build"); fi
+    printf '%s"%s":{"result":"%s","outputs":%s}' "$sep" "${nr%%=*}" "${nr#*=}" "$outputs"
     sep=,
   done
   printf '}\n'
 }
-needs changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=success editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
-needs changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a failed build" 1
 if grep -q 'build' "$WORK/err" && grep -q 'failure' "$WORK/err"; then ok; else ng "gate: the failed job is named"; fi
-needs changes=success scripts-linux=success build=success determinism=cancelled visual=cancelled release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=cancelled visual=cancelled release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a cancelled job" 1
-needs changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a missing job" 1
 if grep -q 'format' "$WORK/err"; then ok; else ng "gate: the missing job is named"; fi
-needs changes=success scripts-linux=success build=success determinism=success visual=failure release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=failure release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
 run gate
 expect "gate: a failed visual (docs/adr/0095)" 1
 if grep -q 'visual' "$WORK/err"; then ok; else ng "gate: the failed visual is named"; fi
 echo 'not json' >"$WORK/in"
 run gate
 expect "gate: not JSON" 1
+
+gate_needs() {
+  build=$1
+  job=$2
+  result=$3
+  set --
+  for j in $(gate --names); do
+    if [ "$j" = "$job" ]; then r=$result; else r=success; fi
+    set -- "$@" "$j=$r"
+  done
+  needs "$build" "$@"
+}
+for job in $(gate --names); do
+  for result in failure cancelled skipped; do
+    gate_needs true "$job" "$result" >"$WORK/in"
+    run gate
+    expect "root_adr0681_i3_gate: $job is $result on a build" 1
+  done
+done
+for job in changes scripts-linux; do
+  gate_needs false "$job" skipped >"$WORK/in"
+  run gate
+  expect "root_adr0681_i3_gate: $job is required on a docs-only change" 1
+done
+gate_needs '' editors skipped >"$WORK/in"
+run gate
+expect "root_adr0681_i3_gate: an absent classification does not allow the editors to skip" 1
+
+DOCS_YML=$HERE/../../.github/workflows/docs.yml
+if job_of "$CI_YML" changes | grep -qxF '        run: sh scripts/ci/docs-refs.sh' &&
+  job_of "$CI_YML" changes | grep -qxF '        run: sh scripts/ci/suite-limits.sh --check' &&
+  job_of "$CI_YML" scripts-linux | grep -qxF '        run: sh scripts/ci/actions-pins.sh check' &&
+  job_of "$DOCS_YML" adr | grep -q 'uses: tett23/adr-guard@' &&
+  job_of "$DOCS_YML" textlint | grep -q 'run: sh scripts/ci/textlint.sh'; then
+  ok
+else
+  ng "root_adr0681_i1_docs: document, record, existing budget and action-pin checks remain"
+fi
+if [ "$(job_of "$CI_YML" editors | sed -n 's/^    if: //p')" = "needs.changes.outputs.build != 'false'" ] &&
+  [ "$(job_of "$CI_YML" editors | sed -n 's/^    needs: //p')" = changes ] &&
+  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 6 ] &&
+  ! job_of "$CI_YML" scripts-linux | grep -q '^    if:'; then
+  ok
+else
+  ng "root_adr0681_i1_docs: skip only the test environment, script tests and editors job"
+fi
+
+# Exercise the actual workflow step against commits with independent PR/push ranges.
+classify_repo() (
+  set -e
+  git_repo "$WORK/classify"
+  cd "$WORK/classify"
+  mkdir -p scripts/ci docs/research
+  printf '%s\n' '# Initial content' >README.md
+  git add . && git commit -qm before
+  git tag before
+  cp "$HERE/changed-paths.sh" "$HERE/needs-build.sh" scripts/ci/
+  git add . && git commit -qm classifier
+  git tag classifier
+  git checkout -qb topic
+  printf 'study\n' >"docs/research/first
+second.md"
+  git add . && git commit -qm study
+  printf 'other\n' >CONTRIBUTING
+  git add . && git commit -qm contribution
+  git tag docs-only
+  git checkout -q main
+  printf 'code\n' >code.hs
+  git add . && git commit -qm code
+  git tag with-code
+  mkdir -p docs/research
+  git mv code.hs docs/research/moved.md && git commit -qm rename
+  git tag to-docs
+  git mv docs/research/moved.md other.hs && git commit -qm back
+  git tag from-docs
+  git checkout -qb push-mixed with-code
+  mkdir -p docs/research
+  printf 'study\n' >docs/research/study.md
+  git add . && git commit -qm study
+  git checkout -q topic
+  printf 'printf "false\\n"\n' >scripts/ci/needs-build.sh
+  git add . && git commit -qm classifier-on-head
+  git tag pr-changed-classifier
+)
+fixture "root ADR 0681 classification repository" classify_repo
+job_of "$CI_YML" changes | awk '
+  /^      - id: decide$/ { step = 1 }
+  step && /^        run: \|/ { body = 1; next }
+  body && /^          / { print substr($0, 11); next }
+  body { exit }
+' >"$WORK/classify-step"
+classify_step() (
+  cd "$WORK/classify" || exit 1
+  event=$1
+  base=$(git rev-parse --verify "$2" 2>/dev/null || printf '%s\n' "$2")
+  head=$(git rev-parse --verify "$3") || exit 1
+  git checkout -q --detach "$head" || exit 1
+  output=$WORK/classification
+  : >"$output"
+  EVENT=$event PR_BASE=$base PR_HEAD=$head BEFORE=$base GITHUB_SHA=$head \
+    GITHUB_REF=${4:-refs/heads/main} GITHUB_OUTPUT=$output RUNNER_TEMP=$WORK bash -eo pipefail "$WORK/classify-step" >/dev/null &&
+    cat "$output"
+)
+: >"$WORK/in"
+run classify_step pull_request with-code docs-only
+expect "root_adr0681_a1_events: PR uses merge base and retains a newline within its document path" 0 'build=false'
+run classify_step push classifier docs-only refs/heads/topic
+expect "root_adr0681_a1_events: a push to an existing named branch" 0 'build=false'
+run classify_step push classifier push-mixed
+expect "root_adr0681_a1_events: a multi-commit push includes the first commit" 0 'build=true'
+run classify_step push with-code to-docs
+expect "root_adr0681_i2_inputs: renaming code to docs builds" 0 'build=true'
+run classify_step push to-docs from-docs
+expect "root_adr0681_i2_inputs: renaming docs to code builds" 0 'build=true'
+run classify_step pull_request classifier pr-changed-classifier
+expect "root_adr0681_a2_fallback: the PR's classifier is not used" 0 'build=true'
+run classify_step pull_request before docs-only
+expect "root_adr0681_a2_fallback: missing classifier on the base" 0 'build=true'
+run classify_step push classifier classifier
+expect "root_adr0681_a2_fallback: empty diff" 0 'build=true'
+run classify_step push 0000000000000000000000000000000000000000 docs-only
+expect "root_adr0681_a2_fallback: new branch" 0 'build=true'
+run classify_step pull_request 1111111111111111111111111111111111111111 docs-only
+expect "root_adr0681_a2_fallback: unavailable base commit" 0 'build=true'
+run classify_step workflow_dispatch classifier docs-only
+expect "root_adr0681_a2_fallback: release workflow event" 0 'build=true'
 
 # the jobs of ci.yml, but ci itself, and caches and cache-dist, which ci
 # does not need (docs/adr/0228, root ADR 0416), are the jobs that gate.sh
@@ -2754,8 +2892,8 @@ names_match() {
 if names_match "$HERE/gate.sh"; then ok; else ng "gate: the names are the jobs of ci.yml"; fi
 # the same comparison finds a job missing from the names, in a copy of
 # gate.sh without format (docs/adr/0077)
-sed 's/^NAMES="\(.*\) format\(.*\)"$/NAMES="\1\2"/' "$HERE/gate.sh" >"$WORK/gate-fewer.sh"
-if grep -q '^NAMES=.*format' "$WORK/gate-fewer.sh" || cmp -s "$HERE/gate.sh" "$WORK/gate-fewer.sh"; then
+sed 's/^BUILD_JOBS="\(.*\) format\(.*\)"$/BUILD_JOBS="\1\2"/' "$HERE/gate.sh" >"$WORK/gate-fewer.sh"
+if grep -q '^BUILD_JOBS=.*format' "$WORK/gate-fewer.sh" || cmp -s "$HERE/gate.sh" "$WORK/gate-fewer.sh"; then
   ng "gate: the copy of gate.sh has no format"
 elif names_match "$WORK/gate-fewer.sh"; then
   ng "gate: a job missing from the names is found"
@@ -5273,9 +5411,8 @@ cp_files() {
 }
 : >"$WORK/in"
 
-# needs read from the ci.yml of now are those of the ADR: changes,
-# scripts-linux and editors wait for no job; ci waits for all but caches
-# and cache-dist (root ADR 0416)
+# ci waits for all jobs except caches and cache-dist (root ADR 0416).
+# scripts-linux and editors now wait for changes (root ADR 0681).
 cp_norm() {
   while read -r job deps; do
     printf '%s %s\n' "$job" "$(printf '%s\n' $deps | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
@@ -5297,11 +5434,13 @@ scripts-macos: changes
 verapdf: changes
 visual: changes
 wasm: changes'
-# root ADR 0351 adds independent proof and manuscript jobs to the current
-# workflow. Keep the ADR 0392 fixture and all its original edges unchanged.
+# Apply new job dependencies to the current workflow and retain the
+# original ADR 0392 fixture.
 CP_CURRENT_NEEDS=$(
   {
-    printf '%s\n' "$CP_NEEDS" | sed '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers/'
+    printf '%s\n' "$CP_NEEDS" | sed \
+      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers/' \
+      -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
     printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build'
   } | cp_norm
 )
@@ -5685,6 +5824,7 @@ if [ "$(matrix_rows "$CI_YML" | awk '{ print $1, $2, $8 }')" = "ubuntu-24.04 tes
 ubuntu-24.04 tests-driver-b driver-b
 ubuntu-24.04 tests-rest-a rest-a
 ubuntu-24.04 tests-rest-b rest-b
+ubuntu-24.04 tests-rest-c rest-c
 ubuntu-24.04 outputs golem
 ubuntu-24.04 outputs-checks golem
 ubuntu-24.04 env golem
@@ -5692,6 +5832,7 @@ ubuntu-24.04-arm tests-driver-a driver-a
 ubuntu-24.04-arm tests-driver-b driver-b
 ubuntu-24.04-arm tests-rest-a rest-a
 ubuntu-24.04-arm tests-rest-b rest-b
+ubuntu-24.04-arm tests-rest-c rest-c
 ubuntu-24.04-arm outputs golem" ]; then ok; else ng "ci.yml: the runners build their targets, and none builds all (docs/adr/0395, root ADR 0416, root ADR 0457)"; fi
 if ci_step "name: cabal build (docs/adr/0395)" | grep -qF 'cabal build $(sh scripts/ci/build-targets.sh "$TARGETS")' &&
   ci_step "name: cabal build (docs/adr/0395)" | grep -qxF '          TARGETS: ${{ matrix.build }}'; then ok; else
@@ -5838,7 +5979,9 @@ CC=$HERE/testdata/ci-checks
     sed 's|\$GITHUB_WORKSPACE/[p]lugins/wasm/glossary\.wasm|$GITHUB_WORKSPACE/extensions/glossary.wasm|' |
     # root ADR 0470 adds its bundled declaration to the same generated-file
     # comparison. Every original file and runner is retained.
-    sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|'
+    sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
+    # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
+    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|'
   printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
@@ -5870,9 +6013,8 @@ if [ "$CODE" = 1 ] && grep -qF 'steps.x.outputs.y' "$WORK/err"; then ok; else ng
 # ---------------------------------------------------------------- root ADR 0457
 # (docs/adr/0457-split-the-tests-rest-runner-in-two.md)
 
-# tests-rest is split in two runners on each architecture: rest-a runs the
-# suites of REST_A of test-suites.sh and builds peg-hs, rest-b every other
-# suite of rest and the executables but golem. R57 is a tree of modules with
+# tests-rest is split in three runners on each architecture: rest-a runs the
+# suites of REST_A of test-suites.sh and builds peg-hs, rest-c a group of measured suites, and rest-b the rest and the executables but golem. R57 is a tree of modules with
 # a suite of each part, a suite of golem-driver and executables
 R57=$WORK/r57/modules
 mkdir -p "$R57/golem-emet" "$R57/golem-parser" "$R57/golem-pdf" "$R57/golem-driver" "$R57/golem-plain"
@@ -5884,25 +6026,30 @@ printf 'cabal-version: 3.0\nname: golem-plain\n\nlibrary\n\nexecutable plain-too
 : >"$WORK/in"
 # split_rest SCRIPTS MODULES fails, with the reason on stderr, unless
 # SCRIPTS/test-suites.sh puts each suite of rest of MODULES in exactly one
-# of rest-a and rest-b, and the two together are rest (I1, I2)
+# rest part, and the parts together are rest (I1, I2)
 split_rest() {
   sh "$1/test-suites.sh" rest "$2" | LC_ALL=C sort >"$WORK/r57-rest" || return 1
   sh "$1/test-suites.sh" rest-a "$2" >"$WORK/r57-a" || return 1
   sh "$1/test-suites.sh" rest-b "$2" >"$WORK/r57-b" || return 1
+  sh "$1/test-suites.sh" rest-c "$2" >"$WORK/r57-c" || return 1
   [ -s "$WORK/r57-rest" ] || { echo "rest is empty" >&2; return 1; }
-  d=$(LC_ALL=C sort "$WORK/r57-a" "$WORK/r57-b" | uniq -d)
-  [ -z "$d" ] || { echo "in both rest-a and rest-b: $d" >&2; return 1; }
-  [ "$(cat "$WORK/r57-a" "$WORK/r57-b" | LC_ALL=C sort)" = "$(cat "$WORK/r57-rest")" ] || { echo "rest-a and rest-b are not rest" >&2; return 1; }
+  d=$(LC_ALL=C sort "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c" | uniq -d)
+  [ -z "$d" ] || { echo "in more than one rest part: $d" >&2; return 1; }
+  [ "$(cat "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c" | LC_ALL=C sort)" = "$(cat "$WORK/r57-rest")" ] || { echo "the rest parts are not rest" >&2; return 1; }
 }
+run test_suites rest-c
+expect "root ADR 0536 I1: rest-c contains the three suites selected from the timings" 0 "golem-layout:test:golem-layout-test
+golem-pdf:test:golem-pdf-test
+golem-test-support:test:golem-test-support-test"
 run split_rest "$HERE" "$R57"
-expect "root ADR 0457 I1: test-suites: each suite of rest is in exactly one of rest-a and rest-b" 0
+expect "root ADR 0536 I1: test-suites: each suite of rest is in exactly one rest part" 0
 run test_suites rest-a "$R57"
 expect "root ADR 0457 I1: test-suites: rest-a has the suites of REST_A" 0 "golem-emet:test:golem-emet-test
 golem-parser:test:golem-parser-test"
 run test_suites rest-b "$R57"
-expect "root ADR 0457 I1: test-suites: rest-b has the other suites of rest" 0 "golem-pdf:test:golem-pdf-test"
+expect "root ADR 0536 I1: test-suites: rest-b is empty when its other suites are absent" 0 ""
 run split_rest "$HERE" "$HERE/../../modules"
-expect "root ADR 0457 I2: test-suites: rest-a and rest-b of modules/ are rest, split in two" 0
+expect "root ADR 0457 I2: test-suites: the three parts of modules/ are rest, split without overlap" 0
 run test_suites rest-a
 expect "root ADR 0457 I1: tests-rest-a runs golem-emet-test, golem-parser-test and golem-typeset-test" 0 "golem-emet:test:golem-emet-test
 golem-parser:test:golem-parser-test
@@ -5910,8 +6057,7 @@ golem-typeset:test:golem-typeset-test"
 # I3: a new suite that REST_A does not list is in rest-b
 printf '\ntest-suite golem-pdf-new-test\n  type: exitcode-stdio-1.0\n' >>"$R57/golem-pdf/golem-pdf.cabal"
 run test_suites rest-b "$R57"
-expect "root ADR 0457 I3: test-suites: a new suite not in REST_A is in rest-b" 0 "golem-pdf:test:golem-pdf-test
-golem-pdf:test:golem-pdf-new-test"
+expect "root ADR 0457 I3: test-suites: a new suite not in REST_A is in rest-b" 0 "golem-pdf:test:golem-pdf-new-test"
 # copies of the scripts with another REST_A: with a name in no module, and
 # with a suite of golem-driver
 mkdir -p "$WORK/r57/none" "$WORK/r57/driver"
@@ -5923,31 +6069,32 @@ if grep -q '^REST_A=".* golem-no-such-test"$' "$WORK/r57/none/test-suites.sh" &&
   ng "root ADR 0457 I2: test-suites.sh has a line REST_A=\"...\""
 fi
 run split_rest "$WORK/r57/none" "$R57"
-expect "root ADR 0457 I2: test-suites: a name of REST_A in no module leaves rest-a and rest-b rest" 0
+expect "root ADR 0457 I2: test-suites: a name of REST_A in no module leaves the three rest parts rest" 0
 run split_rest "$WORK/r57/driver" "$R57"
-if [ "$CODE" = 0 ] && ! grep -q '^golem-driver:' "$WORK/r57-a" "$WORK/r57-b"; then ok; else
+if [ "$CODE" = 0 ] && ! grep -q '^golem-driver:' "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c"; then ok; else
   ng "root ADR 0457 I1: test-suites: a suite of golem-driver in REST_A is in neither rest-a nor rest-b"
 fi
 # build_rest SCRIPTS MODULES fails, with the reason on stderr, unless the
-# targets of rest-a and rest-b of SCRIPTS/build-targets.sh together are
+# targets of the three rest parts of SCRIPTS/build-targets.sh together are
 # those of rest, each has the suites of its part, and rest-a has peg-hs
 # (I4, I5)
 build_rest() {
   sh "$1/build-targets.sh" rest "$2" | LC_ALL=C sort >"$WORK/r57-brest" || return 1
   sh "$1/build-targets.sh" rest-a "$2" | LC_ALL=C sort >"$WORK/r57-ba" || return 1
   sh "$1/build-targets.sh" rest-b "$2" | LC_ALL=C sort >"$WORK/r57-bb" || return 1
+  sh "$1/build-targets.sh" rest-c "$2" | LC_ALL=C sort >"$WORK/r57-bc" || return 1
   [ -s "$WORK/r57-brest" ] || { echo "rest builds nothing" >&2; return 1; }
-  [ "$(LC_ALL=C sort -u "$WORK/r57-ba" "$WORK/r57-bb")" = "$(cat "$WORK/r57-brest")" ] || { echo "rest-a and rest-b do not build what rest builds" >&2; return 1; }
-  for p in a b; do
+  [ "$(LC_ALL=C sort -u "$WORK/r57-ba" "$WORK/r57-bb" "$WORK/r57-bc")" = "$(cat "$WORK/r57-brest")" ] || { echo "the three rest parts do not build what rest builds" >&2; return 1; }
+  for p in a b c; do
     sh "$1/test-suites.sh" "rest-$p" "$2" | LC_ALL=C sort >"$WORK/r57-s$p" || return 1
     [ -z "$(LC_ALL=C comm -23 "$WORK/r57-s$p" "$WORK/r57-b$p")" ] || { echo "rest-$p does not build its suites" >&2; return 1; }
   done
   grep -qx 'peg-cli:exe:peg-hs' "$WORK/r57-ba" || { echo "rest-a does not build peg-hs" >&2; return 1; }
 }
 run build_rest "$HERE" "$R57"
-expect "root ADR 0457 I4: build-targets: rest-a and rest-b build what rest builds" 0
+expect "root ADR 0536 I1: build-targets: the three rest parts build what rest builds" 0
 run build_rest "$HERE" "$HERE/../../modules"
-expect "root ADR 0457 I5: build-targets: rest-a and rest-b of modules/ build their suites, and rest-a builds peg-hs" 0
+expect "root ADR 0457 I5: build-targets: the three rest parts of modules/ build their suites, and rest-a builds peg-hs" 0
 run bt rest-a "$R57"
 expect "root ADR 0457 I5: build-targets: rest-a builds the suites of rest-a and peg-hs" 0 "$(test_suites rest-a "$R57")
 peg-cli:exe:peg-hs"
@@ -5960,7 +6107,7 @@ if [ "$CODE" = 0 ] && grep -qx 'golem-plain:exe:plain-new-tool' "$WORK/out"; the
 run bt rest-a "$R57"
 if [ "$CODE" = 0 ] && ! grep -q ':exe:plain' "$WORK/out"; then ok; else ng "root ADR 0457 I4: build-targets: rest-a builds no executable but peg-hs"; fi
 run build_rest "$WORK/r57/none" "$R57"
-expect "root ADR 0457 I4: build-targets: a name of REST_A in no module leaves rest-a and rest-b what rest builds" 0
+expect "root ADR 0457 I4: build-targets: a name of REST_A in no module leaves the three rest parts what rest builds" 0
 # I6: the two checks of the generated modules run on tests-rest-a alone,
 # which runs the suites of rest-a and builds peg-hs, on each architecture
 if step_if "name: Generated parser matches the grammar" "if: matrix.tests && matrix.suites == 'rest-a'" &&
@@ -6575,8 +6722,14 @@ done
 if cmp "$R481/local-before" "$R481/project/cabal.project.local" >/dev/null; then ok; else
   ng "root ADR 0481 I5: the configured test wrapper is not rewritten"
 fi
+R481_TARGETS="golem-a:test:one
+golem-b:test:two"
+R481_FAIL_TARGETS=golem-a:test:one
+r481_run rest-c
+r481_expect "root ADR 0536 I1: rest-c reports a failure after still running the remaining suite" 1 "$(r481_events rest-c golem-a:test:one golem-b:test:two)"
+R481_FAIL_TARGETS=
 R481_REST_STEP="name: The rest test suites of the runner"
-R481_REST_IF="if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b')"
+R481_REST_IF="if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c')"
 R481_DRIVER_IF="if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b')"
 if step_if "$R481_REST_STEP" "$R481_REST_IF" && step_has "$R481_REST_STEP" 'sh scripts/ci/run-rest-suites.sh "$SUITES"' &&
   step_if "$TEST_STEP" "$R481_DRIVER_IF" && step_has "$TEST_STEP" 'cabal test $(sh scripts/ci/test-suites.sh "$SUITES")'; then ok; else
@@ -6593,8 +6746,9 @@ fi
 
 # A rest-only workflow proves that static coverage does not rely on a
 # legacy cabal command in the driver branch to enumerate rest suites.
-mkdir -p "$R481/modules/golem-emet" "$R481/modules/golem-pdf"
+mkdir -p "$R481/modules/golem-emet" "$R481/modules/golem-fmt" "$R481/modules/golem-pdf"
 printf 'name: golem-emet\ntest-suite golem-emet-test\n  type: exitcode-stdio-1.0\n' >"$R481/modules/golem-emet/golem-emet.cabal"
+printf 'name: golem-fmt\ntest-suite golem-fmt-test\n  type: exitcode-stdio-1.0\n' >"$R481/modules/golem-fmt/golem-fmt.cabal"
 printf 'name: golem-pdf\ntest-suite golem-pdf-test\n  type: exitcode-stdio-1.0\n' >"$R481/modules/golem-pdf/golem-pdf.cabal"
 cat >"$R481/rest.yml" <<'YAML'
 jobs:
@@ -6608,12 +6762,18 @@ jobs:
           - runner: x
             tests: true
             suites: rest-b
+          - runner: x
+            tests: true
+            suites: rest-c
           - runner: arm
             tests: true
             suites: rest-a
           - runner: arm
             tests: true
             suites: rest-b
+          - runner: arm
+            tests: true
+            suites: rest-c
     steps:
       - id: build
         run: cabal build
@@ -6627,8 +6787,10 @@ jobs:
 YAML
 run sh "$HERE/ci-checks.sh" "$R481/rest.yml" "$R481/modules"
 if [ "$CODE" = 0 ] && [ "$(grep '^suites' "$WORK/out")" = "suites	arm	golem-emet:test:golem-emet-test
+suites	arm	golem-fmt:test:golem-fmt-test
 suites	arm	golem-pdf:test:golem-pdf-test
 suites	x	golem-emet:test:golem-emet-test
+suites	x	golem-fmt:test:golem-fmt-test
 suites	x	golem-pdf:test:golem-pdf-test" ]; then ok; else
   ng "root ADR 0481 I6: static coverage follows a rest-only helper on both architectures"
 fi

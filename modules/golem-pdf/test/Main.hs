@@ -17,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import DrawingSpec qualified
+import FormMatrixSpec qualified
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Writer (Mark (..))
@@ -46,6 +47,7 @@ import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit hiding (assert)
 import Test.Tasty.Hedgehog (testProperty)
 import UuidSpec qualified
+import VersionSpec qualified
 import X4ConformanceSpec qualified
 import X4ExpectationsSpec (x4ExpectationTests)
 import X4FixturesSpec (x4FixtureTests)
@@ -1245,6 +1247,7 @@ tests tinyJpeg =
       testGroup "pages in parallel (docs/adr ADR 0252)" (parallelTests tinyJpeg),
       ImageSpec.tests,
       ImportSpec.tests,
+      VersionSpec.tests,
       SecuritySpec.tests,
       x4ValidateTests,
       x4FixtureTests,
@@ -1252,6 +1255,7 @@ tests tinyJpeg =
       UuidSpec.tests,
       HexSpec.tests,
       DrawingSpec.tests,
+      FormMatrixSpec.tests,
       HorizontalScalingSpec.tests,
       PaintSpec.tests,
       testGroup "exact widths and vertical metrics (golem-pdf ADR 0019)" (metricTests tinyJpeg),
