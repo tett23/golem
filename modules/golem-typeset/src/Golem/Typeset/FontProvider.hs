@@ -454,7 +454,7 @@ provide fid faces body roles ruleFaces variants =
                       placed s' (dx, dy) = let (fx, fy) = origin s' in (bx + dx - fx, by + dy - fy)
                       markAt = (wide - 1 / 8 - markScale * (mx0 + mx1) / 2, centre + 3 / 8 - markScale * (my0 + my1) / 2)
                       baseAt = (0, (1 - baseScale) * (centre - 1 / 2))
-                      glyphOf g a o sc = Shaped ix g a (shText lead) False (shCluster lead) o ClusterWhole sc
+                      glyphOf g a o = Shaped ix g a (shText lead) False (shCluster lead) o ClusterWhole
                    in Just
                         [ glyphOf gm 0 (placed markScale markAt) markScale,
                           glyphOf gb (em f (if vertical then negate ya else xa)) (placed baseScale baseAt) baseScale
