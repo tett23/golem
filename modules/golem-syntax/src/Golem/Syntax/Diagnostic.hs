@@ -203,11 +203,11 @@ profileDependentCodes =
 
 {- | The codes of golem preflight whose severity the preflight rules decide,
 but G09005, retired (golem-pdf ADR 0008)
-(golem-cli ADR 0006). They are neither notices nor profile-dependent, and
+(golem-cli ADR 0006), and G09115 and G09116 of the redlines (root ADR 0678). They are neither notices nor profile-dependent, and
 docs/diagnostics.md must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
-preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
+preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5] <> [DiagnosticCode "G09115", DiagnosticCode "G09116"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 

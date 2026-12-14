@@ -83,7 +83,7 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 [G02005](#g02005) は、prod でだけ出る警告である。
 
 09 のコードは、`golem preflight` だけが出す（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
-[G09002](#g09002) から [G09021](#g09021) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
+[G09002](#g09002) から [G09021](#g09021) と、[G09115](#g09115)、[G09116](#g09116) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
 設定で選べるのはエラー、警告、off で、お知らせと情報は選べない。
 [G09001](#g09001) は設定のファイルの誤りで、常にエラーである。
 09 のコードのメッセージと事実（JSON の `facts`）に書く長さは mm で、小数点以下 2 桁に、等距離なら偶数の側へ丸めて書く。

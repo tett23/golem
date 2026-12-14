@@ -388,7 +388,7 @@ findings es manuscripts = mapMaybe one (sortOn fst es)
         let top = tkTop tk
             target = text "target_file" top
             path = maybe (T.pack p) (\t -> if relativePath t then t else T.pack p) target
-            finding code why = Finding code (Just (tkId tk)) p path (text "kind" top) (text "status" top) why
+            finding code = Finding code (Just (tkId tk)) p path (text "kind" top) (text "status" top)
          in case judge manuscripts tk of
               (Resolved, _) -> Nothing
               (Open, sp) -> Just (finding "G09115" "未解決" sp)
