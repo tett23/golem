@@ -26,7 +26,7 @@ import System.IO.Unsafe (unsafePerformIO)
 foreign import ccall safe "golem_test_outline"
   c_outline :: Ptr Word8 -> CSize -> Word32 -> Ptr (Ptr Int32) -> Ptr CSize -> Ptr Word32 -> IO CInt
 
-foreign import ccall unsafe "golem_test_outline_free" c_outlineFree :: Ptr Int32 -> IO ()
+foreign import ccall safe "golem_test_outline_free" c_outlineFree :: Ptr Int32 -> IO ()
 
 -- | A segment, its points in em with the baseline as the origin.
 data OutlineSegment

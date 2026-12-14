@@ -31,6 +31,7 @@ import Control.Monad (unless, when)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.List (elemIndex)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Ratio (denominator, numerator)
@@ -93,7 +94,7 @@ readDict = go [] []
             go ((1200 + fromIntegral b1, reverse ops) : entries) [] rest'
         | b0 <= 21 -> go ((fromIntegral b0, reverse ops) : entries) [] rest
         | b0 == 28 -> integer 3 (\bs -> signed 16 (fromIntegral (bs !! 1) `shiftL` 8 .|. fromIntegral (bs !! 2)))
-        | b0 == 29 -> integer 5 (\bs -> signed 32 (foldl (\a w -> a `shiftL` 8 .|. fromIntegral w) 0 (drop 1 bs)))
+        | b0 == 29 -> integer 5 (signed 32 . foldl (\a w -> a `shiftL` 8 .|. fromIntegral w) 0 . drop 1)
         | b0 == 30 ->
             let n = 1 + maybe (BS.length rest) (+ 1) (BS.findIndex (\w -> w .&. 0x0f == 0x0f || w .&. 0xf0 == 0xf0) rest)
              in if n > BS.length b then Nothing else go entries (Operand (BS.take n b) Nothing : ops) (BS.drop n b)
@@ -400,15 +401,12 @@ run font locals depth = go
       11 -> Right (st, Returned)
       14 -> do
         let as0 = args st
-            (as, st') =
-              if stWidthRead st
-                then (as0, st)
-                else
-                  if odd (length as0)
-                    then case as0 of
-                      w : r -> (r, st {stWidthRead = True, stWidth = Just w})
-                      [] -> (as0, st)
-                    else (as0, st {stWidthRead = True})
+            (as, st')
+              | stWidthRead st = (as0, st)
+              | odd (length as0) = case as0 of
+                  w : r -> (r, st {stWidthRead = True, stWidth = Just w})
+                  [] -> (as0, st)
+              | otherwise = (as0, st {stWidthRead = True})
         case as of
           [] -> Right (st', Ended Nothing)
           [adx, ady, bchar, achar]
@@ -645,7 +643,7 @@ cidKeyedCff t = do
     convert parts = do
       let font = pFont parts
           glyphs = [0 .. length (fCharStrings font) - 1]
-          rewritten = [(g, either Left (\o -> Right (oSeac o)) (runGlyph font g)) | g <- glyphs]
+          rewritten = [(g, oSeac <$> runGlyph font g) | g <- glyphs]
           seacGlyphs = [g | (g, Right (Just _)) <- rewritten]
           flattened = [(g, glyphContours font g) | g <- seacGlyphs]
           missing = [CidKeyedMissingComponent g | (g, Left Missing) <- flattened]
@@ -707,7 +705,7 @@ cidKeyedCff t = do
               subrsOut
             ]
     -- the SID of a string, added at the end of the String INDEX when it is not there
-    stringFor s strings = case lookup s (zip strings [0 ..]) of
+    stringFor s strings = case elemIndex s strings of
       Just i -> (strings, standardStrings + i)
       Nothing -> (strings <> [s], standardStrings + length strings)
 

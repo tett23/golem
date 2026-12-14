@@ -341,7 +341,7 @@ inexactMetrics fonts firstUses embedded =
     spanOrder sp = (spanFile sp, spanStart sp)
     inexact v = not (terminating (denominator v))
     terminating d
-      | d `mod` 2 == 0 = terminating (d `div` 2)
+      | even d = terminating (d `div` 2)
       | d `mod` 5 == 0 = terminating (d `div` 5)
       | otherwise = d == 1
     found =

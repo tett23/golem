@@ -652,10 +652,10 @@ provide fid faces body roles ruleFaces variants =
         then pure (Left errors)
         else do
           -- the components of the seacs stay in the subset, for the CFF made CID-keyed (golem-pdf ADR 0019)
-          let components = maybe [] (\cff -> seacComponents cff gids) (if fontIsCff f then sfntTable "CFF " (fontBytes f) else Nothing)
+          let components = maybe [] (`seacComponents` gids) (if fontIsCff f then sfntTable "CFF " (fontBytes f) else Nothing)
           program <- fromMaybe (fontBytes f) <$> subsetFont f (gids <> components)
           pure $
-            (if fontIsCff f then cffFontProgram fid path (\g -> fromMaybe at (firstUse g)) program else Right (P.TrueTypeProgram program)) <&> \fontProgram ->
+            (if fontIsCff f then cffFontProgram fid path (fromMaybe at . firstUse) program else Right (P.TrueTypeProgram program)) <&> \fontProgram ->
               P.Font
                 { P.fontName = name,
                   P.fontProgram = fontProgram,

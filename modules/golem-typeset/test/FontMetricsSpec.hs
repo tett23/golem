@@ -8,7 +8,7 @@ module FontMetricsSpec (fontMetricsTests) where
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ratio (denominator)
 import Data.Text qualified as T
 import Golem.Font (Font, GlyphMetrics (..), glyphMetrics, loadFont)
@@ -41,7 +41,7 @@ fontMetricsTests =
         sans <- setUnitsPerEm 1536 <$> BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
         f <- embedded sans False [1 .. 10]
         P.fontWidths f @?= [(fromIntegral g, exact sans (advanceOf sans g)) | g <- [1 .. 10 :: Int]]
-        assertBool "a value that is not a terminating decimal" (any (not . terminating . snd) (P.fontWidths f)),
+        assertBool "a value that is not a terminating decimal" (not (all (terminating . snd) (P.fontWidths f))),
       testCase "golem-pdf ADR 0019 I6: W2 and DW2 of a CFF font with VORG are vmtx, half the advance, and VORG" $ do
         noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
         (lf, face) <- loaded noto
@@ -57,11 +57,11 @@ fontMetricsTests =
             origin g = (\tsb -> toRational tsb + outlineTop font noto g) <$> topSideBearing noto g
         f <- embedWith lf face True gids
         P.fontVerticalMetrics f @?= [(fromIntegral (lfCode lf face g), expectedVerticalR noto (origin g) g) | g <- gids]
-        P.fontDefaultVertical f @?= (fromMaybe 0 ((\o -> o * 1000 / fromIntegral (unitsPerEm noto)) <$> origin 0), negate (exact noto (vadvOf noto 0))),
+        P.fontDefaultVertical f @?= (maybe 0 (\o -> o * 1000 / fromIntegral (unitsPerEm noto)) (origin 0), negate (exact noto (vadvOf noto 0))),
       testCase "golem-pdf ADR 0019 I6: W2 of a TrueType font without VORG has the yMax of glyf and the top side bearing" $ do
         emoji <- BS.readFile "../golem-driver/test/fixtures/unicode-fonts/NotoEmoji-subset.ttf"
-        assertBool "vmtx" (tableRange "vmtx" emoji /= Nothing)
-        assertBool "no VORG" (tableRange "VORG" emoji == Nothing)
+        assertBool "vmtx" (isJust (tableRange "vmtx" emoji))
+        assertBool "no VORG" (isNothing (tableRange "VORG" emoji))
         (lf, face) <- loaded emoji
         let gids = [1, 2, 3, 4, 5]
             origin g = (+) <$> topSideBearing emoji g <*> glyfYMax emoji g
@@ -79,7 +79,7 @@ fontMetricsTests =
     vadvOf font g = fromMaybe (error "vmtx") (verticalAdvance font g)
     exact :: ByteString -> Int -> Rational
     exact font v = fromIntegral v * 1000 / fromIntegral (unitsPerEm font)
-    expectedVertical font origin g = expectedVerticalR font (fromIntegral <$> origin) g
+    expectedVertical font origin = expectedVerticalR font (fromIntegral <$> origin)
     expectedVerticalR font origin g =
       ( negate (exact font (vadvOf font g)),
         exact font (advanceOf font g) / 2,
