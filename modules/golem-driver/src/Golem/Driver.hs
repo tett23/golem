@@ -62,9 +62,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, SomeException, mask_, onException, try)
-#if !defined(wasm32_HOST_ARCH)
 import Control.Exception qualified as Exception
-#endif
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, zipWithM)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
