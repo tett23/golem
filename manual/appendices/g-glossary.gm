@@ -214,6 +214,10 @@
   和文の字間の空きの量を、文字の組み合わせごとに決めたものです。[index reading=あきりょうのせっと: アキ量のセット]
   InDesign の文字組みアキ量設定に当たります。
   「[ref-title aki-sets]」（[ref-page aki-sets] ページ）。
+= [strong: 字取り]
+  語句や一行の段落を、決まった字数分の長さに組み、字のあいだに同じ空きを配ることです。[index reading=じどり: 字取り]
+  語句は [code: \[distribute 幅: 語句\]]（均等割り付け）で、一行の段落は段落スタイルの [code: fit-characters] で字取りします。
+  「[ref-title distribute]」（[ref-page distribute] ページ）、[ref-title app-style]（[ref-page app-style] ページ）。
 = [strong: マスターページ]
   柱とノンブルの置き方を決めるものです。[index reading=ますたーぺーじ: マスターページ]
   [code: style.toml] の [code: \[masters.名前\]] に書きます。

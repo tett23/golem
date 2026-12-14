@@ -409,9 +409,10 @@ HTML、EPUB、プレーンテキストでは、命令の前後の文字を続け
 
 HTML と EPUB とプレーンテキストでは、[code: \[fill\]] は一つの空白になり、行の中では寄せません。
 
+@label distribute
 ## 均等割り付け
 
-語句を決まった長さに割り付ける[index reading=きんとうわりつけ: 均等割り付け]ときは、[code: \[distribute 幅: 語句\]] と書きます。
+語句を決まった長さに割り付ける[index reading=きんとうわりつけ: 均等割り付け][index reading=じどり sub=語句の sub-reading=ごくの: 字取り]ときは、[code: \[distribute 幅: 語句\]] と書きます。
 
 ```
 [distribute 5zw: 東京都]
