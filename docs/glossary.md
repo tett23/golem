@@ -67,6 +67,7 @@ Golem の仕様書、言語仕様、ADR で使う用語をまとめる。
 - **ぶら下げ組**：行末の句読点を版面の外に出すことを許す組み方。
 - **カーニング**：隣り合う二字のあいだの空きを、字の組ごとに詰めたり広げたりすること。Golem はフォントの持つペアカーニングの情報を使う方式（メトリクス）を既定とし、欧文だけにかける方式（和文等幅、`japanese-equal-width`）と、かけない方式（`none`）を文字スタイルと段落スタイルの `kerning` で選べる。和文のペアカーニングは約物を含む組にはかけない（[docs/adr/0020](adr/0020-indesign-character-features.md)）。分離禁止文字（二倍ダッシュの `—`、三点リーダーの `…` など）を含む組にもかけない（[golem-driver ADR 0020](golem-driver/adr/0020-glyph-positioning-and-dash-kerning.md)）。
 - **トラッキング**：文字ごとに一定の空きを足して、字間をそろえて広げたり詰めたりすること。文字スタイルと段落スタイルの `tracking` で、文字の大きさの 1/1000 を単位に指定する。PDF では行の最後の文字の後ろには足さない（[docs/adr/0020](adr/0020-indesign-character-features.md)）。
+- **字取り**：語句や一行の段落を、決まった字数分の長さに組み、書記素のあいだに均等に空きを配ること。語句はインラインの命令 `[distribute 幅: 語句]`（均等割り付け）で、一行の段落は段落スタイルの `fit-characters` で字取りする。両端には空きを置かず、書記素が一つなら中央に置く（[root ADR 0466](adr/0466-fit-characters.md)、[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
 - **プロポーショナルメトリクス**：和文の字を、全角の送りではなく字面に合わせた送りで組むこと。OpenType の `palt`（縦組みでは `vpal`）を使い、文字スタイルと段落スタイルの `proportional-metrics` で指定する（[docs/adr/0020](adr/0020-indesign-character-features.md)）。
 - **ベースラインシフト**：文字を、行分割と行送りを変えずに、横組みでは上へ、縦組みでは右へずらすこと。文字スタイルと段落スタイルの `baseline-shift` で指定する（[docs/adr/0020](adr/0020-indesign-character-features.md)）。
 - **字下げ**：段落の行の始まりを下げること。段落スタイルの `indent`（すべての行）と `first-line-indent`（最初の行に加える量。負なら二行目以降が下がるぶら下げになる）で指定し、横組みでも縦組みでも行の始まりの側から測る（[docs/adr/0006](adr/0006-paragraph-indent.md)）。リストの項目は段落スタイルの字下げを受けず、PDF では印の幅だけ本文を下げて印をぶら下げ、入れ子のリストは外の項目の本文の始まりから下げる（[golem-driver ADR 0013](golem-driver/adr/0013-list-indents.md)）。
