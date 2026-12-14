@@ -297,7 +297,7 @@ down; x-from inside and outside mirror it on the pages whose spine is on
 the right and on the left. Its paragraphs are set in its paragraph style
 (body without one) and writing mode, measured as in a book of that
 writing mode (root ADR 0490), from the edge its lines start from,
-a line pitch of the paragraph style apart ('flowInBox'). A frame without
+a line pitch of the paragraph style apart ('flowInBoxAsFar'). A frame without
 a shape (an error of style.toml) holds nothing.
 
 A paragraph of a paragraph style of drop-lines = n (and no
