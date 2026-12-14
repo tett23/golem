@@ -354,7 +354,7 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
                 [ (m, empty {pfrName = name, pfrVertical = vertical, pfrLines = linesOf b pieces})
                 | (m, name, _, _, b, pieces) <- placed,
                   -- an empty next frame adds no page
-                  m <= lastPage || any (not . null . snd) pieces
+                  m <= lastPage || not (all (null . snd) pieces)
                 ]
               visited = [(name, m, frameBounds geom st def sh m) | (m, name, def, sh, _, _) <- placed]
           pure (frames, if any hasText left then Just (Overflow visited left) else Nothing)

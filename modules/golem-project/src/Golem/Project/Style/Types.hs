@@ -1602,7 +1602,7 @@ data FrameLink = FrameLink
 
 instance FromValue FrameLink where
   -- next not written is empty, which the checks of the style report (G03390)
-  fromValue = parseTableFromValue (FrameLink <$> (fromMaybe "" <$> optKey "next") <*> (fromMaybe 0 <$> optKey "page-offset"))
+  fromValue = parseTableFromValue (FrameLink . fromMaybe "" <$> optKey "next" <*> (fromMaybe 0 <$> optKey "page-offset"))
 
 -- | The named path and the named node a rectangular frame starts from (root ADR 0571).
 data FramePositionAnchor = FramePositionAnchor

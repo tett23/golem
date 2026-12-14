@@ -567,7 +567,7 @@ buildSnapshot tgs profile marks quiet verbose fmt sourceMap
   | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
   | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
   | otherwise =
-      parseSnapshot <$> BS.getContents >>= \case
+      BS.getContents >>= \bytes -> case parseSnapshot bytes of
         Left why -> refuse 1 why
         Right snap -> do
           r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
