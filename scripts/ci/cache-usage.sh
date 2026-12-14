@@ -1,6 +1,6 @@
 #!/bin/sh
 # The bytes of the active caches of Actions of tett23/golem, the measure of
-# the budget "Actions のキャッシュの合計" of docs/budgets.md (docs/adr/0228
+# the budget "Actions のキャッシュの合計" of the list of budgets (docs/adr/0228
 # I5), on the last line of stdout.
 #
 #   cache-usage.sh

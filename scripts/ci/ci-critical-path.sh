@@ -5,6 +5,8 @@
 #
 #   ci-critical-path.sh [--workflow FILE]              the runs read with gh
 #   ci-critical-path.sh [--workflow FILE] JOBS.json... the runs of the files
+#   ci-critical-path.sh [--workflow FILE] --collect DIR the runs read with gh
+#                                                      into DIR, no median
 #   ci-critical-path.sh [--workflow FILE] --needs      the needs of the jobs
 #
 # The time of a run is the longest path through the needs of its jobs, with
@@ -26,6 +28,14 @@
 # A JOBS.json is the response of the API repos/REPO/actions/runs/ID/jobs,
 # its pages joined into one {"jobs": [...]}.
 #
+# With GOLEM_CI_JOBS_DIR set and not empty, the form without files does not
+# call gh and is the form of the files GOLEM_CI_JOBS_DIR/*.json. --collect
+# DIR selects the runs that the form with gh counts and writes each, with
+# its workflow_revision and the workflow files of that revision, to
+# DIR/ID.json; it fails as that form does on fewer than 20 runs. A job with
+# a token collects, and the job that measures the budget reads the files
+# without one (root ADR 0706).
+#
 # A recorded workflow_revision uses .github/workflows at that local Git
 # commit, including all local callees. Online collection uses the actual
 # workflow revision from local-call metadata or the changes job log.
@@ -38,7 +48,7 @@ WORKFLOW=$HERE/../../.github/workflows/ci.yml
 RUNS=20
 
 usage() {
-  echo "usage: ci-critical-path.sh [--workflow FILE] [--needs | --graph | JOBS.json...]" >&2
+  echo "usage: ci-critical-path.sh [--workflow FILE] [--needs | --graph | --collect DIR | JOBS.json...]" >&2
   exit 2
 }
 
@@ -159,6 +169,34 @@ time_of() {
       end' "$1"
 }
 
+COLLECT=
+if [ "${1-}" = --collect ]; then
+  [ $# -eq 2 ] && [ -n "$2" ] || usage
+  COLLECT=$2
+  shift 2
+  mkdir -p "$COLLECT"
+elif [ $# -eq 0 ] && [ -n "${GOLEM_CI_JOBS_DIR:-}" ]; then
+  [ -d "$GOLEM_CI_JOBS_DIR" ] || { echo "ci-critical-path: no directory $GOLEM_CI_JOBS_DIR" >&2; exit 1; }
+  for f in "$GOLEM_CI_JOBS_DIR"/*.json; do
+    [ -e "$f" ] || continue
+    set -- "$@" "$f"
+  done
+  [ $# -gt 0 ] || { echo "ci-critical-path: no run that ran build" >&2; exit 1; }
+fi
+
+# snapshot REVISION FILE: adds to FILE the workflow files of REVISION, so
+# that the run can be read without the Git objects of REVISION
+snapshot() {
+  git -C "$HERE/../.." ls-tree --name-only "$1" .github/workflows/ |
+    grep -E '^[.]github/workflows/[A-Za-z0-9_.-]+[.]ya?ml$' >"$TMP/snapshot-files" || :
+  [ -s "$TMP/snapshot-files" ] || { echo "ci-critical-path: no workflow files at $1" >&2; return 1; }
+  while IFS= read -r path; do
+    git -C "$HERE/../.." show "$1:$path" >"$TMP/snapshot-content"
+    jq --arg path "$path" --rawfile content "$TMP/snapshot-content" '.workflow_files[$path] = $content' "$2" >"$TMP/snapshot.json"
+    mv "$TMP/snapshot.json" "$2"
+  done <"$TMP/snapshot-files"
+}
+
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/ci-critical-path.XXXXXX")
 trap 'rm -rf "${TMP:?}"' EXIT
 : >"$TMP/times"
@@ -203,8 +241,13 @@ else
     found=$((found + 1))
     printf '%s\t%s\n' "$run" "$t" >&2
     printf '%s\n' "$t" >>"$TMP/times"
+    if [ -n "$COLLECT" ]; then
+      snapshot "$revision" "$TMP/$run.json"
+      cp "$TMP/$run.json" "$COLLECT/$run.json"
+    fi
   done
   [ "$found" -eq "$RUNS" ] || { echo "ci-critical-path: only $found runs that ran build found" >&2; exit 1; }
+  [ -z "$COLLECT" ] || exit 0
 fi
 
 sort -n "$TMP/times" | awk '
