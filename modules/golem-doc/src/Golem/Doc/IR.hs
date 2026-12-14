@@ -980,10 +980,11 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
         let (a, b) = T.splitAt n t
             used = T.length a
             after = sp {spanStart = spanStart sp + BS.length (TE.encodeUtf8 a)}
-            remaining = [Text after b | not (T.null b)]
+            first = [Text (sliceOrigins sp t 0 used) a | not (T.null a)]
+            remaining = [Text (cutOrigins sp t used (T.length t) after) b | not (T.null b)]
          in if used < n
-              then let (left, more, rest) = cut (n - used) xs in (left, [Text sp a | not (T.null a)] <> more, rest)
-              else (0, [Text sp a | not (T.null a)], remaining <> xs)
+              then let (left, more, rest) = cut (n - used) xs in (left, first <> more, rest)
+              else (0, first, remaining <> xs)
       VariationGlyph {} -> atomic x 2 n xs
       DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
       CharStyle sp name ys -> wrapped (CharStyle sp name) n ys xs

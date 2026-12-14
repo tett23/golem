@@ -15,6 +15,8 @@ module Golem.Parser.CST
     node,
     token,
     elementWidth,
+    PositionedChild (..),
+    indexedChildrenAt,
     render,
     Positioned (..),
     withPositions,
@@ -24,6 +26,7 @@ module Golem.Parser.CST
 where
 
 import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -141,6 +144,24 @@ utf8Length = BS.length . TE.encodeUtf8
 elementWidth :: Element -> Int
 elementWidth (ElemNode n) = nodeWidth n
 elementWidth (ElemToken t) = utf8Length (tokText t)
+
+{- | Children in source order, with byte offsets and the anchor step of
+each child node. Tokens contribute to offsets and have no step.
+-}
+data PositionedChild = ChildNode !Int !AnchorStep !Node | ChildToken !Int !Token
+
+indexedChildrenAt :: Int -> Node -> [PositionedChild]
+indexedChildrenAt start = walk start Map.empty . nodeChildren
+  where
+    walk _ _ [] = []
+    walk offset counts (element : rest) = case element of
+      ElemToken t -> ChildToken offset t : walk (offset + elementWidth element) counts rest
+      ElemNode child ->
+        let kind = nodeKind child
+            index = Map.findWithDefault 0 kind counts
+            step = AnchorStep (T.pack (show kind)) index
+         in ChildNode offset step child
+              : walk (offset + nodeWidth child) (Map.insert kind (index + 1) counts) rest
 
 -- | The only node constructor: the width is computed from the children.
 node :: SyntaxKind -> [Element] -> Node

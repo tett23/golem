@@ -78,7 +78,8 @@ data BoxContent = BoxContent
     bcPadEnd :: !Sp,
     {- | the definition that decided the size of the box and where its
     characters are in the source (golem-cli ADR 0008), for golem preflight.
-    The algorithm does not read it, and nothing that draws the box does.
+    The span can also carry original ranges in scalar order for 'bcText'
+    (root ADR 0663). The algorithm and drawing do not read this field.
     -} bcSource :: !BoxSource,
     {- | of the mark of a note (docs/adr/0177): the look of its place and its
     parts; Nothing for any other box. The algorithm does not read it.

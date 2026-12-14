@@ -11,7 +11,6 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (find)
-import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -19,15 +18,8 @@ import Golem.Parser (parse)
 import Golem.Parser.CST
 import Golem.Parser.Read (checkText)
 import Golem.Syntax.Sha256 (sha256)
-import Golem.Syntax.Span (FileId (..))
+import Golem.Syntax.Span (AnchorStep (..), FileId (..))
 import Numeric (showHex)
-
--- | A CST node kind and its zero-based index among siblings of that kind.
-data AnchorStep = AnchorStep
-  { anchorKind :: !Text,
-    anchorIndex :: !Int
-  }
-  deriving stock (Eq, Show)
 
 {- | A lowercase hexadecimal hash of the original bytes, the path from the
 root (whose own path is empty), and a half-open byte range within the node.
@@ -80,18 +72,8 @@ locateNode originalOffset cst (start, end)
               then end < high
               else end <= high
 
--- Tokens contribute to offsets, while paths address nodes.
 nodeChildrenAt :: Int -> Node -> [(AnchorStep, Int, Node)]
-nodeChildrenAt start = walk start Map.empty . nodeChildren
-  where
-    walk _ _ [] = []
-    walk offset counts (element : rest) = case element of
-      ElemToken _ -> walk (offset + elementWidth element) counts rest
-      ElemNode child ->
-        let kind = nodeKind child
-            index = Map.findWithDefault 0 kind counts
-         in (AnchorStep (T.pack (show kind)) index, offset, child)
-              : walk (offset + nodeWidth child) (Map.insert kind (index + 1) counts) rest
+nodeChildrenAt start current = [(step, offset, child) | ChildNode offset step child <- indexedChildrenAt start current]
 
 -- The parser sees LF at each CRLF. The normalized LF maps to the CR byte,
 -- and each boundary after it includes the extra byte.
