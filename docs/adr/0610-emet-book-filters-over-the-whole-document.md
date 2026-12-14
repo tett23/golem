@@ -202,7 +202,7 @@ filter = "glossary"
 - **golem-emet**：文法（`grammar/Emet.hpeg`）と予約語の一覧に `book` を、`Kind` に `KindBook` を足す。`pub book` の型の検査、`E05110` の対象への `pub book` の追加、本のフィルタを呼ぶ関数（`filterOf` と同じ形で、`List Blocks` を受け取り返すもの）、出力の検査を持つ。整形と色付けに `book` を足す。
 - **golem-project**：`manifest.toml` の `[[book-filters]]` を読み、値の位置を集める。
 - **golem-eval**：`knownTableStyles` を公開する。
-- **golem-evaluate**：`assembleResults` で、章の並びに本のフィルタの並びを当て、要素ごとにそのファイルの評価の文脈（`projectEvalContext`）で出力の検査と書き換えを行う。`[[book-filters]]` の `.emet` を関数の根に加える。`[[book-filters]]` の名前の検査（G03001）を足す。
+- **golem-evaluate**：`assembleResults` で、章の並びに本のフィルタの並びを当て、要素ごとにそのファイルの評価の文脈（`projectEvalContext`）で出力を検査し、書き換える。`[[book-filters]]` の `.emet` を関数の根に加える。`[[book-filters]]` の名前の検査（G03001）を足す。
 - **golem-lsp**：`.emet` の補完に、種類の語 `book` を足す。
 
 golem-* のパッケージのあいだの build-depends は変えない。
@@ -412,4 +412,4 @@ S1 を止めれば続く誤りは出ないが、一回のビルドで報告で�
 - [root ADR 0612](0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)：Emet が返す値の延べの大きさの上限。
 - [root ADR 0614](0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)：要求 `setting`。
 - [root ADR 0495](0495-no-src-code-only-for-tests.md)：製品の経路に無いコードを `src` に置かないこと。
-- [docs/specifications.md の「評価の階層」](../specifications.md#評価の階層)と[「実行の範囲」](../specifications.md#実行の範囲)。
+- [docs/specifications.md の「評価の階層」](../specifications.md#評価の階層) と [「実行の範囲」](../specifications.md#実行の範囲)。

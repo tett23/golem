@@ -14,18 +14,18 @@ CBDT と sbix のビットマップは画像として（[root ADR 0594](0594-dra
 ## 調査した事項
 
 確かめたコミットは、local main の `fde8d3a8a09349fc964e661af696e83e27c65414` である。
-試料は、noto-emoji 2.057 の Noto Color Emoji（CBDT）と Noto-COLRv1、harfbuzz のテストの TwemojiMozilla.subset.ttf（COLR v0、㊗ と ㊙ の 2 字）、macOS の Apple Color Emoji（sbix、比較のためだけに使い、リポジトリには入れない）である。
+fixture は、noto-emoji 2.057 の Noto Color Emoji（CBDT）と Noto-COLRv1、harfbuzz のテストの TwemojiMozilla.subset.ttf（COLR v0、㊗ と ㊙ の 2 字）、macOS の Apple Color Emoji（sbix、比較のためだけに使い、リポジトリには入れない）である。
 出力インテントは Japan Color 2001 Coated である。
 四つのフォント、横組みと縦組み、9pt と 20pt の本文の組み合わせで 16 の PDF を `golem build` で作り、どの PDF にも白地の段落と色の地の段落を組んだ。
 
 ### 横組みの幅
 
-- Noto Color Emoji の 😀、🍣、👍 は、どれも CBDT のストライク ppem 109 に、幅 136、高さ 128 の画素の画像を持ち、hmtx の送りは 2550/2048 em（1.2451 em）である。
+- Noto Color Emoji の 😀 と 🍣 と 👍 は、どれも CBDT のストライク ppem 109 に、幅 136、高さ 128 の画素の画像を持ち、hmtx の送りは 2550/2048 em（1.2451 em）である。
 - 横組みの 20pt の本文では、画像は 24.9541 × 23.4862pt に描かれ、送りは 1 字 24.9023pt である。
   行は絵文字一字ごとに 0.245 em 伸び、画像は次の字に 0.052pt 重なる。
 - 縦組みで正立する字は、画像が 1 em に縮められ、送りは 1 em である。
   sbix の Apple Color Emoji は、横組みの 20pt でも画像が 20 × 20pt、送りが 1 em だった。
-- 大きさは、ストライクの画素を ppem で割って決める（https://github.com/tett23/golem/blob/fde8d3a8a09349fc964e661af696e83e27c65414/modules/golem-typeset/src/Golem/Typeset/ColourGlyph.hs#L218-L227）。
+- 大きさは、ストライクの画素を ppem で割って決める（<https://github.com/tett23/golem/blob/fde8d3a8a09349fc964e661af696e83e27c65414/modules/golem-typeset/src/Golem/Typeset/ColourGlyph.hs#L218-L227>）。
   縮めるのは、縦組みで正立する字だけである。
 - 横組みの送りは、次の三つの決めごとによる。
   [root ADR 0549](0549-compose-pdf-fonts-by-unicode-class.md) の「実装すること」は、横組みの進み量にシェイピングの結果を使うと決めている。
@@ -112,7 +112,7 @@ U+FE0E で輪郭のグリフを選び、通常の文字として描いたもの�
     背景は、段落スタイルの囲みの `background`、コードブロックの背景、強調と差分の帯、行の中のコードの背景、`[paths]` の一色の `fill` とする。
 - `flatten` で、地の CMYK を一つに決められない絵文字のカラーグリフは、エラーにする。
   原因ごとに一つのコードを当て、グリフごとに一つ出す。
-  ほかのエラーと同じく、組版を最後まで進めて診断を集め、PDF は書き出さない。
+  ほかのエラーと同じく、組版を最後まで進めて diagnostics を集め、PDF は書き出さない。
   - グリフの箱が、背景の端にかかる。
   - グリフの箱の下に、図版、グラデーションの塗り、ほかのグリフの描画が重なる。
   - 地が特色のスウォッチである。
@@ -180,7 +180,7 @@ U+FE0E で輪郭のグリフを選び、通常の文字として描いたもの�
 ## 受けいれ条件
 
 - A1: I1 から I8 のテストが通る。
-- A2: 仕様書、診断の一覧、マニュアルの入稿の節に、横組みの 1 em、`color-glyphs`、三つの検査を書く。
+- A2: 仕様書、diagnostics の一覧、マニュアルの入稿の節に、横組みの 1 em、`color-glyphs`、三つの検査を書く。
   仕様書の、横組みの絵文字の箱にシェイピングで得た量を使うという記述と、字幅にシェイピングの結果をそのまま使うという記述、回した画像を縮めないという記述を直す。
   雛形の `preflight.toml` のコメントに、三つの検査の `print` の値を書き写す。
 - A3: `flatten` の PDF を Acrobat の PDF/X-4 と PDF/X-1a のプリフライトにかけ、絵文字のカラーグリフについて、デバイスに依存しない色と透明の指摘が無いことを確かめる。
@@ -189,7 +189,7 @@ U+FE0E で輪郭のグリフを選び、通常の文字として描いたもの�
 ## テスト設計
 
 - I1 から I3、I8：golem-driver の PDF のテストで、内容のストリームの行列と送りを確かめる。
-- I4 から I6：golem-driver の PDF のテストで、画像の辞書、画素、診断を確かめる。
+- I4 から I6：golem-driver の PDF のテストで、画像の辞書、画素、diagnostics を確かめる。
 - I7：golem-preflight のテストで確かめる。
 - A3：Acrobat を手で動かし、結果を記録する。
 - テストの名前は `root ADR 0644 I1: …` の形にする。

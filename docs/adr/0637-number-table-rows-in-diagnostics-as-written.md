@@ -16,7 +16,7 @@ G07163（結合したセルが列の幅に収まらない）は、見出しの�
 - 表の行を番号で指す diagnostic は、G01014、G02088、G07042、G07163 の四つだけである（`rg '行目' modules -g '!**/test/**'` で確かめた）。
 - G07042 のメッセージは `表の <番号> 行目が見出しの行とともに一ページに収まりません` であり、番号は本体の最初の行を 1 行目として数える（https://github.com/tett23/golem/blob/0db7c9609eb285eb8a4c80de35db7f9d368e027a/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1075 と #L1157-L1174）。
   行にまたがる結合したセルの領域に含まれる行では、番号はその領域の最初の行の番号である。
-- G07042 には、番号を持たない形（自由な配置の実寸検査の `表の最小部分が段に収まりません`）もある（https://github.com/tett23/golem/blob/0db7c9609eb285eb8a4c80de35db7f9d368e027a/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L287）。
+- G07042 には、番号を持たない形（自由な配置の実寸検査の `表の最小部分が段に収まりません`）もある（<https://github.com/tett23/golem/blob/0db7c9609eb285eb8a4c80de35db7f9d368e027a/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L287>）。
 - G07163 のメッセージは `表の結合したセルが、またがる列の幅に収まりません（<行> 行目の <列> 列目から）` である。
   golem-layout は、見出しの行が無いときに 1 を足し、見出しの行を 0 として数えた行の番号を返す（https://github.com/tett23/golem/blob/0db7c9609eb285eb8a4c80de35db7f9d368e027a/modules/golem-layout/src/Golem/Layout/Table.hs#L264）。
   golem-typeset は、その番号に 1 を足して書く（Build.hs の #L1207）。
@@ -26,7 +26,7 @@ G07163（結合したセルが列の幅に収まらない）は、見出しの�
   CSV で捨てる空の行は数えず、引用符の中の改行は行を分けない（docs/diagnostics.md の G02088 の節）。
 - `|` の表と `@table` の表は、見出しの行を必ず持つ。
   関数とプラグインが返す表は、見出しの行を持たないことがある。
-- 意味論 IR の `Table` は、表の出どころを持たない（https://github.com/tett23/golem/blob/0db7c9609eb285eb8a4c80de35db7f9d368e027a/modules/golem-doc/src/Golem/Doc/IR.hs#L370-L383）。
+- 意味論 IR の `Table` は、表の出どころを持たない（<https://github.com/tett23/golem/blob/0db7c9609eb285eb8a4c80de35db7f9d368e027a/modules/golem-doc/src/Golem/Doc/IR.hs#L370-L383>）。
   プラグインとの CBOR と Emet の表の形は、表の出どころを運ばない。
 - G07042 と G07163 の位置は、どちらも表の全体である（Build.hs の `uSpan u`）。
 

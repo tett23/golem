@@ -199,7 +199,7 @@ golem migrate --list
 ## 受けいれ条件
 
 - A1: I1 から I10 のテストが通る。
-- A2: 仕様書、README、docs/markup.md、マニュアル、診断の一覧、`golem --help` の golden に、`golem migrate` と新しいコードを書き、`golem fmt` による移行の案内を直す。
+- A2: 仕様書、README、docs/markup.md、マニュアル、diagnostics の一覧、`golem --help` の golden に、`golem migrate` と新しいコードを書き、`golem fmt` による移行の案内を直す。
 - A3: 採択のときに、[root ADR 0451](0451-import-listed-names-without-a-namespace.md)、[0458](0458-rename-listed-imports-with-as.md)、[0511](0511-ruby-with-one-reading-and-index-levels-by-name.md)、[0542](0542-unify-block-styles-by-target-kind.md)、[0544](0544-retire-index-slash-migration-diagnostics-at-v1.md)、[0573](0573-switch-style-and-index-syntax-on-main-before-v1.md) のステータスに、置き換える部分を記録する。
 - A4: マニュアルの原稿と、samples の原稿に `golem migrate --check` を当て、終了コード 0 であることを確かめる。
 

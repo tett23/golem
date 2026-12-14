@@ -4,7 +4,7 @@ Status: accepted
 
 ## 文脈
 
-数学の見本の本で、和文の行末に半角の「(」が残った。
+数学の見本の本で、和文の行末に半角の「`(`」が残った。
 半角の括弧は欧文の字として扱われ、和文の禁則の対象にならないためである。
 書き手が和文の中に半角の括弧を書くことは珍しくない。
 この ADR は、和文の字に隣り合う半角の括弧に、括弧の禁則を当てる。
@@ -13,7 +13,7 @@ Status: accepted
 
 確かめたコミットは、local main の `d28b146bf41c5d9daa1bb79de68c8cfafa74afb0` である。
 
-- ASCII の `(` と `)` は、欧文の字に分類される（https://github.com/tett23/golem/blob/d28b146bf41c5d9daa1bb79de68c8cfafa74afb0/modules/golem-unicode/src/Golem/Unicode/CharClass.hs#L91）。
+- ASCII の `(` と `)` は、欧文の字に分類される（<https://github.com/tett23/golem/blob/d28b146bf41c5d9daa1bb79de68c8cfafa74afb0/modules/golem-unicode/src/Golem/Unicode/CharClass.hs#L91>）。
 - 和文の禁則は、行頭禁則の文字の前と、始め括弧類の後ろで改行しない（docs/specifications.md の「和文の禁則と分離禁止」）。
   対象は JLReq の分類の字で、ASCII の括弧は入らない。
 - 和欧間の空きは、既定のアキ量のセットで (八分, 四分, 二分) である（docs/specifications.md の「アキ量のセット」）。

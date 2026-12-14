@@ -85,9 +85,9 @@ PDF を pypdfium2 でページの画像にして見た。
 | 字 | `NotoColorEmoji.ttf`（CBDT） | `Noto-COLRv1.ttf`（COLR 版 1） |
 | --- | --- | --- |
 | `❤`、`❤️`、`©`、`©️` | カラー | カラー |
-| `❤︎` | G08129、空白 | カラー、診断なし |
-| `©︎` | G08129、閲覧ソフトが代わりの字形で描いた小さな © と点 | カラー、診断なし |
-| `😀︎` | G08129、空白 | カラー、診断なし |
+| `❤︎` | G08129、空白 | カラー、diagnostic なし |
+| `©︎` | G08129、閲覧ソフトが代わりの字形で描いた小さな © と点 | カラー、diagnostic なし |
+| `😀︎` | G08129、空白 | カラー、diagnostic なし |
 
 CBDT の G08129 の理由は「同じクラスタのほかのグリフの輪郭を読み取れません」だった。
 `NotoColorEmoji.ttf` は glyf も CFF も持たないので、U+FE0E が置き換わった `space` の輪郭を `sofel_outline_load` で読めない。
@@ -98,7 +98,7 @@ COLR 版 1 のフォントは glyf を持ち、`space` の輪郭は空として�
 
 - U+FE0E に文字の字形を持つフォント：noto-emoji の `Noto-COLRv1.ttf` を pyftsubset で `❤️❤︎😀 ` に絞り、format 14 に（U+2764、U+FE0E）の記録を足した。記録が指すのは、U+2764 のペイントのレイヤーのグリフのうち、外接矩形の面積が最も大きいもの（輪郭を持ち、カラーの記録を持たない）である。このフォントでは、`❤︎` は黒い単色のハートになり、`❤` と `❤️` はカラーになった。シェイピングが format 14 から文字の字形を選べば、今の Golem はそれを通常の文字として描く。
 - `NotoColorEmoji.ttf` を `❤️❤︎😀 ` に絞ったフォント：`❤︎` と `😀︎` が G08129 と空白になった。U+0020 を含めて絞ると `space` が残り、CBDT の誤りを小さなフォントで再現できる。
-- テストのフィクスチャの `test_glyphs-glyf_colr_1.ttf` の COLR 版 0 の字 U+F0E00 と、`modules/golem-driver/test/fixtures/unicode-fonts/NotoEmoji-subset.ttf`（単色の glyf だけのフォント）の U+2764：U+FE0E を付けても付けなくても、前者はカラー、後者は輪郭で描かれ、診断は出なかった。どちらのフォントも `space` を持たない。
+- テストのフィクスチャの `test_glyphs-glyf_colr_1.ttf` の COLR 版 0 の字 U+F0E00 と、`modules/golem-driver/test/fixtures/unicode-fonts/NotoEmoji-subset.ttf`（単色の glyf だけのフォント）の U+2764：U+FE0E を付けても付けなくても、前者はカラー、後者は輪郭で描かれ、diagnostic は出なかった。どちらのフォントも `space` を持たない。
 
 ### ktav の合成フォント
 
@@ -149,13 +149,13 @@ U+FE0E を含まないクラスタの描き方は、次の小節の「輪郭の�
 ### G08139
 
 G08139 は、文字の表示を選んだクラスタを、フォントに文字の字形が無いためにカラーで描いたことを知らせる。
-重大度はお知らせとし、`docs/diagnostics.md` のお知らせの種類は「処理系による調整」、段階は「出力」とする。
+重大度は notice とし、`docs/diagnostics.md` の「お知らせ」の表での種類は「処理系による調整」、段階は「出力」とする。
 書き手が直す必要は無く、カラーで描いた出力も誤りではないからである。
 
 G08139 は、文字の表示を選んだクラスタをカラーで描くたびに一つずつ出し、同じフォントや同じ字でもまとめない。
 メッセージには、クラスタ先頭の符号位置と字、フォントのプロジェクト相対パスを示す。
 たとえば「U+FE0E で文字の表示を選んだ字を、フォントに文字の字形が無いため、カラーで描きます: U+2764「❤」（fonts/NotoColorEmoji.ttf）」とする。
-G08139 は、カラーのグリフの診断（G08129、G08131）と同じく、PDF 出力（golem-typeset）で出す。
+G08139 は、カラーのグリフの diagnostic（G08129、G08131）と同じく、PDF 出力（golem-typeset）で出す。
 HTML、EPUB、プレーンテキストの出力は G08139 を出さない。
 
 ### 輪郭のテーブルを持たないフォントの空のグリフ
@@ -200,7 +200,7 @@ Golem はカラーのテーブルを輪郭の形式によらず sofel で読み�
 
 - 仕様書の「PDF のカラーグリフ」の節に、文字の表示を選んだクラスタの描き方、G08139、輪郭のテーブルを持たないフォントの空のグリフを書く。
 - 仕様書の「文字や文字種ごとのフォント」の節の `emoji` の行は変えず、文字の表示を選んだクラスタの描き方として「PDF のカラーグリフ」の節への参照を足す。
-- `docs/diagnostics.md` に G08139 の項を足し、お知らせの表に G08139 の行（種類は「処理系による調整」、段階は「出力」）を足して、お知らせの数を二十七に直す。
+- `docs/diagnostics.md` に G08139 の項を足し、「お知らせ」の表に G08139 の行（種類は「処理系による調整」、段階は「出力」）を足して、notice の数を二十七に直す。
 - `Golem.Syntax.Diagnostic.noticeCodes` に G08139 を足す。
 - ロードマップの手で確かめる項目に、A1 と A2 を足す。
 
@@ -215,13 +215,13 @@ Golem はカラーのテーブルを輪郭の形式によらず sofel で読み�
 
 ## 不変条件
 
-- I1: U+FE0E を含まないクラスタで、どのグリフも輪郭を読めるかカラーで描ける場合は、PDF の描画、テキスト層、診断がこの ADR の前と同じである。
+- I1: U+FE0E を含まないクラスタで、どのグリフも輪郭を読めるかカラーで描ける場合は、PDF の描画、テキスト層、diagnostics がこの ADR の前と同じである。
 - I2: 文字の表示を選んだクラスタで、シェイピングが選んだグリフにカラーで描けるグリフがあれば、そのクラスタはカラーで描かれ、そのクラスタの位置に G08139 がちょうど一つ出る。
 - I3: 文字の表示を選んだクラスタで、シェイピングが選んだグリフにカラーで描けるグリフが無ければ、そのクラスタはカラーの描画（COLR の塗り、シェーディング、ビットマップの画像）を含まず、G08139 は出ない。
 - I4: G08139 の数は、PDF に組んだ文字の表示を選んだクラスタのうち、カラーで描いたものの数に等しい。
 - I5: glyf、CFF、CFF2 のどれも持たないフォントのグリフで、ビットマップを持たないものの輪郭は空であり、その輪郭を理由に G08129 は出ない。
 - I6: 文字の表示を選んだクラスタの元の文字列（U+FE0E を含む）は、カラーで描いても文字の字形で描いても、テキスト層に一度だけ入る。
-- I7: OpenType SVG のグリフを含むクラスタの描画と診断は、U+FE0E の有無によらず、この ADR の前と同じである。
+- I7: OpenType SVG のグリフを含むクラスタの描画と diagnostics は、U+FE0E の有無によらず、この ADR の前と同じである。
 
 | 入力 | 期待 | 不変条件 |
 | --- | --- | --- |
@@ -243,7 +243,7 @@ ktav の合成フォント（CFF と CBDT、または glyf と COLR 版 1）は�
 
 ## 受けいれ条件
 
-- A1: 「調査した事項」の「今の振る舞い」の原稿を、`NotoColorEmoji.ttf` と `Noto-COLRv1.ttf` のそれぞれで印刷用 PDF と画面で読む PDF に組む。`❤︎`、`©︎`、`😀︎` がカラーで見え、それぞれに G08139 が一つずつ出て、G08129 が出ないことを確かめる。
+- A1:「調査した事項」の「今の振る舞い」の原稿を、`NotoColorEmoji.ttf` と `Noto-COLRv1.ttf` のそれぞれで印刷用 PDF と画面で読む PDF に組む。`❤︎`、`©︎`、`😀︎` がカラーで見え、それぞれに G08139 が一つずつ出て、G08129 が出ないことを確かめる。
 - A2: ktav の合成フォントを組めることを確かめる（手順は「テスト設計」にある）。合成フォントは、`emoji` に Noto Color Emoji（CBDT）を当てたものと、Noto Color Emoji の COLRv1 版を当てたものの二つである。それぞれを `[fonts.<役割>]` の `ja` と `unicode-fonts` のフェイスに当てて組み、PDF のカラーの絵文字と、`golem preflight` の PDF/X-4 の検査の結果を確かめる。
 - A3: 自動のテストの PDF が、golem-driver の PDF/X-4 の検査を通る。
 
@@ -255,8 +255,8 @@ ktav の合成フォント（CFF と CBDT、または glyf と COLR 版 1）は�
 新しい golem-\* のパッケージへのテストの依存は足さない（[root ADR 0494](0494-no-golem-dependency-only-in-tests.md)）。
 
 - **golem-font のテスト**（`modules/golem-font/test/`）：I5 を確かめる。下の CBDT のフィクスチャの `space` の輪郭が空の `OutlinePath` になり、U+2764 のグリフがビットマップのグリフになることを確かめる。
-- **golem-driver の PDF のテスト**（`golem-driver-pdf-test`）：I1 から I4、I6、I7、A3 を確かめる。境界の表の原稿を組み、PDF の内容ストリームの塗り、シェーディング、画像と、診断の一覧と、テキスト層の文字列を読む。golem-driver のライブラリはすでに golem-font と golem-typeset に依存しているので、依存は増えない。
-- **診断の一覧のテスト**（golem-driver の `test/Main.hs`）：G08139 が `docs/diagnostics.md` に状態「使用中」で載り、重大度が `noticeCodes` と合うことを、今のテストがそのまま確かめる。
+- **golem-driver の PDF のテスト**（`golem-driver-pdf-test`）：I1 から I4、I6、I7、A3 を確かめる。境界の表の原稿を組み、PDF の内容ストリームの塗り、シェーディング、画像と、diagnostics の一覧と、テキスト層の文字列を読む。golem-driver のライブラリはすでに golem-font と golem-typeset に依存しているので、依存は増えない。
+- **diagnostics の一覧のテスト**（golem-driver の `test/Main.hs`）：G08139 が `docs/diagnosticss.md` に状態「使用中」で載り、重大度が `noticeCodes` と合うことを、今のテストがそのまま確かめる。
 
 フィクスチャは、今の `modules/golem-driver/test/fixtures/colour-fonts/` のフォントに、次の二つを足す。
 どちらも、今の subset と同じ googlefonts/noto-emoji v2.051 の元のファイルから FontTools 4.60.1 で作り、作り方と SHA-256 を同じ README に書く。
@@ -284,7 +284,7 @@ I1、I3、I6、I7 のテストは、今の Golem でも通り、変えないこ�
 
 - カラーのグリフ自身の輪郭を文字の字形に使わないので、その輪郭に単色の字形を持たせたフォントがあっても、U+FE0E の字はカラーで描き、G08139 を出す。調べた 394 個のファイルにそのようなフォントは無く、空や矩形の輪郭を描いて字を消したり黒い四角を描いたりするほうが害が大きいと判断した。そのようなフォントが見つかれば、別の ADR で決め直す。
 - 文字の字形を持たないフォントでも、U+FE0E の字をカラーで描く。字を描かないことや .notdef を描くこと（PDF/X-4 の 6.5.2 が禁じる）よりも、字が読めることを選んだ。書き手が選んだ表示と違うことは、G08139 で知らせる。
-- G08139 をお知らせにしたので、`silence-notices` と `--no-notices` で止められ、終了コードにも響かない。U+FE0E を多く使う原稿で、文字の字形を持たないフォントを意図して使う書き手の邪魔をしないためである。
+- G08139 を notice にしたので、`silence-notices` と `--no-notices` で止められ、終了コードにも響かない。U+FE0E を多く使う原稿で、文字の字形を持たないフォントを意図して使う書き手の邪魔をしないためである。
 - 輪郭のテーブルを持たないフォントのグリフを空として扱うので、描くときには、そのフォントのビットマップの無いグリフは何も描かない。そのようなグリフを含むクラスタは、今は G08129 で知らされるが、この ADR の後は知らされない。欠字の判定は変えないので、字そのものが無い場合の G08100 は残る。
 - 合成フォントの確かめを手で行うので、ktav や sofel の版が上がったときに、合成フォントを組めなくなっても自動のテストでは気付かない。合成フォントは和文の書体を含んで大きく、テストのフィクスチャに置かないことを選んだ。
 
@@ -303,4 +303,4 @@ I1、I3、I6、I7 のテストは、今の Golem でも通り、変えないこ�
 - [OpenType の cmap の format 14](https://learn.microsoft.com/typography/opentype/spec/cmap#format-14-unicode-variation-sequences)
 - [Unicode Technical Standard #51 Unicode Emoji](https://www.unicode.org/reports/tr51/)：表示の選び方（VS15 と VS16）
 - [googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)：`NotoColorEmoji.ttf` と `Noto-COLRv1.ttf`
-- ISO 15930-7:2010 Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6：6.4.3.2、6.5.2、6.20
+- `ISO 15930-7:2010 Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6`：6.4.3.2、6.5.2、6.20

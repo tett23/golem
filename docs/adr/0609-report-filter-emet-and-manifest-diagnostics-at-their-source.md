@@ -46,7 +46,7 @@ Emet の実行の上限を超えたときと、マニフェスト（`manifest.to
 - 段落スタイル（G02047、G02288）と表のスタイル（G02318）は、どのフィルタの後でも、ブロックの範囲に出す（[Block.hs の 2682–2696 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-eval/src/Golem/Eval/File/Block.hs#L2682-L2696)、[2703–2725 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-eval/src/Golem/Eval/File/Block.hs#L2703-L2725)）。
   フィルタが作ったブロックでは、その範囲がファイルの先頭である。
 - フィルタの後に、地の文を書き換える段は、正規表現のスタイル（`applyRegexStyles`）と先頭の文字のスタイル（`applyInitialStyles`）の二つである（[Block.hs の 135–146 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-eval/src/Golem/Eval/File/Block.hs#L135-L146)）。
-- プラグインのフィルタの失敗（wasm のトラップと燃料切れを含む G06009 と、遅延した式の有限でない数の G06100）は、ファイルの先頭に出る（[Plugins.hs の 77 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-evaluate/src-plugins/Golem/Evaluate/Plugins.hs#L77)）。
+- プラグインのフィルタの失敗（wasm のトラップと fuel 切れを含む G06009 と、遅延した式の有限でない数の G06100）は、ファイルの先頭に出る（[Plugins.hs の 77 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-evaluate/src-plugins/Golem/Evaluate/Plugins.hs#L77)）。
   二つのコードは `pluginErrorCode` が選ぶ（[Plugins.hs の 346–349 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-evaluate/src-plugins/Golem/Evaluate/Plugins.hs#L346-L349)）。
   トラップの文言だけを取り、wasm の関数の番号とオフセットは取っていない（[golem_plugin.c の 33–36 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-plugin/cbits/golem_plugin.c#L33-L36)）。
 - プラグインの出力と diagnostic の位置は、要求に含まれていた範囲でなければならない（[golem-plugin ADR 0001](../golem-plugin/adr/0001-wasm-host-and-abi.md)、[Plugin.hs の 675–677 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-plugin/src/Golem/Plugin.hs#L675-L677)）。
@@ -61,7 +61,7 @@ Emet の実行の上限を超えたときと、マニフェスト（`manifest.to
 
 ### Emet の実行の上限
 
-- Emet はプロセスの中の CEK 機械で解釈され、wasm には変換されない（[Eval.hs の 270–275 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-emet/src/Golem/Emet/Eval.hs#L270-L275)）。
+- Emet はプロセスの中の CEK マシンで解釈され、wasm には変換されない（[Eval.hs の 270–275 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-emet/src/Golem/Emet/Eval.hs#L270-L275)）。
 - 手数の上限（E04100）と、末尾でない呼び出しの深さの上限（E04101）は、呼び出し側の位置に出る（同じ 270–272 行）。
   `where` の束縛の循環（E04102）も同じである（[Eval.hs の 340 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-emet/src/Golem/Emet/Eval.hs#L340)）。
   フィルタでは、その位置がファイルの先頭である。

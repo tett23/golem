@@ -38,8 +38,8 @@ Golem の今の振る舞いを、手元のフォントで確かめた。
 小かぎが何であり、どこで使われるかは、次の資料で確かめた（参考文献）。
 
 - 小林敏の JAGAT の二つの記事（2012 年と 2016 年）は、入れ子のかぎ括弧を小かぎに変える組み方があると述べる。2012 年の記事は、小かぎを、行送りの方向の線を短くしたかぎ括弧として説明する。
-- note の記事「かっこの中のかっこ!? 大カギと小カギの違い」（2021 年）は、大カギと小カギの Unicode の符号位置は同じで、違うのは GID と CID だけであり、InDesign では字形パネルで選ぶと述べる。この記事は、国内の印刷物の大半が入れ子に小カギを使うとも述べる。
-- ブログ「InDesignの「CIDベースの文字組みを使用」と括弧類（まとめ）」（2008 年）は、小鍵には OpenType の専用の機能のタグが無いと述べる。
+- note の記事「`かっこの中のかっこ!? 大カギと小カギの違い`」（2021 年）は、大カギと小カギの Unicode の符号位置は同じで、違うのは GID と CID だけであり、InDesign では字形パネルで選ぶと述べる。この記事は、国内の印刷物の大半が入れ子に小カギを使うとも述べる。
+- ブログ「`InDesignの「CIDベースの文字組みを使用」と括弧類（まとめ）`」（2008 年）は、小カギには OpenType の専用の機能のタグが無いと述べる。
 
 小かぎをどの種類の印刷物で多く使うかは、資料と tett23 の見かたで食い違う（note の記事は国内の印刷物の大半とし、tett23 は広告に多いとする）。
 この ADR では、使う範囲を決めず、書き手が選べるようにする。
@@ -170,14 +170,14 @@ G08138 は PDF を組むときだけ出す。
 
 - 本全体の設定にしたので、広告の一部だけを小かぎで組むことはできない。段落スタイルごとの設定は、要望が出たときに足せる。
 - Adobe-Japan1 のフォントでしか小かぎを組めない。ただし、そうでないフォントでは警告を出すので、小かぎにならないことを黙って見逃すことはない。
-- 対にならないかぎ括弧を普通の字形で組むので、原稿の括弧の誤りがあると、意図した入れ子が小かぎにならないことがある。括弧の対の誤りを診断で知らせることは、この ADR の範囲の外である。
+- 対にならないかぎ括弧を普通の字形で組むので、原稿の括弧の誤りがあると、意図した入れ子が小かぎにならないことがある。括弧の対の誤りを diagnostic で知らせることは、この ADR の範囲の外である。
 
 ## 参考文献
 
 - adobe-type-tools/Adobe-Japan1（コミット `b42b377d7efbc233ae2a4c1833947e04760e68d1`）の `README.md`、`Adobe-Japan1-7_ordering.txt`、`GSUB/aj17-gsub.fea`：https://github.com/adobe-type-tools/Adobe-Japan1/tree/b42b377d7efbc233ae2a4c1833947e04760e68d1
-- 小林敏「クォーテーションマーク 括弧類3【日本語組版とつきあう13】」JAGAT、2012 年：https://www.jagat.or.jp/past_archives/content/view/3801.html
+- 小林敏「`クォーテーションマーク 括弧類3【日本語組版とつきあう13】`」JAGAT、2012 年：https://www.jagat.or.jp/past_archives/content/view/3801.html
 - 小林敏「括弧類の使い方」JAGAT、2016 年：https://www.jagat.or.jp/archives/25288
-- 「かっこの中のかっこ!? 大カギと小カギの違い」note、2021 年：https://note.com/jinbunxshakai/n/n42369a255805
-- NAOI「InDesignの「CIDベースの文字組みを使用」と括弧類（まとめ）」2008 年：https://moji-memo.hatenablog.jp/entry/20081212/1229068757
+- 「`かっこの中のかっこ!? 大カギと小カギの違い`」note、2021 年：https://note.com/jinbunxshakai/n/n42369a255805
+- NAOI「`InDesignの「CIDベースの文字組みを使用」と括弧類（まとめ）`」2008 年：https://moji-memo.hatenablog.jp/entry/20081212/1229068757
 - [root ADR 0582](0582-inline-glyph-and-font-controls.md)
 - [root ADR 0631](0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)

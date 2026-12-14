@@ -6,7 +6,7 @@ Status: accepted
 
 2026-12-08 に、`golem build --target pdf-screen` が終了コード 0 で終わったのに、`build/pdf-screen/` が空だったことが一度あった。
 同じビルドを 40 回動かしても、再現しなかった。
-原因は分からないが、利用者は終了コード 0 を見て、PDF ができたと思う。
+原因は分からないが、利用者は終了コード 0 を見て、PDF ができたと受け取る。
 
 仕様書は、書き手の入力と違う出力を黙って作らないと決めている（`docs/specifications.md` の「入力が仕様に反するとき」の段落）。
 また、終了コードは、成功が 0、diagnostic によるエラーが 1 であると決めている（`docs/specifications.md` の「diagnostics と終了コード」の節）。

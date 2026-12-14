@@ -12,7 +12,7 @@ tett23/emet は、ホストに埋め込むためのライブラリと C の入�
 Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様が二つに分かれ、同じ機能を二度作ることになる。
 
 そのため、この ADR は、Golem の Emet を tett23/emet の埋め込みに替える方針と、その骨組みを決める。
-骨組みは、emet の側に求める変更、emet の取り込みとビルド、C の入り口を包む層、Golem のライブラリの渡し方、診断のコードの形、移る順序である。
+骨組みは、emet の側に求める変更、emet の取り込みとビルド、C の入り口を包む層、Golem のライブラリの渡し方、diagnostic のコードの形、移る順序である。
 今の Golem の Emet の機能を一つずつ emet の何に移すか（棚卸し）と、古い書き方を書き換える `golem migrate` の規則は、続きの ADR で決める。
 棚卸しには注釈の具体の構文が要り、それは emet の側の変更（下の P2）で決まるためである。
 
@@ -41,7 +41,7 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 - 呼べるのは、プロジェクトの entry のモジュールの関数だけである（[src/embed.rs#L602-L610](https://github.com/tett23/emet/blob/b9149dc98cbc9089d61926e72de8b57df2bd574f/src/embed.rs#L602-L610)）。
 - `emet_buffer_free` は構造体を値で受け取るので、GHC の FFI からは直に呼べない。数行の C の中継が要る。
 - 評価の乱数のシードは、設定で決まり、既定は 1 である（[src/eval.rs#L51](https://github.com/tett23/emet/blob/b9149dc98cbc9089d61926e72de8b57df2bd574f/src/eval.rs#L51)）。
-- emet の診断のコードは、Golem の Emet のコードと同じ番号を別の意味に使っている。たとえば E02102 は、Golem では「シグネチャのない最上位の関数」、emet では「束縛されていない修飾名」である。番号の範囲も、E02101 から E02115、E04100 から E04107、E07100 から E07103 で Golem と重なる。
+- emet の diagnostic のコードは、Golem の Emet のコードと同じ番号を別の意味に使っている。たとえば E02102 は、Golem では「シグネチャのない最上位の関数」、emet では「束縛されていない修飾名」である。番号の範囲も、E02101 から E02115、E04100 から E04107、E07100 から E07103 で Golem と重なる。
 - emet の staticlib を `wasm32-wasip1` に向けて作れるかは、確かめていない。
 
 ### Golem に固有の書き方の扱い
@@ -57,11 +57,11 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 
 - Golem の `.emet` 60 本のうち、手を加えずに emet の型検査を通るのは 1 本だった。
 - Golem のライブラリを emet のソースの依存パッケージ `golem` として置き、型を `golem::types` に、関数をモジュールごとに置くと、利用者のファイルから読み込み、呼び、`$data` の値を受け取れた。
-- prelude の取り込みの行を、利用者のファイルの末尾に足すと、診断の行番号はずれなかった。prelude のソースを文字列として前につなぐと、型の重複（E02104）になり、行番号もずれた。
+- prelude の取り込みの行を、利用者のファイルの末尾に足すと、diagnostic の行番号はずれなかった。prelude のソースを文字列として前につなぐと、型の重複（E02104）になり、行番号もずれた。
 - 同じモジュールを、名前の並びと修飾の二つの形で取り込むと、emet は取り込みの重複として拒んだ。コードが E03009 か E03010 かは、確かめていない。
 - emet のコメントは、`--` で始まる一行のコメントだけである。
 - emet は、`File` のほかに `Env`、`Process`、`Time`、`Net`、`Clock` などの組み込みのエフェクトを持つ（[src/effects.rs#L9-L11](https://github.com/tett23/emet/blob/b9149dc98cbc9089d61926e72de8b57df2bd574f/src/effects.rs#L9-L11)）。許すエフェクトの設定 `allowed_effects` は、既定で制限しない。読み込みの設定で渡せる。
-- 60 本を機械的に書き換えると、通るのは 6 本になった。残りの主な原因は、Nat と Int の演算、取り込んだ `data` の網羅性の検査、ハイフンを含むシンボル、三項演算子 `c ? a : b` だった。それぞれ十数本、十数本、7 本、6 本で、数え方によって 1 本ほど違う。
+- 60 本を一律の規則で書き換えると、通るのは 6 本になった。残りの主な原因は、Nat と Int の演算、取り込んだ `data` の網羅性の検査、ハイフンを含むシンボル、三項演算子 `c ? a : b` だった。それぞれ十数本、十数本、7 本、6 本で、数え方によって 1 本ほど違う。
 - Haskell から cdylib を動的に結んで C の入り口を通して呼ぶ試作で、呼び出しが動いた。読み込みと呼び出しの時間は、ms と数十 µs の桁だった。staticlib を静的に結ぶ形は、まだ試していない。
 
 ### Golem の側の実装と依存
@@ -82,16 +82,16 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 - P2：汎用の注釈の構文を足す。判定：宣言に付けた注釈を、C の入り口の IDE の問い合わせで読める。
 - P3：`$data` の値から、型を定義したモジュールが分かる。判定：`$data` の CBOR に、定義したモジュールの欄がある。
 - P4：調べで見つかった不具合を直す。
-  - 取り込んだ `data` に対する `case` の網羅性を、すべてのコンストラクタを覆っても足りないと報告する。判定：その入力で診断が出ない。
+  - 取り込んだ `data` に対する `case` の網羅性を、すべてのコンストラクタを覆っても足りないと報告する。判定：その入力で diagnostic が出ない。
   - entry を経由して呼んだ関数の中で、取り込み先の名前が実行時に解決されない。判定：その入力で呼び出しが値を返す。
-  - glob の取り込みが、前に取り込んだ名前を診断なしに隠す。判定：その入力で診断が出る。
-  - ファイルの中の定義と、glob で取り込んだ名前が重なるときの振る舞いが決まっていない。判定：その入力で診断が出る。
+  - glob の取り込みが、前に取り込んだ名前を diagnostic なしに隠す。判定：その入力で diagnostic が出る。
+  - ファイルの中の定義と、glob で取り込んだ名前が重なるときの振る舞いが決まっていない。判定：その入力で diagnostic が出る。
   - entry のディレクトリの下の `.emet` をすべて検査する。判定：取り込みの閉包だけを検査する設定がある。
 - P5：Golem の `.emet` が使う標準ライブラリの関数を足す（`List.at`、`List.foldl`、`List.isEmpty`、`List.range`、`String.fromChar`、`String.fromInt`、`String.fromNat`、`String.fromRat`、`String.join`、`String.map`、`String.toNat`）。判定：それぞれを呼ぶ式が型検査を通る。
-- P6：診断のコードの説明を、C の入り口で引ける。判定：コードを渡すと説明の文が返る。
+- P6：diagnostic のコードの説明を、C の入り口で引ける。判定：コードを渡すと説明の文が返る。
 - P7：公開の関数のシグネチャ（引数と戻り値の型、エフェクト）と、ファイルの取り込みの一覧を、C の入り口で構造として読める。判定：IDE の問い合わせが、それらを CBOR の構造で返す。
 - P8：staticlib を `wasm32-wasip1` に向けて作れる。判定：`cargo build --target wasm32-wasip1` が staticlib を作る。golem.wasm に結んで呼び戻しが動くかは、順序の 2 の試作で確かめる。
-- P9：`allowed_effects` に無いエフェクトを使う関数を、読み込みの時点の検査で拒む。判定：使わない枝に許さないエフェクトを書いた関数でも、読み込みが診断を返す。
+- P9：`allowed_effects` に無いエフェクトを使う関数を、読み込みの時点の検査で拒む。判定：使わない枝に許さないエフェクトを書いた関数でも、読み込みが diagnostic を返す。
 
 ## 実装すること
 
@@ -105,9 +105,9 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 - C の入り口を包む層は、golem-emet のパッケージに新しいモジュール `Golem.Emet.Embed` として足す。今の Haskell の実装は残す。golem-* のパッケージの依存は変えない。
 - `Golem.Emet.Embed` が公開する名前は、次の五つと、それらの引数と戻り値の型である。
   - `loadEntry`：entry のファイルの名前と、取り込みの閉包のソースを受け取り、prelude を足し、`emet.toml` を合成して読み込む。
-  - `callEntry`：読み込んだものと関数の名前と引数を受け取り、関数を呼んで値か診断を返す。
+  - `callEntry`：読み込んだものと関数の名前と引数を受け取り、関数を呼んで値か diagnostic を返す。
   - `appendPrelude`：一つのファイルのソースと、その取り込みの一覧を受け取り、prelude の行を足したソースを返す。
-  - `relocateDiagnostic`：emet の診断の位置を、利用者のファイルの位置に写す。
+  - `relocateDiagnostic`：emet の diagnostic の位置を、利用者のファイルの位置に写す。
   - `closeEntry`：読み込んだものを解放する。
 
 ### Golem のライブラリ（prelude）
@@ -115,13 +115,13 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 - Golem のライブラリを、emet のソースで書いた依存パッケージ `golem` として golem の実行ファイルに同梱する。
   - 型は `golem::types` に置く。互いを参照する Inline と Block は、同じモジュールに置く。
   - 関数は、今の Golem のライブラリのモジュールに合わせて、`golem::inline`、`golem::block`、`golem::layout`、`golem::pdf`、`golem::file`、`golem::setting` に置く。
-  - 純粋に書ける関数は、emet のソースで書く。ホストが要る操作（設定、命令の呼び出し、位置、注、診断、ファイル）は、P1 で登録するホストモジュールのエフェクトにする。
+  - 純粋に書ける関数は、emet のソースで書く。ホストが要る操作（設定、命令の呼び出し、位置、注、diagnostic、ファイル）は、P1 で登録するホストモジュールのエフェクトにする。
 - Golem は、emet に渡す利用者の `.emet` の一つずつについて、P7 の取り込みの一覧で、`golem::` で始まるモジュールを取り込んでいるかを調べる。取り込みの閉包のファイルも、一つずつ別に調べる。取り込みは推移しないので、ファイルごとに決める。
   - どれも取り込んでいないときは、prelude の行をファイルの末尾に足してから emet に渡す。足す行は、`import golem::types::*` と、関数の六つのモジュールを修飾して取り込む行である。末尾に足すので、利用者の行の番号は変わらない。
   - 利用者のソースが LF で終わらないときは、LF を一つ足してから行を足す。最終行の `--` のコメントや閉じていない文字列が、足した行を飲まないようにするためである。
-  - 一つでも取り込んでいるときは、何も足さない。利用者が自分で書いた取り込みだけが効く。
+  - 一つでも取り込んでいるときは、何も足さない。利用者が自分で書いた取り込みだけが有効になる。
   - `import golem::prelude ()` は、`golem::` で始まる取り込みの一つとして扱う。prelude を外すには、この行を書く。`golem::prelude` は、このための空のモジュールとして同梱する。emet の空の取り込みは、そのモジュールを検査するだけで名前を取り込まない（[tett23/emet ADR 0028](https://github.com/tett23/emet/blob/b9149dc98cbc9089d61926e72de8b57df2bd574f/docs/adr/0028-empty-import-syntax-and-semantics.md)）。
-- 足した行に emet が診断を出したときは、その位置を、利用者のファイルの末尾の空の範囲に写す。利用者の型の名前が `golem::types` の型の名前と重なったときの診断（P4 の glob の取り込みの診断）も、この形で出る。
+- 足した行に emet が diagnostic を出したときは、その位置を、利用者のファイルの末尾の空の範囲に写す。利用者の型の名前が `golem::types` の型の名前と重なったときの diagnostic（P4 の glob の取り込みの diagnostic）も、この形で出る。
 
 ### 呼び出し
 
@@ -131,14 +131,14 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 - 評価の乱数のシードは、emet の既定の 1 に固定する。
 - 一つの読み込みを、複数のスレッドから同時には呼ばない。
 
-### 診断のコードの形
+### diagnostic のコードの形
 
-- emet の診断は、コードの頭に `emet/` を付けて出す（例：`emet/E02102`）。Golem の E のコードと区別するためである。`golem explain emet/E02102` は、P6 で emet から説明を引く。
+- emet の diagnostic は、コードの頭に `emet/` を付けて出す（例：`emet/E02102`）。Golem の E のコードと区別するためである。`golem explain emet/E02102` は、P6 で emet から説明を引く。
 - 今の golem-emet が出す E のコードは、emet に替わった後も番号を使い回さない。どのコードをいつ廃止にするかは、続きの ADR で決める。この ADR の範囲では、今の golem-emet が評価を続けるので、廃止にするコードは無い。
 
 ### この ADR の範囲と、包む層の置き場所
 
-- この ADR が実装するのは、emet のビルドと静的な結びつけ、C の入り口を包む層、prelude、prelude の行を足す処理、診断のコードの形、`allowed_effects` の制限までである。
+- この ADR が実装するのは、emet のビルドと静的な結びつけ、C の入り口を包む層、prelude、prelude の行を足す処理、diagnostic のコードの形、`allowed_effects` の制限までである。
 - この段では、`.gm` から呼ぶ関数は、まだ今の golem-emet が評価する。包む層と prelude は、続きの ADR の実装で製品の経路に入る。
 - そのため、`Golem.Emet.Embed` の五つの名前は、この ADR が公開を決める名前として `scripts/ci/test-only-code-allow.tsv` に書く（[root ADR 0502](0502-allow-the-public-names-that-adrs-decide.md)）。製品の経路に入った名前は、その実装で一覧から消す。
 - 包む層と、同梱する prelude のソースと、C の中継は、テストのための別の実装ではない（[root ADR 0495](0495-no-src-code-only-for-tests.md)）。続きの ADR の実装で製品の経路になる実装を、先に置くものである。
@@ -150,7 +150,7 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 - 今の Golem の Emet の機能の棚卸し。`docs/golem-emet/specifications.md` の節ごとに、emet の何に替わるか、Golem の層に残るか、やめるかを決める。宣言の種類（`fn`、`inline`、`block`、`filter`、`book`）、キーワード引数と既定値、可変長引数、要求（`file`、`setting`、`command`）、手数と深さと値の大きさの上限、同梱の命令（Host.emet と Commands.emet）を含む。
 - Golem の層が出す E のコードと、廃止するコードの表と、廃止にする時点。`emet/` のコードの、LSP の `codeDescription` と `silence-notices` での扱いと、プラグインのコードの形 `<名前>/<列>` と重ならないための決まり（プラグインの名前 `emet` の予約など）も含む。
 - `golem fmt`、`golem lint`、`golem check`、`golem repl emet`、LSP、エディタの文法（[root ADR 0170](0170-emet-editor-support.md) と [root ADR 0171](0171-neovim-setup-from-github-and-emet-lsp.md)）の `.emet` の扱い。
-- `golem migrate` に足す規則。対象の `.emet` の集め方、古い書き方を読む方法、書き換える形、書き換えられない形の診断を含む。[root ADR 0657](0657-migrate-notation-with-named-rules.md) は対象を `.gm` に限っているので、それを広げる。
+- `golem migrate` に足す規則。対象の `.emet` の集め方、古い書き方を読む方法、書き換える形、書き換えられない形の diagnostic を含む。[root ADR 0657](0657-migrate-notation-with-named-rules.md) は対象を `.gm` に限っているので、それを広げる。
 - 今の golem-emet と emet で組んだ本の PDF を比べる方法と、golem-emet の Haskell の実装を消す時期。
 - マニュアルの本を組む時間の予算。
 - 変える文書（`docs/specifications.md`、`docs/golem-emet/`、README、ロードマップ、マニュアル）の範囲。
@@ -172,13 +172,15 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 
 ### 置き換える ADR
 
-この ADR は、ほかの ADR を置き換えない。この ADR の範囲では、利用者の `.emet` は今の golem-emet が読み、[root ADR 0616](0616-import-the-golem-library-of-emet-explicitly.md) の取り込みの決まりはそのまま効くためである。0616 を含む置き換えは、評価を emet に替える続きの ADR で記録する。
+この ADR は、ほかの ADR を置き換えない。
+この ADR の範囲では、利用者の `.emet` は今の golem-emet が読み、[root ADR 0616](0616-import-the-golem-library-of-emet-explicitly.md) の取り込みの決まりはそのまま適用されるためである。
+0616 を含む置き換えは、評価を emet に替える続きの ADR で記録する。
 
 ## 実装しないこと
 
 - emet の言語そのものの変更。足りないものは前提として emet の側に求める。
 - 標準ライブラリの関数の実装（P5）。
-- emet の診断のメッセージの翻訳。
+- emet の diagnostic のメッセージの翻訳。
 - 古い書き方の `.emet` を、書き換えずに読む互換の層。
 - emet の WebAssembly やネイティブのコンパイル（`emet_compile_cbor`）の利用。
 - `.gm` から呼ぶ関数の評価を emet に替えること。続きの ADR で行う。
@@ -187,26 +189,26 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 
 - I1：`golem::` で始まる取り込みを書かない利用者のファイルでは、`golem::types` のすべての型と、関数の六つのモジュールが見える。
 - I2：`golem::` で始まる取り込みを一つでも書いた利用者のファイルでは、prelude の名前は、そのファイルが自分で取り込んだものだけが見える。
-- I3：利用者のソースに原因がある診断の位置（ファイル、行、列）は、prelude の行を足しても変わらない。
-- I4：足した行に出た診断の位置は、利用者のファイルの末尾の空の範囲である。
-- I5：同じ入力からは、同じ値と同じ診断の列が出る。
+- I3：利用者のソースに原因がある diagnostic の位置（ファイル、行、列）は、prelude の行を足しても変わらない。
+- I4：足した行に出た diagnostic の位置は、利用者のファイルの末尾の空の範囲である。
+- I5：同じ入力からは、同じ値と同じ diagnostics の列が出る。
 - I6：利用者が `golem::types` の型と同じ名前の型を定義して返すと、`callEntry` は IR に戻せない値として誤りを返す。
 - I7：`golem::<m>` の純粋な関数 `f` と、今の golem-emet の `Golem.<M>` の `f`（`<m>` は `<M>` の小文字）を対にし、同じ引数で呼ぶと、`callEntry` が IR に戻した値と、今の golem-emet の値が等しい。
-- I8：emet の診断のコードは `emet/` で始まり、Golem の E のコードと同じ文字列にならない。
+- I8：emet の diagnostic のコードは `emet/` で始まり、Golem の E のコードと同じ文字列にならない。
 - I9：emet の組み込みのエフェクトを使う利用者の関数は、使わない枝に書いたものでも、`loadEntry` の時点で拒まれる。
 
 | 入力 | 期待 | 不変条件 |
 | --- | --- | --- |
-| 空の `.emet` | prelude が見え、診断は無い | I1 |
+| 空の `.emet` | prelude が見え、diagnostic は無い | I1 |
 | `import golem::prelude ()` だけの `.emet` | prelude の名前は見えない | I2 |
 | `import golem::prelude ()` と `import golem::inline` | `inline` の関数だけ見える | I2 |
 | `import golem::inline::{text}` だけの `.emet` | `text` だけ見え、ほかの prelude の名前は見えない | I2 |
 | prelude を外したファイルが、外していないファイルを取り込む | 取り込まれた側では prelude が見え、取り込んだ側では見えない | I1, I2 |
-| 1 行目に型の誤りがある `.emet` | 診断は 1 行目 | I3 |
-| 最終行に型の誤りがある `.emet` | 診断は最終行 | I3 |
-| 最終行が改行なしの `--` のコメントで終わる `.emet` | prelude が見え、診断は無い | I1, I3 |
-| 閉じていない文字列で終わる `.emet` | 文字列の診断は利用者のファイルの中に出る | I3 |
-| prelude が足されるファイルで、`data Inline = …` を定義する | 診断が一つ出て、位置はファイルの末尾の空の範囲 | I4 |
+| 1 行目に型の誤りがある `.emet` | diagnostic は 1 行目 | I3 |
+| 最終行に型の誤りがある `.emet` | diagnostic は最終行 | I3 |
+| 最終行が改行なしの `--` のコメントで終わる `.emet` | prelude が見え、diagnostic は無い | I1, I3 |
+| 閉じていない文字列で終わる `.emet` | 文字列の diagnostic は利用者のファイルの中に出る | I3 |
+| prelude が足されるファイルで、`data Inline = …` を定義する | diagnostic が一つ出て、位置はファイルの末尾の空の範囲 | I4 |
 | `import golem::prelude ()` を書いたファイルで、`data Inline = …` を定義して返す | IR に戻せない値として誤り | I6 |
 | 同じ関数を同じ引数で二度呼ぶ | 同じ値 | I5 |
 | `golem::inline` の純粋な関数と、golem-emet の同じ関数 | 同じ値 | I7 |
@@ -217,27 +219,27 @@ Golem と tett23/emet の二つの実装を並べて持つと、言語の仕様�
 ## 受けいれ条件
 
 - A1：不変条件 I1 から I9 を確かめるテストが通る。
-- A2：CI が、ネイティブと `wasm32-wasip1` の両方で、固定したコミットから emet をビルドする。キャッシュが効いたときは、emet のビルドを省く。
+- A2：CI が、ネイティブと `wasm32-wasip1` の両方で、固定したコミットから emet をビルドする。キャッシュに当たったときは、emet のビルドを省く。
 - A3：`Golem.Emet.Embed` の五つの名前が `scripts/ci/test-only-code-allow.tsv` にあり、`scripts/ci/test-only-code.sh` が通る。
 
 ## テスト設計
 
 - I1、I2：prelude のモジュールごとに名前が見えるかを、`golem::` の取り込みの有無と形（修飾、glob、名前の並び、空）の組み合わせで網羅して確かめる。取り込みの閉包の二つのファイルで、片方だけが prelude を外す組み合わせも確かめる。
 - I3、I4：誤りの位置を、ファイルの先頭、途中、最終行、最終行に改行が無い場合、`--` のコメントで終わる場合、閉じていない文字列で終わる場合で確かめる。
-- I5：同じ読み込みと呼び出しを繰り返し、値と診断の列を比べる。
+- I5：同じ読み込みと呼び出しを繰り返し、値と diagnostics の列を比べる。
 - I6：小さな作例で、`callEntry` が誤りを返すことを確かめる。
 - I7：対にした関数ごとに、境界の入力（空のリスト、空の文字列、一つ、二つ）で、`callEntry` が IR に戻した値と今の golem-emet の値を比べる。
-- I8：emet の診断を出す作例で、コードの形を確かめる。
+- I8：emet の diagnostic を出す作例で、コードの形を確かめる。
 - I9：組み込みのエフェクトごとに、それを使う小さな作例と、使わない枝で使う作例で確かめる。
 
 ## トレードオフ
 
 - emet と mimoid のビルドの時間が、Golem のビルドと CI に足される。Rust のツールチェーンは、sofel のためにすでに要る。そのかわりに、言語の仕様と実装が一つになり、emet の検査器、型、LSP の改善がそのまま Golem に届く。
-- emet の診断のメッセージは英語で、Golem のマニュアルの日本語と合わない。翻訳は、この ADR では扱わない。
+- emet の diagnostic のメッセージは英語で、Golem のマニュアルの日本語と合わない。翻訳は、この ADR では扱わない。
 - 利用者の `.emet` は書き換えが要る。
 - 前提の P1 から P9 がそろうまで、実装を始められない。
 - 利用者が prelude のモジュールを一つでも取り込むと、ほかの prelude の自動の取り込みも止まる。取り込みの形ごとに足す行を変える形は、emet が同じモジュールを二つの形で取り込むことを拒むので選ばなかった。
-- 文字列としてつなぐ形の prelude は、診断の行がずれ、型の重複も起きるので選ばなかった。
+- 文字列としてつなぐ形の prelude は、diagnostic の行がずれ、型の重複も起きるので選ばなかった。
 - C の入り口を使わず、Rust の層を Golem の中に書く形は、Golem の中に Rust のコードを持つことになるので選ばなかった。
 
 ## 参考文献

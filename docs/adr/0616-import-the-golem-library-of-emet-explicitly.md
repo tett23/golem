@@ -49,7 +49,7 @@ Emet のコンパイラはすでに動き始めていて、一般の標準ライ
 - 文法は `import "パス"` だけである（[Emet.hpeg#L131-L132](https://github.com/tett23/golem/blob/dfa398987aa533c400e53de44ca35c23c9e0149e/modules/golem-emet/grammar/Emet.hpeg#L131-L132)）。
   `Import` は宣言の一つで、書く位置の制限は無い。
   AST の `DImport` はパスの文字列を持つ（[Syntax.hs#L73](https://github.com/tett23/golem/blob/dfa398987aa533c400e53de44ca35c23c9e0149e/modules/golem-emet/src/Golem/Emet/Syntax.hs#L73)）。
-- 取り込んだ公開の名前は、名前空間を付けずに見える（[root ADR 0160](0160-emet-function-language-core.md) の「実装すること の 宣言」）。
+- 取り込んだ公開の名前は、名前空間を付けずに見える（[root ADR 0160](0160-emet-function-language-core.md) の「実装すること」の「宣言」）。
 - 取り込みは推移しない（[root ADR 0160](0160-emet-function-language-core.md)）。
 - 同じパスを二度取り込むと、公開された名前ごとに E02108 が出る（[Check.hs#L406-L427](https://github.com/tett23/golem/blob/dfa398987aa533c400e53de44ca35c23c9e0149e/modules/golem-emet/src/Golem/Emet/Check.hs#L406-L427)）。
 - 使っていない `import "パス"` は、lint の E07101（エラー）である（[Lint.hs#L66-L72](https://github.com/tett23/golem/blob/dfa398987aa533c400e53de44ca35c23c9e0149e/modules/golem-emet/src/Golem/Emet/Lint.hs#L66-L72)）。
@@ -299,7 +299,7 @@ Golem は v1.0.0 より前で、Emet の利用者はまだ少ないからであ�
 - 言語の核を今のまま暗黙に残すので、取り込みの規則は二種類になる。
   言語の核は Emet の標準ライブラリに移るときに決め直すので、Golem の側で先に決めない。
 - 一度に移すので、利用者の `.emet` は、取り込みの行を足すまで E02110 で止まる。
-  E02110 のメッセージが足す行を示すので、直し方は機械的である。
+  E02110 のメッセージが足す行を示すので、直し方は一通りに決まる。
 - 二度の取り込みを、パスの取り込みと違って一つの E02108 にするので、二つの取り込みの扱いが分かれる。
   パスの取り込みの扱いはこの ADR では変えない。
 

@@ -72,7 +72,7 @@ CID キーに直す `cidKeyedCff` は、使うグリフの集合を受け取る�
   そのグリフは PDF のどこにも描かれないので、誤りとして使い手に直させる理由が無い。
   使わないグリフの seac を確かめないことは、[root ADR 0420](../../adr/0420-validate-the-seac-components-of-embedded-cff.md) の決まり（`docs/specifications.md` の「使わないグリフの seac は確かめない」）とも合う。
 - 使うグリフの seac の部品が無いときは、`cidKeyedCff` はそのグリフの `CidKeyedMissingComponent` を返し、`cffFontProgram` はそれを G08115 にする。
-  メッセージは G08115 の今のメッセージ（「CFF の seac の部品のグリフがフォントにありません: 」の後にパスとグリフ）、位置は `cffFontProgram` に渡したファイルの先頭（ビルドでは `style.toml` の先頭）とする。
+  メッセージは G08115 の今のメッセージ（「`CFF の seac の部品のグリフがフォントにありません: `」の後にパスとグリフ）、位置は `cffFontProgram` に渡したファイルの先頭（ビルドでは `style.toml` の先頭）とする。
   この経路は、確かめが先に止めるので、確かめと直す処理の判定がずれたときにだけ通る。
   ずれたときに、使う字を黙って空にしないための守りである。
 - 使うグリフの seac を読めないときは、今のまま G08108 とする。

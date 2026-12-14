@@ -20,7 +20,7 @@ TOML は大文字と小文字を区別するので、`ja` と `JA` は別のキ�
 
 ## 調査した事項
 
-- `[quotes]` を読む関数は golem-project の `quotesTable` である（https://github.com/tett23/golem/blob/a259ad523cb3f361a4a58a2af810445d6bf06a2d/modules/golem-project/src/Golem/Project/Style/Types.hs#L3707-L3720）。
+- `[quotes]` を読む関数は golem-project の `quotesTable` である（<https://github.com/tett23/golem/blob/a259ad523cb3f361a4a58a2af810445d6bf06a2d/modules/golem-project/src/Golem/Project/Style/Types.hs#L3707-L3720>）。
   キーごとに検査した後、`(T.toLower k, marks)` の組を `Map.fromList` でまとめる。
   `Map.fromList` は同じキーの組を後のもので上書きするので、`ja` と `JA` を両方書くと、一方が黙って捨てられる。
 - G03164 は、`[quotes]` の形の誤り（表でない、キーが主言語のタグでない、値が空の配列か配列でない、引用符が二つの書記素でない）のコードである（docs/diagnostics.md の G03164）。

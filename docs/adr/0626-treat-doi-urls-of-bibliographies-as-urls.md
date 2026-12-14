@@ -5,7 +5,7 @@ Status: accepted
 ## 文脈
 
 参考文献の書式で、DOI は `https://doi.org/{DOI}` と書くよう仕様書が勧めている（[root ADR 0480](0480-complete-bibliography-sorting-and-conditional-formats.md)）。
-2026-12-08 の目視で、論文の見本の参考文献の一覧に、和字のあいだが大きく割れた行があった（「日 本 語 教 育」）。
+2026-12-08 の目視で、論文の見本の参考文献の一覧に、和字のあいだが大きく割れた行があった（「`日 本 語 教 育`」）。
 割れた行は、どれも DOI の URL の直前の行だった。
 
 `URL` の欄は、URL として組まれる（[golem-doc ADR 0005](../golem-doc/adr/0005-bibliography-fields.md)）。

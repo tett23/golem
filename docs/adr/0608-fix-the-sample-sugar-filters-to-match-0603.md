@@ -19,8 +19,8 @@ Status: superseded [{"part":"実装すること の フィルタからコマン�
 実装は、どの文字スタイルの中も書き換えない。
 
 三つめのずれは、`number-text` の上書きである。
-外す前の本体は、糖衣構文を `[number-text …]` の呼び出しとして名前解決に通していたので、`@import` の関数とプラグインによる上書き（[root ADR 0453](0453-override-built-in-commands-by-listed-imports-and-plugins.md)、[root ADR 0471](0471-override-built-in-commands-except-mechanisms-and-frames.md)）が効いた。
-実装のフィルタが作る数には、上書きが効かない。
+外す前の本体は、糖衣構文を `[number-text …]` の呼び出しとして名前解決に通していたので、`@import` の関数とプラグインによる上書き（[root ADR 0453](0453-override-built-in-commands-by-listed-imports-and-plugins.md)、[root ADR 0471](0471-override-built-in-commands-except-mechanisms-and-frames.md)）が適用された。
+実装のフィルタが作る数には、上書きが適用されない。
 
 見本の不具合は、隠れた欄が落ちることである。
 フィルタが書き換えたブロックと注は、ラベル、原稿の位置、表スタイルの名前などを失う。
@@ -34,7 +34,7 @@ Status: superseded [{"part":"実装すること の フィルタからコマン�
 メンテナーは、2026-12-08 に、この四つを直す ADR を書くと決めた。
 そのとき、次のことも決めた。
 
-- フィルタが作る数にも、`number-text` の上書きを効かせる。そのための実装が大きくなってもよい。
+- フィルタが作る数にも、`number-text` の上書きを適用する。そのための実装が大きくなってもよい。
 - フィルタが出す diagnostic は、ファイルの先頭ではなく、糖衣構文を書いた位置に出す。
 - フィルタの位置の仕組みは、この ADR から分けて [root ADR 0609](0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md) で決める。
 
@@ -49,7 +49,7 @@ Status: superseded [{"part":"実装すること の フィルタからコマン�
 
 ### 表記名と範囲を超える数
 
-- 外す前の本体は、`##N:S##` の `N` を語の位置引数、`S` を `style` のキーワード引数として、通常の名前解決で `number-text` を呼んでいた（外す前のコミットの [Inline.hs の 458 行](https://github.com/tett23/golem/blob/c3905a71d5d47bb5ef31276af193b0467063c30e/modules/golem-eval/src/Golem/Eval/File/Inline.hs#L458)と[504–537 行](https://github.com/tett23/golem/blob/c3905a71d5d47bb5ef31276af193b0467063c30e/modules/golem-eval/src/Golem/Eval/File/Inline.hs#L504-L537)）。
+- 外す前の本体は、`##N:S##` の `N` を語の位置引数、`S` を `style` のキーワード引数として、通常の名前解決で `number-text` を呼んでいた（外す前のコミットの [Inline.hs の 458 行](https://github.com/tett23/golem/blob/c3905a71d5d47bb5ef31276af193b0467063c30e/modules/golem-eval/src/Golem/Eval/File/Inline.hs#L458) と [504–537 行](https://github.com/tett23/golem/blob/c3905a71d5d47bb5ef31276af193b0467063c30e/modules/golem-eval/src/Golem/Eval/File/Inline.hs#L504-L537)）。
   `S` は形だけを見ており、表記名の一覧とは照らしていなかった。
 - 組み込みの `number-text` は、数と表記名を別々に検査する（[Inline.hs の 1182–1197 行](https://github.com/tett23/golem/blob/97feb26ea8d53bc5129540887174bec8254a975e/modules/golem-eval/src/Golem/Eval/File/Inline.hs#L1182-L1197)）。
   知らない表記名と数でない値は G02019 に、64 ビットの整数で書けない数は G02091 になる。
@@ -352,7 +352,7 @@ I1 から I15 は、自動のテストで確かめる。
 糖衣構文で数を書く用途には、状態を変えないコマンドで足りる。
 
 `Inline.call` を使う数のフィルタは、0603 が目指した wasm のプラグインとしての配布に、そのままでは使えない。
-上書きを効かせることを、配布の形より優先した。
+上書きを適用することを、配布の形より優先した。
 
 警告の組み込みの型を二つ変えるので、それを使っていた利用者のフィルタは、型の誤りになる。
 二つの組み込みは 0603 で足したばかりで、見本のほかの利用は見込んでいない（見込みは未確認）。

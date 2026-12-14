@@ -105,7 +105,7 @@ Golem の改ページは、要素を先頭から順に詰め、ページが満�
 
 - I1: `"optimal"` で組んだ区間のページの数は、その区間の greedy の組み方のページの数以下である。
 - I2: ページの数が greedy の組み方と同じなら、`"optimal"` のコストは greedy の組み方のコスト以下である。
-- I3: `"optimal"` で組んだ本でも、[root ADR 0204](0204-pagination-invariants-by-exhaustive-small-inputs.md) の不変条件（すべての要素を一度だけ置く、段からあふれない、順を保つ、孤立行と寡婦行が無い、見出しが後と離れない、注が合印の段にある、改丁が奇数ページで始まる）が成り立つ。
+- I3: `"optimal"` で組んだ本でも、[root ADR 0204](0204-pagination-invariants-by-exhaustive-small-inputs.md) の不変条件が成り立つ。つまり、すべての要素を一度だけ置き、段からあふれず、順を保つ。また、孤立行と寡婦行が無く、見出しが後と離れず、注が合印の段にあり、改丁が奇数ページで始まる。
 - I4: どのページも、そのページの始めの状態から d = 0 で閉じる位置より、`page-shortfall` 行を超えて早くは閉じない。
 - I5: `"greedy"` の本と `page-shortfall = 0` の本の組み方は、この ADR の前と同じである。
 - I6: 同じ入力からは、同じ組み方と同じ diagnostic を出す。

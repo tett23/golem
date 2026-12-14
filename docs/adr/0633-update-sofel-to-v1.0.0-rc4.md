@@ -39,9 +39,10 @@ rc4 で足された `PDF_REQUIRED_TABLES` は使わない。
 `sofel_render_color_glyph_with` も、この ADR では使わない。
 
 版を上げて出力が変わったときは、[root ADR 0581](0581-use-sofel-for-shaping-and-font-processing.md) の決まりのとおり、変わったフォント、入力、出力の差を記録し、その差が仕様に合うかを確かめてから参照値を更新する。
-README.md の依存の表（sofel の行）の版を rc4 にする。仕様書とマニュアルに sofel の版を書いている箇所があれば、それも rc4 にする。
+README.md の依存の表（sofel の行）の版を rc4 にする。
+仕様書とマニュアルに sofel の版を書いている箇所があれば、それも rc4 にする。
 
-この ADR を採択したら、[root ADR 0581](0581-use-sofel-for-shaping-and-font-processing.md) のステータスに、「実装すること の ビルドと配布 の版」をこの ADR が置き換えた（`replace`）ことを記録する。
+この ADR を採択したら、[root ADR 0581](0581-use-sofel-for-shaping-and-font-processing.md) のステータスに、「実装すること」の「ビルドと配布の版」をこの ADR が置き換えた（`replace`）ことを記録する。
 
 ## 実装しないこと
 
