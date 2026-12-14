@@ -6,15 +6,16 @@ import Golem.Driver
 import Golem.Syntax
 import System.Exit (ExitCode (..))
 
-data BuildMode = CheckOnly | WriteTargets [Target]
+-- | Check only, or write the targets, with layout-map.json when the flag is set (root ADR 0663).
+data BuildMode = CheckOnly | WriteTargets [Target] Bool
 
 runBuild :: FilePath -> BuildMode -> Profile -> CropMarks -> Bool -> Bool -> IO BuildResult
 runBuild root mode profile marks quiet verbose =
-  let (checkOnly, targets) = case mode of
-        CheckOnly -> (True, allTargets)
-        WriteTargets [] -> (False, allTargets)
-        WriteTargets ts -> (False, ts)
-   in build (defaultOptions root) {optTargets = Just targets, optProfile = profile, optCheckOnly = checkOnly, optMarks = marks, optNoNotices = quiet, optVerbose = verbose}
+  let (checkOnly, targets, sourceMap) = case mode of
+        CheckOnly -> (True, allTargets, False)
+        WriteTargets [] m -> (False, allTargets, m)
+        WriteTargets ts m -> (False, ts, m)
+   in build (defaultOptions root) {optTargets = Just targets, optProfile = profile, optCheckOnly = checkOnly, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optSourceMap = sourceMap}
 
 jsonResult :: BuildResult -> (ExitCode, Text)
 jsonResult r =

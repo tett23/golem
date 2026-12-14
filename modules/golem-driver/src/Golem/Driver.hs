@@ -95,6 +95,7 @@ import Golem.Doc.Drawing qualified as Drawing
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Driver.Html
+import Golem.Driver.LayoutMap (layoutMapJson)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeMessage)
 import Golem.Driver.Version (golemVersion)
@@ -117,7 +118,7 @@ import Golem.Pdf.Object (ObjOf (..))
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), changedDuring, findings, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
-import Golem.Preflight.View (View)
+import Golem.Preflight.View (FontView (..), View (..))
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
@@ -136,8 +137,8 @@ import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
 import Numeric (showHex)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
-import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
+import System.FilePath (isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
@@ -249,11 +250,13 @@ data BuildOptions = BuildOptions
     -- | --no-notices: no notice is reported (golem-syntax ADR 0002)
     optNoNotices :: !Bool,
     -- | --verbose: the infos are reported too (docs/adr 0104)
-    optVerbose :: !Bool
+    optVerbose :: !Bool,
+    -- | --source-map: layout-map.json next to the PDF for print (root ADR 0663)
+    optSourceMap :: !Bool
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -1708,8 +1711,11 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
                 unless (null plates) (BL.writeFile platesOut (printPlatesJson bytes plates))
                 -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
                 writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts)
+                -- the source map of the same layout, before the PDF (root ADR 0663)
+                sourceMap <- sourceMapArtifact opts e bytes view
+                forM_ sourceMap $ \(file, json) -> BS.writeFile (dir </> file) json
                 BS.writeFile out bytes
-                pure ([out, pagesOut] <> [platesOut | not (null plates)])
+                pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap])
               else pure []
           -- the PDF for the screen alone, without pages.json (root ADR 0431)
           screenFiles <- case screenBytes of
@@ -1725,6 +1731,32 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
         x4 = printed && isJust (stIntent (evStyle e))
         glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+
+{- | layout-map.json of a PDF for print when --source-map is given (root
+ADR 0663), with the inputs of the build: the manuscripts and the settings
+by their paths in the project, the fonts embedded, and the version of
+Golem.
+-}
+sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BS.ByteString)]
+sourceMapArtifact opts e pdf view
+  | not (optSourceMap opts) = pure []
+  | otherwise = do
+      root <- canonicalizePath (optRoot opts)
+      let project = evProject e
+          orNothing :: IO a -> IO (Maybe a)
+          orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
+          slashed = T.intercalate "/" . map T.pack . splitDirectories
+          fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
+          named name = fmap (name,)
+          fontInput f = do
+            let given = root </> T.unpack (fvPath f)
+            path <- fromMaybe given <$> orNothing (canonicalizePath given)
+            named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
+      manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
+      settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
+      fonts <- traverse fontInput (vwFonts view)
+      let inputs = catMaybes (manuscripts <> settings <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
+      pure [("layout-map.json", layoutMapJson pdf inputs (vwFrames view))]
 
 -- | The version 1 plate contract of root ADR 0660. Encoding pairs preserve key order.
 printPlatesJson :: BS.ByteString -> [PrintPlate] -> BL.ByteString
@@ -1792,7 +1824,8 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
                         [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
                         | resolvedPdfBase setting == PdfBasePrint
                         ]
-                  outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages)) :: IO (Either IOException [FilePath])
+                  sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact groupOpts e bytes view else pure []
+                  outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
                   pure $ case outcome of
                     Left err -> ([], diagnostic "G08123" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
                     Right paths -> (paths, ds, Nothing)

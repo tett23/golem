@@ -936,11 +936,23 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
                   V.vwPaints = P.paintsOf objects,
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
                   V.vwSpotColorants = P.spotColorants objects,
-                  V.vwSpotRoles = Map.map plateRole (stPlates style)
+                  V.vwSpotRoles = Map.map plateRole (stPlates style),
+                  V.vwFrames = frames
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
          in (bytes, view)
+      {- the boxes, the writing mode and the columns of each page in the
+      default user space (root ADR 0663): the columns of the column set of
+      the page, moved as 'P.framePageWith' moves its content -}
+      frames =
+        [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps))
+        | (n, pg, ps) <- zip3 [1 ..] pdfPages (pagesOf (plPages layout))
+        ]
+      columnsOfPage n = \case
+        p : _ | poColumnSet p /= deBaseSet env -> columnSetRects geom n (poColumnSet p)
+        _ -> columnsFor geom n
+      moved (Rect x y w h) = Rect (x + origin) (y + origin) w h
       -- the characters of the private use area in a PDF/A-2a (G07104, docs/adr ADR 0183)
       privateUse = case P.pxPdfA =<< intent of
         Just _ -> privateUseErrors [(guText u, guSpan u) | pd <- drawn, u <- pdUses pd]

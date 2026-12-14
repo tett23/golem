@@ -28,6 +28,7 @@ import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneSpec (halftoneTests)
 import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
+import LayoutMapSpec (layoutMapTests)
 import LocaleSpec (localeTests)
 import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
@@ -212,6 +213,7 @@ tests =
       halftoneTests,
       kinsokuTests,
       kinsokuSetsTests,
+      layoutMapTests,
       cffRandomTests,
       localeTests,
       rtsTests,
