@@ -451,8 +451,8 @@ MathML Core と EPUB のリーダーが、どこまでの要素（`mtable` の�
 - [root ADR 0174](../adr/0174-compatibility-promises-for-1-0.md)（1.0 の互換の約束）
 - [root ADR 0581](../adr/0581-use-sofel-for-shaping-and-font-processing.md)（sofel）
 - [root ADR 0597](../adr/0597-typeset-complex-ipa-in-pdf.md)（位置付きの組版 IR）
-- sofel の `docs/api.md` と `crates/sofel-capi/src/layout_query.rs`（https://github.com/tett23/sofel/tree/fd98015e8fb2399c91abb00666a9c2ee04f02b70）
-- HarfBuzz の `src/hb-ot-math.h`（https://github.com/harfbuzz/harfbuzz/blob/4cbeba18e1b71bc843b9dd2568378e886218af77/src/hb-ot-math.h）
+- sofel の `docs/api.md` と `crates/sofel-capi/src/layout_query.rs`（<https://github.com/tett23/sofel/tree/fd98015e8fb2399c91abb00666a9c2ee04f02b70>）
+- HarfBuzz の `src/hb-ot-math.h`（<https://github.com/harfbuzz/harfbuzz/blob/4cbeba18e1b71bc843b9dd2568378e886218af77/src/hb-ot-math.h>）
 - Donald E. Knuth, *The TeXbook*（この文書のために読み直していない）
 - OpenType の仕様の MATH 表（この文書のために読み直していない）
 - MathML Core（W3C、この文書のために読み直していない）

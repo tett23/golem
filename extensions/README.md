@@ -243,7 +243,8 @@ item :: String -> Blocks
 item s = Block.paragraph (Inline.text ("□ " ++ s))
 ```
 
-`Inline`、`Block`、`Inlines`、`Blocks` のような Golem に固有の名前は、Golem のライブラリにあり、`import Golem.Inline` のような行で取り込んだときにだけ使える。取り込みの行はファイルの頭に書くのが慣例である（[root ADR 0616](../docs/adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+`Inline`、`Block`、`Inlines`、`Blocks` のような Golem に固有の名前は、Golem のライブラリにあり、`import Golem.Inline` のような行で取り込んだときにだけ使える。
+取り込みの行はファイルの頭に書くのが慣例である（[root ADR 0616](../docs/adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 取り込まずに使うと E02110 になる。
 
 詳しい書き方は、使い手のマニュアルの第 11 章「Emet 入門」と付録 J「関数を書く言語 Emet」にある。

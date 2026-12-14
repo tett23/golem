@@ -162,7 +162,8 @@ Golem のライブラリは Golem に固有の API で、使うファイルが `
 
 検査器の scope は、取り込みの行なしで見える Golem のライブラリのモジュールの集合（`scGolem`）を持つ。
 ファイルではこの集合は空で、ファイルの `import Golem.X` の行の分を足す。
-`<builtin>/` の組み込みのソースは取り込みの規則の対象にせず、すべてのモジュールが見える scope で検査する。組み込みのソースどうしが互いの型を使うからである。
+`<builtin>/` の組み込みのソースは取り込みの規則の対象にせず、すべてのモジュールが見える scope で検査する。
+組み込みのソースどうしが互いの型を使うからである。
 同梱の `<bundled>/Host.emet` と `<bundled>/Commands.emet` は、使う `Golem.Inline` と `Golem.Block` を取り込む。
 REPL のセッションのモジュールと式は、Golem のライブラリのモジュールをすべて取り込んだ状態で検査する（仕様書の「[関数の言語 Emet](../specifications.md#関数の言語-emet)」）。
 
@@ -413,7 +414,9 @@ E05108（情報）は、最上位の関数の本体の列が閉じていると�
 `Program` は、すべての `.emet` の最上位と `where` のシグネチャに書いた `file` の要求を、書いた位置とともに持つ（`programRequirements`）。
 golem-driver は、これを `manifest.toml` の `[functions.requires]` と突き合わせて E05104 を出す。
 `command` の要求は `programRequirements` に入れず、E05104 の対象にしない。
-名前の正しい `setting` の要求は、書いた位置とともに `programRequirements` に入れる。golem-evaluate は、これがあるときに `style.toml` を評価が読むファイルに加える。E05104 の対象は `file` だけである。
+名前の正しい `setting` の要求は、書いた位置とともに `programRequirements` に入れる。
+golem-evaluate は、これがあるときに `style.toml` を評価が読むファイルに加える。
+E05104 の対象は `file` だけである。
 
 ## 評価
 

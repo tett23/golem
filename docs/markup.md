@@ -397,7 +397,7 @@ v1 で定めるブロックコマンドは次のとおりである。
 Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure` の位置引数を省き、`:::` で囲った本体の先頭で Emet の公開ブロックコマンドを呼ぶ。
 呼び出しの後の段落はキャプションになる。
 図の代替テキストは Emet が返す値を使い、`alt` に別のテキストを指定できる。
-ラベル、図番号と幅は、画像ファイルの図版と同じように指定する。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)、[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
+ラベル、図番号と幅は、画像ファイルの図版と同じように指定する（[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)、[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 
 ```golem
 @import functions/gallery.emet * as gallery
@@ -2047,7 +2047,8 @@ He said nothing, and the silence was the answer.
 
 PDF では、区間の言語で引用符、ダッシュ、三点リーダーなどの両用の文字（`‘’“”«»‹›—–‐‑…`）の組み方を切り替える。
 欧文の区間では欧文の語の一部として欧文のフォントで、和文の区間では和文の括弧などとして和文のフォントで組む。
-区間の外では、どちらかの側の最も近い文字が欧文の文字なら欧文の語の一部とし、欧文の区間と同じく欧文のフォントで組む。そうでなければ、和文の括弧などとして和文のフォントで組む。
+区間の外では、どちらかの側の最も近い文字が欧文の文字なら欧文の語の一部とし、欧文の区間と同じく欧文のフォントで組む。
+そうでなければ、和文の括弧などとして和文のフォントで組む。
 英語の区間と区間の外の欧文の語は英語のパターンで分綴し、ほかの言語の区間では分綴しない。
 HTML と EPUB では `lang` と `xml:lang` を、PDF ではタグ付き PDF の `/Lang` を書く。
 引用符の文字は置き換えない。
