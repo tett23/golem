@@ -33,6 +33,7 @@ styleSchema =
       ("separators", NNamed Nothing separatorNode),
       ("headings", NNamed Nothing headingNode),
       ("composition", compositionNode),
+      ("kinsoku-sets", NNamed (Just KinsokuSets) (NTable [(key, NArray str) | key <- ["start-add", "start-remove", "end-add", "end-remove"]])),
       ("numbers", NTable [("vertical", enum verticalValues), ("ref-page", enum refPageValues)]),
       ("emphasis", NRejected),
       ("notes", notesNode),
@@ -118,6 +119,7 @@ styleSchema =
       NTable
         [ ("keep-parts", enum keepPartsValues),
           ("kinsoku", enum kinsokuValues),
+          ("kinsoku-set", kinsokuChoiceNode),
           ("hanging-punctuation", bool),
           ( "ruby",
             NTable
@@ -297,6 +299,9 @@ decorationNode =
         ]
     ]
 
+kinsokuChoiceNode :: Node
+kinsokuChoiceNode = NEither [enum ["none"], ref KinsokuSets]
+
 -- | [paragraph-styles.<name>].
 paraStyleNode :: Node
 paraStyleNode =
@@ -318,6 +323,7 @@ paraStyleNode =
         ("end-indent", dim),
         ("regex-styles", NArray regexStyleNode),
         ("aki-set", ref AkiSets),
+        ("kinsoku-set", kinsokuChoiceNode),
         ("keep-with-next", int),
         ("keep-all-lines", bool),
         ("keep-first-lines", int),

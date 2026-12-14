@@ -63,6 +63,7 @@ Golem の仕様書、言語仕様、ADR で使う用語をまとめる。
 - **sp**：Golem が内部で使う長さの単位。1pt の 65536 分の 1 であり、すべての寸法を整数で扱うためにある。`style.toml` では mm、pt、Q（級）、H（歯）、in（インチ）、zw（全角一字分）で書き、読み込むときに sp へ変換する。
 - **Knuth-Plass の行分割**：段落全体を見て、行の詰まり具合の悪さ（不良度）と罰点の合計が最小になる改行の位置を選ぶ方法。行ごとに目標の行長（L*(i)）を変えられる（[golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md)）。
 - **禁則**：行頭や行末に置いてはいけない文字を、その位置に来させない規則。閉じ括弧や句読点は行頭に置かない（[golem-layout ADR 0002](golem-layout/adr/0002-japanese-composition.md)）。
+- **禁則の集合**：書籍ごとに行頭禁則と行末禁則へ足す字と除く字を決めた、名前付きの設定。`style.toml` の `[kinsoku-sets.<名前>]` で定義し、`[composition]` と段落スタイルの `kinsoku-set` で選ぶ。`none` は集合を使わないことを表す（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
 - **約物**：句読点、括弧、中点などの記号。和文では字面の外側に空きを持ち、隣り合うと空きを詰める。
 - **和欧間**：和文と欧文の文字が隣り合う位置。既定では四分の空きを置き、量はアキ量のセットで変えられる（[docs/adr/0019](adr/0019-aki-settings.md)）。
 - **アキ**と**アキ量のセット**：文字と文字の間の空きと、その量を文字のクラスの組ごとに最小、最適、最大で決めた設定。InDesign の文字組みアキ量設定に当たる。`style.toml` の `[aki-sets.<名前>]` で定義し、段落スタイルの `aki-set` で選ぶ。組み込みのセットは `gyomatsu-yakumono-hankaku`（行末約物半角、既定）と `gyomatsu-yakumono-zenkaku`（行末約物全角）である。量は全角、二分、四分、五分などの名前、`zw`、百分率で書く。原稿の任意の位置には `[aki 五分]` のように固定の空きを置ける（[docs/adr/0019](adr/0019-aki-settings.md)）。

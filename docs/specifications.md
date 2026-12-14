@@ -2859,6 +2859,28 @@ folio = { position = "bottom-outside", format = "{n}" }
 `kinsoku` は、行頭禁則の文字の範囲を決める（「行分割」の節）。
 値は `strict`（既定）か `loose` である。
 
+書籍ごとに禁則を足し引きするときは、`[kinsoku-sets.<名前>]` に名前付きの集合を定義し、`[composition]` の `kinsoku-set` で本の集合を選ぶ（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+
+```toml
+[kinsoku-sets.book]
+start-add = ["★"]
+start-remove = ["ー"]
+end-add = ["※"]
+end-remove = []
+
+[composition]
+kinsoku = "strict"
+kinsoku-set = "book"
+```
+
+集合は、行頭禁則に足す字（`start-add`）と除く字（`start-remove`）、行末禁則に足す字（`end-add`）と除く字（`end-remove`）の四つの配列を持ち、省いた配列は空である。
+配列の要素は、改行を含まない一つの拡張書記素の文字列であり、正規化せず、原稿に書いた字のままで照合する。
+集合の名前は `[a-z][a-z0-9-]*` に一致するものに限り、`none` は解除のために予約する。
+段落スタイルの `kinsoku-set` は、`based-on` の継承の後に本の選択を置き換え、`"none"` は集合を使わずに `kinsoku` の強さだけに戻す。
+`kinsoku-set` を書かない段落スタイルは本の選択に従い、本の選択も無ければ禁則は `kinsoku` の強さのとおりである。
+
+名前の形の誤り、`[kinsoku-sets.none]` の定義、定義の無い集合の参照は G03395、同じ側の追加と除去に同じ字を書いたものは G03396、要素の誤りは G03397 とし、それぞれ値の位置で報告する。
+
 `number-unit-penalty` は、アラビア数字と、その後の仮名か漢字とのあいだの分割の候補の罰点である（「行分割」の節、[ADR 0275](adr/0275-keep-numbers-with-the-units-after-them.md)）。
 値は −9999 から 10000 までの整数で、既定は 10000 である。
 範囲の外の値と整数でない値は、その値の位置で G03006 とする。
@@ -8282,6 +8304,14 @@ U+2015 HORIZONTAL BAR も分離禁止文字に含め、`――` を U+2014 の `
 たとえば、`あ「 い` の `「` の後の空白と、`あ 〜` の `〜` の前の空白では改行せず、`… …` は空白で改行してよい。
 空白を改行の位置から外しても、空白の幅と伸縮は変えず、和欧間の空きとアキ量のセットの空きを足さない。
 
+名前付きの禁則の集合（`kinsoku-set`）を選んだ段落では、`kinsoku` の強さで決まる行頭禁則と行末禁則から集合の除く字を外し、足す字を加える（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+候補の後の書記素が行頭禁則なら、または前の書記素が行末禁則なら、その候補を除く。
+書記素は箱の原稿の字のままで比べ、ルビと縦中横の箱は字の種別だけで判定する。
+語間の空白と明示のハイフンの後の候補にも、同じ集合を当てる。
+集合の除去は行頭禁則と行末禁則だけを外し、分離禁止、書記素の内部、明示の改行、強制の配置の規則は変えない。
+縦組みと横組みの本文、注、傍注、図表の見出しと表、フレームと続きの枠で同じ判定を使う。
+HTML と EPUB の閲覧環境には、PDF と同じ位置での改行を強いない。
+
 本文の中のコードの空白にも、行頭禁則と行末禁則を同じく当て、分離禁止は当てない（[golem-layout ADR 0038](golem-layout/adr/0038-kinsoku-across-spaces-of-inline-code.md)）。
 コードの空白は、`lkCode` の空白から作ったグルーとして見分け、空白の前の箱か後の箱がコードの外の箱でも判定する。
 `[code: 「 a]`、`[code: a 」]`、`[code: 漢 。]` は空白で改行せず、`[code: … …]` は空白で改行してよい。
@@ -12625,7 +12655,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
-| `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
+| `golem kinsoku [PATH] [--schema 1\|2] [--snapshot-stdin]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)、[root ADR 0675](adr/0675-custom-kinsoku.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
 | `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
 
@@ -12862,7 +12892,7 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 
 ### golem kinsoku
 
-`golem kinsoku [PATH]` は、プロジェクトの解決した組版の設定のうち、禁則の強さ（`kinsoku`）とぶら下げ（`hanging-punctuation`）を JSON で出す（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。
+`golem kinsoku [PATH] [--schema 1|2] [--snapshot-stdin]` は、プロジェクトの解決した組版の設定のうち、禁則の強さ（`kinsoku`）とぶら下げ（`hanging-punctuation`）を JSON で出す（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。
 エディタが、`style.toml` を自分で読まずに、Golem が解決した値を折り返しに使うためのコマンドである。
 出力はいつも JSON で、`--format` は持たない。
 
@@ -12888,13 +12918,43 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 
 各キーの値は次のとおりである。
 
-- `schema`：出力の形の版で、今は 1 である。キーを足すときは上げず、キーを除くか意味を変えるときに上げる。
+- `schema`：出力の形の版で、`--schema` を省いたときは 1 である。キーを足すときは上げず、キーを除くか意味を変えるときに上げる。
 - `project`：根の絶対パスである。シンボリックリンクは解かず、末尾に区切りを付けない。根が見つからないときは `null` とし、`composition` を既定値にする。
 - `composition.kinsoku`：`"strict"` か `"loose"` である。既定は `"strict"` である。
 - `composition.hangingPunctuation`：ぶら下げるかどうかの真偽である。既定は偽である。
 
 `composition` の値は、`style.toml` に書いた値か、省いたときの既定値であり、どちらなのかは区別しない。
 値を書いたときの終了コードは 0 である。
+
+`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+`--schema` を省くか `--schema 1` とすると、上の版 1 のままである。
+版 2 のキーの順は `schema`、`revision`、`project`、`composition`、`sets`、`paragraphs` である。
+
+```json
+{"schema":2,"revision":null,"project":"/path/to/project","composition":{"kinsoku":"strict","hangingPunctuation":false,"kinsokuSet":{"kind":"named","name":"book"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"sets":{"book":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"paragraphs":{"body":{"choice":{"kind":"inherit"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}}}}
+```
+
+- `revision`：`--snapshot-stdin` で読んだ版の番号であり、無いときは `null` である。
+- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` である。
+- `composition.effective`：本の選択から解決した集合である。選択が無いか `none` なら、四つの配列がどれも空である。
+- `sets`：定義した集合を、名前の UTF-8 の順に並べる。
+- `paragraphs`：組み込みのものを含む段落スタイルを名前の UTF-8 の順に並べ、`based-on` を継承した後の選択（`choice`）と、解決した集合（`effective`）を持つ。
+
+集合の四つの配列は、重複を除き、UTF-8 の順に並べる。
+
+`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして終了コード 2 で終える。
+標準入力は UTF-8 の JSON のオブジェクトで、版を表す 0 以上の整数 `revision` と、プロジェクトからの相対パスから全文への表 `files` を持つ。
+
+```json
+{"revision":7,"files":{"style.toml":"[composition]\nkinsoku-set = \"book\"\n","chapters/01.gm":"本文。\n"}}
+```
+
+`files` のパスは、字面の上で `.` と `..` を打ち消してから比べる。
+絶対パス、プロジェクトの外に出るパス、打ち消した後に同じになるパスの重なりは拒む。
+表にあるファイルは表の全文を使い、表に無いファイルだけをディスクから読む。
+JSON として読めないか形が違う入力と拒んだパスは、理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
+出力の `revision` は、入力の `revision` をそのまま返す。
 
 `style.toml` の誤りは、値を出さずに終わらせる。
 `loadStyle` が誤りを返したとき（TOML として読めない、`kinsoku = "medium"` など）は、diagnostics を human の形で標準エラー出力に書き、標準出力には何も書かず、終了コード 1 で終える。

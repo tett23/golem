@@ -20,6 +20,7 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
+import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.New
@@ -44,7 +45,7 @@ import Golem.Project.Manifest (Manifest (..), PdfOutputName, PluginDecl (..), Pl
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
 import Golem.Project.Style.Checks (styleNotices)
 import Golem.Project.Style.Fonts (loadStyle)
-import Golem.Project.Style.Types (Composition (..), Style (..), defaultStyle)
+import Golem.Project.Style.Types (Composition (..), KinsokuChoice (..), KinsokuSet (..), ParaStyleDef (..), Style (..), defaultStyle, paraStyle, resolveKinsokuSet)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.ShowTree (showTree)
@@ -81,7 +82,7 @@ data Command
   | EmetRepl
   | Lsp
   | Explain [T.Text]
-  | Kinsoku (Maybe FilePath)
+  | Kinsoku (Maybe FilePath) Int Bool
   | Svg FilePath (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath) Format
 
 main :: IO ()
@@ -272,10 +273,18 @@ commands =
         <> cmd "inspect" (Inspect <$> strArgument (metavar "FILE") <*> inspectAsOpt) "ファイルの CST、AST、IR を表示する"
         <> cmd "explain" (Explain <$> many (strArgument (metavar "CODE..."))) "診断のコードの説明を表示する"
         <> cmd "svg" svgOptions "原稿の図形を単体の SVG に書き出す"
-        <> cmd "kinsoku" (Kinsoku <$> optional (strArgument (metavar "PATH"))) "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
+        <> cmd "kinsoku" kinsokuOptions "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
+
+-- | golem kinsoku [PATH] [--schema 1|2] [--snapshot-stdin] (root ADR 0417, root ADR 0675).
+kinsokuOptions :: Parser Command
+kinsokuOptions =
+  Kinsoku
+    <$> optional (strArgument (metavar "PATH" <> help "プロジェクトを探す起点（既定は現在のディレクトリ）"))
+    <*> option (choice "版" [("1", 1), ("2", 2)]) (long "schema" <> value 1 <> metavar "1|2" <> help "出力する JSON の版（既定は 1）")
+    <*> switch (long "snapshot-stdin" <> help "標準入力の変更を重ねる（版 2 のみ）")
 
 bibtexOptions :: Parser Command
 bibtexOptions =
@@ -354,7 +363,7 @@ run = \case
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
-  Kinsoku path -> kinsoku (fromMaybe "." path)
+  Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
   Svg file width height entry stylePath output format -> svgRun file width height entry stylePath output format
 
 svgRun :: FilePath -> Maybe T.Text -> Maybe T.Text -> Maybe T.Text -> Maybe FilePath -> Maybe FilePath -> Format -> IO ExitCode
@@ -549,35 +558,66 @@ inspect path mode =
 of the nearest project upwards from the path, resolved from its style.toml
 alone, as one line of JSON on stdout. Without a project, the defaults and a
 null project. An error of style.toml writes its diagnostics, at the absolute
-path of style.toml, and nothing on stdout: 1.
+path of style.toml, and nothing on stdout: 1. Schema 2 (root ADR 0675) adds
+the named kinsoku sets, the choice of the book and of each paragraph style
+and the additions and removals they resolve to; with --snapshot-stdin, the
+unsaved files of standard input are read before the disk and the revision
+is given back.
 -}
-kinsoku :: FilePath -> IO ExitCode
-kinsoku path =
-  startDirectory path >>= findProjectRoot >>= \case
-    Nothing -> json Nothing (stComposition defaultStyle)
-    Just root -> do
-      let file = root </> "style.toml"
-          fid = FileId 0
-      exists <- doesFileExist file
-      bytes <- if exists then Just <$> BS.readFile file else pure Nothing
-      let sources = Map.singleton fid (maybe (SourceInfo file (mkLineIndex "")) (readInfo file) bytes)
-          -- style.toml passes the reading stage first, as in evaluateProject
-          text = first rfDiagnostics (traverse (readSourceFile fid file) bytes)
-      case text >>= \t -> (t,) <$> loadStyle fid t of
-        Left ds -> putHuman sources ds >> pure (ExitFailure 1)
-        Right (t, resolved) -> do
-          putHuman sources (maybe [] (styleNotices fid) t)
-          json (Just root) (stComposition resolved)
+kinsoku :: FilePath -> Int -> Bool -> IO ExitCode
+kinsoku path schema useSnapshot
+  | useSnapshot && schema /= 2 = refuse 2 "--snapshot-stdin は --schema 2 と使います"
+  | otherwise = do
+      snapshot <- if useSnapshot then Just . parseSnapshot <$> BS.getContents else pure Nothing
+      case sequence snapshot of
+        Left why -> refuse 1 why
+        Right snap ->
+          startDirectory path >>= findProjectRoot >>= \case
+            Nothing -> json snap Nothing defaultStyle
+            Just root -> do
+              let file = root </> "style.toml"
+                  fid = FileId 0
+              bytes <- readSnapshotFile snap root file
+              let sources = Map.singleton fid (maybe (SourceInfo file (mkLineIndex "")) (readInfo file) bytes)
+                  -- style.toml passes the reading stage first, as in evaluateProject
+                  text = first rfDiagnostics (traverse (readSourceFile fid file) bytes)
+              case text >>= \t -> (t,) <$> loadStyle fid t of
+                Left ds -> putHuman sources ds >> pure (ExitFailure 1)
+                Right (t, resolved) -> do
+                  putHuman sources (maybe [] (styleNotices fid) t)
+                  json snap (Just root) resolved
   where
-    json root c = do
+    -- a usage error is 2, a snapshot that cannot be read 1
+    refuse code why = TIO.hPutStrLn stderr ("golem kinsoku: " <> why) >> pure (ExitFailure code)
+    json snap root st = do
+      let c = stComposition st
+          field k v = jsonString k <> ":" <> v
+          object fs = "{" <> T.intercalate "," [field k v | (k, v) <- fs] <> "}"
+          list xs = "[" <> T.intercalate "," (map jsonString xs) <> "]"
+          delta d = object [("start-add", list (ksStartAdd d)), ("start-remove", list (ksStartRemove d)), ("end-add", list (ksEndAdd d)), ("end-remove", list (ksEndRemove d))]
+          choiceOf = \case
+            InheritKinsoku -> object [("kind", "\"inherit\"")]
+            ResetKinsoku -> object [("kind", "\"none\"")]
+            NamedKinsoku n -> object [("kind", "\"named\""), ("name", jsonString n)]
+          composition1 = [("kinsoku", if compKinsokuStrict c then "\"strict\"" else "\"loose\""), ("hangingPunctuation", if compHanging c then "true" else "false")]
+          paragraph name = case paraStyle st (Just name) of
+            Just p -> object [("choice", choiceOf (psKinsokuSet p)), ("effective", delta (resolveKinsokuSet st (psKinsokuSet p)))]
+            Nothing -> object [("choice", choiceOf InheritKinsoku), ("effective", delta (resolveKinsokuSet st InheritKinsoku))]
+          projectField = ("project", maybe "null" (jsonString . T.pack) root)
       TIO.putStr $
-        "{\"schema\":1,\"project\":"
-          <> maybe "null" (jsonString . T.pack) root
-          <> ",\"composition\":{\"kinsoku\":"
-          <> (if compKinsokuStrict c then "\"strict\"" else "\"loose\"")
-          <> ",\"hangingPunctuation\":"
-          <> (if compHanging c then "true" else "false")
-          <> "}}\n"
+        ( if schema == 2
+            then
+              object
+                [ ("schema", "2"),
+                  ("revision", maybe "null" (T.pack . show . snapRevision) snap),
+                  projectField,
+                  ("composition", object (composition1 <> [("kinsokuSet", choiceOf (compKinsokuSet c)), ("effective", delta (resolveKinsokuSet st InheritKinsoku))])),
+                  ("sets", object [(n, delta d) | (n, d) <- Map.toAscList (stKinsokuSets st)]),
+                  ("paragraphs", object [(n, paragraph n) | n <- Map.keys (stParaStyles st)])
+                ]
+            else object [("schema", "1"), projectField, ("composition", object composition1)]
+        )
+          <> "\n"
       pure ExitSuccess
 
 {- | Where golem kinsoku starts to look for the project (root ADR 0417): the

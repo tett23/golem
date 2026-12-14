@@ -226,7 +226,7 @@ placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)
         path = frameOutline geom st n f shape
         box = textBox (if vertical then Vertical else Horizontal) path
         -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
-        env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceSizeSource = paraSizeSource st para}
+        env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceKinsokuSet = kinsokuSetOf st para, ceSizeSource = paraSizeSource st para}
         params = adjustedParams st para (feParams fe)
         -- the drop cap of the paragraph style, and its indent (root ADR 0510)
         dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
