@@ -3,14 +3,15 @@
 この文書は、二つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
 - 原稿変換の範囲は、設計レビュー用の `experiments/manuscript-conversion-proof/Conversion.lean`（未収録）の名前付き定理とその前提である。調べたコミットは `13acde28325dbef6dd5eee5c1cbf37f41bff2909` で、骨組みは未コミットである。更新日は 2026-12-13 である。
-- 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel` と `LineBreaking` の二つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第一段）。調べたコミットは `6afbee312a27d1be9d9cd19b1e3ec0211836e39d` に、このモジュールを足すブランチ `claude/adr-0670-line-breaking-proof-propositions` の変更を加えたものである。更新日は 2026-12-15 である。
+- 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel` と `LineBreaking` の二つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第一段）。調べたコミットは、この二つのモジュールを足した `67a8a55e9` である。更新日は 2026-12-15 である。
 - Lean は、どちらも 4.7.0 を使った。
 
 ## 公理の一覧
 
 恒久的に追加する公理はない。
 原稿変換の `Consumes` と `Refines` は一般化した定理の引数で、具体的な走査については別途証明する。
-行分割の入力の前提は、公理ではなく、結論の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
+行分割の入力の前提は、公理ではなく、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
+ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
 | 公理 | 概要 | なぜ必要か | 由来 | 依存する定理の数 |
 | --- | --- | --- | --- | --- |
@@ -251,7 +252,7 @@ structure Breaks where
 
 `Input.breakParagraph` は、段階を順に試し、最初に成功した段階の結果を返す。
 各段階の `run` は、候補を順に消費する `goAux` を燃料 `fuel`（項目の数に 1 を足した数の二乗に 1 を足した数）で動かす。
-燃料が尽きたときは `none` を返すので、停止は結論 `C1_total` で示す。
+燃料が尽きたときは `none` を返すので、燃料で停止することは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
 `WellFormed` は、結論が仮定する入力の前提である。
 
 ```lean
@@ -267,7 +268,7 @@ structure WellFormed (inp : Input) : Prop where
 | 前提またはモデルの部分 | Lean | 根拠 |
 | --- | --- | --- |
 | 段落は強制の罰点で終わる | `WellFormed.endsForced` | 組版が段落の末尾に足す [`lineEnd`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/Japanese.hs#L1066) と [golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md) |
-| 強制の罰点は分綴のパターンの罰点ではない | `WellFormed.forcedNotPattern` | `lineEnd` の強制の罰点は `NoHyphen` である。パターンの罰点が有限であることは、メンテナーに確かめたい |
+| 強制の罰点は分綴のパターンの罰点ではない | `WellFormed.forcedNotPattern` | コミット `6afbee312` の `modules/*/src` で強制の罰点（`negate infPenalty`）を作るのは `lineEnd` だけで、その罰点は `NoHyphen` である。ほかの場所で強制の罰点を作らないことを前提としてよいかは、指示者に確かめたい |
 | 分割の候補と `[fill]` の除外 | `isBreak` | [golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md)、[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md) |
 | 第一段階はパターンの分綴を使わず、ソフトハイフンは使う | `isCandidate` | [golem-layout ADR 0008](golem-layout/adr/0008-explicit-hyphens.md)、[root ADR 0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md) |
 | 行頭で落とす項目と、行頭に残る `[fill]` | `after` | [golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md)、[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md) |
@@ -281,7 +282,8 @@ structure WellFormed (inp : Input) : Prop where
 
 目的は、[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) が第一段で固定する命題を、`LineBreakingModel` の上で述べることである。
 名前空間は `LineBreaking` で、定理は 25 個、結論は 9 個、補題は 16 個である。
-証明はすべて `by sorry` の仮置きで、メンテナーのレビューを待つ。
+証明はすべて `by sorry` の仮置きで、指示者のレビューを待つ。
+表の「行」は、定理の宣言の行である。
 
 ### 定義
 
@@ -332,7 +334,7 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 | L8_rescue_spec (sorry) | はみ出しの救済は `b` で分けたはみ出しの節点を一つ作る | L9、L11 | 67 |
 | L9_go_chain (sorry) | 候補を順に消費するあいだ、すべての節点の鎖が `ChainOK` である | L16 | 72 |
 | L10_go_terminates (sorry) | 燃料 `fuel` で `goAux` は `none` を返さない | L11 | 82 |
-| L11_last_pass_reaches_end (sorry) | 第四段階は段落の終わりで分けた節点を必ず残す | C1 | 87 |
+| L11_last_pass_reaches_end (sorry) | はみ出しを許す段階（`passes` では第四段階）は、段落の終わりで分けた節点を必ず残す | C1 | 87 |
 | L12_forced_cut (sorry) | 段落の終わりで分けた鎖は強制の分割をすべて通る | C4 | 94 |
 | L13_chain_lines (sorry) | `ChainOK` の鎖の行は、通常と追い出しなら収まり、はみ出しなら収まる候補がない | C5、C6 | 101 |
 | L14_chain_boxes (sorry) | 段落の終わりで分けた `ChainOK` の鎖の行は、入力の箱を順に一度ずつ持つ | C8 | 110 |
@@ -416,8 +418,37 @@ flowchart TB
 
 `experiments/line-breaking-proof/check.sh` の出力から、行分割の 25 個の定理はすべて `sorryAx` に直接依存する。
 経由だけの定理と `admit` の使用はない。
-穴はすべて証明本体の `by sorry` で、`LineBreaking.lean` の各定理の行にある（上の表の行）。
+穴はすべて証明本体の `by sorry` で、位置は次の表のとおりである（`check.sh` の `hole` の行）。
+どの穴も、その定理自身にだけ影響する。
 `LineBreakingModel` に穴はない。
+
+| 位置 | 宣言 | 使用箇所 |
+| --- | --- | --- |
+| LineBreaking.lean:31 | L1_after_gt (sorry) | 証明本体 |
+| LineBreaking.lean:35 | L2_skipped_not_box (sorry) | 証明本体 |
+| LineBreaking.lean:39 | L3_candidate_not_box (sorry) | 証明本体 |
+| LineBreaking.lean:43 | L4_fits_iff (sorry) | 証明本体 |
+| LineBreaking.lean:51 | L5_step_spec (sorry) | 証明本体 |
+| LineBreaking.lean:58 | L6_pushOut_spec (sorry) | 証明本体 |
+| LineBreaking.lean:64 | L7_pushOut_none (sorry) | 証明本体 |
+| LineBreaking.lean:69 | L8_rescue_spec (sorry) | 証明本体 |
+| LineBreaking.lean:79 | L9_go_chain (sorry) | 証明本体 |
+| LineBreaking.lean:84 | L10_go_terminates (sorry) | 証明本体 |
+| LineBreaking.lean:91 | L11_last_pass_reaches_end (sorry) | 証明本体 |
+| LineBreaking.lean:98 | L12_forced_cut (sorry) | 証明本体 |
+| LineBreaking.lean:107 | L13_chain_lines (sorry) | 証明本体 |
+| LineBreaking.lean:112 | L14_chain_boxes (sorry) | 証明本体 |
+| LineBreaking.lean:117 | L15_chain_positions (sorry) | 証明本体 |
+| LineBreaking.lean:126 | L16_result_chain (sorry) | 証明本体 |
+| LineBreaking.lean:132 | C1_total (sorry) | 証明本体 |
+| LineBreaking.lean:136 | C2_positions_ordered (sorry) | 証明本体 |
+| LineBreaking.lean:141 | C3_breaks_legal (sorry) | 証明本体 |
+| LineBreaking.lean:146 | C4_forced_kept (sorry) | 証明本体 |
+| LineBreaking.lean:152 | C5_normal_fits (sorry) | 証明本体 |
+| LineBreaking.lean:161 | C6_overfull_without_fitting_candidate (sorry) | 証明本体 |
+| LineBreaking.lean:166 | C7_lone_box_overfull (sorry) | 証明本体 |
+| LineBreaking.lean:170 | C8_boxes_preserved (sorry) | 証明本体 |
+| LineBreaking.lean:178 | C9_marks_and_drops_apart (sorry) | 証明本体 |
 
 原稿変換では、Lean の環境で 9 個すべての公理の閉包に `sorryAx` があり、いずれも直接である。
 経由だけの定理と `admit` の使用はない。

@@ -613,6 +613,10 @@ CI は、これを強制しない。
 `ci.yml` はこのワークフローを呼ばないので、プルリクエストの CI では動かない。
 ジョブは、Lean 4.7.0 と GHC 9.10.3 を用意し、`cabal build all` で全パッケージを組んでから `check.sh` を動かし、120 分で打ち切る。
 失敗した夜間の実行は、メンテナーへの知らせになり、その日のマージから原因を探して直す。
+この知らせは、失敗したジョブごとの issue である。
+ワークフロー `.github/workflows/ci-failure.yml` は、`on.schedule` を持つすべてのワークフローの、`main` の上の `schedule` と `workflow_dispatch` の実行が終わるたびに動き、実行全体が `cancelled` でなければ、固定したコミットの dotfiles の `bin/report-ci-failure --run` で、失敗したジョブをラベル `ci-failure`、題 `定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
+同じ題の開いた issue があれば、そこにコメントを足す。
+省いたジョブは失敗に数えない。
 
 行分割の Lean の命題（`experiments/line-breaking-proof/`）は、改ページの検査と分けて、`ci.yml` のジョブ `line-breaking-proof` が確かめる（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）。
 ジョブは、Lean 4.7.0 を用意し、`test.sh` で検査のスクリプトを確かめてから、`check.sh` を動かし、15 分で打ち切る。
@@ -620,15 +624,12 @@ CI は、これを強制しない。
 組めなかったモジュールとそれを取り込むモジュールは未確認と報告し、検査は失敗する。
 続いて、注釈と文字列の外の `sorry`、`admit`、`sorryAx` を、ファイル、行、完全修飾の宣言名で挙げる。
 Lean の環境から、各宣言の参照先と `#print axioms` と同じ公理の閉包を取り出し、`sorryAx` に依存する宣言を、穴を持つ宣言への参照の経路とともに挙げる。
-Lean の公理（`propext`、`Classical.choice`、`Quot.sound`）と `axioms.txt` に挙げた承認済みの公理のほかの公理は、常に失敗にする。
-命題のレビューを待つ第一段では、`check.sh` は穴を挙げるだけで失敗にしない。
+許す公理は、Lean の公理（`propext`、`Classical.choice`、`Quot.sound`）、`axioms.txt` に挙げた承認済みの公理と、第一段だけの `sorryAx` である。
+ほかの公理は、どちらの段でも失敗にする。
+命題のレビューを待つ第一段では、`check.sh` は穴と `sorryAx` への依存を挙げるだけで失敗にしない。
 `check.sh --complete` は、穴、`sorryAx` への依存と未確認のモジュールのどれかがあれば失敗する。
 証明を終えた第二段で、CI はこの検査に切り替える。
 命題、定義と予定の依存関係は [Lean の依存関係](lean-dependencies.md) に書く。
-この知らせは、失敗したジョブごとの issue である。
-ワークフロー `.github/workflows/ci-failure.yml` は、`on.schedule` を持つすべてのワークフローの、`main` の上の `schedule` と `workflow_dispatch` の実行が終わるたびに動き、実行全体が `cancelled` でなければ、固定したコミットの dotfiles の `bin/report-ci-failure --run` で、失敗したジョブをラベル `ci-failure`、題 `定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
-同じ題の開いた issue があれば、そこにコメントを足す。
-省いたジョブは失敗に数えない。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。

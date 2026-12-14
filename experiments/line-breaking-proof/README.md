@@ -2,9 +2,10 @@
 
 このディレクトリは、golem-layout の行分割（`Golem.Layout.KnuthPlass.breakParagraph`）の性質を Lean 4.7.0 で証明する場所である。
 [root ADR 0670](../../docs/adr/0670-staged-line-breaking-proofs.md) は、作業を命題のレビューと証明の二段に分ける。
-今は第一段で、定義を書き、補題と結論の証明を `by sorry` で仮置きして、メンテナーのレビューを待っている。
-メンテナーが公理、定義、命題と依存関係を承認するまで、証明に入らない。
+今は第一段で、定義を書き、補題と結論の証明を `by sorry` で仮置きして、指示者のレビューを待っている。
+指示者が公理、定義、命題と依存関係を承認するまで、証明に入らない。
 命題、定義、前提の根拠と予定の依存関係は [Lean の依存関係](../../docs/lean-dependencies.md) にまとめる。
+承認済みの公理はまだないので、`check.sh` が読む `axioms.txt` は置かない。
 
 ## ファイル
 
@@ -27,7 +28,9 @@ LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-
 ## Haskell の実装との対応
 
 モデルは、コミット `6afbee312a27d1be9d9cd19b1e3ec0211836e39d` の `KnuthPlass.hs` を書き写した。
-次の表で、Lean の定義と Haskell の行を対応づける。
+次の表で、Lean の主な定義と Haskell の行を対応づける。
+表にない小さな定義（`Item.natural` などの項目の量と、`markAt` などの位置の項目を読む関数）は、表の定義の一部を切り出したものである。
+`fitsLine`、`boxesIn`、`ascending` と `LineBreaking.lean` の `ChainOK` は、命題を述べるために足した定義で、Haskell に対応する行はない。
 対応は書き写しによるもので、Lean で証明していない。
 
 | Lean の定義 | Haskell |
@@ -43,7 +46,9 @@ LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-
 | `Input.prefixSum`、`Input.sumOver` | [`prefix`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L481)、[`sumsTo`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L487) |
 | `Input.isBreak` | [`isBreak`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L488) |
 | `Input.after`、`Input.skipAux` | [`after`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L498) |
-| `Input.run`、`Input.candidates`、`Input.best` | [`run`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L510)、[`ends`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L561) |
+| `Input.run` | [`run`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L510) |
+| `Input.candidates` | `run` の [`candidates`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L511) |
+| `Input.best` | [`ends`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L561) から選ぶ規則（同点の選び方は「モデルに含めないもの」） |
 | `Input.step`、`Input.insertNode`、`Input.isForced` | [`step`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L513)、[`forced`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L516)、[`newNodes`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L521) |
 | `Input.goAux`、`Input.fuel` | [`go`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L534) |
 | `Input.pushOut`、`Input.latestFitting` | [`pushOut`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L545) |
@@ -62,4 +67,4 @@ LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-
 - 字幅の伸縮（[`expansionOf`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L633)）は、伸びと縮みに加えない。
 - 同じ罰点の和の終わりの節点から選ぶ規則（[`key`](https://github.com/tett23/golem/blob/6afbee312a27d1be9d9cd19b1e3ec0211836e39d/modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L566)）は、先に見つけた節点を選ぶ規則に置き換えた。節点の並びも、Haskell の `Map` のキーの順ではなく、作った順である。
 - 行の比、字幅の伸縮の量、はみ出しの量など、`Line` の置き方の値は出力しない。
-- Haskell の `Line` は行を置いた理由を持たず、成功した段階 `brPass` とはみ出しの量 `lineOverflow` だけを持つ。モデルの `Reason` は、追い出し（`pushOut`）とはみ出しの救済（`overfullRescue`）で作った節点を区別して記録する。
+- Haskell の出力は行を置いた理由を持たない。理由に近い値は、`Breaks` の欄の成功した段階 `brPass` と、`Line` の欄のはみ出しの量 `lineOverflow` である。モデルの `Reason` は、追い出し（`pushOut`）とはみ出しの救済（`overfullRescue`）で作った節点を区別して記録する。
