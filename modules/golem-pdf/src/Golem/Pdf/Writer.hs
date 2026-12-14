@@ -345,8 +345,7 @@ data Font = Font
     of the nominal position vector (500, 880): the writer moves each glyph
     by the difference to its own, so that it is drawn where the marks put
     it.
-    -}
-    fontVerticalMetrics :: ![(GlyphId, (Rational, Rational, Rational))],
+    -} fontVerticalMetrics :: ![(GlyphId, (Rational, Rational, Rational))],
     -- | DW2 of a vertical font: the y of the position vector and w1y
     fontDefaultVertical :: !(Rational, Rational),
     fontAscent :: !Int,
