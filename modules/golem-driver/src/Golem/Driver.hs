@@ -302,9 +302,9 @@ withOutputLock root action = do
       action
     else action
 #else
--- wasm32 has no flock, and Windows cannot lock a directory handle with
--- LockFileEx: neither locks the project yet, and neither has a Finder
--- file to remove (root ADR 0668)
+-- wasm32 has no flock, and Windows has no replacement for it here yet:
+-- neither locks the project, and neither removes Finder files (root ADR
+-- 0668)
 withOutputLock :: FilePath -> IO a -> IO a
 withOutputLock _ action = action
 

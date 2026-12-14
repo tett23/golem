@@ -632,7 +632,8 @@ Windows の golem は、二つの点で POSIX の golem と振る舞いが違う
 `golem import bibtex` は、書き終えた一時ファイルを出力先へ `CreateHardLinkW` でつなぐ。
 出力先がすでにあればつなげずに失敗するので、出力先を置き換えない点は POSIX の `link` と同じである。
 一方、`golem build` は、Windows ではプロジェクトのディレクトリをロックしない。
-Windows のディレクトリのハンドルは `LockFileEx` でロックできないためで、同じプロジェクトを同時に組む二つの golem は互いを待たない。
+ディレクトリをロックする POSIX の `flock` の代わりを、Windows ではまだ実装していないためである。
+同じプロジェクトを Windows で同時に組む二つの golem は、互いを待たない。
 
 `native` ジョブは、`scripts/windows/outputs.ps1` で二つの入力から出力を作り、成果物として残す。
 一つは [root ADR 0682](adr/0682-bibtex-to-csl-json.md) の I3 の入力を `golem import bibtex` で変換した CSL-JSON で、もう一つは `examples/driver/sample` を `html`、`epub`、`text` の対象へ組んだ出力である。
