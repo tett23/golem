@@ -142,6 +142,12 @@ jobs:
       - name: Tests of the CI scripts (docs/adr/0009)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/ci/test.sh
+      # yq of mikefarah is on the image of the runner
+      - name: Tests of the report of the scheduled CI and of the budgets (root ADR 0706)
+        if: needs.changes.outputs.build != 'false'
+        run: |
+          sh scripts/ci/test-ci-failure-workflow.sh
+          sh scripts/ci/test-cache-usage.sh
       - name: Tests of the scripts of the manuals (docs/adr/0022, docs/adr/0024)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/manual/test.sh
