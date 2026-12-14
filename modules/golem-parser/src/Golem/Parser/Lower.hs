@@ -1,7 +1,6 @@
 -- | Lowering the CST to the AST (golem-parser ADR 0005).
 module Golem.Parser.Lower
   ( lower,
-    lowerWithOrigins,
     numberWord,
   )
 where
@@ -31,32 +30,18 @@ pkind :: P -> SyntaxKind
 pkind (PN k _ _) = k
 pkind (PT k _ _) = k
 
-annotate :: FileId -> Node -> P
-annotate fid = goNode 0
-  where
-    goNode start n = PN (nodeKind n) (mkSpan fid start (start + nodeWidth n)) (goChildren start (nodeChildren n))
-    goChildren _ [] = []
-    goChildren start (e : es) =
-      let w = elementWidth e
-          here = case e of
-            ElemNode m -> goNode start m
-            ElemToken t -> PT (tokKind t) (mkSpan fid start (start + w)) (tokText t)
-       in here : goChildren (start + w) es
-
 isTriviaP :: P -> Bool
 isTriviaP p = pkind p `elem` [KWhitespace, KComment, KNewline]
 
 significant :: [P] -> [P]
 significant = filter (not . isTriviaP)
 
-lower :: FileId -> Node -> File
-lower fid = lowerAnnotated fid . annotate fid
-
 {- | Lower a CST parsed from LF source and retain the original UTF-8 byte
-ranges of its written characters for the source map (root ADR 0663).
+ranges of its written characters and their CST nodes for the source map
+(root ADR 0663). The origins take no part in comparing or showing spans.
 -}
-lowerWithOrigins :: FileId -> Node -> File
-lowerWithOrigins fid = lowerAnnotated fid . descend [] 0
+lower :: FileId -> Node -> File
+lower fid = lowerAnnotated fid . descend [] 0
   where
     descend steps start n =
       let range = mkSpan fid start (start + nodeWidth n)

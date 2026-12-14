@@ -25,7 +25,7 @@ import Golem.Eval.Number (renderIRNumber)
 import Golem.Eval.Value
 import Golem.Parser (parse, parseAst)
 import Golem.Parser.Anchor (resolveAnchorV1)
-import Golem.Parser.Lower (lowerWithOrigins)
+import Golem.Parser.Lower (lower)
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (importsOf)
 import Golem.Project.Paths (PathError (..))
@@ -380,7 +380,7 @@ outputCharTests =
 evalOriginSource :: EvalContext -> Text -> EvalResult
 evalOriginSource c source =
   let fid = ctxFile c
-   in evalFile c (lowerWithOrigins fid (fst (parse fid source)))
+   in evalFile c (lower fid (fst (parse fid source)))
 
 ranges :: SrcSpan -> Text -> [Maybe (Int, Int)]
 ranges sp = map (fmap (\range -> (spanStart range, spanEnd range))) . sourceCharacters sp
