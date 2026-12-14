@@ -110,9 +110,9 @@ i3() {
 i4() {
   all "$1" >"$WORK/all.json" || return 1
   jq -e '
-    [.[] | .file as $file | .wf as $wf | ($wf.jobs // {}) | to_entries[]
+    ([.[] | .file as $file | .wf as $wf | ($wf.jobs // {}) | to_entries[]
       | select((.value.permissions // $wf.permissions // {}) | type == "object" and .issues == "write")
-      | "\($file)/\(.key)"] | sort as $writers
+      | "\($file)/\(.key)"] | sort) as $writers
     | if $writers != ["budget.yml/report", "ci-failure.yml/report"] then error("issues: write in \($writers)") else . end
     | ([.[] | select(.file == "budget.yml") | .wf][0]) as $b
     | if $b == null or ($b.jobs.measure // null) == null then error("no job measure in budget.yml") else . end
