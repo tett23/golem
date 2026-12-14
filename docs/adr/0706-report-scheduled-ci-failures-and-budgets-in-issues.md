@@ -1,6 +1,6 @@
 # ADR 0706: 定期の CI の失敗と予算の違反を issue に記録し、CI で確かめる受けいれ条件を待たずに採択する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
