@@ -6,15 +6,15 @@ and names them in [[filters]] of manifest.toml.
 module SugarFiltersSpec (sugarFiltersTests) where
 
 import Control.Monad (forM, forM_)
-import Data.Char (isDigit)
 import Data.ByteString qualified as BS
+import Data.Char (isDigit)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver
-import Data.Set qualified as Set
 import Golem.Emet (SourceProblem (..), loadProgram, programModInfos, programRequirements)
 import Golem.Emet.Check (FunInfo (..), ModInfo (..))
 import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..))

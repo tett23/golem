@@ -43,9 +43,9 @@ data View = View
     vwBleed :: !Sp,
     -- | the ICC profile of [color] intent, when there is one
     vwIntentProfile :: !(Maybe ByteString),
-    -- | the PDF/X-4 requirements the PDF does not meet (Golem.Pdf.X4.verify),
-    -- computed only if preflight needs them
-    vwX4 :: [X4Problem],
+    {- | the PDF/X-4 requirements the PDF does not meet (Golem.Pdf.X4.verify),
+    computed only if preflight needs them
+    -} vwX4 :: [X4Problem],
     -- | the PDF bytes, kept lazy so glyph checks do not serialize the PDF
     vwPdf :: ByteString,
     -- | where diagnostics about style.toml point: its top, or the manifest's

@@ -26,8 +26,8 @@ import Data.Foldable (toList)
 import Data.List (nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
-import Data.Set qualified as Set
 import Data.Ratio ((%))
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry.Along (zeroLength)
@@ -706,8 +706,10 @@ fontRoleChecks s =
 {- | G03013: based-on names an existing style without a cycle; body has
 none; colours exist (docs/adr ADR 0005). @owner@ starts the message.
 -}
--- | Validate declared paths and the graph for each target. The driver
--- also checks file identities after resolving them against the project.
+
+{- | Validate declared paths and the graph for each target. The driver
+also checks file identities after resolving them against the project.
+-}
 fontEmbeddingChecks :: Style -> [(Text, Text, [Scope], Text)]
 fontEmbeddingChecks style =
   [ problem (role, side) ["allow"] "埋め込みの設定に対応するフォントファイルがありません"

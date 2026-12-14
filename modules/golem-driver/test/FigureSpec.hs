@@ -468,15 +468,15 @@ svgFigureTests =
         (codes, pdf, msgs) @?= ([DiagnosticCode "G08011"], Nothing, ["SVG の図版に扱えないものがあります: images/g.svg:1:64（linearGradient）"])
       (codes, _, msgs) <- pdfWith Dev "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
       (codes, msgs) @?= ([DiagnosticCode "G08010"], ["図版を PDF に置けません: images/b.svg（開始のタグが壊れています: svg）"]),
-    testCase "root ADR 0547 I2: an SVG without a size, or with a number of its size out of range, is G08137, and no PDF is written" $
-      forM_
+    testCase "root ADR 0547 I2: an SVG without a size, or with a number of its size out of range, is G08137, and no PDF is written"
+      $ forM_
         [ ("<svg xmlns=\"http://www.w3.org/2000/svg\"/>", "SVG の大きさがありません"),
           ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e9999\" height=\"10\"/>", "大きさの数が大きすぎます"),
           ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e-10\" height=\"1\"/>", "大きさの数が小さすぎます")
         ]
-        $ \(svg, why) -> do
-          (codes, pdf, msgs) <- pdfWith Dev "@figure images/n.svg alt=\"t\"\n" [("images/n.svg", svg)]
-          (codes, pdf, msgs) @?= ([DiagnosticCode "G08137"], Nothing, ["図版を PDF に置けません: images/n.svg（" <> why <> "）"]),
+      $ \(svg, why) -> do
+        (codes, pdf, msgs) <- pdfWith Dev "@figure images/n.svg alt=\"t\"\n" [("images/n.svg", svg)]
+        (codes, pdf, msgs) @?= ([DiagnosticCode "G08137"], Nothing, ["図版を PDF に置けません: images/n.svg（" <> why <> "）"]),
     testCase "text is G08011, asking for outlines" $ do
       (codes, _, msgs) <- pdfWith Dev "@figure images/t.svg alt=\"t\"\n" [("images/t.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">\n<text>a</text><use/></svg>")]
       codes @?= [DiagnosticCode "G08011"]

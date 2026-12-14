@@ -80,8 +80,9 @@ bibliographyRequiredChecks name use style =
     editorLabel = if "editor-label" `elem` allFields then require ["names", "editor", "label"] (maybe False (isJust . bnLabel) (Map.lookup "editor" (bsNames style))) else []
     locatorLabels = if "locator" `elem` citationFields then concat [require ["locator-labels", kind] (Map.member kind (bsLocatorLabels style)) | kind <- Set.toList (Set.fromList (buLocators use))] else []
 
--- | Validate declarations even when the selected style is golem or another name.
--- Language tags that differ only in case are G03165 (root ADR 0547).
+{- | Validate declarations even when the selected style is golem or another name.
+Language tags that differ only in case are G03165 (root ADR 0547).
+-}
 bibliographyAllRequiredChecks :: Bibliography d -> [(Text, Text, [Scope], Text)]
 bibliographyAllRequiredChecks bibliography = concatMap declaration (Map.toList (bibStyles bibliography))
   where

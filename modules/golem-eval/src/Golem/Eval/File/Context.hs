@@ -98,8 +98,8 @@ data PluginHook = PluginHook
     phChannels :: !(Map Text ChannelDecl),
     {- | the filters of [[filters]] over the document of a file, given the
     handler of @Inline.call@ (root ADR 0608): the document, the
-    diagnostics and the handler after the calls of the filters -}
-    phApplyFilters :: CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler),
+    diagnostics and the handler after the calls of the filters
+    -} phApplyFilters :: CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler),
     -- | the names of the context of the book the plugins ask for, in order (docs/adr/0121)
     phContextNames :: ![Text],
     -- | the plugins failed to load or to pass the checks: a name one might have given is G02282 (root ADR 0461)

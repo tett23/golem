@@ -1,5 +1,6 @@
--- | Positioned bases and attachments between layout and PDF drawing
--- (root ADR 0597). Coordinates are relative to the parent, with y up.
+{- | Positioned bases and attachments between layout and PDF drawing
+(root ADR 0597). Coordinates are relative to the parent, with y up.
+-}
 module Golem.Typeset.Positioned
   ( PositionedGroup (..),
     PositionedMetrics (..),
@@ -18,8 +19,9 @@ import Golem.Geometry (Rect)
 import Golem.Length (Sp)
 import Golem.Pdf qualified as P
 
--- | Values supplied by the composer. The logical dimensions do not
--- change when the ink of an attachment extends beyond them.
+{- | Values supplied by the composer. The logical dimensions do not
+change when the ink of an attachment extends beyond them.
+-}
 data PositionedMetrics = PositionedMetrics
   { positionedAdvance :: !Sp,
     positionedTop :: !Sp,

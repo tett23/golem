@@ -629,6 +629,7 @@ blockKind (Block _ lbl _ body)
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
 -- | A filter of the plugin over one file's document.
+
 {- | A filter of the plugin over the document, given the place that made
 the nodes the plugin makes (root ADR 0609): the value @plugin@ of the
 item of [[filters]]. A node of the request with a borrowed position goes

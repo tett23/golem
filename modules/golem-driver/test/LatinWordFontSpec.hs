@@ -10,8 +10,8 @@ upper case.
 module LatinWordFontSpec (latinWordFontTests) where
 
 import Data.ByteString qualified as BS
-import Data.Char (toUpper)
 import Data.ByteString.Char8 qualified as BC
+import Data.Char (toUpper)
 import Data.Text qualified as T
 import PdfSpec (fontResources)
 import Support

@@ -36,8 +36,9 @@ graphemeClusters t = case T.uncons t of
 isTieBar :: Char -> Bool
 isTieBar c = c == '\x035C' || c == '\x0361'
 
--- | Keep tied bases in one shaping and line-breaking unit. The Unicode
--- grapheme boundaries themselves are unchanged.
+{- | Keep tied bases in one shaping and line-breaking unit. The Unicode
+grapheme boundaries themselves are unchanged.
+-}
 joinTieBars :: [Text] -> [Text]
 joinTieBars = go
   where
@@ -46,7 +47,9 @@ joinTieBars = go
        in T.concat tied : go rest
     go [] = []
     extend x (y : ys)
-      | T.any isTieBar x, startsWithLetter x, startsWithLetter y =
+      | T.any isTieBar x,
+        startsWithLetter x,
+        startsWithLetter y =
           let (more, rest) = extend y ys in (x : more, rest)
     extend x xs = ([x], xs)
     startsWithLetter = maybe False (isLetter . fst) . T.uncons

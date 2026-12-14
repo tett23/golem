@@ -20,8 +20,8 @@ import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Support
 import Test.Tasty
-import Test.Tasty.Hedgehog (testProperty)
 import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (testProperty)
 
 -- | A book in a language, with the lines of style.toml given.
 book :: Text -> Text -> EvalContext

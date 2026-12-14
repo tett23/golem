@@ -22,8 +22,8 @@ where
 
 import Control.Monad.State.Strict (evalState, state)
 import Data.Functor.Const (Const (..))
-import Data.IntMap.Strict qualified as IntMap
 import Data.Functor.Identity (Identity (..))
+import Data.IntMap.Strict qualified as IntMap
 import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Syntax.Span

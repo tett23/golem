@@ -463,8 +463,9 @@ encodeBlock (Block sp lbl blang body) = do
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
 
--- | The class of a unit in .emet (root ADR 0602).
--- | The side of a quotation mark [q] placed in .emet (root ADR 0631).
+{- | The class of a unit in .emet (root ADR 0602).
+| The side of a quotation mark [q] placed in .emet (root ADR 0631).
+-}
 quoteSideR :: QuoteSide -> Result
 quoteSideR = \case
   QuoteOpening -> con "QuoteOpening" []

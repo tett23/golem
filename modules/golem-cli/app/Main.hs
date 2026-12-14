@@ -26,6 +26,7 @@ import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
+import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.New
@@ -35,7 +36,6 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Fmt (FormatResult (..), formatTable, preprocess)
 import Golem.Fmt qualified as Fmt
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)

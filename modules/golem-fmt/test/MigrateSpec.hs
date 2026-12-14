@@ -115,19 +115,26 @@ migrateTests =
       testCase "root ADR 0657 I6: index-levels-0511 is the only rule not applied by default" $
         filter (not . ruleByDefault) allRules @?= [IndexLevels0511],
       testCase "root ADR 0657 I9: ruby-0511 writes what golem fmt wrote before root ADR 0657" $
-        forM_ (cases Ruby0511) $ \(src, out) -> after none [Ruby0511] src >>= (@?= (out, [])),
+        forM_ (cases Ruby0511) $
+          \(src, out) -> after none [Ruby0511] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I9: index-levels-0511 writes what golem fmt wrote before root ADR 0544" $
-        forM_ (cases IndexLevels0511) $ \(src, out) -> after none [IndexLevels0511] src >>= (@?= (out, [])),
+        forM_ (cases IndexLevels0511) $
+          \(src, out) -> after none [IndexLevels0511] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I2: import-star-0451 adds * and nothing else" $
-        forM_ (cases ImportStar0451) $ \(src, out) -> after none [ImportStar0451] src >>= (@?= (out, [])),
+        forM_ (cases ImportStar0451) $
+          \(src, out) -> after none [ImportStar0451] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I2: import-alias-0458 drops an alias written as the original name and nothing else" $
-        forM_ (cases ImportAlias0458) $ \(src, out) -> after none [ImportAlias0458] src >>= (@?= (out, [])),
+        forM_ (cases ImportAlias0458) $
+          \(src, out) -> after none [ImportAlias0458] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I2: table-style-0542 renames a sole built-in @table-style of a table" $
-        forM_ (cases TableStyle0542) $ \(src, out) -> fst <$> after none [TableStyle0542] src >>= (@?= out),
+        forM_ (cases TableStyle0542) $
+          \(src, out) -> fst <$> after none [TableStyle0542] src >>= (@?= out),
       testCase "root ADR 0657 I2: index-escape-0544 writes \\/ of a built-in index term as /" $
-        forM_ (cases IndexEscape0544) $ \(src, out) -> after none [IndexEscape0544] src >>= (@?= (out, [])),
+        forM_ (cases IndexEscape0544) $
+          \(src, out) -> after none [IndexEscape0544] src >>= (@?= (out, [])),
       testCase "root ADR 0657 I2: a rule keeps every byte around the places it rewrites" $
-        forM_ allRules $ \r -> forM_ (cases r) $ \(src, out) -> fst <$> after none [r] (around src) >>= (@?= around out),
+        forM_ allRules $
+          \r -> forM_ (cases r) $ \(src, out) -> fst <$> after none [r] (around src) >>= (@?= around out),
       testCase "root ADR 0657 I2: the other rules leave the old notation of a rule alone" $
         forM_ allRules $ \r -> forM_ (cases r) $ \(src, _) ->
           fst <$> after none (filter (/= r) allRules) src >>= \out ->

@@ -15,8 +15,8 @@ import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Test.Tasty
-import Test.Tasty.Hedgehog (testProperty)
 import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (testProperty)
 
 codesOf :: Text -> [Text]
 codesOf src = case parseStyle (FileId 0) src of

@@ -208,8 +208,8 @@ import Golem.Project.Style.PathAnchors (AnchorIssue (..), applyAnchors, readAnch
 import Golem.Project.Style.Read
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
-import Golem.Unicode.Grapheme (graphemeClusters)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (readFloat, readSigned)
 import Numeric.Natural (Natural)
 import Toml.Schema
@@ -439,8 +439,8 @@ data FontRole = FontRole
     frJaInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
     frLatinInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
     {- | ipa: the font of the IPA words, before latin and ja (root ADR 0601),
-    in the instance and the axes of the role -}
-    frIpa :: !(Maybe FilePath),
+    in the instance and the axes of the role
+    -} frIpa :: !(Maybe FilePath),
     -- | ipa-license: the license document of the ipa font (root ADRs 0433 and 0601)
     frIpaLicense :: !(Maybe FilePath)
   }

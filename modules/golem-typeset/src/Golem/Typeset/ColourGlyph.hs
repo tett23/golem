@@ -216,6 +216,7 @@ vertical origin (root ADR 0629). A glyph turned in vertical text turns its
 image with it, by the 90 degrees of its matrix, without shrinking it
 (root ADR 0629). The image is drawn without the slant of the run.
 -}
+
 {- | From the drawing of a glyph to the drawing fitted into the advance of
 one em and the virtual body (root ADR 0644), in units of u to the em, from
 its advance and the box of its drawing (left, bottom, right, top): when the
@@ -428,7 +429,9 @@ fillMarks env m area = \case
     if distance a0 a1 < 1e-6 then Nothing else Just ()
     pure [P.GradientPath G.NonZero (boxPath area) (P.Gradient (P.Axial (pt a0) (pt a1)) (P.RgbGradient colours))]
   Radial c0 r0 c1 r1 ExtendPad stops
-    | distance c0 c1 < 1e-9, r1 > r0, r0 >= 0 -> do
+    | distance c0 c1 < 1e-9,
+      r1 > r0,
+      r0 >= 0 -> do
         scale <- similarity m
         sorted <- traverse (\s -> Just s {csOffset = (r0 + csOffset s * (r1 - r0)) / r1}) stops
         colours <- opaqueStops env sorted

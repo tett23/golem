@@ -334,13 +334,13 @@ withTablePlugin source k = withSystemTempDirectory "golem-style-table" $ \tmp ->
       response = "\x82\x82" <> blocks <> "\x80\x80"
       escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
   src <- TIO.readFile "../golem-plugin/test/plugins/fixed.wat"
-  TIO.writeFile (tmp </> "tb.wat") $
-    T.replace "{{ABI}}" "9"
+  TIO.writeFile (tmp </> "tb.wat")
+    $ T.replace "{{ABI}}" "9"
       . T.replace "{{DESCRIBE}}" (escape describe)
       . T.replace "{{DESCRIBE_LEN}}" (T.pack (show (BS.length describe)))
       . T.replace "{{RESPONSE}}" (escape response)
       . T.replace "{{RESPONSE_LEN}}" (T.pack (show (BS.length response)))
-      $ src
+    $ src
   let project = tmp </> "p"
   createDirectoryIfMissing True project
   BS.writeFile (project </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["text"]}) <> pluginDeclOf "tb" "")
@@ -373,13 +373,13 @@ tablePluginAt dir table = do
       response = "\x82\x82" <> blocks <> "\x80\x80"
       escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
   src <- TIO.readFile "../golem-plugin/test/plugins/fixed.wat"
-  TIO.writeFile (dir </> "tb.wat") $
-    T.replace "{{ABI}}" "9"
+  TIO.writeFile (dir </> "tb.wat")
+    $ T.replace "{{ABI}}" "9"
       . T.replace "{{DESCRIBE}}" (escape describe)
       . T.replace "{{DESCRIBE_LEN}}" (T.pack (show (BS.length describe)))
       . T.replace "{{RESPONSE}}" (escape response)
       . T.replace "{{RESPONSE_LEN}}" (T.pack (show (BS.length response)))
-      $ src
+    $ src
   pure (dir </> "tb.wat")
 
 -- | A cell of more lines than a page of fiveLines holds.

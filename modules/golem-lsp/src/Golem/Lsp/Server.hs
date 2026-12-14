@@ -916,9 +916,10 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
       forM_ projects $ \proj -> withWs proj $ \ws -> do
         let relative = [makeRelative (pjRoot proj) p | p <- paths, not multi || P.within (pjRoot proj) p]
         when (tableFilesChanged ws relative) $
-          serially proj $ withWs proj $ \ws1 -> do
-            ws' <- liftIO (reloadWorkspace ws1)
-            commit proj Set.empty ws'
+          serially proj $
+            withWs proj $ \ws1 -> do
+              ws' <- liftIO (reloadWorkspace ws1)
+              commit proj Set.empty ws'
     prepareRenameHandler =
       requestHandler SMethod_TextDocumentPrepareRename $ \(TRequestMessage _ _ _ (PrepareRenameParams doc pos _)) respond -> do
         prepared <- withRenameTarget doc pos $ \enc (_, lineIndex) resolved -> do

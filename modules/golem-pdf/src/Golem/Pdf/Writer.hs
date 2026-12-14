@@ -825,18 +825,18 @@ writePdfFileWithVersion version people digests doc = writePdfObjectsFile (docume
 writePdfObjectsFile :: PdfObjects -> FilePath -> IO ()
 writePdfObjectsFile (PdfObjects version objects trailerDict) path =
   withBinaryFile path WriteMode $ \handle -> do
-        B.hPutBuilder handle (pdfHeader (TE.encodeUtf8 version))
-        reversedOffsets <-
-          foldM
-            ( \offsets (n, obj) -> do
-                offset <- fromIntegral <$> hTell handle
-                B.hPutBuilder handle (pdfObject n obj)
-                pure (offset : offsets)
-            )
-            []
-            (zip [1 ..] objects)
-        xrefAt <- fromIntegral <$> hTell handle
-        B.hPutBuilder handle (pdfEnd (reverse reversedOffsets) xrefAt trailerDict)
+    B.hPutBuilder handle (pdfHeader (TE.encodeUtf8 version))
+    reversedOffsets <-
+      foldM
+        ( \offsets (n, obj) -> do
+            offset <- fromIntegral <$> hTell handle
+            B.hPutBuilder handle (pdfObject n obj)
+            pure (offset : offsets)
+        )
+        []
+        (zip [1 ..] objects)
+    xrefAt <- fromIntegral <$> hTell handle
+    B.hPutBuilder handle (pdfEnd (reverse reversedOffsets) xrefAt trailerDict)
 
 {- | Writes the selected PDF version. The ordered creators and contributors
 supply the metadata for PDF 2.0. Colours and page boxes follow the target.

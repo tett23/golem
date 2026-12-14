@@ -77,29 +77,29 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       at (spanErrors fileSize sp <> langTagErrors lang) <> case body of
         ForcedBreak _ ->
           at $
-          ["改ページは文書の最上位にだけ置けます" | not top]
-            <> ["改ページはラベルを持てません" | Just _ <- [lbl]]
+            ["改ページは文書の最上位にだけ置けます" | not top]
+              <> ["改ページはラベルを持てません" | Just _ <- [lbl]]
         -- a page control likewise, with a valid count (docs/adr ADR 0030)
         PageControl c ->
           at $
-          ["改ページの制御は文書の最上位にだけ置けます" | not top]
-            <> ["改ページの制御はラベルを持てません" | Just _ <- [lbl]]
-            <> case c of
-              NeedLines n | n < 1 -> ["@need-lines の行数は 1 以上です"]
-              AdjustLines 0 -> ["@page-lines の増減は 0 でない整数です"]
-              _ -> []
+            ["改ページの制御は文書の最上位にだけ置けます" | not top]
+              <> ["改ページの制御はラベルを持てません" | Just _ <- [lbl]]
+              <> case c of
+                NeedLines n | n < 1 -> ["@need-lines の行数は 1 以上です"]
+                AdjustLines 0 -> ["@page-lines の増減は 0 でない整数です"]
+                _ -> []
         -- blank lines likewise, at least one (docs/adr ADR 0046)
         BlankLines n ->
           at $
-          ["行アキは文書の最上位にだけ置けます" | not top]
-            <> ["行アキはラベルを持てません" | Just _ <- [lbl]]
-            <> ["行アキの行数は 1 以上です" | n < 1]
+            ["行アキは文書の最上位にだけ置けます" | not top]
+              <> ["行アキはラベルを持てません" | Just _ <- [lbl]]
+              <> ["行アキの行数は 1 以上です" | n < 1]
         Separator name ->
           at $
-          ["区切りは文書の最上位にだけ置けます" | not top]
-            <> ["区切りはラベルを持てません" | isJust lbl]
-            <> ["区切りは言語を持てません" | isJust lang]
-            <> ["区切りの名前は空にできません" | T.null name]
+            ["区切りは文書の最上位にだけ置けます" | not top]
+              <> ["区切りはラベルを持てません" | isJust lbl]
+              <> ["区切りは言語を持てません" | isJust lang]
+              <> ["区切りの名前は空にできません" | T.null name]
         _ -> bodyErrors body
       where
         at = map (sp,)
@@ -156,10 +156,10 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
           -- the lines of a picture drawn with characters, and its least scale (root ADR 0602)
           TextArtBlock (TextArt ls f _ q) ->
             at $
-            ["文字で描いた絵の行に改行があります" | any (T.any (`elem` ['\n', '\r'])) ls]
-              <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
-              <> rationalErrors q
-              <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
+              ["文字で描いた絵の行に改行があります" | any (T.any (`elem` ['\n', '\r'])) ls]
+                <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
+                <> rationalErrors q
+                <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
           MasterBlock name -> at ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
@@ -282,8 +282,8 @@ inlineErrors fileSize allowed i =
     CharStyle _ _ xs -> sub xs
     VariationGlyph _ base selector fallback ->
       own $
-      fallbackErrors fallback
-        <> ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
+        fallbackErrors fallback
+          <> ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
     DirectCid _ (numberSpan, number) (roleSpan, role) (collectionSpan, collection) fallback ->
       concat [map (x,) (spanErrors fileSize x) | x <- [numberSpan, roleSpan, collectionSpan]]
         <> own ["CID は 1 から 65535 の範囲です" | number < 1 || number > 65535]
@@ -305,9 +305,9 @@ inlineErrors fileSize allowed i =
     -- one unit of text with no line break, and a role named when one is given (root ADR 0602)
     InlineUnit _ a t ->
       own $
-      ["一塊のインラインの本文が空です" | T.null t]
-        <> ["一塊のインラインの本文に改行があります" | T.any (`elem` ['\n', '\r']) t]
-        <> ["一塊のインラインのフォントの役割の名前が空です" | Just f <- [unitFont a], T.null (T.strip f)]
+        ["一塊のインラインの本文が空です" | T.null t]
+          <> ["一塊のインラインの本文に改行があります" | T.any (`elem` ['\n', '\r']) t]
+          <> ["一塊のインラインのフォントの役割の名前が空です" | Just f <- [unitFont a], T.null (T.strip f)]
     FontFallback _ roles xs ->
       sub xs
         <> concat [map (at,) (spanErrors fileSize at <> ["代替先の出力または役割の指定が不正です" | t `notElem` ["pdf", "html", "epub"] || T.null role]) | (t, at, role) <- roles]
@@ -320,11 +320,11 @@ inlineErrors fileSize allowed i =
     Cite _ is -> own (citeErrors is) <> sub (citeInlines is)
     IndexMark _ (IndexEntry ts rs k) ->
       own $
-      ["索引の項目の段の数が不正です" | null ts || length ts > 2 || length ts /= length rs]
-        -- a target of one level or two, none empty (docs/adr/0265)
-        <> case k of
-          IndexSee _ target -> ["索引の参照先の段の数が不正です" | null target || length target > 2 || any T.null target]
-          _ -> []
+        ["索引の項目の段の数が不正です" | null ts || length ts > 2 || length ts /= length rs]
+          -- a target of one level or two, none empty (docs/adr/0265)
+          <> case k of
+            IndexSee _ target -> ["索引の参照先の段の数が不正です" | null target || length target > 2 || any T.null target]
+            _ -> []
     -- negative amounts are not written (docs/adr ADR 0019)
     Aki _ a -> own ["アキの量が負です" | negativeAki a]
     HideInline _ w -> own (hideSizeErrors w)

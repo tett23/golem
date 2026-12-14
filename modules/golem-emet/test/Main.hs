@@ -2,9 +2,9 @@ module Main (main) where
 
 import AliasCycleSpec (aliasCycleTests)
 import BookSpec (bookTests)
-import DiagnosticSplitSpec (diagnosticSplitTests)
 import Data.Ratio ((%))
 import Data.Text (Text)
+import DiagnosticSplitSpec (diagnosticSplitTests)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)

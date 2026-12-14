@@ -27,8 +27,8 @@ import MarkdownTargetSpec (markdownTargetTests)
 import OutputGoldenSpec
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
-import TableCaptionsSpec (tableCaptionsTests)
 import StyleTablesSpec
+import TableCaptionsSpec (tableCaptionsTests)
 import TableFilesSpec
 import TableJoinPdfSpec (tableJoinPdfTests)
 import TableRowNumbersSpec (tableRowNumbersTests)

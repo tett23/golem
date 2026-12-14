@@ -2756,8 +2756,9 @@ wordElements word = zip (scanl (+) 0 (map T.length ps)) ps
   where
     ps = if T.any isHyphenCharacter word then explicitParts word else [word]
 
--- | The outline scope is invisible to the word shaper. Join two word
--- pieces split solely by this scope before finding hyphenation points.
+{- | The outline scope is invisible to the word shaper. Join two word
+pieces split solely by this scope before finding hyphenation points.
+-}
 joinOutlineWords :: [(Int, Sourced, Piece)] -> [(Int, Sourced, Piece)]
 joinOutlineWords ((leaf, ((a, sa), srcA, originA), PWord l x as _) : (leafB, ((b, sb), srcB, originB), PWord r y bs _) : rest)
   | leaf == leafB,
@@ -2772,10 +2773,12 @@ joinOutlineWords ((leaf, ((a, sa), srcA, originA), PWord l x as _) : (leafB, ((b
               Nothing -> [(offset + lo, offset + hi, sp) | (lo, hi, sp) <- lkOutlineRanges sourceLook]
           look = (withoutOutline l) {lkOutlineRanges = selection 0 l x <> selection n r y}
           spanBoth = mkSpan (spanFile sa) (min (spanStart sa) (spanStart sb)) (max (spanEnd sa) (spanEnd sb))
-          source i | i < n = srcA i
-                   | otherwise = srcB (i - n)
-          origin i | i < n = originA i
-                   | otherwise = originB (i - n)
+          source i
+            | i < n = srcA i
+            | otherwise = srcB (i - n)
+          origin i
+            | i < n = originA i
+            | otherwise = originB (i - n)
        in joinOutlineWords ((leaf, ((a, spanBoth), source, origin), PWord look (x <> y) (as <> map (+ n) bs) Nothing) : rest)
   where
     withoutOutline look = look {lkOutline = Nothing, lkOutlineRanges = []}

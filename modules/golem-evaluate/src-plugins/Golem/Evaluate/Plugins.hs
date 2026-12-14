@@ -27,8 +27,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (ChannelDecl (..), Document (..))
 import Golem.Eval.Builtin (BuiltinInline (BHide), OverridableBlock, PluginCommandName, builtinBlockCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
-import Golem.Eval.Functions (CommandHandler)
 import Golem.Eval.File.Context (PluginBlockCommand (..), PluginCommand (..), PluginHook (..), noPlugins)
+import Golem.Eval.Functions (CommandHandler)
 import Golem.Plugin
 import Golem.Plugin.Lock
 import Golem.Project.Manifest

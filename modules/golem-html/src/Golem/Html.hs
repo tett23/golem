@@ -93,16 +93,18 @@ The Bool selects the Latin face. A role with no project font returns Nothing.
 -}
 type HtmlAxisResolver = Text -> Bool -> [HtmlAxisSetting] -> Maybe (Text, Either [Diagnostic] [(Text, Double)])
 
--- | A variation sequence or a requested substitution in its effective
--- settings. An alternate carries language, vertical writing, feature
--- settings, the tag to check, and the run of text.
+{- | A variation sequence or a requested substitution in its effective
+settings. An alternate carries language, vertical writing, feature
+settings, the tag to check, and the run of text.
+-}
 data HtmlGlyphRequest
   = HtmlVariation !Char !Char
   | HtmlAlternate !Text !Bool ![(Text, Int)] !Text !Text
   deriving stock (Eq, Show)
 
--- | Role, Latin side and axis scope, as in 'HtmlAxisResolver'. Nothing
--- means that the actual face could not be determined.
+{- | Role, Latin side and axis scope, as in 'HtmlAxisResolver'. Nothing
+means that the actual face could not be determined.
+-}
 type HtmlGlyphResolver = Text -> Bool -> [HtmlAxisSetting] -> HtmlGlyphRequest -> Maybe Bool
 
 htmlFontFamily :: Text -> Bool -> Text
@@ -133,9 +135,9 @@ data HtmlConfig = HtmlConfig
     hcNumberDefault :: !Text, -- kanji, kanji-digits, tcy
     hcSwatches :: !(Map Text (Int, Int, Int, Int)),
     hcFonts :: !(Map Text (Maybe FilePath, Maybe FilePath)), -- role -> (ja, latin)
+
     -- | the ipa font of each role that has one, for the IPA words (root ADR 0601)
     hcIpaFonts :: !(Map Text FilePath),
-
     -- | the character styles, built-in ones included (docs/adr ADR 0005)
     hcCharStyles :: !(Map Text HtmlCharStyle),
     -- | the paragraph styles, body included (docs/adr ADR 0005)
@@ -1798,12 +1800,12 @@ glyphChecks c input
   | Map.null active || isNothing (hcInlineGlyphSupport cfg) || not (hcEmbedFonts cfg) = []
   | otherwise =
       [ GlyphCheck scope tag (glyphSupport c (T.head first) request)
-        | run <- groupBy (\a b -> isLatin f (T.head a) == isLatin f (T.head b)) (graphemeClusters input),
-          first : _ <- [run],
-          (tag, scope) <- Map.toList active,
-          let role = selectedInlineFontRole c (isLatin f (T.head first))
-              settings = Map.toAscList (fontSettings cfg f role)
-              request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run)
+      | run <- groupBy (\a b -> isLatin f (T.head a) == isLatin f (T.head b)) (graphemeClusters input),
+        first : _ <- [run],
+        (tag, scope) <- Map.toList active,
+        let role = selectedInlineFontRole c (isLatin f (T.head first))
+            settings = Map.toAscList (fontSettings cfg f role)
+            request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run)
       ]
   where
     cfg = cCfg c

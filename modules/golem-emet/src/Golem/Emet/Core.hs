@@ -32,7 +32,8 @@ data CExpr
   = CLocal !Name
   | CGlobal !Loc !GKey
   | {- | a constructor, its arity, and the place of the expression that
-    applies it when it makes a node of the IR (root ADR 0609) -}
+    applies it when it makes a node of the IR (root ADR 0609)
+    -}
     CConV !Name !Int !(Maybe Loc)
   | CLit !Lit
   | CCompatibleName !CompatibleName !CExpr

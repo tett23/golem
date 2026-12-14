@@ -33,8 +33,8 @@ import OverrideAllSpec qualified
 import OverrideImportSpec qualified
 import ParagraphBlocksSpec qualified
 import ParagraphStyleControlsSpec qualified
-import QuoteSpec qualified
 import PathSpec qualified
+import QuoteSpec qualified
 import RangeSpec qualified
 import RationalSpec qualified
 import RegexStyleSpec qualified

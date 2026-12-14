@@ -20,6 +20,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import DiagnosticSplitSpec qualified
 import FeaturesSpec qualified
 import FilesSpec qualified
 import FitCharactersSpec qualified
@@ -60,11 +61,11 @@ import ParagraphPitchSpec qualified
 import PathDataSpec qualified
 import PathsSpec qualified
 import PositionSpec qualified
+import QuotesSpec qualified
 import SharedValuesSpec qualified
 import SignedDimSpaceSpec qualified
 import SinglePageSpec qualified
 import StyleCauseCodesSpec qualified
-import DiagnosticSplitSpec qualified
 import StylePositionSpec qualified
 import StyleSchemaSpec qualified
 import System.Directory (createDirectoryIfMissing, createFileLink)
@@ -75,7 +76,6 @@ import TableStylesSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
 import TitleFormatSpec qualified
-import QuotesSpec qualified
 import TomlMessageSpec qualified
 import UnderlineSpec qualified
 import VarsSpec qualified

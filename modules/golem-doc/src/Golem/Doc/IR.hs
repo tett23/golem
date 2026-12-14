@@ -384,8 +384,8 @@ data Table = Table
     {- | whether the table has a rule row (|---|) after its header row, as one
     written with | in the source has (root ADR 0637): the host's alone, not
     in the CBOR of plugins nor in the tables of Emet, False in the tables
-    they return; the numbers of the rows in diagnostics count it -}
-    tableRuleRow :: !Bool
+    they return; the numbers of the rows in diagnostics count it
+    -} tableRuleRow :: !Bool
   }
   deriving stock (Eq, Show)
 

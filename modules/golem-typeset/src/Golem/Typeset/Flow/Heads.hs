@@ -404,7 +404,6 @@ masterLook style grid name =
   let base = plainLook (bodyRole style) grid
    in maybe base (\n -> restyle style base (CharStyle (mkSpan (FileId 0) 0 0) n [])) name
 
-
 {- | A running head or a folio set with the aki set of the paragraph style
 body (root ADR 0651): its text cut into runs where the set puts space
 between two characters or a punctuation mark is narrowed, each run with

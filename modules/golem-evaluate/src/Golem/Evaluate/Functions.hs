@@ -19,8 +19,8 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (toLower)
-import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Function (on)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, nubBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -67,25 +67,27 @@ loadRequiredFiles :: Files -> Map FilePath Text -> FileId -> Text -> Manifest ->
 loadRequiredFiles files overlay mfid mtext manifest = go [] [] Map.empty (nubBy ((==) `on` snd) (zip [0 ..] (fromMaybe [] (manifestRequiredFiles manifest))))
   where
     go ds _ texts [] = pure (RequiredFiles (reverse ds) texts)
-    go ds seen texts ((i, p) : rest) = let err code = diagnostic code Error (manifestValueAt mfid mtext [ValueKey "functions", ValueKey "requires", ValueKey "file", ValueIndex i]) in case normalizeRelative p of
-      Left e -> go (err "G03003" (T.pack (pathErrorMessage e <> ": " <> p)) : ds) seen texts rest
-      Right written
-        | Just other <- find (\o -> map toLower o == map toLower written && o /= written) seen ->
-            go (err "G03004" (T.pack ("大文字と小文字だけが異なるパスです: " <> written <> " と " <> other)) : ds) seen texts rest
-        | otherwise -> do
-            let seen' = written : seen
-            filesResolve files p >>= \case
-              Left Missing -> go (err "G03102" ("[functions.requires] の file のファイルがありません: " <> T.pack p) : ds) seen' texts rest
-              Left e -> go (err "G03003" (T.pack (pathErrorMessage e <> ": " <> p)) : ds) seen' texts rest
-              Right rel -> do
-                size <- maybe (filesSize files rel) (pure . toInteger . BS.length . TE.encodeUtf8) (Map.lookup rel overlay)
-                if size > toInteger maxDataBytes
-                  then go (err "E05105" ("要求したファイルが上限（" <> tshow maxDataBytes <> " バイト）を超えています: " <> T.pack p <> "（" <> tshow size <> " バイト）") : ds) seen' texts rest
-                  else do
-                    bytes <- maybe (filesRead files rel) (pure . TE.encodeUtf8) (Map.lookup rel overlay)
-                    case TE.decodeUtf8' (fromMaybe bytes (BS.stripPrefix "\xEF\xBB\xBF" bytes)) of
-                      Left _ -> go (err "E05103" ("要求したファイルが UTF-8 として読めません: " <> T.pack p) : ds) seen' texts rest
-                      Right t -> go ds seen' (Map.insert (T.pack written) (T.replace "\r\n" "\n" t) texts) rest
+    go ds seen texts ((i, p) : rest) =
+      let err code = diagnostic code Error (manifestValueAt mfid mtext [ValueKey "functions", ValueKey "requires", ValueKey "file", ValueIndex i])
+       in case normalizeRelative p of
+            Left e -> go (err "G03003" (T.pack (pathErrorMessage e <> ": " <> p)) : ds) seen texts rest
+            Right written
+              | Just other <- find (\o -> map toLower o == map toLower written && o /= written) seen ->
+                  go (err "G03004" (T.pack ("大文字と小文字だけが異なるパスです: " <> written <> " と " <> other)) : ds) seen texts rest
+              | otherwise -> do
+                  let seen' = written : seen
+                  filesResolve files p >>= \case
+                    Left Missing -> go (err "G03102" ("[functions.requires] の file のファイルがありません: " <> T.pack p) : ds) seen' texts rest
+                    Left e -> go (err "G03003" (T.pack (pathErrorMessage e <> ": " <> p)) : ds) seen' texts rest
+                    Right rel -> do
+                      size <- maybe (filesSize files rel) (pure . toInteger . BS.length . TE.encodeUtf8) (Map.lookup rel overlay)
+                      if size > toInteger maxDataBytes
+                        then go (err "E05105" ("要求したファイルが上限（" <> tshow maxDataBytes <> " バイト）を超えています: " <> T.pack p <> "（" <> tshow size <> " バイト）") : ds) seen' texts rest
+                        else do
+                          bytes <- maybe (filesRead files rel) (pure . TE.encodeUtf8) (Map.lookup rel overlay)
+                          case TE.decodeUtf8' (fromMaybe bytes (BS.stripPrefix "\xEF\xBB\xBF" bytes)) of
+                            Left _ -> go (err "E05103" ("要求したファイルが UTF-8 として読めません: " <> T.pack p) : ds) seen' texts rest
+                            Right t -> go ds seen' (Map.insert (T.pack written) (T.replace "\r\n" "\n" t) texts) rest
     tshow :: (Show a) => a -> Text
     tshow = T.pack . show
 

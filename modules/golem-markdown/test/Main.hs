@@ -1,9 +1,9 @@
 module Main (main) where
 
+import Control.Monad (unless)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
-import Control.Monad (unless)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)

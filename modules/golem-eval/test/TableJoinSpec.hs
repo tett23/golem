@@ -5,8 +5,8 @@ tables up to 3 × 3, I7, I8 and I9 by the table of the boundary inputs.
 module TableJoinSpec (tests) where
 
 import Data.List (nub)
-import Data.Maybe (listToMaybe)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -125,8 +125,8 @@ i1 =
                     ok = g `Set.member` accepted
                     expectedCodes = if ok then [] else ["G02185"]
                     -- an accepted table keeps its marks; a refused one is a table without joins
-                    expectedCells = Just (concatMap (map (cellIR ok)) (take 1 g), map (map (cellIR ok)) (drop 1 g))
-              , cs /= expectedCodes || found /= expectedCells
+                    expectedCells = Just (concatMap (map (cellIR ok)) (take 1 g), map (map (cellIR ok)) (drop 1 g)),
+                cs /= expectedCodes || found /= expectedCells
               ]
         take 3 wrong @?= []
     | nrows <- [2, 3],
@@ -222,5 +222,6 @@ i9 =
 tests :: TestTree
 tests = testGroup "joined cells and line breaks in cells (root ADR 0636)" [i1, i1Rows, i7, i8, i9, sanity]
   where
-    sanity = testCase "root ADR 0636 I1: the oracle accepts the grid without joins of every shape" $
-      nub [Set.member (replicate r (replicate c Content)) (acceptedPlacements r c) | r <- [2, 3], c <- [1, 2, 3]] @?= [True]
+    sanity =
+      testCase "root ADR 0636 I1: the oracle accepts the grid without joins of every shape" $
+        nub [Set.member (replicate r (replicate c Content)) (acceptedPlacements r c) | r <- [2, 3], c <- [1, 2, 3]] @?= [True]

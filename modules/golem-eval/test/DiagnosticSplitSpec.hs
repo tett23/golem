@@ -288,4 +288,3 @@ noteAndCiteTests =
         codes "[cite knuth1981 page=1]\n" @?= []
         codes "[cite knuth1981 page=\"\"]\n" @?= ["G02148"]
     ]
-

@@ -15,8 +15,8 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Style.Types
   ( FontEmbedding (..),
-    FontRole (..),
     FontEmbeddingSelection (..),
+    FontRole (..),
     Style (..),
     UnicodeFontRule (..),
     fontEmbeddingSides,
@@ -95,10 +95,15 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
         Right rel | not inspectFonts -> pure (path, (rel, Right (Nothing, Nothing)))
         Right rel -> do
           loaded <- try (filesRead files rel >>= fontEmbeddingRestrictions) :: IO (Either IOException (Either FontError (Maybe Int, Maybe Int)))
-          pure (path, (rel, case loaded of
-            Left _ -> Left "ファイルを読み込めません"
-            Right (Left _) -> Left "フォントを解釈できません"
-            Right (Right limits) -> Right limits))
+          pure
+            ( path,
+              ( rel,
+                case loaded of
+                  Left _ -> Left "ファイルを読み込めません"
+                  Right (Left _) -> Left "フォントを解釈できません"
+                  Right (Right limits) -> Right limits
+              )
+            )
     problemAt policy message path =
       diagnostic "G08124" Error (fromMaybe (mkSpan fid 0 0) (feAllowSite policy)) (message <> T.pack path)
     listFirst [] = Nothing
@@ -135,11 +140,13 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
                       []
                         | not needsNormal,
                           length validLocal == length arguments,
-                          face : _ <- validLocal -> (Just face, [], scopes)
+                          face : _ <- validLocal ->
+                            (Just face, [], scopes)
                         | otherwise -> (Nothing, [denial side original checked (if needsNormal then Nothing else listFirst [arg | arg@(_, name) <- arguments, Left _ <- [checkCandidate side name]])], scopes)
         selectOverride rule
           | target /= "pdf" = (Just rule, [])
-          | Just p <- policyOf original, target `Set.notMember` feAllow p =
+          | Just p <- policyOf original,
+            target `Set.notMember` feAllow p =
               let candidates = Map.findWithDefault [] target (feFallback p)
                   checked = [(name, checkCandidate "ja" name) | name <- candidates]
                in case [facePath f | (_, Right f) <- checked] of
@@ -177,13 +184,17 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
                 | license `Set.member` availableLicenses -> Right ()
                 | otherwise -> Left ("ライセンス文書がありません: " <> T.pack license)
         denial side original checked attemptedInline =
-          diagnostic "G08124" Error at
+          diagnostic
+            "G08124"
+            Error
+            at
             (target <> " にフォントを埋め込めません: " <> T.pack (facePath original) <> "（" <> reason <> "）" <> detail)
           where
             reason = either id (const "埋め込み不可") (checkFace False original)
-            at = fromMaybe (mkSpan fid 0 0) $
-              (fst <$> attemptedInline) <|> do
-                policy <- policyOf original
-                Map.lookup target (feFallbackSites policy) <|> feAllowSite policy
+            at =
+              fromMaybe (mkSpan fid 0 0) $
+                (fst <$> attemptedInline) <|> do
+                  policy <- policyOf original
+                  Map.lookup target (feFallbackSites policy) <|> feAllowSite policy
             pending = maybe [] (\(_, name) -> [(name, checkCandidate side name)]) attemptedInline
             detail = T.concat ["、" <> role' <> "（" <> why <> "）" | (role', Left why) <- pending <> checked]

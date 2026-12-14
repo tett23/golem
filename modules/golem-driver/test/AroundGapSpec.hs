@@ -19,8 +19,8 @@ import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Support
 import Test.Tasty
-import Test.Tasty.Hedgehog (testProperty)
 import Test.Tasty.HUnit hiding (assert)
+import Test.Tasty.Hedgehog (testProperty)
 
 -- | A vertical book of the fake fonts, 12 characters of 10pt a line, 20 lines.
 verticalStyle :: BS.ByteString

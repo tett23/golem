@@ -62,7 +62,6 @@ import Golem.Typeset.Flow.Figures
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
-import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
@@ -70,6 +69,7 @@ import Golem.Typeset.Fonts
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
+import Golem.Typeset.TextArt (textArtBook, textArtSource)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered

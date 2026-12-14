@@ -23,8 +23,8 @@ module Golem.Unicode.CharClass
 where
 
 import Data.Char (GeneralCategory (..), generalCategory, isAscii, isDigit, isSpace, ord)
-import Data.List (mapAccumL)
 import Data.IntSet qualified as IntSet
+import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
 
