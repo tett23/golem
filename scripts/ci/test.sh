@@ -5722,7 +5722,7 @@ FAKE
 chmod +x "$CPG/bin/gh"
 run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh" --collect "$CPG/out"
 CP_COLLECTED=$(cd "$CPG/out" 2>/dev/null && ls | sort -n | tr '\n' ' ')
-CP_EXPECTED=$(for id in $(seq 125 -1 101); do case $id in 103 | 106 | 109 | 112 | 115) ;; *) echo "$id.json" ;; esac; done | sort -n | tr '\n' ' ')
+CP_EXPECTED=$(for id in $(seq 125 -1 101); do case $id in (103 | 106 | 109 | 112 | 115) ;; (*) echo "$id.json" ;; esac; done | sort -n | tr '\n' ' ')
 if [ "$CODE" = 0 ] && [ "$CP_COLLECTED" = "$CP_EXPECTED" ] && [ ! -s "$WORK/out" ]; then ok; else
   ng "root ADR 0706 I6: --collect writes the 20 runs that ran build of 25, and no median"
   printf '  collected: %s\n  expected: %s\n' "$CP_COLLECTED" "$CP_EXPECTED"
