@@ -47,7 +47,7 @@ for (const format of ['csv', 'tsv']) {
       }
       writeFileSync(table, c.input);
       const cells = () => inspectedCells(run(['inspect', source, '--as', 'ir']).stdout);
-      const expectedCells = [['名', 'b'], [format === 'csv' ? 'x"甲,\n\ny' : 'x', ''], ['', 'z  ']];
+      const expectedCells = [['名', 'b'], [format === 'csv' ? 'x"甲,\ny' : 'x', ''], ['', 'z  ']];
       if (c.offset !== null) {
         const { stderr } = run(['check', '--format', 'json'], 1);
         const spans = JSON.parse(stderr).map(({ code, span }) => [code, span.file, span.start, span.end]);
