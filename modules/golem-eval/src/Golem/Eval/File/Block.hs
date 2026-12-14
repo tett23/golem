@@ -227,6 +227,8 @@ staticCommandChecks ctx file =
         checkFencedBody sp commands target
         mapM_ (visitBlock top bodyHeld) target
       A.Fenced _ body -> mapM_ (visitBlock False held) body
+      A.Quoted body -> mapM_ (visitBlock False held) body
+      A.ProseFence body -> mapM_ (visitBlock False held) body
       A.BlockCommand name args body -> do
         when (A.locValue name == "style" && not (null body)) (checkWrittenKeepLines node)
         when (isSettingCommand node && Set.notMember sp headerSettings) $
@@ -596,6 +598,9 @@ evalBlockRaw ctx (A.Located sp b) = case b of
           _ -> maybe prepareArgs prepareBlockArgs called' args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
+  -- a quote holds its paragraphs; a fence of prose puts them out as they are (root ADR 0696)
+  A.Quoted bs -> one . QuoteBlock <$> evalBlocks ctx bs
+  A.ProseFence bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
   where
     one x = [block sp x]
@@ -1357,6 +1362,8 @@ evalStyled ctx ps lb@(A.Located sp b) =
     A.DefList gs -> one . DefList <$> mapM (\(A.DefGroup ts ds) -> DefGroup <$> mapM (evalInlines ctx False) ts <*> mapM inner ds) gs
     A.Attributed cmds t -> attributed ctx (Just ps) sp cmds t
     A.Fenced _ bs -> inner bs
+    A.Quoted bs -> one . QuoteBlock <$> inner bs
+    A.ProseFence bs -> inner bs
     -- the built-in commands alone (root ADR 0471): an overridden name puts out blocks in the style
     A.BlockCommand _ args body
       | builtinCommand isBuiltin lb `elem` map Just ["style", "frame", "note", "endnote"] -> evalBlock ctx lb
@@ -1908,6 +1915,7 @@ belowTop = inner
       DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse nested ds) gs
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> nested (figCaption f)
       FrameBlock name bs' -> rebuild (FrameBlock name) <$> nested bs'
+      QuoteBlock bs' -> rebuild QuoteBlock <$> nested bs'
       _ -> ([], [b])
       where
         rebuild f x = [Block sp lbl lang (f x)]
@@ -2314,6 +2322,7 @@ mapBlockInlines f = map blk
       CodeBlock c -> CodeBlock c {codeCaption = inls <$> codeCaption c}
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
+      QuoteBlock bs -> QuoteBlock (map blk bs)
       other -> other
     inls = concatMap (f . inner)
     inner = \case
@@ -2381,6 +2390,8 @@ checkWrittenStyle ctx commandSpan args body = do
         A.OrderedList items -> concatMap (concatMap sites) items
         A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
         A.Fenced _ bs -> concatMap sites bs
+        A.Quoted bs -> concatMap sites bs
+        A.ProseFence bs -> concatMap sites bs
         A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
         A.Attributed commands target
           | not (any startsNewScope commands) -> maybe [] sites target
@@ -2621,6 +2632,7 @@ unknownParaStyles ctx (Document _ bs) = concatMap go bs
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
       FigureBlock f -> concatMap go (figCaption f)
       FrameBlock _ inner -> concatMap go inner
+      QuoteBlock inner -> concatMap go inner
       _ -> []
 
 {- | The tables a plugin returned whose table style is not there (root ADR
@@ -2647,6 +2659,7 @@ tableStylesKnown ctx = go
       DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse (traverse go) ds) gs
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> traverse go (figCaption f)
       FrameBlock name inner -> rebuild (FrameBlock name) <$> traverse go inner
+      QuoteBlock inner -> rebuild QuoteBlock <$> traverse go inner
       _ -> ([], b)
       where
         rebuild f x = Block sp lbl lang (f x)
@@ -2936,6 +2949,7 @@ figure ctx sp args body =
       FrameBlock _ _ -> Just "フレーム"
       PathBlock _ -> Just "パス"
       MasterBlock _ -> Just "マスターページの指定"
+      QuoteBlock _ -> Just "引用"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

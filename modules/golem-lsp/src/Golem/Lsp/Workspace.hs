@@ -111,6 +111,8 @@ summaryOf ast res =
       -- the file settings change that file alone (docs/adr ADR 0014)
       A.Attributed cs t -> [show c | x@(A.Located _ c) <- cs, not (isSettingCommand x)] <> maybe [] blk t
       A.Fenced _ fbs -> concatMap blk fbs
+      A.Quoted fbs -> concatMap blk fbs
+      A.ProseFence fbs -> concatMap blk fbs
       A.BlockCommand _ _ body -> concatMap blk body
       A.BulletList items -> concatMap (concatMap blk) items
       A.OrderedList items -> concatMap (concatMap blk) items

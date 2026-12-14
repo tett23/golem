@@ -515,6 +515,7 @@ blockNoteInlineLists b@(Block _ _ _ body) = case body of
   DefList gs -> concat [dgTerms g <> concatMap (concatMap blockNoteInlineLists) (dgDefs g) | g <- gs]
   FigureBlock fig -> concatMap blockNoteInlineLists (figCaption fig)
   FrameBlock _ held -> concatMap blockNoteInlineLists held
+  QuoteBlock held -> concatMap blockNoteInlineLists held
   _ -> blockInlineLists b
 
 -- | The page labels assumed in a round of S2: of labels and of index marks (golem-driver ADR 0007, docs/adr/0260).
@@ -828,6 +829,8 @@ data FrameKind
   | FChannel
   | -- | the lines of a paragraph of a style that keeps its lines
     FPara
+  | -- | the paragraphs of a quote (root ADR 0696)
+    FQuote
   | {- | a note at the end of a chapter, by its channel (a note or an
     endnote, root ADR 0412), its span, how many inlines its mark is and its
     number: in the tree after its mark

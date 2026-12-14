@@ -506,4 +506,4 @@ unitSiteOf u = case uKind u of
 definition list, a note at the end of a chapter or a list of a channel.
 -}
 topParagraph :: Unit -> Bool
-topParagraph u = null (uLists u) && all (\(Frame _ k _) -> k == FPara) (uFrames u)
+topParagraph u = null (uLists u) && all (\(Frame _ k _) -> k `elem` [FPara, FQuote]) (uFrames u)

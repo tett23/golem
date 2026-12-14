@@ -57,6 +57,10 @@ kindForRule = \case
   "TableCell" -> Just NTableCell
   "TableDelimiter" -> Just NTableDelimiter
   "CodeBlock" -> Just NCodeBlock
+  "Quote" -> Just NQuote
+  "QuoteParagraph" -> Just NParagraph
+  "ProseBlock" -> Just NProseBlock
+  "ProseParagraph" -> Just NParagraph
   "HardBreak" -> Just NHardBreak
   "NumberShorthand" -> Just NNumberShorthand
   "ERROR" -> Just NErrorNode
@@ -86,6 +90,8 @@ kindForToken = \case
   "DivMark" -> KDivMark
   "CodeLine" -> KCodeText
   "Lang" -> KWord
+  "ProseLang" -> KWord
+  "QuoteMark" -> KQuoteMark
   "LBr" -> KLBracket
   "RBr" -> KRBracket
   "ExprOpen" -> KExprOpen

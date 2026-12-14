@@ -64,6 +64,8 @@ data SyntaxKind
   | -- | the ::: of the lines around a body (root ADR 0459)
     KDivMark
   | KCodeText
+  | -- | the > that starts a line of a quote (root ADR 0696)
+    KQuoteMark
   | KWord
   | KExprOpen
   | KNewDefMark
@@ -89,6 +91,10 @@ data SyntaxKind
   | NTableRow
   | NTableDelimiter
   | NCodeBlock
+  | -- | the lines of a quote that start with > (root ADR 0696)
+    NQuote
+  | -- | a fence of quote or prose (root ADR 0696)
+    NProseBlock
   | NBlockCommand
   | NAttributed
   | NCommandBody

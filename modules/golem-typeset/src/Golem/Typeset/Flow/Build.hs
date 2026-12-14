@@ -788,6 +788,14 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                 Nothing -> (n, [])
             -- left out by withoutFrames; set in their frames (root ADR 0438)
             FrameBlock {} -> (n, [])
+            {- the paragraphs of a quote set as paragraphs, in the paragraph
+            style quote when the style defines it (root ADR 0696) -}
+            QuoteBlock bs ->
+              let quoteStyle b' = case blockBody b' of
+                    Paragraph Nothing is | isJust (paraStyle style (Just "quote")) -> b' {blockBody = Paragraph (Just "quote") is}
+                    _ -> b'
+                  (n', us) = blocks style ctx True (n + 1) (map quoteStyle bs)
+               in (n', inFrame (frame n FQuote) us)
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
@@ -848,6 +856,7 @@ withBlockLang lang us = case lang of
           FChannel -> True
           FBibliography -> True
           FPara -> True
+          FQuote -> True
           _ -> False
      in case made of
           Just f@(Frame j k _) -> [case uFrames u of g : rest | g == f -> u {uFrames = Frame j k (Just l) : rest}; _ -> u | u <- looked]

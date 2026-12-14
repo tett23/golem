@@ -118,6 +118,7 @@ bodyT = \case
   PathBlock (PathDeclared (PathDecl d u x st)) -> tagged 17 [text d, text u, text x, opt text st]
   PathBlock (PathPainted (PathDecl d u x st) g) -> tagged 17 [text d, text u, text x, opt text st, text g]
   MasterBlock name -> tagged 18 [text name]
+  QuoteBlock bs -> tagged 19 [list blockT bs]
 
 {- | A paragraph style (root ADR 0467): its name alone without keys, as
 before the ADR; with keys, the name and the keys in the order of their
@@ -466,6 +467,7 @@ termBody t =
         17 | [d, u, x, st] <- fs -> PathBlock . PathDeclared <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st)
         17 | [d, u, x, st, g] <- fs -> PathBlock <$> (PathPainted <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st) <*> asText g)
         18 | [name] <- fs -> MasterBlock <$> asText name
+        19 | [bs] <- fs -> QuoteBlock <$> (asList bs >>= traverse termBlock)
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"

@@ -120,6 +120,8 @@ astParts (A.File _ blocks) = concatMap block blocks
       A.BlockCommand _ _ bs -> concatMap block bs
       A.Attributed bs body' -> concatMap block bs <> maybe [] block body'
       A.Fenced _ bs -> concatMap block bs
+      A.Quoted bs -> concatMap block bs
+      A.ProseFence bs -> concatMap block bs
       _ -> []
     inline (A.Located sp body) = case body of
       A.Text text -> [Part sp (Just text)]

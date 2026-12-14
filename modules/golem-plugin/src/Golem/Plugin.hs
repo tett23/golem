@@ -583,6 +583,7 @@ placeImages body images bs = do
       OrderedList items -> concatMap itemBlocks items
       DefList gs -> concat (concatMap dgDefs gs)
       FrameBlock _ held -> held
+      QuoteBlock held -> held
       _ -> []
 
 {- | The kinds of blocks a block command makes, at any depth, and no label
@@ -608,6 +609,7 @@ blockKind (Block _ lbl _ body)
       Separator _ -> Right ()
       -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
       FrameBlock _ bs -> mapM_ blockKind bs
+      QuoteBlock bs -> mapM_ blockKind bs
       -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
@@ -797,6 +799,7 @@ blocksOf (Document _ bs) = concatMap go bs
         DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
         FigureBlock f -> concatMap go (figCaption f)
         FrameBlock _ inner -> concatMap go inner
+        QuoteBlock inner -> concatMap go inner
         _ -> []
 
 blockInlines :: Block -> [Inline]

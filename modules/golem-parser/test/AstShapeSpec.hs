@@ -47,6 +47,8 @@ block = \case
   BlockCommand n args body -> BlockCommand (unspan id n) (map (unspan argument) args) (map (unspan block) body)
   Attributed as b -> Attributed (map (unspan block) as) (fmap (unspan block) b)
   Fenced closed bs -> Fenced closed (map (unspan block) bs)
+  Quoted bs -> Quoted (map (unspan block) bs)
+  ProseFence bs -> ProseFence (map (unspan block) bs)
   ErrorBlock -> ErrorBlock
 
 inlines :: [Located Inline] -> [Located Inline]

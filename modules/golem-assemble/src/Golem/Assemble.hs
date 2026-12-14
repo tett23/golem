@@ -391,6 +391,7 @@ blockNotes outer (Block _ _ blang body) = case body of
   CodeBlock c -> maybe [] (noteInlines l) (codeCaption c)
   FigureBlock f -> concatMap (blockNotes l) (figCaption f)
   FrameBlock _ bs -> concatMap (blockNotes l) bs
+  QuoteBlock bs -> concatMap (blockNotes l) bs
   _ -> []
   where
     l = blang <|> outer
@@ -670,6 +671,7 @@ listNumberNotices cfg = concatMap (blocks . docBlocks)
       DefList gs -> concatMap dgDefs gs
       FigureBlock f -> [figCaption f]
       FrameBlock _ bs -> [bs]
+      QuoteBlock bs -> [bs]
       _ -> []
     numbersFrom _ [] = []
     numbersFrom next (ListItem n _ : rest) = let k = maybe next toInteger n in k : numbersFrom (k + 1) rest
@@ -791,6 +793,7 @@ allBlocks = concatMap go
         DefList gs -> allBlocks (concat (concatMap dgDefs gs))
         FigureBlock f -> allBlocks (figCaption f)
         FrameBlock _ bs -> allBlocks bs
+        QuoteBlock bs -> allBlocks bs
         _ -> []
 
 collectLabels :: NumSt -> [Document] -> (Map Text LabelTarget, [Diagnostic])
@@ -855,6 +858,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
         TableBlock t -> (\cap h rows -> TableBlock t {tableCaption = cap, tableHeader = h, tableRows = rows}) <$> traverse inls (tableCaption t) <*> mapM inls (tableHeader t) <*> mapM (mapM inls) (tableRows t)
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
+        QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
         CodeBlock c -> (\cap -> CodeBlock c {codeCaption = cap}) <$> traverse inls (codeCaption c)
         other -> pure other
     item (ListItem n bs') = ListItem n <$> mapM blk bs'
@@ -959,6 +963,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
         CodeBlock c -> (\caption -> CodeBlock c {codeCaption = caption}) <$> traverse inls (codeCaption c)
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
+        QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
         other -> pure other
     item (ListItem n bs) = ListItem n <$> mapM blk bs
     inls :: [InlineF r] -> State (Int, Int, Int) [InlineF r]

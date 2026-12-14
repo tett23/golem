@@ -37,6 +37,7 @@ block-body =
   / [17, d: tstr, unit: tstr, x-from: tstr, line-style: tstr / null, gradient-name: tstr] ; root ADR 0579
   / [17, d: tstr, unit: tstr, x-from: tstr, line-style: tstr / null] ; path declared by a plugin or Emet (root ADR 0525)
   / [18, name: tstr]                                ; the master page of the pages that follow (root ADR 0530)
+  / [19, [* block]]                                ; quote holding paragraphs (root ADR 0696)
 ; 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005);
 ; 5 (table without caption and widths) is retired (docs/adr/0262)
 

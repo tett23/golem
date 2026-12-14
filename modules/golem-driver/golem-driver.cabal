@@ -178,6 +178,7 @@ test-suite golem-driver-pdf-test
     PlatesSpec
     PopplerSpec
     PunctuationWidthSpec
+    QuoteSpec
     ScriptsSpec
     SpecimenGeometrySpec
     Support

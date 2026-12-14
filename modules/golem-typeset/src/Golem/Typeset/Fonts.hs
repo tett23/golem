@@ -366,6 +366,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       TableBlock t -> any (any (inlineHas st)) (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
       FigureBlock fig -> any (blockHas st) (figCaption fig)
       FrameBlock _ held -> any (blockHas st) held
+      QuoteBlock held -> any (blockHas st) held
       _ -> False
     inlineHas :: Style -> InlineF r -> Bool
     inlineHas st = \case
@@ -551,6 +552,7 @@ blockInlineListsWith codeInlines (Block _ _ _ body) = case body of
   CodeBlock code -> codeInlines code
   -- the paragraphs of a text frame (root ADR 0438)
   FrameBlock _ held -> lists held
+  QuoteBlock held -> lists held
   _ -> []
   where
     lists = concatMap (blockInlineListsWith codeInlines)

@@ -39,6 +39,7 @@ data BlockKind
   | KFrameBlock
   | KPathBlock
   | KMasterBlock
+  | KQuoteBlock
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The constructors of 'InlineF'.
@@ -93,6 +94,7 @@ blockKind = \case
   FrameBlock {} -> KFrameBlock
   PathBlock {} -> KPathBlock
   MasterBlock {} -> KMasterBlock
+  QuoteBlock {} -> KQuoteBlock
 
 inlineKind :: InlineF r -> InlineKind
 inlineKind = \case
@@ -150,6 +152,7 @@ kinds = foldMap block . docBlocks
       FrameBlock _ bs -> blocks bs
       PathBlock _ -> mempty
       MasterBlock _ -> mempty
+      QuoteBlock bs -> blocks bs
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)
     inlines = foldMap inline
     inline :: InlineF r -> (Set BlockKind, Set InlineKind)

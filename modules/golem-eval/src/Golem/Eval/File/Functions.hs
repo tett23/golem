@@ -75,6 +75,7 @@ nameErrors ctx is bs =
       DefList gs -> concat (concatMap dgDefs gs)
       FigureBlock f -> figCaption f
       FrameBlock _ inner -> inner
+      QuoteBlock inner -> inner
       _ -> []
     blockInlines (Block _ _ _ body) = case body of
       Paragraph _ xs -> xs
@@ -150,6 +151,7 @@ fillKentenBlock ctx (Block sp l lang body) = Block sp l lang $ case body of
   DefList gs -> DefList [DefGroup (map (map f) ts) (map (map (fillKentenBlock ctx)) ds) | DefGroup ts ds <- gs]
   TableBlock t -> TableBlock t {tableCaption = map f <$> tableCaption t, tableHeader = map (map f) (tableHeader t), tableRows = map (map (map f)) (tableRows t)}
   FrameBlock name bs -> FrameBlock name (map (fillKentenBlock ctx) bs)
+  QuoteBlock bs -> QuoteBlock (map (fillKentenBlock ctx) bs)
   other -> other
   where
     f = fillKenten ctx

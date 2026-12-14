@@ -86,6 +86,11 @@ block p@(PN k sp cs) = case k of
   NDefList -> Just (Located sp (DefList [defGroup gs | PN NDefGroup _ gs <- cs]))
   NTable -> Just (Located sp (table cs))
   NCodeBlock -> Just (Located sp (codeBlock cs))
+  -- the paragraphs of a quote or of a fence of prose (root ADR 0696)
+  NQuote -> Just (Located sp (Quoted (blocks cs)))
+  NProseBlock
+    | "prose" `elem` [t | PT KWord _ t <- cs] -> Just (Located sp (ProseFence (blocks cs)))
+    | otherwise -> Just (Located sp (Quoted (blocks cs)))
   -- 'blocks' takes every group of the node; a group is never the body of another
   NAttributed -> listToMaybe (attributed p)
   NBlockCommand -> Just (blockCommand p)
@@ -112,7 +117,7 @@ items cs = [item ics | PN NListItem _ ics <- cs]
 
 isBlockNode :: P -> Bool
 isBlockNode = \case
-  PN k _ _ -> k `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NAttributed, NBlockCommand, NErrorNode]
+  PN k _ _ -> k `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NQuote, NProseBlock, NAttributed, NBlockCommand, NErrorNode]
   PT KError _ _ -> True
   _ -> False
 

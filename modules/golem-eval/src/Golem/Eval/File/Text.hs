@@ -55,6 +55,7 @@ unwritableText = concatMap blockDiags . docBlocks
       BlankLines _ -> []
       Separator _ -> []
       FrameBlock _ bs -> concatMap blockDiags bs
+      QuoteBlock bs -> concatMap blockDiags bs
       PathBlock _ -> []
       MasterBlock _ -> []
     inlines :: [InlineF r] -> [Diagnostic]
@@ -114,6 +115,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       CodeBlock c -> maybe [] inlines (codeCaption c)
       FigureBlock f -> concatMap blockChecks (figCaption f)
       FrameBlock _ bs -> concatMap blockChecks bs
+      QuoteBlock bs -> concatMap blockChecks bs
       _ -> []
 
     inlines :: [InlineF r] -> [Diagnostic]
@@ -293,6 +295,9 @@ normalizeBlock isBuiltin lb@(A.Located sp b) = A.Located sp $ case b of
     | otherwise -> A.Attributed (map normalize cs) (nextBody <$> t)
   -- Boundaries are fixed already; the receiver still decides how internal newlines are drawn.
   A.Fenced closed bs -> A.Fenced closed (map (styledBlock isBuiltin) bs)
+  -- the paragraphs of a quote and of a fence of prose drop their newlines as other paragraphs (root ADR 0696)
+  A.Quoted bs -> A.Quoted (map normalize bs)
+  A.ProseFence bs -> A.ProseFence (map normalize bs)
   other -> other
   where
     normalize = normalizeBlock isBuiltin
@@ -316,6 +321,8 @@ styledBlock isBuiltin lb@(A.Located sp b) = case b of
   A.BlockCommand n args body | isLangCommand isBuiltin lb -> A.Located sp (A.BlockCommand n (map normalizeArg args) (map styled body))
   A.Attributed cs t -> A.Located sp (A.Attributed (map styled cs) (styled <$> t))
   A.Fenced closed bs -> A.Located sp (A.Fenced closed (map styled bs))
+  A.Quoted bs -> A.Located sp (A.Quoted (map styled bs))
+  A.ProseFence bs -> A.Located sp (A.ProseFence (map styled bs))
   _ -> normalizeBlock isBuiltin lb
   where
     styled = styledBlock isBuiltin

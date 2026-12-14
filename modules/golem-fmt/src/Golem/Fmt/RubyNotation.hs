@@ -68,6 +68,8 @@ blockCommands names (A.Located _ b) = case b of
   A.BlockCommand _ args body -> concatMap argument args <> concatMap (blockCommands names) body
   A.Attributed cs t -> concatMap (blockCommands names) cs <> maybe [] (blockCommands names) t
   A.Fenced _ inner -> concatMap (blockCommands names) inner
+  A.Quoted inner -> concatMap (blockCommands names) inner
+  A.ProseFence inner -> concatMap (blockCommands names) inner
   _ -> []
   where
     inlines = concatMap inline

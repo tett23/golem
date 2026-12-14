@@ -57,6 +57,10 @@ data Block
   | Attributed [Located Block] (Maybe (Located Block))
   | -- | whether the closing delimiter was written, then the body blocks (root ADR 0459, root ADR 0473)
     Fenced Bool [Located Block]
+  | -- | a quote, written with > or in a fence of quote: its paragraphs (root ADR 0696)
+    Quoted [Located Block]
+  | -- | the paragraphs of a fence of prose (root ADR 0696)
+    ProseFence [Located Block]
   | ErrorBlock
   deriving stock (Eq, Show)
 
@@ -218,6 +222,8 @@ plainEscapesIn p (File fid bs) = File fid (map (fmap block) bs)
       BlockCommand n args body -> BlockCommand n (map (fmap argument) args) (map (fmap block) body)
       Attributed cs t -> Attributed (map (fmap block) cs) (fmap (fmap block) t)
       Fenced closed inner -> Fenced closed (map (fmap block) inner)
+      Quoted inner -> Quoted (map (fmap block) inner)
+      ProseFence inner -> ProseFence (map (fmap block) inner)
       other -> other
     inlines = joinText . map (fmap inline)
     inline = \case
