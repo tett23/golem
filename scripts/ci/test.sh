@@ -5660,6 +5660,90 @@ run cpath --workflow "$CPD/ci.yml" "$CP/r536-1.json" "$CP/r536-2.json" "$CP/r536
 if [ "$CODE" = 0 ] && cmp -s "$WORK/err" "$CP/r536-first.err" && [ "$(cut -f2 "$WORK/err" | tr '\n' ' ')" = "295 275 325 " ]; then ok; else ng 'root ADR 0536 I2: measuring the same saved runs again gives the same critical path of each run'; fi
 run cpath --workflow "$CPD/ci.yml" "$CP/r536-3.json" "$CP/r536-1.json" "$CP/r536-2.json"
 if [ "$CODE" = 0 ] && [ "$(cat "$WORK/out")" = 295 ] && [ "$(LC_ALL=C sort "$WORK/err")" = "$(LC_ALL=C sort "$CP/r536-first.err")" ]; then ok; else ng 'root ADR 0536 I2: the order of the saved runs changes neither the critical paths nor the median'; fi
+# root ADR 0706: the runs read from files that a job with a token collected
+# beforehand, for the measure of the budget without a token.
+# a gh that fails and leaves a mark when it is called
+CPN=$CP/nogh
+mkdir -p "$CPN"
+cat >"$CPN/gh" <<FAKE
+#!/bin/sh
+echo "\$*" >>"$CP/nogh-called"
+exit 97
+FAKE
+chmod +x "$CPN/gh"
+# I5: 20 runs in GOLEM_CI_JOBS_DIR give the median of the same files given
+# as arguments, without gh
+CPJ=$CP/jobs-dir
+mkdir -p "$CPJ"
+for s in $(seq 1 20); do cp_run "$CPJ/r$s.json" "$(cp_job changes 0)" "$(cp_job ci "$s")"; done
+run cpath --workflow "$CPD/flat.yml" "$CPJ"/*.json
+cp "$WORK/out" "$CP/jobs-dir-args.out"
+CP_ARGS_CODE=$CODE
+rm -f "$CP/nogh-called"
+run env PATH="$CPN:$PATH" GOLEM_CI_JOBS_DIR="$CPJ" sh "$HERE/ci-critical-path.sh" --workflow "$CPD/flat.yml"
+if [ "$CODE" = 0 ] && [ "$CP_ARGS_CODE" = 0 ] && [ "$(cat "$WORK/out")" = 10.5 ] && cmp -s "$WORK/out" "$CP/jobs-dir-args.out" && [ ! -e "$CP/nogh-called" ]; then ok; else
+  ng "root ADR 0706 I5: GOLEM_CI_JOBS_DIR of 20 runs gives the median of the files as arguments, without gh"
+fi
+# I5: no file in GOLEM_CI_JOBS_DIR fails as files of no run that ran build do
+mkdir -p "$CP/jobs-empty"
+cp_run "$CP/docs-only.json" "$(cp_job changes 1)" "$(cp_job build 0 skipped)" "$(cp_job ci 1)"
+run cpath --workflow "$CPD/flat.yml" "$CP/docs-only.json"
+CP_ARGS_CODE=$CODE
+rm -f "$CP/nogh-called"
+run env PATH="$CPN:$PATH" GOLEM_CI_JOBS_DIR="$CP/jobs-empty" sh "$HERE/ci-critical-path.sh" --workflow "$CPD/flat.yml"
+if [ "$CODE" = 1 ] && [ "$CODE" = "$CP_ARGS_CODE" ] && [ ! -s "$WORK/out" ] && [ ! -e "$CP/nogh-called" ]; then ok; else
+  ng "root ADR 0706 I5: an empty GOLEM_CI_JOBS_DIR fails with the exit code of the files form, without gh"
+fi
+
+# I6: --collect writes the runs that the form with gh counts. The fake gh
+# answers 25 runs, newest first, of which 103, 106, 109, 112 and 115 changed
+# documents only; the changes job log of each names the commit HEAD.
+CPG=$CP/gh
+mkdir -p "$CPG/bin" "$CPG/runs"
+CP_REV=$(git -C "$HERE/../.." rev-parse HEAD)
+for id in $(seq 101 125); do
+  changes=$(cp_job changes 1 | jq -c --argjson id "$((id * 10))" '.id = $id')
+  case $id in
+    103 | 106 | 109 | 112 | 115) cp_run "$CPG/runs/$id.json" "$changes" "$(cp_job build 0 skipped)" "$(cp_job ci 3)" ;;
+    *) cp_run "$CPG/runs/$id.json" "$changes" "$(cp_job ci "$((id - 100))")" ;;
+  esac
+done
+cat >"$CPG/bin/gh" <<FAKE
+#!/bin/sh
+echo "\$*" >>"$CPG/gh.log"
+case "\$*" in
+  "run list "*) seq 125 -1 101 ;;
+  *actions/runs/*/jobs*) id=\$(printf '%s\n' "\$*" | sed -n 's#.*actions/runs/\([0-9]*\)/jobs.*#\1#p'); cat "$CPG/runs/\$id.json" ;;
+  *actions/runs/*) id=\$(printf '%s\n' "\$*" | sed -n 's#.*actions/runs/\([0-9]*\).*#\1#p'); printf '{"id": %s, "head_sha": "$CP_REV", "referenced_workflows": []}\n' "\$id" ;;
+  *actions/jobs/*/logs*) printf '2026-12-14T00:00:00Z ci-critical-path: workflow_revision=%s\n' "$CP_REV" ;;
+  *) echo "fake gh: \$*" >&2; exit 1 ;;
+esac
+FAKE
+chmod +x "$CPG/bin/gh"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh" --collect "$CPG/out"
+CP_COLLECTED=$(cd "$CPG/out" 2>/dev/null && ls | sort -n | tr '\n' ' ')
+CP_EXPECTED=$(for id in $(seq 125 -1 101); do case $id in 103 | 106 | 109 | 112 | 115) ;; *) echo "$id.json" ;; esac; done | sort -n | tr '\n' ' ')
+if [ "$CODE" = 0 ] && [ "$CP_COLLECTED" = "$CP_EXPECTED" ] && [ ! -s "$WORK/out" ]; then ok; else
+  ng "root ADR 0706 I6: --collect writes the 20 runs that ran build of 25, and no median"
+  printf '  collected: %s\n  expected: %s\n' "$CP_COLLECTED" "$CP_EXPECTED"
+fi
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh"
+cp "$WORK/out" "$CP/gh.out"
+CP_ARGS_CODE=$CODE
+rm -f "$CP/nogh-called"
+run env PATH="$CPN:$PATH" GOLEM_CI_JOBS_DIR="$CPG/out" sh "$HERE/ci-critical-path.sh"
+if [ "$CODE" = 0 ] && [ "$CP_ARGS_CODE" = 0 ] && [ -s "$CP/gh.out" ] && cmp -s "$WORK/out" "$CP/gh.out" && [ ! -e "$CP/nogh-called" ]; then ok; else
+  ng "root ADR 0706 I5, I6: the collected runs give the median of the form with gh, without gh"
+fi
+if [ -d "$CPG/out" ] && jq -e 'has("workflow_files") and .workflow_files[".github/workflows/ci.yml"] != null' "$CPG/out/101.json" >/dev/null 2>&1; then ok; else
+  ng "root ADR 0706 I6: a collected run keeps the workflows of its revision, for a job without its Git objects"
+fi
+# fewer than 20 runs that ran build: --collect fails as the form with gh does
+sed 's/seq 125 -1 101/seq 120 -1 101/' "$CPG/bin/gh" >"$CPG/bin/gh.new" && mv "$CPG/bin/gh.new" "$CPG/bin/gh" && chmod +x "$CPG/bin/gh"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh" --collect "$CPG/out-short"
+if [ "$CODE" = 1 ] && grep -qF 'only 15 runs' "$WORK/err"; then ok; else
+  ng "root ADR 0706 I6: --collect of fewer than 20 runs that ran build fails"
+fi
 
 # ---------------------------------------------------------------- the CI of pull requests under five minutes
 # (docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)
