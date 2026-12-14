@@ -853,6 +853,9 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G03318]〜[strong: G03323] マスターフレームの誤り
   [code: body-frame] のフレームは、そのマスターページの [code: frames] に挙げます（G03318）。マニフェストの [code: body-frame] は、そのファイルのマスターページの [code: frames] に挙げます（G03319）。
   マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] も [code: image] も書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
+= [strong: G03338 [code: box-width は 0 より大きい数です…]]
+  正規表現スタイルの箱の幅 [code: box-width] に、0 より大きい数を書いてください。
+  箱のない組に [code: box-width] が適用されるときは、組か文字スタイルに [code: box = "fit"] か [code: box = "tcy"] を書くか、[code: box-width] を消します。
 = [strong: G03390]〜[strong: G03394] フレームの続きの誤り
   [code: \[frame-links.名前\]] の名前と [code: next] には [code: \[frames\]] にあるフレームの名前を書きます（G03390）。
   [code: next] をたどって元のフレームに戻らないようにし（G03391）、一つのフレームを二つの [code: next] にしないでください（G03392）。
