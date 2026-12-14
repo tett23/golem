@@ -426,6 +426,11 @@ htmlSyntaxTests =
           assertBool (T.unpack page) (span' "5em" "東京都" `T.isInfixOf` page)
           assertBool (T.unpack page) (span' "2em" "東京都" `T.isInfixOf` page)
           assertBool (T.unpack page) (span' "10pt" "都" `T.isInfixOf` page),
+      testCase "root_adr0661_i1_text: a box of a regex style is a span of its characters and its kind, in both" $ do
+        let s = sample "boxes" $ bookOf [para 0 [txt "あ", Boxed (at 1) (InlineBox BoxTcy 1 Nothing) [txt "!?"], CharStyle (at 2) "dash" [Boxed (at 2) (InlineBox BoxFit 2 (Just (-50))) [txt "――"]]]]
+        forM_ [allHtml s, allEpub s] $ \page -> do
+          assertBool (T.unpack page) ("あ<span class=\"box\" data-box=\"tcy\">!?</span>" `T.isInfixOf` page)
+          assertBool (T.unpack page) ("<span class=\"box\" data-box=\"fit\">――</span>" `T.isInfixOf` page),
       testCase "root ADR 0432 I3: the word joiners around an aki as &#x2060; in both" $ do
         let s = sampleNamed "aki"
         forM_ [allHtml s, allEpub s] $ \page -> assertBool (T.unpack page) ("前&#x2060;<span class=\"aki\" style=\"margin-inline-start: 0.5em\"></span>&#x2060;後" `T.isInfixOf` page),

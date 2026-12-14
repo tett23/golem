@@ -55,6 +55,7 @@ import Golem.Doc.IR
 import Golem.Eval.Builtin
 import Golem.Eval.Expr
 import Golem.Eval.Functions
+import Golem.Eval.RegexStyle (RegexCandidate)
 import Golem.Eval.Value
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
@@ -222,7 +223,9 @@ data EvalResult = EvalResult
     0525): each path of @path, of a plugin and of Emet by its number, its
     coordinates in sp, its x-from and the name of its line style; the
     PDF reads it, the semantic IR keeps the number alone
-    -} erPaths :: !(Map Int PathDef)
+    -} erPaths :: !(Map Int PathDef),
+    -- | the matches of the regex styles of each paragraph matched, in the order of the document (root ADR 0661)
+    erRegexMatches :: ![[RegexCandidate]]
   }
 
 {- | Where a file overrides the built-in commands (root ADR 0471), for the

@@ -97,6 +97,7 @@ inline-no-ruby =
   / [33, span, [span, uint], [span, tstr], [span, tstr], tstr] ; CID, role, collection, source text
   / [34, span, [* [span, tstr]], inlines]               ; OpenType features
   / [35, span, ([span, tstr] / null), [* [span, tstr, rational]], inlines] ; font instance and axes
+  / [36, span, kind: 0..1, width: rational, inner-tracking: int64 / null, inlines] ; box of a regex style: fit (0) or tcy (1), the width in em greater than 0, and the run (root ADR 0661)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);
 ; 15 (a citation of one key) is retired (docs/adr/0266)

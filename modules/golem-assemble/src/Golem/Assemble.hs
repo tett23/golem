@@ -412,6 +412,7 @@ noteInlines outer = concatMap $ \case
   Lang _ language xs -> noteInlines (Just language) xs
   Resolved _ _ _ xs -> noteInlines outer xs
   Distribute _ _ xs -> noteInlines outer xs
+  Boxed _ _ xs -> noteInlines outer xs
   _ -> []
 
 -- | Sidenotes under inline wrappers, without crossing a note body or a link.
@@ -457,6 +458,7 @@ inlineText = \case
   Lang _ _ xs -> foldMap inlineText xs
   Resolved _ _ _ xs -> foldMap inlineText xs
   Distribute _ _ xs -> foldMap inlineText xs
+  Boxed _ _ xs -> foldMap inlineText xs
   Tcy _ t -> case t of TcyLiteral literal -> literal; TcyNumber q -> renderIRNumber q
   Warichu _ t -> t
   Upright _ t -> t
@@ -889,6 +891,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Link sp target xs -> [Link sp target (concatMap baseOnly xs)]
       Resolved sp kind target xs -> [Resolved sp kind target (concatMap baseOnly xs)]
       Distribute sp w xs -> [Distribute sp w (concatMap baseOnly xs)]
+      Boxed sp w xs -> [Boxed sp w (concatMap baseOnly xs)]
       other -> maybe [] pure (noRuby other)
     inl :: Inline -> R [Inline]
     inl = \case
@@ -924,6 +927,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Lang sp t xs -> pure . Lang sp t <$> inls xs
       Resolved sp k l xs -> pure . Resolved sp k l <$> inls xs
       Distribute sp w xs -> pure . Distribute sp w <$> inls xs
+      Boxed sp w xs -> pure . Boxed sp w <$> inls xs
       Note sp n lbl body -> pure . Note sp n lbl <$> traverseNoteBody inls body
       -- the body of an item resolves like the text around it (golem-doc ADR 0007)
       ChannelItem sp c -> (\b -> [ChannelItem sp c {ciBody = b}]) <$> inls (ciBody c)
@@ -991,6 +995,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
       Lang sp t xs -> Lang sp t <$> inls xs
       Resolved sp k l xs -> Resolved sp k l <$> inls xs
       Distribute sp w xs -> Distribute sp w <$> inls xs
+      Boxed sp w xs -> Boxed sp w <$> inls xs
       other -> pure other
 
 -- | Give copied inlines the span of the reference that produced them.
@@ -1208,6 +1213,7 @@ bodyInlines body = concatMap flatten (bodyInlineRoots body)
         Lang _ _ xs -> concatMap flatten xs
         Resolved _ _ _ xs -> concatMap flatten xs
         Distribute _ _ xs -> concatMap flatten xs
+        Boxed _ _ xs -> concatMap flatten xs
         Note _ _ _ bs -> concatMap flatten (concat (noteParagraphs bs))
         Sidenote _ _ _ bs -> concatMap flatten (concat (noteParagraphs bs))
         Endnote _ _ _ bs -> concatMap flatten (concat (noteParagraphs bs))
@@ -1250,6 +1256,7 @@ bodyCitationItems body =
       Lang _ _ xs -> concatMap (collect inRuby inNote) xs
       Resolved _ _ _ xs -> concatMap (collect inRuby inNote) xs
       Distribute _ _ xs -> concatMap (collect inRuby inNote) xs
+      Boxed _ _ xs -> concatMap (collect inRuby inNote) xs
       _ -> []
 
 {- | Inlines in a language span of the language of their block, if it has

@@ -1005,6 +1005,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
+          Boxed _ _ ys -> inner lang ys
           Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
@@ -1163,6 +1164,7 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
       Link _ _ xs -> concatMap inlineNotes xs
       Resolved _ _ _ xs -> concatMap inlineNotes xs
       Distribute _ _ xs -> concatMap inlineNotes xs
+      Boxed _ _ xs -> concatMap inlineNotes xs
       _ -> []
 
 {- | The link of the number of a cited work (docs/adr/0267): to its entry

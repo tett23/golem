@@ -46,6 +46,7 @@ library
   exposed-modules:  Golem.Driver
                     Golem.Driver.Html
                     Golem.Driver.PageMap
+                    Golem.Driver.RegexMatches
                     Golem.Driver.Svg
                     Golem.Driver.Version
                     Golem.Driver.Version.Embedded
@@ -183,6 +184,7 @@ test-suite golem-driver-pdf-test
     PunctuationWidthSpec
     QuoteSpec
     RedlinesSpec
+    RegexBoxSpec
     ScriptsSpec
     SpecimenGeometrySpec
     Support

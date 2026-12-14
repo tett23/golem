@@ -713,6 +713,7 @@ checkItems plugin given = mapM_ check
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
       Distribute _ _ xs -> any sends xs
+      Boxed _ _ xs -> any sends xs
       _ -> False
 
 -- | The items of channels among inlines, with their spans.
@@ -729,6 +730,7 @@ inlineItems = \case
   Lang _ _ xs -> concatMap inlineItems xs
   Resolved _ _ _ xs -> concatMap inlineItems xs
   Distribute _ _ xs -> concatMap inlineItems xs
+  Boxed _ _ xs -> concatMap inlineItems xs
   Note _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
   Sidenote _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
   Endnote _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
@@ -766,6 +768,7 @@ inlineSpans = \case
   Kern s _ -> [s]
   Fill s -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
+  Boxed s _ xs -> s : concatMap inlineSpans xs
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs
@@ -787,6 +790,7 @@ inlineDeferred = \case
   Lang _ _ xs -> concatMap inlineDeferred xs
   Resolved _ _ _ xs -> concatMap inlineDeferred xs
   Distribute _ _ xs -> concatMap inlineDeferred xs
+  Boxed _ _ xs -> concatMap inlineDeferred xs
   _ -> []
 
 blocksOf :: Document -> [Block]

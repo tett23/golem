@@ -27,6 +27,8 @@ module Golem.Project.Style.Types
     Kerning (..),
     PunctuationWidth (..),
     punctuationWidthValues,
+    CharBox (..),
+    charBoxValues,
     CharStyleDef (..),
     LineBreaks (..),
     ParaAlign (..),
@@ -470,6 +472,14 @@ data PunctuationWidth = PunctuationFullWidth | PunctuationFont
 punctuationWidthValues :: [(Text, PunctuationWidth)]
 punctuationWidthValues = [("full-width", PunctuationFullWidth), ("font", PunctuationFont)]
 
+-- | The box a regex style sets its matches in (root ADR 0661): along the line, or tate-chu-yoko.
+data CharBox = CharBoxFit | CharBoxTcy
+  deriving stock (Eq, Show)
+
+-- | The values of box in style.toml.
+charBoxValues :: [(Text, CharBox)]
+charBoxValues = [("fit", CharBoxFit), ("tcy", CharBoxTcy)]
+
 -- | [character-styles.<name>] (docs/adr ADR 0005).
 data CharStyleDef = CharStyleDef
   { csBasedOn :: !(Maybe Text),
@@ -510,7 +520,13 @@ data CharStyleDef = CharStyleDef
     true for it
     -} csNoBreak :: !(Maybe Bool),
     -- | whether Golem shapes JLReq's punctuation with fwid (docs/adr/0302)
-    csPunctuationWidth :: !(Maybe PunctuationWidth)
+    csPunctuationWidth :: !(Maybe PunctuationWidth),
+    {- | the box a regex style sets its matches in, the tracking between
+    the graphemes inside it in 1/1000 of the size, and its width in the
+    em of the body of the paragraph (root ADR 0661)
+    -} csBox :: !(Maybe CharBox),
+    csInnerTracking :: !(Maybe Int),
+    csBoxWidth :: !(Maybe Rational)
   }
   deriving stock (Eq, Show)
 
@@ -757,16 +773,21 @@ codeTokenKinds =
     "warning"
   ]
 
--- | A regex style: a pattern and the character style for its matches (docs/adr ADR 0015).
+{- | A regex style: a pattern and the character style for its matches
+(docs/adr ADR 0015), and the box and its width over those of the
+character style (root ADR 0661).
+-}
 data RegexStyleDef = RegexStyleDef
   { rdPattern :: !Text,
-    rdStyle :: !Text
+    rdStyle :: !Text,
+    rdBox :: !(Maybe CharBox),
+    rdBoxWidth :: !(Maybe Rational)
   }
   deriving stock (Eq, Show)
 
 -- | A character style with no key written.
 noCharDef :: CharStyleDef
-noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing
+noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | A paragraph style with no key written.
 noParaDef :: ParaStyleDef
@@ -1048,6 +1069,9 @@ overChar u b =
     (csStrikethrough u <|> csStrikethrough b)
     (csNoBreak u <|> csNoBreak b)
     (csPunctuationWidth u <|> csPunctuationWidth b)
+    (csBox u <|> csBox b)
+    (csInnerTracking u <|> csInnerTracking b)
+    (csBoxWidth u <|> csBoxWidth b)
 
 overPara :: ParaStyleDef -> ParaStyleDef -> ParaStyleDef
 overPara u b =
@@ -2639,7 +2663,38 @@ instance FromValue CharStyleDef where
     ul <- optKeyOf "underline" decorationOrFalse
     st <- optKeyOf "strikethrough" decorationOrFalse
     nb <- optKey "no-break"
-    pure (CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw)
+    -- the box of a regex style (root ADR 0661)
+    box <- boxKey
+    inner <-
+      optKeyOf "inner-tracking" $
+        withValue $ \l n ->
+          if n < -1000 || n > 10000 then failAt l (T.unpack ("inner-tracking の値が正しくありません: " <> T.pack (show n) <> "（-1000 から 10000 までです）")) else pure n
+    CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw box inner <$> boxWidthKey
+
+-- | The key box (root ADR 0661): fit or tcy.
+boxKey :: ParseTable l (Maybe CharBox)
+boxKey = optKeyOf "box" (withValue (\l v -> maybe (failAt l (T.unpack ("box の値が正しくありません: " <> v <> "（fit か tcy です）"))) pure (lookup v charBoxValues)))
+
+{- | The key box-width (root ADR 0661): a decimal in em, an integer, a
+float or the text of a decimal (as @style-def writes a word). One of 0
+or less is read; the checks report it (G03338).
+-}
+boxWidthKey :: ParseTable l (Maybe Rational)
+boxWidthKey = optKeyOf "box-width" $ \case
+  Integer' _ n -> pure (fromInteger n)
+  Double' l d
+    | not (isNaN d || isInfinite d),
+      [(r, "")] <- readSigned readFloat (show d) ->
+        pure r
+    | otherwise -> failAt l "box-width は有限の数です"
+  Text' l raw
+    | Just r <- signedDecimal raw -> pure r
+    | otherwise -> failAt l ("box-width は数です: " <> T.unpack raw)
+  v -> failAt (valueAnn v) "box-width は数です"
+  where
+    signedDecimal raw = case T.stripPrefix "-" raw of
+      Just rest -> negate <$> decimalOf rest
+      Nothing -> decimalOf raw
 
 {- | An underline or a strikethrough (docs/adr/0270): true is the default
 line, a table the keys written, false none.
@@ -2875,7 +2930,7 @@ ruleOrFalse = \case
   v -> Just <$> fromValue v
 
 instance FromValue RegexStyleDef where
-  fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style")
+  fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style" <*> boxKey <*> boxWidthKey)
 
 instance FromValue HeadingStyle where
   fromValue = parseTableFromValue $ do

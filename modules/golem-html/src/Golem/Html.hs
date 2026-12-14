@@ -691,6 +691,7 @@ titleNodes = concatMap one
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
+      Boxed _ _ xs -> titleNodes xs
       x -> [textOf (inlineText x)]
 
 {- | The blocks at the top of a document: the block after forced breaks
@@ -840,6 +841,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
+          Boxed _ _ ys -> inner lang ys
           Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
@@ -1451,6 +1453,7 @@ inlineBody c = \case
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
         Distribute _ _ ys -> any containsRuby ys
+        Boxed _ _ ys -> any containsRuby ys
         _ -> False
       -- a run of rubies under kenten, the marks on its readings (root ADR 0511)
       emphasizedRun = \case
@@ -1570,6 +1573,8 @@ inlineBody c = \case
   {- a block in the line as wide as written, the phrase spread over it,
   whether it fits or not (root ADR 0491) -}
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
+  -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
+  Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -1955,6 +1960,7 @@ extendedInlineCss book
       Lang _ _ xs -> any hasInline xs
       Resolved _ _ _ xs -> any hasInline xs
       Distribute _ _ xs -> any hasInline xs
+      Boxed _ _ xs -> any hasInline xs
       Note _ _ _ blocks -> any hasBlock blocks
       Sidenote _ _ _ blocks -> any hasBlock blocks
       ChannelItem _ c -> any hasInline (ciBody c)

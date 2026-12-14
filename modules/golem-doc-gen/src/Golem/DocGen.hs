@@ -79,7 +79,9 @@ genInlineWith mr =
       -- a language span (docs/adr ADR 0187)
       Lang <$> genSpan <*> genText <*> sub,
       -- a phrase spread over a width greater than 0 (root ADR 0491)
-      Distribute <$> genSpan <*> Gen.choice [AkiZw <$> Gen.filter (> 0) genRatio, AkiAbs . Sp <$> Gen.filter (> 0) genNonNegative64] <*> sub
+      Distribute <$> genSpan <*> Gen.choice [AkiZw <$> Gen.filter (> 0) genRatio, AkiAbs . Sp <$> Gen.filter (> 0) genNonNegative64] <*> sub,
+      -- the box of a regex style: a width greater than 0, the tracking inside from -1000 to 10000 (root ADR 0661)
+      Boxed <$> genSpan <*> (InlineBox <$> Gen.enumBounded <*> Gen.filter (> 0) genRatio <*> Gen.maybe (Gen.int (Range.linear (-1000) 10000))) <*> sub
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)

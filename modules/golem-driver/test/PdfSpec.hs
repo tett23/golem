@@ -1,6 +1,6 @@
 {-# LANGUAGE CPP #-}
 
-module PdfSpec (qpdfInstalled, fontResources, pdfPipelineTests, marksTests, hiddenFolioTests, variationTests, characterFeatureTests, turnedTests, kentenTests, rubyTests, codeTests, inlineCodeBackgroundTests, codeBlockRubyTests, ligatureTests, combiningTests) where
+module PdfSpec (qpdfInstalled, fontResources, toUnicodeEntries, pdfPipelineTests, marksTests, hiddenFolioTests, variationTests, characterFeatureTests, turnedTests, kentenTests, rubyTests, codeTests, inlineCodeBackgroundTests, codeBlockRubyTests, ligatureTests, combiningTests) where
 
 import Control.Monad (forM_, replicateM)
 import Data.ByteString qualified as BS

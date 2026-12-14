@@ -274,6 +274,7 @@ sidenoteDiagnostics geom book
       FontAxes _ _ _ xs -> concatMap (inlineSites flow) xs
       Resolved _ _ _ xs -> concatMap (inlineSites flow) xs
       Distribute _ _ xs -> concatMap (inlineSites flow) xs
+      Boxed _ _ xs -> concatMap (inlineSites flow) xs
       _ -> []
 
 -- | The block of each label, where G07021 points (golem-driver ADR 0016).

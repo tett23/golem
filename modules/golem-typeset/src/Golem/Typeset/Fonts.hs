@@ -244,6 +244,7 @@ bookFontControls book =
       Link _ _ xs -> children outer xs
       Resolved _ _ _ xs -> children outer xs
       Distribute _ _ xs -> children outer xs
+      Boxed _ _ xs -> children outer xs
       Kenten _ _ xs -> children outer xs
       Ruby _ _ ruby -> children outer (raBase ruby)
       Note _ _ _ bs -> blocks bs
@@ -382,6 +383,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       -- the title a [ref-title] copies may hold code (docs/adr/0215)
       Resolved _ _ _ xs -> any (inlineHas st) xs
       Distribute _ _ xs -> any (inlineHas st) xs
+      Boxed _ _ xs -> any (inlineHas st) xs
       Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
 
@@ -520,6 +522,7 @@ kentenRubyNotices book =
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
       Distribute _ _ xs -> concatMap (sites inKenten) xs
+      Boxed _ _ xs -> concatMap (sites inKenten) xs
       Note _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Sidenote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Endnote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
@@ -535,6 +538,7 @@ kentenRubyNotices book =
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
       Distribute _ _ xs -> concatMap kentenIn xs
+      Boxed _ _ xs -> concatMap kentenIn xs
       _ -> []
 
 -- | The inline lists used by the existing notice and flow checks.

@@ -47,7 +47,7 @@ import Golem.Eval.File.Text
 import Golem.Eval.Functions
 import Golem.Eval.LiteralChecks (proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared)
-import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles, dropCapDiagnostics, regexRules)
+import Golem.Eval.RegexStyle (applyInitialStyles, dropCapDiagnostics, regexRules, regexStylesWithMatches)
 import Golem.Eval.Settings
 import Golem.Eval.Value
 import Golem.Parser.AST qualified as A
@@ -140,7 +140,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
             -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
             rules = regexRules fileStyle
             -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
-            styled = applyInitialStyles fileStyle (applyRegexStyles rules doc)
+            (regexMatches, regexStyled) = regexStylesWithMatches rules doc
+            styled = applyInitialStyles fileStyle regexStyled
          in EvalResult
               { erDocument = styled,
                 erExports = stVars st,
@@ -151,7 +152,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erNumberSites = stNumberSites st,
                 erImages = stImages st,
                 erDrawings = stDrawings st,
-                erPaths = Map.union (stPaths st) filterPaths
+                erPaths = Map.union (stPaths st) filterPaths,
+                erRegexMatches = regexMatches
               }
    in (staticCommands <> staticBlankDiags, evaluate)
 
@@ -2178,6 +2180,7 @@ contentValue ctx sp body = do
               Link at u xs -> pure . Link at u <$> clean xs
               Lang at l xs -> pure . Lang at l <$> clean xs
               Distribute at w xs -> pure . Distribute at w <$> clean xs
+              Boxed at w xs -> pure . Boxed at w <$> clean xs
               other -> pure [other]
           )
 
@@ -2335,6 +2338,7 @@ mapBlockInlines f = map blk
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)
       Distribute sp w xs -> Distribute sp w (inls xs)
+      Boxed sp w xs -> Boxed sp w (inls xs)
       other -> other
 
 {- | The arguments of @caption as inlines (golem-driver ADR 0023): words

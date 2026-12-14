@@ -131,4 +131,5 @@ countInline = \case
   Lang _ _ xs -> citationCount xs
   Resolved _ _ _ xs -> citationCount xs
   Distribute _ _ xs -> citationCount xs
+  Boxed _ _ xs -> citationCount xs
   _ -> 0

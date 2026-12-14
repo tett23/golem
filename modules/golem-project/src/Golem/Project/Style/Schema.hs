@@ -281,7 +281,11 @@ charStyleNode =
              ("features", features),
              ("position", enum (map fst P.positionValues)),
              ("underline", decorationNode),
-             ("strikethrough", decorationNode)
+             ("strikethrough", decorationNode),
+             -- the box of a regex style (root ADR 0661)
+             ("box", enum (map fst charBoxValues)),
+             ("inner-tracking", int),
+             ("box-width", numberNode)
            ]
     )
 
@@ -363,7 +367,7 @@ adjustOrderNode = NArray (NEither [enum adjustPlaceNames, NArray (enum adjustPla
 
 -- | One regex style of a paragraph style (docs/adr ADR 0015).
 regexStyleNode :: Node
-regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles)]
+regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles), ("box", enum (map fst charBoxValues)), ("box-width", numberNode)]
 
 -- | The keys of one named separator (root ADR 0398).
 separatorNode :: Node

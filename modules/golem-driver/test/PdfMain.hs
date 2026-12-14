@@ -22,6 +22,7 @@ import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
 import QuoteSpec (quoteTests)
 import RedlinesSpec (redlinesTests)
+import RegexBoxSpec (regexBoxTests)
 import ScriptsSpec (scriptsTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
@@ -64,6 +65,7 @@ tests =
       taggedPdfTests,
       specimenGeometryTests,
       tateChuYokoTests,
+      regexBoxTests,
       frameWritingModeTests,
       frameImagesTests,
       gutterFramesTests,

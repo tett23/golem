@@ -710,6 +710,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
     inline x =
       matches x || case x of
         Distribute _ _ xs -> any inline xs
+        Boxed _ _ xs -> any inline xs
         OpenTypeFeatures _ _ xs -> any inline xs
         FontAxes _ _ _ xs -> any inline xs
         Ruby _ _ a -> any inline (raBase a)

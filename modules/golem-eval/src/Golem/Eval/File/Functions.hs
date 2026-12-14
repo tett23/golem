@@ -100,6 +100,7 @@ nameErrors ctx is bs =
       Lang _ _ xs -> xs
       Resolved _ _ _ xs -> xs
       Distribute _ _ xs -> xs
+      Boxed _ _ xs -> xs
       Ruby _ _ a -> mapMaybe withRubyInline (raBase a)
       _ -> []
     withRubyInline :: InlineNoRuby -> Maybe Inline
@@ -139,6 +140,7 @@ fillKenten ctx = \case
   Lang s l xs -> Lang s l (map (fillKenten ctx) xs)
   Resolved s k l xs -> Resolved s k l (map (fillKenten ctx) xs)
   Distribute s w xs -> Distribute s w (map (fillKenten ctx) xs)
+  Boxed s w xs -> Boxed s w (map (fillKenten ctx) xs)
   i -> i
 
 -- | 'fillKenten' in the inlines of blocks.
