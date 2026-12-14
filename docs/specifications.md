@@ -628,13 +628,6 @@ sofel は、`scripts/fetch-sofel.sh` と同じコミットのソースを、同�
 GHC の MinGW のリンカーは Rust の静的ライブラリが使う MSVC の C ランタイムをリンクできないので、二つとも DLL とし、golem は各 DLL を作ったときの import library でリンクする。
 組んだ `golem.exe` は、PE の AMD64 であることを確かめ、依存する DLL を一覧にしたうえで、DLL だけを置いた場所からシステムだけの PATH で `golem --version` を動かす。
 
-Windows の golem は、二つの点で POSIX の golem と振る舞いが違う。
-`golem import bibtex` は、書き終えた一時ファイルを出力先へ `CreateHardLinkW` でつなぐ。
-出力先がすでにあればつなげずに失敗するので、出力先を置き換えない点は POSIX の `link` と同じである。
-一方、`golem build` は、Windows ではプロジェクトのディレクトリをロックしない。
-ディレクトリをロックする POSIX の `flock` の代わりを、Windows ではまだ実装していないためである。
-同じプロジェクトを Windows で同時に組む二つの golem は、互いを待たない。
-
 `native` ジョブは、`scripts/windows/outputs.ps1` で二つの入力から出力を作り、成果物として残す。
 一つは [root ADR 0682](adr/0682-bibtex-to-csl-json.md) の I3 の入力を `golem import bibtex` で変換した CSL-JSON で、もう一つは `examples/driver/sample` を `html`、`epub`、`text` の対象へ組んだ出力である。
 入力は、名前に空白、日本語、補助平面の文字を含む作業場所へ写してから組む。

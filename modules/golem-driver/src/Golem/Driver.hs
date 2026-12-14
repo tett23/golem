@@ -52,7 +52,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, SomeException, mask_, onException, try)
-#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
+#if !defined(wasm32_HOST_ARCH)
 import Control.Exception qualified as Exception
 #endif
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, zipWithM)
@@ -73,7 +73,13 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
+#if defined(mingw32_HOST_OS)
+import Foreign.C.String (CWString, withCWString)
+import Foreign.Ptr (Ptr)
+import System.Directory (removeFile)
+import System.IO.Error (isDoesNotExistError)
+import System.Win32.Types (failIfNull)
+#elif !defined(wasm32_HOST_ARCH)
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
@@ -128,8 +134,10 @@ import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
-#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
+#if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
+#endif
+#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 #endif
@@ -274,7 +282,48 @@ targetsOf m =
   let t = manifestTargets m
    in [TargetHtml | tgHtml t] <> [TargetEpub | isJust (tgEpub t)] <> [TargetText | not (null (tgText t))] <> [TargetPdf | isJust (tgPdf t)]
 
-#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
+#if defined(mingw32_HOST_OS)
+-- the same lock and the same cleaning on Windows (root ADR 0668): the
+-- directory, opened with FILE_FLAG_BACKUP_SEMANTICS, is locked with
+-- LockFileEx (cbits/output_lock_windows.c)
+foreign import ccall safe "golem_lock_directory" lockDirectory :: CWString -> IO (Ptr ())
+foreign import ccall safe "golem_unlock_directory" unlockDirectory :: Ptr () -> IO ()
+
+-- | Remove only a regular Finder file in real project directories: no
+-- directory on the way may be a link or have a name that starts with a dot.
+cleanFinderInfo :: FilePath -> [FilePath] -> IO ()
+cleanFinderInfo root paths = do
+  exists <- doesDirectoryExist root
+  when exists $ do
+    forM_ (nub paths) $ \path -> do
+      let relative = FilePath.makeRelative root (FilePath.normalise path)
+          parts = filter (/= ".") (FilePath.splitDirectories relative)
+          real dir = (&&) <$> doesDirectoryExist dir <*> (not <$> pathIsSymbolicLink dir)
+          walk dir = \case
+            [] -> pure (Just dir)
+            part : rest
+              | "." `isPrefixOf` part -> pure Nothing
+              | otherwise -> do
+                  ok <- real (dir </> part)
+                  if ok then walk (dir </> part) rest else pure Nothing
+      found <- if FilePath.isAbsolute relative then pure Nothing else walk root parts
+      forM_ found $ \dir -> do
+        let file = dir </> ".DS_Store"
+        regular <- doesFileExist file
+        link <- if regular then pathIsSymbolicLink file else pure True
+        unless link $ do
+          removed <- try (removeFile file)
+          case removed of
+            Left e | not (isDoesNotExistError e) -> ioError e
+            _ -> pure ()
+
+withOutputLock :: FilePath -> IO a -> IO a
+withOutputLock root action = do
+  exists <- doesDirectoryExist root
+  if exists
+    then Exception.bracket (withCWString root (failIfNull "lock project directory" . lockDirectory)) unlockDirectory (const action)
+    else action
+#elif !defined(wasm32_HOST_ARCH)
 foreign import ccall safe "golem_lock_directory" lockDirectory :: CInt -> IO CInt
 foreign import ccall safe "golem_clean_finder_info" cleanFinderInfoAt :: CString -> CString -> IO CInt
 
@@ -302,9 +351,6 @@ withOutputLock root action = do
       action
     else action
 #else
--- wasm32 has no flock, and Windows has no replacement for it here yet:
--- neither locks the project, and neither removes Finder files (root ADR
--- 0668)
 withOutputLock :: FilePath -> IO a -> IO a
 withOutputLock _ action = action
 

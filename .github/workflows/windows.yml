@@ -241,6 +241,48 @@ jobs:
             & $golem --version
           }
           if ($LASTEXITCODE -ne 0) { throw "golem --version exited with $LASTEXITCODE" }
+      # golem build holds an exclusive lock on the project directory while
+      # it writes (cbits/output_lock_windows.c of golem-driver): another
+      # holder of the same lock makes it wait
+      - name: golem build waits for the lock of the project directory (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DirLock {
+            [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+            static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
+            [DllImport("kernel32.dll", SetLastError = true)]
+            static extern bool LockFileEx(IntPtr file, uint flags, uint reserved, uint low, uint high, ref NativeOverlapped overlapped);
+            [DllImport("kernel32.dll", SetLastError = true)]
+            public static extern bool CloseHandle(IntPtr handle);
+            [StructLayout(LayoutKind.Sequential)]
+            public struct NativeOverlapped { public IntPtr a; public IntPtr b; public uint c; public uint d; public IntPtr e; }
+            public static IntPtr Lock(string dir) {
+              IntPtr h = CreateFileW(dir, 0x80000000, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+              if (h == new IntPtr(-1)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+              var o = new NativeOverlapped();
+              if (!LockFileEx(h, 2, 0, 0xffffffff, 0xffffffff, ref o)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+              return h;
+            }
+          }
+          '@
+          $project = Join-Path $env:RUNNER_TEMP 'golem-lock'
+          Copy-Item -Recurse examples/driver/sample $project
+          $golem = cabal list-bin -v0 golem
+          $held = [DirLock]::Lock($project)
+          $build = Start-Process -FilePath $golem -ArgumentList 'build', '--target', 'text', '--no-notices' -WorkingDirectory $project -PassThru -NoNewWindow
+          $null = $build.Handle
+          if ($build.WaitForExit(15000)) { throw "golem build ended with $($build.ExitCode) while the project was locked" }
+          if (Test-Path (Join-Path $project 'build')) { throw 'golem build wrote while the project was locked' }
+          'golem build waited 15 seconds for the lock'
+          [DirLock]::CloseHandle($held) | Out-Null
+          if (-not $build.WaitForExit(120000)) { throw 'golem build did not end after the lock was released' }
+          if ($build.ExitCode -ne 0) { throw "golem build exited with $($build.ExitCode)" }
+          if (-not (Test-Path (Join-Path $project 'build/text'))) { throw 'golem build wrote no text' }
+          'golem build ran after the lock was released'
       - name: golem-cli-test
         timeout-minutes: 30
         run: cabal test golem-cli:test:golem-cli-test --test-show-details=direct
