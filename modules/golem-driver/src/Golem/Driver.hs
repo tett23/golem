@@ -1743,13 +1743,18 @@ sourceMapArtifact opts e pdf view
   | otherwise = do
       root <- canonicalizePath (optRoot opts)
       let project = evProject e
-          readIn path = either (\(_ :: IOException) -> Nothing) Just <$> try (filesRead (optFiles opts) path)
-          readAt path = either (\(_ :: IOException) -> Nothing) Just <$> try (BS.readFile path)
-          slashed = T.pack . FilePath.joinPath . FilePath.splitDirectories
+          orNothing :: IO a -> IO (Maybe a)
+          orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
+          slashed = T.intercalate "/" . map T.pack . FilePath.splitDirectories
           fontName path = let rel = FilePath.makeRelative root path in if FilePath.isRelative rel then rel else takeFileName path
-      manuscripts <- traverse (\sf -> fmap (("manuscript:" <> slashed (sfPath sf),)) <$> readIn (sfPath sf)) (Map.elems (projectSources project))
-      settings <- traverse (\f -> fmap (("settings:" <> T.pack f,)) <$> readIn f) ["manifest.toml", "style.toml"]
-      fonts <- traverse (\f -> (either (\(_ :: IOException) -> root </> T.unpack (fvPath f)) id <$> try (canonicalizePath (root </> T.unpack (fvPath f)))) >>= \path -> fmap (("font:" <> slashed (fontName path),)) <$> readAt path) (vwFonts view)
+          named name = fmap (name,)
+          fontInput f = do
+            let given = root </> T.unpack (fvPath f)
+            path <- fromMaybe given <$> orNothing (canonicalizePath given)
+            named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
+      manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
+      settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
+      fonts <- traverse fontInput (vwFonts view)
       let inputs = catMaybes (manuscripts <> settings <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
       pure [("layout-map.json", layoutMapJson pdf inputs (vwFrames view))]
 
