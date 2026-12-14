@@ -138,7 +138,7 @@ import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInl
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
-import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
+import System.FilePath (isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
@@ -1745,8 +1745,8 @@ sourceMapArtifact opts e pdf view
       let project = evProject e
           orNothing :: IO a -> IO (Maybe a)
           orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
-          slashed = T.intercalate "/" . map T.pack . FilePath.splitDirectories
-          fontName path = let rel = FilePath.makeRelative root path in if FilePath.isRelative rel then rel else takeFileName path
+          slashed = T.intercalate "/" . map T.pack . splitDirectories
+          fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
           named name = fmap (name,)
           fontInput f = do
             let given = root </> T.unpack (fvPath f)
