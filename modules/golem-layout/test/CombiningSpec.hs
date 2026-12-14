@@ -47,6 +47,8 @@ combiningTests =
         take 1 [w | Box w _ <- items] @?= [fs + Sp (unSp fs `div` 8)],
       testCase "か◌゙。: the spacing and the kinsoku of か。" $
         map stripMarks (compose markless "か\x3099。") @?= compose markless "か。",
+      testCase "root_adr0673_i1_advance: a kana with U+3099 keeps the width and the kinsoku of the kana" $
+        mapM_ (\(voiced, plain) -> map stripMarks (compose markless voiced) @?= compose markless plain) [("あャ\x3099", "あャ"), ("ン\x3099っ\x3099", "ンっ"), ("ゝ\x3099。", "ゝ。")],
       testCase "a combining character at the paragraph start is a box of its own" $
         take 1 (boxTexts (compose (defaultComposeEnv fs) "\x301\&a")) @?= ["\x301"],
       testCase "re◌́sume◌́s: hyphenated as resumes, no box starts with a combining character" $ do

@@ -231,6 +231,19 @@ then run `golem build` in each project. The maintainer checks the letter
 size and the adjacent lines in the PDFs. The projects also produce HTML
 and EPUB, whose browser layout may differ from the PDFs.
 
+`specimens/dakuten/horizontal/` and `vertical/` are two books of kana
+with the voiced sound mark U+3099 of
+[root ADR 0673](../../docs/adr/0673-kana-dakuten.md) A1: `[dakuten: ...]`
+on kana without a precomposed character in the body font, which composes or
+positions them, and the character style `substitute`, whose font draws the
+substitute of the voiced sound mark after `ャ`. Copy the fonts as below,
+and also the subset of Source Han Sans of golem-font in as
+`fonts/substitute.otf`
+(`cp ../../../../../modules/golem-font/test/fonts/SourceHanSans-Regular_subset.otf fonts/substitute.otf`),
+then run `golem build` in each project. The maintainer checks the place
+and the size of the voiced sound marks in the PDFs. They are not inputs
+of the visual regression test.
+
 What a page of these books shows is accepted by eye once, when its
 reference is written (the pull request says what was looked at on each
 page). The geometric properties of the same looks are checked by the

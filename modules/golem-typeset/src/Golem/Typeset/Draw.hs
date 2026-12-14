@@ -802,11 +802,13 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
-      used = Map.map toUnicodeOf (Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]), u <- reverse (pdUses pd)])
+      uses = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]), u <- reverse (pdUses pd)]
+      -- and each glyph drawn only after the first of its cluster, without text, so that it is embedded too (root ADR 0673)
+      used = Map.map (\gs -> let entries = toUnicodeOf gs in entries <> [(g, "") | g <- Map.keys (Map.fromList [(g, ()) | (g, _, _) <- gs, g /= 0]), g `notElem` map fst entries]) uses
       -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
       glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
-      textEntries = Map.map Map.fromList used
+      textEntries = Map.map (Map.fromList . toUnicodeOf) uses
       -- the PDF and its view from the fonts embedded (docs/adr ADR 0034)
       finish fontsUsed =
         let programs = [case P.fontProgram f of P.TrueTypeProgram b -> b; P.CffProgram b -> b | f <- Map.elems fontsUsed]
@@ -1090,7 +1092,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | otherwise = 0
       gs =
         concat
-          [ [(ix, g, a, t, (synSlant s, strokeOf latin s), tu, extra, o, part) | (Shaped ix g a t tu _ o part, extra) <- zip shaped (trackingAfter r shaped)]
+          [ [(ix, g, a, t, (synSlant s, strokeOf latin s), tu, extra, (o, sc), part) | (Shaped ix g a t tu _ o part sc, extra) <- zip shaped (trackingAfter r shaped)]
           | (role, r, latin) <- runsOf fonts look txt,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
@@ -1098,8 +1100,8 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       advs = map (Sp . squeezed squeeze . unSp) (scanl (+) 0 [toSp size a + extra | (_, _, a, _, _, _, extra, _, _) <- gs])
       -- a glyph turned in vertical text: drawn with the horizontal font (golem-driver ADR 0015)
       placed = [(ix, g, t, sb, tu && v && not rotated, off, o, part) | ((ix, g, _, t, sb, tu, _, o, part), off) <- zip gs advs]
-      -- the glyphs of a font in a row are one run, in the order of the text (docs/adr ADR 0227)
-      marksOf seg = [mark k xs | (k, xs) <- glyphRuns [((ix, sb, tu), (g, t, off, o)) | (ix, g, t, sb, tu, off, o, _) <- seg]]
+      -- the glyphs of a font in a row are one run, in the order of the text (docs/adr ADR 0227), with the scale of each glyph (root ADR 0673)
+      marksOf seg = [mark k xs | (k, xs) <- glyphRuns [((ix, sb, tu, sc), (g, t, off, o)) | (ix, g, t, sb, tu, off, (o, sc), _) <- seg]]
       refOf ix tu = ref ix (v && not rotated && not tu)
       {- the occurrences of the clusters drawn, each with its text when the
       ToUnicode entries of its font do not give it back: such a cluster
@@ -1130,7 +1132,15 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       at off = if v then (x0, y0 - off) else (x0 + off, y0)
       -- the baseline of a turned glyph: left of the centre line by the centre of its em box
       turnedAt ix off = (x0 - toSp size (lfEmBoxCentral fonts ix), y0 - off)
-      mark (ix, (sl, stroke), turned) xs
+      mark (ix, (sl, stroke), turned, sc) xs
+        -- a glyph scaled about its origin by the text matrix (root ADR 0673)
+        | sc /= 1 =
+            let slant = if sl then syntheticSlant else 0
+                matrix
+                  | v && (rotated || turned) = (0, negate sc, sc, negate (sc * slant))
+                  | otherwise = (sc * (if v then 1 else toRational (1000 + scale) / 1000), 0, sc * slant, sc)
+                pos off = if turned then turnedAt ix off else at off
+             in P.TransformedGlyphRun (ref ix (v && not rotated && not turned)) size stroke [(matrix, code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (pos off)]
         | sl || stroke > 0 =
             let rs = P.RunStyle (if v then 1000 else 1000 + scale) (v && (rotated || turned)) (if sl then syntheticSlant else 0) stroke
                 pos off = if turned then turnedAt ix off else at off

@@ -49,6 +49,7 @@ import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (isDualCharacter)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, isEmojiCluster, matchesUnicodeFont)
 import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Kana (dakutenBase)
 import Numeric (showFFloat)
 import Text.Printf (printf)
 
@@ -378,7 +379,7 @@ provide fid faces body roles ruleFaces variants =
         directGlyph ix gid =
           let f = fontAt ix
               metric = if shVertical s then gmVerticalAdvance else gmAdvance
-           in [Shaped ix gid (toInteger (metric m) % toInteger (fontUnitsPerEm f)) t False 0 (0, 0) ClusterWhole | Just m <- [glyphMetrics f gid]]
+           in [Shaped ix gid (toInteger (metric m) % toInteger (fontUnitsPerEm f)) t False 0 (0, 0) ClusterWhole 1 | Just m <- [glyphMetrics f gid]]
     shapeText s t =
       let role = shRole s
           vertical = shVertical s
@@ -394,10 +395,10 @@ provide fid faces body roles ruleFaces variants =
           ADR 0020) -}
           glyph ix f r starts turned dir (g, c, (xa, ya, xo, yo)) =
             let (ox, oy) = if dir == Vertical then glyphVerticalOrigin f g else (0, 0)
-             in Shaped ix g (em f (if dir == Vertical then negate ya else xa)) (clusterText r starts c) turned c (em f (xo + ox), em f (yo + oy)) ClusterWhole
+             in Shaped ix g (em f (if dir == Vertical then negate ya else xa)) (clusterText r starts c) turned c (em f (xo + ox), em f (yo + oy)) ClusterWhole 1
           clusters gs = [(c, [x | x@(_, c', _) <- gs, c' == c]) | c <- nubOrd [c | (_, c, _) <- gs]]
           gids = map (\(g, _, _) -> g)
-          run (base, r) = withParts $ case () of
+          run (base, r) = withParts $ voiced ix f $ case () of
             _
               | not vertical -> let gs = shapeIn f r Horizontal in map (glyph ix f r (startsOf gs) False Horizontal) gs
               | latinRun -> let gs = shapeIn f r Vertical in map (glyph ix f r (startsOf gs) False Vertical) gs
@@ -419,6 +420,51 @@ provide fid faces body roles ruleFaces variants =
               f = fontAt ix
               -- a run for which fontFor chose the Latin face
               latinRun = isJust la && maybe False (latinIn dual . fst) (T.uncons r)
+          {- a kana and U+3099 that the font neither composes into one glyph
+          nor positions with GPOS mark: the voiced sound mark U+309B of the same
+          font drawn instead, before the kana, its ink fitted into the square of
+          1/4 em at the top right of the em box of the upright kana, and the kana
+          at 3/4 from the bottom left of its em box when its ink reaches into
+          the square. The cluster is as wide as the kana; without U+309B, it is
+          as shaped (root ADR 0673). -}
+          voiced ix f gs = concat [fromMaybe grp (dakutenOverlay ix f grp) | grp <- groupBy ((==) `on` shCluster) gs]
+          dakutenOverlay ix f grp = case grp of
+            lead : _
+              | Just b <- dakutenBase (shText lead),
+                not (shTurned lead),
+                not composed,
+                not (all ((/= 0) . shGlyph) grp && fontHasFeature f "mark"),
+                [(gb, _, (xa, ya, xo, yo))] <- shapeIn f (T.singleton b) (if vertical then Vertical else Horizontal),
+                [(gm, _, _)] <- shapeIn f "\x309B" Horizontal,
+                gb /= 0 && gm /= 0,
+                Just baseMetrics <- glyphMetrics f gb,
+                Just markMetrics <- glyphMetrics f gm,
+                (mx0, my0, mx1, my1) <- emBox f (gmBBox markMetrics),
+                mx1 > mx0 && my1 > my0 ->
+                  let (ox, oy) = if vertical then glyphVerticalOrigin f gb else (0, 0)
+                      (bx, by) = (em f (xo + ox), em f (yo + oy))
+                      wide = em f (gmAdvance baseMetrics)
+                      centre = em f (fontEmBoxCentral f)
+                      (bx0, by0, bx1, by1) = emBox f (gmBBox baseMetrics)
+                      overlaps = bx1 > bx0 && bx1 > wide - 1 / 4 && by1 > centre + 1 / 4 && bx0 < wide && by0 < centre + 1 / 2
+                      baseScale = if overlaps then 3 / 4 else 1
+                      markScale = (1 / 4) / max (mx1 - mx0) (my1 - my0)
+                      -- Identity-V scales the glyph about its origin (1/2, 0.88) em (golem-pdf W2)
+                      origin s' = if vertical then ((1 - s') / 2, (1 - s') * 88 / 100) else (0, 0)
+                      placed s' (dx, dy) = let (fx, fy) = origin s' in (bx + dx - fx, by + dy - fy)
+                      markAt = (wide - 1 / 8 - markScale * (mx0 + mx1) / 2, centre + 3 / 8 - markScale * (my0 + my1) / 2)
+                      baseAt = (0, (1 - baseScale) * (centre - 1 / 2))
+                      glyphOf g a o sc = Shaped ix g a (shText lead) False (shCluster lead) o ClusterWhole sc
+                   in Just
+                        [ glyphOf gm 0 (placed markScale markAt) markScale,
+                          glyphOf gb (em f (if vertical then negate ya else xa)) (placed baseScale baseAt) baseScale
+                        ]
+              where
+                composed = case grp of
+                  [g] -> shGlyph g /= 0
+                  _ -> False
+            _ -> Nothing
+          emBox f (x0, y0, x1, y1) = (em f x0, em f y0, em f x1, em f y1)
           -- A matched ordinary cluster can share a shaping run with its
           -- neighbours. A missing HarfBuzz cluster moves any assigned
           -- graphemes it covers back to their original faces; reshape
@@ -458,7 +504,7 @@ provide fid faces body roles ruleFaces variants =
                       offset
                         | vertical = (dx + 1 / 2 - horizontalAdvance / 2, dy + 38 / 100 - em f (fontEmBoxCentral f))
                         | otherwise = (dx, dy)
-                   in Shaped ix gid (if vertical then 1 else horizontalAdvance) r False 0 offset ClusterWhole
+                   in Shaped ix gid (if vertical then 1 else horizontalAdvance) r False 0 offset ClusterWhole 1
                 one ix =
                   let f = fontAt ix
                    in case shapeUnits f (shapeRequest r) of

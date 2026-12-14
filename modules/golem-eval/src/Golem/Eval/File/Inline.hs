@@ -88,6 +88,7 @@ import Golem.Syntax.LanguageTag (isLanguageTag)
 import Golem.Syntax.OpenType (featureText, isFeatureTag, parseFeature)
 import Golem.Syntax.Text (isSpaceTab, tshow)
 import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Kana (voicedKana)
 import Numeric (readHex)
 import Numeric.Natural (Natural)
 
@@ -647,6 +648,8 @@ staticInlineValueDiagnostics ctx sp command args slots
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
       _ -> Right (nameArg value)
+staticInlineValueDiagnostics _ sp BDakuten _ slots@[_] =
+  pure [dakutenDiagnostic sp | isNothing (dakutenText slots)]
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
     Just (FirstPositionalName rule) ->
@@ -826,6 +829,11 @@ builtinWith ctx inHeading sp b args slots = do
     BCid -> font
     BOtFeatures -> font
     BFontAxes -> font
+    BDakuten -> case builtinSlotDiagnostic sp b args (length slots) of
+      Just d -> report d >> pure []
+      Nothing -> case dakutenText slots of
+        Just t -> pure [Text sp t]
+        Nothing -> report (dakutenDiagnostic sp) >> pure []
     BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
@@ -931,6 +939,21 @@ builtinInlineKeywordSignature = \case
   BFill -> Nothing -- G02301
   BDistribute -> Nothing -- G02302
   b -> Just (inlineSignature b)
+
+{- | The text of @[dakuten: ...]@ (root ADR 0673): one kana written as plain
+text in the one slot, with its voiced sound mark; Nothing otherwise (G02820).
+-}
+dakutenText :: [[A.Located A.Inline]] -> Maybe Text
+dakutenText = \case
+  [xs] -> traverse plain (A.plainEscapes xs) >>= voicedKana . T.concat
+  _ -> Nothing
+  where
+    plain (A.Located _ inline) = case inline of
+      A.Text t -> Just t
+      _ -> Nothing
+
+dakutenDiagnostic :: SrcSpan -> Diagnostic
+dakutenDiagnostic sp = diagnostic "G02820" Error sp "dakuten には濁点を付ける仮名を一字だけ書きます"
 
 isFontControl :: BuiltinInline -> Bool
 isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes]
