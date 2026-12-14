@@ -73,7 +73,17 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-#if !defined(wasm32_HOST_ARCH)
+#if defined(mingw32_HOST_OS)
+import Control.Concurrent (rtsSupportsBoundThreads, runInBoundThread)
+import Foreign.C.String (CWString, peekCWStringLen, withCWString)
+import Foreign.C.Types (CInt (..))
+import Foreign.Marshal.Array (allocaArray)
+import Foreign.Ptr (Ptr)
+import Golem.Syntax.Sha256 (sha256)
+import System.Directory (removeFile)
+import System.IO.Error (isDoesNotExistError)
+import System.Win32.Types (failIfNull, failIfZero)
+#elif !defined(wasm32_HOST_ARCH)
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
@@ -130,6 +140,8 @@ import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withTempDirectory)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
+#endif
+#if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 #endif
@@ -274,7 +286,57 @@ targetsOf m =
   let t = manifestTargets m
    in [TargetHtml | tgHtml t] <> [TargetEpub | isJust (tgEpub t)] <> [TargetText | not (null (tgText t))] <> [TargetPdf | isJust (tgPdf t)]
 
-#if !defined(wasm32_HOST_ARCH)
+#if defined(mingw32_HOST_OS)
+-- the lock and the cleaning on Windows (root ADR 0668): a named mutex
+-- of the project (cbits/output_lock_windows.c)
+foreign import ccall safe "golem_project_key" projectKey :: CWString -> CWString -> CInt -> IO CInt
+foreign import ccall safe "golem_lock_project" lockProject :: CWString -> IO (Ptr ())
+foreign import ccall safe "golem_unlock_project" unlockProject :: Ptr () -> IO ()
+
+-- | Remove only a regular Finder file in real project directories: no
+-- directory on the way may be a link or have a name that starts with a dot.
+cleanFinderInfo :: FilePath -> [FilePath] -> IO ()
+cleanFinderInfo root paths = do
+  exists <- doesDirectoryExist root
+  when exists $ do
+    forM_ (nub paths) $ \path -> do
+      let relative = FilePath.makeRelative root (FilePath.normalise path)
+          parts = filter (/= ".") (FilePath.splitDirectories relative)
+          real dir = do
+            directory <- doesDirectoryExist dir
+            if directory then not <$> pathIsSymbolicLink dir else pure False
+          walk dir = \case
+            [] -> pure (Just dir)
+            part : rest
+              | "." `isPrefixOf` part -> pure Nothing
+              | otherwise -> do
+                  ok <- real (dir </> part)
+                  if ok then walk (dir </> part) rest else pure Nothing
+      found <- if FilePath.isAbsolute relative then pure Nothing else walk root parts
+      forM_ found $ \dir -> do
+        let file = dir </> ".DS_Store"
+        regular <- doesFileExist file
+        link <- if regular then pathIsSymbolicLink file else pure True
+        unless link $ do
+          removed <- try (removeFile file)
+          case removed of
+            Left e | not (isDoesNotExistError e) -> ioError e
+            _ -> pure ()
+
+withOutputLock :: FilePath -> IO a -> IO a
+withOutputLock root action = do
+  exists <- doesDirectoryExist root
+  if exists
+    then (if rtsSupportsBoundThreads then runInBoundThread else id) $ do
+      -- Local\golem-project-<SHA-256 of the UTF-8 of the key>
+      key <- withCWString root $ \path -> allocaArray 32768 $ \buffer -> do
+        n <- failIfZero "lock project directory" (projectKey path buffer 32768)
+        peekCWStringLen (buffer, fromIntegral n)
+      let digest = BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 (TE.encodeUtf8 (T.pack key)))))
+          name = "Local\\golem-project-" <> T.unpack (TE.decodeUtf8 digest)
+      Exception.bracket (withCWString name (failIfNull "lock project directory" . lockProject)) unlockProject (const action)
+    else action
+#elif !defined(wasm32_HOST_ARCH)
 foreign import ccall safe "golem_lock_directory" lockDirectory :: CInt -> IO CInt
 foreign import ccall safe "golem_clean_finder_info" cleanFinderInfoAt :: CString -> CString -> IO CInt
 

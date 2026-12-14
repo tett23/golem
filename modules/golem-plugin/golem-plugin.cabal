@@ -46,9 +46,11 @@ library
   c-sources:        cbits/golem_plugin.c
   cc-options:       -O2
   extra-libraries:  wasmtime
+  -- on Windows, the import library of wasmtime.dll; the DLL brings its
+  -- own dependencies (root ADR 0668)
   if os(darwin)
     frameworks:     CoreFoundation
-  else
+  elif !os(windows)
     extra-libraries: pthread dl m
 
 test-suite golem-plugin-test

@@ -610,6 +610,35 @@ CI は、これを強制しない。
 ワークフローは何もチェックアウトせず、`pr-caches.sh` を既定のブランチから API で取る。
 `actions: write` は、このワークフローのジョブと `ci.yml` の `caches`（`main` への push だけで走る）にだけ与える。
 
+### Windows のネイティブの検査
+
+ワークフロー `.github/workflows/windows.yml` は、golem を Windows x64 と Linux x64 でそれぞれネイティブに組み、同じ入力からの出力をバイト列で照合する（[root ADR 0668](adr/0668-native-windows-ci.md) のうち Golem の分）。
+プルリクエスト、`main` への push、毎日一回の `schedule`、手で始める `workflow_dispatch` で動く。
+変更の分類は `ci.yml` の changes ジョブと同じで、文書だけの変更ではビルドとテストを省く。
+suite のほかの製品、検査用のロック（[root ADR 0665](adr/0665-suite-lock.md)）、配布の条件は、まだこのワークフローに含めない。
+
+`native` ジョブは、`windows-latest` と `ubuntu-24.04` で同じ手順を PowerShell 7 から動かす。
+Windows では、WSL、Wine、コンテナーとクロスビルドを使わない。
+GHC 9.10.3 と Cabal 3.18.2.0 で `golem` と golem-cli-test を組み、ランナーのイメージの版、GHC のターゲットとリンカー、rustc の版をログに残す。
+チェックアウトの前に Git の改行の変換を止めるので、両 OS のファイルは同じバイト列になる。
+
+Windows の wasmtime と sofel は、`scripts/windows/fetch-deps.ps1` が用意する。
+wasmtime は、`scripts/fetch-wasmtime.sh` と同じ版の MSVC 向けの配布物を SHA-256 で確かめて使う。
+sofel は、`scripts/fetch-sofel.sh` と同じコミットのソースを、同じ版の Rust で `x86_64-pc-windows-msvc` 向けに組む。
+GHC の MinGW のリンカーは Rust の静的ライブラリが使う MSVC の C ランタイムをリンクできないので、二つとも DLL とし、golem は各 DLL を作ったときの import library でリンクする。
+組んだ `golem.exe` は、PE の AMD64 であることを確かめ、依存する DLL を一覧にしたうえで、DLL だけを置いた場所からシステムだけの PATH で `golem --version` を動かす。
+
+`native` ジョブは、`scripts/windows/outputs.ps1` で二つの入力から出力を作り、成果物として残す。
+一つは [root ADR 0682](adr/0682-bibtex-to-csl-json.md) の I3 の入力を `golem import bibtex` で変換した CSL-JSON で、もう一つは `examples/driver/sample` を `html`、`epub`、`text` の対象へ組んだ出力である。
+入力は、名前に空白、日本語、補助平面の文字を含む作業場所へ写してから組む。
+一覧の各行は、相対パス、長さ、元のバイト列の SHA-256 と、golem の各実行の終了コードである。
+改行、時刻、ZIP の順序は、比較の前に加工しない。
+
+`compare` ジョブは、`scripts/windows/compare.sh` で両 OS の一覧をそれぞれのファイルから計算し直し、二つが等しいことを確かめる。
+一覧とファイルの食い違い、空の一覧、片方だけのファイル、長さか SHA-256 の違い、終了コードの違いは、どれも失敗にする。
+違いがあれば、最初に違うバイトの位置と両方のハッシュを示す。
+比較の前に、`scripts/windows/compare-test.sh` が、改行だけ、ZIP の中の時刻だけが違う負例で比較が失敗することを確かめる（[root ADR 0668](adr/0668-native-windows-ci.md) の `root_adr0668_i1_raw`）。
+
 ### パスの描画のベンチマーク
 
 SVG の図版のパスを PDF に描く速さは、`scripts/bench/path-drawing/` の本で測る（[ADR 0439](adr/0439-benchmark-path-drawing.md)）。
