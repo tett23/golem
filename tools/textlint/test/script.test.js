@@ -91,7 +91,7 @@ describe("scripts/ci/textlint.sh", { concurrency: true }, () => {
   });
 
   test("I1 I2 I3: a change of a document is checked again", async () => {
-    const dir = repo({ "docs/a.md": CLEAN, "docs/diagnostics.md": CLEAN, "manual/x.gm": CLEAN });
+    const dir = repo({ "docs/a.md": CLEAN, "docs/diagnostics/01.md": CLEAN, "manual/x.gm": CLEAN });
     assert.equal((await run(dir)).status, 0);
     const before = cacheLines(dir);
     assert.equal(before.length, 3);
@@ -99,7 +99,7 @@ describe("scripts/ci/textlint.sh", { concurrency: true }, () => {
     const plain = await uncached(dir);
     assert.equal(plain.status, 1);
     assert.deepEqual(await run(dir), plain);
-    // I2: only the key of docs/diagnostics.md is left
+    // I2: only the key of docs/diagnostics/01.md is left
     assert.equal(cacheLines(dir).length, 1);
     assert.ok(before.includes(cacheLines(dir)[0]));
     // a document that reported and reports nothing again gets its key back

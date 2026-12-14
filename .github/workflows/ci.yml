@@ -600,10 +600,10 @@ jobs:
         run: |
           scripts/gen-parser.sh
           git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
-      # the modules that embed VERSION in golem-driver and docs/diagnostics.md in
+      # the modules that embed VERSION in golem-driver and docs/diagnostics/*.md in
       # golem-evaluate in place of Template Haskell, on tests-rest-a (docs/adr/0203,
       # root ADR 0434, root ADR 0457)
-      - name: Generated modules match VERSION and docs/diagnostics.md
+      - name: Generated modules match VERSION and docs/diagnostics/
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           sh scripts/gen-embedded.sh

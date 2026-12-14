@@ -1,4 +1,4 @@
-// docs/**/*.md (but the ADRs, docs/diagnostics.md and the records),
+// docs/**/*.md (but the ADRs, docs/diagnostics/*.md and the records),
 // README.md, CONTRIBUTING.md and extensions/README.md. The severity is written notice, not お知らせ,
 // as in the developer manual (docs/manual-policy.md).
 "use strict";

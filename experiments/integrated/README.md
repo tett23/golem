@@ -37,7 +37,7 @@ node experiments/integrated/check.mjs "$(cabal list-bin golem-cli:exe:golem)"
 `bleed = 0` をすでに書いた人に、G07002 は「bleed を書いてください」と案内する。
 正の塗り足しを明示するよう案内すると、設定の何を直せばよいかが分かる。
 [発行箇所](../../modules/golem-driver/src/Golem/Driver.hs) の `cropMarkDiagnostics` は従来と同じ条件で G07002 を出す。
-そのメッセージを「style.toml の [page] の bleed に 0 より大きい長さを書いてください」とし、[diagnostics の G07002](../../docs/diagnostics.md#g07002) と CLI の `explain` もそろえる。
+そのメッセージを「style.toml の [page] の bleed に 0 より大きい長さを書いてください」とし、[diagnostics の G07002](../../docs/diagnostics/07.md#g07002) と CLI の `explain` もそろえる。
 [golem-pdf ADR 0004](../../docs/golem-pdf/adr/0004-crop-marks-and-bleed.md) の「診断」は以前の文言を指定している。
 [Golem ADR 0332 の草案](../../docs/adr/0332-positive-bleed-in-japanese-crop-mark-message.md) は、同じエラーコードでこの文言だけを変更する。
 

@@ -122,7 +122,7 @@ golem build
 
 コマンドとオプションの一覧は [仕様書の「CLI」の節](./docs/specifications.md#cli) にある。
 原稿の記法は [docs/markup.md](./docs/markup.md) に、`manifest.toml` と `style.toml` の設定は [docs/specifications.md](./docs/specifications.md) にある。
-diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagnostics.md](./docs/diagnostics.md) にあり、`golem explain <コード>` でも表示できる。
+diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagnostics/](./docs/diagnostics/diagnostics.md) にあり、`golem explain <コード>` でも表示できる。
 
 ## Development
 
@@ -314,8 +314,8 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 scripts/gen-parser.sh
 ```
 
-golem-driver が埋め込む `VERSION` と golem-evaluate が埋め込む `docs/diagnostics.md` も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
-どちらかのファイルを変えたら、同じ変更で生成し直す。
+golem-driver が埋め込む `VERSION` と golem-evaluate が埋め込む `docs/diagnostics/` の文書も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
+これらのファイルを変えたら、同じ変更で生成し直す。
 golem-font に依存するパッケージは、wasm で組むために Template Haskell を使わない（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 
 ```bash
@@ -495,7 +495,7 @@ API の計測では不足するコミットを同じリポジトリの origin �
 変更が README、CONTRIBUTING、調査記録など、ビルドやテストが読まないと確認した文書だけなら、CI はビルドとテストを省く（[root ADR 0681](docs/adr/0681-docs-only-ci.md)）。
 文書、ADR、監査とベンチマークの記録の検査は続ける。
 `scripts-linux` は action の固定を確かめ、Node の準備とスクリプトのテストを省く。
-コード、設定、ビルドやテストが読む文書（たとえば `docs/diagnostics.md`）が一つでも変わると、CI はビルドとテストを実行する。
+コード、設定、ビルドやテストが読む文書（たとえば `docs/diagnostics/` の文書）が一つでも変わると、CI はビルドとテストを実行する。
 
 プルリクエストでは、ベース側のスクリプトが分岐点からヘッドまでの差分を分類する。
 既存ブランチへの push では、push の前後のコミットを比べる。
@@ -515,7 +515,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
   `main` への push では省く。
 - `textlint`：`tools/textlint/` の規則のテストを実行し、`docs/` の文書（ADR と記録を除く）、README.md、CONTRIBUTING.md、変更で加わった ADR、二つのマニュアルの原稿の表記を textlint で検査する（`scripts/ci/textlint.sh`、[docs/adr/0036](./docs/adr/0036-textlint-for-documents.md)）。
   何も報告しなかったファイルのキーをキャッシュに保つ（[docs/adr/0258](./docs/adr/0258-textlint-per-file-jobs-and-a-cache-of-clean-results.md)）。
-- `anchors`：`docs/diagnostics.md` か `modules/golem-evaluate/src/Golem/Evaluate/Explain.hs` を変えたプルリクエストと `main` への push で、GitHub の API が描いた `docs/diagnostics.md` の HTML に、すべての diagnostic のコードの見出しの `id`（`user-content-g01017` の形）があることを確かめる（`scripts/ci/github-anchors.sh`）。
+- `anchors`：`docs/diagnostics/` の文書か `modules/golem-evaluate/src/Golem/Evaluate/Explain.hs` を変えたプルリクエストと `main` への push で、GitHub の API が描いた `docs/diagnostics/` の各文書の HTML に、その文書のすべての diagnostic のコードの見出しの `id`（`user-content-g01017` の形）があることを確かめる（`scripts/ci/github-anchors.sh`）。
   API から引けないフォークのコミットは飛ばし、`main` への push で確かめる（[docs/adr/0235](./docs/adr/0235-check-the-manual-wat-example-the-diagnostic-anchors-and-the-alloy-models-in-ci.md)）。
 
 #### コードのワークフロー（ci.yml）
@@ -557,7 +557,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 80 個を選んだ CI の結果は、[行の帯の区間の列挙テストの計測記録](docs/benchmarks/2026-12-05-strip-interval-test-samples.md) にある。
 
 ビルドの後に、生成物と出力を確かめる。
-生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics.md` と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。
+生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics/` の文書と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。
 `scripts/determinism.sh` の出力を作り、その中で `manual/` と `manual-dev/` を notice も含めて diagnostic を一つも出さずに組む。
 
 x86-64 では、さらに次のことを行う。

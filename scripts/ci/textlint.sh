@@ -12,11 +12,11 @@
 # ADRs cannot change and are never checked.
 #
 # The profiles in tools/textlint/config/:
-#   docs         docs/**/*.md but the ADRs, docs/diagnostics.md and the
+#   docs         docs/**/*.md but the ADRs, docs/diagnostics/*.md and the
 #                records (docs/audit/, docs/audits/, docs/benchmark/,
 #                docs/benchmarks/, docs/ci-timings/); README.md;
 #                CONTRIBUTING.md; extensions/README.md
-#   diagnostics  docs/diagnostics.md
+#   diagnostics  docs/diagnostics/*.md
 #   adr          the ADRs added since BASE
 #   manual       manual/**/*.gm
 #   manual-dev   manual-dev/**/*.gm
@@ -101,9 +101,9 @@ ADR='(^|/)adr/'
 
 # shellcheck disable=SC2046
 each docs $(git ls-files -- 'docs/*.md' README.md CONTRIBUTING.md extensions/README.md |
-  grep -v -E "$RECORDS|$ADR|^docs/diagnostics\.md$")
+  grep -v -E "$RECORDS|$ADR|^docs/diagnostics/")
 # shellcheck disable=SC2046
-each diagnostics $(git ls-files -- docs/diagnostics.md)
+each diagnostics $(git ls-files -- 'docs/diagnostics/*.md')
 
 BASE=${1-}
 if [ -z "$BASE" ]; then

@@ -342,7 +342,7 @@ runBundledEntry checked kind limit action language phase handler at initial =
       Just (_, cost, st') | cost < 0 -> Just (Left (negativeCost at name op), 0, st')
       outcome -> outcome
 
--- | The closing words of the codes of Golem's errors (docs/diagnostics.md).
+-- | The closing words of the codes of Golem's errors (docs/diagnostics/).
 golemError :: Text
 golemError = "Golem の誤りです。この入力を添えて報告してください"
 

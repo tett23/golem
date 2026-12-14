@@ -278,7 +278,7 @@ LSP は、プロジェクトの使う [code: .emet] と [code: \[functions.requi
 ## diagnostics のコード
 
 Emet の diagnostic のコードは、[code: E] と 5 桁の数字である。[index reading="Eのこーど": E のコード]
-形は [code: G] のコードと同じで、上 2 桁が段階、下 3 桁が段階の中の番号であり、番号は 100 から使う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/diagnostics.md]（docs/diagnostics.md）]
+形は [code: G] のコードと同じで、上 2 桁が段階、下 3 桁が段階の中の番号であり、番号は 100 から使う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/diagnostics/diagnostics.md]（docs/diagnostics/diagnostics.md）]
 
 | 上 2 桁 | 段階 | 主なモジュール |
 | --- | --- | --- |

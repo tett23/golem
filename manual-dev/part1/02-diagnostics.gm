@@ -131,7 +131,7 @@ diagnostic のコードは、[code: G] か [code: E] の後に 5 桁の数字を
 番号の 000 から 099 は、以前の 4 桁のコードを写したものに取っておき、新しいコードには 100 から 999 を割り当てる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0061-five-digit-diagnostic-codes.md]（docs/adr 0061「diagnostic のコードを、段階の 2 桁と番号の 3 桁の 5 桁にする」）]
 4 桁のコードは、段階の 2 桁と番号の 2 桁のあいだに [code: 0] を一つ足せば 5 桁のコードになる（[code: G0258] は [code: G02058]）。
 監査の記録などコミットの後に書き換えない文書には、4 桁のコードが残っている。
-[code: E] で始まるコードは関数を書く言語 Emet の diagnostic のもので、その段階の表は第[ref-number emet]章の「[ref-title emet-codes]」の節と [code: docs/diagnostics.md] にある。
+[code: E] で始まるコードは関数を書く言語 Emet の diagnostic のもので、その段階の表は第[ref-number emet]章の「[ref-title emet-codes]」の節と [code: docs/diagnostics/diagnostics.md] にある。
 
 | 上 2 桁 | 段階 | 主なモジュール |
 | --- | --- | --- |
@@ -171,8 +171,9 @@ Golem の文書の対象外であり、[code: golem explain] も説明を持た�
 
 ## diagnostic のコードの説明
 
-コードごとの意味、主な原因、直し方は、[code: docs/diagnostics.md] の一つの Markdown のファイルにまとめてある。
-[code: golem explain] は、この文書の節をそのまま表示する。[index reading="golem explain": golem explain][note: [style :url: https://github.com/tett23/golem/blob/main/docs/diagnostics.md]（docs/diagnostics.md「diagnostic のコード」）、[style :url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0005-explain-diagnostic-codes.md]（golem-cli ADR 0005「診断のコードの説明を golem explain で表示する」）]
+コードごとの意味、主な原因、直し方は、[code: docs/diagnostics/] の Markdown のファイルにまとめてある。
+すべてのコードに共通する決まりは [code: diagnostics.md] に書き、コードの節は上 2 桁の段階ごとに、[code: 01.md] から [code: 10.md] と、Emet の [code: e01.md] から [code: e07.md] に置く。
+[code: golem explain] は、これらの文書の節をそのまま表示する。[index reading="golem explain": golem explain][note: [style :url: https://github.com/tett23/golem/blob/main/docs/diagnostics/diagnostics.md]（docs/diagnostics/diagnostics.md「diagnostic のコード」）、[style :url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0005-explain-diagnostic-codes.md]（golem-cli ADR 0005「診断のコードの説明を golem explain で表示する」）]
 
 ```sh
 $ golem explain G07030    # 一つのコードの説明
@@ -208,7 +209,7 @@ $ echo $?
 
 例のコードは、出した diagnostics のうち文書にあるコードの最小のものである。
 JSON の形式には加えない。
-LSP は、文書にあるコードの diagnostic の [code: codeDescription] に、[code: main] の [code: docs/diagnostics.md] の節の URL（[code: …/docs/diagnostics.md#g01017] の形）を付ける。
+LSP は、文書にあるコードの diagnostic の [code: codeDescription] に、[code: main] の [code: docs/diagnostics/] の段階の文書の節の URL（[code: …/docs/diagnostics/01.md#g01017] の形）を付ける。
 
 説明の文書は golem-evaluate に埋め込まれている。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）]
 埋め込みは、[code: scripts/gen-embedded.sh] が文書から生成してコミットしたモジュール [code: Golem.Evaluate.Explain.Embedded] で行う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
@@ -224,10 +225,10 @@ warning はビルドを止めないが、入稿やデプロイの前に直すべ
 notice は、誤りではないが書き手が知っておいたほうがよいことを表し、直さなくてよい。
 
 notice を、ログの水準の info（情報を流すだけの出力）と同じものと読むと、扱いを誤る。
-notice は、原稿か設定に理由があって出る diagnostic であり、ほかの diagnostic と同じくコードを持ち、[code: docs/diagnostics.md] に説明の節がある。
+notice は、原稿か設定に理由があって出る diagnostic であり、ほかの diagnostic と同じくコードを持ち、[code: docs/diagnostics/] の文書に説明の節がある。
 Golem の info は、notice の下に別に設けた重大度であり、この章の「info」の節で説明する。
 LSP の重大度には notice がないので、LSP では [code: Information] に写しているが、これは写す先の都合である。
-使い手のマニュアルと [code: docs/diagnostics.md] は、同じ重大度を「お知らせ」と書いている。
+使い手のマニュアルと [code: docs/diagnostics/] の文書は、同じ重大度を「お知らせ」と書いている。
 
 notice には、ほかの二つと違う性質が三つある。
 
@@ -274,7 +275,7 @@ lint の規則（G05xxx）は notice を出さない。
 
 info は、notice の下の重大度である。[index reading=いんふぉ: info][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0104-info-severity.md]（docs/adr 0104「diagnostic の重大度 info を notice の下に設ける」）]
 組版の規則どおりに処理系が行ったことの記録で、書き手が知らなくても困らないものを表す。
-使い手のマニュアルと [code: docs/diagnostics.md] は「情報」と書いている。
+使い手のマニュアルと [code: docs/diagnostics/] の文書は「情報」と書いている。
 
 notice と info を分ける基準は、書き手がそれを知る必要があるかどうかである。
 原稿か設定に理由があり、書き手が知っておいたほうがよいもの（効果のない書き方、廃止予定の書き方、書いた意図と違う結果になったものなど）は notice にする。
@@ -369,4 +370,4 @@ Golem は 1.0.0 から、JSON の diagnostics と diagnostic のコードの互�
 - [code: G] で始まる使用中のコードの意味は変えない。1.x のあいだ、コードを廃止せず、分けず、重大度を error の側へ上げない。コードを足すことと、重大度を下げることはある。
 - [code: E] で始まる Emet のコードは約束しない。Emet は 1.x のあいだ実験的な機能である。
 
-コードと重大度の約束は、CI の [code: changes] ジョブの [code: scripts/ci/diagnostic-codes.sh] が、直前のリリースの [code: docs/diagnostics.md] と比べて確かめる（第[ref-number ci-jobs]章）。
+コードと重大度の約束は、CI の [code: changes] ジョブの [code: scripts/ci/diagnostic-codes.sh] が、直前のリリースの [code: docs/diagnostics/] の文書と比べて確かめる（第[ref-number ci-jobs]章）。

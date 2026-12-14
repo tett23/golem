@@ -54,7 +54,7 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 - [code: scripts/ci/unsafe-io.sh]：[code: unsafePerformIO] とその仲間を使う定義が、[code: scripts/ci/unsafe-io-allowed.txt] に残す理由とともに書いたものだけであること（第[ref-number purity]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
 - [code: scripts/ci/rts-capabilities.sh]：[code: modules/] の下の Haskell のコードが [code: setNumCapabilities] を呼ばないこと、[code: -threaded] でビルドする実行ファイルとテストのスイートが [code: -with-rtsopts=-N] でリンクされること。GHC は最後の [code: -with-rtsopts] だけを使うので、最後のものが [code: -N] で始まることを求める。
 - [code: scripts/ci/abi-version.sh]：プラグインの ABI のバージョンが、直前のリリースのタグからの ABI の変更に合っていること。CDDL と [code: Golem.Doc.Validate] がコメントと空白を除いてリリースと同じならバージョンも同じで、違えばバージョンが一つ上がっていなければならない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0052-plugin-abi-version-bump-rule.md]（docs/adr の ADR 0052「プラグインの ABI のバージョンは、リリースしたバージョンからだけ上げる」）] 直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、ABI のバージョンを変えるときは直前のリリースの [code: docs/compatibility.md] に予告の見出しがあり、[code: VERSION] が直前のリリースの patch なら ABI を変えていないことも確かめる（第[ref-number plugins]章の「[ref-title plugin-abi-notice]」）。
-- [code: scripts/ci/diagnostic-codes.sh]：直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、直前のリリースの [code: docs/diagnostics.md] で使用中の [code: G] のコードが今も使用中で、重大度が error の側へ上がっていないこと。[code: E] のコードは比べない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
+- [code: scripts/ci/diagnostic-codes.sh]：直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、直前のリリースの [code: docs/diagnostics/] の文書で使用中の [code: G] のコードが今も使用中で、重大度が error の側へ上がっていないこと。[code: E] のコードは比べない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
 
 [code: incomplete-patterns.sh] と [code: rts-capabilities.sh] は、.cabal を cabal と同じように読む。
 セクションとフィールドの名前の大文字と小文字を区別せず、フィールドの名前の下に字下げした行もそのフィールドの値とする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md]（docs/adr の ADR 0069「CI の検査のスクリプトを、素朴な書き換えで迂回できないようにする」）]
@@ -80,7 +80,7 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 [code: modules/] の下のファイルを [code: docs/] へ移すと、移動元が消えたことでビルドの結果が変わりうるので、ビルドする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0070-changed-paths-without-rename-detection.md]（docs/adr の ADR 0070「変更のパスを取るときにリネームの検出を切り、移動元のパスも数える」）]
 
 [code: needs-build.sh] は、変更が README、CONTRIBUTING、調査記録など、入力に使わないと確認した文書だけなら [code: false] を書く。
-[code: docs/diagnostics.md] やマニュアルの原稿のように、ビルドやテストが読む文書を変えたときは [code: true] を書く。
+[code: docs/diagnostics/] の文書やマニュアルの原稿のように、ビルドやテストが読む文書を変えたときは [code: true] を書く。
 判定器が見つからないときや差分を取得できないときも、ビルドとテストを実行する。
 
 [code: changes] が [code: false] を出すと、ビルドとテストのジョブは省かれる。

@@ -230,7 +230,7 @@ LSP には [code: --verbose] に当たる設定がないので、info はつね�
 今の LSP は組版をしないので、G07047 のようなレイアウトの info は載らない。
 
 プロジェクトの段階の diagnostics のうち、どのファイルも指さないものは [code: manifest.toml] に載せる。
-文書にあるコードの diagnostic には、[code: codeDescription] に [code: docs/diagnostics.md] の節の URL が付く。
+文書にあるコードの diagnostic には、[code: codeDescription] に [code: docs/diagnostics/] の文書の節の URL が付く。
 エディタによっては、この URL を開くリンクとして表示する。
 
 ## プラグインと LSP

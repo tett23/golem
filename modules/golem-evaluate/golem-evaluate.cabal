@@ -10,9 +10,9 @@ build-type:         Simple
 -- read by the tests that compare it with the module that
 -- scripts/gen-embedded.sh generates (docs/adr/0203, root ADR 0434): the
 -- explanations of the diagnostic codes (golem-cli ADR 0005), a symbolic
--- link to docs/diagnostics.md
+-- link to docs/diagnostics/
 extra-source-files:
-  diagnostics.md
+  diagnostics/*.md
 
 -- plugins (docs/adr/0199, root ADR 0434): the plugins of golem-plugin
 -- (wasmtime). Without it, Golem.Evaluate.Plugins of src-no-plugins/
@@ -69,7 +69,7 @@ library
   else
     hs-source-dirs:  src-no-plugins
 
--- root ADR 0600 I3: the sections of docs/diagnostics.md
+-- root ADR 0600 I3: the sections of docs/diagnostics/
 test-suite golem-evaluate-test
   import:           warnings
   type:             exitcode-stdio-1.0

@@ -726,7 +726,7 @@ before = shift (-1)
 ## 文法の後の検査
 
 文法が読んでも、次の検査が誤りにするものがある。
-コードの意味と直し方は [docs/diagnostics.md](../diagnostics.md) にある。
+コードの意味と直し方は [docs/diagnostics/](../diagnostics/diagnostics.md) の文書（Emet のコードは `e01.md` から `e07.md`）にある。
 
 | 検査 | diagnostic |
 | --- | --- |

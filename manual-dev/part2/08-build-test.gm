@@ -140,7 +140,7 @@ tasty は [code: SKIP] を通ったテストとして数えるので、最後の
 テストを切り替える環境変数（[code: GOLEM_REQUIRE_EXTERNAL_TOOLS] や [code: GOLEM_PD_BOOKS]）は、golem-test-support の [code: envFlag] で読み、値が [code: 1] のときだけ有効にする。
 [code: 0] や [code: yes] は、付けていないのと同じである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0074-test-switches-by-environment-variables.md]（ADR 0074「テストを切り替える環境変数の値の読み方をそろえ、省いたテストを数える」）]
 
-テストのうち、[code: docs/diagnostics.md] の節とソースのコードの一致を確かめるのは golem-driver のテストである（第[ref-number docs]章）。
+テストのうち、[code: docs/diagnostics/] の文書の節とソースのコードの一致を確かめるのは golem-driver のテストである（第[ref-number docs]章）。
 
 ## パーサーを生成する
 
@@ -161,8 +161,8 @@ CI の [code: build] ジョブは、[code: scripts/gen-parser.sh] を実行し�
 
 ## 埋め込むモジュールを生成する
 
-golem-driver はリポジトリのルートの [code: VERSION] を、golem-evaluate は [code: docs/diagnostics.md] を、生成してコミットしたモジュールで埋め込む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
-[code: VERSION] は [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] に、[code: docs/diagnostics.md] は [code: modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs] になる。
+golem-driver はリポジトリのルートの [code: VERSION] を、golem-evaluate は [code: docs/diagnostics/] の文書を、生成してコミットしたモジュールで埋め込む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
+[code: VERSION] は [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] に、[code: docs/diagnostics/] の文書は [code: modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs] になる。
 どちらかのファイルを変えたら、同じ変更で生成し直して生成物もコミットする。
 
 ```sh

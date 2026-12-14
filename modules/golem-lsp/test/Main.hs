@@ -139,7 +139,7 @@ tests =
       movedReferencesTests,
       multiRootTests,
       positionEnumTests,
-      testCase "no codeDescription for a code outside docs/diagnostics.md (golem-cli ADR 0005)" $
+      testCase "no codeDescription for a code outside docs/diagnostics/ (golem-cli ADR 0005)" $
         codeDescriptionUrl (DiagnosticCode "X001") @?= Nothing,
       testCase "definition: label across files, import path, namespaced variable" $ do
         ws <- openWorkspace root

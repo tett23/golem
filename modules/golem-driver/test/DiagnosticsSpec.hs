@@ -9,13 +9,13 @@ import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Driver
-import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, codeDescriptionUrl, explainHint, lookupExplanation, parseCatalog)
-import Golem.Evaluate.Explain.Embedded (documentText)
+import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, codeDescriptionUrl, explainHint, lookupExplanation, parseCatalog, partFile)
+import Golem.Evaluate.Explain.Embedded (documentTexts)
 import Golem.Layout.Paginate (ColumnSetAt (..), PageOut, PageOutAt (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
@@ -615,20 +615,25 @@ explainTests =
   testGroup
     "explanations of the diagnostic codes (golem-cli ADR 0005)"
     [ testGroup
-        "the generated module of docs/diagnostics.md (docs/adr/0203)"
-        [ testCase "documentText is docs/diagnostics.md byte for byte" $ do
-            -- modules/golem-driver/diagnostics.md links to docs/diagnostics.md
-            file <- BS.readFile "diagnostics.md"
+        "the generated module of docs/diagnostics/ (docs/adr/0203)"
+        [ testCase "documentTexts are the documents of docs/diagnostics/ byte for byte" $ do
+            -- modules/golem-driver/diagnostics links to docs/diagnostics
+            names <- sort . filter (".md" `isSuffixOf`) <$> listDirectory "diagnostics"
+            files <- mapM (\n -> (,) ("docs/diagnostics/" <> n) <$> BS.readFile ("diagnostics" </> n)) names
             assertBool
-              "Golem.Evaluate.Explain.Embedded differs from docs/diagnostics.md; run sh scripts/gen-embedded.sh"
-              (TE.encodeUtf8 documentText == file),
-          testCase "documentText has the form of the catalog, with a section or more" $
-            case parseCatalog documentText of
-              Left e -> assertFailure ("docs/diagnostics.md breaks the form of the catalog: " <> T.unpack e)
-              Right es -> assertBool "no section" (not (null es))
+              "Golem.Evaluate.Explain.Embedded differs from docs/diagnostics/; run sh scripts/gen-embedded.sh"
+              ([(path, TE.encodeUtf8 doc) | (path, doc) <- documentTexts] == files),
+          testCase "every document of documentTexts has the form of the catalog, with a section or more in all" $ do
+            assertBool "no document" (not (null documentTexts))
+            sections <- forM documentTexts $ \(path, doc) -> case parseCatalog path doc of
+              Left e -> assertFailure (path <> " breaks the form of the catalog: " <> T.unpack e)
+              Right es -> pure es
+            assertBool "no section" (not (all null sections)),
+          testCase "docs/diagnostics/diagnostics.md holds the rules and no section" $
+            fmap (fmap length . parseCatalog "docs/diagnostics/diagnostics.md") (lookup "docs/diagnostics/diagnostics.md" documentTexts) @?= Just (Right 0)
         ],
       testGroup
-        "docs/diagnostics.md covers the codes in the sources"
+        "docs/diagnostics/ covers the codes in the sources"
         [ testCase "every code in the sources is in the catalog and in use" $ do
             used <- sourceCodes
             assertBool "no code found in the sources" (not (null used))
@@ -664,11 +669,11 @@ explainTests =
           testCase "ADR 0389 A1: the paragraph of the profile-dependent codes names every code of profileDependentCodes, G07127 and G07128 among them" $ do
             let dependent = [c | DiagnosticCode c <- profileDependentCodes]
                 -- the line after the one that names profileDependentCodes
-                listed = case dropWhile (not . ("重大度がプロファイルで変わるコードは" `T.isPrefixOf`)) (T.lines documentText) of
+                listed = case dropWhile (not . ("重大度がプロファイルで変わるコードは" `T.isPrefixOf`)) (T.lines rules) of
                   _ : l : _ -> l
                   _ -> ""
             assertBool "G07127 and G07128 are profile-dependent" (all (`elem` dependent) ["G07127", "G07128"])
-            [c | c <- dependent, not (("[" <> c <> "](#" <> T.toLower c <> ")") `T.isInfixOf` listed)] @?= []
+            [c | c <- dependent, not (("[" <> c <> "](" <> T.pack (partFile c) <> "#" <> T.toLower c <> ")") `T.isInfixOf` listed)] @?= []
             fmap exTitle (lookupExplanation "G07127") @?= Just "キャプションの字下げが行の幅を使い切ります"
             fmap exTitle (lookupExplanation "G07128") @?= Just "傍注の字下げが傍注の領域の幅を使い切ります",
           testCase "the infos of the catalog are infoCodes (docs/adr 0104)" $ do
@@ -750,28 +755,34 @@ explainTests =
       testGroup
         "the form of the document"
         [ testCase "two good sections give their titles, statuses and bodies" $
-            case parseCatalog (T.unlines (preamble <> inUse "G01001" <> retired "G02044")) of
+            case parseCatalog part (T.unlines (preamble <> inUse "G01001" <> retired "G01044")) of
               Left e -> assertFailure (T.unpack e)
               Right es -> do
-                map exCode es @?= ["G01001", "G02044"]
-                map exTitle es @?= ["G01001 の題", "G02044 の題"]
+                map exCode es @?= ["G01001", "G01044"]
+                map exTitle es @?= ["G01001 の題", "G01044 の題"]
                 map exStatus es @?= [InUse, Retired]
-                map exBody es @?= [T.intercalate "\n" (dropLast (inUse "G01001")), T.intercalate "\n" (dropLast (retired "G02044"))],
+                map exBody es @?= [T.intercalate "\n" (dropLast (inUse "G01001")), T.intercalate "\n" (dropLast (retired "G01044"))],
           bad "no 直し方" (preamble <> inUse "G01001" <> without "### 直し方" (inUse "G01002")) "## G01002",
           bad "no title" (preamble <> inUse "G01001" <> without "G01002 の題" (inUse "G01002")) "## G01002",
           bad "no status" (preamble <> inUse "G01001" <> without "- 状態: 使用中" (inUse "G01002")) "## G01002",
           bad "a bad severity" (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: 致命的" else l) (inUse "G01002")) "- 重大度: 致命的",
           testCase "お知らせ is a severity (golem-syntax ADR 0002)" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: お知らせ" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
+            fmap (map exCode) (parseCatalog part (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: お知らせ" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
           testCase "a severity by the preflight rules, with the default of print (golem-cli ADR 0006)" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: プリフライトの設定による（print では警告）" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
+            fmap (map exCode) (parseCatalog part (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: プリフライトの設定による（print では警告）" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
           testCase "情報 is a severity (docs/adr 0104)" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: 情報" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
+            fmap (map exCode) (parseCatalog part (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: 情報" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
           bad "a severity that is none of the five" (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: ヒント" else l) (inUse "G01002")) "- 重大度: ヒント",
           bad "out of order" (preamble <> inUse "G01002" <> inUse "G01001") "## G01001",
           bad "a code twice" (preamble <> inUse "G01001" <> inUse "G01001") "## G01001",
           testCase "a retired section without 主な原因 is accepted" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> retired "G02044"))) @?= Right ["G02044"]
+            fmap (map exCode) (parseCatalog "docs/diagnostics/02.md" (T.unlines (preamble <> retired "G02044"))) @?= Right ["G02044"],
+          bad "a section in the document of another stage" (preamble <> inUse "G01001" <> inUse "G02001") "## G02001",
+          badAt "docs/diagnostics/diagnostics.md" "a section in the document of the rules" (preamble <> inUse "G01001") "## G01001",
+          testCase "an E code is in e and the two digits of its stage, a G code in the two digits" $
+            map partFile ["E01100", "E05108", "G01001", "G02003", "G10001"] @?= ["e01.md", "e05.md", "01.md", "02.md", "10.md"],
+          testCase "an E code is in the document of its stage" $
+            fmap (map exCode) (parseCatalog "docs/diagnostics/e05.md" (T.unlines (preamble <> inUse "E05108"))) @?= Right ["E05108"]
         ],
       testGroup
         "lookup, hint and URL"
@@ -785,11 +796,17 @@ explainTests =
             explainHint [d "X001"] @?= ""
             explainHint [] @?= "",
           testCase "a code's description URL points at its section on main" $ do
-            codeDescriptionUrl (DiagnosticCode "G01017") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics.md#g01017"
+            codeDescriptionUrl (DiagnosticCode "G01017") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics/01.md#g01017"
+            codeDescriptionUrl (DiagnosticCode "G02003") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics/02.md#g02003"
+            codeDescriptionUrl (DiagnosticCode "E05108") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics/e05.md#e05108"
             codeDescriptionUrl (DiagnosticCode "X001") @?= Nothing
         ]
     ]
   where
+    -- The rules, without the sections (docs/diagnostics/diagnostics.md).
+    rules = fromMaybe "" (lookup "docs/diagnostics/diagnostics.md" documentTexts)
+    -- The document of the stage 01, for the sections of the tests of the form.
+    part = "docs/diagnostics/01.md"
     -- The lines of 主な原因 and 直し方 of a body, without the blank lines at the end (root ADR 0428).
     causeAndFixOf = reverse . dropWhile T.null . reverse . dropWhile (/= "### 主な原因") . T.lines
     preamble = ["# 診断のコード", "", "前書き。", "", "## 番号の区分", "", "表。", ""]
@@ -797,8 +814,9 @@ explainTests =
     retired c = ["## " <> c, "", c <> " の題", "", "- 重大度: エラー", "- 状態: 廃止", "", "### 意味", "", "廃止した。", "", "### 直し方", "", "代わりに書く。", ""]
     dropLast xs = take (length xs - 1) xs
     without l = filter (/= l)
-    bad name ls at = testCase (name <> " is rejected with the line number") $
-      case parseCatalog (T.unlines ls) of
+    bad = badAt part
+    badAt path name ls at = testCase (name <> " is rejected with the line number") $
+      case parseCatalog path (T.unlines ls) of
         Right _ -> assertFailure "accepted"
         Left e -> do
           let n = last [i | (i, l) <- zip [1 :: Int ..] ls, l == at]

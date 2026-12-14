@@ -343,7 +343,7 @@ README は、そのどれかが変わったときに、同じプルリクエス�
 仕様書から ADR を参照するときは、ADR のファイルへのリンクを付ける。
 新しい用語を導入したら、[docs/glossary.md](./docs/glossary.md) にも加える。
 
-[docs/diagnostics.md](./docs/diagnostics.md) を変えたら、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs` もコミットする。
+[docs/diagnostics/](./docs/diagnostics/diagnostics.md) の文書を変えたら、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs` もコミットする。
 golem-driver は、この生成したモジュールで文書を埋め込む（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 生成し直すのを忘れると、golem-driver のテストと CI の `build` ジョブが失敗する。
 
@@ -364,9 +364,9 @@ ADR を実装して使い手から見える振る舞いが変わるときは同�
 
 ビルドやテストが `docs/` の下の文書を読むようにしたときは、その文書を `scripts/ci/needs-build.sh` の一覧に加える。
 一覧にない文書は docs だけの変更として扱われ、変えてもビルドが走らない。
-コードの中では、文書のパスを一つの文字列（`"../../docs/diagnostics.md"` のような形）で書く。
+コードの中では、文書のパスを一つの文字列（`"../../docs/diagnostics/01.md"` のような形）で書く。
 CI の `changes` ジョブは、そうした文字列を拾って一覧と照らし合わせる（[docs/adr/0021](./docs/adr/0021-docs-workflow-and-ci-gate.md)）。
-パスを `"docs" </> "diagnostics.md"` のように組み立てるときは、その行に `-- docs-refs: docs/diagnostics.md` の注釈で読む文書を書く。
+パスを `"docs" </> "diagnostics" </> "01.md"` のように組み立てるときは、その行に `-- docs-refs: docs/diagnostics/01.md` の注釈で読む文書を書く。
 `"docs"` という文字列を含む行に注釈がないと、同じジョブ（`scripts/ci/docs-refs.sh`）が失敗する（[docs/adr/0069](./docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md)）。
 
 すべてのパッケージは、網羅していない `case` と関数の定義を `-Werror=incomplete-patterns` でエラーにする（[docs/adr/0027](./docs/adr/0027-exhaustive-command-dispatch-by-types.md)）。

@@ -219,7 +219,7 @@ inspectAsOpt =
     (choice "表示の種類" [("cst", AsCst), ("ast", AsAst), ("ir", AsIr), ("cbor", AsCbor)])
     (long "as" <> value AsCst <> metavar "cst|ast|ir|cbor" <> help "表示するもの（既定は cst）")
 
-{- | A diagnostic code documented in docs/diagnostics.md, in any case, put
+{- | A diagnostic code documented in docs/diagnostics/, in any case, put
 into upper case (golem-cli ADR 0005); anything else is the message of the
 error. golem explain checks every code it is given, after the parsing of the
 arguments, so that it reports every bad one (golem-cli ADR 0009).

@@ -437,7 +437,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 
 - **DVI 出力**：DVI のフォントモデルは OpenType のグリフの置換と配置（GSUB と GPOS）を表現できず、モダンな組版と両立しない。PDF を直接生成する。
 - **Markdown のインライン記法**：強調などのインライン要素はすべて角括弧のコマンド記法で書く。行指向の軽量記法はブロック層（見出し、リスト、定義リスト）に限って残す。
-- **マクロ**：構文 `[!` と `@!` の予約のみ行い、実装しない。予約された記法を書くと [G01100](diagnostics.md#g01100) になる（[ADR 0115](adr/0115-reserved-syntax-code.md)）。導入する場合も hygienic な AST 変換[^hygienic]に限り、テキスト置換型は採らない。
+- **マクロ**：構文 `[!` と `@!` の予約のみ行い、実装しない。予約された記法を書くと [G01100](diagnostics/01.md#g01100) になる（[ADR 0115](adr/0115-reserved-syntax-code.md)）。導入する場合も hygienic な AST 変換[^hygienic]に限り、テキスト置換型は採らない。
 - **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **改ページの大域の最適化**：改ページは、段落の行分割のような大域の最適化をせず、先頭から順に詰める方式とする。見開きの単位の最適化と段の高さの調整も行わない。これらを扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
@@ -915,7 +915,7 @@ golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ
 golem-evaluate は golem-emet に依存し、関数の要求を処理するハンドラを持ち、`.gm` が使う関数の表を golem-emet から作る（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 関数の表の型は golem-eval が持ち、golem-eval は golem-emet に依存しない。
 
-golem-driver は、リポジトリの根の `VERSION` を、golem-evaluate は `docs/diagnostics.md` を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Driver.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
+golem-driver は、リポジトリの根の `VERSION` を、golem-evaluate は `docs/diagnostics/` の文書を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Driver.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 生成したモジュールが元のファイルとバイト単位で一致することは、golem-driver のテストと CI の `build` ジョブが確かめる。
 golem-font に依存するパッケージでは、Template Haskell を使わない。
 wasm の GHC は Template Haskell の splice を評価するときに依存のパッケージを読み込み、golem-font が import する例外処理のタグ `__c_longjmp` を扱えないためである。
@@ -5223,8 +5223,8 @@ G03251 のメッセージは、書式の最初の見本の書き換え先を示�
 
 | 書き方 | 代わりの書き方 | エラー |
 | --- | --- | --- |
-| `{{` と `}}` | `\{` と `\}` | [G03250](diagnostics.md#g03250) |
-| `{1}`、`{一}`、`{①}`、`{a}`、`{A}`、`{i}`、`{I}`、`{イ}`、`{ア}` | `{n:arabic}`、`{n:kanji}`、`{n:circled}`、`{n:lower-alpha}`、`{n:upper-alpha}`、`{n:lower-roman}`、`{n:upper-roman}`、`{n:iroha}`、`{n:aiueo}` | [G03251](diagnostics.md#g03251) |
+| `{{` と `}}` | `\{` と `\}` | [G03250](diagnostics/03.md#g03250) |
+| `{1}`、`{一}`、`{①}`、`{a}`、`{A}`、`{i}`、`{I}`、`{イ}`、`{ア}` | `{n:arabic}`、`{n:kanji}`、`{n:circled}`、`{n:lower-alpha}`、`{n:upper-alpha}`、`{n:lower-roman}`、`{n:upper-roman}`、`{n:iroha}`、`{n:aiueo}` | [G03251](diagnostics/03.md#g03251) |
 
 `[lists]` の値の誤りは、`style.toml` を読むときに G03022 とする。
 
@@ -5707,7 +5707,7 @@ running-head = { position = "top-outside", content = ["{meta.title}", "{heading.
 柱の書式の各行は、「差し込みのある書式」の一つであり、文字、エスケープ、差し込みからなる。
 差し込みは `{` と `}` で囲み、文字の `{` と `}` は `\{` と `\}` で書く。
 柱の差し込みは数の差し込みではないので、表記を書けない。
-旧記法の `{{` と `}}` は、`style.toml` を読むときにエラー（[G03252](diagnostics.md#g03252)）とし、ビルドを止める（[ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)）。
+旧記法の `{{` と `}}` は、`style.toml` を読むときにエラー（[G03252](diagnostics/03.md#g03252)）とし、ビルドを止める（[ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)）。
 エラーは行ごとに一つで、位置はその行の値である。
 
 | 差し込み | 値 |
@@ -6985,7 +6985,7 @@ PDF では、図番号とキャプションを、画像の下（縦組みでは�
   - G07039 を抑制する単位は、`silence-notices` と `--no-notices` による本の全体である。
 - キャプションが占める格子の行の数が段の行の数に達し、画像を置く行が残らない場合はエラー（G07038）とする。
 
-PDF の組版で、縮める前の図版の行の送りの方向の長さが sp に切り捨てて 0 になる場合は、エラー（[G07135](diagnostics.md#g07135)）とし、その図版をページに置かない（[root ADR 0440](adr/0440-reject-figures-of-zero-extent-across-the-lines.md)）。
+PDF の組版で、縮める前の図版の行の送りの方向の長さが sp に切り捨てて 0 になる場合は、エラー（[G07135](diagnostics/07.md#g07135)）とし、その図版をページに置かない（[root ADR 0440](adr/0440-reject-figures-of-zero-extent-across-the-lines.md)）。
 縮める前の長さは、回り込ませない図版と回した図版では上の最初の手順の長さ、回り込ませる図版では `width` に画像の縦横の比を掛けた長さである。
 `width` が極めて小さい図版と、行の方向に極端に長い画素の比を持つ図版がこれに当たる。
 番号とキャプションの有無と、格子への配置か自由な配置かによらない。
@@ -7032,7 +7032,7 @@ caption-gap = "0.5zw"
 `side` のキャプションが占める格子の行の数が段の行の数を超える図版も、G07038 とする。
 
 `side` のキャプションの行の長さは、段の行の長さから、縮めた後の画像の行の方向の長さと `caption-gap` を引いた長さである。
-その長さが、キャプションの文字の大きさ（段落スタイル `caption` の `size`）の 4 字に満たなければ、警告の [G07148](diagnostics.md#g07148) を出し、そのキャプションを `below` で置く。
+その長さが、キャプションの文字の大きさ（段落スタイル `caption` の `size`）の 4 字に満たなければ、警告の [G07148](diagnostics/07.md#g07148) を出し、そのキャプションを `below` で置く。
 回り込ませる図版のキャプションの行の長さは画像の幅と同じなので、`side` の回り込ませる図版は、いつも G07148 で `below` になる。
 番号もキャプションも無い図版には、G07148 を出さない。
 G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲットに含む `golem build` で出す。
@@ -7042,8 +7042,8 @@ G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲット
 `center` と `end` は、行の空きを伸ばさずに改行し、各行を行の長さの中で中央か終わりに寄せる。
 
 引数の値の誤りは、評価のエラーとし、その図版を出力に置かない。
-`caption-position` の値が `above`、`below`、`side` のどれでもなければ [G02305](diagnostics.md#g02305)、`caption-align` の値が `start`、`center`、`end` のどれでもなければ [G02306](diagnostics.md#g02306) である。
-`caption-gap` は、寸法として読めなければ [G02307](diagnostics.md#g02307)、負なら [G02308](diagnostics.md#g02308) である。
+`caption-position` の値が `above`、`below`、`side` のどれでもなければ [G02305](diagnostics/02.md#g02305)、`caption-align` の値が `start`、`center`、`end` のどれでもなければ [G02306](diagnostics/02.md#g02306) である。
+`caption-gap` は、寸法として読めなければ [G02307](diagnostics/02.md#g02307)、負なら [G02308](diagnostics/02.md#g02308) である。
 一つの図版に誤りが二つ以上あれば、それぞれを引数の位置に出す。
 `[figures]` の欄の値の誤りは、ほかの欄と同じく `style.toml` の diagnostic（G03006 など）で拒む。
 
@@ -7061,7 +7061,7 @@ HTML と EPUB は、次のように書く。
 ### 図番号と題の文字スタイル
 
 図版のキャプションの図番号と題には、`[figures]` の `number-style` と `title-style` で、別々の文字スタイルを当てられる（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
-値は `[character-styles]` にある文字スタイルの名前で、無い名前は `style.toml` の [G03013](diagnostics.md#g03013) である。
+値は `[character-styles]` にある文字スタイルの名前で、無い名前は `style.toml` の [G03013](diagnostics/03.md#g03013) である。
 二つとも書かなければ、今までどおり、図番号にも題にも段落スタイル `caption` だけが当たる。
 
 ```toml
@@ -7109,8 +7109,8 @@ HTML と EPUB では、`number-style` を図番号の `span.number` に、`title
 論理構造では、最初の部分が `Figure` の内容で、後の部分はアーティファクトである。
 
 `split` の値の誤りは、評価のエラーとし、その図版を出力に置かない。
-整数でなければ [G02309](diagnostics.md#g02309)、2 より小さければ [G02310](diagnostics.md#g02310) である。
-`split` は `wrap`、`rotate`、`spread`、`extent` のどれとも一緒に書けず、一緒に書いた組ごとに [G02312](diagnostics.md#g02312) とする（組の全体は「[見開きと裁ち落としの図版](#見開きと裁ち落としの図版)」）。
+整数でなければ [G02309](diagnostics/02.md#g02309)、2 より小さければ [G02310](diagnostics/02.md#g02310) である。
+`split` は `wrap`、`rotate`、`spread`、`extent` のどれとも一緒に書けず、一緒に書いた組ごとに [G02312](diagnostics/02.md#g02312) とする（組の全体は「[見開きと裁ち落としの図版](#見開きと裁ち落としの図版)」）。
 G02312 の位置は、組の二つの引数のうち原稿で後に書いた引数で、値によらず二つを書けば組とする（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 
 HTML と EPUB は、`split` の図版を分けず、一つの画像として置く。
@@ -7136,18 +7136,18 @@ HTML と EPUB は、`split` の図版を分けず、一つの画像として置�
 図版を置くページには、本文の行も注も置かない。
 `extent` と `spread` の図版を置くページには、柱、ノンブル、マスターページのフレーム、マスターページのパス、それらのフレームの枠を置かない。
 隠しノンブルは置く。
-`[page]` の `layout` が `single` の本の `spread` は、警告の [G07149](diagnostics.md#g07149) を出し、`extent` の一ページの図版として置く。
+`[page]` の `layout` が `single` の本の `spread` は、警告の [G07149](diagnostics/07.md#g07149) を出し、`extent` の一ページの図版として置く。
 
 `extent` と `spread` の図版のキャプションは、版面の中に、画像に重ねて置く。
 `above` なら最初のページの版面の始まり（横組みで上、縦組みで右）に、`below` なら最後のページの版面の終わりに置き、行の長さは版面の行の長さ、揃えは `caption-align` とする。
 `below` のキャプションの最後の行は、版面の最後の格子の行に載る。
-`extent` か `spread=true` の図版の `caption-position` の引数に `side` を書くと、エラー（[G02313](diagnostics.md#g02313)）とする。
+`extent` か `spread=true` の図版の `caption-position` の引数に `side` を書くと、エラー（[G02313](diagnostics/02.md#g02313)）とする。
 `[figures]` の `caption-position` が `side` のときは、`extent` と `spread` の図版には当てず、`below` とする。
 
-`extent` の値が `trim` でも `bleed` でもなければ [G02311](diagnostics.md#g02311)、`spread` の値が `true` でも `false` でもなければ [G02314](diagnostics.md#g02314) とする（[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)）。
+`extent` の値が `trim` でも `bleed` でもなければ [G02311](diagnostics/02.md#g02311)、`spread` の値が `true` でも `false` でもなければ [G02314](diagnostics/02.md#g02314) とする（[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)）。
 `wrap`（G02030）、`rotate`（G02087）、`spread`（G02314）の値の誤りは、引数ごとに一つずつ出す。
 
-一つの図版に一緒に書けない二つの引数の組は、次のとおりで、組ごとに [G02312](diagnostics.md#g02312) を一つ出す。
+一つの図版に一緒に書けない二つの引数の組は、次のとおりで、組ごとに [G02312](diagnostics/02.md#g02312) を一つ出す。
 
 - `split` と、`wrap`、`rotate`、`spread`、`extent` のどれか。
 - `spread` か `extent` と、`wrap`、`rotate`、`width` のどれか。
@@ -7394,7 +7394,7 @@ HTML と EPUB では回り込ませる図版も回り込ませない図版とし
 `@figure` に `rotate=true` を書くと、PDF で図版とキャプションを一緒に 90 度回し、本文を持たない一ページに置く（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回すのは書き手が指定したときだけであり、自動では回さない。
 `rotate` の値が `true` でも `false` でもない場合はエラー（G02087）とする。
-`rotate=true` と `wrap` を両方書いた場合は、両立しない引数の組のエラー（[G02312](diagnostics.md#g02312)）とする（[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)）。
+`rotate=true` と `wrap` を両方書いた場合は、両立しない引数の組のエラー（[G02312](diagnostics/02.md#g02312)）とする（[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)）。
 `rotate` は意味論 IR の `Figure` の八つめの要素（真偽値）に入る。
 
 - 縦組みでは右に 90 度回し、図版の上の辺をページの右に向ける。横組みでは左に 90 度回し、図版の上の辺をページの左に向ける（JLReq §2.3.2）。ページの奇数と偶数では変えない。
@@ -7795,12 +7795,15 @@ LSP は書きかけのファイルを常に扱うので、最初の構文エラ�
 `golem explain`、`silence-notices`、`silence-info` は、`E` のコードも受け付ける（[docs/adr/0160](adr/0160-emet-function-language-core.md)）。
 コードの形の誤りのメッセージは、`G` か `E` の後に 5 桁の数字を続けることを示す（[docs/adr/0176](adr/0176-e-code-shape-message.md)）。
 
-diagnostic のコードの一覧と、コードごとの意味、原因、直し方は [docs/diagnostics.md](diagnostics.md) にまとめる（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。
-docs/diagnostics.md は golem-evaluate の `Golem.Evaluate.Explain` に埋め込み（[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）、`golem explain <コード>` はその節をそのまま表示する。
+diagnostic のコードの一覧と、コードごとの意味、原因、直し方は `docs/diagnostics/` の文書にまとめる（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。
+すべてのコードに共通する決まり（節の形、番号の区分、notice と info のコードの一覧、使っていない番号）は [docs/diagnostics/diagnostics.md](diagnostics/diagnostics.md) に書く。
+コードの節は、コードの上 2 桁の段階ごとの文書に置く。
+`G01` から `G10` で始まるコードは `01.md` から `10.md` に（`G02003` は [docs/diagnostics/02.md](diagnostics/02.md)）、`E01` から `E07` で始まるコードは `e01.md` から `e07.md` に（`E05108` は [docs/diagnostics/e05.md](diagnostics/e05.md)）置く。
+`docs/diagnostics/` の文書は golem-evaluate の `Golem.Evaluate.Explain` に埋め込み（[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）、`golem explain <コード>` はその節をそのまま表示する。
 埋め込みには、`scripts/gen-embedded.sh` が生成してコミットしたモジュールを使う（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
-そのため、docs/diagnostics.md を変えたら、同じ変更でこのスクリプトを走らせ、生成し直したモジュールもコミットする。
-節の形（題、重大度、状態、意味、主な原因、直し方）は golem-driver のテストが検査し、形の崩れた文書は CI を通らない。
-新しいコードを足すときは、同じ変更で docs/diagnostics.md に説明を足す。
+そのため、`docs/diagnostics/` の文書を変えたら、同じ変更でこのスクリプトを走らせ、生成し直したモジュールもコミットする。
+節の形（題、重大度、状態、意味、主な原因、直し方）と、節がそのコードの段階の文書にあることは golem-driver のテストが検査し、形の崩れた文書は CI を通らない。
+新しいコードを足すときは、同じ変更でその段階の文書に説明を足す。
 使わなくなったコードは、節を消さずに状態を廃止にする。
 
 評価の段階のコードのうち G02001 から G02043、G02060、G02061 は、出す条件、メッセージ、位置を [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md) が定める。
@@ -7818,7 +7821,7 @@ G02035（`@table` のコマンドを指した CSV の誤り）は、G02085 に�
 人が読む形式では、表のファイルの位置を `data/sizes.tsv:3:1` の形で表示する。
 
 ソースで使うコードがすべて使用中の節を持ち、使用中の節のコードがすべてソースで使われていることは、golem-driver のテストが確かめる。
-プラグインが出す diagnostic のコードは、docs/diagnostics.md の対象外である。
+プラグインが出す diagnostic のコードは、`docs/diagnostics/` の文書の対象外である。
 プラグインのコードは `<プラグインの宣言の名前>/<英小文字で始まり、英小文字、数字、- だけからなる列>` の形で、Golem のコードとは重ならない（「プラグイン」の節）。
 
 ### 段階ごとの位置と文言
@@ -8005,7 +8008,7 @@ diagnostic の重大度は、エラー、警告、notice、info の四つであ�
 notice は、誤りではないが書き手が知っておいたほうがよいことを表し、直さなくてよい。
 notice は終了コードに影響せず、プロファイルで重大度が変わらず、出力のバイト列を変えない。
 notice の重大度は、人が読む形式では `notice`、JSON の形式では `"severity":"notice"` と書き、LSP では `Information` に写す。
-notice のコードは `Golem.Syntax.Diagnostic.noticeCodes` に一箇所で並べ、docs/diagnostics.md の重大度が「お知らせ」のコードと一致することを golem-driver のテストが確かめる。
+notice のコードは `Golem.Syntax.Diagnostic.noticeCodes` に一箇所で並べ、`docs/diagnostics/` の文書の重大度が「お知らせ」のコードと一致することを golem-driver のテストが確かめる。
 lint の規則（G05xxx）は notice を出さない。
 
 info は notice より下の重大度であり、組版の規則どおりに処理系が行ったことのうち、書き手が知らなくても困らないものの記録を表す（[docs/adr/0104](adr/0104-info-severity.md)）。
@@ -8018,7 +8021,7 @@ info は、`golem build`、`golem check`、`golem lint` に `--verbose`（`-v`�
 人が読む形式でも JSON の形式でも同じであり、二つの形式で出す diagnostic の集合は同じである。
 info は終了コードに影響せず、プロファイルで重大度が変わらない。
 info の重大度は、人が読む形式では `info`、JSON の形式では `"severity":"info"` と書き、LSP では `Hint` に写す。
-info のコードは `Golem.Syntax.Diagnostic.infoCodes` に一箇所で並べ、docs/diagnostics.md の重大度が「情報」のコードと一致することを golem-driver のテストが確かめる。
+info のコードは `Golem.Syntax.Diagnostic.infoCodes` に一箇所で並べ、`docs/diagnostics/` の文書の重大度が「情報」のコードと一致することを golem-driver のテストが確かめる。
 lint の規則、プラグイン、プリフライト（G09xxx）は info を出さない。
 info を出すのは、段の先頭で捨てた行アキ（G07047）と、`.emet` の関数のシグネチャの閉じた列にある、本体で使わない要求（E05108、[ADR 0161](adr/0161-emet-requirements-and-driver-handlers.md)）だけである。
 
@@ -8119,11 +8122,11 @@ JSON の形式では、事実を持つ diagnostic にだけ、書いた順にキ
 
 ### golem explain の案内
 
-人が読む形式で diagnostics を出した後に、docs/diagnostics.md にあるコードが一つでもあれば、標準エラー出力に `コードの説明は golem explain <コード> で表示できます（例: golem explain G01017）` の一行を加える。
-例のコードは、出した diagnostics のうち docs/diagnostics.md にあるコードの最小のものである。
+人が読む形式で diagnostics を出した後に、`docs/diagnostics/` の文書にあるコードが一つでもあれば、標準エラー出力に `コードの説明は golem explain <コード> で表示できます（例: golem explain G01017）` の一行を加える。
+例のコードは、出した diagnostics のうち `docs/diagnostics/` の文書にあるコードの最小のものである。
 例を選ぶときは notice のコードも数え、抑制した後に残った diagnostics から選ぶ。
 この行は一度だけ加え、`--format json` には加えない。
-LSP は、docs/diagnostics.md にあるコードの diagnostic の `codeDescription` に、`main` の `docs/diagnostics.md` の節の URL（`…/docs/diagnostics.md#g01017` の形）を付ける。
+LSP は、`docs/diagnostics/` の文書にあるコードの diagnostic の `codeDescription` に、`main` のその段階の文書の節の URL（`…/docs/diagnostics/01.md#g01017`、`…/docs/diagnostics/e05.md#e05108` の形）を付ける。
 
 ## コメント
 
@@ -9874,9 +9877,9 @@ height = "10mm"
 - `[paths]` か `[frames]` のパスに、長さが 0 の部分パス（すべての点が同じ位置にあるもの）がある：部分パスごとに G03312。
 - マスターページの `paths` に挙げたパスに線と塗りの指定が無い：マスターページと名前ごとに G03313（警告）。
 - 左右固定モードで `x-from` が `inside` か `outside`：フレームと同じく G03288。
-- アンカーポイントの部分パス番号か節点番号が範囲外：該当する番号の位置に [G03324](diagnostics.md#g03324)。
-- `position-anchor` の `path` が `[paths]` に無い：`path` の位置に [G03325](diagnostics.md#g03325)。
-- `position-anchor` の `point` が指定したパスの `anchors` に無い：`point` の位置に [G03326](diagnostics.md#g03326)。
+- アンカーポイントの部分パス番号か節点番号が範囲外：該当する番号の位置に [G03324](diagnostics/03.md#g03324)。
+- `position-anchor` の `path` が `[paths]` に無い：`path` の位置に [G03325](diagnostics/03.md#g03325)。
+- `position-anchor` の `point` が指定したパスの `anchors` に無い：`point` の位置に [G03326](diagnostics/03.md#g03326)。
 
 ### 原稿のパス
 
@@ -11207,10 +11210,10 @@ PDF のルビ内の注の配置は未対応であり、「既知の不具合」�
 - `[note 名前]` は、同じファイルの `@note 名前` を、`@note` の前でも後でも引ける。一つの `@note` を指せる `[note 名前]` は一つだけである。
 - `@note` はブロックを置ける場所ならどこにでも書け、出力に何も置かない。
 - 注の番号は `[note 名前]` の位置で振り、本体は `@note` の位置で評価する（その位置までの `@set` の値を読む）。
-- `@note` には属性を付けられず、本体の段落にも `@style` を付けられない（[G02013](diagnostics.md#g02013)）。本体の段落の `@lang` は書ける。
-- 本体に置けるのは段落だけである。段落でないブロックは報告して除く（[G02141](diagnostics.md#g02141)）。改ページの仲間も、段落の前の行に続けて書いて同じまとまりにしたもの（「続けて書いたブロックコマンドと本体」の節）を含め、一つごとに報告して除く（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
-- 名前の未定義（[G02137](diagnostics.md#g02137)）、使われない本文（[G02138](diagnostics.md#g02138)）、一つの本文を二つの印から指すこと（[G02139](diagnostics.md#g02139)）、名前の重複（[G02140](diagnostics.md#g02140)）、名前の数の誤り（[G02142](diagnostics.md#g02142)）、名前に使えない字（[G02178](diagnostics.md#g02178)）、式で書いた名前（[G02116](diagnostics.md#g02116)）、本体のない `@note`（[G02143](diagnostics.md#g02143)）はエラーとする。
-- `[note 名前: 本文]` のように名前と散文スロットを両方書くと、散文スロットの数の誤り（[G02038](diagnostics.md#g02038)）とする。
+- `@note` には属性を付けられず、本体の段落にも `@style` を付けられない（[G02013](diagnostics/02.md#g02013)）。本体の段落の `@lang` は書ける。
+- 本体に置けるのは段落だけである。段落でないブロックは報告して除く（[G02141](diagnostics/02.md#g02141)）。改ページの仲間も、段落の前の行に続けて書いて同じまとまりにしたもの（「続けて書いたブロックコマンドと本体」の節）を含め、一つごとに報告して除く（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
+- 名前の未定義（[G02137](diagnostics/02.md#g02137)）、使われない本文（[G02138](diagnostics/02.md#g02138)）、一つの本文を二つの印から指すこと（[G02139](diagnostics/02.md#g02139)）、名前の重複（[G02140](diagnostics/02.md#g02140)）、名前の数の誤り（[G02142](diagnostics/02.md#g02142)）、名前に使えない字（[G02178](diagnostics/02.md#g02178)）、式で書いた名前（[G02116](diagnostics/02.md#g02116)）、本体のない `@note`（[G02143](diagnostics/02.md#g02143)）はエラーとする。
+- `[note 名前: 本文]` のように名前と散文スロットを両方書くと、散文スロットの数の誤り（[G02038](diagnostics/02.md#g02038)）とする。
 
 どちらの書き方でも、注の本文は段落の並びであり、段落の中はインラインの要素に限る。
 リストやコードなどの段落でないブロックを注の本文に置くことは扱わない（[docs/roadmap.md](roadmap.md)）。
@@ -11229,16 +11232,16 @@ PDF のルビ内の注の配置は未対応であり、「既知の不具合」�
 
 ラベルは、次の規則に従う。
 
-- `label` の値は、`@label` と同じ字（英小文字、数字、`-`、`_`）の語で書く。誤りは [G02026](diagnostics.md#g02026) とし、注はラベルのないまま残す。
+- `label` の値は、`@label` と同じ字（英小文字、数字、`-`、`_`）の語で書く。誤りは [G02026](diagnostics/02.md#g02026) とし、注はラベルのないまま残す。
 - `[note 名前]` と `[endnote 名前]` にも `label` を書ける。`@note` と `@endnote` の定義には、ラベルを付けない。
-- `@note 名前` と `@endnote 名前` の名前はファイルの中の名前であり、ラベルではない。`[ref-number 名前]` でこの名前を引くと、存在しないラベルへの参照（[G04003](diagnostics.md#g04003)）とする。
-- 注のラベルは、`@label` のラベルと同じ名前の集まりに入る。重複は、ブロックのラベルの重複と同じく [G04001](diagnostics.md#g04001) とする。
-- 注は題を持たない。`[ref-title ...]` で注を参照すると、題を持たない要素の参照（[G04006](diagnostics.md#g04006)）とする。
+- `@note 名前` と `@endnote 名前` の名前はファイルの中の名前であり、ラベルではない。`[ref-number 名前]` でこの名前を引くと、存在しないラベルへの参照（[G04003](diagnostics/04.md#g04003)）とする。
+- 注のラベルは、`@label` のラベルと同じ名前の集まりに入る。重複は、ブロックのラベルの重複と同じく [G04001](diagnostics/04.md#g04001) とする。
+- 注は題を持たない。`[ref-title ...]` で注を参照すると、題を持たない要素の参照（[G04006](diagnostics/04.md#g04006)）とする。
 
 `[ref-number ラベル]` の値は、その出力で注の印に振った番号に等しい数（Number）である。
 `numbering = "page"` の PDF では、物理ページごとの番号である。
 ページを持たない出力では、本の通し番号である。
-このとき、[G03259](diagnostics.md#g03259) は今までどおり本に一度だけ出し、参照があっても増やさない。
+このとき、[G03259](diagnostics/03.md#g03259) は今までどおり本に一度だけ出し、参照があっても増やさない。
 参照には、印の書式を写さない。
 `mark-format` の番号の前後の字も、`{n:kanji}` などの番号の表記も写さず、番号はほかの数と同じ表記で組む。
 書き手が、参照の前後に「注」などの字を書く。
@@ -11289,7 +11292,7 @@ S1 は、`"page"` の注に、本の全体の通し番号（`"book"` と同じ�
 - 本文の印は、1 から N までの番号の印を、実際の文字スタイル、大きさ、縦横、書式で測り、その最大の幅を予約する。`mark-format` の表記で表せない番号は、表せない番号の印と同じく算用数字で書いた印として測る。印の文字スタイルと大きさは、本文の印の規則（`mark-style`、印の位置の文字）で決まる。
 - 予約は印ごとに求める。予約を分けるのは、印の実効のスタイル（文字スタイルを当てた結果の書体、大きさ、トラッキングなど）、縦組みか横組みか、番号の前後の文字（`mark-format` の差し込みの前と後）である。
 - 脚注の本文の先頭の印と、傍注の本文の先頭の番号も、同じ規則で予約する。この印は、`body-mark-style` の文字スタイルを当てた一つの箱として組み、注の本文の基準線に置く。`body-mark-style` がなければ、注の本文の文字のまま組む。印の中では行を分けず、アキ量のセットの空きを入れない。
-- 章末の注（`placement = "chapter-end"`）の一覧の印も、注の本文の先頭の印と同じく予約する。一覧では、ページの違う注が同じ番号を持ちうる。番号が重なる場合の警告は、後述の [G07132](diagnostics.md#g07132) の規則に従う。
+- 章末の注（`placement = "chapter-end"`）の一覧の印も、注の本文の先頭の印と同じく予約する。一覧では、ページの違う注が同じ番号を持ちうる。番号が重なる場合の警告は、後述の [G07132](diagnostics/07.md#g07132) の規則に従う。
 - 注のない本は、何も予約しない。
 - 章末の注（`[endnote]`）のチャネルは、ページごとの番号を取らず、印の幅も予約しない（「章末の注（`[endnote]`）」の節）。
 
@@ -11299,15 +11302,15 @@ S1 は、`"page"` の注に、本の全体の通し番号（`"book"` と同じ�
 注の本文の先頭の印は、本文の印と同じ番号を取る。
 番号の印は予約した幅の箱の行の始まりの側に寄せて描き、短い番号の後ろには予約した幅との差が空く。
 
-`mark-format` の表記で表せない番号の [G07102](diagnostics.md#g07102) は、PDF ではページごとの番号で調べる。
+`mark-format` の表記で表せない番号の [G07102](diagnostics/07.md#g07102) は、PDF ではページごとの番号で調べる。
 仮の番号は、表記で表せなくても誤りにしない。
 ただし、HTML、EPUB、プレーンテキストのいずれかをターゲットに含むビルドは、仮の番号も調べる。
 
 HTML、EPUB、プレーンテキストは、固定したページを持たないので、ページごとの番号を振れない。
-これらの出力では、[G03259](diagnostics.md#g03259) の警告を出し、S1 の仮の番号（本の全体の通し番号）で注を組む。
+これらの出力では、[G03259](diagnostics/03.md#g03259) の警告を出し、S1 の仮の番号（本の全体の通し番号）で注を組む。
 警告は注か傍注がある本に一度だけ出し、PDF を同時に作る場合も PDF のページ別番号は変えない（[root ADR 0402](adr/0402-define-page-local-note-fallback-diagnostics.md)）。
 
-PDF の `placement = "chapter-end"` と組み合わせ、同じ章末注一覧の中で番号が重なる場合は、[G07132](diagnostics.md#g07132) の警告をその章で一度出す。
+PDF の `placement = "chapter-end"` と組み合わせ、同じ章末注一覧の中で番号が重なる場合は、[G07132](diagnostics/07.md#g07132) の警告をその章で一度出す。
 位置は最初に番号が重なる注の原稿位置で、PDF はページ別番号のまま生成する。
 固定ページを持たない媒体には、この重複番号の警告を出さない。
 
@@ -11365,7 +11368,7 @@ body-mark-style = "strong"
 本文の印の大きさは、`mark-style` が指す文字スタイルの `size` で指定する。
 `mark-style` を書かない場合は `[character-styles.note-mark]` の `size` を指定する。
 
-`[notes]` の旧記法 `mark-size` は、`style.toml` を読むときにエラー（[G03253](diagnostics.md#g03253)）とし、ビルドを止める（[ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)）。
+`[notes]` の旧記法 `mark-size` は、`style.toml` を読むときにエラー（[G03253](diagnostics/03.md#g03253)）とし、ビルドを止める（[ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)）。
 位置は `mark-size` の値で、メッセージは移す先として印の文字スタイル（`mark-style` の名前、書かなければ `note-mark`）の `size` を示す。
 四つの旧記法（`[lists]` の `numbers` の二つ、柱の書式、`mark-size`）のどれかを書いた `style.toml` は、ほかの検査をせずに旧記法のエラーだけを報告する。
 そのため、`mark-size` と印の文字スタイルの `size` を両方書いた本も、以前の競合の G03006（[ADR 0214](adr/0214-mark-size-conflict-names-the-style-that-writes-the-size.md)）ではなく G03253 だけを出す。
@@ -11417,7 +11420,7 @@ HTML と EPUB は、本文の参照（`noteref`）と注の一覧の戻りのリ
 `mark-style` と `body-mark-style` は HTML と EPUB では使わず、印の大きさと書体は CSS とリーダーが決める。
 プレーンテキストの印は、`mark-format` によらず、横書きで `*1`、縦書きで `※1` とする（[golem-text ADR 0001](golem-text/adr/0001-plain-text-output.md)）。
 
-番号が書式の表記で表せない注（`note-symbols` の 8 番、`circled` の 51 番など）は、その注の位置でエラー（[G07102](diagnostics.md#g07102)）とする。
+番号が書式の表記で表せない注（`note-symbols` の 8 番、`circled` の 51 番など）は、その注の位置でエラー（[G07102](diagnostics/07.md#g07102)）とする。
 PDF、HTML、EPUB、プレーンテキストのどれを組んでも報告し、どれも書かない。
 `numbering = "page"` で調べる番号は、「ページごとの注の番号」に書く。
 記号の連なりが尽きた後に記号を重ねること、算用数字に戻ることはしない。
@@ -11448,7 +11451,7 @@ heading-style = "note"
 
 `heading-style` の段落スタイルは、`body-style` が注の本文に当てるキーのうち、`keep-first-lines`、`keep-last-lines`、`keep-all-lines` を除くものを、一覧の見出しに当てる。
 行取りと、見出しの直後で改ページしない規則は、キーを書いても 2 の階層の見出しのままである。
-段落スタイルの `size` は版面の文字の大きさを超えられない（[G03011](diagnostics.md#g03011)）ので、見出しを本文より大きく組みたい本は、キーを書かずに `[headings.2]` の `size` を変える。
+段落スタイルの `size` は版面の文字の大きさを超えられない（[G03011](diagnostics/03.md#g03011)）ので、見出しを本文より大きく組みたい本は、キーを書かずに `[headings.2]` の `size` を変える。
 
 配置先別の設定では、`[notes.footnote]` の `body-style` を脚注本文に、`[notes.chapter-end]` の `body-style` を章末注本文に当てる（[root ADR 0404](adr/0404-separate-footnote-and-chapter-end-styles.md)）。
 章末注一覧の見出しは `[notes.chapter-end]` の `heading-style` で指定する。
@@ -11462,7 +11465,7 @@ heading-style = "note"
 [ADR 0366](adr/0366-note-body-styles.md) の「注の印には本文の指定を伝えない」は、本文の印についての規則である。
 注の本文の先頭の印は注の本文の行の中で組むので、`body-mark-style` を書かなければ、`body-style` の書体と大きさで組む。
 
-二つのキーの名前が、組み込みにも `style.toml` にもない段落スタイルなら、エラー（[G03013](diagnostics.md#g03013)）とする。
+二つのキーの名前が、組み込みにも `style.toml` にもない段落スタイルなら、エラー（[G03013](diagnostics/03.md#g03013)）とする。
 `[notes]` は本に一つなので、原稿の `@style-def` の段落スタイルは指せない。
 ただし、ファイルが `@style-def` で同じ名前の段落スタイルを定義し直した場合は、ページの下の脚注は注のあるファイルの定義で、章末の注の一覧は章の最後のファイルの定義で組む。
 HTML、EPUB、プレーンテキストでは二つのキーを使わない。
@@ -11501,7 +11504,7 @@ HTML と EPUB の注の一覧は、次のように書く。
 
 - `<section class="notes">` の最初に `<h2>` で見出しを置き、目次とナビゲーション文書には入れない。
 - 本文の参照の `href` と、一覧の注から本文の参照へ戻るリンクは、文書をまたぐときは相手の文書への相対のリンクになる。
-- id は `note-N` と `noteref-N` とする。`numbering = "file"` で番号が章の中で重なる場合は、章の中のファイルの順番 k（1 から）を入れて `note-k-N` と `noteref-k-N` とする（[G03027](diagnostics.md#g03027)）。
+- id は `note-N` と `noteref-N` とする。`numbering = "file"` で番号が章の中で重なる場合は、章の中のファイルの順番 k（1 から）を入れて `note-k-N` と `noteref-k-N` とする（[G03027](diagnostics/03.md#g03027)）。
 - 一覧の注は、EPUB では `<aside epub:type="footnote">`、HTML では `<aside role="doc-footnote">` で書き、本文の段落ごとに `<p>` を置き、本文の参照へ戻るリンクを最初の `<p>` の先頭に置く。一つの段落の注も `<p>` で包む。
 - `style.css` は `section.notes aside p` の上下の余白、字下げ、行頭の余白を 0 にし、一つの段落の注の見た目を `<p>` で包む前と同じにする。
 
@@ -11576,7 +11579,7 @@ PDF のページ下の脚注は、注の印を含む行か見出しと同じペ�
 二つ以上の段落の注は、ブロックコマンド `@endnote 名前` に本文を書き、本文の位置に `[endnote 名前]` を書く。
 `@endnote` と `[endnote 名前]` の規則と diagnostic は、「脚注」の節の `@note` と `[note 名前]` と同じである。
 ただし、名前の集まりは脚注と別であり、`[endnote 名前]` は同じファイルの `@endnote 名前` だけを引く。
-`[note 名前]` から `@endnote` を、`[endnote 名前]` から `@note` を引くことはできず、名前の未定義（[G02137](diagnostics.md#g02137)）と使われない本文（[G02138](diagnostics.md#g02138)）になる。
+`[note 名前]` から `@endnote` を、`[endnote 名前]` から `@note` を引くことはできず、名前の未定義（[G02137](diagnostics/02.md#g02137)）と使われない本文（[G02138](diagnostics/02.md#g02138)）になる。
 一つのファイルの diagnostic は、脚注のものを先に、章末の注のものを後に出す。
 
 章末の注は、脚注と傍注と別のチャネルであり、番号を別に数える。
@@ -11600,10 +11603,10 @@ PDF のページ下の脚注は、注の印を含む行か見出しと同じペ�
 値の誤りは `[notes]` と同じく扱う（表にない値は G03006、ない文字スタイルと段落スタイルは G03013）。
 本文の印の文字スタイル（`mark-style`）の `position` の規則（G03125）も、`[notes]` と同じである。
 
-`numbering = "page"` は、章末の一覧に物理ページの番号を振る意味がないので、設定の誤り（[G03278](diagnostics.md#g03278)）とし、ビルドを止める。
+`numbering = "page"` は、章末の一覧に物理ページの番号を振る意味がないので、設定の誤り（[G03278](diagnostics/03.md#g03278)）とし、ビルドを止める。
 位置は `numbering` の値である。
 LSP の補完は、`numbering` の値に `"page"` を出さない。
-`numbering = "file"` で、二つ以上のファイルからなる章の二つ以上のファイルに章末の注があれば、ターゲットによらず [G03027](diagnostics.md#g03027) の警告を出す。
+`numbering = "file"` で、二つ以上のファイルからなる章の二つ以上のファイルに章末の注があれば、ターゲットによらず [G03027](diagnostics/03.md#g03027) の警告を出す。
 
 章末の注の一覧は、`placement = "chapter-end"` の脚注の一覧と同じ規則で組む（「注の配置」の節）。
 違いは次のとおりである。
@@ -11813,8 +11816,8 @@ CSL-JSON は、文献管理ソフトが書き出せる標準の形式である�
 - 位置引数のすべてを、書いた順に書誌データのキーとして読む。キーは名前か文字列で書き、`[= ...]` の値が文字列でもよい。`*[式]` で配列を展開してもよい。
 - `page` は引用した文献の頁である。値は 0 以上の整数（`page=5`）、0 以上の端を持つ範囲（`page=5...7`）、空でない文字列（`page=xii`、`page="5f."`）のいずれかである。
 - `page` は、キーが一つの引用にだけ書ける。文献ごとに頁が要るときは、`[cites: [cite a page=5]|[cite b page=7]]` で一つの印にまとめられる。
-- 散文スロットは取らない（[G02038](diagnostics.md#g02038)）。
-- 書誌データにないキー（[G02021](diagnostics.md#g02021)）、一つの引用に二度書いたキー（[G02147](diagnostics.md#g02147)）、頁として読めない `page`（[G02148](diagnostics.md#g02148)）、負の数と整数でない数の `page`（[G02103](diagnostics.md#g02103)、[G02104](diagnostics.md#g02104)）、キーが二つ以上の引用の `page`（[G02149](diagnostics.md#g02149)）、キーとして読めない位置引数（[G02150](diagnostics.md#g02150)）、キーのない `[cite]`（[G02151](diagnostics.md#g02151)）はエラーとする。一つの `[cite]` に原因が二つ以上あれば、それぞれを書いた順に報告し、引用を作らない。
+- 散文スロットは取らない（[G02038](diagnostics/02.md#g02038)）。
+- 書誌データにないキー（[G02021](diagnostics/02.md#g02021)）、一つの引用に二度書いたキー（[G02147](diagnostics/02.md#g02147)）、頁として読めない `page`（[G02148](diagnostics/02.md#g02148)）、負の数と整数でない数の `page`（[G02103](diagnostics/02.md#g02103)、[G02104](diagnostics/02.md#g02104)）、キーが二つ以上の引用の `page`（[G02149](diagnostics/02.md#g02149)）、キーとして読めない位置引数（[G02150](diagnostics/02.md#g02150)）、キーのない `[cite]`（[G02151](diagnostics/02.md#g02151)）はエラーとする。一つの `[cite]` に原因が二つ以上あれば、それぞれを書いた順に報告し、引用を作らない。
 
 `[cites: …]` は、スロットごとの単一キーの `cite` を一つの引用にまとめる（[root ADR 0385](adr/0385-bibliography-and-citation-styles.md)、[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 引数は取らず、各スロットの前後の空白は無視する。
@@ -12078,7 +12081,7 @@ PDF のルビの親文字に含まれる引用は出現順に数えるが、字�
 `DeferredSubsequentCitationForm` は、最初の注の原稿位置と S1 の番号を受け取り、`first-note` の片に注の識別情報と数の表記を保持する。
 型付きの片を渡すライブラリの PDF 経路では、ページ別脚注の原稿位置と S1 の番号の両方で注を照合し、既存の確定番号へ差し替える。
 原稿位置が同じ別の注も区別し、参照から新しい注の呼出印を作らない。
-このページ別脚注の遅延経路では、確定した注番号が指定した数の表記の範囲外なら、[G03171](diagnostics.md#g03171) で PDF の生成を中止する（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+このページ別脚注の遅延経路では、確定した注番号が指定した数の表記の範囲外なら、[G03171](diagnostics/03.md#g03171) で PDF の生成を中止する（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 S1 の仮の番号だけでは範囲の誤りにせず、実際に組んだ参照の片を検査する。
 通常の CLI の `note` モードの二度目からの引用も、PDF のページ別脚注では、この遅延経路を通る。
 
@@ -12287,7 +12290,7 @@ Emet の言語としての性質は次のとおりである。
 - `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。組み込みのモジュール `List` と `String` は、つねに名前を付けて参照する。
 - 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
 - 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めより後の取り込みは行ごとに一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`Pdf`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
-- 誤りのコードは `E` と 5 桁の数字である（[docs/diagnostics.md](diagnostics.md)）。
+- 誤りのコードは `E` と 5 桁の数字である（[docs/diagnostics/](diagnostics/diagnostics.md)）。
 
 ### 関数の要求
 
@@ -14955,7 +14958,7 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
 テストを足すときに見つかったものは、該当する場合をテストに入れずに残している。
 直すときは、仕様とコードのどちらに合わせるかを決め、必要なら ADR を作成する。
 
-- **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics.md#g07107) と [G07120](diagnostics.md#g07120) で PDF の生成を中止する場合もある。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
+- **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics/07.md#g07107) と [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する場合もある。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
 - **`[ref-number]` の図番号とリスト番号と表番号が、`[figures]` と `[code]` と `[tables]` の `number` の書式に従わない**：`[ref-number]` は、図版とキャプションのあるコードブロックと番号のある表を `章の番号-番号`（`2-2` の形）で返す。`[figures]` の `number` を `"図{chapter}.{n}"` にすると、キャプションの図番号は「図 2.2」、本文の `[ref-number ...]` は「2-2」になり、二つが食い違う。`[code]` の `number` とリスト番号、`[tables]` の `number` と表番号も同じである。仕様は、書式を変えたときの `[ref-number]` の表記を定めていない。`complex-horizontal`（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）が、今の表記を固定している。
 - **HTML で本文の段落の前の空きが、すべての段落に当たる**：`style.toml` の本文（`[paragraph-styles.body]`）の `space-before` は、HTML の `style.css` で `p` の規則として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1183-L1192)）。`p` はどの段落スタイルの段落にも当たるので、`space-before = 0` を書いた段落スタイルの段落にも、本文の前の空きが付く。PDF では付かない（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **HTML で本文の段落のあいだの空きが、どのスタイルの段落の後にも当たる**：本文の `space-between` と、前後の空きを 0 に戻す規則は、`p + p` として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1153-L1166)）。この規則は、本文の段落どうしだけでなく、どの段落スタイルの段落の後の段落にも当たる（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。

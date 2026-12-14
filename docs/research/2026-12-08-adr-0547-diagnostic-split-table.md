@@ -13,7 +13,7 @@
 E06 と G01 の番号は、前の案と同じである。
 前の案の文書は、コミット済みの ADR が引いているので消さず、冒頭にこの表が置き換えたことを書いた（2026-12-08 のレビュー）。
 
-この文書で「カタログ」は、diagnostic のコードを一つずつ説明する [docs/diagnostics.md](../diagnostics.md) を指す。
+この文書で「カタログ」は、diagnostic のコードを一つずつ説明する [docs/diagnostics.md](../diagnostics/diagnostics.md) を指す。
 カタログは、使用中のコードと廃止したコードの両方に節を置く。
 
 ## 確かめたソース

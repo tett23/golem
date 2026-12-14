@@ -11,10 +11,10 @@ build-type:         Simple
 -- scripts/gen-embedded.sh generates (docs/adr/0203): the version of Golem
 -- (docs/adr/0004), a symbolic link to VERSION at the root of the
 -- repository, and the explanations of the diagnostic codes (golem-cli ADR
--- 0005), a symbolic link to docs/diagnostics.md
+-- 0005), a symbolic link to docs/diagnostics/
 extra-source-files:
   VERSION
-  diagnostics.md
+  diagnostics/*.md
 
 -- plugins (docs/adr/0199, root ADR 0434): golem new, Golem.Driver.New of
 -- src-plugins/. The plugins themselves are those of golem-evaluate, which

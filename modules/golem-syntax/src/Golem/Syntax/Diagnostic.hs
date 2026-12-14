@@ -122,7 +122,7 @@ notice code = diagnostic code Notice
 
 {- | The codes of the notices (golem-syntax ADR 0002), in one place as
 'profileDependentCodes'. silence-notices of the manifest accepts these
-only, and docs/diagnostics.md must agree with them (a golem-driver test).
+only, and docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 noticeCodes :: [DiagnosticCode]
 noticeCodes =
@@ -176,7 +176,7 @@ infoDiagnostic :: Text -> SrcSpan -> Text -> Diagnostic
 infoDiagnostic code = diagnostic code Info
 
 {- | The codes of the infos (docs/adr 0104), in one place as 'noticeCodes'.
-silence-info of the manifest accepts these only, and docs/diagnostics.md
+silence-info of the manifest accepts these only, and docs/diagnostics/
 must agree with them (a golem-driver test).
 -}
 infoCodes :: [DiagnosticCode]
@@ -222,7 +222,7 @@ profileDependentCodes =
 G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), and G09107 to
 G09109 (root ADR 0644)
 (golem-cli ADR 0006). They are neither notices nor profile-dependent, and
-docs/diagnostics.md must agree with them (a golem-driver test).
+docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
 preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109"]

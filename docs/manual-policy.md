@@ -298,7 +298,7 @@ InDesign の操作の手順は説明しない。
 Golem が報告する誤りや注意は、「診断」と書かず、英語の diagnostic で書く。
 開発者は、LSP の Diagnostic やコンパイラの diagnostics でこの語を知っているからである。
 一つ一つを指すとき、数えるとき、コードや重大度を言うときは単数の diagnostic（「diagnostic を出す」「diagnostic のコード」）、まとまりや並びを指すときは複数の diagnostics（「diagnostics の一覧」「diagnostics を JSON の配列で書く」）と書く。
-コードの識別子（`Diagnostic` など）、ファイル名（`docs/diagnostics.md`）、ADR や文書の題を「」で引くときは、元の語のまま書く。
+コードの識別子（`Diagnostic` など）、ファイル名（`docs/diagnostics/01.md`）、ADR や文書の題を「」で引くときは、元の語のまま書く。
 使い手のマニュアルは「診断」のままとする。
 開発者のマニュアルの「はじめに」の「表記」で、この使い分けを断る。
 
@@ -323,9 +323,9 @@ textlint は、`tools/textlint/prh/manual-dev.yml` の辞書でこの語を検�
 - 「機械語」は術語なので、そのまま書く。
 
 diagnostic の重大度は、`error`、`warning`、`notice` の名前で書く。
-使い手のマニュアルと docs/diagnostics.md が使う「お知らせ」は、開発者のマニュアルでは使わない。
+使い手のマニュアルと `docs/diagnostics/` の文書が使う「お知らせ」は、開発者のマニュアルでは使わない。
 開発者は「お知らせ」から重大度の `notice` を引きにくく、ログの水準の info と取り違えやすいためである。
-docs/diagnostics.md の重大度の欄の値を説明するときに限り、その値として「お知らせ」を引く。
+`docs/diagnostics/` の文書の重大度の欄の値を説明するときに限り、その値として「お知らせ」を引く。
 この規則は、技術者が読む仕様書（`docs/` の仕様書、各モジュールの仕様書、markup.md、roadmap.md、glossary.md）と、新しい ADR にも当てはめる。
 notice より下に重大度 info がある（[docs/adr/0104](adr/0104-info-severity.md)）。
 notice と info は別の重大度であり、どちらも「お知らせ」とまとめず、名前で書き分ける。

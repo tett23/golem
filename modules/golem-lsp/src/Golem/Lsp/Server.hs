@@ -1099,7 +1099,7 @@ toDiagnostic enc li locate d =
         (Range (toPosition (F.toLineCol enc li (S.spanStart sp))) (toPosition (F.toLineCol enc li (S.spanEnd sp))))
         (Just (lspSeverity (S.diagSeverity d)))
         (Just (InR code))
-        -- the section of docs/diagnostics.md on main (golem-cli ADR 0005)
+        -- the section of docs/diagnostics/ on main (golem-cli ADR 0005)
         (CodeDescription . Uri <$> codeDescriptionUrl (S.diagCode d))
         (Just "golem")
         (S.diagMessage d)

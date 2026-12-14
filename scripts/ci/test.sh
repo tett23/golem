@@ -116,8 +116,9 @@ printf 'docs/research/a.md' >"$WORK/in"
 run needs_build
 expect "needs-build: no newline at the end" 0 false
 
-paths "a document that the tests read" true docs/diagnostics.md
-paths "it with another document" true docs/diagnostics.md docs/specifications.md
+paths "a document that the tests read" true docs/diagnostics/02.md
+paths "the rules of the diagnostic codes, which the tests read" true docs/diagnostics/diagnostics.md
+paths "it with another document" true docs/diagnostics/e05.md docs/specifications.md
 paths "the policy of the manuals (docs/adr/0024)" false docs/manual-policy.md
 paths "the developer manual (docs/adr/0024)" true manual-dev/style.toml
 paths "the textlint dependency lock (root ADR 0681)" true tools/textlint/package-lock.json tools/textlint/rules/scan.js
@@ -135,7 +136,7 @@ paths "root_adr0681_i2_inputs: a configuration file under docs" true docs/resear
 needs_build_list() { sh "$HERE/needs-build.sh" --list; }
 : >"$WORK/in"
 run needs_build_list
-expect "needs-build: the documents that the build reads (docs/adr/0024)" 0 "docs/diagnostics.md"
+expect "needs-build: the documents that the build reads (docs/adr/0024)" 0 "docs/diagnostics/*.md"
 
 # ---------------------------------------------------------------- changed-paths.sh
 # (docs/adr/0021-docs-workflow-and-ci-gate.md)
@@ -388,32 +389,44 @@ abi_change "1.0.1-rc1: a prerelease of a patch keeps the ABI" 1 "patch"
 
 DC=$WORK/codes
 dc_git() { fixture "diagnostic-codes: git $*" git -C "$DC" "$@"; }
-# dc_section CODE SEVERITY STATE: one section of docs/diagnostics.md
+# dc_section CODE SEVERITY STATE: one section of a document of docs/diagnostics/
 dc_section() {
   printf '## %s\n\n題。\n\n- 重大度: %s\n- 状態: %s\n\n### 意味\n\n意味。\n\n' "$1" "$2" "$3"
 }
-# dc_doc: docs/diagnostics.md of the release
+# dc_file CODE: the document of docs/diagnostics/ of CODE
+dc_file() {
+  case $1 in
+    E*) printf '%s/docs/diagnostics/e%s.md' "$DC" "$(printf '%s' "$1" | cut -c2-3)" ;;
+    *) printf '%s/docs/diagnostics/%s.md' "$DC" "$(printf '%s' "$1" | cut -c2-3)" ;;
+  esac
+}
+# dc_add CODE SEVERITY STATE: adds the section of CODE to its document,
+# which starts with its title
+dc_add() {
+  f=$(dc_file "$1")
+  [ -f "$f" ] || printf '# %s\n\n[diagnostic のコード](diagnostics.md)\n\n' "$(printf '%s' "$1" | cut -c1-3)" >"$f"
+  dc_section "$@" >>"$f"
+}
+# dc_doc: docs/diagnostics/ of the release
 dc_doc() {
-  {
-    printf '# diagnostic のコード\n\n## 節の形\n\n- **重大度**：`- 重大度:` の行。\n\n'
-    dc_section E01100 エラー 使用中
-    dc_section E02109 お知らせ 使用中
-    dc_section G01001 エラー 使用中
-    dc_section G02065 お知らせ 使用中
-    dc_section G02070 警告 使用中
-    dc_section G02071 警告 使用中
-    dc_section G02072 情報 使用中
-    dc_section G03010 'dev では警告、prod ではエラー' 使用中
-    dc_section G04001 エラー 廃止
-    dc_section G09002 'プリフライトの設定による（print の既定は警告、3mm）' 使用中
-    dc_section G09003 'プリフライトの設定による（print の既定は off）' 使用中
-  } >"$DC/docs/diagnostics.md"
+  mkdir -p "$DC/docs/diagnostics"
+  printf '# diagnostic のコード\n\n## 節の形\n\n- **重大度**：`- 重大度:` の行。\n' >"$DC/docs/diagnostics/diagnostics.md"
+  dc_add E01100 エラー 使用中
+  dc_add E02109 お知らせ 使用中
+  dc_add G01001 エラー 使用中
+  dc_add G02065 お知らせ 使用中
+  dc_add G02070 警告 使用中
+  dc_add G02071 警告 使用中
+  dc_add G02072 情報 使用中
+  dc_add G03010 'dev では警告、prod ではエラー' 使用中
+  dc_add G04001 エラー 廃止
+  dc_add G09002 'プリフライトの設定による（print の既定は警告、3mm）' 使用中
+  dc_add G09003 'プリフライトの設定による（print の既定は off）' 使用中
 }
 # dc_repo TAG VERSION: the repository tagged TAG, with VERSION
 dc_repo() {
   rm -rf "$DC"
   fixture "diagnostic-codes: the repository" git_repo "$DC"
-  mkdir -p "$DC/docs"
   dc_doc
   printf '%s\n' "$2" >"$DC/VERSION"
   dc_git add .
@@ -422,12 +435,13 @@ dc_repo() {
 }
 # dc_set CODE SEVERITY STATE: rewrites the lines of the section of CODE
 dc_set() {
+  f=$(dc_file "$1")
   awk -v code="$1" -v sev="$2" -v state="$3" '
     /^## / { cur = substr($0, 4) }
     cur == code && /^- 重大度: / { print "- 重大度: " sev; next }
     cur == code && /^- 状態: / { print "- 状態: " state; next }
     { print }
-  ' "$DC/docs/diagnostics.md" >"$DC/d" && mv "$DC/d" "$DC/docs/diagnostics.md"
+  ' "$f" >"$DC/d" && mv "$DC/d" "$f"
 }
 dc_version() { printf '%s\n' "$1" >"$DC/VERSION"; }
 # dc_check NAME CODE [STDERR-WORD...]: commits the changes made in $DC, then runs the script
@@ -452,7 +466,7 @@ dc_set G02065 お知らせ 廃止
 dc_check "a G code in use made obsolete" 1 G02065
 dc_repo v1.0.0 1.0.0
 dc_version 1.0.1
-awk '/^## G02070$/ { skip = 1 } /^## G02071$/ { skip = 0 } !skip' "$DC/docs/diagnostics.md" >"$DC/d" && mv "$DC/d" "$DC/docs/diagnostics.md"
+awk '/^## G02070$/ { skip = 1 } /^## G02071$/ { skip = 0 } !skip' "$DC/docs/diagnostics/02.md" >"$DC/d" && mv "$DC/d" "$DC/docs/diagnostics/02.md"
 dc_check "a G code in use removed" 1 G02070
 dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
@@ -499,7 +513,7 @@ dc_set E02109 エラー 使用中
 dc_check "E codes made obsolete and raised" 0
 dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
-dc_section G02200 エラー 使用中 >>"$DC/docs/diagnostics.md"
+dc_add G02200 エラー 使用中
 dc_check "a code added" 0
 dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
@@ -532,6 +546,22 @@ dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
 dc_set G02070 致命的 使用中
 dc_check "a severity it does not know" 1 G02070
+# a release before the split, with docs/diagnostics.md, against the
+# documents of docs/diagnostics/
+dc_repo v1.0.0 1.0.0
+cat "$DC/docs/diagnostics/"*.md >"$WORK/dc-whole.md"
+dc_git rm -q -r docs/diagnostics
+mkdir -p "$DC/docs"
+mv "$WORK/dc-whole.md" "$DC/docs/diagnostics.md"
+dc_git add -A
+dc_git commit -q -m "before the split"
+dc_git tag -f v1.0.0
+dc_git rm -q docs/diagnostics.md
+dc_doc
+dc_version 1.1.0
+dc_check "a release with docs/diagnostics.md, nothing changed" 0
+dc_set G02070 エラー 使用中
+dc_check "a release with docs/diagnostics.md, a warning made an error" 1 G02070
 run env GOLEM_ROOT="$HERE/../.." sh "$HERE/diagnostic-codes.sh"
 expect "diagnostic-codes: the repository" 0
 
@@ -546,7 +576,7 @@ printf 'main = readFile "../../docs/new.md"\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: a document that is not in the list" 1
 if grep -q 'docs/new.md' "$WORK/err"; then ok; else ng "docs-refs: the document is named"; fi
-printf -- '-- docs/adr/0001-x.md\nmain = readFile "../../docs/diagnostics.md"\n' >"$R/modules/x/test/Main.hs"
+printf -- '-- docs/adr/0001-x.md\nmain = readFile "../../docs/diagnostics/01.md"\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: an ADR and a listed document" 0
 printf -- '-- Examples are transcribed in docs/research/bibliography-styles.md\nmain = readFile "test/fixtures/bibliography/ieee.toml"\n' >"$R/modules/x/test/Main.hs"
@@ -561,7 +591,7 @@ printf 'main = readFile ("../.." </> "docs" </> "new.md") -- docs-refs: docs/new
 run docs_refs "$R"
 expect "docs-refs: the annotation names a document that is not in the list" 1
 if grep -q 'docs/new.md' "$WORK/err"; then ok; else ng "docs-refs: the annotated document is named"; fi
-printf 'main = readFile ("../.." </> "docs" </> "diagnostics.md") -- docs-refs: docs/diagnostics.md\n' >"$R/modules/x/test/Main.hs"
+printf 'main = readFile ("../.." </> "docs" </> "diagnostics" </> "01.md") -- docs-refs: docs/diagnostics/01.md\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: the annotation names a listed document" 0
 printf 'd="docs"\n' >"$R/scripts/a.sh"
@@ -2020,7 +2050,7 @@ if step_if "name: Outputs for the determinism check" "if: matrix.outputs"; then 
 job_lines() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "$CI_YML"; }
 # the generated modules of golem-driver are checked in the same way, right
 # after the parser (docs/adr/0203)
-EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics.md"
+EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics/"
 if step_if "$EMBEDDED_STEP" "if: matrix.tests && matrix.suites == 'rest-a'" &&
   step_has "$EMBEDDED_STEP" "sh scripts/gen-embedded.sh" &&
   step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
@@ -3221,13 +3251,15 @@ expect "race-needed: a workflow that is not a file" 2
 # ---------------------------------------------------------------- github-anchors.sh
 # (docs/adr/0235)
 
-# A docs/diagnostics.md of three codes, and headings that are not of a code
-# (another level, more than the code); the fake gh prints $FAKE_HTML, a
-# small HTML of GitHub, and writes its arguments to $WORK/gh.args.
+# docs/diagnostics/ of the rules without a code, 01.md of three codes and
+# headings that are not of a code (another level, more than the code), and
+# e01.md of one E code; the fake gh prints $FAKE_HTML/<file>, a small HTML
+# of GitHub, and adds its arguments to $WORK/gh.args.
 GA=$WORK/github-anchors
-mkdir -p "$GA/root/docs"
-cat >"$GA/root/docs/diagnostics.md" <<'MD'
-# diagnostics
+mkdir -p "$GA/root/docs/diagnostics" "$GA/html"
+printf '# diagnostic のコード\n\n## 節の形\n' >"$GA/root/docs/diagnostics/diagnostics.md"
+cat >"$GA/root/docs/diagnostics/01.md" <<'MD'
+# G01
 
 ## G01001
 
@@ -3243,36 +3275,47 @@ b
 
 ## G01003
 MD
+printf '# E01\n\n## E01100\n\nc\n' >"$GA/root/docs/diagnostics/e01.md"
 cat >"$GA/gh" <<GH
 #!/bin/sh
-printf '%s\n' "\$*" >"$WORK/gh.args"
+printf '%s\n' "\$*" >>"$WORK/gh.args"
 [ -z "\${FAKE_GH_FAIL-}" ] || exit 1
-cat "\$FAKE_HTML"
+file=\${2#*/docs/diagnostics/}
+cat "\$FAKE_HTML/\${file%%\\?*}"
 GH
 chmod +x "$GA/gh"
-ga_html() { # ga_html CODE...: the HTML with the ids of the codes
+ga_html() { # ga_html FILE CODE...: the HTML of FILE with the ids of the codes
+  f=$1
+  shift
   for c in "$@"; do
-    printf '<div class="markdown-heading"><h2 class="heading-element">%s</h2><a id="user-content-%s" class="anchor" href="#%s"></a></div>\n' "$c" "$(printf '%s' "$c" | tr G g)" "$(printf '%s' "$c" | tr G g)"
-  done >"$GA/html"
+    l=$(printf '%s' "$c" | tr GE ge)
+    printf '<div class="markdown-heading"><h2 class="heading-element">%s</h2><a id="user-content-%s" class="anchor" href="#%s"></a></div>\n' "$c" "$l" "$l"
+  done >"$GA/html/$f"
 }
 github_anchors() { GH=$GA/gh FAKE_HTML=$GA/html GOLEM_ROOT=$GA/root GITHUB_REPOSITORY=tett23/golem sh "$HERE/github-anchors.sh" "$@"; }
 SHA_GA=0123456789abcdef0123456789abcdef01234567
 : >"$WORK/in"
-ga_html G01001 G01002 G01003
+ga_html 01.md G01001 G01002 G01003
+ga_html e01.md E01100
+rm -f "$WORK/gh.args"
 run github_anchors "$SHA_GA"
-expect "github-anchors: I2 every code has its id" 0
-if [ "$(cat "$WORK/gh.args" 2>/dev/null)" = "api repos/tett23/golem/contents/docs/diagnostics.md?ref=$SHA_GA -H Accept: application/vnd.github.html" ]; then ok; else ng "github-anchors: the HTML of docs/diagnostics.md of the commit, rendered by GitHub"; fi
-ga_html G01001 G01003
+expect "github-anchors: I2 every code of every file has its id" 0
+printf 'api repos/tett23/golem/contents/docs/diagnostics/%s.md?ref=%s -H Accept: application/vnd.github.html\n' 01 "$SHA_GA" e01 "$SHA_GA" >"$GA/args"
+if cmp -s "$GA/args" "$WORK/gh.args"; then ok; else ng "github-anchors: the HTML of each file with a code of the commit, rendered by GitHub, and not of the rules"; fi
+if grep -q '4 codes' "$WORK/out"; then ok; else ng "github-anchors: counts the codes of every file"; fi
+ga_html 01.md G01001 G01003
 run github_anchors "$SHA_GA"
 expect "github-anchors: I2 a code without its id" 1
-if grep -q 'G01002' "$WORK/err" && ! grep -q 'G01001\|G01003' "$WORK/err"; then ok; else ng "github-anchors: names the code without its id, and only it"; fi
+if grep -q 'G01002' "$WORK/err" && ! grep -q 'G01001\|G01003\|E01100' "$WORK/err"; then ok; else ng "github-anchors: names the code without its id, and only it"; fi
 # ### G01004 and ## G01005（説明） are not headings of a code: their ids
 # are not asked for above
 if ! grep -q 'G01004\|G01005' "$WORK/err"; then ok; else ng "github-anchors: ### G01004 and ## G01005（説明） are not codes"; fi
-: >"$GA/html"
+ga_html 01.md G01001 G01002 G01003
+: >"$GA/html/e01.md"
 run github_anchors "$SHA_GA"
 expect "github-anchors: an HTML without any id (a file over the size GitHub renders)" 1
-ga_html G01001 G01002 G01003
+if grep -q 'E01100' "$WORK/err" && grep -q 'docs/diagnostics/e01.md' "$WORK/err"; then ok; else ng "github-anchors: names the E code and its file"; fi
+ga_html e01.md E01100
 FAKE_GH_FAIL=1 run github_anchors "$SHA_GA"
 expect "github-anchors: a commit the API does not give" 1
 FAKE_GH_FAIL=1 GITHUB_ANCHORS_SKIP_UNREACHABLE=1 run github_anchors "$SHA_GA"
@@ -5972,6 +6015,9 @@ CC=$HERE/testdata/ci-checks
     # the generated module of docs/diagnostics.md is that of golem-evaluate
     # (root ADR 0434)
     sed 's|modules/golem-driver/src/Golem/Driver/Explain/Embedded.hs|modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs|' |
+    # docs/diagnostics.md is split into the documents of docs/diagnostics/,
+    # and the step that checks their generated module is named after them
+    sed 's|- name: Generated modules match VERSION and docs/diagnostics\.md|- name: Generated modules match VERSION and docs/diagnostics/|' |
     # Root ADR 0578 moves the EPUB inputs and their font source paths.
     sed -e 's|working-directory: modules/golem-driver/test/fixtures/|working-directory: examples/driver/|' \
         -e 's|\.\./\.\./\.\./\.\./golem-font/test/fonts/|../../../modules/golem-font/test/fonts/|g' |
@@ -6113,7 +6159,7 @@ expect "root ADR 0457 I4: build-targets: a name of REST_A in no module leaves th
 # I6: the two checks of the generated modules run on tests-rest-a alone,
 # which runs the suites of rest-a and builds peg-hs, on each architecture
 if step_if "name: Generated parser matches the grammar" "if: matrix.tests && matrix.suites == 'rest-a'" &&
-  step_if "name: Generated modules match VERSION and docs/diagnostics.md" "if: matrix.tests && matrix.suites == 'rest-a'"; then ok; else
+  step_if "name: Generated modules match VERSION and docs/diagnostics/" "if: matrix.tests && matrix.suites == 'rest-a'"; then ok; else
   ng "root ADR 0457 I6: ci.yml: the checks of the generated parser and modules run where suites is rest-a"
 fi
 if [ "$(matrix_rows "$CI_YML" | awk '$7 == "rest-a" { print $1, $2, $8 }')" = "ubuntu-24.04 tests-rest-a rest-a
@@ -6836,7 +6882,7 @@ if [ "$(grep -c -F "$fcf" "$HERE/test-only-code-allow.tsv")" = 1 ] &&
   ng "root ADR 0504 I1: test-only-code-allow.tsv has one row of fontCoordinatesFor, decided by root ADR 0504"
 fi
 # root ADR 0503 I1: no src, src-* nor app of modules/ names noFontProvider,
-# but the embedded explanations made from docs/diagnostics.md
+# but the embedded explanations made from docs/diagnostics/*.md
 run git -C "$HERE/../.." grep -n noFontProvider -- 'modules/*/src*/*' 'modules/*/app/*'
 if [ -z "$(grep -v '^[^:]*/Golem/Evaluate/Explain/Embedded\.hs:' "$WORK/out")" ]; then ok; else
   ng "root ADR 0503 I1: no src, src-* nor app of modules/ names noFontProvider but Embedded.hs"
