@@ -260,6 +260,8 @@ golemCounts = foldMap block . golemFile
   where
     block = \case
       G.Paragraph [G.Located _ (G.Escaped ' ')] -> mempty
+      -- the box of a task item whose first block is no paragraph ("- ☐ \\ ")
+      G.Paragraph [G.Located _ (G.Text box), G.Located _ (G.Escaped ' ')] | box `elem` ["☐ ", "☑ "] -> mempty
       G.Paragraph {} -> mempty {paragraphs = 1}
       G.Heading {} -> mempty {headings = 1}
       G.CodeBlock {} -> mempty {codeBlocks = 1}
