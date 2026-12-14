@@ -302,7 +302,9 @@ cleanFinderInfo root paths = do
     forM_ (nub paths) $ \path -> do
       let relative = FilePath.makeRelative root (FilePath.normalise path)
           parts = filter (/= ".") (FilePath.splitDirectories relative)
-          real dir = (&&) <$> doesDirectoryExist dir <*> (not <$> pathIsSymbolicLink dir)
+          real dir = do
+            directory <- doesDirectoryExist dir
+            if directory then not <$> pathIsSymbolicLink dir else pure False
           walk dir = \case
             [] -> pure (Just dir)
             part : rest
