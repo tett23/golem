@@ -2031,14 +2031,14 @@ smoke_archive
 run smoke 1.2.3
 expect "smoke: an archive with everything" 0
 if grep -qx '== font approval ok' "$WORK/out"; then ok; else ng "root ADR 0593 I1, I2, I3, I4: smoke checks the external font approval, also with --offline"; fi
-run env FAKE_APPROVAL=old sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
-expect "root ADR 0593 I1: smoke fails for a golem without --font-approval" 1
 if grep -qx '== skipped: golem new with fonts (--offline)' "$WORK/out"; then ok; else ng "smoke: --offline fetches no fonts"; fi
 if [ "$(uname -s)" = Darwin ]; then
   if grep -qx "== golem specimen (root ADR 0688)" "$WORK/out"; then ok; else ng "smoke: root ADR 0688 checks the packaged specimen route"; fi
   run env FAKE_SPECIMEN_CAPABILITIES='{"version":1,"available":false}' sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
   expect "smoke: root ADR 0688 rejects an unavailable specimen sandbox on macOS" 1
 fi
+run env FAKE_APPROVAL=old sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
+expect "root ADR 0593 I1: smoke fails for a golem without --font-approval" 1
 run smoke 1.2.4
 expect "smoke: another version" 1
 for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README; do

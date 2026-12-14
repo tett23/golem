@@ -2980,11 +2980,12 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/modules/golem-driver/test/fixtures"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
-for f in sample functions emet-samples complex-vertical complex-horizontal; do
+cp -R "$HERE/../../modules/golem-driver/test/fixtures/bundled-diagnostics" "$DR/modules/golem-driver/test/fixtures/"
+for f in sample functions emet-samples bundled complex-vertical complex-horizontal book-filters; do
   cp -R "$HERE/../../examples/driver/$f" "$DR/examples/driver/"
   rm -rf "${DR:?}/examples/driver/$f/build"
 done
@@ -5997,6 +5998,7 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # golem-evaluate-test, which checks its I3 on the pull requests.
 # Golem-pdf ADR 0016 adds the checks of the written print PDFs.
 # Root ADR 0585 adds the shaping test after generating the Japanese locales.
+# Root ADR 0606 adds golem-markdown-test.
 grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |

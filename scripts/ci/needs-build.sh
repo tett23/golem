@@ -35,7 +35,7 @@ is_document() {
     docs/roadmap.md | docs/*/roadmap.md | docs/specifications.md | docs/*/specifications.md | \
     docs/ci-timings/*.md | docs/compatibility.md | docs/differences-from-tex-and-indesign.md | \
     docs/golem-emet/grammar.md | docs/heap-measurement.md | docs/lean-dependencies.md | \
-    docs/manual-policy.md | docs/markup.md | functions/README.md)
+    docs/manual-policy.md | docs/markup.md)
       return 0 ;;
     */*) return 1 ;;
     README | README.md | README.*.md | CONTRIBUTING | CONTRIBUTING.md | CONTRIBUTING.*.md)

@@ -75,7 +75,6 @@ suites	ubuntu-24.04	golem-layout:test:golem-layout-test
 suites	ubuntu-24.04	golem-length:test:golem-length-test
 suites	ubuntu-24.04	golem-lint:test:golem-lint-test
 suites	ubuntu-24.04	golem-lsp:test:golem-lsp-test
-suites	ubuntu-24.04	golem-markdown:test:golem-markdown-test
 suites	ubuntu-24.04	golem-numerals:test:golem-numerals-test
 suites	ubuntu-24.04	golem-parser:test:golem-parser-test
 suites	ubuntu-24.04	golem-pdf:test:golem-pdf-test
@@ -113,7 +112,6 @@ suites	ubuntu-24.04-arm	golem-layout:test:golem-layout-test
 suites	ubuntu-24.04-arm	golem-length:test:golem-length-test
 suites	ubuntu-24.04-arm	golem-lint:test:golem-lint-test
 suites	ubuntu-24.04-arm	golem-lsp:test:golem-lsp-test
-suites	ubuntu-24.04-arm	golem-markdown:test:golem-markdown-test
 suites	ubuntu-24.04-arm	golem-numerals:test:golem-numerals-test
 suites	ubuntu-24.04-arm	golem-parser:test:golem-parser-test
 suites	ubuntu-24.04-arm	golem-pdf:test:golem-pdf-test
