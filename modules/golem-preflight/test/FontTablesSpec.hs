@@ -7,6 +7,7 @@ import Data.Bits (shiftR, (.&.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.List (sortOn)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Word (Word32, Word8)
 import Golem.Preflight.FontTables
@@ -44,13 +45,13 @@ sfnt tables = header <> mconcat records <> mconcat bodies
     padded b = b <> zeros ((4 - BS.length b `mod` 4) `mod` 4)
     bodies = [padded b | (_, b, _) <- tables]
     offsets = scanl (+) start (map BS.length bodies)
-    records = [tag <> u32 (maybe (sumOf tag b) id s) <> u32 o <> u32 (BS.length b) | ((tag, b, s), o) <- zip tables offsets]
+    records = [tag <> u32 (fromMaybe (sumOf tag b) s) <> u32 o <> u32 (BS.length b) | ((tag, b, s), o) <- zip tables offsets]
 
 -- | The glyphs of the font: empty, a simple glyph without contours, and composites of the components given.
 glyphs :: [[Int]] -> [ByteString]
 glyphs composites = [BS.empty, u16 0 <> zeros 8] <> map composite composites
   where
-    composite cs = u16 (-1 .&. 0xFFFF) <> zeros 8 <> mconcat [u16 (if k < length cs - 1 then 0x21 else 0x01) <> u16 c <> u16 0 <> u16 0 | (k, c) <- zip [0 ..] cs]
+    composite cs = u16 0xFFFF <> zeros 8 <> mconcat [u16 (if k < length cs - 1 then 0x21 else 0x01) <> u16 c <> u16 0 <> u16 0 | (k, c) <- zip [0 ..] cs]
 
 -- | The tables of a font of these glyphs, cmap mapping the code points from 0x41 to the glyphs from 1.
 tablesOf :: [ByteString] -> [(ByteString, ByteString, Maybe Int)]

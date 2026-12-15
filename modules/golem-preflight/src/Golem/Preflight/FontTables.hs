@@ -117,7 +117,7 @@ checksum tag bytes = sum [fromIntegral (fromMaybe 0 (u32 padded o)) | o <- [0, 4
 contentProblems :: ByteString -> Map.Map Text Record -> [TableProblem]
 contentProblems font tables =
   [violation t "表がありません" | t <- ["head", "maxp", "cmap", "hhea", "hmtx"], not (Map.member t tables)]
-    <> fromMaybe [] (headProblems <$> table "head")
+    <> maybe [] headProblems (table "head")
     <> metricsProblems "hhea" "hmtx" 34
     <> verticalProblems
     <> maybe [] cmapProblems ((,) <$> table "cmap" <*> numGlyphs)
@@ -171,10 +171,10 @@ cmapProblems (cmap, n) = case u16 cmap 2 of
       pure
         [ g
         | s <- [0 .. segs - 1],
+          let rangeAt = 16 + 6 * segs + 2 * s,
           Just end <- [u16 sub (14 + 2 * s)],
           Just start <- [u16 sub (16 + 2 * segs + 2 * s)],
           Just delta <- [u16 sub (16 + 4 * segs + 2 * s)],
-          let rangeAt = 16 + 6 * segs + 2 * s,
           Just range <- [u16 sub rangeAt],
           c <- [start .. end],
           c /= 0xFFFF,
