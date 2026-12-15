@@ -1,0 +1,5 @@
+error[E04001]: unhandled algebraic effect: expected `<>`, found `<Ask>`
+  --> unhandled.emet:9:9
+  |
+9 | bad x = addAsked x
+  |         ^^^^^^^^^^

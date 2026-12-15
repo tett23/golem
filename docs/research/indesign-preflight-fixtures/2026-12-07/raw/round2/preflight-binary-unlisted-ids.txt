@@ -1,0 +1,62 @@
+# strings -a 'Package and Preflight' の 9600 行目から 9660 行目。バイナリだけにある 9 個の ID の前後
+Ruby
+Command
+recompose
+markingDocumentDirty
+kPreflightOD_Table
+kPreflightOD_TableCell
+kPreflightOD_TableCells ^1
+kPreflightOD_Footnote
+kPreflightOD_Note
+kPreflightOD_CrossReference ^1
+kGlyphDescription ^1 ^2
+kPreflightOD_SpellCheckState
+kPreflightOD_TrackedChange
+None
+CAIMDictionary::SetValue(), Received NULL fVTab
+kSubpartNone
+kSubpartFill
+kSubpartNativeFill
+kSubpartEffectFill
+kSubpartStroke
+kSubpartNativeStroke
+kSubpartEffectStroke
+kSubpartGraphicProxy
+kSubpartRuleAbove
+kSubpartRuleBelow
+kSubpartTextArtwork
+kSubpartTextUnderline
+kSubpartTextStrikethrough
+kSubpartCellLeftBorder
+kSubpartCellTopBorder
+kSubpartCellRightBorder
+kSubpartCellBottomBorder
+kSubpartCellDiagonal
+kSubpartCellInnerRow
+kSubpartCellInnerCol
+kSubpartBorder
+[Object With No Service!]
+AdobePatentID="B745"
+kBasicCopy
+ADBE_CompositionViolations
+ADBE_DPOE
+ADBE_ImageCompression
+ADBE_PlacedContentSpot
+ADBE_PlacedEPS
+ADBE_PlacedPDF
+ADBE_RichBlack
+TestingHelper
+ADBE_TextAndTransparency
+ADBE_UnusedColors
+kAllPagesString
+kPreflight_Key_Action
+kPreflight_Key_DocName
+kPreflight_Key_IsBook
+kPreflight_Key_ProfileName
+kPreflight_Key_OutputFile
+kPreflight_Key_ScriptFolder
+kPreflight_Key_Entries
+kPreflight_Value_ActionExport
+kPreflight_Value_ActionGetPrefs
+kPreflight_Key_DefaultFile
+kPreflight_Key_FileTypes

@@ -1,0 +1,12 @@
+hoverProvider
+definitionProvider
+typeDefinitionProvider
+referencesProvider
+documentSymbolProvider
+semanticTokensProvider
+documentFormattingProvider
+completionProvider
+renameProvider
+prepareProvider
+codeActionProvider
+inlayHintProvider

@@ -1,0 +1,20 @@
+word	required	forbidden	source
+transaction	tran,trans,transac		oqlf-base
+perspective	per,pers,perspec		oqlf-base
+chlorhydrique	chlo,chlor,chlorhydri,chlorhy		oqlf-base
+hyperactivité	hy,hyper,hyperac,hyperacti,hyperactivi		oqlf-base
+préencollage	pré,préen,préencol		oqlf-base
+extraordinaire	extra,extraor,extraordi		oqlf-base
+coopérative	co,coopé,coopéra		oqlf-base
+antiacide	anti		oqlf-base
+royal		ro,roy	oqlf-xy
+croyance		cro,croy	oqlf-xy
+clairvoyance	clair	clairvo,clairvoy	oqlf-xy
+examen	exa		oqlf-xy
+deuxième	deu		oqlf-xy
+paysage	pay		oqlf-xy
+exportation	ex,expor,exporta		oqlf-xy
+école		éco	oqlf-layout
+coupure	cou	coupu	oqlf-layout
+cultivateur	culti,cultiva	cul	oqlf-layout
+consommation	consom,consomma	con	oqlf-layout

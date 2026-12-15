@@ -1,0 +1,229 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-install
+# インストールと自前のビルド
+
+@style door-lead
+手元の emet が本と同じ版かを、どう見分けるのか。
+
+@door.art 2
+
+@page-break
+
+@master body-1
+
+@label ch02-what
+## 何を用意するのか
+
+tett23/emet には、ビルド済みの実行ファイルを配る仕組みがまだありません。
+リポジトリの README にもリリースやインストールの節は無く、書かれているのは「peg-hs を用意する」ことと「cargo でテストする」ことだけです。
+この本では、ソースコードから自分で [code: emet] の実行ファイルを作ることを、インストールと呼びます。
+
+ビルドに要るものは、次の表のとおりです。
+版はどれも、この本が基準にする main のコミット 692938f のリポジトリに書かれているものです。
+
+@caption emet のビルドに要るもの
+| もの | 版 | 何に使うか |
+|---|---|---|
+| Rust のツールチェーン | 1.100.0（[code: rust-toolchain.toml] で固定） | [code: emet] 本体のビルド |
+| peg-hs と libpeghs | コミット 6643a41 | [code: .emet] のソースの構文解析 |
+| Git、Cabal、GHC | peg-hs の上流が指定する版 | peg-hs のビルド |
+| patchelf | （Linux だけ） | peg-hs の共有ライブラリの調整 |
+| wasmtime | 任意 | WebAssembly にした Emet のプログラムを動かす（第[ref-number ch-first]章） |
+
+Rust の版は、リポジトリの直下にある [code: rust-toolchain.toml][index reading=らすとつーるちぇーんとむる: rust-toolchain.toml] が [code: channel = "1.100.0"] と決めています。
+rustup[index reading=らすとあっぷ: rustup] で Rust を入れてあれば、このディレクトリで [code: cargo] を動かしたときに rustup が書かれた版を選ぶので、版を手で切り替える必要はありません。
+同じファイルは、整形の [code: rustfmt] と静的検査の [code: clippy] も部品として指定しています。
+
+表の二行目の peg-hs[index reading=ぺぐえいちえす: peg-hs sub=ビルド sub-reading=びるど] は、Haskell で書かれた構文解析器の生成系です。
+今の [code: emet] は、[code: .emet] のファイルを自分では読めず、peg-hs の力を借りて構文を解析します。
+そのため、Rust だけでなく、Haskell のビルドツールである Cabal[index reading=かばる: Cabal] とコンパイラの GHC[index reading=じーえいちしー: GHC] も用意しなければなりません。
+Emet のプログラムを書くのに Haskell の知識は要りませんが、処理系を作るときにだけ Haskell の道具が顔を出します。
+
+@label ch02-peghs
+## peg-hs を用意する
+
+peg-hs の用意には、リポジトリの [code: scripts/setup-peg-hs.sh] を使います。
+このスクリプトは、peg-hs のコミット 6643a4119444992d3e0ea0818041db06abeb0fe6 を取得し、コマンドラインの [code: peg-hs] と共有ライブラリの libpeghs[index reading=りぶぺぐえいちえす: libpeghs] をビルドして、引数に渡した場所へ置きます。
+置き場所には、まだ存在しないディレクトリを渡します。
+すでにあるディレクトリを渡すと、上書きを避けるために止まります。
+
+ソースの取得から [code: emet] のビルドまでの手順を、README と仕様書に従ってまとめると次のようになります。
+
+@caption ソースから emet をビルドする（macOS の場合）
+@listing examples/ch02/build-from-source.sh lang=sh
+
+四行目が peg-hs のビルドで、Cabal が peg-hs の依存するライブラリを取得してコンパイルするので、初めてのときは時間がかかります。
+スクリプトは置き場所に [code: REVISION] というファイルを作り、ビルドした peg-hs のコミットを書き込みます。
+後で「どの peg-hs を使っているか」を確かめたくなったときは、このファイルを見れば分かります。
+
+五行目の [code: LIBPEGHS][index reading=りぶぺぐえいちえす: LIBPEGHS] は、[code: emet] に libpeghs の場所を教える環境変数です。
+macOS では [code: libpeghs.dylib]、Linux では [code: libpeghs.so] を指定します。
+共有ライブラリの代わりに、コマンドラインの [code: peg-hs] を環境変数 [code: PEG_HS][index reading=ぺぐえいちえす: PEG_HS] で指定することもできます。
+この場合 [code: emet] は、ソースを解析するたびに [code: peg-hs] を子プロセスとして起動します。
+
+六行目の [code: cargo build --release --locked][index reading=かーごびるど: cargo build] が [code: emet] 本体のビルドです。
+[code: --locked] は、[code: Cargo.lock] を書き換えなければならないときにビルドを失敗させ、リポジトリが固定した依存の版でだけビルドするための指定です。
+[code: emet] が依存するクレートは、コンパイラのバックエンドの mimoid だけで、それもコミットを固定して取得します。
+できた実行ファイルは Cargo の既定の場所 [code: target/release/emet] に置かれるので、パスの通ったディレクトリに写して使います。
+
+この本の執筆では、執筆に使った計算機の負荷が高かったため、ここまでのビルドを著者の環境で通してはいません。
+手順はリポジトリの文書から写したもので、本の例を確かめるのには、同じ main のコミットのコードからビルドされた [code: emet] と、peg-hs 6643a41 の libpeghs を使いました。
+
+@label ch02-parser
+## libpeghs が見つからないとき
+
+[code: emet] は、ソースを解析する手段を次の順に探し、最初に見つかったものを使います。
+一つめは、[code: emet] を部品として組み込んだプログラム（ホスト）が登録した解析のコールバックです。
+二つめは libpeghs で、三つめはコマンドラインの [code: peg-hs] です。
+コマンドとして [code: emet] を使うときには、一つめは関係がなく、二つめか三つめが使われます。
+
+libpeghs を探す場所の順序も、仕様書に決められています。
+環境変数 [code: LIBPEGHS] が指すファイル、環境変数 [code: PEGHS_LIB_DIR][index reading=ぺぐえいちえすりぶでぃあ: PEGHS_LIB_DIR] が指すディレクトリ、実行ファイルの隣とその下の [code: shared/]、[code: $HOME/.local/lib]、macOS では [code: /opt/homebrew/lib]、[code: /usr/local/lib]、そして OS の標準の検索の順です。
+どこにも無いときにだけ、[code: PEG_HS] か [code: PATH] で見つかる [code: peg-hs] に進みます。
+
+ただし、[code: LIBPEGHS] か [code: PEGHS_LIB_DIR] を設定していて、その読み込みに失敗したときは、この順序のとおりには進みません。
+[code: emet] は、明示された libpeghs が読めないときに [code: peg-hs] へ切り替えず、その場で解析を諦めます（tett23/emet の ADR 0026 の不変条件）。
+黙って別の手段に切り替えると、設定の誤りに気付かないまま別の版の peg-hs で解析を続けてしまうからです。
+著者の環境で、存在しないパスを指定して確かめた結果を示します。
+
+@caption libpeghs を読めないときの E01014（著者の環境、一部を省略）
+@listing examples/ch02/libpeghs-missing.txt
+
+どちらの場合も、診断のコードは E01014[index reading=いーぜろいちぜろいちよん: E01014] で、終了コードは 1 です。
+一つめのメッセージの後半は、macOS の動的リンカが試したパスの一覧で、長いので省きました。
+仕様書によれば、どの手段も見つからない場合にも同じ E01014 が出ます。
+[code: emet] のサブコマンドはどれも最初にソースを解析するので、E01014 が出ている間は REPL も lint も整形も動きません。
+
+E01014 が出たら、まず [code: LIBPEGHS] の値と、そのファイルが本当にあるかを確かめます。
+次に、そのファイルが [code: setup-peg-hs.sh] で作った 6643a41 のものかを [code: REVISION] で確かめます。
+執筆のための調査では、別の古い peg-hs（0.1.0.0）で main の [code: emet] を動かしたところ、その peg-hs は [code: emet] が渡す出力形式の指定を受け付けず、やはり E01014 になりました。
+peg-hs は版によって受け付ける引数が違うので、[code: emet] のコミットが指定する版を使います。
+
+@need-lines 10
+@style column-head
+COLUMN　手書きの構文解析器から PEG の文法へ
+
+@style column
+:::
+以前の [code: emet] は、Rust で手書きした字句解析器と構文解析器を持っていて、peg-hs が無くても動きました。
+tett23/emet の ADR 0063 は、この手書きの解析器を消し、ソースの解析を peg-hs に任せると決めました。
+今の [code: emet] は、文法のファイル [code: grammar/Emet.hpeg] を実行ファイルに埋め込み、peg-hs がその文法でソースを解析します。
+
+文法のファイルの冒頭には、このファイルが [code: .emet] の構文の正本であると書かれています。
+コマンド、整形器、LSP、組み込み用のライブラリが同じ文法と同じ解析の手段を使うので、道具ごとに構文の解釈がずれることがありません。
+解析表現文法（PEG）[cite ford2004]は、選択に優先順位を付けて曖昧さの無い形で文法を書く方式で、文法そのものを動かせる仕様として扱えます。
+
+その代わりに、Rust のプログラムである [code: emet] が、Haskell で書かれた peg-hs に依存するようになりました。
+インストールの手順が長くなったのは、この設計の選択の結果です。
+:::
+
+@label ch02-check
+## ビルドを確かめる
+
+ビルドした [code: emet] は、まず版を表示させて確かめます。
+
+@listing examples/ch02/version.cmd lang=sh
+
+@listing examples/ch02/version.out
+
+[code: --help] を付けると、サブコマンドの一覧が出ます。
+
+@listing examples/ch02/help.cmd lang=sh
+
+@listing examples/ch02/help.out
+
+[code: emet] のサブコマンドは八つで、プログラムを「実行する」専用のサブコマンドはありません。
+REPL、実行ファイルへのコンパイル、テストのそれぞれで Emet のプログラムを動かす方法は、次の章とテストの章で扱います。
+
+版の表示とヘルプは、ソースを解析しないので、peg-hs が無くても成功します。
+peg-hs まで含めて動いていることを確かめるには、REPL に式を流し込みます。
+
+@listing examples/ch02/smoke.repl lang=haskell
+
+@listing examples/ch02/smoke.cmd lang=sh
+
+@listing examples/ch02/smoke.out
+
+[code: 3] と [code: 1 / 3 :: Rat] が表示されれば、構文解析、型検査、評価のすべてが動いています。
+ここで E01014 が出たら、前の節に戻って libpeghs の場所を確かめます。
+
+処理系に手を入れる人は、リポジトリのテストも動かします。
+テストの全体は [code: cargo test --locked --all-targets] で動き、ここでも [code: LIBPEGHS] か [code: PEG_HS] の設定が要ります。
+また、[code: emet] は WebAssembly の [code: wasm32-wasip1][index reading=わずむさんじゅうにわしっぴーわん: wasm32-wasip1] 向けの静的ライブラリ（staticlib[index reading=すたてぃっくりぶ: staticlib]）としてもビルドでき、ほかのプログラムに Emet を組み込むときに使います。
+
+@caption テストと wasm32-wasip1 向けの静的ライブラリ（README による）
+@listing examples/ch02/run-tests.sh lang=sh
+
+二行目の成果物は [code: target/wasm32-wasip1/debug/libemet.a]（[code: --release] を付けたときは [code: release/] の下）です。
+[code: wasm32-wasip1] の [code: emet] は、子プロセスを起動できず、共有ライブラリも読めないので、ソースを解析するにはホストが解析のコールバックを登録する必要があります。
+この二つのコマンドも、著者の環境では動かしていません。
+
+@label ch02-versions
+## 同じ 0.1.0 を名乗る二つの emet
+
+[code: emet --version] の表示は、版を見分ける手がかりになりません。
+tett23/emet の [code: Cargo.toml] は版を [code: 0.1.0] のまま変えずに開発を進めていて、どのコミットからビルドしても [code: emet 0.1.0] と表示されるからです。
+
+著者の環境には、2026 年 12 月 10 日にビルドされた [code: emet] が [code: ~/.local/bin] に入っていました。
+これも [code: emet 0.1.0] を名乗りますが、中身は main とかなり違います。
+たとえば、文字列を空白で区切る [code: words] は main の標準の関数ですが、古い [code: emet] にはありません。
+
+@caption 古い emet と main の emet の違い（著者の環境）
+@listing examples/ch02/two-versions.txt
+
+調べた範囲では、ほかにも次の違いがありました。
+古い [code: emet] は手書きの構文解析器を持つので peg-hs が要りません。
+構文の誤りのメッセージは古いほうが具体的で、main は多くの場合 [code: syntax error] とだけ表示します。
+標準ライブラリの [code: words]、[code: lookup]、[code: minimum] などの関数、[code: Text] 型、引数を持つエフェクト（[code: <File "data/words.tsv">] の形）、テストの出力形式 [code: --format ai] は、main にだけあります。
+
+この本の例は、すべて main の 692938f で動かして確かめています。
+古い [code: emet] で例を動かすと、この節に挙げた機能を使う例が失敗します。
+手元の [code: emet] がどちらかを確かめるには、[code: words] のように main にだけある関数を REPL で呼んでみるのが手軽です。
+自分でビルドしたのであれば、ビルドしたときのコミットを [code: git log -1] で控えておくと、後で迷いません。
+
+@label ch02-editor
+## エディタから使う
+
+[code: emet lsp][index reading=えめっとえるえすぴー: emet lsp] は、Language Server Protocol[index reading=らんげーじさーばーぷろとこる: Language Server Protocol]（LSP）のサーバーです。
+LSP は、エディタと言語の処理系のあいだのやりとりを決めた規約で、LSP に対応したエディタであれば、言語ごとの拡張を作らなくても、型の表示や定義への移動を使えます。
+[code: emet lsp] は標準入力と標準出力で JSON-RPC のメッセージをやりとりするので、エディタの側では「[code: .emet] のファイルには [code: emet lsp] を起動する」と設定します。
+tett23/emet のリポジトリには、特定のエディタのための拡張や設定の見本はありません。
+
+サーバーが何をできるかは、最初の [code: initialize] の要求への応答に書かれています。
+応答の中から、機能の名前（[code: Provider] で終わるもの）だけを取り出して並べてみます。
+
+@listing examples/ch02/lsp.cmd lang=sh
+
+@listing examples/ch02/lsp.out
+
+[code: lsp-initialize.sh] は、[code: initialize] と [code: exit] の二つのメッセージを LSP の形式で [code: emet lsp] に送る小さなスクリプトです。
+並んだ名前から、カーソルの下の型の表示（hover）、定義への移動、参照の検索、名前の付け替え（rename）、補完、整形、色分けのための情報（semantic tokens）が使えることが分かります。
+最後の [code: inlayHintProvider] は、局所の変数の推論された型をソースの中に薄く書き添えて見せる機能（インレイヒント[index reading=いんれいひんと: インレイヒント]）で、tett23/emet の ADR 0080 で足されました。
+古い [code: emet] には、この機能がありません。
+
+エディタから使うときも、[code: emet lsp] は libpeghs を探します。
+エディタが起動したプロセスは、シェルで設定した [code: LIBPEGHS] を受け継がないことがあるので、エディタの設定でサーバーの環境変数に [code: LIBPEGHS] を渡すか、libpeghs を [code: $HOME/.local/lib] のような既定の検索場所に置いておきます。
+
+@label ch02-exercises
+## 演習問題
+
+@label ex-02-1
+@style exercise
+演習 2.1　[code: LIBPEGHS] と [code: PEGHS_LIB_DIR] をどちらも設定せず、[code: PEG_HS] だけを設定して [code: emet] を動かしました。[code: emet] は、どういう順で解析の手段を探しますか。[code: PEG_HS] の [code: peg-hs] が使われるのはどういうときですか。
+
+@label ex-02-2
+@style exercise
+演習 2.2　[code: LIBPEGHS] に存在しないファイルを指定し、[code: PATH] には正しい版の [code: peg-hs] を置きました。[code: emet lint] はどう振る舞いますか。この振る舞いが利用者にとって都合がよい理由も答えなさい。
+
+@label ex-02-3
+@style exercise
+演習 2.3　手元の [code: emet] が、この本の基準にした main のコードからビルドされたものかを確かめたい。[code: emet --version] では見分けられない理由と、代わりに使える確かめ方を二つ挙げなさい。
+
+@style summary
+[code: emet] はソースからビルドして使います。
+Rust の版は [code: rust-toolchain.toml] が決め、構文解析のための peg-hs 6643a41 は [code: scripts/setup-peg-hs.sh] で Cabal と GHC を使ってビルドします。
+[code: emet] は libpeghs を [code: LIBPEGHS]、[code: PEGHS_LIB_DIR]、既定の場所の順に探し、明示した場所で読めなければ E01014 で止まります。
+版の表示はどのコミットでも [code: 0.1.0] なので、本と同じ処理系かどうかは、main にだけある機能やビルドしたコミットで確かめます。
+次の章では、ビルドした [code: emet] で最初のプログラムを動かします。

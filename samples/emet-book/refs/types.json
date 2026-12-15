@@ -1,0 +1,30 @@
+[
+  {
+    "id": "yorgey2012",
+    "type": "paper-conference",
+    "title": "Giving Haskell a Promotion",
+    "author": [
+      {"family": "Yorgey", "given": "Brent A."},
+      {"family": "Weirich", "given": "Stephanie"},
+      {"family": "Cretin", "given": "Julien"},
+      {"family": "Peyton Jones", "given": "Simon"},
+      {"family": "Vytiniotis", "given": "Dimitrios"},
+      {"family": "Magalhães", "given": "José Pedro"}
+    ],
+    "issued": {"date-parts": [[2012]]},
+    "container-title": "Proceedings of the 8th ACM SIGPLAN Workshop on Types in Language Design and Implementation (TLDI '12)",
+    "publisher": "ACM",
+    "page": "53-66",
+    "DOI": "10.1145/2103786.2103795"
+  },
+  {
+    "id": "girard1972",
+    "type": "thesis",
+    "title": "Interprétation fonctionnelle et élimination des coupures de l'arithmétique d'ordre supérieur",
+    "author": [{"family": "Girard", "given": "Jean-Yves"}],
+    "issued": {"date-parts": [[1972]]},
+    "genre": "Thèse de doctorat d'État",
+    "publisher": "Université Paris VII",
+    "URL": "https://girard.perso.math.cnrs.fr/These.pdf"
+  }
+]

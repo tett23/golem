@@ -1,0 +1,118 @@
+element	parents	n_kfp	n_wizard	attributes	top_values	meaning_ja	status
+aar_template	profile	108	78		(空):186	規格への変換の後に付ける監査証跡の型と推定する。出荷品では常に空	未確認
+actions	package	7	0		(空):7	アクションの一覧。出荷品では空	未確認
+afrelationship	pdfstdemb	281	78	set_relationship=0:351,2:8	(空):351,Unspecified:8	埋め込みファイルの AFRelationship の値と、それを設定するか	定まった
+atom	condition	1258	1071			条件の本体。group、token、operator、data からなる	定まった
+ccpolicies	package	7	0		(空):7	カラー変換の方針の一覧。出荷品では空	未確認
+check	wizard	581	0	name=PRCWzXComp_P:135,PRCWzDocu_Sy:132,PRCWzDocu_Da:50,PRCWzPage_Si:38,PRCWzPage_On:35,PRCWzImag_Re:28; check_severity=0:414,1:93,2:74	(空):328	組み込みチェック一つ。name と check_severity を持ち、data の差し込み口で値を変える	定まった
+comment	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	3666	3285		(空):1914,PRCWzXComp_PDFDocume:281,UUUU_FIXUPSET_DEF_NA:182,SSS_RULESET_DEF_NAME:129,R_9_Implementationli:56	部品の説明の辞書のキー、または空	定まった
+condition	conditions,index,pdfpreflight	3338	4687		(空):1071,C5f5c593bf312f7a06a5:24,Ce7545f78885411d8a5e:23,C9491f16f6f2ec9a8c1c:23,C3cf02b3b7d17f7adcd4:20	プロパティ条件。atom に一つのプロパティと演算子と値を持つ	定まった
+conditions	package,rule	1103	1760		(空):3	チェックが参照する条件の一覧	定まった
+creation	fixup,profile,rule,variable	1159	2039		D:20210113162755+01':1261,D:20181128112748+01':574,D:20210113162754+01':257,D:20171020125225+01':213,D:20181205073932+01':192	作成の日時 (PDF の日付の形)	定まった
+curve	curves	2	0			トーンカーブ一つ	定まった
+curvename	curve	2	0		035_10perc.crv:2	トーンカーブのファイルの名前	定まった
+curves	package	7	0		(空):5	ライブラリが使うトーンカーブの一覧	定まった
+data	atom,check	2939	1071	name=PDFX1A2001:81,PDFX1A2003:81,PDFX32002:81,PDFX32003:81,PDFX4:81,PDFX4p:81	0:1316,1:309,PRCUIWzPage_NumPages:14,3:7,100:6	比較の値。text、num、numunit、rect、list のどれかを持つ。Wizard の check の下では、組み込みチェックの値の差し込み口になる	定まった
+fcfg	fcfgs	1655	531			フィックスアップの設定の一つ。ffeat と fparams の組	定まった
+fcfgs	fixup	594	201			フィックスアップの設定の一覧	定まった
+ffeat	fcfg	1655	531		(空):866,CCSettings:261,Annotation:99,SetMIMETypeEmbF:68,CCDestination:51	フィックスアップの機能の名前 (FEATURE_<名前> に対応する)	定まった
+fixup	fixups,index,pdfpreflight	1535	1197	var_usage=1:6; var_idx_onoff=0:2,1:2,2:2	(空):201,F024e6517e6ec1c1bc10:42,F6f842fdeb469be808ac:23,F6d12750c9e9ea93fa35:22,F5bbe5ff22919ccd71b8:22	フィックスアップ。一つ以上の fcfg と、適用の範囲 (flags の scope) を持つ	定まった
+fixups	fixupset,package	189	47			フィックスアップの一覧	定まった
+fixupset	fixupsets,index,pdfpreflight	367	141		(空):47,U8e03225edadf6742bd4:4,U1ffdfecf5740d637fa0:1,U190e3cf8c8049b91f2d:1,U8519e9e7a6f95c0a7d8:1	フィックスアップの組	定まった
+fixupsets	package,profile	288	78		(空):150	プロファイルが参照するフィックスアップの組の一覧	定まった
+flags	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	3666	3285	edit=1:6593,0:358; visible=1:6950,0:1; dict=1:5013; user_units=1:2481,0:643; wizard=1:3288; analysis=17:1261,23:521,33:345,31:232,39:214,47:164; condition_logic=0:2841,1:15; ignore_objects=0:2506,2:183,3:167; scope=16:642,48:153	(空):6951	部品の性質の属性 (edit、visible、dict、user_units、wizard、analysis、condition_logic、ignore_objects、scope)	定まった
+fparam	fparams	3696	839	var_idx=0:18,1:12,2:4,3:4,4:4,5:2; var_pos=0:52; var_len=3:16,1:14,2:12,4:8,7:2	0:523,All:482,1:417,UseFromDoc:262,None:139	機能への引数の一つ。値は文字列で、変数による置き換えの範囲を持てる	定まった
+fparams	fcfg	1655	531		(空):1100	機能への引数の一覧	定まった
+fspolicies	package	7	0		(空):7	フォントの置き換えの方針の一覧と推定する。出荷品では空	未確認
+group	atom	1258	1071		Group::DOC:267,Group::CSCOLOR:250,Group::CSIMAGE:233,Group::PAGE:182,Group::CSFONT:158	プロパティの属する群 (Group::DOC など)	定まった
+height	rect	7	2	var_idx=1:2; var_pos=0:2; var_len=3:2	0pt:3,297mm:2,421mm:2,5cm:1,841.89pt:1	矩形の高さ	定まった
+iccprofile	iccprofilelist	37	0			ICC プロファイル一つ	定まった
+iccprofilelist	package	7	0		(空):2	ライブラリが使う ICC プロファイルの一覧	定まった
+iccprofilename	iccprofile	37	0		Coated FOGRA39 (ISO :5,Dot Gain 15%:5,sRGB IEC61966-2.1:5,Adobe RGB (1998):3,Coated GRACoL 2006 (:3	ICC プロファイルの名前	定まった
+id1	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	3666	3285		V1342066a8ce12500fdb:1,V07651fd12128f927be1:1,Va94dbf176182268d20a:1,V5639e2d6a1532237d08:1,V3abae7aea8c3900fbad:1	部品の版ごとの識別子 (先頭の一字が種類を表す)	定まった
+id2	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	3666	3285		Ca32b59bbabe7123fc98:9,Cc7a1b54c9b000e935c7:8,C30a73c25445c3c7ed99:8,Cf740c60329cbc2fa258:7,F3033507007c1082899c:7	部品の系統の識別子。同じ id2 は同じ定義の写し	定まった
+id3	condition,fixup,fixupset,package,profgroup,profile,rule,ruleset,variable	3673	3285		ee1b11116ae78dde81dd:1,efbd6d51cf7d2f653e2a:1,26c0e20e2b5771bab063:1,4b3fb51c09885e2a1bc2:1,f69e19f26f252d04e726:1	部品の内容のハッシュと推定する	推定
+id4	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	3666	3285		c0aebf4813a69a9ce8bd:1,6e95a912ec4aade5f178:1,4981d3ea57d5106abd3c:1,eecd413d9f2d2b728610:1,11f50066b6e5c0c3fbd2:1	部品の内容のハッシュと推定する (id3 とは別の計算)	推定
+id5	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	1837	3285		Ca32b59bbabe7123fc98:7,Cc7a1b54c9b000e935c7:6,C30a73c25445c3c7ed99:6,Cf740c60329cbc2fa258:5,F3033507007c1082899c:5	元にした部品の id2 と推定する	推定
+ignore	rect	7	2		1:5,0:4	矩形の向きを無視するか (1 で縦横を入れ替えても一致とみなす)	定まった
+index	pdfpreflight	0	1	profgroups=19:1; metaprofs=0:1; actions=0:1; quickfixes=0:1; profiles=78:1; rulesets=109:1; rules=1760:1; fixupsets=47:1; fixups=201:1; conditions=1071:1; variables=0:1		Wizard.kfr の目次。属性に種類ごとの件数を持つ	定まった
+item	list	599	395	var_idx=0:18; var_pos=0:18; var_len=1:9,3:9	1:45,0:39,PDF/X-1a:2001:19,PDF/X-3:2002:18,15mm:16	一覧の一つの値	定まった
+list	data	84	86	cust_type=1:16,5:9,7:8,3:2	(空):4	値の一覧。cust_type で特殊な一覧 (インキ総量、版、仕上がりからの距離、見た目の差) を示す	定まった
+metadata	metalist	383	801			メタデータの一つ	定まった
+metakey	metadata	383	801		PapID:702,author:302,CALS_CLM_REFRULE_IDX:96,PRC_Remove:27,PRC_Replace:22	メタデータのキー (PapID、author、CALS_CLM_REFRULE_IDX など)	定まった
+metalist	condition,fixup,fixupset,metalists,profile,rule,ruleset	366	792			メタデータの組	定まった
+metalists	rules	36	4			チェックに付くメタデータの一覧	定まった
+metaprofs	package,profgroup	86	19		(空):105	メタプロファイル (プロファイルを順に動かす手順) の一覧。出荷品では空	推定
+metavalue	metadata	383	801		Acrobat DC:269,035_implementation_l:68,030_file_corrupt:56,120_device_color:52,105_encoding:52	メタデータの値	定まった
+modification	fixup,profile,rule,variable	1159	2039		D:20210316125928+01':439,D:20210113162756+01':335,D:20181128112748+01':216,D:20210113162915+01':209,D:20181205074446+01':187	最終の変更の日時	定まった
+name	condition,fixup,fixupset,profgroup,profile,rule,ruleset,variable	3666	3285		(空):1539,PRCWzXComp_PDFDocume:281,UUUU_FIXUPSET_DEF_NA:182,SSS_RULESET_DEF_NAME:129,(Copy 52):73	部品の名前の辞書のキー (UUUU_ で始まるものは名前を持たない既定の組)	定まった
+num	data	401	154			数値と許容差	定まった
+numunit	data	2	0			単位つきの数値 (value、unit、tolerance)	定まった
+occdsetups	package	7	0		(空):7	出力条件の設定の一覧と推定する。出荷品では空	未確認
+oioptions	pdfstd,pdfstdemb	562	156		0:693,2:25	出力インテントの扱いの選択 (0 と 2 が現れる)	未確認
+operator	atom	1258	1071		OP::is_true:798,OP::is_not_true:465,OP::greater:220,OP::equal:158,OP::less:135	比較の演算子 (OP::greater など)	定まった
+outcond	pdfstd,pdfstdemb	562	156		(空):506,Coated GRACoL 2006:46,Coated FOGRA39:40,ISO Coated v2 (ECI):24,Japan Color 2001 Coa:15	出力条件の名前	定まった
+outpuintent_scope	rule	382	1760		0:2052,2:88,1:2	出力インテントをどこから取るか。0、1、2 と、UI の文書、実効、ページの三つの語の対応は分からない	未確認
+package	pdfpreflight	7	0			ライブラリ一つ分の入れ物。中に種類ごとの一覧を持つ	定まった
+pdfa	pdfstd,pdfstdemb	562	156	convert=0:677,3:33,1:8; force_conv=256:24,262:9,263:8; force_conv_dpi=100:31,0:10; apply_fixups=1:41	(空):677,4:17,1:6,7:4,3:4	PDF/A への変換。convert、強制変換の方式と解像度	定まった
+pdfe	pdfstd,pdfstdemb	562	156	convert=0:716,3:2; apply_fixups=1:2	(空):716,0:2	PDF/E への変換	定まった
+pdfpreflight	-	7	3286	version=18.0:3290,15.0:2,16.0:1		一つの部品 (プロファイル、チェック、条件など) を包む根の要素。version 属性は 18.0 がほとんどで、15.0 と 16.0 が少し残る	定まった
+pdfstd	profile	281	78			規格への変換の設定 (pdfx、pdfa、pdfe、出力条件)	定まった
+pdfstdemb	profile	281	78			埋め込みファイルの規格への変換の設定	推定
+pdfx	pdfstd,pdfstdemb	562	156	devindeprgb2dest=0:42,1:40; devindepgcmykdec=1:62,0:20; convert=0:636,3:82; apply_fixups=1:82	(空):636,4:48,0:26,1:8	PDF/X への変換。convert、デバイス非依存色の扱い、フィックスアップの適用	定まった
+pdfxoutintent	pdfxoutintentlist	33	0			出力インテント一つ	定まった
+pdfxoutintentlist	package	7	0		(空):2	ライブラリが使う PDF/X の出力インテントの一覧	定まった
+pdfxoutintentname	pdfxoutintent	33	0		Coated FOGRA39:5,Coated GRACoL 2006:5,Japan Color 2001 Coa:5,US Web Coated (SWOP):5,ISO News print 26% (:2	出力インテントの名前	定まった
+proc_steps_options	fixup,rule	628	1961		0:2329,(空):260	Processing Steps (ISO 19593-1) のレイヤーとの対応。条件では常に 0	推定
+profgroup	index,pdfpreflight,profgroups	79	38		(空):19	UI でプロファイルを束ねるグループ	定まった
+profgroups	package	7	0		(空):1	プロファイルのグループの一覧	定まった
+profile	index,pdfpreflight,profiles	562	269		(空):78,Pc0ec8c3016f8efca22e:2,Pa8475a10921ebfc5cd8:2,Pe8b34d4cce2fb24a161:2,Pc2b2ee42ab9ef16065d:2	プロファイル。チェックの組とフィックスアップの組、規格への変換の設定を持つ	定まった
+profiles	package,profgroup	86	19		(空):57	プロファイルの一覧	定まった
+quickfixes	package	4	0		(空):4	クイックフィックスの一覧。出荷品では空	未確認
+rect	data	7	2			矩形の値 (width、height、tolerance、ignore)	定まった
+reportFailed	fixup	594	201		(空):795	フィックスアップの失敗を報告するかの設定と推定する。出荷品では常に空	未確認
+report_no_match	rule	1096	1760		(空):2856	条件に当たらなかったことを報告する設定と推定する。出荷品では常に空	未確認
+resname	resource	2	0		WhiteUnderlaySampleC:2	資源の名前	定まった
+resource	resources	2	0	resprovider=clm:2; restype=InkToSpotCur:2; resparam=:2		資源一つ (restype は InkToSpotCurve だけ)	定まった
+resources	package	7	0		(空):5	ライブラリが使うそのほかの資源の一覧	定まった
+rule	index,pdfpreflight,rules	3702	12588	check_severity=3:9867,2:1508,1:210; check_timing=2:11585; var_usage=1:33; var_idx_onoff=0:33	(空):1760,Rf326fa3f896616478ec:24,R41095142de098f69020:24,Rc66c6da89c79d4dbdea:24,R83be940d8f6894b2abf:24	チェック。条件の組、重さ、解析の範囲 (flags の analysis)、出力インテントの範囲を持つ	定まった
+rules	fixup,package,ruleset	133	113		(空):5	チェックの一覧	定まった
+ruleset	index,pdfpreflight,rulesets	180	327		(空):109,S71f4c24e35103797166:1,S8625515d7c6aaf92f4e:1,S8a1f4b8dbfa0325b5a7:1,S362fd6009180e477bf1:1	チェックの組。各 rule の参照に重さと、変数による有効と無効の切り替えを付ける	定まった
+rulesets	package,profile	288	78		(空):219	プロファイルが参照するチェックの組の一覧	定まった
+text	data	764	829			文字列の値と、変数で置き換える範囲	定まった
+token	atom	1258	1071		CSIMAGE::Resolution:118,OUTINTENTS_ICC::icIS:59,CSTEXT::Textsize:44,PAGE::SyntaxCheck:37,CSGST_S::LineWidth:35	プロパティの名前 (CSIMAGE::Resolution など)	定まった
+tolerance	num,numunit,rect	410	156		(空):332,0:223,2pt:3,1mm:2,0mm:2	許容差。数値では絶対値の ± と推定し、矩形では 2pt の実測がある	推定
+trapped	pdfstd,pdfstdemb	562	156		0:652,1:66	Trapped のキーの値	推定
+unit	numunit	2	0		mm:2	numunit の単位。出荷品では mm だけ	定まった
+value	num,numunit,text	1167	983	var_idx=0:17; var_pos=0:17; var_len=3:9,2:2,7:2,5:2,1:1,9:1	(空):1321,1:113,3:27,0:18,CMYK:16	値の本体。var_idx、var_pos、var_len で変数に置き換える文字の範囲を示す	定まった
+variable	variables	192	0	var_idx=0:65,1:17,2:6,3:4,4:4,5:2	V07651fd12128f927be1:9,V1342066a8ce12500fdb:5,V41bd520035f86b9a205:4,V58a5974157135cc440b:3,Va94dbf176182268d20a:2	変数。定義では varkey と値を持ち、参照では var_idx と id1 を持つ	定まった
+variables	condition,fixup,fixupset,package,profile,rule,ruleset	73	0		(空):5	部品が参照する変数の一覧、またはライブラリの変数の定義の一覧	定まった
+varkey	variable	86	0		map_dest_alt_value_0:4,value_01:2,value_02:2,value_03:2,value_04:2	変数の名前	定まった
+varlistvalues	variable	86	0	varval_type=2:54,0:32; varval_flags=0:86	(空):86	変数の選択肢の一覧と型 (varval_type)	定まった
+varvalue	variable	86	0		0:16,50:10,1:9,305:8,360:4	変数の既定値	定まった
+width	rect	7	2	var_idx=0:2; var_pos=0:2; var_len=3:2	0pt:3,210mm:2,298mm:2,5cm:1,595.276pt:1	矩形の幅	定まった
+wizard	profile	281	78		(空):171	プロファイルに付く組み込みチェックの設定	定まった
+metaprof		0	0			メタプロファイル一つ。PreflightLib のバイナリの文字列にだけ現れる	未確認
+sequence		0	0			メタプロファイルの手順の並び。PreflightLib のバイナリの文字列にだけ現れる	未確認
+step		0	0			手順の一段。PreflightLib のバイナリの文字列にだけ現れる	未確認
+enabled		0	0			手順の有効と無効。PreflightLib のバイナリの文字列にだけ現れる	未確認
+layout		0	0			メタプロファイルの表示の配置と推定する。PreflightLib のバイナリの文字列にだけ現れる	未確認
+quickfix		0	0			クイックフィックス一つ。PreflightLib のバイナリの文字列にだけ現れる	未確認
+qfcfg		0	0			クイックフィックスの設定。PreflightLib のバイナリの文字列にだけ現れる	未確認
+qffeat		0	0			クイックフィックスの機能の名前。PreflightLib のバイナリの文字列にだけ現れる	未確認
+qfinstruction		0	0			クイックフィックスの説明。PreflightLib のバイナリの文字列にだけ現れる	未確認
+qfparam		0	0			クイックフィックスの引数。PreflightLib のバイナリの文字列にだけ現れる	未確認
+action		0	0			アクション一つ。PreflightLib のバイナリの文字列にだけ現れる	未確認
+actionid		0	0			アクションの識別子。PreflightLib のバイナリの文字列にだけ現れる	未確認
+param		0	0			アクションの引数。PreflightLib のバイナリの文字列にだけ現れる	未確認
+ccpolicy		0	0			カラー変換の方針一つ。PreflightLib のバイナリの文字列にだけ現れる	未確認
+occdsetup		0	0			出力条件の設定一つと推定する。PreflightLib のバイナリの文字列にだけ現れる	未確認
+fspolicy		0	0			フォントの置き換えの方針一つと推定する。PreflightLib のバイナリの文字列にだけ現れる	未確認
+varscript		0	0			値を JavaScript で決める変数のスクリプト。PreflightLib のバイナリの文字列にだけ現れる	未確認
+varqcscript		0	0			変数のスクリプトの別形 (用途は分からない)。PreflightLib のバイナリの文字列にだけ現れる	未確認
+var_idx_sev		0	0			チェックの重さを変数で決める属性。PreflightLib のバイナリの文字列にだけ現れる	未確認
+joboption		0	0			Distiller のジョブオプションの参照。PreflightLib のバイナリの文字列にだけ現れる	未確認
+rule_idx		0	0			チェックの番号による参照。PreflightLib のバイナリの文字列にだけ現れる	未確認
+compliance		0	0			準拠の情報。PreflightLib のバイナリの文字列にだけ現れる	未確認
+converta		0	0			PDF/A への変換の別の設定と推定する。PreflightLib のバイナリの文字列にだけ現れる	未確認
+ppoptions		0	0			変換の前処理の選択と推定する。PreflightLib のバイナリの文字列にだけ現れる	未確認

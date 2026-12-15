@@ -1,0 +1,6 @@
+pub loop :: Int -> Int
+loop n = loop (n + 1)
+
+pub count :: Int -> Int -> Int
+count acc 0 = acc
+count acc n = count (acc + 1) (n - 1)

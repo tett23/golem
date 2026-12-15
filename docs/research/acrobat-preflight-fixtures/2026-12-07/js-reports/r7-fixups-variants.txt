@@ -1,0 +1,6 @@
+#0 CMYK のみ (Japan Color 2001 Coated) に変換 arg=false hasFixups=true hasChecks=true
+  ERR GeneralError: 操作は失敗しました。
+#1 CMYK のみ (Japan Color 2001 Coated) に変換 arg=undefined hasFixups=true hasChecks=true
+  ERR GeneralError: 操作は失敗しました。
+#2 新聞広告 (GWG 2012) arg=undefined hasFixups=true hasChecks=true
+  ERR GeneralError: 操作は失敗しました。

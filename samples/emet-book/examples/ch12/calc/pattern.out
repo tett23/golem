@@ -1,0 +1,5 @@
+[PASS] main/calc/adds
+[FAIL] main/calc/clamps
+  expected 1, but got 0
+
+Summary (seed=7, jobs=2): 1 passed, 1 failed, 0 skipped (2 total)

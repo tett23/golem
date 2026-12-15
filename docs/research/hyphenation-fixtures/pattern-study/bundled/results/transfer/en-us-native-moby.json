@@ -1,0 +1,279 @@
+{
+  "baseline": {
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1217,
+        "fn": 8232,
+        "exact": 8601
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1836,
+        "fn": 4757,
+        "exact": 5125
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 186,
+        "fn": 1550,
+        "exact": 4807
+      }
+    },
+    "test": {
+      "moby": {
+        "words": 15254,
+        "gold": 32040,
+        "fp": 1161,
+        "fn": 8357,
+        "exact": 8678
+      },
+      "gcide": {
+        "words": 9405,
+        "gold": 16244,
+        "fp": 1900,
+        "fn": 4775,
+        "exact": 5167
+      },
+      "celex": {
+        "words": 6285,
+        "gold": 9642,
+        "fp": 163,
+        "fn": 1654,
+        "exact": 4820
+      }
+    },
+    "official": {
+      "cases": [
+        {
+          "word": "nonessential",
+          "points": [
+            8
+          ],
+          "allowedMissed": [
+            3
+          ],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "preselected",
+          "points": [
+            3,
+            4,
+            5
+          ],
+          "allowedMissed": [],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "calling",
+          "points": [
+            4
+          ],
+          "allowedMissed": [],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "creation",
+          "points": [
+            3
+          ],
+          "allowedMissed": [],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "barkeeper",
+          "points": [
+            3
+          ],
+          "allowedMissed": [],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "anteater",
+          "points": [],
+          "allowedMissed": [
+            3
+          ],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "usually",
+          "points": [
+            3
+          ],
+          "allowedMissed": [],
+          "forbiddenProduced": []
+        },
+        {
+          "word": "tax-supported",
+          "points": [
+            4,
+            7
+          ],
+          "allowedMissed": [],
+          "forbiddenProduced": [
+            7
+          ]
+        }
+      ],
+      "fn": 2,
+      "fp": 1
+    }
+  },
+  "candidates": [
+    {
+      "mode": "prune-majority-compact",
+      "profile": "0.9-raise",
+      "removedPositions": 8645,
+      "patterns": 12518,
+      "validation": {
+        "moby": {
+          "words": 15050,
+          "gold": 31555,
+          "fp": 727,
+          "fn": 7669,
+          "exact": 8703
+        },
+        "gcide": {
+          "words": 9324,
+          "gold": 16143,
+          "fp": 1619,
+          "fn": 4726,
+          "exact": 4974
+        },
+        "celex": {
+          "words": 6181,
+          "gold": 9488,
+          "fp": 268,
+          "fn": 2242,
+          "exact": 4142
+        }
+      },
+      "rating": [
+        1.4464516129032259,
+        1.048597055940181
+      ],
+      "base": "d67481ea142a4a93523c8e34b8bb7a61fc81bc3e27576a3cd8989e95d23a419f",
+      "factors": [
+        1,
+        1,
+        4
+      ],
+      "fit": {
+        "moby": 121867,
+        "gcide": 0,
+        "celex": 0
+      },
+      "test": {
+        "moby": {
+          "words": 15254,
+          "gold": 32040,
+          "fp": 691,
+          "fn": 7787,
+          "exact": 8879
+        },
+        "gcide": {
+          "words": 9405,
+          "gold": 16244,
+          "fp": 1694,
+          "fn": 4781,
+          "exact": 5030
+        },
+        "celex": {
+          "words": 6285,
+          "gold": 9642,
+          "fp": 250,
+          "fn": 2337,
+          "exact": 4204
+        }
+      },
+      "official": {
+        "cases": [
+          {
+            "word": "nonessential",
+            "points": [
+              3,
+              5,
+              8
+            ],
+            "allowedMissed": [],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "preselected",
+            "points": [
+              3,
+              5
+            ],
+            "allowedMissed": [],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "calling",
+            "points": [
+              3
+            ],
+            "allowedMissed": [
+              4
+            ],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "creation",
+            "points": [
+              3,
+              4
+            ],
+            "allowedMissed": [],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "barkeeper",
+            "points": [
+              3
+            ],
+            "allowedMissed": [],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "anteater",
+            "points": [
+              2
+            ],
+            "allowedMissed": [
+              3
+            ],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "usually",
+            "points": [
+              3
+            ],
+            "allowedMissed": [],
+            "forbiddenProduced": []
+          },
+          {
+            "word": "tax-supported",
+            "points": [
+              3,
+              4,
+              7
+            ],
+            "allowedMissed": [],
+            "forbiddenProduced": [
+              7
+            ]
+          }
+        ],
+        "fn": 2,
+        "fp": 1
+      },
+      "sha256": "d09820d53fb0429f7a1e0ed0cff6fb1489445b06d95fb25704c934aa929902c0"
+    }
+  ]
+}

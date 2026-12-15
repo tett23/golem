@@ -1,0 +1,83 @@
+@nonumber
+@label app-syntax
+# 付録A　文法の早見表
+
+この付録は、tett23/emet の main（692938f）の文法の要点を、本文で扱った順にまとめたものです。
+文法の正本は、tett23/emet のリポジトリの [code: grammar/Emet.hpeg] です。
+
+@nonumber
+## 字句
+
+@nonumber
+@caption 字句の規則
+| 項目 | 規則 |
+|---|---|
+| ファイル | UTF-8（BOM なし）、改行は LF だけ |
+| 注釈 | [code: --] から行末まで。ブロックの注釈はない |
+| 識別子 | 英数字と [code: _]。小文字で始まれば値、関数、型変数。大文字で始まれば型、構成子、エフェクト |
+| 予約語 | [code: pub data type import where case of otherwise class instance deriving default effect perform handle with resume assume in lazy] |
+| 使えない語 | [code: as if then else for while let]（E01004） |
+| 数 | 数字だけなら [code: Nat]、[code: .] か [code: e] を含めば [code: Rat]。負のリテラルはなく、単項の [code: -] を使う |
+| 文字列と文字 | [code: "..."] と [code: '.']。エスケープは [code: \\" \\' \\\\ \\n \\t \\u{16 進}] |
+| シンボル | [code: :name] と [code: :"文字列"] |
+
+@nonumber
+## 演算子の優先順位
+
+上ほど強く結び付きます。
+
+@nonumber
+@caption 演算子の優先順位と結合
+| 演算子 | 結合 |
+|---|---|
+| 関数の適用 | 左 |
+| [code: **] | 右 |
+| 単項の [code: -] | |
+| [code: * / %] | 左 |
+| [code: + -] | 左 |
+| [code: ++ :] | 右 |
+| [code: == /= < <= > >=] | 結合しない（[code: 1 < x < 3] は誤り） |
+| [code: &&] | 右（短絡） |
+| [code: \|\|] | 右（短絡） |
+| [code: c ? t : f] | 三項演算子。真の枝の入れ子は誤り |
+
+@nonumber
+## 改行の規則
+
+Emet の構文は字下げに依存しません。
+最上位の宣言と、[code: where \{ \}]、[code: of \{ \}]、[code: with \{ \}]、[code: class]、[code: instance]、[code: effect]、[code: data ... where] の本体の項目は、改行で区切ります。
+括弧（[code: ( ) \[ \] \{ \}]）と型の [code: < >] の中の改行は、空白と同じです。
+二項演算子、[code: =]、[code: ::]、[code: ,]、[code: ->]、[code: =>]、[code: ?]、[code: :] の後の改行も空白で、式は次の行へ続きます。
+関数の適用は、行をまたいで続けられません。
+行頭の [code: -] は、新しい項目か負の数として読まれます。
+
+@nonumber
+## 宣言の形
+
+@listing examples/appA/syntax.emet lang=haskell
+
+このファイルは [code: emet lint] を警告なしで通ります。
+REPL で取り込んで、いくつかの関数を呼んだ結果は次のとおりです。
+
+@listing examples/appA/syntax.repl lang=haskell
+
+@listing examples/appA/syntax-run.out
+
+ほかのファイルは [code: import "lib/util.emet"] のようにパスでも取り込めます。
+パスは、取り込む側のファイルの親ディレクトリを起点に解決され、パッケージの外を指すパスは E03006 で拒まれます。
+[code: import M ()] と [code: import "<パス>" ()] のように空の括弧を付けると、取り込む先を検査するだけで、名前は一つも取り込みません。
+
+@nonumber
+## 型の形
+
+@nonumber
+@caption 型の書きかた
+| 書きかた | 意味 |
+|---|---|
+| [code: a -> b] | 作用のない関数（[code: a -> <> b] と同じ） |
+| [code: a -> <Console> b] | [code: Console] を起こす関数 |
+| [code: a -> <E1, E2 \| e> b] | [code: E1] と [code: E2] と、ほかの作用 [code: e] を起こす関数 |
+| [code: Eq a => a -> Bool] | 型クラスの制約 |
+| [code: (n :: Int) -> Vec n a] | 依存関数型 |
+| [code: \{k :: Int \| k > 0\}] | 精製型 |
+| [code: <File "data/words.tsv">] | 引数を持つエフェクト |

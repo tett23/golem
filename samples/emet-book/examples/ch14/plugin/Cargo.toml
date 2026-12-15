@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["sdk-0609/extensions/golem-plugin-sdk", "hello", "debug"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true

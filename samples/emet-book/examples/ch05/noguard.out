@@ -1,0 +1,6 @@
+error[E02107]: guard chain in `sign` does not end with `otherwise` and has no following unconditional equation
+  --> noguard.emet:2:1
+  |
+2 | sign n
+  | ^^^^^^
+exit=1

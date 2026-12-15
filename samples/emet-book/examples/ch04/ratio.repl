@@ -1,0 +1,7 @@
+import std::Ratio
+show 1.5
+Ratio.numerator (6 / 4)
+Ratio.denominator (6 / 4)
+Ratio.floor (7 / 2)
+Ratio.ceiling (7 / 2)
+Ratio.floor (-7 / 2)

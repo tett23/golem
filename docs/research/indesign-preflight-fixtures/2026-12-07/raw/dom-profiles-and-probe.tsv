@@ -1,0 +1,482 @@
+version	22.0.0.104	error:Object does not support the property or method 'build'	JAPANESE_LOCALE
+reflect	PreflightProfile	property	prototype	readwrite	
+reflect	PreflightProfile	property	arguments	readwrite	
+reflect	PreflightProfile	property	length	readonly	
+reflect	PreflightProfile	property	arity	readonly	
+reflect	PreflightProfile	property	name	readonly	
+reflect	PreflightProfile	property	__proto__	readwrite	
+reflect	PreflightProfile	method	apply		
+reflect	PreflightProfile	method	call		
+reflect	PreflightProfile	method	toSource		
+reflect	PreflightProfileRule	property	prototype	readwrite	
+reflect	PreflightProfileRule	property	arguments	readwrite	
+reflect	PreflightProfileRule	property	length	readonly	
+reflect	PreflightProfileRule	property	arity	readonly	
+reflect	PreflightProfileRule	property	name	readonly	
+reflect	PreflightProfileRule	property	__proto__	readwrite	
+reflect	PreflightProfileRule	method	apply		
+reflect	PreflightProfileRule	method	call		
+reflect	PreflightProfileRule	method	toSource		
+reflect	RuleDataObject	property	prototype	readwrite	
+reflect	RuleDataObject	property	arguments	readwrite	
+reflect	RuleDataObject	property	length	readonly	
+reflect	RuleDataObject	property	arity	readonly	
+reflect	RuleDataObject	property	name	readonly	
+reflect	RuleDataObject	property	__proto__	readwrite	
+reflect	RuleDataObject	method	apply		
+reflect	RuleDataObject	method	call		
+reflect	RuleDataObject	method	toSource		
+reflect	PreflightProcess	property	prototype	readwrite	
+reflect	PreflightProcess	property	arguments	readwrite	
+reflect	PreflightProcess	property	length	readonly	
+reflect	PreflightProcess	property	arity	readonly	
+reflect	PreflightProcess	property	name	readonly	
+reflect	PreflightProcess	property	__proto__	readwrite	
+reflect	PreflightProcess	method	apply		
+reflect	PreflightProcess	method	call		
+reflect	PreflightProcess	method	toSource		
+reflect	PreflightOption	property	prototype	readwrite	
+reflect	PreflightOption	property	arguments	readwrite	
+reflect	PreflightOption	property	length	readonly	
+reflect	PreflightOption	property	arity	readonly	
+reflect	PreflightOption	property	name	readonly	
+reflect	PreflightOption	property	__proto__	readwrite	
+reflect	PreflightOption	method	apply		
+reflect	PreflightOption	method	call		
+reflect	PreflightOption	method	toSource		
+reflect	PreflightBookOption	property	prototype	readwrite	
+reflect	PreflightBookOption	property	arguments	readwrite	
+reflect	PreflightBookOption	property	length	readonly	
+reflect	PreflightBookOption	property	arity	readonly	
+reflect	PreflightBookOption	property	name	readonly	
+reflect	PreflightBookOption	property	__proto__	readwrite	
+reflect	PreflightBookOption	method	apply		
+reflect	PreflightBookOption	method	call		
+reflect	PreflightBookOption	method	toSource		
+reflect	PreflightRuleInstance	property	prototype	readwrite	
+reflect	PreflightRuleInstance	property	arguments	readwrite	
+reflect	PreflightRuleInstance	property	length	readonly	
+reflect	PreflightRuleInstance	property	arity	readonly	
+reflect	PreflightRuleInstance	property	name	readonly	
+reflect	PreflightRuleInstance	property	__proto__	readwrite	
+reflect	PreflightRuleInstance	method	apply		
+reflect	PreflightRuleInstance	method	call		
+reflect	PreflightRuleInstance	method	toSource		
+appPreflightOptions	preflightScope	error:この要求に対して無効なオブジェクトです。
+appPreflightOptions	preflightWhichLayers	error:Object does not support the property or method 'name'
+appPreflightOptions	preflightIncludeObjectsOnPasteboard	false
+appPreflightOptions	preflightIncludeNonprintingObjects	false
+appPreflightOptions	preflightProfilePolicy	error:Object does not support the property or method 'name'
+appPreflightOptions	preflightWorkingProfile	[基本]
+appPreflightOptions	preflightEmbedWorkingProfile	false
+appPreflightOptions	preflightOff	false
+profile	[基本]	155	このプロファイルは、デフォルトプロファイルとして提供されています。次の条件はエラーとして処理されます :  + リンクされたアイテムが見つからないか、変更されています。  + テキストがオーバーセットになっています。  + 環境にないフォントがテキストに適用されています。  + ライブキャプションが未解決です。	38
+profile:[基本]	rule	ADBE_BlankPages	ADBE_BlankPages	RULE_IS_DISABLED	白紙
+profile:[基本]	ADBE_BlankPages	data	ignore_master	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_BlankPages	data	ignore_nonprinting	BOOLEAN_DATA_TYPE	true
+profile:[基本]	rule	ADBE_BleedSlug	ADBE_BleedSlug	RULE_IS_DISABLED	裁ち落としと印刷可能領域の設定
+profile:[基本]	ADBE_BleedSlug	data	bleed_b	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_b_aux	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_comparison_type	INTEGER_DATA_TYPE	3
+profile:[基本]	ADBE_BleedSlug	data	bleed_enabled	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_BleedSlug	data	bleed_l	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_l_aux	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_r	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_r_aux	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_t	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	bleed_t_aux	REAL_DATA_TYPE	9
+profile:[基本]	ADBE_BleedSlug	data	slug_b	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_b_aux	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_comparison_type	INTEGER_DATA_TYPE	3
+profile:[基本]	ADBE_BleedSlug	data	slug_enabled	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_BleedSlug	data	slug_l	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_l_aux	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_r	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_r_aux	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_t	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	slug_t_aux	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedSlug	data	tolerance	REAL_DATA_TYPE	0.01
+profile:[基本]	rule	ADBE_BleedTrimHazard	ADBE_BleedTrimHazard	RULE_IS_DISABLED	裁ち落とし / トンボの危険性
+profile:[基本]	ADBE_BleedTrimHazard	data	binding_enabled	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_BleedTrimHazard	data	binding_width	REAL_DATA_TYPE	1
+profile:[基本]	ADBE_BleedTrimHazard	data	live_b	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedTrimHazard	data	live_l	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedTrimHazard	data	live_r	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedTrimHazard	data	live_t	REAL_DATA_TYPE	18
+profile:[基本]	ADBE_BleedTrimHazard	data	tolerance	REAL_DATA_TYPE	0.01
+profile:[基本]	rule	ADBE_CMYPlates	ADBE_CMYPlates	RULE_IS_DISABLED	シアン、マゼンタまたはイエロープレートの使用を許可しない
+profile:[基本]	rule	ADBE_Colorspace	ADBE_Colorspace	RULE_IS_DISABLED	使用を許可しないカラースペースおよびカラーモード
+profile:[基本]	ADBE_Colorspace	data	no_cmyk	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_Colorspace	data	no_gray	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_Colorspace	data	no_hsb	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_Colorspace	data	no_lab	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_Colorspace	data	no_rgb	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_Colorspace	data	no_spot	BOOLEAN_DATA_TYPE	false
+profile:[基本]	rule	ADBE_ConditionIndicators	ADBE_ConditionIndicators	RULE_IS_DISABLED	条件テキストインジケーターをプリント
+profile:[基本]	rule	ADBE_CrossReferences	ADBE_CrossReferences	RULE_IS_DISABLED	相互参照
+profile:[基本]	ADBE_CrossReferences	data	xrefs_out_of_date	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_CrossReferences	data	xrefs_unresolved	BOOLEAN_DATA_TYPE	true
+profile:[基本]	rule	ADBE_FontUsage	ADBE_FontUsage	RULE_IS_DISABLED	使用を許可しないフォントタイプ
+profile:[基本]	ADBE_FontUsage	data	no_ATC	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_Bitmap	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_CID	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_MultipleMaster	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_OpenTypeCFF	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_OpenTypeCID	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_OpenTypeTT	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_TrueType	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_Type1	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_FontUsage	data	no_protected	BOOLEAN_DATA_TYPE	true
+profile:[基本]	rule	ADBE_HiddenPageItem	ADBE_HiddenPageItem	RULE_IS_DISABLED	非表示のページアイテム
+profile:[基本]	rule	ADBE_ImageColorManagement	ADBE_ImageColorManagement	RULE_IS_DISABLED	画像の ICC プロファイル
+profile:[基本]	ADBE_ImageColorManagement	data	no_cmyk_profiles	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_ImageColorManagement	data	no_image_overrides	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_ImageColorManagement	data	overrides_exclude_uncal	BOOLEAN_DATA_TYPE	true
+profile:[基本]	rule	ADBE_ImageResolution	ADBE_ImageResolution	RULE_IS_DISABLED	画像解像度
+profile:[基本]	ADBE_ImageResolution	data	bw_max_enabled	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_ImageResolution	data	bw_max_res	REAL_DATA_TYPE	2400
+profile:[基本]	ADBE_ImageResolution	data	bw_min_enabled	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_ImageResolution	data	bw_min_res	REAL_DATA_TYPE	800
+profile:[基本]	ADBE_ImageResolution	data	color_max_enabled	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_ImageResolution	data	color_max_res	REAL_DATA_TYPE	1200
+profile:[基本]	ADBE_ImageResolution	data	color_min_enabled	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_ImageResolution	data	color_min_res	REAL_DATA_TYPE	250
+profile:[基本]	ADBE_ImageResolution	data	gray_max_enabled	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_ImageResolution	data	gray_max_res	REAL_DATA_TYPE	1200
+profile:[基本]	ADBE_ImageResolution	data	gray_min_enabled	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_ImageResolution	data	gray_min_res	REAL_DATA_TYPE	250
+profile:[基本]	ADBE_ImageResolution	data	tolerance	REAL_DATA_TYPE	0.5
+profile:[基本]	rule	ADBE_InaccessibleUrlLinks	ADBE_InaccessibleUrlLinks	RETURN_AS_ERROR	アクセスできない URL リンク
+profile:[基本]	rule	ADBE_InteractiveContent	ADBE_InteractiveContent	RULE_IS_DISABLED	インタラクティブ
+profile:[基本]	ADBE_InteractiveContent	data	no_AnimatedObject	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_InteractiveContent	data	no_Audio	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_InteractiveContent	data	no_Button	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_InteractiveContent	data	no_FormField	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_InteractiveContent	data	no_MSO	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_InteractiveContent	data	no_Video	BOOLEAN_DATA_TYPE	true
+profile:[基本]	rule	ADBE_LayerVisibility	ADBE_LayerVisibility	RULE_IS_DISABLED	レイヤー表示のオーバーライド
+profile:[基本]	rule	ADBE_MathExprPlaceHolders	ADBE_MathExprPlaceHolders	RETURN_AS_ERROR	数式プレースホルダー
+profile:[基本]	rule	ADBE_MissingFonts	ADBE_MissingFonts	RETURN_AS_ERROR	環境にないフォント
+profile:[基本]	rule	ADBE_MissingGlyph	ADBE_MissingGlyph	RULE_IS_DISABLED	見つからない字形
+profile:[基本]	rule	ADBE_MissingModifiedGraphics	ADBE_MissingModifiedGraphics	RETURN_AS_ERROR	不明および変更済みリンク
+profile:[基本]	rule	ADBE_MultiPageSizes	ADBE_MultiPageSizes	RULE_IS_DISABLED	すべてのページのサイズと向きを同じにする
+profile:[基本]	rule	ADBE_OPI	ADBE_OPI	RULE_IS_DISABLED	OPI リンク
+profile:[基本]	rule	ADBE_Overprint	ADBE_Overprint	RULE_IS_DISABLED	InDesign で適用されたオーバープリント
+profile:[基本]	rule	ADBE_OversetText	ADBE_OversetText	RETURN_AS_ERROR	オーバーセットテキスト
+profile:[基本]	rule	ADBE_PageCount	ADBE_PageCount	RULE_IS_DISABLED	必要なページ数
+profile:[基本]	ADBE_PageCount	data	comparison_type	INTEGER_DATA_TYPE	2
+profile:[基本]	ADBE_PageCount	data	comparison_value	INTEGER_DATA_TYPE	1
+profile:[基本]	ADBE_PageCount	data	comparison_value_aux	INTEGER_DATA_TYPE	1
+profile:[基本]	rule	ADBE_PageSizeOrientation	ADBE_PageSizeOrientation	RULE_IS_DISABLED	ページのサイズと向き
+profile:[基本]	ADBE_PageSizeOrientation	data	height	REAL_DATA_TYPE	792
+profile:[基本]	ADBE_PageSizeOrientation	data	ignore_orientation	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_PageSizeOrientation	data	tolerance	REAL_DATA_TYPE	0.01
+profile:[基本]	ADBE_PageSizeOrientation	data	width	REAL_DATA_TYPE	612
+profile:[基本]	rule	ADBE_Registration	ADBE_Registration	RULE_IS_DISABLED	適用された [レジストレーション]
+profile:[基本]	rule	ADBE_ScaledGraphics	ADBE_ScaledGraphics	RULE_IS_DISABLED	配置されたオブジェクトの縦横の比率を固定しない拡大 / 縮小
+profile:[基本]	ADBE_ScaledGraphics	data	max_scale	REAL_DATA_TYPE	100.5
+profile:[基本]	rule	ADBE_ScaledType	ADBE_ScaledType	RULE_IS_DISABLED	縦横の比率を固定しない拡大 / 縮小
+profile:[基本]	ADBE_ScaledType	data	ignore_justification	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_ScaledType	data	max_scale	REAL_DATA_TYPE	100.5
+profile:[基本]	rule	ADBE_SmallText	ADBE_SmallText	RULE_IS_DISABLED	最小文字サイズ
+profile:[基本]	ADBE_SmallText	data	minSize	REAL_DATA_TYPE	4
+profile:[基本]	ADBE_SmallText	data	minSize_trap_safe_only	BOOLEAN_DATA_TYPE	false
+profile:[基本]	rule	ADBE_SpanColumns	ADBE_SpanColumns	RULE_IS_DISABLED	順守されていない段抜きと段分割設定
+profile:[基本]	rule	ADBE_SpellCheck	ADBE_SpellCheck	RULE_IS_DISABLED	ダイナミックスペルチェックでエラーを検出
+profile:[基本]	rule	ADBE_SpotColorSetup	ADBE_SpotColorSetup	RULE_IS_DISABLED	特色の設定
+profile:[基本]	ADBE_SpotColorSetup	data	lab_spots	BOOLEAN_DATA_TYPE	true
+profile:[基本]	ADBE_SpotColorSetup	data	lab_spots_enabled	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_SpotColorSetup	data	max_spots	INTEGER_DATA_TYPE	1
+profile:[基本]	ADBE_SpotColorSetup	data	max_spots_enabled	BOOLEAN_DATA_TYPE	true
+profile:[基本]	rule	ADBE_StrokeRequirements	ADBE_StrokeRequirements	RULE_IS_DISABLED	最小線幅
+profile:[基本]	ADBE_StrokeRequirements	data	min_width	REAL_DATA_TYPE	0.125
+profile:[基本]	ADBE_StrokeRequirements	data	min_width_trap_safe_only	BOOLEAN_DATA_TYPE	false
+profile:[基本]	rule	ADBE_TextOverrides	ADBE_TextOverrides	RULE_IS_DISABLED	段落スタイルと文字スタイルのオーバーライド
+profile:[基本]	ADBE_TextOverrides	data	ignore_color_overrides	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_TextOverrides	data	ignore_font_overrides	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_TextOverrides	data	ignore_kerning_tracking_overrides	BOOLEAN_DATA_TYPE	false
+profile:[基本]	ADBE_TextOverrides	data	ignore_language_overrides	BOOLEAN_DATA_TYPE	false
+profile:[基本]	rule	ADBE_TrackedChange	ADBE_TrackedChange	RULE_IS_DISABLED	トラックされた変更
+profile:[基本]	rule	ADBE_TransparencyBlending	ADBE_TransparencyBlending	RULE_IS_DISABLED	必要な透明ブレンドスペース
+profile:[基本]	ADBE_TransparencyBlending	data	space	INTEGER_DATA_TYPE	3
+profile:[基本]	rule	ADBE_TransparencyUsage	ADBE_TransparencyUsage	RULE_IS_DISABLED	透明度を使用
+profile:[基本]	rule	ADBE_UnresolvedCaption	ADBE_UnresolvedCaption	RETURN_AS_ERROR	未解決のキャプションの変数
+profile:[基本]	rule	ADBE_WhiteOverprint	ADBE_WhiteOverprint	RULE_IS_DISABLED	白または［紙色］に適用されたオーバープリント
+profile	kDigPubProfileName	253	kDigPubProfileDescription	38
+profile:kDigPubProfileName	rule	ADBE_BlankPages	ADBE_BlankPages	RULE_IS_DISABLED	白紙
+profile:kDigPubProfileName	ADBE_BlankPages	data	ignore_master	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_BlankPages	data	ignore_nonprinting	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	rule	ADBE_BleedSlug	ADBE_BleedSlug	RULE_IS_DISABLED	裁ち落としと印刷可能領域の設定
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_b	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_b_aux	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_comparison_type	INTEGER_DATA_TYPE	3
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_enabled	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_l	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_l_aux	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_r	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_r_aux	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_t	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	bleed_t_aux	REAL_DATA_TYPE	9
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_b	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_b_aux	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_comparison_type	INTEGER_DATA_TYPE	3
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_enabled	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_l	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_l_aux	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_r	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_r_aux	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_t	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	slug_t_aux	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedSlug	data	tolerance	REAL_DATA_TYPE	0.01
+profile:kDigPubProfileName	rule	ADBE_BleedTrimHazard	ADBE_BleedTrimHazard	RULE_IS_DISABLED	裁ち落とし / トンボの危険性
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	binding_enabled	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	binding_width	REAL_DATA_TYPE	1
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	live_b	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	live_l	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	live_r	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	live_t	REAL_DATA_TYPE	18
+profile:kDigPubProfileName	ADBE_BleedTrimHazard	data	tolerance	REAL_DATA_TYPE	0.01
+profile:kDigPubProfileName	rule	ADBE_CMYPlates	ADBE_CMYPlates	RULE_IS_DISABLED	シアン、マゼンタまたはイエロープレートの使用を許可しない
+profile:kDigPubProfileName	rule	ADBE_Colorspace	ADBE_Colorspace	RULE_IS_DISABLED	使用を許可しないカラースペースおよびカラーモード
+profile:kDigPubProfileName	ADBE_Colorspace	data	no_cmyk	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_Colorspace	data	no_gray	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_Colorspace	data	no_hsb	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_Colorspace	data	no_lab	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_Colorspace	data	no_rgb	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_Colorspace	data	no_spot	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	rule	ADBE_ConditionIndicators	ADBE_ConditionIndicators	RULE_IS_DISABLED	条件テキストインジケーターをプリント
+profile:kDigPubProfileName	rule	ADBE_CrossReferences	ADBE_CrossReferences	RULE_IS_DISABLED	相互参照
+profile:kDigPubProfileName	ADBE_CrossReferences	data	xrefs_out_of_date	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_CrossReferences	data	xrefs_unresolved	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	rule	ADBE_FontUsage	ADBE_FontUsage	RULE_IS_DISABLED	使用を許可しないフォントタイプ
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_ATC	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_Bitmap	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_CID	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_MultipleMaster	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_OpenTypeCFF	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_OpenTypeCID	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_OpenTypeTT	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_TrueType	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_Type1	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_FontUsage	data	no_protected	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	rule	ADBE_HiddenPageItem	ADBE_HiddenPageItem	RULE_IS_DISABLED	非表示のページアイテム
+profile:kDigPubProfileName	rule	ADBE_ImageColorManagement	ADBE_ImageColorManagement	RULE_IS_DISABLED	画像の ICC プロファイル
+profile:kDigPubProfileName	ADBE_ImageColorManagement	data	no_cmyk_profiles	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_ImageColorManagement	data	no_image_overrides	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_ImageColorManagement	data	overrides_exclude_uncal	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	rule	ADBE_ImageResolution	ADBE_ImageResolution	RULE_IS_DISABLED	画像解像度
+profile:kDigPubProfileName	ADBE_ImageResolution	data	bw_max_enabled	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_ImageResolution	data	bw_max_res	REAL_DATA_TYPE	2400
+profile:kDigPubProfileName	ADBE_ImageResolution	data	bw_min_enabled	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_ImageResolution	data	bw_min_res	REAL_DATA_TYPE	800
+profile:kDigPubProfileName	ADBE_ImageResolution	data	color_max_enabled	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_ImageResolution	data	color_max_res	REAL_DATA_TYPE	1200
+profile:kDigPubProfileName	ADBE_ImageResolution	data	color_min_enabled	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_ImageResolution	data	color_min_res	REAL_DATA_TYPE	250
+profile:kDigPubProfileName	ADBE_ImageResolution	data	gray_max_enabled	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_ImageResolution	data	gray_max_res	REAL_DATA_TYPE	1200
+profile:kDigPubProfileName	ADBE_ImageResolution	data	gray_min_enabled	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_ImageResolution	data	gray_min_res	REAL_DATA_TYPE	250
+profile:kDigPubProfileName	ADBE_ImageResolution	data	tolerance	REAL_DATA_TYPE	0.5
+profile:kDigPubProfileName	rule	ADBE_InaccessibleUrlLinks	ADBE_InaccessibleUrlLinks	RETURN_AS_ERROR	アクセスできない URL リンク
+profile:kDigPubProfileName	rule	ADBE_InteractiveContent	ADBE_InteractiveContent	RULE_IS_DISABLED	インタラクティブ
+profile:kDigPubProfileName	ADBE_InteractiveContent	data	no_AnimatedObject	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_InteractiveContent	data	no_Audio	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_InteractiveContent	data	no_Button	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_InteractiveContent	data	no_FormField	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_InteractiveContent	data	no_MSO	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_InteractiveContent	data	no_Video	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	rule	ADBE_LayerVisibility	ADBE_LayerVisibility	RULE_IS_DISABLED	レイヤー表示のオーバーライド
+profile:kDigPubProfileName	rule	ADBE_MathExprPlaceHolders	ADBE_MathExprPlaceHolders	RETURN_AS_ERROR	数式プレースホルダー
+profile:kDigPubProfileName	rule	ADBE_MissingFonts	ADBE_MissingFonts	RETURN_AS_ERROR	環境にないフォント
+profile:kDigPubProfileName	rule	ADBE_MissingGlyph	ADBE_MissingGlyph	RULE_IS_DISABLED	見つからない字形
+profile:kDigPubProfileName	rule	ADBE_MissingModifiedGraphics	ADBE_MissingModifiedGraphics	RETURN_AS_ERROR	不明および変更済みリンク
+profile:kDigPubProfileName	rule	ADBE_MultiPageSizes	ADBE_MultiPageSizes	RULE_IS_DISABLED	すべてのページのサイズと向きを同じにする
+profile:kDigPubProfileName	rule	ADBE_OPI	ADBE_OPI	RULE_IS_DISABLED	OPI リンク
+profile:kDigPubProfileName	rule	ADBE_Overprint	ADBE_Overprint	RULE_IS_DISABLED	InDesign で適用されたオーバープリント
+profile:kDigPubProfileName	rule	ADBE_OversetText	ADBE_OversetText	RETURN_AS_ERROR	オーバーセットテキスト
+profile:kDigPubProfileName	rule	ADBE_PageCount	ADBE_PageCount	RULE_IS_DISABLED	必要なページ数
+profile:kDigPubProfileName	ADBE_PageCount	data	comparison_type	INTEGER_DATA_TYPE	2
+profile:kDigPubProfileName	ADBE_PageCount	data	comparison_value	INTEGER_DATA_TYPE	1
+profile:kDigPubProfileName	ADBE_PageCount	data	comparison_value_aux	INTEGER_DATA_TYPE	1
+profile:kDigPubProfileName	rule	ADBE_PageSizeOrientation	ADBE_PageSizeOrientation	RULE_IS_DISABLED	ページのサイズと向き
+profile:kDigPubProfileName	ADBE_PageSizeOrientation	data	height	REAL_DATA_TYPE	792
+profile:kDigPubProfileName	ADBE_PageSizeOrientation	data	ignore_orientation	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_PageSizeOrientation	data	tolerance	REAL_DATA_TYPE	0.01
+profile:kDigPubProfileName	ADBE_PageSizeOrientation	data	width	REAL_DATA_TYPE	612
+profile:kDigPubProfileName	rule	ADBE_Registration	ADBE_Registration	RULE_IS_DISABLED	適用された [レジストレーション]
+profile:kDigPubProfileName	rule	ADBE_ScaledGraphics	ADBE_ScaledGraphics	RULE_IS_DISABLED	配置されたオブジェクトの縦横の比率を固定しない拡大 / 縮小
+profile:kDigPubProfileName	ADBE_ScaledGraphics	data	max_scale	REAL_DATA_TYPE	100.5
+profile:kDigPubProfileName	rule	ADBE_ScaledType	ADBE_ScaledType	RULE_IS_DISABLED	縦横の比率を固定しない拡大 / 縮小
+profile:kDigPubProfileName	ADBE_ScaledType	data	ignore_justification	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_ScaledType	data	max_scale	REAL_DATA_TYPE	100.5
+profile:kDigPubProfileName	rule	ADBE_SmallText	ADBE_SmallText	RULE_IS_DISABLED	最小文字サイズ
+profile:kDigPubProfileName	ADBE_SmallText	data	minSize	REAL_DATA_TYPE	4
+profile:kDigPubProfileName	ADBE_SmallText	data	minSize_trap_safe_only	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	rule	ADBE_SpanColumns	ADBE_SpanColumns	RULE_IS_DISABLED	順守されていない段抜きと段分割設定
+profile:kDigPubProfileName	rule	ADBE_SpellCheck	ADBE_SpellCheck	RULE_IS_DISABLED	ダイナミックスペルチェックでエラーを検出
+profile:kDigPubProfileName	rule	ADBE_SpotColorSetup	ADBE_SpotColorSetup	RULE_IS_DISABLED	特色の設定
+profile:kDigPubProfileName	ADBE_SpotColorSetup	data	lab_spots	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	ADBE_SpotColorSetup	data	lab_spots_enabled	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_SpotColorSetup	data	max_spots	INTEGER_DATA_TYPE	1
+profile:kDigPubProfileName	ADBE_SpotColorSetup	data	max_spots_enabled	BOOLEAN_DATA_TYPE	true
+profile:kDigPubProfileName	rule	ADBE_StrokeRequirements	ADBE_StrokeRequirements	RULE_IS_DISABLED	最小線幅
+profile:kDigPubProfileName	ADBE_StrokeRequirements	data	min_width	REAL_DATA_TYPE	0.125
+profile:kDigPubProfileName	ADBE_StrokeRequirements	data	min_width_trap_safe_only	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	rule	ADBE_TextOverrides	ADBE_TextOverrides	RULE_IS_DISABLED	段落スタイルと文字スタイルのオーバーライド
+profile:kDigPubProfileName	ADBE_TextOverrides	data	ignore_color_overrides	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_TextOverrides	data	ignore_font_overrides	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_TextOverrides	data	ignore_kerning_tracking_overrides	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	ADBE_TextOverrides	data	ignore_language_overrides	BOOLEAN_DATA_TYPE	false
+profile:kDigPubProfileName	rule	ADBE_TrackedChange	ADBE_TrackedChange	RULE_IS_DISABLED	トラックされた変更
+profile:kDigPubProfileName	rule	ADBE_TransparencyBlending	ADBE_TransparencyBlending	RULE_IS_DISABLED	必要な透明ブレンドスペース
+profile:kDigPubProfileName	ADBE_TransparencyBlending	data	space	INTEGER_DATA_TYPE	3
+profile:kDigPubProfileName	rule	ADBE_TransparencyUsage	ADBE_TransparencyUsage	RULE_IS_DISABLED	透明度を使用
+profile:kDigPubProfileName	rule	ADBE_UnresolvedCaption	ADBE_UnresolvedCaption	RETURN_AS_ERROR	未解決のキャプションの変数
+profile:kDigPubProfileName	rule	ADBE_WhiteOverprint	ADBE_WhiteOverprint	RULE_IS_DISABLED	白または［紙色］に適用されたオーバープリント
+probe-initial-rules	0
+probe	rule	ADBE_BlankPages	ADBE_BlankPages	RULE_IS_DISABLED	白紙
+probe	ADBE_BlankPages	data	ignore_master	BOOLEAN_DATA_TYPE	true
+probe	ADBE_BlankPages	data	ignore_nonprinting	BOOLEAN_DATA_TYPE	true
+probe	rule	ADBE_BleedSlug	ADBE_BleedSlug	RULE_IS_DISABLED	裁ち落としと印刷可能領域の設定
+probe	ADBE_BleedSlug	data	bleed_b	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_b_aux	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_comparison_type	INTEGER_DATA_TYPE	3
+probe	ADBE_BleedSlug	data	bleed_enabled	BOOLEAN_DATA_TYPE	true
+probe	ADBE_BleedSlug	data	bleed_l	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_l_aux	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_r	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_r_aux	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_t	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	bleed_t_aux	REAL_DATA_TYPE	9
+probe	ADBE_BleedSlug	data	slug_b	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_b_aux	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_comparison_type	INTEGER_DATA_TYPE	3
+probe	ADBE_BleedSlug	data	slug_enabled	BOOLEAN_DATA_TYPE	false
+probe	ADBE_BleedSlug	data	slug_l	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_l_aux	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_r	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_r_aux	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_t	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	slug_t_aux	REAL_DATA_TYPE	18
+probe	ADBE_BleedSlug	data	tolerance	REAL_DATA_TYPE	0.01
+probe	rule	ADBE_BleedTrimHazard	ADBE_BleedTrimHazard	RULE_IS_DISABLED	裁ち落とし / トンボの危険性
+probe	ADBE_BleedTrimHazard	data	binding_enabled	BOOLEAN_DATA_TYPE	false
+probe	ADBE_BleedTrimHazard	data	binding_width	REAL_DATA_TYPE	1
+probe	ADBE_BleedTrimHazard	data	live_b	REAL_DATA_TYPE	18
+probe	ADBE_BleedTrimHazard	data	live_l	REAL_DATA_TYPE	18
+probe	ADBE_BleedTrimHazard	data	live_r	REAL_DATA_TYPE	18
+probe	ADBE_BleedTrimHazard	data	live_t	REAL_DATA_TYPE	18
+probe	ADBE_BleedTrimHazard	data	tolerance	REAL_DATA_TYPE	0.01
+probe	rule	ADBE_CMYPlates	ADBE_CMYPlates	RULE_IS_DISABLED	シアン、マゼンタまたはイエロープレートの使用を許可しない
+probe	rule	ADBE_Colorspace	ADBE_Colorspace	RULE_IS_DISABLED	使用を許可しないカラースペースおよびカラーモード
+probe	ADBE_Colorspace	data	no_cmyk	BOOLEAN_DATA_TYPE	false
+probe	ADBE_Colorspace	data	no_gray	BOOLEAN_DATA_TYPE	false
+probe	ADBE_Colorspace	data	no_hsb	BOOLEAN_DATA_TYPE	false
+probe	ADBE_Colorspace	data	no_lab	BOOLEAN_DATA_TYPE	false
+probe	ADBE_Colorspace	data	no_rgb	BOOLEAN_DATA_TYPE	false
+probe	ADBE_Colorspace	data	no_spot	BOOLEAN_DATA_TYPE	false
+probe	ADBE_CompositionViolations	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_ConditionIndicators	ADBE_ConditionIndicators	RULE_IS_DISABLED	条件テキストインジケーターをプリント
+probe	rule	ADBE_CrossReferences	ADBE_CrossReferences	RULE_IS_DISABLED	相互参照
+probe	ADBE_CrossReferences	data	xrefs_out_of_date	BOOLEAN_DATA_TYPE	true
+probe	ADBE_CrossReferences	data	xrefs_unresolved	BOOLEAN_DATA_TYPE	true
+probe	ADBE_DPOE	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_FontUsage	ADBE_FontUsage	RULE_IS_DISABLED	使用を許可しないフォントタイプ
+probe	ADBE_FontUsage	data	no_ATC	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_Bitmap	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_CID	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_MultipleMaster	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_OpenTypeCFF	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_OpenTypeCID	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_OpenTypeTT	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_TrueType	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_Type1	BOOLEAN_DATA_TYPE	false
+probe	ADBE_FontUsage	data	no_protected	BOOLEAN_DATA_TYPE	true
+probe	rule	ADBE_HiddenPageItem	ADBE_HiddenPageItem	RULE_IS_DISABLED	非表示のページアイテム
+probe	rule	ADBE_ImageColorManagement	ADBE_ImageColorManagement	RULE_IS_DISABLED	画像の ICC プロファイル
+probe	ADBE_ImageColorManagement	data	no_cmyk_profiles	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ImageColorManagement	data	no_image_overrides	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ImageColorManagement	data	overrides_exclude_uncal	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ImageCompression	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_ImageResolution	ADBE_ImageResolution	RULE_IS_DISABLED	画像解像度
+probe	ADBE_ImageResolution	data	bw_max_enabled	BOOLEAN_DATA_TYPE	false
+probe	ADBE_ImageResolution	data	bw_max_res	REAL_DATA_TYPE	2400
+probe	ADBE_ImageResolution	data	bw_min_enabled	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ImageResolution	data	bw_min_res	REAL_DATA_TYPE	800
+probe	ADBE_ImageResolution	data	color_max_enabled	BOOLEAN_DATA_TYPE	false
+probe	ADBE_ImageResolution	data	color_max_res	REAL_DATA_TYPE	1200
+probe	ADBE_ImageResolution	data	color_min_enabled	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ImageResolution	data	color_min_res	REAL_DATA_TYPE	250
+probe	ADBE_ImageResolution	data	gray_max_enabled	BOOLEAN_DATA_TYPE	false
+probe	ADBE_ImageResolution	data	gray_max_res	REAL_DATA_TYPE	1200
+probe	ADBE_ImageResolution	data	gray_min_enabled	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ImageResolution	data	gray_min_res	REAL_DATA_TYPE	250
+probe	ADBE_ImageResolution	data	tolerance	REAL_DATA_TYPE	0.5
+probe	rule	ADBE_InaccessibleUrlLinks	ADBE_InaccessibleUrlLinks	RULE_IS_DISABLED	アクセスできない URL リンク
+probe	rule	ADBE_InteractiveContent	ADBE_InteractiveContent	RULE_IS_DISABLED	インタラクティブ
+probe	ADBE_InteractiveContent	data	no_AnimatedObject	BOOLEAN_DATA_TYPE	true
+probe	ADBE_InteractiveContent	data	no_Audio	BOOLEAN_DATA_TYPE	true
+probe	ADBE_InteractiveContent	data	no_Button	BOOLEAN_DATA_TYPE	true
+probe	ADBE_InteractiveContent	data	no_FormField	BOOLEAN_DATA_TYPE	true
+probe	ADBE_InteractiveContent	data	no_MSO	BOOLEAN_DATA_TYPE	true
+probe	ADBE_InteractiveContent	data	no_Video	BOOLEAN_DATA_TYPE	true
+probe	rule	ADBE_LayerVisibility	ADBE_LayerVisibility	RULE_IS_DISABLED	レイヤー表示のオーバーライド
+probe	rule	ADBE_MathExprPlaceHolders	ADBE_MathExprPlaceHolders	RULE_IS_DISABLED	数式プレースホルダー
+probe	rule	ADBE_MissingFonts	ADBE_MissingFonts	RULE_IS_DISABLED	環境にないフォント
+probe	rule	ADBE_MissingGlyph	ADBE_MissingGlyph	RULE_IS_DISABLED	見つからない字形
+probe	rule	ADBE_MissingModifiedGraphics	ADBE_MissingModifiedGraphics	RULE_IS_DISABLED	不明および変更済みリンク
+probe	rule	ADBE_MultiPageSizes	ADBE_MultiPageSizes	RULE_IS_DISABLED	すべてのページのサイズと向きを同じにする
+probe	rule	ADBE_OPI	ADBE_OPI	RULE_IS_DISABLED	OPI リンク
+probe	rule	ADBE_Overprint	ADBE_Overprint	RULE_IS_DISABLED	InDesign で適用されたオーバープリント
+probe	rule	ADBE_OversetText	ADBE_OversetText	RULE_IS_DISABLED	オーバーセットテキスト
+probe	rule	ADBE_PageCount	ADBE_PageCount	RULE_IS_DISABLED	必要なページ数
+probe	ADBE_PageCount	data	comparison_type	INTEGER_DATA_TYPE	2
+probe	ADBE_PageCount	data	comparison_value	INTEGER_DATA_TYPE	1
+probe	ADBE_PageCount	data	comparison_value_aux	INTEGER_DATA_TYPE	1
+probe	rule	ADBE_PageSizeOrientation	ADBE_PageSizeOrientation	RULE_IS_DISABLED	ページのサイズと向き
+probe	ADBE_PageSizeOrientation	data	height	REAL_DATA_TYPE	792
+probe	ADBE_PageSizeOrientation	data	ignore_orientation	BOOLEAN_DATA_TYPE	false
+probe	ADBE_PageSizeOrientation	data	tolerance	REAL_DATA_TYPE	0.01
+probe	ADBE_PageSizeOrientation	data	width	REAL_DATA_TYPE	612
+probe	ADBE_PlacedContentSpot	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	ADBE_PlacedEPS	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	ADBE_PlacedPDF	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_Registration	ADBE_Registration	RULE_IS_DISABLED	適用された [レジストレーション]
+probe	ADBE_RichBlack	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_ScaledGraphics	ADBE_ScaledGraphics	RULE_IS_DISABLED	配置されたオブジェクトの縦横の比率を固定しない拡大 / 縮小
+probe	ADBE_ScaledGraphics	data	max_scale	REAL_DATA_TYPE	100.5
+probe	rule	ADBE_ScaledType	ADBE_ScaledType	RULE_IS_DISABLED	縦横の比率を固定しない拡大 / 縮小
+probe	ADBE_ScaledType	data	ignore_justification	BOOLEAN_DATA_TYPE	true
+probe	ADBE_ScaledType	data	max_scale	REAL_DATA_TYPE	100.5
+probe	rule	ADBE_SmallText	ADBE_SmallText	RULE_IS_DISABLED	最小文字サイズ
+probe	ADBE_SmallText	data	minSize	REAL_DATA_TYPE	4
+probe	ADBE_SmallText	data	minSize_trap_safe_only	BOOLEAN_DATA_TYPE	false
+probe	rule	ADBE_SpanColumns	ADBE_SpanColumns	RULE_IS_DISABLED	順守されていない段抜きと段分割設定
+probe	rule	ADBE_SpellCheck	ADBE_SpellCheck	RULE_IS_DISABLED	ダイナミックスペルチェックでエラーを検出
+probe	rule	ADBE_SpotColorSetup	ADBE_SpotColorSetup	RULE_IS_DISABLED	特色の設定
+probe	ADBE_SpotColorSetup	data	lab_spots	BOOLEAN_DATA_TYPE	true
+probe	ADBE_SpotColorSetup	data	lab_spots_enabled	BOOLEAN_DATA_TYPE	false
+probe	ADBE_SpotColorSetup	data	max_spots	INTEGER_DATA_TYPE	1
+probe	ADBE_SpotColorSetup	data	max_spots_enabled	BOOLEAN_DATA_TYPE	true
+probe	rule	ADBE_StrokeRequirements	ADBE_StrokeRequirements	RULE_IS_DISABLED	最小線幅
+probe	ADBE_StrokeRequirements	data	min_width	REAL_DATA_TYPE	0.125
+probe	ADBE_StrokeRequirements	data	min_width_trap_safe_only	BOOLEAN_DATA_TYPE	false
+probe	ADBE_TextAndTransparency	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_TextOverrides	ADBE_TextOverrides	RULE_IS_DISABLED	段落スタイルと文字スタイルのオーバーライド
+probe	ADBE_TextOverrides	data	ignore_color_overrides	BOOLEAN_DATA_TYPE	false
+probe	ADBE_TextOverrides	data	ignore_font_overrides	BOOLEAN_DATA_TYPE	false
+probe	ADBE_TextOverrides	data	ignore_kerning_tracking_overrides	BOOLEAN_DATA_TYPE	false
+probe	ADBE_TextOverrides	data	ignore_language_overrides	BOOLEAN_DATA_TYPE	false
+probe	rule	ADBE_TrackedChange	ADBE_TrackedChange	RULE_IS_DISABLED	トラックされた変更
+probe	rule	ADBE_TransparencyBlending	ADBE_TransparencyBlending	RULE_IS_DISABLED	必要な透明ブレンドスペース
+probe	ADBE_TransparencyBlending	data	space	INTEGER_DATA_TYPE	3
+probe	rule	ADBE_TransparencyUsage	ADBE_TransparencyUsage	RULE_IS_DISABLED	透明度を使用
+probe	rule	ADBE_UnresolvedCaption	ADBE_UnresolvedCaption	RULE_IS_DISABLED	未解決のキャプションの変数
+probe	ADBE_UnusedColors	add-failed	error:プリフライトプロファイルルールを追加できません。
+probe	rule	ADBE_WhiteOverprint	ADBE_WhiteOverprint	RULE_IS_DISABLED	白または［紙色］に適用されたオーバープリント
+export	error:probe.exportPreflightProfile is not a function
+export2	error:probe.exportPreflightProfile is not a function
+export-existing	[基本]	error:pr.exportPreflightProfile is not a function
+export-existing	kDigPubProfileName	error:pr.exportPreflightProfile is not a function
+export-empty	error:e.exportPreflightProfile is not a function

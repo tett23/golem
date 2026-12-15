@@ -1,0 +1,124 @@
+{
+  "counts": {
+    "wortliste": {
+      "train": 351254,
+      "validation": 44648,
+      "test": 44986
+    },
+    "wiki": {
+      "train": 162088,
+      "validation": 20583,
+      "test": 20703
+    }
+  },
+  "results": {
+    "wortliste": {
+      "baseline": {
+        "words": 6000,
+        "gold": 19392,
+        "predicted": 19517,
+        "fp": 646,
+        "fn": 521,
+        "wordsFP": 615,
+        "wordsFN": 502,
+        "exact": 5382
+      },
+      "wortliste": {
+        "words": 6000,
+        "gold": 19392,
+        "predicted": 18884,
+        "fp": 215,
+        "fn": 723,
+        "wordsFP": 195,
+        "wordsFN": 650,
+        "exact": 5258
+      },
+      "wiki": {
+        "words": 6000,
+        "gold": 19392,
+        "predicted": 20047,
+        "fp": 2318,
+        "fn": 1663,
+        "wordsFP": 1854,
+        "wordsFN": 1424,
+        "exact": 3730
+      },
+      "mixed": {
+        "words": 6000,
+        "gold": 19392,
+        "predicted": 18847,
+        "fp": 397,
+        "fn": 942,
+        "wordsFP": 346,
+        "wordsFN": 861,
+        "exact": 4987
+      },
+      "votes1": {
+        "fp": 2464,
+        "fn": 241
+      },
+      "votes2": {
+        "fp": 346,
+        "fn": 886
+      },
+      "votes3": {
+        "fp": 120,
+        "fn": 2201
+      }
+    },
+    "wiki": {
+      "baseline": {
+        "words": 6000,
+        "gold": 17578,
+        "predicted": 17014,
+        "fp": 250,
+        "fn": 814,
+        "wordsFP": 236,
+        "wordsFN": 719,
+        "exact": 5203
+      },
+      "wortliste": {
+        "words": 6000,
+        "gold": 17578,
+        "predicted": 15969,
+        "fp": 918,
+        "fn": 2527,
+        "wordsFP": 849,
+        "wordsFN": 2037,
+        "exact": 3843
+      },
+      "wiki": {
+        "words": 6000,
+        "gold": 17578,
+        "predicted": 17256,
+        "fp": 119,
+        "fn": 441,
+        "wordsFP": 110,
+        "wordsFN": 407,
+        "exact": 5528
+      },
+      "mixed": {
+        "words": 6000,
+        "gold": 17578,
+        "predicted": 16467,
+        "fp": 153,
+        "fn": 1264,
+        "wordsFP": 146,
+        "wordsFN": 1133,
+        "exact": 4806
+      },
+      "votes1": {
+        "fp": 1030,
+        "fn": 216
+      },
+      "votes2": {
+        "fp": 125,
+        "fn": 1182
+      },
+      "votes3": {
+        "fp": 35,
+        "fn": 2834
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+import std::Test::Prop
+import std::Test::Prop::StateMachine
+
+-- モデルの状態は残高 (Int)
+opening :: Int
+opening = 0
+
+always :: Int -> Bool
+always _ = True
+
+positive :: Int -> Bool
+positive balance = balance > 0
+
+deposit :: Int -> Int -> Int
+deposit balance n = balance + n
+
+withdraw :: Int -> Int -> Int
+withdraw balance n = balance - n
+
+-- 実際の操作。ここでは金額が正であることだけを確かめる
+accepts :: Int -> <Fail, Rand, Trace> Bool
+accepts n = n > 0
+
+accountTests :: TestTree
+accountTests =
+  sequential "account" opening [
+    command "deposit" always (int (linear 1 100)) deposit accepts,
+    command "withdraw" positive (int (linear 1 100)) withdraw accepts
+  ]

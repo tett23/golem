@@ -1,0 +1,7 @@
+import package::B::{b}
+
+pub a :: Int
+a = 1
+
+pub useB :: Int
+useB = b

@@ -1,0 +1,7 @@
+pub data Vec (n :: Int) a where {
+  VNil :: Vec 0 a
+  VCons :: a -> Vec n a -> Vec (n + 1) a
+}
+
+pub vhead :: Vec (n + 1) a -> a
+vhead (VCons x _) = x

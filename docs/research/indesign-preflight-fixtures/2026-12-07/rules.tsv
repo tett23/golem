@@ -1,0 +1,39 @@
+index	rule_id	category	category_evidence	ui_name	basic_flag	option_count	options	golem_class	golem_code_for_source	class_reason	needs_placed_pdf
+0	ADBE_MissingModifiedGraphics	リンク	measured	不明および変更済みリンク	RETURN_AS_ERROR	0	(なし)	source	G02033 (ビルドのエラー。ファイルがない)	図版ファイルの有無と更新は組む前の入力で決まる	no
+1	ADBE_InaccessibleUrlLinks	リンク	未確認 (索引順からの推定)	アクセスできない URL リンク	RETURN_AS_ERROR	0	(なし)	source	G02060 (ビルドのエラー。URL を指す図版)	URL で参照する図版の到達性は入力の側の問題	no
+2	ADBE_OPI	リンク	未確認 (索引順からの推定)	OPI リンク	RULE_IS_DISABLED	0	(なし)	source		OPI は配置した EPS や PDF の中のコメントや辞書で表す	yes
+3	ADBE_TransparencyBlending	カラー	measured	必要な透明ブレンドスペース	RULE_IS_DISABLED	1	space:integer=3	both		設定は原稿側で決まるが、出力の /Group の /CS は PDF で確かめる	no
+4	ADBE_CMYPlates	カラー	measured	シアン、マゼンタまたはイエロープレートの使用を許可しない	RULE_IS_DISABLED	0	(なし)	source	G09021	Golem が塗る色は原稿で分かるが、配置した PDF や画像の中の色は PDF を読む必要がある	yes
+5	ADBE_Colorspace	カラー	measured	使用を許可しないカラースペースおよびカラーモード	RULE_IS_DISABLED	6	no_cmyk:boolean=false;no_gray:boolean=false;no_hsb:boolean=false;no_lab:boolean=false;no_rgb:boolean=false;no_spot:boolean=false	source	G09008	スウォッチと図版の色空間は入力で分かるが、配置 PDF の中は PDF を読む	yes
+6	ADBE_SpotColorSetup	カラー	measured	特色の設定	RULE_IS_DISABLED	4	lab_spots:boolean=true;lab_spots_enabled:boolean=false;max_spots:integer=1;max_spots_enabled:boolean=true	source	G09020 (特色を使うかだけ。数と Lab の設定は無い)	特色の定義は原稿の色の宣言で分かるが、配置 PDF の特色は PDF を読む	yes
+7	ADBE_Overprint	カラー	measured	InDesign で適用されたオーバープリント	RULE_IS_DISABLED	0	(なし)	source		Golem が付けたオーバープリントは原稿で分かるが、配置物と出力の結果は PDF で確かめる	yes
+8	ADBE_WhiteOverprint	カラー	未確認 (索引順からの推定)	白または［紙色］に適用されたオーバープリント	RULE_IS_DISABLED	0	(なし)	source		同上	yes
+9	ADBE_Registration	カラー	measured	適用された [レジストレーション]	RULE_IS_DISABLED	0	(なし)	source		同上	yes
+10	ADBE_ImageResolution	画像とオブジェクト	measured	画像解像度	RULE_IS_DISABLED	13	bw_max_enabled:boolean=false;bw_max_res:real=2400;bw_min_enabled:boolean=true;bw_min_res:real=800;color_max_enabled:boolean=false;color_max_res:real=1200;color_min_enabled:boolean=true;color_min_res:real=250;gray_max_enabled:boolean=false;gray_max_res:real=1200;gray_min_enabled:boolean=true;gray_min_res:real=250;tolerance:real=0.5	source	G09006, G09007	画素数と配置寸法は組版の結果で決まる。ただし、修復の文面のキー kImageResFix_PlacedContent が配置したファイルの中身を対象にするので、配置 PDF の中は PDF を読む (第 2 回で source から変更)	yes
+11	ADBE_ScaledGraphics	画像とオブジェクト	measured	配置されたオブジェクトの縦横の比率を固定しない拡大 / 縮小	RULE_IS_DISABLED	1	max_scale:real=100.5	source		配置時の縦横の倍率は組版の結果で決まる	no
+12	ADBE_TransparencyUsage	画像とオブジェクト	measured	透明度を使用	RULE_IS_DISABLED	0	(なし)	source		Golem が使う透明は原稿で分かるが、配置 PDF の中の透明は PDF を読む	yes
+13	ADBE_ImageColorManagement	画像とオブジェクト	未確認 (索引順からの推定)	画像の ICC プロファイル	RULE_IS_DISABLED	3	no_cmyk_profiles:boolean=true;no_image_overrides:boolean=true;overrides_exclude_uncal:boolean=true	source	G09009 (出力インテントと違う CMYK のプロファイルだけ)	画像の埋め込みプロファイルは入力ファイルで分かる	no
+14	ADBE_LayerVisibility	画像とオブジェクト	未確認 (索引順からの推定)	レイヤー表示のオーバーライド	RULE_IS_DISABLED	0	(なし)	source		配置 PDF のレイヤー (OCG) の表示の上書きで、配置 PDF を読む	yes
+15	ADBE_StrokeRequirements	画像とオブジェクト	measured (raw/round2/thin.tsv)	最小線幅	RULE_IS_DISABLED	2	min_width:real=0.125;min_width_trap_safe_only:boolean=false	source	G09018	Golem が引く罫は原稿で分かるが、配置 PDF の中の線は PDF を読む	yes
+16	ADBE_InteractiveContent	画像とオブジェクト	measured	インタラクティブ	RULE_IS_DISABLED	6	no_AnimatedObject:boolean=true;no_Audio:boolean=true;no_Button:boolean=true;no_FormField:boolean=true;no_MSO:boolean=true;no_Video:boolean=true	source		ボタンや動画などの要素は原稿の構造で分かる	no
+17	ADBE_BleedTrimHazard	画像とオブジェクト	measured	裁ち落とし / トンボの危険性	RULE_IS_DISABLED	7	binding_enabled:boolean=false;binding_width:real=1;live_b:real=18;live_l:real=18;live_r:real=18;live_t:real=18;tolerance:real=0.01	source	G09011, G09012	配置の矩形とトンボの関係は組版の結果で決まる	no
+18	ADBE_HiddenPageItem	画像とオブジェクト	measured	非表示のページアイテム	RULE_IS_DISABLED	0	(なし)	source		非表示の要素は原稿の構造で分かる	no
+19	ADBE_OversetText	テキスト	measured	オーバーセットテキスト	RETURN_AS_ERROR	0	(なし)	source	なし (G07105 と G09013 は行長からのはみ出しで、別の事柄)	オーバーセットは組版の結果で決まる	no
+20	ADBE_TextOverrides	テキスト	measured	段落スタイルと文字スタイルのオーバーライド	RULE_IS_DISABLED	4	ignore_color_overrides:boolean=false;ignore_font_overrides:boolean=false;ignore_kerning_tracking_overrides:boolean=false;ignore_language_overrides:boolean=false	source		スタイルの上書きは原稿の構造で分かる	no
+21	ADBE_MissingFonts	テキスト	未確認 (索引順からの推定)	環境にないフォント	RETURN_AS_ERROR	0	(なし)	source		フォントの解決は組む前に決まる。ただし、修復の文面のキー kMissingFontRuleFix_Placed が配置したファイルの中身を対象にするので、配置 PDF の中は PDF を読む (第 2 回で source から変更)	yes
+22	ADBE_MissingGlyph	テキスト	measured	見つからない字形	RULE_IS_DISABLED	0	(なし)	source	G09002, G08100	字形の有無はフォントと文字で決まる。ただし、修復の文面のキー kMissingGlyphRule_Fix_Placed が配置したファイルの中身を対象にするので、配置 PDF の中は PDF を読む (第 2 回で source から変更)	yes
+23	ADBE_SpellCheck	テキスト	measured (raw/round2/windowed の検査。raw/round2/live-read.tsv の explicit の行)	ダイナミックスペルチェックでエラーを検出	RULE_IS_DISABLED	0	(なし)	source		綴りは原稿の文字列で決まる	no
+24	ADBE_FontUsage	テキスト	measured	使用を許可しないフォントタイプ	RULE_IS_DISABLED	10	no_ATC:boolean=false;no_Bitmap:boolean=false;no_CID:boolean=false;no_MultipleMaster:boolean=false;no_OpenTypeCFF:boolean=false;no_OpenTypeCID:boolean=false;no_OpenTypeTT:boolean=false;no_TrueType:boolean=false;no_Type1:boolean=false;no_protected:boolean=true	source	G09003	Golem が使うフォントの形式は入力で分かるが、配置 PDF の中のフォントは PDF を読む	yes
+25	ADBE_ScaledType	テキスト	measured	縦横の比率を固定しない拡大 / 縮小	RULE_IS_DISABLED	2	ignore_justification:boolean=true;max_scale:real=100.5	source		文字の縦横の比率は組版の結果で決まる。ただし、修復の文面のキー kScaledTypeRuleFix_PlacedContent が配置したファイルの中身を対象にするので、配置 PDF の中は PDF を読む (第 2 回で source から変更)	yes
+26	ADBE_SmallText	テキスト	measured	最小文字サイズ	RULE_IS_DISABLED	2	minSize:real=4;minSize_trap_safe_only:boolean=false	source	G09004	文字の大きさは組版の結果で決まる。ただし、修復の文面のキー kSmallTextRule_Fix_Placed が配置したファイルの中身を対象にするので、配置 PDF の中は PDF を読む (第 2 回で source から変更)	yes
+27	ADBE_CrossReferences	テキスト	measured	相互参照	RULE_IS_DISABLED	2	xrefs_out_of_date:boolean=true;xrefs_unresolved:boolean=true	source		相互参照の解決は組版の結果で決まる	no
+28	ADBE_ConditionIndicators	テキスト	measured	条件テキストインジケーターをプリント	RULE_IS_DISABLED	0	(なし)	source		条件テキストは InDesign の編集機能で、Golem に対応する機能は無い	no
+29	ADBE_TrackedChange	テキスト	measured	トラックされた変更	RULE_IS_DISABLED	0	(なし)	source		変更の追跡は編集機能で、Golem に対応する機能は無い	no
+30	ADBE_UnresolvedCaption	テキスト	未確認 (索引順からの推定)	未解決のキャプションの変数	RETURN_AS_ERROR	0	(なし)	source		キャプションの変数の解決は組版の結果で決まる	no
+31	ADBE_SpanColumns	テキスト	measured	順守されていない段抜きと段分割設定	RULE_IS_DISABLED	0	(なし)	source		段抜きの設定と結果は組版の結果で決まる	no
+32	ADBE_PageSizeOrientation	ドキュメント	measured	ページのサイズと向き	RULE_IS_DISABLED	4	height:real=792;ignore_orientation:boolean=false;tolerance:real=0.01;width:real=612	both		判型は原稿の設定で分かるが、出力の MediaBox と TrimBox は PDF で確かめる	no
+33	ADBE_PageCount	ドキュメント	measured	必要なページ数	RULE_IS_DISABLED	3	comparison_type:integer=2;comparison_value:integer=1;comparison_value_aux:integer=1	source	G09016 (倍数だけ)	ページ数は組版の結果で決まる	no
+34	ADBE_BlankPages	ドキュメント	measured	白紙	RULE_IS_DISABLED	2	ignore_master:boolean=true;ignore_nonprinting:boolean=true	source	G09017	白紙のページは組版の結果で決まる	no
+35	ADBE_BleedSlug	ドキュメント	measured	裁ち落としと印刷可能領域の設定	RULE_IS_DISABLED	21	bleed_b:real=9;bleed_b_aux:real=9;bleed_comparison_type:integer=3;bleed_enabled:boolean=true;bleed_l:real=9;bleed_l_aux:real=9;bleed_r:real=9;bleed_r_aux:real=9;bleed_t:real=9;bleed_t_aux:real=9;slug_b:real=18;slug_b_aux:real=18;slug_comparison_type:integer=3;slug_enabled:boolean=false;slug_l:real=18;slug_l_aux:real=18;slug_r:real=18;slug_r_aux:real=18;slug_t:real=18;slug_t_aux:real=18;tolerance:real=0.01	both	G09010 (塗り足しの幅の下限だけ。印刷可能領域は無い)	塗り足しの設定は原稿で分かるが、出力の BleedBox は PDF で確かめる	no
+36	ADBE_MultiPageSizes	ドキュメント	measured	すべてのページのサイズと向きを同じにする	RULE_IS_DISABLED	0	(なし)	both		ページごとの寸法は組版の結果で分かるが、出力のボックスは PDF で確かめる	no
+37	ADBE_MathExprPlaceHolders	未確認	未確認 (最後の索引で、どのカテゴリーの範囲にも入らない)	数式プレースホルダー	RETURN_AS_ERROR	0	(なし)	source		数式の置き場所は原稿の構造で決まる	no

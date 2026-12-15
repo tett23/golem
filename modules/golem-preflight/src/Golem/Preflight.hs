@@ -81,7 +81,8 @@ pageChecks r =
         ("stroke-weight", on ruStrokeWeight),
         ("font-embedding", on ruFontEmbedding),
         ("spot-colors", on ruSpotColors),
-        ("cmy-plates", on ruCmyPlates)
+        ("cmy-plates", on ruCmyPlates),
+        ("font-tables", on ruFontTables)
       ],
     enabled
   ]

@@ -1,0 +1,5 @@
+case	pages	tcy	comma	note	figure	postfigure_start	diagnostics
+continuous-end-long-medium-off	5	3	3	1,2,3,4	5	5	-
+continuous-end-long-medium-on	5	2	2	1,2,3,4	5	5	-
+continuous-none-long-medium-off	5	3	3	1,2,3,4	5	4	-
+continuous-none-long-medium-on	5	2	2	1,2,3,4	5	3	-

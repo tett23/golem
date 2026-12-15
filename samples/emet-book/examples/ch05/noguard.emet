@@ -1,0 +1,4 @@
+pub sign :: Int -> String
+sign n
+  | n < 0 = "negative"
+  | n > 0 = "positive"

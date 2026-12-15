@@ -1,0 +1,3 @@
+import half::*
+half 7
+usePos (half 7)

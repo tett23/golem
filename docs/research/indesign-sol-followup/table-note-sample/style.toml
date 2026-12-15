@@ -1,0 +1,61 @@
+[page]
+size = "A4"
+binding = "right"
+writing-mode = "vertical"
+[page.grid]
+font-size = "10pt"
+characters = 8
+lines = 3
+alignment = "grid"
+line-pitch = "10pt"
+position = { top = "20pt", gutter = "20pt" }
+[fonts.body]
+ja = "font.otf"
+latin = "font.otf"
+[composition]
+hanging-punctuation = true
+kinsoku = "strict"
+[composition.ruby]
+adjacent = "separate"
+[paragraph-styles.body]
+first-line-indent = "0zw"
+end-indent = 0
+space-before = 0
+space-after = 0
+align = "left"
+space-between = 0
+line-adjustment = "balanced"
+aki-set = "gyomatsu-yakumono-hankaku"
+[paragraph-styles.verse]
+indent = "0zw"
+first-line-indent = "0zw"
+[paragraph-styles.code]
+padding = "0zw"
+[color.swatches]
+digits = { cmyk = [0, 100, 100, 0] }
+
+[paragraph-styles.pa]
+based-on = "body"
+space-before = 0
+space-after = 0
+keep-first-lines = 1
+keep-last-lines = 1
+
+[paragraph-styles.pb]
+based-on = "body"
+space-before = 0
+space-after = 0
+keep-first-lines = 1
+keep-last-lines = 1
+
+[paragraph-styles.pc]
+based-on = "body"
+space-before = 0
+space-after = 0
+keep-first-lines = 1
+keep-last-lines = 1
+
+[headings.3]
+size = "10pt"
+lines = 3
+block-align = "center"

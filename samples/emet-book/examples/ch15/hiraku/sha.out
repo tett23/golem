@@ -1,0 +1,2 @@
+ja.txt:1:1: error [P06009] プラグイン `hiraku` の SHA-256 がロック値と一致しません (actual=27856b1036c843f5bfe7a56da816b709f711e3f17908705a867b539f5840b842, expected=0000)
+exit=1

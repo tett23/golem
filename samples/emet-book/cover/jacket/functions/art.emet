@@ -1,0 +1,95 @@
+-- カバーの図。小さな印の格子の中に、太い λ の形を浮かび上がらせる。
+-- 座標の単位は pt で、原点は図の左上である。
+import Golem.Layout
+
+-- カバーの全体（537.5 × 232 mm）のうち、幅 1519 pt の範囲に描く。
+-- 表1 は 780.9 pt から 1296.8 pt、表4 は 226.8 pt から 742.7 pt の範囲にある。
+-- 袖と背には描かない。
+pub block spread :: Layout.Drawing
+spread = Layout.Drawing 1519 600 "藍の地に、矢印と λ と円の小さな印が格子に並ぶ。表紙の側では、明るい印が大きな λ の形を描く。" (List.concatMap (cell 11) (List.range 0 (69 * 27 - 1)))
+
+size :: Rat
+size = 22
+
+noise :: Int -> Int -> Int -> Int
+noise seed index channel =
+  (((seed * 7919 % 997) + index * 59 + channel * 131) * ((index + 31) * 17 + channel * 43) + 719) % 997
+
+cell :: Int -> Int -> List Layout.Item
+cell seed index = panel seed index (((index % 69) / 1) * size) (((div index 69) / 1) * size)
+
+panel :: Int -> Int -> Rat -> Rat -> List Layout.Item
+panel seed index x y = x >= 784 && x + size <= 1294 ? place seed index x y : x >= 230 && x + size <= 740 ? quiet seed index x y : []
+
+-- 文字を置く帯（表1 の書名の下、表4 の紹介文のまわり）には十字だけを置く。
+quiet :: Int -> Int -> Rat -> Rat -> List Layout.Item
+quiet seed index x y = y >= 360 ? [tick x y] : faint (noise seed index 3 % 5) x y
+
+place :: Int -> Int -> Rat -> Rat -> List Layout.Item
+place seed index x y =
+  inLambda (x + 11) (y + 11) ? glyph (noise seed index 1 % 4) (bright (noise seed index 2 % 3)) x y : y >= 380 ? [tick x y] : faint (noise seed index 3 % 6) x y
+
+bright :: Int -> String
+bright n = n == 0 ? "teal" : n == 1 ? "sky" : "paper"
+
+faint :: Int -> Rat -> Rat -> List Layout.Item
+faint n x y = n == 0 ? [arrow "grid" x y] : n == 1 ? [lambda "grid" x y] : [tick x y]
+
+glyph :: Int -> String -> Rat -> Rat -> List Layout.Item
+glyph kind ink x y =
+  kind == 0 ? [arrow ink x y] : kind == 1 ? [lambda ink x y] : kind == 2 ? [dot ink x y] : [frame ink x y]
+
+-- 大きな λ の二画。点が画の線分から 30 pt 以内にあれば λ の内側とする。
+inLambda :: Rat -> Rat -> Bool
+inLambda x y = near x y 894 70 1184 400 || near x y 1044 220 904 400
+
+near :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Bool
+near px py ax ay bx by = distance2 px py ax ay bx by <= 1800
+
+-- 点 (px, py) と線分 (ax, ay)-(bx, by) の距離の二乗
+distance2 :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+distance2 px py ax ay bx by = foot px py ax ay (bx - ax) (by - ay) (clamp (((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) * (bx - ax) + (by - ay) * (by - ay))))
+
+foot :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+foot px py ax ay dx dy t = (px - ax - t * dx) * (px - ax - t * dx) + (py - ay - t * dy) * (py - ay - t * dy)
+
+clamp :: Rat -> Rat
+clamp t = t < 0 ? 0 / 1 : t > 1 ? 1 / 1 : t
+
+stroke :: String -> Rat -> List Layout.Segment -> Layout.Item
+stroke ink width path = Layout.Path Nothing (Just (Layout.Stroke ink width)) path
+
+fill :: String -> List Layout.Segment -> Layout.Item
+fill ink path = Layout.Path (Just (Layout.SolidFill ink)) Nothing path
+
+arrow :: String -> Rat -> Rat -> Layout.Item
+arrow ink x y =
+  stroke ink 1.4 [Layout.MoveTo (x + 4) (y + 11), Layout.LineTo (x + 18) (y + 11),
+     Layout.MoveTo (x + 13) (y + 7), Layout.LineTo (x + 18) (y + 11), Layout.LineTo (x + 13) (y + 15)]
+
+lambda :: String -> Rat -> Rat -> Layout.Item
+lambda ink x y =
+  stroke ink 1.6 [Layout.MoveTo (x + 6) (y + 4), Layout.LineTo (x + 17) (y + 18),
+     Layout.MoveTo (x + 11.5) (y + 11), Layout.LineTo (x + 5) (y + 18)]
+
+dot :: String -> Rat -> Rat -> Layout.Item
+dot ink x y = fill ink (circle (x + 11) (y + 11) 3)
+
+frame :: String -> Rat -> Rat -> Layout.Item
+frame ink x y =
+  stroke ink 1.1 [Layout.MoveTo (x + 5) (y + 5), Layout.LineTo (x + 17) (y + 5), Layout.LineTo (x + 17) (y + 17),
+     Layout.LineTo (x + 5) (y + 17), Layout.ClosePath]
+
+tick :: Rat -> Rat -> Layout.Item
+tick x y =
+  stroke "grid" 0.5 [Layout.MoveTo (x + 9) (y + 11), Layout.LineTo (x + 13) (y + 11),
+     Layout.MoveTo (x + 11) (y + 9), Layout.LineTo (x + 11) (y + 13)]
+
+circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle x y r =
+  [Layout.MoveTo (x + r) y,
+   Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
+   Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   Layout.ClosePath]

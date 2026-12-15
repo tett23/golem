@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `Int`, found `a`
+  --> rank1.emet:2:15
+  |
+2 | applyBoth f = (f 1, f True)
+  |               ^^^^^^^^^^^^^

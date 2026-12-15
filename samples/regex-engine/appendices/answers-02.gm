@@ -1,0 +1,20 @@
+@nonumber
+## 第2章の解答
+
+@style answer
+問 2.1　b、ab、bb、aab、abb、bab、bbb の 7 個。L([code: (a\|b)*b]) は b で終わる文字列の全体なので、長さ 1、2、3 のそれぞれで最後の文字を b に固定し、前の文字を自由に選べばよい（1 + 2 + 4 = 7 個）。
+
+@style answer
+問 2.2　ε ∈ [italic: L][style sup: *] なので、[italic: w] ∈ [italic: L][style sup: *] は [italic: w]ε として [italic: L][style sup: *][italic: L][style sup: *] に属する。逆に [italic: L][style sup: *][italic: L][style sup: *] の要素は、[italic: L] の文字列 [italic: k] 個と [italic: l] 個の連結であり、[italic: k] + [italic: l] 個の連結として [italic: L][style sup: *] に属する。([italic: L][style sup: *])[style sup: *] ⊇ [italic: L][style sup: *] は明らかで、逆向きは、[italic: L][style sup: *] の要素をいくつか連結したものが [italic: L] の要素をいくつか連結したものになることから従う。∅[italic: L] は左から選ぶ文字列がないので空である。一方 ∅[style sup: *] は [italic: L][style sup: 0] = {ε} を必ず含み {ε} に等しいので、∅[style sup: *][italic: L] = {ε}[italic: L] = [italic: L] となる。
+
+@style answer
+問 2.3　[code: (1\|01*0)*1]。括弧の中の 01[style sup: *]0 は 0 を 2 個含む塊で、1 と塊を並べた文字列は 0 を偶数個含む。逆に 0 を偶数個含む文字列は、0 を前から 2 個ずつ組にして切り分ければこの形に書ける。最後に 1 を連結して、1 で終わることを課す。
+
+@style answer
+問 2.4　S → aSb | B、B → bB | ε。S の規則で a と b を同じ数だけ外側に作り、B で余分な b を足す。この言語は正規でない。ポンピング補題の [italic: p] に対して [italic: w] = a[style sup: p]b[style sup: p] を取ると、[italic: y] = a[style sup: k]（[italic: k] ≥ 1）であり、[italic: i] = 2 とした a[style sup: p+k]b[style sup: p] は a が b より多いので言語に属さない。この言語では、[italic: y] を抜く（[italic: i] = 0）のではなく、増やす（[italic: i] = 2）必要がある。
+
+@style answer
+問 2.5　言語を [italic: L][style sub: eq] とし、正規だと仮定して補題の [italic: p] を取る。[italic: w] = a[style sup: p]b[style sup: p] ∈ [italic: L][style sub: eq] で、|[italic: xy]| ≤ [italic: p] から [italic: y] = a[style sup: k]（[italic: k] ≥ 1）である。[italic: xz] = a[style sup: p−k]b[style sup: p] は a が b より少ないので [italic: L][style sub: eq] に属さず、補題に反する。第3章の閉包性を使えば、[italic: L][style sub: eq] と a[style sup: *]b[style sup: *] の共通部分が a[style sup: n]b[style sup: n] になることからも示せる。
+
+@style answer
+問 2.6　[code: ^(a+)\\1$] が一致するのは、a を 2[italic: n] 個（[italic: n] ≥ 1）並べた文字列の全体であり、これは [code: (aa)+] で書ける正規言語である。後方参照を使った式でも、表す言語が正規になることはある。[code: ^(a+)b\\1$] が一致するのは a[style sup: n]ba[style sup: n]（[italic: n] ≥ 1）の全体で、正規でない。[italic: w] = a[style sup: p]ba[style sup: p] を取ると [italic: y] は先頭の a の並びの中にあり、[italic: i] = 0 とすると b の左右で a の個数がずれる。

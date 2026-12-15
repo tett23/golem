@@ -74,4 +74,52 @@ else
   ok "$name: a module beside it is checked"
 fi
 
+# root_adr0670_i1_statement: the approved design passes; a changed premise, a
+# changed definition and an unplanned dependency each fail until approved.txt
+# records a new approval.
+name=root_adr0670_i1_statement
+variant() {
+  rm -rf "$tmp/$1"
+  cp -R "$here/fixtures/statement" "$tmp/$1"
+  if [ -n "$2" ]; then
+    sed "$2" "$here/fixtures/statement/Design.lean" > "$tmp/$1/Design.lean"
+  fi
+}
+variant same ""
+if sh "$check" "$tmp/same" > "$tmp/same.out" 2>&1 \
+  && has "uses St.C1_top St.L1_double" "$tmp/same.out"; then
+  ok "$name: the approved design passes"
+else
+  ng "$name: the approved design passes"
+fi
+for v in \
+  "premise|s/(h : 0 < n)/(h : 1 < n)/|unapproved statement St.C1_top" \
+  "definition|s/:= n + n$/:= n + n + 0/|unapproved definition St.double" \
+  "edge|s/  rw \[L1_double\]/  rw [L1_double, ← L2_unused (2 * n)]/|unplanned dependency St.L2_unused -> St.C1_top"; do
+  label=${v%%|*}
+  rest=${v#*|}
+  expr=${rest%%|*}
+  want=${rest#*|}
+  variant "$label" "$expr"
+  if sh "$check" "$tmp/$label" > /dev/null 2> "$tmp/$label.err"; then
+    ng "$name: a changed $label fails"
+  elif has "$want" "$tmp/$label.err"; then
+    ok "$name: a changed $label fails"
+  else
+    ng "$name: a changed $label fails"
+  fi
+done
+# a new approval of the changed definition records it, and the check passes
+{
+  grep '^#' "$tmp/definition/approved.txt"
+  sh "$check" --design "$tmp/definition"
+  grep '^edge ' "$tmp/definition/approved.txt"
+} > "$tmp/approved.txt"
+mv "$tmp/approved.txt" "$tmp/definition/approved.txt"
+if sh "$check" "$tmp/definition" > /dev/null 2>&1; then
+  ok "$name: the check passes after a new approval"
+else
+  ng "$name: the check passes after a new approval"
+fi
+
 [ "$fails" -eq 0 ] || { echo "$fails failed" >&2; exit 1; }

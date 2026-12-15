@@ -26,7 +26,7 @@ golem-driver のテストが組む本は、[code: examples/driver/] と [code: s
 | [code: samples/kanikosen/] | 小林多喜二の『蟹工船』。縦組み |
 | [code: examples/driver/pd/] | 組みにくいパブリックドメインの作品の十冊。英語の五冊は横組み、日本語の五冊は縦組み |
 
-『テンペスト』と『蟹工船』は、人が読む見本の本でもあるので、[code: samples/] に置く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md]（root ADR 0716、二冊を samples に移す決定）]
+『テンペスト』と『蟹工船』は、人が読む見本の本でもあるので、[code: samples/] に置く。[note: [link "https://github.com/tett23/golem/blob/main/docs/adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md": root ADR 0716]（二冊を samples に移す決定）]
 『テンペスト』は Project Gutenberg の eBook #23042（ケンブリッジ版）から、『蟹工船』は青空文庫の図書カード No.1465 から作る。
 どちらも著作権の保護期間が満了している。
 各プロジェクトは、使うフォントとそのライセンスを [code: fonts/] に持ち、そのディレクトリで [code: golem build] を実行すれば組める。

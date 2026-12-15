@@ -1,0 +1,10 @@
+page	fixture	detected	item	error_summary
+1	k	true	k.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。
+2	c1	true	c1.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。
+3	c31	true	c31.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。
+5	rgb-neutral	true	rgb-neutral.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。
+7	vector_c1	true	四角形	問題: 塗り はシアン、マゼンタまたはイエロープレートを生成します。
+5	rgb-neutral	true	rgb-neutral.jpg	問題: 内容 は RGB を使用します
+4	gray	false	--	--
+6	vector_k	false	--	--
+profile-count	2	2

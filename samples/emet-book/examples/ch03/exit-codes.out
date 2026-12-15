@@ -1,0 +1,6 @@
+lint: 0
+lint: 1
+error: path `nosuch.emet` does not exist
+lint: 2
+error: unknown subcommand 'run'
+run: 2

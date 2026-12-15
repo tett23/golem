@@ -1,0 +1,6 @@
+lines	gap_pt	note_font_pt	neighbor	comma_pixels_in_roi	overlap_pixels
+3	0	8.5	戊	197	108
+3	2	8.5	戊	197	0
+3	20	8.5	戊	197	0
+3	0	10	戊	197	108
+5	0	10	地	197	32

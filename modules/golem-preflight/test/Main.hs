@@ -6,6 +6,7 @@ import Data.Either (fromLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import FontTablesSpec qualified
 import Golem.Length (Sp (..))
 import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), ImageData (..), ImportedPage (..), ObjOf (..), X4Problem (..))
 import Golem.Pdf.Rect (Rect (..))
@@ -118,7 +119,8 @@ tests =
       auditTests,
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
-      RedlinesSpec.tests
+      RedlinesSpec.tests,
+      FontTablesSpec.tests
     ]
 
 -- | G08100 of golem build groups the glyphs of a whole book: in time n log n (security audit 2026-10-24).
@@ -250,7 +252,8 @@ rulesTests =
                 "[font-embedding]\nseverity = \"warning\"",
                 "[spot-colors]\nseverity = \"warning\"\nallowed = [{ name = \"Gold\", role = \"foil\" }]",
                 "[cmy-plates]\nseverity = \"error\"",
-                "[redlines]\nseverity = \"error\""
+                "[redlines]\nseverity = \"error\"",
+                "[font-tables]\nseverity = \"error\""
               ]
           )
           @?= Rules
@@ -291,7 +294,8 @@ rulesTests =
               ruSpotColors = LevelWarning,
               ruSpotColorsAllowed = [("Gold", "foil")],
               ruCmyPlates = LevelError,
-              ruRedlines = LevelError
+              ruRedlines = LevelError,
+              ruFontTables = LevelError
             },
       testCase "the edges of the numbers: error-below may equal warning-below, a million is the largest count" $ do
         ruResolutionColor (parsed "[image-resolution]\ncolor = { error-below = 300, warning-below = 300 }\n") @?= Tier 300 300

@@ -1,0 +1,5 @@
+pub half :: Int -> Int
+half n = n / 2
+
+pub third :: Int -> Int
+third n = n / 3

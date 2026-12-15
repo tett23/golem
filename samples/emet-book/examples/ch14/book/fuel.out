@@ -1,0 +1,4 @@
+golem-debug-fuel: mode=0 request=0 fuel=1000000000 used=16387 status=0
+golem-debug-fuel: mode=1 request=0 fuel=1000000000 used=24579 status=0
+golem-debug-fuel: mode=2 request=43 fuel=1000000000 used=41018 status=0
+golem-debug-fuel: mode=2 request=30 fuel=1000000000 used=39331 status=0

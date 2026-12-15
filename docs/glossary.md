@@ -101,6 +101,7 @@ Golem の仕様書、言語仕様、ADR で使う用語をまとめる。
 
 - **ターゲット**：出力する形式。PDF、EPUB、HTML、プレーンテキストの四つがある。`golem build` は既定で四つすべてを生成し、`--target` で絞れる（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)）。
 - **出力に書けない文字**：XML 1.0 の `Char` に当たらない文字。タブ、改行、復帰以外の U+0000 から U+001F と、U+FFFE、U+FFFF、サロゲートの符号位置である。出力の側で置き換えず、原稿では G02089、`manifest.toml` では G03028、参考文献の CSL-JSON のファイルでは G03108 として、どのターゲットでも読み込みの段階で拒む（[仕様書](specifications.md)、[docs/adr/0042](adr/0042-control-characters-and-glob-metacharacters.md)）。
+- **適合宣言**：出力が規格に従うと出力の中に書いた記述。PDF/X-4 の `GTS_PDFXVersion`、PDF/A の `pdfaid`、PDF/UA の `pdfuaid` などがある。宣言を書いたことは、検証器や実機で確かめたこととは別に扱う（[仕様書](specifications.md)、[root ADR 0684](adr/0684-publication-output-formats.md)）。
 - **PDF/X-4**：印刷用の PDF の規格（ISO 15930-7:2010）。出力インテント、フォントの埋め込み、XMP のメタデータなどを求める（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)）。
 - **出力インテント**：印刷の条件を表す ICC プロファイル。Golem は Japan Color 2001 Coated を想定し、色の名前と CMYK の値はこれに結び付けて定義する（[仕様書](specifications.md)）。
 - **スウォッチ**：名前を付けた色。`style.toml` に CMYK の値で定義し、原稿からは名前で指す。
@@ -130,6 +131,7 @@ Golem の仕様書、言語仕様、ADR で使う用語をまとめる。
 - **プラグイン**：wasm のモジュールとして配布する拡張。import を一切受け取らず、呼び出しごとに新しいインスタンスで実行する。文書から呼ぶ**コマンド**と、ファイル一つ分の文書を書き換える**フィルタ**の二種類がある（[golem-plugin ADR 0001](golem-plugin/adr/0001-wasm-host-and-abi.md)）。
 - **命令数の上限**：プラグインが一回の呼び出しで実行できる命令の数の上限（wasmtime の fuel）。命令の数で数えるので、上限に達する位置も決定的である。
 - **ロックファイル**：プラグインの配布物の URL と SHA-256 を記録した `plugins.lock`。処理系だけが書き、ビルドはこのハッシュと一致するキャッシュからだけプラグインを読む（[golem-plugin ADR 0002](golem-plugin/adr/0002-distribution-and-lock.md)）。
+- **出版プロファイル**：レーベル、シリーズ、書籍、役割、著者の層ごとに一つまで選ぶプロファイルで、判型、体裁、フォント、プリフライトの設定、校正の設定、拡張、正規表現スタイルを層の順に置き換えて組版と検査の入力を一組に決めるもの。決めた入力は `publication.lock.json` に固定する（[仕様書](specifications.md)、[root ADR 0664](adr/0664-publication-profiles.md)）。
 
 ## マニュアル
 

@@ -1,0 +1,2 @@
+pub size :: List -> Int
+size _ = 0

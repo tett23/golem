@@ -1,0 +1,6 @@
+var S="/private/tmp/claude-501/s/414393320872/scratchpad/idpf2/";
+function openw(n){var f=File(S+n); f.encoding="UTF-8"; f.lineFeed="Unix"; f.open("w"); return f;}
+var LOG; function row(){LOG.writeln([].slice.call(arguments).join("\t").replace(/[\r\n]+/g," / "));}
+function step(name,fn){var r; try{r=fn(); row(name,"ok",r===undefined?"":String(r));}catch(e){row(name,"error",e.message+" ("+e.number+")");} return r;}
+function mkprof(name,rules){var old=app.preflightProfiles.itemByName(name); if(old.isValid) old.remove(); var p=app.preflightProfiles.add({name:name}); for(var i=0;i<rules.length;i++){var r=p.preflightProfileRules.add(rules[i]); r.flag=PreflightRuleFlag.RETURN_AS_ERROR;} return p;}
+function runp(d,p){var pp=app.preflightProcesses.add(d,p); pp.waitForProcess(60); var ag=pp.aggregatedResults; var e=ag[2]; var out=[]; for(var i=0;i<e.length;i++){var det=[]; var dd=e[i][4]; for(var k=0;k<dd.length;k++) det.push(dd[k][0]+"="+dd[k][1]); out.push(e[i][0]+":"+e[i][1]+(e[i][2]?"@p"+e[i][2]:"")+(det.length?" {"+det.join(" | ")+"}":""));} pp.remove(); return out;}

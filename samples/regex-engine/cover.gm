@@ -1,0 +1,57 @@
+@import functions/art.emet * as art
+
+@style cover-series
+Golem samples ／ 形式言語の工房 1
+
+@blank-line 2
+
+@notoc
+@nonumber
+##### [style on-ink: 正規表現エンジンをつくる]
+
+@style cover-sub
+[style on-ink: 形式言語からバックトラックまで]
+
+@blank-line
+
+@nonumber
+@art.cover
+
+@page-break recto
+
+@master hardcover
+
+@style cover-series
+Golem samples
+
+@blank-line 3
+
+@nonumber
+@art.hardcover
+
+@blank-line 2
+
+@notoc
+@nonumber
+##### 正規表現エンジンをつくる
+
+@page-break recto
+
+@master titlepage
+
+@style cover-series
+形式言語の工房 1
+
+@blank-line 7
+
+@notoc
+@nonumber
+##### 正規表現エンジンをつくる
+
+@style cover-sub
+形式言語からバックトラックまで
+
+@blank-line 10
+
+@style cover-sub
+Golem samples

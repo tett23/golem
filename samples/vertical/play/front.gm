@@ -1,0 +1,28 @@
+@master plain
+@nonumber
+# 最後の当直
+
+@style subtitle
+一幕二場
+
+@page-break
+
+@nonumber
+## 登場人物
+
+@style cast
+[style speaker: [distribute 3zw: 澄江]][aki 1zw]岬の灯台を守ってきた[ruby とうだいもり: 灯台守]の娘。三十二歳。
+
+@style cast
+[style speaker: [distribute 3zw: 小野寺]][aki 1zw]測候所の技手。二十六歳。
+
+@style cast
+[style speaker: [distribute 3zw: 声]][aki 1zw]漁船の第三[ruby ちどり: 千鳥]丸の船長。無線機の向こうにいて、姿は見えない。
+
+@style setting
+時　灯台が人の手を離れる前の、晩秋の一夜から明け方まで。
+
+@style setting
+所　ある岬の灯台の当直室。
+
+@page-break

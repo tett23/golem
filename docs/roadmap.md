@@ -43,9 +43,11 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - **パーサーと `golem fmt` の往復（未実装）**：文法から作る短い原稿を列挙し、`golem fmt` の往復と diagnostics の位置の不変条件で確かめる。[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) と [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) に従い、実際の文法から作った Lean モデルの結果を、パーサーと整形処理の出力に照らして確かめる。
   - **文法のモデルと実装の一般的な対応（未実装）**：子ルールを含む再帰全体、Haskell が返す値、AST、コメントの保存、復旧と診断の位置、整形と評価の往復の一般的な対応を証明し、実装と照合する（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
-  - **行分割の Lean 証明の第二段（未実装）**：[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第一段で、命題と予定の依存関係を `experiments/line-breaking-proof/` と [Lean の依存関係](lean-dependencies.md) に置いた。指示者が公理、定義、命題と依存関係を承認した後に、`by sorry` を証明に置き換え、CI の検査を穴を許さない `check.sh --complete` に切り替える。テスト設計の `root_adr0670_i1_statement` と `root_adr0670_a1_model` もこの段で書く。
   - **Alloy のモデルの撤去（未実装）**：ページ分割の Lean 検証を終えた後に、Alloy のモデル（`docs/golem-layout/models/`）、検査のスクリプト、CI のワークフロー、依存と文書の記述を消す。同じ規則を二つの道具で保たないためである（[root ADR 0499](adr/0499-remove-alloy-after-the-lean-proof.md)）。この項目は、ページ分割の Lean 検証の後に扱う。
-- **Windows 向けのビルドと CI での検証**：WSL を使わずに Windows で動く `golem` をビルドできるようにする。Windows の CI ランナーでビルドし、生成した実行ファイルを使ってテストを走らせる。対応するアーキテクチャ、テストの範囲、CI を走らせる条件は、着手時に ADR で決める（[root ADR 0001](adr/0001-haskell-workspace-and-ci.md)、[root ADR 0004](adr/0004-binary-distribution-and-release.md)）。
+- **Windows での検査の残り（未実装）**：`windows.yml` は、Windows で golem-cli を組んでテストを走らせ、出力を Linux と照合する（[root ADR 0668](adr/0668-native-windows-ci.md) のうち Golem の部分）。残りは次のとおりで、0668 はこれらと Golem 以外の製品の検査を終えるまで `accepted-pending` のままである。
+  - Windows で外している golem-cli のテストを通す（除外のパターンは `windows.yml` の `TASTY_PATTERN` にある）。外した理由は `windows.yml` のコメントにあり、テストがテキストモードで書く入力の CRLF、出力のパスの区切りが `\` になること、GHC に Shift_JIS の符号化が無いこと、名前付き PDF の出力の置き換えが失敗すること（[root ADR 0689](adr/0689-build-multiple-named-pdf-outputs.md) の I2）である。
+  - golem-cli のほかのパッケージのテストを Windows で走らせる。
+  - `golem.exe` は GHC の MinGW の `libwinpthread-1.dll` に依る。Windows 向けに配布するときは、この DLL を同梱するか、静的にリンクする（配布しないことは「課題にしなかった事項」の「Windows と Intel の CPU の macOS 向けの実行ファイルの配布」にある）。
 
 ### 記法と設定の値
 
@@ -65,6 +67,10 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **Megillah で EPUB を閲覧する（未実装）**：Golem が出力したリフロー型の EPUB を読めるようにする。Megillah の単体版と Aleph で閲覧コアと表示部を共用し、同じ EPUB で読書順、リンク先、縦組みと横組みの表示を照合する。Aleph が組み込むソースの版とハッシュは `suite.lock.toml` に記録する。 [Megillah ADR 0001](https://github.com/tett23/megillah/blob/main/docs/adr/0001-epub-reader.md) · [root ADR 0665](https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md)
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
+- **フォントの埋め込みと配置の照合（未実装）**：[root ADR 0676](adr/0676-font-integrity-preflight.md) のうち、元のフォントの表の検査（`font-tables`、G09112）だけを実装した。
+  残るのは、CFF の CharStrings の個数と CID キーの charset、FDSelect、FDArray の参照の検査、PDF を読み直して埋め込んだサブセットの表、CID と GID の対応、ToUnicode を確かめる `font-subset`（G09113）、合成フォントと外字の倍率、基線、送りと原点を PDF の W、W2、文字行列と照合する `font-metrics`（G09114）、[root ADR 0667](adr/0667-verified-printer-presets.md) の印刷所別プリセットの検査表への三つの規則の追加である。
+  G09114 は、合成の記録（構成元のハッシュ、元の GID と出力先の GID、変換と丸め後の寸法）を golem-driver から渡す形を決めてから着手する。
+  三つの規則が揃ったら、メンテナーが同じ見本で Acrobat Pro のプリフライト、表示とコピーを確かめ、検出範囲の違いを記録する。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
 - **Markdown の出力の引用（未実装）**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) は、Markdown の出力で引用の段落を `>` で書くと決めた。今の main には Markdown を出力するターゲットがないので、ターゲットを入れるときに引用の書き方を合わせて実装する。
@@ -118,13 +124,13 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **レイヤーとレイヤーグループ**：InDesign のレイヤーのように、ページの上の線、フレーム、図版、本文を、名前の付いたレイヤーとその入れ子のグループに分け、重なりの順、表示と印刷の有無、ロックを、レイヤーごとに選べるようにする。PDF ではオプショナルコンテンツ（OCG）に写すかを含めて、フレームとパスをレイアウト IR の形にまとめた後に、着手するときに ADR を作る。
 - **効果**：InDesign の効果パネルにあたる、不透明度、描画モード、ドロップシャドウ、光彩、ベベルとエンボス、サテン、ぼかし（基本、方向性、グラデーション）を、線、フレーム、図版、文字に当てられるようにする。PDF/X-4 の透明の扱いと、ラスタライズせずに書ける効果の範囲を、着手するときに ADR で決める。
 
-- **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。
+- **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   パッケージ文書の `version="3.0"` だけでは両者を区別できないため、メタデータ、目次、本文とスタイルで使える機能を版ごとに定める。
   着手時の ADR で版の選択方法と検証手順を決め、版ごとに [root ADR 0361](adr/0361-epub-byte-determinism.md) のバイト一致を確かめる。
-- **EPUB 2.0.1 の出力**：EPUB 2 系を指定する配信先のために、EPUB の版の選択肢に 2.0.1 を加える。
+- **EPUB 2.0.1 の出力**：EPUB 2 系を指定する配信先のために、EPUB の版の選択肢に 2.0.1 を加える。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   パッケージ文書、NCX の目次と本文を同じ読書順で生成し、章間のリンクを検査する。
   縦組み、ルビ、数式などの変換方法と、変換できない場合の診断を着手時の ADR で決める。
-- **PowerPoint（PPTX）の出力**：原稿から発表資料を作れるように、見出し、本文、図版、表をスライドに配置する。
+- **PowerPoint（PPTX）の出力**：原稿から発表資料を作れるように、見出し、本文、図版、表をスライドに配置する。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   描画できない装飾は省き、表現できる本文と見出しは読み順を保って残す。
   スライドの区切り方、収まらない内容の扱いと省略する要素を着手時の ADR で決める。
   同じ入力でのバイト一致と、PowerPoint で開いたときの表示を確かめる。
@@ -192,9 +198,11 @@ v3 の GUI は、次の原則に従って作る。
 
 ## 時期を決めていない事項
 
+- **グリッドより大きい字の段落とマスターフレームの文字**：段落スタイルの `size` は、グリッドの字の大きさを超えられない（G03011）。また、`regex-styles` は、マスターフレームの中の文字を大きくしない。どちらも、履歴書の見本（`samples/resumes/`）を作ったときに見つかり、見本はグリッドを 28Q、本文を 14Q にして避けた。見出しの字を大きくする用途に要るかを、着手するときに ADR で決める。
 - **ジェネラティブアートを使った特殊装丁**：表紙の絵と加工版の見当を合わせるため、同じシード値と版面座標から絵と加工用のマスクを生成する。
   [root ADR 0660](adr/0660-print-plate-contract.md) の版の用途に従って、白インク、ニス、箔押し、エンボスと立体プリントの高さを絵に重ねて確認し、版ごとに出力する手順を定める。
 - **赤字の検査の Aleph との照合と入稿判定（未実装）**：[root ADR 0678](adr/0678-redline-preflight.md) の検査は、Golem の中で書いた試験データで実装した。[Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md) と共通の試験データと、Aleph の側のチケットの読み書きはまだ無い。チケットのイベントの JSON の形（種別を `type`、変更の内容を `change` に置く形）は Golem の側で決めたもので、共通の試験データで照合する。そろったら、試験データを Golem に取り込み、受けいれ条件 A1（Aleph、端末と公式 CI が同じ本で同じ未解決の ID と確認が必要な ID を報告し、全件を解決すると入稿の検査を通る）を `root_adr0678_a1_crosscheck` で確かめる。印刷所別の入稿判定（[root ADR 0667](adr/0667-verified-printer-presets.md)）と入稿ジョブ（[root ADR 0677](adr/0677-publication-ci-image.md)）で `redlines` を error に固定し、無効化や緩和を拒むことも、その二つを実装するときに入れる。0678 は、これらを終えるまで `accepted-pending` のままとする。
+- **出版プロファイルの残り（未実装）**：[root ADR 0664](adr/0664-publication-profiles.md) の出版プロファイルのうち、層の選択と解決、固定したキーの検査、`publication.lock.json` による固定と照合は実装した。残りは三つある。一つ目は、[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 を `publication.lock.json` に記録することで、0665 の実装を待つ。二つ目は、`extensions` の一覧を Emet 関数、糖衣構文フィルタ、Wasm として組版に渡し、拡張の ABI を記録することである。一覧のパスを `manifest.toml` のプラグインとフィルタの宣言にどう対応させるかが決まっていないので、今の `extensions` は固定の記録にだけ使う。三つ目は、外部の校正に lint の設定と原稿のハッシュを返すことで、返す口（コマンドか出力の形）が決まっていない。
 
 ## 手で確かめる項目
 
@@ -263,6 +271,7 @@ v1 より後のバージョンのための事項には、そのバージョン�
 
 ### その他の未決事項
 
+- **golem-cli-test の時間のばらつき**：2026-12-15 に、[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md) のプルリクエストの CI で、golem-cli-test が 85 秒かかり、`scripts/ci/suite-limits.tsv` の上限を超えた。同じ変更の次の実行では通った。性能の後退か実行機のばらつきかを調べ、[root ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md) と [root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md) に従って上限を見直すかを決める。
 - **読みの一部の字の圏点**：旧記法では、読みの一部の字にだけ圏点を付けられた（`[ruby: 東|[kenten: と]う]`）。読みを一つの位置引数に書く記法（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）では書けず、`golem fmt` もこの旧記法を書き換えない。書けなくしてよいか、書く方法を足すかを決める。
 
 - **参考文献を並べ替えた後の番号**：一覧の `sort` を著者順などにしたとき、引用順で振った番号を保持するか、並べ替えた一覧の順に振り直すかを明文化する。現在の実装は、引用順の番号を保って並べ替える。[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md) と [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の対応を確認する。

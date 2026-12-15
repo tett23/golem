@@ -1,0 +1,54 @@
+@nonumber
+@notoc
+## 第7章　型クラスとモジュール
+
+@style answer-head
+演習 7.1（[ref-page ex-07-1]ページ）
+
+クラスを宣言し、二つの型にインスタンスを書きます。
+[code: totalArea] は [code: foldr] で和を取り、要素ごとの足し算は、制約 [code: HasArea a] を持つ最上位の関数 [code: addArea] に分けます。
+
+@listing examples/ch07/answers/area.emet lang=haskell
+
+@listing examples/ch07/answers/area.repl
+
+@listing examples/ch07/answers/area.out
+
+[code: addArea] を [code: where] の中に置き、シグネチャに [code: a] を書くと、その [code: a] は外の [code: totalArea] の [code: a] とは別の型変数として扱われ、[code: HasArea a] のインスタンスが無いという誤り（[code: E02114]）になりました。
+制約が要る補助の関数は、最上位に出して制約を書くのが確実です。
+
+@style answer-head
+演習 7.2（[ref-page ex-07-2]ページ）
+
+[code: fmap] の型は [code: (a -> <\|e> b) -> f a -> <\|e> f b] で、[code: f] は [code: f a] の形で型 [code: a] に適用されています。
+したがって [code: f] は型を一つ受け取って型になるもの、つまりカインド [code: * -> *] でなければなりません。
+[code: Int] のカインドは [code: *] で、[code: Int a] という型は作れないので、インスタンスの頭に置くとカインドの不一致 [code: E02110] になります。
+
+@style answer-head
+演習 7.3（[ref-page ex-07-3]ページ）
+
+[code: scale] のシグネチャに [code: pub(package)] を付けます。
+
+@listing examples/ch07/answers/pkgvis/src/Geometry.emet lang=haskell lines=10...12
+
+[code: visibility] のパッケージの [code: main.emet] は変えずに検査が通り、REPL で [code: bigger (Rect 1 2)] を評価すると次のようになります。
+
+@listing examples/ch07/answers/pkgvis.out
+
+[code: pub] にすると、ほかのパッケージからも使えてしまうので、問いの条件に合いません。
+
+@style answer-head
+演習 7.4（[ref-page ex-07-4]ページ）
+
+[code: B] が [code: A] から使っていた [code: a] を新しいモジュール [code: C] に移し、[code: A] と [code: B] の両方が [code: C] を取り込むようにします。
+取り込みの向きは [code: main] から [code: A]、[code: A] から [code: B]、[code: B] から [code: C] の一列になり、閉路は無くなります。
+
+@listing examples/ch07/answers/nocycle/src/C.emet lang=haskell
+
+@listing examples/ch07/answers/nocycle/src/B.emet lang=haskell
+
+@listing examples/ch07/answers/nocycle/src/A.emet lang=haskell
+
+パッケージの検査が通り、[code: main] は 2 を返します。
+
+@listing examples/ch07/answers/nocycle.out

@@ -1,0 +1,137 @@
+# 縦組みの二段組みの雑誌の記事。最初のページは、右寄りにリードの枠を置き、
+# 本文をノド側の狭いマスターフレームに流す。段間の罫は、マスターページの
+# パスで引く（golem には段間の罫の指定が無いため。README を参照）。
+[page]
+size = "B5"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "9pt"
+characters = 27
+lines = 26
+line-pitch = "16pt"
+columns = 2
+column-gap = "2zw"
+position = { top = "36mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[composition]
+hanging-punctuation = true
+
+[numbers]
+vertical = "kanji"
+
+[color.swatches]
+accent = { cmyk = [85, 35, 20, 10] }
+tint = { cmyk = [12, 4, 0, 0] }
+
+# 小見出し。二行取りで、前に短い色の罫を引く。
+[headings.2]
+font = "heading"
+size = "10pt"
+lines = 2
+rule-before = { weight = "2pt", color = "accent", space-after = "0.4zw", length = "1.5zw" }
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.lead]
+indent = "0zw"
+first-line-indent = "0zw"
+
+[paragraph-styles.byline]
+indent = "0zw"
+first-line-indent = "0zw"
+align = "right"
+
+# 記事の後に置く作品データの囲み。
+[paragraph-styles.data]
+indent = "1zw"
+first-line-indent = "-1zw"
+end-indent = "1zw"
+size = "8pt"
+background = "tint"
+padding = "0.8zw"
+border-radius = "0.6zw"
+
+[paragraph-styles.caption]
+size = "7.5pt"
+
+[character-styles.title]
+font = "heading"
+size = "18pt"
+
+[character-styles.kicker]
+font = "heading"
+color = "accent"
+
+[character-styles.lead-text]
+font = "sans"
+
+[figures]
+number = ""
+
+[line-styles.column-rule]
+weight = "0.3pt"
+
+# 段間の罫。版面の天から段の行長と段間の半分を下がった位置に、
+# ノドの側から版面の幅だけ引く。36mm + 27 × 9pt + 9pt = 124.9mm。
+[paths.column-rule]
+path = "M 20 124.9 L 164.286 124.9"
+x-from = "inside"
+line-style = "column-rule"
+
+# 最初のページの段間の罫。本文のマスターフレームの幅だけ引く。
+[paths.opener-column-rule]
+path = "M 87.733 124.9 L 164.286 124.9"
+x-from = "inside"
+line-style = "column-rule"
+
+# 最初のページの本文。小口の側に、十四行分（13 × 16pt + 9pt = 217pt）の幅で、
+# 行長の向きの長さは版面と同じ 2 × 27 × 9pt + 18pt = 504pt。
+[frames.opener-body]
+x = "87.733mm"
+y = "36mm"
+width = "217pt"
+height = "504pt"
+x-from = "inside"
+
+# 最初のページの題とリード。ノドの側に置く。一ページ目は左ページなので、
+# 右から題、リード、本文の順に読む。
+[frames.lead]
+x = "20mm"
+y = "36mm"
+width = "60mm"
+height = "120mm"
+x-from = "inside"
+paragraph-style = "lead"
+
+[masters.opener]
+frames = ["opener-body"]
+body-frame = "opener-body"
+paths = ["opener-column-rule"]
+folio = { position = "bottom-outside", format = "{n}　水辺の手帖　第十二号" }
+
+[masters.body]
+paths = ["column-rule"]
+running-head = { position = "top-outside", content = "title" }
+folio = { position = "bottom-outside", format = "{n}　水辺の手帖　第十二号" }
+

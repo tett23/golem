@@ -1,0 +1,112 @@
+line	key	text_ja	kind	dva_properties	mapping_basis
+1	IDS_LANGUAGE	JPN	about		none
+2	IDS_FULL_NAME	DVA	about		none
+3	IDS_REAL_VERSION	Alpha	about		none
+4	IDS_ABOUT_DESCRIPTION	DVA プラグインは、文書を分析し、文書が PDF の仕様に準拠していることを確認します。	about		none
+5	IDS_ABOUT_DESCRIPTION2		about		none
+6	IDS_ABOUT_DESCRIPTION3		about		none
+7	IDS_ABOUT_DESCRIPTION4		about		none
+8	IDS_ABOUT_DEPENDENCIES		about		none
+9	IDS_ABOUT_DEPENDENCIES2		about		none
+10	IDS_ABOUT_DEPENDENCIES3		about		none
+11	IDS_ABOUT_LEGAL_STUFF		about		none
+12	IDS_ABOUT_LEGAL_STUFF2		about		none
+13	IDS_ABOUT_LEGAL_STUFF3		about		none
+14	IDS_ABOUT_LEGAL_STUFF4		about		none
+15	IDS_REQUIRED_KEY_MISSING	必要なキー /%s がありません	error	DVASYNTAX::RequiredKeyMissing	key_name
+16	IDS_VALUE_INCORRECT_TYPE	キーに関連付けられている値のタイプが正しくありません	error	DVASYNTAX::IncorrectType	key_name
+17	IDS_VALUE_NOT_INDIRECT	キーに関連付けられている値は間接オブジェクトである必要があります	error	DVASYNTAX::MustBeIndirect	key_name
+18	IDS_ARRAY_VALUE_NOT_INDIRECT	インデックス %d の値は間接オブジェクトである必要があります	error	DVASYNTAX::ArrayValMustBeIndirect	key_name
+19	IDS_UNEXPECTED_VALUE	予期しない値がキーに関連付けられています	error	DVASYNTAX::UnexpectedValue	key_name
+20	IDS_EXCLUSIVE_KEY_CONFLICT	矛盾するキー /%s と /%s が見つかりました	error	DVASYNTAX::ExclusiveKeyConflict	key_name
+21	IDS_DEPENDENT_KEY_MISSING	キー /%s が存在している必要があります (キー /%s 使用時)	error	DVASYNTAX::DependentKeyMissing	key_name
+22	IDS_UNKNOWN_KEY	キーが PDF の仕様で定義されていません	error	DVASYNTAX::KeyUnknown	key_name
+23	IDS_KEY_OUTSIDE_VERSION	文書で指定されている PDF のバージョンでは、このキーの使用は禁止されています	error	DVASYNTAX::KeyOutsideVersion	key_name
+24	IDS_KEY_MUST_BE_ABSENT	キーが存在すべきではありません	error	DVASYNTAX::MustBeAbsent	key_name
+25	IDS_ARRAY_WRONG_SIZE	要素の数が正しくない配列です	error	DVASYNTAX::ArrayWrongSize	key_name
+26	IDS_INVALID_ARRAY_ELEM_TYPE	インデックス %d の配列要素のタイプが正しくありません	error	DVASYNTAX::ArrayElemInvalidType	key_name
+27	IDS_UNKNOWN_ARRAY_VALUE	配列の位置  %d に予期しない値が見つかりました	error	DVASYNTAX::ArrayUnexpectedValue	key_name
+28	IDS_FILTER_KEY_MISSING	ストリームに、フィルターがない DecodeParms オブジェクトがあります。DecodeParms オブジェクトを検査できません	error	DVASYNTAX::FilterKeyMissing	key_name
+29	IDS_FILTER_HAS_NO_PARAMS	DecodeParms がないフィルターについて DecodeParms オブジェクトがみつかりました。DecodeParms オブジェクトを検査できません	error	DVASYNTAX::FilterHasNoParams	key_name
+30	IDS_MULTIPLE_DECODEPARMS_REQD	複数のフィルターを持つストリームでは、複数の DecodeParms オブジェクト (または explicit null) が必要です	error	DVASYNTAX::MultipleParamsReq	key_name
+31	IDS_NAMED_RESOURCE_MISSING	指定されたリソース (%s) が見つかりませんでした	error	DVACSTRM::NamedResourceMissing	key_name
+32	IDS_COLORSPACE_FAMILY_UNKNOWN	不明なカラースペースファミリ (%s) です	error	DVACSTRM::CSFamilyUnknown	key_name
+33	IDS_FAILED_TO_COLLECT_RESOURCES	リソース辞書を照合してカラースペース (%s) を検証できませんでした	error	DVACSTRM::FailedToCollectRes	key_name
+34	IDS_SWITCH_FAILED	切り替え操作のターゲットを解決できませんでした。オブジェクトを検証できません	internal		none
+35	IDS_SWITCH_DICT_ERROR	予期しない値がキーに関連付けられています。オブジェクトのタイプを特化できません。	internal		none
+36	IDS_UNKNOWN_OPERATOR	不明なオペレーターです	error	DVACSTRM::UnknownOperator	key_name
+37	IDS_UNMATCHED_OPERATOR	オペレーターがスタック上の正しいオペレーターと一致しません。	error	DVACSTRM::UnmatchedOperator	key_name
+38	IDS_INVALID_OPERATORSTATE	オペレーターのコンテンツストリーム状態 (%s) が無効です	error	DVACSTRM::InvalidOperatorState	key_name
+39	IDS_INVALID_OPERANDS	オペレーターのオペランドが無効です	error	DVACSTRM::InvalidOperands	key_name
+40	IDS_CORRUPT_DICT_INSTREAM	ストリーム内のインライン辞書を解析できませんでした	error	DVACSTRM::CorruptDictInStream	key_name
+41	IDS_DOESNT_ACCEPT_OPERANDS	オペランドを受け付けないオペレーターにオペランドが渡されました	error	DVACSTRM::NoOperandsAccepted	key_name
+42	IDS_UNBALANCED_COLORSPACE_OPS	オペレーター q とオペレーター Q が対応していません	error	DVACSTRM::UnbalancedCSOps	key_name
+43	IDS_NESTED_STRUCTURAL_MARKEDCONTENT	構造的にマーク付けされたコンテンツはネストできません	error	DVACSTRM::NestedStructMC	key_name
+44	IDS_INVALID_OPERAND_TYPE	オペレーター %s のオペランド位置 %d は正しくない方式です	error	DVACSTRM::InvalidOperandType	key_name
+45	IDS_UNKNOWN_OPERAND_VALUE	オペレーター %s のオペランド位置 %d に予期しない値が指定されました	error	DVACSTRM::UnknownOperandValue	key_name
+46	IDS_PROPERTY_LIST_NOT_FOUND	マークされたコンテンツオペレーターに関連付けられたプロパティリストが見つかりませんでした	error	DVACSTRM::PropertyListNotFound	key_name
+47	IDS_FORMALREP_ERROR	PDF 形式表現 (%s) で %s 中にエラーが発生しました	internal		none
+48	IDS_INVALID_FORMALREP	PDF 形式表現が無効です	internal		none
+49	IDS_EXCEPTION	%s の検証時、%s 中に例外が発生しました - %s	internal		none
+50	IDS_CONTENTSTREAM_EXCEPTION	コンテンツストリームの解析時、%s 中に例外が発生しました - %s	internal		none
+51	IDS_STREAM_STATE	コンテンツストリーム解析完了時の状態が無効です (%s)	error	DVACSTRM::InvalidStreamState	key_name
+52	IDS_STREAM_STATE_OPERAND	コンテンツストリームの終わりに未使用のオペランドが検出されました	error	DVACSTRM::UnusedOperands	key_name
+53	IDS_STREAM_STATE_STACK	コンテンツストリーム解析完了時に対応していないオペレーター (%s) が検出されました	error	DVACSTRM::UnbalancedOperator	key_name
+54	IDS_OBJDESC_MISSING	形式表現にオブジェクト記述子 (%s) が見つかりません。	internal		none
+55	IDS_OBJ_NOT_VALIDATED	オブジェクトは検証されていませんでした。	internal		none
+56	IDS_EFFICIENCY_HEADER_PAGE	%d ページ	efficiency	DVAEFF::EffHeaderPage	key_name
+57	IDS_EFFICIENCY_HEADER_XOBJ	XObject フォーム (%s)	efficiency	DVAEFF::EffHeaderXobj	key_name
+58	IDS_EFFICIENCY_TEXT	テキスト表示の効率 :	efficiency	DVAEFF::EffTextShowEff	key_name
+59	IDS_EFFICIENCY_PAGESTRING	テキスト表示オペレーター (%d) の表示文字列内のバイト数 (%d) に対する比率 = %.2f	efficiency	DVAEFF::EffTextShowEff	key_name
+60	IDS_EFFICIENCY_PERCENT	コンテンツストリームのパーセンテージ - %.2f (%d バイト)	efficiency	DVAEFF::EffClipPath,DVAEFF::EffColor,DVAEFF::EffCompat,DVAEFF::EffFont,DVAEFF::EffGenGraphic,DVAEFF::EffInline,DVAEFF::EffMarked,DVAEFF::EffPathConst,DVAEFF::EffPathPaint,DVAEFF::EffShade,DVAEFF::EffSpeGraphic,DVAEFF::EffTextObj,DVAEFF::EffTextPos,DVAEFF::EffTextShow,DVAEFF::EffTextState,DVAEFF::EffXObj	format
+61	IDS_EFFICIENCY_GENGRAPHIC	一般的なグラフィックス状態オペレーター	efficiency	DVAEFF::EffGenGraphic	key_name
+62	IDS_EFFICIENCY_SPEGRAPHIC	特殊なグラフィックス状態オペレーター	efficiency	DVAEFF::EffSpeGraphic	key_name
+63	IDS_EFFICIENCY_PATHCONST	パス構築オペレーター	efficiency	DVAEFF::EffPathConst	key_name
+64	IDS_EFFICIENCY_PATHPAINT	パス描画オペレーター	efficiency	DVAEFF::EffPathPaint	key_name
+65	IDS_EFFICIENCY_CLIPPATH	クリッピングパスオペレーター	efficiency	DVAEFF::EffClipPath	key_name
+66	IDS_EFFICIENCY_TEXTOBJ	テキストオブジェクトオペレーター	efficiency	DVAEFF::EffTextObj	key_name
+67	IDS_EFFICIENCY_TEXTSTATE	テキストオペレーター	efficiency	DVAEFF::EffTextState	key_name
+68	IDS_EFFICIENCY_TEXTPOS	テキスト配置オペレーター	efficiency	DVAEFF::EffTextPos	key_name
+69	IDS_EFFICIENCY_TEXTSHOW	テキスト表示オペレーター	efficiency	DVAEFF::EffTextShow	key_name
+70	IDS_EFFICIENCY_FONT	Type3 フォントオペレーター	efficiency	DVAEFF::EffFont	key_name
+71	IDS_EFFICIENCY_COLOR	カラーオペレーター	efficiency	DVAEFF::EffColor	key_name
+72	IDS_EFFICIENCY_SHADE	シェーディングオペレーター	efficiency	DVAEFF::EffShade	key_name
+73	IDS_EFFICIENCY_INLINE	インライン画像オペレーター	efficiency	DVAEFF::EffInline	key_name
+74	IDS_EFFICIENCY_XOBJ	XObject オペレーター	efficiency	DVAEFF::EffXObj	key_name
+75	IDS_EFFICIENCY_MARKED	タグ付きコンテンツオペレーター	efficiency	DVAEFF::EffMarked	key_name
+76	IDS_EFFICIENCY_COMPAT	互換性オペレーター	efficiency	DVAEFF::EffCompat	key_name
+77	IDS_UNKNOWN_SCAN_STATUS_MSG	見つからないオブジェクトをスキャン中...	status		none
+78	IDS_PROCESSING_STATUS_MSG	%s を処理しています	status		none
+79	IDS_PROCESSING_STRUCTURE_MSG	構造を解析中	status		none
+80	IDS_STRUCT_EXCEPTION	構造エレメントの処理中に例外が発生しました	internal		none
+81	IDS_MCID_NO_PARENT	構造エレメントの子として MCID がありますが、辞書にページ参照がありません。	error	DVASTRUCT::NoParentMCID	key_name
+82	IDS_PG_KEY_INCORRECT_TYPE	構造エレメントの /Pg キーに格納されているオブジェクトはページオブジェクトではありません。	error	DVASTRUCT::PGKeyIncorrectType	key_name
+83	IDS_INVALID_CLASS	エレメントによって参照される属性クラス %s がクラスマップ内に存在しません。	error	DVASTRUCT::InvalidClass	key_name
+84	IDS_STRUCTELEM_NOT_STANDARD_TYPE	サブタイプ /%s のエレメントを標準タイプのいずれかにマッピングできません	error	DVASTRUCT::NotStandardType	key_name
+85	IDS_NO_CLASSMAP	エレメントがクラスマップを参照していますが、構造ツリーのルートに /ClassMap エントリがありません	error	DVASTRUCT::NoClassMap	key_name
+86	IDS_MALFORMED_CLASSARRAY	構造エレメントに形式の正しくない属性クラス配列があります	error	DVASTRUCT::MalformedClassArray	key_name
+87	IDS_NO_STRUCTURE_TREE	文書に構造ツリーが含まれていません	error	DVASTRUCT::NoStructTree	key_name
+88	IDS_NO_PARENT_TREE	構造ツリーのルートに ParentTree がありません	error	DVASTRUCT::NoParentTree	key_name
+89	IDS_NOENTRY_IN_PARENT_TREE	ParentTree に StructParent %d のエントリがありません	error	DVASTRUCT::NoEntryInParentTree	key_name
+90	IDS_INCONSISTENT_PARENTTREE_REF	構造エレメントの ParentTree マッピング (ParentTree エレメント %d) が矛盾しています	error	DVASTRUCT::InconsistentParentTreeRef	key_name
+91	IDS_REFTOOBJ_WITHOUTMC	構造エレメントに、タグ付きコンテンツを持たないストリームへのタグ付きコンテンツ参照があります	error	DVASTRUCT::RefToObjWithoutMC	key_name
+92	IDS_REFTOOBJ_WITHOUTPARENTKEY	/Pg キーによって参照されるオブジェクトに /StructParents キーがありません	error	DVASTRUCT::RefToObjWithoutParentKey	key_name
+93	IDS_DANGLING_MCREF	構造エレメントのタグ付きコンテンツシーケンス ID (%d) が、/Pg キーで指定されたページで見つかりませんでした	error	DVASTRUCT::DanglingMCRef	key_name
+94	IDS_MCREF_WITHOUT_PG	構造エレメントの直接の kid に MCID がある場合は、/Pg 参照を指定する必要があります。	error	DVASTRUCT::MCRefWithoutPG	key_name
+95	IDS_OBJR_WITHOUT_STRUCTPARENT	OBJR 辞書から参照されるオブジェクトに /StructParent キーがありません	error	DVASTRUCT::OBJRWithoutStructParent	key_name
+96	IDS_UNREFERENCED_MCSEQUENCE	構造化タグ付きコンテンツシーケンス (%d) が構造ツリーから参照されていませんでした	error	DVASTRUCT::UnReferencedMC	key_name
+97	IDS_UNREFERENCED_OBJ	オブジェクトは構造ツリーの一部であることを要求していますが、構造ツリーから参照されていません	error	DVASTRUCT::UnreferencedStructObj	key_name
+98	IDS_VALIDATION_NO_ERROR_MSG	エラーなし	status		none
+99	IDS_VALIDATION_SYNTAX_ERROR_MSG	構文エラー	status		none
+100	IDS_ICCPROFILE_INVALID_MSG	プロファイルが無効です	error	DVASYNTAX::ErrorsInICCProfiles	topic
+101	IDS_ICCPROFILE_INVALID_DESC_MSG	プロファイルの説明が無効です	error	DVASYNTAX::ErrorsInICCProfiles	topic
+102	IDS_ICCPROFILE_UNSUPPORTED_MSG	サポートされていないプロファイルバージョンです	error	DVASYNTAX::ErrorsInICCProfiles	topic
+103	IDS_ICCPROFILE_UNSUPPORTED_CMS_MSG	サポートされていない CMS です	error	DVASYNTAX::ErrorsInICCProfiles	topic
+104	IDS_ICCPROFILE_UNSUPPORTED_ACE_MSG	サポートされていない ACE オプションです	error	DVASYNTAX::ErrorsInICCProfiles	topic
+105	IDS_ICCPROFILE_UNSUPPORTED_PACKING_MSG	サポートされていないパッキングコードです	error	DVASYNTAX::ErrorsInICCProfiles	topic
+106	IDS_ICCPROFILE_UNSUPPORTED_CODE_MSG	サポートされていないプロファイルコードです	error	DVASYNTAX::ErrorsInICCProfiles	topic
+107	IDS_ICCPROFILE_UNSUPPORTED_COLOR_MSG	サポートされていないカラースペースです	error	DVASYNTAX::ErrorsInICCProfiles	topic
+108	IDS_ICCPROFILE_UNSUPPORTED_QUERY_MSG	サポートされていないクエリコードです	error	DVASYNTAX::ErrorsInICCProfiles	topic
+109	IDS_ICCPROFILE_COLOR_SETTING_MSG	カラー設定ファイルが無効です	error	DVASYNTAX::ErrorsInICCProfiles	topic
+110	IDS_Font_Dict_INVALID_MSG	フォント辞書が無効です	error	DVASYNTAX::ErrorInFonts	topic
+111	IDS_Font_Data_INVALID_MSG	フォントデータが無効です	error	DVASYNTAX::ErrorInFonts	topic

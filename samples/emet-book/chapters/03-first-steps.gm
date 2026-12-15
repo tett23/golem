@@ -1,0 +1,311 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-first
+# はじめての Emet
+
+@style door-lead
+書いたプログラムを、どこでどうやって動かすのか。
+
+@door.art 3
+
+@page-break
+
+@master body-1
+
+@label ch03-repl
+## REPL で式を評価する
+
+[code: emet] には、Python の [code: python foo.py] のように「ファイルを渡して実行する」サブコマンドがありません。
+Emet のプログラムを動かす道は、REPL に式を評価させる、実行ファイルや WebAssembly にコンパイルして動かす、テストとして動かす、の三つです。
+この章では前の二つを扱い、テストは第[ref-number ch-testing]章に回します。
+
+いちばん手軽なのは REPL です。
+[code: emet repl][index reading=えめっとりぷる: emet repl] を端末で起動すると、式を一行ずつ入力して評価できます。
+この本では、出力を確かめやすいように、入力をファイルに書いて標準入力から流し込みます。
+流し込んだときは、式ごとに結果が一行ずつ出ます。
+
+@caption REPL への入力
+@listing examples/ch03/first.repl lang=haskell
+
+@listing examples/ch03/first.cmd lang=sh
+
+@listing examples/ch03/first.out
+
+入力の一行目は普通の算術で、掛け算が足し算より先に計算されて 7 になります。
+二行目と三行目の [code: :type][index reading=たいぷ: :type] は、式を評価せずに型だけを表示する REPL の命令です。
+[code: 1 + 2] の型は自然数の [code: Nat] ですが、[code: 7 - 10] の型は整数の [code: Int] になっています。
+自然数から自然数を引くと負になりうるので、引き算の結果は [code: Int] になります。
+この数の型の関係は第[ref-number ch-values]章で説明します。
+
+五行目と六行目は、関数 [code: square] の定義です。
+REPL でも、ファイルと同じく、型の宣言（シグネチャ）を書いてから等式で定義します。
+定義した関数は、その後の行から呼べます。
+REPL の命令には、ほかに [code: :help]（命令の一覧）、[code: :reset]（定義と取り込みをすべて消す）、[code: :quit]（終了）があります。
+
+REPL は、誤りのある式を入力しても、診断を表示して次の行へ進みます。
+そのため、REPL の終了コードは、途中で誤りがあっても 0 です。
+スクリプトの中で成否を判定したいときは、REPL ではなく、後で説明する [code: emet lint] や [code: emet test] を使います。
+
+### 作用を許す
+
+第[ref-number ch-what]章で見たとおり、画面に文字を出す [code: Console.print] は、既定の REPL では拒まれます。
+REPL は既定で作用のない式だけを評価し、作用を起こす式は型の検査の段階で E04001 として退けるからです。
+
+@listing examples/ch03/console.repl lang=haskell
+
+この入力を、オプションを付けずに [code: emet repl] へ流すと、次のように拒まれます。
+
+@listing examples/ch03/console-denied.out
+
+[code: :type] で見ると、[code: Console.print] の型は [code: String -> <Console> Unit] で、矢印の後ろの [code: <Console>] が、この関数が起こす作用（エフェクト）を表しています。
+型を表示するだけなら作用は起きないので、[code: :type] の行は拒まれていません。
+
+[code: --allow-effect][index reading=あろうえふぇくと: --allow-effect] にエフェクトの名前を渡すと、その作用を REPL のあいだだけ許します。
+このオプションは何度でも書けます。
+
+@listing examples/ch03/console.cmd lang=sh
+
+@listing examples/ch03/console.out
+
+[code: one] が [code: Console.print] の出力で、次の [code: ()] は [code: Console.print] が返した [code: Unit] の値です。
+エフェクトの宣言と処理は第[ref-number ch-effects]章で扱います。
+
+@label ch03-project
+## プロジェクトを作る
+
+REPL で試した関数は、ファイルに書いて残します。
+ファイルが一つだけなら、[code: .emet] のファイルをそのまま [code: emet] の各コマンドに渡せます。
+ファイルが増えてきたら、ディレクトリに [code: emet.toml][index reading=えめっととむる: emet.toml] を置いて、プロジェクト[index reading=ぷろじぇくと: プロジェクト]にまとめます。
+
+いちばん小さなプロジェクトは、[code: emet.toml] と、入り口のファイルの二つでできています。
+
+@caption hello/emet.toml
+@listing examples/ch03/hello/emet.toml lang=toml
+
+@caption hello/src/main.emet
+@listing examples/ch03/hello/src/main.emet lang=haskell
+
+[code: \[package\]] の表には、パッケージの名前 [code: name]、版 [code: version]、入り口のファイル [code: entry] を書きます。
+ほかに [code: edition] も書けます。
+[code: emet.toml] の最上位に置ける表は、[code: \[package\]] のほかに、コンパイルの対象を書く [code: \[targets\]]、依存するパッケージを書く [code: \[dependencies\]]、テストの設定を書く [code: \[test\]] の四つで、それ以外の表を書くと誤りになります。
+
+[code: main.emet] の一行目の [code: --] から行末までは注釈です。
+Emet には、複数の行にまたがる注釈の書き方はありません。
+Emet のファイルは、一つのファイルが一つのモジュールになり、Haskell のような [code: module] の宣言は書きません。
+
+[code: emet] のコマンドは、引数にファイルを渡さないと、今のディレクトリから親のディレクトリへ向かって [code: emet.toml] を探し、見つかったプロジェクトを対象にします。
+プロジェクトのディレクトリで、引数を付けずに [code: emet lint] を動かしてみます。
+
+@listing examples/ch03/hello/lint.cmd lang=sh
+
+@listing examples/ch03/hello/lint.out
+
+何も表示されず、終了コードが 0 なら、構文、型、作用、パターンの網羅性の検査をすべて通っています。
+著者が [code: src/] の下のディレクトリで同じコマンドを動かしたときも、[code: emet.toml] を見つけて同じプロジェクトを検査しました。
+
+@label ch03-build
+## 実行ファイルを作る
+
+[code: emet build][index reading=えめっとびるど: emet build] は、Emet のプログラムをコンパイルします。
+コンパイラのバックエンドは [code: emet] に内蔵された mimoid で、ネイティブの実行ファイル、WebAssembly、ライブラリなどを作れます。
+何を作るかは [code: --emit] で、どの環境向けに作るかは [code: --target] で指定します。
+
+プロジェクトのディレクトリで、macOS（Apple Silicon）向けの実行ファイルを作って動かしてみます。
+
+@listing examples/ch03/hello/build.cmd lang=sh
+
+@listing examples/ch03/hello/build.out
+
+コンパイルした実行ファイルは、入り口のファイルの [code: main] の値を標準出力に書き出します。
+[code: main] の型が [code: String] なら文字列が、[code: Int] なら数が出ます。
+著者が試した範囲では、[code: main] がリストや有理数のときは、値が正しく表示されませんでした（リストでは意味のない大きな数が、[code: 1 / 3] では [code: 0] が出ました）。
+今のところ、実行ファイルで結果を見るなら、[code: main] の型を [code: Int] か [code: String] にしておくのが無難です。
+
+コマンドの途中の [code: chmod +x] には理由があります。
+[code: emet build] が書き出すファイルには、実行の許可が付いていません。
+許可を付けずに動かすと、シェルが実行を拒み、終了コードは 126 になります。
+
+@caption 階乗を計算する fact.emet
+@listing examples/ch03/fact.emet lang=haskell
+
+@listing examples/ch03/fact-noexec.cmd lang=sh
+
+@listing examples/ch03/fact-noexec.out
+
+[code: ls -l] の表示の [code: -rw-r--r--] に [code: x] が無いことから、実行の許可が無いと分かります。
+
+[code: --target] は省けますが、省いたときの対象は WebAssembly の [code: wasm32-unknown-unknown] です。
+[code: --emit exe] を付けても、[code: --target] を省くと WebAssembly のファイルができ、名前だけ実行ファイルのようになります。
+
+@listing examples/ch03/fact-default.cmd lang=sh
+
+@listing examples/ch03/fact-default.out
+
+[code: emet.toml] の [code: \[targets\]] には既定の対象を書く [code: default] というキーがあります。
+しかし著者の環境では、[code: default = "aarch64-apple-darwin"] と書いても、[code: --target] を省いた [code: emet build] は WebAssembly を作りました。
+対象は [code: --target] で毎回明示するのが確実です。
+
+@caption emet build の主な対象（--target に渡す名前）
+| 対象 | 作るもの |
+|---|---|
+| [code: wasm32-unknown-unknown] | WebAssembly（[code: --target] を省いたとき） |
+| [code: wasm32-wasip1] | WASI の WebAssembly。[code: main] があれば [code: _start] を持つ |
+| [code: wasm32-wasip2] | WASI のコンポーネント |
+| [code: aarch64-apple-darwin] | macOS（Apple Silicon）のネイティブコード |
+| [code: aarch64-unknown-linux-gnu]、[code: x86_64-unknown-linux-gnu] | Linux のネイティブコード |
+| [code: x86_64-unknown-linux-musl] | musl で静的にリンクした Linux のネイティブコード |
+
+### WebAssembly で動かす
+
+[code: wasm32-wasip1][index reading=わずむさんじゅうにわしっぴーわん: wasm32-wasip1 sub=実行 sub-reading=じっこう] 向けにコンパイルすると、[code: main] を持つプログラムは、WASI の入り口 [code: _start] を持つ WebAssembly のモジュールになります。
+これは wasmtime[index reading=わずむたいむ: wasmtime] のような WASI に対応した実行環境で動きます。
+
+@listing examples/ch03/fact-wasm.cmd lang=sh
+
+@listing examples/ch03/fact-wasm.out
+
+著者の環境の wasmtime は 50.0.1 でした。
+同じ [code: fact.emet] から、ネイティブの実行ファイルと同じ結果が出ています。
+WebAssembly のファイルは、OS やプロセッサの違うマシンにそのまま持っていけるので、Emet のプログラムを配るときの選択肢になります。
+
+@label ch03-fmt
+## 整形と lint
+
+Emet のソースの体裁は、[code: emet fmt][index reading=えめっとふぉーまっと: emet fmt] でそろえます。
+空白の入れ方がまちまちな次のファイルを例にします。
+
+@caption 体裁のそろっていない messy.emet
+@listing examples/ch03/messy.emet lang=haskell
+
+[code: emet fmt] にファイルの代わりに [code: -] を渡すと、標準入力を読んで、整形した結果を標準出力に書きます。
+
+@listing examples/ch03/fmt.cmd lang=sh
+
+@listing examples/ch03/fmt.out
+
+[code: pub] の後ろの余分な空白が一つになり、[code: ->] と [code: =] と [code: *] の前後に空白が入りました。
+[code: emet fmt] は、注釈や空行を含めてソースの情報を落とさない整形器（ロスレスな整形器）で、変えるのは空白だけです。
+ファイルの名前を渡すと、そのファイルを書き換えます。
+[code: --check] を付けると、書き換えずに、整形が要るかどうかだけを知らせるので、CI で使えます。
+[code: messy.emet] に [code: emet fmt --check] を使うと、[code: would reformat messy.emet] と表示して終了コード 1 で終わりました。
+
+[code: emet lint][index reading=えめっとりんと: emet lint] は、型の検査に加えて、誤りではないが直したほうがよい箇所を警告します。
+同じ [code: messy.emet] を検査すると、三つの警告が出ます。
+
+@listing examples/ch03/lint.cmd lang=sh
+
+@listing examples/ch03/lint.out
+
+一つめの E07101 は、取り込んだのに使っていないモジュールです。
+二つめの E07103 は、公開していない（[code: pub] の付かない）のにどこからも呼ばれていない関数で、三つめの E07102 は、使っていない引数です。
+それぞれの警告の [code: help] の行が、直し方を示しています。
+使わない引数は、[code: _] か、[code: _y] のように [code: _] で始まる名前にすれば警告が消えます。
+
+警告だけなら、終了コードは 0 です。
+[code: --deny warnings] を付けると、警告も誤りとして扱い、終了コードが 1 になります。
+
+@label ch03-diagnostics
+## 診断を読む
+
+[code: emet] が出す誤りと警告をまとめて診断[index reading=しんだん: 診断]と呼びます。
+診断の形を、わざと型を誤った次のファイルで見ます。
+
+@caption 型の誤りを二つ含む half.emet
+@listing examples/ch03/half.emet lang=haskell
+
+@listing examples/ch03/half.cmd lang=sh
+
+@listing examples/ch03/half.out
+
+診断の一行目は、重さ（[code: error] か [code: warning]）、角括弧の中の診断コード[index reading=しんだんこーど: 診断コード]、説明の文からなります。
+二行目の [code: -->] の後ろがファイルの名前と行と桁で、その下にソースの行を引用し、[code: ^] の印で問題の箇所を示します。
+この例では、[code: /] による割り算が有理数 [code: Rat] を返すのに、関数の型が [code: Int] を返すと宣言しているので、型が合いません。
+
+二つの誤りが両方とも報告されていることにも注目してください。
+[code: emet] は、最初の誤りで止まらず、一度の実行で見つけられる互いに独立した誤りをすべて報告します。
+
+診断は標準エラーに、整形の結果や [code: explain] の説明のような本来の出力は標準出力に書かれます。
+エディタや CI のように、プログラムで診断を読みたいときは、[code: --format json] を付けます。
+
+@listing examples/ch03/half-json.cmd lang=sh
+
+@listing examples/ch03/half-json.out
+
+JSON の形式では、診断が一つにつき一行の JSON になります（JSON Lines）。
+[code: span] の [code: start] と [code: end] は、ファイルの先頭から数えた UTF-8 のバイトの位置で、[code: start] を含み [code: end] を含まない範囲を表します。
+
+診断コードの意味は、[code: emet explain][index reading=えめっとえくすぷれいん: emet explain] で引けます。
+
+@listing examples/ch03/explain.cmd lang=sh
+
+@listing examples/ch03/explain.out
+
+説明は、原因（Cause）、詳しい説明、例（Example）の順に並びます。
+この版では、例として載っているコードが誤りの例になっていないものもあるので、例よりも原因の文を頼りにします。
+コードを渡さずに [code: emet explain] を動かすと、すべての診断コードの一覧が一行に一つずつ出ます。
+この版の一覧は 80 行で、80 の診断コードがあります。
+
+@need-lines 10
+@style column-head
+COLUMN　一つの原因に一つのエラーコード
+
+@style column
+:::
+tett23/emet の仕様書は、八つの設計の原則のうち三つを診断に充てています。
+一つの原因には一つのエラーコードを割り当て、異なる原因の誤りを一つのコードにまとめないこと。
+同じ入力と設定からは、スレッドの数や実行の順序やマシンによらず、同じコード、同じメッセージ、同じ位置、同じ順序で診断を出すこと。
+一回の実行で判定できる独立した誤りは最初の一つで止まらずにすべて報告し、一つの原因から派生した誤りを重ねて件数を水増ししないこと。
+
+一つめの原則があるので、利用者は診断コードから直し方を一通りに引けます。
+二つめの原則は、この本のように出力をファイルに記録して照らし合わせる使い方を支えています。
+仕様書は三つめの原則を「もぐらの数がわからないもぐら叩きをさせない」と表現しています。
+誤りを一つ直すたびにコンパイルし直して次の誤りを知る、という往復を減らすための原則です。
+:::
+
+### 終了コード
+
+[code: emet] のコマンドの終了コード[index reading=しゅうりょうこーど: 終了コード]は、三つの値に整理されています。
+
+@caption emet の終了コード
+| 値 | 意味 |
+|---|---|
+| 0 | 成功 |
+| 1 | コンパイル、型、作用、網羅性、lint、テスト、整形の要否、評価の誤り |
+| 2 | コマンドの引数の誤り、[code: explain] に渡した未知のコード、プロジェクトの構成の誤り |
+
+1 はプログラムの中身の誤り、2 はコマンドの使い方の誤りです。
+実際に確かめてみます。
+
+@listing examples/ch03/exit-codes.cmd lang=sh
+
+@listing examples/ch03/exit-codes.out
+
+存在しないファイルを渡したときと、存在しないサブコマンド [code: run] を渡したときが 2 です。
+ただし、前に述べたとおり、REPL だけは誤りがあっても 0 で終わります。
+
+@label ch03-exercises
+## 演習問題
+
+@label ex-03-1
+@style exercise
+演習 3.1　REPL で [code: :type 2 ** 10] と [code: :type 10 - 2] を評価し、表示される型を比べなさい。型が違う理由を説明しなさい。
+
+@label ex-03-2
+@style exercise
+演習 3.2　[code: fact.emet] の [code: main] を [code: fact 10] に変え、[code: wasm32-wasip1] 向けにコンパイルして wasmtime で動かしなさい。[code: --target] を省いてコンパイルした場合に wasmtime で何が起きるかも確かめなさい。
+
+@label ex-03-3
+@style exercise
+演習 3.3　[code: half.emet] の JSON の診断で、一つめの誤りの [code: start] は 32、[code: end] は 37 でした。この範囲がソースのどの文字列に当たるかを、ファイルの内容から確かめなさい。
+
+@label ex-03-4
+@style exercise
+演習 3.4　シェルのスクリプトで「[code: .emet] のファイルに型の誤りがあれば失敗する」検査を書きたい。[code: emet repl] の終了コードを使えない理由と、代わりに使うコマンドを答えなさい。
+
+@style summary
+Emet のプログラムは、REPL に式を流し込むか、[code: emet build] でネイティブの実行ファイルや WebAssembly にコンパイルして動かします。
+実行ファイルは [code: main] の値を出力し、実行の許可は [code: chmod +x] で付け、対象は [code: --target] で明示します。
+ソースの体裁は [code: emet fmt]、警告は [code: emet lint] で確かめ、診断はコードと位置を持ち、[code: --format json] で機械にも読めます。
+終了コードは、成功が 0、プログラムの誤りが 1、使い方の誤りが 2 で、REPL だけは常に 0 です。
+次の章から、Emet の言語そのものを、値と型から順に見ていきます。

@@ -1,0 +1,7 @@
+fixture	operation	exit	diagnostics
+white-op.pdf	none	0	[]
+white-op.pdf	basic	1	[{"code":"G09014","severity":"error","span":{"file":"style.toml","start":0,"end":0,"line":1,"column":1},"message":"PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）","related":[],"fixes":[],"facts":{"requirement":"出力インテント"}}]
+white-op.pdf	build	0	--
+missing.jpg	none	1	[{"code":"G02033","severity":"error","span":{"file":"chapters/01.gm","start":13,"end":58,"line":2,"column":1},"message":"ファイルがありません: missing.jpg","related":[],"fixes":[],"facts":{"error-count":1,"skipped-checks":[],"skipped-reasons":[]}}]
+white-op.pdf	basic_with_intent	0	[]
+white-op.pdf	build_with_intent	0	--

@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `String`, found `Int`
+  --> nogen.emet:2:11
+  |
+2 | empties = (none, none)
+  |           ^^^^^^^^^^^^

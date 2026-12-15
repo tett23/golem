@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `Nat`, found `Int`
+  --> literal.emet:8:37
+  |
+8 | viaAssert () = assertEqual "add" 5 (add 2 3)
+  |                                     ^^^^^^^

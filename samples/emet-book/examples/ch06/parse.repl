@@ -1,0 +1,5 @@
+import parse::*
+map parsePages ["120", "0", "abc"]
+pagesOr 100 "abc"
+fromMaybe 0 (String.toNat "42")
+Either.lefts (map parsePages ["120", "0", "abc"])

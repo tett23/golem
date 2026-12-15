@@ -1,0 +1,45 @@
+@nonumber
+@notoc
+## 第3章　はじめての Emet
+
+@style answer-head
+演習 3.1（[ref-page ex-03-1]ページ）
+
+@listing examples/ch03/answers/ex1.repl lang=haskell
+
+@listing examples/ch03/answers/ex1.out
+
+[code: 2 ** 10] の型は [code: Nat]、[code: 10 - 2] の型は [code: Int] です。
+自然数の累乗は必ず自然数になりますが、自然数どうしの引き算は負になりうるので、値が 8 であっても型は [code: Int] になります。
+型は値ではなく式の形から決まります。
+
+@style answer-head
+演習 3.2（[ref-page ex-03-2]ページ）
+
+[code: main] を [code: fact 10] にしたファイルを [code: fact10.emet] として、二通りにコンパイルして動かしました。
+
+@listing examples/ch03/answers/ex2.cmd lang=sh
+
+@listing examples/ch03/answers/ex2.out
+
+[code: wasm32-wasip1] 向けのモジュールは [code: 3628800] を出力しました。
+[code: --target] を省くと [code: wasm32-unknown-unknown] 向けのモジュールになり、WASI の入り口 [code: _start] を持たないので、wasmtime は何も出力せずに終了コード 0 で終わりました。
+
+@style answer-head
+演習 3.3（[ref-page ex-03-3]ページ）
+
+[code: half.emet] の一行目 [code: pub half :: Int -> Int] は改行を含めて 23 バイトなので、二行目は 23 バイト目から始まります。
+二行目の 10 桁目は 23 + 9 = 32 バイト目で、そこから 37 バイト目の手前までの 5 バイトは [code: n / 2] です。
+ファイルの先頭 37 バイトのうち最後の 5 バイトを取り出すと、確かにこの文字列になります。
+
+@listing examples/ch03/answers/ex3.cmd lang=sh
+
+@listing examples/ch03/answers/ex3.out
+
+@style answer-head
+演習 3.4（[ref-page ex-03-4]ページ）
+
+[code: emet repl] は、入力に誤りがあっても診断を表示して次へ進み、終了コード 0 で終わるので、終了コードから誤りの有無を判定できません。
+代わりに [code: emet lint ファイル名] を使います。
+型の誤りがあれば終了コード 1 で終わるので、スクリプトで [code: emet lint foo.emet \|\| exit 1] のように書けます。
+警告も失敗として扱いたいときは [code: --deny warnings] を付けます。

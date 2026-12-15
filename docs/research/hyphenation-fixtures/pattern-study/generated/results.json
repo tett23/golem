@@ -1,0 +1,2123 @@
+{
+  "extraSources": [
+    {
+      "language": "cs",
+      "path": "data/cs/wiktionary/cs_wiktionary.wlh_dis.wlh",
+      "words": 24044
+    },
+    {
+      "language": "de",
+      "path": "data/de/wiktionary/de_wiktionary.wlh_dis.wlh",
+      "words": 23842
+    },
+    {
+      "language": "el",
+      "path": "data/el/wiktionary/el_wiktionary.wlh_dis.wlh",
+      "words": 23874
+    },
+    {
+      "language": "es",
+      "path": "data/es/wiktionary/es_wiktionary.wlh_dis.wlh",
+      "words": 23991
+    },
+    {
+      "language": "it",
+      "path": "data/it/wiktionary/it_wiktionary.wlh_dis.wlh",
+      "words": 24008
+    },
+    {
+      "language": "nl",
+      "path": "data/nl/wiktionary/nl_wiktionary.wlh_dis.wlh",
+      "words": 23649
+    },
+    {
+      "language": "pl",
+      "path": "data/pl/wiktionary/pl_enwiktionary.wlh_dis.wlh",
+      "words": 23992
+    },
+    {
+      "language": "pt",
+      "path": "data/pt/wiktionary/pt_enwiktionary.wlh_dis.wlh",
+      "words": 23956
+    },
+    {
+      "language": "ru",
+      "path": "data/ru/wiktionary/ru_wiktionary.wlh_dis.wlh",
+      "words": 24109
+    },
+    {
+      "language": "tr",
+      "path": "data/tr/wiktionary/tr_wiktionary.wlh_dis.wlh",
+      "words": 14686
+    },
+    {
+      "language": "uk",
+      "path": "data/uk/wiktionary/uk-full-wiktionary.wlh",
+      "words": 15377
+    },
+    {
+      "language": "is",
+      "path": "data/is/hyphenation-is/hyph_is_list.wlh",
+      "words": 24106
+    }
+  ],
+  "curated": {
+    "cs": "data/cs/cshyphen_ujc/cs-lemma-ujc-1.wlh",
+    "de": "data/de/wortliste/wortliste.wlh"
+  },
+  "counts": [
+    {
+      "language": "af",
+      "left": 2,
+      "right": 2,
+      "train": 34,
+      "validation": 5,
+      "test": 7,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "az",
+      "left": 2,
+      "right": 2,
+      "train": 86,
+      "validation": 6,
+      "test": 14,
+      "patterns": 1,
+      "profile": "strict"
+    },
+    {
+      "language": "ba",
+      "left": 2,
+      "right": 2,
+      "train": 26,
+      "validation": 3,
+      "test": 2,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "ban",
+      "left": 2,
+      "right": 2,
+      "train": 56,
+      "validation": 8,
+      "test": 10,
+      "patterns": 17,
+      "profile": "balanced"
+    },
+    {
+      "language": "bar",
+      "left": 2,
+      "right": 2,
+      "train": 23,
+      "validation": 3,
+      "test": 3,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "bcl",
+      "left": 2,
+      "right": 2,
+      "train": 345,
+      "validation": 50,
+      "test": 43,
+      "patterns": 135,
+      "profile": "balanced"
+    },
+    {
+      "language": "ca",
+      "left": 2,
+      "right": 2,
+      "train": 158,
+      "validation": 28,
+      "test": 21,
+      "patterns": 80,
+      "profile": "balanced"
+    },
+    {
+      "language": "cbk",
+      "left": 2,
+      "right": 2,
+      "train": 489,
+      "validation": 78,
+      "test": 63,
+      "patterns": 252,
+      "profile": "balanced"
+    },
+    {
+      "language": "ceb",
+      "left": 2,
+      "right": 2,
+      "train": 583,
+      "validation": 72,
+      "test": 79,
+      "patterns": 260,
+      "profile": "balanced"
+    },
+    {
+      "language": "co",
+      "left": 2,
+      "right": 2,
+      "train": 42,
+      "validation": 5,
+      "test": 2,
+      "patterns": 18,
+      "profile": "balanced"
+    },
+    {
+      "language": "crh",
+      "left": 2,
+      "right": 2,
+      "train": 64,
+      "validation": 6,
+      "test": 7,
+      "patterns": 9,
+      "profile": "balanced"
+    },
+    {
+      "language": "cs",
+      "left": 2,
+      "right": 2,
+      "train": 18910,
+      "validation": 2464,
+      "test": 2516,
+      "patterns": 10253,
+      "profile": "strict"
+    },
+    {
+      "language": "csb",
+      "left": 2,
+      "right": 2,
+      "train": 32,
+      "validation": 3,
+      "test": 2,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "de",
+      "left": 2,
+      "right": 2,
+      "train": 20485,
+      "validation": 2592,
+      "test": 2582,
+      "patterns": 13330,
+      "profile": "strict"
+    },
+    {
+      "language": "el",
+      "left": 2,
+      "right": 2,
+      "train": 19166,
+      "validation": 2342,
+      "test": 2361,
+      "patterns": 26267,
+      "profile": "balanced"
+    },
+    {
+      "language": "en",
+      "left": 2,
+      "right": 3,
+      "train": 7044,
+      "validation": 861,
+      "test": 881,
+      "patterns": 1320,
+      "profile": "strict"
+    },
+    {
+      "language": "es",
+      "left": 2,
+      "right": 2,
+      "train": 19418,
+      "validation": 2379,
+      "test": 2421,
+      "patterns": 27191,
+      "profile": "balanced"
+    },
+    {
+      "language": "et",
+      "left": 2,
+      "right": 2,
+      "train": 224,
+      "validation": 21,
+      "test": 37,
+      "patterns": 6,
+      "profile": "strict"
+    },
+    {
+      "language": "eu",
+      "left": 2,
+      "right": 2,
+      "train": 21,
+      "validation": 1,
+      "test": 3,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "fr",
+      "left": 2,
+      "right": 2,
+      "train": 330,
+      "validation": 32,
+      "test": 50,
+      "patterns": 33,
+      "profile": "guarded"
+    },
+    {
+      "language": "gag",
+      "left": 2,
+      "right": 2,
+      "train": 22,
+      "validation": 3,
+      "test": 1,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "gl",
+      "left": 2,
+      "right": 2,
+      "train": 989,
+      "validation": 128,
+      "test": 130,
+      "patterns": 838,
+      "profile": "balanced"
+    },
+    {
+      "language": "hil",
+      "left": 2,
+      "right": 2,
+      "train": 54,
+      "validation": 5,
+      "test": 3,
+      "patterns": 11,
+      "profile": "balanced"
+    },
+    {
+      "language": "hrx",
+      "left": 2,
+      "right": 2,
+      "train": 136,
+      "validation": 18,
+      "test": 12,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "hsb",
+      "left": 2,
+      "right": 2,
+      "train": 37,
+      "validation": 2,
+      "test": 5,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "hu",
+      "left": 2,
+      "right": 2,
+      "train": 1174,
+      "validation": 134,
+      "test": 141,
+      "patterns": 405,
+      "profile": "balanced"
+    },
+    {
+      "language": "iba",
+      "left": 2,
+      "right": 2,
+      "train": 47,
+      "validation": 3,
+      "test": 9,
+      "patterns": 2,
+      "profile": "guarded"
+    },
+    {
+      "language": "id",
+      "left": 2,
+      "right": 2,
+      "train": 400,
+      "validation": 46,
+      "test": 38,
+      "patterns": 21,
+      "profile": "strict"
+    },
+    {
+      "language": "ilo",
+      "left": 2,
+      "right": 2,
+      "train": 82,
+      "validation": 10,
+      "test": 10,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "io",
+      "left": 2,
+      "right": 2,
+      "train": 34,
+      "validation": 4,
+      "test": 3,
+      "patterns": 1,
+      "profile": "guarded"
+    },
+    {
+      "language": "is",
+      "left": 2,
+      "right": 2,
+      "train": 19224,
+      "validation": 2404,
+      "test": 2358,
+      "patterns": 8367,
+      "profile": "strict"
+    },
+    {
+      "language": "it",
+      "left": 2,
+      "right": 2,
+      "train": 19171,
+      "validation": 2359,
+      "test": 2347,
+      "patterns": 23875,
+      "profile": "balanced"
+    },
+    {
+      "language": "izh",
+      "left": 2,
+      "right": 2,
+      "train": 33,
+      "validation": 2,
+      "test": 3,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "jam",
+      "left": 2,
+      "right": 2,
+      "train": 24,
+      "validation": 7,
+      "test": 3,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "kaw",
+      "left": 2,
+      "right": 2,
+      "train": 75,
+      "validation": 9,
+      "test": 11,
+      "patterns": 19,
+      "profile": "balanced"
+    },
+    {
+      "language": "kpv",
+      "left": 2,
+      "right": 2,
+      "train": 37,
+      "validation": 3,
+      "test": 3,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "krl",
+      "left": 2,
+      "right": 2,
+      "train": 120,
+      "validation": 14,
+      "test": 17,
+      "patterns": 7,
+      "profile": "guarded"
+    },
+    {
+      "language": "kxd",
+      "left": 2,
+      "right": 2,
+      "train": 49,
+      "validation": 11,
+      "test": 7,
+      "patterns": 2,
+      "profile": "strict"
+    },
+    {
+      "language": "la",
+      "left": 2,
+      "right": 2,
+      "train": 40,
+      "validation": 2,
+      "test": 3,
+      "patterns": 5,
+      "profile": "strict"
+    },
+    {
+      "language": "ltg",
+      "left": 2,
+      "right": 2,
+      "train": 26,
+      "validation": 4,
+      "test": 3,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "mak",
+      "left": 2,
+      "right": 2,
+      "train": 88,
+      "validation": 6,
+      "test": 14,
+      "patterns": 17,
+      "profile": "balanced"
+    },
+    {
+      "language": "mk",
+      "left": 2,
+      "right": 2,
+      "train": 150,
+      "validation": 13,
+      "test": 17,
+      "patterns": 23,
+      "profile": "balanced"
+    },
+    {
+      "language": "ms",
+      "left": 2,
+      "right": 2,
+      "train": 439,
+      "validation": 66,
+      "test": 48,
+      "patterns": 94,
+      "profile": "guarded"
+    },
+    {
+      "language": "nb",
+      "left": 2,
+      "right": 2,
+      "train": 400,
+      "validation": 48,
+      "test": 50,
+      "patterns": 60,
+      "profile": "guarded"
+    },
+    {
+      "language": "nl",
+      "left": 2,
+      "right": 2,
+      "train": 22229,
+      "validation": 2716,
+      "test": 2793,
+      "patterns": 14346,
+      "profile": "strict"
+    },
+    {
+      "language": "olo",
+      "left": 2,
+      "right": 2,
+      "train": 30,
+      "validation": 2,
+      "test": 5,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "orv",
+      "left": 2,
+      "right": 2,
+      "train": 23,
+      "validation": 1,
+      "test": 5,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "pam",
+      "left": 2,
+      "right": 2,
+      "train": 64,
+      "validation": 10,
+      "test": 11,
+      "patterns": 10,
+      "profile": "balanced"
+    },
+    {
+      "language": "pl",
+      "left": 2,
+      "right": 2,
+      "train": 19285,
+      "validation": 2410,
+      "test": 2396,
+      "patterns": 21877,
+      "profile": "balanced"
+    },
+    {
+      "language": "pt",
+      "left": 2,
+      "right": 3,
+      "train": 19528,
+      "validation": 2524,
+      "test": 2385,
+      "patterns": 15289,
+      "profile": "guarded"
+    },
+    {
+      "language": "ro",
+      "left": 2,
+      "right": 2,
+      "train": 385,
+      "validation": 34,
+      "test": 36,
+      "patterns": 138,
+      "profile": "balanced"
+    },
+    {
+      "language": "rsk",
+      "left": 2,
+      "right": 2,
+      "train": 194,
+      "validation": 43,
+      "test": 30,
+      "patterns": 39,
+      "profile": "balanced"
+    },
+    {
+      "language": "ru",
+      "left": 2,
+      "right": 2,
+      "train": 19341,
+      "validation": 2348,
+      "test": 2428,
+      "patterns": 8497,
+      "profile": "strict"
+    },
+    {
+      "language": "sh",
+      "left": 2,
+      "right": 2,
+      "train": 1982,
+      "validation": 254,
+      "test": 260,
+      "patterns": 1149,
+      "profile": "balanced"
+    },
+    {
+      "language": "sl",
+      "left": 2,
+      "right": 2,
+      "train": 46,
+      "validation": 9,
+      "test": 7,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "stq",
+      "left": 2,
+      "right": 2,
+      "train": 44,
+      "validation": 4,
+      "test": 4,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "sv",
+      "left": 2,
+      "right": 2,
+      "train": 59,
+      "validation": 6,
+      "test": 5,
+      "patterns": 2,
+      "profile": "balanced"
+    },
+    {
+      "language": "szl",
+      "left": 2,
+      "right": 2,
+      "train": 22,
+      "validation": 2,
+      "test": 2,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "tk",
+      "left": 2,
+      "right": 2,
+      "train": 32,
+      "validation": 1,
+      "test": 2,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "tkl",
+      "left": 2,
+      "right": 2,
+      "train": 40,
+      "validation": 3,
+      "test": 8,
+      "patterns": 3,
+      "profile": "guarded"
+    },
+    {
+      "language": "tl",
+      "left": 2,
+      "right": 2,
+      "train": 69,
+      "validation": 9,
+      "test": 7,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "tr",
+      "left": 2,
+      "right": 2,
+      "train": 11525,
+      "validation": 1540,
+      "test": 1479,
+      "patterns": 10302,
+      "profile": "guarded"
+    },
+    {
+      "language": "uk",
+      "left": 2,
+      "right": 2,
+      "train": 12312,
+      "validation": 1528,
+      "test": 1580,
+      "patterns": 6795,
+      "profile": "strict"
+    },
+    {
+      "language": "uz",
+      "left": 2,
+      "right": 2,
+      "train": 29,
+      "validation": 1,
+      "test": 4,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "war",
+      "left": 2,
+      "right": 2,
+      "train": 20,
+      "validation": 2,
+      "test": 2,
+      "patterns": 0,
+      "profile": "strict"
+    },
+    {
+      "language": "zom",
+      "left": 2,
+      "right": 2,
+      "train": 20,
+      "validation": 1,
+      "test": 1,
+      "patterns": 0,
+      "profile": "strict"
+    }
+  ],
+  "comparisons": [
+    {
+      "language": "af",
+      "corpus": "heldout",
+      "generated": {
+        "words": 7,
+        "gold": 4,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 4,
+        "wordsFP": 0,
+        "wordsFN": 4,
+        "exact": 3
+      },
+      "baselines": [
+        {
+          "tag": "af",
+          "words": 7,
+          "gold": 4,
+          "predicted": 5,
+          "fp": 1,
+          "fn": 0,
+          "wordsFP": 1,
+          "wordsFN": 0,
+          "exact": 6
+        }
+      ]
+    },
+    {
+      "language": "az",
+      "corpus": "heldout",
+      "generated": {
+        "words": 14,
+        "gold": 12,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 12,
+        "wordsFP": 0,
+        "wordsFN": 12,
+        "exact": 2
+      },
+      "baselines": []
+    },
+    {
+      "language": "ba",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2,
+        "gold": 3,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 3,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "ban",
+      "corpus": "heldout",
+      "generated": {
+        "words": 10,
+        "gold": 10,
+        "predicted": 5,
+        "fp": 0,
+        "fn": 5,
+        "wordsFP": 0,
+        "wordsFN": 5,
+        "exact": 5
+      },
+      "baselines": []
+    },
+    {
+      "language": "bar",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 2,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 1
+      },
+      "baselines": []
+    },
+    {
+      "language": "bcl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 43,
+        "gold": 45,
+        "predicted": 31,
+        "fp": 1,
+        "fn": 15,
+        "wordsFP": 1,
+        "wordsFN": 14,
+        "exact": 29
+      },
+      "baselines": []
+    },
+    {
+      "language": "ca",
+      "corpus": "heldout",
+      "generated": {
+        "words": 21,
+        "gold": 40,
+        "predicted": 18,
+        "fp": 1,
+        "fn": 23,
+        "wordsFP": 1,
+        "wordsFN": 17,
+        "exact": 4
+      },
+      "baselines": [
+        {
+          "tag": "ca",
+          "words": 21,
+          "gold": 40,
+          "predicted": 39,
+          "fp": 1,
+          "fn": 2,
+          "wordsFP": 1,
+          "wordsFN": 2,
+          "exact": 19
+        }
+      ]
+    },
+    {
+      "language": "cbk",
+      "corpus": "heldout",
+      "generated": {
+        "words": 63,
+        "gold": 89,
+        "predicted": 61,
+        "fp": 0,
+        "fn": 28,
+        "wordsFP": 0,
+        "wordsFN": 25,
+        "exact": 38
+      },
+      "baselines": []
+    },
+    {
+      "language": "ceb",
+      "corpus": "heldout",
+      "generated": {
+        "words": 79,
+        "gold": 91,
+        "predicted": 63,
+        "fp": 5,
+        "fn": 33,
+        "wordsFP": 5,
+        "wordsFN": 32,
+        "exact": 46
+      },
+      "baselines": []
+    },
+    {
+      "language": "co",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2,
+        "gold": 2,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "crh",
+      "corpus": "heldout",
+      "generated": {
+        "words": 7,
+        "gold": 6,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 6,
+        "wordsFP": 0,
+        "wordsFN": 6,
+        "exact": 1
+      },
+      "baselines": []
+    },
+    {
+      "language": "cs",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2516,
+        "gold": 5472,
+        "predicted": 4951,
+        "fp": 163,
+        "fn": 684,
+        "wordsFP": 161,
+        "wordsFN": 614,
+        "exact": 1811
+      },
+      "baselines": [
+        {
+          "tag": "cs",
+          "words": 2516,
+          "gold": 5472,
+          "predicted": 5187,
+          "fp": 185,
+          "fn": 470,
+          "wordsFP": 174,
+          "wordsFN": 416,
+          "exact": 1990
+        }
+      ]
+    },
+    {
+      "language": "cs",
+      "corpus": "curated",
+      "generated": {
+        "words": 2249,
+        "gold": 6209,
+        "predicted": 5606,
+        "fp": 214,
+        "fn": 817,
+        "wordsFP": 202,
+        "wordsFN": 678,
+        "exact": 1466
+      },
+      "baselines": [
+        {
+          "tag": "cs",
+          "words": 2249,
+          "gold": 6209,
+          "predicted": 5916,
+          "fp": 247,
+          "fn": 540,
+          "wordsFP": 234,
+          "wordsFN": 426,
+          "exact": 1679
+        }
+      ]
+    },
+    {
+      "language": "csb",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2,
+        "gold": 0,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 2
+      },
+      "baselines": []
+    },
+    {
+      "language": "de",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2582,
+        "gold": 7297,
+        "predicted": 6863,
+        "fp": 187,
+        "fn": 621,
+        "wordsFP": 176,
+        "wordsFN": 553,
+        "exact": 1943
+      },
+      "baselines": [
+        {
+          "tag": "de-1996",
+          "words": 2582,
+          "gold": 7297,
+          "predicted": 7088,
+          "fp": 70,
+          "fn": 279,
+          "wordsFP": 68,
+          "wordsFN": 254,
+          "exact": 2308
+        }
+      ]
+    },
+    {
+      "language": "de",
+      "corpus": "curated",
+      "generated": {
+        "words": 1567,
+        "gold": 5126,
+        "predicted": 4978,
+        "fp": 716,
+        "fn": 864,
+        "wordsFP": 568,
+        "wordsFN": 673,
+        "exact": 707
+      },
+      "baselines": [
+        {
+          "tag": "de-1996",
+          "words": 1567,
+          "gold": 5126,
+          "predicted": 5165,
+          "fp": 218,
+          "fn": 179,
+          "wordsFP": 205,
+          "wordsFN": 169,
+          "exact": 1361
+        }
+      ]
+    },
+    {
+      "language": "el",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2361,
+        "gold": 6094,
+        "predicted": 6093,
+        "fp": 128,
+        "fn": 129,
+        "wordsFP": 123,
+        "wordsFN": 129,
+        "exact": 2152
+      },
+      "baselines": []
+    },
+    {
+      "language": "en",
+      "corpus": "heldout",
+      "generated": {
+        "words": 881,
+        "gold": 1256,
+        "predicted": 494,
+        "fp": 46,
+        "fn": 808,
+        "wordsFP": 42,
+        "wordsFN": 556,
+        "exact": 317
+      },
+      "baselines": [
+        {
+          "tag": "en-us",
+          "words": 881,
+          "gold": 1256,
+          "predicted": 1074,
+          "fp": 114,
+          "fn": 296,
+          "wordsFP": 105,
+          "wordsFN": 248,
+          "exact": 616
+        },
+        {
+          "tag": "en-gb",
+          "words": 881,
+          "gold": 1256,
+          "predicted": 1010,
+          "fp": 189,
+          "fn": 435,
+          "wordsFP": 162,
+          "wordsFN": 348,
+          "exact": 510
+        }
+      ]
+    },
+    {
+      "language": "es",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2421,
+        "gold": 7438,
+        "predicted": 7434,
+        "fp": 43,
+        "fn": 47,
+        "wordsFP": 41,
+        "wordsFN": 44,
+        "exact": 2341
+      },
+      "baselines": [
+        {
+          "tag": "es",
+          "words": 2421,
+          "gold": 7438,
+          "predicted": 6840,
+          "fp": 102,
+          "fn": 700,
+          "wordsFP": 102,
+          "wordsFN": 605,
+          "exact": 1809
+        }
+      ]
+    },
+    {
+      "language": "et",
+      "corpus": "heldout",
+      "generated": {
+        "words": 37,
+        "gold": 45,
+        "predicted": 3,
+        "fp": 0,
+        "fn": 42,
+        "wordsFP": 0,
+        "wordsFN": 27,
+        "exact": 10
+      },
+      "baselines": [
+        {
+          "tag": "et",
+          "words": 37,
+          "gold": 45,
+          "predicted": 44,
+          "fp": 0,
+          "fn": 1,
+          "wordsFP": 0,
+          "wordsFN": 1,
+          "exact": 36
+        }
+      ]
+    },
+    {
+      "language": "eu",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 0,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 3
+      },
+      "baselines": [
+        {
+          "tag": "eu",
+          "words": 3,
+          "gold": 0,
+          "predicted": 0,
+          "fp": 0,
+          "fn": 0,
+          "wordsFP": 0,
+          "wordsFN": 0,
+          "exact": 3
+        }
+      ]
+    },
+    {
+      "language": "fr",
+      "corpus": "heldout",
+      "generated": {
+        "words": 50,
+        "gold": 68,
+        "predicted": 14,
+        "fp": 0,
+        "fn": 54,
+        "wordsFP": 0,
+        "wordsFN": 37,
+        "exact": 13
+      },
+      "baselines": [
+        {
+          "tag": "fr",
+          "words": 50,
+          "gold": 68,
+          "predicted": 64,
+          "fp": 3,
+          "fn": 7,
+          "wordsFP": 3,
+          "wordsFN": 6,
+          "exact": 44
+        }
+      ]
+    },
+    {
+      "language": "gag",
+      "corpus": "heldout",
+      "generated": {
+        "words": 1,
+        "gold": 1,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 1,
+        "wordsFP": 0,
+        "wordsFN": 1,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "gl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 130,
+        "gold": 182,
+        "predicted": 162,
+        "fp": 5,
+        "fn": 25,
+        "wordsFP": 5,
+        "wordsFN": 23,
+        "exact": 104
+      },
+      "baselines": [
+        {
+          "tag": "gl",
+          "words": 130,
+          "gold": 182,
+          "predicted": 181,
+          "fp": 3,
+          "fn": 4,
+          "wordsFP": 3,
+          "wordsFN": 4,
+          "exact": 124
+        }
+      ]
+    },
+    {
+      "language": "hil",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 4,
+        "predicted": 1,
+        "fp": 0,
+        "fn": 3,
+        "wordsFP": 0,
+        "wordsFN": 3,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "hrx",
+      "corpus": "heldout",
+      "generated": {
+        "words": 12,
+        "gold": 3,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 3,
+        "wordsFP": 0,
+        "wordsFN": 3,
+        "exact": 9
+      },
+      "baselines": []
+    },
+    {
+      "language": "hsb",
+      "corpus": "heldout",
+      "generated": {
+        "words": 5,
+        "gold": 6,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 6,
+        "wordsFP": 0,
+        "wordsFN": 5,
+        "exact": 0
+      },
+      "baselines": [
+        {
+          "tag": "hsb",
+          "words": 5,
+          "gold": 6,
+          "predicted": 6,
+          "fp": 0,
+          "fn": 0,
+          "wordsFP": 0,
+          "wordsFN": 0,
+          "exact": 5
+        }
+      ]
+    },
+    {
+      "language": "hu",
+      "corpus": "heldout",
+      "generated": {
+        "words": 141,
+        "gold": 162,
+        "predicted": 96,
+        "fp": 6,
+        "fn": 72,
+        "wordsFP": 6,
+        "wordsFN": 62,
+        "exact": 75
+      },
+      "baselines": [
+        {
+          "tag": "hu",
+          "words": 141,
+          "gold": 162,
+          "predicted": 163,
+          "fp": 4,
+          "fn": 3,
+          "wordsFP": 4,
+          "wordsFN": 2,
+          "exact": 136
+        }
+      ]
+    },
+    {
+      "language": "iba",
+      "corpus": "heldout",
+      "generated": {
+        "words": 9,
+        "gold": 9,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 9,
+        "wordsFP": 0,
+        "wordsFN": 9,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "id",
+      "corpus": "heldout",
+      "generated": {
+        "words": 38,
+        "gold": 35,
+        "predicted": 8,
+        "fp": 1,
+        "fn": 28,
+        "wordsFP": 1,
+        "wordsFN": 23,
+        "exact": 15
+      },
+      "baselines": [
+        {
+          "tag": "id",
+          "words": 38,
+          "gold": 35,
+          "predicted": 40,
+          "fp": 6,
+          "fn": 1,
+          "wordsFP": 5,
+          "wordsFN": 1,
+          "exact": 33
+        }
+      ]
+    },
+    {
+      "language": "ilo",
+      "corpus": "heldout",
+      "generated": {
+        "words": 10,
+        "gold": 12,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 12,
+        "wordsFP": 0,
+        "wordsFN": 10,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "io",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 3,
+        "predicted": 1,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 1
+      },
+      "baselines": []
+    },
+    {
+      "language": "is",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2358,
+        "gold": 4448,
+        "predicted": 3779,
+        "fp": 160,
+        "fn": 829,
+        "wordsFP": 147,
+        "wordsFN": 737,
+        "exact": 1560
+      },
+      "baselines": [
+        {
+          "tag": "is",
+          "words": 2358,
+          "gold": 4448,
+          "predicted": 4060,
+          "fp": 105,
+          "fn": 493,
+          "wordsFP": 101,
+          "wordsFN": 436,
+          "exact": 1896
+        }
+      ]
+    },
+    {
+      "language": "it",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2347,
+        "gold": 6473,
+        "predicted": 6460,
+        "fp": 33,
+        "fn": 46,
+        "wordsFP": 32,
+        "wordsFN": 45,
+        "exact": 2276
+      },
+      "baselines": [
+        {
+          "tag": "it",
+          "words": 2347,
+          "gold": 6473,
+          "predicted": 6353,
+          "fp": 10,
+          "fn": 130,
+          "wordsFP": 10,
+          "wordsFN": 125,
+          "exact": 2219
+        }
+      ]
+    },
+    {
+      "language": "izh",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 0,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 3
+      },
+      "baselines": []
+    },
+    {
+      "language": "jam",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 3,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 3,
+        "wordsFP": 0,
+        "wordsFN": 3,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "kaw",
+      "corpus": "heldout",
+      "generated": {
+        "words": 11,
+        "gold": 11,
+        "predicted": 5,
+        "fp": 1,
+        "fn": 7,
+        "wordsFP": 1,
+        "wordsFN": 7,
+        "exact": 4
+      },
+      "baselines": []
+    },
+    {
+      "language": "kpv",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 2,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 1
+      },
+      "baselines": []
+    },
+    {
+      "language": "krl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 17,
+        "gold": 19,
+        "predicted": 3,
+        "fp": 0,
+        "fn": 16,
+        "wordsFP": 0,
+        "wordsFN": 13,
+        "exact": 4
+      },
+      "baselines": []
+    },
+    {
+      "language": "kxd",
+      "corpus": "heldout",
+      "generated": {
+        "words": 7,
+        "gold": 6,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 6,
+        "wordsFP": 0,
+        "wordsFN": 6,
+        "exact": 1
+      },
+      "baselines": []
+    },
+    {
+      "language": "la",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 3,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 3,
+        "wordsFP": 0,
+        "wordsFN": 3,
+        "exact": 0
+      },
+      "baselines": [
+        {
+          "tag": "la",
+          "words": 3,
+          "gold": 3,
+          "predicted": 4,
+          "fp": 1,
+          "fn": 0,
+          "wordsFP": 1,
+          "wordsFN": 0,
+          "exact": 2
+        }
+      ]
+    },
+    {
+      "language": "ltg",
+      "corpus": "heldout",
+      "generated": {
+        "words": 3,
+        "gold": 2,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 1
+      },
+      "baselines": []
+    },
+    {
+      "language": "mak",
+      "corpus": "heldout",
+      "generated": {
+        "words": 14,
+        "gold": 13,
+        "predicted": 4,
+        "fp": 0,
+        "fn": 9,
+        "wordsFP": 0,
+        "wordsFN": 9,
+        "exact": 5
+      },
+      "baselines": []
+    },
+    {
+      "language": "mk",
+      "corpus": "heldout",
+      "generated": {
+        "words": 17,
+        "gold": 24,
+        "predicted": 3,
+        "fp": 1,
+        "fn": 22,
+        "wordsFP": 1,
+        "wordsFN": 17,
+        "exact": 0
+      },
+      "baselines": [
+        {
+          "tag": "mk",
+          "words": 17,
+          "gold": 24,
+          "predicted": 23,
+          "fp": 0,
+          "fn": 1,
+          "wordsFP": 0,
+          "wordsFN": 1,
+          "exact": 16
+        }
+      ]
+    },
+    {
+      "language": "ms",
+      "corpus": "heldout",
+      "generated": {
+        "words": 48,
+        "gold": 54,
+        "predicted": 29,
+        "fp": 1,
+        "fn": 26,
+        "wordsFP": 1,
+        "wordsFN": 24,
+        "exact": 23
+      },
+      "baselines": []
+    },
+    {
+      "language": "nb",
+      "corpus": "heldout",
+      "generated": {
+        "words": 50,
+        "gold": 73,
+        "predicted": 18,
+        "fp": 0,
+        "fn": 55,
+        "wordsFP": 0,
+        "wordsFN": 39,
+        "exact": 11
+      },
+      "baselines": [
+        {
+          "tag": "nb",
+          "words": 50,
+          "gold": 73,
+          "predicted": 58,
+          "fp": 3,
+          "fn": 18,
+          "wordsFP": 3,
+          "wordsFN": 15,
+          "exact": 35
+        }
+      ]
+    },
+    {
+      "language": "nl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2793,
+        "gold": 7200,
+        "predicted": 6742,
+        "fp": 216,
+        "fn": 674,
+        "wordsFP": 197,
+        "wordsFN": 610,
+        "exact": 2098
+      },
+      "baselines": [
+        {
+          "tag": "nl",
+          "words": 2793,
+          "gold": 7200,
+          "predicted": 7213,
+          "fp": 213,
+          "fn": 200,
+          "wordsFP": 192,
+          "wordsFN": 181,
+          "exact": 2522
+        }
+      ]
+    },
+    {
+      "language": "olo",
+      "corpus": "heldout",
+      "generated": {
+        "words": 5,
+        "gold": 5,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 5,
+        "wordsFP": 0,
+        "wordsFN": 5,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "orv",
+      "corpus": "heldout",
+      "generated": {
+        "words": 5,
+        "gold": 6,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 6,
+        "wordsFP": 0,
+        "wordsFN": 5,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "pam",
+      "corpus": "heldout",
+      "generated": {
+        "words": 11,
+        "gold": 12,
+        "predicted": 6,
+        "fp": 1,
+        "fn": 7,
+        "wordsFP": 1,
+        "wordsFN": 7,
+        "exact": 4
+      },
+      "baselines": []
+    },
+    {
+      "language": "pl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2396,
+        "gold": 5059,
+        "predicted": 5115,
+        "fp": 189,
+        "fn": 133,
+        "wordsFP": 177,
+        "wordsFN": 132,
+        "exact": 2128
+      },
+      "baselines": [
+        {
+          "tag": "pl",
+          "words": 2396,
+          "gold": 5059,
+          "predicted": 5022,
+          "fp": 339,
+          "fn": 376,
+          "wordsFP": 327,
+          "wordsFN": 359,
+          "exact": 2012
+        }
+      ]
+    },
+    {
+      "language": "pt",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2385,
+        "gold": 4744,
+        "predicted": 4706,
+        "fp": 56,
+        "fn": 94,
+        "wordsFP": 53,
+        "wordsFN": 89,
+        "exact": 2252
+      },
+      "baselines": [
+        {
+          "tag": "pt",
+          "words": 2385,
+          "gold": 4744,
+          "predicted": 4738,
+          "fp": 12,
+          "fn": 18,
+          "wordsFP": 10,
+          "wordsFN": 16,
+          "exact": 2364
+        }
+      ]
+    },
+    {
+      "language": "ro",
+      "corpus": "heldout",
+      "generated": {
+        "words": 36,
+        "gold": 51,
+        "predicted": 23,
+        "fp": 2,
+        "fn": 30,
+        "wordsFP": 2,
+        "wordsFN": 21,
+        "exact": 15
+      },
+      "baselines": [
+        {
+          "tag": "ro",
+          "words": 36,
+          "gold": 51,
+          "predicted": 50,
+          "fp": 0,
+          "fn": 1,
+          "wordsFP": 0,
+          "wordsFN": 1,
+          "exact": 35
+        }
+      ]
+    },
+    {
+      "language": "rsk",
+      "corpus": "heldout",
+      "generated": {
+        "words": 30,
+        "gold": 44,
+        "predicted": 15,
+        "fp": 1,
+        "fn": 30,
+        "wordsFP": 1,
+        "wordsFN": 23,
+        "exact": 7
+      },
+      "baselines": []
+    },
+    {
+      "language": "ru",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2428,
+        "gold": 6647,
+        "predicted": 5149,
+        "fp": 332,
+        "fn": 1830,
+        "wordsFP": 224,
+        "wordsFN": 1325,
+        "exact": 1020
+      },
+      "baselines": [
+        {
+          "tag": "ru",
+          "words": 2428,
+          "gold": 6647,
+          "predicted": 6866,
+          "fp": 685,
+          "fn": 466,
+          "wordsFP": 421,
+          "wordsFN": 425,
+          "exact": 1855
+        }
+      ]
+    },
+    {
+      "language": "sh",
+      "corpus": "heldout",
+      "generated": {
+        "words": 260,
+        "gold": 397,
+        "predicted": 310,
+        "fp": 34,
+        "fn": 121,
+        "wordsFP": 33,
+        "wordsFN": 114,
+        "exact": 135
+      },
+      "baselines": []
+    },
+    {
+      "language": "sl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 7,
+        "gold": 8,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 8,
+        "wordsFP": 0,
+        "wordsFN": 5,
+        "exact": 2
+      },
+      "baselines": [
+        {
+          "tag": "sl",
+          "words": 7,
+          "gold": 8,
+          "predicted": 8,
+          "fp": 1,
+          "fn": 1,
+          "wordsFP": 1,
+          "wordsFN": 1,
+          "exact": 6
+        }
+      ]
+    },
+    {
+      "language": "stq",
+      "corpus": "heldout",
+      "generated": {
+        "words": 4,
+        "gold": 2,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 2
+      },
+      "baselines": []
+    },
+    {
+      "language": "sv",
+      "corpus": "heldout",
+      "generated": {
+        "words": 5,
+        "gold": 5,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 5,
+        "wordsFP": 0,
+        "wordsFN": 5,
+        "exact": 0
+      },
+      "baselines": [
+        {
+          "tag": "sv",
+          "words": 5,
+          "gold": 5,
+          "predicted": 5,
+          "fp": 0,
+          "fn": 0,
+          "wordsFP": 0,
+          "wordsFN": 0,
+          "exact": 5
+        }
+      ]
+    },
+    {
+      "language": "szl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2,
+        "gold": 0,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 2
+      },
+      "baselines": []
+    },
+    {
+      "language": "tk",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2,
+        "gold": 1,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 1,
+        "wordsFP": 0,
+        "wordsFN": 1,
+        "exact": 1
+      },
+      "baselines": [
+        {
+          "tag": "tk",
+          "words": 2,
+          "gold": 1,
+          "predicted": 1,
+          "fp": 0,
+          "fn": 0,
+          "wordsFP": 0,
+          "wordsFN": 0,
+          "exact": 2
+        }
+      ]
+    },
+    {
+      "language": "tkl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 8,
+        "gold": 10,
+        "predicted": 2,
+        "fp": 0,
+        "fn": 8,
+        "wordsFP": 0,
+        "wordsFN": 6,
+        "exact": 2
+      },
+      "baselines": []
+    },
+    {
+      "language": "tl",
+      "corpus": "heldout",
+      "generated": {
+        "words": 7,
+        "gold": 0,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 7
+      },
+      "baselines": []
+    },
+    {
+      "language": "tr",
+      "corpus": "heldout",
+      "generated": {
+        "words": 1479,
+        "gold": 3401,
+        "predicted": 3332,
+        "fp": 66,
+        "fn": 135,
+        "wordsFP": 60,
+        "wordsFN": 122,
+        "exact": 1317
+      },
+      "baselines": [
+        {
+          "tag": "tr",
+          "words": 1479,
+          "gold": 3401,
+          "predicted": 3382,
+          "fp": 31,
+          "fn": 50,
+          "wordsFP": 30,
+          "wordsFN": 49,
+          "exact": 1426
+        }
+      ]
+    },
+    {
+      "language": "uk",
+      "corpus": "heldout",
+      "generated": {
+        "words": 1580,
+        "gold": 4007,
+        "predicted": 3654,
+        "fp": 98,
+        "fn": 451,
+        "wordsFP": 95,
+        "wordsFN": 403,
+        "exact": 1136
+      },
+      "baselines": [
+        {
+          "tag": "uk",
+          "words": 1580,
+          "gold": 4007,
+          "predicted": 3967,
+          "fp": 461,
+          "fn": 501,
+          "wordsFP": 418,
+          "wordsFN": 449,
+          "exact": 1106
+        }
+      ]
+    },
+    {
+      "language": "uz",
+      "corpus": "heldout",
+      "generated": {
+        "words": 4,
+        "gold": 4,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 4,
+        "wordsFP": 0,
+        "wordsFN": 4,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "war",
+      "corpus": "heldout",
+      "generated": {
+        "words": 2,
+        "gold": 3,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 3,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 0
+      },
+      "baselines": []
+    },
+    {
+      "language": "zom",
+      "corpus": "heldout",
+      "generated": {
+        "words": 1,
+        "gold": 0,
+        "predicted": 0,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 1
+      },
+      "baselines": []
+    }
+  ]
+}

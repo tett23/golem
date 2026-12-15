@@ -1,0 +1,379 @@
+[
+  {
+    "word": "ciberrealidad",
+    "allowed": 5,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        2,
+        5,
+        8,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        5,
+        8,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "hiperreactividad",
+    "allowed": 5,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        2,
+        5,
+        9,
+        11,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        5,
+        9,
+        11,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "superresistente",
+    "allowed": 5,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        2,
+        5,
+        7,
+        10,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        5,
+        7,
+        10,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "neopsicólogo",
+    "allowed": 3,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        3,
+        6,
+        8,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        3,
+        6,
+        8,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "parapsicológico",
+    "allowed": 4,
+    "forbidden": 5,
+    "candidate": {
+      "positions": [
+        2,
+        4,
+        7,
+        9,
+        11,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        4,
+        7,
+        9,
+        11,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "prepsicótico",
+    "allowed": 3,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        3,
+        6,
+        8,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        3,
+        6,
+        8,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "pseudopsicología",
+    "allowed": 6,
+    "forbidden": 7,
+    "candidate": {
+      "positions": [
+        4,
+        6,
+        9,
+        11,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        4,
+        6,
+        9,
+        11,
+        13
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "anexión",
+    "allowed": 3,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        3
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        3
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "conexión",
+    "allowed": 4,
+    "forbidden": 5,
+    "candidate": {
+      "positions": [
+        2,
+        4
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        4
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "inextinguible",
+    "allowed": 4,
+    "forbidden": 3,
+    "candidate": {
+      "positions": [
+        4,
+        7,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        4,
+        7,
+        10
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "acuífero",
+    "allowed": 4,
+    "forbidden": 3,
+    "candidate": {
+      "positions": [
+        4,
+        6
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        4,
+        6
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "raíces",
+    "allowed": 3,
+    "forbidden": 2,
+    "candidate": {
+      "positions": [
+        3
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        3
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "pingüinos",
+    "allowed": 3,
+    "forbidden": 4,
+    "candidate": {
+      "positions": [
+        3,
+        6
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        3,
+        6
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "liquidación",
+    "allowed": 2,
+    "forbidden": 3,
+    "candidate": {
+      "positions": [
+        2,
+        5,
+        7
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        5,
+        7
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "bochornoso",
+    "allowed": 2,
+    "forbidden": 3,
+    "candidate": {
+      "positions": [
+        2,
+        6,
+        8
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        6,
+        8
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  {
+    "word": "callejear",
+    "allowed": 2,
+    "forbidden": 3,
+    "candidate": {
+      "positions": [
+        2,
+        5
+      ],
+      "fp": 0,
+      "fn": 0
+    },
+    "baseline": {
+      "positions": [
+        2,
+        5
+      ],
+      "fp": 0,
+      "fn": 0
+    }
+  }
+]

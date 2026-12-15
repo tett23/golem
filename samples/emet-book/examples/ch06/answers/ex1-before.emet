@@ -1,0 +1,6 @@
+pub data Shape = Circle Rat | Rect Rat Rat
+  | Triangle Rat Rat deriving (Eq, Show)
+
+pub area :: Shape -> Rat
+area (Circle r) = 3 * r * r
+area (Rect w h) = w * h

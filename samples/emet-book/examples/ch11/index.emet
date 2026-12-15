@@ -1,0 +1,37 @@
+-- 索引の印（語とページ）の並びから、索引の行を作る。
+import std::List
+import std::Map
+import std::Maybe
+import std::String
+
+pub data Mark = Mark String Nat
+
+-- 語ごとにページを集める
+pub collect :: List Mark -> Map String (List Nat)
+collect marks = List.foldl add Map.empty marks
+
+add :: Map String (List Nat) -> Mark -> Map String (List Nat)
+add pages (Mark term page) =
+  Map.insert term (page : Maybe.fromMaybe [] (Map.lookup term pages)) pages
+
+-- 続くページを範囲にまとめる。[3, 5, 6, 7] は [(3, 3), (5, 7)]
+pub ranges :: List Nat -> List (Nat, Nat)
+ranges pages = List.foldr merge [] (List.nub (List.sort pages))
+
+merge :: Nat -> List (Nat, Nat) -> List (Nat, Nat)
+merge page spans = case spans of {
+  (from, to) : rest -> from == page + 1 ? ((page, to) : rest) : ((page, page) : spans)
+  [] -> [(page, page)]
+}
+
+showSpan :: (Nat, Nat) -> String
+showSpan (from, to) =
+  from == to ? String.fromNat from : String.fromNat from ++ "–" ++ String.fromNat to
+
+-- 「語　3, 5–7」の形の一行
+pub entry :: (String, List Nat) -> String
+entry (term, pages) =
+  term ++ " " ++ String.join ", " (List.map showSpan (ranges pages))
+
+pub render :: List Mark -> List String
+render marks = List.map entry (Map.toList (collect marks))

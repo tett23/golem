@@ -1,0 +1,13 @@
+:type True
+not True
+:a
+:type :a
+:"見出し"
+:type ()
+(1, "one", True)
+:type (1, 'x')
+1 : [2, 3]
+[1, 2] ++ [3]
+head [1, 2]
+head []
+:type Nothing
