@@ -78,7 +78,7 @@ main = do
     TIO.writeFile (tmp </> "style.toml") $ T.replace "lines = 30" (if writing == "vertical" then "lines = 20" else "lines = 30") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 30\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n"
     TIO.appendFile (tmp </> "style.toml") ("[fonts.caption]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.caption]\nfont = \"caption\"\nsize = \"8pt\"\n[figures]\nwrap-gap = \"" <> gap <> "\"\n")
     TIO.writeFile (tmp </> "a.gm") (manuscript (name, width, caption))
-    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     copyFile source (tmp </> name)
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))

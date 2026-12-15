@@ -15,7 +15,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GOLEM=${GOLEM:-golem}
 OUT=$1
-JA=$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf
+JA=$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf
 LATIN=$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT

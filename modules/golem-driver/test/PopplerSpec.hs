@@ -91,7 +91,7 @@ trnsTest = testCase "I11: the transparent pixels of the PNGs with tRNS are the w
   forM_ tool $ \pdftoppm -> withSystemTempDirectory "golem-trns" $ \tmp -> do
     copyTree "../../examples/driver/figures" tmp
     createDirectoryIfMissing True (tmp </> "fonts")
-    copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+    copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
     copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
     p <- preflight (defaultPreflightOptions tmp)
     v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)

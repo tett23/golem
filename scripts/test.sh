@@ -297,10 +297,11 @@ if same_builtins; then ok; else ng "root ADR 0470: all five builtin sources have
 
 CF=$WORK/copy-fonts
 FIX=$CF/examples/driver
-mkdir -p "$CF/scripts/fixtures" "$FIX/tempest/fonts" "$FIX/kanikosen/fonts"
+SAMPLES=$CF/samples
+mkdir -p "$CF/scripts/fixtures" "$SAMPLES/tempest/fonts" "$SAMPLES/kanikosen/fonts"
 cp "$HERE/fixtures/copy-fonts.sh" "$CF/scripts/fixtures/copy-fonts.sh"
-for f in SourceSerifVariable-Roman.ttf LICENSE-SourceSerif.txt; do printf '%s\n' "$f" >"$FIX/tempest/fonts/$f"; done
-for f in NotoSerifJP-Regular.otf LICENSE-NotoSerifJP.txt; do printf '%s\n' "$f" >"$FIX/kanikosen/fonts/$f"; done
+for f in SourceSerifVariable-Roman.ttf LICENSE-SourceSerif.txt; do printf '%s\n' "$f" >"$SAMPLES/tempest/fonts/$f"; done
+for f in NotoSerifJP-Regular.otf LICENSE-NotoSerifJP.txt; do printf '%s\n' "$f" >"$SAMPLES/kanikosen/fonts/$f"; done
 run sh "$CF/scripts/fixtures/copy-fonts.sh"
 expect "copy-fonts: runs" 0
 # fonts_are BOOK FILE...: the fonts/ of BOOK has exactly the FILEs, copies
@@ -327,7 +328,7 @@ for book in koya-hijiri ichiaku-no-suna haru-to-shura taira-no-masakado ushiyama
   fonts_are "$book" NotoSerifJP-Regular.otf LICENSE-NotoSerifJP.txt
 done
 if [ "$(cd "$FIX/pd" && ls | wc -l | tr -d ' ')" = 10 ]; then ok; else ng "copy-fonts: the ten books"; fi
-rm "$FIX/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+rm "$SAMPLES/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
 run sh "$CF/scripts/fixtures/copy-fonts.sh"
 expect "copy-fonts: a licence that is missing" 1
 
@@ -829,11 +830,11 @@ if [ "$(lw_tree)" = "$LW_BEFORE" ]; then ok; else ng "root ADR 0418 I3: the chec
 # A copy of the benchmark in a fake root, with a fake cabal whose golem
 # writes the PDF and a fake font of the fixture (root ADR 0439).
 PD=$WORK/pd
-mkdir -p "$PD/scripts/bench" "$PD/examples/driver/kanikosen/fonts"
+mkdir -p "$PD/scripts/bench" "$PD/samples/kanikosen/fonts"
 cp -R "$HERE/bench/path-drawing" "$PD/scripts/bench/"
 rm -rf "$PD/scripts/bench/path-drawing/fonts" "$PD/scripts/bench/path-drawing/build"
-printf 'font\n' >"$PD/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
-printf 'licence\n' >"$PD/examples/driver/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+printf 'font\n' >"$PD/samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+printf 'licence\n' >"$PD/samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
 fake "$PD/bin" golem 'mkdir -p build/pdf && echo built >build/pdf/book.pdf && echo "golem $*"; [ -f fonts/ja.otf ] && [ "$*" = "build --target pdf" ]'
 fake "$PD/bin" cabal "case \"\$1\" in build) exit 0 ;; list-bin) echo \"$PD/bin/golem\" ;; *) exit 1 ;; esac"
 run env PATH="$PD/bin:$PATH" sh "$PD/scripts/bench/path-drawing/measure.sh"

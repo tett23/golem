@@ -74,7 +74,7 @@ test('Golem ADR 0351 I6-I8: Lean findings equal native check codes, order and sp
     cpSync(join(fixtures, 'functions'), dir, { recursive: true });
     cpSync(join(fixtures, 'int-width/style.toml'), join(dir, 'style.toml'));
     mkdirSync(join(dir, 'fonts'));
-    cpSync(join(fixtures, 'kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
+    cpSync(join(root, 'samples/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
     cpSync(join(root, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'),
       join(dir, 'fonts/latin.otf'));
     appendFileSync(join(dir, 'fn/book.emet'),

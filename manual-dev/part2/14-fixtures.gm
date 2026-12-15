@@ -17,15 +17,16 @@ Golem のテストは、実際の本に近い入力を必要とする。
 - 取得するスクリプトでは、取得したファイルの SHA-256 を固定して検証する。
 - 取得した原文を Golem の原稿に変換する処理は、Python で書かない。
 
-golem-driver のフィクスチャ（[code: modules/golem-driver/test/fixtures/]）には、三つのプロジェクトと、[code: pd/] の下の十冊がある。
+golem-driver のテストが組む本は、[code: examples/driver/] と [code: samples/] にある。
 
 | ディレクトリ | 内容 |
 | --- | --- |
-| [code: sample/] | テストのために書いた小さなプロジェクト |
-| [code: tempest/] | シェイクスピアの『テンペスト』。横組み |
-| [code: kanikosen/] | 小林多喜二の『蟹工船』。縦組み |
-| [code: pd/] | 組みにくいパブリックドメインの作品の十冊。英語の五冊は横組み、日本語の五冊は縦組み |
+| [code: examples/driver/sample/] | テストのために書いた小さなプロジェクト |
+| [code: samples/tempest/] | シェイクスピアの『テンペスト』。横組み |
+| [code: samples/kanikosen/] | 小林多喜二の『蟹工船』。縦組み |
+| [code: examples/driver/pd/] | 組みにくいパブリックドメインの作品の十冊。英語の五冊は横組み、日本語の五冊は縦組み |
 
+『テンペスト』と『蟹工船』は、人が読む見本の本でもあるので、[code: samples/] に置く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md]（root ADR 0716「『蟹工船』と『テンペスト』を samples に移し、見本の本の PDF を zip にしてリリースに添える」）]
 『テンペスト』は Project Gutenberg の eBook #23042（ケンブリッジ版）から、『蟹工船』は青空文庫の図書カード No.1465 から作る。
 どちらも著作権の保護期間が満了している。
 各プロジェクトは、使うフォントとそのライセンスを [code: fonts/] に持ち、そのディレクトリで [code: golem build] を実行すれば組める。
@@ -34,7 +35,7 @@ golem-driver のフィクスチャ（[code: modules/golem-driver/test/fixtures/]
 英語は、散文が主の戯曲、韻文の戯曲、字下げした詩、二段組の例文を持つ教科書、巻末の注を持つ小説の五冊で、Project Gutenberg から作る。
 日本語は、ルビの多い小説、短歌、字下げの深い詩、返り点を含む史伝、戯曲の五冊で、青空文庫から作る。
 どれも日本と米国で著作権の保護期間が満了している。
-作品ごとの出典、版、選んだ理由、変換で失われるものは、[code: modules/golem-driver/test/fixtures/README.md] にある。
+作品ごとの出典、版、選んだ理由、変換で失われるものは、[code: examples/driver/README.md] にある。
 
 十冊はフォントをコミットしない。
 同じフォントを十冊に置くと 34 MB が増えるうえ、Golem はプロジェクトルートの外のフォントを読まず、シンボリックリンクで外を指すこともできないからである。
