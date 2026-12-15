@@ -112,7 +112,7 @@ deferredHeadingTests =
                let flows = enumFlows (inElements input)
                    places = placesOf (paginateInput input),
                (i, Just h) <- figuresAndHeadings flows,
-               not (Map.lookup (Right i) places < Map.lookup (Left h) places)
+               Map.lookup (Right i) places >= Map.lookup (Left h) places
              ] of
           [] -> pure ()
           bad : _ -> assertFailure ("the figure is placed after the heading written after it: " <> show bad),
