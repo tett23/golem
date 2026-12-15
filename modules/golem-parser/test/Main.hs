@@ -8,8 +8,8 @@ import DivSpec qualified
 import GreenConvertSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import LabelSafetySpec qualified
-import MemoRepeatSpec qualified
 import LowerSpec qualified
+import MemoRepeatSpec qualified
 import ParserSpec qualified
 import QuoteSpec qualified
 import SourceSettingsSpec qualified
