@@ -54,4 +54,3 @@ withBuild manifest style files k = withSystemTempDirectory "golem-formats" $ \tm
 
 has :: BS.ByteString -> BS.ByteString -> Bool
 has s needle = needle `BS.isInfixOf` s
-

@@ -72,10 +72,10 @@ Golem が今書き出す出力形式と、その選び方、根拠の ADR、確�
 | PDF 1.6 | `--target pdf`（`--target` を省いたビルドにも含む）。`style.toml` の `[color]` に `intent` が無ければ、出力インテントも適合宣言も書かない | [golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) | テストがヘッダーの `%PDF-1.6` と、出力インテントが無いことを確かめる | なし |
 | PDF/X-4 | `pdf` のターゲットに、`style.toml` の `[color]` の `intent` を書く（「PDF/X-4 と出力インテント」の節） | [golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md) | golem-pdf の検査が、出力しうる要素について ISO 15930-7:2010 の要件を確かめる | なし |
 | PDF/A-2a | `[targets.pdf]` の `pdfa = "2a"`。`intent` が要る（「PDF/A と PDF/UA の宣言」の節） | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md) | CI の `verapdf` ジョブが veraPDF で PDF/A-2a として検証する | なし |
-| PDF/UA-1 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdfua = "1"`。`intent` は要らない | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | CI の `verapdf` ジョブが veraPDF で PDF/UA-1 として検証する | 支援技術での読み上げ（[ロードマップ](roadmap.md#手で確かめる項目)の「タグ付き PDF の読み上げ」） |
-| PDF 1.7 | `--target pdf-screen`（「画面で読む PDF」の節） | [root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | テストがヘッダーの `%PDF-1.7` と、出力インテントが無いことを確かめる | 閲覧ソフトでの見え方（[ロードマップ](roadmap.md#手で確かめる項目)の「画面で読む PDF の見え方」） |
+| PDF/UA-1 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdfua = "1"`。`intent` は要らない | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | CI の `verapdf` ジョブが veraPDF で PDF/UA-1 として検証する | 支援技術での読み上げ（[ロードマップ](roadmap.md#手で確かめる項目) の「タグ付き PDF の読み上げ」） |
+| PDF 1.7 | `--target pdf-screen`（「画面で読む PDF」の節） | [root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | テストがヘッダーの `%PDF-1.7` と、出力インテントが無いことを確かめる | 閲覧ソフトでの見え方（[ロードマップ](roadmap.md#手で確かめる項目) の「画面で読む PDF の見え方」） |
 | PDF 2.0 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdf-version = "2.0"`（「PDF 2.0」の節） | [root ADR 0686](adr/0686-select-pdf-2-0-output.md) | テストがヘッダーの `%PDF-2.0` と、組版が既定の版と同じことを確かめる | なし |
-| EPUB 3.3 | `--target epub`。EPUB の版を選ぶ指定は無い | [golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md)、[root ADR 0361](adr/0361-epub-byte-determinism.md)、[root ADR 0421](adr/0421-epub-determinism-per-version-and-fonts-outside-the-project.md) | CI が epubcheck で検証し、決定性の検査が同じ入力から同じバイト列を得ることを確かめる | 読書環境での見え方（[ロードマップ](roadmap.md#手で確かめる項目)の「EPUB の読書環境での見え方」） |
+| EPUB 3.3 | `--target epub`。EPUB の版を選ぶ指定は無い | [golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md)、[root ADR 0361](adr/0361-epub-byte-determinism.md)、[root ADR 0421](adr/0421-epub-determinism-per-version-and-fonts-outside-the-project.md) | CI が epubcheck で検証し、決定性の検査が同じ入力から同じバイト列を得ることを確かめる | 読書環境での見え方（[ロードマップ](roadmap.md#手で確かめる項目) の「EPUB の読書環境での見え方」） |
 | HTML | `--target html` | [golem-html ADR 0001](golem-html/adr/0001-xhtml-serializer.md)、[root ADR 0432](adr/0432-write-the-html-target-in-the-html-syntax.md) | ブラウザーの検査（`.github/workflows/browser.yml`）が HTML として読めることを確かめる | なし |
 | プレーンテキスト | `--target text`。縦書きと横書きの変種は `[targets.text]` の `variants` で選ぶ | [golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) | テストが変種ごとの出力を確かめる | なし |
 
@@ -84,7 +84,7 @@ EPUB のパッケージ文書には、EPUB 3.3 の規定どおり `version="3.0"
 
 表の行は、採択した ADR だけを根拠にする。
 採択した ADR とは、ステータスが `accepted`、`accepted-pending`、`superseded [...]`、`superseded-pending [...]` の ADR である。
-提案だけがある形式と、出力の処理がまだ無い形式は、表に載せず、[ロードマップ](roadmap.md)に書く。
+提案だけがある形式と、出力の処理がまだ無い形式は、表に載せず、[ロードマップ](roadmap.md) に書く。
 根拠の ADR の実装が残る形式では、手で確かめる事項の列を「なし」にせず、残る確かめを書く。
 CI の `changes` ジョブは、`scripts/ci/output-formats.sh` でこの表を検査する。
 根拠の列が ADR へのリンクを持たない行、リンク先の ADR が無いか採択されていない行、実装の残る ADR を根拠にしながら手で確かめる事項が「なし」の行があると、検査は失敗する。
