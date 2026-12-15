@@ -119,7 +119,8 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
           -- only a code block with a caption has a number to go without (docs/adr/0200; G02134)
           <> ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません" | codeNoNumber c, isNothing (codeCaption c)]
       -- a caption holds paragraphs only (docs/adr/0144)
-      FigureBlock f -> captionErrors f <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
+      FigureBlock f ->
+        figureSourceErrors fileSize f <> captionErrors f <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
       ChannelOutput _ -> []
       ForcedBreak _ -> []
       PageControl _ -> []
@@ -173,6 +174,12 @@ tableErrors t =
       ColumnZw q -> q <= 0
       ColumnAbs x -> x <= 0
       ColumnPercent q -> q <= 0
+
+figureSourceErrors :: (FileId -> Maybe Int) -> Figure -> [Text]
+figureSourceErrors fileSize f = case figSource f of
+  FigureFile _ -> []
+  FigureTikz body opts ->
+    concatMap (spanErrors fileSize . locSpan) (body <> maybe [] pure opts)
 
 {- | A caption of a figure holds paragraphs only (docs/adr/0144): the
 outputs set nothing else of it, so anything else would vanish.

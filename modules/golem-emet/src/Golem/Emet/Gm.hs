@@ -196,9 +196,13 @@ among the images of the plugins), and it has no web image. A figure of a
 file of the project is written with \@figure.
 -}
 dataFigure :: Figure -> [Text]
-dataFigure f =
-  ["ブロックコマンドが返す図版の src は data:image/svg+xml, で始まります: " <> T.take 40 (figSource f) | not (svgDataPrefix `T.isPrefixOf` figSource f)]
-    <> ["ブロックコマンドが返す図版は web を持てません" | Just _ <- [figWeb f]]
+dataFigure f = case figSource f of
+  FigureFile src ->
+    ["ブロックコマンドが返す図版の src は data:image/svg+xml, で始まります: " <> T.take 40 src | not (svgDataPrefix `T.isPrefixOf` src)]
+      <> ["ブロックコマンドが返す図版は web を持てません" | Just _ <- [figWeb f]]
+  FigureTikz {} ->
+    ["ブロックコマンドが返す図版の src は data:image/svg+xml, で始まります"]
+      <> ["ブロックコマンドが返す図版は web を持てません" | Just _ <- [figWeb f]]
 
 {- | The kinds of blocks a block command makes, at any depth, as those of
 a plugin (docs/adr/0122): no heading, no list of a channel, no break and

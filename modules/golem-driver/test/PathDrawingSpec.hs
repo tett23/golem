@@ -17,7 +17,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..))
-import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), pluginImagePrefix)
+import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), FigureSource (..), pluginImagePrefix)
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
@@ -49,7 +49,7 @@ figureEmet name src = TE.encodeUtf8 ("pub block " <> name <> " :: Blocks\n" <> n
 
 -- | A figure of Emet of the source, without a number.
 figureOf :: Text -> Text
-figureOf src = "Block.FigureBlock (Block.Figure " <> emetString src <> " Nothing \"x\" Nothing Nothing [] Nothing False True)"
+figureOf src = "Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString src <> ") Nothing \"x\" Nothing Nothing [] Nothing False True)"
 
 emetString :: Text -> Text
 emetString s = "\"" <> T.replace "\"" "\\\"" s <> "\""
@@ -222,7 +222,7 @@ pathDrawingTests =
           codesIn e @?= []
           let figures = figuresOf e "book.gm"
           length figures @?= 10
-          assertBool "plugin images" (all ((pluginImagePrefix `T.isPrefixOf`) . figSource) figures)
+          assertBool "plugin images" (all (\f -> case figSource f of FigureFile s -> pluginImagePrefix `T.isPrefixOf` s; FigureTikz {} -> False) figures)
           case evBook e of
             Just b -> do
               Map.size (bookImages b) @?= 10
@@ -247,7 +247,7 @@ pathDrawingTests =
         assertBool "an error" (not (null (codes fileDiags)))
         codes dataDiags @?= codes fileDiags,
       testCase "root ADR 0517 I2, root ADR 0568 I2: Emet figures report independent page and width errors" $ do
-        let emet = TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure " <> emetString ("data:image/svg+xml," <> triangle) <> " Nothing \"x\" (Just Block.WrapStart) Nothing [] (Just 1) False True)]\n")
+        let emet = TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString ("data:image/svg+xml," <> triangle) <> ") Nothing \"x\" (Just Block.WrapStart) Nothing [] (Just 1) False True)]\n")
             manuscript = "@import f.emet * as f\n\n@f.fig\n"
         withArt manuscript [("f.emet", emet)] "" $ \tmp -> do
           e <- evaluated tmp
@@ -260,7 +260,7 @@ pathDrawingTests =
           codesIn e @?= []
           let figures = figuresOf e "a.gm"
               expected = pluginImagePrefix <> T.pack (hexOf (TE.encodeUtf8 triangle)) <> ".svg"
-          map figSource figures @?= [expected, expected]
+          map figSource figures @?= [FigureFile expected, FigureFile expected]
           fmap (Map.toList . bookImages) (evBook e) @?= Just [(expected, TE.encodeUtf8 triangle)],
       testCase "root ADR 0439 I6: HTML and EPUB have the image of a plugin's name and an <img> of it" $
         withArt "# 章\n\n@import f.emet * as f\n\n@f.fig\n" [("f.emet", figureEmet "fig" ("data:image/svg+xml," <> triangle))] "" $ \tmp -> do
@@ -283,7 +283,7 @@ pathDrawingTests =
         $ forM_
           [ ("a file of the project", figureEmet "fig" "images/a.svg"),
             ("a data: source of PNG", figureEmet "fig" "data:image/png,x"),
-            ("a web image", TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure " <> emetString ("data:image/svg+xml," <> triangle) <> " (Just \"images/a.png\") \"x\" Nothing Nothing [] Nothing False True)]\n")),
+            ("a web image", TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString ("data:image/svg+xml," <> triangle) <> ") (Just \"images/a.png\") \"x\" Nothing Nothing [] Nothing False True)]\n")),
             ("a figure in a bulleted list", TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.BulletList [Block.ListItem Nothing [" <> figureOf ("data:image/svg+xml," <> triangle) <> "]]]\n"))
           ]
         $ \(what, emet) ->

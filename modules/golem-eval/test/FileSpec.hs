@@ -9,7 +9,7 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (nub, sort)
 import Data.Map.Lazy qualified as ML
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust, maybeToList)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -95,7 +95,7 @@ diagsWith c = map diagSite . fst . evalSource c
 
 -- | A PNG figure of images/a.png with the alt text x.
 fig0 :: Figure
-fig0 = Figure "images/a.png" Nothing "x" Nothing Nothing [] Nothing False False Nothing noPlacement
+fig0 = Figure (FigureFile "images/a.png") Nothing "x" Nothing Nothing [] Nothing False False Nothing noPlacement
 
 -- | The diagnostics golem-project's importsOf gives the @import of a source (golem-project ADR 0006).
 importSites :: Text -> [(Text, Text, Int, Int)]
@@ -208,7 +208,7 @@ pluginBlockTests =
       testCase "a figure of a plugin keeps its image and goes through the checks of @figure" $ do
         let src = "golem-plugin-image://00.svg"
             drawn f = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (f sp))], Map.fromList [(src, "<svg/>")], [])))]}
-            plain sp = Figure src Nothing "棒グラフ" Nothing Nothing [Block sp Nothing Nothing (Paragraph Nothing [Text sp "図"])] Nothing False False Nothing noPlacement
+            plain sp = Figure (FigureFile src) Nothing "棒グラフ" Nothing Nothing [Block sp Nothing Nothing (Paragraph Nothing [Text sp "図"])] Nothing False False Nothing noPlacement
             r = evalResult ctx {ctxPlugins = drawn plain} "@label c\n@chart\n"
         map blockLabel (resultBlocks r) @?= [Just "c"]
         map blockBody (resultBlocks r) @?= [FigureBlock (plain (mkSpan (FileId 1) 9 16))]
@@ -222,11 +222,11 @@ pluginBlockTests =
         map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figPage = Just 2})} "@chart\n") @?= ["G02075"],
       testCase "the image of a figure that fails the checks is not kept" $ do
         let src = "golem-plugin-image://00.svg"
-            drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure src Nothing "x" (Just WrapEnd) Nothing [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
+            drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure (FigureFile src) Nothing "x" (Just WrapEnd) Nothing [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
         erImages (evalResult ctx {ctxPlugins = drawn} "@chart\n") @?= Map.empty,
       testCase "a paragraph style in the caption of a figure of a plugin is G02013 and is dropped, as @figure" $ do
         let src = "golem-plugin-image://00.svg"
-            styled sp = Figure src Nothing "x" Nothing Nothing [Block sp Nothing Nothing (Paragraph (Just "quote") [Text sp "図"])] Nothing False False Nothing noPlacement
+            styled sp = Figure (FigureFile src) Nothing "x" Nothing Nothing [Block sp Nothing Nothing (Paragraph (Just "quote") [Text sp "図"])] Nothing False False Nothing noPlacement
             hook = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (styled sp))], Map.fromList [(src, "<svg/>")], [])))]}
             (bs, ds) = run ctx {ctxPlugins = hook} "@chart\n"
         ds @?= ["G02013"]
@@ -609,7 +609,7 @@ tests =
               let present p = case Map.lookup (T.unpack p) (ctxAssets ctx) of
                     Just AssetPresent -> True
                     _ -> False
-                  imgs = Map.fromList [(p, "") | p <- figSource fig : maybe [] pure (figWeb fig), present p]
+                  imgs = Map.fromList [(p, "") | p <- maybeToList (figureFileSource (figSource fig)) <> maybe [] pure (figWeb fig), present p]
                   drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock fig)], imgs, [])))]}
                   call = "@chart\n"
                   (bs, _) = run ctx {ctxPlugins = drawn} call
@@ -618,16 +618,16 @@ tests =
               not (null bs) @?= null (diags src)
           )
           [ ("@figure images/a.png alt=x\n", fig0),
-            ("@figure images/a.bmp alt=x\n", fig0 {figSource = "images/a.bmp"}),
+            ("@figure images/a.bmp alt=x\n", fig0 {figSource = FigureFile "images/a.bmp"}),
             ("@figure images/a.png web=images/b.pdf alt=x\n", fig0 {figWeb = Just "images/b.pdf"}),
-            ("@figure images/a.pdf alt=x\n", fig0 {figSource = "images/a.pdf"}),
+            ("@figure images/a.pdf alt=x\n", fig0 {figSource = FigureFile "images/a.pdf"}),
             ("@figure images/a.png page=2 alt=x\n", fig0 {figPage = Just 2}),
-            ("@figure images/a.pdf web=images/a.png page=0 alt=x\n", fig0 {figSource = "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 0}),
-            ("@figure images/a.pdf web=images/a.png page=3 alt=x\n", fig0 {figSource = "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 3}),
+            ("@figure images/a.pdf web=images/a.png page=0 alt=x\n", fig0 {figSource = FigureFile "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 0}),
+            ("@figure images/a.pdf web=images/a.png page=3 alt=x\n", fig0 {figSource = FigureFile "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 3}),
             ("@figure images/a.png alt=x wrap=end\n", fig0 {figWrap = Just WrapEnd}),
-            ("@figure gone.png alt=x\n", fig0 {figSource = "gone.png"}),
-            ("@figure /tmp/a.png alt=x\n", fig0 {figSource = "/tmp/a.png"}),
-            ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
+            ("@figure gone.png alt=x\n", fig0 {figSource = FigureFile "gone.png"}),
+            ("@figure /tmp/a.png alt=x\n", fig0 {figSource = FigureFile "/tmp/a.png"}),
+            ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = FigureFile "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
           ],
       -- the files of the three figures above that the plugin path does not
       -- look up: @figure reports them, every diagnostic with its message and
@@ -688,7 +688,7 @@ tests =
         map (\(c, _, _, _) -> c) (diags "@figure images/a.png alt=x wrap=end width=abc\n") @?= ["G02133"],
       testCase "a figure of a plugin with a width that cannot be read is G02133 at the call (docs/adr/0190)" $ do
         let src = "golem-plugin-image://00.svg"
-            drawn w = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure src Nothing "x" Nothing (Just w) [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
+            drawn w = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure (FigureFile src) Nothing "x" Nothing (Just w) [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
         diagsWith ctx {ctxPlugins = drawn "abc"} "@chart\n" @?= [("G02133", "図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: abc", 0, 7)]
         fst (run ctx {ctxPlugins = drawn "abc"} "@chart\n") @?= []
         diagsWith ctx {ctxPlugins = drawn "50%"} "@chart\n" @?= [],

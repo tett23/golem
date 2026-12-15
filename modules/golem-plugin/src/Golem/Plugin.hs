@@ -554,7 +554,7 @@ placeImages body images bs = do
     else Right ()
   mapM_ nested bs
   bs' <- mapM (place named) bs
-  let usedNames = [n | b@(Block _ _ _ (FigureBlock f)) <- bs, b `notElem` body, Just n <- [T.stripPrefix "plugin:" (figSource f)]]
+  let usedNames = [n | b@(Block _ _ _ (FigureBlock f)) <- bs, b `notElem` body, FigureFile src <- [figSource f], Just n <- [T.stripPrefix "plugin:" src]]
   case [n | (n, _, _) <- images, n `notElem` usedNames] of
     (n : _) -> Left (BadOutput ("どの図版も使っていない画像があります: " <> n))
     [] -> Right ()
@@ -568,10 +568,12 @@ placeImages body images bs = do
     place named b@(Block bsp lbl lang (FigureBlock f))
       | b `elem` body = Right b
       | Just _ <- figWeb f = Left (BadOutput "プラグインの図版は web を持てません")
-      | Just n <- T.stripPrefix "plugin:" (figSource f) = case lookup n named of
-          Just (p, _) -> Right (Block bsp lbl lang (FigureBlock f {figSource = p}))
-          Nothing -> Left (BadOutput ("応答にない画像です: " <> figSource f))
-      | otherwise = Left (BadOutput ("プラグインの図版は plugin:<名前> で画像を指します: " <> figSource f))
+      | FigureFile src <- figSource f,
+        Just n <- T.stripPrefix "plugin:" src = case lookup n named of
+          Just (p, _) -> Right (Block bsp lbl lang (FigureBlock f {figSource = FigureFile p}))
+          Nothing -> Left (BadOutput ("応答にない画像です: " <> src))
+      | FigureFile src <- figSource f = Left (BadOutput ("プラグインの図版は plugin:<名前> で画像を指します: " <> src))
+      | otherwise = Left (BadOutput "プラグインの図版は plugin:<名前> で画像を指します")
     place _ b = Right b
     -- a figure of its own below the top of the output
     nested (Block _ _ _ b) = mapM_ deep (inner b)

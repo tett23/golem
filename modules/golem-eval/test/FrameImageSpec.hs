@@ -4,6 +4,7 @@ module FrameImageSpec (tests) where
 import Data.ByteString qualified as BS
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -27,7 +28,7 @@ run src = let (ds, r) = evalSource fctx src in (concatMap kind (resultBodies r),
       _ -> []
     inner = \case
       Paragraph _ _ -> "p"
-      FigureBlock f -> "figure " <> figSource f <> " " <> figAlt f
+      FigureBlock f -> "figure " <> fromMaybe "" (figureFileSource (figSource f)) <> " " <> figAlt f
       _ -> "other"
 
 -- | Where each diagnostic of a source starts, in bytes.
@@ -78,7 +79,7 @@ tests =
             (ds, result) = evalSource context "@import common/values.gm * as ns\n\n@frame box ns.photo\n"
         map diagCodeText ds @?= []
         case resultBodies result of
-          [FrameBlock "box" [Block _ _ _ (FigureBlock f)]] -> (figSource f, figAlt f) @?= ("x.png", "写真")
+          [FrameBlock "box" [Block _ _ _ (FigureBlock f)]] -> (figSource f, figAlt f) @?= (FigureFile "x.png", "写真")
           other -> assertFailure (show other),
       testCase "root ADR 0531 I2: a fenced content declaration keeps both paragraphs" $
         run "@set title\n:::\n前。\n\n後。\n:::\n\n@frame box title\n" @?= (["box:p,p"], []),

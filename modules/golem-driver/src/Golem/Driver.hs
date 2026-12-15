@@ -187,7 +187,8 @@ standaloneSvg file width height entry styleFile = do
                       | Just def <- Map.lookup index (erPaths result) ->
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
-                      | Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup (figSource fig) (erDrawings result) ->
+                      | Just src <- figureFileSource (figSource fig),
+                        Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup src (erDrawings result) ->
                           Right [(Just alt, layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
               drawings <- concat <$> traverse block (docBlocks (erDocument result))
@@ -738,7 +739,7 @@ pluginImagePathDiagnostics book =
   [ diagnostic "G08102" Error sp ("図版の画像の出力のパスが、プラグインの画像を置くフォルダ images/golem-plugin と重なります: " <> path)
   | Document _ bs <- bookDocs book,
     Block sp _ _ (FigureBlock f) <- allFigures bs,
-    let path = fromMaybe (figSource f) (figWeb f),
+    Just path <- [figWeb f <|> figureFileSource (figSource f)],
     Right rel <- [normalizeRelative (T.unpack path)],
     "images/golem-plugin/" `isPrefixOf` rel
   ]
@@ -749,7 +750,8 @@ drawingWebDiagnostics book =
   [ diagnostic "G08118" Error sp "レイアウト IR の図版は HTML と EPUB に出力できません"
   | Document _ bs <- bookDocs book,
     Block sp _ _ (FigureBlock f) <- allFigures bs,
-    Map.member (figSource f) (bookDrawings book)
+    Just src <- [figureFileSource (figSource f)],
+    Map.member src (bookDrawings book)
   ]
 
 {- | G08014 (docs/adr ADR 0039): the SVG files that HTML and EPUB copy (a
@@ -1521,7 +1523,7 @@ htmlConfig dev embed e book missing bib resolver =
 readWebImages :: BuildOptions -> Book -> IO Book
 readWebImages opts book = do
   let existing = bookImages book
-      sources = Set.fromList [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+      sources = Set.fromList [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
   images <- forM (Set.toList (Set.difference sources (Map.keysSet existing))) $ \source -> do
     loaded <- try (filesRead (optFiles opts) (T.unpack source)) :: IO (Either IOException BS.ByteString)
     pure [(source, bytes) | Right bytes <- [loaded]]

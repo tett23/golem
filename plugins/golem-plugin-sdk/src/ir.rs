@@ -46,6 +46,23 @@ pub fn default_ruby_options() -> Value {
     Value::Array(vec![Value::Int(0), Value::Int(3), Value::Null, Value::Null, Value::Array(vec![]), Value::Array(vec![])])
 }
 
+/// A string paired with its UTF-8 byte span in a source file (root ADR 0701).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocatedText {
+    pub span: Span,
+    pub text: String,
+}
+
+/// The source of a figure: an image file path/URI or a TikZ fence (root ADR 0701).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FigureSource {
+    File(String),
+    Tikz {
+        body: Vec<LocatedText>,
+        options: Option<LocatedText>,
+    },
+}
+
 /// A reduced rational with an int64 numerator and positive int64 denominator.
 /// Number values use CBOR tag 30, including integral values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -579,6 +596,62 @@ pub fn figure(span: Span, image: &str, alt: &str, caption: Vec<Block>) -> Block 
         ]),
     ]);
     Block { span, label: None, lang: None, body: BlockBody::Other(body) }
+}
+
+pub fn figure_with_source(span: Span, src: &FigureSource, alt: &str, caption: Vec<Block>) -> Block {
+    let body = Value::Array(vec![
+        int(7u8),
+        Value::Array(vec![
+            figure_source_value(src),
+            Value::Null,
+            text(alt),
+            Value::Null,
+            Value::Null,
+            blocks_value(&caption),
+            Value::Null,
+            Value::Bool(false),
+            Value::Bool(false),
+        ]),
+    ]);
+    Block { span, label: None, lang: None, body: BlockBody::Other(body) }
+}
+
+pub fn located_text_value(lt: &LocatedText) -> Value {
+    Value::Array(vec![span_value(lt.span), text(&lt.text)])
+}
+
+pub fn located_text_of(v: &Value) -> R<LocatedText> {
+    match arr(v)? {
+        [sp, t] => Ok(LocatedText { span: span_of(sp)?, text: text_of(t)? }),
+        _ => Err(DecodeError::Shape("located text")),
+    }
+}
+
+pub fn figure_source_value(src: &FigureSource) -> Value {
+    match src {
+        FigureSource::File(path) => text(path),
+        FigureSource::Tikz { body, options } => Value::Array(vec![
+            int(0u8),
+            Value::Array(body.iter().map(located_text_value).collect()),
+            match options {
+                Some(opt) => located_text_value(opt),
+                None => Value::Null,
+            },
+        ]),
+    }
+}
+
+pub fn figure_source_of(v: &Value) -> R<FigureSource> {
+    match v {
+        Value::Text(path) => Ok(FigureSource::File(path.clone())),
+        _ => match arr(v)? {
+            [tag, body, options] if u64_of(tag)? == 0 => Ok(FigureSource::Tikz {
+                body: arr(body)?.iter().map(located_text_of).collect::<R<_>>()?,
+                options: opt(options, located_text_of)?,
+            }),
+            _ => Err(DecodeError::Shape("figure source")),
+        },
+    }
 }
 
 /// The body of a note of one paragraph without a paragraph style (docs/adr/0263).
@@ -1256,5 +1329,28 @@ mod tests {
             xs
         });
         assert_eq!(seen, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn root_adr_0701_i1_i2_figure_source_roundtrip() {
+        let file_src = FigureSource::File("images/photo.jpg".into());
+        let file_val = figure_source_value(&file_src);
+        assert_eq!(file_val, Value::Text("images/photo.jpg".into()));
+        assert_eq!(figure_source_of(&file_val).unwrap(), file_src);
+
+        let tikz_src = FigureSource::Tikz {
+            body: vec![
+                LocatedText { span: sp(12, 20), text: "\\draw (0,0) -- (1,0);".into() },
+            ],
+            options: Some(LocatedText { span: sp(2, 9), text: "scale=1.2".into() }),
+        };
+        let tikz_bytes = encode(&figure_source_value(&tikz_src));
+        assert_eq!(figure_source_of(&decode(&tikz_bytes).unwrap()).unwrap(), tikz_src);
+
+        let tikz_no_opts = FigureSource::Tikz { body: vec![], options: None };
+        let no_opts_bytes = encode(&figure_source_value(&tikz_no_opts));
+        assert_eq!(figure_source_of(&decode(&no_opts_bytes).unwrap()).unwrap(), tikz_no_opts);
+
+        assert!(figure_source_of(&Value::Array(vec![Value::Int(1), Value::Array(vec![]), Value::Null])).is_err());
     }
 }

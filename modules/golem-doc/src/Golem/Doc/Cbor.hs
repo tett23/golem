@@ -172,7 +172,15 @@ figureT (Figure src web alt wr w cap pg rot nn ol pl)
   | pl == noPlacement = TList (common <> [opt text ol])
   | otherwise = TList (common <> [opt text ol, placementT pl])
   where
-    common = [text src, opt text web, text alt, opt (int . fromEnum) wr, opt text w, list blockT cap, opt int pg, TBool rot, TBool nn]
+    common = [figureSourceT src, opt text web, text alt, opt (int . fromEnum) wr, opt text w, list blockT cap, opt int pg, TBool rot, TBool nn]
+
+figureSourceT :: FigureSource -> Term
+figureSourceT = \case
+  FigureFile path -> text path
+  FigureTikz body opts -> tagged 0 [list locatedTextT body, opt locatedTextT opts]
+
+locatedTextT :: LocatedText -> Term
+locatedTextT (LocatedText sp t) = TList [spanT sp, text t]
 
 -- | The arguments of root ADR 0509 of a figure, written only when some is.
 placementT :: FigurePlacement -> Term
@@ -571,8 +579,21 @@ termFigure t =
     -- the arguments of root ADR 0509 are the eleventh, which a plugin may leave out
     [src, web, alt, wr, w, cap, pg, rot, nn, ol] -> termFigure (TList [src, web, alt, wr, w, cap, pg, rot, nn, ol, TList [TNull, TNull, TNull, TNull, TBool False, TNull]])
     [src, web, alt, wr, w, cap, pg, rot, nn, ol, pl] ->
-      Figure <$> asText src <*> asOpt asText web <*> asText alt <*> asOpt asEnum wr <*> asOpt asText w <*> (asList cap >>= traverse termBlock) <*> asOpt asNatural pg <*> asBool rot <*> asBool nn <*> asOpt asText ol <*> termPlacement pl
+      Figure <$> termFigureSource src <*> asOpt asText web <*> asText alt <*> asOpt asEnum wr <*> asOpt asText w <*> (asList cap >>= traverse termBlock) <*> asOpt asNatural pg <*> asBool rot <*> asBool nn <*> asOpt asText ol <*> termPlacement pl
     _ -> bad "図版"
+
+termFigureSource :: Term -> D FigureSource
+termFigureSource = \case
+  TString s -> pure (FigureFile s)
+  TList [TInt 0, body, opts] ->
+    FigureTikz <$> (asList body >>= traverse termLocatedText) <*> asOpt termLocatedText opts
+  _ -> bad "図版の取得元"
+
+termLocatedText :: Term -> D LocatedText
+termLocatedText t =
+  asList t >>= \case
+    [sp, s] -> LocatedText <$> termSpan sp <*> asText s
+    _ -> bad "位置付きの文字列"
 
 termPlacement :: Term -> D FigurePlacement
 termPlacement t =
