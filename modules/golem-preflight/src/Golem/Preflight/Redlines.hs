@@ -30,6 +30,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit, isHexDigit, ord)
+import Data.Either (lefts)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -418,7 +419,7 @@ and why: one that preflight reports as G09116, or an open one whose place
 is not confirmed on the manuscript.
 -}
 openTickets :: [(FilePath, Entry)] -> Map FilePath ByteString -> Either [(Text, Text)] [OpenTicket]
-openTickets es manuscripts = case [r | Left r <- results] of
+openTickets es manuscripts = case lefts results of
   [] -> Right [t | Right (Just t) <- results]
   stops -> Left stops
   where

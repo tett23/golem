@@ -62,7 +62,7 @@ import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromRight, partitionEithers)
+import Data.Either (fromRight, partitionEithers, rights)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, isPrefixOf, nub, partition, sort)
 import Data.Map.Strict (Map)
@@ -1826,7 +1826,7 @@ buildGalley request opts = do
                         (Nothing, _) -> Left (otId t, "プロジェクトにない原稿を指しています")
                         (_, Left why) -> Left (otId t, why)
                    in case [(rid, why) | Left (rid, why) <- map one ts] of
-                        [] -> Right ([t | Right t <- map one ts], [("redlines:" <> T.pack p, b) | (p, EntryBytes b) <- entries])
+                        [] -> Right (rights (map one ts), [("redlines:" <> T.pack p, b) | (p, EntryBytes b) <- entries])
                         stops -> Left (map refused stops)
           (bds, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
           case chosen of

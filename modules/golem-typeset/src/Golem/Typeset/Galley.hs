@@ -15,7 +15,7 @@ module Golem.Typeset.Galley
   )
 where
 
-import Data.List (sortOn)
+import Data.List (find, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
@@ -118,7 +118,7 @@ galleyMarks width vertical o pages =
           after = sortOn (\(_, _, sp, _) -> spanStart sp) [g | g@(_, _, sp, _) <- ofFile, spanStart sp >= gtStart t]
           before = sortOn (\(_, _, sp, _) -> negate (spanEnd sp)) [g | g@(_, _, sp, _) <- ofFile, spanEnd sp <= gtStart t]
        in if gtStart t < gtEnd t
-            then listToMaybe (filter meets ofFile)
+            then find meets ofFile
             else listToMaybe (filter (\(_, _, sp, _) -> spanStart sp <= gtStart t && gtStart t < spanEnd sp) ofFile <> after <> before)
     anchored = [(t, anchorOf t) | t <- goTickets o]
     numbered = zip [1 :: Int ..] (sortOn (\(t, (p, (i, _), _, _)) -> (p, i, gtStart t, gtId t)) [(t, a) | (t, Just a) <- anchored])

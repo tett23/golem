@@ -26,6 +26,7 @@ import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isDigit, isHexDigit, isUpper)
+import Data.Either (lefts, rights)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -265,7 +266,7 @@ or backwards, a date that is not RFC 3339.
 -}
 snapshotTickets :: Map Text (FileId, ByteString) -> Snapshot -> Either [(Text, Text)] [GalleyTicket]
 snapshotTickets manuscripts snap = case fileStops <> ticketStops of
-  [] -> Right [t | Right t <- results]
+  [] -> Right (rights results)
   stops -> Left stops
   where
     fileStops =
@@ -277,7 +278,7 @@ snapshotTickets manuscripts snap = case fileStops <> ticketStops of
       ]
     counts = Map.fromListWith (+) [(stkId t, 1 :: Int) | t <- snapTickets snap]
     results = map one (snapTickets snap)
-    ticketStops = [s | Left s <- results]
+    ticketStops = lefts results
     one t = do
       let stop why = Left (stkId t, why)
       when (Map.findWithDefault 0 (stkId t) counts > 1) $ stop "ID が重複しています"
