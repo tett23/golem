@@ -11,6 +11,8 @@ module Golem.Typeset.Box
     boxLinesAround,
     boxLineRange,
     boxAreaAt,
+    headingBoxAcross,
+    headingBoxInArea,
     Corners (..),
     cornerRadius,
     boxCorners,
@@ -75,6 +77,27 @@ boxAreaAt vertical ta areaTop across start end =
    in if vertical
         then Rect (rectX ta + rectW ta - areaTop - across) (rectY ta + rectH ta - measure + end) across (measure - start - end)
         else Rect (rectX ta + start) (rectY ta + rectH ta - areaTop - across) (measure - start - end) across
+
+{- | The box of a heading across its lines (root ADR 0720, I2): of a
+heading whose lines are m, the first at the offset o from the start of the
+face of its first grid line, a pitch q apart, the last of the size h, and
+of a padding d: where the box starts and how far across the lines it goes.
+The face of the heading is from t = o to b = o + (m − 1) × q + h, and the
+box from t − d to b + d.
+-}
+headingBoxAcross :: Sp -> Sp -> Int -> Sp -> Sp -> (Sp, Sp)
+headingBoxAcross offset pitch m size d =
+  let t = offset
+      b = offset + fromIntegral (max 1 m - 1) * pitch + size
+   in (t - d, b - t + 2 * d)
+
+{- | Whether the box of a heading is in the area of the grid lines the
+heading takes, its ends on those of the area included (root ADR 0720, I5):
+each as where it starts across the lines and how far it goes.
+-}
+headingBoxInArea :: (Sp, Sp) -> (Sp, Sp) -> Bool
+headingBoxInArea (areaStart, areaAcross) (boxStart, boxAcross) =
+  boxStart >= areaStart && boxStart + boxAcross <= areaStart + areaAcross
 
 -- | The radius of each corner of a part of a box, by the sides that meet there (docs/adr/0271).
 data Corners = Corners

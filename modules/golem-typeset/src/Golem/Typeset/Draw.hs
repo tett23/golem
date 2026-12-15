@@ -80,7 +80,7 @@ import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
-import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
+import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
@@ -2647,6 +2647,19 @@ drawColumn env p =
               let ids = [lid | (g, SLine lid) <- poSlots p, g >= bsFirst seg, g <= bsLast seg]
                   rect = boxAreaAt vertical ta (bsFirst seg - if freePlacement env then 0 else Sp (unSp (pgLinePitch geom - pgFontSize geom) `div` 2)) (bsLast seg - bsFirst seg) (bxStart bi) (bxEnd bi)
                   (painted, border) = boxMarks vertical rect (bxPaint bi) (bxFirst bi `elem` ids) (bxLast bi `elem` ids)
+            ]
+          {- the box of a heading under its lines (root ADR 0720): along the
+          line the whole measure of the column, across the lines the face of
+          the heading widened by the padding -}
+          <> concat
+            [ painted <> border
+            | (slot, SHeading lid m) <- poSlots p,
+              Just (paint, pad) <- [Map.lookup lid (plHeadingBoxes layout)],
+              Just hb <- [Map.lookup lid (plHeadings layout)],
+              Just sl <- [Map.lookup (lid + max 0 (m - 1)) (plLines layout)],
+              let (start, across) = headingBoxAcross (hbOffset hb) (hbPitch hb) m (slSize sl) pad
+                  rect = boxAreaAt vertical ta (blockStart env slot + start) across 0 0
+                  (painted, border) = boxMarks vertical rect paint True True
             ]
       figures = [(fid, figureRectAt geom n ta (figureStart env slot pf) pf, pf) | (slot, fid) <- placedFigures p, Just pf <- [Map.lookup fid (plFigures layout)]]
       {- a figure turned onto the page (golem-driver ADR 0034): its image

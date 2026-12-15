@@ -661,8 +661,23 @@ codeStyleChecks s =
                Zw _ -> [("G03006", "border-width は mm、pt、Q、H、in の寸法で書きます")]
                Abs x -> [("G03143", "border-width は 0 以上の寸法です") | x < 0]
            ]
+        -- the box of a heading, as that of a paragraph style (root ADR 0720)
+        <> [("G03143", "", headingKey l "padding", "padding は 0 以上の寸法です") | (l, HeadingStyle {hsPadding = Just p}) <- Map.toList (stHeadings s), negativeDim p]
+        <> [("G03143", "", headingKey l "border-radius", "border-radius は 0 以上の寸法です") | (l, HeadingStyle {hsBorderRadius = Just r}) <- Map.toList (stHeadings s), negativeDim r]
+        <> [ (code, "", headingKey l "border-width", m)
+           | (l, HeadingStyle {hsBorderWidth = Just w}) <- Map.toList (stHeadings s),
+             (code, m) <- case w of
+               Zw _ -> [("G03006", "border-width は mm、pt、Q、H、in の寸法で書きます")]
+               Abs x -> [("G03143", "border-width は 0 以上の寸法です") | x < 0]
+           ]
+        <> [ ("G03144", "", headingKey l (if isJust (hsRuleBefore h) then "rule-before" else "rule-after"), "見出し " <> T.pack (show l) <> " には囲みと罫線を一緒に書けません")
+           | (l, h) <- Map.toList (stHeadings s),
+             hasBox (headingBoxDef h),
+             isJust (hsRuleBefore h) || isJust (hsRuleAfter h)
+           ]
   ]
   where
+    headingKey l k = styleKeys ["headings", T.pack (show l), k]
     -- the rule the style writes, or else the key of the box it writes
     boxRulePath n d
       | isJust (psRuleBefore d) || isJust (psRuleAfter d) = firstWritten (paraKey n) (isJust (psRuleBefore d)) "rule-before" "rule-after"
@@ -903,6 +918,12 @@ styleReferenceChecks owner s =
             -- the swatch of a background (golem-driver ADR 0017)
             <> [(n, paraKey n "background", "段落スタイル " <> n <> " の background のスウォッチがありません: " <> c) | (n, ParaStyleDef {psBackground = Just (Just c)}) <- Map.toList ps, Map.notMember c (stSwatches s)]
             <> [(n, paraKey n "border", "段落スタイル " <> n <> " の border のスウォッチがありません: " <> c) | (n, ParaStyleDef {psBorder = Just (Just c)}) <- Map.toList ps, Map.notMember c (stSwatches s)]
+            -- the swatches of the box of a heading (root ADR 0720)
+            <> [ ("", styleKeys ["headings", T.pack (show l), k], "見出し " <> T.pack (show l) <> " の " <> k <> " のスウォッチがありません: " <> c)
+               | (l, h) <- Map.toList (stHeadings s),
+                 (k, Just (Just c)) <- [("background", hsBackground h), ("border", hsBorder h)],
+                 Map.notMember c (stSwatches s)
+               ]
             <> [("", styleKeys ["figures", "color"], "[figures] の color のスウォッチがありません: " <> c) | Just c <- [stFigureColor s], Map.notMember c (stSwatches s)]
             -- the swatch of a rule (golem-driver ADR 0028)
             <> [("", styleKeys ["notes", "rule", "color"], "[notes.rule] の color のスウォッチがありません: " <> c) | Just RuleSpec {rsColor = Just c} <- [stNotesRule s], Map.notMember c (stSwatches s)]

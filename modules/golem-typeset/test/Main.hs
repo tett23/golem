@@ -16,6 +16,7 @@ import FrameAlignSpec (frameAlignTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
+import HeadingBoxSpec (headingBoxTests)
 import LatinWordWidthSpec (latinWordWidthTests)
 import MemoSpec (memoTests)
 import NoBreakProductSpec (noBreakProductTests)
@@ -74,6 +75,7 @@ tests =
       testGroup "the fit of a tate-chu-yoko in its box (golem-driver ADR 0045)" tcyTests,
       testGroup "the shape and the colour of the wrap mark of inline code (golem-layout ADR 0042)" wrapMarkTests,
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
+      headingBoxTests,
       noBreakProductTests,
       latinWordWidthTests,
       positionEnumTests,
