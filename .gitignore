@@ -31,3 +31,11 @@ cabal.project.wasm-tests.local
 /scripts/browser/node_modules/
 # the font measure.sh copies into the benchmark of path drawing (root ADR 0439)
 /scripts/bench/path-drawing/fonts/
+# worktrees made inside the checkout, and the working files of AI sessions
+/.worktrees/
+/.claude/*
+!/.claude/settings.json
+!/.claude/skills/
+!/.claude/agents/
+!/.claude/commands/
+!/.claude/hooks/
