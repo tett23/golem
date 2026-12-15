@@ -1,0 +1,6 @@
+# The approved design of the fixture (root ADR 0670 I1).
+definition St.double 13092977682049184644
+statement St.C1_top 3986865049
+statement St.L1_double 1543866992
+statement St.L2_unused 720014397
+edge St.L1_double St.C1_top
