@@ -4,6 +4,7 @@ import Bibliography0475RoundtripSpec qualified
 import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
 import ColophonSpec qualified
+import GalleySettingsSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
 import Data.Bifunctor (bimap, first)
@@ -1074,6 +1075,7 @@ tests =
       tomlMessageTests,
       TomlMessageSpec.tests,
       ColophonSpec.tests,
+      GalleySettingsSpec.tests,
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
       MasterPagesSpec.tests,

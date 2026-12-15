@@ -1,0 +1,223 @@
+{- | golem build --galley (root ADR 0662): the galley set apart from the
+final layout, its redlines in the right column. Each test runs golem as a
+process in a project in a temporary directory, with the tickets of the
+fixtures of golem-preflight: three open redlines on one line.
+-}
+module GalleySpec (galleyTests) where
+
+import Control.Monad (forM_)
+import Data.Aeson (Value (..))
+import Data.Aeson qualified as Aeson
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BL
+import Data.List (isInfixOf, nub, sort)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Syntax.Sha256 (sha256)
+import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import Numeric (showHex)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
+import System.Exit (ExitCode (..))
+import System.FilePath (takeDirectory, (</>))
+import System.IO.Temp (withSystemTempDirectory)
+import System.Process (CreateProcess (..), readCreateProcessWithExitCode, proc)
+import Test.Tasty
+import Test.Tasty.HUnit
+
+galleyTests :: TestTree
+galleyTests =
+  testGroup
+    "golem build --galley (root ADR 0662)"
+    [ testCase "root_adr0662_a1_help: the options are in the help, and each is refused without the one before it, as an unknown option is" $ withProject "" $ \root -> do
+        (code, out, _) <- golemIn root ["build", "--help"]
+        code @?= ExitSuccess
+        mapM_
+          (\l -> assertBool l (l `isInfixOf` out))
+          [ "[--galley]",
+            "[--show-redlines]",
+            "[--galley-redlines FILE]",
+            "[galley] を反映したゲラの PDF と対応表を build/galley に書く",
+            "ゲラの欄外に未解決の赤字を載せる",
+            "指定した JSON の赤字だけをゲラに載せる",
+            "-h,--help"
+          ]
+        forM_
+          [ ["--show-redlines"],
+            ["--galley-redlines", "review.json"],
+            ["--galley", "--galley-redlines", "review.json"],
+            ["--show-redlines", "--galley-redlines", "review.json"],
+            ["--galley", "--target", "pdf"],
+            ["--galley", "--source-map"],
+            ["--galley", "--show-redlines", "--galley-redlines"],
+            ["--galley", "--unknown"]
+          ]
+          $ \args -> do
+            (c, o, err) <- golemIn root ("build" : args)
+            assertBool (show args <> err) (c == ExitFailure 2 && o == "" && err /= "")
+        doesDirectoryExist (root </> "build") >>= (@?= False),
+      testCase "root_adr0662_a1_isolation: the galley goes to build/galley with its map, and the final PDF stays byte for byte" $ withProject "" $ \root -> do
+        build root []
+        final <- BS.readFile (root </> "build/pdf/" <> pdfName)
+        build root ["--galley", "--show-redlines"]
+        BS.readFile (root </> "build/pdf/" <> pdfName) >>= (@?= final)
+        listDirectory (root </> "build/galley") >>= (@?= ["layout-map.json", pdfName]) . sort
+        m <- layoutMap root
+        lookupText "mode" m @?= Just "galley"
+        -- three redlines on one line fit the column: no page at the end
+        length (pagesOf m) @?= length (bodyPages m)
+        assertBool "the inputs name the tickets" (any ("redlines:.golem/redlines/" `T.isPrefixOf`) (inputNames m)),
+      testCase "root_adr0662_a1_isolation: no [galley] and every bundled value written give the same galley, and a size of the galley leaves the final PDF alone" $ do
+        plain <- withProject "" $ \root -> build root ["--galley"] >> BS.readFile (root </> "build/galley/" <> pdfName)
+        written <- withProject bundled $ \root -> build root ["--galley"] >> BS.readFile (root </> "build/galley/" <> pdfName)
+        written @?= plain
+        (finalPlain, galleyPlain) <- withProject "" $ \root -> do
+          build root []
+          build root ["--galley"]
+          (,) <$> BS.readFile (root </> "build/pdf/" <> pdfName) <*> BS.readFile (root </> "build/galley/" <> pdfName)
+        (finalBig, galleyBig) <- withProject "[galley]\nfont-size-pt = 14\nline-height-pt = 22\n" $ \root -> do
+          build root []
+          build root ["--galley"]
+          (,) <$> BS.readFile (root </> "build/pdf/" <> pdfName) <*> BS.readFile (root </> "build/galley/" <> pdfName)
+        finalBig @?= finalPlain
+        assertBool "the galley changed" (galleyBig /= galleyPlain),
+      testCase "root_adr0662_i1_margin: the redlines change neither the pages nor the rectangles of the body, and those that do not fit go to pages at the end" $ withProject "" $ \root -> do
+        build root ["--galley"]
+        none <- layoutMap root
+        build root ["--galley", "--show-redlines"]
+        three <- layoutMap root
+        bodyRuns three @?= bodyRuns none
+        length (pagesOf three) @?= length (pagesOf none)
+        -- forty long redlines on one line overflow the column
+        writeSnapshot root [ticket (T.pack ("rl-" <> show i)) 31 40 (T.replicate 200 "長") | i <- [1 .. 40 :: Int]]
+        build root ["--galley", "--show-redlines", "--galley-redlines", "review.json"]
+        many <- layoutMap root
+        bodyRuns many @?= bodyRuns none
+        assertBool "pages of redlines at the end" (length (pagesOf many) > length (pagesOf none)),
+      testCase "root_adr0662_i2_redlines: the tickets of .golem/redlines/ and the same redlines in a snapshot give the same PDF" $ withProject "" $ \root -> do
+        build root ["--galley", "--show-redlines"]
+        fromDirectory <- BS.readFile (root </> "build/galley/" <> pdfName)
+        writeSnapshot
+          root
+          [ ticket "rl-01937a2b-0000-7000-8000-000000000001" 31 40 "提案（表記）「始めて」→「初めて」",
+            ticket "rl-01937a2b-0000-7000-8000-000000000002" 40 46 "コメント（確認）",
+            ticket "rl-01937a2b-0000-7000-8000-000000000003" 64 70 "疑問（質問の本文）"
+          ]
+        build root ["--galley", "--show-redlines", "--galley-redlines", "review.json"]
+        BS.readFile (root </> "build/galley/" <> pdfName) >>= (@?= fromDirectory),
+      testCase "root_adr0662_i2_redlines: a snapshot of another manuscript, a duplicate ID, a range outside or a redline off the body stops the galley with the ID" $ withProject "" $ \root -> do
+        let refusedWith tickets files expected = do
+              writeSnapshotWith root files tickets
+              (c, _, err) <- golemIn root ["build", "--galley", "--show-redlines", "--galley-redlines", "review.json"]
+              assertBool err (c == ExitFailure 1 && "G07169" `isInfixOf` err && all (`isInfixOf` err) expected)
+        digest <- manuscriptDigest root
+        refusedWith [ticket "x" 0 1 "a"] [("chapters/02.gm", T.replicate 64 "0")] ["chapters/02.gm"]
+        refusedWith [ticket "d" 0 1 "a", ticket "d" 2 3 "b"] [("chapters/02.gm", digest)] ["d"]
+        refusedWith [ticket "far" 0 9999 "a"] [("chapters/02.gm", digest)] ["far"]
+        -- the heading mark # is not drawn
+        refusedWith [ticket "mark" 0 1 "a"] [("chapters/02.gm", digest)] ["mark"]
+        doesFileExist (root </> "build/galley/" <> pdfName) >>= (@?= False),
+      testCase "root_adr0662_i2_cache: a galley after an edit is the galley of a fresh project of the edit" $ do
+        let edited = "# 第二章\n\n吾輩はここで始めて人間というものを見た。\n\nもう一つの段落。\n"
+        again <- withProject "" $ \root -> do
+          build root ["--galley"]
+          BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 edited)
+          build root ["--galley"]
+          BS.readFile (root </> "build/galley/" <> pdfName)
+        fresh <- withProject "" $ \root -> do
+          BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 edited)
+          build root ["--galley"]
+          BS.readFile (root </> "build/galley/" <> pdfName)
+        again @?= fresh
+    ]
+
+-- | The PDF of the book of the test manifest.
+pdfName :: FilePath
+pdfName = "urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
+
+-- | The bundled values, all written.
+bundled :: Text
+bundled = "[galley]\npaper = \"A4\"\nwriting-mode = \"horizontal\"\ncolumns = 1\nfont-size-pt = 11\nline-height-pt = 18\nmargin-mm = [20, 20, 20, 20]\nredline-width-mm = 40\nredline-gap-mm = 5\n"
+
+-- | A project of chapters/02.gm and the open tickets of the fixture, with more of style.toml.
+withProject :: Text -> (FilePath -> IO a) -> IO a
+withProject more act = withSystemTempDirectory "golem-galley" $ \root -> do
+  latin <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+  ja <- BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
+  let fixture = "../golem-preflight/test/fixtures/redlines/open-kinds"
+      write p c = createDirectoryIfMissing True (takeDirectory (root </> p)) >> BS.writeFile (root </> p) c
+      style =
+        "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 30\nlines = 30\nline-pitch = \"15pt\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\nja = \"fonts/ja.otf\"\n\n"
+  write "fonts/latin.otf" latin
+  write "fonts/ja.otf" ja
+  write "manifest.toml" (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"], tmChapters = ["chapters/02.gm"]}))
+  write "style.toml" (TE.encodeUtf8 (style <> more))
+  BS.readFile (fixture </> "chapters/02.gm") >>= write "chapters/02.gm"
+  tickets <- listDirectory (fixture </> ".golem/redlines")
+  forM_ tickets $ \t -> BS.readFile (fixture </> ".golem/redlines" </> t) >>= write (".golem/redlines" </> t)
+  act root
+
+-- | golem in a directory: the exit code, stdout and stderr.
+golemIn :: FilePath -> [String] -> IO (ExitCode, String, String)
+golemIn dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir} ""
+
+-- | golem build with the arguments, which must succeed.
+build :: FilePath -> [String] -> IO ()
+build root args = do
+  (c, _, err) <- golemIn root ("build" : args)
+  assertEqual err ExitSuccess c
+
+manuscriptDigest :: FilePath -> IO Text
+manuscriptDigest root = T.pack . concatMap (\w -> let s = showHex w "" in if length s == 1 then '0' : s else s) . BS.unpack . sha256 <$> BS.readFile (root </> "chapters/02.gm")
+
+-- | A ticket of the snapshot by the editor of the fixture.
+ticket :: Text -> Int -> Int -> Text -> Value
+ticket i s e t =
+  Object
+    ( KM.fromList
+        [ ("id", String i),
+          ("file", String "chapters/02.gm"),
+          ("start", Number (fromIntegral s)),
+          ("end", Number (fromIntegral e)),
+          ("author", String "編集者の名前"),
+          ("created_at", String "2026-12-01T10:00:00+09:00"),
+          ("text", String t)
+        ]
+    )
+
+writeSnapshot :: FilePath -> [Value] -> IO ()
+writeSnapshot root ts = manuscriptDigest root >>= \d -> writeSnapshotWith root [("chapters/02.gm", d)] ts
+
+writeSnapshotWith :: FilePath -> [(Text, Text)] -> [Value] -> IO ()
+writeSnapshotWith root files ts =
+  BL.writeFile (root </> "review.json") . Aeson.encode . Object $
+    KM.fromList [("version", Number 1), ("files", Object (KM.fromList [(Key.fromText k, String v) | (k, v) <- files])), ("tickets", Aeson.toJSON ts)]
+
+layoutMap :: FilePath -> IO Value
+layoutMap root = BS.readFile (root </> "build/galley/layout-map.json") >>= maybe (assertFailure "layout-map.json") pure . Aeson.decodeStrict'
+
+lookupText :: Text -> Value -> Maybe Text
+lookupText k = \case
+  Object o | Just (String t) <- KM.lookup (Key.fromText k) o -> Just t
+  _ -> Nothing
+
+arrayOf :: Text -> Value -> [Value]
+arrayOf k = \case
+  Object o | Just a <- KM.lookup (Key.fromText k) o, Aeson.Success xs <- Aeson.fromJSON a -> xs
+  _ -> []
+
+pagesOf :: Value -> [Value]
+pagesOf = arrayOf "pages"
+
+inputNames :: Value -> [Text]
+inputNames m = [t | i <- arrayOf "inputs" m, Just t <- [lookupText "name" i]]
+
+-- | The runs of the body: their pages, rectangles and sources.
+bodyRuns :: Value -> [Value]
+bodyRuns m = [Object (KM.filterWithKey (\k _ -> k `elem` ["page", "rect", "sources", "column"]) o) | r@(Object o) <- arrayOf "runs" m, lookupText "role" r == Just "body"]
+
+-- | The pages with a run of the body.
+bodyPages :: Value -> [Value]
+bodyPages m = nub [p | Object o <- bodyRuns m, Just p <- [KM.lookup "page" o]]

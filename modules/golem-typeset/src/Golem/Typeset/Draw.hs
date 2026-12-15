@@ -7,6 +7,7 @@ module Golem.Typeset.Draw
     PdfComposition,
     preparePdfComposition,
     renderPdfOutputsWithComposition,
+    renderGalleyPdf,
     headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
@@ -82,6 +83,7 @@ import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
+import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..), GalleyOverlay (..), GalleyTicket (..), galleyMarks)
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
@@ -112,7 +114,13 @@ renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsWithVersions pr
 
 -- | Write the selected PDFs with the resolved print and screen versions, in that order.
 renderPdfOutputsWithVersions :: Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsWithVersions printed screen (printVersion, screenVersion) = renderPdfOutputsUsing Nothing (PdfOutputs printed screen printVersion screenVersion)
+renderPdfOutputsWithVersions printed screen (printVersion, screenVersion) = renderPdfOutputsUsing Nothing (PdfOutputs printed screen printVersion screenVersion Nothing)
+
+{- | The galley (root ADR 0662): the PDF of the layout of the input, with
+the line numbers and the redlines of the overlay drawn over its pages.
+-}
+renderGalleyPdf :: GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderGalleyPdf overlay = renderPdfOutputsUsing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) []
 
 -- | A composition shared by outputs whose layout inputs, including marks, agree.
 data PdfComposition = PdfComposition
@@ -154,12 +162,12 @@ memoPdfActionWith action = do
 -- | The legacy writer and its checks, with an independently shared composition.
 renderPdfOutputsWithComposition :: PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
 renderPdfOutputsWithComposition shared printed screen (printVersion, screenVersion) =
-  renderPdfOutputsUsing (Just shared) (PdfOutputs printed screen printVersion screenVersion)
+  renderPdfOutputsUsing (Just shared) (PdfOutputs printed screen printVersion screenVersion Nothing)
 
 {- | Which PDFs are written from one layout (root ADRs 0431, 0686):
 that for print, that for the screen with its PDF/UA, and their versions.
 -}
-data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart)) !PdfVersion !PdfVersion
+data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart)) !PdfVersion !PdfVersion !(Maybe GalleyOverlay)
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -265,7 +273,7 @@ masterFlowText provider input = case checkedGeometry inp of
 screen last (root ADR 0431).
 -}
 renderPdfOutputsUsing :: Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing shared (PdfOutputs printed screen printVersion screenVersion) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing shared (PdfOutputs printed screen printVersion screenVersion galley) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
@@ -295,7 +303,7 @@ renderPdfOutputsUsing shared (PdfOutputs printed screen printVersion screenVersi
                   Right (halftones, moireNotices) -> do
                     -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                     screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                    let (used, printStops, overfull, missingFeatures, finish, firstUses) = writeDocumentView printed version printVersion (PrintPdf halftones) inp geom fonts layout intent
+                    let (used, printStops, overfull, missingFeatures, finish, firstUses) = writeDocumentViewWith galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent
                         screenView = [writeDocumentView False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
                         stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _, _) <- screenView])
                     {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
@@ -759,7 +767,11 @@ used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
 writeDocumentView :: Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View), Map (P.FontRef, Int) SrcSpan)
-writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 intent =
+writeDocumentView = writeDocumentViewWith Nothing
+
+-- | 'writeDocumentView' with what the galley draws over the pages (root ADR 0662).
+writeDocumentViewWith :: Maybe GalleyOverlay -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View), Map (P.FontRef, Int) SrcSpan)
+writeDocumentViewWith galley printed version outputVersion variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
         PrintPdf _ -> (inp0, layout0, False)
@@ -801,7 +813,9 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
             deFrameImageRefs = Map.fromList frameRasters
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
-      drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
+      laidOut = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
+      -- the line numbers and the redlines of the galley over the pages (root ADR 0662)
+      (drawn, galleyStops) = maybe (laidOut, []) (galleyPages env laidOut) galley
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per source digest and page (root ADR 0531)
@@ -961,6 +975,8 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
         [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) (sourceRuns (Map.keysSet (projectSources (piProject inp))) pd))
         | (n, pg, ps, pd) <- zip4 [1 ..] pdfPages (pagesOf (plPages layout)) drawn
         ]
+          -- the pages of redlines of the galley: the columns of the geometry, with no run of the body (root ADR 0662)
+          <> [V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsFor geom n)) [] | (n, pg) <- drop (length laidOut) (zip [1 ..] pdfPages)]
       columnsOfPage n = \case
         p : _ | poColumnSet p /= deBaseSet env -> columnSetRects geom n (poColumnSet p)
         _ -> columnsFor geom n
@@ -990,7 +1006,7 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
           (mkSpan (projectManifestFile (piProject inp)) 0 0)
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
-   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish, firstUses)
+   in (used, privateUse <> orphans <> destErrors <> galleyStops, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish, firstUses)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -2724,6 +2740,46 @@ hiddenMarks env n =
     style = piStyle (deInput env)
     body = bodyRole style
     styleSpan = mkSpan (piStyleFile (deInput env)) 0 0
+
+{- | The pages of the galley (root ADR 0662): each page with the numbers of
+its lines of the body and its redlines drawn after everything else, as
+artifacts, and the pages of the redlines that do not fit after the last;
+and G07169 for each redline with no glyph of the body to tie it to.
+-}
+galleyPages :: DrawEnv -> [PageDrawn] -> GalleyOverlay -> ([PageDrawn], [Diagnostic])
+galleyPages env pds o =
+  ( zipWith (\pd ms -> let (cs, us) = drawMarks ms in pd {pdContent = pdContent pd <> cs, pdUses = pdUses pd <> us}) pds (gdPages result)
+      <> [ PageDrawn cs us [] [] [] False n [] [] [] []
+         | (n, ms) <- zip [length pds + 1 ..] (gdMore result),
+           let (cs, us) = drawMarks ms
+         ],
+    [ diagnostic "G07169" Error (mkSpan (gtFile t) (gtStart t) (gtEnd t)) ("赤字 " <> gtId t <> " をゲラに載せられません: " <> why)
+    | (rid, why) <- gdStops result,
+      t <- take 1 [t | t <- goTickets o, gtId t == rid]
+    ]
+  )
+  where
+    result = galleyMarks width (pgVertical (deGeom env)) o (map bodyLines pds)
+    -- the lines of the columns, not drawn again, with the places of their glyphs
+    bodyLines pd =
+      [ GalleyLine r [(sp, guBox u) | u <- us, sp <- maybe [guSpan u] catMaybes (guOrigins u)]
+      | ((rec, us), Just _) <- zip (pdLines pd) (pdLineColumns pd),
+        not (lrCopy rec),
+        Just r <- [lrRect rec]
+      ]
+    fonts = deFonts env
+    style = piStyle (deInput env)
+    body = bodyRole style
+    styleSpan = mkSpan (piStyleFile (deInput env)) 0 0
+    look size = (plainLook body size) {lkNominalSize = size}
+    width size txt = sum [toSp size (shAdvance g) | c <- T.unpack txt, g <- lfShape fonts (shapingOf (lfRoleFeatures fonts) False (look size) c) (T.singleton c)]
+    red = P.Swatch 0 100 100 0
+    drawMarks ms = let parts = map drawMark ms in (concatMap fst parts, concatMap snd parts)
+    drawMark = \case
+      GalleyText size at isRed txt ->
+        first (pure . P.Artifact P.Pagination . (\marks -> if isRed then [P.Saved (P.SetColor red : marks)] else marks)) $
+          runAtU env (SourceGrid, V.PartBase, styleSpan, Nothing) (look size) False False 0 at txt
+      GalleyRule r -> ([P.Artifact P.Layout [P.Saved [P.SetColor red, P.Rule r]]], [])
 
 masterMarks :: DrawEnv -> Int -> Bool -> Maybe MasterGeometry -> [Text] -> [(LineRec, ([P.Content], [GlyphUse]))]
 masterMarks env n blank master headLines = case master of

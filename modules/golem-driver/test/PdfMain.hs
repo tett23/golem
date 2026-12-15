@@ -21,6 +21,7 @@ import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
 import QuoteSpec (quoteTests)
+import GalleySnapshotSpec (galleySnapshotTests)
 import RedlinesSpec (redlinesTests)
 import RegexBoxSpec (regexBoxTests)
 import ScriptsSpec (scriptsTests)
@@ -90,6 +91,7 @@ tests =
       testGroup "kerning, proportional metrics and baseline shift (docs/adr/0020)" characterFeatureTests,
       testGroup "the plates of the PDF and G09019 to G09021 (docs/adr ADR 0232)" platesTests,
       redlinesTests,
+      galleySnapshotTests,
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
       FontInstanceSpec.tests

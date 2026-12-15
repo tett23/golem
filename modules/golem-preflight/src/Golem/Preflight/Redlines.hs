@@ -10,6 +10,8 @@ module Golem.Preflight.Redlines
   ( Entry (..),
     Check (..),
     Finding (..),
+    OpenTicket (..),
+    openTickets,
     redlinesDir,
     ticketTargets,
     findings,
@@ -393,6 +395,57 @@ findings es manuscripts = mapMaybe one (sortOn fst es)
               (Resolved, _) -> Nothing
               (Open, sp) -> Just (finding "G09115" "未解決" sp)
               (Unverified why, _) -> Just (finding "G09116" why Nothing)
+
+{- | An open ticket whose place on the manuscript is confirmed, as the
+galley prints it (root ADR 0662): its ID, the manuscript, the UTF-8 byte
+range, the name of its author, when it was raised, and its text: the kind
+and the intent, and before and after for a proposal.
+-}
+data OpenTicket = OpenTicket
+  { otId :: !Text,
+    otFile :: !Text,
+    otStart :: !Int,
+    otEnd :: !Int,
+    otAuthor :: !Text,
+    otCreatedAt :: !Text,
+    otText :: !Text
+  }
+  deriving stock (Eq, Show)
+
+{- | The open tickets of the listing, in the UTF-8 order of their paths, or
+each ticket that stops the galley with its ID (its path when it has none)
+and why: one that preflight reports as G09116, or an open one whose place
+is not confirmed on the manuscript.
+-}
+openTickets :: [(FilePath, Entry)] -> Map FilePath ByteString -> Either [(Text, Text)] [OpenTicket]
+openTickets es manuscripts = case [r | Left r <- results] of
+  [] -> Right [t | Right (Just t) <- results]
+  stops -> Left stops
+  where
+    results = map one (sortOn fst es)
+    one (p, EntryUnreadable why) = Left (T.pack p, why)
+    one (p, EntryBytes b) = case parseTicket p b of
+      Left (rid, why) -> Left (fromMaybe (T.pack p) rid, why)
+      Right tk -> case judge manuscripts tk of
+        (Resolved, _) -> Right Nothing
+        (Unverified why, _) -> Left (tkId tk, why)
+        (Open, Just (s, e))
+          | (object "anchor" (tkTop tk) >>= text "state") == Just "confirmed" -> Right (Just (opened tk s e))
+        (Open, _) -> Left (tkId tk, "位置が確定していません")
+    opened tk s e =
+      let top = tkTop tk
+          field k = fromMaybe "" (text k top)
+          label = case text "kind" top of
+            Just "suggestion" -> "提案"
+            Just "comment" -> "コメント"
+            _ -> "疑問"
+          exact = fromMaybe "" (object "anchor" top >>= text "exact")
+          intent = if T.null (field "intent") then "" else "（" <> field "intent" <> "）"
+          body
+            | text "kind" top == Just "suggestion" = "「" <> exact <> "」→「" <> field "suggestion_text" <> "」"
+            | T.null (field "suggestion_text") = ""
+            | otherwise = "：" <> field "suggestion_text"
+       in OpenTicket (tkId tk) (field "target_file") s e (fromMaybe "" (object "author" top >>= text "name")) (field "created_at") (label <> intent <> body)
 
 -- | G09116 when the tickets listed after the check differ from the ones checked.
 changedDuring :: [(FilePath, Entry)] -> [(FilePath, Entry)] -> [Finding]
