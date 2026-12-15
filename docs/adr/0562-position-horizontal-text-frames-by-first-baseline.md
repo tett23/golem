@@ -1,6 +1,6 @@
 # ADR 0562: 横組みテキストフレームを最初の行のベースラインで置く
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
