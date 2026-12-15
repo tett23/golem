@@ -3627,7 +3627,7 @@ renderPrintingTemplate field = foldMap $ \case
 each key as written and Nothing for a key not written. A number is in
 points or millimetres as its key says; the decoder rejects a column count
 that is not a positive integer and a size that is not a positive number
-(G03398), and the final layout never reads it.
+(G03424), and the final layout never reads it.
 -}
 data GalleySection = GalleySection
   { gsPaper :: !(Maybe Text),
@@ -3647,20 +3647,20 @@ instance FromValue GalleySection where
     paper <- optKeyOf "paper" $ \case
       Text' l t
         | t `elem` map fst pageSizes -> pure t
-        | otherwise -> failAtCode l "G03398" (T.unpack ("[galley] の paper は判型の名前です: " <> T.intercalate "、" (map fst pageSizes)))
-      v -> failAtCode (valueAnn v) "G03398" "[galley] の paper は判型の名前です"
+        | otherwise -> failAtCode l "G03424" (T.unpack ("[galley] の paper は判型の名前です: " <> T.intercalate "、" (map fst pageSizes)))
+      v -> failAtCode (valueAnn v) "G03424" "[galley] の paper は判型の名前です"
     mode <- optKeyOf "writing-mode" $ \case
       Text' _ "horizontal" -> pure False
       Text' _ "vertical" -> pure True
-      v -> failAtCode (valueAnn v) "G03398" "[galley] の writing-mode は horizontal か vertical です"
+      v -> failAtCode (valueAnn v) "G03424" "[galley] の writing-mode は horizontal か vertical です"
     columns <- optKeyOf "columns" $ \v -> case v of
       Integer' _ n | n >= 1 && n <= toInteger maxNaturalInt -> pure (fromInteger n)
-      _ -> failAtCode (valueAnn v) "G03398" "[galley] の columns は 1 以上の整数です"
+      _ -> failAtCode (valueAnn v) "G03424" "[galley] の columns は 1 以上の整数です"
     fontSize <- optKeyOf "font-size-pt" (positive "font-size-pt")
     lineHeight <- optKeyOf "line-height-pt" (positive "line-height-pt")
     margin <- optKeyOf "margin-mm" $ \v -> case v of
       List' _ [a, b, c, d] -> (,,,) <$> positive "margin-mm" a <*> positive "margin-mm" b <*> positive "margin-mm" c <*> positive "margin-mm" d
-      _ -> failAtCode (valueAnn v) "G03398" "[galley] の margin-mm は上、右、下、左の四つの正の数です"
+      _ -> failAtCode (valueAnn v) "G03424" "[galley] の margin-mm は上、右、下、左の四つの正の数です"
     width <- optKeyOf "redline-width-mm" (positive "redline-width-mm")
     gap <- optKeyOf "redline-gap-mm" (positive "redline-gap-mm")
     pure (GalleySection paper mode columns fontSize lineHeight margin width gap)
@@ -3668,7 +3668,7 @@ instance FromValue GalleySection where
       positive key = \case
         Integer' _ n | n > 0 -> pure (fromInteger n)
         Double' _ d | d > 0, not (isInfinite d), [(r, "")] <- readSigned readFloat (show d) -> pure r
-        v -> failAtCode (valueAnn v) "G03398" (T.unpack ("[galley] の " <> key <> " は正の数です"))
+        v -> failAtCode (valueAnn v) "G03424" (T.unpack ("[galley] の " <> key <> " は正の数です"))
 
 newtype TocSec = TocSec (Maybe Text)
 

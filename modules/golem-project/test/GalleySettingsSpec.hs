@@ -46,16 +46,16 @@ tests =
       testCase "root_adr0662_a1_isolation: every key over the bundled one" $
         resolveGalley fid "[galley]\npaper = \"B5\"\nwriting-mode = \"vertical\"\ncolumns = 2\nfont-size-pt = 9.5\nline-height-pt = 16\nmargin-mm = [15, 10, 15, 10.5]\nredline-width-mm = 35\nredline-gap-mm = 4\n"
           @?= Right (Galley "B5" True 2 9.5 16 (15, 10, 15, 10.5) 35 4),
-      testCase "root_adr0662_a1_isolation: a column count or a size that is not positive is G03398 at its value" $ do
+      testCase "root_adr0662_a1_isolation: a column count or a size that is not positive is G03424 at its value" $ do
         let src = "[galley]\ncolumns = 0\n"
-        codesAt (resolveGalley fid src) @?= [("G03398", T.length "[galley]\ncolumns = ")]
-        codesAt (parseStyle fid "[galley]\nfont-size-pt = -1\n") @?= [("G03398", T.length "[galley]\nfont-size-pt = ")]
-        codesAt (parseStyle fid "[galley]\nmargin-mm = [1, 2, 3]\n") @?= [("G03398", T.length "[galley]\nmargin-mm = ")]
-        codesAt (parseStyle fid "[galley]\npaper = \"A3\"\n") @?= [("G03398", T.length "[galley]\npaper = ")],
+        codesAt (resolveGalley fid src) @?= [("G03424", T.length "[galley]\ncolumns = ")]
+        codesAt (parseStyle fid "[galley]\nfont-size-pt = -1\n") @?= [("G03424", T.length "[galley]\nfont-size-pt = ")]
+        codesAt (parseStyle fid "[galley]\nmargin-mm = [1, 2, 3]\n") @?= [("G03424", T.length "[galley]\nmargin-mm = ")]
+        codesAt (parseStyle fid "[galley]\npaper = \"A3\"\n") @?= [("G03424", T.length "[galley]\npaper = ")],
       testCase "root_adr0662_a1_isolation: an unknown key of [galley] is G03006 at the key" $
         map fst (codesAt (parseStyle fid "[galley]\nfont-size = 12\n")) @?= ["G03006"],
-      testCase "root_adr0662_a1_isolation: a format that leaves no text area is G03398 at [galley]" $ do
+      testCase "root_adr0662_a1_isolation: a format that leaves no text area is G03424 at [galley]" $ do
         -- at the name of the table
-        codesAt (resolveGalley fid "[galley]\nmargin-mm = [20, 100, 20, 100]\n") @?= [("G03398", 1)]
-        codesAt (resolveGalley fid "\n[galley]\nfont-size-pt = 20\nline-height-pt = 12\n") @?= [("G03398", 2)]
+        codesAt (resolveGalley fid "[galley]\nmargin-mm = [20, 100, 20, 100]\n") @?= [("G03424", 1)]
+        codesAt (resolveGalley fid "\n[galley]\nfont-size-pt = 20\nline-height-pt = 12\n") @?= [("G03424", 2)]
     ]

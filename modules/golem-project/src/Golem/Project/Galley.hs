@@ -81,14 +81,14 @@ newtype GalleyOnly = GalleyOnly (Maybe GalleySection)
 instance FromValue GalleyOnly where
   fromValue = parseTableFromValue (GalleyOnly <$> optKey "galley")
 
--- | [galley] of a style.toml, or its errors (G03398).
+-- | [galley] of a style.toml, or its errors (G03424).
 sectionOf :: FileId -> Text -> Either [Diagnostic] (Maybe GalleySection)
-sectionOf fid src = (\(GalleyOnly s) -> s) <$> decodeStrictWith styleSchema "G03398" (const "G03398") fid src
+sectionOf fid src = (\(GalleyOnly s) -> s) <$> decodeStrictWith styleSchema "G03424" (const "G03424") fid src
 
 {- | The format of the galley of a project: the bundled values with those
 [galley] of its style.toml writes over them, key by key. A format that
 leaves no line or no character, or whose pitch is below the size of the
-type, is G03398 at [galley], or at the start of style.toml without it.
+type, is G03424 at [galley], or at the start of style.toml without it.
 -}
 resolveGalley :: FileId -> Text -> Either [Diagnostic] Galley
 resolveGalley fid src = do
@@ -108,7 +108,7 @@ resolveGalley fid src = do
           }
       area = galleyArea galley
       at = styleSpanAt fid src [ScopeKey "galley"]
-      refuse = Left . pure . diagnostic "G03398" Error at
+      refuse = Left . pure . diagnostic "G03424" Error at
   if gaLineHeightPt galley < gaFontSizePt galley
     then refuse "[galley] の line-height-pt は font-size-pt 以上にしてください"
     else

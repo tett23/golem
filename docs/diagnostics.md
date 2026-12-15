@@ -12425,32 +12425,6 @@ body-frame が、そのマスターページの frames にありません
 
 字を一つずつ別の要素に分けて書く。
 
-## G03398
-
-ゲラの書式が正しくありません
-
-- 重大度: エラー
-- 状態: 使用中
-
-### 意味
-
-`style.toml` の `[galley]` の値が、ゲラの書式として読めない（[root ADR 0662](adr/0662-galley-output.md)）。
-`paper` が判型の名前でない、`writing-mode` が `horizontal` でも `vertical` でもない、`columns` が 1 以上の整数でない、寸法が正の数でない、`margin-mm` が正の数四つの配列でない場合は、`style.toml` を読むときに値の位置に出す。
-同梱の `galley/style.toml` に `[galley]` を重ねた書式で、行送りが本文の大きさより小さい場合と、本文の領域に一行の字数か行数が 1 も残らない場合は、`golem build --galley` が `[galley]` の位置（`[galley]` がなければ `style.toml` の先頭）に出す。
-
-- メッセージ: `[galley] の <キー> は正の数です` など、`[galley] の line-height-pt は font-size-pt 以上にしてください`、`[galley] の指定では本文の領域が残りません（一行の字数 <字数>、行数 <行数>）`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types` と `Golem.Project.Galley`）
-- ADR: [root ADR 0662](adr/0662-galley-output.md)
-
-### 主な原因
-
-- 余白や赤字の欄を広げすぎて、本文の領域が残らない。
-- 寸法に単位付きの文字列を書いた。`[galley]` の寸法は、キーの名前が示す単位の数で書く。
-
-### 直し方
-
-値を正の数にし、余白、赤字の欄、本文の大きさを、本文の領域が残るように小さくする。
-
 ## G03420
 
 出版プロファイルの書き方が正しくありません
@@ -12554,6 +12528,32 @@ Golem は組版を始めず、`publication.lock.json` を書き換えない。
 メッセージの違いが意図したものか確かめる。
 意図した変更なら、`publication.lock.json` を消して実行し直し、今の入力で固定し直す。
 意図しない変更なら、ファイルを固定したときの内容に戻す。
+
+## G03424
+
+ゲラの書式が正しくありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` の `[galley]` の値が、ゲラの書式として読めない（[root ADR 0662](adr/0662-galley-output.md)）。
+`paper` が判型の名前でない、`writing-mode` が `horizontal` でも `vertical` でもない、`columns` が 1 以上の整数でない、寸法が正の数でない、`margin-mm` が正の数四つの配列でない場合は、`style.toml` を読むときに値の位置に出す。
+同梱の `galley/style.toml` に `[galley]` を重ねた書式で、行送りが本文の大きさより小さい場合と、本文の領域に一行の字数か行数が 1 も残らない場合は、`golem build --galley` が `[galley]` の位置（`[galley]` がなければ `style.toml` の先頭）に出す。
+
+- メッセージ: `[galley] の <キー> は正の数です` など、`[galley] の line-height-pt は font-size-pt 以上にしてください`、`[galley] の指定では本文の領域が残りません（一行の字数 <字数>、行数 <行数>）`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types` と `Golem.Project.Galley`）
+- ADR: [root ADR 0662](adr/0662-galley-output.md)
+
+### 主な原因
+
+- 余白や赤字の欄を広げすぎて、本文の領域が残らない。
+- 寸法に単位付きの文字列を書いた。`[galley]` の寸法は、キーの名前が示す単位の数で書く。
+
+### 直し方
+
+値を正の数にし、余白、赤字の欄、本文の大きさを、本文の領域が残るように小さくする。
 
 ## G04001
 
