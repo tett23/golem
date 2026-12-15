@@ -1,0 +1,5 @@
+import choose::*
+allResults
+firstOnly
+tryDiv 7 2
+tryDiv 7 0

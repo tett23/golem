@@ -1,0 +1,12 @@
+pub data Book = Book {
+  title :: String,
+  pages :: Nat,
+  price :: Rat
+} deriving (Eq, Show)
+
+pub withTax :: Book -> Book
+withTax b = Book {
+  title = b.title,
+  pages = b.pages,
+  price = b.price * 1.1
+}

@@ -1,0 +1,6 @@
+error[E01009]: expected a declaration
+  --> deriving-newline.emet:2:3
+  |
+2 |   deriving (Eq)
+  |   ^^^^^^^^
+exit=1

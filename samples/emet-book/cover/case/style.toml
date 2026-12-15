@@ -1,0 +1,115 @@
+# 表紙（カバーの下の本の表紙）。左から、表4 182 mm、背 13.5 mm、表1 182 mm。
+# 本文の判型は 182 × 232 mm で、背幅は本文のページ数から求めた値に合わせる。
+[page]
+size = { width = "377.5mm", height = "232mm" }
+writing-mode = "horizontal"
+layout = "single"
+bleed = "3mm"
+
+[page.grid]
+font-size = "26.645pt"
+characters = 40
+lines = 15
+line-pitch = "43.8pt"
+alignment = "free"
+position = { top = "0mm", left = "0mm" }
+
+[fonts.body]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.serif]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color.swatches]
+night = { cmyk = [100, 90, 20, 45] }
+deep = { cmyk = [95, 60, 30, 20] }
+teal = { cmyk = [85, 0, 45, 5] }
+sky = { cmyk = [45, 10, 0, 0] }
+mist = { cmyk = [20, 5, 5, 0] }
+paper = { cmyk = [0, 0, 0, 0] }
+grid = { cmyk = [60, 45, 0, 30] }
+
+[character-styles.light]
+color = "paper"
+
+[character-styles.ink]
+color = "night"
+
+[character-styles.on-band]
+color = "paper"
+
+[character-styles.glow]
+color = "teal"
+
+[paragraph-styles.body]
+size = "9pt"
+line-pitch = "15pt"
+
+[paragraph-styles.author]
+font = "heading"
+size = "12pt"
+line-pitch = "16pt"
+align = "center"
+regex-styles = [{ pattern = '.+', style = "ink" }]
+
+[paragraph-styles.spine]
+font = "heading"
+size = "12pt"
+line-pitch = "14pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[paragraph-styles.spine-small]
+font = "heading"
+size = "10pt"
+line-pitch = "12pt"
+regex-styles = [{ pattern = '.+', style = "on-band" }]
+
+[gradients.mist]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "238mm"]
+stops = [{ at = 0, color = "paper" }, { at = 1, color = "mist" }]
+
+[gradients.band]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "238mm"]
+stops = [{ at = 0, color = "teal" }, { at = 1, color = "deep" }]
+
+[paths.ground]
+path = "M -3 -3 L 380.5 -3 L 380.5 235 L -3 235 Z"
+fill = "gradient:mist"
+
+[paths.spine-band]
+path = "M 182 -3 L 195.5 -3 L 195.5 235 L 182 235 Z"
+fill = "gradient:band"
+
+[frames.title]
+x = "211.5mm"
+y = "150mm"
+width = "150mm"
+height = "12mm"
+paragraph-style = "author"
+
+[frames.spine-title]
+x = "185.25mm"
+y = "18mm"
+width = "7mm"
+height = "150mm"
+writing-mode = "vertical"
+paragraph-style = "spine-small"
+
+[masters.case]
+paths = ["ground", "spine-band"]

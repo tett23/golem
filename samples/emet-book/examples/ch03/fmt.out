@@ -1,0 +1,5 @@
+import std::List
+pub twice :: Int -> Int
+twice x = x * 2
+helper :: Int -> Int
+helper y = 3

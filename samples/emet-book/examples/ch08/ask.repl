@@ -1,0 +1,7 @@
+import ask::*
+runAsk 5
+runTwo
+handle addAsked 1 with { Ask.ask _ -> resume 100 }
+addAsked 1
+:type addAsked
+:type runAsk

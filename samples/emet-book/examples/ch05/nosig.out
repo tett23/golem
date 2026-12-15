@@ -1,0 +1,12 @@
+error[E01005]: missing top-level type signature for `twice`
+  --> nosig.emet:1:1
+  |
+1 | twice x = x * 2
+  | ^^^^^^^^^^^^^^^
+
+error[E02102]: unbound identifier `twice`
+  --> nosig.emet:4:8
+  |
+4 | four = twice 2
+  |        ^^^^^
+exit=1

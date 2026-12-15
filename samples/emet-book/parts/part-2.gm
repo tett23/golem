@@ -1,0 +1,8 @@
+@import functions/door.emet * as door
+
+@label part-2
+@nonumber
+@toc-title 第II部　言語の基礎
+# 第II部　言語の基礎
+
+@door.part 2

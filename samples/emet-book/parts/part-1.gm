@@ -1,0 +1,8 @@
+@import functions/door.emet * as door
+
+@label part-1
+@nonumber
+@toc-title 第I部　Emet をはじめる
+# 第I部　Emet をはじめる
+
+@door.part 1

@@ -1,0 +1,5 @@
+@import functions/hello.emet * as h
+
+# 見本
+
+[h.hello 山田]

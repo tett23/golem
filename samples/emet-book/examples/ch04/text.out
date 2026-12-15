@@ -1,0 +1,15 @@
+'a'
+'a' :: Char
+'あ'
+"tab\there"
+5
+['a', 'b', 'c']
+"ab"
+"cba"
+error[E02101]: type mismatch: expected `List ?t1`, found `String`
+  --> <repl>:2:9
+  |
+2 | 
+  | ^
+'A'
+65

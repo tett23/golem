@@ -1,0 +1,8 @@
+fn fact(_arg_0) [purity=PartialPure]
+fn main() [purity=PartialPure]
+fn __tramp_id(__tramp_x) [purity=TotalPure]
+fn __tramp_id_closure() [purity=TotalPure]
+fn fact__direct(_arg_0, __depth_rem_2) [purity=PartialPure]
+fn fact__cps(_arg_0, __tramp_k_1) [purity=PartialPure]
+fn __tr_join_0__cps(_arg_0, __tramp_k_4) [purity=PartialPure]
+fn __tramp_k_6(__tramp_k_4, _arg_0, __tramp_h_5) [purity=PartialPure]

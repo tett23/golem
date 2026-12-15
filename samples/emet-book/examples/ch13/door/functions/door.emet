@@ -1,0 +1,95 @@
+-- 章の扉の図。章の番号を種にして、型の矢印と λ の格子を描く。
+-- 座標の単位は pt で、図の大きさは 350 × 300 pt（版面の幅と同じ）である。
+import Golem.Layout
+
+
+pub block art :: Int -> Layout.Drawing
+art chapter =
+  Layout.Drawing 350 300 (altText chapter) (List.concatMap (cell chapter) (List.range 0 (cols * rows - 1)))
+
+cols :: Int
+cols = 14
+
+rows :: Int
+rows = 12
+
+size :: Rat
+size = 25
+
+altText :: Int -> String
+altText chapter = "第" ++ String.fromInt chapter ++ "章の扉の図。矢印、λ、円、正方形の小さな印が、藍と青緑の格子に並ぶ。"
+
+-- 0 から 996 の擬似乱数。章と升目と用途から決まる。
+noise :: Int -> Int -> Int -> Int
+noise seed index channel =
+  (((seed * 7919 % 997) + index * 59 + channel * 131) * ((index + 31) * 17 + channel * 43) + 719) % 997
+
+cell :: Int -> Int -> List Layout.Item
+cell seed index = glyph (noise seed index 1 % 9) (swatch (noise seed index 2 % 5)) (((index % cols) / 1) * size) (((div index cols) / 1) * size)
+
+glyph :: Int -> String -> Rat -> Rat -> List Layout.Item
+glyph kind ink x y =
+  kind == 0 ? [arrow ink x y] : kind == 1 ? [lambda ink x y] : kind == 2 ? [dot ink x y] : kind == 3 ? [frame ink x y] : kind == 4 ? [arrow ink x y, dot "door-teal" x y] : [tick x y]
+
+swatch :: Int -> String
+swatch n =
+  n == 0 ? "door-indigo" : n == 1 ? "door-teal" : n == 2 ? "door-indigo" : n == 3 ? "door-sky" : "door-teal"
+
+stroke :: String -> Rat -> List Layout.Segment -> Layout.Item
+stroke ink width path = Layout.Path Nothing (Just (Layout.Stroke ink width)) path
+
+fill :: String -> List Layout.Segment -> Layout.Item
+fill ink path = Layout.Path (Just (Layout.SolidFill ink)) Nothing path
+
+-- 右へ向かう矢印（関数の型の ->）
+arrow :: String -> Rat -> Rat -> Layout.Item
+arrow ink x y =
+  stroke ink 1.6 [Layout.MoveTo (x + 5) (y + 12.5), Layout.LineTo (x + 20) (y + 12.5),
+     Layout.MoveTo (x + 15) (y + 8), Layout.LineTo (x + 20) (y + 12.5), Layout.LineTo (x + 15) (y + 17)]
+
+-- λ の二画
+lambda :: String -> Rat -> Rat -> Layout.Item
+lambda ink x y =
+  stroke ink 1.8 [Layout.MoveTo (x + 7) (y + 5), Layout.LineTo (x + 19) (y + 20),
+     Layout.MoveTo (x + 13) (y + 12), Layout.LineTo (x + 6) (y + 20)]
+
+-- 値を表す小さな円
+dot :: String -> Rat -> Rat -> Layout.Item
+dot ink x y = fill ink (circle (x + 12.5) (y + 12.5) 3.2)
+
+-- 型を表す正方形の枠
+frame :: String -> Rat -> Rat -> Layout.Item
+frame ink x y =
+  stroke ink 1.2 [Layout.MoveTo (x + 6) (y + 6), Layout.LineTo (x + 19) (y + 6), Layout.LineTo (x + 19) (y + 19),
+     Layout.LineTo (x + 6) (y + 19), Layout.ClosePath]
+
+-- 格子の目印の小さな十字
+tick :: Rat -> Rat -> Layout.Item
+tick x y =
+  stroke "door-grid" 0.5 [Layout.MoveTo (x + 10.5) (y + 12.5), Layout.LineTo (x + 14.5) (y + 12.5),
+     Layout.MoveTo (x + 12.5) (y + 10.5), Layout.LineTo (x + 12.5) (y + 14.5)]
+
+circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle x y r =
+  [Layout.MoveTo (x + r) y,
+   Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
+   Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   Layout.ClosePath]
+
+-- 部の扉の図。部の番号の数だけ同心の輪を太くし、輪の上に矢印を巡らせる。
+pub block part :: Int -> Layout.Drawing
+part n = Layout.Drawing 350 330 (partAlt n) (List.concat [rings n, List.concatMap (orbit n) (List.range 0 23)])
+
+partAlt :: Int -> String
+partAlt n = "第" ++ String.fromInt n ++ "部の扉の図。同心の輪と、輪に沿って巡る矢印。"
+
+rings :: Int -> List Layout.Item
+rings n = List.map (ring n) (List.range 1 7)
+
+ring :: Int -> Int -> Layout.Item
+ring n k = stroke (k <= n ? "door-teal" : "door-grid") (k <= n ? 2.4 : 0.6) (circle 175 165 ((k / 1) * 21))
+
+orbit :: Int -> Int -> List Layout.Item
+orbit n i = noise n i 3 % 3 == 0 ? [Layout.Group (Layout.Rotate ((i / 1) * 15) 175 165) [arrow "door-indigo" 162.5 (165 - (((noise n i 4 % 7) + 1) / 1) * 21 - 12.5)]] : []

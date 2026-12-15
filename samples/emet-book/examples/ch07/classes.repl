@@ -1,0 +1,6 @@
+import classes::*
+describeAll [Red, Blue]
+describeAll [True, False]
+twice Green
+Red < Blue
+show Blue

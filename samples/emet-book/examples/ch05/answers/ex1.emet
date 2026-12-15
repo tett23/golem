@@ -1,0 +1,8 @@
+pub double :: Int -> Int
+double n = n * 2
+
+pub quadruple :: Int -> Int
+quadruple n = double (double n)
+
+pub quadruple2 :: Int -> Int
+quadruple2 = compose double double

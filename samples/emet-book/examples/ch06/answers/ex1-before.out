@@ -1,0 +1,6 @@
+error[E02103]: non-exhaustive patterns in `area`: missing case `Triangle _ _`
+  --> ex1-before.emet:6:1
+  |
+6 | area (Rect w h) = w * h
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+exit=1

@@ -1,0 +1,5 @@
+error[E02110]: kind mismatch in type argument: expected `*`, found `* -> *`
+  --> proxy.emet:6:17
+  |
+6 | pub p2 :: Proxy Maybe
+  |                 ^^^^^

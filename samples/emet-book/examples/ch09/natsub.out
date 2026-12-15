@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `Nat`, found `Int`
+  --> natsub.emet:3:20
+  |
+3 | fact n = n * fact (n - 1)
+  |                    ^^^^^

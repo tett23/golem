@@ -1,0 +1,4 @@
+import ex3::*
+emet :: Book
+emet = Book { title = "Emet", pages = 200, price = 3000 }
+withTax emet

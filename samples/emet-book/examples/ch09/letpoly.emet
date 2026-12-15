@@ -1,0 +1,5 @@
+pub pairUp :: Int -> String -> ((Int, Int), (String, String))
+pairUp n s = (twice n, twice s)
+  where {
+    twice x = (x, x)
+  }

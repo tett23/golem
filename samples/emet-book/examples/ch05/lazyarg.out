@@ -1,0 +1,4 @@
+5
+error[E04103]: division by zero
+  --> <eval>:1:1
+7

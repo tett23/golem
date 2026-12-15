@@ -1,0 +1,9 @@
+pub effect Ask {
+  ask :: Unit -> Int
+}
+
+pub addAsked :: Int -> <Ask> Int
+addAsked x = x + perform Ask.ask ()
+
+pub bad :: Int -> Int
+bad x = addAsked x

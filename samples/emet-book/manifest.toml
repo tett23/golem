@@ -1,0 +1,197 @@
+bibliography = ["references.json", "refs/types.json"]
+
+[[chapters]]
+file = "front/title.gm"
+master = "plain"
+page-numbering = { style = "lower-roman" }
+
+[[chapters]]
+file = "front/preface.gm"
+master = "plain"
+
+[[chapters]]
+file = "front/toc.gm"
+master = "plain"
+
+[[chapters]]
+file = "parts/part-1.gm"
+master = "door"
+page-numbering = { style = "arabic", start = 1 }
+
+[[chapters]]
+file = "chapters/01-what-is-emet.gm"
+master = "body-1"
+
+[[chapters]]
+file = "chapters/02-install.gm"
+master = "body-1"
+
+[[chapters]]
+file = "chapters/03-first-steps.gm"
+master = "body-1"
+
+[[chapters]]
+file = "parts/part-2.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/04-values.gm"
+master = "body-2"
+
+[[chapters]]
+file = "chapters/05-functions.gm"
+master = "body-2"
+
+[[chapters]]
+file = "chapters/06-data.gm"
+master = "body-2"
+
+[[chapters]]
+file = "chapters/07-classes-modules.gm"
+master = "body-2"
+
+[[chapters]]
+file = "chapters/08-effects.gm"
+master = "body-2"
+
+[[chapters]]
+file = "parts/part-3.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/09-inference.gm"
+master = "body-3"
+
+[[chapters]]
+file = "chapters/10-type-theory.gm"
+master = "body-3"
+
+[[chapters]]
+file = "chapters/11-stdlib.gm"
+master = "body-3"
+
+[[chapters]]
+file = "parts/part-4.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/12-testing.gm"
+master = "body-4"
+
+[[chapters]]
+file = "chapters/13-golem-functions.gm"
+master = "body-4"
+
+[[chapters]]
+file = "chapters/14-golem-plugins.gm"
+master = "body-4"
+
+[[chapters]]
+file = "chapters/15-panini-plugins.gm"
+master = "body-4"
+
+[[chapters]]
+file = "chapters/16-mimoid.gm"
+master = "body-4"
+
+[[chapters]]
+file = "appendices/a-syntax.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/b-answers.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch01.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch02.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch03.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch04.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch05.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch06.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch07.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch08.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch09.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch10.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch11.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch12.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch13.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch14.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch15.gm"
+master = "plain"
+
+[[chapters]]
+file = "appendices/answers/ch16.gm"
+master = "plain"
+
+[[chapters]]
+file = "back/back.gm"
+master = "plain"
+
+[metadata]
+id = "urn:uuid:5e0d3c1a-7b2f-4c8e-9a61-e3e7b00c0b0c"
+title = "Emet プログラミング入門"
+title-reading = "えめっとぷろぐらみんぐにゅうもん"
+language = "ja"
+date = 2026-12-15
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[[metadata.contributors]]
+name = "Golem"
+role = "typesetter"
+
+[[metadata.printings]]
+edition = 1
+printing = 1
+date = 2026-12-15
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

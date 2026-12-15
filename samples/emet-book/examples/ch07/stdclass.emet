@@ -1,0 +1,2 @@
+pub safeHalf :: Int -> Maybe Int
+safeHalf n = even n ? Just (div n 2) : Nothing

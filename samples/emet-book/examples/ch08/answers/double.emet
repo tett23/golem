@@ -1,0 +1,15 @@
+pub effect Ask {
+  ask :: Unit -> Int
+}
+
+pub addAsked :: Int -> <Ask> Int
+addAsked x = x + perform Ask.ask ()
+
+pub askTwice :: Unit -> <Ask> Int
+askTwice () = perform Ask.ask () + perform Ask.ask ()
+
+pub counting :: Int
+counting = handle askTwice () with {
+  return r -> r
+  Ask.ask _ -> 1 + resume 10
+}

@@ -1,0 +1,4 @@
+import package::A::{useB}
+
+pub main :: Int
+main = useB

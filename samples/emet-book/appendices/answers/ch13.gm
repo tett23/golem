@@ -1,0 +1,40 @@
+@nonumber
+@notoc
+## 第13章　Golem の関数を書く
+
+@style answer-head
+演習 13.1（[ref-page ex-13-1]ページ）
+
+キーワード引数 [code: (rate :: Nat = 10)] を位置引数の後ろに足し、価格に [code: 100 + rate] を掛けて 100 で割ります。
+割り算には、有理数を返す [code: /] ではなく、整数の商を返す [code: div] を使います。
+
+@listing examples/ch13/answers/rate/functions/price.emet lang=haskell
+
+@listing examples/ch13/answers/rate/chapters/01.gm
+
+@listing examples/ch13/answers/rate/build.out
+
+@style answer-head
+演習 13.2（[ref-page ex-13-2]ページ）
+
+ラムダの本体を、名前の付いた二引数の関数 [code: step] にして [code: List.foldl] に渡します。
+
+@listing examples/ch13/answers/twice/functions/twice.emet lang=haskell
+
+@listing examples/ch13/answers/twice/build.out
+
+@style answer-head
+演習 13.3（[ref-page ex-13-3]ページ）
+
+型の要求は、どの関数がどのファイルに依存するかを型検査器に知らせ、要求を書いていない関数がファイルを読むことを防ぎます。
+[code: manifest.toml] の [code: \[functions.requires\]] は、本全体が依存するファイルを、関数を評価する前に Golem に知らせます。
+Golem はそこに並んだファイルを読み込みのときに一度だけ読み、[code: File.read] にはその文字列を返すので、一回のビルドの中で同じパスの内容が変わることはありません。
+片方だけでは、関数ごとの依存と本全体の依存の一方しか分からないので、二か所に書かせています。
+
+@style answer-head
+演習 13.4（[ref-page ex-13-4]ページ）
+
+二か所を変えます。
+一つは本の [code: style.toml] の [code: \[color.swatches\]] で、[code: door-rose] の色を CMYK で定義します。
+もう一つは [code: functions/door.emet] の [code: swatch] で、[code: noise] の値から選ぶ名前の一つを [code: "door-rose"] に変えるか、5 で割った余りで選んでいる箇所の割る数と選択肢を増やします。
+[code: style.toml] に定義を足さずに名前だけを使うと、扉の原稿の [code: @door.art] の位置に E06104 が出ます。

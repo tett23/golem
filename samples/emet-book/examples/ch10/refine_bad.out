@@ -1,0 +1,14 @@
+error[E02111]: refinement constraint `k :: Int` is not satisfied by expression
+  --> refine_bad.emet:5:17
+--
+error[E02111]: refinement constraint `k :: Int` is not satisfied by expression
+  --> refine_bad.emet:8:21
+--
+error[E02111]: refinement constraint `r :: Int` is not satisfied by expression
+   --> refine_bad.emet:11:13
+--
+error[E02111]: refinement constraint `r :: Int` is not satisfied by expression
+   --> refine_bad.emet:14:10
+--
+error[E02101]: type mismatch: expected `Bool`, found `Nat`
+   --> refine_bad.emet:17:18

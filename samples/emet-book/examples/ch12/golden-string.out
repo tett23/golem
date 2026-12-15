@@ -1,0 +1,4 @@
+[FAIL] render
+  [E08003] goldenVsString `render` cannot access host path `render.golden` in PureDeterministic mode; use `goldenVsFile` for host filesystem golden tests
+
+Summary (seed=1, jobs=1): 0 passed, 1 failed, 0 skipped (1 total)

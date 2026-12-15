@@ -1,0 +1,1 @@
+$EMET repl < console.repl

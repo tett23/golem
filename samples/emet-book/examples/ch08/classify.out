@@ -1,0 +1,3 @@
+    op choose(_hp_0) [GeneralCont] ->
+    op choose(_hp_1) [TailResumptive] ->
+        op fail(_hp_3) [Abortive] ->

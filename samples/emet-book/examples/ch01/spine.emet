@@ -1,0 +1,11 @@
+-- 本の背幅を、紙の厚さとページ数から求める。
+-- 紙一枚は表と裏の 2 ページで、厚さは 0.1 mm とする。
+pub sheets :: Nat -> Rat
+sheets pages = pages / 2
+
+pub spine :: Nat -> Rat
+spine pages = sheets pages * 0.1 + coverBoard
+
+-- 表紙の板紙の厚さ（表と裏の 2 枚）
+coverBoard :: Rat
+coverBoard = 2 * 0.25
