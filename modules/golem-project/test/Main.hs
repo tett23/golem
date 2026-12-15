@@ -28,6 +28,7 @@ import FrameImagesSpec qualified
 import FrameLinksSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
+import GalleySettingsSpec qualified
 import GenericFontsSpec qualified
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
@@ -1075,6 +1076,7 @@ tests =
       tomlMessageTests,
       TomlMessageSpec.tests,
       ColophonSpec.tests,
+      GalleySettingsSpec.tests,
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
       MasterPagesSpec.tests,

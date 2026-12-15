@@ -1,3 +1,3 @@
 [plugins.glossary]
 url = "https://github.com/tett23/golem/releases/download/v0.1.0-rc4/glossary.wasm"
-sha256 = "b773aa141d70ec75f664180af63b5962c6e94054aaa741e67287c139551d7159"
+sha256 = "bd0a878e0981e7f16ba23ba565dbfbf5fa5a1c7f2b4512e873ff957d39b3a416"

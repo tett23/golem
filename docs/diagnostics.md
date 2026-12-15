@@ -12614,6 +12614,32 @@ Golem は組版を始めず、`publication.lock.json` を書き換えない。
 意図した変更なら、`publication.lock.json` を消して実行し直し、今の入力で固定し直す。
 意図しない変更なら、ファイルを固定したときの内容に戻す。
 
+## G03424
+
+ゲラの書式が正しくありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` の `[galley]` の値が、ゲラの書式として読めない（[root ADR 0662](adr/0662-galley-output.md)）。
+`paper` が判型の名前でない、`writing-mode` が `horizontal` でも `vertical` でもない、`columns` が 1 以上の整数でない、寸法が正の数でない、`margin-mm` が正の数四つの配列でない場合は、`style.toml` を読むときに値の位置に出す。
+同梱の `galley/style.toml` に `[galley]` を重ねた書式で、行送りが本文の大きさより小さい場合と、本文の領域に一行の字数か行数が 1 も残らない場合は、`golem build --galley` が `[galley]` の位置（`[galley]` がなければ `style.toml` の先頭）に出す。
+
+- メッセージ: `[galley] の <キー> は正の数です` など、`[galley] の line-height-pt は font-size-pt 以上にしてください`、`[galley] の指定では本文の領域が残りません（一行の字数 <字数>、行数 <行数>）`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types` と `Golem.Project.Galley`）
+- ADR: [root ADR 0662](adr/0662-galley-output.md)
+
+### 主な原因
+
+- 余白や赤字の欄を広げすぎて、本文の領域が残らない。
+- 寸法に単位付きの文字列を書いた。`[galley]` の寸法は、キーの名前が示す単位の数で書く。
+
+### 直し方
+
+値を正の数にし、余白、赤字の欄、本文の大きさを、本文の領域が残るように小さくする。
+
 ## G04001
 
 ラベルが重複しています
@@ -16424,6 +16450,35 @@ PDF を書かない。
 ### 直し方
 
 `columns` を減らすか、`column-gap` を狭めるか、`[page.grid]` の `characters` を増やす。
+## G07169
+
+赤字をゲラに載せられません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`golem build --galley --show-redlines` で、載せる赤字のどれかを、読めないか本文に結べないためにゲラに載せられない（[root ADR 0662](adr/0662-galley-output.md)）。
+ゲラの PDF も対応表も書かない。
+スナップショットを渡さない場合は、`.golem/redlines/` のチケットのうち、[root ADR 0678](adr/0678-redline-preflight.md) の検査が G09116 にするもの（読めない、履歴が矛盾する、反映を確かめられない）、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが当たる。
+`--galley-redlines` でスナップショットを渡す場合は、読めないスナップショット、版 1 でないスナップショット、原稿の SHA-256 が一致しない原稿かプロジェクトにない原稿、`files` にない原稿を指す赤字、重複した ID、原稿の外の範囲、RFC 3339 でない `created_at` が当たる。
+どちらの場合も、範囲に本文として描いた字が一つもない赤字は、範囲の位置に出す。
+
+- メッセージ: `赤字 <ID> をゲラに載せられません: <理由>`、`赤字のスナップショットを読めません: <パス>`
+- 段階とモジュール: レイアウト（golem-driver の `Golem.Driver`、golem-typeset の `Golem.Typeset.Draw`）
+- ADR: [root ADR 0662](adr/0662-galley-output.md)
+
+### 主な原因
+
+- 赤字を付けた後に原稿を変えた。
+- 見出しの `#` のような、本文に描かない字だけに赤字を付けた。
+
+### 直し方
+
+赤字を付け直すか、スナップショットを今の原稿から作り直す。
+`.golem/redlines/` のチケットは、Aleph で位置を確定するか解決する。
+
 ## G07170
 
 見出しの囲みが行取りの領域からはみ出します

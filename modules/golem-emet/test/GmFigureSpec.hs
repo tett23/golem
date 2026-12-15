@@ -6,9 +6,10 @@ module GmFigureSpec (gmFigureTests, gmPathTests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Doc.IR (Block (..), BlockBody (..), Figure (..), PathDecl (..), PathRef (..))
+import Golem.Doc.IR (Block (..), BlockBody (..), Figure (..), FigureSource (..), LocatedText (..), PathDecl (..), PathRef (..), noPlacement)
 import Golem.Emet
 import Golem.Emet.Gm (functionNamespaces)
+import Golem.Emet.IR (decodeBlocks, encodeBlocks, runEnc)
 import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..))
 import Golem.Syntax
 import Support
@@ -19,7 +20,7 @@ svg :: Text
 svg = "data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>"
 
 figure :: Text -> Text -> Text
-figure src web = "Block.FigureBlock (Block.Figure \"" <> src <> "\" " <> web <> " \"x\" Nothing Nothing [] Nothing False True)"
+figure src web = "Block.FigureBlock (Block.Figure (Block.FigureFile \"" <> src <> "\") " <> web <> " \"x\" Nothing Nothing [] Nothing False True)"
 
 -- | Calls the block command fig of main.emet without arguments or a body.
 callFig :: Text -> IO (Either [Diagnostic] [Block])
@@ -38,7 +39,7 @@ gmFigureTests =
     "the figures of block commands (root ADR 0439)"
     [ testCase "root ADR 0439 I7: a figure of an SVG in a data: source passes as it is" $ do
         r <- callFig ("[" <> figure svg "Nothing" <> "]")
-        fmap (map (\(Block _ _ _ b) -> case b of FigureBlock f -> figSource f; _ -> "")) r @?= Right ["data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"],
+        fmap (map (\(Block _ _ _ b) -> case b of FigureBlock f -> figSource f; _ -> FigureFile "")) r @?= Right [FigureFile "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"],
       testCase "root ADR 0439 I7: a figure of a file of the project is E06104" $
         callFig ("[" <> figure "images/a.svg" "Nothing" <> "]") >>= (@?= ["E06104"]) . codesOfCall,
       testCase "root ADR 0439 I7: a figure of PNG in a data: source is E06104" $
@@ -46,7 +47,13 @@ gmFigureTests =
       testCase "root ADR 0439 I7: a figure with a web image is E06104" $
         callFig ("[" <> figure svg "(Just \"images/a.png\")" <> "]") >>= (@?= ["E06104"]) . codesOfCall,
       testCase "root ADR 0439 I7: a figure in a bulleted list is E06104" $
-        callFig ("[Block.BulletList [Block.ListItem Nothing [" <> figure svg "Nothing" <> "]]]") >>= (@?= ["E06104"]) . codesOfCall
+        callFig ("[Block.BulletList [Block.ListItem Nothing [" <> figure svg "Nothing" <> "]]]") >>= (@?= ["E06104"]) . codesOfCall,
+      testCase "root ADR 0701 I1, I2: file and tikz figure sources round trip through Emet" $ do
+        let tikzFig = Figure (FigureTikz [LocatedText (SrcSpan (FileId 0) 10 20) "\\draw (0,0) -- (1,0);"] (Just (LocatedText (SrcSpan (FileId 0) 2 9) "scale=1"))) Nothing "diag" Nothing Nothing [] Nothing False False Nothing noPlacement
+            fileFig = Figure (FigureFile "images/a.png") Nothing "alt" Nothing Nothing [] Nothing False False Nothing noPlacement
+            bs = [Block callSpan Nothing Nothing (FigureBlock tikzFig), Block callSpan Nothing Nothing (FigureBlock fileFig)]
+            (r, carried) = runEnc (encodeBlocks bs)
+        decodeBlocks carried callSpan r @?= Right bs
     ]
 
 -- | The paths a block command of .emet returns (root ADR 0525).

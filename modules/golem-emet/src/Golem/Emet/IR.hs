@@ -363,7 +363,7 @@ encodeBlock (Block sp lbl blang body) = do
       pure ("CodeBlock", [con "Code" [maybeR str lang, maybeR bool nums, maybeR str file, c, bool diff, RList cls, bool nonum]])
     FigureBlock (Figure src web alt wrap width cap page rot nonum _ _) -> do
       c <- encodeBlocks cap
-      pure ("FigureBlock", [con "Figure" [str src, maybeR str web, str alt, maybeR wrapR wrap, maybeR str width, c, maybeR nat page, bool rot, bool nonum]])
+      pure ("FigureBlock", [con "Figure" [figureSourceR src, maybeR str web, str alt, maybeR wrapR wrap, maybeR str width, c, maybeR nat page, bool rot, bool nonum]])
     ChannelOutput ch -> pure ("ChannelOutput", [channel ch])
     ForcedBreak k -> pure ("ForcedBreak", [con (breakKind k) []])
     PageControl pc -> pure ("PageControl", [pageControl pc])
@@ -392,6 +392,10 @@ encodeBlock (Block sp lbl blang body) = do
     wrapR = \case
       WrapStart -> con "WrapStart" []
       WrapEnd -> con "WrapEnd" []
+    figureSourceR = \case
+      FigureFile path -> con "FigureFile" [str path]
+      FigureTikz tikzBody opts -> con "FigureTikz" [RList (map locatedTextR tikzBody), maybeR locatedTextR opts]
+    locatedTextR (LocatedText (SrcSpan (FileId f) s e) t) = con "LocatedText" [con "Span" [nat f, nat s, nat e], str t]
     channel = \case
       TocOutput d -> con "TocOutput" [nat d]
       IndexOutput -> con "IndexOutput" []
@@ -777,8 +781,18 @@ blockD cx = \case
       RCon "Unchanged" [] -> pure DiffContext
       r -> bad ("差分の印ではない値です: " <> shown r)
     figure = \case
-      RCon "Figure" [src, web, alt, wrap, width, cap, page, rot, nonum] -> Figure <$> strD src <*> maybeD strD web <*> strD alt <*> maybeD wrapD wrap <*> maybeD strD width <*> blocks cap <*> maybeD natD page <*> boolD rot <*> boolD nonum <*> pure Nothing <*> pure noPlacement
+      RCon "Figure" [src, web, alt, wrap, width, cap, page, rot, nonum] -> Figure <$> figureSourceD src <*> maybeD strD web <*> strD alt <*> maybeD wrapD wrap <*> maybeD strD width <*> blocks cap <*> maybeD natD page <*> boolD rot <*> boolD nonum <*> pure Nothing <*> pure noPlacement
       r -> bad ("図版ではない値です: " <> shown r)
+    figureSourceD = \case
+      RCon "FigureFile" [path] -> FigureFile <$> strD path
+      RCon "FigureTikz" [body, opts] -> FigureTikz <$> listD locatedTextD body <*> maybeD locatedTextD opts
+      r -> bad ("図版の取得元ではない値です: " <> shown r)
+    locatedTextD = \case
+      RCon "LocatedText" [sp, t] -> LocatedText <$> spanD sp <*> strD t
+      r -> bad ("位置付きの文字列ではない値です: " <> shown r)
+    spanD = \case
+      RCon "Span" [f, s, e] -> (SrcSpan . FileId . fromIntegral <$> natD f) <*> (fromIntegral <$> natD s) <*> (fromIntegral <$> natD e)
+      r -> bad ("位置ではない値です: " <> shown r)
     wrapD = \case
       RCon "WrapStart" [] -> pure WrapStart
       RCon "WrapEnd" [] -> pure WrapEnd

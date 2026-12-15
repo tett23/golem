@@ -116,7 +116,7 @@ layoutFrames inp geom images layout =
       pageOf = placedPage inp layout
       -- a @frame of a figure holds its image (root ADR 0527)
       blockContent = \case
-        [Block _ _ _ (FigureBlock f)] -> FrameImageOf (figSource f, maybe 1 fromIntegral (figPage f))
+        [Block _ _ _ (FigureBlock f)] -> FrameImageOf (fromMaybe "" (figureFileSource (figSource f)), maybe 1 fromIntegral (figPage f))
         bs -> FrameText [is | Block _ _ _ (Paragraph _ is) <- bs]
       blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) (blockContent bs)) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
       aroundErrors =

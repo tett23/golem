@@ -911,19 +911,19 @@ tests =
               book = (bookOf [Block (at 0) (Just "intro") Nothing (Heading 1 noHeadingAttrs [txt "Introduction"])]) {bookHeadings = Map.fromList [(at 0, info)]}
            in bodyA cfg0 {hcLanguage = "en"} book @?= "<h1 id=\"intro\"><span class=\"number\">Chapter 1: </span>Introduction</h1>\n",
         testCase "an ideographic space after the number of a caption, outside the span" $
-          let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
+          let fig = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
               book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}
            in bodyA cfg0 book @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション</span></figcaption>\n</figure>\n",
         -- docs/adr/0200
         testCase "a figure without a number: no number span; without a caption either: no figcaption" $ do
-          let fig cap = Figure "images/a.png" Nothing "代替" Nothing Nothing cap Nothing False True Nothing noPlacement
+          let fig cap = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing cap Nothing False True Nothing noPlacement
           bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig [para 3 [txt "キャプション"]]))])
             @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig []))])
             @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n</figure>\n",
         -- root ADR 0509
         testCase "root ADR 0509: caption-position, caption-align and caption-gap in figure and figcaption, [figures] for those not written" $ do
-          let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing
+          let fig = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing
               out cfg pl = bodyA cfg (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig pl))])
               img = "<img src=\"images/a.png\" alt=\"代替\"/>\n"
           out cfg0 noPlacement @?= "<figure>\n" <> img <> "<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
@@ -937,14 +937,14 @@ tests =
           out cfg0 {hcFigureCaptionPosition = FigCaptionSide} noPlacement {fpExtent = Just ExtentBleed} @?= out cfg0 noPlacement
           out cfg0 {hcFigureCaptionPosition = FigCaptionSide} noPlacement {fpSpread = True} @?= out cfg0 noPlacement,
         testCase "root ADR 0509: number-style on span.number, title-style on a span of the title" $ do
-          let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
+          let fig = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
               book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}
           bodyA cfg0 {hcFigureNumberStyle = Just "num", hcFigureTitleStyle = Just "ttl"} book
             @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"number cs-num\">図1-1</span>\x3000<span class=\"cs-ttl\">キャプション</span></span></figcaption>\n</figure>\n",
         -- docs/adr/0190
         testCase "the width of a figure: width and max-width in a horizontal book, height and max-height in a vertical one, in pt, em and %" $ do
           let imgOf cfg w wr =
-                let fig = Figure "images/a.png" Nothing "代替" wr w [] Nothing False False Nothing noPlacement
+                let fig = Figure (FigureFile "images/a.png") Nothing "代替" wr w [] Nothing False False Nothing noPlacement
                  in T.takeWhile (/= '\n') (T.drop 1 (T.dropWhile (/= '\n') (bodyA cfg (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]))))
           imgOf cfg0 (Just "10zw") Nothing @?= "<img src=\"images/a.png\" alt=\"代替\" style=\"width: 10em; max-width: 100%\"/>"
           imgOf cfg0 (Just "50%") Nothing @?= "<img src=\"images/a.png\" alt=\"代替\" style=\"width: 50%; max-width: 100%\"/>"
@@ -1050,7 +1050,7 @@ tests =
        in bodyA cfg book
             @?= "<p><span class=\"cite\">[<a href=\"#cite-a\">1</a>]</span><span class=\"cite\">[<a href=\"#cite-b\">2</a>]</span></p>\n<ol class=\"bibliography\">\n<li id=\"cite-a\">A. <a class=\"cs-url\" href=\"HTTPS://example.com/?a=1&amp;b=2\">HTTPS://example.com/?a=1&amp;b=2</a></li>\n<li id=\"cite-b\">B. <span class=\"cs-url\">javascript:alert(1)</span></li>\n</ol>\n",
     testCase "root ADR 0531 I4: identical figures use the first image path and retain their alt text" $ do
-      let figure n path alt = Block (at n) Nothing Nothing (FigureBlock (Figure path Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
+      let figure n path alt = Block (at n) Nothing Nothing (FigureBlock (Figure (FigureFile path) Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
           book = (bookOf [figure 0 "images/z.png" "一枚目", figure 1 "images/a.png" "二枚目"]) {bookImages = Map.fromList [("images/a.png", "same"), ("images/z.png", "same")]}
           site = renderHtml cfg0 ft book
           page = lookup "a.html" (sitePages site)
@@ -1058,7 +1058,7 @@ tests =
       fmap (T.count "src=\"images/z.png\"") page @?= Just 2
       fmap (T.isInfixOf "alt=\"二枚目\"") page @?= Just True,
     testCase "a figure uses its web image and copies it as an asset" $
-      let fig = Figure "images/a.pdf" (Just "images/a.png") "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
+      let fig = Figure (FigureFile "images/a.pdf") (Just "images/a.png") "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
           site = renderXhtml cfg0 ft (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)])
        in (maybe "" bodyOf (lookup "a.xhtml" (sitePages site)), siteAssets site)
             @?= ("<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n", [("images/a.png", "images/a.png")]),
@@ -1319,7 +1319,7 @@ captionRules cfg =
 -- | A figure of a.gm with its caption paragraphs and its number.
 captionedFigure :: [Block] -> Maybe Text -> Book
 captionedFigure cap number =
-  let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing cap Nothing False False Nothing noPlacement
+  let fig = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing cap Nothing False False Nothing noPlacement
    in (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, n) | Just n <- [number]]}
 
 -- | The number of times a text is in another.
