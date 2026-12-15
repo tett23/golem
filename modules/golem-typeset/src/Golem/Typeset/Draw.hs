@@ -70,7 +70,7 @@ import Golem.Project.Feature
   )
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
@@ -2367,7 +2367,8 @@ drawPage env clip ps named bodyFrame = case ps of
                 k
                 [ ("フレームの枠", if isJust (pfrImage f) then shape {LS.shContent = LS.ImageContent} else shape)
                 | Just fd <- [Map.lookup (pfrName f) (stFrames style)],
-                  Just shape <- [frameShapeOf geom style fd]
+                  let frameStyle = if not (pfrMaster f) && isJust (frYBaseline fd) then docStyle inp (spanFile (pfrSpan f)) else style,
+                  Just shape <- [frameShapeOf geom frameStyle fd]
                 ]
             )
         drawnOn k shapes = [(kind, sh, d) | (kind, sh) <- shapes, Just d <- [shapeMarks (pgPageSize geom) (mirroredOn k (LS.shXFrom sh)) (shapeSwatch sh) sh]]

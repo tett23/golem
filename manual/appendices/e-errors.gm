@@ -869,6 +869,9 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G03399 [code: \[column-sets\] の … ]]
   [code: \[column-sets.名前\]] には [code: columns] を、[code: 2] のように 1 以上の整数で書きます。
   [code: column-gap] は [code: "2zw"] のように 0 以上の寸法で書いてください。
+= [strong: G03339]、[strong: G03340] フレームの [code: y-baseline] の誤り
+  [code: y-baseline] は、横組みの四角のテキストフレームに、[code: y] の代わりに書きます。[code: y] との併記、縦組み、[code: path]、[code: image]、[code: body-frame] のフレームには使えず、フレームの上端が仕上がりの上端より上に出る値も書けません（G03339）。
+  原稿の [code: @frame] で図版を置くフレームは、[code: y] で置きます（G03340）。
 = [strong: G03300 [code: 輪郭 … のパスを読めません: …]]
   [code: \[outlines.名前\]] の [code: path] が無いか、読めないか、閉じていません。
   [code: M]、[code: L]、[code: C]、[code: Z] の絶対座標で書き、部分パスを [code: Z] で閉じてください。

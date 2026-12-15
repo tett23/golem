@@ -129,6 +129,8 @@ module Golem.Project.Style.Types
     outlineProblem,
     FrameShape (..),
     frameShape,
+    frameBaselineTop,
+    baselineRatio,
     ListStyle (..),
     defaultListStyle,
     listBullets,
@@ -1658,7 +1660,7 @@ fitAnchorFractions = \case
   AnchorBottom -> (1 / 2, 1)
   AnchorBottomRight -> (1, 1)
 
-{- | A text frame of @[frames.<name>]@ (root ADR 0438): its rectangle (x, y,
+{- | A text frame of @[frames.<name>]@ (root ADR 0438): its rectangle (x, y or y-baseline,
 width and height) or its path, as written; the origin is the top of the
 trimmed page, y going down. The checks of the style make sure a frame
 has exactly one of the two ('frameShape').
@@ -1666,6 +1668,7 @@ has exactly one of the two ('frameShape').
 data FrameDef = FrameDef
   { frX :: !(Maybe Dim),
     frY :: !(Maybe Dim),
+    frYBaseline :: !(Maybe Dim),
     frWidth :: !(Maybe Dim),
     frHeight :: !(Maybe Dim),
     -- | the path in sp, its y going down from the top of the trimmed page
@@ -1793,16 +1796,26 @@ instance FromValue OutlineDef where
       _ -> pure (Left "パスは文字列で書きます")
     pure (OutlineDef (fromMaybe (Left "path がありません") path))
 
--- | The shape of a text frame: its rectangle (x, y, width, height) or its path.
+-- | A text frame rectangle (x, y or y-baseline, width, height) or a path.
 data FrameShape = FrameRect !Dim !Dim !Dim !Dim | FramePath !Path
   deriving stock (Eq, Show)
 
 -- | The shape of a frame that has exactly one: all four keys of the rectangle, or a path.
 frameShape :: FrameDef -> Maybe FrameShape
-frameShape f = case (frX f, frY f, frWidth f, frHeight f, frPath f) of
-  (Just x, Just y, Just w, Just h, Nothing) -> Just (FrameRect x y w h)
+frameShape f = case (frX f, frY f <|> frYBaseline f, frWidth f, frHeight f, frPath f) of
+  (Just x, Just y, Just w, Just h, Nothing) | isNothing (frY f) || isNothing (frYBaseline f) -> Just (FrameRect x y w h)
   (Nothing, Nothing, Nothing, Nothing, Just p) -> Just (FramePath p)
   _ -> Nothing
+
+{- | The baseline of horizontal text sits this far down the em box (the
+ideographic em box of common Japanese fonts: ascent 880, descent 120).
+-}
+baselineRatio :: Rational
+baselineRatio = 88 / 100
+
+-- | Resolve a horizontal frame's top edge from its first baseline (root ADR 0562).
+frameBaselineTop :: Sp -> Dim -> Sp
+frameBaselineTop size position = dimToSp size position - L.zwToSp size baselineRatio
 
 {- | [lists] (golem-driver ADR 0013): the bullet and the number format of
 each depth, and the gap between a marker and the text. Without bullets,
@@ -3244,6 +3257,7 @@ instance FromValue FrameDef where
       liftMatcher (inKey "x-from" (failAt (keyPosition tableValue "x-from") "position-anchor を指定したフレームには x-from を書けません"))
     x <- dimension "x"
     y <- dimension "y"
+    baseline <- dimKey "y-baseline"
     w <- optKeyOf "width" positive
     h <- optKeyOf "height" positive
     unitText <- optKeyOf "unit" $ \case
@@ -3276,7 +3290,7 @@ instance FromValue FrameDef where
     anchor <- optKeyOf "fit-anchor" $ \case
       Text' _ t | Just v <- lookup t fitAnchorNames -> pure v
       v -> failAt (valueAnn v) "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
+    pure (FrameDef x y baseline w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
     where
       written k = case tableValue of
         Table' _ (MkTable entries) -> Map.member k entries

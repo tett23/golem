@@ -78,6 +78,12 @@ styleSyntaxDiagnostics fid src = case Toml.parse src of
           Just value <- [lookupValue root ["paragraph-styles", n, k]],
           Just (pos, written) <- [zeroWritten value]
         ]
+          <> [ diagnostic "G03339" Error (maxLater y baseline) ("フレーム " <> n <> " には y と y-baseline を併記できません")
+             | Just (Table' _ (MkTable frames)) <- [lookupValue root ["frames"]],
+               (n, (_, row)) <- Map.toList frames,
+               Just y <- [lookupValue row ["y"]],
+               Just baseline <- [lookupValue row ["y-baseline"]]
+             ]
           <> concat
             [ [diagnostic "G03250" Error (spanAt pos) ("[lists] の numbers の {{ と }} は使えません。\\{ と \\} と書きます: " <> t) | LegacyBraces `elem` legacy]
                 <> [diagnostic "G03251" Error (spanAt pos) ("[lists] の numbers の {" <> w <> "} は使えません。{n:" <> notationName n <> "} と書きます: " <> t) | LegacySample w n <- take 1 [l | l@LegacySample {} <- legacy]]
@@ -110,6 +116,10 @@ styleSyntaxDiagnostics fid src = case Toml.parse src of
       [] -> Just v
       k : rest | Table' _ (MkTable t) <- v -> Map.lookup k t >>= \(_, x) -> lookupValue x rest
       _ -> Nothing
+    maxLater y baseline =
+      let atY = spanAt (valueAnn y)
+          atBaseline = spanAt (valueAnn baseline)
+       in if spanStart atY > spanStart atBaseline then atY else atBaseline
     spanAt (Position _ l c) = case lineColToOffset (mkLineIndex src) (LineCol (l - 1) (c - 1)) of
       Just off -> mkSpan fid off off
       Nothing -> mkSpan fid 0 0
@@ -936,8 +946,9 @@ and image is G03315 at its image (root ADR 0527).
 frameChecks :: Style -> [(Text, Text, [Scope], Text)]
 frameChecks s =
   concat
-    [ let rect = [k | (k, Just _) <- [("x", frX f), ("y", frY f), ("width", frWidth f), ("height", frHeight f)]]
+    [ let rect = [k | (k, Just _) <- [("x", frX f), ("y", frY f <|> frYBaseline f), ("width", frWidth f), ("height", frHeight f)]]
        in case (frPath f, rect) of
+            _ | Just why <- frameBaselineProblem s f -> [("G03339", fromMaybe "body" (frParagraphStyle f), styleKeys ["frames", n, "y-baseline"], "フレーム " <> n <> " の y-baseline は、" <> why)]
             (Just _, _ : _) -> [("G03285", "", styleKeys ["frames", n, "path"], "フレーム " <> n <> " は矩形のキー（x、y、width、height）と path の両方を持っています。どちらか一方を書きます")]
             (Nothing, []) -> [("G03285", "", styleKeys ["frames", n], "フレーム " <> n <> " は矩形のキー（x、y、width、height）も path も持っていません。どちらか一方を書きます")]
             (Nothing, ks)
@@ -1013,6 +1024,20 @@ frameLinkChecks s =
           | n `elem` seen = [n]
           | otherwise = n : maybe [] (go (n : seen) . flNext) (Map.lookup n links)
 
+-- | The permitted shapes, content and top edge of a first-baseline frame (root ADR 0562).
+frameBaselineProblem :: Style -> FrameDef -> Maybe Text
+frameBaselineProblem s f = do
+  position <- frYBaseline f
+  let vertical = maybe (maybe False pageVertical (stPage s)) (== "vertical") (frWritingMode f)
+  if vertical || isJust (frPath f) || isJust (frImage f)
+    then Just "横組みの矩形テキストフレームだけに指定できます"
+    else do
+      Abs gridSize <- gridFontSize <$> (stPage s >>= pageGrid)
+      let size = maybe gridSize (dimToSp gridSize) (paraStyle s (Just (fromMaybe "body" (frParagraphStyle f))) >>= psSize)
+      if frameBaselineTop size position < 0
+        then Just "仕上がりの上端より上にフレームの上端を置きます"
+        else Nothing
+
 {- | The checks of the parents and the master frames of the master pages
 (root ADR 0530), each at the value of its key, for each master page as
 written: a based-on that names no master page (G03316), each based-on of
@@ -1052,6 +1077,7 @@ an absolute length (G07001), the lengths are not compared.
 masterFrameProblems :: Style -> Text -> [(Text, Text)]
 masterFrameProblems s name = case Map.lookup name (stFrames s) of
   Nothing -> []
+  Just f | isJust (frYBaseline f) -> [("G03339", "本文を流す body-frame に y-baseline は使えません")]
   Just f -> case frameShape f of
     Nothing -> []
     Just (FramePath _) -> [("G03320", "矩形のフレームではありません。マスターフレームには x、y、width、height で矩形を書きます")] <> textProblem f

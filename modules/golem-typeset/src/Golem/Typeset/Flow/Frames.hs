@@ -49,7 +49,7 @@ import Golem.Length qualified as L
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FrameLink (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FrameLink (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameBaselineTop, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -631,7 +631,7 @@ frameOutlineMirrored geom st f (originX, originY) mirrored shape =
       resolve = dimToSp size
    in case shape of
         FrameRect x y w h ->
-          let (x', y', w', h') = (originX + resolve x, originY + resolve y, resolve w, resolve h)
+          let (x', y', w', h') = (originX + resolve x, maybe (originY + resolve y) (frameBaselineTop size) (frYBaseline f), resolve w, resolve h)
            in rectPath (Rect (if mirrored then pw - x' - w' else x') (ph - y' - h') w' h')
         FramePath p -> mapPathPoints (\(px, py) -> (if mirrored then pw - px else px, ph - py)) p
 

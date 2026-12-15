@@ -34,7 +34,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Path, Rect (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle, styleColumnCount, styleVertical)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), baselineRatio, charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle, styleColumnCount, styleVertical)
 import Golem.Syntax
 
 data Side = SideLeft | SideRight
@@ -98,12 +98,6 @@ data HiddenFolioGeometry = HiddenFolioGeometry
     hgAll :: !Bool
   }
   deriving stock (Eq, Show)
-
-{- | The baseline of horizontal text sits this far down the em box (the
-ideographic em box of common Japanese fonts: ascent 880, descent 120).
--}
-baselineRatio :: Rational
-baselineRatio = 88 / 100
 
 {- | Which side of the page the gutter is on. Pages of a right-bound book
 turn to the left, so an odd page is the left page of a spread and its
