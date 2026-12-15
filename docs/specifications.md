@@ -14883,7 +14883,7 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 
 解決した入力は、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
 `publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
-`files` には、解決した資源のファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
+`files` には、解決したリソースのファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
 オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
 日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
 [root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。

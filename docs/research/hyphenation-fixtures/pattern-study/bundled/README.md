@@ -134,7 +134,7 @@ runghc -XOverloadedStrings -XGHC2021 -imodules/golem-layout/src \
 
 ### Golem の照合器が読める米国英語の単一表
 
-前節と同じ分割を使い、USGS の試料の綴りと構成語を学習区分から除く。
+前節と同じ分割を使い、USGS の fixture の綴りと構成語を学習区分から除く。
 学習区分の位置について、過半数が示す分綴位置を正解にして UTFPatgen の 4 段階で学習する。
 学習後に各語を照合し、位置ごとに最高値を出したパターンの奇数ウェイトがラベルと一致する頻度を求める。
 ラベルの重みは Moby、GCIDE、CELEX 由来の順に 1、1、4 とする。
@@ -320,7 +320,7 @@ runghc -XOverloadedStrings -XGHC2021 -imodules/golem-layout/src \
 閾値は、2 出典それぞれの誤分綴と分綴漏れについて hyph-utf8 に対する件数の比を取り、その最大値が最小のものを選ぶ。
 試験には、前の 2 回に続く別の 6,000 語ずつを使う。
 最初の集計後、設定を固定したまま、さらに続く 2,500 語ずつを照合する。
-正書法の試料は、単一表の学習語との重複の有無と両表の予測位置を記録する。
+正書法の fixture は、単一表の学習語との重複の有無と両表の予測位置を記録する。
 
 ```sh
 GOLEM_DE_EXPANDED=1 node "$study/bundled/german-transfer.mjs" \
