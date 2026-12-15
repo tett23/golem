@@ -1,0 +1,177 @@
+case	line_length_pt	hang	comma_relative_to_cluster	cluster_unicode	font_request	lines	overset	story_unicode	first_cluster_character_font	error
+kana-nfc-79-off-after-comma-base	79	off	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-79-on-after-comma-base	79	on	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-80-off-after-comma-base	80	off	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-80-on-after-comma-base	80	on	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-85-off-after-comma-base	85	off	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-85-on-after-comma-base	85	on	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-90-off-after-comma-base	90	off	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-90-on-after-comma-base	90	on	before	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AC 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-79-off-before-comma-base	79	off	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-79-on-before-comma-base	79	on	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-80-off-before-comma-base	80	off	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-80-on-before-comma-base	80	on	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-85-off-before-comma-base	85	off	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-85-on-before-comma-base	85	on	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-90-off-before-comma-base	90	off	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfc-90-on-before-comma-base	90	on	after	30AC	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AC 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-79-off-after-comma-base	79	off	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-79-on-after-comma-base	79	on	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-80-off-after-comma-base	80	off	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-80-on-after-comma-base	80	on	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-85-off-after-comma-base	85	off	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-85-on-after-comma-base	85	on	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-90-off-after-comma-base	90	off	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-90-on-after-comma-base	90	on	before	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 30AB 3099 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-79-off-before-comma-base	79	off	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-79-on-before-comma-base	79	on	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-80-off-before-comma-base	80	off	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-80-on-before-comma-base	80	on	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-85-off-before-comma-base	85	off	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-85-on-before-comma-base	85	on	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-90-off-before-comma-base	90	off	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+kana-nfd-90-on-before-comma-base	90	on	after	30AB 3099	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 30AB 3099 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-79-off-after-comma-base	79	off	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-79-on-after-comma-base	79	on	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-80-off-after-comma-base	80	off	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-80-on-after-comma-base	80	on	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-85-off-after-comma-base	85	off	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-85-on-after-comma-base	85	on	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-90-off-after-comma-base	90	off	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-90-on-after-comma-base	90	on	before	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-79-off-before-comma-base	79	off	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-79-on-before-comma-base	79	on	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-80-off-before-comma-base	80	off	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-80-on-before-comma-base	80	on	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-85-off-before-comma-base	85	off	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-85-on-before-comma-base	85	on	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-90-off-before-comma-base	90	off	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-90-on-before-comma-base	90	on	after	8FBB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-79-off-after-comma-base	79	off	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-79-on-after-comma-base	79	on	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-80-off-after-comma-base	80	off	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-80-on-after-comma-base	80	on	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-85-off-after-comma-base	85	off	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-85-on-after-comma-base	85	on	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-90-off-after-comma-base	90	off	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-90-on-after-comma-base	90	on	before	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E0100 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-79-off-before-comma-base	79	off	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-79-on-before-comma-base	79	on	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-80-off-before-comma-base	80	off	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-80-on-before-comma-base	80	on	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-85-off-before-comma-base	85	off	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-85-on-before-comma-base	85	on	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-90-off-before-comma-base	90	off	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs17-90-on-before-comma-base	90	on	after	8FBB E0100	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E0100 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-79-off-after-comma-base	79	off	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-79-on-after-comma-base	79	on	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-80-off-after-comma-base	80	off	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-80-on-after-comma-base	80	on	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-85-off-after-comma-base	85	off	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-85-on-after-comma-base	85	on	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-90-off-after-comma-base	90	off	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-90-on-after-comma-base	90	on	before	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 8FBB E01EF 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-79-off-before-comma-base	79	off	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-79-on-before-comma-base	79	on	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-80-off-before-comma-base	80	off	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-80-on-before-comma-base	80	on	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-85-off-before-comma-base	85	off	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-85-on-before-comma-base	85	on	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-90-off-before-comma-base	90	off	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+tsuji-vs256-90-on-before-comma-base	90	on	after	8FBB E01EF	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 8FBB E01EF 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-79-off-after-comma-base	79	off	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-79-off-after-comma-NotoColorEmoji-SVG	79	off	before	2764 FE0F	NotoColorEmoji-SVG	3	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-79-on-after-comma-base	79	on	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-79-on-after-comma-NotoColorEmoji-SVG	79	on	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-80-off-after-comma-base	80	off	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-80-off-after-comma-NotoColorEmoji-SVG	80	off	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-80-on-after-comma-base	80	on	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-80-on-after-comma-NotoColorEmoji-SVG	80	on	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-85-off-after-comma-base	85	off	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-85-off-after-comma-NotoColorEmoji-SVG	85	off	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-85-on-after-comma-base	85	on	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-85-on-after-comma-NotoColorEmoji-SVG	85	on	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-90-off-after-comma-base	90	off	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-90-off-after-comma-NotoColorEmoji-SVG	90	off	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-90-on-after-comma-base	90	on	before	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-90-on-after-comma-NotoColorEmoji-SVG	90	on	before	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 2764 FE0F 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-79-off-before-comma-base	79	off	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-79-off-before-comma-NotoColorEmoji-SVG	79	off	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-79-on-before-comma-base	79	on	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-79-on-before-comma-NotoColorEmoji-SVG	79	on	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-80-off-before-comma-base	80	off	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-80-on-before-comma-base	80	on	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-80-on-before-comma-NotoColorEmoji-SVG	80	on	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-85-off-before-comma-base	85	off	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-85-off-before-comma-NotoColorEmoji-SVG	85	off	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-85-on-before-comma-base	85	on	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-85-on-before-comma-NotoColorEmoji-SVG	85	on	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-90-off-before-comma-base	90	off	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+heart-vs16-90-on-before-comma-base	90	on	after	2764 FE0F	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+heart-vs16-90-on-before-comma-NotoColorEmoji-SVG	90	on	after	2764 FE0F	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 2764 FE0F 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-79-off-after-comma-base	79	off	before	1F469 200D 1F4BB	KozMinPr6N-Regular	3	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-79-off-after-comma-NotoColorEmoji-SVG	79	off	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	3	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-79-on-after-comma-base	79	on	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-79-on-after-comma-NotoColorEmoji-SVG	79	on	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-80-off-after-comma-base	80	off	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-80-off-after-comma-NotoColorEmoji-SVG	80	off	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-80-on-after-comma-base	80	on	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-80-on-after-comma-NotoColorEmoji-SVG	80	on	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-85-off-after-comma-base	85	off	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-85-off-after-comma-NotoColorEmoji-SVG	85	off	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-85-on-after-comma-base	85	on	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-85-on-after-comma-NotoColorEmoji-SVG	85	on	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-90-off-after-comma-base	90	off	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-90-off-after-comma-NotoColorEmoji-SVG	90	off	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-90-on-after-comma-base	90	on	before	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-90-on-after-comma-NotoColorEmoji-SVG	90	on	before	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F469 200D 1F4BB 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-79-off-before-comma-base	79	off	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-79-off-before-comma-NotoColorEmoji-SVG	79	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	3	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-79-on-before-comma-base	79	on	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-79-on-before-comma-NotoColorEmoji-SVG	79	on	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	3	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-80-off-before-comma-base	80	off	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-80-on-before-comma-base	80	on	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-80-on-before-comma-NotoColorEmoji-SVG	80	on	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-85-off-before-comma-base	85	off	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-85-off-before-comma-NotoColorEmoji-SVG	85	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-85-on-before-comma-base	85	on	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-85-on-before-comma-NotoColorEmoji-SVG	85	on	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-90-off-before-comma-base	90	off	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+emoji-zwj-90-on-before-comma-base	90	on	after	1F469 200D 1F4BB	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+emoji-zwj-90-on-before-comma-NotoColorEmoji-SVG	90	on	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-79-off-after-comma-base	79	off	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-79-off-after-comma-NotoColorEmoji-SVG	79	off	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-79-on-after-comma-base	79	on	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-79-on-after-comma-NotoColorEmoji-SVG	79	on	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-80-off-after-comma-base	80	off	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-80-off-after-comma-NotoColorEmoji-SVG	80	off	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-80-on-after-comma-base	80	on	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-80-on-after-comma-NotoColorEmoji-SVG	80	on	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-85-off-after-comma-base	85	off	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-85-off-after-comma-NotoColorEmoji-SVG	85	off	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-85-on-after-comma-base	85	on	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-85-on-after-comma-NotoColorEmoji-SVG	85	on	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-90-off-after-comma-base	90	off	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-90-off-after-comma-NotoColorEmoji-SVG	90	off	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-90-on-after-comma-base	90	on	before	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-90-on-after-comma-NotoColorEmoji-SVG	90	on	before	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 3001 1F1EF 1F1F5 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-79-off-before-comma-base	79	off	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-79-off-before-comma-NotoColorEmoji-SVG	79	off	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-79-on-before-comma-base	79	on	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-79-on-before-comma-NotoColorEmoji-SVG	79	on	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-80-off-before-comma-base	80	off	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-80-on-before-comma-base	80	on	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-80-on-before-comma-NotoColorEmoji-SVG	80	on	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-85-off-before-comma-base	85	off	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-85-off-before-comma-NotoColorEmoji-SVG	85	off	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-85-on-before-comma-base	85	on	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-85-on-before-comma-NotoColorEmoji-SVG	85	on	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-90-off-before-comma-base	90	off	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+flag-jp-90-on-before-comma-base	90	on	after	1F1EF 1F1F5	KozMinPr6N-Regular	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	KozMinPr6N-Regular	-
+flag-jp-90-on-before-comma-NotoColorEmoji-SVG	90	on	after	1F1EF 1F1F5	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F1EF 1F1F5 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-

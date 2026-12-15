@@ -69,6 +69,10 @@ fragments =
     "| a | b |",
     "|---|---|",
     "```",
+    "> ",
+    ">",
+    "```quote\n",
+    "```prose\n",
     "@set x = 1",
     "@label a",
     ":::",
@@ -564,13 +568,13 @@ codeTests =
         located (readDiags (BS.pack [0xEF, 0xBB, 0xBF] <> TE.encodeUtf8 "本文\n")) @?= [(g "G01002", 0, 3)]
         map diagMessage (readDiags "\xEF\xBB\xBF\n") @?= ["ファイルの先頭に BOM があります。BOM を取り除いてください"]
         located (readDiags "\xEF\xBB\xBF\xFF\r\n") @?= [(g "G01002", 0, 3)],
-      testCase "G01003 for CRLF and a lone CR, with a fix title" $ do
+      testCase "G01003 for a lone CR, with a fix title (root ADR 0685)" $ do
         mapM_
           ( \src -> do
               located (readDiags src) @?= [(g "G01003", 1, 2)]
               map (map fixTitle . diagFixes) (readDiags src) @?= [["golem fmt で LF に直す"]]
           )
-          ["a\r\nb\r\n", "a\rb\n"],
+          ["a\rb\r\n", "a\rb\n"],
       testCase "a BOM after the start is accepted" $
         readSource fid "a\n\xEF\xBB\xBF\&b\n" @?= Right "a\n\xFEFF\&b\n",
       testCase "checking a text gives the diagnostics of reading its bytes" $

@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000015",
+  "target_file": "chapters/02.gm",
+  "anchor": {
+    "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+    "byte_range": [
+      64,
+      70
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "輩はここで始めて人間というものを",
+    "exact": "見た",
+    "suffix": "。\n",
+    "fingerprint": "68507b418c1ba88558f7e77283fb193aa35e17303bfaaff69f6e80b400fcaba9",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "query",
+  "intent": "質問",
+  "assignee": "u-author",
+  "status": "rejected",
+  "thread": [],
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000015",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/02.gm",
+        "anchor": {
+          "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+          "byte_range": [
+            64,
+            70
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "輩はここで始めて人間というものを",
+          "exact": "見た",
+          "suffix": "。\n",
+          "fingerprint": "68507b418c1ba88558f7e77283fb193aa35e17303bfaaff69f6e80b400fcaba9",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "query",
+        "intent": "質問",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": []
+      },
+      "id": "44b883a5f58e178348dffbaaa4fc60cc7eb8fbbd1ba6c6068d7c242c551c9774"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000015",
+      "type": "resolve",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "44b883a5f58e178348dffbaaa4fc60cc7eb8fbbd1ba6c6068d7c242c551c9774"
+      ],
+      "change": {
+        "reason": "回答"
+      },
+      "id": "65d45a6c271aa99f95036c19e7f54ec8757b877659f2b8bd2b2f723149941336"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000015",
+      "type": "reject",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "44b883a5f58e178348dffbaaa4fc60cc7eb8fbbd1ba6c6068d7c242c551c9774"
+      ],
+      "change": {
+        "reason": "不要"
+      },
+      "id": "d44d051b7fe8230461e7a2ff0f59998f266fe55bee09548d278dc060e613082c"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000015",
+      "type": "merge",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-03T10:00:00+09:00",
+      "parents": [
+        "65d45a6c271aa99f95036c19e7f54ec8757b877659f2b8bd2b2f723149941336",
+        "d44d051b7fe8230461e7a2ff0f59998f266fe55bee09548d278dc060e613082c"
+      ],
+      "change": {
+        "state": {
+          "target_file": "chapters/02.gm",
+          "anchor": {
+            "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+            "byte_range": [
+              64,
+              70
+            ],
+            "cst_path": [],
+            "relative": [
+              0,
+              0
+            ],
+            "prefix": "輩はここで始めて人間というものを",
+            "exact": "見た",
+            "suffix": "。\n",
+            "fingerprint": "68507b418c1ba88558f7e77283fb193aa35e17303bfaaff69f6e80b400fcaba9",
+            "state": "confirmed"
+          },
+          "author": {
+            "id": "u-editor",
+            "name": "編集者の名前",
+            "role_label": "編集"
+          },
+          "created_at": "2026-12-01T10:00:00+09:00",
+          "kind": "query",
+          "intent": "質問",
+          "assignee": "u-author",
+          "status": "rejected",
+          "thread": []
+        }
+      },
+      "id": "6cee323f603c13fb5c4ee1511eb2b18fc6cf7d07b0477a9bd14de4cf0e1346ef"
+    }
+  ]
+}

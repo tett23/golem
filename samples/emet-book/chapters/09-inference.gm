@@ -1,0 +1,269 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-inference
+# 型推論のしくみ
+
+@style door-lead
+書かなかった型を、処理系はどうやって知るのでしょうか。
+
+@door.art 9
+
+@page-break
+
+@master body-3
+
+@label sec-ch09-vars
+## 推論の結果を見る
+
+Emet では、最上位の宣言にはシグネチャが要りますが、[code: where] の中の束縛や式の途中の型は書かずに済みます。
+書かなかった型を処理系が求めることを[index reading=かたすいろん: 型推論]型推論と呼びます。
+この章では、型推論が何をしているのかを、REPL の [code: :type] の出力と誤りのメッセージを手がかりに、使う側の目で見ていきます。
+
+まず、いくつかの式の型を REPL に尋ねます。
+
+@listing examples/ch09/types.repl
+
+@listing examples/ch09/types.out
+
+数のリテラル [code: 1] は [code: Nat]、単項の [code: -] を付けた [code: -1] は [code: Int]、小数点を含む [code: 1.5] は [code: Rat] です。
+[code: \[1, -2\]] は要素の型が [code: Nat] と [code: Int] に分かれますが、[code: Nat <: Int] なので広いほうの [code: List Int] になります。
+[code: id] の型の [code: ?t1] のように [code: ?] で始まる名前は、まだ何の型か決まっていない[index reading=すいろんへんすう: 推論変数]推論変数です。
+[code: id :: (?t1 -> ?t1)] は「何かの型を受け取り、同じ型を返す」と読みます。
+シグネチャに書く小文字の型変数 [code: a] と同じく、どんな型にも[index reading=ぐたいか: 具体化]具体化できます。
+[code: map] の型には、型の推論変数のほかに、[ref-number ch-effects]章で見たエフェクト行の推論変数 [code: ?e0] も現れます。
+
+@label sec-ch09-unify
+## 単一化
+
+型推論の中心にある操作が[index reading=たんいつか: 単一化]単一化です。
+単一化は、二つの型の式を受け取り、推論変数に型を代入して二つを同じ式にする方法を探します。
+たとえば [code: ?t1 -> Int] と [code: Bool -> ?t2] は、[code: ?t1 := Bool]、[code: ?t2 := Int] と代入すれば、どちらも [code: Bool -> Int] になります。
+このような代入の組を[index reading=だいにゅう: 代入]代入と呼びます。
+[code: Int] と [code: Bool] のように、代入では同じにできない組に出会うと、単一化は失敗し、[index reading=かたのふいっち: 型の不一致]型の誤りになります。
+
+@label sec-ch09-example
+### 例を手で解く
+
+関数 [code: chain f g x = g (f x)] の型を、シグネチャ無しで求めてみます。
+まず、知らないものすべてに新しい推論変数を割り当てます。
+
+```text
+f : ?a    g : ?b    x : ?c
+```
+
+本体を内側から見ます。
+[code: f x] は関数の適用なので、[code: f] は [code: x] の型を受け取る関数でなければなりません。
+結果の型を新しい [code: ?d] として、単一化の式が一つできます。
+
+```text
+?a ~ ?c -> ?d          (f x の型は ?d)
+```
+
+次の [code: g (f x)] も適用なので、[code: g] は [code: ?d] を受け取る関数です。
+
+```text
+?b ~ ?d -> ?e          (g (f x) の型は ?e)
+```
+
+二つの式を解くと、代入は [code: ?a := ?c -> ?d] と [code: ?b := ?d -> ?e] になります。
+これを引数の型に戻すと、[code: chain] の型が得られます。
+
+```text
+chain :: (?c -> ?d) -> (?d -> ?e) -> ?c -> ?e
+```
+
+残った推論変数 [code: ?c]、[code: ?d]、[code: ?e] には何の制約も付かなかったので、どんな型でもかまいません。
+これを型変数に置き換えると、[code: (a -> b) -> (b -> c) -> a -> c] になります。
+標準の [code: compose] の型（上の [code: :type] の出力）は、引数の順が逆なだけで同じ形です。
+
+@label sec-ch09-occurs
+### 出現検査
+
+単一化には、もう一つ失敗の場合があります。
+推論変数を、その変数自身を含む型と同じにしようとする場合です。
+
+@caption 自分自身に適用する
+@listing examples/ch09/occurs.emet lang=haskell
+
+@listing examples/ch09/occurs.out
+
+[code: x x] では、[code: x] の型 [code: ?t1] が、[code: ?t1] を受け取る関数の型でもなければなりません。
+[code: ?t1 := ?t1 -> ...] という代入は、右辺に [code: ?t1] が含まれるので、いくら展開しても終わりません。
+単一化は代入の前にこれを調べて失敗させます。
+この検査を[index reading=しゅつげんけんさ: 出現検査]出現検査と呼びます。
+メッセージの [code: expected] と [code: found] が、関数の型と、それ自身を含む推論変数になっているのはこのためです。
+
+@label sec-ch09-w
+## 推論の手順
+
+単一化を、式の形に沿って順に呼び出す手順が型推論です。
+Hindley と Milner の体系[cite hindley1969 milner1978]に対する手続きは[index reading=あるごりずむだぶりゅー: Algorithm W] Algorithm W と呼ばれ、Damas と Milner がその性質を証明しました[cite damas1982]。
+Emet の[index reading=ひんどりーみるなーのかたすいろん: Hindley と Milner の型推論]局所の推論もこの系統に属します。
+規則を式の形ごとに書くと、次のようになります。
+
+```text
+変数    x が型スキーム ∀a. T を持つなら、a を新しい
+        推論変数に置き換えた T を x の型とする
+適用    f の型を F、e の型を A とし、新しい ?r で
+        F ~ A -> ?r を単一化する。f e の型は ?r
+等式    f x = e では、x に新しい ?p を与えて e を推論し、
+        f の型を ?p -> (e の型) とする
+束縛    where の f の型を推論した後、まわりに現れない
+        推論変数を ∀ で束ねて型スキームにする
+```
+
+最後の規則が[index reading=いっぱんか: 一般化]一般化です。
+一般化した束縛は、使う場所ごとに変数の規則で新しい推論変数に具体化されるので、一つの束縛を別々の型で使えます。
+この性質を[index reading=れっとたそう: let 多相] let 多相と呼びます。
+
+@caption where の束縛を二つの型で使う
+@listing examples/ch09/letpoly.emet lang=haskell
+
+@listing examples/ch09/letpoly.out
+
+[code: twice] は [code: Int] と [code: String] の両方に使われていますが、一般化されているので型が衝突しません。
+
+ただし、Emet が一般化するのは、[strong: 引数を持つ等式で書いた where の束縛だけ]です（tett23/emet の ADR 0076 が調べた今の実装の振る舞い）。
+引数の無い束縛は、推論した型をそのまま使います。
+
+@caption 引数の無い束縛は一般化されない
+@listing examples/ch09/nogen.emet lang=haskell
+
+@listing examples/ch09/nogen.out
+
+[code: none = \[\]] の型は [code: List ?t] のまま一つに保たれるので、一度めの使用で [code: List Int] に決まり、二度めの [code: List String] と衝突しました。
+引数の無い束縛は一度だけ評価されて結果が共有されます（[ref-number ch-effects]章）。
+ADR 0076 は、この束縛を一般化しないことを、ML で知られる[index reading=あたいせいげん: 値制限]値制限を構文で決めるのと同じ働きだと説明しています。
+
+@need-lines 10
+@style column-head
+COLUMN　Hindley と Milner
+
+@style column
+:::
+ML や Haskell の型推論は、二人の名前を取って Hindley と Milner の型推論と呼ばれます。
+二人は別々の問題から同じ答えにたどり着きました。
+
+Roger Hindley は 1969 年、論理学の一分野である組合せ論理の項に対して、最も一般的な型（[index reading=しゅがた: 主型]主型）が存在し、それを求められることを示しました[cite hindley1969]。
+Robin Milner は 1978 年、プログラミング言語 ML の設計の中で、let で束縛した値を多相に使える型の体系と推論の手続きを示し、型の付いたプログラムは実行時に型の誤りを起こさないことを証明しました[cite milner1978]。
+その論文の標語 well-typed programs cannot go wrong は、今も型システムの目標を言い表す句として使われます。
+1982 年、Luis Damas と Milner は、Algorithm W が求める型が主型であること、つまり推論がどんな型より一般的な型を見つけることを証明しました[cite damas1982]。
+
+この体系の強みは、シグネチャを一つも書かなくても、すべての式に最も一般的な型が決まることです。
+一方で、型の体系を少し広げるだけでこの性質は崩れます。
+多相な関数を引数に取る型を許すと推論が決定不能になることは、[ref-number ch-theory]章で見ます。
+:::
+
+@label sec-ch09-sig
+## 最上位のシグネチャを必須にする理由
+
+Hindley と Milner の体系では、最上位の関数の型も推論できます。
+それでも Emet は、最上位の宣言に[index reading=しぐねちゃ: シグネチャ]シグネチャを求め、無ければ [code: E01005] にします。
+
+@caption シグネチャの無い最上位の関数
+@listing examples/ch09/nosig.emet lang=haskell
+
+@listing examples/ch09/nosig.out
+
+（二つめの警告は、非公開の [code: triple] をどこからも使っていないことを知らせるものです。）
+
+シグネチャを必須にする一番の理由は、Emet の型の体系が Hindley と Milner の範囲より広いことにあります。
+[ref-number ch-theory]章で見る GADT は、構築子ごとに結果の型が違い、パターンマッチの枝ごとに型の等式を持ち込みます。
+このような関数に推論だけで型を付けると、最も一般的な型が一つに決まらないことがあります。
+Emet は GADT を、最上位のシグネチャで与えた型を期待する型として上から流し込み、式から求めた型と突き合わせる[index reading=そうほうこうけんさ: 双方向検査]双方向の型検査で扱います（tett23/emet の ADR 0003）。
+精製型（[ref-number ch-theory]章）やエフェクト行の閉じた並びも、書き手が意図を宣言して初めて検査できるものです。
+
+もう一つの理由は、誤りの位置です。
+シグネチャがあれば、関数の本体の誤りはその関数の中で報告され、呼び出し元の推論に波及しません。
+シグネチャは、公開した関数の約束を読み手に示す文書の役も果たします。
+
+@label sec-ch09-sub
+## 部分型と単一化の順
+
+Emet の数の型には[index reading=ぶぶんがた: 部分型]部分型の関係 [code: Nat <: Int <: Rat] があり、単一化は狭い型を広い型に暗黙に広げます。
+この広げは便利ですが、純粋な Hindley と Milner の単一化には無い要素なので、使う側から見て驚く振る舞いが二つあります。
+
+一つめは、[code: Nat] どうしの引き算が [code: Int] になることです。
+
+@caption 自然数の階乗
+@listing examples/ch09/natsub.emet lang=haskell
+
+@listing examples/ch09/natsub.out
+
+[code: n - 1] は負になりうるので [code: Int] で、[code: Nat] を求める [code: fact] には渡せません。
+シグネチャを [code: Int -> Int] にすれば通ります。
+
+二つめは、[strong: 引数を並べる順で結果が変わる]ことです。
+
+@caption 引数の順で結果が変わる
+@listing examples/ch09/argorder.emet lang=haskell
+
+@listing examples/ch09/argorder.out
+
+[code: left] と [code: right] は引数を入れ替えただけですが、[code: right] だけが誤りになりました。
+観察からは、次のように読めます。
+[code: same] の型変数 [code: a] は、最初の引数 [code: 5] を見た時点で [code: Nat] に決まります。
+二つめの引数 [code: add 2 3] は [code: Int] なので、[code: Nat] の位置に [code: Int] を渡すことになり、狭める向きの変換は無いので失敗します。
+逆の順なら [code: a] は先に [code: Int] に決まり、[code: 5] は [code: Nat <: Int] で広げられます。
+仕様書はこの順の違いを規則として書いていないので、本書では版の振る舞いとして示すにとどめます。
+テストの [code: assertEqual] のように同じ型の引数を二つ取る関数では、広い型の値を先に書くと安全です。
+
+@label sec-ch09-read
+## E02101 を読む
+
+型の不一致はすべて [code: E02101] で報告されます。
+メッセージの [code: expected] は、まわりの文脈（シグネチャや、先に決まった型）がその位置に求める型、[code: found] は、その位置の式から求めた型です。
+次の例は、[ref-number sec-ch09-w]節の [code: letpoly] のシグネチャを書き誤ったものです。
+
+@caption 結果の型の書き誤り
+@listing examples/ch09/mismatch.emet lang=haskell
+
+@listing examples/ch09/mismatch.out
+
+下線はタプル全体を指していますが、[code: expected] と [code: found] はタプルの一つめの成分の型です。
+シグネチャは結果の一つめを [code: Int] と言い、式 [code: twice n] は [code: (Int, Int)] を返しています。
+このように、単一化は型の式を外側から一つずつ比べ、最初に食い違った部分だけを報告します。
+読むときは、[code: expected] の側の根拠（ここではシグネチャ）と [code: found] の側の根拠（ここでは [code: twice]）のどちらを直すべきかを考えます。
+推論変数 [code: ?t1] が出てくるメッセージは、まだ型が決まっていない部分で衝突が起きたことを示し、[ref-number sec-ch09-occurs]節の出現検査のような構造の誤りであることが多いです。
+
+@label sec-ch09-kind
+## カインドの検査
+
+型の単一化の前に、型の式そのものが正しく組み立てられているかを調べる段階があります。
+[ref-number ch-classes]章で見たカインドの検査です。
+
+@listing examples/ch09/kind.emet lang=haskell
+
+@listing examples/ch09/kind.out
+
+関数の引数には値を持つ型、つまりカインド [code: *] の型しか置けません。
+[code: List] は引数を一つ取って型になる [code: * -> *] のものなので、[code: E02110] になります。
+カインドも型と同じく単一化で推論され、宣言の中で決まらなかったカインドは [code: *] とみなされます（tett23/emet の ADR 0078 の調べ）。
+この既定は Haskell 2010 の規則と同じです[cite haskell2010]。
+
+@label sec-ch09-exercises
+## 演習問題
+
+@label ex-09-1
+@style exercise
+演習 9.1　[code: flip f x y = f y x] の型を、[ref-number sec-ch09-example]節と同じ手順で手で求めなさい。求めた型を REPL の [code: :type flip] と比べなさい。
+
+@label ex-09-2
+@style exercise
+演習 9.2　[ref-number sec-ch09-sub]節の [code: right] を、[code: same] の引数の順は [code: 5] にあたる値を先にしたまま、検査を通るように直しなさい。
+
+@label ex-09-3
+@style exercise
+演習 9.3　[ref-number sec-ch09-w]節の [code: nogen.emet] を、[code: where] の束縛を一つのまま、検査を通るように直しなさい。
+
+@label ex-09-4
+@style exercise
+演習 9.4　[ref-number sec-ch09-read]節の [code: mismatch.emet] の誤りを、本体を変えずに直しなさい。直した後のシグネチャで、[code: twice] がどの型に具体化されるかも答えなさい。
+
+@style summary
+型推論は、書かれていない型に推論変数を置き、式の形に沿って単一化を重ねて代入を求める手続きで、Hindley と Milner の体系と Damas と Milner の Algorithm W にさかのぼります。
+単一化は、型が食い違うときと、変数を自分自身を含む型にしようとするとき（出現検査）に失敗します。
+引数を持つ [code: where] の束縛は一般化されて複数の型で使えますが、引数の無い束縛は一般化されません。
+Emet は GADT や精製型を双方向の検査で扱うために最上位のシグネチャを必須とし、数の部分型の広げは単一化の順に左右されます。
+[code: E02101] は [code: expected] と [code: found] の根拠を見比べて読み、カインドの誤りは単一化の前に [code: E02110] で報告されます。

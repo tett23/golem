@@ -1,0 +1,21 @@
+warning[E07101]: unused import `List`
+  --> messy.emet:1:1
+  |
+1 | import std::List
+  | ^^^^^^^^^^^^^^^^
+  = help: remove the unused `import` declaration
+
+warning[E07103]: unused private function `helper`
+  --> messy.emet:4:1
+  |
+4 | helper :: Int -> Int
+  | ^^^^^^^^^^^^^^^^^^^^
+  = help: remove the unused declaration or export `helper` with `pub`
+
+warning[E07102]: unused pattern or parameter variable `y`
+  --> messy.emet:5:8
+  |
+5 | helper y = 3
+  |        ^
+  = help: prefix with `_y` or replace with `_` if intentionally unused
+exit=0

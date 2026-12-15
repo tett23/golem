@@ -1,0 +1,56 @@
+name: CI failure
+
+# Each failed job of a scheduled run, or a run started by hand, of the
+# scheduled workflows on main becomes an issue ci-failure, "定期の CI の失敗:
+# <file>/<job>", or a comment on the open one (root ADR 0706, dotfiles ADR
+# 0166). bin/report-ci-failure of dotfiles, at a pinned commit, reads the
+# jobs of the run and writes the issues. The watched workflows are those with
+# on.schedule (scripts/ci/test-ci-failure-workflow.sh checks it); they get no
+# write permission nor a step to report. A run cancelled as a whole was
+# stopped by hand and is not reported. Nothing of Golem is checked out, built
+# nor tested here. workflow_run runs this file as it is on the default
+# branch, so a change of it is tried only after its merge.
+on:
+  workflow_run:
+    workflows:
+      - Advisories
+      - Browser
+      - Debug RTS nightly
+      - Enum
+      - Models nightly
+      - Models
+      - Pagination proof
+      - Parser and formatter proofs
+      - Race
+      - wasm tests
+      - Windows
+      - Budget
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    if: >-
+      ${{ (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+          && github.event.workflow_run.head_branch == 'main'
+          && github.event.workflow_run.conclusion != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tett23/dotfiles
+          ref: 2bc52d88df74860db527b4cfb72a0356d15704e6
+          path: .ci-tools
+          persist-credentials: false
+      - name: An issue for each failed job of the run (root ADR 0706)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: sh .ci-tools/bin/report-ci-failure --run "$RUN_ID" scheduled

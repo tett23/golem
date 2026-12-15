@@ -4,6 +4,7 @@ import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
 import ColourGlyphSpec (colourGlyphTests)
+import DakutenSpec (dakutenTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -82,6 +83,7 @@ tests =
       dropCapsTests,
       testGroup "the align of the lines of text frames (root ADR 0624)" frameAlignTests,
       unicodeFontTests,
+      dakutenTests,
       fontMetricsTests,
       colourGlyphTests,
       flattenTests

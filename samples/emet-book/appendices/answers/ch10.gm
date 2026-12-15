@@ -1,0 +1,49 @@
+@nonumber
+@notoc
+## 第10章　型システムの背景
+
+@style answer-head
+演習 10.1（[ref-page ex-10-1]ページ）
+
+「かつ」をタプル、「または」を [code: Either] に置き換えると、型は [code: (a, Either b c) -> Either (a, b) (a, c)] です。
+場合分けの証明は、[code: Either] の二つの構築子でのパターンマッチになります。
+
+@listing examples/ch10/answers/distrib.emet lang=haskell lines=1...3
+
+@style answer-head
+演習 10.2（[ref-page ex-10-2]ページ）
+
+@listing examples/ch10/answers/distrib.emet lang=haskell lines=5...6
+
+[code: k > 1] から [code: k - 1 > 0] は線形の算術で導けるので、型検査が証明し、検査は通ります。
+二つの演習の関数を REPL で動かした結果は次のとおりです。
+
+@listing examples/ch10/answers/distrib.repl
+
+@listing examples/ch10/answers/distrib.out
+
+@style answer-head
+演習 10.3（[ref-page ex-10-3]ページ）
+
+[code: applyBoth :: (a -> a) -> (Int, Bool)] の [code: a] はシグネチャの先頭で量化されるので、型を選ぶのは [code: applyBoth] を呼ぶ側です。
+本体の中から見ると [code: a] は一つの決まった型で、[code: f] を [code: Int] にも [code: Bool] にも使うことはできません。
+本体が [code: f] を好きな型で使うには、[code: f] 自身が多相な関数であると、引数の位置で言う必要があります。
+ADR 0076 が実装されると、[code: applyBoth :: (forall a. a -> a) -> (Int, Bool)] とランク 2 の型を書けるようになる予定です。
+このとき型を選ぶのは [code: applyBoth] の本体の側になり、呼ぶ側は多相な関数を渡さなければなりません。
+
+@style answer-head
+演習 10.4（[ref-page ex-10-4]ページ）
+
+[code: div k 2] は線形の算術の外にあるので、型検査は [code: k > 1] から結果が正であることを証明できません。
+述語は正しくても、証明できなければ拒むのが精製型の検査です。
+本書の版では、[code: assume (div k 2 > 0) in div k 2] のように結果の式について [code: assume] を書いても、同じ [code: E02111] で拒まれました。
+結果を精製型にした別の関数を通して返しても、呼び出しの結果には述語が引き継がれませんでした。
+そこで、結果の型の述語をやめて [code: Int] を返し、正であることが要る場所で、変数に対して確かめてから [code: assume] を書く形にします。
+
+@listing examples/ch10/answers/half.emet lang=haskell
+
+@listing examples/ch10/answers/half.repl
+
+@listing examples/ch10/answers/half.out
+
+[code: usePos] は [ref-number sec-ch10-refine]節の [code: usePositive] と同じ形で、三項演算子で確かめた [code: m > 0] を [code: assume] で型検査に伝えています。

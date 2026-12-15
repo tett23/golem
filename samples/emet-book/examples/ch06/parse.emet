@@ -1,0 +1,11 @@
+pub parsePages :: String -> Either String Nat
+parsePages s = case String.toNat s of {
+  Just n -> n > 0 ? Right n : Left "zero pages"
+  Nothing -> Left ("not a number: " ++ s)
+}
+
+pub pagesOr :: Nat -> String -> Nat
+pagesOr d s = case parsePages s of {
+  Right n -> n
+  Left _ -> d
+}

@@ -1,0 +1,5 @@
+id2	name_ja	variant_members	differs_from_first_in	condition_logic	analysis	ignore_objects	conditions	n_profile_refs
+R5c4150e4fe507529f19e14b208727faf	有効なテキストの x-height は 0.9 mm 未満	Acro2015:R5735033e3237144fc5dd86377ecd6dfc	(first)	0	17	0	CSTEXT::EffectiveTextxHeight_mm less 0.9 tolerance=0	0
+R5c4150e4fe507529f19e14b208727faf	有効なテキストの x-height は 0.9 mm 未満	Prepress:R443ed88ec43d3d5214bc7b59c723b3fe	conditions	0	17	0	CSTEXT::EffectiveTextxHeight less 0.9 tolerance=0 unit=mm	0
+R73bb45e12e8e70b6b82ead91f8f4c036	有効なテキストの x-height は 1.2 mm 未満	Acro2015:Ra399f8e7e47f103378b3d2679d0ae7a7	(first)	0	17	0	CSTEXT::EffectiveTextxHeight_mm less 1.2 tolerance=0	0
+R73bb45e12e8e70b6b82ead91f8f4c036	有効なテキストの x-height は 1.2 mm 未満	Prepress:R2a470d39c474edad74dfc961cf44d478	conditions	0	17	0	CSTEXT::EffectiveTextxHeight less 1.2 tolerance=0 unit=mm	0

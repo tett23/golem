@@ -1,6 +1,6 @@
 # ADR 0689: 一度のビルドで名前付き PDF を複数書き出す
 
-Status: accepted
+Status: superseded [{"part":"名前付きの出力を置き換える手順","by":["docs/adr/0715-replace-named-pdf-outputs-on-windows.md"],"kind":"supplement"}]
 
 ## 文脈
 

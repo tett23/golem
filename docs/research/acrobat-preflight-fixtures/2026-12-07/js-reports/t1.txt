@@ -1,0 +1,9 @@
+Preflight: getNumProfiles=fn; getNthProfile=fn; getProfileByName=fn; createComplianceProfile=fn; getProfileByFingerPrint=fn; getNumLibraries=fn; getNthLibrary=fn; getLibraryByName=fn; getDefaultLibrary=fn; setDefaultLibrary=fn
+LIB 0: name=Acrobat Pro DC 2015 プロファイル; description=Acrobat Pro DC 2015 バージョンの以前のプリフライトから読み込んだプロファイルとフィックスアップ; locked=false
+LIB 1: name=必須; description=重要なプロファイル、チェックおよびフィックスアップのコレクション; locked=false
+LIB 2: name=プリプレス、カラーおよび透明度; description=大量のプリプレス向けのタスクのプロファイル、チェックおよびフィックスアップ; locked=false
+LIB 3: name=PDF 規格; description=PDF ベースの ISO 規格用のプロファイルとフィックスアップ; locked=false
+LIB 4: name=Golem Research Library Exchange Test; description=; locked=false
+LIB 5: name=Golem Research Library Exchange Imported; description=; locked=false
+LIB 6: name=Golem Research Library With Check Reimported; description=; locked=false
+DEFAULT: name=Acrobat Pro DC 2015 プロファイル; description=Acrobat Pro DC 2015 バージョンの以前のプリフライトから読み込んだプロファイルとフィックスアップ; locked=false

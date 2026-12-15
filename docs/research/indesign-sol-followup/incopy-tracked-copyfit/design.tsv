@@ -1,0 +1,15 @@
+app	Adobe InDesign	22.0.0.104
+calibration	KozMinPr6N-Regular	7	51.4400634765624
+insert-accept	dispatch	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	39.9999999999999,40,140,59
+insert-reject	dispatch	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-accept	dispatch	語語語語語語語語語語語	11	0	true	true	7	語語語語語語語	語語語語語語語|語語語語	40.0000000000005,40,140,59
+delete-reject	dispatch	語語語語語語語語語語語	11	0	true	true	7	語語語語語語語	語語語語語語語|語語語語	39.9999999999995,40,140,59
+assignment	4
+insert-accept	pending-local	語語語語語語語語語語語	11	1	true	true	7	語語語語語語語	語語語語語語語|語語語語	39.9999999999999,40,140,59
+insert-reject	pending-local	語語語語語語語語語語語	11	1	true	true	7	語語語語語語語	語語語語語語語|語語語語	40.0000000000005,40,140,59
+delete-accept	pending-local	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-reject	pending-local	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	39.9999999999995,40,140,59
+insert-accept	accept-local	語語語語語語語語語語語	11	0	true	true	7	語語語語語語語	語語語語語語語|語語語語	39.9999999999999,40,140,59
+insert-reject	reject-local	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-accept	accept-local	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-reject	reject-local	語語語語語語語語語語語	11	0	true	true	7	語語語語語語語	語語語語語語語|語語語語	39.9999999999995,40,140,59

@@ -1,0 +1,6 @@
+case	pad	anchor	frame_left	frame_right	ink_left	ink_right	outside_frame_px	out_of_page_px	on_page_px	onpage_body_hit_px	onpage_ruby_hit_px	actual_page_px
+control-nohang-leftcrop	0	0.0	-7.0	5.0	-22.75	23.950000000000003	6297	3783	4496	142	63	4496
+control-nohang-leftinside	40	40.0	33.0	45.0	17.25	63.95	6297	0	8279	142	63	8279
+fullwidth-nohang-leftcrop	0	0.0	-7.0	5.0	-36.35	37.45	6572	3657	4315	331	0	4315
+fullwidth-nohang-leftinside	40	40.0	33.0	45.0	3.6500000000000004	77.45	6572	0	7972	331	0	7972
+fullwidth-nohang-leftpositive	40	40.0	33.0	45.0	3.6500000000000004	77.45	6572	0	7972	331	0	7972

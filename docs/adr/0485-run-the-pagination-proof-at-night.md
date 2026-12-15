@@ -1,6 +1,6 @@
 # ADR 0485: ページ分割の証明の検査を夜間に動かす
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

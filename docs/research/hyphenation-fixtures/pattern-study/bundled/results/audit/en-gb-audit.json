@@ -1,0 +1,24 @@
+{
+  "count": 20,
+  "evaluated": 7,
+  "baseline": {
+    "words": 7,
+    "gold": 12,
+    "predicted": 8,
+    "fp": 3,
+    "fn": 7,
+    "wordsFP": 3,
+    "wordsFN": 4,
+    "exact": 3
+  },
+  "candidate": {
+    "words": 7,
+    "gold": 12,
+    "predicted": 13,
+    "fp": 7,
+    "fn": 6,
+    "wordsFP": 6,
+    "wordsFN": 6,
+    "exact": 0
+  }
+}

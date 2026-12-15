@@ -15,6 +15,8 @@ module Golem.Parser.CST
     node,
     token,
     elementWidth,
+    PositionedChild (..),
+    indexedChildrenAt,
     render,
     Positioned (..),
     withPositions,
@@ -24,6 +26,7 @@ module Golem.Parser.CST
 where
 
 import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -62,6 +65,8 @@ data SyntaxKind
   | -- | the ::: of the lines around a body (root ADR 0459)
     KDivMark
   | KCodeText
+  | -- | the > that starts a line of a quote (root ADR 0696)
+    KQuoteMark
   | KWord
   | KExprOpen
   | KNewDefMark
@@ -83,6 +88,10 @@ data SyntaxKind
   | NTableRow
   | NTableDelimiter
   | NCodeBlock
+  | -- | the lines of a quote that start with > (root ADR 0696)
+    NQuote
+  | -- | a fence of quote or prose (root ADR 0696)
+    NProseBlock
   | NBlockCommand
   | NAttributed
   | NCommandBody
@@ -139,6 +148,24 @@ elementWidth :: Element -> Int
 elementWidth (ElemNode n) = nodeWidth n
 elementWidth (ElemToken t) = utf8Length (tokText t)
 
+{- | Children in source order, with byte offsets and the anchor step of
+each child node. Tokens contribute to offsets and have no step.
+-}
+data PositionedChild = ChildNode !Int !AnchorStep !Node | ChildToken !Int !Token
+
+indexedChildrenAt :: Int -> Node -> [PositionedChild]
+indexedChildrenAt start = walk start Map.empty . nodeChildren
+  where
+    walk _ _ [] = []
+    walk offset counts (element : rest) = case element of
+      ElemToken t -> ChildToken offset t : walk (offset + elementWidth element) counts rest
+      ElemNode child ->
+        let kind = nodeKind child
+            index = Map.findWithDefault 0 kind counts
+            step = AnchorStep (T.pack (show kind)) index
+         in ChildNode offset step child
+              : walk (offset + nodeWidth child) (Map.insert kind (index + 1) counts) rest
+
 -- | The only node constructor: the width is computed from the children.
 node :: SyntaxKind -> [Element] -> Node
 node k cs = Node k (sum (map elementWidth cs)) cs
@@ -193,6 +220,7 @@ pretty root = T.unlines (map line (withPositions (FileId 0) root))
         <> T.pack (show (spanEnd (posSpan p)))
         <> maybe "" (\t -> " \"" <> T.concatMap esc t <> "\"") (posText p)
     esc '\n' = "\\n"
+    esc '\r' = "\\r"
     esc '"' = "\\\""
     esc '\\' = "\\\\"
     esc c = T.singleton c

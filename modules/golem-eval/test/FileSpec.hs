@@ -9,19 +9,23 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (nub, sort)
 import Data.Map.Lazy qualified as ML
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Void (absurd)
+import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
+import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Usage (..), VarImports (..), kentenShapes, noPlugins)
 import Golem.Eval.Number (renderIRNumber)
 import Golem.Eval.Value
-import Golem.Parser (parseAst)
+import Golem.Parser (parse, parseAst)
+import Golem.Parser.Anchor (resolveAnchorV1)
+import Golem.Parser.Lower (lower)
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (importsOf)
 import Golem.Project.Paths (PathError (..))
@@ -373,11 +377,65 @@ outputCharTests =
         errs "a\DELb\x85\&c\n" @?= []
     ]
 
+evalOriginSource :: EvalContext -> Text -> EvalResult
+evalOriginSource c source =
+  let fid = ctxFile c
+   in evalFile c (lower fid (fst (parse fid source)))
+
+ranges :: SrcSpan -> Text -> [Maybe (Int, Int)]
+ranges sp = map (fmap (\range -> (spanStart range, spanEnd range))) . sourceCharacters sp
+
+sourced :: [(Int, Int)] -> [Maybe (Int, Int)]
+sourced = map Just
+
 tests :: TestTree
 tests =
   testGroup
     "file evaluation, S0 (ADR 0002)"
-    [ testCase "root ADR 0380 I1: cutting notes and upright prose retain their source text" $ do
+    [ testCase "root ADR 0663 I2, I4: written character ranges survive escaping and the removal of a soft break" $ do
+        let source = "か\x3099\\[😀\nか\x3099😀\n"
+            result = evalOriginSource ctx source
+        encodeDocument (erDocument result) @?= encodeDocument (erDocument (evalResult ctx source))
+        case resultBodies result of
+          [Paragraph _ [Text sp text]] -> do
+            text @?= "か\x3099[😀か\x3099😀"
+            ranges sp text @?= sourced [(0, 3), (3, 6), (6, 8), (8, 12), (13, 16), (16, 19), (19, 23)]
+            let positions = catMaybes (sourceCharacters sp text)
+                index = mkLineIndex source
+            map (offsetToUtf16LineCol index . spanStart) positions
+              @?= [LineCol 0 0, LineCol 0 1, LineCol 0 2, LineCol 0 4, LineCol 1 0, LineCol 1 1, LineCol 1 2]
+            forM_ positions $ \origin -> case spanSourceNode origin of
+              Just (SourceNode path nodeRange) -> do
+                path @?= [AnchorStep "NParagraph" 0]
+                assertBool "the original character is inside the CST node" (spanContains nodeRange origin)
+                resolveAnchorV1 (TE.encodeUtf8 source) path @?= Just (spanStart nodeRange, spanEnd nodeRange)
+              Nothing -> assertFailure "missing CST node"
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2, I4: an expression has no written character mixed with repeated prose" $
+        case resultBodies (evalOriginSource ctx "x[= \"x\"]x\n") of
+          [Paragraph _ [Text sp "xxx"]] -> ranges sp "xxx" @?= [Just (0, 1), Nothing, Just (8, 9)]
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2: a ruby preserves the ranges of its base and both readings" $
+        case resultBodies (evalOriginSource ctx "[ruby よみ other=別: 字字]\n") of
+          [Paragraph _ [Ruby sp () annotation]] -> do
+            ranges sp (raReading annotation <> fromMaybe "" (raOtherReading annotation)) @?= sourced [(6, 9), (9, 12), (19, 22)]
+            case raBase annotation of
+              [Text base "字字"] -> ranges base "字字" @?= sourced [(24, 27), (27, 30)]
+              other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2, I4: regex styles and initial graphemes slice the source ranges with the text" $ do
+        let source = "@style-def regex body pattern=😀 style=bold\n\nか\x3099😀か\x3099\n"
+            prefixBytes = BS.length (TE.encodeUtf8 (T.takeWhile (/= '\n') source)) + 2
+            at a b = (prefixBytes + a, prefixBytes + b)
+        case resultBodies (evalOriginSource ctx source) of
+          [Paragraph _ is@[Text _ _, CharStyle _ "bold" [Text emoji "😀"], Text rest _]] -> do
+            ranges emoji "😀" @?= sourced [at 6 10]
+            ranges rest "か\x3099" @?= sourced [at 10 13, at 13 16]
+            case splitInitialText is of
+              Just ([Text initial "か\x3099"], CharStyle {} : _) -> ranges initial "か\x3099" @?= sourced [at 0 3, at 3 6]
+              other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0380 I1: cutting notes and upright prose retain their source text" $ do
         let (ds, result) = evalSource baseCtx "[warichu: 注記][upright: AB]\n"
         map diagCodeText ds @?= []
         case resultBodies result of
@@ -1377,12 +1435,12 @@ settingsTests =
         let src = "@style-def regex body pattern=a style=bold\n@style-def regex body pattern=\"\\\\1\" style=bold\n@style-def regex body pattern=b style=nope\n\nab\n"
             (bs, ds, r) = runS sctx src
         [(x, spanStart (diagSpan d)) | d <- ds, let { DiagnosticCode x = diagCode d }] @?= [("G03015", 43), ("G03013", 90)]
-        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "a" "bold"]
+        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "a" "bold" Nothing Nothing]
         map stripped bs @?= [(Nothing, ["<bold>", "a", "b"])],
       testCase "the regex styles of a file are added in the order written, not G02053" $ do
         let (bs, ds, r) = runS sctx "@style-def regex body pattern=\"[0-9]+\" style=bold\n@style-def regex body pattern=2 style=italic\n\n12\n"
         ds @?= []
-        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "[0-9]+" "bold", RegexStyleDef "2" "italic"]
+        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing, RegexStyleDef "2" "italic" Nothing Nothing]
         map stripped bs @?= [(Nothing, ["<bold>", "1", "<bold>", "<italic>", "2"])],
       testCase "a regex style may use a character style and a paragraph style of the file" $ do
         let (bs, ds, _) = runS sctx "@style-def character n synthetic-bold=true\n@style-def paragraph letter\n@style-def regex letter pattern=x style=n\n\n@style letter\naxb\n"
@@ -2152,6 +2210,36 @@ diagnosticTests =
         let src = "[code: [ivs \"U+E0100\": 葛]]\n"
         errs src @?= []
         [t | Paragraph _ [CharStyle _ "code" [Text _ t]] <- body src] @?= ["[ivs \"U+E0100\": 葛]"],
+      testCase "root_adr0673_i2_mark: the result of dakuten has one voiced sound mark after decomposition" $ do
+        let texts input = [t | Paragraph _ xs <- body ("[dakuten: " <> input <> "]\n"), Text _ t <- xs]
+            -- the canonical decomposition of the voiced kana below, the halfwidth marks read as U+3099 and U+309A
+            decomposed = T.concatMap $ \case
+              'が' -> "か\x3099"
+              '\xFF9E' -> "\x3099"
+              '\xFF9F' -> "\x309A"
+              c -> T.singleton c
+            voicedMarks = T.count "\x3099" . decomposed
+        forM_
+          [ ("あ", "あ\x3099"),
+            ("ン", "ン\x3099"),
+            ("ャ", "ャ\x3099"),
+            ("ゝ", "ゝ\x3099"),
+            ("\x1B001", "\x1B001\x3099"),
+            ("ｱ", "ｱ\x3099"),
+            ("か", "か\x3099"),
+            ("が", "が"),
+            ("か\x3099", "か\x3099"),
+            ("ぱ", "は\x3099"),
+            ("ひ\x309A", "ひ\x3099"),
+            ("ﾊﾟ", "ﾊ\x3099"),
+            ("ﾊﾞ", "ﾊﾞ")
+          ]
+          $ \(input, expected) -> do
+            errs ("[dakuten: " <> input <> "]\n") @?= []
+            texts input @?= [expected]
+            (input, voicedMarks expected, T.count "\x309A" (decomposed expected)) @?= (input, 1, 0)
+        forM_ ["", "あい", "\x3099", "\xFF9E", "漢", "a", "ー", "が\x3099", "か\x309A\x3099", "あ\xFF9E", "[strong: あ]"] $ \input ->
+          (input, errs ("[dakuten: " <> input <> "]\n")) @?= (input, ["G02820"]),
       testCase "root ADR 0551 I5, A2: invalid amounts, keywords and slots report at their source" $ do
         let sites src = [(code, start, end) | (code, _, start, end) <- diags src]
         forM_ ["[kern]", "[kern 1]", "[kern -1mm]", "[kern 1e-1zw]", "[kern 0 0]", "[kern 0: V]"] $ \command ->

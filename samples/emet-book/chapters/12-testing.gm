@@ -1,0 +1,252 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-testing
+# テストの書きかた
+
+@style door-lead
+型で縛ったテストは、何を確かめ、何を確かめられないのか。
+
+@door.art 12
+
+@page-break
+
+@master body-4
+
+@label ch12-first
+## 最初のテスト
+
+Emet のテストは、処理系に組み込まれたテストライブラリで書き、[code: emet test] 一つで動かします。
+単体テスト、プロパティテスト、網羅テスト、状態機械のテスト、ゴールデンテスト、ドキュメントテストの六種類がそろっていて、どれも [code: TestTree][index reading=てすとつりー: TestTree] という一つの型の値にまとめられてから、同じランナーで並列に実行されます（tett23/emet の ADR 0008）。
+
+最初の例として、リストで表したスタックの操作と、そのテストを同じファイルに置きます。
+
+@caption スタックとそのテスト
+@listing examples/ch12/stack.emet lang=haskell
+
+型の宣言がちょうど [code: TestTree] である最上位の宣言を、ランナーはテストとして見つけます。
+名前の規則も、テストのための注釈やファイル名の決まりもありません。
+[code: describe][index reading=でぃすくらいぶ: describe] はテストに名前を付けてまとめる関数で、同じ形の [code: testGroup][index reading=てすとぐるーぷ: testGroup] もあります。
+[code: it][index reading=いっと: it] は一つのテストを作る関数で、本体を値のまま渡すとその場で評価されてしまうので、[code: Unit] を受け取る関数として渡します。
+
+[code: emet test stack.emet --no-history -j 1] で動かした結果は次のとおりです。
+
+@listing examples/ch12/stack.out
+
+テストの ID は、まとめた名前とテストの名前を [code: /] でつないだものです。
+集計の行の [code: seed=1] はプロパティテストのシード値[index reading=しーどち: シード値]、[code: jobs=1] はワーカーの数です。
+この本の例では、実行ごとに変わる所要時間の表示を [code: sed] で取り除き、所要時間の記録（[ref-number ch12-runner]節）を [code: --no-history] で止めています。
+
+@label ch12-assert
+## 表明と、引数の順序
+
+テストの本体で値を確かめる関数を、表明[index reading=ひょうめい: 表明]と呼びます。
+[code: Test.Assert] には [code: assertBool]、[code: assertEqual]、[code: assertNotEqual]、[code: assertFailure] が、[code: Test.Spec] には [code: shouldBe] と [code: shouldNotBe] があり、どれも作用 [code: <Fail>] を起こして、確かめが成り立たないときにテストを失敗させます。
+
+二つの値を比べる関数は二つありますが、引数の順序が逆です。
+[code: assertEqual][index reading=あさーといこーる: assertEqual] は Haskell の HUnit と同じく「説明、期待する値、実際の値」の順に、[code: shouldBe][index reading=しゅっどびー: shouldBe] は Hspec と同じく「実際の値、期待する値」の順に受け取ります。
+取り違えると、どちらが期待した値なのかの表示が入れ替わります。
+
+@caption 実際の値を先に書いた [code: assertEqual]（[code: order.emet] の 7 から 12 行目）
+@listing examples/ch12/order.emet lines=7...12 lang=haskell
+
+@listing examples/ch12/order.out
+
+二つのテストは同じ [code: add 2 2] を同じ [code: 5] と比べていますが、[code: assertEqual] は「4 を期待したのに 5 だった」と報告しています。
+失敗の報告を読み違えると、正しい実装を誤りだと思い込んで直してしまいます。
+
+[code: assertEqual] を正しい順序で書いた [code: assertEqual "add" 5 (add 2 3)] は、今度は型検査で拒まれます。
+
+@listing examples/ch12/literal.out
+
+[code: 5] のような負でない整数のリテラルは [code: Nat] 型です。
+先に置いた [code: 5] で二つの値の型 [code: a] が [code: Nat] に決まり、後の [code: Int] が合わないと言われます。
+[code: shouldBe (add 2 3) 5] が通るのは、先に置いた [code: Int] の値で型が決まり、リテラルがそこに収まるからです。
+[code: assertEqual] では、[code: five :: Int] のように型の宣言を付けた名前を期待する値に使います。
+
+@label ch12-effects
+## テストに許す作用
+
+[code: it] が受け取る本体には、失敗（[code: Fail]）、乱数（[code: Rand]）、追跡の出力（[code: Trace]）の三つの作用しか許されません。
+ファイルを読む関数 [code: readNotes] を [code: it] に渡すと、型検査の段階で拒まれます。
+
+@listing examples/ch12/effects.out
+
+この制限があるので、[code: it] で書いたテストは、どの順序で並べて動かしても互いに干渉しません。
+並列に動かしても結果が変わらないことを、ランナーが実行時に見張るのではなく、型が保証しています。
+
+ファイルや時計を使いたいテストは [code: sandbox][index reading=さんどぼっくす: sandbox] で書きます。
+本体には [code: File]、[code: Dir]、[code: Path]、[code: Clock]、[code: Time]、[code: Env] の作用も許され、ランナーはそれらを仮想のファイルシステムと仮想の時計で処理します。
+
+@caption 仮想のファイルを使うテスト（[code: sandbox.emet] の 6 から 11 行目）
+@listing examples/ch12/sandbox.emet lines=6...11 lang=haskell
+
+@listing examples/ch12/sandbox.out
+
+[code: roundTrip] は [code: File.write] の結果（[code: Unit]）を [code: readBack] に渡して、書いてから読む順序を作っています。
+テストは通りましたが、最後の [code: ls] が示すように、作業ディレクトリに [code: notes.txt] はできていません。
+同じファイルの [code: clock] のテストは [code: Clock.now] を二度呼んで等しいことを確かめていて、仮想の時計が進まないことを示します。
+時計の値はシード値から決まります（692938f の [code: src/testing/sandbox.rs] の 138 行目）。
+
+本物のファイルやネットワークに触れるテストは、[code: itHost][index reading=いっとほすと: itHost] か [code: withHostEffects] で書きます。
+本体には [code: Console]、[code: Net]、[code: Process] なども許され、実際のホストで処理されます。
+
+@need-lines 10
+@style column-head
+COLUMN　テストを言語に入れる理由
+
+@style column
+:::
+Haskell には HUnit、Hspec、QuickCheck、Hedgehog、SmallCheck、tasty とさまざまなテストのライブラリがあり、組み合わせると、実行方法や出力の形を揃える作業が生まれます。
+
+作用を型で表す言語では、テストのライブラリを処理系に入れることに利点があります。
+テストに許す作用を [code: <Fail, Rand, Trace>] に限れば、並列に実行してよいかを型検査器が判断できます。
+シード値をランナーが一つ決めて配り、ドキュメントテストを型検査と同じ構文解析器で取り出すこともできます。
+その代わり、ライブラリを差し替える自由はなく、状態機械のテストのように部品がまだ薄い種類もあります（[ref-number ch12-state]節）。
+:::
+
+@label ch12-prop
+## プロパティテスト
+
+プロパティテスト[index reading=ぷろぱてぃてすと: プロパティテスト]は、すべての入力について成り立つべき性質を書き、ランダムに作った入力で確かめるテストです。
+Haskell の QuickCheck[index reading=くいっくちぇっく: QuickCheck] が広めた手法で [cite claessen2000]、Emet の [code: Test.Prop] は Haskell の Hedgehog に似た形をしています。
+
+入力を作るものを生成器[index reading=せいせいき: 生成器]と呼び、[code: Gen a] の型を持ちます。
+[code: int (linear (-50) 50)] は -50 から 50 までの整数を作り、[code: list (linear 0 20) g] は長さ 0 から 20 のリストを、要素を [code: g] で作って返します。
+
+次の例は、挿入ソートについて「整列しても長さは変わらない」ことを確かめます。
+この [code: insert] には、等しい要素を見つけると新しい要素を捨てる誤りを、わざと入れてあります。
+
+@caption 誤りを含むソートと、その性質
+@listing examples/ch12/sort.emet lang=haskell
+
+[code: prop] は名前と生成器と性質からテストを作ります。次の節の網羅テストも同じファイルにあるので、[code: -p] で選んで動かします。
+
+@listing examples/ch12/sort-prop.cmd lang=sh
+
+@listing examples/ch12/sort-prop.out
+
+ランナーは 31 回目の入力で性質が破れることを見つけ、その入力を縮小[index reading=しゅくしょう: 縮小]しました。
+縮小とは性質を破ったままの、より小さな入力を探すことで、残った [code: \[-45, -45\]] は等しい二つの要素を持つリストで、誤りの原因をそのまま表しています。
+[code: \[0, 0\]] まで縮まなかったのは、片方だけを 0 に近づけると二つが等しくなくなり、性質が成り立ってしまうからです。
+
+Emet の生成器は、値と一緒にその縮め方を持っています。
+利用者が型ごとに縮小の関数を書く必要はなく、[code: mapGen] や [code: bindGen] で組み立てた生成器も、縮め方を引き継ぎます。
+この方式を統合された縮小[index reading=とうごうされたしゅくしょう: 統合された縮小]と呼び、Hedgehog の特徴です。
+
+各テストのシード値は、ランナーに渡したシード値とテストの ID から決まるので、同じシード値なら何度動かしても同じ入力が作られます。
+[code: --seed 8] に変えると、別の入力 [code: \[-28, -30, -39, -21, -39\]] で性質が破れ、[code: \[-39, -39\]] に縮小されました。
+確かめる回数は [code: propN] で指定でき、[code: it] の本体の中で生成器から値を取る [code: forAll] もあります。
+
+@label ch12-exhaustive
+## 網羅テスト
+
+網羅テスト[index reading=もうらてすと: 網羅テスト]は、入力を小さいものから順にすべて試し、最も小さい反例を確実に見つけます。
+Haskell の SmallCheck[index reading=すもーるちぇっく: SmallCheck] が示した考え方で [cite runciman2008]、[code: Test.Prop.Exhaustive] は入力を大きさごとの段（tier）の列で表す LeanCheck に似た形を採っています。
+[code: tiersList tiersInt] は整数のリストの段の列で、[code: exhaustive] はこれを前から試します。
+前の節のファイルの網羅テストを [code: -p small] で選んで動かすと、次のように報告されます。
+
+@listing examples/ch12/sort-exh.out lines=1...2
+
+反例 [code: \[0, 0\]] は、プロパティテストの [code: \[-45, -45\]] と同じ形の誤りを、最も小さい値で示しています。
+一方で、段の数は入力の大きさにつれて急に増えるので、大きな入力でしか現れない誤りはプロパティテストに任せます。
+
+@label ch12-state
+## 状態機械のテスト
+
+[code: Test.Prop.StateMachine] は、操作の列をランダムに作って状態を持つものを確かめる、状態機械のテスト[index reading=じょうたいきかいのてすと: 状態機械のテスト]のためのモジュールです。
+操作は [code: command] で作り、名前、その操作を選んでよい状態の条件、引数の生成器、状態の更新、実行の五つを渡します。
+
+@caption 預金と引き出しの状態機械（[code: account.emet] の 24 から 29 行目）
+@listing examples/ch12/account.emet lines=24...29 lang=haskell
+
+状態は残高の整数で、[code: withdraw] は条件 [code: positive] のとおり残高が正のときだけ選ばれ、[code: accepts] は金額が正なら [code: True] を返します。
+このテストは [code: --seed 7] で通りました。
+
+この機能はまだ薄く、692938f の実装（[code: src/testing/emet_bridge.rs] の [code: run_frozen_state_machine]）では、実行の関数は生成した引数だけを受け取り、モデルの状態を受け取りません。
+一回の試行は高々 5 手で、[code: sequential] は 20 回、[code: parallel] は 10 回試行し、どちらも操作を順に実行します。
+失敗の報告は [code: state machine command `"deposit"` failed] の一行で、縮小もしません。
+
+@label ch12-golden
+## ゴールデンテストとドキュメントテスト
+
+ゴールデンテスト[index reading=ごーるでんてすと: ゴールデンテスト]は、出力を保存しておいたゴールデンファイル[index reading=ごーるでんふぁいる: ゴールデンファイル]と比べるテストです。
+[code: Test.Golden] には、文字列を比べる [code: goldenVsString][index reading=ごーるでんぶいえすすとりんぐ: goldenVsString] と、ファイルどうしを比べる [code: goldenVsFile][index reading=ごーるでんぶいえすふぁいる: goldenVsFile] があります。
+[code: goldenVsString] の本体の作用は [code: <Fail, Rand, Trace>] で純粋なテストの区分に入るので、ホストにあるゴールデンファイルを読めません。
+
+@listing examples/ch12/golden-string.out lines=1...2
+
+エラーの文が勧めるとおり、ホストのファイルと比べるときは [code: goldenVsFile] を使い、テストの名前、ゴールデンファイル、出力のファイル、出力を書く関数を渡します。
+
+@listing examples/ch12/golden-file.emet lines=4...9 lang=haskell
+
+@listing examples/ch12/golden-file.out
+
+この例は [code: --no-create] を付けて動かしていて、ゴールデンファイルが無ければ失敗します（付けなければ初回に作ります）。
+[code: --delete-output] は比べた後に出力のファイルを消すかを [code: never]、[code: onpass]、[code: always] から選びます。
+出力を変えたときは [code: --accept] でゴールデンファイルを書き換えます。
+照合はバイト単位なので、末尾の改行が一つ違うだけでも失敗します。
+
+ドキュメントテスト[index reading=どきゅめんとてすと: ドキュメントテスト]は、注釈に書いた使用例を実行して確かめるテストです。
+[code: -- >>>] の行に式を、次の行に期待する結果を書き、複数の行の式は [code: :{] と [code: :}] で囲みます。
+
+@listing examples/ch12/doc.emet lang=haskell
+
+@listing examples/ch12/doc.out lines=15...21
+
+ID は [code: doctest/line_] に [code: -- >>>] の行の番号を付けたもので、この例では [code: line_9] が失敗しました。
+報告は、ファイルの位置と周りの行に続けて、入力、期待した結果、実際の結果、差分を示します。
+
+@label ch12-runner
+## プロジェクトとランナー
+
+[code: emet.toml] を置いたプロジェクトでは、引数なしの [code: emet test] ですべてのテストを動かせます。
+例の [code: emet.toml] には、[code: \[package\]] の表に名前、版、入口のファイル [code: src/main.emet] を書き、[code: \[test\]] の表に [code: timeout_ms = 2000] と [code: doctests = true] を書きました。
+[code: \[test\]] の表[index reading=えめっとどっととむる: emet.toml]の [code: doctests] はドキュメントテストを動かすか、[code: timeout_ms] は一つのテストの時間の上限です。
+この表には [code: jobs] と [code: seed] も書けますが、692938f では値を検査するだけで、ランナーには渡されませんでした（[code: src/testing/emet_bridge.rs] の 130 から 132 行目）。
+著者の環境で [code: jobs = 2] と [code: seed = 7] を書いて動かすと、集計の行は [code: seed=1, jobs=10] でした。
+この版では、並列度とシード値はコマンドの引数で渡します。
+[code: src/main.emet] には、ドキュメントテストを付けた [code: add] と、[code: clamp] の単体テスト、プロパティテスト、網羅テストを置きました。
+
+[code: emet test --no-history -j 2 --seed 7] の結果は次のとおりです。
+
+@listing examples/ch12/calc/run.out
+
+ID はモジュール名 [code: main] で始まり、[code: clamps] は期待する値をわざと誤らせたテストです。
+[code: --list] はテストを動かさずに ID を並べ、[code: -p] は ID の部分文字列かグロブ（[code: 'main/calc/*']）でテストを選びます。
+
+ランナーは、テストごとの所要時間を [code: target/emet/test-timings.bin] に記録し、次の実行ではその指数移動平均の長い順にテストをワーカーに割り当てます。
+この割り当て方を LPT（Longest Processing Time first）[index reading=えるぴーてぃー: LPT] と呼び、長いテストが最後に一本だけ残って待たされることを減らします。
+どの順に実行しても、結果は [code: TestTree] の定義の順に出力されます。
+
+ほかのプログラムに結果を渡すときは [code: --format json] を使い、件数とテストごとの ID、判定、所要時間を一つの JSON で受け取ります。
+[code: --format ai][index reading=ふぉーまっとえーあい: --format ai] は、失敗したテストと集計だけを一行ずつの JSON で出す形です（tett23/emet の ADR 0047）。
+AI に渡すログを、直す箇所と再現に要る情報だけにするための形で、[code: at] は失敗した表明の位置です。
+
+@listing examples/ch12/calc/ai.out
+
+
+@label ch12-exercises
+## 演習問題
+
+@label ex-12-1
+@style exercise
+演習 12.1　[ref-number ch12-assert]節の [code: order.emet] の [code: viaAssert] を、[code: assertEqual] の正しい引数の順序で書き直し、テストが通るようにしなさい。
+
+@label ex-12-2
+@style exercise
+演習 12.2　[code: sort.emet] の [code: insert] を直して、プロパティテストと網羅テストの両方が通るようにしなさい。
+
+@label ex-12-3
+@style exercise
+演習 12.3　[ref-number ch12-runner]節の [code: clamp] に、負の数と正の数を一つずつ確かめるドキュメントテストを書きなさい。
+
+@label ex-12-4
+@style exercise
+演習 12.4　[code: goldenVsString] がゴールデンファイルを読めない理由を、テストに許す作用の区分から説明しなさい。
+
+@style summary
+Emet のテストは、型が [code: TestTree] の最上位の宣言として書き、[code: emet test] が見つけて並列に動かします。
+テストの本体に許す作用は [code: <Fail, Rand, Trace>] に限られ、ファイルや時計は [code: sandbox] の仮想の環境で、本物のホストは [code: itHost] などで扱います。
+プロパティテストは反例を縮小し、網羅テストは最も小さい反例を示します。
+ホストのファイルと比べるゴールデンテストは [code: goldenVsFile] で書き、692938f では並列度とシード値をコマンドの引数で渡します。

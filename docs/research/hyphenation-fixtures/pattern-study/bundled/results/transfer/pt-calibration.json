@@ -1,0 +1,573 @@
+{
+  "porlexDigest": "80af383c6e7c9eb45129b9fd00fffa72a27e3afbe6a0abeccd30ccfdd705559b",
+  "wikiDigest": "4c27c98d8e24e1dd45c49e84eddfeb0d90e48e5b7b63a4109a6f3a11d145b29a",
+  "portalDigest": "f61ffab2e97b98f69246fc14d6442a76f3250a922164b93cf0ecb1da7b59711c",
+  "trainingWords": 34060,
+  "sharedTrainingWords": 13756,
+  "selection": {
+    "minimum": 2,
+    "penalty": 1,
+    "budget": 100,
+    "validation": [
+      {
+        "words": 1299,
+        "gold": 3196,
+        "predicted": 3192,
+        "fp": 4,
+        "fn": 8,
+        "wordsFP": 4,
+        "wordsFN": 8,
+        "exact": 1289
+      },
+      {
+        "words": 2924,
+        "gold": 6911,
+        "predicted": 6909,
+        "fp": 19,
+        "fn": 21,
+        "wordsFP": 17,
+        "wordsFN": 20,
+        "exact": 2895
+      }
+    ],
+    "loss": -25,
+    "patterns": 45
+  },
+  "scores": {
+    "baseline": {
+      "porlex/old": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4621,
+        "fp": 6,
+        "fn": 9,
+        "wordsFP": 6,
+        "wordsFN": 9,
+        "exact": 1854
+      },
+      "porlex/fresh": {
+        "words": 1031,
+        "gold": 2498,
+        "predicted": 2497,
+        "fp": 0,
+        "fn": 1,
+        "wordsFP": 0,
+        "wordsFN": 1,
+        "exact": 1030
+      },
+      "porlex/validation": {
+        "words": 1299,
+        "gold": 3196,
+        "predicted": 3190,
+        "fp": 4,
+        "fn": 10,
+        "wordsFP": 4,
+        "wordsFN": 10,
+        "exact": 1287
+      },
+      "porlex/short": {
+        "words": 408,
+        "gold": 205,
+        "predicted": 205,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 408
+      },
+      "wiki/old": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10834,
+        "fp": 23,
+        "fn": 46,
+        "wordsFP": 22,
+        "wordsFN": 45,
+        "exact": 4643
+      },
+      "wiki/fresh": {
+        "words": 2680,
+        "gold": 6227,
+        "predicted": 6225,
+        "fp": 17,
+        "fn": 19,
+        "wordsFP": 15,
+        "wordsFN": 19,
+        "exact": 2653
+      },
+      "wiki/validation": {
+        "words": 2924,
+        "gold": 6911,
+        "predicted": 6904,
+        "fp": 22,
+        "fn": 29,
+        "wordsFP": 20,
+        "wordsFN": 28,
+        "exact": 2887
+      },
+      "wiki/short": {
+        "words": 1941,
+        "gold": 1076,
+        "predicted": 1072,
+        "fp": 3,
+        "fn": 7,
+        "wordsFP": 3,
+        "wordsFN": 7,
+        "exact": 1931
+      },
+      "portal/black": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2809,
+        "fp": 4,
+        "fn": 16,
+        "wordsFP": 4,
+        "wordsFN": 14,
+        "exact": 1324
+      },
+      "portal/gray": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 191,
+        "fp": 3,
+        "fn": 17,
+        "wordsFP": 3,
+        "wordsFN": 17,
+        "exact": 78
+      },
+      "baseXX": {
+        "words": 22,
+        "fp": 0,
+        "fn": 3
+      }
+    },
+    "strict9": {
+      "porlex/old": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4611,
+        "fp": 10,
+        "fn": 23,
+        "wordsFP": 10,
+        "wordsFN": 23,
+        "exact": 1837
+      },
+      "porlex/fresh": {
+        "words": 1031,
+        "gold": 2498,
+        "predicted": 2489,
+        "fp": 1,
+        "fn": 10,
+        "wordsFP": 1,
+        "wordsFN": 10,
+        "exact": 1021
+      },
+      "porlex/validation": {
+        "words": 1299,
+        "gold": 3196,
+        "predicted": 3173,
+        "fp": 3,
+        "fn": 26,
+        "wordsFP": 3,
+        "wordsFN": 26,
+        "exact": 1271
+      },
+      "porlex/short": {
+        "words": 408,
+        "gold": 205,
+        "predicted": 203,
+        "fp": 0,
+        "fn": 2,
+        "wordsFP": 0,
+        "wordsFN": 2,
+        "exact": 406
+      },
+      "wiki/old": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10766,
+        "fp": 17,
+        "fn": 108,
+        "wordsFP": 16,
+        "wordsFN": 107,
+        "exact": 4580
+      },
+      "wiki/fresh": {
+        "words": 2680,
+        "gold": 6227,
+        "predicted": 6192,
+        "fp": 17,
+        "fn": 52,
+        "wordsFP": 14,
+        "wordsFN": 51,
+        "exact": 2620
+      },
+      "wiki/validation": {
+        "words": 2924,
+        "gold": 6911,
+        "predicted": 6866,
+        "fp": 21,
+        "fn": 66,
+        "wordsFP": 20,
+        "wordsFN": 64,
+        "exact": 2849
+      },
+      "wiki/short": {
+        "words": 1941,
+        "gold": 1076,
+        "predicted": 1042,
+        "fp": 6,
+        "fn": 40,
+        "wordsFP": 6,
+        "wordsFN": 40,
+        "exact": 1895
+      },
+      "portal/black": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2799,
+        "fp": 15,
+        "fn": 37,
+        "wordsFP": 14,
+        "wordsFN": 34,
+        "exact": 1300
+      },
+      "portal/gray": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 190,
+        "fp": 8,
+        "fn": 23,
+        "wordsFP": 8,
+        "wordsFN": 18,
+        "exact": 76
+      },
+      "baseXX": {
+        "words": 22,
+        "fp": 0,
+        "fn": 4
+      }
+    },
+    "compact9": {
+      "porlex/old": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4619,
+        "fp": 12,
+        "fn": 17,
+        "wordsFP": 12,
+        "wordsFN": 17,
+        "exact": 1841
+      },
+      "porlex/fresh": {
+        "words": 1031,
+        "gold": 2498,
+        "predicted": 2495,
+        "fp": 2,
+        "fn": 5,
+        "wordsFP": 2,
+        "wordsFN": 5,
+        "exact": 1024
+      },
+      "porlex/validation": {
+        "words": 1299,
+        "gold": 3196,
+        "predicted": 3184,
+        "fp": 4,
+        "fn": 16,
+        "wordsFP": 4,
+        "wordsFN": 16,
+        "exact": 1280
+      },
+      "porlex/short": {
+        "words": 408,
+        "gold": 205,
+        "predicted": 204,
+        "fp": 0,
+        "fn": 1,
+        "wordsFP": 0,
+        "wordsFN": 1,
+        "exact": 407
+      },
+      "wiki/old": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10811,
+        "fp": 24,
+        "fn": 70,
+        "wordsFP": 23,
+        "wordsFN": 70,
+        "exact": 4611
+      },
+      "wiki/fresh": {
+        "words": 2680,
+        "gold": 6227,
+        "predicted": 6215,
+        "fp": 20,
+        "fn": 32,
+        "wordsFP": 17,
+        "wordsFN": 31,
+        "exact": 2637
+      },
+      "wiki/validation": {
+        "words": 2924,
+        "gold": 6911,
+        "predicted": 6885,
+        "fp": 23,
+        "fn": 49,
+        "wordsFP": 22,
+        "wordsFN": 49,
+        "exact": 2864
+      },
+      "wiki/short": {
+        "words": 1941,
+        "gold": 1076,
+        "predicted": 1062,
+        "fp": 7,
+        "fn": 21,
+        "wordsFP": 7,
+        "wordsFN": 21,
+        "exact": 1913
+      },
+      "portal/black": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2812,
+        "fp": 18,
+        "fn": 27,
+        "wordsFP": 17,
+        "wordsFN": 24,
+        "exact": 1306
+      },
+      "portal/gray": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 190,
+        "fp": 8,
+        "fn": 23,
+        "wordsFP": 8,
+        "wordsFN": 18,
+        "exact": 76
+      },
+      "baseXX": {
+        "words": 22,
+        "fp": 1,
+        "fn": 4
+      }
+    },
+    "permissive9": {
+      "porlex/old": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4625,
+        "fp": 12,
+        "fn": 11,
+        "wordsFP": 12,
+        "wordsFN": 11,
+        "exact": 1847
+      },
+      "porlex/fresh": {
+        "words": 1031,
+        "gold": 2498,
+        "predicted": 2497,
+        "fp": 1,
+        "fn": 2,
+        "wordsFP": 1,
+        "wordsFN": 2,
+        "exact": 1028
+      },
+      "porlex/validation": {
+        "words": 1299,
+        "gold": 3196,
+        "predicted": 3182,
+        "fp": 4,
+        "fn": 18,
+        "wordsFP": 4,
+        "wordsFN": 18,
+        "exact": 1279
+      },
+      "porlex/short": {
+        "words": 408,
+        "gold": 205,
+        "predicted": 205,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 408
+      },
+      "wiki/old": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10822,
+        "fp": 24,
+        "fn": 59,
+        "wordsFP": 23,
+        "wordsFN": 58,
+        "exact": 4624
+      },
+      "wiki/fresh": {
+        "words": 2680,
+        "gold": 6227,
+        "predicted": 6224,
+        "fp": 21,
+        "fn": 24,
+        "wordsFP": 18,
+        "wordsFN": 24,
+        "exact": 2643
+      },
+      "wiki/validation": {
+        "words": 2924,
+        "gold": 6911,
+        "predicted": 6899,
+        "fp": 24,
+        "fn": 36,
+        "wordsFP": 23,
+        "wordsFN": 36,
+        "exact": 2874
+      },
+      "wiki/short": {
+        "words": 1941,
+        "gold": 1076,
+        "predicted": 1064,
+        "fp": 7,
+        "fn": 19,
+        "wordsFP": 7,
+        "wordsFN": 19,
+        "exact": 1915
+      },
+      "portal/black": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2826,
+        "fp": 24,
+        "fn": 19,
+        "wordsFP": 23,
+        "wordsFN": 17,
+        "exact": 1306
+      },
+      "portal/gray": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 214,
+        "fp": 18,
+        "fn": 9,
+        "wordsFP": 17,
+        "wordsFN": 7,
+        "exact": 76
+      },
+      "baseXX": {
+        "words": 22,
+        "fp": 1,
+        "fn": 3
+      }
+    },
+    "overlay": {
+      "porlex/old": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4623,
+        "fp": 6,
+        "fn": 7,
+        "wordsFP": 6,
+        "wordsFN": 7,
+        "exact": 1856
+      },
+      "porlex/fresh": {
+        "words": 1031,
+        "gold": 2498,
+        "predicted": 2498,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 1031
+      },
+      "porlex/validation": {
+        "words": 1299,
+        "gold": 3196,
+        "predicted": 3192,
+        "fp": 4,
+        "fn": 8,
+        "wordsFP": 4,
+        "wordsFN": 8,
+        "exact": 1289
+      },
+      "porlex/short": {
+        "words": 408,
+        "gold": 205,
+        "predicted": 205,
+        "fp": 0,
+        "fn": 0,
+        "wordsFP": 0,
+        "wordsFN": 0,
+        "exact": 408
+      },
+      "wiki/old": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10846,
+        "fp": 21,
+        "fn": 32,
+        "wordsFP": 20,
+        "wordsFN": 31,
+        "exact": 4656
+      },
+      "wiki/fresh": {
+        "words": 2680,
+        "gold": 6227,
+        "predicted": 6226,
+        "fp": 17,
+        "fn": 18,
+        "wordsFP": 15,
+        "wordsFN": 18,
+        "exact": 2653
+      },
+      "wiki/validation": {
+        "words": 2924,
+        "gold": 6911,
+        "predicted": 6909,
+        "fp": 19,
+        "fn": 21,
+        "wordsFP": 17,
+        "wordsFN": 20,
+        "exact": 2895
+      },
+      "wiki/short": {
+        "words": 1941,
+        "gold": 1076,
+        "predicted": 1072,
+        "fp": 3,
+        "fn": 7,
+        "wordsFP": 3,
+        "wordsFN": 7,
+        "exact": 1931
+      },
+      "portal/black": {
+        "words": 1342,
+        "gold": 2821,
+        "predicted": 2811,
+        "fp": 5,
+        "fn": 15,
+        "wordsFP": 5,
+        "wordsFN": 13,
+        "exact": 1324
+      },
+      "portal/gray": {
+        "words": 97,
+        "gold": 205,
+        "predicted": 198,
+        "fp": 4,
+        "fn": 11,
+        "wordsFP": 4,
+        "wordsFN": 11,
+        "exact": 83
+      },
+      "baseXX": {
+        "words": 22,
+        "fp": 0,
+        "fn": 3
+      }
+    }
+  }
+}

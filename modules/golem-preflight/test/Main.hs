@@ -6,6 +6,7 @@ import Data.Either (fromLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import FontTablesSpec qualified
 import Golem.Length (Sp (..))
 import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), ImageData (..), ImportedPage (..), ObjOf (..), X4Problem (..))
 import Golem.Pdf.Rect (Rect (..))
@@ -16,6 +17,7 @@ import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import PageColourSpec qualified
 import PlatesSpec qualified
+import RedlinesSpec qualified
 import RulesSchemaSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -59,7 +61,8 @@ emptyView =
       vwSpotColorants = [],
       vwPageImages = [],
       vwTransparencies = [],
-      vwSpotRoles = Map.empty
+      vwSpotRoles = Map.empty,
+      vwFrames = []
     }
 
 withPages :: [PageView] -> View
@@ -121,7 +124,9 @@ tests =
       auditTests,
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
-      PageColourSpec.tests
+      PageColourSpec.tests,
+      RedlinesSpec.tests,
+      FontTablesSpec.tests
     ]
 
 -- | G08100 of golem build groups the glyphs of a whole book: in time n log n (security audit 2026-10-24).
@@ -261,7 +266,9 @@ rulesTests =
                 "[cmy-plates]\nseverity = \"error\"",
                 "[page-image-color-space]\nseverity = \"error\"",
                 "[page-rgb-paint]\nseverity = \"error\"",
-                "[transparency]\nseverity = \"warning\""
+                "[transparency]\nseverity = \"warning\"",
+                "[redlines]\nseverity = \"error\"",
+                "[font-tables]\nseverity = \"error\""
               ]
           )
           @?= Rules
@@ -304,7 +311,9 @@ rulesTests =
               ruCmyPlates = LevelError,
               ruPageImageColorSpace = LevelError,
               ruPageRgbPaint = LevelError,
-              ruTransparency = LevelWarning
+              ruTransparency = LevelWarning,
+              ruRedlines = LevelError,
+              ruFontTables = LevelError
             },
       testCase "the edges of the numbers: error-below may equal warning-below, a million is the largest count" $ do
         ruResolutionColor (parsed "[image-resolution]\ncolor = { error-below = 300, warning-below = 300 }\n") @?= Tier 300 300

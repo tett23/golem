@@ -1,6 +1,6 @@
 # ADR 0663: 組版結果から原稿の文字位置とページと段の対応表を出す
 
-Status: accepted-pending
+Status: superseded [{"part":"型とデータ構造 の Run の column と、run の役割の決め方","by":["docs/adr/0708-runs-outside-columns-and-copies-in-the-source-map.md"],"kind":"replace"}]
 
 ## 文脈
 

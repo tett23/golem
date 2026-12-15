@@ -1,0 +1,1634 @@
+{
+  "profiles": {
+    "compact": [
+      [
+        1,
+        4,
+        1,
+        15,
+        3
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        12,
+        3
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ]
+    ],
+    "balanced": [
+      [
+        1,
+        4,
+        1,
+        5,
+        2
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        7,
+        1,
+        4,
+        2
+      ],
+      [
+        3,
+        8,
+        1,
+        1,
+        2
+      ],
+      [
+        3,
+        9,
+        1,
+        3,
+        2
+      ],
+      [
+        4,
+        9,
+        1,
+        1,
+        2
+      ]
+    ],
+    "conservative": [
+      [
+        1,
+        4,
+        1,
+        12,
+        4
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        15,
+        5
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ],
+      [
+        3,
+        8,
+        1,
+        12,
+        4
+      ],
+      [
+        4,
+        9,
+        2,
+        1,
+        2
+      ]
+    ]
+  },
+  "languages": [
+    {
+      "language": "cs",
+      "left": 2,
+      "right": 2,
+      "selected": "conservative",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 80821,
+          "patterns": 5194,
+          "validation": {
+            "words": 2464,
+            "gold": 5380,
+            "predicted": 5142,
+            "fp": 115,
+            "fn": 353,
+            "wordsFP": 109,
+            "wordsFN": 326,
+            "exact": 2082
+          },
+          "loss": 928
+        },
+        {
+          "name": "balanced",
+          "training": 80821,
+          "patterns": 4032,
+          "validation": {
+            "words": 2464,
+            "gold": 5380,
+            "predicted": 5356,
+            "fp": 175,
+            "fn": 199,
+            "wordsFP": 164,
+            "wordsFN": 190,
+            "exact": 2166
+          },
+          "loss": 1074
+        },
+        {
+          "name": "conservative",
+          "training": 80821,
+          "patterns": 4297,
+          "validation": {
+            "words": 2464,
+            "gold": 5380,
+            "predicted": 5099,
+            "fp": 106,
+            "fn": 387,
+            "wordsFP": 100,
+            "wordsFN": 350,
+            "exact": 2063
+          },
+          "loss": 917
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2516,
+            "gold": 5472,
+            "predicted": 5223,
+            "fp": 89,
+            "fn": 338,
+            "wordsFP": 84,
+            "wordsFN": 312,
+            "exact": 2152
+          },
+          "baselines": [
+            {
+              "tag": "cs",
+              "words": 2516,
+              "gold": 5472,
+              "predicted": 5187,
+              "fp": 185,
+              "fn": 470,
+              "wordsFP": 174,
+              "wordsFN": 416,
+              "exact": 1990
+            }
+          ]
+        },
+        {
+          "corpus": "curated",
+          "generated": {
+            "words": 2249,
+            "gold": 6209,
+            "predicted": 5985,
+            "fp": 64,
+            "fn": 288,
+            "wordsFP": 61,
+            "wordsFN": 248,
+            "exact": 1962
+          },
+          "baselines": [
+            {
+              "tag": "cs",
+              "words": 2249,
+              "gold": 6209,
+              "predicted": 5916,
+              "fp": 247,
+              "fn": 540,
+              "wordsFP": 234,
+              "wordsFN": 426,
+              "exact": 1679
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 2844,
+            "gold": 7860,
+            "predicted": 7568,
+            "fp": 84,
+            "fn": 376,
+            "wordsFP": 79,
+            "wordsFN": 323,
+            "exact": 2470
+          },
+          "baselines": [
+            {
+              "tag": "cs",
+              "words": 2844,
+              "gold": 7860,
+              "predicted": 7490,
+              "fp": 338,
+              "fn": 708,
+              "wordsFP": 311,
+              "wordsFN": 561,
+              "exact": 2081
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "de",
+      "left": 2,
+      "right": 2,
+      "selected": "conservative",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 158744,
+          "patterns": 12231,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 6955,
+            "fp": 241,
+            "fn": 759,
+            "wordsFP": 234,
+            "wordsFN": 650,
+            "exact": 1908
+          },
+          "loss": 1964
+        },
+        {
+          "name": "balanced",
+          "training": 158744,
+          "patterns": 11050,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 7131,
+            "fp": 280,
+            "fn": 622,
+            "wordsFP": 268,
+            "wordsFN": 551,
+            "exact": 1996
+          },
+          "loss": 2022
+        },
+        {
+          "name": "conservative",
+          "training": 158744,
+          "patterns": 10380,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 6951,
+            "fp": 232,
+            "fn": 754,
+            "wordsFP": 226,
+            "wordsFN": 646,
+            "exact": 1915
+          },
+          "loss": 1914
+        },
+        {
+          "name": "curated",
+          "training": 158611,
+          "patterns": 11043,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 7132,
+            "fp": 280,
+            "fn": 621,
+            "wordsFP": 268,
+            "wordsFN": 550,
+            "exact": 1997
+          },
+          "loss": 2021
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2582,
+            "gold": 7297,
+            "predicted": 6758,
+            "fp": 229,
+            "fn": 768,
+            "wordsFP": 219,
+            "wordsFN": 644,
+            "exact": 1917
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 2582,
+              "gold": 7297,
+              "predicted": 7088,
+              "fp": 70,
+              "fn": 279,
+              "wordsFP": 68,
+              "wordsFN": 254,
+              "exact": 2308
+            }
+          ]
+        },
+        {
+          "corpus": "curated",
+          "generated": {
+            "words": 1567,
+            "gold": 5126,
+            "predicted": 5013,
+            "fp": 72,
+            "fn": 185,
+            "wordsFP": 67,
+            "wordsFN": 165,
+            "exact": 1357
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 1567,
+              "gold": 5126,
+              "predicted": 5165,
+              "fp": 218,
+              "fn": 179,
+              "wordsFP": 205,
+              "wordsFN": 169,
+              "exact": 1361
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 3016,
+            "gold": 9299,
+            "predicted": 9075,
+            "fp": 88,
+            "fn": 312,
+            "wordsFP": 84,
+            "wordsFN": 284,
+            "exact": 2686
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 3016,
+              "gold": 9299,
+              "predicted": 9347,
+              "fp": 326,
+              "fn": 278,
+              "wordsFP": 313,
+              "wordsFN": 269,
+              "exact": 2701
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "left": 2,
+      "right": 3,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 122624,
+          "patterns": 14309,
+          "validation": {
+            "words": 861,
+            "gold": 1241,
+            "predicted": 1127,
+            "fp": 143,
+            "fn": 257,
+            "wordsFP": 125,
+            "wordsFN": 219,
+            "exact": 605
+          },
+          "loss": 972
+        },
+        {
+          "name": "balanced",
+          "training": 122624,
+          "patterns": 14385,
+          "validation": {
+            "words": 861,
+            "gold": 1241,
+            "predicted": 1227,
+            "fp": 182,
+            "fn": 196,
+            "wordsFP": 156,
+            "wordsFN": 167,
+            "exact": 643
+          },
+          "loss": 1106
+        },
+        {
+          "name": "conservative",
+          "training": 122624,
+          "patterns": 11338,
+          "validation": {
+            "words": 861,
+            "gold": 1241,
+            "predicted": 1104,
+            "fp": 140,
+            "fn": 277,
+            "wordsFP": 122,
+            "wordsFN": 235,
+            "exact": 593
+          },
+          "loss": 977
+        },
+        {
+          "name": "curated",
+          "training": 121426,
+          "patterns": 14283,
+          "validation": {
+            "words": 861,
+            "gold": 1241,
+            "predicted": 1230,
+            "fp": 188,
+            "fn": 199,
+            "wordsFP": 160,
+            "wordsFN": 170,
+            "exact": 638
+          },
+          "loss": 1139
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 881,
+            "gold": 1256,
+            "predicted": 1146,
+            "fp": 145,
+            "fn": 255,
+            "wordsFP": 132,
+            "wordsFN": 219,
+            "exact": 631
+          },
+          "baselines": [
+            {
+              "tag": "en-us",
+              "words": 881,
+              "gold": 1256,
+              "predicted": 1074,
+              "fp": 114,
+              "fn": 296,
+              "wordsFP": 105,
+              "wordsFN": 248,
+              "exact": 616
+            },
+            {
+              "tag": "en-gb",
+              "words": 881,
+              "gold": 1256,
+              "predicted": 1010,
+              "fp": 189,
+              "fn": 435,
+              "wordsFP": 162,
+              "wordsFN": 348,
+              "exact": 510
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 3622,
+            "gold": 7661,
+            "predicted": 6931,
+            "fp": 220,
+            "fn": 950,
+            "wordsFP": 204,
+            "wordsFN": 832,
+            "exact": 2708
+          },
+          "baselines": [
+            {
+              "tag": "en-us",
+              "words": 3622,
+              "gold": 7661,
+              "predicted": 5899,
+              "fp": 293,
+              "fn": 2055,
+              "wordsFP": 283,
+              "wordsFN": 1557,
+              "exact": 2010
+            },
+            {
+              "tag": "en-gb",
+              "words": 3622,
+              "gold": 7661,
+              "predicted": 5910,
+              "fp": 1144,
+              "fn": 2895,
+              "wordsFP": 933,
+              "wordsFN": 2029,
+              "exact": 1535
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "es",
+      "left": 2,
+      "right": 2,
+      "selected": "conservative",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 160221,
+          "patterns": 986,
+          "validation": {
+            "words": 2379,
+            "gold": 7121,
+            "predicted": 6668,
+            "fp": 2,
+            "fn": 455,
+            "wordsFP": 2,
+            "wordsFN": 437,
+            "exact": 1940
+          },
+          "loss": 465
+        },
+        {
+          "name": "balanced",
+          "training": 160221,
+          "patterns": 901,
+          "validation": {
+            "words": 2379,
+            "gold": 7121,
+            "predicted": 6671,
+            "fp": 3,
+            "fn": 453,
+            "wordsFP": 3,
+            "wordsFN": 435,
+            "exact": 1941
+          },
+          "loss": 468
+        },
+        {
+          "name": "conservative",
+          "training": 160221,
+          "patterns": 957,
+          "validation": {
+            "words": 2379,
+            "gold": 7121,
+            "predicted": 6668,
+            "fp": 2,
+            "fn": 455,
+            "wordsFP": 2,
+            "wordsFN": 437,
+            "exact": 1940
+          },
+          "loss": 465
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2421,
+            "gold": 7438,
+            "predicted": 6924,
+            "fp": 5,
+            "fn": 519,
+            "wordsFP": 4,
+            "wordsFN": 491,
+            "exact": 1928
+          },
+          "baselines": [
+            {
+              "tag": "es",
+              "words": 2421,
+              "gold": 7438,
+              "predicted": 6840,
+              "fp": 102,
+              "fn": 700,
+              "wordsFP": 102,
+              "wordsFN": 605,
+              "exact": 1809
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1616,
+            "gold": 5020,
+            "predicted": 4705,
+            "fp": 2,
+            "fn": 317,
+            "wordsFP": 2,
+            "wordsFN": 303,
+            "exact": 1312
+          },
+          "baselines": [
+            {
+              "tag": "es",
+              "words": 1616,
+              "gold": 5020,
+              "predicted": 4644,
+              "fp": 61,
+              "fn": 437,
+              "wordsFP": 61,
+              "wordsFN": 381,
+              "exact": 1233
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "fr",
+      "left": 2,
+      "right": 2,
+      "selected": "balanced",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 92756,
+          "patterns": 788,
+          "validation": {
+            "words": 32,
+            "gold": 39,
+            "predicted": 55,
+            "fp": 19,
+            "fn": 3,
+            "wordsFP": 16,
+            "wordsFN": 3,
+            "exact": 15
+          },
+          "loss": 98
+        },
+        {
+          "name": "balanced",
+          "training": 92756,
+          "patterns": 653,
+          "validation": {
+            "words": 32,
+            "gold": 39,
+            "predicted": 55,
+            "fp": 19,
+            "fn": 3,
+            "wordsFP": 16,
+            "wordsFN": 3,
+            "exact": 15
+          },
+          "loss": 98
+        },
+        {
+          "name": "conservative",
+          "training": 92756,
+          "patterns": 726,
+          "validation": {
+            "words": 32,
+            "gold": 39,
+            "predicted": 55,
+            "fp": 19,
+            "fn": 3,
+            "wordsFP": 16,
+            "wordsFN": 3,
+            "exact": 15
+          },
+          "loss": 98
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 50,
+            "gold": 68,
+            "predicted": 85,
+            "fp": 23,
+            "fn": 6,
+            "wordsFP": 23,
+            "wordsFN": 6,
+            "exact": 27
+          },
+          "baselines": [
+            {
+              "tag": "fr",
+              "words": 50,
+              "gold": 68,
+              "predicted": 64,
+              "fp": 3,
+              "fn": 7,
+              "wordsFP": 3,
+              "wordsFN": 6,
+              "exact": 44
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 3936,
+            "gold": 8082,
+            "predicted": 8092,
+            "fp": 20,
+            "fn": 10,
+            "wordsFP": 13,
+            "wordsFN": 10,
+            "exact": 3918
+          },
+          "baselines": [
+            {
+              "tag": "fr",
+              "words": 3936,
+              "gold": 8082,
+              "predicted": 6751,
+              "fp": 12,
+              "fn": 1343,
+              "wordsFP": 8,
+              "wordsFN": 1286,
+              "exact": 2647
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "is",
+      "left": 2,
+      "right": 2,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 159120,
+          "patterns": 11099,
+          "validation": {
+            "words": 2404,
+            "gold": 4451,
+            "predicted": 4269,
+            "fp": 48,
+            "fn": 230,
+            "wordsFP": 48,
+            "wordsFN": 224,
+            "exact": 2160
+          },
+          "loss": 470
+        },
+        {
+          "name": "balanced",
+          "training": 159120,
+          "patterns": 11123,
+          "validation": {
+            "words": 2404,
+            "gold": 4451,
+            "predicted": 4384,
+            "fp": 81,
+            "fn": 148,
+            "wordsFP": 75,
+            "wordsFN": 143,
+            "exact": 2220
+          },
+          "loss": 553
+        },
+        {
+          "name": "conservative",
+          "training": 159120,
+          "patterns": 8726,
+          "validation": {
+            "words": 2404,
+            "gold": 4451,
+            "predicted": 4222,
+            "fp": 41,
+            "fn": 270,
+            "wordsFP": 39,
+            "wordsFN": 257,
+            "exact": 2136
+          },
+          "loss": 475
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2358,
+            "gold": 4448,
+            "predicted": 4286,
+            "fp": 69,
+            "fn": 231,
+            "wordsFP": 63,
+            "wordsFN": 212,
+            "exact": 2115
+          },
+          "baselines": [
+            {
+              "tag": "is",
+              "words": 2358,
+              "gold": 4448,
+              "predicted": 4060,
+              "fp": 105,
+              "fn": 493,
+              "wordsFP": 101,
+              "wordsFN": 436,
+              "exact": 1896
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1580,
+            "gold": 2962,
+            "predicted": 2859,
+            "fp": 48,
+            "fn": 151,
+            "wordsFP": 47,
+            "wordsFN": 149,
+            "exact": 1411
+          },
+          "baselines": [
+            {
+              "tag": "is",
+              "words": 1580,
+              "gold": 2962,
+              "predicted": 2698,
+              "fp": 74,
+              "fn": 338,
+              "wordsFP": 70,
+              "wordsFN": 307,
+              "exact": 1250
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "it",
+      "left": 2,
+      "right": 2,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 61546,
+          "patterns": 647,
+          "validation": {
+            "words": 2359,
+            "gold": 6674,
+            "predicted": 6651,
+            "fp": 4,
+            "fn": 27,
+            "wordsFP": 3,
+            "wordsFN": 25,
+            "exact": 2333
+          },
+          "loss": 47
+        },
+        {
+          "name": "balanced",
+          "training": 61546,
+          "patterns": 586,
+          "validation": {
+            "words": 2359,
+            "gold": 6674,
+            "predicted": 6664,
+            "fp": 11,
+            "fn": 21,
+            "wordsFP": 10,
+            "wordsFN": 20,
+            "exact": 2332
+          },
+          "loss": 76
+        },
+        {
+          "name": "conservative",
+          "training": 61546,
+          "patterns": 557,
+          "validation": {
+            "words": 2359,
+            "gold": 6674,
+            "predicted": 6649,
+            "fp": 5,
+            "fn": 30,
+            "wordsFP": 4,
+            "wordsFN": 28,
+            "exact": 2330
+          },
+          "loss": 55
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2347,
+            "gold": 6473,
+            "predicted": 6457,
+            "fp": 9,
+            "fn": 25,
+            "wordsFP": 9,
+            "wordsFN": 25,
+            "exact": 2315
+          },
+          "baselines": [
+            {
+              "tag": "it",
+              "words": 2347,
+              "gold": 6473,
+              "predicted": 6353,
+              "fp": 10,
+              "fn": 130,
+              "wordsFP": 10,
+              "wordsFN": 125,
+              "exact": 2219
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1617,
+            "gold": 4511,
+            "predicted": 4499,
+            "fp": 4,
+            "fn": 16,
+            "wordsFP": 4,
+            "wordsFN": 16,
+            "exact": 1598
+          },
+          "baselines": [
+            {
+              "tag": "it",
+              "words": 1617,
+              "gold": 4511,
+              "predicted": 4417,
+              "fp": 3,
+              "fn": 97,
+              "wordsFP": 3,
+              "wordsFN": 96,
+              "exact": 1520
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "nl",
+      "left": 2,
+      "right": 2,
+      "selected": "conservative",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 159637,
+          "patterns": 9662,
+          "validation": {
+            "words": 2716,
+            "gold": 7067,
+            "predicted": 6928,
+            "fp": 50,
+            "fn": 189,
+            "wordsFP": 46,
+            "wordsFN": 179,
+            "exact": 2520
+          },
+          "loss": 439
+        },
+        {
+          "name": "balanced",
+          "training": 159637,
+          "patterns": 8074,
+          "validation": {
+            "words": 2716,
+            "gold": 7067,
+            "predicted": 7038,
+            "fp": 85,
+            "fn": 114,
+            "wordsFP": 80,
+            "wordsFN": 112,
+            "exact": 2576
+          },
+          "loss": 539
+        },
+        {
+          "name": "conservative",
+          "training": 159637,
+          "patterns": 8128,
+          "validation": {
+            "words": 2716,
+            "gold": 7067,
+            "predicted": 6910,
+            "fp": 45,
+            "fn": 202,
+            "wordsFP": 42,
+            "wordsFN": 190,
+            "exact": 2510
+          },
+          "loss": 427
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2793,
+            "gold": 7200,
+            "predicted": 7051,
+            "fp": 63,
+            "fn": 212,
+            "wordsFP": 57,
+            "wordsFN": 204,
+            "exact": 2560
+          },
+          "baselines": [
+            {
+              "tag": "nl",
+              "words": 2793,
+              "gold": 7200,
+              "predicted": 7213,
+              "fp": 213,
+              "fn": 200,
+              "wordsFP": 192,
+              "wordsFN": 181,
+              "exact": 2522
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1625,
+            "gold": 4652,
+            "predicted": 4563,
+            "fp": 30,
+            "fn": 119,
+            "wordsFP": 27,
+            "wordsFN": 109,
+            "exact": 1507
+          },
+          "baselines": [
+            {
+              "tag": "nl",
+              "words": 1625,
+              "gold": 4652,
+              "predicted": 4637,
+              "fp": 109,
+              "fn": 124,
+              "wordsFP": 92,
+              "wordsFN": 109,
+              "exact": 1486
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "pl",
+      "left": 2,
+      "right": 2,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 112282,
+          "patterns": 3372,
+          "validation": {
+            "words": 2410,
+            "gold": 4996,
+            "predicted": 4925,
+            "fp": 17,
+            "fn": 88,
+            "wordsFP": 16,
+            "wordsFN": 86,
+            "exact": 2318
+          },
+          "loss": 173
+        },
+        {
+          "name": "balanced",
+          "training": 112282,
+          "patterns": 2407,
+          "validation": {
+            "words": 2410,
+            "gold": 4996,
+            "predicted": 4981,
+            "fp": 34,
+            "fn": 49,
+            "wordsFP": 33,
+            "wordsFN": 48,
+            "exact": 2351
+          },
+          "loss": 219
+        },
+        {
+          "name": "conservative",
+          "training": 112282,
+          "patterns": 2828,
+          "validation": {
+            "words": 2410,
+            "gold": 4996,
+            "predicted": 4912,
+            "fp": 15,
+            "fn": 99,
+            "wordsFP": 14,
+            "wordsFN": 97,
+            "exact": 2310
+          },
+          "loss": 174
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2396,
+            "gold": 5059,
+            "predicted": 4989,
+            "fp": 26,
+            "fn": 96,
+            "wordsFP": 26,
+            "wordsFN": 93,
+            "exact": 2291
+          },
+          "baselines": [
+            {
+              "tag": "pl",
+              "words": 2396,
+              "gold": 5059,
+              "predicted": 5022,
+              "fp": 339,
+              "fn": 376,
+              "wordsFP": 327,
+              "wordsFN": 359,
+              "exact": 2012
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1663,
+            "gold": 3568,
+            "predicted": 3508,
+            "fp": 11,
+            "fn": 71,
+            "wordsFP": 11,
+            "wordsFN": 70,
+            "exact": 1590
+          },
+          "baselines": [
+            {
+              "tag": "pl",
+              "words": 1663,
+              "gold": 3568,
+              "predicted": 3537,
+              "fp": 206,
+              "fn": 237,
+              "wordsFP": 201,
+              "wordsFN": 232,
+              "exact": 1421
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "pt",
+      "left": 2,
+      "right": 3,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 33845,
+          "patterns": 522,
+          "validation": {
+            "words": 2524,
+            "gold": 5037,
+            "predicted": 5016,
+            "fp": 12,
+            "fn": 33,
+            "wordsFP": 11,
+            "wordsFN": 31,
+            "exact": 2485
+          },
+          "loss": 93
+        },
+        {
+          "name": "balanced",
+          "training": 33845,
+          "patterns": 397,
+          "validation": {
+            "words": 2524,
+            "gold": 5037,
+            "predicted": 5038,
+            "fp": 18,
+            "fn": 17,
+            "wordsFP": 16,
+            "wordsFN": 17,
+            "exact": 2495
+          },
+          "loss": 107
+        },
+        {
+          "name": "conservative",
+          "training": 33845,
+          "patterns": 489,
+          "validation": {
+            "words": 2524,
+            "gold": 5037,
+            "predicted": 5009,
+            "fp": 11,
+            "fn": 39,
+            "wordsFP": 10,
+            "wordsFN": 36,
+            "exact": 2481
+          },
+          "loss": 94
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2385,
+            "gold": 4744,
+            "predicted": 4724,
+            "fp": 15,
+            "fn": 35,
+            "wordsFP": 12,
+            "wordsFN": 33,
+            "exact": 2344
+          },
+          "baselines": [
+            {
+              "tag": "pt",
+              "words": 2385,
+              "gold": 4744,
+              "predicted": 4738,
+              "fp": 12,
+              "fn": 18,
+              "wordsFP": 10,
+              "wordsFN": 16,
+              "exact": 2364
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1420,
+            "gold": 2981,
+            "predicted": 2967,
+            "fp": 5,
+            "fn": 19,
+            "wordsFP": 5,
+            "wordsFN": 19,
+            "exact": 1398
+          },
+          "baselines": [
+            {
+              "tag": "pt",
+              "words": 1420,
+              "gold": 2981,
+              "predicted": 2978,
+              "fp": 6,
+              "fn": 9,
+              "wordsFP": 6,
+              "wordsFN": 9,
+              "exact": 1407
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "ru",
+      "left": 2,
+      "right": 2,
+      "selected": "conservative",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 121840,
+          "patterns": 19259,
+          "validation": {
+            "words": 2348,
+            "gold": 6395,
+            "predicted": 5580,
+            "fp": 287,
+            "fn": 1102,
+            "wordsFP": 169,
+            "wordsFN": 833,
+            "exact": 1423
+          },
+          "loss": 2537
+        },
+        {
+          "name": "balanced",
+          "training": 121840,
+          "patterns": 9846,
+          "validation": {
+            "words": 2348,
+            "gold": 6395,
+            "predicted": 6428,
+            "fp": 489,
+            "fn": 456,
+            "wordsFP": 276,
+            "wordsFN": 391,
+            "exact": 1813
+          },
+          "loss": 2901
+        },
+        {
+          "name": "conservative",
+          "training": 121840,
+          "patterns": 16412,
+          "validation": {
+            "words": 2348,
+            "gold": 6395,
+            "predicted": 5608,
+            "fp": 268,
+            "fn": 1055,
+            "wordsFP": 161,
+            "wordsFN": 822,
+            "exact": 1438
+          },
+          "loss": 2395
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2428,
+            "gold": 6647,
+            "predicted": 5753,
+            "fp": 265,
+            "fn": 1159,
+            "wordsFP": 170,
+            "wordsFN": 889,
+            "exact": 1451
+          },
+          "baselines": [
+            {
+              "tag": "ru",
+              "words": 2428,
+              "gold": 6647,
+              "predicted": 6866,
+              "fp": 685,
+              "fn": 466,
+              "wordsFP": 421,
+              "wordsFN": 425,
+              "exact": 1855
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1519,
+            "gold": 4206,
+            "predicted": 3605,
+            "fp": 149,
+            "fn": 750,
+            "wordsFP": 101,
+            "wordsFN": 587,
+            "exact": 882
+          },
+          "baselines": [
+            {
+              "tag": "ru",
+              "words": 1519,
+              "gold": 4206,
+              "predicted": 4317,
+              "fp": 428,
+              "fn": 317,
+              "wordsFP": 272,
+              "wordsFN": 279,
+              "exact": 1147
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "tr",
+      "left": 2,
+      "right": 2,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 11451,
+          "patterns": 503,
+          "validation": {
+            "words": 1540,
+            "gold": 3561,
+            "predicted": 3529,
+            "fp": 20,
+            "fn": 52,
+            "wordsFP": 19,
+            "wordsFN": 50,
+            "exact": 1481
+          },
+          "loss": 152
+        },
+        {
+          "name": "balanced",
+          "training": 11451,
+          "patterns": 396,
+          "validation": {
+            "words": 1540,
+            "gold": 3561,
+            "predicted": 3570,
+            "fp": 29,
+            "fn": 20,
+            "wordsFP": 28,
+            "wordsFN": 20,
+            "exact": 1498
+          },
+          "loss": 165
+        },
+        {
+          "name": "conservative",
+          "training": 11451,
+          "patterns": 442,
+          "validation": {
+            "words": 1540,
+            "gold": 3561,
+            "predicted": 3523,
+            "fp": 20,
+            "fn": 58,
+            "wordsFP": 19,
+            "wordsFN": 56,
+            "exact": 1474
+          },
+          "loss": 158
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 1479,
+            "gold": 3401,
+            "predicted": 3374,
+            "fp": 14,
+            "fn": 41,
+            "wordsFP": 12,
+            "wordsFN": 39,
+            "exact": 1433
+          },
+          "baselines": [
+            {
+              "tag": "tr",
+              "words": 1479,
+              "gold": 3401,
+              "predicted": 3382,
+              "fp": 31,
+              "fn": 50,
+              "wordsFP": 30,
+              "wordsFN": 49,
+              "exact": 1426
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 2,
+            "gold": 2,
+            "predicted": 3,
+            "fp": 1,
+            "fn": 0,
+            "wordsFP": 1,
+            "wordsFN": 0,
+            "exact": 1
+          },
+          "baselines": [
+            {
+              "tag": "tr",
+              "words": 2,
+              "gold": 2,
+              "predicted": 2,
+              "fp": 1,
+              "fn": 1,
+              "wordsFP": 1,
+              "wordsFN": 1,
+              "exact": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "uk",
+      "left": 2,
+      "right": 2,
+      "selected": "compact",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 12312,
+          "patterns": 1152,
+          "validation": {
+            "words": 1528,
+            "gold": 3858,
+            "predicted": 3611,
+            "fp": 66,
+            "fn": 313,
+            "wordsFP": 63,
+            "wordsFN": 287,
+            "exact": 1229
+          },
+          "loss": 643
+        },
+        {
+          "name": "balanced",
+          "training": 12312,
+          "patterns": 856,
+          "validation": {
+            "words": 1528,
+            "gold": 3858,
+            "predicted": 3804,
+            "fp": 117,
+            "fn": 171,
+            "wordsFP": 112,
+            "wordsFN": 162,
+            "exact": 1332
+          },
+          "loss": 756
+        },
+        {
+          "name": "conservative",
+          "training": 12312,
+          "patterns": 975,
+          "validation": {
+            "words": 1528,
+            "gold": 3858,
+            "predicted": 3615,
+            "fp": 67,
+            "fn": 310,
+            "wordsFP": 63,
+            "wordsFN": 283,
+            "exact": 1235
+          },
+          "loss": 645
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 1580,
+            "gold": 4007,
+            "predicted": 3776,
+            "fp": 66,
+            "fn": 297,
+            "wordsFP": 64,
+            "wordsFN": 271,
+            "exact": 1293
+          },
+          "baselines": [
+            {
+              "tag": "uk",
+              "words": 1580,
+              "gold": 4007,
+              "predicted": 3967,
+              "fp": 461,
+              "fn": 501,
+              "wordsFP": 418,
+              "wordsFN": 449,
+              "exact": 1106
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

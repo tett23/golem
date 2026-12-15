@@ -118,8 +118,8 @@ tests =
           )
           overridableBlockCommands,
       -- the overridable commands of root ADR 0471, which replaced those of 0453
-      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), font commands (root ADR 0582), q (root ADR 0631), and br, join-left and join-up (root ADR 0636)" $
-        length overridableInline + length overridableBlockCommands @?= 58,
+      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), font commands (root ADR 0582), q (root ADR 0631), br, join-left and join-up (root ADR 0636), and dakuten (root ADR 0673)" $
+        length overridableInline + length overridableBlockCommands @?= 59,
       testCase "root ADR 0453 I2: a listed fixed block command is G02270 once, and the built-in one is called" $
         mapM_
           ( \n -> do

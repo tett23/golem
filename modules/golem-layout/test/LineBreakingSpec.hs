@@ -4,9 +4,11 @@ no set line reaches past its target length.
 -}
 module LineBreakingSpec (lineBreakingTests) where
 
+import Control.Monad (forM_)
 import Data.IntSet qualified as IntSet
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.IO qualified as TIO
 import Fixtures (fs, look0, sp)
 import Golem.Doc.IR qualified as IR
 import Golem.Layout.Align (LineAlign (..), ParaAlign (..), breakAligned, lineShift)
@@ -56,7 +58,13 @@ lineBreakingTests :: TestTree
 lineBreakingTests =
   testGroup
     "line breaking invariants (golem-layout ADR 0001)"
-    [ testProperty "when every word fits the measure, no line is overfull" $ property $ do
+    [ testCase "root_adr0670_a1_model: the paragraphs of model-cases.txt break as the Lean model breaks them" $ do
+        cases <- modelCases <$> TIO.readFile modelCasesPath
+        assertBool "model-cases.txt has cases" (not (null cases))
+        forM_ cases $ \(name, width, items, want) ->
+          let r = breakParagraph defaultParams (const width) items
+           in assertEqual (T.unpack name) want (brPositions r, brPass r),
+      testProperty "when every word fits the measure, no line is overfull" $ property $ do
         (ws, target) <- forAll genFitting
         let r = breakParagraph defaultParams (const target) (paragraph ws)
         filter lineOverfull (brLines r) === [],
@@ -389,3 +397,27 @@ penaltyWidthTests =
     breakWidths lastBox penW = breakParagraph defaultParams (const (2 * em)) (itemsWith lastBox penW)
     boxesOf l = [w | Box w _ <- lineItems l]
     linesOf lastBox penW = map boxesOf (brLines (breakWidths lastBox penW))
+
+{- | The cases that root ADR 0670 A1 shares with the Lean model of line
+breaking (experiments/line-breaking-proof/model.sh): the name, the line
+width, the items, and the break positions and the pass both give.
+-}
+modelCasesPath :: FilePath
+modelCasesPath = "../../experiments/line-breaking-proof/model-cases.txt"
+
+modelCases :: Text -> [(Text, Sp, [Item], ([Int], Int))]
+modelCases src =
+  [ (name, fromInteger (int width), map item (T.words items), (map (fromInteger . int) (T.splitOn "," positions), fromInteger (int pass)))
+  | l <- T.lines src,
+    not (T.null l),
+    not ("#" `T.isPrefixOf` l),
+    [name, width, items, positions, pass] <- [T.splitOn "|" l]
+  ]
+  where
+    int :: Text -> Integer
+    int = read . T.unpack
+    item t = case fmap (map int . T.splitOn ",") <$> T.uncons t of
+      Just ('B', [w]) -> Box (fromInteger w) (BoxContent "w" False 0 0 0 referenceLook 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing)
+      Just ('G', [w, y, z]) -> glue (fromInteger w) (fromInteger y) (fromInteger z)
+      Just ('P', [w, c]) -> Penalty (fromInteger w) (fromInteger c) NoHyphen
+      _ -> error ("model-cases.txt: an item of no kind: " <> T.unpack t)

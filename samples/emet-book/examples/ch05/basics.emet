@@ -1,0 +1,11 @@
+-- 二倍にする
+pub double :: Int -> Int
+double n = n * 2
+
+-- 長方形の面積
+pub area :: Rat -> Rat -> Rat
+area w h = w * h
+
+-- 引数を取らない値にも型を書く
+pub taxRate :: Rat
+taxRate = 0.1

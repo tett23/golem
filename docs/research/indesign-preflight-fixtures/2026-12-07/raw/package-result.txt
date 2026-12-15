@@ -1,0 +1,19 @@
+# scripts/pkg.jsx の実行結果 (2026-12-07 22:20 ごろ)
+# osascript の戻り値
+true
+# ls -R pkg の出力 (パッケージ直後。フォントのファイルは確かめた後に消した)
+Document fonts
+Links
+probe-triggers.idml
+probe-triggers.indd
+出力仕様書.txt
+
+pkg/Document fonts:
+AdobeFnt25.lst
+KozMinPr6N-Regular.otf
+
+pkg/Links:
+red20.png
+# file コマンドの出力 (出力仕様書.txt の元のファイル)
+Unicode text, UTF-8 text, with CRLF line terminators
+# package-report.txt は、この元のファイルから CR を除き、PPD の行のプリンター名を伏せたもの

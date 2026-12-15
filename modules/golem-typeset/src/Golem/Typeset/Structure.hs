@@ -236,6 +236,8 @@ structureTree fe units figureAttrs tocNumber =
         ]
       -- the lines of a paragraph of a style that keeps its lines: one P
       FPara -> [elemNode (P.structElem P.SP (concat [if P.seType e == P.SP then P.seKids e else [P.KidElem e] | P.KidElem e <- concatMap nodeKids inner]))]
+      -- a quote: its paragraphs in a BlockQuote (root ADR 0696)
+      FQuote -> [elemNode (P.structElem P.SBlockQuote (concatMap nodeKids inner))]
       FEndNote {} -> []
       FEndNoteMore _ -> []
     elemNode = NKid . P.KidElem

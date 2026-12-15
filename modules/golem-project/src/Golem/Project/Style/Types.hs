@@ -32,6 +32,8 @@ module Golem.Project.Style.Types
     Kerning (..),
     PunctuationWidth (..),
     punctuationWidthValues,
+    CharBox (..),
+    charBoxValues,
     CharStyleDef (..),
     LineBreaks (..),
     ParaAlign (..),
@@ -83,6 +85,9 @@ module Golem.Project.Style.Types
     headingParaStyle,
     KeepParts (..),
     Composition (..),
+    KinsokuChoice (..),
+    KinsokuSet (..),
+    resolveKinsokuSet,
     RubyStyleDef (..),
     SidenoteStyle (..),
     IndexStyle (..),
@@ -108,6 +113,7 @@ module Golem.Project.Style.Types
     frameFitNames,
     fitAnchorNames,
     FrameDef (..),
+    FrameLink (..),
     FramePositionAnchor (..),
     LineStyleDef (..),
     TableRuleDef (..),
@@ -513,6 +519,14 @@ data PunctuationWidth = PunctuationFullWidth | PunctuationFont
 punctuationWidthValues :: [(Text, PunctuationWidth)]
 punctuationWidthValues = [("full-width", PunctuationFullWidth), ("font", PunctuationFont)]
 
+-- | The box a regex style sets its matches in (root ADR 0661): along the line, or tate-chu-yoko.
+data CharBox = CharBoxFit | CharBoxTcy
+  deriving stock (Eq, Show)
+
+-- | The values of box in style.toml.
+charBoxValues :: [(Text, CharBox)]
+charBoxValues = [("fit", CharBoxFit), ("tcy", CharBoxTcy)]
+
 -- | [character-styles.<name>] (docs/adr ADR 0005).
 data CharStyleDef = CharStyleDef
   { csBasedOn :: !(Maybe Text),
@@ -553,7 +567,13 @@ data CharStyleDef = CharStyleDef
     true for it
     -} csNoBreak :: !(Maybe Bool),
     -- | whether Golem shapes JLReq's punctuation with fwid (docs/adr/0302)
-    csPunctuationWidth :: !(Maybe PunctuationWidth)
+    csPunctuationWidth :: !(Maybe PunctuationWidth),
+    {- | the box a regex style sets its matches in, the tracking between
+    the graphemes inside it in 1/1000 of the size, and its width in the
+    em of the body of the paragraph (root ADR 0661)
+    -} csBox :: !(Maybe CharBox),
+    csInnerTracking :: !(Maybe Int),
+    csBoxWidth :: !(Maybe Rational)
   }
   deriving stock (Eq, Show)
 
@@ -665,7 +685,9 @@ data ParaStyleDef = ParaStyleDef
     -- | the gap between a drop cap and the text (root ADR 0465), zero when absent
     psDropGap :: !(Maybe Dim),
     -- | the characters of the width a one-line paragraph is set to (root ADR 0466)
-    psFitCharacters :: !(Maybe Int)
+    psFitCharacters :: !(Maybe Int),
+    -- | The named exception set for this paragraph (root ADR 0675).
+    psKinsokuSet :: !KinsokuChoice
   }
   deriving stock (Eq, Show)
 
@@ -798,20 +820,25 @@ codeTokenKinds =
     "warning"
   ]
 
--- | A regex style: a pattern and the character style for its matches (docs/adr ADR 0015).
+{- | A regex style: a pattern and the character style for its matches
+(docs/adr ADR 0015), and the box and its width over those of the
+character style (root ADR 0661).
+-}
 data RegexStyleDef = RegexStyleDef
   { rdPattern :: !Text,
-    rdStyle :: !Text
+    rdStyle :: !Text,
+    rdBox :: !(Maybe CharBox),
+    rdBoxWidth :: !(Maybe Rational)
   }
   deriving stock (Eq, Show)
 
 -- | A character style with no key written.
 noCharDef :: CharStyleDef
-noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing
+noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | A paragraph style with no key written.
 noParaDef :: ParaStyleDef
-noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing InheritKinsoku
 
 -- | The keys body has without a definition (docs/adr ADR 0005, 0006, 0019; docs/adr/0020, 0189).
 bodyDefaults :: ParaStyleDef
@@ -1089,6 +1116,9 @@ overChar u b =
     (csStrikethrough u <|> csStrikethrough b)
     (csNoBreak u <|> csNoBreak b)
     (csPunctuationWidth u <|> csPunctuationWidth b)
+    (csBox u <|> csBox b)
+    (csInnerTracking u <|> csInnerTracking b)
+    (csBoxWidth u <|> csBoxWidth b)
 
 overPara :: ParaStyleDef -> ParaStyleDef -> ParaStyleDef
 overPara u b =
@@ -1143,6 +1173,7 @@ overPara u b =
     (psDropLines u <|> psDropLines b)
     (psDropGap u <|> psDropGap b)
     (psFitCharacters u <|> psFitCharacters b)
+    (case psKinsokuSet u of InheritKinsoku -> psKinsokuSet b; choice -> choice)
 
 {- | The parent of a paragraph style: body and code have none (golem-driver
 ADR 0017), the others are based on body by default.
@@ -1231,8 +1262,44 @@ headingParaStyle style level = do
 data KeepParts = KeepColumn | KeepPage | KeepSpread
   deriving stock (Eq, Ord, Show)
 
+-- | Select the book's set, go back to the built-in rules, or select a name.
+data KinsokuChoice = InheritKinsoku | ResetKinsoku | NamedKinsoku !Text
+  deriving stock (Eq, Show)
+
+-- | Additions and removals for the two sides of a line (root ADR 0675).
+data KinsokuSet = KinsokuSet
+  { ksStartAdd :: ![Text],
+    ksStartRemove :: ![Text],
+    ksEndAdd :: ![Text],
+    ksEndRemove :: ![Text]
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue KinsokuSet where
+  fromValue = parseTableFromValue (KinsokuSet <$> list "start-add" <*> list "start-remove" <*> list "end-add" <*> list "end-remove")
+    where
+      list key = fromMaybe [] <$> optKey key
+
+instance FromValue KinsokuChoice where
+  fromValue = \case
+    Text' _ "none" -> pure ResetKinsoku
+    Text' _ name -> pure (NamedKinsoku name)
+    v -> failAtCode (valueAnn v) "G03395" "kinsoku-set には集合名か none を文字列で書きます"
+
+-- | Resolve a paragraph's inherited choice against the book's settings.
+resolveKinsokuSet :: Style -> KinsokuChoice -> KinsokuSet
+resolveKinsokuSet style choice = case selected of
+  NamedKinsoku name -> Map.findWithDefault empty name (stKinsokuSets style)
+  _ -> empty
+  where
+    selected = case choice of
+      InheritKinsoku -> compKinsokuSet (stComposition style)
+      explicit -> explicit
+    empty = KinsokuSet [] [] [] []
+
 data Composition = Composition
   { compKinsokuStrict :: !Bool,
+    compKinsokuSet :: !KinsokuChoice,
     compHanging :: !Bool,
     -- | [composition.ruby] (golem-layout ADR 0009)
     compRuby :: !RubyStyleDef,
@@ -1602,6 +1669,21 @@ data FrameDef = FrameDef
     frWrapGap :: !Dim
   }
   deriving stock (Eq, Show)
+
+{- | Where the text of a frame goes on (root ADR 0674): the frame of
+@[frame-links.<name>]@ goes on in the frame @next@, on the same page
+(page-offset 0) or on the next (1). The checks of the style make sure that
+next names a frame (G03390) and keep the page offset to those two (G03394).
+-}
+data FrameLink = FrameLink
+  { flNext :: !Text,
+    flPageOffset :: !Integer
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue FrameLink where
+  -- next not written is empty, which the checks of the style report (G03390)
+  fromValue = parseTableFromValue (FrameLink . fromMaybe "" <$> optKey "next" <*> (fromMaybe 0 <$> optKey "page-offset"))
 
 -- | The named path and the named node a rectangular frame starts from (root ADR 0571).
 data FramePositionAnchor = FramePositionAnchor
@@ -2240,6 +2322,7 @@ data Style = Style
     stSeparators :: !(Map Text SeparatorDef),
     stHeadings :: !(Map Int HeadingStyle),
     stComposition :: !Composition,
+    stKinsokuSets :: !(Map Text KinsokuSet),
     stNumbersVertical :: !Text,
     -- | [numbers] ref-page: the numerals of [ref-page] in vertical text; Nothing follows vertical (docs/adr/0118)
     stNumbersRefPage :: !(Maybe Text),
@@ -2299,6 +2382,8 @@ data Style = Style
     stMasterDefs :: !(Map Text MasterDef),
     -- | the text frames by their names (root ADR 0438)
     stFrames :: !(Map Text FrameDef),
+    -- | the frames the text of a frame goes on in, by the name of the frame (root ADR 0674)
+    stFrameLinks :: !(Map Text FrameLink),
     -- | the line styles and the paths by their names (root ADR 0525)
     stLineStyles :: !(Map Text LineStyleDef),
     stPaths :: !(Map Text PathDef),
@@ -2329,7 +2414,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
+defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
 
 defaultStyle :: Style
 defaultStyle =
@@ -2343,6 +2428,7 @@ defaultStyle =
       stSeparators = Map.empty,
       stHeadings = Map.empty,
       stComposition = defaultComposition,
+      stKinsokuSets = Map.empty,
       stNumbersVertical = "kanji",
       stNumbersRefPage = Nothing,
       stNotesPlacement = PlaceFoot,
@@ -2378,6 +2464,7 @@ defaultStyle =
       stMasters = Map.empty,
       stMasterDefs = Map.empty,
       stFrames = Map.empty,
+      stFrameLinks = Map.empty,
       stLineStyles = Map.empty,
       stPaths = Map.empty,
       stGradients = Map.empty,
@@ -2715,7 +2802,38 @@ instance FromValue CharStyleDef where
     ul <- optKeyOf "underline" decorationOrFalse
     st <- optKeyOf "strikethrough" decorationOrFalse
     nb <- optKey "no-break"
-    pure (CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw)
+    -- the box of a regex style (root ADR 0661)
+    box <- boxKey
+    inner <-
+      optKeyOf "inner-tracking" $
+        withValue $ \l n ->
+          if n < -1000 || n > 10000 then failAt l (T.unpack ("inner-tracking の値が正しくありません: " <> T.pack (show n) <> "（-1000 から 10000 までです）")) else pure n
+    CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw box inner <$> boxWidthKey
+
+-- | The key box (root ADR 0661): fit or tcy.
+boxKey :: ParseTable l (Maybe CharBox)
+boxKey = optKeyOf "box" (withValue (\l v -> maybe (failAt l (T.unpack ("box の値が正しくありません: " <> v <> "（fit か tcy です）"))) pure (lookup v charBoxValues)))
+
+{- | The key box-width (root ADR 0661): a decimal in em, an integer, a
+float or the text of a decimal (as @style-def writes a word). One of 0
+or less is read; the checks report it (G03338).
+-}
+boxWidthKey :: ParseTable l (Maybe Rational)
+boxWidthKey = optKeyOf "box-width" $ \case
+  Integer' _ n -> pure (fromInteger n)
+  Double' l d
+    | not (isNaN d || isInfinite d),
+      [(r, "")] <- readSigned readFloat (show d) ->
+        pure r
+    | otherwise -> failAt l "box-width は有限の数です"
+  Text' l raw
+    | Just r <- signedDecimal raw -> pure r
+    | otherwise -> failAt l ("box-width は数です: " <> T.unpack raw)
+  v -> failAt (valueAnn v) "box-width は数です"
+  where
+    signedDecimal raw = case T.stripPrefix "-" raw of
+      Just rest -> negate <$> decimalOf rest
+      Nothing -> decimalOf raw
 
 {- | An underline or a strikethrough (docs/adr/0270): true is the default
 line, a table the keys written, false none.
@@ -2812,6 +2930,7 @@ instance FromValue ParaStyleDef where
     fli' <- signedDimKey "first-line-indent" "（1zw や -1zw のように書きます）"
     rs <- optKey "regex-styles"
     aki <- optKey "aki-set"
+    kinsoku <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     (k, t, p, bs, pw) <- featureKeysOf
     -- a swatch or false (docs/adr/0271)
     bg <- optKeyOf "background" (swatchOrFalse "background")
@@ -2866,7 +2985,7 @@ instance FromValue ParaStyleDef where
     drop' <- optKeyOf "drop-lines" (positiveCount "drop-lines")
     gap <- dimKey "drop-gap"
     fit <- optKeyOf "fit-characters" (positiveCount "fit-characters")
-    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit)
+    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit kinsoku)
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAtCause l OutOfRange (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
@@ -2958,7 +3077,7 @@ ruleOrFalse = \case
   v -> Just <$> fromValue v
 
 instance FromValue RegexStyleDef where
-  fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style")
+  fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style" <*> boxKey <*> boxWidthKey)
 
 instance FromValue HeadingStyle where
   fromValue = parseTableFromValue $ do
@@ -3026,6 +3145,7 @@ instance FromValue Expansion where
 instance FromValue Composition where
   fromValue = parseTableFromValue $ do
     k <- enumKey "kinsoku" kinsokuValues
+    choice <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     h <- optKey "hanging-punctuation"
     r <- optKey "ruby"
     kt <- enumKey "kenten" kentenShapeNames
@@ -3044,6 +3164,7 @@ instance FromValue Composition where
     pure
       Composition
         { compKinsokuStrict = maybe (compKinsokuStrict d) (== "strict") k,
+          compKinsokuSet = choice,
           compHanging = fromMaybe (compHanging d) h,
           compRuby = fromMaybe (compRuby d) r,
           compKenten = fromMaybe (compKenten d) kt,
@@ -3757,6 +3878,7 @@ instance FromValue Style where
         (headings :: Map Text HeadingStyle) <- fromValue v
         traverse (headingLevel v) (Map.toList headings)
     comp <- fromMaybe defaultComposition <$> optKey "composition"
+    kinsokuSets <- fromMaybe Map.empty <$> optKey "kinsoku-sets"
     Numbers nv nrp <- fromMaybe (Numbers Nothing Nothing) <$> optKey "numbers"
     -- the value of a retired table fails with how to rewrite it
     (_ :: Maybe EmphasisV) <- optKey "emphasis"
@@ -3787,6 +3909,8 @@ instance FromValue Style where
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
     frames <- fromMaybe Map.empty <$> optKey "frames"
+    -- where the text of a frame goes on (root ADR 0674)
+    frameLinks <- fromMaybe Map.empty <$> optKey "frame-links"
     -- the line styles and the paths (root ADR 0525)
     lineStyles <- fromMaybe Map.empty <$> optKey "line-styles"
     paths <- fromMaybe Map.empty <$> optKey "paths"
@@ -3830,6 +3954,7 @@ instance FromValue Style where
           stSeparators = separators,
           stHeadings = Map.fromList hs,
           stComposition = comp,
+          stKinsokuSets = kinsokuSets,
           stNumbersVertical = fromMaybe (stNumbersVertical d) nv,
           stNumbersRefPage = nrp,
           stNotesPlacement = maybe (stNotesPlacement d) (\p -> if p == "chapter-end" then PlaceChapterEnd else PlaceFoot) np,
@@ -3865,6 +3990,7 @@ instance FromValue Style where
           stMasters = resolveMasters masters,
           stMasterDefs = masters,
           stFrames = frames,
+          stFrameLinks = frameLinks,
           stLineStyles = lineStyles,
           stPaths = Map.map (\p -> p {pdGradient = pdFillName p >>= (`Map.lookup` gradients)}) paths,
           stGradients = gradients,

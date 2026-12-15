@@ -18,6 +18,7 @@ import Golem.Doc.IR
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Plugin
 import Golem.Syntax
+import Golem.Syntax.Span (textSegments, tokenOrigins, verbatimOrigins, withOrigins)
 import Golem.TestSupport.Wat (needsWat2wasm, watToWasm)
 import Support (callSpan, cbor)
 import Test.Tasty

@@ -89,6 +89,13 @@ done
 build sample-markdown "$ROOT/examples/driver/sample" --target markdown
 rm -rf "$ROOT/examples/driver/sample/build"
 build complex-horizontal-markdown "$WORK/complex-horizontal" --target markdown
+# the four résumés of the paths, the frames of images and the master pages
+# chosen by the manuscript (root ADR 0525, 0527, 0530), with the font that
+# samples/resumes/prepare-fonts.sh copies
+cp -R "$ROOT/samples/resumes" "$WORK/resumes"
+rm -rf "$WORK/resumes/build" "$WORK/resumes/fonts"
+sh "$WORK/resumes/prepare-fonts.sh" "$ROOT"
+build resumes "$WORK/resumes" --target pdf
 # the input that gives diagnostics and ends in an error (docs/adr/0029,
 # docs/adr/0071)
 cp -R "$ROOT/scripts/env-determinism/diagnostics" "$WORK/diagnostics"

@@ -1,0 +1,314 @@
+# A 16:9 slide deck in the vaporwave style. Every page is a slide: the
+# manuscript ends each slide with @page-break and picks the master page of
+# the next one with @master (root ADR 0530). The masters lay a full-page
+# SVG under the text through an image frame (root ADR 0527), so the
+# gradients keep their sRGB colours (root ADR 0408).
+#
+# The page is 320 mm x 180 mm. The type area is 38 characters of 20 pt
+# (268.1 mm) by 17 lines of 24 pt (142.5 mm), 24 mm from the left edge and
+# 22 mm from the top.
+
+[page]
+size = { width = "320mm", height = "180mm" }
+layout = "single"
+writing-mode = "horizontal"
+
+[page.grid]
+alignment = "free"
+font-size = "20pt"
+characters = 38
+lines = 17
+line-pitch = "24pt"
+columns = 1
+position = { top = "22mm", left = "24mm" }
+
+[fonts.body]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/NotoSansJP-Regular.otf"
+latin-license = "fonts/LICENSE-NotoSansJP.txt"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.code]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceCodePro-Regular.otf"
+latin-license = "fonts/LICENSE-SourceCodePro.md"
+
+# Neon inks, as process colours. pdf-screen writes them as sRGB.
+[color.swatches]
+white = { cmyk = [0, 0, 0, 0] }
+lavender = { cmyk = [14, 22, 0, 0] }
+neon-pink = { cmyk = [0, 76, 0, 0] }
+neon-cyan = { cmyk = [62, 0, 8, 0] }
+neon-yellow = { cmyk = [0, 0, 62, 0] }
+violet = { cmyk = [30, 47, 0, 0] }
+card = { cmyk = [58, 86, 0, 71] }
+card-deep = { cmyk = [70, 92, 0, 80] }
+code-paper = { cmyk = [5, 9, 0, 0] }
+code-ink = { cmyk = [58, 90, 0, 61] }
+code-keyword = { cmyk = [0, 90, 0, 10] }
+code-string = { cmyk = [85, 0, 45, 15] }
+code-comment = { cmyk = [25, 30, 0, 35] }
+code-type = { cmyk = [75, 45, 0, 0] }
+code-number = { cmyk = [0, 55, 90, 0] }
+
+# Character styles. Every paragraph is white through the regex style of body;
+# headings take it too (ADR 0368).
+[character-styles.on-dark]
+color = "white"
+
+[character-styles.mute]
+color = "lavender"
+
+[character-styles.pink]
+color = "neon-pink"
+
+[character-styles.cyan]
+color = "neon-cyan"
+
+[character-styles.em]
+font = "heading"
+color = "neon-yellow"
+
+[character-styles.code]
+font = "code"
+color = "neon-cyan"
+
+[character-styles.kicker]
+font = "code"
+color = "neon-cyan"
+
+[character-styles.big-number]
+font = "heading"
+size = "80pt"
+color = "neon-pink"
+
+[character-styles.title]
+font = "heading"
+size = "66pt"
+color = "white"
+
+[character-styles.title-sub]
+font = "heading"
+size = "24pt"
+color = "neon-pink"
+
+[character-styles.section-title]
+font = "heading"
+size = "40pt"
+color = "white"
+
+[character-styles.statement]
+font = "heading"
+size = "32pt"
+color = "white"
+
+[character-styles.lead]
+size = "22pt"
+color = "white"
+
+[character-styles.running]
+font = "code"
+size = "10pt"
+color = "neon-pink"
+tracking = 100
+
+[character-styles.folio]
+font = "code"
+size = "11pt"
+color = "lavender"
+
+# Paragraph styles. Paragraphs without a style are body.
+[paragraph-styles.body]
+size = "20pt"
+line-pitch = "32pt"
+first-line-indent = "0zw"
+regex-styles = [{ pattern = '.+', style = "on-dark" }]
+
+[paragraph-styles.kicker]
+size = "13pt"
+line-pitch = "18pt"
+space-after = "2mm"
+regex-styles = [{ pattern = '.+', style = "kicker" }]
+
+[paragraph-styles.h1]
+line-pitch = "46pt"
+
+[paragraph-styles.lead]
+line-pitch = "36pt"
+space-after = "3mm"
+regex-styles = [{ pattern = '.+', style = "lead" }]
+
+[paragraph-styles.small]
+size = "15pt"
+line-pitch = "24pt"
+regex-styles = [{ pattern = '.+', style = "mute" }]
+
+[paragraph-styles.note]
+size = "13pt"
+line-pitch = "20pt"
+space-before = "3mm"
+regex-styles = [{ pattern = '.+', style = "mute" }]
+
+[paragraph-styles.card]
+size = "16pt"
+line-pitch = "24pt"
+space-before = "5mm"
+background = "card"
+border = "neon-pink"
+border-width = "1.2pt"
+border-radius = "3mm"
+padding = "3mm"
+
+[paragraph-styles.card-cyan]
+based-on = "card"
+border = "neon-cyan"
+
+[paragraph-styles.card-yellow]
+based-on = "card"
+border = "neon-yellow"
+
+# A paragraph style cannot be larger than the grid (G03011), so the large
+# styles set their size through the character style of their regex style.
+[paragraph-styles.statement]
+line-pitch = "50pt"
+space-before = "6mm"
+regex-styles = [{ pattern = '.+', style = "statement" }]
+
+[paragraph-styles.title]
+line-pitch = "74pt"
+end-indent = "95mm"
+space-before = "16mm"
+regex-styles = [{ pattern = '.+', style = "title" }]
+
+[paragraph-styles.title-sub]
+line-pitch = "36pt"
+end-indent = "95mm"
+space-before = "2mm"
+regex-styles = [{ pattern = '.+', style = "title-sub" }]
+
+[paragraph-styles.title-meta]
+size = "15pt"
+line-pitch = "24pt"
+end-indent = "130mm"
+space-before = "10mm"
+regex-styles = [{ pattern = '.+', style = "mute" }]
+
+[paragraph-styles.section-number]
+line-pitch = "84pt"
+space-before = "6mm"
+regex-styles = [{ pattern = '.+', style = "big-number" }]
+
+[paragraph-styles.section-title]
+line-pitch = "52pt"
+end-indent = "90mm"
+regex-styles = [{ pattern = '.+', style = "section-title" }]
+
+[paragraph-styles.section-sub]
+size = "17pt"
+line-pitch = "26pt"
+end-indent = "90mm"
+space-before = "3mm"
+regex-styles = [{ pattern = '.+', style = "mute" }]
+
+[paragraph-styles.reference]
+size = "13pt"
+line-pitch = "20pt"
+space-after = "2.5mm"
+indent = "2zw"
+first-line-indent = "-2zw"
+
+[paragraph-styles.table]
+size = "14pt"
+line-pitch = "20pt"
+
+[headings.1]
+font = "heading"
+size = "34pt"
+paragraph-style = "h1"
+title-format = "{title}"
+block-align = "start"
+lines = 3
+
+[paragraph-styles.code]
+font = "code"
+size = "12pt"
+background = "code-paper"
+padding = "3mm"
+border = "neon-cyan"
+border-width = "1pt"
+border-radius = "2.5mm"
+
+[code.colors]
+keyword = "code-keyword"
+control-flow = "code-keyword"
+string = "code-string"
+char = "code-string"
+comment = "code-comment"
+data-type = "code-type"
+dec-val = "code-number"
+float = "code-number"
+function = "code-type"
+other = "code-ink"
+operator = "code-keyword"
+variable = "code-ink"
+attribute = "code-type"
+
+[tables]
+table-style = "neon"
+
+[table-styles.neon]
+frame-before = { weight = "1.2pt", color = "neon-pink" }
+frame-after = { weight = "1.2pt", color = "neon-pink" }
+header = { weight = "0.6pt", color = "neon-cyan" }
+rows = { weight = "0.3pt", color = "violet" }
+
+# Background frames, one for each kind of slide.
+[frames.bg-title]
+x = "0mm"
+y = "0mm"
+width = "320mm"
+height = "180mm"
+image = "art/bg-title.svg"
+fit = "fill-proportionally"
+
+[frames.bg-section]
+x = "0mm"
+y = "0mm"
+width = "320mm"
+height = "180mm"
+image = "art/bg-section.svg"
+fit = "fill-proportionally"
+
+[frames.bg-content]
+x = "0mm"
+y = "0mm"
+width = "320mm"
+height = "180mm"
+image = "art/bg-content.svg"
+fit = "fill-proportionally"
+
+[masters.title]
+frames = ["bg-title"]
+
+[masters.section]
+frames = ["bg-section"]
+running-head = { position = "top-left", content = "title", character-style = "running" }
+
+[masters.content]
+frames = ["bg-content"]
+running-head = { position = "top-left", content = "title", character-style = "running" }
+folio = { position = "bottom-right", format = "{n}", character-style = "folio" }
+
+[lists]
+bullets = ["◆"]
+marker-style = "list-marker"
+
+[character-styles.list-marker]
+color = "neon-pink"

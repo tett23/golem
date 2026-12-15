@@ -1,0 +1,413 @@
+{- | Publication profiles (root ADR 0664): a version 1 TOML file selects
+at most one profile for each of the label, the series, the book, the role
+and the author, and the profiles replace the inputs of the project by the
+units of each key. What is resolved is fixed in publication.lock.json.
+-}
+module Golem.Project.Publication
+  ( Layer (..),
+    Key (..),
+    layerName,
+    keyName,
+    FontRecipe (..),
+    Resource (..),
+    Profile (..),
+    Publication (..),
+    PublicationError (..),
+    validIdentifier,
+    parsePublication,
+    selectedProfiles,
+    styleFilesOf,
+    Resolved (..),
+    resolvePublication,
+    resolvedFilesOf,
+    renderStyle,
+    LockInput (..),
+    renderLock,
+    sha256Hex,
+  )
+where
+
+import Control.Monad (unless, void)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.Char (isAsciiLower, isDigit)
+import Data.Either (lefts, rights)
+import Data.List (nub)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Project.Manifest (readTomlTable)
+import Golem.Project.Paths (normalizeRelative)
+import Golem.Syntax.Sha256 (sha256)
+import Numeric (showHex)
+import Toml.Pretty (prettyToml)
+import Toml.Semantics (Table' (..), Value' (..), valueAnn)
+import Toml.Syntax (Position)
+
+-- | The layers, in the order they are read: a later one replaces an earlier one.
+data Layer = LayerLabel | LayerSeries | LayerBook | LayerRole | LayerAuthor
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | What a profile replaces, each by its own unit.
+data Key = KeyTrim | KeyStyle | KeyFonts | KeyPreflight | KeyLint | KeyExtensions | KeyRegex
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+layerName :: Layer -> Text
+layerName = \case
+  LayerLabel -> "label"
+  LayerSeries -> "series"
+  LayerBook -> "book"
+  LayerRole -> "role"
+  LayerAuthor -> "author"
+
+keyName :: Key -> Text
+keyName = \case
+  KeyTrim -> "trim"
+  KeyStyle -> "style"
+  KeyFonts -> "fonts"
+  KeyPreflight -> "preflight"
+  KeyLint -> "lint"
+  KeyExtensions -> "extensions"
+  KeyRegex -> "regex"
+
+{- | The font of one role: the ktav recipe and its sources, which are only
+fixed, and the table that replaces the role in style.toml.
+-}
+data FontRecipe = FontRecipe
+  { fontRecipe :: !(Maybe FilePath),
+    fontSources :: ![FilePath],
+    fontFace :: !(Table' ())
+  }
+  deriving stock (Eq, Show)
+
+data Resource
+  = File !FilePath
+  | Size !Text !Text
+  | ByRole !(Map Text FontRecipe)
+  | Ordered ![FilePath]
+  | ByParagraph !(Map Text [Value' ()])
+  deriving stock (Eq, Show)
+
+data Profile = Profile
+  { profileKind :: !Layer,
+    profileLocked :: ![Key],
+    profileResources :: !(Map Key Resource)
+  }
+  deriving stock (Eq, Show)
+
+data Publication = Publication
+  { pubSelection :: !(Map Layer Text),
+    pubProfiles :: !(Map Text Profile)
+  }
+  deriving stock (Eq, Show)
+
+-- | Why a publication cannot be resolved: the code, where, and the message.
+data PublicationError = PublicationError
+  { pubErrorCode :: !Text,
+    pubErrorPosition :: !(Maybe Position),
+    pubErrorMessage :: !Text
+  }
+  deriving stock (Eq, Show)
+
+-- | An ID matches [a-z][a-z0-9_-]* as a whole.
+validIdentifier :: Text -> Bool
+validIdentifier t = case T.uncons t of
+  Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '_' || x == '-') rest
+  Nothing -> False
+
+syntaxError :: Maybe Position -> Text -> PublicationError
+syntaxError = PublicationError "G03420"
+
+collect :: [Either [PublicationError] a] -> Either [PublicationError] [a]
+collect xs = case concat (lefts xs) of
+  [] -> Right (rights xs)
+  es -> Left es
+
+{- | Reads a publication file: its keys, the IDs, then the selection, whose
+duplicates, kinds and undefined references are refused before anything is
+resolved.
+-}
+parsePublication :: Text -> Either [PublicationError] Publication
+parsePublication src = case readTomlTable src of
+  Nothing -> Left [syntaxError Nothing "出版プロファイルを TOML として読めません"]
+  Just (MkTable top) -> do
+    let unknown = [syntaxError (Just p) ("出版プロファイルの未知のキーです: " <> k) | (k, (p, _)) <- Map.toList top, k `notElem` ["version", "selection", "profiles"]]
+        version = case Map.lookup "version" top of
+          Just (_, Integer' _ 1) -> []
+          Just (p, _) -> [syntaxError (Just p) "出版プロファイルの version は 1 です"]
+          Nothing -> [syntaxError Nothing "出版プロファイルに version = 1 がありません"]
+    unless (null (unknown <> version)) (Left (unknown <> version))
+    selection <- maybe (Right []) (uncurry selectionOf) (Map.lookup "selection" top)
+    profiles <- maybe (Right []) (uncurry profilesOf) (Map.lookup "profiles" top)
+    let defined = Map.fromList profiles
+        dups = [syntaxError Nothing ("同じ ID を二つの層で選んでいます: " <> i) | i <- nub (map snd selection), length (filter ((== i) . snd) selection) > 1]
+        refs =
+          [ syntaxError Nothing $ case Map.lookup i defined of
+              Nothing -> "選んだプロファイルが定義されていません: " <> layerName l <> " = " <> i
+              Just prof -> "プロファイル " <> i <> " の kind は " <> layerName (profileKind prof) <> " で、" <> layerName l <> " には選べません"
+          | (l, i) <- selection,
+            maybe True ((/= l) . profileKind) (Map.lookup i defined)
+          ]
+    unless (null (dups <> refs)) (Left (dups <> refs))
+    pure (Publication (Map.fromList selection) defined)
+  where
+    selectionOf p = \case
+      Table' _ (MkTable m) -> collect [entry k q v | (k, (q, v)) <- Map.toList m]
+      _ -> Left [syntaxError (Just p) "selection はテーブルです"]
+      where
+        entry k q v = case (lookup k [(layerName l, l) | l <- [minBound .. maxBound]], v) of
+          (Nothing, _) -> Left [syntaxError (Just q) ("selection の未知の層です: " <> k)]
+          (Just l, Text' _ i)
+            | validIdentifier i -> Right (l, i)
+            | otherwise -> Left [syntaxError (Just (valueAnn v)) ("ID は [a-z][a-z0-9_-]* の形です: " <> i)]
+          (Just _, _) -> Left [syntaxError (Just (valueAnn v)) ("selection の " <> k <> " は ID の文字列です")]
+    profilesOf p = \case
+      Table' _ (MkTable m) -> collect [if validIdentifier i then (,) i <$> profileOf i v else Left [syntaxError (Just q) ("ID は [a-z][a-z0-9_-]* の形です: " <> i)] | (i, (q, v)) <- Map.toList m]
+      _ -> Left [syntaxError (Just p) "profiles はテーブルです"]
+
+profileOf :: Text -> Value' Position -> Either [PublicationError] Profile
+profileOf i = \case
+  Table' p (MkTable m) -> do
+    let keys = [(keyName k, k) | k <- [minBound .. maxBound]]
+        unknown = [syntaxError (Just q) ("プロファイル " <> i <> " の未知のキーです: " <> k) | (k, (q, _)) <- Map.toList m, k `notElem` ["kind", "locked"] <> map fst keys]
+    unless (null unknown) (Left unknown)
+    kind <- case Map.lookup "kind" m of
+      Just (_, Text' q t) -> maybe (Left [syntaxError (Just q) ("kind は label、series、book、role、author のどれかです: " <> t)]) Right (lookup t [(layerName l, l) | l <- [minBound .. maxBound]])
+      Just (q, _) -> Left [syntaxError (Just q) "kind は文字列です"]
+      Nothing -> Left [syntaxError (Just p) ("プロファイル " <> i <> " に kind がありません")]
+    locked <- case Map.lookup "locked" m of
+      Nothing -> Right []
+      Just (_, List' q vs) -> do
+        ks <- collect [maybe (Left [syntaxError (Just (valueAnn v)) "locked の値はキーの名前です"]) Right (textOf v >>= (`lookup` keys)) | v <- vs]
+        if length (nub ks) == length ks then Right ks else Left [syntaxError (Just q) "locked に同じキーが二度あります"]
+      Just (q, _) -> Left [syntaxError (Just q) "locked はキーの名前の配列です"]
+    resources <- collect [(,) k <$> resourceOf k v | (n, k) <- keys, Just (_, v) <- [Map.lookup n m]]
+    pure (Profile kind locked (Map.fromList resources))
+  v -> Left [syntaxError (Just (valueAnn v)) ("プロファイル " <> i <> " はテーブルです")]
+
+textOf :: Value' l -> Maybe Text
+textOf = \case
+  Text' _ t -> Just t
+  _ -> Nothing
+
+pathOf :: Value' Position -> Either [PublicationError] FilePath
+pathOf v = case v of
+  Text' _ t -> either (const (Left [syntaxError (Just (valueAnn v)) ("パスはプロジェクトの中の相対パスです: " <> t)])) Right (normalizeRelative (T.unpack t))
+  _ -> Left [syntaxError (Just (valueAnn v)) "パスは文字列です"]
+
+resourceOf :: Key -> Value' Position -> Either [PublicationError] Resource
+resourceOf k v = case k of
+  KeyTrim -> case v of
+    Table' _ (MkTable m)
+      | Map.keys m == ["height", "width"],
+        Just w <- textOf . snd =<< Map.lookup "width" m,
+        Just h <- textOf . snd =<< Map.lookup "height" m ->
+          Right (Size w h)
+    _ -> bad "trim は width と height の文字列だけを持つテーブルです"
+  KeyFonts -> case v of
+    Table' _ (MkTable m) -> ByRole . Map.fromList <$> collect [(,) r <$> recipeOf rv | (r, (_, rv)) <- Map.toList m]
+    _ -> bad "fonts は役割ごとのテーブルです"
+  KeyExtensions -> case v of
+    List' _ vs -> Ordered <$> collect (map pathOf vs)
+    _ -> bad "extensions はパスの配列です"
+  KeyRegex -> case v of
+    Table' _ (MkTable m) -> ByParagraph . Map.fromList <$> collect [(,) n <$> rulesOf rv | (n, (_, rv)) <- Map.toList m]
+    _ -> bad "regex は段落スタイルごとの規則の配列です"
+  _ -> File <$> pathOf v
+  where
+    bad msg = Left [syntaxError (Just (valueAnn v)) msg]
+    recipeOf = \case
+      Table' _ (MkTable m) -> do
+        recipe <- traverse (pathOf . snd) (Map.lookup "recipe" m)
+        sources <- case Map.lookup "sources" m of
+          Nothing -> Right []
+          Just (_, List' _ vs) -> collect (map pathOf vs)
+          Just (q, _) -> Left [syntaxError (Just q) "sources はパスの配列です"]
+        _ <- collect [pathOf fv | n <- fontFileKeys, Just (_, fv) <- [Map.lookup n m]]
+        let face = MkTable (Map.map (\(_, fv) -> ((), void fv)) (foldr Map.delete m ["recipe", "sources"]))
+        pure (FontRecipe recipe sources face)
+      rv -> Left [syntaxError (Just (valueAnn rv)) "fonts の役割はテーブルです"]
+    rulesOf = \case
+      List' _ vs
+        | all isTable vs -> Right (map (() <$) vs)
+      rv -> Left [syntaxError (Just (valueAnn rv)) "regex の値は規則のテーブルの配列です"]
+    isTable = \case
+      Table' _ _ -> True
+      _ -> False
+
+-- | The keys of a role of style.toml that name a file.
+fontFileKeys :: [Text]
+fontFileKeys = ["ja", "latin", "ja-license", "latin-license"]
+
+-- | The selected profiles in the order of the layers, each with the name of its origin.
+selectedProfiles :: Publication -> [(Text, Profile)]
+selectedProfiles pub =
+  [ (layerName l <> ":" <> i, prof)
+  | (l, i) <- Map.toAscList (pubSelection pub),
+    Just prof <- [Map.lookup i (pubProfiles pub)]
+  ]
+
+-- | The style files the selected profiles name, which are read before resolving.
+styleFilesOf :: Publication -> [FilePath]
+styleFilesOf pub = nub [p | (_, prof) <- selectedProfiles pub, Just (File p) <- [Map.lookup KeyStyle (profileResources prof)]]
+
+{- | What a selection resolves to. The style is there when a layer gives
+style, trim, fonts or regex; without them the project is read as it is.
+-}
+data Resolved = Resolved
+  { resolvedResources :: !(Map Key Resource),
+    resolvedStyle :: !(Maybe (Table' ())),
+    resolvedOrigins :: !(Map Key [Text])
+  }
+  deriving stock (Eq, Show)
+
+-- | The value of one key in the resolved inputs, against which a lock compares.
+type Projection = (Maybe Resource, Maybe (Value' ()))
+
+{- | Resolves the selected layers in order over the project's style.toml.
+A key that a layer locks keeps the value it had after that layer: a later
+layer that changes it, directly or through a replaced style, is refused.
+-}
+resolvePublication :: Map FilePath (Table' ()) -> Maybe (Table' ()) -> Publication -> Either [PublicationError] Resolved
+resolvePublication styles projectStyle pub = case errors of
+  [] -> Right (Resolved resources (if any (`Map.member` resources) styleKeys then Just (effective resources) else Nothing) origins)
+  es -> Left es
+  where
+    styleKeys = [KeyStyle, KeyTrim, KeyFonts, KeyRegex]
+    (resources, origins, _, errors) = foldl' step (Map.empty, Map.empty, Map.empty, []) (selectedProfiles pub)
+    step (res, orig, locks, errs) (origin, prof) =
+      let res' = Map.unionWith merge (profileResources prof) res
+          orig' = Map.unionWith (flip (<>)) (Map.map (const [origin]) (profileResources prof)) orig
+          broken =
+            [ PublicationError "G03421" Nothing (origin <> " が " <> lockedBy <> " で固定した " <> keyName k <> " を変えます")
+            | (k, (lockedBy, before)) <- Map.toList locks,
+              projection res' k /= before
+            ]
+          locks' = Map.union locks (Map.fromList [(k, (origin, projection res' k)) | k <- profileLocked prof])
+       in (res', orig', locks', errs <> broken)
+    merge new old = case (new, old) of
+      (ByRole n, ByRole o) -> ByRole (Map.union n o)
+      (ByParagraph n, ByParagraph o) -> ByParagraph (Map.union n o)
+      _ -> new
+    base res = case Map.lookup KeyStyle res of
+      Just (File p) -> Map.lookup p styles
+      _ -> projectStyle
+    effective res = overlay res (fromMaybe (MkTable Map.empty) (base res))
+    projection :: Map Key Resource -> Key -> Projection
+    projection res k =
+      ( Map.lookup k res,
+        case k of
+          KeyStyle -> Table' () <$> base res
+          KeyTrim -> lookupPath ["page", "size"] (effective res)
+          KeyFonts -> lookupPath ["fonts"] (effective res)
+          KeyRegex -> Just (Table' () (MkTable (Map.fromList [(n, ((), r)) | (n, ((), Table' () t)) <- tableList (lookupPath ["paragraph-styles"] (effective res)), Just r <- [lookupPath ["regex-styles"] t]])))
+          _ -> Nothing
+      )
+    tableList = \case
+      Just (Table' () (MkTable m)) -> Map.toList m
+      _ -> []
+
+-- | The trim, then the fonts, then the regex styles over a style table.
+overlay :: Map Key Resource -> Table' () -> Table' ()
+overlay res = withRegex . withFonts . withTrim
+  where
+    withTrim t = case Map.lookup KeyTrim res of
+      Just (Size w h) -> setPath ["page", "size"] (Table' () (MkTable (Map.fromList [("width", ((), Text' () w)), ("height", ((), Text' () h))]))) t
+      _ -> t
+    withFonts t = case Map.lookup KeyFonts res of
+      Just (ByRole roles) -> foldl' (\acc (r, f) -> setPath ["fonts", r] (Table' () (fontFace f)) acc) t (Map.toList roles)
+      _ -> t
+    withRegex t = case Map.lookup KeyRegex res of
+      Just (ByParagraph paras) -> foldl' (\acc (n, rules) -> setPath ["paragraph-styles", n, "regex-styles"] (List' () rules) acc) t (Map.toList paras)
+      _ -> t
+
+lookupPath :: [Text] -> Table' () -> Maybe (Value' ())
+lookupPath path (MkTable m) = case path of
+  [] -> Nothing
+  [k] -> snd <$> Map.lookup k m
+  k : rest -> case Map.lookup k m of
+    Just (_, Table' () t) -> lookupPath rest t
+    _ -> Nothing
+
+setPath :: [Text] -> Value' () -> Table' () -> Table' ()
+setPath path v (MkTable m) = case path of
+  [] -> MkTable m
+  [k] -> MkTable (Map.insert k ((), v) m)
+  k : rest ->
+    let inner = case Map.lookup k m of
+          Just (_, Table' () t) -> t
+          _ -> MkTable Map.empty
+     in MkTable (Map.insert k ((), Table' () (setPath rest v inner)) m)
+
+-- | style.toml of the resolved style.
+renderStyle :: Table' () -> Text
+renderStyle = T.pack . show . prettyToml
+
+{- | The files the resolved inputs name, besides the initial ones of the
+project: the style, the preflight, the lint, the extensions in their
+order, and the recipes, sources and font files of the roles.
+-}
+resolvedFilesOf :: Resolved -> [FilePath]
+resolvedFilesOf r = nub (concatMap files (Map.elems (resolvedResources r)))
+  where
+    files = \case
+      File p -> [p]
+      Ordered ps -> ps
+      ByRole roles -> concat [maybeToList (fontRecipe f) <> fontSources f <> faceFiles (fontFace f) | f <- Map.elems roles]
+      _ -> []
+    faceFiles (MkTable m) = mapMaybe (\n -> T.unpack <$> (textOf . snd =<< Map.lookup n m)) fontFileKeys
+
+-- | What publication.lock.json records besides the resolution.
+data LockInput = LockInput
+  { lockFiles :: !(Map FilePath ByteString),
+    lockTools :: !(Map Text Text)
+  }
+
+-- | A JSON value whose objects are written in the UTF-8 order of their keys.
+data Json = JText Text | JNumber Integer | JArray [Json] | JObject (Map Text Json)
+
+{- | publication.lock.json: the version, the selection, the origin of each
+key, the SHA-256 of each file, the tools and the order of the extensions.
+No date and no absolute path, so the same selection over the same files
+gives the same bytes wherever the project is.
+-}
+renderLock :: Publication -> Resolved -> LockInput -> Text
+renderLock pub r input = render 0 lock <> "\n"
+  where
+    lock =
+      JObject . Map.fromList $
+        [ ("version", JNumber 1),
+          ("selection", JObject (Map.fromList [(layerName l, JText i) | (l, i) <- Map.toList (pubSelection pub)])),
+          ("origins", JObject (Map.fromList [(keyName k, JArray (map JText os)) | (k, os) <- Map.toList (resolvedOrigins r)])),
+          ("files", JObject (Map.fromList [(T.pack p, JText (sha256Hex b)) | (p, b) <- Map.toList (lockFiles input)])),
+          ("tools", JObject (Map.map JText (lockTools input))),
+          ("extensions", JArray [JText (T.pack p) | Just (Ordered ps) <- [Map.lookup KeyExtensions (resolvedResources r)], p <- ps])
+        ]
+    render :: Int -> Json -> Text
+    render n = \case
+      JText t -> quote t
+      JNumber i -> T.pack (show i)
+      JArray [] -> "[]"
+      JArray xs -> "[\n" <> T.intercalate ",\n" [pad (n + 1) <> render (n + 1) x | x <- xs] <> "\n" <> pad n <> "]"
+      JObject m
+        | Map.null m -> "{}"
+        | otherwise -> "{\n" <> T.intercalate ",\n" [pad (n + 1) <> quote k <> ": " <> render (n + 1) x | (k, x) <- Map.toAscList m] <> "\n" <> pad n <> "}"
+    pad n = T.replicate (2 * n) " "
+    quote t = "\"" <> T.concatMap escape t <> "\""
+    escape = \case
+      '"' -> "\\\""
+      '\\' -> "\\\\"
+      '\n' -> "\\n"
+      '\r' -> "\\r"
+      '\t' -> "\\t"
+      c
+        | c < ' ' -> "\\u" <> T.justifyRight 4 '0' (T.pack (showHex (fromEnum c) ""))
+        | otherwise -> T.singleton c
+
+-- | The SHA-256 of bytes in lower-case hexadecimal.
+sha256Hex :: ByteString -> Text
+sha256Hex = T.pack . concatMap (\w -> [hexDigit (w `div` 16), hexDigit (w `mod` 16)]) . BS.unpack . sha256
+  where
+    hexDigit d = "0123456789abcdef" !! fromIntegral d

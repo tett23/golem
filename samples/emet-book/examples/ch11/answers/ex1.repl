@@ -1,0 +1,2 @@
+import index::*
+ranges [1, 2, 4, 2]

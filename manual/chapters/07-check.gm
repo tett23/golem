@@ -252,7 +252,7 @@ $ golem fmt
 ファイルの先頭の BOM を取り除き、改行の CRLF と単独の CR を LF に直します。
 引数なしで実行すると、プロジェクトの章と、章が [code: @import] で読むファイルを整えます。
 章が使う関数のファイル（[code: .emet]）も整えます。
-原稿に CR があると [code: golem check] や [code: golem build] はエラー（G01003）で止まりますが、引数なしの [code: golem fmt] はそのまま直せます。
+原稿に LF の前にない CR があると [code: golem check] や [code: golem build] はエラー（G01003）で止まりますが、引数なしの [code: golem fmt] はそのまま直せます。
 [code: manifest.toml] と [code: style.toml] は整えないので、その CR はテキストエディタで直してください。
 引数なしで実行すると、章が [code: @table] で読む CSV と TSV のファイルも直します。
 表のファイルでは、先頭に続く BOM を一度ですべて取り除き、改行の CRLF と単独の CR を LF に直します。

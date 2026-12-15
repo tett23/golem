@@ -320,7 +320,7 @@ ghcup を上げるときは、`scripts/release/build-linux.sh` の ghcup のバ�
 
 Haskell のコードは fourmolu 0.21.0.0 で整形し、hlint 3.10 の指摘をなくす。
 どちらも CI の `format` ジョブで検査する。
-生成したパーサー（`modules/golem-parser/src/Golem/Parser/Generated.hs`）と、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）は対象外である。
+生成したパーサー（`modules/golem-parser/src/Golem/Parser/Generated.hs`）、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）、`%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）は対象外である。
 `scripts/gen-embedded.sh` が生成する golem-driver と golem-evaluate の二つのモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）も対象外である。
 
 文法（`modules/golem-parser/grammar/Golem.hpeg`）を変えたら、`scripts/gen-parser.sh` で生成し直して、生成物もコミットする。

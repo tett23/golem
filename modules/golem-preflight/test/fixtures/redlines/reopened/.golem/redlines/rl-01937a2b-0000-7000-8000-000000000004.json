@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000004",
+  "target_file": "chapters/02.gm",
+  "anchor": {
+    "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+    "byte_range": [
+      31,
+      40
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "# 第二章\n\n吾輩はここで",
+    "exact": "始めて",
+    "suffix": "人間というものを見た。\n",
+    "fingerprint": "16fdc123e2e86e524ef394936fed93733057ce3716120487cd01a27e7d38806b",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "suggestion",
+  "intent": "表記",
+  "assignee": "u-author",
+  "status": "open",
+  "thread": [],
+  "suggestion_text": "初めて",
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000004",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/02.gm",
+        "anchor": {
+          "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+          "byte_range": [
+            31,
+            40
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "# 第二章\n\n吾輩はここで",
+          "exact": "始めて",
+          "suffix": "人間というものを見た。\n",
+          "fingerprint": "16fdc123e2e86e524ef394936fed93733057ce3716120487cd01a27e7d38806b",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "suggestion",
+        "intent": "表記",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": [],
+        "suggestion_text": "初めて"
+      },
+      "id": "7fdba609998341109a9440db26eed688056160ada5cad648fad15649686dec74"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000004",
+      "type": "reject",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "7fdba609998341109a9440db26eed688056160ada5cad648fad15649686dec74"
+      ],
+      "change": {
+        "reason": "原文のまま"
+      },
+      "id": "98630f3c6da4c8e6916c609986c1afd6698b46c30e7fec4297ef03d60770a81d"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000004",
+      "type": "reopen",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-03T10:00:00+09:00",
+      "parents": [
+        "98630f3c6da4c8e6916c609986c1afd6698b46c30e7fec4297ef03d60770a81d"
+      ],
+      "change": {
+        "anchor": {
+          "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+          "byte_range": [
+            31,
+            40
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "# 第二章\n\n吾輩はここで",
+          "exact": "始めて",
+          "suffix": "人間というものを見た。\n",
+          "fingerprint": "16fdc123e2e86e524ef394936fed93733057ce3716120487cd01a27e7d38806b",
+          "state": "confirmed"
+        }
+      },
+      "id": "950f7a833eb8d28487c41ffe438edcd55804046bee89efc67500c91321d268c0"
+    }
+  ]
+}

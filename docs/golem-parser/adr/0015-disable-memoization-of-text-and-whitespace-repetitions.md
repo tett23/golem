@@ -1,6 +1,6 @@
 # ADR 0015: 本文と空白の繰り返しのメモ化を外す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -5,6 +5,7 @@ reference functions, on every small sequence of inlines (root ADR 0204).
 module JoinTextSpec (tests) where
 
 import Control.Exception (ErrorCall (..), evaluate, try)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
@@ -12,6 +13,7 @@ import Golem.Eval.File.Inline (mergeText)
 import Golem.Eval.File.Text (mergeLocated)
 import Golem.Parser.AST qualified as A
 import Golem.Syntax
+import Golem.Syntax.Span (Segment (..), SegmentKind (..), textSegments, verbatimOrigins, withOrigins)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -147,7 +149,7 @@ inRow bs = or (zipWith (&&) bs (drop 1 bs))
 
 -- | I5 at every text joined from two or more.
 countsFit :: [Int] -> [(SrcSpan, Text)] -> Bool
-countsFit rs ts = and [sum (maybe [] (map segCount) (spanOrigins s)) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2]
+countsFit rs ts = and [maybe True ((== T.length t) . sum . map segCount) (spanOrigins s) | (r, (s, t)) <- zip rs ts, r >= 2]
 
 {- | The result of a join, or the message of its error, after forcing the
 spine and each element, which forces its span (root ADR 0617, test design).
@@ -165,7 +167,8 @@ text ('==' does not compare them).
 sameIr :: [Inline] -> [Inline] -> Maybe String
 sameIr a b
   | a /= b = Just (show a <> " /= " <> show b)
-  | [(spanMade s, spanOrigins s) | Text s _ <- a] /= [(spanMade s, spanOrigins s) | Text s _ <- b] = Just ("tables: " <> show a)
+  | [spanMade s | Text s _ <- a] /= [spanMade s | Text s _ <- b] = Just ("made: " <> show a)
+  | [isJust (spanOrigins s) | Text s _ <- a] /= [isJust (spanOrigins s) | Text s _ <- b] = Just ("tables: " <> show a)
   | otherwise = Nothing
 
 sameLocated :: [A.Located A.Inline] -> [A.Located A.Inline] -> Maybe String
@@ -176,7 +179,7 @@ sameLocated a b
 
 -- | mergeText of dfa398987.
 oldMergeText :: [Inline] -> [Inline]
-oldMergeText (Text a x : Text b y : rest) = oldMergeText (Text (joinOrigins (a, x) (b, y) (mkSpan (spanFile a) (spanStart a) (spanEnd b))) (x <> y) : rest)
+oldMergeText (Text a x : Text b y : rest) = oldMergeText (Text (joinOrigins [(a, x), (b, y)] (mkSpan (spanFile a) (spanStart a) (spanEnd b))) (x <> y) : rest)
 oldMergeText (x : rest) = x : oldMergeText rest
 oldMergeText [] = []
 
@@ -189,8 +192,8 @@ oldMergeLocated [] = []
 
 -- | joinTexts of golem-syntax at dfa398987.
 joinTexts :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan
-joinTexts (a, x) (b, y) = joinOrigins (verbatimOrigins a x, x) (verbatimOrigins b y, y) (SrcSpan (spanFile a) (spanStart a) (spanEnd b))
+joinTexts (a, x) (b, y) = oldJoinOrigins (verbatimOrigins a x, x) (verbatimOrigins b y, y) (SrcSpan (spanFile a) (spanStart a) (spanEnd b))
 
 -- | joinOrigins of golem-syntax at dfa398987.
-joinOrigins :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan -> SrcSpan
-joinOrigins (a, x) (b, y) = withOrigins (textSegments a x <> textSegments b y)
+oldJoinOrigins :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan -> SrcSpan
+oldJoinOrigins (a, x) (b, y) = withOrigins (textSegments a x <> textSegments b y)

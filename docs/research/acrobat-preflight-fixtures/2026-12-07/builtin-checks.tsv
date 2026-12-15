@@ -1,0 +1,34 @@
+name_key	name_ja	name_en	options	n_profile_refs	severities_in_profiles	severities_meaning	n_template_rules	golem_class	golem_class_mix	golem_codes	golem_codes_partial	golem_reason
+PRCWzColr_CMYSeparations	CMY 版の文書画像	Document images on CMY plates		3	1:3	1=Warning	1	source	source:1		G09021	Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzColr_DICS	デバイスに依存しないカラーを使用	Uses device independent color		14	0:7,1:5,2:2	0=Error,1=Warning,2=Info	1	source	source:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzColr_InconsistentNaming	特色名が一貫していない	Spot color naming inconsistent		6	1:6	1=Warning	1	source	source:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzColr_MoreThan	特色の数が @NO_TRANSLATION(SpotColorSepsOnPage) を超えている	Has more than @NO_TRANSLATION(SpotColorSepsOnPage) spot colors	SpotColorSepsOnPage	14	0:5,1:9	0=Error,1=Warning	1	source	source:1		G09020 G09021	Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzColr_RGB	オブジェクトは RGB を使用	Object uses RGB		7	0:1,1:6	0=Error,1=Warning	1	source	source:1	G09014		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzDocu_Damaged	文書が壊れているので修復が必要です。	Document is damaged and needs repair		50	0:50	0=Error	1	pdf	pdf:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzDocu_Encrypted	文書が暗号化されている	Document is encrypted		6	0:6	0=Error	1	pdf	pdf:1	G09014		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzDocu_RequiresAtLeast	@NO_TRANSLATION(AcroVers)	@NO_TRANSLATION(AcroVers)	AcroVers	6	0:4,1:2	0=Error,1=Warning	85	both	both:18,pdf:36,source:31	G09014	G09003 G09020	Wizard.kfr の同名のプロファイルのチェック 85 件から合成
+PRCWzDocu_SyntaxChecks	PDF の構文に関する問題点をレポート	Report PDF syntax issues		132	0:132	0=Error	37	pdf	pdf:37			Wizard.kfr の同名のプロファイルのチェック 37 件から合成
+PRCWzFont_Embedded	フォントが埋め込まれている (完全またはサブセット)	Font is embedded (completely or as a subset)	As	1	2:1	2=Info	1	both	both:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzFont_NotEmbedded	フォントが埋め込まれていない	Font is not embedded		9	0:6,1:2,2:1	0=Error,1=Warning,2=Info	1	source	source:1	G09019		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzFont_OpenType	テキストは OpenType フォントを使用	Text uses OpenType font		6	0:6	0=Error	1	source	source:1		G09003	Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzFont_TrueTypeCID	テキストは CID (TrueType) フォントを使用	Text uses CID (TrueType) font		6	2:6	2=Info	1	source	source:1		G09003	Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzFont_Type1CID	テキストは CID (Type 1) フォントを使用	Text uses CID (Type 1) font		6	2:6	2=Info	1	source	source:1		G09003	Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzImag_NotUncompressed	画像は圧縮されていない	Image is not compressed		17	1:11,2:6	1=Warning,2=Info	1	both	both:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzImag_ResBmpLower	ビットマップ画像の解像度が @NO_TRANSLATION(PixelsPerInch) ppi 未満	Resolution of bitmap images is lower than @NO_TRANSLATION(PixelsPerInch) pixels per inch	PixelsPerInch	7	2:7	2=Info	1	source	source:1	G07151 G09006		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzImag_ResBmpUpper	ビットマップ画像の解像度が @NO_TRANSLATION(PixelsPerInch) ppi を超えている	Resolution of bitmap images is higher than @NO_TRANSLATION(PixelsPerInch) pixels per inch	PixelsPerInch	7	2:7	2=Info	1	source	source:1	G09007		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzImag_ResImgLower	カラーおよびグレースケール画像の解像度が @NO_TRANSLATION(PixelsPerInch) ppi 未満	Resolution of color and grayscale images is lower than @NO_TRANSLATION(PixelsPerInch) pixels per inch	PixelsPerInch	7	2:7	2=Info	1	source	source:1	G07151 G09006		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzImag_ResImgUpper	カラーおよびグレースケール画像の解像度が @NO_TRANSLATION(PixelsPerInch) ppi を超えている	Resolution of color and grayscale images is higher than @NO_TRANSLATION(PixelsPerInch) pixels per inch	PixelsPerInch	7	2:7	2=Info	1	source	source:1	G09007		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzPage_NumPages	ページ数が @NO_TRANSLATION(Operator) @NO_TRANSLATION(Number)	Number of pages is @NO_TRANSLATION(Operator) @NO_TRANSLATION(Number)	Number,Operator	14	0:11,1:3	0=Error,1=Warning	1	source	source:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzPage_OnePageEmpty	空のページがある	At least one page is empty	IgnoreOutsideBoxes	35	0:18,1:7,2:10	0=Error,1=Warning,2=Info	1	source	source:1	G09017		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzPage_SizeOrientDifferent	ページのサイズまたは向きがページごとに異なる	Page size or orientation is different from page to page		38	0:14,1:24	0=Error,1=Warning	1	source	source:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzRend_Curve	オブジェクトはカスタムトランスファー曲線を使用	Object uses custom transfer curve		2	1:2	1=Warning	1	pdf	pdf:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzRend_Halftone	オブジェクトはカスタムハーフトーン設定を使用	Object uses custom halftone setting		20	0:1,1:13,2:6	0=Error,1=Warning,2=Info	1	both	both:1			Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzRend_Postscript	埋め込み PostScript	Embedded PostScript		2	0:2	0=Error	3	pdf	pdf:3			Wizard.kfr の同名のプロファイルのチェック 3 件から合成
+PRCWzRend_Thickness	線の太さが @NO_TRANSLATION(Points) ポイント未満	Line thickness less than @NO_TRANSLATION(Points) points	Points	6	2:6	2=Info	1	source	source:1	G09018		Wizard.kfr の同名のプロファイルのチェック 1 件から合成
+PRCWzRend_Transparency	透明効果が使用されている	Transparency used		4	0:2,2:2	0=Error,2=Info	7	both	both:1,pdf:1,source:5			Wizard.kfr の同名のプロファイルのチェック 7 件から合成
+PRCWzXCompEmb_PDFDocumentA	PDF 文書が PDF/A 準拠ではない	PDF document is not compliant with PDF/A	PDFA1a2005,PDFA1b2005,PDFA2a,PDFA2b,PDFA2u,PDFA3ZFeRD,PDFA3a,PDFA3b,PDFA3u,PDFA4,PDFA4e,PDFA4f	14	0:14	0=Error	2280	both	both:460,pdf:1407,source:413	G02132 G03119 G07104 G08100 G09002	G03113 G08004 G09003 G09014 G09019	Wizard.kfr の同名のプロファイルのチェック 2280 件から合成
+PRCWzXComp_PDFDocument	PDF/X	PDF/X	PDFX1A2001,PDFX1A2003,PDFX32002,PDFX32003,PDFX4,PDFX4p,PDFX5g,PDFX5n,PDFX5pg,PDFX6,PDFX6n,PDFX6p	81	0:81	0=Error	1917	both	both:547,pdf:1040,source:330	G08100 G09002 G09014 G09019	G08004 G08006 G09003 G09010	Wizard.kfr の同名のプロファイルのチェック 1917 件から合成
+PRCWzXComp_PDFDocumentA	PDF 文書が PDF/A 準拠ではない	PDF document is not compliant with PDF/A	PDFA1a2005,PDFA1b2005,PDFA2a,PDFA2b,PDFA2u,PDFA3ZFeRD,PDFA3a,PDFA3b,PDFA3u,PDFA4,PDFA4e,PDFA4f	45	0:45	0=Error	2280	both	both:460,pdf:1407,source:413	G02132 G03119 G07104 G08100 G09002	G03113 G08004 G09003 G09014 G09019	Wizard.kfr の同名のプロファイルのチェック 2280 件から合成
+PRCWzXComp_PDFDocumentE	PDF 文書が PDF/E 準拠ではない	PDF document is not compliant with PDF/E	PDFE12008	2	0:2	0=Error	135	both	both:19,pdf:100,source:16		G09003 G09014 G09019	Wizard.kfr の同名のプロファイルのチェック 135 件から合成
+PRCWzXComp_PDFDocumentUA	PDF 文書が PDF/UA 準拠ではない	PDF document is not compliant with PDF/UA	PDFUA1,PDFUA2	2	0:2	0=Error	82	both	both:18,pdf:40,source:24	G07103 G08100 G09002	G02028 G08004 G09003 G09019	Wizard.kfr の同名のプロファイルのチェック 82 件から合成
+PRCWzXComp_PDFDocumentVT	PDF 文書が PDF/VT 準拠ではない	PDF document is not compliant with PDF/VT	PDFVT1,PDFVT2,PDFVT3	5	0:5	0=Error	104	both	both:6,pdf:98			Wizard.kfr の同名のプロファイルのチェック 104 件から合成

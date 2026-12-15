@@ -1,0 +1,5 @@
+error[E04001]: unhandled algebraic effect: expected `<(File "data/words.tsv")>`, found `<(File "secret.txt")>`
+   --> files.emet:10:16
+   |
+10 | readOther () = File.read "secret.txt"
+   |                ^^^^^^^^^^^^^^^^^^^^^^

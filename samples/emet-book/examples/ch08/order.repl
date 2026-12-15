@@ -1,0 +1,5 @@
+import order::*
+order
+orDefault 5 (div 1 0)
+strictOr 5 (div 1 0)
+False && div 1 0 == 0

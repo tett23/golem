@@ -1,0 +1,1270 @@
+{
+  "scores": {
+    "en-gb": {
+      "all": {
+        "positions": 38,
+        "missed": 11,
+        "ukUpstreamMissed": 11
+      }
+    },
+    "en-us": {
+      "all": {
+        "positions": 38,
+        "missed": 5,
+        "ukUpstreamMissed": 11
+      }
+    },
+    "uk-ipa": {
+      "all": {
+        "positions": 38,
+        "missed": 27,
+        "ukUpstreamMissed": 11
+      },
+      "unseen": {
+        "positions": 37,
+        "missed": 26,
+        "ukUpstreamMissed": 11
+      }
+    },
+    "en": {
+      "all": {
+        "positions": 38,
+        "missed": 3,
+        "ukUpstreamMissed": 11
+      }
+    },
+    "us-native": {
+      "all": {
+        "positions": 38,
+        "missed": 4,
+        "ukUpstreamMissed": 11
+      },
+      "unseen": {
+        "positions": 6,
+        "missed": 1,
+        "ukUpstreamMissed": 3
+      }
+    }
+  },
+  "observations": [
+    {
+      "pdfPage": 18,
+      "printPage": 18,
+      "before": "ren",
+      "after": "dered",
+      "word": "rendered",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [],
+        "en-us": [
+          3
+        ],
+        "uk-ipa": [],
+        "en": [
+          3
+        ],
+        "us-native": [
+          3
+        ]
+      }
+    },
+    {
+      "pdfPage": 18,
+      "printPage": 18,
+      "before": "Aus",
+      "after": "tralia",
+      "word": "australia",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3
+        ],
+        "en-us": [
+          3
+        ],
+        "uk-ipa": [],
+        "en": [
+          3,
+          6
+        ],
+        "us-native": [
+          3
+        ]
+      }
+    },
+    {
+      "pdfPage": 18,
+      "printPage": 18,
+      "before": "con",
+      "after": "siderations",
+      "word": "considerations",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "en-us": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "uk-ipa": [
+          3,
+          5,
+          11
+        ],
+        "en": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "us-native": [
+          3,
+          6,
+          8,
+          9
+        ]
+      }
+    },
+    {
+      "pdfPage": 18,
+      "printPage": 19,
+      "before": "cha",
+      "after": "racters",
+      "word": "characters",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          4,
+          6
+        ],
+        "en-us": [
+          4,
+          6
+        ],
+        "uk-ipa": [],
+        "en": [
+          4,
+          6
+        ],
+        "us-native": [
+          4
+        ]
+      }
+    },
+    {
+      "pdfPage": 18,
+      "printPage": 19,
+      "before": "de",
+      "after": "scended",
+      "word": "descended",
+      "position": 2,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6
+        ],
+        "en-us": [
+          2
+        ],
+        "uk-ipa": [],
+        "en": [],
+        "us-native": []
+      }
+    },
+    {
+      "pdfPage": 18,
+      "printPage": 19,
+      "before": "varia",
+      "after": "tion",
+      "word": "variation",
+      "position": 5,
+      "learnedBy": [],
+      "predictions": {
+        "en-gb": [
+          4
+        ],
+        "en-us": [
+          4,
+          5
+        ],
+        "uk-ipa": [
+          4
+        ],
+        "en": [
+          4,
+          5
+        ],
+        "us-native": [
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "pdfPage": 19,
+      "printPage": 20,
+      "before": "ex",
+      "after": "aggerated",
+      "word": "exaggerated",
+      "position": 2,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          4,
+          7
+        ],
+        "en-us": [
+          2,
+          4,
+          7
+        ],
+        "uk-ipa": [],
+        "en": [
+          2,
+          4,
+          7
+        ],
+        "us-native": [
+          2,
+          4,
+          7
+        ]
+      }
+    },
+    {
+      "pdfPage": 19,
+      "printPage": 20,
+      "before": "espe",
+      "after": "cially",
+      "word": "especially",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          4
+        ],
+        "en-us": [
+          2,
+          4
+        ],
+        "uk-ipa": [],
+        "en": [
+          2,
+          4
+        ],
+        "us-native": [
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "pdfPage": 19,
+      "printPage": 20,
+      "before": "dif",
+      "after": "ferent",
+      "word": "different",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6
+        ],
+        "en-us": [
+          3,
+          6
+        ],
+        "uk-ipa": [],
+        "en": [
+          3,
+          6
+        ],
+        "us-native": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "pdfPage": 19,
+      "printPage": 20,
+      "before": "con",
+      "after": "siderable",
+      "word": "considerable",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6,
+          8
+        ],
+        "en-us": [
+          3,
+          6,
+          8
+        ],
+        "uk-ipa": [
+          3,
+          5
+        ],
+        "en": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "us-native": [
+          3,
+          6,
+          8,
+          9
+        ]
+      }
+    },
+    {
+      "pdfPage": 19,
+      "printPage": 21,
+      "before": "won",
+      "after": "derful",
+      "word": "wonderful",
+      "position": 3,
+      "learnedBy": [],
+      "predictions": {
+        "en-gb": [
+          3,
+          6
+        ],
+        "en-us": [
+          3,
+          6
+        ],
+        "uk-ipa": [
+          6
+        ],
+        "en": [
+          3,
+          6
+        ],
+        "us-native": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "pdfPage": 20,
+      "printPage": 22,
+      "before": "develop",
+      "after": "ment",
+      "word": "development",
+      "position": 7,
+      "learnedBy": [
+        "uk-ipa",
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          5,
+          7
+        ],
+        "en-us": [
+          2,
+          5,
+          7
+        ],
+        "uk-ipa": [
+          2
+        ],
+        "en": [
+          2,
+          5,
+          7
+        ],
+        "us-native": [
+          2,
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "pdfPage": 20,
+      "printPage": 22,
+      "before": "correla",
+      "after": "tion",
+      "word": "correlation",
+      "position": 7,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6,
+          7
+        ],
+        "en-us": [
+          3,
+          5,
+          7
+        ],
+        "uk-ipa": [
+          2
+        ],
+        "en": [
+          3,
+          7
+        ],
+        "us-native": [
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "pdfPage": 20,
+      "printPage": 23,
+      "before": "domes",
+      "after": "ticated",
+      "word": "domesticated",
+      "position": 5,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          6,
+          8
+        ],
+        "en-us": [
+          2,
+          5,
+          7
+        ],
+        "uk-ipa": [
+          5,
+          7,
+          9
+        ],
+        "en": [
+          2,
+          5,
+          7
+        ],
+        "us-native": [
+          2,
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "pdfPage": 20,
+      "printPage": 23,
+      "before": "preci",
+      "after": "pices",
+      "word": "precipices",
+      "position": 5,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6
+        ],
+        "en-us": [],
+        "uk-ipa": [],
+        "en": [
+          4,
+          5
+        ],
+        "us-native": [
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "pdfPage": 21,
+      "printPage": 24,
+      "before": "ex",
+      "after": "termination",
+      "word": "extermination",
+      "position": 2,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          6,
+          8,
+          9
+        ],
+        "en-us": [
+          2,
+          5,
+          7,
+          9
+        ],
+        "uk-ipa": [
+          7
+        ],
+        "en": [
+          2,
+          5,
+          7,
+          9
+        ],
+        "us-native": [
+          2,
+          5,
+          7,
+          9
+        ]
+      }
+    },
+    {
+      "pdfPage": 21,
+      "printPage": 24,
+      "before": "assump",
+      "after": "tion",
+      "word": "assumption",
+      "position": 6,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          6
+        ],
+        "en-us": [
+          2,
+          6
+        ],
+        "uk-ipa": [
+          6
+        ],
+        "en": [
+          2,
+          6
+        ],
+        "us-native": [
+          2,
+          6
+        ]
+      }
+    },
+    {
+      "pdfPage": 21,
+      "printPage": 24,
+      "before": "constitu",
+      "after": "tion",
+      "word": "constitution",
+      "position": 8,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6,
+          8
+        ],
+        "en-us": [
+          3,
+          6,
+          8
+        ],
+        "uk-ipa": [
+          3
+        ],
+        "en": [
+          3,
+          6,
+          8
+        ],
+        "us-native": [
+          3,
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "pdfPage": 21,
+      "printPage": 24,
+      "before": "un",
+      "after": "known",
+      "word": "unknown",
+      "position": 2,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2
+        ],
+        "en-us": [
+          2
+        ],
+        "uk-ipa": [
+          2
+        ],
+        "en": [
+          2
+        ],
+        "us-native": [
+          2
+        ]
+      }
+    },
+    {
+      "pdfPage": 21,
+      "printPage": 25,
+      "before": "More",
+      "after": "over",
+      "word": "moreover",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [],
+        "en-us": [
+          4
+        ],
+        "uk-ipa": [
+          4
+        ],
+        "en": [
+          4,
+          5
+        ],
+        "us-native": [
+          4,
+          5
+        ]
+      }
+    },
+    {
+      "pdfPage": 40,
+      "printPage": 62,
+      "before": "phi",
+      "after": "losophically",
+      "word": "philosophically",
+      "position": 3,
+      "learnedBy": [],
+      "predictions": {
+        "en-gb": [
+          5,
+          9,
+          11
+        ],
+        "en-us": [
+          5,
+          9,
+          10
+        ],
+        "uk-ipa": [
+          10
+        ],
+        "en": [
+          5,
+          9,
+          10
+        ],
+        "us-native": [
+          9,
+          10
+        ]
+      }
+    },
+    {
+      "pdfPage": 40,
+      "printPage": 62,
+      "before": "indi",
+      "after": "vidual",
+      "word": "individual",
+      "position": 4,
+      "learnedBy": [],
+      "predictions": {
+        "en-gb": [
+          2,
+          4
+        ],
+        "en-us": [
+          2,
+          4,
+          7
+        ],
+        "uk-ipa": [
+          6
+        ],
+        "en": [
+          2,
+          4,
+          7
+        ],
+        "us-native": [
+          2,
+          4,
+          7
+        ]
+      }
+    },
+    {
+      "pdfPage": 40,
+      "printPage": 63,
+      "before": "para",
+      "after": "sites",
+      "word": "parasites",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          4
+        ],
+        "en-us": [
+          3,
+          4
+        ],
+        "uk-ipa": [
+          6
+        ],
+        "en": [
+          3,
+          4
+        ],
+        "us-native": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "pdfPage": 40,
+      "printPage": 63,
+      "before": "meta",
+      "after": "phorically",
+      "word": "metaphorically",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          4,
+          8,
+          10
+        ],
+        "en-us": [
+          8,
+          9
+        ],
+        "uk-ipa": [
+          7,
+          9
+        ],
+        "en": [
+          3,
+          4,
+          8,
+          9
+        ],
+        "us-native": [
+          3,
+          4,
+          8,
+          9
+        ]
+      }
+    },
+    {
+      "pdfPage": 40,
+      "printPage": 63,
+      "before": "sur",
+      "after": "vive",
+      "word": "survive",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3
+        ],
+        "en-us": [
+          3
+        ],
+        "uk-ipa": [],
+        "en": [
+          3
+        ],
+        "us-native": [
+          3
+        ]
+      }
+    },
+    {
+      "pdfPage": 40,
+      "printPage": 63,
+      "before": "exist",
+      "after": "ence",
+      "word": "existence",
+      "position": 5,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          5
+        ],
+        "en-us": [
+          2,
+          4
+        ],
+        "uk-ipa": [],
+        "en": [
+          2,
+          5
+        ],
+        "us-native": [
+          2
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 198,
+      "before": "differ",
+      "after": "ences",
+      "word": "differences",
+      "position": 6,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6
+        ],
+        "en-us": [
+          3,
+          6
+        ],
+        "uk-ipa": [
+          8
+        ],
+        "en": [
+          3,
+          6
+        ],
+        "us-native": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 198,
+      "before": "selec",
+      "after": "tion",
+      "word": "selection",
+      "position": 5,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          5
+        ],
+        "en-us": [
+          2,
+          5
+        ],
+        "uk-ipa": [],
+        "en": [
+          2,
+          5
+        ],
+        "us-native": [
+          2,
+          5
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 198,
+      "before": "cli",
+      "after": "mate",
+      "word": "climate",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3
+        ],
+        "en-us": [
+          3
+        ],
+        "uk-ipa": [],
+        "en": [
+          3
+        ],
+        "us-native": [
+          3
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 198,
+      "before": "consti",
+      "after": "tutions",
+      "word": "constitutions",
+      "position": 6,
+      "learnedBy": [],
+      "predictions": {
+        "en-gb": [
+          3,
+          6,
+          8
+        ],
+        "en-us": [
+          3,
+          6,
+          8
+        ],
+        "uk-ipa": [
+          3,
+          10
+        ],
+        "en": [
+          3,
+          6,
+          8
+        ],
+        "us-native": [
+          3,
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 199,
+      "before": "inde",
+      "after": "pendently",
+      "word": "independently",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          4,
+          8
+        ],
+        "en-us": [
+          2,
+          4,
+          7
+        ],
+        "uk-ipa": [
+          4
+        ],
+        "en": [
+          2,
+          4,
+          8
+        ],
+        "us-native": [
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 199,
+      "before": "en",
+      "after": "tailed",
+      "word": "entailed",
+      "position": 2,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2
+        ],
+        "en-us": [
+          2
+        ],
+        "uk-ipa": [
+          2,
+          5
+        ],
+        "en": [
+          2
+        ],
+        "us-native": [
+          2
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 199,
+      "before": "con",
+      "after": "sideration",
+      "word": "consideration",
+      "position": 3,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "en-us": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "uk-ipa": [
+          3,
+          5
+        ],
+        "en": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "us-native": [
+          3,
+          6,
+          8,
+          9
+        ]
+      }
+    },
+    {
+      "pdfPage": 110,
+      "printPage": 199,
+      "before": "conse",
+      "after": "quently",
+      "word": "consequently",
+      "position": 5,
+      "learnedBy": [],
+      "predictions": {
+        "en-gb": [
+          3
+        ],
+        "en-us": [
+          3,
+          5
+        ],
+        "uk-ipa": [
+          3,
+          8
+        ],
+        "en": [
+          3,
+          5
+        ],
+        "us-native": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "pdfPage": 190,
+      "printPage": 358,
+      "before": "acci",
+      "after": "dental",
+      "word": "accidental",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          4
+        ],
+        "en-us": [
+          2,
+          4,
+          7
+        ],
+        "uk-ipa": [
+          4,
+          7
+        ],
+        "en": [
+          2,
+          4,
+          7
+        ],
+        "us-native": [
+          2,
+          4,
+          7
+        ]
+      }
+    },
+    {
+      "pdfPage": 190,
+      "printPage": 358,
+      "before": "inju",
+      "after": "rious",
+      "word": "injurious",
+      "position": 4,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          5,
+          6
+        ],
+        "en-us": [
+          2,
+          4,
+          6
+        ],
+        "uk-ipa": [
+          2,
+          6
+        ],
+        "en": [
+          2,
+          4,
+          6
+        ],
+        "us-native": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    {
+      "pdfPage": 190,
+      "printPage": 359,
+      "before": "germi",
+      "after": "nated",
+      "word": "germinated",
+      "position": 5,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          3,
+          6
+        ],
+        "en-us": [
+          3,
+          5
+        ],
+        "uk-ipa": [
+          5
+        ],
+        "en": [
+          3,
+          5
+        ],
+        "us-native": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "pdfPage": 190,
+      "printPage": 359,
+      "before": "after",
+      "after": "wards",
+      "word": "afterwards",
+      "position": 5,
+      "learnedBy": [
+        "us-native"
+      ],
+      "predictions": {
+        "en-gb": [
+          2,
+          5
+        ],
+        "en-us": [
+          2,
+          5
+        ],
+        "uk-ipa": [],
+        "en": [
+          2,
+          5
+        ],
+        "us-native": [
+          5
+        ]
+      }
+    }
+  ]
+}

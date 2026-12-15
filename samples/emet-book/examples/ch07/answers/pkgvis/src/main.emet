@@ -1,0 +1,4 @@
+import package::Geometry::{Shape, scale}
+
+pub bigger :: Shape -> Shape
+bigger s = scale 3 s

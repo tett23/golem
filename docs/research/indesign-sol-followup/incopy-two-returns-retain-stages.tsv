@@ -1,0 +1,27 @@
+B	before	identity	/private/tmp/golem-two-returns-L5F4ut/sender/Two Returns L5F4ut.indd	22.0.0.104	Golem Package Sender
+B	before	assignment	true	false		1
+B	before	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-two-returns-L5F4ut/sender/Body.icml	東京。﻿ Recipient V1. text.	1
+B	before	note	3	校正注釈 V1	Golem Offline Editor copy
+B	before	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+B	before	rectangle_pt	222,55,232,175
+B	open_return	[object Document]	false
+B	after_open	identity	/private/tmp/golem-two-returns-L5F4ut/sender/Two Returns L5F4ut.indd	22.0.0.104	Golem Package Sender
+B	after_open	assignment	true	false		1
+B	after_open	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-two-returns-L5F4ut/sender/Body.icml	東京。﻿ Recipient V1. text.	1
+B	after_open	note	3	校正注釈 V1	Golem Offline Editor copy
+B	after_open	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+B	after_open	rectangle_pt	222,55,232,175
+B	after_explicit_refresh	identity	/private/tmp/golem-two-returns-L5F4ut/sender/Two Returns L5F4ut.indd	22.0.0.104	Golem Package Sender
+B	after_explicit_refresh	assignment	true	false		1
+B	after_explicit_refresh	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-two-returns-L5F4ut/sender/Body.icml	東京。﻿ Recipient V1. text.	1
+B	after_explicit_refresh	note	3	校正注釈 V1	Golem Offline Editor copy
+B	after_explicit_refresh	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+B	after_explicit_refresh	rectangle_pt	222,55,232,175
+B	restored	true	true
+reopen	before	identity	/private/tmp/golem-two-returns-L5F4ut/sender/Two Returns L5F4ut.indd	22.0.0.104	Golem Package Sender
+reopen	before	assignment	true	false		1
+reopen	before	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-two-returns-L5F4ut/sender/Body.icml	東京。﻿ Recipient V1. text.	1
+reopen	before	note	3	校正注釈 V1	Golem Offline Editor copy
+reopen	before	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+reopen	before	rectangle_pt	222,55,232,175
+reopen	restored	true	true

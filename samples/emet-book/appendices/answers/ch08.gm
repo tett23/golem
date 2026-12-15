@@ -1,0 +1,46 @@
+@nonumber
+@notoc
+## 第8章　エフェクト
+
+@style answer-head
+演習 8.1（[ref-page ex-08-1]ページ）
+
+ハンドラの節を [code: 1 + resume 10] とします。
+
+@listing examples/ch08/answers/double.emet lang=haskell
+
+@listing examples/ch08/answers/double.out
+
+一回めの [code: ask] で節に入り、[code: resume 10] が残りの計算を走らせます。
+残りの計算の中で二回めの [code: ask] がもう一度節に入り、その [code: resume 10] が [code: 10 + 10] の 20 を返します。
+内側の節が [code: 1 + 20] で 21 を返し、外側の節が [code: 1 + 21] で 22 になります。
+[code: resume] の後ろに計算が残るこの節は、GeneralCont に分類されます。
+
+@style answer-head
+演習 8.2（[ref-page ex-08-2]ページ）
+
+[code: Ask.ask _ -> resume v] は、[code: resume] を末尾で一回だけ呼ぶので TailResumptive です。
+[code: Log.logMsg m -> prepend m (resume ())] は、[code: resume] の結果を [code: prepend] に渡すので末尾ではなく、GeneralCont です。
+[code: Fail.fail _ -> 0] は [code: resume] を呼ばないので Abortive です。
+
+@style answer-head
+演習 8.3（[ref-page ex-08-3]ページ）
+
+@listing examples/ch08/answers/safehead.emet lang=haskell lines=3...11
+
+@listing examples/ch08/answers/safehead.repl
+
+@listing examples/ch08/answers/safehead.out
+
+[code: Fail.fail] の節は [code: resume] を呼ばずに既定値 [code: d] を返すので、空のリストでは残りの計算を捨てて 0 になります。
+
+@style answer-head
+演習 8.4（[ref-page ex-08-4]ページ）
+
+シグネチャのエフェクトを引数の無い [code: <File>] に変えます。
+
+@listing examples/ch08/answers/safehead.emet lang=haskell lines=13...14
+
+引数の無い [code: File] は、[code: File "secret.txt"] の要求も満たすので検査が通ります。
+元のシグネチャは「[code: data/words.tsv] だけに触れる」と約束していましたが、直したシグネチャは「どのファイルに触れるかもしれない」という意味になり、読み手や呼び出し元が得られる保証は弱くなります。
+[code: <File "secret.txt">] と書けば、パスを限った約束のまま通せます。

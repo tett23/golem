@@ -26,6 +26,7 @@ library
     Golem.Unicode.Category
     Golem.Unicode.CharClass
     Golem.Unicode.FontMatch
+    Golem.Unicode.Kana
     Golem.Unicode.Latin
     Golem.Unicode.Script
     Golem.Unicode.Grapheme

@@ -1,0 +1,586 @@
+[
+ {
+  "id": "hindley1969",
+  "type": "article-journal",
+  "title": "The Principal Type-Scheme of an Object in Combinatory Logic",
+  "author": [
+   {
+    "family": "Hindley",
+    "given": "R."
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1969
+    ]
+   ]
+  },
+  "container-title": "Transactions of the American Mathematical Society",
+  "volume": "146",
+  "page": "29-60",
+  "DOI": "10.2307/1995158"
+ },
+ {
+  "id": "milner1978",
+  "type": "article-journal",
+  "title": "A Theory of Type Polymorphism in Programming",
+  "author": [
+   {
+    "family": "Milner",
+    "given": "Robin"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1978
+    ]
+   ]
+  },
+  "container-title": "Journal of Computer and System Sciences",
+  "volume": "17",
+  "issue": "3",
+  "page": "348-375",
+  "DOI": "10.1016/0022-0000(78)90014-4"
+ },
+ {
+  "id": "damas1982",
+  "type": "paper-conference",
+  "title": "Principal Type-Schemes for Functional Programs",
+  "author": [
+   {
+    "family": "Damas",
+    "given": "Luis"
+   },
+   {
+    "family": "Milner",
+    "given": "Robin"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1982
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 9th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL '82)",
+  "page": "207-212",
+  "DOI": "10.1145/582153.582176"
+ },
+ {
+  "id": "wadler1989",
+  "type": "paper-conference",
+  "title": "How to Make Ad-Hoc Polymorphism Less Ad Hoc",
+  "author": [
+   {
+    "family": "Wadler",
+    "given": "Philip"
+   },
+   {
+    "family": "Blott",
+    "given": "Stephen"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1989
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 16th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL '89)",
+  "page": "60-76",
+  "DOI": "10.1145/75277.75283"
+ },
+ {
+  "id": "church1940",
+  "type": "article-journal",
+  "title": "A Formulation of the Simple Theory of Types",
+  "author": [
+   {
+    "family": "Church",
+    "given": "Alonzo"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1940
+    ]
+   ]
+  },
+  "container-title": "The Journal of Symbolic Logic",
+  "volume": "5",
+  "issue": "2",
+  "page": "56-68",
+  "DOI": "10.2307/2266170"
+ },
+ {
+  "id": "reynolds1974",
+  "type": "paper-conference",
+  "title": "Towards a Theory of Type Structure",
+  "author": [
+   {
+    "family": "Reynolds",
+    "given": "John C."
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1974
+    ]
+   ]
+  },
+  "container-title": "Programming Symposium (Lecture Notes in Computer Science 19)",
+  "page": "408-425",
+  "DOI": "10.1007/3-540-06859-7_148"
+ },
+ {
+  "id": "wells1999",
+  "type": "article-journal",
+  "title": "Typability and Type Checking in System F Are Equivalent and Undecidable",
+  "author": [
+   {
+    "family": "Wells",
+    "given": "J. B."
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1999
+    ]
+   ]
+  },
+  "container-title": "Annals of Pure and Applied Logic",
+  "volume": "98",
+  "issue": "1-3",
+  "page": "111-156",
+  "DOI": "10.1016/S0168-0072(98)00047-5"
+ },
+ {
+  "id": "peytonjones2007",
+  "type": "article-journal",
+  "title": "Practical Type Inference for Arbitrary-Rank Types",
+  "author": [
+   {
+    "family": "Peyton Jones",
+    "given": "Simon"
+   },
+   {
+    "family": "Vytiniotis",
+    "given": "Dimitrios"
+   },
+   {
+    "family": "Weirich",
+    "given": "Stephanie"
+   },
+   {
+    "family": "Shields",
+    "given": "Mark"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2007
+    ]
+   ]
+  },
+  "container-title": "Journal of Functional Programming",
+  "volume": "17",
+  "issue": "1",
+  "page": "1-82",
+  "DOI": "10.1017/S0956796806006034"
+ },
+ {
+  "id": "leijen2014",
+  "type": "paper-conference",
+  "title": "Koka: Programming with Row Polymorphic Effect Types",
+  "author": [
+   {
+    "family": "Leijen",
+    "given": "Daan"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2014
+    ]
+   ]
+  },
+  "container-title": "Proceedings 5th Workshop on Mathematically Structured Functional Programming (MSFP 2014), EPTCS 153",
+  "page": "100-126",
+  "DOI": "10.4204/EPTCS.153.8"
+ },
+ {
+  "id": "plotkin2009",
+  "type": "paper-conference",
+  "title": "Handlers of Algebraic Effects",
+  "author": [
+   {
+    "family": "Plotkin",
+    "given": "Gordon"
+   },
+   {
+    "family": "Pretnar",
+    "given": "Matija"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2009
+    ]
+   ]
+  },
+  "container-title": "Programming Languages and Systems (ESOP 2009), Lecture Notes in Computer Science 5502",
+  "page": "80-94",
+  "DOI": "10.1007/978-3-642-00590-9_7"
+ },
+ {
+  "id": "maranget2007",
+  "type": "article-journal",
+  "title": "Warnings for Pattern Matching",
+  "author": [
+   {
+    "family": "Maranget",
+    "given": "Luc"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2007
+    ]
+   ]
+  },
+  "container-title": "Journal of Functional Programming",
+  "volume": "17",
+  "issue": "3",
+  "page": "387-421",
+  "DOI": "10.1017/S0956796807006223"
+ },
+ {
+  "id": "claessen2000",
+  "type": "paper-conference",
+  "title": "QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs",
+  "author": [
+   {
+    "family": "Claessen",
+    "given": "Koen"
+   },
+   {
+    "family": "Hughes",
+    "given": "John"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2000
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the Fifth ACM SIGPLAN International Conference on Functional Programming (ICFP '00)",
+  "page": "268-279",
+  "DOI": "10.1145/351240.351266"
+ },
+ {
+  "id": "runciman2008",
+  "type": "paper-conference",
+  "title": "SmallCheck and Lazy SmallCheck: Automatic Exhaustive Testing for Small Values",
+  "author": [
+   {
+    "family": "Runciman",
+    "given": "Colin"
+   },
+   {
+    "family": "Naylor",
+    "given": "Matthew"
+   },
+   {
+    "family": "Lindblad",
+    "given": "Fredrik"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2008
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the First ACM SIGPLAN Symposium on Haskell",
+  "page": "37-48",
+  "DOI": "10.1145/1411286.1411292"
+ },
+ {
+  "id": "reinking2021",
+  "type": "paper-conference",
+  "title": "Perceus: Garbage Free Reference Counting with Reuse",
+  "author": [
+   {
+    "family": "Reinking",
+    "given": "Alex"
+   },
+   {
+    "family": "Xie",
+    "given": "Ningning"
+   },
+   {
+    "family": "de Moura",
+    "given": "Leonardo"
+   },
+   {
+    "family": "Leijen",
+    "given": "Daan"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 42nd ACM SIGPLAN International Conference on Programming Language Design and Implementation (PLDI '21)",
+  "page": "96-111",
+  "DOI": "10.1145/3453483.3454032"
+ },
+ {
+  "id": "flanagan1993",
+  "type": "paper-conference",
+  "title": "The Essence of Compiling with Continuations",
+  "author": [
+   {
+    "family": "Flanagan",
+    "given": "Cormac"
+   },
+   {
+    "family": "Sabry",
+    "given": "Amr"
+   },
+   {
+    "family": "Duba",
+    "given": "Bruce F."
+   },
+   {
+    "family": "Felleisen",
+    "given": "Matthias"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1993
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the ACM SIGPLAN 1993 Conference on Programming Language Design and Implementation (PLDI '93)",
+  "page": "237-247",
+  "DOI": "10.1145/155090.155113"
+ },
+ {
+  "id": "maurer2017",
+  "type": "paper-conference",
+  "title": "Compiling without Continuations",
+  "author": [
+   {
+    "family": "Maurer",
+    "given": "Luke"
+   },
+   {
+    "family": "Downen",
+    "given": "Paul"
+   },
+   {
+    "family": "Ariola",
+    "given": "Zena M."
+   },
+   {
+    "family": "Peyton Jones",
+    "given": "Simon"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2017
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 38th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI '17)",
+  "page": "482-494",
+  "DOI": "10.1145/3062341.3062380"
+ },
+ {
+  "id": "ford2004",
+  "type": "paper-conference",
+  "title": "Parsing Expression Grammars: A Recognition-Based Syntactic Foundation",
+  "author": [
+   {
+    "family": "Ford",
+    "given": "Bryan"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2004
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 31st ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL '04)",
+  "page": "111-122",
+  "DOI": "10.1145/964001.964011"
+ },
+ {
+  "id": "pierce2002",
+  "type": "book",
+  "title": "Types and Programming Languages",
+  "author": [
+   {
+    "family": "Pierce",
+    "given": "Benjamin C."
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2002
+    ]
+   ]
+  },
+  "publisher": "MIT Press",
+  "ISBN": "0-262-16209-1"
+ },
+ {
+  "id": "wadler2015",
+  "type": "article-journal",
+  "title": "Propositions as Types",
+  "author": [
+   {
+    "family": "Wadler",
+    "given": "Philip"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2015
+    ]
+   ]
+  },
+  "container-title": "Communications of the ACM",
+  "volume": "58",
+  "issue": "12",
+  "page": "75-84",
+  "DOI": "10.1145/2699407"
+ },
+ {
+  "id": "hughes1989",
+  "type": "article-journal",
+  "title": "Why Functional Programming Matters",
+  "author": [
+   {
+    "family": "Hughes",
+    "given": "John"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1989
+    ]
+   ]
+  },
+  "container-title": "The Computer Journal",
+  "volume": "32",
+  "issue": "2",
+  "page": "98-107",
+  "DOI": "10.1093/comjnl/32.2.98"
+ },
+ {
+  "id": "rondon2008",
+  "type": "paper-conference",
+  "title": "Liquid Types",
+  "author": [
+   {
+    "family": "Rondon",
+    "given": "Patrick M."
+   },
+   {
+    "family": "Kawaguchi",
+    "given": "Ming"
+   },
+   {
+    "family": "Jhala",
+    "given": "Ranjit"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2008
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 29th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI '08)",
+  "page": "159-169",
+  "DOI": "10.1145/1375581.1375602"
+ },
+ {
+  "id": "xi2003",
+  "type": "paper-conference",
+  "title": "Guarded Recursive Datatype Constructors",
+  "author": [
+   {
+    "family": "Xi",
+    "given": "Hongwei"
+   },
+   {
+    "family": "Chen",
+    "given": "Chiyan"
+   },
+   {
+    "family": "Chen",
+    "given": "Gang"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2003
+    ]
+   ]
+  },
+  "container-title": "Proceedings of the 30th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL '03)",
+  "page": "224-235",
+  "DOI": "10.1145/604131.604150"
+ },
+ {
+  "id": "haskell2010",
+  "type": "report",
+  "title": "Haskell 2010 Language Report",
+  "author": [
+   {
+    "family": "Marlow",
+    "given": "Simon"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2010
+    ]
+   ]
+  },
+  "URL": "https://www.haskell.org/onlinereport/haskell2010/",
+  "note": "editor"
+ }
+]

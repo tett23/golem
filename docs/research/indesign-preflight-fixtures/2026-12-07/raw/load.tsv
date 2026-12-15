@@ -1,0 +1,16 @@
+load	null	0
+vendor	[object PreflightProfile]
+vendor-found	true
+vendor-rules	37
+book	ok
+appBookOption	preflightScope	error:この要求に対して無効なオブジェクトです。 (30614)
+appBookOption	preflightWhichLayers	error:Object does not support the property or method 'name' (55)
+appBookOption	preflightIncludeObjectsOnPasteboard	false
+appBookOption	preflightIncludeNonprintingObjects	false
+appBookOption	preflightProfilePolicy	error:Object does not support the property or method 'name' (55)
+appBookOption	preflightWorkingProfile	[基本]
+bookOpt	error:Object does not support the property or method 'preflightOptions' (55)
+addContent	ok
+bookPreflight	undefined
+bookPreflightPdf	undefined
+bookContentStatus	DOCUMENT_IS_OPEN

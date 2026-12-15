@@ -1,0 +1,18 @@
+# root ADR 0673 A1: copy the fonts as described in ../../../README.md.
+chapters = [{ file = "chapters/01-dakuten.gm" }]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000006731"
+title = "仮名の濁点"
+language = "ja"
+date = 2026-12-14
+publisher = "Golem"
+
+[[metadata.creators]]
+name = "Golem"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

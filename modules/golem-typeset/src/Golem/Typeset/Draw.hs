@@ -32,12 +32,12 @@ import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy, mapAccumL, nub, nubBy, partition, sortOn)
+import Data.List (groupBy, mapAccumL, nub, nubBy, partition, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio (denominator, (%))
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -79,6 +79,7 @@ import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
 import Golem.Syntax
+import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
@@ -710,7 +711,7 @@ keptInOutline = \case
   ColourFallback _ inside -> inside
   _ -> Nothing
 
-type RunGlyph = (P.FontRef, Int, Text, ClusterPart, OutlineStatus)
+type RunGlyph = (P.FontRef, Int, Text, ClusterPart, OutlineStatus, Rect)
 
 data GlyphUse = GlyphUse
   { guRef :: !P.FontRef,
@@ -731,7 +732,14 @@ data GlyphUse = GlyphUse
     guLeaf :: !(Maybe P.LeafId),
     -- | the look the glyph is drawn in, for G08103 (docs/adr/0268)
     guLook :: Look,
-    guOutlineStatus :: !OutlineStatus
+    guOutlineStatus :: !OutlineStatus,
+    -- | the em box of the glyph along its advance, on the page before its frame (root ADR 0663)
+    guBox :: !Rect,
+    {- | the places in the source of the characters of the glyph, nothing
+    for a generated one; nothing when they are not known (root ADR 0663)
+    -} guOrigins :: !(Maybe [Maybe SrcSpan]),
+    -- | the glyph is of the cluster of the glyph before it, as a digit of a tate-chu-yoko after the first (root ADR 0663)
+    guJoined :: !Bool
   }
 
 {- | A line drawn, for the view of golem preflight (golem-cli ADR 0006): what
@@ -762,7 +770,9 @@ data LineRec = LineRec
     -} lrAnchor :: !(Maybe Int),
     {- | whether it is a line of a text frame across the gutter, on the page
     of its frame or drawn again on the other page of the spread (root ADR 0492)
-    -} lrGutter :: !V.RuleGutter
+    -} lrGutter :: !V.RuleGutter,
+    -- | a line drawn again, as the header row of a table on a later page (root ADR 0663)
+    lrCopy :: !Bool
   }
 
 -- | The clipped bounds and actual image rectangle of a drawn figure.
@@ -793,7 +803,9 @@ data PageDrawn = PageDrawn
     -- | the links of the page, in the order drawn (docs/adr ADR 0182)
     pdLinks :: [(LinkTarget, Maybe Leaf, SrcSpan, Rect)],
     -- | the images of the frames of the page, each with its frame (root ADR 0527)
-    pdFrameImages :: [(FrameImage, PlacedFrame)]
+    pdFrameImages :: [(FrameImage, PlacedFrame)],
+    -- | the column of each line of 'pdLines', from 1; nothing for a line outside the columns (root ADR 0663)
+    pdLineColumns :: [Maybe Int]
   }
 
 {- | What the drawing of a document shares: the input, the page geometry,
@@ -1105,12 +1117,24 @@ writeDocumentView printed version outputVersion variant inp0 geom fonts layout0 
                   -- the images of the pages that are not figures: the colour emoji drawn as images (root ADR 0644)
                   V.vwPageImages = [i | i <- P.pageImagesOf objects, P.pimName i `notElem` figureImageNames],
                   V.vwTransparencies = P.transparenciesOf objects,
-                  V.vwSpotRoles = Map.map plateRole (stPlates style)
+                  V.vwSpotRoles = Map.map plateRole (stPlates style),
+                  V.vwFrames = frames
                 }
             -- the names of the XObjects of the figures, as the objects name them (root ADR 0644)
             figureImageNames = [n | (P.ImageRef _, n) <- Map.toList (P.imageResourceNames Map.empty doc)]
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
+            {- the boxes, the writing mode and the columns of each page in the
+            default user space (root ADR 0663): the columns of the column set of
+            the page, moved as 'P.framePageWith' moves its content -}
+            frames =
+              [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) (sourceRuns (Map.keysSet (projectSources (piProject inp))) pd))
+              | (n, pg, ps, pd) <- zip4 [1 ..] pdfPages (pagesOf (plPages layout)) drawn
+              ]
+            columnsOfPage n = \case
+              p : _ | poColumnSet p /= deBaseSet env -> columnSetRects geom n (poColumnSet p)
+              _ -> columnsFor geom n
+            moved (Rect rx ry rw rh) = Rect (rx + origin) (ry + origin) rw rh
          in (output, view)
       -- the characters of the private use area in a PDF/A-2a (G07104, docs/adr ADR 0183)
       privateUse = case P.pxPdfA =<< intent of
@@ -1332,7 +1356,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | otherwise = 0
       gs =
         concat
-          [ [(ix, g, along sh, t, (synSlant s, strokeOf latin s), tu, extra, o, part, start + c, n - c) | (sh@(Shaped ix g _ t tu c o part), extra) <- zip shaped (trackingAfter r shaped), let n = nextCluster c]
+          [ [(ix, g, along sh, t, (synSlant s, strokeOf latin s), tu, extra, (o, sc), part, start + c, n - c) | (sh@(Shaped ix g _ t tu c o part sc), extra) <- zip shaped (trackingAfter r shaped), let n = nextCluster c]
           | (start, (role, r, latin)) <- zip runStarts runs,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
@@ -1351,8 +1375,8 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       placed = [(ix, g, t, sb, tu && v && not rotated, off, o, part, offText, chars) | ((ix, g, _, t, sb, tu, _, o, part, offText, chars), off) <- zip gs advs]
       -- the advance in em of each glyph placed, by its place, glyph and character (root ADR 0644)
       advanceAt = Map.fromList [((off, g, offText), a) | ((_, g, a, _, _, _, _, _, _, offText, _), off) <- zip gs advs]
-      -- the glyphs of a font in a row are one run, in the order of the text (docs/adr ADR 0227)
-      marksOf seg = [mark k xs | (k, xs) <- glyphRuns [((ix, sb, tu), (g, t, off, o)) | (ix, g, t, sb, tu, off, o, _, _, _) <- seg]]
+      -- the glyphs of a font in a row are one run, in the order of the text (docs/adr ADR 0227), with the scale of each glyph (root ADR 0673)
+      marksOf seg = [mark k xs | (k, xs) <- glyphRuns [((ix, sb, tu, sc), (g, t, off, o)) | (ix, g, t, sb, tu, off, (o, sc), _, _, _) <- seg]]
       refOf ix tu = ref ix (v && not rotated && not tu)
       {- the occurrences of the clusters drawn, each with its text when the
       ToUnicode entries of its font do not give it back: such a cluster
@@ -1390,7 +1414,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       colour occ = do
         let dpi = if deScreen env then 300 else 600
             foreground = swatchOf env look
-            records = [(refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)], ix, g) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
+            records = [(refOf ix tu, mark (ix, sb, tu, sc) [(g, t, off, o)], ix, g) | (ix, g, t, sb, tu, off, (o, sc), _, _, _) <- occ]
             -- upright in vertical text: an emoji is drawn by a horizontal run in its box (root ADR 0594)
             -- otherwise fitted into the advance of one em and the virtual body (root ADR 0644)
             {- only the emoji colour glyphs are fitted and flattened (root ADR
@@ -1440,7 +1464,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
                      in (ColouredGlyph kind inside selected, [boxed])
       outline occ = do
         sp <- outlineSpan occ
-        let records = [(ix, g, refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)]) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
+        let records = [(ix, g, refOf ix tu, mark (ix, sb, tu, sc) [(g, t, off, o)]) | (ix, g, t, sb, tu, off, (o, sc), _, _, _) <- occ]
             readOne (ix, g, r, m) = (r, m, lfGlyphOutline fonts ix g)
             loaded = map readOne records
         pure $ case () of
@@ -1478,7 +1502,17 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       at off = if v then (x0, y0 - off) else (x0 + off, y0)
       -- the baseline of a turned glyph: left of the centre line by the centre of its em box
       turnedAt ix off = (x0 - toSp size (lfEmBoxCentral fonts ix), y0 - off)
-      mark (ix, (sl, stroke), turned) xs
+      -- a squeeze down the line in vertical text, that of a box of a regex style (root ADR 0661)
+      down = if v then toRational squeeze / 1000 else 1
+      mark (ix, (sl, stroke), turned, sc) xs
+        -- a glyph scaled about its origin by the text matrix (root ADR 0673)
+        | sc /= 1 || down /= 1 =
+            let slant = if sl then syntheticSlant else 0
+                matrix
+                  | v && (rotated || turned) = (0, negate (sc * down), sc, negate (sc * slant))
+                  | otherwise = (sc * (if v then 1 else toRational (1000 + scale) / 1000), 0, sc * slant * down, sc * down)
+                pos off = if turned then turnedAt ix off else at off
+             in P.TransformedGlyphRun (ref ix (v && not rotated && not turned)) size stroke [(matrix, code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (pos off)]
         | sl || stroke > 0 =
             let rs = P.RunStyle (if v then 1000 else 1000 + scale) (v && (rotated || turned)) (if sl then syntheticSlant else 0) stroke
                 pos off = if turned then turnedAt ix off else at off
@@ -1488,13 +1522,14 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | v = P.GlyphRun (ref ix True) size [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0, y0 - off)]
         | scale /= 0 = P.ScaledGlyphRun (ref ix False) size (1000 + scale) [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0 + off, y0)]
         | otherwise = P.GlyphRun (ref ix False) size [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0 + off, y0)]
-      glyphBounds (ix, g, t, sb, turned, off, o, _, _, _) =
-        let p = mark (ix, sb, turned) [(g, t, off, o)]
+      glyphBounds (ix, g, t, sb, turned, off, (o, sc), _, _, _) =
+        let p = mark (ix, sb, turned, sc) [(g, t, off, o)]
             point = case p of
               P.GlyphRun _ _ [(_, x, y)] -> Just (x, y)
               P.ScaledGlyphRun _ _ _ [(_, x, y)] -> Just (x, y)
               P.RotatedGlyphRun _ _ [(_, x, y)] -> Just (x, y)
               P.StyledGlyphRun _ _ _ [(_, x, y)] -> Just (x, y)
+              P.TransformedGlyphRun _ _ _ [(_, _, x, y)] -> Just (x, y)
               _ -> Nothing
             nominalSpace = (0, negate (1 - baselineRatio), 1 / 3, baselineRatio)
             ink = lfInkBox fonts ix g <|> if T.all isSpace t then Just nominalSpace else Nothing
@@ -1531,10 +1566,10 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             adv = sum [unSp (toSp size a + e) | (_, _, a, _, _, _, e, _, _, _, _) <- gs]
             metrics = Positioned.PositionedMetrics (Sp (squeezed squeeze adv)) (toSp size (mid + 1 / 2)) (toSp size (mid - 1 / 2)) (groupInk (mapMaybe glyphInk placed))
         pure (Positioned.PositionedGroup b (map glyphPlacement attachments) metrics (Just (Positioned.PositionedSource (0, T.length txt) txt)))
-      glyphPlacement ((ix, g, _, (sl, stroke), _, off, o, _, _, _), adv) =
+      glyphPlacement ((ix, g, _, (sl, stroke), _, off, (o, _), _, _, _), adv) =
         let style = P.RunStyle (1000 + scale) False (if sl then syntheticSlant else 0) stroke
          in Positioned.Placement (moved False o (off, 0)) (Positioned.PositionedRun (ref ix False) size style [Positioned.PositionedGlyph g (toSp size adv) (0, 0)])
-      glyphInk (ix, g, _, (sl, stroke), _, off, o, _, _, _) = do
+      glyphInk (ix, g, _, (sl, stroke), _, off, (o, _), _, _, _) = do
         (l, b, r, t) <- lfInkBox fonts ix g
         let (x, y) = moved False o (off, 0)
             slant = if sl then syntheticSlant else 0
@@ -1550,7 +1585,13 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       onFirst status i = case status of
         ColouredGlyph kind inside _ | i > (0 :: Int) -> ColouredGlyph kind inside Nothing
         _ -> status
-   in (draws, [(refOf ix tu, g, t, part, onFirst status i) | (occ, (status, _)) <- classified, (i, (ix, g, t, _, tu, _, _, part, _, _)) <- zip [0 ..] occ])
+      -- the em box of each glyph, from its place along the line to the next (root ADR 0663)
+      emBoxAt off end
+        | v = Rect (x0 - Sp (unSp size `div` 2)) (y0 - end) size (max 0 (end - off))
+        | otherwise = Rect (x0 + off) (y0 - toSp size (1 - baselineRatio)) (max 0 (end - off)) size
+      emBoxes = [emBoxAt off end | ((_, _, _, _, _, off, _, _, _, _), end) <- zip placed (drop 1 advs)]
+      uses = zipWith (\b (r, g, t, part, st) -> (r, g, t, part, st, b)) emBoxes [(refOf ix tu, g, t, part, onFirst status i) | (occ, (status, _)) <- classified, (i, (ix, g, t, _, tu, _, _, part, _, _)) <- zip [0 ..] occ]
+   in (draws, uses)
   where
     fonts = deFonts env
 
@@ -1560,15 +1601,15 @@ by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
 outlineDirection :: Bool -> P.OutlineDirection
 outlineDirection vertical = if vertical then P.OutlineVertical else P.OutlineHorizontal
 
-outlineGlyph :: LoadedFonts -> Bool -> Look -> (P.FontRef, Int, Text, ClusterPart) -> P.Mark -> Maybe ([P.Mark], RunGlyph)
-outlineGlyph fonts vertical look (r@(P.FontRef k), g, t, part) original = do
+outlineGlyph :: LoadedFonts -> Bool -> Look -> (P.FontRef, Int, Text, ClusterPart, Rect) -> P.Mark -> Maybe ([P.Mark], RunGlyph)
+outlineGlyph fonts vertical look (r@(P.FontRef k), g, t, part, rect) original = do
   sp <- lkOutline look
   case lfGlyphOutline fonts (k `div` 2) g of
     OutlinePath contour ->
       let (ms, bounds) = drawOutline r original contour
-       in pure ([P.OutlineCluster (outlineDirection vertical) bounds t ms], (r, g, t, part, OutlinedGlyph))
-    OutlineUnconvertible kind -> pure ([original], (r, g, t, part, UnsupportedOutline sp kind))
-    OutlineReadFailure -> pure ([original], (r, g, t, part, FailedOutline sp))
+       in pure ([P.OutlineCluster (outlineDirection vertical) bounds t ms], (r, g, t, part, OutlinedGlyph, rect))
+    OutlineUnconvertible kind -> pure ([original], (r, g, t, part, UnsupportedOutline sp kind, rect))
+    OutlineReadFailure -> pure ([original], (r, g, t, part, FailedOutline sp, rect))
 
 {- | The box of the advance of a glyph (in em) by the virtual body, from 0.12
 em below the baseline to 0.88 em above it, where its placement puts it
@@ -1636,13 +1677,37 @@ tcyAt env look (xc, y0) txt =
   let s = lkSize look
       flat = look {lkTracking = 0, lkBaselineShift = 0}
       shapingFor role r = (shapingForFonts fonts False flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = False}
-      -- the tracking inside, between two clusters, not after the last (root ADR 0507)
-      gap = thousandths (compTcyTracking (stComposition (piStyle (deInput env)))) s
+      -- the tracking inside, between two clusters, not after the last (root ADR 0507); of the box of a regex style, its own (root ADR 0661)
+      gap = thousandths (fromMaybe (compTcyTracking (stComposition (piStyle (deInput env)))) (lkBox look >>= snd)) s
       advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf fonts flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
-      fit = tcyFit (unSp s) advances
+      -- the width of a box of a regex style across the line (root ADR 0661)
+      fit = tcyFit (unSp (maybe s fst (lkBox look))) advances
       left = xc + lkBaselineShift look - Sp (tfWidth fit `div` 2)
       base = y0 - Sp (unSp s `div` 2) - toSp s (lfEmBoxCentral fonts (japaneseFace env look))
       (marks, uses) = runAtSqueezed env flat False False (tfScale fit - 1000) (tfScale fit) (const gap) (left, base) txt
+   in (if tfScale fit /= 1000 then [P.Saved marks] else marks, uses)
+  where
+    fonts = deFonts env
+
+{- | The run of a box of a regex style along the line (root ADR 0661),
+from the start of its box of width w: its glyphs as wide as the sum of
+their advances W and the tracking inside between two of its clusters,
+centred in the box when W ≤ w, otherwise squeezed along the line by
+⌊1000 × w / W⌋ permille ('tcyFit') to fill it. In vertical text the
+glyphs are upright and scaled down the line by the text matrix.
+-}
+fitAt :: DrawEnv -> Look -> Bool -> (Sp, Sp) -> Text -> ([P.Mark], [RunGlyph])
+fitAt env look v (bx, by) txt =
+  let s = lkSize look
+      flat = look {lkTracking = 0}
+      shapingFor role r = (shapingForFonts fonts v flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = v}
+      gap = thousandths (fromMaybe 0 (lkBox look >>= snd)) s
+      room = maybe s fst (lkBox look)
+      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf fonts flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
+      fit = tcyFit (unSp room) advances
+      start = Sp ((unSp room - tfWidth fit) `div` 2)
+      origin = if v then (bx, by - start) else (bx + start, by)
+      (marks, uses) = runAtSqueezed env flat v False (if v then 0 else tfScale fit - 1000) (tfScale fit) (const gap) origin txt
    in (if tfScale fit /= 1000 then [P.Saved marks] else marks, uses)
   where
     fonts = deFonts env
@@ -1687,16 +1752,21 @@ dashesAt env look v (bx, by) txt =
               _ -> Nothing
             raw = P.TransformedGlyphRun r size stroke [drawnAt]
             bounds = inkBounds size stroke (v && not turned) matrix origin <$> lfInkBox fonts ix gl
-         in case outlineGlyph fonts v look (r, gl, t, part) raw of
-              Just (ms, u@(_, _, _, _, OutlinedGlyph)) -> Left (ms, [u])
+            box = cellBox start
+         in case outlineGlyph fonts v look (r, gl, t, part, box) raw of
+              Just (ms, u@(_, _, _, _, OutlinedGlyph, _)) -> Left (ms, [u])
               Just (_, u) -> Right (r, replacement, drawnAt, u, bounds)
-              Nothing -> Right (r, replacement, drawnAt, (r, gl, t, part, RegularGlyph), bounds)
+              Nothing -> Right (r, replacement, drawnAt, (r, gl, t, part, RegularGlyph, box), bounds)
+      -- the em of a dash (root ADR 0663)
+      cellBox start
+        | v = Rect (x0 - Sp (unSp size `div` 2)) (y0 - start - size) size size
+        | otherwise = Rect (x0 + start) (y0 - toSp size (1 - baselineRatio)) size size
       cells = zipWith cell [0 :: Integer ..] (T.unpack txt)
       -- the glyphs of a font in a row are one run; a glyph whose text is not its ToUnicode entry is drawn alone in ActualText (golem-driver ADR 0030)
       marksOf = \case
         [] -> []
         Left (ms, _) : rest -> ms <> marksOf rest
-        Right (r, replacement, e, (f, g, t, _, _), bounds) : rest
+        Right (r, replacement, e, (f, g, t, _, _, _), bounds) : rest
           | deConcealment env ->
               let run = P.TransformedGlyphRun r size stroke [e]
                   marks = maybe [run] (\text -> [P.ActualText text [run]]) replacement
@@ -1746,10 +1816,13 @@ flatAt env look (bx, by) txt =
             withText ms =
               let visible = maybe ms (\text -> [P.ActualText text ms]) replacement
                in if deConcealment env then [P.ConcealableGlyphs bounds [(r, gl, t)] visible] else visible
-         in case outlineGlyph fonts True look (r, gl, t, part) run of
-              Just (ms, u@(_, _, _, _, OutlinedGlyph)) -> (ms, [u])
+            -- its half em (root ADR 0663)
+            half = Sp (unSp size `div` 2)
+            box = Rect (x0 - half) (by - half) size half
+         in case outlineGlyph fonts True look (r, gl, t, part, box) run of
+              Just (ms, u@(_, _, _, _, OutlinedGlyph, _)) -> (ms, [u])
               Just (ms, u) -> (withText ms, [u])
-              Nothing -> (withText [run], [(r, gl, t, part, RegularGlyph)])
+              Nothing -> (withText [run], [(r, gl, t, part, RegularGlyph, box)])
    in either id id drawn
   where
     fonts = deFonts env
@@ -1774,7 +1847,7 @@ kentenMark env role shape d (cx, cy) =
                   h = toSp d (if vertical && tu then x1 - x0 else y1 - y0)
                   bounds = Rect (cx - Sp (unSp w `div` 2)) (cy - Sp (unSp h `div` 2)) w h <$ lfInkBox fonts ix g
                   mark = if deConcealment env then P.ConcealableGlyphs bounds [(r, g, t)] [displayed] else displayed
-               in (mark, (r, g, t, ClusterWhole, RegularGlyph))
+               in (mark, (r, g, t, ClusterWhole, RegularGlyph, Rect (cx - Sp (unSp d `div` 2)) (cy - Sp (unSp d `div` 2)) d d))
          in case (vertical, tu) of
               (False, _) -> withText (ref ix False) (P.GlyphRun (ref ix False) d [(code, cx - toSp d mx, cy - toSp d my)])
               (True, False) -> withText (ref ix True) (P.GlyphRun (ref ix True) d [(code, cx - toSp d (mx - 1 / 2), cy - toSp d (my - 88 / 100))])
@@ -1801,7 +1874,24 @@ runAtU :: DrawEnv -> (SizeSource, V.GlyphPart, SrcSpan, Maybe SrcSpan) -> Look -
 runAtU env who look v rotated scale pt txt = usesOf who look (runAt env look v rotated scale pt txt)
 
 usesOf :: (SizeSource, V.GlyphPart, SrcSpan, Maybe SrcSpan) -> Look -> ([P.Mark], [RunGlyph]) -> ([P.Mark], [GlyphUse])
-usesOf (src, gp, sp, box) look (ms, us) = (ms, [GlyphUse r g t (k `div` 2) (lkSize look) (lkColor look) part src gp sp at Nothing look status | ((r@(P.FontRef k), g, t, part, status), at) <- zip us (clusterSpans sp box us)])
+usesOf (src, gp, sp, box) look (ms, us) = (ms, [GlyphUse r g t (k `div` 2) (lkSize look) (lkColor look) part src gp sp at Nothing look status rect origins False | ((r@(P.FontRef k), g, t, part, status, rect), at, origins) <- zip3 us (clusterSpans sp box us) (glyphOrigins sp us)])
+
+{- | The places in the source of the characters of each glyph of a run
+(root ADR 0663), from the table of the origins of its span: a glyph
+takes as many characters as its text has. A span without a table whose
+range is as long as the text is of the text written as it is, as a line
+of code; another span without a table is of characters the source does
+not have, as the number of a heading. When the table does not fit the
+text of the glyphs, the places are not known.
+-}
+glyphOrigins :: SrcSpan -> [RunGlyph] -> [Maybe [Maybe SrcSpan]]
+glyphOrigins sp us = case (spanOrigins sp, tracedCharacters (verbatimOrigins sp text) text) of
+  (_, Just chars) -> map Just (snd (mapAccumL (\rest t -> let (mine, more) = splitAt (T.length t) rest in (more, mine)) chars texts))
+  (Nothing, Nothing) -> [Just (replicate (T.length t) Nothing) | t <- texts]
+  (Just _, Nothing) -> Nothing <$ us
+  where
+    texts = [t | (_, _, t, _, _, _) <- us]
+    text = T.concat texts
 
 {- | The characters of the cluster of each glyph of a run, within the
 characters of its box (golem-pdf ADR 0019): a glyph with text starts a
@@ -1815,13 +1905,17 @@ clusterSpans sp Nothing us = map (const sp) us
 clusterSpans _ (Just box) us = go 0 box us
   where
     go _ _ [] = []
-    go off previous ((_, _, t, _, _) : rest)
+    go off previous ((_, _, t, _, _, _) : rest)
       | T.null t = previous : go off previous rest
       | otherwise =
           let n = BS.length (TE.encodeUtf8 t)
               start = spanStart box + off
               here = if start + n <= spanEnd box then mkSpan (spanFile box) start (start + n) else box
            in here : go (off + n) here rest
+
+-- | The glyphs of a run as one cluster, a tate-chu-yoko (root ADR 0663).
+joined :: ([P.Mark], [GlyphUse]) -> ([P.Mark], [GlyphUse])
+joined = fmap (zipWith (\i u -> u {guJoined = i > (0 :: Int)}) [0 ..])
 
 -- | The uses of glyphs drawn in a leaf (docs/adr ADR 0227).
 inLeaf :: Maybe P.LeafId -> [GlyphUse] -> [GlyphUse]
@@ -1851,7 +1945,7 @@ entry :: DrawEnv -> Text -> SrcSpan -> Rect -> Sp -> SetLine -> (LineRec, ([P.Co
 entry env kind sp ta cross = entryAt env kind sp (lineStart env ta cross)
 
 entryAt :: DrawEnv -> Text -> SrcSpan -> (Sp, Sp) -> SetLine -> (LineRec, ([P.Content], [GlyphUse]))
-entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage, drawLineAt env start sl)
+entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
 
 -- | The underlines and strikethroughs of a line as golem preflight sees them (docs/adr/0270).
 decorationRecords :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Text, Rect, Sp, Maybe P.Swatch)]
@@ -2158,7 +2252,9 @@ drawLineAt env (x0, y0) sl =
                           inColour lk (marks, glyphs)
                             | lkColor lk /= lkColor look, Just sw <- swatchOf env lk = ([P.Saved (P.SetColor sw : marks)], glyphs)
                             | otherwise = (marks, glyphs)
-                          placed1 = [inColour lk (runAtU env (whoOf V.PartBase c) lk vertical False 0 (origin (rubyOff + pos)) u) | (u, lk, pos) <- zip3 baseUnits baseLooks (rpBase rp)]
+                          -- each base character with the place in the source of its own characters (root ADR 0663)
+                          baseWho from u = let (src, gp, sp, box) = whoOf V.PartBase c in (src, gp, sliceOrigins sp (bcText c) from (from + T.length u), box)
+                          placed1 = [inColour lk (runAtU env (baseWho from u) lk vertical False 0 (origin (rubyOff + pos)) u) | (u, lk, pos, from) <- zip4 baseUnits baseLooks (rpBase rp) (scanl (+) 0 (map T.length baseUnits))]
                           primarySide = if roSide (lkRubyOptions look) == RubyAfter then RubyAfter else RubyBefore
                           afterAcross = if vertical then negate across else negate (zwToSp (big + rsize) (1 - baselineRatio) + zwToSp rsize baselineRatio)
                           -- the reading on the other side, opposite the reading (root ADR 0511)
@@ -2218,7 +2314,7 @@ drawLineAt env (x0, y0) sl =
                       column = ox + Sp (unSp (s - size) `div` 2)
                       part (tag, t, o)
                         -- a tate-chu-yoko of the size of the mark, centred on its column (golem-driver ADR 0045)
-                        | toEnum tag == KindTcy = usesOf (whoOf V.PartBase c) look (tcyAt env look (column, oy - o) t)
+                        | toEnum tag == KindTcy = joined (usesOf (whoOf V.PartBase c) look (tcyAt env look (column, oy - o) t))
                         | toEnum tag == KindRotated = runAtU env (whoOf V.PartBase c) look True True 0 (column - Sp (unSp (size * 3) `div` 10), oy - o) t
                         -- a kanji of the number set flat: half along the line, as wide across it (docs/adr/0381)
                         | toEnum tag == KindFlat = usesOf (whoOf V.PartBase c) look (flatAt env look (column, oy - o) t)
@@ -2256,7 +2352,9 @@ drawLineAt env (x0, y0) sl =
                                in runAtU env (whoOf V.PartWarichu c) half vertical rotated 0 at u
                          in mconcat (map run placedUnits)
                    in whole (row firstRow a <> row second b)
-                KindTcy | vertical -> whole (usesOf (whoOf V.PartBase c) look (tcyAt env look (origin (off + bcPadStart c)) (bcText c)))
+                KindTcy | vertical -> whole (joined (usesOf (whoOf V.PartBase c) look (tcyAt env look (origin (off + bcPadStart c)) (bcText c))))
+                -- the run of a box of a regex style, fitted to its box along the line (root ADR 0661)
+                KindFit -> whole (joined (usesOf (whoOf V.PartBase c) look (fitAt env look vertical (origin off) (bcText c))))
                 -- the empty box of an [aki] draws nothing (golem-layout ADR 0012)
                 KindAki -> ([], [])
                 KindKern -> ([], [])
@@ -2408,7 +2506,7 @@ textAt env kind anchor name txt =
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
       start = (x0 - pad, anY anchor)
       (backs, unders, strikes) = decorationMarks horizontal start line
-      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage
+      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
       drawn = mconcat [runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0 + o, anY anchor) t | (o, t) <- runs]
    in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) drawn)
   where
@@ -2454,7 +2552,7 @@ drawColumn env p =
         [] -> typeAreaFor geom n
       -- a line drawn again on a later page, the header row of a table, is an artifact (docs/adr ADR 0183)
       again lid = maybe False (/= (n, poColumn p)) (Map.lookup lid (deFirstPlace env))
-      orAgain lid e = if again lid then asArtifact P.Pagination e else anchoredAt lid e
+      orAgain lid e = if again lid then first (\rec -> rec {lrCopy = True}) (asArtifact P.Pagination e) else anchoredAt lid e
       -- the leader and the page number of an entry of the table of contents (golem-driver ADR 0009)
       tocTail lid tp =
         let lastLeaf = listToMaybe (reverse [bcLeaf c | Just sl <- [Map.lookup lid (plLines layout)], Box _ c <- lineItems (slLine sl), bcLeaf c /= noLeaf])
@@ -2682,7 +2780,7 @@ the other page of its spread that cross the gutter, clipped to @clip@
 running head and folio -}
 drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
 drawPage env clip ps named bodyFrame = case ps of
-  [] -> PageDrawn [] [] [] [] [] True 0 [] [] []
+  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] []
   (p : _) ->
     let n = poNumber p
         -- the body of a page with a master frame is in the frame (root ADR 0530)
@@ -2821,6 +2919,7 @@ drawPage env clip ps named bodyFrame = case ps of
                 <> concatMap fst hiddenParts,
             pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
+            pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
             pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [("パス", sdBounds d, sdThinnest d, V.RuleInPage) | (_, _, Just d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b) | b <- borders],
@@ -3183,6 +3282,48 @@ figureMark env fid r pf = case pfPart pf of
     image imageId rect = case pfContent pf of
       P.RasterFigure _ -> P.Image (P.ImageRef imageId) rect
       _ -> P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) rect
+
+{- | The clusters drawn on a page in reading order (root ADR 0663): the
+lines of the columns in the order of the columns, then the other lines;
+not the lines drawn again on the other page of a spread. A cluster is a
+glyph with text and the glyphs without text after it. Its characters
+come from the source where the table of the origins of its span gives
+them; where the table does not, a cluster of a manuscript has the span
+of its element and no first character. A ruby or a kenten mark is of a
+ruby, a line drawn again or of a table of contents is a copy, a running
+head, a folio and a cluster with no place in a manuscript are generated.
+-}
+sourceRuns :: Set.Set FileId -> PageDrawn -> [V.SourceRun]
+sourceRuns manuscripts pd =
+  [ run column i (lrKind rec) (lrCopy rec) cluster
+  | (i, (column, (rec, us))) <- zip [0 ..] (sortOn (fromMaybe maxBound . fst) (zip (pdLineColumns pd) (pdLines pd))),
+    lrGutter rec /= V.RuleAcrossFromPartner,
+    cluster <- drawnClusters us
+  ]
+  where
+    drawnClusters = \case
+      [] -> []
+      u : rest -> let (more, rest') = span (\x -> T.null (guText x) || guJoined x) rest in (u : more) : drawnClusters rest'
+    run column i kind copy cluster@(u : _) =
+      let chars = traverse guOrigins cluster
+          known = maybe [] (concatMap catMaybes) chars
+          inManuscript = Set.member (spanFile (guSpan u)) manuscripts && spanLength (guSpan u) > 0
+          sources = case chars of
+            Just _ -> merged known
+            Nothing -> [guSpan u | inManuscript]
+          role
+            | kind `elem` ["柱", "ノンブル"] = V.RoleGenerated
+            | guGlyphPart u `elem` [V.PartRuby, V.PartKenten] = V.RoleRuby
+            | copy || kind == "目次の行" = V.RoleCopy
+            | null sources = V.RoleGenerated
+            | otherwise = V.RoleBody
+       in V.SourceRun column i (foldr1 unionRect (map guBox cluster)) role sources (join (chars >>= listToMaybe >>= listToMaybe))
+    run _ _ _ _ [] = error "sourceRuns: an empty cluster"
+    -- the places of the characters, those next to each other in one file as one (root ADR 0663)
+    merged = foldr adjoin []
+      where
+        adjoin a (b : rest) | spanFile a == spanFile b && spanEnd a == spanStart b = mkSpan (spanFile a) (spanStart a) (spanEnd b) : rest
+        adjoin a rest = a : rest
 
 -- | A line drawn for a line of the flow, where it can be the destination of a link (docs/adr/0267).
 anchoredAt :: Int -> (LineRec, a) -> (LineRec, a)

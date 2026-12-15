@@ -235,7 +235,12 @@ data Look = Look
     {- | the text is the number a [ref-number] sets (root ADR 0653): the
     line does not break between its first character and an ideograph
     right before it. Only the line breaking reads it
-    -} lkRefNumber :: !Bool
+    -} lkRefNumber :: !Bool,
+    {- | of the box of a regex style (root ADR 0661): its width along the
+    line, or across it for a tate-chu-yoko, in sp, and the tracking
+    between its graphemes in 1/1000 of the size when its style writes
+    one; set on the look of the box alone
+    -} lkBox :: !(Maybe (Sp, Maybe Int))
   }
   deriving stock (Eq, Ord, Show)
 
@@ -308,4 +313,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False Nothing False Nothing

@@ -1,0 +1,3 @@
+package	before_anchor	note	after_anchor	note_count
+sender/Outbound.icap	東京。Sender text.			0
+recipient/Return.idap	東京。	校正注釈 V1	Sender text. Recipient V1.	1

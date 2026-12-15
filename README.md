@@ -309,6 +309,7 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 文法を変えたら生成し直す。
 同じスクリプトが、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）も生成する。
 テストは、二つの文法が同じ入力を受理することを確かめる（[golem-parser ADR 0007](./docs/golem-parser/adr/0007-grammar-label-safety.md)）。
+`%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）も生成し、テストは、二つのパーサーが同じ構文木と構文エラーを返すことを確かめる（[golem-parser ADR 0015](./docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
 
 ```bash
 scripts/gen-parser.sh

@@ -331,6 +331,7 @@ blockSource =
       "  | BlankLines Nat",
       "  | Separator Symbol",
       "  | FrameBlock Symbol (List Block)",
+      "  | QuoteBlock (List Block)",
       "  | PathBlock PathRef",
       "  | MasterBlock Symbol",
       "  | HideBlock (Maybe Inline.AkiAmount) Inline.AkiAmount",

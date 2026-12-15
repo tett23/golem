@@ -1,0 +1,5 @@
+error[E04001]: unhandled algebraic effect: expected `<Fail, Rand, Trace>`, found `<Fail, Rand, Trace, File, Dir, Path, Clock, Time, Env>`
+  --> effects.emet:9:53
+  |
+9 | effectTests = describe "effects" [it "reads a file" readNotes]
+  |                                                     ^^^^^^^^^

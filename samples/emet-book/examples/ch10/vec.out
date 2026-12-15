@@ -1,0 +1,5 @@
+error[E02111]: dependent index mismatch: expected `3`, found `((0 + 1) + 1)`
+   --> vec.emet:10:9
+   |
+10 | three = VCons 1 (VCons 2 VNil)
+   |         ^^^^^^^^^^^^^^^^^^^^^

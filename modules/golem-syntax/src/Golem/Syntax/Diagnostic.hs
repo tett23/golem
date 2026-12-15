@@ -215,17 +215,21 @@ profileDependentCodes =
     DiagnosticCode "G08100", -- a character the font of the PDF has not (docs/adr 0081)
     DiagnosticCode "G08103", -- an OpenType feature the font of the PDF has not (docs/adr/0268)
     DiagnosticCode "G07127", -- caption indents that leave no character (docs/adr/0389)
-    DiagnosticCode "G07128" -- sidenote indents that leave no character (docs/adr/0389)
+    DiagnosticCode "G07128", -- sidenote indents that leave no character (docs/adr/0389)
+    DiagnosticCode "G07139" -- text left past the last frame of a thread (root ADR 0674)
   ]
 
 {- | The codes of golem preflight whose severity the preflight rules decide:
-G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), and G09107 to
-G09109 (root ADR 0644)
+G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), G09107 to
+G09109 (root ADR 0644), G09112 of the tables of the fonts (root ADR 0676),
+and G09115 and G09116 of the redlines (root ADR 0678)
 (golem-cli ADR 0006). They are neither notices nor profile-dependent, and
 docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
-preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109"]
+preflightCodes =
+  [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
+    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09115", "G09116"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 

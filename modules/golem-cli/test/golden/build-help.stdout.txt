@@ -2,6 +2,7 @@
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
                     [--format human|json] [--font-approval] [--staging-dir DIR]
                     [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
+                    [--source-map] [--snapshot-stdin] [--publication FILE]
 
   出力を build/ に書く
 
@@ -20,4 +21,7 @@
   --check-font-licenses    出力するフォントの許諾を ktav で確認する
   --ktav PATH              許諾確認に使う ktav の実行ファイル
   --ktav-state-dir DIR     ktav のカタログと取り込み済みフォントの状態ディレクトリ
+  --source-map             PDF の隣に layout-map.json を出力する
+  --snapshot-stdin         標準入力の revision と files を使って dev で試し組みする
+  --publication FILE       出版プロファイルを指定し、固定した入力を照合する
   -h,--help                このヘルプを表示する

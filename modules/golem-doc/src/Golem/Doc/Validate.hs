@@ -160,6 +160,10 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
                 <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
                 <> rationalErrors q
                 <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
+          -- a quote holds paragraphs only (root ADR 0696)
+          QuoteBlock bs ->
+            at ["引用の中身は段落の列です" | not (all isParagraph bs)]
+              <> concatMap blockErrors bs
           MasterBlock name -> at ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
@@ -248,6 +252,7 @@ breakErrors top is =
       Lang _ _ xs -> deep xs
       Resolved _ _ _ xs -> deep xs
       Distribute _ _ xs -> deep xs
+      Boxed _ _ xs -> deep xs
       _ -> False
     deep :: [InlineF r] -> Bool
     deep = any (\x -> isBreak x || nested x)
@@ -331,6 +336,14 @@ inlineErrors fileSize allowed i =
     Kern _ q -> own (rationalErrors q)
     -- a width greater than 0 (root ADR 0491)
     Distribute _ w xs -> own ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
+    -- a width greater than 0 and the tracking inside of a character style (root ADR 0661)
+    Boxed _ b xs ->
+      own
+        ( rationalErrors (ibWidth b)
+            <> ["箱の幅が 0 以下です" | ibWidth b <= 0]
+            <> ["箱の内側の字送りが -1000 から 10000 までにありません" | Just n <- [ibInnerTracking b], n < -1000 || n > 10000]
+        )
+        <> sub xs
     -- the body sends nothing to another channel (golem-doc ADR 0007)
     ChannelItem _ c ->
       sub (ciBody c)
@@ -403,6 +416,7 @@ inlineErrors fileSize allowed i =
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
       Distribute _ _ xs -> any sends xs
+      Boxed _ _ xs -> any sends xs
       _ -> False
     negativeAki = \case
       AkiZw r -> r < 0
@@ -439,6 +453,7 @@ linkErrors = concatMap $ \case
   Lang _ _ xs -> linkErrors xs
   Resolved _ _ _ xs -> linkErrors xs
   Distribute _ _ xs -> linkErrors xs
+  Boxed _ _ xs -> linkErrors xs
   _ -> []
 
 -- | The message of a language tag not of the form of BCP 47 (G02132, docs/adr ADR 0187).
@@ -473,6 +488,7 @@ langErrors = concatMap $ \case
   ChannelItem _ c -> langErrors (ciBody c)
   Resolved _ _ _ xs -> langErrors xs
   Distribute _ _ xs -> langErrors xs
+  Boxed _ _ xs -> langErrors xs
   _ -> []
 
 inlineSpan :: InlineF r -> SrcSpan
@@ -507,6 +523,7 @@ inlineSpan = \case
   Fill s -> s
   HideInline s _ -> s
   Distribute s _ _ -> s
+  Boxed s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

@@ -1,0 +1,14 @@
+import std::File
+
+pub safeHead :: List Int -> <Fail> Int
+safeHead [] = perform Fail.fail "empty"
+safeHead (x : _) = x
+
+pub headOr :: Int -> List Int -> Int
+headOr d xs = handle safeHead xs with {
+  return r -> r
+  Fail.fail _ -> d
+}
+
+pub readOther :: Unit -> <File> String
+readOther () = File.read "secret.txt"

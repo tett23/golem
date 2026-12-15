@@ -2,16 +2,22 @@
 
 module Golem.Syntax.Span
   ( FileId (..),
-    SrcSpan (MkSrcSpan, SrcSpan, spanFile, spanStart, spanEnd, spanMade, spanOrigins),
+    SrcSpan (MkSrcSpan, SrcSpan, spanFile, spanStart, spanEnd, spanMade, spanOrigins, spanSourceNode),
     Made (..),
     madeBy,
     plainSpan,
+    AnchorStep (..),
+    SourceNode (..),
     SegmentKind (..),
     Segment (..),
     withOrigins,
     textSegments,
     charSpans,
     originSpan,
+    sourceCharacters,
+    tracedCharacters,
+    joinOrigins,
+    cutOrigins,
     verbatimOrigins,
     tokenOrigins,
     sliceOrigins,
@@ -29,6 +35,7 @@ where
 import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -41,25 +48,40 @@ newtype FileId = FileId Int
 
 {- | A half-open byte range in the UTF-8 encoding of a file.
 
-Two things ride with a span outside its range (root ADR 0609), and neither
-takes part in equality, order or 'Show', so the comparison of the IR and
-every output leave them out: whether a node a filter made has a range of
-its own ('spanMade'), and the table of the origins of the characters of a
-text ('spanOrigins').
+Three things ride with a span outside its range (root ADR 0609, root ADR 0663),
+and none takes part in equality, order or 'Show', so the comparison of the IR
+and every output leave them out: whether a node a filter made has a range of
+its own ('spanMade'), the table of the origins of the characters of a text
+('spanOrigins'), and the containing CST node ('spanSourceNode').
 -}
+-- | A CST kind and its zero-based index among siblings of that kind.
+data AnchorStep = AnchorStep
+  { anchorKind :: !Text,
+    anchorIndex :: !Int
+  }
+  deriving stock (Eq, Show)
+
+-- | The path from the root to the CST node that contains a written token.
+data SourceNode = SourceNode
+  { sourceNodePath :: ![AnchorStep],
+    sourceNodeSpan :: !SrcSpan
+  }
+  deriving stock (Eq, Show)
+
 data SrcSpan = MkSrcSpan
   { spanFile :: !FileId,
     spanStart :: !Int,
     spanEnd :: !Int,
     spanMade :: !Made,
-    spanOrigins :: !(Maybe [Segment])
+    spanOrigins :: !(Maybe [Segment]),
+    spanSourceNode :: !(Maybe SourceNode)
   }
 
 -- | A span of the range alone.
 pattern SrcSpan :: FileId -> Int -> Int -> SrcSpan
-pattern SrcSpan f s e <- MkSrcSpan f s e _ _
+pattern SrcSpan f s e <- MkSrcSpan f s e _ _ _
   where
-    SrcSpan f s e = MkSrcSpan f s e Unmade Nothing
+    SrcSpan f s e = MkSrcSpan f s e Unmade Nothing Nothing
 
 {-# COMPLETE SrcSpan #-}
 
@@ -120,6 +142,9 @@ data Segment = Segment
   }
   deriving stock (Eq, Show)
 
+withoutOrigins :: SrcSpan -> SrcSpan
+withoutOrigins sp = sp {spanOrigins = Nothing}
+
 -- | The span with the table of the origins of a text.
 withOrigins :: [Segment] -> SrcSpan -> SrcSpan
 withOrigins segs sp = sp {spanOrigins = Just segs}
@@ -133,7 +158,7 @@ written as it is covers the bytes of its characters.
 textSegments :: SrcSpan -> Text -> [Segment]
 textSegments sp t = case spanOrigins sp of
   Just segs | fits segs (T.unpack t) -> segs
-  _ -> [Segment NodeSegment n (plainSpan sp) | let n = T.length t, n > 0]
+  _ -> [Segment NodeSegment n (withoutOrigins sp) | let n = T.length t, n > 0]
   where
     fits [] cs = null cs
     fits (Segment k n s : rest) cs
@@ -191,18 +216,72 @@ verbatimOrigins :: SrcSpan -> Text -> SrcSpan
 verbatimOrigins sp t
   | Nothing <- spanOrigins sp,
     BS.length (TE.encodeUtf8 t) == spanLength sp =
-      withOrigins [Segment OneToOneSegment (T.length t) (plainSpan sp) | not (T.null t)] sp
+      withOrigins [Segment OneToOneSegment (T.length t) (withoutOrigins sp) | not (T.null t)] sp
   | otherwise = sp
 
 -- | The span of the one character an escape such as @\\#@ makes: it maps to the whole token.
 tokenOrigins :: SrcSpan -> SrcSpan
-tokenOrigins sp = withOrigins [Segment TokenSegment 1 (plainSpan sp)] sp
+tokenOrigins sp = withOrigins [Segment TokenSegment 1 (withoutOrigins sp)] sp
+
+{- | Original byte ranges in scalar-value order, with their containing
+CST nodes. A text run can mix original characters and generated ones.
+-}
+sourceCharacters :: SrcSpan -> Text -> [Maybe SrcSpan]
+sourceCharacters sp t = charactersOf (textSegments sp t) t
+
+{- | 'sourceCharacters' when the span carries a table that fits the text,
+nothing when it does not: the origins of its characters are not known
+(root ADR 0663).
+-}
+tracedCharacters :: SrcSpan -> Text -> Maybe [Maybe SrcSpan]
+tracedCharacters sp t = (`charactersOf` t) <$> fittingSegments sp t
+  where
+    fittingSegments s txt = case spanOrigins s of
+      Just segs | fits segs (T.unpack txt) -> Just segs
+      _ -> Nothing
+    fits [] cs = null cs
+    fits (Segment k n s : rest) cs
+      | n < 1 || length here /= n = False
+      | k == TokenSegment && n /= 1 = False
+      | k == OneToOneSegment && utf8Length here /= spanLength s = False
+      | otherwise = fits rest more
+      where
+        (here, more) = splitAt n cs
+
+charactersOf :: [Segment] -> Text -> [Maybe SrcSpan]
+charactersOf segments t = go segments (T.unpack t)
+  where
+    go [] _ = []
+    go (Segment k n s : rest) cs =
+      let (here, more) = splitAt n cs
+          mine
+            | Nothing <- spanSourceNode s = replicate n Nothing
+            | k == OneToOneSegment =
+                let starts = scanl (+) (spanStart s) (map (utf8Length . pure) here)
+                 in zipWith (\a b -> Just (s {spanStart = a, spanEnd = b})) starts (drop 1 starts)
+            | k == TokenSegment = replicate n (Just s)
+            | otherwise = replicate n Nothing
+       in mine <> go rest more
+
+-- | Move the tables into a combined text span when any input is tracked.
+joinOrigins :: [(SrcSpan, Text)] -> SrcSpan -> SrcSpan
+joinOrigins pieces target
+  | any (isJust . spanOrigins . fst) pieces =
+      withOrigins (concatMap (uncurry textSegments) pieces) target
+  | otherwise = target
+
+-- | Keep the diagnostic range chosen by the caller and the indicated characters.
+cutOrigins :: SrcSpan -> Text -> Int -> Int -> SrcSpan -> SrcSpan
+cutOrigins old text from to target =
+  target {spanOrigins = spanOrigins (sliceOrigins old text from to)}
 
 {- | The span of the characters @from@ to @to - 1@ of a text cut from it:
 the range of the text, with the part of its table those characters map to.
 -}
 sliceOrigins :: SrcSpan -> Text -> Int -> Int -> SrcSpan
-sliceOrigins sp t from to = withOrigins (go (textSegments sp t) (T.unpack t) 0) sp
+sliceOrigins sp t from to
+  | Nothing <- spanOrigins sp = sp
+  | otherwise = withOrigins (go (textSegments sp t) (T.unpack t) 0) sp
   where
     go [] _ _ = []
     go (Segment k n s : rest) cs i =
@@ -215,7 +294,7 @@ sliceOrigins sp t from to = withOrigins (go (textSegments sp t) (T.unpack t) 0) 
                 let before = utf8Length (take (lo - i) here)
                     inside = utf8Length (take (hi - lo) (drop (lo - i) here))
                     start = spanStart s + before
-                 in [Segment OneToOneSegment (hi - lo) (SrcSpan (spanFile s) start (start + inside))]
+                 in [Segment OneToOneSegment (hi - lo) (s {spanStart = start, spanEnd = start + inside})]
             | otherwise = [Segment k (hi - lo) s]
        in piece <> go rest more (i + n)
 

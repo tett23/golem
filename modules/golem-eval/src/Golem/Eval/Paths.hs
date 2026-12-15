@@ -122,6 +122,7 @@ takeDeclared style used0 bs0 =
          in (acc', [Block sp lbl lang (DefList gs')])
       FigureBlock f -> let (acc', cap) = blocks acc (figCaption f) in (acc', [Block sp lbl lang (FigureBlock f {figCaption = cap})])
       FrameBlock name inner -> let (acc', inner') = blocks acc inner in (acc', [Block sp lbl lang (FrameBlock name inner')])
+      QuoteBlock inner -> let (acc', inner') = blocks acc inner in (acc', [Block sp lbl lang (QuoteBlock inner')])
       _ -> (acc, [b])
       where
         checked (PathDecl d u x st) fill =

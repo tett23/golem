@@ -1,0 +1,17 @@
+pub positive :: {k :: Int | k > 0} -> Int
+positive k = k
+
+pub zero :: Int
+zero = positive 0
+
+pub passOn :: Int -> Int
+passOn n = positive n
+
+pub badSucc :: {k :: Int | k > 0} -> {r :: Int | r > 2}
+badSucc k = k + 1
+
+pub half :: {k :: Int | k > 1} -> {r :: Int | r > 0}
+half k = div k 2
+
+pub notBool :: Int
+notBool = assume 42 in 1

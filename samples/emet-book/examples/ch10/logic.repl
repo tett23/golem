@@ -1,0 +1,3 @@
+import logic::*
+swap (1, "a")
+cases show show (Left 3)

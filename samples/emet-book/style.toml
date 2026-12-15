@@ -1,0 +1,299 @@
+# 『Emet プログラミング入門』の体裁
+#
+# 判型は 182 × 232 mm（B5 変形）、本文 13Q、行送り 22H、38 字 × 32 行。
+# 色は墨と、藍（indigo）と青緑（teal）の二色を CMYK で持つ。
+
+[page]
+size = { width = "182mm", height = "232mm" }
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "13Q"
+characters = 38
+lines = 32
+line-pitch = "22H"
+position = { top = "26mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.code]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceCodePro-Regular.otf"
+latin-license = "fonts/LICENSE-SourceCodePro.md"
+
+[color.swatches]
+indigo = { cmyk = [90, 80, 0, 35] }
+teal = { cmyk = [85, 0, 45, 5] }
+teal-tint = { cmyk = [10, 0, 5, 0] }
+indigo-tint = { cmyk = [6, 5, 0, 0] }
+code-bg = { cmyk = [3, 2, 0, 0] }
+paper = { cmyk = [0, 0, 0, 0] }
+comment = { cmyk = [0, 0, 0, 55] }
+string = { cmyk = [0, 60, 70, 15] }
+door-a = { cmyk = [95, 85, 0, 45] }
+door-indigo = { cmyk = [90, 80, 0, 30] }
+door-teal = { cmyk = [85, 0, 45, 5] }
+door-sky = { cmyk = [45, 10, 0, 0] }
+door-grid = { cmyk = [20, 15, 0, 10] }
+
+[character-styles.bold]
+font = "heading"
+
+[character-styles.strong]
+font = "heading"
+color = "indigo"
+
+[character-styles.code]
+color = "indigo"
+
+[character-styles.indigo-text]
+color = "indigo"
+
+[character-styles.teal-text]
+color = "teal"
+
+[character-styles.on-dark]
+color = "paper"
+
+[character-styles.accent]
+font = "heading"
+color = "teal"
+
+[character-styles.note-mark]
+size = "0.65zw"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.caption]
+size = "11Q"
+
+[paragraph-styles.code]
+size = "11.5Q"
+background = "code-bg"
+
+# 扉の題の下に置く一行のリード
+[paragraph-styles.door-lead]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+regex-styles = [{ pattern = '.+', style = "indigo-text" }]
+
+# コラム。見出しの帯（column-head）と本文（column）の二つの囲みを重ねる。
+[paragraph-styles.column-head]
+keep-with-next = 1
+font = "heading"
+size = "12Q"
+first-line-indent = "0zw"
+background = "indigo"
+padding = "0.6zw"
+border-radius = "0pt"
+regex-styles = [{ pattern = '.+', style = "on-dark" }]
+space-before = 1
+
+[paragraph-styles.column]
+font = "sans"
+size = "12Q"
+first-line-indent = "1zw"
+background = "indigo-tint"
+border = "indigo"
+border-width = "0.5pt"
+border-sides = ["after", "start", "end"]
+padding = "0.8zw"
+space-after = 1
+
+# 演習問題。行の始まりの側に青緑の太い罫を立てる。
+[paragraph-styles.exercise]
+regex-styles = [{ pattern = '^演習 [0-9.]+', style = "accent" }]
+first-line-indent = "0zw"
+indent = "0zw"
+border = "teal"
+border-width = "2pt"
+border-sides = ["start"]
+padding = "0.8zw"
+space-before = 1
+space-after = 1
+
+[paragraph-styles.answer]
+first-line-indent = "0zw"
+size = "12Q"
+
+# 要点のまとめ
+[paragraph-styles.summary]
+font = "sans"
+first-line-indent = "0zw"
+background = "teal-tint"
+padding = "0.8zw"
+border-radius = "1.2zw"
+
+[paragraph-styles.title]
+font = "heading"
+size = "13Q"
+first-line-indent = "0zw"
+align = "left"
+regex-styles = [{ pattern = '.+', style = "indigo-text" }]
+
+[paragraph-styles.subtitle]
+font = "sans"
+size = "13Q"
+first-line-indent = "0zw"
+regex-styles = [{ pattern = '.+', style = "teal-text" }]
+
+[paragraph-styles.right]
+first-line-indent = "0zw"
+align = "right"
+
+[paragraph-styles.colophon]
+first-line-indent = "0zw"
+size = "12Q"
+
+[headings.1]
+font = "heading"
+size = "26Q"
+number = "第{n}章"
+number-title-separator = "　"
+page-break = "recto"
+lines = 9
+block-align = "start"
+rule-after = { weight = "3pt", color = "teal", length = "8zw", space-before = "1zw" }
+
+[headings.2]
+font = "heading"
+size = "17Q"
+number = "{1}.{n}"
+lines = 3
+rule-before = { weight = "0.4pt", color = "indigo" }
+
+[headings.3]
+font = "heading"
+size = "14Q"
+number = "{1}.{2}.{n}"
+lines = 2
+
+[code]
+line-numbers = false
+
+# 色分けは Haskell の構文で行う（Emet に近い）。
+[code.colors]
+keyword = "indigo"
+data-type = "teal"
+comment = "comment"
+string = "string"
+
+[composition]
+hanging-punctuation = true
+
+[notes.rule]
+length = "8zw"
+space-before = "0.5zw"
+space-after = "0.5zw"
+
+[index]
+columns = 2
+column-gap = "2zw"
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.body.running-head]
+position = "top-outside"
+content = "heading.1.short"
+
+# 表紙の後の扉（本扉）の書名と副題。番号を振らない見出しとして組む。
+[headings.5]
+font = "heading"
+size = "34Q"
+lines = 4
+block-align = "end"
+
+[headings.6]
+font = "sans"
+size = "16Q"
+lines = 2
+
+# 扉の地と、部ごとの爪（小口の色の帯）
+[gradients.door-wash]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "232mm"]
+stops = [{ at = 0, color = "teal-tint" }, { at = 1, color = "paper" }]
+
+[gradients.tab]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["10mm", "0mm"]
+stops = [{ at = 0, color = "teal" }, { at = 1, color = "indigo" }]
+
+[paths.door-wash]
+path = "M -3 -3 L 185 -3 L 185 235 L -3 235 Z"
+fill = "gradient:door-wash"
+
+[paths.tab-1]
+path = "M -3 40 L 7 40 L 7 68 L -3 68 Z"
+x-from = "outside"
+fill = "gradient:tab"
+
+[paths.tab-2]
+path = "M -3 72 L 7 72 L 7 100 L -3 100 Z"
+x-from = "outside"
+fill = "gradient:tab"
+
+[paths.tab-3]
+path = "M -3 104 L 7 104 L 7 132 L -3 132 Z"
+x-from = "outside"
+fill = "gradient:tab"
+
+[paths.tab-4]
+path = "M -3 136 L 7 136 L 7 164 L -3 164 Z"
+x-from = "outside"
+fill = "gradient:tab"
+
+[masters.door]
+paths = ["door-wash"]
+
+[masters.body-1]
+based-on = "body"
+paths = ["tab-1"]
+
+[masters.body-2]
+based-on = "body"
+paths = ["tab-2"]
+
+[masters.body-3]
+based-on = "body"
+paths = ["tab-3"]
+
+[masters.body-4]
+based-on = "body"
+paths = ["tab-4"]
+
+# 前付けと後付けには爪を付けない。目次と扉には柱を置かない。
+[masters.plain]
+folio = { position = "bottom-outside", format = "{n}" }
+
+# 付録Bの解答の見出し行（見出しには相互参照を書けないので段落で組む）
+[paragraph-styles.answer-head]
+keep-with-next = 2
+font = "heading"
+first-line-indent = "0zw"
+space-before = 1
+regex-styles = [{ pattern = '^演習 [0-9.]+', style = "accent" }]
