@@ -8,6 +8,7 @@ times 65536.
 -}
 module Golem.Driver.LayoutMap
   ( layoutMapJson,
+    layoutMapJsonWith,
   )
 where
 
@@ -39,11 +40,15 @@ with a run of the body are numbered from 0 in the order of their first
 such runs.
 -}
 layoutMapJson :: ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
-layoutMapJson pdf inputs manuscripts frames =
+layoutMapJson = layoutMapJsonWith "final"
+
+-- | 'layoutMapJson' of a mode: @final@, or @galley@ for the galley (root ADR 0662).
+layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
+layoutMapJsonWith mode pdf inputs manuscripts frames =
   BL.toStrict . B.toLazyByteString $
     object
       [ ("inputs", array [object [("name", text name), ("sha256", hex (sha256 content))] | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]),
-        ("mode", text "final"),
+        ("mode", text mode),
         ("pages", array (map page numbered)),
         ("pdfSha256", hex (sha256 pdf)),
         ("runs", array [run r | (_, rs) <- numbered, r <- rs]),

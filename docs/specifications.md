@@ -8384,7 +8384,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 
 - `version`：1 である。
 - `pdfSha256`：同じディレクトリの PDF のバイト列の SHA-256 を、小文字の十六進で書いたものである。
-- `mode`：本組の組版結果なので `final` である。
+- `mode`：本組の組版結果では `final`、[ゲラ](#ゲラ) では `galley` である。
 - `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、プラグインを宣言したプロジェクトの `plugins.lock` が `settings:plugins.lock`、プロジェクトの `.wasm` の拡張が `extension:<名前>`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。URL から取得する拡張は、`plugins.lock` が内容のハッシュを固定する。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
 - `pages`：PDF の物理ページの順に、白ページと生成物だけのページも含めて、ページごとに一つのオブジェクトを並べる。
 - `runs`：描いたクラスタの列である。後に述べる。
@@ -8430,6 +8430,101 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 明示の改段と改ページも、行長による改段と改ページも、同じ手順で始まりを決める。
 
 同じ入力を別のディレクトリや別の並列度で組んでも、`layout-map.json` のバイト列は同じである。
+
+### ゲラ
+
+`golem build --galley` は、本組とは別の割り付けで組んだゲラの PDF と、その対応表の `layout-map.json` を `build/galley` に書く（[root ADR 0662](adr/0662-galley-output.md)）。
+ゲラは校閲のためのもので、本組の図版や段組が変わっても、行送りと書き込みの余白が変わらないように組む。
+`build/` のほかのディレクトリには書かないので、本組の成果物はそのまま残る。
+`--galley` は、`--target`、`--source-map`、`--snapshot-stdin` と一緒には使えず、一緒に書くと終了コード 2 で止まる。
+ゲラを PDF/X-4 の入稿物としては扱わず、本組の出力に赤字を写さない。
+
+#### ゲラの書式
+
+ゲラの書式は、同梱の `galley/style.toml`（リポジトリでは `modules/golem-project/data/galley/style.toml`）を既定値とし、プロジェクトの `style.toml` の `[galley]` が書いたキーだけを、キーごとにその値で上書きする。
+例えば `[galley]` に `font-size-pt = 12` だけを書けば、ほかのキーは標準の値のままになる。
+標準のゲラは、A4 の縦、横組み一段、本文 11 pt、行送り 18 pt、上下左右の余白 20 mm で、右の余白の内側に赤字の欄 40 mm と、本文との間隔 5 mm を取る。
+
+| キー | 値 | 標準の値 |
+| --- | --- | --- |
+| `paper` | 用紙。`[page]` の `size` と同じ判型の名前 | `"A4"` |
+| `writing-mode` | 組み方向。`horizontal` か `vertical` | `"horizontal"` |
+| `columns` | 段数。1 以上の整数 | `1` |
+| `font-size-pt` | 本文の大きさ。ポイントの正の数 | `11` |
+| `line-height-pt` | 行送り。ポイントの正の数 | `18` |
+| `margin-mm` | 上、右、下、左の余白。ミリメートルの正の数四つの配列 | `[20, 20, 20, 20]` |
+| `redline-width-mm` | 赤字の欄の幅。ミリメートルの正の数 | `40` |
+| `redline-gap-mm` | 本文と赤字の欄の間隔。ミリメートルの正の数 | `5` |
+
+値の形が合わないキーは G03424、`[galley]` にないキーは G03006 で、どちらも `style.toml` を読むときに値やキーの位置で拒む。
+本組は `[galley]` を読まないが、`style.toml` の検査は本組のビルドでも行うので、本組のビルドもこの二つで止まる。
+書式を重ねた結果、行送りが本文の大きさより小さいか、本文の領域に一行の字数か行数が 1 も残らない場合は、ゲラを組むときに `[galley]` の位置（`[galley]` がなければ `style.toml` の先頭）に G03424 を出す。
+
+本文の領域は、用紙から上下左右の余白を除き、さらに右から赤字の欄と間隔を除いた残りである。
+赤字を載せないときも、赤字の欄は空けたままにする。
+横組みでは、一行の字数を、領域の幅から段間を引いて段数と本文の大きさで割った数の切り捨てとし、行数を、領域の高さから本文の大きさを引いて行送りで割った数の切り捨てに 1 を足した数とする。
+縦組みでは、字数を領域の高さから、行数を領域の幅から、同じ式で求める。
+段間は、二段以上のときに本文の大きさの 1 字分とする。
+版面は、上の余白と左の余白に合わせて置く。
+
+#### ゲラの組み方
+
+ゲラは、本組と同じ評価の結果を組むので、原稿の評価、参照、字形とフォントは本組と同じになる。
+`[page]` の版面だけをゲラの書式で置き換え、片ページの版面とする。
+段落スタイルと文字スタイルは、名前も定義もそのまま使う。
+本組に固有のものは使わない。
+マスターページ（柱とノンブル）、テキストフレーム、傍注の欄、出力インテント、トンボを使わず、図版の回り込みもしない。
+図版は、`[figures]` の `number` で書いた図の番号と代替テキストを全角の角括弧で囲んだ一段落（既定の書式では `［図1-1　<代替テキスト>］`）にする。
+番号のない図版は番号の代わりに `図` を書き、代替テキストが空の図版は代わりにファイルのパスを書く。
+テキストフレームの段落は、引用と同じく本文の流れに置き、傍注は脚注にする。
+本文、注、見出しは、こうして読み順に並ぶ。
+
+各ページの本文の行には、そのページの中で 1 から数えた行番号を添える。
+本文の行は、段の中に描いた行で、表の見出し行を後のページにもう一度描いたものを除く。
+行番号は 9 pt で、横組みでは本文の左 2 mm に右揃えで置き、縦組みでは行の上に置く。
+
+`layout-map.json` は、[組版結果と原稿の対応表](#組版結果と原稿の対応表) と同じ形で、`mode` を `galley` とする。
+`inputs` には、本組の対応表と同じ入力に加え、同梱の `galley/style.toml` を `settings:galley/style.toml` として、載せた赤字の元を、スナップショットなら `redlines:snapshot`、チケットなら `redlines:<パス>` として並べる。
+赤字だけのページも `pages` に置き、その段には本文の run が無い。
+
+ゲラの PDF の文書 ID は、`[galley]` を除いた `style.toml`、解決した書式、載せた赤字の内容から作る。
+したがって、`[galley]` を書かない場合と、標準の値をすべて書いた場合とで、ゲラの PDF のバイト列は同じになる。
+本組の PDF の文書 ID も `[galley]` を除いた `style.toml` から作るので、`[galley]` を変えても本組の PDF のバイト列は変わらない。
+同じ赤字なら、`.golem/redlines/` から載せた場合とスナップショットから載せた場合とで、ゲラの PDF のバイト列は同じになる。
+ゲラにはキャッシュが無く、毎回すべてを組むので、前に組んだゲラの有無で結果は変わらない。
+
+#### 欄外の赤字
+
+`--show-redlines` は、ゲラの右の欄に未解決の赤字を載せる。
+`--show-redlines` は `--galley` と一緒にだけ使え、指定がなければ赤字を読まない。
+`--galley-redlines FILE` は、`--galley` と `--show-redlines` の両方があるときだけ使える。
+`--galley-redlines` がなければ、[赤字の検査](#赤字の検査) と同じ手順で `.golem/redlines/` のチケットを読み、status が open で位置が確定したものを載せる。
+G09116 に当たるチケット、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが一つでもあれば、その ID と理由を G07169 にして、ゲラを書かない。
+`--galley-redlines` があれば、`.golem/redlines/` を読まず、渡したスナップショットの赤字だけを載せる。
+
+チケットから載せる赤字の本文は、種別（提案、コメント、疑問）、括弧に入れた意図、提案なら「修正前」→「修正後」、ほかの種別なら `suggestion_text` があるときだけ「：」に続けたその文字列である。
+起票者の表示名には、チケットの `author` の `name` を使う。
+
+スナップショットは UTF-8 の JSON の版 1 で、`version`、`files`、`tickets` のちょうど三つのキーを持つ。
+`files` は、プロジェクトのルートからの原稿の相対パスを、その原稿の SHA-256 の小文字の十六進に対応させる表である。
+`tickets` の各要素は、`id`、`file`、`start`、`end`、`author`、`created_at`、`text` のちょうど七つのキーを持つ。
+`start` と `end` は原稿の UTF-8 のバイトの半開区間で、`created_at` は RFC 3339 の時刻である。
+次の場合は、ID か原稿のパスと理由を G07169 にして、ゲラを書かない。
+スナップショットが読めない場合、原稿の SHA-256 が一致しないかプロジェクトにない場合、`files` にない原稿を指す場合、ID が重複する場合、範囲が原稿の外にあるか逆向きである場合、時刻が RFC 3339 でない場合である。
+
+赤字は、範囲の字を描いた本文の行のうち、読み順で最初の行に結ぶ。
+範囲が空の挿入は、直後の字の行に結び、原稿の末尾ではその直前の字の行に結ぶ。
+範囲の字が一つも本文に描かれていない赤字は、その範囲の位置に G07169 を出して、ゲラを書かない。
+赤字は、結んだ行の順、範囲の始まりの順、ID の順に 1 から番号を振る。
+
+各赤字は、番号、`[山田 12/11]` の形の起票者と日付、本文を続けた文字列を、9 pt、行送り 12 pt で、赤字の欄の幅で字ごとに折り返して置く。
+日付は、`created_at` に書いた日付の月と日で、その時刻のオフセットのまま読み、端末のタイムゾーンに直さない。
+赤字は結んだ行の高さに置き、前の赤字と重なるときは前の赤字の下に送る。
+結んだ行から赤字の欄へ、赤の引き出し線を引く。
+欄の下の余白までに収まらない行は、本文の後に足す赤字だけのページに、ページの順に送る。
+送った最初の行には `<番号> 続き` を前に付けるので、番号は欄とページの両方に残る。
+欄に一行も入らない赤字は、引き出し線の端に番号だけを置く。
+赤字と行番号は、組み終えたページに重ねて描くので、本文の位置もページの割り付けも変わらない。
 
 ## 行分割
 
@@ -12972,7 +13067,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)） |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
@@ -13555,6 +13650,7 @@ TrueType の輪郭では、`loca` の項目の数、位置が減らないこと�
 off のときはチケットを読まない。
 PDF とページ情報を作れないときも、読めるチケットを検査する。
 `golem build` は、どのターゲットでもチケットを読まないので、赤字だけを変えても PDF と EPUB のバイト列は変わらない。
+チケットを読むのは、ゲラに赤字を載せる `golem build --galley --show-redlines` だけである（[欄外の赤字](#欄外の赤字)）。
 
 検査の対象は本全体で、表示中の章、担当者、ゲラに出した範囲に限らない。
 `.golem/redlines/` が無い本は赤字なしとする。
