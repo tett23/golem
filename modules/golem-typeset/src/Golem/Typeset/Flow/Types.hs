@@ -32,6 +32,7 @@ module Golem.Typeset.Flow.Types
     adjustedParams,
     kpParams,
     Unit (..),
+    forUnit,
     UnitBox (..),
     BoxInfo (..),
     Frame (..),
@@ -774,7 +775,9 @@ data Unit = Unit
     -- | Explicit S1 note context of a chapter-note paragraph, when prepared.
     uNoteCitationContext :: Maybe NoteCitationContext,
     -- | The immutable occurrence of the source document in the book.
-    uDocumentIndex :: Int
+    uDocumentIndex :: Int,
+    -- | the set of columns the unit is set in, Nothing for that of the page (root ADR 0717)
+    uColumnSet :: Maybe ColumnSet
   }
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
@@ -937,6 +940,10 @@ data UnitKind
     UIndexEntry !Sp
   | -- | the start (with the set) and the end of the columns of the index
     UColumns !(Maybe ColumnSet)
+  | {- | what follows in another set of columns (root ADR 0717): whether it
+    goes on in the page of a set of one column, and the set
+    -}
+    USetColumns !Bool !ColumnSet
   | -- | a manual control of page breaks (docs/adr ADR 0030)
     UPageControl !PageControl
   | -- | blank lines before what follows (docs/adr ADR 0046)
@@ -1180,6 +1187,12 @@ withDocStyle :: Style -> ComposeEnv -> ComposeEnv
 withDocStyle st e = e {ceRestyle = restyle st, ceRubyReading = styledReading st, ceSizeSourceOf = restyleSource st}
 
 -- | The composition of the text of a unit: its look, its document's style and the aki set of its paragraph style.
+{- | The flow environment of a unit: the measure of a column of its set of
+columns (root ADR 0717).
+-}
+forUnit :: FlowEnv -> Unit -> FlowEnv
+forUnit fe u = maybe fe (\set -> fe {feMeasure = csMeasure set}) (uColumnSet u)
+
 unitEnv :: FlowEnv -> Unit -> ComposeEnv
 unitEnv fe u = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (unitParaStyle u), ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
   where

@@ -16,6 +16,7 @@ import Golem.TestSupport.Skipped (Skips, defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import HtmlSyntaxBuildSpec (htmlSyntaxBuildTests)
 import InMemorySpec (inMemoryTests)
+import ColumnSetsSpec (columnSetsTests)
 import IndexColumnsSpec (indexColumnsTests)
 import IndexRangeSpec (indexRangeTests)
 import InsideLinksSpec (insideLinksTests)
@@ -53,6 +54,7 @@ tests skips =
         htmlSyntaxBuildTests,
         indexRangeTests,
         indexColumnsTests,
+        columnSetsTests,
         tocStylesTests,
         emetSamplesTests,
         manualEmetTests,

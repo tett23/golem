@@ -747,6 +747,7 @@ besideControlFlow :: Unit -> Maybe [FlowAt Sp]
 besideControlFlow u = case uKind u of
   UGap n -> Just [FSpace n]
   UBreak kind -> Just [FBreak kind]
+  UPageControl (ColumnSwitch _) -> Nothing
   UPageControl control ->
     Just
       [ case control of
