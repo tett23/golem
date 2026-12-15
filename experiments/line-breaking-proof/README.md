@@ -5,7 +5,7 @@
 指示者は、第一段の公理、定義、命題と依存関係を 2026-12-15 に承認した。
 第二段で、すべての `by sorry` の仮置きを証明に置き換えた。
 CI は穴を許さない `check.sh --complete` で確かめる。
-承認した設計は `approved.txt` に記録し、命題、定義または予定の依存関係を変えるときは、証明を止めて再び承認を受ける。
+承認した設計は `approved.txt` に記録し、命題、定義または予定の依存関係を変えるときは、再び承認を受けて `approved.txt` を書き換える。
 命題、定義、前提の根拠と実際の依存関係は [Lean の依存関係](../../docs/lean-dependencies.md) にまとめる。
 公理は足さないので、`check.sh` が読む `axioms.txt` は置かない。
 
@@ -33,9 +33,9 @@ Lean は環境変数 `LEAN` で指定でき、指定がなければ `PATH` の `
 LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-breaking-proof/check.sh --complete
 ```
 
-`model.sh` は、`model-cases.txt` の段落をモデルで分け、分割点と成功した段階を同じ行に書いた実装の結果と比べる（`root_adr0670_a1_model`）。
-実装の側は、golem-layout のテスト（`test/LineBreakingSpec.hs` の `root_adr0670_a1_model`）が同じ行を `breakParagraph` と比べる。
-二つが同じ行と比べるので、どちらかが違う結果を返せば、その側のテストが失敗する。
+`model.sh` は、`model-cases.txt` の各段落をモデルで分け、その段落の欄に書いた実装の分割点と成功した段階と比べる（`root_adr0670_a1_model`）。
+実装の側は、golem-layout のテスト（`test/LineBreakingSpec.hs` の `root_adr0670_a1_model`）が同じ段落の欄を `breakParagraph` の結果と比べる。
+二つが同じ欄と比べるので、どちらかが違う結果を返せば、その側のテストが失敗する。
 段落は、空段落、行長ちょうど、禁則、強制の分割と単独の長い箱である。
 
 ## Haskell の実装との対応

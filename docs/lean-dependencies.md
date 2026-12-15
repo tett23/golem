@@ -3,7 +3,7 @@
 この文書は、二つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
 - 原稿変換の範囲は、設計レビュー用の `experiments/manuscript-conversion-proof/Conversion.lean`（未収録）の名前付き定理とその前提である。調べたコミットは `13acde28325dbef6dd5eee5c1cbf37f41bff2909` で、骨組みは未コミットである。更新日は 2026-12-13 である。
-- 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `1bb7a0451` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
+- 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
 - Lean は、どちらも 4.7.0 を使った。
 
 ## 公理の一覧
@@ -254,7 +254,7 @@ structure Breaks where
 
 `Input.breakParagraph` は、段階を順に試し、最初に成功した段階の結果を返す。
 各段階の `run` は、候補を順に消費する `goAux` を燃料 `fuel`（項目の数に 1 を足した数の二乗に 1 を足した数）で動かす。
-燃料が尽きたときは `none` を返すので、燃料で停止することは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
+燃料が尽きたときは `none` を返すので、燃料が尽きて `none` を返さないことは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
 `WellFormed` は、結論が仮定する入力の前提である。
 
 ```lean
@@ -294,15 +294,15 @@ structure WellFormed (inp : Input) : Prop where
 
 ## LineBreaking
 
-目的は、[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) が第一段で固定する命題を、`LineBreakingModel` の上で述べることである。
+目的は、[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) が第一段で固定した命題を、`LineBreakingModel` の上で述べることである。
 名前空間は `LineBreaking` で、承認した定理は 25 個、結論は 9 個、補題は 16 個である。
 ほかに、承認した補題を使う補助の定理が 6 個ある（「補助の定理」の節）。
 命題、定義と予定の依存関係は、指示者が 2026-12-15 に承認した（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の I1）。
 承認した設計は `experiments/line-breaking-proof/approved.txt` に記録し、`check.sh` が命題と定義の変更と予定にない依存を検出する。
 結論と補題はすべて証明を書き、`sorry` は残らない。
 表の「行」は、定理の宣言の行である。
-補題の「使われる先」は、使う側の証明を書いたものは実際の依存で、`(sorry)` の定理へのものは予定の依存である。
-証明を書いた範囲では、実際の依存は予定と一致する。
+補題の「使われる先」は、`check.sh` の `uses` の行から取り出した実際の依存である。
+実際の依存 32 本は、`approved.txt` の予定の辺と一致する。
 
 ### 定義
 
@@ -377,10 +377,7 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 #### 定理の図
 
 実線は依存先から使う側へ引く。
-使う側の証明を書いた実線は、`check.sh` の `uses` の行から取り出した実際の依存で、補助の定理を通るものを含む。
-使う側が `(sorry)` の実線は、裸の `by sorry` から参照先を読み取れないので、承認した予定の依存である。
-点線は、型検査した定理から検出した `sorryAx` への直接の依存である。
-`(sorry)` は証明の穴に依存する定理を表す。
+実線は、`check.sh` の `uses` の行から取り出した実際の依存で、補助の定理を通るものを含む。
 
 Lean の組み込みの `propext`、`Classical.choice` と `Quot.sound` のほかに公理を使わないので、公理の subgraph は置かない。
 
