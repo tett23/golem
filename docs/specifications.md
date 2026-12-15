@@ -3324,21 +3324,11 @@ HTML、EPUB、プレーンテキストは、`placement` によらず注を章末
 | `space-before` | なし | 本文の最後の行の字面の下端から、区切り線の上端までの間隔の最小値 |
 | `space-after` | なし | 区切り線の下端から、脚注の一行目の字面の上端までの間隔 |
 
-<<<<<<< HEAD
 `length` がなければ、`[notes.rule]` の表の位置で G03006 とする。
-`space-before` と `space-after` は、どちらか一方だけを書いてもよく、書かなかった側は 0 とする。
-`length` が、区切り線を引く行の行長（段組みでは段の行長）より長ければ、版面を計算できないエラー（G07001）とする。
-||||||| parent of 63a3b9255 (Mirror the unwritten space of a paragraph or heading rule (root ADR 0649))
-`length` がなければ、`[notes.rule]` の表の位置で G03166 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
-`space-before` と `space-after` は、どちらか一方だけを書いてもよく、書かなかった側は 0 とする。
-`length` が、区切り線を引く行の行長（段組みでは段の行長）より長ければ、版面を計算できないエラー（G07158。[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）とする。
-=======
-`length` がなければ、`[notes.rule]` の表の位置で G03166 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 `space-before` と `space-after` は、どちらか一方だけを書いてもよい。
 `[notes.rule]` では、書かなかった側は 0 とする。
 段落と見出しの罫線では、書かなかった側を書いた側と同じ値にする（「[段落の罫線](#段落の罫線)」、[root ADR 0649](adr/0649-mirror-the-unwritten-gap-of-a-rule.md)）。
-`length` が、区切り線を引く行の行長（段組みでは段の行長）より長ければ、版面を計算できないエラー（G07158。[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）とする。
->>>>>>> 63a3b9255 (Mirror the unwritten space of a paragraph or heading rule (root ADR 0649))
+`length` が、区切り線を引く行の行長（段組みでは段の行長）より長ければ、版面を計算できないエラー（G07001）とする。
 この検査は版面の段の行長と比べるので、索引の段（`[index]`）の行長は数えない。
 そのため、索引の段の行長より長い区切り線は、切り詰めずにそのまま引く。
 区切り線の位置は「脚注」の節に書く。
@@ -4399,7 +4389,8 @@ InDesign の段落境界線にあたる。
 
 内側と外側の間隔のうち片方だけを書いた罫線は、書かなかった間隔を書いた間隔と同じ値にする（[root ADR 0649](adr/0649-mirror-the-unwritten-gap-of-a-rule.md)）。
 書かなかった間隔を 0 にすると、内側だけを書いた罫線と次の行の字面のあいだに空きが残らないことがあるので、対称にする。
-片側を 0 にしたいときは、0 を明示して両方を書く。たとえば、`rule-after` の外側を空けないときは、内側の `space-before` に加えて `space-after = 0` を書く。
+片側を 0 にしたいときは、0 を明示して両方を書く。
+たとえば、`rule-after` の外側を空けないときは、内側の `space-before` に加えて `space-after = 0` を書く。
 この規則は、段落スタイルと見出しの罫線の両方に、PDF の格子への配置と自由な配置、HTML と EPUB の CSS のすべてで当てはめる。
 両方を書いた罫線と、どちらも書かない罫線の扱いは変わらない。
 脚注の区切り線（`[notes.rule]`）は段落の罫線ではないので、この規則を当てはめず、書かなかった側を 0 とする（「[注の番号と置き場所](#注の番号と置き場所)」）。
