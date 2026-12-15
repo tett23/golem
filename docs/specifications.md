@@ -12536,6 +12536,13 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 そのため、プラグインと `golem inspect` と Emet の関数に渡る IR は、この要素によって変わらない。
 プラグインの出力にこの要素があれば、不変条件の違反（`解決した参照は文書の組み立てだけが作ります`、G06009）とする。
 プラグインの SDK は、この要素を受け取ることも作ることもないので、この要素を持たない。
+
+インライン数式は `inline-no-ruby` のタグ 37 の `[37, span, source, math-expr]`、ディスプレイ数式は `block-body` のタグ 37 の `[37, source, environment, rows]`、定理の段落は `block-body` のタグ 38 の `[38, style-ref, theorem-head, inlines]` で表す（[root ADR 0700](adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md)、[root ADR 0723](adr/0723-assign-free-cbor-tag-to-inline-math.md)）。
+`math-row` は `[span, source, cells, numbered, tag, label]` であり、`rows` と `cells` はそれぞれ一つ以上の要素を持つ。
+`math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
+`theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
+Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リリースの 9 のままとする。
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
 
