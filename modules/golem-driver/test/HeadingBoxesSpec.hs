@@ -52,7 +52,7 @@ headingBoxesTests =
         plainStreams <- inflateAll plain
         inflateAll keys >>= (@?= plainStreams)
         inflateAll off >>= (@?= plainStreams)
-        rects <$> pageContents plain >>= (@?= []),
+        pageContents plain >>= (@?= []) . rects,
       testCase "root ADR 0720 I2: the box of a heading of 14pt is the measure of the column along the line, and 14pt with 0.5zw on either side across it" $ do
         boxed <- contentsOf (styleWith "background = \"gray\"\n")
         case rects boxed of

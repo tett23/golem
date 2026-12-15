@@ -60,7 +60,7 @@ headingBoxTests =
             (areaStart, areaAcross) = areaOf hb
             -- the padding that puts the start of the box on that of the area
             d = hbOffset hb - areaStart
-            boxOf x = headingBoxAcross (hbOffset hb) (hbPitch hb) 1 size x
+            boxOf = headingBoxAcross (hbOffset hb) (hbPitch hb) 1 size
         assertBool (show d) (near d (toSp Mm 5.75))
         assertBool (show areaAcross) (near areaAcross (toSp Mm 16.5))
         fst (boxOf d) @?= areaStart

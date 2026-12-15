@@ -1700,8 +1700,8 @@ numberComposedFlow inp geom fe units widths composed =
             Just h <- [Map.lookup l (stHeadings (uStyle u))],
             let d = headingBoxDef h,
             hasBox d,
-            Just firstId <- [Map.lookup i unitFirsts],
-            let ub = unitBoxOf (lkSize (uLook u)) d 0 0
+            let ub = unitBoxOf (lkSize (uLook u)) d 0 0,
+            Just firstId <- [Map.lookup i unitFirsts]
           ]
       {- G07170: the box of a heading past the area of the grid lines the
       heading takes, from the start of the line box of the first to the end
