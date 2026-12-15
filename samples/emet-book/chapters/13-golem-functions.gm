@@ -1,0 +1,277 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-golem-functions
+# Golem の関数を書く
+
+@style door-lead
+原稿から呼ぶ関数は、どこまで書けて、何に縛られるのか。
+
+@door.art 13
+
+@page-break
+
+@master body-4
+
+@label ch13-golem-emet
+## Golem の中の Emet
+
+組版システム Golem では、原稿（[code: .gm] のファイル）から Emet で書いた関数を呼べます。
+価格を税込みに直して埋め込む、データのファイルから表を作る、図を描くといった処理を、原稿の隣に置いた [code: .emet] のファイルに書きます。
+この本の各章の扉の図も、そうして書いた関数が描いています。
+
+ただし、Golem が今読んでいる Emet は、これまでの章で使ってきた tett23/emet ではありません。
+Golem の中には、Haskell で書かれた別の処理系 golem-emet[index reading=ごーれむえめっと: golem-emet] があり、[code: .emet] のファイルを読み、型を検査し、評価しています。
+Golem の root ADR 0659 は、golem-emet を tett23/emet の埋め込みに置き換えると決めましたが、状態は [code: accepted-pending] で、この本を書いた時点では実装されていません。
+この章の例は、Golem のローカルの main から 2026 年 12 月 10 日に作った [code: golem]（[code: golem --version] は [code: golem 0.1.0-rc4] と表示します）で確かめました。
+Golem のマニュアルは、Emet を Golem の 1.x の間は実験的な機能だとしています。
+
+二つの処理系は同じ祖先から分かれたので、関数の定義、型の宣言、パターンマッチ、ガード、[code: case]、三項演算子、[code: where] の形は共通です。
+違うのは言語の範囲です。
+
+@caption golem-emet と tett23/emet の違い（主なもの）
+| 機能 | golem-emet | tett23/emet（692938f） |
+|---|---|---|
+| 型クラス（[code: class]、[code: instance]） | 予約語で E01102 | 使える |
+| エフェクトの宣言と [code: handle] | 無い。要求（[ref-number ch13-requires]節）だけ | 使える |
+| 名前のない関数（ラムダ） | E01100 | 無い（ADR 0079 は未実装） |
+| [code: .gm] から呼ぶ公開の種類 | [code: pub inline] など | 無い |
+| [code: if]、[code: let] | 予約語で E01102 | 予約語で E01004 |
+| 浮動小数点数 | 無い | 無い |
+
+Golem の root ADR 0659 の調査では、Golem に置かれた 60 本の [code: .emet] のうち、手を加えずに tett23/emet の型検査を通るのは 1 本でした。
+二つの処理系の間を行き来するときは、この表の違いに加えて、使える標準の関数の名前も違うことに注意します。
+この章では、golem-emet で動くことを確かめた書き方だけを使います。
+
+@label ch13-import
+## 関数のファイルを取り込む
+
+原稿から関数を使うには、原稿の中で [code: @import][index reading=いんぽーと: @import] を書いて [code: .emet] のファイルを取り込みます。
+
+```
+@import functions/book.emet * as book
+```
+
+この形では、ファイルの公開された名前すべてを名前空間[index reading=なまえくうかん: 名前空間] [code: book] の下に取り込み、[code: book.tax-included] のように呼びます。
+[code: @import functions/book.emet { tax-included, total }] と名前を並べると、前置きを付けずに呼べます。
+取り込みはファイルごとで、ほかの章で取り込んだ関数は引き継がれません。
+
+[code: .emet] のファイルの側では、Golem が用意するライブラリを [code: import] で明示して取り込みます（Golem の root ADR 0616）。
+本文を作るための [code: Golem.Inline][index reading=ごーれむどっといんらいん: Golem.Inline] と [code: Golem.Block][index reading=ごーれむどっとぶろっく: Golem.Block]、図を描く [code: Golem.Layout][index reading=ごーれむどっとれいあうと: Golem.Layout]、ファイルを読む [code: Golem.File] などがあります。
+[code: List] と [code: String] の関数、[code: div] は取り込まずに使えます。
+取り込まずに [code: Inline.text] などを使うと、使った箇所ごとに E02110 になります。
+次は、[code: import Golem.Inline] を書かずに [code: Inlines] を返す関数を書き、テキストの出力で組もうとしたときの診断です。
+
+@listing examples/ch13/noimport/check.out
+
+二つ目の G02279[index reading=じーぜろにーにななきゅう: G02279] は、原稿の側の診断です。
+[code: .emet] のファイルに誤りがあると、そのファイルの関数を呼ぶ原稿の箇所すべてに G02279 が付きます。
+原因は [code: .emet] の側に出た最初の診断にあるので、そちらから読みます。
+この章の例の [code: .cmd] は、[code: style.toml] を置かないときの notice（G03023）を [code: grep] で取り除いています。
+
+@label ch13-kinds
+## 公開の種類
+
+[code: .emet] の関数を原稿から呼べるようにするには、[code: pub] の後ろに種類の語を書きます。
+種類によって、原稿からの呼び方と、返す値の型が決まります。
+
+@caption 公開の種類（Golem のローカルの main）
+| 宣言 | 原稿からの呼び方 | 返す値の型 |
+|---|---|---|
+| [code: pub inline] | [code: \[book.名前 引数\]] | [code: Inlines] |
+| [code: pub block] | 行頭の [code: @book.名前 引数] | [code: Blocks] か [code: Layout.Drawing] |
+| [code: pub fn] | [code: \[= book.名前(引数)\]] | 数、文字列、真偽値とそのリスト |
+| [code: pub filter] | [code: manifest.toml] の [code: \[\[filters\]\]] | [code: Blocks -> Blocks] |
+| [code: pub book] | [code: manifest.toml] の [code: \[\[book-filters\]\]] | [code: List Blocks -> List Blocks] |
+| [code: pub] だけ | 原稿からは呼べない | |
+
+[code: pub inline][index reading=ぱぶいんらいん: pub inline] は段落の中に置くコマンドで、インライン（文字の並び）の列 [code: Inlines][index reading=いんらいんず: Inlines] を返します。
+[code: pub block][index reading=ぱぶぶろっく: pub block] は行の頭に置くブロックコマンドで、段落や表などのブロックの列 [code: Blocks][index reading=ぶろっくす: Blocks] か、図 [code: Layout.Drawing] を返します。
+[code: pub fn][index reading=ぱぶふぁんく: pub fn] は式 [code: \[= ...\]] の中で使う関数です。
+[code: pub filter][index reading=ぱぶふぃるた: pub filter] はファイル一つ分の文書を書き換え、[code: pub book] は本全体の章の並びを書き換えます。
+[code: pub] だけの名前は、ほかの [code: .emet] から [code: import] で使うためのものです。
+
+次の [code: book.emet] は、フィルタを除く三つの種類を一通り使った例です。
+
+@caption 関数のファイル [code: functions/book.emet]
+@listing examples/ch13/shop/functions/book.emet lang=haskell
+
+[code: pub inline "tax-included" taxIncluded] のように、名前の前に文字列を書くと、原稿から呼ぶときの名前になります。
+原稿のコマンド[index reading=こまんど: コマンド]の名前には英小文字、数字、[code: -] しか使えない（E06100）ので、Emet の名前 [code: taxIncluded] とは別に [code: tax-included] を付けています。
+この関数を呼ぶ原稿と、[code: manifest.toml] に足した行は次のとおりです。
+
+@caption 原稿 [code: chapters/01.gm]
+@listing examples/ch13/shop/chapters/01.gm
+
+@caption [code: manifest.toml] の末尾
+@listing examples/ch13/shop/manifest.toml lines=17...18 lang=toml
+
+テキストの出力で組んで、結果を確かめます。
+
+@listing examples/ch13/shop/build.cmd lang=sh
+
+@listing examples/ch13/shop/build.out
+
+@label ch13-args
+## 引数の写し方
+
+原稿に書いた引数は、関数の型の引数の並びに従って Emet の値に写されます。
+引数の並びは、位置引数、[code: Varargs][index reading=ゔぁーあーぐず: Varargs]（一つまで）、キーワード引数、最後に散文のスロットかブロックの本体、の順です。
+
+位置引数は、型の順に原稿の引数を受け取ります。
+原稿の数は [code: Nat]、[code: Int]、[code: Rat] に、文字列と語は [code: String] に、[code: true] と [code: false] は [code: Bool] に、配列は [code: List] に写されます。
+[code: Varargs String] は残りの位置引数をまとめてリストで受け取る型で、[code: \[book.tags "、" 組版 校正 製本\]] では、最初の [code: "、"] が [code: sep] に、残りの三つの語が [code: words] に入ります。
+
+キーワード引数[index reading=きーわーどひきすう: キーワード引数]は [code: (tax :: Bool = True)] のように、名前、型、既定値を括弧で囲んで書きます。
+原稿では [code: tax=false] のように名前を付けて渡し、省けば既定値が使われます。
+既定値にはリテラルしか書けません。
+省いてよい値をキーワード引数にしておくと、後から引数を足しても、既存の原稿の呼び出しを書き換えずに済みます。
+
+最後の引数の型が [code: Inlines] の [code: pub inline] は、原稿の [code: \[book.boxed: 校了\]] のコロンの後ろの散文を受け取ります。
+最後の引数の型が [code: Blocks] の [code: pub block] は、行頭のコマンドの下に字下げして書いた本体を受け取ります。
+[code: noteBox] は見出しの語を位置引数で、本体を [code: Blocks] で受け取り、見出しの段落を前に足して返しています。
+[code: Inlines] と [code: Blocks] はリストなので、[code: ++] でつなげます。
+
+引数の数や型が合わない呼び出しは、原稿の側の診断になります。
+知らないキーワードは G02119、数の違いは G02120、型の違いは G02121、[code: Blocks] を受け取らない関数に本体を書いたときは G02123 です。
+
+@label ch13-requires
+## ファイルを読む要求
+
+[code: wordTable] の型 [code: <file "data/words.tsv"> Blocks] の [code: <...>] の部分を、Golem では要求[index reading=ようきゅう: 要求]と呼びます。
+関数がプロジェクトのどのファイルを読むかを、型に書いたものです。
+tett23/emet のエフェクトの行と同じ形ですが、golem-emet が扱う要求は [code: file]、[code: setting]、[code: command] の三種類に限られ、利用者が新しく宣言することはできません。
+
+[code: file] の要求で読むファイルは、[code: manifest.toml] の [code: \[functions.requires\]] にも並べます。
+並べ忘れると、関数の型の位置に E05104 が出ます。
+次は、語の数を数える [code: word-count] を、[code: \[functions.requires\]] の無いプロジェクトで組んだときの診断です。
+
+@listing examples/ch13/norequire/check.out
+
+要求を型と [code: manifest.toml] の二か所に書かせるのは、本がどのファイルに依存しているかを、関数を評価する前に Golem が知るためです。
+[code: File.read] は評価のたびにファイルを開くのではなく、Golem が読み込みのときに読んでおいた文字列を返します。
+一回のビルドの中で、同じパスは必ず同じ内容になります。
+
+[code: setting] の要求は、本の書字方向（[code: writing-mode]）と数の表記（[code: vertical-numbers]）を読むためのものです。
+[code: command] の要求は、フィルタの中から組み込みのコマンドを呼ぶ [code: Inline.call] が使います。
+
+@label ch13-filter
+## フィルタ
+
+フィルタ[index reading=ふぃるた: フィルタ]は、ファイル一つ分の文書を受け取り、書き換えた文書を返す関数です。
+型は [code: Blocks -> Blocks] で、[code: manifest.toml] の [code: \[\[filters\]\]] で、どのファイルに当てるかを指定します。
+次のフィルタは、ファイルの最後に段落を一つ足します。
+
+@listing examples/ch13/filter/functions/sign.emet lang=haskell
+
+@listing examples/ch13/filter/manifest.toml lines=17...20 lang=toml
+
+@listing examples/ch13/filter/build.out
+
+[code: Blocks] はリストなので、[code: case] とパターンマッチで中のブロックを一つずつ調べ、たとえば特定の語に振り仮名を付けた段落に置き換えることもできます。
+Golem のリポジトリの [code: extensions/] にある [code: ruby-sugar.emet] や [code: number-sugar.emet] は、そうしたフィルタの見本です。
+
+@label ch13-drawing
+## 図を描く
+
+[code: pub block] が [code: Layout.Drawing] を返すと、Emet の値として組み立てた図を原稿に置けます。
+[code: Layout.Drawing][index reading=れいあうとどっとどろーいんぐ: Layout.Drawing] は、幅、高さ、代替テキスト、描く項目のリストの四つを持つ値です。
+寸法の単位はポイントで、座標の原点は図の左上、右と下が正の向きです。
+項目は [code: Layout.Path]（塗りと線を持つ道筋）か、変換を掛けた [code: Layout.Group] で、道筋は [code: MoveTo]、[code: LineTo]、[code: CurveTo]、[code: ClosePath] の列で表します。
+
+この本の章の扉の図は、本のプロジェクトの [code: functions/door.emet] にある [code: pub block art] が描いています。
+扉の原稿には [code: @door.art 13] とだけ書いてあり、引数の 13 は章の番号です。
+
+@caption 扉の図の入り口（[code: functions/door.emet] の 1 から 8 行目）
+@listing functions/door.emet lines=1...8 lang=haskell
+
+図は 14 列 12 行の升目に印を並べたもので、各升目に何を置くかは [code: noise] という関数で決めます。
+
+@caption 升目ごとの擬似乱数（22 から 28 行目）
+@listing functions/door.emet lines=22...28 lang=haskell
+
+[code: noise] は章の番号、升目の番号、用途の番号から 0 から 996 の整数を作る、ただの算術の式です。
+乱数の作用も時計も使わないので、同じ章の番号からは、どの計算機で組んでも同じ図ができます。
+章の番号を変えると印の並びが変わるので、章ごとに違う扉になります。
+[code: cell] は、[code: noise] の値を 9 で割った余りで印の種類を、5 で割った余りで色を選び、升目の座標を求めます。
+
+印の一つ、右向きの矢印は、二本の道筋で描いています。
+
+@caption 矢印を描く関数（44 から 48 行目）
+@listing functions/door.emet lines=44...48 lang=haskell
+
+[code: x / 1] のように整数を 1 で割っているのは、[code: /] が有理数 [code: Rat] を返すことを使って、[code: Int] を座標の型 [code: Rat] に直すためです。
+
+色は [code: "door-teal"] のようにスウォッチ[index reading=すうぉっち: スウォッチ]の名前で指定し、名前の定義は [code: style.toml] の [code: \[color.swatches\]] に書きます。
+Golem の仕様は名前を [code: Symbol] の [code: (:ink)] の形で書くとしていますが、この本の [code: door.emet] は文字列で書いていて、使った [code: golem] はそれを受け付けました。
+定義の無いスウォッチを使うと、呼び出した原稿の位置に E06104 が出ます。
+同じ [code: door.emet] を写し、[code: style.toml] に四つのスウォッチだけを定義した小さなプロジェクトを、テキストの出力で組んでみます。
+
+@listing examples/ch13/door/build.out
+
+テキストの出力には図を描けないので、代替テキスト[index reading=だいたいてきすと: 代替テキスト]が置かれます。
+PDF の出力では、扉のページのように、ベクターの図として描かれます。
+
+@need-lines 10
+@style column-head
+COLUMN　浮動小数点数を持たない描画
+
+@style column
+:::
+扉の図の円は、4 本の三次ベジェ曲線で近似しています。
+制御点の位置には 0.5522847498 という係数を掛けますが、Emet ではこの値も 5522847498 / 10000000000 という有理数として正確に計算されます。
+
+有理数の計算は浮動小数点数より遅く、分母が大きくなればなおさらです。
+それでも Golem が Emet に浮動小数点数を持たせなかったのは、どの計算機で組んでも結果を同じにするためだと、Golem のマニュアルは説明しています。
+浮動小数点数の計算は、演算の順序や融合積和演算の有無によって最後の桁が変わることがあり、座標が一桁変わるだけでも PDF のバイト列は変わります。
+関数が時計も乱数も使えないことと合わせて、図の座標は原稿と関数のファイルだけから決まります。
+:::
+
+@label ch13-limits
+## 決定性と上限
+
+Golem の関数は、同じ引数からは必ず同じ結果を返します。
+読めるファイルは [code: \[functions.requires\]] に並べたものだけで、ネットワーク、今日の日付、ほかのプログラムには触れられません。
+[code: @set] の変数やページ番号も直接は読めないので、要るものは引数で渡します。
+
+停止しない関数を書いてしまったときのために、原稿からの一回の呼び出しには上限があります。
+評価の手数[index reading=てすう: 手数]は 1 億手まで（超えると E04100）、末尾でない呼び出しの深さは 1 万まで（E04101）で、返した値の延べの大きさも 1 億と比べます（E04103）。
+フィルタの手数の上限は、当てるファイルの大きさに応じて増えます。
+
+最後に、tett23/emet から持ち込んだ書き方が拒まれる例を見ます。
+名前のない関数は golem-emet では構文の誤りです。
+
+@listing examples/ch13/lambda/functions/twice.emet lang=haskell
+
+@listing examples/ch13/lambda/check.out
+
+tett23/emet にもラムダはまだありません（tett23/emet の ADR 0079 は未実装）。
+どちらの処理系でも、関数に渡す関数は名前を付けて最上位か [code: where] に定義します。
+診断のコードの説明は [code: golem explain E01100] で引けます。
+[code: golem repl emet][index reading=ごーれむれぷるえめっと: golem repl emet] では、Golem のライブラリをすべて取り込んだ状態で式を試せます。
+
+@label ch13-exercises
+## 演習問題
+
+@label ex-13-1
+@style exercise
+演習 13.1　[code: tax-included] に、税率を百分率で受け取るキーワード引数 [code: rate]（既定値は 10）を足し、[code: \[p.tax-included 1000 rate=8\]] が [code: 1080円（税込）] を返すようにしなさい。
+
+@label ex-13-2
+@style exercise
+演習 13.2　[ref-number ch13-limits]節の [code: doubled] を、名前のない関数を使わずに書き直しなさい。
+
+@label ex-13-3
+@style exercise
+演習 13.3　[code: File.read] で読むファイルを、型の要求と [code: manifest.toml] の二か所に書く理由を説明しなさい。
+
+@label ex-13-4
+@style exercise
+演習 13.4　扉の図の印に新しい色 [code: door-rose] を加えるには、どのファイルの何を変えればよいか答えなさい。
+
+@style summary
+Golem の原稿から呼ぶ [code: .emet] の関数は、今は Haskell で書かれた golem-emet が評価し、tett23/emet とは言語の範囲が違います。
+関数のファイルは [code: @import] で取り込み、ファイルの側では [code: import Golem.Inline] などで Golem のライブラリを明示して取り込みます。
+[code: pub inline]、[code: pub block]、[code: pub fn]、[code: pub filter]、[code: pub book] が呼び方と返す値の型を決め、引数は位置引数、[code: Varargs]、キーワード引数、散文か本体の順に写されます。
+読むファイルは型の要求と [code: \[functions.requires\]] の両方に書き、図は [code: Layout.Drawing] の値として組み立てます。
+時計も乱数も浮動小数点数も無いので、同じ原稿からはいつも同じ本ができます。

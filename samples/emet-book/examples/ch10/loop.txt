@@ -1,0 +1,6 @@
+$ emet lint loop.emet; echo "exit=$?"
+exit=0
+$ emet repl --import-root . < loop.repl
+1000000
+error[E04100]: evaluation step limit exceeded
+  --> <eval>:1:1

@@ -61,6 +61,7 @@ import ParagraphPitchSpec qualified
 import PathDataSpec qualified
 import PathsSpec qualified
 import PositionSpec qualified
+import PublicationSpec qualified
 import SharedValuesSpec qualified
 import SignedDimSpaceSpec qualified
 import SinglePageSpec qualified
@@ -1078,6 +1079,7 @@ tests =
       MasterPagesSpec.tests,
       FrameImagesSpec.tests,
       PathsSpec.tests,
+      PublicationSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,

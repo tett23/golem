@@ -19,6 +19,7 @@ import NewPlanSpec (newPlanTests)
 #endif
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
+import PublicationSpec (publicationTests)
 import SecuritySpec
 import Test.Tasty
 import UnwritableNumbersSpec (unwritableNumbersTests)
@@ -51,6 +52,7 @@ tests =
         functionsTests,
         callsTests,
         pathDrawingTests,
+        publicationTests,
         varsTests,
         importGraphTests,
         unwritableNumbersTests,

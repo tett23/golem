@@ -1,0 +1,152 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<pdfpreflight version="18.0">
+	<package>
+		<id3>a1871f6e608d4ab498cdb15ffa3c6e</id3>
+		<pdfxoutintentlist>
+		</pdfxoutintentlist>
+		<iccprofilelist>
+		</iccprofilelist>
+		<ccpolicies>
+		</ccpolicies>
+		<occdsetups>
+		</occdsetups>
+		<curves>
+		</curves>
+		<fspolicies>
+		</fspolicies>
+		<resources>
+		</resources>
+		<variables>
+		</variables>
+		<conditions>
+			<condition>
+				<id1>C723b98f049644317af91fbe56d0dd56</id1>
+				<id2>C9cfe0a35180ab60f8541b7704f1b2cd8</id2>
+				<id3>70cdd30a0e09495bb263fdff481c72</id3>
+				<id4>73fdf00856e043b9b228ba87d5bd7d</id4>
+				<id5>C9cfe0a35180ab60f8541b7704f1b2cd8</id5>
+				<name />
+				<comment />
+				<flags user_units="1" edit="1" visible="1" />
+				<atom>
+					<group>Group::CSTEXT</group>
+					<token>CSTEXT::Textsize</token>
+					<operator>OP::less</operator>
+					<data>
+						<num>
+							<value>5</value>
+							<tolerance />
+						</num>
+					</data>
+				</atom>
+			</condition>
+			<condition>
+				<id1>Cb24f5531378b4fc2a7980e8fbd179bc</id1>
+				<id2>Cf8c4039a116a1c97d56cf73f8500befb</id2>
+				<id3>d6ca5f8aadf64425b87e232acc0eee</id3>
+				<id4>59adff2e72e4476880042f600b1060</id4>
+				<id5>Cf8c4039a116a1c97d56cf73f8500befb</id5>
+				<name />
+				<comment />
+				<flags user_units="1" edit="1" visible="1" />
+				<atom>
+					<group>Group::CSFONT</group>
+					<token>CSFONT::BaseFontName</token>
+					<operator>OP::equal</operator>
+					<data>
+						<text>
+							<value>Helvetica</value>
+						</text>
+					</data>
+				</atom>
+			</condition>
+		</conditions>
+		<rules>
+			<rule>
+				<id1>Rc9d7ab15de804a37834cb475c5ceee8</id1>
+				<id2>Rf671b38246b70901683961d5dded5b56</id2>
+				<id3>dedeebbd579c42118477690ee1ccdf</id3>
+				<id4>70c03e0938af4c74b17d889aad613d</id4>
+				<id5>R9d4c5ef4291a909bab3deb8d606b8ba3</id5>
+				<name>Golem Research - Helvetica text below 5 pt</name>
+				<comment />
+				<flags analysis="17" condition_logic="0" ignore_objects="0" edit="1" visible="1" />
+				<creation>D:20261205095617+09'00'</creation>
+				<modification>D:20261205181423+09'00'</modification>
+				<report_no_match />
+				<proc_steps_options />
+				<outpuintent_scope>0</outpuintent_scope>
+				<conditions>
+					<condition>C723b98f049644317af91fbe56d0dd56</condition>
+					<condition>Cb24f5531378b4fc2a7980e8fbd179bc</condition>
+				</conditions>
+			</rule>
+		</rules>
+		<rulesets>
+			<ruleset>
+				<id1>Sffdbde80d4f546a8961b0112f58dbe6</id1>
+				<id2>S855bf1c528d2c7a010b6b0c36ebeb9d4</id2>
+				<id3>a8c204462767404b90a65a2a5c7484</id3>
+				<id4>8c524d092a9b4c5bbf6be6ec6d4c5c</id4>
+				<id5>S855bf1c528d2c7a010b6b0c36ebeb9d4</id5>
+				<name>SSS_RULESET_DEF_NAME</name>
+				<comment>SSS_RULESET_DEF_NAME</comment>
+				<flags edit="1" visible="1" dict="1" />
+				<rules>
+					<rule check_severity="2" check_timing="2">Rc9d7ab15de804a37834cb475c5ceee8</rule>
+				</rules>
+			</ruleset>
+		</rulesets>
+		<fixups>
+		</fixups>
+		<fixupsets>
+		</fixupsets>
+		<actions>
+		</actions>
+		<quickfixes>
+		</quickfixes>
+		<profiles>
+			<profile>
+				<id1>Pe7104d5ceb2a48f0912dd344fdb97fc</id1>
+				<id2>P6edc4c6708ff7ff48d8ca50acae4c6c1</id2>
+				<id3>0b6fe918070d44dca277e4e9e72493</id3>
+				<id4>86325c3bd10c4d04aedf4d715d60d6</id4>
+				<id5>Pa2b49ea25ad6291519c85e755a7d6fe9</id5>
+				<name>Golem Research Digest Severity Control</name>
+				<comment />
+				<flags edit="1" visible="1" />
+				<creation>D:20261205101227+09'00'</creation>
+				<modification>D:20261205181423+09'00'</modification>
+				<aar_template />
+				<pdfstd>
+					<pdfx convert="0" />
+					<pdfa convert="0" />
+					<pdfe convert="0" />
+					<outcond />
+					<trapped>0</trapped>
+					<oioptions>0</oioptions>
+				</pdfstd>
+				<pdfstdemb>
+					<pdfx convert="0" />
+					<pdfa convert="0" />
+					<pdfe convert="0" />
+					<outcond />
+					<trapped>0</trapped>
+					<oioptions>0</oioptions>
+					<afrelationship set_relationship="0" />
+				</pdfstdemb>
+				<wizard>
+				</wizard>
+				<rulesets>
+					<ruleset>Sffdbde80d4f546a8961b0112f58dbe6</ruleset>
+				</rulesets>
+				<fixupsets>
+				</fixupsets>
+			</profile>
+		</profiles>
+		<metaprofs>
+		</metaprofs>
+		<profgroups>
+		</profgroups>
+	</package>
+</pdfpreflight>

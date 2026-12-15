@@ -1,0 +1,16 @@
+import std::Test::Spec
+import std::Test::Assert
+
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+-- 実際の値を先に書いてしまった
+viaAssert :: Unit -> <Fail> Unit
+viaAssert () = assertEqual "add" (add 2 2) 5
+
+viaShould :: Unit -> <Fail> Unit
+viaShould () = shouldBe (add 2 2) 5
+
+orderTests :: TestTree
+orderTests =
+  describe "order" [it "assertEqual" viaAssert, it "shouldBe" viaShould]

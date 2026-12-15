@@ -1,0 +1,17 @@
+scope	path	bytes
+sender	Package Probe.indd	1089536
+sender	Package.icma	173637
+sender	~body~yy$xo_.idlk	128
+sender	Body.icml	25865
+sender	Package.injb	927
+sender	Outbound.icap	43138
+sender	Return.idap	43361
+recipient	Outbound.icap	43138
+recipient	Return.idap	43361
+InCopy展開先	Package.icma	173637
+InCopy展開先	Return_Manifest.injb	1591
+InCopy展開先	Package.xml	509
+InCopy展開先	content/Body.icml	30287
+InCopy展開先	META-INF/metadata.xml	14024
+InCopy展開先	Package.injb	927
+InCopy展開先	Manifest.injb	463

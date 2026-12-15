@@ -1,0 +1,2 @@
+{"code":"E02101","severity":"error","message":"type mismatch: expected `Int`, found `Rat`","span":{"file":"half.emet","line":2,"column":10,"start":32,"end":37},"help":null,"related":[]}
+{"code":"E02101","severity":"error","message":"type mismatch: expected `Int`, found `Rat`","span":{"file":"half.emet","line":5,"column":11,"start":73,"end":78},"help":null,"related":[]}

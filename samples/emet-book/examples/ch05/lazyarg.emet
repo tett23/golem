@@ -1,0 +1,7 @@
+pub orElse :: Maybe Int -> lazy Int -> Int
+orElse (Just x) _ = x
+orElse Nothing d = d
+
+pub strictOrElse :: Maybe Int -> Int -> Int
+strictOrElse (Just x) _ = x
+strictOrElse Nothing d = d

@@ -6,8 +6,10 @@ import CSTSpec qualified
 import CrlfSpec qualified
 import DivSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import GreenConvertSpec qualified
 import LabelSafetySpec qualified
 import LowerSpec qualified
+import MemoRepeatSpec qualified
 import ParserSpec qualified
 import QuoteSpec qualified
 import SourceSettingsSpec qualified
@@ -15,4 +17,4 @@ import SplatEscapeSpec qualified
 import Test.Tasty
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CrlfSpec.tests, CSTSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests])

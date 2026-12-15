@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `Int`, found `(Int, Int)`
+  --> mismatch.emet:2:14
+  |
+2 | pairUp n s = (twice n, twice s)
+  |              ^^^^^^^^^^^^^^^^^^

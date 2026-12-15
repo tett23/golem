@@ -1,6 +1,6 @@
 # ADR 0009: 構文の段階の診断コード
 
-Status: superseded [{"by":["docs/golem-parser/adr/0013-splat-after-keyword-arguments.md"],"part":"G01019 の条件とメッセージ"},{"by":[],"part":"既知の問題の 4","kind":"note","note":"evaluateLoose は構文のエラーのあるファイルでは評価の diagnostic を返さないので、G01020 は二度出ない"},{"part":"原稿の CRLF と G01003","by":["docs/adr/0685-read-manuscripts-with-crlf.md"],"kind":"replace"}]
+Status: superseded [{"by":["docs/golem-parser/adr/0013-splat-after-keyword-arguments.md"],"part":"G01019 の条件とメッセージ"},{"by":[],"part":"既知の問題の 4","kind":"note","note":"evaluateLoose は構文のエラーのあるファイルでは評価の diagnostic を返さないので、G01020 は二度出ない"},{"part":"原稿の CRLF と G01003","by":["docs/adr/0685-read-manuscripts-with-crlf.md"],"kind":"replace"},{"part":"G01003 の修正案を付けるファイル","by":["docs/adr/0713-offer-the-fmt-fix-of-g01003-only-for-files-fmt-formats.md"],"kind":"supplement"}]
 
 ## 文脈
 

@@ -1,0 +1,621 @@
+{
+  "fixedSeed": "golem-nl-native-2026-12-06-v1",
+  "inputDigests": {
+    "wiki": "fb4f84fbb9fb3ef477a3051dc49af94e157b3622ad86bf451d7b34b1f2a9b38f",
+    "celex": "8ceba32009c5439e2e882cac37aa29efedfbe4582dddd04bca9778d3f68c2231",
+    "loan": "9cab658b30011454454115d7c2c4e53602826e745c8c737821edf5a0892c17de"
+  },
+  "trainingWords": 476285,
+  "validationWords": {
+    "wiki": 12000,
+    "celex": 12000
+  },
+  "trainingBySource": {
+    "sampledWiki": 400000,
+    "sampledCELEX": 234329,
+    "matchedWiki": 406374,
+    "matchedCELEX": 234329,
+    "agreed": 160711,
+    "disagreed": 3707
+  },
+  "baselineCaveat": "Reference training membership for fresh splits is unknown; only the native table split is verified.",
+  "validateResults": {
+    "Wiktionary": {
+      "hyphUtf8": {
+        "words": 12000,
+        "fp": 816,
+        "fn": 806,
+        "gold": 34035
+      },
+      "fourTable": {
+        "words": 12000,
+        "fp": 594,
+        "fn": 385,
+        "gold": 34035
+      }
+    },
+    "CELEX": {
+      "hyphUtf8": {
+        "words": 12000,
+        "fp": 230,
+        "fn": 458,
+        "gold": 30129
+      },
+      "fourTable": {
+        "words": 12000,
+        "fp": 504,
+        "fn": 645,
+        "gold": 30129
+      }
+    }
+  },
+  "candidates": [
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0,
+      "tally": {
+        "words": 12000,
+        "fp": 153,
+        "fn": 424,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 129,
+        "fn": 472,
+        "gold": 30129
+      },
+      "patterns": 17753,
+      "bytes": 117744
+    },
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0.65,
+      "tally": {
+        "words": 12000,
+        "fp": 142,
+        "fn": 431,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 121,
+        "fn": 484,
+        "gold": 30129
+      },
+      "patterns": 17286,
+      "bytes": 114734
+    },
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0.75,
+      "tally": {
+        "words": 12000,
+        "fp": 142,
+        "fn": 436,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 115,
+        "fn": 495,
+        "gold": 30129
+      },
+      "patterns": 16680,
+      "bytes": 110699
+    },
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0.8,
+      "tally": {
+        "words": 12000,
+        "fp": 137,
+        "fn": 458,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 110,
+        "fn": 510,
+        "gold": 30129
+      },
+      "patterns": 15916,
+      "bytes": 105536
+    },
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0.85,
+      "tally": {
+        "words": 12000,
+        "fp": 131,
+        "fn": 609,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 101,
+        "fn": 616,
+        "gold": 30129
+      },
+      "patterns": 13589,
+      "bytes": 89410
+    },
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0.9,
+      "tally": {
+        "words": 12000,
+        "fp": 118,
+        "fn": 780,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 93,
+        "fn": 773,
+        "gold": 30129
+      },
+      "patterns": 11758,
+      "bytes": 76971
+    },
+    {
+      "name": "compact",
+      "profile": [
+        [
+          1,
+          4,
+          1,
+          15,
+          3
+        ],
+        [
+          2,
+          5,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          6,
+          1,
+          12,
+          3
+        ],
+        [
+          2,
+          7,
+          2,
+          1,
+          2
+        ]
+      ],
+      "threshold": 0.95,
+      "tally": {
+        "words": 12000,
+        "fp": 106,
+        "fn": 1272,
+        "gold": 34035
+      },
+      "celex": {
+        "words": 12000,
+        "fp": 85,
+        "fn": 1161,
+        "gold": 30129
+      },
+      "patterns": 9351,
+      "bytes": 60865
+    }
+  ],
+  "selected": {
+    "name": "compact",
+    "profile": [
+      [
+        1,
+        4,
+        1,
+        15,
+        3
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        12,
+        3
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ]
+    ],
+    "threshold": 0.65,
+    "tally": {
+      "words": 12000,
+      "fp": 142,
+      "fn": 431,
+      "gold": 34035
+    },
+    "celex": {
+      "words": 12000,
+      "fp": 121,
+      "fn": 484,
+      "gold": 30129
+    },
+    "patterns": 17286,
+    "bytes": 114734
+  },
+  "sha256": "e0a895e12d31317eca4ebcc21cf14546d4a4b225a7d370ae21ae75f8e2920d84",
+  "fixed": {
+    "name": "compact",
+    "profile": [
+      [
+        1,
+        4,
+        1,
+        15,
+        3
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        12,
+        3
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ]
+    ],
+    "threshold": 0,
+    "tally": {
+      "words": 12000,
+      "fp": 153,
+      "fn": 424,
+      "gold": 34035
+    },
+    "celex": {
+      "words": 12000,
+      "fp": 129,
+      "fn": 472,
+      "gold": 30129
+    },
+    "patterns": 17753,
+    "bytes": 117744
+  },
+  "fixedSha256": "7d6bdd454c13e1212c13aa96551bad5be1f32a9c6635081acd7d24ca1eb49476",
+  "test": {
+    "Wiktionary-only": {
+      "hyphUtf8": {
+        "words": 12000,
+        "fp": 1283,
+        "fn": 1332,
+        "gold": 38139
+      },
+      "fourTable": {
+        "words": 12000,
+        "fp": 841,
+        "fn": 463,
+        "gold": 38139
+      },
+      "fixedCompact": {
+        "words": 12000,
+        "fp": 145,
+        "fn": 552,
+        "gold": 38139
+      },
+      "singleTable": {
+        "words": 12000,
+        "fp": 144,
+        "fn": 558,
+        "gold": 38139
+      }
+    },
+    "CELEX-only": {
+      "hyphUtf8": {
+        "words": 8674,
+        "fp": 264,
+        "fn": 694,
+        "gold": 24961
+      },
+      "fourTable": {
+        "words": 8674,
+        "fp": 619,
+        "fn": 811,
+        "gold": 24961
+      },
+      "fixedCompact": {
+        "words": 8674,
+        "fp": 70,
+        "fn": 482,
+        "gold": 24961
+      },
+      "singleTable": {
+        "words": 8674,
+        "fp": 68,
+        "fn": 484,
+        "gold": 24961
+      }
+    },
+    "Wiktionary-shared": {
+      "hyphUtf8": {
+        "words": 12000,
+        "fp": 190,
+        "fn": 124,
+        "gold": 27890
+      },
+      "fourTable": {
+        "words": 12000,
+        "fp": 271,
+        "fn": 220,
+        "gold": 27890
+      },
+      "fixedCompact": {
+        "words": 12000,
+        "fp": 130,
+        "fn": 263,
+        "gold": 27890
+      },
+      "singleTable": {
+        "words": 12000,
+        "fp": 121,
+        "fn": 272,
+        "gold": 27890
+      }
+    },
+    "loanwords": {
+      "hyphUtf8": {
+        "words": 1112,
+        "fp": 141,
+        "fn": 126,
+        "gold": 2091
+      },
+      "fourTable": {
+        "words": 1112,
+        "fp": 117,
+        "fn": 121,
+        "gold": 2091
+      },
+      "fixedCompact": {
+        "words": 1112,
+        "fp": 61,
+        "fn": 122,
+        "gold": 2091
+      },
+      "singleTable": {
+        "words": 1112,
+        "fp": 59,
+        "fn": 123,
+        "gold": 2091
+      }
+    },
+    "CELEX-shared": {
+      "hyphUtf8": {
+        "words": 12000,
+        "fp": 174,
+        "fn": 246,
+        "gold": 28028
+      },
+      "fourTable": {
+        "words": 12000,
+        "fp": 323,
+        "fn": 410,
+        "gold": 28028
+      },
+      "fixedCompact": {
+        "words": 12000,
+        "fp": 121,
+        "fn": 392,
+        "gold": 28028
+      },
+      "singleTable": {
+        "words": 12000,
+        "fp": 112,
+        "fn": 401,
+        "gold": 28028
+      }
+    }
+  },
+  "checks": 236502
+}

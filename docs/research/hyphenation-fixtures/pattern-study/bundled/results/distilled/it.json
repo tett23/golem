@@ -1,0 +1,124 @@
+{
+  "tag": "it",
+  "threshold": 4,
+  "checks": 25180,
+  "training": 99765,
+  "patterns": 823,
+  "comparisons": [
+    {
+      "corpus": "heldout",
+      "baseline": {
+        "words": 2347,
+        "gold": 6473,
+        "predicted": 6353,
+        "fp": 10,
+        "fn": 130,
+        "wordsFP": 10,
+        "wordsFN": 125,
+        "exact": 2219
+      },
+      "candidate": {
+        "words": 2347,
+        "gold": 6473,
+        "predicted": 6378,
+        "fp": 2,
+        "fn": 97,
+        "wordsFP": 2,
+        "wordsFN": 97,
+        "exact": 2250
+      }
+    },
+    {
+      "corpus": "fresh",
+      "baseline": {
+        "words": 1617,
+        "gold": 4511,
+        "predicted": 4417,
+        "fp": 3,
+        "fn": 97,
+        "wordsFP": 3,
+        "wordsFN": 96,
+        "exact": 1520
+      },
+      "candidate": {
+        "words": 1617,
+        "gold": 4511,
+        "predicted": 4438,
+        "fp": 0,
+        "fn": 73,
+        "wordsFP": 0,
+        "wordsFN": 71,
+        "exact": 1546
+      }
+    },
+    {
+      "corpus": "confirmation",
+      "baseline": {
+        "words": 3680,
+        "gold": 10135,
+        "predicted": 9921,
+        "fp": 10,
+        "fn": 224,
+        "wordsFP": 10,
+        "wordsFN": 218,
+        "exact": 3457
+      },
+      "candidate": {
+        "words": 3680,
+        "gold": 10135,
+        "predicted": 9974,
+        "fp": 0,
+        "fn": 161,
+        "wordsFP": 0,
+        "wordsFN": 158,
+        "exact": 3522
+      }
+    },
+    {
+      "corpus": "novel",
+      "baseline": {
+        "words": 4000,
+        "gold": 12685,
+        "predicted": 12407,
+        "fp": 41,
+        "fn": 319,
+        "wordsFP": 38,
+        "wordsFN": 305,
+        "exact": 3689
+      },
+      "candidate": {
+        "words": 4000,
+        "gold": 12685,
+        "predicted": 12433,
+        "fp": 30,
+        "fn": 282,
+        "wordsFP": 28,
+        "wordsFN": 273,
+        "exact": 3713
+      }
+    },
+    {
+      "corpus": "blind-remainder",
+      "baseline": {
+        "words": 946,
+        "gold": 2957,
+        "predicted": 2897,
+        "fp": 11,
+        "fn": 71,
+        "wordsFP": 10,
+        "wordsFN": 66,
+        "exact": 876
+      },
+      "candidate": {
+        "words": 946,
+        "gold": 2957,
+        "predicted": 2905,
+        "fp": 8,
+        "fn": 60,
+        "wordsFP": 8,
+        "wordsFN": 58,
+        "exact": 884
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+import book::*
+emet :: Book
+emet = Book { title = "Emet", pages = 200, price = 3000 }
+emet.title
+label emet
+discount 0.1 emet
+Book "Emet" 200 3000 == emet

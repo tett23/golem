@@ -1,0 +1,5 @@
+[PASS] doctest/line_2
+[PASS] doctest/line_4
+
+Summary (seed=1, jobs=1): 2 passed, 0 failed, 0 skipped (2 total)
+exit=0

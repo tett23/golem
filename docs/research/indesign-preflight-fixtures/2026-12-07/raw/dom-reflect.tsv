@@ -1,0 +1,224 @@
+enum	PreflightRuleFlag	RULE_IS_DISABLED	RULE_IS_DISABLED
+enum	PreflightRuleFlag	RETURN_AS_ERROR	RETURN_AS_ERROR
+enum	PreflightRuleFlag	RETURN_AS_WARNING	RETURN_AS_WARNING
+enum	PreflightRuleFlag	RETURN_AS_INFORMATIONAL	RETURN_AS_INFORMATIONAL
+enum	RuleDataType	INTEGER_DATA_TYPE	INTEGER_DATA_TYPE
+enum	RuleDataType	SHORT_INTEGER_DATA_TYPE	SHORT_INTEGER_DATA_TYPE
+enum	RuleDataType	REAL_DATA_TYPE	REAL_DATA_TYPE
+enum	RuleDataType	STRING_DATA_TYPE	STRING_DATA_TYPE
+enum	RuleDataType	BOOLEAN_DATA_TYPE	BOOLEAN_DATA_TYPE
+enum	RuleDataType	OBJECT_DATA_TYPE	OBJECT_DATA_TYPE
+enum	RuleDataType	LIST_DATA_TYPE	LIST_DATA_TYPE
+enum	PreflightScopeOptions	PREFLIGHT_ALL_PAGES	PREFLIGHT_ALL_PAGES
+enum	PreflightScopeOptions	PREFLIGHT_SELECTED_DOCUMENTS	PREFLIGHT_SELECTED_DOCUMENTS
+enum	PreflightScopeOptions	PREFLIGHT_ALL_DOCUMENTS	PREFLIGHT_ALL_DOCUMENTS
+enum	PreflightLayerOptions	PREFLIGHT_ALL_LAYERS	PREFLIGHT_ALL_LAYERS
+enum	PreflightLayerOptions	PREFLIGHT_VISIBLE_LAYERS	PREFLIGHT_VISIBLE_LAYERS
+enum	PreflightLayerOptions	PREFLIGHT_VISIBLE_PRINTABLE_LAYERS	PREFLIGHT_VISIBLE_PRINTABLE_LAYERS
+enum	PreflightProfileOptions	USE_EMBEDDED_PROFILE	USE_EMBEDDED_PROFILE
+enum	PreflightProfileOptions	USE_WORKING_PROFILE	USE_WORKING_PROFILE
+reflect	PreflightProfile	property	name	readwrite	string	[基本]	
+reflect	PreflightProfile	property	description	readwrite	string	このプロファイルは、デフォルトプロファイルとして提供されています。次の条件はエラーとして処理されます :  + リンクされたアイテムが見つからないか、変更されています。  + テキストがオーバーセットになっています。  + 環境にないフォントがテキストに適用されています。  + ライブキャプションが未解決です。	
+reflect	PreflightProfile	property	id	readwrite	number	155	
+reflect	PreflightProfile	property	label	readwrite	string		
+reflect	PreflightProfile	property	isValid	readwrite	boolean	true	
+reflect	PreflightProfile	property	parent	readwrite	Application	object:Application	
+reflect	PreflightProfile	property	index	readwrite	number	0	
+reflect	PreflightProfile	property	properties	readwrite	[object Object]	object:Object	
+reflect	PreflightProfile	property	events	readwrite	Events	object:Events	
+reflect	PreflightProfile	property	eventListeners	readwrite	EventListeners	object:EventListeners	
+reflect	PreflightProfile	property	preflightProfileRules	readwrite	PreflightProfileRules	object:PreflightProfileRules	
+reflect	PreflightProfile	property	preflightRuleInstances	readwrite	PreflightRuleInstances	object:PreflightRuleInstances	
+reflect	PreflightProfile	property	isValid	readwrite	boolean	true	
+reflect	PreflightProfile	method	remove		any		
+reflect	PreflightProfile	method	duplicate		any		
+reflect	PreflightProfile	method	update		any		
+reflect	PreflightProfile	method	unembed		any		
+reflect	PreflightProfile	method	save		any		
+reflect	PreflightProfile	method	insertLabel		any		
+reflect	PreflightProfile	method	extractLabel		any		
+reflect	PreflightProfile	method	toSource		string		
+reflect	PreflightProfile	method	getElements		any		
+reflect	PreflightProfile	method	toSpecifier		string		
+reflect	PreflightProfile	method	addEventListener		any		
+reflect	PreflightProfile	method	removeEventListener		any		
+reflect	PreflightProfile	method	==		boolean		
+reflect	PreflightProfile	method	===		boolean		
+reflect	PreflightProfile	method	toSource		string		
+reflect	PreflightProfile	method	getElements		any		
+reflect	PreflightProfile	method	toSpecifier		string		
+reflect	PreflightProfileRule	property	name	readwrite	string	ADBE_BlankPages	
+reflect	PreflightProfileRule	property	id	readwrite	string	ADBE_BlankPages	
+reflect	PreflightProfileRule	property	description	readwrite	string	白紙	
+reflect	PreflightProfileRule	property	flag	readwrite	Enumerator	RULE_IS_DISABLED	
+reflect	PreflightProfileRule	property	label	readwrite	string		
+reflect	PreflightProfileRule	property	isValid	readwrite	boolean	true	
+reflect	PreflightProfileRule	property	parent	readwrite	PreflightProfile	object:PreflightProfile	
+reflect	PreflightProfileRule	property	index	readwrite	number	0	
+reflect	PreflightProfileRule	property	properties	readwrite	[object Object]	object:Object	
+reflect	PreflightProfileRule	property	events	readwrite	Events	object:Events	
+reflect	PreflightProfileRule	property	eventListeners	readwrite	EventListeners	object:EventListeners	
+reflect	PreflightProfileRule	property	ruleDataObjects	readwrite	RuleDataObjects	object:RuleDataObjects	
+reflect	PreflightProfileRule	property	isValid	readwrite	boolean	true	
+reflect	PreflightProfileRule	method	remove		any		
+reflect	PreflightProfileRule	method	insertLabel		any		
+reflect	PreflightProfileRule	method	extractLabel		any		
+reflect	PreflightProfileRule	method	toSource		string		
+reflect	PreflightProfileRule	method	getElements		any		
+reflect	PreflightProfileRule	method	toSpecifier		string		
+reflect	PreflightProfileRule	method	addEventListener		any		
+reflect	PreflightProfileRule	method	removeEventListener		any		
+reflect	PreflightProfileRule	method	==		boolean		
+reflect	PreflightProfileRule	method	===		boolean		
+reflect	PreflightProfileRule	method	toSource		string		
+reflect	PreflightProfileRule	method	getElements		any		
+reflect	PreflightProfileRule	method	toSpecifier		string		
+reflect	RuleDataObject	property	name	readwrite	string	ignore_master	
+reflect	RuleDataObject	property	dataType	readwrite	Enumerator	BOOLEAN_DATA_TYPE	
+reflect	RuleDataObject	property	id	readwrite	string	ignore_master	
+reflect	RuleDataObject	property	dataValue	readwrite	boolean	true	
+reflect	RuleDataObject	property	isValid	readwrite	boolean	true	
+reflect	RuleDataObject	property	parent	readwrite	PreflightRuleInstance	object:PreflightRuleInstance	
+reflect	RuleDataObject	property	index	readwrite	number	0	
+reflect	RuleDataObject	property	properties	readwrite	[object Object]	object:Object	
+reflect	RuleDataObject	property	events	readwrite	Events	object:Events	
+reflect	RuleDataObject	property	eventListeners	readwrite	EventListeners	object:EventListeners	
+reflect	RuleDataObject	property	isValid	readwrite	boolean	true	
+reflect	RuleDataObject	method	remove		any		
+reflect	RuleDataObject	method	toSource		string		
+reflect	RuleDataObject	method	getElements		any		
+reflect	RuleDataObject	method	toSpecifier		string		
+reflect	RuleDataObject	method	addEventListener		any		
+reflect	RuleDataObject	method	removeEventListener		any		
+reflect	RuleDataObject	method	==		boolean		
+reflect	RuleDataObject	method	===		boolean		
+reflect	RuleDataObject	method	toSource		string		
+reflect	RuleDataObject	method	getElements		any		
+reflect	RuleDataObject	method	toSpecifier		string		
+reflect	app.preflightOptions	property	preflightScope	readwrite	any	error:この要求に対して無効なオブジェクトです。	
+reflect	app.preflightOptions	property	preflightWhichLayers	readwrite	Enumerator	PREFLIGHT_VISIBLE_PRINTABLE_LAYERS	
+reflect	app.preflightOptions	property	preflightIncludeObjectsOnPasteboard	readwrite	boolean	false	
+reflect	app.preflightOptions	property	preflightIncludeNonprintingObjects	readwrite	boolean	false	
+reflect	app.preflightOptions	property	preflightProfilePolicy	readwrite	Enumerator	USE_EMBEDDED_PROFILE	
+reflect	app.preflightOptions	property	preflightWorkingProfile	readwrite	string	[基本]	
+reflect	app.preflightOptions	property	preflightEmbedWorkingProfile	readwrite	boolean	false	
+reflect	app.preflightOptions	property	preflightOff	readwrite	boolean	false	
+reflect	app.preflightOptions	property	isValid	readwrite	boolean	true	
+reflect	app.preflightOptions	property	parent	readwrite	Application	object:Application	
+reflect	app.preflightOptions	property	properties	readwrite	[object Object]	object:Object	
+reflect	app.preflightOptions	property	events	readwrite	Events	object:Events	
+reflect	app.preflightOptions	property	eventListeners	readwrite	EventListeners	object:EventListeners	
+reflect	app.preflightOptions	property	isValid	readwrite	boolean	true	
+reflect	app.preflightOptions	method	toSource		string		
+reflect	app.preflightOptions	method	getElements		any		
+reflect	app.preflightOptions	method	toSpecifier		string		
+reflect	app.preflightOptions	method	addEventListener		any		
+reflect	app.preflightOptions	method	removeEventListener		any		
+reflect	app.preflightOptions	method	==		boolean		
+reflect	app.preflightOptions	method	===		boolean		
+reflect	app.preflightOptions	method	toSource		string		
+reflect	app.preflightOptions	method	getElements		any		
+reflect	app.preflightOptions	method	toSpecifier		string		
+reflect	app	method	unpackageUCF		any		
+reflect	app	method	packageUCF		any		
+reflect	app	method	loadPreflightProfile		any		
+reflect	app	method	exportFolioToPackage		any		
+reflect	app	method	exportFolioToDirectoryPackage		any		
+appprop	linkedStoryOptions	LinkedStoryOption
+appprop	linkedPageItemOptions	LinkedPageItemOption
+appprop	linkingPreferences	LinkingPreference
+appprop	httpLinkConnectionManager	HttpLinkConnectionManagerObject
+appprop	pdfExportPreferences	PDFExportPreference
+appprop	interactivePDFExportPreferences	InteractivePDFExportPreference
+appprop	preflightOptions	PreflightOption
+appprop	preflightBookOptions	PreflightBookOption
+appprop	allPreflightObjectTypes	OTBook,OTDocument,OTSpread,OTPage,OTDocumentLayer,OTPageItem,OTGraphic,OTImage,OTPDF,OTEPS,OTINDD,OTTextFrame,OTTextColumn,OTGroup,OTStory,OTSpreadLayer,OTGraphicFrame,OTTextContent,OTSwatch,OTCharStyle,OTParaStyle,OTObjectStyle,OTWaxRun,OTTextParcel,OTArtworkMark,OTArtworkGroup,OTTableModel,OTTableFrame,OTTableCell,OTTextFootnote,OTTextNote,OTTextOtherWaxOwner,OTTextInline,OTTableStyle,OTTableCellStyle,OTTableFrameCell,OTTOPFrame,OTArtworkContext,OTTextRange,OTXRefInText,OTTableArea,OTTableFrameArea,OTTextCharacter,OTSpelling,OTTextFrameWithLink,OTStoryList,OTSwatchList,OTCharStyleList,OTParaStyleList,OTObjectStyleList,OTTableStyleList,OTTableCellStyleList,OTWaxRunAdornment,OTTrackedChange,OTMedia,OTPageItemWithLink,OTEPSTextItem,OTXMLElement,OTSVG
+appprop	allPreflightRuleCategories	カラー,ドキュメント,リンク,画像とオブジェクト,テキスト
+appprop	allPreflightRuleIDs	ADBE_BlankPages,ADBE_BleedSlug,ADBE_BleedTrimHazard,ADBE_CMYPlates,ADBE_Colorspace,ADBE_ConditionIndicators,ADBE_CrossReferences,ADBE_FontUsage,ADBE_HiddenPageItem,ADBE_ImageColorManagement,ADBE_ImageResolution,ADBE_InaccessibleUrlLinks,ADBE_InteractiveContent,ADBE_LayerVisibility,ADBE_MathExprPlaceHolders,ADBE_MissingFonts,ADBE_MissingGlyph,ADBE_MissingModifiedGraphics,ADBE_MultiPageSizes,ADBE_OPI,ADBE_Overprint,ADBE_OversetText,ADBE_PageCount,ADBE_PageSizeOrientation,ADBE_Registration,ADBE_ScaledGraphics,ADBE_ScaledType,ADBE_SmallText,ADBE_SpanColumns,ADBE_SpellCheck,ADBE_SpotColorSetup,ADBE_StrokeRequirements,ADBE_TextOverrides,ADBE_TrackedChange,ADBE_TransparencyBlending,ADBE_TransparencyUsage,ADBE_UnresolvedCaption,ADBE_WhiteOverprint
+appprop	inks	Inks
+appprop	mixedInks	MixedInks
+appprop	mixedInkGroups	MixedInkGroups
+appprop	pdfExportPresets	PDFExportPresets
+appprop	flattenerPresets	FlattenerPresets
+appprop	preflightProfiles	PreflightProfiles
+appprop	preflightRules	PreflightRules
+appprop	preflightProcesses	PreflightProcesses
+reflect	document.preflightOptions	property	preflightScope	readwrite	Enumerator	PREFLIGHT_ALL_PAGES	
+reflect	document.preflightOptions	property	preflightWhichLayers	readwrite	Enumerator	PREFLIGHT_VISIBLE_PRINTABLE_LAYERS	
+reflect	document.preflightOptions	property	preflightIncludeObjectsOnPasteboard	readwrite	boolean	false	
+reflect	document.preflightOptions	property	preflightIncludeNonprintingObjects	readwrite	boolean	false	
+reflect	document.preflightOptions	property	preflightProfilePolicy	readwrite	Enumerator	USE_EMBEDDED_PROFILE	
+reflect	document.preflightOptions	property	preflightWorkingProfile	readwrite	string	[基本]	
+reflect	document.preflightOptions	property	preflightEmbedWorkingProfile	readwrite	any	error:この要求に対して無効なオブジェクトです。	
+reflect	document.preflightOptions	property	preflightOff	readwrite	boolean	false	
+reflect	document.preflightOptions	property	isValid	readwrite	boolean	true	
+reflect	document.preflightOptions	property	parent	readwrite	Document	object:Document	
+reflect	document.preflightOptions	property	properties	readwrite	[object Object]	object:Object	
+reflect	document.preflightOptions	property	events	readwrite	Events	object:Events	
+reflect	document.preflightOptions	property	eventListeners	readwrite	EventListeners	object:EventListeners	
+reflect	document.preflightOptions	property	isValid	readwrite	boolean	true	
+reflect	document.preflightOptions	method	toSource		string		
+reflect	document.preflightOptions	method	getElements		any		
+reflect	document.preflightOptions	method	toSpecifier		string		
+reflect	document.preflightOptions	method	addEventListener		any		
+reflect	document.preflightOptions	method	removeEventListener		any		
+reflect	document.preflightOptions	method	==		boolean		
+reflect	document.preflightOptions	method	===		boolean		
+reflect	document.preflightOptions	method	toSource		string		
+reflect	document.preflightOptions	method	getElements		any		
+reflect	document.preflightOptions	method	toSpecifier		string		
+docmethod	exportStrokeStyles		
+docmethod	placeAndLink		
+docmethod	exportFile		
+docmethod	asynchronousExportFile		
+docmethod	exportPageItemsSelectionToSnippet		
+docmethod	exportPageItemsToSnippet		
+docmethod	createHyperlinkQRCode		
+docmethod	packageForPrint		
+docmethod	exportForCloudLibrary		
+docprop	linkedStoryOptions	LinkedStoryOption
+docprop	linkedPageItemOptions	LinkedPageItemOption
+docprop	preflightOptions	PreflightOption
+docprop	inks	Inks
+docprop	trapPresets	TrapPresets
+docprop	links	Links
+docprop	mixedInks	MixedInks
+docprop	mixedInkGroups	MixedInkGroups
+docprop	hyperlinks	Hyperlinks
+docprop	hyperlinkPageItemSources	HyperlinkPageItemSources
+docprop	hyperlinkTextSources	HyperlinkTextSources
+docprop	hyperlinkTextDestinations	HyperlinkTextDestinations
+docprop	hyperlinkPageDestinations	HyperlinkPageDestinations
+docprop	hyperlinkExternalPageDestinations	HyperlinkExternalPageDestinations
+docprop	hyperlinkURLDestinations	HyperlinkURLDestinations
+docprop	preflightProfiles	PreflightProfiles
+reflect	PreflightProcess	property	targetObject	readwrite	Document	object:Document	
+reflect	PreflightProcess	property	appliedProfile	readwrite	PreflightProfile	object:PreflightProfile	
+reflect	PreflightProcess	property	description	readwrite	string	State: Results complete  Database: 20 nodes; 20 links; 278600 bytes  Performance:   8.2 ms setting up;   4.7 ms expanding nodes;   0.1 ms visiting nodes;   0.0 ms invalidating due to changes;   0.0 ms compacting database;   28.7 ms total (includes misc).     	
+reflect	PreflightProcess	property	processResults	readwrite	string	Errors Found (1):             テキストフレーム (R=2)  	
+reflect	PreflightProcess	property	processInventory	readwrite	string	ドキュメント     スプレッド 1        レイヤー           ページアイテム (R=1)        レイヤー           テキストフレーム (R=1)              テキストフレーム                 ページアイテム (R=1)                    テキストフレーム (R=2)                       テキスト (0 文字)                          overset overset overset  (24 文字) (R=1)                          overset overset overset  (24 文字) (R=1)                       ページアイテム (R=1)                         	
+reflect	PreflightProcess	property	aggregatedResults	readwrite	名称未設定-1,[基本],1,テキスト (1),,,,2,オーバーセットテキスト (1),,,,3,テキストフレーム,1,問題: オーバーセットテキスト : 23 文字 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。,問題,オーバーセットテキスト : 23 文字,修復,テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。	名称未設定-1,[基本],1,テキスト (1),,,,2,オーバーセットテキスト (1),,,,3,テキストフレーム,1,問題: オーバーセットテキスト : 23 文字 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。,問題,オーバーセットテキスト : 23 文字,修復,テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。	
+reflect	PreflightProcess	property	isValid	readwrite	boolean	true	
+reflect	PreflightProcess	property	parent	readwrite	Application	object:Application	
+reflect	PreflightProcess	property	index	readwrite	number	0	
+reflect	PreflightProcess	property	properties	readwrite	[object Object]	object:Object	
+reflect	PreflightProcess	property	events	readwrite	Events	object:Events	
+reflect	PreflightProcess	property	eventListeners	readwrite	EventListeners	object:EventListeners	
+reflect	PreflightProcess	property	isValid	readwrite	boolean	true	
+reflect	PreflightProcess	method	remove		any		
+reflect	PreflightProcess	method	waitForProcess		any		
+reflect	PreflightProcess	method	saveReport		any		
+reflect	PreflightProcess	method	toSource		string		
+reflect	PreflightProcess	method	getElements		any		
+reflect	PreflightProcess	method	toSpecifier		string		
+reflect	PreflightProcess	method	addEventListener		any		
+reflect	PreflightProcess	method	removeEventListener		any		
+reflect	PreflightProcess	method	==		boolean		
+reflect	PreflightProcess	method	===		boolean		
+reflect	PreflightProcess	method	toSource		string		
+reflect	PreflightProcess	method	getElements		any		
+reflect	PreflightProcess	method	toSpecifier		string		
+result	Errors Found (1):             テキストフレーム (R=2)  
+aggregated	["\u540D\u79F0\u672A\u8A2D\u5B9A-1", "[\u57FA\u672C]", [[1, "\u30C6\u30AD\u30B9\u30C8 (1)", "", "", []], [2, "\u30AA\u30FC\u30D0\u30FC\u30BB\u30C3\u30C8\u30C6\u30AD\u30B9\u30C8 (1)", "", "", []], [3, "\u30C6\u30AD\u30B9\u30C8\u30D5\u30EC\u30FC\u30E0", "1", "\u554F\u984C: \u30AA\u30FC\u30D0\u30FC\u30BB\u30C3\u30C8\u30C6\u30AD\u30B9\u30C8 : 23 \u6587\u5B57\n\u4FEE\u5FA9: \u30C6\u30AD\u30B9\u30C8\u30D5\u30EC\u30FC\u30E0\u306E\u30B5\u30A4\u30BA\u3092\u5909\u66F4\u3059\u308B\u304B\u3001\u30D5\u30EC\u30FC\u30E0\u306B\u53CE\u307E\u308B\u3088\u3046\u306B\u30C6\u30AD\u30B9\u30C8\u3092\u7DE8\u96C6\u3057\u307E\u3059\u3002\u5FC5\u8981\u306B\u5FDC\u3058\u3066\u3001\u30C6\u30AD\u30B9\u30C8\u30D5\u30EC\u30FC\u30E0\u3092\u30B9\u30C8\u30FC\u30EA\u30FC\u30B9\u30EC\u30C3\u30C9\u306B\u8FFD\u52A0\u3057\u307E\u3059\u3002", [["\u554F\u984C", "\u30AA\u30FC\u30D0\u30FC\u30BB\u30C3\u30C8\u30C6\u30AD\u30B9\u30C8 : 23 \u6587\u5B57"], ["\u4FEE\u5FA9", "\u30C6\u30AD\u30B9\u30C8\u30D5\u30EC\u30FC\u30E0\u306E\u30B5\u30A4\u30BA\u3092\u5909\u66F4\u3059\u308B\u304B\u3001\u30D5\u30EC\u30FC\u30E0\u306B\u53CE\u307E\u308B\u3088\u3046\u306B\u30C6\u30AD\u30B9\u30C8\u3092\u7DE8\u96C6\u3057\u307E\u3059\u3002\u5FC5\u8981\u306B\u5FDC\u3058\u3066\u3001\u30C6\u30AD\u30B9\u30C8\u30D5\u30EC\u30FC\u30E0\u3092\u30B9\u30C8\u30FC\u30EA\u30FC\u30B9\u30EC\u30C3\u30C9\u306B\u8FFD\u52A0\u3057\u307E\u3059\u3002"]]]]]
+saveReport	ok
+saveReportTxt	ok

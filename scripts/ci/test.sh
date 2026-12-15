@@ -5749,6 +5749,31 @@ run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh
 if [ "$CODE" = 1 ] && grep -qF 'only 15 runs' "$WORK/err"; then ok; else
   ng "root ADR 0706 I6: --collect of fewer than 20 runs that ran build fails"
 fi
+# an execution revision that the checkout lacks (the merge commit of a pull
+# request) is fetched with GH_TOKEN, since the checkout keeps no credentials
+# and github.com answers an anonymous fetch from a runner with 403. The token
+# goes in the environment of that one fetch, not in its arguments.
+CP_MISSING=ffffffffffffffffffffffffffffffffffffffff
+sed "s/$CP_REV/$CP_MISSING/g" "$CPG/bin/gh" >"$CPG/bin/gh.new" && mv "$CPG/bin/gh.new" "$CPG/bin/gh" && chmod +x "$CPG/bin/gh"
+CP_REAL_GIT=$(command -v git)
+cat >"$CPG/bin/git" <<FAKE
+#!/bin/sh
+case " \$* " in
+  *" remote get-url origin "*) echo https://github.com/tett23/golem ;;
+  *" fetch "*) { echo "args: \$*"; i=0; while [ "\$i" -lt "\${GIT_CONFIG_COUNT:-0}" ]; do eval "echo \"config: \\\$GIT_CONFIG_KEY_\$i=\\\$GIT_CONFIG_VALUE_\$i\""; i=\$((i + 1)); done; } >>"$CPG/git-fetch.log"; exit 128 ;;
+  *) exec "$CP_REAL_GIT" "\$@" ;;
+esac
+FAKE
+chmod +x "$CPG/bin/git"
+rm -f "$CPG/git-fetch.log"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem GH_TOKEN=test-token-0706 sh "$HERE/ci-critical-path.sh" --collect "$CPG/out-fetch"
+CP_AUTH="config: http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:test-token-0706' | base64 | tr -d '\n')"
+if [ "$CODE" != 0 ] && grep -qF " fetch --no-tags origin $CP_MISSING" "$CPG/git-fetch.log" 2>/dev/null &&
+  grep -qxF "$CP_AUTH" "$CPG/git-fetch.log" && ! grep '^args: ' "$CPG/git-fetch.log" | grep -qF test-token-0706; then ok; else
+  ng "root ADR 0706 I6: --collect fetches a missing execution revision with GH_TOKEN in the environment of that fetch"
+  [ ! -f "$CPG/git-fetch.log" ] || sed 's/^/  git: /' "$CPG/git-fetch.log"
+fi
+rm -f "$CPG/bin/git"
 
 # ---------------------------------------------------------------- the CI of pull requests under five minutes
 # (docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)
@@ -6074,7 +6099,9 @@ CC=$HERE/testdata/ci-checks
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
-    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|'
+    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|' |
+    # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
+    sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
   # root ADR 0670 adds the job of the line-breaking proof
   printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof
 } | LC_ALL=C sort >"$WORK/before"
@@ -7735,6 +7762,52 @@ sed -i.bak '/X4-U-01/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 x4f_bad "a judged file rule without fixtures under --all" --all
 run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
+: >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- output-formats.sh
+# (root ADR 0684 I4): the current output formats of the specification rest
+# on accepted ADRs, and those left to check by hand say so
+OF=$WORK/output-formats
+of_fresh() { # a fake root whose table has one format of accepted ADRs
+  rm -rf "$OF"
+  mkdir -p "$OF/docs/adr" "$OF/docs/golem-x/adr"
+  printf '# ADR 0001: a\n\nStatus: accepted\n' >"$OF/docs/adr/0001-a.md"
+  printf '# ADR 0002: b\n\nStatus: proposed\n' >"$OF/docs/adr/0002-b.md"
+  printf '# ADR 0003: c\n\nStatus: accepted-pending\n' >"$OF/docs/golem-x/adr/0003-c.md"
+  printf '# ADR 0004: d\n\nStatus: superseded [{"by":["docs/adr/0001-a.md"],"part":"x"}]\n' >"$OF/docs/adr/0004-d.md"
+  {
+    printf '# spec\n\n### 出力形式と対応範囲\n\n'
+    printf '| 形式 | 選び方 | 根拠 | 自動で確かめる範囲 | 手で確かめる事項 |\n| --- | --- | --- | --- | --- |\n'
+    printf '| A | `--target a` | [root ADR 0001](adr/0001-a.md)、[root ADR 0004](adr/0004-d.md) | test | なし |\n'
+  } >"$OF/docs/specifications.md"
+}
+of_row() { # ROW: the fake root with ROW added to the table, and a later table
+  of_fresh
+  printf '%s\n' "$1" >>"$OF/docs/specifications.md"
+  printf '\n### next\n\n| x | y |\n| --- | --- |\n| [z](adr/0002-b.md) | w |\n' >>"$OF/docs/specifications.md"
+}
+: >"$WORK/in"
+of_row '| B | `--target b` | [golem-x ADR 0003](golem-x/adr/0003-c.md) | test | the reader on a device |'
+run sh "$HERE/output-formats.sh" "$OF"
+expect "root ADR 0684 I4: formats of accepted ADRs and a pending one with a check by hand pass" 0
+of_row '| B | `--target b` | [root ADR 0002](adr/0002-b.md) | none | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: adr/0002-b.md is proposed' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a format that rests on a proposal alone fails"; fi
+of_row '| B | `--target b` | [golem-x ADR 0003](golem-x/adr/0003-c.md) | test | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: an ADR of the column 根拠 is not implemented yet' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a pending format without its check by hand fails"; fi
+of_row '| B | `--target b` | the code | test | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: the column 根拠 links no ADR' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a format without an ADR fails"; fi
+of_row '| B | `--target b` | [root ADR 0009](adr/0009-none.md) | test | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: adr/0009-none.md does not exist' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a missing ADR fails"; fi
+of_fresh
+printf '# spec\n' >"$OF/docs/specifications.md"
+run sh "$HERE/output-formats.sh" "$OF"
+expect "root ADR 0684 I4: a specification without the table exits with 2" 2
+run sh "$HERE/output-formats.sh" "$HERE/../.."
+expect "root ADR 0684 I4: the formats of the specification rest on accepted ADRs" 0
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"

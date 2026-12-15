@@ -1,0 +1,11 @@
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+pub same :: Eq a => a -> a -> Bool
+same x y = x == y
+
+pub five :: Int
+five = 5
+
+pub right2 :: Bool
+right2 = same five (add 2 3)

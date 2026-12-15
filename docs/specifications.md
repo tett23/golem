@@ -58,6 +58,37 @@ Golem はこの性質をプレーンテキストの上で実現する。
 - 意味内容は全媒体で同一とする。
 - 提示と、ページという概念に由来する派生物（ページ番号、柱[^running-head]、脚注の配置、相互参照の実現形）は媒体ごとに分岐する。
 
+### 出力形式と対応範囲
+
+Golem が今書き出す出力形式と、その選び方、根拠の ADR、確かめている範囲は、次の表のとおりである（[root ADR 0684](adr/0684-publication-output-formats.md)）。
+表は、出力ターゲットと、同じターゲットで書く規格への適合宣言を、一つの行に一つずつ挙げる。
+一つの PDF が複数の適合宣言を含められるので、行の数は書き出すファイルの数と一致しない。
+選び方の列が書く適合宣言と、自動で確かめる範囲と、手で確かめる事項は、列を分けて書く。
+手で確かめる事項の列には、まだ人が実機で確かめていない事項を書き、残る事項が無ければ「なし」と書く。
+宣言を書いても、宣言した規格へのすべての点での適合を保証するわけではない。
+
+| 形式 | 選び方 | 根拠 | 自動で確かめる範囲 | 手で確かめる事項 |
+| --- | --- | --- | --- | --- |
+| PDF 1.6 | `--target pdf`（`--target` を省いたビルドにも含む）。`style.toml` の `[color]` に `intent` が無ければ、出力インテントも適合宣言も書かない | [golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) | テストがヘッダーの `%PDF-1.6` と、出力インテントが無いことを確かめる | なし |
+| PDF/X-4 | `pdf` のターゲットに、`style.toml` の `[color]` の `intent` を書く（「PDF/X-4 と出力インテント」の節） | [golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md) | golem-pdf の検査が、出力しうる要素について ISO 15930-7:2010 の要件を確かめる | なし |
+| PDF/A-2a | `[targets.pdf]` の `pdfa = "2a"`。`intent` が要る（「PDF/A と PDF/UA の宣言」の節） | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md) | CI の `verapdf` ジョブが veraPDF で PDF/A-2a として検証する | なし |
+| PDF/UA-1 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdfua = "1"`。`intent` は要らない | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | CI の `verapdf` ジョブが veraPDF で PDF/UA-1 として検証する | 支援技術での読み上げ（[ロードマップ](roadmap.md#手で確かめる項目) の「タグ付き PDF の読み上げ」） |
+| PDF 1.7 | `--target pdf-screen`（「画面で読む PDF」の節） | [root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | テストがヘッダーの `%PDF-1.7` と、出力インテントが無いことを確かめる | 閲覧ソフトでの見え方（[ロードマップ](roadmap.md#手で確かめる項目) の「画面で読む PDF の見え方」） |
+| PDF 2.0 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdf-version = "2.0"`（「PDF 2.0」の節） | [root ADR 0686](adr/0686-select-pdf-2-0-output.md) | テストがヘッダーの `%PDF-2.0` と、組版が既定の版と同じことを確かめる | なし |
+| EPUB 3.3 | `--target epub`。EPUB の版を選ぶ指定は無い | [golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md)、[root ADR 0361](adr/0361-epub-byte-determinism.md)、[root ADR 0421](adr/0421-epub-determinism-per-version-and-fonts-outside-the-project.md) | CI が epubcheck で検証し、決定性の検査が同じ入力から同じバイト列を得ることを確かめる | 読書環境での見え方（[ロードマップ](roadmap.md#手で確かめる項目) の「EPUB の読書環境での見え方」） |
+| HTML | `--target html` | [golem-html ADR 0001](golem-html/adr/0001-xhtml-serializer.md)、[root ADR 0432](adr/0432-write-the-html-target-in-the-html-syntax.md) | ブラウザーの検査（`.github/workflows/browser.yml`）が HTML として読めることを確かめる | なし |
+| プレーンテキスト | `--target text`。縦書きと横書きの変種は `[targets.text]` の `variants` で選ぶ | [golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) | テストが変種ごとの出力を確かめる | なし |
+
+EPUB のパッケージ文書には、EPUB 3.3 の規定どおり `version="3.0"` と書く。
+この値は EPUB 3.0 向けの出力を意味しない。
+
+表の行は、採択した ADR だけを根拠にする。
+採択した ADR とは、ステータスが `accepted`、`accepted-pending`、`superseded [...]`、`superseded-pending [...]` の ADR である。
+提案だけがある形式と、出力の処理がまだ無い形式は、表に載せず、[ロードマップ](roadmap.md) に書く。
+根拠の ADR の実装が残る形式では、手で確かめる事項の列を「なし」にせず、残る確かめを書く。
+CI の `changes` ジョブは、`scripts/ci/output-formats.sh` でこの表を検査する。
+根拠の列が ADR へのリンクを持たない行、リンク先の ADR が無いか採択されていない行、実装の残る ADR を根拠にしながら手で確かめる事項が「なし」の行があると、検査は失敗する。
+
 ### PDF/X-4 と出力インテント
 
 Golem は、出力しうる要素について ISO 15930-7:2010 の要件を検査する。
@@ -556,6 +587,9 @@ PR の head のコミットを、実行したマージ版の代わりに使わ�
 保存入力に `workflow_files` があれば、該当する YAML の内容を一時ディレクトリに展開して使う。
 パスは `.github/workflows/` の直下の YAML に限り、ディレクトリの外へ書かない。
 この欄がない場合は実行版を Git のローカルの履歴から読み、API の計測で不足するコミットは、同じリポジトリの origin から取得する。
+`GH_TOKEN` があれば、この取得だけをそのトークンで認証する。
+チェックアウトは認証情報を残さず、ランナーからの認証の無い取得を github.com が 403 で拒んだためである。
+トークンは環境変数で git に渡し、コマンドの引数に置かない。
 版とファイルの指定のない保存入力は、`--workflow FILE` または既定のファイルを使う（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
 
 予算の一覧（`docs/budgets.md`）の予算は、ワークフロー `.github/workflows/budget.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で確かめる（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
@@ -1074,7 +1108,7 @@ CI の `changes` ジョブの `scripts/ci/werror.sh` が、次のものを見つ
 - すべての warning を消す `-w`。
   コンポーネントの `ghc-options`（取りこむ `common` の節を含む）、`OPTIONS_GHC`、三つの `cabal.project` のどこにあっても、`-Werror` との前後によらず失敗にする（[ADR 0259](adr/0259-record-what-the-audit-of-the-ci-release-and-tooling-adrs-found-on-2026-11-09.md)）。
 
-peg-hs の生成器が書くモジュール（`Golem.Parser.Generated`、golem-parser のテストの `StrippedGrammar`、`Golem.Emet.Generated`）は、生成器が書く `-Wno-unused-imports` と `-Wno-unused-top-binds` を持つので、`OPTIONS_GHC` の検査から外す。
+peg-hs の生成器が書くモジュール（`Golem.Parser.Generated`、golem-parser のテストの `StrippedGrammar` と `MemoAllGrammar`、`Golem.Emet.Generated`）は、生成器が書く `-Wno-unused-imports` と `-Wno-unused-top-binds` を持つので、`OPTIONS_GHC` の検査から外す。
 CI の `build` ジョブが、これらが `scripts/gen-parser.sh` の出力と一致することを確かめる。
 
 warning は、CI のログでも見つける。
@@ -7415,6 +7449,15 @@ fmt はコメントを含めて元のテキストを書き戻す必要があり�
 LSP は書きかけのファイルを常に扱うので、最初の構文エラーで解析が止まると、補完も diagnostics も出せないためである。
 トリビアの保持とエラーからの回復の二つは、別リポジトリで開発する PEG ライブラリへの要件になる。
 
+回復付きの解析では、本文と空白の繰り返しだけをメモ化せずに評価する（[golem-parser ADR 0015](golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
+文法は、本文の規則 `Text` と空白の規則 `Ws` の `+` を、peg-hs の `%nomemo-repeat Text 1` と `%nomemo-repeat Ws 1` で一つずつ指定する。
+二つの規則の呼び出しと、ほかの繰り返しは、指定が無いときと同じくメモ化する。
+この指定は解析が終わるまで残るメモ表を減らすためのもので、構文木と構文エラーは指定が無いときと同じである。
+
+CST への変換は、peg-hs の構文木のうち、位置を持たない green tree を読む（[golem-parser ADR 0016](golem-parser/adr/0016-convert-cst-from-green-tree.md)）。
+変換が使うのは、ノードとトークンの種類、子の順序、トークンのテキストだけである。
+CST の各要素の幅はトークンのテキストの UTF-8 のバイト数から求めるので、peg-hs の側の親と絶対位置は要らない。
+
 ### diagnostic の形式とコード
 
 コンパイルエラー、lint の警告、LSP の diagnostics は、すべて同じ diagnostic の形式で表す。
@@ -13285,6 +13328,99 @@ C のライブラリを呼ぶ FFI の呼び出しのうち、長くかかりう�
 ソースから得た（モジュールのパス、C の関数の名前）の集合が一覧の行の集合と等しくなければ、足りない行と余る行を一つずつ標準エラー出力に書いて検査を落とす。
 一覧の空行と `#` で始まる行は読まない。
 
+### 出版プロファイル
+
+出版プロファイルは、同じレーベルやシリーズの本で判型や体裁を共通にしながら、本ごと、作業ごと、著者ごとに入力を選ぶための TOML のファイルである（[root ADR 0664](adr/0664-publication-profiles.md)）。
+`golem build --publication FILE` と `golem preflight --publication FILE` で指定する。
+`FILE` は作業ディレクトリからのパスである。
+指定しなければ、プロジェクトの `style.toml` と `preflight.toml` をそのまま読む。
+
+ファイルは版 1 の形で、`version`、`[selection]`、`[profiles.<ID>]` の三つのキーだけを持つ。
+
+```toml
+version = 1
+
+[selection]
+label = "house"
+book = "vol1"
+role = "proof"
+author = "tanaka"
+
+[profiles.house]
+kind = "label"
+locked = ["trim"]
+trim = { width = "128mm", height = "182mm" }
+preflight = "profiles/preflight.toml"
+
+[profiles.vol1]
+kind = "book"
+style = "profiles/vol1-style.toml"
+regex = { body = [{ pattern = "(?<=第)[0-9]+(?=章)", style = "bold" }] }
+
+[profiles.proof]
+kind = "role"
+lint = "profiles/proof-lint.toml"
+
+[profiles.tanaka]
+kind = "author"
+fonts = { body = { ja = "fonts/body.otf", recipe = "ktav/body.toml", sources = ["src/body.otf"] } }
+```
+
+`[selection]` は、`label`、`series`、`book`、`role`、`author` の層ごとに、プロファイルの ID を一つまで選ぶ。
+ID は `[a-z][a-z0-9_-]*` に全体が一致する文字列に限る。
+選んだ ID のプロファイルが無いもの（未定義の参照）、プロファイルの `kind` が選んだ層と違うもの（種類違い）、同じ ID を二つの層で選んだもの（ID の重複）は、解決の前に G03420 で拒む。
+`version` が 1 でないもの、未知のキー、型の違う値、絶対パス、URL、`..` でルートの外に出るパスも G03420 とする。
+
+プロファイルは、`kind`（必須）、`locked`、次の表のキーを持つ。
+層はレーベル、シリーズ、書籍、役割、著者の順に読み、後の層が書いたキーは表の単位で前の値を置き換える。
+選ばなかった層は飛ばすので、シリーズを選ばなければ書籍はレーベルを、役割を選ばなければ著者は書籍を直に継承する。
+役割は執筆、編集、校閲、組版などの作業を表し、著者は原稿ごとの著者向けの設定を表す。
+役割と著者の選択は入力を選ぶだけで、操作者の本人性や権限を表さず、Git の作者や赤字の起票者を変えない。
+
+| キー | 値 | 置き換える単位 |
+| --- | --- | --- |
+| `trim` | `{ width = "…", height = "…" }` | 幅と高さの組 |
+| `style` | 体裁のファイルのパス | `style.toml` の全体 |
+| `fonts` | 役割ごとのテーブル | フォントの役割ごと |
+| `preflight` | プリフライトの設定のファイルのパス | `preflight.toml` の全体 |
+| `lint` | 校正の設定のファイルのパス | 設定の全体 |
+| `extensions` | パスの配列 | 一覧の全体 |
+| `regex` | 段落スタイルの名前ごとの規則の配列 | 段落スタイルごと |
+
+パスはどれもプロジェクトのルートからの相対パスで、無いファイル、リンクでルートの外に出るファイル、TOML として読めない体裁のファイルは G03422 とする。
+`style` のファイルは `style.toml` の代わりに読むので、その中のパスも `style.toml` と同じくルートからの相対パスである。
+解決は、プロジェクトの `style.toml` を初期値とし、最後に `style` を書いた層のファイルがあればそれに置き換える。
+その上に `trim` を `[page]` の `size` として、`fonts` の役割を `[fonts.<役割>]` として、`regex` の規則を `[paragraph-styles.<名前>]` の `regex-styles` として、この順に重ねる。
+`fonts` の役割のテーブルのうち、`recipe`（ktav のレシピ）と `sources`（その素材）は固定の記録にだけ使い、残りのキーが `[fonts.<役割>]` の全体になる。
+配列の空の指定は明示的な解除で、`regex` の `body = []` は `body` の段落スタイルの規則だけを外し、`extensions = []` は一覧を空にする。
+重ねた結果は `style.toml` として、ふだんの `style.toml` と同じ型と相互参照の検査を受ける。
+`trim`、`style`、`fonts`、`regex` のどれも書いた層が無ければ、プロジェクトの `style.toml` をそのまま読む。
+`preflight` を書いた層があれば、`golem preflight` はそのファイルを規則として読み、無ければ `--rules` を付けないときと同じに読む。
+`--publication` と `--rules` を一緒に付けると使い方の誤りで、終了コードは 2 になる。
+`golem build` の `--snapshot-stdin` とも一緒に使えない。
+
+`locked` に書いたキーは、後の層で値を変えると G03421 で拒む。
+同じ値を書き直すのは変更ではない。
+比べるのは、層が書いた値と、解決した後の値の両方である。
+解決した後の値は、`style` は選んだ体裁のファイルの全体、`trim` は重ねた後の `[page]` の `size`、`fonts` は重ねた後の `[fonts]` の全体、`regex` は段落スタイルごとの `regex-styles` の全体である。
+そのため、`trim` を固定した後に `style` を判型の違うファイルに置き換えるような、間接的な変更も拒む。
+
+`lint` と `extensions` は、今は固定の記録にだけ使う。
+Golem は組版の中で校正のツールを動かさず、ktav のカタログも更新しない。
+`extensions` の一覧を組版に渡すことと ABI の記録、外部の校正に lint と原稿のハッシュを渡すことは、[ロードマップ](roadmap.md) の「出版プロファイルの残り」に載せている。
+
+解決した入力は、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
+`publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
+`files` には、解決した資源のファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
+オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
+日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
+[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。
+
+`publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
+あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
+`publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
+G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
 ### golem preflight
 
 `golem preflight` は、印刷所に入稿する前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
@@ -13366,9 +13502,34 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `blank-pages`（空白のページ） | G09017 | off | off |
 | `stroke-weight`（細すぎる線） | G09018 | off | warning（0.1mm 未満） |
 | `font-embedding`（埋め込んでいないフォント） | G09019 | error | error |
+| `font-tables`（壊れたフォントの表） | G09112 | warning | error |
 | `spot-colors`（特色の色空間） | G09020 | off | error |
 | `cmy-plates`（C、M、Y の版に出る色） | G09021 | off | off |
 | `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
+
+#### フォントの表の検査
+
+`font-tables` の検査は、PDF に埋め込んだフォントの元のファイルを読み、表の一覧と表どうしの数が食い違うフォントを G09112 で報告する（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+重大度の既定は `print` で error、`basic` と `screen` で warning、`none` で off である。
+off のときはフォントのファイルを読まない。
+検査はフォントのバイト列だけを読み、システムのフォントを探さず、外部のコマンドも走らせない。
+
+表の一覧では、同じタグの表、ファイルの外に出る表、互いに重なる表、チェックサムの違う表を報告する。
+`head` のチェックサムは、`checkSumAdjustment` を 0 として求める。
+コレクションは最初のフェイスを読み、フェイスどうしで共有する表を重複としない。
+表どうしの数では、`head`、`maxp`、`cmap`、`hhea`、`hmtx` が揃っているか、`unitsPerEm` が 16 から 16384 にあるか、`indexToLocFormat` が 0 か 1 かを確かめる。
+`hhea` の長いメトリクスの個数は 1 からグリフの数までで、`hmtx` はその個数と残るサイドベアリングを収める長さを持たなければならない。
+`vhea` と `vmtx` は対で置き、同じ規則で照合する。
+`cmap` の形式 4 と 12 の部分表は、グリフの数より小さいグリフ番号にだけ対応づけなければならない。
+TrueType の輪郭では、`loca` の項目の数、位置が減らないこと、最後の位置が `glyf` に収まること、複合グリフの部品がフォントにあり循環しないことを確かめる。
+ビットマップだけのフォントには `glyf` を求めない。
+
+同じ内容のフォントは、パスが違っても一度だけ検査する。
+報告は、`style.toml` に書いたフォントの順に、表と原因ごとに一つ出す。
+フォントのファイルを読めなければ、違反ではなく未検査として出す。
+組版が止まって PDF を作れないときは、検査を `skipped-checks` に載せる。
+埋め込み自体の欠落は G09019 が報告し、PDF/X-4 の検査の判定は変えない。
+検査の有無で PDF のバイト列は変わらない。
 
 #### 赤字の検査
 

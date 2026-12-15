@@ -1,0 +1,121 @@
+{
+  "sourceSha256": "fa367647387d128da2fb7a457dbd60c12151f1d6a5f0c7355f8749fa5e14edf9",
+  "input": {
+    "rows": 37635,
+    "tagged": 6358,
+    "ascii": 4501,
+    "separated": 2606,
+    "projected": 977,
+    "distinctSeparated": 2475,
+    "distinctProjectable": 932
+  },
+  "partitions": {
+    "train": 737,
+    "validation": 101,
+    "test": 94
+  },
+  "candidates": [
+    {
+      "tag": "p8",
+      "validation": {
+        "fp": 15,
+        "fn": 81,
+        "positive": 120
+      },
+      "patterns": 182,
+      "sha256": "4eeea44c3c118a5c18627e9c5028992805457716864d8c6d91f14a70a53a7ff3"
+    },
+    {
+      "tag": "p4",
+      "validation": {
+        "fp": 16,
+        "fn": 80,
+        "positive": 120
+      },
+      "patterns": 170,
+      "sha256": "be34fd8512e395e2c480e3c52d5fb9c279c1444c7dc57b2312c5e46e0639a298"
+    },
+    {
+      "tag": "p1",
+      "validation": {
+        "fp": 30,
+        "fn": 69,
+        "positive": 120
+      },
+      "patterns": 152,
+      "sha256": "77539982ea154cb795672eb7599a09be0caba73e61faeadca3ba250757cfec28"
+    }
+  ],
+  "selected": "p8",
+  "results": {
+    "en-gb": {
+      "validation": {
+        "fp": 47,
+        "fn": 53,
+        "positive": 120
+      },
+      "test": {
+        "fp": 64,
+        "fn": 60,
+        "positive": 112
+      }
+    },
+    "en": {
+      "validation": {
+        "fp": 42,
+        "fn": 30,
+        "positive": 120
+      },
+      "test": {
+        "fp": 55,
+        "fn": 44,
+        "positive": 112
+      }
+    },
+    "p8": {
+      "validation": {
+        "fp": 15,
+        "fn": 81,
+        "positive": 120
+      },
+      "test": {
+        "fp": 17,
+        "fn": 86,
+        "positive": 112
+      }
+    }
+  },
+  "typography": {
+    "en-gb": {
+      "BSI-2026": {
+        "fp": 0,
+        "fn": 1
+      },
+      "Hart-22": {
+        "fp": 2,
+        "fn": 0
+      }
+    },
+    "en": {
+      "BSI-2026": {
+        "fp": 0,
+        "fn": 0
+      },
+      "Hart-22": {
+        "fp": 5,
+        "fn": 3
+      }
+    },
+    "p8": {
+      "BSI-2026": {
+        "fp": 0,
+        "fn": 3
+      },
+      "Hart-22": {
+        "fp": 1,
+        "fn": 4
+      }
+    }
+  },
+  "checks": 627
+}

@@ -20,6 +20,7 @@ import IndexColumnsSpec (indexColumnsTests)
 import IndexRangeSpec (indexRangeTests)
 import InsideLinksSpec (insideLinksTests)
 import ManualEmetSpec (manualEmetTests)
+import OutputFormatsSpec (outputFormatsTests)
 import OutputGoldenSpec
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
@@ -64,7 +65,7 @@ tests skips =
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
-        <> [outputGoldenTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
+        <> [outputGoldenTests, outputFormatsTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,
              testGroup "generic font families of HTML and EPUB (root ADR 0423)" genericFontsTests,

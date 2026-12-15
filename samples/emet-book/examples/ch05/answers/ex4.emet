@@ -1,0 +1,6 @@
+pub sumSquares :: List Int -> Int
+sumSquares xs = go 0 xs
+
+go :: Int -> List Int -> Int
+go acc [] = acc
+go acc (y : ys) = go (acc + y * y) ys

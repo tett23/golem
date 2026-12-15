@@ -1,0 +1,11 @@
+fixture	pages	last_text_Tm_x	lowest_text_Tm_y	lower_segment_text_objects
+L6_G0_Hfalse_none_short	1	536.28	90.0	0
+L6_G0_Hfalse_丁_long	1	485.28	96.64	0
+L6_G0_Hfalse_丁_short	1	482.21	96.64	0
+L6_G0_Hfalse_己_long	1	485.28	90.0	0
+L6_G0_Hfalse_己_short	1	482.21	87.25	0
+L6_G0_Htrue_none_short	1	536.28	100.0	0
+L6_G0_Htrue_丁_long	1	485.28	96.64	0
+L6_G0_Htrue_丁_short	1	482.21	96.64	0
+L6_G0_Htrue_己_long	1	485.28	100.0	0
+L6_G0_Htrue_己_short	1	482.21	100.0	0

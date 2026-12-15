@@ -1,0 +1,2 @@
+hiraku/prefer-kana [Plugin Diagnostic]
+このコードは外部プラグインが生成した診断です (プラグイン実行時に panini_describe の説明が返る場合はそれを表示します)。

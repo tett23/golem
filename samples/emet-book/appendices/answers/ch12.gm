@@ -1,0 +1,43 @@
+@nonumber
+@notoc
+## 第12章　テストの書きかた
+
+@style answer-head
+演習 12.1（[ref-page ex-12-1]ページ）
+
+[code: assertEqual] は説明、期待する値、実際の値の順に受け取るので、期待する [code: 4] を先に置きます。
+ただし [code: 4] をリテラルのまま書くと [code: Nat] 型になり、[code: Int] を返す [code: add 2 2] と型が合わないので、型の宣言を付けた名前 [code: four] を使います。
+
+@listing examples/ch12/answers/order-fixed.emet lang=haskell
+
+@listing examples/ch12/answers/order-fixed.out
+
+@style answer-head
+演習 12.2（[ref-page ex-12-2]ページ）
+
+誤りは、[code: x == y] のときに [code: x] を捨てていることです。
+この場合分けを消し、[code: x <= y] のときに [code: x] を前に置けば、等しい要素も残ります。
+直した [code: insert] と、同じテストを動かした結果は次のとおりです。
+
+@listing examples/ch12/answers/sort-fixed.emet lang=haskell
+
+@listing examples/ch12/answers/sort-fixed.cmd lang=sh
+
+@listing examples/ch12/answers/sort-fixed.out
+
+@style answer-head
+演習 12.3（[ref-page ex-12-3]ページ）
+
+負の数 [code: -4] は括弧で囲んで渡します。
+
+@listing examples/ch12/answers/clamp-doc.emet lang=haskell
+
+@listing examples/ch12/answers/clamp-doc.out
+
+@style answer-head
+演習 12.4（[ref-page ex-12-4]ページ）
+
+[code: goldenVsString] の本体の型は [code: Unit -> <Fail, Rand, Trace> String] で、ランナーはこのテストを純粋で決定的なテストの区分（[code: PureDeterministic]）で実行します。
+この区分のテストは、並列に動かしても互いに干渉しないことを保証するために、ホストのファイルシステムに触れられません。
+ゴールデンファイルを読むことはホストのファイルに触れることなので、[code: goldenVsString] はゴールデンファイルのパスを受け取っても読めず、E08003 で失敗します。
+ホストのファイルと比べるテストは、本体の作用に [code: File]、[code: Dir]、[code: Path] を許す [code: goldenVsFile] で書き、ホストに触れることを型に表します。

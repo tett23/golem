@@ -1,0 +1,29 @@
+pub effect Log {
+  logMsg :: String -> Unit
+}
+
+pub note :: String -> Int -> <Log> Int
+note s n = after (perform Log.logMsg s) n
+
+after :: Unit -> Int -> Int
+after _ n = n
+
+pub add3 :: Int -> Int -> Int -> Int
+add3 a b c = a + b + c
+
+pub order :: (List String, Int)
+order = handle add3 (note "a" 1) (note "b" 2) (note "c" 3) with {
+  return r -> ([], r)
+  Log.logMsg m -> prepend m (resume ())
+}
+
+prepend :: String -> (List String, Int) -> (List String, Int)
+prepend m (ms, r) = (m : ms, r)
+
+pub orDefault :: Int -> lazy Int -> Int
+orDefault 0 d = d
+orDefault x _ = x
+
+pub strictOr :: Int -> Int -> Int
+strictOr 0 d = d
+strictOr x _ = x

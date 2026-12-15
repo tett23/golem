@@ -1,0 +1,6 @@
+total :: List Int -> Int
+total [] = 0
+total (x : xs) = x + total xs
+
+main :: Int
+main = total [1, 2, 3, 4]

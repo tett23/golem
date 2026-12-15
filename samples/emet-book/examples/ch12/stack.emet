@@ -1,0 +1,27 @@
+import std::Test::Spec
+import std::Test::Assert
+
+-- スタックをリストで表す
+pub push :: Int -> List Int -> List Int
+push x xs = x : xs
+
+pub pop :: List Int -> Maybe (Int, List Int)
+pop [] = Nothing
+pop (x : xs) = Just (x, xs)
+
+pushThenPop :: Unit -> <Fail> Unit
+pushThenPop () = shouldBe (pop (push 1 [2, 3])) (Just (1, [2, 3]))
+
+popEmpty :: Unit -> <Fail> Unit
+popEmpty () = assertEqual "empty stack" (pop []) Nothing
+
+sizeGrows :: Unit -> <Fail> Unit
+sizeGrows () = assertBool "push adds one" (List.length (push 9 []) == 1)
+
+stackTests :: TestTree
+stackTests =
+  describe "stack" [
+    it "push then pop" pushThenPop,
+    it "pop on empty" popEmpty,
+    it "push grows" sizeGrows
+  ]

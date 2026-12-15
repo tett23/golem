@@ -1,0 +1,12 @@
+font	case	fixed_size_pt	ruby_overhang_side	hanging_punctuation	line_pitch_pt	pdf_fonts	tcy_column	body_columns	reading	reading_size_x_first_y_last_y	tcy_ink_width_pt	tcy_body_px_64	tcy_body_px_128	tcy_body_px_192	tcy_ruby_px_64	tcy_ruby_px_128	tcy_ruby_px_192
+KozMinPr6N-Regular	long-mono	5	both	on	10	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天|地玄黄宇宙	ちちちちち	ちちちちち:5,557.776,20.000,40.000	9.5	0	0	0	0	0	0
+KozMinPr6N-Regular	long-mono	5	both	on	13.75	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天|地玄黄宇宙	ちちちちち	ちちちちち:5,550.276,20.000,40.000	9.5	0	0	0	0	0	0
+KozMinPr6N-Regular	long-mono	5	both	on	14	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天|地玄黄宇宙	ちちちちち	ちちちちち:5,549.776,20.000,40.000	9.5	0	0	0	0	0	0
+KozMinPr6N-Regular	short-mono	5	both	off	10	KozMinPr6N-Regular,KozMinPr6N-Regular	2	子丑寅甲乙丙丁|12345678、戊己庚辛壬癸|天地玄黄宇宙	てんちち	てんちち:5,557.776,20.000,35.000	9.5	0	0	0	55	87	124
+KozMinPr6N-Regular	short-mono	5	both	off	13.75	KozMinPr6N-Regular,KozMinPr6N-Regular	2	子丑寅甲乙丙丁|12345678、戊己庚辛壬癸|天地玄黄宇宙	てんちち	てんちち:5,550.276,20.000,35.000	9.4	0	0	0	6	8	11
+KozMinPr6N-Regular	short-mono	5	both	off	14	KozMinPr6N-Regular,KozMinPr6N-Regular	2	子丑寅甲乙丙丁|12345678、戊己庚辛壬癸|天地玄黄宇宙	てんちち	てんちち:5,549.776,20.000,35.000	9.5	0	0	0	8	11	17
+KozMinPr6N-Regular	short-mono	5	both	off	17	KozMinPr6N-Regular,KozMinPr6N-Regular	2	子丑寅甲乙丙丁|12345678、戊己庚辛壬癸|天地玄黄宇宙	てんちち	てんちち:5,543.776,20.000,35.000	9.5	0	0	0	0	0	0
+KozMinPr6N-Regular	short-mono	5	both	on	10	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天地|玄黄宇宙	ちち	ちち:5,567.776,90.000,95.000	9.5	0	0	0	73	112	161
+KozMinPr6N-Regular	short-mono	5	both	on	13.75	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天地|玄黄宇宙	ちち	ちち:5,564.026,90.000,95.000	9.5	0	0	0	5	8	23
+KozMinPr6N-Regular	short-mono	5	both	on	14	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天地|玄黄宇宙	ちち	ちち:5,563.776,90.000,95.000	9.5	0	0	0	0	0	0
+KozMinPr6N-Regular	short-mono	5	both	on	17	KozMinPr6N-Regular,KozMinPr6N-Regular	1	子丑寅甲乙丙丁12345678、|戊己庚辛壬癸天地|玄黄宇宙	ちち	ちち:5,560.776,90.000,95.000	9.5	0	0	0	0	0	0

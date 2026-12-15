@@ -1,0 +1,37 @@
+case	line_length_pt	note	header	body_rows	hang	row	cell1	cell2	row_height_pt	cell_parent_page	row_overset	row_kind	writing_direction
+none-100-long-head-5-on	100	long	head	5	on	1	植物	色名	10.7086614173228	3	false	HEADER_ROW	VERTICAL
+none-100-long-head-5-on	100	long	head	5	on	2	梅	青	10.7086614173228	3	false	BODY_ROW	VERTICAL
+none-100-long-head-5-on	100	long	head	5	on	3	桜	白	10.7086614173228	4	false	BODY_ROW	VERTICAL
+none-100-long-head-5-on	100	long	head	5	on	4	竹	赤	10.7086614173228	5	false	BODY_ROW	VERTICAL
+none-100-long-head-5-on	100	long	head	5	on	5	松	黒	10.7086614173228	6	false	BODY_ROW	VERTICAL
+none-100-long-head-5-on	100	long	head	5	on	6	杉	緑	10.7086614173228	7	false	BODY_ROW	VERTICAL
+none-100-long-head-5-off	100	long	head	5	off	1	植物	色名	10.7086614173228	4	false	HEADER_ROW	VERTICAL
+none-100-long-head-5-off	100	long	head	5	off	2	梅	青	10.7086614173228	4	false	BODY_ROW	VERTICAL
+none-100-long-head-5-off	100	long	head	5	off	3	桜	白	10.7086614173228	5	false	BODY_ROW	VERTICAL
+none-100-long-head-5-off	100	long	head	5	off	4	竹	赤	10.7086614173228	6	false	BODY_ROW	VERTICAL
+none-100-long-head-5-off	100	long	head	5	off	5	松	黒	10.7086614173228	7	false	BODY_ROW	VERTICAL
+none-100-long-head-5-off	100	long	head	5	off	6	杉	緑	10.7086614173228	8	false	BODY_ROW	VERTICAL
+rows-100-long-head-5-on	100	long	head	5	on	1	植物	色名	10.7086614173228	-	false	HEADER_ROW	VERTICAL
+rows-100-long-head-5-on	100	long	head	5	on	2	梅桜	青	10.7086614173228	-	false	BODY_ROW	VERTICAL
+rows-100-long-head-5-on	100	long	head	5	on	3		白	10.7086614173228	-	-	BODY_ROW	VERTICAL
+rows-100-long-head-5-on	100	long	head	5	on	4			10	-	true	BODY_ROW	VERTICAL
+rows-100-long-head-5-on	100	long	head	5	on	5			10	-	true	BODY_ROW	VERTICAL
+rows-100-long-head-5-on	100	long	head	5	on	6			10	-	true	BODY_ROW	VERTICAL
+rows-100-long-head-5-off	100	long	head	5	off	1	植物	色名	10.7086614173228	-	false	HEADER_ROW	VERTICAL
+rows-100-long-head-5-off	100	long	head	5	off	2	梅桜	青	10.7086614173228	-	false	BODY_ROW	VERTICAL
+rows-100-long-head-5-off	100	long	head	5	off	3		白	10.7086614173228	-	-	BODY_ROW	VERTICAL
+rows-100-long-head-5-off	100	long	head	5	off	4			10	-	true	BODY_ROW	VERTICAL
+rows-100-long-head-5-off	100	long	head	5	off	5			10	-	true	BODY_ROW	VERTICAL
+rows-100-long-head-5-off	100	long	head	5	off	6			10	-	true	BODY_ROW	VERTICAL
+columns-100-long-head-5-on	100	long	head	5	on	1	植物色名	植物色名	10.7086614173228	3	false	HEADER_ROW	VERTICAL
+columns-100-long-head-5-on	100	long	head	5	on	2	梅	青	10.7086614173228	3	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-on	100	long	head	5	on	3	桜	白	10.7086614173228	4	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-on	100	long	head	5	on	4	竹	赤	10.7086614173228	5	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-on	100	long	head	5	on	5	松	黒	10.7086614173228	6	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-on	100	long	head	5	on	6	杉	緑	10.7086614173228	7	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-off	100	long	head	5	off	1	植物色名	植物色名	10.7086614173228	4	false	HEADER_ROW	VERTICAL
+columns-100-long-head-5-off	100	long	head	5	off	2	梅	青	10.7086614173228	4	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-off	100	long	head	5	off	3	桜	白	10.7086614173228	5	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-off	100	long	head	5	off	4	竹	赤	10.7086614173228	6	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-off	100	long	head	5	off	5	松	黒	10.7086614173228	7	false	BODY_ROW	VERTICAL
+columns-100-long-head-5-off	100	long	head	5	off	6	杉	緑	10.7086614173228	8	false	BODY_ROW	VERTICAL

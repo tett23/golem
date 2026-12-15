@@ -137,6 +137,10 @@ inProse n = n >= proseBit
 %inline ItemTail
 %inline TableBodyRow
 
+# The + of Text and of Ws repeats in a plain loop (golem-parser ADR 0015).
+%nomemo-repeat Text 1
+%nomemo-repeat Ws 1
+
 %recover block SkipBlock
 %recover indent SkipBlock
 %recover heading_level SkipBlock

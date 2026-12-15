@@ -85,6 +85,8 @@ data Rules = Rules
     ruStrokeMin :: !Sp,
     -- | G09019 to G09021 (docs/adr ADR 0232)
     ruFontEmbedding :: !Level,
+    -- | G09112: the tables of the input fonts (root ADR 0676)
+    ruFontTables :: !Level,
     ruSpotColors :: !Level,
     ruSpotColorsAllowed :: ![(Text, Text)],
     ruCmyPlates :: !Level,
@@ -139,6 +141,7 @@ printRules =
       ruStrokeWeight = LevelWarning,
       ruStrokeMin = len "0.1mm",
       ruFontEmbedding = LevelError,
+      ruFontTables = LevelError,
       ruSpotColors = LevelError,
       ruSpotColorsAllowed = [],
       ruCmyPlates = LevelOff,
@@ -164,7 +167,8 @@ basicRules =
       ruInkCoverage = LevelOff,
       ruStrokeWeight = LevelOff,
       ruSpotColors = LevelOff,
-      ruRedlines = LevelWarning
+      ruRedlines = LevelWarning,
+      ruFontTables = LevelWarning
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -180,7 +184,8 @@ noneRules =
       ruOverfullLines = LevelOff,
       ruPdfX = LevelOff,
       ruFontEmbedding = LevelOff,
-      ruRedlines = LevelOff
+      ruRedlines = LevelOff,
+      ruFontTables = LevelOff
     }
 
 builtinRules :: [(Text, Rules)]
@@ -254,7 +259,8 @@ instance FromValue RulesFile where
       pure (maybe a (\xs -> a {ruSpotColorsAllowed = [pair | SpotAllowance pair <- xs]}) allowed)
     r21 <- check "cmy-plates" r20 $ \r -> levelKey r ruCmyPlates (\x -> r {ruCmyPlates = x})
     r22 <- check "redlines" r21 $ \r -> levelKey r ruRedlines (\x -> r {ruRedlines = x})
-    pure (RulesFile r22)
+    r23 <- check "font-tables" r22 $ \r -> levelKey r ruFontTables (\x -> r {ruFontTables = x})
+    pure (RulesFile r23)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -323,7 +329,8 @@ rulesSchema =
       ("font-embedding", check []),
       ("spot-colors", check [("allowed", NArray (NTable [("name", NValue LString), ("role", NValue (LEnum printPlateRoles))]))]),
       ("cmy-plates", check []),
-      ("redlines", check [])
+      ("redlines", check []),
+      ("font-tables", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)

@@ -1,0 +1,304 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-classes
+# 型クラスとモジュール
+
+@style door-lead
+型ごとに違う処理を、一つの名前でどう呼び分けるのでしょうか。
+
+@door.art 7
+
+@page-break
+
+@master body-2
+
+@label sec-ch07-class
+## 型クラスの宣言とインスタンス
+
+[ref-number ch-data]章までの関数は、引数の型を一つに決めるか、型変数で「どんな型でもよい」と言うかのどちらかでした。
+その中間にあたる「比べられる型なら何でもよい」「文字列にできる型なら何でもよい」という条件を書く仕組みが、[index reading=かたくらす: 型クラス]型クラスです。
+型クラスは Haskell で生まれた仕組みで[cite wadler1989]、Emet はその構文と考え方をほぼそのまま受け継いでいます。
+この節では、クラスを宣言し、型ごとの実装を与え、その条件を関数の型に書くところまでを一つの例で見ます。
+
+@caption 型クラス Describable と二つのインスタンス
+@listing examples/ch07/classes.emet lang=haskell
+
+[code: class Describable a where { ... }] は、型 [code: a] に対して使えるメソッドの集まりを宣言します。
+本体の [code: describe :: a -> String] が[index reading=めそっど: メソッド]メソッドのシグネチャで、クラスに属する型はこのメソッドを実装しなければなりません。
+本体には等式も書けます。
+[code: describeTwice] は [code: describe] を使った等式を持つので、インスタンスがこのメソッドを書かなければ、この等式が使われます。
+このような等式を[index reading=きていのじっそう: 既定の実装]既定の実装と呼びます。
+
+[code: instance Describable Color where { ... }] は、型 [code: Color] がクラス [code: Describable] に属することを宣言し、メソッドの中身を与えます。
+これを[index reading=いんすたんす: インスタンス]インスタンスと呼びます。
+インスタンスの本体は、ふつうの関数と同じくパターンで場合を分けた等式で書きます。
+同じ型に同じクラスのインスタンスを二つ書くと、型検査が重複として拒みます。
+
+[code: describeAll :: Describable a => List a -> List String] の [code: =>] の左側が[index reading=せいやく: 制約]制約です。
+この型は「[code: a] が [code: Describable] に属するなら、[code: List a] を受け取って文字列のリストを返す」と読みます。
+制約を書いたので、本体で [code: describe] を [code: a] の値に使えます。
+二つ以上の制約は [code: Eq a => Show a => ...] のように矢印を重ねて書きます。
+
+動かすには、ファイルを検査してから REPL で取り込みます。
+
+@listing examples/ch07/classes.cmd lang=sh
+
+@listing examples/ch07/classes.repl
+
+@listing examples/ch07/classes.out
+
+[code: describeAll] は、渡したリストの要素の型に応じて [code: Color] と [code: Bool] のインスタンスを使い分けています。
+[code: twice Green] は、[code: Color] のインスタンスが [code: describeTwice] を書いていないので、既定の実装を通って [code: "green green"] を返しました。
+
+なお、本書の版の REPL では、[code: import classes::*] で取り込んだクラスのメソッド [code: describe] を、REPL の式から直接は呼べませんでした（[code: unbound identifier] の誤りになります）。
+上の例で [code: describeAll] や [code: twice] のような公開の関数を通しているのはこのためです。
+
+@label sec-ch07-deriving
+### deriving と default
+
+[code: data Color = Red \| Green \| Blue deriving (Eq, Ord, Show)] の [code: deriving] は、データ型の形から標準のクラスのインスタンスを自動で作る指定です。
+これを[index reading=どうしゅつ: 導出]導出と呼びます。
+[code: Eq] を導出すると同じコンストラクタどうしが等しくなり、[code: Ord] を導出するとコンストラクタを宣言した順に並び、[code: Show] を導出するとコンストラクタの名前を文字列にします。
+REPL の [code: Red < Blue] が [code: True] になり、[code: show Blue] が [code: "Blue"] になったのはこの導出のおかげです。
+
+もう一つの [index reading=でふぉると: default][code: default] 宣言は、数の型が一つに決まらないときに選ぶ型を指定します。
+仕様書は、算術の制約があいまいなときの既定を [code: Rat] と定めています。
+[ref-number ch-values]章で見た数の階層 [code: Nat <: Int <: Rat] のどこにも決まらない式は、この既定によって [code: Rat] として扱われます。
+
+@label sec-ch07-std
+## 標準の型クラス
+
+Emet の標準環境には、34 個の型クラスが最初から登録されています。
+19 個は Haskell の Prelude に相当する基本のクラスで、残りの 15 個は tett23/emet の ADR 0044 が、Haskell の解説文書 [index reading=たいぷくらすおぺでぃあ: Typeclassopedia]Typeclassopedia の階層にならって足したものです。
+
+@caption 標準の型クラス
+| 分類 | クラス |
+| --- | --- |
+| 等値と順序 | Eq、Ord |
+| 文字列との変換 | Show、Read |
+| 列挙と範囲 | Enum、Bounded |
+| 数 | Num、Real、Integral、Fractional、RealFrac |
+| 結合 | Semigroup、Monoid |
+| 容器と計算 | Functor、Applicative、Monad、MonadFail、Foldable、Traversable |
+| ADR 0044 の追加（計算） | Alternative、MonadPlus、MonadFix、Comonad |
+| ADR 0044 の追加（関数の変換） | Contravariant、Bifunctor、Profunctor |
+| ADR 0044 の追加（射） | Semigroupoid、Category、Arrow、ArrowZero、ArrowPlus、ArrowChoice、ArrowApply、ArrowLoop |
+
+追加の 15 個は、[code: import std::Alternative] や [code: import std::Control::Arrow] のように取り込んで使います。
+短い名前と Haskell 風の長い名前のどちらでも同じモジュールを指します。
+インストール済みの古い emet ではこれらのモジュールが見つからず [code: E03006] になるので、試すときは処理系の版に気を付けてください。
+
+@label sec-ch07-haskell
+### Haskell と違うところ
+
+名前は Haskell と同じでも、メソッドの名前や型が違うクラスがあります。
+主なものを表にまとめます。
+
+@caption Haskell と Emet のメソッドの違い
+| クラス | Haskell | Emet |
+| --- | --- | --- |
+| Eq | [code: ==]、[code: /=] | [code: eq]、[code: neq]（[code: ==] は演算子として別にある） |
+| Ord | [code: compare] は [code: Ordering] を返す | [code: compare] は [code: Int] を返し、[code: Ordering] は [code: ordering] が返す |
+| Semigroup | [code: <>] | [code: append] |
+| Applicative | [code: pure]、[code: <*>]、[code: liftA2] | [code: pure]、[code: ap]、[code: liftA2] |
+| Monad | [code: >>=]、[code: >>] と do 記法 | [code: bind]、[code: seq]。do 記法は無い |
+
+[code: compare] が [code: Int] を返すのは、負の数、0、正の数で小さい、等しい、大きいを表すためです。
+三つの場合を名前で分けたいときは、[code: ordering] が [code: LT]、[code: EQ]、[code: GT] を返します。
+Emet には利用者が定義する演算子も中置の関数呼び出しも無いので、モナドの計算は [code: bind] を関数として入れ子にして書きます。
+
+@caption 標準のクラスのメソッドを呼ぶ
+@listing examples/ch07/stdclass.emet lang=haskell
+
+@listing examples/ch07/stdclass.repl
+
+@listing examples/ch07/stdclass.out
+
+[code: bind (Just 8) safeHalf] は [code: Just 4] になり、もう一度 [code: bind] でつなぐと [code: Just 2] になります。
+途中で [code: Nothing] が出ると、そこから先の関数は呼ばれずに [code: Nothing] が残ります。
+
+もう一つの違いは、高階のメソッドの型が[index reading=えふぇくとぎょう: エフェクト行]エフェクト行を運ぶことです。
+標準ライブラリの宣言では、[code: Functor] の [code: fmap] と [code: Foldable] の [code: foldr] は次の型を持ちます。
+
+```text
+fmap  :: (a -> <|e> b) -> f a -> <|e> f b
+foldr :: (a -> b -> <|e> b) -> b -> t a -> <|e> b
+```
+
+[code: <\|e>] は「何かのエフェクトの並び [code: e]」を表す開いた行で、渡した関数が起こすエフェクトがそのまま [code: fmap] の結果の型に現れます。
+純粋な関数を渡せば [code: e] は空になり、ふつうの [code: fmap] として働きます。
+エフェクトを起こす関数を渡す例は、[ref-number ch-effects]章で見ます。
+
+@label sec-ch07-dict
+## 型クラスはどう実行されるか
+
+制約の付いた関数を呼ぶとき、処理系はどのインスタンスのメソッドを使うかを、どこかで決めなければなりません。
+古典的な実現の方法は、インスタンスのメソッドを集めたレコード（[index reading=じしょ: 辞書]辞書）を、隠れた引数として関数に渡すことです[cite wadler1989]。
+[code: describeAll] なら、[code: Describable Color] の辞書を受け取り、その中の [code: describe] を呼ぶ関数に変換されます。
+
+Emet は、利用者が定義したクラスと標準のクラスとで扱いを分けています（tett23/emet の ADR 0054）。
+利用者が定義したクラスの制約を持つ関数は、辞書を引数として渡す形に降下し、加えて具体的な型の組ごとに関数を複製する[index reading=たんそうか: 単相化]単相化を行います。
+単相化した複製の中では、どのインスタンスを使うかがすでに決まっているので、辞書を引く手間がなくなります。
+一方、標準のクラスでは、型検査が呼び出しの位置ごとに選んだインスタンスを記録し、直接評価器とコンパイラの両方がその記録を使います。
+どちらの方式でもプログラムの意味は同じです。
+
+@need-lines 10
+@style column-head
+COLUMN　Wadler と Blott の型クラス
+
+@style column
+:::
+型クラスは、Philip Wadler と Stephen Blott が 1989 年の論文で提案しました[cite wadler1989]。
+それまで、[code: +] や [code: ==] のように型ごとに意味が変わる演算子（アドホック多相）は、言語ごとに場当たりの規則で扱われていました。
+
+論文の要点は二つあります。
+一つは、アドホック多相を Hindley と Milner の型推論（[ref-number ch-inference]章）の枠の中に収め、制約付きの型を推論できるようにしたことです。
+もう一つは、制約付きの関数を、辞書を引数に取るふつうの関数に翻訳すれば、型クラスの無い言語の上で実行できると示したことです。
+Emet の単相化は、その辞書の引数を、型が分かっている呼び出しについてはコンパイル時に消してしまう最適化にあたります。
+:::
+
+@label sec-ch07-kind
+## カインド
+
+[code: Functor f] の [code: f] には、[code: Int] のような型ではなく、[code: Maybe] や [code: List] のような「型を受け取って型を作るもの」が入ります。
+型の型にあたるこの分類を[index reading=かいんど: カインド]カインドと呼びます。
+[code: Int] や [code: Bool] のようにそのまま値を持つ型のカインドは [code: *]、[code: Maybe] のように型を一つ受け取って型になるもののカインドは [code: * -> *] です。
+型変数がこのような型構築子の上を動ける性質を[index reading=こうかいかいんど: 高階カインド]高階カインド（HKT）と呼び、Emet は言語の核として持っています。
+
+カインドの合わない使い方は、型の単一化に進む前の検査で拒まれます。
+
+@caption カインドの合わないインスタンス
+@listing examples/ch07/kind_error.emet lang=haskell
+
+@listing examples/ch07/kind_error.out
+
+[code: Functor] は [code: * -> *] のカインドの型を求めますが、[code: Int] のカインドは [code: *] なので、[code: E02110] になります。
+カインドの多相については[ref-number ch-theory]章で扱います。
+
+@label sec-ch07-module
+## モジュールとパッケージ
+
+ここからは、プログラムを複数のファイルに分ける仕組みに移ります。
+Emet では、[strong: 一つの .emet ファイルが一つのモジュール]になります。
+Haskell のようにファイルの先頭に [code: module] 宣言を書くことはなく、ファイルの位置がモジュールの名前を決めます。
+モジュールの集まりを[index reading=ぱっけーじ: パッケージ]パッケージと呼び、パッケージの根に置く [index reading=えめっとどっととむる: emet.toml][code: emet.toml] がその設定を持ちます。
+
+@label sec-ch07-package
+### emet.toml とファイルの配置
+
+小さなパッケージの例を見ます。
+ディレクトリ [code: shapes] の下に、[code: emet.toml] と、[code: src] の下の二つのモジュールを置きます。
+
+@caption パッケージの設定 emet.toml
+@listing examples/ch07/shapes/emet.toml lang=toml
+
+[code: \[package\]] の表には、パッケージの名前、版、入口のファイル（[code: entry]）を書きます。
+ほかに [code: edition]、ビルドの対象を決める [code: \[targets\]]、依存するパッケージを並べる [code: \[dependencies\]]、[code: emet test] の設定を書く [code: \[test\]] の表があります。
+CLI をサブディレクトリで動かしても、処理系は親のディレクトリへたどって最寄りの [code: emet.toml] を探し、そこをパッケージの根とします。
+
+@caption 図形のモジュール src/Geometry.emet
+@listing examples/ch07/shapes/src/Geometry.emet lang=haskell
+
+@caption 入口のモジュール src/main.emet
+@listing examples/ch07/shapes/src/main.emet lang=haskell
+
+[code: import package::Geometry::{...}] の [code: package] は、今のパッケージの根を指す語です。
+[code: src/Geometry.emet] は [code: package::Geometry] という名前のモジュールになり、波括弧の中に並べた名前を非修飾で使えるようにします。
+パッケージの根で [code: emet lint] を動かすと、パッケージの全モジュールを検査します。
+続けて、[code: src] を取り込みの根にした REPL で [code: example] を評価します。
+
+```sh
+cd shapes
+emet lint
+emet repl --import-root src < ../shapes.repl
+```
+
+@listing examples/ch07/shapes.out
+
+検査が通り、半径 1 の円（円周率を 3 とした面積 3）と、辺 2 の正方形（面積 4）の和 7 が出ました。
+
+@label sec-ch07-import
+### import の形
+
+[index reading=いんぽーと: import][code: import] には、名前の持ち込み方の違う五つの形があります。
+
+@caption import の形
+| 形 | 意味 |
+| --- | --- |
+| [code: import std::List] | 修飾してだけ使う（[code: List.length]） |
+| [code: import std::List::*] | 公開された名前をすべて非修飾で使う |
+| [code: import std::String::{append}] | 並べた名前だけを非修飾で使う |
+| [code: import "<相対パス>"] | 取り込むファイルを、このファイルからの相対パスで指す |
+| [code: import M ()] | 存在、循環、型を検査するだけで、名前を一つも持ち込まない |
+
+[code: std::] で始まるものは標準ライブラリで、[code: Prelude] だけは書かなくても暗黙に取り込まれます。
+二つのモジュールから同じ名前を非修飾で持ち込むと [code: E03011]、自分の宣言と同じ名前を持ち込むと [code: E03012] になります。
+同じモジュールを同じ形で二度取り込むと [code: E03009] です。
+
+なお、本書の版では、自分のパッケージのモジュールを [code: import package::Geometry] で修飾つきで取り込み、[code: Geometry.Shape] と書く使い方は、型の名前が [code: Shape] と食い違うという誤りになって通りませんでした。
+自分のパッケージのモジュールは、上の例のように使う名前を並べて取り込むのが確実です。
+
+@label sec-ch07-visibility
+### 可視性
+
+修飾の無い宣言は[index reading=かしせい: 可視性]非公開で、宣言したモジュールとその子孫のモジュールからしか見えません。
+見える範囲を広げるには、Rust と同じ四つの修飾を宣言の前に付けます。
+
+@caption 可視性の修飾
+| 修飾 | 見える範囲 |
+| --- | --- |
+| （なし） | 宣言したモジュールと、その子孫 |
+| [code: pub] | どこからでも |
+| [code: pub(package)] | 同じパッケージの中 |
+| [code: pub(super)] | 親のモジュールの中 |
+| [code: pub(in <path>)] | 指定した祖先のモジュールの配下（[code: pub(in package::parent)] など） |
+
+データ型のコンストラクタとレコードのフィールドにも、同じ修飾を付けられます。
+ディレクトリを一つのモジュールにするときは、そのディレクトリに [code: mod.emet] を置きます。
+例の [code: Geometry] では、[code: unitSquare] が [code: pub(package)]、[code: scale] が修飾なしです。
+同じパッケージの別のモジュールから [code: scale] を取り込もうとすると、検査は [code: E03002] で拒みます。
+
+@listing examples/ch07/visibility/src/main.emet lang=haskell
+
+@listing examples/ch07/visibility.out
+
+（出力の先頭だけを示します。）
+[code: note] の行が、宣言の位置を示しています。
+
+@label sec-ch07-cycle
+### 循環する取り込み
+
+モジュールの取り込みは、輪になってはいけません。
+処理系はモジュールの間の参照をグラフにして、自分自身を取り込むものや、二つ以上のモジュールをまたぐ閉路を見つけると、[index reading=じゅんかんさんしょう: 循環参照][code: E03001] として拒みます。
+[code: A] が [code: B] を取り込み、[code: B] が [code: A] を取り込む例を検査すると、次のようになります（出力の先頭だけを示します）。
+
+@listing examples/ch07/cycle.out
+
+[code: help] の行が示すとおり、共有する定義を別のモジュールに移すと、閉路は無くなります。
+
+@label sec-ch07-exercises
+## 演習問題
+
+@label ex-07-1
+@style exercise
+演習 7.1　面積を返すメソッド [code: areaOf :: a -> Rat] を持つクラス [code: HasArea] を宣言し、正方形 [code: Square Rat] と三角形 [code: Triangle Rat Rat]（底辺と高さ）のインスタンスを書きなさい。さらに、[code: HasArea] に属する型のリストの面積の和を返す [code: totalArea] を書きなさい。
+
+@label ex-07-2
+@style exercise
+演習 7.2　[code: instance Functor Int] が [code: E02110] になる理由を、[code: Functor] のメソッド [code: fmap] の型を使って説明しなさい。
+
+@label ex-07-3
+@style exercise
+演習 7.3　[ref-number sec-ch07-visibility]節の [code: visibility] のパッケージで、[code: scale] を同じパッケージのモジュールからは使え、ほかのパッケージからは使えないようにしなさい。
+
+@label ex-07-4
+@style exercise
+演習 7.4　[ref-number sec-ch07-cycle]節の [code: A] と [code: B] の循環を、モジュールを一つ足して解きなさい。
+
+@style summary
+型クラスは、型ごとに違う実装を一つのメソッドの名前で呼ぶ仕組みで、[code: class] で宣言し、[code: instance] で型ごとの実装を与え、[code: =>] の制約で関数の型に条件を書きます。
+Emet の標準のクラスは 34 個あり、[code: compare] が [code: Int] を返すことや、モナドのメソッドが [code: bind] と [code: seq] であること、高階のメソッドがエフェクト行を運ぶことが Haskell と違います。
+利用者のクラスは辞書渡しと単相化で、標準のクラスは型検査が選んだインスタンスで実行されます。
+型構築子のカインドは単一化の前に検査され、[code: Functor Int] のような誤りを早く見つけます。
+プログラムは一つのファイルを一つのモジュールとして分け、[code: emet.toml] を根とするパッケージにまとめ、[code: pub] から [code: pub(in <path>)] までの修飾で見える範囲を決めます。

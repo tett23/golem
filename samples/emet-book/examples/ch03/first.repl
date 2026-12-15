@@ -1,0 +1,8 @@
+1 + 2 * 3
+:type 1 + 2
+:type 7 - 10
+"Hello, " ++ "Emet"
+square :: Int -> Int
+square n = n * n
+square 12
+:type square

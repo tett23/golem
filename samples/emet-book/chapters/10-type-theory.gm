@@ -1,0 +1,273 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-theory
+# 型システムの背景
+
+@style door-lead
+Emet の型は、どんな理論の上に立っているのでしょうか。
+
+@door.art 10
+
+@page-break
+
+@master body-3
+
+@label sec-ch10-lambda
+## λ計算
+
+プログラミング言語の型の理論は、ほとんどが[index reading=らむだけいさん: λ計算]λ計算という小さな体系の上に組み立てられています。
+λ計算の項は、変数 [code: x]、関数を作る抽象 [code: λx. e]、関数を呼ぶ適用 [code: e1 e2] の三種類だけです。
+計算の規則も一つで、[code: (λx. e) v] を、[code: e] の中の [code: x] を [code: v] で置き換えた項に書き換えます。
+この書き換えを[index reading=べーたかんやく: β簡約] β 簡約と呼びます。
+
+Emet の関数の等式は、λ計算の抽象に名前を付けたものと見なせます。
+[code: double n = n * 2] は [code: double = λn. n * 2] にあたり、[code: double 3] を評価することは β 簡約で [code: 3 * 2] に書き換えることにあたります。
+式の中に直接書く無名のラムダは、tett23/emet の ADR 0079 で足すことが決まっていますが、本書の版ではまだ実装されていません。
+
+@label sec-ch10-stlc
+### 単純型付きλ計算
+
+型の無いλ計算では、[code: λx. x x] のように自分自身に適用する項も書けて、[code: (λx. x x) (λx. x x)] は簡約がいつまでも終わりません。
+Church は 1940 年、項に型を付けてこのような項を除いた体系を示しました[cite church1940]。
+これを[index reading=たんじゅんかたつきらむだけいさん: 単純型付きλ計算]単純型付きλ計算と呼びます。
+型は基本の型と関数の型 [code: A -> B] だけで、規則は次の三つです。
+
+```text
+(変数)  x : A が文脈にあれば  x : A
+(抽象)  x : A を仮定して e : B なら  λx. e : A -> B
+(適用)  f : A -> B かつ e : A なら  f e : B
+```
+
+この体系で型の付く項は、どの順で簡約しても必ず止まる（[index reading=せいきか: 正規化]強く正規化する）ことが知られています[cite pierce2002]。
+[ref-number ch-inference]章の出現検査で [code: x x] が拒まれたのは、この体系と同じく、[code: x] に [code: A] と [code: A -> B] の両方の型を同時に与えられないからです。
+
+@label sec-ch10-systemf
+## パラメトリック多相と System F
+
+単純型付きλ計算では、恒等関数を [code: Int] 用と [code: Bool] 用に別々に書かなければなりません。
+型を引数に取り、どんな型にも同じ形で働く関数を書けるようにしたのが[index reading=ぱらめとりっくたそう: パラメトリック多相]パラメトリック多相です。
+型を全称量化した [code: ∀a. a -> a] を型として持つ体系を[index reading=しすてむえふ: System F]System F と呼び、Girard[cite girard1972] と Reynolds[cite reynolds1974] がそれぞれ独立に考え出しました。
+
+System F では、[code: ∀] を型のどこにでも書けます。
+たとえば [code: (∀a. a -> a) -> (Int, Bool)] は、多相な関数を受け取り、それを [code: Int] と [code: Bool] の両方に使う関数の型です。
+矢印の左に [code: ∀] が入り込んだこのような型を、ランク 2 以上の型、まとめて[index reading=らんくえぬがた: ランク N 型]ランク N 型と呼びます。
+Hindley と Milner の体系は、[code: ∀] をシグネチャの先頭にだけ置ける、System F の一部分です。
+Emet の型変数も今はこの形で、シグネチャの自由な型変数は先頭で暗黙に量化されます。
+
+@caption 多相な関数を引数に取りたい
+@listing examples/ch10/rank1.emet lang=haskell
+
+@listing examples/ch10/rank1.out
+
+[code: a] はシグネチャの先頭で量化されるので、[code: applyBoth] を呼ぶ側が [code: a] を一つ選び、[code: f] はその一つの型の関数になります。
+本体で [code: f] を [code: Int] にも [code: Bool] にも使うことはできず、型の誤りになりました。
+[code: forall] を書いてランク 2 の型を表す構文も、本書の版にはありません。
+
+@listing examples/ch10/forall.out
+
+@label sec-ch10-rankn
+### 推論の決定不能性と ADR 0076
+
+System F の型をそのまま言語に持ち込まない理由は、推論にあります。
+[index reading=けっていふのう: 決定不能]Wells は 1999 年、注釈の無い項に System F の型が付くかを判定する問題と、与えた型を検査する問題が同値で、どちらも決定不能であることを証明しました[cite wells1999]。
+[ref-number ch-inference]章の Algorithm W のように、何も書かずにすべての型が求まる、という性質は失われます。
+
+実用の言語は、注釈を手がかりにしてこの壁を避けます。
+Peyton Jones らは、シグネチャで与えた型を上から流し込む双方向の型検査によって、任意のランクの型を決定可能な範囲で扱う方法を示しました[cite peytonjones2007]。
+tett23/emet の ADR 0076 は、この方法に従って [code: forall] の構文とランク N の型検査、[index reading=かたえんざんし: 型演算子]型演算子としての型シノニムを入れることを決めています。
+ADR 0076 の決定は、カインドを補う ADR 0077 と ADR 0078 とともに実装を待っている段階で、本書の版では使えません。
+ADR 0076 は、推論を注釈で導ける範囲に絞る代わりに、System F で型の付くプログラムのすべては受け付けないことを、得失として明記しています。
+
+@need-lines 10
+@style column-head
+COLUMN　Girard と Reynolds の System F
+
+@style column
+:::
+System F は、二人の研究者が別々の目的から同じ体系に行き着いた例として知られています。
+Jean-Yves Girard は 1972 年の学位論文で、2 階の算術の証明を簡約する性質を調べるために、型を量化できるλ計算を導入し、System F と名付けました[cite girard1972]。
+John Reynolds は 1974 年、プログラミング言語の型の構造を論じる中で、型を引数に取る関数を持つ多相λ計算を提案しました[cite reynolds1974]。
+
+Girard は同じ論文で、型の全体を一つの型として扱える体系は矛盾することも示しました。
+これは [index reading=じらーるのぱらどっくす: Girard のパラドックス]Girard のパラドックスと呼ばれ、型の体系に「型の型」をどこまで許すかを考えるときの境界になっています。
+Emet のカインドの設計を決めた ADR 0078 も、カインドを型として扱うこと（[code: Type :: Type]）は決めないと明記しています。
+:::
+
+@label sec-ch10-kind
+## カインドとカインド多相
+
+[ref-number ch-classes]章で見たカインドは、型の式に付けた型です。
+Emet は、宣言から決まらなかったカインドを [code: *] とみなします。
+そのため、どんなカインドの型でも引数に取れる型構築子は書けません。
+
+@caption どんなカインドでも受け取りたい Proxy
+@listing examples/ch10/proxy.emet lang=haskell
+
+@listing examples/ch10/proxy.out
+
+[code: Proxy] の [code: t] は本体で使われないので、カインドが決まらず [code: *] になります。
+その結果、[code: Proxy Int] は書けても、[code: * -> *] の [code: Maybe] を渡す [code: Proxy Maybe] は [code: E02110] になります。
+tett23/emet の ADR 0078 は、この [code: t] のカインドを宣言の先頭で量化して [code: ∀k. k -> *] とする、[index reading=かいんどたそう: カインド多相]カインド多相を足すことを決めています（採択済みで未実装）。
+カインドに変数を許す設計は、Haskell の処理系 GHC でデータ型を型の水準に持ち上げる拡張とともに整理されました[cite yorgey2012]。
+
+@label sec-ch10-gadt
+## GADT
+
+[index reading=じーえーでぃーてぃー: GADT]GADT（一般化代数的データ型）は、コンストラクタごとに結果の型を別々に決められるデータ型です。
+Xi らが guarded recursive datatype constructors として示した考え方[cite xi2003]が、今の GADT の源の一つです。
+小さな式の言語を、型の付いた構文木として書いてみます。
+
+@caption 型の付いた式の構文木
+@listing examples/ch10/gadt.emet lang=haskell
+
+@listing examples/ch10/gadt.repl
+
+@listing examples/ch10/gadt.out
+
+[code: LitInt] は [code: Expr Int] を、[code: LitBool] は [code: Expr Bool] を作ります。
+[code: eval :: Expr a -> a] の枝 [code: eval (LitInt n) = n] では、パターンが [code: LitInt] に合った時点で [code: a ~ Int] という型の等式が分かるので、[code: Int] の [code: n] を [code: a] として返せます。
+この局所の等式があるので、[code: eval] は整数と真偽値の両方の式を一つの関数で評価できます。
+
+[code: evalInt] は [code: LitBool] の枝を持ちませんが、検査を通りました。
+[code: Expr Int] の値が [code: LitBool] であることはありえないと、型から分かるからです。
+逆に、ありえない枝を書くと到達不能の警告 [code: E07100] が出ます。
+
+@label sec-ch10-refine
+## 依存型と精製型
+
+型が値に依存するものを[index reading=いぞんがた: 依存型]依存型と呼びます。
+Emet は、整数の値を型の引数に取るインデックス付きの型を持ちます。
+
+@caption 長さを型に持つベクトル
+@listing examples/ch10/vec.emet lang=haskell
+
+@listing examples/ch10/vec.out
+
+[code: VCons] は長さ [code: n] のベクトルから長さ [code: n + 1] のベクトルを作るので、要素を二つ積んだ値の長さは [code: (0 + 1) + 1] です。
+型検査はこれを計算して、[code: Vec 2 Int] とは合い、[code: Vec 3 Int] とは合わないと判定しました。
+
+もう一つの仕組みが、型に述語を添える[index reading=せいせいがた: 精製型]精製型 [code: {k :: Int \| k > 0}] です。
+「[code: k > 0] を満たす [code: Int]」を表し、関数の引数と結果の両方に書けます。
+
+@caption 正の整数を求める関数
+@listing examples/ch10/refine.emet lang=haskell
+
+@listing examples/ch10/refine.repl
+
+@listing examples/ch10/refine.out
+
+[code: succPos] の結果の述語 [code: r > 1] は、引数の述語 [code: k > 0] と本体の [code: k + 1] から導けるので、型検査が自分で証明しました。
+一方、ただの [code: Int] の [code: n] を [code: positive] に渡すと、[code: n > 0] を示せないので拒まれます。
+[code: usePositive] は、三項演算子で [code: n > 0] を確かめた枝で [index reading=あしゅーむ: assume][code: assume (n > 0) in positive n] と書き、型検査が自分では示せない事実を書き手の責任で宣言しています。
+[code: assume] の条件は [code: Bool] の式でなければなりません。
+拒まれる例をまとめて検査すると、次のようになります（各誤りの先頭の 2 行だけを示します）。
+
+@listing examples/ch10/refine_bad.emet lang=haskell
+
+@listing examples/ch10/refine_bad.out
+
+[code: badSucc] の [code: r > 2] は [code: k > 0] からは導けないので、正しく拒まれました。
+注目したいのは [code: half] です。
+[code: k > 1] なら [code: div k 2] は 1 以上なので述語は実際には正しいのですが、型検査は証明できませんでした。
+型検査が扱う述語は、停止性を保つために、[code: +]、[code: -]、[code: *] と比較からなる線形の整数算術のような決定可能な断片に限られているからです（tett23/emet の ADR 0003）。
+決定可能な論理の範囲で述語を自動で検査する精製型の考え方は、Liquid Types[cite rondon2008] などで研究されてきました。
+断片の外の事実は [code: assume] で明示する、というのが Emet の選んだ分担です。
+
+@label sec-ch10-ch
+## 命題としての型
+
+型と論理の命題のあいだには、[index reading=かりーはわーどたいおう: Curry–Howard 対応]Curry–Howard 対応と呼ばれる対応があります[cite wadler2015]。
+型を命題と読み、その型の値（プログラム）をその命題の証明と読むと、型の規則がそのまま論理の推論規則になります。
+
+@caption 型と命題の対応
+| 型 | 命題 |
+| --- | --- |
+| [code: a -> b] | a ならば b |
+| [code: (a, b)] | a かつ b |
+| [code: Either a b] | a または b |
+| 型変数 [code: a] の全称量化 | すべての命題 a について |
+
+@caption 証明としての関数
+@listing examples/ch10/logic.emet lang=haskell
+
+@listing examples/ch10/logic.out
+
+[code: swap] は「a かつ b ならば b かつ a」の証明、[code: modusPonens] は三段論法、[code: chain] は含意の推移律、[code: cases] は場合分けの証明にあたります。
+型変数の型は、どんな具体的な型にも頼らずに値を作らなければならないので、命題の証明として読めるのです。
+ただし、Emet では [code: absurd :: Int -> a] を [code: absurd n = absurd (n + 1)] と定義しても検査を通るので、止まらない関数を使えば何でも「証明」できてしまいます。
+Emet の型を論理として使うのは、関数が止まることを別に確かめた範囲に限られます。
+
+エフェクトの型を持つ関数 [code: a -> <Ask> b] は、Koka のエフェクト型[cite leijen2014]と同じく、値の形に加えて計算が起こしうる作用の上限を述べる型です。
+
+@label sec-ch10-exhaustive
+## 網羅性の検査
+
+パターンマッチがすべての場合を尽くしているかの[index reading=もうらせいのけんさ: 網羅性の検査]検査も、型の情報を使う解析です。
+Emet は Maranget のアルゴリズム[cite maranget2007]で、パターンの列が足りないこと（[code: E02103]）と、使われない枝があること（[code: E07100]）を調べます。
+GADT の [code: evalInt] で [code: LitBool] の枝が要らなかったのは、型の等式からその場合を除いているからです。
+
+ただし、本書の版では、型の引数の整数までは網羅性の検査に使われません。
+
+@listing examples/ch10/vhead.emet lang=haskell
+
+@listing examples/ch10/vhead.out
+
+[code: Vec (n + 1) a] の値が [code: VNil] であることはありえませんが、長さの算術は網羅性の検査に伝わらず、[code: VNil] の枝が足りないと報告されました。
+
+@label sec-ch10-termination
+## 停止性と手数の上限
+
+Emet は依存型を持ちますが、型の中で任意の再帰関数を計算できる Martin-Löf 流の一般の依存型は持たないと決めています（tett23/emet の ADR 0003）。
+型の中の計算を線形の算術に限れば、型検査は必ず止まります。
+一方、ふつうの関数については、[index reading=ていしせい: 停止性]停止性の検査を行いません。
+止まらない関数は型検査を通り、実行したときに、評価器の[index reading=てかずのじょうげん: 手数の上限]手数の上限（1 億手）で止められます。
+
+@listing examples/ch10/loop.emet lang=haskell
+
+著者の環境で次のように確かめました（上限に達するまで、負荷の高いマシンで 1 分以上かかったので、自動の確かめには入れていません）。
+
+@listing examples/ch10/loop.txt
+
+[code: count] は 100 万回の再帰ですが、末尾呼び出しなのでスタックを使い切らずに終わります。
+[code: loop] は検査を通り、[code: E04100] で止まりました。
+
+@need-lines 10
+@style column-head
+COLUMN　なぜ停止性を検査しないのか
+
+@style column
+:::
+Agda のような証明支援系は、型を命題として使うので、すべての関数が止まることを検査し、構造的な再帰だけを許すか、止まることの証明を書き手に求めます。
+
+停止性は一般には決定不能なので、検査は必ず保守的になり、止まるはずの関数の一部を拒みます。
+インタプリタのループや、収束するまで繰り返す数値計算のように、止まることを構造で示しにくい関数は、汎用の言語では珍しくありません。
+Emet は型の水準の計算だけを決定可能な断片に閉じ込め、値の水準では停止性を問わず、代わりに手数の上限で暴走を止める道を選びました。
+型検査は必ず止まり、書けるプログラムの範囲は汎用の言語と同じに保たれます。
+その代わり、[ref-number sec-ch10-ch]節で見たとおり、Emet の型を論理として読むときには、関数が止まることを別に確かめる必要があります。
+:::
+
+@label sec-ch10-exercises
+## 演習問題
+
+@label ex-10-1
+@style exercise
+演習 10.1　命題「a かつ（b または c）ならば（a かつ b）または（a かつ c）」に対応する型の関数 [code: distrib] を書きなさい。
+
+@label ex-10-2
+@style exercise
+演習 10.2　[code: {k :: Int \| k > 1}] を受け取り、1 を引いた [code: {r :: Int \| r > 0}] を返す [code: predPos] を書き、型検査が証明できることを確かめなさい。
+
+@label ex-10-3
+@style exercise
+演習 10.3　[ref-number sec-ch10-systemf]節の [code: applyBoth] が型の誤りになる理由を、型変数を選ぶのが誰かに注目して説明しなさい。また、ADR 0076 が実装されたら、どう書けるようになる予定かを答えなさい。
+
+@label ex-10-4
+@style exercise
+演習 10.4　[ref-number sec-ch10-refine]節の [code: half] が拒まれた理由を説明し、検査を通すための書き方を一つ挙げなさい。
+
+@style summary
+Emet の型は、λ計算に型を付けた単純型付きλ計算から、Hindley と Milner の多相、高階のカインド、GADT、インデックス付きの型、精製型までを重ねたものです。
+System F のランク N 型は推論が決定不能なので、注釈を手がかりにする双方向の検査として ADR 0076 で決まっていますが、カインド多相の ADR 0078 とともにまだ実装されていません。
+精製型の述語は線形の整数算術のような決定可能な断片に限られ、断片の外の事実は [code: assume] で明示します。
+Curry–Howard 対応によって型は命題として読めますが、Emet は値の水準で停止性を検査せず、評価を手数の上限 [code: E04100] で止めるので、論理として読むには停止を別に確かめる必要があります。

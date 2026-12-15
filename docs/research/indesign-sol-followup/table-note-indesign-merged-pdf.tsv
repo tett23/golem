@@ -1,0 +1,11 @@
+case	pages	header_pages	merged_body_pages	data_pages	following
+columns-100-long-head-5-off	9	4,5,6,7,8	-	4,5,6,7,8	9
+columns-100-long-head-5-on	8	3,4,5,6,7	-	3,4,5,6,7	8
+none-100-long-head-5-off	9	4,5,6,7,8	-	4,5,6,7,8	9
+none-100-long-head-5-on	8	3,4,5,6,7	-	3,4,5,6,7	8
+rows-100-long-head-5-off	12	-	-	-	-
+rows-100-long-head-5-on	12	-	-	-	-
+30.5-rows-100-long-head-5-off	5	3,4,5	3	3,4,5	5
+30.5-rows-100-long-head-5-on	5	3,4,5	3	3,4,5	5
+33-rows-100-long-head-5-off	5	3,4,5	3	3,4,5	5
+33-rows-100-long-head-5-on	5	3,4,5	3	3,4,5	5

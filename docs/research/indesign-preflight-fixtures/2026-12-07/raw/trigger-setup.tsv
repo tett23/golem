@@ -1,0 +1,33 @@
+cfg-colorspace-no_rgb	ok	
+cfg-spot-lab	ok	
+cfg-bleed-slug-enabled	ok	
+cfg-binding	ok	
+cfg-res-max	ok	
+multipagesize	ok	
+dynamic-spell	ok	true
+smalltext	ok	
+scaledtype	ok	
+override	ok	
+missingfont	error	要求されたフォントは利用できません。 (15875)
+condition	ok	
+xref	ok	1
+track	ok	1
+span	ok	
+rgbfill	ok	
+cmyfill	ok	
+spots	ok	
+overprint	ok	
+rectprop-overprintFill	error	現在の状態でこのプロパティを適用できません。
+whiteoverprint	ok	
+registration	ok	
+transparency	ok	
+blendspace	ok	RGB
+stroke	ok	
+hidden	ok	
+trimhazard	ok	
+button	ok	
+hyperlink-url	ok	
+image-low-res-rgb-nonprop	ok	12,14|72,72
+image-missing	ok	2
+image-high-res	ok	1440,1440
+results-count	65

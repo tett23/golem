@@ -46,6 +46,7 @@ library
   exposed-modules:  Golem.Driver
                     Golem.Driver.Html
                     Golem.Driver.PageMap
+                    Golem.Driver.Publication
                     Golem.Driver.RegexMatches
                     Golem.Driver.Svg
                     Golem.Driver.Version
@@ -289,6 +290,7 @@ test-suite golem-driver-output-test
     InsideLinksSpec
     ManualEmetSpec
     OutputGoldenSpec
+    OutputFormatsSpec
     ReferencesSpec
     Support
     TableCaptionsSpec
@@ -316,6 +318,7 @@ test-suite golem-driver-cli-test
     HalftoneDriverSpec
     ImportGraphSpec
     NumberUnitBuildSpec
+    PublicationSpec
     PathDrawingSpec
     SecuritySpec
     Support

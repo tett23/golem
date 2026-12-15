@@ -1,0 +1,88 @@
+=====PROFILE 関連する印刷縦横比を一覧表示 E=0 W=0 I=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+	</results>
+</report>
+
+=====PROFILE 埋め込まれていないフォントを使用しているテキストを一覧表示 E=0 W=0 I=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+	</results>
+</report>
+
+=====PROFILE 新聞広告 (GWG 2012) E=9 W=2 I=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+		<result severity="Error">
+			<rule>PDF/X の出力インテントがない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>PDF/X-4 エントリがないか、または正しくない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>メタデータがない (XMP)</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>ページ数が 次の値より大きい 1</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>文書情報と XMP でトラッピングエントリが一致していない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>ページに仕上がりサイズまたはアートサイズがない</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Error">
+			<rule>ページに仕上がりサイズまたはアートサイズがない</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Error">
+			<rule>空のページがある</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Error">
+			<rule>ページに仕上がりサイズまたはアートサイズがない</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="1" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="3" hits="1"></page>
+		</result>
+	</results>
+</report>
+
+=====PROFILE デジタルプリンティング (カラー) E=0 W=1 I=1
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+		<result severity="Warning">
+			<rule>ページのサイズまたは向きがページごとに異なる</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Info">
+			<rule>空のページがある</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+	</results>
+</report>
+

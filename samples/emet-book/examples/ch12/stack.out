@@ -1,0 +1,6 @@
+[PASS] stack/push then pop
+[PASS] stack/pop on empty
+[PASS] stack/push grows
+
+Summary (seed=1, jobs=1): 3 passed, 0 failed, 0 skipped (3 total)
+exit=0

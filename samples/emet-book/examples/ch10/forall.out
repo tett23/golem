@@ -1,0 +1,5 @@
+error[E01009]: syntax error
+  --> forall.emet:1:27
+  |
+1 | pub applyBoth :: (forall a. a -> a) -> (Int, Bool)
+  |                           ^

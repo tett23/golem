@@ -1,0 +1,3 @@
+phase	modal_wording_verified	selection_verified	result
+repeat	false	false	app.open returned a Document; sender state was unchanged
+extract-attempt	false	false	no actionable save dialog was observed; no destination selected; dedicated directory remained empty

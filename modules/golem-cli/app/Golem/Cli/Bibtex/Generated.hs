@@ -34,99 +34,107 @@ data Peg'Store peg's = Peg'Store
  {-# COLUMN 9 #-}[Item]
 {-# LINE 36 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
+  , peg'rep'File'1 :: PegRt.RepTable peg's
   , peg'memo'PaddedItem :: PegRt.Table peg's (
 {-# LINE 15 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 15 #-}[Item]
-{-# LINE 41 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 42 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'Item :: PegRt.Table peg's (
 {-# LINE 18 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 9 #-}[Item]
-{-# LINE 46 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 47 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'EntryFields :: PegRt.Table peg's (
 {-# LINE 23 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 16 #-}[Field]
-{-# LINE 51 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 52 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
+  , peg'rep'EntryFields'1 :: PegRt.RepTable peg's
   , peg'memo'CommaField :: PegRt.Table peg's (
 {-# LINE 27 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 15 #-}Field
-{-# LINE 56 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 58 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'Field :: PegRt.Table peg's (
 {-# LINE 30 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 10 #-}Field
-{-# LINE 61 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 63 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'Value :: PegRt.Table peg's (
 {-# LINE 33 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 10 #-}T.Text
-{-# LINE 66 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 68 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
+  , peg'rep'Value'1 :: PegRt.RepTable peg's
+  , peg'rep'Value'2 :: PegRt.RepTable peg's
+  , peg'rep'Value'3 :: PegRt.RepTable peg's
   , peg'memo'Braced :: PegRt.Table peg's (
 {-# LINE 38 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 71 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 76 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
+  , peg'rep'Braced'1 :: PegRt.RepTable peg's
   , peg'memo'BracePart :: PegRt.Table peg's (
 {-# LINE 41 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 76 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 82 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'QuotePart :: PegRt.Table peg's (
 {-# LINE 44 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 81 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 87 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'Escape :: PegRt.Table peg's (
 {-# LINE 47 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 86 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 92 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'Identifier :: PegRt.Table peg's (
 {-# LINE 50 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 15 #-}T.Text
-{-# LINE 91 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 97 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
+  , peg'rep'Identifier'1 :: PegRt.RepTable peg's
   , peg'memo'IdentifierChar :: PegRt.Table peg's (
 {-# LINE 53 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 96 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 103 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   , peg'memo'Space :: PegRt.Table peg's (
 {-# LINE 56 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 101 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 108 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
+  , peg'rep'Space'1 :: PegRt.RepTable peg's
   , peg'memo'SpaceChar :: PegRt.Table peg's (
 {-# LINE 59 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 106 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 114 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
   }
 
 peg'newStore :: PegRt.ST peg's (Peg'Store peg's)
 peg'newStore =
-  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable
+  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable
 
 peg'rule'File :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 12 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 9 #-}[Item]
-{-# LINE 117 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 125 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'File =
   PegRt.memo peg'memo'File "File"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; _ <- peg'rule'Space
-          ; items <- PegRt.many (peg'rule'PaddedItem)
+          ; items <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'File'1) "File*1" (peg'rule'PaddedItem)
           ; PegRt.notP (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 13 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 37 #-} concat items 
-{-# LINE 130 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 138 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -134,7 +142,7 @@ peg'rule'File =
 peg'rule'PaddedItem :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 15 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 15 #-}[Item]
-{-# LINE 138 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 146 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'PaddedItem =
   PegRt.memo peg'memo'PaddedItem "PaddedItem"
@@ -146,7 +154,7 @@ peg'rule'PaddedItem =
           ; PegPrelude.pure (
 {-# LINE 16 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 29 #-} i 
-{-# LINE 150 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 158 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -154,7 +162,7 @@ peg'rule'PaddedItem =
 peg'rule'Item :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 18 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 9 #-}[Item]
-{-# LINE 158 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 166 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Item =
   PegRt.memo peg'memo'Item "Item"
@@ -165,7 +173,7 @@ peg'rule'Item =
           ; PegRt.predicate (\_col -> 
 {-# LINE 19 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 28 #-} asciiLower k == "comment" 
-{-# LINE 169 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 177 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           ; _ <- peg'rule'Space
           ; _ <- peg'rule'Braced
@@ -173,7 +181,7 @@ peg'rule'Item =
           ; PegPrelude.pure (
 {-# LINE 19 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 71 #-} [] 
-{-# LINE 177 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 185 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -182,7 +190,7 @@ peg'rule'Item =
           ; PegRt.predicate (\_col -> 
 {-# LINE 20 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 28 #-} asciiLower k == "string" || asciiLower k == "preamble" 
-{-# LINE 186 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 194 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           ; _ <- peg'rule'Space
           ; _ <- peg'rule'Braced
@@ -190,7 +198,7 @@ peg'rule'Item =
           ; PegPrelude.pure (
 {-# LINE 20 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 100 #-} [Unsupported _span k] 
-{-# LINE 194 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 202 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -207,7 +215,7 @@ peg'rule'Item =
           ; PegPrelude.pure (
 {-# LINE 21 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 87 #-} [Entry _span (asciiLower k) key fields] 
-{-# LINE 211 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 219 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -215,7 +223,7 @@ peg'rule'Item =
 peg'rule'EntryFields :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 23 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 16 #-}[Field]
-{-# LINE 219 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 227 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'EntryFields =
   PegRt.memo peg'memo'EntryFields "EntryFields"
@@ -223,14 +231,14 @@ peg'rule'EntryFields =
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.lit "," "','"
           ; _ <- peg'rule'Space
-          ; fs <- PegRt.many (peg'rule'CommaField)
+          ; fs <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'EntryFields'1) "EntryFields*1" (peg'rule'CommaField)
           ; f <- PegRt.optional (peg'rule'Field)
           ; _ <- peg'rule'Space
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 24 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 57 #-} fs ++ maybeToList f 
-{-# LINE 234 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 242 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -238,7 +246,7 @@ peg'rule'EntryFields =
           ; PegPrelude.pure (
 {-# LINE 25 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 17 #-} [] 
-{-# LINE 242 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 250 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -246,7 +254,7 @@ peg'rule'EntryFields =
 peg'rule'CommaField :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 27 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 15 #-}Field
-{-# LINE 250 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 258 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'CommaField =
   PegRt.memo peg'memo'CommaField "CommaField"
@@ -260,7 +268,7 @@ peg'rule'CommaField =
           ; PegPrelude.pure (
 {-# LINE 28 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 40 #-} f 
-{-# LINE 264 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 272 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -268,7 +276,7 @@ peg'rule'CommaField =
 peg'rule'Field :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 30 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 10 #-}Field
-{-# LINE 272 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 280 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Field =
   PegRt.memo peg'memo'Field "Field"
@@ -283,7 +291,7 @@ peg'rule'Field =
           ; PegPrelude.pure (
 {-# LINE 31 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 53 #-} Field _span (asciiLower name) raw 
-{-# LINE 287 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 295 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -291,14 +299,14 @@ peg'rule'Field =
 peg'rule'Value :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 33 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 10 #-}T.Text
-{-# LINE 295 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 303 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Value =
   PegRt.memo peg'memo'Value "Value"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.lit "{" "'{'"
-          ; raw <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipMany (peg'rule'BracePart)
+          ; raw <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Value'1) "Value*1" (peg'rule'BracePart)
           ; PegPrelude.pure ()
           }])
           ; PegRt.lit "}" "'}'"
@@ -306,12 +314,12 @@ peg'rule'Value =
           ; PegPrelude.pure (
 {-# LINE 34 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 37 #-} raw 
-{-# LINE 310 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 318 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\"" "'\"'"
-          ; raw <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipMany (peg'rule'QuotePart)
+          ; raw <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Value'2) "Value*2" (peg'rule'QuotePart)
           ; PegPrelude.pure ()
           }])
           ; PegRt.lit "\"" "'\"'"
@@ -319,18 +327,18 @@ peg'rule'Value =
           ; PegPrelude.pure (
 {-# LINE 35 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 37 #-} raw 
-{-# LINE 323 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 331 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
-          ; raw <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1 (PegRt.cls [('0', '9')] "[0-9]")
+          ; raw <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Value'3) "Value*3" (PegRt.cls [('0', '9')] "[0-9]")
           ; PegPrelude.pure ()
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 36 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 25 #-} raw 
-{-# LINE 334 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 342 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -338,20 +346,20 @@ peg'rule'Value =
 peg'rule'Braced :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 38 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 342 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 350 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Braced =
   PegRt.memo peg'memo'Braced "Braced"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.lit "{" "'{'"
-          ; _ <- PegRt.skipMany (peg'rule'BracePart)
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Braced'1) "Braced*1" (peg'rule'BracePart)
           ; PegRt.lit "}" "'}'"
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 39 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 355 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 363 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -359,7 +367,7 @@ peg'rule'Braced =
 peg'rule'BracePart :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 41 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 363 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 371 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'BracePart =
   PegRt.memo peg'memo'BracePart "BracePart"
@@ -377,7 +385,7 @@ peg'rule'BracePart =
           ; PegPrelude.pure (
 {-# LINE 42 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 381 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 389 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -385,7 +393,7 @@ peg'rule'BracePart =
 peg'rule'QuotePart :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 44 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 389 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 397 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'QuotePart =
   PegRt.memo peg'memo'QuotePart "QuotePart"
@@ -401,7 +409,7 @@ peg'rule'QuotePart =
           ; PegPrelude.pure (
 {-# LINE 45 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 405 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 413 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -411,7 +419,7 @@ peg'rule'QuotePart =
           ; PegPrelude.pure (
 {-# LINE 45 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 54 #-} () 
-{-# LINE 415 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 423 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -419,7 +427,7 @@ peg'rule'QuotePart =
 peg'rule'Escape :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 47 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 423 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 431 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Escape =
   PegRt.memo peg'memo'Escape "Escape"
@@ -431,7 +439,7 @@ peg'rule'Escape =
           ; PegPrelude.pure (
 {-# LINE 48 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 435 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 443 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -439,20 +447,20 @@ peg'rule'Escape =
 peg'rule'Identifier :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 50 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 15 #-}T.Text
-{-# LINE 443 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 451 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Identifier =
   PegRt.memo peg'memo'Identifier "Identifier"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
-          ; raw <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipMany1 (peg'rule'IdentifierChar)
+          ; raw <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'Identifier'1) "Identifier*1" (peg'rule'IdentifierChar)
           ; PegPrelude.pure ()
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 51 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 39 #-} raw 
-{-# LINE 456 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 464 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -460,7 +468,7 @@ peg'rule'Identifier =
 peg'rule'IdentifierChar :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 53 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 464 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 472 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'IdentifierChar =
   PegRt.memo peg'memo'IdentifierChar "IdentifierChar"
@@ -471,13 +479,13 @@ peg'rule'IdentifierChar =
           ; PegRt.predicate (\_col -> 
 {-# LINE 54 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 43 #-} not (T.any isSpace c) 
-{-# LINE 475 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 483 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 54 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 69 #-} () 
-{-# LINE 481 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 489 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -485,18 +493,18 @@ peg'rule'IdentifierChar =
 peg'rule'Space :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 56 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 489 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 497 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'Space =
   PegRt.memo peg'memo'Space "Space"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
-          ; _ <- PegRt.skipMany (peg'rule'SpaceChar)
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'Space'1) "Space*1" (peg'rule'SpaceChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 57 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 500 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 508 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])
@@ -504,7 +512,7 @@ peg'rule'Space =
 peg'rule'SpaceChar :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 59 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 508 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 516 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
 peg'rule'SpaceChar =
   PegRt.memo peg'memo'SpaceChar "SpaceChar"
@@ -514,13 +522,13 @@ peg'rule'SpaceChar =
           ; PegRt.predicate (\_col -> 
 {-# LINE 60 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 21 #-} T.all isSpace c 
-{-# LINE 518 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 526 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 60 "modules/golem-cli/grammar/Bibtex.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 524 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
+{-# LINE 532 "modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" #-}
     )
           }
       ])

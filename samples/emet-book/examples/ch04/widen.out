@@ -1,0 +1,5 @@
+7 - 10 :: Int
+[1, -2] :: List Int
+[1, 0.5] :: List Rat
+True
+(1, 0.5) :: (Nat, Rat)

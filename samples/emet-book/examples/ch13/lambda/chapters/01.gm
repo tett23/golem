@@ -1,0 +1,5 @@
+@import functions/twice.emet * as t
+
+# 見本
+
+二倍の和は[= t.doubled([1, 2, 3])]です。

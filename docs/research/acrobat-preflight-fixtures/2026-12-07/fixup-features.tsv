@@ -1,0 +1,207 @@
+feature	name_ja	name_en	n_fixups_kfp	n_fixups_wizard_kfr
+AbbrImgF	画像 XObject の「フィルター」エントリにある無効なショートカットを置き換える	Replace invalid shortcuts in the "Filter" entry in Image XObjects	0	2
+AddMarks	トンボ類を追加	Add marks	2	0
+AddMissingSpaceGlyphs	欠落している空白のグリフを追加	Add missing SPACE glyphs	2	2
+AddModDateEmbFParamDict	埋め込みファイルの Params 辞書に Modification Date を追加	Add Modification Date to an embedded file's Params dictionary	1	0
+AddSuffixToProcFile	PDF の処理後にファイル名に文字列を追加	Append string to file name after processing PDF	2	21
+AddUniqueIDToNoteSE	タグ構造の Note エレメントに固有の ID を追加	Add unique ID to Note elements in tagging structure	1	0
+AdjustDotGain	ドットゲインを調整	Adjust dot gain	2	0
+AdjustLayersForPDFX4	PDF ベースの ISO 規格に合わせて OCCD を調整	Adjust OCCDs for PDF based ISO standards	1	2
+Annotation	注釈の調整または削除	Adjust or remove annotations	54	45
+BringToFront	最前面へ	Bring to front	1	0
+CCDestination	変換先	Destination	45	6
+CCDestinationNCh			0	1
+CCSettings	変換設定	Conversion settings	233	28
+CCSettingsNCh			0	9
+CnvrtSmthLnsTCrvs	曲線のコントロールポイントを減らす	Convert smooth lines to curves	2	0
+ConfigureOCCD	OCCD を設定	Configure OCCD	6	0
+ConvertActionLaunchToGoToR	Launch アクションを GoToR アクションに変更	Change Launch Action into GoToR Action	1	1
+ConvertEFNonPDF	埋め込まれたすべての PDF 以外のファイルを PDF に変換	Convert all embedded non PDF files to PDF	0	2
+ConvertFontsToOutlines	フォントをアウトラインに変換	Convert fonts to outlines	3	0
+ConvertNChToDevN	DeviceN カラースペースの NChannel エントリを削除して NChannel を DeviceN に変換	Convert NChannel to DeviceN by removing NChannel entries in a DeviceN color space	2	1
+ConvertRegistrationColorToBlack	レジストレーションカラーを黒に変換	Convert Registration color to black	3	0
+ConvertSimpleFontsToCIDFonts	TrueType フォントを CID に変換	Convert TrueType fonts to CID	4	2
+ConvertSoftMaskToImageMask	SMask を画像マスクに変換	Convert SMask to image mask	1	1
+ConvertTrueTypeToCFF	TrueType フォントを CFF に変換	Convert TrueType fonts to CFF	2	3
+CorrectCIDSystemInfo	CIDFont、CMap 辞書および埋め込み CMap ファイルの CIDSystemInfo エントリの互換性を確保	Make CIDSystemInfo entries of CIDFont, CMap dictionary and embedded CMap file compatible	0	2
+CorrectLangForListLable	箇条書きラベルの言語を修正	Correct language for list labels	2	0
+CorrectPageBoxes	ページジオメトリボックスを自動修正	Auto-correct page geometry boxes	3	2
+CreateBleed	アップスケールして裁ち落としを作成	Generate bleed by upscaling	2	0
+CreateBookmarkFromHeading	見出しからしおりを作成	Create bookmarks from headings	2	0
+CreateContentInLinkAnnot	Link 注釈の Content エントリを作成	Create Content entry for Link annotations	2	0
+CreateLayerNameForNamelessLayers	名前がないすべてのレイヤーのレイヤー名を作成	Create layer name for all layers without name	2	0
+CreateWhitePlate	インキ量に基づいて特色版を作成	Create spot color plate based on ink amount	2	0
+CropImg	非表示の画像データを削除	Remove invisible image data	2	0
+CropPageToRenderedPage	レンダリングされたページに基づいて見やすくトリミング	Crop to visible based on rendered page	2	0
+CropPagesToBoundingBox	ページをトリミング	Crop pages	2	0
+DisambiguateApproxJ2K	JPEG2000 画像の APPROX 値を明確にする	Disambiguate APPROX values in JPEG2000 images	0	2
+DsRcmpClrImgs	ダウンサンプル / カラー画像の圧縮	Downsample/compress color images	21	0
+DsRcmpGscImgs	ダウンサンプル / グレースケール画像の圧縮	Downsample/compress grayscale images	21	0
+DsRcmpMchImgs	ダウンサンプル / 白黒画像の圧縮	Downsample/compress monochrome images	13	0
+DscdHdnLyCntFltnVsblLyrs	非表示レイヤーを破棄し、表示レイヤーを統合	Discard hidden layer content and flatten visible layers	2	1
+DscrdAllCmmntsFrmWdgts	すべての注釈とフォームフィールドを破棄	Discard all comments and form fields	2	0
+DscrdDcmntStrctr	文書構造を破棄	Discard document structure	2	0
+DscrdEmbdddThmbnls	埋め込みサムネールを破棄	Discard embedded thumbnails	2	0
+DscrdExtrnlCrssRfrncs	すべての外部相互参照を破棄	Discard all external cross references	2	1
+DscrdFrmActns	フォーム送信、読み込み、リセットのアクションをすべて破棄	Discard all form submission, import and reset actions	2	1
+DscrdJvScrptActns	すべての JavaScript アクションを破棄	Discard all JavaScript actions	2	0
+DscrdPrvtDtOfOthrApps	他のアプリケーションからのプライベートデータを破棄	Discard private data from other applications	2	0
+DtctAndMrgImgFrgmnts	画像のフラグメントを検出して結合	Detect and merge image fragments	2	0
+DuplicateTextAsInvisible	すべてのテキストで非表示テキストコピーを作成	Create an invisible text copy for all text	3	0
+EmbedFonts	フォントを埋め込む	Embed fonts	10	1
+EmbedMissingFonts	欠落しているフォントを埋め込む	Embed missing fonts	0	3
+EmbeddOutputIntent	出力インテントを埋め込む	Embed Output Intent	19	0
+FixCIDSet	フォントエンコーディングを修正 (CIDSet)	Fix font encoding (CIDSet)	2	2
+FixCIDToGIDMap	フォントエンコーディングを修正 (CIDToGIDMap)	Fix font encoding (CIDToGIDMap)	2	3
+FixCharSet	フォントエンコーディングを修正 (CharSet)	Fix font encoding (CharSet)	2	2
+FixFontEncodingEntry	PDF/A-1 用に TrueType フォントのエンコーディングエントリを準備	Prepare encoding entry in TrueType fonts for PDF/A-1	1	1
+FixGlyphWidthInfo	グリフ幅情報を修正	Fix glyph width information	3	2
+FixObjectValuesForPDFA	値を PDF/A の実装上の制限に設定 (可能な場合)	Set values to implementation limits of PDF/A if possible	1	1
+FixPDFA2MetadataIssues	文書 XMP メタデータを PDF/A-2 に準拠	Make document XMP Metadata compliant with PDF/A-2	1	1
+FixPDFAMetadataIssues	文書 XMP メタデータを PDF/A-1 に準拠	Make document XMP Metadata compliant with PDF/A-1	1	1
+FixPDFEMetadataIssues	文書 XMP メタデータを PDF/E-1 に準拠	Make document XMP Metadata compliant with PDF/E-1	1	1
+FixPDFXMetadataIssues	文書 XMP メタデータを PDF/X-4 に準拠	Make document XMP Metadata compliant with PDF/X-4	1	1
+FlattenTransparency	透明を統合	Flatten transparency	13	1
+FlipPages	ページを反転	Flip pages	4	0
+Forms	フォームフィールドの調整または削除	Adjust or remove form fields	15	19
+GenerateBleed	ページのエッジに裁ち落としを作成	Generate bleed at page edges	1	0
+Halftones	ハーフトーン情報を削除	Remove halftone information	3	2
+IncreaseLineWidth	線幅を拡大	Increase line width	3	0
+IncreaseXCompLineWidth	マルチカラーの線の線幅を拡大	Increase line width of multicolored lines	2	0
+InsertCMapForCIDFonts	CID フォント用の CMap を挿入	Insert CMap for CID fonts	2	2
+InsertEmptyPage	ページを挿入	Insert page	3	0
+KnockoutWhite	白のベクトル / テキストオブジェクトを抜き合わせる	Knockout white vector and/or text objects	5	0
+MakeCustomSpotColorNamesConsistent	カスタム特色名の一貫性を設定	Make custom spot color names consistent	2	0
+MakeFontNameUnique	フォント名を一意にする	Make font name unique	2	0
+MakeHKSNamesConsistent	HKS 特色名の一貫性を設定	Make HKS spot color names consistent	2	0
+MakePantoneNamesConsistent	特定の特色名の一貫性を設定	Make specific spot color names consistent	2	0
+ManageColorAndModifyOI	PDF ベースの ISO 規格に合わせてカラーを調整	Adjust colors for PDF based ISO standards	1	3
+MapColors	色をマッピング	Map colors	14	0
+MapSpotColors	特色およびプロセスカラーをマッピング	Map spot and process colors	13	0
+MapStructureToPredefinedTypes	構造をあらかじめ定義されたタイプにマッピング	Map structure to predefined types	1	1
+MarkHeadFootAsPagArtifact	ヘッダーおよびフッターをページ装飾としてマーク	Mark headers and footers as pagination artifact	2	0
+MarkNonStructAsArtifact	すべての非構造エレメントをページ装飾としてマーク	Mark all non-structure elements as artifact	2	0
+MergeAdjacentHeadings	見出しレベルが同じ場合に、隣接する見出しを結合	Merge adjacent headings if heading level is the same	2	0
+MergeSpotColorNames	表示方法が同じ場合に特色名を統合	Merge spot color name if appearance is identical	3	0
+MkSptClrAppCnsistent	特色表示方法の一貫性を設定	Make spot color appearance consistent	2	3
+ModifyInterpolateEntry	画像の補間エントリの調整または削除	Adjust or remove Image Interpolate entry	1	1
+NormalizeSpotColorNames	特色名を正規化	Normalize spot color names	2	0
+OIRemoveICCProfile	出力インテントから ICC プロファイルを削除	Remove ICC profile(s) from Output Intents	2	0
+OISetICCProfile	出力インテントの ICC プロファイルを設定	Set ICC profile for Output Intents	4	0
+ObjctCmprssnOptns	オブジェクト圧縮の削除、適用または調整	Remove, apply or adjust object compression	1	1
+OptmzeFrFstWbVw	Web 表示用に PDF を最適化	Optimize the PDF for fast web view	2	0
+OutlinePBox	ページジオメトリボックスをアウトライン表示	Outline page geometry boxes	6	0
+OverprintBlack	黒のオーバープリント	Overprint black	3	0
+PDFVersion	互換性がある場合は PDF バージョンを設定	Set PDF version if compatible	5	1
+PDFVersionHeader	ヘッダーに PDF バージョンを設定	Set PDF version in header	0	1
+PDFXASetOI	出力インテントを埋め込む	Embed Output Intent	0	2
+PutObjectsOnLayer	オブジェクトをレイヤーに配置	Put objects on layer	50	0
+QuickColorConversion	クイック変換を使用して RGB カラーを変換 (Office-RGB)	Convert RGB colors using Quick Conversion (Office-RGB)	2	0
+RIdxImgCS	インデックス付きカラースペースを使用する画像を再エンコード	Re-encode images using Indexed color spaces	1	0
+RcmprssLZWTFlt	LZW を ZIP として再圧縮	Recompress LZW as ZIP	3	2
+RecompressJ2KWihJPEG	JPEG 2000 画像を JPEG として再圧縮	Recompress JPEG 2000 images as JPEG	2	1
+ReduceImageBitDepth	画像のビット深度を減色	Reduce image bit depth	3	1
+RemoveActions	アクションの削除	Remove actions	3	3
+RemoveAddCMapsFromSymTTF	シンボリック TrueType フォントの CMap にある追加のエンコーディングエントリを削除	Remove additional encoding entries in cmap of symbolic TrueType fonts	1	2
+RemoveAllTaggingInfo	すべてのタグ情報を削除	Remove all tagging information	1	0
+RemoveAllXMPManifest	すべての xmpMM:Manifest メタデータエントリを削除	Remove all xmpMM:Manifest metadata entries	2	1
+RemoveAlternateImages	代替画像を削除	Remove alternate images	2	1
+RemoveBG	墨版合成 (BG) エントリを削除	Remove Black generation (BG) entry	1	1
+RemoveBX-EX	BX...EX エントリを削除	Remove BX...EX entries	1	0
+RemoveBlackPtComp	すべての黒点の補正エントリを削除	Remove all Black Point Compensation entries	0	1
+RemoveCIDSet	不完全な場合に CIDSet を削除	Remove CIDSet if incomplete	3	1
+RemoveCharSet	不完全な場合に CharSet を削除	Remove CharSet if incomplete	1	1
+RemoveContentByImage	ページコンテンツを画像に変換	Convert page content into image	7	0
+RemoveEmbeddedFiles	埋め込みファイルを削除	Remove embedded files	4	2
+RemoveEmbeddedPostScript	埋め込み PostScript を削除	Remove embedded PostScript	2	3
+RemoveEmptyBLE	タグ構造から空のグループとブロックレベルのエレメントを削除	Remove empty group and block level elements from tagging structure	2	0
+RemoveEmptyPages	空のページを削除	Remove empty pages	2	0
+RemoveFlatness	平滑度の許容値を削除	Remove flatness tolerance	1	0
+RemoveInvalidGlyph	エンコーディングの定義が無効なグリフを削除	Remove glyphs with invalid encoding definition	0	2
+RemoveJavaScript	アクションに関連付けられていない JavaScript を削除	Remove JavaScript not associated with actions	3	1
+RemoveJobTickets	ジョブチケットを削除	Remove job tickets	2	0
+RemoveLayer	レイヤーを削除	Remove layer	3	0
+RemoveNonCompliantPDFAMetadata	準拠していない XMP メタデータを削除	Remove non-compliant XMP Metadata	13	1
+RemoveNotdef	.notdef グリフを削除	Remove .notdef glyphs	6	3
+RemoveOPI	OPI 情報を削除	Remove OPI information	2	3
+RemoveObjects	オブジェクトを削除	Remove objects	4	0
+RemoveObjectsOutOfBox	ページ領域の外側にあるオブジェクトを削除	Remove objects outside page area	5	0
+RemoveOutputIntent	出力インテントをすべて削除	Remove all Output Intents	2	0
+RemovePDFAKeys	PDF/A エントリを削除	Remove PDF/A entries	2	0
+RemovePDFEKeys	PDF/E エントリを削除	Remove PDF/E entries	2	0
+RemovePDFUAKeys	PDF/UA エントリを削除	Remove PDF/UA entries	1	0
+RemovePDFXKeys	PDF/X エントリを削除	Remove PDF/X entries	3	0
+RemovePageBox	ページジオメトリボックスを削除	Remove page geometry boxes	0	1
+RemovePageOI	ページレベルの出力インテントを削除	Remove page level Output Intents	0	1
+RemovePageScaling	ページの変形比率を削除	Remove page scaling factor	2	1
+RemovePrinterMarks	トンボ類を削除	Remove printer marks	2	0
+RemoveRenderingIntents	レンダリングインテントを削除	Remove Rendering Intents	2	0
+RemoveSignatures	署名を削除	Remove Signatures	1	0
+RemoveSmoothness	滑らかさの許容値を削除	Remove smoothness tolerance	1	0
+RemoveUCR	UCR を削除	Remove UCR	1	1
+RemoveUnnecessaryTransparencyGroups	不要な透明グループを削除	Remove unnecessary transparency groups	5	0
+RemoveViewPrintInVPD	ViewerPreferences 辞書のすべての表示および印刷領域設定を削除	Remove all view and print area settings in ViewerPreferences dictionary	0	2
+RemoveXMP	XMP メタデータを削除	Remove XMP Metadata	2	1
+RepFontName	フォント名を UTF-8 に変換	Convert font names to UTF-8	0	2
+RepSpotName	特色名を UTF-8 に変換	Convert spot color names to UTF-8	0	2
+RepairBookmark	無効なしおり階層を修復	Repair invalid bookmark hierarchies	0	2
+RepairFS	埋め込みファイルに欠落している F および UF エントリを挿入	Insert missing F and UF entries for embedded files	1	2
+ReplaceICCBasedWithDevice	出力インテントのプロファイルと同じ場合に、ICC ソースプロファイルを削除	Remove ICC source profiles if identical to profile in Output Intent	2	2
+RmvInvldBkmrks	無効なしおりを破棄	Remove invalid bookmarks	2	0
+RmvInvldLnks	無効なリンクを破棄	Remove invalid links	2	0
+RmvUnrfrncdNmdDstntns	参照していない移動先を破棄	Remove unreferenced named destinations	2	0
+RotatePages	ページを回転	Rotate pages	10	0
+SaveAsPDFA	PDF/A	PDF/A	0	11
+SaveAsPDFE	PDF/E-1	PDF/E-1	0	1
+SaveAsPDFX	PDF/X	PDF/X	0	9
+ScalePageContent	ページコンテンツのみを拡大 / 縮小	Scale page content only	2	0
+ScalePagesEx	ページを拡大 / 縮小	Scale pages	6	0
+SetAFEntryForEmbFiles	埋め込みファイルに AF エントリを設定	Set AF entry for embedded files	0	2
+SetAuthor	作成者エントリを設定	Set Author entry	1	0
+SetCreationDate	作成日エントリを設定	Set Creation date entry	1	1
+SetCustomProperty	カスタムプロパティを設定	Set custom property	1	0
+SetDocLangFromTagging	文書の言語をタグ構造の言語に設定	Set document language to language in tagging structure	2	0
+SetFlatness	平滑度の許容値を設定	Set flatness tolerance	2	0
+SetHalftoneDict	ハーフトーン辞書を設定	Set halftone dictionary	5	0
+SetInitialViewDocumentOptions	文書オプション	Document options	5	0
+SetInitialViewUIOptions	ユーザーインターフェイスオプション	User interface options	5	0
+SetInitialViewWindowOptions	ウィンドウオプション	Window options	5	0
+SetKeywords	キーワードエントリを設定	Set Keywords entry	1	0
+SetLabelsInUnorderedLists	記号付きリストのラベルを一般的な箇条書き文字に設定	Set labels in unordered lists to generic bullet character	2	0
+SetLanguage	文書の言語エントリを設定	Set document language entry	1	0
+SetLayerCurrentVisibilityToDefaultVisibility	現在の表示設定をデフォルトに設定	Make current visibility default visibility	2	0
+SetLayerDefaultState	レイヤーのデフォルトをオン / オフに設定	Set layer default to ON/OFF	1	0
+SetLayerInitialExportState	レイヤーの初期書き出し状態を設定	Set layer initial export state	1	0
+SetLayerInitialPrintState	レイヤーの初期印刷状態を設定	Set layer initial print state	1	0
+SetLayerInitialVisibilityState	レイヤーの初期表示状態を設定	Set layer initial visibility state	1	0
+SetLayerIntent	レイヤーインテントを設定	Set layer intent	1	0
+SetLayerLockState	レイヤー状態をロック / ロック解除に設定	Set layer state to Locked/Unlocked	1	0
+SetLayerZoom	ズームレベルに応じてレイヤーの表示を設定	Set layer visibility dependent on a zoom level	1	0
+SetMIMETypeEmbF	埋め込みファイルに MIME タイプエントリを設定	Set MIME type entry for embedded files	22	46
+SetMediaBoxTo00	メディアサイズを元のサイズに設定	Set MediaBox to origin	2	0
+SetModificationDate	更新日エントリを設定	Set Modification date entry	1	1
+SetOverprintAndKnockout	オーバープリントと抜きを設定	Set Overprint and Knockout	24	2
+SetPDFUA_1Entry	PDF/UA-1 エントリを設定	Set PDF/UA-1 entry	2	0
+SetPageBox	ページジオメトリボックスを設定	Set page geometry boxes	12	4
+SetPageBoxEx	ページジオメトリボックス (ページボックスのサイズ) を設定	Set page geometry boxes (page box dimensions)	6	0
+SetPageBoxesBasedOnMarks	トンボ類からページジオメトリボックスを派生	Derive page geometry boxes from crop marks	2	0
+SetRelShipEntry	埋め込みファイルに関係エントリを設定	Set relationship entry for embedded files	0	2
+SetRenderingIntent	レンダリングインテントを設定	Set Rendering Intent	4	2
+SetSmoothness	滑らかさの許容値を設定	Set smoothness tolerance	2	0
+SetStructElemType	StructElem オブジェクトに欠落している Type エントリを挿入	Insert missing Type entry in StructElem objects	1	2
+SetSubject	サブタイトルエントリを設定	Set Subject entry	1	0
+SetTabOrderToDocStruct	タブの順序を「文書構造を使用」に設定	Set tab order to "Use document structure"	2	0
+SetTextRenderMode	テキストのレンダリングモードを設定	Set rendering mode for text	2	0
+SetTitle	タイトルエントリを設定	Set Title entry	2	0
+SetTitleToFileName	タイトルエントリをファイル名に設定	Set Title entry to file name	1	1
+SetTransparencyBlendCS	透明のブレンドカラースペースを設定	Set transparency blend color space	14	4
+SetUserUnit	ページの拡大 / 縮小率を設定	Set page scaling factor	2	0
+SetXMPMetadata	XMP メタデータフィールドを設定	Set XMP Metadata fields	2	0
+SpotColorAppearance	カスタムスウォッチライブラリ	Custom swatch library	6	0
+StampPage	スタンプを適用	Stamp page	2	0
+SubsetEmbeddedFonts	サブセットフォント	Subset fonts	2	0
+TransferCurves	トランスファー曲線の適用または削除	Apply or remove transfer curves	3	4
+TranspFill	塗りつぶしの透明効果プロパティを設定	Set transparency properties for fill	2	0
+TrappedKey	トラッピングキーを設定	Set Trapped key	2	1
+UncompXMP	圧縮された XMP メタデータオブジェクトを展開	Uncompress XMP Metadata objects	2	2
+UsFltTEncdNnEncddStrms	圧縮されていないストリームオブジェクトに ZIP 圧縮を適用	Apply ZIP compression to uncompressed stream objects	3	2

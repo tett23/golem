@@ -1,0 +1,13 @@
+sample	exit	pdf_text_lines	diagnostics
+after-110	0	serená‑los‑emos	G07123
+after-36	0	serená‑los‑emos	G07105 G07123
+after-43	0	serená‑los‑emos	G07105 G07123
+after-55	0	serená‑los‑emos	G07105 G07123
+before-110	0	serená‑los‑emos	G07123
+before-36	0	serená‑los‑emos	G07105 G07123
+before-43	0	serená‑los‑emos	G07105 G07123
+before-55	0	serená‑los‑emos	G07105 G07123
+first-only-110	0	serená‑los-emos	G07123
+first-only-36	0	serená‑los-|emos	G07105 G07123
+first-only-43	0	serená‑los-|emos	G07105 G07123
+first-only-55	0	serená‑los-|emos	G07123

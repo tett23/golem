@@ -1,0 +1,370 @@
+@import functions/art.emet * as art
+@import functions/diagram.emet * as dg
+
+@master opener
+@label ch-automata
+# 有限オートマトン
+
+@nonumber
+@art.opener 3
+
+@style lead
+文字列を前から一文字ずつ読み、読み終えたときに「当たり」か「外れ」かを答える。
+覚えておけるのは、有限個の状態のうちのどれにいるかだけである。
+これほど貧しい機械が、正規表現で書けるすべての言語をちょうど受理する。
+同じ言語を受理する機械はいくらでもあるのに、最小のものは一つに決まる。
+
+@page-break
+@master body
+
+## 決定性有限オートマトン
+
+正規表現の照合を、もっとも素朴な機械で考えてみる。
+入力を先頭から一文字ずつ読み、戻ることはしない。
+機械が覚えているのは「いまどの状態にいるか」だけで、次の状態は現在の状態と読んだ文字だけで決まる。
+この機械を形式的に書くと、次のようになる。
+
+@style definition
+定義 3.1　[strong: 決定性有限オートマトン]（DFA）は五つ組 M = (Q, Σ, δ, q[style sub: 0], F) である。Q は状態の有限集合、Σ はアルファベット、δ: Q × Σ → Q は遷移関数、q[style sub: 0] ∈ Q は開始状態、F ⊆ Q は受理状態の集合である。
+
+[index reading=けっていせいゆうげんおーとまとん: 決定性有限オートマトン][index reading=でぃーえふえー: DFA][index reading=せんいかんすう: 遷移関数][index reading=じゅりじょうたい: 受理状態]遷移関数は、状態と文字の組ごとに次の状態を一つ返す。
+これを文字列に延ばして、δ[style sup: *]([italic: q], ε) = [italic: q]、δ[style sup: *]([italic: q], [italic: wa]) = δ(δ[style sup: *]([italic: q], [italic: w]), [italic: a]) と定める。
+M が文字列 [italic: w] を[index reading=じゅり: 受理]受理するとは、δ[style sup: *](q[style sub: 0], [italic: w]) ∈ F となることであり、M が受理する文字列の全体を L(M) と書く。
+
+具体例として、第[ref-number ch-languages]章で何度も使った [code: (a\|b)*abb] を受理する DFA を図 3.1 に、その遷移を表 [ref-number tbl-automata-dfa] に示す。
+
+@dg.states 4 [= [3]] [= [[0,1],[0,0],[1,1],[1,2],[2,1],[2,3],[3,1],[3,0]]]
+
+@style caption
+図 3.1　(a|b)*abb を受理する DFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。右向きの直線の矢印は左から順に a、b、b。q[style sub: 0] の上のループは b、q[style sub: 1] の上のループは a。下の弧は、q[style sub: 2] と q[style sub: 3] から q[style sub: 1] へ向かうものが a、q[style sub: 3] から q[style sub: 0] へ向かうものが b。
+
+@label tbl-automata-dfa
+@caption 図 3.1 の DFA の遷移表。→ は開始状態、* は受理状態
+| 状態 | a | b |
+|---|---|---|
+| → q[style sub: 0] | q[style sub: 1] | q[style sub: 0] |
+| q[style sub: 1] | q[style sub: 1] | q[style sub: 2] |
+| q[style sub: 2] | q[style sub: 1] | q[style sub: 3] |
+| * q[style sub: 3] | q[style sub: 1] | q[style sub: 0] |
+
+babb を読ませると、q[style sub: 0]、q[style sub: 0]、q[style sub: 1]、q[style sub: 2]、q[style sub: 3] と進み、受理状態で止まる。
+abab では q[style sub: 0]、q[style sub: 1]、q[style sub: 2]、q[style sub: 1]、q[style sub: 2] と進み、受理しない。
+状態 q[style sub: i] の意味は「これまでに読んだ文字列の末尾と abb の先頭が一致している最長の長さが [italic: i]」である。
+q[style sub: 3] で a を読むと q[style sub: 0] ではなく q[style sub: 1] に行くのは、読んだばかりの a が次の abb の先頭になりうるからである。
+
+この機械が照合に向いている理由は、一文字あたりの仕事が表を一回引くことだけだという点にある。
+長さ [italic: n] の入力を O([italic: n]) の時間で、状態一つ分の記憶だけで読み終える。
+代価は表の大きさで、状態の数と文字の種類の積だけの欄が要る。
+状態の数がどこまで増えうるかは、部分集合構成の節と第[ref-number ch-dfa]章で調べる。
+
+## 非決定性有限オートマトン
+
+図 3.1 の DFA は、状態の意味を考えて手で作った。
+q[style sub: 3] から a で q[style sub: 1] に戻すような細工は、正規表現が複雑になると手に負えなくなる。
+正規表現から機械を自動で作りたいなら、「次の状態が一つに決まる」という条件はきつすぎる。
+
+そこで、一つの状態と文字から、行き先を複数持てるようにする。
+行き先がないことも許す。
+
+@style definition
+定義 3.2　[strong: 非決定性有限オートマトン]（NFA）は五つ組 N = (Q, Σ, δ, q[style sub: 0], F) で、DFA との違いは遷移関数が δ: Q × Σ → 2[style sup: Q] であることだけである（2[style sup: Q] は Q の部分集合の全体）。状態の集合 S に対して δ[style sup: *](S, ε) = S、δ[style sup: *](S, [italic: wa]) = { [italic: p] ∣ [italic: p] ∈ δ([italic: q], [italic: a]), [italic: q] ∈ δ[style sup: *](S, [italic: w]) } と定め、δ[style sup: *]({q[style sub: 0]}, [italic: w]) が F と交わるとき N は [italic: w] を受理する。
+
+[index reading=ひけっていせいゆうげんおーとまとん: 非決定性有限オートマトン][index reading=えぬえふえー: NFA]図 3.2 は、[code: (a\|b)*abb] を受理する NFA である。
+q[style sub: 0] で a を読んだとき、q[style sub: 0] にとどまる道と q[style sub: 1] に進む道の二つがある。
+この a が末尾の abb の a なのかどうかを、機械は読んだ時点では知りようがない。
+
+@dg.states 4 [= [3]] [= [[0,0],[0,1],[1,2],[2,3]]]
+
+@style caption
+図 3.2　(a|b)*abb を受理する NFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。q[style sub: 0] の上のループは a と b の両方、右向きの矢印は左から順に a、b、b。q[style sub: 1] で a を読むときのように、行き先のない遷移もある。
+
+NFA には二通りの読み方がある。
+一つは「機械が正しい道を推測する」という読み方で、受理する道が一本でもあれば受理する。
+もう一つは「可能な状態をすべて同時に追う」という読み方で、定義 3.2 の δ[style sup: *] はこちらを書いている。
+aabb を読ませると、状態の集合は {q[style sub: 0]}、{q[style sub: 0], q[style sub: 1]}、{q[style sub: 0], q[style sub: 1]}、{q[style sub: 0], q[style sub: 2]}、{q[style sub: 0], q[style sub: 3]} と進み、最後の集合が q[style sub: 3] を含むので受理する。
+
+二つの読み方は同じ言語を定めるが、実装の性格はまったく違う。
+推測を一本ずつ試し、だめなら戻るのがバックトラックであり、最悪の場合は道の数だけ時間がかかる。
+集合を一歩ずつ進めるのが第[ref-number ch-thompson]章の NFA の模擬であり、一文字あたり状態の数に比例する時間で済む。
+第[ref-number ch-map]章で見た二つの系統の違いは、ここに根を持っている。
+
+### ε 遷移
+
+正規表現から機械を組み立てるときは、文字を読まずに状態を移る遷移があると便利である。
+[italic: r]|[italic: s] の機械なら、新しい開始状態から [italic: r] と [italic: s] の機械の開始状態へ、文字を読まずに分かれればよい。
+
+@style definition
+定義 3.3　[strong: ε-NFA] は、遷移関数を δ: Q × (Σ ∪ {ε}) → 2[style sup: Q] に広げた NFA である。状態の集合 S から ε 遷移だけをたどって行ける状態の全体（S 自身を含む）を S の [strong: ε 閉包]と呼び、E(S) と書く。ε-NFA の δ[style sup: *] は、文字を一つ読むたびに ε 閉包を取って定め、開始の集合も E({q[style sub: 0]}) とする。
+
+[index reading=いぷしろんせんい: ε 遷移][index reading=いぷしろんへいほう: ε 閉包]ε 遷移は便利なだけで、受理できる言語を増やさない。
+ε-NFA の各状態 [italic: q] と文字 [italic: a] について、新しい遷移を δ'([italic: q], [italic: a]) = E(δ(E({[italic: q]}), [italic: a])) と定め、E({[italic: q]}) が受理状態を含む [italic: q] を受理状態に加えれば、同じ言語を受理する ε のない NFA が得られる。
+第[ref-number ch-thompson]章の Thompson の構成は ε-NFA を作り、第[ref-number ch-dfa]章の位置オートマトンは最初から ε のない NFA を作る。
+
+## 部分集合構成
+
+NFA は DFA より自由に作れる。
+では、NFA は DFA より多くの言語を受理できるのだろうか。
+答えは否であり、しかもその証明は、NFA を DFA に変換する手続きそのものである。
+
+@style definition
+定理 3.1（Rabin と Scott）　状態が [italic: n] 個の NFA N に対して、状態が高々 2[style sup: n] 個で L(D) = L(N) となる DFA D が存在する。
+
+[index reading=ぶぶんしゅうごうこうせい: 部分集合構成]証明。
+D の状態を N の状態の集合とし、開始状態を {q[style sub: 0]}、遷移を δ[style sub: D](S, [italic: a]) = { [italic: p] ∣ [italic: p] ∈ δ([italic: q], [italic: a]), [italic: q] ∈ S }、受理状態を F と交わる集合の全体とする。
+文字列の長さ |[italic: w]| についての帰納法で δ[style sup: *][style sub: D]({q[style sub: 0]}, [italic: w]) = δ[style sup: *][style sub: N]({q[style sub: 0]}, [italic: w]) が示せる。
+[italic: w] = ε なら両辺とも {q[style sub: 0]} であり、[italic: wa] については両辺が同じ和集合の式になる。
+受理の条件も両者で同じ形なので、L(D) = L(N) である。
+D の状態は Q の部分集合なので、高々 2[style sup: n] 個である。（証明終）
+
+この構成を[strong: 部分集合構成]と呼ぶ。
+Rabin と Scott はこの論文で非決定性の機械を導入し、それが決定性の機械で模擬できることを示した[cite rabin1959]。
+証明の中の D は、NFA の「状態の集合を同時に追う」読み方を、集合ごと一つの状態とみなして表にしたものにほかならない。
+
+実際に構成するときは、2[style sup: n] 個の集合をすべて作るのではなく、開始状態から到達できる集合だけを順に作る。
+図 3.2 の NFA に当てはめた結果が表 [ref-number tbl-automata-subset] である。
+
+@label tbl-automata-subset
+@caption 図 3.2 の NFA の部分集合構成。状態は番号だけで書く
+| DFA の状態 | a | b |
+|---|---|---|
+| → {0} | {0, 1} | {0} |
+| {0, 1} | {0, 1} | {0, 2} |
+| {0, 2} | {0, 1} | {0, 3} |
+| * {0, 3} | {0, 1} | {0} |
+
+到達できる集合は 4 個しかなく、{0}、{0, 1}、{0, 2}、{0, 3} を q[style sub: 0]〜q[style sub: 3] と読み替えると、表 [ref-number tbl-automata-dfa] とまったく同じ表になる。
+手で工夫した図 3.1 の DFA は、機械的な構成からも得られたわけである。
+
+いつもこううまくいくとは限らない。
+「末尾から [italic: n] 文字目が a」という言語は、[italic: n] + 1 個の状態の NFA で受理できる。
+q[style sub: 0] で a と b をループしつつ、a で q[style sub: 1] に進み、あとは何でも [italic: n] − 1 文字読んで受理状態に着けばよい。
+ところが、これを受理する DFA は少なくとも 2[style sup: n] 個の状態を必要とする（問 3.4）。
+DFA は最後の [italic: n] 文字のどこに a があったかをすべて覚えておくしかないが、NFA は「ここが末尾から [italic: n] 文字目だ」と推測できる。
+この指数の差が第[ref-number ch-dfa]章の状態爆発であり、DFA を前もって全部は作らない遅延 DFA の動機になる。
+
+@style column-title
+コラム　非決定性という発想
+
+@style column
+:::
+Rabin と Scott の 1959 年の論文は、有限オートマトンを抽象的な機械として定義し、その性質と決定問題を調べたものである[cite rabin1959]。
+その中で二人は、次の状態を一つに決めない機械を考え、部分集合構成でそれが決定性の機械と同じ力しか持たないことを示した。
+二人は後にこの仕事で Turing 賞を受けた[cite cox2007]。
+
+非決定性は、現実の機械として作れるものではない。
+推測が必ず当たる機械はないからである。
+それでも、この発想は計算の理論の基本的な道具になった。
+「推測して確かめる」という形で問題を書けることと、それを効率よく決定的に解けることの差は、有限オートマトンでは高々指数の状態数の差に収まる。
+同じ問いを多項式時間の計算に移して考えると、P と NP の問題になる。
+:::
+
+## Kleene の定理
+
+ここまでに出てきた機械は、DFA、NFA、ε-NFA の三種類で、受理できる言語の族はどれも同じだった。
+この族が、第[ref-number ch-languages]章の正規言語と一致するというのが次の定理である。
+
+@style definition
+定理 3.2（Kleene の定理）　言語 [italic: L] について、次の二つは同値である。(1) [italic: L] は正規言語である。(2) [italic: L] を受理する有限オートマトンが存在する。
+
+[index reading=くりーねのていり: Kleene の定理]Kleene はこの同値を、神経回路網で表せる事象と正則事象の対応として証明した[cite kleene1956]。
+McNaughton と Yamada は、正規表現と状態の図を互いに変換する手続きを与えている[cite mcnaughton1960]。
+
+### 正規表現から ε-NFA へ
+
+(1) から (2) は、正規表現の構造についての帰納法で示す。
+各正規表現 [italic: r] に、開始状態が一つ、受理状態が一つの ε-NFA を対応させる。
+
+- ∅：開始状態と受理状態を置き、遷移を置かない。
+- ε：開始状態から受理状態へ ε 遷移を一本置く。
+- [italic: a]：開始状態から受理状態へ [italic: a] の遷移を一本置く。
+- [italic: r]|[italic: s]：新しい開始状態から二つの機械の開始状態へ ε、二つの受理状態から新しい受理状態へ ε を張る。
+- [italic: rs]：[italic: r] の受理状態から [italic: s] の開始状態へ ε を張る。
+- [italic: r][style sup: *]：新しい開始状態から [italic: r] の開始状態と新しい受理状態へ ε、[italic: r] の受理状態から [italic: r] の開始状態と新しい受理状態へ ε を張る。
+
+各場合で、組み立てた機械の言語が定義 2.5 の意味と一致することは、ε 遷移の道を数えれば確かめられる。
+状態の数は正規表現の長さに比例して増えるだけである。
+この構成は Thompson の構成と呼ばれ、第[ref-number ch-thompson]章で命令列として実装する。
+
+### 有限オートマトンから正規表現へ
+
+(2) から (1) は、DFA の状態に 1 から [italic: n] の番号を振り、道を「途中で通ってよい状態」で分類して示す。
+[italic: R][style sup: k][style sub: ij] を、状態 [italic: i] から状態 [italic: j] へ行く道のうち、途中（両端を除く）で番号が [italic: k] 以下の状態しか通らないものが読む文字列の全体とする。
+
+[italic: k] = 0 のときは途中の状態がない道なので、[italic: R][style sup: 0][style sub: ij] は [italic: i] から [italic: j] へ一歩で移る文字の和である（[italic: i] = [italic: j] なら ε も加える）。
+これは有限の和なので、正規表現で書ける。
+[italic: k] ≥ 1 のときは、道が状態 [italic: k] を通るかどうかで分ける。
+通るなら、最初に [italic: k] に着くまで、[italic: k] から [italic: k] へ戻る部分の繰り返し、最後に [italic: k] を出てから [italic: j] までの三つに切れる。
+したがって
+
+[italic: R][style sup: k][style sub: ij] = [italic: R][style sup: k−1][style sub: ij] | [italic: R][style sup: k−1][style sub: ik] ([italic: R][style sup: k−1][style sub: kk])[style sup: *] [italic: R][style sup: k−1][style sub: kj]
+
+が成り立ち、右辺は正規表現の演算だけでできている。
+受理する言語は、開始状態 1 と受理状態 [italic: j] の組についての [italic: R][style sup: n][style sub: 1j] の和である。（証明終）
+
+手で計算するときは、同じ考えを「状態を一つずつ消し、消した状態を通る道を辺の正規表現に書き込む」形で行うほうが楽である。
+図 3.3 の DFA は a を偶数個含む文字列を受理する。
+
+@dg.states 2 [= [0]] [= [[0,0],[0,1],[1,1],[1,0]]]
+
+@style caption
+図 3.3　a を偶数個含む文字列を受理する DFA。状態は左から q[style sub: 0]、q[style sub: 1] で、q[style sub: 0] が開始状態かつ受理状態。上のループはどちらも b、右向きの矢印と下の弧はどちらも a。
+
+q[style sub: 1] を消すと、q[style sub: 0] から q[style sub: 1] を経て q[style sub: 0] に戻る道は、a、b の繰り返し、a の順に読むので、q[style sub: 0] のループに ab[style sup: *]a が加わる。
+元からあるループ b と合わせて、q[style sub: 0] のループは b|ab[style sup: *]a になる。
+状態が q[style sub: 0] だけになったので、答えは [code: (b\|ab*a)*] である。
+第[ref-number ch-languages]章で意味を確かめた式が、機械の側から出てきた。
+
+この方向の変換は、正規表現を大きくしがちである。
+消す状態を通る道ごとに部分式が複製されるので、状態を消す順によって結果の長さが大きく変わる。
+エンジンが正規表現から機械を作る方向だけを使い、逆向きを使わないのはこのためでもある。
+
+## Myhill–Nerode の定理と最小 DFA
+
+同じ言語を受理する DFA はいくらでもある。
+図 3.1 の DFA の状態を複製して、同じ役割の状態を二つずつ持たせても、受理する言語は変わらない。
+では、状態の数がいちばん少ない DFA はどれか。
+そもそも DFA の「状態」は、言語の側から見ると何なのだろうか。
+
+二つの文字列 [italic: x] と [italic: y] を読んだあとで機械が同じ状態にいるなら、そのあとに何を続けても受理するかどうかは一致する。
+逆に言えば、続ける文字列 [italic: z] によって [italic: xz] と [italic: yz] の一方だけが言語に属するなら、[italic: x] と [italic: y] を読んだあとの状態は違っていなければならない。
+状態とは、「この先の答えを分ける情報」のことである。
+
+@style definition
+定義 3.4　言語 [italic: L] について、すべての [italic: z] ∈ Σ[style sup: *] で「[italic: xz] ∈ [italic: L] ⇔ [italic: yz] ∈ [italic: L]」が成り立つとき [italic: x] ≡[style sub: L] [italic: y] と書く。≡[style sub: L] は Σ[style sup: *] の上の同値関係であり、[italic: x] ≡[style sub: L] [italic: y] なら任意の文字 [italic: a] について [italic: xa] ≡[style sub: L] [italic: ya] となる。
+
+[index reading=まいひるねろーどのていり: Myhill–Nerode の定理]言い換えると、[italic: x] ≡[style sub: L] [italic: y] は、[italic: x][style sup: −1][italic: L] = { [italic: z] ∣ [italic: xz] ∈ [italic: L] } と [italic: y][style sup: −1][italic: L] が等しいということである。
+[italic: x][style sup: −1][italic: L] は「[italic: x] を読んだあとに残っている言語」であり、第[ref-number ch-derivatives]章ではこれを正規表現の上で計算する（Brzozowski の微分）。
+
+@style definition
+定理 3.3（Myhill–Nerode の定理）　言語 [italic: L] が正規であるための必要十分条件は、≡[style sub: L] の同値類が有限個であることである。さらに、このとき同値類の個数は [italic: L] を受理する DFA の状態数の最小値に等しく、状態数が最小の DFA は状態の名前の付け替えを除いて一つに定まる。
+
+証明の概略。
+[italic: L] を受理する DFA M があれば、δ[style sup: *](q[style sub: 0], [italic: x]) = δ[style sup: *](q[style sub: 0], [italic: y]) となる [italic: x] と [italic: y] は ≡[style sub: L] で同値である。
+したがって同値類の個数は M の状態数以下であり、有限である。
+逆に同値類が有限個なら、同値類そのものを状態とする DFA を作れる。
+[italic: x] の類 \[[italic: x]\] から文字 [italic: a] で \[[italic: xa]\] へ移ることにし、開始状態を \[ε\]、受理状態を [italic: L] の要素の類とする。
+定義 3.4 の後半の性質があるので、この遷移は代表の選び方によらない。
+この DFA が [italic: L] を受理し、どの DFA も同値類の個数以上の状態を持つので、これが最小である。
+最小の DFA の到達できる状態は、その状態に至る文字列の同値類と一対一に対応するので、名前の付け替えを除いて一つに定まる。（証明終）
+
+この形の特徴づけは Nerode による[cite nerode1958]。
+定理の使い道は二つある。
+一つは正規でないことの証明で、ポンピング補題より直接的である。
+a[style sup: n]b[style sup: n] の言語では、[italic: i] ≠ [italic: j] のとき a[style sup: i] と a[style sup: j] は続ける文字列 b[style sup: i] で区別されるので、同値類が無限個ある。
+もう一つは最小性の証明で、[code: (a\|b)*abb] では、文字列の末尾が ε、a、ab、abb のどれと最長で一致するかで四つの類に分かれる。
+したがって図 3.1 の 4 状態の DFA は最小である。
+
+### 最小化の手続き
+
+与えられた DFA を最小にするには、区別できない状態をまとめればよい。
+まず開始状態から到達できない状態を捨てる。
+次に状態を「受理状態」と「それ以外」の二つの組に分け、組を細かくしていく。
+同じ組の二つの状態が、ある文字で別々の組へ移るなら、その二つは区別できるので組を割る。
+割れる組がなくなったとき、各組が最小の DFA の一つの状態になる。
+
+例として、[code: (a\|b)*abb] を受理する 5 状態の DFA を考える。
+状態を A〜E とし、a ではどの状態からも B へ、b では A から C、B から D、C から C、D から E、E から C へ移り、E だけが受理状態であるとする。
+A と C はどちらも「abb の先頭と一致する部分がない」状態で、役割が重なっている。
+組を割っていく過程は表 [ref-number tbl-automata-minimize] のとおりである。
+
+@label tbl-automata-minimize
+@caption 5 状態の DFA の最小化
+| 段階 | 組 | 割った理由 |
+|---|---|---|
+| 0 | {A, B, C, D}、{E} | 受理するかどうか |
+| 1 | {A, B, C}、{D}、{E} | b で D だけが E の組へ移る |
+| 2 | {A, C}、{B}、{D}、{E} | b で B だけが D の組へ移る |
+| 3 | 変化なし | A と C は a でも b でも同じ組へ移る |
+
+組が四つ残り、A と C が一つにまとまる。
+まとめた結果は、名前を付け替えると図 3.1 の DFA に一致する。
+
+この手続きは、組を割るたびに組の数が増え、組の数は状態の数を超えないので、必ず止まる。
+素直に実装すると状態数の 2 乗程度の時間がかかる。
+Hopcroft は、割る組の選び方を工夫して [italic: n] log [italic: n] の時間で済ませる算法を示した[cite hopcroft1971]。
+第[ref-number ch-dfa]章では、この算法を実装する。
+
+## 閉包性
+
+正規言語に演算を施した結果が、また正規言語になるとき、正規言語の族はその演算で[index reading=へいほうせい: 閉包性]閉じているという。
+和、連結、星で閉じていることは正規表現の定義そのものである。
+それ以外の演算については、機械を組み立てて示す。
+表 [ref-number tbl-automata-closure] にまとめる。
+
+@label tbl-automata-closure
+@caption 正規言語の閉包性と、その構成
+| 演算 | 構成 |
+|---|---|
+| 和、連結、星 | ε-NFA をつなぐ（Thompson の構成） |
+| 共通部分 | 二つの DFA の積 |
+| 補集合 | 遷移の欠けていない DFA の受理状態を反転 |
+| 差 [italic: L] − [italic: M] | [italic: L] と [italic: M] の補集合の共通部分 |
+| 反転 | NFA の辺の向きを逆にし、元の開始状態を受理状態に、新しい開始状態から元の受理状態へ ε を張る |
+
+[index reading=せきこうせい: 積構成]共通部分の構成は、二つの DFA を同時に動かすというものである。
+状態を組 ([italic: p], [italic: q]) とし、文字 [italic: a] で (δ[style sub: 1]([italic: p], [italic: a]), δ[style sub: 2]([italic: q], [italic: a])) へ移す。
+両方の成分が受理状態である組を受理状態にすれば共通部分、どちらかが受理状態である組にすれば和になる。
+状態の数は二つの DFA の状態数の積になる。
+
+補集合の構成は DFA でなければ成り立たない。
+NFA の受理状態を反転しても、「受理状態以外で終わる道が一本でもある」文字列を受理する機械になるだけで、補集合にはならない。
+NFA の補集合を取るには、まず部分集合構成で DFA にする必要があり、状態が指数的に増えうる。
+
+閉包性は、正規でないことの証明にも使える。
+a と b を同じ個数含む文字列の言語 [italic: L][style sub: eq] が正規だとすると、正規言語 a[style sup: *]b[style sup: *] との共通部分 a[style sup: n]b[style sup: n] も正規になるはずだが、それは系 2.2 に反する。
+エンジンの側から見ると、正規表現の構文に補集合や共通部分がなくても、それを足して言語が正規の範囲を出ることはない。
+第[ref-number ch-derivatives]章では、微分を使ってこの二つの演算を正規表現に足す。
+
+文脈自由言語は共通部分と補集合で閉じていない[cite hopcroft2006]。
+ただし、文脈自由言語と正規言語の共通部分は文脈自由言語になる[cite barhillel1961]。
+
+## 決定問題
+
+有限オートマトンが扱いやすいもう一つの理由は、言語についての問いの多くが、機械的に答えの出る問題になっていることである。
+Rabin と Scott は、こうした[index reading=けっていもんだい: 決定問題]決定問題を有限オートマトンについて論じている[cite rabin1959]。
+
+- [strong: 所属]：[italic: w] ∈ L(M) か。DFA を [italic: w] の上で走らせればよい。
+- [strong: 空性]：L(M) = ∅ か。開始状態から受理状態へ至る道があるかを、グラフの探索で調べる。
+- [strong: 有限性]：L(M) は有限か。開始状態から到達でき、かつ受理状態へ到達できる状態の上に閉路があれば無限、なければ有限である。
+- [strong: 包含と等価]：L(M[style sub: 1]) ⊆ L(M[style sub: 2]) は、L(M[style sub: 1]) と L(M[style sub: 2]) の補集合の共通部分が空かどうかで決まる。等価は両向きの包含である。最小 DFA を作って、名前の付け替えで一致するかを調べてもよい。
+
+どれも有限のグラフの上の探索に帰着するので、答えは必ず出る。
+ただし入力が正規表現や NFA なら、DFA を作る段階で状態が指数的に増えうる。
+決定できることと、速く決定できることは別の話である。
+
+文脈自由言語に移ると、事情は大きく変わる。
+所属は決定できるが、二つの文脈自由文法の言語が等しいかどうか、共通部分が空かどうかは、決定できない問題になる[cite hopcroft2006]。
+表 [ref-number tbl-automata-decision] に二つの族を並べる。
+
+@label tbl-automata-decision
+@caption 決定問題の比較
+| 問題 | 正規言語（DFA） | 文脈自由言語 |
+|---|---|---|
+| 所属 | 決定できる（線形時間） | 決定できる |
+| 空性 | 決定できる | 決定できる |
+| 等価 | 決定できる | 決定できない |
+| 共通部分が空か | 決定できる | 決定できない |
+
+正規表現エンジンの作り手にとって、この表の左の列は実用の道具でもある。
+二つのパターンが同じ言語を表すかどうか、あるパターンの書き換えで意味が変わっていないかどうかを、少なくとも原理的には機械的に確かめられる。
+パーサーやエンジンの中で式を簡単にする変換を入れたとき、その変換の前後で言語が変わっていないことも、同じ手続きで確かめられる。
+
+## 演習問題
+
+@style exercise
+問 3.1　{a, b} の上で、aa を部分文字列として含む文字列の全体を受理する DFA を、遷移表の形で書け。
+
+@style exercise
+問 3.2　[code: (a\|b)*a(a\|b)] を受理する 3 状態の NFA を書き、部分集合構成で DFA にせよ。到達できる状態はいくつあるか。
+
+@style exercise
+問 3.3　図 3.2 の NFA の受理状態と受理しない状態を入れ替えた機械は、L([code: (a\|b)*abb]) の補集合を受理しない。補集合に属さないのにこの機械が受理する文字列を一つ挙げ、理由を説明せよ。
+
+@style exercise
+問 3.4　「末尾から [italic: n] 文字目が a」という {a, b} の上の言語を [italic: L][style sub: n] とする。長さ [italic: n] の異なる二つの文字列は ≡[style sub: L[style sub: n]] で同値でないことを示し、[italic: L][style sub: n] を受理する DFA が 2[style sup: n] 個以上の状態を持つことを導け。
+
+@style exercise
+問 3.5　図 3.1 の DFA の状態の組 q[style sub: 1] と q[style sub: 2] を区別する文字列を一つ挙げよ。また、最小化の手続きを図 3.1 の DFA に当てはめ、組が四つに割れることを確かめよ。
+
+@style exercise
+問 3.6　[code: (a\|b)*] と [code: (a*b)*a*] が等価であることを、それぞれの最小 DFA を作って確かめよ。

@@ -1,0 +1,4 @@
+twice x = x * 2
+
+pub four :: Int
+four = twice 2

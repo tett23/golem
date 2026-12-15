@@ -1,0 +1,45 @@
+fixture	paper_overprint_denied	30615	現在の状態でこのプロパティを適用できません。
+fixture	cmyk_white_overprint_denied	30615	現在の状態でこのプロパティを適用できません。
+profile	page	case	item	error_info
+Sanbi Preflight 4C_2021	3	rgb_300	rgb.jpg	問題: 内容 は RGB を使用します / 必須: カラースペースが許可されていません : RGB, Lab, 特色
+Sanbi Preflight 4C_2021	1	control	plain.jpg	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 300 ppi
+Sanbi Preflight 4C_2021	2	low_cmyk	low.jpg	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 15 ppi
+Sanbi Preflight 4C_2021	3	rgb_300	rgb.jpg	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 300 ppi
+Sanbi Preflight 4C_2021	4	stretched_400_200	stretched.jpg	問題: カラー画像は最低 350 ppi である必要があります / 有効解像度: 200 ppi
+Sanbi Preflight 4C_2021	5	overset	テキストフレーム	問題: オーバーセットテキスト : 45 文字 / 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。
+Sanbi Preflight 4C_2021	6	white_overprint	--	--
+Sanbi Preflight 4C_2021	7	tiny_multicolor	--	--
+graphic Live Preflight High1.0	2	low_cmyk	low.jpg	問題: カラー画像は最低 200 ppi である必要があります / 有効解像度: 15 ppi
+graphic Live Preflight High1.0	5	overset	テキストフレーム	問題: オーバーセットテキスト : 45 文字 / 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。
+graphic Live Preflight High1.0	1	control	--	--
+graphic Live Preflight High1.0	3	rgb_300	--	--
+graphic Live Preflight High1.0	4	stretched_400_200	--	--
+graphic Live Preflight High1.0	6	white_overprint	--	--
+graphic Live Preflight High1.0	7	tiny_multicolor	--	--
+graphic Live Preflight Std1.0	5	overset	テキストフレーム	問題: オーバーセットテキスト : 45 文字 / 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。
+graphic Live Preflight Std1.0	1	control	--	--
+graphic Live Preflight Std1.0	2	low_cmyk	--	--
+graphic Live Preflight Std1.0	3	rgb_300	--	--
+graphic Live Preflight Std1.0	4	stretched_400_200	--	--
+graphic Live Preflight Std1.0	6	white_overprint	--	--
+graphic Live Preflight Std1.0	7	tiny_multicolor	--	--
+DNP_CC_Check_4色用_02	3	rgb_300	rgb.jpg	問題: 内容 は RGB を使用します / 必須: カラースペースが許可されていません : RGB, Lab, 特色, HSB
+DNP_CC_Check_4色用_02	2	low_cmyk	low.jpg	問題: カラー画像は最低 300 ppi である必要があります / 有効解像度: 15 ppi
+DNP_CC_Check_4色用_02	4	stretched_400_200	stretched.jpg	問題: カラー画像は最低 300 ppi である必要があります / 有効解像度: 200 ppi
+DNP_CC_Check_4色用_02	4	stretched_400_200	stretched.jpg	問題: 配置されたオブジェクトに縦横の比率を固定しない拡大 / 縮小が適用されています。 / 有効な比率: 200.0% (垂直方向)
+DNP_CC_Check_4色用_02	5	overset	テキストフレーム	問題: オーバーセットテキスト : 45 文字 / 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。
+DNP_CC_Check_4色用_02	1	control	--	--
+DNP_CC_Check_4色用_02	6	white_overprint	--	--
+DNP_CC_Check_4色用_02	7	tiny_multicolor	--	--
+DNP_CC_Check_モノクロ用_02	1	control	plain.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。 / 修復: ソースファイルを編集します。CMY カラーが使用されている場所に黒または特色を適用します。
+DNP_CC_Check_モノクロ用_02	2	low_cmyk	low.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。 / 修復: ソースファイルを編集します。CMY カラーが使用されている場所に黒または特色を適用します。
+DNP_CC_Check_モノクロ用_02	3	rgb_300	rgb.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。 / 修復: ソースファイルを編集します。CMY カラーが使用されている場所に黒または特色を適用します。
+DNP_CC_Check_モノクロ用_02	4	stretched_400_200	stretched.jpg	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。 / 修復: ソースファイルを編集します。CMY カラーが使用されている場所に黒または特色を適用します。
+DNP_CC_Check_モノクロ用_02	7	tiny_multicolor	Tiny type  (10 文字)	問題: テキストの内容 はシアン、マゼンタまたはイエロープレートを生成します。 / 修復: [黒] または特色を適用します。
+DNP_CC_Check_モノクロ用_02	3	rgb_300	rgb.jpg	問題: 内容 は RGB を使用します / 必須: カラースペースが許可されていません : RGB, Lab, 特色, HSB
+DNP_CC_Check_モノクロ用_02	2	low_cmyk	low.jpg	問題: カラー画像は最低 300 ppi である必要があります / 有効解像度: 15 ppi
+DNP_CC_Check_モノクロ用_02	4	stretched_400_200	stretched.jpg	問題: カラー画像は最低 300 ppi である必要があります / 有効解像度: 200 ppi
+DNP_CC_Check_モノクロ用_02	4	stretched_400_200	stretched.jpg	問題: 配置されたオブジェクトに縦横の比率を固定しない拡大 / 縮小が適用されています。 / 有効な比率: 200.0% (垂直方向)
+DNP_CC_Check_モノクロ用_02	5	overset	テキストフレーム	問題: オーバーセットテキスト : 45 文字 / 修復: テキストフレームのサイズを変更するか、フレームに収まるようにテキストを編集します。必要に応じて、テキストフレームをストーリースレッドに追加します。
+DNP_CC_Check_モノクロ用_02	6	white_overprint	--	--
+profile-count	2	2

@@ -1,0 +1,2 @@
+pub applyBoth :: (a -> a) -> (Int, Bool)
+applyBoth f = (f 1, f True)

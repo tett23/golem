@@ -1,0 +1,5 @@
+wrap	hanging	widths_on_page_3	widths_on_page_4	widths_on_page_5	max_before_or_on_page_4
+none	on	8,9,10	-	11,12,13,14,15,16,17,18,19,20	10
+none	off	-	8,9,10	11,12,13,14,15,16,17,18,19,20	10
+end	on	8,9,10	-	11,12,13,14,15,16,17,18,19,20	10
+end	off	-	8,9,10	11,12,13,14,15,16,17,18,19,20	10

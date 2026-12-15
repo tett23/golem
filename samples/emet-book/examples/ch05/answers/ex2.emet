@@ -1,0 +1,9 @@
+pub largest :: List Int -> Maybe Int
+largest [] = Nothing
+largest (x : rest) = Just (pick x (largest rest))
+
+pick :: Int -> Maybe Int -> Int
+pick x Nothing = x
+pick x (Just y)
+  | x > y = x
+  | otherwise = y

@@ -1,0 +1,9 @@
+import stdclass::*
+eq 1 1
+compare 3 7
+ordering 3 7
+fmap negate (Just 3)
+bind (Just 8) safeHalf
+bind (bind (Just 8) safeHalf) safeHalf
+bind (Just 3) safeHalf
+append "ab" "cd"

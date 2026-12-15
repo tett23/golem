@@ -1,0 +1,12 @@
+'a'
+:type 'a'
+'\u{3042}'
+"tab\there"
+String.length "héllo"
+String.chars "abc"
+String.fromChars ['a', 'b']
+String.reverse "abc"
+reverse "abc"
+import std::Char
+Char.toUpper 'a'
+Char.ord 'A'
