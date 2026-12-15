@@ -619,13 +619,14 @@ applyKV env o (k, mv) = case k of
       _ -> Left ("TikZ のノードの形を知りません: " <> s)
     fontKey t =
       let ws = filter (not . T.null) (T.splitOn "\\" (T.filter (`notElem` ("{}" :: String)) t))
-          size w = lookup (T.strip w) [("tiny", 0.5), ("scriptsize", 0.7), ("footnotesize", 0.8), ("small", 0.9), ("normalsize", 1), ("large", 1.2), ("Large", 1.44), ("LARGE", 1.728), ("huge", 2.074), ("Huge", 2.488)]
-          known w = isJust (size w) || T.strip w `elem` ["everymath", "the", "scriptstyle"]
+          fontSize :: Text -> Maybe Double
+          fontSize w = lookup (T.strip w) [("tiny", 0.5), ("scriptsize", 0.7), ("footnotesize", 0.8), ("small", 0.9), ("normalsize", 1), ("large", 1.2), ("Large", 1.44), ("LARGE", 1.728), ("huge", 2.074), ("Huge", 2.488)]
+          known w = isJust (fontSize w) || T.strip w `elem` ["everymath", "the", "scriptstyle"]
        in if T.null (T.strip t)
             then pure o {oFontScale = 1}
             else
               if all known ws
-                then pure o {oFontScale = last (1 : mapMaybe size ws)}
+                then pure o {oFontScale = foldl (\_ s -> s) 1 (mapMaybe fontSize ws)}
                 else Left ("TikZ の font を知りません（字の大きさの命令だけを読みます）: " <> t)
     placeKey dir = case mv of
       Nothing -> pure o {oPlace = Just (dir, Nothing, Nothing), oAnchor = Nothing}
@@ -650,13 +651,13 @@ applyKV env o (k, mv) = case k of
       where
         go acc = \case
           [] -> if null acc then Left ("TikZ の dash pattern が空です: " <> t) else pure (reverse acc)
-          w : len : rest
+          w : lenT : rest
             | w `elem` ["on", "off"] ->
-                if "\\pgflinewidth" `T.isInfixOf` len
+                if "\\pgflinewidth" `T.isInfixOf` lenT
                   then
-                    let factor = T.strip (T.replace "\\pgflinewidth" "" len)
+                    let factor = T.strip (T.replace "\\pgflinewidth" "" lenT)
                      in if T.null factor then go (Nothing : acc) rest else (\x -> go (Just (x * oWidth o) : acc) rest) =<< num factor
-                  else (\x -> go (Just x : acc) rest) =<< dim len
+                  else (\x -> go (Just x : acc) rest) =<< dim lenT
           _ -> Left ("TikZ の dash pattern を読めません: " <> t)
     -- a vector (x,y) in points, unitless numbers in cm
     shiftVec t = case coordInner t of
@@ -1102,8 +1103,8 @@ command env st t
       let (o, rest') = bracket (T.stripStart rest)
       (opts, styles) <- pathOpts env st (defaults <> parseKVs o)
       (st', segs, after) <- buildPath env st {stCtx = (stCtx st) {cStyles = styles}} opts rest'
-      let drawnPath = paintPath env opts segs
-          st'' = st' {stCtx = stCtx st}
+      drawnPath <- paintPath env opts segs
+      let st'' = st' {stCtx = stCtx st}
       if oUseBB opts
         then pure st'' {stBBox = Just (concatMap segPoints segs), stDrawn = reverse after <> stDrawn st''}
         else pure st'' {stDrawn = reverse after <> reverse drawnPath <> stDrawn st''}
@@ -1127,13 +1128,14 @@ clipCommand env st t = do
       (o, rest') = bracket (T.stripStart rest)
   (opts, _) <- pathOpts env st (defaults <> parseKVs o)
   (st', segs, after) <- buildPath env st opts rest'
-  pure (st' {stDrawn = reverse after <> reverse (paintPath env opts segs) <> stDrawn st'}, segs)
+  drawnPath <- paintPath env opts segs
+  pure (st' {stDrawn = reverse after <> reverse drawnPath <> stDrawn st'}, segs)
 
 -- ------------------------------------------------------------------ painting
 
 -- | The drawn things of a path: its decoration, its rounded corners, its double line and its tips.
-paintPath :: TikzEnv -> Opts -> [Seg] -> [Drawn]
-paintPath env opts segs0 =
+paintPath :: TikzEnv -> Opts -> [Seg] -> Either Text [Drawn]
+paintPath env opts segs0 = do
   let strokeC = case oDraw opts of
         CNone -> Nothing
         CCur -> Just (oColor opts)
@@ -1146,7 +1148,6 @@ paintPath env opts segs0 =
       segs2 = maybe segs1 (`roundCorners` segs1) (oRounded opts)
       lw = oWidth opts
       inner = maybe 0 (const (oDoubleDist opts)) (oDouble opts)
-      outerW = if isJust (oDouble opts) then 2 * lw + inner else lw
       (lineSegs, tipDrawn) = case strokeC of
         Just c | not (oDecorate opts) -> tips c lw inner segs2
         _ -> (segs2, [])
@@ -1159,24 +1160,23 @@ paintPath env opts segs0 =
         Nothing -> []
       fillPath = [DPath (Paint (Just c) Nothing lw ([], 0) (oFillA opts) 1 Nothing Nothing) segs2 | Just c <- [fillC]]
       shaded = [DShade segs2 (shadeAt s (concatMap segPoints segs2)) | Just s <- [oShade opts]]
-      strokes = case strokeC of
-        Nothing -> []
+      strokesE = case strokeC of
+        Nothing -> Right []
         Just c -> case oDouble opts of
-          Nothing -> [DPath (base lw c dash) lineSegs]
+          Nothing -> Right [DPath (base lw c dash) lineSegs]
           Just dc
-            -- Fill separate rails so a viewer cannot snap the two coaxial
-            -- strokes to the same thickness. Keep the specified gap colour
-            -- so it still covers artwork below the line.
+            | inner <= 0 || lw <= 0 -> Left "G08816: 二重線の間隔と線幅は正の数で指定します"
             | [SMove start, SLine end] <- lineSegs,
-              start /= end,
-              lw > 0,
-              inner > 0,
-              null (fst dash),
-              oDrawA opts == 1,
-              maybe True (== CapButt) (oCap opts) ->
-                [DDoubleLine c dc lw inner start end]
-            | otherwise -> [DPath (base outerW c dash) lineSegs, DPath (base inner dc ([], 0)) lineSegs]
-   in if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else []
+              start == end ->
+                Left "G08816: 二重線の始点と終点が一致しています"
+            | not (null (fst dash)) -> Left "G08812: 破線の二重線は範囲外です"
+            | oDrawA opts < 1 -> Left "G08812: 不透明度が 1 未満の二重線は範囲外です"
+            | maybe False (/= CapButt) (oCap opts) -> Left "G08812: 平らでない線端の二重線は範囲外です"
+            | [SMove start, SLine end] <- lineSegs ->
+                Right [DDoubleLine c dc lw inner start end]
+            | otherwise -> Left "G08812: 曲線や複数線分の二重線は範囲外です"
+  strokes <- strokesE
+  pure (if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else [])
   where
     hasDrawn = any (\case SLine _ -> True; SCurve {} -> True; SClose -> True; _ -> False)
     tips c lw inner segs =
@@ -1301,25 +1301,26 @@ decorate _ kvs segs = case (pointsOf segs, name) of
             SLine (f (l - a, 0.5 * a)),
             SCurve (f (l - 0.5 * a, 0.5 * a)) (f (l - 0.15 * a, 0.3 * a)) (f (l, 0))
           ]
-    wave smoothW ps =
-      let p0 = head ps
-          p1 = last ps
-          u = norm (sub p1 p0)
-          n = (negate (snd u), fst u)
-          l = dist p0 p1
-          k = max 1 (round (l / segLen) :: Int)
-          sl = l / fromIntegral k
-          f (x, y) = add p0 (add (scaleP x u) (scaleP y n))
-          zig = [SLine (f ((fromIntegral i + 0.25) * sl, amp)) | i <- [0 .. k - 1]] `interleave` [SLine (f ((fromIntegral i + 0.75) * sl, negate amp)) | i <- [0 .. k - 1]]
-          snake =
-            concat
-              [ [ SCurve (f (x0 + 0.1 * sl, amp)) (f (x0 + 0.4 * sl, amp)) (f (x0 + 0.5 * sl, 0)),
-                  SCurve (f (x0 + 0.6 * sl, negate amp)) (f (x0 + 0.9 * sl, negate amp)) (f (x0 + sl, 0))
+    wave smoothW = \case
+      [] -> []
+      ps@(p0 : _) ->
+        let p1 = foldl (\_ q -> q) p0 ps
+            u = norm (sub p1 p0)
+            n = (negate (snd u), fst u)
+            l = dist p0 p1
+            k = max 1 (round (l / segLen) :: Int)
+            sl = l / fromIntegral k
+            f (x, y) = add p0 (add (scaleP x u) (scaleP y n))
+            zig = [SLine (f ((fromIntegral i + 0.25) * sl, amp)) | i <- [0 .. k - 1]] `interleave` [SLine (f ((fromIntegral i + 0.75) * sl, negate amp)) | i <- [0 .. k - 1]]
+            snake =
+              concat
+                [ [ SCurve (f (x0 + 0.1 * sl, amp)) (f (x0 + 0.4 * sl, amp)) (f (x0 + 0.5 * sl, 0)),
+                    SCurve (f (x0 + 0.6 * sl, negate amp)) (f (x0 + 0.9 * sl, negate amp)) (f (x0 + sl, 0))
+                  ]
+                | i <- [0 .. k - 1],
+                  let x0 = fromIntegral i * sl
                 ]
-              | i <- [0 .. k - 1],
-                let x0 = fromIntegral i * sl
-              ]
-       in SMove p0 : (if smoothW then snake else zig <> [SLine p1])
+         in SMove p0 : (if smoothW then snake else zig <> [SLine p1])
     interleave (a : as) (b : bs) = a : b : interleave as bs
     interleave as [] = as
     interleave [] bs = bs
@@ -1382,7 +1383,7 @@ buildPath env st0 opts src = do
             eopts <- subOpts st ("every edge," <> o)
             (st', edgePs) <- lineOp' st ps {psSegs = maybe [] (\p -> [SMove p]) (psCur ps), psAfter = []} KToOp eopts r1
             let segs = reverse (psSegs (fst' edgePs))
-                drawnEdge = paintPath env eopts segs
+            drawnEdge <- paintPath env eopts segs
             go st' ps {psAfter = psAfter (fst' edgePs) <> reverse drawnEdge <> psAfter ps} (snd' edgePs)
         | Just rest <- T.stripPrefix ".." t -> do
             r2 <- maybe (Left "TikZ の .. の後に controls がありません") pure (T.stripPrefix "controls" (T.stripStart rest))
@@ -1407,7 +1408,9 @@ buildPath env st0 opts src = do
                 (x0, y0) = appM inv p0
                 (x1, y1) = appM inv p1
                 cs = map (appM fm) [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-                segs = SMove (head cs) : map SLine (drop 1 cs) <> [SClose]
+                segs = case cs of
+                  c0 : csRest -> SMove c0 : map SLine csRest <> [SClose]
+                  [] -> []
             go st ps {psSegs = reverse segs <> psSegs ps, psCur = Just p1, psCurNode = Nothing, psPiece = Just (p0, drop 1 segs)} rest'
         | Just rest <- T.stripPrefix "circle" t -> do
             ((rx, ry), rest') <- radii st (T.stripStart rest)
@@ -1775,8 +1778,8 @@ placeNode env st frame base spec cur piece = do
       let tipAt = borderAngle g angle
           tailAt = add tipAt (scaleP d (dirOf angle))
       ao <- foldM (applyKV env) (nodeBase env o) [("draw", Nothing), ("->", Nothing)]
-      let arrow = paintPath env ao [SMove tailAt, SLine tipAt]
-          tspec = NodeSpec [("anchor", Just (compassAnchor (angle + 180)))] Nothing Nothing txt False False
+      arrow <- paintPath env ao [SMove tailAt, SLine tipAt]
+      let tspec = NodeSpec [("anchor", Just (compassAnchor (angle + 180)))] Nothing Nothing txt False False
       (s', d') <- placeNode env st2 (Frame idM (cm, 0) (0, cm)) (nodeBase env o) tspec (Just tailAt) Nothing
       pure (s', arrow <> d')
   pure (st3, shape <> text <> labels <> initial)

@@ -94,5 +94,31 @@ main =
           codes "\\begin{axis}\\addplot[samples=1] {x};\\end{axis}" @?= ["G08821"]
           codes "\\begin{axis}\\addplot[samples=65536] {x};\\end{axis}" @?= ["G08821"]
           codes "\\begin{axis}\\addplot[samples=2] {x};\\end{axis}" @?= []
-          codes "\\begin{axis}\\addplot[samples=65535] {x};\\end{axis}" @?= []
+          codes "\\begin{axis}\\addplot[samples=65535] {x};\\end{axis}" @?= [],
+        testCase "root ADR 0690 I1, I2: double-line geometry and tips" $ do
+          case compile "\\draw[double, double distance=1.4pt] (0,0) -- (2,1);" of
+            Right fig ->
+              length [() | PathItem _ <- tfItems fig] @?= 3
+            Left ds -> assertFailure ("unexpected diagnostics: " <> show ds)
+          case compile "\\begin{tikzcd} A \\ar[r, equal] & B \\ar[r, Rightarrow] & C \\end{tikzcd}" of
+            Right fig ->
+              -- equal: 3 bands (no tip), Rightarrow: 3 bands + 1 Implies tip = 7 paths
+              length [() | PathItem _ <- tfItems fig] @?= 7
+            Left ds -> assertFailure ("unexpected diagnostics: " <> show ds),
+        testCase "root ADR 0690 I3: preserve single arrows" $ do
+          let bb = "\\useasboundingbox (-0.5,-0.5) rectangle (2.5,1.5);\n"
+              single1 = compile (bb <> "\\draw[->] (0,0) -- (2,0);")
+              single2 = compile (bb <> "\\draw[->] (0,0) -- (2,0);\n\\draw[double] (0,1) -- (2,1);")
+          case (single1, single2) of
+            (Right f1, Right f2) ->
+              take 2 (tfItems f2) @?= take 2 (tfItems f1)
+            _ -> assertFailure "expected single arrow to compile",
+        testCase "root ADR 0690 I4: reject unsupported double lines" $ do
+          codes "\\draw[double distance=0pt] (0,0) -- (1,0);" @?= ["G08816"]
+          codes "\\draw[double] (0,0) -- (0,0);" @?= ["G08816"]
+          codes "\\draw[double] (0,0) .. controls (1,1) and (2,1) .. (3,0);" @?= ["G08812"]
+          codes "\\draw[double, dashed] (0,0) -- (1,0);" @?= ["G08812"]
+          codes "\\draw[double, opacity=0.5] (0,0) -- (1,0);" @?= ["G08812"]
+          codes "\\draw[double, line cap=round] (0,0) -- (1,0);" @?= ["G08812"]
+          codes "\\draw[double=nosuchswatch] (0,0) -- (1,0);" @?= ["G08814"]
       ]
