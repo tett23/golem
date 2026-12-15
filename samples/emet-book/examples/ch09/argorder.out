@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `Nat`, found `Int`
+   --> argorder.emet:11:17
+   |
+11 | right = same 5 (add 2 3)
+   |                 ^^^^^^^

@@ -1,0 +1,422 @@
+{
+  "train": {
+    "moby": 121872,
+    "gcide": 75242,
+    "celex": 50095
+  },
+  "trainedUnique": 172722,
+  "frozen": {
+    "newSeed": "golem-us-source-transfer-celex-v2",
+    "baselines": {
+      "moby": {
+        "words": 15050,
+        "fp": 1217,
+        "fn": 8232,
+        "exact": 8601,
+        "gold": 31555
+      },
+      "gcide": {
+        "words": 9324,
+        "fp": 1836,
+        "fn": 4757,
+        "exact": 5125,
+        "gold": 16143
+      },
+      "celex": {
+        "words": 6181,
+        "fp": 186,
+        "fn": 1550,
+        "exact": 4807,
+        "gold": 9488
+      }
+    },
+    "selections": [
+      {
+        "weights": [
+          0.25,
+          0.25,
+          0.5
+        ],
+        "on": 0.75,
+        "off": 0.75,
+        "usesBaseline": false,
+        "objective": 0.7587145969498911,
+        "mean": 0.5709568257945162,
+        "validation": {
+          "moby": {
+            "words": 15050,
+            "fp": 551,
+            "fn": 5175,
+            "exact": 10731,
+            "gold": 31555
+          },
+          "gcide": {
+            "words": 9324,
+            "fp": 1393,
+            "fn": 2793,
+            "exact": 6448,
+            "gold": 16143
+          },
+          "celex": {
+            "words": 6181,
+            "fp": 74,
+            "fn": 931,
+            "exact": 5311,
+            "gold": 9488
+          }
+        }
+      },
+      {
+        "weights": [
+          0.25,
+          0.25,
+          0.5
+        ],
+        "on": 0.75,
+        "off": 0.8,
+        "usesBaseline": true,
+        "objective": 0.7037037037037037,
+        "mean": 0.5604958769990854,
+        "validation": {
+          "moby": {
+            "words": 15050,
+            "fp": 470,
+            "fn": 5657,
+            "exact": 10425,
+            "gold": 31555
+          },
+          "gcide": {
+            "words": 9324,
+            "fp": 1292,
+            "fn": 3008,
+            "exact": 6334,
+            "gold": 16143
+          },
+          "celex": {
+            "words": 6181,
+            "fp": 54,
+            "fn": 1028,
+            "exact": 5236,
+            "gold": 9488
+          }
+        }
+      }
+    ],
+    "candidates": 3150
+  },
+  "test": {
+    "moby": {
+      "allNewSplit": {
+        "baseline": {
+          "words": 15254,
+          "fp": 1161,
+          "fn": 8357,
+          "exact": 8678,
+          "gold": 32040
+        },
+        "candidates": [
+          {
+            "words": 15254,
+            "fp": 527,
+            "fn": 5222,
+            "exact": 10895,
+            "gold": 32040
+          },
+          {
+            "words": 15254,
+            "fp": 454,
+            "fn": 5686,
+            "exact": 10588,
+            "gold": 32040
+          }
+        ]
+      },
+      "neverPreviouslyScored": {
+        "baseline": {
+          "words": 12224,
+          "fp": 956,
+          "fn": 6670,
+          "exact": 6947,
+          "gold": 25606
+        },
+        "candidates": [
+          {
+            "words": 12224,
+            "fp": 432,
+            "fn": 4176,
+            "exact": 8716,
+            "gold": 25606
+          },
+          {
+            "words": 12224,
+            "fp": 370,
+            "fn": 4545,
+            "exact": 8465,
+            "gold": 25606
+          }
+        ]
+      },
+      "previouslyScoredOrValidation": {
+        "baseline": {
+          "words": 3030,
+          "fp": 205,
+          "fn": 1687,
+          "exact": 1731,
+          "gold": 6434
+        },
+        "candidates": [
+          {
+            "words": 3030,
+            "fp": 95,
+            "fn": 1046,
+            "exact": 2179,
+            "gold": 6434
+          },
+          {
+            "words": 3030,
+            "fp": 84,
+            "fn": 1141,
+            "exact": 2123,
+            "gold": 6434
+          }
+        ]
+      },
+      "untouchedByPreviousExperiment": {
+        "baseline": {
+          "words": 0,
+          "fp": 0,
+          "fn": 0,
+          "exact": 0,
+          "gold": 0
+        },
+        "candidates": [
+          {
+            "words": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact": 0,
+            "gold": 0
+          },
+          {
+            "words": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact": 0,
+            "gold": 0
+          }
+        ]
+      }
+    },
+    "gcide": {
+      "allNewSplit": {
+        "baseline": {
+          "words": 9405,
+          "fp": 1900,
+          "fn": 4775,
+          "exact": 5167,
+          "gold": 16244
+        },
+        "candidates": [
+          {
+            "words": 9405,
+            "fp": 1482,
+            "fn": 2938,
+            "exact": 6430,
+            "gold": 16244
+          },
+          {
+            "words": 9405,
+            "fp": 1383,
+            "fn": 3123,
+            "exact": 6339,
+            "gold": 16244
+          }
+        ]
+      },
+      "neverPreviouslyScored": {
+        "baseline": {
+          "words": 7549,
+          "fp": 1558,
+          "fn": 3819,
+          "exact": 4137,
+          "gold": 13021
+        },
+        "candidates": [
+          {
+            "words": 7549,
+            "fp": 1202,
+            "fn": 2367,
+            "exact": 5138,
+            "gold": 13021
+          },
+          {
+            "words": 7549,
+            "fp": 1127,
+            "fn": 2513,
+            "exact": 5065,
+            "gold": 13021
+          }
+        ]
+      },
+      "previouslyScoredOrValidation": {
+        "baseline": {
+          "words": 1856,
+          "fp": 342,
+          "fn": 956,
+          "exact": 1030,
+          "gold": 3223
+        },
+        "candidates": [
+          {
+            "words": 1856,
+            "fp": 280,
+            "fn": 571,
+            "exact": 1292,
+            "gold": 3223
+          },
+          {
+            "words": 1856,
+            "fp": 256,
+            "fn": 610,
+            "exact": 1274,
+            "gold": 3223
+          }
+        ]
+      },
+      "untouchedByPreviousExperiment": {
+        "baseline": {
+          "words": 0,
+          "fp": 0,
+          "fn": 0,
+          "exact": 0,
+          "gold": 0
+        },
+        "candidates": [
+          {
+            "words": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact": 0,
+            "gold": 0
+          },
+          {
+            "words": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact": 0,
+            "gold": 0
+          }
+        ]
+      }
+    },
+    "celex": {
+      "allNewSplit": {
+        "baseline": {
+          "words": 6285,
+          "fp": 163,
+          "fn": 1654,
+          "exact": 4820,
+          "gold": 9642
+        },
+        "candidates": [
+          {
+            "words": 6285,
+            "fp": 82,
+            "fn": 961,
+            "exact": 5400,
+            "gold": 9642
+          },
+          {
+            "words": 6285,
+            "fp": 66,
+            "fn": 1067,
+            "exact": 5318,
+            "gold": 9642
+          }
+        ]
+      },
+      "neverPreviouslyScored": {
+        "baseline": {
+          "words": 3115,
+          "fp": 91,
+          "fn": 851,
+          "exact": 2368,
+          "gold": 5034
+        },
+        "candidates": [
+          {
+            "words": 3115,
+            "fp": 38,
+            "fn": 445,
+            "exact": 2712,
+            "gold": 5034
+          },
+          {
+            "words": 3115,
+            "fp": 29,
+            "fn": 499,
+            "exact": 2666,
+            "gold": 5034
+          }
+        ]
+      },
+      "previouslyScoredOrValidation": {
+        "baseline": {
+          "words": 3170,
+          "fp": 72,
+          "fn": 803,
+          "exact": 2452,
+          "gold": 4608
+        },
+        "candidates": [
+          {
+            "words": 3170,
+            "fp": 44,
+            "fn": 516,
+            "exact": 2688,
+            "gold": 4608
+          },
+          {
+            "words": 3170,
+            "fp": 37,
+            "fn": 568,
+            "exact": 2652,
+            "gold": 4608
+          }
+        ]
+      },
+      "untouchedByPreviousExperiment": {
+        "baseline": {
+          "words": 0,
+          "fp": 0,
+          "fn": 0,
+          "exact": 0,
+          "gold": 0
+        },
+        "candidates": [
+          {
+            "words": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact": 0,
+            "gold": 0
+          },
+          {
+            "words": 0,
+            "fp": 0,
+            "fn": 0,
+            "exact": 0,
+            "gold": 0
+          }
+        ]
+      }
+    }
+  },
+  "inputDigests": {
+    "moby": "eeb30474c86b8af3469035ec1a0913e35905325ca885290db9dfed9881e230ac",
+    "gcide": "3e41f57d319432be78838a50d73ec2d94a2c68520bce31306fa7153c315c1682",
+    "celex": "722cc944fc9da080df7a70d2a777ca9982b94a66bfa194627fcc1d4b0deb7525",
+    "patterns": "0f57318b878b132547ae92db39a6e1d1cf2a05d9008874955d6ecb910007a463",
+    "exceptions": "5e785c27e151f878c312991d937b5582615b77737ab30bac413d5967d6aa21da"
+  }
+}

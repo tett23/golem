@@ -1,0 +1,41 @@
+app	Adobe InCopy	22.0.0.104
+insert-accept	before	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	39.9999999999999,40,140,59
+insert-accept	checkout	true
+insert-accept	pending	語語語語語語語語語語語	11	1	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	39.9999999999999,40,140,59
+insert-accept	change	INSERTED_TEXT	7	ERR 55 Object does not support the property or method 'contents'
+insert-accept	display	false	false	false
+insert-accept	hidden	語語語語語語語語語語語	11	1	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	39.9999999999999,40,140,59
+insert-accept	display	true	true	true
+insert-accept	shown	語語語語語語語語語語語	11	1	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	39.9999999999999,40,140,59
+insert-accept	accept	語語語語語語語語語語語	11	0	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	39.9999999999999,40,140,59
+insert-accept	checkin	true
+insert-reject	before	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+insert-reject	checkout	true
+insert-reject	pending	語語語語語語語語語語語	11	1	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	40.0000000000005,40,140,59
+insert-reject	change	INSERTED_TEXT	7	ERR 55 Object does not support the property or method 'contents'
+insert-reject	display	false	false	false
+insert-reject	hidden	語語語語語語語語語語語	11	1	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	40.0000000000005,40,140,59
+insert-reject	display	true	true	true
+insert-reject	shown	語語語語語語語語語語語	11	1	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	40.0000000000005,40,140,59
+insert-reject	reject	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+insert-reject	checkin	true
+delete-accept	before	語語語語語語語語語語語	11	0	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	40.0000000000005,40,140,59
+delete-accept	checkout	true
+delete-accept	pending	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-accept	change	DELETED_TEXT	7	ERR 55 Object does not support the property or method 'contents'
+delete-accept	display	false	false	false
+delete-accept	hidden	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-accept	display	true	true	true
+delete-accept	shown	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-accept	accept	語語語語語語語	7	0	false	false	7	語語語語語語語	語語語語語語語	40.0000000000005,40,140,59
+delete-accept	checkin	true
+delete-reject	before	語語語語語語語語語語語	11	0	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	39.9999999999995,40,140,59
+delete-reject	checkout	true
+delete-reject	pending	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	39.9999999999995,40,140,59
+delete-reject	change	DELETED_TEXT	7	ERR 55 Object does not support the property or method 'contents'
+delete-reject	display	false	false	false
+delete-reject	hidden	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	39.9999999999995,40,140,59
+delete-reject	display	true	true	true
+delete-reject	shown	語語語語語語語	7	1	false	false	7	語語語語語語語	語語語語語語語	39.9999999999995,40,140,59
+delete-reject	reject	語語語語語語語語語語語	11	0	false	true	7	語語語語語語語	語語語語語語語|語|語|語|語	39.9999999999995,40,140,59
+delete-reject	checkin	true

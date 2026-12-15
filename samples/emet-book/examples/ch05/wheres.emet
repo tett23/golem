@@ -1,0 +1,15 @@
+pub sumSquares :: List Int -> Int
+sumSquares xs = go 0 xs
+  where {
+    go :: Int -> List Int -> Int
+    go acc ys = case ys of {
+      [] -> acc
+      (y : rest) -> go (acc + y * y) rest
+    }
+  }
+
+pub withTax :: Rat -> Rat
+withTax price = price * rate
+  where {
+    rate = 1.1
+  }

@@ -1,0 +1,720 @@
+{
+  "inputDigests": {
+    "wortliste": "a412235cfba2bf30ecd43ee83ce422d2af4a73c5d4f3d2993401ac329d8351ce",
+    "wiki": "0aaa5a33f177d7aa69e883a5d7afd0fe7c5993fda5cd67914194a4c8cdf20e5b",
+    "upstream": "0570839683e4843a6210b188e2a586fe06f2b6b73952ec8106a634209d735adb",
+    "patterns": {
+      "wortliste": "4160b02f39334bb9eb208544b5f62e75ca8b4ccf1e72dd9c332cd8390de97f21",
+      "wiki": "377026344d40958a3209d5ccf9e170400d50a444a29bdecb486597af1bbab045",
+      "mixed": "510105d28cdc4df1fb40141d5b8ae2e5401e9e93bf3dfcdd0d7c388d09e8a416",
+      "shared": "0435638b6d94d76eb3fa7e3c4d228f61032001dad33665ca6c17c7651a04140c"
+    }
+  },
+  "sharedAgreement": 137425,
+  "sharedDisagreeOrAmbiguous": 22618,
+  "patternTrainingWords": 397425,
+  "calibrationWords": 10000,
+  "thresholdWords": 6000,
+  "threshold": 0.35,
+  "validationWorstRatio": 0.9470404984423676,
+  "results": {
+    "wortliste": {
+      "words": 6000,
+      "baseline": {
+        "fp": 795,
+        "fn": 633
+      },
+      "wortliste": {
+        "fp": 227,
+        "fn": 672
+      },
+      "wiki": {
+        "fp": 2541,
+        "fn": 1819
+      },
+      "mixed": {
+        "fp": 421,
+        "fn": 964
+      },
+      "shared": {
+        "fp": 298,
+        "fn": 600
+      },
+      "calibrated": {
+        "fp": 606,
+        "fn": 437
+      },
+      "sharedComparedToBaseline": {
+        "fpRemoved": 749,
+        "fpAdded": 252,
+        "fnRemoved": 441,
+        "fnAdded": 408
+      }
+    },
+    "wiki": {
+      "words": 6000,
+      "baseline": {
+        "fp": 322,
+        "fn": 845
+      },
+      "wortliste": {
+        "fp": 991,
+        "fn": 2548
+      },
+      "wiki": {
+        "fp": 126,
+        "fn": 393
+      },
+      "mixed": {
+        "fp": 156,
+        "fn": 1253
+      },
+      "shared": {
+        "fp": 69,
+        "fn": 701
+      },
+      "calibrated": {
+        "fp": 233,
+        "fn": 442
+      },
+      "sharedComparedToBaseline": {
+        "fpRemoved": 288,
+        "fpAdded": 35,
+        "fnRemoved": 564,
+        "fnAdded": 420
+      }
+    }
+  },
+  "confirmation": {
+    "wortliste": {
+      "words": 2500,
+      "baseline": {
+        "fp": 326,
+        "fn": 248
+      },
+      "wortliste": {
+        "fp": 111,
+        "fn": 258
+      },
+      "wiki": {
+        "fp": 982,
+        "fn": 717
+      },
+      "mixed": {
+        "fp": 165,
+        "fn": 395
+      },
+      "shared": {
+        "fp": 118,
+        "fn": 243
+      },
+      "calibrated": {
+        "fp": 242,
+        "fn": 169
+      },
+      "sharedComparedToBaseline": {
+        "fpRemoved": 308,
+        "fpAdded": 100,
+        "fnRemoved": 157,
+        "fnAdded": 152
+      }
+    },
+    "wiki": {
+      "words": 2500,
+      "baseline": {
+        "fp": 114,
+        "fn": 342
+      },
+      "wortliste": {
+        "fp": 407,
+        "fn": 1123
+      },
+      "wiki": {
+        "fp": 43,
+        "fn": 154
+      },
+      "mixed": {
+        "fp": 66,
+        "fn": 521
+      },
+      "shared": {
+        "fp": 22,
+        "fn": 286
+      },
+      "calibrated": {
+        "fp": 92,
+        "fn": 188
+      },
+      "sharedComparedToBaseline": {
+        "fpRemoved": 106,
+        "fpAdded": 14,
+        "fnRemoved": 233,
+        "fnAdded": 177
+      }
+    }
+  },
+  "official": [
+    {
+      "word": "analphabet",
+      "rule": "84-E2",
+      "allowed": "2",
+      "discouraged": "4",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        7
+      ],
+      "shared": [
+        2,
+        7
+      ],
+      "calibrated": [
+        2,
+        7
+      ]
+    },
+    {
+      "word": "sprecherziehung",
+      "rule": "84-E2",
+      "allowed": "6",
+      "discouraged": "8",
+      "inPatternTraining": false,
+      "baseline": [
+        6,
+        11
+      ],
+      "shared": [
+        11
+      ],
+      "calibrated": [
+        4,
+        8,
+        11
+      ]
+    },
+    {
+      "word": "urinstinkt",
+      "rule": "84-E2",
+      "allowed": "2",
+      "discouraged": "4",
+      "inPatternTraining": false,
+      "baseline": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "calibrated": [
+        2
+      ]
+    },
+    {
+      "word": "noble",
+      "rule": "89",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": true,
+      "baseline": [
+        2
+      ],
+      "shared": [],
+      "calibrated": []
+    },
+    {
+      "word": "zyklus",
+      "rule": "89",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "calibrated": [
+        2
+      ]
+    },
+    {
+      "word": "magnet",
+      "rule": "89",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "calibrated": [
+        2,
+        3
+      ]
+    },
+    {
+      "word": "februar",
+      "rule": "89",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        5
+      ],
+      "calibrated": [
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "word": "hydrant",
+      "rule": "89",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "calibrated": [
+        2,
+        3
+      ]
+    },
+    {
+      "word": "arthritis",
+      "rule": "89",
+      "allowed": "2,4",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        6
+      ],
+      "shared": [
+        2,
+        4,
+        6
+      ],
+      "calibrated": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "word": "hinauf",
+      "rule": "90",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": true,
+      "baseline": [
+        3
+      ],
+      "shared": [
+        3
+      ],
+      "calibrated": [
+        3
+      ]
+    },
+    {
+      "word": "heran",
+      "rule": "90",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        3
+      ],
+      "shared": [
+        2
+      ],
+      "calibrated": [
+        2,
+        3
+      ]
+    },
+    {
+      "word": "darum",
+      "rule": "90",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        3
+      ],
+      "shared": [],
+      "calibrated": []
+    },
+    {
+      "word": "warum",
+      "rule": "90",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        3
+      ],
+      "shared": [],
+      "calibrated": []
+    },
+    {
+      "word": "chrysantheme",
+      "rule": "90",
+      "allowed": "4,5",
+      "discouraged": "-",
+      "inPatternTraining": true,
+      "baseline": [
+        4,
+        7,
+        10
+      ],
+      "shared": [
+        4,
+        7,
+        10
+      ],
+      "calibrated": [
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "word": "hektar",
+      "rule": "90",
+      "allowed": "3,4",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        4
+      ],
+      "shared": [],
+      "calibrated": []
+    },
+    {
+      "word": "helikopter",
+      "rule": "90",
+      "allowed": "6,7",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        4,
+        6
+      ],
+      "shared": [
+        2,
+        4,
+        6
+      ],
+      "calibrated": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "word": "interessant",
+      "rule": "90",
+      "allowed": "4,5",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        5,
+        7
+      ],
+      "shared": [
+        2,
+        5,
+        7
+      ],
+      "calibrated": [
+        2,
+        5,
+        7
+      ]
+    },
+    {
+      "word": "linoleum",
+      "rule": "90",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        3,
+        6
+      ],
+      "shared": [
+        6
+      ],
+      "calibrated": [
+        6
+      ]
+    },
+    {
+      "word": "pädagogik",
+      "rule": "90",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        3,
+        6
+      ],
+      "shared": [
+        3,
+        6
+      ],
+      "calibrated": [
+        3,
+        6
+      ]
+    }
+  ],
+  "fresh": {
+    "wortliste": {
+      "words": 6000,
+      "baseline": {
+        "fp": 736,
+        "fn": 578
+      },
+      "wortliste": {
+        "fp": 254,
+        "fn": 719
+      },
+      "wiki": {
+        "fp": 2300,
+        "fn": 1709
+      },
+      "mixed": {
+        "fp": 401,
+        "fn": 963
+      },
+      "shared": {
+        "fp": 288,
+        "fn": 572
+      },
+      "calibrated": {
+        "fp": 587,
+        "fn": 418
+      },
+      "sharedComparedToBaseline": {
+        "fpRemoved": 692,
+        "fpAdded": 244,
+        "fnRemoved": 397,
+        "fnAdded": 391
+      }
+    },
+    "wiki": {
+      "words": 203,
+      "baseline": {
+        "fp": 9,
+        "fn": 27
+      },
+      "wortliste": {
+        "fp": 30,
+        "fn": 90
+      },
+      "wiki": {
+        "fp": 3,
+        "fn": 14
+      },
+      "mixed": {
+        "fp": 5,
+        "fn": 40
+      },
+      "shared": {
+        "fp": 3,
+        "fn": 20
+      },
+      "calibrated": {
+        "fp": 8,
+        "fn": 11
+      },
+      "sharedComparedToBaseline": {
+        "fpRemoved": 9,
+        "fpAdded": 3,
+        "fnRemoved": 19,
+        "fnAdded": 12
+      }
+    }
+  },
+  "duden": [
+    {
+      "word": "publikum",
+      "rule": "D166",
+      "allowed": "2,3,5",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        5
+      ],
+      "calibrated": [
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "word": "reglement",
+      "rule": "D166",
+      "allowed": "2,3,5",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        5
+      ],
+      "calibrated": [
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "word": "diplom",
+      "rule": "D166",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "calibrated": [
+        2,
+        3
+      ]
+    },
+    {
+      "word": "industrie",
+      "rule": "D166",
+      "allowed": "2,5,6",
+      "discouraged": "-",
+      "inPatternTraining": true,
+      "baseline": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        4
+      ],
+      "calibrated": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "word": "livree",
+      "rule": "D166",
+      "allowed": "2,3",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        2
+      ],
+      "shared": [
+        2,
+        3
+      ],
+      "calibrated": [
+        2,
+        3
+      ]
+    },
+    {
+      "word": "einander",
+      "rule": "D167",
+      "allowed": "2,3,5",
+      "discouraged": "-",
+      "inPatternTraining": false,
+      "baseline": [
+        3,
+        5
+      ],
+      "shared": [
+        3,
+        5
+      ],
+      "calibrated": [
+        3,
+        5
+      ]
+    },
+    {
+      "word": "mainau",
+      "rule": "D167",
+      "allowed": "3,4",
+      "discouraged": "-",
+      "inPatternTraining": true,
+      "baseline": [
+        4
+      ],
+      "shared": [],
+      "calibrated": []
+    },
+    {
+      "word": "spargelder",
+      "rule": "D168",
+      "allowed": "4",
+      "discouraged": "7",
+      "inPatternTraining": false,
+      "baseline": [
+        4
+      ],
+      "shared": [
+        4,
+        7
+      ],
+      "calibrated": [
+        4,
+        7
+      ]
+    },
+    {
+      "word": "beinhalten",
+      "rule": "D168",
+      "allowed": "2",
+      "discouraged": "4",
+      "inPatternTraining": false,
+      "baseline": [
+        2,
+        7
+      ],
+      "shared": [
+        2,
+        7
+      ],
+      "calibrated": [
+        2,
+        4,
+        7
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+mode	case	pages	table_cells_by_page	following	table_cell_right_pt_by_page
+fixed	80-long-blank-5-on	5	-	5	-
+fixed	80-long-head-5-on	8	-	8	-
+wider	32-100-long-head-5-on	5	3:植物色名梅青桜白,4:植物色名竹赤松黒,5:植物色名杉緑	5	3:574.567,4:51.291,5:574.567
+wider	32.126-100-long-head-5-on	5	3:植物色名梅青桜白,4:植物色名竹赤松黒,5:植物色名杉緑	5	3:574.567,4:51.417,5:574.567
+wider	32.2-100-long-head-5-on	5	3:植物色名梅青桜白,4:植物色名竹赤松黒,5:植物色名杉緑	5	3:574.567,4:51.491,5:574.567
+wider	33-100-long-head-5-on	5	3:植物色名梅青桜白,4:植物色名竹赤松黒,5:植物色名杉緑	5	3:574.567,4:52.291,5:574.567

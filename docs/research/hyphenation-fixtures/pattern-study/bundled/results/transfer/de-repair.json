@@ -1,0 +1,1699 @@
+{
+  "wort": {
+    "selection": {
+      "words": 3000,
+      "counts": {
+        "upstream": {
+          "fp": 321,
+          "fn": 249,
+          "missedAll": 9,
+          "added": 544
+        },
+        "shared": {
+          "fp": 156,
+          "fn": 315,
+          "missedAll": 19,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 159,
+          "fn": 306,
+          "missedAll": 10,
+          "added": 12
+        },
+        "fallbackWort": {
+          "fp": 156,
+          "fn": 311,
+          "missedAll": 15,
+          "added": 4
+        },
+        "fallbackNativeVoting": {
+          "fp": 159,
+          "fn": 313,
+          "missedAll": 17,
+          "added": 5
+        },
+        "clusterUpstream": {
+          "fp": 284,
+          "fn": 118,
+          "missedAll": 6,
+          "added": 325
+        },
+        "adjacentUpstream": {
+          "fp": 329,
+          "fn": 269,
+          "missedAll": 14,
+          "added": 219
+        },
+        "unionUpstream": {
+          "fp": 457,
+          "fn": 72,
+          "missedAll": 3,
+          "added": 544
+        },
+        "corroboratedUpstream": {
+          "fp": 450,
+          "fn": 154,
+          "missedAll": 12,
+          "added": 455
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 169,
+          "fn": 246,
+          "missedAll": 15,
+          "added": 82
+        },
+        "secondNative": {
+          "fp": 252,
+          "fn": 243,
+          "missedAll": 15,
+          "added": 168
+        }
+      }
+    },
+    "first": {
+      "words": 6000,
+      "counts": {
+        "upstream": {
+          "fp": 795,
+          "fn": 633,
+          "missedAll": 18,
+          "added": 1157
+        },
+        "shared": {
+          "fp": 298,
+          "fn": 600,
+          "missedAll": 38,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 318,
+          "fn": 573,
+          "missedAll": 16,
+          "added": 47
+        },
+        "fallbackWort": {
+          "fp": 300,
+          "fn": 583,
+          "missedAll": 24,
+          "added": 19
+        },
+        "fallbackNativeVoting": {
+          "fp": 308,
+          "fn": 587,
+          "missedAll": 29,
+          "added": 23
+        },
+        "clusterUpstream": {
+          "fp": 610,
+          "fn": 271,
+          "missedAll": 15,
+          "added": 641
+        },
+        "adjacentUpstream": {
+          "fp": 735,
+          "fn": 521,
+          "missedAll": 32,
+          "added": 516
+        },
+        "unionUpstream": {
+          "fp": 1047,
+          "fn": 192,
+          "missedAll": 9,
+          "added": 1157
+        },
+        "corroboratedUpstream": {
+          "fp": 1032,
+          "fn": 334,
+          "missedAll": 22,
+          "added": 1000
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 324,
+          "fn": 492,
+          "missedAll": 29,
+          "added": 134
+        },
+        "secondNative": {
+          "fp": 485,
+          "fn": 475,
+          "missedAll": 28,
+          "added": 312
+        }
+      }
+    },
+    "confirmation": {
+      "words": 2500,
+      "counts": {
+        "upstream": {
+          "fp": 326,
+          "fn": 248,
+          "missedAll": 8,
+          "added": 460
+        },
+        "shared": {
+          "fp": 118,
+          "fn": 243,
+          "missedAll": 19,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 127,
+          "fn": 232,
+          "missedAll": 8,
+          "added": 20
+        },
+        "fallbackWort": {
+          "fp": 121,
+          "fn": 242,
+          "missedAll": 18,
+          "added": 4
+        },
+        "fallbackNativeVoting": {
+          "fp": 121,
+          "fn": 242,
+          "missedAll": 18,
+          "added": 4
+        },
+        "clusterUpstream": {
+          "fp": 271,
+          "fn": 118,
+          "missedAll": 7,
+          "added": 278
+        },
+        "adjacentUpstream": {
+          "fp": 273,
+          "fn": 216,
+          "missedAll": 14,
+          "added": 182
+        },
+        "unionUpstream": {
+          "fp": 426,
+          "fn": 91,
+          "missedAll": 3,
+          "added": 460
+        },
+        "corroboratedUpstream": {
+          "fp": 415,
+          "fn": 136,
+          "missedAll": 8,
+          "added": 404
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 132,
+          "fn": 202,
+          "missedAll": 18,
+          "added": 55
+        },
+        "secondNative": {
+          "fp": 194,
+          "fn": 195,
+          "missedAll": 17,
+          "added": 124
+        }
+      }
+    },
+    "fresh": {
+      "words": 6000,
+      "counts": {
+        "upstream": {
+          "fp": 736,
+          "fn": 578,
+          "missedAll": 16,
+          "added": 1083
+        },
+        "shared": {
+          "fp": 288,
+          "fn": 572,
+          "missedAll": 50,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 301,
+          "fn": 540,
+          "missedAll": 20,
+          "added": 45
+        },
+        "fallbackWort": {
+          "fp": 296,
+          "fn": 558,
+          "missedAll": 36,
+          "added": 22
+        },
+        "fallbackNativeVoting": {
+          "fp": 296,
+          "fn": 562,
+          "missedAll": 40,
+          "added": 18
+        },
+        "clusterUpstream": {
+          "fp": 586,
+          "fn": 267,
+          "missedAll": 17,
+          "added": 603
+        },
+        "adjacentUpstream": {
+          "fp": 682,
+          "fn": 486,
+          "missedAll": 39,
+          "added": 480
+        },
+        "unionUpstream": {
+          "fp": 980,
+          "fn": 181,
+          "missedAll": 8,
+          "added": 1083
+        },
+        "corroboratedUpstream": {
+          "fp": 966,
+          "fn": 327,
+          "missedAll": 25,
+          "added": 923
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 310,
+          "fn": 459,
+          "missedAll": 39,
+          "added": 135
+        },
+        "secondNative": {
+          "fp": 465,
+          "fn": 445,
+          "missedAll": 39,
+          "added": 304
+        }
+      }
+    },
+    "validationRemaining": {
+      "words": 34648,
+      "counts": {
+        "upstream": {
+          "fp": 4011,
+          "fn": 3148,
+          "missedAll": 103,
+          "added": 6159
+        },
+        "shared": {
+          "fp": 1586,
+          "fn": 3434,
+          "missedAll": 257,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 1668,
+          "fn": 3292,
+          "missedAll": 132,
+          "added": 224
+        },
+        "fallbackWort": {
+          "fp": 1604,
+          "fn": 3354,
+          "missedAll": 182,
+          "added": 98
+        },
+        "fallbackNativeVoting": {
+          "fp": 1612,
+          "fn": 3386,
+          "missedAll": 213,
+          "added": 74
+        },
+        "clusterUpstream": {
+          "fp": 3307,
+          "fn": 1553,
+          "missedAll": 105,
+          "added": 3602
+        },
+        "adjacentUpstream": {
+          "fp": 3654,
+          "fn": 2945,
+          "missedAll": 184,
+          "added": 2557
+        },
+        "unionUpstream": {
+          "fp": 5375,
+          "fn": 1064,
+          "missedAll": 41,
+          "added": 6159
+        },
+        "corroboratedUpstream": {
+          "fp": 5309,
+          "fn": 1906,
+          "missedAll": 145,
+          "added": 5251
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 1765,
+          "fn": 2700,
+          "missedAll": 202,
+          "added": 913
+        },
+        "secondNative": {
+          "fp": 2668,
+          "fn": 2597,
+          "missedAll": 199,
+          "added": 1919
+        }
+      }
+    }
+  },
+  "wiki": {
+    "selection": {
+      "words": 3000,
+      "counts": {
+        "upstream": {
+          "fp": 137,
+          "fn": 377,
+          "missedAll": 23,
+          "added": 347
+        },
+        "shared": {
+          "fp": 34,
+          "fn": 335,
+          "missedAll": 26,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 37,
+          "fn": 312,
+          "missedAll": 6,
+          "added": 26
+        },
+        "fallbackWort": {
+          "fp": 39,
+          "fn": 331,
+          "missedAll": 22,
+          "added": 9
+        },
+        "fallbackNativeVoting": {
+          "fp": 35,
+          "fn": 329,
+          "missedAll": 20,
+          "added": 7
+        },
+        "clusterUpstream": {
+          "fp": 69,
+          "fn": 123,
+          "missedAll": 6,
+          "added": 247
+        },
+        "adjacentUpstream": {
+          "fp": 122,
+          "fn": 323,
+          "missedAll": 25,
+          "added": 100
+        },
+        "unionUpstream": {
+          "fp": 157,
+          "fn": 111,
+          "missedAll": 5,
+          "added": 347
+        },
+        "corroboratedUpstream": {
+          "fp": 85,
+          "fn": 139,
+          "missedAll": 9,
+          "added": 247
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 43,
+          "fn": 299,
+          "missedAll": 21,
+          "added": 45
+        },
+        "secondNative": {
+          "fp": 69,
+          "fn": 283,
+          "missedAll": 19,
+          "added": 87
+        }
+      }
+    },
+    "first": {
+      "words": 6000,
+      "counts": {
+        "upstream": {
+          "fp": 322,
+          "fn": 845,
+          "missedAll": 61,
+          "added": 708
+        },
+        "shared": {
+          "fp": 69,
+          "fn": 701,
+          "missedAll": 60,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 82,
+          "fn": 658,
+          "missedAll": 19,
+          "added": 56
+        },
+        "fallbackWort": {
+          "fp": 103,
+          "fn": 690,
+          "missedAll": 49,
+          "added": 45
+        },
+        "fallbackNativeVoting": {
+          "fp": 79,
+          "fn": 688,
+          "missedAll": 47,
+          "added": 23
+        },
+        "clusterUpstream": {
+          "fp": 159,
+          "fn": 304,
+          "missedAll": 19,
+          "added": 487
+        },
+        "adjacentUpstream": {
+          "fp": 267,
+          "fn": 678,
+          "missedAll": 57,
+          "added": 221
+        },
+        "unionUpstream": {
+          "fp": 357,
+          "fn": 281,
+          "missedAll": 16,
+          "added": 708
+        },
+        "corroboratedUpstream": {
+          "fp": 168,
+          "fn": 320,
+          "missedAll": 27,
+          "added": 480
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 85,
+          "fn": 612,
+          "missedAll": 49,
+          "added": 105
+        },
+        "secondNative": {
+          "fp": 151,
+          "fn": 563,
+          "missedAll": 46,
+          "added": 220
+        }
+      }
+    },
+    "confirmation": {
+      "words": 2500,
+      "counts": {
+        "upstream": {
+          "fp": 114,
+          "fn": 342,
+          "missedAll": 27,
+          "added": 283
+        },
+        "shared": {
+          "fp": 22,
+          "fn": 286,
+          "missedAll": 21,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 25,
+          "fn": 273,
+          "missedAll": 9,
+          "added": 16
+        },
+        "fallbackWort": {
+          "fp": 28,
+          "fn": 286,
+          "missedAll": 21,
+          "added": 6
+        },
+        "fallbackNativeVoting": {
+          "fp": 23,
+          "fn": 283,
+          "missedAll": 18,
+          "added": 4
+        },
+        "clusterUpstream": {
+          "fp": 42,
+          "fn": 121,
+          "missedAll": 9,
+          "added": 185
+        },
+        "adjacentUpstream": {
+          "fp": 108,
+          "fn": 274,
+          "missedAll": 21,
+          "added": 98
+        },
+        "unionUpstream": {
+          "fp": 128,
+          "fn": 109,
+          "missedAll": 9,
+          "added": 283
+        },
+        "corroboratedUpstream": {
+          "fp": 59,
+          "fn": 132,
+          "missedAll": 13,
+          "added": 191
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 31,
+          "fn": 256,
+          "missedAll": 20,
+          "added": 39
+        },
+        "secondNative": {
+          "fp": 52,
+          "fn": 241,
+          "missedAll": 17,
+          "added": 75
+        }
+      }
+    },
+    "fresh": {
+      "words": 203,
+      "counts": {
+        "upstream": {
+          "fp": 9,
+          "fn": 27,
+          "missedAll": 3,
+          "added": 21
+        },
+        "shared": {
+          "fp": 3,
+          "fn": 20,
+          "missedAll": 4,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 3,
+          "fn": 17,
+          "missedAll": 2,
+          "added": 3
+        },
+        "fallbackWort": {
+          "fp": 5,
+          "fn": 20,
+          "missedAll": 4,
+          "added": 2
+        },
+        "fallbackNativeVoting": {
+          "fp": 4,
+          "fn": 19,
+          "missedAll": 3,
+          "added": 2
+        },
+        "clusterUpstream": {
+          "fp": 3,
+          "fn": 9,
+          "missedAll": 2,
+          "added": 11
+        },
+        "adjacentUpstream": {
+          "fp": 12,
+          "fn": 19,
+          "missedAll": 4,
+          "added": 10
+        },
+        "unionUpstream": {
+          "fp": 12,
+          "fn": 8,
+          "missedAll": 2,
+          "added": 21
+        },
+        "corroboratedUpstream": {
+          "fp": 3,
+          "fn": 11,
+          "missedAll": 2,
+          "added": 9
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 3,
+          "fn": 19,
+          "missedAll": 3,
+          "added": 1
+        },
+        "secondNative": {
+          "fp": 6,
+          "fn": 18,
+          "missedAll": 3,
+          "added": 5
+        }
+      }
+    },
+    "validationRemaining": {
+      "words": 10583,
+      "counts": {
+        "upstream": {
+          "fp": 530,
+          "fn": 1447,
+          "missedAll": 103,
+          "added": 1250
+        },
+        "shared": {
+          "fp": 109,
+          "fn": 1231,
+          "missedAll": 120,
+          "added": 0
+        },
+        "fallbackUpstream": {
+          "fp": 143,
+          "fn": 1155,
+          "missedAll": 47,
+          "added": 110
+        },
+        "fallbackWort": {
+          "fp": 151,
+          "fn": 1211,
+          "missedAll": 101,
+          "added": 62
+        },
+        "fallbackNativeVoting": {
+          "fp": 123,
+          "fn": 1204,
+          "missedAll": 93,
+          "added": 41
+        },
+        "clusterUpstream": {
+          "fp": 255,
+          "fn": 510,
+          "missedAll": 44,
+          "added": 867
+        },
+        "adjacentUpstream": {
+          "fp": 446,
+          "fn": 1185,
+          "missedAll": 117,
+          "added": 383
+        },
+        "unionUpstream": {
+          "fp": 592,
+          "fn": 464,
+          "missedAll": 41,
+          "added": 1250
+        },
+        "corroboratedUpstream": {
+          "fp": 266,
+          "fn": 546,
+          "missedAll": 51,
+          "added": 842
+        },
+        "twiceCorroboratedUpstream": {
+          "fp": 138,
+          "fn": 1089,
+          "missedAll": 100,
+          "added": 171
+        },
+        "secondNative": {
+          "fp": 262,
+          "fn": 1028,
+          "missedAll": 91,
+          "added": 356
+        }
+      }
+    }
+  },
+  "official": {
+    "words": 19,
+    "counts": {
+      "upstream": {
+        "fp": 0,
+        "fn": 16,
+        "missedAll": 0,
+        "added": 7
+      },
+      "shared": {
+        "fp": 0,
+        "fn": 21,
+        "missedAll": 6,
+        "added": 0
+      },
+      "fallbackUpstream": {
+        "fp": 0,
+        "fn": 17,
+        "missedAll": 2,
+        "added": 4
+      },
+      "fallbackWort": {
+        "fp": 0,
+        "fn": 20,
+        "missedAll": 5,
+        "added": 1
+      },
+      "fallbackNativeVoting": {
+        "fp": 0,
+        "fn": 21,
+        "missedAll": 6,
+        "added": 0
+      },
+      "clusterUpstream": {
+        "fp": 0,
+        "fn": 15,
+        "missedAll": 0,
+        "added": 6
+      },
+      "adjacentUpstream": {
+        "fp": 0,
+        "fn": 20,
+        "missedAll": 6,
+        "added": 1
+      },
+      "unionUpstream": {
+        "fp": 0,
+        "fn": 14,
+        "missedAll": 0,
+        "added": 7
+      },
+      "corroboratedUpstream": {
+        "fp": 0,
+        "fn": 19,
+        "missedAll": 5,
+        "added": 2
+      },
+      "twiceCorroboratedUpstream": {
+        "fp": 0,
+        "fn": 20,
+        "missedAll": 6,
+        "added": 1
+      },
+      "secondNative": {
+        "fp": 1,
+        "fn": 15,
+        "missedAll": 5,
+        "added": 9
+      }
+    }
+  },
+  "officialDetails": [
+    {
+      "word": "analphabet",
+      "rule": "84-E2",
+      "expected": [
+        2
+      ],
+      "discouraged": [
+        4
+      ],
+      "upstream": [
+        2,
+        7
+      ],
+      "shared": [
+        2,
+        7
+      ],
+      "wort": [
+        2,
+        7
+      ],
+      "wiki": [
+        2,
+        4,
+        7
+      ],
+      "mix": [
+        2,
+        7
+      ]
+    },
+    {
+      "word": "sprecherziehung",
+      "rule": "84-E2",
+      "expected": [
+        6
+      ],
+      "discouraged": [
+        8
+      ],
+      "upstream": [
+        6,
+        11
+      ],
+      "shared": [
+        11
+      ],
+      "wort": [
+        4,
+        8,
+        11
+      ],
+      "wiki": [
+        4,
+        8,
+        11
+      ],
+      "mix": [
+        4,
+        8,
+        11
+      ]
+    },
+    {
+      "word": "urinstinkt",
+      "rule": "84-E2",
+      "expected": [
+        2
+      ],
+      "discouraged": [
+        4
+      ],
+      "upstream": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "wort": [],
+      "wiki": [
+        4,
+        5
+      ],
+      "mix": [
+        2
+      ]
+    },
+    {
+      "word": "noble",
+      "rule": "89",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        2
+      ],
+      "shared": [],
+      "wort": [
+        2
+      ],
+      "wiki": [
+        3
+      ],
+      "mix": []
+    },
+    {
+      "word": "zyklus",
+      "rule": "89",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "wort": [
+        2
+      ],
+      "wiki": [
+        2,
+        3
+      ],
+      "mix": [
+        2,
+        3
+      ]
+    },
+    {
+      "word": "magnet",
+      "rule": "89",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "wort": [
+        2
+      ],
+      "wiki": [
+        2,
+        3
+      ],
+      "mix": [
+        3
+      ]
+    },
+    {
+      "word": "februar",
+      "rule": "89",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        5
+      ],
+      "wort": [
+        2
+      ],
+      "wiki": [
+        2,
+        3,
+        5
+      ],
+      "mix": [
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "word": "hydrant",
+      "rule": "89",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "wort": [
+        2,
+        3
+      ],
+      "wiki": [
+        2,
+        3
+      ],
+      "mix": [
+        2
+      ]
+    },
+    {
+      "word": "arthritis",
+      "rule": "89",
+      "expected": [
+        2,
+        4
+      ],
+      "discouraged": [],
+      "upstream": [
+        2,
+        6
+      ],
+      "shared": [
+        2,
+        4,
+        6
+      ],
+      "wort": [
+        6
+      ],
+      "wiki": [
+        2,
+        4,
+        6
+      ],
+      "mix": [
+        2,
+        6
+      ]
+    },
+    {
+      "word": "hinauf",
+      "rule": "90",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        3
+      ],
+      "shared": [
+        3
+      ],
+      "wort": [
+        3
+      ],
+      "wiki": [
+        2,
+        3
+      ],
+      "mix": [
+        3
+      ]
+    },
+    {
+      "word": "heran",
+      "rule": "90",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        3
+      ],
+      "shared": [
+        2
+      ],
+      "wort": [
+        3
+      ],
+      "wiki": [
+        2,
+        3
+      ],
+      "mix": [
+        3
+      ]
+    },
+    {
+      "word": "darum",
+      "rule": "90",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        3
+      ],
+      "shared": [],
+      "wort": [],
+      "wiki": [],
+      "mix": []
+    },
+    {
+      "word": "warum",
+      "rule": "90",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        3
+      ],
+      "shared": [],
+      "wort": [],
+      "wiki": [],
+      "mix": []
+    },
+    {
+      "word": "chrysantheme",
+      "rule": "90",
+      "expected": [
+        4,
+        5
+      ],
+      "discouraged": [],
+      "upstream": [
+        4,
+        7,
+        10
+      ],
+      "shared": [
+        4,
+        7,
+        10
+      ],
+      "wort": [
+        4,
+        7,
+        10
+      ],
+      "wiki": [
+        2,
+        4,
+        7,
+        10
+      ],
+      "mix": [
+        4,
+        6,
+        7,
+        10
+      ]
+    },
+    {
+      "word": "hektar",
+      "rule": "90",
+      "expected": [
+        3,
+        4
+      ],
+      "discouraged": [],
+      "upstream": [
+        4
+      ],
+      "shared": [],
+      "wort": [],
+      "wiki": [
+        3
+      ],
+      "mix": []
+    },
+    {
+      "word": "helikopter",
+      "rule": "90",
+      "expected": [
+        6,
+        7
+      ],
+      "discouraged": [],
+      "upstream": [
+        2,
+        4,
+        6
+      ],
+      "shared": [
+        2,
+        4,
+        6
+      ],
+      "wort": [
+        2,
+        4,
+        6
+      ],
+      "wiki": [
+        2,
+        4,
+        6,
+        7
+      ],
+      "mix": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "word": "interessant",
+      "rule": "90",
+      "expected": [
+        4,
+        5
+      ],
+      "discouraged": [],
+      "upstream": [
+        2,
+        5,
+        7
+      ],
+      "shared": [
+        2,
+        5,
+        7
+      ],
+      "wort": [
+        2,
+        5,
+        7
+      ],
+      "wiki": [
+        2,
+        4,
+        7
+      ],
+      "mix": [
+        2,
+        5,
+        7
+      ]
+    },
+    {
+      "word": "linoleum",
+      "rule": "90",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        3,
+        6
+      ],
+      "shared": [
+        6
+      ],
+      "wort": [
+        6
+      ],
+      "wiki": [
+        2,
+        4,
+        6
+      ],
+      "mix": [
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "word": "pädagogik",
+      "rule": "90",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "upstream": [
+        3,
+        6
+      ],
+      "shared": [
+        3,
+        6
+      ],
+      "wort": [
+        3,
+        6
+      ],
+      "wiki": [
+        2,
+        3,
+        4,
+        6
+      ],
+      "mix": [
+        3,
+        6
+      ]
+    }
+  ],
+  "duden": {
+    "words": 9,
+    "counts": {
+      "upstream": {
+        "fp": 0,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 2
+      },
+      "shared": {
+        "fp": 1,
+        "fn": 8,
+        "missedAll": 1,
+        "added": 0
+      },
+      "fallbackUpstream": {
+        "fp": 1,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 1
+      },
+      "fallbackWort": {
+        "fp": 1,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 1
+      },
+      "fallbackNativeVoting": {
+        "fp": 1,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 1
+      },
+      "clusterUpstream": {
+        "fp": 1,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 1
+      },
+      "adjacentUpstream": {
+        "fp": 1,
+        "fn": 7,
+        "missedAll": 1,
+        "added": 1
+      },
+      "unionUpstream": {
+        "fp": 1,
+        "fn": 6,
+        "missedAll": 0,
+        "added": 2
+      },
+      "corroboratedUpstream": {
+        "fp": 1,
+        "fn": 6,
+        "missedAll": 0,
+        "added": 2
+      },
+      "twiceCorroboratedUpstream": {
+        "fp": 1,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 1
+      },
+      "secondNative": {
+        "fp": 2,
+        "fn": 7,
+        "missedAll": 0,
+        "added": 2
+      }
+    }
+  },
+  "dudenOutsideSharedTraining": {
+    "words": 7,
+    "counts": {
+      "upstream": {
+        "fp": 0,
+        "fn": 5,
+        "missedAll": 0,
+        "added": 0
+      },
+      "shared": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "fallbackUpstream": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "fallbackWort": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "fallbackNativeVoting": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "clusterUpstream": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "adjacentUpstream": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "unionUpstream": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "corroboratedUpstream": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "twiceCorroboratedUpstream": {
+        "fp": 1,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 0
+      },
+      "secondNative": {
+        "fp": 2,
+        "fn": 4,
+        "missedAll": 0,
+        "added": 1
+      }
+    }
+  },
+  "dudenDetails": [
+    {
+      "word": "publikum",
+      "rule": "D166",
+      "expected": [
+        2,
+        3,
+        5
+      ],
+      "discouraged": [],
+      "inSharedTraining": false,
+      "upstream": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        5
+      ],
+      "wort": [
+        2,
+        5
+      ],
+      "wiki": [
+        2,
+        3,
+        5
+      ],
+      "mix": [
+        2,
+        5
+      ]
+    },
+    {
+      "word": "reglement",
+      "rule": "D166",
+      "expected": [
+        2,
+        3,
+        5
+      ],
+      "discouraged": [],
+      "inSharedTraining": false,
+      "upstream": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        5
+      ],
+      "wort": [
+        2,
+        5
+      ],
+      "wiki": [
+        3,
+        5
+      ],
+      "mix": [
+        2,
+        5
+      ]
+    },
+    {
+      "word": "diplom",
+      "rule": "D166",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "inSharedTraining": false,
+      "upstream": [
+        2
+      ],
+      "shared": [
+        2
+      ],
+      "wort": [
+        2
+      ],
+      "wiki": [
+        2,
+        3
+      ],
+      "mix": [
+        2
+      ]
+    },
+    {
+      "word": "industrie",
+      "rule": "D166",
+      "expected": [
+        2,
+        5,
+        6
+      ],
+      "discouraged": [],
+      "inSharedTraining": true,
+      "upstream": [
+        2,
+        5
+      ],
+      "shared": [
+        2,
+        4
+      ],
+      "wort": [
+        2,
+        4
+      ],
+      "wiki": [
+        2,
+        5,
+        6
+      ],
+      "mix": [
+        2,
+        4
+      ]
+    },
+    {
+      "word": "livree",
+      "rule": "D166",
+      "expected": [
+        2,
+        3
+      ],
+      "discouraged": [],
+      "inSharedTraining": false,
+      "upstream": [
+        2
+      ],
+      "shared": [
+        2,
+        3
+      ],
+      "wort": [
+        3
+      ],
+      "wiki": [],
+      "mix": []
+    },
+    {
+      "word": "einander",
+      "rule": "D167",
+      "expected": [
+        2,
+        3,
+        5
+      ],
+      "discouraged": [],
+      "inSharedTraining": false,
+      "upstream": [
+        3,
+        5
+      ],
+      "shared": [
+        3,
+        5
+      ],
+      "wort": [
+        3,
+        5
+      ],
+      "wiki": [
+        5
+      ],
+      "mix": [
+        3,
+        5
+      ]
+    },
+    {
+      "word": "mainau",
+      "rule": "D167",
+      "expected": [
+        3,
+        4
+      ],
+      "discouraged": [],
+      "inSharedTraining": true,
+      "upstream": [
+        4
+      ],
+      "shared": [],
+      "wort": [
+        4
+      ],
+      "wiki": [
+        3
+      ],
+      "mix": [
+        4
+      ]
+    },
+    {
+      "word": "spargelder",
+      "rule": "D168",
+      "expected": [
+        4
+      ],
+      "discouraged": [
+        7
+      ],
+      "inSharedTraining": false,
+      "upstream": [
+        4
+      ],
+      "shared": [
+        4,
+        7
+      ],
+      "wort": [
+        4,
+        7
+      ],
+      "wiki": [
+        4,
+        7
+      ],
+      "mix": [
+        4,
+        7
+      ]
+    },
+    {
+      "word": "beinhalten",
+      "rule": "D168",
+      "expected": [
+        2
+      ],
+      "discouraged": [
+        4
+      ],
+      "inSharedTraining": false,
+      "upstream": [
+        2,
+        7
+      ],
+      "shared": [
+        2,
+        7
+      ],
+      "wort": [
+        2,
+        7
+      ],
+      "wiki": [
+        4,
+        7
+      ],
+      "mix": [
+        4,
+        7
+      ]
+    }
+  ]
+}

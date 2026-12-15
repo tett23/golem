@@ -1,0 +1,854 @@
+[
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.9-remove",
+    "removedPositions": 8290,
+    "patterns": 8589,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 694,
+        "fn": 5981,
+        "exact": 10038
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1375,
+        "fn": 3606,
+        "exact": 5844
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 142,
+        "fn": 1330,
+        "exact": 4942
+      }
+    },
+    "rating": [
+      0.8580645161290322,
+      0.7375444110235203
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.85-raise",
+    "removedPositions": 6054,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 811,
+        "fn": 5461,
+        "exact": 10356
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1499,
+        "fn": 3327,
+        "exact": 5986
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 180,
+        "fn": 1169,
+        "exact": 5054
+      }
+    },
+    "rating": [
+      0.967741935483871,
+      0.7612590350143718
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.85-remove",
+    "removedPositions": 6054,
+    "patterns": 10619,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 835,
+        "fn": 4907,
+        "exact": 10739
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1535,
+        "fn": 3010,
+        "exact": 6191
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 187,
+        "fn": 1054,
+        "exact": 5152
+      }
+    },
+    "rating": [
+      1.0053763440860215,
+      0.7393977587029096
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.9-raise",
+    "removedPositions": 8290,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 667,
+        "fn": 7072,
+        "exact": 9305
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1332,
+        "fn": 4200,
+        "exact": 5459
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 134,
+        "fn": 1600,
+        "exact": 4716
+      }
+    },
+    "rating": [
+      1.032258064516129,
+      0.7947072131208794
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.8-raise",
+    "removedPositions": 3435,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 921,
+        "fn": 4618,
+        "exact": 10897
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1608,
+        "fn": 2870,
+        "exact": 6263
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 207,
+        "fn": 1016,
+        "exact": 5167
+      }
+    },
+    "rating": [
+      1.1129032258064515,
+      0.7608810019067479
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.8-remove",
+    "removedPositions": 3435,
+    "patterns": 12959,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 934,
+        "fn": 4348,
+        "exact": 11094
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1633,
+        "fn": 2728,
+        "exact": 6355
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 213,
+        "fn": 985,
+        "exact": 5193
+      }
+    },
+    "rating": [
+      1.1451612903225807,
+      0.7565321764221798
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.75-raise",
+    "removedPositions": 959,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1026,
+        "fn": 4163,
+        "exact": 11177
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1709,
+        "fn": 2656,
+        "exact": 6387
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 224,
+        "fn": 968,
+        "exact": 5203
+      }
+    },
+    "rating": [
+      1.2043010752688172,
+      0.7777910499287
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.75-remove",
+    "removedPositions": 959,
+    "patterns": 15180,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1034,
+        "fn": 4064,
+        "exact": 11248
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1721,
+        "fn": 2593,
+        "exact": 6428
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 228,
+        "fn": 956,
+        "exact": 5213
+      }
+    },
+    "rating": [
+      1.2258064516129032,
+      0.77805822493718
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.7-raise",
+    "removedPositions": 475,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1048,
+        "fn": 4058,
+        "exact": 11238
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1736,
+        "fn": 2605,
+        "exact": 6417
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 229,
+        "fn": 955,
+        "exact": 5212
+      }
+    },
+    "rating": [
+      1.2311827956989247,
+      0.782424649996476
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.6-raise",
+    "removedPositions": 106,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1055,
+        "fn": 4008,
+        "exact": 11271
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1742,
+        "fn": 2563,
+        "exact": 6443
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 230,
+        "fn": 947,
+        "exact": 5219
+      }
+    },
+    "rating": [
+      1.2365591397849462,
+      0.781479970720932
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.65-raise",
+    "removedPositions": 156,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1055,
+        "fn": 4018,
+        "exact": 11263
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1742,
+        "fn": 2574,
+        "exact": 6437
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 230,
+        "fn": 948,
+        "exact": 5218
+      }
+    },
+    "rating": [
+      1.2365591397849462,
+      0.7821753564986756
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.7-remove",
+    "removedPositions": 475,
+    "patterns": 15610,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1049,
+        "fn": 4016,
+        "exact": 11271
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1741,
+        "fn": 2569,
+        "exact": 6439
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 231,
+        "fn": 947,
+        "exact": 5219
+      }
+    },
+    "rating": [
+      1.2419354838709677,
+      0.7818357444028491
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.6-remove",
+    "removedPositions": 106,
+    "patterns": 15925,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1055,
+        "fn": 4001,
+        "exact": 11278
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1746,
+        "fn": 2560,
+        "exact": 6443
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 231,
+        "fn": 946,
+        "exact": 5220
+      }
+    },
+    "rating": [
+      1.2419354838709677,
+      0.7823847777756087
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.55-remove",
+    "removedPositions": 95,
+    "patterns": 15936,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1056,
+        "fn": 4001,
+        "exact": 11278
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1747,
+        "fn": 2559,
+        "exact": 6443
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 231,
+        "fn": 946,
+        "exact": 5220
+      }
+    },
+    "rating": [
+      1.2419354838709677,
+      0.7825774675211562
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.55-raise",
+    "removedPositions": 95,
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1056,
+        "fn": 4004,
+        "exact": 11275
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1746,
+        "fn": 2561,
+        "exact": 6442
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 231,
+        "fn": 947,
+        "exact": 5219
+      }
+    },
+    "rating": [
+      1.2419354838709677,
+      0.7827250281068016
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "prune-majority-compact",
+    "profile": "0.65-remove",
+    "removedPositions": 156,
+    "patterns": 15887,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1055,
+        "fn": 4006,
+        "exact": 11274
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1746,
+        "fn": 2565,
+        "exact": 6439
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 231,
+        "fn": 947,
+        "exact": 5219
+      }
+    },
+    "rating": [
+      1.2419354838709677,
+      0.782768716061756
+    ],
+    "base": "847e69b8b28f5017fe6258168c5a6c8c410d104226e80e790e1732177e78bcf1",
+    "factors": [
+      1,
+      1,
+      4
+    ],
+    "fit": {
+      "moby": 121867,
+      "gcide": 75239,
+      "celex": 50092
+    },
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "majority",
+    "profile": "compact",
+    "patterns": 16007,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1060,
+        "fn": 3996,
+        "exact": 11280
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1749,
+        "fn": 2556,
+        "exact": 6445
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 232,
+        "fn": 944,
+        "exact": 5222
+      }
+    },
+    "rating": [
+      1.2473118279569892,
+      0.7837814811030444
+    ],
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "celex-prior",
+    "profile": "compact",
+    "patterns": 16005,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 1066,
+        "fn": 3967,
+        "exact": 11305
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 1751,
+        "fn": 2537,
+        "exact": 6456
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 234,
+        "fn": 920,
+        "exact": 5243
+      }
+    },
+    "rating": [
+      1.2580645161290323,
+      0.7827433721531746
+    ],
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "celex",
+    "profile": "middle",
+    "patterns": 6666,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 2568,
+        "fn": 5213,
+        "exact": 10052
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 2835,
+        "fn": 3188,
+        "exact": 5767
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 323,
+        "fn": 809,
+        "exact": 5304
+      }
+    },
+    "rating": [
+      2.1101068200493014,
+      1.2026916355306068
+    ],
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  },
+  {
+    "mode": "celex",
+    "profile": "compact",
+    "patterns": 5944,
+    "validation": {
+      "moby": {
+        "words": 15050,
+        "gold": 31555,
+        "fp": 2614,
+        "fn": 5336,
+        "exact": 9981
+      },
+      "gcide": {
+        "words": 9324,
+        "gold": 16143,
+        "fp": 2847,
+        "fn": 3253,
+        "exact": 5714
+      },
+      "celex": {
+        "words": 6181,
+        "gold": 9488,
+        "fp": 346,
+        "fn": 905,
+        "exact": 5221
+      }
+    },
+    "rating": [
+      2.1479046836483153,
+      1.245780131217142
+    ],
+    "directory": "/tmp/golem-us-native.V6jSEu/compact"
+  }
+]

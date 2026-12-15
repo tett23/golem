@@ -1,0 +1,44 @@
+@nonumber
+@notoc
+## 第4章　値と型
+
+@style answer-head
+演習 4.1（[ref-page ex-04-1]ページ）
+
+@listing examples/ch04/answers/ex1.repl lang=haskell
+
+@listing examples/ch04/answers/ex1.out
+
+[code: /] は整数どうしでも [code: Rat] を返すので、[code: 7 / 2] は [code: 7/2] です。
+[code: div 7 2] は 3 で、型は [code: Nat] でした。
+[code: 3 - 3] は値が 0 でも、引き算なので型は [code: Int] です。
+[code: 0.5 + 1] は [code: Nat] の [code: 1] が [code: Rat] に広げられ、[code: 3/2] になります。
+
+@style answer-head
+演習 4.2（[ref-page ex-04-2]ページ）
+
+@listing examples/ch04/answers/ex2.repl lang=haskell
+
+@listing examples/ch04/answers/ex2.out
+
+[code: div (-9) 4] は小さいほうへ切り捨てて -3、[code: mod (-9) 4] は割る数と同じ符号の余りで 3、[code: (-9) % 4] は 0 の方へ切り捨てた商（-2）に対応する余りで -1 です。
+[code: div] と [code: mod] からは、[code: 4 * div (-9) 4 + mod (-9) 4] で -9 が復元できます。
+
+@style answer-head
+演習 4.3（[ref-page ex-04-3]ページ）
+
+文字列を逆順にするには、リストの [code: reverse] ではなく [code: String.reverse] を使います。
+
+@listing examples/ch04/answers/ex3.repl lang=haskell
+
+@listing examples/ch04/answers/ex3.out
+
+@style answer-head
+演習 4.4（[ref-page ex-04-4]ページ）
+
+[code: **] が最も強く、次に単項の [code: -]、次に [code: /]、最後に [code: +] が結び付くので、括弧を補うと [code: (-(3 ** 2)) + (10 / 4)] です。
+値は -9 + 5/2 で、-13/2 になります。
+
+@listing examples/ch04/answers/ex4.repl lang=haskell
+
+@listing examples/ch04/answers/ex4.out

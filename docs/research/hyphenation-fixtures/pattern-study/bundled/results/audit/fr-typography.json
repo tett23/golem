@@ -1,0 +1,529 @@
+[
+  {
+    "word": "transaction",
+    "rule": "oqlf-base",
+    "required": [
+      4,
+      5,
+      7
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        4,
+        7
+      ],
+      "missed": [
+        5
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        4,
+        7
+      ],
+      "missed": [
+        5
+      ],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "perspective",
+    "rule": "oqlf-base",
+    "required": [
+      3,
+      4,
+      7
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        4,
+        7
+      ],
+      "missed": [
+        3
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        4,
+        7
+      ],
+      "missed": [
+        3
+      ],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "chlorhydrique",
+    "rule": "oqlf-base",
+    "required": [
+      4,
+      5,
+      10,
+      7
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        4,
+        7
+      ],
+      "missed": [
+        5,
+        10
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        5,
+        7
+      ],
+      "missed": [
+        4,
+        10
+      ],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "hyperactivité",
+    "rule": "oqlf-base",
+    "required": [
+      2,
+      5,
+      7,
+      9,
+      11
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        2,
+        4,
+        7,
+        9,
+        11
+      ],
+      "missed": [
+        5
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        2,
+        5,
+        7,
+        9,
+        11
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "préencollage",
+    "rule": "oqlf-base",
+    "required": [
+      3,
+      5,
+      8
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        3,
+        5,
+        7
+      ],
+      "missed": [
+        8
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        3,
+        5,
+        8
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "extraordinaire",
+    "rule": "oqlf-base",
+    "required": [
+      5,
+      7,
+      9
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        2,
+        5,
+        7,
+        9
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        2,
+        5,
+        7,
+        9
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "coopérative",
+    "rule": "oqlf-base",
+    "required": [
+      2,
+      5,
+      7
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        2,
+        3,
+        5,
+        7
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        2,
+        5,
+        7
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "antiacide",
+    "rule": "oqlf-base",
+    "required": [
+      4
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        2,
+        5
+      ],
+      "missed": [
+        4
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        2,
+        4
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "royal",
+    "rule": "oqlf-xy",
+    "required": [],
+    "forbidden": [
+      2,
+      3
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "croyance",
+    "rule": "oqlf-xy",
+    "required": [],
+    "forbidden": [
+      3,
+      4
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "clairvoyance",
+    "rule": "oqlf-xy",
+    "required": [
+      5
+    ],
+    "forbidden": [
+      7,
+      8
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        5
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        5
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "examen",
+    "rule": "oqlf-xy",
+    "required": [
+      3
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        3
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        3
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "deuxième",
+    "rule": "oqlf-xy",
+    "required": [
+      3
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        4
+      ],
+      "missed": [
+        3
+      ],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [],
+      "missed": [
+        3
+      ],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "paysage",
+    "rule": "oqlf-xy",
+    "required": [
+      3
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        2,
+        3
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        3
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "exportation",
+    "rule": "oqlf-xy",
+    "required": [
+      2,
+      5,
+      7
+    ],
+    "forbidden": [],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        2,
+        5,
+        7
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        2,
+        5,
+        7
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "école",
+    "rule": "oqlf-layout",
+    "required": [],
+    "forbidden": [
+      3
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "coupure",
+    "rule": "oqlf-layout",
+    "required": [
+      3
+    ],
+    "forbidden": [
+      5
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        3
+      ],
+      "missed": [],
+      "forbidden": []
+    },
+    "baseline": {
+      "breaks": [
+        3
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "cultivateur",
+    "rule": "oqlf-layout",
+    "required": [
+      5,
+      7
+    ],
+    "forbidden": [
+      3
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        3,
+        5,
+        7
+      ],
+      "missed": [],
+      "forbidden": [
+        3
+      ]
+    },
+    "baseline": {
+      "breaks": [
+        5,
+        7
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  },
+  {
+    "word": "consommation",
+    "rule": "oqlf-layout",
+    "required": [
+      6,
+      8
+    ],
+    "forbidden": [
+      3
+    ],
+    "seen": false,
+    "candidate": {
+      "breaks": [
+        3,
+        5,
+        8
+      ],
+      "missed": [
+        6
+      ],
+      "forbidden": [
+        3
+      ]
+    },
+    "baseline": {
+      "breaks": [
+        6,
+        8
+      ],
+      "missed": [],
+      "forbidden": []
+    }
+  }
+]

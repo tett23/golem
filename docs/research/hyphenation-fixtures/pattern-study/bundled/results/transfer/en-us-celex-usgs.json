@@ -1,0 +1,300 @@
+{
+  "totals": {
+    "baseline": {
+      "allowedMissed": 2,
+      "forbiddenProduced": 1
+    },
+    "independent": {
+      "allowedMissed": 2,
+      "forbiddenProduced": 1
+    },
+    "assisted": {
+      "allowedMissed": 2,
+      "forbiddenProduced": 1
+    }
+  },
+  "cases": [
+    {
+      "word": "nonessential",
+      "allowed": [
+        3
+      ],
+      "forbidden": [],
+      "fit": [
+        "moby",
+        "gcide"
+      ],
+      "partition": "train",
+      "baseline": {
+        "breaks": [
+          8
+        ],
+        "failedAllowed": [
+          3
+        ],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [
+          5,
+          8
+        ],
+        "failedAllowed": [
+          3
+        ],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [
+          5,
+          8
+        ],
+        "failedAllowed": [
+          3
+        ],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "preselected",
+      "allowed": [
+        3
+      ],
+      "forbidden": [],
+      "fit": [],
+      "partition": null,
+      "baseline": {
+        "breaks": [
+          3,
+          4,
+          5
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [
+          3,
+          5
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [
+          3,
+          5
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "calling",
+      "allowed": [
+        4
+      ],
+      "forbidden": [],
+      "fit": [],
+      "partition": "test",
+      "baseline": {
+        "breaks": [
+          4
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [
+          4
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [
+          4
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "creation",
+      "allowed": [
+        3
+      ],
+      "forbidden": [],
+      "fit": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "partition": "train",
+      "baseline": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [
+          3,
+          4
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [
+          3,
+          4
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "barkeeper",
+      "allowed": [
+        3
+      ],
+      "forbidden": [],
+      "fit": [
+        "moby",
+        "gcide"
+      ],
+      "partition": "train",
+      "baseline": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "anteater",
+      "allowed": [
+        3
+      ],
+      "forbidden": [],
+      "fit": [
+        "moby",
+        "celex"
+      ],
+      "partition": "train",
+      "baseline": {
+        "breaks": [],
+        "failedAllowed": [
+          3
+        ],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [],
+        "failedAllowed": [
+          3
+        ],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [],
+        "failedAllowed": [
+          3
+        ],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "usually",
+      "allowed": [
+        3
+      ],
+      "forbidden": [
+        1,
+        5
+      ],
+      "fit": [
+        "moby",
+        "celex"
+      ],
+      "partition": "train",
+      "baseline": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "independent": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      },
+      "assisted": {
+        "breaks": [
+          3
+        ],
+        "failedAllowed": [],
+        "failedForbidden": []
+      }
+    },
+    {
+      "word": "tax-supported",
+      "allowed": [],
+      "forbidden": [
+        7
+      ],
+      "fit": [],
+      "partition": null,
+      "baseline": {
+        "breaks": [
+          4,
+          7
+        ],
+        "failedAllowed": [],
+        "failedForbidden": [
+          7
+        ]
+      },
+      "independent": {
+        "breaks": [
+          4,
+          7
+        ],
+        "failedAllowed": [],
+        "failedForbidden": [
+          7
+        ]
+      },
+      "assisted": {
+        "breaks": [
+          4,
+          7
+        ],
+        "failedAllowed": [],
+        "failedForbidden": [
+          7
+        ]
+      }
+    }
+  ]
+}

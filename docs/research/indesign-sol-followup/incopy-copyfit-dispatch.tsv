@@ -1,0 +1,17 @@
+seed	version	22.0.0.104
+seed	sender_at_dispatch	line	0	0	15	東京。Sender text.
+seed	sender_at_dispatch	fit	40,49.9999999999998,59,150	false	1	1	15	0	15	15	東京。Sender text.	東京。Sender text.
+seed	before	assignment	false		1
+seed	before	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+seed	before	layout	40,49.9999999999998,59,150	Package Test Style	13	16
+seed	after_pack	assignment	true	true	1
+seed	after_pack	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_pack	layout	40,49.9999999999998,59,150	Package Test Style	13	16
+seed	checkout_while_packaged	false
+seed	sender_after_resize	line	0	0	15	東京。Sender text.
+seed	sender_after_resize	fit	40,50,85,250	false	1	1	15	0	15	15	東京。Sender text.	東京。Sender text.
+seed	after_sender_layout_edit	assignment	true	true	1
+seed	after_sender_layout_edit	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_sender_layout_edit	layout	40,50,85,250	Package Test Style	13	16
+seed	outbound_exists	true
+seed	restored_identity	true

@@ -1,0 +1,70 @@
+pref-before	dynamicSpellCheck	true
+processes-before	0
+lw	viewDisplaySetting	HIGH_QUALITY
+lw	transformReferencePoint	TOP_LEFT_ANCHOR
+lw	activeLayer	[object Layer]
+lw	zoomPercentage	67.1411032861203
+lw	screenMode	PREVIEW_OFF
+lw	proofingProfile	ドキュメントの CMYK 領域を使用
+lw	proofingType	PROOF_OFF
+lw	simulateInkBlack	false
+lw	simulatePaperWhite	false
+lw	preserveColorNumbers	false
+lw	overprintPreview	false
+lw	selection	[]
+lw	name	名称未設定-12 @ 67% [GPU プレビュー]
+lw	selectionKeyObject	null
+lw	bounds	[1,0,2131,3840]
+lw	isValid	true
+lw	index	0
+lw	properties	[object Object]
+lw	events	[object Events]
+lw	eventListeners	[object EventListeners]
+lw	isValid	true
+lw	__proto__	[object Object]
+lw-overprintPreview-set	ok	false->true->false
+lw-proofing	ok	1347710822|ドキュメントの CMYK 領域を使用
+doc-prop	linkedStoryOptions
+doc-prop	linkedPageItemOptions
+doc-prop	preflightOptions
+doc-prop	inks
+doc-prop	trapPresets
+doc-prop	links
+doc-prop	mixedInks
+doc-prop	mixedInkGroups
+doc-prop	hyperlinks
+doc-prop	hyperlinkPageItemSources
+doc-prop	hyperlinkTextSources
+doc-prop	hyperlinkTextDestinations
+doc-prop	hyperlinkPageDestinations
+doc-prop	hyperlinkExternalPageDestinations
+doc-prop	hyperlinkURLDestinations
+doc-prop	preflightProfiles
+doc-po	preflightScope	PREFLIGHT_ALL_PAGES
+doc-po	preflightWhichLayers	PREFLIGHT_VISIBLE_PRINTABLE_LAYERS
+doc-po	preflightIncludeObjectsOnPasteboard	false
+doc-po	preflightIncludeNonprintingObjects	false
+doc-po	preflightProfilePolicy	USE_EMBEDDED_PROFILE
+doc-po	preflightWorkingProfile	[基本]
+doc-po	preflightEmbedWorkingProfile	ERR 30614
+doc-po	preflightOff	false
+doc-po	isValid	true
+doc-po	parent	[object Document]
+doc-po	properties	[object Object]
+doc-po	events	[object Events]
+doc-po	eventListeners	[object EventListeners]
+doc-po	isValid	true
+doc-po	__proto__	[object Object]
+scope-default	ok	scope=1885552976 layers=1886148176 pb=false np=false || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+scope-pages-1	ok	scope=1 layers=1886148176 pb=false np=false || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+scope-pages-2	ok	scope=2 layers=1886148176 pb=false np=false || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+scope-pages-all	ok	scope=1885552976 layers=1886148176 pb=false np=false || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+scope-pasteboard	ok	scope=1885552976 layers=1886148176 pb=true np=false || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+scope-nonprinting	ok	scope=1885552976 layers=1886148176 pb=true np=true || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+scope-all-layers	ok	scope=1885552976 layers=1886142796 pb=true np=true || n3=2 || 1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。}
+embed	ok	1
+working-profile-doc	ok	undefined
+live-processes	ok	1 || 0:名称未設定-12/undefined/State: Initializing / Database: 7 nodes; 6 links; 278600 bytes / Performance:  / 0.0 ms setting up;  / 0.0 ms expanding nodes;  / 0.0 ms visiting nodes;  / 0.0 ms invalidating due to changes;  / 0.0 ms compacting database;  / 0.0 ms total (includes misc).  / 
+live-results	error	オブジェクトが存在しないため、要求された操作は完了できませんでした。 (30476)
+pref-after	dynamicSpellCheck	true
+profiles-after	2

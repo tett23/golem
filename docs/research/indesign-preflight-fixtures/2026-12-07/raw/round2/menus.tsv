@@ -1,0 +1,469 @@
+トラッププリセットパネルメニュー	0	MenuElement	新規トラッププリセット...		
+トラッププリセットパネルメニュー	1	MenuElement	トラッププリセットを複製...		
+トラッププリセットパネルメニュー	2	MenuElement	トラッププリセットを削除		
+トラッププリセットパネルメニュー	3	MenuElement	undefined		
+トラッププリセットパネルメニュー	4	MenuElement	トラッププリセットを編集...		
+トラッププリセットパネルメニュー	5	MenuElement	トラッププリセットを割り当て...		
+トラッププリセットパネルメニュー	6	MenuElement	undefined		
+トラッププリセットパネルメニュー	7	MenuElement	トラッププリセットを読み込み...		
+トラッププリセットパネルメニュー	8	MenuElement	未使用プリセットをすべて選択		
+トラッププリセットパネルメニュー	9	MenuElement	undefined		
+トラッププリセットパネルメニュー	10	MenuElement	小さく表示		
+ハイパーリンクパネルメニュー	0	MenuElement	新規ハイパーリンク...		
+ハイパーリンクパネルメニュー	1	MenuElement	URL から新規ハイパーリンクを作成		
+ハイパーリンクパネルメニュー	2	MenuElement	URL をハイパーリンクに変換...		
+ハイパーリンクパネルメニュー	3	MenuElement	ハイパーリンクを削除		
+ハイパーリンクパネルメニュー	4	MenuElement	undefined		
+ハイパーリンクパネルメニュー	5	MenuElement	新規ハイパーリンク先...		
+ハイパーリンクパネルメニュー	6	MenuElement	undefined		
+ハイパーリンクパネルメニュー	7	MenuElement	ハイパーリンクを編集...		
+ハイパーリンクパネルメニュー	8	MenuElement	ハイパーリンク先オプション...		
+ハイパーリンクパネルメニュー	9	MenuElement	未使用のリンク先を削除		
+ハイパーリンクパネルメニュー	10	MenuElement	undefined		
+ハイパーリンクパネルメニュー	11	MenuElement	ハイパーリンク元へ		
+ハイパーリンクパネルメニュー	12	MenuElement	ハイパーリンク先へ		
+ハイパーリンクパネルメニュー	13	MenuElement	ハイパーリンク名の変更...		
+ハイパーリンクパネルメニュー	14	MenuElement	ハイパーリンクをリセット		
+ハイパーリンクパネルメニュー	15	MenuElement	ハイパーリンクを更新		
+ハイパーリンクパネルメニュー	16	MenuElement	undefined		
+ハイパーリンクパネルメニュー	17	MenuElement	ソート		
+ハイパーリンクパネルメニュー	18	MenuElement	undefined		
+ハイパーリンクパネルメニュー	19	MenuElement	小さく表示		
+ハイパーリンクパネルメニュー	20	MenuElement	URL ステータスを自動更新		
+ブックパネルメニュー	0	MenuElement	ドキュメントの追加...		
+ブックパネルメニュー	1	MenuElement	ドキュメントの置換...		
+ブックパネルメニュー	2	MenuElement	ドキュメントを削除		
+ブックパネルメニュー	3	MenuElement	undefined		
+ブックパネルメニュー	4	MenuElement	ブックを保存		
+ブックパネルメニュー	5	MenuElement	ブックを別名で保存...		
+ブックパネルメニュー	6	MenuElement	ブックを閉じる		
+ブックパネルメニュー	7	MenuElement	undefined		
+ブックパネルメニュー	8	MenuElement	ブックをプリフライト...		
+ブックパネルメニュー	9	MenuElement	ブックをプリント用にパッケージ...		
+ブックパネルメニュー	10	MenuElement	ブックを PDF に書き出し...		
+ブックパネルメニュー	11	MenuElement	ブックを EPUB に書き出し...		
+ブックパネルメニュー	12	MenuElement	ブックをプリント...		
+ブックパネルメニュー	13	MenuElement	undefined		
+ブックパネルメニュー	14	MenuElement	ドキュメント情報...		
+ブックパネルメニュー	15	MenuElement	Finder で表示		
+ブックパネルメニュー	16	MenuElement	undefined		
+ブックパネルメニュー	17	MenuElement	ブックを同期		
+ブックパネルメニュー	18	MenuElement	同期オプション...		
+ブックパネルメニュー	19	MenuElement	すべての相互参照を更新		
+ブックパネルメニュー	20	MenuElement	undefined		
+ブックパネルメニュー	21	MenuElement	自動番号を更新		
+ブックパネルメニュー	22	MenuElement	ブックのページ番号設定...		
+ブックパネルメニュー	23	MenuElement	ドキュメントの自動番号設定...		
+ブックパネルメニュー	24	MenuElement	undefined		
+ブックパネルメニュー	25	MenuElement	自動ドキュメント変換		
+ブックパネルメニュー	26	MenuElement	書き出し時に同一名のレイヤーを結合する		
+ブックパネルメニュー	27	MenuElement	undefined		
+ブックパネルメニュー	28	MenuElement	小さく表示		
+ブックマークパネルメニュー	0	MenuElement	新規ブックマーク		
+ブックマークパネルメニュー	1	MenuElement	ブックマークを削除...		
+ブックマークパネルメニュー	2	MenuElement	undefined		
+ブックマークパネルメニュー	3	MenuElement	ブックマーク名の変更		
+ブックマークパネルメニュー	4	MenuElement	undefined		
+ブックマークパネルメニュー	5	MenuElement	選択されたブックマークへ		
+ブックマークパネルメニュー	6	MenuElement	undefined		
+ブックマークパネルメニュー	7	MenuElement	ブックマークを整理		
+プリフライトパネルメニュー	0	MenuElement	プロファイルを管理...		
+プリフライトパネルメニュー	1	MenuElement	プリフライトオプション...		
+プリフライトパネルメニュー	2	MenuElement	undefined		
+プリフライトパネルメニュー	3	MenuElement	レポートを保存...		
+プリフライトパネルメニュー	4	MenuElement	undefined		
+プリフライトパネルメニュー	5	MenuElement	行数をエラー単位で制限		
+プリフライトパネルメニュー	6	MenuElement	undefined		
+プリフライトパネルメニュー	7	MenuElement	すべてのドキュメントのプリフライトを有効にする		
+プリフライトポップアップメニュー	0	MenuElement	プリフライト		
+プリフライトポップアップメニュー	1	MenuElement	プロファイルを管理...		
+プリフライトポップアップメニュー	2	MenuElement	undefined		
+プリフライトポップアップメニュー	3	MenuElement	ドキュメントのプリフライト		
+プリフライトポップアップメニュー	4	MenuElement	すべてのドキュメントのプリフライトを有効にする		
+リンクのコンテキストメニュー	0	MenuElement	再リンク...		
+リンクのコンテキストメニュー	1	MenuElement	CC ライブラリから再リンク…		
+リンクのコンテキストメニュー	2	MenuElement	Adobe Asset Link から再リンク...		
+リンクのコンテキストメニュー	3	MenuElement	FPO をオリジナルに置換...		
+リンクのコンテキストメニュー	4	MenuElement	オリジナルをダウンロード		
+リンクのコンテキストメニュー	5	MenuElement	リンクを更新		
+リンクのコンテキストメニュー	6	MenuElement	場所を指定してリンクをコピー...		
+リンクのコンテキストメニュー	7	MenuElement	XMP ファイル情報...		
+リンクのコンテキストメニュー	8	MenuElement	画像をライセンス認証...		
+リンクのコンテキストメニュー	9	MenuElement	undefined		
+リンクのコンテキストメニュー	10	MenuElement	リンクへ移動		
+リンクのコンテキストメニュー	11	MenuElement	リンクを埋め込み		
+リンクのコンテキストメニュー	12	MenuElement	リンクオプション...		
+リンクのコンテキストメニュー	13	MenuElement	undefined		
+リンクのコンテキストメニュー	14	MenuElement	リンク情報ウィンドウを表示する		
+リンクのコンテキストメニュー	15	MenuElement	元データを編集		
+リンクのコンテキストメニュー	16	MenuElement	編集ツール		
+リンクのコンテキストメニュー	17	MenuElement	ソースに移動		
+リンクのコンテキストメニュー	18	MenuElement	Finder で表示		
+リンクのコンテキストメニュー	19	MenuElement	Bridge で表示		
+リンクのコンテキストメニュー	20	MenuElement	CC ライブラリで表示		
+リンクのコンテキストメニュー	21	MenuElement	undefined		
+リンクのコンテキストメニュー	22	MenuElement	リンクをチェックイン...		
+リンクのコンテキストメニュー	23	MenuElement	情報をコピー		
+リンクのコンテキストメニュー	24	MenuElement	バージョン...		
+リンクのコンテキストメニュー	25	MenuElement	キャプション		
+リンクのコンテキストメニュー	26	MenuElement	undefined		
+リンクパネルメニュー	0	MenuElement	再リンク...		
+リンクパネルメニュー	1	MenuElement	フォルダーに再リンク...		
+リンクパネルメニュー	2	MenuElement	ファイル拡張子にリンクを再設定...		
+リンクパネルメニュー	3	MenuElement	CC ライブラリから再リンク…		
+リンクパネルメニュー	4	MenuElement	undefined		
+リンクパネルメニュー	5	MenuElement	リンクを更新		
+リンクパネルメニュー	6	MenuElement	すべてのリンクを更新		
+リンクパネルメニュー	7	MenuElement	画像をライセンス認証...		
+リンクパネルメニュー	8	MenuElement	undefined		
+リンクパネルメニュー	9	MenuElement	リンクへ移動		
+リンクパネルメニュー	10	MenuElement	リンクを埋め込み		
+リンクパネルメニュー	11	MenuElement	リンクオプション...		
+リンクパネルメニュー	12	MenuElement	undefined		
+リンクパネルメニュー	13	MenuElement	元データを編集		
+リンクパネルメニュー	14	MenuElement	編集ツール		
+リンクパネルメニュー	15	MenuElement	ソースに移動		
+リンクパネルメニュー	16	MenuElement	Finder で表示		
+リンクパネルメニュー	17	MenuElement	Bridge で表示		
+リンクパネルメニュー	18	MenuElement	CC ライブラリで表示		
+リンクパネルメニュー	19	MenuElement	undefined		
+リンクパネルメニュー	20	MenuElement	ユーティリティ		
+リンクパネルメニュー	21	MenuElement	情報をコピー		
+リンクパネルメニュー	22	MenuElement	キャプション		
+リンクパネルメニュー	23	MenuElement	undefined		
+リンクパネルメニュー	24	MenuElement	パネルオプション...		
+リンクヘッダーのコンテキストメニュー	0	MenuElement	パネルオプション...		
+リンクヘッダーのコンテキストメニュー	1	MenuElement	この列を隠す		
+リンクヘッダーのコンテキストメニュー	2	MenuElement	サムネールを隠す		
+リンクヘッダーのコンテキストメニュー	3	MenuElement	選択されたリンクの情報をコピー		
+リンク情報のコンテキストメニュー	0	MenuElement	情報サムネールを隠す		
+リンク情報のコンテキストメニュー	1	MenuElement	パネルオプション...		
+リンク情報のコンテキストメニュー	2	MenuElement	XMP ファイル情報...		
+リンク情報のコンテキストメニュー	3	MenuElement	フルパスをコピー		
+リンク情報のコンテキストメニュー	4	MenuElement	プラットフォームのスタイルパスをコピー		
+リンク情報のコンテキストメニュー	5	MenuElement	すべてのリンク情報をコピー		
+リンク情報のコンテキストメニュー	6	MenuElement	フィールドにコピー		
+リンク情報のコンテキストメニュー	7	MenuElement	自動サイズリンク情報		
+分割プレビューパネルメニュー	0	MenuElement	透明の分割・統合プリセット...		
+分版プレビューパネルメニュー	0	MenuElement	インキ管理...		
+分版プレビューパネルメニュー	1	MenuElement	単数プレートを黒で表示		
+分版プレビューパネルメニュー	2	MenuElement	リッチブラックをシミュレート		
+Main > Apple	0	MenuElement	InDesign について...		
+Main > Apple	1	MenuElement	環境設定		
+Main > ファイル	0	MenuElement	新規		
+Main > ファイル	1	MenuElement	開く...		
+Main > ファイル	2	MenuElement	Bridge で参照...		
+Main > ファイル	3	MenuElement	最近使用したファイルを開く		
+Main > ファイル	4	MenuElement	undefined		
+Main > ファイル	5	MenuElement	閉じる		
+Main > ファイル	6	MenuElement	保存		
+Main > ファイル	7	MenuElement	別名で保存...		
+Main > ファイル	8	MenuElement	チェックイン...		
+Main > ファイル	9	MenuElement	コピーを保存...		
+Main > ファイル	10	MenuElement	復帰		
+Main > ファイル	11	MenuElement	undefined		
+Main > ファイル	12	MenuElement	Adobe Stock を検索...		
+Main > ファイル	13	MenuElement	配置...		
+Main > ファイル	14	MenuElement	CC ライブラリから配置...		
+Main > ファイル	15	MenuElement	生成		
+Main > ファイル	16	MenuElement	AI アシスタント (Beta)		
+Main > ファイル	17	MenuElement	XML を読み込み...		
+Main > ファイル	18	MenuElement	PDF コメントを読み込み...		
+Main > ファイル	19	MenuElement	undefined		
+Main > ファイル	20	MenuElement	PDF 書き出しプリセット		
+Main > ファイル	21	MenuElement	書き出し...		
+Main > ファイル	22	MenuElement	Share for Text Editing (beta)...		
+Main > ファイル	23	MenuElement	Invite to Coedit...		
+Main > ファイル	24	MenuElement	編集に招待		
+Main > ファイル	25	MenuElement	レビュー用に共有...		
+Main > ファイル	26	MenuElement	Adobe Express に書き出し		
+Main > ファイル	27	MenuElement	undefined		
+Main > ファイル	28	MenuElement	Publish Online...		
+Main > ファイル	29	MenuElement	Publish Online ダッシュボード...		
+Main > ファイル	30	MenuElement	undefined		
+Main > ファイル	31	MenuElement	ドキュメントプリセット		
+Main > ファイル	32	MenuElement	ドキュメント設定...		
+Main > ファイル	33	MenuElement	レイアウトを調整...		
+Main > ファイル	34	MenuElement	undefined		
+Main > ファイル	35	MenuElement	ユーザー...		
+Main > ファイル	36	MenuElement	ファイル情報...		
+Main > ファイル	37	MenuElement	ユーザー設定		
+Main > ファイル	38	MenuElement	undefined		
+Main > ファイル	39	MenuElement	パッケージ...		
+Main > ファイル	40	MenuElement	プリントプリセット		
+Main > ファイル	41	MenuElement	プリント...		
+Main > ファイル	42	MenuElement	小冊子をプリント...		
+Main > ファイル	43	MenuElement	グリッドのプリント・書き出し...		
+Main > 編集	0	MenuElement	テキストフレームの作成を取り消し		
+Main > 編集	1	MenuElement	やり直し		
+Main > 編集	2	MenuElement	undefined		
+Main > 編集	3	MenuElement	カット		
+Main > 編集	4	MenuElement	コピー		
+Main > 編集	5	MenuElement	ペースト		
+Main > 編集	6	MenuElement	書式なしでペースト		
+Main > 編集	7	MenuElement	選択範囲内へペースト		
+Main > 編集	8	MenuElement	元の位置にペースト		
+Main > 編集	9	MenuElement	グリッドフォーマットを適用せずにペースト		
+Main > 編集	10	MenuElement	消去		
+Main > 編集	11	MenuElement	undefined		
+Main > 編集	12	MenuElement	グリッドフォーマットの適用		
+Main > 編集	13	MenuElement	複製		
+Main > 編集	14	MenuElement	繰り返し複製...		
+Main > 編集	15	MenuElement	リンクとして配置		
+Main > 編集	16	MenuElement	undefined		
+Main > 編集	17	MenuElement	すべてを選択		
+Main > 編集	18	MenuElement	選択を解除		
+Main > 編集	19	MenuElement	undefined		
+Main > 編集	20	MenuElement	InCopy		
+Main > 編集	21	MenuElement	undefined		
+Main > 編集	22	MenuElement	元データを編集		
+Main > 編集	23	MenuElement	編集ツール		
+Main > 編集	24	MenuElement	ソースに移動		
+Main > 編集	25	MenuElement	ストーリーエディターで編集		
+Main > 編集	26	MenuElement	似た画像を検索		
+Main > 編集	27	MenuElement	undefined		
+Main > 編集	28	MenuElement	クイックアクセス...		
+Main > 編集	29	MenuElement	検索と置換...		
+Main > 編集	30	MenuElement	次を検索		
+Main > 編集	31	MenuElement	欧文スペルチェック		
+Main > 編集	32	MenuElement	undefined		
+Main > 編集	33	MenuElement	透明ブレンド領域の設定		
+Main > 編集	34	MenuElement	透明の分割・統合プリセット...		
+Main > 編集	35	MenuElement	undefined		
+Main > 編集	36	MenuElement	以前のローカル設定を移行...		
+Main > 編集	37	MenuElement	undefined		
+Main > 編集	38	MenuElement	カラー設定...		
+Main > 編集	39	MenuElement	プロファイルの指定...		
+Main > 編集	40	MenuElement	プロファイル変換...		
+Main > 編集	41	MenuElement	undefined		
+Main > 編集	42	MenuElement	キーボードショートカット...		
+Main > 編集	43	MenuElement	メニュー...		
+Main > レイアウト	0	MenuElement	レイアウトグリッド設定...		
+Main > レイアウト	1	MenuElement	ページ		
+Main > レイアウト	2	MenuElement	マージン・段組...		
+Main > レイアウト	3	MenuElement	定規ガイド...		
+Main > レイアウト	4	MenuElement	ガイドを作成...		
+Main > レイアウト	5	MenuElement	undefined		
+Main > レイアウト	6	MenuElement	代替レイアウトを作成...		
+Main > レイアウト	7	MenuElement	リキッドレイアウト		
+Main > レイアウト	8	MenuElement	undefined		
+Main > レイアウト	9	MenuElement	先頭ページ		
+Main > レイアウト	10	MenuElement	前ページ		
+Main > レイアウト	11	MenuElement	次ページ		
+Main > レイアウト	12	MenuElement	最終ページ		
+Main > レイアウト	13	MenuElement	次スプレッド		
+Main > レイアウト	14	MenuElement	前スプレッド		
+Main > レイアウト	15	MenuElement	undefined		
+Main > レイアウト	16	MenuElement	ページへ移動...		
+Main > レイアウト	17	MenuElement	undefined		
+Main > レイアウト	18	MenuElement	前に戻る		
+Main > レイアウト	19	MenuElement	次に進む		
+Main > レイアウト	20	MenuElement	undefined		
+Main > レイアウト	21	MenuElement	ページ番号とセクションの設定...		
+Main > レイアウト	22	MenuElement	undefined		
+Main > レイアウト	23	MenuElement	目次...		
+Main > レイアウト	24	MenuElement	目次の更新		
+Main > レイアウト	25	MenuElement	目次スタイル...		
+Main > 書式	0	MenuElement	フォント		
+Main > 書式	1	MenuElement	サイズ		
+Main > 書式	2	MenuElement	書き直し		
+Main > 書式	3	MenuElement	undefined		
+Main > 書式	4	MenuElement	組み方向		
+Main > 書式	5	MenuElement	undefined		
+Main > 書式	6	MenuElement	文字		
+Main > 書式	7	MenuElement	段落		
+Main > 書式	8	MenuElement	タブ		
+Main > 書式	9	MenuElement	字形		
+Main > 書式	10	MenuElement	ストーリー		
+Main > 書式	11	MenuElement	undefined		
+Main > 書式	12	MenuElement	文字スタイル		
+Main > 書式	13	MenuElement	段落スタイル		
+Main > 書式	14	MenuElement	グリッドフォーマット		
+Main > 書式	15	MenuElement	undefined		
+Main > 書式	16	MenuElement	合成フォント...		
+Main > 書式	17	MenuElement	禁則処理セット...		
+Main > 書式	18	MenuElement	文字組みアキ量設定		
+Main > 書式	19	MenuElement	undefined		
+Main > 書式	20	MenuElement	アウトラインを作成		
+Main > 書式	21	MenuElement	フォントの検索と置換...		
+Main > 書式	22	MenuElement	大文字と小文字の変更		
+Main > 書式	23	MenuElement	undefined		
+Main > 書式	24	MenuElement	パス上文字		
+Main > 書式	25	MenuElement	undefined		
+Main > 書式	26	MenuElement	注釈		
+Main > 書式	27	MenuElement	変更をトラック		
+Main > 書式	28	MenuElement	undefined		
+Main > 書式	29	MenuElement	脚注を挿入		
+Main > 書式	30	MenuElement	脚注オプション...		
+Main > 書式	31	MenuElement	後注を挿入		
+Main > 書式	32	MenuElement	後注オプション...		
+Main > 書式	33	MenuElement	脚注と後注を変換する...		
+Main > 書式	34	MenuElement	undefined		
+Main > 書式	35	MenuElement	undefined		
+Main > 書式	36	MenuElement	ハイパーリンクと相互参照		
+Main > 書式	37	MenuElement	テキスト変数		
+Main > 書式	38	MenuElement	undefined		
+Main > 書式	39	MenuElement	箇条書きリスト		
+Main > 書式	40	MenuElement	undefined		
+Main > 書式	41	MenuElement	特殊文字を挿入		
+Main > 書式	42	MenuElement	空白文字を挿入		
+Main > 書式	43	MenuElement	分割文字を挿入		
+Main > 書式	44	MenuElement	サンプルテキストの割り付け		
+Main > 書式	45	MenuElement	undefined		
+Main > 書式	46	MenuElement	制御文字を表示		
+Main > オブジェクト	0	MenuElement	変形		
+Main > オブジェクト	1	MenuElement	変形を再実行		
+Main > オブジェクト	2	MenuElement	重ね順		
+Main > オブジェクト	3	MenuElement	選択		
+Main > オブジェクト	4	MenuElement	undefined		
+Main > オブジェクト	5	MenuElement	グループ		
+Main > オブジェクト	6	MenuElement	グループ解除		
+Main > オブジェクト	7	MenuElement	ロック		
+Main > オブジェクト	8	MenuElement	スプレッド上のすべてをロック解除		
+Main > オブジェクト	9	MenuElement	隠す		
+Main > オブジェクト	10	MenuElement	スプレッド上のすべてを表示		
+Main > オブジェクト	11	MenuElement	undefined		
+Main > オブジェクト	12	MenuElement	HTML を挿入...		
+Main > オブジェクト	13	MenuElement	MathML を挿入...		
+Main > オブジェクト	14	MenuElement	undefined		
+Main > オブジェクト	15	MenuElement	フレックスコンテナ		
+Main > オブジェクト	16	MenuElement	undefined		
+Main > オブジェクト	17	MenuElement	QR コードを作成...		
+Main > オブジェクト	18	MenuElement	画像から抽出		
+Main > オブジェクト	19	MenuElement	undefined		
+Main > オブジェクト	20	MenuElement	フレームの種類		
+Main > オブジェクト	21	MenuElement	undefined		
+Main > オブジェクト	22	MenuElement	フレームグリッド設定...		
+Main > オブジェクト	23	MenuElement	テキストフレーム設定...		
+Main > オブジェクト	24	MenuElement	アンカー付きオブジェクト		
+Main > オブジェクト	25	MenuElement	undefined		
+Main > オブジェクト	26	MenuElement	オブジェクトサイズの調整		
+Main > オブジェクト	27	MenuElement	オブジェクトの属性		
+Main > オブジェクト	28	MenuElement	undefined		
+Main > オブジェクト	29	MenuElement	効果		
+Main > オブジェクト	30	MenuElement	コーナーオプション...		
+Main > オブジェクト	31	MenuElement	undefined		
+Main > オブジェクト	32	MenuElement	オブジェクトレイヤーオプション...		
+Main > オブジェクト	33	MenuElement	オブジェクト書き出しオプション...		
+Main > オブジェクト	34	MenuElement	キャプション		
+Main > オブジェクト	35	MenuElement	クリッピングパス		
+Main > オブジェクト	36	MenuElement	画像カラー設定...		
+Main > オブジェクト	37	MenuElement	undefined		
+Main > オブジェクト	38	MenuElement	インタラクティブ		
+Main > オブジェクト	39	MenuElement	undefined		
+Main > オブジェクト	40	MenuElement	パス		
+Main > オブジェクト	41	MenuElement	パスファインダー		
+Main > オブジェクト	42	MenuElement	シェイプを変換		
+Main > オブジェクト	43	MenuElement	ポイントを変換		
+Main > オブジェクト	44	MenuElement	undefined		
+Main > オブジェクト	45	MenuElement	表示画質の設定		
+Main > 表	0	MenuElement	表を挿入...		
+Main > 表	1	MenuElement	テキストを表に変換...		
+Main > 表	2	MenuElement	表をテキストに変換...		
+Main > 表	3	MenuElement	undefined		
+Main > 表	4	MenuElement	表の属性		
+Main > 表	5	MenuElement	セルの属性		
+Main > 表	6	MenuElement	undefined		
+Main > 表	7	MenuElement	挿入		
+Main > 表	8	MenuElement	削除		
+Main > 表	9	MenuElement	選択		
+Main > 表	10	MenuElement	undefined		
+Main > 表	11	MenuElement	セルを結合		
+Main > 表	12	MenuElement	セルを結合解除		
+Main > 表	13	MenuElement	セルを水平に分割		
+Main > 表	14	MenuElement	セルを垂直に分割		
+Main > 表	15	MenuElement	前にペースト		
+Main > 表	16	MenuElement	後にペースト		
+Main > 表	17	MenuElement	セルをグラフィックセルに変換		
+Main > 表	18	MenuElement	セルをテキストセルに変換		
+Main > 表	19	MenuElement	行の変換		
+Main > 表	20	MenuElement	列を変換		
+Main > 表	21	MenuElement	undefined		
+Main > 表	22	MenuElement	行高の均等化		
+Main > 表	23	MenuElement	列幅の均等化		
+Main > 表	24	MenuElement	undefined		
+Main > 表	25	MenuElement	指定行へ移動...		
+Main > 表	26	MenuElement	ヘッダーの編集		
+Main > 表	27	MenuElement	フッターの編集		
+Main > 表示	0	MenuElement	GPU プレビュー		
+Main > 表示	1	MenuElement	オーバープリントプレビュー		
+Main > 表示	2	MenuElement	undefined		
+Main > 表示	3	MenuElement	undefined		
+Main > 表示	4	MenuElement	校正設定		
+Main > 表示	5	MenuElement	色の校正		
+Main > 表示	6	MenuElement	undefined		
+Main > 表示	7	MenuElement	ズームイン		
+Main > 表示	8	MenuElement	ズームアウト		
+Main > 表示	9	MenuElement	ページ全体		
+Main > 表示	10	MenuElement	スプレッド全体		
+Main > 表示	11	MenuElement	100% 表示		
+Main > 表示	12	MenuElement	ペーストボード全体		
+Main > 表示	13	MenuElement	undefined		
+Main > 表示	14	MenuElement	ペーストボードにカラーテーマを適用		
+Main > 表示	15	MenuElement	undefined		
+Main > 表示	16	MenuElement	スプレッドビューを回転		
+Main > 表示	17	MenuElement	undefined		
+Main > 表示	18	MenuElement	スクリーンモード		
+Main > 表示	19	MenuElement	表示画質の設定		
+Main > 表示	20	MenuElement	undefined		
+Main > 表示	21	MenuElement	非表示のスプレッドを表示		
+Main > 表示	22	MenuElement	定規を隠す		
+Main > 表示	23	MenuElement	undefined		
+Main > 表示	24	MenuElement	エクストラ		
+Main > 表示	25	MenuElement	グリッドとガイド		
+Main > 表示	26	MenuElement	undefined		
+Main > 表示	27	MenuElement	構造		
+Main > 表示	28	MenuElement	ストーリーエディター		
+Main > プラグイン	0	MenuElement	プラグインパネル		
+Main > プラグイン	1	MenuElement	プラグインを参照		
+Main > プラグイン	2	MenuElement	プラグインを管理		
+Main > ウィンドウ	0	MenuElement	アレンジ		
+Main > ウィンドウ	1	MenuElement	ワークスペース		
+Main > ウィンドウ	2	MenuElement	Exchange でエクステンションを検索...		
+Main > ウィンドウ	3	MenuElement	undefined		
+Main > ウィンドウ	4	MenuElement	AI アシスタント (Beta)		
+Main > ウィンドウ	5	MenuElement	CC ライブラリ		
+Main > ウィンドウ	6	MenuElement	Overlays		
+Main > ウィンドウ	7	MenuElement	アーティクル		
+Main > ウィンドウ	8	MenuElement	インタラクティブ		
+Main > ウィンドウ	9	MenuElement	オブジェクトとレイアウト		
+Main > ウィンドウ	10	MenuElement	カラー		
+Main > ウィンドウ	11	MenuElement	コメント		
+Main > ウィンドウ	12	MenuElement	コントロール		
+Main > ウィンドウ	13	MenuElement	スタイル		
+Main > ウィンドウ	14	MenuElement	ツール		
+Main > ウィンドウ	15	MenuElement	テキストの回り込み		
+Main > ウィンドウ	16	MenuElement	ヒストリー		
+Main > ウィンドウ	17	MenuElement	フレックスコンテナ		
+Main > ウィンドウ	18	MenuElement	プロパティ		
+Main > ウィンドウ	19	MenuElement	ページ		
+Main > ウィンドウ	20	MenuElement	ユーティリティ		
+Main > ウィンドウ	21	MenuElement	リンク		
+Main > ウィンドウ	22	MenuElement	レイヤー		
+Main > ウィンドウ	23	MenuElement	効果		
+Main > ウィンドウ	24	MenuElement	出力		
+Main > ウィンドウ	25	MenuElement	書式と表		
+Main > ウィンドウ	26	MenuElement	情報		
+Main > ウィンドウ	27	MenuElement	数式		
+Main > ウィンドウ	28	MenuElement	生成		
+Main > ウィンドウ	29	MenuElement	線		
+Main > ウィンドウ	30	MenuElement	編集関連		
+Main > ウィンドウ	31	MenuElement	バージョン履歴		
+Main > ウィンドウ	32	MenuElement	undefined		
+Main > ウィンドウ	33	MenuElement	アプリケーションフレーム		
+Main > ウィンドウ	34	MenuElement	コンテキストタスクバー		
+Main > ヘルプ	0	MenuElement	InDesign ヘルプ...		
+Main > ヘルプ	1	MenuElement	InDesign チュートリアル...		
+Main > ヘルプ	2	MenuElement	AI アシスタント (Beta)		
+Main > ヘルプ	3	MenuElement	バグを送信／機能改善のリクエスト...		
+Main > ヘルプ	4	MenuElement	InDesign フォーラム...		
+Main > ヘルプ	5	MenuElement	undefined		
+Main > ヘルプ	6	MenuElement	生成 AI ユーザーガイドライン		
+Main > ヘルプ	7	MenuElement	生成クレジットについて...		
+Main > ヘルプ	8	MenuElement	undefined		
+Main > ヘルプ	9	MenuElement	undefined		
+Main > ヘルプ	10	MenuElement	アカウントを管理...		
+Main > ヘルプ	11	MenuElement	ログアウト... (siroasa@gmail.com)		
+Main > ヘルプ	12	MenuElement	アップデート...		
+Main > ヘルプ	13	MenuElement	undefined		
+Main > ヘルプ	14	MenuElement	InDesign オンライン...		

@@ -1,0 +1,2 @@
+manifest.toml:1:1: error[G06005]: hello: プラグインの ABI のバージョンが異なります: 8
+chapters/01.gm:3:2: error[G02282]: プラグインの誤りのため、この名前のコマンドがあるかを決められません: greet

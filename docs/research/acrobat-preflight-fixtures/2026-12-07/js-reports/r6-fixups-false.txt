@@ -1,0 +1,6 @@
+preflight.length=0
+src=function preflight() {
+    [native code]
+}
+P.hasFixups=true
+ERR GeneralError: 操作は失敗しました。

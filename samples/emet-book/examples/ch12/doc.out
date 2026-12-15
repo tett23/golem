@@ -1,0 +1,24 @@
+[PASS] doctest/line_2
+[PASS] doctest/line_4
+[FAIL] doctest/line_9
+  error[E08004]: doctest mismatch
+    --> doc.emet:9:1
+     |
+    7 | -- :}
+    8 | -- 10
+  > 9 | -- >>> double 1
+   10 | -- 3
+   11 | pub double :: Int -> Int
+   12 | double n = n * 2
+   13 | 
+     |
+     = input:
+         >>> double 1
+     = expected: 3
+     = actual:   2
+     = diff:
+     - 3
+     + 2
+
+Summary (seed=1, jobs=1): 2 passed, 1 failed, 0 skipped (3 total)
+exit=1

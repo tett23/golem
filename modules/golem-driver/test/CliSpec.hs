@@ -477,7 +477,8 @@ templatePreflightTests =
            createProject dir (templateFilesFor False lang uuid0) Nothing >>= assertBool "written" . isRight
            writeFiles dir [(fsPath f, "fake") | f <- templateFonts lang]
            p <- preflightIn dir
-           sort (errorCodes (prDiagnostics p)) @?= [DiagnosticCode "G09014"]
+           -- the fonts are the bytes "fake", whose tables G09112 cannot read (root ADR 0676)
+           sort (errorCodes (prDiagnostics p)) @?= [DiagnosticCode "G09014", DiagnosticCode "G09112"]
            [diagMessage d | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09014"] @?= ["PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）"]
            style <- TIO.readFile (dir </> "style.toml")
            TIO.writeFile (dir </> "style.toml") (style <> "\n[color]\nintent = \"profiles/test.icc\"\n")

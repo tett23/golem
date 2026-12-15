@@ -1,0 +1,5 @@
+sender	624	256	CHECKED_IN_STORY	NORMAL	東﻿京。 text. Added end.	3	1	1
+accept	625	256	CHECKED_IN_STORY	NORMAL	東﻿京。 text. Added end.	0	1	1
+reject	626	256	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0	0	
+reject-text-only	627	256	CHECKED_IN_STORY	NORMAL	東﻿京。Sender text.	1	1	1
+restored	true

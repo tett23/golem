@@ -1,0 +1,3 @@
+pub lenAcc :: Nat -> List a -> Nat
+lenAcc acc [] = acc
+lenAcc acc (_ : rest) = lenAcc (acc + 1) rest

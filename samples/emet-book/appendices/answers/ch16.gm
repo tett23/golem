@@ -1,0 +1,43 @@
+@nonumber
+@notoc
+## 第16章　mimoid でコンパイルする
+
+@style answer-head
+演習 16.1（[ref-page ex-16-1]ページ）
+
+WASI の wasm と REPL で、結果が違います。
+
+@listing examples/ch16/answers/fact25.cmd lang=sh
+
+@listing examples/ch16/answers/fact25.out
+
+@listing examples/ch16/answers/fact25-repl.cmd lang=sh
+
+@listing examples/ch16/answers/fact25-repl.out
+
+REPL の 15511210043330985984000000 が 25 の階乗の正しい値で、Emet の [code: Int] は任意精度です。
+wasm の 7034535277573963776 は、正しい値を 2 の 64 乗で割った余りに一致します。
+コンパイルした経路では、この版の [code: emet build] が [code: Int] の掛け算を 64 ビットの整数で計算し、桁あふれした上位のビットが捨てられたと考えられます。
+mimoid の仕様は資源の計量（[code: ResourceLimits]）に数のあふれで止まる状態を定めていますが、既定では無効です。
+大きな数を扱うプログラムは、コンパイルした結果を REPL の結果と照らして確かめます。
+
+@style answer-head
+演習 16.2（[ref-page ex-16-2]ページ）
+
+[code: fact] の再帰呼び出しは末尾呼び出しではないので、そのまま再帰すると、呼び出しのたびにスタックが積まれ、深い再帰ではスタックが溢れます。
+すべてを CPS にすればスタックは積まれませんが、続きを表すクロージャをヒープに作るので遅くなります。
+mimoid は、深さ 512 までは速い直接の再帰で計算し、それを超えたときだけ CPS の版に切り替えて、浅い再帰の速さと深い再帰の安全を両立させています。
+
+@style answer-head
+演習 16.3（[ref-page ex-16-3]ページ）
+
+[code: v3] は [code: HeapPtr] で、ヒープの上の値を指すので、使い終わったら参照を減らす必要があります。
+[code: v4] は [code: LoadTag] が読み出したタグの整数で、[code: Scalar] の値です。
+[code: Scalar] の値はヒープを指さないので、mimoid は参照カウントの命令を挿入しません。
+
+@style answer-head
+演習 16.4（[ref-page ex-16-4]ページ）
+
+引数がすべて変数か定数なので、どの計算がどこで行われ、その結果がどの名前で何回使われるかが、[code: let] の並びからそのまま読めます。
+使われない [code: let] の計算を、純粋であれば消してよいか、同じ計算を二度している箇所を一つにまとめてよいか、計算を分岐やループの外に動かしてよいかを、名前の使われ方を数えるだけで判断できます。
+入れ子の式のままでは、部分式ごとに同じ判断をするために、式の木を辿り直す必要があります。

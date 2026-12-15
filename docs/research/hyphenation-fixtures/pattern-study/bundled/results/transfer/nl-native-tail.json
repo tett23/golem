@@ -1,0 +1,204 @@
+{
+  "fixedSeed": "golem-nl-native-2026-12-06-v1",
+  "inputDigests": {
+    "wiki": "fb4f84fbb9fb3ef477a3051dc49af94e157b3622ad86bf451d7b34b1f2a9b38f",
+    "celex": "8ceba32009c5439e2e882cac37aa29efedfbe4582dddd04bca9778d3f68c2231",
+    "loan": "9cab658b30011454454115d7c2c4e53602826e745c8c737821edf5a0892c17de"
+  },
+  "trained": {
+    "wiki-400k": 400000,
+    "mixed-compact": 476285,
+    "mixed-extended": 476285
+  },
+  "sha256": {
+    "wiki-400k": "56b54e885882419e8d6643ee6e2aae3fcafe5503f356a7c36f9f475e35c5ea0b",
+    "mixed-compact": "e0a895e12d31317eca4ebcc21cf14546d4a4b225a7d370ae21ae75f8e2920d84",
+    "mixed-extended": "7530f3fc974cd880cab721a5769e76bc97458dc38224ed2bf373306c7a6a1509"
+  },
+  "oldUniqueWords": 33786,
+  "newUniqueWords": 28039,
+  "inventory": {
+    "Wiktionary-only": {
+      "eligible": 31468,
+      "previous": 12000,
+      "remaining": 19468
+    },
+    "CELEX-only": {
+      "eligible": 8674,
+      "previous": 8674,
+      "remaining": 0
+    },
+    "Wiktionary-shared": {
+      "eligible": 20571,
+      "previous": 12000,
+      "remaining": 8571
+    },
+    "loanwords": {
+      "eligible": 1112,
+      "previous": 1112,
+      "remaining": 0
+    }
+  },
+  "sharedLabelDisagreementWords": 206,
+  "results": {
+    "Wiktionary-only": {
+      "words": 19468,
+      "gold": 61691,
+      "measures": {
+        "nl": {
+          "fp": 1921,
+          "fn": 2115
+        },
+        "fourTable": {
+          "fp": 1306,
+          "fn": 827
+        },
+        "wiki-400k": {
+          "fp": 224,
+          "fn": 948
+        },
+        "mixed-compact": {
+          "fp": 272,
+          "fn": 912
+        },
+        "mixed-extended": {
+          "fp": 269,
+          "fn": 810
+        }
+      }
+    },
+    "Wiktionary-shared": {
+      "words": 8571,
+      "gold": 20123,
+      "measures": {
+        "nl": {
+          "fp": 117,
+          "fn": 70
+        },
+        "fourTable": {
+          "fp": 199,
+          "fn": 144
+        },
+        "wiki-400k": {
+          "fp": 45,
+          "fn": 212
+        },
+        "mixed-compact": {
+          "fp": 77,
+          "fn": 197
+        },
+        "mixed-extended": {
+          "fp": 82,
+          "fn": 163
+        }
+      }
+    },
+    "CELEX-shared": {
+      "words": 8571,
+      "gold": 20225,
+      "measures": {
+        "nl": {
+          "fp": 113,
+          "fn": 168
+        },
+        "fourTable": {
+          "fp": 244,
+          "fn": 291
+        },
+        "wiki-400k": {
+          "fp": 109,
+          "fn": 378
+        },
+        "mixed-compact": {
+          "fp": 76,
+          "fn": 298
+        },
+        "mixed-extended": {
+          "fp": 82,
+          "fn": 265
+        }
+      }
+    }
+  },
+  "legacyUnseenSubset": {
+    "Wiktionary-only": {
+      "words": 156,
+      "gold": 506,
+      "measures": {
+        "nl": {
+          "fp": 18,
+          "fn": 16
+        },
+        "fourTable": {
+          "fp": 13,
+          "fn": 9
+        },
+        "wiki-400k": {
+          "fp": 2,
+          "fn": 9
+        },
+        "mixed-compact": {
+          "fp": 3,
+          "fn": 9
+        },
+        "mixed-extended": {
+          "fp": 3,
+          "fn": 9
+        }
+      }
+    },
+    "Wiktionary-shared": {
+      "words": 94,
+      "gold": 203,
+      "measures": {
+        "nl": {
+          "fp": 3,
+          "fn": 2
+        },
+        "fourTable": {
+          "fp": 2,
+          "fn": 2
+        },
+        "wiki-400k": {
+          "fp": 2,
+          "fn": 2
+        },
+        "mixed-compact": {
+          "fp": 2,
+          "fn": 4
+        },
+        "mixed-extended": {
+          "fp": 2,
+          "fn": 3
+        }
+      }
+    },
+    "CELEX-shared": {
+      "words": 94,
+      "gold": 204,
+      "measures": {
+        "nl": {
+          "fp": 2,
+          "fn": 2
+        },
+        "fourTable": {
+          "fp": 4,
+          "fn": 5
+        },
+        "wiki-400k": {
+          "fp": 4,
+          "fn": 5
+        },
+        "mixed-compact": {
+          "fp": 2,
+          "fn": 5
+        },
+        "mixed-extended": {
+          "fp": 3,
+          "fn": 5
+        }
+      }
+    }
+  },
+  "checks": 224312
+}

@@ -1,0 +1,50 @@
+@nonumber
+@notoc
+## 第9章　型推論のしくみ
+
+@style answer-head
+演習 9.1（[ref-page ex-09-1]ページ）
+
+[code: f : ?a]、[code: x : ?b]、[code: y : ?c] と置きます。
+本体 [code: f y x] は [code: (f y) x] なので、まず [code: f y] から [code: ?a ~ ?c -> ?d] が、次に [code: (f y) x] から [code: ?d ~ ?b -> ?e] が出ます。
+二つを合わせると [code: ?a := ?c -> ?b -> ?e] で、[code: flip] の型は次のようになります。
+
+```text
+flip :: (?c -> ?b -> ?e) -> ?b -> ?c -> ?e
+```
+
+推論変数の名前を付け替えれば、REPL の出力と同じ形です。
+
+@listing examples/ch09/answers/flip.repl
+
+@listing examples/ch09/answers/flip.out
+
+@style answer-head
+演習 9.2（[ref-page ex-09-2]ページ）
+
+一つめの引数を、[code: Int] と宣言した値にします。
+
+@listing examples/ch09/answers/argorder.emet lang=haskell
+
+@listing examples/ch09/answers/argorder.out
+
+[code: five] の型は [code: Int] なので、[code: same] の [code: a] は最初から [code: Int] に決まり、二つめの [code: add 2 3] とも合います。
+リテラル [code: 5] のままでは型が [code: Nat] に決まってしまうことが、元の誤りの原因でした。
+
+@style answer-head
+演習 9.3（[ref-page ex-09-3]ページ）
+
+束縛に引数を一つ持たせて、一般化される形にします。
+
+@listing examples/ch09/answers/nogen.emet lang=haskell
+
+@listing examples/ch09/answers/nogen.out
+
+[code: none _ = \[\]] は引数を持つ等式なので一般化され、[code: none ()] の使用ごとに [code: List Int] と [code: List String] に具体化されます。
+
+@style answer-head
+演習 9.4（[ref-page ex-09-4]ページ）
+
+結果の型を、[code: twice] が返すタプルに合わせて [code: ((Int, Int), (String, String))] にします。
+直したものは [ref-number sec-ch09-w]節の [code: letpoly.emet] と同じです。
+[code: twice] は一般化された型 [code: ∀a. a -> (a, a)] を持ち、[code: twice n] では [code: a := Int]、[code: twice s] では [code: a := String] に具体化されます。

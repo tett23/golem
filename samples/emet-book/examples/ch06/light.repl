@@ -1,0 +1,4 @@
+import light::*
+next Red
+Red < Green
+show (next (next Red))

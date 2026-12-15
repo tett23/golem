@@ -1,0 +1,93 @@
+=====PROFILE 新聞広告 (GWG 2012) E=10 W=11 I=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+		<result severity="Error">
+			<rule>PDF/X の出力インテントがない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>PDF/X-4 エントリがないか、または正しくない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>メタデータがない (XMP)</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>ページ数が 次の値より大きい 1</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>文書 ID がない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>空のページがある</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Warning">
+			<rule>仕上がりサイズ内の Courier</rule>
+			<page number="1" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>裁ち落としサイズ内でテキストが 8 pt 未満</rule>
+			<page number="1" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>テキストレンダリングモードが 3 以外だが、フォントが埋め込まれていない</rule>
+			<page number="1" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="1" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>裁ち落としサイズ内でテキストが 8 pt 未満</rule>
+			<page number="2" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>テキストレンダリングモードが 3 以外だが、フォントが埋め込まれていない</rule>
+			<page number="2" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="2" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>仕上がりサイズ内の Courier</rule>
+			<page number="4" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>裁ち落としサイズ内でテキストが 8 pt 未満</rule>
+			<page number="4" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>テキストレンダリングモードが 3 以外だが、フォントが埋め込まれていない</rule>
+			<page number="4" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="4" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>仕上がりサイズ内の Courier</rule>
+			<page number="5" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>裁ち落としサイズ内でテキストが 8 pt 未満</rule>
+			<page number="5" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>テキストレンダリングモードが 3 以外だが、フォントが埋め込まれていない</rule>
+			<page number="5" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="5" hits="1"></page>
+		</result>
+	</results>
+</report>
+

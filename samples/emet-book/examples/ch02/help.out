@@ -1,0 +1,20 @@
+emet - A Haskell-like functional programming language
+
+Usage:
+  emet [OPTIONS] <SUBCOMMAND> [ARGS]
+
+Options:
+  -h, --help       Print help information
+  -V, --version    Print version information
+  -q, --quiet      Suppress non-diagnostic output
+  -v, --verbose    Show additional diagnostic details
+
+Subcommands:
+  build            Compile Emet sources via mCore/mSSA/Wasm or emetc
+  test             Run tests, doctests, golden tests, or inspect test timings
+  repl             Start an interactive evaluation session
+  lint             Run static lint checks
+  fmt              Format Emet source files losslessly
+  lsp              Start the Language Server Protocol server
+  explain          List diagnostic codes or explain specific codes
+  help             Print help for emet or a subcommand

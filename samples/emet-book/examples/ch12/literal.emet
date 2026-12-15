@@ -1,0 +1,11 @@
+import std::Test::Spec
+import std::Test::Assert
+
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+viaAssert :: Unit -> <Fail> Unit
+viaAssert () = assertEqual "add" 5 (add 2 3)
+
+literalTests :: TestTree
+literalTests = describe "literal" [it "assertEqual" viaAssert]

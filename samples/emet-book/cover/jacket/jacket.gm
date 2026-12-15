@@ -1,0 +1,42 @@
+@import functions/art.emet * as art
+
+@master jacket
+
+@art.spread
+
+@frame flap
+:::
+Emet は、組版システム Golem の中で生まれ、独立した言語に育った、Haskell に似た関数型言語です。
+
+この本は、Emet のインストールと自前のビルドから、値と型、関数、データ型、型クラス、エフェクトを順に説明し、型推論と型システムの背景にある理論を、元の論文とともに紹介します。
+
+後半では、テストの書きかた、Golem の関数とプラグイン、panini-lint のプラグイン、mimoid によるコンパイルを扱います。
+:::
+
+@frame title
+Emet プログラミング入門
+
+@frame subtitle
+[style glow: 型で書く関数型言語と、組版のための拡張]
+
+@frame author
+Golem samples
+
+@frame spine-title
+Emet プログラミング入門
+
+@frame spine-foot
+Golem samples
+
+@frame blurb
+:::
+型を静的に検査し、作用を型に書き、数を正確な有理数で計算する。
+
+本に載せたコードは、すべて処理系で動かして確かめてあります。
+:::
+
+@frame back-title
+Emet プログラミング入門
+
+@frame back-publisher
+Golem samples　組版 Golem

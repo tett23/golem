@@ -1,0 +1,7 @@
+import shapes::*
+area (Rect 2 3.5)
+map area [Circle 1, Rect 2 2]
+isSquare (Rect 2 2)
+Circle 1 == Circle 1
+show (Rect 1 2)
+:type Circle

@@ -1,0 +1,161 @@
+{
+  "nl": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 1,
+      "unwanted": 1
+    }
+  },
+  "nl-70k": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 11,
+      "unwanted": 3
+    },
+    "outsideTraining": {
+      "candidate": {
+        "words": 48,
+        "wanted": 58,
+        "forbidden": 38,
+        "missed": 11,
+        "unwanted": 3
+      },
+      "upstream": {
+        "words": 48,
+        "wanted": 58,
+        "forbidden": 38,
+        "missed": 1,
+        "unwanted": 1
+      }
+    }
+  },
+  "nl-150k": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 11,
+      "unwanted": 3
+    },
+    "outsideTraining": {
+      "candidate": {
+        "words": 43,
+        "wanted": 52,
+        "forbidden": 35,
+        "missed": 10,
+        "unwanted": 3
+      },
+      "upstream": {
+        "words": 43,
+        "wanted": 52,
+        "forbidden": 35,
+        "missed": 1,
+        "unwanted": 1
+      }
+    }
+  },
+  "nl-400k": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 9,
+      "unwanted": 2
+    },
+    "outsideTraining": {
+      "candidate": {
+        "words": 15,
+        "wanted": 17,
+        "forbidden": 10,
+        "missed": 5,
+        "unwanted": 0
+      },
+      "upstream": {
+        "words": 15,
+        "wanted": 17,
+        "forbidden": 10,
+        "missed": 0,
+        "unwanted": 0
+      }
+    }
+  },
+  "nl-celex": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 10,
+      "unwanted": 3
+    },
+    "outsideTraining": {
+      "candidate": {
+        "words": 48,
+        "wanted": 58,
+        "forbidden": 38,
+        "missed": 10,
+        "unwanted": 3
+      },
+      "upstream": {
+        "words": 48,
+        "wanted": 58,
+        "forbidden": 38,
+        "missed": 1,
+        "unwanted": 1
+      }
+    }
+  },
+  "nl-celex-large": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 9,
+      "unwanted": 3
+    },
+    "outsideTraining": {
+      "candidate": {
+        "words": 14,
+        "wanted": 16,
+        "forbidden": 9,
+        "missed": 5,
+        "unwanted": 1
+      },
+      "upstream": {
+        "words": 14,
+        "wanted": 16,
+        "forbidden": 9,
+        "missed": 0,
+        "unwanted": 0
+      }
+    }
+  },
+  "nl-extended": {
+    "total": {
+      "words": 51,
+      "wanted": 62,
+      "forbidden": 40,
+      "missed": 9,
+      "unwanted": 3
+    },
+    "outsideTraining": {
+      "candidate": {
+        "words": 14,
+        "wanted": 16,
+        "forbidden": 9,
+        "missed": 5,
+        "unwanted": 1
+      },
+      "upstream": {
+        "words": 14,
+        "wanted": 16,
+        "forbidden": 9,
+        "missed": 0,
+        "unwanted": 0
+      }
+    }
+  }
+}

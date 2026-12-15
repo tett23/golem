@@ -1,0 +1,2 @@
+import ex1::*
+area (Triangle 3 5)

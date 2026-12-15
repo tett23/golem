@@ -1,0 +1,6 @@
+error[E02114]: no instance for `Eq Coin`
+  --> noderiving.emet:4:12
+  |
+4 | same a b = a == b
+  |            ^^^^^^
+exit=1

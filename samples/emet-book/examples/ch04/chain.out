@@ -1,0 +1,6 @@
+error[E01007]: syntax error
+  --> chain.emet:2:19
+  |
+2 | inRange x = 1 < x < 3
+  |                   ^
+exit=1

@@ -1,0 +1,6 @@
+pub describe :: Maybe Int -> String
+describe m = case m of {
+  Nothing -> "none"
+  Just 0 -> "zero"
+  Just x -> x > 10 ? "big" : "small"
+}

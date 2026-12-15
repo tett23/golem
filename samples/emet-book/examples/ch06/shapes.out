@@ -1,0 +1,6 @@
+7
+[3, 4]
+True
+True
+"Rect 1 2"
+Circle :: (Rat -> Shape)

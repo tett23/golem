@@ -1,0 +1,163 @@
+{
+  "unique": 499,
+  "results": {
+    "all": {
+      "current": {
+        "words": 499,
+        "referencePositions": 851,
+        "originalPositions": 851,
+        "extra": 39,
+        "missed": 0,
+        "exact": 460
+      },
+      "intersection": {
+        "words": 499,
+        "referencePositions": 851,
+        "originalPositions": 851,
+        "extra": 49,
+        "missed": 80,
+        "exact": 380
+      }
+    },
+    "neither": {
+      "current": {
+        "words": 304,
+        "referencePositions": 518,
+        "originalPositions": 518,
+        "extra": 28,
+        "missed": 0,
+        "exact": 276
+      },
+      "intersection": {
+        "words": 304,
+        "referencePositions": 518,
+        "originalPositions": 518,
+        "extra": 32,
+        "missed": 43,
+        "exact": 232
+      }
+    },
+    "any": {
+      "current": {
+        "words": 195,
+        "referencePositions": 333,
+        "originalPositions": 333,
+        "extra": 11,
+        "missed": 0,
+        "exact": 184
+      },
+      "intersection": {
+        "words": 195,
+        "referencePositions": 333,
+        "originalPositions": 333,
+        "extra": 17,
+        "missed": 37,
+        "exact": 148
+      }
+    },
+    "both": {
+      "current": {
+        "words": 11,
+        "referencePositions": 22,
+        "originalPositions": 22,
+        "extra": 1,
+        "missed": 0,
+        "exact": 10
+      },
+      "intersection": {
+        "words": 11,
+        "referencePositions": 22,
+        "originalPositions": 22,
+        "extra": 2,
+        "missed": 2,
+        "exact": 7
+      }
+    },
+    "lexiqueOnly": {
+      "current": {
+        "words": 179,
+        "referencePositions": 299,
+        "originalPositions": 299,
+        "extra": 10,
+        "missed": 0,
+        "exact": 169
+      },
+      "intersection": {
+        "words": 179,
+        "referencePositions": 299,
+        "originalPositions": 299,
+        "extra": 14,
+        "missed": 33,
+        "exact": 138
+      }
+    },
+    "lexikOnly": {
+      "current": {
+        "words": 5,
+        "referencePositions": 12,
+        "originalPositions": 12,
+        "extra": 0,
+        "missed": 0,
+        "exact": 5
+      },
+      "intersection": {
+        "words": 5,
+        "referencePositions": 12,
+        "originalPositions": 12,
+        "extra": 1,
+        "missed": 2,
+        "exact": 3
+      }
+    }
+  },
+  "president": {
+    "term": "pré-si-dent",
+    "word": "président",
+    "original": [
+      3,
+      5
+    ],
+    "gold": [
+      3,
+      5
+    ],
+    "current": [
+      3
+    ],
+    "intersection": [
+      3
+    ],
+    "membership": [
+      false,
+      false
+    ]
+  },
+  "narrow": [],
+  "correctement": {
+    "term": "cor-rec-te-ment",
+    "word": "correctement",
+    "original": [
+      3,
+      6,
+      8
+    ],
+    "gold": [
+      3,
+      6,
+      8
+    ],
+    "current": [
+      3,
+      6,
+      8
+    ],
+    "intersection": [
+      6,
+      8
+    ],
+    "membership": [
+      true,
+      false
+    ]
+  }
+}

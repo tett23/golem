@@ -1,0 +1,19 @@
+chapters = ["slides.gm"]
+
+[metadata]
+id = "urn:uuid:3f6d2a7e-9b41-4c55-8e0a-1d2c7b5e6f90"
+title = "Golem suite"
+language = "ja"
+date = 2026-12-15
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+
+[targets.pdf-screen]

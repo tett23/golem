@@ -1,0 +1,4 @@
+ja.txt:1:1: error [hiraku/data-error] TSV の行に TAB がありません
+--- プラグイン説明 (panini_describe) ---
+  hiraku/prefer-kana: 補助動詞などを仮名で書く
+exit=1

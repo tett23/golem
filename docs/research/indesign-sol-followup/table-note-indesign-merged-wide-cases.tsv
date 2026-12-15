@@ -1,0 +1,5 @@
+case	line_length_pt	note	header	body_rows	hang	pages	overset	rows	header_rows	note_anchor_page	note_paragraphs	error
+30.5-rows-100-long-head-5-on	100	long	head	5	on	5	false	6	1	1	2	-
+30.5-rows-100-long-head-5-off	100	long	head	5	off	5	false	6	1	1	2	-
+33-rows-100-long-head-5-on	100	long	head	5	on	5	false	6	1	1	2	-
+33-rows-100-long-head-5-off	100	long	head	5	off	5	false	6	1	1	2	-

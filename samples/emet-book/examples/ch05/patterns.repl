@@ -1,0 +1,6 @@
+import patterns::*
+isZero 0
+len [7, 8, 9]
+(firstTwo [], firstTwo [5], firstTwo [5, 6, 7])
+swap (1, "one")
+orZero (Just 4)

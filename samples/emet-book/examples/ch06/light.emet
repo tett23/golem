@@ -1,0 +1,6 @@
+pub data Light = Red | Yellow | Green deriving (Eq, Ord, Show)
+
+pub next :: Light -> Light
+next Red = Green
+next Green = Yellow
+next Yellow = Red

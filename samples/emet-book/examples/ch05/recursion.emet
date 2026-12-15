@@ -1,0 +1,16 @@
+-- 末尾呼び出しではない再帰
+pub sumTo :: Int -> Int
+sumTo n = n == 0 ? 0 : n + sumTo (n - 1)
+
+-- 末尾呼び出しの再帰
+pub sumAcc :: Int -> Int -> Int
+sumAcc acc n = n == 0 ? acc : sumAcc (acc + n) (n - 1)
+
+-- 相互再帰
+pub isEven :: Int -> Bool
+isEven 0 = True
+isEven n = isOdd (n - 1)
+
+pub isOdd :: Int -> Bool
+isOdd 0 = False
+isOdd n = isEven (n - 1)

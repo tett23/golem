@@ -1,0 +1,5 @@
+[PASS] length/random
+[PASS] length/small
+
+Summary (seed=7, jobs=1): 2 passed, 0 failed, 0 skipped (2 total)
+exit=0

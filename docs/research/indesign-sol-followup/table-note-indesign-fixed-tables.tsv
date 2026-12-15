@@ -1,0 +1,12 @@
+case	line_length_pt	note	header	body_rows	hang	row	cell1	cell2	row_height_pt	cell_parent_page	row_overset	row_kind	writing_direction
+80-long-head-5-on	80	long	head	5	on	1			10	-	true	HEADER_ROW	VERTICAL
+80-long-head-5-on	80	long	head	5	on	2			10	-	true	BODY_ROW	VERTICAL
+80-long-head-5-on	80	long	head	5	on	3			10	-	true	BODY_ROW	VERTICAL
+80-long-head-5-on	80	long	head	5	on	4			10	-	true	BODY_ROW	VERTICAL
+80-long-head-5-on	80	long	head	5	on	5			10	-	true	BODY_ROW	VERTICAL
+80-long-head-5-on	80	long	head	5	on	6			10	-	true	BODY_ROW	VERTICAL
+80-long-blank-5-on	80	long	blank	5	on	1			10	-	true	BODY_ROW	VERTICAL
+80-long-blank-5-on	80	long	blank	5	on	2			10	-	true	BODY_ROW	VERTICAL
+80-long-blank-5-on	80	long	blank	5	on	3			10	-	true	BODY_ROW	VERTICAL
+80-long-blank-5-on	80	long	blank	5	on	4			10	-	true	BODY_ROW	VERTICAL
+80-long-blank-5-on	80	long	blank	5	on	5			10	-	true	BODY_ROW	VERTICAL

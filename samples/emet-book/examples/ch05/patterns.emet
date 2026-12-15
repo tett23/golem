@@ -1,0 +1,19 @@
+pub isZero :: Int -> Bool
+isZero 0 = True
+isZero _ = False
+
+pub len :: List a -> Nat
+len [] = 0
+len (_ : rest) = 1 + len rest
+
+pub firstTwo :: List Int -> String
+firstTwo [] = "empty"
+firstTwo [x] = "one: " ++ String.fromInt x
+firstTwo (x : y : _) = "two: " ++ String.fromInt (x + y)
+
+pub swap :: (a, b) -> (b, a)
+swap (x, y) = (y, x)
+
+pub orZero :: Maybe Int -> Int
+orZero (Just n) = n
+orZero Nothing = 0

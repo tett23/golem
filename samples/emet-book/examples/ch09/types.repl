@@ -1,0 +1,10 @@
+:type 1
+:type -1
+:type 1.5
+:type [1, -2]
+:type [1, 0.5]
+:type id
+:type const
+:type compose
+:type map
+:type map negate

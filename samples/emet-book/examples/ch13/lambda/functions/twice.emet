@@ -1,0 +1,2 @@
+pub fn doubled :: List Nat -> Nat
+doubled xs = List.foldl (\acc x -> acc + x * 2) 0 xs

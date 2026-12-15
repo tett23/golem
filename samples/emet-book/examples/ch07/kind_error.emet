@@ -1,0 +1,5 @@
+pub data Box a = Box a
+
+instance Functor Int where {
+  fmap _ x = x
+}

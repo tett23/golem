@@ -1,0 +1,3 @@
+pub effect Console {
+  print :: String -> Unit
+}

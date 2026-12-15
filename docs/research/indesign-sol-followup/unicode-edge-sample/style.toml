@@ -1,0 +1,32 @@
+[page]
+size = "A4"
+binding = "right"
+writing-mode = "vertical"
+[page.grid]
+font-size = "10pt"
+characters = 12
+lines = 4
+alignment = "free"
+line-pitch = "17pt"
+position = { top = "20pt", gutter = "20pt" }
+[fonts.body]
+ja = "font.otf"
+latin = "font.otf"
+unicode-fonts = [{ match = ["emoji"], font = "emoji.otf" }]
+[composition]
+hanging-punctuation = true
+kinsoku = "strict"
+[paragraph-styles.body]
+first-line-indent = "0zw"
+end-indent = "40pt"
+space-before = 0
+space-after = 0
+align = "left"
+space-between = 0
+line-adjustment = "balanced"
+aki-set = "gyomatsu-yakumono-hankaku"
+[paragraph-styles.verse]
+indent = "0zw"
+first-line-indent = "0zw"
+[paragraph-styles.code]
+padding = "0zw"

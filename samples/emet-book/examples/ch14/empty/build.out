@@ -1,0 +1,2 @@
+chapters/01.gm:3:1: error[hello/empty]: 名前を書いてください
+  | [greet: ]と挨拶します。

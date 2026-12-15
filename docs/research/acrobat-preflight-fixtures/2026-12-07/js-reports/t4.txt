@@ -1,0 +1,5 @@
+typeof PreflightFeat=undefined
+PF ERR ReferenceError: PreflightFeat is not defined
+PF members: versionMajor=ERR, versionMinor=ERR, versionFix=ERR, versionBuild=ERR, versionBuildString=ERR, createXMLV2Report=ERR, preflightWithRange=ERR, createReport=ERR, createSummary=ERR, createInventory=ERR, insertResultComments=ERR, createDroplet=ERR, createProfile=ERR, exportProfile=ERR, importProfile=ERR, getNumChecks=ERR, createLibrary=ERR, exportLibrary=ERR, importLibrary=ERR, getPreflightAuditTrail=ERR
+typeof PreflightDroplet=undefined PreflightCheck=undefined PreflightAuditTrail=object
+globals: preflight,getPreflightAuditTrail,validatePreflightAuditTrail,removePreflightAuditTrail,Preflight,PreflightProfile,PreflightResult,PreflightAuditTrail,PreflightLibrary

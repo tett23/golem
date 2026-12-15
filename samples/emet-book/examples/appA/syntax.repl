@@ -1,0 +1,4 @@
+import syntax::*
+area (Rect 2 3)
+sign (-5)
+uses "a,b"

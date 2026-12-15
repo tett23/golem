@@ -1,0 +1,6 @@
+pub distrib :: (a, Either b c) -> Either (a, b) (a, c)
+distrib (x, Left y) = Left (x, y)
+distrib (x, Right z) = Right (x, z)
+
+pub predPos :: {k :: Int | k > 1} -> {r :: Int | r > 0}
+predPos k = k - 1

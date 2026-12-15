@@ -1,0 +1,4 @@
+import package::C::{a}
+
+pub b :: Int
+b = a + 1

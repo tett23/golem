@@ -1,0 +1,15 @@
+pub data Shape = Circle Rat | Rect Rat Rat deriving (Show)
+
+pub area :: Shape -> Rat
+area (Circle r) = 3 * r * r
+area (Rect w h) = w * h
+
+pub(package) unitSquare :: Shape
+unitSquare = Rect 1 1
+
+pub(package) scale :: Rat -> Shape -> Shape
+scale k (Circle r) = Circle (k * r)
+scale k (Rect w h) = Rect (k * w) (k * h)
+
+pub doubled :: Shape -> Shape
+doubled s = scale 2 s
