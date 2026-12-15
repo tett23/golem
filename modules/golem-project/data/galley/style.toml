@@ -1,0 +1,11 @@
+# The standard galley of root ADR 0662: golem build --galley takes each
+# key from here unless [galley] of the style.toml of the project writes it.
+[galley]
+paper = "A4"
+writing-mode = "horizontal"
+columns = 1
+font-size-pt = 11
+line-height-pt = 18
+margin-mm = [20, 20, 20, 20]
+redline-width-mm = 40
+redline-gap-mm = 5
