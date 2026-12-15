@@ -7750,7 +7750,7 @@ of_fresh() { # a fake root whose table has one format of accepted ADRs
   printf '# ADR 0004: d\n\nStatus: superseded [{"by":["docs/adr/0001-a.md"],"part":"x"}]\n' >"$OF/docs/adr/0004-d.md"
   {
     printf '# spec\n\n### 出力形式と対応範囲\n\n'
-    printf '| 形式 | 選び方 | 根拠 | 機械で確かめる範囲 | 手で確かめる事項 |\n| --- | --- | --- | --- | --- |\n'
+    printf '| 形式 | 選び方 | 根拠 | 自動で確かめる範囲 | 手で確かめる事項 |\n| --- | --- | --- | --- | --- |\n'
     printf '| A | `--target a` | [root ADR 0001](adr/0001-a.md)、[root ADR 0004](adr/0004-d.md) | test | なし |\n'
   } >"$OF/docs/specifications.md"
 }

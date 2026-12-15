@@ -5,7 +5,7 @@
 #   output-formats.sh [ROOT]
 #
 # The table is the first one after the heading "### 出力形式と対応範囲" of
-# ROOT/docs/specifications.md, with the columns 形式, 選び方, 根拠, 機械で
+# ROOT/docs/specifications.md, with the columns 形式, 選び方, 根拠, 自動で
 # 確かめる範囲 and 手で確かめる事項. For each row:
 #   - the column 根拠 links at least one ADR (a path under docs/ that has
 #     /adr/ or starts with adr/);
