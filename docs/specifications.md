@@ -628,7 +628,9 @@ CI は、これを強制しない。
 省いたジョブは失敗に数えない。
 
 行分割の Lean の命題（`experiments/line-breaking-proof/`）は、改ページの検査と分けて、`ci.yml` のジョブ `line-breaking-proof` が確かめる（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）。
-ジョブは、Lean 4.7.0 を用意し、`test.sh` で検査のスクリプトを確かめてから、`check.sh` を動かし、15 分で打ち切る。
+ジョブは、Lean 4.7.0 を用意し、`test.sh` で検査のスクリプトを確かめ、`model.sh` でモデルと実装の結果を比べてから、`check.sh --complete` を動かし、15 分で打ち切る。
+`model.sh` は、`model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）をモデルで分け、分割点と成功した段階をその行に書いた値と比べる。
+golem-layout のテスト `root_adr0670_a1_model` は、同じ行を実装の `breakParagraph` と比べる。
 `check.sh` は、`modules.txt` の順に各モジュールを `lean -o` で組み、取り込み先を同じ出力のディレクトリで検査する。
 組めなかったモジュールとそれを取り込むモジュールは未確認と報告し、検査は失敗する。
 続いて、注釈と文字列の外の `sorry`、`admit`、`sorryAx` を、ファイル、行、完全修飾の宣言名で挙げる。
@@ -641,7 +643,7 @@ Lean の環境から、各宣言の参照先と `#print axioms` と同じ公理�
 命題、定義または予定の依存関係を変えるには、新しい承認で `approved.txt` を書き換える。
 第一段では、`check.sh` は穴と `sorryAx` への依存を挙げるだけで失敗にしない。
 `check.sh --complete` は、穴、`sorryAx` への依存と未確認のモジュールのどれかがあれば失敗する。
-証明を終えた第二段で、CI はこの検査に切り替える。
+証明を終えた第二段の CI は、この検査を動かす。
 命題、定義と予定の依存関係は [Lean の依存関係](lean-dependencies.md) に書く。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。

@@ -1,0 +1,18 @@
+# The cases on which root_adr0670_a1_model compares the implementation
+# (golem-layout's breakParagraph, test/LineBreakingSpec.hs) and the Lean
+# model (model.sh) of line breaking (root ADR 0670 A1), with defaultParams.
+#
+# name|line width|items|break positions|pass
+#
+# Items: B<width> a box, G<width>,<stretch>,<shrink> a glue of no kind,
+# P<width>,<cost> a penalty of no hyphen. Widths are in sp. The paragraphs end
+# as golem-layout's finish does: a prohibited break, the glue of 2^50 stretch
+# and the forced break.
+empty|100|G0,1125899906842624,0 P0,-10000|1|1
+empty-bare|100|P0,-10000|0|4
+exact|100|B40 G20,10,5 B40 P0,10000 G0,1125899906842624,0 P0,-10000|5|1
+exact-two|60|B60 G10,5,3 B60 P0,10000 G0,1125899906842624,0 P0,-10000|1,5|1
+kinsoku|80|B40 P0,10000 B40 P0,0 B40 P0,10000 G0,1125899906842624,0 P0,-10000|3,7|1
+forced|100|B40 P0,-10000 B40 P0,10000 G0,1125899906842624,0 P0,-10000|1,5|4
+lone-box|100|B150 P0,10000 G0,1125899906842624,0 P0,-10000|3|4
+lone-box-after|100|B40 G10,5,3 B150 P0,10000 G0,1125899906842624,0 P0,-10000|1,5|4

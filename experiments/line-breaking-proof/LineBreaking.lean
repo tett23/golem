@@ -599,27 +599,66 @@ theorem L16_result_chain (inp : Input) (bs : Breaks) (h : inp.breakParagraph = s
 
 /-- 停止と全域性: 前提を満たす入力では、どこかの段階が必ず結果を返す。 -/
 theorem C1_total (inp : Input) (wf : WellFormed inp) :
-    ∃ bs, inp.breakParagraph = some bs := by sorry
+    ∃ bs, inp.breakParagraph = some bs := by
+  obtain ⟨finals, hg, e, he, hpos⟩ := L11_last_pass_reaches_end inp wf
+    ⟨4, infPenalty - 1, inp.params.emergencyStretch, true⟩ rfl
+  have hrun : inp.run ⟨4, infPenalty - 1, inp.params.emergencyStretch, true⟩ ≠ none := by
+    unfold Input.run
+    simp only
+    rw [hg]
+    simp only
+    intro hn
+    have hne : finals.filter (fun a => a.pos? == some (inp.n - 1)) ≠ [] := by
+      intro hnil
+      have := List.filter_eq_nil.mp hnil e he
+      simp [hpos] at this
+    cases hb : Input.best (finals.filter (fun a => a.pos? == some (inp.n - 1))) with
+    | none => exact Input.best_ne_none hne hb
+    | some y => rw [hb] at hn; cases hn
+  cases hbp : inp.breakParagraph with
+  | some bs => exact ⟨bs, rfl⟩
+  | none =>
+    exact absurd hbp (inp.foldl_first_some_ne_none _ none ⟨_, inp.mem_passes_last, hrun⟩)
 
 /-- 分割点列は狭義に増え、段落の終わりで終わる。 -/
 theorem C2_positions_ordered (inp : Input) (bs : Breaks) (h : inp.breakParagraph = some bs) :
-    ascending bs.positions ∧ bs.positions.getLast? = some (inp.n - 1) := by sorry
+    ascending bs.positions ∧ bs.positions.getLast? = some (inp.n - 1) := by
+  obtain ⟨ps, _, finals, e, _, _, hc, hpos, _, hp, _⟩ := L16_result_chain inp bs h
+  rw [hp]
+  refine ⟨(L15_chain_positions inp ps e hc).1, ?_⟩
+  cases e with
+  | start => cases hpos
+  | brk b k f g d r prev =>
+    simp only [Node.pos?, Option.some.injEq] at hpos
+    simp only [Node.positions]
+    rw [List.getLast?_concat, hpos]
 
 /-- 禁止点を選ばない: 分割点はすべて、成功した段階の候補である。
 第一段階では、分綴のパターンの罰点で分けない。 -/
 theorem C3_breaks_legal (inp : Input) (bs : Breaks) (h : inp.breakParagraph = some bs) :
-    ∀ b ∈ bs.positions, inp.isCandidate bs.pass b = true := by sorry
+    ∀ b ∈ bs.positions, inp.isCandidate bs.pass b = true := by
+  obtain ⟨ps, _, finals, e, _, _, hc, _, _, hp, hpass⟩ := L16_result_chain inp bs h
+  rw [hp, hpass]
+  exact (L15_chain_positions inp ps e hc).2
 
 /-- 強制点を越えない: 強制の分割はすべて分割点になる。 -/
 theorem C4_forced_kept (inp : Input) (wf : WellFormed inp) (bs : Breaks)
     (h : inp.breakParagraph = some bs) :
-    ∀ i, i < inp.n → inp.isForced i = true → i ∈ bs.positions := by sorry
+    ∀ i, i < inp.n → inp.isForced i = true → i ∈ bs.positions := by
+  obtain ⟨ps, _, finals, e, hg, he, _, hpos, _, hp, _⟩ := L16_result_chain inp bs h
+  rw [hp]
+  exact L12_forced_cut inp wf ps finals hg e he hpos
 
 /-- 通常の幅制約: はみ出しでない行は行長に収まる。追い出しは最後の段階だけで起きる。 -/
 theorem C5_normal_fits (inp : Input) (bs : Breaks) (h : inp.breakParagraph = some bs) :
     ∀ k l, bs.lines.get? k = some l →
       (l.reason ≠ .overfull → inp.fitsLine l.start l.stop k)
-      ∧ (l.reason = .pushedOut → bs.pass = 4) := by sorry
+      ∧ (l.reason = .pushedOut → bs.pass = 4) := by
+  obtain ⟨ps, hps, finals, e, _, _, hc, _, hl, _, hpass⟩ := L16_result_chain inp bs h
+  intro k l hkl
+  rw [hl] at hkl
+  have ⟨h1, h2, _⟩ := L13_chain_lines inp ps e hc k l hkl
+  exact ⟨h1, fun hr => by rw [hpass]; exact inp.pass_four hps (h2 hr)⟩
 
 /-- 合法候補のない行: はみ出しの行は最後の段階だけで作られ、その行の始まりから
 分割点までのどの候補で終えても行長に収まらない。 -/
@@ -628,16 +667,30 @@ theorem C6_overfull_without_fitting_candidate (inp : Input) (bs : Breaks)
     ∀ k l, bs.lines.get? k = some l → l.reason = .overfull →
       bs.pass = 4
       ∧ ∀ c, inp.isCandidate bs.pass c = true → l.start < c → c < l.stop →
-          ¬ inp.fitsLine l.start c k := by sorry
+          ¬ inp.fitsLine l.start c k := by
+  obtain ⟨ps, hps, finals, e, _, _, hc, _, hl, _, hpass⟩ := L16_result_chain inp bs h
+  intro k l hkl hr
+  rw [hl] at hkl
+  have ⟨_, _, h3⟩ := L13_chain_lines inp ps e hc k l hkl
+  have ⟨ha, hno⟩ := h3 hr
+  rw [hpass]
+  exact ⟨inp.pass_four hps ha, hno⟩
 
 /-- 収まらない単独の箱: 箱が一つだけの行が行長に収まらなければ、その行ははみ出しである。 -/
 theorem C7_lone_box_overfull (inp : Input) (bs : Breaks) (h : inp.breakParagraph = some bs) :
     ∀ k l, bs.lines.get? k = some l → (inp.boxesIn l.start l.stop).length = 1 →
-      ¬ inp.fitsLine l.start l.stop k → l.reason = .overfull := by sorry
+      ¬ inp.fitsLine l.start l.stop k → l.reason = .overfull := by
+  intro k l hkl _ hfit
+  by_cases hr : l.reason = .overfull
+  · exact hr
+  · exact absurd ((C5_normal_fits inp bs h k l hkl).1 hr) hfit
 
 /-- 入力の箱を順序どおり一度ずつ保存する。 -/
 theorem C8_boxes_preserved (inp : Input) (bs : Breaks) (h : inp.breakParagraph = some bs) :
-    bs.lines.bind (fun l => inp.boxesIn l.start l.stop) = inp.boxesIn 0 inp.n := by sorry
+    bs.lines.bind (fun l => inp.boxesIn l.start l.stop) = inp.boxesIn 0 inp.n := by
+  obtain ⟨ps, _, finals, e, _, _, hc, hpos, hl, _, _⟩ := L16_result_chain inp bs h
+  rw [hl]
+  exact L14_chain_boxes inp ps e hc hpos
 
 /-- 分綴記号と落とす空白は、元の箱と別に記録する。末尾の記号は分けた位置の罰点から
 作り、分けた位置と落とした項目は箱ではない。 -/
@@ -645,6 +698,31 @@ theorem C9_marks_and_drops_apart (inp : Input) (bs : Breaks) (h : inp.breakParag
     ∀ l ∈ bs.lines,
       l.mark = inp.markAt l.stop
       ∧ inp.isBoxAt l.stop = false
-      ∧ ∀ j ∈ l.dropped, inp.isBoxAt j = false := by sorry
+      ∧ ∀ j ∈ l.dropped, inp.isBoxAt j = false := by
+  obtain ⟨ps, _, finals, e, _, _, hc, _, hl, _, _⟩ := L16_result_chain inp bs h
+  rw [hl]
+  have shape : ∀ (e : Node), ChainOK inp ps e → ∀ l ∈ inp.toLines e,
+      l.mark = inp.markAt l.stop
+      ∧ inp.isCandidate ps.number l.stop = true
+      ∧ l.dropped = (List.range (inp.after l.stop - (l.stop + 1))).map (· + (l.stop + 1)) := by
+    intro e
+    induction e with
+    | start => intro _ l hl; cases hl
+    | brk b k f g d r prev ih =>
+      intro h l hl
+      have ⟨hp, hcb, _⟩ := h
+      simp only [Input.toLines] at hl
+      rcases mem_append_iff.mp hl with hl | hl
+      · exact ih hp l hl
+      · rw [mem_singleton_iff.mp hl]
+        exact ⟨rfl, hcb, rfl⟩
+  intro l hl
+  have ⟨hm, hcand, hd⟩ := shape e hc l hl
+  refine ⟨hm, L3_candidate_not_box inp _ _ hcand, ?_⟩
+  intro j hj
+  rw [hd] at hj
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hj
+  have := mem_range_iff.mp hx
+  exact L2_skipped_not_box inp l.stop _ (by omega) (by omega)
 
 end LineBreaking
