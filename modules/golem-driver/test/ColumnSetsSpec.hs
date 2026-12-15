@@ -35,7 +35,7 @@ columnSetsTests =
         -- the rest of the page in two columns of 14 characters, 2 characters apart, from line 3 of the grid
         map (csFirstLine . poColumnSet) two @?= [3 * pitch, 3 * pitch]
         map (\p -> (csMeasure (poColumnSet p), csGap (poColumnSet p))) two @?= replicate 2 (140 * pt, 20 * pt)
-        assertBool (show (map poSlots two)) (all (\p -> all ((>= 3 * pitch) . fst) (poSlots p)) two)
+        assertBool (show (map poSlots two)) (all (all ((>= 3 * pitch) . fst) . poSlots) two)
         nub (map (lineTarget . slLine . snd) (concatMap (linesOf pl) two)) @?= [140 * pt],
       testCase "root ADR 0717 I3: a switch right after the last line of a page of one column starts the columns on the next page" $ do
         pl <- laid (paras 10 <> "@columns body\n\n" <> longPara 4)
@@ -56,7 +56,7 @@ columnSetsTests =
             notes = sum [n | p <- one, (_, _, n) <- poFootnotes p]
             end = 10 * pitch - fromIntegral (notes + 1) * pitch
         assertBool ("a note: " <> show (map poFootnotes one)) (notes >= 1)
-        assertBool (show (map poSlots two)) (not (null two) && all (\p -> all ((< end) . fst) (poSlots p)) two),
+        assertBool (show (map poSlots two)) (not (null two) && all (all ((< end) . fst) . poSlots) two),
       testCase "root ADR 0717 I4: @columns back to one column from two goes on at the next page" $ do
         pl <- laid ("@columns body\n\n" <> paras 2 <> "@columns\n\n" <> paras 2)
         [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (2, 1)],
@@ -75,7 +75,7 @@ columnSetsTests =
         without <- miniPdf fakeProvider False style (paras 3) []
         sameDrawing with' without,
       testCase "root ADR 0717 I6: the HTML of a manuscript with @columns is that of the manuscript without it" $ do
-        with' <- htmlMini style ("段落一。\n\n@columns body\n\n段落二。\n\n@columns\n\n段落三。\n")
+        with' <- htmlMini style "段落一。\n\n@columns body\n\n段落二。\n\n@columns\n\n段落三。\n"
         without <- htmlMini style "段落一。\n\n段落二。\n\n段落三。\n"
         with' @?= without,
       testCase "root ADR 0717 I8: @columns of a name [column-sets] does not have is G03398 and is dropped" $ do
