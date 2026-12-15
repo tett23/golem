@@ -872,7 +872,21 @@ namedPdfTests =
           initial <- readBuilt
           map (BL.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
           (reordered, _, reorderedErr) <- buildNamed ["reader", "exchange"]
-          assertEqual reorderedErr ExitSuccess reordered
+          -- diagnosis of root ADR 0715: who holds the files of the outputs
+          (_, held, heldErr) <- readCreateProcessWithExitCode (proc "handle64.exe" ["-accepteula", "-nobanner", tmp]) ""
+          assertEqual (reorderedErr <> "\n--- handle64 " <> tmp <> "\n" <> held <> heldErr) ExitSuccess reordered
+          readBuilt >>= (@?= initial),
+      testCase "root_adr0715_diag_strict: the same with the outputs read strictly" $
+        withPreflightProject files [] $ \tmp -> do
+          let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
+              readBuilt = mapM (BS.readFile . (tmp </>) . built) ["exchange", "reader"]
+          (code, _, err) <- buildNamed ["exchange", "reader", "exchange"]
+          assertEqual err ExitSuccess code
+          initial <- readBuilt
+          map (BS.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
+          (reordered, _, reorderedErr) <- buildNamed ["reader", "exchange"]
+          (_, held, heldErr) <- readCreateProcessWithExitCode (proc "handle64.exe" ["-accepteula", "-nobanner", tmp]) ""
+          assertEqual (reorderedErr <> "\n--- handle64 " <> tmp <> "\n" <> held <> heldErr) ExitSuccess reordered
           readBuilt >>= (@?= initial),
       testCase "root_adr0689_i3_profiles: preflight checks each named PDF that build would write" $
         forM_ [("exchange", "2.0"), ("reader", "1.7")] $ \(name, version) ->
