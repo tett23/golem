@@ -19,7 +19,7 @@ where
 import Control.Monad (foldM)
 import Data.Char (isSpace)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Tikz.Expr
@@ -202,7 +202,9 @@ axisSource fs sizeOf o body = do
     orIf a b = maybe b Just a
     nonEmpty xs f = if null xs then Nothing else Just (f xs)
     clamp lo hi v = max lo (min hi v)
+    at' :: Double -> Double -> Text
     at' x y = "(@" <> num x <> "," <> num y <> ")"
+    num :: Double -> Text
     num x = T.pack (show x)
     kvs t = [(T.strip k, if T.null v then Nothing else Just (T.strip (T.drop 1 v))) | item <- topSplit ',' t, not (T.null (T.strip item)), let (k, v) = breakEq item]
     breakEq item = case topBreak '=' item of
@@ -299,8 +301,8 @@ axisSource fs sizeOf o body = do
       let (plus, rest1) = case T.stripPrefix "+" (T.stripStart rest0) of
             Just r -> (True, T.stripStart r)
             Nothing -> (False, T.stripStart rest0)
-          (o, rest2) = bracket rest1
-          own = kvs o
+          (po, rest2) = bracket rest1
+          own = kvs po
           cycleStyle = if plus then cycleList !! (n `mod` length cycleList) else []
           style0 = cycleStyle <> own
           onlyMarks = style0 `hasKey` "only marks"
@@ -388,9 +390,6 @@ axisSource fs sizeOf o body = do
     evalOr vars e = case evalExpr vars (unbrace e) of
       Right (v, _) -> Right v
       Left err -> Left err
-    row l = case map (\w -> reads (T.unpack w) :: [(Double, String)]) (T.words l) of
-      [[(x, "")], [(y, "")]] -> Just (x, y)
-      _ -> Nothing
     coordsIn list = case T.uncons (T.stripStart list) of
       Nothing -> pure []
       Just _ -> do
@@ -401,7 +400,8 @@ axisSource fs sizeOf o body = do
         (p :) <$> coordsIn rest
     markAt m col x y = markAtName m col ("@" <> num x <> "," <> num y)
     markAtName m col c =
-      let size = 2
+      let size :: Double
+          size = 2
           pos = "(" <> c <> ")"
        in case T.strip m of
             "*" -> "\\fill[" <> col <> "] " <> pos <> " circle (" <> num size <> "pt);\n"
