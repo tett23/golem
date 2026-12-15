@@ -1,6 +1,6 @@
 # ADR 0720: 見出しに背景と囲み罫を付ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
