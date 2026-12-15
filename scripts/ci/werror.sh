@@ -30,7 +30,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=${1:-$HERE/../..}
 FLAG=-Werror
-GENERATED='modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs'
+GENERATED='modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-parser/test/MemoAllGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs'
 STATUS=0
 # the awk program that reads a cabal file; with -v project=1, it writes the
 # sections whose ghc-options take the flag back, else the components that

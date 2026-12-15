@@ -1069,7 +1069,7 @@ CI の `changes` ジョブの `scripts/ci/werror.sh` が、次のものを見つ
 - すべての warning を消す `-w`。
   コンポーネントの `ghc-options`（取りこむ `common` の節を含む）、`OPTIONS_GHC`、三つの `cabal.project` のどこにあっても、`-Werror` との前後によらず失敗にする（[ADR 0259](adr/0259-record-what-the-audit-of-the-ci-release-and-tooling-adrs-found-on-2026-11-09.md)）。
 
-peg-hs の生成器が書くモジュール（`Golem.Parser.Generated`、golem-parser のテストの `StrippedGrammar`、`Golem.Emet.Generated`）は、生成器が書く `-Wno-unused-imports` と `-Wno-unused-top-binds` を持つので、`OPTIONS_GHC` の検査から外す。
+peg-hs の生成器が書くモジュール（`Golem.Parser.Generated`、golem-parser のテストの `StrippedGrammar` と `MemoAllGrammar`、`Golem.Emet.Generated`）は、生成器が書く `-Wno-unused-imports` と `-Wno-unused-top-binds` を持つので、`OPTIONS_GHC` の検査から外す。
 CI の `build` ジョブが、これらが `scripts/gen-parser.sh` の出力と一致することを確かめる。
 
 warning は、CI のログでも見つける。
@@ -7371,6 +7371,11 @@ fmt はコメントを含めて元のテキストを書き戻す必要があり�
 また、パーサーは構文エラーから回復し、エラーを含むファイルからも構文木を作る。
 LSP は書きかけのファイルを常に扱うので、最初の構文エラーで解析が止まると、補完も diagnostics も出せないためである。
 トリビアの保持とエラーからの回復の二つは、別リポジトリで開発する PEG ライブラリへの要件になる。
+
+回復付きの解析では、本文と空白の繰り返しだけをメモ化せずに評価する（[golem-parser ADR 0015](golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
+文法は、本文の規則 `Text` と空白の規則 `Ws` の `+` を、peg-hs の `%nomemo-repeat Text 1` と `%nomemo-repeat Ws 1` で一つずつ指定する。
+二つの規則の呼び出しと、ほかの繰り返しは、指定が無いときと同じくメモ化する。
+この指定は解析が終わるまで残るメモ表を減らすためのもので、構文木と構文エラーは指定が無いときと同じである。
 
 ### diagnostic の形式とコード
 
