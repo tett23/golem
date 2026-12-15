@@ -1,0 +1,473 @@
+plugin	resource	key	ja
+Book	PMST	BookedDocumentWithMissingPluginMsg	 ^1 は、システムで現在利用していないプラグインを 1 つ以上使用しています。こドキュメントを置換または削除するか、環境に無いプラグインをインストールするまでブックの操作は無効になります。
+Book	PMST	BookRepageMissingFontsMsg	ドキュメント ^1 は更新が必要ですが、環境にないフォントを含んでいます。デフォルトの代用フォントを使用することもできますが、ページ番号が不正確になる可能性があります。番号割り当ての更新を続行しますか？
+Book	PMST	BookSyncMissingFontsMsg	1 つ以上のドキュメントに見つからないフォントがあります。現在のブックの中で更新してください。続行すると、デフォルトの代用フォントを使用して再構成します。
+Book	PMST	InconsistentCMSProfilesInChaptersError	カラープロファイルのソースが異なるため予期しない出力結果となる可能性があります。マニュアルのカラーマネジメントワークフローのセクションを参照してください。
+Book	PMST	kAddDocToBookError	ブックへドキュメントを追加するのに失敗しました！
+Book	PMST	kCloseBookError	ブックを閉じるのに失敗しました！
+Book	PMST	kDuplicatedCompFontWarning	この合成フォント名はすでに使用されているため、合成フォントは作成されません。
+Book	PMST	kInvalidScriptExportDocsError	書き出しに指定した 1 つ以上のドキュメントがブックに含まれていません。
+Book	PMST	kInvalidScriptExportFormatError	目的の書き出し形式では、ブックの書き出しはサポートされていません。サポートされている形式の列挙か、書き出しダイアログで指定されている形式の文字列を指定してください。
+Book	PMST	kNewBookError	新規ブックの作成に失敗しました！
+Book	PMST	kNoBookOpenError	開かれているブックがありません。
+Book	PMST	kOpenBookError	ブックを開くのに失敗しました！
+Book	PMST	kRemoveDocFromBookError	ブックからドキュメントを削除するのに失敗しました！
+Book	PMST	kSaveACopyBookError	ブックのコピーを保存するのに失敗しました！
+Book	PMST	kSaveBookError	ブックの保存に失敗しました！
+Book	PMST	MasterDocAlert	スタイルソース ^1 を開くことができません。同期を続行できません。
+Book	PMST	NonOversetAlertWhenSynchronization	同期を実行すると、^1 内のいくつかのオーバーセットテキストがオーバーセットテキストなしになる可能性があります！
+Book	PMST	OversetAlertWhenRepagination	ページ番号割り当てを再実行すると、^1 がオーバーセットテキストなしからオーバーセットテキストへ、またはオーバーセットテキストをオーバーセットテキストなしに変更されます。
+Book	PMST	OversetAlertWhenSynchronization	同期を実行すると ^1 内のいくつかのテキストにオーバーセットテキストが発生するかもしれません！
+Book	PMST	OversetBothAlertWhenSynchronization	同期を実行すると ^1 のオーバーセットなしのテキストがオーバーセットテキストに、またオーバーセットテキストがオーバーセットテキストなしになる可能性があります。
+Book	PMST	SyncCompleteAlert	ブックの同期は正常に終了しました。ドキュメントは変更されたかもしれません。
+Book_Panel	PMST	kPreflightBookStatusHadErrors	プリフライト時にエラーが検出されました
+Book_Panel	PMST	MissingDocTip	ドキュメントが見つかりません。
+Book_Panel	PMST	SyncAlert	同期を実行すると元のドキュメントが変更され、自動的に変更を保存します。続行しますか？
+Color_Management	PMST	kEmbeddedProfileMismatchConvertText	ドキュメントの埋め込みカラープロファイルが、現在の ^1 作業用スペースと一致しません。ドキュメントのカラーは、作業用スペースへ変換されます。
+Color_Management	PMST	kEmbeddedProfileMismatchDiscardText	ドキュメントの埋め込みカラープロファイルが、現在の ^1 作業用スペースと一致しません。現在の ^1 カラーマネジメントポリシーでは作業用スペースと一致しないプロファイルは処分されます。
+Color_Management	PMST	kEmbeddedProfileMismatchPreserveText	ドキュメントの埋め込みカラープロファイルは現在の ^1 作業用スペースと一致しません。作業用スペースの代わりに埋め込みプロファイルを使用します。
+Color_Management	PMST	kEmbeddedProfileMismatchText	ドキュメントの埋め込みカラープロファイルは現在の ^1 作業用スペースと一致しません。
+Color_Management	PMST	kMissingSettingsFileText	カラー設定ファイルが見つかりません。カラー設定を同期できませんでした。
+Color_Management	PMST	NoEmbeddedProfileAvailableError	使用可能な埋め込みプロファイルがありません。
+Color_Management_UI	PMST	cmsuiMissingCMYK	CMYK ソースプロファイル :
+Color_Management_UI	PMST	cmsuiMissingLAB	Lab ソースプロファイル :
+Color_Management_UI	PMST	cmsuiMissingMon	モニタープロファイル :
+Color_Management_UI	PMST	cmsuiMissingRGB	RGB ソースプロファイル :
+Color_Management_UI	PMST	dtMismatchAskWhenOpeningCheckBox	有効にすると、新しく開いたドキュメント内に埋め込まれたカラープロファイルが現在の作業用スペースと異なる場合は常に通知され、初期設定を無効にするオプションが提供されます。
+Color_Management_UI	PMST	dtMissingAskWhenOpeningCheckBox	対応するポリシーがオフで有効にすると、埋め込まれたカラープロファイルなしでドキュメントを開くと常に通知されカラープロファイル割り付けのオプションが提供されます。
+Color_Management_UI	PMST	ImageSpaceConflict	複数の画像形式
+Color_Management_UI	PMST	kAssigned_Profile_Mismatch	指定されたプロファイルの不一致
+Color_Management_UI	PMST	kCMSMissingText1App	上記のプロファイルが Adobe InDesign のアプリケーション カラー設定で参照されていますが、これらのプロファイルはシステムに存在しません。 / 
+Color_Management_UI	PMST	kCMSMissingText1Doc	上記のプロファイルがドキュメント内で参照されていますが、これらのプロファイルはシステムに存在しません。 / 
+Color_Management_UI	PMST	kCMSMissingText2	Adobe InDesign は、これら見つからないプロファイルの代わりに、デフォルトのプロファイルを一時的に使用します。
+Color_Management_UI	PMST	kEmbedded_Profile_Mismatch	埋め込まれたプロファイルの不一致
+Color_Management_UI	PMST	kMissing_Profile	プロファイルが見つかりません
+Color_Management_UI	PMST	kProfilePolicyMismatch	プロファイルまたはポリシーの不一致
+Color_Management_UI	PMST	kProfilePolicyMismatchWarning	このドキュメントの ^1 設定は現在のアプリケーションのカラー設定と異なります。
+Color_Management_UI	PMST	kProof_PreserveWarningCMYK	このドキュメントには、シミュレート先デバイスのプロファイルとは異なるプロファイルを使用した CMYK カラーが含まれています。これにより、CMYK オブジェクトのカラーが変換される可能性があります。これを避けるには、「CMYK 番号を保持」を選択します。
+Color_Management_UI	PMST	kProof_PreserveWarningRGB	このドキュメントには、シミュレート先デバイスのプロファイルとは異なるプロファイルを使用した RGB カラーが含まれています。これにより、RGB オブジェクトのカラーが変換される可能性があります。これを避けるには、「RGB 番号を保持」を選択します。
+Color_Management_UI	PMST	kProofWarning	警告
+Color_Management_UI	PMST	Warning	警告
+Color_Management_UI	VIEW	kCMSMissingText1App	上記のプロファイルが Adobe InDesign のアプリケーション カラー設定で参照されていますが、これらのプロファイルはシステムに存在しません。 / 
+Color_Management_UI	VIEW	kCMSMissingText2	Adobe InDesign は、これら見つからないプロファイルの代わりに、デフォルトのプロファイルを一時的に使用します。
+Color_Management_UI	VIEW	kEmbedded_Profile_Mismatch	埋め込まれたプロファイルの不一致
+Color_Management_UI	VIEW	kEmbeddedProfileMismatchConvertText	ドキュメントの埋め込みカラープロファイルが、現在の ^1 作業用スペースと一致しません。ドキュメントのカラーは、作業用スペースへ変換されます。
+Color_Management_UI	VIEW	kEmbeddedProfileMismatchDiscardText	ドキュメントの埋め込みカラープロファイルが、現在の ^1 作業用スペースと一致しません。現在の ^1 カラーマネジメントポリシーでは作業用スペースと一致しないプロファイルは処分されます。
+Color_Management_UI	VIEW	kProfilePolicyMismatch	プロファイルまたはポリシーの不一致
+Color_Management_UI	VIEW	kProfilePolicyMismatchWarning	このドキュメントの ^1 設定は現在のアプリケーションのカラー設定と異なります。
+DataMerge	PMST	DataMergeMissingImagesDlgName	見つからない画像
+DataMerge	PMST	DataMergeOversetDlgName	オーバーセットテキストレポート
+DataMerge	PMST	Empty_File_Error	このデータファイルはテキストファイルではありません。 / 「データソースを選択」をもう一度選択して、コンマ区切りまたはタブ区切りのテキストファイルを選択してください。
+DataMerge	PMST	ErrorFieldMismatch	データソース内に見つからないデータプレースホルダーが少なくとも 1 つあります。すべてのデータプレースホルダーがデータソース内のフィールドに対応することを確認してください。
+DataMerge	PMST	kDataMergeVersionWarning	ドキュメント内に透明効果が含まれていますが、指定した PDF のバージョンではサポートされていません。最適な結果を得るためには、Acrobat 5 (PDF 1.4) 以上の形式に書き出してください。
+DataMerge	PMST	kDMCannotSetContentAwareFitOnWin32Error	Windows 32 ビットプラットフォームでは、内容を自動認識に応じて合わせる機能を設定できません。
+DataMerge	PMST	kDMMissingImageStringKey	^1) ^2 / 
+DataMerge	PMST	kDMMissingPlaceHolders	見つからないプレースホルダー
+DataMerge	PMST	kDMOversetGenerationTimeString	レポート作成日時 : ^1
+DataMerge	PMST	kDMOversetSourceFileNameString	元とするファイル : ^1
+DataMerge	PMST	kDMOversetStoryCountString	オーバーセットテキストを含むストーリ数 : ^1
+DataMerge	PMST	kDMOversetTargetFileNameString	ターゲットドキュメント : ^1
+DataMerge	PMST	kDMProgressBarOversetString	オーバーセットテキストを検索中...
+DataMerge	PMST	kDMSettingCenterImageWithContentAwareFitError	画像の中央揃えオプションは、サイズ調整オプション「内容を自動認識に応じて合わせる」と同時に設定することはできません。
+DataMerge	PMST	kErrorMissingImages	データソースで参照している画像のいくつかが見つかりません。見つからない画像はプレビューまたは結合できません。結合ドキュメントを作成する際に、すべての見つからない画像のリストを生成することができます。
+DataMerge	PMST	kMissingImagesInfoString	データソースファイルで参照されている画像のいくつかが見つかりません。見つからない画像を含めずに結合ドキュメントを作成するには「続行」をクリックします。結合せずにターゲットドキュメントに戻るには「キャンセル」をクリックします。
+DataMerge	PMST	kMissingImagesReportFileName	見つからない画像レポート.txt
+DataMerge	PMST	kMissingImagesStringKey	画像が見つからないときに警告(&W)
+DataMerge	PMST	kOversetDialogTitle	レポートを保存
+DataMerge	PMST	kOversetStringKey	ドキュメントの作成時にオーバーセットテキストレポートを生成(&G)
+DataMerge	PMST	kSaveWithPreviewAlert	データフィールドプレースホルダーを保存するには、このドキュメントを閉じる前にデータ結合プレビューをオフにしてください。ドキュメントを既に閉じている場合は、ドキュメントを次に開いたときにプレビューのオン / オフを切り替えることでプレースホルダーを復元することができます。
+DataMerge	PMST	kUnsupportedFormatAlert	このデータソースでは、サポートされていない形式のファイルを参照しています。サポートされていない形式のファイルはプレビューまたは結合できません。
+DataMerge	PMST	No_Records_Error	選択したデータソースファイルにはレコードがありません。 / ファイルを修正するか、レコードを含んだファイルを選択してください。
+DataMerge	PMST	Open_Error	データソースファイルを開くことができません。 / ファイルが存在するか、およびファイルを開く権限があるかを確認してから、もう一度「データソースを選択」コマンドを選択してください。
+DataMergeUI	VIEW	DataMergeMissingImagesDlgName	見つからない画像
+DataMergeUI	VIEW	DataMergeOversetDlgName	オーバーセットテキストレポート
+Digital_Publishing	PMST	kArticleBuilderUI_Export_CreateDialogError	記事ファイルの書き出しに失敗しました。ダイアログを作成できませんでした。
+Digital_Publishing	PMST	kArticleBuilderUI_Export_CreateDialogErrory	自動番号
+Digital_Publishing	PMST	kArticleBuilderUI_Export_FileDataError	記事ファイルの書き出しに失敗しました。
+Digital_Publishing	PMST	kDigPub_AssetExportFailureError	アセットの書き出し中にエラーが発生しました。
+Digital_Publishing	PMST	kDigPub_ContentStckIDEmptyErr	コンテンツスタック ID が空です。
+Digital_Publishing	PMST	kDigPub_ErrorAccessingArticleDirErr	記事ディレクトリにアクセスできません。
+Digital_Publishing	PMST	kDigPub_ErrorAccessingManifestErr	マニフェストファイルへのアクセス中にエラーが発生しました。
+Digital_Publishing	PMST	kDigPub_ErrorClosingFolioErr	出力ファイルを閉じる操作でエラーが発生しました。
+Digital_Publishing	PMST	kDigPub_ErrorCreatingFolioErr	出力ファイルを作成できません。
+Digital_Publishing	PMST	kDigPub_ErrorCreatingManifestErr	マニフェストファイルを作成できません。
+Digital_Publishing	PMST	kDigPub_ErrorCreatingPListErr	.plist ファイルを作成できません。
+Digital_Publishing	PMST	kDigPub_ErrorOpeningFolioErr	出力ファイルを開けません。
+Digital_Publishing	PMST	kDigPub_ErrorParsingFolioErr	出力ファイルの解析処理でエラーが発生しました。
+Digital_Publishing	PMST	kDigPub_FolioDoesNotExistErr	Folio が存在しません。
+Digital_Publishing	PMST	kDigPub_FolioNumberMissingErr	メタデータに Folio 番号がありません。
+Digital_Publishing	PMST	kDigPub_FolioOrientationMismatchErr	Folio に指定した方向がミニ Folio と一致しません。
+Digital_Publishing	PMST	kDigPub_FolioTargetDimMismatchErr	Folio に指定したターゲットサイズがミニ Folio と一致しません。
+Digital_Publishing	PMST	kDigPub_ImagePanBoundsErr	パン画像オーバーレイに、ページのフレームよりも小さい画像があります。
+Digital_Publishing	PMST	kDigPub_InvalidAlternateResolutionAssetsErr	1 つ以上のオーバーレイの高解像度アセットが見つかりませんでした。使用されているアセットがディスク上にあることを確認して、もう一度記事を更新してください。
+Digital_Publishing	PMST	kDigPub_InvalidAlternateResolutionAssetSizeErr	1 つ以上のオーバーレイの高解像度アセットが低解像度アセットに一致しませんでした。高解像度アセットのサイズが低解像度アセットの 2 倍であることを確認して、もう一度記事を更新してください。
+Digital_Publishing	PMST	kDigPub_InvalidAspectRatioError	ページサイズの縦横比は、ターゲットの縦横比と同じにする必要があります。
+Digital_Publishing	PMST	kDigPub_InvalidFormatForAPIErr	指定されたコンテンツ形式は、この API では作成できません。
+Digital_Publishing	PMST	kDigPub_InvalidLandscapeLayoutNameErr	関連する InDesign ドキュメント内にこの記事の横置きレイアウトは見つかりませんでした。InDesign ドキュメントにレイアウトがあることを確認してから、もう一度記事を更新してください。
+Digital_Publishing	PMST	kDigPub_InvalidPortraitLayoutNameErr	関連する InDesign ドキュメント内にこの記事の縦置きレイアウトは見つかりませんでした。InDesign ドキュメントにレイアウトがあることを確認してから、もう一度記事を更新してください。
+Digital_Publishing	PMST	kDigPub_IOError	ファイル操作エラーです。
+Digital_Publishing	PMST	kDigPub_MetadataDoesNotExistErr	メタデータが存在しません。
+Digital_Publishing	PMST	kDigPub_MetadataKeyNotSupportedForThisStackTypeError	このコンテンツスタックタイプでは、メタデータキーの値はサポートされていません
+Digital_Publishing	PMST	kDigPub_MiniFolioDoesNotExistErr	ミニ Folio が存在しません。
+Digital_Publishing	PMST	kDigPub_MissingLiquidLayoutPolicy	1 つ以上のページにリキッドレイアウトポリシーが適用されていません。
+Digital_Publishing	PMST	kDigPub_OutputDirectoryAccessErr	出力先ディレクトリにアクセスできません。このディレクトリは書き込み不可なため、出力ファイルを保存できません。
+Digital_Publishing	PMST	kDigPub_PageClickEventNotSupportedError	レイアウト ^2 のページ ^1 に使用されているページクリック時イベントは、リキッドアーティクルではサポートされていません。この問題を解決するために、イベントをページ読み込み時またはクリック時 (セルフ) に変更してください。
+Digital_Publishing	PMST	kDigPub_SideloadingDeviceNotFoundErr	選択したデバイスで Folio をプレビューする際にエラーが発生しました。デバイスが接続され、省電力モードでないことを確認し、Adobe Content Viewer が前景で実行されていることを確認してください。
+Digital_Publishing	PMST	kDigPub_SideloadingGenericErr	現在はデバイスに Folio をコピーできません。後で再試行してください。
+Digital_Publishing	PMST	kDigPub_SideloadingInvalidNameErr	デバイス名が無効です。
+Digital_Publishing	PMST	kDigPub_SideloadingNoAppErr	Adobe Viewer が見つかりませんでした。デバイスに Adobe Viewer アプリケーションをインストールまたは起動してみてください。
+Digital_Publishing	PMST	kDigPub_SideloadingNoCopyErr	デバイスに Folio をコピーできませんでした。
+Digital_Publishing	PMST	kDigPub_SideloadingNoProxyErr	問題なくコピーされたかを確認できませんでした。
+Digital_Publishing	PMST	kDigPub_UnableToCopyFileErr	ファイルをコピーできません。
+Digital_Publishing	PMST	kDigPub_UnableToCreateDirErr	ディレクトリを作成できません。
+Digital_Publishing	PMST	kDigPub_UnableToCreateTempDirErr	一時ディレクトリを作成できません。
+Digital_Publishing	PMST	kDigPub_UnableToCreateTempFileErr	一時ファイルを作成できません。
+Digital_Publishing	PMST	kDigPub_UnsupportedOverlayErrorString	レイアウト ^2 のページ ^1 で使用されている次のオーバーレイはリキッドアーティクルではサポートされていません : ^3。この問題を解決するために、サポートされていないオーバーレイを削除するか、レイアウトを静的記事として Folio に追加してください。
+Digital_Publishing	PMST	kDigPubIDPackageBookMissingOverlayAssetsMsg	^1 の次のページに、アセットがないオーバーレイが含まれています : ^2。パッケージを続行しますか？
+Digital_Publishing	PMST	kDigPubIDPackageMissingOverlayAssetsMsg	次のページにアセットがないオーバーレイが含まれています : ^1。パッケージを続行しますか？
+Digital_Publishing_UI	PMST	kArticleBuilder_Export_AspectRatioInvalidError	ページサイズの縦横比は、ターゲットデバイスの縦横比と同じにする必要があります。
+Document_UI	PMST	InAccessibleFileDocumentSaveError	InDesign が「^1」ファイルにアクセスできないため、変更を保存できません。 / 元の場所にファイルを配置して、もう一度実行してください。
+Document_UI	PMST	kCollaborationSaveOnCloseAlertStr	The document has a Share for Content Editing link associated with it. Closing the document without saving will lose association with this link.  / Save changes to the Adobe InDesign document '^1' before closing?
+Document_UI	PMST	kReviewLinkAlertStr	ドキュメントには「レビュー用に共有」リンクが関連付けられています。保存せずにドキュメントを閉じると、このリンクとの関連付けが失われます。 / 閉じる前に、Adobe InDesign ドキュメント「^1」への変更を保存しますか？
+Document_UI	PMST	kSavingToRemovalMediaWarning	文書はリムーバブル記憶装置に保存されます。 文書の破損の問題を避けるために、安全にデバイスの取り外し、または取り出しをおこなってください。
+Document_UI	PMST	LostNetworkDocumentSaveError	InDesign は「^1」にアクセスできません。 / 文書を保存する別の場所を選択してください。
+Document_UI	VIEW	Warning	警告
+EBookExport	PMST	IndexPageEntryNameMissing	「^2」の索引ページ項目が見つかりません : ^1
+EBookExport	PMST	kBookMasterDocMissing	ブックのスタイルソースドキュメントがありません。
+EBookExport	PMST	kEHExportMissingDocument	ドキュメント : ^1 個スキップされました (ドキュメントが見つからないか、書き出し時にエラーを受け取りました)。 / 
+EBookExport	PMST	kEHExportMissingFonts	フォント : ^1 個が見つかりません / 
+EBookExport	PMST	kEHExportWarning	ファイルは書き出されましたが、1 つ以上の問題が検出されました : / 
+EBookExport	PMST	kFileNameIncompatibiltiyWarning	保存されるファイルの中に、ラテン文字以外の文字が含まれています。これらのファイル名と互換性のないプラットフォーム、web ブラウザー、サーバーがあります。
+EBookExport	PMST	kHTMLEPubAnchoredTextFrameHeightWarning	高さのカスタム設定は、アンカー付きテキストフレームではサポートされていません。 / 
+EBookExport	PMST	kHTMLEPubAnchoredTextFrameWidthWarning	幅のカスタム設定は、アンカー付きテキストフレームではサポートされていません。 / 
+EBookExport	PMST	kHTMLEpubCoverImageMissing	公開カバー画像が見つかりません。 / 
+EBookExport	PMST	kHTMLEPubIndexPageEntryMissing	索引ページ項目が見つかりません : ^1 / 
+EBookExport	PMST	kHTMLEPubIndexPageEntryNameMissing	索引ページ項目が見つかりません : ^1 / 
+EBookExport	PMST	kHTMLEPubMissingResource	リソース : ^1 が見つかりません / 
+EBookExport	PMST	kHTMLEPubStrokeAndFillApperanceMismatch	オブジェクトに適用された線幅が正しく表示されない場合があります。塗りが適用されたオブジェクトでは、ベタ線のみをサポートしています。 / 
+EBookExport	PMST	kHTMLEPubStyleConflict	CSS 名の不一致 : ^1 件が検出されました。 / 
+EBookExport	PMST	kHTMLEPubTOCTextAnchorMissing	目次テキストアンカーが見つかりません : ^1 / 
+EBookExport	PMST	kHTMLEPubTOCTextAnchorNameMissing	目次テキストアンカーが見つかりません : ^1 / 
+EBookExport	PMST	kHTMLEPubViewPortBookWarning	ブック内のドキュメントのページサイズが異なるため、別々の表示ポートサイズが生成されています。ドキュメントのページサイズが同じであることを確認してください。 / 
+EBookExport	PMST	kHTMLExportWarning	HTML5 パッケージの書き出しに関する警告
+EBookExport	PMST	kLastmileExportWarningHeaderText	オンラインで公開するドキュメントを準備中に 1 つ以上の問題が検出されました
+EBookExport	PMST	kLastMileVideoFormatNotSupportedWarning	次のビデオはすべてのブラウザーでは再生されない可能性があります。MP4のビデオ形式のみがすべてのブラウザーに対応しています。 / 
+EBookExport	PMST	kPublishOnlinePDFFailureWarnText	PDF の生成でエラーが発生しました。ユーザーはこのドキュメントをダウンロードできません。 / 
+EBookExport	PMST	PageAnchorMissing	「^2」のページアンカー「^1」が見つかりません
+EBookExport	PMST	PageAnchorNameMissing	「^2」のページアンカーが見つかりません : ^1
+Font_Manager	PMST	AxisIndexOutOfRangeError	設定するデザイン軸のインデックスが範囲外です。
+Font_Manager	PMST	AxisValueOutOfRangeError	設定するデザイン軸の値が範囲外です。
+Font_Manager	PMST	DesignAxesNotSupportedError	デザイン軸はフォントではサポートされていません。
+Font_Manager	PMST	DesignAxisHiddenError	デザイン軸は非表示です。
+Font_Manager	PMST	FMCantGetMissingFontFromUID	その UID から環境にないフォントを取得できません。
+Font_Manager	PMST	kAvailableFontWarning	デフォルトのフォントで置換します。Adobe Fonts からフォントを入手可能です。
+Font_Manager	PMST	kAvailableFontWarning2	    Adobe Fonts から入手可能です
+Font_Manager	PMST	kMissingFontWarning	ドキュメント "^1" は、システムで現在利用していないフォントを 1 つ以上使用しています。オリジナルフォントが利用可能になるまで、代用フォントを使用してテキストをフォーマットします。
+Font_Manager	PMST	kSubstitutionFontWarning	    見つからないフォントはデフォルトのフォントで置換されました。
+Font_Manager	PMST	kSubstitutionFontWarning2	    デフォルトのフォントと置換
+Font_Manager	PMST	kTypeMismatchFontWarning	    このドキュメントは、^1 バージョンのフォントを使用しますが、^2 バージョンのみが使用可能です。^2 バージョンのフォントは、置換えられます。
+Font_Manager	PMST	kUsingBitmapFontWarning	フォントのアウトラインファイルが見つからないため、"^1" で印刷できないか、"^1" の文字線を描画できない可能性があります。
+Font_Manager	PMST	kWaitExportWarningDialog	フォントを再生成するまでお待ちください
+Font_Manager	PMST	kWaitPrintWarningDialog	フォントを再生成するまでお待ちください
+Font_Usage_Dialog	PMST	CloseMissingDialog	スキップ
+Font_Usage_Dialog	PMST	kAutoActivateFontWarning1	^1 は、ドキュメント内の利用可能なすべての Adobe Fonts を自動的に検出して追加するようになりました。
+Font_Usage_Dialog	PMST	kAutoActivateFontWarning2	環境設定／ファイル管理で Adobe Fonts の自動追加を有効にすることもできます。
+Font_Usage_Dialog	PMST	kMissingFontAllSyncedMsg	残りのフォントはこのコンピューター上で利用可能な別のフォントに置き換えることができます。ダイアログボックスを閉じると、オリジナルフォントが利用可能になるまで、環境にないフォントがデフォルトのフォントで代用されます。
+Font_Usage_Dialog	PMST	kMissingFontEnterpriseUserErrorMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。IT 管理者に連絡して Adobe Fonts へのアクセス権を取得してください。
+Font_Usage_Dialog	PMST	kMissingFontEnterpriseUserShortErrorMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。IT 管理者に連絡して Adobe Fonts へのアクセス権を取得してください。
+Font_Usage_Dialog	PMST	kMissingFontLaunchThorMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。Adobe Creative Cloud アプリケーションを起動して、一致するフォントを検索してください。
+Font_Usage_Dialog	PMST	kMissingFontNoInternetMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。インターネットに接続して、一致するフォントを検索してください。
+Font_Usage_Dialog	PMST	kMissingFontNotLoggedInMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。Adobe Creative Cloud アカウントにログインして、一致するフォントを検索してください。
+Font_Usage_Dialog	PMST	kMissingFontPartialSyncedMsg	「追加」をクリックして選択したフォントを追加するか、このコンピューター上で利用可能な別のフォントに置き換えることができます。ダイアログボックスを閉じると、オリジナルフォントが利用可能になるまで、環境にないフォントがデフォルトのフォントで代用されます。
+Font_Usage_Dialog	PMST	kMissingFontSearchingMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。一致するフォントを検索しています...
+Font_Usage_Dialog	PMST	kMissingFontSyncCompleteMsg	^1 個のフォントが正常に追加されました。
+Font_Usage_Dialog	PMST	kMissingFontSyncingMsg	フォントを追加中...
+Font_Usage_Dialog	PMST	kMissingFontSyncOneFontMsg	1 個のフォントが正常に追加されました。
+Font_Usage_Dialog	PMST	kMissingFontTurnTypekitOnMsg	環境にないフォントは Adobe Fonts で見つかる場合があります。Adobe Fonts を使用可能にして、一致するフォントを検索してください。
+Font_Usage_Dialog	PMST	kThresholdWarning	ドキュメント内に環境にないフォントがありますが、Adobe Fonts を介して追加できます。合計ダウンロードサイズが 100 MB を超えています。
+Font_Usage_Dialog	PMST	kTypekitMissingFontWarning	ドキュメント「^1」は、このコンピューター上で現在利用不能なフォント、または InDesign でサポートされていないフォントを使用しています。ダイアログボックスを閉じると、オリジナルフォントが利用可能になるまで、環境にないフォントがデフォルトのフォントで代用されます。
+Font_Usage_Dialog	PMST	MissingTip	環境にないフォント
+Font_Usage_Dialog	PMST	NoMissingFontsMessage	ドキュメントには、環境にないフォントはありません。
+Font_Usage_Dialog	PMST	OneFontNotEntitledErrorMsg	^1 は、現時点で追加できませんでした。
+Font_Usage_Dialog	PMST	TwoFontNotEntitledErrorMsg	^1 と^2 は、現時点で追加できませんでした。
+Font_Usage_Dialog	PMST	Unknown_Missing	不明 (フォントがありません)
+Font_Usage_Dialog	PMST	UserNotProvisionedErrorMsg	Adobe ID を Typekit にリンクしてください。
+Font_Usage_Dialog	TIPS	MissingTip	環境にないフォント
+Font_Usage_Dialog	VIEW	CloseMissingDialog	スキップ
+Font_Usage_Dialog	VIEW	kAutoActivateFontWarning1	^1 は、ドキュメント内の利用可能なすべての Adobe Fonts を自動的に検出して追加するようになりました。
+Font_Usage_Dialog	VIEW	kAutoActivateFontWarning2	環境設定／ファイル管理で Adobe Fonts の自動追加を有効にすることもできます。
+Font_Usage_Dialog	VIEW	kMissingFontSyncingMsg	フォントを追加中...
+Font_Usage_Dialog	VIEW	kThresholdWarning	ドキュメント内に環境にないフォントがありますが、Adobe Fonts を介して追加できます。合計ダウンロードサイズが 100 MB を超えています。
+Font_Usage_Dialog	VIEW	kTypekitMissingFontWarning	ドキュメント「^1」は、このコンピューター上で現在利用不能なフォント、または InDesign でサポートされていないフォントを使用しています。ダイアログボックスを閉じると、オリジナルフォントが利用可能になるまで、環境にないフォントがデフォルトのフォントで代用されます。
+Font_Usage_Dialog	VIEW	TypekitErrorDialogMsg	一部のフォントを追加できません。
+Hyperlinks	PMST	BookUpdateXRefsCompleteAlert	相互参照の更新は正常に終了しました。ドキュメントは変更されている可能性があります。
+Hyperlinks	PMST	BookUpdateXRefsMissingFontsMsg	1 つ以上のドキュメントに見つからないフォントがあります。現在のブックの中で更新してください。続行すると、デフォルトの代用フォントを使用して再構成します。
+Hyperlinks	PMST	CreatingCircularBookmarkRelationshipErr	子ブックマークの下に、親ブックマークを作成できません。
+Hyperlinks	PMST	DataBaseNotFoundErr	外部ページリンク先を作成中に、1 つ以上のデータベースを見つけることができませんでした。
+Hyperlinks	PMST	DataBasesMustNotMatchErr	外部ページのリンク先では、データベースがリンク先のページのデータベースと一致する必要はありません。
+Hyperlinks	PMST	ExeHyperlinkOpenWarning	このアクションは実行可能ファイル「^1」を起動しようとしています。実行可能ファイルにはコンピューターに損害を与える可能性のあるウイルスやその他の悪意のあるコードが含まれている可能性があるため、このファイルを開く際は注意してください。続行してもよろしいですか？
+Hyperlinks	PMST	NoBuildingBlockErr	構築ブロックがありません : 1 つ以上の構築ブロックを挿入して、相互参照に有用な情報が含まれるようにしてください。
+Hyperlinks	PMST	NonOversetAlertWhenUpdateXRef	相互参照を更新すると、^1 内の一部のオーバーセットテキストがオーバーセットなしになる可能性があります。
+Hyperlinks	PMST	OversetAlertWhenUpdateXRef	相互参照を更新すると、^1 内の一部のテキストがオーバーセットになる可能性があります。
+Hyperlinks	PMST	OversetBothAlertWhenUpdateXRef	相互参照を更新すると ^1 のオーバーセットなしのテキストがオーバーセットテキストに、またオーバーセットテキストがオーバーセットなしのテキストになる可能性があります。
+Hyperlinks	PMST	XRefFormatInUseErr	削除しようとしている 1 つ以上の形式はドキュメント内の相互参照で使用されています。
+Import_Export_UI	PMST	EPub/AltText	代替テキスト(&A) :
+Import_Export_UI	PMST	EPub/DefaultAltTextWithMetadata	^2 による ^1 のカバー
+Import_Export_UI	PMST	kEPub2WarningMsg	EPUB 2.0.1 は 2007 年に IDPF によって承認された標準規格です。この形式は、スマートフォン、タブレット、eBook リーダーなど、幅広いモバイルデバイスでサポートされています。
+Import_Export_UI	PMST	kEPub3FixedLayoutWarningMsg	EPUB 3.0 固定レイアウトは実験的な形式であり、サポートされるかどうかはデバイスによって異なります。
+Import_Export_UI	PMST	kEPub3PGTWarningMsg	EPUB 3.0 (レイアウト付き) はアドビ システムズ社が作成した実験的な形式です。複数の段組、テキストの回り込み、複数のモバイルデバイス間でのレイアウトの適応をサポートしています。注 : 現在、このバージョンは特定のアドビビューアテクノロジーでのみ動作します。
+Import_Export_UI	PMST	kEPub3WarningMsg	EPUB 3.0 は 2011 年に IDPF によって承認された標準規格です。この形式では、オーディオ、ビデオ、JavaScript、日本語の縦書きテキストなどがサポートされています。注 : これらの新しい機能は、EPUB 2.0.1 のみをサポートしているソフトウェアおよびデバイスでは動作しません。
+Import_Export_UI	PMST	kErrorCode	エラー #^1: 
+Import_Export_UI	PMST	kHiDPIUseWarning	HiDPI 画像では、ページの読み込み時間とビューアがダウンロードするデータ量が大幅に増えます。
+Import_Export_UI	PMST	kHTMLExportFontWarning	HTML5 パッケージ機能を使用し、「フォントをコピー」を選択することにより、フォントをコピーおよび配布するために必要なすべての権利があることに同意したものとみなされます。Web サイトでのフォントの使用は、フォントライセンスの条件に従う必要があります。Web サイトのセルフホスティングフォントでは、別のライセンスが必要な場合があります。
+Import_Export_UI	PMST	kMetadata_AC_Feature_ReadingOrder	読み取り順序
+Import_Export_UI	PMST	kMetadataAccessibilitCertifiedBy	証明者(&E) :
+Import_Export_UI	PMST	kMetadataAccessibilitCertifierCredentials	証明者の資格情報(&R) :
+Import_Export_UI	PMST	kMetadataAccessibilitConformsTo	適合スタイル(&C) :
+Import_Export_UI	PMST	kMetadataAccessibilityCertifierReportLink	証明者のレポートリンク(&L) :
+Import_Export_UI	PMST	kMetadataAccessibilityCredentials	アクセシビリティの資格情報
+Import_Export_UI	PMST	kMetadataAccessibilityFeature	アクセシビリティの特徴(&F) :
+Import_Export_UI	PMST	kMetadataAccessibilityHazard	アクセシビリティのハザード(&H) :
+Import_Export_UI	PMST	kMetadataAccessibilityMetadata	アクセシビリティのメタデータ
+Import_Export_UI	PMST	kMetadataAccessibilityMode	アクセスモード(&M) :
+Import_Export_UI	PMST	kMetadataAccessibilityModeSufficient	十分なアクセスモード(&S) :
+Import_Export_UI	PMST	kMetadataAccessibilitySummary	アクセシビリティ概要(&U) :
+Import_Export_UI	PMST	kPublishOnlineInternetErr	インターネットに接続できませんでした。 / オンラインで公開するには、ネットワークに接続されていることを確認してから、もう一度実行してください。
+Import_Export_UI	PMST	PublishOnlineWarningOnQuit_Part1	Publish Online がバックグラウンドで実行中のため、InDesign を終了できません。
+Import_Export_UI	PMST	PublishOnlineWarningOnQuit_Part2	このメッセージは、オンラインでの公開が完了したら自動的に終了します。InDesign に戻るには「キャンセル」をクリックします。
+Import_Export_UI	VIEW	Accessibility	アクセシビリティ
+Import_Export_UI	VIEW	EPub/AltText	代替テキスト(&A) :
+Import_Export_UI	VIEW	kMetadata_AC_Feature_ReadingOrder	読み取り順序
+Import_Export_UI	VIEW	kMetadataAccessibilitCertifiedBy	証明者(&E) :
+Import_Export_UI	VIEW	kMetadataAccessibilitCertifierCredentials	証明者の資格情報(&R) :
+Import_Export_UI	VIEW	kMetadataAccessibilitConformsTo	適合スタイル(&C) :
+Import_Export_UI	VIEW	kMetadataAccessibilityCertifierReportLink	証明者のレポートリンク(&L) :
+Import_Export_UI	VIEW	kMetadataAccessibilityCredentials	アクセシビリティの資格情報
+Import_Export_UI	VIEW	kMetadataAccessibilityFeature	アクセシビリティの特徴(&F) :
+Import_Export_UI	VIEW	kMetadataAccessibilityHazard	アクセシビリティのハザード(&H) :
+Import_Export_UI	VIEW	kMetadataAccessibilityMetadata	アクセシビリティのメタデータ
+Import_Export_UI	VIEW	kMetadataAccessibilityMode	アクセスモード(&M) :
+Import_Export_UI	VIEW	kMetadataAccessibilityModeSufficient	十分なアクセスモード(&S) :
+Import_Export_UI	VIEW	kMetadataAccessibilitySummary	アクセシビリティ概要(&U) :
+Links	PMST	CantLinkToSnippetFileError	InDesign スニペットファイルにリンクできません。他のファイルを選択してください。
+Links	PMST	CantPlaceMetadataError	メタデータリンクを配置できません。ネットワーク接続または元のコンテンツのソースを確認してください。
+Links	PMST	CantPlaceTextFragmentLinkError	テキストフラグメントリンクを配置できません。ネットワーク接続または元のコンテンツのソースを確認してください。
+Links	PMST	DiskFullError	ディスク領域不足。
+Links	PMST	EditorNotFoundError	このリンクのエディターが見つかりません。
+Links	PMST	EditStatus_Edit_Conflict	複数のユーザーが使用中
+Links	PMST	FileLockedError	ファイルは、すでに存在し書き込み禁止なので作成できません。
+Links	PMST	FindMissingProgress	リンクされたファイルを探しています : ^1 / ^2
+Links	PMST	HiddenPageItemError	ページ アイテムは隠されているか、または非表示レイヤー上に存在します。
+Links	PMST	kCantCreateTextFragMetadataLinkOnLockedOrHiddenLayerError	ロック中または非表示のレイヤーにテキストフラグメントリンクを作成することはできません。
+Links	PMST	kCopyLinksGeneralErrorWarning	リンクのコピー中にエラーが発生しました。1 つ以上のリンクがスキップされた可能性があります。
+Links	PMST	kCopyLinksMissingLinksWarning	1 つ以上のリンクがコピーされませんでした。ソースファイルが見つからないか、埋め込まれている可能性があります。
+Links	PMST	kFindMissingLinks	無効なリンクを検索
+Links	PMST	kInaccessibleLinksWarning	 / URL リンクにアクセスできません。詳しくは、リンクパネルを参照してください。
+Links	PMST	kInaccessibleLinkWarning	 / ^1 URL リンクにアクセスできません。詳しくは、リンクパネルを参照してください。
+Links	PMST	kMissingHTTPLinksWarning	このドキュメントには、最後にドキュメントが保存されて以降不明な複数のソースへのリンクが ^1 個含まれています。リンクパネルを使用すると、不明なリンクを見つけたり、再作成したりできます。
+Links	PMST	kMissingHTTPLinkWarning	このドキュメントには、最後にドキュメントが保存されてから不明な 1 つのソースへのリンクが含まれています。リンクパネルを使用すると、不明なリンクを見つけたり、再作成したりできます。
+Links	PMST	kMissingLinksWarning	このドキュメントには、不明なソースへのリンクが ^1 個含まれています。リンクパネルを使用して、不明なリンクを見つけたり、再作成したりできます。
+Links	PMST	kMissingLinkWarning	このドキュメントには、不明なソースへのリンクが含まれています。リンクパネルを使用して、不明なリンクをリンクを見つけたり、再作成したりできます。
+Links	PMST	kOnlyInaccessibleAALLinksWarning	このドキュメントには、現在アクセスできない AEM Assets サーバーへの ^1 個のリンクが含まれています。Adobe Asset Link にログインします。
+Links	PMST	kOnlyInaccessibleAALLinkWarning	このドキュメントには、現在アクセスできない AEM Assets サーバーへの 1 個のリンクが含まれています。Adobe Asset Link にログインします。
+Links	PMST	kOnlyInaccessibleHTTPLinksWarning	このドキュメントには、最後にドキュメントが保存されて以降アクセスできない複数の URL へのリンクが ^1 個含まれています。これらのリンクの詳細を参照するには、リンクパネルを使用してください。
+Links	PMST	kOnlyInaccessibleHTTPLinkWarning	このドキュメントには、最後にドキュメントが保存されて以降アクセスできない 1 つの URL へのリンクが含まれています。このリンクの詳細を参照するには、リンクパネルを使用してください。
+Links	PMST	kOnlyInaccessibleLinksWarning	このドキュメントには、アクセスできない URL へのリンクが ^1 個含まれています。これらのリンクの詳細を参照するには、リンクパネルを使用してください。
+Links	PMST	kOnlyInaccessibleLinkWarning	このドキュメントには、アクセスできない URL へのリンクが含まれています。このリンクの詳細を参照するには、リンクパネルを使用してください。
+Links	PMST	LinkCopyFileTypeError	リンクをコピーできません。ファイル形式がオリジナルと一致しません。
+Links	PMST	LinkFileNameError	リンク ファイル名を決定できません。
+Links	PMST	LinkIsEmbeddedError	リンクは埋め込まれています。
+Links	PMST	LinkIsNotEmbeddedError	リンクを埋め込み解除できません。リンクは埋め込まれていません。
+Links	PMST	LinkMissingError	無効なリンク
+Links	PMST	LinkOutOfDateError	期限切れのリンク :
+Links	PMST	Missing	無効
+Links	PMST	NotSystemFileLinkError	リンクはシステム ファイルではありません。
+Links	PMST	OPIOrDCSLinkError	リンクは OPI または DCS リンクです。
+Links	PMST	Overset	オーバーセット
+Links	PMST	RevealLinkError	このリンクファイルは表示できません。
+Links	PMST	UnableToBringAppToFrontError	アプリケーションを手前に表示できません。
+Links	PMST	UnableToCreateFileError	ファイルを作成できません。フォルダーは、書き込み禁止かもしれません。
+Links	PMST	UnableToGetConnectionError	接続オブジェクトを取得できません。
+Links_UI	PMST	AEMInaccessibleFiles	^1 / ^2 のファイルを配置できません。InDesign はこのファイルにアクセスできません。ネットワーク接続またはコンテンツの元のソースを確認してください。
+Links_UI	PMST	kEditExpressFlattenWarning	Adobe Express で編集すると、レイヤーがフラット化され、レイヤー形式またはベクター形式のピクセルにラスタライズされます。
+Links_UI	PMST	kEditImageExpressAlertString	画像を別名で保存
+Links_UI	PMST	kEditImageExpressNonRGBImageAlert	選択した画像は RGB 形式ではありません。Adobe Express は RGB 画像のみをサポートしています。
+Links_UI	PMST	kEditImageExpressOfflineAlert	オフラインです。この機能を使用するには、インターネットに接続してください。
+Links_UI	PMST	kEditsMadeInLinkedArticleWarning	リンクされたページアイテム「^1」に編集が加えられています。更新するとこれらの編集内容は失われます。更新しますか？
+Links_UI	PMST	kEditsMadeInLinkedStoryWarning	リンクされたストーリー「^1」に編集が加えられています。更新するとこれらの編集内容は失われます。更新しますか？
+Links_UI	PMST	kEditsMadeToTextOrTableWarning	読み込んだバージョンの「^1」に編集が加えられています。リンクを更新すると、これらの編集内容 (セルスタイルまたは表スタイルを使用してスプレッドシートに適用した変更内容を除く) は失われます。更新しますか？
+Links_UI	PMST	kEditsMadeWarning	読み込んだバージョンの「^1」に編集が加えられています。更新するとこれらの編集内容は失われます。更新しますか？
+PDF	PMST	$$$/ExportError/ButtonWithinButtonError	このボタンの中に他のボタンが入れ子として含まれています。PDF では入れ子のボタンはサポートされない為、書き出すことはできません。続行しますか？
+PDF	PMST	$$$/ExportError/FormWithinFormError	このフォームフィールドの中には他のフォームフィールドが入れ子として含まれています。PDF では入れ子のフォームフィールドはサポートされない為、書き出すことはできません。続行しますか？
+PDF	PMST	$$$/ExportError/UnicodeRequiredForNameError	Unicode の書き出しエンコーディングを必要とするインタラクティブ項目が見つかりました。これは Acrobat 6 のみでサポートされています。
+PDF	PMST	AcrobatNotFoundError	このファイルを表示できませんでした。Acrobat が見つかりません。Acrobat がインストールされているか、確認してください。
+PDF	PMST	CannotAccessPasswordPropertyError	パスワードプロパティにアクセスできません
+PDF	PMST	kBlendSpaceMismatchWarning	ドキュメントの透明ブレンドスペースは RGB ですが、「Adobe PDF を書き出し」設定で CMYK に変換するよう指定されています。CMYK 番号が変更されることを望まない場合は、「キャンセル」をクリックし、ドキュメントの透明ブレンドスペースを「CMYK」に設定します。現在の設定で続行するには、「OK」をクリックしてください。
+PDF	PMST	kBlendSpaceMismatchWarningNativeXP	ドキュメントの透明ブレンドスペースが「Adobe PDF を書き出し」設定で指定されている保存先カラースペースと一致しません。PDF でカラーの表示方法が変更されるのを防ぐには、「キャンセル」をクリックし、ドキュメントの透明ブレンドスペースを変更するか、保存先カラースペースを変更してください。現在の設定で続行するには、「OK」をクリックしてください。
+PDF	PMST	kDeviceNPDFXViolationWarning	配置された画像の 1 つ以上で、カラーを CMYK カラーとして表示できません。非 CMYK カラーは、PDF/X-1a の基準に準拠していません。^1 では有効な PDF を作成できますが、PDF/X-1a 準拠のファイルではありません。
+PDF	PMST	kGeneralPDFXViolationWarning	 ^1 では有効な PDF を作成できますが、PDF/X 準拠ファイルではありません。
+PDF	PMST	kHiddenLayerWarning	ドキュメントには、非表示レイヤーが含まれています。Acrobat 6.0 では、非表示レイヤー上のオブジェクトは、非表示レイヤー上に配置されまが、それ以前のバージョンの Acrobat では、オブジェクトが表示されてしまいます。そのまま書き出しを続行しますか？
+PDF	PMST	kInteractivePDFExportMediaAlertMessage	「^1」には、インタラクティブ PDF に再生コントロールがない可能性のあるメディアコンテンツが含まれています。
+PDF	PMST	kInteractivePDFExportMediaAndButtonAlertMessage	「^1」には、インタラクティブ PDF では機能しない可能性のある再生コントロールアクションを備えたメディアとボタンが含まれています。
+PDF	PMST	kIPDFBlendSpaceMismatchWarning	このドキュメントは CMYK ブレンドスペースを使用して作成されています。インタラクティブ PDF ファイルでは、カラーは RGB に変換されます。カラーが変更されるのを防ぐには、「キャンセル」をクリックし、「編集／透明ブレンド領域の設定」メニューから「ドキュメントの RGB 領域を使用」を選択してください。続行するには、「OK」をクリックしてください。
+PDF	PMST	kNotdefGlyphPDFXViolationWarning	このドキュメント (固有または配置された画像) には見つからない字形が 1 つ以上あります。PDF/X-4 標準に準拠していません。^1 は有効な PDF を作成しますが、PDF/X-4 には準拠していません。 
+PDF	PMST	kOPIPDFXViolationWarning	1 つ以上の配置された画像に、OPI 情報が含まれています。この情報は、PDF/X 準拠ファイルでは許可されていません。^1 では、OPI 情報なしで PDF/X 準拠ファイルを作成できますが、画像が省略されたり、配置した画像に高解像度データが含まれない場合に、画像が低解像度で書き出されることがあります。
+PDF	PMST	kPDFAlertColor	 ^1 カラーはすでにこのドキュメント上で他の定義で使用されています。PDF で定義されたカラーと置換えますか？
+PDF	PMST	kPDFAlertPantoneColor	PANTONE カラー "^1" 現在使用中の PANTONE カラー "^2" と同様のものです。"^2" を PDF の"^1" と置き換えますか？
+PDF	PMST	kPDFAlertReservedColor	このファイルには、プロセスインキ名を使用した特色が含まれています。これらのカラーを使用したオブジェクトは、同じ名前のプロセスインキプレートに印刷されます。
+PDF	PMST	kPDFCreatorError	現在、InDesign で作成された PDF ドキュメントの変換のみをサポートしています。
+PDF	PMST	kPDFDigitalSignatureError	デジタル署名された PDF は InDesign ドキュメントに変換できません。
+PDF	PMST	kPDFDragDropError	ドラッグ＆ドロップは現在サポートされていません。変換する PDF を選択するには、ファイル／開くを使用してください。
+PDF	PMST	kPDFErrorHeading	'^1' を変換できません
+PDF	PMST	kPDFErrorPageNumMsg	エラーの考えられる原因は、ページ番号 "^1" のスプレッドに存在します。
+PDF	PMST	kPDFExportErrorCantEmbed	^1 : このフォントは、フォントのライセンスの制限により埋め込むことができませんでした。制限されているフォントで使用されている字形がサポートされる場合は、代用フォントが使用されます。字形を表示できない場合、PDF は作成されません。
+PDF	PMST	kPDFInternetConnectionError	PDF ドキュメントを変換するにはインターネットが必要です。接続を確認して再試行してください。
+PDF	PMST	kPDFInternetConnectionErrorHeading	インターネットに接続されていません
+PDF	PMST	kPDFPasswordProtectedError	このドキュメントはパスワードで保護されています。パスワードを削除して再試行してください。
+PDF	PMST	kPDFSignInError	Adobe ID を使用して Creative Cloud にログインし、InDesign を再起動して続行してください。
+PDF	PMST	kPDFSignInErrorHeading	Creative Cloud にログインしてください
+PDF	PMST	kPDFSizeOrPageCountNotSupportedError	PDF ファイルが大きすぎて変換できません。^1 MB かつ 200 ページ未満にしてください。
+PDF	PMST	kPDFTechnicalError	変換処理中にエラーが発生しました。
+PDF	PMST	kSubstituteFontPDFXViolationWarning	このドキュメント内の 1 つ以上のフォントが、シミュレートされるか、代替フォントで置き換えられます。これは、選択された PDF/X の基準に従っていません。^1 では有効な PDF が作成されますが、PDF/X 準拠ファイルではありません。
+PDF	PMST	kV2ToV4DowngradeWarning	バージョン 4 ICC プロファイルは、^1 中にバージョン 2 ICC プロファイルに変換されました。
+PDF	PMST	MultiplePDFDocNotMatchError	'^1'は別の InDesign ドキュメントから作成されています。この PDF なしで続行しますか？
+PDF	PMST	MultiplePDFOldVersionError	'^1'は旧バージョンの InDesign から作成されています。この PDF なしで続行しますか？
+PDF	PMST	MultiplePDFReimportWarning	'^1'を含む PDF は既に読み込まれています。再読み込みするとコメントが重複する可能性があります。続行しますか？
+PDF	PMST	PDF_EXPORT_ERROR_DIALOG_TITLE	PDF 書き出し警告
+PDF	PMST	PDF_EXPORT_PDDOCSAVE_ERROR	PDF ファイルの書き出しに失敗しました。
+PDF	PMST	PDF_PLACE_BLENDSPACE_MISMATCH	このドキュメントで定義されている透明ブレンド間隔は、InDesign ドキュメント用に選択した間隔と一致しません。透かし背景に割り付ける色が移行されてしまうかもしれません。色を保持するために分離しますか？
+PDF	PMST	PDF_PLACE_ERROR_DIALOG_TITLE	PDF 配置警告
+PDF	PMST	PDF_PLACEMISSINGFONTS	現在、以下のフォントは使用できません :
+PDF	PMST	PDFBookExportNoDocumentsError	ドキュメントが含まれていないブックの PDF ファイルを作成することはできません。
+PDF	PMST	PDFCreateThumbnailError	サムネール画像を作成することはできません。
+PDF	PMST	PDFCreatorError	PDF は InDesign から作成されていません。続行するには別の PDF を選択してください。
+PDF	PMST	PDFDocExceedsMaxVersionError	このファイルには、このビューアでサポートできるものよりも新しい拡張機能や情報が含まれている可能性があります。正しく開いたり、表示したりできない場合や、変更できない場合があります。
+PDF	PMST	PDFDocNotMatchError	読み込もうとしている PDF は別の InDesign ドキュメントから作成されています。続行するには、正しい PDF を選択してください。
+PDF	PMST	PDFDocReflowFlattenError	透明を含むページには、ハイパーリンク、しおり、ムービー、サウンド、ボタンアイテムまたは eBook タグは含まれません。ページにこれらの機能が必要な場合は、「キャンセル」をクリックして Acrobat 5.0 以降の書き出しオプションを選択してください。
+PDF	PMST	PDFExcessFlattenerResolutionWarning	選択された分割スタイルの分割解像度は、ラスタライズダウンサンプリングよりも高い割合です。これによって、分割処理の速度が落ち、出力品質の向上も難しくなります。分割スタイルを変更するか、またはカラービットマップ画像のダウンサンプル値を下げてください。
+PDF	PMST	PDFExportReadOnlyJDFExistError	JDF ファイルの作成時にエラーが発生しました。 / ファイル「^1」に保存することができません。アクセス権がないか、ファイルが使用中です。
+PDF	PMST	PDFExptStyleGSEUIAlertCannotLoadStyles	このファイルからプリセットを読み込むことはできません。Adobe InDesign PDF 書き出しプリセットファイルを選択してください。
+PDF	PMST	PDFOldVersionError	PDF は旧バージョンの InDesign から作成されています。続行するには別の PDF を選択してください。
+PDF	PMST	PDFPageReflowFlattenError	^1 ページめが Acrobat 5.0 上で正確に再フローしません。透明またはオーバープリントシミュレーションが Acrobat 4.0 互換性で使用されています。
+PDF	PMST	PDFReimportWarning	同じファイル名の PDF が既に読み込まれています。再読み込みするとコメントが重複する可能性があります。続行しますか？
+PDF	PMST	PDFSettings_001_Error	プリセット '^1' は有効な .joboptions ファイルとして認識されません。
+PDF	PMST	PDFSettings_101_Error	このプリセットは Acrobat 3 (PDF 1.2) 互換であるため使用できません。サポートされているバージョンは Acrobat 4 (PDF 1.3) 以降です。
+PDF	PMST	PDFSettings_102_Error	このプリセットは「PDF/A」に準拠するよう指定されているため使用できません。このアプリケーションではこの規格をサポートしていません。
+PDF	PMST	PDFSettings_103_Error	カラーマネジメントがオフになっているため、PDF/X-3 準拠に指定されているこのプリセットは使用できません。
+PDF	PMST	PDFSettings_105_Error	このプリセットは、CMYK カラースペースに変換するよう指定されているため使用できません。
+PDF	PMST	PDFSettings_106_Error	このプリセットは、PDF/X-1a および PDF/X-3 の両方に準拠するよう要求しているため、使用できません。
+PDF	PMST	PDFSettings_200_Error	このプリセットは最後に Adobe Creative Suite 以外のアプリケーションで編集されています。前回保存された設定が使用されます。
+PDF	PMST	PDFSettings_201_Error	このプリセットでは、サポートしていない「プロファイルの埋め込み」オプションが指定されています。カラーマネジメントがオンの場合、ソースプロファイルだけが埋め込まれます。カラーマネジメントがオフの場合、プロファイルは埋め込まれません。
+PDF	PMST	PDFSettings_202_Error	このプリセットで指定されているカラー設定ファイルは、現在のカラー設定ファイルと一致しません。現在のカラー設定ファイルを使用します。
+PDF	PMST	PDFSettings_203_Error	このプリセットでは、最大のオブジェクトレベル圧縮が指定されていますが、このアプリケーションではサポートされていません。
+PDF	PMST	PDFSettings_204_Error	このプリセットでは、いくつかのフォントが埋め込みなしに指定されています。このアプリケーションでは常にフォントを埋め込みます。
+PDF	PMST	PDFSettings_205_Error	PDF/X (2003) 標準の透明度に関する仕様に準拠するために、Acrobat の互換性設定を Acrobat 4 (PDF 1.3) にリセットしました。
+PDF	PMST	PDFSettings_206_Error	このプリセットでは、現在のカラー設定ファイルと一致しないソースプロファイルが指定されています。カラー設定ファイルで指定されているプロファイルを使用します。
+PDF	PMST	PDFSettings_207_Error	このプリセットでは、ドキュメントのトラッピングが指定されています。InDesign から書き出した PDF ファイルは、トラッピングなしに指定されます。
+PDF	PMST	PDFSettings_208_Error	このプリセットでは、「標準」に「PDF/X-3」または「PDF/X-4」が指定されています。カラーマネジメントがオフになっているため、「標準」を「なし」に設定します。
+PDF	PMST	PDFSettings_209_Error	このプリセットは「カラー変換」で「出力先の設定に変換 (カラー値を保持)」を指定しています。カラーマネジメントがオフのため、代わりに「出力先の設定に変換」を使用します。
+PDF	PMST	PDFSettings_210_Error	このプリセットでは、「出力先」に「ドキュメントの CMYK 領域を使用」が指定されています。カラーマネジメントがオフになっているため、代わりに「作業中の CMYK 領域を使用」プロファイルが使用されます。
+PDF	PMST	PDFSettings_211_Error	このプリセットでは、「出力先」に「ドキュメントの CMYK 領域を使用」が指定されています。このドキュメントには CMYK プロファイルが含まれていないため、「作業中の CMYK 領域を使用」プロファイルが使用されます。
+PDF	PMST	PDFSettings_212_Error	このプリセットでは、「出力先」に「ドキュメントの RGB 領域を使用」が指定されています。このドキュメントは CMYK モードであるため、ドキュメントの CMYK プロファイルが使用されます。
+PDF	PMST	PDFSettings_213_Error	このプリセットでは、「出力先」にドキュメントプロファイルが指定されています。このドキュメントはカラーマネジメントされていないため、「作業中の CMYK 領域を使用」プロファイルが使用されます。
+PDF	PMST	PDFSettings_214_Error	このプリセットでは利用できないプロファイルが指定されています。「作業中の CMYK 領域を使用」プロファイルが使用されます。
+PDF	PMST	PDFSettings_215_Error	このプリセットには InDesign でサポートされていない出力インテントのプロファイルが含まれています。代替プロファイルは出力パネルで指定されています。
+PDF	PMST	PDFSettings_216_Error	指定した PDF/X 基準に準拠するために、カラーは CMYK に変換されます。出力パネルの設定が調整されました。
+PDF	PMST	PDFSettings_217_Error	PDF/X (2010) 標準に準拠するために、Acrobat の互換性設定を Acrobat 7 (PDF 1.6) にリセットしました。
+PDF	PMST	Warning	警告
+PDF	PMST	Warnings	警告
+PDF_UI	PMST	kAccessibilityDescription	説明
+PDF_UI	PMST	kAccessibilityOptions	アクセシビリティのオプション
+PDF_UI	PMST	kPDFCurrentStoryCollapsedWarning	現在ストーリーは、縮小されています。ストーリーを拡大してから、書き出してください。
+PDF_UI	PMST	kPDFWarning	警告
+PDF_UI	PMST	MissingOutputCondition	「出力条件識別子を使用」が選択されている場合は、「出力条件識別子」フィールドを空にすることはできません。出力条件を指定してください。
+PDF_UI	PMST	PDFExptNameConflictAlert	そのプリセット名は既に使用されています。別の名前を選択してください。
+PDF_UI	PMST	PDFExptNameNullAlert	プリセット名を指定してください。
+PDF_UI	PMST	PDFExptPasswordInvalidAlert	パスワード はローマ字 (記号含む) と数字のみです。
+PDF_UI	PMST	PDFExptPasswordMasterMissing	権限パスワードを記入してください。
+PDF_UI	PMST	VisualAccessWarning	スクリーンリーダーデバイスのテキストアクセスを無効にすると、ハンディキャップのある一部のユーザーがこのドキュメントにアクセスできなくなり、米国リハビリテーション法 508 条のアクセシビリティの規制に準拠しなくなります。詳細については、www.adobe.com/jp/accessibility または www.section508.gov を参照してください。
+PDF_UI	PMST	Warning	警告
+PDF_UI	VIEW	kAccessibilityDescription	説明
+PDF_UI	VIEW	kAccessibilityDescriptionHoverText	オプションの上にマウスカーソルを置くと、説明が表示されます。
+PDF_UI	VIEW	kAccessibilityOptions	アクセシビリティのオプション
+PDF_UI	VIEW	kWarning	警告
+Print	PMST	kAGMPrtErrGenrlPSErr	PostScript エラーが発生しました。詳細については [印刷] ダイアログ ボックスの [エラー処理] パネルを参照してください。
+Print	PMST	kAllBlankPagesError	プリント用に選択したページが白紙になっています。白紙のページをを印刷するには、プリントダイアログの [白紙をプリント] を選択してください。
+Print	PMST	kAllBlankPagesPBPOnPBPSOffError	現在の設定では印刷できません。すべてのドキュメントページが空白ですが、「空白のプリンタースプレッドを印刷」オプションが有効になっていません。
+Print	PMST	kAlreadyOpenError	ファイル "^1" は既に開かれているため、保存できません。続けますか？
+Print	PMST	kAtmospherePDFCompatError	Acrobat 5 以前ではサポートされていない Atmosphere ファイル形式のムービーが 1 つ以上あります。
+Print	PMST	kBadXRefsStatusWarning	以下のドキュメントには、未解決または期限切れの相互参照があります : ^1
+Print	PMST	kBadXRefStatusWarning	ドキュメント「^1」には、未解決または期限切れの相互参照があります。
+Print	PMST	kBinaryDataError	この文書は ASCII として出力されますが、バイナリとして出力される EPS ファイルが 1 つ以上含まれます。プリントに失敗するかもしれません。
+Print	PMST	kBlendSpaceWarning	ドキュメントの透明ブレンドスペースは RGB ですが、出力設定で CMYK に変換するよう指定されています。CMYK 番号が変更されることを望まない場合は、「キャンセル」をクリックし、ドキュメントの透明ブレンドスペースを「CMYK」に設定します。現在の設定で続行するには、「OK」をクリックしてください。
+Print	PMST	kBrokenLinkError	このドキュメントには、見つからないか変更されたファイルへのリンクまたはアクセスできない URL へのリンクが含まれています。「キャンセル」をクリックし、リンクパネルを使用してリンクの問題を修正するか、「OK」をクリックして続行してください。
+Print	PMST	kBrokenLinkErrorFPO	このドキュメントには、見つからないか変更されたファイルへのリンク、または FPO もしくはアクセスできない URL へのリンクが含まれています。「キャンセル」をクリックし、リンクパネルを使用してリンクの問題を修正するか、「OK」をクリックして続行してください。
+Print	PMST	kBrokenLinkWithoutContentError	このドキュメントには、アクセスできないファイルまたは URL へのリンクが含まれています。ネットワーク接続または元のコンテンツのソースを確認してください。
+Print	PMST	kCTErrorBadCMap	CMap ファイル "^1" で問題が起こりました。
+Print	PMST	kCTErrorBadFont	フォント "^1" で問題が起こりました。
+Print	PMST	kCTErrorMatrixTooBig	フォントファイルで問題が起こりました。
+Print	PMST	kDefaultPDFWriterWarning	デフォルトプリンターは Acrobat PDFWriter ですが、プリントには使用できません。PDF ファイルを作成するには、[ファイル / 書き出し] を使用してください。
+Print	PMST	kDefaultStyleSetupError	選択したプリンターは、デフォルトシステムプリンターではありません。デフォルトプリセットには、デフォルトシステムプリンターのみ使用できます。
+Print	PMST	kDriverSynchronizationWarning	必要なプリント設定が InDesign プリントダイアログボックスで設定可能な場合、プリントの競合を防ぐために InDesign で設定を行ってください。
+Print	PMST	kEPSInitializationError	初期化エラー
+Print	PMST	kEPSInksError	EPS 画像 "^1" では、インキ名 "^2" が特定されていますが、このインキはスウォッチリストに含まれていません。他のプラットフォーム上の特殊文字が、インキ名に使用されているかもしれません。特色プレートは生成されません。それでも、印刷しますか？
+Print	PMST	kEPSOutputFileError	出力ファイルを作成することができませんでした。
+Print	PMST	kEPSPreferenceError	環境エラー
+Print	PMST	kErrorCreatingError	ファイル "^1" を作成できません。続けますか？
+Print	PMST	kExportBrokenLinkError	この文書に含まれているリンクが見つからないか、または変更されています。リンクが失われた高解像度画像が InDesign ドキュメントに割り付けられている場合、それらの画像は書き出しファイル内では低解像度画像で置換されます。「キャンセル」をクリックし、リンクパネルを使用してリンクを再作成または更新してください。続行するには「OK」をクリックしてください。
+Print	PMST	kFlashExportButtonXPWarning	このドキュメント内の透明を含むページに、ボタンまたはハイパーリンクが含まれています。透明を含むオプジェクトがインタラクティブオブジェクト上に重なっていると、インタラクティビティが保持されません。続行する場合は「OK」をクリックしてください。
+Print	PMST	kFlashExportInvalidGoToWarning	このドキュメントには、存在しないページへの移動を指示するボタンが含まれています。これらのアクションは書き出されません。
+Print	PMST	kFlashExportXPWarning	一部の透かし属は保持されません。これらの属性の外観を保持するには、「キャンセル」を選択し、書き出しダイアログの「透明を分割・統合」を選択します。
+Print	PMST	kGapValidationError	カスタム用紙の高さ (^1) + 間隔 (^2) は、デバイス (^3) で設定されている最大用紙の高さより小さくなくてはなりません。
+Print	PMST	kGenericPPDWarning	 "^1" プリンターはデバイス特有の PPD よりも Generic PPD を使用するように設定されています。最適な結果を出すためには、このデバイス推奨の PPD を選択してください。
+Print	PMST	kInconsistentConditionTagsWarning	以下の条件はあるドキュメントでは表示されますが、別のドキュメントでは非表示になります : ^1。 / ブックを同期してこれらの競合を解決できます。
+Print	PMST	kInRIPDCSError	割り付けされた DCS 画像用の高解像度色分解 (In-RIP) 出力を印刷できません。最適な出力結果を得るには、[キャンセル] をして、[印刷] ダイアログの色分解パネルで色分解 (InDesign) を選択します。または [OK] をすると、DCS 画像がコンポジット データで印刷されます。
+Print	PMST	kLanguageLevelError	この文書には、1 つ以上の PostScript レベル 3 EPS ファイルが含まれています。これらのファイルは、PostScript レベル 2 プリンター上で PostScript エラーを起こすかもしれません。
+Print	PMST	kMissingLinksOnINDDImport	ドキュメント「^1」には、見つからないか変更されたファイルへのリンクまたはアクセスできない URL へのリンクが含まれています。配置しますか？
+Print	PMST	kMovieEmbedCompatError	埋め込み設定されているムービーが 1 つ以上あります。ムービーの埋め込みは、Acrobat 6 でのみサポートされています。代わりに、ムービーはリンクされます。
+Print	PMST	kMoviePDFCompatError	MPEG 形式のムービーが 1 つ以上あります。これらの形式は、Acrobat 5 以前のバージョンではサポートされていません。これらのムービーを QuickTime または AVI 形式に変換することを推奨します。
+Print	PMST	kMoviePosterColorCompatError	ムービーポスター画像は、Acrobat 5 以前の RGB カラースペースを使用しなければなりません。選択されたカラースペースは、RGB ではありません。ポスターは書き出されません。
+Print	PMST	kMultiMediaClippingError	クリッピングされているインタラクティブが 1 つ以上あります。PDF ファイルでは、再現することができません。それらの要素は、書き出した PDF 上で調整されます。
+Print	PMST	kMultiMediaTransformsError	回転または歪んでいるインタラクティブが 1 つ以上あります。PDF ファイルでは、再現することができません。それらの要素は、書き出した PDF 上で調整されます。
+Print	PMST	kNewBinaryDataError	このドキュメントには、バイナリの EPS ファイルが含まれています。印刷に失敗するかもしれません。バイナリデータが印刷に影響しない場合、プリンターは出力を行います。このドキュメントの印刷を続行しますか？
+Print	PMST	kNoEvenPagesError	プリント用に選択されたページには、偶数のページは含まれていません。選択したページを印刷するには、プリントダイアログの [順番] ポップアップメニューを変更してください。
+Print	PMST	kNoInksToPrintError	プリント用に選択したページは、色版に出力するインキが含まれていません。
+Print	PMST	kNoOddPagesError	プリント用に選択されたページには、奇数のページは含まれていません。選択したページを印刷するには、プリントダイアログの [順番] ポップアップメニューを変更してください。
+Print	PMST	kNoPageRangeError	プリント用に選択されたページがありません。ページ範囲を指定して印刷するには、プリントダイアログの [範囲] で範囲を指定してください。
+Print	PMST	kNoPagesError	プリント用に選択したページがありません。白紙のページをを印刷するには、プリントダイアログの [白紙をプリント] を選択してください。
+Print	PMST	kNoPrintersWarning	現在インストールされているプリンターがありません。デバイスに直接プリントするには、1 つ以上のプリンターをインストールしてください。
+Print	PMST	kOffsetValidationError	カスタム用紙の幅 (^1) + オフセット (^2) は、デバイス (^3) で設定されている最大用紙の幅より小さくなくてはなりません。
+Print	PMST	kOverwriteDefaultStyleError	プリセットは保存されませんでした。プリセット "^1" を上書きできません。デフォルトプリントプリセットは、プリントプリセットダイアログで編集できます。
+Print	PMST	kPageSetupError	ページ設定に失敗しました。前のプリンター情報を復元します。
+Print	PMST	kPBWarning	警告
+Print	PMST	kPBWarningText	プリントできるページがないためプレビューを表示できません。白紙のページを印刷するには、プリント設定をクリックして [白紙をプリント] を選択してください。
+Print	PMST	kPBWarnPaperSize	この小冊子は現在の用紙サイズに収まりません。プリント設定をクリックして大きいサイズの用紙を指定するか、小冊子を用紙に合わせて縮小してください。
+Print	PMST	kPDFButtonActionsWarning	「ページへ移動」ボタンアクションは PDF でサポートされていません。ボタンの外観は保持されますが、インタラクティビティは失われます。
+Print	PMST	kPDFWriterSetupError	選択されたプリンターは Acrobat PDFWriter ですが、プリントには使用できません。PDF ファイルを作成するには、[ファイル / 書き出し] を使用してください。
+Print	PMST	kPossibleBinaryDataError	この文書には ASCII として出力されますが、バイナリとして出力される EPS ファイルが 1 つ以上含まれるかもしれません。プリントに失敗するかもしれません。
+Print	PMST	kPossibleLanguageLevelError	この文書には、1 つ以上の PostScript レベル 3 EPS ファイルが含まれているかもしれません。これらのファイルは、PostScript レベル 2 プリンター上で PostScript エラーを起こすかもしれません。
+Print	PMST	kPostScriptLevel1Warning	選択したプリンターは、PostScriptR レベル 1 のデバイスでサポートされていません。他のプリンターを選択してください。
+Print	PMST	kPPDSelectionError	PPD の選択に失敗しました。前の選択を復元します。
+Print	PMST	kPrinterSelectionError	プリンターの選択に失敗しました。前のプリンターを復元します。
+Print	PMST	kPrinterStyleSelectionError	プリントプリセットの選択に失敗しました。前の設定を復元します。
+Print	PMST	kPrintMacTelFileSupportAlert	プリントダイアログの「PDF として保存」オプションはサポートされていません。
+Print	PMST	kPrintMacTelFileSupportAlertT	フラグメントの識別子は、document() 機能 (uri : '^1') でサポートされていません。
+Print	PMST	kPrintNoPreviewSupportAlert	印刷プレビューは、サポートされていません。
+Print	PMST	kPrintSetupError	プリンター設定に失敗しました。前のプリンター情報を復元します。
+Print	PMST	kPrtDesc_PreserveWarningCMYK	このドキュメントは、プリンターで選択されているプロファイルと異なるプロファイルを使用した CMYK カラーが含まれています。これにより、CMYK オプジェクトがカラー変換される可能性があります。これを避けるには、「CMYK 番号を保持」を選択します。
+Print	PMST	kPrtDesc_PreserveWarningRGB	このドキュメントには、プリンターで選択されているプロファイルと異なるプロファイルを使用した RGB カラーが含まれています。これにより、RGB オブジェクトのカラーが変換される可能性があります。これを避けるには、「RGB 番号を保持」を選択します。
+Print	PMST	kSoundEmbedCompatError	1 つ以上のサウンドが、リンクされるように設定されています。サウンドのリンクは、Acrobat 6 でのみサポートされています。リンクの代わりに、このサウンドは埋め込まれます。
+Print	PMST	kWarning	警告
+Print	PMST	ParentheticalMissingFontOutline	^1 (無効なアウトライン)
+Print	PMST	PRINT_ERROR_DIALOG_TITLE	環境にないフォント
+Print	PMST	PrintExcessFlattenerResolutionWarning	選択された分割プリセットの分割解像度の値は、選択したPPD でサポートされている解像度よりも高い割合です。これによって分割処理の速度が落ち、出力品質の向上も難しくなります。分割プリセットを変更するか、サブサンプリングデータではなく、すべての画像データを送ってください。
+Print	PMST	PrintExptNameConflictAlert	そのプリセット名は既に使用されています。別の名前を選択してください。
+Print	PMST	PrintExptNameNullAlert	プリセット名を指定してください。
+Print	PMST	PRT_PLACEMISSINGFONTS	現在、以下のフォントは使用できません :
+Print	PMST	Warning	警告
+Printer_Styles	PMST	kOKPrinterInvalidPPDWarning	InDesign は、プリセットで指定した PPD を見つけることができません。デバイスに依存しない PPD を使用しますか？
+Printer_Styles	PMST	PrStGSEUIAlertCannotLoadStyles	このファイルからプリセットを読み込みできません。Adobe InDesign プリントプリセットファイルを選択してください。
+Printer_Styles	PMST	PrStWarnDontShowCheck	今後このメッセージを表示しない。(&D)
+Printer_Styles	PMST	PrStWarnMessageMac	[ページ設定] および [印刷] ダイアログボックスを使用してプリセット内容を指定します。印刷せずにプリセットを保存するには、[印刷] ダイアログボックスの [印刷] ボタンを選択します。
+Printer_Styles	PMST	PrStWarnMessageWin	[印刷] ダイアログボックスを使用してプリセット内容を指定します。プリセットを保存するには、[印刷] ダイアロゴボックスの [印刷] ボタンをクリックします。これにより、印刷は実行されずにプリセットを保存します。
+PrintUI	VIEW	kPBWarning	警告

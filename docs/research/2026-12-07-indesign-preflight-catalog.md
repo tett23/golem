@@ -20,8 +20,7 @@ Acrobat のプリフライトは [Acrobat のプリフライト比較](2026-12-0
 スクリプトの中の出力先は一時ディレクトリのままで、出力を後で fixtures に写した。
 第 2 回では、文書のウィンドウを開いた試料と、AppleScript の `delay` でアイドルを挟んだ読み取りも使った。
 画面の文言は、プラグインのリソース (`idrc_ACTD`、`idrc_MENR`、`idrc_VIEW`、`idrc_PMST` など) から `strings` で抜いたキーを `app.translateKeyString` で訳したものと、DOM の `app.menus` と `app.menuActions` から読んだものである。
-訳せたキーは 25 のプラグインの 3,631 件で、`ui-strings-ja-plugins.tsv` にある。
-この表は Adobe の製品の文字列をそのまま写したものなので、リポジトリには入れず、調査した手元にだけ残した。
+訳せたキーは 25 のプラグインの 3,631 件で、[ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) にある。
 
 第 3 回は、InDesign を動かさずに、ディスクの上のファイルだけで文言を補った。
 InDesign は第 2 回の終わりから応答しないままなので、第 3 回では InDesign と InCopy に一切触れていない。
@@ -110,7 +109,7 @@ InDesign 2027 のプリフライトのルールは 38 個である。
 バイナリの中で、9 個の ID は `AdobePatentID="B745"` と `kBasicCopy` の直後に並び、`ADBE_RichBlack` と `ADBE_TextAndTransparency` の間に `TestingHelper` という文字列が挟まる。
 この並びから、試験用か未公開のルールと推すが、未確認である。
 DOM の `PreflightRule.fullFeature` は 38 個とも false で、この 9 個は DOM に現れないので、`fullFeature` との関係も未確認である。
-[preflight-binary-unlisted-ids.txt](indesign-preflight-fixtures/2026-12-07/raw/round2/preflight-binary-unlisted-ids.txt) ／ `ui-strings-ja-plugins.tsv`
+[preflight-binary-unlisted-ids.txt](indesign-preflight-fixtures/2026-12-07/raw/round2/preflight-binary-unlisted-ids.txt) ／ [ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv)
 
 | ID | UI の名前 |
 | --- | --- |
@@ -312,7 +311,7 @@ UI での選択肢の文言は見ていないので、値を一つずつ変え�
 パネルは、ページの範囲を「すべて」と指定ページから選ぶ欄と、選んだプロファイルを埋め込むボタンと、前後のエラーへ移るボタンを持つ。
 「プリフライトブックオプション」のダイアログは、「スコープ」の下に「ブック全体」と「選択したドキュメントのみ」、「プリフライトプロファイル」の下に「ドキュメントの埋め込みプロファイルを使用」を持ち、`ドキュメントに埋め込みプロファイルがない場合、作業用プロファイル (^1) が使用されます。` と注記する。
 欄の並びと位置は未確認である。
-根拠は `ui-strings-ja-plugins.tsv` の `Package_and_Preflight_UI` の行である。
+根拠は [ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) の `Package_and_Preflight_UI` の行である。
 
 ## 検査の範囲
 
@@ -447,7 +446,7 @@ IDML の `designmap.xml` の中に、`PreflightProfile` の要素がそのまま
 パッケージのダイアログの見た目は未確認である。
 ダイアログの文字列からは、節の見出しが「概要」「フォント」「リンクと画像」「カラーとインキ」「プリント設定」で、「(問題のみ表示)」の切り替えを持つことが分かる。
 状態の語は、フォントの「保護」「不完全」と、リンクの「無効」「アクセス不可」「埋め込み」と、「RGB カラースペースを使用」「にはレイヤーオーバーライドがあります」「重複の特色」「ドキュメントソースプロファイルが見つかりません」「オブジェクトソースプロファイルが見つかりません」である。
-`ui-strings-ja-plugins.tsv` の `Package_and_Preflight` の `S4` で始まる行
+[ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) の `Package_and_Preflight` の `S4` で始まる行
 [package-report.txt](indesign-preflight-fixtures/2026-12-07/raw/package-report.txt) ／ [package-result.txt](indesign-preflight-fixtures/2026-12-07/raw/package-result.txt) ／ [pkg.jsx](indesign-preflight-fixtures/2026-12-07/scripts/pkg.jsx)
 
 ## 分版プレビューとインキ管理
@@ -462,7 +461,7 @@ IDML の `designmap.xml` の中に、`PreflightProfile` の要素がそのまま
 文書のウィンドウの名前には、色分解のときに「[オーバープリントプレビュー]」、インキ限定のときに「[インキ制限]」が付く。
 スクリプトの文書のオブジェクトには、分版プレビューのプロパティが無かった (`separationPreview` で 55)。
 第 2 回に、ウィンドウを開いた文書の `layoutWindows[0]` のプロパティもすべて読んだが、分版プレビューとインキ限定の表示を切り替えるプロパティは無かった。
-`ui-strings-ja-plugins.tsv` の `Output_Preview` の行 ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv) ／ [windowed.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/windowed.tsv)
+[ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) の `Output_Preview` の行 ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv) ／ [windowed.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/windowed.tsv)
 
 インキ管理の値は、文書の `inks` の各インキが持つ。
 次の表は、試料の文書のプロセスインキと特色二つのプロパティである。
@@ -492,7 +491,7 @@ IDML の `designmap.xml` の中に、`PreflightProfile` の要素がそのまま
 パネルのメニューは `透明の分割・統合プリセット...` の一つである。
 キーボードショートカットの割り当てだけの動作として、「すべてのプレートを表示」と、シアン、マゼンタ、イエロー、ブラック、1 番目から 5 番目の特色のプレートを表示する動作がある。
 文字列には `透明ブレンド領域を RGB に設定します。オーバープリントプレビューでは、特色を含むオーバープリントのみをプレビューできます。` という警告もある。
-`ui-strings-ja-plugins.tsv` の `Output_Preview` の行 ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv)
+[ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) の `Output_Preview` の行 ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv)
 
 | プリセット | ラスタライズとベクトルのバランス | ラインアートとテキストの解像度 | グラデーションとメッシュの解像度 | テキストをアウトラインに変換 | 線をアウトラインに変換 | 複雑な領域をクリップ |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -629,7 +628,7 @@ UI のプラグイン `Package and Preflight UI` は無かった。
 ## プリフライトの周りの警告
 
 InDesign は、プリフライトのほかにも、出力、書き出し、文書を開くときに問題を知らせる。
-第 2 回に、出力と書き出しと文書の周りの 25 のプラグインの文字列を訳し、警告と誤りの文面と思われるキーを `adjacent-warnings-ja.tsv` に 472 件抜き出した。
+第 2 回に、出力と書き出しと文書の周りの 25 のプラグインの文字列を訳し、警告と誤りの文面と思われるキーを [adjacent-warnings-ja.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/adjacent-warnings-ja.tsv) に 472 件抜き出した。
 抜き出しはキーの名前に warn、error、alert、missing、overset、mismatch などを含むかで決めたので、漏れと余分がある。
 次の表は、機能ごとの主な文面である。
 どれも文字列とメニューの DOM から読んだもので、いつ出るかとダイアログの見た目は未確認である。
@@ -650,7 +649,7 @@ InDesign は、プリフライトのほかにも、出力、書き出し、文�
 | ブックの同期 | 同期やページ番号の振り直しでオーバーセットが増えたり減ったりする旨、環境にないフォントがあり代用フォントで組み直す旨、章ごとにカラープロファイルの元が違う旨 (`InconsistentCMSProfilesInChaptersError`) |
 | フォント検索 | 「書式／フォントの検索と置換...」がある。文書に環境にないフォントが無いときは「ドキュメントには、環境にないフォントはありません。」と出す |
 
-`adjacent-warnings-ja.tsv` ／ `ui-strings-ja-plugins.tsv` ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv) ／ [menu-actions.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menu-actions.tsv)
+[adjacent-warnings-ja.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/adjacent-warnings-ja.tsv) ／ [ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv) ／ [menu-actions.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menu-actions.tsv)
 
 ## 組版の違反のハイライト
 
@@ -743,7 +742,7 @@ Golem は、原稿から決まる検査と、組んだ PDF の検査を別のコ
 `ADBE_OPI` もキーを持たないが、OPI は配置した EPS や PDF の中のコメントや辞書で表すので、印を付けた。
 第 1 回は、11 個の修復の文面のキーを持つルールのうち `ADBE_ImageResolution`、`ADBE_ScaledType`、`ADBE_MissingFonts`、`ADBE_MissingGlyph`、`ADBE_SmallText` の 5 個を印なしの `source` にしており、配置 PDF を読むことが表に出ていなかった。
 配置した PDF を実際に置いて各ルールの反応を測る試験は、InDesign が応答しなくなって動かせず、未確認である。
-`ui-strings-ja-plugins.tsv` の `Package_and_Preflight` の行 ／ [placed.jsx](indesign-preflight-fixtures/2026-12-07/scripts/round2/placed.jsx)
+[ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) の `Package_and_Preflight` の行 ／ [placed.jsx](indesign-preflight-fixtures/2026-12-07/scripts/round2/placed.jsx)
 
 `both` は、書き出した PDF のほうを読まないと決まらない部分を持つルールである。
 塗り足しや判型のように、原稿の設定と出力の PDF のページのボックス (MediaBox、TrimBox、BleedBox) が食い違いうるものと、出力の透明グループの色空間 (`/Group` の `/CS`) を見る `ADBE_TransparencyBlending` を `both` とした。

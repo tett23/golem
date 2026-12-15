@@ -125,7 +125,7 @@ Codex の試行のときにどのライブラリが既定だったかは記録�
 | `dictionary-groups.tsv` | 辞書 D の画面の文言の群 (`DLG_<群>`) | 58 |
 | `resources.tsv` | プラグインの `Resources/` のファイルの種類 | 18 |
 | `accessibility-checker-rules.tsv` | アクセシビリティチェッカーの規則 | 32 |
-| `dva-messages.tsv` | DVA プラグインの日本語の辞書の行と、対応する DVA のプロパティ。リポジトリには入れていない | 111 |
+| [dva-messages.tsv](acrobat-preflight-fixtures/2026-12-07/dva-messages.tsv) | DVA プラグインの日本語の辞書の行と、対応する DVA のプロパティ | 111 |
 | `dictionary-only-property-keys.tsv` | プロパティの群の名前で始まるが `properties.tsv` に無い辞書のキー | 81 |
 
 1 回目の表を作った後に、`checks.tsv`、`profiles.tsv`、`conditions.tsv`、`properties.tsv`、`fixups.tsv`、`builtin-checks.tsv`、`accessibility-checker-rules.tsv` に列を足し、Golem の分類を作り直した。
@@ -638,9 +638,8 @@ DVA プラグインは `/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Content
 プリフライトの B には、`HitDVAGenSyntaxError.cpp`、`HitDVAContentStreamError.cpp`、`HitDVAStructureAnalyse.cpp`、`HitDVAContentStreamEff.cpp` のソースのパスが文字列として現れ、4 群と 1 対 1 に対応する名前を持つ。
 プリフライトが DVA プラグインを呼ぶのか、同じ検査を自分で持つのかは未確認である。
 
-DVA プラグインの日本語の辞書 (`Contents/Resources/ja.lproj/Primary.zbin`、UTF-16LE の `"キー=値"` の 111 行) を `dva-messages.tsv` にした。
+DVA プラグインの日本語の辞書 (`Contents/Resources/ja.lproj/Primary.zbin`、UTF-16LE の `"キー=値"` の 111 行) を [dva-messages.tsv](acrobat-preflight-fixtures/2026-12-07/dva-messages.tsv) にした。
 各行に、キー、日本語の文言、種類、対応するプロパティ、対応の根拠を書いた。
-この表は Adobe の製品の文字列をそのまま写したものなので、リポジトリには入れず、調査した手元にだけ残した。
 111 行の種類は、誤りの文言が 62、効率の報告が 21、プラグインの説明が 14、内部の例外や形式の表の誤りが 9、処理中の状態の表示が 5 である。
 対応は、キーの名前とプロパティの名前の一致で決め、英語の辞書 (`en.lproj`、プリフライトと同じ `ZString Binary Format`) の文言とプロパティの英語の表示名でも照らした。
 73 個のうち 71 個に文言が対応した。
