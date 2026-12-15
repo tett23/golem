@@ -6,7 +6,7 @@ module TableRowsSpec (tests, rowParts) where
 
 import Control.Monad (forM_, unless)
 import Data.ByteString qualified as BS
-import Data.List (groupBy)
+import Data.List (group)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -34,7 +34,7 @@ source filler n =
 -- | The body rows of the table in each part, in order: the parts are the columns that hold any.
 rowParts :: PdfLayout -> [Int]
 rowParts layout =
-  map length . groupBy (==) $
+  map length . group $
     [ (poNumber p, poColumn p)
     | p <- plPages layout,
       (_, SLine ident) <- poSlots p,
