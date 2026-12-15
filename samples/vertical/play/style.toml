@@ -1,0 +1,96 @@
+# 縦組みの戯曲。台詞は話者の名前を三字の均等割りで頭に置き、
+# 折り返した行を台詞の頭にそろえる。ト書きは台詞より深く下げる。
+[page]
+size = "A5"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "9pt"
+characters = 40
+lines = 17
+line-pitch = "16pt"
+columns = 1
+position = { top = "24mm", gutter = "22mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[composition]
+hanging-punctuation = true
+
+[numbers]
+vertical = "kanji"
+
+[headings.1]
+font = "heading"
+size = "15pt"
+lines = 5
+page-break = "recto"
+block-align = "center"
+
+[headings.2]
+font = "heading"
+size = "11pt"
+lines = 3
+rule-before = { weight = "0.4pt", space-after = "0.5zw", length = "4zw" }
+
+# 台詞。話者の名前の箱（三字）と一字の空きを、ぶら下げで頭に出す。
+[paragraph-styles.body]
+indent = "4zw"
+first-line-indent = "-4zw"
+
+# ト書き。台詞の頭より二字深く下げ、少し小さく組む。
+[paragraph-styles.direction]
+indent = "6zw"
+first-line-indent = "0zw"
+size = "8.5pt"
+
+# 幕開きと幕切れの長いト書き。
+[paragraph-styles.setting]
+indent = "3zw"
+first-line-indent = "1zw"
+size = "8.5pt"
+space-before = 1
+space-after = 1
+
+# 扉と登場人物の表。
+[paragraph-styles.subtitle]
+indent = "0zw"
+first-line-indent = "0zw"
+align = "center"
+
+[paragraph-styles.cast]
+indent = "8zw"
+first-line-indent = "-4zw"
+
+[character-styles.speaker]
+font = "heading"
+
+[masters.body]
+running-head = { position = "top-outside", even = "title", odd = "heading.2.short" }
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.plain]
+
+# 幕切れの一行。
+[paragraph-styles.curtain]
+indent = "0zw"
+first-line-indent = "0zw"
+align = "center"
+space-before = 2
