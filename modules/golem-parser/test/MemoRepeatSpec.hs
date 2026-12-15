@@ -7,6 +7,7 @@ module MemoRepeatSpec (tests) where
 
 import Data.ByteString qualified as BS
 import Data.List (isInfixOf, isPrefixOf)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -138,6 +139,6 @@ tests =
       testCase "golem-parser_adr0015_i3: both Cabal projects pin the same peg-hs" $ do
         native <- pegHsTag <$> TIO.readFile "../../cabal.project"
         wasm <- pegHsTag <$> TIO.readFile "../../cabal.project.wasm"
-        assertBool "cabal.project pins peg-hs" (native /= Nothing)
+        assertBool "cabal.project pins peg-hs" (isJust native)
         native @?= wasm
     ]
