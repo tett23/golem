@@ -1,0 +1,141 @@
+bibliography = ["references.json"]
+
+[[chapters]]
+file = "cover.gm"
+master = "cover"
+
+[[chapters]]
+file = "preface.gm"
+master = "front"
+page-numbering = { style = "lower-roman", start = 1 }
+
+[[chapters]]
+file = "toc.gm"
+master = "front"
+
+[[chapters]]
+file = "chapters/01-map.gm"
+master = "body"
+page-numbering = { style = "arabic", start = 1 }
+
+[[chapters]]
+file = "chapters/02-languages.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/03-automata.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/04-parser.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/05-thompson.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/06-dfa.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/07-derivatives.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/08-captures.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/09-backtracking.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/10-extensions.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/11-practice.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/a-answers.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-01.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-02.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-03.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-04.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-05.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-06.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-07.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-08.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-09.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-10.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/answers-11.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/b-notation.gm"
+master = "body"
+
+[[chapters]]
+file = "back.gm"
+master = "body"
+
+[metadata]
+id = "urn:uuid:3d0c9a5e-7b41-4f2a-9e61-5a8f0c2b7d14"
+title = "正規表現エンジンをつくる"
+title-reading = "せいきひょうげんえんじんをつくる"
+language = "ja"
+date = 2026-12-15
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[[metadata.creators]]
+name = "Emet"
+role = "cover-designer"
+
+[[metadata.printings]]
+date = 2026-12-15
+edition = 1
+printing = 1
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
