@@ -1,0 +1,10 @@
+import std::File
+
+pub readWords :: Unit -> <File "data/words.tsv"> String
+readWords () = File.read "data/words.tsv"
+
+pub readAny :: (path :: String) -> <File path> String
+readAny path = File.read path
+
+pub readOther :: Unit -> <File "data/words.tsv"> String
+readOther () = File.read "secret.txt"

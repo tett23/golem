@@ -1,0 +1,4 @@
+functions/twice.emet:2:26: error[E01100]: 構文の誤りです。'"'、'('、'-'、'--'、':'、'['、'\''、'\n'、'case'、[ \t]、[0-9]、[A-Z]、[a-z_] が要ります
+  | doubled xs = List.foldl (\acc x -> acc + x * 2) 0 xs
+chapters/01.gm:5:9: error[G02279]: .emet の誤りのため、この名前を呼べません: t.doubled
+  | 二倍の和は[= t.doubled([1, 2, 3])]です。

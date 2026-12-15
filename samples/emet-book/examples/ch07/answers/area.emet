@@ -1,0 +1,21 @@
+pub class HasArea a where {
+  areaOf :: a -> Rat
+}
+
+pub data Square = Square Rat
+
+pub data Triangle = Triangle Rat Rat
+
+instance HasArea Square where {
+  areaOf (Square s) = s * s
+}
+
+instance HasArea Triangle where {
+  areaOf (Triangle b h) = b * h / 2
+}
+
+pub totalArea :: HasArea a => List a -> Rat
+totalArea xs = foldr addArea 0 xs
+
+addArea :: HasArea a => a -> Rat -> Rat
+addArea x acc = areaOf x + acc

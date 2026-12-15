@@ -1,0 +1,261 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-values
+# 値と型
+
+@style door-lead
+浮動小数点数を持たない言語で、数はどう振る舞うのか。
+
+@door.art 4
+
+@page-break
+
+@master body-2
+
+@label ch04-numbers
+## 三つの数の型
+
+Emet の数の型は、自然数の [code: Nat][index reading=なっと: Nat]、整数の [code: Int][index reading=いんと: Int]、有理数の [code: Rat][index reading=らっと: Rat] の三つが基本です。
+どれも任意精度で、桁があふれることはありません。
+三つの型のあいだには、[code: Nat] の値はそのまま [code: Int] として、[code: Int] の値はそのまま [code: Rat] として使える、という関係があります。
+この関係を部分型[index reading=ぶぶんがた: 部分型]と呼び、[code: Nat <: Int <: Rat] と書きます。
+
+リテラルの書き方で、型が決まります。
+数字だけの並びは [code: Nat]、小数点 [code: .] か小文字の [code: e] による指数を含む数は [code: Rat] です。
+負の数のリテラルは無く、[code: -3] は [code: 3] に単項の [code: -] を付けた式として読まれ、型は [code: Int] になります。
+
+@listing examples/ch04/numbers.repl lang=haskell
+
+@listing examples/ch04/numbers.cmd lang=sh
+
+@listing examples/ch04/numbers.out
+
+[code: 0.25] は [code: 1/4] と、[code: 1.5e-2] は [code: 3/200] と、既約分数の形で表示されます。
+[code: 0.1 + 0.2] はちょうど [code: 3/10] です。
+浮動小数点数で計算する言語では、この和が 0.30000000000000004 のような値になることがよく知られていますが、Emet の [code: 0.1] は 1/10 という有理数そのものなので、誤差が入り込みません。
+[code: 2 ** 100] のように大きな数も、桁を落とさずに計算できます。
+[code: 1.]、[code: .5]、大文字の [code: 1E3] のような書き方は認められていません。
+
+部分型の関係は、リストや組の中でも働きます。
+[code: Nat] と [code: Int] を混ぜたリストは [code: List Int] に、[code: Nat] と [code: Rat] を混ぜたリストは [code: List Rat] になります。
+
+@listing examples/ch04/widen.repl lang=haskell
+
+@listing examples/ch04/widen.out
+
+[code: 1 == 1.0] が [code: True] になるのも、[code: Nat] の [code: 1] が [code: Rat] として比べられるからです。
+一方、組 [code: (1, 0.5)] の型は [code: (Nat, Rat)] で、組の要素はそれぞれの型を保ちます。
+
+### 引き算は Int を返す
+
+部分型の関係で気をつけたいのは、[code: Nat] どうしの引き算です。
+[code: 3 - 5] は負になるので、[code: Nat] の引き算の結果は [code: Int] になります。
+この規則は、自然数の関数を書くときに表に出ます。
+階乗を [code: Nat] の関数として書くと、検査を通りません。
+
+@caption 自然数の階乗（誤り）
+@listing examples/ch04/natfact.emet lang=haskell
+
+@listing examples/ch04/natfact.cmd lang=sh
+
+@listing examples/ch04/natfact.out
+
+[code: n - 1] の型が [code: Int] なので、[code: Nat] を受け取る [code: fact] には渡せません。
+[code: Int] は [code: Nat] より広い型で、広い型の値を狭い型の場所へ暗黙に入れることはできないからです。
+階乗の型を [code: Int -> Int] にすれば検査を通ります（第[ref-number ch-first]章の [code: fact.emet] がその形です）。
+
+ほかに、[code: Int8] から [code: Int64]、[code: Word8] から [code: Word64] のような固定幅の整数型もありますが、桁があふれる計算が必要になる場面に限って使うもので、この本ではほとんど扱いません。
+
+@label ch04-division
+## 割り算
+
+[code: /][index reading=わりざん: 割り算 sub=/ sub-reading=すらっしゅ] は、整数どうしでも必ず [code: Rat] を返します。
+[code: 6 / 3] の値は [code: 2] と表示されますが、型は [code: Rat] です。
+整数の範囲で割り算をしたいときは、関数の [code: div][index reading=でぃぶ: div] と [code: mod][index reading=もっど: mod]、演算子の [code: %] を使います。
+
+@listing examples/ch04/intdiv.repl lang=haskell
+
+@listing examples/ch04/intdiv.out
+
+正の数どうしでは、三つとも見慣れた結果です。
+違いが出るのは負の数のときで、[code: div (-7) 2] は [code: -4]、[code: mod (-7) 2] は [code: 1] になります。
+[code: div] は小さいほうへ切り捨て、[code: mod] はそれに合わせて割る数と同じ符号の余りを返します。
+これに対して [code: (-7) % 2] は [code: -1] で、[code: %] は 0 の方へ切り捨てた商に対応する余りを返します。
+0 で割ると、プログラムは止まらずに評価の誤り E04103 になります。
+
+[code: /] が [code: Rat] を返すことは、型の宣言と食い違ったときに型の誤りとして現れます。
+第[ref-number ch-first]章の [code: half.emet] で [code: Int] を返すと宣言した関数に [code: n / 2] を書いて E02101 になったのは、このためです。
+
+有理数を整数に直したり、分子と分母を取り出したりする関数は、[code: Ratio] モジュールにあります。
+[code: import std::Ratio] で取り込むと、[code: Ratio.floor] のようにモジュールの名前を付けて呼べます。
+
+@listing examples/ch04/ratio.repl lang=haskell
+
+@listing examples/ch04/ratio.out
+
+[code: show] は値を文字列にする関数で、[code: 1.5] は [code: "3/2"] という文字列になります。
+[code: 6 / 4] は約分されて 3/2 になるので、分子は 3、分母は 2 です。
+[code: Ratio.floor] は小さいほうへ、[code: Ratio.ceiling] は大きいほうへ丸めて [code: Int] を返します。
+ほかに 0 の方へ丸める [code: Ratio.truncate] と、最も近い整数に丸める [code: Ratio.round] があります。
+
+@need-lines 10
+@style column-head
+COLUMN　浮動小数点数を持たない理由
+
+@style column
+:::
+Emet の仕様書は、設計の原則の一つに「浮動小数点数（[code: Float]、[code: Double]）を持たない任意精度の数」を挙げています。
+この原則は、Emet が組版システム Golem の拡張言語だったころにさかのぼります。
+Golem のマニュアルは、Emet の数を有理数だけにした理由を、どのコンピューターで組んでも結果を同じにするためと説明しています。
+
+浮動小数点数の計算は、同じ式でも、演算の順序、コンパイラの最適化、ライブラリの実装によって、最後の桁が変わることがあります。
+本の組版では、文字の位置が一つの値の最後の桁で変わり、それが行の折り返しや改ページに波及します。
+有理数なら、加減乗除の結果は数学の値そのもので、計算の順序や実行するマシンに左右されません。
+
+その代わりに、平方根や三角関数のように、結果が有理数にならない計算は、そのままの形では書けません。
+指数が整数でない [code: 2 ** 0.5] を評価すると、評価の誤りになります。
+こうした計算が要るときは、必要な精度の有理数で近似する関数を自分で書くことになります。
+:::
+
+@label ch04-text
+## 真偽値、文字、文字列
+
+真偽値の型は [code: Bool][index reading=ぶーる: Bool] で、値は [code: True] と [code: False] です。
+否定は関数 [code: not]、論理積と論理和は演算子の [code: &&] と [code: \|\|] です。
+
+文字の型 [code: Char][index reading=ちゃー: Char] の値は、[code: 'a'] のように一重引用符で囲みます。
+文字列の型 [code: String][index reading=すとりんぐ: String] の値は、[code: "abc"] のように二重引用符で囲みます。
+文字と文字列の中で使えるエスケープは、[code: \\"]、[code: \\']、[code: \\\\]、[code: \\n]、[code: \\t]、Unicode の符号位置を 16 進で書く [code: \\u{3042}] の六つだけです。
+文字列の中に改行を直接書くことはできません。
+
+@listing examples/ch04/text.repl lang=haskell
+
+@listing examples/ch04/text.out
+
+[code: String.length "héllo"] が 5 になることから分かるように、文字列の長さは Unicode の文字（スカラー値）の数で数えます。
+
+Haskell を知っている読者が戸惑うのは、Emet の [code: String] が文字のリスト [code: List Char] とは別の型であることです。
+リストを逆順にする [code: reverse] に文字列を渡すと、型の誤りになります。
+文字列には、[code: String.reverse] のように [code: String] モジュールの関数を使います。
+文字列をリストとして扱いたいときは、[code: String.chars] で [code: List Char] に変え、[code: String.fromChars] で文字列に戻します。
+
+文字を調べたり変えたりする関数は [code: Char] モジュールにあります。
+[code: Char.toUpper] や [code: Char.ord] は、[code: import std::Char] を書いてから呼びます。
+標準ライブラリのうち、取り込まなくても名前だけで呼べるのは [code: Prelude] の関数で、[code: Char] の関数はそこに入っていません。
+
+### Symbol と Unit
+
+Emet には、文字列とは別に、名前そのものを値として表す [code: Symbol][index reading=しんぼる: Symbol] の型があります。
+[code: :a] のようにコロンに続けて名前を書き、名前に空白や日本語を含むときは [code: :"見出し"] のように引用符で囲みます。
+文字列と違って、[code: Symbol] は連結したり一部を取り出したりする対象ではなく、色の名前や段落のスタイルの名前のように、決まった名前の集まりから一つを選ぶときに使います。
+
+[code: Unit][index reading=ゆにっと: Unit] は値を一つだけ持つ型で、その値は [code: ()] です。
+意味のある値を返さない関数、たとえば第[ref-number ch-first]章の [code: Console.print] の結果の型に使います。
+
+@label ch04-collections
+## 組、リスト、Maybe
+
+複数の値を一つにまとめる方法は、組とリストの二つが基本です。
+組[index reading=くみ: 組]（タプル）は [code: (1, "one", True)] のように丸括弧で囲み、要素ごとに型が違ってかまいません。
+二つ以上の要素を持つ組を作れます。
+リスト[index reading=りすと: リスト]は [code: \[1, 2, 3\]] のように角括弧で囲み、要素はすべて同じ型でなければなりません。
+リストの型は、要素の型を付けて [code: List Int] のように書きます。
+
+@listing examples/ch04/misc.repl lang=haskell
+
+@listing examples/ch04/misc.out
+
+[code: :] はリストの先頭に要素を一つ付け、[code: ++] は二つのリストをつなぎます。
+[code: ++] は文字列の連結にも使えます。
+
+リストの最初の要素を返す [code: head] は、Haskell とは違い、要素そのものではなく [code: Just 1] を返します。
+空のリスト [code: \[\]] には最初の要素が無いので、[code: head \[\]] は [code: Nothing] です。
+この [code: Just] と [code: Nothing] の二つの形を持つ型が [code: Maybe][index reading=めいびー: Maybe] で、「値があるかもしれないし、無いかもしれない」ことを型で表します。
+Haskell の [code: head \[\]] は実行時の例外になりますが、Emet の [code: head] は空のリストでも必ず値を返し、受け取った側が [code: Nothing] の場合を扱うことを型が求めます。
+[code: Maybe] の値の取り出し方は、次の章のパターンマッチで扱います。
+
+[code: :type Nothing] の表示の [code: ?t1] は、まだ決まっていない型を表す変数です。
+[code: Nothing] だけからは、何の型の値が無いのかが決まらないので、型の一部が変数のまま残ります。
+
+@label ch04-operators
+## 演算子の優先順位
+
+Emet の演算子と、その結び付く強さ（優先順位）は次の表のとおりです。
+上の行ほど強く結び付きます。
+
+@caption 演算子の優先順位と結合性（強い順）
+| 順位 | 演算子 | 結合性 |
+|---|---|---|
+| 1 | 関数の適用 [code: f x] | 左 |
+| 2 | [code: **] | 右 |
+| 3 | 単項の [code: -] | 前置 |
+| 4 | [code: *]、[code: /]、[code: %] | 左 |
+| 5 | [code: +]、[code: -] | 左 |
+| 6 | [code: ++]、[code: :] | 右 |
+| 7 | [code: ==]、[code: /=]、[code: <]、[code: <=]、[code: >]、[code: >=] | 結合しない |
+| 8 | [code: &&] | 右（短絡） |
+| 9 | [code: \|\|] | 右（短絡） |
+| 10 | [code: ? :] | 偽の枝で右 |
+
+@listing examples/ch04/ops.repl lang=haskell
+
+@listing examples/ch04/ops.out
+
+[code: 2 + 3 * 4 ** 2] は [code: 2 + (3 * (4 ** 2))] と読まれて 50 になります。
+[code: **] は単項の [code: -] より強いので、[code: -2 ** 2] は [code: -(2 ** 2)] で、[code: -4] です。
+[code: **] は右に結合するので [code: 2 ** 3 ** 2] は [code: 2 ** 9] の 512、[code: -] は左に結合するので [code: 10 - 3 - 2] は 5 です。
+等しくないことを表す演算子は、[code: !=] ではなく [code: /=] です。
+
+[code: &&] と [code: \|\|] だけは、左の値で結果が決まれば右を評価しません（短絡評価）。
+[code: True \|\| div 1 0 == 1] が 0 での割り算の誤りにならないのはこのためです。
+ほかの演算子と関数の引数は、すべて評価してから計算します。
+
+### 比較の連鎖と三項演算子
+
+比較の演算子が「結合しない」とは、比較を続けて書けないことを意味します。
+数学の書き方にならって [code: 1 < x < 3] と書くと、構文の誤りになります。
+
+@listing examples/ch04/chain.emet lang=haskell
+
+@listing examples/ch04/chain.out
+
+診断のコードは E01007 で、[code: emet explain E01007] の説明によれば、比較の連鎖のために用意されたコードです。
+範囲を調べるときは、[code: 1 < x && x < 3] と二つの比較を [code: &&] でつなぎます。
+
+Emet には [code: if] の式がなく、条件で値を選ぶ式は三項演算子[index reading=さんこうえんざんし: 三項演算子] [code: 条件 ? 真のときの値 : 偽のときの値] です。
+三項演算子は偽の枝で右に結合するので、[code: a ? x : b ? y : z] と偽の枝に続けて書けば、条件を順に調べる形になります。
+一方、真の枝に括弧を付けずに三項演算子を入れ子にすることはできません。
+
+@listing examples/ch04/ternary.emet lang=haskell
+
+@listing examples/ch04/ternary.out
+
+[code: sizeOf] は検査を通り、真の枝に入れ子を書いた [code: bad] は E01010 になります。
+真の枝の入れ子は、[code: ?] と [code: :] の対応が目で追いにくくなるので、括弧を付けるか、次の章で扱うガードで書き直します。
+
+@label ch04-exercises
+## 演習問題
+
+@label ex-04-1
+@style exercise
+演習 4.1　次の式の値と型を予想し、REPL で確かめなさい。[code: 7 / 2]、[code: div 7 2]、[code: 3 - 3]、[code: 0.5 + 1]。
+
+@label ex-04-2
+@style exercise
+演習 4.2　[code: div (-9) 4]、[code: mod (-9) 4]、[code: (-9) % 4] の値を求めなさい。[code: div] と [code: mod] の結果から、[code: -9] を復元する式を書きなさい。
+
+@label ex-04-3
+@style exercise
+演習 4.3　文字列 [code: "level"] が前から読んでも後ろから読んでも同じであることを、REPL の一つの式で確かめなさい。
+
+@label ex-04-4
+@style exercise
+演習 4.4　[code: -3 ** 2 + 10 / 4] の値を、演算子の優先順位の表に従って括弧を補ってから求め、REPL で確かめなさい。
+
+@style summary
+Emet の数は任意精度の [code: Nat]、[code: Int]、[code: Rat] で、[code: Nat <: Int <: Rat] の部分型の関係を持ち、浮動小数点数はありません。
+小数のリテラルと [code: /] の結果は正確な有理数で、整数の割り算には [code: div]、[code: mod]、[code: %] を使います。
+[code: String] は [code: List Char] と別の型で、文字列には [code: String] モジュールの関数を使います。
+組、リスト、[code: Maybe] で値をまとめ、[code: head] のように値が無いかもしれない結果は [code: Maybe] で返ります。
+比較は連鎖できず、条件による選択には三項演算子を使います。

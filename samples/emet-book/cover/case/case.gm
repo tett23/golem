@@ -1,0 +1,11 @@
+@import functions/emblem.emet * as emblem
+
+@master case
+
+@emblem.spread
+
+@frame title
+[style ink: Emet プログラミング入門]
+
+@frame spine-title
+[style on-band: Emet プログラミング入門]

@@ -1,0 +1,5 @@
+pub selfApply :: Int -> Int
+selfApply n = go n
+  where {
+    go x = x x
+  }

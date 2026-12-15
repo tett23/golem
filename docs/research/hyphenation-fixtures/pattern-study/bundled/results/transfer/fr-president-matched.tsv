@@ -1,0 +1,41 @@
+word_budget_pt	line_width_pt	label	lines
+23	47	noun	Son pré-|sident
+23	47	verb	Ils pré-|sident
+23	47	noun-shy	Son|prési-|dent
+23	47	noun-both	Son pré-|sident
+23	47	verb-shy	Ils pré-|sident
+29	53	noun	Son pré-|sident
+29	53	verb	Ils pré-|sident
+29	53	noun-shy	Son|prési-|dent
+29	53	noun-both	Son pré-|sident
+29	53	verb-shy	Ils pré-|sident
+32	56	noun	Son|président
+32	56	verb	Ils|président
+32	56	noun-shy	Son|président
+32	56	noun-both	Son|président
+32	56	verb-shy	Ils|président
+35	59	noun	Son|président
+35	59	verb	Ils|président
+35	59	noun-shy	Son|président
+35	59	noun-both	Son|président
+35	59	verb-shy	Ils|président
+37	61	noun	Son|président
+37	61	verb	Ils|président
+37	61	noun-shy	Son|président
+37	61	noun-both	Son|président
+37	61	verb-shy	Ils|président
+39	63	noun	Son|président
+39	63	verb	Ils|président
+39	63	noun-shy	Son|président
+39	63	noun-both	Son|président
+39	63	verb-shy	Ils|président
+45	69	noun	Son|président
+45	69	verb	Ils|président
+45	69	noun-shy	Son|président
+45	69	noun-both	Son|président
+45	69	verb-shy	Ils|président
+55	79	noun	Son président
+55	79	verb	Ils président
+55	79	noun-shy	Son président
+55	79	noun-both	Son président
+55	79	verb-shy	Ils président

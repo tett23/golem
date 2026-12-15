@@ -1,0 +1,146 @@
+<command name="load preflight profile" description="Load preflight profile from the specified file.">
+<parameter name="from" description="The InDesign preflight profile file or InDesign document.">
+<result type="preflight profile" description="The preflight profile that is loaded.">
+----
+<command name="package" description="Packages the document.">
+<direct-parameter type="document">
+<parameter name="to" description="The folder, alias, or path in which to place the packaged files.">
+<parameter name="copying fonts" type="boolean" description="If true, copies fonts used in the document to the package folder.">
+<parameter name="copying linked graphics" type="boolean" description="If true, copies linked graphics files to the package folder.">
+<parameter name="copying profiles" type="boolean" description="If true, copies color profiles to the package folder.">
+<parameter name="updating graphics" type="boolean" description="If true, updates graphics links to the package folder. ">
+<parameter name="including hidden layers" type="boolean" description="If true, copies fonts and links from hidden layers to the package.">
+<parameter name="ignore preflight errors" type="boolean" description="If true, ignores preflight errors and proceeds with the packaging. If false, cancels the packaging when errors exist.">
+<parameter name="creating report" type="boolean" description="If true, creates a package report that includes printing instructions, print settings, lists of fonts, links and required inks, and other information.">
+<parameter name="include idml" type="boolean" optional="yes" description="If true, generates and includes IDML in the package folder.">
+<parameter name="include pdf" type="boolean" optional="yes" description="If true, generates and includes PDF in the package folder.">
+<parameter name="pdf style" type="text" optional="yes" description="If specified and PDF is to be included, use this style for PDF export if it is valid, otherwise use the last used PDF preset.">
+<parameter name="use document hyphenation exceptions only" type="boolean" optional="yes" description="If this option is selected, InDesign flags this document so that it does not reflow when someone else opens or edits it on a com
+<parameter name="version comments" type="text" optional="yes" description="The comments for the version.">
+<parameter name="force save" type="boolean" optional="yes" description="If true, forcibly saves a version. Can accept: boolean (Default: FALSE).">
+<result type="boolean" description="True if the packaging was successful.">
+<command name="package UCF" description="Package a folder into a UCF file.">
+----
+<command name="package" description="Packages the document.">
+<direct-parameter type="book">
+<parameter name="to" description="The folder, alias, or path in which to place the packaged files.">
+<parameter name="copying fonts" type="boolean" description="If true, copies fonts used in the document to the package folder.">
+<parameter name="copying linked graphics" type="boolean" description="If true, copies linked graphics files to the package folder.">
+<parameter name="copying profiles" type="boolean" description="If true, copies color profiles to the package folder.">
+<parameter name="updating graphics" type="boolean" description="If true, updates graphics links to the package folder. ">
+<parameter name="including hidden layers" type="boolean" description="If true, copies fonts and links from hidden layers to the package.">
+<parameter name="ignore preflight errors" type="boolean" description="If true, ignores preflight errors and proceeds with the packaging. If false, cancels the packaging when errors exist.">
+<parameter name="creating report" type="boolean" description="If true, creates a package report that includes printing instructions, print settings, lists of fonts, links and required inks, and other information.">
+<parameter name="include idml" type="boolean" optional="yes" description="If true, generates and includes IDML in the package folder.">
+<parameter name="include pdf" type="boolean" optional="yes" description="If true, generates and includes PDF in the package folder.">
+<parameter name="pdf style" type="text" optional="yes" description="If specified and PDF is to be included, use this style for PDF export if it is valid, otherwise use the last used PDF preset.">
+<parameter name="use document hyphenation exceptions only" type="boolean" optional="yes" description="If this option is selected, InDesign flags this document so that it does not reflow when someone else opens or edits it on a com
+<parameter name="version comments" type="text" optional="yes" description="The comments for the version.">
+<parameter name="force save" type="boolean" optional="yes" description="If true, forcibly saves a version. Can accept: boolean (Default: FALSE).">
+<result type="boolean" description="True if the packaging was successful.">
+<command name="preflight" description="Preflight a book and optionally save the resulting report.">
+<direct-parameter type="specifier" description="Supported by the following objects: book, book content.">
+<parameter name="to" optional="yes" description="The preflight report to save to.">
+<parameter name="auto open" type="boolean" optional="yes" description="If true, automatically open the report after creation. Can accept: boolean (Default: FALSE).">
+<command name="remove event listener" description="Removes the event listener.">
+<direct-parameter type="specifier" description="Supported by the following objects: book, book content.">
+<parameter name="event type" type="text" description="The registered event type.">
+<parameter name="handler" type="any" description="The registered event handler. Can accept: alias or string or JavaScript Function.">
+<parameter name="captures" type="boolean" optional="yes" description="This parameter is obsolete. Can accept: boolean (Default: FALSE).">
+----
+<class name="preflight book option" description="Preflight book options.">
+<element type="event">
+<element type="event listener">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="object reference" type="preflight book option" access="r" description="An object reference for the object.">
+<property name="parent" type="specifier" access="r" description="The parent of the preflight book option (a application or book). Can return: application or book.">
+<property name="preflight include nonprinting objects" type="boolean" description="If true, include objects that do not print when preflighting.">
+<property name="preflight include objects on pasteboard" type="boolean" description="If true, include objects on pasteboard when preflighting.">
+<property name="preflight profile policy" type="pfDE" description="The policy for preflighting applied when opening a document or book, whether to use embedded profile or the another profile when the preflight is turned on.">
+<property name="preflight scope" type="any" description="The pages or documents to preflight, specified either as an enumeration or a string. To specify a range, separate page numbers in the string with a hyphen (-). To specify se
+<property name="preflight which layers" type="pfLE" description="Which layers to preflight.">
+<property name="preflight Working Profile" type="any" description="The working preflight profile. Can return: preflight profile or string.">
+<property name="properties" type="record" description="A property that allows setting of several properties at the same time.">
+<class name="preflight option" description="Preflight options.">
+<element type="event">
+<element type="event listener">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="object reference" type="preflight option" access="r" description="An object reference for the object.">
+<property name="parent" type="specifier" access="r" description="The parent of the preflight option (a application or document). Can return: application or document.">
+<property name="preflight embed working profile" type="boolean" description="If true, embed working profile when creating new document.">
+<property name="preflight include nonprinting objects" type="boolean" description="If true, include objects that do not print when preflighting.">
+<property name="preflight include objects on pasteboard" type="boolean" description="If true, include objects on pasteboard when preflighting.">
+<property name="preflight off" type="boolean" description="If true, preflight is turned off for all documents or for this document.">
+<property name="preflight profile policy" type="pfDE" description="The policy for preflighting applied when opening a document or book, whether to use embedded profile or the another profile when the preflight is turned on.">
+<property name="preflight scope" type="any" description="The pages or documents to preflight, specified either as an enumeration or a string. To specify a range, separate page numbers in the string with a hyphen (-). To specify se
+<property name="preflight which layers" type="pfLE" description="Which layers to preflight.">
+<property name="preflight Working Profile" type="any" description="The working preflight profile. Can return: preflight profile or string.">
+----
+<class name="preflight process" description="An active preflight process." plural="preflight processes">
+<element type="event">
+<element type="event listener">
+<property name="aggregated results" type="any" access="r" description="The aggregated results found by the process. Can return: Ordered list containing document name:string, profile name:string, results:list of Ordered list contai
+<property name="applied profile" type="preflight profile" access="r" description="The preflight profile the process is using.">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="description" type="text" access="r" description="The description of the preflight process.">
+<property name="index" type="integer" access="r" description="The index of the preflight process within its containing object.">
+<property name="object reference" type="preflight process" access="r" description="An object reference for the object.">
+<property name="parent" type="specifier" access="r" description="The parent of the preflight process (a application).">
+<property name="process inventory" type="text" access="r" description="A string containing a description of all elements visited by the process.">
+<property name="process results" type="text" access="r" description="The results found by the process as a large string.">
+<property name="properties" type="record" description="A property that allows setting of several properties at the same time.">
+<property name="target object" type="document" access="r" description="The target document the process is inspecting.">
+<class name="preflight profile" description="A preflight profile." plural="preflight profiles">
+<element type="event">
+<element type="event listener">
+<element type="preflight profile rule">
+<element type="preflight rule instance">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="description" type="text" description="The description of the preflight profile.">
+<property name="id" type="integer" access="r" description="The unique ID of the preflight profile.">
+<property name="index" type="integer" access="r" description="The index of the preflight profile within its containing object.">
+<property name="label" type="text" description="A property that can be set to any string.">
+<property name="name" type="text" description="The name of the preflight profile.">
+<property name="object reference" type="preflight profile" access="r" description="An object reference for the object.">
+<property name="parent" type="specifier" access="r" description="The parent of the preflight profile (a application or document). Can return: application or document.">
+<property name="properties" type="record" description="A property that allows setting of several properties at the same time.">
+<class name="preflight profile rule" description="A preflight profile rule." plural="preflight profile rules">
+<element type="event">
+<element type="event listener">
+<element type="rule data object">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="description" type="text" access="r" description="The description of the preflight profile rule.">
+<property name="flag" type="rFEn" description="Indicates whether or not the preflight rule is disabled, set for error, warning, or information level feedback.">
+<property name="id" type="text" access="r" description="The rule ID for this rule.">
+<property name="index" type="integer" access="r" description="The index of the preflight profile rule within its containing object.">
+<property name="label" type="text" description="A property that can be set to any string.">
+<property name="name" type="text" access="r" description="The name of the preflight profile rule.">
+<property name="object reference" type="preflight profile rule" access="r" description="An object reference for the object.">
+<property name="parent" type="preflight profile" access="r" description="The parent of the preflight profile rule (a preflight profile).">
+<property name="properties" type="record" description="A property that allows setting of several properties at the same time.">
+<class name="preflight rule" description="A preflight rule" plural="preflight rules">
+<element type="event">
+<element type="event listener">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="description" type="text" access="r" description="The description of the preflight rule.">
+<property name="full feature" type="boolean" description="If true, the preflight rule is fully supported.">
+<property name="id" type="text" access="r" description="The rule ID for this rule.">
+<property name="index" type="integer" access="r" description="The index of the preflight rule within its containing object.">
+<property name="name" type="text" access="r" description="The name of the preflight rule.">
+<property name="object reference" type="preflight rule" access="r" description="An object reference for the object.">
+<property name="parent" type="specifier" access="r" description="The parent of the preflight rule (a application).">
+<property name="properties" type="record" description="A property that allows setting of several properties at the same time.">
+<class name="preflight rule instance" description="A preflight rule instance." inherits="preflight profile rule" plural="preflight rule instances">
+<element type="event">
+<element type="event listener">
+<element type="rule data object">
+<property name="class" type="type" access="r" description="The class descriptor type.">
+<property name="description" type="text" access="r" description="The description of the preflight rule instance.">
+<property name="flag" type="rFEn" description="Indicates whether or not the preflight rule is disabled, set for error, warning, or information level feedback.">
+<property name="id" type="text" access="r" description="The rule ID for this rule.">
+<property name="index" type="integer" access="r" description="The index of the preflight rule instance within its containing object.">
+<property name="label" type="text" description="A property that can be set to any string.">
+<property name="name" type="text" access="r" description="The name of the preflight rule instance.">
+<property name="object reference" type="preflight rule instance" access="r" description="An object reference for the object.">
+<property name="parent" type="preflight profile" access="r" description="The parent of the preflight rule instance (a preflight profile).">
+----

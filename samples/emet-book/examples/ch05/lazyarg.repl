@@ -1,0 +1,4 @@
+import lazyarg::*
+orElse (Just 5) (div 1 0)
+strictOrElse (Just 5) (div 1 0)
+orElse Nothing 7

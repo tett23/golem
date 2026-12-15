@@ -1,0 +1,347 @@
+{
+  "tag": "fr",
+  "upstreamTag": "fr",
+  "left": 2,
+  "right": 2,
+  "supplied": 1369986,
+  "training": 70000,
+  "development": 4000,
+  "novel": 4000,
+  "selected": "local",
+  "candidates": [
+    {
+      "name": "prior",
+      "training": 92756,
+      "patterns": 653,
+      "validation": [
+        {
+          "words": 32,
+          "gold": 39,
+          "predicted": 55,
+          "fp": 19,
+          "fn": 3,
+          "wordsFP": 16,
+          "wordsFN": 3,
+          "exact": 15
+        },
+        {
+          "words": 4000,
+          "gold": 11581,
+          "predicted": 12564,
+          "fp": 2373,
+          "fn": 1390,
+          "wordsFP": 2000,
+          "wordsFN": 1224,
+          "exact": 1852
+        }
+      ],
+      "loss": 3.6573676158340698
+    },
+    {
+      "name": "local",
+      "training": 70000,
+      "patterns": 2401,
+      "validation": [
+        {
+          "words": 32,
+          "gold": 39,
+          "predicted": 38,
+          "fp": 2,
+          "fn": 3,
+          "wordsFP": 2,
+          "wordsFN": 3,
+          "exact": 27
+        },
+        {
+          "words": 4000,
+          "gold": 11581,
+          "predicted": 11524,
+          "fp": 21,
+          "fn": 78,
+          "wordsFP": 21,
+          "wordsFN": 77,
+          "exact": 3908
+        }
+      ],
+      "loss": 0.34913507756958234
+    },
+    {
+      "name": "mixed",
+      "training": 140000,
+      "patterns": 6549,
+      "validation": [
+        {
+          "words": 32,
+          "gold": 39,
+          "predicted": 45,
+          "fp": 9,
+          "fn": 3,
+          "wordsFP": 8,
+          "wordsFN": 3,
+          "exact": 22
+        },
+        {
+          "words": 4000,
+          "gold": 11581,
+          "predicted": 11147,
+          "fp": 198,
+          "fn": 632,
+          "wordsFP": 196,
+          "wordsFN": 604,
+          "exact": 3248
+        }
+      ],
+      "loss": 1.3708262206664763
+    },
+    {
+      "name": "mixed-strict",
+      "training": 140000,
+      "patterns": 4973,
+      "validation": [
+        {
+          "words": 32,
+          "gold": 39,
+          "predicted": 43,
+          "fp": 8,
+          "fn": 4,
+          "wordsFP": 7,
+          "wordsFN": 4,
+          "exact": 22
+        },
+        {
+          "words": 4000,
+          "gold": 11581,
+          "predicted": 11004,
+          "fp": 141,
+          "fn": 718,
+          "wordsFP": 133,
+          "wordsFN": 685,
+          "exact": 3220
+        }
+      ],
+      "loss": 1.2510788005995674
+    }
+  ],
+  "comparisons": [
+    {
+      "corpus": "heldout",
+      "baseline": {
+        "words": 50,
+        "gold": 68,
+        "predicted": 64,
+        "fp": 3,
+        "fn": 7,
+        "wordsFP": 3,
+        "wordsFN": 6,
+        "exact": 44
+      },
+      "prior": {
+        "words": 50,
+        "gold": 68,
+        "predicted": 85,
+        "fp": 23,
+        "fn": 6,
+        "wordsFP": 23,
+        "wordsFN": 6,
+        "exact": 27
+      },
+      "selected": {
+        "words": 50,
+        "gold": 68,
+        "predicted": 64,
+        "fp": 5,
+        "fn": 9,
+        "wordsFP": 5,
+        "wordsFN": 9,
+        "exact": 41
+      },
+      "alternatives": {
+        "mixed-strict": {
+          "words": 50,
+          "gold": 68,
+          "predicted": 65,
+          "fp": 7,
+          "fn": 10,
+          "wordsFP": 7,
+          "wordsFN": 10,
+          "exact": 36
+        },
+        "mixed": {
+          "words": 50,
+          "gold": 68,
+          "predicted": 70,
+          "fp": 12,
+          "fn": 10,
+          "wordsFP": 12,
+          "wordsFN": 10,
+          "exact": 32
+        }
+      }
+    },
+    {
+      "corpus": "fresh",
+      "baseline": {
+        "words": 3936,
+        "gold": 8082,
+        "predicted": 6751,
+        "fp": 12,
+        "fn": 1343,
+        "wordsFP": 8,
+        "wordsFN": 1286,
+        "exact": 2647
+      },
+      "prior": {
+        "words": 3936,
+        "gold": 8082,
+        "predicted": 8092,
+        "fp": 20,
+        "fn": 10,
+        "wordsFP": 13,
+        "wordsFN": 10,
+        "exact": 3918
+      },
+      "selected": {
+        "words": 3936,
+        "gold": 8082,
+        "predicted": 6816,
+        "fp": 877,
+        "fn": 2143,
+        "wordsFP": 824,
+        "wordsFN": 1862,
+        "exact": 2017
+      },
+      "alternatives": {
+        "mixed-strict": {
+          "words": 3936,
+          "gold": 8082,
+          "predicted": 6482,
+          "fp": 45,
+          "fn": 1645,
+          "wordsFP": 39,
+          "wordsFN": 1452,
+          "exact": 2476
+        },
+        "mixed": {
+          "words": 3936,
+          "gold": 8082,
+          "predicted": 6642,
+          "fp": 58,
+          "fn": 1498,
+          "wordsFP": 50,
+          "wordsFN": 1341,
+          "exact": 2579
+        }
+      }
+    },
+    {
+      "corpus": "confirmation",
+      "baseline": {
+        "words": 3897,
+        "gold": 7996,
+        "predicted": 6624,
+        "fp": 10,
+        "fn": 1382,
+        "wordsFP": 6,
+        "wordsFN": 1321,
+        "exact": 2573
+      },
+      "prior": {
+        "words": 3897,
+        "gold": 7996,
+        "predicted": 7998,
+        "fp": 23,
+        "fn": 21,
+        "wordsFP": 16,
+        "wordsFN": 21,
+        "exact": 3867
+      },
+      "selected": {
+        "words": 3897,
+        "gold": 7996,
+        "predicted": 6670,
+        "fp": 819,
+        "fn": 2145,
+        "wordsFP": 757,
+        "wordsFN": 1843,
+        "exact": 1994
+      },
+      "alternatives": {
+        "mixed-strict": {
+          "words": 3897,
+          "gold": 7996,
+          "predicted": 6423,
+          "fp": 61,
+          "fn": 1634,
+          "wordsFP": 53,
+          "wordsFN": 1435,
+          "exact": 2448
+        },
+        "mixed": {
+          "words": 3897,
+          "gold": 7996,
+          "predicted": 6559,
+          "fp": 72,
+          "fn": 1509,
+          "wordsFP": 63,
+          "wordsFN": 1328,
+          "exact": 2550
+        }
+      }
+    },
+    {
+      "corpus": "novel",
+      "baseline": {
+        "words": 4000,
+        "gold": 11539,
+        "predicted": 11022,
+        "fp": 1111,
+        "fn": 1628,
+        "wordsFP": 1003,
+        "wordsFN": 1363,
+        "exact": 2583
+      },
+      "prior": {
+        "words": 4000,
+        "gold": 11539,
+        "predicted": 12514,
+        "fp": 2424,
+        "fn": 1449,
+        "wordsFP": 2059,
+        "wordsFN": 1249,
+        "exact": 1790
+      },
+      "selected": {
+        "words": 4000,
+        "gold": 11539,
+        "predicted": 11457,
+        "fp": 10,
+        "fn": 92,
+        "wordsFP": 10,
+        "wordsFN": 91,
+        "exact": 3902
+      },
+      "alternatives": {
+        "mixed-strict": {
+          "words": 4000,
+          "gold": 11539,
+          "predicted": 10930,
+          "fp": 162,
+          "fn": 771,
+          "wordsFP": 155,
+          "wordsFN": 731,
+          "exact": 3158
+        },
+        "mixed": {
+          "words": 4000,
+          "gold": 11539,
+          "predicted": 11082,
+          "fp": 225,
+          "fn": 682,
+          "wordsFP": 218,
+          "wordsFN": 649,
+          "exact": 3187
+        }
+      }
+    }
+  ]
+}

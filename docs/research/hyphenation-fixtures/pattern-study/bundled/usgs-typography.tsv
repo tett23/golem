@@ -1,0 +1,9 @@
+word	allowed_positions	forbidden_positions	en-us	utfpatgen-first-en
+nonessential	3	-	8	3,5,8
+preselected	3	-	3,4,5	3,5
+calling	4	-	4	∅
+creation	3	-	3	3,4
+barkeeper	3	-	3	3
+anteater	3	-	∅	∅
+usually	3	1,5	3	3
+tax-supported	-	7	4,7	3,4,7

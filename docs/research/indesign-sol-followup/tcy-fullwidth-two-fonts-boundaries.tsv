@@ -1,0 +1,37 @@
+font	product	variant	form	hang	ruby_mode	pairs	pitch_min	pitch_max	tcy_columns	japanese_comma_columns	breaks	width_range_pt	threshold	body_first_zero	body_first_zero_after_hit	body_last_hit	body_sustained_zero	body_hit_points	body_internal_zero_points	body_upper_positive	ruby_first_zero	ruby_first_zero_after_hit	ruby_last_hit	ruby_sustained_zero	ruby_hit_points	ruby_internal_zero_points	ruby_upper_positive
+KozGoPr6N-Regular	golem	fullwidth	１２３４５６７８	hang	5pt	153	10.0	48.0	1	1	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙	9.4–9.4	64	10.0			10.0	0	0	false	10.0			10.0	0	0	false
+KozGoPr6N-Regular	golem	fullwidth	１２３４５６７８	hang	5pt	153	10.0	48.0	1	1	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙	9.4–9.4	128	10.0			10.0	0	0	false	10.0			10.0	0	0	false
+KozGoPr6N-Regular	golem	fullwidth	１２３４５６７８	hang	5pt	153	10.0	48.0	1	1	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙	9.4–9.4	192	10.0			10.0	0	0	false	10.0			10.0	0	0	false
+KozGoPr6N-Regular	golem	fullwidth	１２３４５６７８	nohang	5pt	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	9.3–9.4	64	10.0			10.0	0	0	false	13.25	13.25	14.0	14.25	16	1	false
+KozGoPr6N-Regular	golem	fullwidth	１２３４５６７８	nohang	5pt	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	9.3–9.4	128	10.0			10.0	0	0	false	13.25	13.25	14.0	14.25	16	1	false
+KozGoPr6N-Regular	golem	fullwidth	１２３４５６７８	nohang	5pt	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	9.3–9.4	192	10.0			10.0	0	0	false	13.25	13.25	14.0	14.25	16	1	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	hang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	64	41.75	41.75	41.5	41.75	127	0	false	17.0	17.0	45.25	45.5	117	25	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	hang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	128	42.0	42.0	41.75	42.0	128	0	false	17.0	17.0	45.25	45.5	118	24	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	hang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	192	42.0	42.0	41.75	42.0	128	0	false	17.25	17.25	45.25	45.5	119	23	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	hang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	64	41.75	41.75	41.5	41.75	127	0	false	15.25	15.25	44.5	44.75	111	28	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	hang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	128	42.0	42.0	41.75	42.0	128	0	false	15.25	15.25	44.75	45.0	113	27	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	hang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	192	42.0	42.0	41.75	42.0	128	0	false	15.25	15.25	44.75	45.0	114	26	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	nohang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	64	41.75	41.75	41.5	41.75	127	0	false	17.0	17.0	45.25	45.5	117	25	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	nohang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	128	42.0	42.0	41.75	42.0	128	0	false	17.0	17.0	45.25	45.5	118	24	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	nohang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	192	42.0	42.0	41.75	42.0	128	0	false	17.25	17.25	45.25	45.5	119	23	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	nohang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	64	41.75	41.75	41.5	41.75	127	0	false	15.25	15.25	44.5	44.75	111	28	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	nohang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	128	42.0	42.0	41.75	42.0	128	0	false	15.25	15.25	44.75	45.0	113	27	false
+KozGoPr6N-Regular	indesign	fullwidth	１２３４５６７８	nohang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	192	42.0	42.0	41.75	42.0	128	0	false	15.25	15.25	44.75	45.0	114	26	false
+HiraginoSans-W3	golem	fullwidth	１２３４５６７８	hang	5pt	153	10.0	48.0	1	1	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙	9.4–9.4	64	10.0			10.0	0	0	false	10.0			10.0	0	0	false
+HiraginoSans-W3	golem	fullwidth	１２３４５６７８	hang	5pt	153	10.0	48.0	1	1	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙	9.4–9.4	128	10.0			10.0	0	0	false	10.0			10.0	0	0	false
+HiraginoSans-W3	golem	fullwidth	１２３４５６７８	hang	5pt	153	10.0	48.0	1	1	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙	9.4–9.4	192	10.0			10.0	0	0	false	10.0			10.0	0	0	false
+HiraginoSans-W3	golem	fullwidth	１２３４５６７８	nohang	5pt	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	9.3–9.4	64	10.0			10.0	0	0	false	14.0	14.0	13.75	14.0	16	0	false
+HiraginoSans-W3	golem	fullwidth	１２３４５６７８	nohang	5pt	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	9.3–9.4	128	10.0			10.0	0	0	false	14.0	14.0	13.75	14.0	16	0	false
+HiraginoSans-W3	golem	fullwidth	１２３４５６７８	nohang	5pt	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	9.3–9.4	192	10.0			10.0	0	0	false	14.0	14.0	13.75	14.0	16	0	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	hang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	64	41.25	41.25	41.0	41.25	125	0	false	17.0	17.0	44.5	44.75	111	28	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	hang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	128	41.25	41.25	41.0	41.25	125	0	false	17.0	17.0	44.75	45.0	113	27	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	hang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	192	41.5	41.5	41.25	41.5	126	0	false	17.0	17.0	44.75	45.0	117	23	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	hang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	64	41.25	41.25	41.0	41.25	125	0	false	15.25	15.25	45.75	46.0	112	32	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	hang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	128	41.25	41.25	41.0	41.25	125	0	false	15.25	15.25	46.0	46.25	114	31	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	hang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	192	41.5	41.5	41.25	41.5	126	0	false	15.5	15.5	46.0	46.25	117	28	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	nohang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	64	41.25	41.25	41.0	41.25	125	0	false	17.0	17.0	44.5	44.75	111	28	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	nohang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	128	41.25	41.25	41.0	41.25	125	0	false	17.0	17.0	44.75	45.0	113	27	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	nohang	60	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙	74.5–74.5	192	41.5	41.5	41.25	41.5	126	0	false	17.0	17.0	44.75	45.0	117	23	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	nohang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	64	41.25	41.25	41.0	41.25	125	0	false	15.25	15.25	45.75	46.0	112	32	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	nohang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	128	41.25	41.25	41.0	41.25	125	0	false	15.25	15.25	46.0	46.25	114	31	false
+HiraginoSans-W3	indesign	fullwidth	１２３４５６７８	nohang	off	153	10.0	48.0	2	2	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙	74.5–74.5	192	41.5	41.5	41.25	41.5	126	0	false	15.5	15.5	46.0	46.25	117	28	false

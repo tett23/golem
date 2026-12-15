@@ -1,0 +1,14 @@
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+pub sub :: Int -> Int -> Int
+sub a b = a - b
+
+pub isEven :: Int -> Bool
+isEven n = n % 2 == 0
+
+pub twice :: (a -> a) -> a -> a
+twice f x = f (f x)
+
+pub addTen :: Int -> Int
+addTen = add 10

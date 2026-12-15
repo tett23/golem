@@ -1,0 +1,242 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-data
+# データ型
+
+@style door-lead
+自分で作った型の、すべての場合を覆えているか。
+
+@door.art 6
+
+@page-break
+
+@master body-2
+
+@label ch06-data
+## data で型を作る
+
+ここまでの章では、数、文字列、リストのように、言語が用意した型だけを使ってきました。
+扱う対象が「信号の色」や「図形」のように決まった種類の集まりであるときは、[code: data][index reading=でーた: data] の宣言で新しい型を作ります。
+
+いちばん単純な [code: data] の宣言は、型の名前と、その型の値の候補を [code: \|] で区切って並べたものです。
+
+@caption 信号の色の型
+@listing examples/ch06/light.emet lang=haskell
+
+[code: Light] が新しい型の名前で、[code: Red]、[code: Yellow]、[code: Green] がその型の値です。
+この値の名前をコンストラクタ[index reading=こんすとらくた: コンストラクタ]と呼びます。
+型の名前とコンストラクタの名前は大文字で始め、関数や変数の名前は小文字で始めます。
+末尾の [code: deriving (Eq, Ord, Show)] の働きは、後の項で説明します。
+
+@listing examples/ch06/light.cmd lang=sh
+
+@listing examples/ch06/light.out
+
+コンストラクタは、値を持つこともできます。
+円は半径を、長方形は幅と高さを持つ図形の型は、次のように書けます。
+
+@caption 図形の型
+@listing examples/ch06/shapes.emet lang=haskell
+
+[code: Circle Rat] は、[code: Circle] が [code: Rat] の値を一つ持つことを表します。
+[code: Shape] の値を受け取る関数は、パターンマッチでコンストラクタごとに場合を分け、持っている値を取り出します。
+このように、いくつかの形のどれか一つである型を、代数的データ型[index reading=だいすうてきでーたがた: 代数的データ型]と呼びます。
+
+@listing examples/ch06/shapes.repl lang=haskell
+
+@listing examples/ch06/shapes.out
+
+[code: :type Circle] の表示から、コンストラクタ [code: Circle] は [code: Rat] を受け取って [code: Shape] を返す関数でもあることが分かります。
+そのため、コンストラクタも普通の関数と同じく、部分適用したり高階関数に渡したりできます。
+[code: map area \[Circle 1, Rect 2 2\]] のように、同じ型の値であれば、形の違う値を一つのリストに入れられます。
+
+### deriving
+
+[code: deriving][index reading=でらいびんぐ: deriving] は、等しいかどうかの比較（[code: Eq]）、大小の比較（[code: Ord]）、文字列への変換（[code: Show]）を、型の定義から自動で作らせる指定です。
+[code: Light] は [code: Ord] を導出しているので、[code: Red < Green] が比べられます。
+大小の順は、コンストラクタを宣言に並べた順です。
+[code: show] が返す文字列は、コンストラクタの名前と、持っている値を空白で区切って並べた形です。
+
+[code: deriving] を書かない型の値は、[code: ==] で比べられません。
+
+@listing examples/ch06/noderiving.emet lang=haskell
+
+@listing examples/ch06/noderiving.out
+
+E02114 は、[code: Coin] の型に [code: Eq] の実装（インスタンス）が無いことを示しています。
+[code: Eq] や [code: Show] は型クラスと呼ばれる仕組みで、[code: deriving] を使わずに自分で実装を書くこともできます。
+型クラスは第[ref-number ch-classes]章で扱います。
+
+[code: deriving] は、[code: data] の宣言と同じ行に書きます。
+Haskell のように次の行に字下げして書くと、[code: deriving] の前の改行が宣言の区切りとして読まれ、構文の誤りになります。
+
+@listing examples/ch06/deriving-newline.emet lang=haskell
+
+@listing examples/ch06/deriving-newline.out
+
+Emet の構文は字下げに依存しないので、行頭の字下げは宣言が続いていることを示しません。
+宣言を次の行へ続けられるのは、行末に演算子や [code: =] があるときと、括弧の中にいるときです。
+
+@label ch06-records
+## レコード
+
+コンストラクタが持つ値が増えると、[code: Book "Emet" 200 3000] のような書き方では、どの値が何を表すかが読み取りにくくなります。
+値に名前（フィールド）を付けたコンストラクタを、レコード[index reading=れこーど: レコード]と呼びます。
+
+@caption 本のレコード
+@listing examples/ch06/book.emet lang=haskell
+
+レコードの型の宣言では、コンストラクタの後ろの波括弧の中に [code: フィールド名 :: 型] をカンマで区切って並べます。
+レコードの値は [code: Book { title = "Emet", pages = 200, price = 3000 }] のように、フィールドの名前を付けて作ります。
+フィールドの値は [code: b.title] のように、値の後ろに [code: .] とフィールドの名前を続けて取り出します。
+パターンでは [code: (Book { title = t, pages = p })] のように、必要なフィールドだけを書いて取り出せます。
+
+@listing examples/ch06/book.repl lang=haskell
+
+@listing examples/ch06/book.out
+
+REPL の入力では、同じ本の値を何度も書かずに済むよう、型の宣言を付けて [code: emet] という名前の値を定義しています。
+[code: show] で表示すると、レコードもフィールドの名前を省いた位置の並びで表示されます。
+レコードのコンストラクタは、フィールドの名前を使わずに [code: Book "Emet" 200 3000] のように位置で値を渡しても作れて、二つの作り方の値は等しくなります。
+
+Emet の値は変更できないので、[code: discount] は既存の本の値を書き換えるのではなく、値段だけが違う新しい本の値を作って返します。
+この版の Emet には、Haskell の [code: b { price = 2 }] のように一部のフィールドだけを差し替える書き方が無く、書くと構文の誤りになるので、[code: discount] のようにすべてのフィールドを書きます。
+波括弧の中では改行が空白として扱われるので、フィールドが多いときは一つずつ行を分けて書けます。
+
+@label ch06-maybe-either
+## Maybe と Either
+
+第[ref-number ch-values]章で見た [code: Maybe] も、標準ライブラリの中で [code: data] で宣言された型です。
+その宣言は [code: data Maybe a = Nothing \| Just a] で、[code: a] は「何かの型」を表す型の引数です。
+[code: Maybe Int] では [code: a] が [code: Int] になり、[code: Just] が [code: Int] の値を一つ持ちます。
+
+[code: Maybe] は値が無いことしか表せないので、なぜ無いのかを伝えたいときは [code: Either][index reading=いざー: Either] を使います。
+[code: Either] は [code: data Either a b = Left a \| Right b] と宣言された型で、慣習として [code: Right] に成功したときの値を、[code: Left] に失敗の理由を入れます。
+
+@caption 文字列からページ数を読む
+@listing examples/ch06/parse.emet lang=haskell
+
+@listing examples/ch06/parse.repl lang=haskell
+
+@listing examples/ch06/parse.out
+
+[code: String.toNat] は、文字列が自然数として読めれば [code: Just] を、読めなければ [code: Nothing] を返します。
+[code: parsePages] はそれを [code: case] で受けて、0 と数でない文字列とを別の理由の [code: Left] にしています。
+[code: Maybe] から値を取り出す [code: fromMaybe] や、[code: Either] のリストから [code: Left] だけを集める [code: Either.lefts] のように、二つの型を扱う関数が標準ライブラリにそろっています。
+[code: fromMaybe] は修飾なしで呼べますが、[code: lefts] は修飾なしでは見つからず、[code: Either.lefts] と書く必要がありました。
+
+@label ch06-recursive
+## 再帰的なデータ型
+
+コンストラクタが持つ値の型に、宣言している型そのものを書くこともできます。
+このような型を再帰的なデータ型[index reading=さいきてきなでーたがた: 再帰的なデータ型]と呼びます。
+二分探索木を例にします。
+
+@caption 二分探索木
+@listing examples/ch06/tree.emet lang=haskell
+
+[code: Tree a] は、空の木 [code: Leaf] か、左の部分木、値、右の部分木を持つ [code: Node] のどちらかです。
+[code: Node] が [code: Tree a] を二つ持つので、木は好きなだけ深くできます。
+再帰的な型を扱う関数は、型の形に沿って再帰で書くのが自然です。
+[code: toList] は左の部分木、値、右の部分木の順にリストを作り、[code: depth] は左右の深いほうに 1 を足します。
+
+@listing examples/ch06/tree.repl lang=haskell
+
+@listing examples/ch06/tree.out
+
+[code: insert] は小さい値を左、大きい値を右へ入れ、同じ値は入れないので、[code: toList] の結果は並べ替えられて重複の無いリストになります。
+[code: \[1, 2, 3, 4\]] の順に入れた木は右にだけ伸びるので、深さは 4 です。
+[code: fromList] で使っている [code: foldl] は、[code: Tree Int] と [code: Int] を受け取る関数を求めるので、引数の順が逆の [code: insert] の代わりに [code: insertInto] を定義して渡しています。
+リストも、標準ライブラリの中では空のリストと「先頭と残り」からなる再帰的な型として扱われています。
+
+@label ch06-exhaustive
+## 網羅性の検査
+
+パターンマッチで場合を分けるとき、[code: emet] はすべての場合が覆われているか（網羅性[index reading=もうらせい: 網羅性]）と、決して使われない選択肢が無いかを検査します。
+誤りを三つ含む次のファイルで、検査の結果を見ます。
+
+@listing examples/ch06/missing.emet lang=haskell
+
+@listing examples/ch06/missing.out
+
+一つめの [code: next] は、[code: case] の選択肢に [code: Yellow] がありません。
+E02103[index reading=いーぜろにいちぜろさん: E02103] の診断は、欠けているパターンとして [code: Yellow] を具体的に挙げています。
+二つめの [code: both] は、二つの引数の組み合わせのうち、[code: Just False] と [code: Nothing] の組が覆われていないことを示しています。
+欠けている組み合わせはほかにもありますが、診断は具体例を一つ示します。
+
+三つめの [code: name] は、どんな値とも一致する [code: _] の選択肢の後ろに [code: Red] を書いているので、[code: Red] の選択肢は決して使われません。
+これは誤りではなく、警告の E07100 です。
+選択肢は上から順に調べられるので、特定の場合を先に、[code: _] を最後に書きます。
+
+網羅性の検査があると、型にコンストラクタを足したときに、場合分けを直す必要のある関数を [code: emet] がすべて挙げてくれます。
+[code: Shape] に三角形を足せば、[code: area] の等式が足りないことが E02103 として報告されます（演習 6.1）。
+
+@need-lines 10
+@style column-head
+COLUMN　Maranget のアルゴリズム
+
+@style column
+:::
+パターンの網羅性の検査は、単純に見えて難しい問題です。
+引数が複数あり、パターンが入れ子になると、覆われていない組み合わせは、コンストラクタの数の積で増えていきます。
+
+tett23/emet の仕様書は、網羅性と到達できない選択肢の検査に、Maranget のベクトル有用性のアルゴリズム[cite maranget2007]を使うと書いています。
+このアルゴリズムは、パターンの並び（ベクトル）が、それより前の行のパターンでは一致しない値と一致しうるか（有用か）を判定する手続きを中心に組み立てられています。
+「すべての値と一致する [code: _] の並びを最後に足したとき、それが有用か」を調べれば網羅性が、ある選択肢がそれより前の選択肢に対して有用でないかを調べれば到達できない選択肢が分かります。
+有用であるときには、一致する値の例も作れるので、[code: Just False Nothing] のような欠けている場合の具体例を診断に載せられます。
+
+OCaml の処理系の警告も、同じ論文の考え方に基づいています。
+Emet の [code: case] とパターンの診断が具体的な例を挙げるのは、この性質のおかげです。
+:::
+
+@label ch06-preview
+## GADT と精製型
+
+Emet の [code: data] には、ここまでの形のほかに、コンストラクタごとに結果の型を書き分ける形があります。
+これを GADT[index reading=じーえーでぃーてぃー: GADT]（一般化代数的データ型）と呼びます。
+小さな式の言語を例に、形だけを見ておきます。
+
+@caption 型の付いた式の木（GADT）
+@listing examples/ch06/expr.emet lang=haskell
+
+@listing examples/ch06/expr.out
+
+[code: IntLit] は [code: Expr Int] を、[code: BoolLit] は [code: Expr Bool] を作るので、[code: Add] に [code: BoolLit True] を渡すような式は、型の検査の段階で退けられます。
+[code: eval] の結果の型 [code: a] は、パターンが一致したコンストラクタによって [code: Int] にも [code: Bool] にもなります。
+
+型には、値が満たすべき条件を書き添えることもできます。
+[code: {k :: Int \| k > 0}] は、「0 より大きい [code: Int]」という型で、精製型[index reading=せいせいがた: 精製型]と呼びます。
+
+@listing examples/ch06/refine.emet lang=haskell
+
+@listing examples/ch06/refine.out
+
+[code: positive 3] は検査を通り、[code: positive 0] は E02111 で退けられています。
+GADT と精製型が型の検査の中でどう扱われるかは第[ref-number ch-theory]章で、[code: deriving] が使う型クラスは第[ref-number ch-classes]章で扱います。
+
+@label ch06-exercises
+## 演習問題
+
+@label ex-06-1
+@style exercise
+演習 6.1　[code: Shape] に、底辺と高さを持つ三角形 [code: Triangle Rat Rat] を足しなさい。[code: area] を直す前に [code: emet lint] を動かして診断を確かめ、それから [code: area] を直しなさい。
+
+@label ex-06-2
+@style exercise
+演習 6.2　[code: Tree Int] のすべての値の合計を求める関数 [code: sumTree :: Tree Int -> Int] を書きなさい。
+
+@label ex-06-3
+@style exercise
+演習 6.3　[code: Book] の値段に 10% の消費税を加えた本を返す関数 [code: withTax :: Book -> Book] を書きなさい。
+
+@label ex-06-4
+@style exercise
+演習 6.4　0 で割ろうとしたときに [code: Left "division by zero"] を、そうでなければ [code: Right] に商を入れて返す [code: safeDiv :: Int -> Int -> Either String Int] を書きなさい。商は [code: div] で求めます。
+
+@style summary
+[code: data] の宣言で、コンストラクタを [code: \|] で並べた代数的データ型を作り、パターンマッチでコンストラクタごとに場合を分けます。
+[code: deriving] は宣言と同じ行に書き、比較や表示の実装を自動で作らせます。
+レコードはフィールドに名前を付けたコンストラクタで、[code: b.title] のように値を取り出し、変更の代わりに新しい値を作ります。
+値が無いことは [code: Maybe] で、失敗の理由は [code: Either] で表し、木のような再帰的な構造も [code: data] で書けます。
+[code: emet] はパターンの網羅性と到達できない選択肢を検査し、欠けている場合を具体的に示します。

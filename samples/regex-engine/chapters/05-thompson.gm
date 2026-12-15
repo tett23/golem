@@ -1,0 +1,308 @@
+@import functions/art.emet * as art
+@import functions/diagram.emet * as dg
+
+@master opener
+@label ch-thompson
+# Thompson の構成と NFA の模擬
+
+@nonumber
+@art.opener 5
+
+@style lead
+第[ref-number ch-automata]章で、正規表現から ε-NFA を組み立てられることを見た。
+組み立てた ε-NFA は非決定性の機械なので、そのままでは計算機の上で動かない。
+この章では、構文木を命令の列に翻訳し、可能な状態をすべて同時に追う方法で動かす。
+こうして作るエンジンは、どんなパターンと入力に対しても、入力の長さに比例する手間で答えを出す。
+
+@page-break
+@master body
+
+## 命令の列という表し方
+
+ε-NFA を計算機の上に表すには、いくつかの書き方がある。
+状態を節点、遷移を辺とするグラフをそのまま作ってもよいし、遷移関数を表にしてもよい。
+本書では、状態を命令と見なし、ε-NFA 全体を命令の列として書く。
+この書き方を選ぶのは、一致の位置を記録する仕掛けを、命令を一種類足すだけで入れられるからである（その命令 [code: Save] は本章から置いておき、第8章で使う）。
+
+命令の列で正規表現を表す発想は古い。
+Thompson の 1968 年の論文は、正規表現を IBM 7094 の機械語に翻訳し、その機械語を走らせて照合した[cite thompson1968]。
+Cox は Thompson の方式を解説した記事で、McNaughton と Yamada の構成が DFA を作ったのに対し、Thompson の構成は機械語を作ったと対比している[cite cox2007]。
+本書の命令は機械語ではなく、Rust の列挙型の値である。
+Cox がのちの記事で「仮想機械による方法」として説明した形[cite cox2009]に近い。
+
+命令は七種類ある。
+
+@label lst-thompson-inst
+@caption 命令と命令の列（nfa.rs）
+@listing code/src/nfa.rs lines=10...33 lang=rust numbers=true
+
+命令の列の各命令が、ε-NFA の一つの状態にあたる。
+[code: Char] と [code: Class] は文字を一つ読んで次の命令へ進む遷移で、第[ref-number ch-automata]章の図の、文字のラベルの付いた矢印にあたる。
+[code: Jmp] と [code: Split] は文字を読まずに進む ε 遷移で、[code: Split] だけが二本の矢印を出す。
+[code: Match] は受理状態である。
+[code: Assert] と [code: Save] は第[ref-number ch-automata]章の ε-NFA にない命令で、どちらも文字を読まずに次へ進む。
+[code: Assert] は、その位置で表明が成り立つときだけ進める ε 遷移である。
+[code: Save] は ε 遷移のついでに今の位置を記録するが、記録した値を使うのは第8章になってからで、この章では単なる ε 遷移として扱う。
+
+命令の列では、ほとんどの遷移の行き先が「次の命令」である。
+グラフで書けば辺を一本ずつ持たせる必要があるところを、命令の並び順が肩代わりしている。
+行き先を明示するのは、[code: Jmp] と [code: Split] の飛び先だけである。
+
+[code: a*b] を翻訳した命令の列で、この対応を確かめる。
+
+@dg.states 7 [= [6]] [= [[0,1],[1,2],[1,4],[2,3],[3,1],[4,5],[5,6]]]
+
+@style caption
+図 5.1　[code: a*b] の命令の列を状態の図にしたもの。状態は左から命令の番号 0〜6 にあたる q[style sub: 0]〜q[style sub: 6] で、q[style sub: 6] が受理状態。q[style sub: 2] から q[style sub: 3] への矢印が a、q[style sub: 4] から q[style sub: 5] への矢印が b を読む遷移で、ほかはすべて ε 遷移である。q[style sub: 1] から上の弧で q[style sub: 4] へ、q[style sub: 3] から下の弧で q[style sub: 1] へ戻る。
+
+```text
+0: save 0
+1: split 2, 4
+2: char a
+3: jmp 1
+4: char b
+5: save 1
+6: match
+```
+
+図5.1 の q[style sub: 1] が [code: *] の分かれ道である。
+q[style sub: 2] に進めば [code: a] をもう一つ読み、q[style sub: 3] から q[style sub: 1] に戻ってもう一度分かれる。
+q[style sub: 4] に進めば繰り返しを抜けて [code: b] を読みに行く。
+[code: split 2, 4] の二つの飛び先のうち、先に書いた 2 を優先するという約束も、この命令に込めてある。
+優先の約束はこの章の照合には効かず、第8章でどの一致を返すかを決めるときに効いてくる。
+
+## 断片をつなぐ
+
+Thompson の構成[index reading=とんぷそんのこうせい: Thompson の構成]は、構文木の葉から根へ向かって、小さな機械をつないで大きな機械を作る。
+命令の列でいえば、各節点の翻訳は「入口が先頭にあり、出口が末尾のすぐ後ろにある命令の断片」になる。
+この形を守っておけば、連結の翻訳は二つの断片を並べて置くだけで済む。
+前の断片の出口が、そのまま後ろの断片の入口になるからである。
+
+和と繰り返しは、断片の前後に [code: split] と [code: jmp] を置いてつなぐ。
+[italic: e][style sub: 1] と [italic: e][style sub: 2] の断片を L[style sub: 1]、L[style sub: 2] と書くと、三つの基本の形は次のようになる（[code: <e1>] は [italic: e][style sub: 1] の断片を置く場所を表す）。
+
+```text
+e1|e2:     split L1, L2    e*:  L0: split L1, L2
+       L1: <e1>                 L1: <e>
+           jmp L3                   jmp L0
+       L2: <e2>                 L2:
+       L3:
+e?:        split L1, L2
+       L1: <e>
+       L2:
+```
+
+どの形でも、入口は先頭の命令、出口は末尾の次の位置であり、断片の形の約束は保たれている。
+[code: e+] は [code: e] の断片のあとに [code: e*] の断片を続け、[code: e{n,m}] は [code: e] を [italic: n] 回並べてから [code: e?] を [italic: m] − [italic: n] 回続ける。
+第[ref-number ch-automata]章の構成では、和と閉包のたびに新しい開始状態と受理状態を足していた。
+命令の列の形では出口を「次の位置」にしたので、受理状態の役目をする命令を足さずに済む。
+
+翻訳するプログラムは、飛び先がまだ決まらない命令に悩まされる。
+[code: e1\|e2] の先頭の [code: split] を置く時点では、L[style sub: 2] が何番になるかは [italic: e][style sub: 1] の断片を置き終えるまでわからない。
+そこで、ひとまず場所だけを空けて先へ進み、番号がわかってから書き込む。
+
+@label lst-thompson-compiler
+@caption 翻訳の入口（nfa.rs）
+@listing code/src/nfa.rs lines=35...48 lang=rust numbers=true
+
+[code: compile] は、まず [code: is_regular] で木を調べ、後方参照などを含む木なら [code: None] を返す。
+翻訳した本体の前後に [code: save 0] と [code: save 1] を置き、末尾に [code: match] を置く。
+二つの [code: save] は、第8章で一致全体の始まりと終わりを記録するためのものである。
+翻訳を受け持つ [code: Compiler] は命令の配列だけを持ち、四つの小さなメソッドで命令を置く（コードは省く）。
+[code: pc] は次に置く命令の番号を返し、[code: emit] は命令を末尾に置く。
+[code: hole] は飛び先のない [code: jmp] を仮に置いてその番号を返し、[code: patch] がその場所を本物の命令で上書きする。
+
+節点ごとの翻訳は、構文木の形で分岐する。
+
+@label lst-thompson-node
+@caption 節点ごとの翻訳（nfa.rs）
+@listing code/src/nfa.rs lines=75...106 lang=rust numbers=true
+
+文字、クラス、表明は、命令を一つ置くだけである。
+連結は子を順に翻訳し、番号つきの群は子の前後に [code: save] を置く。
+[italic: i] 番の群の始まりを 2[italic: i] 番の枠に、終わりを 2[italic: i] + 1 番の枠に記録するので、一致全体は 0 番の群として同じ規則に収まる。
+後方参照などの節点に着くことはない。
+[code: compile] が入口で断っているからで、[code: unreachable!] はその約束が破られたときに止めるための印である。
+
+和と繰り返しの翻訳が、先の三つの形をそのまま写したものになる。
+
+@label lst-thompson-alt
+@caption 和と繰り返しの翻訳（nfa.rs）
+@listing code/src/nfa.rs lines=108...173 lang=rust numbers=true
+
+三つ以上の枝を持つ和は、[code: split] を枝の数より一つ少なく並べて作る。
+[code: a\|b\|c] なら、最初の [code: split] が [code: a] と残りに分かれ、二つめの [code: split] が [code: b] と [code: c] に分かれる。
+最後の枝のほかは、断片の後ろに合流点への [code: jmp] を置く。
+合流点の番号は最後の枝を置き終えてから決まるので、それまで [code: jumps] に場所を覚えておく。
+
+[code: choose] は、欲張りな繰り返しなら本体を先に、怠惰な繰り返しなら出口を先に書いた [code: split] を作る。
+第4章で見たとおり、欲張りな繰り返しと怠惰な繰り返しは同じ言語を表し、照合で選ぶ一致だけが違う。
+その違いは、翻訳の段では [code: split] の二つの飛び先の順序という一点に集まる。
+
+本書の [code: Display] の実装で、[code: a(b\|c)*d] を翻訳した結果を書き出すと次のようになる。
+
+@label lst-thompson-listing
+@caption [code: a(b\|c)*d] を翻訳した命令の列
+```text
+0: save 0
+1: char a
+2: split 3, 10
+3: save 2
+4: split 5, 7
+5: char b
+6: jmp 8
+7: char c
+8: save 3
+9: jmp 2
+10: char d
+11: save 1
+12: match
+```
+
+2 番の [code: split] が [code: *] の分かれ道、4 番の [code: split] が [code: b\|c] の分かれ道である。
+3 番と 8 番の [code: save] が 1 番の群の前後を囲み、9 番の [code: jmp] が繰り返しの先頭に戻る。
+
+命令の数は、パターンの長さにほぼ比例する。
+和、繰り返し、群のどの節点も、子一つあたり高々二つの命令しか足さないからである。
+例外は回数つきの繰り返しで、[code: e{n,m}] は [code: e] の断片を [italic: m] 個複製する。
+[code: (a{100}){100}] は十三文字のパターンから一万個を超える命令を作る。
+複製を避ける工夫（回数を数える命令を足すなど）もあるが、本書のエンジンは素直に複製し、命令の数を [italic: m] と呼ぶときはこの複製を含めた数を指す。
+
+## ε 閉包を求める
+
+命令の列ができたので、これを動かす。
+第[ref-number ch-automata]章の考え方に沿えば、入力を一文字読むたびに「機械がいまいる可能性のある状態」の集合を更新すればよい。
+その際、ε 遷移だけでたどれる状態をすべて集合に入れておく必要がある。
+この集合が、第[ref-number ch-automata]章の定義 3.3 で E(S) と書いた ε 閉包[index reading=いぷしろんへいほう: ε 閉包]である。
+
+本書のエンジンでは、ε 閉包を「状態を一つ足す」操作の中で求める。
+
+@label lst-thompson-add
+@caption 状態の集合と ε 閉包（pikevm.rs）
+@listing code/src/pikevm.rs lines=76...112 lang=rust numbers=true
+
+[code: add] は、足そうとする命令が [code: jmp] や [code: split] なら、自分は集合に入らずに飛び先を足す。
+[code: save] は次の命令を足し、[code: assert] は表明が成り立つときだけ次の命令を足す。
+文字を読む命令と [code: match] だけが、集合 [code: order] に入る。
+ε 遷移の命令を集合に入れないのは、次の一文字を読むときに用があるのが文字を読む命令だけだからである。
+
+[code: seen] の表は、同じ命令を二度足さないためにある。
+これは手間を減らすためだけの工夫ではない。
+[code: (a*)*] を翻訳すると、内側の [code: *] の出口から外側の [code: *] の先頭へ、文字を読まずに戻る道ができる。
+[code: seen] がなければ、[code: add] はこの輪を永遠に回り続ける。
+一度足した命令を二度と足さないことで、ε 遷移の輪があっても [code: add] は必ず止まり、一回の呼び出しで訪れる命令の数は高々 [italic: m] になる。
+
+表明は、入力のその位置の前後の文字で決まる。
+型 [code: Around] がその二文字 [code: prev] と [code: next] を持ち、[code: holds] が表明ごとの条件を判定する。
+
+@label lst-thompson-around
+@caption 表明を判定する（pikevm.rs）
+@listing code/src/pikevm.rs lines=51...64 lang=rust numbers=true
+
+[code: ^] は前の文字がない位置、[code: $] は後ろの文字がない位置で成り立つ。
+[code: \\b] は前後の文字の片方だけが語の文字である位置、[code: \\B] はその否定である。
+どの表明も、判定に要るのは前後の二文字だけである。
+有限オートマトンが表明を扱えるのはこのためで、状態の集合を作る時点で位置がわかっていれば、表明は「この位置では通れる ε 遷移」として閉包の計算に溶け込む。
+
+照合の本体は、ほかに二つの小さな道具を使う（コードは省く）。
+[code: reads] は、文字を読む命令が次の文字を読めるかを答える。
+[code: Input] は入力を文字の配列に分けたもので、[code: at] で [italic: i] 文字めの手前の位置の [code: Around] を作る。
+
+## 状態の集合を進める
+
+ε 閉包が求まれば、照合の本体は短い。
+
+@label lst-thompson-ismatch
+@caption 状態の集合を一文字ずつ進める（pikevm.rs）
+@listing code/src/pikevm.rs lines=114...135 lang=rust numbers=true
+
+外側の繰り返しは入力の位置 [italic: i] を 0 から末尾まで動かす。
+各位置ではまず、命令の 0 番を集合に足す。
+これが「この位置から一致を始める」ことにあたり、どの位置から始まる一致でも見つけられるのはこの一行のおかげである。
+続く内側の繰り返しで、集合の中の命令を一つずつ見る。
+[code: match] があればそこで一致が見つかったので、真を返して終わる。
+文字を読む命令が次の文字を読めれば、その次の命令を次の集合に足す。
+次の集合を足すときに使う [code: Around] は、一文字読んだ後ろの位置のものである。
+
+[code: a(b\|c)*d] で入力 [code: xabcbd] を照合する様子を、表[ref-number tbl-thompson-trace]に示す。
+集合は、その位置で 0 番を足し終えた時点のものである。
+
+@label tbl-thompson-trace
+@caption [code: a(b\|c)*d] を [code: xabcbd] に照合するときの状態の集合
+| 位置 | 次の文字 | 状態の集合 |
+|---|---|---|
+| 0 | x | {1} |
+| 1 | a | {1} |
+| 2 | b | {5, 7, 10, 1} |
+| 3 | c | {5, 7, 10, 1} |
+| 4 | b | {5, 7, 10, 1} |
+| 5 | d | {5, 7, 10, 1} |
+| 6 | （末尾） | {12, 1} |
+
+位置 0 では [code: x] を読める命令がなく、集合は空になる。
+位置 1 で改めて 0 番を足すと、[code: save 0] の先の 1 番が集合に入り、これが [code: a] を読む。
+[code: a] を読んだ先の 2 番は [code: split] なので、ε 閉包をとると 5 番（[code: b]）、7 番（[code: c]）、10 番（[code: d]）の三つが入る。
+位置 2 から 5 まで集合が変わらないのは、[code: b] か [code: c] を読むたびに 9 番の [code: jmp] から 2 番に戻り、同じ三つが入り直すからである。
+位置 5 で [code: d] を読むと、11 番の [code: save 1] を通って 12 番の [code: match] が集合に入り、位置 6 で一致が見つかる。
+
+この方法で照合する機械を、本書では Cox の記事にならって Pike VM と呼ぶ[index reading=ぱいくぶいえむ: Pike VM]。
+Cox は、この方式を正規表現エンジンに使った例として自分が知る最も早いものに、Pike のエディタ sam[cite pike1987] を挙げている[cite cox2009]。
+本章の [code: is_match] は一致の有無しか返さないので、[code: save] の記録も、集合の並び順も、まだ何の役にも立っていない。
+
+## なぜ指数時間にならないのか
+
+この章のエンジンにかかる手間を数える。
+パターンを翻訳した命令の数を [italic: m]、入力の長さを [italic: n] とする。
+外側の繰り返しは [italic: n] + 1 回まわる。
+一回の中で [code: add] が訪れる命令の数は、[code: seen] のおかげで、その回に何度 [code: add] を呼んでも合わせて高々 [italic: m] である。
+集合を作り直す手間も [italic: m] に比例するので、全体の手間は [italic: m] と [italic: n] の積に比例する。
+入力の長さについて見れば、手間は線形である。
+
+この上限は、パターンの形にも入力の中身にもよらない。
+Cox の記事は、[code: a?] を [italic: n] 個と [code: a] を [italic: n] 個並べたパターンを長さ [italic: n] の [code: aaa…a] に当てる例で、Thompson の方式と Perl の照合時間を比べている[cite cox2007]。
+記事の計測では、[italic: n] = 29 で Perl は 60 秒を超え、Thompson の方式は 20 マイクロ秒ほどだった。
+本書の [code: is_match] で同じ照合を試すと、筆者の手元の計算機では [italic: n] = 29 で 50 マイクロ秒ほど、[italic: n] = 100 で 0.3 ミリ秒ほど、[italic: n] = 1000 で 26 ミリ秒ほどだった。
+[italic: n] を増やすとパターンも長くなるので、手間は [italic: n] の二乗で増えるが、指数で増えることはない。
+
+指数時間にならない理由は、同じ状態を二度追わないことに尽きる。
+バックトラックのエンジンは、[code: a?] を「使う」か「使わない」かの選び方を一つずつ試すので、選び方の数 2[style sup: n] だけ試すことがある。
+状態の集合で追う方法では、選び方が違っても同じ命令にたどり着いた道は一つにまとまる。
+2[style sup: n] 通りの選び方があっても、それらがたどり着く先は高々 [italic: m] 個の命令のどれかであり、集合の大きさはそれで抑えられる。
+バックトラックのエンジンがなぜその道を選ばないのか、選ぶことで何を得ているのかは、第[ref-number ch-backtracking]章の主題である。
+
+状態の集合の作り方は、第[ref-number ch-automata]章の部分集合構成とも同じである。
+部分集合構成は、ありうる集合をすべて前もって数え上げて DFA の状態にした。
+Pike VM は、入力が実際に通る集合だけをその場で作り、作ったそばから捨てる。
+前もって作れば一文字あたりの手間が表を一回引くだけになる代わりに、状態の数が指数的に増えることがある。
+二つの方法の間を取る工夫が、第[ref-number ch-dfa]章の遅延 DFA である。
+
+@style column-title
+コラム　IBM 7094 の上の正規表現
+
+@style column
+:::
+Thompson の 1968 年の論文は、正規表現を IBM 7094 の機械語に翻訳する方法を示した[cite thompson1968]。
+Cox の解説によれば、翻訳した機械語では、状態の集合が関数呼び出しの命令の並びとして表されていた[cite cox2007]。
+次の位置で調べる状態を、呼び出す命令の列として書き出しておき、その列を実行すれば各状態の処理が走る、という仕掛けである。
+
+本章のエンジンは、命令を Rust の値として持ち、それを読む関数が解釈する。
+機械語に翻訳すれば解釈の手間はなくなるが、計算機ごとに翻訳器を書き直すことになる。
+状態の集合を一文字ずつ進めるという骨組みは、どちらの形でも変わらない。
+:::
+
+## 演習問題
+
+@style exercise
+問 5.1　[code: ab\|c*] を本書の [code: compile] で翻訳した命令の列を、[code: Display] の形式で書け。
+
+@style exercise
+問 5.2　[code: (a\|)*b] を翻訳し、位置 0 で命令の 0 番を [code: add] したときにできる状態の集合を求めよ。
+
+@style exercise
+問 5.3　[code: a{2,5}] と [code: (a{3}){3}] を翻訳すると、命令はそれぞれいくつになるか。
+
+@style exercise
+問 5.4　[code: is_match] を直して、入力全体が一致するときだけ真を返す [code: is_full_match] を作れ。パターンを [code: ^(?:…)$] で包む方法を使わずに書くこと。
+
+@style exercise
+問 5.5　[code: States::add] から [code: seen] の判定を取り除くと、[code: (a*)*b] の照合はどうなるか。[code: a*b] ではどうか。

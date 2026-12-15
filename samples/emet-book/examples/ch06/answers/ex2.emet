@@ -1,0 +1,5 @@
+pub data Tree a = Leaf | Node (Tree a) a (Tree a) deriving (Show)
+
+pub sumTree :: Tree Int -> Int
+sumTree Leaf = 0
+sumTree (Node l v r) = sumTree l + v + sumTree r

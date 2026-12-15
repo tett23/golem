@@ -1,0 +1,517 @@
+@master title
+
+@style kicker
+ENGINEERS' STUDY SESSION ／ 2026.12
+
+@style title
+Golem suite
+
+@style title-sub
+CLI で動き、CI に載る InDesign をつくる
+
+@style title-meta
+組版エンジン、エディタ、関数型言語、コンパイラ、フォントエンジンを一式で。このスライドも Golem で組んだ PDF である。
+
+@page-break
+
+@master content
+
+@style kicker
+AGENDA
+
+# 今日の話
+
++ なぜ組版を作り直すのか
++ Golem suite の全体像
++ Golem：決定的な組版エンジン
++ Aleph：書いて、組んで、確かめる GUI
++ 言語とツールチェーン：Emet、mimoid、peg-hs
++ 開発の進め方：ADR と検査
+
+@page-break
+
+@master section
+
+@style section-number
+01
+
+@style section-title
+なぜ組版を作り直すのか
+
+@style section-sub
+既存の三つの手段と、Golem が引き受ける一つの約束
+
+@page-break
+
+@master content
+
+@style kicker
+01 ／ WHY
+
+# 既存の三つの手段
+
+@style card
+[style em: Markdown]　フローレイアウト用であり、ページ、フレーム、ルビ、禁則、改ページの制約を語る語彙を持たない。
+
+@style card-cyan
+[style em: TeX / LaTeX]　テキスト置換のマクロの上に建っている。エラーの位置が崩れ、エスケープの規則は場当たりになる。
+
+@style card-yellow
+[style em: InDesign]　GUI の操作の産物である。同じ入力から同じ出力が出る保証がなく、CI に載らない。
+
+@page-break
+
+@style kicker
+01 ／ GOAL
+
+# 目指すもの
+
+@style statement
+CLI で動き、CI/CD に載る InDesign。[style pink: LaTeX の再実装ではない。]
+
+@style lead
+InDesign の本質は、内容とレイアウトを分け、レイアウトを第一級の対象として操作、再利用、バージョン管理できることにある。Golem はこれをプレーンテキストの上で実現する。
+
+@page-break
+
+@style kicker
+01 ／ DETERMINISM
+
+# 決定性はハード制約
+
+同じ入力から、[style em: バイト単位で同じ PDF] を出す。そのときに限り、出力の差分は変更の影響と一致する。
+
+@style card
+スタイルを一か所変えたとき、数百ページのうち崩れたページだけが差分に出る。これがビジュアルリグレッションテストであり、全ページを目で見るしかない GUI の組版ツールは、この安全網を原理的に持てない。
+
+@style note
+例：シェイピングの結果はプロセスのロケールに依存しない（root ADR 0585）。プラグインには時計、乱数、スレッドを渡さない。
+
+@page-break
+
+@style kicker
+01 ／ OUTPUTS
+
+# 一つの原稿から四つの出力
+
+@column-widths 30% 70%
+| 出力 | 中身 |
+|---|---|
+| 印刷用 PDF | 商業入稿に耐える PDF/X-4（ISO 15930-7:2010） |
+| 画面用 PDF | 同じ組版から書く PDF 1.7（--target pdf-screen） |
+| EPUB と HTML | 意味論 IR から写す Web の経路 |
+| プレーンテキスト | 縦書きと横書きの二種類 |
+
+@style note
+媒体契約：意味内容はすべての媒体で同じにする。ノンブル、柱、脚注の位置、相互参照の形のような、ページから派生するものだけが媒体ごとに分かれる。
+
+@page-break
+
+@master section
+
+@style section-number
+02
+
+@style section-title
+Golem suite の全体像
+
+@style section-sub
+十のリポジトリが、一つのワークフローを分担する
+
+@page-break
+
+@master content
+
+# 構成するリポジトリ
+
+@column-widths 20% 22% 58%
+| 名前 | 言語 | 役割 |
+|---|---|---|
+| Golem | Haskell | 組版エンジンと CLI、LSP、整形 |
+| Aleph | TypeScript、Rust | 執筆とプレビューのデスクトップアプリ（Tauri 2） |
+| Emet | Rust | Haskell 風の純粋関数型言語 |
+| mimoid | Rust | 関数型言語のためのコンパイラバックエンド |
+| peg-hs | Haskell | PEG から Haskell のパーサーを生成する |
+| sofel | Rust | シェイピングとラスタライズのフォントエンジン |
+| shem | Rust | PDF をどの機械でも同じ PNG にするラスタライザ |
+| ktav | Rust | OSS フォントをライセンスの文書ごと管理する |
+| panini-lint | Rust | 文法と統計を組み合わせた校正 |
+| adr-guard | Rust | コミット済みの ADR の書き換えを拒む |
+
+@page-break
+
+@style kicker
+02 ／ FLOW
+
+# どうつながるか
+
+@column-widths 22% 78%
+| 段 | 担うもの |
+|---|---|
+| 書く | Aleph のエディタ。補完と診断と整形は golem の LSP と fmt |
+| 計算する | .emet の関数を、.gm からコマンドとして呼ぶ |
+| 字を組む | golem-font が sofel でシェイピングする |
+| 組む | golem build が PDF、EPUB、HTML、テキストを書く |
+| 確かめる | shem が PDF のページを PNG にし、見た目の差分を取る |
+| そろえる | ktav がフォントとライセンスの文書を集める |
+
+@page-break
+
+@master section
+
+@style section-number
+03
+
+@style section-title
+Golem：決定的な組版エンジン
+
+@style section-sub
+原稿、スタイル、レイアウトをすべてテキストで持つ
+
+@page-break
+
+@master content
+
+@style kicker
+03 ／ PIPELINE
+
+# 処理の流れ
+
+```text
+原稿 .gm ─構文解析─▶ CST ─空白とコメントを除く─▶ AST
+AST + manifest.toml ─評価 S0─▶ 文書構造の確定 S1 ─▶ 意味論 IR
+意味論 IR ─▶ テキスト、HTML ─▶ EPUB
+意味論 IR + レイアウト IR（style.toml）+ フォント
+          ─行分割と改ページ S2─▶ PDF
+```
+
+@style note
+S0 は一つのファイルで決まる値、S1 は全ファイルを集めて決まる文書構造（目次や章の番号）、S2 はレイアウトの後に決まるページ番号。どの段階の誤りも、原稿の位置と符号の付いた diagnostic になる。
+
+@page-break
+
+@style kicker
+03 ／ SOURCE
+
+# このスライドの原稿
+
+```text
+@master content
+
+# 決定性はハード制約
+
+同じ入力から、[style em: バイト単位で同じ PDF] を出す。
+
+@style card
+スタイルを一か所変えたとき、……
+```
+
+```toml
+[paragraph-styles.card]
+background = "card"
+border = "neon-pink"
+border-radius = "3mm"
+```
+
+@page-break
+
+@style kicker
+03 ／ LINE BREAKING
+
+# 行分割と改ページ
+
+- 段落は Knuth と Plass の方式で行に分ける（golem-layout ADR 0001）。
+- 和文は JLReq の 3.8.2 に合わせ、既定で追い込みを優先する（ADR 0274）。
+- 改ページは先頭から順に詰める。大域の最適化は意図して採らない。
+- 行分割と改ページの性質を、Lean 4 で証明している（root ADR 0670、0352）。
+
+@style note
+未実装の制約に出会ったエンジンは、黙って無視せずエラーで止まる。
+
+@page-break
+
+@style kicker
+03 ／ PRINT
+
+# 入稿できる PDF
+
+- 出力しうる要素について、PDF/X-4（ISO 15930-7:2010）の要件を検査する。
+- プリフライトは書き出す前のオブジェクトを、CI は書き出した PDF の構造を確かめる。
+- 色はスウォッチの名前で書き、出力インテント（Japan Color 2001 Coated）に束縛する。
+- RGB の画像を勝手に CMYK にしない。印刷用の変換は印刷所の RIP に任せる。
+
+@page-break
+
+@style kicker
+03 ／ REGEX
+
+# 正規表現スタイル
+
+InDesign の GREP スタイルにあたる。段落の中で正規表現に一致した文字に、文字スタイルを当てる。
+
+@style card-cyan
+方言は InDesign（Boost の Perl 互換）の部分集合で、照合器は golem-regex として再実装した。失敗した状態を記録するバックトラックで、手順を「命令の数 × 段落の長さ」に比例する範囲に収める。
+
+```toml
+[paragraph-styles.body]   # このスライドの白い字
+regex-styles = [{ pattern = '.+', style = "on-dark" }]
+```
+
+@page-break
+
+@style kicker
+03 ／ FUNCTIONS
+
+# Emet：本のための関数
+
+本を作る人が、自分の本のための小さな計算や書式を [code: .emet] に書く。Emet は Haskell の方言であり、[code: .gm] からコマンド、式、フィルタとして呼ぶ。
+
+```haskell
+pub block "copper-halo" copperHalo :: Layout.Drawing
+copperHalo =
+  plate "Thin concentric crescents ..."
+    (background "ink-101a29" : List.map crescent (List.range 0 14))
+```
+
+@style note
+samples/emet-generative-art は、こうしたブロック命令が返すレイアウト IR の図版 20 点を組んだ冊子である。対話的に試すには golem repl emet を使う。
+
+@page-break
+
+@style kicker
+03 ／ PLUGINS
+
+# プラグインは WebAssembly
+
+プラグインは AST を受け取って AST を返す関数である。ソースの文字列を書き換える方式は採らない。
+
+@style card
+[style em: 既存のソフトウェア]　総ルビに要る形態素解析器を、辞書ごと wasm にできる。
+
+@style card-cyan
+[style em: 決定性]　時計、乱数、スレッドを渡さず、NaN を正規化する。決定性を処理系の側で保証する。
+
+@style card-yellow
+[style em: 隔離]　渡さない限りファイルにもネットワークにも触れない。配布物のハッシュをロックファイルに記録する。
+
+@page-break
+
+@master section
+
+@style section-number
+04
+
+@style section-title
+Aleph：書いて、組んで、確かめる GUI
+
+@style section-sub
+Golem の原稿を書き、組み上がりを見て、作品のプロットを管理する
+
+@page-break
+
+@master content
+
+@style kicker
+04 ／ ALEPH
+
+# Aleph の構成
+
+- Tauri 2 のデスクトップアプリ。画面は TypeScript、ファイルと外部のプロセスは Rust が受け持つ。
+- 組版、診断、整形、LSP は golem に、PDF のラスタライズは shem に、フォントの管理は ktav に任せる。
+- 画面の状態は一つの値で持ち、リデューサーだけで変える。
+- 外部のプロセスには引数を配列で渡し、シェルを通さない。
+
+@style note
+まず macOS（Apple Silicon）を対象に開発している。
+
+@page-break
+
+@style kicker
+04 ／ SCREEN
+
+# 原稿とプレビュー
+
+@style card-yellow
+［画面を差し込む予定］Aleph でこのスライドの slides.gm を開き、右のペインにプレビューを出した画面。images/aleph-editor.png として置き、この段落を図版に置き換える。
+
+@page-break
+
+@style kicker
+04 ／ FEATURES
+
+# 書き手のための機能
+
+- プレビューと EPUB の確認、ビルドのボタン
+- 見た目の回帰：CI の visual-diff を開くか、二つの PDF を選んで比べる（ADR 0253）
+- プロットとガントチャート：plot.csv を表とチャートで編集する（ADR 0013）
+- フォントのライブラリと共有ライブラリ（ktav）
+- 組み込みの Git（libgit2、ADR 0105）
+- 実験的な機能：panini による文章の検査、ローカルの推論で書き換えを提案するアシスタント
+
+@page-break
+
+@style kicker
+04 ／ SCREEN
+
+# フォントの見本と字形
+
+@style card-yellow
+［画面を差し込む予定］Aleph のフォント見本の画面（Noto Sans JP の見本）。images/aleph-fonts.png として置き、この段落を図版に置き換える。
+
+@page-break
+
+@master section
+
+@style section-number
+05
+
+@style section-title
+言語とツールチェーン
+
+@style section-sub
+Emet、mimoid、peg-hs、sofel、shem、ktav
+
+@page-break
+
+@master content
+
+@style kicker
+05 ／ EMET
+
+# Emet：Rust で作る純粋関数型言語
+
+- 字下げに依存しない構文。オフサイドルールを持たない。
+- IO モナドも例外も持たず、作用を Koka 風のエフェクト行で静的に追う。
+- 正格評価を基本とし、遅延は明示した lazy に限る。
+- 浮動小数点数を持たない Nat ⊂ Int ⊂ Rat と、末尾呼び出しの最適化を言語仕様で保証する。
+- 型クラス、高階カインド、GADTs、依存型と精製型を最初から持つ。
+- 一つの原因に一つのエラーコード。診断の出力も決定的にする。
+
+@page-break
+
+@style kicker
+05 ／ COMPILERS
+
+# mimoid と peg-hs
+
+@style card
+[style em: mimoid]　LLVM に依存しない、Rust のコンパイラバックエンド。依存のクレートを持たず、Tier-1 の 7 つのターゲットに出す。純粋な関数と不変のデータを前提に、LLVM の最適化の技法を取り入れる。
+
+@style card-cyan
+[style em: peg-hs]　PEG の文法から Haskell のパーサーを生成する。左再帰をそのまま書け（Medeiros ら 2014）、同じ文法からバイト単位で同じモジュールを出す。空白とコメントを残す構文木とエラーからの回復を持ち、Emet の文法もこれで読む。
+
+@page-break
+
+@style kicker
+05 ／ FONTS ＆ PIXELS
+
+# 字とピクセル
+
+@style card
+[style em: sofel]　シェイピング、サブセット、グリフの読み込み、ヒンティング、ラスタライズを一つにした Rust のフォントエンジン。HarfBuzz と FreeType が分担する仕事をまとめ、no_std と WebAssembly を前提に設計している。
+
+@style card-cyan
+[style em: shem]　PDF のページを PNG にするラスタライザ。システムのフォントを使わない入力なら、どの機械でも同じバイト列を出すことを目指す。
+
+@style card-yellow
+[style em: ktav]　OSS のフォントを探し、ライセンスの文書と一緒に手元に置き、プロジェクトに加える。
+
+@page-break
+
+@master section
+
+@style section-number
+06
+
+@style section-title
+開発の進め方
+
+@style section-sub
+決めたことを ADR に書き、守っていることを機械で確かめる
+
+@page-break
+
+@master content
+
+@style kicker
+06 ／ ADR
+
+# 実装の前に ADR を書く
+
+コミットした ADR はステータスの行のほかを変えず、変えるときは新しい ADR を書く。adr-guard が pre-commit、エージェントの hook、CI で強制する。
+
+@column-widths 25% 15% 25% 15%
+| リポジトリ | ADR | リポジトリ | ADR |
+|---|---:|---|---:|
+| golem | 819 | shem | 114 |
+| aleph | 274 | emet | 83 |
+| peg-hs | 141 | ktav | 68 |
+
+@style note
+2026-12-15 の各リポジトリの main で、docs の下の adr にある番号つきのファイルを数えた。
+
+@page-break
+
+@style kicker
+06 ／ TESTS
+
+# 不変条件をテストの名前に
+
+- 振る舞いを決める ADR は「不変条件」の節を持ち、テストの名前に番号を入れる（root ADR 0204）。
+- 空、一つ、ちょうど収まる、一つあふれる。境界の小さな入力を網羅する。
+- 見た目の参照ページと、PDF のハッシュで決定性を確かめる。
+- プルリクエストの CI は 5 分以内に保つ（ADR 0392）。
+
+@page-break
+
+@style kicker
+06 ／ META
+
+# このスライドの組み方
+
+- 判型は寸法で書いた 320mm × 180mm の横長。
+- 背景は、マスターページの画像のフレームに置いた SVG のグラデーション。
+- スライドごとに @master でマスターページを選び、@page-break で送る。
+- 白い字は正規表現スタイル、角の丸い枠は段落の囲み。
+- 原稿は samples/golem-suite-slides にある。
+
+@page-break
+
+@style kicker
+WRAP UP
+
+# まとめ
+
+@style statement
+決定性を軸に、組版、エディタ、言語、フォント、検査を一式で作っている。
+
+@style lead
+差分が意味を持つ出力があるから、組版を CI に載せられる。その上で、書き手には Aleph の GUI を、組版の技術者には Emet とプラグインを渡す。
+
+@page-break
+
+@style kicker
+REFERENCES
+
+# 参考文献
+
+@style reference
+Knuth, D. E. and Plass, M. F. Breaking Paragraphs into Lines. Software: Practice and Experience, 11(11), 1119–1184, 1981.
+
+@style reference
+W3C. Requirements for Japanese Text Layout（JLReq）. https://www.w3.org/TR/jlreq/
+
+@style reference
+ISO 15930-7:2010. Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4).
+
+@style reference
+Ford, B. Parsing Expression Grammars: A Recognition-Based Syntactic Foundation. POPL 2004.
+
+@style reference
+Medeiros, S., Mascarenhas, F. and Ierusalimschy, R. Left Recursion in Parsing Expression Grammars. Science of Computer Programming, 96, 2014.
+
+@style reference
+Leijen, D. Koka: Programming with Row Polymorphic Effect Types. MSFP 2014, EPTCS 153, 100–126.
+
+@style reference
+Golem suite のリポジトリ：https://github.com/tett23/golem 、aleph、emet、mimoid、peg-hs、sofel、shem、ktav、panini-lint、adr-guard

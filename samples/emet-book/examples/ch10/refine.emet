@@ -1,0 +1,8 @@
+pub positive :: {k :: Int | k > 0} -> Int
+positive k = k
+
+pub succPos :: {k :: Int | k > 0} -> {r :: Int | r > 1}
+succPos k = k + 1
+
+pub usePositive :: Int -> Int
+usePositive n = n > 0 ? (assume (n > 0) in positive n) : 0

@@ -1,0 +1,7 @@
+$ git -C golem archive ef5ddc707 extensions/golem-plugin-sdk \
+    | tar -x -C sdk-0609
+$ CARGO_INCREMENTAL=0 cargo build --release \
+    --target wasm32-unknown-unknown -j 2
+    Finished `release` profile [optimized] target(s) in 8.75s
+$ cp target/wasm32-unknown-unknown/release/hello.wasm \
+    ../book/plugins/

@@ -1,0 +1,24 @@
+{
+  "count": 66001,
+  "evaluated": 28966,
+  "baseline": {
+    "words": 28966,
+    "gold": 41737,
+    "predicted": 35282,
+    "fp": 756,
+    "fn": 7211,
+    "wordsFP": 717,
+    "wordsFN": 6297,
+    "exact": 22552
+  },
+  "candidate": {
+    "words": 28966,
+    "gold": 41737,
+    "predicted": 30531,
+    "fp": 1140,
+    "fn": 12346,
+    "wordsFP": 1110,
+    "wordsFN": 10191,
+    "exact": 18365
+  }
+}

@@ -1,0 +1,45 @@
+case	page	text	font_resource	base_font	CID	Tf_size	matrix	codes
+arab-no-rule	1	甲	F1	KozMinPr6N-Regular	07D5	10	1 0 0 1 570.2756 821.8898	G08100,G08100,G08100,G08100
+arab-no-rule	1	cid:0000	F2	KozMinPr6N-Regular	0000	10	0 -1 1 0 566.4756 811.8898	G08100,G08100,G08100,G08100
+arab-no-rule	1	cid:0000	F2	KozMinPr6N-Regular	0000	10	0 -1 1 0 566.4756 801.8898	G08100,G08100,G08100,G08100
+arab-no-rule	1	cid:0000	F2	KozMinPr6N-Regular	0000	10	0 -1 1 0 566.4756 791.8898	G08100,G08100,G08100,G08100
+arab-no-rule	1	cid:0000	F2	KozMinPr6N-Regular	0000	10	0 -1 1 0 566.4756 781.8898	G08100,G08100,G08100,G08100
+arab-no-rule	1	乙	F1	KozMinPr6N-Regular	0535	10	1 0 0 1 570.2756 771.8898	G08100,G08100,G08100,G08100
+arab-rule	1	甲	F1	KozMinPr6N-Regular	07D5	10	1 0 0 1 570.2756 821.8898	
+arab-rule	1	س	F2	ArialUnicodeMS	04B7	10	0 -1 1 0 566.2863 811.8898	
+arab-rule	1	ل	F2	ArialUnicodeMS	04C3	10	0 -1 1 0 566.2863 791.714	
+arab-rule	1	ا	F2	ArialUnicodeMS	04AB	10	0 -1 1 0 566.2863 785.0929	
+arab-rule	1	م	F2	ArialUnicodeMS	04C4	10	0 -1 1 0 566.2863 764.1847	
+arab-rule	1	乙	F1	KozMinPr6N-Regular	0535	10	1 0 0 1 570.2756 758.296	
+baseline	1	甲	F1	KozMinPr6N-Regular	07D5	10	1 0 0 1 570.2756 821.8898	
+baseline	1	、	F1	KozMinPr6N-Regular	1ECF	10	1 0 0 1 570.2756 811.8898	
+baseline	1	？	F1	KozMinPr6N-Regular	0281	10	1 0 0 1 570.2756 801.8898	
+baseline	1	。	F1	KozMinPr6N-Regular	1ED0	10	1 0 0 1 570.2756 791.8898	
+baseline	1	乙	F1	KozMinPr6N-Regular	0535	10	1 0 0 1 570.2756 781.8898	
+category	1	甲	F1	KozMinPr6N-Regular	07D5	10	1 0 0 1 570.2756 821.8898	
+category	1	、	F2	ArialUnicodeMS	11EC	10	1 0 0 1 570.2756 811.8898	
+category	1	？	F2	ArialUnicodeMS	19FB	10	1 0 0 1 570.2756 798.4913	
+category	1	。	F2	ArialUnicodeMS	11ED	10	1 0 0 1 570.2756 785.0929	
+category	1	乙	F1	KozMinPr6N-Regular	0535	10	1 0 0 1 570.2756 771.6945	
+fallback	1	甲	F1	KozMinPr6N-Regular	07D5	10	1 0 0 1 570.2756 821.8898	
+fallback	1	、	F2	ArialUnicodeMS	11EC	10	1 0 0 1 570.2756 811.8898	
+fallback	1	？	F1	KozMinPr6N-Regular	0281	10	1 0 0 1 570.2756 798.4913	
+fallback	1	。	F2	ArialUnicodeMS	11ED	10	1 0 0 1 570.2756 788.4913	
+fallback	1	乙	F1	KozMinPr6N-Regular	0535	10	1 0 0 1 570.2756 775.0929	
+jis-default	1	辻	F1	KozMinPr6N-Regular	204B	10	1 0 0 1 570.2756 821.8898	
+jis-default	1	葛	F1	KozMinPr6N-Regular	1DE4	10	1 0 0 1 570.2756 811.8898	
+jis-default	1	祇	F1	KozMinPr6N-Regular	1DEB	10	1 0 0 1 570.2756 801.8898	
+jis-default	1	榊	F1	KozMinPr6N-Regular	1E06	10	1 0 0 1 570.2756 791.8898	
+jis04	1	辻	F1	KozMinPr6N-Regular	204B	10	1 0 0 1 570.2756 821.8898	G08103
+jis04	1	葛	F1	KozMinPr6N-Regular	1DE4	10	1 0 0 1 570.2756 811.8898	G08103
+jis04	1	祇	F1	KozMinPr6N-Regular	1DEB	10	1 0 0 1 570.2756 801.8898	G08103
+jis04	1	榊	F1	KozMinPr6N-Regular	1E06	10	1 0 0 1 570.2756 791.8898	G08103
+jis90	1	辻	F1	KozMinPr6N-Regular	0BF0	10	1 0 0 1 570.2756 821.8898	
+jis90	1	葛	F1	KozMinPr6N-Regular	05C9	10	1 0 0 1 570.2756 811.8898	
+jis90	1	祇	F1	KozMinPr6N-Regular	065A	10	1 0 0 1 570.2756 801.8898	
+jis90	1	榊	F1	KozMinPr6N-Regular	0857	10	1 0 0 1 570.2756 791.8898	
+literal	1	甲	F1	KozMinPr6N-Regular	07D5	10	1 0 0 1 570.2756 821.8898	
+literal	1	、	F2	ArialUnicodeMS	11EC	10	1 0 0 1 570.2756 811.8898	
+literal	1	？	F3	KozGoPr6N-Regular	0281	10	1 0 0 1 570.2756 798.4913	
+literal	1	。	F2	ArialUnicodeMS	11ED	10	1 0 0 1 570.2756 788.4913	
+literal	1	乙	F1	KozMinPr6N-Regular	0535	10	1 0 0 1 570.2756 775.0929	

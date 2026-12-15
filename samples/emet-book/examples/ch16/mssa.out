@@ -1,0 +1,18 @@
+ssa fn total__cps(v0, v1) -> Scalar [v0:HeapPtr, v1:HeapPt
+  bb0():
+    Call { dst: 2, func: "total__cps__tramp_step", args: [
+    Br { target: 1, args: [2] }
+  bb1(v3):
+    LoadTag { dst: 4, src: 3 }
+    ConstInt { dst: 5, val: 1414679890 }
+    BinOp { dst: 6, op: Eq, lhs: 4, rhs: 5 }
+    CondBr { cond: 6, then_target: 2, then_args: [], else_
+  bb2():
+    ApplyBounce { dst: 7, bounce: 3 }
+    Drop { src: 3 }
+    Br { target: 1, args: [7] }
+  bb3():
+    LoadField { dst: 8, src: 3, index: 0 }
+    Drop { src: 3 }
+    Return { val: 8 }
+}

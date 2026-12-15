@@ -5749,6 +5749,31 @@ run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh
 if [ "$CODE" = 1 ] && grep -qF 'only 15 runs' "$WORK/err"; then ok; else
   ng "root ADR 0706 I6: --collect of fewer than 20 runs that ran build fails"
 fi
+# an execution revision that the checkout lacks (the merge commit of a pull
+# request) is fetched with GH_TOKEN, since the checkout keeps no credentials
+# and github.com answers an anonymous fetch from a runner with 403. The token
+# goes in the environment of that one fetch, not in its arguments.
+CP_MISSING=ffffffffffffffffffffffffffffffffffffffff
+sed "s/$CP_REV/$CP_MISSING/g" "$CPG/bin/gh" >"$CPG/bin/gh.new" && mv "$CPG/bin/gh.new" "$CPG/bin/gh" && chmod +x "$CPG/bin/gh"
+CP_REAL_GIT=$(command -v git)
+cat >"$CPG/bin/git" <<FAKE
+#!/bin/sh
+case " \$* " in
+  *" remote get-url origin "*) echo https://github.com/tett23/golem ;;
+  *" fetch "*) { echo "args: \$*"; i=0; while [ "\$i" -lt "\${GIT_CONFIG_COUNT:-0}" ]; do eval "echo \"config: \\\$GIT_CONFIG_KEY_\$i=\\\$GIT_CONFIG_VALUE_\$i\""; i=\$((i + 1)); done; } >>"$CPG/git-fetch.log"; exit 128 ;;
+  *) exec "$CP_REAL_GIT" "\$@" ;;
+esac
+FAKE
+chmod +x "$CPG/bin/git"
+rm -f "$CPG/git-fetch.log"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem GH_TOKEN=test-token-0706 sh "$HERE/ci-critical-path.sh" --collect "$CPG/out-fetch"
+CP_AUTH="config: http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:test-token-0706' | base64 | tr -d '\n')"
+if [ "$CODE" != 0 ] && grep -qF " fetch --no-tags origin $CP_MISSING" "$CPG/git-fetch.log" 2>/dev/null &&
+  grep -qxF "$CP_AUTH" "$CPG/git-fetch.log" && ! grep '^args: ' "$CPG/git-fetch.log" | grep -qF test-token-0706; then ok; else
+  ng "root ADR 0706 I6: --collect fetches a missing execution revision with GH_TOKEN in the environment of that fetch"
+  [ ! -f "$CPG/git-fetch.log" ] || sed 's/^/  git: /' "$CPG/git-fetch.log"
+fi
+rm -f "$CPG/bin/git"
 
 # ---------------------------------------------------------------- the CI of pull requests under five minutes
 # (docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)

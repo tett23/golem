@@ -1,0 +1,21 @@
+error	20	2	ViewTabOptions is undefined
+before shown layout	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_IN_STORY	語語語語語語語	7	0	false	1	true	true	true	GALLEY_VIEW
+before shown layout	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_IN_STORY	語語語語語語語	7	0	false	1	true	true	true	GALLEY_VIEW
+insert shown layout	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	GALLEY_VIEW
+pending hidden layout	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	GALLEY_VIEW
+pending shown galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	GALLEY_VIEW
+pending hidden galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	GALLEY_VIEW
+pending shown story	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	STORY_VIEW
+pending hidden story	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	STORY_VIEW
+baseline shown layout	/tmp/golem-track-fit-ui.pa4aYM/insert-reject.icml	CHECKED_IN_STORY	語語語語語語語	7	0	false	1	true	true	true	GALLEY_VIEW
+pending shown layout	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	GALLEY_VIEW
+pending hidden layout	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	GALLEY_VIEW
+pending shown galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	GALLEY_VIEW
+pending hidden galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	GALLEY_VIEW
+pending shown story	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	STORY_VIEW
+pending hidden story	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	STORY_VIEW
+pending shown galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	GALLEY_VIEW
+pending hidden galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_OUT_STORY	語語語語語語語語語語語	11	1	true	1	false	false	false	GALLEY_VIEW
+checkin	true
+checkin shown galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_IN_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	GALLEY_VIEW
+reopen shown galley	/tmp/golem-track-fit-ui.pa4aYM/insert-accept.icml	CHECKED_IN_STORY	語語語語語語語語語語語	11	1	true	1	true	true	true	STORY_VIEW

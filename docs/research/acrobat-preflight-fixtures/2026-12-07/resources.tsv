@@ -1,0 +1,19 @@
+path	n_files	format	role_ja	referenced_by	catra_relevance
+Acro2015.kfp, Essentials.kfp, Prepress.kfp, Standards.kfp, Actions.kfp	5	kfp (XML)	ライブラリのプロファイル、チェック、条件、フィックスアップの定義。UI のライブラリは Acro2015、必須 (Essentials)、プリプレス (Prepress)、PDF 規格 (Standards) に対応する	Preflight のライブラリ	チェックの目録の元
+Prepress0.kfp, Standards0.kfp	2	kfp (XML)	追補のプロファイル。Standards0 の PDF/A-4 と PDF/X-6 の確認はどのライブラリの一覧にも出ず、変換の 3 件は PDF 規格の一覧に出る	Preflight	規格の版の追補
+Wizard.kfr	1	zlib で圧縮した CALS の入れ物	組み込みチェック (Wizard) の 78 プロファイルと、規格ごとのチェックの組	プロファイルの wizard/check	規格ごとの規則の元
+*.lproj/Primary.zbin	18	圧縮した辞書	UI と部品の名前と説明の辞書 (言語ごと)	全体	名前と説明の対応
+PDF1_7FormalRep.pdf	1	PDF 1.6 (線形化、添付つき)	PDF 1.7 の辞書の型を機械で読める形にした表 (TC_FormalRepresentation)。構文のチェックの元と推定する	DVASYNTAX 系のチェックと推定	辞書の型の検査の元
+Preflight.p12	1	PKCS#12 と推定	署名か暗号のための証明書と推定する。中身は開いていない	不明	なし
+Preflight.rsrc	1	HFS のリソースフォーク	旧来の Mac のリソース	プラグイン	なし
+Backgrounds/Default	5	PDF (1 ページ)	レポートや表示で問題の箇所の下に敷く背景 (灰色、黒、薄い青、薄い橙、cm の方眼)	レポートの表示	なし
+ColorConversion/AdjustDotGain	19	.crv (テキスト)	網点の太りを補正するトーンカーブ。DisplayName と、入力と出力の値の組を持つ	フィックスアップのカーブの選択	色の変換をしないので低い
+ColorConversion/ManageColors	3	ICC と PDF	既定の CMYK の ICC プロファイルと、Gray と sRGB の独自の設定	色の管理のフィックスアップ	低い
+FontResource	41	TrueType、Type 1、CMap	空のフォント、ZapfDingbats、文字コードの対応表	フォントの埋め込みと置き換えのフィックスアップ	低い
+Inventory	4	PDF	インベントリのレポートの型と、色の種類ごとの見本の画像	インベントリのレポート	低い
+OutputIntent	13	PDF	出力インテントの元にする ICC プロファイルを埋めた PDF (Japan Color、FOGRA39、GRACoL、SWOP、sRGB など)	出力インテントの埋め込みのフィックスアップ	出力インテントの名前の照合に使える
+PDFAExtSchema/Default.pdfaschema	1	TSV に近いテキスト	PDF/A の拡張スキーマの定義 (32 スキーマ、469 プロパティ、51 型、201 フィールド)。フラグの列は PDF/A-1 の変換で使うかと、PDF/A-1 が知っているか	XMP のチェックと PDF/A-1 への変換	XMP の検査の元
+Settings/Default.joboptions	1	Distiller のジョブオプション	PostScript を通す変換の設定 (互換は PDF 1.4、PDF/X の裁ち落としの枠をメディアの枠に合わせるなど)	DOC::DistJoboptions	低い
+Reports/ZUGFeRD	24	XSD	ZUGFeRD と Factur-X の請求書の XML の検証のスキーマ	請求書の XML のチェック	なし
+Reports/CxF	1	XSD	CxF3 (色の交換の形式) のスキーマ	特色の情報の書き出しと推定	なし
+UnpackTool	3	実行ファイル (7-Zip 26.02) と説明	アーカイブの展開	展開を伴う処理	なし

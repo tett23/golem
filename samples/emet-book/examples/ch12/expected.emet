@@ -1,0 +1,14 @@
+import std::Test::Spec
+import std::Test::Assert
+
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+five :: Int
+five = 5
+
+viaAssert :: Unit -> <Fail> Unit
+viaAssert () = assertEqual "add" five (add 2 3)
+
+expectedTests :: TestTree
+expectedTests = describe "expected" [it "assertEqual" viaAssert]

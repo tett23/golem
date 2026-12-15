@@ -1,0 +1,5 @@
+error[E02103]: non-exhaustive patterns in `vhead`: missing case `VNil`
+  --> vhead.emet:7:1
+  |
+7 | vhead (VCons x _) = x
+  | ^^^^^^^^^^^^^^^^^^^^^

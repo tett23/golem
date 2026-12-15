@@ -1,0 +1,323 @@
+# 『正規表現エンジンをつくる』の体裁
+#
+# A5 判、横組み、本文 13Q、行送り 22H、一行 34 字、30 行。
+# 章の扉は天に紺の帯を敷き、帯の下に章の題を置く。
+# コラムは生成りの地に朱の縦罫を引いた角丸の囲みで、本文と見分ける。
+
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "13Q"
+characters = 34
+lines = 30
+line-pitch = "22H"
+position = { top = "21mm", gutter = "17mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+
+[fonts.code]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceCodePro-Regular.otf"
+latin-license = "fonts/LICENSE-SourceCodePro.md"
+
+[color.swatches]
+ink = { cmyk = [95, 75, 25, 45] }
+ink-light = { cmyk = [60, 35, 5, 0] }
+ink-mid = { cmyk = [85, 60, 10, 15] }
+accent-dark = { cmyk = [0, 85, 95, 30] }
+accent = { cmyk = [0, 78, 88, 0] }
+paper = { cmyk = [0, 0, 0, 0] }
+rule-gray = { cmyk = [0, 0, 0, 45] }
+box-gray = { cmyk = [0, 0, 0, 10] }
+column-bg = { cmyk = [0, 4, 14, 0] }
+code = { cmyk = [90, 50, 0, 20] }
+code-bg = { cmyk = [0, 0, 0, 6] }
+
+# ---- 文字スタイル ----
+
+[character-styles.bold]
+font = "heading"
+
+[character-styles.code]
+font = "code"
+color = "code"
+
+[character-styles.on-ink]
+font = "heading"
+color = "paper"
+
+[character-styles.accent]
+font = "heading"
+color = "accent"
+
+# 上付きと下付き（数式の組版を使わずに aⁿ や q₀ を書く）
+[character-styles.sup]
+size = "0.7zw"
+baseline-shift = "0.38zw"
+
+[character-styles.sub]
+size = "0.7zw"
+baseline-shift = "-0.12zw"
+
+[character-styles.note-mark]
+size = "0.65zw"
+
+# ---- 段落スタイル ----
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.caption]
+size = "11Q"
+
+# コラムの題：紺の地に白抜きの見出しの帯。
+[paragraph-styles.column-title]
+font = "heading"
+size = "12Q"
+first-line-indent = "0zw"
+background = "ink"
+padding = "0.35zw"
+border-radius = "1.2mm"
+space-before = 1
+regex-styles = [{ pattern = '.+', style = "on-ink" }]
+keep-with-next = 2
+
+# コラムの本文：生成りの地に、行の始まりの側へ朱の太罫。
+[paragraph-styles.column]
+font = "sans"
+size = "12Q"
+first-line-indent = "1zw"
+background = "column-bg"
+border = "accent"
+border-width = "2pt"
+border-sides = ["start"]
+border-radius = "1.2mm"
+padding = "0.8zw"
+
+# 定義と定理：細い紺の罫で四方を囲む。
+[paragraph-styles.definition]
+first-line-indent = "0zw"
+border = "ink"
+border-width = "0.4pt"
+border-radius = "1mm"
+padding = "0.6zw"
+regex-styles = [{ pattern = '^(定義|定理|補題|系|命題)\s*[0-9.]+', style = "bold" }]
+
+# コードブロック：灰の地に角丸。
+[paragraph-styles.code]
+size = "11Q"
+background = "code-bg"
+border-radius = "1mm"
+
+# 章末の演習問題
+[paragraph-styles.exercise]
+first-line-indent = "-2zw"
+indent = "2zw"
+regex-styles = [{ pattern = '^問\s*[0-9.]+', style = "accent" }]
+
+# 演習問題の解答
+[paragraph-styles.answer]
+first-line-indent = "-2zw"
+indent = "2zw"
+regex-styles = [{ pattern = '^問\s*[0-9.]+', style = "accent" }]
+
+# 章の扉の導入文
+[paragraph-styles.lead]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+indent = "2zw"
+end-indent = "2zw"
+
+# 表紙と奥付
+[paragraph-styles.cover-series]
+font = "heading"
+size = "11Q"
+first-line-indent = "0zw"
+regex-styles = [{ pattern = '.+', style = "accent" }]
+
+[paragraph-styles.cover-title]
+font = "heading"
+size = "13Q"
+first-line-indent = "0zw"
+
+[paragraph-styles.cover-sub]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+
+[paragraph-styles.colophon]
+first-line-indent = "0zw"
+
+# ---- 見出し ----
+
+# 章：扉の紺の帯の下、12 行取りの末尾に寄せて置き、後に朱の罫を引く。
+[headings.1]
+font = "heading"
+size = "2zw"
+number = "第{n}章"
+page-break = "recto"
+lines = 12
+block-align = "end"
+rule-after = { weight = "1.2pt", color = "accent", space-before = "0.6zw", length = "12zw" }
+
+# 節：前に紺の太罫、後に灰の細罫。
+[headings.2]
+font = "heading"
+size = "1.3zw"
+number = "{1}.{n}"
+lines = 3
+rule-before = { weight = "2pt", color = "ink", space-before = "0.8zw", space-after = "0.4zw", length = "3zw" }
+rule-after = { weight = "0.3pt", color = "rule-gray", space-before = "0.3zw" }
+
+[headings.3]
+font = "heading"
+size = "1.05zw"
+number = "{1}.{2}.{n}"
+
+[headings.4]
+font = "heading"
+size = "1zw"
+
+# 表紙と扉の書名（番号も目次の項目も持たない）
+[headings.5]
+font = "heading"
+size = "2.4zw"
+lines = 3
+
+# ---- 版面の部品 ----
+
+# 図、表、リストの番号は「章.番号」でそろえる（手で振る Emet の図の番号と同じ形）。
+[figures]
+number = "図{chapter}.{n}"
+
+[tables]
+number = "表{chapter}.{n}"
+
+[code]
+number = "リスト{chapter}.{n}"
+
+[composition]
+hanging-punctuation = true
+
+[notes.rule]
+length = "8zw"
+space-before = "0.5zw"
+space-after = "0.5zw"
+
+[index]
+columns = 2
+column-gap = "2zw"
+
+# ---- マスターページ ----
+
+# 本文：柱は偶数ページに書名、奇数ページに章。柱の下に灰の細罫。
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+running-head = { position = "top-outside", even = ["{meta.title}"], odd = ["{heading.1.numbered}"] }
+paths = ["head-rule"]
+
+[paths.head-rule]
+path = "M 17 16 L 127.5 16"
+x-from = "inside"
+line-style = "hair"
+
+# 前付け：ノンブルは小文字のローマ数字で地の中央。
+[masters.front]
+folio = { position = "bottom-center", format = "{n}" }
+
+# 章の扉：天に紺の帯と朱の線、帯の中に格子の点。
+[masters.opener]
+paths = ["opener-band", "opener-line", "opener-dots"]
+
+[paths.opener-band]
+path = "M -3 -3 L 151 -3 L 151 62 L -3 62 Z"
+fill = "gradient:band"
+
+[paths.opener-line]
+path = "M -3 64 L 151 64"
+line-style = "accent-thick"
+
+[paths.opener-dots]
+path = "M 17 12 L 131 12 M 17 20 L 131 20 M 17 28 L 131 28 M 17 36 L 131 36 M 17 44 L 131 44 M 17 52 L 131 52"
+line-style = "dots"
+
+# カバーと表紙：全面を紺で塗る。
+[masters.cover]
+paths = ["cover-fill"]
+
+[paths.cover-fill]
+path = "M -3 -3 L 151 -3 L 151 213 L -3 213 Z"
+fill = "gradient:night"
+
+# 本扉：白地に柱もノンブルも置かない。
+[masters.titlepage]
+running-head = { position = "top-outside", content = "none" }
+
+# 表紙（カバーの下）：生成りの地に朱の帯。
+[masters.hardcover]
+paths = ["hardcover-fill", "hardcover-band"]
+
+[paths.hardcover-fill]
+path = "M -3 -3 L 151 -3 L 151 213 L -3 213 Z"
+fill = "gradient:cream"
+
+[paths.hardcover-band]
+path = "M -3 150 L 151 150 L 151 158 L -3 158 Z"
+fill = "gradient:ember"
+
+[line-styles.hair]
+weight = "0.3pt"
+color = "rule-gray"
+
+[line-styles.accent-thick]
+weight = "1.5pt"
+color = "accent"
+
+[line-styles.dots]
+weight = "0.8pt"
+color = "ink-light"
+style = "dotted"
+
+[gradients.band]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["148mm", "62mm"]
+stops = [{ at = 0, color = "ink" }, { at = 1, color = "ink-mid" }]
+
+[gradients.night]
+kind = "radial"
+center = ["110mm", "70mm"]
+radius = "190mm"
+stops = [{ at = 0, color = "ink-mid" }, { at = 1, color = "ink" }]
+
+[gradients.cream]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "210mm"]
+stops = [{ at = 0, color = "paper" }, { at = 1, color = "column-bg" }]
+
+[gradients.ember]
+kind = "linear"
+from = ["0mm", "150mm"]
+to = ["148mm", "158mm"]
+stops = [{ at = 0, color = "accent" }, { at = 1, color = "accent-dark" }]
+

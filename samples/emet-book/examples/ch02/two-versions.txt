@@ -1,0 +1,7 @@
+$ ~/.local/bin/emet --version
+emet 0.1.0
+$ echo 'words "a b  c"' | ~/.local/bin/emet repl
+error[E02102]: unbound identifier `words`
+  --> <repl>:2:1
+$ echo 'words "a b  c"' | emet repl          # main (692938f)
+["a", "b", "c"]

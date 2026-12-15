@@ -1,0 +1,10 @@
+error[E04006]: cannot declare or redefine protected built-in host effect `Console`
+  --> forge.emet:1:1
+  |
+1 | pub effect Console {
+  | ^^^^^^^^^^^^^^^^^^^^
+error[E04006]: cannot handle protected built-in host effect `Console` in user code
+  --> mute.emet:6:3
+  |
+6 |   Console.print _ -> resume ()
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

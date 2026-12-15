@@ -1,0 +1,2 @@
+pub data Coin = Heads | Tails
+  deriving (Eq)

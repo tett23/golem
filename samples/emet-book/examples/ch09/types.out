@@ -1,0 +1,10 @@
+1 :: Nat
+-1 :: Int
+1.5 :: Rat
+[1, -2] :: List Int
+[1, 0.5] :: List Rat
+id :: (?t1 -> ?t1)
+const :: (?t1 -> (?t2 -> ?t1))
+compose :: ((?t2 -> ?t3) -> ((?t1 -> ?t2) -> (?t1 -> ?t3)))
+map :: ((?t1 -> <|?e0> ?t2) -> (List ?t1 -> <|?e0> List ?t2))
+map negate :: (List ?t2 -> <|?e0> List ?t2)

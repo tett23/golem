@@ -1,0 +1,3 @@
+import expr::*
+eval (Add (IntLit 1) (IntLit 2))
+eval (If (BoolLit False) (IntLit 1) (IntLit 0))

@@ -1,0 +1,8195 @@
+{
+  "overlap": {
+    "test": 327,
+    "dev": 333,
+    "train": 5666
+  },
+  "patterns": {
+    "Lexique": 688,
+    "LeXiK": 2466,
+    "baseline": 1216
+  },
+  "sizes": {
+    "Lexique": [
+      4000,
+      4000,
+      70000
+    ],
+    "LeXiK": [
+      4000,
+      4000,
+      70000
+    ]
+  },
+  "selected": "intersection",
+  "raw": "intersection",
+  "constrained": "intersection+digraph",
+  "validation": [
+    {
+      "name": "intersection",
+      "mode": "intersection",
+      "active": [],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+digraph",
+      "mode": "intersection",
+      "active": [
+        "digraph"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+silent2",
+      "mode": "intersection",
+      "active": [
+        "silent2"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+y",
+      "mode": "intersection",
+      "active": [
+        "y"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+silent2+digraph",
+      "mode": "intersection",
+      "active": [
+        "silent2",
+        "digraph"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+y+digraph",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "digraph"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+y+silent2",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "silent2"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+y+silent2+digraph",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "silent2",
+        "digraph"
+      ],
+      "loss": 0.42070740846913224,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 8,
+          "fn": 2210
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1568
+        }
+      }
+    },
+    {
+      "name": "intersection+vowel",
+      "mode": "intersection",
+      "active": [
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+digraph+vowel",
+      "mode": "intersection",
+      "active": [
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+silent2+vowel",
+      "mode": "intersection",
+      "active": [
+        "silent2",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+y+vowel",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+silent2+digraph+vowel",
+      "mode": "intersection",
+      "active": [
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+y+digraph+vowel",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+y+silent2+vowel",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "silent2",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "intersection+y+silent2+digraph+vowel",
+      "mode": "intersection",
+      "active": [
+        "y",
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.4207534710686024,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 7,
+          "fn": 2211
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 7,
+          "fn": 1574
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "vowel"
+      ],
+      "loss": 0.7508222703968215,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 721,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 319
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+digraph+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.7508222703968215,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 721,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 319
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+silent2+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "silent2",
+        "vowel"
+      ],
+      "loss": 0.7508222703968215,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 721,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 319
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+silent2+digraph+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.7508222703968215,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 721,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 319
+        }
+      }
+    },
+    {
+      "name": "LeXiK+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "vowel"
+      ],
+      "loss": 0.7588855659731029,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 736,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 306
+        }
+      }
+    },
+    {
+      "name": "LeXiK+digraph+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.7588855659731029,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 736,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 306
+        }
+      }
+    },
+    {
+      "name": "LeXiK+silent2+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "silent2",
+        "vowel"
+      ],
+      "loss": 0.7588855659731029,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 736,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 306
+        }
+      }
+    },
+    {
+      "name": "LeXiK+silent2+digraph+vowel",
+      "mode": "LeXiK",
+      "active": [
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 0.7588855659731029,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 736,
+          "fn": 2198
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 18,
+          "fn": 306
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y",
+      "mode": "LeXiK",
+      "active": [
+        "y"
+      ],
+      "loss": 0.8125583649128594,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 849,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 117
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+digraph",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "digraph"
+      ],
+      "loss": 0.8125583649128594,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 849,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 117
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+silent2",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "silent2"
+      ],
+      "loss": 0.8125583649128594,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 849,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 117
+        }
+      }
+    },
+    {
+      "name": "LeXiK+y+silent2+digraph",
+      "mode": "LeXiK",
+      "active": [
+        "y",
+        "silent2",
+        "digraph"
+      ],
+      "loss": 0.8125583649128594,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 849,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 117
+        }
+      }
+    },
+    {
+      "name": "LeXiK",
+      "mode": "LeXiK",
+      "active": [],
+      "loss": 0.8206216604891406,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 864,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 104
+        }
+      }
+    },
+    {
+      "name": "LeXiK+digraph",
+      "mode": "LeXiK",
+      "active": [
+        "digraph"
+      ],
+      "loss": 0.8206216604891406,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 864,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 104
+        }
+      }
+    },
+    {
+      "name": "LeXiK+silent2",
+      "mode": "LeXiK",
+      "active": [
+        "silent2"
+      ],
+      "loss": 0.8206216604891406,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 864,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 104
+        }
+      }
+    },
+    {
+      "name": "LeXiK+silent2+digraph",
+      "mode": "LeXiK",
+      "active": [
+        "silent2",
+        "digraph"
+      ],
+      "loss": 0.8206216604891406,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 864,
+          "fn": 2196
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 21,
+          "fn": 104
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+silent2+digraph",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "silent2",
+        "digraph"
+      ],
+      "loss": 1.1533776582436883,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 490
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2120,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+silent2+digraph+vowel",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.1535134391277448,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 10,
+          "fn": 491
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2120,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique+silent2+digraph",
+      "mode": "Lexique",
+      "active": [
+        "silent2",
+        "digraph"
+      ],
+      "loss": 1.1538262496666203,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 490
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2121,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+silent2",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "silent2"
+      ],
+      "loss": 1.1538262496666203,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 490
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2121,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+silent2+digraph+vowel",
+      "mode": "Lexique",
+      "active": [
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.1539620305506768,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 10,
+          "fn": 491
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2121,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+silent2+vowel",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "silent2",
+        "vowel"
+      ],
+      "loss": 1.1539620305506768,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 10,
+          "fn": 491
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2121,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique+silent2",
+      "mode": "Lexique",
+      "active": [
+        "silent2"
+      ],
+      "loss": 1.1542748410895523,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 490
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2122,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+silent2+vowel",
+      "mode": "Lexique",
+      "active": [
+        "silent2",
+        "vowel"
+      ],
+      "loss": 1.1544106219736088,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 10,
+          "fn": 491
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2122,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+digraph",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "digraph"
+      ],
+      "loss": 1.2315491355666466,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 12,
+          "fn": 23
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2421,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+digraph+vowel",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.231684916450703,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 24
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2421,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique+digraph",
+      "mode": "Lexique",
+      "active": [
+        "digraph"
+      ],
+      "loss": 1.2319977269895785,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 12,
+          "fn": 23
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2422,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+y",
+      "mode": "Lexique",
+      "active": [
+        "y"
+      ],
+      "loss": 1.2319977269895785,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 12,
+          "fn": 23
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2422,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+digraph+vowel",
+      "mode": "Lexique",
+      "active": [
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.232133507873635,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 24
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2422,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique+y+vowel",
+      "mode": "Lexique",
+      "active": [
+        "y",
+        "vowel"
+      ],
+      "loss": 1.232133507873635,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 24
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2422,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "Lexique",
+      "mode": "Lexique",
+      "active": [],
+      "loss": 1.2324463184125105,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 12,
+          "fn": 23
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2423,
+          "fn": 1508
+        }
+      }
+    },
+    {
+      "name": "Lexique+vowel",
+      "mode": "Lexique",
+      "active": [
+        "vowel"
+      ],
+      "loss": 1.232582099296567,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 11,
+          "fn": 24
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2423,
+          "fn": 1515
+        }
+      }
+    },
+    {
+      "name": "union+y+silent2+digraph+vowel",
+      "mode": "union",
+      "active": [
+        "y",
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.483582238455964,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 724,
+          "fn": 478
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2131,
+          "fn": 260
+        }
+      }
+    },
+    {
+      "name": "union+y+silent2+vowel",
+      "mode": "union",
+      "active": [
+        "y",
+        "silent2",
+        "vowel"
+      ],
+      "loss": 1.484030829878896,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 724,
+          "fn": 478
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2132,
+          "fn": 260
+        }
+      }
+    },
+    {
+      "name": "union+silent2+digraph+vowel",
+      "mode": "union",
+      "active": [
+        "silent2",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.4920941254551772,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 739,
+          "fn": 478
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2132,
+          "fn": 247
+        }
+      }
+    },
+    {
+      "name": "union+silent2+vowel",
+      "mode": "union",
+      "active": [
+        "silent2",
+        "vowel"
+      ],
+      "loss": 1.4925427168781091,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 739,
+          "fn": 478
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2133,
+          "fn": 247
+        }
+      }
+    },
+    {
+      "name": "union+y+silent2+digraph",
+      "mode": "union",
+      "active": [
+        "y",
+        "silent2",
+        "digraph"
+      ],
+      "loss": 1.5452286146874155,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 852,
+          "fn": 476
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2134,
+          "fn": 57
+        }
+      }
+    },
+    {
+      "name": "union+y+silent2",
+      "mode": "union",
+      "active": [
+        "y",
+        "silent2"
+      ],
+      "loss": 1.5456772061103474,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 852,
+          "fn": 476
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2135,
+          "fn": 57
+        }
+      }
+    },
+    {
+      "name": "union+silent2+digraph",
+      "mode": "union",
+      "active": [
+        "silent2",
+        "digraph"
+      ],
+      "loss": 1.5537405016866286,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 867,
+          "fn": 476
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2135,
+          "fn": 44
+        }
+      }
+    },
+    {
+      "name": "union+silent2",
+      "mode": "union",
+      "active": [
+        "silent2"
+      ],
+      "loss": 1.5541890931095605,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 867,
+          "fn": 476
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2136,
+          "fn": 44
+        }
+      }
+    },
+    {
+      "name": "union+y+digraph+vowel",
+      "mode": "union",
+      "active": [
+        "y",
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.5617537157789223,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 725,
+          "fn": 11
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2432,
+          "fn": 260
+        }
+      }
+    },
+    {
+      "name": "union+y+vowel",
+      "mode": "union",
+      "active": [
+        "y",
+        "vowel"
+      ],
+      "loss": 1.5622023072018543,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 725,
+          "fn": 11
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2433,
+          "fn": 260
+        }
+      }
+    },
+    {
+      "name": "union+digraph+vowel",
+      "mode": "union",
+      "active": [
+        "digraph",
+        "vowel"
+      ],
+      "loss": 1.5702656027781356,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 740,
+          "fn": 11
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2433,
+          "fn": 247
+        }
+      }
+    },
+    {
+      "name": "union+vowel",
+      "mode": "union",
+      "active": [
+        "vowel"
+      ],
+      "loss": 1.5707141942010676,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 740,
+          "fn": 11
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2434,
+          "fn": 247
+        }
+      }
+    },
+    {
+      "name": "union+y+digraph",
+      "mode": "union",
+      "active": [
+        "y",
+        "digraph"
+      ],
+      "loss": 1.6234000920103737,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 853,
+          "fn": 9
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2435,
+          "fn": 57
+        }
+      }
+    },
+    {
+      "name": "union+y",
+      "mode": "union",
+      "active": [
+        "y"
+      ],
+      "loss": 1.6238486834333057,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 853,
+          "fn": 9
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2436,
+          "fn": 57
+        }
+      }
+    },
+    {
+      "name": "union+digraph",
+      "mode": "union",
+      "active": [
+        "digraph"
+      ],
+      "loss": 1.6319119790095868,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 868,
+          "fn": 9
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2436,
+          "fn": 44
+        }
+      }
+    },
+    {
+      "name": "union",
+      "mode": "union",
+      "active": [],
+      "loss": 1.6323605704325188,
+      "scores": {
+        "Lexique": {
+          "words": 4000,
+          "gold": 8126,
+          "fp": 868,
+          "fn": 9
+        },
+        "LeXiK": {
+          "words": 4000,
+          "gold": 11146,
+          "fp": 2437,
+          "fn": 44
+        }
+      }
+    }
+  ],
+  "test": {
+    "baseline": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 8,
+        "fn": 1436
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 1061,
+        "fn": 1519
+      }
+    },
+    "raw": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 1,
+        "fn": 2197
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 3,
+        "fn": 1502
+      }
+    },
+    "constrained": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 1,
+        "fn": 2197
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 3,
+        "fn": 1504
+      }
+    },
+    "selected": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 1,
+        "fn": 2197
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 3,
+        "fn": 1502
+      }
+    },
+    "Lexique": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 8,
+        "fn": 20
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 2368,
+        "fn": 1435
+      }
+    },
+    "LeXiK": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 800,
+        "fn": 2189
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 10,
+        "fn": 106
+      }
+    },
+    "union": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 807,
+        "fn": 12
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 2375,
+        "fn": 39
+      }
+    },
+    "intersection": {
+      "Lexique": {
+        "words": 4000,
+        "gold": 8139,
+        "fp": 1,
+        "fn": 2197
+      },
+      "LeXiK": {
+        "words": 4000,
+        "gold": 11202,
+        "fp": 3,
+        "fn": 1502
+      }
+    }
+  },
+  "official": {
+    "baseline": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 4
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 0,
+        "fn": 0
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 1
+      },
+      "greffier-1897": {
+        "fp": 1,
+        "fn": 7
+      },
+      "le-robert": {
+        "fp": 1,
+        "fn": 0
+      }
+    },
+    "raw": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 11
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 2,
+        "fn": 1
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 4
+      },
+      "greffier-1897": {
+        "fp": 1,
+        "fn": 10
+      },
+      "le-robert": {
+        "fp": 3,
+        "fn": 4
+      }
+    },
+    "constrained": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 11
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 2,
+        "fn": 1
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 4
+      },
+      "greffier-1897": {
+        "fp": 1,
+        "fn": 10
+      },
+      "le-robert": {
+        "fp": 3,
+        "fn": 4
+      }
+    },
+    "selected": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 11
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 2,
+        "fn": 1
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 4
+      },
+      "greffier-1897": {
+        "fp": 1,
+        "fn": 10
+      },
+      "le-robert": {
+        "fp": 3,
+        "fn": 4
+      }
+    },
+    "Lexique": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 7
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 4,
+        "fn": 0
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 0
+      },
+      "greffier-1897": {
+        "fp": 2,
+        "fn": 2
+      },
+      "le-robert": {
+        "fp": 5,
+        "fn": 2
+      }
+    },
+    "LeXiK": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 8
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 2,
+        "fn": 1
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 4
+      },
+      "greffier-1897": {
+        "fp": 2,
+        "fn": 9
+      },
+      "le-robert": {
+        "fp": 5,
+        "fn": 4
+      }
+    },
+    "union": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 4
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 4,
+        "fn": 0
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 0
+      },
+      "greffier-1897": {
+        "fp": 3,
+        "fn": 1
+      },
+      "le-robert": {
+        "fp": 7,
+        "fn": 2
+      }
+    },
+    "intersection": {
+      "oqlf-base": {
+        "fp": 0,
+        "fn": 11
+      },
+      "oqlf-xy": {
+        "fp": 0,
+        "fn": 1
+      },
+      "oqlf-layout": {
+        "fp": 2,
+        "fn": 1
+      },
+      "academie": {
+        "fp": 0,
+        "fn": 4
+      },
+      "greffier-1897": {
+        "fp": 1,
+        "fn": 10
+      },
+      "le-robert": {
+        "fp": 3,
+        "fn": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "word": "transaction",
+      "source": "oqlf-base",
+      "required": [
+        4,
+        5,
+        7
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "raw": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "union": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "intersection": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "perspective",
+      "source": "oqlf-base",
+      "required": [
+        3,
+        4,
+        7
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            4,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            4,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "intersection": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "chlorhydrique",
+      "source": "oqlf-base",
+      "required": [
+        4,
+        5,
+        10,
+        7
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4,
+            10
+          ]
+        },
+        "raw": {
+          "output": [
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4,
+            5,
+            10
+          ]
+        },
+        "constrained": {
+          "output": [
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4,
+            5,
+            10
+          ]
+        },
+        "selected": {
+          "output": [
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4,
+            5,
+            10
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            4,
+            5
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            5,
+            10
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "intersection": {
+          "output": [
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4,
+            5,
+            10
+          ]
+        }
+      }
+    },
+    {
+      "word": "hyperactivité",
+      "source": "oqlf-base",
+      "required": [
+        2,
+        5,
+        7,
+        9,
+        11
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            2,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            2,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            5,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            7,
+            9,
+            11
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "préencollage",
+      "source": "oqlf-base",
+      "required": [
+        3,
+        5,
+        8
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3,
+            8
+          ]
+        },
+        "constrained": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3,
+            8
+          ]
+        },
+        "selected": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3,
+            8
+          ]
+        },
+        "Lexique": {
+          "output": [
+            5,
+            8,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            8
+          ]
+        },
+        "union": {
+          "output": [
+            3,
+            5,
+            7,
+            8,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "word": "extraordinaire",
+      "source": "oqlf-base",
+      "required": [
+        5,
+        7,
+        9
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5,
+            7,
+            9,
+            12
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "coopérative",
+      "source": "oqlf-base",
+      "required": [
+        2,
+        5,
+        7
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "constrained": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "selected": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            5,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        }
+      }
+    },
+    {
+      "word": "antiacide",
+      "source": "oqlf-base",
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "constrained": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "selected": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "intersection": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        }
+      }
+    },
+    {
+      "word": "royal",
+      "source": "oqlf-xy",
+      "required": [],
+      "forbidden": [
+        2,
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "croyance",
+      "source": "oqlf-xy",
+      "required": [],
+      "forbidden": [
+        3,
+        4
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "clairvoyance",
+      "source": "oqlf-xy",
+      "required": [
+        5
+      ],
+      "forbidden": [
+        7,
+        8
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            5,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            5,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "examen",
+      "source": "oqlf-xy",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "deuxième",
+      "source": "oqlf-xy",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "paysage",
+      "source": "oqlf-xy",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "exportation",
+      "source": "oqlf-xy",
+      "required": [
+        2,
+        5,
+        7
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "école",
+      "source": "oqlf-layout",
+      "required": [],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "coupure",
+      "source": "oqlf-layout",
+      "required": [
+        3
+      ],
+      "forbidden": [
+        5
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [
+            5
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [
+            5
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "cultivateur",
+      "source": "oqlf-layout",
+      "required": [
+        5,
+        7
+      ],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "consommation",
+      "source": "oqlf-layout",
+      "required": [
+        6,
+        8
+      ],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            6,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": [
+            6
+          ]
+        },
+        "constrained": {
+          "output": [
+            3,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": [
+            6
+          ]
+        },
+        "selected": {
+          "output": [
+            3,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": [
+            6
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            6,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": [
+            6
+          ]
+        },
+        "union": {
+          "output": [
+            3,
+            5,
+            6,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": [
+            6
+          ]
+        }
+      }
+    },
+    {
+      "word": "imputrescible",
+      "source": "academie",
+      "required": [
+        8
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": [
+            8
+          ]
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": [
+            8
+          ]
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": [
+            8
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4,
+            8,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            8
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            7,
+            8,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": [
+            8
+          ]
+        }
+      }
+    },
+    {
+      "word": "susceptible",
+      "source": "academie",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            6,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            6,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "conscience",
+      "source": "academie",
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "Lexique": {
+          "output": [
+            4,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        },
+        "union": {
+          "output": [
+            3,
+            4,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            4
+          ]
+        }
+      }
+    },
+    {
+      "word": "tracteur",
+      "source": "academie",
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "calcaire",
+      "source": "academie",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "fustiger",
+      "source": "academie",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "hommage",
+      "source": "academie",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "méchant",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "éléphant",
+      "source": "academie",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "polythéisme",
+      "source": "academie",
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "cabri",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "caprice",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "cadrer",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "entrée",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "nacré",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "degré",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "oubli",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "accompli",
+      "source": "academie",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "déclin",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "déglingué",
+      "source": "academie",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "amoureux",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "camarade",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "millionnaire",
+      "source": "greffier-1897",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            6
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            6,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "pillard",
+      "source": "greffier-1897",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "innocent",
+      "source": "greffier-1897",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        }
+      }
+    },
+    {
+      "word": "obscurité",
+      "source": "greffier-1897",
+      "required": [
+        2,
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "raw": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "constrained": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "selected": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "union": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        },
+        "intersection": {
+          "output": [
+            3,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": [
+            2
+          ]
+        }
+      }
+    },
+    {
+      "word": "extraordinaire",
+      "source": "greffier-1897",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            7,
+            9,
+            12
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5,
+            7,
+            9,
+            12
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            7,
+            9
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "amiable",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "moabite",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            3
+          ],
+          "fp": [
+            2
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            5
+          ],
+          "fp": [
+            2
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "moyen",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "maximilien",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "mexique",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "élégant",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        1
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "cependant",
+      "source": "greffier-1897",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "indécis",
+      "source": "greffier-1897",
+      "required": [
+        2
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "élégance",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        6
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [
+            6
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [
+            6
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "adversité",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        7
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [
+            7
+          ],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "élégances",
+      "source": "greffier-1897",
+      "required": [
+        6
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            6
+          ]
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            6
+          ]
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            6
+          ]
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            6
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            6
+          ]
+        },
+        "union": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": [
+            6
+          ]
+        }
+      }
+    },
+    {
+      "word": "marque",
+      "source": "greffier-1897",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "abricot",
+      "source": "greffier-1897",
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "transporter",
+      "source": "greffier-1897",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "transposer",
+      "source": "greffier-1897",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "transition",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        5
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "transiger",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        5
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "connaître",
+      "source": "greffier-1897",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            3,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "sauvage",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "lexique",
+      "source": "greffier-1897",
+      "required": [],
+      "forbidden": [
+        2
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "marquent",
+      "source": "greffier-1897",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "hommes",
+      "source": "greffier-1897",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "dérapage",
+      "source": "le-robert",
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "compagnon",
+      "source": "le-robert",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "capillaire",
+      "source": "le-robert",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "admissible",
+      "source": "le-robert",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            2,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            5,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "cisalpin",
+      "source": "le-robert",
+      "required": [
+        3
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "constrained": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "selected": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "Lexique": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "union": {
+          "output": [
+            2,
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        },
+        "intersection": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "word": "transatlantique",
+      "source": "le-robert",
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            4,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "constrained": {
+          "output": [
+            4,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "selected": {
+          "output": [
+            4,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "Lexique": {
+          "output": [
+            4,
+            7,
+            10,
+            12
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "LeXiK": {
+          "output": [
+            4,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "union": {
+          "output": [
+            4,
+            7,
+            10,
+            12
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        },
+        "intersection": {
+          "output": [
+            4,
+            7,
+            10
+          ],
+          "fp": [],
+          "fn": [
+            5
+          ]
+        }
+      }
+    },
+    {
+      "word": "cavalière",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        6
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            7
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "oléique",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            4
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "tuyauter",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        2,
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "toxine",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        2,
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            4
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "alarme",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        1
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            4
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "écharpe",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        1
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            5
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "intersection": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "couture",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        5
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [
+            5
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [
+            5
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "domino",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        4
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4
+          ],
+          "fp": [
+            4
+          ],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "conciliabule",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            5,
+            8
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5,
+            8,
+            10
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5,
+            8,
+            10
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3,
+            5,
+            8
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "culture",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        3
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            3,
+            5
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            3
+          ],
+          "fp": [
+            3
+          ],
+          "fn": []
+        }
+      }
+    },
+    {
+      "word": "automatique",
+      "source": "le-robert",
+      "required": [],
+      "forbidden": [
+        8
+      ],
+      "comparisons": {
+        "baseline": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "raw": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "constrained": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "selected": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "Lexique": {
+          "output": [
+            2,
+            4,
+            6,
+            8
+          ],
+          "fp": [
+            8
+          ],
+          "fn": []
+        },
+        "LeXiK": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        },
+        "union": {
+          "output": [
+            2,
+            4,
+            6,
+            8
+          ],
+          "fp": [
+            8
+          ],
+          "fn": []
+        },
+        "intersection": {
+          "output": [
+            2,
+            4,
+            6
+          ],
+          "fp": [],
+          "fn": []
+        }
+      }
+    }
+  ],
+  "inputDigests": {
+    "lexique": "310a9f9c27d54611964d119b1087e78cad299aab1fc8c4d03fac15da686e23f8",
+    "lexik": "88da2f7ccc86956a43073165880bb3f4e9aea84b964c5c396d9aa001b749b27f",
+    "baseline": "fd40a89e9e8eb0784a0919e50378814843e44afa41c5beaf0a85f6562820f6c2"
+  }
+}

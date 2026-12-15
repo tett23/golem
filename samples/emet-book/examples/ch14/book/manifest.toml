@@ -1,0 +1,18 @@
+chapters = ["chapters/01.gm"]
+
+[metadata]
+id = "urn:uuid:0c14a000-0000-4000-8000-000000000014"
+title = "プラグインの見本"
+language = "ja"
+date = 2026-12-15
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[plugins.hello]
+path = "plugins/hello.wasm"

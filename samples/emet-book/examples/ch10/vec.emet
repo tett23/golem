@@ -1,0 +1,10 @@
+pub data Vec (n :: Int) a where {
+  VNil :: Vec 0 a
+  VCons :: a -> Vec n a -> Vec (n + 1) a
+}
+
+pub two :: Vec 2 Int
+two = VCons 1 (VCons 2 VNil)
+
+pub three :: Vec 3 Int
+three = VCons 1 (VCons 2 VNil)

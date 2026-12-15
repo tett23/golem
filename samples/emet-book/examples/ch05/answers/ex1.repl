@@ -1,0 +1,3 @@
+import ex1::*
+quadruple 5
+quadruple2 5

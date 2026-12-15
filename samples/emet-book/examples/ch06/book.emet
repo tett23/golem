@@ -1,0 +1,16 @@
+pub data Book = Book {
+  title :: String,
+  pages :: Nat,
+  price :: Rat
+} deriving (Eq, Show)
+
+pub discount :: Rat -> Book -> Book
+discount rate b = Book {
+  title = b.title,
+  pages = b.pages,
+  price = b.price * (1 - rate)
+}
+
+pub label :: Book -> String
+label (Book { title = t, pages = p }) =
+  t ++ " (" ++ String.fromNat p ++ "p)"

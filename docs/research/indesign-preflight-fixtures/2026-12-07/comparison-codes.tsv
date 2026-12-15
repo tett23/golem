@@ -1,0 +1,17 @@
+data_object	value	meaning	evidence	ui_label_ja (キーの名前からの推定。UI では未確認)
+ADBE_BleedSlug.bleed_comparison_type	0	拒否 (30477 パラメーターが不正です)	raw/sweep2.tsv	
+ADBE_BleedSlug.bleed_comparison_type	1	指定値と等しい (塗り足し 0 pt と 10.5 pt の両方で指摘)	raw/sweep2.tsv raw/sweep3.tsv	指定値を使用 (kComparison_Equal)
+ADBE_BleedSlug.bleed_comparison_type	2	最大 (0 pt は通過、10.5 pt を「大きすぎます」)	raw/sweep2.tsv raw/sweep3.tsv	最大値 (kComparison_Maximum)
+ADBE_BleedSlug.bleed_comparison_type	3	最小 (0 pt を「小さすぎます」、10.5 pt は通過)。既定値	raw/sweep2.tsv raw/sweep3.tsv	最小値 (kComparison_Minimum)
+ADBE_BleedSlug.bleed_comparison_type	4	範囲 (bleed_x から bleed_x_aux。上限 10 pt で 10.5 pt を指摘、上限 12 pt で通過)	raw/sweep3.tsv	範囲 (kComparison_Between)
+ADBE_BleedSlug.bleed_comparison_type	5	拒否 (30477)	raw/sweep2.tsv	
+ADBE_PageCount.comparison_type	0	拒否 (30477)	raw/sweep2.tsv	
+ADBE_PageCount.comparison_type	1	正確に N ページ	raw/sweep2.tsv	指定値を使用 (kComparison_Equal)
+ADBE_PageCount.comparison_type	2	最低 N ページ。既定値 (N=1)	raw/sweep2.tsv raw/sweep3.tsv	最小 (kComparison_AtLeast)
+ADBE_PageCount.comparison_type	3	最大 N ページ	raw/sweep2.tsv	最大 (kComparison_AtMost)
+ADBE_PageCount.comparison_type	4	N ページの倍数	raw/sweep2.tsv	倍数 (kComparison_MultipleOf)
+ADBE_PageCount.comparison_type	5	N ページと M ページの間 (M は comparison_value_aux)	raw/sweep3.tsv	範囲 (kComparison_Between)
+ADBE_PageCount.comparison_type	6	拒否 (30477)	raw/sweep2.tsv	
+ADBE_TransparencyBlending.space	2	RGB を要求	raw/sweep3.tsv	RGB (kDocumentRGBSpace)
+ADBE_TransparencyBlending.space	3	CMYK を要求。既定値	raw/sweep2.tsv	CMYK (kDocumentCMYKSpace)
+ADBE_TransparencyBlending.space	0,1,4,5	文書のブレンドスペースが RGB でも CMYK でも指摘なし。意味は未確認	raw/sweep2.tsv raw/sweep3.tsv	

@@ -1,0 +1,6 @@
+profile	enabled_rules	color_min_ppi	color_max_ppi	gray_min_ppi	bitmap_min_ppi	tolerance_ppi	reject_rgb	white_overprint	overset	cmy_plates	max_image_scale_percent
+Sanbi Preflight 4C_2021	15	350	--	300	1200	0.5	true	true	true	false	--
+graphic Live Preflight High1.0	6	200	--	200	--	0.5	false	true	true	false	--
+graphic Live Preflight Std1.0	4	--	--	--	--	--	false	true	true	false	--
+DNP_CC_Check_4色用_02	15	300	600	300	--	0.5	true	true	true	false	100.5
+DNP_CC_Check_モノクロ用_02	16	300	600	300	--	0.5	true	true	true	true	100.5

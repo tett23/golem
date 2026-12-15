@@ -1,0 +1,11 @@
+import package::Geometry::{Shape, Circle, area, doubled, unitSquare}
+
+pub total :: List Shape -> Rat
+total xs = foldr addArea 0 xs
+  where {
+    addArea :: Shape -> Rat -> Rat
+    addArea s acc = area s + acc
+  }
+
+pub example :: Rat
+example = total [Circle 1, doubled unitSquare]
