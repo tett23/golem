@@ -1,0 +1,29 @@
+@master plain
+@nonumber
+# 雨宿りの古書店
+
+@style subtitle
+バイノーラル録音のための台本　全四トラック
+
+@page-break
+
+@nonumber
+## 登場人物
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw]商店街の古書店の店番。台詞はすべて、聞き手に向けて話す。
+
+[style speaker: [distribute 3zw: あなた]][aki 1zw]聞き手。雨宿りに店へ入ってくる。台詞はない。
+
+@nonumber
+## 表記
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 効果音。]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＢＧＭ]][aki 1zw][style cue-text: 背景の音楽と環境音。ＦＩはフェードイン、ＦＯはフェードアウト。]
+
+@style note
+台詞の頭の[style pos: 【右・近】]は、聞き手から見た声の位置である。前の語は方向（右、左、正面）を、後の語は距離（近、中、遠）を表す。近は耳もと、中は手の届くあたり、遠は部屋の向こうを指す。
+
+@page-break
