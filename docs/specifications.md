@@ -13278,6 +13278,99 @@ C のライブラリを呼ぶ FFI の呼び出しのうち、長くかかりう�
 ソースから得た（モジュールのパス、C の関数の名前）の集合が一覧の行の集合と等しくなければ、足りない行と余る行を一つずつ標準エラー出力に書いて検査を落とす。
 一覧の空行と `#` で始まる行は読まない。
 
+### 出版プロファイル
+
+出版プロファイルは、同じレーベルやシリーズの本で判型や体裁を共通にしながら、本ごと、作業ごと、著者ごとに入力を選ぶための TOML のファイルである（[root ADR 0664](adr/0664-publication-profiles.md)）。
+`golem build --publication FILE` と `golem preflight --publication FILE` で指定する。
+`FILE` は作業ディレクトリからのパスである。
+指定しなければ、プロジェクトの `style.toml` と `preflight.toml` をそのまま読む。
+
+ファイルは版 1 の形で、`version`、`[selection]`、`[profiles.<ID>]` の三つのキーだけを持つ。
+
+```toml
+version = 1
+
+[selection]
+label = "house"
+book = "vol1"
+role = "proof"
+author = "tanaka"
+
+[profiles.house]
+kind = "label"
+locked = ["trim"]
+trim = { width = "128mm", height = "182mm" }
+preflight = "profiles/preflight.toml"
+
+[profiles.vol1]
+kind = "book"
+style = "profiles/vol1-style.toml"
+regex = { body = [{ pattern = "(?<=第)[0-9]+(?=章)", style = "bold" }] }
+
+[profiles.proof]
+kind = "role"
+lint = "profiles/proof-lint.toml"
+
+[profiles.tanaka]
+kind = "author"
+fonts = { body = { ja = "fonts/body.otf", recipe = "ktav/body.toml", sources = ["src/body.otf"] } }
+```
+
+`[selection]` は、`label`、`series`、`book`、`role`、`author` の層ごとに、プロファイルの ID を一つまで選ぶ。
+ID は `[a-z][a-z0-9_-]*` に全体が一致する文字列に限る。
+選んだ ID のプロファイルが無いもの（未定義の参照）、プロファイルの `kind` が選んだ層と違うもの（種類違い）、同じ ID を二つの層で選んだもの（ID の重複）は、解決の前に G03420 で拒む。
+`version` が 1 でないもの、未知のキー、型の違う値、絶対パス、URL、`..` でルートの外に出るパスも G03420 とする。
+
+プロファイルは、`kind`（必須）、`locked`、次の表のキーを持つ。
+層はレーベル、シリーズ、書籍、役割、著者の順に読み、後の層が書いたキーは表の単位で前の値を置き換える。
+選ばなかった層は飛ばすので、シリーズを選ばなければ書籍はレーベルを、役割を選ばなければ著者は書籍を直に継承する。
+役割は執筆、編集、校閲、組版などの作業を表し、著者は原稿ごとの著者向けの設定を表す。
+役割と著者の選択は入力を選ぶだけで、操作者の本人性や権限を表さず、Git の作者や赤字の起票者を変えない。
+
+| キー | 値 | 置き換える単位 |
+| --- | --- | --- |
+| `trim` | `{ width = "…", height = "…" }` | 幅と高さの組 |
+| `style` | 体裁のファイルのパス | `style.toml` の全体 |
+| `fonts` | 役割ごとのテーブル | フォントの役割ごと |
+| `preflight` | プリフライトの設定のファイルのパス | `preflight.toml` の全体 |
+| `lint` | 校正の設定のファイルのパス | 設定の全体 |
+| `extensions` | パスの配列 | 一覧の全体 |
+| `regex` | 段落スタイルの名前ごとの規則の配列 | 段落スタイルごと |
+
+パスはどれもプロジェクトのルートからの相対パスで、無いファイル、リンクでルートの外に出るファイル、TOML として読めない体裁のファイルは G03422 とする。
+`style` のファイルは `style.toml` の代わりに読むので、その中のパスも `style.toml` と同じくルートからの相対パスである。
+解決は、プロジェクトの `style.toml` を初期値とし、最後に `style` を書いた層のファイルがあればそれに置き換える。
+その上に `trim` を `[page]` の `size` として、`fonts` の役割を `[fonts.<役割>]` として、`regex` の規則を `[paragraph-styles.<名前>]` の `regex-styles` として、この順に重ねる。
+`fonts` の役割のテーブルのうち、`recipe`（ktav のレシピ）と `sources`（その素材）は固定の記録にだけ使い、残りのキーが `[fonts.<役割>]` の全体になる。
+配列の空の指定は明示的な解除で、`regex` の `body = []` は `body` の段落スタイルの規則だけを外し、`extensions = []` は一覧を空にする。
+重ねた結果は `style.toml` として、ふだんの `style.toml` と同じ型と相互参照の検査を受ける。
+`trim`、`style`、`fonts`、`regex` のどれも書いた層が無ければ、プロジェクトの `style.toml` をそのまま読む。
+`preflight` を書いた層があれば、`golem preflight` はそのファイルを規則として読み、無ければ `--rules` を付けないときと同じに読む。
+`--publication` と `--rules` を一緒に付けると使い方の誤りで、終了コードは 2 になる。
+`golem build` の `--snapshot-stdin` とも一緒に使えない。
+
+`locked` に書いたキーは、後の層で値を変えると G03421 で拒む。
+同じ値を書き直すのは変更ではない。
+比べるのは、層が書いた値と、解決した後の値の両方である。
+解決した後の値は、`style` は選んだ体裁のファイルの全体、`trim` は重ねた後の `[page]` の `size`、`fonts` は重ねた後の `[fonts]` の全体、`regex` は段落スタイルごとの `regex-styles` の全体である。
+そのため、`trim` を固定した後に `style` を判型の違うファイルに置き換えるような、間接的な変更も拒む。
+
+`lint` と `extensions` は、今は固定の記録にだけ使う。
+Golem は組版の中で校正のツールを動かさず、ktav のカタログも更新しない。
+`extensions` の一覧を組版に渡すことと ABI の記録、外部の校正に lint と原稿のハッシュを渡すことは、[ロードマップ](roadmap.md) の「出版プロファイルの残り」に載せている。
+
+解決した入力は、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
+`publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
+`files` には、解決した資源のファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
+オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
+日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
+[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。
+
+`publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
+あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
+`publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
+G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
 ### golem preflight
 
 `golem preflight` は、印刷所に入稿する前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。

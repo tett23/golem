@@ -968,11 +968,13 @@ data PreflightOptions = PreflightOptions
     poMarks :: !CropMarks,
     poFonts :: !FontProvider,
     poParallel :: !Bool,
-    poTarget :: !(Maybe PdfOutputName)
+    poTarget :: !(Maybe PdfOutputName),
+    -- | --publication: the files of the project with the resolved style.toml (root ADR 0664)
+    poFiles :: Files -> Files
   }
 
 defaultPreflightOptions :: FilePath -> PreflightOptions
-defaultPreflightOptions root = PreflightOptions root Nothing NoMarks golemFontProvider True Nothing
+defaultPreflightOptions root = PreflightOptions root Nothing NoMarks golemFontProvider True Nothing id
 
 data PreflightResult = PreflightResult
   { prDiagnostics :: ![Diagnostic],
@@ -1017,7 +1019,7 @@ preflight po = do
       let redlinesOn = ruRedlines rules /= LevelOff
       redlinesBefore <- if redlinesOn then readRedlines (poRoot po) else pure []
       manuscripts <- readTargets (poRoot po) (ticketTargets redlinesBefore)
-      let opts = (defaultOptions (poRoot po)) {optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po}
+      let opts = (defaultOptions (poRoot po)) {optFiles = poFiles po (diskFiles (poRoot po)), optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po}
       (r, pdf, pageBleedInput, _) <- buildCore True opts
       (sources, bleed) <- case (pdf, pageBleedInput) of
         (Nothing, Nothing) -> independentBleed (optFiles opts) (brSources r)
