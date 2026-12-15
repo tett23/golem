@@ -14,11 +14,11 @@ import Control.Monad (replicateM)
 import Data.Bits (xor)
 import Data.Char (ord)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Word (Word64)
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
-import Data.Set qualified as Set
 import PaginateEnum (Element (..), Input (..), enumFlows, paginateInput)
 import PaginateFixtures (noAvoid)
 import Test.Tasty (TestTree, testGroup)
