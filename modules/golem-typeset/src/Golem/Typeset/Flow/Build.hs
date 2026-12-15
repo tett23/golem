@@ -996,6 +996,7 @@ withColumnSets style geom = go page
             let (entries, rest) = break endOfIndex us
              in u : entries <> take 1 rest <> go cur (drop 1 rest)
       _ -> tagged cur u : go cur us
+
 {- | The box of the keys of a box of a paragraph style (docs/adr/0271)
 or a heading (root ADR 0720) at a size, from the indent to the end indent:
 the padding 0.5zw and the width of the border 0.25pt unless written, zw
