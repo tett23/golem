@@ -369,7 +369,15 @@ heldNeedNotices units =
 
 -- | How the pages are broken, from style.toml (root ADR 0646).
 pageBreaking :: Style -> PageBreaking
-pageBreaking style = PageBreaking (stTableKeepFirstRows style) (stTableKeepLastRows style)
+pageBreaking style =
+  PageBreaking
+    (stTableKeepFirstRows style)
+    (stTableKeepLastRows style)
+    (compPageBreakingOptimal composition)
+    (compPageShortfall composition)
+    (compFigureDistanceWeight composition)
+  where
+    composition = stComposition style
 
 unmetWarnings :: Sp -> Bool -> (SrcSpan -> Bool) -> Map Int (SrcSpan, Text) -> (Int -> Maybe (SrcSpan, Text)) -> (SrcSpan -> Text) -> [PageOutAt Sp] -> [Diagnostic]
 unmetWarnings pagePitch free held names paraOf styleAt pages =

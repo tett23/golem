@@ -47,11 +47,13 @@ paginateHeld = paginateAvoiding noAvoid
 paginateAvoiding :: AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
 paginateAvoiding = paginateHardPrefixes breakingBefore Map.empty
 
-{- | The page breaking of the tests written before root ADR 0646: tables
-broken as before it, with keep-first-rows = 1 and keep-last-rows = 1.
+{- | The page breaking of the tests written before root ADR 0646 and
+0655: tables broken as before root ADR 0646, with keep-first-rows = 1 and
+keep-last-rows = 1, and pages closed as before root ADR 0655, with
+page-breaking = "greedy".
 -}
 breakingBefore :: PageBreaking
-breakingBefore = PageBreaking 1 1
+breakingBefore = PageBreaking 1 1 False 0 10
 
 -- | No frame of wrap around in any column.
 noAvoid :: AvoidAt position

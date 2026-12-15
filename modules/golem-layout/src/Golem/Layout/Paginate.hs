@@ -47,6 +47,9 @@ module Golem.Layout.Paginate
     Need (..),
     PageBreaking (..),
     paginateHardPrefixes,
+    paginateScheduled,
+    gridSchedule,
+    gridEnv,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -59,6 +62,8 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
+import Data.IntMap.Strict qualified as IntMap
+import Data.List (tails)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -70,6 +75,7 @@ import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate.BookParts (flattenBookParts, flowSlotIds, placeBookPart)
 import Golem.Layout.Paginate.Decide
+import Golem.Layout.Paginate.Optimal (Pager (..), Schedule, figureIdsOf, optimalSchedule, placedFigure, sectionsOf)
 import Golem.Layout.Paginate.State
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..), ruleAfter, ruleAfterAtEnd)
@@ -127,9 +133,24 @@ one is placed in an empty column, past its end; that is not a rule
 -}
 paginateHardPrefixes :: PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
 paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows =
-  let -- a footnote line always fits under the separator and one line of text
-      env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
-      final = closePage env (placeAll env (initialState env) flows)
+  -- the shortfall of each page, chosen section by section (root ADR 0655)
+  let schedule = gridSchedule (gridEnv breaking hard avoid held maxLines separatorLines base capacity) flows
+   in paginateScheduled schedule breaking hard avoid held maxLines separatorLines base capacity flows
+
+-- | The environment of the grid pagination.
+gridEnv :: PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> Env
+gridEnv breaking hard avoid held maxLines separatorLines base capacity =
+  -- a footnote line always fits under the separator and one line of text
+  Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+
+{- | 'paginateHardPrefixes' with the shortfall of each page given: the body
+of each column of page @p@ placed with @shortfallOf schedule p@ grid lines
+fewer (root ADR 0655).
+-}
+paginateScheduled :: Schedule -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
+paginateScheduled schedule breaking hard avoid held maxLines separatorLines base capacity flows =
+  let env = gridEnv breaking hard avoid held maxLines separatorLines base capacity
+      final = closePage env (placeAll env (initialState env) {sSchedule = schedule} flows)
       done = reverse (sDone final)
       -- controls not met in a column that made no output go with the last column
       leftover = sUnmet final
@@ -170,7 +191,59 @@ placeAll env st [] =
             then flushDeferred env (dropBlanks st2)
             else flushDeferred env (dropBlanks (nextColumn env st2))
 -- the grid lines of a column are those of the master frame of the page (root ADR 0530)
-placeAll env st (f : rest) = placeAll env (step env {envCapacity = sCapacity st} st f rest) rest
+placeAll env st (f : rest) = placeAll env (stepWritten env st f rest) rest
+
+-- | One flow of the book placed, the figures in it recorded with the page they are written on (root ADR 0655).
+stepWritten :: Env -> St -> Flow -> [Flow] -> St
+stepWritten env st f = step env {envCapacity = sCapacity st} st {sOrigins = [(i, sPage st) | i <- figureIdsOf f] <> sOrigins st} f
+
+{- | The shortfall of each page of the book (root ADR 0655): none with
+page-breaking = "greedy" or page-shortfall = 0; else chosen section by
+section, each from the state the one before it ends in.
+-}
+gridSchedule :: Env -> [Flow] -> Schedule
+gridSchedule env flows
+  | True || not (pbOptimal breaking) || pbShortfall breaking == 0 = IntMap.empty
+  | otherwise = go IntMap.empty (initialState env) (sectionsOf (csColumns (envBase env)) flows)
+  where
+    breaking = envBreaking env
+    pager = gridPager env
+    go sched _ [] = sched
+    go sched st (section : later) =
+      case optimalSchedule pager (pbShortfall breaking) (null later) (concat later) sched st section of
+        Left () -> sched
+        Right sched' -> go sched' (placeSection sched' st section (concat later)) later
+    placeSection sched st section later = foldl' (\s (f, rest) -> stepWritten env s {sSchedule = sched} f rest) st (zip section (drop 1 (tails (section <> later))))
+
+-- | The grid pagination as a 'Pager' of the choice of page breaks (root ADR 0655).
+gridPager :: Env -> Pager () St Flow St Unmet
+gridPager env =
+  Pager
+    { pgStep = \sched st f rest -> Right (stepWritten env st {sSchedule = sched} f rest),
+      pgEnd = \sched st -> Right (closePage env (placeAll env st {sSchedule = sched} [])),
+      pgPage = sPage,
+      pgKey = \st -> st {sDone = [], sClosed = [], sSections = [], sSchedule = IntMap.empty, sOrigins = [o | o@(i, _) <- sOrigins st, i `elem` concatMap figureIdsOf (sDeferred st)]},
+      pgCost = gridCost (envBreaking env),
+      pgUnmet = \st -> concatMap poUnmet (sDone st) <> sUnmet st,
+      pgBody = \st q ->
+        let columns = [b | (p, _, b) <- sClosed st, p == q] <> [sUsed st - top st | sPage st == q]
+         in (sum columns, length columns)
+    }
+
+{- | The cost of the pages of a section from page @p0@ (root ADR 0655):
+the squares of the grid lines left empty in each column of the pages
+before page @q@, and for each figure placed before page @q@ (with
+@final@, on it too) the square of the pages it is placed after the page
+it is written on, times figure-distance-weight.
+-}
+gridCost :: PageBreaking -> Int -> Int -> Bool -> St -> Int
+gridCost breaking p0 q final st =
+  let gaps = sum [g * g | (p, g, _) <- sClosed st, p >= p0, p < q]
+      placed = [(i, poNumber po) | po <- sDone st, poNumber po >= p0, before (poNumber po), (_, slot) <- poSlots po, i <- placedFigure slot]
+      before p = p < q || (final && p == q)
+      distance (i, p) = maybe 0 (\o -> let k = p - o in k * k) (lookup i (sOrigins st))
+   in gaps + pbFigureWeight breaking * sum (map distance placed)
+
 
 {- | One flow placed, with the flows after it to look ahead to; inside a
 box, those of its body and those after the box (docs/adr/0271).
@@ -895,7 +968,7 @@ placeTable keeps env st i h rows capt below =
       rowsFrom stc first headed _ _ [] = Just (segment stc first headed)
       rowsFrom stc first headed isFirst part (r : rest)
         -- a row over a frame of wrap around goes on past it in the column, without the header row again (root ADR 0456)
-        | past /= sUsed stc && length r' <= cap env stc - past - sNoteLines stc =
+        | past /= sUsed stc && length r' <= min (bodyCap env stc - past) (cap env stc - past - sNoteLines stc) =
             rowsFrom (segment stc first headed) {sUsed = past} past False isFirst part (r : rest)
         | past == sUsed stc && (fitting env stc r' >= length r' || sUsed stc == first + (if headed then length h else 0)) =
             rowsFrom (foldl' (putLine env) stc r) first headed isFirst (part <> [(stc, first, headed, r : rest)]) rest

@@ -1252,7 +1252,15 @@ data Composition = Composition
     {- | [composition] nested-kagi = "short": the nested kagi brackets are
     set in their short glyphs in the PDF (root ADR 0632); "normal", the
     default, is False
-    -} compNestedKagiShort :: !Bool
+    -} compNestedKagiShort :: !Bool,
+    {- | [composition] page-breaking = "optimal", the default: the page
+    breaks are chosen by dynamic programming; "greedy" is False (root ADR
+    0655)
+    -} compPageBreakingOptimal :: !Bool,
+    -- | page-shortfall: the grid lines a page may close before it is full (root ADR 0655)
+    compPageShortfall :: !Int,
+    -- | figure-distance-weight: the weight of the pages a figure is sent on (root ADR 0655)
+    compFigureDistanceWeight :: !Int
   }
   deriving stock (Eq, Show)
 
@@ -2298,7 +2306,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
+defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False True 2 10
 
 defaultStyle :: Style
 defaultStyle =
@@ -3009,6 +3017,9 @@ instance FromValue Composition where
     parts <- enumKey "keep-parts" keepPartsValues
     tcy <- optKey "tate-chu-yoko"
     nk <- enumKey "nested-kagi" nestedKagiValues
+    pb <- enumKey "page-breaking" pageBreakingValues
+    sf <- optKeyOf "page-shortfall" (fmap fromIntegral . naturalIntOf)
+    fw <- optKeyOf "figure-distance-weight" (fmap fromIntegral . naturalIntOf)
     let d = defaultComposition
     pure
       Composition
@@ -3026,7 +3037,10 @@ instance FromValue Composition where
           compHyphenationExceptions = fromMaybe Map.empty hx,
           compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn,
           compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy,
-          compNestedKagiShort = maybe (compNestedKagiShort d) (== "short") nk
+          compNestedKagiShort = maybe (compNestedKagiShort d) (== "short") nk,
+          compPageBreakingOptimal = maybe (compPageBreakingOptimal d) (== "optimal") pb,
+          compPageShortfall = fromMaybe (compPageShortfall d) sf,
+          compFigureDistanceWeight = fromMaybe (compFigureDistanceWeight d) fw
         }
 
 instance FromValue SidenoteStyle where

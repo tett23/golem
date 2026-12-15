@@ -406,10 +406,17 @@ data Spot position = SpotAt !position | SpotNone | SpotUnplaced
 
 {- | How the pages of the book are broken, from style.toml: the body rows
 of a table kept on each side of a break, [tables] keep-first-rows and
-keep-last-rows (root ADR 0646).
+keep-last-rows (root ADR 0646); and [composition] page-breaking,
+page-shortfall and figure-distance-weight (root ADR 0655).
 -}
 data PageBreaking = PageBreaking
   { pbKeepFirstRows :: !Int,
-    pbKeepLastRows :: !Int
+    pbKeepLastRows :: !Int,
+    -- | page-breaking = "optimal": the page breaks chosen by dynamic programming
+    pbOptimal :: !Bool,
+    -- | page-shortfall: the grid lines a page may close before it is full
+    pbShortfall :: !Int,
+    -- | figure-distance-weight: the weight of the pages a figure is sent on
+    pbFigureWeight :: !Int
   }
   deriving stock (Eq, Show)

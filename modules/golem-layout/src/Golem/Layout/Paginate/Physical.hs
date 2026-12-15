@@ -32,7 +32,12 @@ module Golem.Layout.Paginate.Physical
 where
 
 import Control.Applicative ((<|>))
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IS
+import Data.List (tails)
+import Data.Foldable (foldlM)
+import Golem.Layout.Paginate.Optimal (Pager (..), Schedule, figureIdsOf, optimalSchedule, placedFigure, sectionsOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
@@ -128,8 +133,16 @@ data PhysicalState = PhysicalState
     -- | the extent of a column of this page across the lines: of its master frame (root ADR 0530)
     psCapacity :: !Sp,
     -- | that of the master frame of the next page, when an FMaster asks for it
-    psNextCapacity :: !(Maybe Sp)
+    psNextCapacity :: !(Maybe Sp),
+    {- | each column closed, latest first: its page, its extent left empty
+    and the extent of its body (root ADR 0655)
+    -} psClosed :: ![(Int, Sp, Sp)],
+    -- | each figure written, latest first: its id and the page it is written on (root ADR 0655)
+    psOrigins :: ![(Int, Int)],
+    -- | the grid lines of [page.grid] fewer that the body of each column of a page is placed with, by the page (root ADR 0655)
+    psSchedule :: !(IntMap Int)
   }
+  deriving stock (Eq)
 
 {- | The rule after of a ruled block that waits to share its area with
 the rule before of the next block (golem-driver ADR 0027, root ADR
@@ -144,6 +157,7 @@ data PendingRule = PendingRule
     pendingPitch :: !Sp,
     pendingFace :: !Sp
   }
+  deriving stock (Eq)
 
 -- | The end of the face of the block whose rule after waits.
 pendingFaceEnd :: PendingRule -> Sp
@@ -157,6 +171,7 @@ data Waiting
     WaitingSpread !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
   | -- | a split figure waiting whole: its parts, each a 'WaitingFigure' (root ADR 0623)
     WaitingSplit ![Waiting]
+  deriving stock (Eq)
 
 waitingIds :: Waiting -> [Int]
 waitingIds = \case
@@ -332,13 +347,20 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing [] [] IntMap.empty
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
 
+{- | The extent left in the column: for the body, less the shortfall of the
+page; for the footnotes, not (root ADR 0655).
+-}
 room :: PhysicalSettings -> PhysicalState -> Sp
-room cfg st = limit cfg st - psUsed st - psNotesUsed st
+room cfg st = min (bodyLimit cfg st - psUsed st) (limit cfg st - psUsed st - psNotesUsed st)
+
+-- | The extent of the column for its body: less the shortfall of the page, in grid lines of [page.grid] (root ADR 0655).
+bodyLimit :: PhysicalSettings -> PhysicalState -> Sp
+bodyLimit cfg st = limit cfg st - fromIntegral (IntMap.findWithDefault 0 (psPage st) (psSchedule st)) * physicalPagePitch cfg
 
 empty :: PhysicalState -> Bool
 empty st = null (psSlots st) && null (psNotes st) && psUsed st == csFirstLine (psSet st)
@@ -364,7 +386,7 @@ close cfg st
 
 nextColumn :: PhysicalSettings -> PhysicalState -> PhysicalState
 nextColumn cfg st =
-  let closed = close cfg st
+  let closed = (close cfg st) {psClosed = columnsClosed cfg False st <> psClosed st}
       pageEnd = psColumn st + 1 >= csColumns (psSet st)
       newSet = if pageEnd then (psSet st) {csFirstLine = 0} else psSet st
       fresh =
@@ -397,7 +419,7 @@ nextColumn cfg st =
 
 nextPage :: PhysicalSettings -> PhysicalState -> PhysicalState
 nextPage cfg st =
-  let s = close cfg st
+  let s = (close cfg st) {psClosed = columnsClosed cfg True st <> psClosed st}
       set = (psSet st) {csFirstLine = 0}
    in carryInto cfg (placeDeferred cfg (placeTurned cfg s {psPage = psPage st + 1, psColumn = 0, psSet = set, psUsed = 0, psNotesUsed = 0, psReserved = 0, psSetAdjustment = 0, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psAdjustment = 0, psPendingSpace = 0, psBlankActive = False, psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psCapacity = fromMaybe (psCapacity st) (psNextCapacity st), psNextCapacity = Nothing}))
 
@@ -456,7 +478,7 @@ spotIn cfg st ident u extent
   | otherwise = SpotNone
   where
     v = clearFrom (physicalAvoid cfg (psPage st) (psColumn st) (psSet st) ident) u extent
-    fitsAt w = extent <= limit cfg st - w - psNotesUsed st
+    fitsAt w = extent <= min (bodyLimit cfg st - w) (limit cfg st - w - psNotesUsed st)
 
 {- | The turned figures waiting at the start of a new page each take a page
 of their own, without notes; the notes carried go on to the next page of
@@ -592,7 +614,8 @@ fitting cfg st = length . takeWhile id . snd . foldl' step ((psUsed st + if empt
           sep = if notes > 0 && notesUsed == 0 then physicalSeparator cfg else 0
           used' = used + pitch
           notes' = notesUsed + sep + fromIntegral notes * physicalPagePitch cfg
-          ok = used' + notes' <= limit cfg st && (null oks || last oks)
+          -- the body under the shortfall of the page, the footnotes not (root ADR 0655)
+          ok = used' + notes' <= limit cfg st && used' <= bodyLimit cfg st && (null oks || last oks)
        in ((used', notes'), oks <> [ok])
 
 fittingWrapped :: PhysicalSettings -> PhysicalState -> Sp -> [LineBox] -> Int
@@ -766,8 +789,59 @@ checkPhysicalNotes cfg flows = do
 paginatePhysical :: PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure [PageOutAt Sp]
 paginatePhysical cfg flows = do
   checkPhysicalNotes cfg flows
-  final <- placeAll cfg (initial cfg) flows
+  -- the shortfall of each page, chosen section by section (root ADR 0655)
+  schedule <- physicalSchedule cfg flows
+  final <- placeAll cfg (initial cfg) {psSchedule = schedule} flows
   pure (finishPhysicalCursor cfg (PhysicalCursor final))
+
+{- | The shortfall of each page of the book in free placement (root ADR
+0655): none with page-breaking = "greedy" or page-shortfall = 0; else
+chosen section by section, each from the state the one before it ends in.
+-}
+physicalSchedule :: PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure Schedule
+physicalSchedule cfg flows
+  | not (pbOptimal breaking) || pbShortfall breaking == 0 = Right IntMap.empty
+  | otherwise = go IntMap.empty (initial cfg) (sectionsOf (csColumns (physicalColumns cfg)) flows)
+  where
+    breaking = physicalBreaking cfg
+    pager = physicalPager cfg
+    go sched _ [] = Right sched
+    go sched st (section : later) = do
+      sched' <- optimalSchedule pager (pbShortfall breaking) (null later) (concat later) sched st section
+      st' <- foldlM (\s (f, rest) -> placeWritten cfg s {psSchedule = sched'} f rest) st (zip section (drop 1 (tails (section <> concat later))))
+      go sched' st' later
+
+-- | One flow of the book placed, the figures in it recorded with the page they are written on (root ADR 0655).
+placeWritten :: PhysicalSettings -> PhysicalState -> FlowAt Sp -> [FlowAt Sp] -> Either PhysicalFailure PhysicalState
+placeWritten cfg st flow = placeNext cfg st {psOrigins = [(i, psPage st) | i <- figureIdsOf flow] <> psOrigins st} flow
+
+-- | Free placement as a 'Pager' of the choice of page breaks (root ADR 0655).
+physicalPager :: PhysicalSettings -> Pager PhysicalFailure PhysicalState (FlowAt Sp) PhysicalState Unmet
+physicalPager cfg =
+  Pager
+    { pgStep = \sched st -> placeWritten cfg st {psSchedule = sched},
+      pgEnd = \sched st -> Right (close cfg (drainCarry cfg st {psSchedule = sched})),
+      pgPage = psPage,
+      pgKey = \st -> st {psDone = [], psClosed = [], psSections = [], psSchedule = IntMap.empty, psOrigins = [o | o@(i, _) <- psOrigins st, i `elem` concatMap waitingIds (psDeferred st)]},
+      pgCost = physicalCost cfg,
+      pgUnmet = \st -> concatMap poUnmet (psDone st) <> psUnmet st,
+      pgBody = \st q ->
+        let columns = [b | (p, _, b) <- psClosed st, p == q] <> [psUsed st - csFirstLine (psSet st) | psPage st == q]
+         in (fromInteger (unSp (sum columns) `div` unSp (physicalPagePitch cfg)), length columns)
+    }
+
+{- | The cost of the pages of a section from page @p0@ (root ADR 0655), as
+'Golem.Layout.Paginate.gridCost': an extent left empty counts as so many
+grid lines of [page.grid], the remainder dropped.
+-}
+physicalCost :: PhysicalSettings -> Int -> Int -> Bool -> PhysicalState -> Int
+physicalCost cfg p0 q final st =
+  let pitch = unSp (physicalPagePitch cfg)
+      gaps = sum [let k = fromInteger (unSp g `div` pitch) in k * k | (p, g, _) <- psClosed st, p >= p0, p < q]
+      placed = [(i, poNumber po) | po <- psDone st, poNumber po >= p0, before (poNumber po), (_, slot) <- poSlots po, i <- placedFigure slot]
+      before p = p < q || (final && p == q)
+      distance (i, p) = maybe 0 (\o -> let k = p - o in k * k) (lookup i (psOrigins st))
+   in gaps + pbFigureWeight (physicalBreaking cfg) * sum (map distance placed)
 
 decorateSections :: [(Int, Int)] -> [PageOutAt Sp] -> [PageOutAt Sp]
 decorateSections starts = go Nothing
@@ -785,7 +859,7 @@ drainCarry cfg st
 placeAll :: PhysicalSettings -> PhysicalState -> [FlowAt Sp] -> Either PhysicalFailure PhysicalState
 placeAll _ st [] = Right st
 placeAll cfg st (flow : rest) = do
-  next <- placeNext cfg st flow rest
+  next <- placeWritten cfg st flow rest
   placeAll cfg next rest
 
 placeNext :: PhysicalSettings -> PhysicalState -> FlowAt Sp -> [FlowAt Sp] -> Either PhysicalFailure PhysicalState
@@ -2314,3 +2388,14 @@ parityStart cfg accept st =
           if empty next
             then next {psDone = PageOut (psPage next) 0 True [] [] [] [] [] (psSet next) [] (limit cfg next) [] [] [] : psDone next, psPage = psPage next + 1}
             else nextPage cfg next
+
+{- | The columns closed by going on from the current column, latest first:
+the current column, and with @toPage@ those of the page after it, left
+empty (root ADR 0655).
+-}
+columnsClosed :: PhysicalSettings -> Bool -> PhysicalState -> [(Int, Sp, Sp)]
+columnsClosed cfg toPage st =
+  let first = csFirstLine (psSet st)
+      current = (psPage st, max 0 (limit cfg st - psUsed st - psNotesUsed st), psUsed st - first)
+      after = if toPage then [(psPage st, max 0 (limit cfg st - first), 0) | _ <- [psColumn st + 1 .. csColumns (psSet st) - 1]] else []
+   in reverse after <> [current]

@@ -117,6 +117,9 @@ styleSchema =
     compositionNode =
       NTable
         [ ("keep-parts", enum keepPartsValues),
+          ("page-breaking", enum pageBreakingValues),
+          ("page-shortfall", int),
+          ("figure-distance-weight", int),
           ("kinsoku", enum kinsokuValues),
           ("nested-kagi", enum nestedKagiValues),
           ("hanging-punctuation", bool),

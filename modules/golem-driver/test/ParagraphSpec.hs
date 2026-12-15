@@ -93,7 +93,7 @@ hardBreakTests =
       [length bs | FParagraph _ bs <- flow] @?= [3]
       -- one line left on a page: the paragraph moves whole rather than leave its first line alone
       case flow of
-        [p@(FParagraph _ _)] -> map (map fst . poSlots) (paginateHardPrefixes (PageBreaking 1 1) Map.empty (\_ _ _ _ -> []) Set.empty maxBound 1 (ColumnSet 1 0 0 0) 4 [FParagraph defaultKeep [LineBox i [] [] [] 0 | i <- [100, 101, 102]], p]) @?= [[0, 1, 2], [0, 1, 2]]
+        [p@(FParagraph _ _)] -> map (map fst . poSlots) (paginateHardPrefixes (PageBreaking 1 1 False 0 10) Map.empty (\_ _ _ _ -> []) Set.empty maxBound 1 (ColumnSet 1 0 0 0) 4 [FParagraph defaultKeep [LineBox i [] [] [] 0 | i <- [100, 101, 102]], p]) @?= [[0, 1, 2], [0, 1, 2]]
         other -> assertFailure (show (length other)),
     testCase "HTML: a hard break is br inside the p; verse keeps its lines" $ do
       withVerseProject "" "a\\\nb\n\n- c\\\n  d\n" $ \tmp -> do

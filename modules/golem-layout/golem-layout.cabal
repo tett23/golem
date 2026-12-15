@@ -52,6 +52,7 @@ library
                     Golem.Layout.Paginate
                     Golem.Layout.FreeGeometry
                     Golem.Layout.Paginate.Decide
+                    Golem.Layout.Paginate.Optimal
                     Golem.Layout.Paginate.Physical
                     Golem.Layout.Paginate.State
                     Golem.Layout.Ruby
@@ -93,6 +94,7 @@ test-suite golem-layout-test
                     AvoidSpec
                     BookPartsEnum
                     DeferredHeadingEnum
+                    OptimalBreakEnum
                     BoxModelSpec
                     InsidePolygons
                     WrapOutlineSpec

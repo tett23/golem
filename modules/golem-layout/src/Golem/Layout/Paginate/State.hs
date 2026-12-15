@@ -15,6 +15,7 @@ module Golem.Layout.Paginate.State
     openBox,
     closeBox,
     free,
+    bodyCap,
     typeAreaFree,
     isEmpty,
     heldHere,
@@ -44,6 +45,8 @@ module Golem.Layout.Paginate.State
   )
 where
 
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict (Map)
 import Data.Maybe (fromMaybe)
 import Data.Set (Set)
@@ -76,7 +79,7 @@ data Env = Env
     envAvoid :: AvoidAt Int,
     -- | Non-negotiable initial rows, keyed by the first line (root ADR 0476).
     envHardPrefixes :: !(Map Int (Int, SrcSpan)),
-    -- | how the pages are broken, from style.toml (root ADR 0646)
+    -- | how the pages are broken, from style.toml (root ADR 0646, root ADR 0655)
     envBreaking :: !PageBreaking
   }
 
@@ -84,12 +87,14 @@ data Env = Env
 start of a section or a paragraph (docs/adr/0260, docs/adr/0261).
 -}
 data Pending = PendingBreak !BreakKind | PendingStart !StartOf !BreakKind
+  deriving stock (Eq)
 
 {- | The box being placed (docs/adr/0271): its id, its grid lines before
 and after each part, the first grid line of its part in the column, and
 whether that part started at the top of an empty column.
 -}
 data BoxAt = BoxAt {baId :: !Int, baBefore :: !Int, baAfter :: !Int, baStart :: !Int, baTop :: !Bool}
+  deriving stock (Eq)
 
 data St = St
   { sPage :: !Int,
@@ -153,12 +158,21 @@ data St = St
     -- | the grid lines of a column of this page: of its master frame (root ADR 0530)
     sCapacity :: !Int,
     -- | the grid lines of a column of the master frame of the next page, when an FMaster asks for them
-    sNextCapacity :: !(Maybe Int)
+    sNextCapacity :: !(Maybe Int),
+    {- | each column closed, latest first: its page, the grid lines of its
+    body left empty and the grid lines it used (root ADR 0655)
+    -} sClosed :: ![(Int, Int, Int)],
+    -- | each figure written, latest first: its id and the page it is written on (root ADR 0655)
+    sOrigins :: ![(Int, Int)],
+    {- | the grid lines fewer that the body of each column of a page is
+    placed with, by the page (root ADR 0655)
+    -} sSchedule :: !(IntMap Int)
   }
+  deriving stock (Eq)
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing [] [] IntMap.empty
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int
@@ -175,8 +189,15 @@ columnLines :: Env -> St -> Int
 columnLines _ st = sCapacity st + sAdjust st
 
 -- | The grid lines left in the current column.
+{- | The grid lines left in the current column: for the body, less the
+shortfall of the page; for the footnotes, not (root ADR 0655).
+-}
 free :: Env -> St -> Int
-free env st = cap env st - sUsed st - sNoteLines st
+free env st = min (bodyCap env st - sUsed st) (cap env st - sUsed st - sNoteLines st)
+
+-- | The grid lines of the current column for its body: less the shortfall of the page (root ADR 0655).
+bodyCap :: Env -> St -> Int
+bodyCap env st = cap env st - IntMap.findWithDefault 0 (sPage st) (sSchedule st)
 
 {- | The grid lines left in the current column for the columns of a set
 started after it: they end at the type area or above the footnotes of the
@@ -332,7 +353,7 @@ nextPage env = advance env True
 advance :: Env -> Bool -> St -> St
 advance env toPage st =
   let -- the part of the box in the column ends here; the next part starts in the next column (docs/adr/0271)
-      closed = closePage env (closeBox st)
+      closed = (closePage env (closeBox st)) {sClosed = columnsClosed env toPage st <> sClosed st}
       -- a page left with nothing in any column is blank
       written = any ((== sPage st) . poNumber) (sDone closed)
       closed' = if toPage && not written then closed {sDone = PageOut (sPage st) 0 True [] [] [] [] [] (sSet st) {csFirstLine = 0} [] (sCapacity st) [] [] [] : sDone closed} else closed
@@ -542,4 +563,15 @@ spotFrom env st i u n
   | otherwise = SpotNone
   where
     v = clearFrom (avoidHere env st i) u n
-    fitsAt w = n <= cap env st - w - sNoteLines st
+    fitsAt w = n <= min (bodyCap env st - w) (cap env st - w - sNoteLines st)
+
+{- | The columns closed by going on from the current column, latest first:
+the current column, and with @toPage@ those of the page after it, left
+empty (root ADR 0655).
+-}
+columnsClosed :: Env -> Bool -> St -> [(Int, Int, Int)]
+columnsClosed env toPage st =
+  let lines' = columnLines env st
+      current = (sPage st, max 0 (lines' - sUsed st - sNoteLines st), sUsed st - top st)
+      after = if toPage then [(sPage st, max 0 (lines' - top st), 0) | _ <- [sColumn st + 1 .. csColumns (sSet st) - 1]] else []
+   in reverse after <> [current]
