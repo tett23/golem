@@ -1,0 +1,9 @@
+E02101: Type mismatch
+
+Cause: Inferred expression type does not unify with the expected type
+
+The type checker found an expression whose inferred type is incompatible with the type required by its annotation, operator, or call site.
+
+Example:
+sum :: Int
+sum = 1 + 2

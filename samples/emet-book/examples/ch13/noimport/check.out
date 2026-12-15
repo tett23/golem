@@ -1,0 +1,6 @@
+functions/hello.emet:1:31: error[E02110]: Golem.Inline を取り込んでいません（import Golem.Inline を書いてください）
+  | pub inline hello :: String -> Inlines
+functions/hello.emet:2:14: error[E02110]: Golem.Inline を取り込んでいません（import Golem.Inline を書いてください）
+  | hello name = Inline.text (name ++ "さん、こんにちは")
+chapters/01.gm:5:2: error[G02279]: .emet の誤りのため、この名前を呼べません: h.hello
+  | [h.hello 山田]

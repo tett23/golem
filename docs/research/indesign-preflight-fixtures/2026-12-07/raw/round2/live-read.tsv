@@ -1,0 +1,8 @@
+x	opts	scope=1885552976 layers=1886148176 pb=false np=false
+x	process	[基本]	State: Results complete / 
+x	opts	scope=1885552976 layers=1886148176 pb=false np=false
+x	process	[基本]	State: Results complete / 
+x	opts	scope=1885552976 layers=1886148176 pb=false np=false
+x	process	[基本]	State: Results complete / 
+explicit	ok	1:カラー (2) ;; 2:レジストレーションカラーが許可されていません (2) ;; 3:p1@p1 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 3:p2@p2 {問題=塗り : レジストレーションが適用されています。 | 修復=[黒] または別のスウォッチを適用します。} ;; 1:テキスト (1) ;; 2:ダイナミックスペルチェックの問題 {問題=1 つ以上のスペルミスが見つかりました。 | 必須=ダイナミックスペルチェック機能がオンで、ドキュメントにスペルミスがない状態である必要があります。 | 修復=編集／欧文スペルチェック／欧文スペルチェックを選択し、スペルミスの可能性がある問題を見つけます。}
+final	profiles	2	working		spell	true	docs	0

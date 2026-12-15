@@ -1,0 +1,304 @@
+{
+  "summary": {
+    "scope": "Historical partial-boundary constraints, not modern en-GB accuracy. Upstream models are comparison subjects, not gold. Training overlap reported; do not label overlap words held-out.",
+    "wordCount": 38,
+    "trainingOverlap": 31,
+    "heldOut": [
+      "abundance",
+      "interest",
+      "observation",
+      "exaltation",
+      "tautologism",
+      "pugnacious",
+      "telescope"
+    ],
+    "requiredBoundaries": 35,
+    "forbiddenBoundaries": 8,
+    "exactWords": 5,
+    "models": {
+      "candidate": {
+        "allPass": 23,
+        "seenPass": 19,
+        "unseenPass": 4
+      },
+      "upstreamUS": {
+        "allPass": 26,
+        "seenPass": 22,
+        "unseenPass": 4
+      },
+      "upstreamGB": {
+        "allPass": 23,
+        "seenPass": 20,
+        "unseenPass": 3
+      }
+    }
+  },
+  "references": [
+    {
+      "word": "abundance",
+      "page": 53,
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "exact": false,
+      "predictions": {
+        "candidate": [
+          4
+        ],
+        "upstreamUS": [
+          4
+        ],
+        "upstreamGB": [
+          5
+        ]
+      }
+    },
+    {
+      "word": "interest",
+      "page": 53,
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "exact": false,
+      "predictions": {
+        "candidate": [
+          2,
+          5
+        ],
+        "upstreamUS": [
+          2,
+          5
+        ],
+        "upstreamGB": [
+          2
+        ]
+      }
+    },
+    {
+      "word": "observation",
+      "page": 53,
+      "required": [],
+      "forbidden": [
+        5
+      ],
+      "exact": false,
+      "predictions": {
+        "candidate": [
+          2,
+          5,
+          7
+        ],
+        "upstreamUS": [
+          2,
+          5,
+          7
+        ],
+        "upstreamGB": [
+          2,
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "word": "exaltation",
+      "page": 53,
+      "required": [],
+      "forbidden": [
+        4
+      ],
+      "exact": false,
+      "predictions": {
+        "candidate": [
+          2,
+          4,
+          6
+        ],
+        "upstreamUS": [
+          2,
+          4,
+          6
+        ],
+        "upstreamGB": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    {
+      "word": "tautologism",
+      "page": 54,
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "exact": false,
+      "predictions": {
+        "candidate": [
+          3,
+          6,
+          7
+        ],
+        "upstreamUS": [
+          3,
+          6,
+          7
+        ],
+        "upstreamGB": [
+          3,
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "word": "pugnacious",
+      "page": 54,
+      "required": [
+        5
+      ],
+      "forbidden": [],
+      "exact": false,
+      "predictions": {
+        "candidate": [
+          3,
+          5
+        ],
+        "upstreamUS": [
+          2,
+          5
+        ],
+        "upstreamGB": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "word": "telescope",
+      "page": 54,
+      "required": [
+        4
+      ],
+      "forbidden": [],
+      "exact": true,
+      "predictions": {
+        "candidate": [
+          4
+        ],
+        "upstreamUS": [
+          4
+        ],
+        "upstreamGB": [
+          4
+        ]
+      }
+    }
+  ],
+  "contrast": [
+    {
+      "word": "democracy",
+      "gb": "demo-cracy",
+      "us": [
+        "democ-racy"
+      ],
+      "seenInTraining": true,
+      "results": {
+        "candidate": {
+          "form": "de-moc-racy",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamUS": {
+          "form": "democ-racy",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamGB": {
+          "form": "demo-cracy",
+          "gbBreak": true,
+          "usBreak": false
+        }
+      }
+    },
+    {
+      "word": "knowledge",
+      "gb": "know-ledge",
+      "us": [
+        "knowl-edge"
+      ],
+      "seenInTraining": true,
+      "results": {
+        "candidate": {
+          "form": "knowl-edge",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamUS": {
+          "form": "knowl-edge",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamGB": {
+          "form": "know-ledge",
+          "gbBreak": true,
+          "usBreak": false
+        }
+      }
+    },
+    {
+      "word": "auriferous",
+      "gb": "auri-ferous",
+      "us": [
+        "aurif-erous"
+      ],
+      "seenInTraining": true,
+      "results": {
+        "candidate": {
+          "form": "au-rif-er-ous",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamUS": {
+          "form": "au-rif-er-ous",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamGB": {
+          "form": "auri-fer-ous",
+          "gbBreak": true,
+          "usBreak": false
+        }
+      }
+    },
+    {
+      "word": "antipodes",
+      "gb": "anti-podes",
+      "us": [
+        "antip-odes",
+        "antipo-des"
+      ],
+      "seenInTraining": true,
+      "results": {
+        "candidate": {
+          "form": "an-tipo-des",
+          "gbBreak": false,
+          "usBreak": true
+        },
+        "upstreamUS": {
+          "form": "an-tipodes",
+          "gbBreak": false,
+          "usBreak": false
+        },
+        "upstreamGB": {
+          "form": "an-ti-podes",
+          "gbBreak": true,
+          "usBreak": false
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+import distrib::*
+distrib (1, Left "a")
+distrib (1, Right True)
+predPos 5

@@ -1,0 +1,220 @@
+enum	PDFXStandards	NONE	1852796517
+enum	PDFXStandards	PDFX1A2001_STANDARD	1396912481
+enum	PDFXStandards	PDFX32002_STANDARD	1396922419
+enum	PDFXStandards	PDFX1A2003_STANDARD	1395745075
+enum	PDFXStandards	PDFX32003_STANDARD	1398289203
+enum	PDFXStandards	PDFX42010_STANDARD	1398289496
+enum	FontStatus	INSTALLED	1718831470
+enum	FontStatus	NOT_AVAILABLE	1718832705
+enum	FontStatus	FAUXED	1718830689
+enum	FontStatus	SUBSTITUTED	1718834037
+enum	FontStatus	UNKNOWN	1433299822
+enum	FontTypes	TYPE_1	1718899761
+enum	FontTypes	TRUETYPE	1718899796
+enum	FontTypes	CID	1718895433
+enum	FontTypes	ATC	1718894932
+enum	FontTypes	BITMAP	1718895209
+enum	FontTypes	OCF	1718898499
+enum	FontTypes	OPENTYPE_CFF	1718898502
+enum	FontTypes	OPENTYPE_CID	1718898505
+enum	FontTypes	OPENTYPE_TT	1718898516
+enum	FontTypes	UNKNOWN	1433299822
+enum	LinkStatus	NORMAL	1852797549
+enum	LinkStatus	LINK_OUT_OF_DATE	1819242340
+enum	LinkStatus	LINK_MISSING	1819109747
+enum	LinkStatus	LINK_EMBEDDED	1282237028
+enum	LinkStatus	LINK_INACCESSIBLE	1818848865
+enum	InkTypes	NORMAL	1852797549
+enum	InkTypes	OPAQUE	1769230192
+enum	InkTypes	TRANSPARENT	1769231474
+enum	InkTypes	OPAQUE_IGNORE	1769228647
+enum	BlendingSpace	DEFAULT_VALUE	1147563124
+enum	BlendingSpace	RGB	1666336578
+enum	BlendingSpace	CMYK	1129142603
+enum	FlattenerLevel	LOW	1701727351
+enum	FlattenerLevel	MEDIUM_LOW	1718373708
+enum	FlattenerLevel	MEDIUM	1701727588
+enum	FlattenerLevel	MEDIUM_HIGH	1718373704
+enum	FlattenerLevel	HIGH	1701726313
+enum	PDFXCompatibility	missing
+enum	AcrobatCompatibility	ACROBAT_4	1097020464
+enum	AcrobatCompatibility	ACROBAT_5	1097020720
+enum	AcrobatCompatibility	ACROBAT_6	1097020976
+enum	AcrobatCompatibility	ACROBAT_7	1097021232
+enum	AcrobatCompatibility	ACROBAT_8	1097021488
+enum	PDFColorSpace	RGB	1666336578
+enum	PDFColorSpace	CMYK	1129142603
+enum	PDFColorSpace	UNCHANGED_COLOR_SPACE	1970161251
+enum	PDFColorSpace	REPURPOSE_RGB	1917994818
+enum	PDFColorSpace	REPURPOSE_CMYK	1917013337
+enum	PDFColorSpace	GRAY	1766290041
+enum	ProofingType	PROOF_OFF	1347710822
+enum	ProofingType	DOCUMENT_CMYK	1347708003
+enum	ProofingType	WORKING_CMYK	1347712867
+enum	ProofingType	CUSTOM	1131639917
+enum	ScreenModeOptions	PREVIEW_OFF	1936552047
+enum	ScreenModeOptions	PREVIEW_TO_PAGE	1936552048
+enum	ScreenModeOptions	PREVIEW_TO_BLEED	1936552034
+enum	ScreenModeOptions	PREVIEW_TO_SLUG	1936552051
+enum	ScreenModeOptions	PRESENTATION_PREVIEW	1936552046
+enum	ColorSpace	RGB	1666336578
+enum	ColorSpace	CMYK	1129142603
+enum	ColorSpace	LAB	1665941826
+enum	ColorSpace	MIXEDINK	1666009432
+enum	ColorSpace	HSB	1665684290
+enum	ColorModel	SPOT	1936748404
+enum	ColorModel	PROCESS	1886548851
+enum	ColorModel	REGISTRATION	1919248243
+enum	ColorModel	MIXEDINKMODEL	1768844664
+pdfpreset	[PDF/X-4:2008 (日本)]	USE_DOCUMENT	PDFX42010_STANDARD	ACROBAT_7	UNCHANGED_COLOR_SPACE	USE_NO_PROFILE	J_MARK_WITH_CIRCLE	false	INCLUDE_RGB_AND_TAGGED	BICUBIC_DOWNSAMPLE	300	450	100	error:現在の状態でこのプロパティを適用できません。 (30615)
+pdfpreset	[高品質印刷]	USE_NO_PROFILE	NONE	ACROBAT_5	UNCHANGED_COLOR_SPACE	USE_NO_PROFILE	J_MARK_WITH_CIRCLE	false	INCLUDE_TAGGED	BICUBIC_DOWNSAMPLE	300	450	100	error:現在の状態でこのプロパティを適用できません。 (30615)
+pdfpreset	[PDF/X-3:2002 (日本)]	USE_DOCUMENT	PDFX32002_STANDARD	ACROBAT_4	UNCHANGED_COLOR_SPACE	USE_NO_PROFILE	J_MARK_WITH_CIRCLE	false	INCLUDE_RGB_AND_TAGGED	BICUBIC_DOWNSAMPLE	300	450	100	obj:[高解像度]
+pdfpreset	[PDF/X-1a:2001 (日本)]	USE_DOCUMENT	PDFX1A2001_STANDARD	ACROBAT_4	REPURPOSE_CMYK	USE_DOCUMENT	J_MARK_WITH_CIRCLE	false	INCLUDE_NONE	BICUBIC_DOWNSAMPLE	300	450	100	obj:[高解像度]
+pdfpreset	[最小ファイルサイズ]	USE_NO_PROFILE	NONE	ACROBAT_6	RGB	sRGB IEC61966-2.1	J_MARK_WITH_CIRCLE	false	INCLUDE_ALL	BICUBIC_DOWNSAMPLE	100	150	100	error:現在の状態でこのプロパティを適用できません。 (30615)
+pdfpreset	[雑誌広告送稿用]	Japan Color 2001 Coated	PDFX32002_STANDARD	ACROBAT_4	UNCHANGED_COLOR_SPACE	USE_NO_PROFILE	J_MARK_WITH_CIRCLE	true	INCLUDE_RGB_AND_TAGGED	NONE	error:現在の状態でこのプロパティを適用できません。 (30615)	451	100	obj:[高解像度]
+pdfpreset	[プレス品質]	USE_DOCUMENT	NONE	ACROBAT_5	REPURPOSE_CMYK	USE_DOCUMENT	J_MARK_WITH_CIRCLE	false	INCLUDE_NONE	BICUBIC_DOWNSAMPLE	300	450	100	error:現在の状態でこのプロパティを適用できません。 (30615)
+PDFExportPresetProps	name	[PDF/X-4:2008 (日本)]
+PDFExportPresetProps	subsetFontsBelow	100
+PDFExportPresetProps	pdfColorSpace	UNCHANGED_COLOR_SPACE
+PDFExportPresetProps	includeICCProfiles	INCLUDE_RGB_AND_TAGGED
+PDFExportPresetProps	omitEPS	false
+PDFExportPresetProps	omitPDF	false
+PDFExportPresetProps	omitBitmaps	false
+PDFExportPresetProps	cropImagesToFrames	true
+PDFExportPresetProps	generateThumbnails	false
+PDFExportPresetProps	optimizePDF	false
+PDFExportPresetProps	includeStructure	false
+PDFExportPresetProps	acrobatCompatibility	ACROBAT_7
+PDFExportPresetProps	simulateOverprint	error:現在の状態でこのプロパティを適用できません。 (30615)
+PDFExportPresetProps	pdfDestinationProfile	USE_NO_PROFILE
+PDFExportPresetProps	pdfXProfile	USE_DOCUMENT
+PDFExportPresetProps	includeHyperlinks	false
+PDFExportPresetProps	includeBookmarks	false
+PDFExportPresetProps	exportNonprintingObjects	false
+PDFExportPresetProps	exportGuidesAndGrids	false
+PDFExportPresetProps	exportLayers	false
+PDFExportPresetProps	standardsCompliance	PDFX42010_STANDARD
+PDFExportPresetProps	outputCondition	JC200103
+PDFExportPresetProps	colorBitmapSampling	BICUBIC_DOWNSAMPLE
+PDFExportPresetProps	colorBitmapSamplingDPI	300
+PDFExportPresetProps	colorBitmapCompression	AUTO_COMPRESSION
+PDFExportPresetProps	colorBitmapQuality	MAXIMUM
+PDFExportPresetProps	grayscaleBitmapSampling	BICUBIC_DOWNSAMPLE
+PDFExportPresetProps	grayscaleBitmapSamplingDPI	300
+PDFExportPresetProps	grayscaleBitmapCompression	AUTO_COMPRESSION
+PDFExportPresetProps	grayscaleBitmapQuality	MAXIMUM
+PDFExportPresetProps	monochromeBitmapSampling	BICUBIC_DOWNSAMPLE
+PDFExportPresetProps	monochromeBitmapSamplingDPI	1200
+PDFExportPresetProps	monochromeBitmapCompression	CCIT4
+PDFExportPresetProps	compressTextAndLineArt	true
+PDFExportPresetProps	thresholdToCompressColor	450
+PDFExportPresetProps	thresholdToCompressGray	450
+PDFExportPresetProps	thresholdToCompressMonochrome	1800
+PDFExportPresetProps	colorTileSize	128
+PDFExportPresetProps	grayTileSize	128
+PDFExportPresetProps	compressionType	COMPRESS_STRUCTURE
+PDFExportPresetProps	exportReaderSpreads	false
+PDFExportPresetProps	pageMarksOffset	0
+PDFExportPresetProps	cropMarks	false
+PDFExportPresetProps	pageInformationMarks	false
+PDFExportPresetProps	bleedMarks	false
+PDFExportPresetProps	colorBars	false
+PDFExportPresetProps	registrationMarks	false
+PDFExportPresetProps	printerMarkWeight	P10MM
+PDFExportPresetProps	bleedTop	0
+PDFExportPresetProps	bleedInside	0
+PDFExportPresetProps	bleedBottom	0
+PDFExportPresetProps	bleedOutside	0
+PDFExportPresetProps	pdfMarkType	J_MARK_WITH_CIRCLE
+PDFExportPresetProps	useDocumentBleedWithPDF	false
+PDFExportPresetProps	includeSlugWithPDF	false
+PDFExportPresetProps	ignoreSpreadOverrides	error:現在の状態でこのプロパティを適用できません。 (30615)
+PDFExportPresetProps	appliedFlattenerPreset	error:現在の状態でこのプロパティを適用できません。 (30615)
+PDFExportPresetProps	outputConditionName	
+PDFExportPresetProps	ocRegistry	http://www.color.org
+PDFExportPresetProps	fullName	obj:PDFX4%202008%20JPN.joboptions
+PDFExportPresetProps	interactiveElementsOption	DO_NOT_INCLUDE
+PDFExportPresetProps	effectivePDFDestinationProfile	USE_NO_PROFILE
+PDFExportPresetProps	effectiveOCRegistry	http://www.color.org
+PDFExportPresetProps	effectiveOutputCondition	JC200103
+PDFExportPresetProps	effectivePDFXProfile	Japan Color 2001 Coated
+PDFExportPresetProps	exportWhichLayers	EXPORT_VISIBLE_PRINTABLE_LAYERS
+PDFExportPresetProps	pdfMagnification	DEFAULT_VALUE
+PDFExportPresetProps	pdfPageLayout	DEFAULT_VALUE
+PDFExportPresetProps	openInFullScreen	false
+PDFExportPresetProps	pdfDisplayTitle	DISPLAY_FILE_NAME
+PDFExportPresetProps	defaultDocumentLanguage	日本語
+PDFExportPresetProps	exportAsSinglePages	false
+PDFExportPresetProps	singlePagesPDFSuffix	
+flattener	[低解像度]	75	error:Object does not support the property or method 'rasterResolution' (55)	150	false	true	false
+flattener	[中解像度]	75	error:Object does not support the property or method 'rasterResolution' (55)	200	false	true	true
+flattener	[高解像度]	100	error:Object does not support the property or method 'rasterResolution' (55)	400	false	false	true
+FlattenerPresetProps	name	[低解像度]
+FlattenerPresetProps	rasterVectorBalance	75
+FlattenerPresetProps	lineArtAndTextResolution	300
+FlattenerPresetProps	gradientAndMeshResolution	150
+FlattenerPresetProps	clipComplexRegions	false
+FlattenerPresetProps	convertAllStrokesToOutlines	true
+FlattenerPresetProps	convertAllTextToOutlines	false
+ink	Process Cyan	NORMAL	true	0.61	error:Object does not support the property or method 'trapSequence' (55)	k[NoAlias]	false	true	70	75
+ink	Process Magenta	NORMAL	true	0.76	error:Object does not support the property or method 'trapSequence' (55)	k[NoAlias]	false	true	70	15
+ink	Process Yellow	NORMAL	true	0.16	error:Object does not support the property or method 'trapSequence' (55)	k[NoAlias]	false	true	70	0
+ink	Process Black	NORMAL	true	1.7	error:Object does not support the property or method 'trapSequence' (55)	k[NoAlias]	false	true	70	45
+ink	golem-spot1	NORMAL	false	0.7752	error:Object does not support the property or method 'trapSequence' (55)	k[NoAlias]	false	true	70	45
+ink	golem-spot2	NORMAL	false	0.75307115878724	error:Object does not support the property or method 'trapSequence' (55)	k[NoAlias]	false	true	70	45
+InkProps	isProcessInk	true
+InkProps	name	Process Cyan
+InkProps	solidity	0
+InkProps	aliasInkName	k[NoAlias]
+InkProps	angle	75
+InkProps	convertToProcess	false
+InkProps	frequency	70
+InkProps	neutralDensity	0.61
+InkProps	printInk	true
+InkProps	trapOrder	1
+InkProps	inkType	NORMAL
+docInkProps	error:Object does not support the property or method 'inkLimit' (55)
+font	小塚明朝 Pr6N	R	INSTALLED	OPENTYPE_CID	1	true	true	true	false	/Applications/Adobe InDesign 2027/Resources/Required/fonts/KozMinPr6N-Regular.otf	Version 7.001;hotconv 1.0.107;makeotfexe 2.5.65593
+link	red20.png	NORMAL	Portable Network Graphics (PNG)	/tmp/claude-501/s/414393320872/scratchpad/idpf/red20.png	84	false	false	error:Object does not support the property or method 'linkResourceFormat' (55)
+link	blue-tmp.png	LINK_MISSING	Portable Network Graphics (PNG)	/private/tmp/claude-501/s/414393320872/scratchpad/idpf/blue-tmp.png	82	false	false	error:Object does not support the property or method 'linkResourceFormat' (55)
+link	red20.png	NORMAL	Portable Network Graphics (PNG)	/tmp/claude-501/s/414393320872/scratchpad/idpf/red20.png	84	true	false	error:Object does not support the property or method 'linkResourceFormat' (55)
+LinkProps	versionState	VERSION_UNKNOWN
+LinkProps	editingState	EDITING_UNKNOWN
+LinkProps	assetURL	
+LinkProps	assetID	
+LinkProps	edited	false
+LinkProps	name	red20.png
+LinkProps	needed	false
+LinkProps	status	NORMAL
+LinkProps	linkType	Portable Network Graphics (PNG)
+LinkProps	date	obj:Date
+LinkProps	size	84
+LinkProps	filePath	/tmp/claude-501/s/414393320872/scratchpad/idpf/red20.png
+LinkProps	renditionData	ACTUAL
+LinkProps	linkResourceURI	file:/private/tmp/claude-501/s/414393320872/scratchpad/idpf/red20.png
+LinkProps	linkXmp	error:Object does not support the property or method 'name' (55)
+LinkProps	links	error:Object does not support the property or method 'name' (55)
+LinkProps	preferences	error:Object does not support the property or method 'name' (55)
+layoutWindows	0
+docprop	printPreferences	error:Object does not support the property or method 'name' (55)
+docprop	printBookletOptions	error:Object does not support the property or method 'name' (55)
+docprop	printBookletPrintPreferences	error:Object does not support the property or method 'name' (55)
+docprop	linkedStoryOptions	error:Object does not support the property or method 'name' (55)
+docprop	linkedPageItemOptions	error:Object does not support the property or method 'name' (55)
+docprop	transparencyPreferences	error:Object does not support the property or method 'name' (55)
+docprop	inks	error:Object does not support the property or method 'name' (55)
+docprop	links	error:Object does not support the property or method 'name' (55)
+docprop	mixedInks	error:Object does not support the property or method 'name' (55)
+docprop	mixedInkGroups	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinks	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinkPageItemSources	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinkTextSources	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinkTextDestinations	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinkPageDestinations	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinkExternalPageDestinations	error:Object does not support the property or method 'name' (55)
+docprop	hyperlinkURLDestinations	error:Object does not support the property or method 'name' (55)
+appprop	gridPrintingPreferences
+appprop	flattenerPresets
+appprop	printerPresets
+separationPreview	error:Object does not support the property or method 'separationPreview' (55)
+package	error:メソッド「packageForPrint」のパラメーター「forceSave」の値が無効です。予想される値は Boolean ですが、値 "" を受け取りました。 (30477)

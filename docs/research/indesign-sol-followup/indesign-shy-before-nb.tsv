@@ -1,0 +1,13 @@
+version	22.0.0.104	KozMinPr6N-Regular	Version 7.001;hotconv 1.0.107;makeotfexe 2.5.65593	/Applications/Adobe InDesign 2027/Resources/Required/fonts/KozMinPr6N-Regular.otf
+style	pt-PT	ポルトガル語 : 新正書法	Hunspell	Adobe 欧文段落コンポーザー	28.3464566929134
+calibration	10	10
+page	language	word	variant	width	overset	dom_lines
+1	pt-PT	seren	shy-nb	36	false	serená­|‑los­|‑emos
+2	pt-PT	seren	shy-nb	43	false	serená­|‑los­‑emos
+3	pt-PT	seren	shy-nb	55	false	serená­‑los­|‑emos
+4	pt-PT	seren	shy-nb	110	false	serená­‑los­‑emos
+style	en-US	英語 : 米国	Hunspell	Adobe 欧文段落コンポーザー	28.3464566929134
+5	en-US	seren	shy-nb	36	false	serená­|‑los­|‑emos
+6	en-US	seren	shy-nb	43	false	serená­|‑los­‑emos
+7	en-US	seren	shy-nb	55	false	serená­‑los­|‑emos
+8	en-US	seren	shy-nb	110	false	serená­‑los­‑emos

@@ -1,0 +1,11 @@
+error[E03001]: cyclic module dependency detected: package::A -> package::B -> package::A
+  --> src/A.emet:1:1
+  |
+1 | import package::B::{b}
+  | ^^^^^^^^^^^^^^^^^^^^^^
+  = help: break the import cycle by extracting shared definitions into a separate module
+  note: `package::B` imports `package::A` here
+  --> src/B.emet:1:1
+  |
+1 | import package::A::{a}
+  | ---------------------- `package::B` imports `package::A` here

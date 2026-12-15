@@ -1,0 +1,15 @@
+base	n=1 pages=1
+pasteboard-item-parentPage	null
+doc	default	n=2 pages=1,2
+doc	pasteboard	n=2 pages=1,2
+doc	nonprinting	n=2 pages=1,2
+doc	visible-layers	n=2 pages=1,2
+doc	all-layers	n=2 pages=1,2
+app	default	n=2 pages=1,2
+app	pasteboard	n=2 pages=1,2
+app	nonprinting	n=2 pages=1,2
+app	visible-layers	n=2 pages=1,2
+app	all-layers	n=2 pages=1,2
+doc	scope=2	n=2 pages=1,2
+doc	scope=1	n=2 pages=1,2
+app-scope-read	error:この要求に対して無効なオブジェクトです。 (30614)

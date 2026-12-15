@@ -36,7 +36,8 @@ Golem は、関数のファイルがどこから来たかを記録しません�
 
 関数のファイルは、プロジェクトのフォルダの中のどこに置いても構いません。
 このマニュアルでは、[code: functions/book.emet] に置いています。
-ファイルの決まりは原稿と同じで、文字コードは UTF-8、改行は LF、先頭に BOM を付けません（「[ref-title text-files]」、[ref-page text-files] ページ）。
+文字コードは UTF-8 とし、先頭に BOM を付けません（「[ref-title text-files]」、[ref-page text-files] ページ）。
+原稿と違って改行は LF に限り、CRLF もエラー（G01003）になります。
 
 [code: --] から行末まではコメントで、組版にも計算にも使いません。
 [code: golem fmt] は、プロジェクトが使う [code: .emet] のファイルも整えます。

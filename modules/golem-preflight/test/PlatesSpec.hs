@@ -39,7 +39,8 @@ viewWith paints fonts spots =
       vwSpotColorants = spots,
       vwPageImages = [],
       vwTransparencies = [],
-      vwSpotRoles = Map.empty
+      vwSpotRoles = Map.empty,
+      vwFrames = []
     }
 
 -- | All three checks as errors.

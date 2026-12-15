@@ -96,6 +96,7 @@ test-suite golem-typeset-test
     CcittEncode
     CcittSpec
     ColourGlyphSpec
+    DakutenSpec
     FigureColorSpec
     FlattenSpec
     HalftoneSpec

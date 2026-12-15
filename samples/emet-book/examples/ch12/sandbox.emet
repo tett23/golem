@@ -1,0 +1,22 @@
+import std::Test
+import std::Test::Assert
+import std::File
+import std::Clock
+
+-- 仮想のファイルに書き、読み戻す
+roundTrip :: Unit -> <Fail, Rand, Trace, File, Dir, Path, Clock, Time, Env> Unit
+roundTrip () = readBack (File.write "notes.txt" "draft")
+
+readBack :: Unit -> <Fail, Rand, Trace, File, Dir, Path, Clock, Time, Env> Unit
+readBack () = shouldBe (File.read "notes.txt") "draft"
+
+-- 仮想の時計は進まない
+clockStands :: Unit -> <Fail, Rand, Trace, File, Dir, Path, Clock, Time, Env> Unit
+clockStands () = shouldBe (Clock.now ()) (Clock.now ())
+
+sandboxTests :: TestTree
+sandboxTests =
+  testGroup "sandbox" [
+    sandbox "file round trip" roundTrip,
+    sandbox "clock" clockStands
+  ]

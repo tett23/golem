@@ -1,0 +1,7 @@
+shape	chars	frame_overflow	story_overflow	frame_lines	story_lines	visible_end	text	unshown_suffix
+40,50,59,150	12	false	false	1	1	12	東京。AB 語語語語語語	
+40,50,59,150	13	true	true	1	2	12	東京。AB 語語語語語語語	語
+40,50,59,150	14	true	true	1	2	12	東京。AB 語語語語語語語語	語語
+40,50,85,250	12	false	false	1	1	12	東京。AB 語語語語語語	
+40,50,85,250	13	false	false	1	1	13	東京。AB 語語語語語語語	
+40,50,85,250	14	false	false	1	1	14	東京。AB 語語語語語語語語	

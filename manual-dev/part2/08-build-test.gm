@@ -153,6 +153,8 @@ $ scripts/gen-parser.sh
 
 このスクリプトは peg-hs の CLI をビルドして実行し、ラベルを外した文法（[code: modules/golem-parser/test/StrippedGrammar.hs]）も生成する。[index reading="gen-parser.sh": gen-parser.sh]
 golem-parser のテストは、二つの文法が同じ入力を受理することを確かめる。
+同じスクリプトは、[code: %nomemo-repeat] の行を外した文法（[code: modules/golem-parser/test/MemoAllGrammar.hs]）も生成する。
+golem-parser のテストは、この文法のパーサーと生成したパーサーが同じ構文木と構文エラーを返すことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md]（golem-parser ADR 0015「本文と空白の繰り返しのメモ化を外す」）]
 文法にラベルを足すときは、ラベルを外しても受理する言語が変わらないことを確かめ、理由のコメントを添えて [code: %safe] を書く。
 [code: scripts/gen-parser.sh] は peg-hs の警告を誤りとして扱う（[code: --Werror]）ので、[code: %safe] のないラベルがあると生成が失敗する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-parser/adr/0007-grammar-label-safety.md]（golem-parser ADR 0007「文法のラベルを安全にする」）]
 
@@ -185,7 +187,7 @@ wasm の GHC は Template Haskell の splice を評価するときに依存の�
 
 Haskell のコードは fourmolu 0.21.0.0 で整形し（設定は [code: fourmolu.yaml]）、hlint 3.10 の指摘をなくす。[index reading="fourmolu": fourmolu][index reading="hlint": hlint]
 どちらも CI の [code: format] ジョブが検査する。
-生成したパーサーと、ラベルを外した文法と、[code: scripts/gen-embedded.sh] が生成する二つのモジュールは対象外である。
+生成したパーサーと、ラベルを外した文法と、[code: %nomemo-repeat] の行を外した文法と、[code: scripts/gen-embedded.sh] が生成する二つのモジュールは対象外である。
 
 CI の [code: format] ジョブは、hlint を次のように呼ぶ。
 手元で同じ検査をするときも、この形で実行すればよい。
@@ -193,7 +195,8 @@ CI の [code: format] ジョブは、hlint を次のように呼ぶ。
 ```sh
 $ hlint modules \
   --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" \
-  --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs"
+  --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" \
+  --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs"
 ```
 
 CI の hlint は、GHC でビルドせず、hlint のリリースの x86-64 の Linux の配布物を [code: scripts/ci/fetch-hlint.sh] で取得して使う。

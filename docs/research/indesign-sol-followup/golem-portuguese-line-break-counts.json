@@ -1,0 +1,62 @@
+{
+  "en-US": {
+    "ascii": {
+      "cases": 42,
+      "split": 33,
+      "breaksAtOriginal": 37,
+      "repeated": 0
+    },
+    "nb": {
+      "cases": 42,
+      "split": 0,
+      "breaksAtOriginal": 0,
+      "repeated": 0
+    },
+    "shy": {
+      "cases": 42,
+      "split": 32,
+      "breaksAtOriginal": 37,
+      "repeated": 0
+    }
+  },
+  "pt-BR": {
+    "ascii": {
+      "cases": 42,
+      "split": 33,
+      "breaksAtOriginal": 30,
+      "repeated": 0
+    },
+    "nb": {
+      "cases": 42,
+      "split": 0,
+      "breaksAtOriginal": 0,
+      "repeated": 0
+    },
+    "shy": {
+      "cases": 42,
+      "split": 32,
+      "breaksAtOriginal": 37,
+      "repeated": 0
+    }
+  },
+  "pt-PT": {
+    "ascii": {
+      "cases": 42,
+      "split": 33,
+      "breaksAtOriginal": 30,
+      "repeated": 0
+    },
+    "nb": {
+      "cases": 42,
+      "split": 0,
+      "breaksAtOriginal": 0,
+      "repeated": 0
+    },
+    "shy": {
+      "cases": 42,
+      "split": 32,
+      "breaksAtOriginal": 37,
+      "repeated": 0
+    }
+  }
+}

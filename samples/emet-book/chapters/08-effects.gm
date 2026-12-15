@@ -1,0 +1,256 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-effects
+# エフェクト
+
+@style door-lead
+IO を持たない言語で、副作用はどこに書くのでしょうか。
+
+@door.art 8
+
+@page-break
+
+@master body-2
+
+@label sec-ch08-why
+## IO の代わりのエフェクト
+
+Emet には Haskell の [code: IO] モナドも、その外へ抜ける [code: unsafePerformIO] もありません。
+画面への出力、ファイルの読み書き、時刻の取得のような外界とのやりとりは、すべて[index reading=えふぇくと: エフェクト]エフェクトとして関数の型に書きます。
+エフェクトは、操作の集まりを宣言し、プログラムの中でその操作を発行し、外側の[index reading=はんどら: ハンドラ]ハンドラがその操作の意味を決める、という三つの部品からできています。
+この組み立ては、Plotkin と Pretnar が理論として整えた[index reading=だいすうてきえふぇくと: 代数的エフェクト]代数的エフェクトとハンドラ[cite plotkin2009]に基づき、型の書き方は Koka の行多相のエフェクト型[cite leijen2014]にならっています。
+
+エフェクトを型に書くと、シグネチャを見るだけで、[code: Int -> Int] の関数は何の作用も起こさず、[code: String -> <Console> Unit] の関数は端末に何かを出すかもしれない、と分かります。
+
+@label sec-ch08-rows
+### エフェクト行の書き方
+
+関数の型の結果の前に山括弧で書く並びを[index reading=えふぇくとぎょう: エフェクト行]エフェクト行と呼びます。
+書き方は次の四つです。
+
+@caption エフェクト行の書き方
+| 書き方 | 意味 |
+| --- | --- |
+| [code: a -> b]（[code: a -> <> b] と同じ） | 純粋な関数 |
+| [code: a -> <E1, E2> b] | エフェクト [code: E1] と [code: E2] だけを起こす（閉じた行） |
+| [code: a -> <\|e> b] | 何かのエフェクトの並び [code: e] を起こす（開いた行） |
+| [code: a -> <E1, E2 \| e> b] | [code: E1]、[code: E2] と、ほかの並び [code: e] を起こす |
+
+引数の無い値にもエフェクトを書けて、[code: x :: <Console> Unit] のように型の前に置きます。
+並びに具体的な名前だけを書いたものを[index reading=とじたぎょう: 閉じた行]閉じた行、縦棒の後ろに行の変数を書いたものを[index reading=ひらいたぎょう: 開いた行]開いた行と呼びます。
+
+@label sec-ch08-handle
+## エフェクトの宣言、発行、捕捉
+
+最初の例は、整数を一つ問い合わせる操作 [code: ask] だけを持つエフェクト [code: Ask] です。
+
+@caption エフェクト Ask とハンドラ
+@listing examples/ch08/ask.emet lang=haskell
+
+[code: effect Ask { ask :: Unit -> Int }] がエフェクトの宣言です。
+本体には操作の名前と型を並べ、この操作は [code: Unit] を受け取って [code: Int] を返すと宣言しています。
+[index reading=ぱふぉーむ: perform][code: perform Ask.ask ()] が[index reading=そうさ: 操作]操作の発行で、式の値は、ハンドラがこの位置に返す整数になります。
+[code: addAsked] は [code: ask] を発行するので、型に [code: <Ask>] が付きます。
+
+[index reading=はんどる: handle][code: handle 式 with { ... }] は、式を評価する間に発行された操作を捕まえます。
+本体の [code: Ask.ask _ -> resume v] が操作の節で、[code: ask] が発行されたら [code: v] を返事として計算を続けると読みます。
+[index reading=りじゅーむ: resume][code: resume] は、操作を発行した位置から先の計算、すなわち[index reading=げんていけいぞく: 限定継続]限定継続を表します。
+[code: return r -> r * 2] は、式が最後まで評価されて値 [code: r] になったときの節で、[code: handle] 全体の値を決めます。
+[code: return] の節は多くても一つで、省くと式の値がそのまま [code: handle] の値になります。
+
+@listing examples/ch08/ask.repl
+
+@listing examples/ch08/ask.out
+
+[code: runAsk 5] の動きを順に追います。
+[code: addAsked 10] を評価すると [code: ask] が発行され、ハンドラは [code: resume 5] で 5 を返事にして続きを再開します。
+続きの計算は [code: 10 + 5] で 15 になり、[code: return] の節が 2 倍して 30 が [code: handle] の値になります。
+[code: runTwo] では [code: ask] が二回発行され、二回とも 4 が返るので [code: 4 * 10 + 4] で 44 です。
+[code: :type] の出力では、ハンドラで包んだ [code: runAsk] の型から [code: <Ask>] が消えています。
+
+@label sec-ch08-unhandled
+### 処理されないエフェクト
+
+ハンドラで包まずにエフェクトを起こす式を、純粋な場所に置くと型の誤りになります。
+上の REPL の [code: addAsked 1] がその例で、REPL の式は既定で純粋でなければならないので [code: E04001] になりました。
+ファイルの中でも同じです。
+
+次の [code: bad] は、[code: ask.emet] と同じ [code: Ask] と [code: addAsked] を宣言したファイルに、純粋と宣言した関数を足したものです。
+
+@listing examples/ch08/unhandled.emet lang=haskell lines=8...9
+
+@listing examples/ch08/unhandled.out
+
+メッセージの [code: expected `<>`] は「この位置に許されるエフェクト行は空」、[code: found `<Ask>`] は「式は [code: Ask] を起こす」という意味です。
+直すには、[code: bad] の型を [code: Int -> <Ask> Int] にして呼び出し元に責任を渡すか、[code: handle] で包んでこの場で処理します。
+
+@label sec-ch08-resume
+## resume の使い方
+
+ハンドラは [code: resume] を一回呼ぶとは限りません。
+二回呼べば同じ位置から計算を二通りに進められ、一回も呼ばなければ計算をそこで打ち切れます。
+次の例は、真か偽かを選ぶエフェクト [code: Choose] と、標準の失敗のエフェクト [code: Fail] を使います。
+
+@caption resume を二回、一回、零回呼ぶハンドラ
+@listing examples/ch08/choose.emet lang=haskell
+
+@listing examples/ch08/choose.repl
+
+@listing examples/ch08/choose.out
+
+[code: allResults] のハンドラは [code: resume True ++ resume False] で、続きを真と偽の両方で走らせ、結果のリストをつなぎます。
+[code: pair] は [code: coin] を二回呼ぶので、2 × 2 の四通りの組がすべて得られました。
+[code: firstOnly] は真だけで続けるので [code: (1, 1)] です。
+[code: tryDiv] の [code: Fail.fail _ -> Nothing] は [code: resume] を呼ばないので、0 で割ろうとした時点で残りの計算を捨て、[code: Nothing] を [code: handle] の値にします。
+
+@label sec-ch08-classify
+### ハンドラの三つの分類
+
+ハンドラの操作の節は、[code: resume] の使い方によって三つに分けられます。
+Emet のコンパイラは、この分類をコンパイル時に節の形だけから決め、分類ごとに違うコードへ降下します。
+
+@caption ハンドラの節の分類
+| 分類 | 節の形 | 例 |
+| --- | --- | --- |
+| [index reading=てーるりじゅーむてぃぶ: TailResumptive]TailResumptive | [code: resume] を末尾で一回だけ呼ぶ | [code: Choose.choose _ -> resume True] |
+| [index reading=あぼーてぃぶ: Abortive]Abortive | [code: resume] を呼ばない | [code: Fail.fail _ -> Nothing] |
+| [index reading=じぇねらるこんと: GeneralCont]GeneralCont | それ以外 | [code: resume True ++ resume False] |
+
+分類は、[code: emet build] の [code: --dump-mcore] で中間表現を出すと見えます。
+
+```sh
+emet build choose.emet --emit mcore-ir -o /dev/null \
+  --dump-mcore 2>&1 | grep " op "
+```
+
+@listing examples/ch08/classify.out
+
+三つの [code: op] の行は、上から [code: allResults]、[code: firstOnly]、[code: tryDiv] のハンドラの節で、角括弧が分類です。
+末尾で一回だけ再開する節は、発行した位置へ値を返すふつうの関数呼び出しのように実行できます。
+再開しない節は、続きの計算を捨てるだけで済みます。
+[index reading=けいぞく: 継続]続きを保存して後で何回でも呼べるようにしなければならないのは GeneralCont だけです。
+コンパイル時に分けておけば、手間のかかる継続の取り出しを GeneralCont の節だけに限れます。
+
+@label sec-ch08-open
+## 開いた行とエフェクトの多相
+
+[code: map] のような高階関数は、渡された関数がどんなエフェクトを起こすかを知りません。
+そこで、渡す関数と結果の型に同じ行の変数を書き、「渡した関数のエフェクトをそのまま起こす」と宣言します。
+この性質を[index reading=ぎょうたそう: 行多相]行多相と呼びます。
+
+@caption 開いた行を持つ関数
+@listing examples/ch08/rows.emet lang=haskell
+
+@listing examples/ch08/rows.repl
+
+@listing examples/ch08/rows.out
+
+[code: twiceMap] の型の [code: e] は、[code: negate] を渡した [code: pureUse] では空の行に、[code: addAsked] を渡した [code: run] では [code: Ask] になります。
+[code: run] の [code: twiceMap addAsked \[0, 1\]] では、各要素に [code: ask] が二回ずつ働いて 100 が二度足されます。
+[ref-number ch-classes]章で見た [code: fmap] の型も開いた行を持つので、[code: viaFmap] のようにエフェクトを起こす関数を [code: Maybe] の中身に適用できます。
+
+@need-lines 10
+@style column-head
+COLUMN　代数的エフェクトと行多相
+
+@style column
+:::
+代数的エフェクトは、例外、状態、非決定性、入出力のような作用を、操作の集まりとそれらが満たす等式で表す考え方です。
+Plotkin と Pretnar は、この操作の意味を外から与える仕組みとしてハンドラを導入し、例外の捕捉を一般化したものとして定式化しました[cite plotkin2009]。
+例外のハンドラが続きの計算を捨てるのに対し、代数的エフェクトのハンドラは続きを [code: resume] として受け取り、何回再開するかを自分で決められます。
+本章の [code: Choose] のハンドラが続きを二回走らせられたのは、この性質によります。
+
+ハンドラが使えるだけでは、関数がどのエフェクトを起こすかは型に現れません。
+Leijen の Koka は、関数の型にエフェクトの並びを書き、その並びを行の変数で開いておくことで、[code: map] のような高階関数にも正確なエフェクトの型を付けられることを示しました[cite leijen2014]。
+行の変数は、型変数と同じく単一化で具体的な並びに置き換わるので、利用者がエフェクトの型を書き足す手間はほとんど増えません。
+Emet の [code: <\|e>] は、この行の変数を型の適用 [code: f a] と見分けるために先頭に縦棒を付けた書き方です。
+:::
+
+@label sec-ch08-host
+## ホストのエフェクト
+
+[code: Console]、[code: File]、[code: Clock]、[code: Net]、[code: Process] などの、処理系の外の世界に触れるエフェクトを[index reading=ほすとのえふぇくと: ホストのエフェクト]ホストのエフェクトと呼びます。
+これらはランタイムに組み込まれていて、標準ライブラリ [code: std::Console] などが操作を公開しています。
+一般のコードは、ホストのエフェクトを同じ名前で宣言し直すことも、そのハンドラを書くこともできません。
+
+@listing examples/ch08/forge.emet lang=haskell
+
+@listing examples/ch08/mute.emet lang=haskell
+
+@listing examples/ch08/host.out
+
+どちらも [code: E04006] で拒まれました。
+このため、型に [code: <Console>] と書かれた関数は本物の端末に触れ、ライブラリが利用者に隠れて出力を握りつぶすこともできません。
+ホストのエフェクトの操作を実際に行うのはランタイムです。
+
+REPL は既定で[index reading=じゅんすい: 純粋]純粋な式しか評価せず、[code: Console.print] を評価すると [code: Ask] のときと同じく [code: E04001] になります。
+[code: Console] を使うには [code: --allow-effect] で許可します。
+
+@listing examples/ch08/console.repl
+
+@listing examples/ch08/console-allow.cmd lang=sh
+
+@listing examples/ch08/console-allow.out
+
+許可すると文字列が出力され、続いて式の値 [code: ()] が表示されます。
+
+@label sec-ch08-args
+### 引数つきのエフェクト
+
+ファイルのエフェクトは、どのファイルに触れるかまで型に書けます（tett23/emet の ADR 0064）。
+[index reading=ひきすうつきのえふぇくと: 引数つきのエフェクト][code: <File "data/words.tsv">] は、[code: data/words.tsv] だけを読み書きする関数を表します。
+
+@caption 読むファイルを型に書く
+@listing examples/ch08/files.emet lang=haskell
+
+@listing examples/ch08/files.out
+
+標準の [code: File.read] の型は [code: (path :: String) -> <File path> String] で、引数のパスがそのままエフェクトの引数になります。
+[code: readWords] はシグネチャと同じパスを読むので通り、[code: readOther] は別のパスを読むので [code: E04001] になりました。
+要求を満たすかどうかは、引数の無い [code: File] は [code: File "s"] の要求も満たし、[code: File "s"] は同じ [code: "s"] の要求だけを満たす、という規則で決まります。
+
+@label sec-ch08-eval
+## 評価の順と lazy
+
+エフェクトの起きる順は、式を評価する順で決まります。
+Emet は[index reading=せいかくひょうか: 正格評価]正格評価で、関数の引数を左から右へ評価してから関数を呼びます。
+短絡するのは [code: &&] と [code: \|\|] だけです。
+遅らせたい引数や束縛には [index reading=れいじー: lazy][code: lazy] を付けます。
+[code: lazy] を付けたものは、初めて必要になったときに一度だけ評価され、結果が覚えられます。
+
+@caption 引数の評価の順と lazy
+@listing examples/ch08/order.emet lang=haskell
+
+@listing examples/ch08/order.repl
+
+@listing examples/ch08/order.out
+
+[code: order] のログは [code: \["a", "b", "c"\]] の順に並び、引数が左から評価されたことが分かります。
+[code: orDefault] の二つめの引数は [code: lazy] なので、使われない [code: div 1 0] は評価されません。
+同じ形でも [code: lazy] の無い [code: strictOr] は、呼ぶ前に [code: div 1 0] を評価して [code: E04103] になりました。
+
+@label sec-ch08-exercises
+## 演習問題
+
+@label ex-08-1
+@style exercise
+演習 8.1　[code: ask] を二回発行して和を返す [code: askTwice] を書き、節を [code: Ask.ask _ -> 1 + resume 10] としたハンドラでの値を予想してから確かめなさい。
+
+@label ex-08-2
+@style exercise
+演習 8.2　次の三つの節を、[ref-number sec-ch08-classify]節の分類に分けなさい。[code: Ask.ask _ -> resume v]、[code: Log.logMsg m -> prepend m (resume ())]、[code: Fail.fail _ -> 0]。
+
+@label ex-08-3
+@style exercise
+演習 8.3　空のリストで [code: Fail] を発行し、そうでなければ先頭を返す [code: safeHead :: List Int -> <Fail> Int] と、それをハンドラで包んで既定値を返す [code: headOr :: Int -> List Int -> Int] を書きなさい。
+
+@label ex-08-4
+@style exercise
+演習 8.4　[ref-number sec-ch08-args]節の [code: readOther] が検査を通るように、シグネチャだけを直しなさい。直したシグネチャが元のものより何を緩めたかも答えなさい。
+
+@style summary
+Emet は IO モナドを持たず、作用を関数の型のエフェクト行で表します。
+エフェクトは [code: effect] で宣言し、[code: perform] で発行し、[code: handle] のハンドラが [code: resume] で続きを何回再開するかを決めます。
+ハンドラの節は TailResumptive、Abortive、GeneralCont の三つにコンパイル時に分けられ、それぞれに合った方法で実行されます。
+開いた行 [code: <\|e>] は高階関数に渡した関数のエフェクトを運び、ホストのエフェクトは偽装も捕捉もできず、ファイルは読むパスまで型に書けます。

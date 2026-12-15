@@ -1,0 +1,7 @@
+error[E03002]: symbol `scale` in `package::Geometry` is private to `package::Geometry` and cannot be accessed from `package`
+   --> src/main.emet:1:35
+   |
+ 1 | import package::Geometry::{Shape, scale}
+   |                                   ^^^^^
+   note: `scale` defined here
+   --> src/Geometry.emet:10:1

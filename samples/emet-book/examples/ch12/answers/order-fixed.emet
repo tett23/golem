@@ -1,0 +1,15 @@
+import std::Test::Spec
+import std::Test::Assert
+
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+four :: Int
+four = 4
+
+-- 期待する値を先に、実際の値を後に書く
+viaAssert :: Unit -> <Fail> Unit
+viaAssert () = assertEqual "add" four (add 2 2)
+
+orderTests :: TestTree
+orderTests = describe "order" [it "assertEqual" viaAssert]

@@ -1,0 +1,157 @@
+@page-break
+
+@master jis-1
+
+@set date
+2026年12月1日現在
+
+@set name_kana
+みほん　はなこ
+
+@set name
+見本　花子
+
+@set birth
+1985年5月20日生（満41歳）
+
+@set sex
+女
+
+@set address_kana
+みほんけん　みほんし　みほんちょう
+
+@set address
+:::
+〒000-0000
+
+見本県見本市見本町1丁目2番3号
+:::
+
+@set phone
+000-0000-0000
+
+@set email
+hanako@example.jp
+
+@set contact
+同上
+
+@frame date-wide date
+
+@frame name-kana name_kana
+
+@frame name name
+
+@frame birth birth
+
+@frame sex-wide sex
+
+@frame address-kana address_kana
+
+@frame address address
+
+@frame address-phone phone
+
+@frame address-email email
+
+@frame contact contact
+
+@style history-head
+学歴
+
+@master jis-2
+
+２００１　　３　見本市立見本中学校　卒業
+
+２００１　　４　見本県立見本高等学校　入学
+
+２００４　　３　見本県立見本高等学校　卒業
+
+２００４　　４　見本大学　文学部　日本語日本文学科　入学
+
+２００８　　３　見本大学　文学部　日本語日本文学科　卒業
+
+２００８　　４　見本大学大学院　文学研究科　修士課程　入学
+
+２０１０　　３　見本大学大学院　文学研究科　修士課程　修了
+
+@style history-head
+職歴
+
+２０１０　　４　株式会社見本出版　入社
+
+@style history-note
+編集部で文芸書の編集を担当
+
+２０１４　　４　同社　制作部に異動
+
+@style history-note
+組版、校正、印刷所との進行管理を担当
+
+２０１８　　３　株式会社見本出版　退職
+
+２０１８　　４　見本印刷株式会社　入社
+
+@style history-note
+DTP 部で書籍と雑誌の組版を担当
+
+２０２１　　４　同社　DTP 部の主任に昇格
+
+@style history-note
+組版の自動化と後輩の指導を担当
+
+２０２４　１０　同社　技術開発部に異動
+
+@style history-note
+組版システムの評価と導入を担当
+
+@style history-note
+現在に至る
+
+@style history-end
+以上
+
+@set licenses
+:::
+２００３　１１　実用英語技能検定２級　合格
+
+２００９　　６　日本漢字能力検定準１級　合格
+
+２０１２　　８　普通自動車第一種運転免許　取得
+
+２０１９　１０　見本組版技能検定１級　合格
+:::
+
+@set motive
+:::
+書籍の組版を十五年続け、組版の規則を道具に落とす仕事に関心を持つようになりました。
+貴社の組版システムの開発で、現場の経験を活かしたいと考えています。
+
+特技は書道（師範）です。
+:::
+
+@set commute
+約45分
+
+@set dependents
+0人
+
+@set spouse
+無
+
+@set wishes
+貴社の規定に従います。
+
+@frame licenses licenses
+
+@frame jis-motive motive
+
+@frame commute commute
+
+@frame dependents dependents
+
+@frame spouse spouse
+
+@frame spouse-support spouse
+
+@frame wishes wishes

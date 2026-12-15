@@ -1,6 +1,6 @@
 # ADR 0670: 行分割の Lean 証明を命題のレビューと証明の二段に分ける
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

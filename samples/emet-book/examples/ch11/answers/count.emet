@@ -1,0 +1,5 @@
+import std::Map
+import index::*
+
+pub countTerms :: List Mark -> Int
+countTerms marks = Map.size (collect marks)

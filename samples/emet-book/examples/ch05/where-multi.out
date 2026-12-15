@@ -1,0 +1,12 @@
+error[E02103]: non-exhaustive patterns in `go`: missing case `(_ : _) _`
+  --> where-multi.emet:4:5
+  |
+4 |     go [] acc = acc
+  |     ^^^^^^^^^^^^^^^
+
+error[E02103]: non-exhaustive patterns in `go`: missing case `[] _`
+  --> where-multi.emet:5:5
+  |
+5 |     go (y : ys) acc = go ys (acc + y * y)
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+exit=1

@@ -1,0 +1,30 @@
+@nonumber
+## 第5章の解答
+
+@style answer
+問 5.1　次の十命令になる。1 番の [code: split] が和の分かれ道で、5 番の [code: split] が [code: c*] の分かれ道である。[code: ab] の枝の後ろの 4 番の [code: jmp] は、最後の枝を置き終えてから合流点の 8 番に書き換えられる。
+
+```text
+0: save 0
+1: split 2, 5
+2: char a
+3: char b
+4: jmp 8
+5: split 6, 8
+6: char c
+7: jmp 5
+8: save 1
+9: match
+```
+
+@style answer
+問 5.2　翻訳すると、0 [code: save 0]、1 [code: split 2, 8]、2 [code: save 2]、3 [code: split 4, 6]、4 [code: char a]、5 [code: jmp 6]、6 [code: save 3]、7 [code: jmp 1]、8 [code: char b]、9 [code: save 1]、10 [code: match] になる。0 番から [code: add] すると、1 番の [code: split] から 2 番、3 番と進んで 4 番の [code: char a] が入る。3 番のもう一方の 6 番から 7 番の [code: jmp] を経て 1 番に戻るが、1 番は足し済みなので止まる。最後に 1 番のもう一方の 8 番の [code: char b] が入り、集合は {4, 8} になる。空の枝を通って一周する道は、[code: seen] の表で断ち切られる。
+
+@style answer
+問 5.3　[code: a{2,5}] は、[code: save 0]、[code: char a] が二つ、[code: split] と [code: char a] の組が三つ、[code: save 1]、[code: match] で 11 命令である。[code: (a{3}){3}] は、群一つが [code: save]、[code: char a] 三つ、[code: save] の 5 命令で、それが三つ複製されて 15 命令、前後の [code: save] 二つと [code: match] を足して 18 命令になる。
+
+@style answer
+問 5.4　0 番を足すのを位置 0 の一回だけにし、[code: match] を見つけても入力の末尾でなければ一致とみなさない。外側の繰り返しの中を、[code: if i == 0 { now.add(&prog, 0, input.at(0)); }] とし、[code: match] の判定を [code: if *inst == Inst::Match && i == input.chars.len()] に変える。末尾より前で [code: match] に着いたスレッドはそれ以上進まないので、捨ててよい。集合が空になった時点で偽を返せば、入力の残りを読まずに済む。
+
+@style answer
+問 5.5　[code: (a*)*b] では、内側の [code: *] の出口から外側の [code: *] の先頭へ、文字を読まずに戻る輪がある。[code: seen] がないと [code: add] はこの輪を回り続け、再帰が深くなってスタックが溢れる。[code: a*b] には文字を読まない輪がないので止まるが、同じ命令が集合に重複して入る。各位置で、[code: a] を読んだスレッドの数だけ 2 番と 4 番が足され、さらに 0 番から一組が足されるので、位置 [italic: i] では 2 番が [italic: i] + 1 個並ぶ。照合の手間は入力の長さの二乗に増える。[code: seen] は止まるためだけでなく、線形時間の保証にも要る。

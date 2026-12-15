@@ -1,0 +1,13 @@
+import std::Text
+import std::Function
+import std::List
+import std::Maybe
+import std::Set
+Text.toUpper (Text.pack "straße")
+Text.length (Text.pack "組版")
+List.sortBy (Function.on compare Text.toCaseFold) [Text.pack "emet", Text.pack "Golem", Text.pack "Aleph"]
+Function.compose List.length List.nub [1, 1, 2, 3, 3]
+Maybe.fromMaybe 0 (List.head [])
+List.minimum []
+Set.toList (Set.fromList [3, 1, 3, 2])
+String.fromRat (1 / 3)

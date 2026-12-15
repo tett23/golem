@@ -31,6 +31,7 @@ module Golem.Layout.KnuthPlass
     lineOverfull,
     Breaks (..),
     breakParagraph,
+    itemsAfterBreak,
     badness,
     infPenalty,
     filStretch,
@@ -80,7 +81,8 @@ data BoxContent = BoxContent
     bcPadEnd :: !Sp,
     {- | the definition that decided the size of the box and where its
     characters are in the source (golem-cli ADR 0008), for golem preflight.
-    The algorithm does not read it, and nothing that draws the box does.
+    The span can also carry original ranges in scalar order for 'bcText'
+    (root ADR 0663). The algorithm and drawing do not read this field.
     -} bcSource :: !BoxSource,
     {- | of the mark of a note (docs/adr/0177): the look of its place and its
     parts; Nothing for any other box. The algorithm does not read it.
@@ -468,6 +470,23 @@ data Node = Node
     nPrev :: !(Maybe Node)
   }
 
+{- | Whether an item after a break starts the next line: a box, a forced
+break and a fill (root ADR 0491) do; the other items there are discarded.
+-}
+startsLine :: Item -> Bool
+startsLine = \case
+  Box {} -> True
+  Penalty _ p _ -> p <= negate infPenalty
+  Glue {itemKind = FillGlue} -> True
+  _ -> False
+
+{- | The items of the line after a break at index i, as 'breakParagraph'
+starts it: the items after i, those before the first that 'startsLine'
+discarded (root ADR 0674).
+-}
+itemsAfterBreak :: [Item] -> Int -> [Item]
+itemsAfterBreak items i = dropWhile (not . startsLine) (drop (i + 1) items)
+
 {- | Breaks a paragraph. @lineWidth i@ is the target length of line i
 (from 0), so lines can differ in length (L*(i), ADR 0001 and 0004).
 -}
@@ -521,12 +540,8 @@ breakParagraph ps lineWidth items =
       where
         skip j
           | j >= n = j
-          | otherwise = case at j of
-              Box {} -> j
-              Penalty _ p _ | p <= negate infPenalty -> j
-              -- a fill at the start of a line stays (root ADR 0491)
-              Glue {itemKind = FillGlue} -> j
-              _ -> skip (j + 1)
+          | startsLine (at j) = j
+          | otherwise = skip (j + 1)
     run tol emergency usePatterns allowOverfull =
       let candidates = [i | i <- [0 .. n - 1], isBreak i, usePatterns || not (patternAt i)]
           start = Node (-1) 0 2 False 0 Nothing

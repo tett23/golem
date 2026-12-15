@@ -1,0 +1,6 @@
+import basics::*
+double 21
+area 2 3.5
+taxRate
+:type area
+:type area 2

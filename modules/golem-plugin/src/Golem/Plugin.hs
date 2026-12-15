@@ -75,6 +75,7 @@ import Golem.Doc.Validate (captionErrors, langErrors, linkErrors, pathErrors, va
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
+import Golem.Syntax.Span (Segment (segSpan))
 import Numeric.Natural (Natural)
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
@@ -592,6 +593,7 @@ placeImages body images bs = do
       OrderedList items -> concatMap itemBlocks items
       DefList gs -> concat (concatMap dgDefs gs)
       FrameBlock _ held -> held
+      QuoteBlock held -> held
       _ -> []
 
 {- | The kinds of blocks a block command makes, at any depth, and no label
@@ -617,6 +619,7 @@ blockKind (Block _ lbl _ body)
       Separator _ -> Right ()
       -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
       FrameBlock _ bs -> mapM_ blockKind bs
+      QuoteBlock bs -> mapM_ blockKind bs
       -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
@@ -757,6 +760,7 @@ checkItems plugin given = mapM_ check
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
       Distribute _ _ xs -> any sends xs
+      Boxed _ _ xs -> any sends xs
       _ -> False
 
 -- | The items of channels among inlines, with their spans.
@@ -775,6 +779,7 @@ inlineItems = \case
   Lang _ _ xs -> concatMap inlineItems xs
   Resolved _ _ _ xs -> concatMap inlineItems xs
   Distribute _ _ xs -> concatMap inlineItems xs
+  Boxed _ _ xs -> concatMap inlineItems xs
   Note _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
   Sidenote _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
   Endnote _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
@@ -819,6 +824,7 @@ inlineSpans = \case
   Fill s -> [s]
   HideInline s _ -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
+  Boxed s _ xs -> s : concatMap inlineSpans xs
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs
@@ -840,6 +846,7 @@ inlineDeferred = \case
   Lang _ _ xs -> concatMap inlineDeferred xs
   Resolved _ _ _ xs -> concatMap inlineDeferred xs
   Distribute _ _ xs -> concatMap inlineDeferred xs
+  Boxed _ _ xs -> concatMap inlineDeferred xs
   _ -> []
 
 blocksOf :: Document -> [Block]
@@ -852,6 +859,7 @@ blocksOf (Document _ bs) = concatMap go bs
         DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
         FigureBlock f -> concatMap go (figCaption f)
         FrameBlock _ inner -> concatMap go inner
+        QuoteBlock inner -> concatMap go inner
         _ -> []
 
 blockInlines :: Block -> [Inline]

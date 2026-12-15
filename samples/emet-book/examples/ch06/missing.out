@@ -1,0 +1,18 @@
+error[E02103]: non-exhaustive `case` expression: missing pattern `Yellow`
+  --> missing.emet:4:10
+  |
+4 | next l = case l of {
+  |          ^^^^^^^^^^^
+
+error[E02103]: non-exhaustive patterns in `both`: missing case `Just False Nothing`
+   --> missing.emet:11:1
+   |
+11 | both Nothing _ = False
+   | ^^^^^^^^^^^^^^^^^^^^^^
+
+warning[E07100]: unreachable `case` branch
+   --> missing.emet:16:3
+   |
+16 |   Red -> "red"
+   |   ^^^^^^^^^^^^
+exit=1

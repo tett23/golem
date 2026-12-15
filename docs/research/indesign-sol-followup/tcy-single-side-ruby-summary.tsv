@@ -1,0 +1,17 @@
+product	mode	hanging	cases	pitch range	ruby ink overlap at <128	body ink overlap at <128	ruby px max	body px max	ruby sizes pt	body sizes pt	digit column	TCY ink width pt	line break profiles
+indesign	off-group-left	hang	153	10.0–48.0	10–11.75,13.75–21.75,24.5–30.75	10–40.5	158	915	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙
+indesign	off-group-right	hang	153	10.0–48.0	10–14.75,19–26.75,28.75–36.75,39.5–45.75	10–40.5	169	915	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙
+indesign	off-mono-left	hang	153	10.0–48.0	none	none	0	0	5.0	10.0	1	73.9	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+indesign	off-mono-right	hang	153	10.0–48.0	none	none	0	0	5.0	10.0	1	73.9	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+indesign	off-group-left	nohang	153	10.0–48.0	10–11.75,13.75–21.75,24.5–30.75	10–40.5	158	915	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙
+indesign	off-group-right	nohang	153	10.0–48.0	10–14.75,19–26.75,28.75–36.75,39.5–45.75	10–40.5	169	915	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙
+indesign	off-mono-left	nohang	153	10.0–48.0	10–11.75,13.75–21.75,24.5–30.75	10–40.5	158	834	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄|宇宙
+indesign	off-mono-right	nohang	153	10.0–48.0	10–14.75,19–26.75,28.75–36.75,39.5–45.75	10–40.5	169	834	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄|宇宙
+golem	5pt-mono-left	hang	153	10.0–48.0	none	none	0	0	5.0	10.0	1	9.2	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+golem	5pt-mono-left	nohang	153	10.0–48.0	none	none	0	0	5.0	10.0	2	9.2,9.1	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄|宇宙
+golem	5pt-group-left	hang	153	10.0–48.0	none	none	0	0	5.0	10.0	1	9.2	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙
+golem	5pt-group-left	nohang	153	10.0–48.0	none	none	0	0	5.0	10.0	2	9.2,9.1	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙
+golem	5pt-mono-right	hang	153	10.0–48.0	none	none	0	0	5.0	10.0	1	9.2	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+golem	5pt-mono-right	nohang	153	10.0–48.0	10–13,13.75–14	none	51	0	5.0	10.0	2	9.2,9.1	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄|宇宙
+golem	5pt-group-right	hang	153	10.0–48.0	none	none	0	0	5.0	10.0	1	9.2	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸|天地玄黄宇|宙
+golem	5pt-group-right	nohang	153	10.0–48.0	10–13,13.75–14	none	51	0	5.0	10.0	2	9.2,9.1	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇|宙

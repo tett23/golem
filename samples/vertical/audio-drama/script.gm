@@ -1,0 +1,97 @@
+# 雨宿り
+
+@style cue
+[style cue-mark: [distribute 3zw: ＢＧＭ]][aki 1zw][style cue-text: なし。]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 強い雨。アーケードの[ruby ひさし: 庇]を打つ雨音。遠くを、車が水を跳ねて過ぎる。]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 古い引き戸が開く。ドアベルが一度、鈍く鳴る。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・遠】]あ……いらっしゃいませ。すごい降りですね。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・中】]どうぞ、入って。そこ、[ruby しきい: 敷居]が少し高いので、足もとに気をつけて。
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 引き戸が閉まる。雨音がくぐもって、少し遠のく。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【右・中】]傘、お持ちじゃなかったんですね。肩が濡れてる。……ちょっと待っていてください。
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 足音が奥へ遠ざかる。引き出しを開ける音。足音が戻ってくる。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【右・近】]はい、タオル。売り物の古いのじゃないですよ。ちゃんと洗ってあります。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【右・近】]（小さく笑って）古本屋のタオルって、なんだか古そうに聞こえますよね。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・中】]雨、しばらく止まないみたいです。止むまで、ここにいてください。本を読んでも、読まなくても、どちらでも。
+
+# 本の[ruby しゅうぜん: 修繕]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＢＧＭ]][aki 1zw][style cue-text: 柱時計の秒を刻む音。ＦＩ。]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 紙をめくる音。糊の瓶の蓋を開ける音。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【左・中】]これですか？　背が割れてしまった本を、直しているんです。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【左・近】]ここ、見えますか。糸が切れて、[ruby おり: 折]がひとつ浮いてしまっていて。
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 紙の上を[ruby へら: 箆]がすべる、かすかな音。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【左・近】]……こうやって、糊を薄くのばして、折をもとの場所に戻す。急ぐと紙が波打つんです。だから、ゆっくり。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【左・近】]（息をひそめて）……はい。入った。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・中】]あとは重しをのせて、ひと晩おきます。明日の朝には、もう誰も、ここが割れていたなんて気づきません。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【右・中】]本って、読まれた回数のぶんだけ、どこかが傷むんですよ。傷んでいる本は、たくさん読まれた本です。だから、直すのはちょっと嬉しい。
+
+# [ruby ろうどく: 朗読]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＢＧＭ]][aki 1zw][style cue-text: なし。雨音だけが続く。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・中】]せっかくだから、少し読みましょうか。さっき直した本の、最初のところ。
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 本を開く音。]
+
+@style reading
+その町では、雨の日にだけ開く橋がある。晴れた日には川の上に何もなく、人びとは遠回りをして向こう岸へ渡る。けれど雨が降りはじめると、水面から板が一枚ずつ浮かんで、細い橋になる。
+
+@style reading
+橋を渡るとき、人は傘をささない。傘をさすと、橋が人の重さを量りそこねるからだという。だから町の人は、雨に濡れながら、急がずに、一枚ずつ板を踏んでいく。
+
+@style reading
+向こう岸に着くころ、雨はたいてい止んでいる。振り返ると、もう橋はない。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・近】]……ここまで。続きは、また雨の日に。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【左・近】]（ささやいて）この本、まだ値段をつけていないんです。だから、まだ売り物じゃない。
+
+# 雨上がり
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 雨音が少しずつ弱まり、やがて止む。軒から落ちるしずくの音だけが残る。]
+
+@style cue
+[style cue-mark: [distribute 3zw: ＢＧＭ]][aki 1zw][style cue-text: 柱時計の音。ＦＯ。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・中】]あ……止みましたね。
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: 引き戸が開く。ドアベル。外の空気の音。遠くで鳥が鳴く。]
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【右・中】]タオルは、そこに掛けておいてください。返しに来なくて大丈夫。……いえ、やっぱり、返しに来てください。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【右・近】]（小さく笑って）また雨の日に。続き、読みますから。
+
+[style speaker: [distribute 3zw: 栞]][aki 1zw][style pos: 【正面・遠】]いってらっしゃい。
+
+@style cue
+[style cue-mark: [distribute 3zw: ＳＥ]][aki 1zw][style cue-text: ドアベルが一度鳴る。足音。しずくの音がゆっくりと遠ざかって、ＦＯ。]
+

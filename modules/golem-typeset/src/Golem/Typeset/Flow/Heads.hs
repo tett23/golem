@@ -604,7 +604,7 @@ tocReserveWidth fe style depth =
   let sp0 = mkSpan (FileId 0) 0 0
       widthAt l =
         let (lk, _) = paraLook style (feGeom fe) (Just (tocStyleName l))
-            env = (withDocStyle style (lookEnv fe lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l))}
+            env = (withDocStyle style (lookEnv fe lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l)), ceKinsokuSet = kinsokuSetOf style (Just (tocStyleName l))}
          in sum [w | Box w _ <- fst (composeInlines env [CharStyle sp0 "toc-page-number" [Number sp0 999 Nothing]])]
    in maximum (0 : map widthAt [1 .. max 1 (min 6 depth)])
 

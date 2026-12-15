@@ -1,0 +1,716 @@
+{
+  "officialResults": {
+    "baseline": {
+      "words": 22,
+      "expected": 30,
+      "fp": 0,
+      "fn": 3
+    },
+    "porlex": {
+      "words": 22,
+      "expected": 30,
+      "fp": 0,
+      "fn": 5
+    },
+    "wiki": {
+      "words": 22,
+      "expected": 30,
+      "fp": 1,
+      "fn": 4
+    },
+    "mixed": {
+      "words": 22,
+      "expected": 30,
+      "fp": 0,
+      "fn": 4
+    }
+  },
+  "officialRows": [
+    {
+      "name": "baseline",
+      "word": "máximo",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "abalienar",
+      "found": [
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "desaparecer",
+      "found": [
+        2,
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "hiperacústico",
+      "found": [
+        2,
+        4,
+        6,
+        9
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "ablegação",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "adligar",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "sublunar",
+      "found": [
+        3,
+        5
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "descer",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "disciplina",
+      "found": [
+        3,
+        5
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "cambraia",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "eclipse",
+      "found": []
+    },
+    {
+      "name": "baseline",
+      "word": "emblema",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "explicar",
+      "found": [
+        2,
+        5
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "incluir",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "inscrição",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "subscrever",
+      "found": [
+        4,
+        7
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "transgredir",
+      "found": [
+        5,
+        8
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "abstenção",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "dispneia",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "interstelar",
+      "found": [
+        2,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "lambdacismo",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "baseline",
+      "word": "solsticial",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "máximo",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "abalienar",
+      "found": [
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "desaparecer",
+      "found": [
+        2,
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "hiperacústico",
+      "found": [
+        2,
+        4,
+        9
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "ablegação",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "adligar",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "sublunar",
+      "found": [
+        5
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "descer",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "disciplina",
+      "found": [
+        3,
+        5
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "cambraia",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "eclipse",
+      "found": []
+    },
+    {
+      "name": "porlex",
+      "word": "emblema",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "explicar",
+      "found": [
+        2,
+        5
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "incluir",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "inscrição",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "subscrever",
+      "found": [
+        4,
+        7
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "transgredir",
+      "found": [
+        5,
+        8
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "abstenção",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "dispneia",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "interstelar",
+      "found": [
+        2,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "lambdacismo",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "porlex",
+      "word": "solsticial",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "máximo",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "abalienar",
+      "found": [
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "desaparecer",
+      "found": [
+        2,
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "hiperacústico",
+      "found": [
+        2,
+        4,
+        6,
+        9
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "ablegação",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "adligar",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "sublunar",
+      "found": [
+        2,
+        5
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "descer",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "disciplina",
+      "found": [
+        3,
+        5
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "cambraia",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "eclipse",
+      "found": []
+    },
+    {
+      "name": "wiki",
+      "word": "emblema",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "explicar",
+      "found": [
+        2,
+        5
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "incluir",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "inscrição",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "subscrever",
+      "found": [
+        4,
+        7
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "transgredir",
+      "found": [
+        5,
+        8
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "abstenção",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "dispneia",
+      "found": [
+        3,
+        4
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "interstelar",
+      "found": [
+        2,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "lambdacismo",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "wiki",
+      "word": "solsticial",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "máximo",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "abalienar",
+      "found": [
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "desaparecer",
+      "found": [
+        2,
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "hiperacústico",
+      "found": [
+        2,
+        4,
+        6,
+        9
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "ablegação",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "adligar",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "sublunar",
+      "found": [
+        5
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "descer",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "disciplina",
+      "found": [
+        3,
+        5
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "cambraia",
+      "found": [
+        3
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "eclipse",
+      "found": []
+    },
+    {
+      "name": "mixed",
+      "word": "emblema",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "explicar",
+      "found": [
+        2,
+        5
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "incluir",
+      "found": [
+        2
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "inscrição",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "subscrever",
+      "found": [
+        4,
+        7
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "transgredir",
+      "found": [
+        5,
+        8
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "abstenção",
+      "found": [
+        3,
+        6
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "dispneia",
+      "found": [
+        4
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "interstelar",
+      "found": [
+        2,
+        6,
+        8
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "lambdacismo",
+      "found": [
+        4,
+        6
+      ]
+    },
+    {
+      "name": "mixed",
+      "word": "solsticial",
+      "found": [
+        4,
+        6
+      ]
+    }
+  ]
+}

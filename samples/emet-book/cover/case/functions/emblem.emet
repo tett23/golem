@@ -1,0 +1,49 @@
+-- 表紙の図。表1 の中央に、小さな円を並べて描いた λ の紋章を一つ置く。
+-- 表紙の幅は 377.5 mm（1070.1 pt）で、表1 は 554.2 pt から 1070.1 pt の範囲にある。
+import Golem.Layout
+
+pub block spread :: Layout.Drawing
+spread = Layout.Drawing 1065 440 "淡い地の表紙の中央に、藍と青緑の小さな円を並べた λ の紋章がある。" (List.concatMap cell (List.range 0 (15 * 15 - 1)))
+
+size :: Rat
+size = 14
+
+-- 紋章の左上の位置
+left :: Rat
+left = 707
+
+top :: Rat
+top = 150
+
+cell :: Int -> List Layout.Item
+cell index = mark index (left + ((index % 15) / 1) * size) (top + ((div index 15) / 1) * size) (((index % 15) / 1) * size + 7) (((div index 15) / 1) * size + 7)
+
+mark :: Int -> Rat -> Rat -> Rat -> Rat -> List Layout.Item
+mark index x y u v = inLambda u v ? [dot (index % 3 == 0 ? "teal" : "night") x y] : []
+
+inLambda :: Rat -> Rat -> Bool
+inLambda u v = near u v 40 15 190 195 || near u v 118 105 35 195
+
+near :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Bool
+near px py ax ay bx by = distance2 px py ax ay bx by <= 196
+
+distance2 :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+distance2 px py ax ay bx by = foot px py ax ay (bx - ax) (by - ay) (clamp (((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) * (bx - ax) + (by - ay) * (by - ay))))
+
+foot :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+foot px py ax ay dx dy t = (px - ax - t * dx) * (px - ax - t * dx) + (py - ay - t * dy) * (py - ay - t * dy)
+
+clamp :: Rat -> Rat
+clamp t = t < 0 ? 0 / 1 : t > 1 ? 1 / 1 : t
+
+dot :: String -> Rat -> Rat -> Layout.Item
+dot ink x y = Layout.Path (Just (Layout.SolidFill ink)) Nothing (circle (x + 7) (y + 7) 4.2)
+
+circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle x y r =
+  [Layout.MoveTo (x + r) y,
+   Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
+   Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   Layout.ClosePath]

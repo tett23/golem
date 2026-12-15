@@ -93,7 +93,7 @@ golem-syntax の [code: Golem.Syntax.Render] の [code: renderJson] が文字列
 
 修正案の [code: edits] は、[code: span] と、その範囲を置き換える [code: text] の組の列である。
 編集の列が空で、題だけが直し方を示す修正案もある。
-CR を含む原稿の G01003 に付く「golem fmt で LF に直す」がその例である。
+単独の CR を含む原稿の G01003 に付く「golem fmt で LF に直す」がその例である。
 
 一部の diagnostic は、[code: fixes] の後に [code: facts] のオブジェクトを持つ。[index reading=facts: facts][note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0006-preflight.md]（golem-cli ADR 0006「golem preflight」）]
 ページ番号や測った値のように、メッセージに書いたことをプログラムが読める形にしたもので、キーは diagnostic ごとに決まった順に並ぶ。

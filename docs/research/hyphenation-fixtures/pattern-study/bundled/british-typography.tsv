@@ -1,0 +1,15 @@
+source	word	expected_kind	position	en-gb	previous-en-us
+BSI-2026	reappear	allow	2	2	2,4
+BSI-2026	transform	allow	5	5	5
+BSI-2026	achievement	allow	7	7	7
+BSI-2026	loudness	allow	4	4	4
+BSI-2026	necessary	allow	5	2,5	3,5
+BSI-2026	excellent	allow	5	2,5	2,5
+BSI-2026	imperfect	allow	5	2,5	2,5
+BSI-2026	pristine	allow	4	∅	4
+BSI-2026	legend	forbid	3	2	∅
+Hart-22	atmosphere	only	4	2,4	2,5
+Hart-22	microscope	only	5	2,5	2,5
+Hart-22	philosophy	only	5	5	6,7
+Hart-22	telephone	only	4	4	∅
+Hart-22	telescope	only	4	4	4

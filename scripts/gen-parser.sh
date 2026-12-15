@@ -15,6 +15,16 @@ PEG=$("$CABAL" list-bin -v0 peg-cli:exe:peg-hs)
 # the grammar without its labels, for the label safety test (golem-parser ADR 0007)
 "$PEG" gen modules/golem-parser/grammar/Golem.hpeg --Werror --strip-labels StrippedGrammar \
   --export parse -o modules/golem-parser/test/StrippedGrammar.hs
+# the grammar without its %nomemo-repeat lines, for comparing the parsers
+# with and without them (golem-parser ADR 0015); the lines stay as comments
+# so that the line numbers of the grammar are the same
+mkdir -p dist-newstyle/gen-parser
+sed -e 's/^%nomemo-repeat /# %nomemo-repeat /' \
+  -e 's/^%module Golem\.Parser\.Generated$/%module MemoAllGrammar/' \
+  modules/golem-parser/grammar/Golem.hpeg >dist-newstyle/gen-parser/Golem.hpeg
+"$PEG" gen dist-newstyle/gen-parser/Golem.hpeg --Werror \
+  --export parseSyntaxRecover --export nameOfSyntaxKind \
+  -o modules/golem-parser/test/MemoAllGrammar.hs
 # the parser of .emet: the AST, and the lossless tree for golem fmt
 "$PEG" gen modules/golem-emet/grammar/Emet.hpeg --Werror \
   --export parse --export parseSyntax --export nameOfSyntaxKind \

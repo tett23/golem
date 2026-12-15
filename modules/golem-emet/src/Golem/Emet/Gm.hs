@@ -209,6 +209,7 @@ separatorFunction hs p site e = BlockFunction (paramsOf e) False (exSignature e)
       DefList xs -> any (any (any hasSeparator) . dgDefs) xs
       FigureBlock f -> any hasSeparator (figCaption f)
       FrameBlock _ bs -> any hasSeparator bs
+      QuoteBlock bs -> any hasSeparator bs
       _ -> False
 
 exprFunction :: Handlers -> Program -> Map Text ConInfo -> Export -> Maybe ExprFunction
@@ -275,6 +276,7 @@ blockKind (Block _ _ _ body) = case body of
   Separator _ -> []
   -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
   FrameBlock _ bs -> concatMap blockKind bs
+  QuoteBlock bs -> concatMap blockKind bs
   -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
   PathBlock _ -> []
   -- a master page takes no room in the flow (root ADR 0530)
@@ -424,6 +426,7 @@ allBlocks = concatMap (\b -> b : allBlocks (inner b))
       DefList gs -> concat (concatMap dgDefs gs)
       FigureBlock f -> figCaption f
       FrameBlock _ bs -> bs
+      QuoteBlock bs -> bs
       _ -> []
 
 {- | Whether the expanded size of a value is the limit or less (root ADR

@@ -1,0 +1,7 @@
+import std::Test::Golden
+
+render :: Unit -> <Fail, Rand, Trace> String
+render () = String.join ", " ["a", "b", "c"]
+
+goldenTests :: TestTree
+goldenTests = goldenVsString "render" "render.golden" render

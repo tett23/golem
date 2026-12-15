@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000002",
+  "target_file": "chapters/02.gm",
+  "anchor": {
+    "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+    "byte_range": [
+      40,
+      46
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "# 第二章\n\n吾輩はここで始めて",
+    "exact": "人間",
+    "suffix": "というものを見た。\n",
+    "fingerprint": "b121beb1146e7771db6b898ecb128f291a1c95b2cbf63a6bb5b64e37cb47d946",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "comment",
+  "intent": "確認",
+  "assignee": "u-author",
+  "status": "open",
+  "thread": [
+    {
+      "author": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "created_at": "2026-12-03T10:00:00+09:00",
+      "body": "返信の本文その二",
+      "parent": "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+    },
+    {
+      "author": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "created_at": "2026-12-02T10:00:00+09:00",
+      "body": "返信の本文その一",
+      "parent": "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+    }
+  ],
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000002",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/02.gm",
+        "anchor": {
+          "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+          "byte_range": [
+            40,
+            46
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "# 第二章\n\n吾輩はここで始めて",
+          "exact": "人間",
+          "suffix": "というものを見た。\n",
+          "fingerprint": "b121beb1146e7771db6b898ecb128f291a1c95b2cbf63a6bb5b64e37cb47d946",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "comment",
+        "intent": "確認",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": []
+      },
+      "id": "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000002",
+      "type": "respond",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+      ],
+      "change": {
+        "reply": {
+          "author": {
+            "id": "u-author",
+            "name": "著者の名前",
+            "role_label": "著者"
+          },
+          "created_at": "2026-12-02T10:00:00+09:00",
+          "body": "返信の本文その一",
+          "parent": "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+        }
+      },
+      "id": "98844675b8ec49142955f16ab34f29da9dd453cdea2b7abc88f4bb747bc0746d"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000002",
+      "type": "respond",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-03T10:00:00+09:00",
+      "parents": [
+        "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+      ],
+      "change": {
+        "reply": {
+          "author": {
+            "id": "u-editor",
+            "name": "編集者の名前",
+            "role_label": "編集"
+          },
+          "created_at": "2026-12-03T10:00:00+09:00",
+          "body": "返信の本文その二",
+          "parent": "d318748618b6d0b47b77503df50b3bf4d660d075b515fbc7429d9eeb9cf4094a"
+        }
+      },
+      "id": "38793735bb8154820d30f624ef6c4007bff09c5a25fe433905e15a5d2cb260f6"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+error[E02101]: type mismatch: expected `Int`, found `Rat`
+  --> half.emet:2:10
+  |
+2 | half n = n / 2
+  |          ^^^^^
+
+error[E02101]: type mismatch: expected `Int`, found `Rat`
+  --> half.emet:5:11
+  |
+5 | third n = n / 3
+  |           ^^^^^
+exit=1

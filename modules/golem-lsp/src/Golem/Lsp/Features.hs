@@ -227,6 +227,8 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (attachedStyle <|> styleTarget body) sp name args <> concatMap block body
       Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
+      Quoted fbs -> concatMap block fbs
+      ProseFence fbs -> concatMap block fbs
       _ -> []
     tailsAfter [] _ = []
     tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
@@ -729,6 +731,7 @@ projectNameHover ws key = do
       TableStyles -> "表のスタイル"
       Gradients -> "グラデーション"
       Separators -> "区切りスタイル"
+      KinsokuSets -> "禁則の集合"
     valueAt [n] table = Map.lookup n table
     valueAt (n : rest) table = case Map.lookup n table of
       Just (VHash nested) -> valueAt rest nested
@@ -768,7 +771,7 @@ resolveProjectTarget ws path off = do
         : [(srcPath src, concatMap (snd . projectFormatSites (srcPath src)) (sourceFormats src)) | src <- allSources ws, srcInProject src]
     renamed new (StyleName ns n)
       | elem n (reserved ns) || elem new (reserved ns) = Left (ProjectNameTaken new)
-      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles, Gradients, Separators] && not (validStyleName new) = Left (InvalidProjectName new)
+      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles, Gradients, Separators, KinsokuSets] && not (validStyleName new) = Left (InvalidProjectName new)
       | otherwise = Right (StyleName ns new)
     renamed new (LocalStyleName file ns n)
       | not (validStyleName new) = Left (InvalidProjectName new)
@@ -779,6 +782,7 @@ resolveProjectTarget ws path off = do
       | otherwise = Left (InvalidProjectName new)
     renamed _ LayoutName {} = Left NotAProjectName
     reserved FontRoles = ["body"]
+    reserved KinsokuSets = ["none"]
     reserved ns = builtinNames ns
     validateSource key = do
       let settings = case key of ManifestName {} -> "manifest.toml"; _ -> "style.toml"
@@ -1293,6 +1297,8 @@ rubyEdit src text start end = do
       DefList groups -> [p | DefGroup _ items <- groups, bs <- items, b' <- bs, p <- paragraphs b']
       BlockCommand _ _ body -> concatMap paragraphs body
       Fenced _ body -> concatMap paragraphs body
+      Quoted body -> concatMap paragraphs body
+      ProseFence body -> concatMap paragraphs body
       Attributed _ body -> maybe [] paragraphs body
       _ -> []
 
@@ -1374,6 +1380,8 @@ codeBlockAt off (File _ blocks) = any inside blocks
       BlockCommand _ _ body -> any inside body
       Attributed commands body -> any inside commands || maybe False inside body
       Fenced _ fbs -> any inside fbs
+      Quoted fbs -> any inside fbs
+      ProseFence fbs -> any inside fbs
       BulletList items -> any (any inside) items
       OrderedList items -> any (any inside) items
       DefList groups -> any (any (any inside) . dgDefs) groups
@@ -1382,6 +1390,7 @@ codeBlockAt off (File _ blocks) = any inside blocks
 -- | Completion from the text before the cursor on its line.
 completions :: Workspace -> FilePath -> Int -> [Completion]
 completions ws path off = case sourceOf ws path of
+  _ | path == "style.toml" -> maybe [] (\t -> tomlFileCompletions path t off) (settingsText ws path)
   _ | isSettingsFile path -> maybe [] (\t -> tomlFileCompletions path t off) (Map.lookup path (wsOverlay ws))
   -- a .emet (docs/adr/0162)
   Nothing -> [Completion n (emetKind k) | Just text <- [emetText ws path], (n, k) <- emetCompletions (programOf ws) path text off]
@@ -2107,7 +2116,9 @@ tomlCompletions schema text off = case contextAt text off of
           NEither ns -> concatMap kinds ns
           _ -> []
     -- the names a namespace has: the built-in ones, then those of the file in its order
-    names ns = nub (builtinNames ns <> [n | (ns', n) <- concatMap (namesOn schema) defined, ns' == ns])
+    names ns = nub (builtinNames ns <> [n | (ns', n) <- concatMap (namesOn schema) defined, ns' == ns, validName ns n])
+    validName KinsokuSets n = n /= "none" && validStyleName n
+    validName _ _ = True
     namesUnder ns path = case ns of
       Just x -> [Completion n (nameKind x) | n <- names x]
       Nothing -> [Completion n CkSettingValue | n <- nub [last p | p <- defined, length p == length path + 1, take (length path) p == path]]
@@ -2294,6 +2305,8 @@ outline ws path = case sourceOf ws path of
       Heading l is -> [(sp, l, is)]
       Attributed _ (Just t) -> h t
       Fenced _ fbs -> concatMap h fbs
+      Quoted fbs -> concatMap h fbs
+      ProseFence fbs -> concatMap h fbs
       _ -> []
     title src is = T.strip (T.concat (map (piece src) is))
     piece src (Located sp i) = case i of
@@ -2463,6 +2476,8 @@ tokenType (Place parent inExpr first idents word) = \case
   C.KPipe -> plain SemanticTokenTypes_Operator
   C.KDelim -> plain SemanticTokenTypes_Operator
   C.KFence -> plain SemanticTokenTypes_Keyword
+  -- the > of a quote line (root ADR 0696)
+  C.KQuoteMark -> plain SemanticTokenTypes_Keyword
   -- the ::: of the lines around a body (root ADR 0459)
   C.KDivMark -> plain SemanticTokenTypes_Keyword
   -- \*[ and **[ and their closing bracket (golem-lsp ADR 0008)
@@ -2500,6 +2515,8 @@ setSites (File _ bs) = concatMap go bs
         [(n, asp) | name == "set", Just (Located asp n) <- [contentVariableName args]] <> concatMap go body
       Attributed cs t -> concatMap go cs <> maybe [] go t
       Fenced _ fbs -> concatMap go fbs
+      Quoted fbs -> concatMap go fbs
+      ProseFence fbs -> concatMap go fbs
       _ -> []
 
 setNamesOf :: Source -> [Text]

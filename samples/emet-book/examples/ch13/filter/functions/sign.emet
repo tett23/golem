@@ -1,0 +1,6 @@
+import Golem.Inline
+import Golem.Block
+
+-- ファイルの終わりに一段落を足すフィルタ
+pub filter sign :: Blocks -> Blocks
+sign blocks = blocks ++ Block.paragraph (Inline.text "（以上）")

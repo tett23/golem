@@ -1,0 +1,13 @@
+fixture	direction	limit_ppi	exit	diagnostic
+low.jpg	min	250	1	[{"code":"G09006","severity":"error","span":{"file":"chapters/01.gm","start":0,"end":55,"line":1,"column":1},"message":"図版の実効の解像度が足りません: low.jpg（15ppi、250ppi 未満、PDF の 1 ページ目）","related":[],"fixes":[],"facts":{"ppi":15,"limit":250,"pixels":[30,30],"pdf-pages":[1]}}]
+low.jpg	max	301	0	[]
+low.pdf	min	250	0	[]
+low.pdf	max	301	0	[]
+control.jpg	min	250	0	[]
+control.jpg	max	301	0	[]
+control.pdf	min	250	0	[]
+control.pdf	max	301	0	[]
+high.jpg	min	250	0	[]
+high.jpg	max	301	1	[{"code":"G09007","severity":"error","span":{"file":"chapters/01.gm","start":0,"end":56,"line":1,"column":1},"message":"図版の実効の解像度が高すぎます: high.jpg（600ppi、301ppi 超）","related":[],"fixes":[],"facts":{"ppi":600,"limit":301,"pixels":[1200,1200],"pdf-pages":[1]}}]
+high.pdf	min	250	0	[]
+high.pdf	max	301	0	[]

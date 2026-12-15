@@ -1,0 +1,4 @@
+import rows::*
+run
+pureUse
+:type twiceMap

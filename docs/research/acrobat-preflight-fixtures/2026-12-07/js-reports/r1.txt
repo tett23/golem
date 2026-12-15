@@ -1,0 +1,10 @@
+doc=<scratch>/f02.pdf pages=1
+profile=埋め込まれていないフォントを使用しているテキストを一覧表示
+R: numErrors=0; numWarnings=0; numInfos=2; numFixed=0; numNotFixed=0; report=fn
+report typeof=string val=<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+		<result severity="Info">
+	

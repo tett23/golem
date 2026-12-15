@@ -7,7 +7,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import FramesSpec (layoutCodes)
+import FramesSpec (layoutCodes, overflowCodes)
 import Golem.Driver
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Look (Look (..))
@@ -477,9 +477,11 @@ frameDropCapsTests =
       f <- frameNamed pl
       length (pfrLines f) @?= 3
       frameInitials f @?= [(0, 40 * pt, 0)],
-    testCase "root ADR 0510 I6: three lines of a drop cap in a frame of two lines are G07139 alone" $ do
-      r <- layoutMini (frameStyle "drop-lines = 3\n" (rectFrame "100pt" "30pt")) (inFrame "あいう") []
-      layoutCodes r @?= ["G07139"],
+    testCase "root ADR 0510 I6, root_adr0674_i2_last: three lines of a drop cap in a frame of two lines are the warning G07139 alone, and the paragraph is not split" $ do
+      (_, pl) <- layoutOk (frameStyle "drop-lines = 3\n" (rectFrame "100pt" "30pt")) (inFrame "あいう") []
+      overflowCodes pl @?= [("G07139", Warning)]
+      f <- frameNamed pl
+      length (pfrLines f) @?= 0,
     testCase "root ADR 0510 I6: a frame whose side lines would be 0 long is G07150 alone" $ do
       r <- layoutMini (frameStyle "drop-lines = 3\ndrop-gap = \"40pt\"\n" (rectFrame "80pt" "100pt")) (inFrame "あいう") []
       layoutCodes r @?= ["G07150"],

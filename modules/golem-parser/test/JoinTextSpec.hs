@@ -134,8 +134,8 @@ oldJoinText [] = []
 
 -- | joinTexts of golem-syntax at dfa398987.
 joinTexts :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan
-joinTexts (a, x) (b, y) = joinOrigins (verbatimOrigins a x, x) (verbatimOrigins b y, y) (SrcSpan (spanFile a) (spanStart a) (spanEnd b))
+joinTexts (a, x) (b, y) = oldJoinOrigins (verbatimOrigins a x, x) (verbatimOrigins b y, y) (SrcSpan (spanFile a) (spanStart a) (spanEnd b))
 
 -- | joinOrigins of golem-syntax at dfa398987.
-joinOrigins :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan -> SrcSpan
-joinOrigins (a, x) (b, y) = withOrigins (textSegments a x <> textSegments b y)
+oldJoinOrigins :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan -> SrcSpan
+oldJoinOrigins (a, x) (b, y) = withOrigins (textSegments a x <> textSegments b y)

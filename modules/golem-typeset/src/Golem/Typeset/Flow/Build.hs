@@ -203,9 +203,10 @@ numberPages (Settled inp geom built0 pages) =
         [] ->
           let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
               -- the text frames, once, on the settled pages (root ADR 0438)
-              (frameErrors0, frames) = layoutFrames inp geom (bFrameImages built0) layout0
+              (frameErrors0, frameWarnings, frames) = layoutFrames inp geom (bFrameImages built0) layout0
               frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
-           in if null frameErrors then Right layout0 {plFrames = frames} else Left (frameErrors <> bCaptionWarnings built)
+           in -- the text of linked frames may go on after the last page (root ADR 0674)
+              if null frameErrors then Right layout0 {plFrames = frames, plPages = pages <> continuationPages pages frames, plNotices = plNotices layout0 <> frameWarnings} else Left (frameErrors <> bCaptionWarnings built)
         ds -> Left (ds <> bCaptionWarnings built)
 
 {- | G07142: a table, a code block or a figure that the pagination left out
@@ -802,6 +803,14 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                 Nothing -> (n, [])
             -- left out by withoutFrames; set in their frames (root ADR 0438)
             FrameBlock {} -> (n, [])
+            {- the paragraphs of a quote set as paragraphs, in the paragraph
+            style quote when the style defines it (root ADR 0696) -}
+            QuoteBlock bs ->
+              let quoteStyle b' = case blockBody b' of
+                    Paragraph Nothing is | isJust (paraStyle style (Just "quote")) -> b' {blockBody = Paragraph (Just "quote") is}
+                    _ -> b'
+                  (n', us) = blocks style ctx True (n + 1) (map quoteStyle bs)
+               in (n', inFrame (frame n FQuote) us)
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
@@ -862,6 +871,7 @@ withBlockLang lang us = case lang of
           FChannel -> True
           FBibliography -> True
           FPara -> True
+          FQuote -> True
           _ -> False
      in case made of
           Just f@(Frame j k _) -> [case uFrames u of g : rest | g == f -> u {uFrames = Frame j k (Just l) : rest}; _ -> u | u <- looked]
@@ -2229,6 +2239,7 @@ inlinesReferToPage = any $ \case
   Ref _ RefPage _ -> True
   Resolved _ _ _ is -> inlinesReferToPage is
   Distribute _ _ is -> inlinesReferToPage is
+  Boxed _ _ is -> inlinesReferToPage is
   Ruby _ _ a -> inlinesReferToPage (raBase a)
   Kenten _ _ is -> inlinesReferToPage is
   Color _ _ is -> inlinesReferToPage is

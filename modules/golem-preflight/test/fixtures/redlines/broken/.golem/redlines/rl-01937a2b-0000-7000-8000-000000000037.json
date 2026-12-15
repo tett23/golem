@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000037",
+  "target_file": "chapters/01.gm",
+  "anchor": {
+    "sha256": "0f8e0df836da42c9a461591196e34252d229a0b82ce97eee140c34258260d47b",
+    "byte_range": [
+      116,
+      128
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "生れたか見当がつかぬ。\n\n何でも",
+    "exact": "真っ暗な",
+    "suffix": "じめじめした所で泣いていた。\n",
+    "fingerprint": "189ec2c78893788e9a414572ddeead6e2ce8ece9f6d4d6eff2cda96fc6b089f9",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "suggestion",
+  "intent": "表記",
+  "assignee": "u-author",
+  "status": "accepted",
+  "thread": [],
+  "suggestion_text": "暗い",
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000037",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/01.gm",
+        "anchor": {
+          "sha256": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+          "byte_range": [
+            125,
+            134
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "かとんと見当がつかぬ。\n\n何でも",
+          "exact": "薄暗い",
+          "suffix": "じめじめした所で泣いていた。\n",
+          "fingerprint": "e8a2b7c7d27a77a2403bc33d7a65f74373f1586f30c031f900d9a7c3fe042a78",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "suggestion",
+        "intent": "表記",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": [],
+        "suggestion_text": "暗い"
+      },
+      "id": "ca00eacf04cf83c40c12394f68a920c2fdf1df9bc0610a7dc2a9f51ada1a050e"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000037",
+      "type": "apply",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "ca00eacf04cf83c40c12394f68a920c2fdf1df9bc0610a7dc2a9f51ada1a050e"
+      ],
+      "change": {
+        "before": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+        "after": "9877cf0b1a6dd0b3c4d8e6675928d156ad6d223a62962e7fb7206a98a925593e",
+        "old": {
+          "sha256": "1fa485af47a882c5aa0a7b6ddbeda222d3fa1f16ba1b5d9861a2058da04b8539",
+          "byte_range": [
+            125,
+            134
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "かとんと見当がつかぬ。\n\n何でも",
+          "exact": "薄暗い",
+          "suffix": "じめじめした所で泣いていた。\n",
+          "fingerprint": "e8a2b7c7d27a77a2403bc33d7a65f74373f1586f30c031f900d9a7c3fe042a78",
+          "state": "confirmed"
+        },
+        "new": {
+          "sha256": "9877cf0b1a6dd0b3c4d8e6675928d156ad6d223a62962e7fb7206a98a925593e",
+          "byte_range": [
+            116,
+            122
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "生れたか見当がつかぬ。\n\n何でも",
+          "exact": "暗い",
+          "suffix": "じめじめした所で泣いていた。\n",
+          "fingerprint": "4e7e02aa9152a9fdb3a9f4458167d20f00fdbfa3d51c4227078b6120ae13d280",
+          "state": "confirmed"
+        }
+      },
+      "id": "5846d99719ca79a48f4a3ae3bcfe79769de1fc4b01772d14f5c8c3c6b18fbe85"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000037",
+      "type": "shift",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-04T10:00:00+09:00",
+      "parents": [
+        "5846d99719ca79a48f4a3ae3bcfe79769de1fc4b01772d14f5c8c3c6b18fbe85"
+      ],
+      "change": {
+        "anchor": {
+          "sha256": "0f8e0df836da42c9a461591196e34252d229a0b82ce97eee140c34258260d47b",
+          "byte_range": [
+            116,
+            128
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "生れたか見当がつかぬ。\n\n何でも",
+          "exact": "真っ暗な",
+          "suffix": "じめじめした所で泣いていた。\n",
+          "fingerprint": "189ec2c78893788e9a414572ddeead6e2ce8ece9f6d4d6eff2cda96fc6b089f9",
+          "state": "confirmed"
+        }
+      },
+      "id": "6546f10ccd617dbc2ffd00860d368cc417f2e8abac59df4bdba60a45989a8e42"
+    }
+  ]
+}

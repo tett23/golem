@@ -128,6 +128,7 @@ test-suite golem-layout-test
                     LinePitchGapSpec
                     Fixtures
                     InseparableSpec
+                    KinsokuSetSpec
                     KnuthPlassBrute
                     KnuthPlassReference
                     LineBreakEnum

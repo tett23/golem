@@ -1,6 +1,6 @@
 # ADR 0523: debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる
 
-Status: superseded-pending [{"part":"実装すること の 毎晩の CI でだけ走らせる の スイートの数","by":["docs/adr/0529-add-a-ninth-suite-that-checks-the-thread-list.md"],"kind":"supplement"}]
+Status: superseded [{"part":"実装すること の 毎晩の CI でだけ走らせる の スイートの数","by":["docs/adr/0529-add-a-ninth-suite-that-checks-the-thread-list.md"],"kind":"supplement"},{"part":"実装すること の 毎晩の CI でだけ走らせる の スイートの打ち切りの秒","by":["docs/adr/0705-lift-the-suite-stop-of-the-debug-rts-nightly.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -1,5 +1,5 @@
 -- | The text frames of the pages (root ADR 0438).
-module FramesSpec (framesTests, frameDef, layoutCodes, ptSp, spPt) where
+module FramesSpec (framesTests, frameDef, layoutCodes, overflowCodes, ptSp, spPt) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
@@ -11,7 +11,7 @@ import Golem.Layout.KnuthPlass (Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), columnsFor)
 import Golem.Length (Sp (..), Unit (..), toSp)
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Golem.Typeset (PdfLayout (..), PlacedFrame (..), SetLine (..))
 import Support
 import System.IO.Temp (withSystemTempDirectory)
@@ -59,6 +59,10 @@ fromTopLeft geom x y w h = Rect x (snd (pgPageSize geom) - y - h) w h
 -- | The codes of the errors of a layout.
 layoutCodes :: Either [Diagnostic] a -> [T.Text]
 layoutCodes = either (map ((\(DiagnosticCode c) -> c) . diagCode)) (const [])
+
+-- | The codes and severities of G07139 and G07150 of a layout (root ADR 0674).
+overflowCodes :: PdfLayout -> [(T.Text, Severity)]
+overflowCodes pl = [(c, diagSeverity d) | d <- plNotices pl, let DiagnosticCode c = diagCode d, c `elem` ["G07139", "G07150"]]
 
 -- | The page of each frame of a name.
 pagesOfFrame :: T.Text -> PdfLayout -> [Int]
@@ -186,12 +190,13 @@ framesTests =
     testCase "root ADR 0438 I5: content that just fits a frame is set" $ do
       (_, pl) <- layoutOk (framesStyle [frameDef "box" (rectKeys 20 20 100 25 <> "text = \"あいうえおかきくけこさしすせそたちつてと\"\n")] ["box"]) "本文。\n" []
       map (length . pfrLines . snd) (framesOn pl) @?= [2],
-    testCase "root ADR 0438 I5, I10: content a line more than a frame holds is G07139 alone, once for the frame of a master page" $ do
-      r <- layoutMini (framesStyle [frameDef "box" (rectKeys 20 20 100 25 <> "text = \"あいうえおかきくけこさしすせそたちつてとな\"\n")] ["box"]) (longPara 80) []
-      layoutCodes r @?= ["G07139"],
-    testCase "root ADR 0438 I5: a @frame that does not fit is G07139, and the other frames and pages are set" $ do
-      r <- layoutMini (framesStyle [frameDef "box" (rectKeys 20 20 100 25), frameDef "big" (rectKeys 20 100 100 25)] []) ("前。\n\n@frame box\n  " <> T.replicate 21 "あ" <> "\n\n" <> fillers 40 <> "@frame big\n  " <> T.replicate 21 "い" <> "\n\n") []
-      layoutCodes r @?= ["G07139", "G07139"],
+    testCase "root ADR 0438 I5, I10, root_adr0674_i2_last: content a line more than a frame holds is the warning G07139 alone, once for the frame of a master page" $ do
+      (_, pl) <- layoutOk (framesStyle [frameDef "box" (rectKeys 20 20 100 25 <> "text = \"あいうえおかきくけこさしすせそたちつてとな\"\n")] ["box"]) (longPara 80) []
+      overflowCodes pl @?= [("G07139", Warning)],
+    testCase "root ADR 0438 I5, root_adr0674_i2_last: a @frame that does not fit is the warning G07139 with the lines that fit, and the other frames and pages are set" $ do
+      (_, pl) <- layoutOk (framesStyle [frameDef "box" (rectKeys 20 20 100 25), frameDef "big" (rectKeys 20 100 100 25)] []) ("前。\n\n@frame box\n  " <> T.replicate 21 "あ" <> "\n\n" <> fillers 40 <> "@frame big\n  " <> T.replicate 21 "い" <> "\n\n") []
+      overflowCodes pl @?= [("G07139", Warning), ("G07139", Warning)]
+      map (T.length . frameText . snd) (framesOn pl) @?= [20, 20],
     testCase "root ADR 0438 I8, I10: the same frame twice on a page is G07140 alone" $ do
       r <- layoutMini (framesStyle twoFrames []) "前。\n\n@frame quote\n  一。\n\n@frame quote\n  二。\n\n後。\n" []
       layoutCodes r @?= ["G07140"],

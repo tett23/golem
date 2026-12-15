@@ -1,0 +1,41 @@
+@nonumber
+@label bibliography
+# 参考文献
+
+この本で引用した文献です。
+引用の箇所には、本文に \[1\] のような番号を付けました。
+tett23/emet、Golem、mimoid、panini-lint のリポジトリの文書（仕様書と ADR）は、本文の中でリポジトリと番号を示して参照し、ここには載せていません。
+
+@bibliography
+
+@nonumber
+@label index
+# 索引
+
+@index
+
+@nonumber
+@notoc
+@label colophon
+# 奥付
+
+@style colophon
+:::
+[strong: [= meta.title]]
+
+@printings
+
+発行　[= meta.publisher]
+
+組版　Golem（[code: samples/emet-book] の原稿から組んだもの）
+:::
+
+この本の原稿は、Golem のリポジトリの [code: samples/emet-book] にあります。
+本文の Emet のコードと、その実行の結果として載せた出力は、[code: examples] の下のファイルです。
+[code: check-examples.sh] は、すべての例を Emet の処理系で動かし、出力が記録と一致するかを確かめるスクリプトです。
+例は、tett23/emet の main のコミット 692938f の処理系で確かめました。
+Golem の例は、Golem の 0.1.0-rc4 を名乗る 2026 年 12 月 10 日のビルドで確かめました。
+
+本文の書体は Noto Serif JP と Source Serif 4、見出しの書体は Noto Sans JP と Source Sans 3、コードの書体は Source Code Pro と Noto Sans JP です。
+どれも SIL Open Font License 1.1 のフォントで、本のディレクトリの [code: prepare-fonts.sh] が取得し、SHA-256 を照合します。
+章と部の扉の図、表紙とカバーの図は、本と一緒に置いた Emet の関数で描きました。

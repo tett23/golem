@@ -1,0 +1,8 @@
+pub positive :: {k :: Int | k > 0} -> Int
+positive k = k
+
+pub half :: {k :: Int | k > 1} -> Int
+half k = div k 2
+
+pub usePos :: Int -> Int
+usePos m = m > 0 ? (assume (m > 0) in positive m) : 0

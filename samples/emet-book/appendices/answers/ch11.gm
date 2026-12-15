@@ -1,0 +1,32 @@
+@nonumber
+@notoc
+## 第11章　標準ライブラリ
+
+@style answer-head
+演習 11.1（[ref-page ex-11-1]ページ）
+
+値は [code: \[(1, 2), (4, 4)\]] です。
+
+@listing examples/ch11/answers/ex1.out
+
+[code: ranges] は、まず [code: List.sort] と [code: List.nub] でページを [code: \[1, 2, 4\]] にします。
+[code: List.foldr] は右から畳み込むので、[code: merge] は 4、2、1 の順にページを見ます。
+4 で範囲 [code: (4, 4)] ができ、2 は 4 の直前ではないので新しい範囲 [code: (2, 2)] になり、1 は 2 の直前なので [code: (2, 2)] を [code: (1, 2)] に延ばします。
+
+@style answer-head
+演習 11.2（[ref-page ex-11-2]ページ）
+
+[code: collect] が語ごとにまとめた [code: Map] の大きさが、語の数です。
+
+@listing examples/ch11/answers/count.emet lang=haskell
+
+@listing examples/ch11/answers/ex2.repl lang=haskell
+
+@listing examples/ch11/answers/ex2.out
+
+@style answer-head
+演習 11.3（[ref-page ex-11-3]ページ）
+
+型は [code: List a -> Maybe a] です。
+空のリストのときに 0 を使うには、[code: Maybe.fromMaybe 0 (List.head xs)] と書きます。
+[code: case] で [code: Nothing] と [code: Just x] に分けて書いてもかまいません。

@@ -11,10 +11,11 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Eval.File.Inline (mergeText)
-import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles)
+import Golem.Eval.RegexStyle (applyInitialStyles, regexStylesWithMatches)
 import Golem.Project.Style.Types (ParaStyleDef (..), Style (..), defaultStyle, noParaDef)
 import Golem.Regex (compile)
 import Golem.Syntax
+import Golem.Syntax.Span (tokenOrigins, verbatimOrigins)
 import Support (baseCtx, evalResult, resultBlocks)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -92,9 +93,9 @@ tests =
           other -> assertFailure (show other),
       testCase "root ADR 0609 I5: the texts a regex style splits keep the origins of their characters" $ do
         let src = "a12\\#3b\n"
-            r = Map.fromList [("body", [(either (error . show) id (compile "[0-9#]+"), "n")])]
+            r = Map.fromList [("body", [(either (error . show) id (compile "[0-9#]+"), "n", Nothing)])]
             doc = erDocumentOf src
-        splitKeeps doc (applyRegexStyles r doc),
+        splitKeeps doc (snd (regexStylesWithMatches r doc)),
       testCase "root ADR 0609 I5: the texts the initial style splits keep the origins of their characters" $ do
         let src = "あいう\n"
             style = defaultStyle {stParaStyles = Map.insert "body" noParaDef {psInitialStyle = Just "big"} (stParaStyles defaultStyle)}

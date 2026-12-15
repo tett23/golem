@@ -1,6 +1,6 @@
 # ADR 0661: 正規表現スタイルで任意の一致列を指定した字数幅に組む
 
-Status: accepted-pending
+Status: superseded [{"part":"箱の幅の誤りの diagnostic、regex-matches-v1 の出し方と段落の識別子、ルビの親文字と合字","by":["docs/adr/0710-details-of-regex-style-boxes.md"],"kind":"supplement"}]
 
 ## 文脈
 

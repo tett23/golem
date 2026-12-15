@@ -46,7 +46,10 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - **文法のモデルと実装の一般的な対応（未実装）**：子ルールを含む再帰全体、Haskell が返す値、AST、コメントの保存、復旧と診断の位置、整形と評価の往復の一般的な対応を証明し、実装と照合する（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
   - **Alloy のモデルの撤去（未実装）**：ページ分割の Lean 検証を終えた後に、Alloy のモデル（`docs/golem-layout/models/`）、検査のスクリプト、CI のワークフロー、依存と文書の記述を消す。同じ規則を二つの道具で保たないためである（[root ADR 0499](adr/0499-remove-alloy-after-the-lean-proof.md)）。この項目は、ページ分割の Lean 検証の後に扱う。
-- **Windows 向けのビルドと CI での検証**：WSL を使わずに Windows で動く `golem` をビルドできるようにする。Windows の CI ランナーでビルドし、生成した実行ファイルを使ってテストを走らせる。対応するアーキテクチャ、テストの範囲、CI を走らせる条件は、着手時に ADR で決める（[root ADR 0001](adr/0001-haskell-workspace-and-ci.md)、[root ADR 0004](adr/0004-binary-distribution-and-release.md)）。
+- **Windows での検査の残り（未実装）**：`windows.yml` は、Windows で golem-cli を組んでテストを走らせ、出力を Linux と照合する（[root ADR 0668](adr/0668-native-windows-ci.md) のうち Golem の部分）。残りは次のとおりで、0668 はこれらと Golem 以外の製品の検査を終えるまで `accepted-pending` のままである。
+  - Windows で外している golem-cli のテストを通す（除外のパターンは `windows.yml` の `TASTY_PATTERN` にある）。外した理由は `windows.yml` のコメントにあり、テストがテキストモードで書く入力の CRLF、出力のパスの区切りが `\` になること、GHC に Shift_JIS の符号化が無いこと、名前付き PDF の出力の置き換えが失敗すること（[root ADR 0689](adr/0689-build-multiple-named-pdf-outputs.md) の I2）である。
+  - golem-cli のほかのパッケージのテストを Windows で走らせる。
+  - `golem.exe` は GHC の MinGW の `libwinpthread-1.dll` に依る。Windows 向けに配布するときは、この DLL を同梱するか、静的にリンクする（配布しないことは「課題にしなかった事項」の「Windows と Intel の CPU の macOS 向けの実行ファイルの配布」にある）。
 
 ### 記法と設定の値
 
@@ -72,6 +75,10 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **Megillah で EPUB を閲覧する（未実装）**：Golem が出力したリフロー型の EPUB を読めるようにする。Megillah の単体版と Aleph で閲覧コアと表示部を共用し、同じ EPUB で読書順、リンク先、縦組みと横組みの表示を照合する。Aleph が組み込むソースの版とハッシュは `suite.lock.toml` に記録する。 [Megillah ADR 0001](https://github.com/tett23/megillah/blob/main/docs/adr/0001-epub-reader.md) · [root ADR 0665](https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md)
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
+- **フォントの埋め込みと配置の照合（未実装）**：[root ADR 0676](adr/0676-font-integrity-preflight.md) のうち、元のフォントの表の検査（`font-tables`、G09112）だけを実装した。
+  残るのは、CFF の CharStrings の個数と CID キーの charset、FDSelect、FDArray の参照の検査、PDF を読み直して埋め込んだサブセットの表、CID と GID の対応、ToUnicode を確かめる `font-subset`（G09113）、合成フォントと外字の倍率、基線、送りと原点を PDF の W、W2、文字行列と照合する `font-metrics`（G09114）、[root ADR 0667](adr/0667-verified-printer-presets.md) の印刷所別プリセットの検査表への三つの規則の追加である。
+  G09114 は、合成の記録（構成元のハッシュ、元の GID と出力先の GID、変換と丸め後の寸法）を golem-driver から渡す形を決めてから着手する。
+  三つの規則が揃ったら、メンテナーが同じ見本で Acrobat Pro のプリフライト、表示とコピーを確かめ、検出範囲の違いを記録する。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
 - **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、fixture をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。台帳の `docs/golem-pdf/research/` から `docs/golem-pdf/x4-ledger/` への移動、台帳が閉じていることの CI の検査、判定のライブラリ（`Golem.Pdf.X4.Validate`）はある。残りは次のとおりである（受けいれ条件は [golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) の「受けいれ条件」の節）。
@@ -81,6 +88,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - PDF/X-4p の外部のプロファイルを、呼び出し側がパスで渡す入力。
   - 台帳を固定する golem-pdf の ADR（A3）。
 - **`golem validate pdf-x4`（未実装）**：検査器を呼ぶコマンド。検査器の台帳を固定する ADR が採択された後に実装し、仕様書とマニュアルに書く（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
+- **Markdown の出力の引用（未実装）**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) は、Markdown の出力で引用の段落を `>` で書くと決めた。今の main には Markdown を出力するターゲットがないので、ターゲットを入れるときに引用の書き方を合わせて実装する。
 
 ### 本の部品の拡張
 
@@ -145,16 +153,19 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **OpenType の SVG のカラーグリフ**：OpenType の SVG のカラーグリフを PDF に描く。描き方は、着手するときに ADR で決める。今の SVG のグリフはカラーで描けるグリフに入らないので、U+FE0E のクラスタでも G08139 を出さない（[root ADR 0638](adr/0638-honour-text-presentation-in-colour-emoji-and-check-composite-fonts.md)）。SVG を描くようにするときは、U+FE0E のクラスタの SVG のグリフを G08139 の対象にするかも合わせて決める。
 - **カラーグリフのアウトライン化**：`[outline: …]` の中のカラーグリフとビットマップグリフのペイントや画像を、パスに変換する。変換できる範囲は、着手するときに ADR で決める。今は元の表示で残し、G08128 を出す（[root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)）。
 
-- **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。
+- **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   パッケージ文書の `version="3.0"` だけでは両者を区別できないため、メタデータ、目次、本文とスタイルで使える機能を版ごとに定める。
   着手時の ADR で版の選択方法と検証手順を決め、版ごとに [root ADR 0361](adr/0361-epub-byte-determinism.md) のバイト一致を確かめる。
-- **EPUB 2.0.1 の出力**：EPUB 2 系を指定する配信先のために、EPUB の版の選択肢に 2.0.1 を加える。
+- **EPUB 2.0.1 の出力**：EPUB 2 系を指定する配信先のために、EPUB の版の選択肢に 2.0.1 を加える。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   パッケージ文書、NCX の目次と本文を同じ読書順で生成し、章間のリンクを検査する。
   縦組み、ルビ、数式などの変換方法と、変換できない場合の診断を着手時の ADR で決める。
-- **PowerPoint（PPTX）の出力**：原稿から発表資料を作れるように、見出し、本文、図版、表をスライドに配置する。
+- **PowerPoint（PPTX）の出力**：原稿から発表資料を作れるように、見出し、本文、図版、表をスライドに配置する。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   描画できない装飾は省き、表現できる本文と見出しは読み順を保って残す。
   スライドの区切り方、収まらない内容の扱いと省略する要素を着手時の ADR で決める。
   同じ入力でのバイト一致と、PowerPoint で開いたときの表示を確かめる。
+- **点字版の出力**：同じ原稿から、墨字の本と並べて点字の版を作れるようにする。
+  着手するときは、まず点字に関わる JIS の規格と表記の規則を調べ、`docs/research/` にまとめる。
+  その調査をもとに、仮名と漢字の点訳の方法、点字の版の出力の形式（点字のデータのファイル、点字プリンターに送るデータなど）、図版やルビのように墨字の本と同じには写せない要素の扱いを ADR で決める。
 
 ## v2 以降に回した事項
 
@@ -208,8 +219,11 @@ v3 の GUI は、次の原則に従って作る。
 
 ## 時期を決めていない事項
 
+- **グリッドより大きい字の段落とマスターフレームの文字**：段落スタイルの `size` は、グリッドの字の大きさを超えられない（G03011）。また、`regex-styles` は、マスターフレームの中の文字を大きくしない。どちらも、履歴書の見本（`samples/resumes/`）を作ったときに見つかり、見本はグリッドを 28Q、本文を 14Q にして避けた。見出しの字を大きくする用途に要るかを、着手するときに ADR で決める。
 - **ジェネラティブアートを使った特殊装丁**：表紙の絵と加工版の見当を合わせるため、同じシード値と版面座標から絵と加工用のマスクを生成する。
   [root ADR 0660](adr/0660-print-plate-contract.md) の版の用途に従って、白インク、ニス、箔押し、エンボスと立体プリントの高さを絵に重ねて確認し、版ごとに出力する手順を定める。
+- **赤字の検査の Aleph との照合と入稿判定（未実装）**：[root ADR 0678](adr/0678-redline-preflight.md) の検査は、Golem の中で書いた試験データで実装した。[Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md) と共通の試験データと、Aleph の側のチケットの読み書きはまだ無い。チケットのイベントの JSON の形（種別を `type`、変更の内容を `change` に置く形）は Golem の側で決めたもので、共通の試験データで照合する。そろったら、試験データを Golem に取り込み、受けいれ条件 A1（Aleph、端末と公式 CI が同じ本で同じ未解決の ID と確認が必要な ID を報告し、全件を解決すると入稿の検査を通る）を `root_adr0678_a1_crosscheck` で確かめる。印刷所別の入稿判定（[root ADR 0667](adr/0667-verified-printer-presets.md)）と入稿ジョブ（[root ADR 0677](adr/0677-publication-ci-image.md)）で `redlines` を error に固定し、無効化や緩和を拒むことも、その二つを実装するときに入れる。0678 は、これらを終えるまで `accepted-pending` のままとする。
+- **出版プロファイルの残り（未実装）**：[root ADR 0664](adr/0664-publication-profiles.md) の出版プロファイルのうち、層の選択と解決、固定したキーの検査、`publication.lock.json` による固定と照合は実装した。残りは三つある。一つ目は、[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 を `publication.lock.json` に記録することで、0665 の実装を待つ。二つ目は、`extensions` の一覧を Emet 関数、糖衣構文フィルタ、Wasm として組版に渡し、拡張の ABI を記録することである。一覧のパスを `manifest.toml` のプラグインとフィルタの宣言にどう対応させるかが決まっていないので、今の `extensions` は固定の記録にだけ使う。三つ目は、外部の校正に lint の設定と原稿のハッシュを返すことで、返す口（コマンドか出力の形）が決まっていない。
 
 ## 手で確かめる項目
 
@@ -235,11 +249,13 @@ v3 の GUI は、次の原則に従って作る。
   - A3 の後半：同じ入力の PDF を macOS と Linux で比べる。
   - G08100 が出ないこと、文字のコピー、画像の選び方と再利用、PDF/X-4 の検査は、golem-driver のテストが確かめる。fixture は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
+- **テキストフレームの続きの試し組み**：[root ADR 0674](adr/0674-frame-overflow-severity.md) の A1（幅の違う三つのフレームを `[frame-links]` でつなぎ、同じ段落の続きと、最後に残った最初の字の位置を、Aleph の試し組みから確かめる）が残っている。Golem の側は、`golem build --target pdf --profile dev --snapshot-stdin` の G07139 の事実（通ったフレーム、そのページと外接矩形、残った最初の字と最後の字のバイト区間）と、事実の `revision` で応える。golem-driver の `root_adr0674_a1_facts` と golem-cli の `root_adr0674_a1_help` が、その値を確かめる。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。
-- **履歴書の見本**：[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md) の A1（JIS の様式と厚生労働省の様式の履歴書を、写真の欄のあるものと無いものの 4 つ組み、線が様式の位置に引かれ、文字と写真が欄の中に収まっていることを PDF で目で確かめる）が残っている。見本は、写真の欄の画像のフレーム（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）、原稿から選ぶマスターページ（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、内容の変数（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）を使って作る。0525 は、この確かめを終えるまで `accepted-pending` のままとする。
+- **履歴書の見本**：[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md) の A1（JIS の様式と厚生労働省の様式の履歴書を、写真の欄のあるものと無いものの 4 つ組み、線が様式の位置に引かれ、文字と写真が欄の中に収まっていることを PDF で目で確かめる）と、[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md) の A1（一枚目と二枚目で違うマスターページを使う履歴書の見本を PDF で開き、各ページに正しい線とフレームが置かれていることを目で確かめる）が残っている。見本は [samples/resumes/](../samples/resumes/README.md) の四つの原稿で、組み方は見本の README にある。写真の欄の画像のフレーム（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）、原稿の `@master` と `based-on` で分けたマスターページ、内容の変数（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）を使う。マスターページは柱とノンブルを持たないので、0530 の A1 では柱の確かめは無い。確かめるときは、学歴と職歴の行が罫の中に収まり、年と月の字が欄の罫にそろっていること、一枚目の表の行がすべて埋まってから二枚目に流れることも見る。0525 と 0530 は、この確かめを終えるまで `accepted-pending`（0525 は `superseded-pending`）のままとする。
 - **画像のフレームの InDesign との照合と見本**：[root ADR 0527](adr/0527-images-as-the-content-of-frames.md) の A1（ADR の「InDesign の挙動（未確認）」の各項、つまり合わせ方を使わずに置いたときの 100% と左上のそろえ、基準点の既定が中央であること、四つの合わせ方の大きさ、解像度の無い JPEG を 72 ppi とすること、線が画像の上に重なることを InDesign で確かめ、違いがあれば修正する ADR を書く）と A2（写真の欄のある履歴書の見本を PDF で開き、写真が欄の中に選んだ合わせ方で置かれていることを目で確かめる）が残っている。A2 の見本は、上の履歴書の見本と同じものである。0527 は、この確かめを終えるまで、実装を終えた状態（ステータスの `superseded`）にしない。
 - **回り込むフレームのまわりのブロックの見本**：[root ADR 0456](adr/0456-keep-every-block-off-around-frames.md) の A1（回り込むフレームと、表、コードブロック、図版、回り込む図版の脇の段落、見出しを持つ見本を組み、どれもフレームと重ならないことと、送った後の空きが組版として不自然でないことを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 4 ページ目から 9 ページ目（`chapters/03-blocks.gm`。表、コードブロック、見出し、図版、フレームと反対の側の回り込む図版、同じ側の回り込む図版の順）である。
+- **全参照を対象にする改名計画の公開バイナリでの確かめ**：[root ADR 0687](adr/0687-version-complete-workspace-rename-plans.md) の A1（公開する Golem の実行ファイルを Aleph のワークスペースに接続し、二つのプロジェクトにまたがる章と画像の改名で、初期化で契約版 `2` を照合してから、通常リンク、画像参照、Wiki リンク、gm、manifest、plot のすべての編集を受け取れることを確かめる）が残っている。この確かめには、版 `2` を含むリリースの実行ファイルが要る。golem-lsp のテストは、同じ組み合わせを手元のビルドで確かめる。0687 は、この確かめを終えるまで `accepted-pending` のままとする。
 - **エディタ向けの構文の定義の読み込み**：`tools/editors/README.md` の読み込ませ方のうち、Visual Studio Code の手順（手元の拡張機能の `package.json` を VS Code が読むこと）を、実際のエディタで確かめていない。文法そのものは、VS Code と同じ `vscode-textmate` で読む `vscode-tmgrammar-test` が、CI の `editors` ジョブで確かめている。Neovim の手順のうち nvim-treesitter を使わないものは CI の `editors-lsp` ジョブが、Helix の手順は `editors` ジョブが確かめる。nvim-treesitter で GitHub から入れる手順は、Neovim 0.12.6 と nvim-treesitter の main ブランチの `e289100` で、ヘッドレスで確かめた（[docs/adr/0170](adr/0170-emet-editor-support.md)、[docs/adr/0171](adr/0171-neovim-setup-from-github-and-emet-lsp.md)、[docs/adr/0231](adr/0231-run-the-lsp-and-the-editor-grammars-in-headless-neovim-and-helix.md)）。
 - **Markdown の表示**：[root ADR 0606](adr/0606-markdown-output-target.md) の A1（complex-horizontal の見本を `--target markdown` で Markdown にし、GitHub の Markdown の表示で、見出し、リスト、表、コード、脚注、ルビ、画像が崩れないことを目で確かめる）。ファイルの数とパス、文字とコードの読み直し、要素の種類、バイト列の決定性は、golem-markdown と golem-driver のテストが確かめる。
 - **Markdown の取り込みと Aleph の照合**：[root ADR 0607](adr/0607-import-markdown-as-golem-source.md) の A1（Aleph の `src-tauri/src/mdgm/parity.json` の Markdown を `golem import markdown` で変換し、`golem check` で構文の段階（G01）の diagnostics が出ないことを確かめ、結果を Aleph の期待と並べて、違いが ADR のとおりであることを目で確かめる）。G01 の diagnostics が出ないこと、文字と要素の数が保たれること、変換の表の diagnostics、決定性は golem-markdown と golem-cli のテストが確かめる。[root ADR 0606](adr/0606-markdown-output-target.md) の Markdown との往復は、[root ADR 0619](adr/0619-drop-the-markdown-round-trip-of-adr-0607.md) で確かめないことにした。
@@ -269,7 +285,6 @@ v3 の GUI は、次の原則に従って作る。
 - **PDF のリンクの注釈**（v1.0.0 のリリースで確かめる）：リンクを含む横組みと縦組みの PDF を、Acrobat Reader と macOS のプレビューで開き、リンクの矩形をクリックして URL が開くことを確かめていない。文書の中のリンクとしおり（[docs/adr/0267](adr/0267-pdf-bookmarks-and-links-inside-the-document.md)）も、横組みと縦組みの `conformance` の fixture の PDF を Acrobat Reader と macOS のプレビューで開き、しおりのパネルが開いて最上位の項目だけが並ぶこと、しおりと各種のリンクをクリックして行先の行がウィンドウの上端に来ることを確かめていない。Poppler の `pdfinfo -url` がリンクの注釈の URL とページを読むことは、golem-driver のテストが確かめる（[docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。ISO 15930-7:2010（PDF/X-4）の本文で、注釈と URI のアクションを禁じる規定がないことも確かめていない。この照合は、v1.0.0 のタグの前にメンテナーが行い、`docs/audits/` に記録する（[docs/adr/0221](adr/0221-check-iso-15930-7-for-link-annotations-before-rc4.md)、[docs/adr/0226](adr/0226-move-the-iso-15930-7-check-to-before-v1.md)）。禁じる規定があれば、`[color] intent` のある本にリンクを書く扱いを改める ADR を作る（[docs/adr/0182](adr/0182-external-links.md)）。
 - **CI のキャッシュの量**：`caches` ジョブを入れた後、`main` の 24 時間後と 7 日後（2026-11-15 ごろ）にキャッシュの量が 10 GB を下回り、プルリクエストのキャッシュが消えていることを確かめていない（[docs/adr/0228](adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md) の I5）。結果は `docs/ci-timings/2026-11-08-ci-caches-under-the-limit.md` とは別の記録として `docs/ci-timings/` に書き、項目を外す。所要時間の数え直しは、`verapdf` を臨界経路から外した後の記録で代える（[docs/adr/0244](adr/0244-take-verapdf-off-the-critical-path-of-ci.md)）。
 - **リリースノートのプロンプトの大きさ**：プロンプトの ADR を題名とステータスの行に絞り、プルリクエストの本文を 4000 バイトで切った後のリリースで、ジョブ `notes` のログのプロンプトのバイト数と、AI のノートが `check-notes.sh` を通ったことを確かめていない。v0.1.0-rc3 から v0.1.0-rc4 までの範囲では、手元で組んだプロンプトは 885692 バイトだった。次のリリースの `notes` のログか、タグの前に `workflow_dispatch` で動かした `release.yml` のログで確かめ、項目を外す（[docs/adr/0246](adr/0246-bound-the-prompt-of-the-release-notes.md)）。
-- **ページ分割の証明の夜間の実行の時間**：[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md) の A1（マージの後の夜間の実行 5 回の時間を、実行の記録から集めて、この文書に書く）が残っている。2026-12-03 の時点で、夜間の実行は [46913269108](https://github.com/tett23/golem/actions/runs/46913269108) の 1 回（約 35 分）だけである。A2（マージの後の `workflow_dispatch` で `check.sh` が exit 0 で終わる）は、実行 [46614925152](https://github.com/tett23/golem/actions/runs/46614925152) が通ったことで確かめた。
 - **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
 - **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
 - **フォントの外部承認に対応した最初のリリースと Aleph での受けいれ**（未実装）：[root ADR 0593](adr/0593-distribute-font-approval-cli.md) のリリースと、A1 から A3 の受けいれ条件と、I3 の旧版での確認が残っている。外部承認を含むコミットからタグを打ってリリースを作り、README の「Aleph のフォントの外部承認」の節にそのタグを記録する。そのアーカイブの `golem` を `~/.local/bin/golem` に置き、macOS の Aleph の本番版で次を確かめ、結果を `docs/audits/` に記録する。記録には、Golem のリリースのタグ、Golem の実行ファイルの SHA-256、Aleph のバージョンを書く。
@@ -284,6 +299,10 @@ v3 の GUI は、次の原則に従って作る。
 - **入れ子のかぎ括弧の小かぎ**：[root ADR 0632](adr/0632-set-nested-kagi-brackets-in-short-glyphs.md) の A1（`[composition]` に `nested-kagi = "short"` を書いた横組みと縦組みの PDF を画像にして、入れ子のかぎ括弧が外のかぎ括弧より短い画で描かれていることを目で確かめる）が残っている。見本は無いので、Adobe-Japan1-4 以降の CID キーのフォント（凸版文久明朝 Pr6N など）で確かめるときに作る。I1 から I6 は、golem-layout と golem-driver のテストが確かめる。
 - **`[q]` の引用符の見本**：[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md) の A1（日本語の本で `[q: 東京]`、`[q "❝❞": 東京]`、`[q "〝〟": 東京]` を組み、引用符と前後の字の空きが括弧として組まれていることを、メンテナーがページの画像で目で確かめる）が残っている。実装のときに、入れ子の `[q]`、`[lang en: [q: Tokyo]]`、`[q "🙶🙷": 東京]` を加えた縦組みと横組みの見本を組んでページの画像にしたが、メンテナーの確かめはまだである。
 - **表のセルの結合の見本**：[root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md) の A3（JIS の様式例の履歴書の個人の欄を、結合したセルと、ラベルと値のあいだの縦の罫を引いた表で組み、メンテナーがページの画像で、領域の中に罫が引かれず、中身が領域の左上にそろっていることを目で確かめる）が残っている。
+- **仮名の濁点の見本**：[root ADR 0673](adr/0673-kana-dakuten.md) の A1（縦横のゲラと本組で任意の仮名に濁点が付き、PDF から対応する文字列を抽出できることを、メンテナーが目で確かめる）が残っている。見本は `examples/driver/specimens/dakuten/horizontal/` と `vertical/` の二冊で、本文の書体が合成するか位置を合わせる字と、文字スタイル `substitute` の書体（golem-font のテストの Source Han Sans の部分集合）が代用の濁点を重ねる `ャ` を並べる。フォントを写してから `golem build` で組む。文字列の抽出は golem-driver のテスト `root_adr0673_a1_extract` が確かめるので、目で確かめるのは濁点の位置と大きさである。確かめるまで、0673 は `accepted-pending` のままとする。
+- **引用の版面と抽出文字**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) の A2（出典を省いた複数段落の引用を横組みと縦組みの PDF に出し、版面をまたぐ場合の配置と、PDF から抽出した文字を、メンテナーが照合する）が残っている。引用の段落は通常の段落と同じ行分割と改ページで組み、タグ付き PDF では `BlockQuote` の中の `P` になる。
+- **PDF/X-4 の判定の決定に合わせた出力の Acrobat での確かめ**：[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md) の A1（[acrobat-x4-probes/](golem-pdf/research/acrobat-x4-probes/) の x4-ss4、x4-georgia、x4-tag に当たる三つの出力を、名前キーの CFF を CID キーに直し、幅をちょうどの値で書くようにした後の Golem で組み直し、Acrobat の「PDF/X-4 への準拠を確認」にかけて、どれもエラーが 0 件であることを確かめる）が残っている。x4-georgia と x4-tag の PDF はリポジトリに無いので、組み直した入力（プロジェクトとフォント）も記録に書く。結果は `docs/audits/` に記録する。この確かめを終えるまで、ADR は `accepted-pending` のままにする。
+- **Aleph のパネルで保存した禁則の集合**：[root ADR 0675](adr/0675-custom-kinsoku.md) の A1（Aleph のパネルで禁則の集合を保存し、読み込み直したときと PDF の行分割に同じように反映されることを、メンテナーが Aleph の画面と PDF で確かめる）が残っている。Golem の側は、`golem kinsoku --schema 2` の結果と組版の分割の候補が一致することを `root_adr0675_a1_panel` が確かめる。
 
 ## 未決事項
 
@@ -301,6 +320,7 @@ v1 より後のバージョンのための事項には、そのバージョン�
 
 ### その他の未決事項
 
+- **golem-cli-test の時間のばらつき**：2026-12-15 に、[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md) のプルリクエストの CI で、golem-cli-test が 85 秒かかり、`scripts/ci/suite-limits.tsv` の上限を超えた。同じ変更の次の実行では通った。性能の後退か実行機のばらつきかを調べ、[root ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md) と [root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md) に従って上限を見直すかを決める。
 - **読みの一部の字の圏点**：旧記法では、読みの一部の字にだけ圏点を付けられた（`[ruby: 東|[kenten: と]う]`）。読みを一つの位置引数に書く記法（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）では書けず、`golem fmt` もこの旧記法を書き換えない。書けなくしてよいか、書く方法を足すかを決める。
 
 - **参考文献を並べ替えた後の番号**：一覧の `sort` を著者順などにしたとき、引用順で振った番号を保持するか、並べ替えた一覧の順に振り直すかを明文化する。現在の実装は、引用順の番号を保って並べ替える。[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md) と [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の対応を確認する。

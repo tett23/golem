@@ -1,0 +1,9 @@
+[PASS] main/calc/adds
+[FAIL] main/calc/clamps
+  expected 1, but got 0
+[PASS] main/add commutes
+[PASS] main/clamp non-negative
+[PASS] main/doctest/line_7
+
+Summary (seed=7, jobs=2): 4 passed, 1 failed, 0 skipped (5 total)
+exit=1

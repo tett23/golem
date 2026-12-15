@@ -1,0 +1,7 @@
+# 仮名の濁点
+
+root ADR 0673
+
+[dakuten: あ][dakuten: い][dakuten: う][dakuten: え][dakuten: お]、[dakuten: ン]、[dakuten: ャ][dakuten: ッ]、[dakuten: ゝ]、[dakuten: ぱ]、[dakuten: が]、が、[dakuten: ｱ]。
+
+[style substitute: あ[dakuten: ャ]ンャ゙]

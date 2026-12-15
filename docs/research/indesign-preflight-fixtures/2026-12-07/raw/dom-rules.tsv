@@ -1,0 +1,362 @@
+count	38
+reflect	PreflightRule	property	id	string
+reflect	PreflightRule	property	name	string
+reflect	PreflightRule	property	description	string
+reflect	PreflightRule	property	fullFeature	boolean
+reflect	PreflightRule	property	isValid	boolean
+reflect	PreflightRule	property	parent	Application
+reflect	PreflightRule	property	index	number
+reflect	PreflightRule	property	properties	[object Object]
+reflect	PreflightRule	property	events	Events
+reflect	PreflightRule	property	eventListeners	EventListeners
+reflect	PreflightRule	property	isValid	boolean
+reflect	PreflightRule	property	__proto__	Object
+reflect	PreflightRule	method	toSource
+reflect	PreflightRule	method	getElements
+reflect	PreflightRule	method	toSpecifier
+reflect	PreflightRule	method	addEventListener
+reflect	PreflightRule	method	removeEventListener
+reflect	PreflightRule	method	==
+reflect	PreflightRule	method	===
+reflect	PreflightRule	method	toSource
+reflect	PreflightRule	method	getElements
+reflect	PreflightRule	method	toSpecifier
+rule	0	id=ADBE_MissingModifiedGraphics ; name=ADBE_MissingModifiedGraphics ; description=不明および変更済みリンク ; fullFeature=false ; index=0
+ruledata	ADBE_MissingModifiedGraphics	error:Object does not support the property or method 'ruleDataObjects'
+rule	1	id=ADBE_InaccessibleUrlLinks ; name=ADBE_InaccessibleUrlLinks ; description=アクセスできない URL リンク ; fullFeature=false ; index=1
+ruledata	ADBE_InaccessibleUrlLinks	error:Object does not support the property or method 'ruleDataObjects'
+rule	2	id=ADBE_OPI ; name=ADBE_OPI ; description=OPI リンク ; fullFeature=false ; index=2
+ruledata	ADBE_OPI	error:Object does not support the property or method 'ruleDataObjects'
+rule	3	id=ADBE_TransparencyBlending ; name=ADBE_TransparencyBlending ; description=必要な透明ブレンドスペース ; fullFeature=false ; index=3
+ruledata	ADBE_TransparencyBlending	error:Object does not support the property or method 'ruleDataObjects'
+rule	4	id=ADBE_CMYPlates ; name=ADBE_CMYPlates ; description=シアン、マゼンタまたはイエロープレートの使用を許可しない ; fullFeature=false ; index=4
+ruledata	ADBE_CMYPlates	error:Object does not support the property or method 'ruleDataObjects'
+rule	5	id=ADBE_Colorspace ; name=ADBE_Colorspace ; description=使用を許可しないカラースペースおよびカラーモード ; fullFeature=false ; index=5
+ruledata	ADBE_Colorspace	error:Object does not support the property or method 'ruleDataObjects'
+rule	6	id=ADBE_SpotColorSetup ; name=ADBE_SpotColorSetup ; description=特色の設定 ; fullFeature=false ; index=6
+ruledata	ADBE_SpotColorSetup	error:Object does not support the property or method 'ruleDataObjects'
+rule	7	id=ADBE_Overprint ; name=ADBE_Overprint ; description=InDesign で適用されたオーバープリント ; fullFeature=false ; index=7
+ruledata	ADBE_Overprint	error:Object does not support the property or method 'ruleDataObjects'
+rule	8	id=ADBE_WhiteOverprint ; name=ADBE_WhiteOverprint ; description=白または［紙色］に適用されたオーバープリント ; fullFeature=false ; index=8
+ruledata	ADBE_WhiteOverprint	error:Object does not support the property or method 'ruleDataObjects'
+rule	9	id=ADBE_Registration ; name=ADBE_Registration ; description=適用された [レジストレーション] ; fullFeature=false ; index=9
+ruledata	ADBE_Registration	error:Object does not support the property or method 'ruleDataObjects'
+rule	10	id=ADBE_ImageResolution ; name=ADBE_ImageResolution ; description=画像解像度 ; fullFeature=false ; index=10
+ruledata	ADBE_ImageResolution	error:Object does not support the property or method 'ruleDataObjects'
+rule	11	id=ADBE_ScaledGraphics ; name=ADBE_ScaledGraphics ; description=配置されたオブジェクトの縦横の比率を固定しない拡大 / 縮小 ; fullFeature=false ; index=11
+ruledata	ADBE_ScaledGraphics	error:Object does not support the property or method 'ruleDataObjects'
+rule	12	id=ADBE_TransparencyUsage ; name=ADBE_TransparencyUsage ; description=透明度を使用 ; fullFeature=false ; index=12
+ruledata	ADBE_TransparencyUsage	error:Object does not support the property or method 'ruleDataObjects'
+rule	13	id=ADBE_ImageColorManagement ; name=ADBE_ImageColorManagement ; description=画像の ICC プロファイル ; fullFeature=false ; index=13
+ruledata	ADBE_ImageColorManagement	error:Object does not support the property or method 'ruleDataObjects'
+rule	14	id=ADBE_LayerVisibility ; name=ADBE_LayerVisibility ; description=レイヤー表示のオーバーライド ; fullFeature=false ; index=14
+ruledata	ADBE_LayerVisibility	error:Object does not support the property or method 'ruleDataObjects'
+rule	15	id=ADBE_StrokeRequirements ; name=ADBE_StrokeRequirements ; description=最小線幅 ; fullFeature=false ; index=15
+ruledata	ADBE_StrokeRequirements	error:Object does not support the property or method 'ruleDataObjects'
+rule	16	id=ADBE_InteractiveContent ; name=ADBE_InteractiveContent ; description=インタラクティブ ; fullFeature=false ; index=16
+ruledata	ADBE_InteractiveContent	error:Object does not support the property or method 'ruleDataObjects'
+rule	17	id=ADBE_BleedTrimHazard ; name=ADBE_BleedTrimHazard ; description=裁ち落とし / トンボの危険性 ; fullFeature=false ; index=17
+ruledata	ADBE_BleedTrimHazard	error:Object does not support the property or method 'ruleDataObjects'
+rule	18	id=ADBE_HiddenPageItem ; name=ADBE_HiddenPageItem ; description=非表示のページアイテム ; fullFeature=false ; index=18
+ruledata	ADBE_HiddenPageItem	error:Object does not support the property or method 'ruleDataObjects'
+rule	19	id=ADBE_OversetText ; name=ADBE_OversetText ; description=オーバーセットテキスト ; fullFeature=false ; index=19
+ruledata	ADBE_OversetText	error:Object does not support the property or method 'ruleDataObjects'
+rule	20	id=ADBE_TextOverrides ; name=ADBE_TextOverrides ; description=段落スタイルと文字スタイルのオーバーライド ; fullFeature=false ; index=20
+ruledata	ADBE_TextOverrides	error:Object does not support the property or method 'ruleDataObjects'
+rule	21	id=ADBE_MissingFonts ; name=ADBE_MissingFonts ; description=環境にないフォント ; fullFeature=false ; index=21
+ruledata	ADBE_MissingFonts	error:Object does not support the property or method 'ruleDataObjects'
+rule	22	id=ADBE_MissingGlyph ; name=ADBE_MissingGlyph ; description=見つからない字形 ; fullFeature=false ; index=22
+ruledata	ADBE_MissingGlyph	error:Object does not support the property or method 'ruleDataObjects'
+rule	23	id=ADBE_SpellCheck ; name=ADBE_SpellCheck ; description=ダイナミックスペルチェックでエラーを検出 ; fullFeature=false ; index=23
+ruledata	ADBE_SpellCheck	error:Object does not support the property or method 'ruleDataObjects'
+rule	24	id=ADBE_FontUsage ; name=ADBE_FontUsage ; description=使用を許可しないフォントタイプ ; fullFeature=false ; index=24
+ruledata	ADBE_FontUsage	error:Object does not support the property or method 'ruleDataObjects'
+rule	25	id=ADBE_ScaledType ; name=ADBE_ScaledType ; description=縦横の比率を固定しない拡大 / 縮小 ; fullFeature=false ; index=25
+ruledata	ADBE_ScaledType	error:Object does not support the property or method 'ruleDataObjects'
+rule	26	id=ADBE_SmallText ; name=ADBE_SmallText ; description=最小文字サイズ ; fullFeature=false ; index=26
+ruledata	ADBE_SmallText	error:Object does not support the property or method 'ruleDataObjects'
+rule	27	id=ADBE_CrossReferences ; name=ADBE_CrossReferences ; description=相互参照 ; fullFeature=false ; index=27
+ruledata	ADBE_CrossReferences	error:Object does not support the property or method 'ruleDataObjects'
+rule	28	id=ADBE_ConditionIndicators ; name=ADBE_ConditionIndicators ; description=条件テキストインジケーターをプリント ; fullFeature=false ; index=28
+ruledata	ADBE_ConditionIndicators	error:Object does not support the property or method 'ruleDataObjects'
+rule	29	id=ADBE_TrackedChange ; name=ADBE_TrackedChange ; description=トラックされた変更 ; fullFeature=false ; index=29
+ruledata	ADBE_TrackedChange	error:Object does not support the property or method 'ruleDataObjects'
+rule	30	id=ADBE_UnresolvedCaption ; name=ADBE_UnresolvedCaption ; description=未解決のキャプションの変数 ; fullFeature=false ; index=30
+ruledata	ADBE_UnresolvedCaption	error:Object does not support the property or method 'ruleDataObjects'
+rule	31	id=ADBE_SpanColumns ; name=ADBE_SpanColumns ; description=順守されていない段抜きと段分割設定 ; fullFeature=false ; index=31
+ruledata	ADBE_SpanColumns	error:Object does not support the property or method 'ruleDataObjects'
+rule	32	id=ADBE_PageSizeOrientation ; name=ADBE_PageSizeOrientation ; description=ページのサイズと向き ; fullFeature=false ; index=32
+ruledata	ADBE_PageSizeOrientation	error:Object does not support the property or method 'ruleDataObjects'
+rule	33	id=ADBE_PageCount ; name=ADBE_PageCount ; description=必要なページ数 ; fullFeature=false ; index=33
+ruledata	ADBE_PageCount	error:Object does not support the property or method 'ruleDataObjects'
+rule	34	id=ADBE_BlankPages ; name=ADBE_BlankPages ; description=白紙 ; fullFeature=false ; index=34
+ruledata	ADBE_BlankPages	error:Object does not support the property or method 'ruleDataObjects'
+rule	35	id=ADBE_BleedSlug ; name=ADBE_BleedSlug ; description=裁ち落としと印刷可能領域の設定 ; fullFeature=false ; index=35
+ruledata	ADBE_BleedSlug	error:Object does not support the property or method 'ruleDataObjects'
+rule	36	id=ADBE_MultiPageSizes ; name=ADBE_MultiPageSizes ; description=すべてのページのサイズと向きを同じにする ; fullFeature=false ; index=36
+ruledata	ADBE_MultiPageSizes	error:Object does not support the property or method 'ruleDataObjects'
+rule	37	id=ADBE_MathExprPlaceHolders ; name=ADBE_MathExprPlaceHolders ; description=数式プレースホルダー ; fullFeature=false ; index=37
+ruledata	ADBE_MathExprPlaceHolders	error:Object does not support the property or method 'ruleDataObjects'
+profile2	kDigPubProfileName	kDigPubProfileDescription
+p2rule	ADBE_BlankPages	RULE_IS_DISABLED
+p2data	ADBE_BlankPages	ignore_master	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_BlankPages	ignore_nonprinting	BOOLEAN_DATA_TYPE	true
+p2rule	ADBE_BleedSlug	RULE_IS_DISABLED
+p2data	ADBE_BleedSlug	bleed_b	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_b_aux	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_comparison_type	INTEGER_DATA_TYPE	3
+p2data	ADBE_BleedSlug	bleed_enabled	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_BleedSlug	bleed_l	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_l_aux	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_r	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_r_aux	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_t	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	bleed_t_aux	REAL_DATA_TYPE	9
+p2data	ADBE_BleedSlug	slug_b	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_b_aux	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_comparison_type	INTEGER_DATA_TYPE	3
+p2data	ADBE_BleedSlug	slug_enabled	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_BleedSlug	slug_l	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_l_aux	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_r	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_r_aux	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_t	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	slug_t_aux	REAL_DATA_TYPE	18
+p2data	ADBE_BleedSlug	tolerance	REAL_DATA_TYPE	0.01
+p2rule	ADBE_BleedTrimHazard	RULE_IS_DISABLED
+p2data	ADBE_BleedTrimHazard	binding_enabled	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_BleedTrimHazard	binding_width	REAL_DATA_TYPE	1
+p2data	ADBE_BleedTrimHazard	live_b	REAL_DATA_TYPE	18
+p2data	ADBE_BleedTrimHazard	live_l	REAL_DATA_TYPE	18
+p2data	ADBE_BleedTrimHazard	live_r	REAL_DATA_TYPE	18
+p2data	ADBE_BleedTrimHazard	live_t	REAL_DATA_TYPE	18
+p2data	ADBE_BleedTrimHazard	tolerance	REAL_DATA_TYPE	0.01
+p2rule	ADBE_CMYPlates	RULE_IS_DISABLED
+p2rule	ADBE_Colorspace	RULE_IS_DISABLED
+p2data	ADBE_Colorspace	no_cmyk	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_Colorspace	no_gray	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_Colorspace	no_hsb	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_Colorspace	no_lab	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_Colorspace	no_rgb	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_Colorspace	no_spot	BOOLEAN_DATA_TYPE	false
+p2rule	ADBE_ConditionIndicators	RULE_IS_DISABLED
+p2rule	ADBE_CrossReferences	RULE_IS_DISABLED
+p2data	ADBE_CrossReferences	xrefs_out_of_date	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_CrossReferences	xrefs_unresolved	BOOLEAN_DATA_TYPE	true
+p2rule	ADBE_FontUsage	RULE_IS_DISABLED
+p2data	ADBE_FontUsage	no_ATC	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_Bitmap	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_CID	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_MultipleMaster	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_OpenTypeCFF	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_OpenTypeCID	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_OpenTypeTT	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_TrueType	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_Type1	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_FontUsage	no_protected	BOOLEAN_DATA_TYPE	true
+p2rule	ADBE_HiddenPageItem	RULE_IS_DISABLED
+p2rule	ADBE_ImageColorManagement	RULE_IS_DISABLED
+p2data	ADBE_ImageColorManagement	no_cmyk_profiles	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_ImageColorManagement	no_image_overrides	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_ImageColorManagement	overrides_exclude_uncal	BOOLEAN_DATA_TYPE	true
+p2rule	ADBE_ImageResolution	RULE_IS_DISABLED
+p2data	ADBE_ImageResolution	bw_max_enabled	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_ImageResolution	bw_max_res	REAL_DATA_TYPE	2400
+p2data	ADBE_ImageResolution	bw_min_enabled	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_ImageResolution	bw_min_res	REAL_DATA_TYPE	800
+p2data	ADBE_ImageResolution	color_max_enabled	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_ImageResolution	color_max_res	REAL_DATA_TYPE	1200
+p2data	ADBE_ImageResolution	color_min_enabled	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_ImageResolution	color_min_res	REAL_DATA_TYPE	250
+p2data	ADBE_ImageResolution	gray_max_enabled	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_ImageResolution	gray_max_res	REAL_DATA_TYPE	1200
+p2data	ADBE_ImageResolution	gray_min_enabled	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_ImageResolution	gray_min_res	REAL_DATA_TYPE	250
+p2data	ADBE_ImageResolution	tolerance	REAL_DATA_TYPE	0.5
+p2rule	ADBE_InaccessibleUrlLinks	RETURN_AS_ERROR
+p2rule	ADBE_InteractiveContent	RULE_IS_DISABLED
+p2data	ADBE_InteractiveContent	no_AnimatedObject	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_InteractiveContent	no_Audio	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_InteractiveContent	no_Button	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_InteractiveContent	no_FormField	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_InteractiveContent	no_MSO	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_InteractiveContent	no_Video	BOOLEAN_DATA_TYPE	true
+p2rule	ADBE_LayerVisibility	RULE_IS_DISABLED
+p2rule	ADBE_MathExprPlaceHolders	RETURN_AS_ERROR
+p2rule	ADBE_MissingFonts	RETURN_AS_ERROR
+p2rule	ADBE_MissingGlyph	RULE_IS_DISABLED
+p2rule	ADBE_MissingModifiedGraphics	RETURN_AS_ERROR
+p2rule	ADBE_MultiPageSizes	RULE_IS_DISABLED
+p2rule	ADBE_OPI	RULE_IS_DISABLED
+p2rule	ADBE_Overprint	RULE_IS_DISABLED
+p2rule	ADBE_OversetText	RETURN_AS_ERROR
+p2rule	ADBE_PageCount	RULE_IS_DISABLED
+p2data	ADBE_PageCount	comparison_type	INTEGER_DATA_TYPE	2
+p2data	ADBE_PageCount	comparison_value	INTEGER_DATA_TYPE	1
+p2data	ADBE_PageCount	comparison_value_aux	INTEGER_DATA_TYPE	1
+p2rule	ADBE_PageSizeOrientation	RULE_IS_DISABLED
+p2data	ADBE_PageSizeOrientation	height	REAL_DATA_TYPE	792
+p2data	ADBE_PageSizeOrientation	ignore_orientation	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_PageSizeOrientation	tolerance	REAL_DATA_TYPE	0.01
+p2data	ADBE_PageSizeOrientation	width	REAL_DATA_TYPE	612
+p2rule	ADBE_Registration	RULE_IS_DISABLED
+p2rule	ADBE_ScaledGraphics	RULE_IS_DISABLED
+p2data	ADBE_ScaledGraphics	max_scale	REAL_DATA_TYPE	100.5
+p2rule	ADBE_ScaledType	RULE_IS_DISABLED
+p2data	ADBE_ScaledType	ignore_justification	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_ScaledType	max_scale	REAL_DATA_TYPE	100.5
+p2rule	ADBE_SmallText	RULE_IS_DISABLED
+p2data	ADBE_SmallText	minSize	REAL_DATA_TYPE	4
+p2data	ADBE_SmallText	minSize_trap_safe_only	BOOLEAN_DATA_TYPE	false
+p2rule	ADBE_SpanColumns	RULE_IS_DISABLED
+p2rule	ADBE_SpellCheck	RULE_IS_DISABLED
+p2rule	ADBE_SpotColorSetup	RULE_IS_DISABLED
+p2data	ADBE_SpotColorSetup	lab_spots	BOOLEAN_DATA_TYPE	true
+p2data	ADBE_SpotColorSetup	lab_spots_enabled	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_SpotColorSetup	max_spots	INTEGER_DATA_TYPE	1
+p2data	ADBE_SpotColorSetup	max_spots_enabled	BOOLEAN_DATA_TYPE	true
+p2rule	ADBE_StrokeRequirements	RULE_IS_DISABLED
+p2data	ADBE_StrokeRequirements	min_width	REAL_DATA_TYPE	0.125
+p2data	ADBE_StrokeRequirements	min_width_trap_safe_only	BOOLEAN_DATA_TYPE	false
+p2rule	ADBE_TextOverrides	RULE_IS_DISABLED
+p2data	ADBE_TextOverrides	ignore_color_overrides	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_TextOverrides	ignore_font_overrides	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_TextOverrides	ignore_kerning_tracking_overrides	BOOLEAN_DATA_TYPE	false
+p2data	ADBE_TextOverrides	ignore_language_overrides	BOOLEAN_DATA_TYPE	false
+p2rule	ADBE_TrackedChange	RULE_IS_DISABLED
+p2rule	ADBE_TransparencyBlending	RULE_IS_DISABLED
+p2data	ADBE_TransparencyBlending	space	INTEGER_DATA_TYPE	3
+p2rule	ADBE_TransparencyUsage	RULE_IS_DISABLED
+p2rule	ADBE_UnresolvedCaption	RETURN_AS_ERROR
+p2rule	ADBE_WhiteOverprint	RULE_IS_DISABLED
+p1rule	ADBE_BlankPages	RULE_IS_DISABLED
+p1data	ADBE_BlankPages	ignore_master	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_BlankPages	ignore_nonprinting	BOOLEAN_DATA_TYPE	true
+p1rule	ADBE_BleedSlug	RULE_IS_DISABLED
+p1data	ADBE_BleedSlug	bleed_b	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_b_aux	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_comparison_type	INTEGER_DATA_TYPE	3
+p1data	ADBE_BleedSlug	bleed_enabled	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_BleedSlug	bleed_l	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_l_aux	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_r	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_r_aux	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_t	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	bleed_t_aux	REAL_DATA_TYPE	9
+p1data	ADBE_BleedSlug	slug_b	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_b_aux	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_comparison_type	INTEGER_DATA_TYPE	3
+p1data	ADBE_BleedSlug	slug_enabled	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_BleedSlug	slug_l	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_l_aux	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_r	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_r_aux	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_t	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	slug_t_aux	REAL_DATA_TYPE	18
+p1data	ADBE_BleedSlug	tolerance	REAL_DATA_TYPE	0.01
+p1rule	ADBE_BleedTrimHazard	RULE_IS_DISABLED
+p1data	ADBE_BleedTrimHazard	binding_enabled	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_BleedTrimHazard	binding_width	REAL_DATA_TYPE	1
+p1data	ADBE_BleedTrimHazard	live_b	REAL_DATA_TYPE	18
+p1data	ADBE_BleedTrimHazard	live_l	REAL_DATA_TYPE	18
+p1data	ADBE_BleedTrimHazard	live_r	REAL_DATA_TYPE	18
+p1data	ADBE_BleedTrimHazard	live_t	REAL_DATA_TYPE	18
+p1data	ADBE_BleedTrimHazard	tolerance	REAL_DATA_TYPE	0.01
+p1rule	ADBE_CMYPlates	RULE_IS_DISABLED
+p1rule	ADBE_Colorspace	RULE_IS_DISABLED
+p1data	ADBE_Colorspace	no_cmyk	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_Colorspace	no_gray	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_Colorspace	no_hsb	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_Colorspace	no_lab	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_Colorspace	no_rgb	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_Colorspace	no_spot	BOOLEAN_DATA_TYPE	false
+p1rule	ADBE_ConditionIndicators	RULE_IS_DISABLED
+p1rule	ADBE_CrossReferences	RULE_IS_DISABLED
+p1data	ADBE_CrossReferences	xrefs_out_of_date	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_CrossReferences	xrefs_unresolved	BOOLEAN_DATA_TYPE	true
+p1rule	ADBE_FontUsage	RULE_IS_DISABLED
+p1data	ADBE_FontUsage	no_ATC	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_Bitmap	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_CID	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_MultipleMaster	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_OpenTypeCFF	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_OpenTypeCID	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_OpenTypeTT	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_TrueType	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_Type1	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_FontUsage	no_protected	BOOLEAN_DATA_TYPE	true
+p1rule	ADBE_HiddenPageItem	RULE_IS_DISABLED
+p1rule	ADBE_ImageColorManagement	RULE_IS_DISABLED
+p1data	ADBE_ImageColorManagement	no_cmyk_profiles	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_ImageColorManagement	no_image_overrides	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_ImageColorManagement	overrides_exclude_uncal	BOOLEAN_DATA_TYPE	true
+p1rule	ADBE_ImageResolution	RULE_IS_DISABLED
+p1data	ADBE_ImageResolution	bw_max_enabled	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_ImageResolution	bw_max_res	REAL_DATA_TYPE	2400
+p1data	ADBE_ImageResolution	bw_min_enabled	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_ImageResolution	bw_min_res	REAL_DATA_TYPE	800
+p1data	ADBE_ImageResolution	color_max_enabled	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_ImageResolution	color_max_res	REAL_DATA_TYPE	1200
+p1data	ADBE_ImageResolution	color_min_enabled	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_ImageResolution	color_min_res	REAL_DATA_TYPE	250
+p1data	ADBE_ImageResolution	gray_max_enabled	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_ImageResolution	gray_max_res	REAL_DATA_TYPE	1200
+p1data	ADBE_ImageResolution	gray_min_enabled	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_ImageResolution	gray_min_res	REAL_DATA_TYPE	250
+p1data	ADBE_ImageResolution	tolerance	REAL_DATA_TYPE	0.5
+p1rule	ADBE_InaccessibleUrlLinks	RETURN_AS_ERROR
+p1rule	ADBE_InteractiveContent	RULE_IS_DISABLED
+p1data	ADBE_InteractiveContent	no_AnimatedObject	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_InteractiveContent	no_Audio	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_InteractiveContent	no_Button	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_InteractiveContent	no_FormField	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_InteractiveContent	no_MSO	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_InteractiveContent	no_Video	BOOLEAN_DATA_TYPE	true
+p1rule	ADBE_LayerVisibility	RULE_IS_DISABLED
+p1rule	ADBE_MathExprPlaceHolders	RETURN_AS_ERROR
+p1rule	ADBE_MissingFonts	RETURN_AS_ERROR
+p1rule	ADBE_MissingGlyph	RULE_IS_DISABLED
+p1rule	ADBE_MissingModifiedGraphics	RETURN_AS_ERROR
+p1rule	ADBE_MultiPageSizes	RULE_IS_DISABLED
+p1rule	ADBE_OPI	RULE_IS_DISABLED
+p1rule	ADBE_Overprint	RULE_IS_DISABLED
+p1rule	ADBE_OversetText	RETURN_AS_ERROR
+p1rule	ADBE_PageCount	RULE_IS_DISABLED
+p1data	ADBE_PageCount	comparison_type	INTEGER_DATA_TYPE	2
+p1data	ADBE_PageCount	comparison_value	INTEGER_DATA_TYPE	1
+p1data	ADBE_PageCount	comparison_value_aux	INTEGER_DATA_TYPE	1
+p1rule	ADBE_PageSizeOrientation	RULE_IS_DISABLED
+p1data	ADBE_PageSizeOrientation	height	REAL_DATA_TYPE	792
+p1data	ADBE_PageSizeOrientation	ignore_orientation	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_PageSizeOrientation	tolerance	REAL_DATA_TYPE	0.01
+p1data	ADBE_PageSizeOrientation	width	REAL_DATA_TYPE	612
+p1rule	ADBE_Registration	RULE_IS_DISABLED
+p1rule	ADBE_ScaledGraphics	RULE_IS_DISABLED
+p1data	ADBE_ScaledGraphics	max_scale	REAL_DATA_TYPE	100.5
+p1rule	ADBE_ScaledType	RULE_IS_DISABLED
+p1data	ADBE_ScaledType	ignore_justification	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_ScaledType	max_scale	REAL_DATA_TYPE	100.5
+p1rule	ADBE_SmallText	RULE_IS_DISABLED
+p1data	ADBE_SmallText	minSize	REAL_DATA_TYPE	4
+p1data	ADBE_SmallText	minSize_trap_safe_only	BOOLEAN_DATA_TYPE	false
+p1rule	ADBE_SpanColumns	RULE_IS_DISABLED
+p1rule	ADBE_SpellCheck	RULE_IS_DISABLED
+p1rule	ADBE_SpotColorSetup	RULE_IS_DISABLED
+p1data	ADBE_SpotColorSetup	lab_spots	BOOLEAN_DATA_TYPE	true
+p1data	ADBE_SpotColorSetup	lab_spots_enabled	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_SpotColorSetup	max_spots	INTEGER_DATA_TYPE	1
+p1data	ADBE_SpotColorSetup	max_spots_enabled	BOOLEAN_DATA_TYPE	true
+p1rule	ADBE_StrokeRequirements	RULE_IS_DISABLED
+p1data	ADBE_StrokeRequirements	min_width	REAL_DATA_TYPE	0.125
+p1data	ADBE_StrokeRequirements	min_width_trap_safe_only	BOOLEAN_DATA_TYPE	false
+p1rule	ADBE_TextOverrides	RULE_IS_DISABLED
+p1data	ADBE_TextOverrides	ignore_color_overrides	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_TextOverrides	ignore_font_overrides	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_TextOverrides	ignore_kerning_tracking_overrides	BOOLEAN_DATA_TYPE	false
+p1data	ADBE_TextOverrides	ignore_language_overrides	BOOLEAN_DATA_TYPE	false
+p1rule	ADBE_TrackedChange	RULE_IS_DISABLED
+p1rule	ADBE_TransparencyBlending	RULE_IS_DISABLED
+p1data	ADBE_TransparencyBlending	space	INTEGER_DATA_TYPE	3
+p1rule	ADBE_TransparencyUsage	RULE_IS_DISABLED
+p1rule	ADBE_UnresolvedCaption	RETURN_AS_ERROR
+p1rule	ADBE_WhiteOverprint	RULE_IS_DISABLED

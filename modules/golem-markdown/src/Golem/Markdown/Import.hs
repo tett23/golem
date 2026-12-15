@@ -451,7 +451,7 @@ guardLine start ps = guardEnds (if start then lineStart (filter nonEmpty ps) els
       r -> r
     startEscape t
       | t == ":::" = "\\:::"
-      | Just (c, _) <- T.uncons t, c `elem` ("#-+=@|" :: String) = "\\" <> t
+      | Just (c, _) <- T.uncons t, c `elem` ("#-+=@|>" :: String) = "\\" <> t
       | "```" `T.isPrefixOf` t = "\\" <> t
       | otherwise = t
 

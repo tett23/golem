@@ -1,0 +1,12 @@
+error[E01009]: unexpected trailing tokens on declaration line
+  --> ternary.emet:5:23
+  |
+5 | bad n = n > 0 ? n > 9 ? "big" : "small" : "none"
+  |                       ^
+
+error[E01010]: syntax error
+  --> ternary.emet:5:23
+  |
+5 | bad n = n > 0 ? n > 9 ? "big" : "small" : "none"
+  |                       ^
+exit=1

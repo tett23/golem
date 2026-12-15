@@ -15,6 +15,7 @@ import Golem.Lsp.Toml
 import Golem.Lsp.Workspace
 import Support (codesOf)
 import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 import Toml qualified
@@ -82,6 +83,8 @@ tomlTests =
           including "style.toml" "[▮" ["notes", "endnotes"] [],
           exactlyNamed "root ADR 0412: complete the keys of [endnotes]" "style.toml" "[endnotes]\n▮" ["numbering", "mark-format", "mark-style", "body-mark-style", "body-style", "heading-style", "mark-shape"],
           exactlyNamed "root ADR 0526: complete default and the table styles at [tables] table-style" "style.toml" "[table-styles.grid]\n[tables]\ntable-style = ▮" ["\"default\"", "\"grid\""],
+          exactlyNamed "root ADR 0675: composition completes none and the declared kinsoku sets" "style.toml" "[kinsoku-sets.a-1]\nstart-add = [\"★\"]\n[kinsoku-sets.note]\n[composition]\nkinsoku-set = ▮" ["\"none\"", "\"a-1\"", "\"note\""],
+          exactlyNamed "root ADR 0675: quoted paragraph selections complete valid kinsoku set names" "style.toml" "[kinsoku-sets.a-1]\n[kinsoku-sets.Bad]\n[kinsoku-sets.none]\n[paragraph-styles.body]\nkinsoku-set = \"▮\"" ["none", "a-1"],
           exactlyNamed "root ADR 0526: complete the rules of a table style" "style.toml" "[table-styles.grid]\n▮" ["frame-before", "frame-after", "frame-start", "frame-end", "header", "rows", "columns"],
           exactlyNamed "root ADR 0412 I5: complete the values of [endnotes] numbering without page" "style.toml" "[endnotes]\nnumbering = ▮" ["\"chapter\"", "\"file\"", "\"book\""],
           exactly "style.toml" "[paragraph-styles.quote]\n[paragraph-styles.▮" ["body", "caption", "code", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse", "quote"],
@@ -210,6 +213,24 @@ tomlTests =
             ws0 <- openWorkspace root
             ws <- updateFile ws0 "style.toml" "[page]\nbinding = "
             map cmpLabel (completions ws "style.toml" (BS.length (TE.encodeUtf8 "[page]\nbinding = "))) @?= ["\"right\"", "\"left\""],
+          testCase "root ADR 0675: kinsoku completions switch from disk to the unsaved buffer" $
+            withSystemTempDirectory "golem-lsp-kinsoku" $ \tmp -> do
+              let (disk, diskOff) = cursor "[kinsoku-sets.disk]\nstart-add = [\"★\"]\n[composition]\nkinsoku-set = \"▮none\"\n"
+                  (live, liveOff) = cursor "[kinsoku-sets.buffer]\nstart-add = [\"☆\"]\n[composition]\nkinsoku-set = \"▮none\"\n"
+                  labels ws off = map cmpLabel (completions ws "style.toml" off)
+              TIO.writeFile (tmp </> "style.toml") disk
+              ws0 <- openWorkspace tmp
+              labels ws0 diskOff @?= ["none", "disk"]
+              ws <- updateFile ws0 "style.toml" live
+              labels ws liveOff @?= ["none", "buffer"],
+          testCase "root ADR 0675: kinsoku rename rejects the reserved name and malformed names" $ do
+            ws0 <- openWorkspace root
+            let (style, off) = cursor "[kinsoku-sets.old]\nstart-add = [\"★\"]\n[composition]\nkinsoku-set = \"▮old\"\n"
+            ws <- updateFile ws0 "style.toml" style
+            let rename new = resolveProjectTarget ws "style.toml" off >>= (`runRename` new)
+            rename "none" @?= Left (ProjectNameTaken "none")
+            rename "Bad" @?= Left (InvalidProjectName "Bad")
+            fmap (map snd) (rename "valid-2") @?= Right ["valid-2", "valid-2"],
           testCase "no completion in a style.toml below the root, nor in a manifest.toml header" $ do
             ws0 <- openWorkspace root
             ws1 <- updateFile ws0 "sub/style.toml" "["

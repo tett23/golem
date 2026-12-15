@@ -1,0 +1,37 @@
+import std::Test::Spec
+import std::Test::Assert
+import std::Test::Prop
+import std::Test::Prop::Exhaustive
+
+-- | 二つの整数を足す。
+-- >>> add 2 3
+-- 5
+pub add :: Int -> Int -> Int
+add a b = a + b
+
+pub clamp :: Int -> Int
+clamp n = n < 0 ? 0 : n
+
+checkAdd :: Unit -> <Fail> Unit
+checkAdd () = shouldBe (add 2 3) 5
+
+checkClamp :: Unit -> <Fail> Unit
+checkClamp () = shouldBe (clamp (-4)) 1
+
+unitTests :: TestTree
+unitTests = describe "calc" [it "adds" checkAdd, it "clamps" checkClamp]
+
+commutes :: (Int, Int) -> <Fail, Rand, Trace> Unit
+commutes (a, b) = shouldBe (add a b) (add b a)
+
+pairs :: Gen (Int, Int)
+pairs = tuple (int (linear (-100) 100)) (int (linear (-100) 100))
+
+propTests :: TestTree
+propTests = prop "add commutes" pairs commutes
+
+nonNegative :: Int -> <Fail, Rand, Trace> Unit
+nonNegative n = assertBool "clamp >= 0" (clamp n >= 0)
+
+exhaustiveTests :: TestTree
+exhaustiveTests = exhaustive "clamp non-negative" tiersInt nonNegative

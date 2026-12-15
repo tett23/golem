@@ -1,0 +1,5 @@
+42
+7
+1/10
+area :: (Rat -> (Rat -> Rat))
+area 2 :: (Rat -> Rat)

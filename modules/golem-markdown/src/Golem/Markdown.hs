@@ -197,6 +197,7 @@ block c (Block sp _ _ body) = case body of
   HidePage {} -> ""
   -- the art the web output did not make an image of: its lines
   TextArtBlock t -> paragraphText (T.intercalate "\\\n" (map (esc c) (taLines t)))
+  QuoteBlock bs -> T.intercalate "\n" [if T.null line then ">" else "> " <> line | line <- T.lines (joinBlocks (map (block c) bs))]
   where
     item marker it = listItem marker (itemBody it)
     itemBody (ListItem _ bs) = joinItem [(b, t) | b <- bs, let t = block c b, not (T.null t)]
@@ -375,6 +376,7 @@ inline c = \case
   FontAxes _ _ _ xs -> inlines c xs
   FontFallback _ _ xs -> inlines c xs
   Outlined _ xs -> inlines c xs
+  Boxed _ _ xs -> inlines c xs
   Tcy _ (TcyLiteral t) -> esc c t
   Tcy _ (TcyNumber q) -> esc c (renderIRNumber q)
   Warichu _ t -> esc c ("（" <> t <> "）")

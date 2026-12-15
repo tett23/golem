@@ -101,6 +101,44 @@ fileMoveTests =
           TIO.writeFile path "[missing](missing.png?rev=1#top)\n"
           rejected
           TIO.readFile path >>= (@?= "[missing](missing.png?rev=1#top)\n"),
+      testCase "root ADR 0687 I1: version two keeps the references of version one and adds Markdown" $
+        fixture $ \root -> do
+          TIO.writeFile (root </> "元 作品" </> "named-plot.csv") "scene,file\none,章/a.gm\n"
+          TIO.writeFile (root </> "別 作品" </> "notes.md") "[章](../元%20作品/章/a.gm)\n"
+          let params = set "newUri" (uri root "元 作品/新章") $ set "projects" (jsonArray [object ["uri" .= uri root "元 作品", "plotCsv" .= uri root "元 作品/named-plot.csv"], object ["uri" .= uri root "別 作品", "plotCsv" .= Null]]) (request root True)
+              changedDocs = fmap (map (look ["textDocument", "uri"]) . concatMap (values . look ["edits"]) . values . look ["groups"])
+          (_, v1) <- session root params
+          (_, v2) <- sessionVersion 2 root params
+          case (changedDocs v1, changedDocs v2) of
+            (Right old, Right new) -> do
+              assertBool "every reference kind of version one is planned" (all (`elem` new) old)
+              assertBool "the manifest, the plot and the Wiki link are among them" (all (`elem` old) [uri root "元 作品/manifest.toml", uri root "元 作品/named-plot.csv", uri root "notes.md", uri root "元 作品/章/a.gm"])
+              assertBool "the Markdown link is added" (uri root "別 作品/notes.md" `elem` new && uri root "別 作品/notes.md" `notElem` old)
+            other -> assertFailure (show other),
+      testCase "root ADR 0687 I1: a rename in the same folder edits the image path and keeps the query and fragment" $
+        fixture $ \root -> do
+          TIO.writeFile (root </> "元 作品" </> "章" </> "figure.png") "fixture"
+          TIO.writeFile (root </> "別 作品" </> "notes.md") "![画像](../元%20作品/章/figure.png?rev=1#thumb)\n"
+          let params = set "oldUri" (uri root "元 作品/章/figure.png") $ set "newUri" (uri root "元 作品/章/図 2.png") $ request root True
+          (_, result) <- sessionVersion 2 root params
+          case result of
+            Right plan -> do
+              let edits = concatMap (values . look ["edits"]) (values (look ["groups"] plan))
+              [map (look ["newText"]) (values (look ["edits"] t)) | t <- edits, look ["textDocument", "uri"] t == uri root "別 作品/notes.md"]
+                @?= [[String "../元%20作品/章/図%202.png"]]
+            Left err -> assertFailure (show err),
+      testCase "root ADR 0687 I1: a destination in a table keeps no stray escape of its pipe" $
+        fixture $ \root -> do
+          TIO.writeFile (root </> "別 作品" </> "|old.png") "fixture"
+          TIO.writeFile (root </> "別 作品" </> "notes.md") "| a |\n| - |\n| [x](\\|old.png) |\n"
+          let params = set "oldUri" (uri root "別 作品/|old.png") $ set "newUri" (uri root "別 作品/new.png") $ request root True
+          (_, result) <- sessionVersion 2 root params
+          case result of
+            Right plan -> do
+              let edits = concatMap (values . look ["edits"]) (values (look ["groups"] plan))
+              [map (\c -> (look ["range", "start"] c, look ["newText"] c)) (values (look ["edits"] t)) | t <- edits, look ["textDocument", "uri"] t == uri root "別 作品/notes.md"]
+                @?= [[(object ["line" .= (2 :: Int), "character" .= (6 :: Int)], String "new.png")]]
+            Left err -> assertFailure (show err),
       testCase "root ADR 0399 A1: a single request plans both manifests and returns the open Wiki snapshot" $
         fixture $ \root -> do
           (caps, result) <- session root (request root True)

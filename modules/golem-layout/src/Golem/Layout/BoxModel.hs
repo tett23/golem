@@ -31,13 +31,13 @@ module Golem.Layout.BoxModel
     BoxOverflow (..),
     BoxParagraph (..),
     alignedOffsets,
-    flowInBox,
+    flowInBoxAsFar,
   )
 where
 
 import Golem.Geometry (FillRule (..), Path (..), Rect (..))
 import Golem.Geometry.Polygon (RPoint, flattenPath, stripInside)
-import Golem.Layout.KnuthPlass (Breaks, Item, Line (..), Params, brLines, lineOverfull)
+import Golem.Layout.KnuthPlass (Breaks (..), Item, Line (..), Params, brLines, itemsAfterBreak, lineOverfull)
 import Golem.Length (Sp (..))
 
 -- | A box: its shape, the rule of the inside of its shape, and what it does with text.
@@ -190,38 +190,53 @@ alignedOffsets box n slots =
       SetsText Vertical _ -> negate (rectY r + rectH r)
       _ -> rectX r
 
-{- | Sets paragraphs in a box: each paragraph broken by its own breaking
-('bpBreak') to the widths of the lines of the box left, line by line, each width
-less the offset of its aligned lines ('alignedOffsets') and the inset of
-its line, and padded with empty lines up to its least number. No
-paragraph, or only empty ones, fit in any box.
+{- | Sets paragraphs in a box as far as they go (root ADR 0674): the
+lines of each paragraph that fit, in order, and what is left for the next
+box. Each paragraph is broken by its own breaking ('bpBreak') to the widths
+of the lines of the box left, line by line, each width less the offset of
+its aligned lines ('alignedOffsets') and the inset of its line, and padded
+with empty lines up to its least number; its lines go in up to the last
+slot or the first line longer than its interval. When only some
+of its lines go in, the rest is the items after the break of the last one
+('itemsAfterBreak'), a paragraph without an inset, a least number of lines
+or aligned lines (its indent and drop cap are not taken again). A
+paragraph none of whose lines go in, or fewer than its least number of
+lines (a drop cap is not split), is left whole. When the inset of a
+paragraph leaves one of its least lines on a line of the box no longer
+than 0, it is 'BoxNoRoom' (root ADR 0510).
 -}
-flowInBox :: Params -> LayoutBox -> Sp -> Sp -> [BoxParagraph] -> Either BoxOverflow [[(LineSlot, Line)]]
-flowInBox params box size pitch = go (lineSlots box size pitch)
+flowInBoxAsFar :: Params -> LayoutBox -> Sp -> Sp -> [BoxParagraph] -> Either BoxOverflow ([(BoxParagraph, [(LineSlot, Line)])], [BoxParagraph])
+flowInBoxAsFar params box size pitch = go (lineSlots box size pitch)
   where
-    go _ [] = Right []
-    go slots (BoxParagraph [] _ _ _ _ : rest) = ([] :) <$> go slots rest
-    go slots (BoxParagraph items inset least aligned breakLines : rest) = case slots of
-      [] -> Left BoxOverflow
-      lastSlot : _ ->
-        let widths = map (rectLength . slotRect) slots
-            slotWidth i = case drop i widths of
-              w : _ -> w
-              [] -> rectLength (slotRect (last' lastSlot slots))
-            offsets = alignedOffsets box aligned slots
-            width i = slotWidth i - (offsets !! i) - inset i
-            broken = brLines (breakLines params width items)
-            padding = case broken of
-              template : _ -> [template {lineItems = [], lineRatio = 0, lineTarget = width k, lineExpansion = 0, lineProtrusion = (0, 0), lineOverflow = 0, lineEdge = (0, 0)} | k <- [length broken .. least - 1]]
-              [] -> []
-            ls = broken <> padding
-            n = length ls
-         in if any (\i -> width i <= 0) [0 .. min least (length slots) - 1]
-              then Left BoxNoRoom
-              else
-                if n > length slots || any lineOverfull ls
-                  then Left BoxOverflow
-                  else (zip slots ls :) <$> go (drop n slots) rest
+    go _ [] = Right ([], [])
+    go slots (p@(BoxParagraph [] _ _ _ _) : rest) = first' ((p, []) :) <$> go slots rest
+    go [] ps = Right ([], ps)
+    go slots@(lastSlot : _) (p@(BoxParagraph items inset least aligned breakLines) : rest) =
+      let widths = map (rectLength . slotRect) slots
+          slotWidth i = case drop i widths of
+            w : _ -> w
+            [] -> rectLength (slotRect (last' lastSlot slots))
+          offsets = alignedOffsets box aligned slots
+          width i = slotWidth i - (offsets !! i) - inset i
+          breaks = breakLines params width items
+          broken = brLines breaks
+          padding = case broken of
+            template : _ -> [template {lineItems = [], lineRatio = 0, lineTarget = width k, lineExpansion = 0, lineProtrusion = (0, 0), lineOverflow = 0, lineEdge = (0, 0)} | k <- [length broken .. least - 1]]
+            [] -> []
+          ls = broken <> padding
+          fits = length (takeWhile (not . lineOverfull) (take (length slots) ls))
+          placed = (p, zip slots (take fits ls))
+          continuation k = BoxParagraph (itemsAfterBreak items (brPositions breaks !! (k - 1))) (const 0) 0 0 breakLines
+       in if any (\i -> width i <= 0) [0 .. min least (length slots) - 1]
+            then Left BoxNoRoom
+            else
+              if fits == length ls
+                then first' (placed :) <$> go (drop fits slots) rest
+                else
+                  if fits == 0 || fits < least
+                    then Right ([], p : rest)
+                    else Right ([placed], continuation fits : rest)
+    first' f (a, b) = (f a, b)
     rectLength r = case boxRole box of
       SetsText Vertical _ -> rectH r
       _ -> rectW r

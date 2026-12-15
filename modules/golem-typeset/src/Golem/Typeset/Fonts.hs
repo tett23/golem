@@ -208,7 +208,10 @@ data Shaped = Shaped
     glyph is drawn in, y up (golem-driver ADR 0020)
     -} shOffset :: !(Rational, Rational),
     -- | which glyph of its cluster the glyph is, for ToUnicode (golem-driver ADR 0030)
-    shPart :: !ClusterPart
+    shPart :: !ClusterPart,
+    {- | the scale of the glyph about its origin, 1 but for the drawn
+    substitute of a voiced sound mark (root ADR 0673)
+    -} shScale :: !Rational
   }
   deriving stock (Eq, Show)
 
@@ -337,6 +340,7 @@ bookFontControls book =
       Link _ _ xs -> children outer xs
       Resolved _ _ _ xs -> children outer xs
       Distribute _ _ xs -> children outer xs
+      Boxed _ _ xs -> children outer xs
       Kenten _ _ xs -> children outer xs
       Ruby _ _ ruby -> children outer (raBase ruby)
       Note _ _ _ bs -> blocks bs
@@ -459,6 +463,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       TableBlock t -> any (any (inlineHas st)) (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
       FigureBlock fig -> any (blockHas st) (figCaption fig)
       FrameBlock _ held -> any (blockHas st) held
+      QuoteBlock held -> any (blockHas st) held
       _ -> False
     inlineHas :: Style -> InlineF r -> Bool
     inlineHas st = \case
@@ -475,6 +480,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       -- the title a [ref-title] copies may hold code (docs/adr/0215)
       Resolved _ _ _ xs -> any (inlineHas st) xs
       Distribute _ _ xs -> any (inlineHas st) xs
+      Boxed _ _ xs -> any (inlineHas st) xs
       Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
 
@@ -718,6 +724,7 @@ kentenRubyNotices book =
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
       Distribute _ _ xs -> concatMap (sites inKenten) xs
+      Boxed _ _ xs -> concatMap (sites inKenten) xs
       Note _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Sidenote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Endnote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
@@ -735,6 +742,7 @@ kentenRubyNotices book =
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
       Distribute _ _ xs -> concatMap kentenIn xs
+      Boxed _ _ xs -> concatMap kentenIn xs
       _ -> []
 
 -- | Inline lists used by ordinary layout checks, including figure and table captions.
@@ -758,6 +766,7 @@ blockInlineListsWith codeInlines = go
       FigureBlock fig -> concatMap go (figCaption fig)
       CodeBlock code -> codeInlines code
       FrameBlock _ held -> concatMap go held
+      QuoteBlock held -> concatMap go held
       _ -> []
 
 {- | The look inside an inline element (golem-driver ADR 0004, docs/adr ADR

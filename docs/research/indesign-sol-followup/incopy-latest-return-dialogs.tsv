@@ -1,0 +1,2 @@
+phase	order	file	window	prompt	choices	selected
+latest	1	Return.idap	警告	この編集による変更を元に戻すことはできません。続行しますか？	再表示しない（オフ） / キャンセル / OK	OK

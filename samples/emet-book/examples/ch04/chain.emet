@@ -1,0 +1,2 @@
+pub inRange :: Int -> Bool
+inRange x = 1 < x < 3

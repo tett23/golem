@@ -112,6 +112,7 @@ inlineT f g = \case
   InlineUnit s a t -> (\s' -> InlineUnit s' a t) <$> f s
   Fill s -> Fill <$> f s
   Distribute s w xs -> Distribute <$> f s <*> pure w <*> inls xs
+  Boxed s b xs -> Boxed <$> f s <*> pure b <*> inls xs
   HideInline s w -> (`HideInline` w) <$> f s
   ChannelItem s c -> (\s' body -> ChannelItem s' c {ciBody = body}) <$> f s <*> inls (ciBody c)
   Link s u xs -> Link <$> f s <*> pure u <*> inls xs

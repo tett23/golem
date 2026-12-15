@@ -1,0 +1,5 @@
+error[E02110]: kind mismatch in `instance Functor`: expected `* -> *`, found `*`
+  --> kind_error.emet:3:18
+  |
+3 | instance Functor Int where {
+  |                  ^^^

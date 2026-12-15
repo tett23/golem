@@ -16,6 +16,7 @@ import Golem.Emet.IR qualified as IR
 import Golem.Eval.Functions (ArgType (..), ExprFunction (..), FunctionNamespace (..))
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
+import Golem.Syntax.Span (textSegments, tokenOrigins, verbatimOrigins, withOrigins)
 import Support (callSpan, callWith, failure, loadMany, nat, ok)
 import Test.Tasty
 import Test.Tasty.HUnit

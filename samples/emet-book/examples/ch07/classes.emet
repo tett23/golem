@@ -1,0 +1,24 @@
+pub class Describable a where {
+  describe :: a -> String
+  describeTwice :: a -> String
+  describeTwice x = describe x ++ " " ++ describe x
+}
+
+pub data Color = Red | Green | Blue deriving (Eq, Ord, Show)
+
+instance Describable Color where {
+  describe Red = "red"
+  describe Green = "green"
+  describe Blue = "blue"
+}
+
+instance Describable Bool where {
+  describe True = "yes"
+  describe False = "no"
+}
+
+pub describeAll :: Describable a => List a -> List String
+describeAll xs = map describe xs
+
+pub twice :: Describable a => a -> String
+twice x = describeTwice x

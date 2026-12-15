@@ -1,0 +1,9 @@
+product	mode	hanging	cases	pitch range	ruby ink overlap at <128	body ink overlap at <128	ruby px max	body px max	ruby sizes pt	body sizes pt	digit column	TCY ink width pt	line break profiles
+indesign	off-mono-left	hang	36	10.0–48.0	none	none	0	0	5.0	10.0	1	73.9	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+indesign	off-mono-right	hang	36	10.0–48.0	none	none	0	0	5.0	10.0	1	73.9	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+indesign	off-mono-left	nohang	36	10.0–48.0	none	10,11.75–12,13–14.25,14.75–15,16,19,21,21.75–22,24.25–24.5,26,26.75–27,28.5–28.75,30.75–31,36.75–37,38,39.25–39.5,40.5	0	619	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙
+indesign	off-mono-right	nohang	36	10.0–48.0	none	10,11.75–12,13–14.25,14.75–15,16,19,21,21.75–22,24.25–24.5,26,26.75–27,28.5–28.75,30.75–31,36.75–37,38,39.25–39.5,40.5	0	619	5.0	10.0	2	73.9	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙
+golem	5pt-mono-left	hang	36	10–48	none	none	0	0	5.0	10.0	1	9.2	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+golem	5pt-mono-left	nohang	36	10–48	none	none	0	0	5.0	10.0	2	9.2,9.1	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙
+golem	5pt-mono-right	hang	36	10–48	none	none	0	0	5.0	10.0	1	9.2	子丑寅甲乙丙丁１２３４５６７８、|戊己庚辛壬癸天|地玄黄宇宙
+golem	5pt-mono-right	nohang	36	10–48	none	none	0	0	5.0	10.0	2	9.2,9.1	子丑寅甲乙丙丁|１２３４５６７８、戊己庚辛壬癸|天地玄黄宇宙

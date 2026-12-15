@@ -1,0 +1,6 @@
+7
+1 + 2 :: Nat
+7 - 10 :: Int
+"Hello, Emet"
+144
+square :: (Int -> Int)

@@ -57,7 +57,7 @@ x86_64	aws	golem-driver-parallel-test	30
 x86_64	aws	golem-driver-pdf-test	156
 x86_64	aws	golem-emet-test	184
 x86_64	aws	golem-epub-test	10
-x86_64	aws	golem-eval-test	10
+x86_64	aws	golem-eval-test	26
 x86_64	aws	golem-evaluate-test	10
 x86_64	aws	golem-fixtures-test	10
 x86_64	aws	golem-fmt-test	10
@@ -101,7 +101,7 @@ x86_64	azure	golem-driver-parallel-test	42
 x86_64	azure	golem-driver-pdf-test	194
 x86_64	azure	golem-emet-test	234
 x86_64	azure	golem-epub-test	10
-x86_64	azure	golem-eval-test	10
+x86_64	azure	golem-eval-test	26
 x86_64	azure	golem-evaluate-test	10
 x86_64	azure	golem-fixtures-test	10
 x86_64	azure	golem-fmt-test	10

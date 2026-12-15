@@ -1,0 +1,17 @@
+case	mode	note	width	hang	page	bounds_pt	anchor_mode_readback
+above-none-small-off	above	none	8	off	2	19.9999999999995,41,39.9999999999995,49	ABOVE_LINE
+above-none-small-on	above	none	8	on	2	19.9999999999995,41,39.9999999999995,49	ABOVE_LINE
+above-none-large-off	above	none	28	off	12	-	ABOVE_LINE
+above-none-large-on	above	none	28	on	12	-	ABOVE_LINE
+above-long-small-off	above	long	8	off	3	20.0000000000005,556.27559055,40.0000000000005,564.27559055	ABOVE_LINE
+above-long-small-on	above	long	8	on	3	20.0000000000005,566.27559055,40.0000000000005,574.27559055	ABOVE_LINE
+above-long-large-off	above	long	28	off	12	-	ABOVE_LINE
+above-long-large-on	above	long	28	on	12	-	ABOVE_LINE
+inline-none-small-off	inline	none	8	off	2	19.9999999999995,40,39.9999999999995,48	INLINE_POSITION
+inline-none-small-on	inline	none	8	on	1	19.9999999999999,545.27559055,39.9999999999999,553.27559055	INLINE_POSITION
+inline-none-large-off	inline	none	28	off	2	19.9999999999995,40,39.9999999999995,68	INLINE_POSITION
+inline-none-large-on	inline	none	28	on	1	19.9999999999999,545.27559055,39.9999999999999,573.27559055	INLINE_POSITION
+inline-long-small-off	inline	long	8	off	3	20.0000000000005,555.27559055,40.0000000000005,563.27559055	INLINE_POSITION
+inline-long-small-on	inline	long	8	on	3	20.0000000000005,565.27559055,40.0000000000005,573.27559055	INLINE_POSITION
+inline-long-large-off	inline	long	28	off	3	20.0000000000005,555.27559055,40.0000000000005,583.27559055	INLINE_POSITION
+inline-long-large-on	inline	long	28	on	3	20.0000000000005,565.27559055,40.0000000000005,593.27559055	INLINE_POSITION

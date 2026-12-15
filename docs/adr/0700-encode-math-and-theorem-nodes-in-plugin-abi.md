@@ -1,6 +1,6 @@
 # ADR 0700: 数式と定理の意味論 IR をプラグイン ABI に載せる
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"インライン数式のタグ","by":["docs/adr/0723-assign-free-cbor-tag-to-inline-math.md"]}]
 
 ## 文脈
 
