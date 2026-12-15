@@ -1,6 +1,6 @@
 # ADR 0710: 正規表現スタイルの箱の細部を決める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

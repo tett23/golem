@@ -1,6 +1,6 @@
 # ADR 0713: G01003 の「golem fmt で LF に直す」を、golem fmt が整形するファイルにだけ付ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

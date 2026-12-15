@@ -1,6 +1,6 @@
 # ADR 0711: 赤字のイベントの JSON の形と、検査の読み直しを決める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

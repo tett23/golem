@@ -1,6 +1,6 @@
 # ADR 0718: 足りないフォントの diagnostic に、要求したフォントと固定した版とハッシュを持たせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0715: Windows でも名前付きの PDF の出力を置き換えられるようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

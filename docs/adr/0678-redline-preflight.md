@@ -1,6 +1,6 @@
 # ADR 0678: 未解決の赤字と反映を確認できない提案が残る入稿を止める
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"チケットのイベントの JSON の形と、検査の読み直しと想定外のファイル","by":["docs/adr/0711-read-redline-events-in-the-shape-golem-implements.md"],"kind":"supplement"}]
 
 ## 文脈
 
