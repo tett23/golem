@@ -1709,12 +1709,32 @@ jobs:
           chmod +x golem-linux-x86_64/golem
           sh scripts/ci/sample-papers.sh "$PWD/golem-linux-x86_64/golem"
 
+  # The Lean propositions of line breaking (root ADR 0670), apart from the
+  # pagination proof: the modules must build, and holes are listed. Until the
+  # maintainer approves the propositions, check.sh runs without --complete,
+  # which reports the holes but does not fail on them.
+  line-breaking-proof:
+    needs: [changes]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.7.0
+        run: sh scripts/ci/install-parser-proof-lean.sh
+      - name: Test the check of the line-breaking proof (root ADR 0670)
+        run: sh experiments/line-breaking-proof/test.sh
+      - name: Check the line-breaking proof (root ADR 0670)
+        run: sh experiments/line-breaking-proof/check.sh
+
   # The required result of ci.yml: gate.sh allows skips only when changes
   # classified the update as documents only (root ADR 0681).
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

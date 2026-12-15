@@ -43,6 +43,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - **パーサーと `golem fmt` の往復（未実装）**：文法から作る短い原稿を列挙し、`golem fmt` の往復と diagnostics の位置の不変条件で確かめる。[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) と [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) に従い、実際の文法から作った Lean モデルの結果を、パーサーと整形処理の出力に照らして確かめる。
   - **文法のモデルと実装の一般的な対応（未実装）**：子ルールを含む再帰全体、Haskell が返す値、AST、コメントの保存、復旧と診断の位置、整形と評価の往復の一般的な対応を証明し、実装と照合する（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
+  - **行分割の Lean 証明の第二段（未実装）**：[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第一段で、命題と予定の依存関係を `experiments/line-breaking-proof/` と [Lean の依存関係](lean-dependencies.md) に置いた。指示者が公理、定義、命題と依存関係を承認した後に、`by sorry` を証明に置き換え、CI の検査を穴を許さない `check.sh --complete` に切り替える。テスト設計の `root_adr0670_i1_statement` と `root_adr0670_a1_model` もこの段で書く。
   - **Alloy のモデルの撤去（未実装）**：ページ分割の Lean 検証を終えた後に、Alloy のモデル（`docs/golem-layout/models/`）、検査のスクリプト、CI のワークフロー、依存と文書の記述を消す。同じ規則を二つの道具で保たないためである（[root ADR 0499](adr/0499-remove-alloy-after-the-lean-proof.md)）。この項目は、ページ分割の Lean 検証の後に扱う。
 - **Windows 向けのビルドと CI での検証**：WSL を使わずに Windows で動く `golem` をビルドできるようにする。Windows の CI ランナーでビルドし、生成した実行ファイルを使ってテストを走らせる。対応するアーキテクチャ、テストの範囲、CI を走らせる条件は、着手時に ADR で決める（[root ADR 0001](adr/0001-haskell-workspace-and-ci.md)、[root ADR 0004](adr/0004-binary-distribution-and-release.md)）。
 
