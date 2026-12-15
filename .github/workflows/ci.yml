@@ -78,6 +78,8 @@ jobs:
         run: sh scripts/ci/x4-ledger.sh
       - name: The PDF/X-4 fixtures name file rules of the ledger (golem-pdf ADR 0017 A2)
         run: sh scripts/ci/x4-fixtures.sh
+      - name: The output formats of the specification rest on accepted ADRs (root ADR 0684 I4)
+        run: sh scripts/ci/output-formats.sh
       - name: No program changes its number of capabilities while it runs
         run: sh scripts/ci/rts-capabilities.sh
       - name: Every test suite has a limit on each architecture (docs/adr ADR 0292)
