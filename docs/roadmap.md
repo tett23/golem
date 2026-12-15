@@ -44,7 +44,10 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - **文法のモデルと実装の一般的な対応（未実装）**：子ルールを含む再帰全体、Haskell が返す値、AST、コメントの保存、復旧と診断の位置、整形と評価の往復の一般的な対応を証明し、実装と照合する（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
   - **Alloy のモデルの撤去（未実装）**：ページ分割の Lean 検証を終えた後に、Alloy のモデル（`docs/golem-layout/models/`）、検査のスクリプト、CI のワークフロー、依存と文書の記述を消す。同じ規則を二つの道具で保たないためである（[root ADR 0499](adr/0499-remove-alloy-after-the-lean-proof.md)）。この項目は、ページ分割の Lean 検証の後に扱う。
-- **Windows 向けのビルドと CI での検証**：WSL を使わずに Windows で動く `golem` をビルドできるようにする。Windows の CI ランナーでビルドし、生成した実行ファイルを使ってテストを走らせる。対応するアーキテクチャ、テストの範囲、CI を走らせる条件は、着手時に ADR で決める（[root ADR 0001](adr/0001-haskell-workspace-and-ci.md)、[root ADR 0004](adr/0004-binary-distribution-and-release.md)）。
+- **Windows での検査の残り（未実装）**：`windows.yml` は、Windows で golem-cli を組んでテストを走らせ、出力を Linux と照合する（[root ADR 0668](adr/0668-native-windows-ci.md) のうち Golem の部分）。残りは次のとおりで、0668 はこれらと Golem 以外の製品の検査を終えるまで `accepted-pending` のままである。
+  - Windows で外している golem-cli のテストを通す（除外のパターンは `windows.yml` の `TASTY_PATTERN` にある）。外した理由は `windows.yml` のコメントにあり、テストがテキストモードで書く入力の CRLF、出力のパスの区切りが `\` になること、GHC に Shift_JIS の符号化が無いこと、名前付き PDF の出力の置き換えが失敗すること（[root ADR 0689](adr/0689-build-multiple-named-pdf-outputs.md) の I2）である。
+  - golem-cli のほかのパッケージのテストを Windows で走らせる。
+  - `golem.exe` は GHC の MinGW の `libwinpthread-1.dll` に依る。Windows 向けに配布するときは、この DLL を同梱するか、静的にリンクする（配布しないことは「課題にしなかった事項」の「Windows と Intel の CPU の macOS 向けの実行ファイルの配布」にある）。
 
 ### 記法と設定の値
 
@@ -191,6 +194,7 @@ v3 の GUI は、次の原則に従って作る。
 
 ## 時期を決めていない事項
 
+- **グリッドより大きい字の段落とマスターフレームの文字**：段落スタイルの `size` は、グリッドの字の大きさを超えられない（G03011）。また、`regex-styles` は、マスターフレームの中の文字を大きくしない。どちらも、履歴書の見本（`samples/resumes/`）を作ったときに見つかり、見本はグリッドを 28Q、本文を 14Q にして避けた。見出しの字を大きくする用途に要るかを、着手するときに ADR で決める。
 - **ジェネラティブアートを使った特殊装丁**：表紙の絵と加工版の見当を合わせるため、同じシード値と版面座標から絵と加工用のマスクを生成する。
   [root ADR 0660](adr/0660-print-plate-contract.md) の版の用途に従って、白インク、ニス、箔押し、エンボスと立体プリントの高さを絵に重ねて確認し、版ごとに出力する手順を定める。
 - **赤字の検査の Aleph との照合と入稿判定（未実装）**：[root ADR 0678](adr/0678-redline-preflight.md) の検査は、Golem の中で書いた試験データで実装した。[Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md) と共通の試験データと、Aleph の側のチケットの読み書きはまだ無い。チケットのイベントの JSON の形（種別を `type`、変更の内容を `change` に置く形）は Golem の側で決めたもので、共通の試験データで照合する。そろったら、試験データを Golem に取り込み、受けいれ条件 A1（Aleph、端末と公式 CI が同じ本で同じ未解決の ID と確認が必要な ID を報告し、全件を解決すると入稿の検査を通る）を `root_adr0678_a1_crosscheck` で確かめる。印刷所別の入稿判定（[root ADR 0667](adr/0667-verified-printer-presets.md)）と入稿ジョブ（[root ADR 0677](adr/0677-publication-ci-image.md)）で `redlines` を error に固定し、無効化や緩和を拒むことも、その二つを実装するときに入れる。0678 は、これらを終えるまで `accepted-pending` のままとする。
@@ -262,6 +266,7 @@ v1 より後のバージョンのための事項には、そのバージョン�
 
 ### その他の未決事項
 
+- **golem-cli-test の時間のばらつき**：2026-12-15 に、[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md) のプルリクエストの CI で、golem-cli-test が 85 秒かかり、`scripts/ci/suite-limits.tsv` の上限を超えた。同じ変更の次の実行では通った。性能の後退か実行機のばらつきかを調べ、[root ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md) と [root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md) に従って上限を見直すかを決める。
 - **読みの一部の字の圏点**：旧記法では、読みの一部の字にだけ圏点を付けられた（`[ruby: 東|[kenten: と]う]`）。読みを一つの位置引数に書く記法（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）では書けず、`golem fmt` もこの旧記法を書き換えない。書けなくしてよいか、書く方法を足すかを決める。
 
 - **参考文献を並べ替えた後の番号**：一覧の `sort` を著者順などにしたとき、引用順で振った番号を保持するか、並べ替えた一覧の順に振り直すかを明文化する。現在の実装は、引用順の番号を保って並べ替える。[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md) と [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の対応を確認する。
