@@ -55,7 +55,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stColumnSets, stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -649,6 +649,7 @@ builtinBlockKeywordSignature = \case
   "blank-line" -> Nothing -- G02092
   "frame" -> Nothing -- G02255
   "master" -> Nothing -- G02333
+  "columns" -> Nothing -- G02821
   "note" -> Nothing -- G02142
   "endnote" -> Nothing -- G02142
   "style" -> Nothing -- G02288 or G02328
@@ -767,6 +768,8 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
             then pure [block sp (MasterBlock name')]
             else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
     _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
+  -- the set of columns of what follows (root ADR 0717)
+  "columns" -> columnsCommand ctx sp args body
   "column-break"
     | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
     | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
@@ -1445,7 +1448,7 @@ checkWrittenChannel ctx sp args = do
 
 -- | A block that calls a built-in break, page control, blank line or separator (root ADR 0471).
 isBreakCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
-isBreakCommand isBuiltin c = maybe False (`elem` ["page-break", "column-break", "no-page-break", "need-lines", "page-lines", "blank-line", "separator"]) (builtinCommand isBuiltin c)
+isBreakCommand isBuiltin c = maybe False (`elem` ["page-break", "column-break", "no-page-break", "need-lines", "page-lines", "columns", "blank-line", "separator"]) (builtinCommand isBuiltin c)
 
 {- | @printings: one paragraph for each printing of meta.printings, as
 @2026年10月16日　初版第1刷発行@; the year in kanji-digits, the other
@@ -1675,6 +1678,22 @@ noPageBreak ctx sp args body
     finish = breakCommand sp "no-page-break" body
     reportBody = mapM_ report (blockBodyDiagnostic "no-page-break" body)
 
+{- | @columns and @columns NAME (root ADR 0717): what follows in a set of
+columns of [column-sets], or in the columns of the page. More than one
+argument or a body is G02821, a name [column-sets] does not have G03398;
+either drops it.
+-}
+columnsCommand :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+columnsCommand ctx sp args body = case (map A.locValue args, body) of
+  ([], []) -> pure [block sp (PageControl (ColumnSwitch Nothing))]
+  ([A.Positional v], [])
+    | Just name <- nameArg v,
+      not (T.null name) ->
+        if Map.member name (stColumnSets (ctxStyle ctx))
+          then pure [block sp (PageControl (ColumnSwitch (Just name)))]
+          else err "G03398" sp ("[column-sets] にない段組みです: " <> name) >> pure []
+  _ -> err "G02821" sp "@columns には段組みの名前を一つ書くか何も書かず、本体は付けません" >> pure []
+
 {- | @need-lines N (docs/adr ADR 0030): a natural number of 1 or more and
 of at most 9 digits, G02070 otherwise; a negative number or one that is
 not an integer is G02103 or G02104 (docs/adr ADR 0102).
@@ -1751,6 +1770,7 @@ writtenBlankLineDiagnostics ctx file =
             "no-page-break" -> Just []
             "need-lines" -> Just []
             "page-lines" -> Just []
+            "columns" -> Just []
             _ -> Nothing
     writtenCommand _ = Nothing
     literal (A.Located _ (A.Positional v)) = isJust (nameArg v)
@@ -1909,6 +1929,7 @@ belowTop = inner
     inner :: Block -> ([Diagnostic], [Block])
     inner b@(Block sp lbl lang body) = case body of
       ForcedBreak _ -> ([diagnostic "G02059" Error sp "@page-break と @column-break は文書の最上位にだけ置けます"], [])
+      PageControl (ColumnSwitch _) -> ([diagnostic "G02071" Error sp "@columns は文書の最上位にだけ置けます"], [])
       PageControl _ -> ([diagnostic "G02071" Error sp "@no-page-break、@need-lines、@page-lines は文書の最上位にだけ置けます"], [])
       BlankLines _ -> ([diagnostic "G02093" Error sp "@blank-line は文書の最上位にだけ置けます"], [])
       Separator _ -> ([diagnostic "G02159" Error sp "区切りは文書の最上位にだけ置けます"], [])

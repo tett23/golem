@@ -301,9 +301,11 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
 
 {- | A manual control of page breaks (docs/adr ADR 0030): no break
 between the blocks around, go on in the next column unless this many
-grid lines are free, or change the grid lines of the current column.
+grid lines are free, or change the grid lines of the current column;
+or set what follows in a set of columns of [column-sets] by its name, or
+in the columns of the page without one (root ADR 0717).
 -}
-data PageControl = NoBreak | NoBreakLines !Natural | NeedLines !Int | AdjustLines !Int
+data PageControl = NoBreak | NoBreakLines !Natural | NeedLines !Int | AdjustLines !Int | ColumnSwitch !(Maybe Text)
   deriving stock (Eq, Show)
 
 keepsPageBreak :: PageControl -> Bool

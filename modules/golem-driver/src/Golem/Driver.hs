@@ -934,6 +934,7 @@ staticBookDiagnostics selected project style styleSource overrides
             "no-page-break" -> Just []
             "need-lines" -> Just []
             "page-lines" -> Just []
+            "columns" -> Just []
             "column-break" | null args -> Just [Block sp Nothing Nothing (ForcedBreak BreakColumn)]
             "page-break" | null args -> Just [Block sp Nothing Nothing (ForcedBreak BreakPage)]
             "import" -> Just []
@@ -950,7 +951,7 @@ staticBookDiagnostics selected project style styleSource overrides
       | knownContent b || isPlainParagraph b = Just [Block sp Nothing Nothing (Paragraph Nothing [])]
       | otherwise = Nothing
     writtenPageCommand (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
-      name `elem` ["blank-line", "no-page-break", "need-lines", "page-lines", "column-break", "page-break"]
+      name `elem` ["blank-line", "no-page-break", "need-lines", "page-lines", "columns", "column-break", "page-break"]
     writtenPageCommand _ = False
     blankCount [] = Just 1
     blankCount [A.Located _ (A.Positional (A.Word value))]
