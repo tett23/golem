@@ -16,7 +16,7 @@
 
 | 公理 | 概要 | なぜ必要か | 由来 | 依存する定理の数 |
 | --- | --- | --- | --- | --- |
-| `sorryAx` | 任意の型の項を仮定する | まだ書いていない証明の仮置きに限る | Lean の組み込み | 26（原稿変換の 9、行分割の 17） |
+| `sorryAx` | 任意の型の項を仮定する | まだ書いていない証明の仮置きに限る | Lean の組み込み | 18（原稿変換の 9、行分割の 9） |
 
 ## モジュールの依存図
 
@@ -296,9 +296,10 @@ structure WellFormed (inp : Input) : Prop where
 
 目的は、[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) が第一段で固定する命題を、`LineBreakingModel` の上で述べることである。
 名前空間は `LineBreaking` で、承認した定理は 25 個、結論は 9 個、補題は 16 個である。
+ほかに、承認した補題を使う補助の定理が 6 個ある（「補助の定理」の節）。
 命題、定義と予定の依存関係は、指示者が 2026-12-15 に承認した（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の I1）。
 承認した設計は `experiments/line-breaking-proof/approved.txt` に記録し、`check.sh` が命題と定義の変更と予定にない依存を検出する。
-補題 L1 から L8 は証明を書き、ほかの 17 個は `by sorry` の仮置きのままである。
+補題 16 個は証明を書き、結論 9 個は `by sorry` の仮置きのままである。
 表の「行」は、定理の宣言の行である。
 補題の「使われる先」は、使う側の証明を書いたものは実際の依存で、`(sorry)` の定理へのものは予定の依存である。
 証明を書いた範囲では、実際の依存は予定と一致する。
@@ -328,15 +329,15 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 
 | 定理 | 命題 | なぜ必要か | 行 |
 | --- | --- | --- | --- |
-| C1_total (sorry) | `WellFormed` の入力では、どこかの段階が必ず結果を返す | 候補を順に消費して停止し、Haskell の `error` に達しないことを示す | 145 |
-| C2_positions_ordered (sorry) | 分割点列は狭義に増え、段落の終わりで終わる | 候補を順に消費することを示す | 149 |
-| C3_breaks_legal (sorry) | 分割点はすべて成功した段階の候補で、第一段階ではパターンの分綴で分けない | 禁止点を選ばないことを示す | 154 |
-| C4_forced_kept (sorry) | `WellFormed` の入力では、強制の分割はすべて分割点になる | 強制点を越えないことを示す | 158 |
-| C5_normal_fits (sorry) | はみ出しでない行は行長に収まり、追い出しは第四段階だけで起きる | 通常の幅制約を、はみ出しから分けて示す | 163 |
-| C6_overfull_without_fitting_candidate (sorry) | はみ出しの行は第四段階だけで作られ、その行の始まりから分割点までのどの候補で終えても収まらない | 合法候補のない行を通常の幅制約から分ける | 170 |
-| C7_lone_box_overfull (sorry) | 箱が一つだけの行が収まらなければ、その行ははみ出しである | 収まらない単独の箱を分ける | 178 |
-| C8_boxes_preserved (sorry) | 各行の範囲の箱をつなぐと、入力の箱の列に等しい | 入力の箱を順序どおり一度ずつ保存することを示す | 183 |
-| C9_marks_and_drops_apart (sorry) | 末尾の記号は分割点の罰点から作り、分割点と落とした項目は箱ではない | 分綴記号と落とす空白を元の箱と別に記録することを示す | 188 |
+| C1_total (sorry) | `WellFormed` の入力では、どこかの段階が必ず結果を返す | 候補を順に消費して停止し、Haskell の `error` に達しないことを示す | 601 |
+| C2_positions_ordered (sorry) | 分割点列は狭義に増え、段落の終わりで終わる | 候補を順に消費することを示す | 605 |
+| C3_breaks_legal (sorry) | 分割点はすべて成功した段階の候補で、第一段階ではパターンの分綴で分けない | 禁止点を選ばないことを示す | 610 |
+| C4_forced_kept (sorry) | `WellFormed` の入力では、強制の分割はすべて分割点になる | 強制点を越えないことを示す | 614 |
+| C5_normal_fits (sorry) | はみ出しでない行は行長に収まり、追い出しは第四段階だけで起きる | 通常の幅制約を、はみ出しから分けて示す | 619 |
+| C6_overfull_without_fitting_candidate (sorry) | はみ出しの行は第四段階だけで作られ、その行の始まりから分割点までのどの候補で終えても収まらない | 合法候補のない行を通常の幅制約から分ける | 626 |
+| C7_lone_box_overfull (sorry) | 箱が一つだけの行が収まらなければ、その行ははみ出しである | 収まらない単独の箱を分ける | 634 |
+| C8_boxes_preserved (sorry) | 各行の範囲の箱をつなぐと、入力の箱の列に等しい | 入力の箱を順序どおり一度ずつ保存することを示す | 639 |
+| C9_marks_and_drops_apart (sorry) | 末尾の記号は分割点の罰点から作り、分割点と落とした項目は箱ではない | 分綴記号と落とす空白を元の箱と別に記録することを示す | 644 |
 
 #### 補題
 
@@ -350,14 +351,28 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 | L6_pushOut_spec | 追い出しは `b` より前の、はみ出さない候補で行を終える | L9、L10 | 65 |
 | L7_pushOut_none | 追い出せないのは、どの節点からも `b` より前の候補がはみ出すときだけである | L9 | 73 |
 | L8_rescue_spec | はみ出しの救済は `b` で分けたはみ出しの節点を一つ作る | L9、L11 | 80 |
-| L9_go_chain (sorry) | 候補を順に消費するあいだ、すべての節点の鎖が `ChainOK` である | L16 | 86 |
-| L10_go_terminates (sorry) | 燃料 `fuel` で `goAux` は `none` を返さない | L11 | 96 |
-| L11_last_pass_reaches_end (sorry) | はみ出しを許す段階（`passes` では第四段階）は、段落の終わりで分けた節点を必ず残す | C1 | 101 |
-| L12_forced_cut (sorry) | 段落の終わりで分けた鎖は強制の分割をすべて通る | C4 | 108 |
-| L13_chain_lines (sorry) | `ChainOK` の鎖の行は、通常と追い出しなら収まり、はみ出しなら収まる候補がない | C5、C6 | 115 |
-| L14_chain_boxes (sorry) | 段落の終わりで分けた `ChainOK` の鎖の行は、入力の箱を順に一度ずつ持つ | C8 | 124 |
-| L15_chain_positions (sorry) | `ChainOK` の鎖の分割点列は狭義に増え、各点は段階の候補である | C2、C3 | 129 |
-| L16_result_chain (sorry) | 結果は、ある段階の `goAux` が残した、段落の終わりで分ける `ChainOK` の鎖から作る | C2、C3、C4、C5、C6、C8、C9 | 134 |
+| L9_go_chain | 候補を順に消費するあいだ、すべての節点の鎖が `ChainOK` である | L16 | 86 |
+| L10_go_terminates | 燃料 `fuel` で `goAux` は `none` を返さない | L11 | 218 |
+| L11_last_pass_reaches_end | はみ出しを許す段階（`passes` では第四段階）は、段落の終わりで分けた節点を必ず残す | C1 | 319 |
+| L12_forced_cut | 段落の終わりで分けた鎖は強制の分割をすべて通る | C4 | 424 |
+| L13_chain_lines | `ChainOK` の鎖の行は、通常と追い出しなら収まり、はみ出しなら収まる候補がない | C5、C6 | 445 |
+| L14_chain_boxes | 段落の終わりで分けた `ChainOK` の鎖の行は、入力の箱を順に一度ずつ持つ | C8 | 508 |
+| L15_chain_positions | `ChainOK` の鎖の分割点列は狭義に増え、各点は段階の候補である | C2、C3 | 523 |
+| L16_result_chain | 結果は、ある段階の `goAux` が残した、段落の終わりで分ける `ChainOK` の鎖から作る | C2、C3、C4、C5、C6、C8、C9 | 586 |
+
+#### 補助の定理
+
+補助の定理は、承認した補題の証明を分けたもので、承認した命題ではない。
+`check.sh` は、補助の定理を通る依存も、使う側と使われる側の承認した定理のあいだの辺として数える。
+
+| 定理 | 命題 | 使う補題 | 使われる先 | 行 |
+| --- | --- | --- | --- | --- |
+| go_ne_none_measure | 燃料が `(n - m) * (n + 1) + 残りの候補の数` より多ければ `goAux` は `none` を返さない。`m` は追い出しのたびに増える下限 | L1、L6 | L10 | 155 |
+| go_reaches_end | はみ出しを許す段階では節点が空にならず、段落の終わりの候補を消費するまで残りの候補にある | L5、L8 | L11 | 233 |
+| go_forced | 残りの候補が `t` 以上の候補のすべてなら、`t` より前の強制の分割はどの節点の分割点列にもある | L5 | L12 | 338 |
+| chain_lines_length | `ChainOK` の鎖の行の数は、終わりの節点の `lines` である | なし | L13 | 435 |
+| chain_boxes_upto | 鎖の行の箱をつなぐと、段落の頭から終わりの節点の後の行の始まりまでの箱になる | L1、L2、L3 | L14 | 474 |
+| run_chain | 一つの段階の結果は、その段階の `goAux` が残した、段落の終わりで分ける `ChainOK` の鎖から作る | L9 | L16 | 552 |
 
 #### 定理の図
 
@@ -380,14 +395,14 @@ flowchart TB
   L6["L6_pushOut_spec"]
   L7["L7_pushOut_none"]
   L8["L8_rescue_spec"]
-  ax -.-> L9["L9_go_chain (sorry)"]
-  ax -.-> L10["L10_go_terminates (sorry)"]
-  ax -.-> L11["L11_last_pass_reaches_end (sorry)"]
-  ax -.-> L12["L12_forced_cut (sorry)"]
-  ax -.-> L13["L13_chain_lines (sorry)"]
-  ax -.-> L14["L14_chain_boxes (sorry)"]
-  ax -.-> L15["L15_chain_positions (sorry)"]
-  ax -.-> L16["L16_result_chain (sorry)"]
+  L9["L9_go_chain"]
+  L10["L10_go_terminates"]
+  L11["L11_last_pass_reaches_end"]
+  L12["L12_forced_cut"]
+  L13["L13_chain_lines"]
+  L14["L14_chain_boxes"]
+  L15["L15_chain_positions"]
+  L16["L16_result_chain"]
   ax -.-> C1["C1_total (sorry)"]
   ax -.-> C2["C2_positions_ordered (sorry)"]
   ax -.-> C3["C3_breaks_legal (sorry)"]
@@ -430,37 +445,29 @@ flowchart TB
   L3 --> C9
   L16 --> C9
   classDef sorry fill:#fde2e2,stroke:#c0392b,color:#7b1d1d
-  class L9,L10,L11,L12,L13,L14,L15,L16,C1,C2,C3,C4,C5,C6,C7,C8,C9 sorry
+  class C1,C2,C3,C4,C5,C6,C7,C8,C9 sorry
 ```
 
 ## `sorry` の位置と感染
 
-`experiments/line-breaking-proof/check.sh` の出力から、行分割の 17 個の定理が `sorryAx` に直接依存する。
+`experiments/line-breaking-proof/check.sh` の出力から、行分割の 9 個の定理が `sorryAx` に直接依存する。
 経由だけの定理と `admit` の使用はない。
 穴はすべて証明本体の `by sorry` で、位置は次の表のとおりである（`check.sh` の `hole` の行）。
 どの穴も、その定理自身にだけ影響する。
-証明を書いた L1 から L8 は、穴に依存しない。
+証明を書いた補題と補助の定理は、穴に依存しない。
 `LineBreakingModel` と `LineBreakingFacts` に穴はない。
 
 | 位置 | 宣言 | 使用箇所 |
 | --- | --- | --- |
-| LineBreaking.lean:93 | L9_go_chain (sorry) | 証明本体 |
-| LineBreaking.lean:98 | L10_go_terminates (sorry) | 証明本体 |
-| LineBreaking.lean:105 | L11_last_pass_reaches_end (sorry) | 証明本体 |
-| LineBreaking.lean:112 | L12_forced_cut (sorry) | 証明本体 |
-| LineBreaking.lean:121 | L13_chain_lines (sorry) | 証明本体 |
-| LineBreaking.lean:126 | L14_chain_boxes (sorry) | 証明本体 |
-| LineBreaking.lean:131 | L15_chain_positions (sorry) | 証明本体 |
-| LineBreaking.lean:140 | L16_result_chain (sorry) | 証明本体 |
-| LineBreaking.lean:146 | C1_total (sorry) | 証明本体 |
-| LineBreaking.lean:150 | C2_positions_ordered (sorry) | 証明本体 |
-| LineBreaking.lean:155 | C3_breaks_legal (sorry) | 証明本体 |
-| LineBreaking.lean:160 | C4_forced_kept (sorry) | 証明本体 |
-| LineBreaking.lean:166 | C5_normal_fits (sorry) | 証明本体 |
-| LineBreaking.lean:175 | C6_overfull_without_fitting_candidate (sorry) | 証明本体 |
-| LineBreaking.lean:180 | C7_lone_box_overfull (sorry) | 証明本体 |
-| LineBreaking.lean:184 | C8_boxes_preserved (sorry) | 証明本体 |
-| LineBreaking.lean:192 | C9_marks_and_drops_apart (sorry) | 証明本体 |
+| LineBreaking.lean:602 | C1_total (sorry) | 証明本体 |
+| LineBreaking.lean:606 | C2_positions_ordered (sorry) | 証明本体 |
+| LineBreaking.lean:611 | C3_breaks_legal (sorry) | 証明本体 |
+| LineBreaking.lean:616 | C4_forced_kept (sorry) | 証明本体 |
+| LineBreaking.lean:622 | C5_normal_fits (sorry) | 証明本体 |
+| LineBreaking.lean:631 | C6_overfull_without_fitting_candidate (sorry) | 証明本体 |
+| LineBreaking.lean:636 | C7_lone_box_overfull (sorry) | 証明本体 |
+| LineBreaking.lean:640 | C8_boxes_preserved (sorry) | 証明本体 |
+| LineBreaking.lean:648 | C9_marks_and_drops_apart (sorry) | 証明本体 |
 
 原稿変換では、Lean の環境で 9 個すべての公理の閉包に `sorryAx` があり、いずれも直接である。
 経由だけの定理と `admit` の使用はない。
