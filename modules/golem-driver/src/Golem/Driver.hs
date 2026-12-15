@@ -116,6 +116,7 @@ import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
+import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), changedDuring, findings, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
 import Golem.Preflight.View (FontView (..), View (..))
@@ -1019,11 +1020,15 @@ preflight po = do
       manuscripts <- readTargets (poRoot po) (ticketTargets redlinesBefore)
       let opts = (defaultOptions (poRoot po)) {optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po}
       (r, pdf, pageBleedInput, _) <- buildCore True opts
+      -- the files of the fonts embedded, for G09112 (root ADR 0676)
+      fontFiles <- case pdf of
+        Just (_, view, _) | ruFontTables rules /= LevelOff -> traverse (readFontFile (poRoot po)) (nub (map fvPath (vwFonts view)))
+        _ -> pure []
       (sources, bleed) <- case (pdf, pageBleedInput) of
         (Nothing, Nothing) -> independentBleed (optFiles opts) (brSources r)
         _ -> pure (brSources r, pageBleedInput)
       let (diagnostics, skipped) = case pdf of
-            Just (_, view, _) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view, [])
+            Just (_, view, _) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view <> fontTables rules (vwStyleSpan view) fontFiles, [])
             Nothing ->
               ( brDiagnostics r <> maybe [] (uncurry (checkBleed rules)) bleed,
                 [(name, "ページ情報を作れませんでした") | name <- pageChecks rules]
@@ -1033,6 +1038,10 @@ preflight po = do
       let (redlineDs, redlineSources) = redlineChecks (ruRedlines rules) sources (findings redlinesBefore manuscripts <> changedDuring redlinesBefore redlinesAfter)
           tagged = maybe (diagnostics <> redlineDs) (\name -> map (forNamedPdf name) (diagnostics <> redlineDs)) (poTarget po)
       pure (PreflightResult (sortDiagnostics tagged) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+
+-- | A font of style.toml with its bytes, or nothing when it cannot be read (root ADR 0676).
+readFontFile :: FilePath -> T.Text -> IO (T.Text, Maybe BS.ByteString)
+readFontFile root path = (path,) . either (\(_ :: IOException) -> Nothing) Just <$> try (BS.readFile (root </> T.unpack path))
 
 {- | The paths of .golem/redlines/ (root ADR 0678), each with its bytes or
 why it is not a ticket: a link, a directory, a file other than JSON, or
