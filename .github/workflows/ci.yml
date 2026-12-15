@@ -601,7 +601,7 @@ jobs:
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           scripts/gen-parser.sh
-          git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
+          git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-parser/test/MemoAllGrammar.hs
       # the modules that embed VERSION in golem-driver and docs/diagnostics.md in
       # golem-evaluate in place of Template Haskell, on tests-rest-a (docs/adr/0203,
       # root ADR 0434, root ADR 0457)
@@ -1370,6 +1370,7 @@ jobs:
             modules/**/*.hs
             !modules/golem-parser/src/Golem/Parser/Generated.hs
             !modules/golem-parser/test/StrippedGrammar.hs
+            !modules/golem-parser/test/MemoAllGrammar.hs
             !modules/golem-emet/src/Golem/Emet/Generated.hs
             !modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
@@ -1402,7 +1403,7 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       # -j checks the files on every core of the runner (docs/adr/0037)
-      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
+      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
 
   # The sample plugins and their helper crate (docs/adr/0106): the tests of
   # the crates, and the committed plugins/wasm/*.wasm are the bytes the

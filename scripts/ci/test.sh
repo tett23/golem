@@ -6074,7 +6074,9 @@ CC=$HERE/testdata/ci-checks
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
-    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|'
+    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|' |
+    # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
+    sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
   # root ADR 0670 adds the job of the line-breaking proof
   printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof
 } | LC_ALL=C sort >"$WORK/before"
