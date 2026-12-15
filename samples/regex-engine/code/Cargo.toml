@@ -1,0 +1,9 @@
+[package]
+name = "regex-book"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The regex engines built in the sample book 正規表現エンジンをつくる"
+license = "MIT"
+
+[dependencies]

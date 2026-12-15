@@ -1,0 +1,52 @@
+@master opener
+@nonumber
+# 参考文献
+
+@master body
+
+@bibliography
+
+@master opener
+@nonumber
+# 索引
+
+@master body
+
+@index
+
+@master titlepage
+@nonumber
+@notoc
+# 奥付
+
+@style colophon
+[strong: [= meta.title]]
+
+@style colophon
+形式言語からバックトラックまで
+
+@blank-line
+
+@printings
+
+@blank-line
+
+@style colophon
+著者：Golem samples
+
+@style colophon
+発行：[= meta.publisher]
+
+@style colophon
+組版：Golem
+
+@style colophon
+カバー、表紙、章扉の図：Emet で描画
+
+@style colophon
+書体：Noto Serif JP、Noto Sans JP、Source Serif 4、Source Sans 3、Source Code Pro
+
+@blank-line
+
+@style colophon
+本書の原稿とコードは、Golem のリポジトリの [code: samples/regex-engine/] にある。
