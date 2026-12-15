@@ -127,6 +127,22 @@ tests =
             (encoded, carried) = IR.runEnc (IR.encodeBlocks input)
         result <- S.call "import Golem.Block\nidentity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeBlocks carried sp result @?= Right input,
+      testCase "root ADR 0695 I1: keep an input table's rule row" $ do
+        let sp = S.callSpan
+            table = D.plainTable [D.AlignDefault] [[]] [[[]]]
+            kept = table {D.tableStyleName = Just "grid", D.tableRuleRow = True}
+            input = map (D.Block sp Nothing Nothing . D.TableBlock) [kept, table]
+            (encoded, carried) = IR.runEnc (IR.encodeBlocks input)
+        result <- S.call "import Golem.Block\nidentity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        IR.decodeFilterBlocks carried sp sp result @?= Right input,
+      testCase "root ADR 0695 I2: a new Emet table has no source rule row" $ do
+        let sp = S.callSpan
+            table = D.plainTable [D.AlignDefault] [[]] [[[]]]
+            old = D.Block sp Nothing Nothing (D.TableBlock table {D.tableStyleName = Just "grid", D.tableRuleRow = True})
+            (encoded, carried) = IR.runEnc (IR.encodeBlocks [old])
+            expected = [D.Block sp Nothing Nothing (D.TableBlock table)]
+        result <- S.call "import Golem.Block\nmake :: Blocks -> Blocks\nmake _ = [Block.TableBlock (Block.Table [Block.AlignDefault] [] Nothing False Nothing [[]] [[[]]])]\n" "make" [encoded] >>= S.ok
+        IR.decodeFilterBlocks carried sp sp result @?= Right expected,
       testCase "root ADR 0379 I1: Emet identity preserves both readings and formatting" $ do
         let sp = mkSpan (FileId 1) 0 1
             opts = D.defaultRubyOptions {D.roSide = D.RubyAfter, D.roSize = Just (D.RubySizeRelative (3 / 4))}

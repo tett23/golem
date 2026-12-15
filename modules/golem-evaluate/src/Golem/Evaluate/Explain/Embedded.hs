@@ -15166,7 +15166,7 @@ documentTexts =
           "二つ以上の行にまたがる結合したセルの領域の中でも改ページしないので、領域の行は、高さを足して一つの行として比べ、メッセージの番号は領域の最初の行とする（[root ADR 0636](../adr/0636-join-table-cells-and-break-lines-in-cells.md)）。",
           "キャプションの行を加えて初めて収まらなくなる場合は、このコードではなく [G07116](#g07116) である（[docs/adr/0262](../adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。",
           "",
-          "- メッセージ: `表の <番号> 行目が見出しの行とともに一ページに収まりません`。番号は表を書いた順に数え、[G07163](#g07163) と同じ数え方である（[root ADR 0637](../adr/0637-number-table-rows-in-diagnostics-as-written.md)）。`|` の表では見出しの行を 1 行目、区切りの行を 2 行目、本体の最初の行を 3 行目とし、`@table` の表では見出しの行を 1 行目、本体の最初の行を 2 行目とする。関数とプラグインが返す表では、見出しの行があれば、中身がすべて空でも 1 行目とし、無ければ本体の最初の行を 1 行目とする。Emet の関数かプラグインのフィルタが作り直した表は、`|` の表から作ったものでも、関数とプラグインが返す表として数える。自由な配置の実寸検査では `表の最小部分が段に収まりません`",
+          "- メッセージ: `表の <番号> 行目が見出しの行とともに一ページに収まりません`。番号は表を書いた順に数え、[G07163](#g07163) と同じ数え方である（[root ADR 0637](../adr/0637-number-table-rows-in-diagnostics-as-written.md)）。`|` の表では見出しの行を 1 行目、区切りの行を 2 行目、本体の最初の行を 3 行目とし、`@table` の表では見出しの行を 1 行目、本体の最初の行を 2 行目とする。関数とプラグインが返す表では、見出しの行があれば、中身がすべて空でも 1 行目とし、無ければ本体の最初の行を 1 行目とする。Emet の関数が入力から持ち越した表（`Block.inherit` で入力の表の隠れた欄を引き継いだ表を含む）は、`|` の表から作ったものなら区切りの行も数える（[root ADR 0695](../adr/0695-preserve-the-source-rule-row-through-emet.md)）。Emet が新しく作った表とプラグインのフィルタが作り直した表は、`|` の表から作ったものでも、関数とプラグインが返す表として数える。自由な配置の実寸検査では `表の最小部分が段に収まりません`",
           "- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset`）",
           "- ADR: [golem-driver ADR 0008](../golem-driver/adr/0008-pdf-tables.md)、[root ADR 0397](../adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)、[root ADR 0636](../adr/0636-join-table-cells-and-break-lines-in-cells.md)、[root ADR 0637](../adr/0637-number-table-rows-in-diagnostics-as-written.md)",
           "",

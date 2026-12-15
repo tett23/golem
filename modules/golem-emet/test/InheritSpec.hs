@@ -35,6 +35,8 @@ inheritSrc =
       "toText old = Inline.inherit old (Inline.Text \"abcde\")",
       "toOtherText :: Inline.Inline -> Inline.Inline",
       "toOtherText old = Inline.inherit old (Inline.Text \"xy\")",
+      "toTable :: Block.Block -> Block.Block",
+      "toTable old = Block.inherit old (Block.TableBlock (Block.Table [Block.AlignDefault, Block.AlignDefault] [] Nothing False Nothing [[], []] [[[], []]]))",
       "symbolName :: Symbol -> String",
       "symbolName s = Symbol.name s"
     ]
@@ -108,6 +110,13 @@ inheritTests =
         ws @?= []
         case r >>= first' . inlinesBack carried of
           Right [D.Text sp "xy"] -> plainSpan sp @?= mkSpan (FileId 1) 10 15
+          other -> assertFailure (show other),
+      testCase "root ADR 0695 I1: a table rebuilt with Block.inherit keeps the rule row and the table style of the input table" $ do
+        let old = D.Block (mkSpan (FileId 1) 0 10) Nothing Nothing (D.TableBlock (D.plainTable [D.AlignDefault] [[]] [[[]]]) {D.tableStyleName = Just "grid", D.tableRuleRow = True})
+        (r, ws, carried) <- callNodes "toTable" [IR.encodeBlocks [old]]
+        ws @?= []
+        case r >>= first' . blocksBack carried of
+          Right [D.Block sp _ _ (D.TableBlock t)] -> (plainSpan sp, length (D.tableAligns t), D.tableStyleName t, D.tableRuleRow t) @?= (mkSpan (FileId 1) 0 10, 2, Just "grid", True)
           other -> assertFailure (show other),
       testCase "root ADR 0608 I2: a paragraph a filter made as old gives the heading as it is, without a diagnostic" $ do
         (r, ws, _) <- callNodes "madeToHeading" []
