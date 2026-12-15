@@ -3,7 +3,6 @@ module Main (main) where
 import CborDecode (decodeDocument)
 import CborExprSpec qualified
 import CiteSpec qualified
-import FigureSourceSpec qualified
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Control.Exception (ErrorCall, evaluate, try)
@@ -12,6 +11,7 @@ import Data.ByteString qualified as BS
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import FigureSourceSpec qualified
 import FrameImageSpec qualified
 import Golem.Doc.Cbor
 import Golem.Doc.IR
