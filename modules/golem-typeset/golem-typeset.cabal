@@ -98,6 +98,7 @@ test-suite golem-typeset-test
     FitFigureSpec
     FontMetricsSpec
     GlyphRunsSpec
+    HeadingBoxSpec
     MemoSpec
     NoBreakProductSpec
     OpeningIndentSpec

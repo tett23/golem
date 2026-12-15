@@ -421,6 +421,8 @@ data PdfLayout = PdfLayout
     plTableCaptions :: !(Map Int CodeCaption),
     -- | the boxes of paragraphs by their ids (docs/adr/0271)
     plBoxes :: !(Map Int BoxInfo),
+    -- | what the box of each heading paints and its padding, by its first line (root ADR 0720)
+    plHeadingBoxes :: !(Map Int (BoxPaint, Sp)),
     {- | where each destination of a link inside the document is drawn
     (docs/adr/0267): the destinations of labels, headings, index marks and
     entries of the bibliography; those of notes are found from their marks
@@ -476,6 +478,8 @@ data Built = Built
     bTableCaptions :: Map Int CodeCaption,
     -- | the boxes by their ids (docs/adr/0271)
     bBoxes :: Map Int BoxInfo,
+    -- | what the box of each heading paints and its padding, by its first line (root ADR 0720)
+    bHeadingBoxes :: Map Int (BoxPaint, Sp),
     -- | where the destinations of links are drawn (docs/adr/0267)
     bDestAnchors :: Map LinkDest DestAnchor,
     {- | G07127: the captions whose indents leave no character, and G07144:

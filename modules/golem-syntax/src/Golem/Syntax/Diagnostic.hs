@@ -139,6 +139,7 @@ noticeCodes =
       "G07151", -- low effective resolution in a print PDF (root ADR 0548)
       "G07153", -- possible moiré in a halftoned figure (root ADR 0574)
       "G07155", -- the screen PDF shows the alternate colors of the plates (root ADR 0660)
+      "G07170", -- the box of a heading past the area of its grid lines (root ADR 0720)
       "G08008", -- code in the body role without [fonts.code] (golem-driver ADR 0017)
       "E02109" -- a binding of where of .emet that nothing uses (docs/adr/0160)
     ]

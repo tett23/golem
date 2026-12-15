@@ -185,6 +185,13 @@ everyNoticeProjects =
         ("a.gm", "@nonumber\n@figure images/low.jpg width=18pt alt=\"low\" halftone=press\n"),
         ("images/low.jpg", BS.toStrict (Jpeg.encodeDirectJpegAtQualityWithMetadata 100 mempty (Image.generateImage (\_ _ -> Image.PixelCMYK8 128 128 0 0) 8 8)))
       ]
+        <> fakeFontFiles,
+    -- root ADR 0720: the box of a heading past the grid line it takes (G07170)
+    \extra ->
+      [ ("manifest.toml", noticeManifest extra),
+        ("style.toml", withBodyFont (horizontalStyle <> "\n[color.swatches]\ngray = { cmyk = [0, 0, 0, 10] }\n\n[headings.2]\nbackground = \"gray\"\npadding = \"20pt\"\n")),
+        ("a.gm", TE.encodeUtf8 "## 節\n\n本文。\n")
+      ]
         <> fakeFontFiles
   ]
   where

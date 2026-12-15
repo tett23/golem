@@ -2,6 +2,7 @@ module Main (main) where
 
 import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
+import HeadingBoxSpec (headingBoxTests)
 import CcittSpec (ccittTests)
 import DakutenSpec (dakutenTests)
 import DropCapsSpec (dropCapsTests)
@@ -69,6 +70,7 @@ tests =
       testGroup "the fit of a tate-chu-yoko in its box (golem-driver ADR 0045)" tcyTests,
       testGroup "the shape and the colour of the wrap mark of inline code (golem-layout ADR 0042)" wrapMarkTests,
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
+      headingBoxTests,
       noBreakProductTests,
       positionEnumTests,
       openingIndentTests,

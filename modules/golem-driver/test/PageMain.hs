@@ -4,6 +4,7 @@ import AdjustOrderSpec (adjustOrderTests)
 import AlignSpaceSpec (alignSpaceTests)
 import AroundBlocksSpec (aroundBlocksTests)
 import BoxesSpec (boxesTests)
+import HeadingBoxesSpec (headingBoxesTests)
 import CaptionSidenoteIndentSpec (captionSidenoteIndentTests)
 import CaptionSidenoteParagraphsSpec (captionSidenoteParagraphsTests)
 import ChapterNotesSpec
@@ -81,6 +82,7 @@ tests =
       lineAdjustmentTests,
       adjustOrderTests,
       boxesTests,
+      headingBoxesTests,
       overflowTests,
       softHyphenTests,
       testGroup "verse (docs/adr ADR 0003)" verseTests,

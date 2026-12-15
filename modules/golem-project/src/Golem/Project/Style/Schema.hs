@@ -103,20 +103,23 @@ styleSchema =
         ]
     headingNode =
       NTable
-        [ ("paragraph-style", ref ParaStyles),
-          ("font", ref FontRoles),
-          ("size", dim),
-          ("number", str),
-          ("number-title-separator", str),
-          ("title-format", str),
-          ("page-break", enum pageBreakValues),
-          ("block-align", enum (map fst headingBlockAlignValues)),
-          ("lines", int),
-          -- retired (golem-driver ADR 0014): G03019
-          ("running-head", NRejected),
-          ("rule-before", ruleOrFalseNode),
-          ("rule-after", ruleOrFalseNode)
-        ]
+        ( [ ("paragraph-style", ref ParaStyles),
+            ("font", ref FontRoles),
+            ("size", dim),
+            ("number", str),
+            ("number-title-separator", str),
+            ("title-format", str),
+            ("page-break", enum pageBreakValues),
+            ("block-align", enum (map fst headingBlockAlignValues)),
+            ("lines", int),
+            -- retired (golem-driver ADR 0014): G03019
+            ("running-head", NRejected),
+            ("rule-before", ruleOrFalseNode),
+            ("rule-after", ruleOrFalseNode)
+          ]
+            -- the box (root ADR 0720)
+            <> boxNodes
+        )
     compositionNode =
       NTable
         [ ("keep-parts", enum keepPartsValues),
@@ -347,15 +350,8 @@ paraStyleNode =
         ("fit-characters", int)
       ]
         <> featureNodes
-        <> [ ("background", NEither [ref Swatches, NValue LFalse]),
-             ("padding", dim),
-             ("border", NEither [ref Swatches, NValue LFalse]),
-             ("border-width", dim),
-             -- the box (docs/adr/0271)
-             ("border-style", enum ["solid", "dashed", "dotted"]),
-             ("border-radius", dim),
-             ("border-sides", NArray (enum boxSideValues)),
-             ("rule-before", ruleOrFalseNode),
+        <> boxNodes
+        <> [ ("rule-before", ruleOrFalseNode),
              ("rule-after", ruleOrFalseNode),
              ("features", features)
            ]
@@ -384,6 +380,18 @@ separatorNode =
       ("function", str),
       ("command", str)
     ]
+
+-- | The keys of 'boxKeysOf': the box of a paragraph style (docs/adr/0271) or a heading (root ADR 0720).
+boxNodes :: [(Text, Node)]
+boxNodes =
+  [ ("background", NEither [ref Swatches, NValue LFalse]),
+    ("padding", dim),
+    ("border", NEither [ref Swatches, NValue LFalse]),
+    ("border-width", dim),
+    ("border-style", enum ["solid", "dashed", "dotted"]),
+    ("border-radius", dim),
+    ("border-sides", NArray (enum boxSideValues))
+  ]
 
 -- | The keys of 'featureKeysOf'.
 featureNodes :: [(Text, Node)]
