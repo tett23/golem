@@ -24,6 +24,7 @@ import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
 import FrameImagesSpec qualified
+import ColumnSetsSpec qualified
 import FrameLinksSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
@@ -1120,6 +1121,7 @@ tests =
       NamedPdfSpec.tests,
       KinsokuSetsSpec.tests,
       FrameLinksSpec.tests,
+      ColumnSetsSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
       FilesSpec.tests,

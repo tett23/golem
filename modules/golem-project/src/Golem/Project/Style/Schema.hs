@@ -74,6 +74,8 @@ styleSchema =
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
+      -- the named sets of columns (root ADR 0717)
+      ("column-sets", NNamed Nothing (NTable [("columns", int), ("column-gap", dim)])),
       ("code", codeNode),
       ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)])
     ]

@@ -77,6 +77,7 @@ test-suite golem-project-test
                     BibliographyRequirementsSpec
                     BibliographyStyleSpec
                     ColophonSpec
+                    ColumnSetsSpec
                     FramesSpec
                     FrameImagesSpec
                     MasterPagesSpec

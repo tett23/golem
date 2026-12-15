@@ -206,7 +206,7 @@ parseStyle fid src = do
     Right tab -> do
       (resolved, values) <- either (Left . pure) Right (resolveStyleValues fid src tab)
       (,values) <$> either (Left . map akiCode) Right (decodeStrictTableWith styleSchema codeAt fid src resolved)
-  let s = sited s0 {stIndex = (\ix -> ix {ixColumnsAt = columnsAt}) <$> stIndex s0, stLayoutValues = names}
+  let s = sited s0 {stIndex = (\ix -> ix {ixColumnsAt = columnsAt}) <$> stIndex s0, stColumnSets = Map.mapWithKey (\n cs -> cs {cssColumnsAt = setColumnsAt n}) (stColumnSets s0), stLayoutValues = names}
   -- the same code and message once, at the path that comes first (golem-project ADR 0008);
   -- missing heading references and anchor problems are per value instead (root ADR 0468 I5, root ADR 0571)
   case nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s] of
@@ -242,6 +242,8 @@ parseStyle fid src = do
       ]
     -- where the value of [index] columns starts, for G07044 (docs/adr ADR 0025)
     columnsAt = spanStart (at [ScopeKey "index", ScopeKey "columns"])
+    -- where the value of columns of a set of columns starts, for G07156 and G07001 (root ADR 0717)
+    setColumnsAt n = spanStart (at [ScopeKey "column-sets", ScopeKey n, ScopeKey "columns"])
     -- an aki amount wrong in any key is G03020 (docs/adr ADR 0019)
     akiCode d
       | akiError "" `T.isPrefixOf` diagMessage d = d {diagCode = DiagnosticCode "G03020"}
@@ -259,6 +261,8 @@ parseStyle fid src = do
       ScopeKey "frame-links" : _ : ScopeKey "next" : _ -> "G03390"
       -- the values of [index] are G03025, an unknown key G03006 (docs/adr ADR 0025)
       ScopeKey "index" : ScopeKey k : _ | k `elem` ["columns", "column-gap", "section-headings"] -> "G03025"
+      -- the values of a set of columns are G03399, an unknown key G03006 (root ADR 0717)
+      ScopeKey "column-sets" : _ : ScopeKey k : _ | k `elem` ["columns", "column-gap"] -> "G03399"
       -- the contents of a running head are G03014, the retired running-head of a heading G03019 (golem-driver ADR 0014)
       ScopeKey "masters" : _ : ScopeKey "running-head" : ScopeKey k : _ | k `elem` ["content", "even", "odd"] -> "G03014"
       -- an unknown position of a running head or a folio is G03018 (golem-driver ADR 0016)
@@ -295,6 +299,7 @@ styleChecks owner s =
     <> ruleStyleChecks s
     <> singlePageChecks s
     <> frameChecks s
+    <> columnSetChecks s
     <> frameLinkChecks s
     <> masterChecks s
     <> pathChecks s
@@ -432,7 +437,7 @@ numberFormatChecks s =
 -- | G03006: the names of the character and paragraph styles.
 styleNameChecks :: Style -> [(Text, Text, [Scope], Text)]
 styleNameChecks s =
-  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)), not (validStyleName n)]
+  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)) <> map ("column-sets",) (Map.keys (stColumnSets s)), not (validStyleName n)]
 
 separatorChecks :: Style -> [(Text, Text, [Scope], Text)]
 separatorChecks s =
@@ -935,6 +940,14 @@ frameChecks s =
          isJust (frText f),
          isJust (frImage f)
        ]
+
+-- | G03399: a set of columns of [column-sets] without columns, at its table (root ADR 0717).
+columnSetChecks :: Style -> [(Text, Text, [Scope], Text)]
+columnSetChecks s =
+  [ ("G03399", "", styleKeys ["column-sets", n], "[column-sets] の段組みに columns がありません: " <> n)
+  | (n, cs) <- Map.toList (stColumnSets s),
+    cssColumns cs == 0
+  ]
 
 {- | The checks of [frame-links] (root ADR 0674), each at its value: a
 name of a link or its next that [frames] does not have (G03390), a link
