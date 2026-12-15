@@ -1,5 +1,6 @@
--- | Platform-independent IEEE 754 Double transcendental functions (root ADR 0642).
--- Avoids platform libm so native and wasm32 produce identical coordinates.
+{- | Platform-independent IEEE 754 Double transcendental functions (root ADR 0642).
+Avoids platform libm so native and wasm32 produce identical coordinates.
+-}
 module Golem.Tikz.Math
   ( piD,
     eD,

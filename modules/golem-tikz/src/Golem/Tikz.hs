@@ -509,16 +509,18 @@ applyKV env o (k, mv) = case k of
   "outer color" -> (\c -> o {oShade = Just sh {shKind = "radial", shOuter = c}}) <$> color v
   "ball color" -> (\c -> o {oShade = Just sh {shKind = "ball", shBall = c}}) <$> color v
   "use as bounding box" -> pure o {oUseBB = True}
-  "line cap" -> (\c -> o {oCap = Just c}) <$> case v of
-    "round" -> pure CapRound
-    "rect" -> pure CapSquare
-    "butt" -> pure CapButt
-    _ -> Left ("G08812: TikZ の line cap を知りません: " <> v)
-  "line join" -> (\j -> o {oJoin = Just j}) <$> case v of
-    "round" -> pure JoinRound
-    "bevel" -> pure JoinBevel
-    "miter" -> pure JoinMiter
-    _ -> Left ("G08812: TikZ の line join を知りません: " <> v)
+  "line cap" ->
+    (\c -> o {oCap = Just c}) <$> case v of
+      "round" -> pure TikzCapRound
+      "rect" -> pure TikzCapSquare
+      "butt" -> pure TikzCapButt
+      _ -> Left ("G08812: TikZ の line cap を知りません: " <> v)
+  "line join" ->
+    (\j -> o {oJoin = Just j}) <$> case v of
+      "round" -> pure TikzJoinRound
+      "bevel" -> pure TikzJoinBevel
+      "miter" -> pure TikzJoinMiter
+      _ -> Left ("G08812: TikZ の line join を知りません: " <> v)
   "preaction" -> pure o {oPre = Just (parseKVs (unbrace v))}
   -- transforms
   "shift" -> do
@@ -811,7 +813,7 @@ toFigureItems out clipSegs = \case
   DPath pa segs
     | not (null segs),
       isJust (paFill pa) || isJust (paStroke pa) ->
-        let ls = LineStyle (fst (paDash pa)) (snd (paDash pa)) (fromMaybe CapButt (paCap pa)) (fromMaybe JoinMiter (paJoin pa))
+        let ls = LineStyle (fst (paDash pa)) (snd (paDash pa)) (fromMaybe TikzCapButt (paCap pa)) (fromMaybe TikzJoinMiter (paJoin pa))
             opacity = min (paFillA pa) (paStrokeA pa)
          in [PathItem (TikzPath (map convSeg segs) (paStroke pa) (paFill pa) (paWidth pa) ls opacity clipSegs)]
     | otherwise -> []
@@ -830,7 +832,7 @@ toFigureItems out clipSegs = \case
                 Nothing
                 (Just col)
                 0
-                (LineStyle [] 0 CapButt JoinMiter)
+                (LineStyle [] 0 TikzCapButt TikzJoinMiter)
                 1
                 clipSegs
             )
@@ -990,10 +992,11 @@ foreachOpts o = traverse one (parseKVs o)
           (t, _) -> pure (FEvaluate (cs v) (cs t) (cs v))
         (v, _) -> pure (FEvaluate (cs v) (cs v) (cs v))
       ("remember", Just e) -> case T.breakOn " as " e of
-        (v, rest) | not (T.null rest) ->
-          let (t, ini) = T.breakOn "(initially" (T.drop 4 rest)
-              initial = T.strip (fromMaybe "" (T.stripSuffix ")" (T.strip (T.drop 10 ini))))
-           in pure (FRemember (cs v) (cs t) initial)
+        (v, rest)
+          | not (T.null rest) ->
+              let (t, ini) = T.breakOn "(initially" (T.drop 4 rest)
+                  initial = T.strip (fromMaybe "" (T.stripSuffix ")" (T.strip (T.drop 10 ini))))
+               in pure (FRemember (cs v) (cs t) initial)
         _ -> Left ("\\foreach の remember は \\x as \\y と書きます: " <> e)
       (k, v) -> Left ("\\foreach のオプションを知りません: " <> k <> maybe "" ("=" <>) v)
     cs c = "\\" <> fromMaybe (T.strip c) (T.stripPrefix "\\" (T.strip c))
@@ -1174,7 +1177,7 @@ paintPath env opts segs0 =
               inner > 0,
               null (fst dash),
               oDrawA opts == 1,
-              maybe True (== CapButt) (oCap opts) ->
+              maybe True (== TikzCapButt) (oCap opts) ->
                 [DDoubleLine c dc lw inner start end]
             | otherwise -> [DPath (base outerW c dash) lineSegs, DPath (base inner dc ([], 0)) lineSegs]
    in if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else []
@@ -1207,7 +1210,7 @@ paintPath env opts segs0 =
           segsB = shortenStart startBack startA (shortenEnd endBack startA segsA)
           draw = \case
             Filled ss -> DPath (Paint (Just c) Nothing lw ([], 0) (oDrawA opts) 1 Nothing Nothing) ss
-            Stroked w ss -> DPath (Paint Nothing (Just c) w ([], 0) 1 (oDrawA opts) (Just CapRound) (Just JoinRound)) ss
+            Stroked w ss -> DPath (Paint Nothing (Just c) w ([], 0) 1 (oDrawA opts) (Just TikzCapRound) (Just TikzJoinRound)) ss
        in (segsB, map draw (endShapes <> startShapes))
     pairs s = zip (scanl segEnd (0, 0) s) s
     lastDrawn s = case reverse [(p0, sg) | (p0, sg) <- pairs s, isDrawnSeg sg] of
@@ -1364,7 +1367,8 @@ buildPath env st0 opts src = do
             d <- vecOf env frame c
             let p = add (fromMaybe (0, 0) (psCur ps)) d
             go st (moveTo ps p Nothing) rest'
-        | Just rest <- T.stripPrefix "+" t, Just ('(', _) <- T.uncons (T.stripStart rest) -> do
+        | Just rest <- T.stripPrefix "+" t,
+          Just ('(', _) <- T.uncons (T.stripStart rest) -> do
             (c, rest') <- coordText (T.stripStart rest)
             d <- vecOf env frame c
             go st (moveTo ps (add (fromMaybe (0, 0) (psCur ps)) d) Nothing) rest'
@@ -1375,11 +1379,13 @@ buildPath env st0 opts src = do
         | Just rest <- T.stripPrefix "--" t -> lineOp st ps KLine opts rest
         | Just rest <- T.stripPrefix "-|" t -> lineOp st ps KHV opts rest
         | Just rest <- T.stripPrefix "|-" t -> lineOp st ps KVH opts rest
-        | Just rest <- T.stripPrefix "to" t, startsOp rest -> do
+        | Just rest <- T.stripPrefix "to" t,
+          startsOp rest -> do
             let (o, r1) = bracket (T.stripStart rest)
             topts <- subOpts st o
             lineOp st ps KToOp topts r1
-        | Just rest <- T.stripPrefix "edge" t, startsOp rest -> do
+        | Just rest <- T.stripPrefix "edge" t,
+          startsOp rest -> do
             let (o, r1) = bracket (T.stripStart rest)
             eopts <- subOpts st ("every edge," <> o)
             (st', edgePs) <- lineOp' st ps {psSegs = maybe [] (\p -> [SMove p]) (psCur ps), psAfter = []} KToOp eopts r1
@@ -1681,7 +1687,8 @@ nodeSpec' isCoord = go (NodeSpec [] Nothing Nothing "" isCoord False) . T.stripS
         (txt, rest) <- braced t
         pure (spec {nsText = txt}, rest)
       _
-        | Just rest <- T.stripPrefix "at" t, startsCoord rest -> do
+        | Just rest <- T.stripPrefix "at" t,
+          startsCoord rest -> do
             (c, rest') <- coordText (T.stripStart rest)
             go spec {nsAt = Just c} (T.stripStart rest')
         | isCoord -> pure (spec, t)
@@ -1713,9 +1720,10 @@ placeNode env st frame base spec cur piece = do
         _ -> fromMaybe (0, 0) cur
       tangent = (\(pc, t) -> tangentAt pc t) <$> onPiece
       autoAnchor = case tangent of
-        Just (dx, dy) | oAuto o && isNothing (oAnchor o) && isNothing (oPlace o) ->
-          let nrm = if oSwap o then (dy, negate dx) else (negate dy, dx)
-           in Just (compassAnchor (angleOf (0, 0) nrm + 180))
+        Just (dx, dy)
+          | oAuto o && isNothing (oAnchor o) && isNothing (oPlace o) ->
+              let nrm = if oSwap o then (dy, negate dx) else (negate dy, dx)
+               in Just (compassAnchor (angleOf (0, 0) nrm + 180))
         _ -> Nothing
       rot = case tangent of
         Just (dx, dy) | oSloped o -> let a = atan2D dy dx * 180 / piD in if a > 90 then a - 180 else if a < -90 then a + 180 else a

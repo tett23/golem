@@ -109,8 +109,16 @@ axisSource fs sizeOf o body = do
       frame
         | noLines = ""
         | middle || leftLines =
-            "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] " <> at xa xAxisY <> " -- " <> at' (px xb + 6) (py xAxisY) <> ";\n"
-              <> "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] " <> at yAxisX ya <> " -- " <> at' (px yAxisX) (py yb + 6) <> ";\n"
+            "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] "
+              <> at xa xAxisY
+              <> " -- "
+              <> at' (px xb + 6) (py xAxisY)
+              <> ";\n"
+              <> "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] "
+              <> at yAxisX ya
+              <> " -- "
+              <> at' (px yAxisX) (py yb + 6)
+              <> ";\n"
         | otherwise = "\\draw[line width=0.4pt] " <> at xa ya <> " rectangle " <> at xb yb <> ";\n"
       ticks
         | noLines = ""
@@ -164,7 +172,15 @@ axisSource fs sizeOf o body = do
         if null others
           then ""
           else
-            "\\begin{scope}[x={(" <> num sx <> "pt,0pt)}, y={(0pt," <> num sy <> "pt)}, shift={(" <> num (negate (xa * sx)) <> "pt," <> num (negate (ya * sy)) <> "pt)}]\n"
+            "\\begin{scope}[x={("
+              <> num sx
+              <> "pt,0pt)}, y={(0pt,"
+              <> num sy
+              <> "pt)}, shift={("
+              <> num (negate (xa * sx))
+              <> "pt,"
+              <> num (negate (ya * sy))
+              <> "pt)}]\n"
               <> T.concat [s <> ";\n" | s <- reverse others]
               <> "\\end{scope}\n"
       legendPlots = filter (not . plForget) (reverse plots)
