@@ -1,9 +1,13 @@
 {- | Conversion from the peg-hs syntax tree to the Golem CST
 (golem-parser ADR 0002). Rules without a Golem kind are flattened, so
-the text of the tree is preserved.
+the text of the tree is preserved. The conversion reads the green tree,
+whose kinds, child order and token texts are all it needs (golem-parser
+ADR 0016).
 -}
 module Golem.Parser.Convert
   ( convert,
+    kindForRule,
+    kindForToken,
   )
 where
 
@@ -129,14 +133,14 @@ kindForToken = \case
 -- | Converts the root, which is always the File rule.
 convert :: P.SyntaxNode -> Node
 convert root
-  | nameOfSyntaxKind (P.syntaxKind root) == "File" = node NFile (children root)
-  | otherwise = node NFile (element (P.NodeElement root))
+  | nameOfSyntaxKind (P.greenNodeKind green) == "File" = node NFile (children green)
+  | otherwise = node NFile (nodeElement green)
   where
-    children n = concatMap element (P.syntaxChildrenWithTokens n)
+    green = P.syntaxGreen root
+    children n = concatMap (element . snd) (P.greenNodeChildren n)
     element = \case
-      P.TokenElement t -> [token (kindForToken (nameOfSyntaxKind (P.tokenKind t))) (P.tokenText t)]
-      P.NodeElement m ->
-        let name = nameOfSyntaxKind (P.syntaxKind m)
-         in case kindForRule name of
-              Just k -> [ElemNode (node k (children m))]
-              Nothing -> children m
+      P.GreenTokenElement t -> [token (kindForToken (nameOfSyntaxKind (P.greenTokenKind t))) (P.greenTokenText t)]
+      P.GreenNodeElement m -> nodeElement m
+    nodeElement m = case kindForRule (nameOfSyntaxKind (P.greenNodeKind m)) of
+      Just k -> [ElemNode (node k (children m))]
+      Nothing -> children m
