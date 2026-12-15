@@ -154,7 +154,8 @@ cmapProblems :: (ByteString, Int) -> [TableProblem]
 cmapProblems (cmap, n) = case u16 cmap 2 of
   Nothing -> [violation "cmap" "表が短すぎます"]
   Just count ->
-    take 1
+    take
+      1
       [ mismatch "cmap" "対応先のグリフがありません" ("<" <> tshow n) (tshow g)
       | o <- nub (mapMaybe (\k -> u32 cmap (4 + 8 * k + 4)) [0 .. count - 1]),
         g <- targets (BS.drop o cmap),
