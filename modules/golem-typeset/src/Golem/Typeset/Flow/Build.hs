@@ -55,9 +55,9 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
-import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
+import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
 import Golem.Syntax
-import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes)
+import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes, headingBoxAcross, headingBoxInArea)
 import Golem.Typeset.Flow.Figures
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Geometry
@@ -193,7 +193,7 @@ numberPages (Settled inp geom built0 pages) =
       tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
    in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
         [] ->
-          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
+          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
               -- the text frames, once, on the settled pages (root ADR 0438)
               (frameErrors0, frameWarnings, frames) = layoutFrames inp geom (bFrameImages built0) layout0
               frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
@@ -934,12 +934,8 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
         | topParagraph u,
           uParaStyle u /= Just "code",
           hasBox d ->
-            let size = lkSize (uLook u)
-                pad = dimToSp size (fromMaybe (Zw (1 % 2)) (psPadding d))
-                w = dimToSp size (fromMaybe (Abs 16384) (psBorderWidth d))
-                sides = [x | x <- [minBound .. maxBound], x `elem` fromMaybe [minBound .. maxBound] (psBorderSides d)]
-                ub = UnitBox (join (psBackground d)) pad (join (psBorder d)) w (borderStyleAt w (fromMaybe RuleSolid (psBorderStyle d))) sides (maybe 0 (dimToSp size) (psBorderRadius d)) s e
-                (s', e') = boxLineRange s e pad
+            let ub = unitBoxOf (lkSize (uLook u)) d s e
+                (s', e') = boxLineRange s e (ubPadding ub)
              in u {uKind = UPara (Indent s' f e' a), uBox = Just ub}
       _ -> u
     -- R = W + 2fs of the entries of the table of contents, of the depth of @toc, in the style of its document (docs/adr/0264)
@@ -964,6 +960,18 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
           UTerm _ -> u {uKind = UTerm (Indent (listsOuter widths u) 0 0 ParaLeftJustified)}
           UCode _ code -> u {uKind = UCode (listsOuter widths u) code}
           _ -> u
+
+{- | The box of the keys of a box of a paragraph style (docs/adr/0271)
+or a heading (root ADR 0720) at a size, from the indent to the end indent:
+the padding 0.5zw and the width of the border 0.25pt unless written, zw
+at the size.
+-}
+unitBoxOf :: Sp -> ParaStyleDef -> Sp -> Sp -> UnitBox
+unitBoxOf size d s e =
+  let pad = dimToSp size (fromMaybe (Zw (1 % 2)) (psPadding d))
+      w = dimToSp size (fromMaybe (Abs 16384) (psBorderWidth d))
+      sides = [x | x <- [minBound .. maxBound], x `elem` fromMaybe [minBound .. maxBound] (psBorderSides d)]
+   in UnitBox (join (psBackground d)) pad (join (psBorder d)) w (borderStyleAt w (fromMaybe RuleSolid (psBorderStyle d))) sides (maybe 0 (dimToSp size) (psBorderRadius d)) s e
 
 {- | G07144 of a book as its layout gives it (root ADR 0466), without the
 pages: for golem check, which does not lay out the book. The input is
@@ -1681,7 +1689,37 @@ numberComposedFlow inp geom fe units widths composed =
           ]
       pitches = Map.fromList (ordinaryPitches <> concat wrappedPitches)
       padding = Map.map (ubPadding . snd) (nuBoxes numbered)
-   in Built flow' (nuLines numbered) (nuFigures numbered) (nuHeadings numbered) (nuErrors numbered) (nuTableLines numbered) (nuTables numbered) (nuHeadingSpans numbered) (nuTocLines numbered) lineFiles codeInfos (codeNotices <> figureNotices) lineSpans ruledInfos separatorLines headingNames units fe composed widths (nuTableCaptions numbered) boxes (destAnchors (piBook inp) units unitFirsts (nuFigures numbered) (nuHeadingSpans numbered) flow') captionWarnings pitches padding (nuWrappedBefore numbered) Nothing unitFirsts (markBookParts (compKeepParts (stComposition (piStyle inp))) units unitFirsts flow') Map.empty Map.empty
+      {- the box of each heading of [headings.<l>] that has one, by its first
+      line: what it paints and its padding, zw at the size of the heading
+      (root ADR 0720) -}
+      headingBoxes =
+        Map.fromList
+          [ (firstId, (bxPaint (boxInfoOf (uStyle u) "" ub firstId firstId), ubPadding ub))
+          | (i, u) <- units,
+            UHeading l _ _ <- [uKind u],
+            Just h <- [Map.lookup l (stHeadings (uStyle u))],
+            let d = headingBoxDef h,
+            hasBox d,
+            let ub = unitBoxOf (lkSize (uLook u)) d 0 0,
+            Just firstId <- [Map.lookup i unitFirsts]
+          ]
+      {- G07170: the box of a heading past the area of the grid lines the
+      heading takes, from the start of the line box of the first to the end
+      of that of the last; the box is drawn as it is (root ADR 0720) -}
+      gridLead = if free then faceOffset (pgLinePitch geom) (pgFontSize geom) else Sp (unSp (pgLinePitch geom - pgFontSize geom) `div` 2)
+      headingBoxNotices =
+        [ notice "G07170" (uSpan u) ("見出しの囲みが行取りの領域からはみ出します（" <> name <> "）")
+        | (i, u) <- units,
+          Just name <- [headingName (uKind u)],
+          Just firstId <- [Map.lookup i unitFirsts],
+          Just (_, pad) <- [Map.lookup firstId headingBoxes],
+          Just hb <- [Map.lookup firstId (nuHeadings numbered)],
+          Just c <- [Map.lookup i singles],
+          let m = length (cLines c),
+          Just sl <- [Map.lookup (firstId + max 0 (m - 1)) (nuLines numbered)],
+          not (headingBoxInArea (negate gridLead, fromIntegral (hbSpan hb) * pgLinePitch geom) (headingBoxAcross (hbOffset hb) (hbPitch hb) m (slSize sl) pad))
+        ]
+   in Built flow' (nuLines numbered) (nuFigures numbered) (nuHeadings numbered) (nuErrors numbered) (nuTableLines numbered) (nuTables numbered) (nuHeadingSpans numbered) (nuTocLines numbered) lineFiles codeInfos (codeNotices <> figureNotices <> headingBoxNotices) lineSpans ruledInfos separatorLines headingNames units fe composed widths (nuTableCaptions numbered) boxes headingBoxes (destAnchors (piBook inp) units unitFirsts (nuFigures numbered) (nuHeadingSpans numbered) flow') captionWarnings pitches padding (nuWrappedBefore numbered) Nothing unitFirsts (markBookParts (compKeepParts (stComposition (piStyle inp))) units unitFirsts flow') Map.empty Map.empty
 
 {- | Rebreak only unconsumed original items. The positions returned by the
 breaker stay in the original item coordinate system, so discarded glue,
