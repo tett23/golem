@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 -- | Project font licensing for standalone builds (root ADR 0592).
 module Golem.Cli.FontLicense
   ( FontLicenseOptions (..),
@@ -6,37 +8,40 @@ module Golem.Cli.FontLicense
   )
 where
 
+import Control.Exception (IOException, try)
+import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text.Encoding qualified as TE
+import Golem.Driver
+import Golem.Project.Manifest (manifestCheckFontLicenses, parseManifest)
+import Golem.Project.Paths (resolveInRoot)
+import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSpan)
+import System.FilePath ((</>))
+#if !defined(mingw32_HOST_OS)
 import Control.Concurrent (forkFinally, newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (IOException, bracket, throwIO, try)
+import Control.Exception (bracket, throwIO)
 import Control.Monad (forM, forM_, unless)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
-import Data.ByteString qualified as BS
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (nub, (\\))
-import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isNothing)
-import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Text.Encoding qualified as TE
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 import GHC.Foreign (withCString)
 import GHC.IO.Encoding (getFileSystemEncoding)
-import Golem.Driver
-import Golem.Project.Manifest (manifestCheckFontLicenses, parseManifest)
-import Golem.Project.Paths (resolveInRoot)
-import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSpan)
 import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, listDirectory)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
 import System.IO.Error (isDoesNotExistError)
 import System.IO.Temp (withTempDirectory)
 import System.Posix.Files (FileStatus, getSymbolicLinkStatus, isDirectory, isRegularFile)
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 import System.Process (CreateProcess (..), StdStream (CreatePipe, NoStream), proc, waitForProcess, withCreateProcess)
+#endif
 
 data FontLicenseOptions = FontLicenseOptions
   { checkFonts :: !Bool,
@@ -52,6 +57,14 @@ fontCheckConfigured root =
       readResult <- try @IOException (BS.readFile (root </> path))
       pure $ either (const False) (either (const False) manifestCheckFontLicenses . parseManifest (FileId 0) . TE.decodeUtf8Lenient) readResult
 
+failure :: Text -> Diagnostic
+failure = diagnostic "G08126" Error (mkSpan (FileId 0) 0 0)
+
+#if defined(mingw32_HOST_OS)
+buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
+buildWithKtav _ _ =
+  pure (BuildResult [failure "Windows ではスタンドアロンビルドのフォント許諾公開に対応していません"] Map.empty [])
+#else
 buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
 buildWithKtav ktav opts =
   try @IOException checked >>= \case
@@ -86,9 +99,6 @@ buildWithKtav ktav opts =
           result <- buildWithFontApprovalAndPublish stage verify prepare opts
           (reasons, _) <- readIORef approved
           pure result {brDiagnostics = brDiagnostics result <> reasons}
-
-failure :: Text -> Diagnostic
-failure = diagnostic "G08126" Error (mkSpan (FileId 0) 0 0)
 
 fontMessage :: PlannedFont -> Text -> Text
 fontMessage font why = pfTarget font <> " " <> T.pack (pfPath font) <> "（フェイス " <> T.pack (show (pfFace font)) <> "）: " <> why
@@ -236,3 +246,4 @@ withProjectLock path action = bracket (openFd path ReadOnly defaultFileFlags) cl
 foreign import ccall safe "golem_lock_font_output" lockDirectory :: CInt -> IO CInt
 
 foreign import ccall safe "golem_replace_font_output" replaceOutput :: CString -> CString -> CInt -> IO CInt
+#endif
