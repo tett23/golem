@@ -2661,27 +2661,27 @@ headingBoxStyleTests =
         s <- styleOf (swatches <> "\n[paragraph-styles.boxed]\nbackground = \"gray\"\n\n[headings.2]\nparagraph-style = \"boxed\"\n")
         hasBox . headingBoxDef <$> Map.lookup 2 (stHeadings s) @?= Just False
         (headingParaStyle s 2 >>= psBackground) @?= Nothing,
-      testCase "root ADR 0720 I6: a box with rule-before or rule-after in [headings.<l>] is G03006" $ do
+      testCase "root ADR 0720 I6: a box with rule-before or rule-after in [headings.<l>] is G03144" $ do
         let r = parseStyle (FileId 0) (swatches <> "\n[headings.2]\nbackground = \"gray\"\nrule-after = { weight = \"1pt\" }\n")
-        codes r @?= ["G03006"]
+        codes r @?= ["G03144"]
         messages r @?= ["見出し 2 には囲みと罫線を一緒に書けません"]
-        codes (parseStyle (FileId 0) (swatches <> "\n[headings.3]\nborder = \"black\"\nrule-before = { weight = \"1pt\" }\n")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) (swatches <> "\n[headings.3]\nborder = \"black\"\nrule-before = { weight = \"1pt\" }\n")) @?= ["G03144"]
         -- false is no rule, and the five keys without a background or a border are no box
         codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\nbackground = \"gray\"\nrule-after = false\n")) @?= []
         codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\npadding = \"1zw\"\nrule-after = { weight = \"1pt\" }\n")) @?= [],
-      testCase "root ADR 0720 I6: the values of the keys are wrong as those of a paragraph style are (G03006)" $ do
+      testCase "root ADR 0720 I6: the values of the keys are wrong as those of a paragraph style are" $ do
         forM_
-          [ "padding = \"-1zw\"",
-            "border-radius = \"-1pt\"",
-            "border-width = \"1zw\"",
-            "border-width = \"-1pt\"",
-            "border-style = \"double\"",
-            "border-sides = []",
-            "border-sides = [\"start\", \"start\"]",
-            "border-sides = [\"top\"]",
-            "background = true"
+          [ ("padding = \"-1zw\"", "G03143"),
+            ("border-radius = \"-1pt\"", "G03143"),
+            ("border-width = \"1zw\"", "G03006"),
+            ("border-width = \"-1pt\"", "G03143"),
+            ("border-style = \"double\"", "G03006"),
+            ("border-sides = []", "G03006"),
+            ("border-sides = [\"start\", \"start\"]", "G03006"),
+            ("border-sides = [\"top\"]", "G03006"),
+            ("background = true", "G03006")
           ]
-          $ \kv -> (kv, codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\n" <> kv <> "\n"))) @?= (kv, ["G03006"]),
+          $ \(kv, expected) -> (kv, codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\n" <> kv <> "\n"))) @?= (kv, [expected]),
       testCase "root ADR 0720 I6: a swatch of the background or the border of a heading that is not there is G03013" $ do
         codes (parseStyle (FileId 0) "[headings.2]\nbackground = \"nope\"\n") @?= ["G03013"]
         codes (parseStyle (FileId 0) "[headings.4]\nborder = \"nope\"\n") @?= ["G03013"]
