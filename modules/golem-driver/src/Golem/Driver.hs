@@ -1021,14 +1021,14 @@ preflight po = do
       let opts = (defaultOptions (poRoot po)) {optTargets = Just [maybe TargetPdf TargetNamedPdf (poTarget po)], optProfile = Prod, optMarks = poMarks po, optFonts = poFonts po, optParallel = poParallel po}
       (r, pdf, pageBleedInput, _) <- buildCore True opts
       -- the files of the fonts embedded, for G09112 (root ADR 0676)
-      fontFiles <- case pdf of
+      embeddedFonts <- case pdf of
         Just (_, view, _) | ruFontTables rules /= LevelOff -> traverse (readFontFile (poRoot po)) (nub (map fvPath (vwFonts view)))
         _ -> pure []
       (sources, bleed) <- case (pdf, pageBleedInput) of
         (Nothing, Nothing) -> independentBleed (optFiles opts) (brSources r)
         _ -> pure (brSources r, pageBleedInput)
       let (diagnostics, skipped) = case pdf of
-            Just (_, view, _) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view <> fontTables rules (vwStyleSpan view) fontFiles, [])
+            Just (_, view, _) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view <> fontTables rules (vwStyleSpan view) embeddedFonts, [])
             Nothing ->
               ( brDiagnostics r <> maybe [] (uncurry (checkBleed rules)) bleed,
                 [(name, "ページ情報を作れませんでした") | name <- pageChecks rules]
