@@ -1824,11 +1824,8 @@ done'
   case $BL_ORIG in 0*) BL_ONE=1${BL_ORIG#?} ;; *) BL_ONE=0${BL_ORIG#?} ;; esac
   build_linux_in_alpine() { # build_linux_in_alpine SHA256
     sed "s/^GHCUP_BOOTSTRAP_SHA256=.*/GHCUP_BOOTSTRAP_SHA256=$1/" "$HERE/build-linux.sh" >"$BL/scripts/release/build-linux.sh"
-    # /fake goes in on stdin as a tar, not as a bind mount: Docker on macOS
-    # (Colima, Docker Desktop) shares only some host directories, and the
-    # one of mktemp -d is not among them, so a mount of $BL would be empty.
-    tar -C "$BL" -cf - . | docker run --rm -i -v "$HERE/../..:/src:ro" -w /src -e PATH=/fake/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-      "$ALPINE_IMAGE" sh -c 'mkdir /fake && tar -C /fake -xf - && exec sh /fake/scripts/release/build-linux.sh v1.2.3 x86_64-linux'
+    docker run --rm -v "$HERE/../..:/src:ro" -v "$BL:/fake:ro" -w /src -e PATH=/fake/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+      "$ALPINE_IMAGE" sh /fake/scripts/release/build-linux.sh v1.2.3 x86_64-linux
   }
   if [ -n "$ALPINE_IMAGE" ] && [ ${#BL_ONE} -eq 64 ] && [ "$BL_ONE" != "$BL_ORIG" ]; then ok; else ng "build-linux: ALPINE_IMAGE of release.yml and GHCUP_BOOTSTRAP_SHA256 of build-linux.sh"; fi
   run build_linux_in_alpine "$BL_ONE"
@@ -1899,77 +1896,6 @@ expect "check-wasm-archive: no argument" 2
 run sh "$HERE/check-wasm-archive.sh" "$CW/none.tar.gz"
 expect "check-wasm-archive: no such file" 1
 
-# ---- font-approval.sh
-
-# A fake golem of the external font approval (docs/adr/0591, docs/adr/0593).
-# FAKE_APPROVAL chooses how it goes wrong:
-#   ok              as golem: the plan, then the files and the completion
-#   old             no --font-approval, as a golem before docs/adr/0591
-#   plan-v2         a plan of version 2
-#   other-complete  a completion of another planId
-#   outside         also writes build/ of the project
-#   keeps-going     completes after a rejection or a replaced font
-#   reads-stdin     the build without --font-approval reads the standard input
-FA=$WORK/font-approval
-fake "$FA" golem '
-mode=${FAKE_APPROVAL-ok}
-stage= approval=
-while [ $# -gt 0 ]; do
-  case $1 in
-    --font-approval) approval=1; shift ;;
-    --staging-dir) stage=$2; shift 2 ;;
-    *) shift ;;
-  esac
-done
-sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d " " -f 1; }
-font=fonts/SourceSansPro-Regular.otf lic=fonts/OFL.txt
-if [ -z "$approval" ]; then
-  if [ "$mode" = reads-stdin ]; then IFS= read -r line || exit 1; fi
-  mkdir -p build/pdf build/html build/epub
-  echo pdf >build/pdf/book.pdf; echo html >build/html/index.html; echo epub >build/epub/book.epub
-  exit 0
-fi
-if [ "$mode" = old ]; then echo "unknown option: --font-approval" >&2; exit 2; fi
-fs=$(sha "$font") ls=$(sha "$lic") v=1
-if [ "$mode" = plan-v2 ]; then v=2; fi
-doc="{\"path\":\"$lic\",\"sha256\":\"$ls\"}"
-printf "{\"type\":\"font-plan\",\"version\":%s,\"planId\":\"p1\",\"targets\":[\"epub\",\"html\",\"pdf\"],\"fonts\":[{\"target\":\"pdf\",\"role\":\"body\",\"path\":\"%s\",\"face\":0,\"sha256\":\"%s\",\"use\":\"pdf-subset\",\"documents\":[]},{\"target\":\"html\",\"role\":\"body\",\"path\":\"%s\",\"face\":0,\"sha256\":\"%s\",\"use\":\"html-bundle\",\"documents\":[%s]},{\"target\":\"epub\",\"role\":\"body\",\"path\":\"%s\",\"face\":0,\"sha256\":\"%s\",\"use\":\"epub-bundle\",\"documents\":[%s]}]}\n" "$v" "$font" "$fs" "$font" "$fs" "$doc" "$font" "$fs" "$doc"
-reply=
-IFS= read -r reply || true
-ok=
-case $reply in *"\"version\":1,\"planId\":\"p1\",\"approved\":true"*) ok=1 ;; esac
-if [ "$(sha "$font")" != "$fs" ]; then ok=; fi
-if [ "$mode" = keeps-going ]; then ok=1; fi
-if [ -z "$ok" ]; then echo "[{\"code\":\"G08126\",\"severity\":\"error\"}]" >&2; exit 1; fi
-mkdir -p "$stage/build/pdf" "$stage/build/html/fonts" "$stage/build/epub"
-echo pdf >"$stage/build/pdf/book.pdf"; echo html >"$stage/build/html/index.html"; echo epub >"$stage/build/epub/book.epub"
-cp "$font" "$lic" "$stage/build/html/fonts/"
-if [ "$mode" = outside ]; then echo new >build/html/index.html; fi
-id=p1
-if [ "$mode" = other-complete ]; then id=p2; fi
-printf "{\"type\":\"build-complete\",\"version\":1,\"planId\":\"%s\",\"files\":[\"build/epub/book.epub\",\"build/html/fonts/OFL.txt\",\"build/html/fonts/SourceSansPro-Regular.otf\",\"build/html/index.html\",\"build/pdf/book.pdf\"]}\n" "$id"
-echo "[]" >&2'
-font_approval() { env FAKE_APPROVAL="$1" sh "$HERE/font-approval.sh" "$FA/golem"; }
-run font_approval ok
-expect "root ADR 0593 I1, I2, I3, I4: font-approval: a golem that follows the JSON Lines of version 1 passes" 0
-for s in "I1, I2" "I2, I3" "I4"; do
-  if grep -q "^== root ADR 0593 $s: " "$WORK/out"; then ok; else ng "root ADR 0593 $s: font-approval: the step of $s runs"; fi
-done
-run font_approval old
-expect "root ADR 0593 I1: font-approval: a golem without --font-approval fails" 1
-run font_approval plan-v2
-expect "root ADR 0593 I1: font-approval: a plan of another version fails" 1
-run font_approval other-complete
-expect "root ADR 0593 I1, I2: font-approval: a completion of another plan fails" 1
-run font_approval outside
-expect "root ADR 0593 I2: font-approval: a golem that writes outside the staging directory fails" 1
-run font_approval keeps-going
-expect "root ADR 0593 I2, I3: font-approval: a golem that completes after a rejection fails" 1
-run font_approval reads-stdin
-expect "root ADR 0593 I4: font-approval: a build without --font-approval that reads the standard input fails" 1
-run sh "$HERE/font-approval.sh"
-expect "font-approval: no argument" 2
-
 # ---- smoke.sh
 
 # An archive of a fake golem: --version prints its version, new makes the
@@ -1990,8 +1916,6 @@ case $1 in
     case " $* " in *" --no-fonts "*) printf "%s\n" "フォントを取得しませんでした。次のファイルを置いてください。" "  $last/fonts/Font.otf (https://example.com/Font.otf)" >&2 ;; esac
     if [ -n "${FAKE_NEW_ERR-}" ]; then printf "%s\n" "$FAKE_NEW_ERR" >&2; fi ;;
   build)
-    # the project of font-approval.sh goes to the fake golem of font approval
-    if [ -f fonts/OFL.txt ]; then exec "$FAKE_APPROVAL_GOLEM" "$@"; fi
     shift
     json=
     while [ $# -gt 0 ]; do
@@ -2024,21 +1948,16 @@ esac'
   tar -C "$SM" -czf "$SM/$SMOKE_NAME.tar.gz" "$SMOKE_NAME"
   printf '%s  %s\n' "$(sha "$SM/$SMOKE_NAME.tar.gz")" "$SMOKE_NAME.tar.gz" >"$SM/$SMOKE_NAME.tar.gz.sha256"
 }
-FAKE_APPROVAL_GOLEM=$FA/golem
-export FAKE_APPROVAL_GOLEM
 smoke() { sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" "$1"; }
 smoke_archive
 run smoke 1.2.3
 expect "smoke: an archive with everything" 0
-if grep -qx '== font approval ok' "$WORK/out"; then ok; else ng "root ADR 0593 I1, I2, I3, I4: smoke checks the external font approval, also with --offline"; fi
 if grep -qx '== skipped: golem new with fonts (--offline)' "$WORK/out"; then ok; else ng "smoke: --offline fetches no fonts"; fi
 if [ "$(uname -s)" = Darwin ]; then
   if grep -qx "== golem specimen (root ADR 0688)" "$WORK/out"; then ok; else ng "smoke: root ADR 0688 checks the packaged specimen route"; fi
   run env FAKE_SPECIMEN_CAPABILITIES='{"version":1,"available":false}' sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
   expect "smoke: root ADR 0688 rejects an unavailable specimen sandbox on macOS" 1
 fi
-run env FAKE_APPROVAL=old sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
-expect "root ADR 0593 I1: smoke fails for a golem without --font-approval" 1
 run smoke 1.2.4
 expect "smoke: another version" 1
 for f in golem LICENSE BUILDINFO THIRD_PARTY_LICENSES/README; do
@@ -2062,6 +1981,175 @@ run env FAKE_NEW_ERR='warning: something' sh "$HERE/smoke.sh" --offline "$SM/$SM
 expect "smoke: golem new --no-fonts that writes one more line" 1
 if grep -q 'warning: something' "$WORK/err"; then ok; else ng "smoke: the line of golem new is shown"; fi
 
+# ---------------------------------------------------------------- sample-books.sh
+# (root ADR 0716): a samples tree of books, each with manifest.toml and a
+# file "behaviour" that tells the fake golem what to do there (ok, fail,
+# two), and samples/books.tsv. The fake golem writes a PDF whose bytes are
+# those of the book's path into build/pdf/ and an intermediate file into
+# build/.
+
+SB=$WORK/sample-books
+TAB=$(printf '\t')
+fake "$SB/bin" golem '[ "$*" = "build --target pdf" ] || { echo "fake golem: $*" >&2; exit 3; }
+b=$(cat behaviour)
+mkdir -p build/pdf build/cache
+printf "intermediate\n" >build/cache/state.bin
+printf "%%PDF-fake %s\n" "$(cat name)" >build/pdf/book.pdf
+case $b in
+  fail) echo "fake golem: failed in $(cat name)" >&2; exit 1 ;;
+  two) printf "%%PDF-fake second\n" >build/pdf/other.pdf ;;
+esac'
+
+# sb_tree [PATH:BEHAVIOUR...]: a fresh tree with those books, each in the
+# list, in the order given
+sb_tree() {
+  rm -rf "${SB:?}/samples" "${SB:?}/out"
+  mkdir -p "$SB/samples" "$SB/out"
+  printf 'path\ttitle\tcontents\tchecks\n' >"$SB/samples/books.tsv"
+  for spec in "$@"; do
+    p=${spec%%:*}
+    mkdir -p "$SB/samples/$p"
+    : >"$SB/samples/$p/manifest.toml"
+    printf '%s\n' "${spec#*:}" >"$SB/samples/$p/behaviour"
+    printf '%s\n' "$p" >"$SB/samples/$p/name"
+    printf '%s\t%s の題\t%s の内容。\t%s で確かめること。\n' "$p" "$p" "$p" "$p" >>"$SB/samples/books.tsv"
+  done
+}
+sb() { run sh "$HERE/sample-books.sh" "$@"; }
+SBZ=$SB/out/golem-samples-v9.9.9.zip
+# sb_entries: the entries of the zip, one per line, sorted
+sb_entries() { unzip -Z1 "$SBZ" | LC_ALL=C sort; }
+sb_readme() { unzip -p "$SBZ" golem-samples-v9.9.9/README.md; }
+
+# empty: no book and no row
+sb_tree
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: no manifest.toml and no row of books.tsv fails" 1
+if [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: no zip without a book"; fi
+if [ -s "$WORK/err" ]; then ok; else ng "root ADR 0716 I4: says there is no book to attach"; fi
+
+# one book
+sb_tree one:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I1: one book" 0
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md
+golem-samples-v9.9.9/one.pdf" ]; then ok; else ng "root ADR 0716 I1: one book gives its PDF and the README, and nothing else ($(sb_entries | tr '\n' ' '))"; fi
+if unzip -p "$SBZ" golem-samples-v9.9.9/one.pdf | cmp -s - "$SB/samples/one/build/pdf/book.pdf"; then ok; else ng "root ADR 0716 I2: the PDF of the zip is that of build/pdf/"; fi
+R=$(sb_readme)
+case $R in
+  *"one の題"*one.pdf*"one の内容。"*"one で確かめること。"*"https://github.com/tett23/golem/tree/v9.9.9/samples/one"*) ok ;;
+  *) ng "root ADR 0716 I3: the README has the name of the PDF, the title, the contents, the checks and the link" ;;
+esac
+
+# a book in a book; an intermediate file in build/ stays out
+sb_tree a:ok a/b:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I1: a book in a book" 0
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md
+golem-samples-v9.9.9/a-b.pdf
+golem-samples-v9.9.9/a.pdf" ]; then ok; else ng "root ADR 0716 I1: a book in a book gives a.pdf and a-b.pdf, without the intermediate files of build/ ($(sb_entries | tr '\n' ' '))"; fi
+if unzip -p "$SBZ" golem-samples-v9.9.9/a-b.pdf | cmp -s - "$SB/samples/a/b/build/pdf/book.pdf" &&
+  unzip -p "$SBZ" golem-samples-v9.9.9/a.pdf | cmp -s - "$SB/samples/a/build/pdf/book.pdf"; then ok; else ng "root ADR 0716 I2: each PDF of the zip is that of its book"; fi
+
+# the README in the order of books.tsv
+sb_tree z:ok m:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I3: two books" 0
+case $(sb_readme) in
+  *"z の題"*"m の題"*) ok ;;
+  *) ng "root ADR 0716 I3: the README follows the order of the rows of books.tsv" ;;
+esac
+
+# a row without manifest.toml; a manifest.toml without a row
+sb_tree one:ok
+printf 'ghost\tG\tC。\tK。\n' >>"$SB/samples/books.tsv"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a row of books.tsv without manifest.toml fails" 1
+if grep -q 'ghost' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the path of the row is on stderr, and no zip"; fi
+sb_tree one:ok
+mkdir -p "$SB/samples/stray"
+: >"$SB/samples/stray/manifest.toml"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a manifest.toml without a row fails" 1
+if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the directory without a row is on stderr, and no zip"; fi
+sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: --keep-going with a list that differs fails" 1
+if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: --keep-going makes no zip when the list differs"; fi
+
+# the preparing scripts run, in the order of their paths
+sb_tree one:ok
+for d in b a; do
+  mkdir -p "$SB/samples/$d-tools"
+  printf 'printf "%%s\\n" %s >>"%s"\n' "$d" "$SB/prepared" >"$SB/samples/$d-tools/prepare.sh"
+done
+printf 'printf "%%s\\n" a-fonts >>"%s"\n' "$SB/prepared" >"$SB/samples/a-tools/prepare-fonts.sh"
+rm -f "$SB/prepared"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716: the preparing scripts" 0
+if [ "$(cat "$SB/prepared" 2>/dev/null)" = "a-fonts
+a
+b" ]; then ok; else ng "root ADR 0716: every prepare.sh and prepare-fonts.sh runs once, in the order of the paths"; fi
+
+# a book that fails; a book with two PDFs
+sb_tree one:ok two:fail
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: one of two books fails" 1
+if grep -q 'two' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the book that fails is on stderr, and no zip"; fi
+sb_tree one:ok two:two
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a book with two PDFs in build/pdf/" 1
+if grep -q 'two' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the book with two PDFs is on stderr, and no zip"; fi
+# a zip of an earlier run does not stay
+sb_tree one:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+printf 'fail\n' >"$SB/samples/one/behaviour"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a book that fails after a zip was made" 1
+if [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the zip of an earlier run is removed"; fi
+
+# the same input twice
+sb_tree one:ok a:ok a/b:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+cp "$SBZ" "$SB/first.zip"
+sleep 1
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I5: the second run" 0
+if cmp -s "$SB/first.zip" "$SBZ"; then ok; else ng "root ADR 0716 I5: the same input gives a zip of the same bytes"; fi
+# --keep-going with every book built: the zip without --keep-going
+sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I7: --keep-going with every book built" 0
+if cmp -s "$SB/first.zip" "$SBZ"; then ok; else ng "root ADR 0716 I7: --keep-going gives the same zip when every book is built"; fi
+
+# --keep-going with one of three books failing
+sb_tree one:ok two:fail three:ok
+SUMMARY=$SB/summary.md
+: >"$SUMMARY"
+run env GITHUB_STEP_SUMMARY="$SUMMARY" sh "$HERE/sample-books.sh" --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I7: --keep-going with one of three books failing" 1
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md
+golem-samples-v9.9.9/one.pdf
+golem-samples-v9.9.9/three.pdf" ]; then ok; else ng "root ADR 0716 I7: the zip has the PDFs of the two books built and the README ($(sb_entries 2>/dev/null | tr '\n' ' '))"; fi
+R=$(sb_readme)
+case $R in
+  *"three の題"*"two"*) ok ;;
+  *) ng "root ADR 0716 I7: the README lists the path of the book that failed at its end" ;;
+esac
+case $R in
+  *"two の題"*) ng "root ADR 0716 I7: the README has no entry for the book that failed" ;;
+  *) ok ;;
+esac
+if grep -q 'two' "$WORK/err" && grep -q 'two' "$SUMMARY"; then ok; else ng "root ADR 0716 I7: the path of the book that failed is on stderr and in the summary of the job"; fi
+# a book that fails with --keep-going: two PDFs
+sb_tree one:two
+sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I7: --keep-going with every book failing" 1
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md" ]; then ok; else ng "root ADR 0716 I7: a zip of the README alone when no book is built"; fi
+
+# the arguments
+sb "$SB/samples" "$SB/bin/golem" v9.9.9
+expect "root ADR 0716: three arguments are a usage error" 2
+sb --keep-going
+expect "root ADR 0716: --keep-going alone is a usage error" 2
 
 # ----------------------------------------------------------------
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"

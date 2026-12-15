@@ -192,7 +192,7 @@ genericFontsTests =
           doesFileExist (tmp </> "build/html/a.html") >>= assertBool "stale HTML removed" . not
           doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "stale EPUB removed" . not,
     testCase "root ADR 0599 I3, A2 (root ADR 0582): a name unresolvable in generic Web still produces a PDF" $ do
-      serif <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      serif <- BS.readFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
       let manifest = manifestOf "[targets.pdf]\n\n[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n"
           style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n"
       withProjectOf manifest style [("fonts/serif.ttf", serif)] $ \tmp -> do

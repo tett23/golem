@@ -24,7 +24,7 @@ function check(style,source,command='check',rules='') {
 }
 try {
   fs.cpSync(sample,folder,{recursive:true});
-  fs.copyFileSync('examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf',path.join(folder,'body.otf'));
+  fs.copyFileSync('samples/kanikosen/fonts/NotoSerifJP-Regular.otf',path.join(folder,'body.otf'));
   const manifest=fs.readFileSync(path.join(folder,'manifest.toml'),'utf8').replace(/^chapters = .*/m,'chapters = ["front.gm"]');
   fs.writeFileSync(path.join(folder,'manifest.toml'),manifest);
   fs.writeFileSync(path.join(folder,'a.txt'),'one\ntwo\nthree\n');

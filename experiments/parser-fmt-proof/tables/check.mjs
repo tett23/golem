@@ -33,7 +33,7 @@ for (const format of ['csv', 'tsv']) {
       writeFileSync(join(dir, 'manifest.toml'), read(join(fixture, 'manifest.toml')).replace('[targets.pdf]', '[targets.html]'));
       copyFileSync(join(fixture, 'style.toml'), join(dir, 'style.toml'));
       mkdirSync(join(dir, 'fonts'));
-      copyFileSync(join(fixture, '../kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
+      copyFileSync(join(root, 'samples/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
       copyFileSync(join(root, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'), join(dir, 'fonts/latin.otf'));
       writeFileSync(source, c.manuscript);
       if (c.diagnostic) {

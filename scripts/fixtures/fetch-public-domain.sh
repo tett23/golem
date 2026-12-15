@@ -7,7 +7,8 @@
 #   The Tempest (Shakespeare): Project Gutenberg eBook #23042
 #   蟹工船 (小林多喜二): 青空文庫 図書カード No.1465
 #
-# and the ten books of test/fixtures/pd (docs/adr/0026):
+# into samples/kanikosen and samples/tempest (root ADR 0716), and the ten
+# books of examples/driver/pd (docs/adr/0026):
 #
 #   The Merry Wives of Windsor (Shakespeare): Project Gutenberg eBook #23044
 #   The Frogs (Aristophanes, tr. B. B. Rogers): Project Gutenberg eBook #7998
@@ -29,6 +30,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GOLEM=${GOLEM:-golem}
 CABAL=${CABAL:-cabal}
 FIX=$ROOT/examples/driver
+SAMPLES=$ROOT/samples
 PD=$FIX/pd
 if command -v sha256sum >/dev/null 2>&1; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
 TMP=$(mktemp -d)
@@ -53,10 +55,10 @@ aozora() { # url name sha256: the ruby-annotated text of a zip, in UTF-8, at $TM
 }
 
 fetch https://www.gutenberg.org/cache/epub/23042/pg23042.txt tempest.txt d511c4b7ba963b316705b4b097415f59b4fcb03c9964bb65673fbaae4d730219
-convert gutenberg-play "$TMP/tempest.txt" "$FIX/tempest/tempest.gm"
+convert gutenberg-play "$TMP/tempest.txt" "$SAMPLES/tempest/tempest.gm"
 
 aozora https://www.aozora.gr.jp/cards/000156/files/1465_ruby_16804.zip kanikosen 16eb0c4c83b3930818a70cefa78978b490d536de6cc52d19d30e2bcaf6b363a4
-convert aozora "$TMP/kanikosen.txt" "$FIX/kanikosen/kanikosen.gm"
+convert aozora "$TMP/kanikosen.txt" "$SAMPLES/kanikosen/kanikosen.gm"
 
 fetch https://www.gutenberg.org/cache/epub/23044/pg23044.txt merry-wives.txt 466e363503f03b6d8d42f20bb46feb72a12774ac5f472b09bbaebd683f61a1e2
 convert gutenberg-play "$TMP/merry-wives.txt" "$PD/merry-wives/merry-wives.gm"
@@ -88,5 +90,5 @@ convert aozora-prose "$TMP/taira-no-masakado.txt" "$PD/taira-no-masakado/taira-n
 aozora https://www.aozora.gr.jp/cards/001154/files/51829_ruby_47125.zip ushiyama-hotel d8be88751da136e48d8dcaf79c0bee10adfeb822645173dd7e9a7707c480a092
 convert aozora-prose "$TMP/ushiyama-hotel.txt" "$PD/ushiyama-hotel/ushiyama-hotel.gm"
 
-"$GOLEM" fmt "$FIX/tempest/tempest.gm" "$FIX/kanikosen/kanikosen.gm" "$PD"/*/*.gm
+"$GOLEM" fmt "$SAMPLES/tempest/tempest.gm" "$SAMPLES/kanikosen/kanikosen.gm" "$PD"/*/*.gm
 sh "$ROOT/scripts/fixtures/copy-fonts.sh"
