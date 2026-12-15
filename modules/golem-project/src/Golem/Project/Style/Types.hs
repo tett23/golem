@@ -3966,7 +3966,7 @@ instance FromValue Style where
           stTableCaption = if tcap == Just "below" then CaptionBelow else CaptionAbove,
           stWrapGap = fromMaybe (stWrapGap d) fgap,
           stFigureCaptionPosition = fromMaybe (stFigureCaptionPosition d) fcpos,
-          stFigureCaptionAlign = maybe (stFigureCaptionAlign d) Just fcalign,
+          stFigureCaptionAlign = fcalign <|> stFigureCaptionAlign d,
           stFigureCaptionGap = fromMaybe (stFigureCaptionGap d) fcgap,
           stFigureNumberStyle = fnstyle,
           stFigureTitleStyle = ftstyle,
