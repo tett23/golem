@@ -1,6 +1,6 @@
 # ADR 0701: TikZ の原文を図版の意味論 IR に持つ
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -225,7 +225,7 @@ tests :: [TestTree]
 tests =
   [ testCase "root ADR 0531 I4: identical images are packaged once under the first path" $
       withSystemTempDirectory "golem-epub" $ \root -> do
-        let figure n path alt = Block (mkSpan fidA n (n + 1)) Nothing Nothing (FigureBlock (Figure path Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
+        let figure n path alt = Block (mkSpan fidA n (n + 1)) Nothing Nothing (FigureBlock (Figure (FigureFile path) Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
             book = emptyBook {bookDocs = [Document fidA [figure 0 "z.png" "first", figure 1 "a.png" "second"]], bookImages = Map.fromList [("z.png", "same"), ("a.png", "same")]}
             site = renderXhtml htmlConfig ft book
             out = root </> "book.epub"

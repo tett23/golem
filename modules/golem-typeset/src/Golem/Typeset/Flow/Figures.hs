@@ -178,7 +178,7 @@ placeFigure fe u fig content =
       -- the measure of the column, or of the frame (golem-driver ADR 0034)
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
-      written = case Map.lookup (figSource fig) (bookDrawings (piBook inp)) of
+      written = case figureFileSource (figSource fig) >>= (`Map.lookup` bookDrawings (piBook inp)) of
         Just (D.Drawing w' h' _ _) -> Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
         Nothing -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
@@ -322,8 +322,8 @@ placeFigure fe u fig content =
       captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
       -- a figure of a page of its own: its caption over the image at the start or the end of the type area (root ADR 0509)
       pageCaptionOffset = if captionPos == FigCaptionAbove then 0 else fromIntegral (max 0 (capacity - span')) * pitch
-      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (figSource fig) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
-   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
+      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
+   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
 
 {- | Where the image of a figure of a page of its own goes on a page
 (root ADR 0509), in the coordinates of the page: the rectangle the image
@@ -911,7 +911,7 @@ codeRowStarts atoms rows = zipWith startOf [0 :: Int ..] (scanl (+) 0 (map glyph
 
 -- | A figure by its file and its page (1 unless a PDF figure says otherwise).
 figureKey :: Figure -> (Text, Int)
-figureKey f = (figSource f, maybe 1 fromIntegral (figPage f))
+figureKey f = (fromMaybe "" (figureFileSource (figSource f)), maybe 1 fromIntegral (figPage f))
 
 {- | The width and the height of a figure, by which its size is worked out:
 the pixels of an image, the crop box of a PDF figure after its rotation
@@ -1089,7 +1089,7 @@ one ('P.imageResolution').
 loadResolutions :: PdfInput -> IO (Map Text (Rational, Rational))
 loadResolutions inp = do
   let raster s = Map.notMember s (bookDrawings (piBook inp)) && not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
-      sources = nub (filter raster ([figSource f | (_, f) <- figureBlocks (piBook inp), f `elem` framed] <> map snd (frameImageFiles inp)))
+      sources = nub (filter raster ([src | (_, f) <- figureBlocks (piBook inp), f `elem` framed, Just src <- [figureFileSource (figSource f)]] <> map snd (frameImageFiles inp)))
   pairs <- mapM (\s -> (s,) . P.imageResolution <$> maybe (filesRead (piFiles inp) (fromRight (T.unpack s) (normalizeRelative (T.unpack s)))) pure (Map.lookup s (bookImages (piBook inp)))) sources
   pure (Map.fromList [(s, r) | (s, Just r) <- pairs])
   where
@@ -1122,7 +1122,7 @@ halftoneSourceDiagnostics inp sources =
   [ halftoneError sp reason
   | (framed, sp, figure) <- figuresWithContext (piBook inp),
     isJust (fpHalftone (figPlacement figure)),
-    let source = figSource figure,
+    Just source <- [figureFileSource (figSource figure)],
     Left reason <- [check framed source]
   ]
   where
@@ -1179,7 +1179,7 @@ stream numbered over 2^31 - 1; one of each per @figure (golem-pdf ADR 0008,
 figureDiagnostics :: PdfInput -> Map (Text, Int) (Either Unplaced P.FigureContent) -> [Diagnostic]
 figureDiagnostics inp loaded =
   [ d
-  | (sp, source, key) <- [(sp, figSource f, figureKey f) | (sp, f) <- figureBlocks (piBook inp)] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp],
+  | (sp, source, key) <- [(sp, src, figureKey f) | (sp, f) <- figureBlocks (piBook inp), Just src <- [figureFileSource (figSource f)]] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp],
     Just (Left why) <- [Map.lookup key loaded],
     d <- case why of
       Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
