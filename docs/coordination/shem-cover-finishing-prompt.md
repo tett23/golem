@@ -2,7 +2,7 @@
 
 `tett23/shem` に、Golem が出力した本体表紙とブックカバーの断裁確認および PP 加工のプレビューを追加する。
 利用者は、断裁後の仕上がり、塗り足しを含む原稿、袖と背の位置を見比べ、外面のグロス PP とマット PP の指定を確認する。
-[Golem root ADR 0697 の案](../adr/0697-build-book-covers-and-dust-jackets.md) と、shem の既存のデータ型、CLI、テストを確認してから、変更内容を shem の ADR にまとめる。
+[Golem root ADR 0697](../adr/0697-build-book-covers-and-dust-jackets.md) と、shem の既存のデータ型、CLI、テストを確認してから、変更内容を shem の ADR にまとめる。
 
 ## Golem からの入力
 

@@ -179,6 +179,24 @@ enabled = false
 
 図[ref-number fig-crop-marks]は、[code: golem new] で作った本（[code: bleed = "3mm"]）に [code: --marks japanese] を付けて組んだページです。
 
+## 本体表紙とブックカバー
+
+本体表紙や、袖が付いた取り外し式のブックカバーは、[code: golem cover] で一枚の PDF にできます。
+設定ファイルには、用紙の名前と坪量または斤量、表と裏の寸法、綴じ方向、背幅を書きます。
+背幅を自動で求める場合は、白ページを含む本文のページ数と、一枚分の紙の厚さを書きます。
+ブックカバーでは、表側と裏側の袖の幅も書きます。
+
+設定を [code: jacket.json] に保存したら、ターミナルで寸法を確かめ、出力します。
+
+```sh
+golem cover jacket.json --plan
+golem cover jacket.json --output build/jacket
+```
+
+用紙の上で断裁する位置と塗り足しは、PDF のページボックスに記録されます。
+外面のグロス PP やマット PP を指定した場合は、PDF と一緒に書き出す [code: finishing.json] に記録されます。
+絵柄を指定しない場合は、断裁線と折り線の位置を確認するためのテンプレートが出ます。
+
 @label preflight
 ## 入稿の前の検査
 
