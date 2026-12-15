@@ -1,10 +1,12 @@
 /-
-root ADR 0670 の第一段: 行分割の命題。
+root ADR 0670: 行分割の命題と証明。
 
-結論 (C) と補題 (L) の証明は、指示者が命題と依存関係を承認するまで `by sorry`
-で仮置きする。予定の依存関係は docs/lean-dependencies.md に図で示す。
+結論 (C) と補題 (L) の命題、定義と予定の依存関係は、指示者が 2026-12-15 に承認した
+設計 (approved.txt) である。第二段で証明を書き、まだ書いていない証明は仮置きの
+`sorry` のまま残す。証明だけが使う補助の定理は、`L` と `C` で始まらない名前にする。
+実際の依存関係は docs/lean-dependencies.md に図で示す。
 -/
-import LineBreakingModel
+import LineBreakingFacts
 
 namespace LineBreaking
 
@@ -28,19 +30,27 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 /-! ## 補題 -/
 
 /-- 分けた位置の後の行は、分けた位置より後から始まる。 -/
-theorem L1_after_gt (inp : Input) (i : Nat) : i < inp.after i := by sorry
+theorem L1_after_gt (inp : Input) (i : Nat) : i < inp.after i := inp.after_gt i
 
 /-- 分けた位置と次の行の始まりのあいだで落とす項目は、箱ではない。 -/
 theorem L2_skipped_not_box (inp : Input) (i j : Nat) (hij : i < j) (hj : j < inp.after i) :
-    inp.isBoxAt j = false := by sorry
+    inp.isBoxAt j = false :=
+  inp.skipAux_not_box inp.n (i + 1) j (by omega) hj
 
 /-- 分割の候補は箱ではない。 -/
 theorem L3_candidate_not_box (inp : Input) (pass i : Nat) (h : inp.isCandidate pass i = true) :
-    inp.isBoxAt i = false := by sorry
+    inp.isBoxAt i = false :=
+  inp.isBreak_not_box (inp.isBreak_of_isCandidate h)
 
 /-- `evaluate` の「はみ出さない」は `fitsLine` と同じである。 -/
 theorem L4_fits_iff (inp : Input) (ps : Pass) (a : Node) (b : Nat) :
-    (inp.evaluate ps a b).fits = true ↔ inp.fitsLine (a.lineStart inp) b a.lines := by sorry
+    (inp.evaluate ps a b).fits = true ↔ inp.fitsLine (a.lineStart inp) b a.lines := by
+  rw [inp.fits_eq]
+  unfold Input.fitsLine
+  generalize inp.natural (a.lineStart inp) b = N
+  generalize inp.lineWidth a.lines = W
+  generalize inp.sumOver Item.shrink (a.lineStart inp) b = S
+  by_cases h1 : W - N < 0 <;> by_cases h3 : -(W - N) > S <;> simp [h1, h3] <;> omega
 
 /-- `step` の結果は、生き残った節点か、`b` で分けた通常の節点である。
 強制の分割の後には、生き残った節点はない。 -/
@@ -48,25 +58,29 @@ theorem L5_step_spec (inp : Input) (ps : Pass) (actives : List Node) (b : Nat) (
     (h : node ∈ inp.step ps actives b) :
     (node ∈ actives ∧ inp.isForced b = false)
       ∨ ∃ a ∈ actives, ∃ f g d, node = .brk b (a.lines + 1) f g d .normal a
-          ∧ (inp.evaluate ps a b).feasible = true := by sorry
+          ∧ (inp.evaluate ps a b).feasible = true :=
+  inp.step_mem ps actives b node h
 
 /-- 追い出しは、`b` より前の、はみ出さずに終えられる候補で行を終える。 -/
 theorem L6_pushOut_spec (inp : Input) (ps : Pass) (cands : List Nat) (actives : List Node)
     (b : Nat) (node : Node) (h : inp.pushOut ps cands actives b = some node) :
     ∃ a ∈ actives, ∃ p f g d, node = .brk p (a.lines + 1) f g d .pushedOut a
       ∧ p ∈ cands ∧ p < b ∧ a.lineStart inp < p
-      ∧ (inp.evaluate ps a p).fits = true := by sorry
+      ∧ (inp.evaluate ps a p).fits = true :=
+  inp.pushOut_mem ps cands actives b node h
 
 /-- 追い出せないのは、どの節点からも `b` より前の候補がはみ出すときだけである。 -/
 theorem L7_pushOut_none (inp : Input) (ps : Pass) (cands : List Nat) (actives : List Node)
     (b : Nat) (h : inp.pushOut ps cands actives b = none) :
     ∀ a ∈ actives, ∀ p ∈ cands, p < b → a.lineStart inp < p →
-      (inp.evaluate ps a p).fits = false := by sorry
+      (inp.evaluate ps a p).fits = false :=
+  inp.pushOut_none ps cands actives b h
 
 /-- はみ出しの救済は、`b` で分けたはみ出しの節点を一つ作る。 -/
 theorem L8_rescue_spec (inp : Input) (actives : List Node) (b : Nat) (node : Node)
     (h : node ∈ inp.overfullRescue actives b) :
-    ∃ a ∈ actives, ∃ g d, node = .brk b (a.lines + 1) 3 g d .overfull a := by sorry
+    ∃ a ∈ actives, ∃ g d, node = .brk b (a.lines + 1) 3 g d .overfull a :=
+  inp.rescue_mem actives b node h
 
 /-- 候補を順に消費するあいだ、すべての節点の鎖が正しく組まれている。 -/
 theorem L9_go_chain (inp : Input) (ps : Pass) (fuel : Nat) (actives : List Node)

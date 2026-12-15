@@ -1,7 +1,7 @@
 #!/bin/sh
 # root ADR 0670: check the Lean propositions of line breaking.
 #
-#   check.sh [--complete] [DIR]
+#   check.sh [--complete | --design] [DIR]
 #
 # DIR (default: this directory) holds modules.txt, the modules in the order of
 # their imports, one per line, and a .lean file for each. Every module is
@@ -22,13 +22,31 @@
 # and an axiom that is neither one of Lean's (propext, Classical.choice,
 # Quot.sound) nor listed in DIR/axioms.txt (the axioms the maintainer
 # approved; sorryAx is allowed only without --complete).
+#
+# The approved design (root ADR 0670 I1): when DIR/approved.txt exists, its
+# lines are the design the maintainer approved,
+#   statement DECL HASH           the statement of a lemma or conclusion
+#   definition DECL HASH          a definition, with its auxiliary definitions
+#   edge FROM TO                  a planned dependency: TO uses FROM
+# and the check fails, in both stages, on
+#   unapproved statement DECL     DECL is missing or its statement changed
+#   unapproved definition DECL    DECL is missing or its definition changed
+#   unplanned dependency A -> B   B uses A, directly or through declarations
+#                                 that are not in approved.txt, and no edge
+#                                 A B is planned
+# and lists the dependencies that the proofs have between the statements:
+#   uses B A                      B uses A as above
+# A changed premise, definition or planned edge thus needs a new approval,
+# which updates approved.txt. `check.sh --design DIR` prints the statement
+# and definition lines of the declarations in DIR, to record an approval.
 set -eu
 
 complete=0
-if [ "${1-}" = --complete ]; then
-  complete=1
-  shift
-fi
+design=0
+case "${1-}" in
+  --complete) complete=1; shift ;;
+  --design) design=1; shift ;;
+esac
 here=$(cd "$(dirname "$0")" && pwd)
 dir=$(cd "${1:-$here}" && pwd)
 lean=${LEAN:-lean}
@@ -109,7 +127,7 @@ for m in $modules; do
       print "hole " file ":" NR " " decl
     }'
 done > "$tmp/holes"
-cat "$tmp/holes"
+[ "$design" -eq 1 ] || cat "$tmp/holes"
 
 # The declarations, their references and their axioms, from the Lean
 # environment. Auxiliary declarations (no position) are kept in the graph so
@@ -141,18 +159,45 @@ open Lean Elab Command
     match env.getModuleIdxFor? n with
     | some i => mods.contains (env.header.moduleNames.get! i.toNat)
     | none => false
+  -- the design: the fingerprint of a statement is the hash of its type; of a
+  -- definition that the statements use, directly or through other
+  -- definitions, the hash of its type and value
+  let fingerprint (ci : ConstantInfo) : UInt64 :=
+    match ci with
+    | .defnInfo v => mixHash (hash v.type) (hash v.value)
+    | _ => hash ci.type
+  let mut todo : Array Name := #[]
   for (n, ci) in env.constants.toList do
     if ours n then
       let line ← match (← findDeclarationRanges? n) with
         | some r => pure (toString r.range.pos.line)
         | none => pure "-"
       IO.println s!"decl {n} {line}"
+      if line != "-" then
+        if let .thmInfo v := ci then
+          IO.println s!"design statement {n} {fingerprint ci}"
+          todo := todo ++ v.type.getUsedConstants.filter ours
       let used := ci.type.getUsedConstants ++ ((ci.value?.map Expr.getUsedConstants).getD #[])
       for u in used do
         if ours u || u == ``sorryAx then IO.println s!"ref {n} {u}"
       -- the closure that #print axioms prints (Lean 4.7.0 has no collectAxioms)
       let ((), st) := ((CollectAxioms.collect n).run env).run {}
       for a in st.axioms do IO.println s!"axiom {n} {a}"
+  let mut seen : NameSet := {}
+  while !todo.isEmpty do
+    let u := todo.back
+    todo := todo.pop
+    if seen.contains u then continue
+    seen := seen.insert u
+    if let some cu := env.find? u then
+      if !(cu matches .thmInfo _) then
+        IO.println s!"design definition {u} {fingerprint cu}"
+        let used := cu.type.getUsedConstants ++ ((cu.value?.map Expr.getUsedConstants).getD #[])
+        let used := match cu with
+          | .inductInfo v => v.ctors.foldl (fun acc c =>
+              acc ++ (((env.find? c).map fun (d : ConstantInfo) => d.type.getUsedConstants).getD #[])) used
+          | _ => used
+        todo := todo ++ used.filter ours
 EOF
   } | sed "s/\[MODULES\]/[$(for m in $built; do printf '`%s, ' "$m"; done | sed 's/, $//')]/" \
     > "$tmp/Deps.lean"
@@ -161,6 +206,12 @@ EOF
     echo "could not read the declarations from the Lean environment" >&2
     exit 1
   }
+fi
+
+if [ "$design" -eq 1 ]; then
+  awk '$1 == "design" { print $2, $3, $4 }' "$tmp/deps" | sort
+  [ -z "$failed" ] || exit 1
+  exit 0
 fi
 
 # Infected declarations with a position: direct when the source has a hole
@@ -204,6 +255,43 @@ bad=$(awk -v ok="$approved" '
   BEGIN { n = split(ok, a, " "); for (i = 1; i <= n; i++) allowed[a[i]] = 1 }
   $1 == "axiom" && !($3 in allowed) { print "unapproved axiom " $3 " in " $2 }' "$tmp/deps" | sort -u)
 
+# The approved design: statements, definitions and the planned edges.
+: > "$tmp/design"
+if [ -f "$dir/approved.txt" ]; then
+  awk '
+    FNR == 1 { file++ }
+    file == 1 && ($1 == "statement" || $1 == "definition") { want[$2] = $1; hash[$2] = $3; next }
+    file == 1 && $1 == "edge" { planned[$2, $3] = 1; next }
+    file == 1 { next }
+    $1 == "design" { have[$3] = $4; next }
+    $1 == "ref" { if ($2 != $3) { nref[$2]++; refs[$2, nref[$2]] = $3 }; next }
+    END {
+      for (d in want) if (!(d in have) || have[d] != hash[d]) print "unapproved " want[d] " " d
+      # the statements each statement uses, through declarations outside
+      # approved.txt
+      for (t in want) {
+        if (want[t] != "statement") continue
+        delete seen; head = 1; tail = 1; q[1] = t; seen[t] = 1
+        while (head <= tail) {
+          x = q[head++]
+          for (k = 1; k <= nref[x]; k++) {
+            y = refs[x, k]
+            if (y in seen) continue
+            seen[y] = 1
+            if ((y in want) && want[y] == "statement") {
+              print "uses " t " " y
+              if (!((y, t) in planned)) print "unplanned dependency " y " -> " t
+            } else if (!(y in want)) {
+              q[++tail] = y
+            }
+          }
+        }
+      }
+    }' "$dir/approved.txt" "$tmp/deps" | sort > "$tmp/design"
+  grep '^uses ' "$tmp/design" || true
+fi
+undesigned=$(grep -v '^uses ' "$tmp/design" || true)
+
 holes=$(wc -l < "$tmp/holes" | tr -d ' ')
 infected=$(wc -l < "$tmp/infected" | tr -d ' ')
 decls=$(awk '$1 == "decl" && $3 != "-"' "$tmp/deps" | wc -l | tr -d ' ')
@@ -216,6 +304,10 @@ if [ -n "$failed" ]; then
 fi
 if [ -n "$bad" ]; then
   echo "$bad" >&2
+  status=1
+fi
+if [ -n "$undesigned" ]; then
+  echo "$undesigned" >&2
   status=1
 fi
 if [ "$complete" -eq 1 ] && [ "$holes" -gt 0 -o "$infected" -gt 0 ]; then
