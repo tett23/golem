@@ -44,6 +44,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Driver
+                    Golem.Driver.Galley
                     Golem.Driver.Html
                     Golem.Driver.PageMap
                     Golem.Driver.Publication
@@ -179,6 +180,7 @@ test-suite golem-driver-pdf-test
     FontInstanceSpec
     FrameImagesSpec
     FrameWritingModeSpec
+    GalleySnapshotSpec
     GutterFramesSpec
     KaomojiAaEmojiSpec
     KunojiSpec

@@ -132,7 +132,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               -- only a code block with a caption has a number to go without (docs/adr/0200; G02134)
               <> at ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません" | codeNoNumber c, isNothing (codeCaption c)]
           -- a caption holds paragraphs only (docs/adr/0144)
-          FigureBlock f -> at (captionErrors f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
+          FigureBlock f -> at (figureSourceErrors fileSize f) <> at (captionErrors f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
           ChannelOutput _ -> []
           ForcedBreak _ -> []
           PageControl _ -> []
@@ -208,6 +208,12 @@ header row or the first body row.
 -}
 joinRegionMessage :: Text
 joinRegionMessage = "表の結合の領域が長方形ではありません"
+
+figureSourceErrors :: (FileId -> Maybe Int) -> Figure -> [Text]
+figureSourceErrors fileSize f = case figSource f of
+  FigureFile _ -> []
+  FigureTikz body opts ->
+    concatMap (spanErrors fileSize . locSpan) (body <> maybe [] pure opts)
 
 {- | A caption of a figure holds paragraphs only (docs/adr/0144): the
 outputs set nothing else of it, so anything else would vanish.

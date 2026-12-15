@@ -621,7 +621,7 @@ pageTrees cfg ft book pageBreaks =
 
 -- | The file that HTML and EPUB copy for a figure: its @web@ image, or the figure itself.
 webSource :: Figure -> Text
-webSource f = fromMaybe (figSource f) (figWeb f)
+webSource f = fromMaybe (fromMaybe "" (figureFileSource (figSource f))) (figWeb f)
 
 {- | Where HTML and EPUB put that file: its own path, or for an image a
 plugin made, images/golem-plugin/<SHA-256>.<extension> (docs/adr/0123).
@@ -633,7 +633,7 @@ webOutput source = fromMaybe source (pluginImageOutput source)
 imageAliases :: Book -> Map Text Text
 imageAliases book = snd (foldl' add (Map.empty, Map.empty) sources)
   where
-    sources = [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+    sources = [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
     add maps@(hashes, aliases) source
       | Map.member source aliases = maps
       | Just bytes <- Map.lookup source (bookImages book) =

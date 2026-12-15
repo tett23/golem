@@ -77,7 +77,7 @@ filters =
       "pub book \"figure\" figure :: List Blocks -> List Blocks",
       "figure bs = List.map withFigure bs",
       "withFigure :: Blocks -> Blocks",
-      "withFigure b = b ++ [Block.FigureBlock (Block.Figure \"data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>\" Nothing \"x\" Nothing Nothing [] Nothing False True)]",
+      "withFigure b = b ++ [Block.FigureBlock (Block.Figure (Block.FigureFile \"data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>\") Nothing \"x\" Nothing Nothing [] Nothing False True)]",
       "pub book \"table\" table :: List Blocks -> List Blocks",
       "table bs = List.map withTable bs",
       "withTable :: Blocks -> Blocks",

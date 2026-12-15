@@ -75,6 +75,8 @@ styleSchema =
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
       ("code", codeNode),
+      -- the format of the galley alone (root ADR 0662)
+      ("galley", NTable [("paper", enum (map fst pageSizes)), ("writing-mode", enum ["horizontal", "vertical"]), ("columns", int), ("font-size-pt", numberNode), ("line-height-pt", numberNode), ("margin-mm", NArray numberNode), ("redline-width-mm", numberNode), ("redline-gap-mm", numberNode)]),
       ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)]),
       -- the quotation marks of [q] by primary language (root ADR 0631)
       ("quotes", NNamed Nothing (NArray str))

@@ -13,6 +13,7 @@ import FitFigureSpec (fitFigureTests)
 import FlattenSpec (flattenTests)
 import FontMetricsSpec (fontMetricsTests)
 import FrameAlignSpec (frameAlignTests)
+import GalleySpec (galleyTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
@@ -88,5 +89,6 @@ tests =
       dakutenTests,
       fontMetricsTests,
       colourGlyphTests,
-      flattenTests
+      flattenTests,
+      galleyTests
     ]

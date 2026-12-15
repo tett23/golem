@@ -44,6 +44,9 @@ module Golem.Doc.IR
     DiffMark (..),
     codeText,
     Figure (..),
+    FigureSource (..),
+    LocatedText (..),
+    figureFileSource,
     Wrap (..),
     FigurePlacement (..),
     noPlacement,
@@ -498,8 +501,27 @@ codeText = T.intercalate "\n" . map clText . codeLines
 data Wrap = WrapStart | WrapEnd
   deriving stock (Eq, Show, Enum, Bounded)
 
+data LocatedText = LocatedText
+  { locSpan :: !SrcSpan,
+    locText :: !Text
+  }
+  deriving stock (Eq, Show)
+
+data FigureSource
+  = FigureFile !Text
+  | FigureTikz
+      { ftBody :: ![LocatedText],
+        ftOptions :: !(Maybe LocatedText)
+      }
+  deriving stock (Eq, Show)
+
+figureFileSource :: FigureSource -> Maybe Text
+figureFileSource = \case
+  FigureFile path -> Just path
+  FigureTikz {} -> Nothing
+
 data Figure = Figure
-  { figSource :: !Text,
+  { figSource :: !FigureSource,
     figWeb :: !(Maybe Text),
     figAlt :: !Text,
     figWrap :: !(Maybe Wrap),

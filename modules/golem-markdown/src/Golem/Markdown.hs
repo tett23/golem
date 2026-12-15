@@ -164,7 +164,7 @@ block c (Block sp _ _ body) = case body of
         name = [paragraphText (esc c f) | Just f <- [codeFile code]]
      in joinBlocks (caption <> name <> [T.intercalate "\n" ([fence <> info] <> ls <> [fence])])
   -- a figure drawn by Emet: its line of plain text
-  FigureBlock f | Map.member (figSource f) (bookDrawings (cBook c)) -> paragraphText (esc c (figAlt f))
+  FigureBlock f | maybe False (`Map.member` bookDrawings (cBook c)) (figureFileSource (figSource f)) -> paragraphText (esc c (figAlt f))
   FigureBlock f ->
     let num = Map.lookup sp (bookFigures (cBook c))
         cap = T.concat [inlines c {cBreak = " "} is | Block _ _ _ (Paragraph _ is) <- figCaption f]

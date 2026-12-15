@@ -1121,7 +1121,7 @@ memoryFigure ctx sp body imgs b = case b of
     ok <- checkFigure (ctxStyle ctx) sp (pure . (`Map.member` imgs)) f'
     if ok
       then do
-        modify' (\s -> s {stImages = Map.union (stImages s) (Map.restrictKeys imgs (Set.fromList (figSource f' : maybe [] pure (figWeb f'))))})
+        modify' (\s -> s {stImages = Map.union (stImages s) (Map.restrictKeys imgs (Set.fromList (maybeToList (figureFileSource (figSource f')) <> maybe [] pure (figWeb f'))))})
         pure [Block bsp lbl lang (FigureBlock f' {figOutline = knownFigureOutline (ctxStyle ctx) (figWrap f') (figOutline f')})]
       else pure []
   _ -> pure [b]
@@ -1137,10 +1137,11 @@ dataImages body = foldr place ([], Map.empty)
   where
     place b@(Block bsp lbl lang (FigureBlock f)) (bs, imgs)
       | b `notElem` body,
-        Just svg <- T.stripPrefix svgDataPrefix (figSource f) =
+        FigureFile src <- figSource f,
+        Just svg <- T.stripPrefix svgDataPrefix src =
           let bytes = TE.encodeUtf8 svg
               name = pluginImagePrefix <> hexOf (sha256 bytes) <> ".svg"
-           in (Block bsp lbl lang (FigureBlock f {figSource = name}) : bs, Map.insert name bytes imgs)
+           in (Block bsp lbl lang (FigureBlock f {figSource = FigureFile name}) : bs, Map.insert name bytes imgs)
     place b (bs, imgs) = (b : bs, imgs)
     hexOf = T.pack . concatMap (\w -> [hexDigit (w `div` 16), hexDigit (w `mod` 16)]) . BS.unpack
     hexDigit w = "0123456789abcdef" !! fromIntegral w
@@ -1197,7 +1198,7 @@ placeDrawing ctx sp drawing = case resolveDrawing style drawing of
     index <- gets (Map.size . stDrawings)
     let FileId file = spanFile sp
         source = "golem-layout:" <> tshow file <> "-" <> tshow index
-        drawingFigure = Figure source Nothing (D.drawingAlt resolved) Nothing Nothing [] Nothing False True Nothing noPlacement
+        drawingFigure = Figure (FigureFile source) Nothing (D.drawingAlt resolved) Nothing Nothing [] Nothing False True Nothing noPlacement
     modify' (\st -> st {stDrawings = Map.insert source resolved (stDrawings st)})
     pure [block sp (FigureBlock drawingFigure)]
   where
@@ -2920,22 +2921,29 @@ in its page, images or format does not stop the checks of other arguments
 (root ADR 0517).
 -}
 checkFigure :: Style -> SrcSpan -> (Text -> M Bool) -> Figure -> M Bool
-checkFigure style sp exists f = do
-  let path = figSource f
-      web = figWeb f
-      errors =
-        figureFormatErrors sp (Just path) web
-          <> [ if isPdfFigure path then figurePageError sp (tshow n) else figureNotPdfPageError sp (tshow n)
-             | Just n <- [figPage f],
-               not (isPdfFigure path) || not (figurePageInRange (toInteger n))
-             ]
-          <> [figureNeedsWebError sp | figureNeedsWeb path web]
-          <> [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
-          <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
-          <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
-  mapM_ report errors
-  files <- and <$> sequence [exists path, maybe (pure True) exists web]
-  pure (not (any fatalFigureDiagnostic errors) && files)
+checkFigure style sp exists f = case figSource f of
+  FigureFile path -> do
+    let web = figWeb f
+        errors =
+          figureFormatErrors sp (Just path) web
+            <> [ if isPdfFigure path then figurePageError sp (tshow n) else figureNotPdfPageError sp (tshow n)
+               | Just n <- [figPage f],
+                 not (isPdfFigure path) || not (figurePageInRange (toInteger n))
+               ]
+            <> [figureNeedsWebError sp | figureNeedsWeb path web]
+            <> [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
+            <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
+            <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
+    mapM_ report errors
+    files <- and <$> sequence [exists path, maybe (pure True) exists web]
+    pure (not (any fatalFigureDiagnostic errors) && files)
+  FigureTikz {} -> do
+    let errors =
+          [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
+            <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
+            <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
+    mapM_ report errors
+    pure (not (any fatalFigureDiagnostic errors))
 
 -- | G02029: a PDF figure without a web image.
 figureNeedsWebError :: SrcSpan -> Diagnostic
@@ -3181,7 +3189,7 @@ figure ctx sp args body =
       files <- and <$> sequence [check path, maybe (pure True) check web]
       bodyValues body (readCaption body) $ \caption ->
         pure
-          [ makeFigure path web alt caption pages placement
+          [ makeFigure (FigureFile path) web alt caption pages placement
           | null placementErrs,
             not (any fatalFigureDiagnostic errors),
             files,
@@ -3202,13 +3210,13 @@ figure ctx sp args body =
       mapM_ report (placementErrs <> errors <> fileOnly)
       bodyValues body nativeBody $ \case
         Block _ _ _ (FigureBlock inner) : caption
-          | null placementErrs,
+          | Just oldSource <- figureFileSource (figSource inner),
+            null placementErrs,
             null fileOnly,
             not (any fatalFigureDiagnostic errors) -> do
-              let oldSource = figSource inner
-                  source = D.figureDrawingSource oldSource
+              let source = D.figureDrawingSource oldSource
               modify' (\st -> st {stDrawings = renameDrawing source (Map.updateLookupWithKey (\_ _ -> Nothing) oldSource (stDrawings st))})
-              pure [makeFigure source Nothing (fromMaybe (figAlt inner) (look "alt")) caption Nothing placement]
+              pure [makeFigure (FigureFile source) Nothing (fromMaybe (figAlt inner) (look "alt")) caption Nothing placement]
         _ -> pure []
     renameDrawing source (found, drawings) = maybe drawings (\drawing -> Map.insert source drawing drawings) found
     nativeBody = case body of
@@ -3221,8 +3229,9 @@ figure ctx sp args body =
         drawings <- gets stDrawings
         case found of
           [chosen@(Block _ _ _ (FigureBlock f))]
-            | not (D.isFigureDrawingSource (figSource f)),
-              Map.member (figSource f) drawings ->
+            | Just src <- figureFileSource (figSource f),
+              not (D.isFigureDrawingSource src),
+              Map.member src drawings ->
                 (chosen :) <$> readCaption rest
           _ -> do
             errors <- gets (any ((== Error) . diagSeverity) . drop previous . stDiags)
