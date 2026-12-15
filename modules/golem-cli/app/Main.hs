@@ -24,6 +24,7 @@ import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snaps
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.New
+import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
@@ -40,7 +41,7 @@ import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
-import Golem.Project.Files (diskFiles)
+import Golem.Project.Files (Files, diskFiles)
 import Golem.Project.Manifest (Manifest (..), PdfOutputName, PluginDecl (..), PluginSource (..), parseManifest, pdfOutputName, pdfOutputNameText)
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
 import Golem.Project.Style.Checks (styleNotices)
@@ -67,11 +68,11 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool Bool
+  | Build [Target] Profile CropMarks Bool Bool Format Bool Bool (Maybe FilePath)
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
-  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format
+  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath)
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
@@ -242,10 +243,10 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする")) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
-        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
+        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
           ( subparser
@@ -342,12 +343,15 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt sourceMap snapshot
+  Build tgs profile marks quiet verbose fmt sourceMap snapshot publication
+    | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
     | snapshot -> buildSnapshot tgs profile marks quiet verbose fmt sourceMap
-    | otherwise -> report fmt =<< runBuild "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+    | otherwise -> withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
-  Preflight rules target marks fmt -> preflightRun rules target marks fmt
+  Preflight rules target marks fmt publication
+    | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
+    | otherwise -> withPublication fmt publication $ \inputs -> preflightRun (maybe rules Just (publicationPreflight inputs)) (publicationFiles inputs) target marks fmt
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -437,12 +441,31 @@ report fmt r = do
     Human -> putHuman (brSources r) ds >> pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
     Json -> let (code, text) = jsonResult r in TIO.hPutStr stderr text >> pure code
 
+-- | --publication FILE of golem build and golem preflight (root ADR 0664).
+publicationOpt :: Parser (Maybe FilePath)
+publicationOpt = optional (strOption (long "publication" <> metavar "FILE" <> help "出版プロファイルを指定し、固定した入力を照合する"))
+
+{- | The inputs of a publication file, or the project's own without one
+(root ADR 0664). A publication that does not resolve, or whose inputs
+differ from publication.lock.json, is reported and nothing is built.
+-}
+withPublication :: Format -> Maybe FilePath -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
+withPublication fmt publication k = case publication of
+  Nothing -> k (PublicationInputs id Nothing)
+  Just file ->
+    loadPublication "." file >>= \case
+      Left (ds, sources) -> report fmt (BuildResult ds sources [])
+      Right inputs -> k inputs
+
+refuseOptions :: T.Text -> IO ExitCode
+refuseOptions why = TIO.hPutStrLn stderr why >> pure (ExitFailure 2)
+
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
-preflightRun rules target marks fmt = do
-  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks}
+preflightRun :: Maybe FilePath -> (Files -> Files) -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
+preflightRun rules files target marks fmt = do
+  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = files}
   let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
       formatSummary = case target of
         Nothing -> "PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。"

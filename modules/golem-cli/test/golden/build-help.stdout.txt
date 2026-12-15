@@ -1,6 +1,7 @@
 使い方: golem build [--target TARGET] [--profile dev|prod]
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
                     [--format human|json] [--source-map] [--snapshot-stdin]
+                    [--publication FILE]
 
   出力を build/ に書く
 
@@ -15,4 +16,5 @@
   --format human|json      診断の出力形式（既定は human）
   --source-map             PDF の隣に layout-map.json を出力する
   --snapshot-stdin         標準入力の revision と files を使って dev で試し組みする
+  --publication FILE       出版プロファイルを指定し、固定した入力を照合する
   -h,--help                このヘルプを表示する

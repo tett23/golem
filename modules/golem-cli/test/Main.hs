@@ -117,6 +117,26 @@ versionTests =
       exitsWith (ExitFailure 2) ["build", "--version"]
     ]
 
+{- | --publication of golem build and golem preflight (root ADR 0664): the
+help, and an option without its value or misspelt is refused.
+-}
+publicationHelpTests :: TestTree
+publicationHelpTests =
+  testGroup
+    "root_adr0664_a1_help"
+    ( concat
+        [ [ testCase ("golem " <> command <> " --help shows --publication") $ do
+              (code, out, _) <- golemSplit [command, "--help"]
+              code @?= ExitSuccess
+              assertBool out (("golem " <> command) `isInfixOf` out && "[--publication FILE]" `isInfixOf` out)
+              assertBool out ("--publication FILE" `isInfixOf` out && "出版プロファイルを指定し、固定した入力を照合する" `isInfixOf` out),
+            exitsWith (ExitFailure 2) [command, "--publication"],
+            exitsWith (ExitFailure 2) [command, "--publicaton", "publication.toml"]
+          ]
+        | command <- ["build", "preflight"]
+        ]
+    )
+
 messages :: [(String, [String])]
 messages =
   [ ("help", ["--help"]),
@@ -177,6 +197,7 @@ tests =
                ]
         ),
       versionTests,
+      publicationHelpTests,
       testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $ withSystemTempDirectory "golem-cli" $ \tmp -> do
         writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
         (code, _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "--check", "a.gm"]) {cwd = Just tmp} ""

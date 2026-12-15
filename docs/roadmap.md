@@ -195,6 +195,7 @@ v3 の GUI は、次の原則に従って作る。
 - **ジェネラティブアートを使った特殊装丁**：表紙の絵と加工版の見当を合わせるため、同じシード値と版面座標から絵と加工用のマスクを生成する。
   [root ADR 0660](adr/0660-print-plate-contract.md) の版の用途に従って、白インク、ニス、箔押し、エンボスと立体プリントの高さを絵に重ねて確認し、版ごとに出力する手順を定める。
 - **赤字の検査の Aleph との照合と入稿判定（未実装）**：[root ADR 0678](adr/0678-redline-preflight.md) の検査は、Golem の中で書いた試験データで実装した。[Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md) と共通の試験データと、Aleph の側のチケットの読み書きはまだ無い。チケットのイベントの JSON の形（種別を `type`、変更の内容を `change` に置く形）は Golem の側で決めたもので、共通の試験データで照合する。そろったら、試験データを Golem に取り込み、受けいれ条件 A1（Aleph、端末と公式 CI が同じ本で同じ未解決の ID と確認が必要な ID を報告し、全件を解決すると入稿の検査を通る）を `root_adr0678_a1_crosscheck` で確かめる。印刷所別の入稿判定（[root ADR 0667](adr/0667-verified-printer-presets.md)）と入稿ジョブ（[root ADR 0677](adr/0677-publication-ci-image.md)）で `redlines` を error に固定し、無効化や緩和を拒むことも、その二つを実装するときに入れる。0678 は、これらを終えるまで `accepted-pending` のままとする。
+- **出版プロファイルの残り（未実装）**：[root ADR 0664](adr/0664-publication-profiles.md) の出版プロファイルのうち、層の選択と解決、固定したキーの検査、`publication.lock.json` による固定と照合は実装した。残りは三つある。一つ目は、[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 を `publication.lock.json` に記録することで、0665 の実装を待つ。二つ目は、`extensions` の一覧を Emet 関数、糖衣構文フィルタ、Wasm として組版に渡し、拡張の ABI を記録することである。一覧のパスを `manifest.toml` のプラグインとフィルタの宣言にどう対応させるかが決まっていないので、今の `extensions` は固定の記録にだけ使う。三つ目は、外部の校正に lint の設定と原稿のハッシュを返すことで、返す口（コマンドか出力の形）が決まっていない。
 
 ## 手で確かめる項目
 

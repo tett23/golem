@@ -3,5 +3,6 @@
 使い方: golem build [--target TARGET] [--profile dev|prod]
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
                     [--format human|json] [--source-map] [--snapshot-stdin]
+                    [--publication FILE]
 
   出力を build/ に書く
