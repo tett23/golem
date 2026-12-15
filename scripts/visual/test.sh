@@ -713,20 +713,22 @@ expect "report: no directory of PDFs" 2
 # style has the bleed, and the build-info.gm of a manual, and writes one PDF
 BR=$WORK/vb
 FX=$BR/examples/driver
+SX=$BR/samples
 mkdir -p "$BR/scripts/visual" "$BR/scripts/manual" "$BR/scripts/fixtures" "$BR/scripts/determinism" "$BR/modules/golem-font/test/fonts"
 cp "$HERE/build.sh" "$BR/scripts/visual/build.sh"
 for s in build.sh build-info.sh fetch-fonts.sh; do cp "$HERE/../manual/$s" "$BR/scripts/manual/$s"; done
 cp "$HERE/../fixtures/copy-fonts.sh" "$BR/scripts/fixtures/copy-fonts.sh"
 printf '[page]\nsize = "B6"\n' >"$BR/scripts/determinism/pdf-style.toml"
 : >"$BR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
-for p in sample figures kanikosen tempest complex-vertical complex-horizontal languages specimens/horizontal specimens/vertical specimens/frames; do mkdir -p "$FX/$p"; : >"$FX/$p/manifest.toml"; done
+for p in kanikosen tempest; do mkdir -p "$SX/$p"; : >"$SX/$p/manifest.toml"; done
+for p in sample figures complex-vertical complex-horizontal languages specimens/horizontal specimens/vertical specimens/frames; do mkdir -p "$FX/$p"; : >"$FX/$p/manifest.toml"; done
 printf '[page]\nsize = "A5"\n\n[page.grid]\nlines = 22\n' >"$FX/specimens/vertical/style.toml"
-printf '[page]\nsize = "B6"\n\n[page.grid]\nlines = 16\n' >"$FX/kanikosen/style.toml"
-mkdir -p "$FX/kanikosen/fonts" "$FX/tempest/fonts" "$FX/sample/build"
-: >"$FX/kanikosen/fonts/NotoSerifJP-Regular.otf"
-: >"$FX/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
-: >"$FX/tempest/fonts/SourceSerifVariable-Roman.ttf"
-: >"$FX/tempest/fonts/LICENSE-SourceSerif.txt"
+printf '[page]\nsize = "B6"\n\n[page.grid]\nlines = 16\n' >"$SX/kanikosen/style.toml"
+mkdir -p "$SX/kanikosen/fonts" "$SX/tempest/fonts" "$FX/sample/build"
+: >"$SX/kanikosen/fonts/NotoSerifJP-Regular.otf"
+: >"$SX/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+: >"$SX/tempest/fonts/SourceSerifVariable-Roman.ttf"
+: >"$SX/tempest/fonts/LICENSE-SourceSerif.txt"
 for book in elements-of-style frogs haru-to-shura ichiaku-no-suna koya-hijiri merry-wives nightmare-abbey snark taira-no-masakado ushiyama-hotel; do
   mkdir -p "$FX/pd/$book"
   : >"$FX/pd/$book/manifest.toml"

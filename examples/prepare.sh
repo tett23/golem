@@ -5,7 +5,7 @@ set -eu
 examples=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH= cd -- "$examples/.." && pwd)
 driver=$examples/driver
-japanese=$driver/kanikosen/fonts
+japanese=$root/samples/kanikosen/fonts
 latin=$root/modules/golem-font/test/fonts
 
 # Verify the plugin against the project's lock before writing any cache entry.

@@ -44,11 +44,11 @@ upToThree = [""] <> pieces <> [a <> b | a <- pieces, b <- pieces] <> [a <> b <> 
 fixtures :: FilePath
 fixtures = "../../examples/driver"
 
--- | The Golem sources of the sample project and of the two books.
+-- | The Golem sources of the sample project and of the two books of samples/ (root ADR 0716).
 sources :: IO [FilePath]
 sources = do
   sample <- walk (fixtures </> "sample")
-  pure (sample <> [fixtures </> "tempest" </> "tempest.gm", fixtures </> "kanikosen" </> "kanikosen.gm"])
+  pure (sample <> ["../../samples/tempest/tempest.gm", "../../samples/kanikosen/kanikosen.gm"])
   where
     walk dir = do
       entries <- sort <$> listDirectory dir

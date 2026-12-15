@@ -71,7 +71,7 @@ suite = do
 
 -- | Noto Serif JP of golem-driver's 蟹工船 fixture, which broken-cmap of scripts/wasm/compare.sh breaks too.
 notoPath :: FilePath
-notoPath = "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+notoPath = "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
 
 -- | Shape in a fresh process so the backend cannot reuse a previously selected locale.
 shapingChildVariable :: String

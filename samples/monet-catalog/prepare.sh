@@ -2,10 +2,9 @@
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 samples=$(dirname -- "$here")
-root=$(dirname -- "$samples")
 cd "$here"
 
-body="$root/examples/driver/kanikosen/fonts"
+body="$samples/kanikosen/fonts"
 latin="$samples/emet-generative-art/fonts"
 cp "$body/NotoSerifJP-Regular.otf" "$body/LICENSE-NotoSerifJP.txt" fonts/
 cp "$latin/SourceSerif4-Regular.otf" "$latin/LICENSE-SourceSerif4.md" fonts/

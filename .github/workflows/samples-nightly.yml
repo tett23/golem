@@ -1,0 +1,78 @@
+name: Samples nightly
+
+# The sample books of samples/ built to PDF every night, so that a book that
+# no longer builds is known before a release (root ADR 0716): the golem of
+# the last successful ci.yml of main (golem-linux-x86_64, as browser.yml
+# takes it, root ADR 0234) runs scripts/release/sample-books.sh
+# --keep-going with the commit of main as the tag. Once a day on main, on
+# the days main has changed since the last successful run of this workflow
+# (scripts/ci/race-needed.sh, root ADR 0075), and whenever it is started by
+# hand; never on pull requests. A failed job becomes an issue ci-failure
+# (ci-failure.yml, root ADR 0706); the paths of the books that failed are in
+# the summary of the run, and the zip of the others is its artifact.
+on:
+  schedule:
+    - cron: "47 19 * * *"
+  workflow_dispatch:
+
+# It reads the repository and the runs and artifacts of ci.yml and of this
+# workflow; it writes nothing but its own artifact.
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: samples-nightly
+  cancel-in-progress: false
+
+jobs:
+  books:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # a scheduled run compares its commit with the head of the last
+      # successful run; a run started by hand always builds the books
+      - id: needed
+        name: Whether main has changed since the last successful run (root ADR 0075)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" samples-nightly.yml); fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+      # the last successful push to main whose run still has the golem of
+      # x86-64 Linux; a push that changed docs only builds nothing
+      - name: The golem of the last successful ci.yml of main (root ADR 0234)
+        if: steps.needed.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RUN=
+          for id in $(gh run list --workflow ci.yml --branch main --event push --status success --limit 30 --json databaseId --jq '.[].databaseId'); do
+            names=" $(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
+            case "$names" in *" golem-linux-x86_64 "*) RUN=$id; break ;; esac
+          done
+          test -n "$RUN" || { echo "no successful run of ci.yml on main has golem-linux-x86_64" >&2; exit 1; }
+          echo "ci.yml run $RUN, commit $(gh run view "$RUN" --json headSha --jq .headSha)" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci"
+      # every book, even after one fails; the paths of those that fail go
+      # to the summary of the run, and the script ends with 1
+      - name: The PDFs of the sample books (root ADR 0716)
+        if: steps.needed.outputs.run == 'true'
+        run: |
+          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
+          test -n "$GOLEM"
+          chmod +x "$GOLEM"
+          sh scripts/release/sample-books.sh --keep-going samples "$GOLEM" "$GITHUB_SHA" samples-dist
+      # the zip, in the form of the release, even when a book failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.needed.outputs.run == 'true'
+        with:
+          name: samples
+          if-no-files-found: ignore
+          path: samples-dist/golem-samples-*.zip

@@ -214,7 +214,7 @@ conformancePdf :: Maybe FilePath -> Maybe FilePath -> IO BS.ByteString
 conformancePdf style manifest = withSystemTempDirectory "golem-inside" $ \tmp -> do
   copyTree "../../examples/driver/conformance" tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "style.toml")) style
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "manifest.toml")) manifest
@@ -229,7 +229,7 @@ conformanceTree :: Maybe FilePath -> Maybe FilePath -> IO [T.Text]
 conformanceTree style manifest = withSystemTempDirectory "golem-inside" $ \tmp -> do
   copyTree "../../examples/driver/conformance" tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "style.toml")) style
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "manifest.toml")) manifest
