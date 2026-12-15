@@ -3,8 +3,9 @@
 このディレクトリは、golem-layout の行分割（`Golem.Layout.KnuthPlass.breakParagraph`）の性質を Lean 4.7.0 で証明する場所である。
 [root ADR 0670](../../docs/adr/0670-staged-line-breaking-proofs.md) は、作業を命題のレビューと証明の二段に分ける。
 指示者は、第一段の公理、定義、命題と依存関係を 2026-12-15 に承認した。
-今は第二段で、`by sorry` の仮置きを証明に置き換えている。
-承認した設計は `approved.txt` に記録し、命題、定義または予定の依存関係を変えるときは、証明を止めて再び承認を受ける。
+第二段で、すべての `by sorry` の仮置きを証明に置き換えた。
+CI は穴を許さない `check.sh --complete` で確かめる。
+承認した設計は `approved.txt` に記録し、命題、定義または予定の依存関係を変えるときは、再び承認を受けて `approved.txt` を書き換える。
 命題、定義、前提の根拠と実際の依存関係は [Lean の依存関係](../../docs/lean-dependencies.md) にまとめる。
 公理は足さないので、`check.sh` が読む `axioms.txt` は置かない。
 
@@ -29,8 +30,13 @@ Lean は環境変数 `LEAN` で指定でき、指定がなければ `PATH` の `
 手元では次のように動かす。
 
 ```sh
-LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-breaking-proof/check.sh
+LEAN=~/.elan/toolchains/leanprover--lean4---v4.7.0/bin/lean sh experiments/line-breaking-proof/check.sh --complete
 ```
+
+`model.sh` は、`model-cases.txt` の各段落をモデルで分け、その段落の欄に書いた実装の分割点と成功した段階と比べる（`root_adr0670_a1_model`）。
+実装の側は、golem-layout のテスト（`test/LineBreakingSpec.hs` の `root_adr0670_a1_model`）が同じ段落の欄を `breakParagraph` の結果と比べる。
+二つが同じ欄と比べるので、どちらかが違う結果を返せば、その側のテストが失敗する。
+段落は、空段落、行長ちょうど、禁則、強制の分割と単独の長い箱である。
 
 ## Haskell の実装との対応
 

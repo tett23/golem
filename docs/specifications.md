@@ -627,21 +627,22 @@ CI は、これを強制しない。
 同じ題の開いた issue があれば、そこにコメントを足す。
 省いたジョブは失敗に数えない。
 
-行分割の Lean の命題（`experiments/line-breaking-proof/`）は、改ページの検査と分けて、`ci.yml` のジョブ `line-breaking-proof` が確かめる（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）。
-ジョブは、Lean 4.7.0 を用意し、`test.sh` で検査のスクリプトを確かめてから、`check.sh` を動かし、15 分で打ち切る。
+行分割の Lean の証明（`experiments/line-breaking-proof/`）は、改ページの検査と分けて、`ci.yml` のジョブ `line-breaking-proof` が確かめる（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）。
+ジョブは、Lean 4.7.0 を用意し、`test.sh` で検査のスクリプトを確かめ、`model.sh` でモデルと実装の結果を比べてから、`check.sh --complete` を動かし、15 分で打ち切る。
+`model.sh` は、`model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）をモデルで分け、分割点と成功した段階を、その段落の欄に書いた値と比べる。
+golem-layout のテスト `root_adr0670_a1_model` は、同じ段落の欄を実装の `breakParagraph` の結果と比べる。
 `check.sh` は、`modules.txt` の順に各モジュールを `lean -o` で組み、取り込み先を同じ出力のディレクトリで検査する。
 組めなかったモジュールとそれを取り込むモジュールは未確認と報告し、検査は失敗する。
 続いて、注釈と文字列の外の `sorry`、`admit`、`sorryAx` を、ファイル、行、完全修飾の宣言名で挙げる。
 Lean の環境から、各宣言の参照先と `#print axioms` と同じ公理の閉包を取り出し、`sorryAx` に依存する宣言を、穴を持つ宣言への参照の経路とともに挙げる。
-許す公理は、Lean の公理（`propext`、`Classical.choice`、`Quot.sound`）、`axioms.txt` に挙げた承認済みの公理と、第一段だけの `sorryAx` である。
+許す公理は、Lean の公理（`propext`、`Classical.choice`、`Quot.sound`）、`axioms.txt` に挙げた承認済みの公理と、`--complete` を付けないときだけの `sorryAx` である。
 ほかの公理は、どちらの段でも失敗にする。
 指示者が承認した設計は `approved.txt` に、命題と定義の指紋（型と値のハッシュ）と予定の依存関係の辺として記録する。
 `check.sh` は、承認した命題と、それらが使う定義の指紋を Lean の環境から取り出して比べ、違えば失敗する。
 承認した定理のあいだの実際の依存は、承認していない補助の定理を通るものも含めて `uses` の行に挙げ、予定にない辺があれば失敗する。
 命題、定義または予定の依存関係を変えるには、新しい承認で `approved.txt` を書き換える。
-第一段では、`check.sh` は穴と `sorryAx` への依存を挙げるだけで失敗にしない。
+`--complete` を付けない `check.sh` は、穴と `sorryAx` への依存を挙げるだけで失敗にしない。
 `check.sh --complete` は、穴、`sorryAx` への依存と未確認のモジュールのどれかがあれば失敗する。
-証明を終えた第二段で、CI はこの検査に切り替える。
 命題、定義と予定の依存関係は [Lean の依存関係](lean-dependencies.md) に書く。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。

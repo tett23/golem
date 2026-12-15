@@ -1709,10 +1709,11 @@ jobs:
           chmod +x golem-linux-x86_64/golem
           sh scripts/ci/sample-papers.sh "$PWD/golem-linux-x86_64/golem"
 
-  # The Lean propositions of line breaking (root ADR 0670), apart from the
-  # pagination proof: the modules must build, and holes are listed. Until the
-  # maintainer approves the propositions, check.sh runs without --complete,
-  # which reports the holes but does not fail on them.
+  # The Lean proof of line breaking (root ADR 0670), apart from the
+  # pagination proof: the model breaks the shared cases as the implementation
+  # does (A1), and the proof is complete: check.sh --complete fails on any
+  # hole, on a statement or definition the maintainer did not approve and on
+  # an unplanned dependency.
   line-breaking-proof:
     needs: [changes]
     if: needs.changes.outputs.build == 'true'
@@ -1726,8 +1727,10 @@ jobs:
         run: sh scripts/ci/install-parser-proof-lean.sh
       - name: Test the check of the line-breaking proof (root ADR 0670)
         run: sh experiments/line-breaking-proof/test.sh
+      - name: Compare the line-breaking model with the implementation (root ADR 0670 A1)
+        run: sh experiments/line-breaking-proof/model.sh
       - name: Check the line-breaking proof (root ADR 0670)
-        run: sh experiments/line-breaking-proof/check.sh
+        run: sh experiments/line-breaking-proof/check.sh --complete
 
   # The required result of ci.yml: gate.sh allows skips only when changes
   # classified the update as documents only (root ADR 0681).

@@ -3,7 +3,7 @@
 この文書は、二つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
 - 原稿変換の範囲は、設計レビュー用の `experiments/manuscript-conversion-proof/Conversion.lean`（未収録）の名前付き定理とその前提である。調べたコミットは `13acde28325dbef6dd5eee5c1cbf37f41bff2909` で、骨組みは未コミットである。更新日は 2026-12-13 である。
-- 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `1bb7a0451` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
+- 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
 - Lean は、どちらも 4.7.0 を使った。
 
 ## 公理の一覧
@@ -16,7 +16,7 @@
 
 | 公理 | 概要 | なぜ必要か | 由来 | 依存する定理の数 |
 | --- | --- | --- | --- | --- |
-| `sorryAx` | 任意の型の項を仮定する | まだ書いていない証明の仮置きに限る | Lean の組み込み | 18（原稿変換の 9、行分割の 9） |
+| `sorryAx` | 任意の型の項を仮定する | まだ書いていない証明の仮置きに限る | Lean の組み込み | 9（原稿変換の 9、行分割の 0） |
 
 ## モジュールの依存図
 
@@ -33,11 +33,11 @@ flowchart TB
     hole["sorryAx"]
   end
   hole -.-> module1["Conversion (sorry)"]
-  hole -.-> module3["LineBreaking (sorry)"]
+  module3["LineBreaking"]
   module2["LineBreakingModel"] --> module4["LineBreakingFacts"]
   module4 --> module3
   classDef sorry fill:#fde2e2,stroke:#c0392b,color:#7b1d1d
-  class module1,module3 sorry
+  class module1 sorry
 ```
 
 ## Conversion
@@ -254,7 +254,7 @@ structure Breaks where
 
 `Input.breakParagraph` は、段階を順に試し、最初に成功した段階の結果を返す。
 各段階の `run` は、候補を順に消費する `goAux` を燃料 `fuel`（項目の数に 1 を足した数の二乗に 1 を足した数）で動かす。
-燃料が尽きたときは `none` を返すので、燃料で停止することは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
+燃料が尽きたときは `none` を返すので、燃料が尽きて `none` を返さないことは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
 `WellFormed` は、結論が仮定する入力の前提である。
 
 ```lean
@@ -294,15 +294,15 @@ structure WellFormed (inp : Input) : Prop where
 
 ## LineBreaking
 
-目的は、[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) が第一段で固定する命題を、`LineBreakingModel` の上で述べることである。
+目的は、[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) が第一段で固定した命題を、`LineBreakingModel` の上で述べることである。
 名前空間は `LineBreaking` で、承認した定理は 25 個、結論は 9 個、補題は 16 個である。
 ほかに、承認した補題を使う補助の定理が 6 個ある（「補助の定理」の節）。
 命題、定義と予定の依存関係は、指示者が 2026-12-15 に承認した（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の I1）。
 承認した設計は `experiments/line-breaking-proof/approved.txt` に記録し、`check.sh` が命題と定義の変更と予定にない依存を検出する。
-補題 16 個は証明を書き、結論 9 個は `by sorry` の仮置きのままである。
+結論と補題はすべて証明を書き、`sorry` は残らない。
 表の「行」は、定理の宣言の行である。
-補題の「使われる先」は、使う側の証明を書いたものは実際の依存で、`(sorry)` の定理へのものは予定の依存である。
-証明を書いた範囲では、実際の依存は予定と一致する。
+補題の「使われる先」は、`check.sh` の `uses` の行から取り出した実際の依存である。
+実際の依存 32 本は、`approved.txt` の予定の辺と一致する。
 
 ### 定義
 
@@ -329,15 +329,15 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 
 | 定理 | 命題 | なぜ必要か | 行 |
 | --- | --- | --- | --- |
-| C1_total (sorry) | `WellFormed` の入力では、どこかの段階が必ず結果を返す | 候補を順に消費して停止し、Haskell の `error` に達しないことを示す | 601 |
-| C2_positions_ordered (sorry) | 分割点列は狭義に増え、段落の終わりで終わる | 候補を順に消費することを示す | 605 |
-| C3_breaks_legal (sorry) | 分割点はすべて成功した段階の候補で、第一段階ではパターンの分綴で分けない | 禁止点を選ばないことを示す | 610 |
-| C4_forced_kept (sorry) | `WellFormed` の入力では、強制の分割はすべて分割点になる | 強制点を越えないことを示す | 614 |
-| C5_normal_fits (sorry) | はみ出しでない行は行長に収まり、追い出しは第四段階だけで起きる | 通常の幅制約を、はみ出しから分けて示す | 619 |
-| C6_overfull_without_fitting_candidate (sorry) | はみ出しの行は第四段階だけで作られ、その行の始まりから分割点までのどの候補で終えても収まらない | 合法候補のない行を通常の幅制約から分ける | 626 |
-| C7_lone_box_overfull (sorry) | 箱が一つだけの行が収まらなければ、その行ははみ出しである | 収まらない単独の箱を分ける | 634 |
-| C8_boxes_preserved (sorry) | 各行の範囲の箱をつなぐと、入力の箱の列に等しい | 入力の箱を順序どおり一度ずつ保存することを示す | 639 |
-| C9_marks_and_drops_apart (sorry) | 末尾の記号は分割点の罰点から作り、分割点と落とした項目は箱ではない | 分綴記号と落とす空白を元の箱と別に記録することを示す | 644 |
+| C1_total | `WellFormed` の入力では、どこかの段階が必ず結果を返す | 候補を順に消費して停止し、Haskell の `error` に達しないことを示す | 601 |
+| C2_positions_ordered | 分割点列は狭義に増え、段落の終わりで終わる | 候補を順に消費することを示す | 624 |
+| C3_breaks_legal | 分割点はすべて成功した段階の候補で、第一段階ではパターンの分綴で分けない | 禁止点を選ばないことを示す | 638 |
+| C4_forced_kept | `WellFormed` の入力では、強制の分割はすべて分割点になる | 強制点を越えないことを示す | 645 |
+| C5_normal_fits | はみ出しでない行は行長に収まり、追い出しは第四段階だけで起きる | 通常の幅制約を、はみ出しから分けて示す | 653 |
+| C6_overfull_without_fitting_candidate | はみ出しの行は第四段階だけで作られ、その行の始まりから分割点までのどの候補で終えても収まらない | 合法候補のない行を通常の幅制約から分ける | 665 |
+| C7_lone_box_overfull | 箱が一つだけの行が収まらなければ、その行ははみ出しである | 収まらない単独の箱を分ける | 680 |
+| C8_boxes_preserved | 各行の範囲の箱をつなぐと、入力の箱の列に等しい | 入力の箱を順序どおり一度ずつ保存することを示す | 689 |
+| C9_marks_and_drops_apart | 末尾の記号は分割点の罰点から作り、分割点と落とした項目は箱ではない | 分綴記号と落とす空白を元の箱と別に記録することを示す | 697 |
 
 #### 補題
 
@@ -377,16 +377,12 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 #### 定理の図
 
 実線は依存先から使う側へ引く。
-使う側の証明を書いた実線は、`check.sh` の `uses` の行から取り出した実際の依存で、補助の定理を通るものを含む。
-使う側が `(sorry)` の実線は、裸の `by sorry` から参照先を読み取れないので、承認した予定の依存である。
-点線は、型検査した定理から検出した `sorryAx` への直接の依存である。
-`(sorry)` は証明の穴に依存する定理を表す。
+実線は、`check.sh` の `uses` の行から取り出した実際の依存で、補助の定理を通るものを含む。
+
+Lean の組み込みの `propext`、`Classical.choice` と `Quot.sound` のほかに公理を使わないので、公理の subgraph は置かない。
 
 ```mermaid
 flowchart TB
-  subgraph axioms["公理"]
-    ax["sorryAx"]
-  end
   L1["L1_after_gt"]
   L2["L2_skipped_not_box"]
   L3["L3_candidate_not_box"]
@@ -403,15 +399,15 @@ flowchart TB
   L14["L14_chain_boxes"]
   L15["L15_chain_positions"]
   L16["L16_result_chain"]
-  ax -.-> C1["C1_total (sorry)"]
-  ax -.-> C2["C2_positions_ordered (sorry)"]
-  ax -.-> C3["C3_breaks_legal (sorry)"]
-  ax -.-> C4["C4_forced_kept (sorry)"]
-  ax -.-> C5["C5_normal_fits (sorry)"]
-  ax -.-> C6["C6_overfull_without_fitting_candidate (sorry)"]
-  ax -.-> C7["C7_lone_box_overfull (sorry)"]
-  ax -.-> C8["C8_boxes_preserved (sorry)"]
-  ax -.-> C9["C9_marks_and_drops_apart (sorry)"]
+  C1["C1_total"]
+  C2["C2_positions_ordered"]
+  C3["C3_breaks_legal"]
+  C4["C4_forced_kept"]
+  C5["C5_normal_fits"]
+  C6["C6_overfull_without_fitting_candidate"]
+  C7["C7_lone_box_overfull"]
+  C8["C8_boxes_preserved"]
+  C9["C9_marks_and_drops_apart"]
   L4 --> L9
   L5 --> L9
   L6 --> L9
@@ -444,30 +440,12 @@ flowchart TB
   L2 --> C9
   L3 --> C9
   L16 --> C9
-  classDef sorry fill:#fde2e2,stroke:#c0392b,color:#7b1d1d
-  class C1,C2,C3,C4,C5,C6,C7,C8,C9 sorry
 ```
 
 ## `sorry` の位置と感染
 
-`experiments/line-breaking-proof/check.sh` の出力から、行分割の 9 個の定理が `sorryAx` に直接依存する。
-経由だけの定理と `admit` の使用はない。
-穴はすべて証明本体の `by sorry` で、位置は次の表のとおりである（`check.sh` の `hole` の行）。
-どの穴も、その定理自身にだけ影響する。
-証明を書いた補題と補助の定理は、穴に依存しない。
-`LineBreakingModel` と `LineBreakingFacts` に穴はない。
-
-| 位置 | 宣言 | 使用箇所 |
-| --- | --- | --- |
-| LineBreaking.lean:602 | C1_total (sorry) | 証明本体 |
-| LineBreaking.lean:606 | C2_positions_ordered (sorry) | 証明本体 |
-| LineBreaking.lean:611 | C3_breaks_legal (sorry) | 証明本体 |
-| LineBreaking.lean:616 | C4_forced_kept (sorry) | 証明本体 |
-| LineBreaking.lean:622 | C5_normal_fits (sorry) | 証明本体 |
-| LineBreaking.lean:631 | C6_overfull_without_fitting_candidate (sorry) | 証明本体 |
-| LineBreaking.lean:636 | C7_lone_box_overfull (sorry) | 証明本体 |
-| LineBreaking.lean:640 | C8_boxes_preserved (sorry) | 証明本体 |
-| LineBreaking.lean:648 | C9_marks_and_drops_apart (sorry) | 証明本体 |
+`experiments/line-breaking-proof/check.sh --complete` の出力から、行分割の三つのモジュールに `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
+承認した 25 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
 
 原稿変換では、Lean の環境で 9 個すべての公理の閉包に `sorryAx` があり、いずれも直接である。
 経由だけの定理と `admit` の使用はない。
@@ -488,6 +466,6 @@ flowchart TB
 
 未確認のモジュールはない。
 原稿変換では、証明の完成、認識器による種別と UTF-8 境界の選択、実際の Haskell とこのモデルの対応、対応構文の意味保存はこの型検査からは導けない。
-行分割では、`(sorry)` の定理の証明と、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
-対応は書き写しによるもので、実装とモデルの結果を比べるテスト（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の `root_adr0670_a1_model`）は第二段で書く。
+行分割では、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
+対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
 モデルに含めない部分（突き出し、箱の端、字幅の伸縮、同点の選び方）を使う入力には、結論は及ばない。
