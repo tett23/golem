@@ -25,7 +25,6 @@ import Golem.TestSupport.Watchdog (watchTests)
 import HeadingBoxesSpec (headingBoxesTests)
 import HeadingLevelsSpec (headingLevelsTests)
 import KeepBookPartsSpec qualified
-import TableRowsSpec qualified
 import KeepOptionsSpec (keepOptionsTests)
 import LineAdjustmentSpec (lineAdjustmentTests)
 import MasterPagesSpec (masterPagesTests)
@@ -52,6 +51,7 @@ import SinglePageSpec qualified
 import SoftHyphenSpec (softHyphenTests)
 import StyleArgumentsPdfSpec (styleArgumentsPdfTests)
 import StylesSpec
+import TableRowsSpec qualified
 import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
