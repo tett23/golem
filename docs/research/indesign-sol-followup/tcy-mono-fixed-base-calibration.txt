@@ -1,0 +1,6 @@
+{
+  rows: 288,
+  calibrationErrors: 0,
+  completePairs: 144,
+  pairMismatches: 0
+}

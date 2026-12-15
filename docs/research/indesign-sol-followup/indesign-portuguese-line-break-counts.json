@@ -1,0 +1,62 @@
+{
+  "pt-PT": {
+    "ascii": {
+      "pages": 21,
+      "overset": 3,
+      "breaksAtOriginal": 6,
+      "repeated": 6
+    },
+    "nb": {
+      "pages": 6,
+      "overset": 2,
+      "breaksAtOriginal": 1,
+      "repeated": 1
+    },
+    "shy": {
+      "pages": 6,
+      "overset": 2,
+      "breaksAtOriginal": 1,
+      "repeated": 0
+    }
+  },
+  "pt-BR": {
+    "ascii": {
+      "pages": 21,
+      "overset": 3,
+      "breaksAtOriginal": 6,
+      "repeated": 6
+    },
+    "nb": {
+      "pages": 6,
+      "overset": 2,
+      "breaksAtOriginal": 1,
+      "repeated": 1
+    },
+    "shy": {
+      "pages": 6,
+      "overset": 2,
+      "breaksAtOriginal": 1,
+      "repeated": 0
+    }
+  },
+  "en-US": {
+    "ascii": {
+      "pages": 21,
+      "overset": 4,
+      "breaksAtOriginal": 7,
+      "repeated": 0
+    },
+    "nb": {
+      "pages": 6,
+      "overset": 3,
+      "breaksAtOriginal": 0,
+      "repeated": 0
+    },
+    "shy": {
+      "pages": 6,
+      "overset": 2,
+      "breaksAtOriginal": 1,
+      "repeated": 0
+    }
+  }
+}

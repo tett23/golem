@@ -1,0 +1,9 @@
+chapters = ["book.gm"]
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000020261206"
+title = "縦組み四段落"
+language = "ja"
+date = 2026-12-06
+[source]
+paragraph-separator = "blank-line"
+[targets.pdf]

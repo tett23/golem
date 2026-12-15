@@ -1,0 +1,18 @@
+@style pa
+春夏秋冬東[note a]
+
+@style pb
+子丑寅甲乙丙丁[number-text 12345678 style=tcy]、
+
+@nonumber
+@figure block.svg alt="紫紅の矩形" width=20pt
+
+@style pc
+山川草木風雨雪霜
+
+@note a
+:::
+アイウエオカキクケコサ
+
+シスセソタチツテトナニヌネノハヒフヘホマ
+:::

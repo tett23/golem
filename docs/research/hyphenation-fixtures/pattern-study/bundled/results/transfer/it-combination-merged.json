@@ -1,0 +1,77 @@
+{
+  "tag": "it",
+  "words": 76840,
+  "threshold": 4,
+  "separateKeys": 3528,
+  "mergedKeys": 1620,
+  "separateLookups": 17747999,
+  "mergedLookups": 4674743,
+  "mismatchMerged": 0,
+  "mismatchCollapsed": 2787,
+  "firstCollapsedDifferences": [
+    {
+      "word": "abbandonò",
+      "expected": [
+        2,
+        5
+      ],
+      "naive": [
+        2,
+        5,
+        7
+      ]
+    },
+    {
+      "word": "abbatiello",
+      "expected": [
+        2,
+        4,
+        8
+      ],
+      "naive": [
+        2,
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "word": "abbiadi",
+      "expected": [
+        2,
+        5
+      ],
+      "naive": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "word": "abbuiamenti",
+      "expected": [
+        2,
+        6,
+        9
+      ],
+      "naive": [
+        2,
+        4,
+        6,
+        9
+      ]
+    },
+    {
+      "word": "abbuiare",
+      "expected": [
+        2,
+        6
+      ],
+      "naive": [
+        2,
+        4,
+        6
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+Preflight.getNumProfiles: 147
+L.getNumProfiles ERR TypeError: L.getNumProfiles is not a function
+L.getNumChecks ERR TypeError: L.getNumChecks is not a function
+L.getNumFixups ERR TypeError: L.getNumFixups is not a function
+P ERR TypeError: L.getNthProfile is not a function
+LC ERR TypeError: L.getNthCheck is not a function
+Lib methods probe: exportLibrary=undefined,importProfile=undefined,exportProfile=undefined,createProfile=undefined,createProfileFromPackage=undefined,getProfileByName=undefined
+Pre methods: createLibrary=undefined,importLibrary=undefined,createSummary=undefined,createReport=undefined,createInventory=undefined

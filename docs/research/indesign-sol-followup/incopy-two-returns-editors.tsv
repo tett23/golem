@@ -1,0 +1,47 @@
+seed	version	22.0.0.104
+seed	before	assignment	false		1
+seed	before	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+seed	before	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+seed	after_pack	assignment	true	true	1
+seed	after_pack	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_pack	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+seed	checkout_while_packaged	false
+seed	after_sender_layout_edit	assignment	true	true	1
+seed	after_sender_layout_edit	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_sender_layout_edit	layout	41.0000000000001,51,211,315	Package Test Style	13	16
+seed	outbound_exists	true
+seed	restored_identity	true
+copy	version	22.0.0.104
+copy	opened	/Users/tett23/Documents/InCopy のアサイン/Golem Package L5F4ut/Package.icma	1	1
+copy	before_edit	assignment	true	true	1
+copy	before_edit	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+copy	before_edit	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	write_before_checkout	error	11274	オブジェクトがロックされています。
+copy	checkout	true
+copy	after_checkout	assignment	true	true	1
+copy	after_checkout	story	CHECKED_OUT_STORY	NORMAL	東京。Sender text.	0
+copy	after_checkout	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	checkin	true
+copy	after_checkin	assignment	true	true	1
+copy	after_checkin	story	CHECKED_IN_STORY	NORMAL	東京。﻿ Recipient V1. text.	1
+copy	after_checkin	note	3	校正注釈 V1	Golem Offline Editor copy
+copy	after_checkin	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	return_path	/tmp/golem-two-returns-L5F4ut/recipient/Return.idap	true
+copy	restored_identity	true
+copy2	version	22.0.0.104
+copy2	opened	/Users/tett23/Documents/InCopy のアサイン/Golem Package L5F4ut/Package.icma	1	1
+copy2	before_edit	assignment	true	true	1
+copy2	before_edit	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+copy2	before_edit	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy2	write_before_checkout	error	11274	オブジェクトがロックされています。
+copy2	checkout	true
+copy2	after_checkout	assignment	true	true	1
+copy2	after_checkout	story	CHECKED_OUT_STORY	NORMAL	東京。Sender text.	0
+copy2	after_checkout	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy2	checkin	true
+copy2	after_checkin	assignment	true	true	1
+copy2	after_checkin	story	CHECKED_IN_STORY	NORMAL	東京。﻿ Recipient V2. text.	1
+copy2	after_checkin	note	3	校正注釈 V2	Golem Offline Editor copy2
+copy2	after_checkin	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy2	return_path	/tmp/golem-two-returns-L5F4ut/recipient/Return2.idap	true
+copy2	restored_identity	true

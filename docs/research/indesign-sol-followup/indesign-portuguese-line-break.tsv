@@ -1,0 +1,100 @@
+page	language	word	variant	width_pt	overset	dom_lines	pdf_text_lines
+1	pt-PT	ex	ascii	20	true	ex-alferes	
+2	pt-PT	ex	ascii	24	true	ex-alferes	
+3	pt-PT	ex	ascii	32	false	ex-al|feres	ex-al-|feres
+4	pt-PT	ex	ascii	39	false	ex-alfe|res	ex-alfe-|res
+5	pt-PT	ex	ascii	110	false	ex-alferes	ex-alferes
+6	pt-PT	ex	nb	20	true	ex‑alferes	
+7	pt-PT	ex	nb	110	false	ex‑alferes	ex‑alferes
+8	pt-PT	ex	shy	20	true	ex­	ex­
+9	pt-PT	ex	shy	110	false	ex­alferes	ex­alferes
+10	pt-PT	seren	ascii	36	false	serená|-los-e|mos	serená-|-los-e-|mos
+11	pt-PT	seren	ascii	43	false	serená|-los-emos	serená-|-los-emos
+12	pt-PT	seren	ascii	47	false	serená|-los-emos	serená-|-los-emos
+13	pt-PT	seren	ascii	52	false	serená-los|-emos	serená-los-|-emos
+14	pt-PT	seren	ascii	55	false	serená-los|-emos	serená-los-|-emos
+15	pt-PT	seren	ascii	65	false	serená-los-e|mos	serená-los-e-|mos
+16	pt-PT	seren	ascii	110	false	serená-los-emos	serená-los-emos
+17	pt-PT	seren	nb	36	false	serená|‑los‑e|mos	serená-|‑los‑e-|mos
+18	pt-PT	seren	nb	110	false	serená‑los‑emos	serená‑los‑emos
+19	pt-PT	seren	shy	36	false	serená­|los­emos	serená­|los­emos
+20	pt-PT	seren	shy	110	false	serená­los­emos	serená­los­emos
+21	pt-PT	vice	ascii	24	true	vice|-al	vice-|-al-
+22	pt-PT	vice	ascii	29	false	vice|-almi|rante	vice-|-almi-|rante
+23	pt-PT	vice	ascii	36	false	vice-al|mirante	vice-al-|mirante
+24	pt-PT	vice	ascii	39	false	vice-al|mirante	vice-al-|mirante
+25	pt-PT	vice	ascii	43	false	vice-almi|rante	vice-almi-|rante
+26	pt-PT	vice	ascii	47	false	vice-almi|rante	vice-almi-|rante
+27	pt-PT	vice	ascii	52	false	vice-almi|rante	vice-almi-|rante
+28	pt-PT	vice	ascii	55	false	vice-almi|rante	vice-almi-|rante
+29	pt-PT	vice	ascii	110	false	vice-almirante	vice-almirante
+30	pt-PT	vice	nb	24	true	vice|‑al	vice-|‑al-
+31	pt-PT	vice	nb	110	false	vice‑almirante	vice‑almirante
+32	pt-PT	vice	shy	24	true	vice­	vice­
+33	pt-PT	vice	shy	110	false	vice­almirante	vice­almirante
+34	pt-BR	ex	ascii	20	true	ex-alferes	
+35	pt-BR	ex	ascii	24	true	ex-alferes	
+36	pt-BR	ex	ascii	32	false	ex-al|feres	ex-al-|feres
+37	pt-BR	ex	ascii	39	false	ex-alfe|res	ex-alfe-|res
+38	pt-BR	ex	ascii	110	false	ex-alferes	ex-alferes
+39	pt-BR	ex	nb	20	true	ex‑alferes	
+40	pt-BR	ex	nb	110	false	ex‑alferes	ex‑alferes
+41	pt-BR	ex	shy	20	true	ex­	ex­
+42	pt-BR	ex	shy	110	false	ex­alferes	ex­alferes
+43	pt-BR	seren	ascii	36	false	serená|-los-e|mos	serená-|-los-e-|mos
+44	pt-BR	seren	ascii	43	false	serená|-los-emos	serená-|-los-emos
+45	pt-BR	seren	ascii	47	false	serená|-los-emos	serená-|-los-emos
+46	pt-BR	seren	ascii	52	false	serená-los|-emos	serená-los-|-emos
+47	pt-BR	seren	ascii	55	false	serená-los|-emos	serená-los-|-emos
+48	pt-BR	seren	ascii	65	false	serená-los-e|mos	serená-los-e-|mos
+49	pt-BR	seren	ascii	110	false	serená-los-emos	serená-los-emos
+50	pt-BR	seren	nb	36	false	serená|‑los‑e|mos	serená-|‑los‑e-|mos
+51	pt-BR	seren	nb	110	false	serená‑los‑emos	serená‑los‑emos
+52	pt-BR	seren	shy	36	false	serená­|los­emos	serená­|los­emos
+53	pt-BR	seren	shy	110	false	serená­los­emos	serená­los­emos
+54	pt-BR	vice	ascii	24	true	vice|-al	vice-|-al-
+55	pt-BR	vice	ascii	29	false	vice|-almi|rante	vice-|-almi-|rante
+56	pt-BR	vice	ascii	36	false	vice-al|mirante	vice-al-|mirante
+57	pt-BR	vice	ascii	39	false	vice-al|mirante	vice-al-|mirante
+58	pt-BR	vice	ascii	43	false	vice-almi|rante	vice-almi-|rante
+59	pt-BR	vice	ascii	47	false	vice-almi|rante	vice-almi-|rante
+60	pt-BR	vice	ascii	52	false	vice-almi|rante	vice-almi-|rante
+61	pt-BR	vice	ascii	55	false	vice-almi|rante	vice-almi-|rante
+62	pt-BR	vice	ascii	110	false	vice-almirante	vice-almirante
+63	pt-BR	vice	nb	24	true	vice|‑al	vice-|‑al-
+64	pt-BR	vice	nb	110	false	vice‑almirante	vice‑almirante
+65	pt-BR	vice	shy	24	true	vice­	vice­
+66	pt-BR	vice	shy	110	false	vice­almirante	vice­almirante
+67	en-US	ex	ascii	20	true	ex-alferes	
+68	en-US	ex	ascii	24	true	ex-alferes	
+69	en-US	ex	ascii	32	false	ex-al|feres	ex-al-|feres
+70	en-US	ex	ascii	39	false	ex-al|feres	ex-al-|feres
+71	en-US	ex	ascii	110	false	ex-alferes	ex-alferes
+72	en-US	ex	nb	20	true	ex‑alferes	
+73	en-US	ex	nb	110	false	ex‑alferes	ex‑alferes
+74	en-US	ex	shy	20	true	ex­	ex­
+75	en-US	ex	shy	110	false	ex­alferes	ex­alferes
+76	en-US	seren	ascii	36	false	serená-|los-|emos	serená-|los-|emos
+77	en-US	seren	ascii	43	false	serená-|los-emos	serená-|los-emos
+78	en-US	seren	ascii	47	false	serená-|los-emos	serená-|los-emos
+79	en-US	seren	ascii	52	false	serená-los-|emos	serená-los-|emos
+80	en-US	seren	ascii	55	false	serená-los-|emos	serená-los-|emos
+81	en-US	seren	ascii	65	false	serená-los-|emos	serená-los-|emos
+82	en-US	seren	ascii	110	false	serená-los-emos	serená-los-emos
+83	en-US	seren	nb	36	true	serená‑los‑emos	
+84	en-US	seren	nb	110	false	serená‑los‑emos	serená‑los‑emos
+85	en-US	seren	shy	36	false	serená­|los­emos	serená­|los­emos
+86	en-US	seren	shy	110	false	serená­los­emos	serená­los­emos
+87	en-US	vice	ascii	24	true	vice-almirante	
+88	en-US	vice	ascii	29	true	vice-almirante	
+89	en-US	vice	ascii	36	false	vice-al|mirante	vice-al-|mirante
+90	en-US	vice	ascii	39	false	vice-al|mirante	vice-al-|mirante
+91	en-US	vice	ascii	43	false	vice-almi|rante	vice-almi-|rante
+92	en-US	vice	ascii	47	false	vice-almi|rante	vice-almi-|rante
+93	en-US	vice	ascii	52	false	vice-almi|rante	vice-almi-|rante
+94	en-US	vice	ascii	55	false	vice-almi|rante	vice-almi-|rante
+95	en-US	vice	ascii	110	false	vice-almirante	vice-almirante
+96	en-US	vice	nb	24	true	vice‑almirante	
+97	en-US	vice	nb	110	false	vice‑almirante	vice‑almirante
+98	en-US	vice	shy	24	true	vice­	vice­
+99	en-US	vice	shy	110	false	vice­almirante	vice­almirante

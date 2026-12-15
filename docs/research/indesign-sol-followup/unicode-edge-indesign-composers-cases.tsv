@@ -1,0 +1,13 @@
+case	line_length_pt	hang	comma_relative_to_cluster	cluster_unicode	font_request	lines	overset	story_unicode	first_cluster_character_font	error
+default-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+default-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+world-english-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	-	-	-	-	30477 セットのプロパティ 'composer' の値が無効です。予想される値は String ですが、値 "Adobe World-Ready Paragraph Composer" を受け取りました。 (line 112)
+world-english-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	-	-	-	-	30477 セットのプロパティ 'composer' の値が無効です。予想される値は String ですが、値 "Adobe World-Ready Paragraph Composer" を受け取りました。 (line 112)
+world-key-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+world-key-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+world-japanese-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+world-japanese-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+jp-line-key-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+jp-line-key-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	false	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB 3001 620A 5DF1 5E9A	NotoColorEmoji-SVG	-
+generic-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	-	-	-	-	30477 セットのプロパティ 'composer' の値が無効です。予想される値は String ですが、値 "Adobe Paragraph Composer" を受け取りました。 (line 112)
+generic-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	-	-	-	-	30477 セットのプロパティ 'composer' の値が無効です。予想される値は String ですが、値 "Adobe Paragraph Composer" を受け取りました。 (line 112)

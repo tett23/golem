@@ -1,0 +1,81 @@
+=====PROFILE 新聞広告 (GWG 2012) E=14 W=5 I=0 F=0 NF=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+		<result severity="Error">
+			<rule>PDF/X の出力インテントがない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>PDF/X-4 エントリがないか、または正しくない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>メタデータがない (XMP)</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>ページ数が 次の値より大きい 1</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>文書 ID がない</rule>
+			<doc hits="1"></doc>
+		</result>
+		<result severity="Error">
+			<rule>空のページがある</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Error">
+			<rule>空のページがある</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Error">
+			<rule>空のページがある</rule>
+			<pageinfo hits="1"></pageinfo>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="1" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>オブジェクトは DeviceRGB で定義されている</rule>
+			<page number="2" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>オブジェクトは DeviceRGB で定義されている</rule>
+			<page number="3" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>テキストレンダリングモードが 3 以外だが、フォントが埋め込まれていない</rule>
+			<page number="3" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>レジストレーションカラーが仕上がりサイズの内側にある</rule>
+			<page number="4" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="8" hits="1"></page>
+		</result>
+		<result severity="Error">
+			<rule>オブジェクトは DeviceRGB で定義されている</rule>
+			<page number="8" hits="2"></page>
+		</result>
+		<result severity="Error">
+			<rule>テキストレンダリングモードが 3 以外だが、フォントが埋め込まれていない</rule>
+			<page number="8" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>レジストレーションカラーが仕上がりサイズの内側にある</rule>
+			<page number="8" hits="1"></page>
+		</result>
+		<result severity="Warning">
+			<rule>黒の線 (100% グレー) の幅が 2 pt 未満である</rule>
+			<page number="9" hits="1"></page>
+		</result>
+	</results>
+</report>
+

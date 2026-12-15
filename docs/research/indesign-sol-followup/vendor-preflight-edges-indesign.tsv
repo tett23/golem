@@ -1,0 +1,81 @@
+profile	fixture	page	item	summary
+link-status	missing.jpg	LINK_MISSING
+link-status	modified.jpg	LINK_OUT_OF_DATE
+Sanbi Preflight 4C_2021	placed_pdf_white_overprint	11	white-op.pdf	問題: 内容 には白のオーバープリントがあります。
+Sanbi Preflight 4C_2021	stroke_pt_0.14	1	線	必須: 最小線幅 : 0.05 mm
+Sanbi Preflight 4C_2021	stroke_pt_0.1417	2	線	必須: 最小線幅 : 0.05 mm
+Sanbi Preflight 4C_2021	stroke_pt_0.142	3	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.2499	4	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.25	5	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.2501	6	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.28	7	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.2806	8	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.281	9	--	--
+Sanbi Preflight 4C_2021	stroke_pt_0.5	10	--	--
+Sanbi Preflight 4C_2021	missing	1	missing.jpg	問題: リンクされたファイルが見つかりません。
+Sanbi Preflight 4C_2021	modified	2	modified.jpg	問題: リンクされたファイルが変更されています。リンクを更新する必要があります。
+Sanbi Preflight 4C_2021	blend_RGB	--	--	--
+Sanbi Preflight 4C_2021	blend_CMYK	--	--	--
+graphic Live Preflight High1.0	placed_pdf_white_overprint	11	white-op.pdf	問題: 内容 には白のオーバープリントがあります。
+graphic Live Preflight High1.0	stroke_pt_0.14	1	線	必須: 最小線幅 : 0.088 mm
+graphic Live Preflight High1.0	stroke_pt_0.1417	2	線	必須: 最小線幅 : 0.088 mm
+graphic Live Preflight High1.0	stroke_pt_0.142	3	線	必須: 最小線幅 : 0.088 mm
+graphic Live Preflight High1.0	stroke_pt_0.2499	4	線	必須: 最小線幅 : 0.088 mm
+graphic Live Preflight High1.0	stroke_pt_0.25	5	--	--
+graphic Live Preflight High1.0	stroke_pt_0.2501	6	--	--
+graphic Live Preflight High1.0	stroke_pt_0.28	7	--	--
+graphic Live Preflight High1.0	stroke_pt_0.2806	8	--	--
+graphic Live Preflight High1.0	stroke_pt_0.281	9	--	--
+graphic Live Preflight High1.0	stroke_pt_0.5	10	--	--
+graphic Live Preflight High1.0	missing	1	missing.jpg	問題: リンクされたファイルが見つかりません。
+graphic Live Preflight High1.0	modified	2	modified.jpg	問題: リンクされたファイルが変更されています。リンクを更新する必要があります。
+graphic Live Preflight High1.0	blend_RGB	--	--	--
+graphic Live Preflight High1.0	blend_CMYK	--	--	--
+graphic Live Preflight Std1.0	placed_pdf_white_overprint	11	white-op.pdf	問題: 内容 には白のオーバープリントがあります。
+graphic Live Preflight Std1.0	stroke_pt_0.14	1	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.1417	2	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.142	3	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.2499	4	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.25	5	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.2501	6	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.28	7	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.2806	8	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.281	9	--	--
+graphic Live Preflight Std1.0	stroke_pt_0.5	10	--	--
+graphic Live Preflight Std1.0	missing	1	missing.jpg	問題: リンクされたファイルが見つかりません。
+graphic Live Preflight Std1.0	modified	2	modified.jpg	問題: リンクされたファイルが変更されています。リンクを更新する必要があります。
+graphic Live Preflight Std1.0	blend_RGB	--	--	--
+graphic Live Preflight Std1.0	blend_CMYK	--	--	--
+DNP_CC_Check_4色用_02	placed_pdf_white_overprint	11	white-op.pdf	問題: 内容 には白のオーバープリントがあります。
+DNP_CC_Check_4色用_02	stroke_pt_0.14	1	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.1417	2	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.142	3	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.2499	4	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.25	5	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.2501	6	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.28	7	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.2806	8	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_4色用_02	stroke_pt_0.281	9	--	--
+DNP_CC_Check_4色用_02	stroke_pt_0.5	10	--	--
+DNP_CC_Check_4色用_02	missing	1	missing.jpg	問題: リンクされたファイルが見つかりません。
+DNP_CC_Check_4色用_02	modified	2	modified.jpg	問題: リンクされたファイルが変更されています。リンクを更新する必要があります。
+DNP_CC_Check_4色用_02	blend_RGB	document	透明ブレンドスペースの設定が正しくありません	必須: CMYK
+DNP_CC_Check_4色用_02	blend_CMYK	--	--	--
+DNP_CC_Check_モノクロ用_02	placed_pdf_white_overprint	11	white-op.pdf	問題: 内容 はシアン、マゼンタまたはイエロープレートを生成します。
+DNP_CC_Check_モノクロ用_02	placed_pdf_white_overprint	11	white-op.pdf	問題: 内容 には白のオーバープリントがあります。
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.14	1	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.1417	2	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.142	3	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.2499	4	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.25	5	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.2501	6	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.28	7	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.2806	8	線	必須: 最小線幅 : 0.099 mm
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.281	9	--	--
+DNP_CC_Check_モノクロ用_02	stroke_pt_0.5	10	--	--
+DNP_CC_Check_モノクロ用_02	missing	1	missing.jpg	問題: リンクされたファイルが見つかりません。
+DNP_CC_Check_モノクロ用_02	modified	2	modified.jpg	問題: リンクされたファイルが変更されています。リンクを更新する必要があります。
+DNP_CC_Check_モノクロ用_02	blend_RGB	document	透明ブレンドスペースの設定が正しくありません	必須: CMYK
+DNP_CC_Check_モノクロ用_02	blend_RGB	1	四角形	問題: 塗り はシアン、マゼンタまたはイエロープレートを生成します。
+DNP_CC_Check_モノクロ用_02	blend_CMYK	1	四角形	問題: 塗り はシアン、マゼンタまたはイエロープレートを生成します。
+profile-count	2	2

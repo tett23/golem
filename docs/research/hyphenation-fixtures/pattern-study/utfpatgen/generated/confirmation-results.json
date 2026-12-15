@@ -1,0 +1,536 @@
+{
+  "profiles": {
+    "compact": [
+      [
+        1,
+        4,
+        1,
+        15,
+        3
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        12,
+        3
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ]
+    ],
+    "balanced": [
+      [
+        1,
+        4,
+        1,
+        5,
+        2
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        7,
+        1,
+        4,
+        2
+      ],
+      [
+        3,
+        8,
+        1,
+        1,
+        2
+      ],
+      [
+        3,
+        9,
+        1,
+        3,
+        2
+      ],
+      [
+        4,
+        9,
+        1,
+        1,
+        2
+      ]
+    ],
+    "conservative": [
+      [
+        1,
+        4,
+        1,
+        12,
+        4
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        15,
+        5
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ],
+      [
+        3,
+        8,
+        1,
+        12,
+        4
+      ],
+      [
+        4,
+        9,
+        2,
+        1,
+        2
+      ]
+    ]
+  },
+  "languages": [
+    {
+      "language": "cs",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3811,
+            "gold": 9976,
+            "predicted": 9600,
+            "fp": 96,
+            "fn": 472,
+            "wordsFP": 92,
+            "wordsFN": 403,
+            "exact": 3353
+          },
+          "baselines": [
+            {
+              "tag": "cs",
+              "words": 3811,
+              "gold": 9976,
+              "predicted": 9483,
+              "fp": 401,
+              "fn": 894,
+              "wordsFP": 382,
+              "wordsFN": 720,
+              "exact": 2844
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "de",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 4034,
+            "gold": 12089,
+            "predicted": 11798,
+            "fp": 114,
+            "fn": 405,
+            "wordsFP": 106,
+            "wordsFN": 364,
+            "exact": 3618
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 4034,
+              "gold": 12089,
+              "predicted": 12176,
+              "fp": 433,
+              "fn": 346,
+              "wordsFP": 412,
+              "wordsFN": 333,
+              "exact": 3622
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "left": 2,
+      "right": 3,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3619,
+            "gold": 7636,
+            "predicted": 6852,
+            "fp": 187,
+            "fn": 971,
+            "wordsFP": 178,
+            "wordsFN": 843,
+            "exact": 2716
+          },
+          "baselines": [
+            {
+              "tag": "en-us",
+              "words": 3619,
+              "gold": 7636,
+              "predicted": 5929,
+              "fp": 305,
+              "fn": 2012,
+              "wordsFP": 294,
+              "wordsFN": 1531,
+              "exact": 2033
+            },
+            {
+              "tag": "en-gb",
+              "words": 3619,
+              "gold": 7636,
+              "predicted": 5874,
+              "fp": 1040,
+              "fn": 2802,
+              "wordsFP": 883,
+              "wordsFN": 1963,
+              "exact": 1620
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "es",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3990,
+            "gold": 12265,
+            "predicted": 11403,
+            "fp": 5,
+            "fn": 867,
+            "wordsFP": 5,
+            "wordsFN": 814,
+            "exact": 3174
+          },
+          "baselines": [
+            {
+              "tag": "es",
+              "words": 3990,
+              "gold": 12265,
+              "predicted": 11272,
+              "fp": 135,
+              "fn": 1128,
+              "wordsFP": 135,
+              "wordsFN": 985,
+              "exact": 3000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "fr",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3897,
+            "gold": 7996,
+            "predicted": 7998,
+            "fp": 23,
+            "fn": 21,
+            "wordsFP": 16,
+            "wordsFN": 21,
+            "exact": 3867
+          },
+          "baselines": [
+            {
+              "tag": "fr",
+              "words": 3897,
+              "gold": 7996,
+              "predicted": 6624,
+              "fp": 10,
+              "fn": 1382,
+              "wordsFP": 6,
+              "wordsFN": 1321,
+              "exact": 2573
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "is",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 4124,
+            "gold": 7721,
+            "predicted": 7430,
+            "fp": 91,
+            "fn": 382,
+            "wordsFP": 84,
+            "wordsFN": 351,
+            "exact": 3729
+          },
+          "baselines": [
+            {
+              "tag": "is",
+              "words": 4124,
+              "gold": 7721,
+              "predicted": 7097,
+              "fp": 181,
+              "fn": 805,
+              "wordsFP": 169,
+              "wordsFN": 732,
+              "exact": 3337
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "it",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3680,
+            "gold": 10135,
+            "predicted": 10087,
+            "fp": 4,
+            "fn": 52,
+            "wordsFP": 4,
+            "wordsFN": 52,
+            "exact": 3624
+          },
+          "baselines": [
+            {
+              "tag": "it",
+              "words": 3680,
+              "gold": 10135,
+              "predicted": 9921,
+              "fp": 10,
+              "fn": 224,
+              "wordsFP": 10,
+              "wordsFN": 218,
+              "exact": 3457
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "nl",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3891,
+            "gold": 10982,
+            "predicted": 10777,
+            "fp": 71,
+            "fn": 276,
+            "wordsFP": 64,
+            "wordsFN": 265,
+            "exact": 3603
+          },
+          "baselines": [
+            {
+              "tag": "nl",
+              "words": 3891,
+              "gold": 10982,
+              "predicted": 10994,
+              "fp": 265,
+              "fn": 253,
+              "wordsFP": 236,
+              "wordsFN": 233,
+              "exact": 3551
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "pl",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 3919,
+            "gold": 8310,
+            "predicted": 8192,
+            "fp": 44,
+            "fn": 162,
+            "wordsFP": 43,
+            "wordsFN": 159,
+            "exact": 3745
+          },
+          "baselines": [
+            {
+              "tag": "pl",
+              "words": 3919,
+              "gold": 8310,
+              "predicted": 8243,
+              "fp": 500,
+              "fn": 567,
+              "wordsFP": 473,
+              "wordsFN": 533,
+              "exact": 3355
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "pt",
+      "left": 2,
+      "right": 3,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 397,
+            "gold": 826,
+            "predicted": 821,
+            "fp": 3,
+            "fn": 8,
+            "wordsFP": 3,
+            "wordsFN": 8,
+            "exact": 388
+          },
+          "baselines": [
+            {
+              "tag": "pt",
+              "words": 397,
+              "gold": 826,
+              "predicted": 825,
+              "fp": 4,
+              "fn": 5,
+              "wordsFP": 4,
+              "wordsFN": 5,
+              "exact": 391
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "ru",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": [
+        {
+          "corpus": "confirmation",
+          "generated": {
+            "words": 4116,
+            "gold": 11154,
+            "predicted": 9594,
+            "fp": 468,
+            "fn": 2028,
+            "wordsFP": 307,
+            "wordsFN": 1517,
+            "exact": 2466
+          },
+          "baselines": [
+            {
+              "tag": "ru",
+              "words": 4116,
+              "gold": 11154,
+              "predicted": 11584,
+              "fp": 1206,
+              "fn": 776,
+              "wordsFP": 702,
+              "wordsFN": 698,
+              "exact": 3168
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "language": "tr",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": []
+    },
+    {
+      "language": "uk",
+      "left": 2,
+      "right": 2,
+      "selected": "frozen",
+      "candidates": [],
+      "comparisons": []
+    }
+  ]
+}

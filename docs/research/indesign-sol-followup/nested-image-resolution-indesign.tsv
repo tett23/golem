@@ -1,0 +1,14 @@
+fixture	reported_ppi	source_ppi	bounds	direction	configured_ppi	severity	tolerance	detected	first_issue
+low.jpg	15x15	15x15	80.0000000000004:79.9999999999998:224:224	min	250	RETURN_AS_WARNING	0	true	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+low.jpg	15x15	15x15	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	false	--
+low.pdf	--	--	80.0000000000004:79.9999999999998:224:224	min	250	RETURN_AS_WARNING	0	true	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+low.pdf	--	--	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	false	--
+control.jpg	300x300	300x300	80.0000000000004:79.9999999999998:224:224	min	250	RETURN_AS_WARNING	0	false	--
+control.jpg	300x300	300x300	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	false	--
+control.pdf	--	--	80.0000000000004:79.9999999999998:224:224	min	250	RETURN_AS_WARNING	0	false	--
+control.pdf	--	--	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	false	--
+high.jpg	600x600	600x600	80.0000000000004:79.9999999999998:224:224	min	250	RETURN_AS_WARNING	0	false	--
+high.jpg	600x600	600x600	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+high.pdf	--	--	80.0000000000004:79.9999999999998:224:224	min	250	RETURN_AS_WARNING	0	false	--
+high.pdf	--	--	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+profile-count	2	2

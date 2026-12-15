@@ -1,0 +1,11 @@
+// Round 3 helpers. NOT RUN in round 3 (InDesign was hung). Edit S before running.
+// Every row is appended and the file is closed at once, so a hang loses at most the row being written.
+var S="/private/tmp/claude/idpf3/";
+function append(n,line){var f=File(S+n); f.encoding="UTF-8"; f.lineFeed="Unix"; f.open("a"); f.writeln(line); f.close();}
+var LOGNAME="log.tsv";
+function row(){append(LOGNAME,[].slice.call(arguments).join("\t").replace(/[\r\n]+/g," / "));}
+function step(name,fn){row(name,"start"); var r; try{r=fn(); row(name,"ok",r===undefined?"":String(r));}catch(e){row(name,"error",e.message+" ("+e.number+")");} return r;}
+function mkprof(name,rules){var old=app.preflightProfiles.itemByName(name); if(old.isValid) old.remove(); var p=app.preflightProfiles.add({name:name}); for(var i=0;i<rules.length;i++){var r=p.preflightProfileRules.add(rules[i]); r.flag=PreflightRuleFlag.RETURN_AS_ERROR;} return p;}
+// Runs the profile and appends one line per result to RESULTS, tagged with the stage name.
+var RESULTS="results.tsv";
+function runp(stage,d,p){var pp=app.preflightProcesses.add(d,p); pp.waitForProcess(60); var e=pp.aggregatedResults[2]; append(RESULTS,stage+"\tcount\t"+e.length); for(var i=0;i<e.length;i++){var det=[]; var dd=e[i][4]; for(var k=0;k<dd.length;k++) det.push(dd[k][0]+"="+dd[k][1]); append(RESULTS,stage+"\t"+e[i][0]+":"+e[i][1]+"\t"+(e[i][2]||"")+"\t"+det.join(" | "));} pp.remove(); return e.length;}

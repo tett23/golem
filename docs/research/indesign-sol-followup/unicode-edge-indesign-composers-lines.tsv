@@ -1,0 +1,17 @@
+case	line_length_pt	hang	comma_relative_to_cluster	cluster_unicode	font_request	line	text	unicode	baseline_pt	horizontal_offset_pt
+default-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁	5B50 4E11 5BC5 7532 4E59 4E19 4E01	28.8000488281249	565.27559055
+default-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	👩‍💻、戊己庚	1F469 200D 1F4BB 3001 620A 5DF1 5E9A	29.6386718749999	547.0500046125
+default-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁👩	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469	28.8000488281249	565.27559055
+default-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	‍💻、戊己庚	200D 1F4BB 3001 620A 5DF1 5E9A	19.9999999999999	548.636918675
+world-key-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁	5B50 4E11 5BC5 7532 4E59 4E19 4E01	19.9999999999999	566.475541721875
+world-key-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	👩‍💻、戊己庚	1F469 200D 1F4BB 3001 620A 5DF1 5E9A	19.9999999999999	549.475541721875
+world-key-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁👩‍💻	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB	19.9999999999999	549.475541721875
+world-key-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	、戊己庚	3001 620A 5DF1 5E9A	19.9999999999999	532.475541721875
+world-japanese-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁	5B50 4E11 5BC5 7532 4E59 4E19 4E01	19.9999999999999	566.475541721875
+world-japanese-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	👩‍💻、戊己庚	1F469 200D 1F4BB 3001 620A 5DF1 5E9A	19.9999999999999	549.475541721875
+world-japanese-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁👩‍💻	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469 200D 1F4BB	19.9999999999999	549.475541721875
+world-japanese-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	、戊己庚	3001 620A 5DF1 5E9A	19.9999999999999	532.475541721875
+jp-line-key-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁	5B50 4E11 5BC5 7532 4E59 4E19 4E01	28.8000488281249	565.27559055
+jp-line-key-emoji-zwj-80-off-before-comma-NotoColorEmoji-SVG	80	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	👩‍💻、戊己庚	1F469 200D 1F4BB 3001 620A 5DF1 5E9A	29.6386718749999	547.0500046125
+jp-line-key-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	1	子丑寅甲乙丙丁👩	5B50 4E11 5BC5 7532 4E59 4E19 4E01 1F469	28.8000488281249	565.27559055
+jp-line-key-emoji-zwj-90-off-before-comma-NotoColorEmoji-SVG	90	off	after	1F469 200D 1F4BB	NotoColorEmoji-SVG	2	‍💻、戊己庚	200D 1F4BB 3001 620A 5DF1 5E9A	19.9999999999999	548.636918675

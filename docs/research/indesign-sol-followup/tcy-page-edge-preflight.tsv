@@ -1,0 +1,6 @@
+case	version	profile	pages	frames	tcy_overset	adjacent_overset	positive_overset	findings	overset_characters	page_lost_px	actual_number_px
+control-nohang-leftcrop	22.0.0.104	[基本]	1	2	false	false	false	0	0	3783	4496
+control-nohang-leftinside	22.0.0.104	[基本]	1	2	false	false	false	0	0	0	8279
+fullwidth-nohang-leftcrop	22.0.0.104	[基本]	1	2	false	false	false	0	0	3657	4315
+fullwidth-nohang-leftinside	22.0.0.104	[基本]	1	2	false	false	false	0	0	0	7972
+fullwidth-nohang-leftpositive	22.0.0.104	[基本]	1	3	false	false	true	1	6	0	7972
