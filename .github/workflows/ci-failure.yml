@@ -22,6 +22,7 @@ on:
       - Pagination proof
       - Parser and formatter proofs
       - Race
+      - Samples nightly
       - wasm tests
       - Windows
       - Budget

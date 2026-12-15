@@ -411,6 +411,33 @@ jobs:
             diff determinism-ubuntu-24.04.txt "determinism-$p.txt"
           done
 
+  # the sample books of samples/, built to PDF with the golem of the x86-64
+  # Linux archive and put with a README made from samples/books.tsv into
+  # golem-samples-<tag>.zip (root ADR 0716); workflow_dispatch runs it too,
+  # so that the books are known to build before a tag is pushed
+  samples:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archive-x86_64-linux
+          path: dist
+      - name: The PDFs of the sample books (root ADR 0716)
+        run: |
+          tar -xzf "dist/golem-$TAG-x86_64-linux.tar.gz" -C "$RUNNER_TEMP"
+          sh scripts/release/sample-books.sh samples "$RUNNER_TEMP/golem-$TAG-x86_64-linux/golem" "$TAG" samples-dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: samples
+          path: samples-dist/golem-samples-*.zip
+
   # Claude Code writes the release notes in a job of its own, with no write
   # permission and no OIDC token (docs/adr/0044). The version of Claude
   # Code is the one of mise.toml. workflow_dispatch writes the notes of the
@@ -452,10 +479,10 @@ jobs:
       needs.version.result == 'success' && needs.ci.result == 'success' &&
       needs.build.result == 'success' && needs.smoke.result == 'success' &&
       needs.wasm.result == 'success' && needs.determinism.result == 'success' &&
-      needs.notes.result == 'success' &&
+      needs.notes.result == 'success' && needs.samples.result == 'success' &&
       (needs.patch.result == 'success' ||
       (needs.patch.result == 'skipped' && needs.version.outputs.patch-base == ''))
-    needs: [version, ci, build, smoke, wasm, determinism, notes, patch]
+    needs: [version, ci, build, smoke, wasm, determinism, notes, patch, samples]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -473,6 +500,11 @@ jobs:
           pattern: archive-*
           path: dist
           merge-multiple: true
+      # golem-samples-<tag>.zip of the job samples (root ADR 0716)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: samples
+          path: dist
       # the manuals, built with the golem of the x86-64 Linux archive; the
       # colophon shows the tag (docs/adr/0022, docs/adr/0024)
       - name: The PDF and the HTML of the manuals
@@ -492,7 +524,7 @@ jobs:
       # that they are what their sources build (docs/adr/0106); an archive of
       # their license documents: licenses/plugins/, which the same job checked,
       # and the LICENSE of Golem (docs/adr/0133)
-      - name: SHA256SUMS, the sample plugins and the source of GMP
+      - name: SHA256SUMS, the sample plugins, the sample books and the source of GMP
         run: |
           cp plugins/wasm/*.wasm dist/
           lic=golem-plugins-licenses-$TAG
@@ -507,6 +539,7 @@ jobs:
             "golem-dev-manual-$TAG.pdf" "golem-dev-manual-$TAG-html.tar.gz" >> SHA256SUMS
           sha256sum *.wasm >> SHA256SUMS
           sha256sum "golem-plugins-licenses-$TAG.tar.gz" >> SHA256SUMS
+          sha256sum "golem-samples-$TAG.zip" >> SHA256SUMS
           for v in $(cat gmp-version-*.txt | sort -u); do
             sh ../scripts/release/fetch-gmp.sh "$v" .
           done
@@ -527,7 +560,7 @@ jobs:
           if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
           # dist/golem-*.tar.gz has the archive of golem.wasm, the HTML of the two
           # manuals and the license documents of the plugins too
-          gh release create "$TAG" "$@" dist/golem-*.tar.gz dist/golem-manual-*.pdf dist/golem-dev-manual-*.pdf dist/*.wasm dist/SHA256SUMS dist/gmp-*.tar.xz
+          gh release create "$TAG" "$@" dist/golem-*.tar.gz dist/golem-manual-*.pdf dist/golem-dev-manual-*.pdf dist/*.wasm dist/golem-samples-*.zip dist/SHA256SUMS dist/gmp-*.tar.xz
       # the attestations of the step of attest-build-provenance, for the
       # archives of dist/; the SHA256SUMS of the draft release shows that
       # they are the files it has (docs/adr/0230)
