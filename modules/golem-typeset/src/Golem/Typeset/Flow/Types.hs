@@ -1187,6 +1187,7 @@ withDocStyle :: Style -> ComposeEnv -> ComposeEnv
 withDocStyle st e = e {ceRestyle = restyle st, ceRubyReading = styledReading st, ceSizeSourceOf = restyleSource st}
 
 -- | The composition of the text of a unit: its look, its document's style and the aki set of its paragraph style.
+
 {- | The flow environment of a unit: the measure of a column of its set of
 columns (root ADR 0717).
 -}

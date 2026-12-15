@@ -4,6 +4,7 @@ import Bibliography0475RoundtripSpec qualified
 import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
 import ColophonSpec qualified
+import ColumnSetsSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
 import Data.Bifunctor (bimap, first)
@@ -24,7 +25,6 @@ import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
 import FrameImagesSpec qualified
-import ColumnSetsSpec qualified
 import FrameLinksSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified

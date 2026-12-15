@@ -7,11 +7,11 @@ import Data.ByteString qualified as BS
 import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
-import Golem.Layout.KnuthPlass (Line (..))
-import Golem.Layout.Paginate (ColumnSetAt (..), PageOutAt (..), Slotted (..))
 import Golem.Doc.IR (Block, Document (..))
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
+import Golem.Layout.KnuthPlass (Line (..))
+import Golem.Layout.Paginate (ColumnSetAt (..), PageOutAt (..), Slotted (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..))
