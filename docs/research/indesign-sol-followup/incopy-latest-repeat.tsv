@@ -1,0 +1,14 @@
+repeat	before	identity	/private/tmp/golem-incopy-latest-sol-p2nzOY/sender/Latest Return p2nzOY.indd	22.0.0.104	Golem Package Sender
+repeat	before	assignment	true	false		1
+repeat	before	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-incopy-latest-sol-p2nzOY/sender/Body.icml	東京。﻿Sender text. Recipient V1.	1
+repeat	before	note	3	校正注釈 V1	Golem Package Recipient
+repeat	before	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+repeat	before	rectangle_pt	222,55,232,175
+repeat	open_return	[object Document]	false
+repeat	after_open	identity	/private/tmp/golem-incopy-latest-sol-p2nzOY/sender/Latest Return p2nzOY.indd	22.0.0.104	Golem Package Sender
+repeat	after_open	assignment	true	false		1
+repeat	after_open	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-incopy-latest-sol-p2nzOY/sender/Body.icml	東京。﻿Sender text. Recipient V1.	1
+repeat	after_open	note	3	校正注釈 V1	Golem Package Recipient
+repeat	after_open	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+repeat	after_open	rectangle_pt	222,55,232,175
+repeat	restored	true	true

@@ -1,0 +1,4 @@
+pub data Coin = Heads | Tails
+
+pub same :: Coin -> Coin -> Bool
+same a b = a == b

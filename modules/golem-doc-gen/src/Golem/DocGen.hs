@@ -96,7 +96,9 @@ genInlineWith mr =
       -- a scope drawn as outlines in the PDF (root ADR 0588)
       Outlined <$> genSpan <*> sub,
       -- a string set as one unit (root ADR 0602)
-      InlineUnit <$> genSpan <*> (UnitAttrs <$> Gen.maybe genText <*> Gen.enumBounded <*> Gen.enumBounded <*> Gen.maybe genText) <*> genText
+      InlineUnit <$> genSpan <*> (UnitAttrs <$> Gen.maybe genText <*> Gen.enumBounded <*> Gen.enumBounded <*> Gen.maybe genText) <*> genText,
+      -- the box of a regex style: a width greater than 0, the tracking inside from -1000 to 10000 (root ADR 0661)
+      Boxed <$> genSpan <*> (InlineBox <$> Gen.enumBounded <*> Gen.filter (> 0) genRatio <*> Gen.maybe (Gen.int (Range.linear (-1000) 10000))) <*> sub
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)
@@ -223,6 +225,8 @@ genBlock =
         FigureBlock <$> (Figure <$> genText <*> Gen.maybe genText <*> genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.list (Range.linear 0 1) genBlock <*> Gen.maybe (Gen.integral (Range.linear 1 9)) <*> Gen.bool <*> Gen.bool <*> Gen.maybe genText <*> (FigurePlacement <$> Gen.maybe Gen.enumBounded <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1zw", "3mm"]) <*> Gen.maybe (Gen.integral (Range.linear 2 4)) <*> Gen.bool <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText)),
         -- a text frame of paragraphs (root ADR 0438)
         FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
+        -- a quote of paragraphs (root ADR 0696)
+        QuoteBlock <$> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
         -- the master page of the pages after it (root ADR 0530)
         MasterBlock <$> Gen.element ["body", "first-page", "a"],
         -- a concealed block of a fixed size (root ADR 0589)

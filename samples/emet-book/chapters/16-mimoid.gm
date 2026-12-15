@@ -1,0 +1,248 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-mimoid
+# mimoid でコンパイルする
+
+@style door-lead
+純粋な関数は、どんな段を経て機械の命令になるのか。
+
+@door.art 16
+
+@page-break
+
+@master body-4
+
+@label ch16-what
+## mimoid とは
+
+mimoid[index reading=みもいど: mimoid] は、関数型言語のための、Rust で書かれたコンパイラのバックエンドです。
+LLVM[index reading=えるえるぶいえむ: LLVM] を使わず、純粋な関数と不変のデータを前提にした最適化を行います。
+[code: Cargo.toml] の依存は空で、外部の C コンパイラやリンカも使わずに、WebAssembly とネイティブの実行ファイルを書き出します。
+Emet のほかに、Haskell、Scala 3、OCaml 5、F# 8、Koka 3、Idris 2 の六つの言語のフロントエンドを持っています。
+
+tett23/emet の [code: emet build][index reading=えめっとびるど: emet build] は、mimoid をクレートとして内蔵していて、Emet のプログラムを mimoid でコンパイルします（tett23/emet の ADR 0025）。
+内蔵している mimoid は、コミット [code: b620a21] に固定されています（tett23/emet の ADR 0062）。
+この章で mimoid の仕様を引くときは mimoid の origin/main（[code: fd48c6c]）を読んでいますが、内蔵の版とは別のコミットなので、仕様と [code: emet build] の振る舞いが細部で違うことがありえます。
+例は、ほかの章と同じく tett23/emet の 692938f 相当の [code: emet] で確かめました。
+
+対象にできるのは、次の七つのターゲットです。
+
+@caption [code: emet build] のターゲット
+| ターゲット | 出力 |
+|---|---|
+| [code: wasm32-unknown-unknown] | WebAssembly |
+| [code: wasm32-wasip1] | WASI プレビュー 1 の WebAssembly |
+| [code: wasm32-wasip2] | WASI プレビュー 2 のコンポーネント |
+| [code: aarch64-apple-darwin] | macOS（Apple シリコン）の実行ファイル |
+| [code: aarch64-unknown-linux-gnu] | Linux（ARM 64 ビット）の実行ファイル |
+| [code: x86_64-unknown-linux-gnu] | Linux（x86-64）の実行ファイル |
+| [code: x86_64-unknown-linux-musl] | Linux（x86-64、musl）の実行ファイル |
+
+@label ch16-first
+## 最初のコンパイル
+
+Emet には、プログラムを解釈して実行するサブコマンドがありません。
+実行ファイルを作り、それを動かします。
+コンパイルした実行ファイルは、[code: main] の値を標準出力に書きます。
+
+@caption [code: fact.emet]
+@listing examples/ch16/fact.emet lang=haskell
+
+WASI の WebAssembly にして、wasmtime[index reading=わずむたいむ: wasmtime] で動かします。
+
+@listing examples/ch16/wasm.cmd lang=sh
+
+@listing examples/ch16/wasm.out
+
+一行目は [code: --stats] が書いた最適化の統計で、二行目が [code: fact 10] の値です。
+三行目は wasm のバイト数で、3,791 バイトでした。
+
+同じプログラムを、macOS（Apple シリコン）の実行ファイルにもできます。
+この例は、そのターゲットの計算機でしか動きません。
+
+@listing examples/ch16/native.cmd lang=sh
+
+@listing examples/ch16/native.out
+
+[code: ls] の結果が示すように、[code: emet build] が書いた実行ファイルには実行の権限が付いていません。
+mimoid の仕様は、mimoid 自身の CLI が書いた出力に権限を付けるとしていますが、[code: emet build] の経路では付きませんでした。
+[code: chmod +x][index reading=ちゃもど: chmod] で権限を付けてから動かします。
+
+@label ch16-pipeline
+## コンパイルの段
+
+[code: emet build] は、ソースを次の段に順に下ろします。
+
+@caption Emet から機械の命令まで
+| 段 | 形 | 担うもの |
+|---|---|---|
+| 構文解析 | Emet の AST | tett23/emet（peg-hs と [code: grammar/Emet.hpeg]） |
+| 下ろし | mcore-ir（MCOR） | tett23/emet |
+| mCore | 型付きの ANF と join point | mimoid |
+| mSSA | ブロック引数を持つ SSA | mimoid |
+| 出力 | wasm か実行ファイル | mimoid |
+
+mcore-ir[index reading=えむこああいあーる: mcore-ir] は、言語によらない mimoid の入力の形で、バイナリの形式で書くと先頭に [code: MCOR] の四文字が付きます。
+[code: --emit mcore-ir] で、この段の出力を取り出せます。
+
+@listing examples/ch16/mcor.cmd lang=sh
+
+@listing examples/ch16/mcor.out
+
+[code: MCOR] の後ろの [code: 01 00] が形式の版 1 で、続く [code: 00 00] が拡張の印が無いことを表します。
+mimoid の仕様によれば、版 2 は浮動小数点数や可変のセルなどを足した形で、この階乗はそれらを使わないので版 1 になりました。
+その後ろには、文字列の表（[code: emet] などの名前）が続きます。
+MCOR は複数のファイルを静的に結合できるので、[code: emet.toml] のプロジェクトでは、モジュールごとの記号の名前を修飾して一つの MCOR にまとめます。
+
+@label ch16-mcore
+## mCore と ANF
+
+mCore[index reading=えむこあ: mCore] は、ANF（A 正規形）[index reading=えーえぬえふ: ANF] で書いた中間表現です。
+ANF では、関数の引数や演算の項には変数か定数しか置けず、途中の計算にはすべて [code: let] で名前を付けます [cite flanagan1993]。
+[code: f (g x) (h y)] は、[code: g x] と [code: h y] をそれぞれ名前に束縛してから [code: f] に渡す形に書き直されます。
+計算の順序と、どの値がどこで使われるかが表に出るので、最適化を書きやすくなります。
+
+mCore はさらに join point[index reading=じょいんぽいんと: join point] を持ちます [cite maurer2017]。
+join point は、関数の中の局所的な続きの処理に名前を付けたもので、[code: Join] で定義し、[code: Jump] で飛びます。
+条件分岐の後で同じ処理に合流するとき、その処理を関数にすると呼び出しのコストがかかり、各枝に写すとコードが膨らみます。
+join point は、関数呼び出しではなくただの飛び越しとして下ろせることが保証された続きで、その両方を避けます。
+
+[code: --dump-mcore][index reading=だんぷえむこあ: --dump-mcore] で、[code: fact.emet] の mCore を見ます。
+出力は長いので、関数の頭の行だけを取り出しました。
+
+@listing examples/ch16/mcore.cmd lang=sh
+
+@listing examples/ch16/mcore.out
+
+ソースには [code: fact] と [code: main] しかありませんが、mCore には [code: fact__direct] と [code: fact__cps] などが増えています。
+[code: fact n = n * fact (n - 1)] の再帰呼び出しは、掛け算が後に残るので末尾呼び出しではありません。
+mimoid は、このような関数に、残りの深さを引数に持つ直接の再帰版 [code: fact__direct] を作り、[code: fact] からは深さ 512 で呼びます。
+深さを使い切ると、継続をクロージャとして渡す CPS[index reading=しーぴーえす: CPS] 版 [code: fact__cps] に切り替え、スタックを使わずに計算を続けます。
+浅い再帰は速い直接の呼び出しで、深い再帰はスタックを溢れさせない形で実行するという分担です。
+
+[code: purity] は、mimoid が推論した関数の純粋さの段[index reading=じゅんすいさのだん: 純粋さの段]で、[code: TotalPure]、[code: PartialPure]、[code: ReadOnlyEffect]、[code: MutOrHostEffect] の四つがあります。
+純粋さの段が分かると、使われない計算を消してよいか、計算をループの外に出してよいかを判断できます。
+
+@need-lines 10
+@style column-head
+COLUMN　ANF と CPS
+
+@style column
+:::
+関数型言語のコンパイラの中間表現には、長く二つの流儀がありました。
+一つは CPS（継続渡しスタイル）で、すべての関数に「結果を渡す先」を引数として渡し、どの呼び出しも末尾呼び出しにします。
+制御の流れがすべて明示されるので、変換を正しく書きやすい反面、中間表現が大きくなり、続きを表すクロージャがいたる所に現れます。
+
+Flanagan らは、CPS に変換してから行う最適化の多くが、CPS に変換せずに ANF の上でもできることを示しました [cite flanagan1993]。
+Maurer らは、ANF のような直接の形式に join point を足せば、CPS が得意とした合流の扱いも失わずに済むことを示し、GHC の中間表現に取り入れました [cite maurer2017]。
+mimoid の mCore は、この ANF と join point の組み合わせを採っています。
+それでも mCore の中に [code: fact__cps] が現れるのは、CPS を中間表現の全体の流儀としてではなく、深い再帰でスタックを溢れさせないための局所の変換として使っているからです。
+:::
+
+@label ch16-mssa
+## mSSA と Perceus
+
+mSSA[index reading=えむえすえすえー: mSSA] は、基本ブロックの列で関数を表す SSA 形式の中間表現です。
+SSA[index reading=えすえすえー: SSA] では、それぞれの変数（[code: v0]、[code: v1] など）に値を一度だけ代入します。
+合流する値は、φ 関数の代わりに、ブロックの引数[index reading=ぶろっくのひきすう: ブロックの引数]（[code: bb1(v3)]）で受け渡します。
+mimoid はこの段で、ループ化、共通部分式の除去、ループ不変式の移動などの最適化を行います。
+
+もう一つ、この段で行うのが、メモリの管理のための参照カウント[index reading=さんしょうかうんと: 参照カウント]の命令の挿入です。
+mimoid は Perceus[index reading=ぱーしあす: Perceus] と呼ばれる方式を採っています [cite reinking2021]。
+Perceus は、ヒープの値を指す変数ごとに、どこで参照を増やし（[code: dup]）どこで減らすか（[code: drop]）を、コンパイラが正確に挿入する方式です。
+値は最後に使われた直後に解放されるので、ごみ集めのための停止がありません。
+参照が一つしかない値を壊すときは、その領域を同じ大きさの新しい値に使い回す（[code: drop_reuse] と [code: alloc_reuse]）こともできます[index reading=さいりよう: 再利用（Perceus）]。
+純粋な関数型言語ではデータを書き換えずに新しく作るので、この使い回しで、書き換えるのに近い効率が得られます。
+
+整数のような値（[code: Scalar]）には参照カウントが要りません。
+mimoid は値の種別を推論し、[code: Scalar] の変数には [code: dup] と [code: drop] を挿入しません。
+リストの和を求める関数で確かめます。
+
+@caption [code: sum.emet]
+@listing examples/ch16/sum.emet lang=haskell
+
+@listing examples/ch16/mssa.cmd lang=sh
+
+@listing examples/ch16/mssa.out
+
+一行目は長いので 58 文字で切りました。
+[code: v3] はヒープの値（[code: HeapPtr]）で、ブロック [code: bb2] と [code: bb3] の中で、使い終わった直後に [code: Drop { src: 3 }] が置かれています。
+一方、[code: LoadTag] や [code: BinOp] が扱う [code: Scalar] の値には、参照カウントの命令がありません。
+
+@label ch16-flags
+## [code: emet build] のフラグ
+
+[code: emet build] の主なフラグは次のとおりです。
+
+@caption [code: emet build] の主なフラグ
+| フラグ | 意味 |
+|---|---|
+| [code: -o PATH] | 出力のファイル。[code: -] で標準出力 |
+| [code: --target TRIPLE] | ターゲット |
+| [code: --emit KIND] | [code: auto]、[code: wasm]、[code: mcore-ir]、[code: exe]、[code: obj]、[code: staticlib]、[code: sharedlib] |
+| [code: --dump-mcore] | mCore を標準エラーに書く |
+| [code: --dump-mssa] | mSSA を標準エラーに書く |
+| [code: --stats] | 最適化の統計を書く |
+| [code: --no-opt] | 最適化を止める |
+| [code: --link-mcor PATH] | ほかの MCOR を結合する |
+
+ネイティブのターゲットに [code: --emit wasm] を、[code: wasm32-wasip2] に [code: staticlib] か [code: sharedlib] を求めると E09009 になります。
+
+[code: --stats][index reading=すたっつ: --stats] の統計は、消去した型クラスの辞書（[code: dicts]）、末尾で再開するハンドラ（[code: handlers_tail]）と一般の継続を使うハンドラ（[code: handlers_cont]）、インライン化した呼び出し（[code: inlined]）、ループに下ろしたもの（[code: loops]）、出力した末尾呼び出し（[code: tail_calls]）と [code: drop] の命令（[code: rc_drops]）の数です（tett23/emet の [code: src/compiler/mod.rs] の [code: format_mimoid_stats]）。
+[code: --no-opt][index reading=のーおぷと: --no-opt] を付けて比べます。
+
+@listing examples/ch16/noopt.cmd lang=sh
+
+@listing examples/ch16/noopt.out
+
+最適化を止めると、末尾呼び出しが一つ増え、wasm は 3,791 バイトから 4,070 バイトに増えました。
+この小さなプログラムでは差がわずかですが、[code: --no-opt] は、最適化が原因と思われる不具合を切り分けるときに使えます。
+
+@label ch16-effects
+## コンパイルしたプログラムと作用
+
+コンパイルした Emet のプログラムで、作用がどう扱われるかは、まだ確かめられたことが多くありません。
+画面に文字を出すプログラムを書いてみます。
+
+@listing examples/ch16/hello.emet lang=haskell
+
+@listing examples/ch16/hello.cmd lang=sh
+
+@listing examples/ch16/hello.out
+
+[code: Hello, Emet!] ではなく、[code: 0] が出ました。
+ネイティブの実行ファイルでも同じく [code: 0] が出て、[code: main] を [code: Unit -> <Console> Unit] の関数にすると何も出ませんでした。
+REPL で [code: --allow-effect Console] を付ければ文字列が出ることは第[ref-number ch-what]章で見たとおりです。
+コンパイルした経路でホストの作用をどう扱うかを、著者は文書からも実験からも確かめられませんでした。
+この本の版では、コンパイルしたプログラムは [code: main] の値を計算して出すものとして使います。
+
+数の扱いにも違いがあります。
+mimoid は有理数[index reading=ゆうりすう: 有理数]を持たないので、[code: Rat] を使うプログラムは tett23/emet の側の仮想機械の経路で評価します。
+整数の扱いの違いは、演習 16.1 で確かめます。
+
+@label ch16-exercises
+## 演習問題
+
+@label ex-16-1
+@style exercise
+演習 16.1　[code: fact.emet] の [code: main] を [code: fact 25] に変えて WASI の wasm にし、wasmtime で動かした結果を、同じ式を REPL で評価した結果と比べなさい。
+
+@label ex-16-2
+@style exercise
+演習 16.2　mimoid が [code: fact] から [code: fact__direct] を作り、深さを使い切ると [code: fact__cps] に切り替える理由を説明しなさい。
+
+@label ex-16-3
+@style exercise
+演習 16.3　[ref-number ch16-mssa]節の mSSA で、[code: v3] には [code: Drop] があり、[code: v4] には無い理由を答えなさい。
+
+@label ex-16-4
+@style exercise
+演習 16.4　ANF で、関数の引数に変数か定数しか置かない決まりは、最適化のどんな判断を助けるか答えなさい。
+
+@style summary
+mimoid は LLVM を使わない関数型言語のためのバックエンドで、[code: emet build] はコミット [code: b620a21] の mimoid を内蔵して、Emet を七つのターゲットにコンパイルします。
+ソースは AST、MCOR、ANF と join point の mCore、ブロック引数の SSA の mSSA を経て、wasm か実行ファイルになります。
+非末尾の再帰は深さ 512 までの直接の再帰と CPS の版に分けられ、ヒープの値には Perceus の参照カウントの命令が挿入されます。
+[code: --dump-mcore]、[code: --dump-mssa]、[code: --stats]、[code: --no-opt] で各段の様子を見られます。
+692938f 相当の [code: emet] では、ネイティブの出力に実行の権限が付かず、[code: Console.print] を呼ぶプログラムは [code: 0] を出しました。

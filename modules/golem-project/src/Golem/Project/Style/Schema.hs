@@ -33,6 +33,7 @@ styleSchema =
       ("separators", NNamed (Just Separators) separatorNode),
       ("headings", NNamed Nothing headingNode),
       ("composition", compositionNode),
+      ("kinsoku-sets", NNamed (Just KinsokuSets) (NTable [(key, NArray str) | key <- ["start-add", "start-remove", "end-add", "end-remove"]])),
       ("numbers", NTable [("vertical", enum verticalValues), ("ref-page", enum refPageValues)]),
       ("emphasis", NRejected),
       ("notes", notesNode),
@@ -57,6 +58,8 @@ styleSchema =
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)
       ("frames", NNamed (Just Frames) frameNode),
+      -- where the text of a frame goes on (root ADR 0674)
+      ("frame-links", NNamed Nothing (NTable [("next", ref Frames), ("page-offset", int)])),
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),
@@ -121,6 +124,7 @@ styleSchema =
         [ ("keep-parts", enum keepPartsValues),
           ("kinsoku", enum kinsokuValues),
           ("nested-kagi", enum nestedKagiValues),
+          ("kinsoku-set", kinsokuChoiceNode),
           ("hanging-punctuation", bool),
           ( "ruby",
             NTable
@@ -282,7 +286,11 @@ charStyleNode =
              ("features", features),
              ("position", enum (map fst P.positionValues)),
              ("underline", decorationNode),
-             ("strikethrough", decorationNode)
+             ("strikethrough", decorationNode),
+             -- the box of a regex style (root ADR 0661)
+             ("box", enum (map fst charBoxValues)),
+             ("inner-tracking", int),
+             ("box-width", numberNode)
            ]
     )
 
@@ -301,6 +309,9 @@ decorationNode =
           ("color", ref Swatches)
         ]
     ]
+
+kinsokuChoiceNode :: Node
+kinsokuChoiceNode = NEither [enum ["none"], ref KinsokuSets]
 
 -- | [paragraph-styles.<name>].
 paraStyleNode :: Node
@@ -323,6 +334,7 @@ paraStyleNode =
         ("end-indent", dim),
         ("regex-styles", NArray regexStyleNode),
         ("aki-set", ref AkiSets),
+        ("kinsoku-set", kinsokuChoiceNode),
         ("keep-with-next", int),
         ("keep-all-lines", bool),
         ("keep-first-lines", int),
@@ -360,7 +372,7 @@ adjustOrderNode = NArray (NEither [enum adjustPlaceNames, NArray (enum adjustPla
 
 -- | One regex style of a paragraph style (docs/adr ADR 0015).
 regexStyleNode :: Node
-regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles)]
+regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles), ("box", enum (map fst charBoxValues)), ("box-width", numberNode)]
 
 -- | The keys of one named separator (root ADR 0398).
 separatorNode :: Node

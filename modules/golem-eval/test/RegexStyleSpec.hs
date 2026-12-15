@@ -3,6 +3,7 @@ module RegexStyleSpec (tests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.RegexStyle
@@ -27,10 +28,50 @@ cs = CharStyle sp
 
 -- | Rules from patterns, by paragraph style.
 rules :: [(Text, [(Text, Text)])] -> RegexRules
-rules xs = Map.fromList [(n, [(either (error . show) id (compile p), s) | (p, s) <- rs]) | (n, rs) <- xs]
+rules xs = boxRules [(n, [(p, s', Nothing) | (p, s') <- rs]) | (n, rs) <- xs]
+
+-- | Rules from patterns with boxes (root ADR 0661), by paragraph style.
+boxRules :: [(Text, [(Text, Text, Maybe InlineBox)])] -> RegexRules
+boxRules xs = Map.fromList [(n, [(either (error . show) id (compile p), s', b) | (p, s', b) <- rs]) | (n, rs) <- xs]
+
+-- | A box along the line of a width in em.
+fit :: Rational -> Maybe InlineBox
+fit w = Just (InlineBox BoxFit w Nothing)
+
+-- | The characters of inlines, boxes and character styles taken off (root ADR 0661 I1).
+chars :: [Inline] -> Text
+chars = T.concat . map one
+  where
+    one = \case
+      Text _ x -> x
+      CharStyle _ _ xs -> chars xs
+      Kenten _ _ xs -> chars xs
+      Boxed _ _ xs -> chars xs
+      Ruby _ _ a -> T.concat [x | Text _ x <- raBase a]
+      _ -> "\xFFFC"
+
+-- | The ranges of the characters of the boxes of inlines, and the boxes, from a place (root ADR 0661 I2).
+boxesIn :: Int -> [Inline] -> [((Int, Int), InlineBox)]
+boxesIn _ [] = []
+boxesIn p (x : xs) =
+  let n = T.length (chars [x])
+      here = case x of
+        Boxed _ b ys -> ((p, p + n), b) : boxesIn p ys
+        CharStyle _ _ ys -> boxesIn p ys
+        Kenten _ _ ys -> boxesIn p ys
+        _ -> []
+   in here <> boxesIn (p + n) xs
+
+-- | The matches of the one paragraph of body through the rules.
+matchesOf :: RegexRules -> [Inline] -> [RegexCandidate]
+matchesOf r is = concat (fst (regexStylesWithMatches r (doc [Paragraph Nothing is])))
 
 digits :: RegexRules
 digits = rules [("body", [("[0-9]+", "n")])]
+
+-- | The regex styles laid on a document, without the matches.
+applyRegexStyles :: RegexRules -> Document -> Document
+applyRegexStyles r = snd . regexStylesWithMatches r
 
 -- | A paragraph of body through the rules.
 para :: RegexRules -> [Inline] -> [Inline]
@@ -63,7 +104,8 @@ tests :: TestTree
 tests =
   testGroup
     "regex styles (docs/adr ADR 0015)"
-    [ testProperty "ADR 0368 I1: inv1_regex_style_scope_property: headings, terms and note paragraphs match one paragraph at a time, as body does" $
+    [ boxTests,
+      testProperty "ADR 0368 I1: inv1_regex_style_scope_property: headings, terms and note paragraphs match one paragraph at a time, as body does" $
         property $ do
           ps <- forAll (Gen.list (Range.linear 1 4) genParagraph)
           kind <- forAll (Gen.element [minBound .. maxBound :: Target])
@@ -171,15 +213,83 @@ tests =
         let st =
               defaultStyle
                 { stParaStyles =
-                    Map.insert "body" noParaDef {psRegexStyles = Just [RegexStyleDef "[0-9]+" "bold"]}
+                    Map.insert "body" noParaDef {psRegexStyles = Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing]}
                       $ Map.insert "quote" noParaDef {psBasedOn = Just "body"}
                       $ Map.insert "plain" noParaDef {psRegexStyles = Just []} (stParaStyles defaultStyle)
                 }
             r = regexRules st
         -- toc-1 to toc-6 are based on body too (docs/adr/0264)
         Map.keys r @?= ["body", "caption", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
-        map snd (Map.findWithDefault [] "quote" r) @?= ["bold"]
+        [s' | (_, s', _) <- Map.findWithDefault [] "quote" r] @?= ["bold"]
     ]
   where
     ruby bs rd = Ruby sp () (RubyAnnotation [Text sp b | b <- bs] rd Nothing defaultRubyOptions)
     ruby' bs rd = Ruby sp () (RubyAnnotation bs rd Nothing defaultRubyOptions)
+
+-- | The boxes of regex styles (root ADR 0661).
+boxTests :: TestTree
+boxTests =
+  testGroup
+    "the boxes of regex styles (root ADR 0661)"
+    [ testProperty "root_adr0661_i1_text: the characters with the boxes taken off are those before" $
+        property $ do
+          is <- forAll genBoxParagraph
+          chars (para boxed is) === chars is,
+      testCase "root_adr0661_i1_text: ISBN in a box of two characters, kana and digits in one of 1.5" $ do
+        let r = boxRules [("body", [("[A-Z]+", "latin", fit 2), ("[ぁ-ん]+[0-9]+", "mixed", fit (3 / 2))])]
+            out = para r [t "番号ISBN、", t "かな12。"]
+        chars out @?= "番号ISBN、かな12。"
+        [(range, ibWidth b) | (range, b) <- boxesIn 0 out] @?= [((2, 6), 2), ((7, 11), 3 / 2)]
+        out @?= [t "番号", cs "latin" [Boxed sp (InlineBox BoxFit 2 Nothing) [t "ISBN"]], t "、", cs "mixed" [Boxed sp (InlineBox BoxFit (3 / 2) Nothing) [t "かな12"]], t "。"],
+      testCase "root_adr0661_i1_text: three dashes make one box and one dash, the tracking inside kept" $ do
+        let r = boxRules [("body", [("[―—ー]{2}", "dash", Just (InlineBox BoxFit 1 (Just (-50))))])]
+            out = para r [t "あ―――い"]
+        chars out @?= "あ―――い"
+        out @?= [t "あ", cs "dash" [Boxed sp (InlineBox BoxFit 1 (Just (-50))) [t "――"]], t "―い"],
+      testCase "root_adr0661_i2_overlap: an empty match makes no box" $
+        para (boxRules [("body", [("a*", "n", fit 1)])]) [t "bbb"] @?= [t "bbb"],
+      testCase "root_adr0661_i2_overlap: the later regex style takes the box when two overlap by one character" $ do
+        let r = boxRules [("body", [("ab", "m", fit 1), ("bc", "n", fit 1)])]
+        boxesIn 0 (para r [t "abc"]) @?= [((1, 3), InlineBox BoxFit 1 Nothing)]
+        [(rcRule c, rcBoxed c, rcReason c, rcConflict c) | c <- matchesOf r [t "abc"]] @?= [(0, False, "overlap", Just 1), (1, True, "boxed", Nothing)]
+        chars (para r [t "abc"]) @?= "abc",
+      testCase "root_adr0661_i2_overlap: boxes next to each other are both taken" $
+        map fst (boxesIn 0 (para (boxRules [("body", [("ab", "m", fit 1), ("cd", "n", fit 1)])]) [t "abcd"])) @?= [(0, 2), (2, 4)],
+      testCase "root_adr0661_i2_overlap: a note, a ruby, a replacement character and a style by hand make no box" $ do
+        let anyThree = boxRules [("body", [("a.b", "n", fit 1)])]
+            noted = [t "a", Note sp 1 Nothing (noteBody sp [t "axb"]), t "b"]
+        -- the mark is a replacement character; the body of the note is matched alone
+        boxesIn 0 (para anyThree noted) @?= []
+        [boxesIn 0 is | Note _ _ _ bs <- para anyThree noted, Block _ _ _ (Paragraph _ is) <- bs] @?= [[((0, 3), InlineBox BoxFit 1 Nothing)]]
+        [rcReason c | c <- matchesOf anyThree noted] @?= ["replacement", "boxed"]
+        boxesIn 0 (para anyThree [t "a", Tcy sp (TcyLiteral "12"), t "b"]) @?= []
+        let r = boxRules [("body", [("bc", "n", fit 1)])]
+        boxesIn 0 (para r [ruby ["ab"] "えーびー", t "c"]) @?= []
+        [rcReason c | c <- matchesOf r [ruby ["ab"] "えーびー", t "c"]] @?= ["ruby"]
+        para r [cs "manual" [t "b"], t "c"] @?= [cs "n" [cs "manual" [t "b"], t "c"]]
+        [rcReason c | c <- matchesOf r [cs "manual" [t "b"], t "c"]] @?= ["manual"]
+        [rcReason c | c <- matchesOf r [t "b", IndexMark sp (IndexEntry ["k"] [] IndexPoint), t "c"]] @?= ["manual"],
+      testCase "root_adr0661_i2_overlap: a run that splits a grapheme makes no box" $
+        [rcReason c | c <- matchesOf (boxRules [("body", [("a", "n", fit 1)])]) [t "a\x0301"]] @?= ["grapheme"],
+      testProperty "root_adr0661_i2_overlap: the boxes do not cross and are the matches recorded as boxed" $
+        property $ do
+          is <- forAll genBoxParagraph
+          let ranges = map fst (boxesIn 0 (para boxed is))
+          and [b <= c || d <= a | (k, (a, b)) <- zip [0 :: Int ..] ranges, (c, d) <- drop (k + 1) ranges] === True
+          ranges === [(rcFrom c, rcTo c) | c <- matchesOf boxed is, rcBoxed c],
+      testCase "root_adr0661_i2_overlap: the bytes of the source of a match and the width of its box" $ do
+        -- a text written as it is in a paragraph of the source (root ADR 0663)
+        let a = Text ((mkSpan (FileId 1) 10 14) {spanSourceNode = Just (SourceNode [AnchorStep "NParagraph" 0] (mkSpan (FileId 1) 10 14))}) "abcd"
+        [(rcRule c, rcSpans c, rcWidth c, rcStyled c) | c <- matchesOf (boxRules [("body", [("bc", "n", fit 2)])]) [a]]
+          @?= [(0, [mkSpan (FileId 1) 11 13], Just 2, True)]
+    ]
+  where
+    boxed = boxRules [("body", [("1+2", "n", fit 1), ("2a?", "m", Just (InlineBox BoxTcy (3 / 2) Nothing)), ("a1", "o", Nothing)])]
+    ruby bs rd = Ruby sp () (RubyAnnotation [Text sp b | b <- bs] rd Nothing defaultRubyOptions)
+
+-- | A short paragraph: text of a small alphabet, sometimes inside a style by hand, a tate-chu-yoko or a combining mark.
+genBoxParagraph :: Gen [Inline]
+genBoxParagraph = Gen.list (Range.linear 0 4) piece
+  where
+    piece = Gen.choice [t <$> chunk, cs "manual" . pure . t <$> chunk, pure (Tcy sp (TcyLiteral "12")), pure (t "1\x0301")]
+    chunk = Gen.text (Range.linear 1 4) (Gen.element ("12a" :: String))

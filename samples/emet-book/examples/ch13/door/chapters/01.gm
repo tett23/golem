@@ -1,0 +1,5 @@
+@import functions/door.emet * as door
+
+# 扉
+
+@door.art 13

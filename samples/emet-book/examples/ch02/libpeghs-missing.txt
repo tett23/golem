@@ -1,0 +1,8 @@
+$ LIBPEGHS=/nonexistent/libpeghs.dylib emet lint a.emet; echo "exit=$?"
+error[E01014]: failed to load `libpeghs` at `/nonexistent/libpeghs.dylib`: dlopen(/nonexistent/libpeghs.dylib, 0x0085): tried: '/nonexistent/libpeghs.dylib' (no such file), ...
+  --> <peg-cbor>:1:1
+exit=1
+$ PEGHS_LIB_DIR=/nonexistent emet lint a.emet; echo "exit=$?"
+error[E01014]: could not locate `libpeghs.dylib` under `PEGHS_LIB_DIR` (`/nonexistent`)
+  --> <peg-cbor>:1:1
+exit=1

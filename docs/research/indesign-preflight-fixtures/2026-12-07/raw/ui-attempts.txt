@@ -1,0 +1,16 @@
+# 画面の操作と Adobe ヘルプの取得の記録 (2026-12-07)。ツールの応答を書き写したもの。
+request_access Adobe InDesign 2027: granted, tier full
+app_menu ウィンドウ > 出力 > プリフライト: "is disabled ... It was NOT pressed."
+app_screenshot の AX 要素の一覧 (文書ウィンドウの下端):
+  AXComboBox "プリフライトプロファイル"
+  AXButton "プリフライトメニュー"
+app_click "プリフライトメニュー" (1 回目): Click aborted (user interrupt).
+app_click "プリフライトメニュー" (2 回目): Click aborted (user interrupt).
+app_click "プリフライトメニュー" (3 回目): Click aborted (user interrupt).
+app_menu ウィンドウ > 出力 > 分版プレビュー: Pressed.
+app_list_windows: 文書のウィンドウ 1 件だけ (パネルのウィンドウは出ない)
+app_menu ウィンドウ > 出力 の項目: トラッププリセット, プリフライト, プリント属性, 透明の分割・統合, 分版プレビュー
+WebFetch helpx.adobe.com の 10 ページ: すべて HTTP 403 Forbidden
+  configure-and-use-the-preflight-panel.html, preflighting-files-handing-off.html, package-files-for-output.html,
+  previewing-separations.html, ink-manager.html, flattening-transparent-artwork.html, overprinting.html,
+  pdf-options.html, find-change.html, managing-graphics-links.html

@@ -1,0 +1,3 @@
+chapters/01.gm:3:1: error[G06009]: hello.greet: プラグインの実行が失敗しました（メモリの上限を超えた場合を含む）: error while executing at wasm backtrace:
+...
+    wasm trap: wasm `unreachable` instruction executed

@@ -387,6 +387,7 @@ fitBroken u = any (\(Frame _ k _) -> k == FPara) (uFrames u) || any hasLineBreak
       Lang _ _ ys -> any hasLineBreak ys
       Resolved _ _ _ ys -> any hasLineBreak ys
       Distribute _ _ ys -> any hasLineBreak ys
+      Boxed _ _ ys -> any hasLineBreak ys
       _ -> False
 
 -- | The text items of a paragraph of fit-characters fitted to its width, when it fits (root ADR 0466).
@@ -555,4 +556,4 @@ unitSiteOf u = case uKind u of
 definition list, a note at the end of a chapter or a list of a channel.
 -}
 topParagraph :: Unit -> Bool
-topParagraph u = null (uLists u) && all (\(Frame _ k _) -> k == FPara) (uFrames u)
+topParagraph u = null (uLists u) && all (\(Frame _ k _) -> k `elem` [FPara, FQuote]) (uFrames u)

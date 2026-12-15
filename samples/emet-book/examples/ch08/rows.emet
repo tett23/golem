@@ -1,0 +1,20 @@
+pub effect Ask {
+  ask :: Unit -> Int
+}
+
+pub addAsked :: Int -> <Ask> Int
+addAsked x = x + perform Ask.ask ()
+
+pub twiceMap :: (a -> <|e> a) -> List a -> <|e> List a
+twiceMap f xs = map f (map f xs)
+
+pub viaFmap :: Maybe Int -> <Ask> Maybe Int
+viaFmap m = fmap addAsked m
+
+pub run :: (List Int, Maybe Int)
+run = handle (twiceMap addAsked [0, 1], viaFmap (Just 3)) with {
+  Ask.ask _ -> resume 100
+}
+
+pub pureUse :: List Int
+pureUse = twiceMap negate [1, 2]

@@ -2756,10 +2756,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -2820,7 +2820,7 @@ else
 fi
 if [ "$(job_of "$CI_YML" editors | sed -n 's/^    if: //p')" = "needs.changes.outputs.build != 'false'" ] &&
   [ "$(job_of "$CI_YML" editors | sed -n 's/^    needs: //p')" = changes ] &&
-  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 6 ] &&
+  [ "$(job_of "$CI_YML" scripts-linux | grep -c "^        if: needs.changes.outputs.build != 'false'$")" -eq 7 ] &&
   ! job_of "$CI_YML" scripts-linux | grep -q '^    if:'; then
   ok
 else
@@ -3010,7 +3010,7 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/modules/golem-driver/test/fixtures"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/modules/golem-driver/test/fixtures" "$DR/samples"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
@@ -3019,7 +3019,10 @@ for f in sample functions emet-samples bundled complex-vertical complex-horizont
   cp -R "$HERE/../../examples/driver/$f" "$DR/examples/driver/"
   rm -rf "${DR:?}/examples/driver/$f/build"
 done
+cp -R "$HERE/../../samples/resumes" "$DR/samples/"
+rm -rf "${DR:?}/samples/resumes/build" "${DR:?}/samples/resumes/fonts"
 : >"$DR/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+: >"$DR/examples/driver/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
 : >"$DR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 determinism() {
   GOLEM=$DET/bin/golem GOLEM_MANUAL_ROOT=$DET/root GOLEM_MANUAL_SKIP_FONTS=1 \
@@ -3038,6 +3041,8 @@ for book in complex-vertical complex-horizontal; do
   if grep -qx "exit 0  $book" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stdout\$" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stderr\$" "$WORK/out"; then ok; else ng "determinism: the book $book (docs/adr/0175)"; fi
   if grep -qE "^[0-9a-f]{64}  $book/build/fonts\$" "$WORK/out"; then ok; else ng "determinism: $book is built with the fonts copied in (docs/adr/0175)"; fi
 done
+if grep -qx 'exit 0  resumes' "$WORK/out" && grep -qE '^[0-9a-f]{64}  resumes/build/out$' "$WORK/out"; then ok; else ng "determinism: the résumés of samples/resumes (root ADR 0525 I1)"; fi
+if [ -e "$DR/samples/resumes/fonts" ] || [ -e "$DR/samples/resumes/build" ]; then ng "determinism: the résumés are built in a copy"; else ok; fi
 if grep -qE '^[0-9a-f]{64}  diagnostics/stderr$' "$WORK/out"; then ok; else ng "determinism: the stderr of diagnostics"; fi
 if grep -qx 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  sample/stdout' "$WORK/out"; then ok; else ng "determinism: the empty stdout of sample"; fi
 if grep -qE '^[0-9a-f]{64}  manual/build/out$' "$WORK/out"; then ok; else ng "determinism: the files of a manual"; fi
@@ -5483,9 +5488,9 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers/' \
+      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
-    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build'
+    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes'
   } | cp_norm
 )
 run cpath --needs
@@ -5697,6 +5702,129 @@ if [ "$CODE" != 0 ] && [ ! -s "$WORK/out" ]; then ok; else ng 'root ADR 0472 I5:
 jq 'del(.workflow_revision)' "$CP/snapshot-meta.json" >"$CP/snapshot-no-revision.json"
 run cpath --workflow "$CPD/flat.yml" "$CP/snapshot-no-revision.json"
 if [ "$CODE" != 0 ] && [ ! -s "$WORK/out" ]; then ok; else ng 'root ADR 0472 I5: saved workflows require an execution revision'; fi
+
+# root ADR 0536 I2: measuring the same saved runs again, in any order, gives
+# the same critical path of each run and the same median; the longest of the
+# rest legs (tests-rest-c in two of them) is the build on the path.
+cp_files "$CP/r536-1.json" "$(cp_all 5 'build (ubuntu-24.04, tests-rest-a):200' 'build (ubuntu-24.04, tests-rest-b):250' 'build (ubuntu-24.04, tests-rest-c):280')"
+cp_files "$CP/r536-2.json" "$(cp_all 5 'build (ubuntu-24.04, tests-rest-a):200' 'build (ubuntu-24.04, tests-rest-b):260' 'build (ubuntu-24.04, tests-rest-c):240')"
+cp_files "$CP/r536-3.json" "$(cp_all 5 'build (ubuntu-24.04, tests-rest-a):200' 'build (ubuntu-24.04, tests-rest-b):250' 'build (ubuntu-24.04, tests-rest-c):310')"
+run cpath --workflow "$CPD/ci.yml" "$CP/r536-1.json" "$CP/r536-2.json" "$CP/r536-3.json"
+expect 'root ADR 0536 I2: the median of the saved runs is that of the longest rest leg of each' 0 295
+cp "$WORK/err" "$CP/r536-first.err"
+run cpath --workflow "$CPD/ci.yml" "$CP/r536-1.json" "$CP/r536-2.json" "$CP/r536-3.json"
+if [ "$CODE" = 0 ] && cmp -s "$WORK/err" "$CP/r536-first.err" && [ "$(cut -f2 "$WORK/err" | tr '\n' ' ')" = "295 275 325 " ]; then ok; else ng 'root ADR 0536 I2: measuring the same saved runs again gives the same critical path of each run'; fi
+run cpath --workflow "$CPD/ci.yml" "$CP/r536-3.json" "$CP/r536-1.json" "$CP/r536-2.json"
+if [ "$CODE" = 0 ] && [ "$(cat "$WORK/out")" = 295 ] && [ "$(LC_ALL=C sort "$WORK/err")" = "$(LC_ALL=C sort "$CP/r536-first.err")" ]; then ok; else ng 'root ADR 0536 I2: the order of the saved runs changes neither the critical paths nor the median'; fi
+# root ADR 0706: the runs read from files that a job with a token collected
+# beforehand, for the measure of the budget without a token.
+# a gh that fails and leaves a mark when it is called
+CPN=$CP/nogh
+mkdir -p "$CPN"
+cat >"$CPN/gh" <<FAKE
+#!/bin/sh
+echo "\$*" >>"$CP/nogh-called"
+exit 97
+FAKE
+chmod +x "$CPN/gh"
+# I5: 20 runs in GOLEM_CI_JOBS_DIR give the median of the same files given
+# as arguments, without gh
+CPJ=$CP/jobs-dir
+mkdir -p "$CPJ"
+for s in $(seq 1 20); do cp_run "$CPJ/r$s.json" "$(cp_job changes 0)" "$(cp_job ci "$s")"; done
+run cpath --workflow "$CPD/flat.yml" "$CPJ"/*.json
+cp "$WORK/out" "$CP/jobs-dir-args.out"
+CP_ARGS_CODE=$CODE
+rm -f "$CP/nogh-called"
+run env PATH="$CPN:$PATH" GOLEM_CI_JOBS_DIR="$CPJ" sh "$HERE/ci-critical-path.sh" --workflow "$CPD/flat.yml"
+if [ "$CODE" = 0 ] && [ "$CP_ARGS_CODE" = 0 ] && [ "$(cat "$WORK/out")" = 10.5 ] && cmp -s "$WORK/out" "$CP/jobs-dir-args.out" && [ ! -e "$CP/nogh-called" ]; then ok; else
+  ng "root ADR 0706 I5: GOLEM_CI_JOBS_DIR of 20 runs gives the median of the files as arguments, without gh"
+fi
+# I5: no file in GOLEM_CI_JOBS_DIR fails as files of no run that ran build do
+mkdir -p "$CP/jobs-empty"
+cp_run "$CP/docs-only.json" "$(cp_job changes 1)" "$(cp_job build 0 skipped)" "$(cp_job ci 1)"
+run cpath --workflow "$CPD/flat.yml" "$CP/docs-only.json"
+CP_ARGS_CODE=$CODE
+rm -f "$CP/nogh-called"
+run env PATH="$CPN:$PATH" GOLEM_CI_JOBS_DIR="$CP/jobs-empty" sh "$HERE/ci-critical-path.sh" --workflow "$CPD/flat.yml"
+if [ "$CODE" = 1 ] && [ "$CODE" = "$CP_ARGS_CODE" ] && [ ! -s "$WORK/out" ] && [ ! -e "$CP/nogh-called" ]; then ok; else
+  ng "root ADR 0706 I5: an empty GOLEM_CI_JOBS_DIR fails with the exit code of the files form, without gh"
+fi
+
+# I6: --collect writes the runs that the form with gh counts. The fake gh
+# answers 25 runs, newest first, of which 103, 106, 109, 112 and 115 changed
+# documents only; the changes job log of each names the commit HEAD.
+CPG=$CP/gh
+mkdir -p "$CPG/bin" "$CPG/runs"
+CP_REV=$(git -C "$HERE/../.." rev-parse HEAD)
+for id in $(seq 101 125); do
+  changes=$(cp_job changes 1 | jq -c --argjson id "$((id * 10))" '.id = $id')
+  case $id in
+    103 | 106 | 109 | 112 | 115) cp_run "$CPG/runs/$id.json" "$changes" "$(cp_job build 0 skipped)" "$(cp_job ci 3)" ;;
+    *) cp_run "$CPG/runs/$id.json" "$changes" "$(cp_job ci "$((id - 100))")" ;;
+  esac
+done
+cat >"$CPG/bin/gh" <<FAKE
+#!/bin/sh
+echo "\$*" >>"$CPG/gh.log"
+case "\$*" in
+  "run list "*) seq 125 -1 101 ;;
+  *actions/runs/*/jobs*) id=\$(printf '%s\n' "\$*" | sed -n 's#.*actions/runs/\([0-9]*\)/jobs.*#\1#p'); cat "$CPG/runs/\$id.json" ;;
+  *actions/runs/*) id=\$(printf '%s\n' "\$*" | sed -n 's#.*actions/runs/\([0-9]*\).*#\1#p'); printf '{"id": %s, "head_sha": "$CP_REV", "referenced_workflows": []}\n' "\$id" ;;
+  *actions/jobs/*/logs*) printf '2026-12-14T00:00:00Z ci-critical-path: workflow_revision=%s\n' "$CP_REV" ;;
+  *) echo "fake gh: \$*" >&2; exit 1 ;;
+esac
+FAKE
+chmod +x "$CPG/bin/gh"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh" --collect "$CPG/out"
+CP_COLLECTED=$(cd "$CPG/out" 2>/dev/null && ls | sort -n | tr '\n' ' ')
+CP_EXPECTED=$(for id in $(seq 125 -1 101); do case $id in (103 | 106 | 109 | 112 | 115) ;; (*) echo "$id.json" ;; esac; done | sort -n | tr '\n' ' ')
+if [ "$CODE" = 0 ] && [ "$CP_COLLECTED" = "$CP_EXPECTED" ] && [ ! -s "$WORK/out" ]; then ok; else
+  ng "root ADR 0706 I6: --collect writes the 20 runs that ran build of 25, and no median"
+  printf '  collected: %s\n  expected: %s\n' "$CP_COLLECTED" "$CP_EXPECTED"
+fi
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh"
+cp "$WORK/out" "$CP/gh.out"
+CP_ARGS_CODE=$CODE
+rm -f "$CP/nogh-called"
+run env PATH="$CPN:$PATH" GOLEM_CI_JOBS_DIR="$CPG/out" sh "$HERE/ci-critical-path.sh"
+if [ "$CODE" = 0 ] && [ "$CP_ARGS_CODE" = 0 ] && [ -s "$CP/gh.out" ] && cmp -s "$WORK/out" "$CP/gh.out" && [ ! -e "$CP/nogh-called" ]; then ok; else
+  ng "root ADR 0706 I5, I6: the collected runs give the median of the form with gh, without gh"
+fi
+if [ -d "$CPG/out" ] && jq -e 'has("workflow_files") and .workflow_files[".github/workflows/ci.yml"] != null' "$CPG/out/101.json" >/dev/null 2>&1; then ok; else
+  ng "root ADR 0706 I6: a collected run keeps the workflows of its revision, for a job without its Git objects"
+fi
+# fewer than 20 runs that ran build: --collect fails as the form with gh does
+sed 's/seq 125 -1 101/seq 120 -1 101/' "$CPG/bin/gh" >"$CPG/bin/gh.new" && mv "$CPG/bin/gh.new" "$CPG/bin/gh" && chmod +x "$CPG/bin/gh"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/ci-critical-path.sh" --collect "$CPG/out-short"
+if [ "$CODE" = 1 ] && grep -qF 'only 15 runs' "$WORK/err"; then ok; else
+  ng "root ADR 0706 I6: --collect of fewer than 20 runs that ran build fails"
+fi
+# an execution revision that the checkout lacks (the merge commit of a pull
+# request) is fetched with GH_TOKEN, since the checkout keeps no credentials
+# and github.com answers an anonymous fetch from a runner with 403. The token
+# goes in the environment of that one fetch, not in its arguments.
+CP_MISSING=ffffffffffffffffffffffffffffffffffffffff
+sed "s/$CP_REV/$CP_MISSING/g" "$CPG/bin/gh" >"$CPG/bin/gh.new" && mv "$CPG/bin/gh.new" "$CPG/bin/gh" && chmod +x "$CPG/bin/gh"
+CP_REAL_GIT=$(command -v git)
+cat >"$CPG/bin/git" <<FAKE
+#!/bin/sh
+case " \$* " in
+  *" remote get-url origin "*) echo https://github.com/tett23/golem ;;
+  *" fetch "*) { echo "args: \$*"; i=0; while [ "\$i" -lt "\${GIT_CONFIG_COUNT:-0}" ]; do eval "echo \"config: \\\$GIT_CONFIG_KEY_\$i=\\\$GIT_CONFIG_VALUE_\$i\""; i=\$((i + 1)); done; } >>"$CPG/git-fetch.log"; exit 128 ;;
+  *) exec "$CP_REAL_GIT" "\$@" ;;
+esac
+FAKE
+chmod +x "$CPG/bin/git"
+rm -f "$CPG/git-fetch.log"
+run env PATH="$CPG/bin:$PATH" GH_REPO=tett23/golem GH_TOKEN=test-token-0706 sh "$HERE/ci-critical-path.sh" --collect "$CPG/out-fetch"
+CP_AUTH="config: http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:test-token-0706' | base64 | tr -d '\n')"
+if [ "$CODE" != 0 ] && grep -qF " fetch --no-tags origin $CP_MISSING" "$CPG/git-fetch.log" 2>/dev/null &&
+  grep -qxF "$CP_AUTH" "$CPG/git-fetch.log" && ! grep '^args: ' "$CPG/git-fetch.log" | grep -qF test-token-0706; then ok; else
+  ng "root ADR 0706 I6: --collect fetches a missing execution revision with GH_TOKEN in the environment of that fetch"
+  [ ! -f "$CPG/git-fetch.log" ] || sed 's/^/  git: /' "$CPG/git-fetch.log"
+fi
+rm -f "$CPG/bin/git"
 
 # ---------------------------------------------------------------- the CI of pull requests under five minutes
 # (docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)
@@ -6028,8 +6156,11 @@ CC=$HERE/testdata/ci-checks
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
-    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|'
-  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers
+    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs|' |
+    # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
+    sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
+  # root ADR 0670 adds the job of the line-breaking proof
+  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
@@ -7669,6 +7800,34 @@ for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scrip
     ng "root ADR 0523: debug-rts-nightly.yml has $want"
   fi
 done
+# the stop of a suite: 1200 seconds in the step of the debug suites of the
+# nightly workflow (root ADR 0705 I1), the default 600 seconds in ci.yml,
+# which never passes SUITE_TIMEOUT (I2). nightly_timeout FILE prints the
+# SUITE_TIMEOUT of the step "The suites with the debug RTS"
+nightly_timeout() {
+  awk '/^      - name: / { step = index($0, "The suites with the debug RTS") > 0; next }
+    step && /^          SUITE_TIMEOUT:/ { v = $2; gsub(/"/, "", v); print v }' "$1"
+}
+D705=$WORK/adr0705
+mkdir -p "$D705"
+if [ -f "$NIGHTLY" ] && [ "$(nightly_timeout "$NIGHTLY")" = 1200 ]; then ok; else
+  ng "root_adr0705_i1_nightly_timeout: debug-rts-nightly.yml passes SUITE_TIMEOUT 1200 to the debug suites"
+fi
+grep -v '^          SUITE_TIMEOUT:' "$NIGHTLY" >"$D705/none.yml"
+if [ -z "$(nightly_timeout "$D705/none.yml")" ]; then ok; else
+  ng "root_adr0705_i1_nightly_timeout: a workflow without SUITE_TIMEOUT fails the check"
+fi
+sed 's/^\(          SUITE_TIMEOUT:\).*/\1 "600"/' "$NIGHTLY" >"$D705/600.yml"
+if [ "$(nightly_timeout "$D705/600.yml")" != 1200 ]; then ok; else
+  ng "root_adr0705_i1_nightly_timeout: a workflow with SUITE_TIMEOUT 600 fails the check"
+fi
+if grep -n 'SUITE_TIMEOUT' "$CI_YML"; then
+  ng "root_adr0705_i2_pr_timeout: ci.yml does not pass SUITE_TIMEOUT"
+else ok; fi
+{ cat "$CI_YML"; printf '          SUITE_TIMEOUT: "1200"\n'; } >"$D705/ci.yml"
+if grep -q 'SUITE_TIMEOUT' "$D705/ci.yml"; then ok; else
+  ng "root_adr0705_i2_pr_timeout: a ci.yml that passes SUITE_TIMEOUT fails the check"
+fi
 
 # root ADR 0604: the samples of Emet and the plugins are in extensions/.
 # I6: no path points at the old functions/ and plugins/ of the root; the
@@ -7880,6 +8039,52 @@ sed -i.bak '/X4-U-01/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 x4f_bad "a judged file rule without fixtures under --all" --all
 run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
+: >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- output-formats.sh
+# (root ADR 0684 I4): the current output formats of the specification rest
+# on accepted ADRs, and those left to check by hand say so
+OF=$WORK/output-formats
+of_fresh() { # a fake root whose table has one format of accepted ADRs
+  rm -rf "$OF"
+  mkdir -p "$OF/docs/adr" "$OF/docs/golem-x/adr"
+  printf '# ADR 0001: a\n\nStatus: accepted\n' >"$OF/docs/adr/0001-a.md"
+  printf '# ADR 0002: b\n\nStatus: proposed\n' >"$OF/docs/adr/0002-b.md"
+  printf '# ADR 0003: c\n\nStatus: accepted-pending\n' >"$OF/docs/golem-x/adr/0003-c.md"
+  printf '# ADR 0004: d\n\nStatus: superseded [{"by":["docs/adr/0001-a.md"],"part":"x"}]\n' >"$OF/docs/adr/0004-d.md"
+  {
+    printf '# spec\n\n### 出力形式と対応範囲\n\n'
+    printf '| 形式 | 選び方 | 根拠 | 自動で確かめる範囲 | 手で確かめる事項 |\n| --- | --- | --- | --- | --- |\n'
+    printf '| A | `--target a` | [root ADR 0001](adr/0001-a.md)、[root ADR 0004](adr/0004-d.md) | test | なし |\n'
+  } >"$OF/docs/specifications.md"
+}
+of_row() { # ROW: the fake root with ROW added to the table, and a later table
+  of_fresh
+  printf '%s\n' "$1" >>"$OF/docs/specifications.md"
+  printf '\n### next\n\n| x | y |\n| --- | --- |\n| [z](adr/0002-b.md) | w |\n' >>"$OF/docs/specifications.md"
+}
+: >"$WORK/in"
+of_row '| B | `--target b` | [golem-x ADR 0003](golem-x/adr/0003-c.md) | test | the reader on a device |'
+run sh "$HERE/output-formats.sh" "$OF"
+expect "root ADR 0684 I4: formats of accepted ADRs and a pending one with a check by hand pass" 0
+of_row '| B | `--target b` | [root ADR 0002](adr/0002-b.md) | none | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: adr/0002-b.md is proposed' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a format that rests on a proposal alone fails"; fi
+of_row '| B | `--target b` | [golem-x ADR 0003](golem-x/adr/0003-c.md) | test | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: an ADR of the column 根拠 is not implemented yet' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a pending format without its check by hand fails"; fi
+of_row '| B | `--target b` | the code | test | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: the column 根拠 links no ADR' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a format without an ADR fails"; fi
+of_row '| B | `--target b` | [root ADR 0009](adr/0009-none.md) | test | なし |'
+run sh "$HERE/output-formats.sh" "$OF"
+if [ "$CODE" = 1 ] && grep -qF 'B: adr/0009-none.md does not exist' "$WORK/err"; then ok; else ng "root ADR 0684 I4: a missing ADR fails"; fi
+of_fresh
+printf '# spec\n' >"$OF/docs/specifications.md"
+run sh "$HERE/output-formats.sh" "$OF"
+expect "root ADR 0684 I4: a specification without the table exits with 2" 2
+run sh "$HERE/output-formats.sh" "$HERE/../.."
+expect "root ADR 0684 I4: the formats of the specification rest on accepted ADRs" 0
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"

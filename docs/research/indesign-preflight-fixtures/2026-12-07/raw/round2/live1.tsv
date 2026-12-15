@@ -1,0 +1,8 @@
+app-working-before	[基本]
+units	ok	2054188905|2054188905
+stroke-rect-005	ok	0.05
+stroke-rect-01	ok	0.1
+stroke-line-005	ok	0.05
+text	ok	3
+embed	ok	golem-probe-live
+set-process-profile	error	'appliedProfile' のプロパティは読み取り専用です。 (30474)

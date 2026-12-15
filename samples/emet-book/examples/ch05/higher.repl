@@ -1,0 +1,10 @@
+import higher::*
+map (add 10) [1, 2, 3]
+select isEven [1, 2, 3, 4, 5, 6]
+foldr add 0 [1, 2, 3, 4]
+foldl sub 100 [1, 2, 3]
+foldr sub 100 [1, 2, 3]
+twice addTen 1
+compose (add 1) (sub 10) 3
+flip sub 1 10
+:type twice

@@ -13,30 +13,37 @@ whose text is not known yet ('Tcy', 'Number', 'Ref', 'Deferred', 'Cite'), for 'A
 module Golem.Eval.RegexStyle
   ( RegexRules,
     regexRules,
-    applyRegexStyles,
+    RegexCandidate (..),
+    regexStylesWithMatches,
     applyInitialStyles,
     dropCapDiagnostics,
   )
 where
 
+import Control.Applicative ((<|>))
 import Data.Char (GeneralCategory (..), generalCategory)
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (groupBy)
+import Data.List (find, groupBy, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
+import Data.Ord (Down (..))
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Doc.IR
+import Golem.Doc.IR hiding (joinSpans)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
-import Golem.Project.Style.Types (FrameDef (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), headingParaStyle, paraStyle)
+import Golem.Project.Style.Types (CharBox (..), CharStyleDef (..), FrameDef (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), charStyle, headingParaStyle, paraStyle)
 import Golem.Regex (Regex, compile, matches)
 import Golem.Syntax
+import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
--- | The compiled regex styles by paragraph style (body included), in order.
-type RegexRules = Map Text [(Regex, Text)]
+{- | The compiled regex styles by paragraph style (body included), in
+order: the pattern, the character style and the box of each (root ADR 0661).
+-}
+type RegexRules = Map Text [(Regex, Text, Maybe InlineBox)]
 
 {- | Every paragraph style of a style, resolved through based-on, with its
 regex styles compiled; a style without any is left out. The patterns were
@@ -49,7 +56,7 @@ regexRules style =
     [ (n, compiled)
     | n <- Map.keys (stParaStyles style),
       Just ParaStyleDef {psRegexStyles = Just rs} <- [paraStyle style (Just n)],
-      let compiled = [(r, rdStyle d) | d <- rs, Right r <- [compile (rdPattern d)]],
+      let compiled = [(r, rdStyle d, ruleBox style d) | d <- rs, Right r <- [compile (rdPattern d)]],
       not (null compiled)
     ]
 
@@ -62,52 +69,62 @@ list and each paragraph of the body of a note get those of body, each
 matched alone: the generated number of a heading and the mark of a note
 are not in its text, and the mark of a note in a paragraph is one
 character there (docs/adr/0368). The captions of tables and code blocks
-are left as they are.
+are left as they are. The matches of each paragraph matched come with
+them, in the order of the document (root ADR 0661): a paragraph without
+regex styles is not matched.
 -}
-applyRegexStyles :: RegexRules -> Document -> Document
-applyRegexStyles rules d
-  | Map.null rules = d
-  | otherwise = d {docBlocks = map (block Nothing) (docBlocks d)}
+regexStylesWithMatches :: RegexRules -> Document -> ([[RegexCandidate]], Document)
+regexStylesWithMatches rules d
+  | Map.null rules = ([], d)
+  | otherwise = (\bs -> d {docBlocks = bs}) <$> traverse (block Nothing) (docBlocks d)
   where
     rulesOf n = Map.findWithDefault [] n rules
     -- forced: the paragraph style of the paragraphs of a caption
-    block forced b = b {blockBody = body forced (blockBody b)}
+    block forced b = (\bb -> b {blockBody = bb}) <$> body forced (blockBody b)
     body forced = \case
-      Paragraph st is -> Paragraph st (paragraph (rulesOf (fromMaybe (fromMaybe "body" (styleRefNameOf st)) forced)) is)
-      Heading level attrs is -> Heading level attrs (paragraph (rulesOf "body") is)
-      BulletList items -> BulletList (map item items)
-      OrderedList items -> OrderedList (map item items)
-      DefList groups -> DefList [g {dgTerms = map (paragraph (rulesOf "body")) (dgTerms g), dgDefs = map (map (block Nothing)) (dgDefs g)} | g <- groups]
-      FigureBlock fig -> FigureBlock fig {figCaption = map (block (Just "caption")) (figCaption fig)}
-      FrameBlock name bs -> FrameBlock name (map (block Nothing) bs)
+      Paragraph st is -> Paragraph st <$> paragraph (rulesOf (fromMaybe (fromMaybe "body" (styleRefNameOf st)) forced)) is
+      Heading level attrs is -> Heading level attrs <$> paragraph (rulesOf "body") is
+      BulletList items -> BulletList <$> traverse item items
+      OrderedList items -> OrderedList <$> traverse item items
+      DefList groups -> DefList <$> traverse (\g -> (\ts ds -> g {dgTerms = ts, dgDefs = ds}) <$> traverse (paragraph (rulesOf "body")) (dgTerms g) <*> traverse (traverse (block Nothing)) (dgDefs g)) groups
+      FigureBlock fig -> (\c -> FigureBlock fig {figCaption = c}) <$> traverse (block (Just "caption")) (figCaption fig)
+      FrameBlock name bs -> FrameBlock name <$> traverse (block Nothing) bs
+      QuoteBlock bs -> QuoteBlock <$> traverse (block Nothing) bs
       TableBlock t ->
         let cell = paragraph (rulesOf (fromMaybe "table" (styleRefNameOf (tableStyle t))))
-         in TableBlock t {tableHeader = map cell (tableHeader t), tableRows = map (map cell) (tableRows t)}
-      other -> other
-    item i = i {itemBlocks = map (block Nothing) (itemBlocks i)}
-    paragraph :: [(Regex, Text)] -> [InlineF r] -> [InlineF r]
-    paragraph rs is = wrap rs (map sidenotes is)
+         in (\h r -> TableBlock t {tableHeader = h, tableRows = r}) <$> traverse cell (tableHeader t) <*> traverse (traverse cell) (tableRows t)
+      other -> pure other
+    item i = (\bs -> i {itemBlocks = bs}) <$> traverse (block Nothing) (itemBlocks i)
+    -- the matches of the paragraph first, then those of the bodies of its notes
+    paragraph :: [(Regex, Text, Maybe InlineBox)] -> [Inline] -> ([[RegexCandidate]], [Inline])
+    paragraph rs is =
+      let found = candidatesOf rs is
+       in ([found | not (null rs)], ()) *> (wrap rs . boxRuns [(rcFrom c, rcTo c, b) | c <- found, rcBoxed c, Just b <- [ruleBoxOf rs (rcRule c)]] <$> traverse sidenotes is)
+    notePara rs b = case blockBody b of
+      Paragraph st is -> (\is' -> b {blockBody = Paragraph st is'}) <$> paragraph rs is
+      _ -> pure b
     -- the bodies of notes and sidenotes
-    sidenotes :: InlineF r -> InlineF r
+    sidenotes :: InlineF r -> ([[RegexCandidate]], InlineF r)
     sidenotes = \case
       -- the paragraphs of the body of a note, with the regex styles of body (docs/adr/0368)
-      Note sp n lbl bs -> Note sp n lbl [b {blockBody = case blockBody b of Paragraph st is -> Paragraph st (paragraph (rulesOf "body") is); other -> other} | b <- bs]
-      Sidenote sp n lbl bs -> Sidenote sp n lbl [b {blockBody = case blockBody b of Paragraph st is -> Paragraph st (paragraph (rulesOf "sidenote") is); other -> other} | b <- bs]
+      Note sp n lbl bs -> Note sp n lbl <$> traverse (notePara (rulesOf "body")) bs
+      Sidenote sp n lbl bs -> Sidenote sp n lbl <$> traverse (notePara (rulesOf "sidenote")) bs
       -- the body of an endnote, as that of a note (root ADR 0412)
-      Endnote sp n lbl bs -> Endnote sp n lbl [b {blockBody = case blockBody b of Paragraph st is -> Paragraph st (paragraph (rulesOf "body") is); other -> other} | b <- bs]
-      Kenten sp k xs -> Kenten sp k (map sidenotes xs)
-      Color sp c xs -> Color sp c (map sidenotes xs)
-      CharStyle sp c xs -> CharStyle sp c (map sidenotes xs)
-      OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (map sidenotes xs)
-      FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map sidenotes xs)
-      FontFallback sp roles xs -> FontFallback sp roles (map sidenotes xs)
-      Outlined sp xs -> Outlined sp (map sidenotes xs)
-      Link sp u xs -> Link sp u (map sidenotes xs)
-      Lang sp l xs -> Lang sp l (map sidenotes xs)
-      Resolved sp k l xs -> Resolved sp k l (map sidenotes xs)
-      Distribute sp w xs -> Distribute sp w (map sidenotes xs)
-      Ruby sp r a -> Ruby sp r a {raBase = map sidenotes (raBase a)}
-      other -> other
+      Endnote sp n lbl bs -> Endnote sp n lbl <$> traverse (notePara (rulesOf "body")) bs
+      Kenten sp k xs -> Kenten sp k <$> traverse sidenotes xs
+      Color sp c xs -> Color sp c <$> traverse sidenotes xs
+      CharStyle sp c xs -> CharStyle sp c <$> traverse sidenotes xs
+      OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback <$> traverse sidenotes xs
+      FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes <$> traverse sidenotes xs
+      FontFallback sp roles xs -> FontFallback sp roles <$> traverse sidenotes xs
+      Outlined sp xs -> Outlined sp <$> traverse sidenotes xs
+      Link sp u xs -> Link sp u <$> traverse sidenotes xs
+      Lang sp l xs -> Lang sp l <$> traverse sidenotes xs
+      Resolved sp k l xs -> Resolved sp k l <$> traverse sidenotes xs
+      Distribute sp w xs -> Distribute sp w <$> traverse sidenotes xs
+      Boxed sp b xs -> Boxed sp b <$> traverse sidenotes xs
+      Ruby sp r a -> (\base -> Ruby sp r a {raBase = base}) <$> traverse sidenotes (raBase a)
+      other -> pure other
 
 -- ------------------------------------------------------------------ the first character
 
@@ -156,12 +173,12 @@ data Labels = Labels ![Text] !(IntMap [Int])
 characters the same set of regex styles matched form a run, wrapped at
 the level of the inlines given, the first regex style outermost.
 -}
-wrap :: [(Regex, Text)] -> [InlineF r] -> [InlineF r]
+wrap :: [(Regex, Text, Maybe InlineBox)] -> [InlineF r] -> [InlineF r]
 wrap [] is = is
 wrap rs is =
   let target = T.concat (map targetOf is)
-      hits = [(p, i) | (i, (r, _)) <- zip [0 :: Int ..] rs, (a, b) <- matches r target, p <- [a .. b - 1]]
-      labels = Labels (map snd rs) (IntMap.fromListWith (<>) [(p, [i]) | (p, i) <- hits])
+      hits = [(p, i) | (i, (r, _, _)) <- zip [0 :: Int ..] rs, (a, b) <- matches r target, p <- [a .. b - 1]]
+      labels = Labels [n | (_, n, _) <- rs] (IntMap.fromListWith (<>) [(p, [i]) | (p, i) <- hits])
    in wrapRuns labels 0 is
 
 -- | The text an inline stands for in the target.
@@ -187,6 +204,7 @@ targetOf = \case
   Resolved _ _ _ xs -> T.concat (map targetOf xs)
   -- the phrase of a distribute, likewise (root ADR 0491)
   Distribute _ _ xs -> T.concat (map targetOf xs)
+  Boxed _ _ xs -> T.concat (map targetOf xs)
   LineBreak _ -> "\n"
   JoinLeft _ -> ""
   JoinUp _ -> ""
@@ -281,6 +299,8 @@ piecesOfOne labels p = \case
     lb : rest
       | all (== lb) rest -> [(Just lb, x)]
       | otherwise -> [(Nothing, Distribute sp w (wrapRuns labels p xs))]
+  -- a box of a regex style likewise, so that its run stays one box (root ADR 0661)
+  x@(Boxed sp b xs) -> fontContainer x (Boxed sp b) xs
   x@(LineBreak _) -> [(Nothing, x)]
   x@(JoinLeft _) -> [(Nothing, x)]
   x@(JoinUp _) -> [(Nothing, x)]
@@ -339,6 +359,7 @@ spanOf = \case
   Fill s -> s
   HideInline s _ -> s
   Distribute s _ _ -> s
+  Boxed s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s
@@ -381,3 +402,162 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
       ProofComment {} -> False
       ChannelItem {} -> False
       _ -> True
+
+-- ------------------------------------------------------------------ boxes (root ADR 0661)
+
+{- | The box of a regex style: the kind of the regex style or else of its
+character style, none when neither writes one; the width of the regex
+style, of the character style, or else 1, above 0 (one of 0 or less is
+G03338, and sets no box); the tracking inside of the character style.
+-}
+ruleBox :: Style -> RegexStyleDef -> Maybe InlineBox
+ruleBox style d = do
+  let cs = charStyle style (rdStyle d)
+  kind <- rdBox d <|> (cs >>= csBox)
+  let boxWidth = fromMaybe 1 (rdBoxWidth d <|> (cs >>= csBoxWidth))
+  if boxWidth > 0
+    then Just (InlineBox (case kind of CharBoxFit -> BoxFit; CharBoxTcy -> BoxTcy) boxWidth (cs >>= csInnerTracking))
+    else Nothing
+
+-- | The box of the i-th regex style of a list.
+ruleBoxOf :: [(Regex, Text, Maybe InlineBox)] -> Int -> Maybe InlineBox
+ruleBoxOf rs i = case drop i rs of
+  (_, _, b) : _ -> b
+  [] -> Nothing
+
+{- | A match of a regex style in a paragraph and what came of it (root ADR
+0661): the index of the regex style from 0, the characters of the target
+it covers [from, to), the places of the source of those characters (the
+bytes of each file, those next to each other joined; characters Golem
+made have none), whether its character style is laid on it, whether it
+is set in a box, the width of the box of its regex style, why (boxed,
+no-box, replacement, ruby, grapheme, manual or overlap), and the regex
+style whose box took its place.
+-}
+data RegexCandidate = RegexCandidate
+  { rcRule :: !Int,
+    rcFrom :: !Int,
+    rcTo :: !Int,
+    rcSpans :: ![SrcSpan],
+    rcStyled :: !Bool,
+    rcBoxed :: !Bool,
+    rcWidth :: !(Maybe Rational),
+    rcReason :: !Text,
+    rcConflict :: !(Maybe Int)
+  }
+  deriving stock (Eq, Show)
+
+{- | The matches of the regex styles of a paragraph, all decided first: a
+match of a regex style with a box that is not set in one is a run with a
+character Golem replaced (an element that is not text, U+FFFC), a run on
+the base of a ruby, a run that splits a grapheme, or a run with an
+element written by hand (a style, a link, a line break, a kern or a mark
+between its characters). The others are taken from the last regex style
+to the first, from left to right in each; one that overlaps a box taken
+is left out whole, one next to it is not. In the order of their starts,
+then of their regex styles.
+-}
+candidatesOf :: [(Regex, Text, Maybe InlineBox)] -> [Inline] -> [RegexCandidate]
+candidatesOf rs is =
+  let target = T.concat (map targetOf is)
+      kinds = IntMap.fromList (zip [0 ..] (concatMap kindsOf is))
+      cuts = cutsOf 0 is
+      origins = concatMap originsOf is
+      bounds = Set.fromList (scanl (+) 0 (map T.length (graphemeClusters target)))
+      found = [(i, a, b) | (i, (r, _, _)) <- zip [0 :: Int ..] rs, (a, b) <- matches r target]
+      kindAt p = IntMap.findWithDefault Nothing p kinds
+      refused :: (Int, Int) -> Maybe Text
+      refused (a, b)
+        | any ((== Just "replacement") . kindAt) [a .. b - 1] = Just "replacement"
+        | any ((== Just "ruby") . kindAt) [a .. b - 1] = Just "ruby"
+        | Set.notMember a bounds || Set.notMember b bounds = Just "grapheme"
+        | any (isJust . kindAt) [a .. b - 1] || any (\c -> c > a && c < b) cuts = Just "manual"
+        | otherwise = Nothing
+      -- the boxes taken, from the last regex style to the first, left to right
+      taken = foldl' take' [] (sortOn (\(i, a, _) -> (Down i, a)) [f | f@(i, _, _) <- found, isJust (ruleBoxOf rs i)])
+      take' acc (i, a, b)
+        | isJust (refused (a, b)) = acc
+        | any (\(_, a', b') -> a < b' && a' < b) acc = acc
+        | otherwise = (i, a, b) : acc
+      candidate (i, a, b) =
+        let box = ruleBoxOf rs i
+            (boxed, reason, conflict)
+              | isNothing box = (False, "no-box", Nothing)
+              | (i, a, b) `elem` taken = (True, "boxed", Nothing)
+              | Just why <- refused (a, b) = (False, why, Nothing)
+              | otherwise = (False, "overlap", fmap (\(j, _, _) -> j) (find (\(_, a', b') -> a < b' && a' < b) taken))
+         in RegexCandidate i a b (joinSpans (take (b - a) (drop a origins))) True boxed (ibWidth <$> box) reason conflict
+   in map candidate (sortOn (\(i, a, _) -> (a, i)) found)
+
+{- | Why each character of the target of the inlines cannot be in a box,
+Nothing for a character of a text at the top of the paragraph.
+-}
+kindsOf :: InlineF r -> [Maybe Text]
+kindsOf x = case x of
+  Text _ t -> [if c == '\xFFFC' then Just "replacement" else Nothing | c <- T.unpack t]
+  Ruby {} -> replicate (width x) (Just "ruby")
+  _ | targetOf x == T.replicate (width x) "\xFFFC" -> replicate (width x) (Just "replacement")
+  _ -> replicate (width x) (Just "manual")
+
+-- | The places between two characters of the target where an element without a character is.
+cutsOf :: Int -> [InlineF r] -> [Int]
+cutsOf _ [] = []
+cutsOf p (x : xs) = [p | width x == 0, not (isText x)] <> cutsOf (p + width x) xs
+  where
+    isText = \case
+      Text {} -> True
+      _ -> False
+
+-- | The place in the source of each character of the target of an inline, when it has one.
+originsOf :: InlineF r -> [Maybe SrcSpan]
+originsOf x = case x of
+  Text sp t -> fromMaybe (Nothing <$ T.unpack t) (tracedCharacters (verbatimOrigins sp t) t)
+  Ruby _ _ a -> concatMap originsOf (raBase a)
+  Kenten _ _ xs -> concatMap originsOf xs
+  Color _ _ xs -> concatMap originsOf xs
+  CharStyle _ _ xs -> concatMap originsOf xs
+  OpenTypeFeatures _ _ _ xs -> concatMap originsOf xs
+  FontAxes _ _ _ xs -> concatMap originsOf xs
+  Link _ _ xs -> concatMap originsOf xs
+  Lang _ _ xs -> concatMap originsOf xs
+  Resolved _ _ _ xs -> concatMap originsOf xs
+  Distribute _ _ xs -> concatMap originsOf xs
+  Boxed _ _ xs -> concatMap originsOf xs
+  _ -> replicate (width x) Nothing
+
+-- | The places of characters as ranges of bytes: those next to each other in a file joined.
+joinSpans :: [Maybe SrcSpan] -> [SrcSpan]
+joinSpans = reverse . foldl' step [] . catMaybes
+  where
+    step (s : rest) o
+      | spanFile s == spanFile o && spanEnd s == spanStart o = mkSpan (spanFile s) (spanStart s) (spanEnd o) : rest
+    step acc o = mkSpan (spanFile o) (spanStart o) (spanEnd o) : acc
+
+{- | The inlines with the runs of the boxes taken set in their boxes: the
+characters of each are of texts at the top of the paragraph, a text
+split where a box starts or ends; the span of a box runs from its first
+text to its last.
+-}
+boxRuns :: [(Int, Int, InlineBox)] -> [Inline] -> [Inline]
+boxRuns [] is = is
+boxRuns boxes is = concatMap run (groupBy (\a b -> isJust (fst a) && fst a == fst b) (pieces 0 is))
+  where
+    boxAt p = find (\(_, (a, b, _)) -> a <= p && p < b) (zip [0 :: Int ..] boxes)
+    pieces _ [] = []
+    pieces p (x : xs) = case x of
+      Text sp t
+        | not (T.null t) ->
+            [ (fst <$> boxAt i, Text (sliceOrigins sp t (i - p) (i - p + length grp)) (T.pack (map snd grp)))
+            | grp@((i, _) : _) <- groupBy (\a b -> fmap fst (boxAt (fst a)) == fmap fst (boxAt (fst b))) (zip [p ..] (T.unpack t))
+            ]
+              <> pieces (p + T.length t) xs
+      _ -> (Nothing, x) : pieces (p + width x) xs
+    run = \case
+      ps@((Just k, _) : _)
+        | (_, (_, _, b)) : _ <- drop k (zip [0 :: Int ..] boxes) ->
+            let xs = map snd ps
+             in [Boxed (spanAcross xs) b xs]
+      ps -> map snd ps
+    spanAcross xs = case (xs, reverse xs) of
+      (x : _, y : _) -> mkSpan (spanFile (spanOf x)) (spanStart (spanOf x)) (spanEnd (spanOf y))
+      _ -> mkSpan (FileId 0) 0 0

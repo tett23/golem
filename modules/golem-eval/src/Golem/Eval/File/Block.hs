@@ -48,7 +48,7 @@ import Golem.Eval.File.Text
 import Golem.Eval.Functions
 import Golem.Eval.LiteralChecks (proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared)
-import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles, dropCapDiagnostics, regexRules)
+import Golem.Eval.RegexStyle (applyInitialStyles, dropCapDiagnostics, regexRules, regexStylesWithMatches)
 import Golem.Eval.Settings
 import Golem.Eval.Value
 import Golem.Parser.AST qualified as A
@@ -143,7 +143,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
             -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
             rules = regexRules fileStyle
             -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
-            styled = applyInitialStyles fileStyle (applyRegexStyles rules doc)
+            (regexMatches, regexStyled) = regexStylesWithMatches rules doc
+            styled = applyInitialStyles fileStyle regexStyled
          in EvalResult
               { erDocument = styled,
                 erExports = stVars st,
@@ -155,7 +156,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erNumberSites = stNumberSites st,
                 erImages = stImages st,
                 erDrawings = stDrawings st,
-                erPaths = Map.union (stPaths st) filterPaths
+                erPaths = Map.union (stPaths st) filterPaths,
+                erRegexMatches = regexMatches
               }
    in (staticCommands <> staticBlankDiags, evaluate)
 
@@ -317,7 +319,7 @@ staticChecksOf ctx file one =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G02820", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -336,6 +338,8 @@ staticChecksOf ctx file one =
         checkFencedBody sp commands target
         mapM_ (visitBlock top bodyHeld) target
       A.Fenced _ body -> mapM_ (visitBlock False held) body
+      A.Quoted body -> mapM_ (visitBlock False held) body
+      A.ProseFence body -> mapM_ (visitBlock False held) body
       A.BlockCommand name args body -> do
         when (A.locValue name == "style" && not (null body)) (checkWrittenKeepLines node)
         when (isSettingCommand node && Set.notMember sp headerSettings) $
@@ -711,6 +715,9 @@ evalBlockRaw ctx (A.Located sp b) = case b of
           _ -> maybe prepareArgs prepareBlockArgs called' args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
+  -- a quote holds its paragraphs; a fence of prose puts them out as they are (root ADR 0696)
+  A.Quoted bs -> one . QuoteBlock <$> evalBlocks ctx bs
+  A.ProseFence bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
   where
     one x = [block sp x]
@@ -1470,6 +1477,8 @@ evalStyled ctx ps lb@(A.Located sp b) =
     A.DefList gs -> one . DefList <$> mapM (\(A.DefGroup ts ds) -> DefGroup <$> mapM (evalInlines ctx False) ts <*> mapM inner ds) gs
     A.Attributed cmds t -> attributed ctx (Just ps) sp cmds t
     A.Fenced _ bs -> inner bs
+    A.Quoted bs -> one . QuoteBlock <$> inner bs
+    A.ProseFence bs -> inner bs
     -- the built-in commands alone (root ADR 0471): an overridden name puts out blocks in the style
     A.BlockCommand _ args body
       | builtinCommand isBuiltin lb `elem` map Just ["style", "frame", "note", "endnote"] -> evalBlock ctx lb
@@ -2081,6 +2090,7 @@ belowTop = inner
       DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse nested ds) gs
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> nested (figCaption f)
       FrameBlock name bs' -> rebuild (FrameBlock name) <$> nested bs'
+      QuoteBlock bs' -> rebuild QuoteBlock <$> nested bs'
       _ -> ([], [b])
       where
         rebuild f x = [Block sp lbl lang (f x)]
@@ -2351,6 +2361,7 @@ contentValue ctx sp body = do
               Link at u xs -> pure . Link at u <$> clean xs
               Lang at l xs -> pure . Lang at l <$> clean xs
               Distribute at w xs -> pure . Distribute at w <$> clean xs
+              Boxed at w xs -> pure . Boxed at w <$> clean xs
               other -> pure [other]
           )
 
@@ -2505,6 +2516,7 @@ mapBlockInlines f = map blk
       CodeBlock c -> CodeBlock c {codeCaption = inls <$> codeCaption c}
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
+      QuoteBlock bs -> QuoteBlock (map blk bs)
       other -> other
     inls = concatMap (f . inner)
     inner = \case
@@ -2519,6 +2531,7 @@ mapBlockInlines f = map blk
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)
       Distribute sp w xs -> Distribute sp w (inls xs)
+      Boxed sp w xs -> Boxed sp w (inls xs)
       other -> other
 
 {- | The arguments of @caption as inlines (golem-driver ADR 0023): words
@@ -2588,6 +2601,8 @@ checkWrittenStyle ctx commandSpan args body = do
         A.OrderedList items -> concatMap (concatMap sites) items
         A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
         A.Fenced _ bs -> concatMap sites bs
+        A.Quoted bs -> concatMap sites bs
+        A.ProseFence bs -> concatMap sites bs
         A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
         A.Attributed commands target
           | not (any startsNewScope commands) -> maybe [] sites target
@@ -2867,6 +2882,7 @@ unknownParaStyles ctx (Document _ bs) = concatMap go bs
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
       FigureBlock f -> concatMap go (figCaption f)
       FrameBlock _ inner -> concatMap go inner
+      QuoteBlock inner -> concatMap go inner
       _ -> []
 
 {- | The tables a plugin returned whose table style is not there (root ADR
@@ -2893,6 +2909,7 @@ tableStylesKnown ctx = go
       DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse (traverse go) ds) gs
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> traverse go (figCaption f)
       FrameBlock name inner -> rebuild (FrameBlock name) <$> traverse go inner
+      QuoteBlock inner -> rebuild QuoteBlock <$> traverse go inner
       _ -> ([], b)
       where
         rebuild f x = Block sp lbl lang (f x)
@@ -3250,6 +3267,7 @@ figure ctx sp args body =
       HideBlock {} -> Just "黒塗りブロック"
       HidePage {} -> Just "ページ座標の黒塗り"
       TextArtBlock _ -> Just "文字で描いた絵"
+      QuoteBlock _ -> Just "引用"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

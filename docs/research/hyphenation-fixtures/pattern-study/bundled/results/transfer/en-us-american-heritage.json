@@ -1,0 +1,1096 @@
+{
+  "all": {
+    "upstream": {
+      "words": 24,
+      "fp": 4,
+      "fn": 11,
+      "exact": 15
+    },
+    "moby": {
+      "words": 24,
+      "fp": 0,
+      "fn": 7,
+      "exact": 17
+    },
+    "two": {
+      "words": 24,
+      "fp": 1,
+      "fn": 3,
+      "exact": 21
+    },
+    "three": {
+      "words": 24,
+      "fp": 0,
+      "fn": 2,
+      "exact": 22
+    }
+  },
+  "unseen": {
+    "upstream": {
+      "words": 10,
+      "fp": 0,
+      "fn": 2,
+      "exact": 8
+    },
+    "moby": {
+      "words": 10,
+      "fp": 0,
+      "fn": 2,
+      "exact": 8
+    },
+    "two": {
+      "words": 10,
+      "fp": 0,
+      "fn": 1,
+      "exact": 9
+    },
+    "three": {
+      "words": 10,
+      "fp": 0,
+      "fn": 1,
+      "exact": 9
+    }
+  },
+  "absent": {
+    "upstream": {
+      "words": 5,
+      "fp": 0,
+      "fn": 2,
+      "exact": 3
+    },
+    "moby": {
+      "words": 5,
+      "fp": 0,
+      "fn": 1,
+      "exact": 4
+    },
+    "two": {
+      "words": 5,
+      "fp": 0,
+      "fn": 0,
+      "exact": 5
+    },
+    "three": {
+      "words": 5,
+      "fp": 0,
+      "fn": 0,
+      "exact": 5
+    }
+  },
+  "overlap": {
+    "moby": 11,
+    "two": 14,
+    "three": 14
+  },
+  "unseenWords": [
+    "punctuation",
+    "typography",
+    "architecture",
+    "cryptocurrency",
+    "podcast",
+    "ransomware",
+    "hyphen",
+    "constitutional",
+    "download",
+    "upload"
+  ],
+  "absentWords": [
+    "cryptocurrency",
+    "podcast",
+    "ransomware",
+    "download",
+    "upload"
+  ],
+  "rows": [
+    {
+      "word": "ambiguity",
+      "url": "https://www.ahdictionary.com/word/search.html?q=ambiguity",
+      "full": [
+        2,
+        4,
+        6,
+        7
+      ],
+      "gold": [
+        2,
+        4,
+        6
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          4,
+          6
+        ],
+        "moby": [
+          4,
+          6
+        ],
+        "two": [
+          2,
+          4,
+          6
+        ],
+        "three": [
+          2,
+          4,
+          6
+        ]
+      }
+    },
+    {
+      "word": "bureaucracy",
+      "url": "https://ahdictionary.com/word/search.html?q=bureaucracy",
+      "full": [
+        2,
+        7,
+        9
+      ],
+      "gold": [
+        2,
+        7
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          6
+        ],
+        "moby": [
+          2,
+          7
+        ],
+        "two": [
+          2,
+          6
+        ],
+        "three": [
+          2
+        ]
+      }
+    },
+    {
+      "word": "choreography",
+      "url": "https://ahdictionary.com/word/search.html?q=choreography",
+      "full": [
+        3,
+        5,
+        7,
+        9
+      ],
+      "gold": [
+        3,
+        5,
+        7,
+        9
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          5,
+          7,
+          9
+        ],
+        "moby": [
+          5,
+          7,
+          9
+        ],
+        "two": [
+          5,
+          7,
+          9
+        ],
+        "three": [
+          3,
+          5,
+          7,
+          9
+        ]
+      }
+    },
+    {
+      "word": "dictionary",
+      "url": "https://ahdictionary.com/word/search.html?q=dictionary",
+      "full": [
+        3,
+        7,
+        9
+      ],
+      "gold": [
+        3,
+        7
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          3,
+          6
+        ],
+        "moby": [
+          3,
+          7
+        ],
+        "two": [
+          3,
+          7
+        ],
+        "three": [
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "word": "editorial",
+      "url": "https://ahdictionary.com/word/search.html?q=editorial",
+      "full": [
+        2,
+        3,
+        5,
+        7
+      ],
+      "gold": [
+        2,
+        3,
+        5
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          3,
+          5,
+          6
+        ],
+        "moby": [
+          2,
+          3,
+          5
+        ],
+        "two": [
+          2,
+          3,
+          5
+        ],
+        "three": [
+          2,
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "word": "etymology",
+      "url": "https://ahdictionary.com/word/search.html?q=etymology",
+      "full": [
+        2,
+        3,
+        6,
+        7
+      ],
+      "gold": [
+        2,
+        3,
+        6
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          3,
+          6
+        ],
+        "moby": [
+          3,
+          6
+        ],
+        "two": [
+          2,
+          3,
+          6
+        ],
+        "three": [
+          2,
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "word": "punctuation",
+      "url": "https://ahdictionary.com/word/search.html?q=punctuation",
+      "full": [
+        4,
+        6,
+        7
+      ],
+      "gold": [
+        4,
+        6,
+        7
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          4,
+          6,
+          7
+        ],
+        "moby": [
+          4,
+          6,
+          7
+        ],
+        "two": [
+          4,
+          6,
+          7
+        ],
+        "three": [
+          4,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "word": "typography",
+      "url": "https://ahdictionary.com/word/search.html?q=typography",
+      "full": [
+        2,
+        5,
+        7
+      ],
+      "gold": [
+        2,
+        5,
+        7
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          2,
+          5,
+          7
+        ],
+        "moby": [
+          5,
+          7
+        ],
+        "two": [
+          5,
+          7
+        ],
+        "three": [
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "word": "verification",
+      "url": "https://www.ahdictionary.com/word/search.html?q=verification",
+      "full": [
+        3,
+        4,
+        6,
+        8
+      ],
+      "gold": [
+        3,
+        4,
+        6,
+        8
+      ],
+      "corpora": [
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          3,
+          4,
+          6,
+          8
+        ],
+        "moby": [
+          3,
+          4,
+          6,
+          8
+        ],
+        "two": [
+          3,
+          4,
+          6,
+          8
+        ],
+        "three": [
+          3,
+          4,
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "word": "architecture",
+      "url": "https://ahdictionary.com/word/search.html?q=architecture",
+      "full": [
+        2,
+        5,
+        8
+      ],
+      "gold": [
+        2,
+        5,
+        8
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          2,
+          5,
+          8
+        ],
+        "moby": [
+          2,
+          5,
+          8
+        ],
+        "two": [
+          2,
+          5,
+          8
+        ],
+        "three": [
+          2,
+          5,
+          8
+        ]
+      }
+    },
+    {
+      "word": "pronunciation",
+      "url": "https://ahdictionary.com/word/search.html?q=pronunciation",
+      "full": [
+        3,
+        6,
+        8,
+        9
+      ],
+      "gold": [
+        3,
+        6,
+        8,
+        9
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "moby": [
+          6,
+          8,
+          9
+        ],
+        "two": [
+          3,
+          6,
+          8,
+          9
+        ],
+        "three": [
+          3,
+          6,
+          8,
+          9
+        ]
+      }
+    },
+    {
+      "word": "cryptocurrency",
+      "url": "https://ahdictionary.com/word/search.html?q=cryptocurrency",
+      "full": [
+        4,
+        6,
+        9,
+        12
+      ],
+      "gold": [
+        4,
+        6,
+        9
+      ],
+      "corpora": [],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          4,
+          9
+        ],
+        "moby": [
+          4,
+          9
+        ],
+        "two": [
+          4,
+          6,
+          9
+        ],
+        "three": [
+          4,
+          6,
+          9
+        ]
+      }
+    },
+    {
+      "word": "podcast",
+      "url": "https://ahdictionary.com/word/search.html?q=podcast",
+      "full": [
+        3
+      ],
+      "gold": [
+        3
+      ],
+      "corpora": [],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          3
+        ],
+        "moby": [
+          3
+        ],
+        "two": [
+          3
+        ],
+        "three": [
+          3
+        ]
+      }
+    },
+    {
+      "word": "ransomware",
+      "url": "https://ahdictionary.com/word/search.html?q=ransomware",
+      "full": [
+        3,
+        6
+      ],
+      "gold": [
+        3,
+        6
+      ],
+      "corpora": [],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          3
+        ],
+        "moby": [
+          3,
+          6
+        ],
+        "two": [
+          3,
+          6
+        ],
+        "three": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "word": "hyphen",
+      "url": "https://ahdictionary.com/word/search.html?q=hyphen",
+      "full": [
+        2
+      ],
+      "gold": [
+        2
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          2
+        ],
+        "moby": [
+          2
+        ],
+        "two": [
+          2
+        ],
+        "three": [
+          2
+        ]
+      }
+    },
+    {
+      "word": "encyclopedia",
+      "url": "https://ahdictionary.com/word/search.html?q=encyclopedia",
+      "full": [
+        2,
+        4,
+        7,
+        9,
+        11
+      ],
+      "gold": [
+        2,
+        4,
+        7,
+        9
+      ],
+      "corpora": [
+        "moby",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          4,
+          7,
+          9
+        ],
+        "moby": [
+          2,
+          4,
+          7,
+          9
+        ],
+        "two": [
+          2,
+          4,
+          7,
+          9
+        ],
+        "three": [
+          2,
+          4,
+          7,
+          9
+        ]
+      }
+    },
+    {
+      "word": "organization",
+      "url": "https://ahdictionary.com/word/search.html?q=organization",
+      "full": [
+        2,
+        5,
+        6,
+        8
+      ],
+      "gold": [
+        2,
+        5,
+        6,
+        8
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          4,
+          6,
+          8
+        ],
+        "moby": [
+          2,
+          5,
+          6,
+          8
+        ],
+        "two": [
+          2,
+          5,
+          6,
+          8
+        ],
+        "three": [
+          2,
+          5,
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "word": "constitutional",
+      "url": "https://ahdictionary.com/word/search.html?q=constitutional",
+      "full": [
+        3,
+        6,
+        8,
+        12
+      ],
+      "gold": [
+        3,
+        6,
+        8
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          3,
+          6,
+          8
+        ],
+        "moby": [
+          3,
+          6,
+          8
+        ],
+        "two": [
+          3,
+          6,
+          8
+        ],
+        "three": [
+          3,
+          6,
+          8
+        ]
+      }
+    },
+    {
+      "word": "juxtaposition",
+      "url": "https://ahdictionary.com/word/search.html?q=juxtaposition",
+      "full": [
+        3,
+        5,
+        7,
+        9
+      ],
+      "gold": [
+        3,
+        5,
+        7,
+        9
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          3,
+          5,
+          7,
+          9
+        ],
+        "moby": [
+          3,
+          5,
+          7,
+          9
+        ],
+        "two": [
+          3,
+          5,
+          7,
+          9
+        ],
+        "three": [
+          3,
+          5,
+          7,
+          9
+        ]
+      }
+    },
+    {
+      "word": "metaphor",
+      "url": "https://ahdictionary.com/word/search.html?q=metaphor",
+      "full": [
+        3,
+        4
+      ],
+      "gold": [
+        3,
+        4
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [],
+        "moby": [
+          3,
+          4
+        ],
+        "two": [
+          3,
+          4
+        ],
+        "three": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "word": "inevitable",
+      "url": "https://ahdictionary.com/word/search.html?q=inevitable",
+      "full": [
+        2,
+        4,
+        5,
+        7
+      ],
+      "gold": [
+        2,
+        4,
+        5,
+        7
+      ],
+      "corpora": [
+        "moby",
+        "gcide",
+        "celex"
+      ],
+      "trained": [
+        "moby",
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2
+        ],
+        "moby": [
+          2,
+          5,
+          7
+        ],
+        "two": [
+          2,
+          4,
+          5,
+          7
+        ],
+        "three": [
+          2,
+          4,
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "word": "internet",
+      "url": "https://ahdictionary.com/word/search.html?q=internet",
+      "full": [
+        2,
+        5
+      ],
+      "gold": [
+        2,
+        5
+      ],
+      "corpora": [
+        "gcide"
+      ],
+      "trained": [
+        "two",
+        "three"
+      ],
+      "predictions": {
+        "upstream": [
+          2,
+          5
+        ],
+        "moby": [
+          2,
+          5
+        ],
+        "two": [
+          2,
+          5
+        ],
+        "three": [
+          2,
+          5
+        ]
+      }
+    },
+    {
+      "word": "download",
+      "url": "https://ahdictionary.com/word/search.html?q=download",
+      "full": [
+        4
+      ],
+      "gold": [
+        4
+      ],
+      "corpora": [],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          4
+        ],
+        "moby": [
+          4
+        ],
+        "two": [
+          4
+        ],
+        "three": [
+          4
+        ]
+      }
+    },
+    {
+      "word": "upload",
+      "url": "https://ahdictionary.com/word/search.html?q=upload",
+      "full": [
+        2
+      ],
+      "gold": [
+        2
+      ],
+      "corpora": [],
+      "trained": [],
+      "predictions": {
+        "upstream": [
+          2
+        ],
+        "moby": [
+          2
+        ],
+        "two": [
+          2
+        ],
+        "three": [
+          2
+        ]
+      }
+    }
+  ]
+}

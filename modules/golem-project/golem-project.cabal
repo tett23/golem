@@ -30,6 +30,7 @@ library
     Golem.Project.Imports
     Golem.Project.Manifest
     Golem.Project.PathData
+    Golem.Project.Publication
     Golem.Project.Paths
     Golem.Project.Style.Checks
     Golem.Project.Style.Fonts
@@ -80,6 +81,7 @@ test-suite golem-project-test
                     FrameImagesSpec
                     MasterPagesSpec
                     PathsSpec
+                    PublicationSpec
                     TableStylesSpec
                     OutlinesSpec
                     PathDataSpec
@@ -95,6 +97,8 @@ test-suite golem-project-test
                     BookFiltersSpec
                     HyphenationExceptionsSpec
                     NamedPdfSpec
+                    KinsokuSetsSpec
+                    FrameLinksSpec
                     OutputCharsSpec
                     LinePitchWarningSpec
                     ParagraphPitchSpec

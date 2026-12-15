@@ -1,0 +1,104 @@
+# 縦組みの音声作品の台本。トラックごとに改ページし、効果音と音楽の指定を
+# 台詞と同じ頭の位置に枠の語で示す。聞こえる位置は台詞の頭に小さく添える。
+[page]
+size = "B6"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "9pt"
+characters = 36
+lines = 14
+line-pitch = "17pt"
+columns = 1
+position = { top = "22mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[composition]
+hanging-punctuation = true
+
+[numbers]
+vertical = "kanji"
+
+[headings.1]
+font = "heading"
+size = "13pt"
+lines = 4
+number = "トラック{n:kanji}"
+number-title-separator = "　"
+page-break = "any"
+rule-after = { weight = "1.2pt", space-before = "0.5zw", style = "thick-thin" }
+
+[headings.2]
+font = "heading"
+size = "11pt"
+lines = 3
+
+# 台詞。話者の名前の箱（三字）と一字の空きを、ぶら下げで頭に出す。
+[paragraph-styles.body]
+indent = "4zw"
+first-line-indent = "-4zw"
+
+# 効果音と音楽の指定。台詞と同じ形で、枠の語を太いゴシックにし、
+# 指定の文はゴシックで組んで台詞と見分ける。
+[paragraph-styles.cue]
+based-on = "body"
+
+# 劇中の朗読。台詞より深く下げ、前後を一行空ける。
+[paragraph-styles.reading]
+indent = "6zw"
+first-line-indent = "1zw"
+end-indent = "2zw"
+space-before = 1
+space-after = 1
+
+[paragraph-styles.note]
+indent = "0zw"
+first-line-indent = "1zw"
+
+[paragraph-styles.subtitle]
+indent = "0zw"
+first-line-indent = "0zw"
+align = "center"
+
+[character-styles.speaker]
+font = "heading"
+
+[character-styles.cue-mark]
+font = "heading"
+color = "cue"
+
+[character-styles.cue-text]
+font = "sans"
+size = "8.5pt"
+color = "cue"
+
+[character-styles.pos]
+font = "sans"
+size = "7pt"
+
+[color.swatches]
+cue = { cmyk = [70, 30, 0, 40] }
+
+[masters.body]
+running-head = { position = "top-outside", even = "title", odd = "heading.1.numbered" }
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.plain]

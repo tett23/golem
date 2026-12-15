@@ -1,0 +1,276 @@
+{
+  "profiles": {
+    "compact": [
+      [
+        1,
+        4,
+        1,
+        15,
+        3
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        12,
+        3
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ]
+    ],
+    "balanced": [
+      [
+        1,
+        4,
+        1,
+        5,
+        2
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        7,
+        1,
+        4,
+        2
+      ],
+      [
+        3,
+        8,
+        1,
+        1,
+        2
+      ],
+      [
+        3,
+        9,
+        1,
+        3,
+        2
+      ],
+      [
+        4,
+        9,
+        1,
+        1,
+        2
+      ]
+    ],
+    "conservative": [
+      [
+        1,
+        4,
+        1,
+        12,
+        4
+      ],
+      [
+        2,
+        5,
+        1,
+        2,
+        2
+      ],
+      [
+        2,
+        6,
+        1,
+        15,
+        5
+      ],
+      [
+        2,
+        7,
+        2,
+        1,
+        2
+      ],
+      [
+        3,
+        8,
+        1,
+        12,
+        4
+      ],
+      [
+        4,
+        9,
+        2,
+        1,
+        2
+      ]
+    ]
+  },
+  "languages": [
+    {
+      "language": "de",
+      "left": 2,
+      "right": 2,
+      "selected": "conservative",
+      "candidates": [
+        {
+          "name": "compact",
+          "training": 159319,
+          "patterns": 8741,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 7365,
+            "fp": 38,
+            "fn": 146,
+            "wordsFP": 36,
+            "wordsFN": 136,
+            "exact": 2435
+          },
+          "loss": 336
+        },
+        {
+          "name": "balanced",
+          "training": 159319,
+          "patterns": 7360,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 7477,
+            "fp": 73,
+            "fn": 69,
+            "wordsFP": 70,
+            "wordsFN": 67,
+            "exact": 2485
+          },
+          "loss": 434
+        },
+        {
+          "name": "conservative",
+          "training": 159319,
+          "patterns": 7529,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 7347,
+            "fp": 35,
+            "fn": 161,
+            "wordsFP": 33,
+            "wordsFN": 147,
+            "exact": 2428
+          },
+          "loss": 336
+        },
+        {
+          "name": "curated",
+          "training": 159251,
+          "patterns": 7365,
+          "validation": {
+            "words": 2592,
+            "gold": 7473,
+            "predicted": 7477,
+            "fp": 73,
+            "fn": 69,
+            "wordsFP": 70,
+            "wordsFN": 67,
+            "exact": 2485
+          },
+          "loss": 434
+        }
+      ],
+      "comparisons": [
+        {
+          "corpus": "heldout",
+          "generated": {
+            "words": 2582,
+            "gold": 7297,
+            "predicted": 7163,
+            "fp": 31,
+            "fn": 165,
+            "wordsFP": 30,
+            "wordsFN": 151,
+            "exact": 2422
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 2582,
+              "gold": 7297,
+              "predicted": 7088,
+              "fp": 70,
+              "fn": 279,
+              "wordsFP": 68,
+              "wordsFN": 254,
+              "exact": 2308
+            }
+          ]
+        },
+        {
+          "corpus": "curated",
+          "generated": {
+            "words": 1567,
+            "gold": 5126,
+            "predicted": 5237,
+            "fp": 617,
+            "fn": 506,
+            "wordsFP": 491,
+            "wordsFN": 444,
+            "exact": 932
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 1567,
+              "gold": 5126,
+              "predicted": 5165,
+              "fp": 218,
+              "fn": 179,
+              "wordsFP": 205,
+              "wordsFN": 169,
+              "exact": 1361
+            }
+          ]
+        },
+        {
+          "corpus": "fresh",
+          "generated": {
+            "words": 1597,
+            "gold": 4806,
+            "predicted": 4739,
+            "fp": 33,
+            "fn": 100,
+            "wordsFP": 32,
+            "wordsFN": 95,
+            "exact": 1483
+          },
+          "baselines": [
+            {
+              "tag": "de-1996",
+              "words": 1597,
+              "gold": 4806,
+              "predicted": 4674,
+              "fp": 32,
+              "fn": 164,
+              "wordsFP": 32,
+              "wordsFN": 155,
+              "exact": 1430
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

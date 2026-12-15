@@ -112,6 +112,13 @@ tests =
       -- the label call_arg_order (root ADR 0613), alone, in pairs and before each piece
       testCase "the keyword arguments of expression calls" $
         allAgree (calls <> [a <> b | a <- calls, b <- calls] <> [a <> b | a <- calls, b <- pieces] <> [b <> a | a <- calls, b <- pieces]),
+      -- root ADR 0696: a fence of quote or prose is never a code block, so a
+      -- quote fence that fails inside is not read again as code without the
+      -- labels (the counterexample of the property below on main after PR #1570)
+      testCase "a quote or prose fence that fails is not a code block" $ do
+        let srcs = ["```quote\n%%\n```", "```prose\n%%\n```", "```quote\n[\n```", "```prose\nx\n"]
+        allAgree srcs
+        mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse src)))) srcs,
       testProperty "arbitrary fragments" $ withTests 500 $ property $ do
         src <- forAll (T.concat <$> Gen.list (Range.linear 0 30) fragment)
         assert (agree src),

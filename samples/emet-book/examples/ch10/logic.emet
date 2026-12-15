@@ -1,0 +1,12 @@
+pub swap :: (a, b) -> (b, a)
+swap (x, y) = (y, x)
+
+pub modusPonens :: (a -> b) -> a -> b
+modusPonens f x = f x
+
+pub chain :: (a -> b) -> (b -> c) -> a -> c
+chain f g x = g (f x)
+
+pub cases :: (a -> c) -> (b -> c) -> Either a b -> c
+cases f _ (Left x) = f x
+cases _ g (Right y) = g y

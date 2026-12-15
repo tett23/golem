@@ -1,0 +1,3 @@
+import index::*
+ranges [7, 3, 5, 6, 3]
+render [Mark "型" 12, Mark "Emet" 3, Mark "型" 13, Mark "Emet" 1, Mark "型" 14, Mark "Emet" 3]

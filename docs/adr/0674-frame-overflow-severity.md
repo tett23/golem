@@ -1,6 +1,6 @@
 # ADR 0674: テキストフレームに続きを流し末尾のあふれにプロファイル別の diagnostic を出す
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"続きのフレームの段落スタイルと書く向き、G07139 の矩形の座標","by":["docs/adr/0709-continuation-frames-and-overflow-rectangles.md"],"kind":"supplement"}]
 
 ## 文脈
 

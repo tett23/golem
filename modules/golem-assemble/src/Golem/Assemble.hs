@@ -391,6 +391,7 @@ blockNotes outer (Block _ _ blang body) = case body of
   CodeBlock c -> maybe [] (noteInlines l) (codeCaption c)
   FigureBlock f -> concatMap (blockNotes l) (figCaption f)
   FrameBlock _ bs -> concatMap (blockNotes l) bs
+  QuoteBlock bs -> concatMap (blockNotes l) bs
   _ -> []
   where
     l = blang <|> outer
@@ -413,6 +414,7 @@ noteInlines outer = concatMap $ \case
   Lang _ language xs -> noteInlines (Just language) xs
   Resolved _ _ _ xs -> noteInlines outer xs
   Distribute _ _ xs -> noteInlines outer xs
+  Boxed _ _ xs -> noteInlines outer xs
   _ -> []
 
 -- | Sidenotes under inline wrappers, without crossing a note body or a link.
@@ -461,6 +463,7 @@ inlineText = \case
   Lang _ _ xs -> foldMap inlineText xs
   Resolved _ _ _ xs -> foldMap inlineText xs
   Distribute _ _ xs -> foldMap inlineText xs
+  Boxed _ _ xs -> foldMap inlineText xs
   Tcy _ t -> case t of TcyLiteral literal -> literal; TcyNumber q -> renderIRNumber q
   Warichu _ t -> t
   Upright _ t -> t
@@ -678,6 +681,7 @@ listNumberNotices cfg = concatMap (blocks . docBlocks)
       DefList gs -> concatMap dgDefs gs
       FigureBlock f -> [figCaption f]
       FrameBlock _ bs -> [bs]
+      QuoteBlock bs -> [bs]
       _ -> []
     numbersFrom _ [] = []
     numbersFrom next (ListItem n _ : rest) = let k = maybe next toInteger n in k : numbersFrom (k + 1) rest
@@ -799,6 +803,7 @@ allBlocks = concatMap go
         DefList gs -> allBlocks (concat (concatMap dgDefs gs))
         FigureBlock f -> allBlocks (figCaption f)
         FrameBlock _ bs -> allBlocks bs
+        QuoteBlock bs -> allBlocks bs
         _ -> []
 
 collectLabels :: NumSt -> [Document] -> (Map Text LabelTarget, [Diagnostic])
@@ -863,6 +868,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
         TableBlock t -> (\cap h rows -> TableBlock t {tableCaption = cap, tableHeader = h, tableRows = rows}) <$> traverse inls (tableCaption t) <*> mapM inls (tableHeader t) <*> mapM (mapM inls) (tableRows t)
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
+        QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
         CodeBlock c -> (\cap -> CodeBlock c {codeCaption = cap}) <$> traverse inls (codeCaption c)
         other -> pure other
     item (ListItem n bs') = ListItem n <$> mapM blk bs'
@@ -897,6 +903,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Link sp target xs -> [Link sp target (concatMap baseOnly xs)]
       Resolved sp kind target xs -> [Resolved sp kind target (concatMap baseOnly xs)]
       Distribute sp w xs -> [Distribute sp w (concatMap baseOnly xs)]
+      Boxed sp w xs -> [Boxed sp w (concatMap baseOnly xs)]
       other -> maybe [] pure (noRuby other)
     inl :: Inline -> R [Inline]
     inl = \case
@@ -934,6 +941,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Lang sp t xs -> pure . Lang sp t <$> inls xs
       Resolved sp k l xs -> pure . Resolved sp k l <$> inls xs
       Distribute sp w xs -> pure . Distribute sp w <$> inls xs
+      Boxed sp w xs -> pure . Boxed sp w <$> inls xs
       Note sp n lbl body -> pure . Note sp n lbl <$> traverseNoteBody inls body
       -- the body of an item resolves like the text around it (golem-doc ADR 0007)
       ChannelItem sp c -> (\b -> [ChannelItem sp c {ciBody = b}]) <$> inls (ciBody c)
@@ -973,6 +981,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
         CodeBlock c -> (\caption -> CodeBlock c {codeCaption = caption}) <$> traverse inls (codeCaption c)
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
+        QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
         other -> pure other
     item (ListItem n bs) = ListItem n <$> mapM blk bs
     inls :: [InlineF r] -> State (Int, Int, Int) [InlineF r]
@@ -1002,6 +1011,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
       Lang sp t xs -> Lang sp t <$> inls xs
       Resolved sp k l xs -> Resolved sp k l <$> inls xs
       Distribute sp w xs -> Distribute sp w <$> inls xs
+      Boxed sp w xs -> Boxed sp w <$> inls xs
       other -> pure other
 
 -- | Give copied inlines the span of the reference that produced them.
@@ -1222,6 +1232,7 @@ bodyInlines body = concatMap flatten (bodyInlineRoots body)
         Lang _ _ xs -> concatMap flatten xs
         Resolved _ _ _ xs -> concatMap flatten xs
         Distribute _ _ xs -> concatMap flatten xs
+        Boxed _ _ xs -> concatMap flatten xs
         Note _ _ _ bs -> concatMap flatten (concat (noteParagraphs bs))
         Sidenote _ _ _ bs -> concatMap flatten (concat (noteParagraphs bs))
         Endnote _ _ _ bs -> concatMap flatten (concat (noteParagraphs bs))
@@ -1266,6 +1277,7 @@ bodyCitationItems body =
       Lang _ _ xs -> concatMap (collect inRuby inNote) xs
       Resolved _ _ _ xs -> concatMap (collect inRuby inNote) xs
       Distribute _ _ xs -> concatMap (collect inRuby inNote) xs
+      Boxed _ _ xs -> concatMap (collect inRuby inNote) xs
       _ -> []
 
 {- | Inlines in a language span of the language of their block, if it has

@@ -11,6 +11,7 @@ module Golem.Markdown.Parse
   )
 where
 
+import Data.Bifunctor qualified as Bifunctor
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit, toLower)
 import Data.List (dropWhileEnd, isInfixOf, isPrefixOf)
 import Data.Map.Strict (Map)
@@ -19,6 +20,7 @@ import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Foreign qualified as TF
 import Golem.Markdown.Inline
 import Golem.Markdown.Tree
 
@@ -37,8 +39,15 @@ parseMarkdown input =
 that the document actually uses. One definition is returned once.
 -}
 parseLinkDestinations :: Text -> [(DestinationSpan, Text)]
-parseLinkDestinations = Map.toAscList . Map.fromList . concatMap (foldMap (concatMap visit)) . parseMarkdown
+parseLinkDestinations input = Map.toAscList (Map.fromList (map (Bifunctor.first tableEscape) (concatMap (foldMap (concatMap visit)) (parseMarkdown input))))
   where
+    -- A table cell drops the backslash of an escaped pipe before its inlines
+    -- are read; that backslash is still the source of the path (root ADR 0687).
+    tableEscape range@(DestinationSpan start end)
+      | "\\" `T.isSuffixOf` TF.takeWord8 (fromIntegral start) input,
+        "|" `T.isPrefixOf` TF.dropWord8 (fromIntegral start) input =
+          DestinationSpan (start - 1) end
+      | otherwise = range
     visit = \case
       LinkAt span' url _ xs -> [(range, url) | Just range <- [span']] <> concatMap visit xs
       ImageAt _ span' url _ xs -> [(range, url) | Just range <- [span']] <> concatMap visit xs

@@ -1,0 +1,63 @@
+crop	fixture	direction	limit_ppi	detected_or_error	horizontal_scale_pct	vertical_scale_pct	diagnostic
+CROP_MEDIA	direct.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	direct.pdf	max	301	false	100	100	--
+CROP_MEDIA	form1.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	form1.pdf	max	301	false	100	100	--
+CROP_MEDIA	form3.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	form3.pdf	max	301	false	100	100	--
+CROP_MEDIA	form3high.pdf	min	250	false	100	100	--
+CROP_MEDIA	form3high.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+CROP_MEDIA	stretch.pdf	min	250	false	100	100	--
+CROP_MEDIA	stretch.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+CROP_MEDIA	rotate90.pdf	min	250	false	100	100	--
+CROP_MEDIA	rotate90.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+CROP_MEDIA	rotate45.pdf	min	250	false	100	100	--
+CROP_MEDIA	rotate45.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 324 ppi
+CROP_MEDIA	cliphalf.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	cliphalf.pdf	max	301	false	100	100	--
+CROP_MEDIA	clipnone.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	clipnone.pdf	max	301	false	100	100	--
+CROP_MEDIA	outside.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	outside.pdf	max	301	false	100	100	--
+CROP_MEDIA	reuse.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 17 ppi
+CROP_MEDIA	reuse.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 360 ppi
+CROP_MEDIA	stretchbare.pdf	min	250	false	100	100	--
+CROP_MEDIA	stretchbare.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+CROP_MEDIA	rotate90bare.pdf	min	250	false	100	100	--
+CROP_MEDIA	rotate90bare.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 600 ppi
+CROP_MEDIA	rotate45bare.pdf	min	250	false	100	100	--
+CROP_MEDIA	rotate45bare.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 324 ppi
+CROP_MEDIA	cliphalfbare.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_MEDIA	cliphalfbare.pdf	max	301	false	100	100	--
+CROP_MEDIA	reusebare.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 17 ppi
+CROP_MEDIA	reusebare.pdf	max	301	true	100	100	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 360 ppi
+CROP_MEDIA	stretch.pdf	min	299	false	100	100	--
+CROP_MEDIA	stretch.pdf	min	301	true	100	100	問題: カラー画像は最低 301 ppi である必要があります / 有効解像度: 300 ppi
+CROP_MEDIA	stretch.pdf	min	401	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	stretch.pdf	min	601	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	rotate90.pdf	min	299	false	100	100	--
+CROP_MEDIA	rotate90.pdf	min	301	true	100	100	問題: カラー画像は最低 301 ppi である必要があります / 有効解像度: 300 ppi
+CROP_MEDIA	rotate90.pdf	min	401	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	rotate90.pdf	min	601	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	stretchbare.pdf	min	299	false	100	100	--
+CROP_MEDIA	stretchbare.pdf	min	301	true	100	100	問題: カラー画像は最低 301 ppi である必要があります / 有効解像度: 300 ppi
+CROP_MEDIA	stretchbare.pdf	min	401	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	stretchbare.pdf	min	601	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	rotate90bare.pdf	min	299	false	100	100	--
+CROP_MEDIA	rotate90bare.pdf	min	301	true	100	100	問題: カラー画像は最低 301 ppi である必要があります / 有効解像度: 300 ppi
+CROP_MEDIA	rotate90bare.pdf	min	401	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_MEDIA	rotate90bare.pdf	min	601	error	--	--	Error: データが範囲外です。 (JSX line 14)
+CROP_CONTENT_VISIBLE_LAYERS	stretch.pdf	min	250	false	100	200	--
+CROP_CONTENT_VISIBLE_LAYERS	stretch.pdf	max	301	false	100	200	--
+CROP_CONTENT_VISIBLE_LAYERS	rotate90.pdf	min	250	false	200	100	--
+CROP_CONTENT_VISIBLE_LAYERS	rotate90.pdf	max	301	false	200	100	--
+CROP_CONTENT_VISIBLE_LAYERS	rotate45.pdf	min	250	false	101.823365530555	101.823376516882	--
+CROP_CONTENT_VISIBLE_LAYERS	rotate45.pdf	max	301	true	101.823365530555	101.823376516882	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 318 ppi
+CROP_CONTENT_VISIBLE_LAYERS	cliphalf.pdf	min	250	true	200	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 7 ppi
+CROP_CONTENT_VISIBLE_LAYERS	cliphalf.pdf	max	301	false	200	100	--
+CROP_CONTENT_VISIBLE_LAYERS	clipnone.pdf	min	250	true	100	100	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 15 ppi
+CROP_CONTENT_VISIBLE_LAYERS	clipnone.pdf	max	301	false	100	100	--
+CROP_CONTENT_VISIBLE_LAYERS	outside.pdf	min	250	error	--	--	Error: PDF 読み込みに失敗しました。スクラップには表示可能なオブジェクトが含まれていません。 (JSX line 21)
+CROP_CONTENT_VISIBLE_LAYERS	outside.pdf	max	301	error	--	--	Error: PDF 読み込みに失敗しました。スクラップには表示可能なオブジェクトが含まれていません。 (JSX line 21)
+CROP_CONTENT_VISIBLE_LAYERS	reuse.pdf	min	250	true	102.127659574468	102.127659574468	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 16 ppi
+CROP_CONTENT_VISIBLE_LAYERS	reuse.pdf	max	301	true	102.127659574468	102.127659574468	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 352 ppi

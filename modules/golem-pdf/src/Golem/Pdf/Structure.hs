@@ -64,6 +64,8 @@ data StructType
   | SRuby
   | SRB
   | SRT
+  | -- | a quote (root ADR 0696)
+    SBlockQuote
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The name of a structure type, as written after /S.
@@ -100,6 +102,7 @@ structTypeName = \case
   SRuby -> "Ruby"
   SRB -> "RB"
   SRT -> "RT"
+  SBlockQuote -> "BlockQuote"
 
 -- | An attribute object: its owner (Layout, List, Table) and its entries.
 data Attribute = Attribute

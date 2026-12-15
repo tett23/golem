@@ -1,0 +1,12 @@
+app	Adobe InCopy	22.0.0.104
+prop	allPreflightRuleIDs	ERR Object does not support the property or method 'allPreflightRuleIDs' (55)
+prop	allPreflightRuleCategories	ERR Object does not support the property or method 'allPreflightRuleCategories' (55)
+prop	allPreflightObjectTypes	ERR Object does not support the property or method 'allPreflightObjectTypes' (55)
+prop	preflightRules	ERR Object does not support the property or method 'preflightRules' (55)
+prop	preflightProfiles	ERR Object does not support the property or method 'preflightProfiles' (55)
+prop	preflightProcesses	ERR Object does not support the property or method 'preflightProcesses' (55)
+prop	preflightOptions	ERR Object does not support the property or method 'preflightOptions' (55)
+prop	preflightBookOptions	ERR Object does not support the property or method 'preflightBookOptions' (55)
+translate	kPreflightUIPaletteName
+menuAction	105205	パネルメニュー:アサイン	パッケージを開く...
+menuActions-total	1737	matched	1

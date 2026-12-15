@@ -1,0 +1,4 @@
+flattener	[低解像度]	75	300	150	false	true	false
+flattener	[中解像度]	75	400	200	false	true	true
+flattener	[高解像度]	100	1200	400	false	false	true
+objecttypes	59	OTBook,OTDocument,OTSpread,OTPage,OTDocumentLayer,OTPageItem,OTGraphic,OTImage,OTPDF,OTEPS,OTINDD,OTTextFrame,OTTextColumn,OTGroup,OTStory,OTSpreadLayer,OTGraphicFrame,OTTextContent,OTSwatch,OTCharStyle,OTParaStyle,OTObjectStyle,OTWaxRun,OTTextParcel,OTArtworkMark,OTArtworkGroup,OTTableModel,OTTableFrame,OTTableCell,OTTextFootnote,OTTextNote,OTTextOtherWaxOwner,OTTextInline,OTTableStyle,OTTableCellStyle,OTTableFrameCell,OTTOPFrame,OTArtworkContext,OTTextRange,OTXRefInText,OTTableArea,OTTableFrameArea,OTTextCharacter,OTSpelling,OTTextFrameWithLink,OTStoryList,OTSwatchList,OTCharStyleList,OTParaStyleList,OTObjectStyleList,OTTableStyleList,OTTableCellStyleList,OTWaxRunAdornment,OTTrackedChange,OTMedia,OTPageItemWithLink,OTEPSTextItem,OTXMLElement,OTSVG

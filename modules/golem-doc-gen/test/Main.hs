@@ -42,6 +42,7 @@ data BlockKind
   | KHideBlock
   | KHidePage
   | KTextArtBlock
+  | KQuoteBlock
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The constructors of 'InlineF'.
@@ -68,6 +69,7 @@ data InlineKind
   | KKern
   | KFill
   | KDistribute
+  | KBoxed
   | KChannelItem
   | KLink
   | KLang
@@ -106,6 +108,7 @@ blockKind = \case
   HideBlock {} -> KHideBlock
   HidePage {} -> KHidePage
   TextArtBlock {} -> KTextArtBlock
+  QuoteBlock {} -> KQuoteBlock
 
 inlineKind :: InlineF r -> InlineKind
 inlineKind = \case
@@ -131,6 +134,7 @@ inlineKind = \case
   Kern {} -> KKern
   Fill {} -> KFill
   Distribute {} -> KDistribute
+  Boxed {} -> KBoxed
   ChannelItem {} -> KChannelItem
   Link {} -> KLink
   Lang {} -> KLang
@@ -173,6 +177,7 @@ kinds = foldMap block . docBlocks
       HideBlock _ _ -> mempty
       HidePage {} -> mempty
       TextArtBlock _ -> mempty
+      QuoteBlock bs -> blocks bs
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)
     inlines = foldMap inline
     inline :: InlineF r -> (Set BlockKind, Set InlineKind)
@@ -195,6 +200,7 @@ kinds = foldMap block . docBlocks
       Outlined _ is -> inlines is
       Resolved _ _ _ is -> inlines is
       Distribute _ _ is -> inlines is
+      Boxed _ _ is -> inlines is
       Fill {} -> mempty
       Text {} -> mempty
       Tcy {} -> mempty

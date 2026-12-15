@@ -50,6 +50,7 @@ import Golem.Project.Style.Types
 import Golem.Regex (RegexError (..), RegexErrorKind (..), compile)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Toml qualified
 import Toml.Pretty (prettyToml)
 import Toml.Schema
@@ -232,7 +233,7 @@ parseStyle fid src = do
   -- the same code and message once, at the path that comes first (golem-project ADR 0008);
   -- missing heading references and anchor problems are per value instead (root ADR 0468 I5, root ADR 0571)
   case (nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s], clashes) of
-    ([], []) -> Right s
+    ([], []) -> Right s {stKinsokuSets = Map.map canonicalKinsokuSet (stKinsokuSets s)}
     (ds, _) -> withClashes clashes (Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds])
   where
     -- the errors of a step with G03165 among them, in the order of their
@@ -246,7 +247,7 @@ parseStyle fid src = do
       (code, message) == (otherCode, otherMessage)
         && (not (perValue code path || perValue otherCode otherPath) || path == otherPath)
     perValue code path =
-      code `elem` ["G03302", "G03324", "G03325", "G03326", "G08124"] || case path of
+      code `elem` ["G03302", "G03324", "G03325", "G03326", "G03395", "G03396", "G03397", "G08124"] || case path of
         ScopeKey "paths" : _ : ScopeKey "anchors" : _ -> True
         _ -> False
     -- the facts of G03029 (golem-driver ADR 0041); the other checks have none
@@ -296,6 +297,10 @@ parseStyle fid src = do
       ScopeKey "lists" : _ -> "G03022"
       -- errors of [aki-sets] are G03020 (docs/adr ADR 0019)
       ScopeKey "aki-sets" : _ -> "G03020"
+      ScopeKey "kinsoku-sets" : _ : ScopeKey k : _ | k `elem` ["start-add", "start-remove", "end-add", "end-remove"] -> "G03397"
+      -- a page offset of [frame-links] is G03394, its next and the table G03390 (root ADR 0674)
+      ScopeKey "frame-links" : _ : ScopeKey "page-offset" : _ -> "G03394"
+      ScopeKey "frame-links" : _ : ScopeKey "next" : _ -> "G03390"
       -- the values of [index] are G03025, an unknown key G03006 (docs/adr ADR 0025)
       ScopeKey "index" : ScopeKey k : _ | k `elem` ["columns", "column-gap", "section-headings"] -> "G03025"
       -- the contents of a running head are G03014, the retired running-head of a heading G03019 (golem-driver ADR 0014)
@@ -327,12 +332,14 @@ styleChecks owner s =
     <> styleNameChecks s
     <> separatorChecks s
     <> compositionChecks s
+    <> kinsokuSetChecks s
     <> hyphenationExceptionChecks s
     <> codeStyleChecks s
     <> paragraphDimensionChecks s
     <> ruleStyleChecks s
     <> singlePageChecks s
     <> frameChecks s
+    <> frameLinkChecks s
     <> masterChecks s
     <> pathChecks s
     <> gradientChecks s
@@ -490,6 +497,53 @@ separatorChecks s =
          (n, SeparatorRule _ _ _ RuleSpec {rsLength = Just len}) <- Map.toList (stSeparators s),
          dimToSp fs len > fromIntegral chars * fs
        ]
+
+-- | Check names, references and individual entries before sorting the arrays.
+kinsokuSetChecks :: Style -> [(Text, Text, [Scope], Text)]
+kinsokuSetChecks style =
+  concatMap checkSet (Map.toList sets)
+    <> checkChoice "" (styleKeys ["composition", "kinsoku-set"]) (compKinsokuSet (stComposition style))
+    <> concat [checkChoice name (paraKey name "kinsoku-set") (psKinsokuSet para) | (name, para) <- Map.toList (stParaStyles style)]
+  where
+    sets = stKinsokuSets style
+    setPath name = styleKeys ["kinsoku-sets", name]
+    invalidName name = "禁則の集合名は英小文字で始まり、英小文字、数字、- だけからなります。名前の形式を直してください: " <> name
+    checkChoice owner path (NamedKinsoku name)
+      | not (validStyleName name) = [("G03395", owner, path, invalidName name)]
+      | Map.notMember name sets = [("G03395", owner, path, "禁則の集合が定義されていません: " <> name)]
+    checkChoice _ _ _ = []
+    checkSet (name, set)
+      | name == "none" = [("G03395", name, setPath name, "禁則の集合名 none は解除のために予約されています")]
+      | not (validStyleName name) = [("G03395", name, setPath name, invalidName name)]
+      | otherwise =
+          checkSide name "start-add" "start-remove" (ksStartAdd set) (ksStartRemove set)
+            <> checkSide name "end-add" "end-remove" (ksEndAdd set) (ksEndRemove set)
+    checkSide name addKey removeKey additions removals =
+      entries addKey Set.empty additions <> entries removeKey (Set.fromList additions) removals
+      where
+        entries key other xs =
+          [ (code, name, setPath name <> [ScopeKey key, ScopeIndex index], message)
+          | (index, value) <- zip [0 ..] xs,
+            (code, message) <- problem key other value
+          ]
+        problem key other value
+          | not (validCluster value) = [("G03397", key <> " には改行を含まない一つの書記素を要素として書きます")]
+          | Set.member value other = [("G03396", key <> " の要素が " <> addKey <> " にもあります: " <> value)]
+          | otherwise = []
+    validCluster value = case graphemeClusters value of
+      [_] -> not (T.any (`elem` ("\n\r\v\f\x0085\x2028\x2029" :: String)) value)
+      _ -> False
+
+-- | The same sets have the same representation regardless of entry order.
+canonicalKinsokuSet :: KinsokuSet -> KinsokuSet
+canonicalKinsokuSet set =
+  KinsokuSet
+    (ordered (ksStartAdd set))
+    (ordered (ksStartRemove set))
+    (ordered (ksEndAdd set))
+    (ordered (ksEndRemove set))
+  where
+    ordered = Set.toAscList . Set.fromList
 
 {- | G03126 to G03130 (docs/adr ADR 0272): the tags and the words of
 [composition.hyphenation-exceptions], each at its value.
@@ -979,6 +1033,53 @@ frameChecks s =
          isJust (frImage f)
        ]
 
+{- | The checks of [frame-links] (root ADR 0674), each at its value: a
+name of a link or its next that [frames] does not have (G03390), a link
+whose nexts lead back to it, itself included (G03391), a frame that is the
+next of two links (G03392, at the later one), a next that a master page
+also puts by itself (G03393) and a page offset other than 0 and 1 (G03394).
+-}
+frameLinkChecks :: Style -> [(Text, Text, [Scope], Text)]
+frameLinkChecks s =
+  [ ("G03390", "", styleKeys ["frame-links", n], "frame-links の名前のフレームが [frames] にありません: " <> n)
+  | n <- Map.keys links,
+    Map.notMember n (stFrames s)
+  ]
+    <> [ ("G03390", "", styleKeys ["frame-links", n], "frame-links." <> n <> " に next を書きます")
+       | (n, l) <- Map.toList links,
+         T.null (flNext l)
+       ]
+    <> [ ("G03390", "", styleKeys ["frame-links", n, "next"], "frame-links." <> n <> " の next のフレームが [frames] にありません: " <> flNext l)
+       | (n, l) <- Map.toList links,
+         not (T.null (flNext l)),
+         Map.notMember (flNext l) (stFrames s)
+       ]
+    <> [ ("G03391", "", styleKeys ["frame-links", n, "next"], "frame-links." <> n <> " の next をたどると、フレーム " <> n <> " に戻ります")
+       | n <- Map.keys links,
+         n `elem` drop 1 (chainFrom n)
+       ]
+    <> [ ("G03392", "", styleKeys ["frame-links", n, "next"], "フレーム " <> flNext l <> " は、frame-links." <> earlier <> " と frame-links." <> n <> " の二つの next です")
+       | (n, l) <- Map.toList links,
+         earlier : _ <- [[m | (m, l') <- Map.toList links, m < n, flNext l' == flNext l]]
+       ]
+    <> [ ("G03393", "", styleKeys ["frame-links", n, "next"], "frame-links." <> n <> " の next のフレーム " <> flNext l <> " を、マスター " <> m <> " も単独で置きます")
+       | (n, l) <- Map.toList links,
+         (m, md) <- Map.toList (stMasterDefs s),
+         flNext l `elem` mdFrames md || Just (flNext l) == mdBodyFrame md
+       ]
+    <> [ ("G03394", "", styleKeys ["frame-links", n, "page-offset"], "frame-links." <> n <> " の page-offset は 0 か 1 です: " <> T.pack (show (flPageOffset l)))
+       | (n, l) <- Map.toList links,
+         flPageOffset l `notElem` [0, 1]
+       ]
+  where
+    links = stFrameLinks s
+    -- the names from n along the nexts, each once
+    chainFrom = go []
+      where
+        go seen n
+          | n `elem` seen = [n]
+          | otherwise = n : maybe [] (go (n : seen) . flNext) (Map.lookup n links)
+
 {- | The checks of the parents and the master frames of the master pages
 (root ADR 0530), each at the value of its key, for each master page as
 written: a based-on that names no master page (G03316), each based-on of
@@ -1204,7 +1305,7 @@ over a limit of the matcher G03151 (root ADR 0547), a character style that
 does not exist G03013.
 -}
 regexStyleErrors :: Text -> Style -> Text -> Int -> RegexStyleDef -> [(Text, [Scope], Text)]
-regexStyleErrors owner s para i (RegexStyleDef p st) =
+regexStyleErrors owner s para i (RegexStyleDef p st box width) =
   [ ( if reKind e == RegexLimit then "G03151" else "G03015",
       at "pattern",
       "正規表現を解釈できません: "
@@ -1220,7 +1321,16 @@ regexStyleErrors owner s para i (RegexStyleDef p st) =
   | Left e <- [compile p]
   ]
     <> [("G03013", at "style", owner <> "スタイルの参照が不正です: 正規表現スタイルの文字スタイルがありません: " <> st) | Map.notMember st (stCharStyles s)]
+    -- G03338: the width of a box, by the regex style or else by its character style (root ADR 0661)
+    <> case (width, charStyle s st) of
+      (Just w, _) -> boxWidthErrors (at "box-width") w
+      (Nothing, Just CharStyleDef {csBoxWidth = Just w}) -> boxWidthErrors [ScopeKey "character-styles", ScopeKey st, ScopeKey "box-width"] w
+      _ -> []
   where
+    boxed = isJust (box <|> (charStyle s st >>= csBox))
+    boxWidthErrors path w =
+      [("G03338", path, "box-width は 0 より大きい数です（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | w <= 0]
+        <> [("G03338", path, "箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（" <> para <> " の " <> T.pack (show (i + 1)) <> " 番目の正規表現）") | not boxed]
     -- the key of the i-th regex style of the paragraph style (golem-project ADR 0008)
     at k = [ScopeKey "paragraph-styles", ScopeKey para, ScopeKey "regex-styles", ScopeIndex i, ScopeKey k]
 

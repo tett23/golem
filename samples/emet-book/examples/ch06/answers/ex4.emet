@@ -1,0 +1,3 @@
+pub safeDiv :: Int -> Int -> Either String Int
+safeDiv _ 0 = Left "division by zero"
+safeDiv a b = Right (div a b)

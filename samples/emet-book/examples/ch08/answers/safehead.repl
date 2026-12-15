@@ -1,0 +1,3 @@
+import safehead::*
+headOr 0 [3, 4]
+headOr 0 []

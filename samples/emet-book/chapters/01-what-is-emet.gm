@@ -1,0 +1,203 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-what
+# Emet とは何か
+
+@style door-lead
+組版システムの中で生まれた関数型言語は、どこへ向かうのか。
+
+@door.art 1
+
+@page-break
+
+@master body-1
+
+@label ch01-origin
+## 組版のための拡張言語から
+
+Emet[index reading=えめっと: Emet] は、Haskell に似た純粋な関数型言語です。
+型を静的に検査し、関数の型にその関数が起こしうる作用を書き、浮動小数点数の代わりに任意精度の有理数で計算します。
+処理系は Rust で書かれていて、ソースコードは GitHub の tett23/emet で公開されています。
+
+Emet は、最初から独立した言語として設計されたわけではありません。
+はじまりは、組版システム Golem[index reading=ごーれむ: Golem] の中で、原稿から呼び出す関数を書くための拡張言語でした。
+本の原稿に「税込みの価格を計算して埋め込む」「データのファイルから表を作る」「図を描く」といった処理を書き足したくなったとき、その処理を書く言語が要ります。
+Golem はその言語に、同じ原稿からいつ組んでも同じ PDF ができること（決定性）を求めました。
+浮動小数点数を持たず、ファイルやネットワークに勝手に触れず、関数の結果が引数だけで決まる言語であれば、この要求を言語の側で守れます。
+
+そのように Golem の中で育った言語を、Golem から切り出し、一般のプログラムも書ける言語として育て直しているのが、今の tett23/emet です。
+切り出した後の Emet は、型クラス、高カインド型、GADT、精製型、代数的エフェクトといった機能を持ち、ネイティブの実行ファイルと WebAssembly へコンパイルできます。
+
+@label ch01-two-implementations
+### 二つの処理系
+
+今の時点では、Emet の処理系が二つあることを先に知っておく必要があります。
+
+一つは tett23/emet の処理系で、この本が「Emet」と呼ぶのは主にこちらです。
+もう一つは、Golem の中に今も残っている、Haskell で書かれた golem-emet[index reading=ごーれむえめっと: golem-emet] です。
+Golem で組む本の原稿から呼ぶ [code: .emet] のファイルは、今は golem-emet が読み、検査し、評価しています。
+
+二つの処理系が読む言語は、同じ祖先から分かれたので形はよく似ていますが、範囲が違います。
+たとえば、型クラスを宣言する [code: class] と [code: instance] は tett23/emet では使えますが、golem-emet では予約語として拒まれます。
+Golem には tett23/emet を埋め込んで golem-emet を置き換えると決めた ADR（Golem の root ADR 0659）がありますが、この本を書いた時点ではまだ実装されていません。
+Golem から使う Emet は第[ref-number ch-golem-functions]章で扱い、そこで二つの違いをまとめます。
+
+@label ch01-principles
+## 設計の原則
+
+tett23/emet の仕様書は、冒頭に八つの設計の原則を掲げています。
+この本の各章は、どれかの原則を具体的に説明しているので、ここで一度まとめて見ておきます。
+
+@caption Emet の設計の原則（tett23/emet の仕様書による）
+| 原則 | この本で扱う章 |
+|---|---|
+| 字下げに依存しない構文 | 第[ref-number ch-first]章、付録A |
+| IO モナドを持たず、作用を Koka 風のエフェクトの行に統一する | 第[ref-number ch-effects]章 |
+| 正格評価と、明示した [code: lazy] による遅延 | 第[ref-number ch-functions]章、第[ref-number ch-effects]章 |
+| 浮動小数点数を持たない任意精度の数と、末尾呼び出しの保証 | 第[ref-number ch-values]章、第[ref-number ch-functions]章 |
+| 型クラス、高カインド型、GADT、依存精製型を最初から持つ | 第[ref-number ch-classes]章、第[ref-number ch-theory]章 |
+| 一つの原因に一つのエラーコード | 第[ref-number ch-first]章 |
+| 診断の決定性 | 第[ref-number ch-first]章 |
+| 互いに独立した誤りはすべて報告する | 第[ref-number ch-first]章 |
+
+前半の四つは、言語の意味を決める原則です。
+字下げに依存しない構文は、Haskell のオフサイドルール[index reading=おふさいどるーる: オフサイドルール]（字下げの深さでブロックを区切る規則）を採らず、改行と括弧だけで構文を決めるという選択です。
+エフェクトの行は、関数が起こす作用（画面への出力、ファイルの読み書き、例外など）を関数の型に書き、処理されない作用をコンパイル時に見つける仕組みです。
+正格評価は、引数を関数に渡す前に計算する評価の順序で、Haskell の既定の遅延評価とは逆です。
+任意精度の数を持つので、0.1 と 0.2 の和はちょうど 3/10 になります。
+
+後半の四つは、処理系が利用者に返す診断（エラーと警告）の性質を決める原則です。
+同じ入力には同じ順序で同じ診断を返し、一つのエラーコードは一つの原因だけを表し、独立した誤りは一度にまとめて報告します。
+エラーコードの説明は [code: emet explain] で引けます。
+
+@need-lines 10
+@style column-head
+COLUMN　Golem と Emet と Aleph の名前
+
+@style column
+:::
+ユダヤの伝承には、ラビが土をこねて作った人形ゴーレムが登場します。
+よく知られた筋書きでは、ゴーレムの額に「真理」を意味するヘブライ語の emet を書くと動き出し、その最初の文字 aleph を消して met（「死んだ」）にすると土に戻ります。
+
+組版システムの Golem、その拡張言語の Emet、Golem の原稿を書くためのエディタの Aleph[index reading=あれふ: Aleph] は、この伝承に出てくる三つの語と同じ名前を持っています。
+Golem を動かすのが Emet で、Aleph はその最初の一文字です。
+三つのリポジトリを行き来するときに、覚えやすい並びです。
+:::
+
+@label ch01-taste
+## 最初の一口
+
+Emet のプログラムがどんな見た目になるのかを、小さな例で確かめます。
+本を作るときには、ページ数と紙の厚さから、本の背の幅（背幅[index reading=せはば: 背幅]）を求める計算がよく出てきます。
+紙一枚には表と裏の 2 ページがあり、一枚の厚さを 0.1 mm、表紙の板紙を 1 枚 0.25 mm とすると、背幅は次の関数で求まります。
+
+@caption ページ数から背幅を求める
+@listing examples/ch01/spine.emet lang=haskell
+
+[code: --] から行末までは注釈です。
+[code: pub sheets :: Nat -> Rat] の行は、関数 [code: sheets] の型の宣言で、自然数（[code: Nat]）を受け取って有理数（[code: Rat]）を返すことを表します。
+Emet では、ファイルの最上位に置く関数には、この型の宣言が必ず要ります。
+次の行の [code: sheets pages = pages / 2] が関数の定義で、[code: /] による割り算は、整数どうしでも有理数を返します。
+[code: pub] は、ほかのファイルから使えるように公開する印です。
+
+この関数を、対話的に式を評価する REPL[index reading=りぷる: REPL] で動かしてみます。
+REPL に流し込む入力と、動かすコマンドと、そのときの出力は次のとおりです。
+
+@listing examples/ch01/spine.repl lang=haskell
+
+@listing examples/ch01/spine.cmd lang=sh
+
+@listing examples/ch01/spine.out
+
+一行目の [code: import spine::*] で、同じディレクトリの [code: spine.emet] の公開された名前を取り込みます。
+[code: :type] は式の型を表示する REPL の命令で、関数 [code: spine] の型が [code: Nat -> Rat] だと分かります。
+200 ページの本の背幅は 21/2 mm、つまり 10.5 mm です。
+結果が小数ではなく分数で表示されるのは、Emet が計算の途中でも結果でも、数を正確な有理数のまま持っているからです。
+0.1 を 2 進の浮動小数点数で表すと誤差が出ますが、Emet の [code: 0.1] は 1/10 という有理数そのものです。
+最後の行は、関数の適用が掛け算より強く結び付くことを示していて、[code: spine 216 * 1000] は [code: (spine 216) * 1000] と読まれます。
+
+もう一つ、画面に文字を出す例を見ます。
+Emet には Haskell の [code: IO] 型がなく、画面に出すことは [code: Console] というエフェクト[index reading=えふぇくと: エフェクト]として型に現れます。
+
+@listing examples/ch01/hello.repl lang=haskell
+
+この入力を、エフェクトを許さない既定の REPL に流すと、次のように拒まれます。
+
+@listing examples/ch01/hello-denied.cmd lang=sh
+
+@listing examples/ch01/hello-denied.out
+
+エラーの文は、作用のない計算（[code: <>]）であるべき場所で、この式が [code: <Console>] の作用を起こそうとしている、と述べています。
+[code: --allow-effect Console] を付けて REPL を起動すると、同じ入力が文字を出力します。
+
+@listing examples/ch01/hello.cmd lang=sh
+
+@listing examples/ch01/hello.out
+
+二行目の [code: ()] は、[code: Console.print] が返した値（何も持たない値 [code: Unit]）の表示です。
+作用を起こすかどうかが型に書かれ、許していない作用はプログラムを動かす前に拒まれます。
+この性質が、Golem がこの言語に求めた決定性の土台です。
+エフェクトは第[ref-number ch-effects]章で詳しく扱います。
+
+@label ch01-suite
+## Golem suite の中の Emet
+
+Emet は単独でも使える言語ですが、この本の後半では、Golem を中心にした一群のツール（Golem suite）の中で Emet を使います。
+それぞれのツールと Emet の関係を表にまとめます。
+
+@caption Golem suite のツールと Emet の関係
+| ツール | 何をするものか | Emet との関係 |
+|---|---|---|
+| Golem | 組版システム。原稿とスタイルから PDF、EPUB、HTML を作る | 原稿から .emet の関数を呼ぶ。今は golem-emet が評価する |
+| Aleph | Golem の原稿を書くエディタとプレビューの環境 | Golem を通して Emet の関数の結果を見る |
+| mimoid | 関数型言語のためのコンパイラのバックエンド | [code: emet build] が内蔵し、ネイティブと Wasm のコードを作る |
+| panini-lint | 日本語や英語などの文章の校正ツール | 外部のプラグインを JSONL で呼ぶ |
+| peg-hs | PEG による構文解析器の生成系 | tett23/emet の構文解析を受け持つ |
+
+Golem と Aleph は、原稿を書いてから入稿するまでの流れを受け持つツールで、Emet はその中で原稿の側から処理を書き足す言語として働きます。
+mimoid[index reading=みもいど: mimoid] は、Emet のプログラムを機械語や WebAssembly に変換するバックエンドで、第[ref-number ch-mimoid]章で中身を見ます。
+peg-hs[index reading=ぺぐえいちえす: peg-hs] は、解析表現文法（PEG）[cite ford2004]で書いた文法から構文解析器を作るツールで、tett23/emet の文法の正本 [code: grammar/Emet.hpeg] を読みます。
+Emet の処理系をソースからビルドするときに peg-hs が要るのはこのためで、第[ref-number ch-install]章で手順を説明します。
+
+@label ch01-reading
+## この本の読みかた
+
+この本は四つの部からなります。
+第I部では、Emet を手元に用意して最初のプログラムを動かします。
+第II部では、値、関数、データ型、型クラス、エフェクトという言語の基礎を順に説明します。
+第III部では、型推論の仕組みと、Emet の型システムの背景にある理論を扱い、標準ライブラリを概観します。
+第IV部では、テストの書きかたと、Golem の関数、Golem のプラグイン、panini-lint のプラグインの作りかた、そして mimoid によるコンパイルを扱います。
+
+Haskell を知っている読者は、第II部を流し読みして、Haskell との違いを述べたところだけを拾っても先へ進めます。
+型の理論に関心のない読者は、第[ref-number ch-theory]章を飛ばしても、第IV部を読むのに困りません。
+各章の終わりには演習問題があり、解答は付録Bにあります。
+
+この本の説明と例は、tett23/emet の main ブランチのコミット 692938f（2026 年 12 月 15 日）の処理系で確かめました。
+Emet はまだ版の番号が 0.1.0 のまま開発が進んでいて、同じ 0.1.0 を名乗る処理系でも、コミットによって使える機能が違います。
+手元の処理系と本の説明が食い違うときは、[code: emet --version] ではなく、ビルドしたコミットを確かめてください。
+未実装の機能（たとえば名前のない関数、つまりラムダ式）は、本文で「決まっているが未実装」と明記しています。
+
+本に載せた Emet のコードは、すべてファイルとして本の原稿と一緒に置いてあり、本を組むたびに同じファイルを取り込んでいます。
+ファイルの置き場所と、すべての例を動かして出力を照らし合わせるスクリプトについては、奥付に記しました。
+
+@label ch01-exercises
+## 演習問題
+
+@label ex-01-1
+@style exercise
+演習 1.1　[code: spine] を使って、320 ページの本の背幅を求めなさい。結果は分数のまま答えてかまいません。
+
+@label ex-01-2
+@style exercise
+演習 1.2　紙を一枚 0.08 mm の薄い紙に替えると、200 ページの本の背幅はいくつになりますか。[code: spine.emet] のどこを変えればよいかも答えなさい。
+
+@label ex-01-3
+@style exercise
+演習 1.3　[code: Console.print] を呼ぶ式が、[code: --allow-effect] を付けない REPL で拒まれるのはなぜですか。拒まれるのはプログラムを動かす前と後のどちらかも答えなさい。
+
+@style summary
+Emet は Golem の中で原稿から呼ぶ関数を書く言語として生まれ、今は tett23/emet として独立した言語に育っています。
+Golem の中には今も別の処理系 golem-emet があり、二つの言語の範囲は少し違います。
+設計の原則は、作用を型に書くこと、浮動小数点数を持たない正確な数、決定的な診断などで、どれも同じ入力から同じ結果を出すという Golem の要求にさかのぼります。
+次の章では、Emet の処理系を手元に用意します。

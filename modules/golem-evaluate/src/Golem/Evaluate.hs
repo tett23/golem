@@ -87,7 +87,7 @@ import Golem.Evaluate.Verse (numberVerseDocument)
 import Golem.Length (Sp (..))
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
-import Golem.Parser.Read (ReadFailure (..), checkText, readInfo, readSourceFile, readTableSource)
+import Golem.Parser.Read (ReadFailure (..), checkText, readInfo, readTableSource, readTomlFile)
 import Golem.Parser.SourceSettings (SourceSettings, defaultSourceSettings)
 import Golem.Project
 import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
@@ -239,7 +239,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
           manifest0 = projectManifest project
           styleFid = styleFileId project
       -- style.toml passes the reading stage too (golem-parser ADR 0009)
-      let styleRead = traverse (readSourceFile styleFid "style.toml") styleBytes
+      let styleRead = traverse (readTomlFile styleFid "style.toml") styleBytes
           styleText = fromRight Nothing styleRead
           -- G03100: a zero indent of table (golem-driver ADR 0043, docs/adr/0367)
           styleNoticeDiags = maybe [] (styleNotices styleFid) styleText
@@ -1221,6 +1221,8 @@ assetRefsWith overrides (A.File _ bs) = concatMap blk bs
       A.BlockCommand (A.Located _ name) args body -> [r | callsBuiltin overrides BlockSpace name (spanStart sp), r <- cmd name args] <> concatMap blk body
       A.Attributed cs t -> concatMap blk cs <> maybe [] blk t
       A.Fenced _ inner -> concatMap blk inner
+      A.Quoted inner -> concatMap blk inner
+      A.ProseFence inner -> concatMap blk inner
       A.BulletList items -> concatMap (concatMap blk) items
       A.OrderedList items -> concatMap (concatMap blk) items
       A.DefList gs -> concatMap (concatMap (concatMap blk) . A.dgDefs) gs

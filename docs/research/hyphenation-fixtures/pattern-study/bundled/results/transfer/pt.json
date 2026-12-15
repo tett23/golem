@@ -1,0 +1,117 @@
+{
+  "counts": {
+    "porlex": {
+      "train": 6798,
+      "validation": 1299,
+      "test": 1864
+    },
+    "wiki": {
+      "train": 17217,
+      "validation": 2924,
+      "test": 4696
+    }
+  },
+  "selected": {
+    "porlex": {
+      "profile": "compact",
+      "loss": 0.1005160552847042,
+      "patterns": 235
+    },
+    "wiki": {
+      "profile": "compact",
+      "loss": 0.04920680223742274,
+      "patterns": 439
+    },
+    "mixed": {
+      "profile": "compact",
+      "loss": 0.0384633772971532,
+      "patterns": 480
+    }
+  },
+  "results": {
+    "porlex": {
+      "baseline": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4621,
+        "fp": 6,
+        "fn": 9,
+        "wordsFP": 6,
+        "wordsFN": 9,
+        "exact": 1854
+      },
+      "porlex": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4598,
+        "fp": 14,
+        "fn": 40,
+        "wordsFP": 14,
+        "wordsFN": 39,
+        "exact": 1816
+      },
+      "wiki": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4601,
+        "fp": 16,
+        "fn": 39,
+        "wordsFP": 16,
+        "wordsFN": 39,
+        "exact": 1815
+      },
+      "mixed": {
+        "words": 1864,
+        "gold": 4624,
+        "predicted": 4606,
+        "fp": 10,
+        "fn": 28,
+        "wordsFP": 10,
+        "wordsFN": 28,
+        "exact": 1831
+      }
+    },
+    "wiki": {
+      "baseline": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10834,
+        "fp": 23,
+        "fn": 46,
+        "wordsFP": 22,
+        "wordsFN": 45,
+        "exact": 4643
+      },
+      "porlex": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10570,
+        "fp": 57,
+        "fn": 344,
+        "wordsFP": 55,
+        "wordsFN": 330,
+        "exact": 4325
+      },
+      "wiki": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10760,
+        "fp": 18,
+        "fn": 115,
+        "wordsFP": 18,
+        "wordsFN": 115,
+        "exact": 4570
+      },
+      "mixed": {
+        "words": 4696,
+        "gold": 10857,
+        "predicted": 10773,
+        "fp": 14,
+        "fn": 98,
+        "wordsFP": 14,
+        "wordsFN": 97,
+        "exact": 4591
+      }
+    }
+  }
+}

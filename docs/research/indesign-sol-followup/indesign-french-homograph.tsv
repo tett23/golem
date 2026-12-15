@@ -1,0 +1,81 @@
+page	composer	sample	width_pt	frame_overset	story_overset	DOM_lines	PDF_lines	PDF_codepoints
+1	Adobe 欧文段落コンポーザー	noun	47	false	false	Son |pré|sident	Son|pré|sident	0053,006F,006E|0070,0072,00E9|0073,0069,0064,0065,006E,0074
+2	Adobe 欧文段落コンポーザー	verb	47	false	false	Ils |pré|sident	Ils|pré|sident	0049,006C,0073|0070,0072,00E9|0073,0069,0064,0065,006E,0074
+3	Adobe 欧文段落コンポーザー	noun-shy	47	false	false	Son |prési­|dent	Son|prési|dent	0053,006F,006E|0070,0072,00E9,0073,0069|0064,0065,006E,0074
+4	Adobe 欧文段落コンポーザー	noun-both	47	false	false	Son |pré­si­|dent	Son|pré­si|dent	0053,006F,006E|0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+5	Adobe 欧文段落コンポーザー	verb-shy	47	false	false	Ils |pré­|sident	Ils|pré|sident	0049,006C,0073|0070,0072,00E9|0073,0069,0064,0065,006E,0074
+6	Adobe 欧文段落コンポーザー	noun	53	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+7	Adobe 欧文段落コンポーザー	verb	53	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+8	Adobe 欧文段落コンポーザー	noun-shy	53	false	false	Son |prési­|dent	Son|prési|dent	0053,006F,006E|0070,0072,00E9,0073,0069|0064,0065,006E,0074
+9	Adobe 欧文段落コンポーザー	noun-both	53	false	false	Son pré­|si­dent	Son pré|si­dent	0053,006F,006E,0020,0070,0072,00E9|0073,0069,00AD,0064,0065,006E,0074
+10	Adobe 欧文段落コンポーザー	verb-shy	53	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+11	Adobe 欧文段落コンポーザー	noun	56	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+12	Adobe 欧文段落コンポーザー	verb	56	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+13	Adobe 欧文段落コンポーザー	noun-shy	56	false	false	Son |prési­dent	Son|prési­dent	0053,006F,006E|0070,0072,00E9,0073,0069,00AD,0064,0065,006E,0074
+14	Adobe 欧文段落コンポーザー	noun-both	56	false	false	Son pré­|si­dent	Son pré|si­dent	0053,006F,006E,0020,0070,0072,00E9|0073,0069,00AD,0064,0065,006E,0074
+15	Adobe 欧文段落コンポーザー	verb-shy	56	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+16	Adobe 欧文段落コンポーザー	noun	59	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+17	Adobe 欧文段落コンポーザー	verb	59	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+18	Adobe 欧文段落コンポーザー	noun-shy	59	false	false	Son |prési­dent	Son|prési­dent	0053,006F,006E|0070,0072,00E9,0073,0069,00AD,0064,0065,006E,0074
+19	Adobe 欧文段落コンポーザー	noun-both	59	false	false	Son pré­|si­dent	Son pré|si­dent	0053,006F,006E,0020,0070,0072,00E9|0073,0069,00AD,0064,0065,006E,0074
+20	Adobe 欧文段落コンポーザー	verb-shy	59	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+21	Adobe 欧文段落コンポーザー	noun	61	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+22	Adobe 欧文段落コンポーザー	verb	61	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+23	Adobe 欧文段落コンポーザー	noun-shy	61	false	false	Son prési­|dent	Son prési|dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069|0064,0065,006E,0074
+24	Adobe 欧文段落コンポーザー	noun-both	61	false	false	Son pré­si­|dent	Son pré­si|dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+25	Adobe 欧文段落コンポーザー	verb-shy	61	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+26	Adobe 欧文段落コンポーザー	noun	63	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+27	Adobe 欧文段落コンポーザー	verb	63	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+28	Adobe 欧文段落コンポーザー	noun-shy	63	false	false	Son prési­|dent	Son prési|dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069|0064,0065,006E,0074
+29	Adobe 欧文段落コンポーザー	noun-both	63	false	false	Son pré­si­|dent	Son pré­si|dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+30	Adobe 欧文段落コンポーザー	verb-shy	63	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+31	Adobe 欧文段落コンポーザー	noun	69	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+32	Adobe 欧文段落コンポーザー	verb	69	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+33	Adobe 欧文段落コンポーザー	noun-shy	69	false	false	Son prési­|dent	Son prési|dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069|0064,0065,006E,0074
+34	Adobe 欧文段落コンポーザー	noun-both	69	false	false	Son pré­si­|dent	Son pré­si|dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+35	Adobe 欧文段落コンポーザー	verb-shy	69	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+36	Adobe 欧文段落コンポーザー	noun	79	false	false	Son président	Son président	0053,006F,006E,0020,0070,0072,00E9,0073,0069,0064,0065,006E,0074
+37	Adobe 欧文段落コンポーザー	verb	79	false	false	Ils président	Ils président	0049,006C,0073,0020,0070,0072,00E9,0073,0069,0064,0065,006E,0074
+38	Adobe 欧文段落コンポーザー	noun-shy	79	false	false	Son prési­dent	Son prési­dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069,00AD,0064,0065,006E,0074
+39	Adobe 欧文段落コンポーザー	noun-both	79	false	false	Son pré­si­dent	Son pré­si­dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069,00AD,0064,0065,006E,0074
+40	Adobe 欧文段落コンポーザー	verb-shy	79	false	false	Ils pré­sident	Ils pré­sident	0049,006C,0073,0020,0070,0072,00E9,00AD,0073,0069,0064,0065,006E,0074
+41	Adobe 欧文単数行コンポーザー	noun	47	false	false	Son |pré|sident	Son|pré|sident	0053,006F,006E|0070,0072,00E9|0073,0069,0064,0065,006E,0074
+42	Adobe 欧文単数行コンポーザー	verb	47	false	false	Ils |pré|sident	Ils|pré|sident	0049,006C,0073|0070,0072,00E9|0073,0069,0064,0065,006E,0074
+43	Adobe 欧文単数行コンポーザー	noun-shy	47	false	false	Son |prési­|dent	Son|prési|dent	0053,006F,006E|0070,0072,00E9,0073,0069|0064,0065,006E,0074
+44	Adobe 欧文単数行コンポーザー	noun-both	47	false	false	Son |pré­si­|dent	Son|pré­si|dent	0053,006F,006E|0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+45	Adobe 欧文単数行コンポーザー	verb-shy	47	false	false	Ils |pré­|sident	Ils|pré|sident	0049,006C,0073|0070,0072,00E9|0073,0069,0064,0065,006E,0074
+46	Adobe 欧文単数行コンポーザー	noun	53	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+47	Adobe 欧文単数行コンポーザー	verb	53	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+48	Adobe 欧文単数行コンポーザー	noun-shy	53	false	false	Son |prési­|dent	Son|prési|dent	0053,006F,006E|0070,0072,00E9,0073,0069|0064,0065,006E,0074
+49	Adobe 欧文単数行コンポーザー	noun-both	53	false	false	Son pré­|si­dent	Son pré|si­dent	0053,006F,006E,0020,0070,0072,00E9|0073,0069,00AD,0064,0065,006E,0074
+50	Adobe 欧文単数行コンポーザー	verb-shy	53	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+51	Adobe 欧文単数行コンポーザー	noun	56	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+52	Adobe 欧文単数行コンポーザー	verb	56	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+53	Adobe 欧文単数行コンポーザー	noun-shy	56	false	false	Son |prési­dent	Son|prési­dent	0053,006F,006E|0070,0072,00E9,0073,0069,00AD,0064,0065,006E,0074
+54	Adobe 欧文単数行コンポーザー	noun-both	56	false	false	Son pré­|si­dent	Son pré|si­dent	0053,006F,006E,0020,0070,0072,00E9|0073,0069,00AD,0064,0065,006E,0074
+55	Adobe 欧文単数行コンポーザー	verb-shy	56	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+56	Adobe 欧文単数行コンポーザー	noun	59	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+57	Adobe 欧文単数行コンポーザー	verb	59	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+58	Adobe 欧文単数行コンポーザー	noun-shy	59	false	false	Son |prési­dent	Son|prési­dent	0053,006F,006E|0070,0072,00E9,0073,0069,00AD,0064,0065,006E,0074
+59	Adobe 欧文単数行コンポーザー	noun-both	59	false	false	Son pré­|si­dent	Son pré|si­dent	0053,006F,006E,0020,0070,0072,00E9|0073,0069,00AD,0064,0065,006E,0074
+60	Adobe 欧文単数行コンポーザー	verb-shy	59	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+61	Adobe 欧文単数行コンポーザー	noun	61	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+62	Adobe 欧文単数行コンポーザー	verb	61	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+63	Adobe 欧文単数行コンポーザー	noun-shy	61	false	false	Son prési­|dent	Son prési|dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069|0064,0065,006E,0074
+64	Adobe 欧文単数行コンポーザー	noun-both	61	false	false	Son pré­si­|dent	Son pré­si|dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+65	Adobe 欧文単数行コンポーザー	verb-shy	61	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+66	Adobe 欧文単数行コンポーザー	noun	63	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+67	Adobe 欧文単数行コンポーザー	verb	63	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+68	Adobe 欧文単数行コンポーザー	noun-shy	63	false	false	Son prési­|dent	Son prési|dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069|0064,0065,006E,0074
+69	Adobe 欧文単数行コンポーザー	noun-both	63	false	false	Son pré­si­|dent	Son pré­si|dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+70	Adobe 欧文単数行コンポーザー	verb-shy	63	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+71	Adobe 欧文単数行コンポーザー	noun	69	false	false	Son pré|sident	Son pré|sident	0053,006F,006E,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+72	Adobe 欧文単数行コンポーザー	verb	69	false	false	Ils pré|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+73	Adobe 欧文単数行コンポーザー	noun-shy	69	false	false	Son prési­|dent	Son prési|dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069|0064,0065,006E,0074
+74	Adobe 欧文単数行コンポーザー	noun-both	69	false	false	Son pré­si­|dent	Son pré­si|dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069|0064,0065,006E,0074
+75	Adobe 欧文単数行コンポーザー	verb-shy	69	false	false	Ils pré­|sident	Ils pré|sident	0049,006C,0073,0020,0070,0072,00E9|0073,0069,0064,0065,006E,0074
+76	Adobe 欧文単数行コンポーザー	noun	79	false	false	Son président	Son président	0053,006F,006E,0020,0070,0072,00E9,0073,0069,0064,0065,006E,0074
+77	Adobe 欧文単数行コンポーザー	verb	79	false	false	Ils président	Ils président	0049,006C,0073,0020,0070,0072,00E9,0073,0069,0064,0065,006E,0074
+78	Adobe 欧文単数行コンポーザー	noun-shy	79	false	false	Son prési­dent	Son prési­dent	0053,006F,006E,0020,0070,0072,00E9,0073,0069,00AD,0064,0065,006E,0074
+79	Adobe 欧文単数行コンポーザー	noun-both	79	false	false	Son pré­si­dent	Son pré­si­dent	0053,006F,006E,0020,0070,0072,00E9,00AD,0073,0069,00AD,0064,0065,006E,0074
+80	Adobe 欧文単数行コンポーザー	verb-shy	79	false	false	Ils pré­sident	Ils pré­sident	0049,006C,0073,0020,0070,0072,00E9,00AD,0073,0069,0064,0065,006E,0074

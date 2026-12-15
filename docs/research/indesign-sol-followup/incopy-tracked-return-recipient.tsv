@@ -1,0 +1,50 @@
+seed	version	22.0.0.104
+seed	before	assignment	false		1
+seed	before	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+seed	before	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+seed	after_pack	assignment	true	true	1
+seed	after_pack	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_pack	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+seed	checkout_while_packaged	false
+seed	after_sender_layout_edit	assignment	true	true	1
+seed	after_sender_layout_edit	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_sender_layout_edit	layout	41.0000000000001,51,211,315	Package Test Style	13	16
+seed	outbound_exists	true
+seed	restored_identity	true
+copy	version	22.0.0.104
+copy	opened	/Users/tett23/Documents/InCopy のアサイン/Golem Package Jl58p9/Package.icma	1	1
+copy	before_edit	assignment	true	true	1
+copy	before_edit	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+copy	before_edit	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	write_before_checkout	error	11274	オブジェクトがロックされています。
+copy	checkout	true
+copy	after_checkout	assignment	true	true	1
+copy	after_checkout	story	CHECKED_OUT_STORY	NORMAL	東京。Sender text.	0
+copy	after_checkout	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	track_prop	false
+copy	track_enabled	true
+copy	changes	2
+copy	error	65	55	Object does not support the property or method 'contents'
+copy	restored_identity	true
+copy	version	22.0.0.104
+copy	opened	/Users/tett23/Documents/InCopy のアサイン/Golem Package Jl58p9/Package.icma	1	1
+copy	before_edit	assignment	true	true	1
+copy	before_edit	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+copy	before_edit	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	write_before_checkout	error	11274	オブジェクトがロックされています。
+copy	checkout	true
+copy	after_checkout	assignment	true	true	1
+copy	after_checkout	story	CHECKED_OUT_STORY	NORMAL	東京。Sender text.	0
+copy	after_checkout	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	track_prop	false
+copy	track_enabled	true
+copy	changes	2
+copy	change	DELETED_TEXT	Golem Package Recipient	/document[@id=4]/story[0]/change[0]	date,changeType,userName,storyOffset,isValid,parent,index,properties,events,eventListeners,texts,characters,words,lines,textColumns,paragraphs,insertionPoints,textStyleRanges,textVariableInstances,isValid,__proto__
+copy	change	INSERTED_TEXT	Golem Package Recipient	/document[@id=4]/story[0]/change[1]	date,changeType,userName,storyOffset,isValid,parent,index,properties,events,eventListeners,texts,characters,words,lines,textColumns,paragraphs,insertionPoints,textStyleRanges,textVariableInstances,isValid,__proto__
+copy	checkin	true
+copy	after_checkin	assignment	true	true	1
+copy	after_checkin	story	CHECKED_IN_STORY	NORMAL	東﻿京。 text. Added end.	1
+copy	after_checkin	note	1	校正注釈 V1	Golem Package Recipient
+copy	after_checkin	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	return_path	/tmp/golem-incopy-tracking-sol-Jl58p9/recipient/Return.idap	true
+copy	restored_identity	true

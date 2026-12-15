@@ -1,0 +1,4 @@
+import std::Console
+
+main :: <Console> Unit
+main = Console.print "Hello, Emet!"

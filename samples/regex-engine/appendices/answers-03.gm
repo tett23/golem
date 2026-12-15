@@ -1,0 +1,28 @@
+@nonumber
+## 第3章の解答
+
+@style answer
+問 3.1　状態 q[style sub: 0]（直前が a でない）、q[style sub: 1]（直前が a で、まだ aa を見ていない）、q[style sub: 2]（aa を見た）の三つで、q[style sub: 0] が開始状態、q[style sub: 2] が受理状態である。遷移は次の表のとおり。q[style sub: 2] に一度入れば出ないのは、aa を含むことがその後の文字に関係なく確定するからである。
+
+@nonumber
+@caption aa を含む文字列を受理する DFA
+| 状態 | a | b |
+|---|---|---|
+| → q[style sub: 0] | q[style sub: 1] | q[style sub: 0] |
+| q[style sub: 1] | q[style sub: 2] | q[style sub: 0] |
+| * q[style sub: 2] | q[style sub: 2] | q[style sub: 2] |
+
+@style answer
+問 3.2　NFA は、q[style sub: 0] で a と b をループし、q[style sub: 0] から a で q[style sub: 1]、q[style sub: 1] から a と b で q[style sub: 2] へ移り、q[style sub: 2] を受理状態とする。部分集合構成の結果は、{0} が a で {0, 1}、b で {0}。{0, 1} が a で {0, 1, 2}、b で {0, 2}。{0, 1, 2} が a で {0, 1, 2}、b で {0, 2}。{0, 2} が a で {0, 1}、b で {0}。到達できる状態は 4 個で、2 を含む {0, 1, 2} と {0, 2} が受理状態である。4 = 2[style sup: 2] は、問 3.4 の下限と一致する。
+
+@style answer
+問 3.3　たとえば abb。反転した機械では q[style sub: 0]、q[style sub: 1]、q[style sub: 2] が受理状態になる。abb を読んだあとの状態の集合は {q[style sub: 0], q[style sub: 3]} で、q[style sub: 0] を含むので受理する。しかし abb は L([code: (a\|b)*abb]) に属するので、補集合には属さない。NFA は「受理する道が一本でもあれば受理する」ので、受理状態を反転すると「受理状態以外で終わる道が一本でもあれば受理する」機械になり、補集合の機械にはならない。実際、q[style sub: 0] にとどまる道はいつもあるので、この機械はすべての文字列を受理する。
+
+@style answer
+問 3.4　長さ [italic: n] の異なる文字列 [italic: x] と [italic: y] は、ある位置 [italic: i] で文字が違う。[italic: x] の [italic: i] 文字目が a、[italic: y] の [italic: i] 文字目が b としてよい。[italic: z] = b[style sup: i−1] を続けると、[italic: xz] の長さは [italic: n] + [italic: i] − 1 で、末尾から [italic: n] 文字目は先頭から [italic: i] 文字目にあたる。したがって [italic: xz] ∈ [italic: L][style sub: n]、[italic: yz] ∉ [italic: L][style sub: n] であり、[italic: x] と [italic: y] は同値でない。長さ [italic: n] の文字列は 2[style sup: n] 個あり、互いに同値でないので、同値類は 2[style sup: n] 個以上ある。定理 3.3 により、[italic: L][style sub: n] を受理する DFA は 2[style sup: n] 個以上の状態を持つ。
+
+@style answer
+問 3.5　b。q[style sub: 1] から b を読むと受理しない q[style sub: 2] へ、q[style sub: 2] から b を読むと受理する q[style sub: 3] へ移る。最小化は、{q[style sub: 0], q[style sub: 1], q[style sub: 2]} と {q[style sub: 3]} から始まる。b で q[style sub: 2] だけが {q[style sub: 3]} へ移るので {q[style sub: 2]} が分かれ、次に b で q[style sub: 1] だけが {q[style sub: 2]} へ移るので q[style sub: 0] と q[style sub: 1] が分かれる。四つの組はこれ以上割れない。
+
+@style answer
+問 3.6　[code: (a\|b)*] の言語は {a, b}[style sup: *] 全体で、最小 DFA は、受理状態一つに a と b のループを付けたものである。[code: (a*b)*a*] についても、どの文字列も b の直後ごとに切れば「a[style sup: *]b の塊の並びと、最後の a[style sup: *]」に分けられるので、言語は {a, b}[style sup: *] 全体になる。すべての文字列が ≡[style sub: L] で同値なので同値類は一つで、最小 DFA は同じ 1 状態の機械になる。最小 DFA が名前の付け替えを除いて一致するので、二つの正規表現は等価である。

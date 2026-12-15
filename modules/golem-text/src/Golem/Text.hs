@@ -211,6 +211,7 @@ block c ind (Block sp _ _ body) = case body of
     Nothing -> ""
   -- the paragraphs of a text frame at the place of the command, an empty line between two (root ADR 0438)
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
+  QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -312,6 +313,7 @@ inline c = \case
   Resolved _ _ _ xs -> inlines c xs
   -- the phrase alone (root ADR 0491)
   Distribute _ _ xs -> inlines c xs
+  Boxed _ _ xs -> inlines c xs
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each

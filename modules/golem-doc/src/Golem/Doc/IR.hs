@@ -62,6 +62,8 @@ module Golem.Doc.IR
     splitInitialText,
     AkiAmount (..),
     pageHideCommands,
+    InlineBox (..),
+    InlineBoxKind (..),
     akiAbsolute,
     akiAbsoluteSp,
     Inline,
@@ -190,6 +192,8 @@ data BlockBody
     Separator !Text
   | -- | a text frame named in style.toml, holding paragraphs; it takes no room in the flow (root ADR 0438)
     FrameBlock !Text [Block]
+  | -- | a quote: its paragraphs, in the flow as paragraphs (root ADR 0696)
+    QuoteBlock [Block]
   | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
@@ -255,6 +259,7 @@ pathNumbers = concatMap blk
       DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
+      QuoteBlock bs -> concatMap blk bs
       _ -> []
 
 {- | The paragraph style of a paragraph or of the cells of a table (root
@@ -302,6 +307,7 @@ mapStyleRefs f = map blk
       DefList gs -> DefList [DefGroup ts (map (map blk) ds) | DefGroup ts ds <- gs]
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
+      QuoteBlock bs -> QuoteBlock (map blk bs)
       other -> other
 
 {- | The paragraph styles with keys of the blocks, in the order of the
@@ -319,6 +325,7 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
       DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
+      QuoteBlock bs -> concatMap blk bs
       _ -> []
     keyed = \case
       Just r | not (Map.null (styleRefKeys r)) -> [r]
@@ -606,6 +613,8 @@ data InlineF r
     Distribute !SrcSpan !AkiAmount [InlineF r]
   | -- | A fixed black rectangle in place of concealed source text.
     HideInline !SrcSpan !AkiAmount
+  | -- | a run a regex style sets in a box of a width (root ADR 0661): the box and the run
+    Boxed !SrcSpan !InlineBox [InlineF r]
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -650,6 +659,21 @@ each character by the rules of vertical text (root ADR 0602).
 -}
 data UnitVertical = UnitSideways | UnitUpright
   deriving stock (Eq, Show, Enum, Bounded)
+
+{- | The box of a regex style (root ADR 0661): its kind, its width in the
+em of the body of the paragraph (above 0), and the tracking between its
+graphemes in 1/1000 of the size, when the style writes one.
+-}
+data InlineBox = InlineBox
+  { ibKind :: !InlineBoxKind,
+    ibWidth :: !Rational,
+    ibInnerTracking :: !(Maybe Int)
+  }
+  deriving stock (Eq, Show)
+
+-- | Set along the line, or across it in vertical text (tate-chu-yoko).
+data InlineBoxKind = BoxFit | BoxTcy
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The amount of an [aki]: in zw (the size of the type there), or absolute in sp.
 data AkiAmount = AkiZw !Rational | AkiAbs !Sp
@@ -967,6 +991,7 @@ noRuby = \case
   Fill s -> Just (Fill s)
   HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
+  Boxed s b xs -> Boxed s b <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs
@@ -1151,10 +1176,11 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
         let (a, b) = T.splitAt n t
             used = T.length a
             after = sp {spanStart = spanStart sp + BS.length (TE.encodeUtf8 a)}
-            remaining = [Text after b | not (T.null b)]
+            first = [Text (sliceOrigins sp t 0 used) a | not (T.null a)]
+            remaining = [Text (cutOrigins sp t used (T.length t) after) b | not (T.null b)]
          in if used < n
-              then let (left, more, rest) = cut (n - used) xs in (left, [Text sp a | not (T.null a)] <> more, rest)
-              else (0, [Text sp a | not (T.null a)], remaining <> xs)
+              then let (left, more, rest) = cut (n - used) xs in (left, first <> more, rest)
+              else (0, first, remaining <> xs)
       VariationGlyph {} -> atomic x 2 n xs
       DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
       QuoteMark _ _ t -> atomic x (T.length t) n xs

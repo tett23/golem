@@ -1,0 +1,5 @@
+error[E02101]: type mismatch: expected `(?t1 -> <|?e1> ?t2)`, found `?t1`
+  --> occurs.emet:4:12
+  |
+4 |     go x = x x
+  |            ^

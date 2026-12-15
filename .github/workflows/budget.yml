@@ -1,0 +1,166 @@
+name: Budget
+
+# The budgets of docs/budgets.md, checked once a day and whenever the
+# workflow is started by hand, with bin/budget-check of dotfiles at a pinned
+# commit (root ADR 0706, dotfiles ADR 0132). A budget that is over becomes an
+# issue budget-violation, "予算違反: <name> (docs/budgets.md)". Three jobs keep
+# the tokens apart: collect reads the API of Actions into files with a read
+# token, measure runs the measuring commands of the list with no token, on
+# the build of golem-layout-test from the caches of enum.yml, and report
+# alone writes the issues. A failed job is reported by ci-failure.yml.
+on:
+  schedule:
+    - cron: "13 22 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: budget
+  cancel-in-progress: false
+
+env:
+  GHC_VERSION: "9.10.3"
+  # as in enum.yml, for haskell-actions/setup and the key of the Hackage index
+  CABAL_VERSION: "3.18.2.0"
+
+jobs:
+  # the runs of ci.yml that scripts/ci/ci-critical-path.sh counts, and the
+  # usage of the caches, for the job measure, which has no token
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # the history, for the workflow files of the revision of each run
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The runs of ci.yml and the usage of the caches (root ADR 0706)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/budget-inputs/ci-jobs"
+          sh scripts/ci/ci-critical-path.sh --collect "$RUNNER_TEMP/budget-inputs/ci-jobs"
+          sh scripts/ci/github-api-read.sh "repos/$GH_REPO/actions/cache/usage" > "$RUNNER_TEMP/budget-inputs/cache-usage.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: budget-inputs
+          path: ${{ runner.temp }}/budget-inputs
+          if-no-files-found: error
+
+  # the measuring commands of docs/budgets.md, without a token; the caches of
+  # ci.yml are restored as enum.yml restores them, never saved
+  measure:
+    needs: collect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tett23/dotfiles
+          ref: 2bc52d88df74860db527b4cfb72a0356d15704e6
+          path: .ci-tools
+          persist-credentials: false
+      - name: Image and GHC directory for the cache keys (docs/adr/0009)
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+      - name: Restore GHC (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}
+      - name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - id: setup
+        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: false
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: GHC on the PATH (docs/adr/0009)
+        run: |
+          if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
+            test -x "$GHC_DIR/bin/ghc"
+            ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
+          fi
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - id: index
+        name: Restore the Hackage index (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: cabal update
+      - name: Restore the cabal store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      - name: Restore dist-newstyle (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+      # the enumeration budgets build it too; built apart, its time is not
+      # in their measure
+      - name: Build the test suites of the enumeration budgets
+        run: cabal build golem-layout-test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: budget-inputs
+          path: ${{ runner.temp }}/budget-inputs
+      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132)
+        run: |
+          export GOLEM_CI_JOBS_DIR="$RUNNER_TEMP/budget-inputs/ci-jobs"
+          export GOLEM_CACHE_USAGE="$RUNNER_TEMP/budget-inputs/cache-usage.json"
+          sh .ci-tools/bin/budget-check --measure-to "$RUNNER_TEMP/budget/results"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: budget-results
+          path: ${{ runner.temp }}/budget/results
+          if-no-files-found: error
+
+  # the issues of the budgets that are over, from the results alone
+  report:
+    needs: measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tett23/dotfiles
+          ref: 2bc52d88df74860db527b4cfb72a0356d15704e6
+          path: .ci-tools
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: budget-results
+          path: ${{ runner.temp }}/budget
+      - name: An issue for each budget that is over (root ADR 0706, dotfiles ADR 0132)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh .ci-tools/bin/budget-check --report-from "$RUNNER_TEMP/budget/results"

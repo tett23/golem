@@ -1,0 +1,7 @@
+sample	width_pt	pdf_text_lines	build_diagnostics
+creeren	20	cre-|ëren	—
+cafeetje	24	ca-|feetje	book.gm:1:16: warning[G07105]: 行が行長から 0.19mm はみ出しています（PDF の 1 ページ目）
+ministeriele	43	ministeri-|ële	—
+pianootje	31	pia-|nootje	—
+koosjer	20	koos-|jer	book.gm:1:14: warning[G07105]: 行が行長から 1.39mm はみ出しています（PDF の 1 ページ目）
+creeren-manual	20	cre-|ëren	—

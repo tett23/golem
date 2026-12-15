@@ -1,0 +1,11 @@
+//@include "common.jsxinc"
+function l2read(tag){
+var f=File(S+"l2-read.tsv"); f.encoding="UTF-8"; f.lineFeed="Unix"; f.open("a"); LOG=f;
+var d=null; for(var i=0;i<app.documents.length;i++) if(app.documents[i].label=="golem-live2") d=app.documents[i];
+var po=d.preflightOptions; row(tag,"opts","scope="+po.preflightScope+" layers="+po.preflightWhichLayers+" pb="+po.preflightIncludeObjectsOnPasteboard+" np="+po.preflightIncludeNonprintingObjects);
+var ps=app.preflightProcesses;
+for(var i=0;i<ps.length;i++){var p=ps[i]; var t; try{t=p.targetObject.label;}catch(e){t="?";} if(t!="golem-live2") continue;
+ row(tag,"process",p.appliedProfile.name,String(p.description).split("\n")[0]);
+ try{var e=p.aggregatedResults[2]; var s=[]; for(var k=0;k<e.length;k++) s.push(e[k][0]+":"+e[k][1]+(e[k][2]?"@p"+e[k][2]:"")); row(tag,"results",s.join(" ;; "));}catch(e){row(tag,"results-error",e.message+" ("+e.number+")");}
+}
+f.close(); return d;}

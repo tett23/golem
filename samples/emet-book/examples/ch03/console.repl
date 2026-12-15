@@ -1,0 +1,3 @@
+import std::Console
+:type Console.print
+Console.print "one"

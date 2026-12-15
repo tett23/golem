@@ -1,0 +1,8 @@
+[FAIL] length/random
+  falsified after 31 test(s) and 4 shrink(s):
+    initial: [-45, -24, -35, -46, -45, -23]
+    minimal: [-45, -45]
+    reason:  expected 2, but got 1
+
+Summary (seed=7, jobs=1): 0 passed, 1 failed, 0 skipped (1 total)
+exit=1

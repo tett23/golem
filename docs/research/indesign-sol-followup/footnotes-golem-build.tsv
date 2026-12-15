@@ -1,0 +1,90 @@
+L1_G0_Hfalse_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Hfalse_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Hfalse_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Hfalse_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Hfalse_none_short	0	-
+L1_G0_Htrue_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Htrue_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Htrue_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Htrue_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G0_Htrue_none_short	0	-
+L1_G2_Hfalse_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Hfalse_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Hfalse_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Hfalse_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Hfalse_none_short	0	-
+L1_G2_Htrue_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Htrue_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Htrue_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Htrue_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G2_Htrue_none_short	0	-
+L1_G20_Hfalse_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Hfalse_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Hfalse_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Hfalse_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Hfalse_none_short	0	-
+L1_G20_Htrue_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Htrue_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Htrue_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Htrue_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 1 行の段に収まりません
+L1_G20_Htrue_none_short	0	-
+L2_G0_Hfalse_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Hfalse_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Hfalse_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Hfalse_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Hfalse_none_short	0	-
+L2_G0_Htrue_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Htrue_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Htrue_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Htrue_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G0_Htrue_none_short	0	-
+L2_G2_Hfalse_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Hfalse_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Hfalse_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Hfalse_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Hfalse_none_short	0	-
+L2_G2_Htrue_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Htrue_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Htrue_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Htrue_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G2_Htrue_none_short	0	-
+L2_G20_Hfalse_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Hfalse_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Hfalse_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Hfalse_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Hfalse_none_short	0	-
+L2_G20_Htrue_丁_short	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Htrue_丁_long	1	chapters/01.gm:1:8: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Htrue_己_short	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Htrue_己_long	1	chapters/01.gm:1:42: error[G07125]: 脚注の印、区切りの領域と脚注本文の一行が 2 行の段に収まりません
+L2_G20_Htrue_none_short	0	-
+L3_G0_Hfalse_丁_short	0	-
+L3_G0_Hfalse_丁_long	0	-
+L3_G0_Hfalse_己_short	0	-
+L3_G0_Hfalse_己_long	0	-
+L3_G0_Hfalse_none_short	0	-
+L3_G0_Htrue_丁_short	0	-
+L3_G0_Htrue_丁_long	0	-
+L3_G0_Htrue_己_short	0	-
+L3_G0_Htrue_己_long	0	-
+L3_G0_Htrue_none_short	0	-
+L3_G2_Hfalse_丁_short	0	-
+L3_G2_Hfalse_丁_long	0	-
+L3_G2_Hfalse_己_short	0	-
+L3_G2_Hfalse_己_long	0	-
+L3_G2_Hfalse_none_short	0	-
+L3_G2_Htrue_丁_short	0	-
+L3_G2_Htrue_丁_long	0	-
+L3_G2_Htrue_己_short	0	-
+L3_G2_Htrue_己_long	0	-
+L3_G2_Htrue_none_short	0	-
+L3_G20_Hfalse_丁_short	0	-
+L3_G20_Hfalse_丁_long	0	-
+L3_G20_Hfalse_己_short	0	-
+L3_G20_Hfalse_己_long	0	-
+L3_G20_Hfalse_none_short	0	-
+L3_G20_Htrue_丁_short	0	-
+L3_G20_Htrue_丁_long	0	-
+L3_G20_Htrue_己_short	0	-
+L3_G20_Htrue_己_long	0	-
+L3_G20_Htrue_none_short	0	-

@@ -85,6 +85,7 @@ pageChecks r =
         ("font-embedding", on ruFontEmbedding),
         ("spot-colors", on ruSpotColors),
         ("cmy-plates", on ruCmyPlates),
+        ("font-tables", on ruFontTables),
         ("page-image-color-space", on ruPageImageColorSpace),
         ("page-rgb-paint", on ruPageRgbPaint),
         ("transparency", on ruTransparency)

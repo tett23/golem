@@ -42,9 +42,9 @@ test-suite golem-font-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CffSpec CmapSpec ConcurrencySpec InstanceSpec NumGlyphs RandomFontSpec
+  other-modules:    CffSpec CmapSpec ConcurrencySpec InstanceSpec NumGlyphs Outline RandomFontSpec
   -- Test-only queries of the pinned backend (root ADR 0495 I3).
-  c-sources:        test/cbits/golem_test_cmap.c test/cbits/golem_test_num_glyphs.c
+  c-sources:        test/cbits/golem_test_cmap.c test/cbits/golem_test_num_glyphs.c test/cbits/golem_test_outline.c
   -- ConcurrencySpec shapes one font from several capabilities at once;
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)

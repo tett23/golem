@@ -1,0 +1,106 @@
+case	page	glyph_index	base_font	CID_hex	ToUnicode_scalars	Tm_x_pt	Tm_y_pt	diagnostic_codes
+ivs-default	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+ivs-default	1	2	KozMinPr6N-Regular	204B	U+8FBB	570.2756	811.8898	
+ivs-default	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+ivs-default	1	4	KozMinPr6N-Regular	204B	U+8FBB	570.2756	791.8898	
+ivs-default	1	5	KozMinPr6N-Regular	204B	U+8FBB	570.2756	781.8898	
+ivs-default	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+ivs-default	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+ivs-default	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+ivs-default	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+ivs-jis90	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+ivs-jis90	1	2	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	811.8898	
+ivs-jis90	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+ivs-jis90	1	4	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	791.8898	
+ivs-jis90	1	5	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	781.8898	
+ivs-jis90	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+ivs-jis90	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+ivs-jis90	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+ivs-jis90	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+ivs-composite	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+ivs-composite	1	2	KozGoPr6N-Regular	204B	U+8FBB	570.2756	811.8898	
+ivs-composite	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+ivs-composite	1	4	KozMinPr6N-Regular	204B	U+8FBB	570.2756	791.8898	
+ivs-composite	1	5	KozMinPr6N-Regular	204B	U+8FBB	570.2756	781.8898	
+ivs-composite	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+ivs-composite	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+ivs-composite	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+ivs-composite	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+ivs-composite-jis90	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+ivs-composite-jis90	1	2	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	811.8898	
+ivs-composite-jis90	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+ivs-composite-jis90	1	4	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	791.8898	
+ivs-composite-jis90	1	5	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	781.8898	
+ivs-composite-jis90	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+ivs-composite-jis90	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+ivs-composite-jis90	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+ivs-composite-jis90	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-default	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+metrics-default	1	2	KozGoPr6N-Regular	204B	U+8FBB	570.2756	811.8898	
+metrics-default	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+metrics-default	1	4	KozMinPr6N-Regular	204B	U+8FBB	570.2756	791.8898	
+metrics-default	1	5	KozMinPr6N-Regular	204B	U+8FBB	570.2756	781.8898	
+metrics-default	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+metrics-default	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+metrics-default	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+metrics-default	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-default	1	10	KozMinPr6N-Regular	034B	U+3042	570.2756	741.8898	
+metrics-default	1	11	KozMinPr6N-Regular	039E	U+30A2	570.2756	731.8898	
+metrics-default	1	12	KozMinPr6N-Regular	0281	U+FF1F	570.2756	721.8898	
+metrics-only	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+metrics-only	1	2	KozGoPr6N-Regular	204B	U+8FBB	570.2756	811.8898	
+metrics-only	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+metrics-only	1	4	KozMinPr6N-Regular	204B	U+8FBB	570.2756	791.8898	
+metrics-only	1	5	KozMinPr6N-Regular	204B	U+8FBB	570.2756	781.8898	
+metrics-only	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+metrics-only	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+metrics-only	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+metrics-only	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-only	1	10	KozMinPr6N-Regular	034B	U+3042	570.2756	741.9898	
+metrics-only	1	11	KozMinPr6N-Regular	039E	U+30A2	570.2756	732.2898	
+metrics-only	1	12	KozMinPr6N-Regular	0281	U+FF1F	570.2756	723.3898	
+metrics-jis90	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+metrics-jis90	1	2	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	811.8898	
+metrics-jis90	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+metrics-jis90	1	4	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	791.8898	
+metrics-jis90	1	5	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	781.8898	
+metrics-jis90	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+metrics-jis90	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+metrics-jis90	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+metrics-jis90	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-jis90	1	10	KozMinPr6N-Regular	034B	U+3042	570.2756	741.9898	
+metrics-jis90	1	11	KozMinPr6N-Regular	039E	U+30A2	570.2756	732.2898	
+metrics-jis90	1	12	KozMinPr6N-Regular	0281	U+FF1F	570.2756	723.3898	
+metrics-jis90-explicit	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+metrics-jis90-explicit	1	2	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	811.8898	
+metrics-jis90-explicit	1	3	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+metrics-jis90-explicit	1	4	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	791.8898	
+metrics-jis90-explicit	1	5	KozMinPr6N-Regular	0BF0	U+8FBB	570.2756	781.8898	
+metrics-jis90-explicit	1	6	KozMinPr6N-Regular	0001		566.6656	780.6898	
+metrics-jis90-explicit	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+metrics-jis90-explicit	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+metrics-jis90-explicit	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-jis90-explicit	1	10	KozMinPr6N-Regular	034B	U+3042	570.2756	741.9898	
+metrics-jis90-explicit	1	11	KozMinPr6N-Regular	039E	U+30A2	570.2756	732.2898	
+metrics-jis90-explicit	1	12	KozMinPr6N-Regular	0281	U+FF1F	570.2756	723.3898	
+ivs-composite-scalar	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+ivs-composite-scalar	1	2	KozGoPr6N-Regular	204B	U+8FBB	570.2756	811.8898	
+ivs-composite-scalar	1	3	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+ivs-composite-scalar	1	4	KozGoPr6N-Regular	204B	U+8FBB	570.2756	791.8898	
+ivs-composite-scalar	1	5	KozGoPr6N-Regular	204B	U+8FBB	570.2756	781.8898	
+ivs-composite-scalar	1	6	KozGoPr6N-Regular	0001		566.4356	780.6898	
+ivs-composite-scalar	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+ivs-composite-scalar	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+ivs-composite-scalar	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-jis90-scalar	1	1	KozMinPr6N-Regular	07D5	U+7532	570.2756	821.8898	
+metrics-jis90-scalar	1	2	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	811.8898	
+metrics-jis90-scalar	1	3	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	801.8898	
+metrics-jis90-scalar	1	4	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	791.8898	
+metrics-jis90-scalar	1	5	KozGoPr6N-Regular	0BF0	U+8FBB	570.2756	781.8898	
+metrics-jis90-scalar	1	6	KozGoPr6N-Regular	0001		566.4356	780.6898	
+metrics-jis90-scalar	1	7	KozMinPr6N-Regular	1B12	U+9089	570.2756	771.8898	
+metrics-jis90-scalar	1	8	KozMinPr6N-Regular	345F	U+9089	570.2756	761.8898	
+metrics-jis90-scalar	1	9	KozMinPr6N-Regular	0535	U+4E59	570.2756	751.8898	
+metrics-jis90-scalar	1	10	KozMinPr6N-Regular	034B	U+3042	570.2756	741.9898	
+metrics-jis90-scalar	1	11	KozMinPr6N-Regular	039E	U+30A2	570.2756	732.2898	
+metrics-jis90-scalar	1	12	KozMinPr6N-Regular	0281	U+FF1F	570.2756	723.3898	

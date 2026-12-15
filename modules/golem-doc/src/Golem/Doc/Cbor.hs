@@ -128,6 +128,7 @@ bodyT = \case
   PathBlock (PathDeclared (PathDecl d u x st)) -> tagged 17 [text d, text u, text x, opt text st]
   PathBlock (PathPainted (PathDecl d u x st) g) -> tagged 17 [text d, text u, text x, opt text st, text g]
   MasterBlock name -> tagged 18 [text name]
+  QuoteBlock bs -> tagged 19 [list blockT bs]
   HideBlock w h -> tagged 22 [opt hideSizeT w, hideSizeT h]
   HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
   -- a picture drawn with characters (root ADR 0602)
@@ -257,6 +258,8 @@ inlineT rt = \case
   FontFallback s roles xs -> tagged 38 [spanT s, list (\(target, at, role) -> TList [text target, locatedText (at, role)]) roles, sub xs]
   Distribute s (AkiZw r) xs -> tagged 30 [spanT s, TList [int (numerator r), int (denominator r)], TNull, sub xs]
   Distribute s (AkiAbs x) xs -> tagged 30 [spanT s, TNull, int (unSp x), sub xs]
+  -- the box of a regex style (root ADR 0661): its kind, its width and the tracking inside
+  Boxed s (InlineBox k w t) xs -> tagged 36 [spanT s, int (fromEnum k), rationalTerm w, opt int t, sub xs]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
   -- a link to an external URL (docs/adr ADR 0182)
   Link s u xs -> tagged 20 [spanT s, text u, sub xs]
@@ -511,6 +514,7 @@ termBody t =
         17 | [d, u, x, st] <- fs -> PathBlock . PathDeclared <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st)
         17 | [d, u, x, st, g] <- fs -> PathBlock <$> (PathPainted <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st) <*> asText g)
         18 | [name] <- fs -> MasterBlock <$> asText name
+        19 | [bs] <- fs -> QuoteBlock <$> (asList bs >>= traverse termBlock)
         22 | [w, h] <- fs -> HideBlock <$> asOpt termHideSize w <*> termHideSize h
         23 | [page, x, y, w, h] <- fs -> HidePage <$> asIntI page <*> spValue x <*> spValue y <*> spValue w <*> spValue h
           where
@@ -714,6 +718,7 @@ termInline rd t =
           d' <- asInt d
           if d' > 0 then Distribute s (AkiZw (n' % d')) <$> sub x else bad "distribute の幅の分母"
         (30, [TNull, w, x]) -> Distribute s . AkiAbs . Sp . toInteger <$> asNatural w <*> sub x
+        (36, [k, w, tr, x]) -> Boxed s <$> (InlineBox <$> asEnum k <*> asRational w <*> asOpt asIntI tr) <*> sub x
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         (19, [c, k, r, x]) -> fmap (ChannelItem s) (ChannelItemData <$> asText c <*> asOpt asText k <*> asOpt asText r <*> termInlinesE x)
         -- a link to an external URL (docs/adr ADR 0182)

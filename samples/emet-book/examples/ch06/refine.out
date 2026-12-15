@@ -1,0 +1,6 @@
+error[E02111]: refinement constraint `k :: Int` is not satisfied by expression
+  --> refine.emet:8:16
+  |
+8 | bad = positive 0
+  |                ^
+exit=1

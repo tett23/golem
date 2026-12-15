@@ -1,0 +1,251 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-functions
+# 関数とパターン
+
+@style door-lead
+if も let もラムダも無い言語で、処理をどう組み立てるのか。
+
+@door.art 5
+
+@page-break
+
+@master body-2
+
+@label ch05-define
+## 関数の型と等式
+
+Emet の関数は、型の宣言と、一つ以上の等式で定義します。
+型の宣言[index reading=かたのせんげん: 型の宣言]（シグネチャ）は [code: 名前 :: 型] の形で、等式は [code: 名前 引数... = 式] の形です。
+
+@caption 関数と値の定義
+@listing examples/ch05/basics.emet lang=haskell
+
+[code: double :: Int -> Int] は、[code: double] が [code: Int] を受け取って [code: Int] を返す関数であることを表します。
+引数を二つ取る [code: area] の型は [code: Rat -> Rat -> Rat] で、矢印の右端が結果の型、それより左が引数の型です。
+[code: taxRate] のように引数を取らない値にも、型の宣言を書きます。
+外のファイルから使う名前には、型の宣言の先頭に [code: pub] を付けます。
+[code: pub] は等式の側には書けず、等式に書くと「可視性の指定は型の宣言に書く」という趣旨の E01009 になります。
+
+@listing examples/ch05/basics.repl lang=haskell
+
+@listing examples/ch05/basics.out
+
+この章の REPL の例は、どれも例のファイルのあるディレクトリで [code: emet repl --import-root .] に [code: .repl] のファイルを流し込んで動かしています。
+関数の適用は、関数の名前に続けて引数を空白で区切って並べるだけで、括弧やカンマは要りません。
+[code: area 2 3.5] の [code: 2] は [code: Nat] ですが、[code: Rat] を受け取る引数にそのまま渡せます。
+
+REPL が表示した [code: area] の型は [code: (Rat -> (Rat -> Rat))] でした。
+矢印は右に結合するので、[code: Rat -> Rat -> Rat] は「[code: Rat] を受け取って、[code: Rat -> Rat] の関数を返す関数」と同じ意味です。
+そのため [code: area 2] のように引数を一つだけ渡すこともでき、その結果は残りの引数を待つ関数になります。
+これを部分適用[index reading=ぶぶんてきよう: 部分適用]と呼び、後の節で高階関数と組み合わせて使います。
+
+Emet では、ファイルの最上位に置く関数と値には、型の宣言が必ず要ります。
+次は、[code: twice] の宣言を省き、別の値 [code: four] から [code: twice] を呼んだファイルを検査した結果です。
+
+@listing examples/ch05/nosig.out
+
+二つめの E02102 は、宣言の無い [code: twice] が定義として登録されず、[code: four] から見えなくなった結果です。
+Haskell では最上位の関数の型も推論できますが、Emet は最上位の型の宣言を必須とし、関数の中の型だけを推論します（局所の型推論）。
+型推論のしくみは第[ref-number ch-inference]章で扱います。
+
+@label ch05-patterns
+## パターンマッチ
+
+一つの関数を、引数の形ごとに複数の等式で定義できます。
+等式の左辺の引数の位置に書く形をパターン[index reading=ぱたーん: パターン]と呼び、呼び出しの引数とパターンを照らし合わせることをパターンマッチ[index reading=ぱたーんまっち: パターンマッチ]と呼びます。
+
+@caption いろいろなパターン
+@listing examples/ch05/patterns.emet lang=haskell
+
+等式は上から順に調べられ、引数が最初に当てはまった等式が使われます。
+パターンには、次のものを書けます。
+[code: 0] のようなリテラルは、その値とだけ一致します。
+[code: _] はどんな値とも一致し、値を捨てます（ワイルドカード）。
+[code: x] のような小文字の名前は、どんな値とも一致し、その値に名前を付けます。
+[code: \[\]] は空のリスト、[code: (x : rest)] は先頭が [code: x] で残りが [code: rest] のリスト、[code: \[x\]] は要素が一つのリストと一致します。
+[code: (x, y)] は組を、[code: (Just n)] や [code: Nothing] は [code: Maybe] の二つの形を分解します。
+
+@listing examples/ch05/patterns.repl lang=haskell
+
+@listing examples/ch05/patterns.out
+
+[code: len] は、空のリストなら 0、そうでなければ残りの長さに 1 を足す、という再帰の定義です。
+[code: firstTwo] のパターン [code: (x : y : _)] は、要素を二つ以上持つリストと一致します。
+[code: :] は右に結合するので、このパターンは [code: (x : (y : _))] と読まれます。
+
+パターンで場合分けした関数は、すべての場合を覆っていなければなりません。
+[code: orZero] から [code: Nothing] の等式を消すと、[code: emet] は欠けている場合を挙げて E02103 を報告します。
+この網羅性の検査は、次の章でデータ型と合わせて詳しく見ます。
+
+@label ch05-guards
+## ガード
+
+値の形ではなく条件で場合分けするときは、ガード[index reading=がーど: ガード]を使います。
+等式の [code: =] の前に [code: \| 条件] を並べ、上から順に最初に成り立った条件の式を使います。
+
+@caption ガードによる場合分け
+@listing examples/ch05/guards.emet lang=haskell
+
+@listing examples/ch05/guards.out
+
+ガードの列は、[code: otherwise][index reading=あざーわいず: otherwise] で終えるのが原則です。
+[code: otherwise] は「ほかのどの場合も」を表し、どの条件も成り立たないときに使われます。
+[code: fizz] のように、ガードの列の後ろに条件の無い等式が続くときは、[code: otherwise] の代わりにその等式が使われます。
+
+ガードの列が [code: otherwise] で終わらず、後ろに条件の無い等式も無いと、誤りになります。
+次は、負と正の二つのガードだけで符号を表す文字列を返す関数 [code: sign] を検査した結果です。
+
+@listing examples/ch05/noguard.out
+
+[code: n] が 0 のとき、どのガードも成り立ちません。
+Emet は条件の中身から「どの場合も覆っているか」を推し量ることはせず、[code: otherwise] か条件の無い等式で列を閉じることを形の上で求めます。
+
+@label ch05-case
+## case 式
+
+関数の引数ではなく、式の途中の値で場合分けするときは、[code: case][index reading=けーす: case 式] 式を使います。
+[code: case 式 of { パターン -> 式 ... }] の形で、選択肢は波括弧の中に一行ずつ書きます。
+
+@listing examples/ch05/cases.emet lang=haskell
+
+@listing examples/ch05/cases.out
+
+Haskell と違い、[code: of] の後ろの波括弧は省けません。
+Emet の構文は字下げに依存しないので、選択肢の範囲を字下げでなく波括弧で示し、選択肢どうしは改行で区切ります。
+選択肢の右辺には、この例の [code: x > 10 ? "big" : "small"] のように、三項演算子を含む任意の式を書けます。
+
+@label ch05-where
+## where による局所の定義
+
+関数の中だけで使う補助の値や関数は、[code: where][index reading=うぇあ: where] で定義します。
+[code: where] は関数の最後の等式の末尾に置き、局所の定義を波括弧で囲みます。
+
+@caption where で補助の関数を定義する
+@listing examples/ch05/wheres.emet lang=haskell
+
+@listing examples/ch05/wheres.out
+
+[code: sumSquares] は、補助の関数 [code: go] に、それまでの合計 [code: acc] と残りのリストを渡しながら進みます。
+[code: where] の中の定義には型の宣言を書いても省いてもよく、省くと型が推論されます。
+[code: withTax] の [code: rate] のように引数を取らない局所の値は、最初に使われたときに一度だけ計算されます。
+
+[code: where] には、Haskell と違う二つの決まりがあります。
+一つめは、等式の引数の名前が [code: where] の中から見えないことです。
+[code: next n = k where { k = n + 1 }] と書くと、[code: where] の中の [code: n] は未定義の名前として E02102 になります。
+[code: where] の中で引数の値が要るときは、局所の関数の引数として明示して渡します。
+[code: sumSquares] の [code: go] が [code: xs] を直接使わず、引数で受け取っているのはこのためです。
+
+二つめは、著者が試した版では、[code: where] の中の関数を複数の等式に分けて書くと、網羅性の検査を通らないことです。
+[code: sumSquares] の [code: go] を二つの等式で書くと、二つを合わせればすべての場合を覆っているのに、等式ごとに「欠けている場合がある」と報告されます。
+
+@listing examples/ch05/where-multi.out
+
+最上位の関数では同じ書き方が通り、標準ライブラリの中にも [code: where] の中で等式を分けている関数があるので、利用者のコードに対する検査の振る舞いと考えられますが、原因は確かめていません。
+[code: where] の中の関数で場合分けするときは、[code: sumSquares] のように等式を一つにして、その中で [code: case] を使います。
+
+@label ch05-recursion
+## 再帰と末尾呼び出し
+
+Emet には [code: for] や [code: while] のような繰り返しの構文がなく、繰り返しは再帰[index reading=さいき: 再帰]で書きます。
+再帰の呼び出しが、関数の結果をそのまま返す位置（末尾）にあるかどうかで、深い再帰を扱えるかが変わります。
+
+@caption 末尾呼び出しと、そうでない再帰
+@listing examples/ch05/recursion.emet lang=haskell
+
+@listing examples/ch05/recursion.out
+
+[code: sumTo] は、再帰の呼び出し [code: sumTo (n - 1)] の結果に [code: n] を足すので、呼び出しは末尾にありません。
+呼び出しのたびに「後で [code: n] を足す」という仕事が積み上がり、REPL では深さが 10000 を超えたところで E04101 になります。
+[code: sumAcc] は、途中の合計を引数 [code: acc] で運び、再帰の呼び出しの結果をそのまま返すので、末尾呼び出し[index reading=まつびよびだし: 末尾呼び出し]になっていて、百万回の再帰でも最後まで計算できます。
+
+Emet の仕様は、末尾呼び出しが仕事を積み上げないこと（末尾呼び出しの最適化）を、相互再帰を含めて保証しています。
+[code: isEven] と [code: isOdd] は互いを末尾で呼び合う相互再帰で、百万回を超える呼び出しも問題なく終わります。
+
+一方、Emet は関数が停止するかどうかを検査しません。
+終わらない再帰を書いても検査は通り、REPL での評価が 1 億手に達すると E04100 で打ち切られます。
+
+@need-lines 10
+@style column-head
+COLUMN　正格評価と遅延評価
+
+@style column
+:::
+Haskell は遅延評価を既定にした言語で、関数の引数は値が必要になるまで計算しません。
+Hughes は「なぜ関数プログラミングは重要か」[cite hughes1989]で、遅延評価によって、値を作る側と使う側を別々に書いて組み合わせられることを、関数型プログラミングの利点の一つに挙げました。
+
+Emet は逆に、引数を左から右へ計算してから関数に渡す正格評価を既定にしています。
+仕様書の設計の原則は、その理由を「予測可能性」と書いています。
+いつ何が計算されるかがプログラムの字面から読み取れるので、計算の手数やメモリの使い方の見通しが立てやすく、評価の誤りがどこで起きたかも追いやすくなります。
+
+その代わりに、遅れて計算したい場所には [code: lazy] を明示して書きます。
+ただし、著者が試した版では、[code: lazy] を付けても [code: xs = 1 : xs] のような自分自身を含むリストは作れず、循環の誤り E04102 になりました。
+[code: lazy] は引数や束縛の計算を遅らせるだけで、リストを作る [code: :] は正格に計算されるからです。
+:::
+
+@label ch05-higher
+## 高階関数と部分適用
+
+関数を引数に取る関数や、関数を返す関数を、高階関数[index reading=こうかいかんすう: 高階関数]と呼びます。
+標準の [code: map] はリストの各要素に関数を適用し、[code: select] は条件を満たす要素だけを残し、[code: foldr] と [code: foldl] はリストを一つの値に畳み込みます。
+[code: select] は、Haskell の [code: filter] に当たる関数です。
+
+@caption 高階関数に渡す関数
+@listing examples/ch05/higher.emet lang=haskell
+
+@listing examples/ch05/higher.repl lang=haskell
+
+@listing examples/ch05/higher.out
+
+[code: map (add 10)] の [code: add 10] は部分適用で、「10 を足す関数」として [code: map] に渡されます。
+[code: addTen = add 10] のように、部分適用した関数に名前を付けることもできます。
+[code: foldl sub 100 \[1, 2, 3\]] は [code: ((100 - 1) - 2) - 3] で 94、[code: foldr sub 100 \[1, 2, 3\]] は [code: 1 - (2 - (3 - 100))] で -98 です。
+
+[code: compose] と [code: flip] は、[code: Function] モジュールの関数で、[code: Prelude] を通して取り込まなくても呼べます。
+[code: compose f g x] は [code: f (g x)] を計算し、[code: flip f a b] は [code: f b a] を計算します。
+関数の合成の演算子（Haskell の [code: .]）は無く、合成には [code: compose] を使います。
+
+Haskell の [code: foldr (+) 0 xs] のように演算子を括弧で囲んで渡す書き方（セクション）は無いので、演算子の働きは [code: add] や [code: sub] のような名前の付いた関数にして渡します。
+
+名前の無い関数（ラムダ式[index reading=らむだしき: ラムダ式]）も、今の Emet にはありません。
+Haskell と同じ形で [code: map (\\x -> x + 1) xs] と書くと、[code: \\] の位置で構文の誤り E01009 になります。
+tett23/emet の ADR 0079 は、[code: \\x -> x + 1] の形のラムダ式を足すと決めていますが、状態は [code: accepted-pending] で、この本の基準の版ではまだ実装されていません。
+それまでは、この式は [code: map (add 1) xs] のように、名前の付いた関数と部分適用で書きます。
+
+@label ch05-lazy
+## lazy な引数
+
+正格評価の Emet でも、引数の型に [code: lazy][index reading=れいじー: lazy] を付けると、その引数は値が必要になるまで計算されません。
+
+@listing examples/ch05/lazyarg.emet lang=haskell
+
+@listing examples/ch05/lazyarg.out
+
+[code: orElse] の二つめの引数は [code: lazy Int] なので、一つめが [code: Just 5] のときは使われず、[code: div 1 0] は計算されません。
+同じ形の [code: strictOrElse] では、関数に入る前に引数が計算されるので、使われない [code: div 1 0] が 0 での割り算の誤りを起こします。
+
+@label ch05-exercises
+## 演習問題
+
+@label ex-05-1
+@style exercise
+演習 5.1　[code: double] を使って、4 倍にする関数 [code: quadruple :: Int -> Int] を書きなさい。部分適用と [code: compose] を使う書き方も考えなさい。
+
+@label ex-05-2
+@style exercise
+演習 5.2　リストの要素のうち最大のものを返す関数 [code: largest :: List Int -> Maybe Int] を、パターンマッチとガードで書きなさい。空のリストには [code: Nothing] を返します。
+
+@label ex-05-3
+@style exercise
+演習 5.3　[code: len] は末尾呼び出しではありません。途中の長さを引数で運ぶ末尾再帰の版 [code: lenAcc :: Nat -> List a -> Nat] を書き、要素が 20000 個のリスト（[code: List.range 1 20000] で作れます）の長さを求めなさい。
+
+@label ex-05-4
+@style exercise
+演習 5.4　[code: where] の中で二つの等式に分けた [code: go] は検査を通りませんでした。同じ処理を、最上位の補助の関数で書き直しなさい。
+
+@style summary
+Emet の関数は、必須の型の宣言と、パターンで場合分けした等式で定義します。
+条件にはガードと [code: otherwise]、式の途中の場合分けには [code: case] を使い、[code: where] からは等式の引数が見えません。
+繰り返しは再帰で書き、末尾呼び出しは相互再帰を含めて最適化が保証されます。
+ラムダ式の無い今の版では、名前の付いた関数と部分適用を高階関数に渡し、遅らせたい引数には [code: lazy] を付けます。

@@ -1,0 +1,2 @@
+import ex3::*
+lenAcc 0 (List.range 1 20000)

@@ -1,0 +1,5 @@
+image_px	reported_ppi	source_ppi	bounds	direction	configured_ppi	severity	tolerance	detected	first_issue
+603	302x302	300x300	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 302 ppi
+603	302x302	300x300	80.0000000000004:79.9999999999998:224:224	max	301	RETURN_AS_WARNING	0.5	false
+603	302x302	300x300	80.0000000000004:79.9999999999998:224:224	max	302	RETURN_AS_WARNING	0	false
+profile-count	2	2

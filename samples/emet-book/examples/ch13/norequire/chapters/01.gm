@@ -1,0 +1,5 @@
+@import functions/words.emet * as w
+
+# 見本
+
+語の数は[w.word-count]です。

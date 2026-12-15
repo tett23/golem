@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 列挙の範囲ごとの時間 | 範囲ごとの壁時計の秒の、4 回の中央値のうち最大のもの | `<=` | 10 | `cabal build -v0 golem-layout-test && d=$(mktemp -d) && for i in 1 2 3 4; do sh scripts/ci/enum-timings.sh > "$d/$i"; done; awk -F'\174' '$4+0>0 && $2 !~ /和/ {k=$2; c[k]++; v[k,c[k]]=$4+0} END{m=0; for(k in c){n=c[k]; for(i=2;i<=n;i++){x=v[k,i]; for(j=i-1;j>0&&v[k,j]>x;j--)v[k,j+1]=v[k,j]; v[k,j+1]=x} md=(n%2 ? v[k,(n+1)/2] : (v[k,n/2]+v[k,n/2+1])/2); if(md>m)m=md} print m}' "$d"/*` | [ADR 0281](adr/0281-budgets-of-the-exhaustive-tests-and-what-moves-to-the-nightly-job.md) 2、[ADR 0286](adr/0286-leave-the-start-of-cabal-out-of-the-time-of-an-enumeration-area.md) 3 |
 | 列挙の範囲の和の時間 | すべての範囲の壁時計の秒の和の、4 回の中央値 | `<=` | 30 | `cabal build -v0 golem-layout-test && d=$(mktemp -d) && for i in 1 2 3 4; do sh scripts/ci/enum-timings.sh > "$d/$i"; done; awk -F'\174' '$2 ~ /和/ {v[++n]=$4+0} END{for(i=2;i<=n;i++){x=v[i]; for(j=i-1;j>0&&v[j]>x;j--)v[j+1]=v[j]; v[j+1]=x} print (n%2 ? v[(n+1)/2] : (v[n/2]+v[n/2+1])/2)}' "$d"/*` | [ADR 0281](adr/0281-budgets-of-the-exhaustive-tests-and-what-moves-to-the-nightly-job.md) 2、[ADR 0286](adr/0286-leave-the-start-of-cabal-out-of-the-time-of-an-enumeration-area.md) 3 |
-| Actions のキャッシュの合計 | バイト | `<=` | 9999999999 | `gh api repos/tett23/golem/actions/cache/usage --jq '.active_caches_size_in_bytes'` | [ADR 0228](adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md) I5 |
+| Actions のキャッシュの合計 | バイト | `<=` | 9999999999 | `sh scripts/ci/cache-usage.sh` | [ADR 0228](adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md) I5 |
 | プルリクエストの CI の時間 | `build` を省かなかった直近 20 回の `ci.yml` の、依存をたどった最も長い道の秒の中央値 | `<=` | 300 | `sh scripts/ci/ci-critical-path.sh` | [ADR 0392](adr/0392-budget-the-pull-request-ci-at-five-minutes.md)、[ADR 0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md) A1 |
 
 列挙の二つの予算は、[ADR 0286](adr/0286-leave-the-start-of-cabal-out-of-the-time-of-an-enumeration-area.md) では CI の x86-64 の 4 つのジョブの中央値で判定する。
@@ -31,6 +31,8 @@
 単位をバイトにしたのは、GB の小数の丸めを避けるためである。
 プルリクエストも `dist-newstyle` を保存するので、`pr-caches.yml` が、キャッシュの合計が 9 GB を超えたときに開いているプルリクエストの `dist-` のキャッシュを古いものから消し、予算との間に 1 GB を残す（[ADR 0395](adr/0395-bring-the-pull-request-ci-under-five-minutes.md) の I3）。
 プルリクエストの CI の時間の計測のコマンドは、GitHub の API を `gh` で読むので、ネットワークと `gh` の認証が要る（[ADR 0392](adr/0392-budget-the-pull-request-ci-at-five-minutes.md)）。
+キャッシュの合計とプルリクエストの CI の時間の計測のコマンドは、手元では GitHub の API を `gh` で読む。
+`.github/workflows/budget.yml` の計測のジョブはトークンを持たないので、前のジョブが API の応答をファイルに書き、計測のコマンドは環境変数 `GOLEM_CACHE_USAGE` と `GOLEM_CI_JOBS_DIR` の指すファイルから読む（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)）。
 
 ## テストと CI の中で強制する上限
 

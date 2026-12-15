@@ -1,0 +1,7 @@
+pub data Proxy t = Proxy
+
+pub p1 :: Proxy Int
+p1 = Proxy
+
+pub p2 :: Proxy Maybe
+p2 = Proxy

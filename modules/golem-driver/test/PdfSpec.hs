@@ -2443,6 +2443,17 @@ hexInt b = case readHex (BC.unpack b) of
   [(n, "")] -> n
   _ -> 0
 
+{- | The Japanese fonts of the tests of root ADR 0673, by their file names in
+the project: Noto Serif JP composes or positions a kana and U+3099, the
+subset of Source Han Sans draws the substitute of the voiced sound mark
+after ャ.
+-}
+dakutenFonts :: [(String, FilePath)]
+dakutenFonts =
+  [ ("NotoSerifJP-Regular.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+    ("SourceHanSans-Regular_subset.otf", "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf")
+  ]
+
 {- | The text of a content stream as a reader that honours ActualText gets
 it: each glyph by the ToUnicode entries, a marked span by its replacement
 (ASCII literals only).
@@ -3233,6 +3244,36 @@ ligatureTests =
       let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
       assertBool "only the carrier produces text marks" (not ("/F1 " `BS.isInfixOf` content))
       extractedText (toUnicodeEntries streams) content @?= "AB  C",
+    testCase "root_adr0673_a1_extract: vertical and horizontal PDFs give back the kana and U+3099" $ do
+      let source = "[dakuten: あ][dakuten: ン][dakuten: ャ]か\x3099[dakuten: ゝ]あ\n"
+          layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
+      forM_ dakutenFonts $ \(name, path) -> do
+        bytes <- BS.readFile path
+        forM_ layouts $ \layout -> do
+          pdf <- miniPdf realProvider False (layout <> "\n[fonts.body]\nja = \"fonts/" <> BC.pack name <> "\"\n") source [("fonts/" <> name, bytes)]
+          streams <- inflateAll pdf
+          let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+          (name, extractedText (toUnicodeEntries streams) content) @?= (name, "あ\x3099ン\x3099ャ\x3099か\x3099ゝ\x3099あ"),
+    testCase "root_adr0673_i1_drawn: every glyph of a kana with U+3099 is embedded with its width" $ do
+      let layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
+          -- the CIDs of the W arrays of the fonts: /W [c [w] c [w] ...]
+          widthCids pdf =
+            [ cid
+            | chunk <- drop 1 (BS.breakSubstring "/W [" pdf `splitAll` "/W ["),
+              piece <- BC.split ']' (fst (BS.breakSubstring "]]" chunk)),
+              Just (cid, _) <- [BC.readInt (BC.dropWhile (`elem` (" [" :: String)) piece)]
+            ]
+          splitAll (before, rest) sep
+            | BS.null rest = [before]
+            | otherwise = before : splitAll (BS.breakSubstring sep (BS.drop (BS.length sep) rest)) sep
+      forM_ dakutenFonts $ \(name, path) -> do
+        bytes <- BS.readFile path
+        forM_ layouts $ \layout -> do
+          pdf <- miniPdf realProvider False (layout <> "\n[fonts.body]\nja = \"fonts/" <> BC.pack name <> "\"\n") "[dakuten: ャ][dakuten: ン]\n" [("fonts/" <> name, bytes)]
+          streams <- inflateAll pdf
+          let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+              embedded = concatMap widthCids (pdf : streams)
+          (name, [dGlyph g | g <- drawnGlyphs content, dGlyph g `notElem` embedded]) @?= (name, []),
     testCase "Source Serif: the text drawn comes back without spaces, a ligature as two or more characters, no ActualText" $ do
       (_, serif) <- realLatinFonts
       noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"

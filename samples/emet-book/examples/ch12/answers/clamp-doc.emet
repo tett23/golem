@@ -1,0 +1,7 @@
+-- | 負の数を 0 に切り上げる。
+-- >>> clamp (-4)
+-- 0
+-- >>> clamp 3
+-- 3
+pub clamp :: Int -> Int
+clamp n = n < 0 ? 0 : n
