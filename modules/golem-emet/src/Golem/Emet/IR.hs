@@ -790,7 +790,7 @@ blockD cx = \case
       RCon "LocatedText" [sp, t] -> LocatedText <$> spanD sp <*> strD t
       r -> bad ("位置付きの文字列ではない値です: " <> shown r)
     spanD = \case
-      RCon "Span" [f, s, e] -> SrcSpan <$> (FileId . fromIntegral <$> natD f) <*> (fromIntegral <$> natD s) <*> (fromIntegral <$> natD e)
+      RCon "Span" [f, s, e] -> (SrcSpan . FileId . fromIntegral <$> natD f) <*> (fromIntegral <$> natD s) <*> (fromIntegral <$> natD e)
       r -> bad ("位置ではない値です: " <> shown r)
     wrapD = \case
       RCon "WrapStart" [] -> pure WrapStart
