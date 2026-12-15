@@ -49,7 +49,7 @@ styleOf vertical =
     [ "[page]\nsize = \"A5\"\n",
       if vertical then "binding = \"right\"\nwriting-mode = \"vertical\"\n" else "binding = \"left\"\nwriting-mode = \"horizontal\"\n",
       "\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 30\nlines = 20\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n",
-      "\n[fonts.body]\nja = \"../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf\"\nlatin = \"../golem-font/test/fonts/SourceSansPro-Regular.otf\"\n"
+      "\n[fonts.body]\nja = \"../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf\"\nlatin = \"../golem-font/test/fonts/SourceSansPro-Regular.otf\"\n"
     ]
 
 -- | The composition environment of the product and its fonts.

@@ -306,6 +306,7 @@ mergeLocated = \case
     isText = \case
       A.Located _ (A.Text _) -> True
       _ -> False
+
 -- | The newlines inside an inline (its slots and arguments) are dropped.
 nestedInline :: A.Located A.Inline -> A.Located A.Inline
 nestedInline (A.Located sp i) = A.Located sp $ case i of

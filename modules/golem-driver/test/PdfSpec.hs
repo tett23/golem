@@ -2096,7 +2096,7 @@ codeTests =
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "\n[targets.html]\nfonts = \"embed\"\n")
       BS.writeFile (tmp </> "style.toml") (style <> body)
       createDirectoryIfMissing True fonts
-      mapM_ (copyFont "../../examples/driver/kanikosen/fonts") ["NotoSerifJP-Regular.otf", "LICENSE-NotoSerifJP.txt"]
+      mapM_ (copyFont "../../samples/kanikosen/fonts") ["NotoSerifJP-Regular.otf", "LICENSE-NotoSerifJP.txt"]
       mapM_ (copyFont "../golem-font/test/fonts") ["SourceSansPro-Regular.otf", "OFL.txt"]
       BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 src)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}

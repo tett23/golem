@@ -155,9 +155,9 @@ import Golem.Typeset.TextArt (textArtWebBook)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
+import System.FilePath qualified as FilePath
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
-import System.FilePath qualified as FilePath
 #if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
@@ -436,8 +436,8 @@ withOutputLock root action = do
       key <- withCWString root $ \path -> allocaArray 32768 $ \buffer -> do
         n <- failIfZero "lock project directory" (projectKey path buffer 32768)
         peekCWStringLen (buffer, fromIntegral n)
-      let digest = BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 (TE.encodeUtf8 (T.pack key)))))
-          name = "Local\\golem-project-" <> T.unpack (TE.decodeUtf8 digest)
+      let keyDigest = BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 (TE.encodeUtf8 (T.pack key)))))
+          name = "Local\\golem-project-" <> T.unpack (TE.decodeUtf8 keyDigest)
       Exception.bracket (withCWString name (failIfNull "lock project directory" . lockProject)) unlockProject (const action)
     else action
 #elif !defined(wasm32_HOST_ARCH)
@@ -2171,6 +2171,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
         x4 = printed && isJust (stIntent (evStyle e))
         glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+
 {- | layout-map.json of a PDF for print when --source-map is given (root
 ADR 0663), with the inputs of the build: the manuscripts and the settings
 by their paths in the project, plugins.lock when there is one, the

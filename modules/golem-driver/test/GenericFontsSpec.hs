@@ -247,7 +247,7 @@ genericFontsTests =
 approvalTests :: [TestTree]
 approvalTests =
   [ testCase "root ADR 0594 I5: a build with approved fonts stops at a bitmap emoji (G08132)" $ do
-      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
       emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
       let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['emoji'], font = 'fonts/emoji.ttf'}]\n"
       withProjectOf (manifestOf "[targets.pdf]\n") style [("fonts/body.otf", noto), ("fonts/emoji.ttf", emoji)] $ \tmp -> do
@@ -256,7 +256,7 @@ approvalTests =
           r <- buildWithFontApproval stage (\_ _ -> pure True) (defaultOptions tmp) {optTargets = Just [TargetPdf]}
           map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08132"],
     testCase "root ADR 0596 I5: a build with approved fonts stops at a colour glyph drawn as an image (G08132), not at one in vectors" $ do
-      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
       colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
       let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['U+F0000..U+F1FFF'], font = 'fonts/colour.ttf'}]\n"
       forM_ [("\xF0E00", []), ("\xF0200", [DiagnosticCode "G08132"])] $ \(glyph, expected) ->
@@ -486,7 +486,7 @@ embeddingTests =
           | (side, weight) <- [("ja", "580"), ("latin", "720")]
           ]
     withEmbeddingProject style action = do
-      printFont <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      printFont <- BS.readFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
       webFont <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
       let manifest = manifestOf ("[targets.pdf]\n\n" <> targetsWith (Just "embed"))
       withProjectOf manifest (horizontalStyle <> TE.encodeUtf8 style) (("fonts/print.ttf", printFont) : [("fonts" </> name <> ".otf", webFont) | name <- ["web", "alternate", "ebook"]]) $ \tmp -> do

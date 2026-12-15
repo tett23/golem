@@ -193,7 +193,7 @@ withFixture :: (FilePath -> IO a) -> IO a
 withFixture k = withSystemTempDirectory "golem-book-filters" $ \tmp -> do
   copyTree "../../examples/driver/book-filters" tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts" </> "ja.otf")
+  copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts" </> "ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts" </> "latin.otf")
   k tmp
 
