@@ -23,8 +23,8 @@ import Control.Monad (foldM)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
-import Data.List (partition, sortOn)
-import Data.Maybe (fromMaybe)
+import Data.List (sortOn)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -90,19 +90,28 @@ data Overrides = Overrides
   }
 
 {- | The source with the rules given applied in the order of 'allRules',
-and the notices of the places left alone; the syntax diagnostics of the
-source when it has a syntax error, the G03336 errors of the tables with
-several @table-style, or G03332 when a rule made a syntax error.
+or diagnostics for syntax errors and places without a known mapping.
 -}
 migrate :: Overrides -> [Rule] -> Text -> Either [Diagnostic] (Text, [Diagnostic])
 migrate overrides chosen src
   | hasErrors syntax = Left syntax
   | not (null refused) = Left refused
-  | otherwise = (,notices) <$> foldM step src [r | r <- allRules, r `elem` chosen]
+  | otherwise = (,[]) <$> foldM step src [r | r <- allRules, r `elem` chosen]
   where
     syntax = snd (parse (FileId 0) src)
-    -- the places of the source, which the other rules do not move
-    (refused, notices) = partition ((== Error) . diagSeverity) [d | TableStyle0542 `elem` chosen, Left d <- tableStyleSites overrides src]
+    -- Report every refusal against the original spans, before applying any rule.
+    refused =
+      sortOn (spanStart . diagSpan) $
+        [d | TableStyle0542 `elem` chosen, Left d <- tableStyleSites overrides src]
+          <> [ diagnostic "G03337" Error sp "旧記法の移行先を決められません。対応する現行記法に書き直してください"
+             | (rule, name, legacy, rewrite) <-
+                 [(Ruby0511, "ruby", oldRuby, ruby), (IndexLevels0511, "index", oldIndex, index)],
+               rule `elem` chosen,
+               (sp, cmd, hasComment) <- commandSites (inlineOverrides overrides) name src,
+               legacy cmd,
+               hasComment || isNothing (rewrite bytes sp cmd)
+             ]
+    bytes = TE.encodeUtf8 src
     step cur r =
       let next = apply overrides r cur
           errors = filter ((== Error) . diagSeverity) (snd (parse (FileId 0) next))
@@ -115,7 +124,7 @@ apply overrides = \case
   IndexLevels0511 -> commands (inlineOverrides overrides) "index" index
   ImportStar0451 -> imports (blockOverrides overrides) importStar
   ImportAlias0458 -> imports (blockOverrides overrides) importAlias
-  Ruby0511 -> commands (inlineOverrides overrides) "ruby" (\bytes _ cmd -> ruby bytes cmd)
+  Ruby0511 -> commands (inlineOverrides overrides) "ruby" ruby
   TableStyle0542 -> \src -> splice (TE.encodeUtf8 src) [(spanStart sp, spanEnd sp, "style") | Right sp <- tableStyleSites overrides src]
   IndexEscape0544 -> commands (inlineOverrides overrides) "index" indexSlashes
 
@@ -210,7 +219,7 @@ importedNames = concatMap $ \(A.Located _ b) -> case b of
 -- ------------------------------------------------------------------ @table-style
 
 {- | The name of each sole built-in @table-style of a table to write @style
-(root ADR 0542), a G03333 notice where the table has @style too, or a G03336
+(root ADR 0542), a G03333 error where the table has @style too, or a G03336
 error at each @table-style from the second of a table without @style. A
 table where the project or the file overrides table, table-style or style
 is left alone without a diagnostic.
@@ -236,7 +245,7 @@ tableStyleSites overrides src = sortOn place (concatMap editsOf blocks)
                 isBuiltin "style",
                 old : rest <- legacy =
                   if any (isCommand "style") cmds
-                    then [Left (notice "G03333" old "同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください")]
+                    then [Left (diagnostic "G03333" Error old "同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください")]
                     else case rest of
                       [] -> [Right old]
                       _ -> [Left (diagnostic "G03336" Error nsp "一つの表に @table-style が二つ以上あるので、どれを @style にするか決められず、書き換えません。一つにしてください") | nsp <- rest]
@@ -271,40 +280,48 @@ commands overridden name rewrite = \src -> go (T.length src) src
   where
     go 0 src = src
     go n src = let next = once src in if next == src then src else go (n - 1) next
-    once src =
-      let (A.File _ bs, _, _) = parseAst (FileId 0) src
-          (root, _) = parse (FileId 0) src
-          comments = [posSpan p | p <- withPositions (FileId 0) root, posKind p `elem` [KComment, KProofComment]]
-          names = filter (`notElem` (overridden <> importedNames bs)) [name]
-          bytes = TE.encodeUtf8 src
-          edits =
+    once src = splice bytes (nonOverlapping 0 sites)
+      where
+        bytes = TE.encodeUtf8 src
+        sites =
+          sortOn
+            (\(start, _, _) -> start)
             [ (spanStart sp, spanEnd sp, new)
-            | (sp, cmd) <- concatMap (blockCommands names) bs,
-              not (any (inside sp) comments),
+            | (sp, cmd, False) <- commandSites overridden name src,
               Just new <- [rewrite bytes sp cmd]
             ]
-       in splice bytes edits
+    nonOverlapping _ [] = []
+    nonOverlapping end (edit@(s, e, _) : rest)
+      | s >= end = edit : nonOverlapping e rest
+      | otherwise = nonOverlapping end rest
+
+commandSites :: [Text] -> Text -> Text -> [(SrcSpan, Command, Bool)]
+commandSites overridden name src
+  | name `elem` (overridden <> importedNames bs) = []
+  | otherwise = [(sp, cmd, any (inside sp) comments) | (sp, cmd) <- concatMap (blockCommands name) bs]
+  where
+    (A.File _ bs, root, _) = parseAst (FileId 0) src
+    comments = [posSpan p | p <- withPositions (FileId 0) root, posKind p `elem` [KComment, KProofComment]]
     inside (SrcSpan _ s e) (SrcSpan _ cs ce) = cs < e && ce > s
 
--- | The commands of the names in a block, outermost first, with their spans.
-blockCommands :: [Text] -> A.Located A.Block -> [(SrcSpan, Command)]
-blockCommands names (A.Located _ b) = case b of
+-- | The matching commands in a block, outermost first, with their spans.
+blockCommands :: Text -> A.Located A.Block -> [(SrcSpan, Command)]
+blockCommands name (A.Located _ b) = case b of
   A.Paragraph is -> inlines is
   A.Heading _ is -> inlines is
-  A.BulletList items -> concatMap (concatMap (blockCommands names)) items
-  A.OrderedList items -> concatMap (concatMap (blockCommands names)) items
-  A.DefList gs -> concat [concatMap inlines ts <> concatMap (concatMap (blockCommands names)) ds | A.DefGroup ts ds <- gs]
+  A.BulletList items -> concatMap (concatMap (blockCommands name)) items
+  A.OrderedList items -> concatMap (concatMap (blockCommands name)) items
+  A.DefList gs -> concat [concatMap inlines ts <> concatMap (concatMap (blockCommands name)) ds | A.DefGroup ts ds <- gs]
   A.Table _ h rows -> concatMap inlines h <> concatMap (concatMap inlines) rows
-  A.BlockCommand _ args body -> concatMap argument args <> concatMap (blockCommands names) body
-  A.Attributed cs t -> concatMap (blockCommands names) cs <> maybe [] (blockCommands names) t
-  A.Fenced _ inner -> concatMap (blockCommands names) inner
+  A.BlockCommand _ args body -> concatMap argument args <> concatMap (blockCommands name) body
+  A.Attributed cs t -> concatMap (blockCommands name) cs <> maybe [] (blockCommands name) t
+  A.Fenced _ inner -> concatMap (blockCommands name) inner
   _ -> []
   where
     inlines = concatMap inline
     inline (A.Located sp x) = case x of
-      A.Command (A.Located _ n) args slots
-        | n `elem` names -> [(sp, Command args slots)]
-        | otherwise -> concatMap argument args <> concatMap inlines slots
+      A.Command (A.Located _ n) args slots ->
+        [(sp, Command args slots) | n == name] <> concatMap argument args <> concatMap inlines slots
       _ -> []
     argument (A.Located _ a) = case a of
       A.Positional (A.CommandArg i) -> inline i
@@ -312,6 +329,34 @@ blockCommands names (A.Located _ b) = case b of
       _ -> []
 
 data Command = Command [A.Located A.Argument] [[A.Located A.Inline]]
+
+oldRuby :: Command -> Bool
+oldRuby (Command args slots) = length slots > 1 && not (any positional args)
+  where
+    positional (A.Located _ (A.Positional _)) = True
+    positional _ = False
+
+oldIndex :: Command -> Bool
+oldIndex (Command args slots) =
+  any onArgument args || (not (hasNamedIndexLevels args) && any (any slashInText) slots)
+  where
+    slashInText (A.Located _ (A.Text value)) = T.any (== '/') value
+    slashInText _ = False
+    onArgument (A.Located _ (A.Keyword (A.Located _ key) value)) =
+      key `elem` ["reading", "see"] && maybe False (T.any (== '/')) (indexArgument value)
+    onArgument _ = False
+
+hasNamedIndexLevels :: [A.Located A.Argument] -> Bool
+hasNamedIndexLevels = any namedLevel
+  where
+    namedLevel (A.Located _ (A.Keyword (A.Located _ key) _)) = key `elem` ["sub", "sub-reading", "see-sub"]
+    namedLevel _ = False
+
+indexArgument :: A.ArgValue -> Maybe Text
+indexArgument = \case
+  A.Word t -> Just t
+  A.StringLit t -> Just t
+  _ -> Nothing
 
 -- | What a slot holds, piece by piece: a character of its text with its bytes, or an inline.
 data Atom = AChar !Char !Int !Int | AItem !(A.Located A.Inline)
@@ -321,8 +366,8 @@ each segment with a reading a ruby, each without one its base outside a
 ruby, in the order of the segments; side=both writes the segments of the
 third slot in other.
 -}
-ruby :: ByteString -> Command -> Maybe Text
-ruby bytes (Command args slots) = do
+ruby :: ByteString -> SrcSpan -> Command -> Maybe Text
+ruby bytes _ (Command args slots) = do
   -- the old notation has no positional argument
   [] <- Just [() | A.Located _ (A.Positional _) <- args]
   options <- traverse option args
@@ -370,15 +415,17 @@ see in see-sub. One of three levels or more, or of a term and a reading of
 different levels, is left alone.
 -}
 index :: ByteString -> SrcSpan -> Command -> Maybe Text
-index bytes _ (Command args slots) = do
+index bytes _ cmd@(Command args slots) = do
+  True <- Just (oldIndex cmd && not (hasNamedIndexLevels args))
   [slot] <- Just slots
   levels <- segments bytes slot
-  let value k = [(asp, t) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k, Just t <- [plainValue v]]
-      split k = [(asp, T.splitOn "/" t) | (asp, t) <- value k]
-      readingLevels = concatMap snd (take 1 (split "reading"))
-      seeLevels = concatMap snd (take 1 (split "see"))
-  -- something written with /
-  True <- Just (length levels > 1 || length readingLevels > 1 || length seeLevels > 1)
+  let values key = [v | A.Located _ (A.Keyword (A.Located _ k) v) <- args, k == key]
+  [arg] <- Just (values "reading")
+  readingLevels <- T.splitOn "/" <$> indexArgument arg
+  seeLevels <- case values "see" of
+    [] -> Just []
+    [ref] -> T.splitOn "/" <$> indexArgument ref
+    _ -> Nothing
   True <- Just (length levels <= 2 && length levels == length readingLevels && not (any T.null readingLevels) && not (any null levels))
   True <- Just (null seeLevels || (length seeLevels <= 2 && not (any T.null seeLevels)))
   second <- case drop 1 levels of
@@ -399,11 +446,6 @@ index bytes _ (Command args slots) = do
     f : _ -> Just f
     [] -> Nothing
   pure ("[index " <> T.unwords (map one args) <> ": " <> source bytes first <> "]")
-  where
-    plainValue = \case
-      A.Word t -> Just t
-      A.StringLit t -> Just t
-      _ -> Nothing
 
 {- | The escapes of / at the top level of a built-in index term removed
 (root ADR 0544). A slash escaped inside a nested command follows that
