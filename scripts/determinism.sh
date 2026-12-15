@@ -68,7 +68,7 @@ done
 # character of the sample (docs/adr/0081), and Source Sans Pro of golem-font
 cp -R "$ROOT/examples/driver/sample" "$WORK/pdf"
 mkdir -p "$WORK/pdf/fonts"
-cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/pdf/fonts/ja.otf"
+cp "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/pdf/fonts/ja.otf"
 cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/pdf/fonts/latin.otf"
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/pdf/style.toml"
 # with the PDF for the screen of the same layout (root ADR 0431)
@@ -80,7 +80,7 @@ for book in complex-vertical complex-horizontal book-filters; do
   cp -R "$ROOT/examples/driver/$book" "$WORK/$book"
   rm -rf "$WORK/$book/build"
   mkdir -p "$WORK/$book/fonts"
-  cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
+  cp "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/$book/fonts/latin.otf"
   build "$book" "$WORK/$book" --target pdf --target html --target epub --target text
 done

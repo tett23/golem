@@ -30,7 +30,7 @@ aj1Font = BS.readFile "test/fixtures/aj1-fonts/HaranoAjiMincho-Regular.otf"
 
 -- | A font of Adobe-Identity, without the short glyphs.
 identityFont :: IO BS.ByteString
-identityFont = BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+identityFont = BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
 
 verticalStyle :: BS.ByteString
 verticalStyle = replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)

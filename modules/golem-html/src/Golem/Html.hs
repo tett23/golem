@@ -190,6 +190,8 @@ data HtmlConfig = HtmlConfig
     hcCode :: !HtmlCode,
     -- | the rules before and after the headings of each level (golem-driver ADR 0027)
     hcHeadingRules :: !(Map Int (Maybe HtmlRule, Maybe HtmlRule)),
+    -- | the declarations of the box of the headings of each level that has one (root ADR 0720)
+    hcHeadingBoxes :: !(Map Int [Text]),
     -- | the notation of [notes] mark-format: the text of the links of notes (docs/adr/0177)
     hcNoteNotation :: !Notation,
     -- | the notation of [endnotes] mark-format: the text of the links of endnotes (root ADR 0412)
@@ -619,7 +621,7 @@ pageTrees cfg ft book pageBreaks =
 
 -- | The file that HTML and EPUB copy for a figure: its @web@ image, or the figure itself.
 webSource :: Figure -> Text
-webSource f = fromMaybe (figSource f) (figWeb f)
+webSource f = fromMaybe (fromMaybe "" (figureFileSource (figSource f))) (figWeb f)
 
 {- | Where HTML and EPUB put that file: its own path, or for an image a
 plugin made, images/golem-plugin/<SHA-256>.<extension> (docs/adr/0123).
@@ -631,7 +633,7 @@ webOutput source = fromMaybe source (pluginImageOutput source)
 imageAliases :: Book -> Map Text Text
 imageAliases book = snd (foldl' add (Map.empty, Map.empty) sources)
   where
-    sources = [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+    sources = [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
     add maps@(hashes, aliases) source
       | Map.member source aliases = maps
       | Just bytes <- Map.lookup source (bookImages book) =
@@ -2311,6 +2313,8 @@ css cfg book =
       -- the rules of paragraph styles and headings as pseudo-elements (golem-driver ADR 0027)
       <> concat [ruleRules (if name == "body" then "p:not([class])" else "p.ps-" <> name) (hpsRuleBefore ps) (hpsRuleAfter ps) | (name, ps) <- Map.toAscList (hcParaStyles cfg), name /= "code"]
       <> concat [ruleRules ("h" <> tshow l) b a | (l, (b, a)) <- Map.toAscList (hcHeadingRules cfg)]
+      -- the boxes of headings (root ADR 0720)
+      <> [rule ("h" <> tshow l) ds | (l, ds) <- Map.toAscList (hcHeadingBoxes cfg)]
       <> headingStyleRules "" (hcHeadingStyles cfg)
       -- no indent in list items (docs/adr ADR 0006); li p[class] is stronger than p.ps-name
       <> ["li p, li p[class] { padding-inline-start: 0; text-indent: 0; }" | any (uncurry indentRule) (Map.toList (hcParaStyles cfg))]

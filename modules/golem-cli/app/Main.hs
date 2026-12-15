@@ -16,7 +16,7 @@ import Data.Either (partitionEithers, rights)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ord (Down (..))
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -30,6 +30,7 @@ import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
+import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
 import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
@@ -78,7 +79,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath)
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath)
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -271,7 +272,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
@@ -395,8 +396,10 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley
+    | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
+    | (True, shown, file) <- galley -> withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file)}) "." (WriteTargets [] False) profile marks quiet verbose
     | snapshot -> buildSnapshot tgs profile marks quiet verbose fmt sourceMap
     | otherwise -> case (approved, stage) of
         (False, Nothing) -> do
@@ -710,6 +713,26 @@ inspect path mode =
     finishWith sources ds = do
       putHuman sources (dropInfo ds)
       pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
+
+{- | golem build --galley, --show-redlines and --galley-redlines FILE (root
+ADR 0662): each only with the one before it, and the galley alone.
+-}
+galleyOpts :: Parser (Bool, Bool, Maybe FilePath)
+galleyOpts =
+  (,,)
+    <$> switch (long "galley" <> help "[galley] を反映したゲラの PDF と対応表を build/galley に書く")
+    <*> switch (long "show-redlines" <> help "ゲラの欄外に未解決の赤字を載せる")
+    <*> optional (strOption (long "galley-redlines" <> metavar "FILE" <> help "指定した JSON の赤字だけをゲラに載せる"))
+
+-- | Why the options of the galley are refused (root ADR 0662), exit code 2.
+galleyRefusal :: [Target] -> Bool -> Bool -> (Bool, Bool, Maybe FilePath) -> Maybe T.Text
+galleyRefusal tgs sourceMap snapshot (galley, shown, file)
+  | shown && not galley = Just "--show-redlines は --galley と使います"
+  | isJust file && not (galley && shown) = Just "--galley-redlines は --galley と --show-redlines と使います"
+  | galley && not (null tgs) = Just "--galley は --target と使えません"
+  | galley && sourceMap = Just "--galley は対応表を必ず書くので --source-map と使えません"
+  | galley && snapshot = Just "--galley は --snapshot-stdin と使えません"
+  | otherwise = Nothing
 
 {- | golem build --snapshot-stdin (root ADR 0674): a trial build of the PDF
 in dev that reads the unsaved files of standard input before the disk

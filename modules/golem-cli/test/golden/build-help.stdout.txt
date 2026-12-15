@@ -3,6 +3,7 @@
                     [--format human|json] [--font-approval] [--staging-dir DIR]
                     [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
                     [--source-map] [--snapshot-stdin] [--publication FILE]
+                    [--galley] [--show-redlines] [--galley-redlines FILE]
 
   出力を build/ に書く
 
@@ -24,4 +25,7 @@
   --source-map             PDF の隣に layout-map.json を出力する
   --snapshot-stdin         標準入力の revision と files を使って dev で試し組みする
   --publication FILE       出版プロファイルを指定し、固定した入力を照合する
+  --galley                 [galley] を反映したゲラの PDF と対応表を build/galley に書く
+  --show-redlines          ゲラの欄外に未解決の赤字を載せる
+  --galley-redlines FILE   指定した JSON の赤字だけをゲラに載せる
   -h,--help                このヘルプを表示する

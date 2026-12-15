@@ -70,7 +70,7 @@ import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromLeft, fromRight, partitionEithers)
+import Data.Either (fromLeft, fromRight, partitionEithers, rights)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, isPrefixOf, nub, partition, sort)
@@ -105,8 +105,9 @@ import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Driver.FontApproval
 import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
+import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
 import Golem.Driver.Html
-import Golem.Driver.LayoutMap (layoutMapJson)
+import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeDiagnostic)
 import Golem.Driver.Version (golemVersion)
@@ -129,35 +130,38 @@ import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
 import Golem.Preflight.FontTables (fontTables)
-import Golem.Preflight.Redlines (Entry (..), Finding (..), changedDuring, findings, redlineDiagnostics, redlinesDir, ticketTargets)
+import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
 import Golem.Preflight.View (FontView (..), View (..))
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
+import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Checks (parseStyle, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, headingBoxDef, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
+import Golem.Typeset.Draw (renderGalleyPdf)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
+import Golem.Typeset.Galley (GalleyTicket (..))
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
+import System.FilePath qualified as FilePath
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
-import System.FilePath qualified as FilePath
 #if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
@@ -201,9 +205,11 @@ standaloneSvg file width height entry styleFile = do
                       | Just def <- Map.lookup index (erPaths result) ->
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
-                      | Just Drawing.Program {} <- Map.lookup (figSource fig) (erDrawings result) ->
+                      | Just src <- figureFileSource (figSource fig),
+                        Just Drawing.Program {} <- Map.lookup src (erDrawings result) ->
                           Left (failure infos span' programSvgMessage)
-                      | Just native <- Map.lookup (figSource fig) (erDrawings result) ->
+                      | Just src <- figureFileSource (figSource fig),
+                        Just native <- Map.lookup src (erDrawings result) ->
                           Right [(Just (figAlt fig), layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
               drawings <- concat <$> traverse block (docBlocks (erDocument result))
@@ -298,8 +304,9 @@ programFigures book =
   [ sp
   | Document _ blocks <- bookDocs book,
     Block sp _ _ (FigureBlock fig) <- allFigures blocks,
-    Drawing.isFigureDrawingSource (figSource fig),
-    Just Drawing.Program {} <- [Map.lookup (figSource fig) (bookDrawings book)]
+    Just src <- [figureFileSource (figSource fig)],
+    Drawing.isFigureDrawingSource src,
+    Just Drawing.Program {} <- [Map.lookup src (bookDrawings book)]
   ]
 
 projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]
@@ -307,8 +314,9 @@ projectDrawings book =
   [ (sp, label, standaloneDrawingSvg (w, h) [(Just (figAlt fig), layoutDrawing native)])
   | Document _ blocks <- bookDocs book,
     Block sp label _ (FigureBlock fig) <- allFigures blocks,
-    Drawing.isFigureDrawingSource (figSource fig),
-    Just native@(Drawing.Drawing w h _ _) <- [Map.lookup (figSource fig) (bookDrawings book)]
+    Just src <- [figureFileSource (figSource fig)],
+    Drawing.isFigureDrawingSource src,
+    Just native@(Drawing.Drawing w h _ _) <- [Map.lookup src (bookDrawings book)]
   ]
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR
@@ -352,11 +360,13 @@ data BuildOptions = BuildOptions
     -- | --verbose: the infos are reported too (docs/adr 0104)
     optVerbose :: !Bool,
     -- | --source-map: layout-map.json next to the PDF for print (root ADR 0663)
-    optSourceMap :: !Bool
+    optSourceMap :: !Bool,
+    -- | --galley: the galley alone, to build/galley (root ADR 0662)
+    optGalley :: !(Maybe GalleyRequest)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -436,8 +446,8 @@ withOutputLock root action = do
       key <- withCWString root $ \path -> allocaArray 32768 $ \buffer -> do
         n <- failIfZero "lock project directory" (projectKey path buffer 32768)
         peekCWStringLen (buffer, fromIntegral n)
-      let digest = BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 (TE.encodeUtf8 (T.pack key)))))
-          name = "Local\\golem-project-" <> T.unpack (TE.decodeUtf8 digest)
+      let keyDigest = BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 (TE.encodeUtf8 (T.pack key)))))
+          name = "Local\\golem-project-" <> T.unpack (TE.decodeUtf8 keyDigest)
       Exception.bracket (withCWString name (failIfNull "lock project directory" . lockProject)) unlockProject (const action)
     else action
 #elif !defined(wasm32_HOST_ARCH)
@@ -476,6 +486,7 @@ cleanFinderInfo _ _ = pure ()
 #endif
 
 build :: BuildOptions -> IO BuildResult
+build opts | Just request <- optGalley opts = withOutputLock (optRoot opts) (buildGalley request opts)
 build opts = withOutputLock (optRoot opts) $ do
   (result, _, _, selectedTargets) <- buildCore Nothing False opts
   let failedNamed name = any (\d -> isError d && lookup "target" (diagFacts d) == Just (FactText (namedPdfLabel name))) (brDiagnostics result)
@@ -1007,7 +1018,7 @@ pluginImagePathDiagnostics book =
   [ diagnostic "G08102" Error sp ("図版の画像の出力のパスが、プラグインの画像を置くフォルダ images/golem-plugin と重なります: " <> path)
   | Document _ bs <- bookDocs book,
     Block sp _ _ (FigureBlock f) <- allFigures bs,
-    let path = fromMaybe (figSource f) (figWeb f),
+    Just path <- [figWeb f <|> figureFileSource (figSource f)],
     Right rel <- [normalizeRelative (T.unpack path)],
     "images/golem-plugin/" `isPrefixOf` rel
   ]
@@ -1018,7 +1029,8 @@ drawingWebDiagnostics book =
   [ diagnostic "G08118" Error sp "レイアウト IR の図版は HTML と EPUB に出力できません"
   | Document _ bs <- bookDocs book,
     Block sp _ _ (FigureBlock f) <- allFigures bs,
-    Map.member (figSource f) (bookDrawings book)
+    Just src <- [figureFileSource (figSource f)],
+    Map.member src (bookDrawings book)
   ]
 
 {- | G08014 (docs/adr ADR 0039): the SVG files that HTML and EPUB copy (a
@@ -1863,6 +1875,8 @@ htmlConfig dev embed e book missing bib resolver =
           | (l, h) <- Map.toList (stHeadings style),
             isJust (hsRuleBefore h) || isJust (hsRuleAfter h)
           ],
+      -- the boxes of headings, as those of paragraph styles (root ADR 0720)
+      hcHeadingBoxes = Map.fromList [(l, hbDecls b) | (l, h) <- Map.toList (stHeadings style), Just b <- [htmlBox style "" (headingBoxDef h)]],
       -- the links of notes in the notation of [notes] mark-format (docs/adr/0177)
       hcNoteNotation = mfNotation (stNotesMarkFormat style),
       hcEndnoteNotation = mfNotation (stNotesMarkFormat (endnoteStyle style)),
@@ -1907,7 +1921,7 @@ htmlConfig dev embed e book missing bib resolver =
 readWebImages :: BuildOptions -> Book -> IO Book
 readWebImages opts book = do
   let existing = bookImages book
-      sources = Set.fromList [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+      sources = Set.fromList [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
   images <- forM (Set.toList (Set.difference sources (Map.keysSet existing))) $ \source -> do
     loaded <- try (filesRead (optFiles opts) (T.unpack source)) :: IO (Either IOException BS.ByteString)
     pure [(source, bytes) | Right bytes <- [loaded]]
@@ -2169,6 +2183,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
         x4 = printed && isJust (stIntent (evStyle e))
         glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+
 {- | layout-map.json of a PDF for print when --source-map is given (root
 ADR 0663), with the inputs of the build: the manuscripts and the settings
 by their paths in the project, plugins.lock when there is one, the
@@ -2179,26 +2194,108 @@ drawn.
 sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BS.ByteString)]
 sourceMapArtifact opts e pdf view
   | not (optSourceMap opts) = pure []
-  | otherwise = do
-      root <- canonicalizePath (optRoot opts)
+  | otherwise = pure . ("layout-map.json",) <$> layoutMapOf "final" [] opts e pdf view
+
+-- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
+layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BS.ByteString
+layoutMapOf mode more opts e pdf view = do
+  root <- canonicalizePath (optRoot opts)
+  let project = evProject e
+      orNothing :: IO a -> IO (Maybe a)
+      orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
+      slashed = T.intercalate "/" . map T.pack . splitDirectories
+      fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
+      named name = fmap (name,)
+      fontInput f = do
+        let given = root </> T.unpack (fvPath f)
+        path <- fromMaybe given <$> orNothing (canonicalizePath given)
+        named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
+  manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
+  settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
+  fonts <- traverse fontInput (vwFonts view)
+  lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
+  extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
+  let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
+      texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
+  pure (layoutMapJsonWith mode pdf inputs texts (vwFrames view))
+
+{- | golem build --galley (root ADR 0662): the book set again in the format
+of [galley] over the bundled galley/style.toml, apart from the final
+layout, written with its layout-map.json of the mode galley to
+build/galley; nothing else of build/ changes. With the redlines, those of
+the snapshot given, or the open tickets of .golem/redlines/ whose places
+are confirmed, go in the right column; a redline that cannot be printed
+is G07169 and nothing is written.
+-}
+buildGalley :: GalleyRequest -> BuildOptions -> IO BuildResult
+buildGalley request opts = do
+  ev <- evaluateProjectWith (optFiles opts) Map.empty (optProfile opts) (optRoot opts)
+  case ev of
+    Left f -> pure (BuildResult (finish (pfDiagnostics f)) (pfSources f) [])
+    Right e -> do
+      hasStyle <- isPresent (optFiles opts) "style.toml"
       let project = evProject e
-          orNothing :: IO a -> IO (Maybe a)
-          orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
-          slashed = T.intercalate "/" . map T.pack . splitDirectories
-          fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
-          named name = fmap (name,)
-          fontInput f = do
-            let given = root </> T.unpack (fvPath f)
-            path <- fromMaybe given <$> orNothing (canonicalizePath given)
-            named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
-      manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
-      settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
-      fonts <- traverse fontInput (vwFonts view)
-      lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
-      extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
-      let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
-          texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
-      pure [("layout-map.json", layoutMapJson pdf inputs texts (vwFrames view))]
+          styleFid = evStyleFile e
+          infos = (if hasStyle then Map.insert styleFid (SourceInfo "style.toml" (mkLineIndex (evStyleText e))) else id) (withEvaluatedSources e (sourceInfos project))
+          diagFid = if hasStyle then styleFid else projectManifestFile project
+          manifestSpan = mkSpan (projectManifestFile project) 0 0
+          stop ds = pure (BuildResult (finish ds) infos [])
+          sources = [(T.pack (map (\c -> if c == '\\' then '/' else c) (sfPath sf)), fid) | (fid, sf) <- Map.toList (projectSources project)]
+          refused (rid, why) = diagnostic "G07169" Error manifestSpan ("赤字 " <> rid <> " をゲラに載せられません: " <> why)
+      case (evBook e, resolveGalley diagFid (evStyleText e)) of
+        (_, Left ds) -> stop (evDiagnostics e <> ds)
+        (Just book, Right galley) | not (hasErrors (evDiagnostics e)) -> do
+          manuscripts <- Map.fromList . catMaybes <$> mapM (\(path, fid) -> fmap (\b -> (path, (fid, b))) . either (\(_ :: IOException) -> Nothing) Just <$> try (filesRead (optFiles opts) (T.unpack path))) sources
+          -- the redlines to print and the inputs they come from
+          chosen <- case request of
+            GalleyRequest False _ -> pure (Right ([], []))
+            GalleyRequest True (Just file) -> do
+              bytes <- try (BS.readFile file)
+              pure $ case bytes of
+                Left (_ :: IOException) -> Left [diagnostic "G07169" Error manifestSpan ("赤字のスナップショットを読めません: " <> T.pack file)]
+                Right b -> case parseSnapshot b of
+                  Left why -> Left [diagnostic "G07169" Error manifestSpan ("赤字のスナップショットを読めません: " <> T.pack file <> ": " <> why)]
+                  Right snap -> either (Left . map refused) (\ts -> Right (ts, [("redlines:snapshot", b)])) (snapshotTickets manuscripts snap)
+            GalleyRequest True Nothing -> do
+              entries <- readRedlines (optRoot opts)
+              targets <- readTargets (optRoot opts) (ticketTargets entries)
+              pure $ case openTickets entries targets of
+                Left stops -> Left (map refused stops)
+                Right ts ->
+                  let one t = case (lookup (otFile t) sources, redlineLabel (otAuthor t) (otCreatedAt t)) of
+                        (Just fid, Right label) -> Right (GalleyTicket (otId t) fid (otStart t) (otEnd t) label (otText t))
+                        (Nothing, _) -> Left (otId t, "プロジェクトにない原稿を指しています")
+                        (_, Left why) -> Left (otId t, why)
+                   in case [(rid, why) | Left (rid, why) <- map one ts] of
+                        [] -> Right (rights (map one ts), [("redlines:" <> T.pack p, b) | (p, EntryBytes b) <- entries])
+                        stops -> Left (map refused stops)
+          (bds, _, bib) <- loadBibliography (optFiles opts) project
+          case chosen of
+            Left ds -> stop (evDiagnostics e <> ds)
+            _ | hasErrors bds -> stop (evDiagnostics e <> bds)
+            Right (tickets, more) -> do
+              let area = galleyArea galley
+                  styled = galleyStyle galley area (evStyle e)
+                  e' = e {evStyle = styled}
+                  -- the inputs of the instance ID: those of the final layout, the resolved format and the redlines printed
+                  inputs = piInputs (pdfInputOf opts {optMarks = NoMarks} e diagFid book bib) <> [TE.encodeUtf8 (T.pack (show galley)), TE.encodeUtf8 (T.pack (show tickets))]
+                  input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) bib) {piMasters = Map.empty, piInputs = inputs}
+                  dir = optRoot opts </> galleyDir
+                  out = dir </> pdfFileName (mdId (manifestMetadata (projectManifest project)))
+              r <- renderGalleyPdf (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
+              case r of
+                Left ds -> stop (evDiagnostics e <> bds <> ds)
+                Right (bytes, notices, view, _, _) -> do
+                  json <- layoutMapOf "galley" (("settings:galley/style.toml", TE.encodeUtf8 bundledGalleyText) : more) opts e bytes view
+                  cleanDir dir
+                  createDirectoryIfMissing True dir
+                  -- the map before the PDF, as the final layout writes them (root ADR 0663)
+                  BS.writeFile (dir </> "layout-map.json") json
+                  BS.writeFile out bytes
+                  pure (BuildResult (finish (evDiagnostics e <> bds <> notices)) infos [out, dir </> "layout-map.json"])
+        _ -> stop (evDiagnostics e)
+  where
+    finish = finishDiagnostics (optProfile opts) (if optNoNotices opts then Nothing else Just Set.empty) Set.empty (optVerbose opts)
 
 -- | The version 1 plate contract of root ADR 0660. Encoding pairs preserve key order.
 printPlatesJson :: BS.ByteString -> [PrintPlate] -> BL.ByteString
@@ -2349,7 +2446,8 @@ pdfInputOf opts e diagFid book bib =
         ]
       manifestText = projectManifestText project
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
-      inputs = legacyText : styleWithoutPlateOrder (evStyle e) (evStyleText e) : publicSources <> [optionsInput opts]
+      -- style.toml without [galley], which the final layout does not read (root ADR 0662)
+      inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.

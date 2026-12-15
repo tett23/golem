@@ -67,6 +67,8 @@ docWith steps leaf = go [] steps
       "color" : "swatches" : _ : "plates" : _ -> True
       _ -> False
     arraySiblings ["halftones", _, _, "origin"] = [Text "0pt"]
+    -- the four margins of the galley (root ADR 0662)
+    arraySiblings ["galley", "margin-mm"] = replicate 3 (Integer 20)
     arraySiblings ["gradients", _, key] | key `elem` ["from", "to", "center"] = [Text "0pt"]
     arraySiblings ["gradients", _, "stops"] = [stop 1]
     arraySiblings here = replicate (fromMaybe 1 (bibliographyArrayLength here) - 1) (Text "x")
@@ -144,6 +146,7 @@ sample here node = case (reverse here, node) of
   (_, NArray _) | Just count <- bibliographyArrayLength here -> List (replicate count (Text "x"))
   (k : _, _) | k `elem` ["content", "even", "odd"], "running-head" `elem` here -> Text "title"
   ("cmyk" : _, _) -> cmyk
+  (["margin-mm", "galley"], _) -> List (replicate 4 (Integer 20))
   (["plates", _, "swatches", "color"], _) -> Table (table [("x", Integer 1)])
   (["dpi", _, "halftones"], _) -> Integer 300
   (["origin", _, _, "halftones"], _) -> List [Text "0pt", Text "0pt"]

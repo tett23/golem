@@ -54,6 +54,7 @@ and every output leave them out: whether a node a filter made has a range of
 its own ('spanMade'), the table of the origins of the characters of a text
 ('spanOrigins'), and the containing CST node ('spanSourceNode').
 -}
+
 -- | A CST kind and its zero-based index among siblings of that kind.
 data AnchorStep = AnchorStep
   { anchorKind :: !Text,

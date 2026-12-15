@@ -18,7 +18,7 @@ size _ = Just 10
 
 -- | A figure with no caption and no argument that places it.
 photo :: Figure
-photo = Figure "photo.png" Nothing "写真" Nothing Nothing [] Nothing False False Nothing noPlacement
+photo = Figure (FigureFile "photo.png") Nothing "写真" Nothing Nothing [] Nothing False False Nothing noPlacement
 
 paragraph :: Block
 paragraph = block (Paragraph Nothing [Text sp "文"])

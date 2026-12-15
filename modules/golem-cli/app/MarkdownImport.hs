@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 -- | The command @golem import markdown@ of root ADR 0607.
 module MarkdownImport (run) where
 
@@ -10,12 +12,21 @@ import Golem.Syntax.Diagnostic (Diagnostic, hasErrors)
 import Golem.Syntax.Position (mkLineIndex)
 import Golem.Syntax.Render (SourceInfo (..))
 import Golem.Syntax.Span (FileId (..))
+#if defined(mingw32_HOST_OS)
+import Control.Monad (when)
+import System.Directory (doesPathExist, removeFile, renameFile)
+import System.Exit (ExitCode (..))
+import System.FilePath (takeDirectory)
+import System.IO (hClose, hPrint, openBinaryTempFile, stderr)
+import System.IO.Error (alreadyExistsErrorType, mkIOError, tryIOError)
+#else
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory)
 import System.IO (hClose, hPrint, openBinaryTempFile, stderr)
 import System.IO.Error (tryIOError)
 import System.Posix.Files (createLink)
+#endif
 
 {- | Converts the Markdown of the input into a Golem source at the output,
 @-@ being the standard input or output. The diagnostics go to the standard
@@ -45,8 +56,19 @@ run putHuman input output = do
 createLink fail, so an existing file is never overwritten.
 -}
 writeNew :: FilePath -> BS.ByteString -> IO ()
+#if defined(mingw32_HOST_OS)
+writeNew output bytes = do
+  exists <- doesPathExist output
+  when exists $
+    ioError (mkIOError alreadyExistsErrorType "writeNew" Nothing (Just output))
+  bracket
+    (openBinaryTempFile (takeDirectory output) ".golem-markdown")
+    (\(temp, handle) -> hClose handle `finally` tryIOError (removeFile temp))
+    (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> renameFile temp output)
+#else
 writeNew output bytes =
   bracket
     (openBinaryTempFile (takeDirectory output) ".golem-markdown")
     (\(temp, handle) -> hClose handle `finally` removeFile temp)
     (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> createLink temp output)
+#endif

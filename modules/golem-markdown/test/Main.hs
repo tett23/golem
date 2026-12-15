@@ -35,7 +35,7 @@ main = do
   defaultMain (tests commonMark gfm)
 
 config :: MarkdownConfig
-config = MarkdownConfig "ja" False False Map.empty (T.unpack . figSource)
+config = MarkdownConfig "ja" False False Map.empty (maybe "" T.unpack . figureFileSource . figSource)
 
 -- | A book of files at the paths, each of its blocks at offsets 0, 1, ...
 bookOf :: [(FilePath, [BlockBody])] -> (FileTable, Book)

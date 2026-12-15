@@ -6,6 +6,7 @@ module Golem.Driver.Html
   ( htmlCharStyles,
     htmlParaStyles,
     htmlHeadingStyles,
+    htmlBox,
     htmlAnonymousStyle,
     anonymousValues,
     htmlRule,

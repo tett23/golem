@@ -268,8 +268,8 @@ pdBookTest skips (name, vertical) = testCase name $ withSystemTempDirectory "gol
     unless isDir (copyFile (src </> e) (tmp </> e))
   let (fonts, font) =
         if vertical
-          then ("../../examples/driver/kanikosen/fonts", "NotoSerifJP-Regular.otf")
-          else ("../../examples/driver/tempest/fonts", "SourceSerifVariable-Roman.ttf")
+          then ("../../samples/kanikosen/fonts", "NotoSerifJP-Regular.otf")
+          else ("../../samples/tempest/fonts", "SourceSerifVariable-Roman.ttf")
   createDirectoryIfMissing True (tmp </> "fonts")
   copyFile (fonts </> font) (tmp </> "fonts" </> font)
   full <- envFlag "GOLEM_PD_BOOKS"

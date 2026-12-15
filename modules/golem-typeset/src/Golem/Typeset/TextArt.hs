@@ -102,7 +102,7 @@ textArtMinScale src = do
 
 -- | The figure of a picture: its source, its reading (empty without one), no caption and no number.
 textArtFigure :: Text -> TextArt -> Figure
-textArtFigure src t = Figure src Nothing (fromMaybe "" (taAlt t)) Nothing Nothing [] Nothing False True Nothing noPlacement
+textArtFigure src t = Figure (FigureFile src) Nothing (fromMaybe "" (taAlt t)) Nothing Nothing [] Nothing False True Nothing noPlacement
 
 {- | A book with each picture drawn with characters a figure of its drawing
 (root ADR 0602), numbered from 1 in the order of the book, its drawing

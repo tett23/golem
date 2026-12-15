@@ -269,7 +269,7 @@ whose span covers both (docs/adr ADR 0003). Inlines nested in commands
 are joined too.
 -}
 joinSoftBreaks :: [A.Located A.Inline] -> [A.Located A.Inline]
-joinSoftBreaks = A.joinText . dropSoft False . map nestedInline
+joinSoftBreaks = mergeLocated . dropSoft False . map nestedInline
   where
     -- 'A.HardBreak' stays (docs/adr ADR 0016), and so does a newline right
     -- after it: the line after the hard break is empty, which the
@@ -306,6 +306,7 @@ mergeLocated = \case
     isText = \case
       A.Located _ (A.Text _) -> True
       _ -> False
+
 -- | The newlines inside an inline (its slots and arguments) are dropped.
 nestedInline :: A.Located A.Inline -> A.Located A.Inline
 nestedInline (A.Located sp i) = A.Located sp $ case i of

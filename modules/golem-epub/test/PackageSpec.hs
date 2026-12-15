@@ -98,7 +98,7 @@ entry l fid anchor title = TocEntry l Nothing [Text (mkSpan fid 0 1) title] anch
 
 htmlConfig :: HtmlConfig
 htmlConfig =
-  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow FigCaptionStart (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Nothing False Nothing
+  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow FigCaptionStart (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Nothing False Nothing
 
 -- | A face that sets neither a font nor a size.
 noFace :: Face
@@ -226,7 +226,7 @@ tests :: [TestTree]
 tests =
   [ testCase "root ADR 0531 I4: identical images are packaged once under the first path" $
       withSystemTempDirectory "golem-epub" $ \root -> do
-        let figure n path alt = Block (mkSpan fidA n (n + 1)) Nothing Nothing (FigureBlock (Figure path Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
+        let figure n path alt = Block (mkSpan fidA n (n + 1)) Nothing Nothing (FigureBlock (Figure (FigureFile path) Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
             book = emptyBook {bookDocs = [Document fidA [figure 0 "z.png" "first", figure 1 "a.png" "second"]], bookImages = Map.fromList [("z.png", "same"), ("a.png", "same")]}
             site = renderXhtml htmlConfig ft book
             out = root </> "book.epub"

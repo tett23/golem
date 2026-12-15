@@ -12,6 +12,6 @@
 ライセンスは SIL Open Font License 1.1 で、本文を `LICENSE-HaranoAjiFonts.txt` に置く。
 
 サブセットにせずに置くのは、サブセットを作る道具（FontTools の `pyftsubset`）を、このフィクスチャを足したときの環境で動かせなかったからである。
-リポジトリには、すでに全体のままの CJK のフォント（`examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf`）がある。
+リポジトリには、すでに全体のままの CJK のフォント（`samples/kanikosen/fonts/NotoSerifJP-Regular.otf`）がある。
 
 Adobe-Japan1-3 のフォントの場合は、テストが、このフォントの Top DICT の ROS の Supplement の数を、読み込んだ後に 7 から 3 に書き換えて作る。

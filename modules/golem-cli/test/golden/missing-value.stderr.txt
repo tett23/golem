@@ -5,5 +5,6 @@
                     [--format human|json] [--font-approval] [--staging-dir DIR]
                     [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
                     [--source-map] [--snapshot-stdin] [--publication FILE]
+                    [--galley] [--show-redlines] [--galley-redlines FILE]
 
   出力を build/ に書く

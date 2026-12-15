@@ -11,14 +11,14 @@ Acrobat のプリフライトは [Acrobat のプリフライト比較](2026-12-0
 事実の根拠は、InDesign で動かした ExtendScript とその出力、InDesign の中の文字列と辞書、InDesign が書き出したファイル、画面の操作のツールの応答の四つである。
 スクリプトは `osascript` から InDesign の `do script` で動かした。
 スクリプトは [scripts/](indesign-preflight-fixtures/2026-12-07/scripts/) に、出力は [raw/](indesign-preflight-fixtures/2026-12-07/raw/) に置いた。
-試料の文書は一時ディレクトリに新しく作り、利用者の文書は開いていない。
+fixture の文書は一時ディレクトリに新しく作り、利用者の文書は開いていない。
 
 同じ日に、第 1 回の調査の抜けを埋める調査を、スクリプトとプラグインの文字列でもう一度した。
 この文書では、これを第 2 回と呼ぶ。
 [確かめられなかったこと](#確かめられなかったこと) の節の「2 回目の調べ」は、別に行った全画面の操作の調べで、第 2 回とは別のものである。
 第 2 回のスクリプトは [scripts/round2/](indesign-preflight-fixtures/2026-12-07/scripts/round2/) に、出力は [raw/round2/](indesign-preflight-fixtures/2026-12-07/raw/round2/) に置いた。
 スクリプトの中の出力先は一時ディレクトリのままで、出力を後で fixtures に写した。
-第 2 回では、文書のウィンドウを開いた試料と、AppleScript の `delay` でアイドルを挟んだ読み取りも使った。
+第 2 回では、文書のウィンドウを開いた fixture と、AppleScript の `delay` でアイドルを挟んだ読み取りも使った。
 画面の文言は、プラグインのリソース (`idrc_ACTD`、`idrc_MENR`、`idrc_VIEW`、`idrc_PMST` など) から `strings` で抜いたキーを `app.translateKeyString` で訳したものと、DOM の `app.menus` と `app.menuActions` から読んだものである。
 訳せたキーは 25 のプラグインの 3,631 件で、[ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) にある。
 
@@ -34,7 +34,7 @@ InDesign は第 2 回の終わりから応答しないままなので、第 3 �
 第 2 回の終わりに、InDesign が応答しなくなった。
 手書きの OPI の EPS を配置するスクリプトの途中で、主スレッドが `EPS Page Item` と `AdobeMPS` の中で 100% の CPU を使い続けた (`sample` の出力で確かめた)。
 強制終了はこの調査の権限で許されなかったので、InDesign はその状態のまま残した。
-そのため、配置 PDF への反応、残りのルールの試料、報告の書き出し、`Flag` の綴り、パッケージの取りやめの試験は動かせず、各節で未確認と書いた。
+そのため、配置 PDF への反応、残りのルールの fixture、報告の書き出し、`Flag` の綴り、パッケージの取りやめの試験は動かせず、各節で未確認と書いた。
 
 画面の操作では、ほとんど何も確かめられなかった。
 背景からの操作で、ステータスバーのプリフライトメニューを三度押したが、三度とも「Click aborted (user interrupt)」で中断された。
@@ -132,7 +132,7 @@ DOM の `PreflightRule.fullFeature` は 38 個とも false で、この 9 個は
 カテゴリーは五つある。
 `app.allPreflightRuleCategories` は「カラー、ドキュメント、リンク、画像とオブジェクト、テキスト」を返した。
 ルールのオブジェクトにはカテゴリーのプロパティが無いので、ルールとカテゴリーの対応は、検査の結果の木の深さ 1 の見出しから実測した。
-38 個のうち 30 個は試料で検出でき、その見出しでカテゴリーが決まった。
+38 個のうち 30 個は fixture で検出でき、その見出しでカテゴリーが決まった。
 30 個のうち `ADBE_StrokeRequirements` と `ADBE_SpellCheck` の 2 個は、第 2 回で検出したものである。
 検出できなかった 8 個のうち 7 個は、`app.preflightRules` の索引の並びから推した値を「未確認」と添えて表に載せた。
 残りの 1 個 (索引 37) は推していない。
@@ -220,12 +220,12 @@ UI での選択肢の文言は見ていないので、値を一つずつ変え�
 
 第 1 回では 10 個のルールを検出できなかった。
 第 2 回で 2 個を検出し、残る 8 個は未確認のままである。
-次の表は、10 個それぞれの試料と結果である。
-第 2 回の試料のうち、白のオーバープリント、環境にないフォント、画像の ICC プロファイル、レイヤーの表示、未解決のキャプション、OPI のものは [placed.jsx](indesign-preflight-fixtures/2026-12-07/scripts/round2/placed.jsx) にまとめたが、OPI の EPS の配置で InDesign が応答しなくなり、結果は一つも得られなかった。
+次の表は、10 個それぞれの fixture と結果である。
+第 2 回の fixture のうち、白のオーバープリント、環境にないフォント、画像の ICC プロファイル、レイヤーの表示、未解決のキャプション、OPI のものは [placed.jsx](indesign-preflight-fixtures/2026-12-07/scripts/round2/placed.jsx) にまとめたが、OPI の EPS の配置で InDesign が応答しなくなり、結果は一つも得られなかった。
 
-| ルール ID | 試料と結果 |
+| ルール ID | fixtureと結果 |
 | --- | --- |
-| `ADBE_InaccessibleUrlLinks` | 未確認。第 1 回に URL へのハイパーリンクを置いたが、報告は無かった。第 2 回の文字列では、このルールの問題の文面が「リンクされた URL はアクセス不可です。」で、リンクのプラグインに「URL リンクにアクセスできません。詳しくは、リンクパネルを参照してください。」がある。したがって、対象はハイパーリンクではなく、リンクパネルに載る URL のリンク (URL で配置した図版や AEM Assets のリンク) と推す。検出させる試料は作っていない |
+| `ADBE_InaccessibleUrlLinks` | 未確認。第 1 回に URL へのハイパーリンクを置いたが、報告は無かった。第 2 回の文字列では、このルールの問題の文面が「リンクされた URL はアクセス不可です。」で、リンクのプラグインに「URL リンクにアクセスできません。詳しくは、リンクパネルを参照してください。」がある。したがって、対象はハイパーリンクではなく、リンクパネルに載る URL のリンク (URL で配置した図版や AEM Assets のリンク) と推す。検出させるfixtureは作っていない |
 | `ADBE_OPI` | 未確認。第 2 回に OPI 1.3 と 2.0 の注釈を持つ EPS を手で書いて配置したところ ([opi.eps](indesign-preflight-fixtures/2026-12-07/scripts/round2/in/opi.eps))、InDesign が応答しなくなった |
 | `ADBE_WhiteOverprint` | 文書の中の要素では未確認。第 1 回に紙色の枠への `overprintFill` は「現在の状態でこのプロパティを適用できません。」で拒まれた ([trigger-setup.tsv](indesign-preflight-fixtures/2026-12-07/raw/trigger-setup.tsv) の 20 行目)。第 2 回に CMYK 0/0/0/0 のスウォッチで塗り、線、文字のオーバープリントを作る手順を書いたが、InDesign が応答しなくなって動いていない。一方、前の調査では、白の塗りにオーバープリントを設定した PDF を配置すると、印刷会社の 5 プロファイルすべてが「内容 には白のオーバープリントがあります。」と報告した ([InDesign と Golem の比較](2026-12-05-indesign-and-incopy.md#細い罫線リンクの変化透明白のオーバープリント)) |
 | `ADBE_ImageColorManagement` | 未確認。第 2 回に Generic CMYK Profile を埋め込んだ CMYK JPEG の配置と、RGB 画像のプロファイルの上書きを用意したが、InDesign が応答しなくなって動いていない |
@@ -249,7 +249,7 @@ UI での選択肢の文言は見ていないので、値を一つずつ変え�
 5.644 は 4 pt を Q に換算した値である (4 × 25.4 ÷ 72 ÷ 0.25 = 5.644)。
 結果の文面は、ルールの値をポイントで持ち、文書の単位で示す。
 第 2 回に、文字の単位が Q で線の単位がミリメートルの文書 (この日本語版で新しく作った文書の既定) では「5.644 Q」と「0.044 mm」、両方をポイントにした文書では「4 pt」と「0.125 pt」と示すことを確かめた。
-第 1 回の試料の「現在のサイズ: 2 Q」も、スクリプトで `pointSize=2` と書いた値が文字の単位の Q で解釈されたものである。
+第 1 回の fixture の「現在のサイズ: 2 Q」も、スクリプトで `pointSize=2` と書いた値が文字の単位の Q で解釈されたものである。
 [trigger-results.tsv](indesign-preflight-fixtures/2026-12-07/raw/trigger-results.tsv) ／ [messages.tsv](indesign-preflight-fixtures/2026-12-07/messages.tsv) ／ [thin.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/thin.tsv) ／ [thin-ptunits.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/thin-ptunits.tsv)
 
 ## 基本プロファイル
@@ -426,11 +426,11 @@ IDML の `designmap.xml` の中に、`PreflightProfile` の要素がそのまま
 この動作は未確認である。
 第 2 回に、オーバーセットのある文書をこの引数の true と false でパッケージする手順を [flags.jsx](indesign-preflight-fixtures/2026-12-07/scripts/round2/flags.jsx) に書いたが、InDesign が応答しなくなって動かせなかった。
 
-試料の文書をパッケージすると、出力仕様書 `出力仕様書.txt` ができた。
+fixture の文書をパッケージすると、出力仕様書 `出力仕様書.txt` ができた。
 元のファイルは `file` が CRLF の UTF-8 と判定し、次の節を持っていた。
 保存した写しは、CR を除き、プリンター名を伏せたものである。
 
-| 節 | 試料での中身 |
+| 節 | fixtureでの中身 |
 | --- | --- |
 | 見出し | 「ADOBE INDESIGN サービスビューローレポート印刷の指示」、文書名、日付、作成日、修正日 |
 | 連絡先の情報 | 会社名、連絡先、所在地、電話、Fax、電子メール、特記事項 (ダイアログで入れる欄で、空) |
@@ -464,9 +464,9 @@ IDML の `designmap.xml` の中に、`PreflightProfile` の要素がそのまま
 [ui-strings-ja-plugins.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/ui-strings-ja-plugins.tsv) の `Output_Preview` の行 ／ [menus.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/menus.tsv) ／ [windowed.tsv](indesign-preflight-fixtures/2026-12-07/raw/round2/windowed.tsv)
 
 インキ管理の値は、文書の `inks` の各インキが持つ。
-次の表は、試料の文書のプロセスインキと特色二つのプロパティである。
+次の表は、fixture の文書のプロセスインキと特色二つのプロパティである。
 
-| プロパティ | 試料の値 | 意味 |
+| プロパティ | fixtureの値 | 意味 |
 | --- | --- | --- |
 | `inkType` | 6 個とも `NORMAL`。列挙型は `NORMAL`、`OPAQUE`、`TRANSPARENT`、`OPAQUE_IGNORE` | インキの種類 |
 | `neutralDensity` | C 0.61、M 0.76、Y 0.16、K 1.7、特色 0.7752 と 0.75307 | 中性濃度 |
@@ -478,7 +478,7 @@ IDML の `designmap.xml` の中に、`PreflightProfile` の要素がそのまま
 | `isProcessInk` | プロセスは true、特色は false | プロセスインキかどうか |
 
 「特色に標準 Lab 値を使用」は、インキではなく文書の設定である。
-プリフライトの `ADBE_SpotColorSetup` の `lab_spots` は、この設定を要求し、試料では「インキ管理の設定が正しくありません」と報告した。
+プリフライトの `ADBE_SpotColorSetup` の `lab_spots` は、この設定を要求し、fixture では「インキ管理の設定が正しくありません」と報告した。
 [misc.tsv](indesign-preflight-fixtures/2026-12-07/raw/misc.tsv) ／ [misc.jsx](indesign-preflight-fixtures/2026-12-07/scripts/misc.jsx)
 
 ## `透明の分割・統合`
@@ -544,9 +544,9 @@ PDF/X-4:2008 と名づけたプリセットの値は `PDFX42010_STANDARD` だっ
 ## フォントとリンクの状態
 
 フォント検索、ドキュメントフォント、リンクパネルは、どれも状態の値を DOM で持つ。
-画面のダイアログとパネルは未確認で、次の表は DOM の列挙型と試料での値である。
+画面のダイアログとパネルは未確認で、次の表は DOM の列挙型と fixture での値である。
 
-| 機能 | DOM の値 | 試料での観察 |
+| 機能 | DOM の値 | fixtureでの観察 |
 | --- | --- | --- |
 | フォントの状態 (`Font.status`) | `INSTALLED`、`NOT_AVAILABLE`、`FAUXED`、`SUBSTITUTED`、`UNKNOWN` | 小塚明朝 Pr6N R が `INSTALLED` |
 | フォントの形式 (`Font.fontType`) | `TYPE_1`、`TRUETYPE`、`CID`、`ATC`、`BITMAP`、`OCF`、`OPENTYPE_CFF`、`OPENTYPE_CID`、`OPENTYPE_TT`、`UNKNOWN` | `OPENTYPE_CID`。プリフライトの `ADBE_FontUsage` の `no_OpenTypeCID` で「フォントが許可されていません : OpenType (CID)」と報告した |

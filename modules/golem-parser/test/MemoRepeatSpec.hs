@@ -88,7 +88,7 @@ inputs =
 
 -- | The two books of the samples.
 books :: [FilePath]
-books = ["../../examples/driver" </> "tempest" </> "tempest.gm", "../../examples/driver" </> "kanikosen" </> "kanikosen.gm"]
+books = ["../../samples" </> "tempest" </> "tempest.gm", "../../samples" </> "kanikosen" </> "kanikosen.gm"]
 
 -- | The commit of peg-hs that a Cabal project file pins.
 pegHsTag :: Text -> Maybe Text

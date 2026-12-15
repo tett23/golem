@@ -21,7 +21,7 @@ Aleph が正しいフォントを取りに行くには、プロジェクトの�
 - 事実の型は `Fact = FactInt | FactText | FactInts | FactTexts` で、空の事実は JSON に書かない（[`Diagnostic.hs` の 68〜79 行目](https://github.com/tett23/golem/blob/fc1aea70ddb38a9aa0da7d05731ee6e82b3f5171/modules/golem-syntax/src/Golem/Syntax/Diagnostic.hs#L68-L79)）。事実を持つ例は G07139 である。
 - `[fonts.<役割>]` の型 `FontRole` は、`ja` と `latin` のパス、`instance`、`axes`、ライセンスの文書のパスなどを持ち、版とハッシュの欄は無い（[`Types.hs` の 412 行目から](https://github.com/tett23/golem/blob/fc1aea70ddb38a9aa0da7d05731ee6e82b3f5171/modules/golem-project/src/Golem/Project/Style/Types.hs#L412-L438)）。
 - Aleph の受け口は `facts?: Record<string, string>` で、文字列の値だけを読む（aleph の `app/diag/parse.ts` の 14 行目と 56〜57 行目）。
-- 外から承認したフォントに組版を結び付ける root ADR 0591 は、PR #1545 にだけあり、main には無い。
+- 外から承認したフォントに組版を結び付ける root [ADR 0591](0591-build-with-externally-approved-font-inputs.md) は、PR #1545 にだけあり、main には無い。
 
 ## 実装すること
 
@@ -49,9 +49,9 @@ G03010 と G08002 は、足りないフォントごとに一つ出し、次の�
 
 diagnostic の位置は、今の `style.toml` の先頭から、そのパスを書いた値の位置に改める。
 
-### root ADR 0591 との関係
+### root [ADR 0591](0591-build-with-externally-approved-font-inputs.md) との関係
 
-PR #1545 がマージされて root ADR 0591 の承認の計画が main に入ったら、計画が固定するバイト列と、この ADR の `*-sha256` が食い違わないことを、別の ADR で決める。
+PR #1545 がマージされて root [ADR 0591](0591-build-with-externally-approved-font-inputs.md) の承認の計画が main に入ったら、計画が固定するバイト列と、この ADR の `*-sha256` が食い違わないことを、別の ADR で決める。
 この ADR は、0591 が無くても Aleph が取得先を決められるよう、`style.toml` の欄を先に足す。
 
 ## 実装しないこと

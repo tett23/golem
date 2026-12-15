@@ -29,6 +29,7 @@ library
                     Golem.Typeset.Draw
                     Golem.Typeset.FigureColor
                     Golem.Typeset.Flatten
+                    Golem.Typeset.Galley
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
                     Golem.Typeset.Flow.Figures
@@ -103,7 +104,9 @@ test-suite golem-typeset-test
     FigureCaptionSpec
     FitFigureSpec
     FontMetricsSpec
+    GalleySpec
     GlyphRunsSpec
+    HeadingBoxSpec
     LatinWordWidthSpec
     MemoSpec
     NoBreakProductSpec
