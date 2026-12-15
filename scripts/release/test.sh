@@ -1981,6 +1981,176 @@ run env FAKE_NEW_ERR='warning: something' sh "$HERE/smoke.sh" --offline "$SM/$SM
 expect "smoke: golem new --no-fonts that writes one more line" 1
 if grep -q 'warning: something' "$WORK/err"; then ok; else ng "smoke: the line of golem new is shown"; fi
 
+# ---------------------------------------------------------------- sample-books.sh
+# (root ADR 0716): a samples tree of books, each with manifest.toml and a
+# file "behaviour" that tells the fake golem what to do there (ok, fail,
+# two), and samples/books.tsv. The fake golem writes a PDF whose bytes are
+# those of the book's path into build/pdf/ and an intermediate file into
+# build/.
+
+SB=$WORK/sample-books
+TAB=$(printf '\t')
+fake "$SB/bin" golem '[ "$*" = "build --target pdf" ] || { echo "fake golem: $*" >&2; exit 3; }
+b=$(cat behaviour)
+mkdir -p build/pdf build/cache
+printf "intermediate\n" >build/cache/state.bin
+printf "%%PDF-fake %s\n" "$(cat name)" >build/pdf/book.pdf
+case $b in
+  fail) echo "fake golem: failed in $(cat name)" >&2; exit 1 ;;
+  two) printf "%%PDF-fake second\n" >build/pdf/other.pdf ;;
+esac'
+
+# sb_tree [PATH:BEHAVIOUR...]: a fresh tree with those books, each in the
+# list, in the order given
+sb_tree() {
+  rm -rf "${SB:?}/samples" "${SB:?}/out"
+  mkdir -p "$SB/samples" "$SB/out"
+  printf 'path\ttitle\tcontents\tchecks\n' >"$SB/samples/books.tsv"
+  for spec in "$@"; do
+    p=${spec%%:*}
+    mkdir -p "$SB/samples/$p"
+    : >"$SB/samples/$p/manifest.toml"
+    printf '%s\n' "${spec#*:}" >"$SB/samples/$p/behaviour"
+    printf '%s\n' "$p" >"$SB/samples/$p/name"
+    printf '%s\t%s の題\t%s の内容。\t%s で確かめること。\n' "$p" "$p" "$p" "$p" >>"$SB/samples/books.tsv"
+  done
+}
+sb() { run sh "$HERE/sample-books.sh" "$@"; }
+SBZ=$SB/out/golem-samples-v9.9.9.zip
+# sb_entries: the entries of the zip, one per line, sorted
+sb_entries() { unzip -Z1 "$SBZ" | LC_ALL=C sort; }
+sb_readme() { unzip -p "$SBZ" golem-samples-v9.9.9/README.md; }
+
+# empty: no book and no row
+sb_tree
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: no manifest.toml and no row of books.tsv fails" 1
+if [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: no zip without a book"; fi
+if [ -s "$WORK/err" ]; then ok; else ng "root ADR 0716 I4: says there is no book to attach"; fi
+
+# one book
+sb_tree one:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I1: one book" 0
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md
+golem-samples-v9.9.9/one.pdf" ]; then ok; else ng "root ADR 0716 I1: one book gives its PDF and the README, and nothing else ($(sb_entries | tr '\n' ' '))"; fi
+if unzip -p "$SBZ" golem-samples-v9.9.9/one.pdf | cmp -s - "$SB/samples/one/build/pdf/book.pdf"; then ok; else ng "root ADR 0716 I2: the PDF of the zip is that of build/pdf/"; fi
+R=$(sb_readme)
+case $R in
+  *"one の題"*one.pdf*"one の内容。"*"one で確かめること。"*"https://github.com/tett23/golem/tree/v9.9.9/samples/one"*) ok ;;
+  *) ng "root ADR 0716 I3: the README has the name of the PDF, the title, the contents, the checks and the link" ;;
+esac
+
+# a book in a book; an intermediate file in build/ stays out
+sb_tree a:ok a/b:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I1: a book in a book" 0
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md
+golem-samples-v9.9.9/a-b.pdf
+golem-samples-v9.9.9/a.pdf" ]; then ok; else ng "root ADR 0716 I1: a book in a book gives a.pdf and a-b.pdf, without the intermediate files of build/ ($(sb_entries | tr '\n' ' '))"; fi
+if unzip -p "$SBZ" golem-samples-v9.9.9/a-b.pdf | cmp -s - "$SB/samples/a/b/build/pdf/book.pdf" &&
+  unzip -p "$SBZ" golem-samples-v9.9.9/a.pdf | cmp -s - "$SB/samples/a/build/pdf/book.pdf"; then ok; else ng "root ADR 0716 I2: each PDF of the zip is that of its book"; fi
+
+# the README in the order of books.tsv
+sb_tree z:ok m:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I3: two books" 0
+case $(sb_readme) in
+  *"z の題"*"m の題"*) ok ;;
+  *) ng "root ADR 0716 I3: the README follows the order of the rows of books.tsv" ;;
+esac
+
+# a row without manifest.toml; a manifest.toml without a row
+sb_tree one:ok
+printf 'ghost\tG\tC。\tK。\n' >>"$SB/samples/books.tsv"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a row of books.tsv without manifest.toml fails" 1
+if grep -q 'ghost' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the path of the row is on stderr, and no zip"; fi
+sb_tree one:ok
+mkdir -p "$SB/samples/stray"
+: >"$SB/samples/stray/manifest.toml"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a manifest.toml without a row fails" 1
+if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the directory without a row is on stderr, and no zip"; fi
+sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: --keep-going with a list that differs fails" 1
+if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: --keep-going makes no zip when the list differs"; fi
+
+# the preparing scripts run, in the order of their paths
+sb_tree one:ok
+for d in b a; do
+  mkdir -p "$SB/samples/$d-tools"
+  printf 'printf "%%s\\n" %s >>"%s"\n' "$d" "$SB/prepared" >"$SB/samples/$d-tools/prepare.sh"
+done
+printf 'printf "%%s\\n" a-fonts >>"%s"\n' "$SB/prepared" >"$SB/samples/a-tools/prepare-fonts.sh"
+rm -f "$SB/prepared"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716: the preparing scripts" 0
+if [ "$(cat "$SB/prepared" 2>/dev/null)" = "a-fonts
+a
+b" ]; then ok; else ng "root ADR 0716: every prepare.sh and prepare-fonts.sh runs once, in the order of the paths"; fi
+
+# a book that fails; a book with two PDFs
+sb_tree one:ok two:fail
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: one of two books fails" 1
+if grep -q 'two' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the book that fails is on stderr, and no zip"; fi
+sb_tree one:ok two:two
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a book with two PDFs in build/pdf/" 1
+if grep -q 'two' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the book with two PDFs is on stderr, and no zip"; fi
+# a zip of an earlier run does not stay
+sb_tree one:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+printf 'fail\n' >"$SB/samples/one/behaviour"
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I4: a book that fails after a zip was made" 1
+if [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the zip of an earlier run is removed"; fi
+
+# the same input twice
+sb_tree one:ok a:ok a/b:ok
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+cp "$SBZ" "$SB/first.zip"
+sleep 1
+sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I5: the second run" 0
+if cmp -s "$SB/first.zip" "$SBZ"; then ok; else ng "root ADR 0716 I5: the same input gives a zip of the same bytes"; fi
+# --keep-going with every book built: the zip without --keep-going
+sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I7: --keep-going with every book built" 0
+if cmp -s "$SB/first.zip" "$SBZ"; then ok; else ng "root ADR 0716 I7: --keep-going gives the same zip when every book is built"; fi
+
+# --keep-going with one of three books failing
+sb_tree one:ok two:fail three:ok
+SUMMARY=$SB/summary.md
+: >"$SUMMARY"
+run env GITHUB_STEP_SUMMARY="$SUMMARY" sh "$HERE/sample-books.sh" --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I7: --keep-going with one of three books failing" 1
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md
+golem-samples-v9.9.9/one.pdf
+golem-samples-v9.9.9/three.pdf" ]; then ok; else ng "root ADR 0716 I7: the zip has the PDFs of the two books built and the README ($(sb_entries 2>/dev/null | tr '\n' ' '))"; fi
+R=$(sb_readme)
+case $R in
+  *"three の題"*"two"*) ok ;;
+  *) ng "root ADR 0716 I7: the README lists the path of the book that failed at its end" ;;
+esac
+case $R in
+  *"two の題"*) ng "root ADR 0716 I7: the README has no entry for the book that failed" ;;
+  *) ok ;;
+esac
+if grep -q 'two' "$WORK/err" && grep -q 'two' "$SUMMARY"; then ok; else ng "root ADR 0716 I7: the path of the book that failed is on stderr and in the summary of the job"; fi
+# a book that fails with --keep-going: two PDFs
+sb_tree one:two
+sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0716 I7: --keep-going with every book failing" 1
+if [ "$(sb_entries)" = "golem-samples-v9.9.9/README.md" ]; then ok; else ng "root ADR 0716 I7: a zip of the README alone when no book is built"; fi
+
+# the arguments
+sb "$SB/samples" "$SB/bin/golem" v9.9.9
+expect "root ADR 0716: three arguments are a usage error" 2
+sb --keep-going
+expect "root ADR 0716: --keep-going alone is a usage error" 2
+
 # ----------------------------------------------------------------
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"
 [ "$FAILURES" -eq 0 ]
