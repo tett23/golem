@@ -5,8 +5,8 @@ import AstShapeSpec qualified
 import CSTSpec qualified
 import CrlfSpec qualified
 import DivSpec qualified
-import GreenConvertSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import GreenConvertSpec qualified
 import LabelSafetySpec qualified
 import LowerSpec qualified
 import MemoRepeatSpec qualified
