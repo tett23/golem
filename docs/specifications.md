@@ -12935,7 +12935,7 @@ HTML と EPUB を組むときも、絵を SVG にするためにフォントを�
 - Rust のプラグインのクレート、共有のクレート `ruby-common`、SDK の `golem-plugin-sdk` は、`extensions/<名前>/` のディレクトリに置く。Cargo のワークスペースの `Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`build.sh`、`rustc-wrapper.sh`、`rustc-wrapper-test.sh` と、絵文字の短縮名の表を作るスクリプト `gen-emoji-names.sh` は直下に置く。
 - ライセンス文は、見本ごとのファイル名で直下に置く（`gemoji-LICENSE`）。プラグインに入るクレートのライセンスの文書は `licenses/plugins/` にある（下の「見本のプラグイン」）。
 
-直下の Emet の見本は、下の二つの節の三つの関数と三つのフィルタ、くの字点の `kunoji.emet`、数、日付、奥付、文字の加工の関数（`numbers.emet`、`dates.emet`、`colophon.emet`、`text.emet`）である。
+直下の Emet の見本は、下の三つの節の三つの関数と四つのフィルタ、くの字点の `kunoji.emet`、数、日付、奥付、文字の加工の関数（`numbers.emet`、`dates.emet`、`colophon.emet`、`text.emet`）である。
 後の四つのファイルの関数の例は、各ファイルの関数の前のコメントの `-- >>> ` の行にあり、golem-driver のテストが、例を組んだプレーンテキストを確かめる。
 見本の一覧、使い方、自分で関数やプラグインを作るときの案内は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に、同じ見出しの構成で書く。
 
@@ -13003,6 +13003,22 @@ gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
 `number-sugar` の数は名前解決を通るので、`number-text` を上書きした `@import` の関数とプラグインが当たる。
 `Inline.call` の評価のしかた、捨てる状態、G02354 は、「[フィルタからのコマンドの呼び出し `Inline.call`](#フィルタからのコマンドの呼び出し-inlinecall)」の節にある。
 フィルタの記法は、`golem fmt` と LSP の補完、色分け、整形の対象ではない。
+
+### extensions の数字の縦中横のフィルタ
+
+`extensions/auto-tcy-digits.emet` は、縦組みの地の文にある独立した ASCII の数字二桁を縦中横にするフィルタ `auto-tcy-digits` の見本である（[root ADR 0694](adr/0694-add-a-vertical-only-emet-digit-tcy-filter.md)）。
+利用者は、ファイルをプロジェクトに写し、`manifest.toml` の `[[filters]]` に `function`、`filter = "auto-tcy-digits"` と対象の `files` を書く。
+フィルタは要求 `setting "writing-mode"` を持ち、`Setting.writingMode` が `Horizontal` のときは受け取ったブロックをそのまま返す。
+`Vertical` のときだけ、次の段落を書き換える。
+
+対象は、テキストノード一つだけを本文に持つ最上位の段落（`Block.Paragraph` と `Block.KeyedParagraph`）である。
+フィルタは、ASCII の英数字、`_`、`.`、`,`、`:`、`/`、`+`、`-`、`%`、全角の算用数字が続く範囲を一つの候補として読み、候補の全体が ASCII の数字二桁のときだけ、同じ文字列の `Inline.tcy` にする。
+そのため、`第12回` の `12` と `12時30分` の `12` と `30` は縦中横になり、`1`、`123`、`3.14`、`x86`、`2026/12`、`12:30`、`１２` は変わらない。
+縦中横の文字列は入力と同じなので、`09` の先頭のゼロも残る。
+書き換えた段落は `Block.inherit` で元の段落の隠れた欄を受け継ぎ、段落スタイルとそのキー、ラベル、言語、段落の原稿位置、残りの文字列を保つ。
+見出し、箇条書き、表のセル、注、コードブロック、インラインの書式を含む段落、既存の縦中横は書き換えない。
+表を受け取ったまま返すので、表は原稿の区切りの行も保つ（[root ADR 0695](adr/0695-preserve-the-source-rule-row-through-emet.md)）。
+見本の原稿は `examples/driver/emet-samples/auto-tcy-digits/` にあり、golem-driver のテストが横組みと縦組みで組んだ意味論 IR を確かめる。
 
 ## プラグイン
 

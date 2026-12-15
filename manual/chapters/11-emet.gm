@@ -637,7 +637,7 @@ filter = "copyright"
 files = ["chapters/01.gm"]
 ```
 
-Golem のリポジトリの [code: extensions/] には、見本のフィルタが三つあります。
+Golem のリポジトリの [code: extensions/] には、糖衣構文の見本のフィルタが三つあります。
 使うファイルをプロジェクトの [code: functions/] に写し、上と同じく [code: \[\[filters\]\]] に書きます。
 
 - [code: number-sugar.emet] の [code: number-sugar] は、[code: ##6##] を [code: \[number-text 6\]] の、[code: ##17:tcy##] を [code: \[number-text 17 style=tcy\]] の呼び出しにします。表記名には [code: kanji]（[code: NumberStyle.Kanji] と同じ）、[code: kanji-digits]（[code: NumberStyle.KanjiDigits] と同じ）、[code: tcy]（[code: NumberStyle.TateChuYoko] と同じ）を書きます。知らない表記名と大きすぎる数は、[code: number-text] と同じエラー（G02162、G02091）になります。数や表記名の形が合わないものは、書いたとおり残して警告（G02350）を出します。
@@ -648,6 +648,12 @@ Golem のリポジトリの [code: extensions/] には、見本のフィルタ�
 ルビ、縦中横、コードブロックの中も書き換えません。
 書き換えた段落、見出し、注は、元のラベルと原稿の位置を受け継ぎます。
 [code: number-sugar] は、組み込みの [code: Inline.call] で [code: number-text] の命令を呼ぶので、[code: number-text] を置き換えたプラグインや [code: @import] の関数も当たります。
+
+同じ [code: extensions/] の [code: auto-tcy-digits.emet] の [code: auto-tcy-digits] は、記法を足さずに縦中横を当てるフィルタです。
+縦組みの本で、書式を含まない段落にある [code: 第12回、09巻] の [code: 12] と [code: 09] のような二桁の算用数字を、[code: \[tcy: …\]] を書かずに縦中横にします。
+一桁と三桁以上の数、[code: 3.14] や [code: 2026/12] や [code: 12:30] の中の数字、全角の数字は書き換えません。
+見出し、箇条書き、表、注、コードブロックの中も書き換えません。
+横組みの本では、何も書き換えません。
 
 フィルタで作れる記法には、限りがあります。
 

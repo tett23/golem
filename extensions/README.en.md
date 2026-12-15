@@ -54,8 +54,8 @@ The command that sets numbers in kanji is in the sample plugin `kansuji`, and th
 
 ### Emet filters
 
-These filters add sugar syntax by rewriting the plain text of the document after the manuscript is evaluated.
-The grammar of the Golem core does not know these notations.
+These filters rewrite the plain text of the document after the manuscript is evaluated.
+The three other than `auto-tcy-digits.emet` add sugar syntax, and the grammar of the Golem core does not know these notations.
 All of them are under the [MIT License](../LICENSE).
 
 | File | What it does | Example in a manuscript | What it leaves as written, with a warning |
@@ -63,6 +63,7 @@ All of them are under the [MIT License](../LICENSE).
 | `number-sugar.emet` | `number-sugar`. `##N##` becomes a call of `[number-text N]`, and `##N:S##` a call of `[number-text N style=S]`. `S` is a name that starts with a lowercase letter, followed by lowercase letters, digits and `-`. An unknown style name (G02162) and a number out of range (G02091) are errors of `number-text` | `令和##6##年` | A form of the number or the style name that does not fit although `##` is followed by a digit (G02350) |
 | `ruby-sugar.emet` | `ruby-sugar`. `base((reading))` becomes a ruby. The base is the longest run of kanji just before `((` | `東京((とうきょう))` | No kanji just before, or an empty reading (G02351) |
 | `emoji-sugar.emet` | `emoji-sugar`. `:name:` in plain text becomes an emoji, as with `emoji`. It uses `emoji.emet` and `emoji-names.emet` | `完成しました :tada:` | A name the table does not have (G02348) |
+| `auto-tcy-digits.emet` | `auto-tcy-digits`. In vertical paragraphs without inline markup, sets standalone pairs of ASCII digits in tate-chu-yoko. It does nothing in horizontal text | `第12回、09巻` | None |
 
 To use a filter, write its file, its name and the manuscripts it applies to in `[[filters]]` of `manifest.toml` ("Usage" below).
 
