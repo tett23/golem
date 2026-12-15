@@ -120,5 +120,34 @@ main =
           codes "\\draw[double, dashed] (0,0) -- (1,0);" @?= ["G08812"]
           codes "\\draw[double, opacity=0.5] (0,0) -- (1,0);" @?= ["G08812"]
           codes "\\draw[double, line cap=round] (0,0) -- (1,0);" @?= ["G08812"]
-          codes "\\draw[double=nosuchswatch] (0,0) -- (1,0);" @?= ["G08814"]
+          codes "\\draw[double=nosuchswatch] (0,0) -- (1,0);" @?= ["G08814"],
+        testCase "root ADR 0692 I1, I2, I3: named arrow endpoints" $ do
+          let forward =
+                T.unlines
+                  [ "\\begin{tikzcd}",
+                    "A \\ar[r, bend left, \"\"{name=U, below}] \\ar[r, bend right, \"\"{name=D, above}] & B \\\\",
+                    "\\ar[from=U, to=D, Rightarrow]",
+                    "\\end{tikzcd}"
+                  ]
+              backward =
+                T.unlines
+                  [ "\\begin{tikzcd}",
+                    "\\ar[from=U, to=D, Rightarrow] \\\\",
+                    "A \\ar[r, bend left, \"\"{name=U, below}] \\ar[r, bend right, \"\"{name=D, above}] & B",
+                    "\\end{tikzcd}"
+                  ]
+          case (compile forward, compile backward) of
+            (Right f1, Right f2) -> do
+              -- Empty named labels emit no LabelItem
+              [l | LabelItem l <- tfItems f1, tlContent l == []] @?= []
+              -- Forward and backward references produce the same number of paths and labels
+              length [() | PathItem _ <- tfItems f1] @?= length [() | PathItem _ <- tfItems f2]
+              length [() | LabelItem _ <- tfItems f1] @?= length [() | LabelItem _ <- tfItems f2]
+            (Left ds, _) -> assertFailure ("forward failed: " <> show ds)
+            (_, Left ds) -> assertFailure ("backward failed: " <> show ds),
+        testCase "root ADR 0692 I4: missing and duplicate endpoints" $ do
+          codes "\\begin{tikzcd} A \\ar[r, from=NoSuch] & B \\end{tikzcd}" @?= ["G08812"]
+          codes "\\begin{tikzcd} A \\ar[from=NoSuch] & B \\end{tikzcd}" @?= ["G08817"]
+          codes "\\begin{tikzcd} A \\ar[r, \"\"{name=U}] \\ar[r, \"\"{name=U}] & B \\end{tikzcd}" @?= ["G08822"]
+          codes "\\begin{tikzcd} A \\ar[r, \"\"{name=rlud}] & B \\end{tikzcd}" @?= ["G08810"]
       ]
