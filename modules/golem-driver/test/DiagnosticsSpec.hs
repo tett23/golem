@@ -489,9 +489,8 @@ noticeTests =
           map withoutInstanceId (nOutputs silencedInfo) @?= map withoutInstanceId (nOutputs loud)
           pure (map diagCode (nDiagnostics loud), [diagCode d | d <- nDiagnostics verbose, diagSeverity d == Info], map fst (nOutputs loud))
         -- a new notice or info must be added to the projects; G03134 is a
-        -- notice of golem new (docs/adr/0273) and G03333 one of golem migrate
-        -- (root ADR 0657), which build nothing
-        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G03333"]) noticeCodes)
+        -- notice of golem new (docs/adr/0273), which builds nothing
+        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (/= DiagnosticCode "G03134") noticeCodes)
         -- G05100 belongs to golem lint, while these projects exercise golem build.
         sort (nub (concatMap (\(_, i, _) -> i) raised)) @?= sort (filter (/= DiagnosticCode "G05100") infoCodes)
         let written = concatMap (\(_, _, w) -> w) raised

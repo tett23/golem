@@ -2013,9 +2013,6 @@ PDF を組むときに出るエラーです。
 = [strong: G03253 [code: \[notes\] の mark-size は使えません。\[character-styles.…\] の size に移します]]
   [code: \[notes\]] の [code: mark-size] を消し、同じ値を印の文字スタイルの [code: size] に書いてください。
   印の文字スタイルは、[code: \[notes\]] の [code: mark-style] に書いた名前で、書いていなければ [code: note-mark] です。
-= [strong: G03333 [code: 同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください]]
-  [code: golem migrate] が、[code: @table-style] と [code: @style] の両方が付いた表を書き換えずに残しました。
-  表のスタイルを決め、[code: @style] 一つにしてください。
 = [strong: G04007 [code: @number … は自動で振られる番号と同じです]]
   見出しやリストの項目の [code: @number] が、書かなくても振られる番号と同じです。
   項目を入れ替えたときに番号が固定されてしまうので、消してください。
