@@ -1,0 +1,455 @@
+{- | PROTOTYPE (proto-math branch): a basic subset of pgfplots read into
+TikZ statements: @\\begin{axis}[...]@ with its box or middle axes, ticks
+(automatic, or listed), tick labels, axis labels, a title, a major grid,
+@\\addplot@ of expressions (domain, samples, samples at, variable),
+parametric pairs and coordinates, marks, the default cycle list for
+@\\addplot+@, @\\addlegendentry@, @\\legend@ and @legend entries@ with
+@legend pos@, and other TikZ statements drawn in the axis's coordinates.
+
+Sizes (PROTOTYPE, from pgfplots' defaults where known): width 240pt and
+height 207pt for the whole axis with its labels, the axis box 45pt and
+35pt smaller unless @scale only axis@; ticks 0.15cm; no enlarged limits
+unless @enlargelimits@ asks.
+-}
+module Golem.Tikz.Plot
+  ( axisSource,
+  )
+where
+
+import Control.Monad (foldM)
+import Data.Char (isSpace)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Tikz.Expr
+import Golem.Tikz.Math (lnD)
+import Golem.Tikz.Text
+
+data Plot = Plot
+  { plStyle :: ![(Text, Maybe Text)],
+    plRuns :: ![[(Double, Double)]],
+    plMarks :: !(Maybe Text),
+    plColor :: !Text,
+    plForget :: !Bool,
+    -- | only marks: the marks without the line
+    plOnlyMarks :: !Bool
+  }
+
+data AxisOpts = AxisOpts
+  { axW :: !Double,
+    axH :: !Double,
+    axScaleOnly :: !Bool,
+    axXMin, axXMax, axYMin, axYMax :: !(Maybe Double),
+    axLines :: !Text,
+    axXLabel, axYLabel, axTitle :: !(Maybe Text),
+    axXTick, axYTick :: !(Maybe [Double]),
+    axXTickLabels, axYTickLabels :: !(Maybe [Text]),
+    axGrid :: !Bool,
+    axLegendPos :: !Text,
+    axLegend :: ![Text],
+    axDomain :: !(Text, Text),
+    axSamples :: !Int,
+    axEqual :: !Bool,
+    axEnlarge :: !Bool,
+    axClip :: !Bool,
+    axJump :: !Bool
+  }
+
+{- | The TikZ statements of an axis: its options and its body, given the
+size of the type and the width of a node's text as set.
+-}
+axisSource :: Double -> (Text -> (Double, Double)) -> Text -> Text -> Either Text Text
+axisSource fs sizeOf o body = do
+  ax <- foldM axisKey defaults (kvs o)
+  (plots, legend0, others) <- foldM (statementOf ax) ([], [], []) (statements body)
+  let legend = if null legend0 then axLegend ax else legend0
+      allPts = concat (concatMap plRuns plots)
+      finite = filter (\(x, y) -> not (isNaN x || isNaN y || isInfinite x || isInfinite y)) allPts
+      dataX = map fst finite
+      dataY = map snd finite
+      span' lo hi = if hi - lo < 1e-9 then (lo - 1, hi + 1) else (lo, hi)
+      (x0, x1) = span' (fromMaybe (minimum (0 : dataX)) (axXMin ax `orIf` nonEmpty dataX minimum)) (fromMaybe (maximum (1 : dataX)) (axXMax ax `orIf` nonEmpty dataX maximum))
+      (y0, y1) = span' (fromMaybe (minimum (0 : dataY)) (axYMin ax `orIf` nonEmpty dataY minimum)) (fromMaybe (maximum (1 : dataY)) (axYMax ax `orIf` nonEmpty dataY maximum))
+      enl lo hi isSet = if axEnlarge ax && not isSet then (lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo)) else (lo, hi)
+      (xa, xb) = enl x0 x1 (maybe False (const True) (axXMin ax))
+      (ya, yb) = enl y0 y1 (maybe False (const True) (axYMin ax))
+      bw0 = if axScaleOnly ax then axW ax else axW ax - 45
+      bh0 = if axScaleOnly ax then axH ax else axH ax - 35
+      (bw, bh) =
+        if axEqual ax
+          then let k = min (bw0 / (xb - xa)) (bh0 / (yb - ya)) in (k * (xb - xa), k * (yb - ya))
+          else (bw0, bh0)
+      sx = bw / (xb - xa)
+      sy = bh / (yb - ya)
+      px x = (x - xa) * sx
+      py y = (y - ya) * sy
+      at x y = "(@" <> num (px x) <> "," <> num (py y) <> ")"
+      xticks = fromMaybe (autoTicks xa xb) (axXTick ax)
+      yticks = fromMaybe (autoTicks ya yb) (axYTick ax)
+      middle = axLines ax == "middle" || axLines ax == "center"
+      leftLines = axLines ax == "left"
+      noLines = axLines ax == "none"
+      xAxisY = if middle then clamp ya yb 0 else ya
+      yAxisX = if middle then clamp xa xb 0 else xa
+      tickLen = 0.15 * cm
+      tickLabel v = "$" <> fmtNum v <> "$"
+      xLabels = case axXTickLabels ax of
+        Just ls -> zip xticks ls
+        Nothing -> [(v, tickLabel v) | v <- xticks, not (middle && abs v < 1e-9 && abs yAxisX < 1e-9)]
+      yLabels = case axYTickLabels ax of
+        Just ls -> zip yticks ls
+        Nothing -> [(v, tickLabel v) | v <- yticks, not (middle && abs v < 1e-9 && abs xAxisY < 1e-9)]
+      gridLines =
+        if axGrid ax
+          then
+            T.concat ["\\draw[gray!30, line width=0.2pt] " <> at v ya <> " -- " <> at v yb <> ";\n" | v <- xticks]
+              <> T.concat ["\\draw[gray!30, line width=0.2pt] " <> at xa v <> " -- " <> at xb v <> ";\n" | v <- yticks]
+          else ""
+      frame
+        | noLines = ""
+        | middle || leftLines =
+            "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] " <> at xa xAxisY <> " -- " <> at' (px xb + 6) (py xAxisY) <> ";\n"
+              <> "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] " <> at yAxisX ya <> " -- " <> at' (px yAxisX) (py yb + 6) <> ";\n"
+        | otherwise = "\\draw[line width=0.4pt] " <> at xa ya <> " rectangle " <> at xb yb <> ";\n"
+      ticks
+        | noLines = ""
+        | middle =
+            T.concat ["\\draw[line width=0.4pt] " <> at' (px v) (py xAxisY - tickLen / 2) <> " -- " <> at' (px v) (py xAxisY + tickLen / 2) <> ";\n" | v <- xticks]
+              <> T.concat ["\\draw[line width=0.4pt] " <> at' (px yAxisX - tickLen / 2) (py v) <> " -- " <> at' (px yAxisX + tickLen / 2) (py v) <> ";\n" | v <- yticks]
+        | otherwise =
+            T.concat ["\\draw[line width=0.4pt] " <> at' (px v) 0 <> " -- " <> at' (px v) tickLen <> ";\n" | v <- xticks]
+              <> T.concat ["\\draw[line width=0.4pt] " <> at' 0 (py v) <> " -- " <> at' tickLen (py v) <> ";\n" | v <- yticks]
+              <> ( if leftLines
+                     then ""
+                     else
+                       T.concat ["\\draw[line width=0.4pt] " <> at' (px v) bh <> " -- " <> at' (px v) (bh - tickLen) <> ";\n" | v <- xticks]
+                         <> T.concat ["\\draw[line width=0.4pt] " <> at' bw (py v) <> " -- " <> at' (bw - tickLen) (py v) <> ";\n" | v <- yticks]
+                 )
+      -- pgfplots' tick labels: TikZ nodes at the tick on the axis line, anchored north (x) and east (y), with
+      -- TikZ's default inner sep (0.3333em) and outer sep (half of the 0.4pt line); no shift
+      labelYAt = if middle then py xAxisY else 0
+      labelXAt = if middle then px yAxisX else 0
+      outerSep = 0.2
+      innerSep = fs / 3
+      shownX = [(v, l) | (v, l) <- xLabels, v >= xa - 1e-9, v <= xb + 1e-9]
+      shownY = [(v, l) | (v, l) <- yLabels, v >= ya - 1e-9, v <= yb + 1e-9]
+      tickLabels =
+        T.concat ["\\node[anchor=north, outer sep=" <> num outerSep <> "pt] at " <> at' (px v) labelYAt <> " {" <> l <> "};\n" | (v, l) <- shownX]
+          <> T.concat ["\\node[anchor=east, outer sep=" <> num outerSep <> "pt] at " <> at' labelXAt (py v) <> " {" <> l <> "};\n" | (v, l) <- shownY]
+      -- pgfplots' ticklabel cs (compat 1.3 and later, labels near ticks): the outer edge of the tick label nodes,
+      -- the tallest x tick label below the x axis and the widest y tick label left of the y axis
+      tallest = maximum (0 : [snd (sizeOf l) | (_, l) <- shownX])
+      widest = maximum (0 : [fst (sizeOf l) | (_, l) <- shownY])
+      xTickEdge = if null shownX then 0 else outerSep + tallest + 2 * innerSep
+      yTickEdge = if null shownY then 0 else outerSep + widest + 2 * innerSep
+      axisLabels =
+        maybe "" (\l -> if middle then "\\node[anchor=west] at " <> at' (px xb + 8) (py xAxisY) <> " {" <> l <> "};\n" else "\\node[anchor=north, outer sep=" <> num outerSep <> "pt] at " <> at' (bw / 2) (negate xTickEdge) <> " {" <> l <> "};\n") (axXLabel ax)
+          <> maybe "" (\l -> if middle then "\\node[anchor=south] at " <> at' (px yAxisX) (py yb + 8) <> " {" <> l <> "};\n" else "\\node[anchor=south, rotate=90, outer sep=" <> num outerSep <> "pt] at " <> at' (negate yTickEdge) (bh / 2) <> " {" <> l <> "};\n") (axYLabel ax)
+          <> maybe "" (\l -> "\\node[anchor=south] at " <> at' (bw / 2) (bh + 4) <> " {" <> l <> "};\n") (axTitle ax)
+      plotSrc pl =
+        let styleT = T.intercalate ", " (map kvText (plStyle pl))
+            runSrc run = "plot coordinates {" <> T.unwords [at x y | (x, y) <- run] <> "}"
+            line = if null (plRuns pl) || plOnlyMarks pl then "" else "\\draw[" <> styleT <> "] " <> T.unwords (map runSrc (filter (not . null) (plRuns pl))) <> ";\n"
+            marks = case plMarks pl of
+              Nothing -> ""
+              Just m -> T.concat [markAt m (plColor pl) (px x) (py y) | (x, y) <- concat (plRuns pl), x >= xa - 1e-9, x <= xb + 1e-9, y >= ya - 1e-9, y <= yb + 1e-9]
+         in line <> marks
+      plotsSrc = T.concat (map plotSrc (reverse plots))
+      clipped =
+        if axClip ax
+          then "\\begin{scope}\\clip " <> at xa ya <> " rectangle " <> at xb yb <> ";\n" <> plotsSrc <> "\\end{scope}\n"
+          else plotsSrc
+      othersSrc =
+        if null others
+          then ""
+          else
+            "\\begin{scope}[x={(" <> num sx <> "pt,0pt)}, y={(0pt," <> num sy <> "pt)}, shift={(" <> num (negate (xa * sx)) <> "pt," <> num (negate (ya * sy)) <> "pt)}]\n"
+              <> T.concat [s <> ";\n" | s <- reverse others]
+              <> "\\end{scope}\n"
+      legendPlots = filter (not . plForget) (reverse plots)
+      legendSrc
+        | null legend = ""
+        | otherwise =
+            let (anchor, lx, ly) = case axLegendPos ax of
+                  "north west" -> ("north west", 0.03 * bw, 0.97 * bh)
+                  "south west" -> ("south west", 0.03 * bw, 0.03 * bh)
+                  "south east" -> ("south east", 0.97 * bw, 0.03 * bh)
+                  "outer north east" -> ("north west", bw + 6, bh)
+                  _ -> ("north east", 0.97 * bw, 0.97 * bh)
+                rows = [(i, e) | (i, e) <- zip [1 :: Int ..] legend, i <= length legendPlots]
+                cells = T.concat ["|[minimum width=0.6cm, minimum height=0.8em, inner sep=0pt]| & " <> e <> " \\\\ " | (_, e) <- rows]
+                samples =
+                  T.concat
+                    [ ( if plOnlyMarks pl
+                          then ""
+                          else "\\draw[" <> T.intercalate ", " (map kvText (filter (not . isPlotOnly . fst) (plStyle pl))) <> "] (golemlegend-" <> T.pack (show i) <> "-1.west) -- (golemlegend-" <> T.pack (show i) <> "-1.east);\n"
+                      )
+                        <> maybe "" (\m -> "\\path (golemlegend-" <> T.pack (show i) <> "-1.center) coordinate (golemlegendmark" <> T.pack (show i) <> ");\n" <> markAtName m (plColor pl) ("golemlegendmark" <> T.pack (show i))) (plMarks pl)
+                    | ((i, _), pl) <- zip rows legendPlots
+                    ]
+             in "\\matrix[matrix of nodes, draw, fill=white, line width=0.4pt, inner sep=2pt, column sep=3pt, row sep=1pt, nodes={anchor=base west, inner sep=1.5pt}, anchor="
+                  <> anchor
+                  <> "] (golemlegend) at "
+                  <> at' lx ly
+                  <> " {"
+                  <> cells
+                  <> "};\n"
+                  <> samples
+  pure (gridLines <> clipped <> frame <> ticks <> tickLabels <> axisLabels <> othersSrc <> legendSrc)
+  where
+    defaults = AxisOpts 240 207 False Nothing Nothing Nothing Nothing "box" Nothing Nothing Nothing Nothing Nothing Nothing Nothing False "north east" [] ("-5", "5") 101 False False True False
+    orIf a b = maybe b Just a
+    nonEmpty xs f = if null xs then Nothing else Just (f xs)
+    clamp lo hi v = max lo (min hi v)
+    at' x y = "(@" <> num x <> "," <> num y <> ")"
+    num x = T.pack (show x)
+    kvs t = [(T.strip k, if T.null v then Nothing else Just (T.strip (T.drop 1 v))) | item <- topSplit ',' t, not (T.null (T.strip item)), let (k, v) = breakEq item]
+    breakEq item = case topBreak '=' item of
+      Just (k, v) -> (k, "=" <> v)
+      Nothing -> (item, "")
+    kvText (k, v) = maybe k (\x -> k <> "=" <> x) v
+    hasKey ps k = any ((== k) . fst) ps
+    unbrace x0 =
+      let x = T.strip x0
+       in if "{" `T.isPrefixOf` x && "}" `T.isSuffixOf` x then T.strip (T.dropEnd 1 (T.drop 1 x)) else x
+    numOf t = evalNumber Map.empty (unbrace t)
+    dimOf t = (\(v, u) -> if u then v else v * cm) <$> evalExpr Map.empty (unbrace t)
+    listOf t = case T.strip (unbrace t) of
+      "\\empty" -> Right []
+      "" -> Right []
+      x -> traverse (evalNumber Map.empty) =<< expandRange x
+    expandRange x =
+      let items = map T.strip (topSplit ',' x)
+       in case break (== "...") items of
+            (before, "..." : after) -> do
+              nums <- traverse (evalNumber Map.empty) before
+              end <- maybe (Left "pgfplots の ... の後に終わりがありません") (evalNumber Map.empty) (case after of e : _ -> Just e; [] -> Nothing)
+              let (a, step) = case reverse nums of
+                    b : a' : _ -> (b, b - a')
+                    [b] -> (b, 1)
+                    [] -> (0, 1)
+                  range = takeWhile (<= end + 1e-9) [a + step * fromIntegral k | k <- [1 :: Int ..]]
+              pure (map showNum (nums <> range))
+            _ -> pure items
+    axisKey ax (k, mv) =
+      let v = fromMaybe "" mv
+       in case k of
+            "width" -> (\x -> ax {axW = x}) <$> dimOf v
+            "height" -> (\x -> ax {axH = x}) <$> dimOf v
+            "scale only axis" -> pure ax {axScaleOnly = True}
+            "xmin" -> (\x -> ax {axXMin = Just x}) <$> numOf v
+            "xmax" -> (\x -> ax {axXMax = Just x}) <$> numOf v
+            "ymin" -> (\x -> ax {axYMin = Just x}) <$> numOf v
+            "ymax" -> (\x -> ax {axYMax = Just x}) <$> numOf v
+            "axis lines" -> pure ax {axLines = v}
+            "axis lines*" -> pure ax {axLines = v}
+            "axis x line" -> pure ax {axLines = v}
+            "axis y line" -> pure ax {axLines = v}
+            "xlabel" -> pure ax {axXLabel = Just (unbrace v)}
+            "ylabel" -> pure ax {axYLabel = Just (unbrace v)}
+            "title" -> pure ax {axTitle = Just (unbrace v)}
+            "xtick" -> (\xs -> ax {axXTick = Just xs}) <$> listOf v
+            "ytick" -> (\xs -> ax {axYTick = Just xs}) <$> listOf v
+            "xticklabels" -> pure ax {axXTickLabels = Just (map T.strip (topSplit ',' (unbrace v)))}
+            "yticklabels" -> pure ax {axYTickLabels = Just (map T.strip (topSplit ',' (unbrace v)))}
+            "grid" -> pure ax {axGrid = v /= "none"}
+            "xmajorgrids" -> pure ax {axGrid = True}
+            "ymajorgrids" -> pure ax {axGrid = True}
+            "legend pos" -> pure ax {axLegendPos = v}
+            "legend entries" -> pure ax {axLegend = map T.strip (topSplit ',' (unbrace v))}
+            "domain" -> case topSplit ':' v of
+              [a, b] -> pure ax {axDomain = (a, b)}
+              _ -> Left ("pgfplots の domain は a:b と書きます: " <> v)
+            "samples" -> (\x -> ax {axSamples = round x}) <$> numOf v
+            "axis equal" -> pure ax {axEqual = True}
+            "axis equal image" -> pure ax {axEqual = True}
+            "enlargelimits" -> pure ax {axEnlarge = v /= "false"}
+            "clip" -> pure ax {axClip = v /= "false"}
+            "unbounded coords" -> pure ax {axJump = v == "jump"}
+            "compat" -> pure ax
+            "tick align" -> pure ax
+            "minor tick num" -> pure ax
+            "legend style" -> pure ax
+            _ -> Left ("pgfplots のオプションを知りません: " <> k)
+    statements t = filter (not . T.null) (map T.strip (splitStatements t))
+    splitStatements t = go' "" (T.unpack t) (0 :: Int)
+      where
+        go' acc s depth = case s of
+          [] -> [T.pack (reverse acc)]
+          ';' : more | depth == 0 -> T.pack (reverse acc) : go' "" more depth
+          c : more | c `elem` ("{[(" :: String) -> go' (c : acc) more (depth + 1)
+          c : more | c `elem` ("}])" :: String) -> go' (c : acc) more (depth - 1)
+          c : more -> go' (c : acc) more depth
+    statementOf ax (plots, legend, others) s
+      | Just _ <- T.stripPrefix "\\addplot3" s =
+          Left "G08820: 三次元プロットは範囲外です"
+      | Just rest <- T.stripPrefix "\\addplot" s = do
+          pl <- addplot ax (length plots) rest
+          pure (pl : plots, legend, others)
+      -- \\addlegendentry and \\legend are macros: they end at their argument, a ; after them is not needed
+      | Just rest <- T.stripPrefix "\\addlegendentry" s = do
+          (e, after) <- braced (T.stripStart (snd (bracket (T.stripStart rest))))
+          foldM (statementOf ax) (plots, legend <> [e], others) (statements after)
+      | Just rest <- T.stripPrefix "\\legend" s = do
+          (e, after) <- braced (T.stripStart rest)
+          foldM (statementOf ax) (plots, legend <> map T.strip (topSplit ',' e), others) (statements after)
+      | otherwise = pure (plots, legend, s : others)
+    addplot ax n rest0 = do
+      let (plus, rest1) = case T.stripPrefix "+" (T.stripStart rest0) of
+            Just r -> (True, T.stripStart r)
+            Nothing -> (False, T.stripStart rest0)
+          (o, rest2) = bracket rest1
+          own = kvs o
+          cycleStyle = if plus then cycleList !! (n `mod` length cycleList) else []
+          style0 = cycleStyle <> own
+          onlyMarks = style0 `hasKey` "only marks"
+          markOf = case [m | ("mark", Just m) <- style0] of
+            [] -> if onlyMarks then Just "*" else Nothing
+            ms -> if T.strip (last ms) == "none" then Nothing else Just (last ms)
+          noMarks = any ((`elem` ["no marks", "no markers"]) . fst) style0
+          colorOf' = case [c | (c, Nothing) <- style0, isColorName c] <> [c | ("color", Just c) <- style0] of
+            [] -> "black"
+            cs -> last cs
+          variable = case [x | ("variable", Just x) <- style0] of
+            x : _ -> fromMaybe x (T.stripPrefix "\\" x)
+            [] -> "x"
+          dom = case [d | ("domain", Just d) <- style0] of
+            d : _ -> case topSplit ':' d of
+              [a, b] -> (a, b)
+              _ -> axDomain ax
+            [] -> axDomain ax
+          samplesE = case [s | ("samples", Just s) <- style0] of
+            s : _ -> do
+              v <- numOf s
+              let k = round v :: Int
+              if fromIntegral k /= v || k < 2 || k > 65535
+                then Left ("G08821: samples は 2 以上 65535 以下の整数で指定します: " <> s)
+                else pure k
+            [] -> pure (axSamples ax)
+          jump = axJump ax || any (\(k, v) -> k == "unbounded coords" && v == Just "jump") style0
+          restrictY = case [d | ("restrict y to domain", Just d) <- style0] of
+            d : _ -> case topSplit ':' d of
+              [a, b] -> either (const Nothing) Just ((,) <$> evalNumber Map.empty a <*> evalNumber Map.empty b)
+              _ -> Nothing
+            [] -> Nothing
+          lineStyle = [("draw", Nothing), ("line width", Just "0.4pt")] <> filter (not . isPlotOnly . fst) style0
+      xs <- case [s | ("samples at", Just s) <- style0] of
+        s : _ -> listOf s
+        [] -> do
+          a <- evalNumber Map.empty (fst dom)
+          b <- evalNumber Map.empty (snd dom)
+          k <- samplesE
+          pure [a + (b - a) * fromIntegral i / fromIntegral (k - 1) | i <- [0 .. k - 1]]
+      pts <- dataOf variable xs (T.stripStart rest2)
+      missingSemicolon (T.stripStart rest2)
+      let restricted = case restrictY of
+            Just (lo, hi) -> [(x, if y < lo || y > hi then 0 / 0 else y) | (x, y) <- pts]
+            Nothing -> pts
+          bad (x, y) = isNaN x || isNaN y || isInfinite x || isInfinite y
+          runs = if jump then splitRuns bad restricted else [filter (not . bad) restricted]
+      pure (Plot lineStyle runs (if noMarks then Nothing else markOf) colorOf' (any ((== "forget plot") . fst) style0) onlyMarks)
+    splitRuns bad ps = filter (not . null) (go' ps)
+      where
+        go' xs = case break bad xs of
+          (a, []) -> [a]
+          (a, _ : more) -> a : go' more
+    -- a command after a plot's data is a next statement whose ; is missing: pgfplots stops there too
+    missingSemicolon t =
+      let after = case T.uncons t of
+            Just ('{', _) -> either (const "") snd (braced t)
+            Just ('(', _) -> either (const "") snd (coordText t)
+            _ -> case T.breakOn "{" t of
+              (_, b) | not (T.null b) -> either (const "") snd (braced b)
+              _ -> ""
+          next = T.stripStart after
+       in case T.uncons next of
+            Just ('\\', _)
+              | not (any (`T.isPrefixOf` next) ["\\closedcycle"]) ->
+                  Left ("G08810: pgfplots の \\addplot の後に ; がありません: " <> T.take 30 next)
+            _ -> Right ()
+    isColorName c = c `elem` ["black", "red", "blue", "green", "cyan", "magenta", "yellow", "gray", "orange", "purple", "brown", "teal", "violet", "olive", "darkgray", "lightgray"] || "!" `T.isInfixOf` c
+    dataOf var xs t
+      | Just r <- T.stripPrefix "coordinates" t = do
+          (list, _) <- braced (T.stripStart r)
+          coordsIn list
+      | Just _ <- T.stripPrefix "table" t =
+          Left "G08819: 外部データの読み込みは範囲外です"
+      | Just ('{', _) <- T.uncons t = do
+          (e, _) <- braced t
+          traverse (\x -> (x,) <$> evalOr (Map.fromList [(var, x)]) e) xs
+      | Just ('(', _) <- T.uncons t = do
+          (c, _) <- coordText t
+          case topSplit ',' c of
+            [a, b] -> traverse (\x -> (,) <$> evalOr (Map.fromList [(var, x)]) a <*> evalOr (Map.fromList [(var, x)]) b) xs
+            _ -> Left ("pgfplots の座標を読めません: " <> c)
+      | otherwise = Left ("pgfplots の \\addplot を読めません: " <> T.take 30 t)
+    -- a value that is not a number (sqrt of a negative) is NaN, which breaks the plot
+    evalOr vars e = case evalExpr vars (unbrace e) of
+      Right (v, _) -> Right v
+      Left err -> Left err
+    row l = case map (\w -> reads (T.unpack w) :: [(Double, String)]) (T.words l) of
+      [[(x, "")], [(y, "")]] -> Just (x, y)
+      _ -> Nothing
+    coordsIn list = case T.uncons (T.stripStart list) of
+      Nothing -> pure []
+      Just _ -> do
+        (c, rest) <- coordText (T.stripStart list)
+        p <- case topSplit ',' c of
+          [a, b] -> (,) <$> evalNumber Map.empty a <*> evalNumber Map.empty b
+          _ -> Left ("pgfplots の座標を読めません: " <> c)
+        (p :) <$> coordsIn rest
+    markAt m col x y = markAtName m col ("@" <> num x <> "," <> num y)
+    markAtName m col c =
+      let size = 2
+          pos = "(" <> c <> ")"
+       in case T.strip m of
+            "*" -> "\\fill[" <> col <> "] " <> pos <> " circle (" <> num size <> "pt);\n"
+            "o" -> "\\draw[" <> col <> ", line width=0.4pt] " <> pos <> " circle (" <> num size <> "pt);\n"
+            "square*" -> "\\fill[" <> col <> "] ([shift={(-" <> num size <> "pt,-" <> num size <> "pt)}]" <> c <> ") rectangle ([shift={(" <> num size <> "pt," <> num size <> "pt)}]" <> c <> ");\n"
+            "square" -> "\\draw[" <> col <> ", line width=0.4pt] ([shift={(-" <> num size <> "pt,-" <> num size <> "pt)}]" <> c <> ") rectangle ([shift={(" <> num size <> "pt," <> num size <> "pt)}]" <> c <> ");\n"
+            "x" -> "\\draw[" <> col <> ", line width=0.4pt] ([shift={(-2pt,-2pt)}]" <> c <> ") -- ([shift={(2pt,2pt)}]" <> c <> ") ([shift={(-2pt,2pt)}]" <> c <> ") -- ([shift={(2pt,-2pt)}]" <> c <> ");\n"
+            "+" -> "\\draw[" <> col <> ", line width=0.4pt] ([shift={(-2pt,0pt)}]" <> c <> ") -- ([shift={(2pt,0pt)}]" <> c <> ") ([shift={(0pt,2pt)}]" <> c <> ") -- ([shift={(0pt,-2pt)}]" <> c <> ");\n"
+            "diamond*" -> "\\fill[" <> col <> "] ([shift={(0pt,2.5pt)}]" <> c <> ") -- ([shift={(2pt,0pt)}]" <> c <> ") -- ([shift={(0pt,-2.5pt)}]" <> c <> ") -- ([shift={(-2pt,0pt)}]" <> c <> ") -- cycle;\n"
+            _ -> "\\fill[" <> col <> "] " <> pos <> " circle (" <> num size <> "pt);\n"
+    cycleList =
+      [ [("blue", Nothing), ("mark", Just "*")],
+        [("red", Nothing), ("mark", Just "square*")],
+        [("brown!60!black", Nothing), ("mark", Just "o")],
+        [("black", Nothing), ("mark", Just "x")],
+        [("blue", Nothing), ("mark", Just "diamond*")],
+        [("red", Nothing), ("densely dashed", Nothing), ("mark", Just "*")]
+      ]
+    autoTicks lo hi =
+      let raw = (hi - lo) / 5
+          mag = 10 ^^ (floor (lnD raw / lnD 10) :: Integer)
+          nrm = raw / mag
+          step = (if nrm < 1.5 then 1 else if nrm < 3 then 2 else if nrm < 7 then 5 else 10) * mag
+          first = fromIntegral (ceiling (lo / step - 1e-9) :: Integer) * step
+       in takeWhile (<= hi + 1e-9) [first + step * fromIntegral i | i <- [0 :: Int ..]]
+    fmtNum v
+      | abs (v - fromIntegral (round v :: Integer)) < 1e-9 = let i = round v :: Integer in if i < 0 then "-" <> T.pack (show (abs i)) else T.pack (show i)
+      | otherwise =
+          let s = T.pack (show (fromIntegral (round (v * 100) :: Integer) / 100 :: Double))
+           in if "-" `T.isPrefixOf` s then "-" <> T.drop 1 s else s
+
+-- | The keys of a plot that are not TikZ's.
+isPlotOnly :: Text -> Bool
+isPlotOnly k =
+  k
+    `elem` [ "mark",
+             "mark size",
+             "mark options",
+             "only marks",
+             "no marks",
+             "no markers",
+             "domain",
+             "samples",
+             "samples at",
+             "variable",
+             "unbounded coords",
+             "restrict y to domain",
+             "restrict x to domain",
+             "forget plot"
+           ]
+    || T.all isSpace k
