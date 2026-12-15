@@ -1,0 +1,2 @@
+pub inline hello :: String -> Inlines
+hello name = Inline.text (name ++ "さん、こんにちは")

@@ -1,0 +1,6 @@
+-- 挨拶の文を作る
+greeting :: String -> String
+greeting name = "Hello, " ++ name ++ "!"
+
+main :: String
+main = greeting "Emet"

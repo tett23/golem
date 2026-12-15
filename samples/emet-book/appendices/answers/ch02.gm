@@ -1,0 +1,28 @@
+@nonumber
+@notoc
+## 第2章　インストールと自前のビルド
+
+@style answer-head
+演習 2.1（[ref-page ex-02-1]ページ）
+
+[code: emet] は、まず libpeghs を探します。
+[code: LIBPEGHS] と [code: PEGHS_LIB_DIR] が無いので、実行ファイルの隣とその下の [code: shared/]、[code: $HOME/.local/lib]、macOS では [code: /opt/homebrew/lib]、[code: /usr/local/lib]、OS の標準の検索の順に探します。
+このどこにも libpeghs が無いときにだけ、[code: PEG_HS] が指す [code: peg-hs] を子プロセスとして起動して解析します。
+既定の場所のどこかに libpeghs があれば、[code: PEG_HS] を設定していても libpeghs が使われます。
+
+@style answer-head
+演習 2.2（[ref-page ex-02-2]ページ）
+
+[code: emet lint] は、[code: PATH] の [code: peg-hs] を使わず、E01014 の診断を出して終了コード 1 で終わります。
+[code: LIBPEGHS] を明示したのに読めないときは、ほかの手段に切り替えないと決められているからです。
+切り替えてしまうと、利用者は設定の誤りに気付かないまま、意図していない版の peg-hs で解析した結果を受け取ることになります。
+誤りがその場で E01014 として現れるので、利用者は [code: LIBPEGHS] の値を直せばよいと分かります。
+
+@style answer-head
+演習 2.3（[ref-page ex-02-3]ページ）
+
+tett23/emet は版の番号を [code: 0.1.0] のまま開発を進めているので、どのコミットからビルドしても [code: emet --version] は [code: emet 0.1.0] を表示します。
+代わりの確かめ方の一つは、main にだけある機能を使ってみることです。
+REPL で [code: words "a b  c"] を評価して [code: \["a", "b", "c"\]] が返れば、少なくとも [code: words] を足した後の版です（本文の「同じ 0.1.0 を名乗る二つの emet」の例）。
+[code: emet test --format ai] が受け付けられるか、[code: emet lsp] の [code: initialize] の応答に [code: inlayHintProvider] があるかでも見分けられます。
+もう一つは、自分でビルドしたときに、ビルドしたリポジトリで [code: git log -1] を実行してコミットを記録しておくことです。

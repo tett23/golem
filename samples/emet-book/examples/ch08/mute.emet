@@ -1,0 +1,7 @@
+import std::Console
+
+pub silent :: Int
+silent = handle Console.print "hi" with {
+  return _ -> 1
+  Console.print _ -> resume ()
+}

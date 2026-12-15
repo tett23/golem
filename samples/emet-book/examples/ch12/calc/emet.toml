@@ -1,0 +1,8 @@
+[package]
+name = "calc"
+version = "0.1.0"
+entry = "src/main.emet"
+
+[test]
+timeout_ms = 2000
+doctests = true

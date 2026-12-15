@@ -1,0 +1,5 @@
+@import functions/price.emet * as p
+
+# 見本
+
+本は[p.tax-included 1000]、弁当は[p.tax-included 1000 rate=8]です。

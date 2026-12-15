@@ -1,0 +1,16 @@
+@import functions/book.emet * as book
+
+# 見本
+
+本体は[book.tax-included 1000]、送料は[book.tax-included 500 tax=false]です。
+
+[book.tags "、" 組版 校正 製本]
+
+[book.boxed: 校了]
+
+合計は[= book.total([1200, 800, 450])]円です。
+
+@book.note-box 注意
+  本体の段落です。
+
+@book.word-table

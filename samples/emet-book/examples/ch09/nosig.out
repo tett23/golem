@@ -1,0 +1,12 @@
+error[E01005]: missing top-level type signature for `triple`
+  --> nosig.emet:4:1
+  |
+4 | triple n = n * 3
+  | ^^^^^^^^^^^^^^^^
+
+warning[E07103]: unused private function `triple`
+  --> nosig.emet:4:1
+  |
+4 | triple n = n * 3
+  | ^^^^^^^^^^^^^^^^
+  = help: remove the unused declaration or export `triple` with `pub`

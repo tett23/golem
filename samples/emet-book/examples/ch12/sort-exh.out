@@ -1,0 +1,4 @@
+[FAIL] length/small
+  exhaustive counterexample `[0, 0]`: expected 2, but got 1
+
+Summary (seed=1, jobs=1): 0 passed, 1 failed, 0 skipped (1 total)

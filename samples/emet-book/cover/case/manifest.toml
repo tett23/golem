@@ -1,0 +1,17 @@
+chapters = ["case.gm"]
+
+[metadata]
+id = "urn:uuid:5e0d3c1a-7b2f-4c8e-9a61-e3e7b00c0b0e"
+title = "Emet プログラミング入門（表紙）"
+language = "ja"
+date = 2026-12-15
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

@@ -1,0 +1,9 @@
+import std::Test::Golden
+import std::File
+
+writeOut :: Unit -> <Fail, Rand, Trace, File, Dir, Path> Unit
+writeOut () = File.write "render.actual" (String.join ", " ["a", "b", "c"])
+
+goldenTests :: TestTree
+goldenTests =
+  goldenVsFile "render" "render.golden" "render.actual" writeOut

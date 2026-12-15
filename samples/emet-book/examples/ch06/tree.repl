@@ -1,0 +1,5 @@
+import tree::*
+fromList [2, 1, 3]
+toList (fromList [5, 2, 8, 1, 9, 2])
+depth (fromList [1, 2, 3, 4])
+:type toList

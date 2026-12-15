@@ -1,0 +1,5 @@
+12502500
+error[E04101]: non-tail call depth limit exceeded
+  --> <eval>:1:1
+500000500000
+False

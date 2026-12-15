@@ -1,0 +1,9 @@
+pub data Shape = Circle Rat | Rect Rat Rat deriving (Eq, Show)
+
+pub area :: Shape -> Rat
+area (Circle r) = 3 * r * r
+area (Rect w h) = w * h
+
+pub isSquare :: Shape -> Bool
+isSquare (Rect w h) = w == h
+isSquare _ = False

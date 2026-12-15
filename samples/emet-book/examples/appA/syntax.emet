@@ -1,0 +1,35 @@
+import std::List                  -- List.sort のように修飾して使う
+import std::Map::*                -- すべてを修飾なしで使う
+import std::String::{split, join} -- 選んだ名前だけを使う
+
+pub data Shape = Circle Rat | Rect Rat Rat deriving (Eq, Show)
+
+pub data Person = Person { name :: String, age :: Nat }
+
+pub data Expr a where {
+  Lit :: Int -> Expr Int
+  IsZero :: Expr Int -> Expr Bool
+}
+
+pub type Name = String
+
+pub class Container f where {
+  vacant :: f a
+}
+
+pub effect Ask { ask :: Unit -> Int }
+
+pub area :: Shape -> Rat
+area s = case s of {
+  Circle r -> 3 * r * r
+  Rect w h -> w * h
+}
+
+pub sign :: Int -> Int
+sign n
+  | n > 0 = 1
+  | n < 0 = -1
+  | otherwise = 0
+
+pub uses :: String -> Int
+uses csv = 2 * (List.length (split "," (join "," [csv]))) + size (fromList [(1, csv)])

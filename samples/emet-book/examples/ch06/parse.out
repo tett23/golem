@@ -1,0 +1,4 @@
+[Right 120, Left "zero pages", Left "not a number: abc"]
+100
+42
+["zero pages", "not a number: abc"]

@@ -1,0 +1,6 @@
+E01001: Invalid source encoding or line ending
+E01002: Unterminated string or character literal
+E01003: Invalid numeric literal format
+E01004: Disallowed reserved keyword
+E01005: Missing top-level type signature
+80

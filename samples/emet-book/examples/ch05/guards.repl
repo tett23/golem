@@ -1,0 +1,3 @@
+import guards::*
+map classify [-5, 0, 7]
+map fizz [3, 5, 7, 15]

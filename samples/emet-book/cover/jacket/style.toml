@@ -1,0 +1,177 @@
+# カバー（ジャケット）。左から、裏の袖 80 mm、表4 182 mm、背 13.5 mm、表1 182 mm、表の袖 80 mm。
+# 本文の判型は 182 × 232 mm。背幅は、本文 257 ページを紙 1 枚 0.1 mm で数えた 12.85 mm に表紙の板紙の 0.5 mm を足し、13.5 mm に丸めた。
+[page]
+size = { width = "537.5mm", height = "232mm" }
+writing-mode = "horizontal"
+layout = "single"
+bleed = "3mm"
+
+[page.grid]
+font-size = "37.984pt"
+characters = 40
+lines = 15
+line-pitch = "43.8pt"
+alignment = "free"
+position = { top = "0mm", left = "0mm" }
+
+[fonts.body]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.serif]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color.swatches]
+night = { cmyk = [100, 90, 20, 45] }
+deep = { cmyk = [95, 60, 30, 20] }
+teal = { cmyk = [85, 0, 45, 5] }
+sky = { cmyk = [45, 10, 0, 0] }
+mist = { cmyk = [20, 5, 5, 0] }
+paper = { cmyk = [0, 0, 0, 0] }
+grid = { cmyk = [60, 45, 0, 30] }
+
+[character-styles.light]
+color = "paper"
+
+[character-styles.glow]
+color = "sky"
+
+[paragraph-styles.body]
+size = "9pt"
+line-pitch = "15pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[paragraph-styles.title]
+font = "heading"
+size = "34pt"
+line-pitch = "42pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[paragraph-styles.subtitle]
+font = "body"
+size = "11pt"
+line-pitch = "16pt"
+regex-styles = [{ pattern = '.+', style = "glow" }]
+
+[paragraph-styles.author]
+font = "heading"
+size = "12pt"
+line-pitch = "16pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[paragraph-styles.spine]
+font = "heading"
+size = "12pt"
+line-pitch = "14pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[paragraph-styles.spine-small]
+font = "body"
+size = "8pt"
+line-pitch = "10pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[paragraph-styles.blurb]
+font = "serif"
+size = "9.5pt"
+line-pitch = "16pt"
+regex-styles = [{ pattern = '.+', style = "light" }]
+
+[gradients.night]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "238mm"]
+stops = [{ at = 0, color = "night" }, { at = 1, color = "deep" }]
+
+[gradients.band]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "238mm"]
+stops = [{ at = 0, color = "teal" }, { at = 1, color = "deep" }]
+
+[paths.ground]
+path = "M -3 -3 L 540.5 -3 L 540.5 235 L -3 235 Z"
+fill = "gradient:night"
+
+[paths.spine-band]
+path = "M 262 -3 L 275.5 -3 L 275.5 235 L 262 235 Z"
+fill = "gradient:band"
+
+[frames.title]
+x = "291.5mm"
+y = "150mm"
+width = "160mm"
+height = "40mm"
+paragraph-style = "title"
+
+[frames.subtitle]
+x = "291.5mm"
+y = "192mm"
+width = "160mm"
+height = "12mm"
+paragraph-style = "subtitle"
+
+[frames.author]
+x = "291.5mm"
+y = "210mm"
+width = "160mm"
+height = "8mm"
+paragraph-style = "author"
+
+[frames.spine-title]
+x = "264.75mm"
+y = "18mm"
+width = "10mm"
+height = "150mm"
+writing-mode = "vertical"
+paragraph-style = "spine"
+
+[frames.spine-foot]
+x = "264.75mm"
+y = "190mm"
+width = "10mm"
+height = "34mm"
+writing-mode = "vertical"
+paragraph-style = "spine-small"
+
+[frames.back-title]
+x = "95mm"
+y = "190mm"
+width = "152mm"
+height = "12mm"
+paragraph-style = "author"
+
+[frames.back-publisher]
+x = "95mm"
+y = "205mm"
+width = "152mm"
+height = "8mm"
+paragraph-style = "spine-small"
+
+[frames.blurb]
+x = "95mm"
+y = "140mm"
+width = "152mm"
+height = "40mm"
+paragraph-style = "blurb"
+
+[frames.flap]
+x = "467.5mm"
+y = "30mm"
+width = "60mm"
+height = "180mm"
+paragraph-style = "blurb"
+
+[masters.jacket]
+paths = ["ground", "spine-band"]

@@ -1,0 +1,30 @@
+pub effect Choose {
+  choose :: Unit -> Bool
+}
+
+pub coin :: Unit -> <Choose> Int
+coin () = perform Choose.choose () ? 1 : 0
+
+pub pair :: Unit -> <Choose> (Int, Int)
+pair () = (coin (), coin ())
+
+pub allResults :: List (Int, Int)
+allResults = handle pair () with {
+  return r -> [r]
+  Choose.choose _ -> resume True ++ resume False
+}
+
+pub firstOnly :: (Int, Int)
+firstOnly = handle pair () with {
+  Choose.choose _ -> resume True
+}
+
+pub safeDiv :: Int -> Int -> <Fail> Int
+safeDiv _ 0 = perform Fail.fail "division by zero"
+safeDiv a b = div a b
+
+pub tryDiv :: Int -> Int -> Maybe Int
+tryDiv a b = handle safeDiv a b with {
+  return r -> Just r
+  Fail.fail _ -> Nothing
+}

@@ -1,0 +1,20 @@
+pub effect Ask {
+  ask :: Unit -> Int
+}
+
+pub addAsked :: Int -> <Ask> Int
+addAsked x = x + perform Ask.ask ()
+
+pub twoAsks :: Unit -> <Ask> Int
+twoAsks () = perform Ask.ask () * 10 + perform Ask.ask ()
+
+pub runAsk :: Int -> Int
+runAsk v = handle addAsked 10 with {
+  return r -> r * 2
+  Ask.ask _ -> resume v
+}
+
+pub runTwo :: Int
+runTwo = handle twoAsks () with {
+  Ask.ask _ -> resume 4
+}

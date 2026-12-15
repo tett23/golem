@@ -1,0 +1,13 @@
+True :: Bool
+False
+:a
+:a :: Symbol
+:見出し
+() :: Unit
+(1, "one", True)
+(1, 'x') :: (Nat, Char)
+[1, 2, 3]
+[1, 2, 3]
+Just 1
+Nothing
+Nothing :: Maybe ?t1

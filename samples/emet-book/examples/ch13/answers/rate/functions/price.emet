@@ -1,0 +1,6 @@
+import Golem.Inline
+
+-- 税率を百分率で受け取る。省くと 10
+pub inline "tax-included" taxIncluded :: Nat -> (rate :: Nat = 10) -> Inlines
+taxIncluded n rate =
+  Inline.text (String.fromNat (div (n * (100 + rate)) 100) ++ "円（税込）")

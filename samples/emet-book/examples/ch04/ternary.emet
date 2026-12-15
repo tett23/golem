@@ -1,0 +1,5 @@
+pub sizeOf :: Int -> String
+sizeOf n = n < 10 ? "small" : n < 100 ? "medium" : "large"
+
+pub bad :: Int -> String
+bad n = n > 0 ? n > 9 ? "big" : "small" : "none"
