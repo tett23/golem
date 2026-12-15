@@ -41,7 +41,7 @@ async function pagesRoot() {
   const dir = await mkdtemp(join(tmpdir(), 'golem-browser-test-'));
   await cp(fileURLToPath(new URL('pages', import.meta.url)), dir, { recursive: true });
   await cp(join(ROOT, 'examples/driver/figures/images/trns-rgb.png'), join(dir, 'trns-rgb.png'));
-  await cp(join(ROOT, 'examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'ja.otf'));
+  await cp(join(ROOT, 'samples/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'ja.otf'));
   await mkdir(join(dir, 'svg/fonts'), { recursive: true });
   await cp(join(ROOT, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'), join(dir, 'svg/fonts/latin.otf'));
   return dir;

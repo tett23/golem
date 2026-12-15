@@ -253,8 +253,8 @@ structure Breaks where
 ```
 
 `Input.breakParagraph` は、段階を順に試し、最初に成功した段階の結果を返す。
-各段階の `run` は、候補を順に消費する `goAux` を燃料 `fuel`（項目の数に 1 を足した数の二乗に 1 を足した数）で動かす。
-燃料が尽きたときは `none` を返すので、燃料が尽きて `none` を返さないことは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
+各段階の `run` は、候補を順に消費する `goAux` を fuel `fuel`（項目の数に 1 を足した数の二乗に 1 を足した数）で動かす。
+fuel が尽きたときは `none` を返すので、fuel が尽きて `none` を返さないことは補題 `L10_go_terminates` で、いずれかの段階が結果を返すことは結論 `C1_total` で示す。
 `WellFormed` は、結論が仮定する入力の前提である。
 
 ```lean
@@ -352,7 +352,7 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 | L7_pushOut_none | 追い出せないのは、どの節点からも `b` より前の候補がはみ出すときだけである | L9 | 73 |
 | L8_rescue_spec | はみ出しの救済は `b` で分けたはみ出しの節点を一つ作る | L9、L11 | 80 |
 | L9_go_chain | 候補を順に消費するあいだ、すべての節点の鎖が `ChainOK` である | L16 | 86 |
-| L10_go_terminates | 燃料 `fuel` で `goAux` は `none` を返さない | L11 | 218 |
+| L10_go_terminates | fuel `fuel` で `goAux` は `none` を返さない | L11 | 218 |
 | L11_last_pass_reaches_end | はみ出しを許す段階（`passes` では第四段階）は、段落の終わりで分けた節点を必ず残す | C1 | 319 |
 | L12_forced_cut | 段落の終わりで分けた鎖は強制の分割をすべて通る | C4 | 424 |
 | L13_chain_lines | `ChainOK` の鎖の行は、通常と追い出しなら収まり、はみ出しなら収まる候補がない | C5、C6 | 445 |
@@ -367,7 +367,7 @@ def ChainOK (inp : Input) (ps : Pass) : Node → Prop
 
 | 定理 | 命題 | 使う補題 | 使われる先 | 行 |
 | --- | --- | --- | --- | --- |
-| go_ne_none_measure | 燃料が `(n - m) * (n + 1) + 残りの候補の数` より多ければ `goAux` は `none` を返さない。`m` は追い出しのたびに増える下限 | L1、L6 | L10 | 155 |
+| go_ne_none_measure | fuelが `(n - m) * (n + 1) + 残りの候補の数` より多ければ `goAux` は `none` を返さない。`m` は追い出しのたびに増える下限 | L1、L6 | L10 | 155 |
 | go_reaches_end | はみ出しを許す段階では節点が空にならず、段落の終わりの候補を消費するまで残りの候補にある | L5、L8 | L11 | 233 |
 | go_forced | 残りの候補が `t` 以上の候補のすべてなら、`t` より前の強制の分割はどの節点の分割点列にもある | L5 | L12 | 338 |
 | chain_lines_length | `ChainOK` の鎖の行の数は、終わりの節点の `lines` である | なし | L13 | 435 |

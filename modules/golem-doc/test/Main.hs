@@ -11,6 +11,7 @@ import Data.ByteString qualified as BS
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import FigureSourceSpec qualified
 import FrameImageSpec qualified
 import Golem.Doc.Cbor
 import Golem.Doc.IR
@@ -53,7 +54,7 @@ cddlValidator = do
 
 tests :: TestTree
 tests =
-  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, FrameImageSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
+  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, FrameImageSpec.tests, FigureSourceSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
 
 -- | The levels of a heading are 1 to 6 (docs/adr/0188).
 headingLevelTests :: TestTree
@@ -255,11 +256,11 @@ cbor =
         -- the next version is not accepted either
         decodeDocument (toStrictByteString (encodeTerm (TList [TInt 10, TInt 0, TList []]))) @?= Left "ABI のバージョンが異なります: 10",
       testCase "a figure with its page and rotate survives the CBOR round trip (golem-pdf ADR 0008, golem-driver ADR 0034)" $ do
-        let fig = Figure "images/a.pdf" (Just "images/a.png") "alt" Nothing Nothing [] (Just 3) True False Nothing noPlacement
+        let fig = Figure (FigureFile "images/a.pdf") (Just "images/a.png") "alt" Nothing Nothing [] (Just 3) True False Nothing noPlacement
             doc = Document (FileId 1) [Block (mkSpan (FileId 1) 0 1) Nothing Nothing (FigureBlock fig)]
         decodeDocument (encodeDocument doc) @?= Right doc,
       testCase "a figure and a code block with nonumber survive the CBOR round trip (docs/adr/0200)" $ do
-        let fig = Figure "images/a.png" Nothing "alt" Nothing Nothing [] Nothing False True Nothing noPlacement
+        let fig = Figure (FigureFile "images/a.png") Nothing "alt" Nothing Nothing [] Nothing False True Nothing noPlacement
             code = Code Nothing Nothing Nothing (Just [Text sp "例"]) False [CodeLine "a" (Just 1) Nothing False [] Nothing] True
             doc = Document (FileId 0) [Block sp Nothing Nothing (FigureBlock fig), Block sp Nothing Nothing (CodeBlock code)]
         decodeDocument (encodeDocument doc) @?= Right doc,
@@ -375,12 +376,12 @@ cbor =
         map snd (validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [brk]])])) @?= [msgNested]
         map snd (validateDocument size [] (doc [Block sp Nothing Nothing (DefList [DefGroup [[]] [[brk]]])])) @?= [msgNested]
         -- a caption holds paragraphs only (docs/adr/0144)
-        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (FigureBlock (Figure "a.png" Nothing "a" Nothing Nothing [brk] Nothing False False Nothing noPlacement))])) @?= ["図版のキャプションには段落だけを置けます"]
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (FigureBlock (Figure (FigureFile "a.png") Nothing "a" Nothing Nothing [brk] Nothing False False Nothing noPlacement))])) @?= ["図版のキャプションには段落だけを置けます"]
         map snd (validateDocument size [] (doc [Block sp (Just "x") Nothing (ForcedBreak BreakRecto)])) @?= [msgLabel],
       testCase "a caption holds paragraphs only (docs/adr/0144)" $ do
         let size (FileId 0) = Just 10
             size _ = Nothing
-            fig c = Block sp Nothing Nothing (FigureBlock (Figure "a.png" Nothing "a" Nothing Nothing c Nothing False False Nothing noPlacement))
+            fig c = Block sp Nothing Nothing (FigureBlock (Figure (FigureFile "a.png") Nothing "a" Nothing Nothing c Nothing False False Nothing noPlacement))
             par = Block sp Nothing Nothing (Paragraph Nothing [Text sp "a"])
             msg = "図版のキャプションには段落だけを置けます"
         mapM_

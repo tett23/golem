@@ -195,8 +195,8 @@ if [ "$(uname -s)" = Darwin ]; then
   specimen_request() {
     printf 'GSP1'
     specimen_field "$1"
-    specimen_field "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
-    specimen_field "$ROOT/examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+    specimen_field "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+    specimen_field "$ROOT/samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
   }
   cat >"$WORK/specimen.gm" <<'GM'
 [ivs "U+E0101": 㐂] [cid 1403 font="body" collection="Adobe-Identity": 日]

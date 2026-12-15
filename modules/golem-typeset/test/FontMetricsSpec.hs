@@ -43,14 +43,14 @@ fontMetricsTests =
         P.fontWidths f @?= [(fromIntegral g, exact sans (advanceOf sans g)) | g <- [1 .. 10 :: Int]]
         assertBool "a value that is not a terminating decimal" (not (all (terminating . snd) (P.fontWidths f))),
       testCase "golem-pdf ADR 0019 I6: W2 and DW2 of a CFF font with VORG are vmtx, half the advance, and VORG" $ do
-        noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+        noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
         (lf, face) <- loaded noto
         let gids = [1, 2, 100, 1000, 5000]
         f <- embedWith lf face True gids
         P.fontVerticalMetrics f @?= [(fromIntegral (lfCode lf face g), expectedVertical noto (vorgOrigin noto g) g) | g <- gids]
         P.fontDefaultVertical f @?= (exact noto (fromMaybe 0 (vorgOrigin noto 0)), negate (exact noto (vadvOf noto 0))),
       testCase "golem-pdf ADR 0019 I6: W2 of a CFF font without VORG has the top of the control box and the top side bearing" $ do
-        noto <- renameTable "VORG" "XORG" <$> BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+        noto <- renameTable "VORG" "XORG" <$> BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
         font <- loadFont noto >>= either (assertFailure . show) pure
         (lf, face) <- loaded noto
         let gids = [1, 2, 100, 1000, 5000]

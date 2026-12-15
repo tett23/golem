@@ -70,8 +70,9 @@ directory (Golem ADR 0390, I4 and A1).
 -}
 repositoryFonts :: [FilePath]
 repositoryFonts =
-  [ "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf",
-    "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf",
+  [ "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf",
+    "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf",
+    "cbits/harfbuzz/src/wasm/sample/c/test.ttf",
     "test/fonts/SourceHanSans-Regular_subset.otf",
     "test/fonts/SourceSansPro-Regular.otf",
     "test/fonts/SourceSerif4Variable-Roman.otf",

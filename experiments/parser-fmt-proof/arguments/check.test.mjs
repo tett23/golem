@@ -23,7 +23,7 @@ function checkRoundTrip(original, check, caseName, reference = original) {
     cpSync(join(fixtures, 'functions'), dir, { recursive: true });
     cpSync(join(fixtures, 'int-width/style.toml'), join(dir, 'style.toml'));
     mkdirSync(join(dir, 'fonts'));
-    cpSync(join(fixtures, 'kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
+    cpSync(join(root, 'samples/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
     cpSync(join(root, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'), join(dir, 'fonts/latin.otf'));
     appendFileSync(join(dir, 'fn/book.emet'), [
       '', 'pub inline triple :: Nat -> Nat -> Nat -> Inlines',

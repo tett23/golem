@@ -26,6 +26,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 FIX=$ROOT/examples/driver
+SAMPLES=$ROOT/samples
 PROFILE=$HERE/testdata/conformance/golem-test-cmyk.icc
 list() {
   printf '%s\n' kanikosen tempest figures conformance-horizontal conformance-vertical languages
@@ -68,7 +69,7 @@ pdfua = "1"
 # golem-font as DIR/fonts/ja.otf and DIR/fonts/latin.otf
 fonts() {
   mkdir -p "$1/fonts"
-  cp "$FIX/kanikosen/fonts/NotoSerifJP-Regular.otf" "$1/fonts/ja.otf"
+  cp "$SAMPLES/kanikosen/fonts/NotoSerifJP-Regular.otf" "$1/fonts/ja.otf"
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$1/fonts/latin.otf"
 }
 
@@ -115,8 +116,8 @@ pdf() {
   cp "$(cat "$WORK/pdfs-$1")" "$OUT/$1.pdf"
 }
 
-declared kanikosen "$FIX/kanikosen"
-declared tempest "$FIX/tempest"
+declared kanikosen "$SAMPLES/kanikosen"
+declared tempest "$SAMPLES/tempest"
 declared figures "$FIX/figures"
 fonts "$WORK/figures"
 declared conformance-horizontal "$FIX/conformance"

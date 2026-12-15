@@ -988,7 +988,7 @@ templateBuildTests =
         forM_ ["html", "epub", "text", "pdf"] $ \t ->
           listDirectory (tmp </> "book/build" </> t) >>= assertBool ("no " <> t <> " output") . not . null
     | (tag, language, templateFont, testFont) <-
-        [ ("ja", [], "NotoSerifJP-Regular.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+        [ ("ja", [], "NotoSerifJP-Regular.otf", "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"),
           ("en", ["--language", "en"], "SourceSerif4-Regular.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")
         ]
     ]

@@ -27,7 +27,7 @@ publicationProject tmp = do
   BS.readFile (tmp </> "pdf-style.toml") >>= BS.writeFile (tmp </> "style.toml")
   removeFile (tmp </> "pdf-style.toml")
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   createDirectoryIfMissing True (tmp </> "profiles")
   BS.writeFile (tmp </> "profiles/lint.toml") "rules = []\n"

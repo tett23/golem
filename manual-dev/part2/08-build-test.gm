@@ -243,7 +243,7 @@ $ GOLEM=$(cabal list-bin -v0 golem) sh scripts/manual/build.sh manual-dev
 
 ## フィクスチャを取得する
 
-テストのフィクスチャのうち、『テンペスト』と『蟹工船』は、[code: scripts/fixtures/fetch-public-domain.sh] が原文を取得して作る。
+テストが組む本のうち、[code: samples/] の『テンペスト』と『蟹工船』は、[code: scripts/fixtures/fetch-public-domain.sh] が原文を取得して作る。
 原文の変換は golem-fixtures の実行ファイルが行う（第[ref-number fixtures]章）。
 
 ```sh

@@ -14,7 +14,7 @@
 
 リポジトリのルートで次を実行する。
 `golem` には、このチェックアウトからビルドした実行ファイルを使う。
-フォントは、`examples/driver/kanikosen/fonts/` の Noto Serif JP を `fonts/` に写して使い、Git には含めない。
+フォントは、`samples/kanikosen/fonts/` の Noto Serif JP を `fonts/` に写して使い、Git には含めない。
 
 ```sh
 sh samples/resumes/prepare-fonts.sh

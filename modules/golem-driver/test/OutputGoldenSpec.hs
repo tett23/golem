@@ -95,7 +95,7 @@ golem-font.
 copyFonts :: FilePath -> IO ()
 copyFonts tmp = do
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
 
 {- | The sample fixture to one target. The EPUB is built as it is. The PDF
@@ -159,7 +159,7 @@ the range pass.
 -}
 complexOutput :: FilePath -> Target -> IO BS.ByteString
 complexOutput name target = withSystemTempDirectory "golem-golden" $ \tmp -> do
-  copyTree ("../../examples/driver" </> name) tmp
+  copyTree (bookDir name) tmp
   copyFonts tmp
   out <- buildOne tmp target ["G07151" | target == TargetPdf]
   when (target == TargetPdf) $

@@ -50,8 +50,8 @@ tests =
         mapM_
           (\elt -> map diagCode (diagnostics (source ("start-add = [" <> elt <> "]\n"))) @?= [DiagnosticCode "G03397"])
           ["\"\"", "\"二字\"", "\"\\n\"", "\"\\r\\n\"", "\"\\u2028\"", "1"],
-      testCase "an unknown set key remains G03006" $
-        map diagCode (diagnostics (source "unrecognized = []\n")) @?= [DiagnosticCode "G03006"],
+      testCase "an unknown set key is G03136" $
+        map diagCode (diagnostics (source "unrecognized = []\n")) @?= [DiagnosticCode "G03136"],
       testCase "root_adr0675_i1_default: omission and an empty named set resolve to the same delta" $ do
         let resolveBook style = resolveKinsokuSet style InheritKinsoku
         fmap resolveBook (parseStyle (FileId 0) "") @?= Right emptySet

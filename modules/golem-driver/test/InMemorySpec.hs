@@ -20,7 +20,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 
 kanikosenFixture :: FilePath
-kanikosenFixture = "../../examples/driver/kanikosen"
+kanikosenFixture = "../../samples/kanikosen"
 
 {- | Every file under a folder, by its path from the folder with @/@, as
 the table of 'buildPdfInMemory' takes them; build/ is left out.
@@ -43,7 +43,7 @@ filesOf root = Map.fromList <$> go ""
 copyFonts :: FilePath -> IO ()
 copyFonts tmp = do
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
 
 -- | The PDF build/pdf has after a build, if any.

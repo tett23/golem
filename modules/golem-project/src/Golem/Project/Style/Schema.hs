@@ -75,6 +75,8 @@ styleSchema =
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
       ("code", codeNode),
+      -- the format of the galley alone (root ADR 0662)
+      ("galley", NTable [("paper", enum (map fst pageSizes)), ("writing-mode", enum ["horizontal", "vertical"]), ("columns", int), ("font-size-pt", numberNode), ("line-height-pt", numberNode), ("margin-mm", NArray numberNode), ("redline-width-mm", numberNode), ("redline-gap-mm", numberNode)]),
       ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)]),
       -- the quotation marks of [q] by primary language (root ADR 0631)
       ("quotes", NNamed Nothing (NArray str))
@@ -105,20 +107,23 @@ styleSchema =
         ]
     headingNode =
       NTable
-        [ ("paragraph-style", ref ParaStyles),
-          ("font", ref FontRoles),
-          ("size", dim),
-          ("number", str),
-          ("number-title-separator", str),
-          ("title-format", str),
-          ("page-break", enum pageBreakValues),
-          ("block-align", enum (map fst headingBlockAlignValues)),
-          ("lines", int),
-          -- retired (golem-driver ADR 0014): G03019
-          ("running-head", NRejected),
-          ("rule-before", ruleOrFalseNode),
-          ("rule-after", ruleOrFalseNode)
-        ]
+        ( [ ("paragraph-style", ref ParaStyles),
+            ("font", ref FontRoles),
+            ("size", dim),
+            ("number", str),
+            ("number-title-separator", str),
+            ("title-format", str),
+            ("page-break", enum pageBreakValues),
+            ("block-align", enum (map fst headingBlockAlignValues)),
+            ("lines", int),
+            -- retired (golem-driver ADR 0014): G03019
+            ("running-head", NRejected),
+            ("rule-before", ruleOrFalseNode),
+            ("rule-after", ruleOrFalseNode)
+          ]
+            -- the box (root ADR 0720)
+            <> boxNodes
+        )
     compositionNode =
       NTable
         [ ("keep-parts", enum keepPartsValues),
@@ -352,15 +357,8 @@ paraStyleNode =
         ("fit-characters", int)
       ]
         <> featureNodes
-        <> [ ("background", NEither [ref Swatches, NValue LFalse]),
-             ("padding", dim),
-             ("border", NEither [ref Swatches, NValue LFalse]),
-             ("border-width", dim),
-             -- the box (docs/adr/0271)
-             ("border-style", enum ["solid", "dashed", "dotted"]),
-             ("border-radius", dim),
-             ("border-sides", NArray (enum boxSideValues)),
-             ("rule-before", ruleOrFalseNode),
+        <> boxNodes
+        <> [ ("rule-before", ruleOrFalseNode),
              ("rule-after", ruleOrFalseNode),
              ("features", features)
            ]
@@ -389,6 +387,18 @@ separatorNode =
       ("function", str),
       ("command", str)
     ]
+
+-- | The keys of 'boxKeysOf': the box of a paragraph style (docs/adr/0271) or a heading (root ADR 0720).
+boxNodes :: [(Text, Node)]
+boxNodes =
+  [ ("background", NEither [ref Swatches, NValue LFalse]),
+    ("padding", dim),
+    ("border", NEither [ref Swatches, NValue LFalse]),
+    ("border-width", dim),
+    ("border-style", enum ["solid", "dashed", "dotted"]),
+    ("border-radius", dim),
+    ("border-sides", NArray (enum boxSideValues))
+  ]
 
 -- | The keys of 'featureKeysOf'.
 featureNodes :: [(Text, Node)]

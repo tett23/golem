@@ -79,7 +79,7 @@ tests =
                 assertBool (show r) (rectX r >= rectX area && rectX r + rectW r <= rectX area + rectW area)
           other -> assertFailure (either show (either show (const "unexpected index output")) other),
       testCase "root ADR 0400 A6, root ADR 0495 I3: the fixed excerpt reproduces a 9 to 11 page PDF without blanks" $ do
-        original <- TIO.readFile "../../examples/driver/kanikosen/kanikosen.gm"
+        original <- TIO.readFile "../../samples/kanikosen/kanikosen.gm"
         source <- TIO.readFile "../../examples/driver/single-page/kanikosen.gm"
         source @?= T.unlines (take 164 (T.lines original))
         manifest <- replaceIn "kanikosen.gm" "a.gm" <$> BS.readFile "../../examples/driver/single-page/manifest.toml"
