@@ -33,7 +33,6 @@ module Golem.Tikz.Geometry
     splitBezier,
     shortenEnd,
     shortenStart,
-    reverseSegs,
     circleSegs,
     ellipseSegs,
     arcSegs,
@@ -41,7 +40,6 @@ module Golem.Tikz.Geometry
     roundCorners,
     Shape (..),
     NodeGeom (..),
-    pointGeom,
     borderToward,
     exitAlong,
     borderAngle,
@@ -258,19 +256,6 @@ paramAtDistance f end d = go 0 1 (40 :: Int)
       let mid = (lo + hi) / 2
        in if dist (f mid) end > d then go mid hi (n - 1) else go lo mid (n - 1)
 
-reverseSegs :: P -> [Seg] -> [Seg]
-reverseSegs start segs =
-  let pts = scanl segEnd start segs
-      pairs = reverse (zip pts segs)
-   in case pairs of
-        [] -> []
-        ((_, lastS) : _) -> SMove (segEnd (last pts) lastS) : concatMap back pairs
-  where
-    back (s0, s) = case s of
-      SLine _ -> [SLine s0]
-      SCurve a b _ -> [SCurve b a s0]
-      _ -> []
-
 -- | A circle as four curves, through a matrix's linear part.
 circleSegs :: P -> (P -> P) -> Double -> [Seg]
 circleSegs c lin r = ellipseSegs c lin r r
@@ -386,9 +371,6 @@ data NodeGeom = NodeGeom
     ngBase :: !Double
   }
   deriving stock (Eq, Show)
-
-pointGeom :: P -> NodeGeom
-pointGeom p = NodeGeom p 0 0 0 0 ShCoordinate (snd p)
 
 -- | Where the ray from the centre in a direction meets the border.
 borderDir :: NodeGeom -> P -> P

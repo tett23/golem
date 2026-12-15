@@ -6,8 +6,6 @@ module Golem.Tikz.Math
     sqrtD,
     expD,
     lnD,
-    sinRad,
-    cosRad,
     sinDeg,
     cosDeg,
     tanDeg,
@@ -94,14 +92,6 @@ lnD x
               acc' = acc + term' / denom
            in if acc' == acc then acc' else go y2 (k + 1) term' acc'
 
--- | Reduce angle in radians to [-pi/4, pi/4] and quadrant index mod 4.
-reduceRad :: Double -> (Int, Double)
-reduceRad x =
-  let halfPi = piD / 2
-      q = round (x / halfPi) :: Integer
-      r = x - fromIntegral q * halfPi
-   in (fromIntegral (q `mod` 4), r)
-
 sinSeries :: Double -> Double
 sinSeries r = go 1 r r
   where
@@ -127,24 +117,6 @@ cosSeries r = go 1 1 1
               term' = negate term * r2 / d
               acc' = acc + term'
            in if acc' == acc then acc' else go (n + 1) term' acc'
-
-sinRad :: Double -> Double
-sinRad x
-  | isNaN x || isInfinite x = 0 / 0
-  | otherwise = case reduceRad x of
-      (0, r) -> sinSeries r
-      (1, r) -> cosSeries r
-      (2, r) -> negate (sinSeries r)
-      (_, r) -> negate (cosSeries r)
-
-cosRad :: Double -> Double
-cosRad x
-  | isNaN x || isInfinite x = 0 / 0
-  | otherwise = case reduceRad x of
-      (0, r) -> cosSeries r
-      (1, r) -> negate (sinSeries r)
-      (2, r) -> negate (cosSeries r)
-      (_, r) -> sinSeries r
 
 reduceDeg :: Double -> (Int, Double)
 reduceDeg deg =
