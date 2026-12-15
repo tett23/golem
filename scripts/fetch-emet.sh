@@ -121,10 +121,29 @@ if ! command -v rustup >/dev/null; then
   echo "fetch-emet: rustup is needed for emet's Rust $RUST_VERSION" >&2
   exit 1
 fi
+# rustup does not lock its downloads, so two builds that install the
+# toolchain at once break each other. Hold a lock beside the archives while
+# rustup runs.
+RUSTUP_LOCK=$DOWNLOADS/.fetch-emet-rustup.lock
+mkdir -p "$DOWNLOADS"
+waited=0
+until mkdir "$RUSTUP_LOCK" 2>/dev/null; do
+  if [ "$waited" -ge 600 ]; then
+    echo "fetch-emet: $RUSTUP_LOCK is still held after 600 seconds" >&2
+    exit 1
+  fi
+  sleep 1
+  waited=$((waited + 1))
+done
+rustup_status=0
 if ! rustc +"$RUST_VERSION" --version >/dev/null 2>&1; then
-  rustup toolchain install "$RUST_VERSION" --profile minimal
+  rustup toolchain install "$RUST_VERSION" --profile minimal || rustup_status=$?
 fi
-rustup target add --toolchain "$RUST_VERSION" "$TARGET"
+if [ "$rustup_status" -eq 0 ]; then
+  rustup target add --toolchain "$RUST_VERSION" "$TARGET" || rustup_status=$?
+fi
+rmdir "$RUSTUP_LOCK"
+[ "$rustup_status" -eq 0 ] || exit "$rustup_status"
 
 mkdir -p "$TMP/vendor" "$TMP/package/include" "$TMP/package/lib"
 tar -xf "$TMP/emet-$EMET_COMMIT.tar.gz" -C "$TMP"
