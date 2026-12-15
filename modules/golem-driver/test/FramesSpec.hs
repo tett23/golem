@@ -88,9 +88,9 @@ framesTests =
       forM_ [("size = \"A4\"", 297), ("size = { width = \"297mm\", height = \"420mm\" }", 420)] $ \(paper, paperHeight) ->
         forM_ ["8pt", "10pt"] $ \small -> do
           let base =
-                replaceIn "size = \"A5\"" paper $
-                  replaceIn "line-pitch = \"15pt\"" "line-pitch = \"20pt\"" $
-                    replaceIn "font-size = \"10pt\"" "font-size = \"18pt\"" horizontalStyle
+                replaceIn "size = \"A5\"" paper
+                  $ replaceIn "line-pitch = \"15pt\"" "line-pitch = \"20pt\""
+                  $ replaceIn "font-size = \"10pt\"" "font-size = \"18pt\"" horizontalStyle
               large = frameDef "large" "x = \"20pt\"\ny-baseline = \"35mm\"\nwidth = \"155pt\"\nheight = \"60pt\"\nparagraph-style = \"large\"\n"
               smallFrame = frameDef "small" "x = \"200pt\"\ny-baseline = \"35mm\"\nwidth = \"155pt\"\nheight = \"60pt\"\nparagraph-style = \"small\"\ntext = \"小\"\n"
               styles = TE.encodeUtf8 ("\n[paragraph-styles.large]\nsize = \"18pt\"\n\n[paragraph-styles.small]\nsize = \"" <> small <> "\"\n")
