@@ -23,7 +23,7 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
-import System.Process (CreateProcess (..), readCreateProcessWithExitCode, proc)
+import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit
 

@@ -29,6 +29,7 @@ import Data.Char (isDigit, isHexDigit, isUpper)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -89,8 +90,9 @@ galleyStyle g a st =
           gridCharacterAdvance = Nothing
         }
 
-{- | The book of the galley: each figure as a paragraph of its number and
-its alternative text in brackets, the paragraphs of a text frame in the
+{- | The book of the galley: each figure as a paragraph of its number as
+[figures] number writes it (図 without one) and its alternative text in
+brackets, the paragraphs of a text frame in the
 flow, a sidenote as a footnote, and no master page.
 -}
 galleyBook :: Book -> Book
@@ -110,7 +112,7 @@ galleyBook book = book {bookDocs = [d {docBlocks = concatMap block (docBlocks d)
     figureText sp fig =
       let number = Map.lookup sp (bookFigures book)
           alt = if T.null (figAlt fig) then figSource fig else figAlt fig
-       in "［" <> maybe "図" (\n -> "図 " <> n) number <> "　" <> alt <> "］"
+       in "［" <> fromMaybe "図" number <> "　" <> alt <> "］"
     inline :: InlineF r -> InlineF r
     inline = \case
       Sidenote sp n l bs -> Note sp n l bs

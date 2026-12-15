@@ -94,8 +94,8 @@ import Golem.Bibliography (EntryPart)
 import Golem.Doc.Drawing qualified as Drawing
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
-import Golem.Driver.Html
 import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
+import Golem.Driver.Html
 import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeMessage)
@@ -1758,25 +1758,25 @@ sourceMapArtifact opts e pdf view
 -- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
 layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BS.ByteString
 layoutMapOf mode more opts e pdf view = do
-      root <- canonicalizePath (optRoot opts)
-      let project = evProject e
-          orNothing :: IO a -> IO (Maybe a)
-          orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
-          slashed = T.intercalate "/" . map T.pack . splitDirectories
-          fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
-          named name = fmap (name,)
-          fontInput f = do
-            let given = root </> T.unpack (fvPath f)
-            path <- fromMaybe given <$> orNothing (canonicalizePath given)
-            named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
-      manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
-      settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
-      fonts <- traverse fontInput (vwFonts view)
-      lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
-      extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
-      let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
-          texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
-      pure (layoutMapJsonWith mode pdf inputs texts (vwFrames view))
+  root <- canonicalizePath (optRoot opts)
+  let project = evProject e
+      orNothing :: IO a -> IO (Maybe a)
+      orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
+      slashed = T.intercalate "/" . map T.pack . splitDirectories
+      fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
+      named name = fmap (name,)
+      fontInput f = do
+        let given = root </> T.unpack (fvPath f)
+        path <- fromMaybe given <$> orNothing (canonicalizePath given)
+        named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
+  manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
+  settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
+  fonts <- traverse fontInput (vwFonts view)
+  lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
+  extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
+  let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
+      texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
+  pure (layoutMapJsonWith mode pdf inputs texts (vwFrames view))
 
 {- | golem build --galley (root ADR 0662): the book set again in the format
 of [galley] over the bundled galley/style.toml, apart from the final

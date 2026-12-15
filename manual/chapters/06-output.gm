@@ -24,8 +24,8 @@ PDF は [code: build/pdf/] のフォルダに書かれます。
 エディタに組版結果と原稿の対応を渡したいときは、[code: --source-map] を付けます。
 PDF の隣に [code: layout-map.json] を書き、各ページの仕上がりの寸法と段の位置、描いた文字ごとの原稿の位置、各段と各ページの本文が始まる原稿の位置を記録します。
 校閲用のゲラが欲しいときは、[code: --galley] を付けます。
-本組とは別に、A4 の横組み一段で各行に行番号を添えたゲラを組み、[code: build/galley/] に PDF と [code: layout-map.json] を書きます。
-右の余白には赤字の欄を空けておき、[code: --show-redlines] を足すと未解決の赤字をそこに載せます。
+PDF とは別の割り付けで、標準では A4 の横組み一段に組み、各行に行番号を添えたゲラを、[code: build/galley/] に PDF と [code: layout-map.json] として書きます。
+右の余白には赤字の欄を空けておき、[code: --show-redlines] を足すと、[code: .golem/redlines/] にある未解決の赤字をそこに載せます。
 ゲラの書式は、[code: style.toml] の [code: \[galley\]] でキーごとに変えられます。
 
 フォントは、使った文字だけを含む形（サブセット）で埋め込みます。

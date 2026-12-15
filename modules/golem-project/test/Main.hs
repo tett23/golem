@@ -4,7 +4,6 @@ import Bibliography0475RoundtripSpec qualified
 import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
 import ColophonSpec qualified
-import GalleySettingsSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
 import Data.Bifunctor (bimap, first)
@@ -28,6 +27,7 @@ import FrameImagesSpec qualified
 import FrameLinksSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
+import GalleySettingsSpec qualified
 import GenericFontsSpec qualified
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
