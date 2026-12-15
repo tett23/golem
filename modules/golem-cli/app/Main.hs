@@ -351,7 +351,7 @@ run = \case
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules target marks fmt publication
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
-    | otherwise -> withPublication fmt publication $ \inputs -> preflightRun (maybe rules Just (publicationPreflight inputs)) (publicationFiles inputs) target marks fmt
+    | otherwise -> withPublication fmt publication $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do

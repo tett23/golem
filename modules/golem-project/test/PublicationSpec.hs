@@ -3,6 +3,7 @@ module PublicationSpec (tests) where
 
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project.Manifest (readTomlTable)
@@ -82,7 +83,7 @@ tests =
           testCase "an author that empties the rules undoes that paragraph style only" $ do
             r <- ok "version = 1\n[selection]\nbook = \"b\"\nauthor = \"w\"\n[profiles.b]\nkind = \"book\"\nregex = { quote = [{ pattern = \"y\", style = \"bold\" }] }\n[profiles.w]\nkind = \"author\"\nregex = { body = [] }\n"
             at ["paragraph-styles", "body", "regex-styles"] r @?= Just (List' () [])
-            assertBool "quote kept" (at ["paragraph-styles", "quote", "regex-styles"] r /= Nothing),
+            assertBool "quote kept" (isJust (at ["paragraph-styles", "quote", "regex-styles"] r)),
           testCase "an empty array of extensions is an explicit removal" $ do
             r <- ok "version = 1\n[selection]\nlabel = \"l\"\nbook = \"b\"\n[profiles.l]\nkind = \"label\"\nextensions = [\"filters/a.emet\"]\n[profiles.b]\nkind = \"book\"\nextensions = []\n"
             Map.lookup KeyExtensions (resolvedResources r) @?= Just (Ordered []),

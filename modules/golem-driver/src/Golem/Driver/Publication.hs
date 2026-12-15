@@ -56,7 +56,7 @@ loadPublication root file = do
       lockFid = FileId 1
       lockPath = takeDirectory file </> lockFileName
       info src = Map.singleton fid (SourceInfo file (mkLineIndex src))
-      at src pos = positionSpan fid src pos
+      at = positionSpan fid
       fail1 src code msg = Left ([diagnostic code Error (mkSpan fid 0 0) msg], info src)
   input <- try (BS.readFile file) :: IO (Either IOException ByteString)
   case TE.decodeUtf8' <$> input of
@@ -66,7 +66,7 @@ loadPublication root file = do
       Left es -> pure (Left ([diagnostic (pubErrorCode e) Error (at src (pubErrorPosition e)) (pubErrorMessage e) | e <- es], info src))
       Right pub -> do
         let named = nub (styleFilesOf pub <> concat [filesOfProfile p | (_, p) <- selectedProfiles pub])
-        checked <- traverse (\p -> first ((,) p) <$> resolveInRoot root p) named
+        checked <- traverse (\p -> first (p,) <$> resolveInRoot root p) named
         case lefts checked of
           bad@(_ : _) -> pure (Left ([diagnostic "G03422" Error (mkSpan fid 0 0) ("出版プロファイルの資源を読めません: " <> T.pack p <> "（" <> T.pack (pathErrorMessage e) <> "）") | (p, e) <- bad], info src))
           [] -> do

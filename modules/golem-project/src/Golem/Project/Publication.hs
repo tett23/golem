@@ -27,7 +27,7 @@ module Golem.Project.Publication
   )
 where
 
-import Control.Monad (unless)
+import Control.Monad (unless, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isDigit)
@@ -226,7 +226,7 @@ resourceOf k v = case k of
           Just (_, List' _ vs) -> collect (map pathOf vs)
           Just (q, _) -> Left [syntaxError (Just q) "sources はパスの配列です"]
         _ <- collect [pathOf fv | n <- fontFileKeys, Just (_, fv) <- [Map.lookup n m]]
-        let face = MkTable (Map.map (\(_, fv) -> ((), () <$ fv)) (foldr Map.delete m ["recipe", "sources"]))
+        let face = MkTable (Map.map (\(_, fv) -> ((), void fv)) (foldr Map.delete m ["recipe", "sources"]))
         pure (FontRecipe recipe sources face)
       rv -> Left [syntaxError (Just (valueAnn rv)) "fonts の役割はテーブルです"]
     rulesOf = \case
