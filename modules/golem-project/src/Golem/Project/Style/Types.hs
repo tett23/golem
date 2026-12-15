@@ -78,6 +78,7 @@ module Golem.Project.Style.Types
     HeadingStyle (..),
     headingParaName,
     headingParaStyle,
+    headingBoxDef,
     KeepParts (..),
     Composition (..),
     KinsokuChoice (..),
@@ -1188,9 +1189,36 @@ data HeadingStyle = HeadingStyle
     -- | the format of a numbered heading (root ADR 0463)
     hsTitleFormat :: !(Maybe [TitleFormatPart]),
     -- | The paragraph style supplying the allowed heading keys (root ADR 0468).
-    hsParagraphStyle :: !(Maybe Text)
+    hsParagraphStyle :: !(Maybe Text),
+    {- | the box of the heading, as that of a paragraph style (root ADR
+    0720): Nothing is not written, Just Nothing is false
+    -} hsBackground :: !(Maybe (Maybe Text)),
+    hsPadding :: !(Maybe Dim),
+    hsBorder :: !(Maybe (Maybe Text)),
+    hsBorderWidth :: !(Maybe Dim),
+    hsBorderStyle :: !(Maybe RuleStyle),
+    hsBorderSides :: !(Maybe [BoxSide]),
+    hsBorderRadius :: !(Maybe Dim)
   }
   deriving stock (Eq, Show)
+
+{- | The keys of the box of a heading as a paragraph style of only those
+and the size (root ADR 0720), so that the box of a heading is found as
+that of a paragraph ('hasBox'). The paragraph style of the heading gives
+none of them.
+-}
+headingBoxDef :: HeadingStyle -> ParaStyleDef
+headingBoxDef h =
+  noParaDef
+    { psSize = hsSize h,
+      psBackground = hsBackground h,
+      psPadding = hsPadding h,
+      psBorder = hsBorder h,
+      psBorderWidth = hsBorderWidth h,
+      psBorderStyle = hsBorderStyle h,
+      psBorderSides = hsBorderSides h,
+      psBorderRadius = hsBorderRadius h
+    }
 
 -- | A heading's valid paragraph style; a missing reference falls back (root ADR 0468).
 headingParaName :: Style -> Int -> Maybe Text
@@ -2835,21 +2863,8 @@ instance FromValue ParaStyleDef where
     aki <- optKey "aki-set"
     kinsoku <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     (k, t, p, bs, pw) <- featureKeysOf
-    -- a swatch or false (docs/adr/0271)
-    bg <- optKeyOf "background" (swatchOrFalse "background")
-    -- a negative padding is read and reported by the checks (golem-driver ADR 0017)
-    pad' <- signedDimKey "padding" "（0.5zw や 1mm のように書きます）"
-    -- the border; zw is reported by the checks (golem-driver ADR 0023)
-    border <- optKeyOf "border" (swatchOrFalse "border")
-    bw <- dimKey "border-width"
-    -- the line style, the sides and the radius of the corners of the border (docs/adr/0271)
-    bst <-
-      optKeyOf "border-style" $
-        withValue $ \l v ->
-          maybe (failAt l (T.unpack ("border-style には solid、dashed、dotted のどれかを書きます: " <> v))) pure (lookup v [("solid", RuleSolid), ("dashed", RuleDashed 0 0), ("dotted", RuleDotted 0)])
-    bsides <- optKeyOf "border-sides" boxSidesOf
-    -- a negative radius is read and reported by the checks
-    brad <- signedDimKey "border-radius" "（2mm や 0.5zw のように書きます）"
+    -- the box (docs/adr/0271)
+    (bg, pad', border, bw, bst, bsides, brad) <- boxKeysOf
     rb <- optKeyOf "rule-before" ruleOrFalse
     ra <- optKeyOf "rule-after" ruleOrFalse
     -- the alignment, the spaces before and after and the end indent (docs/adr/0189)
@@ -2942,6 +2957,26 @@ adjustOrderOf key = \case
       Text' l t -> pure (True, (l, t))
       v -> failAt (valueAnn v) (T.unpack (key <> " の段の配列には名前だけを書きます"))
 
+{- | The seven keys of a box (docs/adr/0271), of a paragraph style or a
+heading (root ADR 0720): the background (a swatch or false), the padding,
+the border (a swatch or false), its width, its line style, its sides and
+the radius of the corners. A negative padding or radius and a width in zw
+are read and reported by the checks (golem-driver ADR 0017, 0023).
+-}
+boxKeysOf :: ParseTable l (Maybe (Maybe Text), Maybe Dim, Maybe (Maybe Text), Maybe Dim, Maybe RuleStyle, Maybe [BoxSide], Maybe Dim)
+boxKeysOf = do
+  bg <- optKeyOf "background" (swatchOrFalse "background")
+  pad' <- signedDimKey "padding" "（0.5zw や 1mm のように書きます）"
+  border <- optKeyOf "border" (swatchOrFalse "border")
+  bw <- dimKey "border-width"
+  bst <-
+    optKeyOf "border-style" $
+      withValue $ \l v ->
+        maybe (failAt l (T.unpack ("border-style には solid、dashed、dotted のどれかを書きます: " <> v))) pure (lookup v [("solid", RuleSolid), ("dashed", RuleDashed 0 0), ("dotted", RuleDotted 0)])
+  bsides <- optKeyOf "border-sides" boxSidesOf
+  brad <- signedDimKey "border-radius" "（2mm や 0.5zw のように書きます）"
+  pure (bg, pad', border, bw, bst, bsides, brad)
+
 {- | The sides of border-sides (docs/adr/0271): an array of one to four
 of before, after, start and end, each once. An element that is not one,
 or one written before, fails at itself.
@@ -3000,7 +3035,9 @@ instance FromValue HeadingStyle where
     format <- optKeyOf "title-format" titleFormatOf
     align <- enumKey "block-align" (map fst headingBlockAlignValues)
     paragraph <- optKey "paragraph-style"
-    pure (HeadingStyle f s n (pb == Just "recto") ls (join rb) (join ra) (fromMaybe HeadingCenter (align >>= flip lookup headingBlockAlignValues)) separator format paragraph)
+    -- the box, read as that of a paragraph style (root ADR 0720)
+    (bg, pad', border, bw, bst, bsides, brad) <- boxKeysOf
+    pure (HeadingStyle f s n (pb == Just "recto") ls (join rb) (join ra) (fromMaybe HeadingCenter (align >>= flip lookup headingBlockAlignValues)) separator format paragraph bg pad' border bw bst bsides brad)
 
 instance FromValue RubyStyleDef where
   fromValue = parseTableFromValue $ do

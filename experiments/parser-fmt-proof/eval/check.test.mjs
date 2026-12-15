@@ -57,7 +57,7 @@ test('Golem ADR 0351 I5: division failure points to the same expression after ma
     cpSync(join(fixtures, 'functions'), dir, { recursive: true });
     cpSync(join(fixtures, 'int-width/style.toml'), join(dir, 'style.toml'));
     mkdirSync(join(dir, 'fonts'));
-    cpSync(join(fixtures, 'kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
+    cpSync(join(root, 'samples/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
     cpSync(join(root, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'), join(dir, 'fonts/latin.otf'));
     const book = join(dir, 'fn/book.emet');
     appendFileSync(book, '\n\n\n\npub fn quotient :: Nat -> Nat -> Nat\nquotient a b = div a b\n');

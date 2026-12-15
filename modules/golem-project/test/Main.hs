@@ -46,7 +46,7 @@ import Golem.Project.Style.Fonts (fontFiles, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
-import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
@@ -1294,6 +1294,7 @@ tests =
       punctuationWidthTests,
       codeStyleTests,
       boxStyleTests,
+      headingBoxStyleTests,
       captionSidenoteTests,
       alignSpaceTests,
       testCase "root ADR 0400 I4: side of [sidenotes] defaults to outside and also accepts physical sides" $ do
@@ -2583,6 +2584,61 @@ boxStyleTests =
         case localStyleDef ParagraphKind [("border-sides", LocalWord "start,start")] of
           Left es -> map fst es @?= ["G03006"]
           other -> assertFailure (show other)
+    ]
+  where
+    styleOf t = either (\ds -> assertFailure (show ds) >> pure defaultStyle) pure (parseStyle (FileId 0) t)
+    messages = either (map diagMessage) (const [])
+    swatches = "[color.swatches]\ngray = { cmyk = [0, 0, 0, 10] }\nblack = { cmyk = [0, 0, 0, 100] }\n"
+
+-- | The box of a heading (root ADR 0720): the seven keys of a paragraph style in [headings.<l>].
+headingBoxStyleTests :: TestTree
+headingBoxStyleTests =
+  testGroup
+    "the box of a heading (root ADR 0720)"
+    [ testCase "root ADR 0720 I2: [headings.<l>] reads background, padding, border, border-width, border-style, border-sides and border-radius" $ do
+        let toml = swatches <> "\n[headings.2]\nbackground = \"gray\"\npadding = \"0.4zw\"\nborder = \"black\"\nborder-width = \"0.5pt\"\nborder-style = \"dashed\"\nborder-sides = [\"start\", \"before\"]\nborder-radius = \"1.5mm\"\n"
+        codes (parseStyle (FileId 0) toml) @?= []
+        s <- styleOf toml
+        let h = Map.lookup 2 (stHeadings s)
+        (h >>= hsBackground) @?= Just (Just "gray")
+        (h >>= hsPadding) @?= parseDim "0.4zw"
+        (h >>= hsBorder) @?= Just (Just "black")
+        (h >>= hsBorderWidth) @?= parseDim "0.5pt"
+        fmap borderStyleName (h >>= hsBorderStyle) @?= Just "dashed"
+        (h >>= hsBorderSides) @?= Just [SideStart, SideBefore]
+        (h >>= hsBorderRadius) @?= parseDim "1.5mm"
+        hasBox . headingBoxDef <$> h @?= Just True,
+      testCase "root ADR 0720 I2: a heading of false or of the five keys without a background or a border has no box" $ do
+        s <- styleOf (swatches <> "\n[headings.1]\nbackground = false\nborder = false\n\n[headings.2]\npadding = \"1zw\"\nborder-width = \"1pt\"\nborder-style = \"dotted\"\nborder-sides = [\"start\"]\nborder-radius = \"1mm\"\n")
+        [(l, hasBox (headingBoxDef h)) | (l, h) <- Map.toList (stHeadings s)] @?= [(1, False), (2, False)],
+      testCase "root ADR 0720 I2: the box of the paragraph style of a heading is not that of the heading" $ do
+        s <- styleOf (swatches <> "\n[paragraph-styles.boxed]\nbackground = \"gray\"\n\n[headings.2]\nparagraph-style = \"boxed\"\n")
+        hasBox . headingBoxDef <$> Map.lookup 2 (stHeadings s) @?= Just False
+        (headingParaStyle s 2 >>= psBackground) @?= Nothing,
+      testCase "root ADR 0720 I6: a box with rule-before or rule-after in [headings.<l>] is G03006" $ do
+        let r = parseStyle (FileId 0) (swatches <> "\n[headings.2]\nbackground = \"gray\"\nrule-after = { weight = \"1pt\" }\n")
+        codes r @?= ["G03006"]
+        messages r @?= ["見出し 2 には囲みと罫線を一緒に書けません"]
+        codes (parseStyle (FileId 0) (swatches <> "\n[headings.3]\nborder = \"black\"\nrule-before = { weight = \"1pt\" }\n")) @?= ["G03006"]
+        -- false is no rule, and the five keys without a background or a border are no box
+        codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\nbackground = \"gray\"\nrule-after = false\n")) @?= []
+        codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\npadding = \"1zw\"\nrule-after = { weight = \"1pt\" }\n")) @?= [],
+      testCase "root ADR 0720 I6: the values of the keys are wrong as those of a paragraph style are (G03006)" $ do
+        forM_
+          [ "padding = \"-1zw\"",
+            "border-radius = \"-1pt\"",
+            "border-width = \"1zw\"",
+            "border-width = \"-1pt\"",
+            "border-style = \"double\"",
+            "border-sides = []",
+            "border-sides = [\"start\", \"start\"]",
+            "border-sides = [\"top\"]",
+            "background = true"
+          ]
+          $ \kv -> (kv, codes (parseStyle (FileId 0) (swatches <> "\n[headings.2]\n" <> kv <> "\n"))) @?= (kv, ["G03006"]),
+      testCase "root ADR 0720 I6: a swatch of the background or the border of a heading that is not there is G03013" $ do
+        codes (parseStyle (FileId 0) "[headings.2]\nbackground = \"nope\"\n") @?= ["G03013"]
+        codes (parseStyle (FileId 0) "[headings.4]\nborder = \"nope\"\n") @?= ["G03013"]
     ]
   where
     styleOf t = either (\ds -> assertFailure (show ds) >> pure defaultStyle) pure (parseStyle (FileId 0) t)

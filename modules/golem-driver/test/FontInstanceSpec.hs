@@ -130,7 +130,7 @@ tests =
           assertBool (show (map diagCode (prDiagnostics p))) (DiagnosticCode "G08112" `elem` map diagCode (prDiagnostics p))
     ]
   where
-    serifBytes = BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+    serifBytes = BS.readFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
     splitOn sep s = case BS.breakSubstring sep s of
       (a, rest) | BS.null rest -> [a]
       (a, rest) -> a : splitOn sep (BS.drop (BS.length sep) rest)

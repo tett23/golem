@@ -395,6 +395,8 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: page-break] | [code: "recto"] にすると、その見出しを奇数ページから始めます。既定は [code: "any"] です。 |
 | [code: rule-before] | 見出しの前に引く罫線です。段落スタイルと同じ表を書きます。[code: length] と字下げの [code: zw] は見出しの文字の大きさを、間隔の [code: zw] は版面の文字の大きさを一字とし、間隔は見出しが占める行の領域から測ります。 |
 | [code: rule-after] | 見出しの後に引く罫線です。見出しの下の罫線に使います。 |
+| [code: background]、[code: border] | 見出しの囲みの背景と枠の色の名前です。どちらかを書くと、その階層の見出しを囲みます（「[ref-title heading-boxes]」、[ref-page heading-boxes] ページ）。罫線とは一緒に書けません（G03006）。 |
+| [code: padding]、[code: border-width]、[code: border-style]、[code: border-sides]、[code: border-radius] | 見出しの囲みの余白、枠の太さ、線の種類、描く辺、角の丸みです。書き方と既定は段落スタイルと同じで、[code: zw] は見出しの文字の大きさを一字とします。 |
 
 [code: number-title-separator] には、見出しの番号と題のあいだに入れる文字列を書きます。
 目次、柱の [code: heading.<階層>.numbered]、PDF のしおりも、この区切りを使います。

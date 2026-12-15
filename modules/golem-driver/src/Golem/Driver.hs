@@ -129,7 +129,7 @@ import Golem.Project.Style.Checks (parseStyle, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, headingBoxDef, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -1476,6 +1476,8 @@ htmlConfig dev embed e book missing bib resolver =
           | (l, h) <- Map.toList (stHeadings style),
             isJust (hsRuleBefore h) || isJust (hsRuleAfter h)
           ],
+      -- the boxes of headings, as those of paragraph styles (root ADR 0720)
+      hcHeadingBoxes = Map.fromList [(l, hbDecls b) | (l, h) <- Map.toList (stHeadings style), Just b <- [htmlBox style "" (headingBoxDef h)]],
       -- the links of notes in the notation of [notes] mark-format (docs/adr/0177)
       hcNoteNotation = mfNotation (stNotesMarkFormat style),
       hcEndnoteNotation = mfNotation (stNotesMarkFormat (endnoteStyle style)),

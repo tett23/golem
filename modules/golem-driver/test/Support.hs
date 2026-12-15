@@ -114,10 +114,23 @@ differsInProd out = testCase ("prod builds " <> out <> " differently from dev") 
   prod <- buildAndRead Prod out
   assertBool "dev and prod differ" (prod /= dev)
 
+{- | The directory of a book that the tests find by its name: the two books
+that root ADR 0716 moved to samples/ are there, every other one is under
+examples/driver/.
+-}
+bookDir :: FilePath -> FilePath
+bookDir name
+  | name `elem` sampleBooks = "../../samples" </> name
+  | otherwise = "../../examples/driver" </> name
+
+-- | The books of samples/ that the tests build by name (root ADR 0716).
+sampleBooks :: [FilePath]
+sampleBooks = ["kanikosen", "tempest"]
+
 -- | Builds a copy of a book fixture (fonts included); no errors allowed.
 buildBook :: FilePath -> IO ([FilePath], BS.ByteString, [(FilePath, T.Text)])
 buildBook name = withSystemTempDirectory "golem-book" $ \tmp -> do
-  copyTree ("../../examples/driver" </> name) tmp
+  copyTree (bookDir name) tmp
   r <- build (defaultOptions tmp)
   assertEqual "no errors" [] [(diagCode d, diagMessage d) | d <- brDiagnostics r, isError d]
   pdf <- case filter (".pdf" `isSuffixOf`) (brWritten r) of
@@ -731,14 +744,14 @@ countingFonts :: IORef Int -> FontProvider
 countingFonts ref = FontProvider (\_ _ _ _ -> modifyIORef' ref (+ 1) >> pure (Right fakeFonts))
 
 notoBytes :: IO BS.ByteString
-notoBytes = BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+notoBytes = BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
 
 -- | The fonts of the kanikosen fixture (Noto Serif JP), loaded by golem-font.
 notoFonts :: IO LoadedFonts
 notoFonts = do
-  src <- TIO.readFile "../../examples/driver/kanikosen/style.toml"
+  src <- TIO.readFile "../../samples/kanikosen/style.toml"
   style <- either (assertFailure . show) pure (parseStyle (FileId 0) src)
-  loadFonts realProvider (diskFiles "../../examples/driver/kanikosen") (FileId 0) style [] >>= either (assertFailure . show) pure
+  loadFonts realProvider (diskFiles "../../samples/kanikosen") (FileId 0) style [] >>= either (assertFailure . show) pure
 
 -- * notices (golem-syntax ADR 0002)
 

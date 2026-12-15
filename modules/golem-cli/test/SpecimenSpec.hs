@@ -161,8 +161,8 @@ platformTests = []
 #endif
 
 notoPath, serifPath :: FilePath
-notoPath = "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
-serifPath = "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+notoPath = "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+serifPath = "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
 
 -- | A glyph that a page draws: its glyph and the x of its text matrix.
 data Glyph = Glyph {gId :: BS.ByteString, gX :: BS.ByteString}

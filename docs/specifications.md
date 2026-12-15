@@ -741,7 +741,7 @@ SVG の図版のパスを PDF に描く速さは、`scripts/bench/path-drawing/`
 同じ `seed` からは、同じ PDF ができる。
 
 `scripts/bench/path-drawing/measure.sh` は、`cabal build exe:golem --disable-tests` で今のコミットの `golem` を作り、毎回 `build/` を消してから `golem build --target pdf` を 5 回走らせ、壁時計の時間の中央値をミリ秒で標準出力の最後の行に出す。
-本の和文のフォント（`fonts/ja.otf`）はコミットせず、無ければスクリプトが『蟹工船』の fixture の Noto Serif JP を写す。
+本の和文のフォント（`fonts/ja.otf`）はコミットせず、無ければスクリプトが『蟹工船』（`samples/kanikosen/`）の Noto Serif JP を写す。
 記録は `docs/benchmarks/` に置く。
 予算の値はまだ決めておらず、CI でも測らない。
 CI のランナーの時間のばらつきが大きいためである（[ADR 0181](adr/0181-footnote-heavy-layout-time.md)）。
@@ -2344,6 +2344,22 @@ EPUB は zip のファイル全体のバイト列を比べる（[Golem ADR 0361]
 golem-driver のテストに使う Golem プロジェクトは、`examples/driver/` に置く。
 各ディレクトリを `manifest.toml` から開くための準備は、[見本の案内](../examples/driver/README.md) に書く。
 単体の図版やフォントなど、プロジェクトを構成しない資材は、`modules/golem-driver/test/fixtures/` に置く（[root ADR 0578](adr/0578-publish-driver-workspaces-under-examples.md)）。
+
+組版の結果を人が見るためのプロジェクトは、`samples/` に置く。
+`samples/` の下で `manifest.toml` を持つディレクトリを、一つの**見本の本**とする（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
+見本の本の中に、別の見本の本があってもよい（`samples/monet-catalog/binding-examples/unbound/` など）。
+見本の本を組むのに要るファイルのうち、コミットしていないフォントや図版は、`samples/` の直下のディレクトリにある準備のスクリプト（`prepare.sh` と `prepare-fonts.sh`）が用意する。
+
+『蟹工船』（`samples/kanikosen/`）と『テンペスト』（`samples/tempest/`）は、パブリックドメインの作品を一冊まるごと組んだ見本の本であり、golem-driver などのテストの入力も兼ねる。
+テストは、プロジェクトの名前で引く本のうち、この二冊だけを `samples/` から、ほかの本を `examples/driver/` から読む。
+二冊の原稿は、`scripts/fixtures/fetch-public-domain.sh` が Project Gutenberg と青空文庫の原文から作る（[root ADR 0023](adr/0023-fixture-converters-without-python.md)）。
+`examples/driver/` の本と `pd/` の十冊は、二冊の `fonts/` からフォントを写して組む（`examples/prepare.sh`、`scripts/fixtures/copy-fonts.sh`）。
+
+見本の本の一覧は、`samples/books.tsv` である。
+一覧はタブで区切った表で、一行目は列の名前の行 `path`、`title`、`contents`、`checks` であり、二行目からは見本の本ごとに一行を持つ。
+`path` は `samples/` からの見本の本のディレクトリのパス、`title` は本の題、`contents` はどんな内容の本かを書いた一文、`checks` はその PDF で何を確かめられるかを書いた一文である。
+見本の本を足したり消したりするときは、同じ変更で一覧も直す。
+一覧は、リリースに添える見本の本の zip の README の元になる（「[見本の本の zip](#見本の本の-zip)」の節）。
 
 ### 見た目の回帰テスト
 
@@ -5499,7 +5515,7 @@ S を改めたファイルの番号が n₁、n₂、… なら、その規則�
 `based-on` をたどって決まった値を使う。
 `next-style` は見出しの次の段落に、`initial-style` は題の先頭の書記素に当たる。
 そのほかの段落スタイルのキーは、見出しには当てない。
-書体、大きさ、改ページ、罫線、番号と題の区切り、題の書式は、引き続き `[headings.<階層>]` で決める。
+書体、大きさ、改ページ、罫線、囲み、番号と題の区切り、題の書式は、引き続き `[headings.<階層>]` で決める。
 無い段落スタイルを指す値ごとに G03302 を一つ出し、その見出しは `paragraph-style` を省いたものとして組む。
 
 HTML と EPUB の見出しには `ps-<名前>` の class を付け、見出しに当たるキーの CSS を `h<階層>.ps-<名前>` に書く。
@@ -5545,6 +5561,44 @@ PDF では、見出しを `[headings.<階層>]` の `font` の役割の書体と
 自由な配置では、見出しの内部の行送りと文字の大きさから求めた実寸の字面を基準にする。
 見出しの階層どうしは引き継がないので、`false` は書けるが効果はない。
 HTML と EPUB の CSS は、`h1` から `h6` の罫線を、段落スタイルの罫線と同じく書く。
+
+`[headings.<階層>]` には、段落スタイルの囲みと同じ七つのキーも書ける（[root ADR 0720](adr/0720-draw-boxes-around-headings.md)）。
+見出しの帯や枠は、節の始まりの目印になり、見出しと本文の段落を見分けやすくする。
+
+| キー | 型 | 既定 | 意味 |
+| --- | --- | --- | --- |
+| `background` | スウォッチの名前か `false` | なし | 見出しの囲みの背景の色 |
+| `padding` | 寸法 | `"0.5zw"` | 見出しの字面と囲みの辺のあいだの余白。`zw` は見出しの文字の大きさ（`size`）を一字とする |
+| `border` | スウォッチの名前か `false` | なし | 枠の色 |
+| `border-width` | `mm`、`pt`、`Q`、`H`、`in` の寸法 | `"0.25pt"` | 枠の線の太さ |
+| `border-style` | `"solid"`、`"dashed"`、`"dotted"` | `"solid"` | 枠の線の種類 |
+| `border-sides` | `"before"`、`"after"`、`"start"`、`"end"` の配列 | 四つすべて | 枠を描く辺 |
+| `border-radius` | 寸法 | `"0pt"` | 囲みの角の丸みの半径。`zw` は見出しの文字の大きさを一字とする |
+
+値の型、既定、誤り（G03006、G03013）は、段落スタイルの囲み（「段落スタイルの囲み」の節）と同じである。
+`background` か `border` を書いた階層を、囲みを持つ見出しと呼ぶ。
+ほかの五つのキーは、囲みを持たない見出しでは効果がなく、diagnostic も出さない。
+見出しの階層どうしは引き継がないので、`false` は書かないのと同じである。
+見出しの `paragraph-style` が指す段落スタイルの囲みのキーは、見出しに当てない。
+囲みを持つ見出しに `rule-before` か `rule-after` を書くと、段落スタイルの囲みと罫線の併用と同じく、エラー（G03006）とする。
+
+PDF では、囲みの矩形を、行の方向には段の行長の全体とする。
+行に直交する方向には、見出しの実寸の字面を `padding` だけ外へ広げた範囲とする。
+実寸の字面は、罫線を自由な配置で測るときと同じく、見出しの内部の行送りと文字の大きさから求める。
+最初の行の字面の始まりを t、最後の行の字面の終わりを b、`padding` を d とすると、囲みの矩形は t − d から b + d までである。
+番号と題は、どちらも囲みの中に入る。
+囲みは見出しの文字より先に描くので、文字を隠さない。
+背景と枠の描き方と角の丸めは、段落の囲みと同じである。
+見出しはページをまたいで分けないので、見出しの囲みに分かれ目はない。
+
+見出しの囲みは、行取りを変えない。
+見出しの占める格子の行の数と位置、後に続く本文の位置は、囲みのない見出しと同じである。
+見出しの行取りの領域は、見出しが占める最初の格子の行の行ボックスの始まりから、最後の格子の行の行ボックスの終わりまでである。
+囲みの矩形がこの領域に収まる（端が一致する場合を含む）ときは、何も知らせない。
+はみ出すときは、はみ出したまま描き、notice（[G07170](diagnostics.md#g07170)）を一つ出す。
+本の作り手は、`lines` を増やすか `padding` を減らして直す。
+
+HTML と EPUB の CSS は、見出しの囲みを、段落スタイルの囲みと同じ宣言（`background-color`、`padding`、枠、角の丸み）として `h<階層>` の規則に書く。
 
 PDF の格子への配置では、段落と見出しの罫線を、格子の行を単位とする罫線の領域に引く（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
 行の格子は変えない。
@@ -13799,8 +13853,10 @@ golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれ�
 - リンクした GMP のソースのアーカイブ
 - 二つのマニュアルの PDF と HTML（「[マニュアル](#マニュアル)」の節）
 - 見本のプラグインの `<名前>.wasm` と、そのライセンスの文書のアーカイブ `golem-plugins-licenses-<タグ>.tar.gz`（「見本のプラグイン」の節）
+- 見本の本の PDF と README をまとめた `golem-samples-<タグ>.zip`（「[見本の本の zip](#見本の本の-zip)」の節）
 
 `SHA256SUMS` には、見本のプラグインとそのライセンスの文書のアーカイブと、GMP のソースのアーカイブの SHA-256 も載せる（[ADR 0259](adr/0259-record-what-the-audit-of-the-ci-release-and-tooling-adrs-found-on-2026-11-09.md)）。
+見本の本の zip の SHA-256 も載せる（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
 GMP のソースを添えるのは、GMP が LGPL-3.0 であり、三つの実行ファイルのどれにも静的にリンクされるためである。
 
 `THIRD_PARTY_LICENSES/` に入れるものは、固定の一覧ではなく、実行ファイルのリンクマップから決める（[docs/adr/0007](adr/0007-third-party-licenses.md)）。
@@ -13867,6 +13923,47 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 - `.sha256` がアーカイブの SHA-256 と違う。
 
 この検査は `workflow_dispatch` でも走るので、タグを打つ前に確かめられる。
+
+#### 見本の本の zip
+
+リリースには、見本の本（「[組版の見本](#組版の見本)」の節）の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
+zip には原稿、フォント、図版を入れず、golem が組んだ PDF だけを入れる。
+README は、本ごとに、そのタグの GitHub の原稿のディレクトリ `https://github.com/tett23/golem/tree/<タグ>/samples/<path>` へリンクする。
+
+zip を作るのは、`scripts/release/sample-books.sh` である。
+呼び出しは `sh scripts/release/sample-books.sh [--keep-going] <samples のディレクトリ> <golem> <タグ> <出力のディレクトリ>` で、スクリプトは次の順に動く。
+
+1. `<samples のディレクトリ>/books.tsv` の `path` の集まりと、`<samples のディレクトリ>` の下で `manifest.toml` を持つディレクトリの集まりを比べる。どちらも空なら、添える本がないと標準エラーに書き、終了コード 1 で終わる。違えば、片方にしかないパスを標準エラーに書き、終了コード 1 で終わる。
+2. `<samples のディレクトリ>` の直下のディレクトリにある準備のスクリプト（`*/prepare.sh` と `*/prepare-fonts.sh`）を、パスの順にすべて動かす。一つでも失敗すれば、終了コード 1 で終わる。
+3. 一覧の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf` を動かす。
+4. 終了コードが 0 でない本と、`build/pdf/` の PDF がちょうど一つでない本を、組めない本として標準エラーに書く。`--keep-going` を渡さないときは、最初の組めない本で zip を作らずに終了コード 1 で終わる。
+5. 各本の PDF を、zip の `golem-samples-<タグ>/<名前>.pdf` に入れる。`<名前>` は、`path` の `/` を `-` に替えたものである（`math/category` は `math-category.pdf`）。
+6. zip の `golem-samples-<タグ>/README.md` を一覧から作る。README は、一覧の行の順に、本ごとに、題、PDF のファイルの名前、内容、確かめられること、原稿へのリンクを書く。
+7. 同じ入力から同じバイト列の zip を作る。zip に入れる各ファイルを、モード 644、時刻 1980-01-01 00:00 UTC にし、名前で整列した一覧を `zip -X -D -@` に渡す。zip は、ディレクトリのエントリーと余分な属性を持たない。
+
+スクリプトは、始めに `<出力のディレクトリ>` の前の zip を消す。
+そのため、終了コードが 0 でないときに `<出力のディレクトリ>` にある zip は、`--keep-going` で作ったものだけである。
+
+`--keep-going` は、組めない本があっても止まらずに残りの本を組む。
+組めない本があれば、組めた本だけで zip を作り、README の末尾に組めなかった本のパスを並べ、終了コード 1 で終わる。
+組めなかった本のパスは、環境変数 `GITHUB_STEP_SUMMARY` があれば、そのファイル（ジョブの要約）にも書く。
+手順 1 の一覧の食い違いでは、`--keep-going` でも zip を作らない。
+組めない本が無ければ、`--keep-going` の有無で zip は同じバイト列である。
+
+release.yml のジョブ `samples` は、`version` と `build` の後に ubuntu-24.04 で走り、x86-64 の Linux の配布物を展開して、その `golem` で `--keep-going` を付けずにこのスクリプトを動かし、zip を成果物に上げる。
+`samples` はタグの push でも `workflow_dispatch` でも走るので、タグを打つ前に見本の本が組めることを確かめられる。
+ジョブ `release` は、`samples` が成功したときだけ走り、zip を `dist/` に下ろして `SHA256SUMS` に載せ、下書きのリリースに添える。
+
+見本の本が組めなくなったことをリリースの前に知るため、ワークフロー `.github/workflows/samples-nightly.yml`（名前は `Samples nightly`）が、見本の本を毎晩組む。
+起動は、毎日一回の `schedule` と、手で始める `workflow_dispatch` で、プルリクエストでは走らない。
+`schedule` の起動では、前に成功した実行から main が変わっていなければ組まない（`scripts/ci/race-needed.sh`、[root ADR 0075](adr/0075-race-search-repetitions.md)）。
+組む `golem` は、`browser.yml` と同じく、main の最後に成功した `ci.yml` の成果物 `golem-linux-x86_64` である（[root ADR 0234](adr/0234-check-html-and-golem-wasm-in-a-pinned-headless-chromium.md)）。
+その `golem` で `sample-books.sh --keep-going` を動かし、`<タグ>` には main のコミットのハッシュを渡すので、README のリンクはそのコミットの原稿のディレクトリを指す。
+できた zip は、ジョブが失敗しても、リリースと同じ形式のままこのワークフローの成果物に上げる。
+組めない本があって失敗したジョブは、ほかの夜間のワークフローと同じく `ci-failure.yml` が `ci-failure` の issue にし、issue からたどれる実行の要約に組めなかった本のパスが出る（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)）。
+
+PR の CI は、`samples/` の本のうち、論文の 4 冊だけを組む（ジョブ `sample-papers`）。
+ほかの本を壊したプルリクエストは、遅くとも翌朝の `Samples nightly` の issue で分かり、リリースではジョブ `samples` がリリースを止める。
 
 #### 下書きのリリースの検査
 

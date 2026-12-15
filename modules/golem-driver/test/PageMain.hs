@@ -22,6 +22,7 @@ import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
+import HeadingBoxesSpec (headingBoxesTests)
 import HeadingLevelsSpec (headingLevelsTests)
 import KeepBookPartsSpec qualified
 import KeepOptionsSpec (keepOptionsTests)
@@ -81,6 +82,7 @@ tests =
       lineAdjustmentTests,
       adjustOrderTests,
       boxesTests,
+      headingBoxesTests,
       overflowTests,
       softHyphenTests,
       testGroup "verse (docs/adr ADR 0003)" verseTests,

@@ -983,7 +983,7 @@ HTML と EPUB では、箱は元の文字を入れた [code: span] になり、�
 
 @listing style.toml lines=61...74
 
-- [code: paragraph-style]：見出しに当てる段落スタイルの名前です。行送り、次の段落のスタイル、題の先頭の文字スタイル、行揃え、OpenType features、字取りが当たります。書体、大きさ、改ページ、罫線、題の書式は、見出しのキーで決めます。
+- [code: paragraph-style]：見出しに当てる段落スタイルの名前です。行送り、次の段落のスタイル、題の先頭の文字スタイル、行揃え、OpenType features、字取りが当たります。書体、大きさ、改ページ、罫線、囲み、題の書式は、見出しのキーで決めます。
 - [code: font]、[code: size]：フォントの役割と文字の大きさです。
 - [code: number]：番号の書式です。[code: {n}] がその階層の番号、[code: {n:kanji}] が漢数字の番号、[code: {1}] から [code: {5}] が上の階層の番号になります。上の階層の番号なので、[code: \[headings.3\]] には [code: {1}] と [code: {2}] だけを書けます。縦組みの本なら [code: "第{n:kanji}章"] で「第三章」のように組めます。[code: number-title-separator] を書かなければ、番号と題のあいだには、日本語の本では全角の空白が、英語の本では半角の空白が入ります。書式の末尾に [code: "Chapter {n}: "] のように空白を書けば、区切りは足しません。
 - [code: lines]：見出しが占める行の数（行取り）の最小の値です。1 以上の整数を書きます。
@@ -1021,6 +1021,35 @@ HTML と EPUB では、箱は元の文字を入れた [code: span] になり、�
 見出しの直後では改ページしません。
 見出しが続くときは、続く見出しと、その後の段落の最初の 2 行までを、同じページに置きます。
 それらの行に脚注があれば、脚注の本文も同じページに置きます。
+
+@label heading-boxes
+### 見出しの背景と囲み罫
+
+見出しにも、段落と同じ背景の色と枠を付けられます（「[ref-title paragraph-boxes]」、[ref-page paragraph-boxes] ページ）。
+教科書や技術書で節の見出しを灰色の帯に載せる体裁は、この囲みで組みます。
+[code: \[headings.<階層>\]] に [code: background] か [code: border] を書くと、その階層の見出しを囲みます。
+ほかのキー（[code: padding]、[code: border-width]、[code: border-style]、[code: border-sides]、[code: border-radius]）の意味と既定も、段落と同じです。
+ただし、[code: padding] と [code: border-radius] の [code: zw] は、見出しの文字の大きさを一字とします。
+
+節の見出しを、角の丸い薄い色の帯に載せるには、次のように書きます。
+
+```toml
+[headings.2]
+background = "pale"
+border-radius = "1.5mm"
+padding = "0.4zw"
+```
+
+囲みは、行の方向には行長の全体に広がります。
+行と直交する方向には、見出しの字面から [code: padding] だけ外側までです。
+番号と題は、どちらも囲みの中に入ります。
+囲みは行取りを変えないので、見出しとその後の本文の位置は、囲みのない見出しと同じです。
+囲みが見出しの行取りの外にはみ出すと、はみ出したまま描き、お知らせ（G07170）を出します。
+そのときは、[code: lines] を増やすか、[code: padding] を減らします。
+
+見出しの [code: paragraph-style] に書いた段落スタイルの囲みは、見出しには当たりません。
+囲みと罫線（[code: rule-before]、[code: rule-after]）は一緒に書けません（G03006）。
+HTML と EPUB では、背景と枠と角の丸みを、[code: h1] から [code: h6] の CSS に書きます。
 
 ## [ruby はしら: 柱]とノンブル
 

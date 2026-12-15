@@ -105,7 +105,8 @@ paths "a cited bibliography research note" false docs/research/bibliography-styl
 paths "docs and a module" true docs/specifications.md modules/golem-font/src/Golem/Font.hs
 paths "a workflow" true .github/workflows/ci.yml
 paths "a script" true scripts/determinism.sh
-paths "root ADR 0578 I2: an example manuscript" true examples/driver/kanikosen/kanikosen.gm
+paths "root ADR 0578 I2: an example manuscript" true examples/driver/single-page/kanikosen.gm
+paths "root ADR 0716: a manuscript of samples/" true samples/kanikosen/kanikosen.gm
 paths "Markdown under modules/" true modules/golem-layout/test/data/knuth-plass/README.md
 paths "VERSION" true VERSION
 paths "a directory that starts with docs" true docsx/a.md
@@ -2974,7 +2975,7 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/samples"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver" "$DR/samples/kanikosen/fonts" "$DR/modules/golem-font/test/fonts"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
@@ -2984,8 +2985,8 @@ for f in sample functions emet-samples complex-vertical complex-horizontal; do
 done
 cp -R "$HERE/../../samples/resumes" "$DR/samples/"
 rm -rf "${DR:?}/samples/resumes/build" "${DR:?}/samples/resumes/fonts"
-: >"$DR/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
-: >"$DR/examples/driver/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+: >"$DR/samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+: >"$DR/samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
 : >"$DR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 determinism() {
   GOLEM=$DET/bin/golem GOLEM_MANUAL_ROOT=$DET/root GOLEM_MANUAL_SKIP_FONTS=1 \
@@ -4722,6 +4723,7 @@ cp "$HERE/../wasm/compare.sh" "$CW/root/scripts/wasm/compare.sh"
 cp -R "$HERE/../determinism" "$CW/root/scripts/determinism"
 ln -s "$HERE/../../modules" "$CW/root/modules"
 ln -s "$HERE/../../examples" "$CW/root/examples"
+ln -s "$HERE/../../samples" "$CW/root/samples"
 cat >"$CW/root/scripts/wasm/run-wasmtime.sh" <<FAKE
 #!/bin/sh
 case "\$1" in
@@ -4746,9 +4748,9 @@ expect "compare.sh --wasmtime: without WASM is a usage error" 2
 run sh "$HERE/../wasm/compare.sh" --wasmtime a.wasm b.wasm
 expect "compare.sh --wasmtime: two modules are a usage error" 2
 CS=$WORK/compare-sha
-mkdir -p "$CS/scripts/wasm" "$CS/examples/driver/kanikosen/fonts"
+mkdir -p "$CS/scripts/wasm" "$CS/samples/kanikosen/fonts"
 cp "$HERE/../wasm/compare.sh" "$CS/scripts/wasm/compare.sh"
-printf 'not the font\n' >"$CS/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+printf 'not the font\n' >"$CS/samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
 run sh "$CS/scripts/wasm/compare.sh" --native /nonexistent/golem
 expect "compare.sh: another Noto Serif JP than the one broken-cmap breaks fails" 1
 if grep -qF 'SHA-256' "$WORK/err"; then ok; else ng "compare.sh: says that the SHA-256 of the font differs"; fi
@@ -6095,6 +6097,8 @@ CC=$HERE/testdata/ci-checks
     # Root ADR 0578 moves the EPUB inputs and their font source paths.
     sed -e 's|working-directory: modules/golem-driver/test/fixtures/|working-directory: examples/driver/|' \
         -e 's|\.\./\.\./\.\./\.\./golem-font/test/fonts/|../../../modules/golem-font/test/fonts/|g' |
+    # Root ADR 0716 moves the fonts of kanikosen to samples/.
+    sed 's|\.\./kanikosen/fonts/|../../../samples/kanikosen/fonts/|g' |
     # root ADR 0470 adds its bundled declaration to the same generated-file
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
@@ -7763,6 +7767,22 @@ x4f_bad "a judged file rule without fixtures under --all" --all
 run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
 : >"$WORK/out"; : >"$WORK/err"
+
+# root ADR 0716 I6: the two books moved from examples/driver/ to samples/;
+# no file that git tracks names the old paths, but the records, the ADRs
+# and this file. A path relative to examples/driver/ (../kanikosen/) is
+# not looked for: it looks the same as one inside samples/.
+REPO=$(cd "$HERE/../.." && pwd)
+if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
+  : >"$WORK/err"
+  git -C "$REPO" grep -l -e 'driver/kanikosen' -e 'driver/tempest' -- . \
+    ':(exclude)docs/audits' ':(exclude)docs/benchmarks' ':(exclude)docs/ci-timings' \
+    ':(exclude)docs/adr' ':(glob,exclude)docs/*/adr/**' ':(exclude)scripts/ci/test.sh' >"$WORK/out" || :
+  if [ ! -s "$WORK/out" ]; then ok; else ng "root ADR 0716 I6: no tracked file names driver/kanikosen or driver/tempest"; fi
+  : >"$WORK/out"
+else
+  skip 1 "root ADR 0716 I6 (not a Git repository)"
+fi
 
 # ---------------------------------------------------------------- output-formats.sh
 # (root ADR 0684 I4): the current output formats of the specification rest

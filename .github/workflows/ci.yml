@@ -692,8 +692,8 @@ jobs:
         working-directory: examples/driver/font-licenses
         run: |
           mkdir -p fonts
-          cp ../kanikosen/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
-          cp ../kanikosen/fonts/LICENSE-NotoSerifJP.txt fonts/LICENSE-ja.txt
+          cp ../../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
+          cp ../../../samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt fonts/LICENSE-ja.txt
           cp ../../../modules/golem-font/test/fonts/SourceSansPro-Regular.otf fonts/latin.otf
           cp ../../../modules/golem-font/test/fonts/OFL.txt fonts/LICENSE-latin.md
           "$(cabal list-bin -v0 golem)" build --profile prod --target epub
@@ -1158,7 +1158,7 @@ jobs:
       # with [plugins], and the same bytes again in one instance and in a
       # new one (docs/adr/0199)
       - name: The checks of golem.wasm under node:wasi (docs/adr/0199)
-        run: node scripts/wasm/run.mjs check golem.wasm examples/driver/kanikosen
+        run: node scripts/wasm/run.mjs check golem.wasm samples/kanikosen
       - name: The PDFs and the diagnostics of golem.wasm (docs/adr/0199)
         run: sh scripts/wasm/compare.sh golem.wasm > wasm-list.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

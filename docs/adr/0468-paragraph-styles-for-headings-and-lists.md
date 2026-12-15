@@ -1,6 +1,6 @@
 # ADR 0468: 見出しとリストの項目に段落スタイルを結び付ける
 
-Status: accepted
+Status: superseded [{"part":"見出しに当てないキー（囲みと背景）","by":["docs/adr/0720-draw-boxes-around-headings.md"]}]
 
 ## 文脈
 

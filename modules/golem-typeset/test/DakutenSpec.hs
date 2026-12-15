@@ -39,7 +39,7 @@ dakutenTests =
 -- | The fonts: each sets the Japanese text of the body role.
 fixtures :: [FilePath]
 fixtures =
-  [ "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf",
+  [ "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf",
     "../../samples/monet-catalog/fonts/ShipporiMinchoB1-Medium.ttf",
     "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf",
     "../golem-driver/test/fixtures/unicode-fonts/NotoSansJP-subset.otf"
