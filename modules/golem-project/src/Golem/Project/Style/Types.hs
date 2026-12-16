@@ -3980,10 +3980,10 @@ instance FromValue Style where
       fromMaybe (defaultMathStyle, Map.empty)
         <$> optKeyOf
           "math"
-          ( parseTableFromValue $
-              (,)
-                <$> (MathStyle . fromMaybe (msNumber defaultMathStyle) <$> optKey "number")
-                <*> (fromMaybe Map.empty <$> optKey "macros")
+          ( parseTableFromValue $ do
+              num <- fromMaybe (msNumber defaultMathStyle) <$> optKey "number"
+              macros <- fromMaybe Map.empty <$> optKey "macros"
+              pure (MathStyle num, macros)
           )
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
     TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
