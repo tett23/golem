@@ -10,13 +10,16 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Golem.Doc.Drawing qualified as D
+import Golem.Eval.File.PdfProgram (resolvePdfProgram)
 import Golem.Length (Unit (Pt), fromSp)
 import Golem.Project.Style.Types (GradientDef (..), Style (..), Swatch (..))
 
 resolveDrawing :: Style -> D.DeclaredDrawing -> Either Text D.ResolvedDrawing
-resolveDrawing style (D.Drawing width height alt items) = do
-  unless (positive width && positive height) (Left "レイアウト図版の幅と高さには範囲内の正のポイント値が必要です")
-  D.Drawing width height alt <$> traverse item items
+resolveDrawing style = \case
+  D.PdfProgram width height alt ops -> resolvePdfProgram color gradient width height alt ops
+  D.Drawing width height alt items -> do
+    unless (positive width && positive height) (Left "レイアウト図版の幅と高さには範囲内の正のポイント値が必要です")
+    D.Drawing width height alt <$> traverse item items
   where
     item = \case
       D.Group matrix items' -> do

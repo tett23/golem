@@ -1123,7 +1123,8 @@ callBlock ctx sp shown f args body = do
 placeDrawing :: EvalContext -> SrcSpan -> D.DeclaredDrawing -> M [Block]
 placeDrawing ctx sp drawing = case resolveDrawing style drawing of
   Left why -> err "E06104" sp why >> pure []
-  Right resolved@(D.Drawing _ _ alt _) -> do
+  Right resolved -> do
+    let alt = D.drawingAlt resolved
     index <- gets (Map.size . stDrawings)
     let FileId file = spanFile sp
         source = "golem-layout:" <> tshow file <> "-" <> tshow index
