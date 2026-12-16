@@ -151,7 +151,7 @@ main =
             _ -> assertFailure "expected 2 G02818 diagnostics",
         testCase "mathml escapes alttext and converts MathExpr" $ do
           let expr = nodesToMathExpr (fst (parseMath' Map.empty "a<b"))
-          mathExprToMathML False "a<b" expr @?= XEl "math" [("display", "inline"), ("alttext", "a<b")] [XEl "mrow" [] [XEl "mi" [] [XText "\119886"], XEl "mo" [] [XText "<"], XEl "mi" [] [XText "\119887"]]],
+          mathExprToMathML False "a<b" expr @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "inline"), ("alttext", "a<b")] [XEl "mrow" [] [XEl "mi" [] [XText "\119886"], XEl "mo" [] [XText "<"], XEl "mi" [] [XText "\119887"]]],
         testCase "root ADR 0639 I6: expansion depth 64 vs 65, blackboard bold R, and non-Latin unchanged" $ do
           let (validMs, errs) = parseStyleMacros (Map.fromList [("R", "\\mathbb{R}")])
           errs @?= []

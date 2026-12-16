@@ -1732,11 +1732,11 @@ inlineFontTests =
         forM_ [renderHtml, renderXhtml] $ \render -> do
           case map (bodyOf . snd) (sitePages (render cfg0 ft book)) of
             [out] -> do
-              assertBool "display mathml cells" ("<math display=\"block\" alttext=\"x\"><mi>x</mi></math>" `T.isInfixOf` out)
-              assertBool "second cell" ("<math display=\"block\" alttext=\"a\"><mi>a</mi></math>" `T.isInfixOf` out)
+              assertBool "display mathml cells" ("display=\"block\" alttext=\"x\"><mi>x</mi></math>" `T.isInfixOf` out)
+              assertBool "second cell" ("display=\"block\" alttext=\"a\"><mi>a</mi></math>" `T.isInfixOf` out)
               assertBool "equation container" ("class=\"equation\"" `T.isInfixOf` out)
               assertBool "math tag once" ("<span class=\"equation-number\">(*)</span>" `T.isInfixOf` out)
-              assertBool "inline mathml" ("<math display=\"inline\" alttext=\"y\"><mi>y</mi></math>" `T.isInfixOf` out)
+              assertBool "inline mathml" ("display=\"inline\" alttext=\"y\"><mi>y</mi></math>" `T.isInfixOf` out)
             _ -> assertFailure "expected 1 page"
     ]
   where

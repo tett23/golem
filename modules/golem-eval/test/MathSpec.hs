@@ -42,14 +42,14 @@ tests =
             case map blockBody (docBlocks roundtripped) of
               [Paragraph Nothing [MathInline _ _ inlineExpr], MathBlock mb] -> do
                 mathExprToMathML False "\\RR" inlineExpr
-                  @?= XEl "math" [("display", "inline"), ("alttext", "\\RR")] [XEl "mi" [] [XText "\x211D"]]
+                  @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "inline"), ("alttext", "\\RR")] [XEl "mi" [] [XText "\x211D"]]
                 case mathBlockRows mb of
                   [r1] -> case mathRowCells r1 of
                     [c1, c2] -> do
                       mathExprToMathML True (mathRowSource r1) c1
-                        @?= XEl "math" [("display", "block"), ("alttext", "\\RR &= x")] [XEl "mi" [] [XText "\x211D"]]
+                        @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "block"), ("alttext", "\\RR &= x")] [XEl "mi" [] [XText "\x211D"]]
                       mathExprToMathML True (mathRowSource r1) c2
-                        @?= XEl "math" [("display", "block"), ("alttext", "\\RR &= x")] [XEl "mrow" [] [XEl "mo" [] [XText "="], XEl "mi" [] [XText "\119909"]]]
+                        @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "block"), ("alttext", "\\RR &= x")] [XEl "mrow" [] [XEl "mo" [] [XText "="], XEl "mi" [] [XText "\119909"]]]
                     other -> assertFailure ("expected 2 cells, got: " <> show other)
                   other -> assertFailure ("expected 1 row, got: " <> show other)
               other -> assertFailure ("unexpected blocks: " <> show other),
