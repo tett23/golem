@@ -1,6 +1,6 @@
 # ADR 0649: 罫線の間隔を片方だけ書いたら、もう片方を同じ値にする
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
