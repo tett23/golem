@@ -73,6 +73,7 @@ import SinglePageSpec qualified
 import StyleCauseCodesSpec qualified
 import StylePositionSpec qualified
 import StyleSchemaSpec qualified
+import SuiteLockSpec qualified
 import System.Directory (createDirectoryIfMissing, createFileLink)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -1121,6 +1122,7 @@ tests =
       FrameImagesSpec.tests,
       PathsSpec.tests,
       PublicationSpec.tests,
+      SuiteLockSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,

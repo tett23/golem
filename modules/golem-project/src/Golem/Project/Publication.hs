@@ -362,14 +362,16 @@ resolvedFilesOf r = nub (concatMap files (Map.elems (resolvedResources r)))
 -- | What publication.lock.json records besides the resolution.
 data LockInput = LockInput
   { lockFiles :: !(Map FilePath ByteString),
-    lockTools :: !(Map Text Text)
+    lockTools :: !(Map Text Text),
+    lockSuiteSha256 :: !(Maybe Text)
   }
 
 -- | A JSON value whose objects are written in the UTF-8 order of their keys.
 data Json = JText Text | JNumber Integer | JArray [Json] | JObject (Map Text Json)
 
 {- | publication.lock.json: the version, the selection, the origin of each
-key, the SHA-256 of each file, the tools and the order of the extensions.
+key, the SHA-256 of each file, the tools, the order of the extensions, and
+optionally the SHA-256 of the verification suite.lock.toml (root ADR 0665).
 No date and no absolute path, so the same selection over the same files
 gives the same bytes wherever the project is.
 -}
@@ -385,6 +387,7 @@ renderLock pub r input = render 0 lock <> "\n"
           ("tools", JObject (Map.map JText (lockTools input))),
           ("extensions", JArray [JText (T.pack p) | Just (Ordered ps) <- [Map.lookup KeyExtensions (resolvedResources r)], p <- ps])
         ]
+          <> [("suiteSha256", JText h) | Just h <- [lockSuiteSha256 input]]
     render :: Int -> Json -> Text
     render n = \case
       JText t -> quote t

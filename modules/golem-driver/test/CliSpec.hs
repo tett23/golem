@@ -12,7 +12,7 @@ import Data.ByteString.Lazy qualified as BL
 #ifdef GOLEM_PLUGINS
 import Data.Either (isRight)
 #endif
-import Data.List (isSuffixOf, sort)
+import Data.List (isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
@@ -477,8 +477,8 @@ templatePreflightTests =
            createProject dir (templateFilesFor False lang uuid0) Nothing >>= assertBool "written" . isRight
            writeFiles dir [(fsPath f, "fake") | f <- templateFonts lang]
            p <- preflightIn dir
-           -- the fonts are the bytes "fake", whose tables G09112 cannot read (root ADR 0676)
-           sort (errorCodes (prDiagnostics p)) @?= [DiagnosticCode "G09014", DiagnosticCode "G09112"]
+           -- the fonts are the bytes "fake", whose tables G09112 and G09113 cannot read (root ADR 0676)
+           nub (sort (errorCodes (prDiagnostics p))) @?= [DiagnosticCode "G09014", DiagnosticCode "G09112", DiagnosticCode "G09113"]
            [diagMessage d | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09014"] @?= ["PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）"]
            style <- TIO.readFile (dir </> "style.toml")
            TIO.writeFile (dir </> "style.toml") (style <> "\n[color]\nintent = \"profiles/test.icc\"\n")
