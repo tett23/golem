@@ -38,7 +38,29 @@ tests :: TestTree
 tests =
   testGroup
     "the text frames of style.toml (root ADR 0438)"
-    [ testCase "root ADR 0438 I1: a frame of a rectangle reads its keys, x from the left and no wrap by default" $ do
+    [ testCase "root ADR 0562 I4: an exact top edge is valid and one sp above is rejected" $ do
+        let frame y = facing ("[frames.a]\nx = \"0mm\"\ny-baseline = \"" <> y <> "\"\nwidth = \"40mm\"\nheight = \"10mm\"\n")
+        codes (frame "8.8000030517578125pt") @?= []
+        let src = frame "8.79998779296875pt"
+        errors src @?= [(DiagnosticCode "G03339", offsetOf src "\"8.79998779296875pt\"")],
+      testCase "root ADR 0562 I4: y and y-baseline report the later key in either order" $ do
+        let baseline = "y-baseline = \"20mm\"\n"
+        forM_ [(rect <> baseline, "y-baseline = ", 13), (baseline <> rect, "y = ", 4)] $ \(keys, later, keyLength) -> do
+          let src = facing ("[frames.a]\n" <> keys)
+              expected = offsetOf src later + keyLength
+          errors src @?= [(DiagnosticCode "G03339", expected)],
+      testCase "root ADR 0562 I4: path, vertical writing and style images reject a baseline" $ do
+        let base = "[frames.a]\ny-baseline = \"30mm\"\n"
+            dims = "x = \"0mm\"\nwidth = \"40mm\"\nheight = \"10mm\"\n"
+        forM_ ["path = \"M 0 0 L 1 0 L 1 1 Z\"\n", dims <> "writing-mode = \"vertical\"\n", dims <> "image = \"x.png\"\n"] $ \keys ->
+          codes (facing (base <> keys)) @?= [DiagnosticCode "G03339"]
+        let verticalPage = page "layout = \"single\"\nwriting-mode = \"vertical\"\n"
+        codes (verticalPage <> base <> dims) @?= [DiagnosticCode "G03339"]
+        codes (verticalPage <> base <> dims <> "writing-mode = \"horizontal\"\n") @?= [],
+      testCase "root ADR 0562 I4: a body-frame rejects a baseline at the reference" $ do
+        let src = facing "[frames.a]\nx = \"0mm\"\ny-baseline = \"30mm\"\nwidth = \"300pt\"\nheight = \"100pt\"\n[masters.body]\nframes = [\"a\"]\nbody-frame = \"a\"\n"
+        errors src @?= [(DiagnosticCode "G03339", offsetOf src "body-frame = " + 13)],
+      testCase "root ADR 0438 I1: a frame of a rectangle reads its keys, x from the left and no wrap by default" $ do
         let fs = framesOf (facing "[frames.title]\nx = \"20pt\"\ny = \"30pt\"\nwidth = \"100pt\"\nheight = \"40pt\"\nparagraph-style = \"body\"\ntext = \"扉の文\"\n")
         fmap frameShape (Map.lookup "title" fs) @?= Just (Just (FrameRect (Abs (Sp 1310720)) (Abs (Sp 1966080)) (Abs (Sp 6553600)) (Abs (Sp 2621440))))
         fmap frXFrom (Map.lookup "title" fs) @?= Just FromLeft
