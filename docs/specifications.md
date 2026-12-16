@@ -12680,6 +12680,12 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 ディスプレイ数式には組み込みの段落スタイル `display-math`（`body` を継承せず、`space-before`、`space-after`、`space-between`、`align`、`size` の 5 キーのみ対応、既定値 `align = "center"`）を適用し、未対応キーや `align = "justified"` と `"distributed"` には G08804 を出す。
 行幅超過には G08802（警告）、行送りを超えるインライン数式には G08803（notice）、不足グリフには G08100（エラー）を出す。
 
+各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
+PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
+HTML と EPUB では、インライン数式を `display="inline"` の MathML Core `math` 要素に、ディスプレイ数式を `div.equation` の CSS グリッド（行を `div.equation-row`、`&` で区切った各列を `display="block"` の `math` 要素、番号を `math` の外の `span.equation-number`）に出し、`alttext` に展開後の TeX 文字列を入れる。
+見出しの中の数式は本文の見出しで MathML を出し、EPUB の nav 文書、HTML の目次、`title` 要素には `$` を除いた書き手の原文を書き、EPUB のパッケージ文書では数式を含む内容文書の項目にだけ `properties="mathml"` を付ける。
+プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
+
 コードの行は `[text, number, diff-mark, highlight, callouts, span]` であり、`span` は行の本文の原稿の範囲か null である（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）。
 範囲は、差分の印の後から、注釈の印を外す前の行の終わりまでとする。
 `@listing` の行と、Emet の関数が作ったコードの行は null を持つ。

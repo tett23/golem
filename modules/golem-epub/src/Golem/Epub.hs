@@ -4,7 +4,7 @@ The same inputs produce the same bytes with the same build (Golem ADR 0361).
 module Golem.Epub
   ( EpubConfig (..),
     EpubCreator (..),
-    packageDocumentWithLicenses,
+    packageDocumentWithProperties,
     navDocument,
     containerXml,
     writeEpub,
@@ -83,8 +83,8 @@ itemId i = "item" <> T.pack (show i)
 of fonts, of the media type 'licenseMediaType' (root ADR 0433).
 Pages keep the order of the book (spine).
 -}
-packageDocumentWithLicenses :: EpubConfig -> [FilePath] -> [FilePath] -> [FilePath] -> Text
-packageDocumentWithLicenses cfg licenses pages others =
+packageDocumentWithProperties :: EpubConfig -> [FilePath] -> [FilePath] -> [FilePath] -> [FilePath] -> Text
+packageDocumentWithProperties cfg licenses mathPages pages others =
   let items = zip [1 :: Int ..] (pages <> others)
       -- dc:creator or dc:contributor, its role and its reading (docs/adr ADR 0033)
       person element prefix (i, c) =
@@ -110,7 +110,7 @@ packageDocumentWithLicenses cfg licenses pages others =
                "<manifest>",
                "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>"
              ]
-          <> ["<item id=\"" <> itemId i <> "\" href=\"" <> escapeXml (T.pack p) <> "\" media-type=\"" <> (if p `elem` licenses then licenseMediaType p else mediaType p) <> "\"/>" | (i, p) <- items]
+          <> ["<item id=\"" <> itemId i <> "\" href=\"" <> escapeXml (T.pack p) <> "\" media-type=\"" <> (if p `elem` licenses then licenseMediaType p else mediaType p) <> "\"" <> (if p `elem` mathPages then " properties=\"mathml\"" else "") <> "/>" | (i, p) <- items]
           <> ["</manifest>", "<spine" <> (if epVertical cfg then " page-progression-direction=\"rtl\"" else "") <> ">"]
           <> ["<itemref idref=\"" <> itemId i <> "\"/>" | (i, p) <- items, p `elem` pages]
           <> ["</spine>", "</package>"]
@@ -170,13 +170,14 @@ writeEpub root out cfg ft book site = do
   let orderedAssets = sortOn fst (siteAssets site)
   assets <- mapM (\(o, src) -> (o,) <$> maybe (BS.readFile (root </> src)) pure (Map.lookup (T.pack src) (bookImages book))) orderedAssets
   let pages = map fst (sitePages site)
+      mathPages = [p | (p, content) <- sitePages site, "<math " `T.isInfixOf` content || "<math>" `T.isInfixOf` content]
       others = "style.css" : map fst assets
       text p t = toEntry ("OEBPS" </> p) 0 (BL.fromStrict (TE.encodeUtf8 t))
       mimetype = (toEntry "mimetype" 0 "application/epub+zip") {eCompressionMethod = NoCompression}
       entries =
         [ mimetype,
           toEntry "META-INF/container.xml" 0 (BL.fromStrict (TE.encodeUtf8 containerXml)),
-          text "package.opf" (packageDocumentWithLicenses cfg (siteLicenses site) pages others),
+          text "package.opf" (packageDocumentWithProperties cfg (siteLicenses site) mathPages pages others),
           text "nav.xhtml" (navDocument cfg ft book),
           text "style.css" (siteCss site)
         ]

@@ -306,7 +306,7 @@ inline c = \case
   -- the phrase alone (root ADR 0491)
   Distribute _ _ xs -> inlines c xs
   Boxed _ _ xs -> inlines c xs
-  MathInline _ src _ -> src
+  MathInline _ src _ -> "$" <> src <> "$"
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each

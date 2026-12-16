@@ -42,7 +42,7 @@ tests =
             case map blockBody (docBlocks roundtripped) of
               [Paragraph Nothing [MathInline _ _ inlineExpr], MathBlock mb] -> do
                 mathExprToMathML False "\\RR" inlineExpr
-                  @?= XEl "math" [("alttext", "\\RR")] [XEl "mi" [] [XText "\x211D"]]
+                  @?= XEl "math" [("display", "inline"), ("alttext", "\\RR")] [XEl "mi" [] [XText "\x211D"]]
                 case mathBlockRows mb of
                   [r1] -> case mathRowCells r1 of
                     [c1, c2] -> do
