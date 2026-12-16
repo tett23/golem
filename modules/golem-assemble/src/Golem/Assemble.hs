@@ -586,7 +586,6 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
             else put st {nsTheorems = Map.insert sp (Nothing, ts) (nsTheorems st)}
       MathBlock (MathBlockBody _ _ rows) -> mapM_ numberMathRow rows
       QuoteBlock bs -> mapM_ (blk fid) bs
-      FrameBlock _ bs -> mapM_ (blk fid) bs
       BulletList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       OrderedList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       DefList gs -> mapM_ (mapM_ (mapM_ (blk fid)) . dgDefs) gs
