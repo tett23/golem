@@ -17,6 +17,9 @@ module Golem.Typeset.Draw
     linkDestinationErrors,
     folioText,
     pdfPageLabels,
+    PageDrawn (..),
+    GlyphUse (..),
+    collectGlyphMaps,
   )
 where
 
@@ -30,6 +33,7 @@ import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
+import Data.IntSet qualified as IntSet
 import Data.List (groupBy, mapAccumL, nub, nubBy, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -744,6 +748,50 @@ data PageDrawn = PageDrawn
     pdLineColumns :: [Maybe Int]
   }
 
+-- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
+collectGlyphMaps ::
+  [PageDrawn] ->
+  ( Map P.FontRef [(Int, Text, ClusterPart)],
+    Map P.FontRef [(Int, Text)],
+    Map (P.FontRef, Int) SrcSpan
+  )
+collectGlyphMaps pages = (uses, used, firstUses)
+  where
+    pageSummaries =
+      P.parPages
+        [ let !uMap = pageUsesMap (pdUses pd)
+              !fMap = pageFirstUsesMap (pdUses pd)
+           in uMap `pseq` fMap `pseq` (uMap, fMap)
+        | pd <- pages
+        ]
+    uses = foldr (Map.unionWith (<>) . fst) Map.empty pageSummaries
+    firstUses = foldl' (Map.unionWith (flip minSpan)) Map.empty (map snd pageSummaries)
+    used =
+      Map.map
+        ( \gs ->
+            let entries = toUnicodeOf gs
+                entrySet = IntSet.fromList (map fst entries)
+                allGlyphs = IntSet.fromList [g | (g, _, _) <- gs, g /= 0]
+             in entries <> [(g, "") | g <- IntSet.toAscList (IntSet.difference allGlyphs entrySet)]
+        )
+        uses
+
+pageUsesMap :: [GlyphUse] -> Map P.FontRef [(Int, Text, ClusterPart)]
+pageUsesMap =
+  foldl'
+    (\m u -> Map.insertWith (<>) (guRef u) [(guGlyph u, guText u, guPart u)] m)
+    Map.empty
+    . reverse
+
+pageFirstUsesMap :: [GlyphUse] -> Map (P.FontRef, Int) SrcSpan
+pageFirstUsesMap =
+  foldl'
+    (\m u -> Map.insertWith minSpan (guRef u, guGlyph u) (guAt u) m)
+    Map.empty
+
+minSpan :: SrcSpan -> SrcSpan -> SrcSpan
+minSpan a b = if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b
+
 {- | What the drawing of a document shares: the input, the page geometry,
 the fonts and the layout, and the values computed once from them. The
 ToUnicode entries come from the glyphs of every page, so they are read
@@ -893,14 +941,11 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit (dfFigure f), dfClipped f) | pd <- drawn, f <- pdImages pd]
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
-      cluster wins, then the first drawn (golem-driver ADR 0030) -}
-      uses = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]), u <- reverse (pdUses pd)]
-      -- and each glyph drawn only after the first of its cluster, without text, so that it is embedded too (root ADR 0673)
-      used = Map.map (\gs -> let entries = toUnicodeOf gs in entries <> [(g, "") | g <- Map.keys (Map.fromList [(g, ()) | (g, _, _) <- gs, g /= 0]), g `notElem` map fst entries]) uses
-      -- the first character of the source drawn with each glyph of each font (golem-pdf ADR 0019)
-      firstUses = Map.fromListWith (\a b -> if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b) [((guRef u, guGlyph u), guAt u) | pd <- drawn, u <- pdUses pd]
-      -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
-      glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
+      cluster wins, then the first drawn (golem-driver ADR 0030),
+      each glyph drawn only after the first of its cluster embedded too (root ADR 0673),
+      and the first character of the source drawn with each glyph (golem-pdf ADR 0019),
+      collected per page in parallel (root ADR 0726) -}
+      (uses, used, firstUses) = collectGlyphMaps drawn
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
       textEntries = Map.map (Map.fromList . toUnicodeOf) uses
       -- the PDF and its view from the fonts embedded (docs/adr ADR 0034)
@@ -967,7 +1012,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd))
                 }
             swatchName sw = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just sw]
-            used' = nub ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
+            used' = nubOrd ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
             view =
               V.View
                 { V.vwPages = zipWith pageView [1 ..] drawn,
@@ -984,10 +1029,42 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
                   V.vwSpotColorants = P.spotColorants objects,
                   V.vwSpotRoles = Map.map plateRole (stPlates style),
-                  V.vwFrames = frames
+                  V.vwFrames = frames,
+                  V.vwFontExpectations = fontExpectations
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
+            fontExpectations =
+              [ V.FontExpectation
+                  { V.feFontName = P.fontName pf,
+                    V.fePath = T.pack path,
+                    V.feSourceSha256 = "",
+                    V.feFaceIndex = ix,
+                    V.feAxes = [],
+                    V.feVertical = P.fontVertical pf,
+                    V.feIsComposite = False,
+                    V.feHasEvidence = True,
+                    V.feDefaultVertical = P.fontDefaultVertical pf,
+                    V.feGlyphs =
+                      [ V.ExpectedGlyph
+                          { V.egOriginalGid = fromIntegral cid,
+                            V.egSubsetGid = fromIntegral cid,
+                            V.egText = fromMaybe "" (Map.lookup cid toU),
+                            V.egAdvance = w,
+                            V.egVerticalAdvance = maybe (snd (P.fontDefaultVertical pf)) (\(w1, _, _) -> w1) (Map.lookup cid vm),
+                            V.egOrigin = maybe (500, fst (P.fontDefaultVertical pf)) (\(_, vx, vy) -> (vx, vy)) (Map.lookup cid vm),
+                            V.egBaseline = 0,
+                            V.egSpan = styleSpan
+                          }
+                      | (cid, w) <- P.fontWidths pf
+                      ]
+                  }
+              | (P.FontRef k, pf) <- Map.toAscList fontsUsed,
+                let ix = k `div` 2
+                    (path, _) = lfFaceFile fonts ix
+                    toU = Map.fromList (P.fontToUnicode pf)
+                    vm = Map.fromList (P.fontVerticalMetrics pf)
+              ]
          in (bytes, view)
       {- the boxes, the writing mode and the columns of each page in the
       default user space (root ADR 0663): the columns of the column set of

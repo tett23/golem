@@ -99,7 +99,7 @@ foreign import capi unsafe "golem_font.h golem_font_extents" c_extents :: Ptr CF
 
 foreign import capi unsafe "golem_font.h golem_font_embox_central" c_emboxCentral :: Ptr CFont -> IO CInt
 
-foreign import capi unsafe "golem_font.h golem_font_glyph_metrics" c_metrics :: Ptr CFont -> Word32 -> Ptr Int32 -> IO CInt
+foreign import capi safe "golem_font.h golem_font_glyph_metrics" c_metrics :: Ptr CFont -> Word32 -> Ptr Int32 -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_variation_glyph" c_variationGlyph :: Ptr CFont -> Word32 -> Word32 -> Ptr Word32 -> IO CInt
 

@@ -3,21 +3,31 @@ module Golem.Project.Style.Fonts
   ( loadStyle,
     fontFiles,
     FontFile (..),
+    FontPin (..),
+    fontPinFacts,
+    roleFontPins,
+    fontHashDiagnostics,
     fontFilesWithLicenses,
     fontLicenseKeyDiagnostics,
     linePitchDiagnostics,
   )
 where
 
+import Control.Monad (forM)
+import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
+import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Project.Style.Checks
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Types
 import Golem.Syntax
+import Golem.Syntax.Sha256 (sha256)
 import Toml qualified
 import Toml.Schema
 import Prelude hiding (fail)
@@ -43,6 +53,62 @@ data FontFile = FontFile
     ffLicense :: !(Maybe FilePath)
   }
   deriving stock (Eq, Show)
+
+-- | A font entry in [fonts.<role>] with its metadata and location in style.toml (root ADR 0718).
+data FontPin = FontPin
+  { fpRole :: !Text,
+    fpScript :: !Text,
+    fpPath :: !FilePath,
+    fpInstance :: !(Maybe Text),
+    fpVersion :: !(Maybe Text),
+    fpSha256 :: !(Maybe Text),
+    fpScope :: ![Scope]
+  }
+  deriving stock (Eq, Show)
+
+-- | Extract font entries for a role, optionally including unicode-fonts rules (root ADR 0718).
+roleFontPins :: Text -> FontRole -> Bool -> [FontPin]
+roleFontPins role fr includeUnicode =
+  base "ja" (frJa fr) (frJaVersion fr) (frJaSha256 fr)
+    <> base "latin" (frLatin fr) (frLatinVersion fr) (frLatinSha256 fr)
+    <> [ FontPin role "unicode" (ufFont u) Nothing (ufVersion u) (ufSha256 u) [ScopeKey "fonts", ScopeKey role, ScopeKey "unicode-fonts", ScopeIndex i, ScopeKey "font"]
+       | includeUnicode,
+         (i, u) <- zip [0 ..] (frUnicodeFonts fr)
+       ]
+  where
+    base script mPath ver sha = case mPath of
+      Nothing -> []
+      Just p -> [FontPin role script p (frInstance fr) ver sha [ScopeKey "fonts", ScopeKey role, ScopeKey script]]
+
+-- | Facts for diagnostics about a font pin (root ADR 0718); all values are strings.
+fontPinFacts :: FontPin -> [(Text, Fact)]
+fontPinFacts pin =
+  [ ("path", FactText (T.pack (fpPath pin))),
+    ("role", FactText (fpRole pin)),
+    ("script", FactText (fpScript pin))
+  ]
+    <> [("instance", FactText inst) | Just inst <- [fpInstance pin]]
+    <> [("version", FactText ver) | Just ver <- [fpVersion pin]]
+    <> [("sha256", FactText sha) | Just sha <- [fpSha256 pin]]
+
+-- | Check pinned SHA-256 digests of font files (G08021, root ADR 0718).
+fontHashDiagnostics :: FileId -> Text -> Bool -> [(Text, FontRole)] -> (FilePath -> IO (Maybe BS.ByteString)) -> IO [Diagnostic]
+fontHashDiagnostics fid src includeUnicode roles readFont = do
+  let pins = [pin | (role, fr) <- roles, pin <- roleFontPins role fr includeUnicode, isJustPin (fpSha256 pin)]
+  fmap catMaybes . forM pins $ \pin -> case fpSha256 pin of
+    Nothing -> pure Nothing
+    Just expected -> do
+      mBytes <- readFont (fpPath pin)
+      pure $ case mBytes of
+        Nothing -> Nothing
+        Just bytes ->
+          let actual = TE.decodeLatin1 (BL.toStrict (B.toLazyByteString (B.byteStringHex (sha256 bytes))))
+           in if actual == expected
+                then Nothing
+                else Just (diagnostic "G08021" Error (styleSpanAt fid src (fpScope pin)) ("フォントのファイルの SHA-256 が一致しません: " <> T.pack (fpPath pin))) {diagFacts = fontPinFacts pin <> [("actual", FactText actual)]}
+  where
+    isJustPin (Just _) = True
+    isJustPin Nothing = False
 
 -- | The font files of 'fontFiles', in its order, with their license documents (root ADR 0433).
 fontFilesWithLicenses :: Style -> [FontFile]

@@ -16,7 +16,7 @@ import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (toList)
 import Data.List (isInfixOf, sort)
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -201,7 +201,48 @@ layoutMapTests =
               map isJust (pgFirstRuns pg) @?= [False, True, False]
               map snd (pgStarts pg) @?= [Nothing, Just (Position 36 6 0), Nothing]
               pgPageStart pg @?= Just ("a.gm", Position 36 6 0)
-            [] -> assertFailure "no second page"
+            [] -> assertFailure "no second page",
+      testCase "root_adr0708_i1_i2_outside_columns: folios, sidenotes and frames have column null and follow column runs" $ do
+        let extra =
+              "[masters.body]\nfolio = { position = \"bottom-outside\", format = \"{n}\" }\n\n"
+                <> "[sidenotes]\nside = \"outside\"\nwidth = \"20mm\"\ngap = \"3mm\"\n\n"
+                <> "[frames.box]\nx = \"20mm\"\ny = \"100mm\"\nwidth = \"60mm\"\nheight = \"30mm\"\n"
+            src = "本文の文字[sidenote: 傍注の文字列]。\n\n@frame box\n  枠の中の文字列。\n"
+        withStyledManuscript extra src $ \root -> do
+          (c, _, err) <- golem root Nothing ["build", "--target", "pdf", "--source-map"]
+          assertEqual err ExitSuccess c
+          (runs, _) <- readMap root
+          let page1 = [r | r <- runs, rPage r == 1]
+              inCols = [r | r <- page1, isJust (rColumn r)]
+              outside = [r | r <- page1, isNothing (rColumn r)]
+              rolesOf = map rRole outside
+          assertBool "has column runs" (not (null inCols))
+          assertBool "has generated (folio) outside columns" ("generated" `elem` rolesOf)
+          assertBool "has body (sidenote/frame) outside columns" ("body" `elem` rolesOf)
+          -- I2: every null-column run on the page appears after all non-null-column runs
+          let seenNull = dropWhile (isJust . rColumn) page1
+          assertBool "null-column runs come last" (all (isNothing . rColumn) seenNull),
+      testCase "root_adr0708_i3_copies: repeated table headers and toc lines are copy and never starts" $ do
+        let tblRows = T.concat ["| 行" <> T.pack (show i) <> " | 値 |\n" | i <- [1 .. 40 :: Int]]
+            src = "@toc\n\n@page-break\n\n# 第一章\n\n| 見出し | 列 |\n| --- | --- |\n" <> tblRows
+        withStyledManuscript "" src $ \root -> do
+          (c, _, err) <- golem root Nothing ["build", "--target", "pdf", "--source-map"]
+          assertEqual err ExitSuccess c
+          (runs, pages) <- readMap root
+          let copies = [r | r <- runs, rRole r == "copy"]
+              copyIds = map rId copies
+              headerCopyStarts = [(pByte s, pLine s, pColumn s) | r <- copies, rPage r >= 3, (_, s, _) <- rSources r]
+              firstIds = [fid | pg <- pages, Just fid <- pgFirstRuns pg]
+              laterStarts = [(pByte p, pLine p, pColumn p) | pg <- drop 2 pages, (_, Just p) <- pgStarts pg] <> [(pByte p, pLine p, pColumn p) | pg <- drop 2 pages, Just (_, p) <- [pgPageStart pg]]
+          assertBool "has copy runs (toc and repeated table header)" (length copies >= 2)
+          assertBool "has repeated table header copy on page >= 3" (not (null headerCopyStarts))
+          assertBool "no copy id in firstRunByColumn" (all (`notElem` firstIds) copyIds)
+          case pages of
+            pg1 : _ -> do
+              pgPageStart pg1 @?= Nothing
+              assertBool "page 1 (toc only) has no column starts" (all (isNothing . snd) (pgStarts pg1))
+            [] -> assertFailure "no pages"
+          assertBool "no repeated header copy source position in later starts or pageStart" (all (`notElem` laterStarts) headerCopyStarts)
     ]
   where
     int v = case J.fromJSON v of
@@ -260,6 +301,21 @@ withManuscript mode columns latinFont manuscript act = withSystemTempDirectory "
           <> "\"\n\n[page.grid]\nfont-size = \"9pt\"\ncharacters = 16\nlines = 10\nline-pitch = \"14pt\"\ncolumns = "
           <> show columns
           <> "\ncolumn-gap = \"2zw\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\nja = \"fonts/ja.otf\"\n"
+  write "fonts/latin.otf" latin
+  write "fonts/ja.otf" ja
+  write "manifest.toml" (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"], tmChapters = ["a.gm"]}))
+  write "style.toml" (TE.encodeUtf8 (T.pack style))
+  write "a.gm" (TE.encodeUtf8 manuscript)
+  act root
+
+withStyledManuscript :: String -> Text -> (FilePath -> IO a) -> IO a
+withStyledManuscript extra manuscript act = withSystemTempDirectory "golem-layout-map-0708" $ \root -> do
+  latin <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+  ja <- BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
+  let write p c = createDirectoryIfMissing True (takeDirectory (root </> p)) >> BS.writeFile (root </> p) c
+      style =
+        "[page]\nsize = \"A4\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"9pt\"\ncharacters = 16\nlines = 10\nline-pitch = \"14pt\"\ncolumns = 1\ncolumn-gap = \"2zw\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\nja = \"fonts/ja.otf\"\n\n"
+          <> extra
   write "fonts/latin.otf" latin
   write "fonts/ja.otf" ja
   write "manifest.toml" (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"], tmChapters = ["a.gm"]}))

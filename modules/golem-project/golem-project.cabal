@@ -34,6 +34,7 @@ library
     Golem.Project.PathData
     Golem.Project.Publication
     Golem.Project.Paths
+    Golem.Project.SuiteLock
     Golem.Project.Style.Checks
     Golem.Project.Style.Fonts
     Golem.Project.Style.Local
@@ -111,6 +112,7 @@ test-suite golem-project-test
                     StyleCauseCodesSpec
                     StylePositionSpec
                     StyleSchemaSpec
+                    SuiteLockSpec
                     SharedValuesSpec
                     Support
                     TomlMessageSpec

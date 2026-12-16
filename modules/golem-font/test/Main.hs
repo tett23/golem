@@ -325,6 +325,17 @@ tests race han sans serif noto =
             glyphForCid han 65535 @?= Nothing
             glyphForCid sans 2 @?= Nothing
         ],
+      testGroup
+        "cached CFF metrics (root ADR 0725)"
+        [ testCase "root ADR 0725 I1, I3: out-of-range glyph ids return Nothing and valid CFF/TrueType glyphs match repeated reads" $ do
+            nHan <- numGlyphs han
+            nSans <- numGlyphs sans
+            glyphMetrics han (-1) @?= Nothing
+            glyphMetrics han nHan @?= Nothing
+            glyphMetrics sans nSans @?= Nothing
+            let gids = [g | (g, _, _) <- shapeUnits han (shapeRequest "日本語の組版")]
+            map (glyphMetrics han) gids @?= map (glyphMetrics han) gids
+        ],
       concurrencyTests race han noto,
       cmapTests notoPath
     ]

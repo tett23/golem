@@ -1340,6 +1340,9 @@ PDF を組むときに出るエラーです。
   ふつうのツールが書き出す PDF では起きません。
   図版を作ったツールで PDF を書き出し直すか、図版を SVG か PNG にしてください。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
+= [strong: G08021 [code: フォントのファイルの SHA-256 が一致しません: …]]
+  [code: style.toml] に書いた [code: *-sha256] や [code: sha256] の値と、実際のフォントのファイルの SHA-256 が一致しません。
+  正しい版のフォントのファイルを置くか、[code: style.toml] のハッシュ値を更新してください。
 = [strong: G08001 [code: フォントを読まない設定（noFontProvider）では PDF を出力できません]]（廃止）
   今は出ません。
   Golem を試験するときにだけ使うコードでしたが、その設定をなくしました。

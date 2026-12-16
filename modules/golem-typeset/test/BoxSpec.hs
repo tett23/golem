@@ -167,15 +167,18 @@ cornerTests =
       map subClosed (boxBorderRuns False rect cs allSides) @?= [True]
       let cs2 = boxCorners True [SideBefore, SideAfter] True True (cornerRadius 500 rect)
       map subClosed (boxBorderRuns False rect cs2 [SideBefore, SideAfter]) @?= [False, False],
-    testCase "the control points of a quarter are kappa r from its ends along the tangents, rounded to sp" $ do
+    testCase "root ADR 0724 I3, I4: each clothoid corner has two cubic curves with collinear controls on the sides and a symmetric 45-degree midpoint" $ do
       let rect = Rect 0 0 4000 3000
           cs = boxCorners False allSides True True (cornerRadius 1000 rect)
       case boxOutline False rect cs of
-        SubPath start (LineTo a : CurveTo c1 c2 e : _) _ -> do
+        SubPath start (LineTo a : CurveTo p1 p2 mid : CurveTo q1 q2 e : _) _ -> do
           start @?= (1000, 0)
           a @?= (3000, 0)
-          c1 @?= (Sp (round (3000 + kappa * 1000)), 0)
-          c2 @?= (4000, Sp (round (1000 - kappa * 1000)))
+          p1 @?= (Sp (round (3000 + clothoidA * 1000)), 0)
+          p2 @?= (Sp (round (3000 + clothoidC * 1000)), 0)
+          mid @?= (Sp (round (4000 - clothoidY * 1000)), Sp (round (clothoidY * 1000)))
+          q1 @?= (4000, Sp (round (1000 - clothoidC * 1000)))
+          q2 @?= (4000, Sp (round (1000 - clothoidA * 1000)))
           e @?= (4000, 1000)
         other -> assertFailure (show other)
   ]
