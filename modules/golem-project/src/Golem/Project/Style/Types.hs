@@ -3578,18 +3578,7 @@ on each side of a break (root ADR 0646).
 data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Int) (Maybe Int)
 
 instance FromValue TablesSec where
-  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style" <*> optKeyOf "keep-first-rows" rowsKept <*> optKeyOf "keep-last-rows" rowsKept)
-
-{- | The body rows kept on a side of a break of a table (root ADR 0646): an
-integer of 1 or more; 0 is G03143, a negative one G02103 and any other
-value G03142, as keep-first-lines.
--}
-rowsKept :: Value' l -> Matcher l Int
-rowsKept v =
-  naturalIntOf v >>= \n ->
-    if n < 1
-      then failAt (valueAnn v) ("1 以上の整数を書きます: " <> show n)
-      else pure (fromIntegral n)
+  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style" <*> optKeyOf "keep-first-rows" (keepCount 1 Nothing) <*> optKeyOf "keep-last-rows" (keepCount 1 Nothing))
 
 {- | A rule of a table style (root ADR 0526): false, the name of a line
 style, or the keys of a line style ('LineStyleDef'); true and any other
