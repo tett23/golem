@@ -2378,6 +2378,9 @@ data Style = Style
     -- | the table styles by their names, default when it is written, and [tables] table-style as written (root ADR 0526)
     stTableStyles :: !(Map Text TableStyleDef),
     stTableStyle :: !(Maybe Text),
+    -- | [tables] keep-first-rows and keep-last-rows: the body rows kept on each side of a break of a table (root ADR 0646)
+    stTableKeepFirstRows :: !Int,
+    stTableKeepLastRows :: !Int,
     -- | the outlines of figures by their names (root ADR 0464)
     stOutlines :: !(Map Text OutlineDef),
     -- | [toc] leader: "dots" or "none" (golem-driver ADR 0009)
@@ -2396,7 +2399,9 @@ data Style = Style
     -- | [code] and [code.colors] (golem-driver ADR 0023)
     stCode :: !CodeStyle,
     -- | [hidden-folio] (golem-driver ADR 0021)
-    stHiddenFolio :: !HiddenFolio
+    stHiddenFolio :: !HiddenFolio,
+    -- | [math.macros]: project-wide TeX math macros (root ADR 0639)
+    stMathMacros :: !(Map Text Text)
   }
   deriving stock (Eq, Show)
 
@@ -2463,6 +2468,8 @@ defaultStyle =
       stGradients = Map.empty,
       stTableStyles = Map.empty,
       stTableStyle = Nothing,
+      stTableKeepFirstRows = 2,
+      stTableKeepLastRows = 2,
       stOutlines = Map.empty,
       stTocLeader = "dots",
       stPrintingsFormat = Nothing,
@@ -2472,7 +2479,8 @@ defaultStyle =
       stColumnSets = Map.empty,
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
-      stHiddenFolio = defaultHiddenFolio
+      stHiddenFolio = defaultHiddenFolio,
+      stMathMacros = Map.empty
     }
 
 -- | JIS B series, A series, 四六判, 菊判, 新書判 and mass-market, in millimetres.
@@ -2931,12 +2939,14 @@ instance FromValue ParaStyleDef where
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAt l (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
-      keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
-      keepCount lo hi v =
-        naturalIntOf v >>= \n ->
-          if n < lo || maybe False (n >) hi
-            then failAt (valueAnn v) (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
-            else pure (fromIntegral n)
+
+-- | A natural count within optional bounds (docs/adr/0261).
+keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
+keepCount lo hi v =
+  naturalIntOf v >>= \n ->
+    if n < lo || maybe False (n >) hi
+      then failAt (valueAnn v) (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
+      else pure (fromIntegral n)
 
 -- | A swatch or false (golem-driver ADR 0029, docs/adr/0271); true is an error.
 swatchOrFalse :: Text -> Value' l -> Matcher l (Maybe Text)
@@ -3632,11 +3642,14 @@ the table (on its right in vertical text), below after it (on its left).
 data CaptionPosition = CaptionAbove | CaptionBelow
   deriving stock (Eq, Show)
 
--- | [tables] (docs/adr/0262): the number format, the side of the captions and the table style of the tables (root ADR 0526).
-data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text)
+{- | [tables] (docs/adr/0262): the number format, the side of the captions
+and the table style of the tables (root ADR 0526), and the body rows kept
+on each side of a break (root ADR 0646).
+-}
+data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Int) (Maybe Int)
 
 instance FromValue TablesSec where
-  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style")
+  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style" <*> optKeyOf "keep-first-rows" (keepCount 1 Nothing) <*> optKeyOf "keep-last-rows" (keepCount 1 Nothing))
 
 {- | A rule of a table style (root ADR 0526): false, the name of a line
 style, or the keys of a line style ('LineStyleDef'); true and any other
@@ -3961,7 +3974,7 @@ instance FromValue Style where
     theorems <- fromMaybe Map.empty <$> optKey "theorems"
     mathStyle <- fromMaybe defaultMathStyle <$> optKey "math"
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
-    TablesSec tnum tcap tstyle <- fromMaybe (TablesSec Nothing Nothing Nothing) <$> optKey "tables"
+    TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
     plateDeclarations <- fmap (fromMaybe []) . optKeyOf "plate" $ \v -> do
       declarations <- fromValue v
       let names = map plateName declarations
@@ -4004,6 +4017,7 @@ instance FromValue Style where
     columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
+    mathMacros <- fromMaybe Map.empty <$> optKeyOf "math" (parseTableFromValue (fromMaybe Map.empty <$> optKey "macros"))
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
     hidden <- fmap (fromMaybe hiddenDefault) . optKeyOf "hidden-folio" $ \v -> do
       h <- fromValue v
@@ -4071,6 +4085,8 @@ instance FromValue Style where
           stGradients = gradients,
           stTableStyles = tableStyles,
           stTableStyle = tstyle,
+          stTableKeepFirstRows = fromMaybe (stTableKeepFirstRows d) tkf,
+          stTableKeepLastRows = fromMaybe (stTableKeepLastRows d) tkl,
           stOutlines = outlines,
           stTocLeader = fromMaybe (stTocLeader d) leader,
           stPrintingsFormat = fromMaybe Nothing printingFormat,
@@ -4080,7 +4096,8 @@ instance FromValue Style where
           stColumnSets = Map.map (\(ColumnSetSec cs) -> cs) columnSets,
           stBibliography = bibliography,
           stCode = code,
-          stHiddenFolio = hidden
+          stHiddenFolio = hidden,
+          stMathMacros = mathMacros
         }
     where
       -- the levels 1 to 6 (docs/adr/0188)

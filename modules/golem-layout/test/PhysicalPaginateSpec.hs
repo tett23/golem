@@ -14,7 +14,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
-import PaginateFixtures (noAvoid, paginate, paginateIn)
+import PaginateFixtures (breakingBefore, noAvoid, paginate, paginateIn)
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
@@ -28,7 +28,7 @@ longNoteLine :: Int -> LineBox
 longNoteLine i = LineBox i [NoteBody (NoteId span0 0) 3] [] [] 0
 
 settings :: PhysicalSettings
-settings = PhysicalSettings 16 10 42 42 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+settings = PhysicalSettings 16 10 42 42 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty breakingBefore
 
 span0 :: SrcSpan
 span0 = mkSpan (FileId 0) 0 0

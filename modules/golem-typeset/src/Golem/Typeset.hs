@@ -65,6 +65,7 @@ module Golem.Typeset
     renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
     renderPdfOutputsWithVersions,
+    renderPdfOutputsWithVersionsTimed,
     renderNamedPdfOutputs,
     PdfComposition,
     preparePdfComposition,

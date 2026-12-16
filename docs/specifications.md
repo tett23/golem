@@ -465,7 +465,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **改ページの大域の最適化**：改ページは、段落の行分割のような大域の最適化をせず、先頭から順に詰める方式とする。見開きの単位の最適化と段の高さの調整も行わない。これらを扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
-- **数式の組版**：数式の組版エンジンを持たないので、数式は画像にして図版として入れる。数式の組版を扱う予定と理由は [docs/roadmap.md](roadmap.md) に書く。
+- **数式の組版**：`[syntax] math = true` のプロジェクトに限り、組み込みの TeX サブセット数式（`$…$` と `math` コードブロック）と `tikz` コードブロックを有効にする（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。既定値（`false`）では `$` を文字として、また `math` と `tikz` を通常のコードブロックとして扱う。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
 - **総ルビ**：全漢字への自動ルビ振りは組み込まない。将来のプラグイン（コンパイル時評価と辞書引き）に委ねる。
 
@@ -5114,7 +5114,7 @@ PDF も、親文字のうち一致した字だけを文字スタイルで組む�
 
 #### 正規表現スタイルの箱
 
-正規表現スタイルは、一致した列を指定した字数の幅の箱に組める（[root ADR 0661](adr/0661-regex-style-boxes.md)）。
+正規表現スタイルは、一致した列を指定した字数の幅の箱に組める（[root ADR 0661](adr/0661-regex-style-boxes.md)、細部は [root ADR 0710](adr/0710-details-of-regex-style-boxes.md)）。
 箱の指定は、正規表現スタイルの組と、組が参照する文字スタイルに書く。
 組と文字スタイルのどちらも `box` を書かなければ、文字スタイルだけを当てる。
 
@@ -5190,10 +5190,14 @@ Golem が作った字のように原稿に戻せない字は、区間に入れ�
 | `number` | 書式 | `"表{chapter}-{n}"` | 表番号の表記 |
 | `caption-position` | `"above"`、`"below"` | `"above"` | 表のキャプションを置く側。`"above"` は表の前（横組みの上、縦組みの右）、`"below"` は表の後（横組みの下、縦組みの左） |
 | `table-style` | 表のスタイルの名前 | `"default"` | `@style` を書かない表の表のスタイル（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)） |
+| `keep-first-rows` | 1 以上の整数 | `2` | PDF で表を分けるとき、分け目の前に置く本体の行の最小の数（[root ADR 0646](adr/0646-keep-two-body-rows-at-table-breaks.md)） |
+| `keep-last-rows` | 1 以上の整数 | `2` | PDF で表を分けるとき、分け目の後に置く本体の行の最小の数（[root ADR 0646](adr/0646-keep-two-body-rows-at-table-breaks.md)） |
 
 `caption-position` のほかの値と、文字列でない値は G03006 とする。
 `table-style` の名前が、組み込みの `default` でも `[table-styles]` のキーでもなければ、表の数によらずその値の位置に G03314 を一度だけ出し、既定の表のスタイルを `default` とする。
 キャプションの位置は本ごとに一つであり、表ごとには変えられない。
+`keep-first-rows` と `keep-last-rows` の値の誤りは、段落スタイルの `keep-first-lines` と同じコードとし、0 は G03143、負の値は G02103、整数でない値は G03142 とする。
+二つの欄が分け目をどう決めるかは「[表、リスト、図版、定義リストのまとまり](#表リスト図版定義リストのまとまり)」の節で定める。
 
 ### リストの印と番号
 
@@ -8239,6 +8243,17 @@ notice は元の部品の原稿位置、種類と選んだ保持単位を示す�
 格子の配置と自由配置（[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)）は同じ単位と規則を使う。
 自由配置で回り込む図版を含むリスト項目は、試す位置ごとに、図版と横の段落を含む項目全体をその位置の行長で組み直し、採らなかった試しの行、注、ラベルと索引の印を捨てる。
 図版の縮小は「図版」の節で、表の一行とキャプションの既存の寸法エラー（G07042、G07116）は「PDF の表」の節で定める。
+
+表を分けるときは、分け目の前に本体の行を `[tables].keep-first-rows` 行以上、分け目の後に `[tables].keep-last-rows` 行以上置く（[root ADR 0646](adr/0646-keep-two-body-rows-at-table-breaks.md)）。
+どちらも既定は 2 であり、見出しの行は数えない。
+そのため、本体の行が二つの値の和より少ない表は、G07171 を出す場合のほかは分けない。
+分け目の後に残る行が `keep-last-rows` に足りなければ、分け目を前に戻して、後に送る行を増やす。
+条件を満たす分け目が表の始まりの段に無ければ、`keep-parts` の値によらず（`"column"` でも）、表の始まりから次の段に一度だけ送る。
+空の段から始まる表は送らない。
+送った先にも条件を満たす分け目が無ければ、通常の分割位置を使い、G07171 の notice を表ごとに一度出す。
+二つの値がどちらも 1 の本では、表を次の段に送らず、通常の分割位置で分ける。
+HTML と EPUB の表には、この決まりを使わない。
+
 一段組みでは、`"page"` と `"spread"` でも、表の見出しの行と本体の各行の組が一つの段に収まらなければならない。
 見出しは続きの物理ページのたびに繰り返すので、見開きの 2 ページに見出しと行を分けても、続きのページには見出しと行の両方が要るからである。
 収まらない表は G07042 で止める。
@@ -8537,6 +8552,23 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 
 同じ入力を別のディレクトリや別の並列度で組んでも、`layout-map.json` のバイト列は同じである。
 
+### ビルドの計測
+
+`golem build` に `--timings FILE` を付けると、ビルドの各処理の経過時間と取得できた GHC RTS の GC 統計を、プロジェクト外の新規 JSON ファイルに書く（[root ADR 0683](adr/0683-build-profiler.md)）。
+計測の指定と測定値は、成果物、diagnostic、文書 ID、インスタンス ID には一切影響しない。
+
+`--timings FILE` は一度だけ指定できる。
+相対パスは起動時の作業ディレクトリから解決する。
+親ディレクトリが存在しない場合、リンクを解決した親がプロジェクトと同じかその配下にある場合、出力先に既存のファイルやシンボリックリンクがある場合、空文字または `-` の場合は、ビルド前に終了コード 2 で拒む。
+
+出力は UTF-8 の JSON 一行で、末尾に LF を一つ置き、`schema`（`"golem.build.timings.v1"`）、`golemVersion`、`profile`（`"dev"` か `"prod"`）、`result`（`"ok"` か `"error"`）、`root`、`rts` の順にキーを並べる。
+`root` とその子孫の区間は `phase`、`targets`、`elapsedNs`、`selfNs`、`children` を持ち、`elapsedNs` は `selfNs` と直下の子の `elapsedNs` の和に等しい。
+共通処理の `targets` は空配列とし、ターゲット固有の処理には対象を `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen` の順で重複なく並べる。
+GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`majorGcs`、`gcCpuNs` の差を出し、取得できないときや値が逆行したときは `null` とする。
+
+ビルド結果と diagnostic を確定した後に同じ親ディレクトリの一時ファイルへ書き、既存の宛先を置換しない操作で公開する。
+計測や書き出しに失敗したときは、標準エラー出力に理由を一行書き、元の終了コードが 0 のときだけ 1 に変える。
+
 ### ゲラ
 
 `golem build --galley` は、本組とは別の割り付けで組んだゲラの PDF と、その対応表の `layout-map.json` を `build/galley` に書く（[root ADR 0662](adr/0662-galley-output.md)）。
@@ -8605,7 +8637,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 `--show-redlines` は `--galley` と一緒にだけ使え、指定がなければ赤字を読まない。
 `--galley-redlines FILE` は、`--galley` と `--show-redlines` の両方があるときだけ使える。
 `--galley-redlines` がなければ、[赤字の検査](#赤字の検査) と同じ手順で `.golem/redlines/` のチケットを読み、status が open で位置が確定したものを載せる。
-G09116 に当たるチケット、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが一つでもあれば、その ID と理由を G07169 にして、ゲラを書かない。
+G09116 に当たるチケット、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが一つでもあれば、その ID と理由を G07171 にして、ゲラを書かない。
 `--galley-redlines` があれば、`.golem/redlines/` を読まず、渡したスナップショットの赤字だけを載せる。
 
 チケットから載せる赤字の本文は、種別（提案、コメント、疑問）、括弧に入れた意図、提案なら「修正前」→「修正後」、ほかの種別なら `suggestion_text` があるときだけ「：」に続けたその文字列である。
@@ -8615,12 +8647,12 @@ G09116 に当たるチケット、位置が確定していない open のチケ�
 `files` は、プロジェクトのルートからの原稿の相対パスを、その原稿の SHA-256 の小文字の十六進に対応させる表である。
 `tickets` の各要素は、`id`、`file`、`start`、`end`、`author`、`created_at`、`text` のちょうど七つのキーを持つ。
 `start` と `end` は原稿の UTF-8 のバイトの半開区間で、`created_at` は RFC 3339 の時刻である。
-次の場合は、ID か原稿のパスと理由を G07169 にして、ゲラを書かない。
+次の場合は、ID か原稿のパスと理由を G07171 にして、ゲラを書かない。
 スナップショットが読めない場合、原稿の SHA-256 が一致しないかプロジェクトにない場合、`files` にない原稿を指す場合、ID が重複する場合、範囲が原稿の外にあるか逆向きである場合、時刻が RFC 3339 でない場合である。
 
 赤字は、範囲の字を描いた本文の行のうち、読み順で最初の行に結ぶ。
 範囲が空の挿入は、直後の字の行に結び、原稿の末尾ではその直前の字の行に結ぶ。
-範囲の字が一つも本文に描かれていない赤字は、その範囲の位置に G07169 を出して、ゲラを書かない。
+範囲の字が一つも本文に描かれていない赤字は、その範囲の位置に G07171 を出して、ゲラを書かない。
 赤字は、結んだ行の順、範囲の始まりの順、ID の順に 1 から番号を振る。
 
 各赤字は、番号、`[山田 12/11]` の形の起票者と日付、本文を続けた文字列を、9 pt、行送り 12 pt で、赤字の欄の幅で字ごとに折り返して置く。
@@ -9553,7 +9585,7 @@ dev で PDF だけを組むためのものなので、`--profile prod` と併用
 
 - そのマスターページの `frames`（引き継いだものを含む）に挙げたフレームである。挙げていなければ、`style.toml` では `body-frame` の値の位置に G03318 とし、マニフェストでは、`@master` で切り替えていないページのマスターページの `frames` と照らして、章の項目ごとにマニフェストの先頭に G03319 とする。
 - 矩形のフレームである（違えば G03320）。
-- 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と等しい（違えば G03321）。行の分け方はページを決める前に行うので、ページごとに行長を変えられない。
+- 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と 0.01 mm（1858 sp）未満の差で等しい（差が 1858 sp 以上なら G03321、[root ADR 0714](adr/0714-compare-master-frame-measures-to-a-hundredth-of-a-millimetre.md)）。等しいとみなした場合も、組版には版面の行長を使う。
 - `text` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
 - 行の進む向きの長さが、`[page.grid]` の文字の大きさ以上である（短ければ G03323）。
 
@@ -12600,7 +12632,10 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
 `manifest.toml` の `[syntax]` に真偽値の `math`（既定値 `false`）を置き、`true` のプロジェクトでは CLI、フォーマッター、LSP が同じ有効状態で散文の `$…$` と `math` の囲みを数式として読み、`tikz` の囲みを図版として扱う（[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。
 `golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
+`$` を数式の区切りとして読むのは段落、リスト項目、表のセル、キャプション、見出しの文字とインラインコマンドの散文スロットに限られ、`[code: …]`、文字列引数、ルビの読み、索引の語と読み、属性値、通常のコードブロック内では文字の `$` として扱う（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
+展開深さの上限は 64 とし、構文と評価のエラーには G02800〜G02818 を割り当てる。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。
@@ -13206,7 +13241,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)） |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
@@ -13492,24 +13527,25 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 `composition` の値は、`style.toml` に書いた値か、省いたときの既定値であり、どちらなのかは区別しない。
 値を書いたときの終了コードは 0 である。
 
-`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)、[root ADR 0707](adr/0707-fix-the-kinsoku-snapshot-contract.md)）。
 `--schema` を省くか `--schema 1` とすると、上の版 1 のままである。
-版 2 のキーの順は `schema`、`revision`、`project`、`composition`、`sets`、`paragraphs` である。
+版 2 のキーの順は `schema`、`revision`、`project`、`composition`（`kinsoku`、`hangingPunctuation`、`kinsokuSet`、`effective`）、`sets`、`paragraphs`（`choice`、`effective`）である。
+同じ入力からは常に同じバイト列を出力する。
 
 ```json
 {"schema":2,"revision":null,"project":"/path/to/project","composition":{"kinsoku":"strict","hangingPunctuation":false,"kinsokuSet":{"kind":"named","name":"book"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"sets":{"book":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"paragraphs":{"body":{"choice":{"kind":"inherit"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}}}}
 ```
 
 - `revision`：`--snapshot-stdin` で読んだ版の番号であり、無いときは `null` である。
-- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` である。
+- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` であり、ほかのキーは持たない。段落の `choice` も同じ形で表す。
 - `composition.effective`：本の選択から解決した集合である。選択が無いか `none` なら、四つの配列がどれも空である。
 - `sets`：定義した集合を、名前の UTF-8 の順に並べる。
 - `paragraphs`：組み込みのものを含む段落スタイルを名前の UTF-8 の順に並べ、`based-on` を継承した後の選択（`choice`）と、解決した集合（`effective`）を持つ。
 
 集合の四つの配列は、重複を除き、UTF-8 の順に並べる。
 
-`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
-版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして終了コード 2 で終える。
+`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)、[root ADR 0707](adr/0707-fix-the-kinsoku-snapshot-contract.md)）。
+版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 2 で終える。
 標準入力は UTF-8 の JSON のオブジェクトで、版を表す 0 以上の整数 `revision` と、プロジェクトからの相対パスから全文への表 `files` を持つ。
 
 ```json
@@ -13519,7 +13555,7 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 `files` のパスは、字面の上で `.` と `..` を打ち消してから比べる。
 絶対パス、プロジェクトの外に出るパス、打ち消した後に同じになるパスの重なりは拒む。
 表にあるファイルは表の全文を使い、表に無いファイルだけをディスクから読む。
-JSON として読めないか形が違う入力と拒んだパスは、理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
+JSON として読めないか形が違う入力と拒んだパスは、diagnostic のコードを付けない理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
 出力の `revision` は、入力の `revision` をそのまま返す。
 
 `style.toml` の誤りは、値を出さずに終わらせる。
@@ -13817,7 +13853,7 @@ PDF とページ情報を作れないときも、読めるチケットを検査�
 チケットはパスの UTF-8 の順に検査するので、ファイルを書いた順や列挙の順で diagnostics は変わらない。
 Git の履歴、システム時計、ログイン名、ファイルの更新日時は読まない。
 PDF を組む前に一覧と内容を読み、検査の後にもう一度読んで、変わっていれば G09116 を一つ出す。
-プリフライトには結果のキャッシュが無いので、チケットを毎回読み直す。
+プリフライトには結果のキャッシュが無いので、チケットを毎回読み直す（[root ADR 0711](adr/0711-read-redline-events-in-the-shape-golem-implements.md)）。
 
 チケットは次の順で検査する。
 

@@ -79,6 +79,26 @@ readingTests =
         r <- build (defaultOptions tmp) {optCheckOnly = True}
         map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01003"]
         concatMap diagFixes (brDiagnostics r) @?= [],
+    testCase "root_adr0713_i1_toml_has_no_fix: manifest.toml, style.toml and --style with CR have no fix" $
+      withChapters "" [("a.gm", "一。\n")] [] $ \tmp -> do
+        m <- BS.readFile (tmp </> "manifest.toml")
+        BS.writeFile (tmp </> "manifest.toml") (BS.intercalate "\r\n" (BS.split 10 m))
+        rm <- build (defaultOptions tmp) {optCheckOnly = True}
+        map diagCode (brDiagnostics rm) @?= [DiagnosticCode "G01003"]
+        concatMap diagFixes (brDiagnostics rm) @?= []
+        BS.writeFile (tmp </> "manifest.toml") m
+        BS.writeFile (tmp </> "style.toml") "[lists]\r\n"
+        rs <- build (defaultOptions tmp) {optCheckOnly = True}
+        map diagCode (brDiagnostics rs) @?= [DiagnosticCode "G01003"]
+        concatMap diagFixes (brDiagnostics rs) @?= []
+        let customStyle = tmp </> "custom.toml"
+        BS.writeFile customStyle "[lists]\r\n"
+        ro <- standaloneSvg (tmp </> "a.gm") (Just "10pt") (Just "10pt") Nothing (Just customStyle)
+        case ro of
+          Left (ProjectFailure ds _) -> do
+            map diagCode ds @?= [DiagnosticCode "G01003"]
+            concatMap diagFixes ds @?= []
+          Right _ -> assertFailure "expected G01003 for --style",
     testCase "an empty expression is one G01020" $
       withChapters "" [("a.gm", "[=]\n")] [] $ \tmp -> do
         (codes, _) <- checked tmp
@@ -176,6 +196,13 @@ everyNoticeProjects =
       [ ("manifest.toml", noticeManifest extra),
         ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[composition]\nkeep-parts = \"page\"\n")),
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
+      ]
+        <> fakeFontFiles,
+    -- root ADR 0646: a table of 8 body rows in columns of 5 lines, no break of which keeps 9 rows before it (G07171).
+    \extra ->
+      [ ("manifest.toml", noticeManifest extra),
+        ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[tables]\nkeep-first-rows = 9\n")),
+        ("a.gm", "@column-widths 4zw\n| h |\n| --- |\n" <> BS.concat (replicate 8 "| r |\n"))
       ]
         <> fakeFontFiles,
     -- G07151 on the original pixels and G07153 on the C and M screens.

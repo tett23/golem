@@ -47,6 +47,7 @@ module Golem.Driver
     builtinKeepStyles,
     cssFontSize,
     targetsOf,
+    module Golem.Typeset.Timings,
   )
 where
 
@@ -143,6 +144,7 @@ import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes)
 import Golem.Typeset.Galley (GalleyTicket (..))
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
+import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
@@ -262,11 +264,13 @@ data BuildOptions = BuildOptions
     -- | --source-map: layout-map.json next to the PDF for print (root ADR 0663)
     optSourceMap :: !Bool,
     -- | --galley: the galley alone, to build/galley (root ADR 0662)
-    optGalley :: !(Maybe GalleyRequest)
+    optGalley :: !(Maybe GalleyRequest),
+    -- | --timings FILE: optional phase timings observer (root ADR 0683)
+    optTimings :: !(Maybe TimingsObserver)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -485,8 +489,9 @@ buildPdfInMemory table = do
 its view (golem preflight, golem-cli ADR 0006).
 -}
 buildCore :: Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
-buildCore inMemory opts0 = do
-  ev <- evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+buildCore inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild [] $ do
+  let obs = optTimings opts0
+  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> pure (BuildResult (finishWith Set.empty Set.empty (pfDiagnostics f)) (pfSources f) [], Nothing, Nothing, fmap (filter (not . isNamedPdf)) (optTargets opts0))
     Right (e, static) -> do
@@ -495,157 +500,141 @@ buildCore inMemory opts0 = do
           reportWithStatic diagnostics = finish (static <> withoutBookDuplicates early diagnostics)
           early = Map.fromListWith (+) [(bookFindingKey d, 1 :: Int) | d <- static]
           targets = nub (fromMaybe (targetsOf (projectManifest project)) (optTargets opts0))
-          named = [(name, resolvedOutput e name) | TargetNamedPdf name <- targets]
-          unknown = [name | (name, Nothing) <- named]
-          settings = Map.fromList [(name, setting) | (name, Just (Right setting)) <- named]
-          outputFailures =
-            [ forNamedPdf name (diagnostic "G03001" Error (namedPdfSite project name "pdf-version") message)
-            | (name, Just (Left message)) <- named
-            ]
-          unknownFailures =
-            [ forNamedPdf name (diagnostic "G03001" Error (mkSpan (projectManifestFile project) 0 0) "manifest.toml に名前付き PDF の定義がありません")
-            | name <- unknown
-            ]
-          baseFor t = case t of
-            TargetNamedPdf name -> maybe t (baseTarget . resolvedPdfBase) (Map.lookup name settings)
-            _ -> t
-          bases = map baseFor targets
+          opts = if any (\case TargetNamedPdf _ -> False; TargetPdf -> True; _ -> False) targets || any (\case TargetNamedPdf name -> maybe False ((== PdfBasePrint) . resolvedPdfBase) (resolvedOutput e name >>= either (const Nothing) Just); _ -> False) targets then opts0 else opts0 {optMarks = NoMarks}
           declared = manifestTargets (projectManifest project)
-          -- The ordinary CLI check also validates a configured screen version.
-          checkAll = optCheckOnly opts0 && maybe True (== allTargets) (optTargets opts0)
-          versionTargets = targets <> [TargetPdfScreen | checkAll, isJust (tgPdfScreen declared), TargetPdfScreen `notElem` targets]
-          versionConflicts = [(t, d) | t <- versionTargets, Just d <- [pdfVersionConflict e t]]
-          -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
-          opts = if TargetPdf `elem` bases then opts0 else opts0 {optMarks = NoMarks}
-          pdfAny = any isPdfTarget targets
-          staticPdf =
-            [d | pdfAny, d <- pdfStaticDiagnostics e]
-              <> [d | TargetPdf `elem` targets, isNothing (lookup TargetPdf versionConflicts), d <- evPdfaIntentDiagnostics e]
-          staticKey d = (diagCode d, diagSpan d)
-          staticSites = Set.fromList (map staticKey staticPdf)
-          mergePdf ds = staticPdf <> filter (\d -> isJust (lookup "target" (diagFacts d)) || Set.notMember (staticKey d) staticSites) ds
-      hasStyle <- isPresent (optFiles opts) "style.toml"
-      let styleFid = evStyleFile e
-          -- style.toml is a source of diagnostics (golem-project ADR 0004, G07002) when it exists
-          infos =
-            (if hasStyle then Map.insert styleFid (SourceInfo "style.toml" (mkLineIndex (evStyleText e))) else id)
-              (withEvaluatedSources e (sourceInfos project))
-          -- where diagnostics about style.toml point (golem-driver ADR 0016)
-          diagFid = if hasStyle then styleFid else projectManifestFile project
-          bleed = Just (mkSpan diagFid 0 0, maybe 0 pageBleed (stPage (evStyle e)))
-          -- G07002, and what style.toml decides of the layout (G07001, G07025; golem-driver ADR 0016)
-          marksDiags =
-            cropMarkDiagnostics opts e diagFid bases
-              <> (if pdfAny then styleLayoutDiagnostics diagFid (isJust (markStyle (optMarks opts))) (evStyle e) (Map.elems (localStylesOf e)) else [])
-          -- what stops the PDF for the screen: the layout without the crop marks of the PDF for print (root ADR 0431)
-          screenStops = if isJust (markStyle (optMarks opts)) then styleLayoutDiagnostics diagFid False (evStyle e) (Map.elems (localStylesOf e)) else marksDiags
-          -- G07128: reported, but it holds back neither the layout nor, in dev, the PDF (docs/adr/0389)
-          sidenoteDiags = if pdfAny then pdfSidenoteIndents opts e diagFid else []
-      -- the files of style.toml, for the targets that use them (golem-project ADR 0004)
-      missing <- missingStyleFiles (optFiles opts) (evStyle e)
-      -- without code in the book, the role code is not used (golem-driver ADR 0017)
-      let fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) (evBook e) (evStyle e)
-          locals = Map.elems (localStylesOf e)
-          present = (`Map.notMember` missing)
-          presentFonts fr =
-            fr
-              { frJa = mfilter present (frJa fr),
-                frLatin = mfilter present (frLatin fr),
-                frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
-              }
-      -- G08019: CFF2 fonts, which the PDF cannot embed (golem-font ADR 0003), and G08110, G08111, G08112:
-      -- instances that are not in their fonts (Golem ADR 0358); golem check reports them too
-      cff2Diags <-
-        if pdfAny
-          then pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles fileStyle locals]
-          else pure []
-      -- G03284: files of the same name and other bytes under fonts/, for the targets that embed the fonts (root ADR 0433)
-      clashes <-
-        if embedsFonts declared (TargetHtml `elem` targets) (TargetEpub `elem` targets)
-          then fontClashDiagnostics (optFiles opts) diagFid fileStyle missing
-          else pure []
-      let layoutStops t = case baseFor t of
-            TargetPdf -> marksDiags
-            TargetPdfScreen -> screenStops
-            _ -> []
-          fileDiagnostics t style = targetFileDiagnostics diagFid declared style locals missing clashes (baseFor t) <> [d | isPdfTarget t, d <- cff2Diags]
-          forTarget t = case t of
-            TargetNamedPdf name ->
-              [ forNamedPdf name d
-              | Just setting <- [Map.lookup name settings],
-                d <- namedDeclarationDiagnostics project name setting <> fileDiagnostics t fileStyle {stIntent = resolvedPdfIntent setting} <> layoutStops t
+      planOutcome <- observeSpan obs PhasePlan [] $ do
+        let named = [(name, resolvedOutput e name) | TargetNamedPdf name <- targets]
+            unknown = [name | (name, Nothing) <- named]
+            settings = Map.fromList [(name, setting) | (name, Just (Right setting)) <- named]
+            outputFailures =
+              [ forNamedPdf name (diagnostic "G03001" Error (namedPdfSite project name "pdf-version") message)
+              | (name, Just (Left message)) <- named
               ]
-            _ -> fileDiagnostics t fileStyle
-          perTarget = [(t, map (adjustForProfile (optProfile opts)) (forTarget t)) | t <- targets]
-          fileDiags = nub (outputFailures <> map snd versionConflicts <> concatMap snd perTarget)
-          -- G07001, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
-          canWrite t = case t of
-            TargetNamedPdf name -> Map.member name settings
-            _ -> isNothing (lookup t versionConflicts) && null (layoutStops t)
-          writable = [t | (t, ds) <- perTarget, canWrite t, not (hasErrors ds)]
-          -- the variables of the running heads, after S0, only for the PDF (golem-driver ADR 0022)
-          evDiags =
-            evDiagnostics e
-              <> (if pdfAny then snd (runningVars e) else [])
-              <> maybe [] (chapterNoteDiagnostics (evStyle e) targets infos) (evBook e)
-              <> maybe [] (pageNumberingDiagnostics (evStyle e) targets) (evBook e)
-      case evBook e of
-        _
-          | not (null unknownFailures) ->
-              pure (BuildResult (reportWithStatic (evDiags <> unknownFailures <> fileDiags)) infos [], Nothing, bleed, Just [])
-        Just book
-          | not (hasErrors (finish evDiags)) && not (optCheckOnly opts) -> do
-              -- G08014 stops HTML and EPUB, which copy SVG figures as they are (docs/adr ADR 0039)
-              -- and G08102, a figure of the source where they put the images of plugins (docs/adr/0123)
-              activeDiags <-
-                if any (`elem` writable) [TargetHtml, TargetEpub]
-                  then do
-                    svgDiags <- if isJust (figureColor (evStyle e)) then pure [] else activeContentDiagnostics (optFiles opts) book
-                    pure (pluginImagePathDiagnostics book <> drawingWebDiagnostics book <> svgDiags)
-                  else pure []
-              let webWritable = [t | t <- writable, null activeDiags || t `notElem` [TargetHtml, TargetEpub]]
-                  -- a list number its format cannot write stops every target (golem-driver ADR 0013)
-                  listDiags = listNumberDiagnostics (lsNumbers (stLists (evStyle e))) (maybe False pageVertical (stPage (evStyle e))) book <> noteNumberDiagnostics (all isPdfTarget targets) (evStyle e) book
-              (written, outDiags, pdf) <-
+            unknownFailures =
+              [ forNamedPdf name (diagnostic "G03001" Error (mkSpan (projectManifestFile project) 0 0) "manifest.toml に名前付き PDF の定義がありません")
+              | name <- unknown
+              ]
+            baseFor t = case t of
+              TargetNamedPdf name -> maybe t (baseTarget . resolvedPdfBase) (Map.lookup name settings)
+              _ -> t
+            bases = map baseFor targets
+            checkAll = optCheckOnly opts0 && maybe True (== allTargets) (optTargets opts0)
+            versionTargets = targets <> [TargetPdfScreen | checkAll, isJust (tgPdfScreen declared), TargetPdfScreen `notElem` targets]
+            versionConflicts = [(t, d) | t <- versionTargets, Just d <- [pdfVersionConflict e t]]
+            pdfAny = any isPdfTarget targets
+            staticPdf =
+              [d | pdfAny, d <- pdfStaticDiagnostics e]
+                <> [d | TargetPdf `elem` targets, isNothing (lookup TargetPdf versionConflicts), d <- evPdfaIntentDiagnostics e]
+            staticKey d = (diagCode d, diagSpan d)
+            staticSites = Set.fromList (map staticKey staticPdf)
+            mergePdf ds = staticPdf <> filter (\d -> isJust (lookup "target" (diagFacts d)) || Set.notMember (staticKey d) staticSites) ds
+        hasStyle <- isPresent (optFiles opts) "style.toml"
+        let styleFid = evStyleFile e
+            infos =
+              (if hasStyle then Map.insert styleFid (SourceInfo "style.toml" (mkLineIndex (evStyleText e))) else id)
+                (withEvaluatedSources e (sourceInfos project))
+            diagFid = if hasStyle then styleFid else projectManifestFile project
+            bleed = Just (mkSpan diagFid 0 0, maybe 0 pageBleed (stPage (evStyle e)))
+            marksDiags =
+              cropMarkDiagnostics opts e diagFid bases
+                <> (if pdfAny then styleLayoutDiagnostics diagFid (isJust (markStyle (optMarks opts))) (evStyle e) (Map.elems (localStylesOf e)) else [])
+            screenStops = if isJust (markStyle (optMarks opts)) then styleLayoutDiagnostics diagFid False (evStyle e) (Map.elems (localStylesOf e)) else marksDiags
+            sidenoteDiags = if pdfAny then pdfSidenoteIndents opts e diagFid else []
+        missing <- missingStyleFiles (optFiles opts) (evStyle e)
+        let fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) (evBook e) (evStyle e)
+            locals = Map.elems (localStylesOf e)
+            present = (`Map.notMember` missing)
+            presentFonts fr =
+              fr
+                { frJa = mfilter present (frJa fr),
+                  frLatin = mfilter present (frLatin fr),
+                  frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
+                }
+        cff2Diags <-
+          if pdfAny
+            then pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles fileStyle locals]
+            else pure []
+        clashes <-
+          if embedsFonts declared (TargetHtml `elem` targets) (TargetEpub `elem` targets)
+            then fontClashDiagnostics (optFiles opts) diagFid fileStyle missing
+            else pure []
+        let layoutStops t = case baseFor t of
+              TargetPdf -> marksDiags
+              TargetPdfScreen -> screenStops
+              _ -> []
+            fileDiagnostics t style = targetFileDiagnostics diagFid declared style locals missing clashes (baseFor t) <> [d | isPdfTarget t, d <- cff2Diags]
+            forTarget t = case t of
+              TargetNamedPdf name ->
+                [ forNamedPdf name d
+                | Just setting <- [Map.lookup name settings],
+                  d <- namedDeclarationDiagnostics project name setting <> fileDiagnostics t fileStyle {stIntent = resolvedPdfIntent setting} <> layoutStops t
+                ]
+              _ -> fileDiagnostics t fileStyle
+            perTarget = [(t, map (adjustForProfile (optProfile opts)) (forTarget t)) | t <- targets]
+            fileDiags = nub (outputFailures <> map snd versionConflicts <> concatMap snd perTarget)
+            canWrite t = case t of
+              TargetNamedPdf name -> Map.member name settings
+              _ -> isNothing (lookup t versionConflicts) && null (layoutStops t)
+            writable = [t | (t, ds) <- perTarget, canWrite t, not (hasErrors ds)]
+            evDiags =
+              evDiagnostics e
+                <> (if pdfAny then snd (runningVars e) else [])
+                <> maybe [] (chapterNoteDiagnostics (evStyle e) targets infos) (evBook e)
+                <> maybe [] (pageNumberingDiagnostics (evStyle e) targets) (evBook e)
+        case evBook e of
+          _
+            | not (null unknownFailures) ->
+                pure (Left (BuildResult (reportWithStatic (evDiags <> unknownFailures <> fileDiags)) infos [], Nothing, bleed, Just []))
+          Just book
+            | not (hasErrors (finish evDiags)) && not (optCheckOnly opts) -> do
+                activeDiags <-
+                  if any (`elem` writable) [TargetHtml, TargetEpub]
+                    then do
+                      svgDiags <- if isJust (figureColor (evStyle e)) then pure [] else activeContentDiagnostics (optFiles opts) book
+                      pure (pluginImagePathDiagnostics book <> drawingWebDiagnostics book <> svgDiags)
+                    else pure []
+                let webWritable = [t | t <- writable, null activeDiags || t `notElem` [TargetHtml, TargetEpub]]
+                    listDiags = listNumberDiagnostics (lsNumbers (stLists (evStyle e))) (maybe False pageVertical (stPage (evStyle e))) book <> noteNumberDiagnostics (all isPdfTarget targets) (evStyle e) book
                 if null listDiags || null webWritable
-                  then writeTargets inMemory opts e diagFid book missing settings webWritable
-                  else pure ([], listDiags, Nothing)
-              pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> mergePdf outDiags)) infos written, pdf, bleed, Just targets)
-        _ -> do
-          {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
-          G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
-          checkPdfDiags <- case evBook e of
-            Just book
-              | optCheckOnly opts,
-                pdfAny,
-                not (hasErrors (finish evDiags)),
-                null marksDiags,
-                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
-                    checkFonts = bookHasInline isInlineFontControl book,
-                checkFit || checkFonts -> do
-                  (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
-                  let input = pdfInputOf opts e diagFid book bib
-                  fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
-                  inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
-                  pure (fitDiags <> inlineDiags)
-            _ -> pure []
-          checkWebDiags <- case evBook e of
-            Just book
-              | optCheckOnly opts,
-                any (`elem` targets) [TargetHtml, TargetEpub],
-                not (hasErrors (finish evDiags)),
-                bookHasInline isFontAxes book -> do
-                  let modes = webFontModes declared targets
-                  resolver <- webAxisResolver opts e diagFid missing book (or modes)
-                  let sites =
-                        [ renderXhtml (htmlConfig (optProfile opts == Dev) embed e book missing Map.empty (resolver embed)) (projectFiles project) book
-                        | embed <- modes
-                        ]
-                  pure (nub (concatMap siteDiagnostics sites))
-            _ -> pure []
-          -- the notices of the lint rules that golem check reports too (root ADR 0647)
-          let lintNotices = if optCheckOnly opts then checkNotices e else []
-          pure (BuildResult (reportWithStatic (evDiags <> lintNotices <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
+                  then pure (Right (book, diagFid, missing, settings, webWritable, infos, bleed, mergePdf, evDiags, fileDiags, marksDiags, sidenoteDiags, activeDiags))
+                  else pure (Left (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> mergePdf listDiags)) infos [], Nothing, bleed, Just targets))
+          _ -> do
+            checkPdfDiags <- case evBook e of
+              Just book
+                | optCheckOnly opts,
+                  pdfAny,
+                  not (hasErrors (finish evDiags)),
+                  null marksDiags,
+                  let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
+                      checkFonts = bookHasInline isInlineFontControl book,
+                  checkFit || checkFonts -> do
+                    (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
+                    let input = pdfInputOf opts e diagFid book bib
+                    fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
+                    inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
+                    pure (fitDiags <> inlineDiags)
+              _ -> pure []
+            checkWebDiags <- case evBook e of
+              Just book
+                | optCheckOnly opts,
+                  any (`elem` targets) [TargetHtml, TargetEpub],
+                  not (hasErrors (finish evDiags)),
+                  bookHasInline isFontAxes book -> do
+                    let modes = webFontModes declared targets
+                    resolver <- webAxisResolver opts e diagFid missing book (or modes)
+                    let sites =
+                          [ renderXhtml (htmlConfig (optProfile opts == Dev) embed e book missing Map.empty (resolver embed)) (projectFiles project) book
+                          | embed <- modes
+                          ]
+                    pure (nub (concatMap siteDiagnostics sites))
+              _ -> pure []
+            let lintNotices = if optCheckOnly opts then checkNotices e else []
+            pure (Left (BuildResult (reportWithStatic (evDiags <> lintNotices <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets))
+      case planOutcome of
+        Left earlyResult -> pure earlyResult
+        Right (book, diagFid, missing, settings, webWritable, infos, bleed, mergePdf, evDiags, fileDiags, marksDiags, sidenoteDiags, activeDiags) -> do
+          (written, outDiags, pdf) <- writeTargets inMemory opts e diagFid book missing settings webWritable
+          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> mergePdf outDiags)) infos written, pdf, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
@@ -1306,8 +1295,9 @@ is made once, for the site that HTML and EPUB share (docs/adr/0173).
 writeTargetsChecked :: Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map FilePath PathError -> [Target] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeTargetsChecked inMemory opts e diagFid book missing targets named = do
   let root = optRoot opts
+      obs = optTimings opts
       ft = projectFiles (evProject e)
-  (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
+  (_, _, bib) <- observeSpan obs PhaseBibliography [] (loadBibliography (optFiles opts) (projectManifest (evProject e)))
   let declared = manifestTargets (projectManifest (evProject e))
       modes = webFontModes declared targets
   resolver <- webAxisResolver opts e diagFid missing book (or modes)
@@ -1316,7 +1306,7 @@ writeTargetsChecked inMemory opts e diagFid book missing targets named = do
       printRequested = TargetPdf `elem` targets || any ((== PdfBasePrint) . resolvedPdfBase . snd) named
       independentScreen = (TargetPdfScreen `elem` targets && TargetPdf `notElem` targets) || any ((== PdfBaseScreen) . resolvedPdfBase . snd) named
       plainOpts = opts {optMarks = NoMarks}
-      prepare hasPrint hasScreen o = preparePdfComposition hasPrint hasScreen (optFonts opts) (pdfInputOf o e diagFid book bib)
+      prepare hasPrint hasScreen o = preparePdfComposition obs hasPrint hasScreen (optFonts opts) (pdfInputOf o e diagFid book bib)
   plain <- prepare (optMarks opts == NoMarks && printRequested) independentScreen plainOpts
   marked <- if optMarks opts == NoMarks then pure plain else prepare printRequested False opts
   let composition marks = if marks == NoMarks then plain else marked
@@ -1324,7 +1314,7 @@ writeTargetsChecked inMemory opts e diagFid book missing targets named = do
   (webBook, webDiags) <-
     if null modes
       then pure (book, [])
-      else do
+      else observeSpan obs PhaseWebPrepare [] $ do
         (colored, ds) <- recolorWebFigures opts (evStyle e) book originalSite
         if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
   {- the site with the fonts embedded or of generic families (docs/adr/0423),
@@ -1337,14 +1327,16 @@ writeTargetsChecked inMemory opts e diagFid book missing targets named = do
           then write hcfg ft webBook site
           else cleanDir (root </> "build" </> dir) >> pure ([], ds, Nothing)
   legacyResults <- forM targets $ \case
-    TargetHtml -> web "html" renderHtml (tgHtmlFonts declared) (writeHtmlTarget root)
-    TargetEpub -> web "epub" renderXhtml (tgEpubFonts declared) (writeEpubTarget opts e)
-    TargetText -> writeTextTarget root (optProfile opts == Dev) e bib ft book
+    TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (web "html" renderHtml (tgHtmlFonts declared) (writeHtmlTarget root))
+    TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web "epub" renderXhtml (tgEpubFonts declared) (writeEpubTarget opts e))
+    TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft book)
     -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
-    TargetPdf -> writePdfTarget (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts e diagFid book bib
+    TargetPdf ->
+      let ts = if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]
+       in observeSpan obs PhaseTarget ts (writePdfTarget (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts e diagFid book bib)
     TargetPdfScreen
       | TargetPdf `elem` targets -> pure ([], [], Nothing)
-      | otherwise -> writePdfTarget (sharedWithNamed NoMarks) inMemory False True plainOpts e diagFid book bib
+      | otherwise -> observeSpan obs PhaseTarget [TTargetPdfScreen] (writePdfTarget (sharedWithNamed NoMarks) inMemory False True plainOpts e diagFid book bib)
     TargetNamedPdf _ -> pure ([], [], Nothing)
   namedResults <- writeNamedPdfTargets composition inMemory opts e diagFid book bib named
   let results = legacyResults <> namedResults
@@ -1708,11 +1700,13 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
       screenUa = if screen then Just (join (tgPdfScreen declared)) else Nothing
       versions = (if printed then pdfVersionFor declared False else Pdf16, if screen then pdfVersionFor declared True else Pdf17)
       declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
-      render = case (shared, versions, declarationErrors) of
-        (Just composition, _, _) -> renderPdfOutputsWithComposition composition printed screenUa versions declarationErrors
-        (Nothing, (Pdf16, Pdf17), []) -> renderPdfOutputs printed screenUa
-        (Nothing, (Pdf16, Pdf17), _) -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
-        _ -> renderPdfOutputsWithVersions printed screenUa versions declarationErrors
+      obs = optTimings opts
+      render = case (obs, shared, versions, declarationErrors) of
+        (_, Just composition, _, _) -> renderPdfOutputsWithComposition obs composition printed screenUa versions declarationErrors
+        (Nothing, Nothing, (Pdf16, Pdf17), []) -> renderPdfOutputs printed screenUa
+        (Nothing, Nothing, (Pdf16, Pdf17), _) -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
+        (Nothing, Nothing, _, _) -> renderPdfOutputsWithVersions printed screenUa versions declarationErrors
+        (Just _, Nothing, _, _) -> renderPdfOutputsWithVersionsTimed obs printed screenUa versions declarationErrors
   r <- render golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
@@ -1732,7 +1726,7 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
       | otherwise -> do
           printedFiles <-
             if printed
-              then do
+              then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
                 cleanDir dir
                 createDirectoryIfMissing True dir
                 -- Write all linked metadata before publishing the matching PDF.
@@ -1747,7 +1741,7 @@ writePdfTarget shared inMemory printed screen opts e diagFid book bib = do
               else pure []
           -- the PDF for the screen alone, without pages.json (root ADR 0431)
           screenFiles <- case screenBytes of
-            Just sb | screen -> do
+            Just sb | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
               cleanDir screenDir
               createDirectoryIfMissing True screenDir
               BS.writeFile screenOut sb
@@ -1915,7 +1909,7 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
                 effectiveStyle = style {stIntent = resolvedPdfIntent setting}
                 identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
              in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
-      outputs <- renderNamedPdfOutputs (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
+      outputs <- renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
       zipWithM (publish groupOpts) group outputs
     publish groupOpts (name, setting) output =
       let fontNotices = codeFontNotice fid style book <> kentenRubyNotices book

@@ -13,6 +13,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (parseMaybe)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (isDigit)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -54,14 +55,14 @@ kinsokuSetsTests =
             "標準入力の変更を重ねる（版 2 のみ）",
             "-h,--help"
           ],
-      testCase "root_adr0675_a1_help: a missing value, an unknown schema, an unknown option and a snapshot of schema 1 are refused" $ inTemp $ \tmp -> do
+      testCase "root_adr0675_a1_help: a missing value, an unknown schema and an unknown option are refused" $ inTemp $ \tmp -> do
         writeProject tmp sample
         mapM_
           ( \args -> do
               (code, out, err) <- golemIn tmp ("kinsoku" : args) "{\"revision\":1,\"files\":{}}"
               assertBool (show args <> err) (code /= ExitSuccess && out == "" && err /= "")
           )
-          [["--schema"], ["--schema", "3"], ["--unknown"], ["--snapshot-stdin"], ["--schema", "1", "--snapshot-stdin"]],
+          [["--schema"], ["--schema", "3"], ["--unknown"]],
       testCase "root_adr0675_a1_help: golem kinsoku --schema 2 . gives the sets, the choices and what they resolve to" $ inTemp $ \tmp -> do
         writeProject tmp sample
         (code, out, err) <- golemIn tmp ["kinsoku", "--schema", "2", "."] ""
@@ -96,21 +97,67 @@ kinsokuSetsTests =
         field ["revision"] out @?= Just (J.Number 7)
         field ["composition", "kinsoku"] out @?= Just (J.String "strict")
         field ["sets", "a-1", "start-add"] out @?= Just (J.toJSON ["★" :: Text]),
-      testCase "root_adr0675_a1_help: a duplicate, an absolute and an outer path, and a malformed snapshot are refused" $ inTemp $ \tmp -> do
+      testCase "root_adr0707_i1_choice_kinds: every choice has kind inherit, none or named (with name only)" $ inTemp $ \tmp -> do
+        let styleWithNamed = sample <> "\n[paragraph-styles.caption]\nkinsoku-set = \"a-1\"\n"
+        writeProject tmp styleWithNamed
+        (code, out, err) <- golemIn tmp ["kinsoku", "--schema", "2", "."] ""
+        (code, err) @?= (ExitSuccess, "")
+        field ["composition", "kinsokuSet"] out @?= J.decodeStrict (TE.encodeUtf8 (T.pack "{\"kind\":\"named\",\"name\":\"a-1\"}"))
+        field ["paragraphs", "body", "choice"] out @?= J.decodeStrict (TE.encodeUtf8 (T.pack inherit))
+        field ["paragraphs", "dialogue", "choice"] out @?= J.decodeStrict (TE.encodeUtf8 (T.pack "{\"kind\":\"none\"}"))
+        field ["paragraphs", "caption", "choice"] out @?= J.decodeStrict (TE.encodeUtf8 (T.pack "{\"kind\":\"named\",\"name\":\"a-1\"}"))
+        let validChoice v = case v of
+              J.Object o -> case KeyMap.toAscList o of
+                [("kind", J.String "inherit")] -> True
+                [("kind", J.String "none")] -> True
+                [("kind", J.String "named"), ("name", J.String n)] -> not (T.null n)
+                _ -> False
+              _ -> False
+        assertBool "composition.kinsokuSet is valid choice" (maybe False validChoice (field ["composition", "kinsokuSet"] out))
+        case field ["paragraphs"] out of
+          Just (J.Object ps) ->
+            mapM_
+              ( \(k, pv) -> case pv of
+                  J.Object po -> assertBool (T.unpack (Key.toText k)) (maybe False validChoice (KeyMap.lookup "choice" po))
+                  _ -> assertFailure ("expected object for paragraph " <> T.unpack (Key.toText k))
+              )
+              (KeyMap.toList ps)
+          _ -> assertFailure "expected paragraphs object",
+      testCase "root_adr0707_i2_same_bytes: repeated schema 2 runs emit identical bytes" $ inTemp $ \tmp -> do
+        writeProject tmp sample
+        (c1, out1, err1) <- golemIn tmp ["kinsoku", "--schema", "2", "."] ""
+        (c2, out2, err2) <- golemIn tmp ["kinsoku", "--schema", "2", "."] ""
+        (c1, err1) @?= (ExitSuccess, "")
+        (c2, err2) @?= (ExitSuccess, "")
+        out1 @?= out2
+        let edits = "{\"revision\":4,\"files\":{\"style.toml\":" <> J.encode (T.pack sample) <> "}}"
+        (s1, sout1, serr1) <- golemIn tmp ["kinsoku", "--schema", "2", "--snapshot-stdin"] (BL.toStrict edits)
+        (s2, sout2, serr2) <- golemIn tmp ["kinsoku", "--schema", "2", "--snapshot-stdin"] (BL.toStrict edits)
+        (s1, serr1) @?= (ExitSuccess, "")
+        (s2, serr2) @?= (ExitSuccess, "")
+        sout1 @?= sout2,
+      testCase "root_adr0707_i3_i4_refusals: snapshot errors exit 1, --snapshot-stdin without --schema 2 exits 2, single line on stderr without diagnostic code" $ inTemp $ \tmp -> do
         writeProject tmp sample
         mapM_
           ( \edits -> do
               (code, out, err) <- golemIn tmp ["kinsoku", "--schema", "2", "--snapshot-stdin"] edits
-              assertBool (show edits <> err) (code == ExitFailure 1 && out == "" && err /= "")
+              assertBool (show edits <> " code=" <> show code <> " err=" <> err) (code == ExitFailure 1 && out == "" && isSingleLine err && not (hasDiagCode err))
           )
-          [ "{\"revision\":1,\"files\":{\"style.toml\":\"\",\"./style.toml\":\"\"}}",
+          [ "",
+            "{\"revision\":1,\"files\":{\"style.toml\":\"\",\"./style.toml\":\"\"}}",
             "{\"revision\":1,\"files\":{\"style.toml\":\"\",\"style.toml\":\"\"}}",
             "{\"revision\":1,\"files\":{\"/etc/style.toml\":\"\"}}",
             "{\"revision\":1,\"files\":{\"../style.toml\":\"\"}}",
             "{\"revision\":-1,\"files\":{}}",
             "{\"files\":{}}",
             "not json"
-          ],
+          ]
+        mapM_
+          ( \args -> do
+              (code, out, err) <- golemIn tmp ("kinsoku" : args) "{\"revision\":1,\"files\":{}}"
+              assertBool (show args <> " code=" <> show code <> " err=" <> err) (code == ExitFailure 2 && out == "" && isSingleLine err && not (hasDiagCode err))
+          )
+          [["--snapshot-stdin"], ["--schema", "1", "--snapshot-stdin"]],
       testCase "root_adr0675_i1_default: schema 1 stays as it was, with sets written or not" $ inTemp $ \tmp -> do
         writeProject tmp sample
         (code, out, err) <- golemIn tmp ["kinsoku"] ""
@@ -142,6 +189,20 @@ kinsokuSetsTests =
     starSet = "{\"start-add\":[\"★\"],\"start-remove\":[],\"end-add\":[],\"end-remove\":[]}"
     emptySet = "{\"start-add\":[],\"start-remove\":[],\"end-add\":[],\"end-remove\":[]}"
     show' p = T.unpack (TE.decodeUtf8 (BL.toStrict (J.encode p)))
+
+-- | Whether a string contains a Golem diagnostic code (G followed by 5 digits).
+hasDiagCode :: String -> Bool
+hasDiagCode ('G' : a : b : c : d : e : rest)
+  | all isDigit [a, b, c, d, e] = True
+  | otherwise = hasDiagCode (a : b : c : d : e : rest)
+hasDiagCode (_ : rest) = hasDiagCode rest
+hasDiagCode [] = False
+
+-- | Whether stderr consists of exactly one non-empty line.
+isSingleLine :: String -> Bool
+isSingleLine s = case lines s of
+  [l] -> not (null l)
+  _ -> False
 
 -- | The value at a path of keys of the JSON on stdout.
 field :: [Text] -> String -> Maybe J.Value

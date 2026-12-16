@@ -74,7 +74,9 @@ data Env = Env
     -- | the areas of each column that a block that cannot be shortened is not placed over (root ADR 0456)
     envAvoid :: AvoidAt Int,
     -- | Non-negotiable initial rows, keyed by the first line (root ADR 0476).
-    envHardPrefixes :: !(Map Int (Int, SrcSpan))
+    envHardPrefixes :: !(Map Int (Int, SrcSpan)),
+    -- | how the pages are broken, from style.toml (root ADR 0646)
+    envBreaking :: !PageBreaking
   }
 
 {- | A break not applied yet: a forced break (docs/adr ADR 0017), or the

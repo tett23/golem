@@ -54,7 +54,7 @@ styleSchema =
       ("theorems", NNamed (Just ParaStyles) (NTable [("name", str), ("counter", str), ("numbered", bool), ("number", str), ("name-style", ref CharStyles), ("qed", bool)])),
       ("math", NTable [("number", str)]),
       ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
-      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles)]),
+      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles), ("keep-first-rows", int), ("keep-last-rows", int)]),
       ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int)])),
       ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) swatchNode)]),
       ("masters", NNamed (Just Masters) masterNode),
@@ -74,6 +74,7 @@ styleSchema =
       ("printings", NTable [("format", str)]),
       ("toc", NTable [("leader", enum leaderValues)]),
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
+      ("math", NTable [("macros", NNamed Nothing str)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
       -- the named sets of columns (root ADR 0717)

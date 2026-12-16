@@ -45,6 +45,7 @@ module Golem.Layout.Paginate
     headingBlock,
     headingBlockAligned,
     Need (..),
+    PageBreaking (..),
     paginateHardPrefixes,
     AvoidAt,
     clearFrom,
@@ -117,17 +118,18 @@ headingBlockAligned alignment (Sp fs) (Sp p) (Sp s) m least =
   ADR 0456): the tables, code blocks and figures are placed off them, the
   tables and code blocks broken before them as between columns, a table
   without its header row again after them;
-- @hard@, the hard initial rows to retain (root ADR 0476).
+- @hard@, the hard initial rows to retain (root ADR 0476);
+- @breaking@, how the pages are broken, from style.toml (root ADR 0646).
 
 The figures given are assumed to be no taller than a column: golem-driver
 shrinks a figure to fit an empty column (golem-driver ADR 0034). A taller
 one is placed in an empty column, past its end; that is not a rule
 (docs/adr/0206).
 -}
-paginateHardPrefixes :: Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateHardPrefixes hard avoid held maxLines separatorLines base capacity flows =
+paginateHardPrefixes :: PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
+paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows =
   let -- a footnote line always fits under the separator and one line of text
-      env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard
+      env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
       final = closePage env (placeAll env (initialState env) flows)
       done = reverse (sDone final)
       -- controls not met in a column that made no output go with the last column
@@ -521,17 +523,19 @@ place env st f rest = case f of
   -- the space before a table only below the first line of a column (golem-driver ADR 0031);
   -- in the columns gone on to, the header and the first row are kept together (golem-layout ADR 0025)
   -- the caption with the lines it touches (docs/adr/0262)
-  FTable i sp0 h rows capt below
-    | envKeepParts env /= KeepColumn ->
-        let space = if sUsed st == top st then 0 else sp0
-            started = if space <= free env st then st {sUsed = sUsed st + space} else nextColumn env st
-         in placeTableAcross env started i h rows capt below
-    | otherwise ->
-        let sp = if sUsed st == top st then 0 else sp0
+  FTable i sp0 h rows capt below -> keptRows env st i $ \keeps s0 ->
+    if envKeepParts env /= KeepColumn
+      then
+        let space = if sUsed s0 == top s0 then 0 else sp0
+            started = if space <= free env s0 then s0 {sUsed = sUsed s0 + space} else nextColumn env s0
+            placed = placeTableAcross env started i h rows capt below
+         in if maybe True (\k -> keptIn k (rowPartsOf s0 placed rows)) keeps then Just placed else Nothing
+      else
+        let sp = if sUsed s0 == top s0 then 0 else sp0
             headed = tableHead h rows capt below
-         in if sp + headed <= free env st || isEmpty st
-              then tableAt env st i (sUsed st + max 0 (min sp (free env st))) headed (\s -> placeTable env s i h rows capt below)
-              else let st1 = keep env (nextColumn env st) (const headed) in tableAt env st1 i (sUsed st1) headed (\s -> placeTable env s i h rows capt below)
+         in if sp + headed <= free env s0 || isEmpty s0
+              then tableAt env s0 i (sUsed s0 + max 0 (min sp (free env s0))) headed (\s -> placeTable keeps env s i h rows capt below)
+              else let st1 = keep env (nextColumn env s0) (const headed) in tableAt env st1 i (sUsed st1) headed (\s -> placeTable keeps env s i h rows capt below)
   FDefTerm ls
     | envKeepParts env /= KeepColumn -> placeLines env (Keep 1 1 False) st True ls
     | otherwise -> placeLines env defaultKeep (keep env st (\s -> needIn env s (termNeed ls) need)) True ls
@@ -883,38 +887,87 @@ without its labels, notes and marks (golem-driver ADR 0008). The
 repeated header and the next row go on past the columns that the figures
 sent on and the continued notes leave too little of (golem-layout ADR 0025).
 -}
-placeTable :: Env -> St -> Int -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> St
-placeTable env st i h rows capt below =
+placeTable :: Maybe (Int, Int) -> Env -> St -> Int -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> Maybe St
+placeTable keeps env st i h rows capt below =
   let st0 = if below then st else foldl' (putLine env) st capt
       start = sUsed st0
       st1 = foldl' (putLine env) st0 h
       -- the last row takes the caption below with it (docs/adr/0262)
       withCaption rest r = if below && null rest then r <> capt else r
-      -- a part of the table: from its first grid line, with the header row or not
-      rowsFrom stc first headed [] = segment stc first headed
-      rowsFrom stc first headed (r : rest)
+      {- a part of the table: from its first grid line, with the header row
+      or not; whether it is the first part, and the state before each row of
+      the part in the column, to break before one of them (root ADR 0646) -}
+      rowsFrom stc first headed _ _ [] = Just (segment stc first headed)
+      rowsFrom stc first headed isFirst part (r : rest)
         -- a row over a frame of wrap around goes on past it in the column, without the header row again (root ADR 0456)
         | past /= sUsed stc && length r' <= cap env stc - past - sNoteLines stc =
-            rowsFrom (segment stc first headed) {sUsed = past} past False (r : rest)
-        | past == sUsed stc && (fitting env stc r' >= length r' || sUsed stc == first + (if headed then length h else 0)) = rowsFrom (foldl' (putLine env) stc r) first headed rest
-        | otherwise =
-            let closed = segment stc first headed
-                fresh0 = keep env (nextColumn env closed) (const (length h + length r'))
-                -- the header row again and the row off the frames of wrap around (root ADR 0456)
-                fresh = case spotOf env fresh0 i (length h + length r') of
-                  SpotAt v -> fresh0 {sUsed = v}
-                  _ -> fresh0
-                repeated = foldl' (putLine env) fresh [l {lbNotes = [], lbLabels = [], lbMarks = []} | l <- h]
-             in rowsFrom repeated (sUsed fresh) True (r : rest)
+            rowsFrom (segment stc first headed) {sUsed = past} past False isFirst part (r : rest)
+        | past == sUsed stc && (fitting env stc r' >= length r' || sUsed stc == first + (if headed then length h else 0)) =
+            rowsFrom (foldl' (putLine env) stc r) first headed isFirst (part <> [(stc, first, headed, r : rest)]) rest
+        | otherwise = case keeps of
+            Nothing -> breakBefore stc first headed (r : rest)
+            Just (kf, kl) ->
+              let placed = length part
+                  -- the rows left after the break are at least keep-last-rows
+                  kept = placed - max 0 (kl - length (r : rest))
+               in if kept < kf || (not isFirst && kept < kl)
+                    then Nothing
+                    else case drop kept part of
+                      (stk, firstk, headedk, rowsk) : _ -> breakBefore stk firstk headedk rowsk
+                      [] -> breakBefore stc first headed (r : rest)
         where
           r' = withCaption rest r
           past = clearFrom (avoidHere env stc i) (sUsed stc) (length r')
+      -- the part closed here and the rows from the next column, the header row again
+      breakBefore stc first headed rs = case rs of
+        [] -> Just (segment stc first headed)
+        r : rest ->
+          let r' = withCaption rest r
+              closed = segment stc first headed
+              fresh0 = keep env (nextColumn env closed) (const (length h + length r'))
+              -- the header row again and the row off the frames of wrap around (root ADR 0456)
+              fresh = case spotOf env fresh0 i (length h + length r') of
+                SpotAt v -> fresh0 {sUsed = v}
+                _ -> fresh0
+              repeated = foldl' (putLine env) fresh [l {lbNotes = [], lbLabels = [], lbMarks = []} | l <- h]
+           in rowsFrom repeated (sUsed fresh) True False [] rs
       headerEnd first headed = if null h || not headed then Nothing else Just (first + length h - 1)
       segment stc first headed
         | sUsed stc <= first = stc
         | otherwise = stc {sTables = sTables stc <> [TableSegment i first (headerEnd first headed) (sUsed stc - 1)]}
-      placed = rowsFrom st1 start True rows
-   in if below then foldl' (putLine env) placed capt else placed
+   in (\placed -> if below then foldl' (putLine env) placed capt else placed) <$> rowsFrom st1 start True True [] rows
+
+{- | A table placed by @at@ with the body rows that keep-first-rows and
+keep-last-rows ask for on each side of every break (root ADR 0646): from
+here, or else from the start of the next column once; else as before
+them, recorded ('UnkeptTableRows'). With both 1, as before them.
+-}
+keptRows :: Env -> St -> Int -> (Maybe (Int, Int) -> St -> Maybe St) -> St
+keptRows env st i at
+  | keeps == (1, 1) = ordinary st
+  | otherwise = case at (Just keeps) st of
+      Just placed -> placed
+      Nothing
+        | isEmpty st -> unkept (ordinary st)
+        | otherwise -> let moved = nextColumn env st in fromMaybe (unkept (ordinary moved)) (at (Just keeps) moved)
+  where
+    keeps = (pbKeepFirstRows (envBreaking env), pbKeepLastRows (envBreaking env))
+    ordinary s = fromMaybe s (at Nothing s)
+    unkept = addUnmet (UnkeptTableRows i)
+
+{- | The body rows of a table in each column they are placed in, in order,
+of the columns closed after @before@ and the column of @after@.
+-}
+rowPartsOf :: St -> St -> [[LineBox]] -> [Int]
+rowPartsOf before after rows =
+  let firsts = Map.fromList [(lbId l, ()) | l : _ <- rows]
+      closed = reverse (takeWhile (\po -> (poNumber po, poColumn po) >= (sPage before, sColumn before)) (sDone after))
+      columns = [poSlots po | po <- closed] <> [sSlots after]
+   in filter (> 0) [length [() | (_, SLine l) <- slots, Map.member l firsts] | slots <- columns]
+
+-- | Whether every break has kf parts or more before it and kl or more after it (root ADR 0646).
+keptIn :: (Int, Int) -> [Int] -> Bool
+keptIn (kf, kl) parts = all (>= kf) (take (length parts - 1) parts) && all (>= kl) (drop 1 parts)
 
 {- | A table from grid line @u@ of its column, placed by @continue@ (root
 ADR 0456): there when its header row and first row (@headed@ grid lines)
@@ -922,10 +975,10 @@ miss the areas of the frames of wrap around; else past them when they fit
 there, else in the next column. An empty column that they fit without the
 frames, but past them not, leaves the table out.
 -}
-tableAt :: Env -> St -> Int -> Int -> Int -> (St -> St) -> St
+tableAt :: Env -> St -> Int -> Int -> Int -> (St -> Maybe St) -> Maybe St
 tableAt env st i u headed continue = case spotFrom env st i u headed of
   SpotAt v -> continue st {sUsed = v}
-  SpotUnplaced -> addUnmet (UnplacedBlock i) st
+  SpotUnplaced -> Just (addUnmet (UnplacedBlock i) st)
   SpotNone ->
     let st1 = keep env (nextColumn env st) (const headed)
      in tableAt env st1 i (sUsed st1) headed continue

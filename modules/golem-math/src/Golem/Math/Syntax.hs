@@ -14,6 +14,8 @@ module Golem.Math.Syntax
     parseMathWithDiags,
     parseDisplayWithDiags,
     newCommandsWithSpan,
+    validateNewCommands,
+    parseStyleMacros,
     nodesToMathExpr,
     nodeToMathExpr,
   )
@@ -87,7 +89,10 @@ data MathError
   | UnknownEnvironment !Text
   | MismatchedEnd !Text !Text
   | AlignmentOutside
+  | RowBreakOutside
   | MacroTooDeep
+  | MacroDefinitionError !Text
+  | InlineAlignmentEnvironment !Text
   | BadDelimiter !Text
   | -- | G02818: a macro expanded to a display row/column/numbering/environment delimiter (root ADR 0702)
     MacroGeneratedDisplayStructure !Text
@@ -190,19 +195,36 @@ tokenizeSpanned = go 0
          in SpannedTok (TChar c) off (off + cl) : go (off + cl) rest
     isLetter c = isAsciiLower c || isAsciiUpper c
 
-newCommands :: Text -> (Map Text Macro, [Tok])
-newCommands src =
-  let (ms, sts) = newCommandsSpanned (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
-   in (ms, map stTok sts)
-
 -- | Extract @\\newcommand@, @\\renewcommand@, and @\\DeclareMathOperator@ with source spans.
 newCommandsWithSpan :: SrcSpan -> Text -> Map Text Macro
-newCommandsWithSpan baseSpan src =
-  let (ms, _) = newCommandsSpanned (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
-   in Map.map (\m -> m {macroDefSpan = Just baseSpan}) ms
+newCommandsWithSpan baseSpan src = fst (validateNewCommands baseSpan src)
 
-newCommandsSpanned :: [SpannedTok] -> (Map Text Macro, [SpannedTok])
-newCommandsSpanned = go Map.empty
+-- | Extract and validate manuscript macro definitions, returning G02815 errors on malformed definitions (root ADR 0639).
+validateNewCommands :: SrcSpan -> Text -> (Map Text Macro, [MathDiag])
+validateNewCommands baseSpan src =
+  let (ms, _, es) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
+      fullSpan = (0, utf8Len src)
+   in (Map.map (\m -> m {macroDefSpan = Just baseSpan}) ms, [mkMathDiag e fullSpan Nothing | e <- es])
+
+-- | Validate @[math.macros]@ entries from @style.toml@, returning valid macros and @(name, reason)@ errors for G02816 (root ADR 0639).
+parseStyleMacros :: Map Text Text -> (Map Text Macro, [(Text, Text)])
+parseStyleMacros = Map.foldrWithKey step (Map.empty, [])
+  where
+    step name body (ms, errs)
+      | T.null name || not (T.all (\c -> isAsciiLower c || isAsciiUpper c) name) =
+          (ms, (name, "マクロ名は空でない英字列にします") : errs)
+      | not (bracesBalanced (tokenize body)) =
+          (ms, (name, "マクロ本体の波括弧が対応していません") : errs)
+      | otherwise = (Map.insert name (Macro 0 body Nothing) ms, errs)
+    bracesBalanced = go (0 :: Int)
+      where
+        go d [] = d == 0
+        go d (TBegin : r) = go (d + 1) r
+        go d (TEnd : r) = d > 0 && go (d - 1) r
+        go d (_ : r) = go d r
+
+newCommandsSpannedDiags :: [SpannedTok] -> (Map Text Macro, [SpannedTok], [MathError])
+newCommandsSpannedDiags = go Map.empty
   where
     go ms = \case
       t@(SpannedTok (TCs c) _ _) : rest
@@ -211,17 +233,30 @@ newCommandsSpanned = go Map.empty
                 (n, r2) = countArg (skipSpannedSp r1)
                 (body, r3) = groupArg (skipSpannedSp r2)
              in case name of
-                  Just nm -> go (Map.insert nm (Macro n (untok (map stTok body)) Nothing) ms) r3
-                  Nothing -> go ms r3
+                  Just nm
+                    | not (null body) || hasEmptyBraces (skipSpannedSp r2) ->
+                        let (ms', ts, es) = go (Map.insert nm (Macro n (untok (map stTok body)) Nothing) ms) r3
+                         in (ms', ts, es)
+                  _ ->
+                    let (ms', ts, es) = go ms r3
+                     in (ms', ts, MacroDefinitionError ("\\" <> c) : es)
         | c == "DeclareMathOperator" ->
             let (name, r1) = csArg (skipSpannedSp rest)
                 (body, r2) = groupArg (skipSpannedSp r1)
              in case name of
-                  Just nm -> go (Map.insert nm (Macro 0 ("\\operatorname{" <> untok (map stTok body) <> "}") Nothing) ms) r2
-                  Nothing -> go ms r2
-        | otherwise -> let (ms', ts) = go ms rest in (ms', t : ts)
-      t : rest -> let (ms', ts) = go ms rest in (ms', t : ts)
-      [] -> (ms, [])
+                  Just nm
+                    | not (null body) || hasEmptyBraces (skipSpannedSp r1) ->
+                        let (ms', ts, es) = go (Map.insert nm (Macro 0 ("\\operatorname{" <> untok (map stTok body) <> "}") Nothing) ms) r2
+                         in (ms', ts, es)
+                  _ ->
+                    let (ms', ts, es) = go ms r2
+                     in (ms', ts, MacroDefinitionError "\\DeclareMathOperator" : es)
+        | otherwise -> let (ms', ts, es) = go ms rest in (ms', t : ts, es)
+      t : rest -> let (ms', ts, es) = go ms rest in (ms', t : ts, es)
+      [] -> (ms, [], [])
+    hasEmptyBraces = \case
+      SpannedTok TBegin _ _ : SpannedTok TEnd _ _ : _ -> True
+      _ -> False
     csArg = \case
       SpannedTok (TCs n) _ _ : r -> (Just n, r)
       SpannedTok TBegin _ _ : SpannedTok (TCs n) _ _ : SpannedTok TEnd _ _ : r -> (Just n, r)
@@ -399,12 +434,12 @@ isOuterDisplayEnv name =
 -- | Read inline math returning diagnostics with source byte spans.
 parseMathWithDiags :: Map Text Macro -> Text -> ([Node], [MathDiag])
 parseMathWithDiags ms src =
-  let (local, toks) = newCommands src
-      (expanded, es) = expand (Map.union local ms) toks
+  let (local, sts, esCmd) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
+      (expanded, es) = expand (Map.union local ms) (map stTok sts)
       (nodes, rest, es') = parseList expanded
       extra = [UnbalancedBraces | not (null rest)]
       fullSpan = (0, utf8Len src)
-   in (nodes, [mkMathDiag e fullSpan Nothing | e <- es <> es' <> extra])
+   in (nodes, [mkMathDiag e fullSpan Nothing | e <- esCmd <> es <> es' <> extra])
 
 -- | A display formula: its rows, each with its cells (split at @&@), tag and label.
 newtype Display = Display [DisplayRow]
@@ -428,10 +463,11 @@ with G02818 (root ADR 0702).
 -}
 parseDisplayWithDiags :: Map Text Macro -> Text -> (Display, [MathDiag])
 parseDisplayWithDiags ms src =
-  let (local, toks0) = newCommandsSpanned (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
+  let (local, toks0, esCmd) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
       macros = Map.union local ms
       srcBytes = TE.encodeUtf8 src
-   in case skipSpannedSp toks0 of
+      cmdDiags = [mkMathDiag e (0, utf8Len src) Nothing | e <- esCmd]
+      (disp, bodyDiags) = case skipSpannedSp toks0 of
         SpannedTok (TCs "begin") _ _ : rest
           | (name, rest') <- envNameSpanned rest,
             name == "prooftree" ->
@@ -472,6 +508,7 @@ parseDisplayWithDiags ms src =
           let trimmed = trimSpannedSp toks
               (row, ds) = parseDisplayRow srcBytes macros False False False trimmed
            in (Display [row], ds)
+   in (disp, cmdDiags <> bodyDiags)
   where
     alignEnvs = [("align", False), ("align*", True), ("gather", False), ("gather*", True), ("equation", False), ("equation*", True), ("multline", False), ("multline*", True)]
 
@@ -702,7 +739,7 @@ parseList toks = case toks of
   TEnd : _ -> ([], toks, [])
   TCs "right" : _ -> ([], toks, [])
   TCs "end" : _ -> ([], toks, [])
-  TCs "\\" : rest -> let (ns, r, es) = parseList rest in (ns, r, AlignmentOutside : es)
+  TCs "\\" : rest -> let (ns, r, es) = parseList rest in (ns, r, RowBreakOutside : es)
   TAmp : rest -> let (ns, r, es) = parseList rest in (ns, r, AlignmentOutside : es)
   TSpace : rest -> parseList rest
   TSup : rest -> attach True (NGroup []) rest
@@ -945,7 +982,7 @@ command name rest
         let (raw, r') = rawArgument r
          in (NOpName (untok raw) (name == "operatorname*") Nothing, r', [])
     bigs = [(n <> s, (k, c)) | (n, k) <- [("big", 1), ("Big", 2), ("bigg", 3), ("Bigg", 4)], (s, c) <- [("", Ord), ("l", Open), ("r", Close), ("m", Rel)]]
-    unsupported = ["def", "let", "catcode", "color", "textcolor", "hbox", "vbox", "raisebox", "ce"]
+    unsupported = ["def", "let", "catcode", "expandafter", "color", "textcolor", "hbox", "vbox", "raisebox", "ce", "setmathfont", "AxiomC"]
 
 delim :: [Tok] -> (Maybe Char, [Tok], [MathError])
 delim toks = case skipSp toks of
@@ -970,9 +1007,11 @@ environment toks =
       matrix = map (map fst) cells
    in case lookup name kinds of
         _ | name == "prooftree" -> let (n, es') = proofTree body in (n, after, es')
+        _ | name `elem` displayOnlyEnvs -> (NError name, after, InlineAlignmentEnvironment name : es)
         Just k -> (NMatrix k matrix, after, es)
         Nothing -> (NError name, after, UnknownEnvironment name : es)
   where
+    displayOnlyEnvs = ["equation", "equation*", "align", "align*", "gather", "gather*", "multline", "multline*", "split"]
     kinds =
       [ ("matrix", MPlain),
         ("pmatrix", MParen),
