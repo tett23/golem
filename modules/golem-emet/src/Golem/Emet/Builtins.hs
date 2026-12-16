@@ -377,7 +377,7 @@ blockSource =
       "",
       "pub data BreakKind = BreakPage | BreakRecto | BreakVerso | BreakColumn",
       "",
-      "pub data PageControl = NoBreak | NoBreakLines Nat | NeedLines Nat | AdjustLines Int",
+      "pub data PageControl = NoBreak | NoBreakLines Nat | NeedLines Nat | AdjustLines Int | ColumnSwitch (Maybe String)",
       "",
       "pub spanOf :: Block -> Inline.Span",
       "",

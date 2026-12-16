@@ -271,6 +271,10 @@
 = [strong: [code: @page-lines +行数]]、[strong: [code: @page-lines -行数]]
   そのページ（段）の行数を、そのページに限り増やします（減らします）。
   符号を付けて書きます。
+= [strong: [code: @columns 名前]]、[strong: [code: @columns]]
+  その位置から後を、[code: style.toml] の [code: \[column-sets.名前\]] の段組みで組みます。
+  名前を書かなければ、版面の段組みに戻します。
+  PDF だけに適用され、リストの項目や図版のキャプションの中には書けません。
 = [strong: [code: @manifest キー=値]]
   そのファイルにだけ適用する原稿の読み方を書きます。
   書けるのは [code: manifest.toml] の [code: \[source\]] のキー（[code: paragraph-separator]）だけです。

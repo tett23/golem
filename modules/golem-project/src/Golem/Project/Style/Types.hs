@@ -94,6 +94,9 @@ module Golem.Project.Style.Types
     SidenoteStyle (..),
     IndexStyle (..),
     indexSectionHeadings,
+    ColumnSetStyle (..),
+    ColumnLayout (..),
+    columnLayout,
     HiddenFolioPages (..),
     HiddenFolio (..),
     effectiveHiddenFolio,
@@ -1411,6 +1414,50 @@ data IndexStyle = IndexStyle
 indexSectionHeadings :: Style -> Bool
 indexSectionHeadings = maybe True ixSectionHeadings . stIndex
 
+{- | A set of columns of @[column-sets.<name>]@ (root ADR 0717): the
+number of its columns and the least gap between them; without
+column-gap, the gap is the column-gap of [page.grid].
+-}
+data ColumnSetStyle = ColumnSetStyle
+  { -- | 0 when it is not written, G03399
+    cssColumns :: !Natural,
+    cssColumnGap :: !(Maybe Dim),
+    -- | where the value of columns starts in style.toml, for G07156 and G07001
+    cssColumnsAt :: !Int
+  }
+  deriving stock (Eq, Show)
+
+{- | The columns of a set on the grid (root ADR 0717): the characters of
+a column, its measure and the gap between two columns, all in sp; a set
+of one column has no characters of its own.
+-}
+data ColumnLayout = ColumnLayout
+  { clCharacters :: !(Maybe Integer),
+    clMeasure :: !Sp,
+    clGap :: !Sp
+  }
+  deriving stock (Eq, Show)
+
+{- | The columns of a set (root ADR 0717) in a type area @w@ wide, of the
+size @f@ and the advance @a@ of its characters, of @n@ columns at least
+@g@ apart:
+
+> c = floor ((w − (n − 1) × g − n × f) ÷ (n × a)) + 1
+> L = (c − 1) × a + f
+> G = floor ((w − n × L) ÷ (n − 1))
+
+The gap widens so that the first column starts and the last ends at the
+edges of the type area; what does not divide stays after the last
+column. One column is the whole width.
+-}
+columnLayout :: Sp -> Sp -> Sp -> Integer -> Sp -> ColumnLayout
+columnLayout (Sp w) (Sp f) (Sp a) n (Sp g)
+  | n <= 1 = ColumnLayout Nothing (Sp w) 0
+  | otherwise =
+      let c = (w - (n - 1) * g - n * f) `div` (n * max 1 a) + 1
+          l = (c - 1) * a + f
+       in ColumnLayout (Just c) (Sp l) (Sp ((w - n * l) `div` (n - 1)))
+
 -- | The pages that get a hidden folio (golem-driver ADR 0021).
 data HiddenFolioPages = HiddenUnnumbered | HiddenAll
   deriving stock (Eq, Show)
@@ -2432,6 +2479,8 @@ data Style = Style
     stAkiSets :: !(Map Text AkiSetDef),
     -- | [index]: the columns of the index (docs/adr ADR 0025)
     stIndex :: !(Maybe IndexStyle),
+    -- | [column-sets.<name>]: the named sets of columns (root ADR 0717)
+    stColumnSets :: !(Map Text ColumnSetStyle),
     stBibliography :: !(Bib.Bibliography Dim),
     -- | [code] and [code.colors] (golem-driver ADR 0023)
     stCode :: !CodeStyle,
@@ -2505,6 +2554,7 @@ defaultStyle =
       stLists = defaultListStyle,
       stAkiSets = Map.empty,
       stIndex = Nothing,
+      stColumnSets = Map.empty,
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio,
@@ -3776,6 +3826,27 @@ instance FromValue IndexSec where
       v -> failAt (valueAnn v) "[index] の section-headings は真偽値です"
     pure (IndexSec (IndexStyle cs gap 0 (fromMaybe True headings)))
 
+{- | A table of [column-sets] (root ADR 0717): every error of its values is
+G03399, at the value; columns missing is 0, which the checks report as
+G03399 at the table. The position of columns is filled in by 'parseStyle'.
+-}
+newtype ColumnSetSec = ColumnSetSec ColumnSetStyle
+
+instance FromValue ColumnSetSec where
+  fromValue t = do
+    (cs, gap) <- flip parseTableFromValue t $ do
+      cs <- optKeyOf "columns" $ \v -> case v of
+        -- up to 2^31 - 1 on every target (docs/adr ADR 0247)
+        Integer' _ n | n >= 1 && n <= toInteger maxNaturalInt -> pure (fromInteger n)
+        _ -> failAtCode (valueAnn v) "G03399" "[column-sets] の columns は 1 以上 2147483647 以下の整数です"
+      gap <- optKeyOf "column-gap" $ \v -> case v of
+        Integer' _ 0 -> pure (Abs 0)
+        Text' _ x | Just d <- parseSignedDim x, not (negativeDim d) -> pure d
+        _ -> failAtCode (valueAnn v) "G03399" "[column-sets] の column-gap は 0 以上の寸法です"
+      pure (cs, gap)
+    -- without columns, 0: G03399 of 'Golem.Project.Style.Checks'
+    pure (ColumnSetSec (ColumnSetStyle (fromMaybe 0 cs) gap 0))
+
 {- | The format of [printings] (docs/adr ADR 0375), read as the other
 formats of style.toml are (docs/adr ADR 0177), with @{{@ and @}}@ as the
 current way of writing a brace: no notice. Every field is a text slot, so
@@ -4018,6 +4089,8 @@ instance FromValue Style where
           (n : _) -> inKey n (failAtCode (keyPosition v n) "G03156" (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
           [] -> pure sets
     index <- fmap (\(IndexSec ix) -> ix) <$> optKey "index"
+    -- the named sets of columns (root ADR 0717)
+    columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
@@ -4089,6 +4162,7 @@ instance FromValue Style where
           stLists = lists,
           stAkiSets = akiSets,
           stIndex = index,
+          stColumnSets = Map.map (\(ColumnSetSec cs) -> cs) columnSets,
           stBibliography = bibliography,
           stCode = code,
           stHiddenFolio = hidden,

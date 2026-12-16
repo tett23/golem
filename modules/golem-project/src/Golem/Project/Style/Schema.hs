@@ -74,6 +74,8 @@ styleSchema =
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
+      -- the named sets of columns (root ADR 0717)
+      ("column-sets", NNamed Nothing (NTable [("columns", int), ("column-gap", dim)])),
       ("code", codeNode),
       -- the format of the galley alone (root ADR 0662)
       ("galley", NTable [("paper", enum (map fst pageSizes)), ("writing-mode", enum ["horizontal", "vertical"]), ("columns", int), ("font-size-pt", numberNode), ("line-height-pt", numberNode), ("margin-mm", NArray numberNode), ("redline-width-mm", numberNode), ("redline-gap-mm", numberNode)]),

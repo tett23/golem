@@ -105,6 +105,9 @@ nextNeed env = \case
   (FSwitchColumns _ : rest) | csColumns (envBase env) == 1 -> nextNeed env rest
   (FSwitchColumns _ : _) -> mempty
   (FRestoreColumns : _) -> mempty
+  -- likewise before another set of columns on the same page (root ADR 0717)
+  (FSetColumns True _ : rest) -> nextNeed env rest
+  (FSetColumns False _ : _) -> mempty
   -- a ruled block keeps whole, its areas counted inside a column (golem-driver ADR 0027);
   -- a ruled heading counts its notes, a ruled paragraph does not
   (fr@FRuled {} : _) ->

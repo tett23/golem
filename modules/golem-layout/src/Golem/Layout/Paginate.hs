@@ -106,7 +106,8 @@ headingBlockAligned alignment (Sp fs) (Sp p) (Sp s) m least =
 - @base@, the columns of the page as a set (docs/adr ADR 0025):
   'FSwitchColumns' starts another set of columns, after the lines used on
   a page of one column or on the next page otherwise, and
-  'FRestoreColumns' goes back to @base@ on the next page;
+  'FRestoreColumns' goes back to the set before it on the next page, that
+  of @base@ or of the last 'FSetColumns' (root ADR 0717);
 - @maxLines@, the most grid lines a column may have after 'FAdjustLines'
   (docs/adr ADR 0030);
 - @held@, the spans of the keep-with-next of the visible separators (root
@@ -572,15 +573,12 @@ place env st f rest = case f of
   FBreak k -> st {sBreaks = sBreaks st <> [PendingBreak k]}
   FSection of_ k -> st {sBreaks = sBreaks st <> [PendingStart of_ k]}
   FCode g caption first cont ls -> placeCode env st (g, caption, first, cont) True ls
-  FSwitchColumns set ->
-    let st1 = flushDeferred env st
-     in -- the set ends at the type area or above the footnotes, whichever comes first (root ADR 0025, root ADR 0030, root ADR 0441)
-        if (csColumns (envBase env) == 1 && typeAreaFree env st1 > 0) || (isEmpty st1 && sColumn st1 == 0)
-          then startSet env st1 set (sUsed st1)
-          else (nextPage env st1) {sSet = set {csFirstLine = 0}}
+  FSwitchColumns set -> switchColumns env st set
+  -- the set of columns stays up to the next one, and the index goes back to it (root ADR 0717)
+  FSetColumns _ set -> (switchColumns env st set) {sOuter = set {csFirstLine = 0}}
   FRestoreColumns
-    | isEmpty st && sColumn st == 0 && top st == 0 -> st {sSet = (envBase env) {csFirstLine = 0}}
-    | otherwise -> (nextPage env st) {sSet = (envBase env) {csFirstLine = 0}}
+    | isEmpty st && sColumn st == 0 && top st == 0 -> st {sSet = sOuter st}
+    | otherwise -> (nextPage env st) {sSet = sOuter st}
   -- nothing at the top of a column, nor of a part of a box (docs/adr/0271)
   FSpace n
     | sUsed st == top st || atBoxStart st -> st
@@ -607,6 +605,19 @@ place env st f rest = case f of
   where
     need = nextNeed env rest
     foldBody s0 body = foldl' (\s (g, more) -> step env s g (more <> rest)) s0 [(g, drop k body) | (k, g) <- zip [1 ..] body]
+
+{- | Another set of columns (root ADR 0025, root ADR 0717): from a set of
+one column, after the lines used on its page, unless none are left; from
+a set of more columns, on the next page, unless nothing is on this one.
+The set ends at the type area or above the footnotes, whichever comes
+first (root ADR 0030, root ADR 0441).
+-}
+switchColumns :: Env -> St -> ColumnSet -> St
+switchColumns env st set =
+  let st1 = flushDeferred env st
+   in if (csColumns (sSet st1) == 1 && typeAreaFree env st1 > 0) || (isEmpty st1 && sColumn st1 == 0)
+        then startSet env st1 set (sUsed st1)
+        else (nextPage env st1) {sSet = set {csFirstLine = 0}}
 
 {- | A code block: as many rows as their grid lines fit in the column, the
 rest in the next column; at least one row in an empty column (golem-driver ADR 0017).

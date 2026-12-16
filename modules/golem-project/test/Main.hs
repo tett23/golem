@@ -5,6 +5,7 @@ import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
 import BookFiltersSpec qualified
 import ColophonSpec qualified
+import ColumnSetsSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
 import Data.Bifunctor (bimap, first)
@@ -1149,6 +1150,7 @@ tests =
       NamedPdfSpec.tests,
       KinsokuSetsSpec.tests,
       FrameLinksSpec.tests,
+      ColumnSetsSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
       BookFiltersSpec.tests,

@@ -482,6 +482,7 @@ encodeBlock (Block sp lbl blang body) = do
       NoBreakLines n -> con "NoBreakLines" [nat n]
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
+      ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
 
 {- | The class of a unit in .emet (root ADR 0602).
 | The side of a quotation mark [q] placed in .emet (root ADR 0631).
@@ -993,6 +994,7 @@ blockD cx = \case
       RCon "NoBreakLines" [n] -> NoBreakLines <$> natD n
       RCon "NeedLines" [n] -> NeedLines <$> smallD n
       RCon "AdjustLines" [n] -> AdjustLines <$> smallD n
+      RCon "ColumnSwitch" [name] -> ColumnSwitch <$> maybeD strD name
       r -> bad ("改ページの制御ではない値です: " <> shown r)
 
 {- | The layout drawing (root ADR 0579) or the PDF drawing operators (root
