@@ -56,7 +56,7 @@ x86_64	aws	golem-driver-global-test	50
 x86_64	aws	golem-driver-output-test	106
 x86_64	aws	golem-driver-page-test	172
 x86_64	aws	golem-driver-parallel-test	30
-x86_64	aws	golem-driver-pdf-test	156
+x86_64	aws	golem-driver-pdf-test	185
 x86_64	aws	golem-emet-test	184
 x86_64	aws	golem-epub-test	10
 x86_64	aws	golem-eval-test	26
