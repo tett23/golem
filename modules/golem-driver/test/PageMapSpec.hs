@@ -337,6 +337,7 @@ pageMapTests =
           bookChannelDecls = Map.empty,
           bookTitleSeparators = Map.empty,
           bookTitleFormats = Map.empty,
+          bookTheoremNameStyles = Map.empty,
           bookSeparators = Map.empty,
           bookImages = Map.empty,
           bookDrawings = Map.empty

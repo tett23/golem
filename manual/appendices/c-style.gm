@@ -555,6 +555,26 @@ HTML、EPUB、プレーンテキストには線を出しません。
 | [code: caption-gap] | [code: caption-gap] を書かない図版の、画像とキャプションのあいだの空きの最小の長さです。既定は [code: "0"] です。 |
 | [code: number-style] | キャプションの図番号と、番号と題のあいだの区切りに当てる文字スタイルの名前です。省くと段落スタイル [code: caption] のままです。 |
 | [code: title-style] | キャプションの題（本文）に当てる文字スタイルの名前です。省くと段落スタイル [code: caption] のままです。 |
+| [code: align] | 図版の画像を置く揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかで、既定は [code: "start"] です（[code: caption-position = "side"] と [code: wrap] の図版には当てません）。 |
+| [code: space-before] | 図版の前に空ける空きです。段落スタイルの [code: space-before] と同じ形式で書き、既定は [code: 0] です。 |
+| [code: space-after] | 図版の後に空ける空きです。段落スタイルの [code: space-after] と同じ形式で書き、既定は [code: 0] です。 |
+
+## [code: \[theorems.段落スタイル\]]
+
+| キー | 意味 |
+|:---|:---|
+| [code: name] | 定理の頭書きの語（「定義」「定理」など）です。省けません。 |
+| [code: counter] | 番号の数え方の名前です。同じ名前のスタイルは番号を共有します。既定は [code: "theorem"] です。 |
+| [code: numbered] | 番号を付けるかです。既定は [code: true] です。 |
+| [code: number] | 番号の書式です。既定は [code: "\{chapter\}.\{n\}"] です。 |
+| [code: name-style] | 頭書きの文字スタイルです。既定は組み込みの文字スタイル [code: "theorem-name"]（[code: strong] と同じ見た目）です。 |
+| [code: qed] | 定理の段落の終わりに、行末に寄せた □ を置くかです。既定は [code: false] です。 |
+
+## [code: \[math\]]
+
+| キー | 意味 |
+|:---|:---|
+| [code: number] | ディスプレイの数式の番号の書式です。階層 1 の見出しごとに 1 から数え、既定は [code: "(\{chapter\}.\{n\})"] です。 |
 
 [code: \[outlines.名前\]] には、本文を回り込ませる図版の輪郭を書きます。
 キーは [code: path] だけで、値は閉じたパスです。

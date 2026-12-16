@@ -566,13 +566,17 @@ data FigurePlacement = FigurePlacement
     -- | the page area the figure covers on a page of its own
     fpExtent :: !(Maybe FigureExtent),
     -- | The halftone preset to apply to the placed image in PDF for print.
-    fpHalftone :: !(Maybe Text)
+    fpHalftone :: !(Maybe Text),
+    -- | Figure alignment and spacing (root ADR 0641).
+    fpAlign :: !(Maybe FigureCaptionAlign),
+    fpSpaceBefore :: !(Maybe Text),
+    fpSpaceAfter :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 -- | A figure without the arguments of root ADR 0509.
 noPlacement :: FigurePlacement
-noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing
+noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing Nothing Nothing Nothing
 
 -- | What a figure of a page of its own covers (root ADR 0509): the trimmed page, or the page with its bleed.
 data FigureExtent = ExtentTrim | ExtentBleed

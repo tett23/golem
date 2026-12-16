@@ -123,6 +123,7 @@ bookOfDocs docs =
       bookChannelDecls = Map.empty,
       bookTitleSeparators = Map.empty,
       bookTitleFormats = Map.empty,
+      bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookSeparators = Map.empty

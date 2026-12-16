@@ -73,7 +73,7 @@ tests =
         prepareBibliographyNotes style (tree mark mark) @?= tree auto auto,
       testCase "root ADR 0470 I5: ordinary prepared notes share S1 numbering without span rewriting" $ do
         let input = document [Note (sp 0) 17 Nothing (noteBody (sp 0) [Text (sp 0) "writer"]), mark 1, mark 1]
-            config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+            config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
             (book, diagnostics) = assemble config (\_ _ _ -> Right "") (prepareBibliographyNotes style input)
         diagnostics @?= []
         [n | doc <- bookDocs book, (_, n, _) <- documentNotes doc] @?= [1, 2, 3]

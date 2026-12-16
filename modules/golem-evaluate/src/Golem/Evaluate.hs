@@ -512,7 +512,8 @@ assembleResults channels handlers program style styleFid styleText manifest proj
           (masteredDocs, masterDiags) = unzip [(Document fid bs', ds) | Document fid bs <- resolvedDocs, let (bs', ds) = knownMasters style bs]
           -- where G04007 points (golem-syntax ADR 0002)
           numberSites = Map.unions (map erNumberSites (Map.elems results))
-          cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style))
+          theoremSpecs = Map.map (\ts -> TheoremSpec (tsCounter ts) (tsNumbered ts) (tsNumber ts) (tsNameStyle ts) (tsQed ts)) (stTheorems style)
+          cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style)) theoremSpecs (msNumber (stMath style))
           -- the lines of a page; without [page.grid], no limit (docs/adr ADR 0047)
           pageLines = maybe maxBound (fromIntegral . gridLines) (stPage style >>= pageGrid)
           -- a note-mode style turns each citation outside a writer's note into a note before S1 numbers the notes (root ADR 0470 I5)

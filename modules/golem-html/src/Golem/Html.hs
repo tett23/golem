@@ -982,9 +982,13 @@ blockHtml c (Block sp lbl blang body) = case body of
         image = [el "img" ([("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
         -- the caption before the image, or beside it along the lines (root ADR 0509)
         (inner, figureStyle) = case position of
-          FigCaptionAbove -> (figcaption <> image, [])
+          FigCaptionAbove -> (figcaption <> image, alignStyle)
           FigCaptionSide | not (null figcaption) -> (image <> figcaption, [("style", "display: flex")])
-          _ -> (image <> figcaption, [])
+          _ -> (image <> figcaption, alignStyle)
+        alignStyle = case fpAlign (figPlacement f) of
+          Just FigCaptionCenter -> [("style", "text-align:center")]
+          Just FigCaptionEnd -> [("style", "text-align:end")]
+          _ -> []
      in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl]
   ChannelOutput (TocOutput d) -> toc c (Just d)
   ChannelOutput IndexOutput -> index c sp
@@ -1029,13 +1033,25 @@ blockHtml c (Block sp lbl blang body) = case body of
     where
       mathRowHtml r =
         let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathRowSource r) cell) | cell <- mathRowCells r]
-            tagEl = case mathRowTag r of
-              Nothing -> []
-              Just t ->
-                let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
-                 in [el "span" [("class", "math-tag")] [textOf tagTxt]]
-         in [el "div" [("class", "math-row")] (cells <> tagEl)]
-  TheoremBlock st _ xs -> [el "p" [("class", "para-" <> styleRefName st)] (inlines c xs), nl]
+            (qedEl, tagEl) = case mathRowTag r of
+              Nothing -> ([], [])
+              Just t -> case T.stripPrefix "\x1d\x25A1" t of
+                Just rest ->
+                  let q = [el "span" [("class", "theorem-qed")] [textOf "□"]]
+                      tagTxt = T.stripPrefix "\x3000" rest
+                   in case tagTxt of
+                        Just tx | not (T.null tx) -> (q, [el "span" [("class", "math-tag")] [textOf tx]])
+                        _ -> (q, [])
+                Nothing ->
+                  let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                   in ([], [el "span" [("class", "math-tag")] [textOf tagTxt]])
+         in [el "div" [("class", "math-row")] (cells <> qedEl <> tagEl)]
+  TheoremBlock st (TheoremHead name num qed) xs ->
+    let nameStyle = Map.findWithDefault "theorem-name" (styleRefName st) (bookTheoremNameStyles (cBook c))
+        headText = name <> maybe "" (" " <>) num
+        headEl = el "span" [("class", "cs-" <> nameStyle)] [textOf headText]
+        qedEl = [el "span" [("class", "theorem-qed")] [textOf "□"] | qed]
+     in [el "p" [("class", "para-" <> styleRefName st)] (headEl : textOf "\x3000" : inlines c xs <> qedEl), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)

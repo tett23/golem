@@ -163,7 +163,16 @@ tests =
             formatNumber "{chapter:iroha}-{n:circled}" [51] (Just 48) @?= Left (Unwritable "chapter:iroha" 48)
             formatNumber "{n:circled}" [50] Nothing @?= Right "㊿"
             -- a slot without its number writes nothing and is never unwritable
-            formatNumber "{chapter:circled}{n}" [3] Nothing @?= Right "3"
+            formatNumber "{chapter:circled}{n}" [3] Nothing @?= Right "3",
+          testCase "root ADR 0641 I4: formatRefNumber and formatTagNumber" $ do
+            formatRefNumber "図{chapter}-{n}" [1] (Just 3) @?= Right "3-1"
+            formatRefNumber "図{chapter}.{n}" [1] (Just 3) @?= Right "3.1"
+            formatRefNumber "({chapter}.{n})" [1] (Just 3) @?= Right "3.1"
+            formatRefNumber "図{n}" [1] Nothing @?= Right "1"
+            formatRefNumber "{n}番" [1] Nothing @?= Right "1"
+            formatRefNumber "{chapter:kanji}-{n}" [1] (Just 3) @?= Right "三-1"
+            formatTagNumber "({chapter}.{n})" "A" @?= "(A)"
+            formatTagNumber "[{chapter}.{n}]" "A" @?= "[A]"
         ],
       NumberingSpec.tests
     ]

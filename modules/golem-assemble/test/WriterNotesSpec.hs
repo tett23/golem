@@ -14,7 +14,7 @@ at :: Int -> SrcSpan
 at n = mkSpan (FileId 0) n (n + 1)
 
 config :: AssembleConfig
-config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
 
 noEval :: DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic T.Text
 noEval _ _ _ = Right ""

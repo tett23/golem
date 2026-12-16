@@ -322,8 +322,18 @@ placeFigure fe u fig content =
       captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
       -- a figure of a page of its own: its caption over the image at the start or the end of the type area (root ADR 0509)
       pageCaptionOffset = if captionPos == FigCaptionAbove then 0 else fromIntegral (max 0 (capacity - span')) * pitch
-      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
-   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
+      figImageAlign =
+        if captionPos == FigCaptionSide || isJust (figWrap fig)
+          then Nothing
+          else
+            fpAlign placement
+              <|> ( case stFigureAlign style of
+                      "center" -> Just FigCaptionCenter
+                      "end" -> Just FigCaptionEnd
+                      _ -> Nothing
+                  )
+      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure Nothing, [], pageNotices, captionMarks)
+   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing figImageAlign, errs, notices, captionMarks)
 
 {- | Where the image of a figure of a page of its own goes on a page
 (root ADR 0509), in the coordinates of the page: the rectangle the image

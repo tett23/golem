@@ -2713,7 +2713,7 @@ EPUB のナビゲーション文書とプレーンテキストには何も書か
 表記は `style.toml` の `[code]` の `number`（既定 `リスト{chapter}-{n}`）で決める。
 章の外のコードブロックに `{chapter}` を使う書式を当てると、図版と同じくエラー（G04004）とする。
 `@nonumber` のコードブロックは番号を持たないので、章の外でも G04004 にならない。
-`@label` を付けたキャプションのあるコードブロックは、`[ref-number ...]` で章の番号とリストの番号（`3-2` の形）を、`[ref-title ...]` でキャプションを参照できる。
+`@label` を付けたキャプションのあるコードブロックは、`[ref-number ...]` で番号の書式から最初の差し込みの前の文字と最後の差し込みの後の文字を除いた形の番号を、`[ref-title ...]` でキャプションを参照できる（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
 
 キャプション（`@caption`）を付けた表には、表番号を振る（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 数え方はリスト番号と同じく、階層 1 の見出しで数え直し、文書構造（S1）で決める。
@@ -2726,7 +2726,7 @@ EPUB のナビゲーション文書とプレーンテキストには何も書か
 書式の表記で表せない番号は G04100 とし、その表は番号の文字列なしで組む（[ADR 0213](adr/0213-numbers-the-number-formats-cannot-write.md)）。
 章の外の表に `{chapter}` を使う書式を当てると、図版とコードブロックと同じくエラー（G04004）とする。
 
-`@label` を付けた番号のある表は、`[ref-number ...]` で章の番号と表の番号（`3-2` の形）を、`[ref-title ...]` でキャプション（索引の印とチャネルの項目を除いたもの）を参照できる。
+`@label` を付けた番号のある表は、`[ref-number ...]` で番号の書式から最初の差し込みの前の文字と最後の差し込みの後の文字を除いた形の番号を、`[ref-title ...]` でキャプション（索引の印とチャネルの項目を除いたもの）を参照できる（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
 番号のない表への `[ref-number]` は G04005、キャプションのない表への `[ref-title]` は G04006 である。
 表のキャプションを置く側（`[tables]` の `caption-position`）は、表番号と `[ref-number]` と `[ref-title]` を変えない。
 
@@ -6835,6 +6835,21 @@ G07135 は、ほかの G07 系のエラーと同じく PDF をターゲットに
 | `caption-position` | `above`、`below`、`side` | `below` |
 | `caption-align` | `start`、`center`、`end` | `start` |
 | `caption-gap` | 0 以上の寸法（`mm`、`pt`、`Q`、`H`、`in`、`zw`、単位の無い `0`） | `0` |
+| `align` | `start`、`center`、`end` | `start` |
+| `space-before` | 0 以上の整数または寸法 | `0` |
+| `space-after` | 0 以上の整数または寸法 | `0` |
+
+`align` はキャプションを横に置く図版（`side`）や `wrap` を指定した図版には当てず、段の行の始まりの端にそろえる（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
+`space-before` と `space-after` の値と決まりは段落スタイルの前後の空きと同じである。
+
+### 定理の段落と数式の番号
+
+`style.toml` の `[theorems.<段落スタイル>]` で、段落スタイルを定理の段落にする（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
+欄は `name`（必須）、`counter`（既定 `"theorem"`）、`numbered`（既定 `true`）、`number`（既定 `"{chapter}.{n}"`）、`name-style`（既定、組み込み文字スタイル `"theorem-name"`）、`qed`（既定 `false`）である。
+番号は階層 1 の見出しごとに 1 から数え、同じ `counter` を持つスタイルは番号を共有し、`numbered = false` は番号を消費しない。
+`qed = true` のスタイルの段落が、行アキの無いまま続く同じスタイルの段落やディスプレイの数式を伴うときは、それらをまとめて一つの定理とし、□ はまとまりの最後に置く。
+ディスプレイの数式の番号の書式は `[math]` の `number`（既定 `"({chapter}.{n})"`）で決め、階層 1 の見出しごとに 1 から数える。
+`\tag{A}` を書いた行は番号を消費せず、書式の最初の差し込みから最後の差し込みまでを `A` に置き換えて組み、`[ref-number]` は `A` を返す。
 
 ```toml
 [figures]
@@ -14400,7 +14415,6 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
 直すときは、仕様とコードのどちらに合わせるかを決め、必要なら ADR を作成する。
 
 - **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics.md#g07107) と [G07120](diagnostics.md#g07120) で PDF の生成を中止する場合もある。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
-- **`[ref-number]` の図番号とリスト番号と表番号が、`[figures]` と `[code]` と `[tables]` の `number` の書式に従わない**：`[ref-number]` は、図版とキャプションのあるコードブロックと番号のある表を `章の番号-番号`（`2-2` の形）で返す。`[figures]` の `number` を `"図{chapter}.{n}"` にすると、キャプションの図番号は「図 2.2」、本文の `[ref-number ...]` は「2-2」になり、二つが食い違う。`[code]` の `number` とリスト番号、`[tables]` の `number` と表番号も同じである。仕様は、書式を変えたときの `[ref-number]` の表記を定めていない。`complex-horizontal`（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）が、今の表記を固定している。
 - **HTML で本文の段落の前の空きが、すべての段落に当たる**：`style.toml` の本文（`[paragraph-styles.body]`）の `space-before` は、HTML の `style.css` で `p` の規則として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1183-L1192)）。`p` はどの段落スタイルの段落にも当たるので、`space-before = 0` を書いた段落スタイルの段落にも、本文の前の空きが付く。PDF では付かない（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **HTML で本文の段落のあいだの空きが、どのスタイルの段落の後にも当たる**：本文の `space-between` と、前後の空きを 0 に戻す規則は、`p + p` として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1153-L1166)）。この規則は、本文の段落どうしだけでなく、どの段落スタイルの段落の後の段落にも当たる（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **異なる原因を一つにまとめた diagnostic のコードが残っている**：設計原則の「一つのコードに一つの原因」に反し、異なる原因を一つのコードで報告する箇所が 62 件ある（G03026 の、参考文献のファイルがない場合と JSON として読めない場合など）。[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) が、コードごとの条件、再現の入力、旧コードを期待する試験、分け方の提案を挙げている。

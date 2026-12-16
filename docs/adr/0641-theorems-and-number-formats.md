@@ -1,6 +1,6 @@
 # ADR 0641: 定理の段落と、数式と図版の番号
 
-Status: superseded-pending [{"part":"定理の段落の CBOR","by":["docs/adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md"],"kind":"supplement"}]
+Status: superseded [{"part":"定理の段落の CBOR","by":["docs/adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md"],"kind":"supplement"}]
 
 ## 文脈
 
