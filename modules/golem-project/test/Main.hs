@@ -2865,12 +2865,16 @@ regexStyleTests =
         (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[―]{2}" "dash" (Just CharBoxTcy) (Just 2)]
         codes (parseStyle (FileId 0) "[character-styles.d]\nbox = \"round\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[character-styles.d]\ninner-tracking = 10001\n") @?= ["G03006"],
-      testCase "root_adr0661_settings: G03338 at a box-width of 0 or less, or without a box, where it is written" $ do
+      testCase "root_adr0710_i1_g03338: G03338 at a box-width of 0 or less, or without a box, where it is written" $ do
         let regex more = "[character-styles.d]\nsynthetic-bold = true\n" <> more <> "\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box = \"fit\", box-width = 0 }, { pattern = 'b', style = \"d\", box-width = 2 }]\n"
         messages (parseStyle (FileId 0) (regex ""))
           @?= [ "G03338 box-width は 0 より大きい数です（body の 1 番目の正規表現）",
                 "G03338 箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（body の 2 番目の正規表現）"
               ]
+        -- both conditions on one rule emit two G03338s
+        codes (parseStyle (FileId 0) "[character-styles.d]\nsynthetic-bold = true\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box-width = 0 }]\n") @?= ["G03338", "G03338"]
+        -- valid box-width = 1 emits no diagnostic
+        codes (parseStyle (FileId 0) "[character-styles.d]\nbox = \"fit\"\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box-width = 1 }]\n") @?= []
         -- the width of the character style, where the character style writes it
         codes (parseStyle (FileId 0) "[character-styles.d]\nbox-width = -1\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box = \"fit\" }]\n") @?= ["G03338"]
         -- a box of the character style takes the width of the regex style
