@@ -109,6 +109,8 @@ import Golem.Layout.Table (SetTable (..), TableError (..))
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
+import Golem.Math.Layout (bW)
+import Golem.Math.Syntax (mathExprToTex)
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
@@ -120,6 +122,7 @@ import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..))
 import Golem.Typeset.Fonts
+import Golem.Typeset.Math (inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathAltText, mathFontOf)
 
 -- | One line of the flow, with what is needed to draw it.
 data SetLine = SetLine
@@ -1138,7 +1141,7 @@ noteCitationEnv fe context env
 
 -- | The composition of a look; citations show their numbers (golem-driver ADR 0007).
 lookEnv :: FlowEnv -> Look -> ComposeEnv
-lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
+lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe)), ceMathPieces = \lk' src expr -> case mathFontOf (feFonts fe) (lkFace lk') of Nothing -> []; Just mf | isDisplayKey src || isPhantomKey src || isNumberKey src -> [(src, bW (inlineMathBox mf src), (0, 0, 0), 10000)] | otherwise -> inlineMathPieces mf expr, ceMathAlt = \src expr -> if isDisplayKey src || isPhantomKey src || isNumberKey src then mathAltText src else mathExprToTex expr}
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the
 mark of the note it is on, followed as an index mark by its span (root

@@ -983,7 +983,9 @@ builtinParaStyles =
       ("sidenote", noIndents {psBasedOn = Just "body"}),
       -- the cells of tables, as caption (docs/adr/0262)
       ("table", noIndents {psBasedOn = Just "body"}),
-      ("code", noParaDef {psFont = Just "code", psPadding = Just (Zw (1 % 2))})
+      ("code", noParaDef {psFont = Just "code", psPadding = Just (Zw (1 % 2))}),
+      -- display math blocks (root ADR 0640): does not inherit body
+      ("display-math", noParaDef {psSpaceBefore = Just 1, psSpaceAfter = Just 1, psSpaceBetween = Just 1, psAlign = Just ParaCenter, psSize = Just (Zw 1)})
     ]
       -- the entries of the table of contents by level (docs/adr/0264)
       <> [(tocStyleName l, tocStyleDefault l) | l <- [1 .. 6]]

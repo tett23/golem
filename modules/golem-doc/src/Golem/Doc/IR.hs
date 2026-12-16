@@ -225,7 +225,7 @@ data MathExpr
   | MathOp !Text ![MathExpr]
   | MathScript !MathExpr !(Maybe MathExpr) !(Maybe MathExpr)
   | MathMatrix !Text ![[MathExpr]]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Read, Show)
 
 -- | The head of a theorem paragraph (root ADR 0700).
 data TheoremHead = TheoremHead
