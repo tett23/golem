@@ -718,7 +718,7 @@ unwritableTests =
             (book, ds) = assemble c noEval docs
             bs = concatMap docBlocks (bookDocs book)
             heads = [(styleRefName st, thName hd, thNumber hd, thQed hd) | Block _ _ _ (TheoremBlock st hd _) <- bs]
-            hasCtrl t = T.any (\ch -> ch == '\x1e' || ch == '\x1f') t
+            hasCtrl = T.any (\ch -> ch == '\x1e' || ch == '\x1f')
         ds @?= []
         heads
           @?= [ ("definition", "定義", Just "3.1", False),
