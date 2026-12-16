@@ -330,6 +330,10 @@ static int read_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   out[3] = metrics[3] - metrics[1];
   out[4] = metrics[2] + metrics[0];
   out[5] = metrics[3];
+  if (metrics[0] != 0 || metrics[1] != 0) {
+    out[6] = 1;
+    return 0;
+  }
   out[6] = 0;
   int32_t cbox[4];
   uint32_t overlap = 0;
@@ -346,19 +350,26 @@ static int read_metrics(golem_font *f, uint32_t gid, int32_t *out) {
 
 int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   if (gid >= f->num_glyphs) return -1;
-  pthread_mutex_lock(&f->outline_lock);
-  int result;
   if (!f->metrics) {
-    result = read_metrics(f, gid, out);
-  } else {
-    struct cached_metrics *entry = &f->metrics[gid];
-    if (!entry->state)
-      entry->state = read_metrics(f, gid, entry->values) == 0 ? 1 : -1;
-    result = entry->state == 1 ? 0 : -1;
-    if (!result) memcpy(out, entry->values, sizeof entry->values);
+    pthread_mutex_lock(&f->outline_lock);
+    int result = read_metrics(f, gid, out);
+    pthread_mutex_unlock(&f->outline_lock);
+    return result;
   }
-  pthread_mutex_unlock(&f->outline_lock);
-  return result;
+  struct cached_metrics *entry = &f->metrics[gid];
+  signed char state = __atomic_load_n(&entry->state, __ATOMIC_ACQUIRE);
+  if (!state) {
+    pthread_mutex_lock(&f->outline_lock);
+    state = __atomic_load_n(&entry->state, __ATOMIC_RELAXED);
+    if (!state) {
+      state = read_metrics(f, gid, entry->values) == 0 ? 1 : -1;
+      __atomic_store_n(&entry->state, state, __ATOMIC_RELEASE);
+    }
+    pthread_mutex_unlock(&f->outline_lock);
+  }
+  if (state != 1) return -1;
+  memcpy(out, entry->values, sizeof entry->values);
+  return 0;
 }
 
 void golem_font_v_origin(golem_font *f, uint32_t gid, int32_t *x, int32_t *y) {
