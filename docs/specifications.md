@@ -14370,6 +14370,8 @@ Golem には二つのマニュアルがあり、どちらも Golem 自身で組�
 マニュアルに書くのは、採択して実装を終えた仕様だけである。
 [docs/roadmap.md](roadmap.md) に載っている事項（未決事項を含む）と、提案の ADR は書かない。
 マニュアルと ADR や仕様書が食い違ったときは、ADR と仕様書に従ってマニュアルを直す。
+開発者のマニュアル（`manual-dev/`）が掲載する実行できる例（`manual-dev/examples/ir-cbor/`）は、`@listing` で元のテスト入力から直接取り込み、掲載用のコピーを手で更新しない（[root ADR 0672](adr/0672-versioned-public-examples.md)）。
+製品ページの版情報は `scripts/release/product-manifest.sh` で生成し、既存の `commitSeq` より古いジョブによる上書きを拒む。
 
 ### マニュアルの体裁と奥付
 
