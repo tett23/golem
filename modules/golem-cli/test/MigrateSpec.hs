@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 {- | golem migrate (root ADR 0657) as the command runs it: projects in a
 temporary folder, the exit code, the standard output and the bytes of the
 sources. The I8 test is here rather than in golem-driver, which does not
@@ -13,7 +15,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Cli.Migrate (Planned (..), replaceFiles)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import System.Directory (createDirectoryIfMissing, createFileLink, emptyPermissions, listDirectory, setPermissions)
+import System.Directory qualified as Directory
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -34,7 +36,7 @@ runs files steps = withSystemTempDirectory "golem-migrate" $ \tmp -> do
   pure (rs, after)
 
 write :: FilePath -> [(FilePath, Text)] -> IO ()
-write tmp = mapM_ (\(p, c) -> createDirectoryIfMissing True (takeDirectory (tmp </> p)) >> BS.writeFile (tmp </> p) (TE.encodeUtf8 c))
+write tmp = mapM_ (\(p, c) -> Directory.createDirectoryIfMissing True (takeDirectory (tmp </> p)) >> BS.writeFile (tmp </> p) (TE.encodeUtf8 c))
 
 golemIn :: FilePath -> [String] -> IO (ExitCode, String, String)
 golemIn tmp args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
@@ -115,12 +117,14 @@ migrateTests =
       testCase "root ADR 0657 I4: a symbolic link is G03331 and an unreadable file G03329, and no file changes" $
         withSystemTempDirectory "golem-migrate" $ \tmp -> do
           write tmp (project ["a.gm"] [("a.gm", oldRuby), ("b.gm", oldRuby)])
-          createFileLink "b.gm" (tmp </> "l.gm")
+          Directory.createFileLink "b.gm" (tmp </> "l.gm")
           (code, out, err) <- golemIn tmp ["migrate", "a.gm", "l.gm"]
           (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03331"])
-          setPermissions (tmp </> "b.gm") emptyPermissions
+#if !defined(mingw32_HOST_OS)
+          Directory.setPermissions (tmp </> "b.gm") Directory.emptyPermissions
           (code', out', err') <- golemIn tmp ["migrate", "a.gm", "b.gm"]
           (code', out', codesIn err') @?= (ExitFailure 1, "", ["G03329"])
+#endif
           BS.readFile (tmp </> "a.gm") >>= (@?= TE.encodeUtf8 oldRuby),
       testCase "root ADR 0657 I5: a file changed after it was read stops the replacement from it on, the files before it replaced" $
         withSystemTempDirectory "golem-migrate" $ \tmp -> do
@@ -133,7 +137,7 @@ migrateTests =
           fmap (fmap diagCode) stopped @?= Just ("b.gm", DiagnosticCode "G03334")
           readIORef replaced >>= (@?= ["a.gm"])
           mapM (BS.readFile . (tmp </>)) ["a.gm", "b.gm", "c.gm"] >>= (@?= ["A2\n", "B changed\n", "C\n"])
-          listDirectory tmp >>= (@?= ["a.gm", "b.gm", "c.gm"]) . sort,
+          Directory.listDirectory tmp >>= (@?= ["a.gm", "b.gm", "c.gm"]) . sort,
       testCase "root ADR 0657 I6, I9: the / of an index moves to a level only with --rule index-levels-0511" $ do
         let files = project ["a.gm"] [("a.gm", "[index reading=くみはん/わぶん: 組版/和文]\n")]
         ([(c1, o1, _), (c2, o2, _)], after) <- runs files [["migrate"], ["migrate", "--rule", "index-levels-0511"]]
@@ -194,7 +198,7 @@ i8Tests =
     pdf = "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
     book rule files fixed = testCase ("root ADR 0657 I8: " <> rule) $
       withSystemTempDirectory "golem-migrate-pdf" $ \tmp -> do
-        createDirectoryIfMissing True (tmp </> "fonts")
+        Directory.createDirectoryIfMissing True (tmp </> "fonts")
         BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (tmp </> "fonts/latin.otf")
         write tmp (("manifest.toml", manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"], tmChapters = ["a.gm"]}) : ("style.toml", style) : files)
         (c1, _, e1) <- golemIn tmp ["build", "--target", "pdf"]

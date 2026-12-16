@@ -8,7 +8,7 @@ module Golem.Cli.FontLicense
   )
 where
 
-import Control.Exception (IOException, try)
+import Control.Exception qualified as Exception
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -20,7 +20,6 @@ import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSp
 import System.FilePath ((</>))
 #if !defined(mingw32_HOST_OS)
 import Control.Concurrent (forkFinally, newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (bracket, throwIO)
 import Control.Monad (forM, forM_, unless)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
@@ -54,7 +53,7 @@ fontCheckConfigured root =
   resolveInRoot root "manifest.toml" >>= \case
     Left _ -> pure False
     Right path -> do
-      readResult <- try @IOException (BS.readFile (root </> path))
+      readResult <- Exception.try @Exception.IOException (BS.readFile (root </> path))
       pure $ either (const False) (either (const False) manifestCheckFontLicenses . parseManifest (FileId 0) . TE.decodeUtf8Lenient) readResult
 
 failure :: Text -> Diagnostic
@@ -67,7 +66,7 @@ buildWithKtav _ _ =
 #else
 buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
 buildWithKtav ktav opts =
-  try @IOException checked >>= \case
+  Exception.try @Exception.IOException checked >>= \case
     Left err -> pure (BuildResult [failure (T.pack (show err))] Map.empty [])
     Right result -> pure result
   where
@@ -127,7 +126,7 @@ checkFont ktav root font = case (pfTarget font, pfUse font) of
                    "--sha256",
                    T.unpack (pfSha256 font)
                  ]
-      result <- try @IOException (runKtav root (ktavExecutable ktav) args)
+      result <- Exception.try @Exception.IOException (runKtav root (ktavExecutable ktav) args)
       pure $ case result of
         Left err -> Left ("ktav を起動できません: " <> T.pack (show err))
         Right (ExitFailure _, _, err) -> Left ("ktav の判定に失敗しました: " <> T.strip (TE.decodeUtf8Lenient err))
@@ -144,7 +143,7 @@ runKtav root executable args =
         captured <- newEmptyMVar
         _ <- forkFinally (BS.hGetContents err) (putMVar captured)
         json <- BS.hGetContents out
-        diagnostics <- takeMVar captured >>= either throwIO pure
+        diagnostics <- takeMVar captured >>= either Exception.throwIO pure
         exit <- waitForProcess process
         pure (exit, json, diagnostics)
       _ -> ioError (userError "ktav の出力を取得できません")
@@ -233,13 +232,13 @@ copyOutput src dst = do
 
 fileStatus :: FilePath -> IO (Maybe FileStatus)
 fileStatus path =
-  try (getSymbolicLinkStatus path) >>= \case
+  Exception.try (getSymbolicLinkStatus path) >>= \case
     Left e | isDoesNotExistError e -> pure Nothing
     Left e -> ioError e
     Right status -> pure (Just status)
 
 withProjectLock :: FilePath -> IO a -> IO a
-withProjectLock path action = bracket (openFd path ReadOnly defaultFileFlags) closeFd $ \(Fd fd) -> do
+withProjectLock path action = Exception.bracket (openFd path ReadOnly defaultFileFlags) closeFd $ \(Fd fd) -> do
   throwErrnoIfMinus1Retry_ "公開用のロックを取得できません" (lockDirectory fd)
   action
 
