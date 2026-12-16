@@ -12884,6 +12884,12 @@ PDF と `pdf-screen` は図版をベクターのまま描く。
 HTML と EPUB へ組むと、図版を出力できないことを呼び出し位置の G08118 で報告する。
 不正な寸法や描画項目は E06104 とする。
 
+`pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `MoveTo`/`LineTo`/`CurveTo`/`ClosePath`/`Rect`、描画 `Stroke`/`Fill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
+`Clip` と `ClipEvenOdd` はそれぞれ `W n` と `W* n` として書き出す。
+色とグラデーションはスウォッチ名とグラデーション名で参照し、呼び出し元のスタイルと `style.toml` から解決する。
+空の命令列は何も描かず、不正な寸法、不整合な状態やパス、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする。
+組版と出力の扱い（PDF と `pdf-screen` でのベクター出力、テキストの代替テキスト、HTML と EPUB での G08118）は `Layout.Drawing` と同じである。
+
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
 `@path` と同じ規則で検査し、未知のグラデーションや開いた部分パスは呼び出し位置の G02326 とする。
 

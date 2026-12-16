@@ -180,7 +180,7 @@ placeFigure fe u fig content =
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
       written = case figureFileSource (figSource fig) >>= (`Map.lookup` bookDrawings (piBook inp)) of
-        Just (D.Drawing w' h' _ _) -> Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
+        Just drawing -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
         Nothing -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
       alongSp = fromMaybe lineLen written

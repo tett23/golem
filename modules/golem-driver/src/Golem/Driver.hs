@@ -199,15 +199,15 @@ standaloneSvg file width height entry styleFile = do
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
                       | Just src <- figureFileSource (figSource fig),
-                        Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup src (erDrawings result) ->
-                          Right [(Just alt, layoutDrawing native)]
+                        Just native <- Map.lookup src (erDrawings result) ->
+                          Right [(Just (Drawing.drawingAlt native), layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
               drawings <- concat <$> traverse block (docBlocks (erDocument result))
               pure (standaloneDrawingSvg (GL.fromSp GL.Pt w, GL.fromSp GL.Pt h) drawings)
       (".gm", Nothing, _, _) -> bad ".gm の SVG に正の絶対長さの --width と --height が必要です"
       (".gm", Just _, _, _) -> bad "--entry は .emet の SVG で使います"
       (".emet", Just public, Nothing, Nothing) ->
-        fmap (\native@(Drawing.Drawing w h alt _) -> standaloneDrawingSvg (w, h) [(Just alt, layoutDrawing native)])
+        fmap (\native -> standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
           <$> evaluateDrawingEntry root name style public
       (".emet", _, _, _) -> bad ".emet の SVG には --entry だけを指定します。幅と高さは描画の値で決まります"
       _ -> bad "入力ファイルには .gm または .emet を指定します"

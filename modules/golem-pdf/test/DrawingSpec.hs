@@ -206,7 +206,38 @@ tests =
             let path = dir </> "drawing.pdf"
             BS.writeFile path (writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty))
             (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
-            assertEqual (out <> err) ExitSuccess code
+            assertEqual (out <> err) ExitSuccess code,
+      testCase "root ADR 0580 I1, I2: DrawPdfOps serializes PDF operators and converts process colors for screen" $ do
+        let ops =
+              [ PdfSaveState,
+                PdfConcatMatrix [1, 0, 0, 1, 2, 3],
+                PdfRect 0 0 10 10,
+                PdfClip,
+                PdfMove (0, 0),
+                PdfLine (10, 0),
+                PdfCurve (10, 5) (5, 10) (0, 10),
+                PdfClose,
+                PdfFillEvenOdd,
+                PdfLineWidth 2,
+                PdfLineCap 1,
+                PdfLineJoin 2,
+                PdfMiterLimit 5,
+                PdfDash [3, 1] 0,
+                PdfFillColorSpace "DeviceCMYK",
+                PdfFillProcessColor (0, 100, 100, 0),
+                PdfStrokeColorSpace "DeviceCMYK",
+                PdfStrokeProcessColor (100, 0, 0, 0),
+                PdfRect 1 1 5 5,
+                PdfClipEvenOdd,
+                PdfRect 1 1 5 5,
+                PdfFillStroke,
+                PdfRestoreState
+              ]
+            d = Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0]
+            content = drawingContent d
+            screenContent = drawingContent (screenDrawing d)
+        mapM_ (\needle -> assertBool (show needle) (needle `BS.isInfixOf` content)) ["q\n", "1 0 0 1 2 3 cm\n", "0 0 10 10 re\n", "W n\n", "W* n\n", "f*\n", "2 w\n", "1 J\n", "2 j\n", "5 M\n", "[3 1] 0 d\n", "/DeviceCMYK cs\n", "sc\n", "SC\n", "B\n", "Q\n"]
+        assertBool "screenDrawing uses GolemSRGB" ("/GolemSRGB cs" `BS.isInfixOf` screenContent && not ("/DeviceCMYK cs 0 1 1 0 sc" `BS.isInfixOf` screenContent))
     ]
   where
     black = PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0
