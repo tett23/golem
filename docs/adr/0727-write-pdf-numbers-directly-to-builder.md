@@ -1,6 +1,6 @@
 # ADR 0727: Golem.Pdf.Writer の固定小数点 Builder 直接書出しと pageStream の線形化
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

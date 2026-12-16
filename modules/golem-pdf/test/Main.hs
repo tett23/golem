@@ -445,7 +445,7 @@ screenTests tinyJpeg =
       forM_ [(0, 0, 0, 0), (100, 100, 100, 100), (0, 100, 100, 0), (15, 30, 45, 60), (1, 2, 3, 99)] $ \cmyk@(c, m, y, k) -> do
         let content = contentOf (screen [ruleIn (Swatch c m y k)])
             (r, g, b) = cmykToRgb cmyk
-            vs = BS.concat [TE.encodeUtf8 (showRational4 (toInteger v % 255)) <> " " | v <- [r, g, b]]
+            vs = BS.concat [TE.encodeUtf8 (showRationalDigits 4 (toInteger v % 255)) <> " " | v <- [r, g, b]]
         assertBool (show (cmyk, content)) (("/GolemSRGB cs " <> vs <> "sc /GolemSRGB CS " <> vs <> "SC") `BS.isInfixOf` content)
         assertBool "no CMYK" (not (" k " `BS.isInfixOf` content)),
     testCase "root ADR 0431 I4: the both ends of cmykToRgb" $ do
@@ -960,7 +960,7 @@ conformanceTests tinyJpeg =
       assertBool "no PDF/X" (not ("GTS_PDFXVersion" `BS.isInfixOf` xmp))
       assertBool "no extension schema" (not ("pdfaExtension" `BS.isInfixOf` xmp))
       assertBool "xref" (xrefConsistent (writePdf (sample tinyJpeg) {docPdfUa = Just PdfUa1})),
-    testCase "tagged content is /<type> << /MCID n >> BDC ... EMC, from 0 on each page in the order of the stream; artifacts carry their type" $ do
+    testCase "root ADR 0727 I2: tagged content is /<type> << /MCID n >> BDC ... EMC, from 0 on each page in the order of the stream; artifacts carry their type" $ do
       let glyph = GlyphRun (FontRef 7) 65536 [(1, 0, 0)]
           (stream, leaves) = pageStream (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") Map.empty [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
       leaves @?= [LeafId [1], LeafId [2]]
