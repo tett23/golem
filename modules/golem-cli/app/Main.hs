@@ -296,6 +296,7 @@ bibtexOptions =
   ImportBibtex
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
+
 coverOptions :: Parser Command
 coverOptions =
   Cover
