@@ -65,6 +65,7 @@ import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
+import Golem.Math.MathML qualified as MathML
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
@@ -611,6 +612,11 @@ relLink from to =
 el :: Text -> [(Text, Text)] -> [Node] -> Node
 el = M.element
 
+xmlToHtmlNode :: MathML.Xml -> Node
+xmlToHtmlNode = \case
+  MathML.XText t -> textOf t
+  MathML.XEl n attrs kids -> el n attrs (map xmlToHtmlNode kids)
+
 textOf :: Text -> Node
 textOf = M.text
 
@@ -1016,7 +1022,19 @@ blockHtml c (Block sp lbl blang body) = case body of
   PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
-  MathBlock m -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
+  MathBlock m ->
+    case mathBlockRows m of
+      [] -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
+      rows -> [el "div" [("class", "math-display")] (concatMap mathRowHtml rows), nl]
+    where
+      mathRowHtml r =
+        let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathRowSource r) cell) | cell <- mathRowCells r]
+            tagEl = case mathRowTag r of
+              Nothing -> []
+              Just t ->
+                let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                 in [el "span" [("class", "math-tag")] [textOf tagTxt]]
+         in [el "div" [("class", "math-row")] (cells <> tagEl)]
   TheoremBlock st _ xs -> [el "p" [("class", "para-" <> styleRefName st)] (inlines c xs), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
@@ -1579,7 +1597,7 @@ inlineBody c = \case
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
-  MathInline _ src _ -> [el "span" [("class", "math-inline")] [textOf src]]
+  MathInline _ src expr -> [xmlToHtmlNode (MathML.mathExprToMathML False src expr)]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
