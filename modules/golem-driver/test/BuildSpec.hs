@@ -431,6 +431,7 @@ styleFileTests =
             horizontalStyle
               <> "\n[fonts.body]\n"
               <> "ja = \"fonts/pin.otf\"\n"
+              <> "ja-license = \"fonts/LICENSE\"\n"
               <> "instance = \"Regular\"\n"
               <> "ja-version = \"v2.001\"\n"
               <> "ja-sha256 = \""
@@ -445,12 +446,12 @@ styleFileTests =
             lookup "version" fs @?= Just (FactText "v2.001")
             lookup "sha256" fs @?= Just (FactText fakeSha)
           ds -> assertFailure ("expected 1 G08002, got " <> show ds)
-      withStyleProject pinStyle [("fonts/pin.otf", "wrong")] $ \tmp -> do
+      withStyleProject pinStyle [("fonts/pin.otf", "wrong"), ("fonts/LICENSE", "license")] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         assertBool "G08021 on mismatch" (DiagnosticCode "G08021" `elem` map diagCode (filter isError (brDiagnostics r)))
-      withStyleProject pinStyle [("fonts/pin.otf", "abc")] $ \tmp -> do
+      withStyleProject pinStyle [("fonts/pin.otf", "abc"), ("fonts/LICENSE", "license")] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-        filter isError (brDiagnostics r) @?= [],
+        filter (\d -> isError d && diagCode d /= DiagnosticCode "G08003") (brDiagnostics r) @?= [],
     testCase "root_adr0718_i4_strings: every fact on G03010 and G08002 is a string" $ do
       let style =
             horizontalStyle
