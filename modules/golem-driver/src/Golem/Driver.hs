@@ -1969,7 +1969,7 @@ renameDirectoryWithRetry delays from to = go delays
       try (renameDirectory from to) >>= \case
         Right () -> pure ()
         Left err
-          | (isPermissionError err || isAlreadyInUseError err),
+          | isPermissionError err || isAlreadyInUseError err,
             d : rest <- ds -> do
               threadDelay (d * 1000)
               go rest
