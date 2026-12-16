@@ -84,7 +84,42 @@ twoFrames = [frameDef "quote" (rectKeys 20 20 100 25), frameDef "note" (rectKeys
 
 framesTests :: [TestTree]
 framesTests =
-  [ testCase "root ADR 0438 I6: HTML has the paragraphs of @frame in an aside and not the text of the frames of a master page" $ do
+  [ testCase "root ADR 0562 I1, I2, A1: first PDF glyphs of differently sized frames share the specified baseline on A4 and A3" $ do
+      forM_ [("size = \"A4\"", 297), ("size = { width = \"297mm\", height = \"420mm\" }", 420)] $ \(paper, paperHeight) ->
+        forM_ ["8pt", "10pt"] $ \small -> do
+          let base =
+                replaceIn "size = \"A5\"" paper
+                  $ replaceIn "line-pitch = \"15pt\"" "line-pitch = \"20pt\""
+                  $ replaceIn "font-size = \"10pt\"" "font-size = \"18pt\"" horizontalStyle
+              large = frameDef "large" "x = \"20pt\"\ny-baseline = \"35mm\"\nwidth = \"155pt\"\nheight = \"60pt\"\nparagraph-style = \"large\"\n"
+              smallFrame = frameDef "small" "x = \"200pt\"\ny-baseline = \"35mm\"\nwidth = \"155pt\"\nheight = \"60pt\"\nparagraph-style = \"small\"\ntext = \"小\"\n"
+              styles = TE.encodeUtf8 ("\n[paragraph-styles.large]\nsize = \"18pt\"\n\n[paragraph-styles.small]\nsize = \"" <> small <> "\"\n")
+              source = "本文。\n\n@frame large\n:::\n[ruby おお: 大]きい文字です。\n\n次の行。\n:::\n"
+          pdf <- miniPdf fakeProvider False (base <> styles <> large <> smallFrame <> "\n[masters.body]\nframes = [\"small\"]\n") source []
+          glyphs <- concatMap drawnGlyphs <$> pageContents pdf
+          let origin c = [ptToRational (dY g) | g <- glyphs, dGlyph g == fromEnum c]
+              expected = (paperHeight - 35) * 72 / 25.4
+          forM_ ['大', '小'] $ \c -> case origin c of
+            [y] -> assertBool (show (c, y, expected)) (abs (y - expected) < 0.001)
+            other -> assertFailure (show (c, other))
+          case origin '次' of
+            [y] -> assertBool (show ("second line at 20pt pitch" :: String, y)) (abs (y - (expected - 20)) < 0.001)
+            other -> assertFailure (show other),
+    testCase "root ADR 0562 I3: a baseline and its equivalent top give the same wrapped layout and border" $ do
+      let top = aroundStyle 1 2 <> "[line-styles.rule]\nweight = \"1pt\"\n"
+          bordered = replaceIn "wrap = \"around\"" "line-style = \"rule\"\nwrap = \"around\"" top
+          baseline = replaceIn "y = \"150pt\"" ("y-baseline = \"" <> T.pack (spPt (ptSp 150 + 576717)) <> "\"") bordered
+      withY <- miniPdf fakeProvider False bordered (longPara 50) []
+      withBaseline <- miniPdf fakeProvider False baseline (longPara 50) []
+      a <- pageContents withY
+      b <- pageContents withBaseline
+      a @?= b,
+    testCase "root ADR 0562 I4: an image in a manuscript frame rejects a baseline at @frame" $ do
+      let f = frameDef "photo" "x = \"20pt\"\ny-baseline = \"35mm\"\nwidth = \"100pt\"\nheight = \"40pt\"\n"
+          svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\"/></svg>"
+      (codes, _) <- buildMini fakeProvider False (framesStyle [f] []) "本文。\n\n@frame photo\n  @figure photo.svg alt=写真\n" [("photo.svg", svg)]
+      codes @?= [DiagnosticCode "G03340"],
+    testCase "root ADR 0438 I6: HTML has the paragraphs of @frame in an aside and not the text of the frames of a master page" $ do
       (page, _) <- htmlMini (framesStyle (frameDef "title" (rectKeys 20 20 100 25 <> "text = \"飾りの文\"\n") : twoFrames) ["title"]) "前。\n\n@frame quote\n  引用の文。\n\n後。\n"
       assertBool "the aside" ("<aside class=\"frame frame-quote\">" `T.isInfixOf` page && "引用の文。" `T.isInfixOf` page)
       assertBool "no text of the master page" (not ("飾りの文" `T.isInfixOf` page)),

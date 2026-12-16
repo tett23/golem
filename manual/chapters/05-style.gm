@@ -1239,6 +1239,25 @@ paragraph-style = "quote"
 書かなければ、[code: \[page\]] の [code: writing-mode] の向きで組みます。
 HTML と EPUB では、フレームの [code: writing-mode] を使わず、フレームの中身も本全体の向きで書きます。
 
+帳票のように、文字の大きさが違う複数のフレームで最初の行をそろえたいときは、[code: y] の代わりに [code: y-baseline] を書きます。
+[code: y-baseline] は、仕上がりの上端から最初の行のベースラインまでの距離です。
+同じ値を書いたフレームは、文字の大きさが違っても、最初の行のベースラインが同じ高さにそろいます。
+
+```toml
+[frames.name]
+x = "20mm"
+y-baseline = "35mm"
+width = "60mm"
+height = "15mm"
+paragraph-style = "large"
+```
+
+フレームの上端は、文字の大きさから Golem が求め、[code: height] と枠の線と回り込みは、その上端から測ります。
+最初の行にルビや大きさの違う文字があっても、ベースラインの位置は変わりません。
+[code: y-baseline] は横組みの四角のテキストフレームにだけ書けます。
+[code: y] と一緒に書いたとき、縦組みや [code: path] や [code: image] のフレームに書いたとき、フレームの上端が仕上がりの上端より上に出るとき、[code: body-frame] に使ったときはエラーです（G03339）。
+原稿の [code: @frame] でこのフレームに図版を置いたときもエラーです（G03340）。
+
 四角でないフレームは、[code: x]、[code: y]、[code: width]、[code: height] の代わりに、[code: path] に形を書きます。
 形は SVG のパスの書き方の [code: M]、[code: L]、[code: C]、[code: Z] で、[code: unit] に座標の単位（[code: "mm"]、[code: "pt"]、[code: "Q"]）を書きます。
 この例はひし形です。
