@@ -1975,6 +1975,13 @@ renameDirectoryWithRetry delays from to = go delays
               go rest
           | otherwise -> ioError err
 
+platformRetryDelays :: [Int]
+#if defined(mingw32_HOST_OS)
+platformRetryDelays = retryDelays
+#else
+platformRetryDelays = []
+#endif
+
 {- | Stage all artifacts before touching the previous build. Both renames
 are within the same filesystem and protected by the build lock.
 -}
@@ -1985,11 +1992,7 @@ publishPdfDirectory dir artifacts = do
   withTempDirectory parent ".golem-pdf-" $ \temp -> do
     let staging = temp </> "new"
         backup = temp </> "old"
-#if defined(mingw32_HOST_OS)
-        delays = retryDelays
-#else
-        delays = []
-#endif
+        delays = platformRetryDelays
     createDirectoryIfMissing False staging
     forM_ artifacts $ \(name, bytes) -> BS.writeFile (staging </> name) bytes
     mask_ $ do

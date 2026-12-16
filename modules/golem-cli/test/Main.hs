@@ -817,6 +817,16 @@ noticeTests =
 
 -- ------------------------------------------------------------------ golem preflight (golem-cli ADR 0006)
 
+withProtectedPdf :: FilePath -> FilePath -> IO a -> IO a
+#if defined(mingw32_HOST_OS)
+withProtectedPdf pdfPath _parentDir action = withFile pdfPath ReadMode (\_ -> action)
+#else
+withProtectedPdf _pdfPath parentDir action = do
+  perms <- getPermissions parentDir
+  setPermissions parentDir (setOwnerWritable False perms)
+  action `finally` setPermissions parentDir perms
+#endif
+
 -- | A Latin book with a real font, 3mm of bleed and a synthetic output intent.
 preflightProject :: String -> [(FilePath, String)]
 preflightProject body =
@@ -901,16 +911,7 @@ namedPdfTests =
           assertEqual err0 ExitSuccess code0
           initial <- BS.readFile pdfPath
           writeFile (tmp </> "a.gm") "Updated body text.\n"
-          (code1, _, err1) <-
-#if defined(mingw32_HOST_OS)
-            withFile pdfPath ReadMode (\_ -> buildNamed ["exchange"])
-#else
-            do
-              let parentDir = tmp </> "build/pdf-outputs"
-              perms <- getPermissions parentDir
-              setPermissions parentDir (setOwnerWritable False perms)
-              buildNamed ["exchange"] `finally` setPermissions parentDir perms
-#endif
+          (code1, _, err1) <- withProtectedPdf pdfPath (tmp </> "build/pdf-outputs") (buildNamed ["exchange"])
           assertEqual err1 (ExitFailure 1) code1
           assertBool err1 ("G08123" `isInfixOf` err1)
           BS.readFile pdfPath >>= (@?= initial),
