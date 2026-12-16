@@ -2338,7 +2338,8 @@ data Style = Style
     stWrapGap :: !Dim,
     -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them, by their names (root ADR 0509)
     stFigureCaptionPosition :: !Text,
-    stFigureCaptionAlign :: !Text,
+    -- | Nothing when [figures] does not write it: the default goes by the place of the caption (root ADR 0645)
+    stFigureCaptionAlign :: !(Maybe Text),
     stFigureCaptionGap :: !Dim,
     -- | [figures] number-style and title-style: the character styles of the number and of the title of a caption (root ADR 0509)
     stFigureNumberStyle :: !(Maybe Text),
@@ -2426,7 +2427,7 @@ defaultStyle =
       stTableCaption = CaptionAbove,
       stWrapGap = Zw 1,
       stFigureCaptionPosition = "below",
-      stFigureCaptionAlign = "start",
+      stFigureCaptionAlign = Nothing,
       stFigureCaptionGap = Abs 0,
       stFigureNumberStyle = Nothing,
       stFigureTitleStyle = Nothing,
@@ -3975,7 +3976,7 @@ instance FromValue Style where
           stTableCaption = if tcap == Just "below" then CaptionBelow else CaptionAbove,
           stWrapGap = fromMaybe (stWrapGap d) fgap,
           stFigureCaptionPosition = fromMaybe (stFigureCaptionPosition d) fcpos,
-          stFigureCaptionAlign = fromMaybe (stFigureCaptionAlign d) fcalign,
+          stFigureCaptionAlign = fcalign <|> stFigureCaptionAlign d,
           stFigureCaptionGap = fromMaybe (stFigureCaptionGap d) fcgap,
           stFigureNumberStyle = fnstyle,
           stFigureTitleStyle = ftstyle,

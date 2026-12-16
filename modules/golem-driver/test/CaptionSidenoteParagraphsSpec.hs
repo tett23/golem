@@ -39,7 +39,8 @@ partsStyle captionKeys sidenoteKeys =
     <> captionKeys
     <> "\n[paragraph-styles.sidenote]\nsize = \"8pt\"\n"
     <> sidenoteKeys
-    <> "\n[figures]\nnumber = \"F{n}\"\n\n[code]\nnumber = \"L{n}\"\n"
+    -- the captions of figures at the start, as those of tables and code blocks (root ADR 0645)
+    <> "\n[figures]\nnumber = \"F{n}\"\ncaption-align = \"start\"\n\n[code]\nnumber = \"L{n}\"\n"
     <> "\n[sidenotes]\nwidth = \"6zw\"\ngap = \"1zw\"\n"
 
 -- | An SVG of 300 by 100 with an unpainted frame.

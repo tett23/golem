@@ -67,7 +67,7 @@ cfg0 =
       hcTableStyle = "default",
       hcTableRules = Map.empty,
       hcFigureCaptionPosition = FigCaptionBelow,
-      hcFigureCaptionAlign = FigCaptionStart,
+      hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
@@ -930,7 +930,7 @@ tests =
           out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
-          out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
+          out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = Just FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
             @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\"><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove} noPlacement {fpCaptionPosition = Just FigCaptionBelow, fpCaptionGap = Just "0"} @?= out cfg0 noPlacement
           -- a figure of extent or spread is one image, its caption below for [figures] side

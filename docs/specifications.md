@@ -6812,7 +6812,7 @@ PDF では、図番号とキャプションを、画像の下（縦組みでは�
 - 行の送りの方向の長さの上限は、キャプションがあれば（段の行の数 − キャプションが占める格子の行の数）× 行送り、なければ版面の行の送りの方向の長さとする。図番号もキャプションの行になる。
 - 上限を超える図版は、行の送りの方向の長さを上限にし、行の方向の長さを縦横の比で縮める。縮むのは、縦組みの横長の図と、横組みの縦長の図である。そのため、図版は空の段に必ず収まる。
 - 行の方向の長さが段の行長より短い図版は、行の方向に余りができる。そうした図版は、縮めた図版も `width` で短くした図版も、段の二つの端のうち、仕上がりの紙の端までの距離が短いほうの端にそろえる。距離が等しければ、行の始まりの端（縦組みの天、横組みの左）にそろえる。段組みでは、ほかの段と段間も距離に含む。横組みでは、ページの奇数と偶数でノドと小口が入れ替わるので、寄る側もページごとに決まる。
-- キャプションは、`width` によらず段の行長で、段の行の始まりから組む。
+- キャプションは、`width` によらず段の行長で組み、その中で `caption-align` のとおりに揃える。
 - 最後の行の方向の長さが `width`（なければ段の行長）より短い図版ごとに、notice の G07039 を出す。`width` を行長より大きく書いて行長に縮めた図版も、行の送りの方向に収めるために縮めた図版も、同じ G07039 である。
   - メッセージの割合は、最後の長さ × 100 ÷ `width` の長さ（なければ段の行長）の切り捨てである。
   - 回せばより大きく置ける図版では、メッセージに `rotate=true` の案内を足す。
@@ -6831,19 +6831,22 @@ G07135 は、ほかの G07 系のエラーと同じく PDF をターゲットに
 
 図版のキャプションの位置、揃え、画像との空きは、`@figure` の引数 `caption-position`、`caption-align`、`caption-gap` で選ぶ（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
 引数を書かない図版は、`style.toml` の `[figures]` の同じ名前の欄の値を使う。
-欄も書かなければ、既定値の `below`、`start`、`0` になる。
-三つとも既定値の図版は、この節の前からの組み方と同じに組む。
+欄も書かなければ、既定値になる。
+`caption-position` の既定値は `below`、`caption-gap` の既定値は `0` である。
+`caption-align` の既定値は、図版のキャプションの位置で決まり、`below` と `above` では `center`、`side` では `start` である（[root ADR 0645](adr/0645-center-figure-captions-by-default.md)）。
+画像の横に置くキャプションを中央にそろえると、画像との境が不ぞろいに見えるためである。
+引数と `[figures]` から決めた値が、`caption-position` が `below`、`caption-align` が `start`、`caption-gap` が `0` になる図版は、[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) より前の組み方と同じに組む。
 
 | 引数と欄 | 値 | 既定値 |
 | --- | --- | --- |
 | `caption-position` | `above`、`below`、`side` | `below` |
-| `caption-align` | `start`、`center`、`end` | `start` |
+| `caption-align` | `start`、`center`、`end` | `below` と `above` で `center`、`side` で `start` |
 | `caption-gap` | 0 以上の寸法（`mm`、`pt`、`Q`、`H`、`in`、`zw`、単位の無い `0`） | `0` |
 
 ```toml
 [figures]
 caption-position = "above"
-caption-align = "center"
+caption-align = "end"
 caption-gap = "0.5zw"
 ```
 
@@ -6872,8 +6875,11 @@ caption-gap = "0.5zw"
 G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲットに含む `golem build` で出す。
 
 `caption-align` は、キャプションの各行を、キャプションの行の長さの中で揃える。
-`start` は、今までどおり、最後の行を除いて両端をそろえ、最後の行を行の始まりに寄せる。
+`start` は、最後の行を除いて両端をそろえ、最後の行を行の始まりに寄せる。
 `center` と `end` は、行の空きを伸ばさずに改行し、各行を行の長さの中で中央か終わりに寄せる。
+`caption-align` を書かない図版の揃えは、引数か `[figures]` で決めた `caption-position` で決める。
+ただし、`extent` か `spread` の図版に `[figures]` の `side` を当てられないときは、`below` と読むので（「[見開きと裁ち落としの図版](#見開きと裁ち落としの図版)」）、`center` で組む。
+G07148 で `below` に置き直したキャプションは、決めた位置が `side` のままなので、`start` で組む。
 
 引数の値の誤りは、評価のエラーとし、その図版を出力に置かない。
 `caption-position` の値が `above`、`below`、`side` のどれでもなければ [G02305](diagnostics.md#g02305)、`caption-align` の値が `start`、`center`、`end` のどれでもなければ [G02306](diagnostics.md#g02306) である。
@@ -6888,7 +6894,7 @@ G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲット
 HTML と EPUB は、次のように書く。
 
 - `above` の図版は、`<figcaption>` を `<img>` の前に置く。`side` の図版は、`<figure>` に `style="display: flex"` を書き、画像とキャプションを行の方向に並べる。
-- `caption-align` の `center` と `end` は、`<figcaption>` の `text-align` に書く。
+- `caption-align` の `center` と `end` は、`<figcaption>` の `text-align` に書く。`caption-align` を書かない図版も、`below` と `above` では `text-align: center` を書き、`side` では何も書かない。
 - `caption-gap` は、`<figcaption>` の画像の側の余白に書く。`below` は `margin-block-start`、`above` は `margin-block-end`、`side` は `margin-inline-start` である。長さは、`width` と同じく `pt` か `em` にする。
 - `start` の揃えと 0 の空きは、何も書かない。
 
@@ -6967,7 +6973,7 @@ HTML と EPUB は、`split` の図版を分けず、一つの画像として置�
 `[page]` の `layout` が `single` の本の `spread` は、警告の [G07149](diagnostics.md#g07149) を出し、`extent` の一ページの図版として置く。
 
 `extent` と `spread` の図版のキャプションは、版面の中に、画像に重ねて置く。
-`above` なら最初のページの版面の始まり（横組みで上、縦組みで右）に、`below` なら最後のページの版面の終わりに置き、行の長さは版面の行の長さ、揃えは `caption-align` とする。
+`above` なら最初のページの版面の始まり（横組みで上、縦組みで右）に、`below` なら最後のページの版面の終わりに置き、行の長さは版面の行の長さ、揃えは `caption-align`（書かなければ `center`）とする。
 `below` のキャプションの最後の行は、版面の最後の格子の行に載る。
 `extent` か `spread=true` の図版の `caption-position` の引数に `side` を書くと、エラー（[G02313](diagnostics.md#g02313)）とする。
 `[figures]` の `caption-position` が `side` のときは、`extent` と `spread` の図版には当てず、`below` とする。

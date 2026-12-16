@@ -519,7 +519,7 @@ numberSeparatorTests =
   [ testCase "HTML: an ideographic space after the number of a heading and of a caption in a Japanese book" $ do
       (page, _) <- sepHtml "ja" "第{n:kanji}章" "# 原稿の記法\n\n@figure images/tiny.jpg alt=\"t\"\n  キャプション。\n"
       assertBool (T.unpack page) ("<span class=\"number\">第一章</span>\x3000原稿の記法</h1>" `T.isInfixOf` page)
-      assertBool (T.unpack page) ("<figcaption><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション。</span></figcaption>" `T.isInfixOf` page),
+      assertBool (T.unpack page) ("<figcaption style=\"text-align: center\"><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション。</span></figcaption>" `T.isInfixOf` page),
     testCase "HTML: a space in an English book" $ do
       (page, _) <- sepHtml "en" "{n}" "# Introduction\n"
       assertBool (T.unpack page) ("<span class=\"number\">1</span> Introduction</h1>" `T.isInfixOf` page),
