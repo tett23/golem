@@ -3,6 +3,7 @@ module FrameLinksSpec (frameLinkTests) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
+import Data.Char (isDigit)
 import Data.List (isSuffixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -11,8 +12,9 @@ import FramesSpec (frameDef, layoutCodes)
 import Golem.Driver
 import Golem.Layout.Paginate (PageOutAt (..))
 import Golem.Syntax
-import Golem.Typeset (PdfLayout (..), PlacedFrame (..))
+import Golem.Typeset (PdfLayout (..), PlacedFrame (..), SetLine (..))
 import Support
+import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -146,5 +148,60 @@ frameLinkTests =
           ds -> assertFailure (show ds)
         -- the same text with a frame more fits, and the warning goes
         (_, fits) <- layoutOk (linkedStyle (const "") chain) source []
-        overflows fits @?= []
+        overflows fits @?= [],
+      testCase "root_adr0709_i1_i2_first_style: continuation frames use the first frame's paragraph style and writing mode, and warn when different" $ do
+        let smallPara = "\n[paragraph-styles.small]\nsize = \"6pt\"\n"
+            same = linkedStyle (const "") chain
+            diffPara = linkedStyle (\n -> if n == "middle" then "paragraph-style = \"small\"\n" else "") chain <> smallPara
+            diffMode = linkedStyle (\n -> if n == "middle" then "writing-mode = \"vertical\"\n" else "") chain
+            diffBoth = linkedStyle (\n -> if n == "middle" then "paragraph-style = \"small\"\nwriting-mode = \"vertical\"\n" else "") chain <> smallPara
+            diffTwo = linkedStyle (\n -> if n `elem` ["middle", "end"] then "paragraph-style = \"small\"\n" else "") chain <> smallPara
+            frameWarnings ds = [d | d <- ds, diagCode d == DiagnosticCode "G03400", diagSeverity d == Warning]
+            buildDiags st = withSystemTempDirectory "golem-frame-style" $ \tmp -> do
+              writeProject tmp miniManifest st (inLead (chars 30)) fakeFontFiles
+              brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+            sizesOf name pl = [slSize sl | (_, fs) <- Map.toList (plFrames pl), f <- fs, pfrName f == name, (_, sl) <- pfrLines f]
+        (_, plSame) <- layoutOk same (inLead (chars 30)) []
+        dSame <- buildDiags same
+        frameWarnings dSame @?= []
+        (_, plPara) <- layoutOk diffPara (inLead (chars 30)) []
+        dPara <- buildDiags diffPara
+        length (frameWarnings dPara) @?= 1
+        sizesOf "middle" plPara @?= sizesOf "middle" plSame
+        (_, plMode) <- layoutOk diffMode (inLead (chars 30)) []
+        dMode <- buildDiags diffMode
+        length (frameWarnings dMode) @?= 1
+        (textOf "lead" plMode, textOf "middle" plMode) @?= (textOf "lead" plSame, textOf "middle" plSame)
+        dBoth <- buildDiags diffBoth
+        length (frameWarnings dBoth) @?= 1
+        dTwo <- buildDiags diffTwo
+        length (frameWarnings dTwo) @?= 2,
+      testCase "root_adr0709_i3_overflow_rects: G07139 rects are in 0663 coordinates and enclose the runs in layout-map.json" $
+        withSystemTempDirectory "golem-overflow-rects" $ \tmp -> do
+          let style = replaceIn "[page]\n" "[page]\nbleed = \"3mm\"\n" (linkedStyle (const "") "\n[frame-links.lead]\nnext = \"middle\"\n")
+              source = "@frame lead\n  " <> chars 43 <> "\n"
+          writeProject tmp miniManifest style source fakeFontFiles
+          r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optMarks = JapaneseMarks, optSourceMap = True}
+          json <- TE.decodeUtf8 <$> BS.readFile (tmp </> "build/pdf/layout-map.json")
+          let runs = runRects json
+          assertBool ("expected runs in layout-map.json, got " <> show runs) (not (null runs))
+          case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G07139"] of
+            [d] -> case lookup "rects" (diagFacts d) of
+              Just (FactInts [lx0, ly0, lx1, ly1, mx0, my0, mx1, my1]) -> do
+                let inRect [rx0, ry0, rx1, ry1] (fx0, fy0, fx1, fy1) = rx0 >= fx0 && ry0 >= fy0 && rx1 <= fx1 && ry1 <= fy1
+                    inRect _ _ = False
+                    encloses r' = inRect r' (lx0, ly0, lx1, ly1) || inRect r' (mx0, my0, mx1, my1)
+                assertBool ("runs not enclosed by G07139 rects: runs=" <> show runs <> " rects=" <> show [lx0, ly0, lx1, ly1, mx0, my0, mx1, my1]) (all encloses runs)
+              other -> assertFailure ("unexpected rects: " <> show other)
+            ds -> assertFailure ("expected one G07139, got " <> show ds)
     ]
+
+-- | Every run's [x0, y0, x1, y1] rectangle in layout-map.json.
+runRects :: T.Text -> [[Integer]]
+runRects json =
+  [ map (read . T.unpack) (take 4 parts)
+  | runSeg <- drop 1 (T.splitOn "\"rect\":[" json),
+    let parts = T.splitOn "," (T.takeWhile (/= ']') runSeg),
+    length parts >= 4,
+    all (\p -> not (T.null p) && T.all isDigit p) (take 4 parts)
+  ]
