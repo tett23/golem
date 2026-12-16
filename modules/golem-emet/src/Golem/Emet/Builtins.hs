@@ -35,7 +35,8 @@ builtinSources =
     ("File", "<builtin>/File.emet", "pub read :: String -> String\n"),
     ("Inline", "<builtin>/Inline.emet", inlineSource),
     ("Block", "<builtin>/Block.emet", blockSource),
-    ("Layout", "<builtin>/Layout.emet", layoutSource)
+    ("Layout", "<builtin>/Layout.emet", layoutSource),
+    ("Pdf", "<builtin>/Pdf.emet", pdfSource)
   ]
 
 {- | The constructors of the built-in modules that no module may use: the
@@ -456,4 +457,11 @@ layoutSource =
       "pub data Stroke = Stroke String Rat",
       "pub data Segment = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath",
       "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat"
+    ]
+
+pdfSource :: Text
+pdfSource =
+  T.unlines
+    [ "pub data Program = Program Rat Rat String (List Operator)",
+      "pub data Operator = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath | Rect Rat Rat Rat Rat | Stroke | Fill | FillEvenOdd | FillStroke | FillStrokeEvenOdd | EndPath | Clip | ClipEvenOdd | SaveState | RestoreState | ConcatMatrix Rat Rat Rat Rat Rat Rat | LineWidth Rat | LineCap Int | LineJoin Int | MiterLimit Rat | Dash (List Rat) Rat | FillColorSpace String | FillColor String | StrokeColorSpace String | StrokeColor String | Shading String"
     ]

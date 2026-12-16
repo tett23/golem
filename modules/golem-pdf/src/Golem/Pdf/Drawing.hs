@@ -7,6 +7,7 @@ rounded to 1/65536 when they are written.
 module Golem.Pdf.Drawing
   ( Drawing (..),
     DrawItem (..),
+    PdfOp (..),
     PathPaint (..),
     PathStroke (..),
     PathSeg (..),
@@ -23,6 +24,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
+import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Color (Rgb8)
 import Golem.Color qualified as Color
@@ -46,6 +48,39 @@ data DrawItem
   | DrawProcessGradient !GradientGeometry ![(Rational, ProcessColor)] ![PathSeg]
   | -- | the matrix [a b c d e f], a clip (x, y, width, height) in the coordinates of the group, the items inside
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
+  | DrawPdfOps ![PdfOp]
+  deriving stock (Eq, Show)
+
+data PdfOp
+  = PdfMove !(Rational, Rational)
+  | PdfLine !(Rational, Rational)
+  | PdfCurve !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
+  | PdfClose
+  | PdfRect !Rational !Rational !Rational !Rational
+  | PdfStroke
+  | PdfFill
+  | PdfFillEvenOdd
+  | PdfFillStroke
+  | PdfFillStrokeEvenOdd
+  | PdfEndPath
+  | PdfClip
+  | PdfClipEvenOdd
+  | PdfSaveState
+  | PdfRestoreState
+  | PdfConcatMatrix ![Rational]
+  | PdfLineWidth !Rational
+  | PdfLineCap !Int
+  | PdfLineJoin !Int
+  | PdfMiterLimit !Rational
+  | PdfDash ![Rational] !Rational
+  | PdfFillColorSpace !Text
+  | PdfFillProcessColor !ProcessColor
+  | PdfFillRgbColor !Rgb8
+  | PdfStrokeColorSpace !Text
+  | PdfStrokeProcessColor !ProcessColor
+  | PdfStrokeRgbColor !Rgb8
+  | PdfProcessShading !GradientGeometry ![(Rational, ProcessColor)]
+  | PdfRgbShading !GradientGeometry ![(Rational, Rgb8)]
   deriving stock (Eq, Show)
 
 type ProcessColor = (Int, Int, Int, Int)
@@ -109,6 +144,11 @@ drawingGradients = gradientNames . concatMap gradients . drItems
       DrawProcessPath {} -> []
       DrawPath {} -> []
       DrawGroup _ _ inner -> concatMap gradients inner
+      DrawPdfOps ops -> concatMap opGradients ops
+    opGradients = \case
+      PdfProcessShading geometry stops -> [Gradient geometry (CmykGradient stops)]
+      PdfRgbShading geometry stops -> [Gradient geometry (RgbGradient stops)]
+      _ -> []
 
 drawingContentWithPrecision :: Int -> Bool -> Drawing -> ByteString
 drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items _) =
@@ -118,6 +158,8 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
     nl = B.char7 '\n'
     names = drawingGradients drawing
     point (x, y) = fixed x <> sp <> fixed y
+    process (c, m, y, k) = mconcat [fixed (Color.percentRatio value) <> sp | value <- [c, m, y, k]]
+    rgb c = let (r, g, b) = Color.rgb8Components c in component digits r <> sp <> component digits g <> sp <> component digits b
     item = \case
       DrawGroup m clip inner ->
         "q "
@@ -133,8 +175,7 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
       DrawProcessGradient geometry stops segs ->
         shadeClipped NonZero (\op -> mconcat (map seg segs) <> op <> nl) (names Map.! Gradient geometry (CmykGradient stops))
       DrawProcessPath fill stroke segs ->
-        let process (c, m, y, k) = mconcat [fixed (Color.percentRatio value) <> sp | value <- [c, m, y, k]]
-            paint = maybe mempty (\c -> process c <> "k" <> nl) fill
+        let paint = maybe mempty (\c -> process c <> "k" <> nl) fill
             line = maybe mempty (\(c, w) -> process c <> "K " <> fixed w <> " w 0 J 0 j 4 M [] 0 d" <> nl) stroke
             op = case (fill, stroke) of
               (Just _, Just _) -> "B"
@@ -143,8 +184,7 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
               (Nothing, Nothing) -> "n"
          in "q" <> nl <> paint <> line <> mconcat (map seg segs) <> op <> nl <> "Q" <> nl
       DrawPath p segs ->
-        let rgb c = let (r, g, b) = Color.rgb8Components c in component digits r <> sp <> component digits g <> sp <> component digits b
-            fill = maybe mempty (\c -> rgb c <> " sc" <> nl) (ppFill p)
+        let fill = maybe mempty (\c -> rgb c <> " sc" <> nl) (ppFill p)
             stroke = case ppStroke p of
               Nothing -> mempty
               Just s ->
@@ -170,6 +210,40 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
               (Nothing, Just _) -> "S"
               (Nothing, Nothing) -> "n"
          in "q" <> nl <> fill <> stroke <> path <> op <> nl <> "Q" <> nl
+      DrawPdfOps ops -> mconcat (map pdfOp ops)
+    pdfOp = \case
+      PdfMove p -> point p <> " m" <> nl
+      PdfLine p -> point p <> " l" <> nl
+      PdfCurve a b c -> point a <> sp <> point b <> sp <> point c <> " c" <> nl
+      PdfClose -> "h" <> nl
+      PdfRect x y w h' -> fixed x <> sp <> fixed y <> sp <> fixed w <> sp <> fixed h' <> " re" <> nl
+      PdfStroke -> "S" <> nl
+      PdfFill -> "f" <> nl
+      PdfFillEvenOdd -> "f*" <> nl
+      PdfFillStroke -> "B" <> nl
+      PdfFillStrokeEvenOdd -> "B*" <> nl
+      PdfEndPath -> "n" <> nl
+      PdfClip -> "W n" <> nl
+      PdfClipEvenOdd -> "W* n" <> nl
+      PdfSaveState -> "q" <> nl
+      PdfRestoreState -> "Q" <> nl
+      PdfConcatMatrix m -> mconcat [fixed v <> sp | v <- m] <> "cm" <> nl
+      PdfLineWidth w -> fixed w <> " w" <> nl
+      PdfLineCap c -> B.intDec c <> " J" <> nl
+      PdfLineJoin j -> B.intDec j <> " j" <> nl
+      PdfMiterLimit m -> fixed m <> " M" <> nl
+      PdfDash ds off ->
+        "[" <> mconcat (zipWith (\i d -> (if i == (0 :: Int) then mempty else sp) <> fixed d) [0 ..] ds) <> "] " <> fixed off <> " d" <> nl
+      PdfFillColorSpace cs -> "/" <> B.byteString (TE.encodeUtf8 cs) <> " cs" <> nl
+      PdfFillProcessColor c -> "/DeviceCMYK cs " <> process c <> "sc" <> nl
+      PdfFillRgbColor c -> "/GolemSRGB cs " <> rgb c <> " sc" <> nl
+      PdfStrokeColorSpace cs -> "/" <> B.byteString (TE.encodeUtf8 cs) <> " CS" <> nl
+      PdfStrokeProcessColor c -> "/DeviceCMYK CS " <> process c <> "SC" <> nl
+      PdfStrokeRgbColor c -> "/GolemSRGB CS " <> rgb c <> " SC" <> nl
+      PdfProcessShading geometry stops ->
+        "/Sh" <> B.intDec (names Map.! Gradient geometry (CmykGradient stops)) <> " sh" <> nl
+      PdfRgbShading geometry stops ->
+        "/Sh" <> B.intDec (names Map.! Gradient geometry (RgbGradient stops)) <> " sh" <> nl
     -- Preview can thicken an isolated horizontal or vertical line inside
     -- a native-size SVG Form. Collinear control points keep the same path,
     -- and fixed still writes both endpoints and the common axis as before.
@@ -212,4 +286,10 @@ screenDrawing d = d {drItems = map screen (drItems d)}
         DrawPath (PathPaint (rgb <$> fill) NonZero ((\(c, w) -> PathStroke (rgb c) w ButtCap MiterJoin 4 [] 0) <$> stroke)) segs
       DrawProcessGradient geometry stops segs -> DrawGradient NonZero geometry [(at, rgb c) | (at, c) <- stops] segs
       DrawGroup matrix clip items -> DrawGroup matrix clip (map screen items)
+      DrawPdfOps ops -> DrawPdfOps (map screenOp ops)
       item -> item
+    screenOp = \case
+      PdfFillProcessColor c -> PdfFillRgbColor (rgb c)
+      PdfStrokeProcessColor c -> PdfStrokeRgbColor (rgb c)
+      PdfProcessShading geometry stops -> PdfRgbShading geometry [(at, rgb c) | (at, c) <- stops]
+      op -> op
