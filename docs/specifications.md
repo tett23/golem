@@ -13673,6 +13673,13 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
 
+#### 出版 CI イメージの共通実行手順
+
+公式の出版 CI イメージ（[root ADR 0677](adr/0677-publication-ci-image.md)）の共通実行部 `scripts/publication/run.sh`（`docker/publication/Dockerfile` の既定エントリポイント）は、入力ディレクトリ（既定 `/book`）と出力ディレクトリ（既定 `/out`）を受け取り、入力と出力の重なりやシンボリックリンクによる領域外参照を拒否したうえで、一時作業領域に安全な入力だけを複製する。
+実行部は、`golem build --publication <file> --target pdf --target epub --format json`、校正（`panini` が導入されている場合）、`golem preflight --publication <file> --format json` を独立した工程として実行し、相対パスのみかつ時刻や一時パスを含まない `report.json`、各工程の JSON、成果物を `/out` に書き出す。
+いずれかの工程が失敗または必須出力が欠落した場合でも、得られた diagnostic JSON はすべて `/out` に残し、`publishable` を `false` として非零で終了する。
+GitHub Actions 用の書き出しテンプレートは `scripts/publication/publication.yml.tmpl` に置き、すべてのアクションを完全なコミット SHA で固定する。
+
 ### golem cover
 
 `golem cover` は、本体表紙またはブックカバーの PDF と加工指示を作る（[root ADR 0697](adr/0697-build-book-covers-and-dust-jackets.md)）。
