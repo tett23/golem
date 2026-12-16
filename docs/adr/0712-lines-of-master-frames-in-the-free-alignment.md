@@ -1,6 +1,6 @@
 # ADR 0712: 自由な配置でマスターフレームに収まる行の数を決める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
