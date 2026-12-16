@@ -46,6 +46,7 @@ library
                     Golem.Typeset.Svg
                     Golem.Typeset.Tcy
                     Golem.Typeset.TextLayer
+                    Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
   other-modules:    Golem.Typeset.Flow.Frames
                     Golem.Typeset.Flow.Notes

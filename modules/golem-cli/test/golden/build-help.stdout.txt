@@ -2,7 +2,7 @@
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
                     [--format human|json] [--source-map] [--snapshot-stdin]
                     [--publication FILE] [--galley] [--show-redlines]
-                    [--galley-redlines FILE]
+                    [--galley-redlines FILE] [--timings FILE]
 
   出力を build/ に書く
 
@@ -21,4 +21,5 @@
   --galley                 [galley] を反映したゲラの PDF と対応表を build/galley に書く
   --show-redlines          ゲラの欄外に未解決の赤字を載せる
   --galley-redlines FILE   指定した JSON の赤字だけをゲラに載せる
+  --timings FILE           ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く
   -h,--help                このヘルプを表示する
