@@ -1,6 +1,6 @@
 # ADR 0707: 禁則の試し組みの版 2 の出力と終了コードを決める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

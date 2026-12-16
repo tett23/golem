@@ -1,6 +1,6 @@
 # ADR 0646: 表を分けるとき、分け目の両側に本体の行を二行以上置く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
