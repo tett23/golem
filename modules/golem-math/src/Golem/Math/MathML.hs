@@ -19,7 +19,7 @@ data Xml = XEl !Text ![(Text, Text)] ![Xml] | XText !Text
 -- | Build a MathML Core element from a semantic IR 'MathExpr'.
 mathExprToMathML :: Bool -> Text -> MathExpr -> Xml
 mathExprToMathML block src expr =
-  XEl "math" ([("display", "block") | block] <> [("alttext", src)]) [exprToXml expr]
+  XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", if block then "block" else "inline"), ("alttext", src)] [exprToXml expr]
 
 exprToXml :: MathExpr -> Xml
 exprToXml = \case

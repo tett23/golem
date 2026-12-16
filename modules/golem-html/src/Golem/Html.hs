@@ -71,6 +71,7 @@ import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Math.MathML qualified as MathML
+import Golem.Math.Syntax (mathExprToTex)
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
@@ -1109,11 +1110,14 @@ blockHtml c (Block sp lbl blang body) = case body of
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
   MathBlock m ->
     case mathBlockRows m of
-      [] -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
-      rows -> [el "div" [("class", "math-display")] (concatMap mathRowHtml rows), nl]
+      [] -> [el "div" [("class", "equation")] [textOf (mathBlockSource m)], nl]
+      rows ->
+        let maxCols = maximum (1 : map (length . mathRowCells) rows)
+            gridStyle = "grid-template-columns: 1fr repeat(" <> tshow maxCols <> ", auto) 1fr"
+         in [el "div" [("class", "equation"), ("style", gridStyle)] (concatMap mathRowHtml rows), nl]
     where
       mathRowHtml r =
-        let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathRowSource r) cell) | cell <- mathRowCells r]
+        let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathExprToTex cell) cell) | cell <- mathRowCells r]
             (qedEl, tagEl) = case mathRowTag r of
               Nothing -> ([], [])
               Just t -> case T.stripPrefix "\x1d\x25A1" t of
@@ -1121,12 +1125,12 @@ blockHtml c (Block sp lbl blang body) = case body of
                   let q = [el "span" [("class", "theorem-qed")] [textOf "□"]]
                       tagTxt = T.stripPrefix "\x3000" rest
                    in case tagTxt of
-                        Just tx | not (T.null tx) -> (q, [el "span" [("class", "math-tag")] [textOf tx]])
+                        Just tx | not (T.null tx) -> (q, [el "span" [("class", "equation-number")] [textOf tx]])
                         _ -> (q, [])
                 Nothing ->
                   let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
-                   in ([], [el "span" [("class", "math-tag")] [textOf tagTxt]])
-         in [el "div" [("class", "math-row")] (cells <> qedEl <> tagEl)]
+                   in ([], [el "span" [("class", "equation-number")] [textOf tagTxt]])
+         in [el "div" [("class", "equation-row")] (cells <> qedEl <> tagEl)]
   TheoremBlock st (TheoremHead name num qed) xs ->
     let nameStyle = Map.findWithDefault "theorem-name" (styleRefName st) (bookTheoremNameStyles (cBook c))
         headText = name <> maybe "" (" " <>) num
@@ -1734,7 +1738,7 @@ inlineBody c = \case
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
-  MathInline _ src expr -> [xmlToHtmlNode (MathML.mathExprToMathML False src expr)]
+  MathInline _ _ expr -> [xmlToHtmlNode (MathML.mathExprToMathML False (mathExprToTex expr) expr)]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -2279,6 +2283,19 @@ css cfg book =
          ]
       <> [".character-advance { display: inline-block; inline-size: " <> advance <> "; }" | Just advance <- [hcCharacterAdvance cfg]]
       <> [ruleText | not (Map.null (bookSeparators book)), ruleText <- [".separator { display: block; block-size: " <> separatorPitch <> "; line-height: " <> separatorPitch <> "; }"]]
+      <> concat
+        [ [ ".equation { display: grid; align-items: baseline; column-gap: 0.4em; row-gap: 0.5em; margin-block: 1em; }",
+            ".equation-row { display: contents; }",
+            ".equation-row > math:first-child { grid-column: 2; }",
+            ".equation-number { grid-column: -2 / -1; justify-self: end; }"
+          ]
+        | let hasMathBlock b = case blockBody b of
+                MathBlock _ -> True
+                QuoteBlock bs -> any hasMathBlock bs
+                FrameBlock _ bs -> any hasMathBlock bs
+                _ -> False,
+          any (any hasMathBlock . docBlocks) (bookDocs book)
+        ]
       -- strong is always written (docs/adr ADR 0005)
       <> [charRule "strong" cs | Just cs <- [Map.lookup "strong" (hcCharStyles cfg)]]
       <> extendedInlineCss book

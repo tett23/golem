@@ -140,8 +140,7 @@ mathSourceText t
   | Just _ <- phantomOf t = ""
   | Just (_, n) <- numberOf t = n
   | Just (i, expr) <- pieceOf t = if i == 0 then mathExprToTex expr else ""
-  | Just (0, _, _, tex) <- displayRowOf t = tex
-  | Just _ <- displayRowOf t = ""
+  | Just (_, _, _, tex) <- displayRowOf t = tex
   | otherwise = t
 
 -- | The laid-out box of an inline math piece or display row.

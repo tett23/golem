@@ -718,6 +718,16 @@ jobs:
           cp "$GITHUB_WORKSPACE/extensions/glossary.wasm" "$cache/golem/plugins/$sha.wasm"
           XDG_CACHE_HOME="$cache" "$(cabal list-bin -v0 golem)" build --target epub
           epubcheck build/epub/book.epub
+      - name: The EPUB with math passes epubcheck (root ADR 0643)
+        if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
+        working-directory: scripts/ci/testdata/math-conformance
+        run: |
+          mkdir -p fonts
+          cp ../../../../samples/math/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
+          cp ../../../../samples/math/fonts/SourceSerif4-Regular.otf fonts/latin.otf
+          cp ../../../../samples/math/fonts/STIX2Math.otf fonts/math.otf
+          "$(cabal list-bin -v0 golem)" build --target epub
+          epubcheck build/epub/book.epub
       # scripts/determinism.sh builds the two manuals with
       # scripts/manual/build.sh, which fails on a single diagnostic,
       # notices included, and lists the hashes of their outputs; the
