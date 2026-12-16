@@ -1,6 +1,6 @@
 # ADR 0726: Golem.Typeset.Draw のグリフ集計と重複除去を準線形時間にする
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
