@@ -58,7 +58,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stColumnSets, stFrames, stGradients, stMasters, stMathMacros, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
+import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stColumnSets, stFrames, stGradients, stMasters, stMathMacros, stOutlines, stPrintingsFormat, stSeparators, stTableStyles, stTheorems), TheoremStyle (..), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -636,6 +636,7 @@ followingStyle :: Style -> Maybe Text -> [Block] -> Maybe Text
 followingStyle style previous out = case reverse out of
   [] -> previous
   Block {blockBody = Paragraph st _} : _ -> paraStyleWith style (styleRefNameOf st) (maybe [] refValues st) >>= psNextStyle
+  Block {blockBody = TheoremBlock st _ _} : _ -> paraStyleWith style (Just (styleRefName st)) (refValues st) >>= psNextStyle
   Block {blockBody = Heading level _ _} : _ -> headingParaStyle style level >>= psNextStyle
   _ -> Nothing
 
@@ -711,7 +712,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
     | ctxMathEnabled ctx,
       lang == Just "tikz" -> do
         let tikzLines = [LocatedText lsp t | A.Located lsp t <- ls]
-            defaultPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing
+            defaultPlacement = noPlacement
         pure [block sp (FigureBlock (Figure (FigureTikz tikzLines Nothing) Nothing "" Nothing Nothing [] Nothing False False Nothing defaultPlacement))]
     | otherwise ->
         prepareArgs args0 >>= \case
@@ -1541,7 +1542,7 @@ styledOutput ctx ps b = case blockBody b of
   Paragraph Nothing is -> case psRef ps of
     Just r
       | Just d <- paragraphStyleDiagnostic ctx (blockSpan b) (styleRefName r) -> report d >> pure b
-      | otherwise -> pure b {blockBody = Paragraph (paragraphRef r) is}
+      | otherwise -> pure b {blockBody = paragraphBlockBody ctx (paragraphRef r) is}
     Nothing -> pure b
   BulletList items -> (\xs -> b {blockBody = BulletList xs}) <$> mapM item items
   OrderedList items -> (\xs -> b {blockBody = OrderedList xs}) <$> mapM item items
@@ -2849,9 +2850,15 @@ styledParagraph ctx sp mref is = case mref of
       ls <- filter (not . null . snd) <$> mapM (\(bsp, l) -> (bsp,) <$> evalInlines ctx False (A.plainEscapes (trimLine l))) lines'
       pure $ case ls of
         [] -> []
-        ((_, first) : rest) -> [block sp (Paragraph (paragraphRef ref) (first <> concat [LineBreak bsp : l | (bsp, l) <- rest]))]
+        ((_, first) : rest) -> [block sp (paragraphBlockBody ctx (paragraphRef ref) (first <> concat [LineBreak bsp : l | (bsp, l) <- rest]))]
   where
-    joined st = (\x -> [block sp (Paragraph st x)]) <$> hardLines ctx sp is
+    joined st = (\x -> [block sp (paragraphBlockBody ctx st x)]) <$> hardLines ctx sp is
+
+paragraphBlockBody :: EvalContext -> Maybe StyleRef -> [Inline] -> BlockBody
+paragraphBlockBody ctx (Just st) is
+  | Just ts <- Map.lookup (styleRefName st) (stTheorems (ctxStyle ctx)) =
+      TheoremBlock st (TheoremHead (tsName ts) Nothing (tsQed ts)) is
+paragraphBlockBody _ st is = Paragraph st is
 
 -- | An inline line-breaks key overrides a known paragraph style.
 paragraphLineBreaks :: EvalContext -> StyleRef -> Maybe LineBreaks
@@ -3198,7 +3205,24 @@ figurePlacementArgs ctx sp args = do
           spread || isJust extent,
           A.Located asp _ <- take 1 [l | l@(A.Located _ (A.Keyword (A.Located _ "caption-position") _)) <- args]
         ]
-  pure (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
+      (figAlignErrs, figAlign) = named "align" figureCaptionAlignNames $ \asp v -> diagnostic "G03430" Error asp ("align は start、center、end のどれかです: " <> v)
+      spaceArg k = case keywordAt k args of
+        Nothing -> ([], Nothing)
+        Just (A.Located asp v) ->
+          let t = T.strip (argText v)
+           in case integerText t of
+                Just n
+                  | n >= 0 -> ([], Just t)
+                  | otherwise -> ([diagnostic "G02308" Error asp (k <> " は 0 以上の整数または寸法です: " <> t)], Nothing)
+                Nothing
+                  | isJust (parseCaptionGap t) -> ([], Just t)
+                  | Just rest <- T.stripPrefix "-" t,
+                    Just w <- parseCaptionGap rest ->
+                      if isZero w then ([], Just rest) else ([diagnostic "G02308" Error asp (k <> " は 0 以上の整数または寸法です: " <> t)], Nothing)
+                  | otherwise -> ([diagnostic "G02307" Error asp (k <> " が読めません。整数または寸法（1zw、3mm など）で書きます: " <> t)], Nothing)
+      (sbErrs, figSpaceBefore) = spaceArg "space-before"
+      (saErrs, figSpaceAfter) = spaceArg "space-after"
+  pure (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs <> figAlignErrs <> sbErrs <> saErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone") figAlign figSpaceBefore figSpaceAfter)
 
 {- | The pairs of arguments of a figure that cannot be written together
 (root ADR 0509), whatever their values (root ADR 0513): split with wrap,

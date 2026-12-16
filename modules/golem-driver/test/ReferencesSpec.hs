@@ -354,7 +354,7 @@ bibliographyFormatTests =
               mark = Cite source items
               raw = [Document fid [Block source Nothing Nothing (Paragraph Nothing [mark, Text source " / ", mark, Text source " / ", mark])]]
               style = emptyBibliographyStyle {bsCitationMode = Just "note", bsNoteChannel = Just channel} :: BibliographyStyle Int
-              config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+              config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
               (assembled, diagnostics) = assemble config (\_ _ _ -> Right "") (prepareBibliographyNotes style raw)
               noteOccurrences = bibliographyNoteCitations (bookDocs assembled)
               prepared = Map.fromList [(ncoContext occurrence, (ncoSpan occurrence, ncoItems occurrence, [CiteText ("C" <> T.pack (show (nccNumber (ncoContext occurrence))))])) | occurrence <- noteOccurrences]

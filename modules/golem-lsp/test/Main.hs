@@ -317,7 +317,7 @@ tests =
             found = completions ws "b.gm"
         map cmpLabel (found (offsetIn src "@style " 7)) @?= ["body", "caption", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
         map cmpKind (found (offsetIn src "@style " 7)) @?= replicate 12 CkParaStyle
-        map cmpLabel (found (offsetIn src "[style " 7)) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "toc-page-number", "url"],
+        map cmpLabel (found (offsetIn src "[style " 7)) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "theorem-name", "toc-page-number", "url"],
       testCase "root ADR 0438 I11: every name of [frames] is completed after @frame" $
         withFrameProject frameStyle "前。\n\n@frame \n" $ \ws -> do
           let src = textOf ws "a.gm"
@@ -399,7 +399,7 @@ tests =
         assertBool "paragraph kinds" (all ((== CkParaStyle) . cmpKind) paras)
         found (offsetIn src "@style-def regex body \n" 22) @?= [Completion "pattern=" CkSettingKey, Completion "style=" CkSettingKey, Completion "box=" CkSettingKey, Completion "box-width=" CkSettingKey]
         let chars = found (offsetIn src "style=\n" 6)
-        map cmpLabel chars @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "toc-page-number", "url"]
+        map cmpLabel chars @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "theorem-name", "toc-page-number", "url"]
         assertBool "character kinds" (all ((== CkCharStyle) . cmpKind) chars),
       testCase "definition: the styles @style-def regex names (docs/adr ADR 0015)" $ do
         ws0 <- openWorkspace root

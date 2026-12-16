@@ -48,7 +48,7 @@ tests =
         forM_ [(prefixCount, sameChapter) | prefixCount <- [0, 1], sameChapter <- [False, True]] $ \(prefixCount, sameChapter) -> do
           let numbering = if sameChapter then NumberPerFile else NumberPerChapter
               chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
-              config = AssembleConfig Map.empty "{n}" Map.empty numbering chapterOf "{n}" "{n}" Map.empty 16 numbering
+              config = AssembleConfig Map.empty "{n}" Map.empty numbering chapterOf "{n}" "{n}" Map.empty 16 numbering Map.empty "({chapter}.{n})"
               documents = replicate prefixCount (Document (FileId 2) []) <> notes [note FootnoteChannel 0 [citation]] <> notes [note FootnoteChannel 0 [citation]]
               (book, diagnostics) = assemble config (\_ _ _ -> Right "") documents
               occurrences = bibliographyNoteCitations (bookDocs book)
@@ -57,7 +57,7 @@ tests =
           Set.size (Set.fromList (map ncoContext occurrences)) @?= 2
           map ncoContext occurrences @?= [NoteCitationContextInDocument sp FootnoteChannel 1 0 k | k <- [prefixCount, prefixCount + 1]],
       testCase "root ADR 0470 I5: document-scoped lookups retain legacy keys without bypassing an exact mismatched payload" $ do
-        let config = AssembleConfig Map.empty "{n}" Map.empty NumberPerChapter [] "{n}" "{n}" Map.empty 16 NumberPerChapter
+        let config = AssembleConfig Map.empty "{n}" Map.empty NumberPerChapter [] "{n}" "{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
             (book, _) = assemble config (\_ _ _ -> Right "") (notes [note FootnoteChannel 1 [citation]])
             legacy = NoteCitationContext sp FootnoteChannel 1 0
             scoped = NoteCitationContextInDocument sp FootnoteChannel 1 0 2
@@ -65,7 +65,7 @@ tests =
         resolvedNoteCitationPieces book {bookNoteCitationPieces = table} scoped sp [item] @?= Just [CiteText "LEGACY"]
         resolvedNoteCitationPieces book {bookNoteCitationPieces = Map.insert scoped (sp, [citeItem "different"], [CiteText "WRONG"]) table} scoped sp [item] @?= Nothing,
       testCase "root ADR 0470 I5: real S1 numbering distinguishes shared spans and per-file resets" $ do
-        let cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty 16 NumberPerChapter
+        let cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
             other = mkSpan (FileId 2) 10 20
             documents = notes [note FootnoteChannel 0 [citation], note FootnoteChannel 0 [citation]] <> [Document (FileId 2) [paragraph [Note other 0 Nothing (noteBody other [Cite other [item]])]]]
             (book, _) = assemble cfg (\_ _ _ -> Right "") documents
@@ -118,7 +118,7 @@ tests =
               mkNote :: [Inline] -> InlineF r
               mkNote xs = (case channel of FootnoteChannel -> Note; SidenoteChannel -> Sidenote; EndnoteChannel -> Endnote) sp 0 Nothing (noteBody sp xs)
               written = if outside then ruby [mkNote [inside]] else mkNote [ruby [inside]]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerChapter
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
               (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") (notes [written, ruby [Cite sp [citeItem "raw"]]])
           diagnostics @?= []
           bookCitationItems book @?= [(sp, items)],
