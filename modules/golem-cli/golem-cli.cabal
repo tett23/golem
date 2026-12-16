@@ -73,6 +73,7 @@ executable golem
     , optparse-applicative  >=0.18 && <0.20
     , peg-runtime          >=0.1  && <0.2
     , scientific            >=0.3.7 && <0.4
+    , temporary             >=1.3  && <1.4
     , text                  >=2.0  && <2.2
     , uuid                  >=1.3  && <1.4
   -- the hard link that publishes an imported file: Win32 on Windows

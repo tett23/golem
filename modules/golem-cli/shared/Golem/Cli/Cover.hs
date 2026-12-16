@@ -9,11 +9,6 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
-#if defined(darwin_HOST_OS) || defined(linux_HOST_OS)
-import Foreign.C.Error (throwErrnoIfMinus1Retry_)
-import Foreign.C.String (CString, withCString)
-import Foreign.C.Types (CInt (..))
-#endif
 import Golem.Cli.Cover.Config (CoverPlan (..), parseCoverPlan, planJson)
 import Golem.Cli.Cover.Render (renderCover)
 import Golem.Project.Paths (pathErrorMessage, resolveInRoot)
@@ -70,14 +65,7 @@ publishCover root output plan =
         pure (Right ())
 
 publishDirectory :: FilePath -> FilePath -> IO ()
-#if defined(darwin_HOST_OS) || defined(linux_HOST_OS)
-publishDirectory staged output =
-  withCString staged $ \source ->
-    withCString output $ \destination ->
-      throwErrnoIfMinus1Retry_ ("出力先に公開できません: " <> output) (replaceOutput source destination 0)
-
-foreign import ccall safe "golem_replace_font_output" replaceOutput :: CString -> CString -> CInt -> IO CInt
-#elif defined(mingw32_HOST_OS)
+#if defined(mingw32_HOST_OS)
 publishDirectory = Directory.renameDirectory
 #else
 publishDirectory staged output =
