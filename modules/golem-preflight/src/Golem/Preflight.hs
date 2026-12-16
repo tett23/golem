@@ -29,6 +29,8 @@ import Golem.Length (Sp)
 import Golem.Length qualified as L
 import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..), reasonText, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Preflight.FontMetrics (fontMetrics)
+import Golem.Preflight.FontSubset (fontSubset)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Project.Style.Resolve (sizeSourcePath, sizeSourceText)
@@ -56,7 +58,9 @@ check r v =
       strokeWeight r v,
       fontEmbedding r v,
       spotColors r v,
-      cmyPlates r v
+      cmyPlates r v,
+      fontSubset r v,
+      fontMetrics r v
     ]
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
@@ -82,7 +86,9 @@ pageChecks r =
         ("font-embedding", on ruFontEmbedding),
         ("spot-colors", on ruSpotColors),
         ("cmy-plates", on ruCmyPlates),
-        ("font-tables", on ruFontTables)
+        ("font-tables", on ruFontTables),
+        ("font-subset", on ruFontSubset),
+        ("font-metrics", on ruFontMetrics)
       ],
     enabled
   ]
