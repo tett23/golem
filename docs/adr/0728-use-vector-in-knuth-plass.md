@@ -1,6 +1,6 @@
 # ADR 0728: Golem.Layout.KnuthPlass の Vector 化による O(1) DP 参照
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
