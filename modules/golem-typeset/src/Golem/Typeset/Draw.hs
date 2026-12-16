@@ -847,8 +847,9 @@ collectGlyphMaps pages = (uses, used, firstUses)
   where
     pageSummaries =
       P.parPages
-        [ let !uMap = pageUsesMap (pdUses pd)
-              !fMap = pageFirstUsesMap (pdUses pd)
+        [ let kept = filter (not . drawnAsMarks . guOutlineStatus) (pdUses pd)
+              !uMap = pageUsesMap kept
+              !fMap = pageFirstUsesMap kept
            in uMap `pseq` fMap `pseq` (uMap, fMap)
         | pd <- pages
         ]
@@ -1093,23 +1094,18 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit (dfFigure f), dfClipped f) | pd <- drawn, f <- pdImages pd]
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
-      cluster wins, then the first drawn (golem-driver ADR 0030) -}
-      uses = concatMap (reverse . filter (not . drawnAsMarks . guOutlineStatus) . pdUses) (reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]))
-      drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | u <- uses]
-      -- the first character drawn with each glyph of each font, in the order of the pages (golem-pdf ADR 0019)
-      -- the first character of the source drawn with each glyph of each font (golem-pdf ADR 0019)
-      firstUses = Map.fromListWith (\a b -> if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b) [((guRef u, guGlyph u), guAt u) | pd <- drawn, u <- pdUses pd, not (drawnAsMarks (guOutlineStatus u))]
+      cluster wins, then the first drawn (golem-driver ADR 0030),
+      each glyph drawn only after the first of its cluster embedded too (root ADR 0673),
+      and the first character of the source drawn with each glyph (golem-pdf ADR 0019),
+      collected per page in parallel (root ADR 0726) -}
+      (drawnGlyphsByFont, used, firstUses) = collectGlyphMaps drawn
       unicodeEntries = Map.map (Map.fromList . toUnicodeOf) drawnGlyphsByFont
-      -- Glyphs that carry no text are still drawn and belong in the subset (root ADR 0597).
-      used = Map.mapWithKey (\f gs -> Map.toList (Map.union (Map.findWithDefault Map.empty f unicodeEntries) (Map.fromList [(g, "") | (g, _, _) <- gs, g /= 0]))) drawnGlyphsByFont
       roleOf u =
         let look = guLook u
          in if maybe False (isLatin look . fst) (T.uncons (guText u)) then lkLatinFace look else lkFace look
-      roles = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- uses]
+      roles = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | pd <- drawn, u <- pdUses pd, not (drawnAsMarks (guOutlineStatus u))]
       -- the fonts and roles of the colour glyphs drawn as images (root ADR 0596)
       colourImages = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | pd <- drawn, u <- pdUses pd, ColouredGlyph ImageColour _ _ <- [guOutlineStatus u]]
-      -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
-      glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
       textEntries = unicodeEntries
       -- the PDF and its view from the fonts embedded (docs/adr ADR 0034)
