@@ -1,0 +1,3 @@
+view	total_chars	fullwidth	halfwidth	bar_text	bar_color	visual_overset_marker	frame_lines	story_lines	story_overflows	frame_overflows
+レイアウトビュー	12	9	3	残り：～1 行	青	なし	1	1	false	false
+レイアウトビュー	13	10	3	超過：～1 行	赤	枠末尾の赤いプラス	1	2	true	false

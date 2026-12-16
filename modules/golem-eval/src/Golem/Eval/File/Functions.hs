@@ -84,6 +84,7 @@ nameUses ctx is bs =
       DefList gs -> concat (concatMap dgDefs gs)
       FigureBlock f -> figCaption f
       FrameBlock _ inner -> inner
+      QuoteBlock inner -> inner
       _ -> []
     blockInlines (Block _ _ _ body) = case body of
       Paragraph _ xs -> xs
@@ -110,6 +111,7 @@ nameUses ctx is bs =
       Lang _ _ xs -> xs
       Resolved _ _ _ xs -> xs
       Distribute _ _ xs -> xs
+      Boxed _ _ xs -> xs
       Ruby _ _ a -> mapMaybe withRubyInline (raBase a)
       _ -> []
     withRubyInline :: InlineNoRuby -> Maybe Inline
@@ -152,6 +154,7 @@ fillKenten ctx = \case
   Lang s l xs -> Lang s l (map (fillKenten ctx) xs)
   Resolved s k l xs -> Resolved s k l (map (fillKenten ctx) xs)
   Distribute s w xs -> Distribute s w (map (fillKenten ctx) xs)
+  Boxed s w xs -> Boxed s w (map (fillKenten ctx) xs)
   i -> i
 
 -- | 'fillKenten' in the inlines of blocks.
@@ -164,6 +167,7 @@ fillKentenBlock ctx (Block sp l lang body) = Block sp l lang $ case body of
   DefList gs -> DefList [DefGroup (map (map f) ts) (map (map (fillKentenBlock ctx)) ds) | DefGroup ts ds <- gs]
   TableBlock t -> TableBlock t {tableCaption = map f <$> tableCaption t, tableHeader = map (map f) (tableHeader t), tableRows = map (map (map f)) (tableRows t)}
   FrameBlock name bs -> FrameBlock name (map (fillKentenBlock ctx) bs)
+  QuoteBlock bs -> QuoteBlock (map (fillKentenBlock ctx) bs)
   other -> other
   where
     f = fillKenten ctx

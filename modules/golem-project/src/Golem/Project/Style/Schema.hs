@@ -33,6 +33,7 @@ styleSchema =
       ("separators", NNamed (Just Separators) separatorNode),
       ("headings", NNamed Nothing headingNode),
       ("composition", compositionNode),
+      ("kinsoku-sets", NNamed (Just KinsokuSets) (NTable [(key, NArray str) | key <- ["start-add", "start-remove", "end-add", "end-remove"]])),
       ("numbers", NTable [("vertical", enum verticalValues), ("ref-page", enum refPageValues)]),
       ("emphasis", NRejected),
       ("notes", notesNode),
@@ -57,6 +58,8 @@ styleSchema =
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)
       ("frames", NNamed (Just Frames) frameNode),
+      -- where the text of a frame goes on (root ADR 0674)
+      ("frame-links", NNamed Nothing (NTable [("next", ref Frames), ("page-offset", int)])),
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),
@@ -71,7 +74,11 @@ styleSchema =
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
+      -- the named sets of columns (root ADR 0717)
+      ("column-sets", NNamed Nothing (NTable [("columns", int), ("column-gap", dim)])),
       ("code", codeNode),
+      -- the format of the galley alone (root ADR 0662)
+      ("galley", NTable [("paper", enum (map fst pageSizes)), ("writing-mode", enum ["horizontal", "vertical"]), ("columns", int), ("font-size-pt", numberNode), ("line-height-pt", numberNode), ("margin-mm", NArray numberNode), ("redline-width-mm", numberNode), ("redline-gap-mm", numberNode)]),
       ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)]),
       -- the quotation marks of [q] by primary language (root ADR 0631)
       ("quotes", NNamed Nothing (NArray str))
@@ -102,25 +109,29 @@ styleSchema =
         ]
     headingNode =
       NTable
-        [ ("paragraph-style", ref ParaStyles),
-          ("font", ref FontRoles),
-          ("size", dim),
-          ("number", str),
-          ("number-title-separator", str),
-          ("title-format", str),
-          ("page-break", enum pageBreakValues),
-          ("block-align", enum (map fst headingBlockAlignValues)),
-          ("lines", int),
-          -- retired (golem-driver ADR 0014): G03019
-          ("running-head", NRejected),
-          ("rule-before", ruleOrFalseNode),
-          ("rule-after", ruleOrFalseNode)
-        ]
+        ( [ ("paragraph-style", ref ParaStyles),
+            ("font", ref FontRoles),
+            ("size", dim),
+            ("number", str),
+            ("number-title-separator", str),
+            ("title-format", str),
+            ("page-break", enum pageBreakValues),
+            ("block-align", enum (map fst headingBlockAlignValues)),
+            ("lines", int),
+            -- retired (golem-driver ADR 0014): G03019
+            ("running-head", NRejected),
+            ("rule-before", ruleOrFalseNode),
+            ("rule-after", ruleOrFalseNode)
+          ]
+            -- the box (root ADR 0720)
+            <> boxNodes
+        )
     compositionNode =
       NTable
         [ ("keep-parts", enum keepPartsValues),
           ("kinsoku", enum kinsokuValues),
           ("nested-kagi", enum nestedKagiValues),
+          ("kinsoku-set", kinsokuChoiceNode),
           ("hanging-punctuation", bool),
           ( "ruby",
             NTable
@@ -282,7 +293,11 @@ charStyleNode =
              ("features", features),
              ("position", enum (map fst P.positionValues)),
              ("underline", decorationNode),
-             ("strikethrough", decorationNode)
+             ("strikethrough", decorationNode),
+             -- the box of a regex style (root ADR 0661)
+             ("box", enum (map fst charBoxValues)),
+             ("inner-tracking", int),
+             ("box-width", numberNode)
            ]
     )
 
@@ -301,6 +316,9 @@ decorationNode =
           ("color", ref Swatches)
         ]
     ]
+
+kinsokuChoiceNode :: Node
+kinsokuChoiceNode = NEither [enum ["none"], ref KinsokuSets]
 
 -- | [paragraph-styles.<name>].
 paraStyleNode :: Node
@@ -323,6 +341,7 @@ paraStyleNode =
         ("end-indent", dim),
         ("regex-styles", NArray regexStyleNode),
         ("aki-set", ref AkiSets),
+        ("kinsoku-set", kinsokuChoiceNode),
         ("keep-with-next", int),
         ("keep-all-lines", bool),
         ("keep-first-lines", int),
@@ -340,15 +359,8 @@ paraStyleNode =
         ("fit-characters", int)
       ]
         <> featureNodes
-        <> [ ("background", NEither [ref Swatches, NValue LFalse]),
-             ("padding", dim),
-             ("border", NEither [ref Swatches, NValue LFalse]),
-             ("border-width", dim),
-             -- the box (docs/adr/0271)
-             ("border-style", enum ["solid", "dashed", "dotted"]),
-             ("border-radius", dim),
-             ("border-sides", NArray (enum boxSideValues)),
-             ("rule-before", ruleOrFalseNode),
+        <> boxNodes
+        <> [ ("rule-before", ruleOrFalseNode),
              ("rule-after", ruleOrFalseNode),
              ("features", features)
            ]
@@ -360,7 +372,7 @@ adjustOrderNode = NArray (NEither [enum adjustPlaceNames, NArray (enum adjustPla
 
 -- | One regex style of a paragraph style (docs/adr ADR 0015).
 regexStyleNode :: Node
-regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles)]
+regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles), ("box", enum (map fst charBoxValues)), ("box-width", numberNode)]
 
 -- | The keys of one named separator (root ADR 0398).
 separatorNode :: Node
@@ -377,6 +389,18 @@ separatorNode =
       ("function", str),
       ("command", str)
     ]
+
+-- | The keys of 'boxKeysOf': the box of a paragraph style (docs/adr/0271) or a heading (root ADR 0720).
+boxNodes :: [(Text, Node)]
+boxNodes =
+  [ ("background", NEither [ref Swatches, NValue LFalse]),
+    ("padding", dim),
+    ("border", NEither [ref Swatches, NValue LFalse]),
+    ("border-width", dim),
+    ("border-style", enum ["solid", "dashed", "dotted"]),
+    ("border-radius", dim),
+    ("border-sides", NArray (enum boxSideValues))
+  ]
 
 -- | The keys of 'featureKeysOf'.
 featureNodes :: [(Text, Node)]

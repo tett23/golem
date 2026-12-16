@@ -16,7 +16,7 @@ import Data.Either (partitionEithers, rights)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ord (Down (..))
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -24,12 +24,16 @@ import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
-import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
+import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
+import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Cli.Migrate (listRules, migrateCommand)
+import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
+import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
+import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
@@ -44,16 +48,16 @@ import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Lower (concealedSource)
-import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
+import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
-import Golem.Project.Files (diskFiles)
+import Golem.Project.Files (Files, diskFiles)
 import Golem.Project.Manifest (Manifest (..), PdfOutputName, PluginDecl (..), PluginSource (..), parseManifest, pdfOutputName, pdfOutputNameText)
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
 import Golem.Project.Style.Checks (styleNotices)
 import Golem.Project.Style.Fonts (loadStyle)
-import Golem.Project.Style.Types (Composition (..), Style (..), defaultStyle)
+import Golem.Project.Style.Types (Composition (..), KinsokuChoice (..), KinsokuSet (..), ParaStyleDef (..), Style (..), defaultStyle, paraStyle, resolveKinsokuSet)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.ShowTree (showTree)
@@ -76,16 +80,17 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath)
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
-  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format
+  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath)
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
+  | Cover FilePath CoverOutput
   | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportMarkdown FilePath FilePath
@@ -93,7 +98,7 @@ data Command
   | EmetRepl
   | Lsp
   | Explain [T.Text]
-  | Kinsoku (Maybe FilePath)
+  | Kinsoku (Maybe FilePath) Int Bool
   | Svg FilePath SvgMode Format
 
 main :: IO ()
@@ -269,10 +274,10 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
-        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
+        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
           ( subparser
@@ -296,13 +301,14 @@ commands =
               )
           )
           "外部の原稿と書誌を取り込む"
+        <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
         <> cmd "inspect" (Inspect <$> strArgument (metavar "FILE") <*> inspectAsOpt) "ファイルの CST、AST、IR を表示する"
         <> cmd "explain" (Explain <$> many (strArgument (metavar "CODE..."))) "診断のコードの説明を表示する"
         <> cmd "svg" svgOptions "原稿の図形を単体の SVG に書き出す"
-        <> cmd "kinsoku" (Kinsoku <$> optional (strArgument (metavar "PATH"))) "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
+        <> cmd "kinsoku" kinsokuOptions "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
@@ -335,11 +341,27 @@ svgOptions =
             (Nothing, True, Just dir) | standalone && isNothing output -> SvgFigures dir
             _ -> SvgInvalid "--figure LABEL [-o FILE] または --figures --out-dir DIR を指定します。単体の図形を出力する引数とは組み合わせられません"
 
+-- | golem kinsoku [PATH] [--schema 1|2] [--snapshot-stdin] (root ADR 0417, root ADR 0675).
+kinsokuOptions :: Parser Command
+kinsokuOptions =
+  Kinsoku
+    <$> optional (strArgument (metavar "PATH" <> help "プロジェクトを探す起点（既定は現在のディレクトリ）"))
+    <*> option (choice "版" [("1", 1), ("2", 2)]) (long "schema" <> value 1 <> metavar "1|2" <> help "出力する JSON の版（既定は 1）")
+    <*> switch (long "snapshot-stdin" <> help "標準入力の変更を重ねる（版 2 のみ）")
+
 bibtexOptions :: Parser Command
 bibtexOptions =
   ImportBibtex
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
+
+coverOptions :: Parser Command
+coverOptions =
+  Cover
+    <$> strArgument (metavar "CONFIG")
+    <*> ( flag' CoverPlanOnly (long "plan" <> help "寸法と加工指定を標準出力に表示する")
+            <|> (CoverFiles <$> strOption (long "output" <> metavar "DIR" <> help "PDF と加工情報を新しいディレクトリに書く"))
+        )
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -385,17 +407,24 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage ktav -> case (approved, stage) of
-    (False, Nothing) -> do
-      enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
-      if enabled
-        then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose})
-        else report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
-    (True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
-    _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley
+    | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
+    | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
+    | (True, shown, file) <- galley -> withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file)}) "." (WriteTargets [] False) profile marks quiet verbose
+    | snapshot -> buildSnapshot tgs profile marks quiet verbose fmt sourceMap
+    | otherwise -> case (approved, stage) of
+        (False, Nothing) -> do
+          enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
+          if enabled
+            then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose})
+            else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+        (True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
+        _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
-  Preflight rules target marks fmt -> preflightRun rules target marks fmt
+  Preflight rules target marks fmt publication
+    | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
+    | otherwise -> withPublication fmt publication $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -411,12 +440,13 @@ run = \case
   Fmt check files -> formatFiles check files
   Migrate _ _ True _ -> listRules
   Migrate rules check False files -> migrateCommand putHuman rules check files
+  Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportMarkdown input output -> MarkdownImport.run putHuman input output
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
-  Kinsoku path -> kinsoku (fromMaybe "." path)
+  Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
   Svg file mode format -> svgRun file mode format
 
 -- | One versioned exchange before any output is written (root ADR 0591).
@@ -553,12 +583,31 @@ report fmt r = do
     Human -> putHuman (brSources r) ds >> pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
     Json -> let (code, text) = jsonResult r in TIO.hPutStr stderr text >> pure code
 
+-- | --publication FILE of golem build and golem preflight (root ADR 0664).
+publicationOpt :: Parser (Maybe FilePath)
+publicationOpt = optional (strOption (long "publication" <> metavar "FILE" <> help "出版プロファイルを指定し、固定した入力を照合する"))
+
+{- | The inputs of a publication file, or the project's own without one
+(root ADR 0664). A publication that does not resolve, or whose inputs
+differ from publication.lock.json, is reported and nothing is built.
+-}
+withPublication :: Format -> Maybe FilePath -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
+withPublication fmt publication k = case publication of
+  Nothing -> k (PublicationInputs id Nothing)
+  Just file ->
+    loadPublication "." file >>= \case
+      Left (ds, sources) -> report fmt (BuildResult ds sources [])
+      Right inputs -> k inputs
+
+refuseOptions :: T.Text -> IO ExitCode
+refuseOptions why = TIO.hPutStrLn stderr why >> pure (ExitFailure 2)
+
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
-preflightRun rules target marks fmt = do
-  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks}
+preflightRun :: Maybe FilePath -> (Files -> Files) -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
+preflightRun rules files target marks fmt = do
+  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = files}
   let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
       formatSummary = case target of
         Nothing -> "PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。"
@@ -677,39 +726,110 @@ inspect path mode =
       putHuman sources (dropInfo ds)
       pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
 
+{- | golem build --galley, --show-redlines and --galley-redlines FILE (root
+ADR 0662): each only with the one before it, and the galley alone.
+-}
+galleyOpts :: Parser (Bool, Bool, Maybe FilePath)
+galleyOpts =
+  (,,)
+    <$> switch (long "galley" <> help "[galley] を反映したゲラの PDF と対応表を build/galley に書く")
+    <*> switch (long "show-redlines" <> help "ゲラの欄外に未解決の赤字を載せる")
+    <*> optional (strOption (long "galley-redlines" <> metavar "FILE" <> help "指定した JSON の赤字だけをゲラに載せる"))
+
+-- | Why the options of the galley are refused (root ADR 0662), exit code 2.
+galleyRefusal :: [Target] -> Bool -> Bool -> (Bool, Bool, Maybe FilePath) -> Maybe T.Text
+galleyRefusal tgs sourceMap snapshot (galley, shown, file)
+  | shown && not galley = Just "--show-redlines は --galley と使います"
+  | isJust file && not (galley && shown) = Just "--galley-redlines は --galley と --show-redlines と使います"
+  | galley && not (null tgs) = Just "--galley は --target と使えません"
+  | galley && sourceMap = Just "--galley は対応表を必ず書くので --source-map と使えません"
+  | galley && snapshot = Just "--galley は --snapshot-stdin と使えません"
+  | otherwise = Nothing
+
+{- | golem build --snapshot-stdin (root ADR 0674): a trial build of the PDF
+in dev that reads the unsaved files of standard input before the disk
+(root ADR 0675), each diagnostic with the revision of the input as its
+fact revision. With prod, or with targets other than --target pdf alone,
+it is refused: 2; a snapshot that cannot be read is 1.
+-}
+buildSnapshot :: [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
+buildSnapshot tgs profile marks quiet verbose fmt sourceMap
+  | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
+  | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
+  | otherwise =
+      BS.getContents >>= \bytes -> case parseSnapshot bytes of
+        Left why -> refuse 1 why
+        Right snap -> do
+          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+          let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
+          report fmt r {brDiagnostics = map revision (brDiagnostics r)}
+  where
+    refuse code why = TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure code)
+
 {- | golem kinsoku (root ADR 0417): the kinsoku and the hanging punctuation
 of the nearest project upwards from the path, resolved from its style.toml
 alone, as one line of JSON on stdout. Without a project, the defaults and a
 null project. An error of style.toml writes its diagnostics, at the absolute
-path of style.toml, and nothing on stdout: 1.
+path of style.toml, and nothing on stdout: 1. Schema 2 (root ADR 0675) adds
+the named kinsoku sets, the choice of the book and of each paragraph style
+and the additions and removals they resolve to; with --snapshot-stdin, the
+unsaved files of standard input are read before the disk and the revision
+is given back.
 -}
-kinsoku :: FilePath -> IO ExitCode
-kinsoku path =
-  startDirectory path >>= findProjectRoot >>= \case
-    Nothing -> json Nothing (stComposition defaultStyle)
-    Just root -> do
-      let file = root </> "style.toml"
-          fid = FileId 0
-      exists <- doesFileExist file
-      bytes <- if exists then Just <$> BS.readFile file else pure Nothing
-      let sources = Map.singleton fid (maybe (SourceInfo file (mkLineIndex "")) (readInfo file) bytes)
-          -- style.toml passes the reading stage first, as in evaluateProject
-          text = first rfDiagnostics (traverse (readSourceFile fid file) bytes)
-      case text >>= \t -> (t,) <$> loadStyle fid t of
-        Left ds -> putHuman sources ds >> pure (ExitFailure 1)
-        Right (t, resolved) -> do
-          putHuman sources (maybe [] (styleNotices fid) t)
-          json (Just root) (stComposition resolved)
+kinsoku :: FilePath -> Int -> Bool -> IO ExitCode
+kinsoku path schema useSnapshot
+  | useSnapshot && schema /= 2 = refuse 2 "--snapshot-stdin は --schema 2 と使います"
+  | otherwise = do
+      snapshot <- if useSnapshot then Just . parseSnapshot <$> BS.getContents else pure Nothing
+      case sequence snapshot of
+        Left why -> refuse 1 why
+        Right snap ->
+          startDirectory path >>= findProjectRoot >>= \case
+            Nothing -> json snap Nothing defaultStyle
+            Just root -> do
+              let file = root </> "style.toml"
+                  fid = FileId 0
+              bytes <- readSnapshotFile snap root file
+              let sources = Map.singleton fid (maybe (SourceInfo file (mkLineIndex "")) (readInfo file) bytes)
+                  -- style.toml passes the reading stage first, as in evaluateProject
+                  text = first rfDiagnostics (traverse (readTomlFile fid file) bytes)
+              case text >>= \t -> (t,) <$> loadStyle fid t of
+                Left ds -> putHuman sources ds >> pure (ExitFailure 1)
+                Right (t, resolved) -> do
+                  putHuman sources (maybe [] (styleNotices fid) t)
+                  json snap (Just root) resolved
   where
-    json root c = do
+    -- a usage error is 2, a snapshot that cannot be read 1
+    refuse code why = TIO.hPutStrLn stderr ("golem kinsoku: " <> why) >> pure (ExitFailure code)
+    json snap root st = do
+      let c = stComposition st
+          field k v = jsonString k <> ":" <> v
+          object fs = "{" <> T.intercalate "," [field k v | (k, v) <- fs] <> "}"
+          list xs = "[" <> T.intercalate "," (map jsonString xs) <> "]"
+          delta d = object [("start-add", list (ksStartAdd d)), ("start-remove", list (ksStartRemove d)), ("end-add", list (ksEndAdd d)), ("end-remove", list (ksEndRemove d))]
+          choiceOf = \case
+            InheritKinsoku -> object [("kind", "\"inherit\"")]
+            ResetKinsoku -> object [("kind", "\"none\"")]
+            NamedKinsoku n -> object [("kind", "\"named\""), ("name", jsonString n)]
+          composition1 = [("kinsoku", if compKinsokuStrict c then "\"strict\"" else "\"loose\""), ("hangingPunctuation", if compHanging c then "true" else "false")]
+          paragraph name = case paraStyle st (Just name) of
+            Just p -> object [("choice", choiceOf (psKinsokuSet p)), ("effective", delta (resolveKinsokuSet st (psKinsokuSet p)))]
+            Nothing -> object [("choice", choiceOf InheritKinsoku), ("effective", delta (resolveKinsokuSet st InheritKinsoku))]
+          projectField = ("project", maybe "null" (jsonString . T.pack) root)
       TIO.putStr $
-        "{\"schema\":1,\"project\":"
-          <> maybe "null" (jsonString . T.pack) root
-          <> ",\"composition\":{\"kinsoku\":"
-          <> (if compKinsokuStrict c then "\"strict\"" else "\"loose\"")
-          <> ",\"hangingPunctuation\":"
-          <> (if compHanging c then "true" else "false")
-          <> "}}\n"
+        ( if schema == 2
+            then
+              object
+                [ ("schema", "2"),
+                  ("revision", maybe "null" (T.pack . show . snapRevision) snap),
+                  projectField,
+                  ("composition", object (composition1 <> [("kinsokuSet", choiceOf (compKinsokuSet c)), ("effective", delta (resolveKinsokuSet st InheritKinsoku))])),
+                  ("sets", object [(n, delta d) | (n, d) <- Map.toAscList (stKinsokuSets st)]),
+                  ("paragraphs", object [(n, paragraph n) | n <- Map.keys (stParaStyles st)])
+                ]
+            else object [("schema", "1"), projectField, ("composition", object composition1)]
+        )
+          <> "\n"
       pure ExitSuccess
 
 {- | Where golem kinsoku starts to look for the project (root ADR 0417): the

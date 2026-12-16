@@ -44,13 +44,17 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Driver
+                    Golem.Driver.Galley
                     Golem.Driver.Html
                     Golem.Driver.PageMap
+                    Golem.Driver.Publication
+                    Golem.Driver.RegexMatches
                     Golem.Driver.Svg
                     Golem.Driver.Version
                     Golem.Driver.Version.Embedded
   other-modules:    Golem.Driver.FontApproval
                     Golem.Driver.FontEmbedding
+                    Golem.Driver.LayoutMap
                     Golem.Driver.PageMap.Alignment
   build-depends:
     , aeson         >=2.2 && <2.3
@@ -78,11 +82,17 @@ library
     , golem-syntax
     , golem-text
     , golem-typeset
+    , golem-unicode
     , temporary     >=1.3  && <1.4
     , text          >=2.0  && <2.2
     , vector        >=0.13 && <0.14
   default-language: GHC2021
-  if !arch(wasm32)
+  -- the lock of the project directory: LockFileEx on Windows (root ADR
+  -- 0668), flock elsewhere
+  if os(windows)
+    c-sources:     cbits/output_lock_windows.c
+    build-depends: Win32 >=2.13 && <2.15
+  elif !arch(wasm32)
     c-sources:     cbits/output_lock.c
     build-depends: unix >=2.8 && <3
   -- golem new, only with the plugins (docs/adr/0199, root ADR 0434)
@@ -170,6 +180,7 @@ test-suite golem-driver-pdf-test
     FontInstanceSpec
     FrameImagesSpec
     FrameWritingModeSpec
+    GalleySnapshotSpec
     GutterFramesSpec
     KaomojiAaEmojiSpec
     KunojiSpec
@@ -186,6 +197,9 @@ test-suite golem-driver-pdf-test
     PlatesSpec
     PopplerSpec
     PunctuationWidthSpec
+    QuoteSpec
+    RedlinesSpec
+    RegexBoxSpec
     ScriptsSpec
     SpecimenGeometrySpec
     Support
@@ -215,6 +229,7 @@ test-suite golem-driver-page-test
     CaptionSidenoteIndentSpec
     CaptionSidenoteParagraphsSpec
     ChapterNotesSpec
+    CrlfSpec
     EndnotesSpec
     CompressedNoteMarksSpec
     FigureSpec
@@ -222,9 +237,10 @@ test-suite golem-driver-page-test
     FitCharactersSpec
     FillDistributeSpec
     DropCapsSpec
+    FrameLinksSpec
     FramesSpec
     FrameAlignSpec
-    FrameAlignSpec
+    HeadingBoxesSpec
     HeadingLevelsSpec
     KeepBookPartsSpec
     KeepOptionsSpec
@@ -289,12 +305,14 @@ test-suite golem-driver-output-test
     GenericFontsSpec
     HtmlSyntaxBuildSpec
     InMemorySpec
+    ColumnSetsSpec
     IndexColumnsSpec
     IndexRangeSpec
     InsideLinksSpec
     ManualEmetSpec
     MarkdownTargetSpec
     OutputGoldenSpec
+    OutputFormatsSpec
     ReferencesSpec
     Support
     TableCaptionsSpec
@@ -328,6 +346,7 @@ test-suite golem-driver-cli-test
     HalftoneDriverSpec
     ImportGraphSpec
     NumberUnitBuildSpec
+    PublicationSpec
     PathDrawingSpec
     PdfProgramSpec
     SecuritySpec

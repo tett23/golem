@@ -7,6 +7,7 @@ import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
 import Control.Monad (forM_)
+import CoverSpec (coverTests)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
@@ -20,13 +21,17 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
+import FrameSnapshotSpec (frameSnapshotTests)
+import GalleySpec (galleyTests)
 import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneSpec (halftoneTests)
+import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
+import LayoutMapSpec (layoutMapTests)
 import LocaleSpec (localeTests)
 import MarkdownImportSpec (markdownImportTests)
 import MigrateSpec (migrateTests)
@@ -115,6 +120,26 @@ versionTests =
       exitsWith (ExitFailure 2) ["build", "--version"]
     ]
 
+{- | --publication of golem build and golem preflight (root ADR 0664): the
+help, and an option without its value or misspelt is refused.
+-}
+publicationHelpTests :: TestTree
+publicationHelpTests =
+  testGroup
+    "root_adr0664_a1_help"
+    ( concat
+        [ [ testCase ("golem " <> command <> " --help shows --publication") $ do
+              (code, out, _) <- golemSplit [command, "--help"]
+              code @?= ExitSuccess
+              assertBool out (("golem " <> command) `isInfixOf` out && "[--publication FILE]" `isInfixOf` out)
+              assertBool out ("--publication FILE" `isInfixOf` out && "出版プロファイルを指定し、固定した入力を照合する" `isInfixOf` out),
+            exitsWith (ExitFailure 2) [command, "--publication"],
+            exitsWith (ExitFailure 2) [command, "--publicaton", "publication.toml"]
+          ]
+        | command <- ["build", "preflight"]
+        ]
+    )
+
 messages :: [(String, [String])]
 messages =
   [ ("help", ["--help"]),
@@ -175,6 +200,7 @@ tests =
                ]
         ),
       versionTests,
+      publicationHelpTests,
       testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $ withSystemTempDirectory "golem-cli" $ \tmp -> do
         writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
         (code, _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "--check", "a.gm"]) {cwd = Just tmp} ""
@@ -199,6 +225,7 @@ tests =
       fmtTableTests,
       fmtRubyTests,
       migrateTests,
+      coverTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,
@@ -213,6 +240,10 @@ tests =
       halftoneTests,
       kinsokuTests,
       markdownImportTests,
+      kinsokuSetsTests,
+      frameSnapshotTests,
+      galleyTests,
+      layoutMapTests,
       cffRandomTests,
       localeTests,
       rtsTests,

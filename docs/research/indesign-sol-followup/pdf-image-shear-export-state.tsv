@@ -1,0 +1,12 @@
+field	value
+before_sampling	BICUBIC_DOWNSAMPLE
+sampling_ppi	300
+threshold_ppi	450
+trial_sampling	NONE
+shear30	ok
+shear60	ok
+shear_x	ok
+shear_xy	ok
+wide_shear	ok
+after_sampling	BICUBIC_DOWNSAMPLE
+after_crop	CROP_CONTENT_VISIBLE_LAYERS

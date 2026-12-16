@@ -1,0 +1,17 @@
+@nonumber
+## 第4章の解答
+
+@style answer
+問 4.1　[code: ab\|cd*] は、[code: \|] が最上段で式を割るので、根が二つの枝を持つ [code: Alt] になる。一つめの枝は [code: Concat] で子が [code: Literal('a')] と [code: Literal('b')]、二つめの枝は [code: Concat] で子が [code: Literal('c')] と [code: Repeat { min: 0, max: None }]（その子が [code: Literal('d')]）である。[code: (ab\|c)d*] は、根が [code: Concat] で、子は [code: Group { index: Some(1) }] と [code: Repeat]（その子が [code: Literal('d')]）の二つになる。群の中身は、[code: Concat(a, b)] と [code: Literal('c')] を枝に持つ [code: Alt] である。
+
+@style answer
+問 4.2　[code: {] の次が数字でないので、[code: bounds] は量指定子がないと答え、[code: {]、[code: ,]、[code: 3]、[code: }] はどれも文字になる。木は [code: a]、[code: {]、[code: ,]、[code: 3]、[code: }] の五つの [code: Literal] を並べた [code: Concat] である。[code: {,3}] を「0 回以上 3 回以下」と読むには、[code: bounds] の [code: {] の条件を「次が数字か、次が [code: ,] でその次が数字」に広げ、[code: counted] の先頭で次の文字が [code: ,] なら [code: min] を 0 にして数を読まないようにすればよい。
+
+@style answer
+問 4.3　本書のパーサーは開き括弧の順に数えるので、外側の群が 1 番、[code: (a)] が 2 番、[code: (b)] が 3 番になり、[code: \\3] は [code: (b)] を指す。中身を読み終えてから番号を振ると、先に閉じる [code: (a)] が 1 番、[code: (b)] が 2 番、外側の群が 3 番になり、[code: \\3] は外側の群を指す。同じパターンが数え方しだいで別の意味になるので、数え方は Perl や PCRE と揃えておく必要がある。
+
+@style answer
+問 4.4　[code: group] の先頭で、開き括弧の位置 [code: let open = self.pos - 1;] を覚えておく（[code: atom] が [code: (] を読んだ直後に呼ばれるので、一つ前が開き括弧である）。閉じ括弧がないときに [code: self.error(…)] の代わりに [code: self.error_at(open, …)] を返せば、[code: (ab] の誤りは位置 0 で報告される。本文のテストは位置 3 を確かめているので、テストも合わせて直す。
+
+@style answer
+問 4.5　この集合を [italic: R] とし、正規だと仮定してポンピング補題の [italic: p] を取る。[italic: w] = ([style sup: p]a)[style sup: p]（開き括弧 [italic: p] 個、a、閉じ括弧 [italic: p] 個）は正しい正規表現なので [italic: R] に属し、長さは [italic: p] 以上である。|[italic: xy]| ≤ [italic: p] より、[italic: y] は先頭の開き括弧の並びの中にあり、[italic: y] = ([style sup: k]（[italic: k] ≥ 1）である。[italic: i] = 0 とした [italic: xz] は開き括弧が [italic: p] − [italic: k] 個、閉じ括弧が [italic: p] 個で、括弧の対応が取れないので [italic: R] に属さない。これは補題に反するので、[italic: R] は正規でない。

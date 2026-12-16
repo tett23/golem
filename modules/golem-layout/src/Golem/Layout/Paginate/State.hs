@@ -109,6 +109,8 @@ data St = St
     sSections :: ![(Int, Int)],
     -- | the set of columns in effect, its first line on this page (docs/adr ADR 0025)
     sSet :: !ColumnSet,
+    -- | the set of columns outside the index, from line 0 (root ADR 0717)
+    sOuter :: !ColumnSet,
     -- | footnote lines that every column of the set leaves at the foot of this page
     sReserved :: !Int,
     -- | the rules placed in the column (golem-driver ADR 0027)
@@ -156,7 +158,7 @@ data St = St
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int

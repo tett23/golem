@@ -1,0 +1,8 @@
+pub positive :: {k :: Int | k > 0} -> Int
+positive k = k
+
+pub ok :: Int
+ok = positive 3
+
+pub bad :: Int
+bad = positive 0

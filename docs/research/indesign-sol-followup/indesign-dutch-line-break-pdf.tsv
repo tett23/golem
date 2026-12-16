@@ -1,0 +1,39 @@
+page	sample	auto	width_pt	dom_source_lines	overset	pdf_page	pdfkit_source_lines	pdfkit_text_hex
+1	creeren	true	20	cre|ëren	false	1	cre|ëren	0063,0072,0065|00EB,0072,0065,006E
+2	creeren	true	22	creë|ren	false	2	creë|ren	0063,0072,0065,00EB|0072,0065,006E
+3	creeren	true	75	creëren	false	3	creëren	0063,0072,0065,00EB,0072,0065,006E
+4	creeren-manual	true	20	cre­|ëren	false	4	cre|ëren	0063,0072,0065|00EB,0072,0065,006E
+5	creeren-manual	true	75	cre­ëren	false	5	cre­ëren	0063,0072,0065,00AD,00EB,0072,0065,006E
+6	cafeetje	true	15	ca|fee|tje	false	6	ca|fee|tje	0063,0061|0066,0065,0065|0074,006A,0065
+7	cafeetje	true	20	ca|fee|tje	false	7	ca|fee|tje	0063,0061|0066,0065,0065|0074,006A,0065
+8	cafeetje	true	24	cafee|tje	false	8	cafee|tje	0063,0061,0066,0065,0065|0074,006A,0065
+9	cafeetje	true	75	cafeetje	false	9	cafeetje	0063,0061,0066,0065,0065,0074,006A,0065
+10	ministeriele	true	17	mi|nis|te|rië|le	false	10	mi|nis|te|rië|le	006D,0069|006E,0069,0073|0074,0065|0072,0069,00EB|006C,0065
+11	ministeriele	true	19	mi|nis|teri|ële	false	11	mi|nis|teri|ële	006D,0069|006E,0069,0073|0074,0065,0072,0069|00EB,006C,0065
+12	ministeriele	true	20	mi|nis|teri|ële	false	12	mi|nis|teri|ële	006D,0069|006E,0069,0073|0074,0065,0072,0069|00EB,006C,0065
+13	ministeriele	true	24	mi|nis|terië|le	false	13	mi|nis|terië|le	006D,0069|006E,0069,0073|0074,0065,0072,0069,00EB|006C,0065
+14	ministeriele	true	25	mi|niste|riële	false	14	mi|niste|riële	006D,0069|006E,0069,0073,0074,0065|0072,0069,00EB,006C,0065
+15	ministeriele	true	28	minis|teriële	false	15	minis|teriële	006D,0069,006E,0069,0073|0074,0065,0072,0069,00EB,006C,0065
+16	ministeriele	true	36	ministe|riële	false	16	ministe|riële	006D,0069,006E,0069,0073,0074,0065|0072,0069,00EB,006C,0065
+17	ministeriele	true	43	ministeri|ële	false	17	ministeri|ële	006D,0069,006E,0069,0073,0074,0065,0072,0069|00EB,006C,0065
+18	ministeriele	true	75	ministeriële	false	18	ministeriële	006D,0069,006E,0069,0073,0074,0065,0072,0069,00EB,006C,0065
+19	pianootje	true	17	pia|noo|tje	false	19	pia|noo|tje	0070,0069,0061|006E,006F,006F|0074,006A,0065
+20	pianootje	true	20	pia|noo|tje	false	20	pia|noo|tje	0070,0069,0061|006E,006F,006F|0074,006A,0065
+21	pianootje	true	24	pia|noot|je	false	21	pia|noot|je	0070,0069,0061|006E,006F,006F,0074|006A,0065
+22	pianootje	true	28	pia|nootje	false	22	pia|nootje	0070,0069,0061|006E,006F,006F,0074,006A,0065
+23	pianootje	true	31	pianoo|tje	false	23	pianoo|tje	0070,0069,0061,006E,006F,006F|0074,006A,0065
+24	pianootje	true	75	pianootje	false	24	pianootje	0070,0069,0061,006E,006F,006F,0074,006A,0065
+25	koosjer	true	20	koo|sjer	false	25	koo|sjer	006B,006F,006F|0073,006A,0065,0072
+26	koosjer	true	75	koosjer	false	26	koosjer	006B,006F,006F,0073,006A,0065,0072
+27	creeren	false	20	creëren	true	27		
+28	creeren	false	75	creëren	false	28	creëren	0063,0072,0065,00EB,0072,0065,006E
+29	creeren-manual	false	20	cre­|ëren	false	29	cre|ëren	0063,0072,0065|00EB,0072,0065,006E
+30	creeren-manual	false	75	cre­ëren	false	30	cre­ëren	0063,0072,0065,00AD,00EB,0072,0065,006E
+31	cafeetje	false	20	cafeetje	true	31		
+32	cafeetje	false	75	cafeetje	false	32	cafeetje	0063,0061,0066,0065,0065,0074,006A,0065
+33	ministeriele	false	20	ministeriële	true	33		
+34	ministeriele	false	75	ministeriële	false	34	ministeriële	006D,0069,006E,0069,0073,0074,0065,0072,0069,00EB,006C,0065
+35	pianootje	false	20	pianootje	true	35		
+36	pianootje	false	75	pianootje	false	36	pianootje	0070,0069,0061,006E,006F,006F,0074,006A,0065
+37	koosjer	false	20	koosjer	true	37		
+38	koosjer	false	75	koosjer	false	38	koosjer	006B,006F,006F,0073,006A,0065,0072

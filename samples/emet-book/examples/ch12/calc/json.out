@@ -1,0 +1,6 @@
+{"seed":7,"jobs":1,"passed":4,"failed":1}
+{"test_id":"main/calc/adds","outcome":"pass"}
+{"test_id":"main/calc/clamps","outcome":"fail"}
+{"test_id":"main/add commutes","outcome":"pass"}
+{"test_id":"main/clamp non-negative","outcome":"pass"}
+{"test_id":"main/doctest/line_7","outcome":"pass"}

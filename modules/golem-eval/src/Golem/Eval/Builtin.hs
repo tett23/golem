@@ -98,6 +98,8 @@ data BuiltinInline
   | BFontFallback
   | BOutline
   | BHide
+  | -- | a kana with a voiced sound mark (root ADR 0673)
+    BDakuten
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -135,6 +137,7 @@ builtinName = \case
   BFontAxes -> "font-axes"
   BFontFallback -> "font-fallback"
   BOutline -> "outline"
+  BDakuten -> "dakuten"
   BLink -> "link"
   BLang -> "lang"
   BQuote -> "q"
@@ -266,6 +269,7 @@ inlineSignature = \case
   BFontAxes -> signature none ["instance", "axes"] OneSlot
   BFontFallback -> signature none ["pdf", "html", "epub"] OneSlot
   BOutline -> signature none [] OneSlot
+  BDakuten -> plain
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BQuote -> signature (Arguments [] ["marks"] Nothing) [] OneSlot
@@ -328,6 +332,8 @@ data OverridableBlock
     BlockPath
   | -- | root ADR 0530
     BlockMaster
+  | -- | root ADR 0717
+    BlockColumns
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 overridableBlockName :: OverridableBlock -> Text
@@ -352,6 +358,7 @@ overridableBlockName = \case
   BlockEndnote -> "endnote"
   BlockPath -> "path"
   BlockMaster -> "master"
+  BlockColumns -> "columns"
 
 -- | The overridable block command of a name, the inverse of 'overridableBlockName'.
 parseOverridableBlock :: Text -> Maybe OverridableBlock
@@ -430,6 +437,7 @@ blockSignatures =
       ("endnote", body (required "name") []),
       ("path", keywords ["d", "unit", "x-from", "fill"]),
       ("master", required "name"),
+      ("columns", optional "name"),
       ("import", signature (Arguments ["path", "import"] [] (Just "import"))),
       ("set", signature (Arguments ["name", "value"] [] Nothing)),
       ("channel", withKeywords (required "name") ["style"]),

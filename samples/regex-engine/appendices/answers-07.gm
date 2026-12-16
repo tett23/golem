@@ -1,0 +1,20 @@
+@nonumber
+## 第7章の解答
+
+@style answer
+問 7.1　(1) a* も b* も空文字列に一致するので、連結も真である。(2) (a|ε) は真だが、b は偽なので、連結は偽である。(3) (ab)* が真なので、和は真である。
+
+@style answer
+問 7.2　S = (ab|b) と書くと r = S*a である。∂[style sub: a] S = b、∂[style sub: b] S = ε なので、∂[style sub: a] r = bS*a | ε、∂[style sub: b] r = S*a = r となる。さらに ∂[style sub: ab] r = ∂[style sub: b](bS*a | ε) = S*a = r である。∂[style sub: a](bS*a | ε) は ∅ なので、DFA は r（開始）、bS*a | ε（受理）、∅ の 3 状態で、r は a で bS*a | ε へ、b で r へ移り、bS*a | ε は a で ∅ へ、b で r へ移る。
+
+@style answer
+問 7.3　構文のとおりに組み立てると、∂[style sub: a](a*) = εa*、∂[style sub: a](εa*) = ∅a* | εa*、その次は (∅a* | εa*) の各項を微分した ∅a* | (∅a* | εa*) となり、和の項が増え続ける。Brzozowski の三つの同一視を入れると、三つ目の式は重複と結合で ∅a* | εa* に戻る。したがって a*、εa*、∅a* | εa* の 3 種類で止まる。
+
+@style answer
+問 7.4　r = (aa|a)* とすると、∂[style sub: a] r = (a | ε)r、∂[style sub: a]((a | ε)r) = r | (a | ε)r で、これを a で微分しても r | (a | ε)r に戻る。∅ を加えて 4 状態である。r、(a | ε)r、r | (a | ε)r はどれも a* と同じ言語を表し、どれも受理状態なので、最小 DFA ではこの三つが一つの状態になり、∅ と合わせて 2 状態になる。
+
+@style answer
+問 7.5　Σ = (a|b) として、¬(Σ*(aa|bb)Σ*) & Σ* と書ける。微分の DFA は、開始、直前が a、直前が b、aa を読んだあと、bb を読んだあと、そして a と b 以外の文字を読んだあとの ∅ の 6 状態になる。aa や bb を読んだあとの二つの状態は、似た式の同一視では ∅ と同じ形にならないが、どの文字列を続けても受理しない。最小化すると、この二つは ∅ とまとまり、4 状態になる。
+
+@style answer
+問 7.6　r = (a|b)*a(a|b) とすると、∂[style sub: a] r = {r, (a|b)}、∂[style sub: b] r = {r}、∂[style sub: a](a|b) = ∂[style sub: b](a|b) = {ε} で、ε の部分微分は空集合である。NFA の状態は r、(a|b)、ε の 3 個である。部分集合構成をすると、{r}、{r, (a|b)}、{r, ε}、{r, (a|b), ε} の 4 個に死んだ状態を加えた 5 状態の DFA になり、表 [ref-number tbl-dfa-explosion] の [italic: n] = 1 の最小 DFA の状態の数と一致する。

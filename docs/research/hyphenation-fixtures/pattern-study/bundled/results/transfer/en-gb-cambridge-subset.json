@@ -1,0 +1,270 @@
+{
+  "brytene": {
+    "scores": {
+      "en-gb": {
+        "all": {
+          "positions": 29,
+          "missed": 7,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "en-us": {
+        "all": {
+          "positions": 29,
+          "missed": 5,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "uk-ipa": {
+        "all": {
+          "positions": 29,
+          "missed": 22,
+          "ukUpstreamMissed": 7
+        },
+        "unseen": {
+          "positions": 29,
+          "missed": 22,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "en": {
+        "all": {
+          "positions": 29,
+          "missed": 5,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "us-native": {
+        "all": {
+          "positions": 29,
+          "missed": 7,
+          "ukUpstreamMissed": 7
+        },
+        "unseen": {
+          "positions": 14,
+          "missed": 6,
+          "ukUpstreamMissed": 6
+        }
+      }
+    },
+    "excluded": [
+      "goidelic",
+      "anglophone",
+      "menologium",
+      "bassanius",
+      "brytenwongas",
+      "brunanburh",
+      "canterbury"
+    ],
+    "subset": {
+      "en-gb": {
+        "positions": 21,
+        "missed": 4
+      },
+      "en-us": {
+        "positions": 21,
+        "missed": 2
+      },
+      "uk-ipa": {
+        "positions": 21,
+        "missed": 17,
+        "unseen": {
+          "positions": 21,
+          "missed": 17,
+          "ukUpstreamMissed": 4
+        }
+      },
+      "en": {
+        "positions": 21,
+        "missed": 3
+      },
+      "us-native": {
+        "positions": 21,
+        "missed": 3,
+        "unseen": {
+          "positions": 8,
+          "missed": 2,
+          "ukUpstreamMissed": 3
+        }
+      }
+    }
+  },
+  "harvey": {
+    "scores": {
+      "en-gb": {
+        "all": {
+          "positions": 35,
+          "missed": 8,
+          "ukUpstreamMissed": 8
+        }
+      },
+      "en-us": {
+        "all": {
+          "positions": 35,
+          "missed": 8,
+          "ukUpstreamMissed": 8
+        }
+      },
+      "uk-ipa": {
+        "all": {
+          "positions": 35,
+          "missed": 28,
+          "ukUpstreamMissed": 8
+        },
+        "unseen": {
+          "positions": 35,
+          "missed": 28,
+          "ukUpstreamMissed": 8
+        }
+      },
+      "en": {
+        "all": {
+          "positions": 35,
+          "missed": 4,
+          "ukUpstreamMissed": 8
+        }
+      },
+      "us-native": {
+        "all": {
+          "positions": 35,
+          "missed": 7,
+          "ukUpstreamMissed": 8
+        },
+        "unseen": {
+          "positions": 8,
+          "missed": 0,
+          "ukUpstreamMissed": 2
+        }
+      }
+    },
+    "excluded": [
+      "northumbria",
+      "lincolnshire",
+      "nottinghamshire",
+      "luddington",
+      "halton",
+      "catguollaun"
+    ],
+    "subset": {
+      "en-gb": {
+        "positions": 29,
+        "missed": 5
+      },
+      "en-us": {
+        "positions": 29,
+        "missed": 5
+      },
+      "uk-ipa": {
+        "positions": 29,
+        "missed": 24,
+        "unseen": {
+          "positions": 29,
+          "missed": 24,
+          "ukUpstreamMissed": 5
+        }
+      },
+      "en": {
+        "positions": 29,
+        "missed": 4
+      },
+      "us-native": {
+        "positions": 29,
+        "missed": 6,
+        "unseen": {
+          "positions": 5,
+          "missed": 0,
+          "ukUpstreamMissed": 1
+        }
+      }
+    }
+  },
+  "naismith": {
+    "scores": {
+      "en-gb": {
+        "all": {
+          "positions": 53,
+          "missed": 7,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "en-us": {
+        "all": {
+          "positions": 53,
+          "missed": 8,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "uk-ipa": {
+        "all": {
+          "positions": 53,
+          "missed": 47,
+          "ukUpstreamMissed": 7
+        },
+        "unseen": {
+          "positions": 53,
+          "missed": 47,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "en": {
+        "all": {
+          "positions": 53,
+          "missed": 9,
+          "ukUpstreamMissed": 7
+        }
+      },
+      "us-native": {
+        "all": {
+          "positions": 53,
+          "missed": 12,
+          "ukUpstreamMissed": 7
+        },
+        "unseen": {
+          "positions": 16,
+          "missed": 6,
+          "ukUpstreamMissed": 2
+        }
+      }
+    },
+    "excluded": [
+      "northumbrian",
+      "worcester",
+      "quadripartitus",
+      "lambarde",
+      "philadelphia",
+      "massachusetts"
+    ],
+    "subset": {
+      "en-gb": {
+        "positions": 47,
+        "missed": 3
+      },
+      "en-us": {
+        "positions": 47,
+        "missed": 6
+      },
+      "uk-ipa": {
+        "positions": 47,
+        "missed": 41,
+        "unseen": {
+          "positions": 47,
+          "missed": 41,
+          "ukUpstreamMissed": 3
+        }
+      },
+      "en": {
+        "positions": 47,
+        "missed": 8
+      },
+      "us-native": {
+        "positions": 47,
+        "missed": 9,
+        "unseen": {
+          "positions": 12,
+          "missed": 4,
+          "ukUpstreamMissed": 0
+        }
+      }
+    }
+  }
+}

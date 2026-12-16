@@ -188,7 +188,7 @@ block c ind (Block sp _ _ body) = case body of
           Nothing -> ""
         line l = mark l <> clText l <> T.concat [" " <> circled n | n <- clCallouts l]
      in T.intercalate "\n" (caption <> maybe [] pure (codeFile code) <> map line (codeLines code)) <> sidenotes (fromMaybe [] (codeCaption code))
-  FigureBlock f | Map.member (figSource f) (bookDrawings (cBook c)) -> figAlt f
+  FigureBlock f | Just src <- figureFileSource (figSource f), Map.member src (bookDrawings (cBook c)) -> figAlt f
   FigureBlock f ->
     let num = Map.lookup sp (bookFigures (cBook c))
         cap = T.intercalate "" [inlines c is | Block _ _ _ (Paragraph _ is) <- figCaption f]
@@ -211,6 +211,9 @@ block c ind (Block sp _ _ body) = case body of
     Nothing -> ""
   -- the paragraphs of a text frame at the place of the command, an empty line between two (root ADR 0438)
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
+  QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
+  MathBlock m -> mathBlockSource m
+  TheoremBlock _ _ is -> inlines c is
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -312,6 +315,8 @@ inline c = \case
   Resolved _ _ _ xs -> inlines c xs
   -- the phrase alone (root ADR 0491)
   Distribute _ _ xs -> inlines c xs
+  Boxed _ _ xs -> inlines c xs
+  MathInline _ src _ -> src
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each

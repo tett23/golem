@@ -12,6 +12,7 @@ import Golem.Emet
 import Golem.Emet.IR qualified as IR
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
+import Golem.Syntax.Span (verbatimOrigins)
 import Support (callSpan, codes, load, loadMany)
 import Test.Tasty
 import Test.Tasty.HUnit

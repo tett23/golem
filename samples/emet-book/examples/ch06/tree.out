@@ -1,0 +1,4 @@
+Node (Node Leaf 1 Leaf) 2 (Node Leaf 3 Leaf)
+[1, 2, 5, 8, 9]
+4
+toList :: ((Tree ?t1) -> List ?t1)

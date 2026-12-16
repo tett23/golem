@@ -83,6 +83,23 @@ pub fn default_ruby_options() -> Value {
     Value::Array(vec![Value::Int(0), Value::Int(3), Value::Null, Value::Null, Value::Array(vec![]), Value::Array(vec![])])
 }
 
+/// A string paired with its UTF-8 byte span in a source file (root ADR 0701).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocatedText {
+    pub span: Span,
+    pub text: String,
+}
+
+/// The source of a figure: an image file path/URI or a TikZ fence (root ADR 0701).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FigureSource {
+    File(String),
+    Tikz {
+        body: Vec<LocatedText>,
+        options: Option<LocatedText>,
+    },
+}
+
 /// A reduced rational with an int64 numerator and positive int64 denominator.
 /// Number values use CBOR tag 30, including integral values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,6 +192,60 @@ pub enum RefKind {
     Page,
 }
 
+/// A value of a key of `StyleRef`: a word (`0`) or a string (`1`) (root ADR 0467).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StyleValue {
+    Word(String),
+    String(String),
+}
+
+/// A paragraph style reference (root ADR 0467).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StyleRef {
+    pub name: String,
+    pub keys: Vec<(String, StyleValue)>,
+}
+
+impl StyleRef {
+    pub fn named(name: impl Into<String>) -> Self {
+        Self { name: name.into(), keys: vec![] }
+    }
+}
+
+/// A structured math expression in the semantic IR (root ADR 0700).
+#[derive(Clone, Debug, PartialEq)]
+pub enum MathExpr {
+    /// 0
+    Atom(String),
+    /// 1
+    Seq(Vec<MathExpr>),
+    /// 2
+    Op { operation: String, args: Vec<MathExpr> },
+    /// 3
+    Script { base: Box<MathExpr>, sub: Option<Box<MathExpr>>, sup: Option<Box<MathExpr>> },
+    /// 4
+    Matrix { environment: String, rows: Vec<Vec<MathExpr>> },
+}
+
+/// A row of a display math block (root ADR 0700, root ADR 0702).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MathRow {
+    pub span: Span,
+    pub source: String,
+    pub cells: Vec<MathExpr>,
+    pub numbered: bool,
+    pub tag: Option<String>,
+    pub label: Option<String>,
+}
+
+/// The head of a theorem paragraph (root ADR 0700).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TheoremHead {
+    pub name: String,
+    pub number: Option<String>,
+    pub qed: bool,
+}
+
 /// An inline of the IR, with its tag in the CDDL.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Inline {
@@ -231,6 +302,8 @@ pub enum Inline {
     OpenTypeFeatures { span: Span, features: Vec<(Span, String)>, body: Vec<Inline> },
     /// 35: a variable font instance and axis overrides for a scope
     FontAxes { span: Span, instance: Option<(Span, String)>, axes: Vec<(Span, String, Rational)>, body: Vec<Inline> },
+    /// 37: an inline math expression (root ADR 0700, root ADR 0723)
+    MathInline { span: Span, source: String, expr: MathExpr },
 }
 
 /// The spans the characters of a text map to, one per character.
@@ -322,7 +395,8 @@ impl Inline {
             | Inline::VariationGlyph { span, .. }
             | Inline::DirectCid { span, .. }
             | Inline::OpenTypeFeatures { span, .. }
-            | Inline::FontAxes { span, .. } => *span,
+            | Inline::FontAxes { span, .. }
+            | Inline::MathInline { span, .. } => *span,
         }
     }
 }
@@ -422,6 +496,10 @@ pub enum BlockBody {
     },
     /// 10: the paragraph style, none for body
     Paragraph { style: Option<String>, inlines: Vec<Inline> },
+    /// 37: display math block (root ADR 0700)
+    MathBlock { source: String, environment: String, rows: Vec<MathRow> },
+    /// 38: theorem paragraph (root ADR 0700)
+    Theorem { style: StyleRef, head: TheoremHead, inlines: Vec<Inline> },
     /// any other body (code, figure, channel output, break, page control,
     /// blank lines) as it came in: `[tag, ...]`
     Other(Value),
@@ -461,7 +539,9 @@ fn run(f: &mut impl FnMut(Vec<Inline>) -> Vec<Inline>, xs: &mut Vec<Inline>) {
 
 fn map_block(b: &mut Block, f: &mut impl FnMut(Vec<Inline>) -> Vec<Inline>) {
     match &mut b.body {
-        BlockBody::Heading { inlines, .. } | BlockBody::Paragraph { inlines, .. } => run(f, inlines),
+        BlockBody::Heading { inlines, .. }
+        | BlockBody::Paragraph { inlines, .. }
+        | BlockBody::Theorem { inlines, .. } => run(f, inlines),
         BlockBody::BulletList(items) | BlockBody::OrderedList(items) => {
             for it in items {
                 for c in &mut it.blocks {
@@ -494,7 +574,7 @@ fn map_block(b: &mut Block, f: &mut impl FnMut(Vec<Inline>) -> Vec<Inline>) {
                 }
             }
         }
-        BlockBody::Other(_) => {}
+        BlockBody::MathBlock { .. } | BlockBody::Other(_) => {}
     }
 }
 
@@ -618,7 +698,61 @@ pub fn inline_value(x: &Inline) -> Value {
             let axes = Value::Array(axes.iter().map(|(at, tag, value)| Value::Array(vec![span_value(*at), text(tag), rational_value(*value)])).collect());
             t(35, span, vec![instance, axes, inlines_value(body)])
         }
+        Inline::MathInline { span, source, expr } => t(37, span, vec![text(source), math_expr_value(expr)]),
     }
+}
+
+fn style_ref_value(s: &StyleRef) -> Value {
+    if s.keys.is_empty() {
+        text(&s.name)
+    } else {
+        let keys = s
+            .keys
+            .iter()
+            .map(|(k, v)| {
+                let val = match v {
+                    StyleValue::Word(w) => Value::Array(vec![int(0u8), text(w)]),
+                    StyleValue::String(st) => Value::Array(vec![int(1u8), text(st)]),
+                };
+                Value::Array(vec![text(k), val])
+            })
+            .collect();
+        Value::Array(vec![text(&s.name), Value::Array(keys)])
+    }
+}
+
+fn math_expr_value(e: &MathExpr) -> Value {
+    match e {
+        MathExpr::Atom(a) => Value::Array(vec![int(0u8), text(a)]),
+        MathExpr::Seq(ps) => Value::Array(vec![int(1u8), Value::Array(ps.iter().map(math_expr_value).collect())]),
+        MathExpr::Op { operation, args } => Value::Array(vec![
+            int(2u8),
+            text(operation),
+            Value::Array(args.iter().map(math_expr_value).collect()),
+        ]),
+        MathExpr::Script { base, sub, sup } => Value::Array(vec![
+            int(3u8),
+            math_expr_value(base),
+            sub.as_ref().map_or(Value::Null, |x| math_expr_value(x)),
+            sup.as_ref().map_or(Value::Null, |x| math_expr_value(x)),
+        ]),
+        MathExpr::Matrix { environment, rows } => Value::Array(vec![
+            int(4u8),
+            text(environment),
+            Value::Array(rows.iter().map(|r| Value::Array(r.iter().map(math_expr_value).collect())).collect()),
+        ]),
+    }
+}
+
+fn math_row_value(r: &MathRow) -> Value {
+    Value::Array(vec![
+        span_value(r.span),
+        text(&r.source),
+        Value::Array(r.cells.iter().map(math_expr_value).collect()),
+        Value::Bool(r.numbered),
+        opt_text(&r.tag),
+        opt_text(&r.label),
+    ])
 }
 
 pub fn block_value(b: &Block) -> Value {
@@ -653,6 +787,18 @@ pub fn block_value(b: &Block) -> Value {
             ]),
         ]),
         BlockBody::Paragraph { style, inlines } => Value::Array(vec![int(10u8), opt_text(style), inlines_value(inlines)]),
+        BlockBody::MathBlock { source, environment, rows } => Value::Array(vec![
+            int(37u8),
+            text(source),
+            text(environment),
+            Value::Array(rows.iter().map(math_row_value).collect()),
+        ]),
+        BlockBody::Theorem { style, head, inlines } => Value::Array(vec![
+            int(38u8),
+            style_ref_value(style),
+            Value::Array(vec![text(&head.name), opt_text(&head.number), Value::Bool(head.qed)]),
+            inlines_value(inlines),
+        ]),
         BlockBody::Other(v) => v.clone(),
     };
     Value::Array(vec![span_value(b.span), opt_text(&b.label), opt_text(&b.lang), body])
@@ -687,6 +833,62 @@ pub fn figure(span: Span, image: &str, alt: &str, caption: Vec<Block>) -> Block 
         ]),
     ]);
     Block { span, label: None, lang: None, body: BlockBody::Other(body) }
+}
+
+pub fn figure_with_source(span: Span, src: &FigureSource, alt: &str, caption: Vec<Block>) -> Block {
+    let body = Value::Array(vec![
+        int(7u8),
+        Value::Array(vec![
+            figure_source_value(src),
+            Value::Null,
+            text(alt),
+            Value::Null,
+            Value::Null,
+            blocks_value(&caption),
+            Value::Null,
+            Value::Bool(false),
+            Value::Bool(false),
+        ]),
+    ]);
+    Block { span, label: None, lang: None, body: BlockBody::Other(body) }
+}
+
+pub fn located_text_value(lt: &LocatedText) -> Value {
+    Value::Array(vec![span_value(lt.span), text(&lt.text)])
+}
+
+pub fn located_text_of(v: &Value) -> R<LocatedText> {
+    match arr(v)? {
+        [sp, t] => Ok(LocatedText { span: span_of(sp)?, text: text_of(t)? }),
+        _ => Err(DecodeError::Shape("located text")),
+    }
+}
+
+pub fn figure_source_value(src: &FigureSource) -> Value {
+    match src {
+        FigureSource::File(path) => text(path),
+        FigureSource::Tikz { body, options } => Value::Array(vec![
+            int(0u8),
+            Value::Array(body.iter().map(located_text_value).collect()),
+            match options {
+                Some(opt) => located_text_value(opt),
+                None => Value::Null,
+            },
+        ]),
+    }
+}
+
+pub fn figure_source_of(v: &Value) -> R<FigureSource> {
+    match v {
+        Value::Text(path) => Ok(FigureSource::File(path.clone())),
+        _ => match arr(v)? {
+            [tag, body, options] if u64_of(tag)? == 0 => Ok(FigureSource::Tikz {
+                body: arr(body)?.iter().map(located_text_of).collect::<R<_>>()?,
+                options: opt(options, located_text_of)?,
+            }),
+            _ => Err(DecodeError::Shape("figure source")),
+        },
+    }
 }
 
 /// The body of a note of one paragraph without a paragraph style (docs/adr/0263).
@@ -998,8 +1200,94 @@ pub fn inline_of(v: &Value) -> R<Inline> {
             }).collect::<R<_>>()?,
             body: inlines_of(body)?,
         },
+        (37, [source, expr]) => Inline::MathInline {
+            span,
+            source: text_of(source)?,
+            expr: math_expr_of(expr)?,
+        },
         _ => return Err(bad()),
     })
+}
+
+fn style_ref_of(v: &Value) -> R<StyleRef> {
+    match v {
+        Value::Text(s) => Ok(StyleRef::named(s.clone())),
+        Value::Array(xs) => match xs.as_slice() {
+            [name, keys] => {
+                let raw_keys = arr(keys)?;
+                if raw_keys.is_empty() {
+                    return Err(DecodeError::Shape("style-ref"));
+                }
+                let parsed = raw_keys
+                    .iter()
+                    .map(|pair| match arr(pair)? {
+                        [k, val] => match arr(val)? {
+                            [kind, s] => match u64_of(kind)? {
+                                0 => Ok((text_of(k)?, StyleValue::Word(text_of(s)?))),
+                                1 => Ok((text_of(k)?, StyleValue::String(text_of(s)?))),
+                                _ => Err(DecodeError::Shape("style-value")),
+                            },
+                            _ => Err(DecodeError::Shape("style-value")),
+                        },
+                        _ => Err(DecodeError::Shape("style-key")),
+                    })
+                    .collect::<R<_>>()?;
+                Ok(StyleRef { name: text_of(name)?, keys: parsed })
+            }
+            _ => Err(DecodeError::Shape("style-ref")),
+        },
+        _ => Err(DecodeError::Shape("style-ref")),
+    }
+}
+
+fn math_expr_of(v: &Value) -> R<MathExpr> {
+    let xs = arr(v)?;
+    let tag = xs.first().map(u64_of).transpose()?.ok_or(DecodeError::Shape("math-expr"))?;
+    match (tag, &xs[1..]) {
+        (0, [a]) => Ok(MathExpr::Atom(text_of(a)?)),
+        (1, [ps]) => Ok(MathExpr::Seq(arr(ps)?.iter().map(math_expr_of).collect::<R<_>>()?)),
+        (2, [op, args]) => Ok(MathExpr::Op {
+            operation: text_of(op)?,
+            args: arr(args)?.iter().map(math_expr_of).collect::<R<_>>()?,
+        }),
+        (3, [base, sub, sup]) => Ok(MathExpr::Script {
+            base: Box::new(math_expr_of(base)?),
+            sub: opt(sub, |x| math_expr_of(x).map(Box::new))?,
+            sup: opt(sup, |x| math_expr_of(x).map(Box::new))?,
+        }),
+        (4, [env, rows]) => Ok(MathExpr::Matrix {
+            environment: text_of(env)?,
+            rows: arr(rows)?
+                .iter()
+                .map(|r| arr(r)?.iter().map(math_expr_of).collect::<R<Vec<_>>>())
+                .collect::<R<_>>()?,
+        }),
+        _ => Err(DecodeError::Shape("math-expr")),
+    }
+}
+
+fn math_row_of(v: &Value) -> R<MathRow> {
+    match arr(v)? {
+        [sp, src, cells, num, tag, lbl] => {
+            let parsed_cells = arr(cells)?.iter().map(math_expr_of).collect::<R<Vec<_>>>()?;
+            if parsed_cells.is_empty() {
+                return Err(DecodeError::Shape("math-row"));
+            }
+            let numbered = match num {
+                Value::Bool(b) => *b,
+                _ => return Err(DecodeError::Shape("math-row")),
+            };
+            Ok(MathRow {
+                span: span_of(sp)?,
+                source: text_of(src)?,
+                cells: parsed_cells,
+                numbered,
+                tag: opt(tag, text_of)?,
+                label: opt(lbl, text_of)?,
+            })
+        }
+        _ => Err(DecodeError::Shape("math-row")),
+    }
 }
 
 pub fn blocks_of(v: &Value) -> R<Vec<Block>> {
@@ -1058,7 +1346,36 @@ pub fn block_of(v: &Value) -> R<Block> {
             _ => return Err(DecodeError::Shape("table")),
         },
         (10, [st, inl]) => BlockBody::Paragraph { style: opt(st, text_of)?, inlines: inlines_of(inl)? },
-        (1..=4 | 10 | 14, _) => return Err(DecodeError::Shape("block body")),
+        (37, [src, env, rows]) => {
+            let parsed_rows = arr(rows)?.iter().map(math_row_of).collect::<R<Vec<_>>>()?;
+            if parsed_rows.is_empty() {
+                return Err(DecodeError::Shape("math-block"));
+            }
+            BlockBody::MathBlock {
+                source: text_of(src)?,
+                environment: text_of(env)?,
+                rows: parsed_rows,
+            }
+        }
+        (38, [st, hd, inl]) => {
+            let head = match arr(hd)? {
+                [name, num, qed] => TheoremHead {
+                    name: text_of(name)?,
+                    number: opt(num, text_of)?,
+                    qed: match qed {
+                        Value::Bool(b) => *b,
+                        _ => return Err(DecodeError::Shape("theorem-head")),
+                    },
+                },
+                _ => return Err(DecodeError::Shape("theorem-head")),
+            };
+            BlockBody::Theorem {
+                style: style_ref_of(st)?,
+                head,
+                inlines: inlines_of(inl)?,
+            }
+        }
+        (1..=4 | 10 | 14 | 37 | 38, _) => return Err(DecodeError::Shape("block body")),
         _ => BlockBody::Other(body.clone()),
     };
     Ok(Block { span, label, lang, body })
@@ -1519,5 +1836,215 @@ mod tests {
         assert_eq!(node.span_of(3, 3), Ok(sp(20, 20)));
         // an inline that is not a text gives its span
         assert_eq!(Inline::LineBreak { span: sp(4, 5) }.span_of(0, 0), Ok(sp(4, 5)));
+    }
+
+    #[test]
+    fn root_adr_0701_i1_i2_figure_source_roundtrip() {
+        let file_src = FigureSource::File("images/photo.jpg".into());
+        let file_val = figure_source_value(&file_src);
+        assert_eq!(file_val, Value::Text("images/photo.jpg".into()));
+        assert_eq!(figure_source_of(&file_val).unwrap(), file_src);
+
+        let tikz_src = FigureSource::Tikz {
+            body: vec![
+                LocatedText { span: sp(12, 20), text: "\\draw (0,0) -- (1,0);".into() },
+            ],
+            options: Some(LocatedText { span: sp(2, 9), text: "scale=1.2".into() }),
+        };
+        let tikz_bytes = encode(&figure_source_value(&tikz_src));
+        assert_eq!(figure_source_of(&decode(&tikz_bytes).unwrap()).unwrap(), tikz_src);
+
+        let tikz_no_opts = FigureSource::Tikz { body: vec![], options: None };
+        let no_opts_bytes = encode(&figure_source_value(&tikz_no_opts));
+        assert_eq!(figure_source_of(&decode(&no_opts_bytes).unwrap()).unwrap(), tikz_no_opts);
+
+        assert!(figure_source_of(&Value::Array(vec![Value::Int(1), Value::Array(vec![]), Value::Null])).is_err());
+    }
+
+    #[test]
+    fn root_adr_0700_i1_preserve_existing_document_nodes() {
+        let d = Document {
+            file: 1,
+            blocks: vec![Block {
+                span: sp(0, 12),
+                label: None,
+                lang: None,
+                body: BlockBody::Paragraph {
+                    style: None,
+                    inlines: vec![
+                        Inline::VariationGlyph { span: sp(0, 2), base: '葛', selector: '\u{e0100}' },
+                        Inline::FontAxes {
+                            span: sp(2, 12),
+                            instance: Some((sp(3, 7), "Bold".into())),
+                            axes: vec![(sp(8, 12), "wght".into(), Rational::from(700))],
+                            body: vec![Inline::Text { span: sp(2, 3), text: "x".into() }],
+                        },
+                    ],
+                },
+            }],
+        };
+        let bytes = encode(&document_value(&d));
+        let mut decoded = document_of(&decode(&bytes).unwrap()).unwrap();
+        decoded.map_inlines(&mut |xs| xs);
+        assert_eq!(decoded, d);
+        assert_eq!(encode(&document_value(&decoded)), bytes);
+    }
+
+    #[test]
+    fn root_adr_0700_i2_round_trip_math_and_theorem_nodes_across_sdks() {
+        let script = MathExpr::Script {
+            base: Box::new(MathExpr::Atom("x".into())),
+            sub: None,
+            sup: Some(Box::new(MathExpr::Atom("2".into()))),
+        };
+        let inline_math = Inline::MathInline {
+            span: sp(0, 5),
+            source: "x^2".into(),
+            expr: script.clone(),
+        };
+        let align_block = Block {
+            span: sp(10, 40),
+            label: Some("eq:align".into()),
+            lang: None,
+            body: BlockBody::MathBlock {
+                source: "a &= b \\\\\n  &= c".into(),
+                environment: "align".into(),
+                rows: vec![
+                    MathRow {
+                        span: sp(10, 22),
+                        source: "a &= b".into(),
+                        cells: vec![MathExpr::Atom("a".into()), MathExpr::Atom("b".into())],
+                        numbered: true,
+                        tag: Some("(1)".into()),
+                        label: Some("eq:first".into()),
+                    },
+                    MathRow {
+                        span: sp(23, 40),
+                        source: "  &= c".into(),
+                        cells: vec![MathExpr::Seq(vec![]), MathExpr::Atom("c".into())],
+                        numbered: false,
+                        tag: None,
+                        label: None,
+                    },
+                ],
+            },
+        };
+        let theorem = Block {
+            span: sp(41, 60),
+            label: Some("thm:1".into()),
+            lang: Some("ja".into()),
+            body: BlockBody::Theorem {
+                style: StyleRef {
+                    name: "theorem".into(),
+                    keys: vec![("indent".into(), StyleValue::Word("0".into()))],
+                },
+                head: TheoremHead {
+                    name: "定理".into(),
+                    number: None,
+                    qed: true,
+                },
+                inlines: vec![inline_math.clone()],
+            },
+        };
+        let doc = Document {
+            file: 1,
+            blocks: vec![
+                Block {
+                    span: sp(0, 6),
+                    label: None,
+                    lang: None,
+                    body: BlockBody::Paragraph { style: None, inlines: vec![inline_math] },
+                },
+                align_block,
+                theorem,
+            ],
+        };
+        let bytes = encode(&document_value(&doc));
+        let mut decoded = document_of(&decode(&bytes).unwrap()).unwrap();
+        assert_eq!(decoded, doc);
+        assert_eq!(encode(&document_value(&decoded)), bytes);
+        decoded.map_inlines(&mut |xs| xs);
+        assert_eq!(decoded, doc);
+    }
+
+    #[test]
+    fn root_adr_0700_i3_reject_malformed_math_and_theorem_nodes() {
+        // Inline tag 37 placed in block-body position must be rejected
+        let inline_in_block = Value::Array(vec![
+            span_value(sp(0, 1)),
+            Value::Null,
+            Value::Null,
+            Value::Array(vec![int(37u8), span_value(sp(0, 1)), text("x"), Value::Array(vec![int(0u8), text("x")])]),
+        ]);
+        assert!(block_of(&inline_in_block).is_err());
+
+        // Block tag 36 (not a valid block tag; or malformed tag 37/38) and operator with integer name
+        let bad_op_expr = Value::Array(vec![
+            int(37u8),
+            span_value(sp(0, 1)),
+            text("x"),
+            Value::Array(vec![int(2u8), int(42u8), Value::Array(vec![])]),
+        ]);
+        assert!(inline_of(&bad_op_expr).is_err());
+
+        // Empty rows in math-block-body must be rejected ([+ math-row])
+        let empty_rows = Value::Array(vec![
+            span_value(sp(0, 1)),
+            Value::Null,
+            Value::Null,
+            Value::Array(vec![int(37u8), text("x"), text("equation"), Value::Array(vec![])]),
+        ]);
+        assert!(block_of(&empty_rows).is_err());
+
+        // Empty cells in math-row must be rejected ([+ math-expr])
+        let empty_cells = Value::Array(vec![
+            span_value(sp(0, 1)),
+            Value::Null,
+            Value::Null,
+            Value::Array(vec![
+                int(37u8),
+                text("x"),
+                text("equation"),
+                Value::Array(vec![Value::Array(vec![
+                    span_value(sp(0, 1)),
+                    text("x"),
+                    Value::Array(vec![]),
+                    Value::Bool(true),
+                    Value::Null,
+                    Value::Null,
+                ])]),
+            ]),
+        ]);
+        assert!(block_of(&empty_cells).is_err());
+    }
+
+    #[test]
+    fn root_adr_0723_i2_i3_round_trip_and_reject_misplaced_math_tags() {
+        // math-block-body placed in inline-no-ruby position must be rejected
+        let block_in_inline = Value::Array(vec![
+            int(37u8),
+            text("x"),
+            text("equation"),
+            Value::Array(vec![]),
+        ]);
+        assert!(inline_of(&block_in_inline).is_err());
+
+        // theorem-body (38) placed in inline-no-ruby position must be rejected
+        let theorem_in_inline = Value::Array(vec![
+            int(38u8),
+            text("theorem"),
+            Value::Array(vec![text("定理"), Value::Null, Value::Bool(false)]),
+            Value::Array(vec![]),
+        ]);
+        assert!(inline_of(&theorem_in_inline).is_err());
+
+        // theorem-body missing head fields must be rejected
+        let bad_theorem = Value::Array(vec![
+            span_value(sp(0, 1)),
+            Value::Null,
+            Value::Null,
+            Value::Array(vec![int(38u8), text("theorem"), Value::Array(vec![text("定理")]), Value::Array(vec![])]),
+        ]);
+        assert!(block_of(&bad_theorem).is_err());
     }
 }

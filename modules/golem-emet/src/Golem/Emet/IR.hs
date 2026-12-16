@@ -73,12 +73,14 @@ data Carried = Carried
     cTables :: !(Seq Table),
     cFontArgumentSpans :: !(Map.Map Natural [SrcSpan]),
     cGlyphFallbacks :: !(Map.Map Natural Text),
+    -- | the boxes of regex styles that came in, by the index of their text (root ADR 0661)
+    cBoxes :: !(Map.Map Natural Inline),
     cBundled :: !Bool,
     cCheckingBundled :: !Bool
   }
 
 emptyCarried :: Carried
-emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty False False
+emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty Map.empty False False
 
 emptyBundledCarried :: Carried
 emptyBundledCarried = emptyCarried {cBundled = True}
@@ -215,11 +217,17 @@ withRuby = \case
   Fill s -> Fill s
   HideInline s w -> HideInline s w
   Distribute s w xs -> Distribute s w (map withRuby xs)
+  Boxed s w xs -> Boxed s w (map withRuby xs)
+  MathInline s src expr -> MathInline s src expr
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
   Resolved s k l xs -> Resolved s k l (map withRuby xs)
   QuoteMark s q t -> QuoteMark s q t
+
+-- | The characters of the inlines of a box (root ADR 0661): texts in character styles.
+boxedText :: [Inline] -> Text
+boxedText = T.concat . map (\case Text _ t -> t; CharStyle _ _ ys -> boxedText ys; Boxed _ _ ys -> boxedText ys; _ -> "")
 
 encodeNote :: Text -> Maybe PendingNote -> SrcSpan -> Int -> Maybe Text -> [Block] -> Enc Result
 encodeNote name pending sp number label body = do
@@ -304,6 +312,14 @@ encodeInline = \case
   Fill sp -> at sp "Fill" []
   HideInline sp w -> at sp "HideInline" [aki w]
   Distribute sp w xs -> encodeInlines xs >>= \b -> at sp "Distribute" [aki w, b]
+  MathInline sp src expr -> at sp "MathInline" [str src, mathExprR expr]
+  {- the functions run in S0, before the regex styles lay their boxes
+  (root ADR 0661): a box is the text of its characters, and comes back
+  as it came in when the text is the same -}
+  x@(Boxed sp _ xs) -> do
+    index <- gets (fromIntegral . Seq.length . cHidden)
+    modify' (\cx -> cx {cBoxes = Map.insert index x (cBoxes cx)})
+    at sp "Text" [str (boxedText xs)]
   {- the functions run in S0, before the assembly resolves the references
   (docs/adr/0215): a resolved one would be the reference as written -}
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
@@ -416,13 +432,25 @@ encodeBlock (Block sp lbl blang body) = do
       pure ("CodeBlock", [con "Code" [maybeR str lang, maybeR bool nums, maybeR str file, c, bool diff, RList cls, bool nonum]])
     FigureBlock (Figure src web alt wrap width cap page rot nonum _ _) -> do
       c <- encodeBlocks cap
-      pure ("FigureBlock", [con "Figure" [str src, maybeR str web, str alt, maybeR wrapR wrap, maybeR str width, c, maybeR nat page, bool rot, bool nonum]])
+      pure ("FigureBlock", [con "Figure" [figureSourceR src, maybeR str web, str alt, maybeR wrapR wrap, maybeR str width, c, maybeR nat page, bool rot, bool nonum]])
     ChannelOutput ch -> pure ("ChannelOutput", [channel ch])
     ForcedBreak k -> pure ("ForcedBreak", [con (breakKind k) []])
     PageControl pc -> pure ("PageControl", [pageControl pc])
     BlankLines n -> pure ("BlankLines", [nat n])
     Separator name -> pure ("Separator", [symbol name])
     FrameBlock name bs -> (\b -> ("FrameBlock", [symbol name, b])) <$> encodeBlocks bs
+    -- a quote of paragraphs (root ADR 0696)
+    QuoteBlock bs -> (\b -> ("QuoteBlock", [b])) <$> encodeBlocks bs
+    -- a display math block (root ADR 0700)
+    MathBlock (MathBlockBody src env rows) -> (\rs -> ("MathBlock", [str src, str env, RList rs])) <$> mapM mathRowR rows
+    -- a theorem paragraph (root ADR 0700)
+    TheoremBlock st (TheoremHead name num qed) is -> do
+      xs <- encodeInlines is
+      let th = con "TheoremHead" [str name, maybeR str num, bool qed]
+      pure $
+        if hasKeys st
+          then ("KeyedTheoremBlock", [str (styleRefName st), styleKeysR st, th, xs])
+          else ("TheoremBlock", [str (styleRefName st), th, xs])
     -- a path of the manuscript, by its number or declared (root ADR 0525)
     PathBlock (PathNumber n) -> pure ("PathBlock", [con "PathNumber" [nat n]])
     PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR symbol st]])
@@ -447,6 +475,10 @@ encodeBlock (Block sp lbl blang body) = do
     wrapR = \case
       WrapStart -> con "WrapStart" []
       WrapEnd -> con "WrapEnd" []
+    figureSourceR = \case
+      FigureFile path -> con "FigureFile" [str path]
+      FigureTikz tikzBody opts -> con "FigureTikz" [RList (map locatedTextR tikzBody), maybeR locatedTextR opts]
+    locatedTextR (LocatedText (SrcSpan (FileId f) s e) t) = con "LocatedText" [con "Span" [nat f, nat s, nat e], str t]
     channel = \case
       TocOutput d -> con "TocOutput" [nat d]
       IndexOutput -> con "IndexOutput" []
@@ -462,6 +494,17 @@ encodeBlock (Block sp lbl blang body) = do
       NoBreakLines n -> con "NoBreakLines" [nat n]
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
+      ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
+    mathRowR (MathRow s src cells num tag rowLbl) =
+      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+
+mathExprR :: MathExpr -> Result
+mathExprR = \case
+  MathAtom t -> con "MathAtom" [str t]
+  MathSeq xs -> con "MathSeq" [RList (map mathExprR xs)]
+  MathOp op args -> con "MathOp" [str op, RList (map mathExprR args)]
+  MathScript base sub sup -> con "MathScript" [mathExprR base, maybeR mathExprR sub, maybeR mathExprR sup]
+  MathMatrix env rows -> con "MathMatrix" [str env, RList (map (RList . map mathExprR) rows)]
 
 {- | The class of a unit in .emet (root ADR 0602).
 | The side of a quotation mark [q] placed in .emet (root ADR 0631).
@@ -603,7 +646,11 @@ inlinesD cx = listD (inlineD cx)
 inlineD :: Ctx -> Result -> Dec Inline
 inlineD cx = \case
   RCon c fs -> case c of
-    "Text" -> one1 $ \s t -> Text s <$> strD t
+    "Text" -> one1 $ \s t -> do
+      written <- strD t
+      pure $ case trailingIndex 1 fs of
+        Just i | Just x@(Boxed _ _ ys) <- Map.lookup i (cBoxes carried), boxedText ys == written -> x
+        _ -> Text s written
     "Ruby" -> one1 $ \s a -> Ruby s () <$> annotation a
     "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD kentenD sh <*> inlinesD cx xs
     "Color" -> one2 $ \s n xs -> Color s <$> symbolD n <*> inlinesD cx xs
@@ -679,6 +726,7 @@ inlineD cx = \case
     "QuoteMark" -> one2 $ \s q t -> QuoteMark s <$> quoteSideD q <*> strD t
     "HideInline" -> one1 $ \s w -> HideInline s <$> akiD w
     "Distribute" -> one2 $ \s w xs -> Distribute s <$> akiD w <*> inlinesD cx xs
+    "MathInline" -> one2 $ \s src expr -> MathInline s <$> strD src <*> mathExprD expr
     _ -> bad ("インラインではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
@@ -837,6 +885,22 @@ blockD cx = \case
     "FrameBlock" -> one 2 $ \case
       [name, bs] -> FrameBlock <$> symbolD name <*> blocks bs
       _ -> arity
+    "QuoteBlock" -> one1 (fmap QuoteBlock . blocks)
+    "MathBlock" -> one 3 $ \case
+      [src, env, rs] -> do
+        src' <- strD src
+        env' <- strD env
+        rows <- listD (mathRowD cx) rs
+        if null rows
+          then bad "ディスプレイ数式の行が空です"
+          else pure (MathBlock (MathBlockBody src' env' rows))
+      _ -> arity
+    "TheoremBlock" -> one 3 $ \case
+      [st, th, is] -> (TheoremBlock . styleNamed <$> strD st) <*> theoremHeadD th <*> inls is
+      _ -> arity
+    "KeyedTheoremBlock" -> one 4 $ \case
+      [st, ks, th, is] -> TheoremBlock <$> keyedD st ks <*> theoremHeadD th <*> inls is
+      _ -> arity
     "PathBlock" -> one1 $ \case
       RCon "PathNumber" [n] -> PathBlock . PathNumber . fromInteger <$> (intD n >>= \m -> if m < 1 then bad "パスの番号は 1 以上です" else pure m)
       RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st)
@@ -935,8 +999,18 @@ blockD cx = \case
       RCon "Unchanged" [] -> pure DiffContext
       r -> bad ("差分の印ではない値です: " <> shown r)
     figure = \case
-      RCon "Figure" [src, web, alt, wrap, width, cap, page, rot, nonum] -> Figure <$> strD src <*> maybeD strD web <*> strD alt <*> maybeD wrapD wrap <*> maybeD strD width <*> blocks cap <*> maybeD natD page <*> boolD rot <*> boolD nonum <*> pure Nothing <*> pure noPlacement
+      RCon "Figure" [src, web, alt, wrap, width, cap, page, rot, nonum] -> Figure <$> figureSourceD src <*> maybeD strD web <*> strD alt <*> maybeD wrapD wrap <*> maybeD strD width <*> blocks cap <*> maybeD natD page <*> boolD rot <*> boolD nonum <*> pure Nothing <*> pure noPlacement
       r -> bad ("図版ではない値です: " <> shown r)
+    figureSourceD = \case
+      RCon "FigureFile" [path] -> FigureFile <$> strD path
+      RCon "FigureTikz" [body, opts] -> FigureTikz <$> listD locatedTextD body <*> maybeD locatedTextD opts
+      r -> bad ("図版の取得元ではない値です: " <> shown r)
+    locatedTextD = \case
+      RCon "LocatedText" [sp, t] -> LocatedText <$> spanD sp <*> strD t
+      r -> bad ("位置付きの文字列ではない値です: " <> shown r)
+    spanD = \case
+      RCon "Span" [f, s, e] -> (SrcSpan . FileId . fromIntegral <$> natD f) <*> (fromIntegral <$> natD s) <*> (fromIntegral <$> natD e)
+      r -> bad ("位置ではない値です: " <> shown r)
     wrapD = \case
       RCon "WrapStart" [] -> pure WrapStart
       RCon "WrapEnd" [] -> pure WrapEnd
@@ -958,7 +1032,36 @@ blockD cx = \case
       RCon "NoBreakLines" [n] -> NoBreakLines <$> natD n
       RCon "NeedLines" [n] -> NeedLines <$> smallD n
       RCon "AdjustLines" [n] -> AdjustLines <$> smallD n
+      RCon "ColumnSwitch" [name] -> ColumnSwitch <$> maybeD strD name
       r -> bad ("改ページの制御ではない値です: " <> shown r)
+
+mathRowD :: Ctx -> Result -> Dec MathRow
+mathRowD cx = \case
+  RCon "MathRow" fs ->
+    let (xs, Hidden s _ _ _ _) = fieldsOf cx 5 fs
+     in case xs of
+          [src, cells, num, tag, lbl] -> do
+            src' <- strD src
+            cs <- listD mathExprD cells
+            if null cs
+              then bad "ディスプレイ数式の列が空です"
+              else MathRow s src' cs <$> boolD num <*> maybeD strD tag <*> maybeD strD lbl
+          _ -> bad "欄の数が合いません: MathRow"
+  r -> bad ("ディスプレイ数式の行ではない値です: " <> shown r)
+
+mathExprD :: Result -> Dec MathExpr
+mathExprD = \case
+  RCon "MathAtom" [a] -> MathAtom <$> strD a
+  RCon "MathSeq" [ps] -> MathSeq <$> listD mathExprD ps
+  RCon "MathOp" [op, args] -> MathOp <$> strD op <*> listD mathExprD args
+  RCon "MathScript" [base, sub, sup] -> MathScript <$> mathExprD base <*> maybeD mathExprD sub <*> maybeD mathExprD sup
+  RCon "MathMatrix" [env, rows] -> MathMatrix <$> strD env <*> listD (listD mathExprD) rows
+  r -> bad ("数式の構文木ではない値です: " <> shown r)
+
+theoremHeadD :: Result -> Dec TheoremHead
+theoremHeadD = \case
+  RCon "TheoremHead" [name, num, qed] -> TheoremHead <$> strD name <*> maybeD strD num <*> boolD qed
+  r -> bad ("定理の頭書きではない値です: " <> shown r)
 
 {- | The layout drawing (root ADR 0579) or the PDF drawing operators (root
 ADR 0580) returned by a public block function.

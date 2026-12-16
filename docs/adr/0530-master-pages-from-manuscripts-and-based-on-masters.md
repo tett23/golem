@@ -1,6 +1,6 @@
 # ADR 0530: 原稿でマスターページを選び、マスターページの親と本文のフレームを決める
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の各段の行数の式と、境界の表の行数（格子への配置に限る）","by":["docs/adr/0712-lines-of-master-frames-in-the-free-alignment.md"],"kind":"replace"},{"part":"実装すること の版面の行長と等しいことの判定（G03321）","by":["docs/adr/0714-compare-master-frame-measures-to-a-hundredth-of-a-millimetre.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -1,0 +1,218 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-stdlib
+# 標準ライブラリ
+
+@style door-lead
+七十のモジュールから、手になじむ道具を選ぶ。
+
+@door.art 11
+
+@page-break
+
+@master body-3
+
+@label ch11-shape
+## 標準ライブラリの形
+
+Emet の標準ライブラリ[index reading=ひょうじゅんらいぶらり: 標準ライブラリ]は、70 のモジュールからなります。
+どのモジュールも [code: .emet] のファイルとして書かれ、処理系の実行ファイルに埋め込まれているので、ディスクのどこかにライブラリを置く必要はありません。
+ファイルの多くは型の宣言だけを持ち、関数の中身は処理系の側に Rust で書かれています。
+
+モジュールは、役割で大きく三つに分かれます。
+
+@caption 標準ライブラリのモジュールの分類（tett23/emet の仕様書による）
+| 分類 | 主なモジュール |
+|---|---|
+| データと数 | [code: List]、[code: NonEmpty]、[code: Char]、[code: String]、[code: Symbol]、[code: Text]、[code: Bytes]、[code: ByteString]、[code: Map]、[code: Set]、[code: Maybe]、[code: Either]、[code: Function]、[code: Tuple]、[code: Int]、[code: Word]、[code: Bits]、[code: Ratio] |
+| 作用 | [code: Console]、[code: File]、[code: Dir]、[code: Path]、[code: Env]、[code: Exit]、[code: Timeout]、[code: Process]、[code: Time]、[code: Net]、[code: Clock] |
+| テスト | [code: Test] と、その下の 8 つのモジュール |
+
+このほかに、[code: Eq] や [code: Functor] のような型クラスを宣言するモジュールがあり、第[ref-number ch-classes]章で扱いました。
+テストのモジュールは第[ref-number ch-testing]章で扱います。
+
+標準ライブラリは二つの層からなります。
+利用者が呼ぶ API の層は Haskell の標準ライブラリに倣った名前と型を持ち、その下の実行時の層は、Go の標準ライブラリに倣って C の標準ライブラリ（libc）と OpenSSL に頼らずに書かれています。
+Linux ではシステムコールを直接呼び、TLS や X.509 の証明書の検査も Rust で実装しています。
+macOS では、OS が求める [code: libSystem] と [code: Security.framework] だけを使います。
+
+@label ch11-prelude
+### Prelude と取り込み
+
+[code: Prelude][index reading=ぷれりゅーど: Prelude] は、どのファイルにも暗黙に取り込まれるモジュールで、124 の関数を修飾なしで使えます。
+[code: map]、[code: foldr]、[code: show]、[code: compare]、[code: even] のような、どのプログラムでも使う関数がここに入っています。
+
+Prelude にないモジュールの関数は、[code: import] で取り込んでから使います。
+取り込みには、名前を修飾して使う形と、修飾なしで使う形があります。
+
+```haskell
+import std::List          -- List.sort のように修飾して使う
+import std::List::*       -- sort のように修飾なしで使う
+import std::String::{split, join}   -- 選んだ名前だけを使う
+```
+
+この章の例は、どの名前がどのモジュールから来たのかを読み取りやすいように、修飾する形で書きます。
+同じ名前の関数が [code: List.map] と [code: Map.map] のように複数のモジュールにあるので、修飾する形のほうが読み違えにくいからです。
+
+@label ch11-list
+## リスト
+
+[code: List][index reading=りすと: List] は、もっともよく使うモジュールです。
+次の REPL の入力は、この章の後半の例でも使う関数を並べたものです。
+
+@listing examples/ch11/misc.repl lang=haskell
+
+出力は次のとおりです。
+
+@listing examples/ch11/misc.out
+
+この入力と出力から、標準ライブラリの性格がいくつか読み取れます。
+
+一つめは、関数が全域であることです。
+空のリストの最小値は存在しないので、[code: List.minimum \[\]] は誤りで止まる代わりに [code: Nothing] を返します。
+同じように、[code: List.head] の型は [code: List a -> Maybe a] で、空のリストには [code: Nothing] を返します。
+Haskell の [code: head] は空のリストで実行時の誤りを起こしますが、Emet ではその可能性が型に現れ、呼ぶ側が [code: Maybe.fromMaybe] などで扱いを決めます。
+五行目の [code: Maybe.fromMaybe 0 (List.head \[\])] が 0 を返しているのは、この扱いの例です。
+
+二つめは、高階関数の型にエフェクトの行が付いていることです。
+[code: List.map] の型は次のとおりです。
+
+```haskell
+map :: (a -> <|e> b) -> List a -> <|e> List b
+```
+
+[code: <\|e>] は、渡した関数が起こす作用をそのまま引き継ぐ、という意味の開いたエフェクトの行でした（第[ref-number ch-effects]章）。
+作用のない関数を渡せば [code: map] も作用を起こさず、[code: Console] を起こす関数を渡せば [code: map] の結果も [code: Console] を起こします。
+Haskell で [code: map] と [code: mapM] を使い分ける場面を、Emet では一つの [code: map] で書けます。
+
+三つめは、Haskell の [code: filter] に当たる関数の名前が [code: List.select] であることです。
+Prelude にも [code: select] があり、[code: List.select even \[1, 2, 3, 4\]] は [code: \[2, 4\]] を返します。
+
+@label ch11-strings
+## 文字列と Text
+
+Emet の [code: String][index reading=もじれつ: 文字列] は、文字のリスト [code: List Char] とは別の型です（第[ref-number ch-values]章）。
+文字列の関数は [code: String] のモジュールにあり、[code: String.words]、[code: String.lines]、[code: String.split]、[code: String.join]、[code: String.replace] などがそろっています。
+[code: String.split] と [code: String.join] は、区切りの文字列を最初の引数に取ります。
+
+```haskell
+String.split "," "a,b,c"      -- ["a", "b", "c"]
+String.join ", " ["a", "b"]   -- "a, b"
+```
+
+数を文字列にするには、[code: show] か、[code: String.fromNat]、[code: String.fromInt]、[code: String.fromRat] を使います。
+[code: String.fromRat] は浮動小数点数を使わずに有理数を小数の形に書く関数で、[code: 1 / 3] は前の出力の最後の行のように 17 桁の小数になります。
+桁数の決め方は仕様で決まっているので、同じ数からはどの環境でも同じ文字列が得られます。
+
+[code: Text][index reading=てきすと: Text] は、Unicode の規則に従う文字列の操作を集めたモジュールです。
+大文字と小文字の変換は Unicode の対応表に従うので、ドイツ語の ß を大文字にした [code: Text.toUpper] の結果は SS の 2 字になります。
+[code: Text.length] は Unicode のスカラー値の数を数え、「組版」は 2 になります。
+大文字と小文字を区別せずに比べるための [code: Text.toCaseFold] は、Unicode 17.0.0 の大文字小文字の畳み込みの表を使います。
+三行目の例では、[code: Function.on] で比べる前に両方の値を [code: Text.toCaseFold] に通すことで、大文字と小文字を区別せずに並べています。
+文字列のリテラルは [code: String] なので、[code: Text] の値にするには [code: Text.pack] を通します。
+
+@need-lines 10
+@style column-head
+COLUMN　Prelude の関数が全域である理由
+
+@style column
+:::
+Haskell の [code: head \[\]] は、型の検査を通るのに、実行すると例外で止まります。
+このような関数を部分関数と呼び、すべての入力に値を返す関数を全域関数と呼びます。
+
+Emet の標準ライブラリは、Prelude の関数を全域にそろえています。
+空のリストを受け取りうる [code: head]、[code: last]、[code: minimum]、[code: maximum] は [code: Maybe] を返し、[code: scanl1] と [code: scanr1] は空のリストに空のリストを返します。
+
+全域であることは、Golem の中で使われてきた言語として自然な選択です。
+原稿から呼ぶ関数が、ある入力のときだけ実行時に止まると、本が組めない原因を原稿の側から探すのは難しくなります。
+型が [code: Maybe] を返していれば、空の場合の扱いを書き忘れたことを、網羅性の検査（第[ref-number ch-data]章）が組む前に知らせます。
+:::
+
+@label ch11-map
+## Map と Set
+
+[code: Map][index reading=まっぷ: Map] は、キーから値への対応を持つ型です。
+キーを比べて並べるので、キーの型は [code: Ord] のインスタンスでなければなりません。
+[code: Map.insert] の型を見ると、この制約が分かります。
+
+```haskell
+insert :: Ord k => k -> v -> Map k v -> Map k v
+lookup :: Ord k => k -> Map k v -> Maybe v
+toList :: Map k v -> List (k, v)
+```
+
+[code: Map.lookup] は、キーがなければ [code: Nothing] を返します。
+[code: Map.toList] は、キーの順に並べた組のリストを返します。
+[code: Set][index reading=せっと: Set] は値の集まりで、[code: Set.fromList] は重なりを除いて並べ替えます（前の出力の七行目）。
+
+@label ch11-index
+## 例：索引を作る
+
+ここまでの関数を組み合わせて、本の索引を作る関数を書きます。
+索引の印は、語とその語が出てくるページの組です。
+同じ語の印が複数のページにあれば一行にまとめ、続いたページは「12–14」のように範囲にまとめます。
+
+@caption 索引の行を作る
+@listing examples/ch11/index.emet lang=haskell
+
+[code: collect] は、印の並びを左から順に見て、語をキーにした [code: Map] にページを集めます。
+[code: List.foldl] は、初めの値（空の [code: Map]）と、値と要素から次の値を作る関数（[code: add]）を受け取ります。
+[code: add] は、その語のページの並びを [code: Map.lookup] で引き、なければ空のリストから始めます。
+
+[code: ranges] は、ページを並べ替えて重なりを除いた後、右から順に範囲を組み立てます。
+[code: merge] の [code: case] は、すでに作った範囲の先頭が今のページの次から始まっていれば範囲を前へ延ばし、そうでなければ新しい範囲を作ります。
+三項演算子 [code: ? :] の枝に [code: :] によるリストの組み立てを書くときは、二つの [code: :] が紛れないように枝を括弧で囲みます。
+
+[code: entry] は一つの語の行を作り、[code: render] はすべての語の行を作ります。
+[code: Map.toList] がキーの順に並べるので、索引の行は語の文字列の順に並びます。
+REPL で試すと次のようになります。
+
+@listing examples/ch11/index.repl lang=haskell
+
+@listing examples/ch11/index.out
+
+「Emet」は 3 ページの印が二つありますが、[code: List.nub] で一つにまとめられています。
+「型」の 12、13、14 ページは「12–14」の一つの範囲になりました。
+この関数は、索引の行を組む前の段階だけを受け持ちます。
+読みの順に並べることや、ページの番号を本文の組版の結果から取ることは、Golem が [code: \[index ...\]] の印から行っています。
+
+@label ch11-effects
+## 作用を持つモジュール
+
+[code: Console]、[code: File]、[code: Clock] などのモジュールは、作用をエフェクトとして宣言しています。
+たとえば [code: File] のモジュールは、エフェクトの宣言と、それを起こす関数を持ちます。
+
+```haskell
+pub effect File {
+  read :: String -> String
+  write :: String -> String -> Unit
+}
+
+pub read :: (path :: String) -> <File path> String
+```
+
+[code: read] の型の [code: <File path>] は、読むファイルのパスをエフェクトの引数として型に書いたものです（第[ref-number ch-effects]章）。
+このような処理系の外に働きかけるエフェクトは、処理系が実装を持つ組み込みのエフェクトで、利用者のコードが同じ名前のエフェクトを宣言して偽ることはできません。
+作用を持つ関数を使う部分は、REPL では [code: --allow-effect] で許し、テストでは第[ref-number ch-testing]章で扱う仕組みで閉じ込めます。
+
+@label ch11-exercises
+## 演習問題
+
+@label ex-11-1
+@style exercise
+演習 11.1　[code: ranges \[1, 2, 4, 2\]] の値を答え、[code: merge] がどの順にページを見るのかを説明しなさい。
+
+@label ex-11-2
+@style exercise
+演習 11.2　印の並びに出てくる語の数を数える関数 [code: countTerms :: List Mark -> Int] を、[code: collect] と [code: Map] の関数を使って書きなさい。
+
+@label ex-11-3
+@style exercise
+演習 11.3　[code: List.head] の型を答え、空のリストのときに 0 を使いたい場合の書きかたを示しなさい。
+
+@style summary
+標準ライブラリは 70 のモジュールからなり、データと数、作用、テストの三つに分かれます。
+Prelude の関数は全域にそろえられていて、空のリストを受け取りうる関数は [code: Maybe] を返します。
+高階関数の型には開いたエフェクトの行があり、渡した関数の作用をそのまま引き継ぎます。
+[code: String] と [code: Text]、[code: Map] と [code: Set] を組み合わせると、索引の行を作るような本づくりの処理を短く書けます。

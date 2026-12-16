@@ -1,0 +1,3 @@
+import area::*
+totalArea [Square 2, Square 3]
+totalArea [Triangle 3 5]

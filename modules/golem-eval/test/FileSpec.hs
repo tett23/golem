@@ -9,19 +9,23 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (nub, sort)
 import Data.Map.Lazy qualified as ML
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust, maybeToList)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Void (absurd)
+import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
+import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Usage (..), VarImports (..), kentenShapes, noPlugins)
 import Golem.Eval.Number (renderIRNumber)
 import Golem.Eval.Value
-import Golem.Parser (parseAst)
+import Golem.Parser (parse, parseAst)
+import Golem.Parser.Anchor (resolveAnchorV1)
+import Golem.Parser.Lower (lower)
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (importsOf)
 import Golem.Project.Paths (PathError (..))
@@ -91,7 +95,7 @@ diagsWith c = map diagSite . fst . evalSource c
 
 -- | A PNG figure of images/a.png with the alt text x.
 fig0 :: Figure
-fig0 = Figure "images/a.png" Nothing "x" Nothing Nothing [] Nothing False False Nothing noPlacement
+fig0 = Figure (FigureFile "images/a.png") Nothing "x" Nothing Nothing [] Nothing False False Nothing noPlacement
 
 -- | The diagnostics golem-project's importsOf gives the @import of a source (golem-project ADR 0006).
 importSites :: Text -> [(Text, Text, Int, Int)]
@@ -204,7 +208,7 @@ pluginBlockTests =
       testCase "a figure of a plugin keeps its image and goes through the checks of @figure" $ do
         let src = "golem-plugin-image://00.svg"
             drawn f = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (f sp))], Map.fromList [(src, "<svg/>")], [])))]}
-            plain sp = Figure src Nothing "棒グラフ" Nothing Nothing [Block sp Nothing Nothing (Paragraph Nothing [Text sp "図"])] Nothing False False Nothing noPlacement
+            plain sp = Figure (FigureFile src) Nothing "棒グラフ" Nothing Nothing [Block sp Nothing Nothing (Paragraph Nothing [Text sp "図"])] Nothing False False Nothing noPlacement
             r = evalResult ctx {ctxPlugins = drawn plain} "@label c\n@chart\n"
         map blockLabel (resultBlocks r) @?= [Just "c"]
         map blockBody (resultBlocks r) @?= [FigureBlock (plain (mkSpan (FileId 1) 9 16))]
@@ -218,11 +222,11 @@ pluginBlockTests =
         map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figPage = Just 2})} "@chart\n") @?= ["G02171"],
       testCase "the image of a figure that fails the checks is not kept" $ do
         let src = "golem-plugin-image://00.svg"
-            drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure src Nothing "x" (Just WrapEnd) Nothing [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
+            drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure (FigureFile src) Nothing "x" (Just WrapEnd) Nothing [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
         erImages (evalResult ctx {ctxPlugins = drawn} "@chart\n") @?= Map.empty,
       testCase "a paragraph style in the caption of a figure of a plugin is G02013 and is dropped, as @figure" $ do
         let src = "golem-plugin-image://00.svg"
-            styled sp = Figure src Nothing "x" Nothing Nothing [Block sp Nothing Nothing (Paragraph (Just "quote") [Text sp "図"])] Nothing False False Nothing noPlacement
+            styled sp = Figure (FigureFile src) Nothing "x" Nothing Nothing [Block sp Nothing Nothing (Paragraph (Just "quote") [Text sp "図"])] Nothing False False Nothing noPlacement
             hook = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (styled sp))], Map.fromList [(src, "<svg/>")], [])))]}
             (bs, ds) = run ctx {ctxPlugins = hook} "@chart\n"
         ds @?= ["G02013"]
@@ -373,11 +377,65 @@ outputCharTests =
         errs "a\DELb\x85\&c\n" @?= []
     ]
 
+evalOriginSource :: EvalContext -> Text -> EvalResult
+evalOriginSource c source =
+  let fid = ctxFile c
+   in evalFile c (lower fid (fst (parse fid source)))
+
+ranges :: SrcSpan -> Text -> [Maybe (Int, Int)]
+ranges sp = map (fmap (\range -> (spanStart range, spanEnd range))) . sourceCharacters sp
+
+sourced :: [(Int, Int)] -> [Maybe (Int, Int)]
+sourced = map Just
+
 tests :: TestTree
 tests =
   testGroup
     "file evaluation, S0 (ADR 0002)"
-    [ testCase "root ADR 0380 I1: cutting notes and upright prose retain their source text" $ do
+    [ testCase "root ADR 0663 I2, I4: written character ranges survive escaping and the removal of a soft break" $ do
+        let source = "か\x3099\\[😀\nか\x3099😀\n"
+            result = evalOriginSource ctx source
+        encodeDocument (erDocument result) @?= encodeDocument (erDocument (evalResult ctx source))
+        case resultBodies result of
+          [Paragraph _ [Text sp text]] -> do
+            text @?= "か\x3099[😀か\x3099😀"
+            ranges sp text @?= sourced [(0, 3), (3, 6), (6, 8), (8, 12), (13, 16), (16, 19), (19, 23)]
+            let positions = catMaybes (sourceCharacters sp text)
+                index = mkLineIndex source
+            map (offsetToUtf16LineCol index . spanStart) positions
+              @?= [LineCol 0 0, LineCol 0 1, LineCol 0 2, LineCol 0 4, LineCol 1 0, LineCol 1 1, LineCol 1 2]
+            forM_ positions $ \origin -> case spanSourceNode origin of
+              Just (SourceNode path nodeRange) -> do
+                path @?= [AnchorStep "NParagraph" 0]
+                assertBool "the original character is inside the CST node" (spanContains nodeRange origin)
+                resolveAnchorV1 (TE.encodeUtf8 source) path @?= Just (spanStart nodeRange, spanEnd nodeRange)
+              Nothing -> assertFailure "missing CST node"
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2, I4: an expression has no written character mixed with repeated prose" $
+        case resultBodies (evalOriginSource ctx "x[= \"x\"]x\n") of
+          [Paragraph _ [Text sp "xxx"]] -> ranges sp "xxx" @?= [Just (0, 1), Nothing, Just (8, 9)]
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2: a ruby preserves the ranges of its base and both readings" $
+        case resultBodies (evalOriginSource ctx "[ruby よみ other=別: 字字]\n") of
+          [Paragraph _ [Ruby sp () annotation]] -> do
+            ranges sp (raReading annotation <> fromMaybe "" (raOtherReading annotation)) @?= sourced [(6, 9), (9, 12), (19, 22)]
+            case raBase annotation of
+              [Text base "字字"] -> ranges base "字字" @?= sourced [(24, 27), (27, 30)]
+              other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0663 I2, I4: regex styles and initial graphemes slice the source ranges with the text" $ do
+        let source = "@style-def regex body pattern=😀 style=bold\n\nか\x3099😀か\x3099\n"
+            prefixBytes = BS.length (TE.encodeUtf8 (T.takeWhile (/= '\n') source)) + 2
+            at a b = (prefixBytes + a, prefixBytes + b)
+        case resultBodies (evalOriginSource ctx source) of
+          [Paragraph _ is@[Text _ _, CharStyle _ "bold" [Text emoji "😀"], Text rest _]] -> do
+            ranges emoji "😀" @?= sourced [at 6 10]
+            ranges rest "か\x3099" @?= sourced [at 10 13, at 13 16]
+            case splitInitialText is of
+              Just ([Text initial "か\x3099"], CharStyle {} : _) -> ranges initial "か\x3099" @?= sourced [at 0 3, at 3 6]
+              other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0380 I1: cutting notes and upright prose retain their source text" $ do
         let (ds, result) = evalSource baseCtx "[warichu: 注記][upright: AB]\n"
         map diagCodeText ds @?= []
         case resultBodies result of
@@ -578,7 +636,7 @@ tests =
               let present p = case Map.lookup (T.unpack p) (ctxAssets ctx) of
                     Just AssetPresent -> True
                     _ -> False
-                  imgs = Map.fromList [(p, "") | p <- figSource fig : maybe [] pure (figWeb fig), present p]
+                  imgs = Map.fromList [(p, "") | p <- maybeToList (figureFileSource (figSource fig)) <> maybe [] pure (figWeb fig), present p]
                   drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock fig)], imgs, [])))]}
                   call = "@chart\n"
                   (bs, _) = run ctx {ctxPlugins = drawn} call
@@ -587,16 +645,16 @@ tests =
               not (null bs) @?= null (diags src)
           )
           [ ("@figure images/a.png alt=x\n", fig0),
-            ("@figure images/a.bmp alt=x\n", fig0 {figSource = "images/a.bmp"}),
+            ("@figure images/a.bmp alt=x\n", fig0 {figSource = FigureFile "images/a.bmp"}),
             ("@figure images/a.png web=images/b.pdf alt=x\n", fig0 {figWeb = Just "images/b.pdf"}),
-            ("@figure images/a.pdf alt=x\n", fig0 {figSource = "images/a.pdf"}),
+            ("@figure images/a.pdf alt=x\n", fig0 {figSource = FigureFile "images/a.pdf"}),
             ("@figure images/a.png page=2 alt=x\n", fig0 {figPage = Just 2}),
-            ("@figure images/a.pdf web=images/a.png page=0 alt=x\n", fig0 {figSource = "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 0}),
-            ("@figure images/a.pdf web=images/a.png page=3 alt=x\n", fig0 {figSource = "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 3}),
+            ("@figure images/a.pdf web=images/a.png page=0 alt=x\n", fig0 {figSource = FigureFile "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 0}),
+            ("@figure images/a.pdf web=images/a.png page=3 alt=x\n", fig0 {figSource = FigureFile "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 3}),
             ("@figure images/a.png alt=x wrap=end\n", fig0 {figWrap = Just WrapEnd}),
-            ("@figure gone.png alt=x\n", fig0 {figSource = "gone.png"}),
-            ("@figure /tmp/a.png alt=x\n", fig0 {figSource = "/tmp/a.png"}),
-            ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
+            ("@figure gone.png alt=x\n", fig0 {figSource = FigureFile "gone.png"}),
+            ("@figure /tmp/a.png alt=x\n", fig0 {figSource = FigureFile "/tmp/a.png"}),
+            ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = FigureFile "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
           ],
       -- the files of the three figures above that the plugin path does not
       -- look up: @figure reports them, every diagnostic with its message and
@@ -661,7 +719,7 @@ tests =
         map (\(c, _, _, _) -> c) (diags "@figure images/a.png alt=x wrap=end width=abc\n") @?= ["G02133"],
       testCase "a figure of a plugin with a width that cannot be read is G02133 at the call (docs/adr/0190)" $ do
         let src = "golem-plugin-image://00.svg"
-            drawn w = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure src Nothing "x" Nothing (Just w) [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
+            drawn w = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure (FigureFile src) Nothing "x" Nothing (Just w) [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
         diagsWith ctx {ctxPlugins = drawn "abc"} "@chart\n" @?= [("G02133", "図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: abc", 0, 7)]
         fst (run ctx {ctxPlugins = drawn "abc"} "@chart\n") @?= []
         diagsWith ctx {ctxPlugins = drawn "50%"} "@chart\n" @?= [],
@@ -1377,12 +1435,12 @@ settingsTests =
         let src = "@style-def regex body pattern=a style=bold\n@style-def regex body pattern=\"\\\\1\" style=bold\n@style-def regex body pattern=b style=nope\n\nab\n"
             (bs, ds, r) = runS sctx src
         [(x, spanStart (diagSpan d)) | d <- ds, let { DiagnosticCode x = diagCode d }] @?= [("G03015", 43), ("G03013", 90)]
-        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "a" "bold"]
+        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "a" "bold" Nothing Nothing]
         map stripped bs @?= [(Nothing, ["<bold>", "a", "b"])],
       testCase "the regex styles of a file are added in the order written, not G02053" $ do
         let (bs, ds, r) = runS sctx "@style-def regex body pattern=\"[0-9]+\" style=bold\n@style-def regex body pattern=2 style=italic\n\n12\n"
         ds @?= []
-        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "[0-9]+" "bold", RegexStyleDef "2" "italic"]
+        Map.lookup "body" (lsRegexStyles (erStyles r)) @?= Just [RegexStyleDef "[0-9]+" "bold" Nothing Nothing, RegexStyleDef "2" "italic" Nothing Nothing]
         map stripped bs @?= [(Nothing, ["<bold>", "1", "<bold>", "<italic>", "2"])],
       testCase "a regex style may use a character style and a paragraph style of the file" $ do
         let (bs, ds, _) = runS sctx "@style-def character n synthetic-bold=true\n@style-def paragraph letter\n@style-def regex letter pattern=x style=n\n\n@style letter\naxb\n"
@@ -2152,6 +2210,36 @@ diagnosticTests =
         let src = "[code: [ivs \"U+E0100\": 葛]]\n"
         errs src @?= []
         [t | Paragraph _ [CharStyle _ "code" [Text _ t]] <- body src] @?= ["[ivs \"U+E0100\": 葛]"],
+      testCase "root_adr0673_i2_mark: the result of dakuten has one voiced sound mark after decomposition" $ do
+        let texts input = [t | Paragraph _ xs <- body ("[dakuten: " <> input <> "]\n"), Text _ t <- xs]
+            -- the canonical decomposition of the voiced kana below, the halfwidth marks read as U+3099 and U+309A
+            decomposed = T.concatMap $ \case
+              'が' -> "か\x3099"
+              '\xFF9E' -> "\x3099"
+              '\xFF9F' -> "\x309A"
+              c -> T.singleton c
+            voicedMarks = T.count "\x3099" . decomposed
+        forM_
+          [ ("あ", "あ\x3099"),
+            ("ン", "ン\x3099"),
+            ("ャ", "ャ\x3099"),
+            ("ゝ", "ゝ\x3099"),
+            ("\x1B001", "\x1B001\x3099"),
+            ("ｱ", "ｱ\x3099"),
+            ("か", "か\x3099"),
+            ("が", "が"),
+            ("か\x3099", "か\x3099"),
+            ("ぱ", "は\x3099"),
+            ("ひ\x309A", "ひ\x3099"),
+            ("ﾊﾟ", "ﾊ\x3099"),
+            ("ﾊﾞ", "ﾊﾞ")
+          ]
+          $ \(input, expected) -> do
+            errs ("[dakuten: " <> input <> "]\n") @?= []
+            texts input @?= [expected]
+            (input, voicedMarks expected, T.count "\x309A" (decomposed expected)) @?= (input, 1, 0)
+        forM_ ["", "あい", "\x3099", "\xFF9E", "漢", "a", "ー", "が\x3099", "か\x309A\x3099", "あ\xFF9E", "[strong: あ]"] $ \input ->
+          (input, errs ("[dakuten: " <> input <> "]\n")) @?= (input, ["G02820"]),
       testCase "root ADR 0551 I5, A2: invalid amounts, keywords and slots report at their source" $ do
         let sites src = [(code, start, end) | (code, _, start, end) <- diags src]
         forM_ ["[kern]", "[kern 1]", "[kern -1mm]", "[kern 1e-1zw]", "[kern 0 0]", "[kern 0: V]"] $ \command ->

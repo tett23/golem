@@ -78,6 +78,8 @@ jobs:
         run: sh scripts/ci/x4-ledger.sh
       - name: The PDF/X-4 fixtures name file rules of the ledger (golem-pdf ADR 0017 A2)
         run: sh scripts/ci/x4-fixtures.sh
+      - name: The output formats of the specification rest on accepted ADRs (root ADR 0684 I4)
+        run: sh scripts/ci/output-formats.sh
       - name: No program changes its number of capabilities while it runs
         run: sh scripts/ci/rts-capabilities.sh
       - name: Every test suite has a limit on each architecture (docs/adr ADR 0292)
@@ -148,6 +150,12 @@ jobs:
       - name: Tests of the CI scripts (docs/adr/0009)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/ci/test.sh
+      # yq of mikefarah is on the image of the runner
+      - name: Tests of the report of the scheduled CI and of the budgets (root ADR 0706)
+        if: needs.changes.outputs.build != 'false'
+        run: |
+          sh scripts/ci/test-ci-failure-workflow.sh
+          sh scripts/ci/test-cache-usage.sh
       - name: Tests of the scripts of the manuals (docs/adr/0022, docs/adr/0024)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/manual/test.sh
@@ -599,7 +607,7 @@ jobs:
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           scripts/gen-parser.sh
-          git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
+          git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-parser/test/MemoAllGrammar.hs
       # the modules that embed VERSION in golem-driver and docs/diagnostics/*.md in
       # golem-evaluate in place of Template Haskell, on tests-rest-a (docs/adr/0203,
       # root ADR 0434, root ADR 0457)
@@ -690,8 +698,8 @@ jobs:
         working-directory: examples/driver/font-licenses
         run: |
           mkdir -p fonts
-          cp ../kanikosen/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
-          cp ../kanikosen/fonts/LICENSE-NotoSerifJP.txt fonts/LICENSE-ja.txt
+          cp ../../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
+          cp ../../../samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt fonts/LICENSE-ja.txt
           cp ../../../modules/golem-font/test/fonts/SourceSansPro-Regular.otf fonts/latin.otf
           cp ../../../modules/golem-font/test/fonts/OFL.txt fonts/LICENSE-latin.md
           "$(cabal list-bin -v0 golem)" build --profile prod --target epub
@@ -1156,7 +1164,7 @@ jobs:
       # with [plugins], and the same bytes again in one instance and in a
       # new one (docs/adr/0199)
       - name: The checks of golem.wasm under node:wasi (docs/adr/0199)
-        run: node scripts/wasm/run.mjs check golem.wasm examples/driver/kanikosen
+        run: node scripts/wasm/run.mjs check golem.wasm samples/kanikosen
       - name: The PDFs and the diagnostics of golem.wasm (docs/adr/0199)
         run: sh scripts/wasm/compare.sh golem.wasm > wasm-list.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1305,6 +1313,24 @@ jobs:
           name: visual-diff
           path: ${{ runner.temp }}/visual-diff
 
+  # The static libraries of tett23/emet for the native target and for
+  # wasm32-wasip1, built from the commits, the SHA-256 of the archives and
+  # the version of Rust that scripts/fetch-emet.sh pins, by the tests of
+  # the script (root ADR 0659 A2). The built packages are not cached: no
+  # cache holds an unpacked tree of third_party/ (docs/adr/0243, I6).
+  emet:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests of fetch-emet.sh (root ADR 0659 A2)
+        timeout-minutes: 30
+        run: sh scripts/test-fetch-emet.sh
+
   release-scripts:
     needs: changes
     if: needs.changes.outputs.build == 'true'
@@ -1368,6 +1394,7 @@ jobs:
             modules/**/*.hs
             !modules/golem-parser/src/Golem/Parser/Generated.hs
             !modules/golem-parser/test/StrippedGrammar.hs
+            !modules/golem-parser/test/MemoAllGrammar.hs
             !modules/golem-emet/src/Golem/Emet/Generated.hs
             !modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
@@ -1400,7 +1427,7 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       # -j checks the files on every core of the runner (docs/adr/0037)
-      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
+      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
 
   # The sample plugins and their helper crate (docs/adr/0106, root ADR
   # 0604): the tests of the crates, and the committed extensions/*.wasm are
@@ -1710,12 +1737,35 @@ jobs:
           chmod +x golem-linux-x86_64/golem
           sh scripts/ci/sample-papers.sh "$PWD/golem-linux-x86_64/golem"
 
+  # The Lean proof of line breaking (root ADR 0670), apart from the
+  # pagination proof: the model breaks the shared cases as the implementation
+  # does (A1), and the proof is complete: check.sh --complete fails on any
+  # hole, on a statement or definition the maintainer did not approve and on
+  # an unplanned dependency.
+  line-breaking-proof:
+    needs: [changes]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.7.0
+        run: sh scripts/ci/install-parser-proof-lean.sh
+      - name: Test the check of the line-breaking proof (root ADR 0670)
+        run: sh experiments/line-breaking-proof/test.sh
+      - name: Compare the line-breaking model with the implementation (root ADR 0670 A1)
+        run: sh experiments/line-breaking-proof/model.sh
+      - name: Check the line-breaking proof (root ADR 0670)
+        run: sh experiments/line-breaking-proof/check.sh --complete
+
   # The required result of ci.yml: gate.sh allows skips only when changes
   # classified the update as documents only (root ADR 0681).
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

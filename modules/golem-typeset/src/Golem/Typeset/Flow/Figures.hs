@@ -46,11 +46,11 @@ where
 
 import Control.Exception (evaluate)
 import Control.Monad (join)
-import Data.Bifunctor (first)
+import Data.Bifunctor (first, second)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Either (fromRight, lefts)
-import Data.List (nub, sortOn)
+import Data.List (nub, sortOn, zipWith4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
@@ -86,6 +86,7 @@ import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesO
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
 import Golem.Syntax
+import Golem.Syntax.Span (verbatimOrigins, withOrigins)
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
@@ -114,7 +115,7 @@ place of the caption (docs/adr ADR 0183).
 captionEnv :: FlowEnv -> Unit -> ComposeEnv
 captionEnv fe u =
   let (captionRole, cs) = paraFace (uStyle u) (feGeom fe) "caption"
-   in (withFileExceptions fe (spanFile (uSpan u)) (withDocStyle (uStyle u) (lookEnv fe ((styleLook (uStyle u) (Just "caption") captionRole cs) {lkLang = lkLang (uLook u)})))) {ceAkiSet = akiSetOf (uStyle u) (Just "caption"), ceSizeSource = paraSizeSource (uStyle u) (Just "caption"), ceSite = captionSite (uIndex u)}
+   in (withFileExceptions fe (spanFile (uSpan u)) (withDocStyle (uStyle u) (lookEnv fe ((styleLook (uStyle u) (Just "caption") captionRole cs) {lkLang = lkLang (uLook u)})))) {ceAkiSet = akiSetOf (uStyle u) (Just "caption"), ceKinsokuSet = kinsokuSetOf (uStyle u) (Just "caption"), ceSizeSource = paraSizeSource (uStyle u) (Just "caption"), ceSite = captionSite (uIndex u)}
 
 {- | The composition of the cells of a table: the role, the size, the aki
 set and the keys of the paragraph style of its cells, table when it has
@@ -125,7 +126,7 @@ tableEnv :: FlowEnv -> Style -> Maybe Text -> Table -> ComposeEnv
 tableEnv fe st lang t =
   let name = tableCellStyle t
       (role, ts) = paraFace st (feGeom fe) name
-   in (withDocStyle st (lookEnv fe ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
+   in (withDocStyle st (lookEnv fe ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceKinsokuSet = kinsokuSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
 
 -- | The paragraph style of the cells of a table (docs/adr/0262).
 tableCellStyle :: Table -> Text
@@ -178,9 +179,9 @@ placeFigure fe u fig content =
       -- the measure of the column, or of the frame (golem-driver ADR 0034)
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
-      written = case Map.lookup (figSource fig) (bookDrawings (piBook inp)) of
+      written = case figureFileSource (figSource fig) >>= (`Map.lookup` bookDrawings (piBook inp)) of
         Just drawing
-          | not (D.isFigureDrawingSource (figSource fig)) -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
+          | not (D.isFigureDrawingSource (fromMaybe "" (figureFileSource (figSource fig)))) -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
         _ -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
       alongSp = fromMaybe lineLen written
@@ -265,7 +266,7 @@ placeFigure fe u fig content =
       tooDeep = isNothing (figWrap fig) && n > 0 && acrossRoom <= 0
       captionLinesTaken = if captionPos == FigCaptionAbove then cgImageLine geometry else span'
       -- a picture drawn with characters (root ADR 0602): shrunk silently, but below its least scale
-      textArtScale = textArtMinScale (figSource fig)
+      textArtScale = figureFileSource (figSource fig) >>= textArtMinScale
       notices =
         [ notice "G07039" (uSpan u) ("図版を" <> place' <> "に収めるため " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました" <> hint)
         | fitted,
@@ -312,9 +313,9 @@ placeFigure fe u fig content =
       zeroErrs = [zeroAcrossError (uSpan u) | across0 == 0, not tooDeep, not noLine]
       errs = (<> zeroErrs) $ case (figWrap fig, ex) of
         (Nothing, _) | noLine -> [diagnostic "G07131" Error (uSpan u) "図版の一行分の領域が段に収まりません"]
-        -- no wrapping on a page of columns (docs/adr ADR 0018)
+        -- no wrapping on a page of columns (docs/adr ADR 0018), nor in a set of columns (root ADR 0717)
         (Just _, _)
-          | length (pgColumns geom) > 1 -> [diagnostic "G07026" Error (uSpan u) "段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください"]
+          | length (pgColumns geom) > 1 || maybe False ((> 1) . csColumns) (uColumnSet u) -> [diagnostic "G07026" Error (uSpan u) "段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください"]
         (Just _, Just e)
           | isNothing written || measure - widest e < 8 * fs ->
               [diagnostic "G07022" Error (uSpan u) ("回り込む図版の幅が不正です。行の残りを本文の 8 字分以上にしてください: " <> fromMaybe "" (figWidth fig))]
@@ -331,8 +332,8 @@ placeFigure fe u fig content =
       captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
       -- a figure of a page of its own: its caption over the image at the start or the end of the type area (root ADR 0509)
       pageCaptionOffset = if captionPos == FigCaptionAbove then 0 else fromIntegral (max 0 (capacity - span')) * pitch
-      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (figSource fig) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
-   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
+      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
+   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
 
 {- | Where the image of a figure of a page of its own goes on a page
 (root ADR 0509), in the coordinates of the page: the rectangle the image
@@ -651,7 +652,7 @@ captionLinesOf fe u lead number = \case
         captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
         -- a paragraph of caption over the measure less the lead (docs/adr/0367)
         -- in the style of the file of the caption (docs/adr/0389)
-        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure fe - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
+        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure (forUnit fe u) - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
         cb = headingBlock fs pitch cs (partRows ls) 1
         notes = unitNotes fe u captionAnchors
         lineOf = lineIndexOfItems [] (map ptLine ls)
@@ -668,7 +669,7 @@ captionLinesOf fe u lead number = \case
 -- | The code blocks of the units, set line by line, by the index of their units (golem-driver ADR 0017).
 codeBlocksOf :: FlowEnv -> [(Int, Unit)] -> Map Int SetCode
 codeBlocksOf fe units =
-  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure fe) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
+  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure (forUnit fe u)) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
 
 -- | G07027: the text of a list item leaves 8 characters of the type area (golem-driver ADR 0013).
 listTooDeep :: SrcSpan -> Diagnostic
@@ -685,7 +686,7 @@ deepListErrors fe widths units =
         UPara _ -> True
         UTerm _ -> True
         _ -> False,
-      feMeasure fe - listsOuter widths u < 8 * pgFontSize (feGeom fe)
+      feMeasure (forUnit fe u) - listsOuter widths u < 8 * pgFontSize (feGeom fe)
     ]
 
 {- | Sets a code block of a unit that starts @lead@ from the line start in
@@ -787,31 +788,53 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       swatch, leaf); line numbers and wrap marks are of no leaf: artifacts
       (docs/adr ADR 0183); every box of a row is at the source of its row
       (docs/adr/0218) -}
-      lineOf off pieces =
+      lineOf off = lineOfSourced off . map (\(o, t, w, latin, col, leaf) -> (o, t, w, latin, col, leaf, source))
+      -- each piece at the place of its characters in the source (root ADR 0663)
+      lineOfSourced off pieces =
         let go _ [] = []
-            go x ((o, t, w, latin, col, leaf) : rest) =
+            go x ((o, t, w, latin, col, leaf, src) : rest) =
               [emptyBox off (o - x) | o > x]
-                <> [Box w (BoxContent t False 0 0 (tagOf latin) (lookOf col) 0 0 [] 0 0 source Nothing leaf off Nothing Nothing)]
+                <> [Box w (BoxContent t False 0 0 (tagOf latin) (lookOf col) 0 0 [] 0 0 src Nothing leaf off Nothing Nothing)]
                 <> go (o + w) rest
-         in Line (go 0 (sortOn (\(o, _, _, _, _, _) -> o) pieces)) 0 (measure - lead - 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
+         in Line (go 0 (sortOn (\(o, _, _, _, _, _, _) -> o) pieces)) 0 (measure - lead - 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
       at leaf o col t = [(o + cpOffset p, cpText p, cpWidth p, cpLatin p, col, leaf) | p <- oneRow t]
+      {- the table of the origins of the text of a line written as it is
+      in the source, and the indexes in the text of its glyph characters
+      in order, of which the pieces of its rows are made (root ADR 0663) -}
+      lineOrigins l atoms = case clSpan l of
+        Just lsp | isJust (spanOrigins (verbatimOrigins lsp (clText l))) -> Just (verbatimOrigins lsp (clText l), glyphIndexes atoms)
+        _ -> Nothing
+      glyphIndexes = go 0
+        where
+          go _ [] = []
+          go i (a : rest) = case a of
+            AGlyph t _ _ _ -> [i .. i + T.length t - 1] <> go (i + T.length t) rest
+            _ -> go (i + 1) rest
+      pieceSource l origins from t = case origins of
+        Just (verbatim, indexes) ->
+          let mine = take (T.length t) (drop from indexes)
+           in second (withOrigins (concat [fromMaybe [] (spanOrigins (sliceOrigins verbatim (clText l) k (k + 1))) | k <- mine])) source
+        Nothing -> source
       rowLeaf j = Leaf (codeRowSite (uIndex u) j) 0
       lineNumberColor = cdLineNumberColor cs
-      rowLine j l n off (i, (row, markAt)) =
-        lineOf
+      rowLine j l origins n off (i, (row, markAt), from) =
+        lineOfSourced
           off
-          ( concat [at noLeaf (numberWidth - widthOf num) lineNumberColor num | i == 0, numbered, Just k <- [clNumber l], let num = T.pack (show k)]
-              <> concat [at (rowLeaf j) numberColumn Nothing m | i == 0, Just m <- [diffMark (clDiff l)]]
-              <> [(codeStart + cpOffset p, cpText p, cpWidth p, cpLatin p, cpColor p, rowLeaf j) | p <- crPieces row]
-              <> concat [at noLeaf (codeStart + avail) lineNumberColor wrapMark | i < n - 1, not (T.null wrapMark)]
-              <> [(codeStart + o + cpOffset p, cpText p, cpWidth p, cpLatin p, Nothing, rowLeaf j) | Just o <- [markAt], p <- marksOf (clCallouts l)]
+          ( map
+              (\(o, t, w, latin, col, leaf) -> (o, t, w, latin, col, leaf, source))
+              ( concat [at noLeaf (numberWidth - widthOf num) lineNumberColor num | i == 0, numbered, Just k <- [clNumber l], let num = T.pack (show k)]
+                  <> concat [at (rowLeaf j) numberColumn Nothing m | i == 0, Just m <- [diffMark (clDiff l)]]
+                  <> concat [at noLeaf (codeStart + avail) lineNumberColor wrapMark | i < n - 1, not (T.null wrapMark)]
+                  <> [(codeStart + o + cpOffset p, cpText p, cpWidth p, cpLatin p, Nothing, rowLeaf j) | Just o <- [markAt], p <- marksOf (clCallouts l)]
+              )
+              <> [(codeStart + cpOffset p, cpText p, cpWidth p, cpLatin p, cpColor p, rowLeaf j, pieceSource l origins k (cpText p)) | (p, k) <- zip (crPieces row) (scanl (+) from (map (T.length . cpText) (crPieces row)))]
           )
       diffMark = \case
         Just DiffAdded -> Just "+"
         Just DiffRemoved -> Just "-"
         _ -> Nothing
       fileRows = [lineOf blockStart (at (Leaf (codeFileSite (uIndex u)) 0) codeStart Nothing f) | Just f <- [codeFile code]]
-      codeRows = concat [zipWith3 (\i a r -> rowLine j l (length rs) a (i, r)) [0 :: Int ..] (rowSources l atoms rs) rs | (j, (l, atoms, rs)) <- zip [0 ..] (zip3 ls atomsOf perLine)]
+      codeRows = concat [zipWith4 (\i a r from -> rowLine j l (lineOrigins l atoms) (length rs) a (i, r, from)) [0 :: Int ..] (rowSources l atoms rs) rs (scanl (+) 0 [sum (map (T.length . cpText) (crPieces r)) | (r, _) <- rs]) | (j, (l, atoms, rs)) <- zip [0 ..] (zip3 ls atomsOf perLine)]
       {- where each row of a line starts in the source (docs/adr/0218): the
       first character of its text, the start of the line when it is empty,
       the block when the line is not in the source (@listing, Emet) -}
@@ -905,7 +928,7 @@ codeRowStarts atoms rows = zipWith startOf [0 :: Int ..] (scanl (+) 0 (map glyph
 
 -- | A figure by its file and its page (1 unless a PDF figure says otherwise).
 figureKey :: Figure -> (Text, Int)
-figureKey f = (figSource f, maybe 1 fromIntegral (figPage f))
+figureKey f = (fromMaybe "" (figureFileSource (figSource f)), maybe 1 fromIntegral (figPage f))
 
 {- | The width and the height of a figure, by which its size is worked out:
 the pixels of an image, the crop box of a PDF figure after its rotation
@@ -1092,7 +1115,7 @@ one ('P.imageResolution').
 loadResolutions :: PdfInput -> IO (Map Text (Rational, Rational))
 loadResolutions inp = do
   let raster s = Map.notMember s (bookDrawings (piBook inp)) && not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
-      sources = nub (filter raster ([figSource f | (_, f) <- figureBlocks (piBook inp), f `elem` framed] <> map snd (frameImageFiles inp)))
+      sources = nub (filter raster ([src | (_, f) <- figureBlocks (piBook inp), f `elem` framed, Just src <- [figureFileSource (figSource f)]] <> map snd (frameImageFiles inp)))
   pairs <- mapM (\s -> (s,) . P.imageResolution <$> maybe (filesRead (piFiles inp) (fromRight (T.unpack s) (normalizeRelative (T.unpack s)))) pure (Map.lookup s (bookImages (piBook inp)))) sources
   pure (Map.fromList [(s, r) | (s, Just r) <- pairs])
   where
@@ -1125,7 +1148,7 @@ halftoneSourceDiagnostics inp sources =
   [ halftoneError sp reason
   | (framed, sp, figure) <- figuresWithContext (piBook inp),
     isJust (fpHalftone (figPlacement figure)),
-    let source = figSource figure,
+    Just source <- [figureFileSource (figSource figure)],
     Left reason <- [check framed source]
   ]
   where
@@ -1182,7 +1205,7 @@ stream numbered over 2^31 - 1; one of each per @figure (golem-pdf ADR 0008,
 figureDiagnostics :: PdfInput -> Map (Text, Int) (Either Unplaced P.FigureContent) -> [Diagnostic]
 figureDiagnostics inp loaded =
   [ d
-  | (sp, source, key) <- [(sp, figSource f, figureKey f) | (sp, f) <- figureBlocks (piBook inp)] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp],
+  | (sp, source, key) <- [(sp, src, figureKey f) | (sp, f) <- figureBlocks (piBook inp), Just src <- [figureFileSource (figSource f)]] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp],
     Just (Left why) <- [Map.lookup key loaded],
     d <- case why of
       Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]

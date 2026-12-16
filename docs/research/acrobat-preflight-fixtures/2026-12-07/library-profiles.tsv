@@ -1,0 +1,275 @@
+library	profile_name	js_flags	kfp_files	note
+Acrobat Pro DC 2015 プロファイル	新聞広告 (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-5pg への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	関連する印刷縦横比を一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (CMYK および特色) (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	画像の解像度を 200 ppi (ビットマップは 600 ppi) にダウンサンプル	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	ICCbased CMYK を使用するオブジェクトを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-1a (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-3 (Coated FOGRA39) に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	CMYK のみ (Japan Color 2001 Coated) に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3u への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PXR 新聞印刷用クラシック HQ	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-4 (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	デジタルプリンティング (白黒)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	特色 (SWOP) はそのままで CMYK に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X 情報を削除	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2b への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	トンボ類からページジオメトリボックスを派生	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	オーバープリントを統合	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	指定されたプロセスカラーを特色 "ライトブラウン" にマッピング	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	指定した値に画像解像度をダウンサンプル	11	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2u への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-1a への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	250 . 450 ppi の範囲外のカラーおよびグレースケール画像を一覧表示	10		kfp の「250 ～ 450 ppi …」の ～ が JavaScript の出力で . になったと推定する
+Acrobat Pro DC 2015 プロファイル	PDF 1.4 と互換性を持たせる	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	指定されたカラー値を持つ色をマッピング	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	透明を統合 (高解像度)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-4 (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PXR シートフィードオフセット印刷用クラシック HQ	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK および特色、低解像度)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	オーバープリントの設定に応じてオブジェクトをレイヤーに配置	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	オブジェクトが仕上がりサイズの指定値よりも近くにある	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF 1.5 と互換性を持たせる	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PXR 新聞印刷用クラシック	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-4 (SWOP) に変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	透明オブジェクトを一覧表示	10	Acro2015.kfp/Essentials.kfp	
+Acrobat Pro DC 2015 プロファイル	雑誌広告	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-1a (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF タグ構造の問題を修正	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	カラーおよびグレースケール画像を JPEG2000 (劣化なし) に再圧縮	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/E-1 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2a への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	ページが縦長の場合に回転して横長にする	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	新聞広告	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	透明を統合 (低解像度)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	特色 (Coated FOGRA39) はそのままで CMYK に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (ヒートセット、CMYK および特色)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK および特色)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (コールドセット、CMYK および特色、ニュースプリント)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	キャリブレーションされていない CMYK または Gray を使用するオブジェクトを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	すべてのページを CMYK 画像に変換し、テキスト情報を保持	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-4 (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-1a に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	オーバープリントに設定された白のオブジェクトを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	雑誌広告 (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	潜在的なフォントの問題を一覧表示	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (CMYK、新聞用紙) (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	潜在的なフォントの問題を修正	11	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	A4 にページを拡大 / 縮小	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	非表示のテキストオブジェクトを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PXR Web オフセット印刷用クラシック HQ	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	リッチブラックオブジェクトを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	中間調の階調値の調整 -10%	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2b への変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	潜在的なオーバープリントの問題を一覧表示	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	CMYK のみ (SWOP) に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (ヒートセット、CMYK)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK および特色、高解像度)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (コールドセット、CMYK、ニュースプリント)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-3 (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PXR Web オフセット印刷用クラシック	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2b に変換 (フォールバック変換なし)	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	注釈とフォームフィールドの統合	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	ベクトルオブジェクト、テキストおよび画像用に個別のレイヤーを作成	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	オンラインパブリッシング (画質を最適化)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3b への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	オーバープリントに設定された黒のオブジェクトを一覧表示	10	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	すべての透明オブジェクトをレイヤーに配置	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-4 への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/VT-2 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	埋め込まれていないフォントを使用しているテキストを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-4p への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	雑誌広告送稿用	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	ページが A3 以下の場合は A4 に拡大 / 縮小	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3a への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	特色オブジェクトを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	カラーおよびグレースケール画像を JPEG (高画質) に再圧縮	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	特色 (Coated GRACoL 2006) はそのままで CMYK に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	すべてのテキストオブジェクトをレイヤーに配置	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK および特色) (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-1a (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	Web オフセット (CMYK) (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	透明を統合 (標準解像度)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/E 情報を削除	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	OCR テキストを表示	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	指定された値より、オブジェクトが仕上がりサイズの近くにある (綴じ側の端はチェックされない)	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-1a への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	ICC / Lab / キャリブレーションされたカラーを使用するオブジェクトを一覧表示	10	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	ページオブジェクトを一覧表示 (オブジェクトのタイプ別)	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-3 (SWOP) に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	プリフライト証明書を確認	10	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	オンラインパブリッシング (サイズを最適化)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3b に変換 (フォールバック変換なし)	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF 1.6 と互換性を持たせる	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK、高解像度)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	指定された名前とカラー値を持つ特色をマッピング	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/VT-1 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-1b に変換 (フォールバック変換なし)	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3a への変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2u への変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	デジタルプリンティング (カラー)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-1a (SWOP) に変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	CMYK、Office 変換 (Coated GRACol 2006) に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A 情報を削除	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	ページが横長の場合に回転して縦長にする	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-3 (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/E-1 に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-1b への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	レジストレーションカラーを CMYK ブラックのみに変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	仕上がり領域 / 裁ち落とし領域内で Courier を使用しているテキストを一覧表示	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	画像の解像度を 350 ppi (ビットマップは 1200 ppi) にダウンサンプル	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	すべてのヘアラインを一覧表示	10	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3b に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	初期表示をフルスクリーンに設定	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-1b に変換	11	Acro2015.kfp/Actions.kfp/Essentials.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-3 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	グレースケールに変換	11	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PXR シートフィードオフセット印刷用クラシック	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	カラーおよびグレースケール画像を ZIP に再圧縮	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	CMYK のみ (Coated FOGRA39) に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF の構文に関する問題点をレポート	10	Acro2015.kfp/Essentials.kfp	
+Acrobat Pro DC 2015 プロファイル	特色 (Japan Color 2001 Coated) はそのままで CMYK に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	sRGB に変換	11	Acro2015.kfp/Actions.kfp	
+Acrobat Pro DC 2015 プロファイル	フォントをアウトラインに変換	11	Acro2015.kfp/Essentials.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF 1.3 と互換性を持たせる	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-3u に変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	シートフィードオフセット (CMYK) (GWG 2012)	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	画像の解像度を 150 ppi (ビットマップは 300 ppi) にダウンサンプル	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	実際に使用されている版のページを分析	10	Acro2015.kfp/Prepress.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/X-5g への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF 1.2 と互換性を持たせる	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	PDF/A-2a への変換	11	Acro2015.kfp/Standards.kfp	
+Acrobat Pro DC 2015 プロファイル	欠落しているフォントを埋め込む	11	Acro2015.kfp/Actions.kfp	
+Acrobat Pro DC 2015 プロファイル	すべての画像オブジェクトをレイヤーに配置	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	文書が署名されているか確認	10	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	CMYK のみ (Coated GRACoL 2006) に変換	11	Acro2015.kfp	
+Acrobat Pro DC 2015 プロファイル	Golem Research White Overprint Digest Control	10		Golem の調査で作った利用者プロファイル
+必須	PDF/X-1a (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+必須	PDF/X-1a (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+必須	PDF/X-1a (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+必須	PDF/X-4 (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+必須	PDF/X-4 (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+必須	PDF/X-4 (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+必須	デジタルプリンティング (白黒)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	デジタルプリンティング (カラー)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	潜在的なオーバープリントの問題を一覧表示	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	潜在的なフォントの問題を一覧表示	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	シートフィードオフセット (CMYK) (GWG 2015)	11	Essentials.kfp/Prepress.kfp	
+必須	PDF/UA-1 への準拠を確認 (構文チェックのみ)	10	Essentials.kfp/Standards.kfp	
+必須	すべてのページを CMYK 画像に変換し、テキスト情報を保持	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	すべてのページを RGB 画像に変換し、テキスト情報を保持	11		kfp に同名なし。利用者が足したか、名前が版で変わった
+必須	注釈とフォームフィールドの統合	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	透明を統合 (高解像度)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	PDF/A-2b への変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+必須	PDF/A-1b に変換	11	Acro2015.kfp/Actions.kfp/Essentials.kfp/Standards.kfp	
+必須	PDF の構文に関する問題点をレポート	10	Acro2015.kfp/Essentials.kfp	
+必須	フォントをアウトラインに変換	11	Acro2015.kfp/Essentials.kfp	
+必須	PDF/X-1a (SWOP) に変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+必須	PDF/X-4 (SWOP) に変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+必須	透明オブジェクトを一覧表示	10	Acro2015.kfp/Essentials.kfp	
+必須	ページオブジェクトを一覧表示 (オブジェクトのタイプ別)	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+必須	Golem Research - Helvetica 5 pt warning	10		Golem の調査で作った利用者プロファイル
+必須	Golem Research - Helvetica warning exchange test	10		Golem の調査で作った利用者プロファイル
+必須	Golem Research - Helvetica warning imported	10		Golem の調査で作った利用者プロファイル
+必須	Golem Research Digest Severity Control	10		Golem の調査で作った利用者プロファイル
+プリプレス、カラーおよび透明度	潜在的なフォントの問題を修正	11	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	PDF/X-1a への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	ICC / Lab / キャリブレーションされたカラーを使用するオブジェクトを一覧表示	10	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	オーバープリントに設定された黒のオブジェクトを一覧表示	10	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	すべてのヘアラインを一覧表示	10	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	潜在的なフォントの問題を一覧表示	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	潜在的なオーバープリントの問題を一覧表示	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	グレースケールに変換	11	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	オンラインパブリッシング	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	PDF/X-1a (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	PDF/X-4 (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	PDF/X-4 (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	デジタルプリンティング (白黒)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	PDF/X-1a (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	PDF/X-4p への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	デジタルプリンティング (カラー)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	注釈とフォームフィールドの統合	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	PDF/X-4 への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	潜在的な印刷の問題を一覧表示	10	Prepress.kfp	
+プリプレス、カラーおよび透明度	透明を統合 (高解像度)	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	プリフライト証明書を確認	10	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	実際に使用されている版のページを分析	10	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	すべてのページを CMYK 画像に変換し、テキスト情報を保持	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	雑誌広告 (CMYK および RGB) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	雑誌広告 (CMYK) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	新聞広告 (CMYK と RGB) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	新聞広告 (CMYK) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	シートフィードオフセット (CMYK および RGB) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	シートフィードオフセット (CMYK および特色) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	シートフィードオフセット (CMYK) (GWG 2015)	11	Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	Web オフセット (CMYK と RGB、ニュースプリント) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	Web オフセット (CMYK および RGB) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	Web オフセット (CMYK および特色) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	Web オフセット (CMYK) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	Web オフセット (CMYK、RGB および特色) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	Web オフセット (CMYK、新聞用紙) (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	CxF の問題を検索	10	Prepress.kfp	
+プリプレス、カラーおよび透明度	PDF/X-1a (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	PDF/X-4 (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+プリプレス、カラーおよび透明度	指定した値に画像解像度をダウンサンプル	11	Acro2015.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	パッケージフレキソ (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	パッケージグラビア (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	パッケージオフセット (GWG 2015)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	黒 100% のテキストを最前面へ (オプションで視覚的な変化を確認)	11	Prepress.kfp	
+プリプレス、カラーおよび透明度	ページオブジェクトを一覧表示 (オブジェクトのタイプ別)	10	Acro2015.kfp/Essentials.kfp/Prepress.kfp	
+プリプレス、カラーおよび透明度	シートフィードオフセット (CMYK、RGB および特色) (GWG 2015)	11		kfp に同名なし。利用者が足したか、名前が版で変わった
+PDF 規格	PDF/X-3 (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-1a への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/A-1a への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-3 (Coated FOGRA39) に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-1a (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/X-4 (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/X-4 (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/X-1a (Coated GRACoL 2006) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/X-5pg への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-3 (Japan Color 2001 Coated) に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-3 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/E-1 に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-4p への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/E-1 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-4 への準拠を確認	10	Acro2015.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/A-1b への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-5g への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-1a に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-2a への変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-2u への変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-2a への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-2b への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-2u への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/VT-1 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3a への変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3b に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3u に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3a への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3b への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3u への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF タグ構造の問題を修正	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-1b に変換 (フォールバック変換なし)	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-2b に変換 (フォールバック変換なし)	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/A-3b に変換 (フォールバック変換なし)	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/VT-2 への準拠を確認	10	Acro2015.kfp/Standards.kfp	
+PDF 規格	ZUGFeRD への準拠を確認	10	Standards.kfp	
+PDF 規格	PDF/X-5n への準拠を確認	10	Standards.kfp	
+PDF 規格	PDF/UA-1 への準拠を確認 (構文チェックのみ)	10	Essentials.kfp/Standards.kfp	
+PDF 規格	PDF/A-2b への変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+PDF 規格	PDF/A-1b に変換	11	Acro2015.kfp/Actions.kfp/Essentials.kfp/Standards.kfp	
+PDF 規格	PDF/X-1a (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/X-4 (Coated FOGRA39) に変換	11	Acro2015.kfp/Essentials.kfp/Prepress.kfp/Standards.kfp	
+PDF 規格	PDF/X-1a (SWOP) に変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+PDF 規格	PDF/X-3 (SWOP) に変換	11	Acro2015.kfp/Standards.kfp	
+PDF 規格	PDF/X-4 (SWOP) に変換	11	Acro2015.kfp/Essentials.kfp/Standards.kfp	
+PDF 規格	Processing Steps のメタデータ情報の一覧表示	10		kfp に同名なし。利用者が足したか、名前が版で変わった
+PDF 規格	PDF 2.0 の機能を使用	10	Standards.kfp	
+PDF 規格	PDF/X-4 と PDF/A-2 (Coated FOGRA39) に変換	11		kfp に同名なし。利用者が足したか、名前が版で変わった
+PDF 規格	PDF/X-4 と PDF/A-2 (Coated GRACoL 2006) に変換	11	Standards.kfp/Standards0.kfp	
+PDF 規格	PDF/X-4 と PDF/A-2 (Japan Color 2001 Coated) に変換	11	Standards.kfp/Standards0.kfp	
+PDF 規格	PDF/X-4 と PDF/A-2 (SWOP) に変換	11	Standards.kfp/Standards0.kfp	
+Golem Research Library Exchange Test	Golem Research - Helvetica library control	10		Golem の調査で作った利用者プロファイル
+Golem Research Library With Check Reimported	Golem Research - Helvetica library control	10		Golem の調査で作った利用者プロファイル

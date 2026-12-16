@@ -1,0 +1,50 @@
+fixture	fit	reported_ppi	direction	rule_class	limit_ppi	detected	message
+rgb	stretch	400x200	min	color	250	true	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 200 ppi
+rgb	stretch	400x200	min	gray	250	false	--
+rgb	stretch	400x200	min	bw	250	false	--
+rgb	stretch	400x200	max	color	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+rgb	stretch	400x200	max	gray	301	false	--
+rgb	stretch	400x200	max	bw	301	false	--
+rgb	proportional	400x400	min	color	250	false	--
+rgb	proportional	400x400	min	gray	250	false	--
+rgb	proportional	400x400	min	bw	250	false	--
+rgb	proportional	400x400	max	color	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+rgb	proportional	400x400	max	gray	301	false	--
+rgb	proportional	400x400	max	bw	301	false	--
+gray	stretch	400x200	min	color	250	false	--
+gray	stretch	400x200	min	gray	250	true	問題: グレー画像は最低 250 ppi である必要があります / 有効解像度: 200 ppi
+gray	stretch	400x200	min	bw	250	false	--
+gray	stretch	400x200	max	color	301	false	--
+gray	stretch	400x200	max	gray	301	true	問題: グレー画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+gray	stretch	400x200	max	bw	301	false	--
+gray	proportional	400x400	min	color	250	false	--
+gray	proportional	400x400	min	gray	250	false	--
+gray	proportional	400x400	min	bw	250	false	--
+gray	proportional	400x400	max	color	301	false	--
+gray	proportional	400x400	max	gray	301	true	問題: グレー画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+gray	proportional	400x400	max	bw	301	false	--
+bitmap	stretch	400x200	min	color	250	false	--
+bitmap	stretch	400x200	min	gray	250	false	--
+bitmap	stretch	400x200	min	bw	250	true	問題: 1 ビットの画像は最低 250 ppi である必要があります / 有効解像度: 200 ppi
+bitmap	stretch	400x200	max	color	301	false	--
+bitmap	stretch	400x200	max	gray	301	false	--
+bitmap	stretch	400x200	max	bw	301	true	問題: 1 ビットの画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+bitmap	proportional	400x400	min	color	250	false	--
+bitmap	proportional	400x400	min	gray	250	false	--
+bitmap	proportional	400x400	min	bw	250	false	--
+bitmap	proportional	400x400	max	color	301	false	--
+bitmap	proportional	400x400	max	gray	301	false	--
+bitmap	proportional	400x400	max	bw	301	true	問題: 1 ビットの画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+indexed	stretch	400x200	min	color	250	true	問題: カラー画像は最低 250 ppi である必要があります / 有効解像度: 200 ppi
+indexed	stretch	400x200	min	gray	250	false	--
+indexed	stretch	400x200	min	bw	250	false	--
+indexed	stretch	400x200	max	color	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+indexed	stretch	400x200	max	gray	301	false	--
+indexed	stretch	400x200	max	bw	301	false	--
+indexed	proportional	400x400	min	color	250	false	--
+indexed	proportional	400x400	min	gray	250	false	--
+indexed	proportional	400x400	min	bw	250	false	--
+indexed	proportional	400x400	max	color	301	true	問題: カラー画像は最大 301 ppi である必要があります / 有効解像度: 400 ppi
+indexed	proportional	400x400	max	gray	301	false	--
+indexed	proportional	400x400	max	bw	301	false	--
+profile-count	2	2

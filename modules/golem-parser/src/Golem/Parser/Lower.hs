@@ -33,26 +33,43 @@ pkind :: P -> SyntaxKind
 pkind (PN k _ _) = k
 pkind (PT k _ _) = k
 
-annotate :: FileId -> Node -> P
-annotate fid = goNode 0
-  where
-    goNode start n = PN (nodeKind n) (mkSpan fid start (start + nodeWidth n)) (goChildren start (nodeChildren n))
-    goChildren _ [] = []
-    goChildren start (e : es) =
-      let w = elementWidth e
-          here = case e of
-            ElemNode m -> goNode start m
-            ElemToken t -> PT (tokKind t) (mkSpan fid start (start + w)) (tokText t)
-       in here : goChildren (start + w) es
-
 isTriviaP :: P -> Bool
 isTriviaP p = pkind p `elem` [KWhitespace, KComment, KNewline]
 
 significant :: [P] -> [P]
 significant = filter (not . isTriviaP)
 
+{- | Lower a CST parsed from LF or CRLF source and retain the original UTF-8 byte
+ranges of its written characters and their CST nodes for the source map
+(root ADR 0663). The origins take no part in comparing or showing spans.
+-}
 lower :: FileId -> Node -> File
-lower fid root = case annotate fid root of
+lower fid = lowerAnnotated fid . annotate fid
+
+annotate :: FileId -> Node -> P
+annotate fid = descend [] 0
+  where
+    descend steps start n =
+      let range = mkSpan fid start (start + nodeWidth n)
+          site = SourceNode (reverse steps) range
+          child (ChildNode offset step c) = descend (step : steps) offset c
+          child (ChildToken offset t) =
+            let text = tokText t
+                kind = tokKind t
+                sp = mkSpan fid offset (offset + utf8Len text)
+                writtenSpan = sp {spanSourceNode = Just site}
+                traced = case kind of
+                  KEscape -> tokenOrigins writtenSpan
+                  KText -> verbatimOrigins writtenSpan text
+                  KWord -> verbatimOrigins writtenSpan text
+                  KString -> writtenSpan
+                  KCodeText -> verbatimOrigins writtenSpan text
+                  _ -> sp
+             in PT kind traced text
+       in PN (nodeKind n) range (map child (indexedChildrenAt start n))
+
+lowerAnnotated :: FileId -> P -> File
+lowerAnnotated fid = \case
   PN _ _ cs -> File fid (blocks cs)
   PT {} -> File fid []
 
@@ -203,6 +220,11 @@ block p@(PN k sp cs) = case k of
   NDefList -> Just (Located sp (DefList [defGroup gs | PN NDefGroup _ gs <- cs]))
   NTable -> Just (Located sp (table cs))
   NCodeBlock -> Just (Located sp (codeBlock cs))
+  -- the paragraphs of a quote or of a fence of prose (root ADR 0696)
+  NQuote -> Just (Located sp (Quoted (blocks cs)))
+  NProseBlock
+    | "prose" `elem` [t | PT KWord _ t <- cs] -> Just (Located sp (ProseFence (blocks cs)))
+    | otherwise -> Just (Located sp (Quoted (blocks cs)))
   -- 'blocks' takes every group of the node; a group is never the body of another
   NAttributed -> listToMaybe (attributed p)
   NBlockCommand -> Just (blockCommand p)
@@ -229,7 +251,7 @@ items cs = [item ics | PN NListItem _ ics <- cs]
 
 isBlockNode :: P -> Bool
 isBlockNode = \case
-  PN k _ _ -> k `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NAttributed, NBlockCommand, NErrorNode]
+  PN k _ _ -> k `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NQuote, NProseBlock, NAttributed, NBlockCommand, NErrorNode]
   PT KError _ _ -> True
   _ -> False
 
@@ -268,12 +290,24 @@ codeBlock cs =
       lang = case [t | PT KWord _ t <- cs] of
         (t : _) -> Just t
         [] -> Nothing
-      ls = [Located (withoutNewline sp t) (dropNewline (stripIndent ind t)) | PT KCodeText sp t <- cs]
+      ls =
+        [ let deindented = stripIndent ind t
+              text = dropNewline deindented
+              consumed = T.length t - T.length deindented
+              range = withoutNewline sp t
+           in Located (cutOrigins sp t consumed (consumed + T.length text) range) text
+        | PT KCodeText sp t <- cs
+        ]
    in CodeBlock lang (arguments (significant cs)) ls
   where
     stripIndent n t = let (pre, rest) = T.splitAt n t in if T.all (== ' ') pre then rest else t
-    dropNewline t = fromMaybe t (T.stripSuffix "\n" t)
-    withoutNewline sp t = if "\n" `T.isSuffixOf` t then mkSpan (spanFile sp) (spanStart sp) (spanEnd sp - 1) else sp
+    -- the newline of a code line is LF or CRLF (root ADR 0685)
+    newlineLength t
+      | "\r\n" `T.isSuffixOf` t = 2
+      | "\n" `T.isSuffixOf` t = 1
+      | otherwise = 0
+    dropNewline t = T.dropEnd (newlineLength t) t
+    withoutNewline sp t = mkSpan (spanFile sp) (spanStart sp) (spanEnd sp - newlineLength t)
 
 {- | The commands written in a row and their body (root ADR 0459). A
 command with an indented body ends the commands: those after it are
@@ -362,12 +396,13 @@ trimEnds = \case
   -- the line after a hard break starts without spaces and tabs (docs/adr ADR 0016)
   (h@(PN NHardBreak _ _) : PT KText sp t : rest) ->
     let t' = T.dropWhile isSpaceTab t
-        sp' = mkSpan (spanFile sp) (spanEnd sp - utf8Len t') (spanEnd sp)
+        start = T.length t - T.length t'
+        sp' = cutOrigins sp t start (T.length t) (mkSpan (spanFile sp) (spanEnd sp - utf8Len t') (spanEnd sp))
      in h : trimEnds ([PT KText sp' t' | not (T.null t')] <> rest)
   (PT KText sp t : rest)
     | atLineEnd rest ->
         let t' = T.dropWhileEnd isSpaceTab t
-            sp' = mkSpan (spanFile sp) (spanStart sp) (spanEnd sp - utf8Len (T.drop (T.length t') t))
+            sp' = cutOrigins sp t 0 (T.length t') (mkSpan (spanFile sp) (spanStart sp) (spanEnd sp - utf8Len (T.drop (T.length t') t)))
          in [PT KText sp' t' | not (T.null t')] <> trimEnds rest
   (p : rest) -> p : trimEnds rest
   where
@@ -383,7 +418,8 @@ trimStart :: [P] -> [P]
 trimStart = \case
   (PT KText sp t : rest) ->
     let t' = T.dropWhile isSpaceTab t
-        sp' = mkSpan (spanFile sp) (spanEnd sp - utf8Len t') (spanEnd sp)
+        start = T.length t - T.length t'
+        sp' = cutOrigins sp t start (T.length t) (mkSpan (spanFile sp) (spanEnd sp - utf8Len t') (spanEnd sp))
      in [PT KText sp' t' | not (T.null t')] <> rest
   (PT KWhitespace _ _ : rest) -> trimStart rest
   ps -> ps
@@ -419,8 +455,9 @@ inline inCode = \case
   PN NErrorNode sp _ -> [Located sp ErrorInline]
   PN _ _ cs -> concatMap (inline inCode) cs
 
+-- | The text of a proof comment, its CRLF read as LF (root ADR 0685).
 proofText :: Text -> Text
-proofText = T.strip . dropEnd . T.drop 3
+proofText = T.strip . T.replace "\r\n" "\n" . dropEnd . T.drop 3
   where
     dropEnd t = fromMaybe t (T.stripSuffix "%%" t)
 
@@ -456,16 +493,31 @@ arguments = mapMaybe arg
   where
     arg = \case
       PN NArgument sp acs -> case significant acs of
-        (v : _) -> Located sp . Positional <$> argValue v
+        (v : _) -> Located (argumentOrigins sp v) . Positional <$> argValue v
         [] -> Nothing
       PN NKeywordArgument sp acs -> case significant acs of
-        (PT KWord ksp k : _ : v : _) -> Located sp . Keyword (Located ksp k) <$> argValue v
+        (PT KWord ksp k : _ : v : _) -> Located (argumentOrigins sp v) . Keyword (Located ksp k) <$> argValue v
         _ -> Nothing
       PN NSplatArgument sp acs ->
         let isDouble = any (\case PT KStar _ t -> t == "**["; _ -> False) acs
             e = exprOf sp (filter isExprNode acs)
          in Just (Located sp (if isDouble then SplatKeyword e else SplatPositional e))
       _ -> Nothing
+
+-- Literal arguments can become document text, including ruby readings.
+argumentOrigins :: SrcSpan -> P -> SrcSpan
+argumentOrigins sp = \case
+  PT KWord raw t -> joinOrigins [(raw, t)] sp
+  PT KString raw t
+    | Just nodeSite <- spanSourceNode raw ->
+        let walk _ [] = []
+            walk offset ((mark, c) : rest) =
+              let end = offset + mark + utf8Len (T.singleton c)
+                  range = (mkSpan (spanFile raw) offset end) {spanSourceNode = Just nodeSite}
+                  kind = if mark > 0 then TokenSegment else OneToOneSegment
+               in Segment kind 1 range : walk end rest
+         in withOrigins (walk (spanStart raw + 1) (quotedCharacters t)) sp
+  _ -> sp
 
 argValue :: P -> Maybe ArgValue
 argValue = \case
@@ -484,11 +536,20 @@ unquoteSymbol raw =
    in if T.isPrefixOf "\"" t then unquote t else t
 
 unquote :: Text -> Text
-unquote t = go (T.unpack (T.dropEnd 1 (T.drop 1 t)))
+unquote = T.pack . map snd . quotedCharacters
+
+{- | The characters of a string literal, each with the bytes of its escape
+before it.
+-}
+quotedCharacters :: Text -> [(Int, Char)]
+quotedCharacters = go . T.unpack . T.dropEnd 1 . T.drop 1
   where
-    go ('\\' : c : rest) = T.cons c (go rest)
-    go (c : rest) = T.cons c (go rest)
-    go [] = T.empty
+    -- an escaped CRLF is a newline, as an escaped LF, and its escape is
+    -- the backslash and the CR (root ADR 0685)
+    go ('\\' : '\r' : '\n' : rest) = (2, '\n') : go rest
+    go ('\\' : c : rest) = (1, c) : go rest
+    go (c : rest) = (0, c) : go rest
+    go [] = []
 
 -- ------------------------------------------------------------------ expressions
 

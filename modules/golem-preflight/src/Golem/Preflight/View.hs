@@ -8,6 +8,9 @@ module Golem.Preflight.View
     View (..),
     FontView (..),
     PageView (..),
+    PageFrame (..),
+    SourceRun (..),
+    RunRole (..),
     ImageView (..),
     LineView (..),
     GlyphView (..),
@@ -66,9 +69,49 @@ data View = View
     -- | what is transparent in the pages and their figures (Golem.Pdf.transparenciesOf, root ADR 0644); lazy
     vwTransparencies :: [Transparency],
     -- | The roles declared for the print plate colorants.
-    vwSpotRoles :: Map Text Text
+    vwSpotRoles :: Map Text Text,
+    {- | the boxes, the writing mode and the column rectangles of each page,
+    in the order of the pages (root ADR 0663); lazy, read only for the
+    source map
+    -} vwFrames :: [PageFrame]
   }
   deriving stock (Eq, Show)
+
+{- | A page as the source map gives it (root ADR 0663): its MediaBox and
+TrimBox, whether its body is set vertically, and the rectangles of the
+columns of its body in their reading order. Unlike the rest of a view,
+these are in the default user space of the PDF, crop marks and bleed
+included.
+-}
+data PageFrame = PageFrame
+  { pfMediaBox :: !Rect,
+    pfTrimBox :: !Rect,
+    pfVertical :: !Bool,
+    pfColumns :: ![Rect],
+    -- | the clusters drawn on the page, in reading order
+    pfRuns :: ![SourceRun]
+  }
+  deriving stock (Eq, Show)
+
+{- | A cluster drawn, as the source map gives it (root ADR 0663): its
+column from 1 when it is in one, the line of the page it is on, its
+rectangle in the default user space, what it is, the places in the
+source of its characters in the order of the source, and the place of
+its first character when that is known.
+-}
+data SourceRun = SourceRun
+  { srColumn :: !(Maybe Int),
+    srLine :: !Int,
+    srRect :: !Rect,
+    srRole :: !RunRole,
+    srSources :: ![SrcSpan],
+    srFirst :: !(Maybe SrcSpan)
+  }
+  deriving stock (Eq, Show)
+
+-- | What a cluster is: of the body, of a ruby, of a line drawn again, or generated (root ADR 0663).
+data RunRole = RoleBody | RoleRuby | RoleCopy | RoleGenerated
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | An embedded font: its path in style.toml and its form (@cff@, @cff2@ or @truetype@).
 data FontView = FontView

@@ -94,12 +94,12 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 `.gm` から関数を呼ぶときの `.gm` の側の誤り（引数の数と型、散文スロットと本体）は、`G` のコード（[G02119](02.md#g02119) から [G02123](02.md#g02123)）である（[docs/adr/0162](../adr/0162-calling-emet-functions-from-gm.md)）。
 
 重大度がプロファイルで変わるコードは `Golem.Syntax.Diagnostic.profileDependentCodes` にまとめてあり、dev では警告、prod ではエラーになる。
-今は [G03010](03.md#g03010)、[G05004](05.md#g05004)、[G07127](07.md#g07127)、[G07128](07.md#g07128)、[G08100](08.md#g08100)、[G08103](08.md#g08103) の六つである。
+今は [G03010](03.md#g03010)、[G05004](05.md#g05004)、[G07127](07.md#g07127)、[G07128](07.md#g07128)、[G07139](07.md#g07139)、[G08100](08.md#g08100)、[G08103](08.md#g08103) の七つである。
 ただし、[G08100](08.md#g08100) は、PDF/X-4 の出力（`style.toml` の `[color] intent` があるときの `pdf` のターゲット）では、プロファイルによらずエラーになる（[golem-pdf ADR 0019](../golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
 [G02005](02.md#g02005) は、prod でだけ出る警告である。
 
 09 のコードは、`golem preflight` だけが出す（[golem-cli ADR 0006](../golem-cli/adr/0006-preflight.md)）。
-[G09002](09.md#g09002) から [G09021](09.md#g09021) と、[G09107](09.md#g09107) から [G09109](09.md#g09109) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
+[G09002](09.md#g09002) から [G09021](09.md#g09021) と、[G09107](09.md#g09107) から [G09109](09.md#g09109) と、[G09112](09.md#g09112)、[G09115](09.md#g09115)、[G09116](09.md#g09116) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
 設定で選べるのはエラー、警告、off で、お知らせと情報は選べない。
 [G09001](09.md#g09001) は設定のファイルの誤りで、常にエラーである。
 09 のコードのメッセージと事実（JSON の `facts`）に書く長さは mm で、小数点以下 2 桁に、等距離なら偶数の側へ丸めて書く。

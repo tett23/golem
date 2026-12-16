@@ -1,0 +1,1 @@
+$EMET lint kind.emet

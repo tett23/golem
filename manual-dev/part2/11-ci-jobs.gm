@@ -421,7 +421,8 @@ hlint は [code: -j] でランナーのすべてのコアを使う。
 [code: workflow_dispatch] で手で起動したときは、判定せずに走らせる。
 権限は [code: contents: read] と [code: actions: read] だけで、キャッシュは復元するだけで保存しない。
 
-[code: race.yml] が落ちたら、落ちたテストの名前、ログに出たシードとサイズ、実行の URL、コミットを添えて issue を立てる。
+[code: race.yml] が落ちたら、[code: ci-failure.yml] が落ちたジョブの issue を立てる（後の「定期の実行の失敗と予算の確かめ」の節）。
+その issue に、落ちたテストの名前、ログに出たシードとサイズを書き足す。
 tasty-hedgehog は、落ちたプロパティを再現する [code: --hedgehog-replay] の引数をログに書く。
 手元では [code: GOLEM_RACE_TESTS=40] を付けて同じスイートを走らせ、その引数で落ちた例を再現する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0075-race-search-repetitions.md]（docs/adr の ADR 0075「並行の競合を探すテストの回数を、CI の夜間の実行で増やす」）]
 
@@ -480,13 +481,26 @@ debug の RTS ではスイートがおよそ 2 倍遅くなり、プルリクエ
 [code: scripts/ci/debug-rts.sh config] が書く行を [code: cabal.project.local] に足し、golem-cli、golem-driver、golem-emet、golem-test-support の cabal のフラグ [code: debug-rts] を有効にする。
 フラグは、見張りを使う test-suite の節だけに [code: -debug] を付け、[code: golem] の実行ファイルには付けない。
 組んだ後に、[code: scripts/ci/debug-rts.sh check] が、[code: golem] が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを、[code: +RTS --info] で確かめる。
-スイートの時間の上限（[code: suite-limits.tsv]）は当てず、見張りの 300 秒とスイートの打ち切りの 600 秒だけを残す。
+スイートの時間の上限（[code: suite-limits.tsv]）は当てず、見張りの 300 秒を残す。
+スイートの打ち切りは、[code: SUITE_TIMEOUT] で 1200 秒にする。
+debug の RTS ではスイートがおよそ 2 倍遅く、最も長いスイートが既定の 600 秒を超えるようになったからである。
+スイートを走らせるステップの上限は、9 つのスイートがどれも 1200 秒で打ち切られても収まる 185 分にする。
+プルリクエストの CI は [code: SUITE_TIMEOUT] を渡さないので、打ち切りは既定の 600 秒のままである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0705-lift-the-suite-stop-of-the-debug-rts-nightly.md]（root ADR 0705「debug の RTS の毎晩の CI で、スイートの打ち切りを 1200 秒にする」）]
 
 テストの出力と各スイートのログは、成果物 [code: debug-rts-<実行機>] として 30 日残る。
 見張りが止めたときは、ログの [code: watchdog: the Haskell threads, by printAllThreads of the debug RTS:] の行の後に、スレッドごとの状態と止まっている理由が出る。
 その一覧を [code: docs/research/2026-12-03-watchdog-hang-haskell-threads.md] に足し、原因と対策は別の ADR で決める。
 プルリクエストの CI は、このフラグを使わない。
 [code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style :url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
+
+## windows.yml
+
+出版社が使う Windows の golem が、Linux と同じ原稿から同じ出力を作ることを確かめる。[index reading="windows.yml": windows.yml]
+[code: .github/workflows/windows.yml] は、プルリクエスト、[code: main] への push、夜間と手で起動したときに動き、文書だけの変更ではビルドとテストを省く。
+[code: native] ジョブが [code: windows-latest] と [code: ubuntu-24.04] で golem と golem-cli-test をネイティブに組み、[code: scripts/windows/outputs.ps1] で同じ入力から出力を作る。
+[code: compare] ジョブは、両 OS の出力の長さと SHA-256 を [code: scripts/windows/compare.sh] で照合し、一バイトでも違えば失敗する。
+Windows の wasmtime と sofel は、[code: scripts/windows/fetch-deps.ps1] が POSIX の取得のスクリプトと同じ版で用意し、DLL としてリンクする。
+wasmtime か sofel の版を上げるときは、このワークフローも通ることを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0668-native-windows-ci.md]（root ADR 0668「Windows ネイティブで suite を検査し Linux の出力と照合する」）]
 
 ## 取り消しと時間
 
@@ -516,7 +530,20 @@ API の入力は changes ジョブの [code: GITHUB_WORKFLOW_SHA] の記録か�
 PR の head のコミットは、実行したマージ版の代わりに使わない。
 保存入力に [code: workflow_files] もあれば、その版のファイルの内容を使うため、Git オブジェクトは不要である。
 API の計測では、不足するコミットを同じリポジトリの origin から取得する。
+[code: GH_TOKEN] があれば、この取得だけをそのトークンで認証する。
+チェックアウトは認証情報を残さず、ランナーからの認証の無い取得は 403 で拒まれたためである。
 版とファイルの欄がない保存入力には [code: --workflow FILE] または既定のファイルを使う。
+
+## 定期の実行の失敗と予算の確かめ
+
+定期のワークフローの失敗と予算の超過は、手で見張らずに、ワークフローが issue にする。
+[code: ci-failure.yml] は、[code: schedule] を持つワークフローの [code: main] の上の実行が終わるたびに動き、失敗したジョブごとに、ラベル [code: ci-failure]、題 [code: 定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>] の issue を立てる。
+同じ題の開いた issue があれば、新しく立てずにコメントを足す。
+[code: budget.yml] は毎日一回、[code: docs/budgets.md] の予算を測り、超えた予算をラベル [code: budget-violation] の issue にする。
+[code: collect] のジョブだけが読み出しのトークンを持って実行の記録をファイルに集め、[code: measure] のジョブはトークンを持たずにそのファイルから測り、[code: report] のジョブだけが issue を書く。
+CI の所要時間の計測では、[code: ci-critical-path.sh --collect DIR] が実行を集め、環境変数 [code: GOLEM_CI_JOBS_DIR] がそのディレクトリを渡す。
+どちらのワークフローも、issue を書く道具を、コミットを固定した dotfiles から取る。
+issue は自動では閉じないので、直したプルリクエストで閉じる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md]（root ADR 0706「定期の CI の失敗と予算の違反を issue に記録し、CI で確かめる受けいれ条件を待たずに採択する」）]
 
 ## Actions のバージョン
 

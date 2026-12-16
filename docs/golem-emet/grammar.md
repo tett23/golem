@@ -41,7 +41,8 @@ PEG の選択は順序付きであり、前の選択肢から試して、最初�
 
 一つの `.emet` が一つのモジュールである。
 `module` の宣言は書かない。
-文字コードは UTF-8 で、BOM と CR の扱いは `.gm` と同じである（BOM は G01002、正しくない UTF-8 は G01001、CR は G01003）。
+文字コードは UTF-8 で、BOM と不正な UTF-8 の扱いは `.gm` と同じである（BOM は G01002、正しくない UTF-8 は G01001）。
+CR は、`.gm` と違って CRLF の CR も G01003 とする（[root ADR 0685](../adr/0685-read-manuscripts-with-crlf.md)）。
 読み込みの検査を通った文字列を、次の規則 `Module` で読む。
 
 ```text

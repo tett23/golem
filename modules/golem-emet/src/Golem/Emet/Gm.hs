@@ -209,6 +209,7 @@ separatorFunction hs p site e = BlockFunction (paramsOf e) False (exSignature e)
       DefList xs -> any (any (any hasSeparator) . dgDefs) xs
       FigureBlock f -> any hasSeparator (figCaption f)
       FrameBlock _ bs -> any hasSeparator bs
+      QuoteBlock bs -> any hasSeparator bs
       _ -> False
 
 exprFunction :: Handlers -> Program -> Map Text ConInfo -> Export -> Maybe ExprFunction
@@ -249,9 +250,13 @@ among the images of the plugins), and it has no web image. A figure of a
 file of the project is written with \@figure.
 -}
 dataFigure :: Figure -> [Text]
-dataFigure f =
-  ["ブロックコマンドが返す図版の src は data:image/svg+xml, で始まります: " <> T.take 40 (figSource f) | not (svgDataPrefix `T.isPrefixOf` figSource f)]
-    <> ["ブロックコマンドが返す図版は web を持てません" | Just _ <- [figWeb f]]
+dataFigure f = case figSource f of
+  FigureFile src ->
+    ["ブロックコマンドが返す図版の src は data:image/svg+xml, で始まります: " <> T.take 40 src | not (svgDataPrefix `T.isPrefixOf` src)]
+      <> ["ブロックコマンドが返す図版は web を持てません" | Just _ <- [figWeb f]]
+  FigureTikz {} ->
+    ["ブロックコマンドが返す図版の src は data:image/svg+xml, で始まります"]
+      <> ["ブロックコマンドが返す図版は web を持てません" | Just _ <- [figWeb f]]
 
 {- | The kinds of blocks a block command makes, at any depth, as those of
 a plugin (docs/adr/0122): no heading, no list of a channel, no break and
@@ -275,6 +280,7 @@ blockKind (Block _ _ _ body) = case body of
   Separator _ -> []
   -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
   FrameBlock _ bs -> concatMap blockKind bs
+  QuoteBlock bs -> concatMap blockKind bs
   -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
   PathBlock _ -> []
   -- a master page takes no room in the flow (root ADR 0530)
@@ -283,6 +289,8 @@ blockKind (Block _ _ _ body) = case body of
   HidePage {} -> []
   -- a picture drawn with characters (root ADR 0602)
   TextArtBlock _ -> []
+  MathBlock _ -> []
+  TheoremBlock {} -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 
@@ -424,6 +432,7 @@ allBlocks = concatMap (\b -> b : allBlocks (inner b))
       DefList gs -> concat (concatMap dgDefs gs)
       FigureBlock f -> figCaption f
       FrameBlock _ bs -> bs
+      QuoteBlock bs -> bs
       _ -> []
 
 {- | Whether the expanded size of a value is the limit or less (root ADR

@@ -156,7 +156,7 @@ pdfPipelineTests =
           r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub, TargetText]}
           g08100 r @?= [],
       testCase "G08100: none with Noto Serif JP (docs/adr 0081)" $
-        withMissingGlyphs "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" $ \tmp -> do
+        withMissingGlyphs "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" $ \tmp -> do
           r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf]}
           g08100 r @?= [],
       testCase "root ADR 0549 A1: both PDF targets retain the chosen face and text in prose and code" $ do
@@ -576,7 +576,7 @@ notoPaltFonts :: IO LoadedFonts
 notoPaltFonts = do
   let src = "[fonts.body]\nja = \"fonts/NotoSerifJP-Regular.otf\"\n\n[fonts.palt]\nja = \"fonts/NotoSerifJP-Regular.otf\"\nfeatures = [\"palt\"]\n\n[character-styles.p]\nfont = \"palt\"\n"
   style <- either (assertFailure . show) pure (parseStyle (FileId 0) src)
-  loadFonts golemFontProvider (diskFiles "../../examples/driver/kanikosen") (FileId 0) style [] >>= either (assertFailure . show) pure
+  loadFonts golemFontProvider (diskFiles "../../samples/kanikosen") (FileId 0) style [] >>= either (assertFailure . show) pure
 
 -- | Kerning, proportional metrics and baseline shift (docs/adr/0020).
 characterFeatureTests :: [TestTree]
@@ -780,7 +780,7 @@ variationTests =
       fonts <- notoFonts
       [(shGlyph g, shText g) | g <- lfShape fonts (Shaping "body" False [] False) "葛\xE0100"] @?= [(16314, "葛")],
     testCase "the variant glyph is drawn and maps back to its base character" $ do
-      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
       let body = "\n[fonts.body]\nja = \"fonts/noto.otf\"\n"
       forM_ [pdfStyle <> body, horizontalStyle <> body] $ \style -> do
         pdf <- miniPdf realProvider True style "葛\xE0100と葛\n" [("fonts/noto.otf", noto)]
@@ -800,7 +800,7 @@ variationTests =
     testCase "I10: a paragraph of 蟹工船 in a font of Adobe-Japan1-7 gives its CIDFont that ROS (docs/adr ADR 0232)" $ do
       han <- BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
       font <- maybe (assertFailure "the ROS could not be rewritten") pure (withRos "Adobe" "Japan1" 7 han)
-      book <- TIO.readFile "../../examples/driver/kanikosen/kanikosen.gm"
+      book <- TIO.readFile "../../samples/kanikosen/kanikosen.gm"
       -- the paragraph after the opening line, with its ruby
       let paragraph = T.takeWhile (/= '\n') (T.drop 1 (T.dropWhile (/= '\n') (snd (T.breakOn "「おい地獄さ" book))))
       assertBool (T.unpack paragraph) (T.length paragraph > 100)
@@ -1742,7 +1742,7 @@ codeTests =
       (_, pl) <- layoutOk style "```\nab\n```\n" fakeFontFiles
       [lkLatinFace (bcLook c) | sl <- Map.elems (plLines pl), Box _ c <- lineItems (slLine sl), bcText c == "ab"] @?= ["code"],
     testCase "[fonts.code] is embedded only when the book has code" $ do
-      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
       sans <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
       let style = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/noto.otf\"\n\n[fonts.code]\nlatin = \"fonts/sans.otf\"\n"
           files = [("fonts/noto.otf", noto), ("fonts/sans.otf", sans)]
@@ -2096,7 +2096,7 @@ codeTests =
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "\n[targets.html]\nfonts = \"embed\"\n")
       BS.writeFile (tmp </> "style.toml") (style <> body)
       createDirectoryIfMissing True fonts
-      mapM_ (copyFont "../../examples/driver/kanikosen/fonts") ["NotoSerifJP-Regular.otf", "LICENSE-NotoSerifJP.txt"]
+      mapM_ (copyFont "../../samples/kanikosen/fonts") ["NotoSerifJP-Regular.otf", "LICENSE-NotoSerifJP.txt"]
       mapM_ (copyFont "../golem-font/test/fonts") ["SourceSansPro-Regular.otf", "OFL.txt"]
       BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 src)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
@@ -2442,6 +2442,17 @@ hexInt :: BS.ByteString -> Int
 hexInt b = case readHex (BC.unpack b) of
   [(n, "")] -> n
   _ -> 0
+
+{- | The Japanese fonts of the tests of root ADR 0673, by their file names in
+the project: Noto Serif JP composes or positions a kana and U+3099, the
+subset of Source Han Sans draws the substitute of the voiced sound mark
+after ャ.
+-}
+dakutenFonts :: [(String, FilePath)]
+dakutenFonts =
+  [ ("NotoSerifJP-Regular.otf", "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+    ("SourceHanSans-Regular_subset.otf", "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf")
+  ]
 
 {- | The text of a content stream as a reader that honours ActualText gets
 it: each glyph by the ToUnicode entries, a marked span by its replacement
@@ -2798,7 +2809,7 @@ ligatureTests =
       actualTextOf (Map.fromList [(1, "a"), (3, "e")]) [(1, "a", ClusterWhole), (3, "é", ClusterLead), (4, "é", ClusterRest), (1, "a", ClusterWhole)]
         @?= [([1], Nothing), ([3, 4], Just "é"), ([1], Nothing)],
     testCase "root ADR 0582 I1, I2, I4, A1, root ADR 0587 I5: PDF explicit glyphs keep the original text" $ do
-      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
       let font = "\n[fonts.body]\nja = \"fonts/noto.otf\"\n"
           cidText = "[cid 1403 font=\"body\" collection=\"Adobe-Identity\": 日][cid 1403 font=\"body\" collection=\"Adobe-Identity\": 月]"
           ivsText = "[ivs \"U+E0100\" fallback=\"代替\": 㐂][ivs \"U+E0101\": 㐂]"
@@ -3233,9 +3244,39 @@ ligatureTests =
       let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
       assertBool "only the carrier produces text marks" (not ("/F1 " `BS.isInfixOf` content))
       extractedText (toUnicodeEntries streams) content @?= "AB  C",
+    testCase "root_adr0673_a1_extract: vertical and horizontal PDFs give back the kana and U+3099" $ do
+      let source = "[dakuten: あ][dakuten: ン][dakuten: ャ]か\x3099[dakuten: ゝ]あ\n"
+          layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
+      forM_ dakutenFonts $ \(name, path) -> do
+        bytes <- BS.readFile path
+        forM_ layouts $ \layout -> do
+          pdf <- miniPdf realProvider False (layout <> "\n[fonts.body]\nja = \"fonts/" <> BC.pack name <> "\"\n") source [("fonts/" <> name, bytes)]
+          streams <- inflateAll pdf
+          let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+          (name, extractedText (toUnicodeEntries streams) content) @?= (name, "あ\x3099ン\x3099ャ\x3099か\x3099ゝ\x3099あ"),
+    testCase "root_adr0673_i1_drawn: every glyph of a kana with U+3099 is embedded with its width" $ do
+      let layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
+          -- the CIDs of the W arrays of the fonts: /W [c [w] c [w] ...]
+          widthCids pdf =
+            [ cid
+            | chunk <- drop 1 (BS.breakSubstring "/W [" pdf `splitAll` "/W ["),
+              piece <- BC.split ']' (fst (BS.breakSubstring "]]" chunk)),
+              Just (cid, _) <- [BC.readInt (BC.dropWhile (`elem` (" [" :: String)) piece)]
+            ]
+          splitAll (before, rest) sep
+            | BS.null rest = [before]
+            | otherwise = before : splitAll (BS.breakSubstring sep (BS.drop (BS.length sep) rest)) sep
+      forM_ dakutenFonts $ \(name, path) -> do
+        bytes <- BS.readFile path
+        forM_ layouts $ \layout -> do
+          pdf <- miniPdf realProvider False (layout <> "\n[fonts.body]\nja = \"fonts/" <> BC.pack name <> "\"\n") "[dakuten: ャ][dakuten: ン]\n" [("fonts/" <> name, bytes)]
+          streams <- inflateAll pdf
+          let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+              embedded = concatMap widthCids (pdf : streams)
+          (name, [dGlyph g | g <- drawnGlyphs content, dGlyph g `notElem` embedded]) @?= (name, []),
     testCase "Source Serif: the text drawn comes back without spaces, a ligature as two or more characters, no ActualText" $ do
       (_, serif) <- realLatinFonts
-      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      noto <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/noto.otf\"\nlatin = \"fonts/serif.ttf\"\n"
       pdf <- miniPdf realProvider False style "office fluffy affix final left-hand\n" [("fonts/noto.otf", noto), ("fonts/serif.ttf", serif)]
       streams <- inflateAll pdf
@@ -3370,7 +3411,7 @@ combiningTests =
     combiningStyle = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/noto.otf\"\nlatin = \"fonts/serif.ttf\"\n"
     combiningFiles = do
       noto <- notoBytes
-      serif <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      serif <- BS.readFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
       pure [("fonts/noto.otf", noto), ("fonts/serif.ttf", serif)]
     combiningPdf src = combiningFiles >>= miniPdf realProvider False combiningStyle src
 

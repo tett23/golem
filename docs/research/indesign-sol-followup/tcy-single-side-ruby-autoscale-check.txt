@@ -1,0 +1,16 @@
+{"adobe":192,"golem":96,"verified":288,"pairs":144}
+indesign {
+  pairedCases: 96,
+  sizes: [ '5.0,5.0,5.0,3.0' ],
+  lineChanges: 96,
+  bodyChanges: 16,
+  rubyChanges: 56
+}
+hanging differences 0
+golem {
+  pairedCases: 48,
+  sizes: [ '5.0,3.0,5.0,3.0' ],
+  lineChanges: 48,
+  bodyChanges: 0,
+  rubyChanges: 2
+}

@@ -1,0 +1,225 @@
+case	width_pt	indesign_language	indesign_story_lines	indesign_overset	golem_pdf_lines	golem_diagnostics
+us-base	25	英語 : 米国	extraordinary	true	ex-|tra-|or-|di-|nary	
+us-base	30	英語 : 米国	extraordinary	true	ex-|tra-|ordi-|nary	
+us-base	35	英語 : 米国	extraordinary	true	extra-|ordi-|nary	
+us-base	40	英語 : 米国	extraor|dinary	false	extra-|ordinary	
+us-base	45	英語 : 米国	extraordi|nary	false	extraor-|dinary	
+us-base	50	英語 : 米国	extraordi|nary	false	extraor-|dinary	
+us-base	55	英語 : 米国	extraordi|nary	false	extraordi-|nary	
+us-initial	25	英語 : 米国	Extraordinary	true	Ex-|tra-|or-|di-|nary	
+us-initial	30	英語 : 米国	Extraordinary	true	Ex-|tra-|ordi-|nary	
+us-initial	35	英語 : 米国	Extraordinary	true	Extra-|ordi-|nary	
+us-initial	40	英語 : 米国	Extraor|dinary	false	Extra-|ordinary	
+us-initial	45	英語 : 米国	Extraordi|nary	false	Extraor-|dinary	
+us-initial	50	英語 : 米国	Extraordi|nary	false	Extraor-|dinary	
+us-initial	55	英語 : 米国	Extraordi|nary	false	Extraordi-|nary	
+us-no-caps	25	英語 : 米国	Extraordinary	true		
+us-no-caps	30	英語 : 米国	Extraordinary	true		
+us-no-caps	35	英語 : 米国	Extraordinary	true		
+us-no-caps	40	英語 : 米国	Extraordinary	true		
+us-no-caps	45	英語 : 米国	Extraordinary	true		
+us-no-caps	50	英語 : 米国	Extraordinary	true		
+us-no-caps	55	英語 : 米国	Extraordinary	true		
+us-allcaps	25	英語 : 米国	EXTRAORDINARY	true	EX-|TRAOR-|DI-|NARY	G07105,G07105
+us-allcaps	30	英語 : 米国	EXTRAORDINARY	true	EX-|TRA-|OR-|DI-|NARY	
+us-allcaps	35	英語 : 米国	EXTRAORDINARY	true	EX-|TRA-|ORDI-|NARY	
+us-allcaps	40	英語 : 米国	EXTRAORDINARY	true	EX-|TRA-|ORDI-|NARY	
+us-allcaps	45	英語 : 米国	EXTRAORDINARY	true	EXTRA-|ORDI-|NARY	
+us-allcaps	50	英語 : 米国	EXTRAOR|DINARY	false	EXTRA-|ORDINARY	
+us-allcaps	55	英語 : 米国	EXTRAOR|DINARY	false	EXTRAOR-|DINARY	
+us-no-last	25	英語 : 米国	extraordinary	true		
+us-no-last	30	英語 : 米国	extraordinary	true		
+us-no-last	35	英語 : 米国	extraordinary	true		
+us-no-last	40	英語 : 米国	extraor|dinary	false		
+us-no-last	45	英語 : 米国	extraordi|nary	false		
+us-no-last	50	英語 : 米国	extraordi|nary	false		
+us-no-last	55	英語 : 米国	extraordi|nary	false		
+us-not-last	25	英語 : 米国	extraordinary a	true		
+us-not-last	30	英語 : 米国	extraordinary a	true		
+us-not-last	35	英語 : 米国	extraordinary a	true		
+us-not-last	40	英語 : 米国	extraor|dinary a	false		
+us-not-last	45	英語 : 米国	extraordi|nary a	false		
+us-not-last	50	英語 : 米国	extraordi|nary a	false		
+us-not-last	55	英語 : 米国	extraordi|nary a	false		
+us-no-auto	25	英語 : 米国	extraordinary	true		
+us-no-auto	30	英語 : 米国	extraordinary	true		
+us-no-auto	35	英語 : 米国	extraordinary	true		
+us-no-auto	40	英語 : 米国	extraordinary	true		
+us-no-auto	45	英語 : 米国	extraordinary	true		
+us-no-auto	50	英語 : 米国	extraordinary	true		
+us-no-auto	55	英語 : 米国	extraordinary	true		
+us-shy-lead	25	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy-lead	30	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy-lead	35	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy-lead	40	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy-lead	45	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy-lead	50	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy-lead	55	英語 : 米国	<U+00AD>extraordinary	true	extraordinary	G07105
+us-shy	25	英語 : 米国	extra<U+00AD>ordinary	true	extraordinary	G07105
+us-shy	30	英語 : 米国	extra<U+00AD>|ordi|nary	false	extraordinary	G07105
+us-shy	35	英語 : 米国	extra<U+00AD>|ordi|nary	false	extra-|ordinary	G07105
+us-shy	40	英語 : 米国	extra<U+00AD>|ordinary	false	extra-|ordinary	
+us-shy	45	英語 : 米国	extra<U+00AD>|ordinary	false	extra-|ordinary	
+us-shy	50	英語 : 米国	extra<U+00AD>|ordinary	false	extra-|ordinary	
+us-shy	55	英語 : 米国	extra<U+00AD>|ordinary	false	extra-|ordinary	
+us-shy-off	25	英語 : 米国	extra<U+00AD>ordinary	true		
+us-shy-off	30	英語 : 米国	extra<U+00AD>	true		
+us-shy-off	35	英語 : 米国	extra<U+00AD>	true		
+us-shy-off	40	英語 : 米国	extra<U+00AD>|ordinary	false		
+us-shy-off	45	英語 : 米国	extra<U+00AD>|ordinary	false		
+us-shy-off	50	英語 : 米国	extra<U+00AD>|ordinary	false		
+us-shy-off	55	英語 : 米国	extra<U+00AD>|ordinary	false		
+us-shy-left-min	25	英語 : 米国	e<U+00AD>x	true	e-|xtraordinary	G07105
+us-shy-left-min	30	英語 : 米国	e<U+00AD>x|traor|dinary	false	e-|xtraordinary	G07105
+us-shy-left-min	35	英語 : 米国	e<U+00AD>x|traordi|nary	false	e-|xtraordinary	G07105
+us-shy-left-min	40	英語 : 米国	e<U+00AD>xtraor|dinary	false	e-|xtraordinary	G07105
+us-shy-left-min	45	英語 : 米国	e<U+00AD>xtraordi|nary	false	e-|xtraordinary	G07105
+us-shy-left-min	50	英語 : 米国	e<U+00AD>xtraordi|nary	false	e-|xtraordinary	G07105
+us-shy-left-min	55	英語 : 米国	e<U+00AD>xtraordi|nary	false	e-|xtraordinary	G07105
+us-double-shy	25	英語 : 米国	ex<U+00AD>|tra<U+00AD>|ordi|nary	false	ex-|tra-|ordinary	G07105
+us-double-shy	30	英語 : 米国	ex<U+00AD>tra<U+00AD>|ordi|nary	false	ex-|tra-|ordinary	G07105
+us-double-shy	35	英語 : 米国	ex<U+00AD>tra<U+00AD>|ordi|nary	false	extra-|ordinary	G07105
+us-double-shy	40	英語 : 米国	ex<U+00AD>tra<U+00AD>|ordinary	false	extra-|ordinary	
+us-double-shy	45	英語 : 米国	ex<U+00AD>tra<U+00AD>|ordinary	false	extra-|ordinary	
+us-double-shy	50	英語 : 米国	ex<U+00AD>tra<U+00AD>|ordinary	false	extra-|ordinary	
+us-double-shy	55	英語 : 米国	ex<U+00AD>tra<U+00AD>|ordinary	false	extra-|ordinary	
+us-hard	25	英語 : 米国	extra-ordinary	true	ex-|tra-|or-|di-|nary	
+us-hard	30	英語 : 米国	extra-ordinary	true	extra-|ordi-|nary	
+us-hard	35	英語 : 米国	extra-ordinary	true	extra-|ordi-|nary	
+us-hard	40	英語 : 米国	extra-or|dinary	false	extra-|ordinary	
+us-hard	45	英語 : 米国	extra-or|dinary	false	extra-|ordinary	
+us-hard	50	英語 : 米国	extra-ordi|nary	false	extra-or-|dinary	
+us-hard	55	英語 : 米国	extra-ordi|nary	false	extra-ordi-|nary	
+us-nbh	25	英語 : 米国	extra‑ordinary	true	extra‑ordinary	G07105
+us-nbh	30	英語 : 米国	extra‑ordinary	true	extra‑ordinary	G07105
+us-nbh	35	英語 : 米国	extra‑ordinary	true	extra‑ordinary	G07105
+us-nbh	40	英語 : 米国	extra‑or|dinary	false	extra‑ordinary	G07105
+us-nbh	45	英語 : 米国	extra‑or|dinary	false	extra‑ordinary	G07105
+us-nbh	50	英語 : 米国	extra‑ordi|nary	false	extra‑ordinary	G07105
+us-nbh	55	英語 : 米国	extra‑ordi|nary	false	extra‑ordinary	G07105
+us-nobreak	25	英語 : 米国	extraordinary	true	extraordinary	G07122
+us-nobreak	30	英語 : 米国	extraordinary	true	extraordinary	G07122
+us-nobreak	35	英語 : 米国	extraordinary	true	extraordinary	G07122
+us-nobreak	40	英語 : 米国	extraordinary	true	extraordinary	G07122
+us-nobreak	45	英語 : 米国	extraordinary	true	extraordinary	G07122
+us-nobreak	50	英語 : 米国	extraordinary	true	extraordinary	G07122
+us-nobreak	55	英語 : 米国	extraordinary	true	extraordinary	G07122
+ja-base	25	日本語	extraordinary	true	ex-|tra-|or-|di-|nary	
+ja-base	30	日本語	extraordinary	true	ex-|tra-|ordi-|nary	
+ja-base	35	日本語	extraordinary	true	extra-|ordi-|nary	
+ja-base	40	日本語	extraordinary	true	extra-|ordinary	
+ja-base	45	日本語	extraordinary	true	extraor-|dinary	
+ja-base	50	日本語	extraordinary	true	extraor-|dinary	
+ja-base	55	日本語	extraordinary	true	extraordi-|nary	
+us-democracy	25	英語 : 米国	democracy	true	democ-|racy	G07105
+us-democracy	30	英語 : 米国	democracy	true	democracy	G07105
+us-democracy	35	英語 : 米国	democ|racy	false	democracy	G07105
+us-democracy	40	英語 : 米国	democ|racy	false	democ-|racy	
+us-democracy	45	英語 : 米国	democ|racy	false	democ-|racy	
+us-democracy	50	英語 : 米国	democracy	false	democracy	
+us-democracy	55	英語 : 米国	democracy	false	democracy	
+gb-democracy	25	英語 : 英国	democracy	true	democracy	G07105
+gb-democracy	30	英語 : 英国	democracy	true	democracy	G07105
+gb-democracy	35	英語 : 英国	democ|racy	false	demo-|cracy	
+gb-democracy	40	英語 : 英国	democ|racy	false	demo-|cracy	
+gb-democracy	45	英語 : 英国	democ|racy	false	demo-|cracy	
+gb-democracy	50	英語 : 英国	democracy	false	democracy	
+gb-democracy	55	英語 : 英国	democracy	false	democracy	
+us-knowledge	25	英語 : 米国	knowledge	true	knowl-|edge	G07105
+us-knowledge	30	英語 : 米国	knowledge	true	knowledge	G07105
+us-knowledge	35	英語 : 米国	knowl|edge	false	knowledge	G07105
+us-knowledge	40	英語 : 米国	knowl|edge	false	knowl-|edge	
+us-knowledge	45	英語 : 米国	knowl|edge	false	knowl-|edge	
+us-knowledge	50	英語 : 米国	knowledge	false	knowledge	
+us-knowledge	55	英語 : 米国	knowledge	false	knowledge	
+gb-knowledge	25	英語 : 英国	knowledge	true	knowledge	G07105
+gb-knowledge	30	英語 : 英国	knowledge	true	knowledge	G07105
+gb-knowledge	35	英語 : 英国	knowl|edge	false	know-|ledge	
+gb-knowledge	40	英語 : 英国	knowl|edge	false	know-|ledge	
+gb-knowledge	45	英語 : 英国	knowl|edge	false	know-|ledge	
+gb-knowledge	50	英語 : 英国	knowledge	false	knowledge	
+gb-knowledge	55	英語 : 英国	knowledge	false	knowledge	
+us-antipodes	25	英語 : 米国	antipodes	true	an-|tipodes	G07105
+us-antipodes	30	英語 : 米国	antip|odes	false	an-|tipodes	G07105
+us-antipodes	35	英語 : 米国	antipo|des	false	an-|tipodes	
+us-antipodes	40	英語 : 米国	antipo|des	false	an-|tipodes	
+us-antipodes	45	英語 : 米国	antipodes	false	antipodes	
+us-antipodes	50	英語 : 米国	antipodes	false	antipodes	
+us-antipodes	55	英語 : 米国	antipodes	false	antipodes	
+gb-antipodes	25	英語 : 英国	antipodes	true	an-|ti-|podes	G07105
+gb-antipodes	30	英語 : 英国	antip|odes	false	anti-|podes	
+gb-antipodes	35	英語 : 英国	antipo|des	false	anti-|podes	
+gb-antipodes	40	英語 : 英国	antipo|des	false	anti-|podes	
+gb-antipodes	45	英語 : 英国	antipodes	false	antipodes	
+gb-antipodes	50	英語 : 英国	antipodes	false	antipodes	
+gb-antipodes	55	英語 : 英国	antipodes	false	antipodes	
+fr-nfc	25	フランス語	coo|péra|tive	false	co-|opéra-|tive	G07105
+fr-nfc	30	フランス語	coopé|rative	false	co-|opé-|rative	
+fr-nfc	35	フランス語	coopé|rative	false	co-|opé-|rative	
+fr-nfc	40	フランス語	coopéra|tive	false	coopé-|rative	
+fr-nfc	45	フランス語	coopéra|tive	false	coopé-|rative	
+fr-nfc	50	フランス語	coopéra|tive	false	coopéra-|tive	
+fr-nfc	55	フランス語	coopérative	false	coopérative	
+fr-nfd	25	フランス語	coo|pe<U+0301>ra|tive	false	co-|ope<U+0301>ra-|tive	G07105
+fr-nfd	30	フランス語	coo|pe<U+0301>ra|tive	false	co-|ope<U+0301>-|rative	
+fr-nfd	35	フランス語	coo|pe<U+0301>ra|tive	false	co-|ope<U+0301>-|rative	
+fr-nfd	40	フランス語	coope<U+0301>ra|tive	false	coope<U+0301>-|rative	
+fr-nfd	45	フランス語	coope<U+0301>ra|tive	false	coope<U+0301>-|rative	
+fr-nfd	50	フランス語	coope<U+0301>ra|tive	false	coope<U+0301>ra-|tive	
+fr-nfd	55	フランス語	coope<U+0301>rative	false	coope<U+0301>rative	
+es-hiper	25	スペイン語	hipe|rrea|lista	false	hi-|perrea-|lista	G07105
+es-hiper	30	スペイン語	hipe|rrea|lista	false	hi-|per-|rea-|lista	
+es-hiper	35	スペイン語	hipe|rrealis|ta	false	hiper-|realista	
+es-hiper	40	スペイン語	hipe|rrealista	false	hiper-|realista	
+es-hiper	45	スペイン語	hiperrea|lista	false	hiper-|realista	
+es-hiper	50	スペイン語	hiperrea|lista	false	hiperrea-|lista	
+es-hiper	55	スペイン語	hiperrealis|ta	false	hiperrea-|lista	
+es-neo	25	スペイン語	neog|nósti|co	false	neognós-|tico	G07105
+es-neo	30	スペイン語	neog|nósti|co	false	neognós-|tico	G07105
+es-neo	35	スペイン語	neog|nóstico	false	neog-|nóstico	
+es-neo	40	スペイン語	neog|nóstico	false	neog-|nóstico	
+es-neo	45	スペイン語	neognós|tico	false	neog-|nóstico	
+es-neo	50	スペイン語	neognósti|co	false	neognós-|tico	
+es-neo	55	スペイン語	neognóstico	false	neognóstico	
+de-schiff	25	ドイツ語 : 1996 年改訂	Schifffahrt	true	Schifffahrt	G07105
+de-schiff	30	ドイツ語 : 1996 年改訂	Schiff|fahrt	false	Schifffahrt	G07105
+de-schiff	35	ドイツ語 : 1996 年改訂	Schiff|fahrt	false	Schifffahrt	G07105
+de-schiff	40	ドイツ語 : 1996 年改訂	Schiff|fahrt	false	Schiff-|fahrt	
+de-schiff	45	ドイツ語 : 1996 年改訂	Schiff|fahrt	false	Schiff-|fahrt	
+de-schiff	50	ドイツ語 : 1996 年改訂	Schifffahrt	false	Schifffahrt	
+de-schiff	55	ドイツ語 : 1996 年改訂	Schifffahrt	false	Schifffahrt	
+de-wach	25	ドイツ語 : 1996 年改訂	Wachstube	true	Wachstu-|be	G07105
+de-wach	30	ドイツ語 : 1996 年改訂	Wach|stube	false	Wachstu-|be	G07105
+de-wach	35	ドイツ語 : 1996 年改訂	Wach|stube	false	Wachstu-|be	G07105
+de-wach	40	ドイツ語 : 1996 年改訂	Wach|stube	false	Wachstube	G07105
+de-wach	45	ドイツ語 : 1996 年改訂	Wachstu|be	false	Wachstube	G07105
+de-wach	50	ドイツ語 : 1996 年改訂	Wachstube	false	Wachstube	
+de-wach	55	ドイツ語 : 1996 年改訂	Wachstube	false	Wachstube	
+it-psi	25	イタリア語	psi|colo|gia	false	psi-|co-|logia	
+it-psi	30	イタリア語	psico|logia	false	psi-|colo-|gia	
+it-psi	35	イタリア語	psicolo|gia	false	psico-|logia	
+it-psi	40	イタリア語	psicolo|gia	false	psico-|logia	
+it-psi	45	イタリア語	psicologia	false	psicologia	
+it-psi	50	イタリア語	psicologia	false	psicologia	
+it-psi	55	イタリア語	psicologia	false	psicologia	
+nl-taxi	25	オランダ語 : 旧正書法	taxi|be|drijf	false	taxibe-|drijf	G07105
+nl-taxi	30	オランダ語 : 旧正書法	taxibe|drijf	false	taxi-|bedrijf	
+nl-taxi	35	オランダ語 : 旧正書法	taxibe|drijf	false	taxi-|bedrijf	
+nl-taxi	40	オランダ語 : 旧正書法	taxibe|drijf	false	taxibe-|drijf	
+nl-taxi	45	オランダ語 : 旧正書法	taxibe|drijf	false	taxibe-|drijf	
+nl-taxi	50	オランダ語 : 旧正書法	taxibedrijf	false	taxibedrijf	
+nl-taxi	55	オランダ語 : 旧正書法	taxibedrijf	false	taxibedrijf	
+pt-agua	25	ポルトガル語 : ブラジル	suba|quá|tico	false	su-|ba-|quático	G07105
+pt-agua	30	ポルトガル語 : ブラジル	suba|quá|tico	false	su-|ba-|quá-|tico	
+pt-agua	35	ポルトガル語 : ブラジル	suba|quático	false	suba-|quático	
+pt-agua	40	ポルトガル語 : ブラジル	suba|quático	false	suba-|quático	
+pt-agua	45	ポルトガル語 : ブラジル	subaquá|tico	false	suba-|quático	
+pt-agua	50	ポルトガル語 : ブラジル	subaquá|tico	false	subaquá-|tico	
+pt-agua	55	ポルトガル語 : ブラジル	subaquático	false	subaquático	
+ja-explicit	25				extraordinary	G07105
+ja-explicit	30				extraordinary	G07105
+ja-explicit	35				extraordinary	G07105
+ja-explicit	40				extraordinary	G07105
+ja-explicit	45				extraordinary	G07105
+ja-explicit	50				extraordinary	G07105
+ja-explicit	55				extraordinary	G07105

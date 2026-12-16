@@ -1,0 +1,9 @@
+product	mode	pitch_pt	ruby_x_pt	ruby_size_pt	body_size_pt	other_body_x_pt	same_body_x_pt
+indesign	off-group-left	14.0	184.5	5.0	10.0	178.0,192.0,220.0	206.0
+indesign	off-group-right	14.0	199.5	5.0	10.0	178.0,192.0,220.0	206.0
+indesign	off-mono-left	14.0	184.5	5.0	10.0	178.0,192.0,220.0	206.0
+indesign	off-mono-right	14.0	199.5	5.0	10.0	178.0,192.0,220.0	206.0
+golem	5pt-mono-left	14.0	534.7756	5.0	10.0	528.2756,542.2756,570.2756	556.2756
+golem	5pt-group-left	14.0	534.7756	5.0	10.0	528.2756,542.2756,570.2756	556.2756
+golem	5pt-mono-right	14.0	549.7756	5.0	10.0	528.2756,542.2756,570.2756	556.2756
+golem	5pt-group-right	14.0	549.7756	5.0	10.0	528.2756,542.2756,570.2756	556.2756

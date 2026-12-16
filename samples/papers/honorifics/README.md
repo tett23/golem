@@ -1,6 +1,7 @@
 # 待遇表現を考える欧文の見本
 
-“Honorifics in interaction” は、欧文の横組み、二段組みの見本である。
+“Honorifics in interaction” は、欧文の横組みの見本である。
+題、副題、著者、要旨を版面の幅の一段で組み、その下から本文を `style.toml` の `[column-sets.body]` の二段で組む（[root ADR 0717](../../../docs/adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
 本文は待遇表現を比較して読むための独自の提案であり、引用した文献の精読や実証研究の報告ではない。
 二つの依頼文は筆者が作った例であり、実際の会話や文献からの引用ではないことを本文に明記している。
 参考文献十一件の出典は[文献スタイルの調査](../../../docs/research/bibliography-styles.md#見本の論文の参考文献)にあり、Haugh 二〇〇七年の未確認のページは補っていない。

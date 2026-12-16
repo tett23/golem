@@ -576,7 +576,7 @@ entryGeometry fs fe style u =
         _ -> 0
       sp0 = mkSpan (FileId 0) 0 0
       leaderUnit = sum [w | Box w _ <- fst (composeInlines env [Text sp0 "…"])]
-   in TocGeometry (feMeasure fe) reserve (Sp (unSp fs `div` 2)) leaderUnit (stTocLeader style == "dots") (ceLook env)
+   in TocGeometry (feMeasure (forUnit fe u)) reserve (Sp (unSp fs `div` 2)) leaderUnit (stTocLeader style == "dots") (ceLook env)
 
 {- | G07117 (docs/adr/0264): for each level of the entries of the table of
 contents, once, when the length of a line of its entries (the measure
@@ -589,7 +589,7 @@ tocLineErrors fe units =
   [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
   | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),
     UTocEntry _ _ (Indent st f e _) r <- [uKind u],
-    feMeasure fe - max (st + f) st - e - r < lkSize (uLook u)
+    feMeasure (forUnit fe u) - max (st + f) st - e - r < lkSize (uLook u)
   ]
   where
     inp = feInput fe
@@ -604,7 +604,7 @@ tocReserveWidth fe style depth =
   let sp0 = mkSpan (FileId 0) 0 0
       widthAt l =
         let (lk, _) = paraLook style (feGeom fe) (Just (tocStyleName l))
-            env = (withDocStyle style (lookEnv fe lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l))}
+            env = (withDocStyle style (lookEnv fe lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l)), ceKinsokuSet = kinsokuSetOf style (Just (tocStyleName l))}
          in sum [w | Box w _ <- fst (composeInlines env [CharStyle sp0 "toc-page-number" [Number sp0 999 Nothing]])]
    in maximum (0 : map widthAt [1 .. max 1 (min 6 depth)])
 

@@ -58,6 +58,37 @@ Golem はこの性質をプレーンテキストの上で実現する。
 - 意味内容は全媒体で同一とする。
 - 提示と、ページという概念に由来する派生物（ページ番号、柱[^running-head]、脚注の配置、相互参照の実現形）は媒体ごとに分岐する。
 
+### 出力形式と対応範囲
+
+Golem が今書き出す出力形式と、その選び方、根拠の ADR、確かめている範囲は、次の表のとおりである（[root ADR 0684](adr/0684-publication-output-formats.md)）。
+表は、出力ターゲットと、同じターゲットで書く規格への適合宣言を、一つの行に一つずつ挙げる。
+一つの PDF が複数の適合宣言を含められるので、行の数は書き出すファイルの数と一致しない。
+選び方の列が書く適合宣言と、自動で確かめる範囲と、手で確かめる事項は、列を分けて書く。
+手で確かめる事項の列には、まだ人が実機で確かめていない事項を書き、残る事項が無ければ「なし」と書く。
+宣言を書いても、宣言した規格へのすべての点での適合を保証するわけではない。
+
+| 形式 | 選び方 | 根拠 | 自動で確かめる範囲 | 手で確かめる事項 |
+| --- | --- | --- | --- | --- |
+| PDF 1.6 | `--target pdf`（`--target` を省いたビルドにも含む）。`style.toml` の `[color]` に `intent` が無ければ、出力インテントも適合宣言も書かない | [golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) | テストがヘッダーの `%PDF-1.6` と、出力インテントが無いことを確かめる | なし |
+| PDF/X-4 | `pdf` のターゲットに、`style.toml` の `[color]` の `intent` を書く（「PDF/X-4 と出力インテント」の節） | [golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md) | golem-pdf の検査が、出力しうる要素について ISO 15930-7:2010 の要件を確かめる | なし |
+| PDF/A-2a | `[targets.pdf]` の `pdfa = "2a"`。`intent` が要る（「PDF/A と PDF/UA の宣言」の節） | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md) | CI の `verapdf` ジョブが veraPDF で PDF/A-2a として検証する | なし |
+| PDF/UA-1 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdfua = "1"`。`intent` は要らない | [root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | CI の `verapdf` ジョブが veraPDF で PDF/UA-1 として検証する | 支援技術での読み上げ（[ロードマップ](roadmap.md#手で確かめる項目) の「タグ付き PDF の読み上げ」） |
+| PDF 1.7 | `--target pdf-screen`（「画面で読む PDF」の節） | [root ADR 0431](adr/0431-plain-pdf-1-7-target.md) | テストがヘッダーの `%PDF-1.7` と、出力インテントが無いことを確かめる | 閲覧ソフトでの見え方（[ロードマップ](roadmap.md#手で確かめる項目) の「画面で読む PDF の見え方」） |
+| PDF 2.0 | `[targets.pdf]` か `[targets.pdf-screen]` の `pdf-version = "2.0"`（「PDF 2.0」の節） | [root ADR 0686](adr/0686-select-pdf-2-0-output.md) | テストがヘッダーの `%PDF-2.0` と、組版が既定の版と同じことを確かめる | なし |
+| EPUB 3.3 | `--target epub`。EPUB の版を選ぶ指定は無い | [golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md)、[root ADR 0361](adr/0361-epub-byte-determinism.md)、[root ADR 0421](adr/0421-epub-determinism-per-version-and-fonts-outside-the-project.md) | CI が epubcheck で検証し、決定性の検査が同じ入力から同じバイト列を得ることを確かめる | 読書環境での見え方（[ロードマップ](roadmap.md#手で確かめる項目) の「EPUB の読書環境での見え方」） |
+| HTML | `--target html` | [golem-html ADR 0001](golem-html/adr/0001-xhtml-serializer.md)、[root ADR 0432](adr/0432-write-the-html-target-in-the-html-syntax.md) | ブラウザーの検査（`.github/workflows/browser.yml`）が HTML として読めることを確かめる | なし |
+| プレーンテキスト | `--target text`。縦書きと横書きの変種は `[targets.text]` の `variants` で選ぶ | [golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) | テストが変種ごとの出力を確かめる | なし |
+
+EPUB のパッケージ文書には、EPUB 3.3 の規定どおり `version="3.0"` と書く。
+この値は EPUB 3.0 向けの出力を意味しない。
+
+表の行は、採択した ADR だけを根拠にする。
+採択した ADR とは、ステータスが `accepted`、`accepted-pending`、`superseded [...]`、`superseded-pending [...]` の ADR である。
+提案だけがある形式と、出力の処理がまだ無い形式は、表に載せず、[ロードマップ](roadmap.md) に書く。
+根拠の ADR の実装が残る形式では、手で確かめる事項の列を「なし」にせず、残る確かめを書く。
+CI の `changes` ジョブは、`scripts/ci/output-formats.sh` でこの表を検査する。
+根拠の列が ADR へのリンクを持たない行、リンク先の ADR が無いか採択されていない行、実装の残る ADR を根拠にしながら手で確かめる事項が「なし」の行があると、検査は失敗する。
+
 ### PDF/X-4 と出力インテント
 
 Golem は、出力しうる要素について ISO 15930-7:2010 の要件を検査する。
@@ -138,6 +169,7 @@ IR の要素は、次の構造の要素にする。
 | --- | --- |
 | 文書の全体 | `Document`。縦組みの本は、属性 `/A << /O /Layout /WritingMode /TbRl >>` を持つ |
 | 段落 | `P`。行を保つ段落スタイルの段落も一つの `P` |
+| 引用 | `BlockQuote`、その段落ごとの `P`（[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md)） |
 | 見出し（段 n） | `Hn`。見出しの番号と題を含む |
 | 箇条書き、番号付きの箇条書き | `L`（`/A << /O /List /ListNumbering /Disc >>`、番号付きは `/Decimal`）、項目は `LI`、行頭の記号と番号は `Lbl`、項目のブロックは `LBody` |
 | 定義リスト | `L`（`/ListNumbering /None`）、組は `LI`、用語は `Lbl`、説明のブロックは `LBody` |
@@ -564,7 +596,21 @@ PR の head のコミットを、実行したマージ版の代わりに使わ�
 保存入力に `workflow_files` があれば、該当する YAML の内容を一時ディレクトリに展開して使う。
 パスは `.github/workflows/` の直下の YAML に限り、ディレクトリの外へ書かない。
 この欄がない場合は実行版を Git のローカルの履歴から読み、API の計測で不足するコミットは、同じリポジトリの origin から取得する。
+`GH_TOKEN` があれば、この取得だけをそのトークンで認証する。
+チェックアウトは認証情報を残さず、ランナーからの認証の無い取得を github.com が 403 で拒んだためである。
+トークンは環境変数で git に渡し、コマンドの引数に置かない。
 版とファイルの指定のない保存入力は、`--workflow FILE` または既定のファイルを使う（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
+
+予算の一覧（`docs/budgets.md`）の予算は、ワークフロー `.github/workflows/budget.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で確かめる（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
+確かめるのは、固定したコミットの dotfiles の `bin/budget-check` で、超えた予算は、ラベル `budget-violation`、題 `予算違反: <名前> (docs/budgets.md)` の issue になる。
+同じ題の開いた issue があれば、そこにコメントを足し、issue は自動では閉じない。
+ジョブは三つで、トークンを分ける。
+`collect` は、読み出しのトークンで、`ci-critical-path.sh --collect` が数える直近の実行のジョブの応答と、キャッシュの使用量の応答をファイルに書く。
+`--collect` は、各実行を、その実行版の `.github/workflows/` の YAML とともに `<実行の番号>.json` に書くので、読むときに Git の履歴は要らない。
+`measure` は、トークンを持たずに、`enum.yml` と同じキャッシュで golem-layout-test を組み、予算の一覧の計測のコマンドを動かす。
+このとき、`ci-critical-path.sh` は環境変数 `GOLEM_CI_JOBS_DIR` の指すディレクトリの `*.json` を、`scripts/ci/cache-usage.sh` は環境変数 `GOLEM_CACHE_USAGE` の指すファイルを読み、`gh` を呼ばない。
+環境変数を置かない手元では、どちらも今のとおり `gh` で読む。
+`report` だけが issue の書き込みの権限を持ち、計測の結果のファイルから issue を書く。
 
 CI は、検査を減らさずに時間を縮める（[ADR 0395](adr/0395-bring-the-pull-request-ci-under-five-minutes.md)）。
 `build` のランナーは、自分が使うものだけを組む（`scripts/ci/build-targets.sh`）。
@@ -619,6 +665,28 @@ CI は、これを強制しない。
 `ci.yml` はこのワークフローを呼ばないので、プルリクエストの CI では動かない。
 ジョブは、Lean 4.7.0 と GHC 9.10.3 を用意し、`cabal build all` で全パッケージを組んでから `check.sh` を動かし、120 分で打ち切る。
 失敗した夜間の実行は、メンテナーへの知らせになり、その日のマージから原因を探して直す。
+この知らせは、失敗したジョブごとの issue である。
+ワークフロー `.github/workflows/ci-failure.yml` は、`on.schedule` を持つすべてのワークフローの、`main` の上の `schedule` と `workflow_dispatch` の実行が終わるたびに動き、実行全体が `cancelled` でなければ、固定したコミットの dotfiles の `bin/report-ci-failure --run` で、失敗したジョブをラベル `ci-failure`、題 `定期の CI の失敗: <ワークフローのファイル名>/<ジョブの名前>` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
+同じ題の開いた issue があれば、そこにコメントを足す。
+省いたジョブは失敗に数えない。
+
+行分割の Lean の証明（`experiments/line-breaking-proof/`）は、改ページの検査と分けて、`ci.yml` のジョブ `line-breaking-proof` が確かめる（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）。
+ジョブは、Lean 4.7.0 を用意し、`test.sh` で検査のスクリプトを確かめ、`model.sh` でモデルと実装の結果を比べてから、`check.sh --complete` を動かし、15 分で打ち切る。
+`model.sh` は、`model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）をモデルで分け、分割点と成功した段階を、その段落の欄に書いた値と比べる。
+golem-layout のテスト `root_adr0670_a1_model` は、同じ段落の欄を実装の `breakParagraph` の結果と比べる。
+`check.sh` は、`modules.txt` の順に各モジュールを `lean -o` で組み、取り込み先を同じ出力のディレクトリで検査する。
+組めなかったモジュールとそれを取り込むモジュールは未確認と報告し、検査は失敗する。
+続いて、注釈と文字列の外の `sorry`、`admit`、`sorryAx` を、ファイル、行、完全修飾の宣言名で挙げる。
+Lean の環境から、各宣言の参照先と `#print axioms` と同じ公理の閉包を取り出し、`sorryAx` に依存する宣言を、穴を持つ宣言への参照の経路とともに挙げる。
+許す公理は、Lean の公理（`propext`、`Classical.choice`、`Quot.sound`）、`axioms.txt` に挙げた承認済みの公理と、`--complete` を付けないときだけの `sorryAx` である。
+ほかの公理は、どちらの段でも失敗にする。
+指示者が承認した設計は `approved.txt` に、命題と定義の指紋（型と値のハッシュ）と予定の依存関係の辺として記録する。
+`check.sh` は、承認した命題と、それらが使う定義の指紋を Lean の環境から取り出して比べ、違えば失敗する。
+承認した定理のあいだの実際の依存は、承認していない補助の定理を通るものも含めて `uses` の行に挙げ、予定にない辺があれば失敗する。
+命題、定義または予定の依存関係を変えるには、新しい承認で `approved.txt` を書き換える。
+`--complete` を付けない `check.sh` は、穴と `sorryAx` への依存を挙げるだけで失敗にしない。
+`check.sh --complete` は、穴、`sorryAx` への依存と未確認のモジュールのどれかがあれば失敗する。
+命題、定義と予定の依存関係は [Lean の依存関係](lean-dependencies.md) に書く。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。
@@ -643,6 +711,35 @@ CI は、これを強制しない。
 ワークフローは何もチェックアウトせず、`pr-caches.sh` を既定のブランチから API で取る。
 `actions: write` は、このワークフローのジョブと `ci.yml` の `caches`（`main` への push だけで走る）にだけ与える。
 
+### Windows のネイティブの検査
+
+ワークフロー `.github/workflows/windows.yml` は、golem を Windows x64 と Linux x64 でそれぞれネイティブに組み、同じ入力からの出力をバイト列で照合する（[root ADR 0668](adr/0668-native-windows-ci.md) のうち Golem の分）。
+プルリクエスト、`main` への push、毎日一回の `schedule`、手で始める `workflow_dispatch` で動く。
+変更の分類は `ci.yml` の changes ジョブと同じで、文書だけの変更ではビルドとテストを省く。
+suite のほかの製品、検査用のロック（[root ADR 0665](adr/0665-suite-lock.md)）、配布の条件は、まだこのワークフローに含めない。
+
+`native` ジョブは、`windows-latest` と `ubuntu-24.04` で同じ手順を PowerShell 7 から動かす。
+Windows では、WSL、Wine、コンテナーとクロスビルドを使わない。
+GHC 9.10.3 と Cabal 3.18.2.0 で `golem` と golem-cli-test を組み、ランナーのイメージの版、GHC のターゲットとリンカー、rustc の版をログに残す。
+チェックアウトの前に Git の改行の変換を止めるので、両 OS のファイルは同じバイト列になる。
+
+Windows の wasmtime と sofel は、`scripts/windows/fetch-deps.ps1` が用意する。
+wasmtime は、`scripts/fetch-wasmtime.sh` と同じ版の MSVC 向けの配布物を SHA-256 で確かめて使う。
+sofel は、`scripts/fetch-sofel.sh` と同じコミットのソースを、同じ版の Rust で `x86_64-pc-windows-msvc` 向けに組む。
+GHC の MinGW のリンカーは Rust の静的ライブラリが使う MSVC の C ランタイムをリンクできないので、二つとも DLL とし、golem は各 DLL を作ったときの import library でリンクする。
+組んだ `golem.exe` は、PE の AMD64 であることを確かめ、依存する DLL を一覧にしたうえで、DLL だけを置いた場所からシステムだけの PATH で `golem --version` を動かす。
+
+`native` ジョブは、`scripts/windows/outputs.ps1` で二つの入力から出力を作り、成果物として残す。
+一つは [root ADR 0682](adr/0682-bibtex-to-csl-json.md) の I3 の入力を `golem import bibtex` で変換した CSL-JSON で、もう一つは `examples/driver/sample` を `html`、`epub`、`text` の対象へ組んだ出力である。
+入力は、名前に空白、日本語、補助平面の文字を含む作業場所へ写してから組む。
+一覧の各行は、相対パス、長さ、元のバイト列の SHA-256 と、golem の各実行の終了コードである。
+改行、時刻、ZIP の順序は、比較の前に加工しない。
+
+`compare` ジョブは、`scripts/windows/compare.sh` で両 OS の一覧をそれぞれのファイルから計算し直し、二つが等しいことを確かめる。
+一覧とファイルの食い違い、空の一覧、片方だけのファイル、長さか SHA-256 の違い、終了コードの違いは、どれも失敗にする。
+違いがあれば、最初に違うバイトの位置と両方のハッシュを示す。
+比較の前に、`scripts/windows/compare-test.sh` が、改行だけ、ZIP の中の時刻だけが違う負例で比較が失敗することを確かめる（[root ADR 0668](adr/0668-native-windows-ci.md) の `root_adr0668_i1_raw`）。
+
 ### パスの描画のベンチマーク
 
 SVG の図版のパスを PDF に描く速さは、`scripts/bench/path-drawing/` の本で測る（[ADR 0439](adr/0439-benchmark-path-drawing.md)）。
@@ -653,7 +750,7 @@ SVG の図版のパスを PDF に描く速さは、`scripts/bench/path-drawing/`
 同じ `seed` からは、同じ PDF ができる。
 
 `scripts/bench/path-drawing/measure.sh` は、`cabal build exe:golem --disable-tests` で今のコミットの `golem` を作り、毎回 `build/` を消してから `golem build --target pdf` を 5 回走らせ、壁時計の時間の中央値をミリ秒で標準出力の最後の行に出す。
-本の和文のフォント（`fonts/ja.otf`）はコミットせず、無ければスクリプトが『蟹工船』の fixture の Noto Serif JP を写す。
+本の和文のフォント（`fonts/ja.otf`）はコミットせず、無ければスクリプトが『蟹工船』（`samples/kanikosen/`）の Noto Serif JP を写す。
 記録は `docs/benchmarks/` に置く。
 予算の値はまだ決めておらず、CI でも測らない。
 CI のランナーの時間のばらつきが大きいためである（[ADR 0181](adr/0181-footnote-heavy-layout-time.md)）。
@@ -977,7 +1074,8 @@ N は全角の数字も半角の数字も読む。
   このワークフローは、毎晩（`main` が前の成功から変わった日）と手での起動（`workflow_dispatch`）で、x86-64 と aarch64 の実行機で動く。
   `scripts/ci/debug-rts.sh config` が書く各パッケージの `flags: +debug-rts` の行を `cabal.project.local` に足し、9 つのスイートだけを組む。
   組んだ後に、`scripts/ci/debug-rts.sh check` が、`+RTS --info` の `RTS way` で、golem が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを確かめる。
-  スイートは、`SUITE_LIMITS` を空にして、スイートの時間の上限（`scripts/ci/suite-limits.tsv`）なしで走らせる。見張りの 300 秒とスイートの打ち切りの 600 秒は残る。
+  スイートは、`SUITE_LIMITS` を空にして、スイートの時間の上限（`scripts/ci/suite-limits.tsv`）なしで走らせる。見張りの 300 秒は残り、スイートの打ち切りは `SUITE_TIMEOUT` で 1200 秒にする（[root ADR 0705](adr/0705-lift-the-suite-stop-of-the-debug-rts-nightly.md)）。プルリクエストの CI は `SUITE_TIMEOUT` を渡さず、打ち切りは既定の 600 秒のままである。
+  失敗した脚は、`.github/workflows/ci-failure.yml` が `定期の CI の失敗: debug-rts-nightly.yml/<ジョブの名前>` の `ci-failure` の issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[dotfiles ADR 0166](https://github.com/tett23/dotfiles/blob/master/docs/adr/0166-accept-adrs-with-measured-conditions.md)）。
   テストの出力と各スイートのログは、ワークフローの成果物 `debug-rts-<実行機>` として 30 日残る。
   止まりを捕まえたら、スレッドの一覧を [docs/research/2026-12-03-watchdog-hang-haskell-threads.md](research/2026-12-03-watchdog-hang-haskell-threads.md) に足す。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
@@ -1048,7 +1146,7 @@ CI の `changes` ジョブの `scripts/ci/werror.sh` が、次のものを見つ
 - すべての warning を消す `-w`。
   コンポーネントの `ghc-options`（取りこむ `common` の節を含む）、`OPTIONS_GHC`、三つの `cabal.project` のどこにあっても、`-Werror` との前後によらず失敗にする（[ADR 0259](adr/0259-record-what-the-audit-of-the-ci-release-and-tooling-adrs-found-on-2026-11-09.md)）。
 
-peg-hs の生成器が書くモジュール（`Golem.Parser.Generated`、golem-parser のテストの `StrippedGrammar`、`Golem.Emet.Generated`）は、生成器が書く `-Wno-unused-imports` と `-Wno-unused-top-binds` を持つので、`OPTIONS_GHC` の検査から外す。
+peg-hs の生成器が書くモジュール（`Golem.Parser.Generated`、golem-parser のテストの `StrippedGrammar` と `MemoAllGrammar`、`Golem.Emet.Generated`）は、生成器が書く `-Wno-unused-imports` と `-Wno-unused-top-binds` を持つので、`OPTIONS_GHC` の検査から外す。
 CI の `build` ジョブが、これらが `scripts/gen-parser.sh` の出力と一致することを確かめる。
 
 warning は、CI のログでも見つける。
@@ -1911,7 +2009,7 @@ Golem は、交差した描画項目を出力する前に除き、その上に�
 まとまりは、次の順に読む。
 
 1. ファイルの設定（`@manifest` など）をまとまりから抜き、G02049 とする。
-2. 改ページの仲間（`@page-break`、`@column-break`、`@no-page-break`、`@need-lines`、`@page-lines`、`@blank-line`、`@separator`）をまとまりから抜き、まとまりの前に置く。内容の変数を宣言する `@set` と、内容の変数を渡す `@frame` より後に書いたものは本体に入る。
+2. 改ページの仲間（`@page-break`、`@column-break`、`@no-page-break`、`@need-lines`、`@page-lines`、`@columns`、`@blank-line`、`@separator`）をまとまりから抜き、まとまりの前に置く。内容の変数を宣言する `@set` と、内容の変数を渡す `@frame` より後に書いたものは本体に入る。
 3. `@note` か `@endnote` があれば、その外側（前）の属性、`@style`、`@lang` を G02013 として除く。
 4. 同じ属性か、同じ `@style` か `@lang` を二度以上書けば、先に同じものがある二つ目以降の行のそれぞれに G02012 を出す。エラーの後の評価では、`@style` も含めて、最後に書いたものを残す（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
 5. 残ったコマンドを書いた順に c1、…、cn とし、後のコマンドほど内側にある一つのコマンドとして評価する。
@@ -1940,7 +2038,7 @@ G02011 と G02123 では、解いた先が分からない名前を出すだけ�
 | 種類 | コマンド | 本体の中の改ページの仲間 |
 | --- | --- | --- |
 | 結果をその場に置く本体 | `@style`、`@lang`、`.emet` のブロック関数、プラグインのブロックコマンド | 誤りにせず、結果の同じ順の位置に残す |
-| 入れ物を作る本体 | `@frame`、`@set 名前`、`@note`、`@endnote`、図版のキャプション | 一つごとに報告して捨てる。コードは、`@frame` と `@set 名前` では G02256、`@note` と `@endnote` では G02141 である。キャプションでは、`@page-break` と `@column-break` が G02059、`@no-page-break`、`@need-lines`、`@page-lines` が G02071、`@blank-line` が G02093、区切りが G02159 である |
+| 入れ物を作る本体 | `@frame`、`@set 名前`、`@note`、`@endnote`、図版のキャプション | 一つごとに報告して捨てる。コードは、`@frame` と `@set 名前` では G02256、`@note` と `@endnote` では G02141 である。キャプションでは、`@page-break` と `@column-break` が G02059、`@no-page-break`、`@need-lines`、`@page-lines`、`@columns` が G02071、`@blank-line` が G02093、区切りが G02159 である |
 
 結果をその場に置く本体の改ページの仲間は、置かれた位置が最上位でなければ（箇条書きの項目の中など）、ファイルの評価の最後の検査が G02059、G02071、G02093、G02159 にする。
 入れ物を作る本体では、改ページの仲間を単独のブロックとして書いても、段落の前に置いて同じまとまりにしても、同じく報告する。
@@ -2383,6 +2481,22 @@ EPUB は zip のファイル全体のバイト列を比べる（[Golem ADR 0361]
 golem-driver のテストに使う Golem プロジェクトは、`examples/driver/` に置く。
 各ディレクトリを `manifest.toml` から開くための準備は、[見本の案内](../examples/driver/README.md) に書く。
 単体の図版やフォントなど、プロジェクトを構成しない資材は、`modules/golem-driver/test/fixtures/` に置く（[root ADR 0578](adr/0578-publish-driver-workspaces-under-examples.md)）。
+
+組版の結果を人が見るためのプロジェクトは、`samples/` に置く。
+`samples/` の下で `manifest.toml` を持つディレクトリを、一つの**見本の本**とする（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
+見本の本の中に、別の見本の本があってもよい（`samples/monet-catalog/binding-examples/unbound/` など）。
+見本の本を組むのに要るファイルのうち、コミットしていないフォントや図版は、`samples/` の直下のディレクトリにある準備のスクリプト（`prepare.sh` と `prepare-fonts.sh`）が用意する。
+
+『蟹工船』（`samples/kanikosen/`）と『テンペスト』（`samples/tempest/`）は、パブリックドメインの作品を一冊まるごと組んだ見本の本であり、golem-driver などのテストの入力も兼ねる。
+テストは、プロジェクトの名前で引く本のうち、この二冊だけを `samples/` から、ほかの本を `examples/driver/` から読む。
+二冊の原稿は、`scripts/fixtures/fetch-public-domain.sh` が Project Gutenberg と青空文庫の原文から作る（[root ADR 0023](adr/0023-fixture-converters-without-python.md)）。
+`examples/driver/` の本と `pd/` の十冊は、二冊の `fonts/` からフォントを写して組む（`examples/prepare.sh`、`scripts/fixtures/copy-fonts.sh`）。
+
+見本の本の一覧は、`samples/books.tsv` である。
+一覧はタブで区切った表で、一行目は列の名前の行 `path`、`title`、`contents`、`checks` であり、二行目からは見本の本ごとに一行を持つ。
+`path` は `samples/` からの見本の本のディレクトリのパス、`title` は本の題、`contents` はどんな内容の本かを書いた一文、`checks` はその PDF で何を確かめられるかを書いた一文である。
+見本の本を足したり消したりするときは、同じ変更で一覧も直す。
+一覧は、リリースに添える見本の本の zip の README の元になる（「[見本の本の zip](#見本の本の-zip)」の節）。
 
 ### 見た目の回帰テスト
 
@@ -2961,6 +3075,28 @@ folio = { position = "bottom-outside", format = "{n}" }
 ほかの値は G03006 とし、位置はその値とする。
 組み方は「入れ子のかぎ括弧」の節で定める。
 
+書籍ごとに禁則を足し引きするときは、`[kinsoku-sets.<名前>]` に名前付きの集合を定義し、`[composition]` の `kinsoku-set` で本の集合を選ぶ（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+
+```toml
+[kinsoku-sets.book]
+start-add = ["★"]
+start-remove = ["ー"]
+end-add = ["※"]
+end-remove = []
+
+[composition]
+kinsoku = "strict"
+kinsoku-set = "book"
+```
+
+集合は、行頭禁則に足す字（`start-add`）と除く字（`start-remove`）、行末禁則に足す字（`end-add`）と除く字（`end-remove`）の四つの配列を持ち、省いた配列は空である。
+配列の要素は、改行を含まない一つの拡張書記素の文字列であり、正規化せず、原稿に書いた字のままで照合する。
+集合の名前は `[a-z][a-z0-9-]*` に一致するものに限り、`none` は解除のために予約する。
+段落スタイルの `kinsoku-set` は、`based-on` の継承の後に本の選択を置き換え、`"none"` は集合を使わずに `kinsoku` の強さだけに戻す。
+`kinsoku-set` を書かない段落スタイルは本の選択に従い、本の選択も無ければ禁則は `kinsoku` の強さのとおりである。
+
+名前の形の誤り、`[kinsoku-sets.none]` の定義、定義の無い集合の参照は G03395、同じ側の追加と除去に同じ字を書いたものは G03396、要素の誤りは G03397 とし、それぞれ値の位置で報告する。
+
 `number-unit-penalty` は、アラビア数字と、その後の仮名か漢字とのあいだの分割の候補の罰点である（「行分割」の節、[ADR 0275](adr/0275-keep-numbers-with-the-units-after-them.md)）。
 値は −9999 から 10000 までの整数で、既定は 10000 である。
 範囲の外の値は G03143、整数でない値は G03142 とし、位置はその値とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
@@ -3084,6 +3220,71 @@ HTML と EPUB のレイアウトには反映しないが、スタイルの設定
 ページを持たない出力は、段組みを出力しない。
 HTML と EPUB は版面の段組みを出力せず、CSS の `columns` も `column-count` も書かない。
 プレーンテキストも段組みを出力しない。
+
+#### 原稿の途中の段組みの切り替え
+
+原稿の `@columns` は、その位置から後の内容を、`style.toml` で名前を付けた段組みで組む（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
+論文の題と要旨を一段で組み、その下（縦組みでは左）から本文を二段で組む体裁が、この仕組みで組める。
+段組みの形は `style.toml` にだけ書き、原稿には名前だけを書く。
+
+名前を付けた段組みは、`[column-sets.<名前>]` の表に書く。
+
+```toml
+[column-sets.body]
+columns = 2
+column-gap = "2zw"
+```
+
+| キー | 型 | 既定 | 意味 |
+| --- | --- | --- | --- |
+| `columns` | 1 以上 2147483647 以下の整数 | なし（必須） | 段数 |
+| `column-gap` | 0 以上の寸法 | `[page.grid]` の `column-gap` | 段間の最小。`zw` は版面の文字の大きさを一字とする |
+
+名前の形はフレームの名前と同じであり、形の誤った名前と、表の知らないキーは G03006 とする。
+`columns` が無いか、範囲の外か、整数でないこと、`column-gap` が寸法として読めないか負であることは G03399 とする。
+G03399 の位置は、`columns` が無いときはその表の名前、ほかはその値である。
+
+二段以上の段組みの段の行長は、版面の行長と同じく、字送りの格子の整数の字数で決める。
+版面の文字の領域の幅を `W`、版面の文字の大きさを `f`、字送りを `a`、段数を `n`、段間の最小を `g` とし、長さはすべて sp で扱う。
+
+```
+c = floor((W − (n − 1) × g − n × f) ÷ (n × a)) + 1   段の字数
+L = (c − 1) × a + f                                 段の行長
+G = floor((W − n × L) ÷ (n − 1))                    段間
+```
+
+段の字数 `c` は、`n` 段と最小の段間が `W` に収まる最大の字数である。
+段間 `G` は、最初の段の行頭と最後の段の行末を版面の両端にそろえるように広げた値であり、`g` 以上になる。
+割り切れない余りの sp（`n − 1` 未満）は、最後の段の行末の後ろに残す。
+一段の段組みの行長は `W` とし、上の式を当てない。
+行の位置は版面の行の格子のままであり、どの段組みの段も版面と同じ行送りで行を置く。
+
+`L` が版面の文字の大きさの 8 字分に満たない段組みは、その段組みの `columns` の値の位置で G07156 とする。
+傍注の領域（`[sidenotes]`）のある本で二段以上の段組みを定義したものは、版面の段組みと同じく、その段組みの `columns` の値の位置で G07001 とする。
+二つの検査は `style.toml` だけで決まるので、`golem check` も報告する[^check-pdf]。
+
+ブロックコマンド `@columns <名前>` は、その位置から後の内容を `[column-sets.<名前>]` の段組みで組み、引数の無い `@columns` は版面の段組み（`[page.grid]` の `columns` と `column-gap`）に戻す。
+内容をその時点で組んでいる段組みを、**今の段組み**と呼ぶ。
+今の段組みは、本の始まりでは版面の段組みであり、次の `@columns` まで続き、ソースファイルの境をまたいで続く。
+`@columns` は本体を持たない。
+引数が二つ以上あるか本体を書いたものは G02821、名前が `[column-sets]` に無いものは G03398 とし、どちらもその `@columns` を捨てて無いものとして組む。
+`@columns` は改ページの仲間に入り（「続けて書いたブロックコマンドと本体」の節）、文書の最上位にだけ置ける。
+
+PDF は、`@columns` の位置で次のように段組みを切り替える。
+二つの段組みは、段数、段の行長、段間（二段以上では `L` と `G`、一段では `W`）がすべて等しいとき、等しいとする。
+
+- 今の段組みと切り替え先の段組みが等しければ、何もしない。
+- 今の段組みが一段なら、`@columns` の前の内容を置いた行の後から、そのページの残りの行を切り替え先の段に分け、最初の段から組む。残りの行が無ければ、次のページの最初から分ける。
+- 今の段組みが二段以上なら、今のページを閉じ、次のページの最初から切り替え先の段組みで組む。今のページの残りの段は空のまま残す。ただし、今のページにまだ何も置いていなければ、ページを閉じずに、そのページの最初から切り替え先の段組みで組む。
+- 切り替えのページでは、切り替え先のどの段も、行の番号が `min(版面の行数, 切り替える前の段の行数 − 脚注の行数)` より小さい行だけを使う（「索引の段組み」の節と同じ）。
+- 縦組みでは、段は上から下に並び、切り替えの行より左の残りの行を段に分ける。
+- 次のページからは、ページの全体の行を今の段組みの段に分ける。切り替えた段組みは、次の `@columns` か本の終わりまで続く。
+- 段の高さはそろえない。柱とノンブルは、切り替えによらずページに一度だけ描く。
+
+本文の段を使うほかの規則（改段、表と図版とコードブロックの幅、脚注の行長、マスターページの `wrap = "around"` のフレーム）は、その行が属する段組みの段を「段」とする。
+二段以上の段組みで回り込ませる図版（`wrap`）は、段組みの版面と同じく G07026 とする。
+HTML、EPUB、プレーンテキストは段組みを出力せず、`@columns` は何も出力しない。
+`@columns` の名前と引数は、どの出力でも同じく検査する。
 
 ### 縦組みの数の表記
 
@@ -3386,7 +3587,9 @@ golem preflight は、罫線の太さとして、線の種類の最も細い部�
 - `section-headings` が真偽値でない
 
 `[index]` の未知のキーは G03136 とする。
-`[index]` がない本と、`columns` が版面の段数と等しい本は、版面の段組みのまま索引を組む。
+`[index]` の `columns` は、`@index` の位置の今の段組み（「原稿の途中の段組みの切り替え」の節）の段数と比べる（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
+`[index]` がない本と、`columns` が今の段組みの段数と等しい本は、今の段組みのまま索引を組む。
+`@columns` を書かない本では、今の段組みは版面の段組みである。
 
 索引の段の行長は、版面の文字の領域の幅 W を、`columns` の数の段と段間に等しく分けた値であり、sp に切り捨てる。
 
@@ -3403,6 +3606,7 @@ W に傍注の領域は含めない。
 索引の段の行長が版面の文字の大きさの 8 字分に満たない場合は、`[index]` の `columns` の値の位置で G07044 とする。
 `golem check` も G07044 を報告する[^check-pdf]。
 索引の段数を切り替える位置は、「索引」の節に書く。
+索引の切り替えの規則の「版面の段組み」は、`@index` の位置の今の段組みと読み替え、索引の後は `@index` の前の段組みに戻す（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
 
 [^check-pdf]: `golem check` は四つのターゲットを検査するので、検査の対象はつねに PDF を含む（[golem-pdf ADR 0010](golem-pdf/adr/0010-golem-check-g0702-and-template-bleed.md)）。
 
@@ -3678,6 +3882,7 @@ diagnostic の位置は `style.toml` の先頭とし、同じコードと同じ�
 - `no-break`（真偽値）
 - 文字の送りの四つのキー（「文字の送り」）
 - `punctuation-width`（「約物の字形」）
+- `box`、`inner-tracking`、`box-width`（「正規表現スタイルの箱」）
 
 コードの文字スタイルは、本文の中のコードの背景と余白のキー `background` と `padding` と、改行の印のキー `wrap-mark` も持つ（「本文の中のコード」）。
 
@@ -5176,6 +5381,75 @@ HTML と EPUB では、静的な `<span class="cs-名前">`（組み込みの文
 ルビの親文字の途中で一致が切れる場合は、そのルビの親文字の中で文字スタイルを当てる。
 PDF も、親文字のうち一致した字だけを文字スタイルで組む（[golem-layout ADR 0011](golem-layout/adr/0011-ruby-base-character-styles.md)）。
 
+#### 正規表現スタイルの箱
+
+正規表現スタイルは、一致した列を指定した字数の幅の箱に組める（[root ADR 0661](adr/0661-regex-style-boxes.md)）。
+箱の指定は、正規表現スタイルの組と、組が参照する文字スタイルに書く。
+組と文字スタイルのどちらも `box` を書かなければ、文字スタイルだけを当てる。
+
+| キー | 書く場所 | 値 | 意味 |
+| --- | --- | --- | --- |
+| `box` | 組、文字スタイル | `"fit"`、`"tcy"` | 箱の種類。組の値が文字スタイルの値に優先する |
+| `box-width` | 組、文字スタイル | 0 より大きい数 | 箱の幅。段落の本文の文字の大きさを一字とする。組、文字スタイル、既定値 1 の順に決める |
+| `inner-tracking` | 文字スタイル | -1000 から 10000 までの整数 | 箱の中の隣り合う書記素のあいだに加える送り。文字の大きさの 1/1000 を単位とする |
+
+`box` の誤った値と、範囲の外の `inner-tracking` は G03006 とする。
+`box-width` が 0 以下の場合と、箱のない組に `box-width` が適用される場合はエラー（G03338）とする。
+G03338 は適用される `box-width` を書いた組か文字スタイルの位置に出し、その組は箱を作らない。
+
+箱にする列は、評価の後の段落で、すべての組の一致を求めてから決める。
+対象は記号に限らず、正規表現で選べる任意の列である。
+次の列は箱にしない。
+
+- 置き換え文字として照合する要素（縦中横、数の表記、注など）か、文字の U+FFFC を含む列
+- ルビの親文字の字を一つでも含む列。[root ADR 0661](adr/0661-regex-style-boxes.md) が除くのはルビの境界をまたぐ列だが、Golem は親文字の中に収まる列も箱にしない
+- 書記素の途中で始まるか終わる列
+- 原稿で書いたインライン（文字スタイル、色、圏点、リンク、言語の区間、強制改行など）の中の字を含む列と、字のあいだにカーニング、索引の項目、校正のコメントを挟む列
+
+空の一致は、ほかの正規表現スタイルと同じく当てない。
+箱の候補は、並びの後の組から前の組へ、同じ組の中では左から順に採る。
+採った箱に一字でも重なる候補は丸ごと除き、隣り合うだけの候補は除かない。
+箱にならなかった列にも組の文字スタイルは当て、文字スタイルの入れ子は箱の有無で変わらない。
+
+箱は、意味論 IR の `Boxed` が種類、幅、内側の送りと箱の中の文字を持つ。
+CBOR ではタグ 36 の `[36, span, kind, width, inner-tracking, inlines]` で、`kind` は `fit` が 0、`tcy` が 1、幅は有理数、内側の送りは整数か null である（`golem-doc.cddl`）。
+幅が 0 以下の `Boxed` と、内側の送りが -1000 から 10000 の外の `Boxed` は妥当でない。
+Emet の関数は箱を作る前に走るので、Emet の型は箱を持たない。
+Emet に箱を渡すときは、箱の中の字の `Text` にする。
+
+PDF では、箱を一つの分けられない箱として組み、箱の中では改行しない。
+`fit` は、行の方向に幅の長さの箱を取る。
+`tcy` は、縦組みでは縦中横と同じく一字の送りを取り、箱の字を横に並べて幅に収める。
+横組みの `tcy` は `fit` として組む。
+箱の自然な送りは、字形の送りの和に、隣り合う書記素のあいだごとの内側の送りを足した長さである。
+内側の送りを書かなければ、`tcy` には `[composition.tate-chu-yoko]` の `tracking`（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）を、`fit` には 0 を使う。
+フォントが二字を一つの合字にした場合は、字形のあいだがないので内側の送りを加えない。
+自然な送りが幅を超えるときだけ、送りの方向の倍率を幅/自然な送り（1/1000 の単位で切り捨て）として縮め、超えないときは幅の中央に置く。
+縦組みの `fit` は字形を立てて組み、縮めるときは字形も行の方向に縮める。
+箱の後には外側の `tracking` を、行末を除いて一回だけ加える。
+禁則と字間の空きでは、箱を縦中横と同じく一つの漢字として扱う。
+PDF の抽出用の文字列（ToUnicode）は、箱に入れた元の列である。
+
+HTML と EPUB では、箱を `<span class="box" data-box="fit">`（`tcy` では `data-box="tcy"`）にし、中に元の列を書く。
+幅と内側の送りは HTML と EPUB に写さない。
+プレーンテキストは、箱の中の字をそのまま書く。
+
+`Golem.Driver.RegexMatches` が公開する `regexMatchesV1` は、正規表現スタイルの照合の記録（regex-matches-v1）を返す。
+「原稿の範囲を指すアンカー」の `anchorV1` と同じく、ライブラリの関数として公開し、CLI のコマンドにはしない。
+呼び出し側は、試行中の設定と原稿で本を評価した結果（`Evaluated`）と、[root ADR 0663](adr/0663-layout-source-map.md) の `inputs` と同じ論理名に試行中の内容を当てた一覧を渡す。
+結果は、入力の SHA-256、評価の diagnostic、候補の列である。
+入力の SHA-256 は、一覧の順に、論理名の UTF-8 のバイト数を 64 ビットのビッグエンディアンの整数で書き、論理名と内容の SHA-256 の 32 バイトを続けた列を連結し、その SHA-256 を小文字の十六進で書いたものである。
+
+候補の列は、評価が箱を決めたときに記録したものであり、原稿の順、段落の順、開始の順、組の順に並ぶ。
+各候補は、組の 0 始まりの添字、段落 ID、字の原稿の UTF-8 バイトの半開区間の列、文字スタイルを当てたか、箱にしたか、理由、組の箱の幅（箱のない組では無い）、箱を取った組の添字を持つ。
+段落 ID は `原稿名#n` で、`n` はその原稿で照合した段落を 0 から数えた番号である。
+注の本文の段落は、注を置いた段落の後に数える。
+区間は原稿名とバイトの範囲を持ち、隣り合う字の範囲はつなぐ。
+Golem が作った字のように原稿に戻せない字は、区間に入れない。
+理由は、箱にした `boxed`、組に箱がない `no-box`、箱にしない列の `replacement`、`ruby`、`grapheme`、`manual`、重なりで除いた `overlap` のどれかである。
+正規表現スタイルを持たない段落は照合せず、段落の番号にも数えない。
+不正な正規表現（G03015）と未知の文字スタイル（G03013）は、評価と同じ diagnostic として返る。
+
 ### 表の番号とキャプションの位置
 
 `[tables]` の表は、表番号の表記とキャプションの位置を決める（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
@@ -5413,8 +5687,9 @@ PDF とプレーンテキストは、文書ごとに、`style.toml` にそのフ
 `@style-def regex` の誤りは次のとおりであり、誤りのある組だけを捨てる。
 
 - 段落スタイルと文字スタイルは、組み込み、`style.toml`、同じファイルの `@style-def` のどれかの名前でなければならない（G03013）。
-- `pattern` と `style` の欠けは G03166、未知のキーは G03136 とする。
+- `pattern` と `style` の欠けは G03166、未知のキーは G03136 とする。`box` と `box-width`（「正規表現スタイルの箱」）も書ける。
 - 正規表現の誤りは G03015 とする。
+- 箱の幅の誤りは G03338 とする。
 
 Golem の文字列の中では `\` の後の文字はその文字になるので、正規表現の `\` は `\\` と書く（`pattern="\\d+"`）。
 
@@ -5521,7 +5796,7 @@ S を改めたファイルの番号が n₁、n₂、… なら、その規則�
 `based-on` をたどって決まった値を使う。
 `next-style` は見出しの次の段落に、`initial-style` は題の先頭の書記素に当たる。
 そのほかの段落スタイルのキーは、見出しには当てない。
-書体、大きさ、改ページ、罫線、番号と題の区切り、題の書式は、引き続き `[headings.<階層>]` で決める。
+書体、大きさ、改ページ、罫線、囲み、番号と題の区切り、題の書式は、引き続き `[headings.<階層>]` で決める。
 無い段落スタイルを指す値ごとに G03302 を一つ出し、その見出しは `paragraph-style` を省いたものとして組む。
 
 HTML と EPUB の見出しには `ps-<名前>` の class を付け、見出しに当たるキーの CSS を `h<階層>.ps-<名前>` に書く。
@@ -5567,6 +5842,44 @@ PDF では、見出しを `[headings.<階層>]` の `font` の役割の書体と
 自由な配置では、見出しの内部の行送りと文字の大きさから求めた実寸の字面を基準にする。
 見出しの階層どうしは引き継がないので、`false` は書けるが効果はない。
 HTML と EPUB の CSS は、`h1` から `h6` の罫線を、段落スタイルの罫線と同じく書く。
+
+`[headings.<階層>]` には、段落スタイルの囲みと同じ七つのキーも書ける（[root ADR 0720](adr/0720-draw-boxes-around-headings.md)）。
+見出しの帯や枠は、節の始まりの目印になり、見出しと本文の段落を見分けやすくする。
+
+| キー | 型 | 既定 | 意味 |
+| --- | --- | --- | --- |
+| `background` | スウォッチの名前か `false` | なし | 見出しの囲みの背景の色 |
+| `padding` | 寸法 | `"0.5zw"` | 見出しの字面と囲みの辺のあいだの余白。`zw` は見出しの文字の大きさ（`size`）を一字とする |
+| `border` | スウォッチの名前か `false` | なし | 枠の色 |
+| `border-width` | `mm`、`pt`、`Q`、`H`、`in` の寸法 | `"0.25pt"` | 枠の線の太さ |
+| `border-style` | `"solid"`、`"dashed"`、`"dotted"` | `"solid"` | 枠の線の種類 |
+| `border-sides` | `"before"`、`"after"`、`"start"`、`"end"` の配列 | 四つすべて | 枠を描く辺 |
+| `border-radius` | 寸法 | `"0pt"` | 囲みの角の丸みの半径。`zw` は見出しの文字の大きさを一字とする |
+
+値の型、既定、誤り（G03006、G03013）は、段落スタイルの囲み（「段落スタイルの囲み」の節）と同じである。
+`background` か `border` を書いた階層を、囲みを持つ見出しと呼ぶ。
+ほかの五つのキーは、囲みを持たない見出しでは効果がなく、diagnostic も出さない。
+見出しの階層どうしは引き継がないので、`false` は書かないのと同じである。
+見出しの `paragraph-style` が指す段落スタイルの囲みのキーは、見出しに当てない。
+囲みを持つ見出しに `rule-before` か `rule-after` を書くと、段落スタイルの囲みと罫線の併用と同じく、エラー（G03006）とする。
+
+PDF では、囲みの矩形を、行の方向には段の行長の全体とする。
+行に直交する方向には、見出しの実寸の字面を `padding` だけ外へ広げた範囲とする。
+実寸の字面は、罫線を自由な配置で測るときと同じく、見出しの内部の行送りと文字の大きさから求める。
+最初の行の字面の始まりを t、最後の行の字面の終わりを b、`padding` を d とすると、囲みの矩形は t − d から b + d までである。
+番号と題は、どちらも囲みの中に入る。
+囲みは見出しの文字より先に描くので、文字を隠さない。
+背景と枠の描き方と角の丸めは、段落の囲みと同じである。
+見出しはページをまたいで分けないので、見出しの囲みに分かれ目はない。
+
+見出しの囲みは、行取りを変えない。
+見出しの占める格子の行の数と位置、後に続く本文の位置は、囲みのない見出しと同じである。
+見出しの行取りの領域は、見出しが占める最初の格子の行の行ボックスの始まりから、最後の格子の行の行ボックスの終わりまでである。
+囲みの矩形がこの領域に収まる（端が一致する場合を含む）ときは、何も知らせない。
+はみ出すときは、はみ出したまま描き、notice（[G07170](diagnostics.md#g07170)）を一つ出す。
+本の作り手は、`lines` を増やすか `padding` を減らして直す。
+
+HTML と EPUB の CSS は、見出しの囲みを、段落スタイルの囲みと同じ宣言（`background-color`、`padding`、枠、角の丸み）として `h<階層>` の規則に書く。
 
 PDF の格子への配置では、段落と見出しの罫線を、格子の行を単位とする罫線の領域に引く（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
 行の格子は変えない。
@@ -5963,7 +6276,8 @@ HTML と EPUB は、文字スタイルの宣言を `ruby > rt` の CSS に書き
 ### フレーム
 
 フレームのレベル 2（名前の付いたフレームのあいだを利用者の決めた順に流すこと）と 3（フレームをまたぐ行の位置の合わせと見開きの制約）の型は無い（予定は [docs/roadmap.md](roadmap.md) の「フレーム」）。
-`[frames]` の表は、ほかのフレームへ文字を流さない、独立したテキストフレームを定義する表であり、レベル 2 と 3 のフレームとは別のものである（「フレーム」の節、[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）。
+`[frames]` の表は、テキストフレームを定義する表であり、レベル 2 と 3 のフレームとは別のものである。
+テキストフレームの続きは `[frame-links]` で指定する（「フレーム」の節、[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0674](adr/0674-frame-overflow-severity.md)）。
 レベル 2 と 3 のフレームを入れるときは、`[frames]` とは別のキーの名前を使う。
 
 ## 色
@@ -6760,6 +7074,30 @@ PDF では、横組みの箱が IPA の字、タイバー、IPA の補助記号�
 グループの文字列は ActualText で一度だけ示すので、PDF から取り出した文字列は補助記号の順序を含めて原稿に戻る。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
 ただし、macOS の PDFKit を使う閲覧ソフト（プレビューなど）は ActualText を使わないので、そこでコピーした IPA からは、タイバーと補助記号が落ちることがある。
 Golem は、PDF から取り出した文字列を Poppler（pdftotext）で確かめ、PDFKit での取り出しは保証しない（[root ADR 0605](adr/0605-do-not-require-ipa-extraction-from-pdfkit.md)）。
+
+### 仮名の濁点
+
+`[dakuten: あ]` は、仮名と結合用の濁点 U+3099 の二文字を本文に出す（[root ADR 0673](adr/0673-kana-dakuten.md)）。
+受け付ける仮名と G02820 の条件は、[原稿の記法](markup.md) の「濁点」の節に書いた。
+判定にだけ標準分解を使い、原稿の文字列は書き換えない。
+全体の原稿を正規化せず、単独で書いた U+309B を直前の字に結合しない。
+
+仮名（Unicode 17.0.0 の Script が Hiragana か Katakana である Letter）に U+3099 だけが続く字は、命令の結果も直接書いた列も、結合文字の規則で一つの箱にする。
+PDF の字形は、次の順に選ぶ。
+
+1. 書体が二文字を一つの字形にするなら、その字形を使う。
+2. 書体の GSUB か GPOS が `mark` の機能を持ち、二文字のどちらの字形もあるなら、シェイピングが置いた字形の列を使う。
+3. どちらでもなければ、同じ書体の U+309B の字形を代わりに描く。
+   U+309B のインク矩形を、仮名の em ボックスの右上の一辺 1/4 em の正方形に、縦横の比を保って収め、正方形の中央に置く。
+   仮名のインク矩形がその正方形に重なるときだけ、仮名を em ボックスの左下を動かさずに 3/4 倍に縮める。
+   縦組みでも、正立した仮名の em ボックスを基準にする。
+4. 書体が U+309B の字形を持たないときは、シェイピングの結果をそのまま描き、欠けた字は [G08100](diagnostics.md#g08100) の扱いに従う。
+
+3 の代用でも、箱の送りは仮名一字の送りのままであり、二つの字形の間で改行や字間を置かない。
+PDF から抜き出した文字列は、仮名と U+3099 に戻る。
+2 と 3 の字形の列は、どの字形もフォントのサブセットに入れて埋め込む。
+ToUnicode には、列の先頭の字形にだけ文字列を書く。
+HTML、EPUB、プレーンテキストには、命令の結果を仮名と U+3099 で書き、直接書いた列は原稿のまま書く。
 
 ### sofel の呼び出し
 
@@ -7784,6 +8122,15 @@ fmt はコメントを含めて元のテキストを書き戻す必要があり�
 LSP は書きかけのファイルを常に扱うので、最初の構文エラーで解析が止まると、補完も diagnostics も出せないためである。
 トリビアの保持とエラーからの回復の二つは、別リポジトリで開発する PEG ライブラリへの要件になる。
 
+回復付きの解析では、本文と空白の繰り返しだけをメモ化せずに評価する（[golem-parser ADR 0015](golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
+文法は、本文の規則 `Text` と空白の規則 `Ws` の `+` を、peg-hs の `%nomemo-repeat Text 1` と `%nomemo-repeat Ws 1` で一つずつ指定する。
+二つの規則の呼び出しと、ほかの繰り返しは、指定が無いときと同じくメモ化する。
+この指定は解析が終わるまで残るメモ表を減らすためのもので、構文木と構文エラーは指定が無いときと同じである。
+
+CST への変換は、peg-hs の構文木のうち、位置を持たない green tree を読む（[golem-parser ADR 0016](golem-parser/adr/0016-convert-cst-from-green-tree.md)）。
+変換が使うのは、ノードとトークンの種類、子の順序、トークンのテキストだけである。
+CST の各要素の幅はトークンのテキストの UTF-8 のバイト数から求めるので、peg-hs の側の親と絶対位置は要らない。
+
 ### diagnostic の形式とコード
 
 コンパイルエラー、lint の警告、LSP の diagnostics は、すべて同じ diagnostic の形式で表す。
@@ -7831,6 +8178,7 @@ G02035（`@table` のコマンドを指した CSV の誤り）は、G02085 に�
 LSP は、プロジェクトの段階の diagnostics を位置の指すファイルに載せ、どのファイルも指さない diagnostic を `manifest.toml` に載せる。
 
 構文の段階のコード（G01001 から G01003、G01010 から G01022、G01029）は、出す条件、メッセージ、位置を [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md) が定める。
+原稿の G01003 の条件、メッセージ、位置は [root ADR 0685](adr/0685-read-manuscripts-with-crlf.md) が定める。
 
 静的パスは、原稿の AST と評価前に揃う宣言を照合する（[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)）。
 未知のコマンド名は、ブロックでは G02009、インラインでは G02022 を名前の位置に出す。
@@ -7956,6 +8304,20 @@ Emet やプラグインが受け取るキーワードは、解決先のコマン
 読み込みの段階（BOM、UTF-8、CR の検査）は、原稿のほかに `manifest.toml` と `style.toml` にも行い、失敗したファイルの位置で表示する。
 `style.toml` の G01003 には、`golem fmt` で直す修正案を付けない（`golem fmt` は `style.toml` を整形しない）。
 
+原稿は、LF と CRLF を改行として読み、LF の前にない CR（単独の CR）だけを G01003 とする（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。
+G01003 の位置は、最初の単独の CR の 1 バイトである。
+`manifest.toml` と `style.toml` では、CRLF の CR も G01003 とする。
+章、取り込んだ原稿、LSP のエディタのバッファは、同じ読み込みの規則を使う。
+
+CRLF を読んだ後の構文木と位置は、次のとおりである。
+CST の改行の字句は、読んだ LF か CRLF をそのまま持つので、CST から元の原稿を復元できる。
+AST の値では、コードの行から末尾の改行（LF か CRLF）を取り除く。
+校正のコメントの中の CRLF と、文字列の中のエスケープした CRLF は、LF として扱う。
+そのため、LF の原稿と、その LF を CRLF に置き換えた原稿からは、位置のほかは同じ AST と組版結果を得る。
+構文と評価の diagnostic の範囲は、CRLF の 2 バイトを含めて元の UTF-8 で数える。
+行と列では CRLF で一行進み、CRLF の直後が次の行の列 0 になる。
+行の末尾は CRLF の CR の前である。
+
 表のファイル（CSV と TSV）は、表のファイルのための読み込みの段階で検査する（[golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)）。
 UTF-8 として不正なバイト列は、原稿と同じく G01001 とする。
 先頭の BOM は読み飛ばし、G01002 にしない。
@@ -7983,7 +8345,7 @@ CRLF は受け付け、LF の前にない CR（単独の CR）を G02082 とす�
 端が 0 なら、`lines` ではファイルの行を外れた範囲として G02037、`highlight` ではそのコードにない行として G02167 とする。
 端のない範囲と、`a...3` や `-a` のように端が数でない項目は G02110 とする。
 一般の式の範囲の負の端（`[= -2...3]`）は、これまでどおり値として受け付ける。
-LSP では、エディタで開いているファイルの BOM と CR も G01002 と G01003 にするが、プロジェクトの読み込みは止めない。
+LSP では、エディタで開いているファイルの BOM と単独の CR も G01002 と G01003 にするが、プロジェクトの読み込みは止めない。
 
 プロジェクトの外のファイルに構文エラーがあるときは、構文の diagnostics だけを出し、評価の diagnostics を出さない。
 プロジェクトの外のファイルの評価は、変数のファイルと `.emet` の取り込みを解かない（「定義の取り込み」の節、[root ADR 0455](adr/0455-resolve-variable-imports-through-the-import-graph.md)）。
@@ -8189,6 +8551,49 @@ HTML と EPUB では強制改行を `<br/>` にし、プレーンテキストで
 評価の入口で、改行の様式のファイルの段落を、最上位の `SoftBreak` で分けて複数の段落にする。
 そのため、`golem fmt`、構文の diagnostics、LSP の構文解析はマニフェストを知らずに済み、整形の不変条件も様式によらない。
 代わりに、改行の様式では、AST の段落が出力の段落と一致しない。
+
+## 引用と散文のフェンス
+
+原稿は、長い引用と散文の範囲を、行頭の `>` か、`quote` と `prose` のフェンスで書ける（[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md)）。
+記法の細部は [markup.md](markup.md) の「引用と散文のフェンス」の節で定める。
+この節では、構文木、意味論 IR、各出力での扱いを定める。
+
+構文では、行頭の `>` に空白か改行かファイルの終わりが続く行を、引用の行とする。
+引用の行の並びが一つの引用になり、`>` の後が空白だけの行が段落を区切る。
+引用の中の段落の続きの行は、行頭の `>` と一つ以上の空白の後に字のある行である。
+引用の中では、行頭の文字でブロックを始めない。
+三連バッククォートの後に `quote` か `prose` だけを書いた開始の行は、同じ字下げの閉じのフェンスまでを散文として読む。
+フェンスの中では、空行で段落を区切り、閉じのフェンスのほかの行は段落の行である。
+閉じのフェンスがなければ、コードブロックと同じく G01016 になる。
+段落の直後の行でも、行頭の `> ` で引用が始まる。
+引用と散文のフェンスは、ブロックコマンドの次のブロックにもなる。
+
+CST では、引用は `NQuote`、フェンスは `NProseBlock` の節であり、その中の段落は `NParagraph` である。
+引用の行頭の `>` は `KQuoteMark` の字句、フェンスの `quote` と `prose` は `KWord` の字句である。
+AST では、`>` の引用と `quote` のフェンスはどちらも `Quoted`（段落の列）になり、`prose` のフェンスは `ProseFence`（段落の列）になる。
+同じ段落の列を二つの書き方で書けば、同じ AST になる。
+
+評価では、引用とフェンスの中の段落を、通常の段落と同じく評価する。
+ただし、段落の区切りの様式によらず、段落の中の改行は空行の様式の段落と同じく文字を生まない。
+`prose` のフェンスの段落は、フェンスの外の段落と同じく意味論 IR の段落になる。
+引用は、意味論 IR の `QuoteBlock`（段落の列）になる。
+`@style` の本体の中の引用の段落は、その段落スタイルで組む。
+
+`QuoteBlock` は、CBOR ではタグ 19 の `[19, [* block]]` である（`golem-doc.cddl`）。
+Emet の `Block` は、`QuoteBlock (List Block)` の構成子を持つ。
+`Golem.Doc.Validate` は、中身が段落の列であることを検査する。
+プラグインのブロックコマンドと Emet の関数とフィルタは、`QuoteBlock` を返せる。
+ABI のバージョンは、v0.1.0-rc4 の後に上げた 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
+PDF では、引用の段落を通常の段落と同じ行分割と改ページで組み、コードの折り返しの notice（G07030）を出さない。
+段落スタイルを付けない引用の段落は、`style.toml` に段落スタイル `quote` があればそれで組み、なければ `body` で組む。
+段落スタイルの名前は PDF の構造を決めない（[root ADR 0183](adr/0183-tagged-pdf-and-pdf-a.md)）。
+タグ付き PDF では、引用を `BlockQuote` にし、その中に段落ごとの `P` を置く。
+HTML と EPUB では、引用の段落を `<blockquote>` の中に書く。
+プレーンテキストでは、引用の段落を通常の段落と同じく書く。
+
+`golem fmt` は、引用の範囲、段落の区切り、フェンスの種類を変えない。
+引用の行の行末の空白と、`>` だけの行の `>` の後の空白は、ほかの行と同じく取り除く。
 
 ## 行アキ
 
@@ -8573,6 +8978,7 @@ HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素�
 経路は、子の種類と、同じ種類の兄弟の中で 0 から数えた添字を根からの順に記録する。
 `resolveAnchorV1` に今の原稿と経路を渡すと、対応するノードの元の UTF-8 バイト区間か、該当なしを返す。
 アンカーでは CRLF を一つの改行として解析し、元のバイト範囲とハッシュを保つ。
+アンカーは原稿の構文解析と同じ CST を使うので、そのバイト区間は diagnostic の範囲と同じく元の UTF-8 を指す（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。
 
 ### ページの始まりの原稿の位置
 
@@ -8627,6 +9033,161 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 照らせない字を含むテキスト（式の値など）は、すべての字を原稿にない字とする。
 行分割、字形の選択、描画はこの位置を読まないので、位置を持っても PDF は変わらない。
 `pages.json` は原稿と組版の結果だけで決まり、ほかの出力と同じく同じ入力から同じバイト列になる（[docs/adr/0002](adr/0002-determinism.md)）。
+
+### 組版結果と原稿の対応表
+
+`golem build` に `--source-map` を付けると、印刷用の PDF を書くとき、同じディレクトリに `layout-map.json` を書く（[root ADR 0663](adr/0663-layout-source-map.md)）。
+`--source-map` を付けないビルドと比べて、PDF と `pages.json` のバイト列は変わらない。
+`layout-map.json` は PDF と同じ組版結果から作り、PDF と同じときに書くので、エラーで PDF を書かないときは書かない。
+画面用の PDF（`pdf-screen` と、`base` が画面用の名前付き PDF）には書かない。
+
+ファイルは UTF-8 の JSON で、各オブジェクトのキーを UTF-8 のバイト列の昇順に並べ、空白と末尾の改行を置かない。
+整数は十進で書く。
+版 1 のキーは `inputs`、`mode`、`pages`、`pdfSha256`、`runs`、`version` である。
+
+- `version`：1 である。
+- `pdfSha256`：同じディレクトリの PDF のバイト列の SHA-256 を、小文字の十六進で書いたものである。
+- `mode`：本組の組版結果では `final`、[ゲラ](#ゲラ) では `galley` である。
+- `inputs`：組版の入力を、論理名と内容の SHA-256 の組（`name`、`sha256`）にして、論理名の UTF-8 の順に並べる。論理名は、原稿が `manuscript:<パス>`、設定が `settings:manifest.toml` と `settings:style.toml`、プラグインを宣言したプロジェクトの `plugins.lock` が `settings:plugins.lock`、プロジェクトの `.wasm` の拡張が `extension:<名前>`、埋め込んだフォントが `font:<パス>`、組版器が `typesetter:golem` である。URL から取得する拡張は、`plugins.lock` が内容のハッシュを固定する。パスはプロジェクトのルートからの相対パスで、区切りをスラッシュとし、大文字と小文字と Unicode の列を保つ。ルートの外のフォントはファイル名とする。`typesetter:golem` の内容は Golem のバージョンの文字列である。
+- `pages`：PDF の物理ページの順に、白ページと生成物だけのページも含めて、ページごとに一つのオブジェクトを並べる。
+- `runs`：描いたクラスタの列である。後に述べる。
+
+ページのオブジェクトは、次のキーを持つ。
+矩形は、回転前の PDF の既定のユーザー空間の絶対座標で、左、下、右、上の順の整数四つであり、ポイントを 65536 倍した値である。
+トンボと塗り足しの分を差し引かない。
+
+- `mediaBox`、`trimBox`：PDF のそのページの `MediaBox` と `TrimBox` である。
+- `writingMode`：本文の組み方向で、`horizontal` か `vertical` である。
+- `columnRects`：そのページの本文の段の矩形を、[docs/adr/0018](adr/0018-multi-column-layout.md) の読み順（横組みは左から右、縦組みは上から下）に並べる。配列の長さが段数で、一段組は一要素、空の段も一要素とする。索引のように段組みを変えたページでは、その段組みの段とする。
+- `firstRunByColumn`、`starts`：`columnRects` と同じ長さの配列で、添字は段の番号から 1 を引いた値である。段の始まりの run の `id` と、その原稿の位置を置く。
+- `pageStart`：ページの本文の始まりの原稿の位置である。
+
+`runs` は、描いたクラスタを、ページの順に、ページの中では読み順に並べる。
+ページの中の読み順は、段の行を段の順に置き、その後に傍注、柱とノンブル、フレームの行を置く。
+見開きのフレームの行を相手のページにもう一度描いたものは、記録しない。
+クラスタは、文字を持つ字形と、その後の文字を持たない字形をまとめたものである。
+縦中横は、全体を一つのクラスタとする。
+各 run は、次のキーを持つ。
+
+- `id`：0 からの通番である。
+- `page`：1 からのページの番号である。
+- `column`：1 からの段の番号である。段の外の柱、ノンブル、傍注、フレームの行では `null` とする。
+- `lineId`：本文の run を持つ行に、その最初の本文の run の順に 0 から振った番号である。本文でない run では `null` とする。同じ `lineId` の run の矩形をまとめると、行の位置になる。
+- `rect`：クラスタの字形の仮想ボディを送りの方向に並べた矩形である。送りの方向の長さは送り幅の和であり、送りに直交する方向は、横組みではベースラインの 0.12 em 下からの 1 em、縦組みでは中心線の左右に 1/2 em ずつである。座標の取り方はページの矩形と同じである。
+- `role`：クラスタの種類である。ルビの読みと圏点は `ruby`、表の見出し行を後のページにもう一度描いたものと目次の行は `copy`、柱とノンブルと原稿に由来しない字は `generated`、ほかは `body` とする。
+- `sources`：クラスタの字の原稿の位置を、原稿の順に並べる。要素は、原稿の名前（`file`）と、始まり（`start`）と終わり（`end`）の位置である。位置は、改行の変換前の UTF-8 のバイト位置（`byte`）と、0 から数えた行（`line`）と UTF-16 の列（`column`）を持つ。原稿の改行は LF か CRLF であり、CRLF は二バイトで一つの改行として行を進め、その直後を次の行の列 0 とする（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。隣り合う字の位置は一つにまとめるので、合字と縦中横は構成する字の範囲を一つ持つ。見出しの番号、箇条書きの記号、注の印のように原稿に由来しない字の `sources` は空である。
+
+字の原稿の位置は、評価の前から字ごとに持った原文の位置（[root ADR 0663](adr/0663-layout-source-map.md)）を、行分割と描画を通して運んだものである。
+段落や CST のノードの先頭への切り下げ、文字列の再検索、行長からの推定はしない。
+ルビの親文字は、親文字がテキストだけからなるときに、字ごとの位置を持つ。
+コードブロックの行は、原稿の行をそのまま書いた場合に、字ごとの位置を持つ。
+字ごとの位置を決められないクラスタ（割注など）は、その要素の範囲を `sources` に一つ持ち、始まりの位置を持たない。
+
+`firstRunByColumn` には、段の読み順で最初の、原稿の位置を持つ本文の run の `id` を置く。
+柱、ノンブル、ルビの読み、再掲、原稿に由来しない行頭の飾りは、段の始まりにしない。
+`starts` には、その run の最初の字を含む原稿の拡張書記素クラスタの直前の位置を、原稿の名前（`file`）と位置（`position`）の組で置く。
+その run の最初の字の位置が決められないときは、`id` を残し、`starts` の要素を `null` にする。
+本文のない段では、`id` と `starts` の要素をともに `null` にする。
+`pageStart` は、`firstRunByColumn` が `null` でない最初の段の `starts` の要素と同じ値であり、そのような段がなければ `null` である。
+したがって、第一段が空で第二段から本文が始まるページの `pageStart` は、第二段の始まりである。
+明示の改段と改ページも、行長による改段と改ページも、同じ手順で始まりを決める。
+
+同じ入力を別のディレクトリや別の並列度で組んでも、`layout-map.json` のバイト列は同じである。
+
+### ゲラ
+
+`golem build --galley` は、本組とは別の割り付けで組んだゲラの PDF と、その対応表の `layout-map.json` を `build/galley` に書く（[root ADR 0662](adr/0662-galley-output.md)）。
+ゲラは校閲のためのもので、本組の図版や段組が変わっても、行送りと書き込みの余白が変わらないように組む。
+`build/` のほかのディレクトリには書かないので、本組の成果物はそのまま残る。
+`--galley` は、`--target`、`--source-map`、`--snapshot-stdin` と一緒には使えず、一緒に書くと終了コード 2 で止まる。
+ゲラを PDF/X-4 の入稿物としては扱わず、本組の出力に赤字を写さない。
+
+#### ゲラの書式
+
+ゲラの書式は、同梱の `galley/style.toml`（リポジトリでは `modules/golem-project/data/galley/style.toml`）を既定値とし、プロジェクトの `style.toml` の `[galley]` が書いたキーだけを、キーごとにその値で上書きする。
+例えば `[galley]` に `font-size-pt = 12` だけを書けば、ほかのキーは標準の値のままになる。
+標準のゲラは、A4 の縦、横組み一段、本文 11 pt、行送り 18 pt、上下左右の余白 20 mm で、右の余白の内側に赤字の欄 40 mm と、本文との間隔 5 mm を取る。
+
+| キー | 値 | 標準の値 |
+| --- | --- | --- |
+| `paper` | 用紙。`[page]` の `size` と同じ判型の名前 | `"A4"` |
+| `writing-mode` | 組み方向。`horizontal` か `vertical` | `"horizontal"` |
+| `columns` | 段数。1 以上の整数 | `1` |
+| `font-size-pt` | 本文の大きさ。ポイントの正の数 | `11` |
+| `line-height-pt` | 行送り。ポイントの正の数 | `18` |
+| `margin-mm` | 上、右、下、左の余白。ミリメートルの正の数四つの配列 | `[20, 20, 20, 20]` |
+| `redline-width-mm` | 赤字の欄の幅。ミリメートルの正の数 | `40` |
+| `redline-gap-mm` | 本文と赤字の欄の間隔。ミリメートルの正の数 | `5` |
+
+値の形が合わないキーは G03424、`[galley]` にないキーは G03006 で、どちらも `style.toml` を読むときに値やキーの位置で拒む。
+本組は `[galley]` を読まないが、`style.toml` の検査は本組のビルドでも行うので、本組のビルドもこの二つで止まる。
+書式を重ねた結果、行送りが本文の大きさより小さいか、本文の領域に一行の字数か行数が 1 も残らない場合は、ゲラを組むときに `[galley]` の位置（`[galley]` がなければ `style.toml` の先頭）に G03424 を出す。
+
+本文の領域は、用紙から上下左右の余白を除き、さらに右から赤字の欄と間隔を除いた残りである。
+赤字を載せないときも、赤字の欄は空けたままにする。
+横組みでは、一行の字数を、領域の幅から段間を引いて段数と本文の大きさで割った数の切り捨てとし、行数を、領域の高さから本文の大きさを引いて行送りで割った数の切り捨てに 1 を足した数とする。
+縦組みでは、字数を領域の高さから、行数を領域の幅から、同じ式で求める。
+段間は、二段以上のときに本文の大きさの 1 字分とする。
+版面は、上の余白と左の余白に合わせて置く。
+
+#### ゲラの組み方
+
+ゲラは、本組と同じ評価の結果を組むので、原稿の評価、参照、字形とフォントは本組と同じになる。
+`[page]` の版面だけをゲラの書式で置き換え、片ページの版面とする。
+段落スタイルと文字スタイルは、名前も定義もそのまま使う。
+本組に固有のものは使わない。
+マスターページ（柱とノンブル）、テキストフレーム、傍注の欄、出力インテント、トンボを使わず、図版の回り込みもしない。
+図版は、`[figures]` の `number` で書いた図の番号と代替テキストを全角の角括弧で囲んだ一段落（既定の書式では `［図1-1　<代替テキスト>］`）にする。
+番号のない図版は番号の代わりに `図` を書き、代替テキストが空の図版は代わりにファイルのパスを書く。
+テキストフレームの段落は、引用と同じく本文の流れに置き、傍注は脚注にする。
+本文、注、見出しは、こうして読み順に並ぶ。
+
+各ページの本文の行には、そのページの中で 1 から数えた行番号を添える。
+本文の行は、段の中に描いた行で、表の見出し行を後のページにもう一度描いたものを除く。
+行番号は 9 pt で、横組みでは本文の左 2 mm に右揃えで置き、縦組みでは行の上に置く。
+
+`layout-map.json` は、[組版結果と原稿の対応表](#組版結果と原稿の対応表) と同じ形で、`mode` を `galley` とする。
+`inputs` には、本組の対応表と同じ入力に加え、同梱の `galley/style.toml` を `settings:galley/style.toml` として、載せた赤字の元を、スナップショットなら `redlines:snapshot`、チケットなら `redlines:<パス>` として並べる。
+赤字だけのページも `pages` に置き、その段には本文の run が無い。
+
+ゲラの PDF の文書 ID は、`[galley]` を除いた `style.toml`、解決した書式、載せた赤字の内容から作る。
+したがって、`[galley]` を書かない場合と、標準の値をすべて書いた場合とで、ゲラの PDF のバイト列は同じになる。
+本組の PDF の文書 ID も `[galley]` を除いた `style.toml` から作るので、`[galley]` を変えても本組の PDF のバイト列は変わらない。
+同じ赤字なら、`.golem/redlines/` から載せた場合とスナップショットから載せた場合とで、ゲラの PDF のバイト列は同じになる。
+ゲラにはキャッシュが無く、毎回すべてを組むので、前に組んだゲラの有無で結果は変わらない。
+
+#### 欄外の赤字
+
+`--show-redlines` は、ゲラの右の欄に未解決の赤字を載せる。
+`--show-redlines` は `--galley` と一緒にだけ使え、指定がなければ赤字を読まない。
+`--galley-redlines FILE` は、`--galley` と `--show-redlines` の両方があるときだけ使える。
+`--galley-redlines` がなければ、[赤字の検査](#赤字の検査) と同じ手順で `.golem/redlines/` のチケットを読み、status が open で位置が確定したものを載せる。
+G09116 に当たるチケット、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが一つでもあれば、その ID と理由を G07169 にして、ゲラを書かない。
+`--galley-redlines` があれば、`.golem/redlines/` を読まず、渡したスナップショットの赤字だけを載せる。
+
+チケットから載せる赤字の本文は、種別（提案、コメント、疑問）、括弧に入れた意図、提案なら「修正前」→「修正後」、ほかの種別なら `suggestion_text` があるときだけ「：」に続けたその文字列である。
+起票者の表示名には、チケットの `author` の `name` を使う。
+
+スナップショットは UTF-8 の JSON の版 1 で、`version`、`files`、`tickets` のちょうど三つのキーを持つ。
+`files` は、プロジェクトのルートからの原稿の相対パスを、その原稿の SHA-256 の小文字の十六進に対応させる表である。
+`tickets` の各要素は、`id`、`file`、`start`、`end`、`author`、`created_at`、`text` のちょうど七つのキーを持つ。
+`start` と `end` は原稿の UTF-8 のバイトの半開区間で、`created_at` は RFC 3339 の時刻である。
+次の場合は、ID か原稿のパスと理由を G07169 にして、ゲラを書かない。
+スナップショットが読めない場合、原稿の SHA-256 が一致しないかプロジェクトにない場合、`files` にない原稿を指す場合、ID が重複する場合、範囲が原稿の外にあるか逆向きである場合、時刻が RFC 3339 でない場合である。
+
+赤字は、範囲の字を描いた本文の行のうち、読み順で最初の行に結ぶ。
+範囲が空の挿入は、直後の字の行に結び、原稿の末尾ではその直前の字の行に結ぶ。
+範囲の字が一つも本文に描かれていない赤字は、その範囲の位置に G07169 を出して、ゲラを書かない。
+赤字は、結んだ行の順、範囲の始まりの順、ID の順に 1 から番号を振る。
+
+各赤字は、番号、`[山田 12/11]` の形の起票者と日付、本文を続けた文字列を、9 pt、行送り 12 pt で、赤字の欄の幅で字ごとに折り返して置く。
+日付は、`created_at` に書いた日付の月と日で、その時刻のオフセットのまま読み、端末のタイムゾーンに直さない。
+赤字は結んだ行の高さに置き、前の赤字と重なるときは前の赤字の下に送る。
+結んだ行から赤字の欄へ、赤の引き出し線を引く。
+欄の下の余白までに収まらない行は、本文の後に足す赤字だけのページに、ページの順に送る。
+送った最初の行には `<番号> 続き` を前に付けるので、番号は欄とページの両方に残る。
+欄に一行も入らない赤字は、引き出し線の端に番号だけを置く。
+赤字と行番号は、組み終えたページに重ねて描くので、本文の位置もページの割り付けも変わらない。
 
 ## 行分割
 
@@ -8774,6 +9335,14 @@ ASCII の括弧の禁則も、ほかの行頭禁則と行末禁則と同じく�
 一方、分離禁止は隣り合う字にだけ当てる。
 たとえば、`あ「 い` の `「` の後の空白と、`あ 〜` の `〜` の前の空白では改行せず、`… …` は空白で改行してよい。
 空白を改行の位置から外しても、空白の幅と伸縮は変えず、和欧間の空きとアキ量のセットの空きを足さない。
+
+名前付きの禁則の集合（`kinsoku-set`）を選んだ段落では、`kinsoku` の強さで決まる行頭禁則と行末禁則から集合の除く字を外し、足す字を加える（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+候補の後の書記素が行頭禁則なら、または前の書記素が行末禁則なら、その候補を除く。
+書記素は箱の原稿の字のままで比べ、ルビと縦中横の箱は字の種別だけで判定する。
+語間の空白と明示のハイフンの後の候補にも、同じ集合を当てる。
+集合の除去は行頭禁則と行末禁則だけを外し、分離禁止、書記素の内部、明示の改行、強制の配置の規則は変えない。
+縦組みと横組みの本文、注、傍注、図表の見出しと表、フレームと続きの枠で同じ判定を使う。
+HTML と EPUB の閲覧環境には、PDF と同じ位置での改行を強いない。
 
 本文の中のコードの空白にも、行頭禁則と行末禁則を同じく当て、分離禁止は当てない（[golem-layout ADR 0038](golem-layout/adr/0038-kinsoku-across-spaces-of-inline-code.md)）。
 コードの空白は、`lkCode` の空白から作ったグルーとして見分け、空白の前の箱か後の箱がコードの外の箱でも判定する。
@@ -9347,6 +9916,7 @@ SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちら�
 最少の行数までの行のうち、ボックスの行に当たるものの幅が 0 以下になれば、文字を置かずに、そのことを返す（`BoxNoRoom`）。
 テキストフレームのドロップキャップの段落は、これで脇の行を短くする。
 ボックスに文字を流すのはテキストフレームであり、収まらないことは G07139 として報告する（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0447](adr/0447-find-the-strip-intervals-by-pieces-between-vertices-and-crossings.md)）。
+続きのフレームへ流すときは、入る行だけを置き、残りを次のボックスに渡す（「フレームの続き」の節、[root ADR 0674](adr/0674-frame-overflow-severity.md)）。
 
 一つの行の帯に区間が二つ以上ある形では、一つの区間にしか文字を置かないので、凹んだ形の残りは空く。
 開いたパスの上に文字を置くことは、まだ無い（[docs/roadmap.md](roadmap.md) の「パス」）。
@@ -9473,6 +10043,73 @@ G02256 で捨てたブロックは、G02329 と G02330 の数に入れない（[
 
 一つのページには、マスターページが置くフレームを先に、`@frame` のフレームを本の順に置く。
 一つのページに同じ名前のフレームが二つ置かれるときは G07140 とし、二つめ以降は置かない。
+続きのフレーム（「フレームの続き」の節）が、同じページのほかのフレームと同じ名前になるときも G07140 とする。
+
+### フレームの続き
+
+テキストフレームに入らない文字は、`style.toml` の `[frame-links.<名前>]` で指定した次のフレームに流す（[root ADR 0674](adr/0674-frame-overflow-severity.md)）。
+フレームの形と位置は `[frames.<名前>]` に書き、続きの指定だけを別の表に書く。
+
+```toml
+[frame-links.lead]
+next = "middle"
+
+[frame-links.middle]
+next = "end"
+page-offset = 1
+```
+
+この例では、`@frame lead` の本文を、同じページの `lead`、`middle`、次のページの `end` の順に流す。
+`next` は続きのフレームの名前であり、`page-offset` は直前のフレームからのページの差で、0（既定）か 1 である。
+最初のフレームと、`next` をたどって通るフレームを、そのフレームの列と呼ぶ。
+続きを指定していないフレームは、長さ一の列である。
+
+設定の誤りは、プロファイルによらずエラーとし、あふれとは別のコードにする。
+
+- 表の名前か `next` のフレームが `[frames]` に無いか、`next` を書いていない：G03390
+- `next` をたどると元のフレームに戻る（自分を `next` にした場合を含む）：G03391
+- 二つの表が同じフレームを `next` にする：G03392
+- `next` のフレームを、マスターページの `frames` か `body-frame`、または `@frame` でも置く：G03393
+- `page-offset` が 0 と 1 のどちらでもない：G03394
+
+本文を持つのは最初のフレームだけであり、続きのフレームは最初のフレームの中身だけを受ける。
+列のフレームは、最初のフレームを置いたときに、それぞれのページに置く。
+続きのフレームが本の最後のページより後になり、そこに流す文字があるときは、本の最後に続きのためのページを足す。
+そのページは、最後のページと同じ段を持ち、本文を持たない。
+文字の無い続きのフレームのためには、ページを足さない。
+
+マスターページが置くフレームの列は、ページごとに新しく始める。
+ページの差が 1 の続きは原稿の `@frame` からだけ始めるので、マスターページの列は、ページの差が 1 の続きの手前で終える。
+マスターページのフレームのうち回り込む（`wrap = "around"`）ものは、同じページの続きのフレームの回り込みも、本文を割り付ける前に決める。
+続きのフレームの使い方で、本文を割り付け直さない。
+
+列のフレームには、最初のフレームの段落スタイルと書字の方向で、段落を順に流す。
+各フレームでは、「パスとボックスモデル」の節の区間に、入りきる行だけを置く。
+入らない行があれば、その行の始まりから後を、次のフレームの区間の長さで分け直す。
+一行も入らないフレームでも、同じ位置のまま次のフレームへ進む。
+行の途中の分け方は、本文の行分けと同じなので、書記素、ルビ、縦中横などの分けられない組は途中で切らない。
+同じ段落の続きには、ドロップキャップと段落の前の空きを、もう一度は付けない。
+ドロップキャップの段落の最少の行数が入らないフレームには、その段落を置かない。
+文字を使い切れば、後のフレームは空のままにする。
+見開きに描くフレームの中身は、一度だけ数える。
+
+列の最後のフレームまで流しても文字が残るときだけ、G07139 を一件出す。
+G07139 の重大度はプロファイルで変わり、dev では警告、prod と `golem preflight` ではエラーである。
+dev では、入った行を置き、残りを捨てて PDF を書く。
+prod では PDF を書かない。
+ほかのページの diagnostic は集める。
+マスターページの列は、フレームごとに一件だけ出し、残ったページを事実の `occurrences` に並べる。
+事実には、起点のフレーム、通ったフレームとそのページと外接矩形、残った最初の字と最後の字の原稿の位置、残った拡張書記素の数を書く（[G07139](diagnostics.md#g07139)）。
+外接矩形は、トリムした紙面の左下を原点とする sp の左、下、右、上であり、`layout-map.json`（「組版結果と原稿の対応表」の節、[root ADR 0663](adr/0663-layout-source-map.md)）と同じ単位で数える。
+マスターページのフレームの文字のように原稿の位置が分からない中身では、原稿の位置を書かない。
+画像のフレームと G07150 の規則は変わらない。
+
+HTML と EPUB は、`@frame` の位置に中身を一度だけ書き、続きのフレームを書かない。
+エディタの試し組みには、`golem build --target pdf --profile dev --snapshot-stdin` を使う。
+`--snapshot-stdin` は、`golem kinsoku` と同じ形の JSON（「golem kinsoku」の節、[root ADR 0675](adr/0675-custom-kinsoku.md)）を標準入力から読み、`files` にあるファイルをディスクのファイルの代わりに使って組む。
+各 diagnostic の事実には、入力の `revision` を `revision` として足す。
+dev で PDF だけを組むためのものなので、`--profile prod` と併用したときと、ターゲットを `--target pdf` 一つだけにしていないときは、使い方の誤りとして終了コード 2 で終える。
+標準入力を読めないときは、終了コード 1 で終える。
 
 `frame` は組み込みのブロックコマンドの名前なので、プラグインが `frame` という名前のブロックコマンドを定義すると、ほかの組み込みの名前と同じ diagnostic になる。
 
@@ -10531,7 +11168,7 @@ AST はエスケープした文字を残すので、エスケープを外すと 
 ### 引数なしの `golem fmt` と回復できる原稿
 
 引数なしの `golem fmt` は、プロジェクトを読み込み、そのソース（章と、`@import` で読むファイル）を整形する。
-原稿の CR で読み込みが止まっても、CR を含む原稿を整形できる（[golem-fmt ADR 0004](golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md)）。
+原稿の単独の CR で読み込みが止まっても、単独の CR を含む原稿を整形できる（[golem-fmt ADR 0004](golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md)）。
 その手順は次のとおりである。
 
 1. 読み込みが失敗し、エラーの diagnostic がすべて原稿のファイルの G01003 であれば、そのファイルの中身を前処理にかけたものを `loadProjectWith` の差し替え（LSP が未保存の編集を渡すのと同じ仕組み）に加えて、読み込み直す。
@@ -10888,6 +11525,7 @@ LSP の `golem/planFileMove` は、Aleph が一つの登録済みワークスペ
 版 `2` は、ワークスペースにある Markdown 文書の相対リンクと画像参照を追加で調べる。
 移動前の参照元のディレクトリを基準に相対パスを解決し、移動後の参照元から同じ対象を指すようにパスの部分だけを書く。
 ラベル、タイトル、クエリとフラグメントの表記を保ち、外部 URL、プロジェクト直下の `build`、`.git`、シンボリックリンクを編集対象から外す。
+表のセルでパイプを `\|` と書いたパスは、そのバックスラッシュも含めて書き換え、編集後にエスケープが残らないようにする（[root ADR 0687](adr/0687-version-complete-workspace-rename-plans.md)）。
 移動に関係する参照先が見つからない場合や、検査対象の文書を取得できない場合は、位置と理由を持つエラーを返す。
 
 クライアントは移動元と移動先、プロジェクトと可視シートの一覧、開いている文書の本文と版を渡す。
@@ -11090,7 +11728,7 @@ Emet の局所参照は最も内側の束縛へ移動し、型と型の別名の
 | キーワード引数の `=`（式の呼び出しのものを含む）、`@set` の `=`、`*[` と `**[` とその閉じの `]` | `operator` |
 | コマンドと式の中の空白（行頭の字下げを除き、ブロックのコマンドの行末の空白を含む） | `operator` |
 | エスケープ | `macro` |
-| 見出しの `#`、リストと定義リストの印（`=:` を含む）、コードブロックの囲み | `keyword` |
+| 見出しの `#`、リストと定義リストの印（`=:` を含む）、引用の行頭の `>`（[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md)）、コードブロックと引用と散文のフェンスの囲み | `keyword` |
 | 見出しの文字 | `namespace` |
 | コードブロックの言語名 | `type` |
 
@@ -11792,13 +12430,14 @@ PDF の索引は、一つの項目を一つの段落として、本文と同じ�
 - 繰り返しの二周め以降は、前の周と同じ位置にあって値の等しい単位のうち、`[ref-page]` を含まないものを組み直さず、前の周の組版を使う（[ADR 0251](adr/0251-reuse-the-compositions-of-unchanged-units-between-fixpoint-rounds.md)）。`[ref-page]` を含む単位と、索引の行のように前の周と値の異なる単位は毎周組み直す。単位の数か、リストの印の幅が前の周と異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
 
 `style.toml` の `[index]` の `columns` が版面の段数と異なる場合、PDF は `@index` の位置で段数を切り替える（[docs/adr/0025](adr/0025-index-columns.md)）。
+`@columns` で段組みを切り替えた本では、版面の段数の代わりに `@index` の位置の今の段組みの段数と比べ、次の規則の「版面」を今の段組みと読み替える（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)、「原稿の途中の段組みの切り替え」の節）。
 段の行長の決め方は「style.toml」の節に書く。
 切り替えは次のように行う。
 
 - 版面が一段組みなら、`@index` の前の内容が置かれた行の後から、そのページの残りの行を `columns` の段に分ける。`# 索引` のような見出しは一段の行長のまま、索引の段の上に置かれる。ページに脚注があれば、脚注が占める行をページの下から除いた残りを分ける。残りの行がなければ、次のページの最初から分ける。`@page-lines` は印の位置の段の行の数だけを変えるので（[docs/adr/0030](adr/0030-manual-page-break-control.md)）、その段で増やした行は残りの行に数えず、索引の段の行の数は版面の行の数のままとする。切り替えのページでは、どの索引の段も、行の番号が min(版面の行数, 切り替える前の段の行数 − 脚注の行数) より小さい行だけを使う（[root ADR 0441](adr/0441-index-columns-on-a-page-with-adjusted-lines.md)）。切り替える前の段の行数は `@page-lines` で変えた後の行数、脚注の行数は区切りを含む行数である。そのため、行数を減らしたページでは索引が脚注の区切りの前で終わり、行数を増やしたページでは版面の終わりまで使う。同じページで切り替えるかも、この終わりから使った行数を引いた残りが正かで決める。自由な配置でも、行の数の代わりに行の進む方向の長さで、同じ終わりと判定を使う。
 - 版面が二段以上なら、今のページを閉じ、次のページの最初から索引の段で組む。今のページの残りの段は空のまま残す。
 - 次のページからは、ページの全体の行を索引の段に分ける。縦組みでは段は上から下に並ぶ。
-- 索引の最後の項目の後はページを閉じ、次の内容を次のページから版面の段組みで組む。本の最後が索引なら、白ページは作らない。
+- 索引の最後の項目の後はページを閉じ、次の内容を次のページから `@index` の前の段組み（`@columns` を書かない本では版面の段組み）で組む。本の最後が索引なら、白ページは作らない。
 - 段の高さはそろえない。柱とノンブルは、切り替えによらずページに一度だけ描く。
 - HTML と EPUB には索引の段組みを出力しない。
 
@@ -13046,13 +13685,13 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
 | インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`kern`、`link`、`lang`、`q`、`shy`、`fill`、`distribute`、`ivs`、`cid`、`ot-features`、`font-axes`、`font-fallback`、`outline`、`hide`、`br`、`join-left`、`join-up` の三十九。`br`、`join-left`、`join-up` は [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、段組みの切り替えの `columns`（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十一 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。
 もう一つは無いと組版そのものができないもので、`frame` がこれに当たる。
 この二つの種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
-組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
+組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十一（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
 
 評価とツールがコマンドの名前で特別に扱う箇所は、呼ぶ先が組み込みのコマンドのときだけ当てる（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
 上書きした名前の呼び出しは、ほかの取り込んだ関数とプラグインのコマンドと同じく、関数の型で扱いが決まる。
@@ -13152,6 +13791,13 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 そのため、プラグインと `golem inspect` と Emet の関数に渡る IR は、この要素によって変わらない。
 プラグインの出力にこの要素があれば、不変条件の違反（`解決した参照は文書の組み立てだけが作ります`、G06009）とする。
 プラグインの SDK は、この要素を受け取ることも作ることもないので、この要素を持たない。
+
+インライン数式は `inline-no-ruby` のタグ 37 の `[37, span, source, math-expr]`、ディスプレイ数式は `block-body` のタグ 37 の `[37, source, environment, rows]`、定理の段落は `block-body` のタグ 38 の `[38, style-ref, theorem-head, inlines]` で表す（[root ADR 0700](adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md)、[root ADR 0723](adr/0723-assign-free-cbor-tag-to-inline-math.md)）。
+`math-row` は `[span, source, cells, numbered, tag, label]` であり、`rows` と `cells` はそれぞれ一つ以上の要素を持つ。
+`math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
+`theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
+Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リリースの 9 のままとする。
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
 
@@ -13820,9 +14466,10 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)） |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |
@@ -13836,7 +14483,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
-| `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
+| `golem kinsoku [PATH] [--schema 1\|2] [--snapshot-stdin]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)、[root ADR 0675](adr/0675-custom-kinsoku.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
 | `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
 | `golem svg manifest.toml --figure LABEL [-o FILE] [--format human\|json]` | ラベルで指定したレイアウト図版の SVG を書く |
 | `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
@@ -14206,7 +14853,7 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 
 ### golem kinsoku
 
-`golem kinsoku [PATH]` は、プロジェクトの解決した組版の設定のうち、禁則の強さ（`kinsoku`）とぶら下げ（`hanging-punctuation`）を JSON で出す（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。
+`golem kinsoku [PATH] [--schema 1|2] [--snapshot-stdin]` は、プロジェクトの解決した組版の設定のうち、禁則の強さ（`kinsoku`）とぶら下げ（`hanging-punctuation`）を JSON で出す（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。
 エディタが、`style.toml` を自分で読まずに、Golem が解決した値を折り返しに使うためのコマンドである。
 出力はいつも JSON で、`--format` は持たない。
 
@@ -14232,13 +14879,43 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 
 各キーの値は次のとおりである。
 
-- `schema`：出力の形の版で、今は 1 である。キーを足すときは上げず、キーを除くか意味を変えるときに上げる。
+- `schema`：出力の形の版で、`--schema` を省いたときは 1 である。キーを足すときは上げず、キーを除くか意味を変えるときに上げる。
 - `project`：根の絶対パスである。シンボリックリンクは解かず、末尾に区切りを付けない。根が見つからないときは `null` とし、`composition` を既定値にする。
 - `composition.kinsoku`：`"strict"` か `"loose"` である。既定は `"strict"` である。
 - `composition.hangingPunctuation`：ぶら下げるかどうかの真偽である。既定は偽である。
 
 `composition` の値は、`style.toml` に書いた値か、省いたときの既定値であり、どちらなのかは区別しない。
 値を書いたときの終了コードは 0 である。
+
+`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+`--schema` を省くか `--schema 1` とすると、上の版 1 のままである。
+版 2 のキーの順は `schema`、`revision`、`project`、`composition`、`sets`、`paragraphs` である。
+
+```json
+{"schema":2,"revision":null,"project":"/path/to/project","composition":{"kinsoku":"strict","hangingPunctuation":false,"kinsokuSet":{"kind":"named","name":"book"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"sets":{"book":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"paragraphs":{"body":{"choice":{"kind":"inherit"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}}}}
+```
+
+- `revision`：`--snapshot-stdin` で読んだ版の番号であり、無いときは `null` である。
+- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` である。
+- `composition.effective`：本の選択から解決した集合である。選択が無いか `none` なら、四つの配列がどれも空である。
+- `sets`：定義した集合を、名前の UTF-8 の順に並べる。
+- `paragraphs`：組み込みのものを含む段落スタイルを名前の UTF-8 の順に並べ、`based-on` を継承した後の選択（`choice`）と、解決した集合（`effective`）を持つ。
+
+集合の四つの配列は、重複を除き、UTF-8 の順に並べる。
+
+`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして終了コード 2 で終える。
+標準入力は UTF-8 の JSON のオブジェクトで、版を表す 0 以上の整数 `revision` と、プロジェクトからの相対パスから全文への表 `files` を持つ。
+
+```json
+{"revision":7,"files":{"style.toml":"[composition]\nkinsoku-set = \"book\"\n","chapters/01.gm":"本文。\n"}}
+```
+
+`files` のパスは、字面の上で `.` と `..` を打ち消してから比べる。
+絶対パス、プロジェクトの外に出るパス、打ち消した後に同じになるパスの重なりは拒む。
+表にあるファイルは表の全文を使い、表に無いファイルだけをディスクから読む。
+JSON として読めないか形が違う入力と拒んだパスは、理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
+出力の `revision` は、入力の `revision` をそのまま返す。
 
 `style.toml` の誤りは、値を出さずに終わらせる。
 `loadStyle` が誤りを返したとき（TOML として読めない、`kinsoku = "medium"` など）は、diagnostics を human の形で標準エラー出力に書き、標準出力には何も書かず、終了コード 1 で終える。
@@ -14299,6 +14976,118 @@ C のライブラリを呼ぶ FFI の呼び出しのうち、長くかかりう�
 `unsafe` の宣言では、その後の引用符の中の文字列の最後の語を C の関数の名前とし、`&` で始まるもの（関数のアドレスを取るだけの import）は数えない。
 ソースから得た（モジュールのパス、C の関数の名前）の集合が一覧の行の集合と等しくなければ、足りない行と余る行を一つずつ標準エラー出力に書いて検査を落とす。
 一覧の空行と `#` で始まる行は読まない。
+
+### 出版プロファイル
+
+出版プロファイルは、同じレーベルやシリーズの本で判型や体裁を共通にしながら、本ごと、作業ごと、著者ごとに入力を選ぶための TOML のファイルである（[root ADR 0664](adr/0664-publication-profiles.md)）。
+`golem build --publication FILE` と `golem preflight --publication FILE` で指定する。
+`FILE` は作業ディレクトリからのパスである。
+指定しなければ、プロジェクトの `style.toml` と `preflight.toml` をそのまま読む。
+
+ファイルは版 1 の形で、`version`、`[selection]`、`[profiles.<ID>]` の三つのキーだけを持つ。
+
+```toml
+version = 1
+
+[selection]
+label = "house"
+book = "vol1"
+role = "proof"
+author = "tanaka"
+
+[profiles.house]
+kind = "label"
+locked = ["trim"]
+trim = { width = "128mm", height = "182mm" }
+preflight = "profiles/preflight.toml"
+
+[profiles.vol1]
+kind = "book"
+style = "profiles/vol1-style.toml"
+regex = { body = [{ pattern = "(?<=第)[0-9]+(?=章)", style = "bold" }] }
+
+[profiles.proof]
+kind = "role"
+lint = "profiles/proof-lint.toml"
+
+[profiles.tanaka]
+kind = "author"
+fonts = { body = { ja = "fonts/body.otf", recipe = "ktav/body.toml", sources = ["src/body.otf"] } }
+```
+
+`[selection]` は、`label`、`series`、`book`、`role`、`author` の層ごとに、プロファイルの ID を一つまで選ぶ。
+ID は `[a-z][a-z0-9_-]*` に全体が一致する文字列に限る。
+選んだ ID のプロファイルが無いもの（未定義の参照）、プロファイルの `kind` が選んだ層と違うもの（種類違い）、同じ ID を二つの層で選んだもの（ID の重複）は、解決の前に G03420 で拒む。
+`version` が 1 でないもの、未知のキー、型の違う値、絶対パス、URL、`..` でルートの外に出るパスも G03420 とする。
+
+プロファイルは、`kind`（必須）、`locked`、次の表のキーを持つ。
+層はレーベル、シリーズ、書籍、役割、著者の順に読み、後の層が書いたキーは表の単位で前の値を置き換える。
+選ばなかった層は飛ばすので、シリーズを選ばなければ書籍はレーベルを、役割を選ばなければ著者は書籍を直に継承する。
+役割は執筆、編集、校閲、組版などの作業を表し、著者は原稿ごとの著者向けの設定を表す。
+役割と著者の選択は入力を選ぶだけで、操作者の本人性や権限を表さず、Git の作者や赤字の起票者を変えない。
+
+| キー | 値 | 置き換える単位 |
+| --- | --- | --- |
+| `trim` | `{ width = "…", height = "…" }` | 幅と高さの組 |
+| `style` | 体裁のファイルのパス | `style.toml` の全体 |
+| `fonts` | 役割ごとのテーブル | フォントの役割ごと |
+| `preflight` | プリフライトの設定のファイルのパス | `preflight.toml` の全体 |
+| `lint` | 校正の設定のファイルのパス | 設定の全体 |
+| `extensions` | パスの配列 | 一覧の全体 |
+| `regex` | 段落スタイルの名前ごとの規則の配列 | 段落スタイルごと |
+
+パスはどれもプロジェクトのルートからの相対パスで、無いファイル、リンクでルートの外に出るファイル、TOML として読めない体裁のファイルは G03422 とする。
+`style` のファイルは `style.toml` の代わりに読むので、その中のパスも `style.toml` と同じくルートからの相対パスである。
+解決は、プロジェクトの `style.toml` を初期値とし、最後に `style` を書いた層のファイルがあればそれに置き換える。
+その上に `trim` を `[page]` の `size` として、`fonts` の役割を `[fonts.<役割>]` として、`regex` の規則を `[paragraph-styles.<名前>]` の `regex-styles` として、この順に重ねる。
+`fonts` の役割のテーブルのうち、`recipe`（ktav のレシピ）と `sources`（その素材）は固定の記録にだけ使い、残りのキーが `[fonts.<役割>]` の全体になる。
+配列の空の指定は明示的な解除で、`regex` の `body = []` は `body` の段落スタイルの規則だけを外し、`extensions = []` は一覧を空にする。
+重ねた結果は `style.toml` として、ふだんの `style.toml` と同じ型と相互参照の検査を受ける。
+`trim`、`style`、`fonts`、`regex` のどれも書いた層が無ければ、プロジェクトの `style.toml` をそのまま読む。
+`preflight` を書いた層があれば、`golem preflight` はそのファイルを規則として読み、無ければ `--rules` を付けないときと同じに読む。
+`--publication` と `--rules` を一緒に付けると使い方の誤りで、終了コードは 2 になる。
+`golem build` の `--snapshot-stdin` とも一緒に使えない。
+
+`locked` に書いたキーは、後の層で値を変えると G03421 で拒む。
+同じ値を書き直すのは変更ではない。
+比べるのは、層が書いた値と、解決した後の値の両方である。
+解決した後の値は、`style` は選んだ体裁のファイルの全体、`trim` は重ねた後の `[page]` の `size`、`fonts` は重ねた後の `[fonts]` の全体、`regex` は段落スタイルごとの `regex-styles` の全体である。
+そのため、`trim` を固定した後に `style` を判型の違うファイルに置き換えるような、間接的な変更も拒む。
+
+`lint` と `extensions` は、今は固定の記録にだけ使う。
+Golem は組版の中で校正のツールを動かさず、ktav のカタログも更新しない。
+`extensions` の一覧を組版に渡すことと ABI の記録、外部の校正に lint と原稿のハッシュを渡すことは、[ロードマップ](roadmap.md) の「出版プロファイルの残り」に載せている。
+
+解決した入力は、出版プロファイルのファイルと同じディレクトリの `publication.lock.json` に固定する。
+`publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
+`files` には、解決したリソースのファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
+オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
+日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
+[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。
+
+`publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
+あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
+`publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
+G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+### golem cover
+
+`golem cover` は、本体表紙またはブックカバーの PDF と加工指示を作る（[root ADR 0697](adr/0697-build-book-covers-and-dust-jackets.md)）。
+JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left` または `right` を取る。
+右綴じでは左から表、背、裏を配置し、左綴じでは順を逆にする。
+ブックカバーでは外側に表と裏の袖を配置する。
+`widthMm` と `heightMm` は表と裏それぞれの仕上がり寸法を表す。
+
+`bodyPaper` と `outputPaper` には名前と重さを指定する。
+重さは `grammageGsm` で坪量を表すか、`kg`、`widthMm`、`heightMm`、`sheets` で斤量と基準となる寸法、枚数を表す。
+背を `widthMm` で指定するか、`bodyPages` を二で割って切り上げた枚数に本文用紙の `thicknessMm` を掛けて、`adjustmentMm` を足す。
+
+`trim` は出力用紙の左上からの断裁位置と仕上がり寸法を表す。
+`bleedMm` の塗り足しを加えた範囲は出力用紙に収まる必要がある。
+`--plan` は設定から求めた寸法を JSON で出す。
+`--output` は新しいディレクトリに `cover.pdf` または `jacket.pdf` と `finishing.json` を書く。
+PDF のページボックスには用紙、断裁、塗り足しを記録する。
+外面のグロス PP またはマット PP は加工指示に記録する。
 
 ### golem preflight
 
@@ -14382,11 +15171,97 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `blank-pages`（空白のページ） | G09017 | off | off |
 | `stroke-weight`（細すぎる線） | G09018 | off | warning（0.1mm 未満） |
 | `font-embedding`（埋め込んでいないフォント） | G09019 | error | error |
+| `font-tables`（壊れたフォントの表） | G09112 | warning | error |
 | `spot-colors`（特色の色空間） | G09020 | off | error |
 | `cmy-plates`（C、M、Y の版に出る色） | G09021 | off | off |
 | `page-image-color-space`（許さない色空間のページの画像） | G09107 | off | warning（`cmyk` と `gray` を許す） |
 | `page-rgb-paint`（ページの RGB の塗りと線） | G09108 | off | warning |
 | `transparency`（透明） | G09109 | off | off |
+| `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
+
+#### フォントの表の検査
+
+`font-tables` の検査は、PDF に埋め込んだフォントの元のファイルを読み、表の一覧と表どうしの数が食い違うフォントを G09112 で報告する（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+重大度の既定は `print` で error、`basic` と `screen` で warning、`none` で off である。
+off のときはフォントのファイルを読まない。
+検査はフォントのバイト列だけを読み、システムのフォントを探さず、外部のコマンドも走らせない。
+
+表の一覧では、同じタグの表、ファイルの外に出る表、互いに重なる表、チェックサムの違う表を報告する。
+`head` のチェックサムは、`checkSumAdjustment` を 0 として求める。
+コレクションは最初のフェイスを読み、フェイスどうしで共有する表を重複としない。
+表どうしの数では、`head`、`maxp`、`cmap`、`hhea`、`hmtx` が揃っているか、`unitsPerEm` が 16 から 16384 にあるか、`indexToLocFormat` が 0 か 1 かを確かめる。
+`hhea` の長いメトリクスの個数は 1 からグリフの数までで、`hmtx` はその個数と残るサイドベアリングを収める長さを持たなければならない。
+`vhea` と `vmtx` は対で置き、同じ規則で照合する。
+`cmap` の形式 4 と 12 の部分表は、グリフの数より小さいグリフ番号にだけ対応づけなければならない。
+TrueType の輪郭では、`loca` の項目の数、位置が減らないこと、最後の位置が `glyf` に収まること、複合グリフの部品がフォントにあり循環しないことを確かめる。
+ビットマップだけのフォントには `glyf` を求めない。
+
+同じ内容のフォントは、パスが違っても一度だけ検査する。
+報告は、`style.toml` に書いたフォントの順に、表と原因ごとに一つ出す。
+フォントのファイルを読めなければ、違反ではなく未検査として出す。
+組版が止まって PDF を作れないときは、検査を `skipped-checks` に載せる。
+埋め込み自体の欠落は G09019 が報告し、PDF/X-4 の検査の判定は変えない。
+検査の有無で PDF のバイト列は変わらない。
+
+#### 赤字の検査
+
+`redlines` の検査は、プロジェクトの `.golem/redlines/` にある赤字のチケットを読み、未解決の赤字と、反映を確認できない提案が残る入稿を止める（[root ADR 0678](adr/0678-redline-preflight.md)）。
+チケットは [Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md) の版 1 の JSON で、Aleph が書く。
+重大度の既定は `print` で error、`basic` と `screen` で warning、`none` で off である。
+off のときはチケットを読まない。
+PDF とページ情報を作れないときも、読めるチケットを検査する。
+`golem build` は、どのターゲットでもチケットを読まないので、赤字だけを変えても PDF と EPUB のバイト列は変わらない。
+チケットを読むのは、ゲラに赤字を載せる `golem build --galley --show-redlines` だけである（[欄外の赤字](#欄外の赤字)）。
+
+検査の対象は本全体で、表示中の章、担当者、ゲラに出した範囲に限らない。
+`.golem/redlines/` が無い本は赤字なしとする。
+`.golem/redlines/` 自体がリンクかディレクトリでないとき、一覧を読めないとき、一覧にリンク、ディレクトリ、拡張子が `.json` でないファイル、読めないファイルがあるときは、それぞれを G09116 にし、空とはみなさない。
+チケットはパスの UTF-8 の順に検査するので、ファイルを書いた順や列挙の順で diagnostics は変わらない。
+Git の履歴、システム時計、ログイン名、ファイルの更新日時は読まない。
+PDF を組む前に一覧と内容を読み、検査の後にもう一度読んで、変わっていれば G09116 を一つ出す。
+プリフライトには結果のキャッシュが無いので、チケットを毎回読み直す。
+
+チケットは次の順で検査する。
+
+1. JSON のオブジェクトで、`version` が 1、`redline_id` が `rl-` と小文字の UUIDv7 で、ファイル名が `<redline_id>.json` であること。
+2. 各イベントの `id` が、`id` を除いたイベントの RFC 8785 の形の SHA-256 であること。イベントは `redline_id`、`type`、`actor`、`at`、`parents`、`change` を持つ。
+3. 起票（`create`）がちょうど一つで親を持たず、統合（`merge`）は二つ以上の親を昇順で持ち、ほかのイベントは親を一つ持ち、親がすべてあり、履歴が循環しないこと。
+4. 親を先に、同時に選べるものは ID の順にイベントを再生する。親を持たれないイベント（先端）が複数あり、返信の欄のほかで再生結果が食い違えば、両枝を取り込んだ統合が無いので競合とする。返信は両方の枝のものを残す。
+5. `target_file`、`anchor`、`author`、`created_at`、`kind`、`intent`、`assignee`、`status`、`thread`、`suggestion_text` の欄が、再生結果と一致すること。status を書き換えただけのチケットは、ここで止まる。
+
+再生でイベントの種別ごとに変える欄は、次のとおりである。
+
+| 種別 | 変える欄 |
+| --- | --- |
+| `create` | すべて（`change` が初期の状態） |
+| `revise` | `suggestion_text` |
+| `respond` | `thread` に `change.reply` を足す |
+| `assign` | `assignee` |
+| `apply` | `status` を accepted、`anchor` を `change.new` |
+| `resolve` | `status` を accepted |
+| `reject` | `status` を rejected |
+| `reopen` | `status` を open、`anchor` を `change.anchor` |
+| `shift`、`confirm` | `anchor` を `change.anchor` |
+| `merge` | すべて（`change.state`） |
+
+再生した status と kind で、チケットを次のように扱う。
+
+| 状態 | diagnostic |
+| --- | --- |
+| open（起票したまま、再開したもの） | G09115 |
+| rejected | なし |
+| accepted のコメントと確認依頼 | なし |
+| accepted の修正提案で、反映を確認できたもの | なし |
+| accepted の修正提案で、反映を確認できないもの | G09116 |
+| 読めないもの、上の検査に通らないもの | G09116 |
+
+修正提案の反映は、最後の `apply` のイベントと、その後の位置の更新と再確認で確かめる。
+反映直後の引用（`change.new.exact`）が `suggestion_text` に等しく、最新の `anchor` の `state` が confirmed で、その `sha256` が今の原稿の SHA-256 に、`byte_range` の UTF-8 のバイトが `exact` に一致することを求める。
+反映後の引用が変わっていれば、反映より後に、同じ引用の位置と理由と確認した人の ID を持つ `confirm` のイベントを求める。
+削除（`suggestion_text` が空）では、さらに `fingerprint` が `prefix`、`exact`、`suffix` の配列の RFC 8785 の形の SHA-256 に等しく、`prefix` と `suffix` が原稿の範囲の前と後に続くことを求める。
+同じ原稿への関係のない編集で位置の更新が欠けたときも、採用済みとは推定せず G09116 にする。
+
+diagnostics の事実と、本文や氏名を出さない決まりは、[G09115](diagnostics.md#g09115) と [G09116](diagnostics.md#g09116) に書く。
 
 #### 図版の検査
 
@@ -14593,8 +15468,10 @@ golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれ�
 - リンクした GMP のソースのアーカイブ
 - 二つのマニュアルの PDF と HTML（「[マニュアル](#マニュアル)」の節）
 - 見本のプラグインの `<名前>.wasm` と、そのライセンスの文書のアーカイブ `golem-plugins-licenses-<タグ>.tar.gz`（「見本のプラグイン」の節）
+- 見本の本の PDF と README をまとめた `golem-samples-<タグ>.zip`（「[見本の本の zip](#見本の本の-zip)」の節）
 
 `SHA256SUMS` には、見本のプラグインとそのライセンスの文書のアーカイブと、GMP のソースのアーカイブの SHA-256 も載せる（[ADR 0259](adr/0259-record-what-the-audit-of-the-ci-release-and-tooling-adrs-found-on-2026-11-09.md)）。
+見本の本の zip の SHA-256 も載せる（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
 GMP のソースを添えるのは、GMP が LGPL-3.0 であり、三つの実行ファイルのどれにも静的にリンクされるためである。
 
 `THIRD_PARTY_LICENSES/` に入れるものは、固定の一覧ではなく、実行ファイルのリンクマップから決める（[docs/adr/0007](adr/0007-third-party-licenses.md)）。
@@ -14673,6 +15550,47 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 - `.sha256` がアーカイブの SHA-256 と違う。
 
 この検査は `workflow_dispatch` でも走るので、タグを打つ前に確かめられる。
+
+#### 見本の本の zip
+
+リリースには、見本の本（「[組版の見本](#組版の見本)」の節）の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
+zip には原稿、フォント、図版を入れず、golem が組んだ PDF だけを入れる。
+README は、本ごとに、そのタグの GitHub の原稿のディレクトリ `https://github.com/tett23/golem/tree/<タグ>/samples/<path>` へリンクする。
+
+zip を作るのは、`scripts/release/sample-books.sh` である。
+呼び出しは `sh scripts/release/sample-books.sh [--keep-going] <samples のディレクトリ> <golem> <タグ> <出力のディレクトリ>` で、スクリプトは次の順に動く。
+
+1. `<samples のディレクトリ>/books.tsv` の `path` の集まりと、`<samples のディレクトリ>` の下で `manifest.toml` を持つディレクトリの集まりを比べる。どちらも空なら、添える本がないと標準エラーに書き、終了コード 1 で終わる。違えば、片方にしかないパスを標準エラーに書き、終了コード 1 で終わる。
+2. `<samples のディレクトリ>` の直下のディレクトリにある準備のスクリプト（`*/prepare.sh` と `*/prepare-fonts.sh`）を、パスの順にすべて動かす。一つでも失敗すれば、終了コード 1 で終わる。
+3. 一覧の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf` を動かす。
+4. 終了コードが 0 でない本と、`build/pdf/` の PDF がちょうど一つでない本を、組めない本として標準エラーに書く。`--keep-going` を渡さないときは、最初の組めない本で zip を作らずに終了コード 1 で終わる。
+5. 各本の PDF を、zip の `golem-samples-<タグ>/<名前>.pdf` に入れる。`<名前>` は、`path` の `/` を `-` に替えたものである（`math/category` は `math-category.pdf`）。
+6. zip の `golem-samples-<タグ>/README.md` を一覧から作る。README は、一覧の行の順に、本ごとに、題、PDF のファイルの名前、内容、確かめられること、原稿へのリンクを書く。
+7. 同じ入力から同じバイト列の zip を作る。zip に入れる各ファイルを、モード 644、時刻 1980-01-01 00:00 UTC にし、名前で整列した一覧を `zip -X -D -@` に渡す。zip は、ディレクトリのエントリーと余分な属性を持たない。
+
+スクリプトは、始めに `<出力のディレクトリ>` の前の zip を消す。
+そのため、終了コードが 0 でないときに `<出力のディレクトリ>` にある zip は、`--keep-going` で作ったものだけである。
+
+`--keep-going` は、組めない本があっても止まらずに残りの本を組む。
+組めない本があれば、組めた本だけで zip を作り、README の末尾に組めなかった本のパスを並べ、終了コード 1 で終わる。
+組めなかった本のパスは、環境変数 `GITHUB_STEP_SUMMARY` があれば、そのファイル（ジョブの要約）にも書く。
+手順 1 の一覧の食い違いでは、`--keep-going` でも zip を作らない。
+組めない本が無ければ、`--keep-going` の有無で zip は同じバイト列である。
+
+release.yml のジョブ `samples` は、`version` と `build` の後に ubuntu-24.04 で走り、x86-64 の Linux の配布物を展開して、その `golem` で `--keep-going` を付けずにこのスクリプトを動かし、zip を成果物に上げる。
+`samples` はタグの push でも `workflow_dispatch` でも走るので、タグを打つ前に見本の本が組めることを確かめられる。
+ジョブ `release` は、`samples` が成功したときだけ走り、zip を `dist/` に下ろして `SHA256SUMS` に載せ、下書きのリリースに添える。
+
+見本の本が組めなくなったことをリリースの前に知るため、ワークフロー `.github/workflows/samples-nightly.yml`（名前は `Samples nightly`）が、見本の本を毎晩組む。
+起動は、毎日一回の `schedule` と、手で始める `workflow_dispatch` で、プルリクエストでは走らない。
+`schedule` の起動では、前に成功した実行から main が変わっていなければ組まない（`scripts/ci/race-needed.sh`、[root ADR 0075](adr/0075-race-search-repetitions.md)）。
+組む `golem` は、`browser.yml` と同じく、main の最後に成功した `ci.yml` の成果物 `golem-linux-x86_64` である（[root ADR 0234](adr/0234-check-html-and-golem-wasm-in-a-pinned-headless-chromium.md)）。
+その `golem` で `sample-books.sh --keep-going` を動かし、`<タグ>` には main のコミットのハッシュを渡すので、README のリンクはそのコミットの原稿のディレクトリを指す。
+できた zip は、ジョブが失敗しても、リリースと同じ形式のままこのワークフローの成果物に上げる。
+組めない本があって失敗したジョブは、ほかの夜間のワークフローと同じく `ci-failure.yml` が `ci-failure` の issue にし、issue からたどれる実行の要約に組めなかった本のパスが出る（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)）。
+
+PR の CI は、`samples/` の本のうち、論文の 4 冊だけを組む（ジョブ `sample-papers`）。
+ほかの本を壊したプルリクエストは、遅くとも翌朝の `Samples nightly` の issue で分かり、リリースではジョブ `samples` がリリースを止める。
 
 #### 下書きのリリースの検査
 

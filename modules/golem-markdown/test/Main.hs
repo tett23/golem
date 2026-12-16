@@ -11,7 +11,8 @@ import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Markdown
 import Golem.Markdown.Import (convertMarkdown, importMarkdown)
-import Golem.Markdown.Parse (parseMarkdown)
+import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
+import Golem.Markdown.Tree (DestinationSpan (..))
 import Golem.Markdown.Tree qualified as P
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..))
 import Golem.Syntax.Span
@@ -34,7 +35,7 @@ main = do
   defaultMain (tests commonMark gfm)
 
 config :: MarkdownConfig
-config = MarkdownConfig "ja" False False Map.empty (T.unpack . figSource)
+config = MarkdownConfig "ja" False False Map.empty (maybe "" T.unpack . figureFileSource . figSource)
 
 -- | A book of files at the paths, each of its blocks at offsets 0, 1, ...
 bookOf :: [(FilePath, [BlockBody])] -> (FileTable, Book)
@@ -410,6 +411,16 @@ checkDestinations = do
     "root ADR 0687 I1: used definitions resolve and code is literal"
     "[chapter][r]\n\n[r]: a.gm#section\n\n`[sample](example.gm)`\n\n    ![code](code.png)\n"
     ["a.gm#section"]
+  checkSpans
+    "root ADR 0687 I1: a destination span keeps the table escape of its leading pipe"
+    "| a |\n| - |\n| [x](\\|old.png) [y](a\\|b.png?q#f) |\n"
+    [(DestinationSpan 18 27, "|old.png"), (DestinationSpan 33 41, "a|b.png?q#f")]
+
+checkSpans :: String -> Text -> [(DestinationSpan, Text)] -> IO ()
+checkSpans lbl source expected = do
+  let actual = parseLinkDestinations source
+  unless (actual == expected) (fail (lbl ++ ": " ++ show actual))
+  putStrLn lbl
 
 checkDestination :: String -> Text -> [Text] -> IO ()
 checkDestination caseName source expected = do

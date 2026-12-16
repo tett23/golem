@@ -1,0 +1,86 @@
+{
+  "porlex": {
+    "baseline": {
+      "words": 408,
+      "gold": 205,
+      "predicted": 205,
+      "fp": 0,
+      "fn": 0,
+      "wordsFP": 0,
+      "wordsFN": 0,
+      "exact": 408
+    },
+    "porlex": {
+      "words": 408,
+      "gold": 205,
+      "predicted": 199,
+      "fp": 0,
+      "fn": 6,
+      "wordsFP": 0,
+      "wordsFN": 6,
+      "exact": 402
+    },
+    "wiki": {
+      "words": 408,
+      "gold": 205,
+      "predicted": 205,
+      "fp": 1,
+      "fn": 1,
+      "wordsFP": 1,
+      "wordsFN": 1,
+      "exact": 406
+    },
+    "mixed": {
+      "words": 408,
+      "gold": 205,
+      "predicted": 203,
+      "fp": 0,
+      "fn": 2,
+      "wordsFP": 0,
+      "wordsFN": 2,
+      "exact": 406
+    }
+  },
+  "wiki": {
+    "baseline": {
+      "words": 1941,
+      "gold": 1076,
+      "predicted": 1072,
+      "fp": 3,
+      "fn": 7,
+      "wordsFP": 3,
+      "wordsFN": 7,
+      "exact": 1931
+    },
+    "porlex": {
+      "words": 1941,
+      "gold": 1076,
+      "predicted": 1010,
+      "fp": 11,
+      "fn": 77,
+      "wordsFP": 11,
+      "wordsFN": 77,
+      "exact": 1853
+    },
+    "wiki": {
+      "words": 1941,
+      "gold": 1076,
+      "predicted": 1041,
+      "fp": 11,
+      "fn": 46,
+      "wordsFP": 11,
+      "wordsFN": 46,
+      "exact": 1884
+    },
+    "mixed": {
+      "words": 1941,
+      "gold": 1076,
+      "predicted": 1043,
+      "fp": 8,
+      "fn": 41,
+      "wordsFP": 8,
+      "wordsFN": 41,
+      "exact": 1892
+    }
+  }
+}

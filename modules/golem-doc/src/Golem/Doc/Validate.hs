@@ -87,6 +87,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               <> case c of
                 NeedLines n | n < 1 -> ["@need-lines の行数は 1 以上です"]
                 AdjustLines 0 -> ["@page-lines の増減は 0 でない整数です"]
+                ColumnSwitch (Just name) | not (frameName name) -> ["段組みの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name]
                 _ -> []
         -- blank lines likewise, at least one (docs/adr ADR 0046)
         BlankLines n ->
@@ -132,7 +133,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               -- only a code block with a caption has a number to go without (docs/adr/0200; G02134)
               <> at ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません" | codeNoNumber c, isNothing (codeCaption c)]
           -- a caption holds paragraphs only (docs/adr/0144)
-          FigureBlock f -> at (captionErrors f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
+          FigureBlock f -> at (figureSourceErrors fileSize f) <> at (captionErrors f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
           ChannelOutput _ -> []
           ForcedBreak _ -> []
           PageControl _ -> []
@@ -160,7 +161,19 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
                 <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
                 <> rationalErrors q
                 <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
+          -- a quote holds paragraphs only (root ADR 0696)
+          QuoteBlock bs ->
+            at ["引用の中身は段落の列です" | not (all isParagraph bs)]
+              <> concatMap blockErrors bs
           MasterBlock name -> at ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
+          MathBlock m ->
+            at
+              ( ["ディスプレイ数式の行が空です" | null (mathBlockRows m)]
+                  <> concatMap (\r -> spanErrors fileSize (mathRowSpan r) <> ["ディスプレイ数式の列が空です" | null (mathRowCells r)]) (mathBlockRows m)
+              )
+          TheoremBlock st _ is ->
+            at (styleRefErrors (Just st) <> breakErrors True is)
+              <> concatMap (inlineErrors fileSize allowed) is
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
@@ -205,6 +218,12 @@ header row or the first body row.
 joinRegionMessage :: Text
 joinRegionMessage = "表の結合の領域が長方形ではありません"
 
+figureSourceErrors :: (FileId -> Maybe Int) -> Figure -> [Text]
+figureSourceErrors fileSize f = case figSource f of
+  FigureFile _ -> []
+  FigureTikz body opts ->
+    concatMap (spanErrors fileSize . locSpan) (body <> maybe [] pure opts)
+
 {- | A caption of a figure holds paragraphs only (docs/adr/0144): the
 outputs set nothing else of it, so anything else would vanish.
 -}
@@ -248,6 +267,7 @@ breakErrors top is =
       Lang _ _ xs -> deep xs
       Resolved _ _ _ xs -> deep xs
       Distribute _ _ xs -> deep xs
+      Boxed _ _ xs -> deep xs
       _ -> False
     deep :: [InlineF r] -> Bool
     deep = any (\x -> isBreak x || nested x)
@@ -331,6 +351,14 @@ inlineErrors fileSize allowed i =
     Kern _ q -> own (rationalErrors q)
     -- a width greater than 0 (root ADR 0491)
     Distribute _ w xs -> own ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
+    -- a width greater than 0 and the tracking inside of a character style (root ADR 0661)
+    Boxed _ b xs ->
+      own
+        ( rationalErrors (ibWidth b)
+            <> ["箱の幅が 0 以下です" | ibWidth b <= 0]
+            <> ["箱の内側の字送りが -1000 から 10000 までにありません" | Just n <- [ibInnerTracking b], n < -1000 || n > 10000]
+        )
+        <> sub xs
     -- the body sends nothing to another channel (golem-doc ADR 0007)
     ChannelItem _ c ->
       sub (ciBody c)
@@ -403,6 +431,7 @@ inlineErrors fileSize allowed i =
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
       Distribute _ _ xs -> any sends xs
+      Boxed _ _ xs -> any sends xs
       _ -> False
     negativeAki = \case
       AkiZw r -> r < 0
@@ -439,6 +468,7 @@ linkErrors = concatMap $ \case
   Lang _ _ xs -> linkErrors xs
   Resolved _ _ _ xs -> linkErrors xs
   Distribute _ _ xs -> linkErrors xs
+  Boxed _ _ xs -> linkErrors xs
   _ -> []
 
 -- | The message of a language tag not of the form of BCP 47 (G02132, docs/adr ADR 0187).
@@ -473,6 +503,7 @@ langErrors = concatMap $ \case
   ChannelItem _ c -> langErrors (ciBody c)
   Resolved _ _ _ xs -> langErrors xs
   Distribute _ _ xs -> langErrors xs
+  Boxed _ _ xs -> langErrors xs
   _ -> []
 
 inlineSpan :: InlineF r -> SrcSpan
@@ -507,6 +538,8 @@ inlineSpan = \case
   Fill s -> s
   HideInline s _ -> s
   Distribute s _ _ -> s
+  Boxed s _ _ -> s
+  MathInline s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

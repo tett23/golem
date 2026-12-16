@@ -85,13 +85,17 @@ data Rules = Rules
     ruStrokeMin :: !Sp,
     -- | G09019 to G09021 (docs/adr ADR 0232)
     ruFontEmbedding :: !Level,
+    -- | G09112: the tables of the input fonts (root ADR 0676)
+    ruFontTables :: !Level,
     ruSpotColors :: !Level,
     ruSpotColorsAllowed :: ![(Text, Text)],
     ruCmyPlates :: !Level,
     -- | G09107 to G09109 (root ADR 0644)
     ruPageImageColorSpace :: !Level,
     ruPageRgbPaint :: !Level,
-    ruTransparency :: !Level
+    ruTransparency :: !Level,
+    -- | G09115 and G09116: the redlines of .golem/redlines/ (root ADR 0678)
+    ruRedlines :: !Level
   }
   deriving stock (Eq, Show)
 
@@ -141,12 +145,14 @@ printRules =
       ruStrokeWeight = LevelWarning,
       ruStrokeMin = len "0.1mm",
       ruFontEmbedding = LevelError,
+      ruFontTables = LevelError,
       ruSpotColors = LevelError,
       ruSpotColorsAllowed = [],
       ruCmyPlates = LevelOff,
       ruPageImageColorSpace = LevelWarning,
       ruPageRgbPaint = LevelWarning,
-      ruTransparency = LevelOff
+      ruTransparency = LevelOff,
+      ruRedlines = LevelError
     }
 
 {- | basic: InDesign's [Basic], of the checks the build does not already
@@ -169,7 +175,9 @@ basicRules =
       ruStrokeWeight = LevelOff,
       ruSpotColors = LevelOff,
       ruPageImageColorSpace = LevelOff,
-      ruPageRgbPaint = LevelOff
+      ruPageRgbPaint = LevelOff,
+      ruRedlines = LevelWarning,
+      ruFontTables = LevelWarning
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -184,7 +192,9 @@ noneRules =
       ruGlyphMissing = LevelOff,
       ruOverfullLines = LevelOff,
       ruPdfX = LevelOff,
-      ruFontEmbedding = LevelOff
+      ruFontEmbedding = LevelOff,
+      ruRedlines = LevelOff,
+      ruFontTables = LevelOff
     }
 
 builtinRules :: [(Text, Rules)]
@@ -269,7 +279,9 @@ instance FromValue RulesFile where
     r22 <- check "page-image-color-space" r21 $ \r -> levelKey r ruPageImageColorSpace (\x -> r {ruPageImageColorSpace = x})
     r23 <- check "page-rgb-paint" r22 $ \r -> levelKey r ruPageRgbPaint (\x -> r {ruPageRgbPaint = x})
     r24 <- check "transparency" r23 $ \r -> levelKey r ruTransparency (\x -> r {ruTransparency = x})
-    pure (RulesFile r24)
+    r25 <- check "redlines" r24 $ \r -> levelKey r ruRedlines (\x -> r {ruRedlines = x})
+    r26 <- check "font-tables" r25 $ \r -> levelKey r ruFontTables (\x -> r {ruFontTables = x})
+    pure (RulesFile r26)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -340,7 +352,9 @@ rulesSchema =
       ("cmy-plates", check []),
       ("page-image-color-space", check []),
       ("page-rgb-paint", check []),
-      ("transparency", check [])
+      ("transparency", check []),
+      ("redlines", check []),
+      ("font-tables", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)

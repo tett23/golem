@@ -32,7 +32,11 @@ executable golem
                     Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
                     Golem.Cli.FontLicense
+                    Golem.Cli.Snapshot
                     Golem.Cli.NewFile
+                    Golem.Cli.Cover
+                    Golem.Cli.Cover.Config
+                    Golem.Cli.Cover.Render
                     Repl
                     Stats
                     Specimen
@@ -67,9 +71,11 @@ executable golem
     , golem-font
     , golem-fixtures
     , golem-lsp
+    , golem-length
     , golem-markdown
     , golem-project
     , golem-parser
+    , golem-pdf
     , golem-plugin
     , golem-syntax
     , golem-unicode
@@ -78,9 +84,16 @@ executable golem
     , process               >=1.6  && <1.7
     , temporary             >=1.3  && <1.4
     , peg-runtime          >=0.1  && <0.2
+    , scientific            >=0.3.7 && <0.4
+    , temporary             >=1.3  && <1.4
     , text                  >=2.0  && <2.2
-    , unix                 >=2.8  && <2.9
     , uuid                  >=1.3  && <1.4
+  -- the hard link that publishes an imported file: Win32 on Windows
+  -- (root ADR 0668), unix elsewhere
+  if os(windows)
+    build-depends:  Win32 >=2.13 && <2.15
+  else
+    build-depends:  unix >=2.8 && <2.9
   default-language: GHC2021
 
 test-suite golem-cli-test
@@ -92,10 +105,16 @@ test-suite golem-cli-test
                     BibtexImportSpec
                     CffRandomSpec
                     CommandsSpec
+                    CoverSpec
+                    Golem.Cli.Cover.Config
                     FmtRubySpec
                     FmtTableSpec
                     HalftoneSpec
+                    KinsokuSetsSpec
+                    FrameSnapshotSpec
+                    GalleySpec
                     KinsokuSpec
+                    LayoutMapSpec
                     MarkdownImportSpec
                     MigrateSpec
                     LocaleSpec
@@ -123,6 +142,7 @@ test-suite golem-cli-test
     , golem-evaluate
     , golem-eval
     , golem-fmt
+    , golem-layout
     , golem-markdown
     , golem-parser
     , golem-pdf
@@ -130,8 +150,10 @@ test-suite golem-cli-test
     , golem-svg
     , golem-syntax
     , golem-test-support
+    , golem-typeset
     , hedgehog       >=1.4 && <1.6
     , process
+    , scientific
     , tasty          >=1.4 && <1.6
     , tasty-golden   >=2.3 && <2.4
     , tasty-hedgehog >=1.4 && <1.5

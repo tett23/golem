@@ -48,7 +48,7 @@ import Golem.Eval.File.Text
 import Golem.Eval.Functions
 import Golem.Eval.LiteralChecks (proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared)
-import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles, dropCapDiagnostics, regexRules)
+import Golem.Eval.RegexStyle (applyInitialStyles, dropCapDiagnostics, regexRules, regexStylesWithMatches)
 import Golem.Eval.Settings
 import Golem.Eval.Value
 import Golem.Parser.AST qualified as A
@@ -56,7 +56,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
+import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stColumnSets, stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -143,7 +143,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
             -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
             rules = regexRules fileStyle
             -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
-            styled = applyInitialStyles fileStyle (applyRegexStyles rules doc)
+            (regexMatches, regexStyled) = regexStylesWithMatches rules doc
+            styled = applyInitialStyles fileStyle regexStyled
          in EvalResult
               { erDocument = styled,
                 erExports = stVars st,
@@ -155,7 +156,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erNumberSites = stNumberSites st,
                 erImages = stImages st,
                 erDrawings = stDrawings st,
-                erPaths = Map.union (stPaths st) filterPaths
+                erPaths = Map.union (stPaths st) filterPaths,
+                erRegexMatches = regexMatches
               }
    in (staticCommands <> staticBlankDiags, evaluate)
 
@@ -317,7 +319,7 @@ staticChecksOf ctx file one =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G02820", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -336,6 +338,8 @@ staticChecksOf ctx file one =
         checkFencedBody sp commands target
         mapM_ (visitBlock top bodyHeld) target
       A.Fenced _ body -> mapM_ (visitBlock False held) body
+      A.Quoted body -> mapM_ (visitBlock False held) body
+      A.ProseFence body -> mapM_ (visitBlock False held) body
       A.BlockCommand name args body -> do
         when (A.locValue name == "style" && not (null body)) (checkWrittenKeepLines node)
         when (isSettingCommand node && Set.notMember sp headerSettings) $
@@ -711,6 +715,9 @@ evalBlockRaw ctx (A.Located sp b) = case b of
           _ -> maybe prepareArgs prepareBlockArgs called' args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
+  -- a quote holds its paragraphs; a fence of prose puts them out as they are (root ADR 0696)
+  A.Quoted bs -> one . QuoteBlock <$> evalBlocks ctx bs
+  A.ProseFence bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
   where
     one x = [block sp x]
@@ -757,6 +764,7 @@ builtinBlockKeywordSignature = \case
   "blank-line" -> Nothing -- G02092
   "frame" -> Nothing -- G02255
   "master" -> Nothing -- G02333
+  "columns" -> Nothing -- G02821
   "note" -> Nothing -- G02142
   "endnote" -> Nothing -- G02142
   "style" -> Nothing -- G02288 or G02328
@@ -876,6 +884,8 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
             then pure [block sp (MasterBlock name')]
             else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
     _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
+  -- the set of columns of what follows (root ADR 0717)
+  "columns" -> columnsCommand ctx sp args body
   "column-break"
     | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
     | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
@@ -1114,7 +1124,7 @@ memoryFigure ctx sp body imgs b = case b of
     ok <- checkFigure (ctxStyle ctx) sp (pure . (`Map.member` imgs)) f'
     if ok
       then do
-        modify' (\s -> s {stImages = Map.union (stImages s) (Map.restrictKeys imgs (Set.fromList (figSource f' : maybe [] pure (figWeb f'))))})
+        modify' (\s -> s {stImages = Map.union (stImages s) (Map.restrictKeys imgs (Set.fromList (maybeToList (figureFileSource (figSource f')) <> maybe [] pure (figWeb f'))))})
         pure [Block bsp lbl lang (FigureBlock f' {figOutline = knownFigureOutline (ctxStyle ctx) (figWrap f') (figOutline f')})]
       else pure []
   _ -> pure [b]
@@ -1130,10 +1140,11 @@ dataImages body = foldr place ([], Map.empty)
   where
     place b@(Block bsp lbl lang (FigureBlock f)) (bs, imgs)
       | b `notElem` body,
-        Just svg <- T.stripPrefix svgDataPrefix (figSource f) =
+        FigureFile src <- figSource f,
+        Just svg <- T.stripPrefix svgDataPrefix src =
           let bytes = TE.encodeUtf8 svg
               name = pluginImagePrefix <> hexOf (sha256 bytes) <> ".svg"
-           in (Block bsp lbl lang (FigureBlock f {figSource = name}) : bs, Map.insert name bytes imgs)
+           in (Block bsp lbl lang (FigureBlock f {figSource = FigureFile name}) : bs, Map.insert name bytes imgs)
     place b (bs, imgs) = (b : bs, imgs)
     hexOf = T.pack . concatMap (\w -> [hexDigit (w `div` 16), hexDigit (w `mod` 16)]) . BS.unpack
     hexDigit w = "0123456789abcdef" !! fromIntegral w
@@ -1190,7 +1201,7 @@ placeDrawing ctx sp drawing = case resolveDrawing style drawing of
     index <- gets (Map.size . stDrawings)
     let FileId file = spanFile sp
         source = "golem-layout:" <> tshow file <> "-" <> tshow index
-        drawingFigure = Figure source Nothing (D.drawingAlt resolved) Nothing Nothing [] Nothing False True Nothing noPlacement
+        drawingFigure = Figure (FigureFile source) Nothing (D.drawingAlt resolved) Nothing Nothing [] Nothing False True Nothing noPlacement
     modify' (\st -> st {stDrawings = Map.insert source resolved (stDrawings st)})
     pure [block sp (FigureBlock drawingFigure)]
   where
@@ -1470,6 +1481,8 @@ evalStyled ctx ps lb@(A.Located sp b) =
     A.DefList gs -> one . DefList <$> mapM (\(A.DefGroup ts ds) -> DefGroup <$> mapM (evalInlines ctx False) ts <*> mapM inner ds) gs
     A.Attributed cmds t -> attributed ctx (Just ps) sp cmds t
     A.Fenced _ bs -> inner bs
+    A.Quoted bs -> one . QuoteBlock <$> inner bs
+    A.ProseFence bs -> inner bs
     -- the built-in commands alone (root ADR 0471): an overridden name puts out blocks in the style
     A.BlockCommand _ args body
       | builtinCommand isBuiltin lb `elem` map Just ["style", "frame", "note", "endnote"] -> evalBlock ctx lb
@@ -1550,7 +1563,7 @@ checkWrittenChannel ctx sp args = do
 
 -- | A block that calls a built-in break, page control, blank line or separator (root ADR 0471).
 isBreakCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
-isBreakCommand isBuiltin c = maybe False (`elem` ["page-break", "column-break", "no-page-break", "need-lines", "page-lines", "blank-line", "separator"]) (builtinCommand isBuiltin c)
+isBreakCommand isBuiltin c = maybe False (`elem` ["page-break", "column-break", "no-page-break", "need-lines", "page-lines", "columns", "blank-line", "separator"]) (builtinCommand isBuiltin c)
 
 {- | @printings: one paragraph for each printing of meta.printings, as
 @2026年10月16日　初版第1刷発行@; the year in kanji-digits, the other
@@ -1837,6 +1850,22 @@ noPageBreak ctx sp args body
     finish = breakCommand sp "no-page-break" body
     reportBody = mapM_ report (blockBodyDiagnostic "no-page-break" body)
 
+{- | @columns and @columns NAME (root ADR 0717): what follows in a set of
+columns of [column-sets], or in the columns of the page. More than one
+argument or a body is G02821, a name [column-sets] does not have G03398;
+either drops it.
+-}
+columnsCommand :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+columnsCommand ctx sp args body = case (map A.locValue args, body) of
+  ([], []) -> pure [block sp (PageControl (ColumnSwitch Nothing))]
+  ([A.Positional v], [])
+    | Just name <- nameArg v,
+      not (T.null name) ->
+        if Map.member name (stColumnSets (ctxStyle ctx))
+          then pure [block sp (PageControl (ColumnSwitch (Just name)))]
+          else err "G03398" sp ("[column-sets] にない段組みです: " <> name) >> pure []
+  _ -> err "G02821" sp "@columns には段組みの名前を一つ書くか何も書かず、本体は付けません" >> pure []
+
 {- | @need-lines N (docs/adr ADR 0030): a natural number of 1 or more and
 of at most 9 digits, G02070 otherwise; a negative number or one that is
 not an integer is G02103 or G02104 (docs/adr ADR 0102). Not one
@@ -1914,6 +1943,7 @@ writtenBlankLineDiagnostics ctx file =
             "no-page-break" -> Just []
             "need-lines" -> Just []
             "page-lines" -> Just []
+            "columns" -> Just []
             _ -> Nothing
     writtenCommand _ = Nothing
     literal (A.Located _ (A.Positional v)) = isJust (nameArg v)
@@ -2073,6 +2103,7 @@ belowTop = inner
     inner :: Block -> ([Diagnostic], [Block])
     inner b@(Block sp lbl lang body) = case body of
       ForcedBreak _ -> ([diagnostic "G02059" Error sp "@page-break と @column-break は文書の最上位にだけ置けます"], [])
+      PageControl (ColumnSwitch _) -> ([diagnostic "G02071" Error sp "@columns は文書の最上位にだけ置けます"], [])
       PageControl _ -> ([diagnostic "G02071" Error sp "@no-page-break、@need-lines、@page-lines は文書の最上位にだけ置けます"], [])
       BlankLines _ -> ([diagnostic "G02093" Error sp "@blank-line は文書の最上位にだけ置けます"], [])
       Separator _ -> ([diagnostic "G02159" Error sp "区切りは文書の最上位にだけ置けます"], [])
@@ -2081,6 +2112,7 @@ belowTop = inner
       DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse nested ds) gs
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> nested (figCaption f)
       FrameBlock name bs' -> rebuild (FrameBlock name) <$> nested bs'
+      QuoteBlock bs' -> rebuild QuoteBlock <$> nested bs'
       _ -> ([], [b])
       where
         rebuild f x = [Block sp lbl lang (f x)]
@@ -2351,6 +2383,7 @@ contentValue ctx sp body = do
               Link at u xs -> pure . Link at u <$> clean xs
               Lang at l xs -> pure . Lang at l <$> clean xs
               Distribute at w xs -> pure . Distribute at w <$> clean xs
+              Boxed at w xs -> pure . Boxed at w <$> clean xs
               other -> pure [other]
           )
 
@@ -2505,6 +2538,8 @@ mapBlockInlines f = map blk
       CodeBlock c -> CodeBlock c {codeCaption = inls <$> codeCaption c}
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
+      QuoteBlock bs -> QuoteBlock (map blk bs)
+      TheoremBlock st hd is -> TheoremBlock st hd (inls is)
       other -> other
     inls = concatMap (f . inner)
     inner = \case
@@ -2519,6 +2554,7 @@ mapBlockInlines f = map blk
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)
       Distribute sp w xs -> Distribute sp w (inls xs)
+      Boxed sp w xs -> Boxed sp w (inls xs)
       other -> other
 
 {- | The arguments of @caption as inlines (golem-driver ADR 0023): words
@@ -2588,6 +2624,8 @@ checkWrittenStyle ctx commandSpan args body = do
         A.OrderedList items -> concatMap (concatMap sites) items
         A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
         A.Fenced _ bs -> concatMap sites bs
+        A.Quoted bs -> concatMap sites bs
+        A.ProseFence bs -> concatMap sites bs
         A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
         A.Attributed commands target
           | not (any startsNewScope commands) -> maybe [] sites target
@@ -2867,6 +2905,7 @@ unknownParaStyles ctx (Document _ bs) = concatMap go bs
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
       FigureBlock f -> concatMap go (figCaption f)
       FrameBlock _ inner -> concatMap go inner
+      QuoteBlock inner -> concatMap go inner
       _ -> []
 
 {- | The tables a plugin returned whose table style is not there (root ADR
@@ -2893,6 +2932,7 @@ tableStylesKnown ctx = go
       DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse (traverse go) ds) gs
       FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> traverse go (figCaption f)
       FrameBlock name inner -> rebuild (FrameBlock name) <$> traverse go inner
+      QuoteBlock inner -> rebuild QuoteBlock <$> traverse go inner
       _ -> ([], b)
       where
         rebuild f x = Block sp lbl lang (f x)
@@ -2903,22 +2943,29 @@ in its page, images or format does not stop the checks of other arguments
 (root ADR 0517).
 -}
 checkFigure :: Style -> SrcSpan -> (Text -> M Bool) -> Figure -> M Bool
-checkFigure style sp exists f = do
-  let path = figSource f
-      web = figWeb f
-      errors =
-        figureFormatErrors sp (Just path) web
-          <> [ if isPdfFigure path then figurePageError sp (tshow n) else figureNotPdfPageError sp (tshow n)
-             | Just n <- [figPage f],
-               not (isPdfFigure path) || not (figurePageInRange (toInteger n))
-             ]
-          <> [figureNeedsWebError sp | figureNeedsWeb path web]
-          <> [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
-          <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
-          <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
-  mapM_ report errors
-  files <- and <$> sequence [exists path, maybe (pure True) exists web]
-  pure (not (any fatalFigureDiagnostic errors) && files)
+checkFigure style sp exists f = case figSource f of
+  FigureFile path -> do
+    let web = figWeb f
+        errors =
+          figureFormatErrors sp (Just path) web
+            <> [ if isPdfFigure path then figurePageError sp (tshow n) else figureNotPdfPageError sp (tshow n)
+               | Just n <- [figPage f],
+                 not (isPdfFigure path) || not (figurePageInRange (toInteger n))
+               ]
+            <> [figureNeedsWebError sp | figureNeedsWeb path web]
+            <> [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
+            <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
+            <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
+    mapM_ report errors
+    files <- and <$> sequence [exists path, maybe (pure True) exists web]
+    pure (not (any fatalFigureDiagnostic errors) && files)
+  FigureTikz {} -> do
+    let errors =
+          [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
+            <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
+            <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
+    mapM_ report errors
+    pure (not (any fatalFigureDiagnostic errors))
 
 -- | G02029: a PDF figure without a web image.
 figureNeedsWebError :: SrcSpan -> Diagnostic
@@ -3164,7 +3211,7 @@ figure ctx sp args body =
       files <- and <$> sequence [check path, maybe (pure True) check web]
       bodyValues body (readCaption body) $ \caption ->
         pure
-          [ makeFigure path web alt caption pages placement
+          [ makeFigure (FigureFile path) web alt caption pages placement
           | null placementErrs,
             not (any fatalFigureDiagnostic errors),
             files,
@@ -3185,13 +3232,13 @@ figure ctx sp args body =
       mapM_ report (placementErrs <> errors <> fileOnly)
       bodyValues body nativeBody $ \case
         Block _ _ _ (FigureBlock inner) : caption
-          | null placementErrs,
+          | Just oldSource <- figureFileSource (figSource inner),
+            null placementErrs,
             null fileOnly,
             not (any fatalFigureDiagnostic errors) -> do
-              let oldSource = figSource inner
-                  source = D.figureDrawingSource oldSource
+              let source = D.figureDrawingSource oldSource
               modify' (\st -> st {stDrawings = renameDrawing source (Map.updateLookupWithKey (\_ _ -> Nothing) oldSource (stDrawings st))})
-              pure [makeFigure source Nothing (fromMaybe (figAlt inner) (look "alt")) caption Nothing placement]
+              pure [makeFigure (FigureFile source) Nothing (fromMaybe (figAlt inner) (look "alt")) caption Nothing placement]
         _ -> pure []
     renameDrawing source (found, drawings) = maybe drawings (\drawing -> Map.insert source drawing drawings) found
     nativeBody = case body of
@@ -3204,8 +3251,9 @@ figure ctx sp args body =
         drawings <- gets stDrawings
         case found of
           [chosen@(Block _ _ _ (FigureBlock f))]
-            | not (D.isFigureDrawingSource (figSource f)),
-              Map.member (figSource f) drawings ->
+            | Just src <- figureFileSource (figSource f),
+              not (D.isFigureDrawingSource src),
+              Map.member src drawings ->
                 (chosen :) <$> readCaption rest
           _ -> do
             errors <- gets (any ((== Error) . diagSeverity) . drop previous . stDiags)
@@ -3250,6 +3298,9 @@ figure ctx sp args body =
       HideBlock {} -> Just "黒塗りブロック"
       HidePage {} -> Just "ページ座標の黒塗り"
       TextArtBlock _ -> Just "文字で描いた絵"
+      QuoteBlock _ -> Just "引用"
+      MathBlock _ -> Just "ディスプレイ数式"
+      TheoremBlock {} -> Just "定理"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

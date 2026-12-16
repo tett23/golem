@@ -23,6 +23,7 @@ module Golem.Typeset.Flow.Types
     Assumed (..),
     composeEnv,
     akiSetOf,
+    kinsokuSetOf,
     noteAnchors,
     withNoteMark,
     noteMarkBoxed,
@@ -31,6 +32,7 @@ module Golem.Typeset.Flow.Types
     adjustedParams,
     kpParams,
     Unit (..),
+    forUnit,
     UnitBox (..),
     BoxInfo (..),
     Frame (..),
@@ -112,7 +114,7 @@ import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolvedParagraphSpacing)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..))
@@ -425,6 +427,8 @@ data PdfLayout = PdfLayout
     plTableCaptions :: !(Map Int CodeCaption),
     -- | the boxes of paragraphs by their ids (docs/adr/0271)
     plBoxes :: !(Map Int BoxInfo),
+    -- | what the box of each heading paints and its padding, by its first line (root ADR 0720)
+    plHeadingBoxes :: !(Map Int (BoxPaint, Sp)),
     {- | where each destination of a link inside the document is drawn
     (docs/adr/0267): the destinations of labels, headings, index marks and
     entries of the bibliography; those of notes are found from their marks
@@ -480,6 +484,8 @@ data Built = Built
     bTableCaptions :: Map Int CodeCaption,
     -- | the boxes by their ids (docs/adr/0271)
     bBoxes :: Map Int BoxInfo,
+    -- | what the box of each heading paints and its padding, by its first line (root ADR 0720)
+    bHeadingBoxes :: Map Int (BoxPaint, Sp),
     -- | where the destinations of links are drawn (docs/adr/0267)
     bDestAnchors :: Map LinkDest DestAnchor,
     {- | G07127: the captions whose indents leave no character, and G07144:
@@ -577,6 +583,7 @@ composeEnv bookLang style geom fonts assumed look =
           cePatterns = exceptionPatterns bookLang Map.empty (compHyphenationExceptions comp),
           -- the set of body; a paragraph, a caption and a sidenote take their style's (docs/adr ADR 0019)
           ceAkiSet = akiSetOf style Nothing,
+          ceKinsokuSet = kinsokuSetOf style Nothing,
           -- the text of note marks (golem-driver ADR 0025) and their character style (docs/adr/0177)
           ceNoteMarkFormat = stNotesMarkFormat style,
           -- the kanji of the numbers set flat in vertical text (docs/adr/0381)
@@ -622,6 +629,13 @@ inherited through based-on; Nothing is body.
 -}
 akiSetOf :: Style -> Maybe Text -> AkiSet
 akiSetOf style st = resolveAkiSet (stAkiSets style) (fromMaybe defaultAkiSetName (paraStyle style st >>= psAkiSet))
+
+{- | The named kinsoku set of a paragraph style (root ADR 0675): its
+kinsoku-set, inherited through based-on, or else the book's; Nothing is
+body.
+-}
+kinsokuSetOf :: Style -> Maybe Text -> KinsokuSet
+kinsokuSetOf style st = resolveKinsokuSet style (maybe InheritKinsoku psKinsokuSet (paraStyle style st))
 
 {- | The notes among the anchors of composed inlines (golem-driver ADR
 0018): the item index of the mark, the key, the number and the body. The
@@ -766,7 +780,9 @@ data Unit = Unit
     -- | Explicit S1 note context of a chapter-note paragraph, when prepared.
     uNoteCitationContext :: Maybe NoteCitationContext,
     -- | The immutable occurrence of the source document in the book.
-    uDocumentIndex :: Int
+    uDocumentIndex :: Int,
+    -- | the set of columns the unit is set in, Nothing for that of the page (root ADR 0717)
+    uColumnSet :: Maybe ColumnSet
   }
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
@@ -830,6 +846,8 @@ data FrameKind
   | FChannel
   | -- | the lines of a paragraph of a style that keeps its lines
     FPara
+  | -- | the paragraphs of a quote (root ADR 0696)
+    FQuote
   | {- | a note at the end of a chapter, by its channel (a note or an
     endnote, root ADR 0412), its span, how many inlines its mark is and its
     number: in the tree after its mark
@@ -928,6 +946,10 @@ data UnitKind
     UIndexEntry !Sp
   | -- | the start (with the set) and the end of the columns of the index
     UColumns !(Maybe ColumnSet)
+  | {- | what follows in another set of columns (root ADR 0717): whether it
+    goes on in the page of a set of one column, and the set
+    -}
+    USetColumns !Bool !ColumnSet
   | -- | a manual control of page breaks (docs/adr ADR 0030)
     UPageControl !PageControl
   | -- | blank lines before what follows (docs/adr ADR 0046)
@@ -1000,6 +1022,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
+          Boxed _ _ ys -> inner lang ys
           Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
@@ -1160,6 +1183,7 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
       Link _ _ xs -> concatMap inlineNotes xs
       Resolved _ _ _ xs -> concatMap inlineNotes xs
       Distribute _ _ xs -> concatMap inlineNotes xs
+      Boxed _ _ xs -> concatMap inlineNotes xs
       _ -> []
 
 {- | The link of the number of a cited work (docs/adr/0267): to its entry
@@ -1175,10 +1199,19 @@ withDocStyle :: Style -> ComposeEnv -> ComposeEnv
 withDocStyle st e = e {ceRestyle = restyle st, ceRubyReading = styledReading st, ceSizeSourceOf = restyleSource st}
 
 -- | The composition of the text of a unit: its look, its document's style and the aki set of its paragraph style.
+
+{- | The flow environment of a unit: the measure of a column of its set of
+columns (root ADR 0717).
+-}
+forUnit :: FlowEnv -> Unit -> FlowEnv
+forUnit fe u = maybe fe (\set -> fe {feMeasure = csMeasure set}) (uColumnSet u)
+
 unitEnv :: FlowEnv -> Unit -> ComposeEnv
-unitEnv fe u = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
+unitEnv fe u = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (unitParaStyle u), ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
   where
     exceptionsOf = if madeByGolem u then id else withFileExceptions fe (spanFile (uSpan u))
+    -- the paragraph style of the sets: body for a heading
+    unitParaStyle = case uKind u of UHeading {} -> const Nothing; _ -> uParaStyle
 
 {- | The hyphenation exceptions of a file, of its @hyphenation-exceptions
 lines, over those of the book (docs/adr ADR 0272): the text of a block

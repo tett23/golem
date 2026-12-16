@@ -1,0 +1,123 @@
+sample	profile	width_pt	pass	lines	overflows_sp	selected
+accent-nfc	fr	15	4	co-|opé-|ra-|tive	[0,286392,0,85197]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	16	4	co-|opé-|ra-|tive	[0,220856,0,19661]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	17	4	co-|opéra-|tive	[0,757596,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	18	4	co-|opéra-|tive	[0,692060,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	19	4	co-|opéra-|tive	[0,626524,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	20	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	21	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	22	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	23	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	24	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	25	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	26	2	co-|opé-|rative	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	27	2	co-|opé-|rative	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	28	2	co-|opé-|rative	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	29	2	co-|opéra-|tive	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfc	fr	30	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	31	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	32	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	33	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	34	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	35	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	36	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	37	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	38	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	39	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	40	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	41	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	42	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	43	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	44	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	45	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	46	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	47	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	48	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	49	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	50	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	51	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	52	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfc	fr	53	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	54	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	55	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	56	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	57	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	58	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	59	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	60	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	61	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	62	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	63	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	64	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	65	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	66	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	67	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	68	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	69	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	70	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	71	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	72	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	73	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	74	2	coopérative	[0]	NoHyphen
+accent-nfc	fr	75	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	15	4	co-|opé-|ra-|tive	[0,286392,0,85197]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	16	4	co-|opé-|ra-|tive	[0,220856,0,19661]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	17	4	co-|opéra-|tive	[0,757596,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	18	4	co-|opéra-|tive	[0,692060,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	19	4	co-|opéra-|tive	[0,626524,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	20	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	21	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	22	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	23	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	24	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	25	2	co-|opé-|ra-|tive	[0,0,0,0]	PatternHyphen 0,PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	26	2	co-|opé-|rative	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	27	2	co-|opé-|rative	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	28	2	co-|opé-|rative	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	29	2	co-|opéra-|tive	[0,0,0]	PatternHyphen 0,PatternHyphen 0,NoHyphen
+accent-nfd	fr	30	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	31	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	32	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	33	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	34	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	35	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	36	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	37	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	38	2	coopé-|rative	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	39	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	40	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	41	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	42	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	43	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	44	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	45	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	46	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	47	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	48	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	49	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	50	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	51	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	52	2	coopéra-|tive	[0,0]	PatternHyphen 0,NoHyphen
+accent-nfd	fr	53	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	54	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	55	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	56	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	57	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	58	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	59	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	60	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	61	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	62	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	63	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	64	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	65	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	66	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	67	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	68	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	69	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	70	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	71	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	72	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	73	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	74	2	coopérative	[0]	NoHyphen
+accent-nfd	fr	75	2	coopérative	[0]	NoHyphen

@@ -8,6 +8,7 @@ import FigureExternalSpec (figureExternalTests)
 import FontInstanceSpec qualified
 import FrameImagesSpec (frameImagesTests)
 import FrameWritingModeSpec (frameWritingModeTests)
+import GalleySnapshotSpec (galleySnapshotTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
@@ -25,7 +26,10 @@ import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
 import QuoteMarkPdfSpec (quoteMarkPdfTests)
+import QuoteSpec (quoteTests)
+import RedlinesSpec (redlinesTests)
 import RefNumberPdfSpec (refNumberPdfTests)
+import RegexBoxSpec (regexBoxTests)
 import RunningHeadAkiSpec (runningHeadAkiTests)
 import ScriptsSpec (scriptsTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
@@ -76,6 +80,7 @@ tests =
       taggedPdfTests,
       specimenGeometryTests,
       tateChuYokoTests,
+      regexBoxTests,
       frameWritingModeTests,
       frameImagesTests,
       gutterFramesTests,
@@ -84,6 +89,7 @@ tests =
       codeFontTests,
       openTypeFeaturesTests,
       punctuationWidthTests,
+      quoteTests,
       scriptsTests,
       decorationsTests,
       pdfPipelineTests,
@@ -98,6 +104,8 @@ tests =
       testGroup "variation selectors and CIDSystemInfo (golem-pdf ADR 0006)" variationTests,
       testGroup "kerning, proportional metrics and baseline shift (docs/adr/0020)" characterFeatureTests,
       testGroup "the plates of the PDF and G09019 to G09021 (docs/adr ADR 0232)" platesTests,
+      redlinesTests,
+      galleySnapshotTests,
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
       FontInstanceSpec.tests

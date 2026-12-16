@@ -1,0 +1,257 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-panini
+# panini-lint のプラグインを作る
+
+@style door-lead
+校正の規則を足すプラグインは、何を受け取り、何を返すのか。
+
+@door.art 15
+
+@page-break
+
+@master body-4
+
+@label ch15-what
+## panini-lint とは
+
+panini-lint[index reading=ぱーににりんと: panini-lint] は、日本語や英語の文章と、ロジバンなどの人工言語を対象にした校正のツールです。
+文法による構文解析と、統計による形態素解析を組み合わせて、文章の誤りや表記の揺れを見つけます。
+今はリポジトリの [code: poc/] にある試作の段階で、コマンドの名前は [code: panini][index reading=ぱーにに: panini] です。
+この章の例は、[code: ~/.local/bin/panini] にインストールした試作の [code: panini]（2026 年 12 月 10 日のビルド）で確かめ、仕様と実装の行は panini-lint の origin/main（[code: f31bdad]）で読みました。
+
+panini-lint には、利用者が規則を足すためのプラグインの口が二つあります。
+
+@caption panini-lint のプラグインの口（試作の CLI）
+| 口 | 指定の仕方 | 動かし方 |
+|---|---|---|
+| WASI のプラグイン[index reading=わじーのぷらぐいん: WASI のプラグイン] | [code: --wasi-plugin 名前=WASM] | 外部の [code: wasmtime run] で wasm を起動する |
+| パイプのプラグイン[index reading=ぱいぷのぷらぐいん: パイプのプラグイン] | [code: --pipe-plugin 名前=コマンド] | [code: sh -c] でコマンドを起動する |
+
+どちらの口も、プラグインを別のプロセスとして起動し、標準入力に JSON Lines[index reading=じぇいそんらいんず: JSON Lines]（一行に一つの JSON の値を書く形式）を流し込み、標準出力の JSON Lines を読みます。
+違うのは起動の仕方だけで、受け渡す中身は同じです。
+このほかに、Rust のライブラリとして CLI に組み込んだ同梱のプラグイン [code: ja-usage] と、線形メモリで受け渡す ABI の試作がありますが、後者は CLI からはまだ読み込めません。
+
+@label ch15-protocol
+## 受け取るものと返すもの
+
+ホストは、プラグインの標準入力に、まずデータの行を、続けて解析した文書の中間表現（IR）[index reading=あいあーる: IR（panini-lint）]を書きます。
+データの行は、[code: --plugin-data 名前=TSV] で渡した TSV のファイルの各行を [code: {"kind":"plugin_data","line":"..."}] にしたものです。
+IR の行は [code: kind] の欄で種類が分かれます。
+
+@caption 入力の IR の行
+| [code: kind] | 中身 |
+|---|---|
+| [code: header] | ファイルのパス、入力のハッシュ、言語 |
+| [code: span] | 段落などの範囲 |
+| [code: sentence] | 文の範囲 |
+| [code: token] | 形態素[index reading=けいたいそ: 形態素]の表層形、品詞、原形（[code: lemma]）、範囲 |
+| [code: syntax] | 構文の木の節点 |
+
+範囲は、原稿の UTF-8 のバイト列の上の [code: \[始め, 終わり\]] です。
+プラグインは原稿の本文そのものを受け取りません。
+受け取るのは、形態素解析で切り出したトークンの表層形と、その範囲です。
+
+プラグインが標準出力に書く行も、[code: kind] で種類を分けます。
+
+@caption 出力の行
+| [code: kind] | 欄 | 意味 |
+|---|---|---|
+| [code: diag] | [code: code]、[code: severity]、[code: start]、[code: end]、[code: message]、[code: replacement] | 診断と置き換えの候補 |
+| [code: describe] | [code: code]、[code: summary] | 診断のコードの説明 |
+| [code: mirror] | [code: key]、[code: value] | [code: panini mirror] で集計する値 |
+| [code: data_error] | [code: message] | データのファイルの誤り |
+
+ホストはプラグインの出力を検査します。
+診断のコードには、英小文字で始まり英小文字、数字、[code: -] だけからなる接尾辞を書き、ホストがプラグインの名前を前に付けて [code: 名前/接尾辞] にします。
+これは Golem のプラグインの診断と同じ規則です。
+範囲が逆向きのものや文書の長さを超えるもの、形の合わないコードは、P06009[index reading=ぴーぜろろくぜろぜろきゅう: P06009] の誤りになります。
+
+@label ch15-hiraku
+## 漢字を仮名に開くプラグイン
+
+例として、補助動詞[index reading=ほじょどうし: 補助動詞]などの漢字の表記を仮名に直すよう勧めるプラグイン [code: hiraku] を作ります。
+「送って下さい」の「下さい」を「ください」と書く、といった規則です。
+どの漢字をどの仮名に開くかは、プラグインに埋め込まず、TSV のデータで渡します。
+
+@caption [code: hiraku.rs]
+@listing examples/ch15/hiraku/hiraku.rs lang=rust
+
+プラグインは、普通の Rust のプログラムとして書きます。
+標準入力をすべて読み、[code: plugin_data] の行からは漢字と仮名の組を、[code: token] の行からは表層形と範囲を取り出します。
+表層形がデータの漢字と一致したトークンごとに、置き換えの候補[index reading=おきかえのこうほ: 置き換えの候補] [code: replacement] を付けた [code: diag] の行を書き、最後に診断のコードの説明を [code: describe] の行で書きます。
+JSON の解析にクレートを使わず、文字列の検索で欄を取り出しているのは、[code: cargo] を使わずに [code: rustc] 一つでビルドするためです。
+入力の形が決まっているので、この小さな例ではこれで足ります。
+
+ビルドの対象は [code: wasm32-wasip1] です。
+
+@listing examples/ch15/hiraku/build.txt lang=sh
+
+これは著者の環境で動かしたコマンドと出力で、この本の例の確かめでは、ビルド済みの [code: hiraku.wasm] を使います。
+データと原稿は次のとおりです。
+
+@caption [code: words.tsv]（漢字と仮名をタブで区切る）
+@listing examples/ch15/hiraku/words.tsv
+
+@caption [code: ja.txt]
+@listing examples/ch15/hiraku/ja.txt
+
+@listing examples/ch15/hiraku/lint.cmd lang=sh
+
+@listing examples/ch15/hiraku/lint.out
+
+一行目の 7 桁目の「下さい」に、[code: hiraku/prefer-kana] の診断が付きました。
+その下の二行は、プラグインが返した [code: describe] の行を、ホストがそのまま見せたものです。
+[code: --json] を付けると、診断は JSON で出て、置き換えの候補が [code: suggestion] の欄に入ります。
+
+@listing examples/ch15/hiraku/json.cmd lang=sh
+
+@listing examples/ch15/hiraku/json.out
+
+@label ch15-fix
+## データの誤りと [code: --fix]
+
+[code: --fix][index reading=ふぃっくす: --fix] を付けると、置き換えの候補をファイルに当てます。
+[code: --in-place] で元のファイルを書き換えます。
+
+@listing examples/ch15/hiraku/fix.cmd lang=sh
+
+@listing examples/ch15/hiraku/fix.out
+
+[code: applied=1] は当てた候補の数です。
+二つの候補の範囲が重なるときは片方を当てず、[code: skipped_conflicts] に数えます。
+索引の印 [code: \[index\]] のように、原稿の記法のうち本文に現れない部分を透過アンカー[index reading=とうかあんかー: 透過アンカー]と呼び、置き換えの範囲がそれにまたがる候補は当てません。
+[code: skipped_transparent] は、その理由で当てなかった数を表す欄です。
+プラグインは原稿を直接書き換えられず、返せるのは候補だけで、当てるかどうかはホストが決めます。
+
+データのファイルに誤りがあるときは、プラグインが [code: data_error] の行を返します。
+次の [code: bad.tsv] は、タブの無い行を含んでいます。
+
+@listing examples/ch15/hiraku/bad.cmd lang=sh
+
+@listing examples/ch15/hiraku/bad.out
+
+ホストは [code: data_error] を、文書の先頭の位置の [code: hiraku/data-error] にします。
+終了コードは 1 になります。
+
+@label ch15-tokens
+## トークンに合わせて照合する
+
+[code: ja.txt] の二行目の「致します」は、データにあるのに診断が付きませんでした。
+理由は、プラグインが受け取るトークンにあります。
+[code: --emit-ir][index reading=えみっとあいあーる: --emit-ir] で、ホストがプラグインに渡す IR を見られます。
+
+@listing examples/ch15/hiraku/ir.cmd lang=sh
+
+@listing examples/ch15/hiraku/ir.out
+
+各行は表層形、原形、範囲です。
+「致します」は「致し」と「ます」の二つのトークンに分かれていて、「致します」という表層形のトークンはありません。
+[code: hiraku] はトークン一つの表層形とデータを比べるので、二つにまたがる語を見つけられないのです。
+
+トークン単位で照合するプラグインを書くときは、先に [code: --emit-ir] でトークンの切れ目を見ておきます。
+データをトークンの単位で書くか、原形（[code: lemma]）[index reading=げんけい: 原形]で照合するか、隣り合うトークンをつないで比べるかを、切れ目に合わせて選びます。
+
+@need-lines 10
+@style column-head
+COLUMN　本文を渡さないプラグイン
+
+@style column
+:::
+panini-lint のプラグインは、原稿の本文を受け取らず、トークンと範囲だけを受け取ります。
+初めは不便に見えますが、こうしておくと、すべてのプラグインが同じ形態素解析の結果の上で動きます。
+プラグインごとに自分で文を切り、語を切ると、同じ原稿の同じ箇所を、プラグインごとに違う範囲で指すことになり、置き換えの候補が重なったときの判断が難しくなります。
+
+一方で、形態素解析の切れ目は辞書と統計のモデルで決まるので、利用者の考える語の単位と一致するとは限りません。
+「致します」の例は、その食い違いが表に出たものです。
+規則を書く人は、ホストの形態素解析を前提の一部として受け入れることになります。
+:::
+
+@label ch15-pin
+## ハッシュで固定する、パイプで動かす
+
+[code: --plugin-sha256 名前=HEX][index reading=ぷらぐいんしゃにごろく: --plugin-sha256] を付けると、ホストはプラグインを起動する前に wasm の SHA-256[index reading=しゃにごろく: SHA-256] を計算し、指定した値と比べます。
+合わなければ、プラグインを動かさずに P06009 で止まります。
+
+@listing examples/ch15/hiraku/sha.cmd lang=sh
+
+@listing examples/ch15/hiraku/sha.out
+
+誤りの文には実際のハッシュが出るので、そちらを設定に書けば固定できます。
+配られたプラグインが差し替えられたときに気付くための仕組みで、Golem の [code: plugins.lock] と同じ役割です。
+ただし panini-lint の試作では、この指定は任意です。
+
+パイプのプラグインでは、任意のコマンドを起動できます。
+[code: wasmtime run] を自分で書けば、同じ wasm をパイプの口からも動かせます。
+
+@listing examples/ch15/hiraku/pipe.cmd lang=sh
+
+@listing examples/ch15/hiraku/pipe.out
+
+パイプの口ならシェルのスクリプトでもプラグインになりますが、wasm に縛られない分、隔離もありません。
+
+@label ch15-determinism
+## 決定性を確かめる
+
+panini-lint の設計の文書（[code: docs/research/plugin-interface-design.md]）は、WASI のプラグインから時計、乱数、ネットワーク、設定の外のファイルを遮断し、メモリと fuel の上限を設けるとしています。
+試作の CLI がそれを実装しているかを確かめるため、現在の時刻と、ファイルシステムの根を読めるかを診断に書くプラグインを作りました。
+
+@caption 時計とファイルシステムを試すプラグイン [code: clock.rs]
+@listing examples/ch15/hiraku/clock.rs lang=rust
+
+これを二回動かしたときの出力です（結果が実行ごとに変わるので、記録をそのまま載せます）。
+
+@listing examples/ch15/hiraku/clock.txt
+
+時刻は読めて、実行ごとに違う値になりました。
+ファイルシステムの根は読めませんでした。
+試作の CLI は [code: wasmtime run] を引数なしで起動するだけで、ディレクトリを渡さないので、ファイルは見えません。
+しかし時計の遮断も、fuel とメモリの上限もありません。
+今の panini-lint では、同じ入力から同じ診断を返すことは、プラグインを書く人の規律に任されています。
+Golem のプラグインが import を一つも渡さず、fuel で実行を区切るのとは対照的です。
+
+診断のコードの説明は、[code: panini explain][index reading=ぱーにににえくすぷれいん: panini explain] では引けません。
+プラグインを動かしたときに [code: describe] の行が返った場合に、その説明が表示されます。
+
+@listing examples/ch15/hiraku/explain.out
+
+@label ch15-emet
+## Emet で書けるか
+
+この章のプラグインは、どちらも Rust で書きました。
+Emet でプラグインを書く経路は、確かめた範囲ではまだありません。
+
+panini-lint のロードマップ[index reading=ろーどまっぷ: ロードマップ（panini-lint）]は、Rust で CLI に組み込んでいる照合の規則と [code: ja-usage] を Emet で書き直し、wasm にビルドしたプラグインとして読み込む形に差し替える予定を挙げています。
+読み込みの形を WASI、パイプ、wasm のどれにするかは、着手するときの ADR で決めるとしています。
+今の CLI も [code: --emet] で [code: .emet] のファイルを受け取りますが、ロードマップによれば、これは注記ごとに規則を有効にするかを切り替えるだけで、規則の本体は書けません。
+
+Emet のプログラムを wasm にすること自体は、第[ref-number ch-mimoid]章の [code: emet build] でできます。
+しかし、プラグインに要る「標準入力を読み、標準出力に JSON Lines を書く」ことは、コンパイルした Emet のプログラムではまだ確かめられていません。
+第[ref-number ch-mimoid]章で見るように、[code: Console.print] を呼ぶプログラムをコンパイルして動かすと、文字列ではなく [code: 0] が出ました。
+
+@label ch15-exercises
+## 演習問題
+
+@label ex-15-1
+@style exercise
+演習 15.1　[code: hiraku.rs] を変えずに、「致します」も「いたします」に直せるようにしなさい。
+
+@label ex-15-2
+@style exercise
+演習 15.2　プラグインが診断の範囲に文書の長さを超える値を返したとき、ホストは何をするか答えなさい。
+
+@label ex-15-3
+@style exercise
+演習 15.3　[code: clock.rs] の結果から、試作の panini-lint の WASI のプラグインと Golem のプラグインの隔離の違いを説明しなさい。
+
+@label ex-15-4
+@style exercise
+演習 15.4　[code: --plugin-sha256] を付けずにプラグインを配ると、どんな問題が起こりうるか答えなさい。
+
+@style summary
+panini-lint のプラグインは、標準入力で TSV のデータと形態素解析の IR を JSON Lines で受け取り、診断、置き換えの候補、説明、集計値を JSON Lines で返します。
+この章の [code: hiraku] は Rust で書いて [code: wasm32-wasip1] にビルドし、[code: --wasi-plugin] と [code: --pipe-plugin] の両方で動かしました。
+プラグインは本文でなくトークンを受け取るので、照合の単位は形態素解析の切れ目に合わせます。
+置き換えの候補はホストが [code: --fix] で当て、配布物は [code: --plugin-sha256] で固定できます。
+試作の CLI は WASI のプラグインの時計を遮断しておらず、Emet でプラグインを書く経路は、ロードマップにある予定の段階です。

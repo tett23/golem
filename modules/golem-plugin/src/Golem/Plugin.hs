@@ -75,6 +75,7 @@ import Golem.Doc.Validate (captionErrors, langErrors, linkErrors, pathErrors, va
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
+import Golem.Syntax.Span (Segment (segSpan))
 import Numeric.Natural (Natural)
 import System.Environment (lookupEnv)
 import System.IO (hPutStrLn, stderr)
@@ -563,7 +564,7 @@ placeImages body images bs = do
     else Right ()
   mapM_ nested bs
   bs' <- mapM (place named) bs
-  let usedNames = [n | b@(Block _ _ _ (FigureBlock f)) <- bs, b `notElem` body, Just n <- [T.stripPrefix "plugin:" (figSource f)]]
+  let usedNames = [n | b@(Block _ _ _ (FigureBlock f)) <- bs, b `notElem` body, FigureFile src <- [figSource f], Just n <- [T.stripPrefix "plugin:" src]]
   case [n | (n, _, _) <- images, n `notElem` usedNames] of
     (n : _) -> Left (BadOutput ("どの図版も使っていない画像があります: " <> n))
     [] -> Right ()
@@ -577,10 +578,12 @@ placeImages body images bs = do
     place named b@(Block bsp lbl lang (FigureBlock f))
       | b `elem` body = Right b
       | Just _ <- figWeb f = Left (BadOutput "プラグインの図版は web を持てません")
-      | Just n <- T.stripPrefix "plugin:" (figSource f) = case lookup n named of
-          Just (p, _) -> Right (Block bsp lbl lang (FigureBlock f {figSource = p}))
-          Nothing -> Left (BadOutput ("応答にない画像です: " <> figSource f))
-      | otherwise = Left (BadOutput ("プラグインの図版は plugin:<名前> で画像を指します: " <> figSource f))
+      | FigureFile src <- figSource f,
+        Just n <- T.stripPrefix "plugin:" src = case lookup n named of
+          Just (p, _) -> Right (Block bsp lbl lang (FigureBlock f {figSource = FigureFile p}))
+          Nothing -> Left (BadOutput ("応答にない画像です: " <> src))
+      | FigureFile src <- figSource f = Left (BadOutput ("プラグインの図版は plugin:<名前> で画像を指します: " <> src))
+      | otherwise = Left (BadOutput "プラグインの図版は plugin:<名前> で画像を指します")
     place _ b = Right b
     -- a figure of its own below the top of the output
     nested (Block _ _ _ b) = mapM_ deep (inner b)
@@ -592,6 +595,7 @@ placeImages body images bs = do
       OrderedList items -> concatMap itemBlocks items
       DefList gs -> concat (concatMap dgDefs gs)
       FrameBlock _ held -> held
+      QuoteBlock held -> held
       _ -> []
 
 {- | The kinds of blocks a block command makes, at any depth, and no label
@@ -617,6 +621,7 @@ blockKind (Block _ lbl _ body)
       Separator _ -> Right ()
       -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
       FrameBlock _ bs -> mapM_ blockKind bs
+      QuoteBlock bs -> mapM_ blockKind bs
       -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
@@ -625,6 +630,8 @@ blockKind (Block _ lbl _ body)
       HidePage {} -> Right ()
       -- a picture drawn with characters (root ADR 0602)
       TextArtBlock _ -> Right ()
+      MathBlock _ -> Right ()
+      TheoremBlock {} -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
@@ -757,6 +764,7 @@ checkItems plugin given = mapM_ check
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
       Distribute _ _ xs -> any sends xs
+      Boxed _ _ xs -> any sends xs
       _ -> False
 
 -- | The items of channels among inlines, with their spans.
@@ -775,6 +783,7 @@ inlineItems = \case
   Lang _ _ xs -> concatMap inlineItems xs
   Resolved _ _ _ xs -> concatMap inlineItems xs
   Distribute _ _ xs -> concatMap inlineItems xs
+  Boxed _ _ xs -> concatMap inlineItems xs
   Note _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
   Sidenote _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
   Endnote _ _ _ nb -> concatMap inlineItems (concat (noteParagraphs nb))
@@ -819,6 +828,8 @@ inlineSpans = \case
   Fill s -> [s]
   HideInline s _ -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
+  Boxed s _ xs -> s : concatMap inlineSpans xs
+  MathInline s _ _ -> [s]
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs
@@ -840,6 +851,7 @@ inlineDeferred = \case
   Lang _ _ xs -> concatMap inlineDeferred xs
   Resolved _ _ _ xs -> concatMap inlineDeferred xs
   Distribute _ _ xs -> concatMap inlineDeferred xs
+  Boxed _ _ xs -> concatMap inlineDeferred xs
   _ -> []
 
 blocksOf :: Document -> [Block]
@@ -852,6 +864,7 @@ blocksOf (Document _ bs) = concatMap go bs
         DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
         FigureBlock f -> concatMap go (figCaption f)
         FrameBlock _ inner -> concatMap go inner
+        QuoteBlock inner -> concatMap go inner
         _ -> []
 
 blockInlines :: Block -> [Inline]
@@ -860,6 +873,7 @@ blockInlines b = case blockBody b of
   Heading _ _ is -> is
   DefList gs -> concat (concatMap dgTerms gs)
   TableBlock t -> concat (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t))
+  TheoremBlock _ _ is -> is
   _ -> []
 
 documentSpans :: Document -> [SrcSpan]

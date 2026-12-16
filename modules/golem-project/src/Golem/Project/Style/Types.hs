@@ -18,6 +18,7 @@ module Golem.Project.Style.Types
     styleColumnCount,
     PageSize (..),
     Page (..),
+    GalleySection (..),
     FontRole (..),
     FontEmbedding (..),
     fontEmbeddingTargets,
@@ -32,6 +33,8 @@ module Golem.Project.Style.Types
     Kerning (..),
     PunctuationWidth (..),
     punctuationWidthValues,
+    CharBox (..),
+    charBoxValues,
     CharStyleDef (..),
     LineBreaks (..),
     ParaAlign (..),
@@ -81,12 +84,19 @@ module Golem.Project.Style.Types
     HeadingStyle (..),
     headingParaName,
     headingParaStyle,
+    headingBoxDef,
     KeepParts (..),
     Composition (..),
+    KinsokuChoice (..),
+    KinsokuSet (..),
+    resolveKinsokuSet,
     RubyStyleDef (..),
     SidenoteStyle (..),
     IndexStyle (..),
     indexSectionHeadings,
+    ColumnSetStyle (..),
+    ColumnLayout (..),
+    columnLayout,
     HiddenFolioPages (..),
     HiddenFolio (..),
     effectiveHiddenFolio,
@@ -108,6 +118,7 @@ module Golem.Project.Style.Types
     frameFitNames,
     fitAnchorNames,
     FrameDef (..),
+    FrameLink (..),
     FramePositionAnchor (..),
     LineStyleDef (..),
     TableRuleDef (..),
@@ -513,6 +524,14 @@ data PunctuationWidth = PunctuationFullWidth | PunctuationFont
 punctuationWidthValues :: [(Text, PunctuationWidth)]
 punctuationWidthValues = [("full-width", PunctuationFullWidth), ("font", PunctuationFont)]
 
+-- | The box a regex style sets its matches in (root ADR 0661): along the line, or tate-chu-yoko.
+data CharBox = CharBoxFit | CharBoxTcy
+  deriving stock (Eq, Show)
+
+-- | The values of box in style.toml.
+charBoxValues :: [(Text, CharBox)]
+charBoxValues = [("fit", CharBoxFit), ("tcy", CharBoxTcy)]
+
 -- | [character-styles.<name>] (docs/adr ADR 0005).
 data CharStyleDef = CharStyleDef
   { csBasedOn :: !(Maybe Text),
@@ -553,7 +572,13 @@ data CharStyleDef = CharStyleDef
     true for it
     -} csNoBreak :: !(Maybe Bool),
     -- | whether Golem shapes JLReq's punctuation with fwid (docs/adr/0302)
-    csPunctuationWidth :: !(Maybe PunctuationWidth)
+    csPunctuationWidth :: !(Maybe PunctuationWidth),
+    {- | the box a regex style sets its matches in, the tracking between
+    the graphemes inside it in 1/1000 of the size, and its width in the
+    em of the body of the paragraph (root ADR 0661)
+    -} csBox :: !(Maybe CharBox),
+    csInnerTracking :: !(Maybe Int),
+    csBoxWidth :: !(Maybe Rational)
   }
   deriving stock (Eq, Show)
 
@@ -665,7 +690,9 @@ data ParaStyleDef = ParaStyleDef
     -- | the gap between a drop cap and the text (root ADR 0465), zero when absent
     psDropGap :: !(Maybe Dim),
     -- | the characters of the width a one-line paragraph is set to (root ADR 0466)
-    psFitCharacters :: !(Maybe Int)
+    psFitCharacters :: !(Maybe Int),
+    -- | The named exception set for this paragraph (root ADR 0675).
+    psKinsokuSet :: !KinsokuChoice
   }
   deriving stock (Eq, Show)
 
@@ -798,20 +825,25 @@ codeTokenKinds =
     "warning"
   ]
 
--- | A regex style: a pattern and the character style for its matches (docs/adr ADR 0015).
+{- | A regex style: a pattern and the character style for its matches
+(docs/adr ADR 0015), and the box and its width over those of the
+character style (root ADR 0661).
+-}
 data RegexStyleDef = RegexStyleDef
   { rdPattern :: !Text,
-    rdStyle :: !Text
+    rdStyle :: !Text,
+    rdBox :: !(Maybe CharBox),
+    rdBoxWidth :: !(Maybe Rational)
   }
   deriving stock (Eq, Show)
 
 -- | A character style with no key written.
 noCharDef :: CharStyleDef
-noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing
+noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | A paragraph style with no key written.
 noParaDef :: ParaStyleDef
-noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing InheritKinsoku
 
 -- | The keys body has without a definition (docs/adr ADR 0005, 0006, 0019; docs/adr/0020, 0189).
 bodyDefaults :: ParaStyleDef
@@ -1089,6 +1121,9 @@ overChar u b =
     (csStrikethrough u <|> csStrikethrough b)
     (csNoBreak u <|> csNoBreak b)
     (csPunctuationWidth u <|> csPunctuationWidth b)
+    (csBox u <|> csBox b)
+    (csInnerTracking u <|> csInnerTracking b)
+    (csBoxWidth u <|> csBoxWidth b)
 
 overPara :: ParaStyleDef -> ParaStyleDef -> ParaStyleDef
 overPara u b =
@@ -1143,6 +1178,7 @@ overPara u b =
     (psDropLines u <|> psDropLines b)
     (psDropGap u <|> psDropGap b)
     (psFitCharacters u <|> psFitCharacters b)
+    (case psKinsokuSet u of InheritKinsoku -> psKinsokuSet b; choice -> choice)
 
 {- | The parent of a paragraph style: body and code have none (golem-driver
 ADR 0017), the others are based on body by default.
@@ -1201,9 +1237,36 @@ data HeadingStyle = HeadingStyle
     -- | the format of a numbered heading (root ADR 0463)
     hsTitleFormat :: !(Maybe [TitleFormatPart]),
     -- | The paragraph style supplying the allowed heading keys (root ADR 0468).
-    hsParagraphStyle :: !(Maybe Text)
+    hsParagraphStyle :: !(Maybe Text),
+    {- | the box of the heading, as that of a paragraph style (root ADR
+    0720): Nothing is not written, Just Nothing is false
+    -} hsBackground :: !(Maybe (Maybe Text)),
+    hsPadding :: !(Maybe Dim),
+    hsBorder :: !(Maybe (Maybe Text)),
+    hsBorderWidth :: !(Maybe Dim),
+    hsBorderStyle :: !(Maybe RuleStyle),
+    hsBorderSides :: !(Maybe [BoxSide]),
+    hsBorderRadius :: !(Maybe Dim)
   }
   deriving stock (Eq, Show)
+
+{- | The keys of the box of a heading as a paragraph style of only those
+and the size (root ADR 0720), so that the box of a heading is found as
+that of a paragraph ('hasBox'). The paragraph style of the heading gives
+none of them.
+-}
+headingBoxDef :: HeadingStyle -> ParaStyleDef
+headingBoxDef h =
+  noParaDef
+    { psSize = hsSize h,
+      psBackground = hsBackground h,
+      psPadding = hsPadding h,
+      psBorder = hsBorder h,
+      psBorderWidth = hsBorderWidth h,
+      psBorderStyle = hsBorderStyle h,
+      psBorderSides = hsBorderSides h,
+      psBorderRadius = hsBorderRadius h
+    }
 
 -- | A heading's valid paragraph style; a missing reference falls back (root ADR 0468).
 headingParaName :: Style -> Int -> Maybe Text
@@ -1231,8 +1294,44 @@ headingParaStyle style level = do
 data KeepParts = KeepColumn | KeepPage | KeepSpread
   deriving stock (Eq, Ord, Show)
 
+-- | Select the book's set, go back to the built-in rules, or select a name.
+data KinsokuChoice = InheritKinsoku | ResetKinsoku | NamedKinsoku !Text
+  deriving stock (Eq, Show)
+
+-- | Additions and removals for the two sides of a line (root ADR 0675).
+data KinsokuSet = KinsokuSet
+  { ksStartAdd :: ![Text],
+    ksStartRemove :: ![Text],
+    ksEndAdd :: ![Text],
+    ksEndRemove :: ![Text]
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue KinsokuSet where
+  fromValue = parseTableFromValue (KinsokuSet <$> list "start-add" <*> list "start-remove" <*> list "end-add" <*> list "end-remove")
+    where
+      list key = fromMaybe [] <$> optKey key
+
+instance FromValue KinsokuChoice where
+  fromValue = \case
+    Text' _ "none" -> pure ResetKinsoku
+    Text' _ name -> pure (NamedKinsoku name)
+    v -> failAtCode (valueAnn v) "G03395" "kinsoku-set には集合名か none を文字列で書きます"
+
+-- | Resolve a paragraph's inherited choice against the book's settings.
+resolveKinsokuSet :: Style -> KinsokuChoice -> KinsokuSet
+resolveKinsokuSet style choice = case selected of
+  NamedKinsoku name -> Map.findWithDefault empty name (stKinsokuSets style)
+  _ -> empty
+  where
+    selected = case choice of
+      InheritKinsoku -> compKinsokuSet (stComposition style)
+      explicit -> explicit
+    empty = KinsokuSet [] [] [] []
+
 data Composition = Composition
   { compKinsokuStrict :: !Bool,
+    compKinsokuSet :: !KinsokuChoice,
     compHanging :: !Bool,
     -- | [composition.ruby] (golem-layout ADR 0009)
     compRuby :: !RubyStyleDef,
@@ -1314,6 +1413,50 @@ data IndexStyle = IndexStyle
 -- | Whether the index of a style has its section headings, true without [index] (docs/adr/0265).
 indexSectionHeadings :: Style -> Bool
 indexSectionHeadings = maybe True ixSectionHeadings . stIndex
+
+{- | A set of columns of @[column-sets.<name>]@ (root ADR 0717): the
+number of its columns and the least gap between them; without
+column-gap, the gap is the column-gap of [page.grid].
+-}
+data ColumnSetStyle = ColumnSetStyle
+  { -- | 0 when it is not written, G03399
+    cssColumns :: !Natural,
+    cssColumnGap :: !(Maybe Dim),
+    -- | where the value of columns starts in style.toml, for G07156 and G07001
+    cssColumnsAt :: !Int
+  }
+  deriving stock (Eq, Show)
+
+{- | The columns of a set on the grid (root ADR 0717): the characters of
+a column, its measure and the gap between two columns, all in sp; a set
+of one column has no characters of its own.
+-}
+data ColumnLayout = ColumnLayout
+  { clCharacters :: !(Maybe Integer),
+    clMeasure :: !Sp,
+    clGap :: !Sp
+  }
+  deriving stock (Eq, Show)
+
+{- | The columns of a set (root ADR 0717) in a type area @w@ wide, of the
+size @f@ and the advance @a@ of its characters, of @n@ columns at least
+@g@ apart:
+
+> c = floor ((w − (n − 1) × g − n × f) ÷ (n × a)) + 1
+> L = (c − 1) × a + f
+> G = floor ((w − n × L) ÷ (n − 1))
+
+The gap widens so that the first column starts and the last ends at the
+edges of the type area; what does not divide stays after the last
+column. One column is the whole width.
+-}
+columnLayout :: Sp -> Sp -> Sp -> Integer -> Sp -> ColumnLayout
+columnLayout (Sp w) (Sp f) (Sp a) n (Sp g)
+  | n <= 1 = ColumnLayout Nothing (Sp w) 0
+  | otherwise =
+      let c = (w - (n - 1) * g - n * f) `div` (n * max 1 a) + 1
+          l = (c - 1) * a + f
+       in ColumnLayout (Just c) (Sp l) (Sp ((w - n * l) `div` (n - 1)))
 
 -- | The pages that get a hidden folio (golem-driver ADR 0021).
 data HiddenFolioPages = HiddenUnnumbered | HiddenAll
@@ -1602,6 +1745,21 @@ data FrameDef = FrameDef
     frWrapGap :: !Dim
   }
   deriving stock (Eq, Show)
+
+{- | Where the text of a frame goes on (root ADR 0674): the frame of
+@[frame-links.<name>]@ goes on in the frame @next@, on the same page
+(page-offset 0) or on the next (1). The checks of the style make sure that
+next names a frame (G03390) and keep the page offset to those two (G03394).
+-}
+data FrameLink = FrameLink
+  { flNext :: !Text,
+    flPageOffset :: !Integer
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue FrameLink where
+  -- next not written is empty, which the checks of the style report (G03390)
+  fromValue = parseTableFromValue (FrameLink . fromMaybe "" <$> optKey "next" <*> (fromMaybe 0 <$> optKey "page-offset"))
 
 -- | The named path and the named node a rectangular frame starts from (root ADR 0571).
 data FramePositionAnchor = FramePositionAnchor
@@ -2240,6 +2398,7 @@ data Style = Style
     stSeparators :: !(Map Text SeparatorDef),
     stHeadings :: !(Map Int HeadingStyle),
     stComposition :: !Composition,
+    stKinsokuSets :: !(Map Text KinsokuSet),
     stNumbersVertical :: !Text,
     -- | [numbers] ref-page: the numerals of [ref-page] in vertical text; Nothing follows vertical (docs/adr/0118)
     stNumbersRefPage :: !(Maybe Text),
@@ -2299,6 +2458,8 @@ data Style = Style
     stMasterDefs :: !(Map Text MasterDef),
     -- | the text frames by their names (root ADR 0438)
     stFrames :: !(Map Text FrameDef),
+    -- | the frames the text of a frame goes on in, by the name of the frame (root ADR 0674)
+    stFrameLinks :: !(Map Text FrameLink),
     -- | the line styles and the paths by their names (root ADR 0525)
     stLineStyles :: !(Map Text LineStyleDef),
     stPaths :: !(Map Text PathDef),
@@ -2318,6 +2479,8 @@ data Style = Style
     stAkiSets :: !(Map Text AkiSetDef),
     -- | [index]: the columns of the index (docs/adr ADR 0025)
     stIndex :: !(Maybe IndexStyle),
+    -- | [column-sets.<name>]: the named sets of columns (root ADR 0717)
+    stColumnSets :: !(Map Text ColumnSetStyle),
     stBibliography :: !(Bib.Bibliography Dim),
     -- | [code] and [code.colors] (golem-driver ADR 0023)
     stCode :: !CodeStyle,
@@ -2329,7 +2492,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
+defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
 
 defaultStyle :: Style
 defaultStyle =
@@ -2343,6 +2506,7 @@ defaultStyle =
       stSeparators = Map.empty,
       stHeadings = Map.empty,
       stComposition = defaultComposition,
+      stKinsokuSets = Map.empty,
       stNumbersVertical = "kanji",
       stNumbersRefPage = Nothing,
       stNotesPlacement = PlaceFoot,
@@ -2378,6 +2542,7 @@ defaultStyle =
       stMasters = Map.empty,
       stMasterDefs = Map.empty,
       stFrames = Map.empty,
+      stFrameLinks = Map.empty,
       stLineStyles = Map.empty,
       stPaths = Map.empty,
       stGradients = Map.empty,
@@ -2389,6 +2554,7 @@ defaultStyle =
       stLists = defaultListStyle,
       stAkiSets = Map.empty,
       stIndex = Nothing,
+      stColumnSets = Map.empty,
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio,
@@ -2715,7 +2881,38 @@ instance FromValue CharStyleDef where
     ul <- optKeyOf "underline" decorationOrFalse
     st <- optKeyOf "strikethrough" decorationOrFalse
     nb <- optKey "no-break"
-    pure (CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw)
+    -- the box of a regex style (root ADR 0661)
+    box <- boxKey
+    inner <-
+      optKeyOf "inner-tracking" $
+        withValue $ \l n ->
+          if n < -1000 || n > 10000 then failAt l (T.unpack ("inner-tracking の値が正しくありません: " <> T.pack (show n) <> "（-1000 から 10000 までです）")) else pure n
+    CharStyleDef b f s c sb si k t p bs bg pad' wm fs (pos >>= (`lookup` P.positionValues)) ul st nb pw box inner <$> boxWidthKey
+
+-- | The key box (root ADR 0661): fit or tcy.
+boxKey :: ParseTable l (Maybe CharBox)
+boxKey = optKeyOf "box" (withValue (\l v -> maybe (failAt l (T.unpack ("box の値が正しくありません: " <> v <> "（fit か tcy です）"))) pure (lookup v charBoxValues)))
+
+{- | The key box-width (root ADR 0661): a decimal in em, an integer, a
+float or the text of a decimal (as @style-def writes a word). One of 0
+or less is read; the checks report it (G03338).
+-}
+boxWidthKey :: ParseTable l (Maybe Rational)
+boxWidthKey = optKeyOf "box-width" $ \case
+  Integer' _ n -> pure (fromInteger n)
+  Double' l d
+    | not (isNaN d || isInfinite d),
+      [(r, "")] <- readSigned readFloat (show d) ->
+        pure r
+    | otherwise -> failAt l "box-width は有限の数です"
+  Text' l raw
+    | Just r <- signedDecimal raw -> pure r
+    | otherwise -> failAt l ("box-width は数です: " <> T.unpack raw)
+  v -> failAt (valueAnn v) "box-width は数です"
+  where
+    signedDecimal raw = case T.stripPrefix "-" raw of
+      Just rest -> negate <$> decimalOf rest
+      Nothing -> decimalOf raw
 
 {- | An underline or a strikethrough (docs/adr/0270): true is the default
 line, a table the keys written, false none.
@@ -2812,22 +3009,10 @@ instance FromValue ParaStyleDef where
     fli' <- signedDimKey "first-line-indent" "（1zw や -1zw のように書きます）"
     rs <- optKey "regex-styles"
     aki <- optKey "aki-set"
+    kinsoku <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     (k, t, p, bs, pw) <- featureKeysOf
-    -- a swatch or false (docs/adr/0271)
-    bg <- optKeyOf "background" (swatchOrFalse "background")
-    -- a negative padding is read and reported by the checks (golem-driver ADR 0017)
-    pad' <- signedDimKey "padding" "（0.5zw や 1mm のように書きます）"
-    -- the border; zw is reported by the checks (golem-driver ADR 0023)
-    border <- optKeyOf "border" (swatchOrFalse "border")
-    bw <- dimKey "border-width"
-    -- the line style, the sides and the radius of the corners of the border (docs/adr/0271)
-    bst <-
-      optKeyOf "border-style" $
-        withValue $ \l v ->
-          maybe (failAt l (T.unpack ("border-style には solid、dashed、dotted のどれかを書きます: " <> v))) pure (lookup v [("solid", RuleSolid), ("dashed", RuleDashed 0 0), ("dotted", RuleDotted 0)])
-    bsides <- optKeyOf "border-sides" boxSidesOf
-    -- a negative radius is read and reported by the checks
-    brad <- signedDimKey "border-radius" "（2mm や 0.5zw のように書きます）"
+    -- the box (docs/adr/0271)
+    (bg, pad', border, bw, bst, bsides, brad) <- boxKeysOf
     rb <- optKeyOf "rule-before" ruleOrFalse
     ra <- optKeyOf "rule-after" ruleOrFalse
     -- the alignment, the spaces before and after and the end indent (docs/adr/0189)
@@ -2866,7 +3051,7 @@ instance FromValue ParaStyleDef where
     drop' <- optKeyOf "drop-lines" (positiveCount "drop-lines")
     gap <- dimKey "drop-gap"
     fit <- optKeyOf "fit-characters" (positiveCount "fit-characters")
-    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit)
+    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit kinsoku)
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAtCause l OutOfRange (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
@@ -2920,6 +3105,26 @@ adjustOrderOf key = \case
       Text' l t -> pure (True, (l, t))
       v -> failAtCause (valueAnn v) WrongType (T.unpack (key <> " の段の配列には名前だけを書きます"))
 
+{- | The seven keys of a box (docs/adr/0271), of a paragraph style or a
+heading (root ADR 0720): the background (a swatch or false), the padding,
+the border (a swatch or false), its width, its line style, its sides and
+the radius of the corners. A negative padding or radius and a width in zw
+are read and reported by the checks (golem-driver ADR 0017, 0023).
+-}
+boxKeysOf :: ParseTable l (Maybe (Maybe Text), Maybe Dim, Maybe (Maybe Text), Maybe Dim, Maybe RuleStyle, Maybe [BoxSide], Maybe Dim)
+boxKeysOf = do
+  bg <- optKeyOf "background" (swatchOrFalse "background")
+  pad' <- signedDimKey "padding" "（0.5zw や 1mm のように書きます）"
+  border <- optKeyOf "border" (swatchOrFalse "border")
+  bw <- dimKey "border-width"
+  bst <-
+    optKeyOf "border-style" $
+      withValue $ \l v ->
+        maybe (failAt l (T.unpack ("border-style には solid、dashed、dotted のどれかを書きます: " <> v))) pure (lookup v [("solid", RuleSolid), ("dashed", RuleDashed 0 0), ("dotted", RuleDotted 0)])
+  bsides <- optKeyOf "border-sides" boxSidesOf
+  brad <- signedDimKey "border-radius" "（2mm や 0.5zw のように書きます）"
+  pure (bg, pad', border, bw, bst, bsides, brad)
+
 {- | The sides of border-sides (docs/adr/0271): an array of one to four
 of before, after, start and end, each once. An element that is not one,
 or one written before, fails at itself.
@@ -2958,7 +3163,7 @@ ruleOrFalse = \case
   v -> Just <$> fromValue v
 
 instance FromValue RegexStyleDef where
-  fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style")
+  fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style" <*> boxKey <*> boxWidthKey)
 
 instance FromValue HeadingStyle where
   fromValue = parseTableFromValue $ do
@@ -2978,7 +3183,9 @@ instance FromValue HeadingStyle where
     format <- optKeyOf "title-format" titleFormatOf
     align <- enumKey "block-align" (map fst headingBlockAlignValues)
     paragraph <- optKey "paragraph-style"
-    pure (HeadingStyle f s n (pb == Just "recto") ls (join rb) (join ra) (fromMaybe HeadingCenter (align >>= flip lookup headingBlockAlignValues)) separator format paragraph)
+    -- the box, read as that of a paragraph style (root ADR 0720)
+    (bg, pad', border, bw, bst, bsides, brad) <- boxKeysOf
+    pure (HeadingStyle f s n (pb == Just "recto") ls (join rb) (join ra) (fromMaybe HeadingCenter (align >>= flip lookup headingBlockAlignValues)) separator format paragraph bg pad' border bw bst bsides brad)
 
 instance FromValue RubyStyleDef where
   fromValue = parseTableFromValue $ do
@@ -3026,6 +3233,7 @@ instance FromValue Expansion where
 instance FromValue Composition where
   fromValue = parseTableFromValue $ do
     k <- enumKey "kinsoku" kinsokuValues
+    choice <- fromMaybe InheritKinsoku <$> optKey "kinsoku-set"
     h <- optKey "hanging-punctuation"
     r <- optKey "ruby"
     kt <- enumKey "kenten" kentenShapeNames
@@ -3044,6 +3252,7 @@ instance FromValue Composition where
     pure
       Composition
         { compKinsokuStrict = maybe (compKinsokuStrict d) (== "strict") k,
+          compKinsokuSet = choice,
           compHanging = fromMaybe (compHanging d) h,
           compRuby = fromMaybe (compRuby d) r,
           compKenten = fromMaybe (compKenten d) kt,
@@ -3617,6 +3826,27 @@ instance FromValue IndexSec where
       v -> failAt (valueAnn v) "[index] の section-headings は真偽値です"
     pure (IndexSec (IndexStyle cs gap 0 (fromMaybe True headings)))
 
+{- | A table of [column-sets] (root ADR 0717): every error of its values is
+G03399, at the value; columns missing is 0, which the checks report as
+G03399 at the table. The position of columns is filled in by 'parseStyle'.
+-}
+newtype ColumnSetSec = ColumnSetSec ColumnSetStyle
+
+instance FromValue ColumnSetSec where
+  fromValue t = do
+    (cs, gap) <- flip parseTableFromValue t $ do
+      cs <- optKeyOf "columns" $ \v -> case v of
+        -- up to 2^31 - 1 on every target (docs/adr ADR 0247)
+        Integer' _ n | n >= 1 && n <= toInteger maxNaturalInt -> pure (fromInteger n)
+        _ -> failAtCode (valueAnn v) "G03399" "[column-sets] の columns は 1 以上 2147483647 以下の整数です"
+      gap <- optKeyOf "column-gap" $ \v -> case v of
+        Integer' _ 0 -> pure (Abs 0)
+        Text' _ x | Just d <- parseSignedDim x, not (negativeDim d) -> pure d
+        _ -> failAtCode (valueAnn v) "G03399" "[column-sets] の column-gap は 0 以上の寸法です"
+      pure (cs, gap)
+    -- without columns, 0: G03399 of 'Golem.Project.Style.Checks'
+    pure (ColumnSetSec (ColumnSetStyle (fromMaybe 0 cs) gap 0))
+
 {- | The format of [printings] (docs/adr ADR 0375), read as the other
 formats of style.toml are (docs/adr ADR 0177), with @{{@ and @}}@ as the
 current way of writing a brace: no notice. Every field is a text slot, so
@@ -3671,6 +3901,53 @@ renderPrintingTemplate field = foldMap $ \case
   PLit literal -> literal
   PText name -> field name
   PNumber name _ -> field name
+
+{- | [galley] of style.toml (root ADR 0662): the format of the galley only,
+each key as written and Nothing for a key not written. A number is in
+points or millimetres as its key says; the decoder rejects a column count
+that is not a positive integer and a size that is not a positive number
+(G03424), and the final layout never reads it.
+-}
+data GalleySection = GalleySection
+  { gsPaper :: !(Maybe Text),
+    gsVertical :: !(Maybe Bool),
+    gsColumns :: !(Maybe Natural),
+    gsFontSizePt :: !(Maybe Rational),
+    gsLineHeightPt :: !(Maybe Rational),
+    -- | top, right, bottom and left
+    gsMarginMm :: !(Maybe (Rational, Rational, Rational, Rational)),
+    gsRedlineWidthMm :: !(Maybe Rational),
+    gsRedlineGapMm :: !(Maybe Rational)
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue GalleySection where
+  fromValue = parseTableFromValue $ do
+    paper <- optKeyOf "paper" $ \case
+      Text' l t
+        | t `elem` map fst pageSizes -> pure t
+        | otherwise -> failAtCode l "G03424" (T.unpack ("[galley] の paper は判型の名前です: " <> T.intercalate "、" (map fst pageSizes)))
+      v -> failAtCode (valueAnn v) "G03424" "[galley] の paper は判型の名前です"
+    mode <- optKeyOf "writing-mode" $ \case
+      Text' _ "horizontal" -> pure False
+      Text' _ "vertical" -> pure True
+      v -> failAtCode (valueAnn v) "G03424" "[galley] の writing-mode は horizontal か vertical です"
+    columns <- optKeyOf "columns" $ \v -> case v of
+      Integer' _ n | n >= 1 && n <= toInteger maxNaturalInt -> pure (fromInteger n)
+      _ -> failAtCode (valueAnn v) "G03424" "[galley] の columns は 1 以上の整数です"
+    fontSize <- optKeyOf "font-size-pt" (positive "font-size-pt")
+    lineHeight <- optKeyOf "line-height-pt" (positive "line-height-pt")
+    margin <- optKeyOf "margin-mm" $ \v -> case v of
+      List' _ [a, b, c, d] -> (,,,) <$> positive "margin-mm" a <*> positive "margin-mm" b <*> positive "margin-mm" c <*> positive "margin-mm" d
+      _ -> failAtCode (valueAnn v) "G03424" "[galley] の margin-mm は上、右、下、左の四つの正の数です"
+    width <- optKeyOf "redline-width-mm" (positive "redline-width-mm")
+    gap <- optKeyOf "redline-gap-mm" (positive "redline-gap-mm")
+    pure (GalleySection paper mode columns fontSize lineHeight margin width gap)
+    where
+      positive key = \case
+        Integer' _ n | n > 0 -> pure (fromInteger n)
+        Double' _ d | d > 0, not (isInfinite d), [(r, "")] <- readSigned readFloat (show d) -> pure r
+        v -> failAtCode (valueAnn v) "G03424" (T.unpack ("[galley] の " <> key <> " は正の数です"))
 
 newtype TocSec = TocSec (Maybe Text)
 
@@ -3757,6 +4034,7 @@ instance FromValue Style where
         (headings :: Map Text HeadingStyle) <- fromValue v
         traverse (headingLevel v) (Map.toList headings)
     comp <- fromMaybe defaultComposition <$> optKey "composition"
+    kinsokuSets <- fromMaybe Map.empty <$> optKey "kinsoku-sets"
     Numbers nv nrp <- fromMaybe (Numbers Nothing Nothing) <$> optKey "numbers"
     -- the value of a retired table fails with how to rewrite it
     (_ :: Maybe EmphasisV) <- optKey "emphasis"
@@ -3787,6 +4065,8 @@ instance FromValue Style where
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
     frames <- fromMaybe Map.empty <$> optKey "frames"
+    -- where the text of a frame goes on (root ADR 0674)
+    frameLinks <- fromMaybe Map.empty <$> optKey "frame-links"
     -- the line styles and the paths (root ADR 0525)
     lineStyles <- fromMaybe Map.empty <$> optKey "line-styles"
     paths <- fromMaybe Map.empty <$> optKey "paths"
@@ -3797,6 +4077,8 @@ instance FromValue Style where
     outlines <- fromMaybe Map.empty <$> optKey "outlines"
     (_ :: Maybe VerseV) <- optKey "verse"
     TocSec leader <- fromMaybe (TocSec Nothing) <$> optKey "toc"
+    -- [galley] is the galley's alone; the final layout does not read it (root ADR 0662)
+    (_ :: Maybe GalleySection) <- optKey "galley"
     printingFormat <- optKeyOf "printings" (parseTableFromValue (optKeyOf "format" (withValue printingTemplate)))
     ListsSec lists <- fromMaybe (ListsSec defaultListStyle) <$> optKey "lists"
     -- the built-in sets cannot be defined again (docs/adr ADR 0019); the error is at the set
@@ -3807,6 +4089,8 @@ instance FromValue Style where
           (n : _) -> inKey n (failAtCode (keyPosition v n) "G03156" (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
           [] -> pure sets
     index <- fmap (\(IndexSec ix) -> ix) <$> optKey "index"
+    -- the named sets of columns (root ADR 0717)
+    columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
@@ -3830,6 +4114,7 @@ instance FromValue Style where
           stSeparators = separators,
           stHeadings = Map.fromList hs,
           stComposition = comp,
+          stKinsokuSets = kinsokuSets,
           stNumbersVertical = fromMaybe (stNumbersVertical d) nv,
           stNumbersRefPage = nrp,
           stNotesPlacement = maybe (stNotesPlacement d) (\p -> if p == "chapter-end" then PlaceChapterEnd else PlaceFoot) np,
@@ -3865,6 +4150,7 @@ instance FromValue Style where
           stMasters = resolveMasters masters,
           stMasterDefs = masters,
           stFrames = frames,
+          stFrameLinks = frameLinks,
           stLineStyles = lineStyles,
           stPaths = Map.map (\p -> p {pdGradient = pdFillName p >>= (`Map.lookup` gradients)}) paths,
           stGradients = gradients,
@@ -3876,6 +4162,7 @@ instance FromValue Style where
           stLists = lists,
           stAkiSets = akiSets,
           stIndex = index,
+          stColumnSets = Map.map (\(ColumnSetSec cs) -> cs) columnSets,
           stBibliography = bibliography,
           stCode = code,
           stHiddenFolio = hidden,

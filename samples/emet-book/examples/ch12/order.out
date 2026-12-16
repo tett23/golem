@@ -1,0 +1,7 @@
+[FAIL] order/assertEqual
+  add: expected 4, got 5
+[FAIL] order/shouldBe
+  expected 5, but got 4
+
+Summary (seed=1, jobs=1): 0 passed, 2 failed, 0 skipped (2 total)
+exit=1

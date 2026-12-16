@@ -40,6 +40,7 @@ aarch64	azure	golem-test-support-debug-rts-test	10
 aarch64	azure	golem-test-support-par-test	10
 aarch64	azure	golem-test-support-test	62
 aarch64	azure	golem-text-test	10
+aarch64	azure	golem-tikz-test	10
 aarch64	azure	golem-typeset-test	16
 aarch64	azure	golem-unicode-test	10
 aarch64	azure	golem-wasm-test	10
@@ -57,7 +58,7 @@ x86_64	aws	golem-driver-parallel-test	30
 x86_64	aws	golem-driver-pdf-test	156
 x86_64	aws	golem-emet-test	184
 x86_64	aws	golem-epub-test	10
-x86_64	aws	golem-eval-test	10
+x86_64	aws	golem-eval-test	26
 x86_64	aws	golem-evaluate-test	10
 x86_64	aws	golem-fixtures-test	10
 x86_64	aws	golem-fmt-test	10
@@ -84,6 +85,7 @@ x86_64	aws	golem-test-support-debug-rts-test	30
 x86_64	aws	golem-test-support-par-test	10
 x86_64	aws	golem-test-support-test	60
 x86_64	aws	golem-text-test	10
+x86_64	aws	golem-tikz-test	10
 x86_64	aws	golem-typeset-test	10
 x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
@@ -98,10 +100,10 @@ x86_64	azure	golem-driver-global-test	72
 x86_64	azure	golem-driver-output-test	142
 x86_64	azure	golem-driver-page-test	282
 x86_64	azure	golem-driver-parallel-test	42
-x86_64	azure	golem-driver-pdf-test	194
+x86_64	azure	golem-driver-pdf-test	230
 x86_64	azure	golem-emet-test	234
 x86_64	azure	golem-epub-test	10
-x86_64	azure	golem-eval-test	10
+x86_64	azure	golem-eval-test	26
 x86_64	azure	golem-evaluate-test	10
 x86_64	azure	golem-fixtures-test	10
 x86_64	azure	golem-fmt-test	10
@@ -128,6 +130,7 @@ x86_64	azure	golem-test-support-debug-rts-test	30
 x86_64	azure	golem-test-support-par-test	10
 x86_64	azure	golem-test-support-test	64
 x86_64	azure	golem-text-test	10
+x86_64	azure	golem-tikz-test	10
 x86_64	azure	golem-typeset-test	12
 x86_64	azure	golem-unicode-test	10
 x86_64	azure	golem-wasm-test	10

@@ -1,0 +1,5 @@
+error[E02110]: function parameter type must have kind `*`, found `* -> *`
+  --> kind.emet:1:13
+  |
+1 | pub size :: List -> Int
+  |             ^^^^

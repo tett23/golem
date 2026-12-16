@@ -1,0 +1,22 @@
+pub data Tree a = Leaf | Node (Tree a) a (Tree a) deriving (Show)
+
+pub insert :: Int -> Tree Int -> Tree Int
+insert x Leaf = Node Leaf x Leaf
+insert x (Node l v r)
+  | x < v = Node (insert x l) v r
+  | x > v = Node l v (insert x r)
+  | otherwise = Node l v r
+
+pub fromList :: List Int -> Tree Int
+fromList xs = foldl insertInto Leaf xs
+
+insertInto :: Tree Int -> Int -> Tree Int
+insertInto t x = insert x t
+
+pub toList :: Tree a -> List a
+toList Leaf = []
+toList (Node l v r) = toList l ++ [v] ++ toList r
+
+pub depth :: Tree a -> Nat
+depth Leaf = 0
+depth (Node l _ r) = 1 + max (depth l) (depth r)

@@ -25,6 +25,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 FIX=$ROOT/examples/driver
+SAMPLES=$ROOT/samples
 PD_BOOKS="elements-of-style frogs haru-to-shura ichiaku-no-suna koya-hijiri merry-wives nightmare-abbey snark taira-no-masakado ushiyama-hotel"
 list() {
   printf '%s\n' sample figures complex-vertical complex-horizontal kanikosen kanikosen-marks-japanese tempest languages
@@ -117,7 +118,7 @@ copy() {
 # scripts/determinism.sh and OutputGoldenSpec
 fonts() {
   mkdir -p "$1/fonts"
-  cp "$FIX/kanikosen/fonts/NotoSerifJP-Regular.otf" "$1/fonts/ja.otf"
+  cp "$SAMPLES/kanikosen/fonts/NotoSerifJP-Regular.otf" "$1/fonts/ja.otf"
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$1/fonts/latin.otf"
 }
 
@@ -137,18 +138,18 @@ for book in complex-vertical complex-horizontal; do
   fonts "$WORK/$book"
 done
 
-copy kanikosen "$FIX/kanikosen"
+copy kanikosen "$SAMPLES/kanikosen"
 
 # the Japanese crop marks with a bleed of 3 mm: the Separation colour of the
 # marks and a MediaBox with the bleed
-copy kanikosen-marks-japanese "$FIX/kanikosen"
-awk '{ print } $0 == "[page]" { print "bleed = \"3mm\"" }' "$FIX/kanikosen/style.toml" >"$WORK/kanikosen-marks-japanese/style.toml"
+copy kanikosen-marks-japanese "$SAMPLES/kanikosen"
+awk '{ print } $0 == "[page]" { print "bleed = \"3mm\"" }' "$SAMPLES/kanikosen/style.toml" >"$WORK/kanikosen-marks-japanese/style.toml"
 if ! grep -qx 'bleed = "3mm"' "$WORK/kanikosen-marks-japanese/style.toml"; then
   echo "build: the style.toml of kanikosen has no [page] for the bleed" >&2
   exit 1
 fi
 
-copy tempest "$FIX/tempest"
+copy tempest "$SAMPLES/tempest"
 
 # the characters of both scripts in and out of language spans (docs/adr/0187)
 copy languages "$FIX/languages"

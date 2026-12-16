@@ -1,0 +1,5 @@
+import recursion::*
+sumTo 5000
+sumTo 20000
+sumAcc 0 1000000
+isEven 1000001

@@ -1,0 +1,63 @@
+{
+  "tag": "nl",
+  "words": 520992,
+  "threshold": 1,
+  "separateKeys": 28933,
+  "mergedKeys": 14256,
+  "separateLookups": 170020077,
+  "mergedLookups": 46652278,
+  "mismatchMerged": 0,
+  "mismatchCollapsed": 22965,
+  "firstCollapsedDifferences": [
+    {
+      "word": "aadlers",
+      "expected": [
+        3,
+        5
+      ],
+      "naive": [
+        3
+      ]
+    },
+    {
+      "word": "aagje",
+      "expected": [
+        3
+      ],
+      "naive": []
+    },
+    {
+      "word": "aagjes",
+      "expected": [
+        3
+      ],
+      "naive": []
+    },
+    {
+      "word": "aagtappel",
+      "expected": [
+        3,
+        4,
+        6
+      ],
+      "naive": [
+        4,
+        6
+      ]
+    },
+    {
+      "word": "aagtappelen",
+      "expected": [
+        3,
+        4,
+        6,
+        8
+      ],
+      "naive": [
+        4,
+        6,
+        8
+      ]
+    }
+  ]
+}

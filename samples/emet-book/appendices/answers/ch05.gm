@@ -1,0 +1,53 @@
+@nonumber
+@notoc
+## 第5章　関数とパターン
+
+@style answer-head
+演習 5.1（[ref-page ex-05-1]ページ）
+
+[code: double] を二度適用します。
+[code: compose double double] は「[code: double] してから [code: double] する関数」なので、引数を書かずに定義できます。
+
+@listing examples/ch05/answers/ex1.emet lang=haskell
+
+@listing examples/ch05/answers/ex1.cmd lang=sh
+
+@listing examples/ch05/answers/ex1.out
+
+@style answer-head
+演習 5.2（[ref-page ex-05-2]ページ）
+
+空のリストと、先頭と残りに分けたリストの二つの等式で書き、残りの最大値と先頭を比べる部分を補助の関数 [code: pick] にしました。
+[code: pick] は、残りの最大値が無い（[code: Nothing]）場合をパターンで、ある場合をガードで分けています。
+
+@listing examples/ch05/answers/ex2.emet lang=haskell
+
+@listing examples/ch05/answers/ex2.out
+
+[code: pick] を [code: where] の中に置くと、二つの等式に分けたことで網羅性の検査を通らないので、最上位に置いています。
+
+@style answer-head
+演習 5.3（[ref-page ex-05-3]ページ）
+
+途中の長さを第一引数 [code: acc] で運び、再帰の呼び出しの結果をそのまま返します。
+
+@listing examples/ch05/answers/ex3.emet lang=haskell
+
+@listing examples/ch05/answers/ex3.repl lang=haskell
+
+@listing examples/ch05/answers/ex3.out
+
+末尾呼び出しなので、要素が 20000 個あっても E04101 になりません。
+[code: List.range] は [code: List] モジュールの関数で、[code: Prelude] が取り込んでいるので [code: import] を書かずに呼べます。
+
+@style answer-head
+演習 5.4（[ref-page ex-05-4]ページ）
+
+補助の関数 [code: go] を最上位に移し、型の宣言を付けます。
+最上位の関数なら、二つの等式に分けても網羅性の検査を通ります。
+
+@listing examples/ch05/answers/ex4.emet lang=haskell
+
+@listing examples/ch05/answers/ex4.out
+
+[code: go] は [code: pub] を付けていませんが、[code: sumSquares] から呼ばれているので、未使用の警告も出ません。

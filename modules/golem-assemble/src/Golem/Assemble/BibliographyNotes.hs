@@ -26,6 +26,8 @@ prepareBibliographyNotes style
       CodeBlock code -> CodeBlock code {codeCaption = map inline <$> codeCaption code}
       FigureBlock figure -> FigureBlock figure {figCaption = map block (figCaption figure)}
       FrameBlock name blocks -> FrameBlock name (map block blocks)
+      QuoteBlock blocks -> QuoteBlock (map block blocks)
+      TheoremBlock st hd xs -> TheoremBlock st hd (map inline xs)
       other -> other
     item entry = entry {itemBlocks = map block (itemBlocks entry)}
     inline :: InlineF r -> InlineF r
@@ -48,4 +50,5 @@ prepareBibliographyNotes style
       Lang sp language xs -> Lang sp language (map inline xs)
       Resolved sp kind target xs -> Resolved sp kind target (map inline xs)
       Distribute sp w xs -> Distribute sp w (map inline xs)
+      Boxed sp w xs -> Boxed sp w (map inline xs)
       other -> other

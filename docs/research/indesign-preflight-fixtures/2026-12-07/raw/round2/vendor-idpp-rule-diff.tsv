@@ -1,0 +1,11 @@
+file	product	rule_count	flags
+dnp-2.idpp	product="17.4(51)"	37	Flag="ReturnAsError"x15 Flag="RuleIsDisabled"x22 
+dnp-3.idpp	product="17.4(51)"	37	Flag="ReturnAsError"x16 Flag="RuleIsDisabled"x21 
+graphic-m-5.idpp	product="6.0(352)"	31	Flag="ReturnAsError"x6 Flag="RuleIsDisabled"x25 
+graphic-m-7.idpp	product="6.0(352)"	31	Flag="ReturnAsError"x4 Flag="RuleIsDisabled"x27 
+graphic-w-0.idpp	product="6.0(352)"	31	Flag="ReturnAsError"x6 Flag="RuleIsDisabled"x25 
+graphic-w-1.idpp	product="6.0(352)"	31	Flag="ReturnAsError"x4 Flag="RuleIsDisabled"x27 
+sanbi-1.idpp	product="16.4(55)"	37	Flag="ReturnAsError"x15 Flag="RuleIsDisabled"x22 
+
+# 38 rules (22.0) minus 37 rules (16.4, 17.4): ADBE_MathExprPlaceHolders 
+# 38 rules (22.0) minus 31 rules (6.0): ADBE_HiddenPageItem ADBE_InaccessibleUrlLinks ADBE_MathExprPlaceHolders ADBE_MultiPageSizes ADBE_SpanColumns ADBE_TrackedChange ADBE_UnresolvedCaption 

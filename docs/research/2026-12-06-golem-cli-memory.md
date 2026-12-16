@@ -26,7 +26,7 @@ SHA-256 は `c6fd777ad9bbe54e8cd8f3fc9f3652bad23ba805a7b01d2d1b651f1da85f17d9` �
 表は MiB に換算した中央値である。
 この RSS は GHC が GC 後も保持するヒープの量とは別の指標である。 [ヒープの測り方](../heap-measurement.md)
 
-入力は `examples/driver/kanikosen` と、フォントと `common/build-info.gm` を準備した `manual` を一時ディレクトリに写した。
+入力は `samples/kanikosen` と、フォントと `common/build-info.gm` を準備した `manual` を一時ディレクトリに写した。
 `check --format json` は『蟹工船』を読み、`build --target pdf --format json` は計測ごとにその一時ディレクトリの `build/` を除いてから実行した。
 `lsp` は標準入出力で `initialize`、`initialized`、`textDocument/didOpen` を送り、開いたファイルの diagnostics を受けた時点の経過時間を測った。
 `textDocument/hover` の応答を受け、`shutdown` と `exit` で終了した後に最大 RSS を記録した。

@@ -14,4 +14,4 @@ import Golem.Syntax.Chars
 import Golem.Syntax.Diagnostic
 import Golem.Syntax.Position
 import Golem.Syntax.Render
-import Golem.Syntax.Span
+import Golem.Syntax.Span hiding (Segment (..), SegmentKind (..), textSegments, tokenOrigins, verbatimOrigins, withOrigins)

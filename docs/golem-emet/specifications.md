@@ -239,11 +239,13 @@ Golem のライブラリのモジュール `Inline` と `Block` は、意味論 
 | `Block.Code` | `Code { lang :: Maybe String, numbers :: Maybe Bool, file :: Maybe String, caption :: Maybe Inlines, diff :: Bool, lines :: List CodeLine, nonumber :: Bool }` |
 | `Block.CodeLine` | `CodeLine { text :: String, number :: Maybe Nat, mark :: Maybe DiffMark, highlight :: Bool, callouts :: List Nat }` |
 | `Block.DiffMark` | `Added`、`Removed`、`Unchanged` |
-| `Block.Figure` | `Figure { source :: String, web :: Maybe String, alt :: String, wrap :: Maybe Wrap, width :: Maybe String, caption :: Blocks, page :: Maybe Nat, rotate :: Bool, nonumber :: Bool }` |
+| `Block.Figure` | `Figure { source :: FigureSource, web :: Maybe String, alt :: String, wrap :: Maybe Wrap, width :: Maybe String, caption :: Blocks, page :: Maybe Nat, rotate :: Bool, nonumber :: Bool }` |
+| `Block.FigureSource` | `FigureFile String`、`FigureTikz (List LocatedText) (Maybe LocatedText)`（[root ADR 0701](../adr/0701-carry-tikz-source-in-the-figure-ir.md)） |
+| `Block.LocatedText` | `LocatedText { span :: Span, text :: String }` |
 | `Block.Wrap` | `WrapStart`、`WrapEnd` |
 | `Block.Channel` | `TocOutput Nat`、`IndexOutput`、`BibliographyOutput`、`CustomOutput String (Maybe String)` |
 | `Block.BreakKind` | `BreakPage`、`BreakRecto`、`BreakVerso`、`BreakColumn` |
-| `Block.PageControl` | `NoBreak`、`NeedLines Nat`、`AdjustLines Int` |
+| `Block.PageControl` | `NoBreak`、`NoBreakLines Nat`、`NeedLines Nat`、`AdjustLines Int`、`ColumnSwitch (Maybe String)`（[root ADR 0717](../adr/0717-switch-the-column-layout-in-the-manuscript.md)） |
 
 ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の注の本文はインラインの列なので、`Inlines` にした。
 

@@ -4,6 +4,7 @@ import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
 import ColourGlyphSpec (colourGlyphTests)
+import DakutenSpec (dakutenTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -12,9 +13,11 @@ import FitFigureSpec (fitFigureTests)
 import FlattenSpec (flattenTests)
 import FontMetricsSpec (fontMetricsTests)
 import FrameAlignSpec (frameAlignTests)
+import GalleySpec (galleyTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
+import HeadingBoxSpec (headingBoxTests)
 import LatinWordWidthSpec (latinWordWidthTests)
 import MemoSpec (memoTests)
 import NoBreakProductSpec (noBreakProductTests)
@@ -73,6 +76,7 @@ tests =
       testGroup "the fit of a tate-chu-yoko in its box (golem-driver ADR 0045)" tcyTests,
       testGroup "the shape and the colour of the wrap mark of inline code (golem-layout ADR 0042)" wrapMarkTests,
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
+      headingBoxTests,
       noBreakProductTests,
       latinWordWidthTests,
       positionEnumTests,
@@ -82,7 +86,9 @@ tests =
       dropCapsTests,
       testGroup "the align of the lines of text frames (root ADR 0624)" frameAlignTests,
       unicodeFontTests,
+      dakutenTests,
       fontMetricsTests,
       colourGlyphTests,
-      flattenTests
+      flattenTests,
+      galleyTests
     ]

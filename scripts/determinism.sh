@@ -68,7 +68,7 @@ done
 # character of the sample (docs/adr/0081), and Source Sans Pro of golem-font
 cp -R "$ROOT/examples/driver/sample" "$WORK/pdf"
 mkdir -p "$WORK/pdf/fonts"
-cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/pdf/fonts/ja.otf"
+cp "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/pdf/fonts/ja.otf"
 cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/pdf/fonts/latin.otf"
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/pdf/style.toml"
 # with the PDF for the screen of the same layout (root ADR 0431)
@@ -80,7 +80,7 @@ for book in complex-vertical complex-horizontal book-filters; do
   cp -R "$ROOT/examples/driver/$book" "$WORK/$book"
   rm -rf "$WORK/$book/build"
   mkdir -p "$WORK/$book/fonts"
-  cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
+  cp "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/$book/fonts/latin.otf"
   build "$book" "$WORK/$book" --target pdf --target html --target epub --target text
 done
@@ -89,6 +89,13 @@ done
 build sample-markdown "$ROOT/examples/driver/sample" --target markdown
 rm -rf "$ROOT/examples/driver/sample/build"
 build complex-horizontal-markdown "$WORK/complex-horizontal" --target markdown
+# the four résumés of the paths, the frames of images and the master pages
+# chosen by the manuscript (root ADR 0525, 0527, 0530), with the font that
+# samples/resumes/prepare-fonts.sh copies
+cp -R "$ROOT/samples/resumes" "$WORK/resumes"
+rm -rf "$WORK/resumes/build" "$WORK/resumes/fonts"
+sh "$WORK/resumes/prepare-fonts.sh" "$ROOT"
+build resumes "$WORK/resumes" --target pdf
 # the input that gives diagnostics and ends in an error (docs/adr/0029,
 # docs/adr/0071)
 cp -R "$ROOT/scripts/env-determinism/diagnostics" "$WORK/diagnostics"

@@ -1,0 +1,265 @@
+@import functions/door.emet * as door
+
+@master door
+@label ch-golem-plugins
+# Golem のプラグインを作る
+
+@style door-lead
+関数で足りないとき、隔離した WebAssembly に何を任せるのか。
+
+@door.art 14
+
+@page-break
+
+@master body-4
+
+@label ch14-two-ways
+## 関数とプラグイン
+
+Golem には、原稿の機能を足す道が二つあります。
+一つは前の章で書いた [code: .emet] の関数で、もう一つが WebAssembly（wasm）[index reading=うぇぶあせんぶり: WebAssembly] のモジュールとして作るプラグイン[index reading=ぷらぐいん: プラグイン]です。
+Golem の仕様は二つを、配り方で分けています。
+プラグインは技術者が作って配るもので、[code: manifest.toml] で宣言し、固定した URL とハッシュで取り込みます。
+関数には配る仕組みがなく、[code: .emet] のファイルを写して使います。
+
+プラグインを wasm にした理由として、Golem の仕様は三つを挙げています。
+Rust などで書かれた既存のソフトウェアを原稿の処理に使えること、決定性を守れること、ホストから隔離できることです。
+どの言語でも書けることは、副次的な利点だとしています。
+
+この章では、Rust で最小のプラグインを作り、原稿から呼び、Golem がプラグインをどう縛るかを確かめます。
+Emet でプラグインを書く道は決まっていますが、まだ実装されていません。
+そのことは[ref-number ch14-emet]節で述べます。
+
+@label ch14-kinds
+## プラグインにできること
+
+プラグインが原稿に提供できるものは、四種類あります。
+
+@caption プラグインが提供するもの
+| 種類 | 原稿からの使い方 | 返すもの |
+|---|---|---|
+| コマンド | [code: \[name: ...\]]、[code: \[name 引数: ...\]] | インラインの列 |
+| ブロックコマンド[index reading=ぶろっくこまんど: ブロックコマンド] | 行頭の [code: @name 引数] と字下げした本体 | ブロックの列と画像の列 |
+| フィルタ | [code: manifest.toml] の [code: \[\[filters\]\]] | 書き換えた文書 |
+| チャネル | [code: @channel 名前] で置く場所を決める | 項目はコマンドの出力で送る |
+
+コマンドとブロックコマンドは、前の章の [code: pub inline] と [code: pub block] にあたります。
+チャネル[index reading=ちゃねる: チャネル]は、用語集のように原稿のあちこちから項目を集めて一か所に並べる仕組みで、コマンドやフィルタが出力の中に [code: ChannelItem] のインラインを置いて項目を送ります。
+
+プラグインが動くのは、ファイルの中を評価する段階（S0）だけです。
+目次やページ番号はまだ決まっていないので受け取れず、ラベルへの参照は、値を読まずに出力に含めることだけができます。
+フィルタが見られるのは自分が当てられたファイルだけです。
+出力に評価前の式（[code: \[= ...\]]）を含めることもできません。
+プラグインから原稿へ式を注入する経路を作らないためです。
+
+ブロックコマンドが返せるのは、段落、箇条書き、定義リスト、表、コードブロック、図版、区切りなどで、見出しや改ページは返せません。
+図版は SVG、PNG、JPEG のバイト列で返し、ホストは同じバイト列を一つにまとめてから出力に置きます。
+
+@label ch14-abi
+## ABI と記述
+
+ホストとプラグインの取り決めを ABI[index reading=えーびーあい: ABI] と呼びます。
+Golem のプラグインは、次の関数を wasm のモジュールから公開します。
+
+@caption プラグインが公開する関数（Golem の golem-plugin ADR 0001 ほか）
+| 関数 | 型 | 役割 |
+|---|---|---|
+| [code: golem_abi_version] | [code: () -> u32] | ABI の版を返す |
+| [code: golem_alloc] | [code: (u32) -> u32] | ホストが要求を書く領域を確保する |
+| [code: golem_describe] | [code: () -> u64] | 記述を返す |
+| [code: golem_invoke] | [code: (u32, u32) -> u64] | 要求を受け、応答を返す |
+| [code: golem_check_data] | [code: (u32, u32) -> u64] | 読み込み時にデータを検査する（任意） |
+
+[code: u64] の戻り値は、上位 32 ビットが線形メモリの上の位置、下位 32 ビットが長さを表します。
+要求と応答は、CBOR[index reading=しーぼー: CBOR]（RFC 8949）の決定的な符号化で書いたバイト列で、形は CDDL[index reading=しーでぃーでぃーえる: CDDL]（RFC 8610）のスキーマで決まっています。
+要求の先頭の数でコマンド、フィルタ、ブロックコマンドを区別し、名前、評価済みの引数、散文のスロットか本体、ソースの位置、本の文脈、データが続きます。
+
+記述[index reading=きじゅつ: 記述]は、プラグインが何を提供し何を受け取るかを宣言する [code: golem_describe] の応答です。
+欄は [code: commands]、[code: filters]、[code: channels]、[code: data]、[code: context]、[code: blocks] の六つで、ホストはこれを読んで、原稿のどの名前をどのプラグインに渡すかを決めます。
+
+ABI の版[index reading=えーびーあいのはん: ABI の版]は、プラグインの [code: golem_abi_version] が返す数です。
+ホストの版と違えば、ホストはそのプラグインを読み込みません。
+Golem は、版をリリース（プレリリースを含む）ごとに高々一つ上げ、まだリリースしていない版の中身は版の数を変えずに変えてよい、と決めています（Golem の root ADR 0052）。
+この決まりのため、同じ版の数を名乗る SDK とホストでも、中身が合わないことがあります。
+次の節の例は、その食い違いに実際に出会いました。
+
+@label ch14-rust
+## Rust で書く最小のプラグイン
+
+Golem のリポジトリには、Rust でプラグインを書くための SDK、golem-plugin-sdk[index reading=ごーれむぷらぐいんえすでぃーけー: golem-plugin-sdk] があります。
+依存のクレートは無く、CBOR の符号化と、要求と応答の型と、公開する関数を作るマクロ [code: export_plugin!][index reading=えくすぽーとぷらぐいん: export_plugin!] を持っています。
+次のプラグインは、インラインのコマンド [code: \[greet: 名前\]] とブロックコマンド [code: @greeting 名前] を提供します。
+
+@caption 最小のプラグイン [code: hello/src/lib.rs]
+@listing examples/ch14/plugin/hello/src/lib.rs lang=rust
+
+[code: describe] は記述を返し、[code: invoke] は要求を受け取って応答を返します。
+要求は [code: Request] の三つの場合、コマンド、ブロック、フィルタのどれかです。
+コマンドの場合は、散文のスロットの最初の一つから文字だけを取り出して挨拶の文を作ります。
+名前が空のときは、空のインラインの列に診断を付けて返します。
+診断のコードには接尾辞 [code: empty] だけを書き、ホストがプラグインの名前を前に付けて [code: hello/empty] にします。
+
+ビルドには、[code: cdylib] のクレートとして [code: wasm32-unknown-unknown][index reading=わずむさんじゅうにあんのうんあんのうん: wasm32-unknown-unknown] を対象にします。
+ワークスペースの [code: Cargo.toml] では、wasm を小さくするために [code: opt-level = "s"]、[code: lto = true]、[code: panic = "abort"] を指定しました。
+
+@caption ワークスペースの [code: Cargo.toml]
+@listing examples/ch14/plugin/Cargo.toml lang=toml
+
+著者の環境（[code: rustc 1.97.0-nightly]）でビルドしたときのコマンドと出力です。
+重いビルドなので、この例は本のほかの例のように自動では確かめていません。
+
+@listing examples/ch14/plugin/build.txt lang=sh
+
+できた [code: hello.wasm] は 81,851 バイトでした。
+
+ここで使った SDK は、Golem のコミット [code: ef5ddc707]（Golem の root ADR 0609 を実装したコミット）から取り出したものです。
+この章の [code: golem] は Golem のローカルの main から作ったもので、このコミットを含みます。
+はじめは別の版の SDK を試し、二つの失敗に出会いました。
+リリースされた v0.1.0-rc4 のタグの SDK は ABI の版が 8 で、版の 9 を求める [code: golem] は読み込みを拒みました。
+
+@listing examples/ch14/plugin/abi8.txt
+
+GitHub の origin/main の SDK は版が 9 で、読み込みは通りました。
+ところが、散文のスロットに文字があるコマンドを呼ぶと、wasm のトラップで止まりました。
+
+@listing examples/ch14/plugin/abi9.txt
+
+原因は、ホストが送るテキストのインラインの形でした。
+[code: ef5ddc707] は CDDL のテキストの要素に「文字の出どころ」の欄を足しましたが、ABI の版はリリース前なので 9 のままでした。
+origin/main の SDK は、欄が三つのテキストしか読めず、欄が四つの要求を解読できなかったのです。
+[code: lib.rs] の [code: origins: None] は、この欄を空で返す書き方で、origin/main の SDK には無い欄です。
+
+この失敗から言えるのは、プラグインの SDK は、組むのに使う [code: golem] と同じコミットの系統から取るべきだということです。
+[code: golem --version] の表示だけでは、SDK の版を決められません。
+
+@label ch14-use
+## 原稿から使う
+
+プラグインは [code: manifest.toml] の [code: \[plugins.名前\]] で宣言します。
+開発中は、プロジェクトの中の wasm を [code: path] で指します。
+
+@caption [code: manifest.toml] の末尾
+@listing examples/ch14/book/manifest.toml lines=17...18 lang=toml
+
+原稿からは、宣言した名前ではなく、記述に書いたコマンドの名前で呼びます。
+
+@listing examples/ch14/book/chapters/01.gm
+
+@listing examples/ch14/book/build.cmd lang=sh
+
+@listing examples/ch14/book/build.out
+
+名前を空にすると、プラグインが返した診断が、ホストの付けたコードで出ます。
+
+@listing examples/ch14/empty/build.out
+
+プラグインの診断のコードは、[code: golem explain] で引いても説明がありません。
+
+@listing examples/ch14/empty/explain.cmd lang=sh
+
+@listing examples/ch14/empty/explain.out
+
+配るプラグインは、[code: path] の代わりに [code: url] に HTTPS の URL を書きます。
+[code: golem plugin lock] がハッシュを [code: plugins.lock][index reading=ぷらぐいんずどっとろっく: plugins.lock] に書き、[code: golem plugin fetch] がキャッシュに取ってきます。
+[code: golem build] 自身はネットワークに触れず、ハッシュの合わない配布物は G06004 で拒みます。
+[code: path] で指したプラグインは [code: plugins.lock] に入らないので、配るときには [code: url] に切り替えます。
+
+プラグインの読み込みに失敗すると、そのプラグインの名前を使う原稿の箇所は、すべて G02282[index reading=じーぜろににはちに: G02282] になります。
+先の ABI の版の例のように、原因は [code: manifest.toml:1:1] の G06005 などに一度だけ出るので、まずそちらを読みます。
+
+@label ch14-sandbox
+## サンドボックスと fuel
+
+Golem はプラグインに import[index reading=いんぽーと: import（wasm）] を一つも渡しません。
+WASI[index reading=わじー: WASI] も渡さないので、プラグインは時計、乱数、ファイル、ネットワーク、環境変数のどれにも触れられません。
+import を求めるモジュールは、読み込みの段階で拒まれます。
+スレッドは無効で、NaN の表現は正規化され、呼び出しのたびに新しいインスタンスを作ります。
+前の呼び出しの状態が次の呼び出しに残らないので、呼び出しの順序で結果が変わることもありません。
+
+実行の量は fuel[index reading=ふゅーえる: fuel] で数えます。
+fuel は wasm の実行時間を命令の数で近似した量で、使い切ると実行を止めます。
+上限は、コマンド、ブロックコマンド、データの検査では 10 億、フィルタでは 10 億に文書の CBOR の 1 バイトあたり 1 万を足した値です。
+時間ではなく入力の大きさで上限を決めるので、同じ入力からは同じ位置で同じ G06009 が出ます。
+メモリは一つのインスタンスあたり 256 MiB までです。
+
+環境変数 [code: GOLEM_DEBUG_PLUGIN_FUEL][index reading=ごーれむでばっぐぷらぐいんふゅーえる: GOLEM_DEBUG_PLUGIN_FUEL] を付けると、ホストは呼び出しごとに使った fuel を標準エラーに書きます。
+
+@listing examples/ch14/book/fuel.cmd lang=sh
+
+@listing examples/ch14/book/fuel.out
+
+[code: request] は要求のバイト数、[code: used] は使った fuel です。
+後の二行が原稿の [code: \[greet: 太郎\]] と [code: @greeting 花子] の呼び出しで、どちらも上限の 10 億に対して 4 万ほどしか使っていません。
+
+ホスト[index reading=ほすと: ホスト]は、プラグインの出力もスキーマと意味の決まりで検査します。
+ソースの位置は呼び出しの位置か、要求にあったノードの位置でなければなりません。
+決まりに外れた出力を黙って直すことはせず、誤りにします。
+
+@need-lines 10
+@style column-head
+COLUMN　WebAssembly で隔離する理由
+
+@style column
+:::
+組版システムが外部のコードを動かす方法は、ほかにもあります。
+外部のコマンドを起動して標準入出力でやりとりすれば、言語を選ばず、実装も簡単です。
+しかし、外部のコマンドはファイルを読み、ネットワークに出て、時計を見ることができます。
+同じ原稿から同じ PDF を作るという約束を、プラグインを書く人の規律に任せることになります。
+
+wasm のモジュールは、ホストが渡した import の関数しか呼べません。
+Golem は import を一つも渡さないので、プラグインが触れられるのは、ホストが線形メモリに書いた要求だけです。
+隔離はプラグインの配布物の出どころを確かめる仕組みではありませんが、悪意のあるプラグインが引き起こせる被害を、間違った出力と、fuel とメモリの範囲での計算に限ります。
+
+第[ref-number ch-panini]章の panini-lint は、標準入出力の JSON Lines でプラグインとやりとりします。
+二つを比べると、隔離の強さと作りやすさの交換が見えます。
+:::
+
+@label ch14-emet
+## Emet でプラグインを書く予定
+
+Golem の root ADR 0557 は、Emet のコマンドを wasm のプラグインにコンパイルする [code: golem emet compile FILE --output FILE.wasm][index reading=ごーれむえめっとこんぱいる: golem emet compile] を決めました。
+状態は [code: accepted-pending] で、まだ実装されていません。
+この章の [code: golem] で [code: golem emet compile --help] を実行すると、[code: emet] が未知の引数だと言われます。
+最初の実装の対象は [code: String -> Inlines] の型を持つ [code: pub inline] 一つだけで、ブロックコマンド、フィルタ、再帰、ファイルの要求は扱わない計画です。
+ADR 0557 は、解析、型検査、評価、コード生成に tett23/emet を使うとしていて、第[ref-number ch-mimoid]章の mimoid の経路と同じ考えです。
+
+今、Golem を拡張する手段を選ぶなら、次のように考えます。
+
+@caption 関数とプラグインの選び方
+| 観点 | [code: .emet] の関数 | wasm のプラグイン |
+|---|---|---|
+| 書く言語 | Emet（golem-emet） | Rust など wasm に下ろせる言語 |
+| 配り方 | ファイルを写す | URL とハッシュで固定する |
+| 既存のライブラリ | 使えない | Rust のクレートなどを使える |
+| ファイルを読む | [code: \[functions.requires\]] の要求 | データとして宣言する |
+| 上限 | 1 億手、深さ 1 万 | fuel 10 億、256 MiB |
+| 原稿との近さ | 原稿の隣で直せる | ビルドと配布が要る |
+
+原稿の数や語の整形、データのファイルからの表や図は、まず関数で書きます。
+形態素解析や数式の組版のように、既存の大きなライブラリが要る処理や、多くの本で使い回す処理はプラグインにします。
+
+@label ch14-exercises
+## 演習問題
+
+@label ex-14-1
+@style exercise
+演習 14.1　Golem のプラグインが時計を読めないのはなぜか、ABI の仕組みから説明しなさい。
+
+@label ex-14-2
+@style exercise
+演習 14.2　[code: manifest.toml] の [code: path] と [code: url] の違いを、[code: plugins.lock] との関係から説明しなさい。
+
+@label ex-14-3
+@style exercise
+演習 14.3　ABI の版が同じ 9 なのに、origin/main の SDK で作ったプラグインがトラップした理由を説明しなさい。
+
+@label ex-14-4
+@style exercise
+演習 14.4　索引の読みを辞書のファイルから引いて振るコマンドを作りたい。辞書は 30 MiB の TSV で、複数の本で使う。関数とプラグインのどちらで作るのがよいか、理由と共に答えなさい。
+
+@style summary
+Golem のプラグインは import を持たない wasm のモジュールで、コマンド、ブロックコマンド、フィルタ、チャネルを提供し、CBOR の要求と応答でホストとやりとりします。
+Rust の golem-plugin-sdk では [code: describe] と [code: invoke] を書いて [code: export_plugin!] で公開し、この章の例では Golem のコミット [code: ef5ddc707] の SDK が、使った [code: golem] と合いました。
+ABI の版の数が同じでも中身が違うことがあるので、SDK は組むのに使う [code: golem] と同じ系統から取ります。
+プラグインは fuel とメモリの上限の中で、時計も乱数もファイルも持たずに動きます。
+Emet からプラグインを作る [code: golem emet compile] は決まっていますが未実装で、今 Emet で Golem を拡張する道は [code: .emet] の関数です。

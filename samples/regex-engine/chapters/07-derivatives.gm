@@ -1,0 +1,324 @@
+@import functions/art.emet * as art
+
+@master opener
+@label ch-derivatives
+# 正規表現の微分
+
+@nonumber
+@art.opener 7
+
+@style lead
+一文字読むたびに、正規表現そのものを書き換えていく。
+読み終えたとき、残った式が空文字列に一致すれば、入力は一致している。
+オートマトンを一度も組み立てずに照合でき、そのまま DFA も作れる。
+補集合や積のように、オートマトンでは扱いにくい演算まで、同じ規則の延長で手に入る。
+
+@page-break
+@master body
+
+## 読んだ分だけ式を削る
+
+第[ref-number ch-dfa]章の DFA の状態は、位置の集合だった。
+集合は機械の内部の事情であり、「この先どんな文字列が来れば一致するか」を直接には語らない。
+第[ref-number ch-automata]章では、言語 [italic: L] と文字列 [italic: x] について、[italic: x] を読んだあとに残っている言語 [italic: x][style sup: −1][italic: L] = { [italic: z] ∣ [italic: xz] ∈ [italic: L] } を考えた。
+DFA の状態の正体は、この「残っている言語」である。
+では、残っている言語を、正規表現のまま計算できないだろうか。
+
+[code: (a\|b)*abb] で試してみる。
+最初に a を読んだとする。
+その a は、繰り返し (a|b)* の中の一文字だったのかもしれないし、末尾の abb の a だったのかもしれない。
+前者なら残りは元の式 (a|b)*abb に一致しなければならず、後者なら残りは bb である。
+したがって、a を読んだあとに残る言語は (a|b)*abb | bb という式で表せる。
+続けて b を読めば、同じ考えで (a|b)*abb | b が残る。
+
+このように式を一文字ずつ書き換える操作を、Brzozowski は正規表現の[strong: 微分]と名づけた[cite brzozowski1964]。
+[index reading=びぶん: 微分][index reading=ぶるぞぞふすきー: Brzozowski]
+
+@style definition
+定義 7.1　正規表現 r と文字 c について、L(∂[style sub: c] r) = c[style sup: −1]L(r) となる正規表現 ∂[style sub: c] r を、r の c による微分という。文字列 w = c[style sub: 1]c[style sub: 2]⋯c[style sub: k] による微分は、∂[style sub: w] r = ∂[style sub: c[style sub: k]](⋯∂[style sub: c[style sub: 1]] r⋯) とする。
+
+[index reading=びぶん sub=文字列による sub-reading=もじれつによる: 微分]w が r に一致することは、w を読んだあとに空文字列が残ることと同じである。
+そこで、式が空文字列に一致するかどうかを判定する関数があれば、照合は「微分を繰り返し、最後に判定する」だけになる。
+
+## ν と微分の規則
+
+### 空文字列に一致するか
+
+[index reading=ぬー: ν]式 r が空文字列 ε に一致するとき真になる述語を ν(r) と書く。
+第[ref-number ch-dfa]章の位置オートマトンでも同じ量を使った。
+規則は構文に沿って素直に決まる。
+文字クラスは必ず一文字を読むので偽、ε と繰り返し r* は真、連結は両方が真のとき、和はどちらかが真のときに真である。
+
+この章のエンジンは、構文木を微分用の型 [code: Re] に移してから扱う（リスト [ref-number lst-derivatives-re]）。
+[index reading=くうしゅうごう: ∅]∅ はどの文字列にも一致しない式で、微分の結果として頻繁に現れる。
+積 And と補集合 Not は、第[ref-number ch-parser]章の構文にはないが、節を改めて使う。
+
+@label lst-derivatives-re
+@caption 微分で扱う正規表現（derivative.rs）
+@listing code/src/derivative.rs lines=88...107 lang=rust numbers=true
+
+### 文字による微分
+
+微分の規則を表 [ref-number tbl-derivatives-rules] にまとめる。
+
+@label tbl-derivatives-rules
+@caption 微分 ∂[style sub: c] の規則
+| 式 | ∂[style sub: c] |
+|---|---|
+| ∅、ε | ∅ |
+| 文字クラス S | c ∈ S なら ε、でなければ ∅ |
+| r\|s | ∂[style sub: c] r \| ∂[style sub: c] s |
+| rs | ν(r) なら (∂[style sub: c] r)s \| ∂[style sub: c] s、でなければ (∂[style sub: c] r)s |
+| r* | (∂[style sub: c] r)r* |
+
+考えどころは連結と繰り返しの二つである。
+連結 rs では、最初の文字 c はふつう r の側で消費され、残りは「r の残り」に s を続けたものになる。
+ただし r が空文字列に一致するなら、r を飛ばして c を s の側で消費する道もある。
+冒頭の (a|b)*abb | bb は、この二つの道の和だったわけである。
+繰り返し r* では、c を一回目の r で消費し、残りの「r の残り」のあとに、また r* が続く。
+
+@label lst-derivatives-derive
+@caption 文字による微分（derivative.rs）
+@listing code/src/derivative.rs lines=196...226 lang=rust numbers=true
+
+@style definition
+定理 7.1　任意の正規表現 r と文字列 w について、w ∈ L(r) ⇔ ν(∂[style sub: w] r)。
+
+証明。
+表の各行が L(∂[style sub: c] r) = c[style sup: −1]L(r) を満たすことは、構文についての帰納法で確かめられる。
+たとえば連結では、c で始まる rs の一致は、c で始まる r の一致に s の一致を続けたものか、r が空文字列に一致して s の一致が c で始まるもののどちらかである。
+これを w の長さについて繰り返せば L(∂[style sub: w] r) = w[style sup: −1]L(r) となり、w ∈ L(r) は ε ∈ w[style sup: −1]L(r) と同値である。（証明終）
+
+### 手で微分してみる
+
+[code: (a\|b)*abb] を r と書き、aabb で微分していく。
+各段の式を表 [ref-number tbl-derivatives-trace] に示す。
+
+@label tbl-derivatives-trace
+@caption r（[code: (a\|b)*abb]）を aabb で微分する
+| 読んだ文字列 | 残った式 | ν |
+|---|---|---|
+| （なし） | r | 偽 |
+| a | r \| bb | 偽 |
+| aa | r \| bb | 偽 |
+| aab | r \| b | 偽 |
+| aabb | r \| ε | 真 |
+
+二つ目の a で、式は変わらなかった。
+r の側の微分は r | bb になり、bb の側の微分は ∅ になるので、和は r | bb | ∅ である。
+∅ を捨て、重なった r | bb を一つにまとめると、元の r | bb に戻る。
+この「まとめる」作業が、次の節の主題になる。
+
+## 微分による照合
+
+### 部分文字列の一致
+
+定理 7.1 の照合は、文字列の全体が式に一致するかを調べる。
+部分文字列の一致を調べるには、式の前後に「何でもよい文字の繰り返し」を補えばよい。
+先頭に [code: ^] があれば前を補わず、末尾に [code: $] があれば後ろを補わない。
+扱える構文の範囲は第[ref-number ch-dfa]章のエンジンと同じで、構文木を整える関数も共用している。
+
+途中で式が ∅ になれば、この先どんな文字が来ても一致しないので、偽を返して終える。
+末尾に [code: $] がなく、式が空文字列に一致するようになれば、一致はすでに見つかっている。
+後ろに補った繰り返しが残りの入力をすべて吸い込むからである。
+
+### 式は膨らみ続けるか
+
+微分の規則は、式をそのまま組み立てると大きくしていく。
+a* を a で微分すると εa* になり、これを a で微分すると連結の規則から ∅a* | εa* になる。
+もう一度微分すれば、項はさらに増える。
+意味はどれも a* と同じなのに、構文は際限なく膨らむ。
+
+Brzozowski は、和の項について三つの同一視を入れれば、一つの式の微分は有限個の種類しかないことを示した[cite brzozowski1964]。
+三つとは、r | r = r（重複）、r | s = s | r（交換）、(r | s) | t = r | (s | t)（結合）である。
+この三つで同じ形に移り合う式を[strong: 似た式]と呼ぶ。
+[index reading=にたしき: 似た式]似た式を同じものとみなせば、微分を繰り返しても新しい式は有限個しか現れない。
+照合の手間が入力の長さに比例して収まるのは、この有限性のおかげである。
+
+### 賢いコンストラクタ
+
+似た式の同一視を、式を作るたびに行う。
+和を作る関数は、項を平らに並べ、整列し、重複を除く（リスト [ref-number lst-derivatives-smart]）。
+こうすると、似た式はいつも同じ形の値になり、[code: ==] で比べるだけで同一視が済む。
+[index reading=おーえんず: Owens]Owens、Reppy、Turon は、Brzozowski の三つに ∅ や ε についての規則を加えた同一視の一覧を示している[cite owens2009]。
+∅ | r = r、∅r = ∅、εr = r、(r*)* = r*、¬¬r = r などで、実装の [code: cat]、[code: or]、[code: star]、[code: not] はこれに沿っている。
+このように、作る段階で式を正規の形に直す関数を[strong: 賢いコンストラクタ]と呼ぶ。
+[index reading=かしこいこんすとらくた: 賢いコンストラクタ]
+
+@label lst-derivatives-smart
+@caption 和の賢いコンストラクタ（derivative.rs）
+@listing code/src/derivative.rs lines=122...147 lang=rust numbers=true
+
+連結を作る [code: cat] は、∅ と ε を取り除き、(rs)t を r(st) に直して右に寄せる。
+連結の左の項がいつも連結でない式になり、規則の適用が一通りに決まる。
+[code: Re] に順序（[code: Ord]）を導出してあるのは、和の項を整列するためである。
+順序そのものに意味はなく、いつも同じ順に並ぶことだけが要る。
+
+## 微分で DFA をつくる
+
+### 微分を状態にする
+
+[index reading=でぃーえふえー sub=微分による sub-reading=びぶんによる: DFA]微分の種類が有限なら、それを状態とする DFA が作れる。
+開始状態は元の式 r、状態 q から文字 c で移る先は ∂[style sub: c] q、受理状態は ν が真の式である。
+第[ref-number ch-dfa]章の部分集合構成と同じ手順で、到達できる式に番号を振っていけばよい（リスト [ref-number lst-derivatives-dfa]）。
+
+@label lst-derivatives-dfa
+@caption 微分を状態とする DFA（derivative.rs）
+@listing code/src/derivative.rs lines=290...312 lang=rust numbers=true
+
+文字の扱いも第[ref-number ch-dfa]章の区間をそのまま使う。
+式に現れる文字の集合の端で文字の全体を切れば、同じ区間の文字による微分はすべて同じ式になる。
+[index reading=ゆにこーど: Unicode]Owens らは、Unicode のような大きな文字の集合を扱うための拡張を論じている[cite owens2009]。
+区間に分ける方法は、その考えの簡単な形である。
+
+### 例とその大きさ
+
+[code: (a\|b)*abb] から作った DFA は、∅、r、r | bb、r | b、r | ε の 5 状態になる。
+遷移を表 [ref-number tbl-derivatives-dfa] に示す。
+
+@label tbl-derivatives-dfa
+@caption 微分で作った [code: (a\|b)*abb] の DFA。a と b 以外の文字はすべて ∅ へ移る
+| 状態 | a | b | ν |
+|---|---|---|---|
+| r | r \| bb | r | 偽 |
+| r \| bb | r \| bb | r \| b | 偽 |
+| r \| b | r \| bb | r \| ε | 偽 |
+| r \| ε | r \| bb | r | 真 |
+| ∅ | ∅ | ∅ | 偽 |
+
+第[ref-number ch-dfa]章の部分集合構成は、同じ式から 6 状態の DFA を作り、最小化で 5 状態に減らした。
+微分の DFA は最初から 5 状態で、これは最小である。
+[index reading=まくのーとんとやまだ: McNaughton と Yamada]Owens らは、微分による方法が McNaughton と Yamada の伝統的な方法より小さな機械を作ることを示している[cite owens2009]。
+
+ただし、いつも最小になるわけではない。
+表 [ref-number tbl-derivatives-sizes] に、いくつかの式で状態の数を比べる。
+
+@label tbl-derivatives-sizes
+@caption 状態の数の比較。どれも死んだ状態を含む
+| 式 | 部分集合構成 | 微分 | 最小 |
+|---|---|---|---|
+| (a\|b)*abb | 6 | 5 | 5 |
+| \[0-9\]+-\[0-9\]+ | 7 | 5 | 5 |
+| (ab\|b)*a | 5 | 3 | 3 |
+| a*b*a* | 5 | 5 | 4 |
+| (aa\|a)* | 4 | 4 | 2 |
+
+(aa|a)* は a* と同じ言語だが、似た式の同一視は構文の書き換えにすぎないので、それを見抜けない。
+似た式は同じ言語を表すが、同じ言語を表す式が似た式とは限らない。
+最小にしたければ、第[ref-number ch-dfa]章の最小化をかければよい。
+二つの方法で作った DFA をそれぞれ最小化すると、状態の数が一致することもテストで確かめてある。
+
+状態爆発も、微分では避けられない。
+[code: (a\|b)*a(a\|b){n}] の微分の DFA は 2[style sup: n+1] + 1 状態で、最小 DFA と同じ大きさになる。
+言語が要求する状態の数は、どんな作り方でも減らせない。
+
+## 補集合と積
+
+### オートマトンでは遠回りになる演算
+
+「数字と英字をともに含む文字列」を一つの正規表現で書こうとすると、数字が先の場合と英字が先の場合を和で並べることになる。
+条件が三つに増えれば、並べる順番は六通りになる。
+「ab を含まない文字列」はもっと書きにくい。
+第[ref-number ch-automata]章で見たとおり、正規言語は積と補集合で閉じているので、どちらも正規表現で書けるはずではある。
+[index reading=へいほうせい: 閉包性]ただ、NFA の補集合を取るには、いったん DFA にしてから受理状態を入れ替えなければならない。
+
+### 微分なら規則が二行増えるだけ
+
+微分では、補集合 ¬r と積 r & s の規則が素直に書ける。
+
+- ν(¬r) = ¬ν(r)、∂[style sub: c](¬r) = ¬(∂[style sub: c] r)
+- ν(r & s) = ν(r) ∧ ν(s)、∂[style sub: c](r & s) = ∂[style sub: c] r & ∂[style sub: c] s
+
+[index reading=ほしゅうごう: 補集合][index reading=せき: 積]微分が残っている言語を表すことを思い出せば、どちらも定義から明らかである。
+w を読んだあと ¬r に残る言語は、r に残る言語の補集合にほかならない。
+Owens らの論文が微分を見直した理由の一つも、積や補集合のような演算に容易に拡げられることだった[cite owens2009]。
+
+リスト [ref-number lst-derivatives-derive] の [code: And] と [code: Not] の腕が、この二行に当たる。
+第[ref-number ch-parser]章のパーサーには積と補集合の構文がないので、テストでは賢いコンストラクタで式を組み立てる。
+「p をどこかに含む」を Σ*pΣ* と書けば、「数字と英字をともに含む」は Σ*\[0-9\]Σ* & Σ*\[a-z\]Σ*、「ab を含まない」は ¬(Σ*abΣ*) になる。
+前者の DFA は、どちらもまだ、数字だけ見た、英字だけ見た、両方見た、の四つの状態と ∅ からなる。
+式を書いた人の頭の中にある状態が、そのまま DFA の状態として現れている。
+
+## Antimirov の部分微分
+
+### 和を集合に分ける
+
+微分の DFA は、状態一つが式一つである。
+表 [ref-number tbl-derivatives-trace] の r | bb のように、式は和の形でいくつもの可能性を抱え込む。
+和を一つの式にまとめずに、項の集合のまま持っておけば、項の一つ一つを NFA の状態とみなせる。
+これが Antimirov の[strong: 部分微分]である[cite antimirov1996]。
+[index reading=ぶぶんびぶん: 部分微分][index reading=あんちみろふ: Antimirov]
+
+規則は微分とほとんど同じで、和を集合の和に置き換える。
+∂[style sub: c](r | s) は二つの部分微分の和集合、∂[style sub: c](rs) は ∂[style sub: c] r の各項に s を続けた集合（ν(r) が真なら ∂[style sub: c] s も加える）、∂[style sub: c](r*) は ∂[style sub: c] r の各項に r* を続けた集合である。
+r = (a|b)*abb なら、∂[style sub: a] r は二つの項 r と bb の集合になる。
+
+@label lst-derivatives-partial
+@caption 部分微分（derivative.rs）
+@listing code/src/derivative.rs lines=314...343 lang=rust numbers=true
+
+[index reading=えぬえふえー sub=部分微分による sub-reading=ぶぶんびぶんによる: NFA]照合では、第[ref-number ch-dfa]章の位置オートマトンと同じく、項の集合を一文字ずつ進める。
+補集合を含む式には部分微分を定義していない。
+¬(r | s) の残りは各項の残りの補集合の積であり、項の集合という形に収まらないからである。
+
+### 状態の数は線形に収まる
+
+[index reading=ぶぶんびぶん sub=状態の数 sub-reading=じょうたいのかず: 部分微分]Antimirov は、一つの式から部分微分を繰り返して得られる項が、式の中の文字の出現の数より一つ多いところまでしかないことを示した[cite antimirov1996]。
+位置オートマトンと同じく、NFA の大きさが式の長さに比例して収まる。
+表 [ref-number tbl-derivatives-antimirov] は、第[ref-number ch-dfa]章で状態爆発を見た式での比較である。
+
+@label tbl-derivatives-antimirov
+@caption [code: (a\|b)*a(a\|b){n}] の機械の大きさ
+| [italic: n] | 位置オートマトン | 部分微分の NFA | 微分の DFA |
+|---|---|---|---|
+| 1 | 6 | 3 | 5 |
+| 2 | 8 | 4 | 9 |
+| 4 | 12 | 6 | 33 |
+| 8 | 20 | 10 | 513 |
+
+部分微分の NFA は [italic: n] + 2 状態で、位置オートマトンより小さい。
+(a|b) の a と b は、どちらを読んでも残りが同じ式になるので、一つの項にまとまるからである。
+NFA なので状態の集合を追う模擬が要るが、その集合は高々 [italic: n] + 2 個の項からなる。
+
+この章の三つの方法を並べると、役割の違いが見えてくる。
+微分は式から直接 DFA を作り、積と補集合まで扱える。
+部分微分は式から小さな NFA を作り、模擬の手間を式の大きさに比例させる。
+位置オートマトンも小さな NFA を作るが、その状態は式の中の文字の出現そのもので、第[ref-number ch-captures]章のようにどの文字がどの位置に当たったかを追いたいときに都合がよい。
+
+@style column-title
+コラム　忘れられていた技法
+
+@style column
+:::
+Brzozowski の論文は 1964 年に出た[cite brzozowski1964]。
+微分から DFA を作る方法は、正規表現の理論のごく初期から知られていたことになる。
+
+2009 年、Owens、Reppy、Turon は論文の題に「再検討」と掲げ、微分を実装の技法として見直した[cite owens2009]。
+論文の要旨は、この技法が古いが洗練されたものであり、時の流れの中で忘れられ、知る計算機科学者が少ないと述べている。
+そのうえで、積と補集合への拡張が容易なこと、Unicode のような大きな文字の集合に拡げられること、伝統的な方法より小さな機械が得られることを示した。
+
+微分はその後も新しい問題に使われている。
+Sulzmann と Lu は、微分を使って POSIX の規則どおりの部分一致を求める方法を示した[cite sulzmann2014]。
+Miyazaki と Minamide は、先読みを含む正規表現に微分を拡げた[cite miyazaki2019]。
+どちらも、本書の第[ref-number ch-captures]章と第[ref-number ch-extensions]章の話題につながる。
+:::
+
+## 演習問題
+
+@style exercise
+問 7.1　次の式の ν を求めよ。(1) [code: a*b*]、(2) [code: (a\|ε)b]、(3) [code: (ab)*\|c]。
+
+@style exercise
+問 7.2　r = [code: (ab\|b)*a] とする。∂[style sub: a] r、∂[style sub: b] r、∂[style sub: ab] r を賢いコンストラクタの規則で簡約した形で求め、r の微分の DFA を作れ。
+
+@style exercise
+問 7.3　賢いコンストラクタを使わず、構文のとおりに式を組み立てると、a* の a による微分を繰り返したときに式が際限なく大きくなることを確かめよ。Brzozowski の三つの同一視だけを入れると、何種類の式で止まるか。
+
+@style exercise
+問 7.4　(aa|a)* の微分の DFA が 4 状態になることを確かめ、最小 DFA の 2 状態とどの状態が同じ言語を表すかを答えよ。
+
+@style exercise
+問 7.5　補集合と積を使って、「aa も bb も含まない、a と b からなる文字列」を表す式を書け。その式の微分の DFA を作り、状態の意味を説明せよ。
+
+@style exercise
+問 7.6　(a|b)*a(a|b) の部分微分の NFA を作れ。状態は何個になるか。また、その NFA から部分集合構成で作った DFA の状態の数を、表 [ref-number tbl-dfa-explosion] の値と比べよ。

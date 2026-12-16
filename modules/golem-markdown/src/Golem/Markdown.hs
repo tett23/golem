@@ -164,7 +164,7 @@ block c (Block sp _ _ body) = case body of
         name = [paragraphText (esc c f) | Just f <- [codeFile code]]
      in joinBlocks (caption <> name <> [T.intercalate "\n" ([fence <> info] <> ls <> [fence])])
   -- a figure drawn by Emet: its line of plain text
-  FigureBlock f | Map.member (figSource f) (bookDrawings (cBook c)) -> paragraphText (esc c (figAlt f))
+  FigureBlock f | maybe False (`Map.member` bookDrawings (cBook c)) (figureFileSource (figSource f)) -> paragraphText (esc c (figAlt f))
   FigureBlock f ->
     let num = Map.lookup sp (bookFigures (cBook c))
         cap = T.concat [inlines c {cBreak = " "} is | Block _ _ _ (Paragraph _ is) <- figCaption f]
@@ -197,6 +197,9 @@ block c (Block sp _ _ body) = case body of
   HidePage {} -> ""
   -- the art the web output did not make an image of: its lines
   TextArtBlock t -> paragraphText (T.intercalate "\\\n" (map (esc c) (taLines t)))
+  QuoteBlock bs -> T.intercalate "\n" [if T.null line then ">" else "> " <> line | line <- T.lines (joinBlocks (map (block c) bs))]
+  MathBlock m -> "$$\n" <> mathBlockSource m <> "\n$$"
+  TheoremBlock _ _ xs -> paragraph c xs
   where
     item marker it = listItem marker (itemBody it)
     itemBody (ListItem _ bs) = joinItem [(b, t) | b <- bs, let t = block c b, not (T.null t)]
@@ -375,6 +378,7 @@ inline c = \case
   FontAxes _ _ _ xs -> inlines c xs
   FontFallback _ _ xs -> inlines c xs
   Outlined _ xs -> inlines c xs
+  Boxed _ _ xs -> inlines c xs
   Tcy _ (TcyLiteral t) -> esc c t
   Tcy _ (TcyNumber q) -> esc c (renderIRNumber q)
   Warichu _ t -> esc c ("（" <> t <> "）")
@@ -405,6 +409,7 @@ inline c = \case
   Aki _ (AkiAbs _) -> ""
   Fill _ -> " "
   HideInline _ _ -> esc c "[黒塗り]"
+  MathInline _ src _ -> "$" <> src <> "$"
   Link _ u xs
     | cMode c == Raw -> inlines c xs
     | inlines c {cMode = Raw} xs == u && autolinkable u -> "<" <> pipes c u <> ">"

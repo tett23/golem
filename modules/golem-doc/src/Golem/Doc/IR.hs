@@ -12,6 +12,10 @@ module Golem.Doc.IR
     Document (..),
     Block (..),
     BlockBody (..),
+    MathBlockBody (..),
+    MathRow (..),
+    MathExpr (..),
+    TheoremHead (..),
     StyleRef (..),
     StyleValue (..),
     styleNamed,
@@ -44,6 +48,9 @@ module Golem.Doc.IR
     DiffMark (..),
     codeText,
     Figure (..),
+    FigureSource (..),
+    LocatedText (..),
+    figureFileSource,
     Wrap (..),
     FigurePlacement (..),
     noPlacement,
@@ -62,6 +69,8 @@ module Golem.Doc.IR
     splitInitialText,
     AkiAmount (..),
     pageHideCommands,
+    InlineBox (..),
+    InlineBoxKind (..),
     akiAbsolute,
     akiAbsoluteSp,
     Inline,
@@ -190,6 +199,12 @@ data BlockBody
     Separator !Text
   | -- | a text frame named in style.toml, holding paragraphs; it takes no room in the flow (root ADR 0438)
     FrameBlock !Text [Block]
+  | -- | a quote: its paragraphs, in the flow as paragraphs (root ADR 0696)
+    QuoteBlock [Block]
+  | -- | a display math block (root ADR 0700)
+    MathBlock !MathBlockBody
+  | -- | a theorem paragraph with its style, head, and body (root ADR 0700)
+    TheoremBlock !StyleRef !TheoremHead [Inline]
   | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
@@ -212,6 +227,42 @@ data TextArt = TextArt
     taFont :: !(Maybe Text),
     taAlt :: !(Maybe Text),
     taMinScale :: !Rational
+  }
+  deriving stock (Eq, Show)
+
+-- | A display math block in the semantic IR (root ADR 0700).
+data MathBlockBody = MathBlockBody
+  { mathBlockSource :: !Text,
+    mathBlockEnvironment :: !Text,
+    mathBlockRows :: ![MathRow]
+  }
+  deriving stock (Eq, Show)
+
+-- | A row of a display math block (root ADR 0700, root ADR 0702).
+data MathRow = MathRow
+  { mathRowSpan :: !SrcSpan,
+    mathRowSource :: !Text,
+    mathRowCells :: ![MathExpr],
+    mathRowNumbered :: !Bool,
+    mathRowTag :: !(Maybe Text),
+    mathRowLabel :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | A structured math expression in the semantic IR (root ADR 0700).
+data MathExpr
+  = MathAtom !Text
+  | MathSeq ![MathExpr]
+  | MathOp !Text ![MathExpr]
+  | MathScript !MathExpr !(Maybe MathExpr) !(Maybe MathExpr)
+  | MathMatrix !Text ![[MathExpr]]
+  deriving stock (Eq, Show)
+
+-- | The head of a theorem paragraph (root ADR 0700).
+data TheoremHead = TheoremHead
+  { thName :: !Text,
+    thNumber :: !(Maybe Text),
+    thQed :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -255,6 +306,7 @@ pathNumbers = concatMap blk
       DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
+      QuoteBlock bs -> concatMap blk bs
       _ -> []
 
 {- | The paragraph style of a paragraph or of the cells of a table (root
@@ -302,6 +354,8 @@ mapStyleRefs f = map blk
       DefList gs -> DefList [DefGroup ts (map (map blk) ds) | DefGroup ts ds <- gs]
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
+      QuoteBlock bs -> QuoteBlock (map blk bs)
+      TheoremBlock st hd is -> TheoremBlock (f st) hd is
       other -> other
 
 {- | The paragraph styles with keys of the blocks, in the order of the
@@ -319,6 +373,8 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
       DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
+      QuoteBlock bs -> concatMap blk bs
+      TheoremBlock st _ _ -> keyed (Just st)
       _ -> []
     keyed = \case
       Just r | not (Map.null (styleRefKeys r)) -> [r]
@@ -326,9 +382,11 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
 
 {- | A manual control of page breaks (docs/adr ADR 0030): no break
 between the blocks around, go on in the next column unless this many
-grid lines are free, or change the grid lines of the current column.
+grid lines are free, or change the grid lines of the current column;
+or set what follows in a set of columns of [column-sets] by its name, or
+in the columns of the page without one (root ADR 0717).
 -}
-data PageControl = NoBreak | NoBreakLines !Natural | NeedLines !Int | AdjustLines !Int
+data PageControl = NoBreak | NoBreakLines !Natural | NeedLines !Int | AdjustLines !Int | ColumnSwitch !(Maybe Text)
   deriving stock (Eq, Show)
 
 keepsPageBreak :: PageControl -> Bool
@@ -491,8 +549,27 @@ codeText = T.intercalate "\n" . map clText . codeLines
 data Wrap = WrapStart | WrapEnd
   deriving stock (Eq, Show, Enum, Bounded)
 
+data LocatedText = LocatedText
+  { locSpan :: !SrcSpan,
+    locText :: !Text
+  }
+  deriving stock (Eq, Show)
+
+data FigureSource
+  = FigureFile !Text
+  | FigureTikz
+      { ftBody :: ![LocatedText],
+        ftOptions :: !(Maybe LocatedText)
+      }
+  deriving stock (Eq, Show)
+
+figureFileSource :: FigureSource -> Maybe Text
+figureFileSource = \case
+  FigureFile path -> Just path
+  FigureTikz {} -> Nothing
+
 data Figure = Figure
-  { figSource :: !Text,
+  { figSource :: !FigureSource,
     figWeb :: !(Maybe Text),
     figAlt :: !Text,
     figWrap :: !(Maybe Wrap),
@@ -606,6 +683,10 @@ data InlineF r
     Distribute !SrcSpan !AkiAmount [InlineF r]
   | -- | A fixed black rectangle in place of concealed source text.
     HideInline !SrcSpan !AkiAmount
+  | -- | a run a regex style sets in a box of a width (root ADR 0661): the box and the run
+    Boxed !SrcSpan !InlineBox [InlineF r]
+  | -- | an inline math expression (root ADR 0700, root ADR 0723)
+    MathInline !SrcSpan !Text !MathExpr
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -650,6 +731,21 @@ each character by the rules of vertical text (root ADR 0602).
 -}
 data UnitVertical = UnitSideways | UnitUpright
   deriving stock (Eq, Show, Enum, Bounded)
+
+{- | The box of a regex style (root ADR 0661): its kind, its width in the
+em of the body of the paragraph (above 0), and the tracking between its
+graphemes in 1/1000 of the size, when the style writes one.
+-}
+data InlineBox = InlineBox
+  { ibKind :: !InlineBoxKind,
+    ibWidth :: !Rational,
+    ibInnerTracking :: !(Maybe Int)
+  }
+  deriving stock (Eq, Show)
+
+-- | Set along the line, or across it in vertical text (tate-chu-yoko).
+data InlineBoxKind = BoxFit | BoxTcy
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The amount of an [aki]: in zw (the size of the type there), or absolute in sp.
 data AkiAmount = AkiZw !Rational | AkiAbs !Sp
@@ -967,6 +1063,8 @@ noRuby = \case
   Fill s -> Just (Fill s)
   HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
+  Boxed s b xs -> Boxed s b <$> traverse noRuby xs
+  MathInline s src expr -> Just (MathInline s src expr)
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs
@@ -1151,10 +1249,11 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
         let (a, b) = T.splitAt n t
             used = T.length a
             after = sp {spanStart = spanStart sp + BS.length (TE.encodeUtf8 a)}
-            remaining = [Text after b | not (T.null b)]
+            first = [Text (sliceOrigins sp t 0 used) a | not (T.null a)]
+            remaining = [Text (cutOrigins sp t used (T.length t) after) b | not (T.null b)]
          in if used < n
-              then let (left, more, rest) = cut (n - used) xs in (left, [Text sp a | not (T.null a)] <> more, rest)
-              else (0, [Text sp a | not (T.null a)], remaining <> xs)
+              then let (left, more, rest) = cut (n - used) xs in (left, first <> more, rest)
+              else (0, first, remaining <> xs)
       VariationGlyph {} -> atomic x 2 n xs
       DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
       QuoteMark _ _ t -> atomic x (T.length t) n xs

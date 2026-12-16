@@ -1,0 +1,4 @@
+import gadt::*
+eval (If (LitBool True) (Add (LitInt 1) (LitInt 2)) (LitInt 0))
+eval (LitBool False)
+evalInt (Add (LitInt 4) (LitInt 5))

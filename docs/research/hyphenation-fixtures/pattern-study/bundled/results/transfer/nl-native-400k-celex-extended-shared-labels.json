@@ -1,0 +1,21 @@
+{
+  "labels": {
+    "words": 12000,
+    "disagreementWords": 295,
+    "wikiOnly": 135,
+    "celexOnly": 273,
+    "shared": 27755
+  },
+  "predictions": {
+    "hyphUtf8": {
+      "missedBoth": 85,
+      "extraForBoth": 78,
+      "acceptedByOneSource": 208
+    },
+    "singleTable": {
+      "missedBoth": 165,
+      "extraForBoth": 42,
+      "acceptedByOneSource": 162
+    }
+  }
+}

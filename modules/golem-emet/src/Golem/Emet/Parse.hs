@@ -127,6 +127,7 @@ parseErrorDiagnostic fid src e =
       [] -> "ここは解釈できません"
       xs -> T.intercalate "、" (map expectedText xs) <> " が要ります"
     expectedText = \case
+      ExpectedName t -> t
       ExpectedLiteral t -> t
       ExpectedClass t -> t
       ExpectedAny -> "任意の一字"

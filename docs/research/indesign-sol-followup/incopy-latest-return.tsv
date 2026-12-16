@@ -1,0 +1,24 @@
+latest	before	identity	/private/tmp/golem-incopy-latest-sol-p2nzOY/sender/Latest Return p2nzOY.indd	22.0.0.104	Golem Package Sender
+latest	before	assignment	true	true	true	1
+latest	before	story	LOCKED_STORY	NORMAL	/tmp/golem-incopy-latest-sol-p2nzOY/sender/Body.icml	東京。Sender text.	0
+latest	before	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+latest	before	rectangle_pt	222,55,232,175
+latest	open_return	[object Document]	false
+latest	after_open	identity	/private/tmp/golem-incopy-latest-sol-p2nzOY/sender/Latest Return p2nzOY.indd	22.0.0.104	Golem Package Sender
+latest	after_open	assignment	true	false		1
+latest	after_open	story	CHECKED_IN_STORY	LINK_OUT_OF_DATE	/tmp/golem-incopy-latest-sol-p2nzOY/sender/Body.icml	東京。Sender text.	0
+latest	after_open	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+latest	after_open	rectangle_pt	222,55,232,175
+latest	after_link_update	identity	/private/tmp/golem-incopy-latest-sol-p2nzOY/sender/Latest Return p2nzOY.indd	22.0.0.104	Golem Package Sender
+latest	after_link_update	assignment	true	false		1
+latest	after_link_update	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-incopy-latest-sol-p2nzOY/sender/Body.icml	東京。﻿Sender text. Recipient V1.	1
+latest	after_link_update	note	3	校正注釈 V1	Golem Package Recipient
+latest	after_link_update	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+latest	after_link_update	rectangle_pt	222,55,232,175
+latest	after_save	identity	/private/tmp/golem-incopy-latest-sol-p2nzOY/sender/Latest Return p2nzOY.indd	22.0.0.104	Golem Package Sender
+latest	after_save	assignment	true	false		1
+latest	after_save	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-incopy-latest-sol-p2nzOY/sender/Body.icml	東京。﻿Sender text. Recipient V1.	1
+latest	after_save	note	3	校正注釈 V1	Golem Package Recipient
+latest	after_save	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+latest	after_save	rectangle_pt	222,55,232,175
+latest	restored	true	true

@@ -28,6 +28,7 @@ import Golem.Doc.IR
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Syntax
+import Golem.Syntax.Span (textSegments, verbatimOrigins, withOrigins)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | G02089 at each string of the IR with a character that cannot be
@@ -74,6 +75,9 @@ unwritableText = concatMap blockDiags . docBlocks
       BlankLines _ -> []
       Separator _ -> []
       FrameBlock _ bs -> concatMap blockDiags bs
+      QuoteBlock bs -> concatMap blockDiags bs
+      MathBlock _ -> []
+      TheoremBlock _ _ is -> inlines is
       PathBlock _ -> []
       MasterBlock _ -> []
       HideBlock {} -> []
@@ -121,6 +125,8 @@ unwritableText = concatMap blockDiags . docBlocks
       Lang _ _ xs -> inlines xs
       Resolved _ _ _ xs -> inlines xs
       Distribute _ _ xs -> inlines xs
+      Boxed _ _ xs -> inlines xs
+      MathInline {} -> []
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.
@@ -142,6 +148,8 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       CodeBlock c -> maybe [] inlines (codeCaption c)
       FigureBlock f -> concatMap blockChecks (figCaption f)
       FrameBlock _ bs -> concatMap blockChecks bs
+      QuoteBlock bs -> concatMap blockChecks bs
+      TheoremBlock _ _ xs -> inlines xs
       _ -> []
 
     inlines :: [InlineF r] -> [Diagnostic]
@@ -175,6 +183,8 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       Cite _ items -> [KernBarrier (concat [inlines (citPrefix item) <> inlines (citSuffix item) | item <- items])]
       ChannelItem _ item -> [KernBarrier (inlines (ciBody item))]
       Distribute _ _ xs -> [KernBarrier (inlines xs)]
+      -- the box of a regex style holds the characters of the text around it (root ADR 0661)
+      Boxed _ _ xs -> concatMap parts xs
       _ -> [KernBarrier []]
 
     runs = checkTextRuns checkRun
@@ -343,6 +353,9 @@ normalizeBlock isBuiltin lb@(A.Located sp b) = A.Located sp $ case b of
     | otherwise -> A.Attributed (map normalize cs) (nextBody <$> t)
   -- Boundaries are fixed already; the receiver still decides how internal newlines are drawn.
   A.Fenced closed bs -> A.Fenced closed (map (styledBlock isBuiltin) bs)
+  -- the paragraphs of a quote and of a fence of prose drop their newlines as other paragraphs (root ADR 0696)
+  A.Quoted bs -> A.Quoted (map normalize bs)
+  A.ProseFence bs -> A.ProseFence (map normalize bs)
   other -> other
   where
     normalize = normalizeBlock isBuiltin
@@ -366,6 +379,8 @@ styledBlock isBuiltin lb@(A.Located sp b) = case b of
   A.BlockCommand n args body | isLangCommand isBuiltin lb -> A.Located sp (A.BlockCommand n (map normalizeArg args) (map styled body))
   A.Attributed cs t -> A.Located sp (A.Attributed (map styled cs) (styled <$> t))
   A.Fenced closed bs -> A.Located sp (A.Fenced closed (map styled bs))
+  A.Quoted bs -> A.Located sp (A.Quoted (map styled bs))
+  A.ProseFence bs -> A.Located sp (A.ProseFence (map styled bs))
   _ -> normalizeBlock isBuiltin lb
   where
     styled = styledBlock isBuiltin
@@ -415,7 +430,8 @@ splitParagraph = concatMap paragraph . chunks
       (A.Located tsp (A.Text t) : rest) ->
         let t' = T.dropWhile (\c -> c == ' ' || c == '\t') t
             -- the characters dropped are one byte each
-            tsp' = mkSpan (spanFile tsp) (spanStart tsp + T.length t - T.length t') (spanEnd tsp)
+            removed = T.length t - T.length t'
+            tsp' = cutOrigins tsp t removed (T.length t) (mkSpan (spanFile tsp) (spanStart tsp + removed) (spanEnd tsp))
          in [A.Located tsp' (A.Text t') | not (T.null t')] <> rest
       is -> is
 

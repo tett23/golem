@@ -98,6 +98,7 @@ tests =
                 ["G02038" | invalidSlots name args slots]
                   <> argumentCodes name args
                   <> ["G02342" | slots == 1, name `elem` ["ivs", "cid", "ot-features", "font-axes", "font-fallback"]]
+                  <> ["G02820" | slots == 1, name == "dakuten"]
           assertEqual (T.unpack src) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0515 I1: all block commands have fixtures with zero to three arguments and optional bodies" $
         forM_ [(name, args, body) | name <- builtinBlockCommands, args <- [0 .. 3], body <- [False, True]] $ \(name, args, body) -> do
@@ -169,7 +170,7 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide", "dakuten"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,

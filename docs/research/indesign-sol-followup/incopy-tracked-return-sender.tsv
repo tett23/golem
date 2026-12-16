@@ -1,0 +1,34 @@
+tracked-return	before	identity	/private/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Tracking Jl58p9.indd	22.0.0.104	Golem Package Sender
+tracked-return	before	assignment	true	true	true	1
+tracked-return	before	story	LOCKED_STORY	NORMAL	/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Body.icml	東京。Sender text.	0
+tracked-return	before	changes	0	false
+tracked-return	before	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+tracked-return	before	rectangle_pt	222,55,232,175
+tracked-return	open_return	[object Document]	false
+tracked-return	after_open	identity	/private/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Tracking Jl58p9.indd	22.0.0.104	Golem Package Sender
+tracked-return	after_open	assignment	true	false		1
+tracked-return	after_open	story	CHECKED_IN_STORY	LINK_OUT_OF_DATE	/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Body.icml	東京。Sender text.	0
+tracked-return	after_open	changes	0	false
+tracked-return	after_open	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+tracked-return	after_open	rectangle_pt	222,55,232,175
+tracked-return	after_link_update	identity	/private/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Tracking Jl58p9.indd	22.0.0.104	Golem Package Sender
+tracked-return	after_link_update	assignment	true	false		1
+tracked-return	after_link_update	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Body.icml	東﻿京。 text. Added end.	1
+tracked-return	after_link_update	changes	3	true
+tracked-return	after_link_update	change	INSERTED_TEXT	Golem Package Recipient	/document[@id=620]/story[0]/change[0]	1	1	﻿
+tracked-return	after_link_update	change	DELETED_TEXT	Golem Package Recipient	/document[@id=620]/story[0]/change[1]	4	1	Sender
+tracked-return	after_link_update	change	INSERTED_TEXT	Golem Package Recipient	/document[@id=620]/story[0]/change[2]	10	1	 Added end.
+tracked-return	after_link_update	note	1	校正注釈 V1	Golem Package Recipient
+tracked-return	after_link_update	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+tracked-return	after_link_update	rectangle_pt	222,55,232,175
+tracked-return	after_save	identity	/private/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Tracking Jl58p9.indd	22.0.0.104	Golem Package Sender
+tracked-return	after_save	assignment	true	false		1
+tracked-return	after_save	story	CHECKED_IN_STORY	NORMAL	/tmp/golem-incopy-tracking-sol-Jl58p9/sender/Body.icml	東﻿京。 text. Added end.	1
+tracked-return	after_save	changes	3	true
+tracked-return	after_save	change	INSERTED_TEXT	Golem Package Recipient	/document[@id=620]/story[0]/change[0]	1	1	﻿
+tracked-return	after_save	change	DELETED_TEXT	Golem Package Recipient	/document[@id=620]/story[0]/change[1]	4	1	Sender
+tracked-return	after_save	change	INSERTED_TEXT	Golem Package Recipient	/document[@id=620]/story[0]/change[2]	10	1	 Added end.
+tracked-return	after_save	note	1	校正注釈 V1	Golem Package Recipient
+tracked-return	after_save	frame_pt	41.0000000000001,51,211,315	Package Test Style	13	16
+tracked-return	after_save	rectangle_pt	222,55,232,175
+tracked-return	restored	true	true

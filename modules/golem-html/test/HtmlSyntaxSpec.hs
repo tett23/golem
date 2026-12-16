@@ -82,6 +82,7 @@ cfg0 =
       hcLists = Nothing,
       hcCode = HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty,
       hcHeadingRules = Map.empty,
+      hcHeadingBoxes = Map.empty,
       hcHeadingStyles = Map.empty,
       hcLocalHeadingStyles = Map.empty,
       hcFontRoleFeatures = Map.empty,
@@ -161,7 +162,7 @@ samples =
       bookOf
         [ para 0 [txt "一行目", LineBreak (at 1), txt "二行目"],
           Block (at 2) Nothing Nothing (TableBlock (Table [AlignLeft, AlignDefault] [ColumnAuto, ColumnZw 3] Nothing False Nothing [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]]] Nothing False)),
-          Block (at 3) Nothing Nothing (FigureBlock (Figure "images/a.png" Nothing "代替" Nothing Nothing [para 4 [txt "図"]] Nothing False False Nothing noPlacement))
+          Block (at 3) Nothing Nothing (FigureBlock (Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 4 [txt "図"]] Nothing False False Nothing noPlacement))
         ],
     sample "notes" $
       (bookOf [para 0 [txt "本文", Note (at 1) 1 Nothing (noteBody (at 1) [txt "注。"]), Endnote (at 2) 1 Nothing (noteBody (at 2) [txt "後注。"])], Block (at 3) Nothing Nothing (ChannelOutput (TocOutput 2))])
@@ -209,6 +210,19 @@ fillSample = sample "fill" $ bookOf [para 0 [txt "本文", Fill (at 1), txt "署
 -- | A text frame between two paragraphs (root ADR 0438).
 frameSample :: Sample
 frameSample = sample "frame" $ bookOf [para 0 [txt "前の段落"], Block (at 1) Nothing Nothing (FrameBlock "quote" [para 2 [txt "枠の一"], para 3 [txt "枠の二"]]), para 4 [txt "後の段落"]]
+
+-- | A quote between two paragraphs (root ADR 0696).
+quoteSample :: Sample
+quoteSample = sample "quote" $ bookOf [para 0 [txt "前の段落"], Block (at 1) Nothing Nothing (QuoteBlock [para 2 [txt "引用の一"], para 3 [txt "引用の二"]]), para 4 [txt "後の段落"]]
+
+-- | The quote sample: its two paragraphs in a blockquote, and the paragraphs around outside it (root ADR 0696).
+assertQuoteInPlace :: Text -> Assertion
+assertQuoteInPlace page = do
+  let order = ["前の段落", "<blockquote>", "<p", "引用の一", "<p", "引用の二", "</blockquote>", "後の段落"]
+      positions = scanl (\pos t -> pos + 1 + T.length (fst (T.breakOn t (T.drop (pos + 1) page)))) (-1) order
+  assertBool ("every piece is on the page: " <> T.unpack page) (and [t `T.isInfixOf` page | t <- order])
+  assertBool ("the pieces are in order: " <> show positions) (and (zipWith (<) positions (drop 1 positions)) && last positions < T.length page)
+  T.count "<blockquote>" page @?= 1
 
 {- | The page of the frame sample has the paragraph before, the aside of
 the frame with its two paragraphs, and the paragraph after, in this
@@ -355,6 +369,10 @@ htmlSyntaxTests =
           assertFrameInPlace (T.concat (map snd (htmlPages frameSample))),
       testCase "root ADR 0438 I6: the paragraphs of @frame are in an aside at the place of the command in EPUB" $
         assertFrameInPlace (allEpub frameSample),
+      testCase "root ADR 0696 A3: the paragraphs of a quote are in a blockquote in HTML and EPUB" $ do
+        forM_ (htmlPages quoteSample) (uncurry assertHtmlSyntax)
+        assertQuoteInPlace (T.concat (map snd (htmlPages quoteSample)))
+        assertQuoteInPlace (allEpub quoteSample),
       testCase "root ADR 0525 I2: a path of the manuscript writes nothing in HTML and EPUB, nor changes the blank lines around it" $ do
         let withPath = sample "path" $ bookOf [para 0 [txt "前"], Block (at 1) Nothing Nothing (BlankLines 2), Block (at 2) Nothing Nothing (PathBlock (PathNumber 1)), para 3 [txt "後"]]
             without = sample "path" $ bookOf [para 0 [txt "前"], Block (at 1) Nothing Nothing (BlankLines 2), para 3 [txt "後"]]
@@ -413,6 +431,11 @@ htmlSyntaxTests =
           assertBool (T.unpack page) (span' "5em" "東京都" `T.isInfixOf` page)
           assertBool (T.unpack page) (span' "2em" "東京都" `T.isInfixOf` page)
           assertBool (T.unpack page) (span' "10pt" "都" `T.isInfixOf` page),
+      testCase "root_adr0661_i1_text: a box of a regex style is a span of its characters and its kind, in both" $ do
+        let s = sample "boxes" $ bookOf [para 0 [txt "あ", Boxed (at 1) (InlineBox BoxTcy 1 Nothing) [txt "!?"], CharStyle (at 2) "dash" [Boxed (at 2) (InlineBox BoxFit 2 (Just (-50))) [txt "――"]]]]
+        forM_ [allHtml s, allEpub s] $ \page -> do
+          assertBool (T.unpack page) ("あ<span class=\"box\" data-box=\"tcy\">!?</span>" `T.isInfixOf` page)
+          assertBool (T.unpack page) ("<span class=\"box\" data-box=\"fit\">――</span>" `T.isInfixOf` page),
       testCase "root ADR 0432 I3: the word joiners around an aki as &#x2060; in both" $ do
         let s = sampleNamed "aki"
         forM_ [allHtml s, allEpub s] $ \page -> assertBool (T.unpack page) ("前&#x2060;<span class=\"aki\" style=\"margin-inline-start: 0.5em\"></span>&#x2060;後" `T.isInfixOf` page),

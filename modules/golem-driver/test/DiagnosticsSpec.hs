@@ -32,8 +32,8 @@ import Test.Tasty.HUnit
 -- | The reading stage of every file of a project (golem-parser ADR 0009).
 readingTests :: [TestTree]
 readingTests =
-  [ testCase "an imported file with CRLF is shown at its path" $
-      withChapters "" [("a.gm", "@import y.gm * as y\n\n一。\n")] [("y.gm", "a\r\nb\n")] $ \tmp -> do
+  [ testCase "an imported file with a bare CR is shown at its path (root ADR 0685)" $
+      withChapters "" [("a.gm", "@import y.gm * as y\n\n一。\n")] [("y.gm", "a\rb\r\n")] $ \tmp -> do
         (codes, out) <- checked tmp
         codes @?= [DiagnosticCode "G01003"]
         assertBool (T.unpack out) ("y.gm:1:2:" `T.isPrefixOf` out),
@@ -184,6 +184,13 @@ everyNoticeProjects =
         ("style.toml", withBodyFont (horizontalStyle <> halftoneStyle)),
         ("a.gm", "@nonumber\n@figure images/low.jpg width=18pt alt=\"low\" halftone=press\n"),
         ("images/low.jpg", BS.toStrict (Jpeg.encodeDirectJpegAtQualityWithMetadata 100 mempty (Image.generateImage (\_ _ -> Image.PixelCMYK8 128 128 0 0) 8 8)))
+      ]
+        <> fakeFontFiles,
+    -- root ADR 0720: the box of a heading past the grid line it takes (G07170)
+    \extra ->
+      [ ("manifest.toml", noticeManifest extra),
+        ("style.toml", withBodyFont (horizontalStyle <> "\n[color.swatches]\ngray = { cmyk = [0, 0, 0, 10] }\n\n[headings.2]\nbackground = \"gray\"\npadding = \"20pt\"\n")),
+        ("a.gm", TE.encodeUtf8 "## 節\n\n本文。\n")
       ]
         <> fakeFontFiles
   ]

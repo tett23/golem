@@ -1,0 +1,10 @@
+@master opener
+@nonumber
+@label appendix-answers
+# 付録A　演習問題の解答
+
+@style lead
+各章の末尾の演習問題に、解答と考え方の筋道を示す。
+
+@page-break
+@master body

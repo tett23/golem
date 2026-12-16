@@ -1,0 +1,46 @@
+seed	error	22	30486	モーダルダイアログまたは警告がアクティブなために、要求された操作を処理できません。
+seed	version	22.0.0.104
+seed	error	12	114213	このアサインはパッケージされていません。
+seed	version	22.0.0.104
+seed	before	assignment	false		1
+seed	before	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+seed	before	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+seed	after_pack	assignment	true	true	1
+seed	after_pack	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_pack	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+seed	checkout_while_packaged	false
+seed	after_sender_layout_edit	assignment	true	true	1
+seed	after_sender_layout_edit	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+seed	after_sender_layout_edit	layout	41.0000000000001,51,211,315	Package Test Style	13	16
+seed	outbound_exists	true
+seed	restored_identity	true
+copy	version	22.0.0.104
+copy	opened	~/Documents/InCopy のアサイン/Golem Package FeRBvJ/Package.icma	1	1
+copy	before_edit	assignment	true	true	1
+copy	before_edit	story	CHECKED_IN_STORY	NORMAL	東京。Sender text.	0
+copy	before_edit	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	write_before_checkout	error	11274	オブジェクトがロックされています。
+copy	checkout	true
+copy	after_checkout	assignment	true	true	1
+copy	after_checkout	story	CHECKED_OUT_STORY	NORMAL	東京。Sender text.	0
+copy	after_checkout	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	checkin	true
+copy	after_checkin	assignment	true	true	1
+copy	after_checkin	story	CHECKED_IN_STORY	NORMAL	東京。﻿Sender text. Recipient V1.	1
+copy	after_checkin	note	3	校正注釈 V1	Golem Package Recipient
+copy	after_checkin	layout	40.0000000000004,49.9999999999998,200,300	Package Test Style	13	16
+copy	return_path	scratch/recipient/Return.idap	true
+copy	restored_identity	true
+return1	version	22.0.0.104
+return1	prior	assignment	true	true	1
+return1	prior	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+return1	prior	layout	41.0000000000001,51,211,315	Package Test Style	13	16
+return1	open_return	error	2	この操作はユーザーによってキャンセルされました。
+return1	after_open	assignment	true	true	1
+return1	after_open	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+return1	after_open	layout	41.0000000000001,51,211,315	Package Test Style	13	16
+return1	after_link_update	assignment	true	true	1
+return1	after_link_update	story	LOCKED_STORY	NORMAL	東京。Sender text.	0
+return1	after_link_update	layout	41.0000000000001,51,211,315	Package Test Style	13	16
+return1	unrelated_rectangle	222,55,232,175
+return1	restored_identity	true

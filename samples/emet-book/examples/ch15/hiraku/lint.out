@@ -1,0 +1,4 @@
+ja.txt:1:7: info [hiraku/prefer-kana] 「下さい」は「ください」と書きます
+--- プラグイン説明 (panini_describe) ---
+  hiraku/prefer-kana: 補助動詞などを仮名で書く
+exit=0

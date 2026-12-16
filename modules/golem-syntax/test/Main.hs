@@ -30,6 +30,15 @@ main = enterPackageDirectory >> defaultMain tests
 boundaries :: Text -> [Int]
 boundaries t = scanl (+) 0 [BS.length (TE.encodeUtf8 (T.singleton c)) | c <- T.unpack t]
 
+{- | The boundaries that are positions in a line: not between the CR and
+the LF of a CRLF, which ends the line before its CR (root ADR 0685).
+-}
+positions :: Text -> [Int]
+positions t = filter (`notElem` insideCrlf) (boundaries t)
+  where
+    bs = TE.encodeUtf8 t
+    insideCrlf = [i | i <- BS.elemIndices 10 bs, i > 0, BS.index bs (i - 1) == 13]
+
 -- | A list-based line index measuring columns with the given function.
 naiveLineCol :: (BS.ByteString -> Int) -> Text -> Int -> LineCol
 naiveLineCol measure t off =
@@ -64,17 +73,17 @@ tests =
         ],
       testProperty "offset -> line/col -> offset" $ property $ do
         t <- forAll genText
-        off <- forAll (Gen.element (boundaries t))
+        off <- forAll (Gen.element (positions t))
         let li = mkLineIndex t
         lineColToOffset li (offsetToLineCol li off) === Just off,
       testProperty "offset -> utf16 line/col -> offset" $ property $ do
         t <- forAll genText
-        off <- forAll (Gen.element (boundaries t))
+        off <- forAll (Gen.element (positions t))
         let li = mkLineIndex t
         utf16LineColToOffset li (offsetToUtf16LineCol li off) === Just off,
       testProperty "offset -> utf8 line/col -> offset (golem-lsp ADR 0002)" $ property $ do
         t <- forAll genText
-        off <- forAll (Gen.element (boundaries t))
+        off <- forAll (Gen.element (positions t))
         let li = mkLineIndex t
         utf8LineColToOffset li (offsetToUtf8LineCol li off) === Just off,
       testProperty "the line index agrees with a naive list-based index (golem-lsp ADR 0002)" $ property $ do
@@ -99,6 +108,17 @@ tests =
         lineEndOffset li 1 @?= Just 9
         lineEndOffset li 2 @?= Nothing
         lineEndOffset (mkLineIndex "a\n") 1 @?= Just 2,
+      testCase "root_adr0685_i2_line_end: CRLF ends a line before its CR, and the next line starts at column 0" $ do
+        let li = mkLineIndex "絵😀\r\n二行目\r\n"
+        lineEndOffset li 0 @?= Just 7
+        lineText li 0 @?= "絵😀"
+        lineText li 1 @?= "二行目"
+        offsetToUtf16LineCol li 9 @?= LineCol 1 0
+        utf16LineColToOffset li (LineCol 0 3) @?= Just 7
+        utf16LineColToOffset li (LineCol 0 4) @?= Nothing
+        utf8LineColToOffset li (LineCol 0 8) @?= Nothing
+        -- a lone CR is not a newline: it stays in the line
+        lineText (mkLineIndex "a\rb\n") 0 @?= "a\rb",
       -- The time-out only detects a hang, 30 seconds as every other
       -- (docs/adr/0073). The test takes about 0.06 s (2026-10), while a
       -- search linear in the line count would make the 100001 round trips
@@ -169,8 +189,8 @@ tests =
         renderJson files [d]
           @?= "[{\"code\":\"G09006\",\"severity\":\"warning\",\"span\":{\"file\":\"a.gm\",\"start\":0,\"end\":1,\"line\":1,\"column\":1},\"message\":\"m\",\"related\":[],\"fixes\":[],\"facts\":{\"pdf-pages\":[12,13],\"ppi\":212,\"font\":\"f\\\"x\",\"names\":[\"a\",\"b\"]}}]\n"
         renderHuman files [d] @?= renderHuman files [d {diagFacts = []}],
-      testCase "preflightCodes are G09002 to G09021 but the retired G09005, and G09107 to G09109 (root ADR 0644), apart from notices and the profile" $ do
-        preflightCodes @?= [DiagnosticCode (T.pack ("G090" <> (if n < 10 then "0" else "") <> show n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109"]
+      testCase "preflightCodes are G09002 to G09021 but the retired G09005, G09107 to G09109 (root ADR 0644), G09112 (root ADR 0676), and G09115 and G09116 (root ADR 0678), apart from notices and the profile" $ do
+        preflightCodes @?= [DiagnosticCode (T.pack ("G090" <> (if n < 10 then "0" else "") <> show n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09115", "G09116"]
         assertBool "no notice" (not (any (`elem` noticeCodes) preflightCodes))
         assertBool "no profile" (not (any (`elem` profileDependentCodes) preflightCodes)),
       testCase "every code is G or E, the two digits of its stage and three digits (docs/adr 0061, docs/adr/0160)" $ do
@@ -183,9 +203,9 @@ tests =
               isCodeShape c && stage (DiagnosticCode c) `elem` stages (T.take 1 c)
         [c | c <- noticeCodes <> infoCodes <> profileDependentCodes <> preflightCodes, not (shaped c)] @?= []
         -- the stage that gives each of them
-        map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "08", "02"]
+        map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "08", "02"]
         map stage infoCodes @?= ["01", "02", "05", "07", "05"]
-        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07"]
+        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07"]
         assertBool "preflight is 09" (all ((== "09") . stage) preflightCodes),
       testCase "human rendering" $ do
         let src = "abc\ndef"
@@ -225,7 +245,7 @@ noticeTests =
       testCase "the wording of the shape of a code names G and E (docs/adr/0176)" $
         map (`T.isInfixOf` codeShapeWording) ["G", "E", "5 桁の数字"] @?= [True, True, True],
       testCase "the initial notice codes" $
-        noticeCodes @?= map DiagnosticCode ["G02062", "G02063", "G02064", "G02079", "G02094", "G03023", "G03100", "G03120", "G03134", "G04007", "G04008", "G04009", "G04011", "G07030", "G07039", "G07045", "G07046", "G07100", "G07101", "G07112", "G07113", "G07123", "G07124", "G07126", "G07133", "G07151", "G07153", "G07168", "G08008", "G08139", "E02109"],
+        noticeCodes @?= map DiagnosticCode ["G02062", "G02063", "G02064", "G02079", "G02094", "G03023", "G03100", "G03120", "G03134", "G04007", "G04008", "G04009", "G04011", "G07030", "G07039", "G07045", "G07046", "G07100", "G07101", "G07112", "G07113", "G07123", "G07124", "G07126", "G07133", "G07151", "G07153", "G07168", "G07170", "G08008", "G08139", "E02109"],
       testCase "a notice early in the file comes after an error late in it" $ do
         let n = notice "G02063" (mkSpan (FileId 0) 0 1) "n"
             e = diagnostic "G02001" Error (mkSpan (FileId 1) 50 51) "e"

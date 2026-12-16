@@ -99,6 +99,8 @@ data PhysicalState = PhysicalState
   { psPage :: !Int,
     psColumn :: !Int,
     psSet :: !(ColumnSetAt Sp),
+    -- | the set of columns outside the index, from 0 (root ADR 0717)
+    psOuter :: !(ColumnSetAt Sp),
     psUsed :: !Sp,
     psNotesUsed :: !Sp,
     psSlots :: ![(Sp, Slotted)],
@@ -330,7 +332,7 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
@@ -1048,6 +1050,24 @@ block does not leave it for its own keeps, as from an empty column.
 heldHere :: PhysicalSettings -> PhysicalState -> Bool
 heldHere cfg st = or [Set.member sp (physicalHeld cfg) | (UnmetKeepNext sp, page, column, _, _, _) <- psWaits st, page == psPage st, column == psColumn st]
 
+{- | Another set of columns in free alignment, as 'Golem.Layout.Paginate'
+does on the grid (root ADR 0025, root ADR 0441, root ADR 0717): after the
+length used on a page of a set of one column while room is left there,
+on the next page otherwise.
+-}
+switchPhysicalColumns :: PhysicalSettings -> PhysicalState -> ColumnSetAt Sp -> Either PhysicalFailure PhysicalState
+switchPhysicalColumns cfg st set =
+  let settled = drainCarry cfg st
+      -- the set ends at the type area or above the footnotes of the column before, whichever comes first (root ADR 0441)
+      adjustment = min (psNotesUsed settled) (psAdjustment settled)
+      setRoom = min (physicalCapacity cfg) (limit cfg settled - psNotesUsed settled) - psUsed settled
+   in if (csColumns (psSet settled) == 1 && setRoom > 0) || (empty settled && psColumn settled == 0)
+        then
+          let first = psUsed settled
+              closed = close cfg settled
+           in Right closed {psSet = set {csFirstLine = first}, psColumn = 0, psReserved = psNotesUsed settled, psAdjustment = adjustment, psSetAdjustment = adjustment, psUsed = first, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+        else let fresh = nextPage cfg settled in Right fresh {psSet = set {csFirstLine = 0}}
+
 {- | The extent of a column of the master frame of the pages after an
 'FMaster' of k lines (root ADR 0530), (k - 1) × P + F: of the page it is
 on while nothing is placed on the page, else of the next page.
@@ -1172,18 +1192,10 @@ placeFlow cfg st = \case
   FNoBreakLines _ n | n <= 0 -> Right st
   FNoBreakLines span' _ -> Right (waitForPrior (UnmetNoBreak span') (1, False) st)
   FKeepNext span' _ -> Right (waitForPrior (UnmetKeepNext span') (1, False) st)
-  FRestoreColumns -> Right ((nextPage cfg st) {psSet = physicalColumns cfg})
-  FSwitchColumns set ->
-    let settled = drainCarry cfg st
-        -- the set ends at the type area or above the footnotes of the column before, whichever comes first (root ADR 0441)
-        adjustment = min (psNotesUsed settled) (psAdjustment settled)
-        setRoom = min (physicalCapacity cfg) (limit cfg settled - psNotesUsed settled) - psUsed settled
-     in if (csColumns (physicalColumns cfg) == 1 && setRoom > 0) || (empty settled && psColumn settled == 0)
-          then
-            let first = psUsed settled
-                closed = close cfg settled
-             in Right closed {psSet = set {csFirstLine = first}, psColumn = 0, psReserved = psNotesUsed settled, psAdjustment = adjustment, psSetAdjustment = adjustment, psUsed = first, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
-          else let fresh = nextPage cfg settled in Right fresh {psSet = set {csFirstLine = 0}}
+  FRestoreColumns -> Right ((nextPage cfg st) {psSet = psOuter st})
+  -- the set of columns stays up to the next one, and the index goes back to it (root ADR 0717)
+  FSetColumns _ set -> (\s -> s {psOuter = set {csFirstLine = 0}}) <$> switchPhysicalColumns cfg st set
+  FSwitchColumns set -> switchPhysicalColumns cfg st set
   -- a turned figure takes a page with nothing on it, or waits (golem-driver ADR 0034)
   FPageFigure ident labels marks
     | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st -> Right (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks))

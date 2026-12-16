@@ -1,0 +1,2 @@
+error[E04001]: unhandled algebraic effect: expected `<>`, found `<Console>`
+  --> <repl>:3:1

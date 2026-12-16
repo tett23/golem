@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "redline_id": "rl-01937a2b-0000-7000-8000-000000000013",
+  "target_file": "chapters/02.gm",
+  "anchor": {
+    "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+    "byte_range": [
+      31,
+      40
+    ],
+    "cst_path": [],
+    "relative": [
+      0,
+      0
+    ],
+    "prefix": "# 第二章\n\n吾輩はここで",
+    "exact": "始めて",
+    "suffix": "人間というものを見た。\n",
+    "fingerprint": "16fdc123e2e86e524ef394936fed93733057ce3716120487cd01a27e7d38806b",
+    "state": "confirmed"
+  },
+  "author": {
+    "id": "u-editor",
+    "name": "編集者の名前",
+    "role_label": "編集"
+  },
+  "created_at": "2026-12-01T10:00:00+09:00",
+  "kind": "suggestion",
+  "intent": "表記",
+  "assignee": "u-author",
+  "status": "rejected",
+  "thread": [],
+  "suggestion_text": "初めて",
+  "events": [
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000013",
+      "type": "create",
+      "actor": {
+        "id": "u-editor",
+        "name": "編集者の名前",
+        "role_label": "編集"
+      },
+      "at": "2026-12-01T10:00:00+09:00",
+      "parents": [],
+      "change": {
+        "target_file": "chapters/02.gm",
+        "anchor": {
+          "sha256": "41162f7434369fa23328968b112f3003555e9ac47bee3a4ce7ebf1d3ae2c12c8",
+          "byte_range": [
+            31,
+            40
+          ],
+          "cst_path": [],
+          "relative": [
+            0,
+            0
+          ],
+          "prefix": "# 第二章\n\n吾輩はここで",
+          "exact": "始めて",
+          "suffix": "人間というものを見た。\n",
+          "fingerprint": "16fdc123e2e86e524ef394936fed93733057ce3716120487cd01a27e7d38806b",
+          "state": "confirmed"
+        },
+        "author": {
+          "id": "u-editor",
+          "name": "編集者の名前",
+          "role_label": "編集"
+        },
+        "created_at": "2026-12-01T10:00:00+09:00",
+        "kind": "suggestion",
+        "intent": "表記",
+        "assignee": "u-author",
+        "status": "open",
+        "thread": [],
+        "suggestion_text": "初めて"
+      },
+      "id": "1da6f7cac09a6f0acc516fe617cf51c8d46f5c62d49ec5e8ae7e90c4342a5f6c"
+    },
+    {
+      "redline_id": "rl-01937a2b-0000-7000-8000-000000000013",
+      "type": "reject",
+      "actor": {
+        "id": "u-author",
+        "name": "著者の名前",
+        "role_label": "著者"
+      },
+      "at": "2026-12-02T10:00:00+09:00",
+      "parents": [
+        "1da6f7cac09a6f0acc516fe617cf51c8d46f5c62d49ec5e8ae7e90c4342a5f6c"
+      ],
+      "change": {
+        "reason": "原文のまま"
+      },
+      "id": "3dc179f2e5a2dcbff392e5e998b6aa00a169e8786abe3b4153506ada723ac8fa"
+    }
+  ]
+}

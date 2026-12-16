@@ -1,0 +1,9 @@
+import std::Test::Spec
+import std::Test::Assert
+import std::File
+
+readNotes :: Unit -> <Fail, Rand, Trace, File, Dir, Path, Clock, Time, Env> Unit
+readNotes () = shouldBe (File.read "notes.txt") "draft"
+
+effectTests :: TestTree
+effectTests = describe "effects" [it "reads a file" readNotes]

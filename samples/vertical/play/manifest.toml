@@ -1,0 +1,19 @@
+chapters = ["front.gm", "play.gm"]
+
+[metadata]
+id = "urn:uuid:07180000-0000-4000-8000-000000000002"
+title = "最後の当直"
+language = "ja"
+date = 2026-12-15
+
+[[metadata.creators]]
+name = "Claude"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.html]
+[targets.epub]
+[targets.text]

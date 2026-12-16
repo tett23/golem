@@ -1,0 +1,5 @@
+pub empties :: (List Int, List String)
+empties = (none (), none ())
+  where {
+    none _ = []
+  }

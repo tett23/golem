@@ -9,6 +9,7 @@ import CaptionSidenoteIndentSpec (captionSidenoteIndentTests)
 import CaptionSidenoteParagraphsSpec (captionSidenoteParagraphsTests)
 import ChapterNotesSpec
 import CompressedNoteMarksSpec (compressedNoteMarksTests)
+import CrlfSpec (crlfTests)
 import DropCapsSpec (dropCapsTests)
 import EndnotesSpec (endnoteTests)
 import FigureCaptionPlacementSpec qualified
@@ -18,10 +19,12 @@ import FileSpacesSpec (fileSpacesTests)
 import FillDistributeSpec (fillDistributeTests)
 import FitCharactersSpec (fitCharactersTests)
 import FrameAlignSpec (frameAlignTests)
+import FrameLinksSpec (frameLinkTests)
 import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
+import HeadingBoxesSpec (headingBoxesTests)
 import HeadingLevelsSpec (headingLevelsTests)
 import KeepBookPartsSpec qualified
 import KeepOptionsSpec (keepOptionsTests)
@@ -82,6 +85,7 @@ tests =
       lineAdjustmentTests,
       adjustOrderTests,
       boxesTests,
+      headingBoxesTests,
       overflowTests,
       softHyphenTests,
       testGroup "verse (docs/adr ADR 0003)" verseTests,
@@ -104,6 +108,7 @@ tests =
       testGroup "PDF sidenotes (ADR 0006)" sidenoteTests,
       testGroup "text frames (root ADR 0438)" framesTests,
       testGroup "the align of text frames (root ADR 0624)" frameAlignTests,
+      frameLinkTests,
       testGroup "master pages from manuscripts (root ADR 0530)" masterPagesTests,
       testGroup "fit-characters (root ADR 0466)" fitCharactersTests,
       testGroup "root ADR 0491: fill and distribute" fillDistributeTests,
@@ -112,6 +117,7 @@ tests =
       testGroup "the gap around the frames of wrap around (root ADR 0625)" aroundGapTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,
       pageStartsTests,
+      crlfTests,
       pageMapTests,
       testGroup "paragraph separator (docs/adr ADR 0013)" separatorTests,
       testGroup "hard line breaks (docs/adr ADR 0016)" hardBreakTests,

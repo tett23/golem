@@ -792,7 +792,7 @@ headingLimitTests =
               spans = decoded >>= parseEither (mapM headingSpan)
           fmap concat spans @?= Right wanted
     | (scenario, chapters, files, wanted) <- scenarios,
-      (name, mode) <- [("check", CheckOnly), ("build --target html", WriteTargets [TargetHtml])]
+      (name, mode) <- [("check", CheckOnly), ("build --target html", WriteTargets [TargetHtml] False)]
     ]
   where
     two file = [expected file 23 29 5, expected file 46 49 9]
@@ -988,7 +988,7 @@ templateBuildTests =
         forM_ ["html", "epub", "text", "pdf"] $ \t ->
           listDirectory (tmp </> "book/build" </> t) >>= assertBool ("no " <> t <> " output") . not . null
     | (tag, language, templateFont, testFont) <-
-        [ ("ja", [], "NotoSerifJP-Regular.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+        [ ("ja", [], "NotoSerifJP-Regular.otf", "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"),
           ("en", ["--language", "en"], "SourceSerif4-Regular.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")
         ]
     ]

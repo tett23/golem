@@ -67,6 +67,8 @@ docWith steps leaf = go [] steps
       "color" : "swatches" : _ : "plates" : _ -> True
       _ -> False
     arraySiblings ["halftones", _, _, "origin"] = [Text "0pt"]
+    -- the four margins of the galley (root ADR 0662)
+    arraySiblings ["galley", "margin-mm"] = replicate 3 (Integer 20)
     arraySiblings ["gradients", _, key] | key `elem` ["from", "to", "center"] = [Text "0pt"]
     arraySiblings ["gradients", _, "stops"] = [stop 1]
     arraySiblings here = replicate (fromMaybe 1 (bibliographyArrayLength here) - 1) (Text "x")
@@ -144,6 +146,7 @@ sample here node = case (reverse here, node) of
   (_, NArray _) | Just count <- bibliographyArrayLength here -> List (replicate count (Text "x"))
   (k : _, _) | k `elem` ["content", "even", "odd"], "running-head" `elem` here -> Text "title"
   ("cmyk" : _, _) -> cmyk
+  (["margin-mm", "galley"], _) -> List (replicate 4 (Integer 20))
   (["plates", _, "swatches", "color"], _) -> Table (table [("x", Integer 1)])
   (["dpi", _, "halftones"], _) -> Integer 300
   (["origin", _, _, "halftones"], _) -> List [Text "0pt", Text "0pt"]
@@ -291,9 +294,9 @@ tests =
         errorsOf "[character-styles.em]\nkerning = \"x\"\n"
           @?= [("G03021", "kerning の値が正しくありません: x (character-styles.em.kerning)", 2, 11)],
       testCase "the keys of @style-def are those of the schema, in its order" $ do
-        charStyleKeys @?= ["based-on", "font", "size", "color", "synthetic-bold", "synthetic-italic", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "wrap-mark", "no-break", "position", "features", "underline", "strikethrough"]
-        paraStyleKeys @?= ["based-on", "font", "size", "line-breaks", "line-number-interval", "line-pitch", "space-between", "number-title-separator", "title-format", "space-before", "space-after", "align", "indent", "first-line-indent", "end-indent", "aki-set", "keep-with-next", "keep-all-lines", "keep-first-lines", "keep-last-lines", "page-break", "line-adjustment", "stretch-limit", "next-style", "initial-style", "opening-indent", "drop-lines", "drop-gap", "fit-characters", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "border", "border-width", "border-style", "border-radius", "features", "border-sides", "shrink-order", "stretch-order"]
-        regexStyleKeys @?= ["pattern", "style"]
+        charStyleKeys @?= ["based-on", "font", "size", "color", "synthetic-bold", "synthetic-italic", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "wrap-mark", "no-break", "position", "box", "inner-tracking", "box-width", "features", "underline", "strikethrough"]
+        paraStyleKeys @?= ["based-on", "font", "size", "line-breaks", "line-number-interval", "line-pitch", "space-between", "number-title-separator", "title-format", "space-before", "space-after", "align", "indent", "first-line-indent", "end-indent", "aki-set", "kinsoku-set", "keep-with-next", "keep-all-lines", "keep-first-lines", "keep-last-lines", "page-break", "line-adjustment", "stretch-limit", "next-style", "initial-style", "opening-indent", "drop-lines", "drop-gap", "fit-characters", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "border", "border-width", "border-style", "border-radius", "features", "border-sides", "shrink-order", "stretch-order"]
+        regexStyleKeys @?= ["pattern", "style", "box", "box-width"]
         gradientStyleKeys @?= ["kind", "from", "to", "center", "radius", "stops"],
       testCase "the values of line-breaks are those the decoder reads" $
         lineBreaksValues @?= ["join", "keep"],

@@ -7,6 +7,8 @@ module Golem.Typeset.Flow.Geometry
     captionIndentWarnings,
     pageColumnSet,
     indexColumnSet,
+    indexColumnSetAny,
+    namedColumnSet,
     columnSetRects,
     checkedGeometry,
     kentenGlyphDiagnostics,
@@ -35,7 +37,7 @@ import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Pdf qualified as P
 import Golem.Project.Style.Local (LocalStyles (..), withLocalStyles)
-import Golem.Project.Style.Types (Dim (..), FitAnchor, FrameFit (..), Grid (..), IndexStyle (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, fitAnchorFractions, hasBox, paraStyle)
+import Golem.Project.Style.Types (ColumnLayout (..), ColumnSetStyle (..), Dim (..), FitAnchor, FrameFit (..), Grid (..), IndexStyle (..), Page (..), ParaStyleDef (..), Style (..), columnLayout, dimToSp, fitAnchorFractions, hasBox, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Types
@@ -46,7 +48,7 @@ import Golem.Typeset.Fonts
 (G07025), at the top of @fid@. The driver reports them for golem check too.
 -}
 styleLayoutDiagnostics :: FileId -> Bool -> Style -> [LocalStyles] -> [Diagnostic]
-styleLayoutDiagnostics fid marks style locals = either id (\geom -> indentDiagnostics fid style locals geom <> indexDiagnostics fid style geom <> codeMeasureDiagnostics fid style locals geom) (pageGeometry fid marks style)
+styleLayoutDiagnostics fid marks style locals = either id (\geom -> indentDiagnostics fid style locals geom <> indexDiagnostics fid style geom <> columnSetDiagnostics fid style geom <> codeMeasureDiagnostics fid style locals geom) (pageGeometry fid marks style)
 
 {- | Whether indents leave no character of the size @z@ on a line of a
 part of the inner width @w@ (docs/adr/0389): @w@ holds one, and the
@@ -121,15 +123,65 @@ columns @column-gap@ apart, rounded down to sp.
 -}
 indexColumnSet :: Style -> PageGeometry -> Maybe ColumnSet
 indexColumnSet style geom = do
+  set <- indexColumnSetAny style geom
+  if csColumns set == length (pgColumns geom) then Nothing else Just set
+
+{- | The columns of the index of [index] columns (docs/adr ADR 0025),
+whatever the columns of the page: the index compares them with those of
+the set it is in (root ADR 0717).
+-}
+indexColumnSetAny :: Style -> PageGeometry -> Maybe ColumnSet
+indexColumnSetAny style geom = do
   ix <- stIndex style
   -- at most the largest Int (Golem.Project.Style.Types)
   n <- fromIntegral <$> ixColumns ix
-  let ta = pgTypeArea geom
-      w = if pgVertical geom then rectH ta else rectW ta
+  let w = typeAreaWidth geom
       gap = maybe (pageColumnGap style geom) (dimToSp (pgFontSize geom)) (ixColumnGap ix)
-  if n == length (pgColumns geom)
-    then Nothing
-    else Just (ColumnSet n (Sp (unSp (w - fromIntegral (n - 1) * gap) `div` toInteger n)) gap 0)
+  Just (ColumnSet n (Sp (unSp (w - fromIntegral (n - 1) * gap) `div` toInteger n)) gap 0)
+
+-- | W: the width of the type area along the lines, its columns and their gaps without the sidenote column.
+typeAreaWidth :: PageGeometry -> Sp
+typeAreaWidth geom = let ta = pgTypeArea geom in if pgVertical geom then rectH ta else rectW ta
+
+{- | The columns of a set of [column-sets] (root ADR 0717), from line 0:
+a whole number of characters of the grid in each column, the gap widened
+so that the columns reach both edges of the type area ('columnLayout').
+-}
+columnSetOf :: Style -> PageGeometry -> ColumnSetStyle -> ColumnSet
+columnSetOf style geom cs =
+  let fs = pgFontSize geom
+      advance = maybe fs (dimToSp fs) (stPage style >>= pageGrid >>= gridCharacterAdvance)
+      gap = maybe (pageColumnGap style geom) (dimToSp fs) (cssColumnGap cs)
+      ColumnLayout _ m g = columnLayout (typeAreaWidth geom) fs advance (toInteger (cssColumns cs)) gap
+   in ColumnSet (fromIntegral (cssColumns cs)) m g 0
+
+{- | The set of columns of @@columns NAME@ (root ADR 0717), or of the page
+without a name; Nothing for a name [column-sets] does not have.
+-}
+namedColumnSet :: Style -> PageGeometry -> Maybe T.Text -> Maybe ColumnSet
+namedColumnSet style geom = \case
+  Nothing -> Just (pageColumnSet style geom)
+  Just name -> columnSetOf style geom <$> Map.lookup name (stColumnSets style)
+
+{- | G07171: a set of two or more columns of [column-sets] whose measure
+is shorter than 8 characters of the type area's size, and G07001: such a
+set in a book with a sidenote column (root ADR 0717), each at the value
+of its columns.
+-}
+columnSetDiagnostics :: FileId -> Style -> PageGeometry -> [Diagnostic]
+columnSetDiagnostics fid style geom =
+  concat
+    [ [ diagnostic "G07001" Error (mkSpan fid at at) ("段組みの版面には傍注の領域を設けられません: [column-sets." <> name <> "]")
+      | isJust (stSidenotes style)
+      ]
+        <> [ diagnostic "G07171" Error (mkSpan fid at at) ("段組み " <> name <> " の段の行長が足りません。columns を減らすか column-gap を狭めてください")
+           | csMeasure set < 8 * pgFontSize geom
+           ]
+    | (name, cs) <- Map.toList (stColumnSets style),
+      cssColumns cs >= 2,
+      let set = columnSetOf style geom cs
+          at = cssColumnsAt cs
+    ]
 
 {- | G07044: the columns of the index leave 8 characters of the type
 area's size (docs/adr ADR 0025), at the value of [index] columns.
@@ -184,7 +236,7 @@ indentDiagnostics fid style locals geom =
 checkedGeometry :: PdfInput -> Either [Diagnostic] PageGeometry
 checkedGeometry inp = do
   geom <- pageGeometry (piStyleFile inp) (isJust (piMarks inp)) (piStyle inp)
-  case indentDiagnostics (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp)) geom <> indexDiagnostics (piStyleFile inp) (piStyle inp) geom <> codeMeasureDiagnostics (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp)) geom of
+  case indentDiagnostics (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp)) geom <> indexDiagnostics (piStyleFile inp) (piStyle inp) geom <> columnSetDiagnostics (piStyleFile inp) (piStyle inp) geom <> codeMeasureDiagnostics (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp)) geom of
     [] -> Right geom
     ds -> Left ds
 

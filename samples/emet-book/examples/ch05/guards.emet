@@ -1,0 +1,12 @@
+pub classify :: Int -> String
+classify n
+  | n < 0 = "negative"
+  | n == 0 = "zero"
+  | otherwise = "positive"
+
+pub fizz :: Int -> String
+fizz n
+  | n % 15 == 0 = "FizzBuzz"
+  | n % 3 == 0 = "Fizz"
+  | n % 5 == 0 = "Buzz"
+fizz n = String.fromInt n

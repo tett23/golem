@@ -169,12 +169,13 @@ expect "a missing locale fails with GOLEM_REQUIRE_LOCALES=1" 1 "SKIP locale-eucj
 
 # the manuals without their fonts: a tree of the inputs without manual/fonts and manual-dev/fonts
 TREE=$WORK/tree
-mkdir -p "$TREE/scripts" "$TREE/examples/driver" "$TREE/modules/golem-font/test" "$TREE/scripts/manual"
+mkdir -p "$TREE/scripts" "$TREE/examples/driver" "$TREE/samples" "$TREE/modules/golem-font/test" "$TREE/scripts/manual"
 cp -R "$HERE" "$TREE/scripts/env-determinism"
 cp -R "$ROOT/scripts/determinism" "$TREE/scripts/determinism"
 cp "$ROOT/scripts/manual/fetch-fonts.sh" "$ROOT/scripts/manual/build-info.sh" "$TREE/scripts/manual/"
 cp -R "$ROOT/modules/golem-font/test/fonts" "$TREE/modules/golem-font/test/fonts"
-for f in sample tempest kanikosen pd; do cp -R "$ROOT/examples/driver/$f" "$TREE/examples/driver/$f"; done
+for f in sample pd; do cp -R "$ROOT/examples/driver/$f" "$TREE/examples/driver/$f"; done
+for f in tempest kanikosen; do cp -R "$ROOT/samples/$f" "$TREE/samples/$f"; done
 for m in manual manual-dev; do
   mkdir -p "$TREE/$m"
   cp "$ROOT/$m/manifest.toml" "$TREE/$m/"

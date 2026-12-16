@@ -190,6 +190,8 @@ data HtmlConfig = HtmlConfig
     hcCode :: !HtmlCode,
     -- | the rules before and after the headings of each level (golem-driver ADR 0027)
     hcHeadingRules :: !(Map Int (Maybe HtmlRule, Maybe HtmlRule)),
+    -- | the declarations of the box of the headings of each level that has one (root ADR 0720)
+    hcHeadingBoxes :: !(Map Int [Text]),
     -- | the notation of [notes] mark-format: the text of the links of notes (docs/adr/0177)
     hcNoteNotation :: !Notation,
     -- | the notation of [endnotes] mark-format: the text of the links of endnotes (root ADR 0412)
@@ -619,7 +621,7 @@ pageTrees cfg ft book pageBreaks =
 
 -- | The file that HTML and EPUB copy for a figure: its @web@ image, or the figure itself.
 webSource :: Figure -> Text
-webSource f = fromMaybe (figSource f) (figWeb f)
+webSource f = fromMaybe (fromMaybe "" (figureFileSource (figSource f))) (figWeb f)
 
 {- | Where HTML and EPUB put that file: its own path, or for an image a
 plugin made, images/golem-plugin/<SHA-256>.<extension> (docs/adr/0123).
@@ -631,7 +633,7 @@ webOutput source = fromMaybe source (pluginImageOutput source)
 imageAliases :: Book -> Map Text Text
 imageAliases book = snd (foldl' add (Map.empty, Map.empty) sources)
   where
-    sources = [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+    sources = [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
     add maps@(hashes, aliases) source
       | Map.member source aliases = maps
       | Just bytes <- Map.lookup source (bookImages book) =
@@ -656,6 +658,7 @@ allFigures = concatMap go
       FigureBlock _ -> [b]
       -- the figure of a frame (root ADR 0527)
       FrameBlock _ bs -> allFigures bs
+      QuoteBlock bs -> allFigures bs
       BulletList items -> allFigures (concatMap itemBlocks items)
       OrderedList items -> allFigures (concatMap itemBlocks items)
       DefList gs -> allFigures (concat (concatMap dgDefs gs))
@@ -753,6 +756,7 @@ titleNodes = concatMap one
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
+      Boxed _ _ xs -> titleNodes xs
       x -> [textOf (inlineText x)]
 
 {- | The blocks at the top of a document: the block after forced breaks
@@ -906,6 +910,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
+          Boxed _ _ ys -> inner lang ys
           Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
@@ -1078,6 +1083,8 @@ blockHtml c (Block sp lbl blang body) = case body of
   FrameBlock name [Block _ _ _ (FigureBlock f)] -> [el "aside" [("class", "frame frame-" <> name)] [nl, el "img" [("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] [], nl], nl]
   -- a text frame at the place of the command; its position and shape are for the PDF only (root ADR 0438)
   FrameBlock name bs -> [el "aside" [("class", "frame frame-" <> name)] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
+  -- a quote: its paragraphs in a blockquote (root ADR 0696)
+  QuoteBlock bs -> [el "blockquote" [] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -1090,6 +1097,8 @@ blockHtml c (Block sp lbl blang body) = case body of
     [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
+  MathBlock m -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
+  TheoremBlock st _ xs -> [el "p" [("class", "para-" <> styleRefName st)] (inlines c xs), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1258,6 +1267,7 @@ hasCaptions book = any captioned (blocksIn (concatMap docBlocks (bookDocs book))
       OrderedList items -> blocksIn (concat [bs | ListItem _ bs <- items])
       DefList gs -> blocksIn (concat (concat [ds | DefGroup _ ds <- gs]))
       FrameBlock _ bs -> blocksIn bs
+      QuoteBlock bs -> blocksIn bs
       _ -> []
     captioned b = case blockBody b of
       FigureBlock _ -> True
@@ -1552,6 +1562,7 @@ inlineBody c = \case
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
         Distribute _ _ ys -> any containsRuby ys
+        Boxed _ _ ys -> any containsRuby ys
         _ -> False
       -- a run of rubies under kenten, the marks on its readings (root ADR 0511)
       emphasizedRun = \case
@@ -1687,6 +1698,9 @@ inlineBody c = \case
   {- a block in the line as wide as written, the phrase spread over it,
   whether it fits or not (root ADR 0491) -}
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
+  -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
+  Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
+  MathInline _ src _ -> [el "span" [("class", "math-inline")] [textOf src]]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -2185,6 +2199,7 @@ extendedInlineCss book
       Lang _ _ xs -> any hasInline xs
       Resolved _ _ _ xs -> any hasInline xs
       Distribute _ _ xs -> any hasInline xs
+      Boxed _ _ xs -> any hasInline xs
       Note _ _ _ blocks -> any hasBlock blocks
       Sidenote _ _ _ blocks -> any hasBlock blocks
       ChannelItem _ c -> any hasInline (ciBody c)
@@ -2301,6 +2316,8 @@ css cfg book =
       -- the rules of paragraph styles and headings as pseudo-elements (golem-driver ADR 0027)
       <> concat [ruleRules (if name == "body" then "p:not([class])" else "p.ps-" <> name) (hpsRuleBefore ps) (hpsRuleAfter ps) | (name, ps) <- Map.toAscList (hcParaStyles cfg), name /= "code"]
       <> concat [ruleRules ("h" <> tshow l) b a | (l, (b, a)) <- Map.toAscList (hcHeadingRules cfg)]
+      -- the boxes of headings (root ADR 0720)
+      <> [rule ("h" <> tshow l) ds | (l, ds) <- Map.toAscList (hcHeadingBoxes cfg)]
       <> headingStyleRules "" (hcHeadingStyles cfg)
       -- no indent in list items (docs/adr ADR 0006); li p[class] is stronger than p.ps-name
       <> ["li p, li p[class] { padding-inline-start: 0; text-indent: 0; }" | any (uncurry indentRule) (Map.toList (hcParaStyles cfg))]
@@ -2815,6 +2832,7 @@ tableStyleClasses cfg book = nub [n | TableBlock t <- map blockBody (blocksIn (c
       DefList gs -> blocksIn (concat (concat [ds | DefGroup _ ds <- gs]))
       FigureBlock f -> blocksIn (figCaption f)
       FrameBlock _ bs -> blocksIn bs
+      QuoteBlock bs -> blocksIn bs
       _ -> []
 
 {- | The rules of a table style as CSS (root ADR 0526), for the tables a

@@ -309,6 +309,7 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 文法を変えたら生成し直す。
 同じスクリプトが、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）も生成する。
 テストは、二つの文法が同じ入力を受理することを確かめる（[golem-parser ADR 0007](./docs/golem-parser/adr/0007-grammar-label-safety.md)）。
+`%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）も生成し、テストは、二つのパーサーが同じ構文木と構文エラーを返すことを確かめる（[golem-parser ADR 0015](./docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md)）。
 
 ```bash
 scripts/gen-parser.sh
@@ -327,9 +328,13 @@ sh scripts/gen-embedded.sh
 [examples](examples/README.md) から、golem-driver がテストに使うプロジェクトを開ける。
 各プロジェクトは、`manifest.toml` のあるディレクトリを Aleph で開くか、必要なフォントを用意してからそのディレクトリで `golem build` を実行する。
 
+[samples](samples/README.md) には、組版の結果を人が見るための見本の本を置く。
+リリースには、見本の本の PDF をまとめた zip を添える。
+見本の本の一覧と zip の作り方は、[仕様書](docs/specifications.md#組版の見本) にある。
+
 #### パブリックドメインの fixture
 
-テストの fixture の『テンペスト』と『蟹工船』、`examples/driver/pd/` の十冊は、`scripts/fixtures/fetch-public-domain.sh` が原文を取得して作る。
+見本の本の『テンペスト』と『蟹工船』（`samples/tempest/` と `samples/kanikosen/`）と、テストの fixture の `examples/driver/pd/` の十冊は、`scripts/fixtures/fetch-public-domain.sh` が原文を取得して作る。
 原文の変換は `modules/golem-fixtures` の実行ファイル `golem-fixtures` が行う。
 このパッケージはリリースの配布物に入らない（[docs/adr/0023](./docs/adr/0023-fixture-converters-without-python.md)）。
 

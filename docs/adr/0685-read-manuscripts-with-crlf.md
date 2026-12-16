@@ -1,6 +1,6 @@
 # ADR 0685: CRLF の原稿を読み、元のバイト位置を保つ
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
