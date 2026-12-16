@@ -131,5 +131,11 @@ tests =
         render (findings (reverse es) ms) @?= render (findings es ms),
       testCase "the rules read [redlines] severity" $ do
         fmap ruRedlines (parseRules (FileId 0) "[redlines]\nseverity = \"warning\"\n") @?= Right LevelWarning
-        fmap ruRedlines (parseRules (FileId 0) "based-on = \"screen\"\n") @?= Right LevelWarning
+        fmap ruRedlines (parseRules (FileId 0) "based-on = \"screen\"\n") @?= Right LevelWarning,
+      testCase "root_adr0711_i1_unknown_type: an event with a type outside the eleven kinds is G09116" $ do
+        fs <- findingsOf "unknown-type"
+        codesOf fs @?= [("G09116", Just (rl 41))],
+      testCase "root_adr0711_i2_parents: events whose parents do not match the event type are G09116" $ do
+        fs <- findingsOf "bad-parents"
+        codesOf fs @?= [("G09116", Just (rl 42)), ("G09116", Just (rl 43))]
     ]

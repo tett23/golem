@@ -93,5 +93,22 @@ redlinesTests =
         pdf' <- builtBytes tmp TargetPdf
         epub' <- builtBytes tmp TargetEpub
         (null pdf, null epub) @?= (False, False)
-        (pdf', epub') @?= (pdf, epub)
+        (pdf', epub') @?= (pdf, epub),
+      testCase "root_adr0711_i3_other_files: each non-.json file in .golem/redlines/ is one G09116" $ withSystemTempDirectory "golem-redlines" $ \tmp -> do
+        writeProject tmp miniManifest horizontalStyle "本文\n" []
+        let dir = tmp </> ".golem/redlines"
+        createDirectoryIfMissing True dir
+        BS.writeFile (dir </> "a.json.tmp") "tmp"
+        BS.writeFile (dir </> "b.txt") "note"
+        r <- preflightIn tmp
+        redlineCodes (prDiagnostics r) @?= replicate 2 ("G09116", Error),
+      testCase "root_adr0711_i4_reread: running preflight twice reads the updated tickets the second time" $ withSystemTempDirectory "golem-redlines" $ \tmp -> do
+        writeProject tmp miniManifest horizontalStyle "本文\n" []
+        ticketsOf "open-kinds" >>= \ns -> placeTickets "open-kinds" ns tmp
+        first <- preflightIn tmp
+        redlineCodes (prDiagnostics first) @?= replicate 3 ("G09115", Error)
+        removeDirectoryRecursive (tmp </> ".golem/redlines")
+        placeTickets "resolved" ["rl-01937a2b-0000-7000-8000-000000000013.json"] tmp
+        second <- preflightIn tmp
+        redlineCodes (prDiagnostics second) @?= []
     ]
