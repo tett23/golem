@@ -8,6 +8,7 @@ module Golem.Preflight.FontMetrics
   )
 where
 
+import Data.Bifunctor (bimap)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -90,7 +91,7 @@ checkFontMetrics sev sp st byName fe =
                         else
                           let (actW1, actVx, actVy) = Map.findWithDefault (w1Def, 500, vyDef) cid w2Map
                               expW1 = roundMetric6 (egVerticalAdvance g)
-                              (expVx, expVy) = (roundMetric6 (fst (egOrigin g)), roundMetric6 (snd (egOrigin g)))
+                              (expVx, expVy) = bimap roundMetric6 roundMetric6 (egOrigin g)
                            in [ finding "metrics-w2" "縦の送り (W2/DW2) が期待値と一致しません" "W2" cid gid (formatMetric expW1) (formatMetric (roundMetric6 actW1))
                               | expW1 /= roundMetric6 actW1
                               ]

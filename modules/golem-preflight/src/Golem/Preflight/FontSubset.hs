@@ -23,7 +23,7 @@ where
 import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (chr, digitToInt, isHexDigit)
+import Data.Char (chr, digitToInt, isDigit, isHexDigit)
 import Data.Int (Int32)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (sortOn)
@@ -123,7 +123,7 @@ parseDecimal t = case T.uncons t of
         pure (fromIntegral w + fromIntegral f / fromIntegral denom)
       _ -> Nothing
     readDigits d
-      | T.null d || not (T.all (\c -> c >= '0' && c <= '9') d) = Nothing
+      | T.null d || not (T.all isDigit d) = Nothing
       | otherwise = Just (T.foldl' (\acc c -> acc * 10 + toInteger (fromEnum c - fromEnum '0')) 0 d)
 
 decodeStreamObj :: IntMap.IntMap Obj -> Obj -> Maybe ByteString
@@ -312,7 +312,7 @@ execStream objs seen pageNum resObj (st0, probs0) bytes =
       OHex bs -> Just bs
       _ -> Nothing
     splitBe16 bs
-      | BS.length bs `mod` 2 /= 0 = ([], True)
+      | odd (BS.length bs) = ([], True)
       | otherwise = ([fromIntegral (BS.index bs i) `shiftL` 8 .|. fromIntegral (BS.index bs (i + 1)) | i <- [0, 2 .. BS.length bs - 2]], False)
 
 -- | G09113: check subsetted fonts, CID->GID mapping, CFF structures, ToUnicode, and pre-subset expectations (root ADR 0676).
@@ -416,12 +416,12 @@ checkCidToGidMap objs finding _ttBytes mNumGlyphs cidToGid usedCodes mExp =
     Nothing ->
       [finding Violation "cid-to-gid" "CIDFontType2 に CIDToGIDMap がありません" (Just "CIDToGIDMap") Nothing Nothing Nothing Nothing Nothing]
     Just (OName "Identity") ->
-      checkGids (\c -> Just c)
-    Just (o@OStream {}) ->
+      checkGids Just
+    Just o@OStream {} ->
       case decodeStreamObj objs o of
         Nothing -> [finding Unchecked "cid-to-gid" "CIDToGIDMap ストリームを展開できません" (Just "CIDToGIDMap") Nothing Nothing Nothing Nothing Nothing]
         Just mapBytes ->
-          if BS.length mapBytes `mod` 2 /= 0
+          if odd (BS.length mapBytes)
             then [finding Violation "cid-to-gid" "CIDToGIDMap ストリームの長さが奇数です" (Just "CIDToGIDMap") Nothing Nothing Nothing Nothing Nothing]
             else checkGids (\c -> u16 mapBytes (2 * c))
     Just _ ->
@@ -724,7 +724,7 @@ parseHexBytes :: Text -> Maybe ByteString
 parseHexBytes t = do
   inner <- T.stripPrefix "<" t >>= T.stripSuffix ">"
   let clean = T.filter (`notElem` [' ', '\t', '\r', '\n']) inner
-  if T.length clean `mod` 2 /= 0 || not (T.all isHexDigit clean)
+  if odd (T.length clean) || not (T.all isHexDigit clean)
     then Nothing
     else Just (BS.pack (toBytes (T.unpack clean)))
   where
@@ -741,7 +741,7 @@ parseHexInt t = do
 -- | Strict UTF-16BE decoding: rejects odd byte length and unpaired surrogates.
 decodeUtf16BeStrict :: ByteString -> Either Text Text
 decodeUtf16BeStrict bs
-  | BS.length bs `mod` 2 /= 0 = Left "ToUnicode の UTF-16BE の長さが奇数です"
+  | odd (BS.length bs) = Left "ToUnicode の UTF-16BE の長さが奇数です"
   | otherwise = T.pack <$> go 0
   where
     go i
