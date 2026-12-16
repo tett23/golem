@@ -39,6 +39,7 @@ aarch64	azure	golem-test-support-debug-rts-test	10
 aarch64	azure	golem-test-support-par-test	10
 aarch64	azure	golem-test-support-test	62
 aarch64	azure	golem-text-test	10
+aarch64	azure	golem-tikz-test	10
 aarch64	azure	golem-typeset-test	16
 aarch64	azure	golem-unicode-test	10
 aarch64	azure	golem-wasm-test	10
@@ -82,6 +83,7 @@ x86_64	aws	golem-test-support-debug-rts-test	30
 x86_64	aws	golem-test-support-par-test	10
 x86_64	aws	golem-test-support-test	60
 x86_64	aws	golem-text-test	10
+x86_64	aws	golem-tikz-test	10
 x86_64	aws	golem-typeset-test	10
 x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
@@ -125,6 +127,7 @@ x86_64	azure	golem-test-support-debug-rts-test	30
 x86_64	azure	golem-test-support-par-test	10
 x86_64	azure	golem-test-support-test	64
 x86_64	azure	golem-text-test	10
+x86_64	azure	golem-tikz-test	10
 x86_64	azure	golem-typeset-test	12
 x86_64	azure	golem-unicode-test	10
 x86_64	azure	golem-wasm-test	10

@@ -104,6 +104,7 @@ blockLists = concatMap (bodyLists . blockBody)
       FigureBlock figure -> blockLists (figCaption figure)
       FrameBlock _ blocks -> blockLists blocks
       QuoteBlock blocks -> blockLists blocks
+      TheoremBlock _ _ xs -> [xs]
       _ -> []
 
 citationsInlines :: [InlineF r] -> [(SrcSpan, [CiteItem ()])]

@@ -1,6 +1,6 @@
 # ADR 0723: インライン数式の CBOR タグを空いている 37 に移す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

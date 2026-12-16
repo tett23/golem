@@ -45,6 +45,14 @@ newlineSpans source src =
     let DiagnosticCode c = diagCode d
   ]
 
+-- | (code, start, end) of each G05101 of a source.
+numberSpans :: Text -> [(Text, Int, Int)]
+numberSpans src =
+  [ (c, spanStart (diagSpan d), spanEnd (diagSpan d))
+  | d <- numberPeriodLines (FileId 0) (fst (parse (FileId 0) src)),
+    let DiagnosticCode c = diagCode d
+  ]
+
 -- | (code, message) of each diagnostic.
 coded :: [Diagnostic] -> [(Text, Text)]
 coded = map (\d -> let DiagnosticCode c = diagCode d in (c, diagMessage d))
@@ -135,6 +143,47 @@ tests =
         map diagSeverity ds @?= [Warning]
         map (diagSeverity . adjustForProfile Prod) ds @?= [Error]
         coded ds @?= [("G05004", "参照されていないラベルです: b")],
+      testGroup
+        "root ADR 0647: G05101, a line of a paragraph that starts with a number and a period"
+        [ testCase "root ADR 0647 I1: a paragraph that starts with digits, a period and a space is one G05101 there" $ do
+            numberSpans "1. 一つめ\n" @?= [("G05101", 0, 3)]
+            numberSpans "12. 十二\n" @?= [("G05101", 0, 4)],
+          testCase "root ADR 0647 I1: a period not followed by a space, or no digit before it, is no G05101" $ do
+            numberSpans "1.5 倍\n" @?= []
+            numberSpans "1.\n" @?= []
+            numberSpans "1.\n\n次の段落。\n" @?= []
+            numberSpans ". 一つめ\n" @?= []
+            numberSpans "a1. 一つめ\n" @?= []
+            numberSpans "１. 全角の数字\n" @?= []
+            numberSpans "1.\x3000全角の空白\n" @?= []
+            numberSpans "1\\. 逃がした点\n" @?= []
+            numberSpans "第 1. 節\n" @?= [],
+          testCase "root ADR 0647 I1: the list markers are no G05101, a body that starts with a number and a period is one" $ do
+            numberSpans "+ 一つめ\n" @?= []
+            numberSpans "- 一つめ\n" @?= []
+            numberSpans "+ 1. 一つめ\n" @?= [("G05101", 2, 5)]
+            numberSpans "- 1. 一つめ\n" @?= [("G05101", 2, 5)]
+            numberSpans "- a\n  2. b\n" @?= [("G05101", 6, 9)],
+          testCase "root ADR 0647 I1: headings, table cells, code blocks, arguments and commands are no G05101" $ do
+            numberSpans "# 1. はじめに\n" @?= []
+            numberSpans "[code: 1. x] y\n" @?= []
+            numberSpans "| 1. a | b |\n| --- | --- |\n| 2. c | d |\n" @?= []
+            numberSpans "```\n1. x\n```\n" @?= []
+            numberSpans "@figure a.png alt=\"1. x\"\n" @?= [],
+          testCase "root ADR 0647 I1: each line of a paragraph that starts so is one G05101, the others none" $ do
+            numberSpans "1. a\n2. b\n" @?= [("G05101", 0, 3), ("G05101", 5, 8)]
+            numberSpans "前の行\n1. a\n" @?= [("G05101", 10, 13)]
+            numberSpans "前の行 1. a\n" @?= []
+            numberSpans "1. a\n\n2. b\n" @?= [("G05101", 0, 3), ("G05101", 6, 9)],
+          testCase "root ADR 0647 I1: the paragraphs in the bodies of block commands count" $ do
+            numberSpans "@figure a.png alt=x\n  1. キャプション\n" @?= [("G05101", 22, 25)]
+            numberSpans "@style quote\n  1. a\n" @?= [("G05101", 15, 18)],
+          testCase "root ADR 0647 I1: G05101 is a notice with a message on the numbered lists, and lint reports it" $ do
+            let f = FileLint (FileId 0) "a.gm" (fst (parse (FileId 0) "1. a\n")) blankLine usage
+                ds = lint (LintInput [f] Map.empty Set.empty Set.empty)
+            map (\d -> (diagCode d, diagSeverity d)) ds @?= [(DiagnosticCode "G05101", Notice)]
+            map diagMessage ds @?= ["行頭の数とピリオドは番号付きリストになりません。番号付きリストは行頭に「+ 」を書きます"]
+        ],
       testGroup
         "exact diagnostics"
         [ testCase "G05001 is the one character of the newline, with its message" $ do

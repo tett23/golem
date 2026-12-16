@@ -20,6 +20,7 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
+import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
@@ -79,6 +80,7 @@ data Command
   | Inspect FilePath InspectAs
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
+  | Cover FilePath CoverOutput
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportBibtex FilePath FilePath
   | EmetRepl
@@ -269,6 +271,7 @@ commands =
               )
           )
           "外部の原稿と書誌を取り込む"
+        <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -293,6 +296,14 @@ bibtexOptions =
   ImportBibtex
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
+
+coverOptions :: Parser Command
+coverOptions =
+  Cover
+    <$> strArgument (metavar "CONFIG")
+    <*> ( flag' CoverPlanOnly (long "plan" <> help "寸法と加工指定を標準出力に表示する")
+            <|> (CoverFiles <$> strOption (long "output" <> metavar "DIR" <> help "PDF と加工情報を新しいディレクトリに書く"))
+        )
 
 svgOptions :: Parser Command
 svgOptions =
@@ -368,6 +379,7 @@ run = \case
     (infos, ds) <- lintProject profile quiet verbose "."
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
+  Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata

@@ -139,6 +139,13 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       QuoteBlock bs ->
         ["引用の中身は段落の列です" | not (all isParagraph bs)]
           <> concatMap blockErrors bs
+      MathBlock m ->
+        ["ディスプレイ数式の行が空です" | null (mathBlockRows m)]
+          <> concatMap (\r -> spanErrors fileSize (mathRowSpan r) <> ["ディスプレイ数式の列が空です" | null (mathRowCells r)]) (mathBlockRows m)
+      TheoremBlock st _ is ->
+        styleRefErrors (Just st)
+          <> concatMap (inlineErrors fileSize allowed) is
+          <> breakErrors True is
       -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
       PathBlock (PathNumber n) -> ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
       PathBlock (PathDeclared _) -> []
@@ -461,6 +468,7 @@ inlineSpan = \case
   Fill s -> s
   Distribute s _ _ -> s
   Boxed s _ _ -> s
+  MathInline s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

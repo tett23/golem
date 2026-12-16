@@ -464,7 +464,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **改ページの大域の最適化**：改ページは、段落の行分割のような大域の最適化をせず、先頭から順に詰める方式とする。見開きの単位の最適化と段の高さの調整も行わない。これらを扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
-- **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではなく、lint の規則は notice を出さない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
+- **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 - **数式の組版**：数式の組版エンジンを持たないので、数式は画像にして図版として入れる。数式の組版を扱う予定と理由は [docs/roadmap.md](roadmap.md) に書く。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
 - **総ルビ**：全漢字への自動ルビ振りは組み込まない。将来のプラグイン（コンパイル時評価と辞書引き）に委ねる。
@@ -7787,7 +7787,7 @@ notice は、誤りではないが書き手が知っておいたほうがよい�
 notice は終了コードに影響せず、プロファイルで重大度が変わらず、出力のバイト列を変えない。
 notice の重大度は、人が読む形式では `notice`、JSON の形式では `"severity":"notice"` と書き、LSP では `Information` に写す。
 notice のコードは `Golem.Syntax.Diagnostic.noticeCodes` に一箇所で並べ、docs/diagnostics.md の重大度が「お知らせ」のコードと一致することを golem-driver のテストが確かめる。
-lint の規則（G05xxx）は notice を出さない。
+lint の規則（G05xxx）は、誤検知の余地のある規則に限り notice を出す（[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 
 info は notice より下の重大度であり、組版の規則どおりに処理系が行ったことのうち、書き手が知らなくても困らないものの記録を表す（[docs/adr/0104](adr/0104-info-severity.md)）。
 notice と info を分ける基準は、書き手がそれを知る必要があるかどうかである。
@@ -10440,20 +10440,24 @@ HTML と EPUB では、リンクを `<a href="URL">…</a>` にする。
 ## lint
 
 lint の対象は、構文としては正しいが、ほぼ確実に誤りである記述に限る。
+ただし、notice の重大度の規則は、誤りの疑いのある記述まで扱う。
 表記の好み（全角と半角の使い分け、三点リーダー、ダッシュなど）は扱わず、外部の校正ツールに任せる。
 lint の規則はユーザーが変更も追加もできないので、誰もが納得できる規則でなければならない。
 合意の取れない表記の規則は、この条件を満たさない。
 
 同じ理由で、lint の警告は抑制できない。
 規則の設定ファイルも、個別の箇所で警告を止めるコメントも持たない。
-このため、誤検知の余地がある規則は採用しない。
+このため、警告とエラーの規則には、誤検知の余地がある規則を採用しない。
+誤検知の余地はあるが書き手が知っておくべき記述は、notice の重大度の規則にする。
+notice は `silence-notices` と `--no-notices` で抑制できるからである（[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 
-`.gm` の lint の規則は次の四つである。
+`.gm` の lint の規則は次の五つである。
 
 - 段落内の改行の前後がともに欧文の文字である箇所（G05001、エラー）。改行は文字を生まないので、単語が空白なしに連結される。細則は下に書く。
 - 使われていない `@set` 変数（G05002、エラー）。そのファイルの中でも、そのファイルを import するどのファイルからも参照されていない変数を指す。名前を並べて取り込み、名前空間なしで参照した変数は、参照されたと数える。別名を付けて取り込み、別名で参照した変数も、参照されたと数える（[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)）。
 - 使われていない `@import`（G05003、エラー）。名前空間つきの取り込みは、名前空間を使わなければ `@import` の行で報告する。名前を並べた取り込みは、並べた名前のうち使われていないものを、その名前の位置で一つずつ報告する。別名を付けた項目は、別名で使われたかを数え、別名の位置で報告する（[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)）。組み込みのコマンドを上書きした名前の呼び出しも、その名前を使ったと数える（[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)）。
 - 参照されていない `@label`（G05004）。dev のプロファイルでは警告、prod のプロファイルではエラーとする。外部からのリンクの受け口として書きかけの原稿に置いておくラベルは許すが、入稿やデプロイのために組む本に参照されないラベルを残さないためである。
+- 行頭が数とピリオドで始まる段落の行（G05101、notice）。細則は下に書く。
 
 さらに、引数列や式のコメントとの区切りに半角スペースがない一意な境界を G05100 の info として一か所ずつ報告する（[Golem ADR 0339](adr/0339-comments-in-arguments-and-manuscript-expressions.md)）。
 この info は通常の `golem lint` でも表示し、`silence-info` で抑制できる。
@@ -10466,6 +10470,19 @@ G05001 の改行の前後の文字は、言語の仕様が無視する行末と�
 - 改行の様式のファイルの段落とリストの項目の改行は、段落の区切りなので対象にしない。
 - 散文スロットの中の改行は対象にする（[docs/adr/0013](adr/0013-paragraph-separator.md)）。
 - 強制改行（行末の `\`）の改行は、単語をつながないので対象にしない（[docs/adr/0016](adr/0016-hard-line-breaks.md)）。
+
+G05101 は、段落の行か、リストの項目の本文の行の行頭が、一つ以上の半角の数字、`.`、半角の空白の並びで始まる箇所に、一か所ずつ出す（[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
+Golem の番号付きリストは行頭の `+` で項目を始めるが、Markdown に慣れた書き手は `1. ` と書きがちで、その行は段落の字として組まれる。
+段落が `1. ` で始まるのは番号付きリストを意図した場合が多いが、地の文に年号や節の番号を書いた場合もあるので、notice にする。
+対象とする行と、しない行は次のとおりである。
+
+- 段落の最初の行と、段落の中の改行の後の行は対象にする。行頭の、言語が無視する半角の空白とタブは除いて判定する。
+- リストの項目の本文は、`+ ` や `- ` の後の最初の字から数える。
+- 見出し、表のセル、コードブロック、引数の値、インラインのコマンドと式の中は対象にしない。
+- `1.5 倍` のように `.` の後が半角の空白でない行と、`1.` だけの行は対象にしない。
+
+G05101 は `golem lint`、`golem check`、LSP が出し、`golem build` は出さない。
+組んだ出力は変えない。
 
 `.emet` の lint の規則は次の三つで、どれもエラーである（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。
 
@@ -10481,7 +10498,8 @@ G05001 の改行の前後の文字は、言語の仕様が無視する行末と�
 `golem lint` はエラーが一つでもあれば非ゼロで終了し、警告だけなら正常終了する。
 警告は表示されるが、抑制する手段はない。
 `golem lint` は評価と文書の組み立ての diagnostics も出すので、その段階の notice も出る。
-notice は `--no-notices` と `silence-notices` で抑制できるが、lint の規則は notice を出さない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
+notice は `--no-notices` と `silence-notices` で抑制できる。
+lint の規則の警告とエラーは抑制できず、lint の規則が出す notice は G05101 だけである（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 
 ## fmt
 
@@ -12555,6 +12573,13 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 そのため、プラグインと `golem inspect` と Emet の関数に渡る IR は、この要素によって変わらない。
 プラグインの出力にこの要素があれば、不変条件の違反（`解決した参照は文書の組み立てだけが作ります`、G06009）とする。
 プラグインの SDK は、この要素を受け取ることも作ることもないので、この要素を持たない。
+
+インライン数式は `inline-no-ruby` のタグ 37 の `[37, span, source, math-expr]`、ディスプレイ数式は `block-body` のタグ 37 の `[37, source, environment, rows]`、定理の段落は `block-body` のタグ 38 の `[38, style-ref, theorem-head, inlines]` で表す（[root ADR 0700](adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md)、[root ADR 0723](adr/0723-assign-free-cbor-tag-to-inline-math.md)）。
+`math-row` は `[span, source, cells, numbered, tag, label]` であり、`rows` と `cells` はそれぞれ一つ以上の要素を持つ。
+`math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
+`theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
+Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リリースの 9 のままとする。
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
 
@@ -13158,6 +13183,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)） |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |
@@ -13619,6 +13645,25 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+### golem cover
+
+`golem cover` は、本体表紙またはブックカバーの PDF と加工指示を作る（[root ADR 0697](adr/0697-build-book-covers-and-dust-jackets.md)）。
+JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left` または `right` を取る。
+右綴じでは左から表、背、裏を配置し、左綴じでは順を逆にする。
+ブックカバーでは外側に表と裏の袖を配置する。
+`widthMm` と `heightMm` は表と裏それぞれの仕上がり寸法を表す。
+
+`bodyPaper` と `outputPaper` には名前と重さを指定する。
+重さは `grammageGsm` で坪量を表すか、`kg`、`widthMm`、`heightMm`、`sheets` で斤量と基準となる寸法、枚数を表す。
+背を `widthMm` で指定するか、`bodyPages` を二で割って切り上げた枚数に本文用紙の `thicknessMm` を掛けて、`adjustmentMm` を足す。
+
+`trim` は出力用紙の左上からの断裁位置と仕上がり寸法を表す。
+`bleedMm` の塗り足しを加えた範囲は出力用紙に収まる必要がある。
+`--plan` は設定から求めた寸法を JSON で出す。
+`--output` は新しいディレクトリに `cover.pdf` または `jacket.pdf` と `finishing.json` を書く。
+PDF のページボックスには用紙、断裁、塗り足しを記録する。
+外面のグロス PP またはマット PP は加工指示に記録する。
 
 ### golem preflight
 
