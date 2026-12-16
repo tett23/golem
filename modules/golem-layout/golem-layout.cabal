@@ -75,6 +75,7 @@ library
     , golem-unicode
     , template-haskell
     , text               >=2.0  && <2.2
+    , vector             >=0.13 && <0.14
   default-language: GHC2021
 
 test-suite golem-layout-test
@@ -132,6 +133,7 @@ test-suite golem-layout-test
                     KinsokuSetSpec
                     KnuthPlassBrute
                     KnuthPlassReference
+                    KnuthPlassVectorSpec
                     LineBreakEnum
                     LineBreakInvariants
                     LineBreakInvariantsSpec
