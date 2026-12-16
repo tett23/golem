@@ -328,6 +328,8 @@ Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時
 
 元のターゲットが `pages.json` を書く場合は、PDF と同じ名前付きディレクトリに書く。
 前回の成果物を dev で残し、prod で片付ける規則は名前ごとに適用する。
+同じ名前で組み直したときは、前の出力を新しい出力で置き換える。
+Windows で権限の拒否か共有の違反が出たときは、最大 4 回まで 100、200、400、800 ミリ秒の間隔でやり直し、それでも移せないときは前の出力を残して G08123 とする（[root ADR 0715](adr/0715-replace-named-pdf-outputs-on-windows.md)）。
 共有する組版が成功していれば、ある名前の書き出しに失敗しても、ほかの出力の書き出しを続ける。
 書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
 `golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
@@ -465,7 +467,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **改ページの大域の最適化**：改ページは、段落の行分割のような大域の最適化をせず、先頭から順に詰める方式とする。見開きの単位の最適化と段の高さの調整も行わない。これらを扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
-- **数式の組版**：数式の組版エンジンを持たないので、数式は画像にして図版として入れる。数式の組版を扱う予定と理由は [docs/roadmap.md](roadmap.md) に書く。
+- **数式の組版**：`[syntax] math = true` のプロジェクトに限り、組み込みの TeX サブセット数式（`$…$` と `math` コードブロック）と `tikz` コードブロックを有効にする（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。既定値（`false`）では `$` を文字として、また `math` と `tikz` を通常のコードブロックとして扱う。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
 - **総ルビ**：全漢字への自動ルビ振りは組み込まない。将来のプラグイン（コンパイル時評価と辞書引き）に委ねる。
 
@@ -9571,7 +9573,7 @@ dev で PDF だけを組むためのものなので、`--profile prod` と併用
 
 - そのマスターページの `frames`（引き継いだものを含む）に挙げたフレームである。挙げていなければ、`style.toml` では `body-frame` の値の位置に G03318 とし、マニフェストでは、`@master` で切り替えていないページのマスターページの `frames` と照らして、章の項目ごとにマニフェストの先頭に G03319 とする。
 - 矩形のフレームである（違えば G03320）。
-- 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と等しい（違えば G03321）。行の分け方はページを決める前に行うので、ページごとに行長を変えられない。
+- 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と 0.01 mm（1858 sp）未満の差で等しい（差が 1858 sp 以上なら G03321、[root ADR 0714](adr/0714-compare-master-frame-measures-to-a-hundredth-of-a-millimetre.md)）。等しいとみなした場合も、組版には版面の行長を使う。
 - `text` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
 - 行の進む向きの長さが、`[page.grid]` の文字の大きさ以上である（短ければ G03323）。
 
@@ -9580,8 +9582,11 @@ G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位�
 
 マスターフレームの位置と、行の進む向きの長さは、版面と違ってよい。
 段は、版面と同じ段数と段間で、マスターフレームを分ける。
-行の進む向きの長さを E、版面の行送りを P、`[page.grid]` の文字の大きさを F とすると、そのページの各段の行数は `floor((E − F) ÷ P) + 1` とする。
+行の進む向きの長さを E、版面の行送りを P、`[page.grid]` の文字の大きさを F とすると、そのページの版面の行数 L は `floor((E − F) ÷ P) + 1` とする。
 これは、版面の段の長さ `(L − 1) × P + F` が E 以下になる最大の L である。
+格子への配置では、この L が各段に収まる行の数になる。
+自由な配置では、この L から決めた段の長さ `(L − 1) × P + F` に行ボックスの全長を収める（[root ADR 0712](adr/0712-lines-of-master-frames-in-the-free-alignment.md)）。
+すべての行の行送りが P のとき、収まる行の数は `floor(((L − 1) × P + F) ÷ P)` となる。
 ページは、各ページの最初の行より前にある最も近い `@master`（「柱とノンブル」の節）で決まるマスターフレームの行数で分ける。
 `@master` も `body-frame` も無い本のページの分け方は、この節の前と変わらない。
 
@@ -12618,7 +12623,10 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
 `manifest.toml` の `[syntax]` に真偽値の `math`（既定値 `false`）を置き、`true` のプロジェクトでは CLI、フォーマッター、LSP が同じ有効状態で散文の `$…$` と `math` の囲みを数式として読み、`tikz` の囲みを図版として扱う（[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。
 `golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
+`$` を数式の区切りとして読むのは段落、リスト項目、表のセル、キャプション、見出しの文字とインラインコマンドの散文スロットに限られ、`[code: …]`、文字列引数、ルビの読み、索引の語と読み、属性値、通常のコードブロック内では文字の `$` として扱う（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
+展開深さの上限は 64 とし、構文と評価のエラーには G02800〜G02818 を割り当てる。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。
@@ -13683,13 +13691,22 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 `publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
 `files` には、解決した資源のファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
 オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
-日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
-[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。
+日付と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
+出版プロファイルの隣またはプロジェクトのルートに `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）があるときは、そのロック（版 1、九つの必須ツール、ソースと配布物の SHA-256 形式、`source-only` と `artifacts` の整合）を検査し、違反があれば G03422 で組版を止める。
+検査を通ったときは、検査用ロックの SHA-256（最終ロックの `verification-sha256`、無ければ検査用ロック自身の SHA-256）を `publication.lock.json` の `suiteSha256` に記録する。
+`suite.lock.toml` のソースハッシュは、コミットツリーの相対パスを UTF-8 順に並べ、各エントリの 6 桁八進モード、パス、内容それぞれに 64 ビットビッグエンディアンの長さを前置して連結したバイト列の SHA-256 とする。
 
 `publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+#### 出版 CI イメージの共通実行手順
+
+公式の出版 CI イメージ（[root ADR 0677](adr/0677-publication-ci-image.md)）の共通実行部 `scripts/publication/run.sh`（`docker/publication/Dockerfile` の既定エントリポイント）は、入力ディレクトリ（既定 `/book`）と出力ディレクトリ（既定 `/out`）を受け取り、入力と出力の重なりやシンボリックリンクによる領域外参照を拒否したうえで、一時作業領域に安全な入力だけを複製する。
+実行部は、`golem build --publication <file> --target pdf --target epub --format json`、校正（`panini` が導入されている場合）、`golem preflight --publication <file> --format json` を独立した工程として実行し、相対パスのみかつ時刻や一時パスを含まない `report.json`、各工程の JSON、成果物を `/out` に書き出す。
+いずれかの工程が失敗または必須出力が欠落した場合でも、得られた diagnostic JSON はすべて `/out` に残し、`publishable` を `false` として非零で終了する。
+GitHub Actions 用の書き出しテンプレートは `scripts/publication/publication.yml.tmpl` に置き、すべてのアクションを完全なコミット SHA で固定する。
 
 ### golem cover
 
@@ -13792,6 +13809,8 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `stroke-weight`（細すぎる線） | G09018 | off | warning（0.1mm 未満） |
 | `font-embedding`（埋め込んでいないフォント） | G09019 | error | error |
 | `font-tables`（壊れたフォントの表） | G09112 | warning | error |
+| `font-subset`（埋め込みフォントの対応） | G09113 | warning | error |
+| `font-metrics`（フォントの寸法の照合） | G09114 | warning | error |
 | `spot-colors`（特色の色空間） | G09020 | off | error |
 | `cmy-plates`（C、M、Y の版に出る色） | G09021 | off | off |
 | `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
@@ -13819,6 +13838,10 @@ TrueType の輪郭では、`loca` の項目の数、位置が減らないこと�
 組版が止まって PDF を作れないときは、検査を `skipped-checks` に載せる。
 埋め込み自体の欠落は G09019 が報告し、PDF/X-4 の検査の判定は変えない。
 検査の有無で PDF のバイト列は変わらない。
+
+`font-subset`（G09113）と `font-metrics`（G09114）の検査も同じく `print` で error、`basic` と `screen` で warning、`none` で off である（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+`font-subset` は最終 PDF のページと Form XObject から使用コードを集め、`FontFile2`（TrueType サブセットの `head`、`hhea`、`hmtx`、`maxp`、`loca`、`glyf`）と `FontFile3`（裸の CFF の `CIDFontType0C`）、`CIDToGIDMap`、および `ToUnicode` CMap（`ActualText` が代表する範囲を除く）を照合する。
+`font-metrics` は組版時の期待寸法と PDF の `W`、`DW`、`W2`、`DW2` を丸め後に照合し、合成フォントや外字で元の根拠がない場合は合成前との比較だけを未検査として報告する。
 
 #### 赤字の検査
 
