@@ -503,7 +503,7 @@ encodeBlock (Block sp lbl blang body) = do
       AdjustLines n -> con "AdjustLines" [int n]
       ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
     mathRowR (MathRow s src cells num tag rowLbl) =
-      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing, False))
 
 mathExprR :: MathExpr -> Result
 mathExprR = \case
