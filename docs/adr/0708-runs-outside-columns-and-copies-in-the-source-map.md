@@ -1,6 +1,6 @@
 # ADR 0708: 対応表の段の外の run と、もう一度描いた run の役割を決める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

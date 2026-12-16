@@ -166,6 +166,8 @@ sample here node = case (reverse here, node) of
   -- an OpenType feature (docs/adr/0268)
   ("features" : _, _) -> List [Text "smcp"]
   ("match" : "[]" : "unicode-fonts" : _, _) -> List [Text "gc=P"]
+  -- pinned SHA-256 digests (root ADR 0718)
+  (k : _, _) | k `elem` ["ja-sha256", "latin-sha256", "sha256"] -> Text (T.replicate 64 "0")
   -- the path data of a text frame (root ADR 0438)
   ("path" : _ : "frames" : _, _) -> Text "M 0 0 L 1 0 L 1 1 Z"
   -- the path data of a path (root ADR 0525)

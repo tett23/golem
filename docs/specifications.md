@@ -6880,6 +6880,16 @@ CSS の `text-orientation` の既定の `mixed` では、閲覧環境が字ご�
 横組みの本は絵文字を囲まず、この規則も書かない。
 絵文字のフォントは同梱せず、閲覧環境に任せる。
 
+### フォントの版とハッシュの固定
+
+`[fonts.<役割>]` には、任意の欄として `ja-sha256`、`latin-sha256`、`ja-version`、`latin-version` を書ける（[root ADR 0718](adr/0718-carry-the-requested-font-in-missing-font-diagnostics.md)）。
+`unicode-fonts` の各要素にも、同じく `sha256` と `version` を書ける。
+
+- `*-sha256` と `sha256`: フォントのファイルの SHA-256 を 64 桁の小文字の 16 進の文字列で書く。形式が合わない場合は `style.toml` のエラー（G03006）になる。ファイルを読み込むときに SHA-256 を計算し、一致しなければ G08021 のエラーで停止する。
+- `*-version` と `version`: 取得先での版の名前を書く文字列で、Golem は中身を解釈しない。
+
+フォントのファイルが無く G03010 または G08002 を出すときは、足りないフォントごとに、そのパスを書いた値の位置で報告し、構造化した事実（`facts`）に `path`、`role`、`script`（`ja`、`latin`、`unicode` のどれか）と、書かれていれば `instance`、`version`、`sha256` をすべて文字列で持つ。
+
 ### フォントのライセンスの文書
 
 `fonts = "embed"` の HTML と EPUB は、写したフォントごとに、そのライセンスの文書を `fonts/` に添える（[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。
@@ -9110,10 +9120,20 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 
 - `id`：0 からの通番である。
 - `page`：1 からのページの番号である。
-- `column`：1 からの段の番号である。段の外の柱、ノンブル、傍注、フレームの行では `null` とする。
+- `column`：`Nat | null` であり、1 からの段の番号か、段に属さない柱、ノンブル、傍注、テキストフレームの行では `null` とする（[root ADR 0708](adr/0708-runs-outside-columns-and-copies-in-the-source-map.md)）。各ページでは、段に属す run を先に並べ、段に属さない run をその後に置く。
 - `lineId`：本文の run を持つ行に、その最初の本文の run の順に 0 から振った番号である。本文でない run では `null` とする。同じ `lineId` の run の矩形をまとめると、行の位置になる。
 - `rect`：クラスタの字形の仮想ボディを送りの方向に並べた矩形である。送りの方向の長さは送り幅の和であり、送りに直交する方向は、横組みではベースラインの 0.12 em 下からの 1 em、縦組みでは中心線の左右に 1/2 em ずつである。座標の取り方はページの矩形と同じである。
-- `role`：クラスタの種類である。ルビの読みと圏点は `ruby`、表の見出し行を後のページにもう一度描いたものと目次の行は `copy`、柱とノンブルと原稿に由来しない字は `generated`、ほかは `body` とする。
+- `role`：クラスタの種類であり、`body`、`ruby`、`copy`、`generated` のいずれかとする（[root ADR 0708](adr/0708-runs-outside-columns-and-copies-in-the-source-map.md)）。次の順で最初に当てはまる役割を選ぶ。
+
+  | run | 役割 |
+  |---|---|
+  | 柱、ノンブル | `generated` |
+  | ルビの読み、圏点 | `ruby` |
+  | 表の見出し行を後のページにもう一度描いたもの、目次の行 | `copy` |
+  | 原稿の出典を持たないもの | `generated` |
+  | それ以外 | `body` |
+
+  `copy` の run は、原稿の位置を持つが、`firstRunByColumn`、`starts`、`pageStart` の起点にはしない。
 - `sources`：クラスタの字の原稿の位置を、原稿の順に並べる。要素は、原稿の名前（`file`）と、始まり（`start`）と終わり（`end`）の位置である。位置は、改行の変換前の UTF-8 のバイト位置（`byte`）と、0 から数えた行（`line`）と UTF-16 の列（`column`）を持つ。原稿の改行は LF か CRLF であり、CRLF は二バイトで一つの改行として行を進め、その直後を次の行の列 0 とする（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。隣り合う字の位置は一つにまとめるので、合字と縦中横は構成する字の範囲を一つ持つ。見出しの番号、箇条書きの記号、注の印のように原稿に由来しない字の `sources` は空である。
 
 字の原稿の位置は、評価の前から字ごとに持った原文の位置（[root ADR 0663](adr/0663-layout-source-map.md)）を、行分割と描画を通して運んだものである。

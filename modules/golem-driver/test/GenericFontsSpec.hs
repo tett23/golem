@@ -206,12 +206,12 @@ genericFontsTests =
       withProjectOf (manifestOf "[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n") (horizontalStyle <> "\n[fonts.body]\nja = \"../fonts/a.otf\"\n") [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
         map diagCode (brDiagnostics r) @?= [DiagnosticCode "G03279"],
-    testCase "root ADR 0423 I5: with fonts = \"embed\", each missing font is one G03010 as before" $
+    testCase "root ADR 0423 I5: with fonts = \"embed\", each missing font entry is one G03010 (root ADR 0718)" $
       withFontProject (Just "embed") Nothing Nothing [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
         sort [(diagMessage d, diagSeverity d) | d <- brDiagnostics r, diagCode d == DiagnosticCode "G03010"]
-          @?= [("フォントのファイルがないので、HTML と EPUB に同梱しません: fonts/" <> f, Warning) | f <- ["b.otf", "h.otf", "w.otf"]]
-        map diagCode (brDiagnostics r) @?= replicate 3 (DiagnosticCode "G03010"),
+          @?= [("フォントのファイルがないので、HTML と EPUB に同梱しません: fonts/" <> f, Warning) | f <- ["b.otf", "h.otf", "h.otf", "w.otf"]]
+        map diagCode (brDiagnostics r) @?= replicate 4 (DiagnosticCode "G03010"),
     testCase "root ADR 0423 I6: fonts and generic-family do not change the PDF" $ do
       let pdfOf fonts generic = withProjectOf (manifestOf ("[targets.pdf]\n\n" <> targetsWith fonts)) (fontStyle generic generic) fakeFontFiles $ \tmp -> do
             r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
