@@ -8,7 +8,8 @@
 # row; the type area is not used. The type area is as wide as those frames
 # (G03321): 25 characters of 28Q, the largest size of the résumés, which the
 # frames write as 25zw of the paragraph style measure. In the free alignment
-# a frame E high takes floor((E - 7 mm) / 8 mm) lines, so p1-body (20 rows)
+# (root ADR 0712), a frame E high takes floor(((L - 1) * 8 mm + 7 mm) / 8 mm)
+# lines where L = floor((E - 7 mm) / 8 mm) + 1, so p1-body (20 rows)
 # and p2-body (12 rows) reach 7 mm below their last rows; they draw nothing.
 
 [page]
