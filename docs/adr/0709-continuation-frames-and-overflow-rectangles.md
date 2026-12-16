@@ -1,6 +1,6 @@
 # ADR 0709: 続きのフレームの組み方と、あふれの事実の矩形の座標を決める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

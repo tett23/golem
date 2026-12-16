@@ -5,6 +5,7 @@ import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
 import ColourGlyphSpec (colourGlyphTests)
 import DakutenSpec (dakutenTests)
+import DrawGlyphSpec (drawGlyphTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -87,6 +88,7 @@ tests =
       testGroup "the align of the lines of text frames (root ADR 0624)" frameAlignTests,
       unicodeFontTests,
       dakutenTests,
+      drawGlyphTests,
       fontMetricsTests,
       colourGlyphTests,
       flattenTests,

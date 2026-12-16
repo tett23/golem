@@ -104,7 +104,7 @@ inlinesIn bs = concat [is | Block _ _ _ (Paragraph _ is) <- bs]
 glyphStarts :: D.ResolvedDrawing -> [(Rational, Rational)]
 glyphStarts = \case
   D.Drawing _ _ _ items -> [p | D.Path _ _ (D.MoveTo p : _) <- items]
-  D.Program {} -> []
+  D.PdfProgram {} -> []
 
 kaomojiAaEmojiTests :: TestTree
 kaomojiAaEmojiTests =

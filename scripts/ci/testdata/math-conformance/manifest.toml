@@ -1,0 +1,22 @@
+# Math fixture for PDF/A-2a, PDF/UA-1 (veraPDF), and EPUB (epubcheck) (root ADR 0643).
+chapters = ["ch01.gm", "ch02.gm"]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000643"
+title = "数式の組版と出力"
+language = "ja"
+date = 2026-12-17
+
+[[metadata.creators]]
+name = "Golem"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[syntax]
+math = true
+
+[targets.pdf]
+
+[targets.epub]

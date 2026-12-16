@@ -63,7 +63,7 @@ wideSvg = [("images/wide.svg", TE.encodeUtf8 "<svg xmlns=\"http://www.w3.org/200
 without the chapter: the test sources have no chapter heading.
 -}
 numbered :: BS.ByteString
-numbered = horizontalStyle <> "\n[figures]\nnumber = \"F{n}\"\n\n[tables]\nnumber = \"T{n}\"\n\n[code]\nnumber = \"L{n}\"\n"
+numbered = horizontalStyle <> "\n[figures]\nnumber = \"F{n}\"\ncaption-align = \"start\"\n\n[tables]\nnumber = \"T{n}\"\n\n[code]\nnumber = \"L{n}\"\n"
 
 -- | numbered with another number of characters and of lines.
 gridOf :: Int -> Int -> BS.ByteString

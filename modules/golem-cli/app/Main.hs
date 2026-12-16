@@ -2,7 +2,7 @@
 module Main (main) where
 
 import AozoraImport qualified
-import Control.Exception (IOException, bracketOnError, evaluate, finally, try)
+import Control.Exception (IOException, SomeException, bracketOnError, evaluate, finally, try)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseMaybe)
@@ -12,7 +12,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit, isSpace, toLower)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
-import Data.Either (partitionEithers, rights)
+import Data.Either (fromRight, partitionEithers, rights)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
@@ -25,8 +25,10 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
+import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Cli.Migrate (listRules, migrateCommand)
+import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
@@ -39,12 +41,11 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Fmt (FormatResult (..), formatTable, preprocess)
-import Golem.Fmt qualified as Fmt
+import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
-import Golem.Parser (parseAst, parseFile)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parseAst, parseFile)
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
@@ -66,7 +67,7 @@ import Options.Applicative.Extra (helperWith)
 import Repl qualified
 import Specimen qualified
 import Stats (printStats)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute, removeFile, renameFile)
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, getCurrentDirectory, makeAbsolute, pathIsSymbolicLink, removeFile, renameFile)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
@@ -79,7 +80,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath)
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath]
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -89,6 +90,7 @@ data Command
   | Inspect FilePath InspectAs
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
+  | Cover FilePath CoverOutput
   | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportMarkdown FilePath FilePath
@@ -272,7 +274,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く"))) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
@@ -299,6 +301,7 @@ commands =
               )
           )
           "外部の原稿と書誌を取り込む"
+        <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -352,6 +355,14 @@ bibtexOptions =
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
 
+coverOptions :: Parser Command
+coverOptions =
+  Cover
+    <$> strArgument (metavar "CONFIG")
+    <*> ( flag' CoverPlanOnly (long "plan" <> help "寸法と加工指定を標準出力に表示する")
+            <|> (CoverFiles <$> strOption (long "output" <> metavar "DIR" <> help "PDF と加工情報を新しいディレクトリに書く"))
+        )
+
 aozoraOptions :: Parser Command
 aozoraOptions =
   ImportAozora
@@ -396,19 +407,24 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley timingsArgs
     | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
-    | (True, shown, file) <- galley -> withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file)}) "." (WriteTargets [] False) profile marks quiet verbose
-    | snapshot -> buildSnapshot tgs profile marks quiet verbose fmt sourceMap
-    | otherwise -> case (approved, stage) of
-        (False, Nothing) -> do
-          enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
-          if enabled
-            then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose})
-            else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-        (True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
-        _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
+    | otherwise ->
+        validateTimingsPath timingsArgs >>= \case
+          Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
+          Right timingsPath ->
+            case (galley, snapshot, approved, stage) of
+              ((True, shown, file), _, _, _) -> withTimings profile timingsPath $ \obs ->
+                withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file), optTimings = obs}) "." (WriteTargets [] False) profile marks quiet verbose
+              (_, True, _, _) -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
+              (_, _, False, Nothing) -> withTimings profile timingsPath $ \obs -> do
+                enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
+                if enabled
+                  then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optTimings = obs})
+                  else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
+              _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules target marks fmt publication
@@ -429,6 +445,7 @@ run = \case
   Fmt check files -> formatFiles check files
   Migrate _ _ True _ -> listRules
   Migrate rules check False files -> migrateCommand putHuman rules check files
+  Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   ImportMarkdown input output -> MarkdownImport.run putHuman input output
   ImportBibtex input output -> BibtexImport.run input output
@@ -740,15 +757,62 @@ in dev that reads the unsaved files of standard input before the disk
 fact revision. With prod, or with targets other than --target pdf alone,
 it is refused: 2; a snapshot that cannot be read is 1.
 -}
-buildSnapshot :: [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
-buildSnapshot tgs profile marks quiet verbose fmt sourceMap
+
+-- | Validate the path of @--timings FILE@ before the build starts (root ADR 0683).
+validateTimingsPath :: [FilePath] -> IO (Either T.Text (Maybe FilePath))
+validateTimingsPath = \case
+  [] -> pure (Right Nothing)
+  _ : _ : _ -> pure (Left "--timings は一度だけ指定できます")
+  [""] -> pure (Left "--timings には空でないファイルパスを指定してください")
+  ["-"] -> pure (Left "--timings には - を指定できません")
+  [raw] -> do
+    absPath <- makeAbsolute raw
+    let parentDir = takeDirectory absPath
+    parentExists <- doesDirectoryExist parentDir
+    if not parentExists
+      then pure (Left "計測ファイルの親ディレクトリが存在しません")
+      else do
+        projRoot <- canonicalizePath "."
+        realParent <- canonicalizePath parentDir
+        if splitDirectories projRoot `isPrefixOf` splitDirectories realParent
+          then pure (Left "計測ファイルはプロジェクトの外に指定してください")
+          else do
+            exists <- doesPathExist absPath
+            isLink <- fromRight False <$> (try (pathIsSymbolicLink absPath) :: IO (Either SomeException Bool))
+            if exists || isLink
+              then pure (Left "計測ファイルの出力先に既存のファイルまたはリンクがあります")
+              else pure (Right (Just absPath))
+
+-- | Run a build action with optional timings profiling and publish the report exclusively (root ADR 0683).
+withTimings :: Profile -> Maybe FilePath -> (Maybe TimingsObserver -> IO ExitCode) -> IO ExitCode
+withTimings _ Nothing k = k Nothing
+withTimings profile (Just outPath) k = do
+  session <- startTimingsSession realTimingsClock
+  exitCode <- k (Just (observerOfSession session))
+  let resultTag = if exitCode == ExitSuccess then ResultOk else ResultError
+      profileName = case profile of Dev -> "dev"; Prod -> "prod"
+  reportResult <- finishTimingsSession session golemVersion profileName resultTag
+  case reportResult of
+    Left why -> do
+      TIO.hPutStrLn stderr ("golem build: " <> why)
+      pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
+    Right rep -> do
+      written <- try (writeNew outPath (BL.toStrict (encodeTimingsReport rep))) :: IO (Either SomeException ())
+      case written of
+        Right () -> pure exitCode
+        Left err -> do
+          TIO.hPutStrLn stderr ("golem build: 計測ファイルを書けません: " <> T.pack (takeWhile (/= '\n') (show err)))
+          pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
+
+buildSnapshot :: Profile -> Maybe FilePath -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
+buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
   | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
   | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
   | otherwise =
       BS.getContents >>= \bytes -> case parseSnapshot bytes of
         Left why -> refuse 1 why
-        Right snap -> do
-          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+        Right snap -> withTimings profile timingsPath $ \obs -> do
+          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
           report fmt r {brDiagnostics = map revision (brDiagnostics r)}
   where
@@ -924,8 +988,12 @@ formatFiles check files0 = do
   case files of
     Nothing -> pure (ExitFailure 1)
     Just fs -> do
+      opts <-
+        loadProjectWith (diskFiles ".") Map.empty "." >>= \case
+          Right p -> pure (ParserOptions (manifestSyntaxMath (projectManifest p)))
+          Left _ -> pure defaultParserOptions
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
-      results <- mapM (uncurry one) fs
+      results <- mapM (uncurry (one opts)) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
   where
     -- a file given is a table file by its extension (docs/adr/0186)
@@ -933,22 +1001,22 @@ formatFiles check files0 = do
       | map toLower (takeExtension path) `elem` [".csv", ".tsv"] = FmtTable
       | otherwise = FmtSource
     -- a file that is not there is G03002, and the others are formatted (golem-cli ADR 0007)
-    one path kind =
+    one opts path kind =
       readArgument path >>= \case
         Nothing -> missingArgument path >> pure False
         Just bytes -> case TE.decodeUtf8' bytes of
           Left _ -> TIO.hPutStrLn stderr (T.pack path <> ": UTF-8 として読めないため整形しません") >> pure False
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
-            FmtSource -> formatOne path bytes src
-    formatOne path bytes src
+            FmtSource -> formatOne opts path bytes src
+    formatOne opts path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case Fmt.format src of
+      | otherwise = case formatWithOptions opts src of
           Unformattable ds -> do
             let fid = FileId 0
                 (_, cst, _) = parseAst fid src

@@ -26,7 +26,7 @@ styleSchema =
   NTable
     [ ("values", NTable [("length", NNamed Nothing dim), ("aki", NNamed Nothing str), ("count", NNamed Nothing int)]),
       ("page", pageNode),
-      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("ipa", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str), ("ipa-license", str), ("ja-embedding", fontEmbeddingNode), ("latin-embedding", fontEmbeddingNode), ("unicode-fonts", NArray (NTable [("match", NArray str), ("font", str)])), ("display-name", str)])),
+      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("ipa", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str), ("ipa-license", str), ("ja-sha256", str), ("latin-sha256", str), ("ja-version", str), ("latin-version", str), ("ja-embedding", fontEmbeddingNode), ("latin-embedding", fontEmbeddingNode), ("unicode-fonts", NArray (NTable [("match", NArray str), ("font", str), ("sha256", str), ("version", str)])), ("display-name", str)])),
       ("character-styles", NNamed (Just CharStyles) charStyleNode),
       ("paragraph-styles", NNamed (Just ParaStyles) paraStyleNode),
       ("bibliography", BibParser.bibliographySchema),
@@ -50,9 +50,11 @@ styleSchema =
           ]
       ),
       ("sidenotes", NTable [("side", enum sideValues), ("width", dim), ("gap", dim), ("font", NRejected), ("size", NRejected), ("marker", enum markerValues), ("marker-style", ref CharStyles)]),
-      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str)]),
+      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str), ("align", enum figureCaptionAlignValues), ("space-before", NEither [int, dim]), ("space-after", NEither [int, dim])]),
+      ("theorems", NNamed (Just ParaStyles) (NTable [("name", str), ("counter", str), ("numbered", bool), ("number", str), ("name-style", ref CharStyles), ("qed", bool)])),
+      ("math", NTable [("number", str), ("macros", NNamed Nothing str)]),
       ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
-      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles)]),
+      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles), ("keep-first-rows", int), ("keep-last-rows", int)]),
       ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int)])),
       ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) swatchNode)]),
       ("masters", NNamed (Just Masters) masterNode),
@@ -74,6 +76,8 @@ styleSchema =
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
+      -- the named sets of columns (root ADR 0717)
+      ("column-sets", NNamed Nothing (NTable [("columns", int), ("column-gap", dim)])),
       ("code", codeNode),
       -- the format of the galley alone (root ADR 0662)
       ("galley", NTable [("paper", enum (map fst pageSizes)), ("writing-mode", enum ["horizontal", "vertical"]), ("columns", int), ("font-size-pt", numberNode), ("line-height-pt", numberNode), ("margin-mm", NArray numberNode), ("redline-width-mm", numberNode), ("redline-gap-mm", numberNode)]),

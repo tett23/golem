@@ -87,6 +87,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               <> case c of
                 NeedLines n | n < 1 -> ["@need-lines の行数は 1 以上です"]
                 AdjustLines 0 -> ["@page-lines の増減は 0 でない整数です"]
+                ColumnSwitch (Just name) | not (frameName name) -> ["段組みの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name]
                 _ -> []
         -- blank lines likewise, at least one (docs/adr ADR 0046)
         BlankLines n ->
@@ -165,6 +166,14 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
             at ["引用の中身は段落の列です" | not (all isParagraph bs)]
               <> concatMap blockErrors bs
           MasterBlock name -> at ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
+          MathBlock m ->
+            at
+              ( ["ディスプレイ数式の行が空です" | null (mathBlockRows m)]
+                  <> concatMap (\r -> spanErrors fileSize (mathRowSpan r) <> ["ディスプレイ数式の列が空です" | null (mathRowCells r)]) (mathBlockRows m)
+              )
+          TheoremBlock st _ is ->
+            at (styleRefErrors (Just st) <> breakErrors True is)
+              <> concatMap (inlineErrors fileSize allowed) is
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
@@ -530,6 +539,7 @@ inlineSpan = \case
   HideInline s _ -> s
   Distribute s _ _ -> s
   Boxed s _ _ -> s
+  MathInline s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

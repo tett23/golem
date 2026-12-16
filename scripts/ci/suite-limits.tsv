@@ -27,6 +27,7 @@ aarch64	azure	golem-length-test	10
 aarch64	azure	golem-lint-test	10
 aarch64	azure	golem-lsp-test	16
 aarch64	azure	golem-markdown-test	10
+aarch64	azure	golem-math-test	10
 aarch64	azure	golem-numerals-test	10
 aarch64	azure	golem-parser-test	39
 aarch64	azure	golem-pdf-test	166
@@ -40,6 +41,7 @@ aarch64	azure	golem-test-support-debug-rts-test	10
 aarch64	azure	golem-test-support-par-test	10
 aarch64	azure	golem-test-support-test	62
 aarch64	azure	golem-text-test	10
+aarch64	azure	golem-tikz-test	10
 aarch64	azure	golem-typeset-test	16
 aarch64	azure	golem-unicode-test	10
 aarch64	azure	golem-wasm-test	10
@@ -54,7 +56,7 @@ x86_64	aws	golem-driver-global-test	50
 x86_64	aws	golem-driver-output-test	106
 x86_64	aws	golem-driver-page-test	172
 x86_64	aws	golem-driver-parallel-test	30
-x86_64	aws	golem-driver-pdf-test	156
+x86_64	aws	golem-driver-pdf-test	220
 x86_64	aws	golem-emet-test	184
 x86_64	aws	golem-epub-test	10
 x86_64	aws	golem-eval-test	26
@@ -71,6 +73,7 @@ x86_64	aws	golem-length-test	10
 x86_64	aws	golem-lint-test	10
 x86_64	aws	golem-lsp-test	12
 x86_64	aws	golem-markdown-test	10
+x86_64	aws	golem-math-test	10
 x86_64	aws	golem-numerals-test	10
 x86_64	aws	golem-parser-test	32
 x86_64	aws	golem-pdf-test	100
@@ -84,6 +87,7 @@ x86_64	aws	golem-test-support-debug-rts-test	30
 x86_64	aws	golem-test-support-par-test	10
 x86_64	aws	golem-test-support-test	60
 x86_64	aws	golem-text-test	10
+x86_64	aws	golem-tikz-test	10
 x86_64	aws	golem-typeset-test	10
 x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
@@ -98,7 +102,7 @@ x86_64	azure	golem-driver-global-test	72
 x86_64	azure	golem-driver-output-test	142
 x86_64	azure	golem-driver-page-test	282
 x86_64	azure	golem-driver-parallel-test	42
-x86_64	azure	golem-driver-pdf-test	194
+x86_64	azure	golem-driver-pdf-test	260
 x86_64	azure	golem-emet-test	234
 x86_64	azure	golem-epub-test	10
 x86_64	azure	golem-eval-test	26
@@ -115,6 +119,7 @@ x86_64	azure	golem-length-test	10
 x86_64	azure	golem-lint-test	10
 x86_64	azure	golem-lsp-test	18
 x86_64	azure	golem-markdown-test	10
+x86_64	azure	golem-math-test	10
 x86_64	azure	golem-numerals-test	10
 x86_64	azure	golem-parser-test	38
 x86_64	azure	golem-pdf-test	176
@@ -128,6 +133,7 @@ x86_64	azure	golem-test-support-debug-rts-test	30
 x86_64	azure	golem-test-support-par-test	10
 x86_64	azure	golem-test-support-test	64
 x86_64	azure	golem-text-test	10
+x86_64	azure	golem-tikz-test	10
 x86_64	azure	golem-typeset-test	12
 x86_64	azure	golem-unicode-test	10
 x86_64	azure	golem-wasm-test	10

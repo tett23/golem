@@ -1,0 +1,92 @@
+module MathSpec (tests) where
+
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Golem.Doc.Cbor (documentTerm, termDocumentE)
+import Golem.Doc.IR
+import Golem.Eval.File.Block (evalFile, styleMathMacroDiags)
+import Golem.Eval.File.Context (EvalContext (..), EvalResult (..))
+import Golem.Math.MathML (Xml (..), mathExprToMathML)
+import Golem.Parser (ParserOptions (..), parseAstWith)
+import Golem.Project.Style.Types (Style (..), defaultStyle)
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
+import Support (baseCtx)
+import Test.Tasty
+import Test.Tasty.HUnit
+
+evalWith :: Bool -> FileId -> Text -> EvalResult
+evalWith mathOn fid src =
+  let (ast, _, _) = parseAstWith (ParserOptions mathOn) fid src
+   in evalFile (baseCtx {ctxFile = fid, ctxMathEnabled = mathOn}) ast
+
+tests :: TestTree
+tests =
+  testGroup
+    "math evaluation (root ADR 0703)"
+    [ testCase "root ADR 0703 I1: math disabled keeps code blocks and dollar text" $ do
+        let src = "$x$\n\n```math\na = b\n```\n"
+            res = evalWith False (FileId 1) src
+        erDiagnostics res @?= []
+        case map blockBody (docBlocks (erDocument res)) of
+          [Paragraph Nothing [Text _ "$x$"], CodeBlock _] -> pure ()
+          other -> assertFailure ("unexpected blocks: " <> show other),
+      testCase "root ADR 0703 I3: consume evaluated math without the macro environment" $ do
+        let src = "$\\newcommand{\\RR}{\\mathbb{R}} \\RR$\n\n```math\n\\begin{align} \\RR &= x \\end{align}\n```\n"
+            res = evalWith True (FileId 1) src
+        erDiagnostics res @?= []
+        let doc = erDocument res
+        case termDocumentE (documentTerm doc) of
+          Left err -> assertFailure ("CBOR decode failed: " <> show err)
+          Right roundtripped -> do
+            roundtripped @?= doc
+            case map blockBody (docBlocks roundtripped) of
+              [Paragraph Nothing [MathInline _ _ inlineExpr], MathBlock mb] -> do
+                mathExprToMathML False "\\RR" inlineExpr
+                  @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "inline"), ("alttext", "\\RR")] [XEl "mi" [] [XText "\x211D"]]
+                case mathBlockRows mb of
+                  [r1] -> case mathRowCells r1 of
+                    [c1, c2] -> do
+                      mathExprToMathML True (mathRowSource r1) c1
+                        @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "block"), ("alttext", "\\RR &= x")] [XEl "mi" [] [XText "\x211D"]]
+                      mathExprToMathML True (mathRowSource r1) c2
+                        @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "block"), ("alttext", "\\RR &= x")] [XEl "mrow" [] [XEl "mo" [] [XText "="], XEl "mi" [] [XText "\119909"]]]
+                    other -> assertFailure ("expected 2 cells, got: " <> show other)
+                  other -> assertFailure ("expected 1 row, got: " <> show other)
+              other -> assertFailure ("unexpected blocks: " <> show other),
+      testCase "root ADR 0703 I4: discard macros from a failed formula" $ do
+        let src = "$\\newcommand{\\ok}{x} \\ok$ と $\\newcommand{\\bad}{y} \\unknowncmd$ と $\\ok + \\bad$\n"
+            res1 = evalWith True (FileId 1) src
+            codes = map diagCode (erDiagnostics res1)
+        codes @?= [DiagnosticCode "G02802", DiagnosticCode "G02802"]
+        case map blockBody (docBlocks (erDocument res1)) of
+          [Paragraph Nothing [MathInline {}, Text _ _, MathInline {}, Text _ _, MathInline _ _ thirdExpr]] ->
+            thirdExpr
+              @?= MathSeq
+                [ MathAtom "\119909",
+                  MathOp "mo" [MathAtom "+"],
+                  MathOp "merror" [MathAtom "\\bad"]
+                ]
+          other -> assertFailure ("unexpected blocks: " <> show other)
+        let res2 = evalWith True (FileId 2) "$\\ok$\n"
+        map diagCode (erDiagnostics res2) @?= [DiagnosticCode "G02802"],
+      testCase "root ADR 0639 I1, I2, I3, I4, I8: prose math, unclosed dollar, code, and escaped dollar" $ do
+        let plain = "普通の段落。\n"
+        docBlocks (erDocument (evalWith False (FileId 1) plain)) @?= docBlocks (erDocument (evalWith True (FileId 1) plain))
+        let (ast, _, synDiags) = parseAstWith (ParserOptions True) (FileId 1) "$x$ と \\$5 と [code: $TAG] と $a\n"
+            res = evalFile (baseCtx {ctxFile = FileId 1, ctxMathEnabled = True}) ast
+        map diagCode synDiags @?= [DiagnosticCode "G02800"]
+        erDiagnostics res @?= []
+        case map blockBody (docBlocks (erDocument res)) of
+          [Paragraph Nothing [MathInline _ "x" _, Text _ " と $5 と ", CharStyle _ "code" [Text _ "$TAG"], Text _ " と $a"]] -> pure ()
+          other -> assertFailure ("unexpected blocks: " <> show other),
+      testCase "root ADR 0639 I5, I6: command errors, style.toml [math.macros], and G02813/G02815/G02816/G02817" $ do
+        let ctx = baseCtx {ctxFile = FileId 1, ctxMathEnabled = True, ctxStyle = defaultStyle {stMathMacros = Map.singleton "R" "\\mathbb{R}"}}
+            (ast, _, _) = parseAstWith (ParserOptions True) (FileId 1) "$\\R$ と $\\foo$ と $\\def$ と $a \\\\ b$ と $\\newcommand{}{x}$ と $\\begin{align}a\\end{align}$\n"
+            res = evalFile ctx ast
+        map diagCode (erDiagnostics res)
+          @?= map DiagnosticCode ["G02802", "G02803", "G02813", "G02815", "G02817"]
+        case map blockBody (docBlocks (erDocument res)) of
+          [Paragraph Nothing (MathInline _ "\\R" expr : _)] -> expr @?= MathAtom "\x211D"
+          other -> assertFailure ("unexpected blocks: " <> show other)
+        map diagCode (styleMathMacroDiags (FileId 9) (Map.singleton "bad_1" "{x")) @?= [DiagnosticCode "G02816"]
+    ]

@@ -10,7 +10,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Parser
 import Golem.Parser.AST qualified
 import Golem.Parser.CST
-import Golem.Parser.Read (checkText, readSource)
+import Golem.Parser.Read (ReadFailure (..), checkText, readSource, readTomlFile)
 import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -575,6 +575,17 @@ codeTests =
               map (map fixTitle . diagFixes) (readDiags src) @?= [["golem fmt で LF に直す"]]
           )
           ["a\rb\r\n", "a\rb\n"],
+      testCase "root_adr0713_i2_source_has_fix: manuscript G01003 keeps the fix and TOML G01003 has no fix" $ do
+        case readSource fid "a\rb\n" of
+          Left ds -> do
+            map diagCode ds @?= [g "G01003"]
+            map diagFixes ds @?= [[Fix "golem fmt で LF に直す" []]]
+          Right _ -> assertFailure "expected G01003"
+        case readTomlFile fid "manifest.toml" "a\r\nb\n" of
+          Left rf -> do
+            map diagCode (rfDiagnostics rf) @?= [g "G01003"]
+            concatMap diagFixes (rfDiagnostics rf) @?= []
+          Right _ -> assertFailure "expected G01003",
       testCase "a BOM after the start is accepted" $
         readSource fid "a\n\xEF\xBB\xBF\&b\n" @?= Right "a\n\xFEFF\&b\n",
       testCase "checking a text gives the diagnostics of reading its bytes" $
@@ -631,5 +642,24 @@ codeTests =
         map (\(c, s, _) -> (c, s)) (parsed "[A]\n") @?= [(g "G01021", 0)],
       testCase "G01022 and G01029" $ do
         labelCode Nothing @?= ("G01022", "解釈できない入力が残っています")
-        labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）")
+        labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）"),
+      testCase "root ADR 0703 I1, I2: select the math parser consistently" $ do
+        let srcOff = "価格 $5 と数式 $x + y$ と [code: $a$]\n"
+            (astOff1, _, dsOff1) = parseAst fid srcOff
+            (astOff2, _, dsOff2) = parseAstWith (ParserOptions False) fid srcOff
+            (astOff3, _, dsOff3) = parseAstWith (ParserOptions False) fid srcOff
+        astOff1 @?= astOff2
+        dsOff1 @?= dsOff2
+        astOff1 @?= astOff3
+        dsOff1 @?= dsOff3
+        let src = "価格 \\$5 と数式 $x + y$ と [code: $a$]\n"
+            (astOn, _, dsOn) = parseAstWith (ParserOptions True) fid src
+            (astDisabled, _, _) = parseAstWith (ParserOptions False) fid src
+        dsOn @?= []
+        let hasMathInline (Golem.Parser.AST.File _ bs) = any hasInBlock bs
+            hasInBlock (Golem.Parser.AST.Located _ (Golem.Parser.AST.Paragraph is)) =
+              any (\case Golem.Parser.AST.Located _ (Golem.Parser.AST.MathInline _) -> True; _ -> False) is
+            hasInBlock _ = False
+        hasMathInline astDisabled @?= False
+        hasMathInline astOn @?= True
     ]

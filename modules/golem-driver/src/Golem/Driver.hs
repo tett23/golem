@@ -57,10 +57,14 @@ module Golem.Driver
     builtinKeepStyles,
     cssFontSize,
     targetsOf,
+    module Golem.Typeset.Timings,
+    retryDelays,
+    renameDirectoryWithRetry,
   )
 where
 
 import Control.Applicative ((<|>))
+import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, zipWithM)
@@ -116,6 +120,7 @@ import Golem.Eval.File.Block (collapseBlankLines)
 import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides)
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
+import Golem.Evaluate.Lint (checkNotices)
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
@@ -139,8 +144,8 @@ import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (parseStyle, styleWithoutPlateOrder)
-import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
+import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
+import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
 import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, headingBoxDef, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
@@ -156,10 +161,12 @@ import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscoped
 import Golem.Typeset.Galley (GalleyTicket (..))
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
+import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.FilePath qualified as FilePath
+import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
 #if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)
@@ -206,7 +213,7 @@ standaloneSvg file width height entry styleFile = do
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
                       | Just src <- figureFileSource (figSource fig),
-                        Just Drawing.Program {} <- Map.lookup src (erDrawings result) ->
+                        Just Drawing.PdfProgram {} <- Map.lookup src (erDrawings result) ->
                           Left (failure infos span' programSvgMessage)
                       | Just src <- figureFileSource (figSource fig),
                         Just native <- Map.lookup src (erDrawings result) ->
@@ -221,7 +228,7 @@ standaloneSvg file width height entry styleFile = do
       (".emet", _, _, _) -> bad ".emet の SVG には --entry だけを指定します。幅と高さは描画の値で決まります"
       _ -> bad "入力ファイルには .gm または .emet を指定します"
     entrySvg = \case
-      Drawing.Program {} -> Left (failure initial at programSvgMessage)
+      Drawing.PdfProgram {} -> Left (failure initial at programSvgMessage)
       native -> Right (standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
     styles = case styleFile of
       Nothing -> pure (first (`ProjectFailure` initial) (loadStyle (FileId 0) Nothing))
@@ -306,7 +313,7 @@ programFigures book =
     Block sp _ _ (FigureBlock fig) <- allFigures blocks,
     Just src <- [figureFileSource (figSource fig)],
     Drawing.isFigureDrawingSource src,
-    Just Drawing.Program {} <- [Map.lookup src (bookDrawings book)]
+    Just Drawing.PdfProgram {} <- [Map.lookup src (bookDrawings book)]
   ]
 
 projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]
@@ -362,11 +369,13 @@ data BuildOptions = BuildOptions
     -- | --source-map: layout-map.json next to the PDF for print (root ADR 0663)
     optSourceMap :: !Bool,
     -- | --galley: the galley alone, to build/galley (root ADR 0662)
-    optGalley :: !(Maybe GalleyRequest)
+    optGalley :: !(Maybe GalleyRequest),
+    -- | --timings FILE: optional phase timings observer (root ADR 0683)
+    optTimings :: !(Maybe TimingsObserver)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -511,10 +520,18 @@ build opts = withOutputLock (optRoot opts) $ do
     when (not keepPrevious && not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) $ case t of
-        TargetNamedPdf _ -> do
-          -- Failed publication may also make cleanup impossible.
-          _ <- try (cleanDir dir) :: IO (Either IOException ())
-          pure ()
+        TargetNamedPdf name -> do
+          let publishFailed =
+                any
+                  ( \d ->
+                      diagCode d == DiagnosticCode "G08143"
+                        && lookup "target" (diagFacts d) == Just (FactText (namedPdfLabel name))
+                  )
+                  (brDiagnostics result)
+          -- Failed publication keeps the previous output (root ADR 0715).
+          unless publishFailed $ do
+            _ <- try (cleanDir dir) :: IO (Either IOException ())
+            pure ()
         _ -> cleanDir dir
   pure result
 
@@ -690,8 +707,9 @@ buildPdfInMemory table = do
 its view (golem preflight, golem-cli ADR 0006).
 -}
 buildCore :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
-buildCore approval inMemory opts0 = do
-  ev <- evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+buildCore approval inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild [] $ do
+  let obs = optTimings opts0
+  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> do
       let report = finishWith Set.empty Set.empty
@@ -782,6 +800,11 @@ buildCore approval inMemory opts0 = do
             TargetPdf -> marksDiags
             TargetPdfScreen -> screenStops
             _ -> []
+          readPresentFont p = do
+            resolved <- filesResolve (optFiles opts) p
+            case resolved of
+              Left _ -> pure Nothing
+              Right rel -> either (\(_ :: IOException) -> Nothing) Just <$> try (filesRead (optFiles opts) rel)
       perTarget <- forM targets $ \t -> do
         let selected = fileStyle {stFonts = stFonts (styleFor t)}
             denied = fontErrorsFor t
@@ -789,8 +812,13 @@ buildCore approval inMemory opts0 = do
           Just "pdf" | null denied -> pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles selected locals]
           Just mode | mode `elem` ["html", "epub"], null denied -> fontClashDiagnostics (optFiles opts) diagFid selected missing
           _ -> pure []
+        -- G08021: pinned SHA-256 mismatch on font files (root ADR 0718)
+        hashDiags <- case targetEmbedding declared (baseFor t) of
+          Just "pdf" | null denied -> fontHashDiagnostics diagFid (evStyleText e) True (pdfFontRoles selected locals) readPresentFont
+          Just mode | mode `elem` ["html", "epub"], null denied -> fontHashDiagnostics diagFid (evStyleText e) False (Map.toAscList (stFonts selected)) readPresentFont
+          _ -> pure []
         let outside = outsideStyleFileDiagnostics diagFid (evStyle e) missing
-            fileDiagnostics style = outside <> if null denied then targetFileDiagnostics diagFid declared style locals missing fontDiags (baseFor t) else denied
+            fileDiagnostics style = outside <> if null denied then targetFileDiagnostics diagFid (evStyleText e) declared style locals missing (fontDiags <> hashDiags) (baseFor t) else denied
             -- a named PDF reports its own declarations, intent and layout stops under its name (root ADR 0689)
             files = case t of
               TargetNamedPdf name ->
@@ -896,7 +924,9 @@ buildCore approval inMemory opts0 = do
                     pure (siteDiagnostics (render config (projectFiles project) book))
                   pure (nub (concat reports))
             _ -> pure []
-          pure (BuildResult (reportWritten [] (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
+          -- the notices of the lint rules that golem check reports too (root ADR 0647)
+          let lintNotices = if optCheckOnly opts then checkNotices e else []
+          pure (BuildResult (reportWritten [] (evDiags <> lintNotices <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
   where
     -- the root where the outputs are written: the stage of a build with font approval (root ADR 0591)
     outputRoot = maybe (optRoot opts0) approvalStage approval
@@ -1098,7 +1128,7 @@ filter (root ADR 0610) uses the IR checks.
 staticBookDiagnostics :: Maybe [Target] -> Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]
 staticBookDiagnostics selected project style styleSource overrides
   | not (null (manifestFilters manifest)) || not (null (manifestBookFilters manifest)) = []
-  | otherwise = numbers <> blanks <> headingJumps <> codeFontNoticeWhen styleSource style (pdf && any hasCode blocks)
+  | otherwise = numbers <> blanks <> headingJumps <> codeFontNoticeWhen styleSource style (pdf && any hasCode blocks) <> mathFontDiagnosticsWhen styleSource style (pdf && any hasMath blocks)
   where
     manifest = projectManifest project
     targets = fromMaybe (targetsOf manifest) selected
@@ -1131,6 +1161,25 @@ staticBookDiagnostics selected project style styleSource overrides
       _ -> False
     isCode (A.Located sp (A.Command (A.Located _ "code") [] [body])) = all plain body && builtin InlineSpace "code" sp
     isCode _ = False
+    hasMath (_, b) = maybe False writtenMath b
+    writtenMath (A.Located sp node) = case node of
+      A.CodeBlock (Just lang) _ _
+        | lang `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"] ->
+            True
+      A.BlockCommand (A.Located _ name) _ _
+        | name `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"],
+          builtin BlockSpace name sp ->
+            True
+      A.Paragraph xs -> any isMathInline xs
+      A.Heading _ xs -> any isMathInline xs
+      A.BulletList items -> any (any writtenMath) items
+      A.OrderedList items -> any (any writtenMath) items
+      A.DefList groups -> any (\(A.DefGroup terms defs) -> any (any isMathInline) terms || any (any writtenMath) defs) groups
+      A.Table _ headers rows -> any (any isMathInline) (headers <> concat rows)
+      _ -> False
+    isMathInline (A.Located _ (A.MathInline _)) = True
+    isMathInline (A.Located sp (A.Command (A.Located _ "math") _ _)) = builtin InlineSpace "math" sp
+    isMathInline _ = False
     numbers
       | web && stNotesNumbering style == NumberPerPage = maybe [] ((: []) . pageNumberingAt) (firstNote blocks)
       | otherwise = []
@@ -1216,6 +1265,7 @@ staticBookDiagnostics selected project style styleSource overrides
             "no-page-break" -> Just []
             "need-lines" -> Just []
             "page-lines" -> Just []
+            "columns" -> Just []
             "column-break" | null args -> Just [Block sp Nothing Nothing (ForcedBreak BreakColumn)]
             "page-break" | null args -> Just [Block sp Nothing Nothing (ForcedBreak BreakPage)]
             "import" -> Just []
@@ -1232,7 +1282,7 @@ staticBookDiagnostics selected project style styleSource overrides
       | knownContent b || isPlainParagraph b = Just [Block sp Nothing Nothing (Paragraph Nothing [])]
       | otherwise = Nothing
     writtenPageCommand (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
-      name `elem` ["blank-line", "no-page-break", "need-lines", "page-lines", "column-break", "page-break"]
+      name `elem` ["blank-line", "no-page-break", "need-lines", "page-lines", "columns", "column-break", "page-break"]
     writtenPageCommand _ = False
     blankCount [] = Just 1
     blankCount [A.Located _ (A.Positional (A.Word value))]
@@ -1445,17 +1495,17 @@ output intent (errors), every font for HTML and EPUB that embed them
 families (docs/adr/0423) and for plain text. The PDF also needs a body font
 with a file (G08007, golem-driver ADR 0016).
 -}
-targetFileDiagnostics :: FileId -> Targets -> Style -> [LocalStyles] -> Map FilePath PathError -> [Diagnostic] -> Target -> [Diagnostic]
-targetFileDiagnostics fid declared style locals missing clashes target =
+targetFileDiagnostics :: FileId -> Text -> Targets -> Style -> [LocalStyles] -> Map FilePath PathError -> [Diagnostic] -> Target -> [Diagnostic]
+targetFileDiagnostics fid styleText declared style locals missing clashes target =
   case target of
     TargetPdf ->
       bodyFontDiagnostics fid style
-        <> report "G08002" Error "フォントのファイルがありません" (pdfFontPaths style locals)
+        <> reportFontPins "G08002" Error "フォントのファイルがありません" (pdfFontPins True (pdfFontRoles style locals))
         <> report "G08006" Error "出力インテントの ICC プロファイルがありません" (maybe [] pure (stIntent style))
     -- the PDF for the screen has no output intent (root ADR 0431)
     TargetPdfScreen ->
       bodyFontDiagnostics fid style
-        <> report "G08002" Error "フォントのファイルがありません" (pdfFontPaths style locals)
+        <> reportFontPins "G08002" Error "フォントのファイルがありません" (pdfFontPins True (pdfFontRoles style locals))
     TargetHtml -> siteFonts (tgHtmlFonts declared)
     TargetEpub -> siteFonts (tgEpubFonts declared)
     TargetText -> []
@@ -1464,12 +1514,20 @@ targetFileDiagnostics fid declared style locals missing clashes target =
   where
     siteFonts = \case
       WebFontsEmbed ->
-        report "G03010" Warning "フォントのファイルがないので、HTML と EPUB に同梱しません" (map snd (fontFiles style))
+        reportFontPins "G03010" Warning "フォントのファイルがないので、HTML と EPUB に同梱しません" (pdfFontPins False (Map.toAscList (stFonts style)))
           -- the license documents of the fonts that are copied (root ADR 0433)
           <> map (\d -> d {diagSeverity = Error}) (fontLicenseKeyDiagnostics fid style (`Map.notMember` missing))
           <> report "G03283" Error "フォントのライセンスの文書のファイルがありません" [l | f <- fontFilesWithLicenses style, Map.notMember (ffPath f) missing, Just l <- [ffLicense f]]
           <> clashes
       WebFontsGeneric -> []
+    pdfFontPins includeUnicode roles = [pin | (role, fr) <- roles, pin <- roleFontPins role fr includeUnicode]
+    reportFontPins code sev msg pins =
+      [ (diagnostic code sev (styleSpanAt fid styleText (fpScope pin)) (T.pack (msg <> ": " <> fpPath pin)))
+          { diagFacts = fontPinFacts pin
+          }
+      | pin <- pins,
+        Map.lookup (fpPath pin) missing == Just Missing
+      ]
     report code sev msg paths =
       [ diagnostic code sev (mkSpan fid 0 0) (T.pack (msg <> ": " <> p))
       | p <- nub paths,
@@ -1487,14 +1545,6 @@ outsideStyleFileDiagnostics fid style missing =
 -- | The roles that the PDF uses, with their files (Golem ADR 0358).
 pdfFontRoles :: Style -> [LocalStyles] -> [(Text, FontRole)]
 pdfFontRoles style locals = [(r, fr) | r <- usedRoles style locals, Just fr <- [Map.lookup r (stFonts style)]]
-
--- | The font files of the roles the PDF uses.
-pdfFontPaths :: Style -> [LocalStyles] -> [FilePath]
-pdfFontPaths style locals =
-  [ p
-  | (_, fr) <- pdfFontRoles style locals,
-    p <- catMaybes [frJa fr, frLatin fr, frIpa fr] <> map ufFont (frUnicodeFonts fr)
-  ]
 
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
 trim line and the bleed line would be drawn on top of each other. Only when
@@ -1579,8 +1629,9 @@ is made once, for the site that HTML and EPUB share (docs/adr/0173).
 writeTargetsChecked :: Maybe FontApproval -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map FilePath PathError -> (Target -> Style) -> [Target] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targets named = do
   let root = maybe (optRoot opts) approvalStage approval
+      obs = optTimings opts
       ft = projectFiles (evProject e)
-  (_, _, bib) <- loadBibliography (optFiles opts) (evProject e)
+  (_, _, bib) <- observeSpan obs PhaseBibliography [] (loadBibliography (optFiles opts) (evProject e))
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
       -- the Markdown has the figures and the images of HTML (root ADR 0606)
@@ -1590,7 +1641,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       printRequested = TargetPdf `elem` targets || any ((== PdfBasePrint) . resolvedPdfBase . snd) named
       independentScreen = (TargetPdfScreen `elem` targets && TargetPdf `notElem` targets) || any ((== PdfBaseScreen) . resolvedPdfBase . snd) named
       plainOpts = opts {optMarks = NoMarks}
-      prepare hasPrint hasScreen o = preparePdfComposition hasPrint hasScreen (optFonts opts) (pdfInputOf o (eFor TargetPdf) diagFid book bib)
+      prepare hasPrint hasScreen o = preparePdfComposition obs hasPrint hasScreen (optFonts opts) (pdfInputOf o (eFor TargetPdf) diagFid book bib)
   plain <- prepare (optMarks opts == NoMarks && printRequested) independentScreen plainOpts
   marked <- if optMarks opts == NoMarks then pure plain else prepare printRequested False opts
   let composition marks = if marks == NoMarks then plain else marked
@@ -1625,17 +1676,17 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
                 pure (written, ds <> writeDiags, pdf)
               else cleanDir (root </> targetOutputDir t) >> pure ([], ds, Nothing)
       write pdfApproval = \case
-        TargetHtml -> web TargetHtml (writeHtmlTarget root (optFiles opts))
-        TargetEpub -> web TargetEpub (writeEpubTarget root opts (eFor TargetEpub))
-        TargetText -> writeTextTarget root (optProfile opts == Dev) e bib ft book
+        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (web TargetHtml (writeHtmlTarget root (optFiles opts)))
+        TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
+        TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft book)
         TargetMarkdown
           | null webDiags -> writeMarkdownTarget root opts e bib ft webBook
           | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
-        TargetPdf -> writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib
+        TargetPdf -> observeSpan obs PhaseTarget (if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]) (writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib)
         TargetPdfScreen
           | TargetPdf `elem` targets -> pure ([], [], Nothing)
-          | otherwise -> writePdfTarget root pdfApproval (sharedWithNamed NoMarks) inMemory False True plainOpts (eFor TargetPdfScreen) diagFid book bib
+          | otherwise -> observeSpan obs PhaseTarget [TTargetPdfScreen] (writePdfTarget root pdfApproval (sharedWithNamed NoMarks) inMemory False True plainOpts (eFor TargetPdfScreen) diagFid book bib)
         TargetNamedPdf _ -> pure ([], [], Nothing)
   results <- case approval of
     Nothing -> mapM (write Nothing) targets
@@ -1827,7 +1878,7 @@ htmlConfig dev embed e book missing bib resolver =
       hcTableRules = Map.fromList [(n, htmlTableRules style (tableRulesOf style (Just n))) | n <- Map.keys (stTableStyles style)],
       -- [figures] for the figures that do not write their own (root ADR 0509)
       hcFigureCaptionPosition = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition style) figureCaptionPositionNames),
-      hcFigureCaptionAlign = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign style) figureCaptionAlignNames),
+      hcFigureCaptionAlign = stFigureCaptionAlign style >>= (`lookup` figureCaptionAlignNames),
       hcFigureCaptionGap = case stFigureCaptionGap style of
         Abs x -> WidthLength x
         Zw r -> WidthZw r,
@@ -2126,7 +2177,8 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
       keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
       hiddenSource = hasConcealmentSyntax . sfText
-  r <- preparePdfOutputs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+      obs = optTimings opts
+  r <- preparePdfOutputsTimed obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
@@ -2152,7 +2204,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
             else do
               printedFiles <-
                 if printed
-                  then do
+                  then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
                     cleanDir dir
                     createDirectoryIfMissing True dir
                     -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
@@ -2171,7 +2223,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
-                Just prepared | screen -> do
+                Just prepared | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
                   cleanDir screenDir
                   createDirectoryIfMissing True screenDir
                   writePdfToFile prepared screenOut
@@ -2339,7 +2391,7 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
                 effectiveStyle = style {stIntent = resolvedPdfIntent setting}
                 identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
              in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
-      outputs <- renderNamedPdfOutputs (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
+      outputs <- renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
       zipWithM (publish groupOpts) group outputs
     publish groupOpts (name, setting) output =
       let fontNotices = codeFontNotice fid style book <> kentenRubyNotices book
@@ -2371,6 +2423,35 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
               where
                 ds = notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
 
+{- | Delays in milliseconds between retries when replacing a named PDF
+directory on Windows (root ADR 0715): at most 4 retries, totalling 1.5s.
+-}
+retryDelays :: [Int]
+retryDelays = [100, 200, 400, 800]
+
+{- | Rename a directory, retrying on permission or sharing errors with the
+given millisecond delays.
+-}
+renameDirectoryWithRetry :: [Int] -> FilePath -> FilePath -> IO ()
+renameDirectoryWithRetry delays from to = go delays
+  where
+    go ds =
+      try (renameDirectory from to) >>= \case
+        Right () -> pure ()
+        Left err
+          | isPermissionError err || isAlreadyInUseError err,
+            d : rest <- ds -> do
+              threadDelay (d * 1000)
+              go rest
+          | otherwise -> ioError err
+
+platformRetryDelays :: [Int]
+#if defined(mingw32_HOST_OS)
+platformRetryDelays = retryDelays
+#else
+platformRetryDelays = []
+#endif
+
 {- | Stage all artifacts before touching the previous build. Both renames
 are within the same filesystem and protected by the build lock.
 -}
@@ -2381,12 +2462,13 @@ publishPdfDirectory dir artifacts = do
   withTempDirectory parent ".golem-pdf-" $ \temp -> do
     let staging = temp </> "new"
         backup = temp </> "old"
+        delays = platformRetryDelays
     createDirectoryIfMissing False staging
     forM_ artifacts $ \(name, bytes) -> BS.writeFile (staging </> name) bytes
     mask_ $ do
       exists <- doesDirectoryExist dir
-      when exists (renameDirectory dir backup)
-      renameDirectory staging dir `onException` when exists (renameDirectory backup dir)
+      when exists (renameDirectoryWithRetry delays dir backup)
+      renameDirectory staging dir `onException` when exists (renameDirectoryWithRetry delays backup dir)
     pure [dir </> name | (name, _) <- artifacts]
 
 -- | Read the generated file's catalog, output intent and XMP stream.

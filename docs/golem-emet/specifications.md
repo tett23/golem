@@ -245,7 +245,7 @@ Golem のライブラリのモジュール `Inline` と `Block` は、意味論 
 | `Block.Wrap` | `WrapStart`、`WrapEnd` |
 | `Block.Channel` | `TocOutput Nat`、`IndexOutput`、`BibliographyOutput`、`CustomOutput String (Maybe String)` |
 | `Block.BreakKind` | `BreakPage`、`BreakRecto`、`BreakVerso`、`BreakColumn` |
-| `Block.PageControl` | `NoBreak`、`NeedLines Nat`、`AdjustLines Int` |
+| `Block.PageControl` | `NoBreak`、`NoBreakLines Nat`、`NeedLines Nat`、`AdjustLines Int`、`ColumnSwitch (Maybe String)`（[root ADR 0717](../adr/0717-switch-the-column-layout-in-the-manuscript.md)） |
 
 ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の注の本文はインラインの列なので、`Inlines` にした。
 

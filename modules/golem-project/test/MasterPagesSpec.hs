@@ -99,5 +99,13 @@ tests =
       testCase "root ADR 0530 I7: two master pages with a wrong master frame are reported once each" $
         codes (horizontal (frame "x" 300 474 "text = \"文\"\n" <> "[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n[masters.b]\nframes = [\"x\"]\nbody-frame = \"x\"\n")) @?= replicate 2 (DiagnosticCode "G03322"),
       testCase "root ADR 0530 I7: a name in the frames of a parent that [frames] does not have is G03289 once, not again for its child" $
-        codes (horizontal "[masters.a]\nframes = [\"missing\"]\n[masters.b]\nbased-on = \"a\"\n") @?= [DiagnosticCode "G03289"]
+        codes (horizontal "[masters.a]\nframes = [\"missing\"]\n[masters.b]\nbased-on = \"a\"\n") @?= [DiagnosticCode "G03289"],
+      testCase "root_adr0714_i1_i3_rounding: 175mm matches 25 characters of 28Q (9sp rounding difference)" $ do
+        let style w = "[page]\nsize = \"A4\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"28Q\"\ncharacters = 25\nlines = 20\nline-pitch = \"8mm\"\nposition = { top = \"20mm\", gutter = \"25mm\" }\n[frames.x]\nx = \"0mm\"\ny = \"0mm\"\nwidth = \"" <> w <> "\"\nheight = \"100mm\"\n[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n"
+        codes (style "175mm") @?= []
+        codes (style "174mm") @?= [DiagnosticCode "G03321"],
+      testCase "root_adr0714_i2_threshold: differences below 1858sp pass and 1858sp or more emit G03321" $ do
+        -- 300pt = 19660800sp; 1857sp = 1857/65536 pt, 1858sp = 1858/65536 pt
+        codes (horizontal "[frames.x]\nx = \"0pt\"\ny = \"0pt\"\nwidth = \"300.0283355712890625pt\"\nheight = \"474pt\"\n[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n") @?= []
+        codes (horizontal "[frames.x]\nx = \"0pt\"\ny = \"0pt\"\nwidth = \"300.028350830078125pt\"\nheight = \"474pt\"\n[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n") @?= [DiagnosticCode "G03321"]
     ]

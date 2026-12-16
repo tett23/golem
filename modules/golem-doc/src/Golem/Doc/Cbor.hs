@@ -32,7 +32,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Functor.Identity (Identity (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (isJust, listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.String (IsString (..))
 import Data.Text (Text)
@@ -133,6 +133,8 @@ bodyT = \case
   HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
   -- a picture drawn with characters (root ADR 0602)
   TextArtBlock (TextArt ls f a q) -> tagged 24 [list text ls, opt text f, opt text a, rationalTerm q]
+  MathBlock (MathBlockBody src env rows) -> tagged 37 [text src, text env, list mathRowT rows]
+  TheoremBlock st (TheoremHead name num qed) is -> tagged 38 [styleRefT st, TList [text name, opt text num, TBool qed], inlinesTerm is]
 
 hideSizeT :: AkiAmount -> Term
 hideSizeT (AkiZw r) = tagged 0 [rationalTerm r]
@@ -144,6 +146,18 @@ termHideSize t =
     [tag, value] | Right 0 <- asIntI tag -> AkiZw <$> asRational value
     [tag, value] | Right 1 <- asIntI tag -> AkiAbs . Sp <$> asInt value
     _ -> bad "黒塗りの寸法"
+
+mathRowT :: MathRow -> Term
+mathRowT (MathRow s src cells num tag lbl) =
+  TList [spanT s, text src, list mathExprT cells, TBool num, opt text tag, opt text lbl]
+
+mathExprT :: MathExpr -> Term
+mathExprT = \case
+  MathAtom t -> TList [int (0 :: Int), text t]
+  MathSeq xs -> TList [int (1 :: Int), list mathExprT xs]
+  MathOp op args -> TList [int (2 :: Int), text op, list mathExprT args]
+  MathScript base sub sup -> TList [int (3 :: Int), mathExprT base, opt mathExprT sub, opt mathExprT sup]
+  MathMatrix env rows -> TList [int (4 :: Int), text env, list (list mathExprT) rows]
 
 {- | A paragraph style (root ADR 0467): its name alone without keys, as
 before the ADR; with keys, the name and the keys in the order of their
@@ -164,6 +178,8 @@ pageControlT = \case
   NoBreakLines n -> TList [int (3 :: Int), int n]
   NeedLines n -> TList [int (1 :: Int), int n]
   AdjustLines n -> TList [int (2 :: Int), int n]
+  -- the set of columns from here on (root ADR 0717)
+  ColumnSwitch name -> TList (int (4 :: Int) : maybe [] (pure . text) name)
 
 {- | A table (docs/adr/0262); the name of its table style is an eighth
 field, written only when it has one (root ADR 0526). Whether it has a
@@ -210,8 +226,13 @@ locatedTextT (LocatedText sp t) = TList [spanT sp, text t]
 
 -- | The arguments of root ADR 0509 of a figure, written only when some is.
 placementT :: FigurePlacement -> Term
-placementT (FigurePlacement cpos calign cgap split spread extent preset) =
-  TList ([opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent] <> maybe [] (pure . text) preset)
+placementT (FigurePlacement cpos calign cgap split spread extent preset al sb sa) =
+  let base = [opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent]
+      extra =
+        if isJust al || isJust sb || isJust sa
+          then [opt text preset, opt (int . fromEnum) al, opt text sb, opt text sa]
+          else maybe [] (pure . text) preset
+   in TList (base <> extra)
 
 channelT :: ChannelBlock -> Term
 channelT = \case
@@ -268,6 +289,7 @@ inlineT rt = \case
   Distribute s (AkiAbs x) xs -> tagged 30 [spanT s, TNull, int (unSp x), sub xs]
   -- the box of a regex style (root ADR 0661): its kind, its width and the tracking inside
   Boxed s (InlineBox k w t) xs -> tagged 36 [spanT s, int (fromEnum k), rationalTerm w, opt int t, sub xs]
+  MathInline s src expr -> tagged 37 [spanT s, text src, mathExprT expr]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
   -- a link to an external URL (docs/adr ADR 0182)
   Link s u xs -> tagged 20 [spanT s, text u, sub xs]
@@ -528,9 +550,48 @@ termBody t =
           where
             spValue = fmap Sp . asInt
         24 | [ls, f, a, q] <- fs -> TextArtBlock <$> (TextArt <$> (asList ls >>= traverse asText) <*> asOpt asText f <*> asOpt asText a <*> asRational q)
+        37 | [src, env, rows] <- fs -> do
+          src' <- asText src
+          env' <- asText env
+          rs <- asList rows >>= traverse termMathRow
+          if null rs then bad "ディスプレイ数式の行" else Right (MathBlock (MathBlockBody src' env' rs))
+        38
+          | [st, hd, is] <- fs ->
+              TheoremBlock <$> termStyleRef st <*> termTheoremHead hd <*> termInlinesE is
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"
+
+termMathRow :: Term -> D MathRow
+termMathRow t =
+  asList t >>= \case
+    [sp, src, cells, num, tag, lbl] -> do
+      sp' <- termSpan sp
+      src' <- asText src
+      cs <- asList cells >>= traverse termMathExpr
+      if null cs
+        then bad "ディスプレイ数式の列"
+        else MathRow sp' src' cs <$> asBool num <*> asOpt asText tag <*> asOpt asText lbl
+    _ -> bad "ディスプレイ数式の行"
+
+termMathExpr :: Term -> D MathExpr
+termMathExpr t =
+  asList t >>= \case
+    tag : rest ->
+      asIntI tag >>= \case
+        0 | [a] <- rest -> MathAtom <$> asText a
+        1 | [ps] <- rest -> MathSeq <$> (asList ps >>= traverse termMathExpr)
+        2 | [op, args] <- rest -> MathOp <$> asText op <*> (asList args >>= traverse termMathExpr)
+        3 | [base, sub, sup] <- rest -> MathScript <$> termMathExpr base <*> asOpt termMathExpr sub <*> asOpt termMathExpr sup
+        4 | [env, rows] <- rest -> MathMatrix <$> asText env <*> (asList rows >>= traverse (asList >=> traverse termMathExpr))
+        _ -> bad "数式の構文木"
+    [] -> bad "数式の構文木"
+
+termTheoremHead :: Term -> D TheoremHead
+termTheoremHead t =
+  asList t >>= \case
+    [name, num, qed] -> TheoremHead <$> asText name <*> asOpt asText num <*> asBool qed
+    _ -> bad "定理の頭書き"
 
 termPageControl :: Term -> D PageControl
 termPageControl t =
@@ -539,6 +600,8 @@ termPageControl t =
     [k, n] | Right 3 <- asIntI k -> NoBreakLines <$> asNatural n
     [k, n] | Right 1 <- asIntI k -> NeedLines <$> asIntI n
     [k, n] | Right 2 <- asIntI k -> AdjustLines <$> asIntI n
+    [k] | Right 4 <- asIntI k -> Right (ColumnSwitch Nothing)
+    [k, name] | Right 4 <- asIntI k -> ColumnSwitch . Just <$> asText name
     _ -> bad "改ページの制御"
 
 termTable :: Term -> D Table
@@ -651,7 +714,19 @@ termPlacement :: Term -> D FigurePlacement
 termPlacement t =
   asList t >>= \case
     [cpos, calign, cgap, split, spread, extent] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, TNull])
-    [cpos, calign, cgap, split, spread, extent, preset] -> FigurePlacement <$> asOpt asEnum cpos <*> asOpt asEnum calign <*> asOpt asText cgap <*> asOpt asNatural split <*> asBool spread <*> asOpt asEnum extent <*> asOpt asText preset
+    [cpos, calign, cgap, split, spread, extent, preset] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, preset, TNull, TNull, TNull])
+    [cpos, calign, cgap, split, spread, extent, preset, al, sb, sa] ->
+      FigurePlacement
+        <$> asOpt asEnum cpos
+        <*> asOpt asEnum calign
+        <*> asOpt asText cgap
+        <*> asOpt asNatural split
+        <*> asBool spread
+        <*> asOpt asEnum extent
+        <*> asOpt asText preset
+        <*> asOpt asEnum al
+        <*> asOpt asText sb
+        <*> asOpt asText sa
     _ -> bad "図版の配置"
 
 termChannel :: Term -> D ChannelBlock
@@ -740,6 +815,7 @@ termInline rd t =
           if d' > 0 then Distribute s (AkiZw (n' % d')) <$> sub x else bad "distribute の幅の分母"
         (30, [TNull, w, x]) -> Distribute s . AkiAbs . Sp . toInteger <$> asNatural w <*> sub x
         (36, [k, w, tr, x]) -> Boxed s <$> (InlineBox <$> asEnum k <*> asRational w <*> asOpt asIntI tr) <*> sub x
+        (37, [src, expr]) -> MathInline s <$> asText src <*> termMathExpr expr
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         (19, [c, k, r, x]) -> fmap (ChannelItem s) (ChannelItemData <$> asText c <*> asOpt asText k <*> asOpt asText r <*> termInlinesE x)
         -- a link to an external URL (docs/adr ADR 0182)

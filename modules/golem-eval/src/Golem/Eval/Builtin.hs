@@ -332,6 +332,8 @@ data OverridableBlock
     BlockPath
   | -- | root ADR 0530
     BlockMaster
+  | -- | root ADR 0717
+    BlockColumns
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 overridableBlockName :: OverridableBlock -> Text
@@ -356,6 +358,7 @@ overridableBlockName = \case
   BlockEndnote -> "endnote"
   BlockPath -> "path"
   BlockMaster -> "master"
+  BlockColumns -> "columns"
 
 -- | The overridable block command of a name, the inverse of 'overridableBlockName'.
 parseOverridableBlock :: Text -> Maybe OverridableBlock
@@ -421,7 +424,7 @@ blockSignatures =
       ("need-lines", pagination (required "lines") (RequiredLineCount 1 999999999)),
       ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
       ("blank-line", pagination (optional "lines") BlankLineCount),
-      ("figure", body (optional "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone"]),
+      ("figure", body (optional "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone", "align", "space-before", "space-after"]),
       ( "table",
         (withKeywords (required "path") [tableFormatKey tableReadingKeywords, "align", tableCellsKey tableReadingKeywords])
           { signatureTableKeywords = Just tableReadingKeywords
@@ -434,6 +437,7 @@ blockSignatures =
       ("endnote", body (required "name") []),
       ("path", keywords ["d", "unit", "x-from", "fill"]),
       ("master", required "name"),
+      ("columns", optional "name"),
       ("import", signature (Arguments ["path", "import"] [] (Just "import"))),
       ("set", signature (Arguments ["name", "value"] [] Nothing)),
       ("channel", withKeywords (required "name") ["style"]),

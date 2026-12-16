@@ -2229,6 +2229,9 @@ expect "root ADR 0716: three arguments are a usage error" 2
 sb --keep-going
 expect "root ADR 0716: --keep-going alone is a usage error" 2
 
+run sh "$HERE/test-product-manifest.sh"
+expect "root ADR 0672: product manifest and example self-tests" 0
+
 # ----------------------------------------------------------------
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"
 [ "$FAILURES" -eq 0 ]

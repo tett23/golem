@@ -70,6 +70,8 @@ import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
+import Golem.Math.MathML qualified as MathML
+import Golem.Math.Syntax (mathExprToTex)
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
@@ -160,7 +162,7 @@ data HtmlConfig = HtmlConfig
     hcTableRules :: !(Map Text HtmlTableRules),
     -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them (root ADR 0509)
     hcFigureCaptionPosition :: !FigureCaptionPosition,
-    hcFigureCaptionAlign :: !FigureCaptionAlign,
+    hcFigureCaptionAlign :: !(Maybe FigureCaptionAlign),
     hcFigureCaptionGap :: !FigureWidth,
     -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
     hcFigureNumberStyle :: !(Maybe Text),
@@ -672,6 +674,11 @@ relLink from to =
 el :: Text -> [(Text, Text)] -> [Node] -> Node
 el = M.element
 
+xmlToHtmlNode :: MathML.Xml -> Node
+xmlToHtmlNode = \case
+  MathML.XText t -> textOf t
+  MathML.XEl n attrs kids -> el n attrs (map xmlToHtmlNode kids)
+
 textOf :: Text -> Node
 textOf = M.text
 
@@ -1049,9 +1056,13 @@ blockHtml c (Block sp lbl blang body) = case body of
         image = [el "img" ([("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
         -- the caption before the image, or beside it along the lines (root ADR 0509)
         (inner, figureStyle) = case position of
-          FigCaptionAbove -> (figcaption <> image, [])
+          FigCaptionAbove -> (figcaption <> image, alignStyle)
           FigCaptionSide | not (null figcaption) -> (image <> figcaption, [("style", "display: flex")])
-          _ -> (image <> figcaption, [])
+          _ -> (image <> figcaption, alignStyle)
+        alignStyle = case fpAlign (figPlacement f) of
+          Just FigCaptionCenter -> [("style", "text-align:center")]
+          Just FigCaptionEnd -> [("style", "text-align:end")]
+          _ -> []
      in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl]
   ChannelOutput (TocOutput d) -> toc c (Just d)
   ChannelOutput IndexOutput -> index c sp
@@ -1097,6 +1108,35 @@ blockHtml c (Block sp lbl blang body) = case body of
     [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
+  MathBlock m ->
+    case mathBlockRows m of
+      [] -> [el "div" [("class", "equation")] [textOf (mathBlockSource m)], nl]
+      rows ->
+        let maxCols = maximum (1 : map (length . mathRowCells) rows)
+            gridStyle = "grid-template-columns: 1fr repeat(" <> tshow maxCols <> ", auto) 1fr"
+         in [el "div" [("class", "equation"), ("style", gridStyle)] (concatMap mathRowHtml rows), nl]
+    where
+      mathRowHtml r =
+        let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathExprToTex cell) cell) | cell <- mathRowCells r]
+            (qedEl, tagEl) = case mathRowTag r of
+              Nothing -> ([], [])
+              Just t -> case T.stripPrefix "\x1d\x25A1" t of
+                Just rest ->
+                  let q = [el "span" [("class", "theorem-qed")] [textOf "□"]]
+                      tagTxt = T.stripPrefix "\x3000" rest
+                   in case tagTxt of
+                        Just tx | not (T.null tx) -> (q, [el "span" [("class", "equation-number")] [textOf tx]])
+                        _ -> (q, [])
+                Nothing ->
+                  let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                   in ([], [el "span" [("class", "equation-number")] [textOf tagTxt]])
+         in [el "div" [("class", "equation-row")] (cells <> qedEl <> tagEl)]
+  TheoremBlock st (TheoremHead name num qed) xs ->
+    let nameStyle = Map.findWithDefault "theorem-name" (styleRefName st) (bookTheoremNameStyles (cBook c))
+        headText = name <> maybe "" (" " <>) num
+        headEl = el "span" [("class", "cs-" <> nameStyle)] [textOf headText]
+        qedEl = [el "span" [("class", "theorem-qed")] [textOf "□"] | qed]
+     in [el "p" [("class", "para-" <> styleRefName st)] (headEl : textOf "\x3000" : inlines c xs <> qedEl), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1698,6 +1738,7 @@ inlineBody c = \case
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
+  MathInline _ _ expr -> [xmlToHtmlNode (MathML.mathExprToMathML False (mathExprToTex expr) expr)]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -2242,6 +2283,19 @@ css cfg book =
          ]
       <> [".character-advance { display: inline-block; inline-size: " <> advance <> "; }" | Just advance <- [hcCharacterAdvance cfg]]
       <> [ruleText | not (Map.null (bookSeparators book)), ruleText <- [".separator { display: block; block-size: " <> separatorPitch <> "; line-height: " <> separatorPitch <> "; }"]]
+      <> concat
+        [ [ ".equation { display: grid; align-items: baseline; column-gap: 0.4em; row-gap: 0.5em; margin-block: 1em; }",
+            ".equation-row { display: contents; }",
+            ".equation-row > math:first-child { grid-column: 2; }",
+            ".equation-number { grid-column: -2 / -1; justify-self: end; }"
+          ]
+        | let hasMathBlock b = case blockBody b of
+                MathBlock _ -> True
+                QuoteBlock bs -> any hasMathBlock bs
+                FrameBlock _ bs -> any hasMathBlock bs
+                _ -> False,
+          any (any hasMathBlock . docBlocks) (bookDocs book)
+        ]
       -- strong is always written (docs/adr ADR 0005)
       <> [charRule "strong" cs | Just cs <- [Map.lookup "strong" (hcCharStyles cfg)]]
       <> extendedInlineCss book
@@ -2857,8 +2911,9 @@ columnWidthCss = \case
 
 {- | Where the caption of a figure goes and the style of its figcaption
 (root ADR 0509): the argument of the figure, or [figures]; caption-align
-as its text-align, the gap as its margin on the side of the image. The
-defaults, start and a gap of 0, write no style.
+as its text-align, the gap as its margin on the side of the image. Start
+and a gap of 0 write no style; without caption-align the caption is
+centred before or after the image (root ADR 0645).
 -}
 figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
 figureCaptionStyle cfg placement =
@@ -2867,7 +2922,8 @@ figureCaptionStyle cfg placement =
       position = case fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement) of
         FigCaptionSide | pageFigure -> FigCaptionBelow
         p -> p
-      align = fromMaybe (hcFigureCaptionAlign cfg) (fpCaptionAlign placement)
+      -- not written, centred before or after the image and at the start beside it (root ADR 0645)
+      align = fromMaybe (defaultFigureCaptionAlign position) (fpCaptionAlign placement <|> hcFigureCaptionAlign cfg)
       gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
       alignDecl = case align of
         FigCaptionStart -> []

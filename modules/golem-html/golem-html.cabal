@@ -27,6 +27,7 @@ library
     , golem-bibliography
     , golem-doc
     , golem-length
+    , golem-math
     , golem-numerals
     , golem-syntax
     , golem-unicode

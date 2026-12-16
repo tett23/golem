@@ -204,6 +204,7 @@ inlineSource =
       "  | Outlined (List Inline)",
       "  | Unit (Maybe Symbol) UnitClass UnitVertical (Maybe String) String",
       "  | QuoteMark QuoteSide String",
+      "  | MathInline String MathExpr",
       "",
       "pub data QuoteSide = QuoteOpening | QuoteClosing",
       "pub data UnitClass = UnitIdeograph | UnitWestern",
@@ -211,6 +212,8 @@ inlineSource =
       "pub data UnitVertical = UnitSideways | UnitUpright",
       "",
       "pub data FontFallbackRole = FontFallbackRole String Symbol",
+      "",
+      "pub data MathExpr = MathAtom String | MathSeq (List MathExpr) | MathOp String (List MathExpr) | MathScript MathExpr (Maybe MathExpr) (Maybe MathExpr) | MathMatrix String (List (List MathExpr))",
       "",
       "pub data RubyAnnotation = RubyAnnotation (List Inline) String (Maybe String)",
       "",
@@ -305,6 +308,7 @@ inlineSource =
       "plainOf (Warichu s) = s",
       "plainOf (Upright s) = s",
       "plainOf (Number n _) = String.fromRat n",
+      "plainOf (MathInline src _) = src",
       "plainOf _ = \"\""
     ]
 
@@ -332,6 +336,9 @@ blockSource =
       "  | Separator Symbol",
       "  | FrameBlock Symbol (List Block)",
       "  | QuoteBlock (List Block)",
+      "  | MathBlock String String (List MathRow)",
+      "  | TheoremBlock String TheoremHead Inlines",
+      "  | KeyedTheoremBlock String (List StyleKey) TheoremHead Inlines",
       "  | PathBlock PathRef",
       "  | MasterBlock Symbol",
       "  | HideBlock (Maybe Inline.AkiAmount) Inline.AkiAmount",
@@ -344,6 +351,10 @@ blockSource =
       "pub data StyleKey = StyleKey String StyleValue",
       "",
       "pub data StyleValue = StyleWord String | StyleString String",
+      "",
+      "pub data MathRow = MathRow { source :: String, cells :: List Inline.MathExpr, numbered :: Bool, tag :: Maybe String, label :: Maybe String }",
+      "",
+      "pub data TheoremHead = TheoremHead { name :: String, number :: Maybe String, qed :: Bool }",
       "",
       "pub data HeadingAttrs = HeadingAttrs { tocTitle :: Maybe Inlines, number :: Maybe Nat, nonumber :: Bool, notoc :: Bool }",
       "",
@@ -377,7 +388,7 @@ blockSource =
       "",
       "pub data BreakKind = BreakPage | BreakRecto | BreakVerso | BreakColumn",
       "",
-      "pub data PageControl = NoBreak | NoBreakLines Nat | NeedLines Nat | AdjustLines Int",
+      "pub data PageControl = NoBreak | NoBreakLines Nat | NeedLines Nat | AdjustLines Int | ColumnSwitch (Maybe String)",
       "",
       "pub spanOf :: Block -> Inline.Span",
       "",
@@ -514,27 +525,6 @@ stringSource =
       "map f s = fromChars (List.map f (chars s))"
     ]
 
-{- | The typed PDF drawing operators (root ADR 0580): a program has its
-width, height, alt text and operators; colours and shadings name the
-swatches and gradients visible at the call.
--}
-pdfSource :: Text
-pdfSource =
-  T.unlines
-    [ "pub data Program = Program Rat Rat String (List Operator)",
-      "pub data Point = Point Rat Rat",
-      "pub data Operator = MoveTo Point | LineTo Point | CurveTo Point Point Point | ClosePath | Rectangle Point Rat Rat",
-      "  | StrokePath | FillPath Fill | FillStrokePath Fill | EndPath | ClipPath Fill",
-      "  | Group (Maybe Transform) (List Operator)",
-      "  | LineWidth Rat | LineCap Cap | LineJoin Join | MiterLimit Rat | Dash (List Rat) Rat",
-      "  | FillColor Symbol | StrokeColor Symbol | Shade Shading",
-      "pub data Fill = NonZero | EvenOdd",
-      "pub data Cap = ButtCap | RoundCap | SquareCap",
-      "pub data Join = MiterJoin | RoundJoin | BevelJoin",
-      "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat",
-      "pub data Shading = Gradient Symbol"
-    ]
-
 layoutSource :: Text
 layoutSource =
   T.unlines
@@ -544,4 +534,11 @@ layoutSource =
       "pub data Stroke = Stroke Symbol Rat",
       "pub data Segment = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath",
       "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat"
+    ]
+
+pdfSource :: Text
+pdfSource =
+  T.unlines
+    [ "pub data Program = Program Rat Rat String (List Operator)",
+      "pub data Operator = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath | Rect Rat Rat Rat Rat | Stroke | Fill | FillEvenOdd | FillStroke | FillStrokeEvenOdd | EndPath | Clip | ClipEvenOdd | SaveState | RestoreState | ConcatMatrix Rat Rat Rat Rat Rat Rat | LineWidth Rat | LineCap Int | LineJoin Int | MiterLimit Rat | Dash (List Rat) Rat | FillColorSpace String | FillColor String | StrokeColorSpace String | StrokeColor String | Shading String"
     ]

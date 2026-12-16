@@ -9,8 +9,9 @@ module Golem.Fmt
   ( preprocess,
     formatTable,
     format,
+    formatWithOptions,
     FormatResult (..),
-    astFingerprintWith,
+    astFingerprintWithOpts,
     removableEscape,
     rules,
   )
@@ -23,7 +24,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parse, parseAst, parseAstWith)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
@@ -58,9 +59,9 @@ normalizeLineEndings = T.replace "\r" "\n" . T.replace "\r\n" "\n"
 {- | The AST without source positions, with the escaped characters that
 match made text (golem-parser ADR 0010).
 -}
-astFingerprintWith :: (Char -> Bool) -> Text -> Text
-astFingerprintWith p src =
-  let (f, _, _) = parseAst (FileId 0) src
+astFingerprintWithOpts :: ParserOptions -> (Char -> Bool) -> Text -> Text
+astFingerprintWithOpts opts p src =
+  let (f, _, _) = parseAstWith opts (FileId 0) src
    in T.pack (eraseSpans (show (plainEscapesIn p f)))
   where
     -- Skip records only outside the quoted Text and Char literals of Show.
@@ -82,14 +83,19 @@ must keep; only the spaces of a list of names of @import change how its
 words are split, and not what it imports (root ADR 0451, 0458).
 -}
 format :: Text -> FormatResult
-format src0 =
+format = formatWithOptions defaultParserOptions
+
+-- | Format with explicit parser options (e.g. @[syntax] math = true@) (root ADR 0703).
+formatWithOptions :: ParserOptions -> Text -> FormatResult
+formatWithOptions opts src0 =
   let src1 = preprocess src0
-      (_, diags) = parse (FileId 0) src1
+      (_, _, diags) = parseAstWith opts (FileId 0) src1
    in if hasErrors diags
         then Unformattable diags
         else
           let spaced = importLists src1
-              src = if hasErrors (snd (parse (FileId 0) spaced)) then src1 else spaced
+              (_, _, sDiags) = parseAstWith opts (FileId 0) spaced
+              src = if hasErrors sDiags then src1 else spaced
               (root, _) = parse (FileId 0) src
            in Formatted (foldl' (apply src) (render root) rulesWith)
   where
@@ -98,7 +104,8 @@ format src0 =
     apply orig cur (removable, rule) =
       let (r, _) = parse (FileId 0) cur
           next = render (rule r)
-       in if next /= cur && astFingerprintWith removable next == astFingerprintWith removable orig && not (hasErrors (snd (parse (FileId 0) next)))
+          (_, _, nextDiags) = parseAstWith opts (FileId 0) next
+       in if next /= cur && astFingerprintWithOpts opts removable next == astFingerprintWithOpts opts removable orig && not (hasErrors nextDiags)
             then next
             else cur
 

@@ -284,7 +284,11 @@ data ComposeEnv = ComposeEnv
     ceCiteNoteRefOf :: SrcSpan -> Int -> Maybe (NoteChannel, Int),
     {- | [composition] nested-kagi = "short" (root ADR 0632): the nested
     kagi brackets of a paragraph take the request of their short glyphs
-    -} ceNestedKagi :: !Bool
+    -} ceNestedKagi :: !Bool,
+    -- | Pieces of an inline math expression: (key, width in em, (glue width, stretch, shrink), penalty) (root ADR 0640).
+    ceMathPieces :: Look -> Text -> MathExpr -> [(Text, Rational, (Rational, Rational, Rational), Int)],
+    -- | Expanded TeX alt text for Formula / ActualText (root ADR 0640, root ADR 0643).
+    ceMathAlt :: Text -> MathExpr -> Text
   }
 
 -- | The mark of a sidenote in the text: its number, ※ or nothing.
@@ -349,7 +353,9 @@ defaultComposeEnv fs =
       ceMarkReserve = Nothing,
       ceNoteRefOf = const Nothing,
       ceCiteNoteRefOf = \_ _ -> Nothing,
-      ceNestedKagi = False
+      ceNestedKagi = False,
+      ceMathPieces = \_ t _ -> [(t, fromIntegral (T.length t) / 2, (0, 0, 0), 10000)],
+      ceMathAlt = const
     }
   where
     defaultAdvance c
@@ -393,7 +399,7 @@ the number of a note mark set flat, a part of the box of the mark only
 0491), and 'KindDistributeStart' and 'KindDistributeEnd' the empty boxes
 around the items of its phrase until they are laid in it.
 -}
-data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern | KindFit | KindHide | KindUnitIdeograph | KindUnitWestern | KindUnitUprightIdeograph | KindUnitUprightWestern
+data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern | KindFit | KindHide | KindUnitIdeograph | KindUnitWestern | KindUnitUprightIdeograph | KindUnitUprightWestern | KindMath
   deriving stock (Eq, Show, Enum, Bounded)
 
 {- | The box of a unit (root ADR 0602): of its class from outside, and set
@@ -455,6 +461,8 @@ data Piece
     not one; no items
     -}
     PShy !Look !Bool !(Maybe SoftHyphenNote)
+  | -- | Breakable glue between inline math pieces: width, stretch, shrink, penalty (root ADR 0640).
+    PMathGlue !Look !Sp !Sp !Sp !Int
 
 {- | What the soft hyphens of the joined word make of a word piece (docs/adr
 ADR 0285): the breaks inside it, the starts of its elements in an
@@ -513,6 +521,7 @@ displayedInlines env = foldMap (display . snd) . piecesAll env
       PMark _ _ parts _ _ _ -> markPartsText parts
       PAnchor _ -> ""
       PShy {} -> ""
+      PMathGlue {} -> ""
 
 composeInlines :: ComposeEnv -> [Inline] -> ([Item], [Anchor])
 composeInlines env inls = let (items, anchors, _) = composeInlinesTree env inls in (items, anchors)
@@ -546,6 +555,7 @@ composeInlinesTree env inls =
         PAnchor _ -> False
         PShy {} -> False
         PKern {} -> False
+        PMathGlue {} -> False
         PRubyBreak -> False
         _ -> True
       prevs = scanl (\acc p -> if solid p then Just p else acc) Nothing pieces
@@ -822,7 +832,7 @@ data InlineNode
   deriving stock (Eq, Show)
 
 -- | The elements of inlines: the label of 'ceLabelInlines', ruby, its base and reading, a reference, code and a language span (docs/adr ADR 0187).
-data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text
+data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text | RoleFormula !Text
   deriving stock (Eq, Show)
 
 -- the state of 'structured': the next leaf, the leaf of the content, the notes seen by their span
@@ -1053,6 +1063,11 @@ walk env st@(LeafState next cur seen) run inl = case inl of
   HideInline {} -> element RoleHide (\s -> (s, [], [(leafOf s, src, p) | (src, p) <- piecesOf env inl]))
   -- a unit with a reading is an element of its reading (root ADR 0602)
   InlineUnit _ a _ | Just alt <- unitAlt a -> element (RoleAlt alt) (\s -> (s, [], [(leafOf s, src, p) | (src, p) <- piecesOf env inl]))
+  MathInline _ src expr ->
+    let alt = ceMathAlt env src expr
+     in if T.null alt
+          then (st, [], [(cur, s, p) | (s, p) <- piecesOf env inl])
+          else element (RoleFormula alt) (\st' -> (st', [], [(leafOf st', s, p) | (s, p) <- piecesOf env inl]))
   -- the phrase of a [distribute] between the pieces of its start and its end (root ADR 0491)
   Distribute sp w xs ->
     let (st1, ns, ps) = walkAll env st xs
@@ -1370,8 +1385,15 @@ piecesOf env inl = case inl of
   Distribute sp w xs -> at sp [PDistributeStart lk w] <> piecesAll env xs <> at sp [PDistributeEnd]
   -- the run of a box of a regex style, one box from outside (root ADR 0661)
   Boxed sp b xs -> boxedPieces env sp b xs
+  MathInline sp src expr ->
+    at sp $
+      concat
+        [ PBox lk key KindMath (toSp w) : [PMathGlue lk (toSp g) (toSp y) (toSp z) p | g /= 0 || p < infPenalty]
+        | (key, w, (g, y, z), p) <- ceMathPieces env lk src expr
+        ]
   where
     lk = ceLook env
+    toSp = L.zwToSp (lkSize lk)
     at sp = map (((ceSizeSource env, sp), const (spanStart sp), const sp),)
     literal sp t ps =
       let indexed = writtenCharacters sp t
@@ -2102,6 +2124,7 @@ withRuby = \case
   HideInline s w -> HideInline s w
   Distribute s w xs -> Distribute s w (map withRuby xs)
   Boxed s w xs -> Boxed s w (map withRuby xs)
+  MathInline s src expr -> MathInline s src expr
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
@@ -2491,6 +2514,7 @@ itemsFor env lead prev p next = case p of
   PMark place lk parts ps pe num -> [markItem env place lk parts ps pe num]
   PAnchor _ -> []
   PShy {} -> []
+  PMathGlue _ w y z pen -> [Penalty 0 (min infPenalty pen) NoHyphen, Glue w y z OtherGlue 0]
 
 {- | The box of the mark of a note in the text (golem-driver ADR 0018,
 docs/adr/0177): one box, nothing breaks it and no aki set spaces it. Its
@@ -3367,6 +3391,7 @@ normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
       | boxKind c `elem` [KindTcy, KindFit] = Just '漢'
       | Just ch <- unitClassChar c = Just ch
       | isEmojiBox c = Just '漢'
+      | boxKind c == KindMath = Just 'A'
       | otherwise = case T.uncons (baseOf c) of
           Just (ch, _) | not (isRuby c) -> Just ch
           _ -> Nothing
@@ -3374,6 +3399,7 @@ normalize env codeSpaces its0 = go (0 :: Int) AtStart True its0
       | boxKind c `elem` [KindTcy, KindFit] = Just '漢'
       | Just ch <- unitClassChar c = Just ch
       | isEmojiBox c = Just '漢'
+      | boxKind c == KindMath = Just 'A'
       | otherwise = case T.unsnoc (baseOf c) of
           Just (_, ch) | not (isRuby c) -> Just ch
           _ -> Nothing

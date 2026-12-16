@@ -6,11 +6,12 @@ module Golem.Lint
     FileLint (..),
     lint,
     latinJoinedByNewline,
+    numberPeriodLines,
     isLatinScript,
   )
 where
 
-import Data.Char (isAlphaNum, ord)
+import Data.Char (isAlphaNum, isDigit, ord)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
@@ -47,6 +48,7 @@ lint input =
       <> unusedVariables input
       <> unusedImports input
       <> unreferencedLabels input
+      <> concatMap (\f -> numberPeriodLines (flFile f) (flCst f)) (liFiles input)
 
 -- | Letters and digits of the Latin, Greek and Cyrillic scripts.
 isLatinScript :: Char -> Bool
@@ -196,3 +198,60 @@ unreferencedLabels input =
   | (l, sp) <- Map.toList (liLabels input),
     not (l `Set.member` liReferenced input)
   ]
+
+{- | G05101, a notice: a line of a paragraph, or of the body of a list
+item, that starts with ASCII digits, a period and a space, as a numbered
+list of Markdown does; Golem starts the items of a numbered list with +
+(root ADR 0647). The first line and each line after a newline count, the
+spaces and tabs the language ignores at its start left out; the body of a
+list item from its first character after the marker. Headings, table
+cells, code blocks, arguments, inline commands and expressions do not.
+One notice a line, at the digits, the period and the space.
+-}
+numberPeriodLines :: FileId -> Node -> [Diagnostic]
+numberPeriodLines fid = go 0
+  where
+    go start n
+      | nodeKind n == NParagraph = lineStarts (flat start (nodeChildren n))
+      | nodeKind n == NListItem = itemLines start (nodeChildren n)
+      | nodeKind n `elem` [NHeading, NTable, NCodeBlock, NArgument, NKeywordArgument, NSplatArgument, NInlineCommand, NExpr] = []
+      | otherwise = descend start (nodeChildren n)
+    descend _ [] = []
+    descend s (e : es) = (case e of ElemNode m -> go s m; _ -> []) <> descend (s + elementWidth e) es
+    -- the text of a list item before its blocks, without its marker; the blocks as blocks
+    itemLines start cs =
+      let offsets = scanl (+) start (map elementWidth cs)
+          placed = zip offsets cs
+          (inline, blocks) = break (isBlock . snd) placed
+          -- the indent, then the marker
+          body = case dropWhile ((== KWhitespace) . tokKind . snd) (concat [flat s [e] | (s, e) <- inline]) of
+            ((_, t) : rest) | tokKind t `elem` [KDash, KPlus] -> rest
+            ts -> ts
+       in lineStarts body <> concat [go s m | (s, ElemNode m) <- blocks]
+    isBlock = \case
+      ElemNode m -> nodeKind m `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NAttributed, NBlockCommand, NErrorNode]
+      ElemToken t -> tokKind t == KError
+    -- the tokens in order with their offsets; commands and expressions one token that is no text
+    flat _ [] = []
+    flat s (e : es) = case e of
+      ElemToken t -> (s, t) : flat (s + elementWidth e) es
+      ElemNode m
+        | nodeKind m `elem` [NInlineCommand, NExpr] -> (s, Token KOperator "") : flat (s + elementWidth e) es
+        | otherwise -> flat s (nodeChildren m) <> flat (s + elementWidth e) es
+    -- the first line, and each line after a newline
+    lineStarts ts = case break ((== KNewline) . tokKind . snd) ts of
+      (line, []) -> atStart line
+      (line, _ : rest) -> atStart line <> lineStarts rest
+    atStart line =
+      let texts = takeWhile ((`elem` [KText, KWhitespace]) . tokKind . snd) line
+          joined = T.concat (map (tokText . snd) texts)
+          lead = T.length (T.takeWhile ignored joined)
+          rest = T.drop lead joined
+          digits = T.takeWhile isAsciiDigit rest
+          from = maybe 0 fst (listToMaybe texts) + lead
+       in [ notice "G05101" (mkSpan fid from (from + T.length digits + 2)) "行頭の数とピリオドは番号付きリストになりません。番号付きリストは行頭に「+ 」を書きます"
+          | not (T.null digits),
+            ". " `T.isPrefixOf` T.drop (T.length digits) rest
+          ]
+    ignored c = c == ' ' || c == '\t'
+    isAsciiDigit c = isDigit c && ord c < 0x80

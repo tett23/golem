@@ -70,7 +70,8 @@ bookOf files =
             bookTitleFormats = Map.empty,
             bookImages = Map.empty,
             bookDrawings = Map.empty,
-            bookSeparators = Map.empty
+            bookSeparators = Map.empty,
+            bookTheoremNameStyles = Map.empty
           }
       )
 

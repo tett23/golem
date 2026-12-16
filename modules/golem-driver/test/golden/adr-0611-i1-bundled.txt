@@ -99,11 +99,11 @@ Document {docFile = FileId 3, docBlocks = []}
 import a.gm -> values.gm
 read rows.tsv
 # outputs
-build/epub/book.epub  8cdacc3b94f9f83d414824b6906dfc37d6131fefbe789b17b3ab90eafc7e3aa2
+build/epub/book.epub  5539dcc8f9601b4a28884a9874ad95ba5ecc0eacc502bbbd9b1970624b9e70eb
 build/html/a.html  98fb7eb05ea31a2a0e704d8ab214c52c733730a720e6ba6ad7d48e781e6a3204
 build/html/b.html  c5322280c52fa8a694e1b843927ec49ed166080b296b3fc78573c6017e6e6d38
 build/html/index.html  113658772c209612117d2ee94d5e6df9b57080d0d80e0ad0441be5cfc1e755db
-build/html/style.css  3360b21aaa4acb000f05be9fb92cac49ef48b6277ee0eeb9e7a81115a173bb00
+build/html/style.css  627eb08c46d3a3146eefbe95d6d5e32b68ebbd7503eba6c4393233364c852a99
 build/pdf/pages.json  90a53adf3a84c91a6e1781cc3ecabdc9fdb1aeaf03afe60ee4051c2faf1a8d2f
 build/pdf/urn-uuid-00000000-0000-4000-8000-000000000611.pdf  c88ec453b3c42e9d77b12964825bb9face94f13802250e94502b07c8c01aea59
 build/text/horizontal/a.txt  03cebb2d4c4a23c3f1bcd59e28f51a3820afd49b9080a45abbab1d604fb254b0

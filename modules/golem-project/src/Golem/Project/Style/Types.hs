@@ -94,6 +94,9 @@ module Golem.Project.Style.Types
     SidenoteStyle (..),
     IndexStyle (..),
     indexSectionHeadings,
+    ColumnSetStyle (..),
+    ColumnLayout (..),
+    columnLayout,
     HiddenFolioPages (..),
     HiddenFolio (..),
     effectiveHiddenFolio,
@@ -130,6 +133,9 @@ module Golem.Project.Style.Types
     outlinePath,
     outlineProblem,
     FrameShape (..),
+    TheoremStyle (..),
+    MathStyle (..),
+    defaultMathStyle,
     frameShape,
     ListStyle (..),
     defaultListStyle,
@@ -450,7 +456,12 @@ data FontRole = FontRole
     in the instance and the axes of the role
     -} frIpa :: !(Maybe FilePath),
     -- | ipa-license: the license document of the ipa font (root ADRs 0433 and 0601)
-    frIpaLicense :: !(Maybe FilePath)
+    frIpaLicense :: !(Maybe FilePath),
+    -- | Pinned SHA-256 hex digest (64 lowercase hex chars) and upstream version for ja and latin (root ADR 0718).
+    frJaSha256 :: !(Maybe Text),
+    frLatinSha256 :: !(Maybe Text),
+    frJaVersion :: !(Maybe Text),
+    frLatinVersion :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
@@ -486,7 +497,9 @@ fontSideInstance latin role =
 -- | The predicates of a rule form a disjunction.
 data UnicodeFontRule = UnicodeFontRule
   { ufMatches :: ![UnicodeFontMatch],
-    ufFont :: !FilePath
+    ufFont :: !FilePath,
+    ufSha256 :: !(Maybe Text),
+    ufVersion :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
@@ -966,6 +979,8 @@ builtinCharStyles =
       -- the marks of notes in the text (docs/adr/0177): the size of the retired [notes] mark-size
       ("note-mark", noCharDef {csSize = Just (Zw (1 % 2))}),
       ("strong", noCharDef {csBasedOn = Just "bold"}),
+      -- the head of a theorem paragraph (root ADR 0641)
+      ("theorem-name", noCharDef {csBasedOn = Just "strong"}),
       -- superscript and subscript (docs/adr/0269)
       ("subscript", noCharDef {csPosition = Just P.PositionSubscript}),
       ("superscript", noCharDef {csPosition = Just P.PositionSuperscript}),
@@ -1015,7 +1030,9 @@ builtinParaStyles =
       ("sidenote", noIndents {psBasedOn = Just "body"}),
       -- the cells of tables, as caption (docs/adr/0262)
       ("table", noIndents {psBasedOn = Just "body"}),
-      ("code", noParaDef {psFont = Just "code", psPadding = Just (Zw (1 % 2))})
+      ("code", noParaDef {psFont = Just "code", psPadding = Just (Zw (1 % 2))}),
+      -- display math blocks (root ADR 0640): does not inherit body
+      ("display-math", noParaDef {psSpaceBefore = Just 1, psSpaceAfter = Just 1, psSpaceBetween = Just 1, psAlign = Just ParaCenter, psSize = Just (Zw 1)})
     ]
       -- the entries of the table of contents by level (docs/adr/0264)
       <> [(tocStyleName l, tocStyleDefault l) | l <- [1 .. 6]]
@@ -1410,6 +1427,50 @@ data IndexStyle = IndexStyle
 -- | Whether the index of a style has its section headings, true without [index] (docs/adr/0265).
 indexSectionHeadings :: Style -> Bool
 indexSectionHeadings = maybe True ixSectionHeadings . stIndex
+
+{- | A set of columns of @[column-sets.<name>]@ (root ADR 0717): the
+number of its columns and the least gap between them; without
+column-gap, the gap is the column-gap of [page.grid].
+-}
+data ColumnSetStyle = ColumnSetStyle
+  { -- | 0 when it is not written, G03399
+    cssColumns :: !Natural,
+    cssColumnGap :: !(Maybe Dim),
+    -- | where the value of columns starts in style.toml, for G07156 and G07001
+    cssColumnsAt :: !Int
+  }
+  deriving stock (Eq, Show)
+
+{- | The columns of a set on the grid (root ADR 0717): the characters of
+a column, its measure and the gap between two columns, all in sp; a set
+of one column has no characters of its own.
+-}
+data ColumnLayout = ColumnLayout
+  { clCharacters :: !(Maybe Integer),
+    clMeasure :: !Sp,
+    clGap :: !Sp
+  }
+  deriving stock (Eq, Show)
+
+{- | The columns of a set (root ADR 0717) in a type area @w@ wide, of the
+size @f@ and the advance @a@ of its characters, of @n@ columns at least
+@g@ apart:
+
+> c = floor ((w − (n − 1) × g − n × f) ÷ (n × a)) + 1
+> L = (c − 1) × a + f
+> G = floor ((w − n × L) ÷ (n − 1))
+
+The gap widens so that the first column starts and the last ends at the
+edges of the type area; what does not divide stays after the last
+column. One column is the whole width.
+-}
+columnLayout :: Sp -> Sp -> Sp -> Integer -> Sp -> ColumnLayout
+columnLayout (Sp w) (Sp f) (Sp a) n (Sp g)
+  | n <= 1 = ColumnLayout Nothing (Sp w) 0
+  | otherwise =
+      let c = (w - (n - 1) * g - n * f) `div` (n * max 1 a) + 1
+          l = (c - 1) * a + f
+       in ColumnLayout (Just c) (Sp l) (Sp ((w - n * l) `div` (n - 1)))
 
 -- | The pages that get a hidden folio (golem-driver ADR 0021).
 data HiddenFolioPages = HiddenUnnumbered | HiddenAll
@@ -2396,11 +2457,22 @@ data Style = Style
     stWrapGap :: !Dim,
     -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them, by their names (root ADR 0509)
     stFigureCaptionPosition :: !Text,
-    stFigureCaptionAlign :: !Text,
+    -- | Nothing when [figures] does not write it: the default goes by the place of the caption (root ADR 0645)
+    stFigureCaptionAlign :: !(Maybe Text),
     stFigureCaptionGap :: !Dim,
     -- | [figures] number-style and title-style: the character styles of the number and of the title of a caption (root ADR 0509)
     stFigureNumberStyle :: !(Maybe Text),
     stFigureTitleStyle :: !(Maybe Text),
+    -- | [figures] align, space-before and space-after (root ADR 0641)
+    stFigureAlign :: !Text,
+    stFigureSpaceBefore :: !(Maybe Int),
+    stFigureSpaceBeforeDim :: !(Maybe Dim),
+    stFigureSpaceAfter :: !(Maybe Int),
+    stFigureSpaceAfterDim :: !(Maybe Dim),
+    -- | [theorems.<paragraph style>] (root ADR 0641)
+    stTheorems :: !(Map Text TheoremStyle),
+    -- | [math] (root ADR 0641)
+    stMath :: !MathStyle,
     stIntent :: !(Maybe FilePath),
     stSwatches :: !(Map Text Swatch),
     stPlates :: !(Map Text PrintPlate),
@@ -2420,6 +2492,9 @@ data Style = Style
     -- | the table styles by their names, default when it is written, and [tables] table-style as written (root ADR 0526)
     stTableStyles :: !(Map Text TableStyleDef),
     stTableStyle :: !(Maybe Text),
+    -- | [tables] keep-first-rows and keep-last-rows: the body rows kept on each side of a break of a table (root ADR 0646)
+    stTableKeepFirstRows :: !Int,
+    stTableKeepLastRows :: !Int,
     -- | the outlines of figures by their names (root ADR 0464)
     stOutlines :: !(Map Text OutlineDef),
     -- | [toc] leader: "dots" or "none" (golem-driver ADR 0009)
@@ -2432,13 +2507,17 @@ data Style = Style
     stAkiSets :: !(Map Text AkiSetDef),
     -- | [index]: the columns of the index (docs/adr ADR 0025)
     stIndex :: !(Maybe IndexStyle),
+    -- | [column-sets.<name>]: the named sets of columns (root ADR 0717)
+    stColumnSets :: !(Map Text ColumnSetStyle),
     stBibliography :: !(Bib.Bibliography Dim),
     -- | [code] and [code.colors] (golem-driver ADR 0023)
     stCode :: !CodeStyle,
     -- | [hidden-folio] (golem-driver ADR 0021)
     stHiddenFolio :: !HiddenFolio,
     -- | [quotes]: the quotation marks of [q] by primary language, in lower case, outermost first (root ADR 0631)
-    stQuotes :: !(Map Text [Text])
+    stQuotes :: !(Map Text [Text]),
+    -- | [math.macros]: project-wide TeX math macros (root ADR 0639)
+    stMathMacros :: !(Map Text Text)
   }
   deriving stock (Eq, Show)
 
@@ -2482,10 +2561,17 @@ defaultStyle =
       stTableCaption = CaptionAbove,
       stWrapGap = Zw 1,
       stFigureCaptionPosition = "below",
-      stFigureCaptionAlign = "start",
+      stFigureCaptionAlign = Nothing,
       stFigureCaptionGap = Abs 0,
       stFigureNumberStyle = Nothing,
       stFigureTitleStyle = Nothing,
+      stFigureAlign = "start",
+      stFigureSpaceBefore = Just 0,
+      stFigureSpaceBeforeDim = Nothing,
+      stFigureSpaceAfter = Just 0,
+      stFigureSpaceAfterDim = Nothing,
+      stTheorems = Map.empty,
+      stMath = defaultMathStyle,
       stIntent = Nothing,
       stSwatches = Map.empty,
       stPlates = Map.empty,
@@ -2499,16 +2585,20 @@ defaultStyle =
       stGradients = Map.empty,
       stTableStyles = Map.empty,
       stTableStyle = Nothing,
+      stTableKeepFirstRows = 2,
+      stTableKeepLastRows = 2,
       stOutlines = Map.empty,
       stTocLeader = "dots",
       stPrintingsFormat = Nothing,
       stLists = defaultListStyle,
       stAkiSets = Map.empty,
       stIndex = Nothing,
+      stColumnSets = Map.empty,
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio,
-      stQuotes = Map.empty
+      stQuotes = Map.empty,
+      stMathMacros = Map.empty
     }
 
 -- | JIS B series, A series, 四六判, 菊判, 新書判 and mass-market, in millimetres.
@@ -2742,6 +2832,10 @@ instance FromValue FontRole where
         <*> pure Nothing
         <*> (fmap T.unpack <$> optKey "ipa")
         <*> (fmap T.unpack <$> optKey "ipa-license")
+        <*> sha256Key "ja-sha256"
+        <*> sha256Key "latin-sha256"
+        <*> optKey "ja-version"
+        <*> optKey "latin-version"
     where
       displayName = \case
         Text' _ name | validFontDisplayName name -> pure name
@@ -2758,6 +2852,16 @@ instance FromValue FontEmbedding where
     fallback <- fromMaybe Map.empty <$> optKey "fallback"
     pure (FontEmbedding allow fallback Nothing Map.empty)
 
+-- | Parse a pinned SHA-256 key (64 lowercase hex digits; root ADR 0718).
+sha256Key :: Text -> ParseTable l (Maybe Text)
+sha256Key key =
+  optKeyOf key $ \case
+    Text' _ t | isLowerSha256 t -> pure t
+    v -> failAt (valueAnn v) (T.unpack key <> " には 64 桁の小文字の 16 進数で SHA-256 を書きます")
+  where
+    isLowerSha256 t = T.length t == 64 && T.all isLowerHex t
+    isLowerHex c = isDigit c || (c >= 'a' && c <= 'f')
+
 -- | The same rule is used by the parser and by completion while editing (root ADR 0550).
 validFontDisplayName :: Text -> Bool
 validFontDisplayName name = not (T.all isSpace name) && not (T.any lineBreakOrControl name)
@@ -2770,7 +2874,9 @@ instance FromValue UnicodeFontRule where
       [] -> failAt location "unicode-fonts の match には一つ以上の条件を書きます"
       _ -> traverse (predicateAt location) conditions
     path <- T.unpack <$> reqKey "font"
-    pure (UnicodeFontRule predicates path)
+    sha <- sha256Key "sha256"
+    ver <- optKey "version"
+    pure (UnicodeFontRule predicates path sha ver)
     where
       predicateAt location condition =
         maybe (failAt location ("unicode-fonts の match の条件が正しくありません: " <> T.unpack condition)) pure (parseUnicodeFontMatch condition)
@@ -3005,12 +3111,14 @@ instance FromValue ParaStyleDef where
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAtCause l OutOfRange (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
-      keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
-      keepCount lo hi v =
-        naturalIntOf v >>= \n ->
-          if n < lo || maybe False (n >) hi
-            then failAtCause (valueAnn v) OutOfRange (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
-            else pure (fromIntegral n)
+
+-- | A natural count within optional bounds (docs/adr/0261).
+keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
+keepCount lo hi v =
+  naturalIntOf v >>= \n ->
+    if n < lo || maybe False (n >) hi
+      then failAtCause (valueAnn v) OutOfRange (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
+      else pure (fromIntegral n)
 
 -- | A swatch or false (golem-driver ADR 0029, docs/adr/0271); true is an error.
 swatchOrFalse :: Text -> Value' l -> Matcher l (Maybe Text)
@@ -3104,13 +3212,21 @@ signedDimKey k example = optKeyOf k $ \case
   v -> withValue (\l t -> maybe (failAt l ("長さの書き方が不正です: " <> T.unpack t <> example)) pure (parseSignedDim t)) v
 
 {- | A paragraph or heading rule (golem-driver ADR 0027): a rule spec, or
-false for none; true is an error.
+false for none; true is an error. One space written alone stands for both
+(root ADR 0649).
 -}
 ruleOrFalse :: Value' l -> Matcher l (Maybe RuleSpec)
 ruleOrFalse = \case
   Bool' _ False -> pure Nothing
   Bool' l True -> failAt l "罫線には表か false を書きます。true は書けません"
-  v -> Just <$> fromValue v
+  v -> Just . mirrorRuleSpace <$> fromValue v
+
+-- | The space not written takes the written one (root ADR 0649).
+mirrorRuleSpace :: RuleSpec -> RuleSpec
+mirrorRuleSpace r = case (rsSpaceBefore r, rsSpaceAfter r) of
+  (Just b, Nothing) -> r {rsSpaceAfter = Just b}
+  (Nothing, Just a) -> r {rsSpaceBefore = Just a}
+  _ -> r
 
 instance FromValue RegexStyleDef where
   fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style" <*> boxKey <*> boxWidthKey)
@@ -3675,8 +3791,47 @@ instance FromValue CodeSec where
           [] -> pure cs
     pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors))
 
--- | [figures]: number, wrap-gap, color, caption-position, caption-align, caption-gap, number-style and title-style (root ADR 0509).
-data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text)
+-- | [figures]: number, wrap-gap, color, caption-position, caption-align, caption-gap, number-style, title-style, align, space-before and space-after (root ADR 0509, root ADR 0641).
+data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe ParagraphSpacing) (Maybe ParagraphSpacing)
+
+-- | [theorems.<paragraph style>] (root ADR 0641).
+data TheoremStyle = TheoremStyle
+  { tsName :: !Text,
+    tsCounter :: !Text,
+    tsNumbered :: !Bool,
+    tsNumber :: !Text,
+    tsNameStyle :: !Text,
+    tsQed :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue TheoremStyle where
+  fromValue =
+    parseTableFromValue
+      ( TheoremStyle . fromMaybe ""
+          <$> optKey "name"
+          <*> (fromMaybe "theorem" <$> optKey "counter")
+          <*> (fromMaybe True <$> optKey "numbered")
+          <*> (fromMaybe "{chapter}.{n}" <$> optKey "number")
+          <*> (fromMaybe "theorem-name" <$> optKey "name-style")
+          <*> (fromMaybe False <$> optKey "qed")
+      )
+
+-- | [math] (root ADR 0641).
+newtype MathStyle = MathStyle
+  { msNumber :: Text
+  }
+  deriving stock (Eq, Show)
+
+defaultMathStyle :: MathStyle
+defaultMathStyle = MathStyle "({chapter}.{n})"
+
+instance FromValue MathStyle where
+  fromValue =
+    parseTableFromValue $ do
+      num <- fromMaybe (msNumber defaultMathStyle) <$> optKey "number"
+      (_ :: Maybe Value) <- optKey "macros"
+      pure (MathStyle num)
 
 {- | The side of the captions of tables (docs/adr/0262): above is before
 the table (on its right in vertical text), below after it (on its left).
@@ -3684,11 +3839,14 @@ the table (on its right in vertical text), below after it (on its left).
 data CaptionPosition = CaptionAbove | CaptionBelow
   deriving stock (Eq, Show)
 
--- | [tables] (docs/adr/0262): the number format, the side of the captions and the table style of the tables (root ADR 0526).
-data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text)
+{- | [tables] (docs/adr/0262): the number format, the side of the captions
+and the table style of the tables (root ADR 0526), and the body rows kept
+on each side of a break (root ADR 0646).
+-}
+data TablesSec = TablesSec (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Int) (Maybe Int)
 
 instance FromValue TablesSec where
-  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style")
+  fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style" <*> optKeyOf "keep-first-rows" (keepCount 1 Nothing) <*> optKeyOf "keep-last-rows" (keepCount 1 Nothing))
 
 {- | A rule of a table style (root ADR 0526): false, the name of a line
 style, or the keys of a line style ('LineStyleDef'); true is G03006, any
@@ -3709,7 +3867,21 @@ instance FromValue TableStyleDef where
   fromValue = parseTableFromValue (TableStyleDef . Map.fromList . catMaybes <$> traverse (\k -> fmap (k,) <$> optKey k) tableRuleKeys)
 
 instance FromValue Figures where
-  fromValue = parseTableFromValue (Figures <$> optKey "number" <*> dimKey "wrap-gap" <*> optKey "color" <*> enumKey "caption-position" figureCaptionPositionValues <*> enumKey "caption-align" figureCaptionAlignValues <*> dimKey "caption-gap" <*> optKey "number-style" <*> optKey "title-style")
+  fromValue =
+    parseTableFromValue
+      ( Figures
+          <$> optKey "number"
+          <*> dimKey "wrap-gap"
+          <*> optKey "color"
+          <*> enumKey "caption-position" figureCaptionPositionValues
+          <*> enumKey "caption-align" figureCaptionAlignValues
+          <*> dimKey "caption-gap"
+          <*> optKey "number-style"
+          <*> optKey "title-style"
+          <*> enumKey "align" figureCaptionAlignValues
+          <*> optKeyOf "space-before" (paragraphSpacingOf "space-before")
+          <*> optKeyOf "space-after" (paragraphSpacingOf "space-after")
+      )
 
 -- | The retired [verse] (docs/adr ADR 0005, 0006): an error that names its replacement.
 data VerseV
@@ -3775,6 +3947,27 @@ instance FromValue IndexSec where
       Bool' _ b -> pure b
       v -> failAt (valueAnn v) "[index] の section-headings は真偽値です"
     pure (IndexSec (IndexStyle cs gap 0 (fromMaybe True headings)))
+
+{- | A table of [column-sets] (root ADR 0717): every error of its values is
+G03399, at the value; columns missing is 0, which the checks report as
+G03399 at the table. The position of columns is filled in by 'parseStyle'.
+-}
+newtype ColumnSetSec = ColumnSetSec ColumnSetStyle
+
+instance FromValue ColumnSetSec where
+  fromValue t = do
+    (cs, gap) <- flip parseTableFromValue t $ do
+      cs <- optKeyOf "columns" $ \v -> case v of
+        -- up to 2^31 - 1 on every target (docs/adr ADR 0247)
+        Integer' _ n | n >= 1 && n <= toInteger maxNaturalInt -> pure (fromInteger n)
+        _ -> failAtCode (valueAnn v) "G03399" "[column-sets] の columns は 1 以上 2147483647 以下の整数です"
+      gap <- optKeyOf "column-gap" $ \v -> case v of
+        Integer' _ 0 -> pure (Abs 0)
+        Text' _ x | Just d <- parseSignedDim x, not (negativeDim d) -> pure d
+        _ -> failAtCode (valueAnn v) "G03399" "[column-sets] の column-gap は 0 以上の寸法です"
+      pure (cs, gap)
+    -- without columns, 0: G03399 of 'Golem.Project.Style.Checks'
+    pure (ColumnSetSec (ColumnSetStyle (fromMaybe 0 cs) gap 0))
 
 {- | The format of [printings] (docs/adr ADR 0375), read as the other
 formats of style.toml are (docs/adr ADR 0177), with @{{@ and @}}@ as the
@@ -3977,9 +4170,19 @@ instance FromValue Style where
     -- the endnotes (root ADR 0412)
     endnotes <- fromMaybe defaultEndnotes <$> optKey "endnotes"
     side <- optKey "sidenotes"
-    Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
+    Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle falign fsb fsa <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
+    theorems <- fromMaybe Map.empty <$> optKey "theorems"
+    (mathStyle, mathMacros) <-
+      fromMaybe (defaultMathStyle, Map.empty)
+        <$> optKeyOf
+          "math"
+          ( parseTableFromValue $ do
+              num <- fromMaybe (msNumber defaultMathStyle) <$> optKey "number"
+              macros <- fromMaybe Map.empty <$> optKey "macros"
+              pure (MathStyle num, macros)
+          )
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
-    TablesSec tnum tcap tstyle <- fromMaybe (TablesSec Nothing Nothing Nothing) <$> optKey "tables"
+    TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
     plateDeclarations <- fmap (fromMaybe []) . optKeyOf "plate" $ \v -> do
       declarations <- fromValue v
       let names = map plateName declarations
@@ -4018,6 +4221,8 @@ instance FromValue Style where
           (n : _) -> inKey n (failAtCode (keyPosition v n) "G03156" (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
           [] -> pure sets
     index <- fmap (\(IndexSec ix) -> ix) <$> optKey "index"
+    -- the named sets of columns (root ADR 0717)
+    columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
@@ -4066,10 +4271,17 @@ instance FromValue Style where
           stTableCaption = if tcap == Just "below" then CaptionBelow else CaptionAbove,
           stWrapGap = fromMaybe (stWrapGap d) fgap,
           stFigureCaptionPosition = fromMaybe (stFigureCaptionPosition d) fcpos,
-          stFigureCaptionAlign = fromMaybe (stFigureCaptionAlign d) fcalign,
+          stFigureCaptionAlign = fcalign <|> stFigureCaptionAlign d,
           stFigureCaptionGap = fromMaybe (stFigureCaptionGap d) fcgap,
           stFigureNumberStyle = fnstyle,
           stFigureTitleStyle = ftstyle,
+          stFigureAlign = fromMaybe (stFigureAlign d) falign,
+          stFigureSpaceBefore = maybe (stFigureSpaceBefore d) spacingLines fsb,
+          stFigureSpaceBeforeDim = spacingDim =<< fsb,
+          stFigureSpaceAfter = maybe (stFigureSpaceAfter d) spacingLines fsa,
+          stFigureSpaceAfterDim = spacingDim =<< fsa,
+          stTheorems = theorems,
+          stMath = mathStyle,
           stIntent = T.unpack <$> intent,
           stSwatches = Map.map fst swatches,
           stPlates = plates,
@@ -4083,16 +4295,20 @@ instance FromValue Style where
           stGradients = gradients,
           stTableStyles = tableStyles,
           stTableStyle = tstyle,
+          stTableKeepFirstRows = fromMaybe (stTableKeepFirstRows d) tkf,
+          stTableKeepLastRows = fromMaybe (stTableKeepLastRows d) tkl,
           stOutlines = outlines,
           stTocLeader = fromMaybe (stTocLeader d) leader,
           stPrintingsFormat = fromMaybe Nothing printingFormat,
           stLists = lists,
           stAkiSets = akiSets,
           stIndex = index,
+          stColumnSets = Map.map (\(ColumnSetSec cs) -> cs) columnSets,
           stBibliography = bibliography,
           stCode = code,
           stHiddenFolio = hidden,
-          stQuotes = quotes
+          stQuotes = quotes,
+          stMathMacros = mathMacros
         }
     where
       -- the levels 1 to 6 (docs/adr/0188)

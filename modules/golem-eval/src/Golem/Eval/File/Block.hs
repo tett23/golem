@@ -13,6 +13,7 @@ module Golem.Eval.File.Block
     receivesNextStyle,
     isBreakCommand,
     afterFilters,
+    styleMathMacroDiags,
   )
 where
 
@@ -51,12 +52,13 @@ import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared
 import Golem.Eval.RegexStyle (applyInitialStyles, dropCapDiagnostics, regexRules, regexStylesWithMatches)
 import Golem.Eval.Settings
 import Golem.Eval.Value
+import Golem.Math.Syntax qualified as MS
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
+import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stColumnSets, stFrames, stGradients, stMasters, stMathMacros, stOutlines, stPrintingsFormat, stSeparators, stTableStyles, stTheorems), TheoremStyle (..), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -260,7 +262,7 @@ holdsNote = \case
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing (fst (MS.parseStyleMacros (stMathMacros (ctxStyle ctx)))))
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -634,6 +636,7 @@ followingStyle :: Style -> Maybe Text -> [Block] -> Maybe Text
 followingStyle style previous out = case reverse out of
   [] -> previous
   Block {blockBody = Paragraph st _} : _ -> paraStyleWith style (styleRefNameOf st) (maybe [] refValues st) >>= psNextStyle
+  Block {blockBody = TheoremBlock st _ _} : _ -> paraStyleWith style (Just (styleRefName st)) (refValues st) >>= psNextStyle
   Block {blockBody = Heading level _ _} : _ -> headingParaStyle style level >>= psNextStyle
   _ -> Nothing
 
@@ -679,13 +682,50 @@ evalBlockRaw ctx (A.Located sp b) = case b of
         pure (map unjoined h', map (map unjoined) rows')
     -- a table written with | has its rule row (root ADR 0637)
     pure [block sp (TableBlock ((plainTable (map alignment al) h'' rows'') {tableRuleRow = True}))]
-  A.CodeBlock lang args0 ls ->
-    prepareArgs args0 >>= \case
-      Nothing -> pure []
-      Just args -> do
-        ca <- codeArgs ctx sp [] args
-        c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
-        pure [block sp (CodeBlock c)]
+  A.CodeBlock lang args0 ls
+    | ctxMathEnabled ctx,
+      lang == Just "math" -> do
+        let src = T.intercalate "\n" (map A.locValue ls)
+            bodySpan = case ls of
+              (l : _) -> mkSpan (spanFile sp) (spanStart (A.locSpan l)) (spanEnd (A.locSpan (foldl (\_ x -> x) l ls)))
+              [] -> sp
+        macros <- gets stFileMathMacros
+        let localMacros = MS.newCommandsWithSpan bodySpan src
+            (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
+            ds = map (evalMathDiag bodySpan) diags
+        mapM_ report ds
+        when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
+        let envName = detectMathEnv src
+            irRows =
+              [ MathRow
+                  (mkSpan (spanFile bodySpan) (spanStart bodySpan + s) (spanStart bodySpan + e))
+                  (MS.drSource r)
+                  (map MS.nodesToMathExpr (MS.drCells r))
+                  (MS.drNumbered r)
+                  (MS.drTag r)
+                  (MS.drLabel r)
+              | r <- dRows,
+                let (s, e) = MS.drSpan r
+              ]
+            safeRows = if null irRows then [MathRow sp src [MathSeq []] False Nothing Nothing] else irRows
+        pure [block sp (MathBlock (MathBlockBody src envName safeRows))]
+    | ctxMathEnabled ctx,
+      lang == Just "tikz" -> do
+        let tikzLines = [LocatedText lsp t | A.Located lsp t <- ls]
+            defaultPlacement = noPlacement
+        pure [block sp (FigureBlock (Figure (FigureTikz tikzLines Nothing) Nothing "" Nothing Nothing [] Nothing False False Nothing defaultPlacement))]
+    | otherwise ->
+        prepareArgs args0 >>= \case
+          Nothing -> pure []
+          Just args -> do
+            ca <- codeArgs ctx sp [] args
+            c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
+            pure [block sp (CodeBlock c)]
+    where
+      detectMathEnv t =
+        case T.stripPrefix "\\begin{" (T.stripStart t) of
+          Just rest -> T.takeWhile (/= '}') rest
+          Nothing -> ""
   A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
     en <- env
@@ -764,6 +804,7 @@ builtinBlockKeywordSignature = \case
   "blank-line" -> Nothing -- G02092
   "frame" -> Nothing -- G02255
   "master" -> Nothing -- G02333
+  "columns" -> Nothing -- G02821
   "note" -> Nothing -- G02142
   "endnote" -> Nothing -- G02142
   "style" -> Nothing -- G02288 or G02328
@@ -883,6 +924,8 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
             then pure [block sp (MasterBlock name')]
             else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
     _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
+  -- the set of columns of what follows (root ADR 0717)
+  "columns" -> columnsCommand ctx sp args body
   "column-break"
     | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
     | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
@@ -1499,7 +1542,7 @@ styledOutput ctx ps b = case blockBody b of
   Paragraph Nothing is -> case psRef ps of
     Just r
       | Just d <- paragraphStyleDiagnostic ctx (blockSpan b) (styleRefName r) -> report d >> pure b
-      | otherwise -> pure b {blockBody = Paragraph (paragraphRef r) is}
+      | otherwise -> pure b {blockBody = paragraphBlockBody ctx (paragraphRef r) is}
     Nothing -> pure b
   BulletList items -> (\xs -> b {blockBody = BulletList xs}) <$> mapM item items
   OrderedList items -> (\xs -> b {blockBody = OrderedList xs}) <$> mapM item items
@@ -1560,7 +1603,7 @@ checkWrittenChannel ctx sp args = do
 
 -- | A block that calls a built-in break, page control, blank line or separator (root ADR 0471).
 isBreakCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
-isBreakCommand isBuiltin c = maybe False (`elem` ["page-break", "column-break", "no-page-break", "need-lines", "page-lines", "blank-line", "separator"]) (builtinCommand isBuiltin c)
+isBreakCommand isBuiltin c = maybe False (`elem` ["page-break", "column-break", "no-page-break", "need-lines", "page-lines", "columns", "blank-line", "separator"]) (builtinCommand isBuiltin c)
 
 {- | @printings: one paragraph for each printing of meta.printings, as
 @2026年10月16日　初版第1刷発行@; the year in kanji-digits, the other
@@ -1847,6 +1890,22 @@ noPageBreak ctx sp args body
     finish = breakCommand sp "no-page-break" body
     reportBody = mapM_ report (blockBodyDiagnostic "no-page-break" body)
 
+{- | @columns and @columns NAME (root ADR 0717): what follows in a set of
+columns of [column-sets], or in the columns of the page. More than one
+argument or a body is G02821, a name [column-sets] does not have G03398;
+either drops it.
+-}
+columnsCommand :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+columnsCommand ctx sp args body = case (map A.locValue args, body) of
+  ([], []) -> pure [block sp (PageControl (ColumnSwitch Nothing))]
+  ([A.Positional v], [])
+    | Just name <- nameArg v,
+      not (T.null name) ->
+        if Map.member name (stColumnSets (ctxStyle ctx))
+          then pure [block sp (PageControl (ColumnSwitch (Just name)))]
+          else err "G03398" sp ("[column-sets] にない段組みです: " <> name) >> pure []
+  _ -> err "G02821" sp "@columns には段組みの名前を一つ書くか何も書かず、本体は付けません" >> pure []
+
 {- | @need-lines N (docs/adr ADR 0030): a natural number of 1 or more and
 of at most 9 digits, G02070 otherwise; a negative number or one that is
 not an integer is G02103 or G02104 (docs/adr ADR 0102). Not one
@@ -1924,6 +1983,7 @@ writtenBlankLineDiagnostics ctx file =
             "no-page-break" -> Just []
             "need-lines" -> Just []
             "page-lines" -> Just []
+            "columns" -> Just []
             _ -> Nothing
     writtenCommand _ = Nothing
     literal (A.Located _ (A.Positional v)) = isJust (nameArg v)
@@ -2083,6 +2143,7 @@ belowTop = inner
     inner :: Block -> ([Diagnostic], [Block])
     inner b@(Block sp lbl lang body) = case body of
       ForcedBreak _ -> ([diagnostic "G02059" Error sp "@page-break と @column-break は文書の最上位にだけ置けます"], [])
+      PageControl (ColumnSwitch _) -> ([diagnostic "G02071" Error sp "@columns は文書の最上位にだけ置けます"], [])
       PageControl _ -> ([diagnostic "G02071" Error sp "@no-page-break、@need-lines、@page-lines は文書の最上位にだけ置けます"], [])
       BlankLines _ -> ([diagnostic "G02093" Error sp "@blank-line は文書の最上位にだけ置けます"], [])
       Separator _ -> ([diagnostic "G02159" Error sp "区切りは文書の最上位にだけ置けます"], [])
@@ -2518,6 +2579,7 @@ mapBlockInlines f = map blk
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
       QuoteBlock bs -> QuoteBlock (map blk bs)
+      TheoremBlock st hd is -> TheoremBlock st hd (inls is)
       other -> other
     inls = concatMap (f . inner)
     inner = \case
@@ -2788,9 +2850,15 @@ styledParagraph ctx sp mref is = case mref of
       ls <- filter (not . null . snd) <$> mapM (\(bsp, l) -> (bsp,) <$> evalInlines ctx False (A.plainEscapes (trimLine l))) lines'
       pure $ case ls of
         [] -> []
-        ((_, first) : rest) -> [block sp (Paragraph (paragraphRef ref) (first <> concat [LineBreak bsp : l | (bsp, l) <- rest]))]
+        ((_, first) : rest) -> [block sp (paragraphBlockBody ctx (paragraphRef ref) (first <> concat [LineBreak bsp : l | (bsp, l) <- rest]))]
   where
-    joined st = (\x -> [block sp (Paragraph st x)]) <$> hardLines ctx sp is
+    joined st = (\x -> [block sp (paragraphBlockBody ctx st x)]) <$> hardLines ctx sp is
+
+paragraphBlockBody :: EvalContext -> Maybe StyleRef -> [Inline] -> BlockBody
+paragraphBlockBody ctx (Just st) is
+  | Just ts <- Map.lookup (styleRefName st) (stTheorems (ctxStyle ctx)) =
+      TheoremBlock st (TheoremHead (tsName ts) Nothing (tsQed ts)) is
+paragraphBlockBody _ st is = Paragraph st is
 
 -- | An inline line-breaks key overrides a known paragraph style.
 paragraphLineBreaks :: EvalContext -> StyleRef -> Maybe LineBreaks
@@ -3137,7 +3205,24 @@ figurePlacementArgs ctx sp args = do
           spread || isJust extent,
           A.Located asp _ <- take 1 [l | l@(A.Located _ (A.Keyword (A.Located _ "caption-position") _)) <- args]
         ]
-  pure (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
+      (figAlignErrs, figAlign) = named "align" figureCaptionAlignNames $ \asp v -> diagnostic "G03430" Error asp ("align は start、center、end のどれかです: " <> v)
+      spaceArg k = case keywordAt k args of
+        Nothing -> ([], Nothing)
+        Just (A.Located asp v) ->
+          let t = T.strip (argText v)
+           in case integerText t of
+                Just n
+                  | n >= 0 -> ([], Just t)
+                  | otherwise -> ([diagnostic "G02308" Error asp (k <> " は 0 以上の整数または寸法です: " <> t)], Nothing)
+                Nothing
+                  | isJust (parseCaptionGap t) -> ([], Just t)
+                  | Just rest <- T.stripPrefix "-" t,
+                    Just w <- parseCaptionGap rest ->
+                      if isZero w then ([], Just rest) else ([diagnostic "G02308" Error asp (k <> " は 0 以上の整数または寸法です: " <> t)], Nothing)
+                  | otherwise -> ([diagnostic "G02307" Error asp (k <> " が読めません。整数または寸法（1zw、3mm など）で書きます: " <> t)], Nothing)
+      (sbErrs, figSpaceBefore) = spaceArg "space-before"
+      (saErrs, figSpaceAfter) = spaceArg "space-after"
+  pure (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs <> figAlignErrs <> sbErrs <> saErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone") figAlign figSpaceBefore figSpaceAfter)
 
 {- | The pairs of arguments of a figure that cannot be written together
 (root ADR 0509), whatever their values (root ADR 0513): split with wrap,
@@ -3277,6 +3362,8 @@ figure ctx sp args body =
       HidePage {} -> Just "ページ座標の黒塗り"
       TextArtBlock _ -> Just "文字で描いた絵"
       QuoteBlock _ -> Just "引用"
+      MathBlock _ -> Just "ディスプレイ数式"
+      TheoremBlock {} -> Just "定理"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

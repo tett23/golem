@@ -70,7 +70,7 @@ cfg0 =
       hcTableStyle = "default",
       hcTableRules = Map.empty,
       hcFigureCaptionPosition = FigCaptionBelow,
-      hcFigureCaptionAlign = FigCaptionStart,
+      hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
@@ -134,6 +134,7 @@ bookOf bs =
       bookChannelDecls = Map.empty,
       bookTitleSeparators = Map.empty,
       bookTitleFormats = Map.empty,
+      bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookSeparators = Map.empty
@@ -195,7 +196,7 @@ multipleBibliographyTests =
 assembled :: [[Block]] -> Book
 assembled bss = fst (assemble acfg (\_ _ _ -> Right "") [Document f bs | (f, bs) <- zip [fidA, fidB] bss])
   where
-    acfg = AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" Map.empty 40 NumberPerChapter
+    acfg = AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" Map.empty 40 NumberPerChapter Map.empty "({chapter}.{n})"
 
 -- | A paragraph at offset s that cites the keys, one byte apart.
 citing :: FileId -> Int -> [Text] -> Block
@@ -228,7 +229,7 @@ channelTests =
     ]
   where
     decls = [ChannelDecl "people" OrderDocument True, ChannelDecl "glossary" OrderReading False, ChannelDecl "a-1" OrderDocument True, ChannelDecl "a" OrderDocument True]
-    withChannels bss = fst (assemble (AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" (Map.fromList [(channelName d, d) | d <- decls]) 40 NumberPerChapter) (\_ _ _ -> Right "") [Document f bs | (f, bs) <- zip [fidA, fidB] bss])
+    withChannels bss = fst (assemble (AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" (Map.fromList [(channelName d, d) | d <- decls]) 40 NumberPerChapter Map.empty "({chapter}.{n})") (\_ _ _ -> Right "") [Document f bs | (f, bs) <- zip [fidA, fidB] bss])
     item f s c t = ChannelItem (mkSpan f s (s + 1)) (ChannelItemData c (Just t) (Just t) [Text (mkSpan f s (s + 1)) t])
     list f s c = Block (mkSpan f s (s + 1)) Nothing Nothing (ChannelOutput (CustomOutput c Nothing))
 
@@ -936,7 +937,7 @@ tests =
           out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
-          out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
+          out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = Just FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
             @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\"><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove} noPlacement {fpCaptionPosition = Just FigCaptionBelow, fpCaptionGap = Just "0"} @?= out cfg0 noPlacement
           -- a figure of extent or spread is one image, its caption below for [figures] side
@@ -1722,7 +1723,21 @@ inlineFontTests =
             cfg = cfg0 {hcInlineFontAxes = Just (\_ _ _ -> Just ("body", Left [finding]))}
             book = bookOf [para 0 [FontAxes (at 1) Nothing [(at 2, "wght", 650)] [txt "aa"]]]
         forM_ [renderHtml, renderXhtml] $ \render ->
-          siteDiagnostics (render cfg ft book) @?= [finding]
+          siteDiagnostics (render cfg ft book) @?= [finding],
+      testCase "root ADR 0702 I4: render expanded cells as MathML in HTML and XHTML" $ do
+        let row1 = MathRow (at 1) "\\vec{x} &= a" [MathAtom "x", MathAtom "a"] True (Just "*") Nothing
+            mb = MathBlockBody "\\begin{align} \\vec{x} &= a \\tag{*} \\end{align}" "align" [row1]
+            inlineM = MathInline (at 2) "\\vec{y}" (MathAtom "y")
+            book = bookOf [Block (at 0) Nothing Nothing (MathBlock mb), para 3 [inlineM]]
+        forM_ [renderHtml, renderXhtml] $ \render -> do
+          case map (bodyOf . snd) (sitePages (render cfg0 ft book)) of
+            [out] -> do
+              assertBool "display mathml cells" ("display=\"block\" alttext=\"x\"><mi>x</mi></math>" `T.isInfixOf` out)
+              assertBool "second cell" ("display=\"block\" alttext=\"a\"><mi>a</mi></math>" `T.isInfixOf` out)
+              assertBool "equation container" ("class=\"equation\"" `T.isInfixOf` out)
+              assertBool "math tag once" ("<span class=\"equation-number\">(*)</span>" `T.isInfixOf` out)
+              assertBool "inline mathml" ("display=\"inline\" alttext=\"y\"><mi>y</mi></math>" `T.isInfixOf` out)
+            _ -> assertFailure "expected 1 page"
     ]
   where
     checkBoth cfg xs expected =

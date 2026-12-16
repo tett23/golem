@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 -- | Project font licensing for standalone builds (root ADR 0592).
 module Golem.Cli.FontLicense
   ( FontLicenseOptions (..),
@@ -6,37 +8,39 @@ module Golem.Cli.FontLicense
   )
 where
 
+import Control.Exception qualified as Exception
+import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text.Encoding qualified as TE
+import Golem.Driver
+import Golem.Project.Manifest (manifestCheckFontLicenses, parseManifest)
+import Golem.Project.Paths (resolveInRoot)
+import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSpan)
+import System.FilePath ((</>))
+#if !defined(mingw32_HOST_OS)
 import Control.Concurrent (forkFinally, newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (IOException, bracket, throwIO, try)
 import Control.Monad (forM, forM_, unless)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
-import Data.ByteString qualified as BS
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (nub, (\\))
-import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isNothing)
-import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Text.Encoding qualified as TE
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 import GHC.Foreign (withCString)
 import GHC.IO.Encoding (getFileSystemEncoding)
-import Golem.Driver
-import Golem.Project.Manifest (manifestCheckFontLicenses, parseManifest)
-import Golem.Project.Paths (resolveInRoot)
-import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSpan)
 import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, listDirectory)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
 import System.IO.Error (isDoesNotExistError)
 import System.IO.Temp (withTempDirectory)
 import System.Posix.Files (FileStatus, getSymbolicLinkStatus, isDirectory, isRegularFile)
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 import System.Process (CreateProcess (..), StdStream (CreatePipe, NoStream), proc, waitForProcess, withCreateProcess)
+#endif
 
 data FontLicenseOptions = FontLicenseOptions
   { checkFonts :: !Bool,
@@ -49,12 +53,20 @@ fontCheckConfigured root =
   resolveInRoot root "manifest.toml" >>= \case
     Left _ -> pure False
     Right path -> do
-      readResult <- try @IOException (BS.readFile (root </> path))
+      readResult <- Exception.try @Exception.IOException (BS.readFile (root </> path))
       pure $ either (const False) (either (const False) manifestCheckFontLicenses . parseManifest (FileId 0) . TE.decodeUtf8Lenient) readResult
 
+failure :: Text -> Diagnostic
+failure = diagnostic "G08126" Error (mkSpan (FileId 0) 0 0)
+
+#if defined(mingw32_HOST_OS)
+buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
+buildWithKtav _ _ =
+  pure (BuildResult [failure "Windows ではスタンドアロンビルドのフォント許諾公開に対応していません"] Map.empty [])
+#else
 buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
 buildWithKtav ktav opts =
-  try @IOException checked >>= \case
+  Exception.try @Exception.IOException checked >>= \case
     Left err -> pure (BuildResult [failure (T.pack (show err))] Map.empty [])
     Right result -> pure result
   where
@@ -87,9 +99,6 @@ buildWithKtav ktav opts =
           (reasons, _) <- readIORef approved
           pure result {brDiagnostics = brDiagnostics result <> reasons}
 
-failure :: Text -> Diagnostic
-failure = diagnostic "G08126" Error (mkSpan (FileId 0) 0 0)
-
 fontMessage :: PlannedFont -> Text -> Text
 fontMessage font why = pfTarget font <> " " <> T.pack (pfPath font) <> "（フェイス " <> T.pack (show (pfFace font)) <> "）: " <> why
 
@@ -117,7 +126,7 @@ checkFont ktav root font = case (pfTarget font, pfUse font) of
                    "--sha256",
                    T.unpack (pfSha256 font)
                  ]
-      result <- try @IOException (runKtav root (ktavExecutable ktav) args)
+      result <- Exception.try @Exception.IOException (runKtav root (ktavExecutable ktav) args)
       pure $ case result of
         Left err -> Left ("ktav を起動できません: " <> T.pack (show err))
         Right (ExitFailure _, _, err) -> Left ("ktav の判定に失敗しました: " <> T.strip (TE.decodeUtf8Lenient err))
@@ -134,7 +143,7 @@ runKtav root executable args =
         captured <- newEmptyMVar
         _ <- forkFinally (BS.hGetContents err) (putMVar captured)
         json <- BS.hGetContents out
-        diagnostics <- takeMVar captured >>= either throwIO pure
+        diagnostics <- takeMVar captured >>= either Exception.throwIO pure
         exit <- waitForProcess process
         pure (exit, json, diagnostics)
       _ -> ioError (userError "ktav の出力を取得できません")
@@ -223,16 +232,17 @@ copyOutput src dst = do
 
 fileStatus :: FilePath -> IO (Maybe FileStatus)
 fileStatus path =
-  try (getSymbolicLinkStatus path) >>= \case
+  Exception.try (getSymbolicLinkStatus path) >>= \case
     Left e | isDoesNotExistError e -> pure Nothing
     Left e -> ioError e
     Right status -> pure (Just status)
 
 withProjectLock :: FilePath -> IO a -> IO a
-withProjectLock path action = bracket (openFd path ReadOnly defaultFileFlags) closeFd $ \(Fd fd) -> do
+withProjectLock path action = Exception.bracket (openFd path ReadOnly defaultFileFlags) closeFd $ \(Fd fd) -> do
   throwErrnoIfMinus1Retry_ "公開用のロックを取得できません" (lockDirectory fd)
   action
 
 foreign import ccall safe "golem_lock_font_output" lockDirectory :: CInt -> IO CInt
 
 foreign import ccall safe "golem_replace_font_output" replaceOutput :: CString -> CString -> CInt -> IO CInt
+#endif
