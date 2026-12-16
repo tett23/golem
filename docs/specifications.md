@@ -7246,6 +7246,10 @@ HTML と EPUB では回り込ませる図版も回り込ませない図版とし
 
 図版は、回り込みの有無にかかわらず、原稿の順に段に置く（[golem-layout ADR 0015](golem-layout/adr/0015-figure-order.md)）。
 回り込ませない図版が段の残りに収まらない場合は、次の段の先頭に送り、その後の本文を図版の前に詰める。
+ただし、分けて置く図版の二つめ以降の部分には、この規則を当てず、本文を詰めない（「[分けて置く図版](#分けて置く図版)」、[root ADR 0623](adr/0623-keep-the-parts-of-a-split-figure-together.md)）。
+図版の前に詰める本文は、原稿で図版の後にある最初の見出しの前までとし、見出しの階層は問わない（[root ADR 0652](adr/0652-do-not-pull-headings-before-deferred-figures.md)）。
+見出しに達したら、今の段の残りを空白のまま閉じ、待っている図版をすべて置いてから、見出しを置く。
+図版が前の節で参照されたまま、次の節の中に置かれないようにするためである。
 送った図版が待っているあいだは、後の図版も、収まるかどうかにかかわらず、待っている図版の後に送る。
 待っている図版があるときの回り込ませる図版は、待っている図版をすべて置いた後の段に、脇の行とともに置き、今の段の残りは空白にする。
 待っていた図版は、次の段の先頭に原稿の順に並べ、その後に本文が続く。
@@ -12536,6 +12540,13 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 そのため、プラグインと `golem inspect` と Emet の関数に渡る IR は、この要素によって変わらない。
 プラグインの出力にこの要素があれば、不変条件の違反（`解決した参照は文書の組み立てだけが作ります`、G06009）とする。
 プラグインの SDK は、この要素を受け取ることも作ることもないので、この要素を持たない。
+
+インライン数式は `inline-no-ruby` のタグ 37 の `[37, span, source, math-expr]`、ディスプレイ数式は `block-body` のタグ 37 の `[37, source, environment, rows]`、定理の段落は `block-body` のタグ 38 の `[38, style-ref, theorem-head, inlines]` で表す（[root ADR 0700](adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md)、[root ADR 0723](adr/0723-assign-free-cbor-tag-to-inline-math.md)）。
+`math-row` は `[span, source, cells, numbered, tag, label]` であり、`rows` と `cells` はそれぞれ一つ以上の要素を持つ。
+`math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
+`theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
+Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リリースの 9 のままとする。
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
 
@@ -13139,6 +13150,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)） |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |
@@ -13600,6 +13612,25 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+### golem cover
+
+`golem cover` は、本体表紙またはブックカバーの PDF と加工指示を作る（[root ADR 0697](adr/0697-build-book-covers-and-dust-jackets.md)）。
+JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left` または `right` を取る。
+右綴じでは左から表、背、裏を配置し、左綴じでは順を逆にする。
+ブックカバーでは外側に表と裏の袖を配置する。
+`widthMm` と `heightMm` は表と裏それぞれの仕上がり寸法を表す。
+
+`bodyPaper` と `outputPaper` には名前と重さを指定する。
+重さは `grammageGsm` で坪量を表すか、`kg`、`widthMm`、`heightMm`、`sheets` で斤量と基準となる寸法、枚数を表す。
+背を `widthMm` で指定するか、`bodyPages` を二で割って切り上げた枚数に本文用紙の `thicknessMm` を掛けて、`adjustmentMm` を足す。
+
+`trim` は出力用紙の左上からの断裁位置と仕上がり寸法を表す。
+`bleedMm` の塗り足しを加えた範囲は出力用紙に収まる必要がある。
+`--plan` は設定から求めた寸法を JSON で出す。
+`--output` は新しいディレクトリに `cover.pdf` または `jacket.pdf` と `finishing.json` を書く。
+PDF のページボックスには用紙、断裁、塗り足しを記録する。
+外面のグロス PP またはマット PP は加工指示に記録する。
 
 ### golem preflight
 
