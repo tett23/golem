@@ -5,7 +5,6 @@ import AkiTableSpec (akiTableTests)
 import AlignSpec (alignTests)
 import AvoidSpec (avoidTests)
 import BookPartsEnum (bookPartsEnumTests)
-import DeferredHeadingEnum (deferredHeadingTests)
 import BookPartsSpec qualified
 import BoxModelSpec (boxModelTests)
 import CharClassSpec (charClassTests)
@@ -26,6 +25,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
+import DeferredHeadingEnum (deferredHeadingTests)
 import DoubleDashSpec (doubleDashTests)
 import EnumSplitSpec (enumSplitTests)
 import ExceptionsSpec (exceptionsTests)
