@@ -93,8 +93,8 @@ fit stay. A line beside a drop cap no longer than 0 is G07150 (root ADR
 once for each frame. The result is the errors, the warnings and the
 frames by page.
 -}
-layoutFrames :: PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], [Diagnostic], Map Int [PlacedFrame])
-layoutFrames inp geom images layout =
+layoutFrames :: Sp -> PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], [Diagnostic], Map Int [PlacedFrame])
+layoutFrames origin inp geom images layout =
   let style = piStyle inp
       defs = stFrames style
       firsts = [p | (p : _) <- pagesOf (plPages layout)]
@@ -153,9 +153,9 @@ layoutFrames inp geom images layout =
       warnings =
         [ w {diagFacts = diagFacts w <> [("occurrences", FactInts [toInteger m | (m, _, _) <- occurrences])]}
         | occurrences@((_, a, o) : _) <- Map.elems masterOver,
-          let w = overflowWarning a o
+          let w = overflowWarning origin a o
         ]
-          <> [overflowWarning a o | (_, a, o) <- over, not (faMaster a)]
+          <> [overflowWarning origin a o | (_, a, o) <- over, not (faMaster a)]
       byPage = Map.fromListWith (flip (<>)) [(m, [pf]) | (_, _, Right (pfs, _)) <- placedAll, (m, pf) <- pfs]
       -- a next frame of a link on a page that has its name already
       linkDups =
@@ -257,14 +257,14 @@ page), the extended grapheme clusters left (remaining), and the byte
 ranges of the first and the last character left (first, last) when they
 have places in the file of the frame; text of a master page has none.
 -}
-overflowWarning :: FrameAsk -> Overflow -> Diagnostic
-overflowWarning a (Overflow visited left) =
+overflowWarning :: Sp -> FrameAsk -> Overflow -> Diagnostic
+overflowWarning origin a (Overflow visited left) =
   (diagnostic "G07139" Warning (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a))
     { diagFacts =
         [ ("origin", FactText (faName a)),
           ("frames", FactTexts [name | (name, _, _) <- visited]),
           ("pages", FactInts [toInteger m | (_, m, _) <- visited]),
-          ("rects", FactInts (concat [map (toInteger . unSp) [x, y, x + w, y + h] | (_, _, Rect x y w h) <- visited])),
+          ("rects", FactInts (concat [map (toInteger . unSp) [x + origin, y + origin, x + origin + w, y + origin + h] | (_, _, Rect x y w h) <- visited])),
           ("remaining", FactInt (toInteger (length (graphemeClusters (T.concat (map bcText boxes))))))
         ]
           <> [("first", range sp) | sp <- take 1 placed]

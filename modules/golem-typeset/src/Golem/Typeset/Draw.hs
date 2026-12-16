@@ -2,7 +2,6 @@
 module Golem.Typeset.Draw
   ( renderPdfOutputsWithDiagnostics,
     PreparedPdf (..),
-    preparePdfOutputs,
     preparePdfOutputsTimed,
     PdfFontUse (..),
     RenderedPdf,
@@ -151,9 +150,6 @@ data PreparedPdf = PreparedPdf
 {- | Prepare the PDFs without serializing them before the caller has checked
 the diagnostics, with the fonts that each PDF embeds (root ADR 0591).
 -}
-preparePdfOutputs :: Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-preparePdfOutputs = preparePdfOutputsTimed Nothing
-
 preparePdfOutputsTimed :: Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
 preparePdfOutputsTimed obs shared printed screen (printVersion, screenVersion) = renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenVersion Nothing)
 
