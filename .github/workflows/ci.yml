@@ -717,9 +717,9 @@ jobs:
         working-directory: scripts/ci/testdata/math-conformance
         run: |
           mkdir -p fonts
-          cp ../../../samples/math/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
-          cp ../../../samples/math/fonts/SourceSerif4-Regular.otf fonts/latin.otf
-          cp ../../../samples/math/fonts/STIX2Math.otf fonts/math.otf
+          cp ../../../../samples/math/fonts/NotoSerifJP-Regular.otf fonts/ja.otf
+          cp ../../../../samples/math/fonts/SourceSerif4-Regular.otf fonts/latin.otf
+          cp ../../../../samples/math/fonts/STIX2Math.otf fonts/math.otf
           "$(cabal list-bin -v0 golem)" build --target epub
           epubcheck build/epub/book.epub
       # scripts/determinism.sh builds the two manuals with

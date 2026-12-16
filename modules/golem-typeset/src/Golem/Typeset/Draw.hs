@@ -1256,7 +1256,7 @@ mathMarks fonts size (ox, oy) box =
         ML.IRule x y w h -> Just (P.Rule (Rect (ox + at x) (oy + at y) (at w) (at h)))
         ML.IMissing _ -> Nothing
       uses =
-        [ (ref face False, g, "", ClusterWhole, Rect (ox + at x) (oy + at y) (at s) (at s))
+        [ (ref face False, g, " ", ClusterWhole, Rect (ox + at x) (oy + at y) (at s) (at s))
         | ML.IGlyph x y s face g <- ML.bItems box
         ]
    in (mapMaybe mark (ML.bItems box), uses)

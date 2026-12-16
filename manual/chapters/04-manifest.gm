@@ -127,7 +127,10 @@ chapters = [
 既定値は [code: false] であり、無効時は [code: $…$] を文字として読み、[code: math] と [code: tikz] をコードブロックの言語名として扱います。
 有効時は、文字の [code: $] には [code: \\$] を書き、プロジェクト共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
 
-出力ごとの数式の扱いは次のとおりです。PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。プレーンテキストでは書き手の原文を [code: $…$] のまま出します。
+出力ごとの数式の扱いは次のとおりです。
+PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
+HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。
+プレーンテキストでは書き手の原文を [code: $…$] のまま出します。
 
 ```toml
 [syntax]

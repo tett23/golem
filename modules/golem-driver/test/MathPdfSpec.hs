@@ -89,31 +89,31 @@ mathPdfTests =
               assertBool ("heading keeps $\\R$ in " <> T.unpack txtOut) ("$\\R$" `T.isInfixOf` txtOut)
               assertBool ("display row in " <> T.unpack txtOut) ("x = 1 (1.1)" `T.isInfixOf` txtOut)
             _ -> assertFailure ("expected 1 text file, got " <> show txtFiles),
-      testCase "root ADR 0643 I3, I4: HTML and EPUB emit MathML Core, div.equation, expanded alttext, and selective properties=\"mathml\"" $
-        withCustomMathBook
+      testCase "root ADR 0643 I3, I4: HTML and EPUB emit MathML Core, div.equation, expanded alttext, and selective properties=\"mathml\""
+        $ withCustomMathBook
           ["[math.macros]", "R = \"\\\\frac{1}{2}\""]
           [ ("ch01.gm", "# 第一章\n\n数式なしの章です。\n"),
             ("ch02.gm", "# 第二章 $\\R$\n\n本文 $\\R$ です。\n\n```math\n\\begin{align}\na &= b \\\\\nc &= d \\\\\ne &= f\n\\end{align}\n```\n")
           ]
-          $ \dir -> do
-            r <- build (defaultOptions dir) {optTargets = Just [TargetHtml, TargetEpub], optFonts = realProvider}
-            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
-            ch02Html <- TE.decodeUtf8 <$> BS.readFile (dir </> "build/html/ch02.html")
-            indexHtml <- TE.decodeUtf8 <$> BS.readFile (dir </> "build/html/index.html")
-            assertBool ("HTML inline display=inline in " <> T.unpack ch02Html) ("<math display=\"inline\" alttext=\"\\frac{1}{2}\">" `T.isInfixOf` ch02Html)
-            assertBool "HTML div.equation" ("class=\"equation\"" `T.isInfixOf` ch02Html)
-            assertBool "HTML 6 display math elements" (length (T.breakOnAll "<math display=\"block\"" ch02Html) == 6)
-            assertBool "HTML equation-number outside math" ("<span class=\"equation-number\">" `T.isInfixOf` ch02Html)
-            assertBool "HTML title strips $" ("<title>第二章 \\R</title>" `T.isInfixOf` ch02Html)
-            assertBool "HTML TOC strips $" ("第二章 \\R" `T.isInfixOf` indexHtml && not ("$第二章" `T.isInfixOf` indexHtml))
-            epubRaw <- BL.readFile (dir </> "build/epub/book.epub")
-            let archive = Zip.toArchive epubRaw
-                entryText path = maybe (assertFailure ("missing zip entry " <> path) >> pure "") (pure . TE.decodeUtf8 . BL.toStrict . Zip.fromEntry) (Zip.findEntryByPath path archive)
-            opf <- entryText "OEBPS/package.opf"
-            nav <- entryText "OEBPS/nav.xhtml"
-            assertBool "nav strips $" ("第二章 \\R" `T.isInfixOf` nav)
-            assertBool "ch02 has properties=mathml" ("href=\"ch02.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf)
-            assertBool "ch01 lacks properties=mathml" (not ("href=\"ch01.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf))
+        $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetHtml, TargetEpub], optFonts = realProvider}
+          [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+          ch02Html <- TE.decodeUtf8 <$> BS.readFile (dir </> "build/html/ch02.html")
+          indexHtml <- TE.decodeUtf8 <$> BS.readFile (dir </> "build/html/index.html")
+          assertBool ("HTML inline display=inline in " <> T.unpack ch02Html) ("<math display=\"inline\" alttext=\"\\frac{1}{2}\">" `T.isInfixOf` ch02Html)
+          assertBool "HTML div.equation" ("class=\"equation\"" `T.isInfixOf` ch02Html)
+          assertBool "HTML 6 display math elements" (length (T.breakOnAll "<math display=\"block\"" ch02Html) == 6)
+          assertBool "HTML equation-number outside math" ("<span class=\"equation-number\">" `T.isInfixOf` ch02Html)
+          assertBool "HTML title strips $" ("<title>第二章 \\R</title>" `T.isInfixOf` ch02Html)
+          assertBool "HTML TOC strips $" ("第二章 \\R" `T.isInfixOf` indexHtml && not ("$第二章" `T.isInfixOf` indexHtml))
+          epubRaw <- BL.readFile (dir </> "build/epub/book.epub")
+          let archive = Zip.toArchive epubRaw
+              entryText path = maybe (assertFailure ("missing zip entry " <> path) >> pure "") (pure . TE.decodeUtf8 . BL.toStrict . Zip.fromEntry) (Zip.findEntryByPath path archive)
+          opf <- entryText "OEBPS/package.opf"
+          nav <- entryText "OEBPS/nav.xhtml"
+          assertBool "nav strips $" ("第二章 \\R" `T.isInfixOf` nav)
+          assertBool "ch02 has properties=mathml" ("href=\"ch02.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf)
+          assertBool "ch01 lacks properties=mathml" (not ("href=\"ch01.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf))
     ]
 
 withMathBook :: Bool -> Bool -> Bool -> (FilePath -> IO a) -> IO a

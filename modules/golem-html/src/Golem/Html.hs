@@ -65,8 +65,8 @@ import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
-import Golem.Math.Syntax (mathExprToTex)
 import Golem.Math.MathML qualified as MathML
+import Golem.Math.Syntax (mathExprToTex)
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)

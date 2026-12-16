@@ -670,7 +670,7 @@ provide fid faces body roles ruleFaces variants =
                   P.fontStemV = 80,
                   P.fontBBox = (per1000 bx0, per1000 by0, per1000 bx1, per1000 by1),
                   P.fontItalicAngle = 0,
-                  P.fontToUnicode = Map.toList (Map.fromListWith (\_ old -> old) [(cid g, t) | (g, t) <- used, g /= 0, not (T.null t)]),
+                  P.fontToUnicode = Map.toList (Map.fromListWith (\new old -> if old == " " then new else old) [(cid g, t) | (g, t) <- used, g /= 0, not (T.null t)]),
                   P.fontCidSystemInfo = maybe ("Adobe", "Identity", 0) (\c -> (csiRegistry c, csiOrdering c, csiSupplement c)) (fontCidSystemInfo f)
                 }
 
