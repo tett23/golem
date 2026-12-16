@@ -607,7 +607,7 @@ fontMathTable f
             mtKern = \g corner h -> fromIntegral (io (\p -> c_mathKern p (fromIntegral g) (fromIntegral corner) (fromIntegral h))),
             mtVariants = \v g -> io $ \p -> allocaArray 64 $ \gs -> allocaArray 64 $ \as -> do
               n <- c_mathVariants p (fromIntegral g) (if v then 1 else 0) gs as 64
-              zip <$> (map fromIntegral <$> peekArray (fromIntegral n) gs) <*> (map fromIntegral <$> peekArray (fromIntegral n) as),
+              (zip . map fromIntegral <$> peekArray (fromIntegral n) gs) <*> (map fromIntegral <$> peekArray (fromIntegral n) as),
             mtAssembly = \v g -> io $ \p -> allocaArray 64 $ \gs -> allocaArray 256 $ \vs -> alloca $ \ic -> do
               n <- fromIntegral <$> c_mathAssembly p (fromIntegral g) (if v then 1 else 0) gs vs 64 ic
               glyphs <- peekArray n gs

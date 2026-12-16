@@ -332,7 +332,7 @@ defaultComposeEnv fs =
       ceNoteRefOf = const Nothing,
       ceCiteNoteRefOf = \_ _ -> Nothing,
       ceMathPieces = \_ t _ -> [(t, fromIntegral (T.length t) / 2, (0, 0, 0), 10000)],
-      ceMathAlt = \t _ -> t
+      ceMathAlt = const
     }
   where
     defaultAdvance c
@@ -1302,7 +1302,7 @@ piecesOf env inl = case inl of
         ]
   where
     lk = ceLook env
-    toSp r = L.zwToSp (lkSize lk) r
+    toSp = L.zwToSp (lkSize lk)
     at sp = map (((ceSizeSource env, sp), const (spanStart sp)),)
     literal sp t ps =
       let indexed = writtenCharacters sp t

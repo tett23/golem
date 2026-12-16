@@ -20,7 +20,7 @@ module Golem.Math.Layout
 where
 
 import Data.List (transpose)
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Math.Symbols
@@ -442,7 +442,7 @@ limits e base sup sub =
       lo = layoutList (subEnv e) Nothing <$> sub
       upShift u = bH base + max (k e 18 + bD u) (k e 19)
       loShift l = bD base + max (k e 20 + bH l) (k e 21)
-      w = maximum (bW base : map bW (catMaybes' [up, lo]))
+      w = maximum (bW base : map bW (catMaybes [up, lo]))
       ic = bItalic base
       centre b = (w - bW b) / 2
       items =
@@ -450,9 +450,6 @@ limits e base sup sub =
           <> maybe [] (\u -> moved (centre u + ic / 2) (upShift u) (bItems u)) up
           <> maybe [] (\l -> moved (centre l - ic / 2) (negate (loShift l)) (bItems l)) lo
    in Box w (maybe (bH base) (\u -> upShift u + bH u) up) (maybe (bD base) (\l -> loShift l + bD l) lo) 0 items Nothing False
-
-catMaybes' :: [Maybe a] -> [a]
-catMaybes' xs = [x | Just x <- xs]
 
 {- | Scripts (rule 18) with the cut-in kerning of the MATH table
 (MathKernInfo). PROTOTYPE: the rule is the OpenType one as remembered,
@@ -503,7 +500,7 @@ attachScripts' op e base sup sub =
         let top = bH sb - u
          in kernAt [negate (bD base), top] (\h -> cornerOf True 2 base h + cornerOf False 1 sb (h + u))
       kernAt hs f = maximum (map f hs)
-      w = maximum (bW base : catMaybes' [(\su -> supX su + bW su) <$> up, (\sb -> subX sb + bW sb) <$> lo]) + k e 17
+      w = maximum (bW base : catMaybes [(\su -> supX su + bW su) <$> up, (\sb -> subX sb + bW sb) <$> lo]) + k e 17
       items =
         bItems base
           <> maybe [] (\su -> moved (supX su) v (bItems su)) up
@@ -516,8 +513,8 @@ attachScripts' op e base sup sub =
         _ -> 0
    in Box
         w
-        (maximum (bH base : catMaybes' [(\su -> v + bH su) <$> up]))
-        (maximum (bD base : catMaybes' [(\sb -> bD sb + u) <$> lo]))
+        (maximum (bH base : catMaybes [(\su -> v + bH su) <$> up]))
+        (maximum (bD base : catMaybes [(\sb -> bD sb + u) <$> lo]))
         0
         items
         Nothing
@@ -666,7 +663,7 @@ xArrow e c below above =
   let up = layoutList (supEnv e) Nothing above
       lo = layoutList (subEnv e) Nothing <$> below
       s = scaleOf e
-      w = max s (maximum (bW up : map bW (catMaybes' [lo])) + s)
+      w = max s (maximum (bW up : map bW (catMaybes [lo])) + s)
       arrow = (stretched e False c w) {bChar = False}
       centred = arrow {bW = max w (bW arrow)}
       gap = 0.15 * s
@@ -689,7 +686,7 @@ wideArrow e c over bodyN =
 -- | Boxes above and below a base, a fixed gap from it, centred on it.
 limitsWith :: Rational -> Env -> Box -> Maybe Box -> Maybe Box -> Box
 limitsWith gap _ base up lo =
-  let w = maximum (bW base : map bW (catMaybes' [up, lo]))
+  let w = maximum (bW base : map bW (catMaybes [up, lo]))
       centre b = (w - bW b) / 2
       upY u = bH base + gap + bD u
       loY l = bD base + gap + bH l
@@ -755,7 +752,7 @@ accent e c stretch bodyN =
         [IGlyph _ _ _ _ g] -> let (_, (x0, _, x1, y1)) = mfMetrics f g in (x0 * s, x1 * s, y1 * s)
         _ -> (0, bW acc, bH acc)
       attachAcc = case bItems acc of
-        [IGlyph _ _ _ _ g] -> fromMaybe ((accInkL + accInkR) / 2) ((* s) <$> mfTopAccent f g)
+        [IGlyph _ _ _ _ g] -> maybe ((accInkL + accInkR) / 2) (* s) (mfTopAccent f g)
         _ -> bW acc / 2
       raise = max 0 (bH base - k e 6)
       dx = attachBase - attachAcc

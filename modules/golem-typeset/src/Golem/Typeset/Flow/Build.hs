@@ -50,6 +50,7 @@ import Golem.Layout.Wrap (Exclusion (..), lineTake)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Math.Layout (bW)
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
@@ -66,7 +67,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.Math (displayMathKey, mathFontOf, numberKey, phantomKey)
+import Golem.Typeset.Math (displayMathKey, inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathFontOf, mathMetricsEm, numberKey, phantomKey)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
@@ -1057,7 +1058,37 @@ fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let fe = flowEnv inp geom fonts emptyAssumed
       units = fst (flowUnits fe)
-   in fitWarnings fe units <> fillDistributeWarnings fe units
+   in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
+
+-- | Diagnostics for math overflow (G08802) and tall/deep inline math (G08803) (root ADR 0640).
+mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+mathLayoutDiagnostics fe units = concatMap perUnit units
+  where
+    pitch = pgLinePitch (feGeom fe)
+    perUnit (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of
+      Nothing -> []
+      Just mf ->
+        let measure = feMeasure (forUnit fe u)
+            size = lkSize (uLook u)
+         in concatMap (perInline mf measure size) (uInlines u)
+    perInline mf measure size = \case
+      MathInline sp src expr
+        | isDisplayKey src ->
+            [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+            | L.zwToSp size (bW (inlineMathBox mf src)) > measure
+            ]
+        | not (isPhantomKey src || isNumberKey src) ->
+            let pieces = inlineMathPieces mf expr
+                over =
+                  [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+                  | any (\(_, w, _, _) -> L.zwToSp size w > measure) pieces
+                  ]
+                tall =
+                  [ notice "G08803" sp "インライン数式の高さまたは深さが大きいため行送りに収まりません"
+                  | any (\(k, _, _, _) -> let (_, h, d) = mathMetricsEm (inlineMathBox mf k) in L.zwToSp size (h + d) > pitch) pieces
+                  ]
+             in over <> tall
+      _ -> []
 
 -- | The label of a unit, on its first line.
 unitLabel :: Unit -> [Text]
@@ -1711,7 +1742,7 @@ numberComposedFlow inp geom fe units widths composed =
       codeNotices = concatMap cbNotices (Map.elems codeBlocks)
       -- G07127: each caption over its inner width, in the order of the units (docs/adr/0389); G07144 after them (root ADR 0466)
       captionWarnings =
-        (<> (fitWarnings fe units <> fillDistributeWarnings fe units)) $
+        (<> (fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units)) $
           concat
             [ case uKind u of
                 UFigure _ | Just (pf, _, _, _) <- Map.lookup i figures -> captionIndentWarnings fe u (pfFullAlong pf) (pfCaption pf)

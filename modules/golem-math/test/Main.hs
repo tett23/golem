@@ -49,7 +49,7 @@ testMathFont =
           else
             if g == ord (styleChar VItalic 'N')
               then (5, (0, 0, 5, 1))
-              else (1 % 2, (0, -1 % 10, 1 % 2, 7 % 10)),
+              else (1 % 2, (0, -(1 % 10), 1 % 2, 7 % 10)),
       mfItalic = const 0,
       mfTopAccent = const Nothing,
       mfVariants = \_ _ -> [],
