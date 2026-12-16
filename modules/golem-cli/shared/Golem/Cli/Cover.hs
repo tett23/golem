@@ -3,7 +3,7 @@
 -- | The one-sheet cover and jacket command (root ADR 0697).
 module Golem.Cli.Cover (CoverOutput (..), coverCommand) where
 
-import Control.Exception (IOException, try)
+import Control.Exception qualified as Exception
 import Data.Aeson qualified as J
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
@@ -13,17 +13,11 @@ import Data.Text.IO qualified as TIO
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString, withCString)
 import Foreign.C.Types (CInt (..))
-#elif !defined(mingw32_HOST_OS)
-import Control.Exception (bracketOnError, mask_)
-import System.Directory (removeDirectory)
 #endif
 import Golem.Cli.Cover.Config (CoverPlan (..), parseCoverPlan, planJson)
 import Golem.Cli.Cover.Render (renderCover)
 import Golem.Project.Paths (pathErrorMessage, resolveInRoot)
-import System.Directory (createDirectory, createDirectoryIfMissing)
-#if !defined(darwin_HOST_OS) && !defined(linux_HOST_OS)
-import System.Directory (renameDirectory)
-#endif
+import System.Directory qualified as Directory
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (stderr)
@@ -33,15 +27,16 @@ data CoverOutput = CoverPlanOnly | CoverFiles FilePath
 
 coverCommand :: FilePath -> CoverOutput -> IO ExitCode
 coverCommand config output = do
-  result <- try @IOException run
+  result <- Exception.try @Exception.IOException run
   case result of
     Left err -> report (T.pack (show err))
     Right (Left err) -> report err
     Right (Right ()) -> pure ExitSuccess
   where
     report err = TIO.hPutStrLn stderr (T.pack config <> ": " <> err) >> pure (ExitFailure 1)
-    run =
-      parseCoverPlan <$> BS.readFile config >>= \case
+    run = do
+      raw <- BS.readFile config
+      case parseCoverPlan raw of
         Left err -> pure (Left err)
         Right plan -> case output of
           CoverPlanOnly -> writePlan plan >> pure (Right ())
@@ -65,10 +60,10 @@ publishCover root output plan =
       Left err -> pure (Left err)
       Right (pdf, finishing) -> do
         let parent = takeDirectory output
-        createDirectoryIfMissing True parent
+        Directory.createDirectoryIfMissing True parent
         withTempDirectory parent ".golem-cover-" $ \tmp -> do
           let staged = tmp </> "out"
-          createDirectory staged
+          Directory.createDirectory staged
           BS.writeFile (staged </> (T.unpack (planKind plan) <> ".pdf")) pdf
           BL.writeFile (staged </> "finishing.json") (J.encode finishing <> "\n")
           publishDirectory staged output
@@ -83,10 +78,10 @@ publishDirectory staged output =
 
 foreign import ccall safe "golem_replace_font_output" replaceOutput :: CString -> CString -> CInt -> IO CInt
 #elif defined(mingw32_HOST_OS)
-publishDirectory = renameDirectory
+publishDirectory = Directory.renameDirectory
 #else
 publishDirectory staged output =
-  mask_ $
-    bracketOnError (createDirectory output) (const (removeDirectory output)) $ \() ->
-      renameDirectory staged output
+  Exception.mask_ $
+    Exception.bracketOnError (Directory.createDirectory output) (const (Directory.removeDirectory output)) $ \() ->
+      Directory.renameDirectory staged output
 #endif
