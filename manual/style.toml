@@ -125,3 +125,23 @@ frame-start = { }
 frame-end = { }
 rows = { style = "dotted" }
 columns = { }
+
+# The TeX and LaTeX logos of manual/functions/logo.emet, after the
+# definitions of plain.tex and latex.ltx. tracking is the kern after the
+# letter, in 1/1000 of its size; ex is the x-height of Source Serif 4
+# (475/1000 em), and the A of LaTeX is set at 0.7 of the text
+# (\scriptsize of 10pt) with its top at the cap height of T (670/1000 em).
+[character-styles.logo-tex-t]
+tracking = -167
+
+[character-styles.logo-tex-e]
+baseline-shift = "-0.24zw"
+tracking = -125
+
+[character-styles.logo-latex-l]
+tracking = -330
+
+[character-styles.logo-latex-a]
+size = "0.7zw"
+baseline-shift = "0.29zw"
+tracking = -214
