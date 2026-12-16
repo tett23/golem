@@ -125,7 +125,7 @@ tests =
         let src = "version = 1\n[selection]\nlabel = \"l\"\n[profiles.l]\nkind = \"label\"\nlint = \"lint.toml\"\n"
         pub <- either (assertFailure . show) pure (parsePublication src)
         r <- ok src
-        let lock = renderLock pub r (LockInput (Map.fromList [("lint.toml", "x")]) (Map.fromList [("golem", "1.0.0")]))
+        let lock = renderLock pub r (LockInput (Map.fromList [("lint.toml", "x")]) (Map.fromList [("golem", "1.0.0")]) Nothing)
         lock
           @?= T.unlines
             [ "{",

@@ -144,5 +144,21 @@ masterPagesTests =
       withSystemTempDirectory "golem-masters" $ \tmp -> do
         writeProject tmp (TE.encodeUtf8 (T.replace "chapters = [\"a.gm\"]" "chapters = [{ file = \"a.gm\", body-frame = \"main\" }]" (manifestToml testManifest {tmTargets = ["pdf"]}))) (masterStyle (mainFrame "145pt")) "本文。\n" []
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
-        map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G03319"]
+        map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G03319"],
+    testCase "root ADR 0712 I1: in the free alignment a master frame of the same L as the type area breaks pages as without @master" $ do
+      let free = TE.encodeUtf8 . T.replace "[page.grid]\n" "[page.grid]\nalignment = \"free\"\n" . TE.decodeUtf8
+          src50 = longPara 30 <> longPara 30
+      (_, without) <- layoutOk (free (masterStyle "")) src50 []
+      (_, with) <- layoutOk (free (masterStyle (tallMaster "445pt"))) ("@master tall\n\n" <> src50) []
+      map (length . snd) (pageLineIds without) @?= [29, 21]
+      map (length . snd) (pageLineIds with) @?= [29, 21],
+    testCase "root ADR 0712 I2: in the free alignment a master frame holds floor(((L - 1) * P + F) / P) lines per column" $ do
+      let free = TE.encodeUtf8 . T.replace "[page.grid]\n" "[page.grid]\nalignment = \"free\"\n" . TE.decodeUtf8
+          eqPitch = TE.encodeUtf8 . T.replace "width = \"120pt\"" "width = \"180pt\"" . T.replace "font-size = \"10pt\"" "font-size = \"15pt\"" . TE.decodeUtf8
+      (_, pl10) <- layoutOk (free (masterStyle (tallMaster "145pt"))) ("@master tall\n\n" <> longPara 30) []
+      map (length . snd) (pageLineIds pl10) @?= [9, 9, 7]
+      (_, pl9) <- layoutOk (free (masterStyle (tallMaster "144.9999847412109375pt"))) ("@master tall\n\n" <> longPara 30) []
+      map (length . snd) (pageLineIds pl9) @?= [8, 8, 7, 2]
+      (_, plEq) <- layoutOk (eqPitch (free (masterStyle (tallMaster "150pt")))) ("@master tall\n\n" <> longPara 30) []
+      map (length . snd) (pageLineIds plEq) @?= [10, 10, 5]
   ]

@@ -982,10 +982,42 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
                   V.vwSpotColorants = P.spotColorants objects,
                   V.vwSpotRoles = Map.map plateRole (stPlates style),
-                  V.vwFrames = frames
+                  V.vwFrames = frames,
+                  V.vwFontExpectations = fontExpectations
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
+            fontExpectations =
+              [ V.FontExpectation
+                  { V.feFontName = P.fontName pf,
+                    V.fePath = T.pack path,
+                    V.feSourceSha256 = "",
+                    V.feFaceIndex = ix,
+                    V.feAxes = [],
+                    V.feVertical = P.fontVertical pf,
+                    V.feIsComposite = False,
+                    V.feHasEvidence = True,
+                    V.feDefaultVertical = P.fontDefaultVertical pf,
+                    V.feGlyphs =
+                      [ V.ExpectedGlyph
+                          { V.egOriginalGid = fromIntegral cid,
+                            V.egSubsetGid = fromIntegral cid,
+                            V.egText = fromMaybe "" (Map.lookup cid toU),
+                            V.egAdvance = w,
+                            V.egVerticalAdvance = maybe (snd (P.fontDefaultVertical pf)) (\(w1, _, _) -> w1) (Map.lookup cid vm),
+                            V.egOrigin = maybe (500, fst (P.fontDefaultVertical pf)) (\(_, vx, vy) -> (vx, vy)) (Map.lookup cid vm),
+                            V.egBaseline = 0,
+                            V.egSpan = styleSpan
+                          }
+                      | (cid, w) <- P.fontWidths pf
+                      ]
+                  }
+              | (P.FontRef k, pf) <- Map.toAscList fontsUsed,
+                let ix = k `div` 2
+                    (path, _) = lfFaceFile fonts ix
+                    toU = Map.fromList (P.fontToUnicode pf)
+                    vm = Map.fromList (P.fontVerticalMetrics pf)
+              ]
          in (bytes, view)
       {- the boxes, the writing mode and the columns of each page in the
       default user space (root ADR 0663): the columns of the column set of

@@ -83,7 +83,7 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 [G02005](#g02005) は、prod でだけ出る警告である。
 
 09 のコードは、`golem preflight` だけが出す（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
-[G09002](#g09002) から [G09021](#g09021) と、[G09112](#g09112)、[G09115](#g09115)、[G09116](#g09116) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
+[G09002](#g09002) から [G09021](#g09021) と、[G09112](#g09112)、[G09113](#g09113)、[G09114](#g09114)、[G09115](#g09115)、[G09116](#g09116) の重大度は、プリフライトの設定（`preflight.toml`）で決まり、`Golem.Syntax.Diagnostic.preflightCodes` にまとめてある。
 設定で選べるのはエラー、警告、off で、お知らせと情報は選べない。
 [G09001](#g09001) は設定のファイルの誤りで、常にエラーである。
 09 のコードのメッセージと事実（JSON の `facts`）に書く長さは mm で、小数点以下 2 桁に、等距離なら偶数の側へ丸めて書く。
@@ -19492,6 +19492,58 @@ PDF に埋め込んだフォントの元のファイルの表が、互いに食�
 
 フォントを配布元から取り直すか、フォントを作るツールで書き出し直す。
 壊れたまま使う理由があれば、プリフライトの設定の `[font-tables]` の `severity` を変える。
+
+## G09113
+
+埋め込みフォントが壊れています
+
+- 重大度: プリフライトの設定による（`print` の既定は error、`basic` と `screen` の既定は warning、`none` は off）
+- 状態: 使用中
+
+### 意味
+
+最終 PDF に埋め込まれたサブセットフォントの表（`FontFile2` の TrueType または `FontFile3` の `CIDFontType0C`）、`CIDToGIDMap`、または `ToUnicode` CMap が欠落しているか、使用した文字コード、グリフ、期待文字列と一致しない（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+`ActualText` が一つのクラスタを代表するときは、その範囲の個々のグリフに同じ文字列を要求しない。
+未対応の符号化や Form XObject の循環参照などは未検査（`verification` が `unchecked`）として報告する。
+事実は `verification`、`stage`、`reason`、`font`、該当する `table`、`object`、`pdf-pages`、`char-code`、`cid`、`gid`、`expected`、`actual` である。
+
+- メッセージ: `埋め込みフォントが壊れています: <フォント名> <表>（<原因>）`。未検査なら `埋め込みフォントを確かめられません: …`
+- 段階とモジュール: プリフライト（golem-preflight の `Golem.Preflight.FontSubset`、golem-driver の `Golem.Driver`）
+- ADR: [root ADR 0676](adr/0676-font-integrity-preflight.md)
+
+### 主な原因
+
+- サブセット化で必須の表や `CIDToGIDMap` が欠落または破損した。
+- `ToUnicode` の CMap が欠落しているか、不正な UTF-16BE、重複、または元の文字との不一致がある。
+
+### 直し方
+
+フォントのサブセット生成を見直すか、プリフライトの設定の `[font-subset]` の `severity` を変える。
+
+## G09114
+
+フォントの寸法が一致しません
+
+- 重大度: プリフライトの設定による（`print` の既定は error、`basic` と `screen` の既定は warning、`none` は off）
+- 状態: 使用中
+
+### 意味
+
+組版時の期待寸法（送り幅、縦の送り、原点、基線移動）と、最終 PDF の `W` と `DW`、`W2` と `DW2` の値が丸め後に一致しない（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+合成フォントや外字で元の根拠がない場合は、合成前との比較だけを未検査（`verification` が `unchecked`）として報告する。
+事実は `verification`、`stage`、`reason`、`font`、該当する `table`、`object`、`pdf-pages`、`char-code`、`cid`、`gid`、`expected`、`actual` である。
+
+- メッセージ: `フォントの寸法が一致しません: <フォント名> <表>（<原因>）`。未検査なら `フォントの寸法を確かめられません: …`
+- 段階とモジュール: プリフライト（golem-preflight の `Golem.Preflight.FontMetrics`、golem-driver の `Golem.Driver`）
+- ADR: [root ADR 0676](adr/0676-font-integrity-preflight.md)
+
+### 主な原因
+
+- 合成フォントや外字の送り幅と原点の計算が、PDF への出力値と食い違っている。
+
+### 直し方
+
+フォントの寸法の計算や PDF の出力値を見直すか、プリフライトの設定の `[font-metrics]` の `severity` を変える。
 
 ## G09115
 

@@ -328,6 +328,8 @@ Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時
 
 元のターゲットが `pages.json` を書く場合は、PDF と同じ名前付きディレクトリに書く。
 前回の成果物を dev で残し、prod で片付ける規則は名前ごとに適用する。
+同じ名前で組み直したときは、前の出力を新しい出力で置き換える。
+Windows で権限の拒否か共有の違反が出たときは、最大 4 回まで 100、200、400、800 ミリ秒の間隔でやり直し、それでも移せないときは前の出力を残して G08123 とする（[root ADR 0715](adr/0715-replace-named-pdf-outputs-on-windows.md)）。
 共有する組版が成功していれば、ある名前の書き出しに失敗しても、ほかの出力の書き出しを続ける。
 書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
 `golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
@@ -8529,10 +8531,20 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 
 - `id`：0 からの通番である。
 - `page`：1 からのページの番号である。
-- `column`：1 からの段の番号である。段の外の柱、ノンブル、傍注、フレームの行では `null` とする。
+- `column`：`Nat | null` であり、1 からの段の番号か、段に属さない柱、ノンブル、傍注、テキストフレームの行では `null` とする（[root ADR 0708](adr/0708-runs-outside-columns-and-copies-in-the-source-map.md)）。各ページでは、段に属す run を先に並べ、段に属さない run をその後に置く。
 - `lineId`：本文の run を持つ行に、その最初の本文の run の順に 0 から振った番号である。本文でない run では `null` とする。同じ `lineId` の run の矩形をまとめると、行の位置になる。
 - `rect`：クラスタの字形の仮想ボディを送りの方向に並べた矩形である。送りの方向の長さは送り幅の和であり、送りに直交する方向は、横組みではベースラインの 0.12 em 下からの 1 em、縦組みでは中心線の左右に 1/2 em ずつである。座標の取り方はページの矩形と同じである。
-- `role`：クラスタの種類である。ルビの読みと圏点は `ruby`、表の見出し行を後のページにもう一度描いたものと目次の行は `copy`、柱とノンブルと原稿に由来しない字は `generated`、ほかは `body` とする。
+- `role`：クラスタの種類であり、`body`、`ruby`、`copy`、`generated` のいずれかとする（[root ADR 0708](adr/0708-runs-outside-columns-and-copies-in-the-source-map.md)）。次の順で最初に当てはまる役割を選ぶ。
+
+  | run | 役割 |
+  |---|---|
+  | 柱、ノンブル | `generated` |
+  | ルビの読み、圏点 | `ruby` |
+  | 表の見出し行を後のページにもう一度描いたもの、目次の行 | `copy` |
+  | 原稿の出典を持たないもの | `generated` |
+  | それ以外 | `body` |
+
+  `copy` の run は、原稿の位置を持つが、`firstRunByColumn`、`starts`、`pageStart` の起点にはしない。
 - `sources`：クラスタの字の原稿の位置を、原稿の順に並べる。要素は、原稿の名前（`file`）と、始まり（`start`）と終わり（`end`）の位置である。位置は、改行の変換前の UTF-8 のバイト位置（`byte`）と、0 から数えた行（`line`）と UTF-16 の列（`column`）を持つ。原稿の改行は LF か CRLF であり、CRLF は二バイトで一つの改行として行を進め、その直後を次の行の列 0 とする（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。隣り合う字の位置は一つにまとめるので、合字と縦中横は構成する字の範囲を一つ持つ。見出しの番号、箇条書きの記号、注の印のように原稿に由来しない字の `sources` は空である。
 
 字の原稿の位置は、評価の前から字ごとに持った原文の位置（[root ADR 0663](adr/0663-layout-source-map.md)）を、行分割と描画を通して運んだものである。
@@ -9594,8 +9606,11 @@ G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位�
 
 マスターフレームの位置と、行の進む向きの長さは、版面と違ってよい。
 段は、版面と同じ段数と段間で、マスターフレームを分ける。
-行の進む向きの長さを E、版面の行送りを P、`[page.grid]` の文字の大きさを F とすると、そのページの各段の行数は `floor((E − F) ÷ P) + 1` とする。
+行の進む向きの長さを E、版面の行送りを P、`[page.grid]` の文字の大きさを F とすると、そのページの版面の行数 L は `floor((E − F) ÷ P) + 1` とする。
 これは、版面の段の長さ `(L − 1) × P + F` が E 以下になる最大の L である。
+格子への配置では、この L が各段に収まる行の数になる。
+自由な配置では、この L から決めた段の長さ `(L − 1) × P + F` に行ボックスの全長を収める（[root ADR 0712](adr/0712-lines-of-master-frames-in-the-free-alignment.md)）。
+すべての行の行送りが P のとき、収まる行の数は `floor(((L − 1) × P + F) ÷ P)` となる。
 ページは、各ページの最初の行より前にある最も近い `@master`（「柱とノンブル」の節）で決まるマスターフレームの行数で分ける。
 `@master` も `body-frame` も無い本のページの分け方は、この節の前と変わらない。
 
@@ -13700,13 +13715,22 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 `publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
 `files` には、解決した資源のファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
 オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
-日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
-[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。
+日付と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
+出版プロファイルの隣またはプロジェクトのルートに `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）があるときは、そのロック（版 1、九つの必須ツール、ソースと配布物の SHA-256 形式、`source-only` と `artifacts` の整合）を検査し、違反があれば G03422 で組版を止める。
+検査を通ったときは、検査用ロックの SHA-256（最終ロックの `verification-sha256`、無ければ検査用ロック自身の SHA-256）を `publication.lock.json` の `suiteSha256` に記録する。
+`suite.lock.toml` のソースハッシュは、コミットツリーの相対パスを UTF-8 順に並べ、各エントリの 6 桁八進モード、パス、内容それぞれに 64 ビットビッグエンディアンの長さを前置して連結したバイト列の SHA-256 とする。
 
 `publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+#### 出版 CI イメージの共通実行手順
+
+公式の出版 CI イメージ（[root ADR 0677](adr/0677-publication-ci-image.md)）の共通実行部 `scripts/publication/run.sh`（`docker/publication/Dockerfile` の既定エントリポイント）は、入力ディレクトリ（既定 `/book`）と出力ディレクトリ（既定 `/out`）を受け取り、入力と出力の重なりやシンボリックリンクによる領域外参照を拒否したうえで、一時作業領域に安全な入力だけを複製する。
+実行部は、`golem build --publication <file> --target pdf --target epub --format json`、校正（`panini` が導入されている場合）、`golem preflight --publication <file> --format json` を独立した工程として実行し、相対パスのみかつ時刻や一時パスを含まない `report.json`、各工程の JSON、成果物を `/out` に書き出す。
+いずれかの工程が失敗または必須出力が欠落した場合でも、得られた diagnostic JSON はすべて `/out` に残し、`publishable` を `false` として非零で終了する。
+GitHub Actions 用の書き出しテンプレートは `scripts/publication/publication.yml.tmpl` に置き、すべてのアクションを完全なコミット SHA で固定する。
 
 ### golem cover
 
@@ -13809,6 +13833,8 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `stroke-weight`（細すぎる線） | G09018 | off | warning（0.1mm 未満） |
 | `font-embedding`（埋め込んでいないフォント） | G09019 | error | error |
 | `font-tables`（壊れたフォントの表） | G09112 | warning | error |
+| `font-subset`（埋め込みフォントの対応） | G09113 | warning | error |
+| `font-metrics`（フォントの寸法の照合） | G09114 | warning | error |
 | `spot-colors`（特色の色空間） | G09020 | off | error |
 | `cmy-plates`（C、M、Y の版に出る色） | G09021 | off | off |
 | `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
@@ -13836,6 +13862,10 @@ TrueType の輪郭では、`loca` の項目の数、位置が減らないこと�
 組版が止まって PDF を作れないときは、検査を `skipped-checks` に載せる。
 埋め込み自体の欠落は G09019 が報告し、PDF/X-4 の検査の判定は変えない。
 検査の有無で PDF のバイト列は変わらない。
+
+`font-subset`（G09113）と `font-metrics`（G09114）の検査も同じく `print` で error、`basic` と `screen` で warning、`none` で off である（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+`font-subset` は最終 PDF のページと Form XObject から使用コードを集め、`FontFile2`（TrueType サブセットの `head`、`hhea`、`hmtx`、`maxp`、`loca`、`glyf`）と `FontFile3`（裸の CFF の `CIDFontType0C`）、`CIDToGIDMap`、および `ToUnicode` CMap（`ActualText` が代表する範囲を除く）を照合する。
+`font-metrics` は組版時の期待寸法と PDF の `W`、`DW`、`W2`、`DW2` を丸め後に照合し、合成フォントや外字で元の根拠がない場合は合成前との比較だけを未検査として報告する。
 
 #### 赤字の検査
 
