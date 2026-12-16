@@ -5470,10 +5470,14 @@ Golem が作った字のように原稿に戻せない字は、区間に入れ�
 | `number` | 書式 | `"表{chapter}-{n}"` | 表番号の表記 |
 | `caption-position` | `"above"`、`"below"` | `"above"` | 表のキャプションを置く側。`"above"` は表の前（横組みの上、縦組みの右）、`"below"` は表の後（横組みの下、縦組みの左） |
 | `table-style` | 表のスタイルの名前 | `"default"` | `@style` を書かない表の表のスタイル（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)） |
+| `keep-first-rows` | 1 以上の整数 | `2` | PDF で表を分けるとき、分け目の前に置く本体の行の最小の数（[root ADR 0646](adr/0646-keep-two-body-rows-at-table-breaks.md)） |
+| `keep-last-rows` | 1 以上の整数 | `2` | PDF で表を分けるとき、分け目の後に置く本体の行の最小の数（[root ADR 0646](adr/0646-keep-two-body-rows-at-table-breaks.md)） |
 
 `caption-position` のほかの値は G03006、文字列でない値は G03142 とする。
 `table-style` の名前が、組み込みの `default` でも `[table-styles]` のキーでもなければ、表の数によらずその値の位置に G03314 を一度だけ出し、既定の表のスタイルを `default` とする。
 キャプションの位置は本ごとに一つであり、表ごとには変えられない。
+`keep-first-rows` と `keep-last-rows` の値の誤りは、段落スタイルの `keep-first-lines` と同じコードとし、0 は G03143、負の値は G02103、整数でない値は G03142 とする。
+二つの欄が分け目をどう決めるかは「[表、リスト、図版、定義リストのまとまり](#表リスト図版定義リストのまとまり)」の節で定める。
 
 ### リストの印と番号
 
@@ -8818,6 +8822,17 @@ notice は元の部品の原稿位置、種類と選んだ保持単位を示す�
 格子の配置と自由配置（[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)）は同じ単位と規則を使う。
 自由配置で回り込む図版を含むリスト項目は、試す位置ごとに、図版と横の段落を含む項目全体をその位置の行長で組み直し、採らなかった試しの行、注、ラベルと索引の印を捨てる。
 図版の縮小は「図版」の節で、表の一行とキャプションの既存の寸法エラー（G07042、G07116）は「PDF の表」の節で定める。
+
+表を分けるときは、分け目の前に本体の行を `[tables].keep-first-rows` 行以上、分け目の後に `[tables].keep-last-rows` 行以上置く（[root ADR 0646](adr/0646-keep-two-body-rows-at-table-breaks.md)）。
+どちらも既定は 2 であり、見出しの行は数えない。
+そのため、本体の行が二つの値の和より少ない表は、G07171 を出す場合のほかは分けない。
+分け目の後に残る行が `keep-last-rows` に足りなければ、分け目を前に戻して、後に送る行を増やす。
+条件を満たす分け目が表の始まりの段に無ければ、`keep-parts` の値によらず（`"column"` でも）、表の始まりから次の段に一度だけ送る。
+空の段から始まる表は送らない。
+送った先にも条件を満たす分け目が無ければ、通常の分割位置を使い、G07171 の notice を表ごとに一度出す。
+二つの値がどちらも 1 の本では、表を次の段に送らず、通常の分割位置で分ける。
+HTML と EPUB の表には、この決まりを使わない。
+
 一段組みでは、`"page"` と `"spread"` でも、表の見出しの行と本体の各行の組が一つの段に収まらなければならない。
 見出しは続きの物理ページのたびに繰り返すので、見開きの 2 ページに見出しと行を分けても、続きのページには見出しと行の両方が要るからである。
 収まらない表は G07042 で止める。
@@ -9184,7 +9199,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 `--show-redlines` は `--galley` と一緒にだけ使え、指定がなければ赤字を読まない。
 `--galley-redlines FILE` は、`--galley` と `--show-redlines` の両方があるときだけ使える。
 `--galley-redlines` がなければ、[赤字の検査](#赤字の検査) と同じ手順で `.golem/redlines/` のチケットを読み、status が open で位置が確定したものを載せる。
-G09116 に当たるチケット、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが一つでもあれば、その ID と理由を G07169 にして、ゲラを書かない。
+G09116 に当たるチケット、位置が確定していない open のチケット、プロジェクトの原稿でないファイルを指すチケット、`created_at` が RFC 3339 でないチケットが一つでもあれば、その ID と理由を G07171 にして、ゲラを書かない。
 `--galley-redlines` があれば、`.golem/redlines/` を読まず、渡したスナップショットの赤字だけを載せる。
 
 チケットから載せる赤字の本文は、種別（提案、コメント、疑問）、括弧に入れた意図、提案なら「修正前」→「修正後」、ほかの種別なら `suggestion_text` があるときだけ「：」に続けたその文字列である。
@@ -9194,12 +9209,12 @@ G09116 に当たるチケット、位置が確定していない open のチケ�
 `files` は、プロジェクトのルートからの原稿の相対パスを、その原稿の SHA-256 の小文字の十六進に対応させる表である。
 `tickets` の各要素は、`id`、`file`、`start`、`end`、`author`、`created_at`、`text` のちょうど七つのキーを持つ。
 `start` と `end` は原稿の UTF-8 のバイトの半開区間で、`created_at` は RFC 3339 の時刻である。
-次の場合は、ID か原稿のパスと理由を G07169 にして、ゲラを書かない。
+次の場合は、ID か原稿のパスと理由を G07171 にして、ゲラを書かない。
 スナップショットが読めない場合、原稿の SHA-256 が一致しないかプロジェクトにない場合、`files` にない原稿を指す場合、ID が重複する場合、範囲が原稿の外にあるか逆向きである場合、時刻が RFC 3339 でない場合である。
 
 赤字は、範囲の字を描いた本文の行のうち、読み順で最初の行に結ぶ。
 範囲が空の挿入は、直後の字の行に結び、原稿の末尾ではその直前の字の行に結ぶ。
-範囲の字が一つも本文に描かれていない赤字は、その範囲の位置に G07169 を出して、ゲラを書かない。
+範囲の字が一つも本文に描かれていない赤字は、その範囲の位置に G07171 を出して、ゲラを書かない。
 赤字は、結んだ行の順、範囲の始まりの順、ID の順に 1 から番号を振る。
 
 各赤字は、番号、`[山田 12/11]` の形の起票者と日付、本文を続けた文字列を、9 pt、行送り 12 pt で、赤字の欄の幅で字ごとに折り返して置く。
@@ -14934,24 +14949,25 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 `composition` の値は、`style.toml` に書いた値か、省いたときの既定値であり、どちらなのかは区別しない。
 値を書いたときの終了コードは 0 である。
 
-`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)、[root ADR 0707](adr/0707-fix-the-kinsoku-snapshot-contract.md)）。
 `--schema` を省くか `--schema 1` とすると、上の版 1 のままである。
-版 2 のキーの順は `schema`、`revision`、`project`、`composition`、`sets`、`paragraphs` である。
+版 2 のキーの順は `schema`、`revision`、`project`、`composition`（`kinsoku`、`hangingPunctuation`、`kinsokuSet`、`effective`）、`sets`、`paragraphs`（`choice`、`effective`）である。
+同じ入力からは常に同じバイト列を出力する。
 
 ```json
 {"schema":2,"revision":null,"project":"/path/to/project","composition":{"kinsoku":"strict","hangingPunctuation":false,"kinsokuSet":{"kind":"named","name":"book"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"sets":{"book":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"paragraphs":{"body":{"choice":{"kind":"inherit"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}}}}
 ```
 
 - `revision`：`--snapshot-stdin` で読んだ版の番号であり、無いときは `null` である。
-- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` である。
+- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` であり、ほかのキーは持たない。段落の `choice` も同じ形で表す。
 - `composition.effective`：本の選択から解決した集合である。選択が無いか `none` なら、四つの配列がどれも空である。
 - `sets`：定義した集合を、名前の UTF-8 の順に並べる。
 - `paragraphs`：組み込みのものを含む段落スタイルを名前の UTF-8 の順に並べ、`based-on` を継承した後の選択（`choice`）と、解決した集合（`effective`）を持つ。
 
 集合の四つの配列は、重複を除き、UTF-8 の順に並べる。
 
-`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
-版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして終了コード 2 で終える。
+`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)、[root ADR 0707](adr/0707-fix-the-kinsoku-snapshot-contract.md)）。
+版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 2 で終える。
 標準入力は UTF-8 の JSON のオブジェクトで、版を表す 0 以上の整数 `revision` と、プロジェクトからの相対パスから全文への表 `files` を持つ。
 
 ```json
@@ -14961,7 +14977,7 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 `files` のパスは、字面の上で `.` と `..` を打ち消してから比べる。
 絶対パス、プロジェクトの外に出るパス、打ち消した後に同じになるパスの重なりは拒む。
 表にあるファイルは表の全文を使い、表に無いファイルだけをディスクから読む。
-JSON として読めないか形が違う入力と拒んだパスは、理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
+JSON として読めないか形が違う入力と拒んだパスは、diagnostic のコードを付けない理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
 出力の `revision` は、入力の `revision` をそのまま返す。
 
 `style.toml` の誤りは、値を出さずに終わらせる。
@@ -15266,7 +15282,7 @@ PDF とページ情報を作れないときも、読めるチケットを検査�
 チケットはパスの UTF-8 の順に検査するので、ファイルを書いた順や列挙の順で diagnostics は変わらない。
 Git の履歴、システム時計、ログイン名、ファイルの更新日時は読まない。
 PDF を組む前に一覧と内容を読み、検査の後にもう一度読んで、変わっていれば G09116 を一つ出す。
-プリフライトには結果のキャッシュが無いので、チケットを毎回読み直す。
+プリフライトには結果のキャッシュが無いので、チケットを毎回読み直す（[root ADR 0711](adr/0711-read-redline-events-in-the-shape-golem-implements.md)）。
 
 チケットは次の順で検査する。
 

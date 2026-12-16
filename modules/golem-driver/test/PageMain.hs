@@ -54,6 +54,7 @@ import SoftHyphenSpec (softHyphenTests)
 import SplitFigureVerticalSpec qualified
 import StyleArgumentsPdfSpec (styleArgumentsPdfTests)
 import StylesSpec
+import TableRowsSpec qualified
 import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
@@ -78,6 +79,7 @@ tests =
   testGroup
     "golem-driver (ADR 0001)"
     [ KeepBookPartsSpec.tests,
+      TableRowsSpec.tests,
       NestedFiguresSpec.tests,
       SinglePageSpec.tests,
       pageLabelsTests,

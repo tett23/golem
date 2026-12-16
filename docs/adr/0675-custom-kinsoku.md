@@ -1,6 +1,6 @@
 # ADR 0675: 行頭と行末の禁則を名前付きの集合で調整する
 
-Status: superseded-pending [{"part":"golem kinsoku の版 2 の選択の表記、キーの順、拒むときの出力と終了コード","by":["docs/adr/0707-fix-the-kinsoku-snapshot-contract.md"],"kind":"supplement"}]
+Status: superseded [{"part":"golem kinsoku の版 2 の選択の表記、キーの順、拒むときの出力と終了コード","by":["docs/adr/0707-fix-the-kinsoku-snapshot-contract.md"],"kind":"supplement"}]
 
 ## 文脈
 
