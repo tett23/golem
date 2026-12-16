@@ -596,7 +596,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
     | ctxMathEnabled ctx,
       lang == Just "tikz" -> do
         let tikzLines = [LocatedText lsp t | A.Located lsp t <- ls]
-            defaultPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing
+            defaultPlacement = noPlacement
         pure [block sp (FigureBlock (Figure (FigureTikz tikzLines Nothing) Nothing "" Nothing Nothing [] Nothing False False Nothing defaultPlacement))]
     | otherwise ->
         prepareArgs args0 >>= \case
