@@ -5,6 +5,7 @@ import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
 import CaptionParagraphsHtmlSpec (captionParagraphsHtmlTests)
 import ColophonSpec
+import ColumnSetsSpec (columnSetsTests)
 import ComplexFixtureSpec (complexFixtureTests)
 import EmetSamplesSpec (emetSamplesTests)
 import ExtendedJapaneseOutputsSpec (extendedJapaneseOutputTests)
@@ -53,6 +54,7 @@ tests skips =
         htmlSyntaxBuildTests,
         indexRangeTests,
         indexColumnsTests,
+        columnSetsTests,
         tocStylesTests,
         emetSamplesTests,
         manualEmetTests,

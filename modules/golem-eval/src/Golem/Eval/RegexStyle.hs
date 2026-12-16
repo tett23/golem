@@ -90,6 +90,7 @@ regexStylesWithMatches rules d
       FigureBlock fig -> (\c -> FigureBlock fig {figCaption = c}) <$> traverse (block (Just "caption")) (figCaption fig)
       FrameBlock name bs -> FrameBlock name <$> traverse (block Nothing) bs
       QuoteBlock bs -> QuoteBlock <$> traverse (block Nothing) bs
+      TheoremBlock st hd is -> TheoremBlock st hd <$> paragraph (rulesOf (fromMaybe (styleRefName st) forced)) is
       TableBlock t ->
         let cell = paragraph (rulesOf (fromMaybe "table" (styleRefNameOf (tableStyle t))))
          in (\h r -> TableBlock t {tableHeader = h, tableRows = r}) <$> traverse cell (tableHeader t) <*> traverse (traverse cell) (tableRows t)
@@ -341,6 +342,7 @@ spanOf = \case
   Fill s -> s
   Distribute s _ _ -> s
   Boxed s _ _ -> s
+  MathInline s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s
