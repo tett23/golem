@@ -139,7 +139,7 @@ main =
           case (compile forward, compile backward) of
             (Right f1, Right f2) -> do
               -- Empty named labels emit no LabelItem
-              [l | LabelItem l <- tfItems f1, tlContent l == []] @?= []
+              [l | LabelItem l <- tfItems f1, null (tlContent l)] @?= []
               -- Forward and backward references produce the same number of paths and labels
               length [() | PathItem _ <- tfItems f1] @?= length [() | PathItem _ <- tfItems f2]
               length [() | LabelItem _ <- tfItems f1] @?= length [() | LabelItem _ <- tfItems f2]

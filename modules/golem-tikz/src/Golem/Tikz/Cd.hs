@@ -10,6 +10,7 @@ module Golem.Tikz.Cd
   )
 where
 
+import Control.Monad (when)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Either (fromRight)
 import Data.Maybe (fromMaybe)
@@ -223,7 +224,7 @@ tikzcdSource fs src = do
               Just (c, more) -> go' depth (T.snoc acc c) more
          in go' 0 "" rest
       _ -> Left ("tikzcd のラベルを読めません: " <> t)
-    hasName lopts = any ("name=" `T.isPrefixOf`) lopts
+    hasName = any ("name=" `T.isPrefixOf`)
     isValidName n = case T.uncons n of
       Just (c, rest) ->
         (isAsciiUpper c || isAsciiLower c)
@@ -248,9 +249,7 @@ tikzcdSource fs src = do
     validateArrow defined a = do
       let hasNamed = any (hasName . snd) (aLabels a)
           hasEndpoint = not (T.null (aFromName a)) || not (T.null (aToName a))
-      if hasEndpoint && (aHasRelDir a || hasNamed)
-        then Left "G08812: from/to を指定した矢印に相対方向やラベルの name は併用できません"
-        else pure ()
+      when (hasEndpoint && (aHasRelDir a || hasNamed)) (Left "G08812: from/to を指定した矢印に相対方向やラベルの name は併用できません")
       let checkRef n
             | T.null n = pure ()
             | not (isValidName n) = Left ("G08810: tikzcd のラベル名が不正です: " <> n)
