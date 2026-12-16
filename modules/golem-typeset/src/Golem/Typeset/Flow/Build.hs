@@ -21,7 +21,7 @@ import Control.Monad (join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight)
-import Data.List (mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
+import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -50,6 +50,7 @@ import Golem.Layout.Wrap (Exclusion (..), lineTake)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Math.Layout (bW)
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
@@ -66,6 +67,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
+import Golem.Typeset.Math (displayMathKey, inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathFontOf, mathMetricsEm, numberKey, phantomKey)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
@@ -106,7 +108,14 @@ settlePagesWith printed inp1 geom fonts =
 settlePagesOf :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
 settlePagesOf printed inp0 geom fonts =
   let inp = codeInput inp0
-   in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
+      mathErrors
+        | not (bookHasMath (piBook inp)) = []
+        | ds@(_ : _) <- mathFontDiagnostics (piStyleFile inp) (piStyle inp) (piBook inp) = ds
+        | isJust (lfFontOf fonts 0),
+          isNothing (mathFontOf fonts (bodyRole (piStyle inp))) =
+            [diagnostic "G08801" Error (mkSpan (piStyleFile inp) 0 0) "[fonts.math] のフォントに OpenType MATH テーブルがありません"]
+        | otherwise = []
+   in case mathErrors <> sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do
           sources <- loadFigureSources inp
@@ -850,7 +859,30 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
-            MathBlock {} -> (n, [])
+            MathBlock (MathBlockBody _ env rows) ->
+              let rowTagText r = case mathRowTag r of
+                    Nothing -> ""
+                    Just t -> if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                  numbers = map rowTagText rows
+                  widest = case [x | x <- numbers, not (T.null x)] of
+                    [] -> ""
+                    xs -> snd (maximum [(T.length x, x) | x <- xs])
+                  (face, _) = paraLook style geom (Just "display-math")
+                  align = psAlign =<< paraStyle style (Just "display-math")
+                  rowUnit i r =
+                    let number = rowTagText r
+                        mathBox k = MathInline sp k (MathAtom "")
+                        numbered = [mathBox (numberKey widest number) | not (T.null widest)]
+                        inlines = case align of
+                          Just ParaLeft -> [mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                          Just ParaRight -> [Fill sp, mathBox (displayMathKey i env rows)] <> numbered
+                          _ -> [mathBox (phantomKey widest) | not (T.null widest)] <> [Fill sp, mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                        rowLbl = case (if i == 0 then lbl else Nothing, mathRowLabel r) of
+                          (Just o, Just t) -> Just (o <> "\x1f" <> t)
+                          (o, t) -> t <|> o
+                     in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math"}
+                  keep = plainUnit (UKeepNext 1) Nothing []
+               in (n, intercalate [keep] [[rowUnit i r] | (i, r) <- zip [0 ..] rows])
     {- the items of the list numbered n: their units are inside it, the first
     unit of an item that starts with a paragraph carries the marker -}
     list style ctx n items =
@@ -1068,7 +1100,37 @@ fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let fe = flowEnv inp geom fonts emptyAssumed
       units = fst (flowUnits fe)
-   in fitWarnings fe units <> fillDistributeWarnings fe units
+   in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
+
+-- | Diagnostics for math overflow (G08802) and tall/deep inline math (G08803) (root ADR 0640).
+mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+mathLayoutDiagnostics fe = concatMap perUnit
+  where
+    pitch = pgLinePitch (feGeom fe)
+    perUnit (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of
+      Nothing -> []
+      Just mf ->
+        let measure = feMeasure (forUnit fe u)
+            size = lkSize (uLook u)
+         in concatMap (perInline mf measure size) (uInlines u)
+    perInline mf measure size = \case
+      MathInline sp src expr
+        | isDisplayKey src ->
+            [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+            | L.zwToSp size (bW (inlineMathBox mf src)) > measure
+            ]
+        | not (isPhantomKey src || isNumberKey src) ->
+            let pieces = inlineMathPieces mf expr
+                over =
+                  [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+                  | any (\(_, w, _, _) -> L.zwToSp size w > measure) pieces
+                  ]
+                tall =
+                  [ notice "G08803" sp "インライン数式の高さまたは深さが大きいため行送りに収まりません"
+                  | any (\(k, _, _, _) -> let (_, h, d) = mathMetricsEm (inlineMathBox mf k) in L.zwToSp size (h + d) > pitch) pieces
+                  ]
+             in over <> tall
+      _ -> []
 
 -- | The label of a unit, on its first line.
 unitLabel :: Unit -> [Text]
@@ -1815,7 +1877,7 @@ numberComposedFlow inp geom fe units widths composed =
       codeNotices = concatMap cbNotices (Map.elems codeBlocks)
       -- G07127: each caption over its inner width, in the order of the units (docs/adr/0389); G07144 after them (root ADR 0466)
       captionWarnings =
-        (<> (fitWarnings fe units <> fillDistributeWarnings fe units)) $
+        (<> (fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units)) $
           concat
             [ case uKind u of
                 UFigure _ | Just (pf, _, _, _) <- Map.lookup i figures -> captionIndentWarnings fe u (pfFullAlong pf) (pfCaption pf)

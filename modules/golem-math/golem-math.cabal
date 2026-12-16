@@ -16,6 +16,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:
+    Golem.Math.Layout
     Golem.Math.MathML
     Golem.Math.Symbols
     Golem.Math.Syntax

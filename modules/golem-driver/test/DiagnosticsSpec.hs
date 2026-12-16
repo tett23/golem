@@ -291,6 +291,24 @@ buildScreenPlateNotice extra configure =
       ]
         <> fakeFontFiles
 
+buildMathNotice :: BS.ByteString -> (BuildOptions -> BuildOptions) -> IO Notified
+buildMathNotice extra configure = withSystemTempDirectory "golem-math-notice" $ \tmp -> do
+  ja <- BS.readFile "../../samples/math/fonts/NotoSerifJP-Regular.otf"
+  la <- BS.readFile "../../samples/math/fonts/SourceSerif4-Regular.otf"
+  ma <- BS.readFile "../../samples/math/fonts/STIX2Math.otf"
+  writeFiles
+    tmp
+    [ ("manifest.toml", miniManifest <> "\n[syntax]\nmath = true\n" <> extra),
+      ("style.toml", horizontalStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\nlatin = \"fonts/latin.otf\"\n[fonts.math]\nlatin = \"fonts/math.otf\"\n"),
+      ("a.gm", "$\\frac{\\frac{a}{b}}{\\frac{c}{d}}$\n"),
+      ("fonts/ja.otf", ja),
+      ("fonts/latin.otf", la),
+      ("fonts/math.otf", ma)
+    ]
+  r <- build (configure (defaultOptions tmp) {optFonts = realProvider, optTargets = Just [TargetPdf]})
+  outs <- forM (sort (brWritten r)) $ \p -> (drop (length (tmp </> "build/")) p,) <$> BS.readFile p
+  pure (Notified (brDiagnostics r) outs)
+
 -- | The PDF without its instance ID, which is computed from the text of manifest.toml.
 withoutInstanceId :: (FilePath, BS.ByteString) -> (FilePath, BS.ByteString)
 withoutInstanceId (p, b)
@@ -504,7 +522,7 @@ noticeTests =
       -- the spec: a notice or an info does not change the bytes of the outputs (docs/adr 0104)
       testCase "no notice of noticeCodes and no info of infoCodes changes the outputs of the four targets" $ do
         colour <- colourNoticeProject
-        let builds = map (buildNotified .) everyNoticeProjects <> [buildNotifiedWith realProvider . colour, buildScreenPlateNotice]
+        let builds = map (buildNotified .) everyNoticeProjects <> [buildNotifiedWith realProvider . colour, buildScreenPlateNotice, buildMathNotice]
         raised <- forM builds $ \buildProject -> do
           loud <- buildProject "" id
           [diagCode d | d <- nDiagnostics loud, diagSeverity d /= Notice] @?= []

@@ -32,10 +32,13 @@ module Golem.Typeset.Fonts
     bodyFontDiagnostics,
     usedRoles,
     bookHasCode,
+    bookHasMath,
     codeFontNoticeWhen,
     codeStyles,
     codeInput,
     codeFontNotice,
+    mathFontDiagnostics,
+    mathFontDiagnosticsWhen,
     kentenShaped,
     kentenRubyNotices,
     dashShaped,
@@ -82,6 +85,7 @@ import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
 import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
+import Golem.Font qualified as F
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
@@ -175,7 +179,9 @@ data LoadedFonts = LoadedFonts
     -- | whether a role lets palt and vpal on JLReq's punctuation (docs/adr ADR 0378)
     lfPunctuationProportional :: Text -> Bool,
     -- | whether the GSUB or GPOS table of a face number lists a feature tag (docs/adr/0268)
-    lfHasFeature :: Int -> Text -> Bool
+    lfHasFeature :: Int -> Text -> Bool,
+    -- | the underlying font handle of a face number, if available (root ADR 0640)
+    lfFontOf :: Int -> Maybe F.Font
   }
 
 {- | The colour glyphs of a face (root ADR 0596, root ADR 0594): its units
@@ -442,6 +448,7 @@ usedRoles style locals =
           <> [f | (n, ParaStyleDef {psFont = Just f}) <- Map.toList (stParaStyles style), not (fallback n f)]
           <> [f | ls <- locals, CharStyleDef {csFont = Just f} <- Map.elems (lsCharStyles ls)]
           <> [f | ls <- locals, ParaStyleDef {psFont = Just f} <- Map.elems (lsParaStyles ls)]
+          <> ["math" | Map.member "math" (stFonts style)]
       others = Set.toAscList (Set.delete body (Set.fromList named))
    in body : others
 
@@ -587,6 +594,40 @@ or code, or the body role without [fonts.code].
 textArtRole :: Style -> TextArt -> Text
 textArtRole style t = fromMaybe (if Map.member "code" (stFonts style) then "code" else bodyRole style) (taFont t)
 
+-- | Whether a book contains inline or display math (root ADR 0640).
+bookHasMath :: Book -> Bool
+bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
+  where
+    blockHas (Block _ _ _ body) = case body of
+      MathBlock {} -> True
+      Paragraph _ is -> any inlineHas is
+      Heading _ _ is -> any inlineHas is
+      BulletList items -> any (any blockHas . itemBlocks) items
+      OrderedList items -> any (any blockHas . itemBlocks) items
+      DefList gs -> or [any (any inlineHas) (dgTerms g) || any (any blockHas) (dgDefs g) | g <- gs]
+      TableBlock t -> any (any inlineHas) (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
+      FigureBlock fig -> any blockHas (figCaption fig)
+      FrameBlock _ held -> any blockHas held
+      QuoteBlock held -> any blockHas held
+      TheoremBlock _ _ is -> any inlineHas is
+      _ -> False
+    inlineHas :: InlineF r -> Bool
+    inlineHas = \case
+      MathInline {} -> True
+      CharStyle _ _ xs -> any inlineHas xs
+      OpenTypeFeatures _ _ _ xs -> any inlineHas xs
+      FontAxes _ _ _ xs -> any inlineHas xs
+      Color _ _ xs -> any inlineHas xs
+      Kenten _ _ xs -> any inlineHas xs
+      Note _ _ _ nb -> any (any inlineHas) (noteParagraphs nb)
+      Sidenote _ _ _ nb -> any (any inlineHas) (noteParagraphs nb)
+      Endnote _ _ _ nb -> any (any inlineHas) (noteParagraphs nb)
+      Resolved _ _ _ xs -> any inlineHas xs
+      Distribute _ _ xs -> any inlineHas xs
+      Boxed _ _ xs -> any inlineHas xs
+      Ruby _ _ a -> any inlineHas (raBase a)
+      _ -> False
+
 {- | The styles code of a style as the PDF uses them (golem-driver ADR
 0017): without code in the book they name no role, so that the role code
 is not loaded; without [fonts.code], the role code they name by default is
@@ -672,6 +713,20 @@ codeFontNoticeWhen fid style hasCode =
   | hasCode,
     Map.notMember "code" (stFonts style),
     (paraStyle style (Just "code") >>= psFont) == Just "code" || (charStyle style "code" >>= csFont) == Just "code"
+  ]
+
+-- | G08800 (root ADR 0640): PDF has math, but @[fonts.math]@ is missing or has no @latin@ face.
+mathFontDiagnostics :: FileId -> Style -> Book -> [Diagnostic]
+mathFontDiagnostics fid style book = mathFontDiagnosticsWhen fid style (bookHasMath book)
+
+-- | G08800 (root ADR 0640) when @hasMath@ is already known.
+mathFontDiagnosticsWhen :: FileId -> Style -> Bool -> [Diagnostic]
+mathFontDiagnosticsWhen fid style hasMath =
+  [ diagnostic "G08800" Error (mkSpan fid 0 0) "PDF に数式がありますが、[fonts.math] が設定されていません"
+  | hasMath,
+    case Map.lookup "math" (stFonts style) of
+      Just FontRole {frLatin = Just _} -> False
+      _ -> True
   ]
 
 {- | The glyphs of a kenten mark (golem-driver ADR 0019): the character of

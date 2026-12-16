@@ -14,6 +14,7 @@ module Golem.Project.Style.Checks
     regexStyleErrors,
     styleSpanAt,
     pathStyleWarnings,
+    displayMathStyleWarnings,
     masterFrameProblems,
     manifestBodyFrameDiagnostics,
   )
@@ -1369,6 +1370,45 @@ frameLinkWarnings fid src s =
         go seen n
           | n `elem` seen = []
           | otherwise = n : maybe [] (go (n : seen) . flNext) (Map.lookup n links)
+
+-- | Warn (G08804) on unsupported keys or error on justified/distributed align in [paragraph-styles.display-math] (root ADR 0640).
+displayMathStyleWarnings :: FileId -> Text -> [Diagnostic]
+displayMathStyleWarnings fid src = case Toml.parse src of
+  Left _ -> []
+  Right (MkTable top) -> case Map.lookup "paragraph-styles" top of
+    Just (_, Table' _ (MkTable pstyles))
+      | Just (_, Table' _ (MkTable m)) <- Map.lookup "display-math" pstyles ->
+          [ diagnostic "G08804" Warning (styleSpanAt fid src (styleKeys ["paragraph-styles", "display-math", k])) ("display-math 段落スタイルではこの欄は適用されません: " <> k)
+          | k <- Map.keys m,
+            k `notElem` supportedKeys
+          ]
+            <> [ diagnostic "G08804" Error (styleSpanAt fid src (styleKeys ["paragraph-styles", "display-math", "align"])) ("display-math 段落スタイルの align に両端揃えや distributed は使えません: " <> a)
+               | Just (_, Text' _ a) <- [Map.lookup "align" m],
+                 a `elem` ["left-justified", "center-justified", "right-justified", "justified", "distributed"]
+               ]
+    _ -> []
+  where
+    supportedKeys =
+      [ "based-on",
+        "space-before",
+        "space-after",
+        "space-between",
+        "rule-before",
+        "rule-after",
+        "size",
+        "align",
+        "indent",
+        "end-indent",
+        "keep-with-next",
+        "page-break",
+        "background",
+        "padding",
+        "border",
+        "border-width",
+        "border-style",
+        "border-sides",
+        "border-radius"
+      ]
 
 {- | The outlines of figures that cannot be read or are not closed
 (root ADR 0464): G03300 at the path of each.

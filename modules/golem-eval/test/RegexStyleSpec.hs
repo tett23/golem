@@ -219,7 +219,7 @@ tests =
                 }
             r = regexRules st
         -- toc-1 to toc-6 are based on body too (docs/adr/0264)
-        Map.keys r @?= ["body", "caption", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
+        Map.keys r @?= ["body", "caption", "display-math", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
         [s' | (_, s', _) <- Map.findWithDefault [] "quote" r] @?= ["bold"]
     ]
   where
