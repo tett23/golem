@@ -1,12 +1,14 @@
 module MathSpec (tests) where
 
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.Cbor (documentTerm, termDocumentE)
 import Golem.Doc.IR
-import Golem.Eval.File.Block (evalFile)
+import Golem.Eval.File.Block (evalFile, styleMathMacroDiags)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..))
 import Golem.Math.MathML (Xml (..), mathExprToMathML)
 import Golem.Parser (ParserOptions (..), parseAstWith)
+import Golem.Project.Style.Types (Style (..), defaultStyle)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
 import Support (baseCtx)
 import Test.Tasty
@@ -66,5 +68,25 @@ tests =
                 ]
           other -> assertFailure ("unexpected blocks: " <> show other)
         let res2 = evalWith True (FileId 2) "$\\ok$\n"
-        map diagCode (erDiagnostics res2) @?= [DiagnosticCode "G02802"]
+        map diagCode (erDiagnostics res2) @?= [DiagnosticCode "G02802"],
+      testCase "root ADR 0639 I1, I2, I3, I4, I8: prose math, unclosed dollar, code, and escaped dollar" $ do
+        let plain = "普通の段落。\n"
+        docBlocks (erDocument (evalWith False (FileId 1) plain)) @?= docBlocks (erDocument (evalWith True (FileId 1) plain))
+        let (ast, _, synDiags) = parseAstWith (ParserOptions True) (FileId 1) "$x$ と \\$5 と [code: $TAG] と $a\n"
+            res = evalFile (baseCtx {ctxFile = FileId 1, ctxMathEnabled = True}) ast
+        map diagCode synDiags @?= [DiagnosticCode "G02800"]
+        erDiagnostics res @?= []
+        case map blockBody (docBlocks (erDocument res)) of
+          [Paragraph Nothing [MathInline _ "x" _, Text _ " と $5 と ", CharStyle _ "code" [Text _ "$TAG"], Text _ " と $a"]] -> pure ()
+          other -> assertFailure ("unexpected blocks: " <> show other),
+      testCase "root ADR 0639 I5, I6: command errors, style.toml [math.macros], and G02813/G02815/G02816/G02817" $ do
+        let ctx = baseCtx {ctxFile = FileId 1, ctxMathEnabled = True, ctxStyle = defaultStyle {stMathMacros = Map.singleton "R" "\\mathbb{R}"}}
+            (ast, _, _) = parseAstWith (ParserOptions True) (FileId 1) "$\\R$ と $\\foo$ と $\\def$ と $a \\\\ b$ と $\\newcommand{}{x}$ と $\\begin{align}a\\end{align}$\n"
+            res = evalFile ctx ast
+        map diagCode (erDiagnostics res)
+          @?= map DiagnosticCode ["G02802", "G02803", "G02813", "G02815", "G02817"]
+        case map blockBody (docBlocks (erDocument res)) of
+          [Paragraph Nothing (MathInline _ "\\R" expr : _)] -> expr @?= MathAtom "\x211D"
+          other -> assertFailure ("unexpected blocks: " <> show other)
+        map diagCode (styleMathMacroDiags (FileId 9) (Map.singleton "bad_1" "{x")) @?= [DiagnosticCode "G02816"]
     ]

@@ -125,6 +125,7 @@ chapters = [
 
 [code: \[syntax\]] の [code: math] に [code: true] を書くと、そのプロジェクトで組み込みの数式（[code: $…$] と [code: math] の囲み）と [code: tikz] の囲みが有効になります。
 既定値は [code: false] であり、無効時は [code: $…$] を文字として読み、[code: math] と [code: tikz] をコードブロックの言語名として扱います。
+有効時は、文字の [code: $] には [code: \\$] を書き、プロジェクト共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
 
 ```toml
 [syntax]
