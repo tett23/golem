@@ -67,7 +67,9 @@ genInlineWith mr =
         -- a quotation mark [q] placed, one grapheme (root ADR 0631)
         QuoteMark <$> genSpan <*> Gen.enumBounded <*> Gen.element ["❝", "❞", "🙶", "🙷", "༺", "❤️"],
         -- an item of a channel of a plugin (golem-doc ADR 0007)
-        ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText))
+        ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText)),
+        -- an inline math expression (root ADR 0700, root ADR 0723)
+        MathInline <$> genSpan <*> genText <*> genMathExpr
       ]
         <> maybe [] (\gr -> [Ruby <$> genSpan <*> gr <*> (RubyAnnotation <$> Gen.list (Range.linear 0 2) genNoRuby <*> genText <*> pure Nothing <*> pure defaultRubyOptions)]) mr
     )
@@ -232,10 +234,14 @@ genBlock =
         -- a concealed block of a fixed size (root ADR 0589)
         HideBlock <$> Gen.maybe genHideSize <*> genHideSize,
         -- a picture drawn with characters, its least scale above 0 and at most 1 (root ADR 0602)
-        TextArtBlock <$> (TextArt <$> Gen.list (Range.linear 0 3) genText <*> Gen.maybe genText <*> Gen.maybe genText <*> ((\n d -> fromInteger (min n d) / fromInteger d) <$> Gen.integral (Range.linear 1 12) <*> Gen.integral (Range.linear 1 12)))
+        TextArtBlock <$> (TextArt <$> Gen.list (Range.linear 0 3) genText <*> Gen.maybe genText <*> Gen.maybe genText <*> ((\n d -> fromInteger (min n d) / fromInteger d) <$> Gen.integral (Range.linear 1 12) <*> Gen.integral (Range.linear 1 12))),
+        -- a display math block (root ADR 0700)
+        MathBlock <$> (MathBlockBody <$> genText <*> genText <*> Gen.list (Range.linear 1 2) (MathRow <$> genSpan <*> genText <*> Gen.list (Range.linear 1 2) genMathExpr <*> Gen.bool <*> Gen.maybe genText <*> Gen.maybe genText)),
+        -- a theorem paragraph (root ADR 0700)
+        TheoremBlock <$> genStyleRef <*> (TheoremHead <$> genText <*> Gen.maybe genText <*> Gen.bool) <*> inl
       ]
   where
-    inl = Gen.list (Range.linear 0 3) genInline
+    inl = Gen.list (Range.linear 0 4) genInline
     attrs = HeadingAttrs <$> Gen.maybe inl <*> Gen.maybe genNat <*> Gen.bool <*> Gen.bool
 
 {- | A paragraph style (root ADR 0467): a name alone, or a name with keys
@@ -268,7 +274,7 @@ genTable = do
     -- no rule row: it is the host's alone, not in the CBOR (root ADR 0637)
     <*> pure False
   where
-    inl = Gen.list (Range.linear 0 3) genInline
+    inl = Gen.list (Range.linear 0 4) genInline
     width =
       Gen.choice
         [ pure ColumnAuto,
@@ -334,3 +340,14 @@ genIndexKind = Gen.choice [pure IndexPoint, pure IndexRangeBegin, pure IndexRang
 
 genRational :: Gen Rational
 genRational = (%) <$> genInt64 <*> Gen.integral (Range.linear 1 (2 ^ (63 :: Int) - 1))
+
+genMathExpr :: Gen MathExpr
+genMathExpr =
+  Gen.recursive
+    Gen.choice
+    [MathAtom <$> genText]
+    [ MathSeq <$> Gen.list (Range.linear 0 3) genMathExpr,
+      MathOp <$> genText <*> Gen.list (Range.linear 0 2) genMathExpr,
+      MathScript <$> genMathExpr <*> Gen.maybe genMathExpr <*> Gen.maybe genMathExpr,
+      MathMatrix <$> genText <*> Gen.list (Range.linear 0 2) (Gen.list (Range.linear 0 2) genMathExpr)
+    ]

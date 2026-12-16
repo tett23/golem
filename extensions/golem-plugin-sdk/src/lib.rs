@@ -35,7 +35,9 @@ pub mod ir;
 pub mod protocol;
 
 pub use cbor::Value;
-pub use ir::{note_body, note_paragraphs_mut, Block, BlockBody, CitationForm, CiteItem, DefGroup, Document, IndexKind, Inline, ListItem, Locator, LocatorValue, NumberStyle, Origins, Rational, RefKind, RubyAnnotation, SeeKind, Segment, SegmentKind, Sp, Span, SpanOfError, TcyContent, ABI_VERSION};
+pub use ir::{
+    note_body, note_paragraphs_mut, Block, BlockBody, CitationForm, CiteItem, DefGroup, Document, IndexKind, Inline, ListItem, Locator, LocatorValue, MathExpr, MathRow, NumberStyle, Origins, Rational, RefKind, RubyAnnotation, SeeKind, Sp, Span, SpanOfError, StyleRef, StyleValue, TcyContent, TheoremHead, ABI_VERSION,
+};
 pub use protocol::{
     Arg, ArgValue, BlockCommandRequest, ChannelDecl, Image, ImageFormat, ChannelOrder, CommandRequest, Context, Data, DataDiagnostic, Description, Diagnostic, FilterRequest, Output, Request, Response,
     Severity,

@@ -1370,6 +1370,7 @@ piecesOf env inl = case inl of
   Distribute sp w xs -> at sp [PDistributeStart lk w] <> piecesAll env xs <> at sp [PDistributeEnd]
   -- the run of a box of a regex style, one box from outside (root ADR 0661)
   Boxed sp b xs -> boxedPieces env sp b xs
+  MathInline {} -> []
   where
     lk = ceLook env
     at sp = map (((ceSizeSource env, sp), const (spanStart sp), const sp),)
@@ -2102,6 +2103,7 @@ withRuby = \case
   HideInline s w -> HideInline s w
   Distribute s w xs -> Distribute s w (map withRuby xs)
   Boxed s w xs -> Boxed s w (map withRuby xs)
+  MathInline s src expr -> MathInline s src expr
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)

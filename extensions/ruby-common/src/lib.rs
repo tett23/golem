@@ -280,7 +280,7 @@ fn walk_block(b: &mut Block, headings: bool, v: &mut impl Visitor) {
                 walk_run(inlines, v)
             }
         }
-        BlockBody::Paragraph { inlines, .. } => walk_run(inlines, v),
+        BlockBody::Paragraph { inlines, .. } | BlockBody::Theorem { inlines, .. } => walk_run(inlines, v),
         BlockBody::BulletList(items) | BlockBody::OrderedList(items) => {
             for c in items.iter_mut().flat_map(|it| it.blocks.iter_mut()) {
                 walk_block(c, headings, v);
@@ -301,7 +301,7 @@ fn walk_block(b: &mut Block, headings: bool, v: &mut impl Visitor) {
                 walk_run(c, v);
             }
         }
-        BlockBody::Other(_) => {}
+        BlockBody::MathBlock { .. } | BlockBody::Other(_) => {}
     }
 }
 

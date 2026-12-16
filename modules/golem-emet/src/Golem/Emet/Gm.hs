@@ -289,6 +289,8 @@ blockKind (Block _ _ _ body) = case body of
   HidePage {} -> []
   -- a picture drawn with characters (root ADR 0602)
   TextArtBlock _ -> []
+  MathBlock _ -> []
+  TheoremBlock {} -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 

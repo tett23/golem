@@ -1097,6 +1097,8 @@ blockHtml c (Block sp lbl blang body) = case body of
     [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
+  MathBlock m -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
+  TheoremBlock st _ xs -> [el "p" [("class", "para-" <> styleRefName st)] (inlines c xs), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1698,6 +1700,7 @@ inlineBody c = \case
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
+  MathInline _ src _ -> [el "span" [("class", "math-inline")] [textOf src]]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c

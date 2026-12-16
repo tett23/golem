@@ -12,6 +12,10 @@ module Golem.Doc.IR
     Document (..),
     Block (..),
     BlockBody (..),
+    MathBlockBody (..),
+    MathRow (..),
+    MathExpr (..),
+    TheoremHead (..),
     StyleRef (..),
     StyleValue (..),
     styleNamed,
@@ -197,6 +201,10 @@ data BlockBody
     FrameBlock !Text [Block]
   | -- | a quote: its paragraphs, in the flow as paragraphs (root ADR 0696)
     QuoteBlock [Block]
+  | -- | a display math block (root ADR 0700)
+    MathBlock !MathBlockBody
+  | -- | a theorem paragraph with its style, head, and body (root ADR 0700)
+    TheoremBlock !StyleRef !TheoremHead [Inline]
   | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
@@ -219,6 +227,42 @@ data TextArt = TextArt
     taFont :: !(Maybe Text),
     taAlt :: !(Maybe Text),
     taMinScale :: !Rational
+  }
+  deriving stock (Eq, Show)
+
+-- | A display math block in the semantic IR (root ADR 0700).
+data MathBlockBody = MathBlockBody
+  { mathBlockSource :: !Text,
+    mathBlockEnvironment :: !Text,
+    mathBlockRows :: ![MathRow]
+  }
+  deriving stock (Eq, Show)
+
+-- | A row of a display math block (root ADR 0700, root ADR 0702).
+data MathRow = MathRow
+  { mathRowSpan :: !SrcSpan,
+    mathRowSource :: !Text,
+    mathRowCells :: ![MathExpr],
+    mathRowNumbered :: !Bool,
+    mathRowTag :: !(Maybe Text),
+    mathRowLabel :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | A structured math expression in the semantic IR (root ADR 0700).
+data MathExpr
+  = MathAtom !Text
+  | MathSeq ![MathExpr]
+  | MathOp !Text ![MathExpr]
+  | MathScript !MathExpr !(Maybe MathExpr) !(Maybe MathExpr)
+  | MathMatrix !Text ![[MathExpr]]
+  deriving stock (Eq, Show)
+
+-- | The head of a theorem paragraph (root ADR 0700).
+data TheoremHead = TheoremHead
+  { thName :: !Text,
+    thNumber :: !(Maybe Text),
+    thQed :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -311,6 +355,7 @@ mapStyleRefs f = map blk
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
       QuoteBlock bs -> QuoteBlock (map blk bs)
+      TheoremBlock st hd is -> TheoremBlock (f st) hd is
       other -> other
 
 {- | The paragraph styles with keys of the blocks, in the order of the
@@ -329,6 +374,7 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
       QuoteBlock bs -> concatMap blk bs
+      TheoremBlock st _ _ -> keyed (Just st)
       _ -> []
     keyed = \case
       Just r | not (Map.null (styleRefKeys r)) -> [r]
@@ -639,6 +685,8 @@ data InlineF r
     HideInline !SrcSpan !AkiAmount
   | -- | a run a regex style sets in a box of a width (root ADR 0661): the box and the run
     Boxed !SrcSpan !InlineBox [InlineF r]
+  | -- | an inline math expression (root ADR 0700, root ADR 0723)
+    MathInline !SrcSpan !Text !MathExpr
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -1016,6 +1064,7 @@ noRuby = \case
   HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   Boxed s b xs -> Boxed s b <$> traverse noRuby xs
+  MathInline s src expr -> Just (MathInline s src expr)
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs
