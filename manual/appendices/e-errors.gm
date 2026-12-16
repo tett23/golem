@@ -1962,6 +1962,9 @@ PDF を組むときに出るエラーです。
   規則の不具合です。
   再現する原稿とともに報告してください。
   それまでは、その規則のほかの規則を [code: --rule] で一つずつ並べて移行し、残った書き方を手で直してください。
+= [strong: G03333 [code: 同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください]]
+  一つの表に、[code: @table-style] と [code: @style] の両方が付いています。
+  表のスタイルを決めて [code: @style] 一つにしてから、もう一度 [code: golem migrate] を実行してください。
 = [strong: G03334 [code: 読んだ後にファイルが変わったので、このファイルとこの後のファイルを書き換えません: …]]
   [code: golem migrate] が動いているあいだに、ファイルが保存されました。
   保存し終えてから、もう一度 [code: golem migrate] を実行してください。
@@ -1970,6 +1973,10 @@ PDF を組むときに出るエラーです。
 = [strong: G03336 [code: 一つの表に @table-style が二つ以上あるので、どれを @style にするか決められず、書き換えません。一つにしてください]]
   [code: @style] の無い一つの表に、[code: @table-style] が二つ以上付いています。
   表のスタイルを一つ決め、ほかの [code: @table-style] を消してから、もう一度 [code: golem migrate] を実行してください。
+= [strong: G03337 [code: 旧記法の移行先を決められません。対応する現行記法に書き直してください]]
+  以前の版のルビか、[code: --rule index-levels-0511] で移す索引の段を、今の書き方に書き換えられません。
+  ルビの親文字と読みの段の数が違う、ルビの中にコメントがある、索引が三段以上ある、などのときに出ます。
+  示された箇所を今の書き方で書き直してから、[code: golem migrate --check] で確かめてください。
 
 @nonumber
 ## お知らせ
@@ -2030,9 +2037,6 @@ PDF を組むときに出るエラーです。
 = [strong: G03253 [code: \[notes\] の mark-size は使えません。\[character-styles.…\] の size に移します]]
   [code: \[notes\]] の [code: mark-size] を消し、同じ値を印の文字スタイルの [code: size] に書いてください。
   印の文字スタイルは、[code: \[notes\]] の [code: mark-style] に書いた名前で、書いていなければ [code: note-mark] です。
-= [strong: G03333 [code: 同じ表に @style もあるので、@table-style を @style に書き換えません。どちらか一つにしてください]]
-  [code: golem migrate] が、[code: @table-style] と [code: @style] の両方が付いた表を書き換えずに残しました。
-  表のスタイルを決め、[code: @style] 一つにしてください。
 = [strong: G04007 [code: @number … は自動で振られる番号と同じです]]
   見出しやリストの項目の [code: @number] が、書かなくても振られる番号と同じです。
   項目を入れ替えたときに番号が固定されてしまうので、消してください。

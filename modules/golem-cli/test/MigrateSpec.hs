@@ -150,11 +150,57 @@ migrateTests =
         (c1, o1) @?= (ExitSuccess, "")
         (c2, o2) @?= (ExitSuccess, "a.gm\n")
         lookup "a.gm" after @?= Just "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n",
-      testCase "root ADR 0657 I2: @table-style and @style on one table are left, with one G03333 notice" $ do
+      testCase "root ADR 0691 I2: an ambiguous index is an error only with the explicit rule" $ do
+        let files = project ["a.gm"] [("a.gm", "[index reading=あ: a/b]\n[index reading=あ/い/う: a/b/c]\n")]
+            explicit = ["migrate", "--rule", "index-levels-0511"]
+        ([(code, out, err), normal@(status, paths, issues), checked], changed) <- runs files [["migrate"], explicit, explicit <> ["--check"]]
+        (code, out, err) @?= (ExitSuccess, "", "")
+        checked @?= normal
+        (status, paths, codesIn issues) @?= (ExitFailure 1, "", ["G03337", "G03337"])
+        changed @?= files,
+      testCase "root ADR 0691 I1: migrate only proven mappings" $ do
+        let codeSpan = "\n```gm\n[ruby: 東/京 | とう]\n```\n"
+            files = project ["a.gm"] [("a.gm", oldRuby <> "\n" <> newRuby <> codeSpan)]
+        ([(code, out, err)], changed) <- runs files [["migrate"]]
+        (code, out, err) @?= (ExitSuccess, "a.gm\n", "")
+        lookup "a.gm" changed @?= Just (newRuby <> "\n" <> newRuby <> codeSpan),
+      testCase "root ADR 0691 I3: errors prevent every write" $ do
+        let bad = "\n[ruby: 東/京 | とう]\n[ruby: 東 | と/う]\n"
+            table = "\n@style body\n@table-style grid\n| a |\n|---|\n| b |\n"
+            files = project ["a.gm", "b.gm", "c.gm"] [("a.gm", oldRuby), ("b.gm", bad <> table), ("c.gm", table)]
+            args = ["migrate", "a.gm", "b.gm", "c.gm"]
+        ([normal@(_, _, err), checked], changed) <- runs files [args, args <> ["--check"]]
+        checked @?= normal
+        let (code, out, _) = normal
+        (code, out, sort (codesIn err)) @?= (ExitFailure 1, "", ["G03333", "G03333", "G03337", "G03337"])
+        mapM_ (\site -> assertBool err (site `isInfixOf` err)) ["b.gm:2:", "b.gm:3:", "b.gm:6:", "c.gm:3:"]
+        changed @?= files,
+      testCase "root ADR 0691 I4: paths omitted still diagnose readable chapters and their imports after a project load error" $ do
+        let files =
+              project
+                ["a.gm", "missing.gm", "b.gm", "absent.gm", "../outside.gm"]
+                [("a.gm", oldRuby), ("b.gm", "@import c.gm as c\n\n[ruby: 東/京 | とう]\n"), ("c.gm", "[ruby: 東 | と/う]\n")]
+        ([normal@(_, _, err), checked], changed) <- runs files [["migrate"], ["migrate", "--check"]]
+        checked @?= normal
+        let (code, out, _) = normal
+        (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03002", "G03002", "G03003", "G03337", "G03337"])
+        mapM_ (\site -> assertBool err (site `isInfixOf` err)) ["manifest.toml:", "absent.gm", "../outside.gm", "b.gm:3:", "c.gm:1:"]
+        changed @?= files,
+      testCase "root ADR 0691 I4: an unreadable chapter does not hide the next diagnostic or repeat the first" $
+        withSystemTempDirectory "golem-migrate" $ \tmp -> do
+          let files = project ["a.gm", "bad.gm", "b.gm"] [("a.gm", oldRuby), ("b.gm", "[ruby: 東 | と/う]\n")]
+          write tmp files
+          BS.writeFile (tmp </> "bad.gm") "\xff\n"
+          (code, out, err) <- golemIn tmp ["migrate"]
+          (code, out, codesIn err) @?= (ExitFailure 1, "", ["G01001", "G03337"])
+          mapM_ (\site -> assertBool err (site `isInfixOf` err)) ["bad.gm:1:", "b.gm:1:"]
+          mapM_ (\(p, text) -> BS.readFile (tmp </> p) >>= (@?= TE.encodeUtf8 text)) files
+          BS.readFile (tmp </> "bad.gm") >>= (@?= "\xff\n"),
+      testCase "root ADR 0691 I2: @table-style and @style on one table are an error" $ do
         let files = project ["a.gm"] [("a.gm", "@style body\n@table-style grid\n| a |\n|---|\n| b |\n")]
         ([(code, out, err)], after) <- runs files [["migrate"]]
-        (code, out, codesIn err) @?= (ExitSuccess, "", ["G03333"])
-        assertBool err ("notice[G03333]" `isInfixOf` err)
+        (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03333"])
+        assertBool err ("error[G03333]" `isInfixOf` err)
         after @?= files,
       testCase "root ADR 0657: two @table-style on a table without @style are G03336, with --check too, and no file changes" $ do
         let files = project ["a.gm", "b.gm"] [("a.gm", oldRuby), ("b.gm", "@table-style a\n@table-style b\n| a |\n|---|\n| b |\n")]
@@ -165,10 +211,11 @@ migrateTests =
         after @?= files,
       testCase "root ADR 0657 I10: a project whose plugin overrides ruby keeps its rubies" $ do
         let manifest = manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
-            files = [("manifest.toml", manifest), ("a.gm", oldRuby <> "\n@import v.gm as v\n"), ("v.gm", "@set x = 1\n")]
+            rubies = oldRuby <> "\n[ruby: 東/京 | とう]\n"
+            files = [("manifest.toml", manifest), ("a.gm", rubies <> "\n@import v.gm as v\n"), ("v.gm", "@set x = 1\n")]
         ([(code, out, err)], after) <- runs files [["migrate", "a.gm"]]
         (code, out, err) @?= (ExitSuccess, "a.gm\n", "")
-        lookup "a.gm" after @?= Just (oldRuby <> "\n@import v.gm * as v\n"),
+        lookup "a.gm" after @?= Just (rubies <> "\n@import v.gm * as v\n"),
       testCase "root ADR 0657 I3: golem fmt leaves an old ruby and an @import without *" $ do
         let files = project ["a.gm"] [("a.gm", "[ruby: 東/京 | とう/きょう]\n\n@import f.emet { total as total }\n")]
         ([(code, _, err)], after) <- runs files [["fmt", "a.gm"]]
