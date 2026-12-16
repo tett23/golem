@@ -1,0 +1,2 @@
+golem_abi_version() -> 8 (expected 9)
+G06001: ABI version mismatch
