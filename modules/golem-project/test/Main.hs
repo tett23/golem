@@ -728,6 +728,14 @@ tomlMessageTests =
           r <- loadProject root
           codes r @?= ["G03001"]
           msgs r @?= ["必須のキーがありません: metadata"],
+      testCase "root_adr0713_i1_toml_has_no_fix: CR in manifest.toml has no golem fmt fix" $
+        withProject [("manifest.toml", T.replace "\n" "\r\n" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
+          r <- loadProject root
+          case r of
+            Left ds -> do
+              map diagCode ds @?= [DiagnosticCode "G01003"]
+              concatMap diagFixes ds @?= []
+            Right _ -> assertFailure "expected G01003",
       testCase "a missing key of [metadata]" $
         withProject [("manifest.toml", T.replace "title = \"テスト\"\n" "" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
           r <- loadProject root

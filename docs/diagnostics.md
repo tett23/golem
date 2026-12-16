@@ -1349,13 +1349,13 @@ BOM なしの UTF-8 で保存し直す。
 原稿のファイルは LF と CRLF を改行として読むので、CRLF の CR は誤りにしない（[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)）。
 `manifest.toml`、`style.toml`、`.emet` では、CRLF の CR も単独の CR も誤りにする。
 位置は、原稿のファイルでは最初の単独の CR の 1 バイト、`manifest.toml`、`style.toml`、`.emet` では最初の CR の 1 バイトである。
-原稿のファイルの診断には、修正案「golem fmt で LF に直す」が付く。
-`golem fmt` は `style.toml` を整形しないので、`style.toml` の診断には付かない。
+原稿と `.emet` の診断には、修正案「golem fmt で LF に直す」が付く（[root ADR 0713](adr/0713-offer-the-fmt-fix-of-g01003-only-for-files-fmt-formats.md)）。
+`golem fmt` は `manifest.toml` と `style.toml` を整形しないので、これらの診断には付かない。
 LSP では、エディタで開いているファイルにも出す。
 
 - メッセージ: 原稿のファイルでは `単独の CR があります。原稿の改行は LF か CRLF に限ります`、`manifest.toml`、`style.toml`、`.emet` では `改行に CR が含まれています。改行は LF に限ります`
 - 段階とモジュール: 構文（golem-syntax の `Golem.Syntax.Read`、golem-parser の `Golem.Parser.Read`）
-- ADR: [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md)、[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)
+- ADR: [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md)、[root ADR 0685](adr/0685-read-manuscripts-with-crlf.md)、[root ADR 0713](adr/0713-offer-the-fmt-fix-of-g01003-only-for-files-fmt-formats.md)
 
 ### 主な原因
 

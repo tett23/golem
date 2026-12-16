@@ -220,7 +220,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
           -- G03100: a zero indent of table (golem-driver ADR 0043, docs/adr/0367)
           styleNoticeDiags = maybe [] (styleNotices styleFid) styleText
           synDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-      case first (map noFix . rfDiagnostics) styleRead >>= loadStyle styleFid of
+      case first rfDiagnostics styleRead >>= loadStyle styleFid of
         -- style.toml is where its errors point (golem-project ADR 0006)
         Left ds -> pure (Left (ProjectFailure ds (Map.insert styleFid (maybe (SourceInfo "style.toml" (mkLineIndex "")) (readInfo "style.toml") styleBytes) (sourceInfos project))))
         Right style -> do
@@ -675,10 +675,6 @@ frameImageDiagnostics files styleFid styleText style =
 -- | Whether a file of the root by its name is there: anything but Missing.
 isPresent :: Files -> FilePath -> IO Bool
 isPresent files p = (/= Left Missing) <$> filesResolve files p
-
--- | golem fmt does not format style.toml, so its G01003 has no fix (golem-parser ADR 0009).
-noFix :: Diagnostic -> Diagnostic
-noFix d = d {diagFixes = []}
 
 -- | A deferred expression; G02008 is at the inline @sp@ (golem-eval ADR 0003).
 evalDeferred :: DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text

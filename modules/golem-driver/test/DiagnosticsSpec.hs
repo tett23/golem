@@ -79,6 +79,26 @@ readingTests =
         r <- build (defaultOptions tmp) {optCheckOnly = True}
         map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01003"]
         concatMap diagFixes (brDiagnostics r) @?= [],
+    testCase "root_adr0713_i1_toml_has_no_fix: manifest.toml, style.toml and --style with CR have no fix" $
+      withChapters "" [("a.gm", "一。\n")] [] $ \tmp -> do
+        m <- BS.readFile (tmp </> "manifest.toml")
+        BS.writeFile (tmp </> "manifest.toml") (BS.intercalate "\r\n" (BS.split 10 m))
+        rm <- build (defaultOptions tmp) {optCheckOnly = True}
+        map diagCode (brDiagnostics rm) @?= [DiagnosticCode "G01003"]
+        concatMap diagFixes (brDiagnostics rm) @?= []
+        BS.writeFile (tmp </> "manifest.toml") m
+        BS.writeFile (tmp </> "style.toml") "[lists]\r\n"
+        rs <- build (defaultOptions tmp) {optCheckOnly = True}
+        map diagCode (brDiagnostics rs) @?= [DiagnosticCode "G01003"]
+        concatMap diagFixes (brDiagnostics rs) @?= []
+        let customStyle = tmp </> "custom.toml"
+        BS.writeFile customStyle "[lists]\r\n"
+        ro <- standaloneSvg (tmp </> "a.gm") (Just "10pt") (Just "10pt") Nothing (Just customStyle)
+        case ro of
+          Left (ProjectFailure ds _) -> do
+            map diagCode ds @?= [DiagnosticCode "G01003"]
+            concatMap diagFixes ds @?= []
+          Right _ -> assertFailure "expected G01003 for --style",
     testCase "an empty expression is one G01020" $
       withChapters "" [("a.gm", "[=]\n")] [] $ \tmp -> do
         (codes, _) <- checked tmp
