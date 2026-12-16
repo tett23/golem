@@ -1165,7 +1165,7 @@ masterFrameProblems s name = case Map.lookup name (stFrames s) of
             let size = maybe fs (dimToSp fs) (paraStyle s (Just (fromMaybe "body" (frParagraphStyle f))) >>= psSize)
                 (measure, across) = if pageVertical page then (dimToSp size h, dimToSp size w) else (dimToSp size w, dimToSp size h)
                 typeMeasure = typeAreaMeasure fs g
-             in [("G03321", "行長の向きの長さ（" <> L.mmText measure <> "）が、版面の行長（" <> L.mmText typeMeasure <> "）と違います") | measure /= typeMeasure]
+             in [("G03321", "行長の向きの長さ（" <> L.mmText measure <> "）が、版面の行長（" <> L.mmText typeMeasure <> "）と違います") | abs (unSp measure - unSp typeMeasure) >= 1858]
                   <> [("G03323", "行の進む向きの長さ（" <> L.mmText across <> "）が、文字の大きさ（" <> L.mmText fs <> "）より短くなっています") | across < fs]
       _ -> []
 

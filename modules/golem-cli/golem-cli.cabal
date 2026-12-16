@@ -121,6 +121,7 @@ test-suite golem-cli-test
                     PathAnchorSpec
                     RtsSpec
                     SpecimenSpec
+                    TimingsSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
   ghc-options: -threaded "-with-rtsopts=-N" -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror

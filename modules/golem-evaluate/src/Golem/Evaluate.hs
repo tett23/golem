@@ -71,7 +71,7 @@ import Golem.Emet (BookSettings (..), Export (..), Handlers (..), Kind (..), Pro
 import Golem.Emet.Gm (bookFilterOf, filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation)
+import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation, styleMathMacroDiags)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins, withFileStyles)
 import Golem.Eval.File.Drawing (resolveDrawing)
 import Golem.Eval.File.Table (tableMaxBytes)
@@ -244,7 +244,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
           -- G03100: a zero indent of table (golem-driver ADR 0043, docs/adr/0367)
           styleNoticeDiags = maybe [] (styleNotices styleFid) styleText
           synDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-      case first (map noFix . rfDiagnostics) styleRead >>= loadStyle styleFid of
+      case first rfDiagnostics styleRead >>= loadStyle styleFid of
         -- style.toml is where its errors point (golem-project ADR 0006)
         Left ds -> pure (Left (ProjectFailure ds (Map.insert styleFid (maybe (SourceInfo "style.toml" (mkLineIndex "")) (readInfo "style.toml") styleBytes) (sourceInfos project))))
         Right style -> do
@@ -274,7 +274,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               pluginCommands = sort (map unPluginCommandName (Map.keys (phCommands hook)))
               -- G03111 and G03112 of {vars.<name>} of the running heads, once for the project (docs/adr/0185)
               -- and G03297 to G03299 of the title formats of style.toml, once for each slot (root ADR 0463)
-              runningVarDiags = projectVarDiagnostics styleFid (fromMaybe "" styleText) (manifestVars manifest0) <> titleFormatStyleDiagnostics styleFid (fromMaybe "" styleText) manifest0
+              runningVarDiags = projectVarDiagnostics styleFid (fromMaybe "" styleText) (manifestVars manifest0) <> titleFormatStyleDiagnostics styleFid (fromMaybe "" styleText) manifest0 <> styleMathMacroDiags styleFid (stMathMacros style)
               -- G03308 of line pitches smaller than their sizes, once for each style and heading level (root ADR 0489)
               -- and G03313 of the paths of master pages without a line style (root ADR 0525)
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
@@ -755,10 +755,6 @@ frameImageDiagnostics files styleFid styleText style =
 -- | Whether a file of the root by its name is there: anything but Missing.
 isPresent :: Files -> FilePath -> IO Bool
 isPresent files p = (/= Left Missing) <$> filesResolve files p
-
--- | golem fmt does not format style.toml, so its G01003 has no fix (golem-parser ADR 0009).
-noFix :: Diagnostic -> Diagnostic
-noFix d = d {diagFixes = []}
 
 -- | A deferred expression; G02008 is at the inline @sp@ (golem-eval ADR 0003).
 evalDeferred :: DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text
