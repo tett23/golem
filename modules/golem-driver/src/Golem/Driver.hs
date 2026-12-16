@@ -1527,7 +1527,6 @@ outsideStyleFileDiagnostics fid style missing =
 pdfFontRoles :: Style -> [LocalStyles] -> [(Text, FontRole)]
 pdfFontRoles style locals = [(r, fr) | r <- usedRoles style locals, Just fr <- [Map.lookup r (stFonts style)]]
 
-
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
 trim line and the bleed line would be drawn on top of each other. Only when
 the PDF is a target; at the top of style.toml (or of the manifest without
