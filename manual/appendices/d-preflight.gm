@@ -45,7 +45,7 @@
 | [code: \[font-embedding\]] | [code: "error"] | 埋め込んでいないフォント（G09019）。出力インテントがなくても検査します |
 | [code: \[font-tables\]] | [code: "error"] | 埋め込んだフォントの元のファイルの、壊れた表や食い違う表（G09112）。[code: basic] と [code: screen] の既定は [code: "warning"] です |
 | [code: \[font-subset\]] | [code: "error"] | 最終 PDF に埋め込んだサブセットフォントの表、[code: CIDToGIDMap]、[code: ToUnicode] の不整合（G09113）。[code: basic] と [code: screen] の既定は [code: "warning"] です |
-| [code: \[font-metrics\]] | [code: "error"] | 組版時の期待寸法と PDF の [code: W] / [code: DW] / [code: W2] / [code: DW2] の食い違い（G09114）。[code: basic] と [code: screen] の既定は [code: "warning"] です |
+| [code: \[font-metrics\]] | [code: "error"] | 組版時の期待寸法と PDF の [code: W]、[code: DW]、[code: W2]、[code: DW2] の食い違い（G09114）。[code: basic] と [code: screen] の既定は [code: "warning"] です |
 | [code: \[spot-colors\]] | [code: "error"] | 特色の色空間（G09020）。トンボのレジストレーションの色は数えません |
 | [code: \[cmy-plates\]] | [code: "off"] | C、M、Y の版に出る色（G09021）。墨一色で刷る本のための検査です |
 | [code: \[redlines\]] | [code: "error"] | 未解決の赤字（G09115）と、反映を確認できない赤字（G09116）。[code: basic] と [code: screen] の既定は [code: "warning"] です |
