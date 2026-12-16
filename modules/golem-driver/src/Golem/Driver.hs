@@ -1231,7 +1231,8 @@ targetFileDiagnostics fid styleText declared style locals missing clashes target
     pdfFontPins includeUnicode roles = [pin | (role, fr) <- roles, pin <- roleFontPins role fr includeUnicode]
     reportFontPins code sev msg pins =
       [ (diagnostic code sev (styleSpanAt fid styleText (fpScope pin)) (T.pack (msg <> ": " <> fpPath pin)))
-          { diagFacts = fontPinFacts pin }
+          { diagFacts = fontPinFacts pin
+          }
       | pin <- pins,
         Map.lookup (fpPath pin) missing == Just Missing
       ]

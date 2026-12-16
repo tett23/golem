@@ -384,7 +384,9 @@ styleFileTests =
               <> "ja = \"fonts/pin.otf\"\n"
               <> "instance = \"Regular\"\n"
               <> "ja-version = \"v2.001\"\n"
-              <> "ja-sha256 = \"" <> TE.encodeUtf8 fakeSha <> "\"\n"
+              <> "ja-sha256 = \""
+              <> TE.encodeUtf8 fakeSha
+              <> "\"\n"
       withStyleProject pinStyle [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
         case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"] of
