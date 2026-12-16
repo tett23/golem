@@ -121,7 +121,7 @@ both = [TargetPdf, TargetPdfScreen]
 
 -- | The components of a swatch in the digits of the numbers of the PDF.
 rgbText :: (Int, Int, Int) -> BS.ByteString
-rgbText (r, g, b) = BS.intercalate " " [TE.encodeUtf8 (P.showRational4 (toInteger v % 255)) | v <- [r, g, b]]
+rgbText (r, g, b) = BS.intercalate " " [TE.encodeUtf8 (P.showRationalDigits 4 (toInteger v % 255)) | v <- [r, g, b]]
 
 pdfVersionTests :: TestTree
 pdfVersionTests =
