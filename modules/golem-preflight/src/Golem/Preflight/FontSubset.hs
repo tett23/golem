@@ -61,7 +61,8 @@ data PdfFontDict = PdfFontDict
 data PageFontUsage = PageFontUsage
   { pfuFontObj :: !Int,
     pfuPage :: !Int,
-    pfuCharCodes :: !(Set (Int, Bool)), -- ^ (2-byte CID/code, inActualText)
+    -- | (2-byte CID/code, inActualText)
+    pfuCharCodes :: !(Set (Int, Bool)),
     pfuOddBytes :: !Bool
   }
 
@@ -70,7 +71,8 @@ data PdfState = PdfState
   { psObjects :: !(IntMap.IntMap Obj),
     psFonts :: !(Map.Map Int PdfFontDict),
     psUsage :: !(Map.Map Int [PageFontUsage]),
-    psStreamProblems :: ![(Verification, Int, Text)] -- ^ (verification, page, reason)
+    -- | (verification, page, reason)
+    psStreamProblems :: ![(Verification, Int, Text)]
   }
 
 -- | Dereference an indirect object reference safely.
@@ -435,7 +437,8 @@ checkCidToGidMap objs finding _ttBytes mNumGlyphs cidToGid usedCodes mExp =
       Just gid
         | gid == 0 && c /= 0 ->
             [finding Violation "cid-to-gid" "使用 CID が GID 0 (.notdef) に対応しています" (Just "CIDToGIDMap") (Just c) (Just gid) Nothing Nothing (Just (hexCode c))]
-        | Just n <- mNumGlyphs, gid >= n ->
+        | Just n <- mNumGlyphs,
+          gid >= n ->
             [finding Violation "cid-to-gid" "CIDToGIDMap の GID がグリフ数の範囲外です" (Just "CIDToGIDMap") (Just c) (Just gid) (Just ("<" <> tshow n)) (Just (tshow gid)) (Just (hexCode c))]
         | otherwise -> []
 
@@ -684,7 +687,8 @@ parseToUnicodeCMap bs =
     parseBfRange (loTok : hiTok : dstTok : rest) after m errs =
       case (parseHexInt loTok, parseHexInt hiTok, parseHexBytes dstTok) of
         (Just lo, Just hi, Just ubs)
-          | hi >= lo, hi - lo <= 65535 ->
+          | hi >= lo,
+            hi - lo <= 65535 ->
               case decodeUtf16BeStrict ubs of
                 Left err -> parseBfRange rest after m ((err, Just lo, Nothing, Nothing, Just (hexCode lo)) : errs)
                 Right baseTxt ->

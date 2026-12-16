@@ -1,4 +1,4 @@
-{- | Glyph widths and vertical metrics checks, G09114 (root ADR 0676). -}
+-- | Glyph widths and vertical metrics checks, G09114 (root ADR 0676).
 module FontMetricsSpec (tests) where
 
 import Data.ByteString (ByteString)

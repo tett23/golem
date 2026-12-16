@@ -1,4 +1,4 @@
-{- | Subsetted font, CID->GID, CFF, and ToUnicode checks, G09113 (root ADR 0676). -}
+-- | Subsetted font, CID->GID, CFF, and ToUnicode checks, G09113 (root ADR 0676).
 module FontSubsetSpec (tests, buildSimplePdf) where
 
 import Data.ByteString (ByteString)
@@ -62,11 +62,18 @@ minimalBareCff =
     charStrings = mkIndex [BS.pack [14], BS.pack [14]] -- 2 endchar glyphs
     mkTopDict cOff fsOff faOff chOff =
       BS.concat
-        [ encInt 391, encInt 392, encInt 0, BS.pack [12, 30], -- ROS
-          encInt cOff, BS.pack [15], -- charset
-          encInt fsOff, BS.pack [12, 37], -- FDSelect
-          encInt faOff, BS.pack [12, 36], -- FDArray
-          encInt chOff, BS.pack [17] -- CharStrings
+        [ encInt 391,
+          encInt 392,
+          encInt 0,
+          BS.pack [12, 30], -- ROS
+          encInt cOff,
+          BS.pack [15], -- charset
+          encInt fsOff,
+          BS.pack [12, 37], -- FDSelect
+          encInt faOff,
+          BS.pack [12, 36], -- FDArray
+          encInt chOff,
+          BS.pack [17] -- CharStrings
         ]
     topDictIndex = mkIndex [mkTopDict charsetOff fdSelectOff fdArrayOff csOff]
 

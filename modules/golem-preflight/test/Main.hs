@@ -7,10 +7,10 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import FontMetricsSpec qualified
-import FontSubsetSpec qualified
 import FontSubsetSpec (buildSimplePdf)
-import FontTablesSpec qualified
+import FontSubsetSpec qualified
 import FontTablesSpec (glyphs, sfnt, tablesOf)
+import FontTablesSpec qualified
 import Golem.Length (Sp (..))
 import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), Font (..), FontProgram (..), ImageData (..), ImportedPage (..), ObjOf (..), X4Problem (..))
 import Golem.Pdf.Rect (Rect (..))

@@ -114,7 +114,8 @@ parseW _ (OArr xs) = go xs Map.empty
       let pairs = [(fromIntegral c + i, w) | (i, wObj) <- zip [0 ..] ws, Just w <- [numOf wObj]]
        in go rest (Map.union (Map.fromList pairs) m)
     go (OInt c1 : OInt c2 : wObj : rest) m
-      | Just w <- numOf wObj, c2 >= c1 =
+      | Just w <- numOf wObj,
+        c2 >= c1 =
           let pairs = [(fromIntegral c, w) | c <- [c1 .. c2]]
            in go rest (Map.union (Map.fromList pairs) m)
     go (_ : rest) m = go rest m
@@ -128,13 +129,18 @@ parseW2 _ (OArr xs) = go xs Map.empty
       let triplets = triples (fromIntegral c) vs
        in go rest (Map.union (Map.fromList triplets) m)
     go (OInt c1 : OInt c2 : w1Obj : vxObj : vyObj : rest) m
-      | Just w1 <- numOf w1Obj, Just vx <- numOf vxObj, Just vy <- numOf vyObj, c2 >= c1 =
+      | Just w1 <- numOf w1Obj,
+        Just vx <- numOf vxObj,
+        Just vy <- numOf vyObj,
+        c2 >= c1 =
           let entries = [(fromIntegral c, (w1, vx, vy)) | c <- [c1 .. c2]]
            in go rest (Map.union (Map.fromList entries) m)
     go (_ : rest) m = go rest m
     go [] m = m
     triples cid (w1Obj : vxObj : vyObj : rest)
-      | Just w1 <- numOf w1Obj, Just vx <- numOf vxObj, Just vy <- numOf vyObj =
+      | Just w1 <- numOf w1Obj,
+        Just vx <- numOf vxObj,
+        Just vy <- numOf vyObj =
           (cid, (w1, vx, vy)) : triples (cid + 1) rest
     triples _ _ = []
 parseW2 _ _ = Map.empty
