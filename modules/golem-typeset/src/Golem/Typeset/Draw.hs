@@ -1153,12 +1153,44 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.vwPageImages = [i | i <- P.pageImagesOf objects, P.pimName i `notElem` figureImageNames],
                   V.vwTransparencies = P.transparenciesOf objects,
                   V.vwSpotRoles = Map.map plateRole (stPlates style),
-                  V.vwFrames = frames
+                  V.vwFrames = frames,
+                  V.vwFontExpectations = fontExpectations
                 }
             -- the names of the XObjects of the figures, as the objects name them (root ADR 0644)
             figureImageNames = [n | (P.ImageRef _, n) <- Map.toList (P.imageResourceNames Map.empty doc)]
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
+            fontExpectations =
+              [ V.FontExpectation
+                  { V.feFontName = P.fontName pf,
+                    V.fePath = T.pack path,
+                    V.feSourceSha256 = "",
+                    V.feFaceIndex = ix,
+                    V.feAxes = [],
+                    V.feVertical = P.fontVertical pf,
+                    V.feIsComposite = False,
+                    V.feHasEvidence = True,
+                    V.feDefaultVertical = P.fontDefaultVertical pf,
+                    V.feGlyphs =
+                      [ V.ExpectedGlyph
+                          { V.egOriginalGid = fromIntegral cid,
+                            V.egSubsetGid = fromIntegral cid,
+                            V.egText = fromMaybe "" (Map.lookup cid toU),
+                            V.egAdvance = w,
+                            V.egVerticalAdvance = maybe (snd (P.fontDefaultVertical pf)) (\(w1, _, _) -> w1) (Map.lookup cid vm),
+                            V.egOrigin = maybe (500, fst (P.fontDefaultVertical pf)) (\(_, vx, vy) -> (vx, vy)) (Map.lookup cid vm),
+                            V.egBaseline = 0,
+                            V.egSpan = styleSpan
+                          }
+                      | (cid, w) <- P.fontWidths pf
+                      ]
+                  }
+              | (P.FontRef k, pf) <- Map.toAscList fontsUsed,
+                let ix = k `div` 2
+                    (path, _) = lfFaceFile fonts ix
+                    toU = Map.fromList (P.fontToUnicode pf)
+                    vm = Map.fromList (P.fontVerticalMetrics pf)
+              ]
             frames =
               [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) (sourceRuns (Map.keysSet (projectSources (piProject inp))) pd))
               | (n, pg, ps, pd) <- zip4 [1 ..] pdfPages (pagesOf (plPages layout)) drawn

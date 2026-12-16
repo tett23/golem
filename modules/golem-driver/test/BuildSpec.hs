@@ -389,11 +389,87 @@ styleFileTests =
       r <- build (defaultOptions tmp) {optTargets = Just allTargets, optCheckOnly = True}
       codeSeverities r @?= [(DiagnosticCode "G03010", Warning), (DiagnosticCode "G08002", Error), (DiagnosticCode "G08008", Notice)]
       doesDirectoryExist (tmp </> "build") >>= assertBool "no build" . not,
-    testCase "one path named by two roles is reported once for HTML and EPUB" $ do
+    testCase "one path named by two roles is reported once per role and script, and once across HTML and EPUB (root ADR 0718)" $ do
       let style = missingStyle <> "\n[fonts.mono]\nlatin = \"fonts/missing.otf\"\n"
       withStyleProject style [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
-        codeSeverities r @?= [(DiagnosticCode "G03010", Warning)]
+        codeSeverities r @?= [(DiagnosticCode "G03010", Warning), (DiagnosticCode "G03010", Warning)],
+    testCase "root_adr0718_i1_facts: missing fonts report G08002 or G03010 per font with path, role, script, and the value position" $ do
+      let styleJa = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/missing-ja.otf\"\n"
+      withStyleProject styleJa [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"] of
+          [d] -> do
+            lookup "path" (diagFacts d) @?= Just (FactText "fonts/missing-ja.otf")
+            lookup "role" (diagFacts d) @?= Just (FactText "body")
+            lookup "script" (diagFacts d) @?= Just (FactText "ja")
+            lookup "instance" (diagFacts d) @?= Nothing
+            lookup "version" (diagFacts d) @?= Nothing
+            lookup "sha256" (diagFacts d) @?= Nothing
+            let styleText = TE.decodeUtf8 styleJa
+                off = T.length (fst (T.breakOn "\"fonts/missing-ja.otf\"" styleText))
+            spanStart (diagSpan d) @?= off
+          ds -> assertFailure ("expected 1 G08002, got " <> show ds)
+      let styleBoth = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/a.otf\"\nlatin = \"fonts/b.otf\"\n"
+      withStyleProject styleBoth [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        let g8 = [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"]
+        length g8 @?= 2
+        map (lookup "script" . diagFacts) g8 @?= [Just (FactText "ja"), Just (FactText "latin")]
+      let styleLatin = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/missing-latin.otf\"\n"
+      withStyleProject styleLatin [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G03010"] of
+          [d] -> do
+            lookup "script" (diagFacts d) @?= Just (FactText "latin")
+            lookup "role" (diagFacts d) @?= Just (FactText "body")
+            lookup "path" (diagFacts d) @?= Just (FactText "fonts/missing-latin.otf")
+          ds -> assertFailure ("expected 1 G03010, got " <> show ds),
+    testCase "root_adr0718_i2_pin: pinned version, sha256, and instance appear in missing-font facts, and wrong bytes fail with G08021" $ do
+      let fakeSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          pinStyle =
+            horizontalStyle
+              <> "\n[fonts.body]\n"
+              <> "ja = \"fonts/pin.otf\"\n"
+              <> "instance = \"Regular\"\n"
+              <> "ja-version = \"v2.001\"\n"
+              <> "ja-sha256 = \""
+              <> TE.encodeUtf8 fakeSha
+              <> "\"\n"
+      withStyleProject pinStyle [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"] of
+          [d] -> do
+            let fs = diagFacts d
+            lookup "instance" fs @?= Just (FactText "Regular")
+            lookup "version" fs @?= Just (FactText "v2.001")
+            lookup "sha256" fs @?= Just (FactText fakeSha)
+          ds -> assertFailure ("expected 1 G08002, got " <> show ds)
+      withStyleProject pinStyle [("fonts/pin.otf", "wrong")] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        assertBool "G08021 on mismatch" (DiagnosticCode "G08021" `elem` map diagCode (filter isError (brDiagnostics r)))
+      withStyleProject pinStyle [("fonts/pin.otf", "abc")] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        filter isError (brDiagnostics r) @?= [],
+    testCase "root_adr0718_i4_strings: every fact on G03010 and G08002 is a string" $ do
+      let style =
+            horizontalStyle
+              <> "\n[fonts.body]\n"
+              <> "ja = \"fonts/missing.otf\"\n"
+              <> "instance = \"Medium\"\n"
+              <> "ja-version = \"1.0\"\n"
+              <> "ja-sha256 = \"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"\n"
+          isStringFact (_, FactText _) = True
+          isStringFact _ = False
+      withStyleProject style [] $ \tmp -> do
+        rPdf <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        let g8 = [d | d <- brDiagnostics rPdf, diagCode d == DiagnosticCode "G08002"]
+        assertBool "non-empty G08002" (not (null g8))
+        forM_ g8 $ \d -> assertBool (show (diagFacts d)) (all isStringFact (diagFacts d))
+        rHtml <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        let g3 = [d | d <- brDiagnostics rHtml, diagCode d == DiagnosticCode "G03010"]
+        assertBool "non-empty G03010" (not (null g3))
+        forM_ g3 $ \d -> assertBool (show (diagFacts d)) (all isStringFact (diagFacts d))
   ]
     <> outsideFileTests
     <> unicodeFontFileTests

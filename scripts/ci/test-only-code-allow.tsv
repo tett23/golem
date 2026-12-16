@@ -19,3 +19,8 @@ modules/golem-parser/src/Golem/Parser/Anchor.hs	anchorV1	docs/adr/0663-layout-so
 modules/golem-parser/src/Golem/Parser/Anchor.hs	resolveAnchorV1	docs/adr/0663-layout-source-map.md
 modules/golem-driver/src/Golem/Driver/RegexMatches.hs	regexMatchesV1	docs/adr/0661-regex-style-boxes.md
 modules/golem-tikz/src/Golem/Tikz.hs	compileTikz	docs/adr/0642-tikz-drawings.md
+modules/golem-project/src/Golem/Project/SuiteLock.hs	computeTreeSourceSha256	docs/adr/0665-suite-lock.md
+modules/golem-project/src/Golem/Project/SuiteLock.hs	finalizeSuiteLock	docs/adr/0665-suite-lock.md
+modules/golem-project/src/Golem/Project/SuiteLock.hs	verifySuiteAbi	docs/adr/0665-suite-lock.md
+modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyToolArtifact	docs/adr/0665-suite-lock.md
+modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyVerificationHash	docs/adr/0665-suite-lock.md

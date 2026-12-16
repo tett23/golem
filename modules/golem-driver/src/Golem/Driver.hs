@@ -144,8 +144,8 @@ import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (parseStyle, styleWithoutPlateOrder)
-import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
+import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
+import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
 import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), PrintPlate (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, headingBoxDef, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
@@ -800,6 +800,11 @@ buildCore approval inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild []
             TargetPdf -> marksDiags
             TargetPdfScreen -> screenStops
             _ -> []
+          readPresentFont p = do
+            resolved <- filesResolve (optFiles opts) p
+            case resolved of
+              Left _ -> pure Nothing
+              Right rel -> either (\(_ :: IOException) -> Nothing) Just <$> try (filesRead (optFiles opts) rel)
       perTarget <- forM targets $ \t -> do
         let selected = fileStyle {stFonts = stFonts (styleFor t)}
             denied = fontErrorsFor t
@@ -807,8 +812,13 @@ buildCore approval inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild []
           Just "pdf" | null denied -> pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles selected locals]
           Just mode | mode `elem` ["html", "epub"], null denied -> fontClashDiagnostics (optFiles opts) diagFid selected missing
           _ -> pure []
+        -- G08021: pinned SHA-256 mismatch on font files (root ADR 0718)
+        hashDiags <- case targetEmbedding declared (baseFor t) of
+          Just "pdf" | null denied -> fontHashDiagnostics diagFid (evStyleText e) True (pdfFontRoles selected locals) readPresentFont
+          Just mode | mode `elem` ["html", "epub"], null denied -> fontHashDiagnostics diagFid (evStyleText e) False (Map.toAscList (stFonts selected)) readPresentFont
+          _ -> pure []
         let outside = outsideStyleFileDiagnostics diagFid (evStyle e) missing
-            fileDiagnostics style = outside <> if null denied then targetFileDiagnostics diagFid declared style locals missing fontDiags (baseFor t) else denied
+            fileDiagnostics style = outside <> if null denied then targetFileDiagnostics diagFid (evStyleText e) declared style locals missing (fontDiags <> hashDiags) (baseFor t) else denied
             -- a named PDF reports its own declarations, intent and layout stops under its name (root ADR 0689)
             files = case t of
               TargetNamedPdf name ->
@@ -1466,17 +1476,17 @@ output intent (errors), every font for HTML and EPUB that embed them
 families (docs/adr/0423) and for plain text. The PDF also needs a body font
 with a file (G08007, golem-driver ADR 0016).
 -}
-targetFileDiagnostics :: FileId -> Targets -> Style -> [LocalStyles] -> Map FilePath PathError -> [Diagnostic] -> Target -> [Diagnostic]
-targetFileDiagnostics fid declared style locals missing clashes target =
+targetFileDiagnostics :: FileId -> Text -> Targets -> Style -> [LocalStyles] -> Map FilePath PathError -> [Diagnostic] -> Target -> [Diagnostic]
+targetFileDiagnostics fid styleText declared style locals missing clashes target =
   case target of
     TargetPdf ->
       bodyFontDiagnostics fid style
-        <> report "G08002" Error "フォントのファイルがありません" (pdfFontPaths style locals)
+        <> reportFontPins "G08002" Error "フォントのファイルがありません" (pdfFontPins True (pdfFontRoles style locals))
         <> report "G08006" Error "出力インテントの ICC プロファイルがありません" (maybe [] pure (stIntent style))
     -- the PDF for the screen has no output intent (root ADR 0431)
     TargetPdfScreen ->
       bodyFontDiagnostics fid style
-        <> report "G08002" Error "フォントのファイルがありません" (pdfFontPaths style locals)
+        <> reportFontPins "G08002" Error "フォントのファイルがありません" (pdfFontPins True (pdfFontRoles style locals))
     TargetHtml -> siteFonts (tgHtmlFonts declared)
     TargetEpub -> siteFonts (tgEpubFonts declared)
     TargetText -> []
@@ -1485,12 +1495,20 @@ targetFileDiagnostics fid declared style locals missing clashes target =
   where
     siteFonts = \case
       WebFontsEmbed ->
-        report "G03010" Warning "フォントのファイルがないので、HTML と EPUB に同梱しません" (map snd (fontFiles style))
+        reportFontPins "G03010" Warning "フォントのファイルがないので、HTML と EPUB に同梱しません" (pdfFontPins False (Map.toAscList (stFonts style)))
           -- the license documents of the fonts that are copied (root ADR 0433)
           <> map (\d -> d {diagSeverity = Error}) (fontLicenseKeyDiagnostics fid style (`Map.notMember` missing))
           <> report "G03283" Error "フォントのライセンスの文書のファイルがありません" [l | f <- fontFilesWithLicenses style, Map.notMember (ffPath f) missing, Just l <- [ffLicense f]]
           <> clashes
       WebFontsGeneric -> []
+    pdfFontPins includeUnicode roles = [pin | (role, fr) <- roles, pin <- roleFontPins role fr includeUnicode]
+    reportFontPins code sev msg pins =
+      [ (diagnostic code sev (styleSpanAt fid styleText (fpScope pin)) (T.pack (msg <> ": " <> fpPath pin)))
+          { diagFacts = fontPinFacts pin
+          }
+      | pin <- pins,
+        Map.lookup (fpPath pin) missing == Just Missing
+      ]
     report code sev msg paths =
       [ diagnostic code sev (mkSpan fid 0 0) (T.pack (msg <> ": " <> p))
       | p <- nub paths,
@@ -1509,13 +1527,6 @@ outsideStyleFileDiagnostics fid style missing =
 pdfFontRoles :: Style -> [LocalStyles] -> [(Text, FontRole)]
 pdfFontRoles style locals = [(r, fr) | r <- usedRoles style locals, Just fr <- [Map.lookup r (stFonts style)]]
 
--- | The font files of the roles the PDF uses.
-pdfFontPaths :: Style -> [LocalStyles] -> [FilePath]
-pdfFontPaths style locals =
-  [ p
-  | (_, fr) <- pdfFontRoles style locals,
-    p <- catMaybes [frJa fr, frLatin fr, frIpa fr] <> map ufFont (frUnicodeFonts fr)
-  ]
 
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
 trim line and the bleed line would be drawn on top of each other. Only when

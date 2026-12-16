@@ -117,7 +117,11 @@ TrueType の輪郭の可変フォント（[code: .ttf]）は、[code: instance] 
 | [code: latin] | 欧文のフォントのファイルです。 |
 | [code: ipa] | 国際音声記号（IPA）の語のフォントのファイルです。IPA の字を一つ以上含む、空白のない欧文と IPA の字の連なりを、語の中の欧文の字も含めてこのフォントで組みます。書かなければ [code: latin]、[code: latin] もなければ [code: ja] のフォントで組みます。HTML と EPUB では、IPA の語を [code: class="ipa"] の要素で囲みます。埋め込みの許可のキーはなく、同じファイルを [code: ja] か [code: latin] に書いた役割の許可があればそれに従います。 |
 | [code: display-name] | [code: font] の補完候補に添える表示名です。空白以外の文字を含む一行の文字列を書きます。制御文字は使えません。既定は役割名です。 |
-| [code: unicode-fonts] | PDF で特定の文字や文字種を別のフォントで組む設定の配列です。各要素の [code: match] に一つ以上の条件を、[code: font] にフォントの相対パスを書きます。最初に一致する要素が優先されます。 |
+| [code: unicode-fonts] | PDF で特定の文字や文字種を別のフォントで組む設定の配列です。各要素の [code: match] に一つ以上の条件を、[code: font] にフォントの相対パスを書きます。任意で [code: sha256] と [code: version] を添えられます。最初に一致する要素が優先されます。 |
+| [code: ja-sha256] | [code: ja] のフォントのファイルの SHA-256 を 64 桁の小文字の 16 進数で固定します。読み込むときに一致しなければエラー（G08021）になります。 |
+| [code: latin-sha256] | [code: latin] のフォントのファイルの SHA-256 を 64 桁の小文字の 16 進数で固定します。扱いは [code: ja-sha256] と同じです。 |
+| [code: ja-version] | [code: ja] のフォントの版の名前を書く文字列です。不足時の診断に載ります。 |
+| [code: latin-version] | [code: latin] のフォントの版の名前を書く文字列です。不足時の診断に載ります。 |
 | [code: ja-license] | [code: ja] のフォントのライセンスの文書のファイルです。[code: fonts = "embed"] の HTML と EPUB が、フォントと一緒に [code: fonts/] に写します。同梱するフォントにこのキーを書かないと G03282、書いたファイルがないと G03283 になります。プロファイルによらずエラーになり、その出力を書きません。別のフォルダにある同じ名前で中身の違うファイルとぶつかると、エラー（G03284）になります。拡張子が [code: .md] の文書は、EPUB の中で Markdown（[code: text/markdown]）、ほかは平文（[code: text/plain]）として扱います（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: latin-license] | [code: latin] のフォントのライセンスの文書のファイルです。扱いは [code: ja-license] と同じです。 |
 | [code: ipa-license] | [code: ipa] のフォントのライセンスの文書のファイルです。扱いは [code: ja-license] と同じです。 |

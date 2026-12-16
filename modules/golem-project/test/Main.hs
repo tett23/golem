@@ -45,7 +45,7 @@ import Golem.Project qualified as P
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Paths
 import Golem.Project.Style.Checks (parseStyle, styleNotices)
-import Golem.Project.Style.Fonts (fontFiles, loadStyle)
+import Golem.Project.Style.Fonts (fontFiles, fontHashDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
@@ -73,6 +73,7 @@ import SinglePageSpec qualified
 import StyleCauseCodesSpec qualified
 import StylePositionSpec qualified
 import StyleSchemaSpec qualified
+import SuiteLockSpec qualified
 import System.Directory (createDirectoryIfMissing, createFileLink)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -1121,6 +1122,7 @@ tests =
       FrameImagesSpec.tests,
       PathsSpec.tests,
       PublicationSpec.tests,
+      SuiteLockSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,
@@ -1655,7 +1657,41 @@ tests =
       findCycleTests,
       testCase "marks is not a key of the manifest (golem-pdf ADR 0004)" $
         withProject [("manifest.toml", manifest ["\"a.gm\""] <> "\n[targets.pdf]\nmarks = \"japanese\"\n"), ("a.gm", "")] $ \root ->
-          loadProject root >>= (@?= ["G03136"]) . codes
+          loadProject root >>= (@?= ["G03136"]) . codes,
+      testCase "root_adr0718_i3_hash_mismatch: pinned sha256 accepts lowercase 64 hex and rejects mismatches with G08021" $ do
+        let goodSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" -- sha256("abc")
+            src sha =
+              T.unlines
+                [ "[fonts.body]",
+                  "ja = \"fonts/body.otf\"",
+                  "ja-sha256 = \"" <> sha <> "\"",
+                  "ja-version = \"1.0.0\"",
+                  "unicode-fonts = [{ match = [\"gc=P\"], font = \"fonts/punct.otf\", sha256 = \"" <> sha <> "\", version = \"2.0\" }]"
+                ]
+        codes (parseStyle (FileId 0) (src "not-a-sha256")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) (src (T.toUpper goodSha))) @?= ["G03006"]
+        case parseStyle (FileId 0) (src goodSha) of
+          Left ds -> assertFailure (show ds)
+          Right st -> do
+            let roles = Map.toAscList (stFonts st)
+            ok <- fontHashDiagnostics (FileId 0) (src goodSha) True roles (\_ -> pure (Just "abc"))
+            ok @?= []
+            ds <- fontHashDiagnostics (FileId 0) (src goodSha) True roles (\p -> pure (if p == "fonts/body.otf" then Just "other" else Just "abc"))
+            case ds of
+              [d] -> do
+                diagCode d @?= DiagnosticCode "G08021"
+                diagSeverity d @?= Error
+                lookup "path" (diagFacts d) @?= Just (FactText "fonts/body.otf")
+                lookup "role" (diagFacts d) @?= Just (FactText "body")
+                lookup "script" (diagFacts d) @?= Just (FactText "ja")
+                lookup "sha256" (diagFacts d) @?= Just (FactText goodSha)
+              _ -> assertFailure ("expected 1 G08021, got " <> show ds)
+            dsUni <- fontHashDiagnostics (FileId 0) (src goodSha) True roles (\p -> pure (if p == "fonts/punct.otf" then Just "other" else Just "abc"))
+            case dsUni of
+              [d] -> do
+                diagCode d @?= DiagnosticCode "G08021"
+                lookup "script" (diagFacts d) @?= Just (FactText "unicode")
+              _ -> assertFailure ("expected 1 G08021, got " <> show dsUni)
     ]
 
 -- | The paths findCycles returns are non-empty (docs/adr ADR 0027).

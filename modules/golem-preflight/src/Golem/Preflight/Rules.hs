@@ -87,6 +87,10 @@ data Rules = Rules
     ruFontEmbedding :: !Level,
     -- | G09112: the tables of the input fonts (root ADR 0676)
     ruFontTables :: !Level,
+    -- | G09113: the subsetted font tables, CID-to-GID, and ToUnicode (root ADR 0676)
+    ruFontSubset :: !Level,
+    -- | G09114: the glyph widths, vertical metrics, and placement (root ADR 0676)
+    ruFontMetrics :: !Level,
     ruSpotColors :: !Level,
     ruSpotColorsAllowed :: ![(Text, Text)],
     ruCmyPlates :: !Level,
@@ -146,6 +150,8 @@ printRules =
       ruStrokeMin = len "0.1mm",
       ruFontEmbedding = LevelError,
       ruFontTables = LevelError,
+      ruFontSubset = LevelError,
+      ruFontMetrics = LevelError,
       ruSpotColors = LevelError,
       ruSpotColorsAllowed = [],
       ruCmyPlates = LevelOff,
@@ -177,7 +183,9 @@ basicRules =
       ruPageImageColorSpace = LevelOff,
       ruPageRgbPaint = LevelOff,
       ruRedlines = LevelWarning,
-      ruFontTables = LevelWarning
+      ruFontTables = LevelWarning,
+      ruFontSubset = LevelWarning,
+      ruFontMetrics = LevelWarning
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -194,7 +202,9 @@ noneRules =
       ruPdfX = LevelOff,
       ruFontEmbedding = LevelOff,
       ruRedlines = LevelOff,
-      ruFontTables = LevelOff
+      ruFontTables = LevelOff,
+      ruFontSubset = LevelOff,
+      ruFontMetrics = LevelOff
     }
 
 builtinRules :: [(Text, Rules)]
@@ -281,7 +291,9 @@ instance FromValue RulesFile where
     r24 <- check "transparency" r23 $ \r -> levelKey r ruTransparency (\x -> r {ruTransparency = x})
     r25 <- check "redlines" r24 $ \r -> levelKey r ruRedlines (\x -> r {ruRedlines = x})
     r26 <- check "font-tables" r25 $ \r -> levelKey r ruFontTables (\x -> r {ruFontTables = x})
-    pure (RulesFile r26)
+    r27 <- check "font-subset" r26 $ \r -> levelKey r ruFontSubset (\x -> r {ruFontSubset = x})
+    r28 <- check "font-metrics" r27 $ \r -> levelKey r ruFontMetrics (\x -> r {ruFontMetrics = x})
+    pure (RulesFile r28)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -354,7 +366,9 @@ rulesSchema =
       ("page-rgb-paint", check []),
       ("transparency", check []),
       ("redlines", check []),
-      ("font-tables", check [])
+      ("font-tables", check []),
+      ("font-subset", check []),
+      ("font-metrics", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)
