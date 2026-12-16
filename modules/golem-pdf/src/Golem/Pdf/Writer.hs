@@ -86,7 +86,7 @@ import Data.Text.Encoding qualified as TE
 import GHC.Conc (par, pseq)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), solidStroke)
-import Golem.Length (Sp (..), Unit (Pt), fromSp)
+import Golem.Length (Unit (Pt), fromSp)
 import Golem.Pdf.Drawing
 import Golem.Pdf.Gradient
 import Golem.Pdf.Image
@@ -459,7 +459,7 @@ pdfDate (y, m, d) = BC.pack (printf "D:%04d%02d%02d000000Z" y m d)
 -- ------------------------------------------------------------------ content
 
 num :: Sp -> B.Builder
-num = B.byteString . TE.encodeUtf8 . spToPt
+num = spToPtBuilder
 
 {- | A rectangle filled by its edges each rounded to pt as 'num' rounds
 them, the width and height the differences of the rounded edges: the
@@ -470,7 +470,7 @@ edgeRule :: Rect -> B.Builder
 edgeRule (Rect x y w h) =
   let x0 = rounded x
       y0 = rounded y
-      text = B.byteString . TE.encodeUtf8 . showRational4
+      text = showRational4Builder
    in text x0 <> " " <> text y0 <> " " <> text (rounded (x + w) - x0) <> " " <> text (rounded (y + h) - y0) <> " re f\n"
   where
     -- sp as pt at four decimals, half to even, as 'spToPt' writes it
@@ -484,7 +484,7 @@ edgeRule (Rect x y w h) =
        in n % 10000
 
 ratio :: Rational -> B.Builder
-ratio = B.byteString . TE.encodeUtf8 . showRational4
+ratio = showRational4Builder
 
 {- | The content stream of a page of tagged content and artifacts (docs/adr
 ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
@@ -493,25 +493,25 @@ marks writes nothing. The tag of each leaf is the type of its element.
 -}
 pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
 pageStream fontNames imageNames forms tagOf shadingNames contents =
-  let (leaves, b) = go [] contents
+  let (_, leaves, b) = go 0 [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
     marks = mconcat . map (markBuilder fontNames imageNames forms shadingNames)
     nl = B.char7 '\n'
-    go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
-    one ls = \case
-      Tagged _ [] -> (ls, mempty)
-      Artifact _ [] -> (ls, mempty)
-      Tagged l ms -> (l : ls, "/" <> B.byteString (TE.encodeUtf8 (tagOf l)) <> " << /MCID " <> B.intDec (length ls) <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
-      Artifact k ms -> (ls, "/Artifact << /Type /" <> (case k of Pagination -> "Pagination"; Layout -> "Layout") <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
+    go !mcid acc = foldl' (\(n, ls, b) c -> let (n', ls', b') = one n ls c in (n', ls', b <> b')) (mcid, acc, mempty)
+    one !n ls = \case
+      Tagged _ [] -> (n, ls, mempty)
+      Artifact _ [] -> (n, ls, mempty)
+      Tagged l ms -> (n + 1, l : ls, "/" <> B.byteString (TE.encodeUtf8 (tagOf l)) <> " << /MCID " <> B.intDec n <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
+      Artifact k ms -> (n, ls, "/Artifact << /Type /" <> (case k of Pagination -> "Pagination"; Layout -> "Layout") <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
       Moved m cs ->
-        let (ls', inner) = go ls cs
+        let (n', ls', inner) = go n ls cs
             open = case m of
               MoveBy x y -> "q 1 0 0 1 " <> num x <> " " <> num y <> " cm" <> nl
               -- as 'Turned'
               MoveTurn TurnedRight (Rect x y _ h) -> "q 0 -1 1 0 " <> num x <> " " <> num (y + h) <> " cm" <> nl
               MoveTurn TurnedLeft (Rect x y w _) -> "q 0 1 -1 0 " <> num (x + w) <> " " <> num y <> " cm" <> nl
-         in (ls', open <> inner <> "Q" <> nl)
+         in (n', ls', open <> inner <> "Q" <> nl)
 
 -- | The operators of a mark.
 markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Mark -> B.Builder

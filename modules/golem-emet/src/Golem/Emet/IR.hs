@@ -28,6 +28,7 @@ module Golem.Emet.IR
     decodeInlines,
     decodeBlocks,
     decodeDrawing,
+    decodePdfProgram,
   )
 where
 
@@ -912,3 +913,39 @@ decodeDrawing = \case
       RCon "Translate" [x, y] -> D.Translate <$> ratD x <*> ratD y
       _ -> bad "図版の変換が不正です"
     point x y = (,) <$> ratD x <*> ratD y
+
+decodePdfProgram :: Result -> Dec D.DeclaredDrawing
+decodePdfProgram = \case
+  RCon "Program" [w, h, alt, ops] -> D.PdfProgram <$> ratD w <*> ratD h <*> strD alt <*> listD pdfOp ops
+  _ -> bad "Pdf.Program が必要です"
+  where
+    pdfOp = \case
+      RCon "MoveTo" [x, y] -> D.PdfMove <$> ratD x <*> ratD y
+      RCon "LineTo" [x, y] -> D.PdfLine <$> ratD x <*> ratD y
+      RCon "CurveTo" [x1, y1, x2, y2, x3, y3] ->
+        D.PdfCurve <$> ratD x1 <*> ratD y1 <*> ratD x2 <*> ratD y2 <*> ratD x3 <*> ratD y3
+      RCon "ClosePath" [] -> pure D.PdfClose
+      RCon "Rect" [x, y, w, h] -> D.PdfRect <$> ratD x <*> ratD y <*> ratD w <*> ratD h
+      RCon "Stroke" [] -> pure D.PdfStroke
+      RCon "Fill" [] -> pure D.PdfFill
+      RCon "FillEvenOdd" [] -> pure D.PdfFillEvenOdd
+      RCon "FillStroke" [] -> pure D.PdfFillStroke
+      RCon "FillStrokeEvenOdd" [] -> pure D.PdfFillStrokeEvenOdd
+      RCon "EndPath" [] -> pure D.PdfEndPath
+      RCon "Clip" [] -> pure D.PdfClip
+      RCon "ClipEvenOdd" [] -> pure D.PdfClipEvenOdd
+      RCon "SaveState" [] -> pure D.PdfSaveState
+      RCon "RestoreState" [] -> pure D.PdfRestoreState
+      RCon "ConcatMatrix" [a, b, c, d, e, f] ->
+        D.PdfConcatMatrix <$> ratD a <*> ratD b <*> ratD c <*> ratD d <*> ratD e <*> ratD f
+      RCon "LineWidth" [w] -> D.PdfLineWidth <$> ratD w
+      RCon "LineCap" [c] -> D.PdfLineCap <$> smallD c
+      RCon "LineJoin" [j] -> D.PdfLineJoin <$> smallD j
+      RCon "MiterLimit" [m] -> D.PdfMiterLimit <$> ratD m
+      RCon "Dash" [ds, off] -> D.PdfDash <$> listD ratD ds <*> ratD off
+      RCon "FillColorSpace" [cs] -> D.PdfFillColorSpace <$> strD cs
+      RCon "FillColor" [c] -> D.PdfFillColor <$> strD c
+      RCon "StrokeColorSpace" [cs] -> D.PdfStrokeColorSpace <$> strD cs
+      RCon "StrokeColor" [c] -> D.PdfStrokeColor <$> strD c
+      RCon "Shading" [s] -> D.PdfShading <$> strD s
+      _ -> bad "Pdf.Operator の値が不正です"

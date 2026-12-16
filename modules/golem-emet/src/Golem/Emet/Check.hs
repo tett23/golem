@@ -35,6 +35,7 @@ module Golem.Emet.Check
     tInlines,
     tBlocks,
     tDrawing,
+    tPdfProgram,
     gmName,
   )
 where
@@ -171,6 +172,9 @@ tBlocks = tList (TC blockTypeKey [])
 
 tDrawing :: Ty
 tDrawing = TC "<builtin>/Layout.emet#Drawing" []
+
+tPdfProgram :: Ty
+tPdfProgram = TC "<builtin>/Pdf.emet#Program" []
 
 {- | The names of the types every module sees besides 'builtinTypes', each
 the name of another type: @Inlines@, @Blocks@ and @Varargs a@, which is
@@ -1615,7 +1619,7 @@ exportOf cx sig = case sigKind sig of
           resultIs kind resLoc tRes tInlines "Inlines"
           ordered kind shapes
         KindBlock -> do
-          when (tRes /= tDrawing) (resultIs kind resLoc tRes tBlocks "Blocks または Layout.Drawing")
+          when (tRes /= tDrawing && tRes /= tPdfProgram) (resultIs kind resLoc tRes tBlocks "Blocks、Layout.Drawing または Pdf.Program")
           ordered kind shapes
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]
