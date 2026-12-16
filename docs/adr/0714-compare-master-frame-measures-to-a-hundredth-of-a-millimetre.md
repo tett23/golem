@@ -1,6 +1,6 @@
 # ADR 0714: マスターフレームと版面の行長を、0.01 mm の差まで等しいとみなす
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
