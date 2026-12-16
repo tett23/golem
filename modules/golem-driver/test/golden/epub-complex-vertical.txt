@@ -51,7 +51,7 @@ application/epub+zip
 </nav>
 </body>
 </html>
-== OEBPS/style.css (deflate, time 315532800, 3811 bytes)
+== OEBPS/style.css (deflate, time 315532800, 3839 bytes)
 body { font-family: serif; }
 body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
 pre, code { font-family: monospace; }
@@ -107,10 +107,10 @@ p.ps-quote + p.ps-verse:not(.ps-quote) { margin-block-start: 1em; }
 p.ps-verse + p.ps-quote:not(.ps-verse) { margin-block-start: 1em; }
 div.blank-line + p.ps-quote { margin-block-start: 0; }
 div.blank-line + p.ps-verse { margin-block-start: 0; }
-p.ps-box::before { content: ""; display: block; width: 100%; border-block-start: 0.5pt solid; margin-block: 0 4.6063pt; }
-p.ps-box::after { content: ""; display: block; width: 100%; border-block-start: 0.5pt dashed; margin-block: 4.6063pt 0; }
-h1::after { content: ""; display: block; width: 100%; border-block-start: 0.75pt double; margin-block: 4.6063pt 0; }
-h2::before { content: ""; display: block; width: 6em; border-block-start: 0.3pt solid; margin-block: 0 2.3031pt; }
+p.ps-box::before { content: ""; display: block; width: 100%; border-block-start: 0.5pt solid; margin-block: 4.6063pt 4.6063pt; }
+p.ps-box::after { content: ""; display: block; width: 100%; border-block-start: 0.5pt dashed; margin-block: 4.6063pt 4.6063pt; }
+h1::after { content: ""; display: block; width: 100%; border-block-start: 0.75pt double; margin-block: 4.6063pt 4.6063pt; }
+h2::before { content: ""; display: block; width: 6em; border-block-start: 0.3pt solid; margin-block: 2.3031pt 2.3031pt; }
 li p, li p[class] { padding-inline-start: 0; text-indent: 0; }
 .line { display: block; }
 .line + br { display: none; }

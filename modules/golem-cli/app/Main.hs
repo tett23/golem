@@ -40,12 +40,11 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Fmt (FormatResult (..), formatTable, preprocess)
-import Golem.Fmt qualified as Fmt
+import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
-import Golem.Parser (parseAst, parseFile)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parseAst, parseFile)
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
@@ -936,8 +935,12 @@ formatFiles check files0 = do
   case files of
     Nothing -> pure (ExitFailure 1)
     Just fs -> do
+      opts <-
+        loadProjectWith (diskFiles ".") Map.empty "." >>= \case
+          Right p -> pure (ParserOptions (manifestSyntaxMath (projectManifest p)))
+          Left _ -> pure defaultParserOptions
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
-      results <- mapM (uncurry one) fs
+      results <- mapM (uncurry (one opts)) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
   where
     -- a file given is a table file by its extension (docs/adr/0186)
@@ -945,22 +948,22 @@ formatFiles check files0 = do
       | map toLower (takeExtension path) `elem` [".csv", ".tsv"] = FmtTable
       | otherwise = FmtSource
     -- a file that is not there is G03002, and the others are formatted (golem-cli ADR 0007)
-    one path kind =
+    one opts path kind =
       readArgument path >>= \case
         Nothing -> missingArgument path >> pure False
         Just bytes -> case TE.decodeUtf8' bytes of
           Left _ -> TIO.hPutStrLn stderr (T.pack path <> ": UTF-8 として読めないため整形しません") >> pure False
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
-            FmtSource -> formatOne path bytes src
-    formatOne path bytes src
+            FmtSource -> formatOne opts path bytes src
+    formatOne opts path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case Fmt.format src of
+      | otherwise = case formatWithOptions opts src of
           Unformattable ds -> do
             let fid = FileId 0
                 (_, cst, _) = parseAst fid src
