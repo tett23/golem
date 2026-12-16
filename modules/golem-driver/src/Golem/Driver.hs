@@ -92,7 +92,6 @@ import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 #endif
-import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
@@ -152,6 +151,7 @@ import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
+import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.IO.Temp (withTempDirectory)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath

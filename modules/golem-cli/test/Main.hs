@@ -1,4 +1,5 @@
 {-# LANGUAGE CPP #-}
+
 {- | The exit codes and the Japanese usage messages of golem (golem-cli ADR
 0004), and golem --version (docs/adr/0004).
 -}
