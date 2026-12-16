@@ -400,7 +400,7 @@ staticChecksOf ctx file one =
             null later,
             Just (A.Located _ (A.Fenced _ body)) <- target -> do
               checkName BlockSpace name
-              checkBlockCall held csp "figure" args body
+              checkBlockCall held csp "figure" args Nothing body
               visitArguments args
         _ -> visitBlock top held cmd
       case command of
@@ -891,7 +891,6 @@ checkTocDepth ctx sp (key, least, greatest) value = do
       pure Nothing
 
 -- | A block command of the language, a plugin or a function, after the overrides.
-<<<<<<< HEAD
 builtinBlock :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> Maybe (A.Located [A.Located A.Inline]) -> [A.Located A.Block] -> M [Block]
 builtinBlock ctx sp (A.Located nsp name) args prose body
   | Just d <- unexpectedBlockProse sp ("@" <> name) prose,
@@ -2838,7 +2837,7 @@ styleBody ctx sp headerEnd args body
       _ -> False
     -- a call of a function of .emet or of a block command of a plugin, after its attributes
     outputCommand isBuiltin target@(A.Located _ node) = case node of
-      A.BlockCommand (A.Located _ n) _ _ -> case builtinCommand isBuiltin target of
+      A.BlockCommand (A.Located _ n) _ _ _ -> case builtinCommand isBuiltin target of
         Nothing -> True
         Just _ -> isJust (splitNamespace n) || Map.member n (phBlocks (ctxPlugins ctx))
       A.Attributed cmds child ->

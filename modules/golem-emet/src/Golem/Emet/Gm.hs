@@ -173,22 +173,10 @@ blockFunction hs p e
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
        in (checked, spent)
-<<<<<<< HEAD
-    call vals mProse body sp = fst (callMetered stepLimit vals mProse body sp)
+    call vals mProse body sp = let (out, _, _) = callMetered Nothing vals mProse body sp in out
     callMetered limit vals mProse body sp =
       let (args, carried) = runEnc (arguments e vals (slotsFor mProse body))
-          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
-||||||| 6186c29de
-    call vals body sp = fst (callMetered stepLimit vals body sp)
-    callMetered limit vals body sp =
-      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
-          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
-=======
-    call vals body sp = let (out, _, _) = callMetered Nothing vals body sp in out
-    callMetered limit vals body sp =
-      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
           (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) (withNodes carried hs) p sp (exPath e) (exFunction e) args
->>>>>>> origin/main
           checked = case result of
             Left d -> Left [d]
             Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
@@ -202,22 +190,12 @@ blockFunction hs p e
                       errs -> Left [invalid sp e (T.intercalate "、" errs)]
        in (checked, warnings, spent)
 
-<<<<<<< HEAD
--- | A separator renderer may return top-level blank lines, but no separator.
-separatorFunction :: Handlers -> Program -> Export -> BlockFunction
-separatorFunction hs p e = BlockFunction (paramsOf e) False False (exSignature e) $ \_ _ _ sp ->
-||||||| 6186c29de
--- | A separator renderer may return top-level blank lines, but no separator.
-separatorFunction :: Handlers -> Program -> Export -> BlockFunction
-separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
-=======
 {- | A separator renderer may return top-level blank lines, but no separator.
 Given the place of the value command of its separator style in style.toml,
 the caller of E04103 (root ADR 0612).
 -}
 separatorFunction :: Handlers -> Program -> SrcSpan -> Export -> BlockFunction
-separatorFunction hs p site e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
->>>>>>> origin/main
+separatorFunction hs p site e = BlockFunction (paramsOf e) False False (exSignature e) $ \_ _ _ sp ->
   case callFunction hs p sp (exPath e) (exFunction e) [] of
     Left d -> Left [d]
     Right r | Just d <- oversized p e stepLimit site r -> Left [d]

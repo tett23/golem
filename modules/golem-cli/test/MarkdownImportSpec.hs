@@ -198,7 +198,7 @@ golemText = T.filter (not . isSpace) . T.concat . concatMap block . golemFile
       G.OrderedList items -> concatMap (concatMap (block . G.locValue)) items
       G.Table _ h rs -> map inlines (h <> concat rs)
       G.CodeBlock _ _ ls -> map G.locValue ls
-      G.BlockCommand (G.Located _ name) args bs ->
+      G.BlockCommand (G.Located _ name) args _ bs ->
         (if name `elem` ["style", "number"] then [] else map argument args) <> concatMap (block . G.locValue) bs
       G.Attributed bs b -> concatMap (block . G.locValue) (bs <> maybe [] pure b)
       G.Fenced _ bs -> concatMap (block . G.locValue) bs
@@ -268,7 +268,7 @@ golemCounts = foldMap block . golemFile
       G.BulletList is -> foldMap item is
       G.OrderedList is -> foldMap item is
       G.Table _ h rs -> mempty {cells = length h + sum (map length rs)}
-      G.BlockCommand _ _ bs -> foldMap (block . G.locValue) bs
+      G.BlockCommand _ _ _ bs -> foldMap (block . G.locValue) bs
       G.Attributed bs b -> foldMap (block . G.locValue) (bs <> maybe [] pure b)
       G.Fenced _ bs -> foldMap (block . G.locValue) bs
       _ -> mempty

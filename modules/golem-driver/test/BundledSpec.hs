@@ -93,7 +93,7 @@ tableNs :: FunctionTable
 tableNs = FunctionTable (Map.fromList [("functions/t.emet", ns)]) False Set.empty
   where
     ns = FunctionNamespace Map.empty (Map.fromList [("table", fn)]) Map.empty Map.empty
-    fn = BlockFunction (Params [] (Just ArgString) []) False "" (\_ _ sp -> Right [paragraph sp "F:table"])
+    fn = BlockFunction (Params [] (Just ArgString) []) False False "" (\_ _ _ sp -> Right [paragraph sp "F:table"])
 
 -- | A plugin that overrides the block table with a paragraph PLUGIN.
 tablePlugin :: PluginHook

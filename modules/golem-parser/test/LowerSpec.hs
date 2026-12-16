@@ -122,7 +122,7 @@ tests =
         let source = "@style-def paragraph :letter based-on=:body\n\n@frame :chapter-quote quote\n\n@master :letter\n\n@separator :rule\n"
             declarations =
               [ (locValue command, [name | Located _ (Positional (ExprArg (Located _ (ESymbol name)))) <- args])
-              | BlockCommand command args _ <- ast source
+              | BlockCommand command args _ _ <- ast source
               ]
         codes source @?= []
         declarations @?= [("style-def", ["letter"]), ("frame", ["chapter-quote"]), ("master", ["letter"]), ("separator", ["rule"])],

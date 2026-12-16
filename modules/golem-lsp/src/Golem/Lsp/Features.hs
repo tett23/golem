@@ -1833,7 +1833,7 @@ argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
   where
     blockArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     blockArgs (Located _ block) = case block of
-      BlockCommand (Located _ name) args body -> commandArgs BlockSite name args <> concatMap blockArgs body
+      BlockCommand (Located _ name) args prose body -> commandArgs BlockSite name args <> maybe [] (concatMap inlineArgs . locValue) prose <> concatMap blockArgs body
       Paragraph nodes -> concatMap inlineArgs nodes
       Heading _ nodes -> concatMap inlineArgs nodes
       BulletList items -> concatMap (concatMap blockArgs) items

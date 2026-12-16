@@ -1166,7 +1166,7 @@ staticBookDiagnostics selected project style styleSource overrides
       A.CodeBlock (Just lang) _ _
         | lang `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"] ->
             True
-      A.BlockCommand (A.Located _ name) _ _
+      A.BlockCommand (A.Located _ name) _ _ _
         | name `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"],
           builtin BlockSpace name sp ->
             True
