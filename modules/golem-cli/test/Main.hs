@@ -897,7 +897,6 @@ namedPdfTests =
         withPreflightProject files [] $ \tmp -> do
           let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
               pdfPath = tmp </> built "exchange"
-              parentDir = tmp </> "build/pdf-outputs"
           (code0, _, err0) <- buildNamed ["exchange"]
           assertEqual err0 ExitSuccess code0
           initial <- BS.readFile pdfPath
@@ -907,6 +906,7 @@ namedPdfTests =
             withFile pdfPath ReadMode (\_ -> buildNamed ["exchange"])
 #else
             do
+              let parentDir = tmp </> "build/pdf-outputs"
               perms <- getPermissions parentDir
               setPermissions parentDir (setOwnerWritable False perms)
               buildNamed ["exchange"] `finally` setPermissions parentDir perms
