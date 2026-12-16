@@ -5,6 +5,7 @@ source is an SVG in a data: source; any other figure is E06104.
 module GmFigureSpec (gmFigureTests, gmPathTests) where
 
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Golem.Doc.IR (Block (..), BlockBody (..), Figure (..), FigureSource (..), LocatedText (..), PathDecl (..), PathRef (..), noPlacement)
 import Golem.Emet
@@ -24,7 +25,7 @@ figure src web = "Block.FigureBlock (Block.Figure (Block.FigureFile \"" <> src <
 
 -- | Calls the block command fig of main.emet without arguments or a body.
 callFig :: Text -> IO (Either [Diagnostic] [Block])
-callFig src = case load ("pub block fig :: Blocks\nfig = " <> src <> "\n") of
+callFig src = case load ("import Golem.Block\npub block fig :: Blocks\nfig = " <> src <> "\n") of
   (ds, Just p) | not (any isError ds) -> case Map.lookup "main.emet" (functionNamespaces noHandlers p) >>= Map.lookup "fig" . fnBlock of
     Just f -> pure (bfCall f [] [] callSpan)
     Nothing -> assertFailure "no block command fig" >> fail "unreachable"
@@ -68,5 +69,17 @@ gmPathTests =
         r <- callFig "[Block.PathBlock (Block.PathPainted \"M 0 0 L 10 0 L 0 10 Z\" \"mm\" \"left\" Nothing (Block.GradientFill \"dusk\"))]"
         fmap (map (\(Block _ _ _ b) -> b)) r @?= Right [PathBlock (PathPainted (PathDecl "M 0 0 L 10 0 L 0 10 Z" "mm" "left" Nothing) "dusk")],
       testCase "root ADR 0525: a path by a number its body does not have is E06104" $
-        callFig "[Block.PathBlock (Block.PathNumber 1)]" >>= (@?= ["E06104"]) . codesOfCall
+        callFig "[Block.PathBlock (Block.PathNumber 1)]" >>= (@?= ["E06104"]) . codesOfCall,
+      testCase "root ADR 0611 I5: a pub block of a project that returns Block.Heading is one E06104, none of E06130 to E06134" $
+        callFig "[Block.Heading 1 (Block.HeadingAttrs Nothing Nothing False False) []]" >>= (@?= ["E06104"]) . codesOfCall,
+      testCase "root ADR 0580 I1: a block command can return Pdf.Program" $
+        let src =
+              "import Golem.Pdf\n"
+                <> "pub block prog :: Pdf.Program\n"
+                <> "prog = Pdf.Program 40 30 \"pdf art\" [Pdf.MoveTo 0 0, Pdf.LineTo 40 30, Pdf.Stroke]\n"
+         in case load src of
+              (ds, Just p)
+                | not (any isError ds) ->
+                    assertBool "prog exported" (isJust (Map.lookup "main.emet" (functionNamespaces noHandlers p) >>= Map.lookup "prog" . fnBlock))
+              (ds, _) -> assertFailure (show ds)
     ]

@@ -1,6 +1,6 @@
 # ADR 0542: ブロックの種類でスタイルを解決する `@style` に統合する
 
-Status: superseded [{"part":"実装すること の @table-style を外す時期","by":["docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の @table-style を外す時期","by":["docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md"],"kind":"replace"},{"part":"golem fmt による @table-style の書き換え","by":["docs/adr/0657-migrate-notation-with-named-rules.md"],"kind":"replace"}]
 
 ## 文脈
 

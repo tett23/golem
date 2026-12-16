@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 {- | The exit codes and the Japanese usage messages of golem (golem-cli ADR
 0004), and golem --version (docs/adr/0004).
 -}
@@ -6,7 +8,13 @@ module Main (main) where
 import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
+#if defined(mingw32_HOST_OS)
+import System.IO (IOMode (ReadMode), withFile)
+#else
+import Control.Exception (finally)
+#endif
 import Control.Monad (forM_)
+import CoverSpec (coverTests)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
@@ -32,20 +40,26 @@ import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
 import LayoutMapSpec (layoutMapTests)
 import LocaleSpec (localeTests)
+import MarkdownImportSpec (markdownImportTests)
+import MigrateSpec (migrateTests)
 import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
 import SpecimenSpec (specimenTests)
+#if defined(mingw32_HOST_OS)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
+#else
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, setOwnerWritable, setPermissions)
+#endif
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
-import System.Timeout (timeout)
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
 import Text.Printf (printf)
+import TimingsSpec (timingsTests)
 
 main :: IO ()
 -- The watchdog of docs/adr/0117 names the running tests if the suite stops,
@@ -166,10 +180,11 @@ tests =
           exitsWith (ExitFailure 2) ["inspect", "a.gm", "--as", "nope"],
           exitsWith (ExitFailure 2) [],
           exitsWith ExitSuccess ["--help"],
-          testCase "a bad option to golem new creates nothing" $ withSystemTempDirectory "golem-cli" $ \tmp -> do
-            (code, _) <- readCreateProcessWithExitCode (proc "golem" ["new", "--language", "fr", "book"]) {cwd = Just tmp} "" >>= \(c, o, e) -> pure (c, o <> e)
-            code @?= ExitFailure 2
-            doesDirectoryExist (tmp </> "book") >>= assertBool "no directory" . not
+          testCase "a bad option to golem new creates nothing" $
+            withSystemTempDirectory "golem-cli" $ \tmp -> do
+              (code, _) <- readCreateProcessWithExitCode (proc "golem" ["new", "--language", "fr", "book"]) {cwd = Just tmp} "" >>= \(c, o, e) -> pure (c, o <> e)
+              code @?= ExitFailure 2
+              doesDirectoryExist (tmp </> "book") >>= assertBool "no directory" . not
         ],
       testGroup
         "messages"
@@ -199,29 +214,33 @@ tests =
         ),
       versionTests,
       publicationHelpTests,
-      testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $ withSystemTempDirectory "golem-cli" $ \tmp -> do
-        writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
-        (code, _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "--check", "a.gm"]) {cwd = Just tmp} ""
-        code @?= ExitSuccess
-        (code', _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "a.gm"]) {cwd = Just tmp} ""
-        code' @?= ExitSuccess
-        readFile (tmp </> "a.gm") >>= (@?= "@verse\n  Full fathom five\n"),
-      testCase "Golem ADR 0329 O3 and O4: fmt cleans only selected regular Finder files" $ withSystemTempDirectory "golem-cli" $ \tmp -> do
-        createDirectoryIfMissing True (tmp </> "chapters")
-        createDirectoryIfMissing True (tmp </> "other")
-        writeFile (tmp </> "chapters/a.gm") "本文。\n"
-        forM_ [tmp, tmp </> "chapters", tmp </> "other"] $ \dir -> writeFile (dir </> ".DS_Store") "finder"
-        let fmt args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
-        (checked, _, _) <- fmt ["fmt", "--check", "chapters/a.gm"]
-        checked @?= ExitSuccess
-        forM_ [tmp, tmp </> "chapters", tmp </> "other"] $ \dir -> doesFileExist (dir </> ".DS_Store") >>= (@?= True)
-        (formatted, _, _) <- fmt ["fmt", "chapters/a.gm"]
-        formatted @?= ExitSuccess
-        forM_ [tmp, tmp </> "chapters"] $ \dir -> doesFileExist (dir </> ".DS_Store") >>= (@?= False)
-        doesFileExist (tmp </> "other/.DS_Store") >>= (@?= True),
+      testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $
+        withSystemTempDirectory "golem-cli" $ \tmp -> do
+          writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
+          (code, _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "--check", "a.gm"]) {cwd = Just tmp} ""
+          code @?= ExitSuccess
+          (code', _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "a.gm"]) {cwd = Just tmp} ""
+          code' @?= ExitSuccess
+          readFile (tmp </> "a.gm") >>= (@?= "@verse\n  Full fathom five\n"),
+      testCase "Golem ADR 0329 O3 and O4: fmt cleans only selected regular Finder files" $
+        withSystemTempDirectory "golem-cli" $ \tmp -> do
+          createDirectoryIfMissing True (tmp </> "chapters")
+          createDirectoryIfMissing True (tmp </> "other")
+          writeFile (tmp </> "chapters/a.gm") "本文。\n"
+          forM_ [tmp, tmp </> "chapters", tmp </> "other"] $ \dir -> writeFile (dir </> ".DS_Store") "finder"
+          let fmt args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
+          (checked, _, _) <- fmt ["fmt", "--check", "chapters/a.gm"]
+          checked @?= ExitSuccess
+          forM_ [tmp, tmp </> "chapters", tmp </> "other"] $ \dir -> doesFileExist (dir </> ".DS_Store") >>= (@?= True)
+          (formatted, _, _) <- fmt ["fmt", "chapters/a.gm"]
+          formatted @?= ExitSuccess
+          forM_ [tmp, tmp </> "chapters"] $ \dir -> doesFileExist (dir </> ".DS_Store") >>= (@?= False)
+          doesFileExist (tmp </> "other/.DS_Store") >>= (@?= True),
       fmtCrTests,
       fmtTableTests,
       fmtRubyTests,
+      migrateTests,
+      coverTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,
@@ -235,6 +254,7 @@ tests =
       pathAnchorTests,
       halftoneTests,
       kinsokuTests,
+      markdownImportTests,
       kinsokuSetsTests,
       frameSnapshotTests,
       galleyTests,
@@ -243,11 +263,12 @@ tests =
       localeTests,
       rtsTests,
       specimenTests,
+      timingsTests,
       testCase "root ADR 0565 A1: golem check lists the two missing positions in declaration order" $ do
         let files =
               [ ("manifest.toml", crManifest ["a.gm"]),
                 ("a.gm", "@import arity.emet * as arity\n\n[arity.combine]\n"),
-                ("arity.emet", "pub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n")
+                ("arity.emet", "import Golem.Inline\npub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n")
               ]
         ([(status, _, err)], _) <- golemSteps files [["check"]]
         assertEqual err (ExitFailure 1) status
@@ -265,7 +286,7 @@ tests =
         ([(status, _, err)], _) <- golemSteps files [["check", "--format", "json"]]
         assertEqual err (ExitFailure 1) status
         let parsed = J.eitherDecodeStrict' (TE.encodeUtf8 (T.pack err)) >>= parseEither (mapM fromDiagnostic)
-        sort <$> parsed @?= Right [("G02050", 10, 17), ("G02339", 27, 32), ("G02339", 35, 59), ("G02339", 35, 59)],
+        sort <$> parsed @?= Right [("G02164", 10, 17), ("G02339", 27, 32), ("G02339", 35, 59), ("G02339", 35, 59)],
       testCase "golem lint reports G05001 after the spaces at the end of a line (golem-lint ADR 0002)" $ do
         (_, err) <- golemIn [(p, if p == "a.gm" then "word  \nword\n" else c) | (p, c) <- projectFiles] ["lint"]
         assertBool err ("error[G05001]" `isInfixOf` err),
@@ -334,8 +355,8 @@ fmtCrTests =
         lookup "b.gm" files' @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",
       -- docs/adr/0162
       testCase "golem fmt formats a .emet given, and those the project uses without arguments" $ do
-        let messy = "pub inline f :: Inlines\nf = Inline.text \"x\"   \n\n\n\nhelper :: Nat\nhelper = 1\n"
-            tidy = "pub inline f :: Inlines\nf = Inline.text \"x\"\n\nhelper :: Nat\nhelper = 1\n"
+        let messy = "import Golem.Inline\npub inline f :: Inlines\nf = Inline.text \"x\"   \n\n\n\nhelper :: Nat\nhelper = 1\n"
+            tidy = "import Golem.Inline\npub inline f :: Inlines\nf = Inline.text \"x\"\n\nhelper :: Nat\nhelper = 1\n"
         ([(code, _, err)], files') <- golemSteps [("f.emet", messy)] [["fmt", "f.emet"]]
         assertEqual err ExitSuccess code
         lookup "f.emet" files' @?= Just tidy
@@ -405,17 +426,17 @@ shortFootnoteTests =
           TIO.writeFile (tmp </> "manifest.toml") (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]})
           TIO.writeFile (tmp </> "style.toml") (T.pack ("[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = " <> show capacity <> "\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\n"))
           TIO.writeFile (tmp </> "a.gm") "A[note: B]\n"
-          result <- timeout 5000000 (readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf"]) {cwd = Just tmp} "")
-          case result of
-            Nothing -> assertFailure ("capacity " <> show capacity <> ": CLI did not terminate")
-            Just (code, _, err)
-              | capacity == 3 -> do
-                  assertEqual err ExitSuccess code
-                  doesFileExist (tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf") >>= assertBool "expected PDF"
-              | otherwise -> do
-                  assertEqual err (ExitFailure 1) code
-                  assertBool err ("a.gm:1:2: error[G07125]" `isInfixOf` err)
-                  doesDirectoryExist (tmp </> "build/pdf") >>= assertBool "no PDF" . not
+          -- Golem ADR 0353 I1: a build that never terminates is caught by
+          -- 'watchTests' 300 in 'main', which names this test and stops the suite.
+          (code, _, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf"]) {cwd = Just tmp} ""
+          if capacity == 3
+            then do
+              assertEqual err ExitSuccess code
+              doesFileExist (tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf") >>= assertBool "expected PDF"
+            else do
+              assertEqual err (ExitFailure 1) code
+              assertBool err ("a.gm:1:2: error[G07125]" `isInfixOf` err)
+              doesDirectoryExist (tmp </> "build/pdf") >>= assertBool "no PDF" . not
     ]
 
 marksTests :: TestTree
@@ -530,15 +551,15 @@ explainTests =
         assertEqual err (ExitFailure 1) code
         last (lines err) @?= "コードの説明は golem explain <コード> で表示できます（例: golem explain G01017）"
         assertEqual err 1 (length (filter ("golem explain" `isInfixOf`) (lines err))),
-      -- golem-parser ADR 0011, amended by root ADR 0478.
-      testCase "root ADR 0478 I3: golem check accepts decimal shorthand and explicit rational numbers" $ do
-        (code, err) <- golemIn [(p, if p == "a.gm" then "数は ##0.10## と [number-text 0.1]、縦中横は ##1.5:tcy## と [number-text 1.5 style=tcy] です。\n" else c) | (p, c) <- noticeFiles] ["check"]
+      -- root ADR 0478; the shorthand left the core by root ADR 0603.
+      testCase "root ADR 0478 I3: golem check accepts explicit rational numbers" $ do
+        (code, err) <- golemIn [(p, if p == "a.gm" then "数は [number-text 0.10] と [number-text 0.1]、縦中横は [number-text 1.5 style=tcy] です。\n" else c) | (p, c) <- noticeFiles] ["check"]
         assertEqual err ExitSuccess code
         assertBool err (not ("error[" `isInfixOf` err)),
-      testCase "root ADR 0478 I3: golem check reports ##1.5.0## as G02078" $ do
-        (code, err) <- golemIn [(p, if p == "a.gm" then "数は ##1.5.0## です。\n" else c) | (p, c) <- syntaxErrorFiles] ["check"]
-        assertEqual err (ExitFailure 1) code
-        assertBool err ("error[G02078]" `isInfixOf` err),
+      testCase "root ADR 0603 I1: golem check reads ##1.5.0## as text, without G02078" $ do
+        (code, err) <- golemIn [(p, if p == "a.gm" then "数は ##1.5.0## です。\n" else c) | (p, c) <- noticeFiles] ["check"]
+        assertEqual err ExitSuccess code
+        assertBool err (not ("G02078" `isInfixOf` err)),
       testCase "golem check --format json writes only JSON" $ do
         (code, err) <- golemIn syntaxErrorFiles ["check", "--format", "json"]
         assertEqual err (ExitFailure 1) code
@@ -653,13 +674,13 @@ tomlMessageTests :: TestTree
 tomlMessageTests =
   testGroup
     "TOML messages in Japanese (golem-project ADR 0007)"
-    [ testCase "G03001 and G03006 show no message of toml-parser" $ do
+    [ testCase "G03135 and G03136 show no message of toml-parser (root ADR 0547)" $ do
         (code, err) <- golemIn [("manifest.toml", T.unpack (T.replace "title = \"T\"\n" "" (T.pack manifestText))), ("a.gm", "本文。\n")] ["check"]
         assertEqual err (ExitFailure 1) code
-        assertBool err ("G03001" `isInfixOf` err && "必須のキーがありません: metadata.title" `isInfixOf` err)
+        assertBool err ("G03135" `isInfixOf` err && "必須のキーがありません: metadata.title" `isInfixOf` err)
         (code', err') <- golemIn [("manifest.toml", manifestText), ("style.toml", "[page]\nsize = \"A5\"\nbindng = \"left\"\n"), ("a.gm", "本文。\n")] ["check"]
         assertEqual err' (ExitFailure 1) code'
-        assertBool err' ("G03006" `isInfixOf` err' && "知らないキーです: page.bindng" `isInfixOf` err')
+        assertBool err' ("G03136" `isInfixOf` err' && "知らないキーです: page.bindng" `isInfixOf` err')
         mapM_
           (\w -> assertBool (w <> " in " <> err <> err') (not (w `isInfixOf` (err <> err'))))
           ["unexpected key", "missing key", "expected ", "lexical error", "parse error"],
@@ -766,7 +787,7 @@ noticeTests =
               [ (p, if p == "manifest.toml" then c <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n" else c) | (p, c) <- noticeFiles, p /= "a.gm"
               ]
                 <> [ ("a.gm", "@import f.emet * as f\n\n[f.x]\n"),
-                     ("f.emet", "pub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n"),
+                     ("f.emet", "import Golem.Inline\npub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n"),
                      ("w.tsv", "w\n")
                    ]
         (code, quiet) <- golemIn files ["check"]
@@ -799,6 +820,16 @@ noticeTests =
     build = ["build", "--target", "html", "--target", "text"]
 
 -- ------------------------------------------------------------------ golem preflight (golem-cli ADR 0006)
+
+withProtectedPdf :: FilePath -> FilePath -> IO a -> IO a
+#if defined(mingw32_HOST_OS)
+withProtectedPdf pdfPath _parentDir action = withFile pdfPath ReadMode (\_ -> action)
+#else
+withProtectedPdf _pdfPath parentDir action = do
+  perms <- getPermissions parentDir
+  setPermissions parentDir (setOwnerWritable False perms)
+  action `finally` setPermissions parentDir perms
+#endif
 
 -- | A Latin book with a real font, 3mm of bleed and a synthetic output intent.
 preflightProject :: String -> [(FilePath, String)]
@@ -868,14 +899,26 @@ namedPdfTests =
       testCase "root_adr0689_i2_named: duplicate and reordered selections keep one PDF per name" $
         withPreflightProject files [] $ \tmp -> do
           let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
-              readBuilt = mapM (BL.readFile . (tmp </>) . built) ["exchange", "reader"]
+              readBuilt = mapM (BS.readFile . (tmp </>) . built) ["exchange", "reader"]
           (code, _, err) <- buildNamed ["exchange", "reader", "exchange"]
           assertEqual err ExitSuccess code
           initial <- readBuilt
-          map (BL.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
+          map (BS.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
           (reordered, _, reorderedErr) <- buildNamed ["reader", "exchange"]
           assertEqual reorderedErr ExitSuccess reordered
           readBuilt >>= (@?= initial),
+      testCase "root_adr0715_i2_kept_on_failure: replacing a locked or unwritable named PDF keeps the prior output and reports G08143" $
+        withPreflightProject files [] $ \tmp -> do
+          let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
+              pdfPath = tmp </> built "exchange"
+          (code0, _, err0) <- buildNamed ["exchange"]
+          assertEqual err0 ExitSuccess code0
+          initial <- BS.readFile pdfPath
+          writeFile (tmp </> "a.gm") "Updated body text.\n"
+          (code1, _, err1) <- withProtectedPdf pdfPath (tmp </> "build/pdf-outputs") (buildNamed ["exchange"])
+          assertEqual err1 (ExitFailure 1) code1
+          assertBool err1 ("G08143" `isInfixOf` err1)
+          BS.readFile pdfPath >>= (@?= initial),
       testCase "root_adr0689_i3_profiles: preflight checks each named PDF that build would write" $
         forM_ [("exchange", "2.0"), ("reader", "1.7")] $ \(name, version) ->
           withPreflightProject files [] $ \tmp -> do
@@ -1001,18 +1044,19 @@ preflightTests =
           Right _ -> pure ()
         assertBool err (not ("プリフライト（" `isInfixOf` err))
         assertBool err ("\"code\":\"G09006\"" `isInfixOf` err && "\"facts\":{" `isInfixOf` err && "\"ppi\":" `isInfixOf` err),
-      testCase "Golem ADR 0321 D1 and D2: explicit missing and invalid UTF-8 rules have distinct codes" $ withSystemTempDirectory "golem-rules" $ \other -> do
-        writeFile (other </> "printer.toml") "based-on = \"none\"\nname = \"Printer\"\n"
-        (code, _, err, _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "printer.toml"]
-        assertEqual err ExitSuccess code
-        assertBool err ("設定: Printer、基にした設定: none" `isInfixOf` err)
-        (code', _, err', _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "missing.toml"]
-        assertEqual err' (ExitFailure 1) code'
-        assertBool err' ("error[G09100]" `isInfixOf` err')
-        BS.writeFile (other </> "bad.toml") (BS.pack [0xff])
-        (code'', _, err'', _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "bad.toml"]
-        assertEqual err'' (ExitFailure 1) code''
-        assertBool err'' ("error[G09101]" `isInfixOf` err'')
+      testCase "Golem ADR 0321 D1 and D2: explicit missing and invalid UTF-8 rules have distinct codes" $
+        withSystemTempDirectory "golem-rules" $ \other -> do
+          writeFile (other </> "printer.toml") "based-on = \"none\"\nname = \"Printer\"\n"
+          (code, _, err, _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "printer.toml"]
+          assertEqual err ExitSuccess code
+          assertBool err ("設定: Printer、基にした設定: none" `isInfixOf` err)
+          (code', _, err', _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "missing.toml"]
+          assertEqual err' (ExitFailure 1) code'
+          assertBool err' ("error[G09100]" `isInfixOf` err')
+          BS.writeFile (other </> "bad.toml") (BS.pack [0xff])
+          (code'', _, err'', _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "bad.toml"]
+          assertEqual err'' (ExitFailure 1) code''
+          assertBool err'' ("error[G09101]" `isInfixOf` err'')
     ]
 
 {- | Isolate the unrelated checks from the synthetic output intent.

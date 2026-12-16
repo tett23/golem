@@ -1,7 +1,7 @@
 {- | The tables of the input fonts, G09112 (root ADR 0676): a TrueType font
 made here table by table, then broken one table at a time.
 -}
-module FontTablesSpec (tests) where
+module FontTablesSpec (tests, sfnt, tablesOf, glyphs) where
 
 import Data.Bits (shiftR, (.&.))
 import Data.ByteString (ByteString)
@@ -10,7 +10,7 @@ import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Word (Word32, Word8)
-import Golem.Preflight.FontTables
+import Golem.Preflight.FontTables hiding (u16, u32)
 import Golem.Preflight.Rules
 import Golem.Syntax
 import Test.Tasty

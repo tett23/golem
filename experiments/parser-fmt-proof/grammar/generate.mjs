@@ -246,14 +246,7 @@ const reservedBracketFullyProved = rule('ReservedBracket') === "&'[!' (&{ False 
   reservedBracketAst.alts[0].items.every(item => item.bind === null) &&
   reservedBracketAst.alts[0].action?.trim() === '()' &&
   reservedBracketAst.alts[0].constructor === null;
-// PrefixBoundaryTotal proves these two canonical references for every input.
-// The same two-item theorem handles both a required class and a boundary class.
-const numberOpenAst = ast?.rules.find(rule => rule.name === 'NumberOpen');
-const numberOpenFullyProved = rule('NumberOpen') === "'##' [0-9]" &&
-  numberOpenAst?.params.length === 0 && numberOpenAst.templateParams.length === 0 &&
-  numberOpenAst.alts.length === 1 && numberOpenAst.alts[0].items.length === 2 &&
-  numberOpenAst.alts[0].items.every(item => item.bind === null) &&
-  numberOpenAst.alts[0].action?.trim() === '()' && numberOpenAst.alts[0].constructor === null;
+// PrefixBoundaryTotal proves this canonical reference for every input.
 const setIdentAst = ast?.rules.find(rule => rule.name === 'SetIdent');
 const setIdentFullyProved = rule('SetIdent') === String.raw`'set' ![a-z0-9\-]` &&
   setIdentAst?.params.length === 0 && setIdentAst.templateParams.length === 0 &&
@@ -410,17 +403,15 @@ const indentFullyProved = helpersProved && indentRule?.params.length === 1 && in
   describeItems(indentRule.alts[1].items) === "' ' Ind(n - 1)" &&
   indentRule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null);
 const textRuns = new Map([
-  ['Text', "(![\\[\\\\\\n] !'%%' !NumberOpen .)+"],
-  ['NumberBody', "(![#\\n\\[\\]|\\\\] !'%%' .)+"],
-  ['SlotText', "(![\\[\\\\\\n|\\]] !'%%' !NumberOpen .)+"],
-  ['CellText', "(![\\[\\\\\\n|] !'%%' !NumberOpen .)+"],
+  ['Text', "(![\\[\\\\\\n] !'%%' .)+"],
+  ['SlotText', "(![\\[\\\\\\n|\\]] !'%%' .)+"],
+  ['CellText', "(![\\[\\\\\\n|] !'%%' .)+"],
 ]);
 function singleUnitRuleMatches(rule, expected) {
   return rule?.params.length === 0 && rule.templateParams.length === 0 && rule.alts.length === 1 &&
     rule.alts[0].action?.trim() === '()' && rule.alts[0].constructor === null &&
     describeItems(rule.alts[0].items) === expected;
 }
-const numberBodyProved = singleUnitRuleMatches(ast?.rules.find(r => r.name === 'NumberBody'), textRuns.get('NumberBody'));
 const attributedBranches = ['Heading', 'BulletList', 'OrderedList', 'DefList', 'Table', 'CodeBlock', 'Paragraph'];
 const blockBranches = ['BadIndent', 'OrphanDef', 'ReservedBlock', 'SeparatorLine', 'BlockGroup', ...attributedBranches];
 const blockDispatch = new Map([
@@ -471,10 +462,10 @@ const proseSlotsProved = spUsesWs && lineLeavesProved &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'Pipe'), "'|'") &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseSlot'), 'SlotInline(ind)*') &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseSlots'), 'Sp Colon Sp ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))*');
-const expectedBlockStarts = ["'---' Sp (Nl / !.)", String.raw`!NumberOpen '#'`, String.raw`'-' [ \t]`, String.raw`'+' [ \t]`,
+const expectedBlockStarts = ["'---' Sp (Nl / !.)", "'#'", String.raw`'-' [ \t]`, String.raw`'+' [ \t]`,
   String.raw`'=' [ \t:]`, "'|'", "'```'", String.raw`'@' [a-z]`, "'@!'"];
 const blockStartRule = ast?.rules.find(r => r.name === 'BlockStart');
-const blockStartsProved = numberOpenFullyProved && blockStartRule?.params.length === 0 &&
+const blockStartsProved = blockStartRule?.params.length === 0 &&
   blockStartRule.templateParams.length === 0 && blockStartRule.alts.length === expectedBlockStarts.length &&
   blockStartRule.alts.every((alt, index) => alt.action?.trim() === '()' && alt.constructor === null &&
     describeItems(alt.items) === expectedBlockStarts[index]);
@@ -542,7 +533,7 @@ function indentedAlternativesMatch(r, expected) {
       describeItems(alt.items) === expected[index]);
 }
 const headInlineBranches = ['Escape', 'ProofComment', 'Comment', 'ExprCtx', 'ReservedBracket',
-  'InlineCommand(ind)', 'BadBracket', 'BadBreak', 'NumberShorthand', 'Text'];
+  'InlineCommand(ind)', 'BadBracket', 'BadBreak', 'Text'];
 const inlineBranches = ['Escape', 'HardBreak(ind)', ...headInlineBranches.slice(1), 'LineContinuation(ind)'];
 const paragraphProved = indentFullyProved && lineLeavesProved && blockStartsProved && inlineCommandProved &&
   indentedAlternativesMatch(ast?.rules.find(r => r.name === 'Inline'), inlineBranches) &&
@@ -595,11 +586,7 @@ if (!fragment && ast) {
       if (rule.name === 'EOL' && spUsesWs &&
           rule.alts.length === 1 && describeItems(rule.alts[0].items) === 'Sp (Nl / !.)') continue;
     }
-    if (textRuns.has(rule.name) && (rule.name === 'NumberBody' || numberOpenFullyProved) &&
-        singleUnitRuleMatches(rule, textRuns.get(rule.name))) continue;
-    if (rule.name === 'NumberShorthand' && numberOpenFullyProved && numberBodyProved &&
-        singleUnitRuleMatches(ast.rules.find(r => r.name === 'NumberMark'), "'##'") &&
-        singleUnitRuleMatches(rule, '&NumberOpen NumberMark NumberBody NumberMark?')) continue;
+    if (textRuns.has(rule.name) && singleUnitRuleMatches(rule, textRuns.get(rule.name))) continue;
     if (rule.name === 'ExprIdent' && rule.params.length === 0 && rule.templateParams.length === 0 &&
         rule.alts.length === 1 && rule.alts[0].action?.trim() === '()' && rule.alts[0].constructor === null &&
         describeItems(rule.alts[0].items) === '[a-zA-Z_] [a-zA-Z0-9_]*') continue;
@@ -770,7 +757,6 @@ if (!fragment && ast) {
     if (skipLineFullyProved && rule.name === 'SkipLine') continue;
     if (codeLineFullyProved && rule.name === 'CodeLine') continue;
     if (reservedBracketFullyProved && rule.name === 'ReservedBracket') continue;
-    if (numberOpenFullyProved && rule.name === 'NumberOpen') continue;
     if (setIdentFullyProved && rule.name === 'SetIdent') continue;
     if (tooDeepFullyProved && rule.name === 'Heading' && rule.params.length === 1 &&
         rule.params[0] === 'ind' && rule.templateParams.length === 0 && rule.alts.length === 1 &&
@@ -813,10 +799,6 @@ if (!fragment && ast) {
           rule.params.length === 0 && rule.templateParams.length === 0 &&
           alt.action?.trim() === '()' && alt.constructor === null &&
           describeItems(alt.items) === "'---' Sp (Nl / !.)") continue;
-      if (rule.name === 'BlockStart' && numberOpenFullyProved && alt === rule.alts[1] &&
-          rule.params.length === 0 && rule.templateParams.length === 0 &&
-          alt.action?.trim() === '()' && alt.constructor === null &&
-          describeItems(alt.items) === "!NumberOpen '#'") continue;
       // PrefixBoundaryTotal.marker_sequence covers both forms for any literal and class.
       if (rule.name === 'BlockStart' && rule.params.length === 0 && rule.templateParams.length === 0 &&
           alt.action?.trim() === '()' && alt.constructor === null &&

@@ -6,7 +6,9 @@ import CitationArgumentSpec qualified
 import CiteSpec qualified
 import DeferredSpec qualified
 import DiagnosticSitesSpec qualified
+import DiagnosticSplitSpec qualified
 import ExceptionsSpec qualified
+import ExprKeywordSpec qualified
 import ExprSpec qualified
 import FigureOutlineSpec qualified
 import FigurePlacementSpec qualified
@@ -19,18 +21,21 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import ImportAliasSpec qualified
 import ImportListSpec qualified
 import IndexKindSpec qualified
+import JoinTextSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
 import MasterSpec qualified
+import MathSpec qualified
 import NaturalSpec qualified
 import NoteSpec qualified
-import NumberStyleShorthandSpec qualified
 import OperatorSpec qualified
+import OriginSpec qualified
 import OverrideAllSpec qualified
 import OverrideImportSpec qualified
 import ParagraphBlocksSpec qualified
 import ParagraphStyleControlsSpec qualified
 import PathSpec qualified
+import QuoteSpec qualified
 import RangeSpec qualified
 import RationalSpec qualified
 import RegexStyleSpec qualified
@@ -39,10 +44,11 @@ import ShySpec qualified
 import StaticLiteralSpec qualified
 import StyleArgumentsSpec qualified
 import TableAttributesSpec qualified
+import TableJoinSpec qualified
 import TableSpec qualified
 import TableStyleSpec qualified
 import Test.Tasty
 import VarsSpec qualified
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-eval" [NumberStyleShorthandSpec.tests, ParagraphBlocksSpec.tests, ExprSpec.tests, FileSpec.tests, FigureOutlineSpec.tests, MasterSpec.tests, FrameImageSpec.tests, FigurePlacementSpec.tests, RegexStyleSpec.tests, OperatorSpec.tests, DeferredSpec.tests, DiagnosticSitesSpec.tests, BuiltinSpec.tests, StaticLiteralSpec.tests, TableSpec.tests, TableAttributesSpec.tests, TableStyleSpec.tests, NoteSpec.tests, CitationArgumentSpec.tests, CiteSpec.tests, IndexKindSpec.tests, RubyNotationSpec.tests, RationalSpec.tests, NaturalSpec.tests, RangeSpec.tests, FunctionSpec.tests, ImportListSpec.tests, ImportAliasSpec.tests, OverrideImportSpec.tests, OverrideAllSpec.tests, VarsSpec.tests, LinkSpec.tests, LangSpec.tests, ShySpec.tests, FillDistributeSpec.tests, ExceptionsSpec.tests, ParagraphStyleControlsSpec.tests, StyleArgumentsSpec.tests, BlockBodySpec.tests, FollowOnSpec.tests, PathSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-eval" [ParagraphBlocksSpec.tests, ExprSpec.tests, ExprKeywordSpec.tests, FileSpec.tests, FigureOutlineSpec.tests, MasterSpec.tests, FrameImageSpec.tests, FigurePlacementSpec.tests, RegexStyleSpec.tests, OperatorSpec.tests, DeferredSpec.tests, DiagnosticSitesSpec.tests, BuiltinSpec.tests, StaticLiteralSpec.tests, TableSpec.tests, TableAttributesSpec.tests, TableStyleSpec.tests, NoteSpec.tests, CitationArgumentSpec.tests, CiteSpec.tests, IndexKindSpec.tests, RubyNotationSpec.tests, RationalSpec.tests, NaturalSpec.tests, RangeSpec.tests, FunctionSpec.tests, ImportListSpec.tests, ImportAliasSpec.tests, OverrideImportSpec.tests, OverrideAllSpec.tests, VarsSpec.tests, LinkSpec.tests, LangSpec.tests, ShySpec.tests, FillDistributeSpec.tests, ExceptionsSpec.tests, ParagraphStyleControlsSpec.tests, StyleArgumentsSpec.tests, BlockBodySpec.tests, FollowOnSpec.tests, PathSpec.tests, OriginSpec.tests, JoinTextSpec.tests, DiagnosticSplitSpec.tests, QuoteSpec.tests, TableJoinSpec.tests, MathSpec.tests])

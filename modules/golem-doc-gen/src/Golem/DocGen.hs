@@ -5,7 +5,7 @@ golem-doc cannot depend on it, since cabal rejects the cycle with
 golem-doc: the properties of golem-doc that use the generators are in the
 test suite of this package (docs/adr/0197).
 -}
-module Golem.DocGen (genDocument, genInline, genExpr, genInt64) where
+module Golem.DocGen (genDocument, genInline, genExpr, genCallWithKeywords, genInt64) where
 
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
@@ -41,8 +41,6 @@ genInlineWith mr =
   Gen.recursive
     Gen.choice
     ( [ Text <$> genSpan <*> genText,
-        VariationGlyph <$> genSpan <*> Gen.element ['葛', '㐂'] <*> Gen.element ['\xFE00', '\xE0100', '\xE0101'],
-        DirectCid <$> genSpan <*> ((,) <$> genSpan <*> Gen.int (Range.linear 1 65535)) <*> ((,"body") <$> genSpan) <*> ((,"Adobe-Japan1") <$> genSpan) <*> Gen.element ["葛", "日"],
         Tcy <$> genSpan <*> Gen.choice [TcyLiteral <$> genText, TcyNumber <$> genRational],
         Warichu <$> genSpan <*> genText,
         Upright <$> genSpan <*> genText,
@@ -53,20 +51,31 @@ genInlineWith mr =
         IndexMark <$> genSpan <*> (IndexEntry <$> Gen.list (Range.singleton 1) genText <*> Gen.list (Range.singleton 1) genText <*> genIndexKind),
         ProofComment <$> genSpan <*> genText,
         LineBreak <$> genSpan,
+        -- the marks of the joins of table cells (root ADR 0636)
+        JoinLeft <$> genSpan,
+        JoinUp <$> genSpan,
         Kern <$> genSpan <*> genRational,
         Aki <$> genSpan <*> Gen.choice [AkiZw <$> genRatio, AkiAbs . Sp <$> genNonNegative64],
         -- a fill (root ADR 0491)
         Fill <$> genSpan,
+        -- a glyph by its variation sequence, with or without a Web fallback
+        VariationGlyph <$> genSpan <*> Gen.element ("葛辻漢a" :: String) <*> Gen.element ("\xFE00\xE0100\xE0101" :: String) <*> Gen.maybe genText,
+        -- a glyph by its CID in a role and a collection, with its source text
+        DirectCid <$> genSpan <*> ((,) <$> genSpan <*> Gen.int (Range.linear 0 65535)) <*> located <*> located <*> genText,
+        -- a concealed inline of a fixed width (root ADR 0589)
+        HideInline <$> genSpan <*> genHideSize,
+        -- a quotation mark [q] placed, one grapheme (root ADR 0631)
+        QuoteMark <$> genSpan <*> Gen.enumBounded <*> Gen.element ["❝", "❞", "🙶", "🙷", "༺", "❤️"],
         -- an item of a channel of a plugin (golem-doc ADR 0007)
-        ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText))
+        ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText)),
+        -- an inline math expression (root ADR 0700, root ADR 0723)
+        MathInline <$> genSpan <*> genText <*> genMathExpr
       ]
         <> maybe [] (\gr -> [Ruby <$> genSpan <*> gr <*> (RubyAnnotation <$> Gen.list (Range.linear 0 2) genNoRuby <*> genText <*> pure Nothing <*> pure defaultRubyOptions)]) mr
     )
     [ Kenten <$> genSpan <*> Gen.maybe genText <*> sub,
       Color <$> genSpan <*> genText <*> sub,
       CharStyle <$> genSpan <*> genText <*> sub,
-      OpenTypeFeatures <$> genSpan <*> Gen.list (Range.linear 1 3) ((,) <$> genSpan <*> Gen.element ["smcp", "-liga", "salt=2"]) <*> fontScope,
-      FontAxes <$> genSpan <*> Gen.maybe ((,"Bold") <$> genSpan) <*> Gen.list (Range.singleton 1) ((\at value -> (at, "wght", value)) <$> genSpan <*> genRational) <*> fontScope,
       -- the body of a note: paragraphs without a style, one for a sidenote (docs/adr/0263); a label or none (root ADR 0422)
       Note <$> genSpan <*> Gen.int (Range.linear 1 99) <*> Gen.maybe genText <*> Gen.list (Range.linear 1 3) para,
       Sidenote <$> genSpan <*> Gen.int (Range.linear 1 99) <*> Gen.maybe genText <*> fmap pure para,
@@ -80,12 +89,22 @@ genInlineWith mr =
       Lang <$> genSpan <*> genText <*> sub,
       -- a phrase spread over a width greater than 0 (root ADR 0491)
       Distribute <$> genSpan <*> Gen.choice [AkiZw <$> Gen.filter (> 0) genRatio, AkiAbs . Sp <$> Gen.filter (> 0) genNonNegative64] <*> sub,
+      -- OpenType features, with or without a Web fallback
+      OpenTypeFeatures <$> genSpan <*> Gen.list (Range.linear 0 2) located <*> Gen.maybe genText <*> sub,
+      -- a font instance and its axes (root ADR 0599)
+      FontAxes <$> genSpan <*> Gen.maybe located <*> Gen.list (Range.linear 0 2) ((,,) <$> genSpan <*> Gen.element ["wght", "wdth", "opsz"] <*> genRational) <*> sub,
+      -- the fallback fonts of each output target (root ADR 0587)
+      FontFallback <$> genSpan <*> Gen.list (Range.linear 0 2) ((,,) <$> Gen.element ["html", "epub", "pdf"] <*> genSpan <*> genText) <*> sub,
+      -- a scope drawn as outlines in the PDF (root ADR 0588)
+      Outlined <$> genSpan <*> sub,
+      -- a string set as one unit (root ADR 0602)
+      InlineUnit <$> genSpan <*> (UnitAttrs <$> Gen.maybe genText <*> Gen.enumBounded <*> Gen.enumBounded <*> Gen.maybe genText) <*> genText,
       -- the box of a regex style: a width greater than 0, the tracking inside from -1000 to 10000 (root ADR 0661)
       Boxed <$> genSpan <*> (InlineBox <$> Gen.enumBounded <*> Gen.filter (> 0) genRatio <*> Gen.maybe (Gen.int (Range.linear (-1000) 10000))) <*> sub
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)
-    fontScope = Gen.list (Range.linear 1 3) (genInlineWith mr)
+    located = (,) <$> genSpan <*> genText
     para = (\sp is -> Block sp Nothing Nothing (Paragraph Nothing is)) <$> genSpan <*> Gen.list (Range.linear 0 3) genInline
     citeItems = do
       keys <- nub <$> Gen.list (Range.linear 1 3) genText
@@ -145,8 +164,33 @@ genExpr =
         AST.EBinary <$> Gen.element binaryOps <*> genExpr <*> genExpr,
         AST.ERange <$> genExpr <*> genExpr,
         AST.EUnary AST.Negate <$> genExpr,
-        AST.ECall <$> genText <*> Gen.list (Range.linear 0 2) genExpr
+        AST.ECall <$> genText <*> Gen.list (Range.linear 0 2) genExpr <*> Gen.list (Range.linear 0 2) genKeyword
       ]
+
+{- | A call with at least one keyword argument (root ADR 0613), its span
+holding those of its arguments.
+-}
+genCallWithKeywords :: Gen (AST.Located AST.Expr)
+genCallWithKeywords = do
+  kws <- Gen.list (Range.linear 1 3) genKeyword
+  f <- genText
+  xs <- Gen.list (Range.linear 0 2) genExpr
+  let end = maximum (map (spanEnd . AST.locSpan) kws)
+  pure (AST.Located (SrcSpan (FileId 0) 0 end) (AST.ECall f xs kws))
+
+{- | A keyword argument whose spans the decoder takes (root ADR 0618): the
+value in its file, after the name, ending where the argument ends.
+-}
+genKeyword :: Gen (AST.Located (Text, AST.Located AST.Expr))
+genKeyword = do
+  name <- genText
+  AST.Located vs v <- genExpr
+  gap <- Gen.int (Range.linear 0 3)
+  let len = spanEnd (AST.keywordNameSpan (AST.Located (SrcSpan (spanFile vs) 0 0) (name, AST.Located vs v)))
+      start = max 0 (spanStart vs - len - gap)
+      valueStart = max (spanStart vs) (start + len)
+      valueEnd = max (spanEnd vs) valueStart
+  pure (AST.Located (SrcSpan (spanFile vs) start valueEnd) (name, AST.Located (SrcSpan (spanFile vs) valueStart valueEnd) v))
 
 binaryOps :: [AST.BinaryOp]
 binaryOps = [AST.Add, AST.Sub, AST.Mul, AST.Div, AST.Mod, AST.Pow, AST.OpEq, AST.OpNe, AST.OpLt, AST.OpLe, AST.OpGt, AST.OpGe]
@@ -180,16 +224,24 @@ genBlock =
       [ BulletList <$> Gen.list (Range.linear 1 3) (ListItem <$> Gen.maybe genNat <*> Gen.list (Range.linear 0 2) genBlock),
         OrderedList <$> Gen.list (Range.linear 1 3) (ListItem Nothing <$> Gen.list (Range.linear 0 2) genBlock),
         DefList <$> Gen.list (Range.linear 1 2) (DefGroup <$> Gen.list (Range.linear 1 2) inl <*> Gen.list (Range.linear 1 2) (Gen.list (Range.linear 0 2) genBlock)),
-        FigureBlock <$> (Figure <$> Gen.choice [FigureFile <$> genText, FigureTikz <$> Gen.list (Range.linear 0 2) (LocatedText <$> genSpan <*> genText) <*> Gen.maybe (LocatedText <$> genSpan <*> genText)] <*> Gen.maybe genText <*> genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.list (Range.linear 0 1) genBlock <*> Gen.maybe (Gen.integral (Range.linear 1 9)) <*> Gen.bool <*> Gen.bool <*> Gen.maybe genText <*> (FigurePlacement <$> Gen.maybe Gen.enumBounded <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1zw", "3mm"]) <*> Gen.maybe (Gen.integral (Range.linear 2 4)) <*> Gen.bool <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText)),
+        FigureBlock <$> (Figure <$> Gen.choice [FigureFile <$> genText, FigureTikz <$> Gen.list (Range.linear 0 2) (LocatedText <$> genSpan <*> genText) <*> Gen.maybe (LocatedText <$> genSpan <*> genText)] <*> Gen.maybe genText <*> genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.list (Range.linear 0 1) genBlock <*> Gen.maybe (Gen.integral (Range.linear 1 9)) <*> Gen.bool <*> Gen.bool <*> Gen.maybe genText <*> (FigurePlacement <$> Gen.maybe Gen.enumBounded <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1zw", "3mm"]) <*> Gen.maybe (Gen.integral (Range.linear 2 4)) <*> Gen.bool <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1", "1zw"]) <*> Gen.maybe (Gen.element ["0", "1", "1zw"]))),
         -- a text frame of paragraphs (root ADR 0438)
         FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
         -- a quote of paragraphs (root ADR 0696)
         QuoteBlock <$> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
         -- the master page of the pages after it (root ADR 0530)
-        MasterBlock <$> Gen.element ["body", "first-page", "a"]
+        MasterBlock <$> Gen.element ["body", "first-page", "a"],
+        -- a concealed block of a fixed size (root ADR 0589)
+        HideBlock <$> Gen.maybe genHideSize <*> genHideSize,
+        -- a picture drawn with characters, its least scale above 0 and at most 1 (root ADR 0602)
+        TextArtBlock <$> (TextArt <$> Gen.list (Range.linear 0 3) genText <*> Gen.maybe genText <*> Gen.maybe genText <*> ((\n d -> fromInteger (min n d) / fromInteger d) <$> Gen.integral (Range.linear 1 12) <*> Gen.integral (Range.linear 1 12))),
+        -- a display math block (root ADR 0700)
+        MathBlock <$> (MathBlockBody <$> genText <*> genText <*> Gen.list (Range.linear 1 2) (MathRow <$> genSpan <*> genText <*> Gen.list (Range.linear 1 2) genMathExpr <*> Gen.bool <*> Gen.maybe genText <*> Gen.maybe genText)),
+        -- a theorem paragraph (root ADR 0700)
+        TheoremBlock <$> genStyleRef <*> (TheoremHead <$> genText <*> Gen.maybe genText <*> Gen.bool) <*> inl
       ]
   where
-    inl = Gen.list (Range.linear 0 3) genInline
+    inl = Gen.list (Range.linear 0 4) genInline
     attrs = HeadingAttrs <$> Gen.maybe inl <*> Gen.maybe genNat <*> Gen.bool <*> Gen.bool
 
 {- | A paragraph style (root ADR 0467): a name alone, or a name with keys
@@ -204,7 +256,7 @@ genStyleRef =
 {- | A table of two columns (docs/adr/0262): no widths or one for each,
 every width above 0, nonumber only with a caption, the built-in table as
 Nothing, as Golem.Doc.Validate wants; with or without the name of a table
-style (root ADR 0526).
+style (root ADR 0526); without a rule row (root ADR 0637).
 -}
 genTable :: Gen Table
 genTable = do
@@ -219,8 +271,10 @@ genTable = do
     <*> Gen.list (Range.linear 0 2) (Gen.list (Range.singleton 2) inl)
     -- the name of a table style (root ADR 0526)
     <*> Gen.maybe (Gen.element ["default", "grid", "ruled-rows"])
+    -- no rule row: it is the host's alone, not in the CBOR (root ADR 0637)
+    <*> pure False
   where
-    inl = Gen.list (Range.linear 0 3) genInline
+    inl = Gen.list (Range.linear 0 4) genInline
     width =
       Gen.choice
         [ pure ColumnAuto,
@@ -243,7 +297,7 @@ genCode = do
     <*> maybe (pure False) (const Gen.bool) cap
 
 genDocument :: Gen Document
-genDocument = Document (FileId 0) <$> Gen.list (Range.linear 0 5) genTopBlock
+genDocument = Document (FileId 0) <$> Gen.list (Range.linear 0 12) genTopBlock
 
 -- | A block at the top of a document, where a forced break may stand (docs/adr ADR 0017).
 genTopBlock :: Gen Block
@@ -269,8 +323,16 @@ genTopBlock =
       ),
       -- blank lines (docs/adr ADR 0046)
       (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (BlankLines <$> Gen.int64 (Range.exponential 1 maxBound))),
-      (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (Separator <$> Gen.text (Range.linear 1 16) Gen.alphaNum))
+      (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (Separator <$> Gen.text (Range.linear 1 16) Gen.alphaNum)),
+      -- a concealed rectangle on a page of the PDF (root ADR 0589)
+      (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (HidePage <$> Gen.int (Range.linear 1 99) <*> coordinate <*> coordinate <*> coordinate <*> coordinate))
     ]
+  where
+    coordinate = Sp <$> genNonNegative64
+
+-- | The size of a concealed block or inline (root ADR 0589): in zw or in sp.
+genHideSize :: Gen AkiAmount
+genHideSize = Gen.choice [AkiZw <$> genRatio, AkiAbs . Sp <$> genNonNegative64]
 
 -- | Every kind of an index mark, a target of one level or two (docs/adr/0265).
 genIndexKind :: Gen IndexKind
@@ -278,3 +340,14 @@ genIndexKind = Gen.choice [pure IndexPoint, pure IndexRangeBegin, pure IndexRang
 
 genRational :: Gen Rational
 genRational = (%) <$> genInt64 <*> Gen.integral (Range.linear 1 (2 ^ (63 :: Int) - 1))
+
+genMathExpr :: Gen MathExpr
+genMathExpr =
+  Gen.recursive
+    Gen.choice
+    [MathAtom <$> genText]
+    [ MathSeq <$> Gen.list (Range.linear 0 3) genMathExpr,
+      MathOp <$> genText <*> Gen.list (Range.linear 0 2) genMathExpr,
+      MathScript <$> genMathExpr <*> Gen.maybe genMathExpr <*> Gen.maybe genMathExpr,
+      MathMatrix <$> genText <*> Gen.list (Range.linear 0 2) (Gen.list (Range.linear 0 2) genMathExpr)
+    ]

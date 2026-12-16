@@ -2,6 +2,7 @@
 
 module Main (main) where
 
+import BookFiltersSpec (bookFiltersTests)
 import CallsSpec (callsTests)
 import CliSpec
 import DiagnosticSitesSpec
@@ -14,6 +15,8 @@ import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneDriverSpec (halftoneDriverTests)
 import ImportGraphSpec (importGraphTests)
+import SugarCallSpec (sugarCallTests)
+import SugarFiltersSpec (sugarFiltersTests)
 #ifdef GOLEM_PLUGINS
 import NewPlanSpec (newPlanTests)
 #endif
@@ -21,6 +24,8 @@ import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
 import PublicationSpec (publicationTests)
 import SecuritySpec
+import SettingSpec (settingTests)
+import SourcePositionSpec (sourcePositionTests)
 import Test.Tasty
 import UnwritableNumbersSpec (unwritableNumbersTests)
 import VarsSpec (varsTests)
@@ -51,6 +56,10 @@ tests =
         evalDiagnosticTests,
         functionsTests,
         callsTests,
+        bookFiltersTests,
+        sourcePositionTests,
+        sugarFiltersTests,
+        sugarCallTests,
         pathDrawingTests,
         publicationTests,
         varsTests,
@@ -60,6 +69,7 @@ tests =
         functionLibraryTests,
         testGroup "output and layout diagnostic codes (golem-driver ADR 0016)" outputDiagnosticTests,
         securityTests,
+        settingTests,
         exceptionsTests
       ]
         <> newTests

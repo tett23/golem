@@ -1,10 +1,10 @@
 # 分綴の調査用データ
 
-分綴候補と照合器の試料を置く。
+分綴候補と照合器の fixture を置く。
 `exceptions.jsonl` の各行は、言語タグ `language`、見出し語 `word`、分けた文字列の配列 `parts`、元記事 `source` を持つ。
 `parts` を ASCII ハイフンで連結すると、Golem が読む例外の書式になる。
 各語の分け方は元記事の記載に由来する。
-`edges.jsonl` は人工語を含む試料で、言語や語彙の件数に含めない。
+`edges.jsonl` は人工語を含む fixture で、言語や語彙の件数に含めない。
 [調査記録](../2026-12-05-hyphenation-dependencies.md)
 
 ## 由来とライセンス
@@ -29,7 +29,7 @@ gzip -dc wiktextract.jsonl.gz |
 node "$fixture_dir/edges.mjs" > "$fixture_dir/edges.jsonl"
 ```
 
-照合では、実語の例外を読み直して元の `parts` を復元できるか、人工の試料で期待した位置を照合器が返すかを別々に検査する。
+照合では、実語の例外を読み直して元の `parts` を復元できるか、人工の fixture で期待した位置を照合器が返すかを別々に検査する。
 
 ```sh
 fixture_dir=docs/research/hyphenation-fixtures

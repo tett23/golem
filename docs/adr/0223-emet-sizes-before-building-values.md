@@ -1,6 +1,6 @@
 # ADR 0223: Emet の組み込みの関数と `++` が作る値の長さを、作る前に任意精度で求めて手数の残りと比べる
 
-Status: superseded [{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"リストの長さ、割り当ての上限、wasm32、S5 の上限"}]
+Status: superseded [{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"リストの長さ、割り当ての上限、wasm32、S5 の上限"},{"part":"実装しないこと の .gm に返した値の延べの大きさ","by":["docs/adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md"],"kind":"supplement"}]
 
 ## 文脈
 

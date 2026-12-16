@@ -63,6 +63,7 @@ renderBlocks bib cites listings bodies =
             bookChannelDecls = Map.empty,
             bookTitleSeparators = Map.empty,
             bookTitleFormats = Map.empty,
+            bookTheoremNameStyles = Map.empty,
             bookImages = Map.empty,
             bookDrawings = Map.empty,
             bookSeparators = Map.empty
@@ -90,7 +91,7 @@ render = renderVariant Horizontal
 
 renderVariant :: TextVariant -> Text -> Text -> [Block] -> [Text]
 renderVariant variant lang format bs =
-  let cfg = AssembleConfig (Map.fromList [(1, format)]) "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter
+  let cfg = AssembleConfig (Map.fromList [(1, format)]) "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
       (book, _) = assemble cfg noEval [Document (FileId 0) bs]
       (_, ft) = registerFile "a.gm" emptyFileTable
    in concatMap (T.lines . snd) (renderText lang "kanji" False (const (const (0, 0))) lists False Map.empty RubyAdjacentJukugo variant ft book)
@@ -112,7 +113,7 @@ tests =
                 _ -> Paragraph Nothing [call]
               document = Document (FileId 0) [Block (sp 0) Nothing Nothing body]
               chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile chapterOf "{n}" "{n}" Map.empty 16 NumberPerFile
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile chapterOf "{n}" "{n}" Map.empty 16 NumberPerFile Map.empty "({chapter}.{n})"
               (base, diagnostics) = assemble cfg noEval (replicate prefixCount (Document (FileId 0) []) <> [document, document])
               scoped = Map.fromList [(NoteCitationContextInDocument (sp 1) channel 1 0 docIndex, (sp 3, items, [CiteText text])) | (docIndex, text) <- [(prefixCount, "DOC0"), (prefixCount + 1, "DOC1")]]
               (_, ft) = registerFile "a.gm" emptyFileTable
@@ -136,7 +137,7 @@ tests =
                 2 -> [CharStyle (sp 3) "strong" [Lang (sp 3) "ja" [mark, mark]]]
                 3 -> [Kenten (sp 3) Nothing [Ruby (sp 3) () (RubyAnnotation [raw] "a" Nothing defaultRubyOptions), mark]]
                 _ -> [mark, mark]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty 16 NumberPerChapter
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
               (original, _) = assemble cfg noEval [Document (FileId 0) [para [mark, note (sp 1) 1 Nothing (body 1), note (sp 1) 2 Nothing (body 2)]]]
               base = original {bookCitationPieces = Map.singleton (sp 3) [(items, [CiteText "GLOBAL"])]}
               table = Map.fromList [(NoteCitationContext (sp 1) channel n occurrence, (sp 3, items, [CiteText text])) | (n, occurrence, text) <- [(1, 0, "N1-0"), (1, 1, "N1-1"), (1, 2, "N1-2"), (2, 0, "N2-0")]]

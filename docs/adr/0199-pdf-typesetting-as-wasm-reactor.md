@@ -271,7 +271,7 @@ wasm のビルドは、別の cabal のプロジェクトのファイル `cabal.
 ### 9. 仕様書とドキュメント
 
 - [docs/specifications.md](../specifications.md) の「モジュール構成」に golem-wasm を足し、golem-driver の `plugins` のフラグと、`Files` によるファイルの読み方を書く。
-- [docs/diagnostics.md](../diagnostics.md) に G06106 を足す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G06106 を足す。
 - README の「Installation」に wasm のアーカイブと、エクスポートと枠の形を、「固定しているネイティブライブラリ」に wasm のツールチェーンの版を書く。
 - docs/roadmap.md の「手で確かめる項目」に、ブラウザ（Safari と Chrome）で `browser_wasi_shim` を使って組めることを足す。CI は Node で確かめるだけだからである。
 

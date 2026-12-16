@@ -3,6 +3,7 @@ module Main (main) where
 import AdjustOrderSpec (adjustOrderTests)
 import AkiTableSpec (akiTableTests)
 import AlignSpec (alignTests)
+import AsciiBracketKinsokuSpec (asciiBracketKinsokuTests)
 import AvoidSpec (avoidTests)
 import BookPartsEnum (bookPartsEnumTests)
 import BookPartsSpec qualified
@@ -25,7 +26,9 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
+import DeferredHeadingEnum (deferredHeadingTests)
 import DoubleDashSpec (doubleDashTests)
+import EmojiBoxClassSpec (emojiBoxClassTests)
 import EnumSplitSpec (enumSplitTests)
 import ExceptionsSpec (exceptionsTests)
 import ExpansionStepSpec (expansionStepTests)
@@ -63,6 +66,7 @@ import InsideTrackingSpec qualified
 import JoinedWordEnum (joinedWordTests)
 import KinsokuSetSpec (kinsokuSetTests)
 import KnuthPlassReference
+import KnuthPlassVectorSpec (knuthPlassVectorTests)
 import LangSpec (langTests)
 import LanguagesSpec (languagesTests)
 import LineBreakInvariantsSpec (lineInvariantTests)
@@ -70,6 +74,7 @@ import LineBreakingSpec (lineBreakingTests)
 import LinePitchGapSpec (linePitchGapTests)
 import LinkSpec (linkTests)
 import NarrowPunctuationSpec (narrowPunctuationTests)
+import NestedKagiSpec (nestedKagiTests)
 import NoBreakEnum (noBreakTests)
 import NoteSplitSpec (noteSplitTests)
 import NumberUnitSpec (numberUnitTests)
@@ -78,13 +83,16 @@ import PaginateElementsEnum (paginateElementsTests)
 import PaginateFixtures (paginate, paginateIn)
 import PaginateInvariantsSpec (invariantTests)
 import PaginateSpec (paginateTests)
+import PhoneticSpec (phoneticTests)
 import PhysicalPaginateSpec (physicalPaginateTests)
 import PullInSpec (pullInTests)
 import PunctuationSpec (punctuationTests)
+import RefNumberKeepSpec (refNumberKeepTests)
 import RubyAdjacentSpec (rubyAdjacentTests)
 import RuleAreaSpec (ruleAreaTests)
 import ScriptSpec (scriptTests)
 import SoftHyphenSpec (softHyphenTests)
+import SplitFigureSpec (splitFigureTests)
 import StructureSpec (structureTests)
 import TableCaptionSpec (tableCaptionTests)
 import TcyBoundarySpec (tcyBoundaryTests)
@@ -94,6 +102,7 @@ import Test.Tasty.Hedgehog (testProperty)
 import TrackingBoxesSpec qualified
 import UnbreakablePairsSpec (unbreakablePairsTests)
 import UnbreakableSpacingSpec (unbreakableSpacingTests)
+import UnitSpec (unitTests)
 import UrlBreakSpec (urlBreakTests)
 import WrapOutlineSpec (wrapOutlineTests)
 
@@ -418,7 +427,7 @@ tests =
       testGroup "kenten shapes (golem-driver ADR 0019)" kentenTests,
       testGroup "code blocks and code (golem-driver ADR 0017)" codeTests,
       testGroup "note marks and note keys (golem-driver ADR 0018)" noteMarkTests,
-      testGroup "boundaries and invariants" [BookPartsSpec.tests, bookPartsEnumTests, paginateTests, paginateElementsTests, invariantTests, punctuationTests, lineBreakingTests, lineInvariantTests, noBreakTests, columnWidthInvariantTests, citeBreakTests, joinedWordTests, enumSplitTests, softHyphenTests, exceptionsTests, overflowTests, boxModelTests, wrapOutlineTests, alignTests, fillTests, expansionStepTests, charClassTests],
+      testGroup "boundaries and invariants" [BookPartsSpec.tests, bookPartsEnumTests, deferredHeadingTests, paginateTests, paginateElementsTests, invariantTests, punctuationTests, lineBreakingTests, lineInvariantTests, noBreakTests, columnWidthInvariantTests, citeBreakTests, joinedWordTests, enumSplitTests, softHyphenTests, exceptionsTests, overflowTests, boxModelTests, wrapOutlineTests, alignTests, fillTests, unitTests, expansionStepTests, charClassTests, phoneticTests],
       testGroup "the areas of paragraph rules (golem-driver ADR 0027)" ruleAreaTests,
       inseparableTests,
       kinsokuSetTests,
@@ -432,11 +441,14 @@ tests =
       urlBreakTests,
       pullInTests,
       physicalPaginateTests,
+      splitFigureTests,
       avoidTests,
       freeGeometryTests,
       linePitchGapTests,
       adjustOrderTests,
       unbreakablePairsTests,
+      asciiBracketKinsokuTests,
+      refNumberKeepTests,
       unbreakableSpacingTests,
       tcyBoundaryTests,
       numberUnitTests,
@@ -449,6 +461,8 @@ tests =
       tableCaptionTests,
       noteSplitTests,
       combiningTests,
+      nestedKagiTests,
+      emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,
       testGroup "kerning, tracking and baseline shift (docs/adr/0020)" characterFeatureTests,
@@ -456,6 +470,7 @@ tests =
       InsideTrackingSpec.tests,
       testGroup "aki sets and [aki] (docs/adr ADR 0019)" akiTests,
       akiTableTests,
+      knuthPlassVectorTests,
       testGroup
         "Knuth-Plass (ADR 0001)"
         [ testCase "TeX badness" $ do
@@ -1143,14 +1158,64 @@ tests =
             columnWidths 20 [(10, 30), (20, 40)] @?= Left (ColumnsTooWide 30 20),
           testCase "a row is as high as its tallest cell" $ do
             let env = defaultComposeEnv fs
-            case layoutTable defaultParams (5 * fs) fs [] [AlignDefault, AlignDefault] [compose env "見", compose env "出"] [[compose env "あいうえお", compose env "い"]] of
+            case layoutTable defaultParams (5 * fs) fs [] [AlignDefault, AlignDefault] [] [compose env "見", compose env "出"] [[compose env "あいうえお", compose env "い"]] of
               Right t -> do
                 stWidths t @?= [3 * fs, fs]
                 (stHeaderLines t, stRowLines t) @?= (1, [2])
               Left e -> assertFailure (show e),
+          testCase "root ADR 0636 I3: a region over two columns is as wide as its columns and the gap, its lines within it" $ do
+            let env = defaultComposeEnv fs
+                spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
+            case layoutTable defaultParams (10 * fs) fs [] [AlignDefault, AlignDefault] spans [compose env "見", compose env "出"] [[compose env "あいう", []]] of
+              Right t -> do
+                stWidths t @?= [fs, fs]
+                case stRows t of
+                  [[region, covered]] -> do
+                    length (scLines region) @?= 1
+                    sequence_ [assertBool "within the region" (maybe 0 (\case (Box bw _, x) -> x + bw; _ -> 0) (lastBox (placeLine l)) <= 3 * fs) | l <- scLines region]
+                    scLines covered @?= []
+                  other -> assertFailure (show (length other))
+              Left e -> assertFailure (show e),
+          testCase "root ADR 0636 I3: a region 1sp wider than its columns and the gap gives the difference to its auto columns, from the start" $ do
+            let spans = [[CellOrigin 1 1, CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 1 1, CellOrigin 2 1, CellCovered]]
+                cell w = [box w] <> finish
+                table extra = layoutTable defaultParams (100 * fs) fs [] [] spans [cell fs, cell fs, cell fs] [[cell fs, cell (3 * fs + extra), []]]
+            fmap stWidths (table 0) @?= Right [fs, fs, fs]
+            fmap stWidths (table 1) @?= Right [fs, fs + 1, fs]
+            fmap stWidths (table 3) @?= Right [fs, fs + 2, fs + 1],
+          testCase "root ADR 0636 I3: a region over a fixed and an auto column widens the auto one only" $ do
+            let spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
+                cell w = [box w] <> finish
+            fmap stWidths (layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAuto] [] spans [cell fs, cell fs] [[cell (3 * fs + 5), []]]) @?= Right [fs, fs + 5],
+          testCase "root ADR 0636 I3, root ADR 0637: a region whose columns are none auto and too narrow is an error, its body row from 0 and its column" $ do
+            let spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
+                cell w = [box w] <> finish
+            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [cell fs, cell fs] [[cell (3 * fs + 1), []]] @?= Left [RegionTooNarrow (Just 0) 0],
+          testCase "root ADR 0637: a region too narrow in the header row is Nothing for its row" $ do
+            let spans = [[CellOrigin 2 1, CellCovered], [CellOrigin 1 1, CellOrigin 1 1]]
+                cell w = [box w] <> finish
+            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [cell (3 * fs + 1), []] [[cell fs, cell fs]] @?= Left [RegionTooNarrow Nothing 0],
+          testCase "root ADR 0637: a region too narrow in the first body row of a table without a header row is body row 0" $ do
+            let spans = [[CellOrigin 2 1, CellCovered]]
+                cell w = [box w] <> finish
+            layoutTable defaultParams (100 * fs) fs [ColumnAbs fs, ColumnAbs fs] [] spans [] [[cell (3 * fs + 1), []]] @?= Left [RegionTooNarrow (Just 0) 0],
+          testCase "root ADR 0636 I3: columns widened past the measure are G07041" $ do
+            let spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 2 1, CellCovered]]
+                cell w = [box w] <> finish
+            fmap stWidths (layoutTable defaultParams (4 * fs) fs [] [] spans [cell fs, cell fs] [[cell (5 * fs), []]]) @?= Left [ColumnsTooWide (4 * fs) (3 * fs)],
+          testCase "root ADR 0636 I5: a region over two rows takes no part in the height of its first row" $ do
+            let env = defaultComposeEnv fs
+                spans = [[CellOrigin 1 1, CellOrigin 1 1], [CellOrigin 1 2, CellOrigin 1 1], [CellCovered, CellOrigin 1 1]]
+            case layoutTable defaultParams (3 * fs) fs [] [] spans [compose env "見", compose env "出"] [[compose env "あいう", compose env "い"], [[], compose env "う"]] of
+              Right t -> do
+                stWidths t @?= [fs, fs]
+                stRowLines t @?= [1, 1]
+                map (map (length . scLines)) (stRows t) @?= [[3, 1], [0, 1]]
+                stSpans t @?= spans
+              Left e -> assertFailure (show e),
           testCase "an empty header makes a table without a header row (golem-driver ADR 0031)" $ do
             let env = defaultComposeEnv fs
-            case layoutTable defaultParams (5 * fs) fs [] [AlignDefault, AlignDefault] [] [[compose env "あ", compose env "い"]] of
+            case layoutTable defaultParams (5 * fs) fs [] [AlignDefault, AlignDefault] [] [] [[compose env "あ", compose env "い"]] of
               Right t -> do
                 stHeader t @?= []
                 stHeaderLines t @?= 0
@@ -1159,7 +1224,7 @@ tests =
               Left e -> assertFailure (show e),
           testCase "right and centre alignment shift a cell by the room it leaves" $ do
             let env = defaultComposeEnv fs
-                table al = layoutTable defaultParams (10 * fs) fs [] [AlignLeft, al] [compose env "見出し", compose env "数"] [[compose env "あ", compose env "1"]]
+                table al = layoutTable defaultParams (10 * fs) fs [] [AlignLeft, al] [] [compose env "見出し", compose env "数"] [[compose env "あ", compose env "1"]]
                 offsetOf al = case table al of
                   Right t -> [scOffset c | (_ : c : _) <- stRows t]
                   Left e -> error (show e)
@@ -1168,7 +1233,7 @@ tests =
             offsetOf AlignLeft @?= [4 * fs],
           testCase "cells do not hang punctuation: no line is wider than its column" $ do
             let env = (defaultComposeEnv fs) {ceHanging = False}
-            case layoutTable defaultParams {pProtrusion = True} (4 * fs) fs [] [AlignDefault, AlignDefault] [compose env "見", compose env "出"] [[compose env "あいうえおかきくけこ。", compose env "い"]] of
+            case layoutTable defaultParams {pProtrusion = True} (4 * fs) fs [] [AlignDefault, AlignDefault] [] [compose env "見", compose env "出"] [[compose env "あいうえおかきくけこ。", compose env "い"]] of
               Right t ->
                 sequence_
                   [ assertBool (show (end, w)) (end <= w)

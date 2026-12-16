@@ -22,7 +22,7 @@ import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical (PhysicalSettings (..))
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
-import PaginateFixtures (noAvoid)
+import PaginateFixtures (breakingBefore, noAvoid)
 
 {- | One input: the kinds of the two blocks (0 and 1 a paragraph of one or
 two lines, 2 and 3 a heading of one or two line pitches), the side of the
@@ -100,7 +100,7 @@ adjacentFree = adjacentFlows (\n -> 20 * fromIntegral n) 20
 adjacentFreeSettings :: Adjacent -> PhysicalSettings
 adjacentFreeSettings ad =
   let c = 20 * fromIntegral (adCapacity ad)
-   in PhysicalSettings 20 10 c c 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+   in PhysicalSettings 20 10 c c 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty breakingBefore
 
 -- | The length the two rules need between the faces: iA + wA + max(oA, oB) + wB + iB + rB.
 needOf :: Adjacent -> Sp

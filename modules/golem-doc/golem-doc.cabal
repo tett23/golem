@@ -22,6 +22,7 @@ library
     Golem.Doc.Drawing
     Golem.Doc.FigureWidth
     Golem.Doc.IR
+    Golem.Doc.Made
     Golem.Doc.Url
     Golem.Doc.Validate
   build-depends:
@@ -29,6 +30,7 @@ library
     , bytestring    >=0.11 && <0.13
     , cborg         >=0.2  && <0.3
     , containers    >=0.6  && <0.8
+    , mtl           >=2.3  && <2.4
     , golem-length
     , golem-parser
     , golem-unicode
@@ -41,7 +43,7 @@ test-suite golem-doc-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CborDecode CborExprSpec CiteSpec FigureSourceSpec FrameImageSpec IndexSpec LangSpec LinkSpec NoteSpec PathBlockSpec ResolvedSpec StyleRefSpec TableSpec
+  other-modules:    CborDecode CborExprSpec CiteSpec FigureSourceSpec FrameImageSpec IndexSpec LangSpec LinkSpec MathSpec NoteSpec PathBlockSpec ResolvedSpec StyleRefSpec TableSpec
   build-depends:
     , base
     , bytestring

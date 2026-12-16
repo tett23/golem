@@ -11,6 +11,9 @@
       "include": "#comment"
     },
     {
+      "include": "#module-import"
+    },
+    {
       "include": "#signature"
     },
     {
@@ -31,8 +34,20 @@
       "match": "--.*$",
       "name": "comment.line.double-dash.emet"
     },
+    "module-import": {
+      "comment": "import Golem.Inline: the name of a module of the Golem library is a namespace (root ADR 0616).",
+      "match": "^\\s*(import)\\s+([A-Z][A-Za-z0-9_]*(?:\\.[A-Z][A-Za-z0-9_]*)*)\\b",
+      "captures": {
+        "1": {
+          "name": "keyword.control.emet"
+        },
+        "2": {
+          "name": "entity.name.namespace.emet"
+        }
+      }
+    },
     "keyword": {
-      "match": "\\b(?:pub|inline|block|filter|fn|data|type|import|where|case|of|otherwise)\\b",
+      "match": "\\b(?:pub|inline|block|filter|book|fn|data|type|import|where|case|of|otherwise)\\b",
       "name": "keyword.control.emet"
     },
     "literal": {
@@ -56,7 +71,7 @@
       "name": "keyword.operator.emet"
     },
     "signature": {
-      "begin": "^(\\s*)(?:(pub)\\s+(?:(inline|block|filter|fn)\\s+(?:(\"(?:[^\"\\\\]|\\\\(?:[\"'\\\\nt]|u\\{[0-9A-Fa-f]+\\}))*\")\\s+)?)?)?([a-z_][A-Za-z0-9_]*)\\s*(::)",
+      "begin": "^(\\s*)(?:(pub)\\s+(?:(inline|block|filter|book|fn)\\s+(?:(\"(?:[^\"\\\\]|\\\\(?:[\"'\\\\nt]|u\\{[0-9A-Fa-f]+\\}))*\")\\s+)?)?)?([a-z_][A-Za-z0-9_]*)\\s*(::)",
       "beginCaptures": {
         "2": {
           "name": "keyword.control.emet"

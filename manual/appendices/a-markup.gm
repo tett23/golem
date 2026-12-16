@@ -42,7 +42,7 @@
 
 行頭の記号で、そのまとまり（ブロック）の種類が決まります。
 ブロックどうしは空行で区切ります。
-ただし、独立した行の [code: ---] と [code: @separator 名前] の前後には空行が要りません。
+ただし、独立した行の [code: ---] と [code: @separator :scene] の前後には空行が要りません。
 
 = [strong: 段落]
   記号で始まらない行のまとまりです。
@@ -52,7 +52,7 @@
 = [strong: 行末の [code: \\]]
   段落を分けずに、その位置で行を改めます（強制改行）。
   [code: \\] は行の最後の文字にし、次の行に同じ段落の続きを書きます。
-  見出し、表のセル、角括弧の中には書けません。
+  見出し、表のセル、角括弧の中には書けません。表のセルの中では [code: \[br\]] で行を改めます。
 = [strong: [code: # 題]、[code: ## 題]、[code: ### 題]、[code: #### 題]、[code: ##### 題]、[code: ###### 題]]
   見出しです。
   [code: #] の数が階層で、六つまで使えます。
@@ -78,6 +78,7 @@
   区切りの行の [code: :] で、列を左寄せ（[code: :---]）、中央（[code: :---:]）、右寄せ（[code: ---:]）にします。
   どの行も [code: \|] で始めて [code: \|] で終え、セルの数を見出しの行にそろえます。
   直前の行に [code: @caption]、[code: @nonumber]、[code: @style]、[code: @column-widths] を書けます（次の節）。
+  セルの中身を [code: \[join-left\]] か [code: \[join-up\]] だけにすると、左か上のセルと結合します（後の節）。
 = [strong: [code: ```]]
   コードブロックの始まりと終わりの行です。
   始まりの行に言語の名前（[code: toml] など）を書くと、HTML で構文に応じて色分けします。
@@ -133,7 +134,7 @@
   別のファイルの [code: @set] の変数を、名前を付けて取り込みます。
   取り込んだ変数は [code: 名前.変数] で参照します。
   パスの拡張子が [code: .emet] なら、関数を書くファイルの関数を取り込みます（付録J）。
-  [code: *] と [code: as] と名前は省けません。[code: *] のない形はエラーで、[code: golem fmt] が [code: * as] の形に書き換えます。
+  [code: *] と [code: as] と名前は省けません。[code: *] のない形はエラーで、[code: golem migrate] が [code: * as] の形に書き換えます。
   パスはプロジェクトのフォルダからの相対パスで書きます。
   例：[code: @import common/values.gm * as values]
 = [strong: [code: @import パス { 名前, … }]]
@@ -179,8 +180,11 @@
   - [code: width]：図版の行の方向の長さ（横組みでは幅、縦組みでは高さ）です。[code: 12zw]、[code: 40mm] のような寸法か、[code: 50%] のような行長に対する割合で書きます。[code: wrap] を書くときは省けません。回り込ませない図版では省け、省けば行長になります。
   - [code: rotate]：[code: true] を書くと、図版とキャプションを一緒に 90 度回し、一ページに置きます。省けば [code: false] です。PDF でだけ有効で、[code: wrap] とは一緒に書けません。
   - [code: outline]：[code: style.toml] の [code: \[outlines\]] の輪郭の名前です。本文を、四角でなく、その輪郭に沿って回り込ませます。[code: wrap] と一緒に書きます。PDF でだけ有効です。
-  - [code: caption-position]：キャプションを置く側です。[code: above]（画像の前）、[code: below]（画像の後）、[code: side]（画像の横）のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: below] です。
-  - [code: caption-align]：キャプションの行の揃えです。[code: start]、[code: center]、[code: end] のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: start] です。
+  - [code: caption-position]：画像の前は [code: FigureCaptionPosition.Above]、画像の後は [code: FigureCaptionPosition.Below]、画像の横は [code: FigureCaptionPosition.Side] です。省けば [code: \[figures\]] の値を使い、それも無ければ画像の後に置きます。
+  - [code: caption-align]：キャプションの行を始め、中央、終わりに揃えるには、順に [code: FigureCaptionAlign.Start]、[code: FigureCaptionAlign.Center]、[code: FigureCaptionAlign.End] を指定します。省けば [code: \[figures\]] の値を使います。それも無ければ、[code: FigureCaptionPosition.Above] と [code: FigureCaptionPosition.Below] のキャプションは中央に、[code: FigureCaptionPosition.Side] のキャプションは始めに揃えます。
+  - [code: align]：図版の画像を置く揃えです。[code: start]、[code: center]、[code: end] のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: start] です。
+  - [code: space-before]：図版の前に空ける空きです。省けば [code: \[figures\]] の値、それも無ければ [code: 0] です。
+  - [code: space-after]：図版の後に空ける空きです。省けば [code: \[figures\]] の値、それも無ければ [code: 0] です。
   - [code: split]：画像を行の送りの方向に等分する数です。2 以上の整数で書き、部分を順に段やページに置きます。PDF でだけ有効で、[code: wrap]、[code: rotate]、[code: spread]、[code: extent] とは一緒に書けません。
   - [code: extent]：[code: trim] か [code: bleed] を書くと、図版を本文の無い一ページに置き、ページの仕上がりか塗り足しまでを覆います。PDF でだけ有効です。
   - [code: spread]：[code: true] を書くと、図版を見開きの二ページに置き、二ページを覆います。省けば [code: false] です。PDF でだけ有効です。[code: extent] と [code: spread] は、[code: wrap]、[code: rotate]、[code: width] とは一緒に書けません。
@@ -215,7 +219,7 @@
   本体の段落に段落スタイルを付けます。
   インデントのない次の行に書いた一つのブロックか、次の行から空白二つで字下げしたブロックか、[code: :::] だけの行で囲んだブロックが本体です。
   段落の本体には箇条書きなども置け、箇条書きの中の段落にも付きます。
-  本体が表一つの場合は表のスタイル、パス一つの場合は線のスタイルを付けます。
+  本体が表一つの場合と、関数やプラグインのブロックコマンドが表一つだけを返す場合は表のスタイル、パス一つの場合は線のスタイルを付けます。
   コードブロックと見出しには付きません。
   コードブロックの段落スタイル [code: code] は付けられません。
 = [strong: [code: @note 名前]]
@@ -238,7 +242,7 @@
   [code: d] は必須で、[code: unit] の既定は [code: mm]、[code: x-from] の既定は [code: left] です。
   前の行の [code: @style] に、[code: \[line-styles\]] の線のスタイルの名前を書きます。[code: @style] が無ければ何も描かず、警告（G02322）を出します。
   PDF では、[code: @frame] と同じく直前の段落の最後の行があるページに引きます。HTML と EPUB とプレーンテキストには何も書きません。
-= [strong: [code: @master 名前]]
+= [strong: [code: @master :special]]
   それより後に最初の行を置くページから、[code: style.toml] の [code: \[masters.名前\]] のマスターページを使います（付録C）。
   ページは分けません。書いたページから変えるときは、前に [code: @page-break] を書きます。
   そのファイルの終わりまで適用され、次のファイルには及びません。
@@ -249,14 +253,14 @@
   行数は 0 以上の整数です。0 だけなら行アキを作らず、情報（G02254）を出します。
   PDF でページ（段）の先頭に来た行アキは捨てられます。
   リストの項目や図版のキャプションの中には書けません。
-= [strong: [code: ---]]、[strong: [code: @separator 名前]]
-  独立した行の [code: ---] は、名前が [code: default] の区切りです。別の名前は [code: @separator 名前] で選びます。
+= [strong: [code: ---]]、[strong: [code: @separator :scene]]
+  独立した行の [code: ---] は、名前が [code: default] の区切りです。別の名前は [code: @separator :scene] で選びます。
   見た目は [code: style.toml] の [code: \[separators.名前\]] で決めます（付録C）。定義のない [code: default] は一行アキです。
   原稿の文字として三つのハイフンを書くときは [code: \---] とします。
   区切りは文書の最上位に置き、リストの項目やキャプション、[code: @style] の本体には書けません。
 = [strong: [code: @page-break]]
   次のページから続けます（改ページ）。
-  [code: @page-break recto] は次の奇数ページから（改丁）、[code: @page-break verso] は次の偶数ページから続けます。
+  [code: @page-break BreakKind.BreakRecto] は次の奇数ページから（改丁）、[code: @page-break BreakKind.BreakVerso] は次の偶数ページから続けます。
   リストの項目や図版のキャプションの中には書けません。
 = [strong: [code: @column-break]]
   段組みの版面で、次の段から続けます（改段）。
@@ -302,8 +306,8 @@
 
 ```
 @manifest paragraph-separator=line
-@style-def paragraph letter based-on=body indent=2zw
-@style-def regex body pattern="\\d+" style=bold
+@style-def paragraph :letter based-on=:body indent=2zw
+@style-def regex :body pattern="\\d+" style=:bold
 @hyphenation-exceptions en ta-ble pro-ject
 ```
 
@@ -337,7 +341,7 @@
   キャプションには [code: \[code: ...\]] のようなインラインの要素を書けます。
   キャプションを付けたコードブロックにはリスト番号が、表には表番号（[code: 表{chapter}-{n}]）が振られます。
   表のキャプションは、[code: style.toml] の [code: \[tables\]] の [code: caption-position] で、表の上か下に置きます（付録C）。
-  ほかのブロックに付けるとエラー（G02013）、キャプションを書かないとエラー（G02069）になります。
+  ほかのブロックに付けるとエラー（G02013）、キャプションを書かないとエラー（G02170）になります。
 = [strong: [code: @number N]]
   見出しの番号を [code: N] にします。
   後の見出しは [code: N] から続けて数えます。
@@ -379,7 +383,7 @@
 - コマンドの名前の後に、空白で区切って引数を並べます。名前のすぐ後に置く引数が位置引数、[code: キー=値] の形が名前付きの引数（エラーのメッセージではキーワード引数）です。位置引数を先に、名前付きの引数を後に書きます。同じキーの名前付きの引数を二度書くと、エラーになります。
 - 空白を含む値は [code: "…"] で囲みます。中の [code: "] は [code: \\"] と書きます。
 - 引数の値に [code: \[= 式\]] を書くと、式の値を渡せます。
-- [code: *\[式\]] は配列の要素を位置引数に、[code: **\[式\]] は連想配列の要素を名前付きの引数に広げます。[code: \[number-text *\[\[12\]\]\]] は [code: \[number-text \[= 12\]\]] と、[code: \[kenten **\[{shape: "dot"}\]: 語\]] は [code: \[kenten shape="dot": 語\]] と同じです。連想配列の要素は、キーの文字の順に並べます。[code: @manifest]、[code: @style-def]、[code: @style] には書けません。
+- [code: *\[式\]] は配列の要素を位置引数に、[code: **\[式\]] は連想配列の要素を名前付きの引数に広げます。[code: \[number-text *\[\[12\]\]\]] は [code: \[number-text \[= 12\]\]] と、[code: \[kenten **\[{shape: Kenten.Dot}\]: 語\]] は [code: \[kenten shape=Kenten.Dot: 語\]] と同じです。連想配列の要素は、キーの文字の順に並べます。[code: @manifest]、[code: @style-def]、[code: @style] には書けません。
 - 名前や決まった語を書く引数（[code: @page-break] の [code: recto]、[code: @label] のラベルなど）には、同じ字の [code: "…"] も書けます。
 - [code: :] の後が、コマンドがかかる本文です。エラーのメッセージでは、この部分を「散文スロット」と呼びます（「[ref-title inline-commands]」、[ref-page inline-commands] ページ）。[code: cites] のように本文をいくつも取るコマンドでは、[code: \|] で区切ります。
 - 本文の中には、ほかのコマンドを入れられます。
@@ -402,21 +406,23 @@
   空白でない位置で改めた行の行末には、改行の印を、細い線の小さな矢印として淡く描きます（付録C）。
   HTML と EPUB では [code: <code>] の要素になります。
   中身は本文なので、[code: \[]、[code: \]]、[code: \|] はバックスラッシュでエスケープします。
-= [strong: [code: \[style 名前: 語\]]]
+= [strong: [code: \[style :strong: 語\]]]
   [code: style.toml] で定義した文字スタイルを付けます。
-  [code: \[strong: 語\]] は [code: \[style strong: 語\]] と同じ意味です。
-= [strong: [code: \[color 名前: 語\]]]
+  [code: \[strong: 語\]] は [code: \[style :strong: 語\]] と同じ意味です。
+= [strong: [code: \[color :accent: 語\]]]
   [code: style.toml] の [code: \[color.swatches\]] で名前を付けた色を付けます。
 = [strong: [code: \[kenten: 語\]]]
   圏点を打ちます。
   [code: shape=] で形を選べます。
-  形は [code: sesame]（ゴマ）、[code: open-sesame]（白ゴマ）、[code: dot]（小さい黒丸）、[code: open-dot]（小さい白丸）、[code: circle]（大きい黒丸）、[code: open-circle]（大きい白丸）、[code: double-circle]（蛇の目）、[code: open-double-circle]（二重丸）、[code: triangle]（黒三角）、[code: open-triangle]（白三角）のどれかで、省くと [code: style.toml] の [code: \[composition\]] の [code: kenten] になります。
+  [code: Kenten.Sesame]（ゴマ）、[code: Kenten.OpenSesame]（白ゴマ）、[code: Kenten.Dot]（小さい黒丸）、[code: Kenten.OpenDot]（小さい白丸）、[code: Kenten.Circle]（大きい黒丸）、[code: Kenten.OpenCircle]（大きい白丸）、[code: Kenten.DoubleCircle]（蛇の目）、[code: Kenten.OpenDoubleCircle]（二重丸）、[code: Kenten.Triangle]（黒三角）、[code: Kenten.OpenTriangle]（白三角）のいずれかを指定します。
+  省くと [code: style.toml] の [code: \[composition\]] の [code: kenten] を使います。
+  従来の原稿にある [code: shape=dot] などの指定も同じ形で組みます。
   句読点や括弧などの約物と空白には、圏点の中でも圏点を打ちません。
   PDF では、本文の和文のフォントにある圏点の字を使います。
 = [strong: [code: \[tcy: 文字\]]]
   縦組みで、短い文字列を横に並べて一字分の幅に組みます（縦中横）。
   外側は和文一字として扱い、既定では前後の和文との間に四分アキを足しません。
-  数の縦中横と糖衣構文も同じで、明示した字間とアキは保ちます。
+  数の縦中横も同じで、明示した字間とアキは保ちます。
   中には文字だけを書けます。
 = [strong: [code: \[upright: 文字\]]]
   縦組みで、欧文を一字ずつ回転せずに並べます。
@@ -443,20 +449,15 @@
   読みには文字と [code: \[kenten\]] だけを書けます。
   ルビの中にルビは入れられません。
   [code: /] は、親文字にも読みにも、そのまま書けます。
-  以前の版の [code: \[ruby: 親文字\|読み\]] はエラーになり、[code: golem fmt] で書き換えられます。
-= [strong: [code: ##数##]]
-  [code: \[number-text 数\]] と同じです。
-  [code: ##] と [code: ##] のあいだには算用数字を書き、小数点を一つだけ使えます。
-  [code: ##0.10:tcy##] は [code: \[number-text 0.10 style=tcy\]] と同じです。
-  [code: \[code: ...\]] の中では、書いたとおりの文字になります。
+  以前の版の [code: \[ruby: 親文字\|読み\]] はエラーになり、[code: golem migrate] で書き換えられます。
 = [strong: [code: \[number-text 数\]]]
   書き方を決めていない数です。
   横組みでは算用数字に、縦組みでは [code: style=] か [code: style.toml] の [code: \[numbers\]] で選んだ表記になります。
-  [code: style=] には [code: kanji]（十）、[code: kanji-digits]（一〇）、[code: tcy]（縦中横の 10）を書けます。
+  [code: style=] には [code: NumberStyle.Kanji]（十）、[code: NumberStyle.KanjiDigits]（一〇）、[code: NumberStyle.TateChuYoko]（縦中横の 10）を書けます。
   自然数、整数、有理数を渡せます。
   [code: 0.10] と [code: 0.1] は同じ値と「0.1」の表記になり、文字列は数値に変換しません。
   整数でない値は、有限小数は正確に、循環小数は有効数字 17 桁に丸めて、算用数字で出します。
-  [code: style=tcy] では、正規化した表記全体を縦中横にします。
+  [code: style=NumberStyle.TateChuYoko] では、正規化した表記全体を縦中横にします。
   [code: \[number-text -3\]] のように、負の数も書けます。
 = [strong: [code: \[note: 注の本文\]]]
   脚注です。
@@ -489,22 +490,47 @@
 = [strong: [code: \[ivs "U+E0100": 葛\]]]
   一文字に Unicode 異体字セレクタを付けます。
   PDF では使う書体にその組が必要です。
-= [strong: [code: \[cid 1234 font="body" collection="Adobe-Japan1": 葛\]]]
+= [strong: [code: \[cid 1234 font=:body collection="Adobe-Japan1": 葛\]]]
   PDF で指定したフォントの役割と集合から字形を選びます。
   PDF のテキスト抽出と、HTML、EPUB、プレーンテキストでは、スロットの文字を使います。
-= [strong: [code: \[ot-features "smcp,-liga": office\]]]
+= [strong: [code: \[ot-features \[= \[Feature.Enable(FontTag.Tag("smcp"))\]\]: office\]]]
   指定した範囲の OpenType の機能を変えます。
-  指定はコンマで区切ります。
-  たとえば [code: ss03] はスタイルセット、[code: salt=2] は代替字形、[code: swsh=2] はスウォッシュを選びます。
-= [strong: [code: \[font-axes axes="wght=650": Example\]]]
+  機能のタグは [code: FontTag.Tag("smcp")] のように書きます。
+  タグを [code: Feature.Enable] に渡すと有効にし、[code: Feature.Disable] に渡すと無効にします。
+  [code: Feature.Select(FontTag.Tag("salt"), 2)] は代替字形の番号を選びます。
+  [code: ss03] はスタイルセット、[code: swsh] はスウォッシュのタグです。
+  従来の原稿にある [code: \[ot-features "smcp,-liga": office\]] も使えます。
+= [strong: [code: \[font-axes axes=\[= \[\[FontTag.Tag("wght"), 650\]\]\]: Example\]]]
   指定した範囲の可変フォントの座標を変えます。
-  インスタンスは [code: instance="Semibold"]、軸は [code: axes="wght=650,opsz=12"] のように指定します。
+  インスタンスは [code: instance="Semibold"] のように、フォントに収録されている名前を文字列で指定します。
+  [code: axes=] には、軸タグと座標を組にした配列を並べます。
+  たとえば [code: FontTag.Tag("opsz")] と [code: 12] の組は、オプティカルサイズを 12 に指定します。
+= [strong: [code: \[outline: 本文\]]]
+  指定した文字を、PDF と閲覧用 PDF で輪郭のパスとして描きます。
+  アウトライン化した文字も検索やコピーに使えます。
+  カラーグリフやビットマップグリフは輪郭のパスにできないので、警告（G08128）を出して、命令を書かないときと同じように描きます。
+  HTML、EPUB、プレーンテキストは、スロットの本文を出力します。
 = [strong: [code: \[fill\]]]
   行の中で伸びる空きを置き、行の余りをその位置に配ります。
   [code: 本文\[fill\]署名] は署名を行末（縦組みでは地）に寄せ、[code: \[fill\]中央\[fill\]] は語句を行の中央に置きます。
   [code: \[fill\]] の前後では行を分けません。
   引数を書くとエラー（G02301）、本文を書くとエラー（G02038）になります。
   HTML と EPUB とプレーンテキストでは、一つの空白になります。
+= [strong: [code: \[br\]]]
+  表のセルの中で行を改めます（[code: \| 東京都千代田区\[br\]千代田1-1 \|]）。
+  セルの中の、コマンドの外にだけ書けます。
+  段落の中か、セルの中のコマンドの中に書くとエラー（G02186）になります。
+  段落の中の改行は、行末の [code: \\] で書きます。
+  セルの始まりか終わりの [code: \[br\]] と、続けて書いた [code: \[br\]] の二つ目以降は、中身のない行を作るのでエラー（G02057）になります。
+  HTML と EPUB では改行に、プレーンテキストでは一つの空白になります。
+= [strong: [code: \[join-left\]]]、[strong: [code: \[join-up\]]]
+  表のセルの中身をこのコマンドだけにすると、そのセルを、[code: \[join-left\]] は左のセルと、[code: \[join-up\]] は上のセルと結合します。
+  結合したセルの中身は、左上のセルの中身です。
+  結合したセルの形が長方形にならないと、エラー（G02185）になり、その表は結合なしで組まれます。
+  最初の列の [code: \[join-left\]] と、見出しの行と本体の最初の行の [code: \[join-up\]] も同じです。
+  セルの外か、ほかの中身と一緒に書くとエラー（G02184）になります。
+  HTML と EPUB では、セルの [code: colspan] と [code: rowspan] になります。
+  プレーンテキストと Markdown では、左上のほかのセルが空のセルになります。
 = [strong: [code: \[distribute 幅: 語句\]]]
   語句を幅の長さに均等に割り付けます（[code: \[distribute 5zw: 東京都\]]）。
   幅は [code: 5zw] や [code: 30mm] のような寸法で書きます。
@@ -526,6 +552,14 @@
   タグは [code: en]、[code: en-US] のような言語のタグで、一つだけ書きます。
   入れ子にでき、内側の指定が勝ちます。
   タグがないか二つ以上あるとエラー（G02131）、タグの形が誤っているとエラー（G02132）になります。
+= [strong: [code: \[q: 文\]]]
+  文を引用符で囲みます。
+  引用符は、その位置の言語と入れ子の深さで選びます。
+  日本語では外側から「」、『』、ほかの言語では “”、‘’ です。
+  [code: \[q "〝〟": 文\]] のように、開きと閉じの二つの字を一つの文字列で書くと、その引用符で囲みます。
+  和文の括弧に当たらない字も、PDF では開きを始め括弧、閉じを終わり括弧として組みます。
+  言語ごとの既定は、[code: style.toml] の [code: \[quotes\]] で変えられます。
+  文字列を二つ以上書くかキーワード引数を書くとエラー（G02181）、二つの字でない文字列を書くとエラー（G02182）、文字列を式で書くとエラー（G02116）になります。
 = [strong: [code: \[link "URL": 文字\]]]
   外部の URL へのリンクです。
   URL は引用符で囲み、[code: http://] か [code: https://] で始めます。
@@ -570,13 +604,14 @@
 プラグインのコマンドも、同じ形で呼び出します（第[ref-number plugins]章「[ref-title plugins]」）。
 
 ```
-[ruby とうきょう: 東京]の[kenten shape=dot: 下町][note: 注]。
+[ruby とうきょう: 東京]の
+[kenten shape=Kenten.Dot: 下町][note: 注]。
 図[ref-number fig-new]は[ref-page fig-new]ページにあります。
 ```
 
-PDF と HTML では、この例の一行めのうち、ルビと圏点を次の段落で実際に組んでいます。
+PDF と HTML では、この例のルビと圏点を次の段落で実際に組んでいます。
 
-[ruby とうきょう: 東京]の[kenten shape=dot: 下町]。
+[ruby とうきょう: 東京]の[kenten shape=Kenten.Dot: 下町]。
 
 @nonumber
 ## 式
@@ -623,8 +658,8 @@ PDF と HTML では、この例の一行めのうち、ルビと圏点を次の�
   両端は整数で、[code: n...n + 4] のように加減算の式も書けます。
   [code: @set] で名前に束ねて、[code: @listing] の [code: lines] とコードブロックの [code: highlight] に渡せます。
   範囲は本文に埋め込めず（G02008）、比べられるのは [code: ==] と [code: !=] だけです。
-  始めが終わりより大きい範囲はエラー（G02106）、端が数でないか書かれていない範囲はエラー（G02110）になります。
-  [code: ..] は将来のために取ってあり、書くとエラー（G01100）になります。
+  始めが終わりより大きい範囲はエラー（G02106）、端が書かれていない範囲はエラー（G02110）、端の値が数でない範囲はエラー（G02175）になります。
+  [code: ..] は将来のために取ってあり、書くとエラー（G01103）になります。
 = [strong: 関数]
   [code: round(x, 桁数)]（四捨五入）、[code: fixed(x, 桁数)]（小数点以下の桁をそろえた文字列）、[code: floor]（切り捨て）、[code: ceil]（切り上げ）、[code: abs]（絶対値）、[code: min]、[code: max]、[code: sqrt]（平方根）、[code: len]（文字列の字数か配列の要素の数）、[code: div(a, b)]（整数の割り算）、[code: join(配列, 区切り)]（文字列の配列をつないだ文字列）です。
 
@@ -637,7 +672,7 @@ PDF と HTML では、この例の一行めのうち、ルビと圏点を次の�
 - 0 で割る計算はエラー（G02003）に、負の数の平方根はエラー（G02101）になります。
 - [code: round] は正確な値を十進数として四捨五入します。[code: round(2.675, 2)] は 2.68 です。[code: round(x)]、[code: floor]、[code: ceil] は整数を返します。
 - [code: pi] と [code: e] は有効数字 17 桁の値で、[code: \[= pi\]] は「[= pi]」です。[code: sqrt] は、割り切れる平方根は正確な値を、ほかは有効数字 17 桁の値を返します（[code: sqrt(9 / 4)] は 1.5、[code: sqrt(2)] は [= sqrt(2)]）。
-- 整数の絶対値と、分数の分子と分母の絶対値は、2 の 4096 乗未満でなければなりません。[code: round] と [code: fixed] の桁数は 1000 までです。超えるとエラー（G02086）になります。[code: @blank-line 1e1301] のように、負にならない量を語で書いても同じです。
+- 整数の絶対値と、分数の分子と分母の絶対値は、2 の 4096 乗未満でなければなりません。超えるとエラー（G02086）になります。[code: @blank-line 1e1301] のように、負にならない量を語で書いても同じです。[code: round] と [code: fixed] の桁数は 1000 までで、超えるとエラー（G02173）になります。
 - 行数、番号、階層、桁数のように負にならない量（[code: @blank-line]、[code: @need-lines]、[code: @number]、[code: @toc] の [code: depth]、図版の [code: page]、[code: @listing] の [code: lines]、コードブロックの [code: numbers] と [code: highlight]、[code: round] と [code: fixed] の桁数）は、0 以上の整数（自然数）で書きます。[code: 3] のような語でも、[code: \[= n - 1\]] のような式でも書けます。負の数はエラー（G02103）に、整数でない数はエラー（G02104）になります。[code: 2.0] や [code: \[= 4 / 2\]] のように値が整数なら使えます。[code: @listing] の [code: lines] とコードブロックの [code: highlight] の範囲の両端を式で書くときは、[code: lines=\[= n...n + 4\]] のように範囲を書きます。
 - [code: \[number-text ...\]] へ渡す有理数は、約分後の分子が -2 の 63 乗以上、2 の 63 乗未満、分母が 1 以上、2 の 63 乗未満に限ります。[code: @number] に渡せる整数は、0 以上、2 の 63 乗未満です。範囲の外の数はエラー（G02091）になります。本文に埋め込む [code: \[= ...\]] の値には、この範囲は関係しません。
 - 数を本文に埋め込むときは、指数を使わず位取りで書き、桁区切りと末尾の 0 を付けません（[code: \[= 10 / 2\]] は「5」）。
@@ -675,7 +710,6 @@ PDF と HTML では、この例も次の段落で実際に組んでいます。
 - 角括弧の中の本文の [code: \]] と [code: \|]（[code: \\\]]、[code: \\\|]）。
 - 段落の行頭の [code: #]、[code: -]、[code: +]、[code: =]、[code: @]、[code: \|]（[code: \\#] など）。
 - 本文の [code: \%%]（[code: \\\%%]）。
-- 本文の、直後に算用数字が続く [code: ##]（[code: \\##1##]）。
 - [code: \\] そのもの（[code: \\\\]）。行末の [code: \\] は強制改行になるので、本文の [code: \\] を行末に置くときも [code: \\\\] と書きます。
 - 行末に残したい半角の空白（[code: \\\ ]）。ただし、[code: verse] の段落の行頭と行末では残らず、お知らせ（G02064、G02079）が出ます。
 

@@ -27,6 +27,7 @@ library
     , golem-bibliography
     , golem-doc
     , golem-length
+    , golem-math
     , golem-numerals
     , golem-syntax
     , golem-unicode
@@ -52,6 +53,7 @@ test-suite golem-html-test
     , golem-numerals
     , golem-syntax
     , golem-test-support
+    , golem-unicode
     , hedgehog       >=1.4 && <1.6
     , tasty          >=1.4 && <1.6
     , tasty-hedgehog >=1.4 && <1.5

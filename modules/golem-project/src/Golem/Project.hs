@@ -10,6 +10,7 @@ module Golem.Project
     loadProjectWithImportDeclaration,
     loadProjectSources,
     styleFileId,
+    sourceInfoOf,
     projectBodyFrames,
     projectChapterSites,
     module Golem.Project.Manifest,
@@ -29,10 +30,10 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (parse)
+import Golem.Parser (ParserOptions (..), parse, parseAstWith)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
-import Golem.Parser.Lower (lower)
+import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), checkText, readSourceFile, readTomlFile)
 import Golem.Parser.SourceSettings (SourceSettings)
 import Golem.Project.Files
@@ -137,7 +138,7 @@ The caller owns the root settings and need not read any manifest.
 -}
 loadProjectSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> FileTable -> FileId -> Text -> Manifest -> IO (Either ProjectFailure Project)
 loadProjectSources declareImport files overlay root ft0 rootFid settingsText manifest = do
-  loaded <- loadSources declareImport files overlay rootFid ft0 manifest
+  loaded <- loadSources declareImport files overlay rootFid settingsText ft0 manifest
   pure $ case loaded of
     Left (ds, infos) -> Left (ProjectFailure ds infos)
     Right (ft, chapters, sources, graph, settings) ->
@@ -159,7 +160,7 @@ loadProjectSources declareImport files overlay root ft0 rootFid settingsText man
         cycles -> Left (ProjectFailure (map (cycleDiagnostic ft) cycles) (Map.map sourceInfoOf sources))
 
 sourceInfoOf :: SourceFile -> SourceInfo
-sourceInfoOf sf = SourceInfo (sfPath sf) (mkLineIndex (sfText sf))
+sourceInfoOf sf = SourceInfo (sfPath sf) (mkLineIndex (concealedSource (FileId 0) (sfCst sf) (sfText sf)))
 
 cycleDiagnostic :: FileTable -> NonEmpty (FileId, ImportSite) -> Diagnostic
 cycleDiagnostic ft path@((_, s0) :| _) =
@@ -205,10 +206,10 @@ caseDiagnostic sp (later, earlier) = diagnostic "G03004" Error sp (T.pack ("大�
 writtenPath :: FilePath -> FilePath
 writtenPath p = fromRight p (normalizeRelative p)
 
-loadSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
-loadSources declareImport files overlay mfid ft0 manifest = do
-  -- chapters first, in manifest order
-  r <- foldM addChapter (Right (ft0, [], Seen Map.empty Map.empty, Map.empty, Map.empty)) (zip (chapterFiles (manifestChapters manifest)) (chapterNumberings (manifestChapters manifest)))
+loadSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> Text -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
+loadSources declareImport files overlay mfid mtext ft0 manifest = do
+  -- chapters first, in manifest order, each with where its path is written (root ADR 0609)
+  r <- foldM addChapter (Right (ft0, [], Seen Map.empty Map.empty, Map.empty, Map.empty)) (zip3 (chapterFiles (manifestChapters manifest)) (chapterNumberings (manifestChapters manifest)) (chapterSites mfid mtext <> repeat manifestSpan))
   case r of
     Left ds -> pure (Left (ds, Map.empty))
     Right (ft1, chapters, seen, chapterSettings, _) -> do
@@ -223,21 +224,21 @@ loadSources declareImport files overlay mfid ft0 manifest = do
   where
     manifestSpan = mkSpan mfid 0 0
     baseSettings = manifestSource manifest
-    addChapter acc ((p, master, edits), numbering) = case acc of
+    addChapter acc ((p, master, edits), numbering, site) = case acc of
       Left ds -> pure (Left ds)
       Right (ft, chs, seen, settings, numberings) -> do
         res <- filesResolve files p
         pure $ case res of
-          Left e -> Left [pathDiagnostic manifestSpan p e]
+          Left e -> Left [pathDiagnostic site p e]
           Right rel -> case caseCollision seen (writtenPath p) rel of
-            Just c -> Left [caseDiagnostic manifestSpan c]
+            Just c -> Left [caseDiagnostic site c]
             Nothing ->
               let (fid, ft') = registerFile rel ft
                   own = applyEdits edits baseSettings
                in case (Map.lookup fid settings, Map.lookup fid numberings) of
                     (Just earlier, _)
                       | earlier /= own ->
-                          Left [diagnostic "G03001" Error manifestSpan (T.pack ("同じファイルを [source] の設定を変えて章に二度並べています: " <> rel))]
+                          Left [diagnostic "G03139" Error site (T.pack ("同じファイルを [source] の設定を変えて章に二度並べています: " <> rel))]
                     -- the pages of a file are of one section: the two entries must agree (G03123, docs/adr/0260)
                     (_, Just earlier)
                       | not (sameNumbering earlier numbering) ->
@@ -256,15 +257,22 @@ loadSources declareImport files overlay mfid ft0 manifest = do
           -- an unsaved buffer is checked but not stopped (golem-parser ADR 0009)
           content <- case Map.lookup path overlay of
             Just t -> pure (Right (t, checkText fid t))
-            Nothing -> fmap (,[]) . readSourceFile fid path <$> filesRead files path
+            Nothing -> do
+              bytes <- filesRead files path
+              let safeReadSources failure =
+                    let text = TE.decodeUtf8Lenient bytes
+                        (cst, _) = parse fid text
+                        info = SourceInfo path (mkLineIndex (concealedSource fid cst text))
+                     in failure {rfSources = Map.insert fid info (rfSources failure)}
+              pure (fmap (,[]) (first safeReadSources (readSourceFile fid path bytes)))
           -- the sources read so far and this one, where the errors point (ADR 0006)
           let known = Map.map sourceInfoOf sources
           case content of
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
             Right (txt, readDiags) -> do
-              let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex txt)) known))
-                  (cst, synDiags) = fmap (readDiags <>) (parse fid txt)
-                  ast = lower fid cst
+              let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
+                  (ast, cst, synDiags0) = parseAstWith (ParserOptions (manifestSyntaxMath manifest)) fid txt
+                  synDiags = readDiags <> synDiags0
                   sites = map (>>= declareImport) (importsOf ast)
                   bad = lefts sites
                   goods = rights sites

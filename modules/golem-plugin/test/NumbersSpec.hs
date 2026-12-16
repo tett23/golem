@@ -180,7 +180,7 @@ pluginNumberTests =
               TList [ver, f, TList [TList [s, l, g, _]]] -> pure (TList [ver, f, TList [TList [s, l, g, body]]])
               other -> assertFailure (show other)
             p <- answering (cbor (TList [docT, TList []]))
-            applyFilter p "upper" doc @?= Left (NonFiniteFloat v)
+            applyFilter p "upper" (mkSpan (FileId 0) 0 0) doc @?= Left (NonFiniteFloat v)
         )
         nonFinite,
     -- the audit of 2026-10-28, F-02 and F-09: the decoder rejects what the
@@ -197,7 +197,7 @@ pluginNumberTests =
       mapM_
         ( \(name, v) -> do
             callCommand p name [] [] callSpan @?= Left (NonFiniteFloat v)
-            applyFilter p name doc @?= Left (NonFiniteFloat v)
+            applyFilter p name (mkSpan (FileId 0) 0 0) doc @?= Left (NonFiniteFloat v)
         )
         [("nan", "NaN"), ("inf", "Infinity"), ("ninf", "-Infinity")]
   ]

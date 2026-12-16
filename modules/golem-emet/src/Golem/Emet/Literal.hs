@@ -55,7 +55,7 @@ negateValue v = case numberOf v of
 
 {- | The character of a character literal between its quotes, with its
 escape resolved. An escape that is no scalar value is reported by the
-reading of the file (E01100); here it becomes U+FFFD.
+reading of the file (E01104); here it becomes U+FFFD.
 -}
 charValue :: Text -> Char
 charValue t = case T.unpack (stringValue t) of
@@ -64,7 +64,7 @@ charValue t = case T.unpack (stringValue t) of
 
 {- | The text of a string literal between its quotes, with the escapes
 resolved. An escape that is no scalar value is left out; the reading of
-the file reports it (E01100).
+the file reports it (E01104).
 -}
 stringValue :: Text -> Text
 stringValue = T.pack . go . T.unpack

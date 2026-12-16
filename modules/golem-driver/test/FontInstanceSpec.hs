@@ -72,6 +72,13 @@ tests =
         pdf <- miniPdf realProvider False style source [("fonts/serif.ttf", serif)]
         programs <- filter isSfnt <$> inflateAll pdf
         length programs @?= 3,
+      testCase "root ADR 0582 I3, A2: a code caption can request an inline font instance" $ do
+        serif <- serifBytes
+        let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n\n[fonts.code]\nlatin = \"fonts/serif.ttf\"\n"
+            source = "Plain text.\n\n@nonumber\n@caption [font-axes axes=\"wght=650\": Caption]\n```text\ncode\n```\n"
+        pdf <- miniPdf realProvider False style source [("fonts/serif.ttf", serif)]
+        programs <- filter isSfnt <$> inflateAll pdf
+        length programs @?= 2,
       testCase "root ADR 0582 I5, A3: invalid inline settings agree in check, build, and preflight" $ do
         serif <- serifBytes
         let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n"

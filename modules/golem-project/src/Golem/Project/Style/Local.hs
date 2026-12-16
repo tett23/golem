@@ -30,7 +30,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Manifest (codedMessage, maxNaturalInt)
+import Golem.Project.Manifest (maxNaturalInt, messageCode)
 import Golem.Project.Style.Checks
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
@@ -80,9 +80,11 @@ gradientStyleKeys :: [Text]
 gradientStyleKeys = map fst gradientFields
 
 {- | Expand the comma-separated arguments into the same shape as style.toml.
-Each error carries the written key, if it can be identified.
+Each error carries its code, the code of its cause of style.toml (root ADR
+0547, 'schemaCauseCode'), and the written key, if it can be identified; a
+stop not written as position:name is G03006.
 -}
-localGradientDef :: [(Text, LocalValue)] -> Either [(Text, Text)] GradientDef
+localGradientDef :: [(Text, LocalValue)] -> Either [(Text, Text, Text)] GradientDef
 localGradientDef kvs = do
   fields <- traverse field kvs
   case runMatcher (fromValue (Table (table fields))) of
@@ -101,24 +103,31 @@ localGradientDef kvs = do
         | [(value, "")] <- readSigned readFloat (T.unpack (T.strip position)),
           not (T.null (T.strip color)) ->
             Right (Table (table [("at", Double value), ("color", Text (T.strip color))]))
-      _ -> Left [("stops", "停止点は 0:色名,1:色名 のように書きます")]
+      _ -> Left [("G03006", "stops", "停止点は 0:色名,1:色名 のように書きます")]
     parts = map T.strip . T.splitOn "," . raw
     raw = \case
       LocalString t -> t
       LocalWord t -> t
-    message (MatchMessage _ path msg) =
-      (case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
+    message (MatchMessage _ path coded) =
+      let (code, msg) = messageCode "G03006" coded
+       in (code, case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
 
 {- | The keys of one @style-def as a TOML table, read with the 'FromValue'
 of style.toml: a string is a string, the words true and false are
 booleans, a word of digits (with a leading -) is an integer, any other
 word is a string. Errors are (code, message): G03021 for the keys of
-kerning, tracking and baseline shift (docs/adr/0020), G03006 for the others.
+kerning, tracking and baseline shift (docs/adr/0020), the code of the
+cause of the others (root ADR 0547, 'messageCode'), G03006 otherwise.
+regex-styles is a key @style-def paragraph does not have, G03136 as
+another unknown key: the regex styles of a file are @style-def regex
+(docs/adr ADR 0015, root ADR 0547).
 -}
 localStyleDef :: StyleKind -> [(Text, LocalValue)] -> Either [(Text, Text)] (Either CharStyleDef ParaStyleDef)
 localStyleDef kind kvs = case kind of
   CharacterKind -> Left <$> readLocal kvs
-  ParagraphKind -> Right <$> readLocal kvs
+  ParagraphKind
+    | any ((== "regex-styles") . fst) kvs -> Left [("G03136", "知らないキーです: regex-styles。正規表現スタイルは @style-def regex で書きます")]
+    | otherwise -> Right <$> readLocal kvs
 
 -- | Read @style-def with the declarations loaded from style.toml (ADR 0346).
 localStyleDefWithValues :: Style -> StyleKind -> [(Text, LocalValue)] -> Either [(Text, Text)] (Either CharStyleDef ParaStyleDef)
@@ -198,9 +207,11 @@ layoutValueNames style kind key =
   where
     prefix = case kind of CharacterKind -> "character-styles"; ParagraphKind -> "paragraph-styles"
 
--- | The keys of one @style-def regex (docs/adr ADR 0015), read as a regex style of style.toml.
-localRegexStyleDef :: [(Text, LocalValue)] -> Either [Text] RegexStyleDef
-localRegexStyleDef = either (Left . map snd) Right . readLocal
+{- | The keys of one @style-def regex (docs/adr ADR 0015), read as a regex
+style of style.toml; each error with its code (root ADR 0547).
+-}
+localRegexStyleDef :: [(Text, LocalValue)] -> Either [(Text, Text)] RegexStyleDef
+localRegexStyleDef = readLocal
 
 readLocal :: (FromValue a) => [(Text, LocalValue)] -> Either [(Text, Text)] a
 readLocal kvs = run (Table (table [(k, value k v) | (k, v) <- kvs]))
@@ -212,8 +223,8 @@ readLocal kvs = run (Table (table [(k, value k v) | (k, v) <- kvs]))
       Success ws _ -> Left (map message ws)
     -- a negative number at a natural key is G02103 (docs/adr ADR 0102, docs/adr/0261)
     message (MatchMessage _ path coded) =
-      let (own, msg) = codedMessage coded
-       in (fromMaybe (if msg == "integer out of range for Natural" then "G02103" else codeOf path) own, schemaMessage path msg)
+      let (code, msg) = messageCode (codeOf path) coded
+       in (if msg == "integer out of range for Natural" then "G02103" else code, schemaMessage path msg)
     codeOf = \case
       ScopeKey k : _ | k `elem` featureKeys -> "G03021"
       -- an element of features that does not read (docs/adr/0268)
@@ -258,7 +269,7 @@ checkLocalStyles :: Style -> LocalStyles -> [(Text, Text, Text)]
 checkLocalStyles s ls =
   let base = checksOf s
       -- the indents of table, as written (golem-driver ADR 0043, docs/adr/0367)
-      indents = [("G03006", n, captionIndentMessage n k) | (n, k) <- captionIndentKeys (lsParaStyles ls)]
+      indents = [("G03144", n, captionIndentMessage n k) | (n, k) <- captionIndentKeys (lsParaStyles ls)]
    in nub (indents <> [c | c <- checksOf (withLocalStyles s ls {lsRegexStyles = Map.empty}), c `notElem` base])
   where
     -- the paths are of style.toml; the errors of a file are at its @style-def

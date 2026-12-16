@@ -2,13 +2,18 @@
 module Main (main) where
 
 import AozoraImport qualified
-import Control.Exception (IOException, bracketOnError, finally, try)
+import Control.Exception (IOException, SomeException, bracketOnError, evaluate, finally, try)
 import Control.Monad (forM_, unless, when)
+import Data.Aeson qualified as J
+import Data.Aeson.Types (parseMaybe)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit, isSpace, toLower)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
-import Data.Either (partitionEithers, rights)
+import Data.Either (fromRight, partitionEithers, rights)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
@@ -20,6 +25,10 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
+import Golem.Cli.Cover (CoverOutput (..), coverCommand)
+import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
+import Golem.Cli.Migrate (listRules, migrateCommand)
+import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
@@ -32,12 +41,13 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverrides, preprocess)
+import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
-import Golem.Parser (parseAst, parseFile)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parseAst, parseFile)
 import Golem.Parser.CST (pretty)
+import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
@@ -51,16 +61,17 @@ import Golem.Project.Style.Types (Composition (..), KinsokuChoice (..), KinsokuS
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.ShowTree (showTree)
+import MarkdownImport qualified
 import Options.Applicative
 import Options.Applicative.Extra (helperWith)
 import Repl qualified
 import Specimen qualified
 import Stats (printStats)
-import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute, removeFile, renameFile)
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, getCurrentDirectory, makeAbsolute, pathIsSymbolicLink, removeFile, renameFile)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
-import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdout, utf8)
+import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdin, stdout, utf8)
 import Text.Printf (printf)
 
 data Format = Human | Json
@@ -69,7 +80,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath)
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath]
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -79,13 +90,16 @@ data Command
   | Inspect FilePath InspectAs
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
+  | Cover FilePath CoverOutput
+  | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
+  | ImportMarkdown FilePath FilePath
   | ImportBibtex FilePath FilePath
   | EmetRepl
   | Lsp
   | Explain [T.Text]
   | Kinsoku (Maybe FilePath) Int Bool
-  | Svg FilePath (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath) Format
+  | Svg FilePath SvgMode Format
 
 main :: IO ()
 main = do
@@ -142,6 +156,13 @@ formatOpt =
     (choice "出力形式" [("human", Human), ("json", Json)])
     (long "format" <> value Human <> metavar "human|json" <> help "診断の出力形式（既定は human）")
 
+ktavBuildOptions :: Parser FontLicenseOptions
+ktavBuildOptions =
+  FontLicenseOptions
+    <$> switch (long "check-font-licenses" <> help "出力するフォントの許諾を ktav で確認する")
+    <*> strOption (long "ktav" <> metavar "PATH" <> value "ktav" <> help "許諾確認に使う ktav の実行ファイル")
+    <*> optional (strOption (long "ktav-state-dir" <> metavar "DIR" <> help "ktav のカタログと取り込み済みフォントの状態ディレクトリ"))
+
 -- | --no-notices: no notice for this run (golem-syntax ADR 0002).
 noNoticesOpt :: Parser Bool
 noNoticesOpt = switch (long "no-notices" <> help "お知らせを表示しない")
@@ -156,11 +177,11 @@ targetOpt :: Parser Target
 targetOpt =
   option
     (eitherReader buildTarget)
-    (long "target" <> metavar "TARGET" <> help "出力の種類または pdf:<名前> を選ぶ（複数指定可）。省くと pdf-screen を除く従来のターゲットを作る。")
+    (long "target" <> metavar "TARGET" <> help "出力の種類または pdf:<名前> を選ぶ（複数指定可）。省くと pdf-screen を除く従来のターゲットを作る。markdown はマニフェストに [targets.markdown] があるときだけ。")
   where
     buildTarget arg
       | "pdf:" `isPrefixOf` arg = TargetNamedPdf <$> namedPdfTarget arg
-      | otherwise = choose "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)] arg
+      | otherwise = choose "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("markdown", TargetMarkdown), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)] arg
 
 preflightTargetOpt :: Parser PdfOutputName
 preflightTargetOpt =
@@ -179,6 +200,15 @@ marksOpt =
     (choice "トンボの形" [("japanese", JapaneseMarks), ("western", WesternMarks), ("none", NoMarks)])
     (long "marks" <> value NoMarks <> metavar "japanese|western|none" <> help "PDF に付けるトンボ（既定は none）")
 
+-- | golem migrate (root ADR 0657): the rules by name, --check, --list and the files.
+migrateOptions :: Parser Command
+migrateOptions =
+  Migrate
+    <$> many (strOption (long "rule" <> metavar "NAME" <> help "当てる規則（何度でも書ける。省くと既定で当てる規則をすべて当てる）"))
+    <*> switch (long "check" <> help "書き換えずに、変わるファイルを示すだけにする")
+    <*> switch (long "list" <> help "規則の一覧を表示する")
+    <*> many (strArgument (metavar "FILE"))
+
 statsDimension :: String -> String -> Parser Integer
 statsDimension optionName description =
   option (eitherReader positive) (long optionName <> metavar "N" <> value 20 <> showDefault <> help description)
@@ -194,7 +224,7 @@ inspectAsOpt =
     (choice "表示の種類" [("cst", AsCst), ("ast", AsAst), ("ir", AsIr), ("cbor", AsCbor)])
     (long "as" <> value AsCst <> metavar "cst|ast|ir|cbor" <> help "表示するもの（既定は cst）")
 
-{- | A diagnostic code documented in docs/diagnostics.md, in any case, put
+{- | A diagnostic code documented in docs/diagnostics/, in any case, put
 into upper case (golem-cli ADR 0005); anything else is the message of the
 error. golem explain checks every code it is given, after the parsing of the
 arguments, so that it reports every bad one (golem-cli ADR 0009).
@@ -244,7 +274,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く"))) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
@@ -260,15 +290,18 @@ commands =
           "プラグインを管理する"
         <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
+        <> cmd "migrate" migrateOptions "原稿の旧記法を今の記法に書き換える"
         <> cmd
           "import"
           ( subparser
               ( commandGroup "コマンド:"
                   <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する"
+                  <> cmd "markdown" markdownOptions "Markdown を Golem 原稿に変換する"
                   <> cmd "bibtex" bibtexOptions "BibTeX の書誌を CSL-JSON に変換する"
               )
           )
           "外部の原稿と書誌を取り込む"
+        <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -279,6 +312,34 @@ commands =
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
+
+data SvgMode
+  = SvgStandalone (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath)
+  | SvgFigure T.Text (Maybe FilePath)
+  | SvgFigures FilePath
+  | SvgInvalid T.Text
+
+svgOptions :: Parser Command
+svgOptions =
+  Svg <$> strArgument (metavar "FILE") <*> modes <*> formatOpt
+  where
+    modes =
+      select
+        <$> optional (strOption (long "figure" <> metavar "LABEL" <> help "指定したラベルの図版を書き出す"))
+        <*> switch (long "figures" <> help "プロジェクトのレイアウト図版をまとめて書き出す")
+        <*> optional (strOption (long "out-dir" <> metavar "DIR" <> help "図版の SVG の出力先ディレクトリ"))
+        <*> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
+        <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
+        <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
+        <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
+        <*> optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
+    select label bulk directory width height entry styleFile output =
+      let standalone = isNothing width && isNothing height && isNothing entry && isNothing styleFile
+       in case (label, bulk, directory) of
+            (Nothing, False, Nothing) -> SvgStandalone width height entry styleFile output
+            (Just name, False, Nothing) | standalone -> SvgFigure name output
+            (Nothing, True, Just dir) | standalone && isNothing output -> SvgFigures dir
+            _ -> SvgInvalid "--figure LABEL [-o FILE] または --figures --out-dir DIR を指定します。単体の図形を出力する引数とは組み合わせられません"
 
 -- | golem kinsoku [PATH] [--schema 1|2] [--snapshot-stdin] (root ADR 0417, root ADR 0675).
 kinsokuOptions :: Parser Command
@@ -294,16 +355,13 @@ bibtexOptions =
     <$> strArgument (metavar "INPUT" <> help "UTF-8 の BibTeX ファイル")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新規の CSL-JSON ファイル")
 
-svgOptions :: Parser Command
-svgOptions =
-  Svg
-    <$> strArgument (metavar "FILE")
-    <*> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
-    <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
-    <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
-    <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
-    <*> optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
-    <*> formatOpt
+coverOptions :: Parser Command
+coverOptions =
+  Cover
+    <$> strArgument (metavar "CONFIG")
+    <*> ( flag' CoverPlanOnly (long "plan" <> help "寸法と加工指定を標準出力に表示する")
+            <|> (CoverFiles <$> strOption (long "output" <> metavar "DIR" <> help "PDF と加工情報を新しいディレクトリに書く"))
+        )
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -312,6 +370,12 @@ aozoraOptions =
     <*> option (choice "原稿の種類" [("verse", Verse), ("prose", Prose)]) (long "mode" <> value Verse <> metavar "verse|prose" <> help "行を保つ韻文か、空行で分ける散文か（既定は verse）")
     <*> strArgument (metavar "INPUT")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿")
+
+markdownOptions :: Parser Command
+markdownOptions =
+  ImportMarkdown
+    <$> strArgument (metavar "INPUT" <> help "Markdown のファイル（- は標準入力）")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿（- は標準出力）")
 
 {- | Puts into Japanese the phrases that optparse-applicative 0.19.0.0
 writes itself (golem-cli ADR 0004). The golden tests of golem-cli catch a
@@ -326,8 +390,7 @@ localize = intercalate "\n" . go . lines
         | Just rest <- stripPrefix "Usage: " l ->
             -- 使い方 is one column wider than Usage, so continued lines move by one
             let (cont, after) = span (" " `isPrefixOf`) ls
-                trim = dropWhileEnd (== ' ')
-             in ("使い方: " <> trim rest) : map ((' ' :) . trim) cont <> go after
+             in dropWhileEnd (== ' ') ("使い方: " <> rest) : map (dropWhileEnd (== ' ') . (' ' :)) cont <> go after
         | otherwise -> line l : go ls
     line l
       | l == "Available options:" = "オプション:"
@@ -344,12 +407,24 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt sourceMap snapshot publication galley
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley timingsArgs
     | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
-    | (True, shown, file) <- galley -> withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file)}) "." (WriteTargets [] False) profile marks quiet verbose
-    | snapshot -> buildSnapshot tgs profile marks quiet verbose fmt sourceMap
-    | otherwise -> withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+    | otherwise ->
+        validateTimingsPath timingsArgs >>= \case
+          Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
+          Right timingsPath ->
+            case (galley, snapshot, approved, stage) of
+              ((True, shown, file), _, _, _) -> withTimings profile timingsPath $ \obs ->
+                withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file), optTimings = obs}) "." (WriteTargets [] False) profile marks quiet verbose
+              (_, True, _, _) -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
+              (_, _, False, Nothing) -> withTimings profile timingsPath $ \obs -> do
+                enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
+                if enabled
+                  then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optTimings = obs})
+                  else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
+              _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules target marks fmt publication
@@ -368,29 +443,98 @@ run = \case
     (infos, ds) <- lintProject profile quiet verbose "."
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
+  Migrate _ _ True _ -> listRules
+  Migrate rules check False files -> migrateCommand putHuman rules check files
+  Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
+  ImportMarkdown input output -> MarkdownImport.run putHuman input output
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code
   Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
-  Svg file width height entry stylePath output format -> svgRun file width height entry stylePath output format
+  Svg file mode format -> svgRun file mode format
 
-svgRun :: FilePath -> Maybe T.Text -> Maybe T.Text -> Maybe T.Text -> Maybe FilePath -> Maybe FilePath -> Format -> IO ExitCode
-svgRun input width height entry stylePath output fmt = do
-  result <- (try (standaloneSvg input width height entry stylePath) :: IO (Either IOException (Either ProjectFailure T.Text)))
-  case result of
-    Left problem -> fileFailure input (show problem)
-    Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
-    Right (Right svg) -> do
-      written <- (try (maybe (BS.hPut stdout (TE.encodeUtf8 svg)) (\path -> writeSvg path (TE.encodeUtf8 svg)) output) :: IO (Either IOException ()))
-      case written of
-        Right () -> report fmt (BuildResult [] Map.empty [])
-        Left problem -> fileFailure (fromMaybe input output) (show problem)
+-- | One versioned exchange before any output is written (root ADR 0591).
+runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode
+runApprovedBuild stage targets profile marks quiet verbose format = do
+  planId <- UUID.toText <$> UUID.nextRandom
+  acknowledged <- newIORef False
+  let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
+      identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
+      verify selected fonts = do
+        send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
+        incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
+        let accepted = case incoming of
+              Left _ -> False
+              Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
+        writeIORef acknowledged accepted
+        pure accepted
+      options = (defaultOptions ".") {optTargets = Just (if null targets then allTargets else targets), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose}
+  r <- buildWithFontApproval stage verify options
+  accepted <- readIORef acknowledged
+  code <- report format r
+  case (accepted, code) of
+    (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
+    (False, ExitSuccess) -> pure (ExitFailure 1)
+    _ -> pure code
   where
-    fileFailure path problem =
+    readReply plan =
+      J.withObject "font-approval" $ \fields -> do
+        kind <- fields J..: "type"
+        version <- fields J..: "version"
+        ident <- fields J..: "planId"
+        accepted <- fields J..: "approved"
+        pure (kind == ("font-approval" :: T.Text) && version == (1 :: Int) && ident == plan && accepted)
+    encodeFont f =
+      J.object
+        [ "target" J..= pfTarget f,
+          "role" J..= pfRole f,
+          "path" J..= pfPath f,
+          "face" J..= pfFace f,
+          "sha256" J..= pfSha256 f,
+          "use" J..= pfUse f,
+          "documents" J..= map encodeDocumentEntry (pfDocuments f)
+        ]
+    encodeDocumentEntry d = J.object ["path" J..= pdPath d, "sha256" J..= pdSha256 d]
+
+svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
+svgRun input mode fmt = case mode of
+  SvgStandalone width height entry stylePath output ->
+    loadThenWrite (standaloneSvg input width height entry stylePath) (writeOne output)
+  SvgFigure label output -> loadThenWrite (projectFigureSvg input label) (writeOne output)
+  SvgFigures directory -> loadThenWrite (projectFigureSvgs input) (writeAll directory)
+  SvgInvalid message -> failure input message
+  where
+    loadThenWrite load emit =
+      try @IOException load >>= \case
+        Left problem -> fileFailure input problem
+        Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
+        Right (Right output) -> emit output
+    success = report fmt (BuildResult [] Map.empty [])
+    writeAt path writeAction =
+      try @IOException writeAction >>= \case
+        Left problem -> fileFailure path problem
+        Right () -> success
+    writeOne output svg =
+      writeAt (fromMaybe input output) $
+        maybe (BS.hPut stdout) writeSvg output (TE.encodeUtf8 svg)
+    writeAll directory outputs = do
+      forM_ outputs $ \(_, svg) -> evaluate (T.length svg)
+      try @IOException (createDirectoryIfMissing True directory) >>= \case
+        Left problem -> fileFailure directory problem
+        Right () -> files outputs
+      where
+        files [] = success
+        files ((name, svg) : rest) =
+          let path = directory </> name
+           in try @IOException (writeSvg path (TE.encodeUtf8 svg)) >>= \case
+                Left problem -> fileFailure path problem
+                Right () -> files rest
+    fileFailure path = failure path . T.pack . show
+    failure path message =
       let fid = FileId 0
           infos = Map.singleton fid (SourceInfo path (mkLineIndex ""))
-       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) (T.pack problem)] infos [])
+       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) message] infos [])
 
 writeSvg :: FilePath -> BS.ByteString -> IO ()
 writeSvg output bytes =
@@ -523,25 +667,28 @@ inspect path mode =
       AsCbor -> semantic bytes
   where
     fileInfo bytes = Map.singleton (FileId 0) (readInfo path bytes)
+    manuscriptInfo fid cst bytes = SourceInfo path (mkLineIndex (concealedSource fid cst (TE.decodeUtf8Lenient bytes)))
     syntaxTree bytes = case parseFile (FileId 0) bytes of
       Left ds -> putHuman (fileInfo bytes) ds >> pure (ExitFailure 1)
       Right (cst, ds) -> do
         case mode of
           AsCst -> TIO.putStr (pretty cst)
           _ -> let (ast, _, _) = parseAst (FileId 0) (TE.decodeUtf8Lenient bytes) in TIO.putStrLn (showTree (FileId 0) (show ast))
-        finishWith (fileInfo bytes) ds
+        finishWith (Map.singleton (FileId 0) (manuscriptInfo (FileId 0) cst bytes)) ds
     semantic bytes = do
       hasManifest <- doesFileExist "manifest.toml"
       if hasManifest then inProject bytes else outsideProject bytes
     -- the file alone, with the built-in styles (no manifest.toml)
     outsideProject bytes = case parseFile (FileId 0) bytes of
       Left ds -> putHuman (fileInfo bytes) ds >> pure (ExitFailure 1)
-      Right (_, ds)
-        | hasErrors ds -> finishWith (fileInfo bytes) ds
-        | otherwise -> do
+      Right (cst, ds) -> do
+        let infos = Map.singleton (FileId 0) (manuscriptInfo (FileId 0) cst bytes)
+        if hasErrors ds
+          then finishWith infos ds
+          else do
             let res = evaluateLoose path (TE.decodeUtf8Lenient bytes)
             showDocument (FileId 0) (erDocument res)
-            finishWith (fileInfo bytes) (erDiagnostics res)
+            finishWith infos (erDiagnostics res)
     inProject bytes =
       evaluateProject Dev "." >>= \case
         Left f -> putHuman (pfSources f) (pfDiagnostics f) >> pure (ExitFailure 1)
@@ -566,13 +713,15 @@ inspect path mode =
               case parseFile fid bytes of
                 Left ds -> finishWith sources' (finish (projectStage <> ds))
                 Right (cst, synDiags)
-                  | hasErrors synDiags -> finishWith sources' (finish (projectStage <> synDiags))
+                  | let safeSources = Map.insert fid (manuscriptInfo fid cst bytes) sources,
+                    hasErrors synDiags ->
+                      finishWith safeSources (finish (projectStage <> synDiags))
                   | otherwise -> do
                       let text = TE.decodeUtf8Lenient bytes
                           (ast, _, _) = parseAst fid text
                           res = evReevaluate e fid (SourceFile rel text cst ast [] synDiags)
                       showDocument fid (erDocument res)
-                      finishWith sources' (finish (projectStage <> synDiags <> erDiagnostics res))
+                      finishWith (Map.insert fid (manuscriptInfo fid cst bytes) sources) (finish (projectStage <> synDiags <> erDiagnostics res))
     nextFile (FileId n) = FileId (n + 1)
     showDocument fid doc = case mode of
       AsCbor -> BS.putStr (encodeDocument doc)
@@ -608,15 +757,62 @@ in dev that reads the unsaved files of standard input before the disk
 fact revision. With prod, or with targets other than --target pdf alone,
 it is refused: 2; a snapshot that cannot be read is 1.
 -}
-buildSnapshot :: [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
-buildSnapshot tgs profile marks quiet verbose fmt sourceMap
+
+-- | Validate the path of @--timings FILE@ before the build starts (root ADR 0683).
+validateTimingsPath :: [FilePath] -> IO (Either T.Text (Maybe FilePath))
+validateTimingsPath = \case
+  [] -> pure (Right Nothing)
+  _ : _ : _ -> pure (Left "--timings は一度だけ指定できます")
+  [""] -> pure (Left "--timings には空でないファイルパスを指定してください")
+  ["-"] -> pure (Left "--timings には - を指定できません")
+  [raw] -> do
+    absPath <- makeAbsolute raw
+    let parentDir = takeDirectory absPath
+    parentExists <- doesDirectoryExist parentDir
+    if not parentExists
+      then pure (Left "計測ファイルの親ディレクトリが存在しません")
+      else do
+        projRoot <- canonicalizePath "."
+        realParent <- canonicalizePath parentDir
+        if splitDirectories projRoot `isPrefixOf` splitDirectories realParent
+          then pure (Left "計測ファイルはプロジェクトの外に指定してください")
+          else do
+            exists <- doesPathExist absPath
+            isLink <- fromRight False <$> (try (pathIsSymbolicLink absPath) :: IO (Either SomeException Bool))
+            if exists || isLink
+              then pure (Left "計測ファイルの出力先に既存のファイルまたはリンクがあります")
+              else pure (Right (Just absPath))
+
+-- | Run a build action with optional timings profiling and publish the report exclusively (root ADR 0683).
+withTimings :: Profile -> Maybe FilePath -> (Maybe TimingsObserver -> IO ExitCode) -> IO ExitCode
+withTimings _ Nothing k = k Nothing
+withTimings profile (Just outPath) k = do
+  session <- startTimingsSession realTimingsClock
+  exitCode <- k (Just (observerOfSession session))
+  let resultTag = if exitCode == ExitSuccess then ResultOk else ResultError
+      profileName = case profile of Dev -> "dev"; Prod -> "prod"
+  reportResult <- finishTimingsSession session golemVersion profileName resultTag
+  case reportResult of
+    Left why -> do
+      TIO.hPutStrLn stderr ("golem build: " <> why)
+      pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
+    Right rep -> do
+      written <- try (writeNew outPath (BL.toStrict (encodeTimingsReport rep))) :: IO (Either SomeException ())
+      case written of
+        Right () -> pure exitCode
+        Left err -> do
+          TIO.hPutStrLn stderr ("golem build: 計測ファイルを書けません: " <> T.pack (takeWhile (/= '\n') (show err)))
+          pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
+
+buildSnapshot :: Profile -> Maybe FilePath -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
+buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
   | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
   | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
   | otherwise =
       BS.getContents >>= \bytes -> case parseSnapshot bytes of
         Left why -> refuse 1 why
-        Right snap -> do
-          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o)}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+        Right snap -> withTimings profile timingsPath $ \obs -> do
+          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
           report fmt r {brDiagnostics = map revision (brDiagnostics r)}
   where
@@ -792,15 +988,12 @@ formatFiles check files0 = do
   case files of
     Nothing -> pure (ExitFailure 1)
     Just fs -> do
-      -- the inline commands the plugins of the project override keep their old notation (root ADR 0511)
-      overridden <-
+      opts <-
         loadProjectWith (diskFiles ".") Map.empty "." >>= \case
-          Right p ->
-            let plugins = Map.elems (manifestPlugins (projectManifest p))
-             in pure (concatMap pdOverrides plugins, concatMap pdBlockOverrides plugins)
-          Left _ -> pure ([], [])
+          Right p -> pure (ParserOptions (manifestSyntaxMath (projectManifest p)))
+          Left _ -> pure defaultParserOptions
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
-      results <- mapM (uncurry (one overridden)) fs
+      results <- mapM (uncurry (one opts)) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
   where
     -- a file given is a table file by its extension (docs/adr/0186)
@@ -808,30 +1001,28 @@ formatFiles check files0 = do
       | map toLower (takeExtension path) `elem` [".csv", ".tsv"] = FmtTable
       | otherwise = FmtSource
     -- a file that is not there is G03002, and the others are formatted (golem-cli ADR 0007)
-    one overridden path kind =
+    one opts path kind =
       readArgument path >>= \case
         Nothing -> missingArgument path >> pure False
         Just bytes -> case TE.decodeUtf8' bytes of
           Left _ -> TIO.hPutStrLn stderr (T.pack path <> ": UTF-8 として読めないため整形しません") >> pure False
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
-            FmtSource -> formatOne overridden path bytes src
-    formatOne (inlines, blocks) path bytes src
+            FmtSource -> formatOne opts path bytes src
+    formatOne opts path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case formatter src of
+      | otherwise = case formatWithOptions opts src of
           Unformattable ds -> do
-            putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
+            let fid = FileId 0
+                (_, cst, _) = parseAst fid src
+            putHuman (Map.singleton fid (SourceInfo path (mkLineIndex (concealedSource fid cst src)))) ds
             pure False
           Formatted out -> written path bytes out
-      where
-        formatter
-          | null blocks = formatWith inlines
-          | otherwise = formatWithOverrides inlines blocks
     written path bytes out
       | TE.encodeUtf8 out == bytes = pure True
       | check = putStrLn path >> pure False

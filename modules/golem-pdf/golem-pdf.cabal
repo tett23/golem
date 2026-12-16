@@ -33,7 +33,8 @@ library
                     Golem.Pdf.X4
                     Golem.Pdf.X4.Ledger
                     Golem.Pdf.X4.Validate
-  other-modules:    Golem.Pdf.X4.Check
+  other-modules:    Golem.Pdf.TextCarrier
+                    Golem.Pdf.X4.Check
                     Golem.Pdf.X4.Color
                     Golem.Pdf.X4.Draw
                     Golem.Pdf.X4.Metadata

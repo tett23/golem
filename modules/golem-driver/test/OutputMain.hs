@@ -1,8 +1,11 @@
 module Main (main) where
 
+import Bibliography0626Spec qualified
 import BibliographyExamplesSpec qualified
 import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
+import BundledGoldenSpec (bundledGoldenTests)
+import BundledSpec (bundledTests)
 import CaptionParagraphsHtmlSpec (captionParagraphsHtmlTests)
 import ColophonSpec
 import ColumnSetsSpec (columnSetsTests)
@@ -21,12 +24,16 @@ import IndexColumnsSpec (indexColumnsTests)
 import IndexRangeSpec (indexRangeTests)
 import InsideLinksSpec (insideLinksTests)
 import ManualEmetSpec (manualEmetTests)
+import MarkdownTargetSpec (markdownTargetTests)
 import OutputFormatsSpec (outputFormatsTests)
 import OutputGoldenSpec
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
+import StyleTablesSpec
 import TableCaptionsSpec (tableCaptionsTests)
 import TableFilesSpec
+import TableJoinPdfSpec (tableJoinPdfTests)
+import TableRowNumbersSpec (tableRowNumbersTests)
 import TableRulesSpec (tableRulesTests)
 import Test.Tasty
 import TocStylesSpec (tocStylesTests)
@@ -57,18 +64,23 @@ tests skips =
         columnSetsTests,
         tocStylesTests,
         emetSamplesTests,
+        bundledGoldenTests,
+        bundledTests,
         manualEmetTests,
+        markdownTargetTests,
         testGroup "the separator after a number (golem-html ADR 0002)" numberSeparatorTests,
         testGroup "the default bullet by the output (golem-driver ADR 0044)" bulletTests,
         versionTests,
         producerTests,
         tableFileTests,
+        styleTablesTests,
         inMemoryTests,
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
         <> [outputGoldenTests, outputFormatsTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
+             unwrittenTargetTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,
              testGroup "generic font families of HTML and EPUB (root ADR 0423)" genericFontsTests,
              testGroup "license documents of the fonts of HTML and EPUB (root ADR 0433)" fontLicensesTests,
@@ -77,6 +89,8 @@ tests skips =
              testGroup "PDF tables (ADR 0008)" tableTests,
              testGroup "table numbers, captions, column widths and cell styles (docs/adr/0262)" tableCaptionsTests,
              testGroup "the rules of tables by their table styles (root ADR 0526)" tableRulesTests,
+             testGroup "joined cells and line breaks in cells in the PDF (root ADR 0636)" tableJoinPdfTests,
+             testGroup "the numbers of the rows of tables in diagnostics (root ADR 0637)" tableRowNumbersTests,
              forceTableTests,
              testGroup "the paragraphs of captions and sidenotes in HTML and EPUB (root ADR 0506)" captionParagraphsHtmlTests,
              testGroup "table column widths (golem-driver ADR 0037)" columnWidthTests,
@@ -85,6 +99,7 @@ tests skips =
              testGroup "index columns (docs/adr ADR 0025)" indexColumnTests,
              testGroup "the numerals of ref-page in vertical text (docs/adr/0118)" refPageNumeralTests,
              publicDomainTests skips,
-             BibliographyExamplesSpec.tests
+             BibliographyExamplesSpec.tests,
+             Bibliography0626Spec.tests
            ]
     )

@@ -52,10 +52,6 @@
 
 (escape) @string.escape
 
-(number_mark) @operator
-
-(number_body) @number
-
 (heading_marker) @keyword
 
 (heading

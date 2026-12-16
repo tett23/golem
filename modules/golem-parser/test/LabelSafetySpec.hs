@@ -37,6 +37,27 @@ allAgree inputs = case filter (not . agree) inputs of
 pieces :: [Text]
 pieces = fragments <> ["*", "[= ", "x", "|", "| 1 |", "|abc", "\n  ", "**[= 1]", "k=v", "**[h]", "*[g]"]
 
+-- | Calls with keyword arguments in the expression context, right and wrong (root ADR 0613).
+calls :: [Text]
+calls =
+  [ "[= f(a=1)]",
+    "[= f(1, a=1)]",
+    "[= f(a=1, 2)]",
+    "[= f(a=1,)]",
+    "[= f(a==1)]",
+    "[= f(a = 1 , b= 2)]",
+    "[= f(a=1, b=2, 3, c=4)]",
+    "[= f(a =1 , 2)]",
+    "[= f(g(a=1, 2), 3)]",
+    "[= f(a=1, 2]",
+    "[= f(a=)]",
+    "[= f(=1)]",
+    "[= f(a=1 2)]",
+    "[= f(a=1, [1, 2)]",
+    "[= ns.f(a=1, x)]",
+    "[k a=[= f(b=1, 2)]]"
+  ]
+
 -- | Every concatenation of up to three pieces.
 upToThree :: [Text]
 upToThree = [""] <> pieces <> [a <> b | a <- pieces, b <- pieces] <> [a <> b <> c | a <- pieces, b <- pieces, c <- pieces]
@@ -88,6 +109,9 @@ tests =
       testCase "a fenced block with a heading closed by an escaped fence" $ do
         let src = "@label a\n:::\n\26412\25991\n\n# \35211\20986\12375\n:::\\\n:::"
         assertBool (show (isRight (Stripped.parse src), snd (G.parseSyntaxRecover src))) (agree src),
+      -- the label call_arg_order (root ADR 0613), alone, in pairs and before each piece
+      testCase "the keyword arguments of expression calls" $
+        allAgree (calls <> [a <> b | a <- calls, b <- calls] <> [a <> b | a <- calls, b <- pieces] <> [b <> a | a <- calls, b <- pieces]),
       -- root ADR 0696: a fence of quote or prose is never a code block, so a
       -- quote fence that fails inside is not read again as code without the
       -- labels (the counterexample of the property below on main after PR #1570)

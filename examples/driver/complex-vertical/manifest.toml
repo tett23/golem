@@ -34,6 +34,6 @@ files = ["chapters/01.gm", "chapters/02.gm", "chapters/03.gm"]
 
 # コードブロックの行の折り返し（G07030）と、ページの境で分けて組む罫線を持つ
 # 段落（G07046）は、この本が固定する機能である。この二つの notice だけを止め、
-# ほかの diagnostic はゴールデンのテストで出ないことを確かめる。
+# ほかの diagnostic は golden のテストで出ないことを確かめる。
 [diagnostics]
 silence-notices = ["G07030", "G07046"]

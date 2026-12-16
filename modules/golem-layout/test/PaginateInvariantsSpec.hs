@@ -526,7 +526,10 @@ predicateTests =
 {- | The hash of the placements of every input of 'inputs' up to 3
 elements, the 'ShortPart' recorded by docs/adr/0261 left out: pinned from
 the implementation before docs/adr/0261 (K7). FNV-1a of 64 bits over the
-characters of 'show' of each placement.
+characters of 'show' of each placement. Pinned again by root ADR 0652,
+which places the figures waiting before a heading: only the inputs with a
+heading after a figure changed, as the figures waiting are placed only
+when some are waiting (root ADR 0652 I3).
 -}
 placementsHash :: Word64
 placementsHash = foldl' step 14695981039346656037 [c | t <- upTo 3 inputs, i <- t, c <- show (map placed (paginateInput i))]
@@ -541,7 +544,7 @@ placementsHash = foldl' step 14695981039346656037 [c | t <- upTo 3 inputs, i <- 
 keepTests :: [TestTree]
 keepTests =
   [ testCase "K7: every input of the enumeration of docs/adr/0208 up to 3 elements is placed as before docs/adr/0261" $
-      placementsHash @?= 3327068915294146639,
+      placementsHash @?= 4664670200511525332,
     testCase "the elements of the keep options: 35 in columns of 3 grid lines" $ do
       length (keepElementsFor 3) @?= 15 + 6 + 2 + 4 + 4 + 4
       -- a keep-with-next only after a paragraph or a stanza, a start only before one

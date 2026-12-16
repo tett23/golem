@@ -1,0 +1,22 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "12Q"
+characters = 30
+lines = 16
+line-pitch = "20H"
+columns = 1
+position = { top = "24mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[fonts.math]
+latin = "fonts/math.otf"
+
+[math.macros]
+R = "\\frac{1}{2}"

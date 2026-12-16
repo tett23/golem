@@ -112,10 +112,10 @@ columnSetsTests =
         img <- tinyImage
         (codes, _) <- buildMini fakeProvider False (figStyle style) ("@columns body\n\n" <> wrapped "start" "30%" <> paras 2) img
         codes @?= [DiagnosticCode "G07026"],
-      testCase "root ADR 0717: a set whose columns are shorter than 8 characters is G07156, at the value of its columns, and golem check reports it" $ do
+      testCase "root ADR 0717: a set whose columns are shorter than 8 characters is G07172, at the value of its columns, and golem check reports it" $ do
         let st = style <> "\n[column-sets.narrow]\ncolumns = 4\ncolumn-gap = \"1zw\"\n"
         (errs, _) <- buildMiniErrors fakeProvider False st (paras 2) []
-        map diagCode errs @?= [DiagnosticCode "G07156"]
+        map diagCode errs @?= [DiagnosticCode "G07172"]
         assertBool (show errs) (all ((> 0) . spanStart . diagSpan) errs),
       testCase "root ADR 0717: a set of two columns in a book with a sidenote column is G07001" $ do
         let st = replaceIn "characters = 12" "characters = 24" sidenoteStyle <> "\n[column-sets.body]\ncolumns = 2\ncolumn-gap = \"1zw\"\n"

@@ -10,7 +10,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Parser
 import Golem.Parser.AST qualified
 import Golem.Parser.CST
-import Golem.Parser.Read (checkText, readSource)
+import Golem.Parser.Read (ReadFailure (..), checkText, readSource, readTomlFile)
 import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -247,12 +247,16 @@ tests =
       testCase "an empty item followed by a trailing blank line is an error" $ do
         assertBool "- \\n is an error" (not (null (codes "- \n")))
         codes "- \n  " @?= codes "- \n",
-      testCase "every grammar label has its own diagnostic code" $ do
+      -- the order of the arguments of a command and of a call is one cause (root ADR 0613)
+      testCase "every grammar label has its own diagnostic code, but the order of arguments in a command and in a call" $ do
         ls <- grammarLabels
         assertBool "table_row is a label" ("table_row" `elem` ls)
-        let cs = map (fst . labelCode . Just) ls
-        assertBool "no label falls back to G01029" ("G01029" `notElem` cs)
+        assertBool "call_arg_order is a label" ("call_arg_order" `elem` ls)
+        let code = fst . labelCode . Just
+            cs = map code (filter (/= "call_arg_order") ls)
+        assertBool "no label falls back to G01029" ("G01029" `notElem` map code ls)
         sort (nub cs) @?= sort cs
+        code "call_arg_order" @?= code "arg_order"
         fst (labelCode (Just "table_row")) @?= "G01023",
       -- docs/adr ADR 0016
       testCase "a backslash at the end of a line is a hard break" $ do
@@ -321,12 +325,14 @@ rangeTests =
     [ testCase "ranges parse" $
         mapM_ parseOk ["[= 1...10]\n", "[= 1.5...2]\n", "[= 1e-3...2]\n", "[= n...n + 4]\n", "[= -1...3]\n", "[= (1...3)]\n", "[= [3, 5...7]]\n", "[= (1...2) == (1...2)]\n", "[= a...b]\n", "[= meta.x...meta.y]\n", "@set r = 1...3\n"],
       -- The recovery of reserved reads the two dots only (docs/adr ADR 0116).
-      testCase ".. is G01100 from the .." $ do
-        map (\(c, s, _) -> (c, s)) (parsed "[= 1..3]\n") @?= [(g "G01100", 4)]
-        map (\(c, s, _) -> (c, s)) (parsed "[= a..b]\n") @?= [(g "G01100", 4)]
-        map (\(c, s, _) -> (c, s)) (parsed "@set r = 1..3\n") @?= [(g "G01100", 10)]
-        map (\(c, s, _) -> (c, s)) (parsed "[= ..5]\n") @?= [(g "G01100", 3)]
-        map (\(c, s, _) -> (c, s)) (parsed "[= 5..]\n") @?= [(g "G01100", 4)],
+      testCase "root ADR 0547 I2: .. is G01103 from the .., and [! in the same file stays G01100" $ do
+        map (\(c, s, _) -> (c, s)) (parsed "[= 1..3]\n") @?= [(g "G01103", 4)]
+        map (\(c, s, _) -> (c, s)) (parsed "[= a..b]\n") @?= [(g "G01103", 4)]
+        map (\(c, s, _) -> (c, s)) (parsed "@set r = 1..3\n") @?= [(g "G01103", 10)]
+        map (\(c, s, _) -> (c, s)) (parsed "[= ..5]\n") @?= [(g "G01103", 3)]
+        map (\(c, s, _) -> (c, s)) (parsed "[= 5..]\n") @?= [(g "G01103", 4)]
+        sort (map (\(c, s, _) -> (c, s)) (parsed "a [!x] b\n\n[= 1..2]\n")) @?= [(g "G01100", 2), (g "G01103", 14)]
+        parseOk "[= 1...2]\n",
       testCase "a range without an end, or with an end that cannot be read, is G02110" $
         mapM_ (\src -> (src, nub (codes src)) @?= (src, [g "G02110"])) ["[= 1....2]\n", "[= 1...2...3]\n", "[= 1...2..3]\n", "[= 5...]\n", "[= ...5]\n"],
       testCase "a comparison is no end, nor a range a side of a comparison" $ do
@@ -359,9 +365,9 @@ narrowReservedTests :: TestTree
 narrowReservedTests =
   testGroup
     "the recovery of the reserved syntax (docs/adr ADR 0116)"
-    [ testCase "the reserved syntax is exactly G01100" $
+    [ testCase "root ADR 0547 I2: the reserved syntax is exactly G01100, and .. of a range G01103" $
         mapM_
-          (\(src, want) -> (src, sort (parsed src)) @?= (src, sort [(g "G01100", s, e) | (s, e) <- want]))
+          (\(src, want) -> (src, sort (parsed src)) @?= (src, sort [(g (reservedCode src), s, e) | (s, e) <- want]))
           [ ("a [!foo bar] b\n", [(2, 12)]),
             ("a [!x\nb] c\n", [(2, 4)]),
             ("# h [!x] t\n", [(4, 8)]),
@@ -402,10 +408,10 @@ narrowReservedTests =
         sort (starts "a [!x] b\nc [ d\n") @?= [(g "G01021", 11), (g "G01100", 2)]
         sort (map fst (starts "# h [!x] t\nnext [ y\n")) @?= [g "G01021", g "G01100"]
         sort (map fst (starts "- a [!x] b\n- c [ d\n")) @?= [g "G01021", g "G01100"]
-        starts "[= 1..3] [= 2..4]\n" @?= [(g "G01100", 4), (g "G01100", 13)]
-        sort (starts "[= 1..3, 4]\n") @?= [(g "G01017", 7), (g "G01100", 4)]
+        starts "[= 1..3] [= 2..4]\n" @?= [(g "G01103", 4), (g "G01103", 13)]
+        sort (starts "[= 1..3, 4]\n") @?= [(g "G01017", 7), (g "G01103", 4)]
         codes "[= 1, 4]\n" @?= [g "G01017"]
-        sort (starts "@set r = 1..3\n@set y = [\n") @?= [(g "G01020", 23), (g "G01100", 10)]
+        sort (starts "@set r = 1..3\n@set y = [\n") @?= [(g "G01020", 23), (g "G01103", 10)]
         filter (\(c, _, _) -> c == g "G01100") (parsed "@!foo bar\nnext [ y\n") @?= [(g "G01100", 0, 9)]
         sort (starts "@!foo bar\nnext [ y\n") @?= [(g "G01021", 15), (g "G01100", 0)]
         sort (starts "@note\n  @!foo\n  next [ y\n") @?= [(g "G01021", 21), (g "G01100", 8)],
@@ -426,6 +432,10 @@ narrowReservedTests =
     ]
   where
     starts = map (\(c, s, _) -> (c, s)) . parsed
+    -- [! and @! are G01100, and .. of a range G01103 (root ADR 0547)
+    reservedCode src
+      | any (`T.isInfixOf` src) ["[!", "@!"] = "G01100"
+      | otherwise = "G01103" :: Text
     shapeOf (Golem.Parser.AST.Located _ b) = case b of
       Golem.Parser.AST.DefList _ -> "deflist" :: Text
       _ -> "other"
@@ -466,20 +476,14 @@ reservedSyntaxTests =
       testCase "[ followed by another character is still G01021" $
         codes "a [A] b\n" @?= [g "G01021"],
       testCase "reserved has its code" $
-        labelCode (Just "reserved") @?= ("G01100", "予約された記法です。今のバージョンでは使えません")
+        labelCode (Just "reserved") @?= ("G01100", "予約された記法です。今のバージョンでは使えません"),
+      testCase "root ADR 0547 I3: reserved_range has its own code" $
+        labelCode (Just "reserved_range") @?= ("G01103", "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります")
     ]
   where
     inlinesOf (Golem.Parser.AST.Located _ b) = case b of
       Golem.Parser.AST.Paragraph is -> map Golem.Parser.AST.locValue is
       _ -> []
-
--- | The tokens of each ##…## of a source (golem-parser ADR 0011).
-shorthandNodes :: Text -> [[(SyntaxKind, Text)]]
-shorthandNodes src = go (fst (parse fid src))
-  where
-    go n
-      | nodeKind n == NNumberShorthand = [[(tokKind t, tokText t) | ElemToken t <- nodeChildren n]]
-      | otherwise = concat [go m | ElemNode m <- nodeChildren n]
 
 -- | The kinds of the children of the first node of a kind, without whitespace.
 childKindsOf :: SyntaxKind -> Text -> [SyntaxKind]
@@ -497,50 +501,22 @@ childKindsOf k src = case go (fst (parse fid src)) of
 numberShorthandTests :: TestTree
 numberShorthandTests =
   testGroup
-    "number shorthand ##…## (golem-parser ADR 0011)"
-    [ testCase "golem-parser ADR 0014 I2, I6: styled shorthand keeps its complete body and source in the CST" $
+    "##…## is no syntax of the core (root ADR 0603)"
+    [ testCase "root ADR 0603 I1: ##…## in the middle of a paragraph is one text without diagnostics" $
         mapM_
-          ( \body -> do
-              let source = "前##" <> body <> "##後\n"
-              parseOk source
-              shorthandNodes source @?= [[(KNumberMark, "##"), (KNumberBody, body), (KNumberMark, "##")]]
-          )
-          ["0:tcy", "47:kanji", "804:kanji-digits", "23:custom", "23:future9-style"],
-      testCase "golem-parser ADR 0014 I3: styled code blocks and escapes do not become shorthand CST nodes" $
+          (\src -> (src, codes src, childKindsOf NParagraph src) @?= (src, [], [KText, KNewline]))
+          ["令和##6##年\n", "前##47:kanji##後\n", "a##12年\n", "a##007##\n", "a##1.2.3##\n", "a##17:Tcy##\n"],
+      testCase "root ADR 0603 I1: ##…## in items, definitions, cells and slots is text without diagnostics" $
         mapM_
-          ( \source -> do
-              parseOk source
-              shorthandNodes source @?= []
-          )
-          ["```\n##47:tcy##\n```\n", "```hs\n##804:kanji-digits##\n```\n", "\\##47:tcy##\n"],
-      testCase "golem-parser ADR 0014 I4: styled malformed bodies are retained for evaluation diagnostics" $
-        mapM_
-          ( \body -> do
-              let source = "##" <> body <> "##\n"
-              parseOk source
-              shorthandNodes source @?= [[(KNumberMark, "##"), (KNumberBody, body), (KNumberMark, "##")]]
-          )
-          ["047:tcy", "47:", "47::tcy", "47: tcy", "47 :tcy", "47:Tcy"],
-      testCase "golem-parser ADR 0014 I4: unclosed styled shorthand stops at the existing cell and slot boundaries" $ do
-        let source = "| ##47:tcy|値 |\n|---|---|\n| a | b |\n"
-        parseOk source
-        shorthandNodes source @?= [[(KNumberMark, "##"), (KNumberBody, "47:tcy")]]
-        parseOk "[ruby: ##47:tcy|よみ]\n"
-        shorthandNodes "[ruby: ##47:tcy|よみ]\n" @?= [[(KNumberMark, "##"), (KNumberBody, "47:tcy")]],
-      testCase "in the middle of text" $ do
-        parseOk "本文##12##本文\n"
-        childKindsOf NParagraph "本文##12##本文\n" @?= [KText, NNumberShorthand, KText, KNewline]
-        shorthandNodes "本文##12##本文\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12"), (KNumberMark, "##")]],
-      testCase "a line that starts with ##1## is a paragraph" $ do
-        parseOk "##1##年\n"
-        take 1 (childKindsOf NParagraph "##1##年\n") @?= [NNumberShorthand],
-      testCase "a heading with a number in its title" $ do
-        parseOk "## 第##1##節\n"
+          (\src -> (src, codes src) @?= (src, []))
+          ["- ##1##つ目\n", "= ##1##\n  説明\n", "| ##1## | a |\n|---|---|\n| b | c |\n", "| ##12|x |\n|---|---|\n| a | b |\n", "[ruby: ##12##|じゅうに]\n", "[note: ##1##]\n", "[code: ##1##]\n"],
+      testCase "root ADR 0603 I1: a heading keeps ##1## in its title as text" $
         case astOf "## 第##1##節\n" of
           [Golem.Parser.AST.Located _ (Golem.Parser.AST.Heading 2 is)] ->
-            map Golem.Parser.AST.locValue is @?= [Golem.Parser.AST.Text "第", Golem.Parser.AST.NumberShorthand "##1##", Golem.Parser.AST.Text "節"]
+            map Golem.Parser.AST.locValue is @?= [Golem.Parser.AST.Text "第##1##節"]
           other -> assertFailure (show other),
-      testCase "###1## and #1 are G01010, ####### is G01012" $ do
+      testCase "root ADR 0603 I1: a line that starts with ##1## is a heading without a space, like #1" $ do
+        codes "##1##年\n" @?= [DiagnosticCode "G01010"]
         codes "###1##\n" @?= [DiagnosticCode "G01010"]
         codes "#1\n" @?= [DiagnosticCode "G01010"]
         codes "####### x\n" @?= [DiagnosticCode "G01012"],
@@ -553,28 +529,11 @@ numberShorthandTests =
               other -> assertFailure (show other)
           )
           [("#### 見出し\n", 4), ("##### 見出し\n", 5), ("###### 見出し\n", 6)],
-      testCase "the contents are not checked by the grammar" $ do
-        mapM_ (\src -> (src, codes src, length (shorthandNodes src)) @?= (src, [], 1)) ["##0##\n", "##007##\n", "##1.5##\n", "##1,000##\n", "##1 2##\n", "##12年\n"]
-        shorthandNodes "##12年\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12年")]],
-      testCase "the contents stop at | in a cell and a slot" $ do
-        parseOk "| ##12|x |\n|---|---|\n| a | b |\n"
-        shorthandNodes "| ##12|x |\n|---|---|\n| a | b |\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12")]]
-        parseOk "[ruby: ##12|じゅうに]\n"
-        shorthandNodes "[ruby: ##12|じゅうに]\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12")]],
-      testCase "## not followed by an ASCII digit is text" $
-        mapM_
-          (\src -> (src, codes src, shorthandNodes src) @?= (src, [], []))
-          ["C##\n", "a##]\n", "a####\n", "a##見出し##\n", "a##１２##\n", "a##-3##\n", "\\##1##\n"],
-      testCase "in items, definitions, cells and slots" $
-        mapM_
-          (\src -> (src, codes src, length (shorthandNodes src)) @?= (src, [], 1))
-          ["- ##1##つ目\n", "= ##1##\n  説明\n", "| ##1## | a |\n|---|---|\n| b | c |\n", "[ruby: ##12##|じゅうに]\n", "[note: ##1##]\n", "[code: ##1##]\n"],
-      testCase "not in arguments, expressions, strings, comments and code blocks" $ do
+      testCase "root ADR 0603 I1: ##1## in an argument stays the word it is written with" $
         case astOf "[number-text ##1##]\n" of
           [Golem.Parser.AST.Located _ (Golem.Parser.AST.Paragraph [Golem.Parser.AST.Located _ (Golem.Parser.AST.Command _ [Golem.Parser.AST.Located _ a] _)])] ->
             a @?= Golem.Parser.AST.Positional (Golem.Parser.AST.Word "##1##")
           other -> assertFailure (show other)
-        mapM_ (\src -> (src, shorthandNodes src) @?= (src, [])) ["[= \"##1##\"]\n", "a %% ##1## %%\n", "```\n##1##\n```\n"]
     ]
 
 -- | (code, start, end) of each diagnostic.
@@ -616,6 +575,17 @@ codeTests =
               map (map fixTitle . diagFixes) (readDiags src) @?= [["golem fmt で LF に直す"]]
           )
           ["a\rb\r\n", "a\rb\n"],
+      testCase "root_adr0713_i2_source_has_fix: manuscript G01003 keeps the fix and TOML G01003 has no fix" $ do
+        case readSource fid "a\rb\n" of
+          Left ds -> do
+            map diagCode ds @?= [g "G01003"]
+            map diagFixes ds @?= [[Fix "golem fmt で LF に直す" []]]
+          Right _ -> assertFailure "expected G01003"
+        case readTomlFile fid "manifest.toml" "a\r\nb\n" of
+          Left rf -> do
+            map diagCode (rfDiagnostics rf) @?= [g "G01003"]
+            concatMap diagFixes (rfDiagnostics rf) @?= []
+          Right _ -> assertFailure "expected G01003",
       testCase "a BOM after the start is accepted" $
         readSource fid "a\n\xEF\xBB\xBF\&b\n" @?= Right "a\n\xFEFF\&b\n",
       testCase "checking a text gives the diagnostics of reading its bytes" $
@@ -672,5 +642,24 @@ codeTests =
         map (\(c, s, _) -> (c, s)) (parsed "[A]\n") @?= [(g "G01021", 0)],
       testCase "G01022 and G01029" $ do
         labelCode Nothing @?= ("G01022", "解釈できない入力が残っています")
-        labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）")
+        labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）"),
+      testCase "root ADR 0703 I1, I2: select the math parser consistently" $ do
+        let srcOff = "価格 $5 と数式 $x + y$ と [code: $a$]\n"
+            (astOff1, _, dsOff1) = parseAst fid srcOff
+            (astOff2, _, dsOff2) = parseAstWith (ParserOptions False) fid srcOff
+            (astOff3, _, dsOff3) = parseAstWith (ParserOptions False) fid srcOff
+        astOff1 @?= astOff2
+        dsOff1 @?= dsOff2
+        astOff1 @?= astOff3
+        dsOff1 @?= dsOff3
+        let src = "価格 \\$5 と数式 $x + y$ と [code: $a$]\n"
+            (astOn, _, dsOn) = parseAstWith (ParserOptions True) fid src
+            (astDisabled, _, _) = parseAstWith (ParserOptions False) fid src
+        dsOn @?= []
+        let hasMathInline (Golem.Parser.AST.File _ bs) = any hasInBlock bs
+            hasInBlock (Golem.Parser.AST.Located _ (Golem.Parser.AST.Paragraph is)) =
+              any (\case Golem.Parser.AST.Located _ (Golem.Parser.AST.MathInline _) -> True; _ -> False) is
+            hasInBlock _ = False
+        hasMathInline astDisabled @?= False
+        hasMathInline astOn @?= True
     ]

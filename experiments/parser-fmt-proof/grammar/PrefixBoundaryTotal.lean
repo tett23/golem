@@ -73,25 +73,6 @@ theorem literal_not_class_sequence (grammar : PegModel.Grammar) (env : PegModel.
           cases hc : ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) <;>
             simp [PegModel.runSequence, literal, classMiss, hp, boundaryExpected, rest, hc] <;> rfl
 
-theorem generated_number_open (input : List Char) (fuel : Nat) :
-    PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 3)
-      (.ref "NumberOpen" []) input =
-      .ok (classExpected "##" [(48, 57)] input) := by
-  have refFuel : fuel + 3 = (fuel + 2) + 1 := by omega
-  rw [refFuel]
-  change PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2)
-    (.choice [[.lit "##" "'##'", .charClass [(48, 57)] "[0-9]"]]) input = _
-  have choiceFuel : fuel + 2 = (fuel + 1) + 1 := by omega
-  rw [choiceFuel]
-  change PegModel.runChoices
-    (fun items => PegModel.runSequence
-      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
-      _ [] items input)
-    [[.lit "##" "'##'", .charClass [(48, 57)] "[0-9]"]] = _
-  simp only [PegModel.runChoices, PegModel.foldChoice, List.foldlM]
-  rw [literal_class_sequence Generated.pegGrammar [] _ "##" "'##'" "[0-9]" [(48, 57)] input fuel]
-  rfl
-
 theorem generated_set_ident (input : List Char) (fuel : Nat) :
     PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 4)
       (.ref "SetIdent" []) input =
@@ -113,14 +94,6 @@ theorem generated_set_ident (input : List Char) (fuel : Nat) :
   rw [literal_not_class_sequence Generated.pegGrammar [] _ "set" "'set'"
     "[a-z0-9\\-]" [(97, 122), (48, 57), (45, 45)] input fuel]
   rfl
-
-example : PegModel.recognizeEnv Generated.pegGrammar [] 3
-    (.ref "NumberOpen" []) "##7!".toList = .ok (some "!".toList) := by
-  simpa using generated_number_open "##7!".toList 0
-
-example : PegModel.recognizeEnv Generated.pegGrammar [] 3
-    (.ref "NumberOpen" []) "##x".toList = .ok none := by
-  simpa using generated_number_open "##x".toList 0
 
 example : PegModel.recognizeEnv Generated.pegGrammar [] 4
     (.ref "SetIdent" []) "set=".toList = .ok (some "=".toList) := by
@@ -155,7 +128,8 @@ theorem marker_sequence (marker : Marker) (grammar : PegModel.Grammar) (env : Pe
       exact literal_class_sequence grammar env boundLength value written cls ranges input fuel
 
 private def blockMarkers : List (Nat × Marker) :=
-  [(2, .followedBy "-" "'-'" [(32, 32), (9, 9)] "[ \\t]"),
+  [(1, .literal "#" "'#'"),
+   (2, .followedBy "-" "'-'" [(32, 32), (9, 9)] "[ \\t]"),
    (3, .followedBy "+" "'+'" [(32, 32), (9, 9)] "[ \\t]"),
    (4, .followedBy "=" "'='" [(32, 32), (9, 9), (58, 58)] "[ \\t:]"),
    (5, .literal "|" "'|'"), (6, .literal "```" "'```'"),
@@ -165,34 +139,6 @@ theorem generated_block_marker_shapes :
     ((Generated.pegGrammar.rules.find? (fun r => r.name == "BlockStart")).map
       (fun r => blockMarkers.map (fun entry => r.alts[entry.1]?.map PegModel.Alt.items))) =
       some (blockMarkers.map (fun entry => some entry.2.items)) := by rfl
-
-private def headingStartItems : List PegModel.Expr :=
-  [.notPred (.ref "NumberOpen" []), .lit "#" "'#'"]
-
-theorem generated_heading_start_shape :
-    ((Generated.pegGrammar.rules.find? (fun r => r.name == "BlockStart")).bind
-      (fun r => r.alts[1]?.map PegModel.Alt.items)) = some headingStartItems := by rfl
-
-theorem heading_start_sequence (input : List Char) (fuel : Nat)
-    (boundLength : PegModel.Params → PegModel.Expr → List Char → Except String (Option Nat)) :
-    PegModel.runSequence
-      (fun sc e rest => PegModel.recognizeEnv Generated.pegGrammar sc (fuel + 4) e rest)
-      boundLength [] headingStartItems input =
-      .ok (if (classExpected "##" [(48, 57)] input).isSome then none
-        else if "#".toList.isPrefixOf input then some (input.drop 1) else none) := by
-  have look : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 4)
-      (.notPred (.ref "NumberOpen" [])) input =
-      .ok (if (classExpected "##" [(48, 57)] input).isSome then none else some input) := by
-    change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 3) (.ref "NumberOpen" []) input with
-      | Except.error reason => if PegModel.isLabelFailure reason then Except.ok (some input) else Except.error reason
-      | Except.ok none => Except.ok (some input)
-      | Except.ok (some _) => Except.ok none) = _
-    rw [generated_number_open]
-    cases classExpected "##" [(48, 57)] input <;> rfl
-  have lit := literal_total Generated.pegGrammar [] (fuel + 3) "#" "'#'" input
-  cases h : (classExpected "##" [(48, 57)] input).isSome <;>
-    cases l : "#".toList.isPrefixOf input <;>
-    simp [headingStartItems, PegModel.runSequence, look, lit, h, l] <;> rfl
 
 /-- The separator line start of root ADR 0398: three hyphens, optional
     spaces or tabs, and a newline or the end of input. -/

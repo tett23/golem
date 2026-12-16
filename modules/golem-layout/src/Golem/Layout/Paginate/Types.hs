@@ -30,6 +30,7 @@ module Golem.Layout.Paginate.Types
     AvoidAt,
     clearFrom,
     Spot (..),
+    PageBreaking (..),
   )
 where
 
@@ -99,6 +100,13 @@ data FlowAt position
   | FDefTerm [LineBox]
   | -- | a figure with its caption, in grid lines
     FFigure {ffId :: !Int, ffLines :: !position, ffLabels :: ![Text], ffMarks :: ![SrcSpan]}
+  | {- | a split figure (root ADR 0509): its parts in order, each an
+    'FFigure' of a column. The first part is placed as a figure is; the
+    others follow it with nothing between, each in the column of the part
+    before it or at the top of the next column, and the figure waits
+    whole (root ADR 0623)
+    -}
+    FSplitFigure {fxParts :: ![FlowAt position]}
   | -- | a wrapped figure and the shortened lines set beside it (ADR 0004)
     FWrapped {fwId :: !Int, fwLines :: !position, fwLabels :: ![Text], fwMarks :: ![SrcSpan], fwBeside :: [LineBox]}
   | {- | a figure turned onto a page of its own (golem-driver ADR 0034): on
@@ -342,6 +350,11 @@ data Unmet
     the id of the block
     -}
     UnplacedBlock !Int
+  | {- | a table broken where no break keeps the body rows that
+    keep-first-rows and keep-last-rows ask for, in the column it starts in
+    nor in the next (root ADR 0646): the id of the table
+    -}
+    UnkeptTableRows !Int
   | {- | a first or last part shorter than its keep, placed in an empty
     column (docs/adr/0261): which part, the id of the first line of the
     paragraph, the lines asked for and the lines placed
@@ -397,4 +410,14 @@ current column (root ADR 0456): from a position, past the areas of the
 frames it overlaps; nowhere in this column; or nowhere at all, left out.
 -}
 data Spot position = SpotAt !position | SpotNone | SpotUnplaced
+  deriving stock (Eq, Show)
+
+{- | How the pages of the book are broken, from style.toml: the body rows
+of a table kept on each side of a break, [tables] keep-first-rows and
+keep-last-rows (root ADR 0646).
+-}
+data PageBreaking = PageBreaking
+  { pbKeepFirstRows :: !Int,
+    pbKeepLastRows :: !Int
+  }
   deriving stock (Eq, Show)

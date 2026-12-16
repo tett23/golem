@@ -24,7 +24,7 @@ import Control.Monad (join)
 import Data.Bifunctor (first, second)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (lefts)
-import Data.List (mapAccumL, sortOn)
+import Data.List (mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -43,13 +43,13 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
-import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, spreadPartner)
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, pgBindingRight, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FrameLink (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameBaselineTop, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FrameLink (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaAlign (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameBaselineTop, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -93,8 +93,8 @@ fit stay. A line beside a drop cap no longer than 0 is G07150 (root ADR
 once for each frame. The result is the errors, the warnings and the
 frames by page.
 -}
-layoutFrames :: PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], [Diagnostic], Map Int [PlacedFrame])
-layoutFrames inp geom images layout =
+layoutFrames :: Sp -> PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], [Diagnostic], Map Int [PlacedFrame])
+layoutFrames origin inp geom images layout =
   let style = piStyle inp
       defs = stFrames style
       firsts = [p | (p : _) <- pagesOf (plPages layout)]
@@ -153,9 +153,9 @@ layoutFrames inp geom images layout =
       warnings =
         [ w {diagFacts = diagFacts w <> [("occurrences", FactInts [toInteger m | (m, _, _) <- occurrences])]}
         | occurrences@((_, a, o) : _) <- Map.elems masterOver,
-          let w = overflowWarning a o
+          let w = overflowWarning origin a o
         ]
-          <> [overflowWarning a o | (_, a, o) <- over, not (faMaster a)]
+          <> [overflowWarning origin a o | (_, a, o) <- over, not (faMaster a)]
       byPage = Map.fromListWith (flip (<>)) [(m, [pf]) | (_, _, Right (pfs, _)) <- placedAll, (m, pf) <- pfs]
       -- a next frame of a link on a page that has its name already
       linkDups =
@@ -257,21 +257,21 @@ page), the extended grapheme clusters left (remaining), and the byte
 ranges of the first and the last character left (first, last) when they
 have places in the file of the frame; text of a master page has none.
 -}
-overflowWarning :: FrameAsk -> Overflow -> Diagnostic
-overflowWarning a (Overflow visited left) =
+overflowWarning :: Sp -> FrameAsk -> Overflow -> Diagnostic
+overflowWarning origin a (Overflow visited left) =
   (diagnostic "G07139" Warning (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a))
     { diagFacts =
         [ ("origin", FactText (faName a)),
           ("frames", FactTexts [name | (name, _, _) <- visited]),
           ("pages", FactInts [toInteger m | (_, m, _) <- visited]),
-          ("rects", FactInts (concat [map (toInteger . unSp) [x, y, x + w, y + h] | (_, _, Rect x y w h) <- visited])),
+          ("rects", FactInts (concat [map (toInteger . unSp) [x + origin, y + origin, x + origin + w, y + origin + h] | (_, _, Rect x y w h) <- visited])),
           ("remaining", FactInt (toInteger (length (graphemeClusters (T.concat (map bcText boxes))))))
         ]
           <> [("first", range sp) | sp <- take 1 placed]
           <> [("last", range sp) | sp <- take 1 (reverse placed)]
     }
   where
-    boxes = [c | BoxParagraph its _ _ _ <- left, Box _ c <- its]
+    boxes = [c | BoxParagraph its _ _ _ _ <- left, Box _ c <- its]
     -- the characters left with a place in the file of the frame (root ADR 0663)
     placed = [sp | not (faMaster a), c <- boxes, Just sp <- sourceCharacters (snd (bcSource c)) (bcText c), spanFile sp == spanFile (faSpan a)]
     range sp = FactInts [toInteger (spanStart sp), toInteger (spanEnd sp)]
@@ -328,10 +328,11 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
         params = adjustedParams st para (feParams fe)
         -- the drop cap of the paragraph style, and its indent (root ADR 0510)
         dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
-        indent = inStart (snd (paraLook st geom (Just (fromMaybe "body" para))))
+        Indent {inStart = indent, inAlign = align} = snd (paraLook st geom (Just (fromMaybe "body" para)))
+        -- a paragraph of a drop cap left-justified, any other by the align of the paragraph style (root ADR 0624)
         paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
-          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines'
-          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0
+          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines' (breakAlignedIn env (paraLayoutAlign ParaLeftJustified))
+          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0 (breakAlignedIn env (paraLayoutAlign align))
         paragraphs = map paragraph (textOf (faContent a))
         -- the frames of the thread, each a box of the writing mode of this frame on its page (root ADR 0674)
         thread = [(n + off, name, def, sh) | (name, off) <- frameThread st (faMaster a) (faName a), Just def <- [Map.lookup name (stFrames st)], Just sh <- [frameShape def]]
@@ -342,16 +343,18 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
           (pieces, left) <- flowInBoxAsFar params b size pitch ps
           (later, final) <- go rest left
           pure ((m, name, def, sh, b, pieces) : later, final)
-        linesOf b pieces =
-          [ (slotRect slot, SetLine l size (offset + bpInset p k) [] [] Nothing)
+        shiftsOf m = maybe (map (const 0)) (frameLineShifts (pgBindingRight geom) m vertical)
+        linesOf m b pieces =
+          [ (slotRect slot, SetLine l size (offset + bpInset p k + shift) [] [] Nothing)
           | (p, ls) <- pieces,
-            (k, (slot, l), offset) <- zip3 [0 ..] ls (alignedOffsets b (bpAligned p) (map fst ls))
+            let pa = if bpLeast p > 0 then Nothing else Just align,
+            (k, (slot, l), offset, shift) <- zip4 [0 ..] ls (alignedOffsets b (bpAligned p) (map fst ls)) (shiftsOf m pa (map snd ls))
           ]
-        hasText (BoxParagraph its _ _ _) = any (\case Box {} -> True; _ -> False) its
+        hasText (BoxParagraph its _ _ _ _) = any (\case Box {} -> True; _ -> False) its
      in do
           (placed, left) <- go thread paragraphs
           let frames =
-                [ (m, empty {pfrName = name, pfrVertical = vertical, pfrLines = linesOf b pieces})
+                [ (m, empty {pfrName = name, pfrVertical = vertical, pfrLines = linesOf m b pieces})
                 | (m, name, _, _, b, pieces) <- placed,
                   -- an empty next frame adds no page
                   m <= lastPage || not (all (null . snd) pieces)
@@ -365,9 +368,9 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
 (root ADR 0438), by the unit and the line of the unit: how much of the
 start and of the end of the line the frame takes; and the errors. On
 each page, each frame of wrap around of its master page shortens, in
-each column its bounding rectangle overlaps, the lines whose em box
-crosses the rectangle across the lines, by the overlap of the rectangle
-and the column along the lines (the part over the margin does not
+each column its bounding rectangle (widened by its wrap-gap, root ADR
+0625) overlaps, the lines whose em box crosses the rectangle across the
+lines, by the overlap of the rectangle and the column along the lines (the part over the margin does not
 count): the lines of paragraphs, of headings and beside a wrapped
 figure, but not those of tables, which go past the frames (root ADR
 0456). The overlap holds the start or the end edge of the column, or it
@@ -515,11 +518,16 @@ partnerAroundFrames inp geom masters n =
     let r = boundsOn m
   ]
 
--- | The frames of wrap around of a master page, each by its name and its bounding rectangle on a page (root ADR 0438).
+{- | The frames of wrap around of a master page, each by its name and its
+bounding rectangle on a page (root ADR 0438), widened on its four sides by
+its wrap-gap, a zw the size of the grid (root ADR 0625): every judgement
+of the wrapping is made with the widened rectangle.
+-}
 aroundFramesOf :: PdfInput -> PageGeometry -> Text -> [(Text, Int -> Rect)]
 aroundFramesOf inp geom m =
   let style = piStyle inp
-   in [ (name, frameBounds geom style f shape)
+      widen f (Rect x y w h) = let g = dimToSp (pgFontSize geom) (frWrapGap f) in Rect (x - g) (y - g) (w + 2 * g) (h + 2 * g)
+   in [ (name, widen f . frameBounds geom style f shape)
       | Just md <- [Map.lookup m (stMasters style)],
         -- with the frames their text goes on in on the page (root ADR 0674)
         name <- [linked | framed <- mdFrames md, (linked, _) <- frameThread style True framed],
@@ -777,13 +785,19 @@ imageRectAt geom paper ta d pf =
         Nothing -> along < pfFullAlong pf && pfCaptionAt pf /= FigCaptionSide && nearerEnd (pgVertical geom) paper ta
       -- the image after a caption above it (root ADR 0509)
       d' = d + pfImageOffset pf
+      measure = if pgVertical geom then rectH ta else rectW ta
+      offset = case pfImageAlign pf of
+        Just FigCaptionStart -> 0
+        Just FigCaptionCenter -> Sp (unSp (max 0 (measure - along)) `div` 2)
+        Just FigCaptionEnd -> max 0 (measure - along)
+        Nothing -> if atEnd then max 0 (measure - along) else 0
    in if pgVertical geom
         then
           let right = rectX ta + rectW ta - d'
-           in Rect (right - across) (if atEnd then rectY ta else rectY ta + rectH ta - along) across along
+           in Rect (right - across) (rectY ta + rectH ta - along - offset) across along
         else
           let top = rectY ta + rectH ta - d'
-           in Rect (if atEnd then rectX ta + rectW ta - along else rectX ta) (top - across) along across
+           in Rect (rectX ta + offset) (top - across) along across
 
 {- | Whether the end of the lines of an area is nearer the edge of the
 paper than their start (golem-driver ADR 0034): the bottom against the

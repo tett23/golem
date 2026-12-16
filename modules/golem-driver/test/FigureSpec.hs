@@ -12,7 +12,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Containers.ListUtils (nubOrd)
-import Data.List (isSuffixOf)
+import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Ratio ((%))
@@ -26,7 +26,7 @@ import Golem.Layout.Paginate (PageOut, PageOutAt (..), Slotted (..), labelPages)
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), columnsFor, typeAreaFor)
 import Golem.Length (Sp (..))
-import Golem.Pdf (FigureContent (..), ImportedPage (..), Mark (..), Turn (..), markBuilder)
+import Golem.Pdf (FigureContent (..), ImportedPage (..), Mark (..), Turn (..), markWithCarrier)
 import Golem.Preflight.View (ImageView (..), LineView (..), PageView (..), View (..))
 import Golem.Syntax
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), fitFigure)
@@ -149,11 +149,29 @@ contentsPdf refs streams =
 
 pdfFigureTests :: [TestTree]
 pdfFigureTests =
-  [ testCase "root ADR 0425 I2: a PDF figure with a Separation colour is G08010, not G08113, when recolouring" $ do
+  [ testCase "root ADR 0425 I2, root ADR 0547 I2: a PDF figure with a Separation colour is G08123, not G08113, when recolouring" $ do
       let spot = streamPdf "<< /ColorSpace << /S [/Separation /Spot /DeviceCMYK 5 0 R] >> >>" "/S cs 1 scn 0 0 10 10 re f" [(5, "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>")]
       (codes, pdf, _) <- colorPdfWith "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", spot), ("images/f.png", png False)]
-      codes @?= [DiagnosticCode "G08010"]
+      codes @?= [DiagnosticCode "G08123"]
       pdf @?= Nothing,
+    testCase "root ADR 0547 I2: a PDF figure with a feature Golem does not import is G08123 at the @figure, and no PDF is written" $ do
+      let spot = streamPdf "<< /ColorSpace << /S [/Separation /Spot /DeviceCMYK 5 0 R] >> >>" "/S cs 1 scn 0 0 10 10 re f" [(5, "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>")]
+      (codes, pdf, messages) <- pdfWith Dev "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", spot), ("images/f.png", png False)]
+      (codes, pdf, messages) @?= ([DiagnosticCode "G08123"], Nothing, ["図版を PDF に置けません: images/f.pdf（特色（Separation か DeviceN）があります）"]),
+    testCase "root ADR 0547 I3: a PDF figure that cannot be read stays G08010" $ do
+      (codes, pdf, _) <- pdfWith Dev "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", "%PDF-1.4\nbroken"), ("images/f.png", png False)]
+      (codes, pdf) @?= ([DiagnosticCode "G08010"], Nothing),
+    testCase "root ADR 0547 I2, I3: with a figure colour, a broken PNG, an interlaced PNG and a broken SVG are G08010, not G08113" $ do
+      let src = "@figure images/a.png alt=\"t\"\n\n@figure images/b.png alt=\"t\"\n\n@figure images/c.svg alt=\"t\"\n"
+      (codes, pdf, msgs) <- colorPdfWith src [("images/a.png", BS.take 20 (png False)), ("images/b.png", png True), ("images/c.svg", "<svg")]
+      (codes, pdf) @?= (replicate 3 (DiagnosticCode "G08010"), Nothing)
+      assertBool (show msgs) (all ("図版を PDF に置けません: " `T.isPrefixOf`) msgs),
+    testCase "root ADR 0547 I2, I3: with a figure colour, an SVG without a size is G08137 and one with an element outside the subset G08011" $ do
+      let src = "@figure images/n.svg alt=\"t\"\n\n@figure images/g.svg alt=\"t\"\n"
+          gradient = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><linearGradient id=\"g\"/></svg>"
+      (codes, pdf, msgs) <- colorPdfWith src [("images/n.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), ("images/g.svg", gradient)]
+      (sort codes, pdf) @?= ([DiagnosticCode "G08011", DiagnosticCode "G08137"], Nothing)
+      sort msgs @?= sort ["図版を PDF に置けません: images/n.svg（SVG の大きさがありません）", "SVG の図版に扱えないものがあります: images/g.svg:1:64（linearGradient）"],
     testCase "root ADR 0425 A1: the CalRGB gray, the Lab gray and the FunctionType 2 gray gradient of a PDF figure are tones of the swatch in the PDF output" $ do
       let figure =
             streamPdf
@@ -450,6 +468,15 @@ svgFigureTests =
         (codes, pdf, msgs) @?= ([DiagnosticCode "G08011"], Nothing, ["SVG の図版に扱えないものがあります: images/g.svg:1:64（linearGradient）"])
       (codes, _, msgs) <- pdfWith Dev "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
       (codes, msgs) @?= ([DiagnosticCode "G08010"], ["図版を PDF に置けません: images/b.svg（開始のタグが壊れています: svg）"]),
+    testCase "root ADR 0547 I2: an SVG without a size, or with a number of its size out of range, is G08137, and no PDF is written"
+      $ forM_
+        [ ("<svg xmlns=\"http://www.w3.org/2000/svg\"/>", "SVG の大きさがありません"),
+          ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e9999\" height=\"10\"/>", "大きさの数が大きすぎます"),
+          ("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e-10\" height=\"1\"/>", "大きさの数が小さすぎます")
+        ]
+      $ \(svg, why) -> do
+        (codes, pdf, msgs) <- pdfWith Dev "@figure images/n.svg alt=\"t\"\n" [("images/n.svg", svg)]
+        (codes, pdf, msgs) @?= ([DiagnosticCode "G08137"], Nothing, ["図版を PDF に置けません: images/n.svg（" <> why <> "）"]),
     testCase "text is G08011, asking for outlines" $ do
       (codes, _, msgs) <- pdfWith Dev "@figure images/t.svg alt=\"t\"\n" [("images/t.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">\n<text>a</text><use/></svg>")]
       codes @?= [DiagnosticCode "G08011"]
@@ -529,11 +556,9 @@ activeContentTests =
       (errs, _, html, _, _) <- activeBuild Dev [TargetHtml] "@figure images/f.png web=images/s.svg alt=\"t\"\n" [("images/f.png", png False), ("images/s.svg", scriptSvg)]
       map fst errs @?= [DiagnosticCode "G08014"]
       html @?= False,
-    testCase "a broken SVG is G08014 with the reason of G08010; more than one thing adds ほか" $ do
-      (errs, _, _, _, _) <- activeBuild Dev [TargetHtml] "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
-      map fst errs @?= [DiagnosticCode "G08014"]
-      -- the wording of docs/adr ADR 0057
-      assertBool (show errs) (all (("SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: images/b.svg（" `T.isPrefixOf`) . snd) errs)
+    testCase "root ADR 0547 I2: a broken SVG is G08010 for HTML, as for the PDF, and HTML is not written" $ do
+      (errs, _, html, _, _) <- activeBuild Dev [TargetHtml] "@figure images/b.svg alt=\"t\"\n" [("images/b.svg", "<svg")]
+      (errs, html) @?= ([(DiagnosticCode "G08010", "SVG の図版を読めません: images/b.svg（開始のタグが壊れています: svg）")], False)
       (errs2, _, _, _, _) <- activeBuild Dev [TargetHtml] "@figure images/s.svg alt=\"t\"\n" [("images/s.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect onclick=\"\"/><script/></svg>")]
       map snd errs2 @?= ["SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: images/s.svg:1:70（onclick）ほか 1 件"],
     testCase "two @figure of one SVG, one in a list, give one G08014 each, at their blocks" $ do
@@ -588,11 +613,12 @@ tshow = T.pack . show
 
 {- | A page of 300 by 400 pt: 10pt on a 15pt pitch, the writing mode, the
 binding, the characters of a column, the lines, the columns (10pt
-apart), and the top and gutter of the type area in pt.
+apart), and the top and gutter of the type area in pt. The captions are
+at the start of their lines (root ADR 0645), as these tests measure them.
 -}
 pageStyle :: T.Text -> T.Text -> Int -> Int -> Int -> Int -> Int -> BS.ByteString
 pageStyle mode binding chars lines' cols top gutter =
-  figStyle . TE.encodeUtf8 . T.concat $
+  (<> "caption-align = \"start\"\n") . figStyle . TE.encodeUtf8 . T.concat $
     [ "[page]\nsize = { width = \"300pt\", height = \"400pt\" }\nbinding = \"",
       binding,
       "\"\nwriting-mode = \"",
@@ -657,7 +683,7 @@ figureOffsets = offsetsIn "@figure"
 
 -- | The start of the turn of a rectangle as the content stream writes it: "q a b c d e f cm".
 turnPrefix :: Turn -> Rect -> BS.ByteString
-turnPrefix t r = fst (BS.breakSubstring "\n" (BL.toStrict (B.toLazyByteString (markBuilder Map.empty Map.empty Map.empty Map.empty (Turned t r [])))))
+turnPrefix t r = fst (BS.breakSubstring "\n" (BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty Map.empty (Turned t r [])))))
 
 -- | The view of golem preflight of a one-chapter project.
 viewOf :: BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> IO View

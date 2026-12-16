@@ -4,9 +4,11 @@ the evaluation of a file (root ADR 0497).
 module Golem.Eval.File.Text
   ( paragraphBlocks,
     unwritableText,
+    textArtAltWarnings,
     kernDiagnostics,
     writtenFontBoundaries,
     joinSoftBreaks,
+    mergeLocated,
     isSoftBreak,
     isHardBreak,
     normalizeBlock,
@@ -26,6 +28,7 @@ import Golem.Doc.IR
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Syntax
+import Golem.Syntax.Span (textSegments, verbatimOrigins, withOrigins)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | G02089 at each string of the IR with a character that cannot be
@@ -34,6 +37,22 @@ headings, lists, table cells, code, figures and notes, whatever the
 target. One for each string, naming its first such character; the lines
 of a code block are one string at the block.
 -}
+
+{- | G02349 at each picture drawn with characters without a reading (root
+ADR 0602): its alternative text is empty. Also inside lists, definitions
+and frames.
+-}
+textArtAltWarnings :: Document -> [Diagnostic]
+textArtAltWarnings = concatMap go . docBlocks
+  where
+    go (Block sp _ _ b) = case b of
+      TextArtBlock t | Nothing <- taAlt t -> [diagnostic "G02349" Warning sp "文字で描いた絵に alt がないので、代替テキストを空にします"]
+      BulletList items -> concatMap (concatMap go . itemBlocks) items
+      OrderedList items -> concatMap (concatMap go . itemBlocks) items
+      DefList groups -> concatMap (concatMap (concatMap go) . dgDefs) groups
+      FrameBlock _ bs -> concatMap go bs
+      _ -> []
+
 unwritableText :: Document -> [Diagnostic]
 unwritableText = concatMap blockDiags . docBlocks
   where
@@ -49,6 +68,7 @@ unwritableText = concatMap blockDiags . docBlocks
       TableBlock t -> maybe [] inlines (tableCaption t) <> concatMap inlines (tableHeader t) <> concatMap (concatMap inlines) (tableRows t)
       CodeBlock c -> maybe [] (at sp) (codeFile c) <> maybe [] inlines (codeCaption c) <> at sp (codeText c)
       FigureBlock f -> at sp (figAlt f) <> concatMap blockDiags (figCaption f)
+      TextArtBlock t -> concatMap (at sp) (taLines t) <> maybe [] (at sp) (taAlt t)
       ChannelOutput _ -> []
       ForcedBreak _ -> []
       PageControl _ -> []
@@ -56,25 +76,33 @@ unwritableText = concatMap blockDiags . docBlocks
       Separator _ -> []
       FrameBlock _ bs -> concatMap blockDiags bs
       QuoteBlock bs -> concatMap blockDiags bs
+      MathBlock _ -> []
+      TheoremBlock _ _ is -> inlines is
       PathBlock _ -> []
       MasterBlock _ -> []
+      HideBlock {} -> []
+      HidePage {} -> []
     inlines :: [InlineF r] -> [Diagnostic]
     inlines = concatMap inline
     inline :: InlineF r -> [Diagnostic]
     inline = \case
       Text sp t -> at sp t
+      QuoteMark sp _ t -> at sp t
       Ruby sp _ a -> inlines (raBase a) <> at sp (raReading a) <> maybe [] (at sp) (raOtherReading a)
       Kenten _ _ xs -> inlines xs
       Color _ _ xs -> inlines xs
       CharStyle _ _ xs -> inlines xs
-      OpenTypeFeatures _ _ xs -> inlines xs
+      OpenTypeFeatures _ _ _ xs -> inlines xs
       FontAxes _ _ _ xs -> inlines xs
-      VariationGlyph sp b v -> at sp (T.pack [b, v])
+      FontFallback _ _ xs -> inlines xs
+      Outlined _ xs -> inlines xs
+      VariationGlyph sp b v _ -> at sp (T.pack [b, v])
       DirectCid sp _ _ _ fallback -> at sp fallback
       Tcy sp (TcyLiteral t) -> at sp t
       Tcy _ (TcyNumber _) -> []
       Warichu sp t -> at sp t
       Upright sp t -> at sp t
+      InlineUnit sp a t -> at sp t <> maybe [] (at sp) (unitAlt a)
       Note _ _ _ bs -> concatMap inlines (noteParagraphs bs)
       Sidenote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
       Endnote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
@@ -86,15 +114,19 @@ unwritableText = concatMap blockDiags . docBlocks
       -- the text of a page is written (docs/adr/0266)
       Cite sp items -> concat [at sp t | Just (Locator _ (LocText t)) <- map citLocator items] <> inlines (citeInlines items)
       LineBreak {} -> []
+      JoinLeft {} -> []
+      JoinUp {} -> []
       Aki {} -> []
       Kern {} -> []
       Fill {} -> []
+      HideInline {} -> []
       ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
       Link _ _ xs -> inlines xs
       Lang _ _ xs -> inlines xs
       Resolved _ _ _ xs -> inlines xs
       Distribute _ _ xs -> inlines xs
       Boxed _ _ xs -> inlines xs
+      MathInline {} -> []
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.
@@ -117,6 +149,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       FigureBlock f -> concatMap blockChecks (figCaption f)
       FrameBlock _ bs -> concatMap blockChecks bs
       QuoteBlock bs -> concatMap blockChecks bs
+      TheoremBlock _ _ xs -> inlines xs
       _ -> []
 
     inlines :: [InlineF r] -> [Diagnostic]
@@ -125,13 +158,16 @@ kernDiagnostics = concatMap blockChecks . docBlocks
     parts :: InlineF r -> [KernPart]
     parts = \case
       Text _ t -> [KernText t]
+      QuoteMark _ _ t -> [KernText t]
       Kern sp _ -> [KernSite sp]
       Color _ _ xs -> concatMap parts xs
       CharStyle _ "code" xs -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts xs]]
       CharStyle _ _ xs -> concatMap parts xs
-      OpenTypeFeatures sp _ xs -> bounded sp (concatMap parts xs)
+      OpenTypeFeatures sp _ _ xs -> bounded sp (concatMap parts xs)
       FontAxes sp _ _ xs -> bounded sp (concatMap parts xs)
-      VariationGlyph sp base _ -> bounded sp [KernText (T.singleton base)]
+      FontFallback sp _ xs -> bounded sp (concatMap parts xs)
+      Outlined sp xs -> bounded sp (concatMap parts xs)
+      VariationGlyph sp base _ _ -> bounded sp [KernText (T.singleton base)]
       DirectCid sp _ _ _ fallback -> bounded sp [KernText fallback]
       Kenten _ _ xs -> concatMap parts xs
       Link _ _ xs -> concatMap parts xs
@@ -237,7 +273,7 @@ whose span covers both (docs/adr ADR 0003). Inlines nested in commands
 are joined too.
 -}
 joinSoftBreaks :: [A.Located A.Inline] -> [A.Located A.Inline]
-joinSoftBreaks = A.joinText . dropSoft False . map nestedInline
+joinSoftBreaks = mergeLocated . dropSoft False . map nestedInline
   where
     -- 'A.HardBreak' stays (docs/adr ADR 0016), and so does a newline right
     -- after it: the line after the hard break is empty, which the
@@ -255,6 +291,25 @@ isSoftBreak _ = False
 isHardBreak :: A.Located A.Inline -> Bool
 isHardBreak (A.Located _ A.HardBreak) = True
 isHardBreak _ = False
+
+{- | Each run of neighbouring texts joined into one at once (root ADR 0617):
+the texts in a row, the range from the start of the first to the end of
+the last, and the tables of the texts, each taken as written
+('verbatimOrigins'), in a row (root ADR 0609).
+-}
+mergeLocated :: [A.Located A.Inline] -> [A.Located A.Inline]
+mergeLocated = \case
+  A.Located a (A.Text x) : rest@(A.Located _ (A.Text _) : _) ->
+    let (run, after) = span isText rest
+        pieces = (a, x) : [(b, y) | A.Located b (A.Text y) <- run]
+        sp = withOrigins (concatMap (\(s, t) -> textSegments (verbatimOrigins s t) t) pieces) (SrcSpan (spanFile a) (spanStart a) (spanEnd (fst (last pieces))))
+     in A.Located sp (A.Text (T.concat (map snd pieces))) : mergeLocated after
+  x : rest -> x : mergeLocated rest
+  [] -> []
+  where
+    isText = \case
+      A.Located _ (A.Text _) -> True
+      _ -> False
 
 -- | The newlines inside an inline (its slots and arguments) are dropped.
 nestedInline :: A.Located A.Inline -> A.Located A.Inline

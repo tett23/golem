@@ -1,0 +1,15 @@
+import Golem.Inline
+
+-- くの字点の二字を返すインライン命令（root ADR 0604）。
+-- 原稿では `@import functions/kunoji.emet { kunoji }` で取り込む。
+-- くの字点は、縦組みで繰り返しを表す二字の記号で、キーボードからは
+-- 入力しにくい。位置引数が無ければ 〳〵 を、voiced なら濁点の付いた
+-- 〴〵 を、地の文として返す。ほかの位置引数はエラー（G02352）とし、
+-- 何も返さない。二字のあいだで改行しないことは、本体の分離禁止文字の
+-- 決まりが守る。
+-- >>> いよいよ[kunoji]、さまざま[kunoji voiced]
+-- いよいよ〳〵、さまざま〴〵
+pub inline kunoji :: Varargs String -> Inlines
+kunoji [] = Inline.text "〳〵"
+kunoji [a] = a == "voiced" ? Inline.text "〴〵" : Inline.unknownKunojiArgument a
+kunoji args = Inline.unknownKunojiArgument (String.join " " args)

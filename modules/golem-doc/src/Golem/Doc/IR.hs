@@ -12,6 +12,10 @@ module Golem.Doc.IR
     Document (..),
     Block (..),
     BlockBody (..),
+    MathBlockBody (..),
+    MathRow (..),
+    MathExpr (..),
+    TheoremHead (..),
     StyleRef (..),
     StyleValue (..),
     styleNamed,
@@ -54,11 +58,18 @@ module Golem.Doc.IR
     FigureCaptionAlign (..),
     figureCaptionPositionNames,
     figureCaptionAlignNames,
+    defaultFigureCaptionAlign,
     FigureExtent (..),
     figureExtentNames,
+    TextArt (..),
     InlineF (..),
+    UnitAttrs (..),
+    UnitClass (..),
+    UnitVertical (..),
+    QuoteSide (..),
     splitInitialText,
     AkiAmount (..),
+    pageHideCommands,
     InlineBox (..),
     InlineBoxKind (..),
     akiAbsolute,
@@ -95,6 +106,12 @@ module Golem.Doc.IR
     noRuby,
     isLineBreak,
     splitAtLineBreaks,
+    CellJoin (..),
+    cellJoin,
+    CellSpan (..),
+    JoinError (..),
+    joinSpans,
+    tableSpans,
     withoutAnchors,
     noteParagraphs,
     noteBody,
@@ -102,6 +119,7 @@ module Golem.Doc.IR
   )
 where
 
+import Control.Monad (join)
 import Data.ByteString qualified as BS
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
@@ -184,10 +202,69 @@ data BlockBody
     FrameBlock !Text [Block]
   | -- | a quote: its paragraphs, in the flow as paragraphs (root ADR 0696)
     QuoteBlock [Block]
+  | -- | a display math block (root ADR 0700)
+    MathBlock !MathBlockBody
+  | -- | a theorem paragraph with its style, head, and body (root ADR 0700)
+    TheoremBlock !StyleRef !TheoremHead [Inline]
   | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
     MasterBlock !Text
+  | -- | A black rectangle in the flow, with no retained source content.
+    HideBlock !(Maybe AkiAmount) !AkiAmount
+  | -- | A rectangle on a physical PDF page, from the top-left of the trim.
+    HidePage !Int !Sp !Sp !Sp !Sp
+  | -- | a picture drawn with characters, set as a figure of its glyphs' outlines (root ADR 0602)
+    TextArtBlock !TextArt
+  deriving stock (Eq, Show)
+
+{- | A picture drawn with characters (root ADR 0602): its lines, one per
+line of the source; the font role of both scripts (Nothing: @code@, or the
+body role without it); its reading; and the least scale it should take,
+more than 0 and at most 1.
+-}
+data TextArt = TextArt
+  { taLines :: ![Text],
+    taFont :: !(Maybe Text),
+    taAlt :: !(Maybe Text),
+    taMinScale :: !Rational
+  }
+  deriving stock (Eq, Show)
+
+-- | A display math block in the semantic IR (root ADR 0700).
+data MathBlockBody = MathBlockBody
+  { mathBlockSource :: !Text,
+    mathBlockEnvironment :: !Text,
+    mathBlockRows :: ![MathRow]
+  }
+  deriving stock (Eq, Show)
+
+-- | A row of a display math block (root ADR 0700, root ADR 0702).
+data MathRow = MathRow
+  { mathRowSpan :: !SrcSpan,
+    mathRowSource :: !Text,
+    mathRowCells :: ![MathExpr],
+    mathRowNumbered :: !Bool,
+    mathRowTag :: !(Maybe Text),
+    mathRowLabel :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | A structured math expression in the semantic IR (root ADR 0700).
+data MathExpr
+  = MathAtom !Text
+  | MathSeq ![MathExpr]
+  | MathOp !Text ![MathExpr]
+  | MathScript !MathExpr !(Maybe MathExpr) !(Maybe MathExpr)
+  | MathMatrix !Text ![[MathExpr]]
+  deriving stock (Eq, Read, Show)
+
+-- | The head of a theorem paragraph (root ADR 0700).
+data TheoremHead = TheoremHead
+  { thName :: !Text,
+    thNumber :: !(Maybe Text),
+    thQed :: !Bool
+  }
   deriving stock (Eq, Show)
 
 {- | A path of the manuscript in the semantic IR (root ADR 0525). After
@@ -279,6 +356,7 @@ mapStyleRefs f = map blk
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
       QuoteBlock bs -> QuoteBlock (map blk bs)
+      TheoremBlock st hd is -> TheoremBlock (f st) hd is
       other -> other
 
 {- | The paragraph styles with keys of the blocks, in the order of the
@@ -297,6 +375,7 @@ keyedStyleRefs = foldl (\seen r -> if r `elem` seen then seen else seen <> [r]) 
       FigureBlock fig -> concatMap blk (figCaption fig)
       FrameBlock _ bs -> concatMap blk bs
       QuoteBlock bs -> concatMap blk bs
+      TheoremBlock st _ _ -> keyed (Just st)
       _ -> []
     keyed = \case
       Just r | not (Map.null (styleRefKeys r)) -> [r]
@@ -346,7 +425,8 @@ data Alignment = AlignDefault | AlignLeft | AlignCenter | AlignRight
 
 {- | A table (docs/adr/0262): the alignments of its columns, their widths,
 its caption and whether it goes without a table number, the paragraph
-style of its cells, its header row and its body rows.
+style of its cells, its header row and its body rows, the name of its
+table style and whether it has a rule row (root ADR 0637).
 -}
 data Table = Table
   { tableAligns :: ![Alignment],
@@ -360,13 +440,18 @@ data Table = Table
     tableHeader :: ![[Inline]],
     tableRows :: ![[[Inline]]],
     -- | the name of the table style of its rules (root ADR 0526); Nothing is that of [tables] table-style
-    tableStyleName :: !(Maybe Text)
+    tableStyleName :: !(Maybe Text),
+    {- | whether the table has a rule row (|---|) after its header row, as one
+    written with | in the source has (root ADR 0637): the host's alone, not
+    in the CBOR of plugins nor in the tables of Emet, False in the tables
+    they return; the numbers of the rows in diagnostics count it
+    -} tableRuleRow :: !Bool
   }
   deriving stock (Eq, Show)
 
 -- | A table without widths, caption or paragraph style: what a table was before docs/adr/0262.
 plainTable :: [Alignment] -> [[Inline]] -> [[[Inline]]] -> Table
-plainTable al h rows = Table al [] Nothing False Nothing h rows Nothing
+plainTable al h rows = Table al [] Nothing False Nothing h rows Nothing False
 
 -- | The width of a column of a table (docs/adr/0262).
 data ColumnWidth
@@ -520,13 +605,17 @@ data FigurePlacement = FigurePlacement
     -- | the page area the figure covers on a page of its own
     fpExtent :: !(Maybe FigureExtent),
     -- | The halftone preset to apply to the placed image in PDF for print.
-    fpHalftone :: !(Maybe Text)
+    fpHalftone :: !(Maybe Text),
+    -- | Figure alignment and spacing (root ADR 0641).
+    fpAlign :: !(Maybe FigureCaptionAlign),
+    fpSpaceBefore :: !(Maybe Text),
+    fpSpaceAfter :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 -- | A figure without the arguments of root ADR 0509.
 noPlacement :: FigurePlacement
-noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing
+noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing Nothing Nothing Nothing
 
 -- | What a figure of a page of its own covers (root ADR 0509): the trimmed page, or the page with its bleed.
 data FigureExtent = ExtentTrim | ExtentBleed
@@ -551,6 +640,15 @@ figureCaptionPositionNames = [("above", FigCaptionAbove), ("below", FigCaptionBe
 -- | The values of caption-align, by their names.
 figureCaptionAlignNames :: [(Text, FigureCaptionAlign)]
 figureCaptionAlignNames = [("start", FigCaptionStart), ("center", FigCaptionCenter), ("end", FigCaptionEnd)]
+
+{- | The alignment of the caption of a figure that neither the figure nor
+[figures] writes, by where the caption goes (root ADR 0645): centred
+before or after the image, at the start beside it.
+-}
+defaultFigureCaptionAlign :: FigureCaptionPosition -> FigureCaptionAlign
+defaultFigureCaptionAlign = \case
+  FigCaptionSide -> FigCaptionStart
+  _ -> FigCaptionCenter
 
 {- | Inline content. With @r = ()@ every constructor is available; with
 @r = Void@ the 'Ruby' constructor cannot be built, which is how ruby
@@ -585,16 +683,24 @@ data InlineF r
     Aki !SrcSpan !AkiAmount
   | -- | Manual pair kerning at a grapheme boundary, in zw (root ADR 0551).
     Kern !SrcSpan !Rational
-  | VariationGlyph !SrcSpan !Char !Char
+  | VariationGlyph !SrcSpan !Char !Char !(Maybe Text)
   | DirectCid !SrcSpan !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text) !Text
-  | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] [InlineF r]
+  | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] !(Maybe Text) [InlineF r]
   | FontAxes !SrcSpan !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)] [InlineF r]
+  | FontFallback !SrcSpan ![(Text, SrcSpan, Text)] [InlineF r]
+  | Outlined !SrcSpan [InlineF r]
+  | -- | a string set as one unit (root ADR 0602): no break, no hyphen and no aki inside it
+    InlineUnit !SrcSpan !UnitAttrs !Text
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
     Distribute !SrcSpan !AkiAmount [InlineF r]
+  | -- | A fixed black rectangle in place of concealed source text.
+    HideInline !SrcSpan !AkiAmount
   | -- | a run a regex style sets in a box of a width (root ADR 0661): the box and the run
     Boxed !SrcSpan !InlineBox [InlineF r]
+  | -- | an inline math expression (root ADR 0700, root ADR 0723)
+    MathInline !SrcSpan !Text !MathExpr
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -603,7 +709,42 @@ data InlineF r
     Lang !SrcSpan !Text [InlineF r]
   | -- | [ref-number] and [ref-title] after S1: the kind, the label and the inlines they resolve to (docs/adr/0215)
     Resolved !SrcSpan !RefKind !Text [InlineF r]
+  | {- | a quotation mark [q] placed that is neither a bracket nor a
+    character of both scripts (root ADR 0631): one grapheme, set as an
+    opening or a closing bracket in the PDF and as its text elsewhere
+    -}
+    QuoteMark !SrcSpan !QuoteSide !Text
+  | -- | the mark of a table cell joined to the cell on its left, the only inline of the cell (root ADR 0636)
+    JoinLeft !SrcSpan
+  | -- | the mark of a table cell joined to the cell above it, the only inline of the cell (root ADR 0636)
+    JoinUp !SrcSpan
   deriving stock (Eq, Show, Functor)
+
+-- | The side of a quotation mark placed by [q] (root ADR 0631).
+data QuoteSide = QuoteOpening | QuoteClosing
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+{- | How a 'Unit' is set (root ADR 0602): the font role of both scripts
+(Nothing: the body role), the class it has from outside, its orientation
+in vertical text, and its reading.
+-}
+data UnitAttrs = UnitAttrs
+  { unitFont :: !(Maybe Text),
+    unitClass :: !UnitClass,
+    unitVertical :: !UnitVertical,
+    unitAlt :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | A unit is one ideograph or one Latin word from outside (root ADR 0602).
+data UnitClass = UnitIdeograph | UnitWestern
+  deriving stock (Eq, Show, Enum, Bounded)
+
+{- | In vertical text a unit is set horizontally and turned clockwise, or
+each character by the rules of vertical text (root ADR 0602).
+-}
+data UnitVertical = UnitSideways | UnitUpright
+  deriving stock (Eq, Show, Enum, Bounded)
 
 {- | The box of a regex style (root ADR 0661): its kind, its width in the
 em of the body of the paragraph (above 0), and the tracking between its
@@ -926,17 +1067,25 @@ noRuby = \case
   LineBreak s -> Just (LineBreak s)
   Aki s a -> Just (Aki s a)
   Kern s q -> Just (Kern s q)
-  VariationGlyph s b v -> Just (VariationGlyph s b v)
+  VariationGlyph s b v fallback -> Just (VariationGlyph s b v fallback)
   DirectCid s n role collection fallback -> Just (DirectCid s n role collection fallback)
-  OpenTypeFeatures s fs xs -> OpenTypeFeatures s fs <$> traverse noRuby xs
+  OpenTypeFeatures s fs fallback xs -> OpenTypeFeatures s fs fallback <$> traverse noRuby xs
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
+  FontFallback s roles xs -> FontFallback s roles <$> traverse noRuby xs
+  Outlined s xs -> Outlined s <$> traverse noRuby xs
+  InlineUnit s a t -> Just (InlineUnit s a t)
   Fill s -> Just (Fill s)
+  HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   Boxed s b xs -> Boxed s b <$> traverse noRuby xs
+  MathInline s src expr -> Just (MathInline s src expr)
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs
   Resolved s k l xs -> Resolved s k l <$> traverse noRuby xs
+  QuoteMark s q t -> Just (QuoteMark s q t)
+  JoinLeft s -> Just (JoinLeft s)
+  JoinUp s -> Just (JoinUp s)
 
 -- | An item of a citation whose prefix and suffix have no ruby (docs/adr/0266).
 itemNoRuby :: CiteItem () -> Maybe (CiteItem Void)
@@ -977,8 +1126,10 @@ withoutAnchors = concatMap $ \case
   Kenten sp s xs -> [Kenten sp s (withoutAnchors xs)]
   Color sp c xs -> [Color sp c (withoutAnchors xs)]
   CharStyle sp c xs -> [CharStyle sp c (withoutAnchors xs)]
-  OpenTypeFeatures sp fs xs -> [OpenTypeFeatures sp fs (withoutAnchors xs)]
+  OpenTypeFeatures sp fs fallback xs -> [OpenTypeFeatures sp fs fallback (withoutAnchors xs)]
   FontAxes sp name axes xs -> [FontAxes sp name axes (withoutAnchors xs)]
+  FontFallback sp roles xs -> [FontFallback sp roles (withoutAnchors xs)]
+  Outlined sp xs -> [Outlined sp (withoutAnchors xs)]
   Link _ _ xs -> withoutAnchors xs
   Lang sp l xs -> [Lang sp l (withoutAnchors xs)]
   -- a resolved reference stays a reference, as a language span (docs/adr/0215)
@@ -990,6 +1141,85 @@ isLineBreak :: InlineF r -> Bool
 isLineBreak = \case
   LineBreak _ -> True
   _ -> False
+
+{- | What a cell of a table is for its joins (root ADR 0636): content of
+its own, or joined to the cell on its left or above it.
+-}
+data CellJoin = CellContent | CellJoinLeft | CellJoinUp
+  deriving stock (Eq, Show, Enum, Bounded)
+
+-- | A cell whose only inline is a mark of a join is joined; any other cell is content (root ADR 0636).
+cellJoin :: [InlineF r] -> CellJoin
+cellJoin = \case
+  [JoinLeft _] -> CellJoinLeft
+  [JoinUp _] -> CellJoinUp
+  _ -> CellContent
+
+{- | A cell of a table with its joins (root ADR 0636): the first cell of a
+region (the cell at its top left), the number of its columns and of its
+rows; or a cell joined to a region, which holds nothing.
+-}
+data CellSpan = CellOrigin !Int !Int | CellCovered
+  deriving stock (Eq, Show)
+
+{- | Why the joins of a table are refused (root ADR 0636): a join to the
+left in the first column, a join up in the header row or the first body
+row, or a region that is not a rectangle.
+-}
+data JoinError = JoinMisplaced | JoinNotRectangle
+  deriving stock (Eq, Show, Enum, Bounded)
+
+{- | The cells of a grid of joins with their spans (root ADR 0636): the
+rows, the header row first when there is one, and whether there is. A
+join to the left in the first column, or a join up in the header row or
+in the first body row, is 'JoinMisplaced'; a region whose cells do not
+fill the rectangle from its first cell to its last is 'JoinNotRectangle'.
+A row shorter than the others has content in the cells it lacks.
+-}
+joinSpans :: Bool -> [[CellJoin]] -> Either JoinError [[CellSpan]]
+joinSpans hasHeader grid
+  | any (any ((== Nothing) . snd)) resolved = Left JoinMisplaced
+  | not (all rectangle (Map.toList regions)) = Left JoinNotRectangle
+  | otherwise = Right [[spanOf (r, c) o | (c, o) <- row] | (r, row) <- zip [0 ..] resolved]
+  where
+    firstUp = if hasHeader then 2 else 1 :: Int
+    joinAt r c = case drop r grid of
+      (row : _) -> case drop c row of
+        (x : _) -> x
+        [] -> CellContent
+      [] -> CellContent
+    -- the first cell of the region of each cell, row by row; the rows before are resolved
+    resolved = foldl (\done (r, row) -> done <> [resolveRow done r (length row)]) [] (zip [0 ..] grid)
+    resolveRow done r n = foldl (\acc c -> acc <> [(c, origin done acc r c)]) [] [0 .. n - 1]
+    origin done acc r c = case joinAt r c of
+      CellContent -> Just (r, c)
+      CellJoinLeft
+        | c == 0 -> Nothing
+        | otherwise -> join (lookup (c - 1) acc)
+      CellJoinUp
+        | r < firstUp -> Nothing
+        | otherwise -> case drop (r - 1) done of
+            (above : _) -> join (lookup c above)
+            [] -> Nothing
+    regions = Map.fromListWith (<>) [(o, [(r, c)]) | (r, row) <- zip [0 ..] resolved, (c, Just o) <- row]
+    rectangle ((r0, c0), cells) =
+      let r1 = maximum (map fst cells)
+          c1 = maximum (map snd cells)
+       in length cells == (r1 - r0 + 1) * (c1 - c0 + 1)
+    spanOf here o
+      | o == Just here = case Map.lookup here regions of
+          Just cells -> CellOrigin (maximum (map snd cells) - snd here + 1) (maximum (map fst cells) - fst here + 1)
+          Nothing -> CellOrigin 1 1
+      | otherwise = CellCovered
+
+{- | The spans of the header cells and of the body cells of a table (root
+ADR 0636); the header row takes part when it has cells.
+-}
+tableSpans :: [[InlineF r]] -> [[[InlineF r]]] -> Either JoinError ([CellSpan], [[CellSpan]])
+tableSpans header rows =
+  let hasHeader = not (null header)
+      grid = [map cellJoin header | hasHeader] <> map (map cellJoin) rows
+   in (\ss -> if hasHeader then (concat (take 1 ss), drop 1 ss) else ([], ss)) <$> joinSpans hasHeader grid
 
 -- | The inlines of a paragraph split at its line breaks.
 splitAtLineBreaks :: [InlineF r] -> [[InlineF r]]
@@ -1009,11 +1239,15 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
   where
     segments = \case
       Text _ t -> [Just t]
-      VariationGlyph _ base selector -> [Just (T.pack [base, selector])]
+      VariationGlyph _ base selector _ -> [Just (T.pack [base, selector])]
       DirectCid _ _ _ _ fallback -> [Just fallback]
+      -- a mark [q] placed is a grapheme of the text (root ADR 0631)
+      QuoteMark _ _ t -> [Just t]
       CharStyle _ _ xs -> concatMap segments xs
-      OpenTypeFeatures _ _ xs -> concatMap segments xs
+      OpenTypeFeatures _ _ _ xs -> concatMap segments xs
       FontAxes _ _ _ xs -> concatMap segments xs
+      FontFallback _ _ xs -> concatMap segments xs
+      Outlined _ xs -> concatMap segments xs
       Color _ _ xs -> concatMap segments xs
       Lang _ _ xs -> concatMap segments xs
       Link _ _ xs -> concatMap segments xs
@@ -1036,9 +1270,12 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
               else (0, first, remaining <> xs)
       VariationGlyph {} -> atomic x 2 n xs
       DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
+      QuoteMark _ _ t -> atomic x (T.length t) n xs
       CharStyle sp name ys -> wrapped (CharStyle sp name) n ys xs
-      OpenTypeFeatures sp fs ys -> wrapped (OpenTypeFeatures sp fs) n ys xs
+      OpenTypeFeatures sp fs fallback ys -> wrapped (OpenTypeFeatures sp fs fallback) n ys xs
       FontAxes sp name axes ys -> wrapped (FontAxes sp name axes) n ys xs
+      FontFallback sp roles ys -> wrapped (FontFallback sp roles) n ys xs
+      Outlined sp ys -> wrapped (Outlined sp) n ys xs
       Color sp name ys -> wrapped (Color sp name) n ys xs
       Lang sp name ys -> wrapped (Lang sp name) n ys xs
       Link sp target ys -> wrapped (Link sp target) n ys xs
@@ -1052,3 +1289,16 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       let (left, first, rest) = cut n ys
           (left', more, after) = cut left xs
        in (left', [wrap first | not (null first)] <> more, [wrap rest | not (null rest)] <> after)
+
+-- | Page-coordinate directives of a document, including directives in nested blocks.
+pageHideCommands :: [Block] -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
+pageHideCommands = concatMap gather
+  where
+    gather (Block sp _ _ body) = case body of
+      HidePage p x y w h -> [(sp, (p, x, y, w, h))]
+      BulletList items -> concatMap (pageHideCommands . itemBlocks) items
+      OrderedList items -> concatMap (pageHideCommands . itemBlocks) items
+      DefList groups -> concat [pageHideCommands bs | DefGroup _ parts <- groups, bs <- parts]
+      FrameBlock _ bs -> pageHideCommands bs
+      FigureBlock fig -> pageHideCommands (figCaption fig)
+      _ -> []

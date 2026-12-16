@@ -32,7 +32,7 @@ import Data.Ord (Down (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Doc.IR
+import Golem.Doc.IR hiding (joinSpans)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
 import Golem.Project.Style.Types (CharBox (..), CharStyleDef (..), FrameDef (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), charStyle, headingParaStyle, paraStyle)
 import Golem.Regex (Regex, compile, matches)
@@ -90,6 +90,7 @@ regexStylesWithMatches rules d
       FigureBlock fig -> (\c -> FigureBlock fig {figCaption = c}) <$> traverse (block (Just "caption")) (figCaption fig)
       FrameBlock name bs -> FrameBlock name <$> traverse (block Nothing) bs
       QuoteBlock bs -> QuoteBlock <$> traverse (block Nothing) bs
+      TheoremBlock st hd is -> TheoremBlock st hd <$> paragraph (rulesOf (fromMaybe (styleRefName st) forced)) is
       TableBlock t ->
         let cell = paragraph (rulesOf (fromMaybe "table" (styleRefNameOf (tableStyle t))))
          in (\h r -> TableBlock t {tableHeader = h, tableRows = r}) <$> traverse cell (tableHeader t) <*> traverse (traverse cell) (tableRows t)
@@ -114,8 +115,10 @@ regexStylesWithMatches rules d
       Kenten sp k xs -> Kenten sp k <$> traverse sidenotes xs
       Color sp c xs -> Color sp c <$> traverse sidenotes xs
       CharStyle sp c xs -> CharStyle sp c <$> traverse sidenotes xs
-      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features <$> traverse sidenotes xs
+      OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback <$> traverse sidenotes xs
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes <$> traverse sidenotes xs
+      FontFallback sp roles xs -> FontFallback sp roles <$> traverse sidenotes xs
+      Outlined sp xs -> Outlined sp <$> traverse sidenotes xs
       Link sp u xs -> Link sp u <$> traverse sidenotes xs
       Lang sp l xs -> Lang sp l <$> traverse sidenotes xs
       Resolved sp k l xs -> Resolved sp k l <$> traverse sidenotes xs
@@ -183,13 +186,16 @@ wrap rs is =
 targetOf :: InlineF r -> Text
 targetOf = \case
   Text _ x -> x
+  QuoteMark _ _ x -> x
   Ruby _ _ a -> T.concat (map targetOf (raBase a))
   Kenten _ _ xs -> T.concat (map targetOf xs)
   Color _ _ xs -> T.concat (map targetOf xs)
   CharStyle _ _ xs -> T.concat (map targetOf xs)
-  OpenTypeFeatures _ _ xs -> T.concat (map targetOf xs)
+  OpenTypeFeatures _ _ _ xs -> T.concat (map targetOf xs)
   FontAxes _ _ _ xs -> T.concat (map targetOf xs)
-  VariationGlyph _ base selector -> T.pack [base, selector]
+  FontFallback _ _ xs -> T.concat (map targetOf xs)
+  Outlined _ xs -> T.concat (map targetOf xs)
+  VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ fallback -> fallback
   -- the text of a link, as that of a character style (docs/adr ADR 0182)
   Link _ _ xs -> T.concat (map targetOf xs)
@@ -201,6 +207,8 @@ targetOf = \case
   Distribute _ _ xs -> T.concat (map targetOf xs)
   Boxed _ _ xs -> T.concat (map targetOf xs)
   LineBreak _ -> "\n"
+  JoinLeft _ -> ""
+  JoinUp _ -> ""
   IndexMark _ _ -> ""
   ChannelItem _ _ -> ""
   ProofComment _ _ -> ""
@@ -249,14 +257,17 @@ piecesOfOne labels p = \case
   Text sp x
     | T.null x -> [(Just [], Text sp x)]
     | otherwise ->
+        -- each piece keeps the part of the table of the origins of its characters (root ADR 0609)
         [ (Just l, Text (sliceOrigins sp x (i - p) (i - p + length run)) (T.pack (map (snd . snd) run)))
         | run@((l, (i, _)) : _) <- groupBy (\a b -> fst a == fst b) [(labelAt labels j, (j, c)) | (j, c) <- zip [p ..] (T.unpack x)]
         ]
   Kenten sp k xs -> container (Kenten sp k) xs
   Color sp c xs -> container (Color sp c) xs
   CharStyle sp c xs -> container (CharStyle sp c) xs
-  x@(OpenTypeFeatures sp features xs) -> fontContainer x (OpenTypeFeatures sp features) xs
+  x@(OpenTypeFeatures sp features fallback xs) -> fontContainer x (OpenTypeFeatures sp features fallback) xs
   x@(FontAxes sp instanceName axes xs) -> fontContainer x (FontAxes sp instanceName axes) xs
+  x@(FontFallback sp roles xs) -> fontContainer x (FontFallback sp roles) xs
+  x@(Outlined sp xs) -> fontContainer x (Outlined sp) xs
   x@(Ruby sp r a) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
     [] -> [(Just [], x)]
     l : rest
@@ -292,6 +303,8 @@ piecesOfOne labels p = \case
   -- a box of a regex style likewise, so that its run stays one box (root ADR 0661)
   x@(Boxed sp b xs) -> fontContainer x (Boxed sp b) xs
   x@(LineBreak _) -> [(Nothing, x)]
+  x@(JoinLeft _) -> [(Nothing, x)]
+  x@(JoinUp _) -> [(Nothing, x)]
   x@(Note {}) -> [(Nothing, x)]
   x@(Sidenote {}) -> [(Nothing, x)]
   x@(Endnote {}) -> [(Nothing, x)]
@@ -315,13 +328,17 @@ piecesOfOne labels p = \case
 spanOf :: InlineF r -> SrcSpan
 spanOf = \case
   Text s _ -> s
+  QuoteMark s _ _ -> s
   Ruby s _ _ -> s
   Kenten s _ _ -> s
   Color s _ _ -> s
   CharStyle s _ _ -> s
-  OpenTypeFeatures s _ _ -> s
+  OpenTypeFeatures s _ _ _ -> s
   FontAxes s _ _ _ -> s
-  VariationGlyph s _ _ -> s
+  FontFallback s _ _ -> s
+  Outlined s _ -> s
+  InlineUnit s _ _ -> s
+  VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
   Warichu s _ -> s
@@ -336,11 +353,15 @@ spanOf = \case
   Cite s _ -> s
   ProofComment s _ -> s
   LineBreak s -> s
+  JoinLeft s -> s
+  JoinUp s -> s
   Aki s _ -> s
   Kern s _ -> s
   Fill s -> s
+  HideInline s _ -> s
   Distribute s _ _ -> s
   Boxed s _ _ -> s
+  MathInline s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s
@@ -369,9 +390,12 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
     refValues r = [(k, case v of StyleWord w -> LocalWord w; StyleString t -> LocalString t) | (k, v) <- Map.toAscList (styleRefKeys r)]
     draws = \case
       Text _ t -> not (T.null t)
+      QuoteMark {} -> True
       CharStyle _ _ xs -> any draws xs
-      OpenTypeFeatures _ _ xs -> any draws xs
+      OpenTypeFeatures _ _ _ xs -> any draws xs
       FontAxes _ _ _ xs -> any draws xs
+      FontFallback _ _ xs -> any draws xs
+      Outlined _ xs -> any draws xs
       Color _ _ xs -> any draws xs
       Lang _ _ xs -> any draws xs
       Link _ _ xs -> any draws xs
@@ -494,7 +518,7 @@ originsOf x = case x of
   Kenten _ _ xs -> concatMap originsOf xs
   Color _ _ xs -> concatMap originsOf xs
   CharStyle _ _ xs -> concatMap originsOf xs
-  OpenTypeFeatures _ _ xs -> concatMap originsOf xs
+  OpenTypeFeatures _ _ _ xs -> concatMap originsOf xs
   FontAxes _ _ _ xs -> concatMap originsOf xs
   Link _ _ xs -> concatMap originsOf xs
   Lang _ _ xs -> concatMap originsOf xs

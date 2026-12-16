@@ -1,7 +1,7 @@
 {- | The widths and the vertical metrics of the embedded fonts (golem-pdf ADR
 0019), compared as rationals with the values the tests read from hmtx,
 vmtx, VORG and glyf on their own (Golem.TestSupport.Sfnt), and from the
-control box sofel reads for the top of a CFF glyph.
+outlines sofel reads for the top of a CFF glyph.
 -}
 module FontMetricsSpec (fontMetricsTests) where
 
@@ -11,7 +11,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ratio (denominator)
 import Data.Text qualified as T
-import Golem.Font (Font, GlyphMetrics (..), glyphMetrics, loadFont)
+import Golem.Font (Font, GlyphOutline (..), OutlineSegment (..), glyphOutline, loadFont)
 import Golem.Pdf qualified as P
 import Golem.Project.Files (memoryFiles)
 import Golem.Project.Style.Checks (parseStyle)
@@ -91,11 +91,18 @@ fontMetricsTests =
           | even d = go (d `div` 2)
           | d `mod` 5 == 0 = go (d `div` 5)
           | otherwise = d == 1
-    -- the top of the control box sofel reads for the glyph, in font units; 0 without an outline
+    -- the top of the control box of the outline sofel reads, in whole font units (the outlines of Noto
+    -- Serif JP have integer coordinates); 0 without an outline
     outlineTop :: Font -> ByteString -> Int -> Rational
-    outlineTop font _ g = case glyphMetrics font g of
-      Just m | gmHasOutline m -> let (_, _, _, y1) = gmBBox m in fromIntegral y1
+    outlineTop font bytes g = case glyphOutline font g of
+      OutlinePath segs | ys@(_ : _) <- concatMap segmentYs segs -> fromInteger (round (maximum ys * fromIntegral (unitsPerEm bytes)))
       _ -> 0
+    segmentYs = \case
+      OutlineMove (_, y) -> [y]
+      OutlineLine (_, y) -> [y]
+      OutlineQuad (_, a) (_, b) -> [a, b]
+      OutlineCubic (_, a) (_, b) (_, c) -> [a, b, c]
+      OutlineClose -> []
 
 -- | The fonts of a style whose body is the font, and the number of its face.
 loaded :: ByteString -> IO (LoadedFonts, Int)
@@ -109,7 +116,7 @@ loaded bytes = do
 
 embedWith :: LoadedFonts -> Int -> Bool -> [Int] -> IO P.Font
 embedWith lf face vertical gids =
-  lfEmbed lf face vertical (const Nothing) [(g, T.empty) | g <- gids] >>= either (assertFailure . show) pure
+  lfEmbed lf face vertical [(g, T.empty) | g <- gids] >>= either (assertFailure . show) (pure . fst)
 
 embedded :: ByteString -> Bool -> [Int] -> IO P.Font
 embedded bytes vertical gids = do

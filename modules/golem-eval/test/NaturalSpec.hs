@@ -115,7 +115,7 @@ tests =
       testCase "the digits of round" $ do
         codes "[= round(1.25, 0 - 1)]\n" @?= ["G02103"]
         codes "[= round(1.25, 1.5)]\n" @?= ["G02104"]
-        codes "[= round(1.25, 1001)]\n" @?= ["G02086"]
+        codes "[= round(1.25, 1001)]\n" @?= ["G02173"]
         msgs "[= round(1.25, 0 - 1)]\n" @?= [("G02103", "round の桁数には 0 以上の整数を書きます（書かれた値は -1）")],
       testCase "a negative number-text is set as before" $ do
         codes "[number-text [= 0 - 5]]\n" @?= []

@@ -189,8 +189,8 @@ tests =
         renderJson files [d]
           @?= "[{\"code\":\"G09006\",\"severity\":\"warning\",\"span\":{\"file\":\"a.gm\",\"start\":0,\"end\":1,\"line\":1,\"column\":1},\"message\":\"m\",\"related\":[],\"fixes\":[],\"facts\":{\"pdf-pages\":[12,13],\"ppi\":212,\"font\":\"f\\\"x\",\"names\":[\"a\",\"b\"]}}]\n"
         renderHuman files [d] @?= renderHuman files [d {diagFacts = []}],
-      testCase "preflightCodes are G09002 to G09021 but the retired G09005, G09112 (root ADR 0676), and G09115 and G09116 (root ADR 0678), apart from notices and the profile" $ do
-        preflightCodes @?= [DiagnosticCode (T.pack ("G090" <> (if n < 10 then "0" else "") <> show n)) | n <- [2 .. 21 :: Int], n /= 5] <> [DiagnosticCode "G09112", DiagnosticCode "G09115", DiagnosticCode "G09116"]
+      testCase "preflightCodes are G09002 to G09021 but the retired G09005, G09107 to G09109 (root ADR 0644), G09112, G09113, and G09114 (root ADR 0676), and G09115 and G09116 (root ADR 0678), apart from notices and the profile" $ do
+        preflightCodes @?= [DiagnosticCode (T.pack ("G090" <> (if n < 10 then "0" else "") <> show n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116"]
         assertBool "no notice" (not (any (`elem` noticeCodes) preflightCodes))
         assertBool "no profile" (not (any (`elem` profileDependentCodes) preflightCodes)),
       testCase "every code is G or E, the two digits of its stage and three digits (docs/adr 0061, docs/adr/0160)" $ do
@@ -203,9 +203,9 @@ tests =
               isCodeShape c && stage (DiagnosticCode c) `elem` stages (T.take 1 c)
         [c | c <- noticeCodes <> infoCodes <> profileDependentCodes <> preflightCodes, not (shaped c)] @?= []
         -- the stage that gives each of them
-        map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "02"]
+        map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "05", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "08", "08", "02"]
         map stage infoCodes @?= ["01", "02", "05", "07", "05"]
-        map stage profileDependentCodes @?= ["05", "03", "03", "03", "08", "08", "07", "07", "07"]
+        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07"]
         assertBool "preflight is 09" (all ((== "09") . stage) preflightCodes),
       testCase "human rendering" $ do
         let src = "abc\ndef"
@@ -245,7 +245,7 @@ noticeTests =
       testCase "the wording of the shape of a code names G and E (docs/adr/0176)" $
         map (`T.isInfixOf` codeShapeWording) ["G", "E", "5 桁の数字"] @?= [True, True, True],
       testCase "the initial notice codes" $
-        noticeCodes @?= map DiagnosticCode ["G02062", "G02063", "G02064", "G02079", "G02094", "G03023", "G03100", "G03120", "G03134", "G04007", "G04008", "G04009", "G04011", "G07030", "G07039", "G07045", "G07046", "G07100", "G07101", "G07112", "G07113", "G07123", "G07124", "G07126", "G07133", "G07151", "G07153", "G07155", "G07170", "G08008", "E02109"],
+        noticeCodes @?= map DiagnosticCode ["G02062", "G02063", "G02064", "G02079", "G02094", "G03023", "G03100", "G03120", "G03134", "G04007", "G04008", "G04009", "G04011", "G05101", "G07030", "G07039", "G07045", "G07046", "G07100", "G07101", "G07112", "G07113", "G07123", "G07124", "G07126", "G07133", "G07151", "G07153", "G07168", "G07170", "G07171", "G08008", "G08139", "G08803", "E02109"],
       testCase "a notice early in the file comes after an error late in it" $ do
         let n = notice "G02063" (mkSpan (FileId 0) 0 1) "n"
             e = diagnostic "G02001" Error (mkSpan (FileId 1) 50 51) "e"

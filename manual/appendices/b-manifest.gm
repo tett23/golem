@@ -34,6 +34,7 @@ TOML の書き方は、第[ref-number basics]章「[ref-title toml]」で説明�
 | [code: \[pdf-outputs.<名前>\]] | 名前付き PDF の設定です。[code: from] で [code: "pdf"] または [code: "pdf-screen"] を選び、版と適合宣言を出力ごとに上書きできます。 |
 | [code: \[plugins.名前\]] | 使うプラグインの宣言です（テーブル）。 |
 | [code: \[\[filters\]\]] | フィルタのプラグインと関数を当てるファイルです（テーブルの並び）。 |
+| [code: \[\[book-filters\]\]] | 本の全体に当てる本のフィルタの関数です（テーブルの並び）。 |
 | [code: \[functions.requires\]] | 関数に読ませるファイルです（テーブル）。 |
 | [code: \[source\]] | 原稿の読み方です（テーブル）。 |
 | [code: \[diagnostics\]] | 診断の扱いです（テーブル）。 |
@@ -111,14 +112,16 @@ chapters = [
 
 | キー | 意味 |
 |:---|:---|
-| [code: \[targets.pdf\]] | PDF の設定です。[code: isbn] に紙の本の ISBN を書けます。[code: pdfa = "2a"] で PDF/A-2a に、[code: pdfua = "1"] で PDF/UA-1 を宣言し、[code: pdf-version = "2.0"] で PDF 2.0 を選べます。 |
+| [code: \[targets.pdf\]] | PDF の設定です。[code: isbn] に紙の本の ISBN を書けます。[code: pdfa = "2a"] で PDF/A-2a に、[code: pdfua = "1"] で PDF/UA-1 に準拠させます。[code: pdf-version = "2.0"] で PDF 2.0 を選べます。[code: color-glyphs = "flatten"] で、カラーの絵文字を CMYK にし、透明を無くして描きます（既定は [code: "keep"]。「[ref-title color-glyphs]」、[ref-page color-glyphs] ページ）。 |
 | [code: \[targets.pdf-screen\]] | 画面で読む PDF の設定です。[code: pdfua = "1"] で PDF/UA-1 を宣言し、[code: pdf-version = "2.0"] で PDF 2.0 を選べます。書いても、[code: --target] を省いた [code: golem build] は画面で読む PDF を作りません（「[ref-title pdf-screen]」、[ref-page pdf-screen] ページ）。 |
 | [code: \[targets.epub\]] | EPUB の設定です。[code: isbn] に電子版の ISBN を書けます。書けば EPUB の識別子に使います。[code: page-map] には、固定ページ版と本文の対応表の JSON のパスを書けます（「[ref-title epub-page-list]」、[ref-page epub-page-list] ページ）。[code: fonts] は HTML と同じです。 |
 | [code: \[targets.html\]] | HTML の設定です。[code: fonts] に [code: "embed"] を書くとフォントのファイルを同梱し、[code: "generic"]（既定）では総称の書体だけを指定します（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: \[targets.text\]] | プレーンテキストの設定です。[code: variants] に [code: "vertical"]（縦書き用）と [code: "horizontal"]（横書き用）の一方か両方を並べます。省くと両方を作ります。 |
+| [code: \[targets.markdown\]] | Markdown の設定です。キーは持ちません。書けば、[code: --target] を省いた [code: golem build] も Markdown を作ります（「[ref-title markdown-output]」、[ref-page markdown-output] ページ）。 |
 
 [code: golem build] は、[code: --target] を指定しなければ、このテーブルにかかわらず四つの形式をすべて作ります。
 画面で読む PDF は、[code: --target pdf-screen] を指定したときだけ作ります。
+Markdown は、[code: --target markdown] を指定したときか、[code: \[targets.markdown\]] を書いたときに作ります。
 
 @nonumber
 ## [code: \[source\]]
@@ -173,6 +176,20 @@ chapters = [
 [code: plugin] と [code: function] は、どちらか一方だけを書きます。
 両方を書くか、どちらも書かないと、エラー（G03001）になります。
 プラグインと関数のフィルタは、書いた順に当てます。
+
+@nonumber
+## [code: \[\[book-filters\]\]]
+
+本のすべての章をまとめて書き換える本のフィルタ（付録J）を、当てる順に書きます。
+
+| キー | 意味 |
+|:---|:---|
+| [code: function] | 本のフィルタの関数を書いたファイル（[code: .emet]）のパスです（文字列、必須）。 |
+| [code: filter] | その関数のファイルの本のフィルタ（[code: pub book]）の名前です（文字列、必須）。 |
+
+章の全体に当てるので、[code: files] は書きません。
+[code: files] と [code: plugin] を含め、ほかのキーを書くと、エラー（G03136）になります。
+書いた順に当て、前の本のフィルタの出力が次の入力になります。
 
 @nonumber
 ## [code: \[functions.requires\]]

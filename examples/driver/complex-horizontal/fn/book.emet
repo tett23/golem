@@ -2,6 +2,10 @@
 -- function, a block function that reads a TSV with File.read and makes a
 -- table, and a filter that changes the first heading of a file.
 
+import Golem.Inline
+import Golem.Block
+import Golem.File
+
 pub inline kib :: Nat -> Inlines
 kib n = Inline.text (String.fromNat (div n 1024) ++ " KiB")
 

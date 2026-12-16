@@ -39,7 +39,12 @@ data BlockKind
   | KFrameBlock
   | KPathBlock
   | KMasterBlock
+  | KHideBlock
+  | KHidePage
+  | KTextArtBlock
   | KQuoteBlock
+  | KMathBlock
+  | KTheoremBlock
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The constructors of 'InlineF'.
@@ -49,10 +54,6 @@ data InlineKind
   | KKenten
   | KColor
   | KCharStyle
-  | KVariationGlyph
-  | KDirectCid
-  | KOpenTypeFeatures
-  | KFontAxes
   | KTcy
   | KWarichu
   | KUpright
@@ -71,10 +72,22 @@ data InlineKind
   | KFill
   | KDistribute
   | KBoxed
+  | KMathInline
   | KChannelItem
   | KLink
   | KLang
   | KResolved
+  | KVariationGlyph
+  | KDirectCid
+  | KOpenTypeFeatures
+  | KFontAxes
+  | KFontFallback
+  | KOutlined
+  | KHideInline
+  | KUnit
+  | KQuoteMark
+  | KJoinLeft
+  | KJoinUp
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 blockKind :: BlockBody -> BlockKind
@@ -95,7 +108,12 @@ blockKind = \case
   FrameBlock {} -> KFrameBlock
   PathBlock {} -> KPathBlock
   MasterBlock {} -> KMasterBlock
+  HideBlock {} -> KHideBlock
+  HidePage {} -> KHidePage
+  TextArtBlock {} -> KTextArtBlock
   QuoteBlock {} -> KQuoteBlock
+  MathBlock {} -> KMathBlock
+  TheoremBlock {} -> KTheoremBlock
 
 inlineKind :: InlineF r -> InlineKind
 inlineKind = \case
@@ -104,10 +122,6 @@ inlineKind = \case
   Kenten {} -> KKenten
   Color {} -> KColor
   CharStyle {} -> KCharStyle
-  VariationGlyph {} -> KVariationGlyph
-  DirectCid {} -> KDirectCid
-  OpenTypeFeatures {} -> KOpenTypeFeatures
-  FontAxes {} -> KFontAxes
   Tcy {} -> KTcy
   Warichu {} -> KWarichu
   Upright {} -> KUpright
@@ -126,10 +140,22 @@ inlineKind = \case
   Fill {} -> KFill
   Distribute {} -> KDistribute
   Boxed {} -> KBoxed
+  MathInline {} -> KMathInline
   ChannelItem {} -> KChannelItem
   Link {} -> KLink
   Lang {} -> KLang
   Resolved {} -> KResolved
+  VariationGlyph {} -> KVariationGlyph
+  DirectCid {} -> KDirectCid
+  OpenTypeFeatures {} -> KOpenTypeFeatures
+  FontAxes {} -> KFontAxes
+  FontFallback {} -> KFontFallback
+  Outlined {} -> KOutlined
+  HideInline {} -> KHideInline
+  InlineUnit {} -> KUnit
+  QuoteMark {} -> KQuoteMark
+  JoinLeft {} -> KJoinLeft
+  JoinUp {} -> KJoinUp
 
 -- | The kinds of the blocks and the inlines in a document, at any depth.
 kinds :: Document -> (Set BlockKind, Set InlineKind)
@@ -154,7 +180,12 @@ kinds = foldMap block . docBlocks
       FrameBlock _ bs -> blocks bs
       PathBlock _ -> mempty
       MasterBlock _ -> mempty
+      HideBlock _ _ -> mempty
+      HidePage {} -> mempty
+      TextArtBlock _ -> mempty
       QuoteBlock bs -> blocks bs
+      MathBlock _ -> mempty
+      TheoremBlock _ _ is -> inlines is
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)
     inlines = foldMap inline
     inline :: InlineF r -> (Set BlockKind, Set InlineKind)
@@ -165,24 +196,29 @@ kinds = foldMap block . docBlocks
       Kenten _ _ is -> inlines is
       Color _ _ is -> inlines is
       CharStyle _ _ is -> inlines is
-      OpenTypeFeatures _ _ is -> inlines is
-      FontAxes _ _ _ is -> inlines is
       Note _ _ _ bs -> foldMap inlines (noteParagraphs bs)
       Sidenote _ _ _ bs -> foldMap inlines (noteParagraphs bs)
       Endnote _ _ _ bs -> foldMap inlines (noteParagraphs bs)
       ChannelItem _ c -> inlines (ciBody c)
       Link _ _ is -> inlines is
       Lang _ _ is -> inlines is
+      OpenTypeFeatures _ _ _ is -> inlines is
+      FontAxes _ _ _ is -> inlines is
+      FontFallback _ _ is -> inlines is
+      Outlined _ is -> inlines is
       Resolved _ _ _ is -> inlines is
       Distribute _ _ is -> inlines is
       Boxed _ _ is -> inlines is
+      MathInline {} -> mempty
       Fill {} -> mempty
       Text {} -> mempty
-      VariationGlyph {} -> mempty
-      DirectCid {} -> mempty
       Tcy {} -> mempty
       Warichu {} -> mempty
       Upright {} -> mempty
+      InlineUnit {} -> mempty
+      QuoteMark {} -> mempty
+      JoinLeft {} -> mempty
+      JoinUp {} -> mempty
       Number {} -> mempty
       Ref {} -> mempty
       Deferred {} -> mempty
@@ -192,6 +228,9 @@ kinds = foldMap block . docBlocks
       LineBreak {} -> mempty
       Aki {} -> mempty
       Kern {} -> mempty
+      VariationGlyph {} -> mempty
+      DirectCid {} -> mempty
+      HideInline {} -> mempty
 
 main :: IO ()
 main = defaultMainReportingSkips (const tests)
@@ -200,7 +239,7 @@ tests :: TestTree
 tests =
   testGroup
     "golem-doc-gen"
-    [ -- the rarest kinds are in about 5% of the documents (2026-11-07):
+    [ -- the rarest kinds are in about 3% of the documents of up to 12 blocks (2026-12-07):
       -- in 1000 documents, too few to cover 1% is far from chance,
       -- where in the 100 of the default it is not (docs/adr/0191)
       testProperty "the generators make every constructor of the IR" $ withTests 1000 $ property $ do

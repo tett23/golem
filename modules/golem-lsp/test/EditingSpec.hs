@@ -177,8 +177,12 @@ featureTests =
     testCase "formatting a formatted file is no edit" $ do
       ws <- openWorkspace root
       formatting ws "b.gm" @?= Nothing,
+    testCase "root ADR 0657 I3: formatting keeps the old notation of a ruby, as golem fmt does" $ do
+      ws0 <- openWorkspace root
+      ws <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n\n\n[ruby: 東/京|とう/きょう]\n"
+      formatting ws "b.gm" @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",
     -- the same project and chapter as golem-cli's test of golem fmt with a plugin that overrides ruby
-    testCase "root ADR 0511: formatting keeps the old notation of a ruby a plugin overrides, as golem fmt does" $
+    testCase "root ADR 0657 I3: formatting keeps the old notation of a ruby a plugin overrides, as golem fmt does" $
       withSystemTempDirectory "golem-lsp-fmt" $ \tmp -> do
         copyDir root tmp
         BS.appendFile (tmp </> "manifest.toml") "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"

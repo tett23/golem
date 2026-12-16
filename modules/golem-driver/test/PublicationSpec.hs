@@ -118,5 +118,41 @@ publicationTests =
             Left (_, codes) -> codes @?= [DiagnosticCode "G03421"]
             Right _ -> assertFailure "resolved"
           missing <- not <$> doesFileExist (tmp </> lockFileName)
-          assertBool "no lock" missing
+          assertBool "no lock" missing,
+      testCase "root_adr0665_a1_restore: two workspaces with suite.lock.toml record suiteSha256 and build identical PDFs" $
+        withSystemTempDirectory "golem-suite-a" $ \a ->
+          withSystemTempDirectory "golem-suite-b" $ \b -> do
+            let suiteToml =
+                  TE.encodeUtf8 . T.unlines $
+                    ["version = 1"]
+                      <> concatMap
+                        ( \tid ->
+                            [ "[tools." <> tid <> "]",
+                              "repository = \"https://github.com/tett23/" <> tid <> "\"",
+                              "version = \"0.1.0\"",
+                              "commit = \"0123456789abcdef0123456789abcdef01234567\"",
+                              "source-sha256 = \"" <> T.replicate 64 "a" <> "\"",
+                              "purpose = \"suite\"",
+                              "dependencies = []",
+                              "source-only = true",
+                              "artifacts = {}"
+                            ]
+                        )
+                        ["aleph", "emet", "golem", "ktav", "mimoid", "panini-lint", "peg-hs", "shem", "sofel"]
+            publicationProject a
+            publicationProject b
+            BS.writeFile (a </> "suite.lock.toml") suiteToml
+            BS.writeFile (b </> "suite.lock.toml") suiteToml
+            (pdfA, lockA) <- built a
+            (pdfB, lockB) <- built b
+            assertEqual "lock" lockA lockB
+            assertEqual "PDF" pdfA pdfB
+            assertBool "suiteSha256 recorded" ("\"suiteSha256\"" `BS.isInfixOf` lockA),
+      testCase "root_adr0665_i2_hash: invalid suite.lock.toml is refused before typesetting" $
+        withSystemTempDirectory "golem-suite-bad" $ \tmp -> do
+          publicationProject tmp
+          BS.writeFile (tmp </> "suite.lock.toml") "version = 1\n[tools.golem]\n"
+          load tmp >>= \case
+            Left (_, codes) -> codes @?= [DiagnosticCode "G03422"]
+            Right _ -> assertFailure "expected suite lock refusal"
     ]

@@ -2,6 +2,10 @@
 -- kind, keyword and variable arguments, File.read of a TSV and a tail
 -- recursion.
 
+import Golem.Inline
+import Golem.Block
+import Golem.File
+
 pub inline "tax-included" taxIncluded :: Nat -> Inlines
 taxIncluded n = Inline.text (String.fromNat (div (n * 110) 100) ++ "円（税込）")
 

@@ -1,24 +1,33 @@
 使い方: golem build [--target TARGET] [--profile dev|prod]
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
-                    [--format human|json] [--source-map] [--snapshot-stdin]
-                    [--publication FILE] [--galley] [--show-redlines]
-                    [--galley-redlines FILE]
+                    [--format human|json] [--font-approval] [--staging-dir DIR]
+                    [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
+                    [--source-map] [--snapshot-stdin] [--publication FILE]
+                    [--galley] [--show-redlines] [--galley-redlines FILE]
+                    [--timings FILE]
 
   出力を build/ に書く
 
 オプション:
   --target TARGET          出力の種類または pdf:<名前> を選ぶ（複数指定可）。省くと pdf-screen
-                           を除く従来のターゲットを作る。
+                           を除く従来のターゲットを作る。markdown はマニフェストに [targets.markdown]
+                           があるときだけ。
   --profile dev|prod       ビルドのプロファイル（既定は dev）
   --marks japanese|western|none
                            PDF に付けるトンボ（既定は none）
   --no-notices             お知らせを表示しない
   -v,--verbose             情報（info）の diagnostic も表示する
   --format human|json      診断の出力形式（既定は human）
+  --font-approval          フォント計画への外部からの許可を待つ
+  --staging-dir DIR        フォントの許可を受けた成果物の作業先
+  --check-font-licenses    出力するフォントの許諾を ktav で確認する
+  --ktav PATH              許諾確認に使う ktav の実行ファイル
+  --ktav-state-dir DIR     ktav のカタログと取り込み済みフォントの状態ディレクトリ
   --source-map             PDF の隣に layout-map.json を出力する
   --snapshot-stdin         標準入力の revision と files を使って dev で試し組みする
   --publication FILE       出版プロファイルを指定し、固定した入力を照合する
   --galley                 [galley] を反映したゲラの PDF と対応表を build/galley に書く
   --show-redlines          ゲラの欄外に未解決の赤字を載せる
   --galley-redlines FILE   指定した JSON の赤字だけをゲラに載せる
+  --timings FILE           ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く
   -h,--help                このヘルプを表示する

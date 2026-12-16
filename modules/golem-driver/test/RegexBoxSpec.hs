@@ -35,7 +35,7 @@ regexBoxTests :: TestTree
 regexBoxTests =
   testGroup
     "the boxes of regex styles (root ADR 0661)"
-    [ testCase "root_adr0661_a1_extract: !?, two dashes and two long vowel marks each in a box of one character, extracted as written" $
+    [ testCase "root_adr0710_i4_ligature: !?, two dashes and two long vowel marks each in a box of one character, extracted as written" $
         withBoxProject $ \dir -> do
           (_, pl, _) <- layoutAndFontsOf dir
           let boxes = [(boxKind c, bcText c, w) | sl <- Map.elems (plLines pl), Box w c <- lineItems (slLine sl), not (T.null (bcText c))]
@@ -57,7 +57,7 @@ regexBoxTests =
           glyphsOf "――" @?= [[1, 0, 0, 0.5]]
           -- the two marks, 0.05 em closer between them, squeezed down the line to 1 / 1.95 of them
           glyphsOf "ー" @?= replicate 2 [1, 0, 0, 0.512],
-      testCase "root_adr0661_i2_overlap: regex-matches-v1 gives the SHA-256 of the inputs, the matches and their bytes" $
+      testCase "root_adr0710_i2_matches: regex-matches-v1 gives the SHA-256 of the inputs, the matches and their bytes" $
         withBoxProject $ \dir -> do
           source <- BS.readFile (dir </> "a.gm")
           style <- BS.readFile (dir </> "style.toml")
@@ -75,6 +75,14 @@ regexBoxTests =
                 ]
           -- the length of each name as 64 bits, big-endian, the name and the SHA-256 of the content
           inputsSha256 [("a", "x")] @?= hex (sha256 (BS.pack [0, 0, 0, 0, 0, 0, 0, 1] <> "a" <> sha256 "x"))
+          -- two manuscripts with three matching paragraphs get gapless per-manuscript IDs
+          withSystemTempDirectory "golem-regex-matches-ids" $ \tmp2 -> do
+            BS.writeFile (tmp2 </> "manifest.toml") (TE.encodeUtf8 (T.replace "chapters = [\"a.gm\"]" "chapters = [\"a.gm\", \"b.gm\"]" (TE.decodeUtf8 miniManifest)))
+            BS.writeFile (tmp2 </> "style.toml") (pdfStyle <> "\n[character-styles.bang]\nbox = \"tcy\"\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = \"[!?]+\", style = \"bang\" }]\n")
+            BS.writeFile (tmp2 </> "a.gm") (TE.encodeUtf8 "あ!い\n\nう?え\n")
+            BS.writeFile (tmp2 </> "b.gm") (TE.encodeUtf8 "お!か\n")
+            e2 <- evaluateProject Prod tmp2 >>= either (assertFailure . show . pfDiagnostics) pure
+            map mcParagraph (rmCandidates (regexMatchesV1 [] e2)) @?= ["a.gm#0", "a.gm#1", "b.gm#0"]
     ]
   where
     readDouble :: BS.ByteString -> Double

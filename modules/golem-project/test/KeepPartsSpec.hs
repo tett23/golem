@@ -18,9 +18,9 @@ tests =
           case parseStyle (FileId 0) ("[composition]\nkeep-parts = \"" <> unit <> "\"\n") of
             Left ds -> assertFailure (show ds)
             Right _ -> pure (),
-      testCase "root ADR 0401 I2: invalid units and types report G03006" $
-        forM_ ["\"sheet\"", "true", "1", "[]"] $ \value ->
+      testCase "root ADR 0401 I2, root ADR 0547 I2: an invalid unit reports G03006, a wrong type G03142" $
+        forM_ [("\"sheet\"", "G03006"), ("true", "G03142"), ("1", "G03142"), ("[]", "G03142")] $ \(value, code) ->
           case parseStyle (FileId 0) ("[composition]\nkeep-parts = " <> value <> "\n") of
-            Left ds -> map diagCode ds @?= [DiagnosticCode "G03006"]
+            Left ds -> map diagCode ds @?= [DiagnosticCode code]
             Right _ -> assertFailure ("accepted " <> T.unpack value)
     ]

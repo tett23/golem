@@ -52,6 +52,7 @@ cfg0 =
       hcNumberDefault = "kanji",
       hcSwatches = Map.empty,
       hcFonts = Map.empty,
+      hcIpaFonts = Map.empty,
       hcCharStyles = Map.empty,
       hcParaStyles = Map.empty,
       hcLocalStyles = Map.empty,
@@ -62,7 +63,7 @@ cfg0 =
       hcTableStyle = "default",
       hcTableRules = Map.empty,
       hcFigureCaptionPosition = FigCaptionBelow,
-      hcFigureCaptionAlign = FigCaptionStart,
+      hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
@@ -86,6 +87,9 @@ cfg0 =
       hcLocalHeadingStyles = Map.empty,
       hcFontRoleFeatures = Map.empty,
       hcInlineFontAxes = Nothing,
+      hcInlineGlyphSupport = Nothing,
+      hcApplyFontDefaults = False,
+      hcFontFallbacks = Nothing,
       hcNoteNotation = arabic,
       hcEndnoteNotation = arabic,
       hcEmbedFonts = True,
@@ -123,6 +127,7 @@ bookOfDocs docs =
       bookChannelDecls = Map.empty,
       bookTitleSeparators = Map.empty,
       bookTitleFormats = Map.empty,
+      bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookSeparators = Map.empty
@@ -157,7 +162,7 @@ samples =
   [ sample "void-elements" $
       bookOf
         [ para 0 [txt "一行目", LineBreak (at 1), txt "二行目"],
-          Block (at 2) Nothing Nothing (TableBlock (Table [AlignLeft, AlignDefault] [ColumnAuto, ColumnZw 3] Nothing False Nothing [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]]] Nothing)),
+          Block (at 2) Nothing Nothing (TableBlock (Table [AlignLeft, AlignDefault] [ColumnAuto, ColumnZw 3] Nothing False Nothing [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]]] Nothing False)),
           Block (at 3) Nothing Nothing (FigureBlock (Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 4 [txt "図"]] Nothing False False Nothing noPlacement))
         ],
     sample "notes" $

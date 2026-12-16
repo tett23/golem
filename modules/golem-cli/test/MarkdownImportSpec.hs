@@ -1,0 +1,275 @@
+{- | golem import markdown (root ADR 0607): the command run as a process,
+and the source it makes read back by golem-parser (I2, I3, I4).
+-}
+module MarkdownImportSpec (markdownImportTests) where
+
+import Data.ByteString qualified as BS
+import Data.Char (isSpace)
+import Data.List (isInfixOf)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Markdown.Import (convertMarkdown)
+import Golem.Markdown.Parse (parseMarkdown)
+import Golem.Markdown.Tree qualified as M
+import Golem.Parser (parseAst)
+import Golem.Parser.AST qualified as G
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
+import Hedgehog
+import Hedgehog.Gen qualified as Gen
+import Hedgehog.Range qualified as Range
+import System.Directory (doesFileExist)
+import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
+import Test.Tasty
+import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (testProperty)
+
+markdownImportTests :: TestTree
+markdownImportTests =
+  testGroup
+    "import markdown"
+    [ testCase "root ADR 0607 I5: a file becomes a new source, its warnings on the standard error" $
+        withSystemTempDirectory "golem-markdown" $ \root -> do
+          BS.writeFile (root </> "a.md") (TE.encodeUtf8 "# 題\n\n本文と~~消し~~\n")
+          (code, out, err) <- golemAt root ["import", "markdown", "a.md", "--output", "a.gm"] ""
+          assertEqual err ExitSuccess code
+          out @?= ""
+          BS.readFile (root </> "a.gm") >>= (@?= TE.encodeUtf8 "# 題\n\n本文と消し\n")
+          assertBool err ("a.md:3:4" `isInfixOf` err)
+          assertBool err ("G10002" `isInfixOf` err),
+      testCase "root ADR 0607 I5: - reads the standard input and writes the standard output" $
+        withSystemTempDirectory "golem-markdown" $ \root -> do
+          (code, out, err) <- golemAt root ["import", "markdown", "-", "--output", "-"] "a\nb\n"
+          assertEqual err ExitSuccess code
+          out @?= "a b\n"
+          err @?= "",
+      testCase "root ADR 0607 I5: an existing output is an error and stays as it is, after the warnings" $
+        withSystemTempDirectory "golem-markdown" $ \root -> do
+          BS.writeFile (root </> "a.md") "~~a~~\n"
+          BS.writeFile (root </> "a.gm") "existing"
+          (code, _, err) <- golemAt root ["import", "markdown", "a.md", "--output", "a.gm"] ""
+          code @?= ExitFailure 1
+          assertBool err ("G10002" `isInfixOf` err)
+          BS.readFile (root </> "a.gm") >>= (@?= "existing"),
+      testCase "root ADR 0607 I5: input that is not UTF-8 writes nothing and gives one G10001" $
+        withSystemTempDirectory "golem-markdown" $ \root -> do
+          BS.writeFile (root </> "a.md") (BS.pack [0x61, 0x0a, 0x62, 0xff, 0x0a])
+          (code, _, err) <- golemAt root ["import", "markdown", "a.md", "--output", "a.gm"] ""
+          code @?= ExitFailure 1
+          doesFileExist (root </> "a.gm") >>= (@?= False)
+          assertBool err ("a.md:2:2" `isInfixOf` err)
+          length (filter ("error[G10001]" `isInfixOf`) (lines err)) @?= 1,
+      testCase "root ADR 0607 I2: the inputs of the boundary table give no G01 diagnostic" $
+        mapM_ (\md -> (T.null (fst (convertMarkdown (FileId 0) md)), syntaxCodes md) @?= (T.null md, [])) boundaryInputs,
+      testProperty "root ADR 0607 I2: the source of any Markdown gives no G01 diagnostic" $
+        withTests 500 $
+          property $ do
+            md <- forAll (Gen.choice [Gen.element boundaryInputs, genMarkdown True])
+            let src = fst (convertMarkdown (FileId 0) md)
+            annotate (T.unpack src)
+            cover 50 "the source has text" (not (T.null src))
+            syntaxCodes md === [],
+      testCase "root ADR 0607 I3, I4: the inputs of the boundary table without ruby and footnotes keep their text and their elements" $
+        mapM_ (\md -> (T.null (markdownText md), markdownText md, markdownCounts md) @?= (T.null md, golemText md, golemCounts md)) (filter (\md -> not (T.isInfixOf "ruby" md || T.isInfixOf "[^" md)) boundaryInputs),
+      testProperty "root ADR 0607 I3: the text of Markdown is the text of its source" $
+        withTests 500 $
+          property $ do
+            md <- forAll (genMarkdown False)
+            annotate (T.unpack (fst (convertMarkdown (FileId 0) md)))
+            cover 50 "the Markdown has text" (not (T.null (markdownText md)))
+            markdownText md === golemText md,
+      testProperty "root ADR 0607 I4: paragraphs, headings, items, cells and code blocks are kept in number" $
+        withTests 500 $
+          property $ do
+            md <- forAll (genMarkdown False)
+            annotate (T.unpack (fst (convertMarkdown (FileId 0) md)))
+            cover 30 "the Markdown has paragraphs" (paragraphs (markdownCounts md) > 0)
+            markdownCounts md === golemCounts md,
+      testCase "root ADR 0607 I3: ruby in HTML is the ruby of Golem" $
+        case golemFile "<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>\n" of
+          [G.Paragraph [G.Located _ (G.Command (G.Located _ "ruby") [G.Located _ (G.Positional (G.Word "かんじ"))] [[G.Located _ (G.Text "漢字")]])]] -> pure ()
+          other -> assertFailure (show other)
+    ]
+
+golemAt :: FilePath -> [String] -> String -> IO (ExitCode, String, String)
+golemAt dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir}
+
+-- | The inputs of the boundary table of root ADR 0607 that are UTF-8.
+boundaryInputs :: [Text]
+boundaryInputs =
+  [ "",
+    "本文\n",
+    "a\nb\n",
+    "あ\nい\n",
+    "\\# a\n",
+    "**a[b]c\\\\d%%e|f**\n",
+    "\\---\n",
+    "a\\\n\\---\n",
+    "- a\n\n  b\n\n  ```\n  c\n  ```\n",
+    "3. a\n4. b\n",
+    "````\n```\nx\n````\n",
+    "~~a~~ ~~b~~\n",
+    "a[^1] b[^1]\n\n[^1]: n\n",
+    "a\n\n[^1]: n\n",
+    "<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>\n"
+  ]
+
+{- | Lines of Markdown: block starts and the characters that are syntax;
+with footnotes and ruby or without them.
+-}
+genMarkdown :: Bool -> Gen Text
+genMarkdown full = T.unlines <$> Gen.list (Range.linear 0 12) line
+  where
+    line = do
+      start <- Gen.element (starts <> if full then ["[^1]: ", "[^2]: ", "   [^1]: "] else [])
+      xs <- Gen.list (Range.linear 0 16) piece
+      pure (start <> T.concat xs)
+    starts = ["", "", "# ", "###### ", "- ", "+ ", "* ", "1. ", "3) ", "> ", "> > ", "> - ", "- > ", "    ", "  ", "   ", "\t", "```", "````", "~~~", "``` hs", "---", "===", "***", "| a | b |", "| --- | :-: |", "|-|", "<div>", "</div>", "<!-- ", "- [ ] ", "- [x] ", "1. [X] ", ":::", "@", "%%", "=", "=:"]
+    piece =
+      Gen.frequency
+        [ (6, T.singleton <$> Gen.element ("*_`~[]()<>!\\#+-.|&;:%\"'= @^ \tabc" :: String)),
+          (3, T.singleton <$> Gen.element ("あ漢字ルビ「」、。　" :: String)),
+          (2, Gen.element (pieces <> if full then ["[^1]", "[^2]", "<ruby>親<rt>おや</rt></ruby>", "<ruby>a<rp>(</rp><rt>b c</rt><rp>)</rp></ruby>"] else []))
+        ]
+    pieces = ["**a**", "*b*", "`c`", "``d`e``", "~~f~~", "[g](h)", "[i](<j k> \"t\")", "![l](m.png)", "![n *o*](p q.png)", "<b>", "&amp;", "&#x41;", "&copy;", "<https://example.com/a>", "www.example.com", "a@b.example", "  ", "%%", "\\", "\\\\", "\\]", "]", "|"]
+
+syntaxCodes :: Text -> [Text]
+syntaxCodes md =
+  let (src, _) = convertMarkdown (FileId 0) md
+      (_, _, ds) = parseAst (FileId 1) src
+   in [c | Diagnostic {diagCode = DiagnosticCode c} <- ds, "G01" `T.isPrefixOf` c]
+
+golemFile :: Text -> [G.Block]
+golemFile md =
+  let (src, _) = convertMarkdown (FileId 0) md
+      (file, _, _) = parseAst (FileId 1) src
+   in map G.locValue (G.fileBlocks file)
+
+-- ------------------------------------------------------------------ I3
+
+{- | The characters of Markdown as the conversion keeps them, white space
+left out: text, code, the destinations of links, the descriptions of
+images, the characters of HTML, and the boxes of tasks.
+-}
+markdownText :: Text -> Text
+markdownText = T.filter (not . isSpace) . T.concat . concatMap (block True) . parseMarkdown
+  where
+    block figures = \case
+      M.Paragraph _ [M.Image _ dest _ desc] | figures -> [dest, inlineText desc]
+      M.Paragraph _ is -> [inlineText is]
+      M.Heading _ _ is -> [inlineText is]
+      M.ThematicBreak _ -> []
+      M.CodeBlock _ _ ls -> map snd ls
+      M.HtmlBlock _ ls -> map snd ls
+      M.BlockQuote _ bs -> concatMap (block False) bs
+      M.List _ _ _ items -> concatMap item items
+      M.Table _ _ h rs -> map inlineText (h <> concat rs)
+      M.FootnoteDef {} -> []
+    item (M.Item _ task bs) = maybe "" (\t -> if t then "☑" else "☐") task : concatMap (block True) bs
+    inlineText = T.concat . map inline
+    inline = \case
+      M.Str t -> t
+      M.SoftBreak -> ""
+      M.HardBreak -> ""
+      M.CodeSpan t -> t
+      M.Emph is -> inlineText is
+      M.Strong is -> inlineText is
+      M.Strikethrough _ is -> inlineText is
+      M.Link dest _ is -> dest <> inlineText is
+      M.Autolink dest _ -> dest
+      M.Image _ _ _ desc -> inlineText desc
+      M.RawHtml _ t -> t
+      M.FootnoteRef _ l -> "[^" <> l <> "]"
+
+{- | The characters of a Golem source, white space left out: text and
+escaped characters, the arguments of commands but those of @style and
+@number, and the lines of code.
+-}
+golemText :: Text -> Text
+golemText = T.filter (not . isSpace) . T.concat . concatMap block . golemFile
+  where
+    block = \case
+      G.Paragraph is -> [inlines is]
+      G.Heading _ is -> [inlines is]
+      G.BulletList items -> concatMap (concatMap (block . G.locValue)) items
+      G.OrderedList items -> concatMap (concatMap (block . G.locValue)) items
+      G.Table _ h rs -> map inlines (h <> concat rs)
+      G.CodeBlock _ _ ls -> map G.locValue ls
+      G.BlockCommand (G.Located _ name) args bs ->
+        (if name `elem` ["style", "number"] then [] else map argument args) <> concatMap (block . G.locValue) bs
+      G.Attributed bs b -> concatMap (block . G.locValue) (bs <> maybe [] pure b)
+      G.Fenced _ bs -> concatMap (block . G.locValue) bs
+      _ -> []
+    inlines = T.concat . map (inline . G.locValue)
+    inline = \case
+      G.Text t -> t
+      G.Escaped c -> T.singleton c
+      G.Command _ args slots -> T.concat (map argument args) <> T.concat (map inlines slots)
+      _ -> ""
+    argument (G.Located _ a) = case a of
+      G.Positional v -> value v
+      G.Keyword _ v -> value v
+      _ -> ""
+    value = \case
+      G.Word t -> t
+      G.StringLit t -> t
+      _ -> ""
+
+-- ------------------------------------------------------------------ I4
+
+-- | The numbers of paragraphs, headings, items, cells and code blocks.
+data Counts = Counts {paragraphs, headings, items, cells, codeBlocks :: Int}
+  deriving stock (Eq, Show)
+
+instance Semigroup Counts where
+  Counts a b c d e <> Counts a' b' c' d' e' = Counts (a + a') (b + b') (c + c') (d + d') (e + e')
+
+instance Monoid Counts where
+  mempty = Counts 0 0 0 0 0
+
+{- | The elements of Markdown read by CommonMark: an image alone in a
+paragraph out of a quote is a figure and not a paragraph, and an HTML
+block is a paragraph for each run of lines that are not blank.
+-}
+markdownCounts :: Text -> Counts
+markdownCounts = foldMap (block True) . parseMarkdown
+  where
+    block figures = \case
+      M.Paragraph _ [M.Image {}] | figures -> mempty
+      M.Paragraph {} -> mempty {paragraphs = 1}
+      M.Heading {} -> mempty {headings = 1}
+      M.CodeBlock {} -> mempty {codeBlocks = 1}
+      M.HtmlBlock _ ls -> mempty {paragraphs = length (filter (not . null) (groups (map snd ls)))}
+      M.BlockQuote _ bs -> foldMap (block False) bs
+      M.List _ _ _ is -> foldMap (\(M.Item _ _ bs) -> mempty {items = 1} <> foldMap (block True) bs) is
+      M.Table _ _ h rs -> mempty {cells = length h + sum (map length rs)}
+      _ -> mempty
+    groups ls = case break (T.all (`elem` [' ', '\t'])) ls of
+      (g, []) -> [g]
+      (g, _ : r) -> g : groups r
+
+{- | The elements of the source read by Golem; the paragraph of one escaped
+space that holds the marker line of an item whose first block is not a
+paragraph is not counted.
+-}
+golemCounts :: Text -> Counts
+golemCounts = foldMap block . golemFile
+  where
+    block = \case
+      G.Paragraph [G.Located _ (G.Escaped ' ')] -> mempty
+      -- the box of a task item whose first block is no paragraph ("- ☐ \\ ")
+      G.Paragraph [G.Located _ (G.Text box), G.Located _ (G.Escaped ' ')] | box `elem` ["☐ ", "☑ "] -> mempty
+      G.Paragraph {} -> mempty {paragraphs = 1}
+      G.Heading {} -> mempty {headings = 1}
+      G.CodeBlock {} -> mempty {codeBlocks = 1}
+      G.BulletList is -> foldMap item is
+      G.OrderedList is -> foldMap item is
+      G.Table _ h rs -> mempty {cells = length h + sum (map length rs)}
+      G.BlockCommand _ _ bs -> foldMap (block . G.locValue) bs
+      G.Attributed bs b -> foldMap (block . G.locValue) (bs <> maybe [] pure b)
+      G.Fenced _ bs -> foldMap (block . G.locValue) bs
+      _ -> mempty
+    item bs = mempty {items = 1} <> foldMap (block . G.locValue) bs

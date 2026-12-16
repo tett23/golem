@@ -249,7 +249,7 @@ outputTests =
       pl <- layoutOne style captioned
       captionTexts pl @?= (["空（図1）"], ["表題（表1）"], ["例（L1）"])
       o <- buildOutputs style captioned
-      has (oHtml o) "<figcaption><span class=\"para\">空（<span class=\"number\">図1</span>）</span></figcaption>"
+      has (oHtml o) "<figcaption style=\"text-align: center\"><span class=\"para\">空（<span class=\"number\">図1</span>）</span></figcaption>"
       has (oHtml o) "<caption><span class=\"para\">表題（<span class=\"number\">表1</span>）</span></caption>"
       has (oHtml o) "<figcaption><span class=\"para\">例（<span class=\"number\">L1</span>）</span></figcaption>"
       mapM_ (has (oText o)) ["［空（図1）］", "表題（表1）", "例（L1）"],
@@ -257,7 +257,7 @@ outputTests =
       pl <- layoutOne (horizontal30 (TE.encodeUtf8 "\n[figures]\nnumber = \"図{n}\"\n\n[paragraph-styles.body]\ntitle-format = \"<{number}>{title}\"\n")) "@figure images/wide.svg alt=\"t\"\n  空\n"
       captionTexts pl @?= (["<図1>空"], [], [])
       o <- buildOutputs (fmtStyle "" "title-format = \"{title}（{number}）\"\n") ("@style-def paragraph caption title-format=\"{number}/{title}\"\n\n" <> captioned)
-      has (oHtml o) "<figcaption><span class=\"para\"><span class=\"number\">図1</span>/空</span></figcaption>",
+      has (oHtml o) "<figcaption style=\"text-align: center\"><span class=\"para\"><span class=\"number\">図1</span>/空</span></figcaption>",
     testCase "root ADR 0463 I2: a heading format does not reach the captions, nor a caption format the headings" $ do
       pl <- layoutOne (fmtStyle "title-format = \"{title}（{number}）\"\n" "") captioned
       captionTexts pl @?= (["図1\x3000空"], ["表1\x3000表題"], ["L1\x3000例"])
@@ -296,9 +296,9 @@ diagnosticTests =
     testCase "root ADR 0463 I6: an unreadable title-format of @style-def is one G03296 at the definition" $ do
       (ds, srcs) <- buildTitled checkOnly bothManifest (fmtStyle "" "") [("a.gm", "@style-def paragraph caption title-format=\"{nmber}{titel}\"\n\n# 海\n")]
       errorSites srcs ds @?= [("G03296", Just "a.gm", 0)],
-    testCase "root ADR 0463 I7: a title-format of @style-def that is not a string is G03006" $ do
+    testCase "root ADR 0463 I7: a title-format of @style-def that is not a string is G03142 (root ADR 0547 I2)" $ do
       (ds, _) <- buildTitled checkOnly bothManifest (fmtStyle "" "") [("a.gm", "@style-def paragraph caption title-format=1\n\n# 海\n")]
-      errorCodes ds @?= ["G03006"],
+      errorCodes ds @?= ["G03142"],
     testCase "root ADR 0463 I7: {vars.series} without [vars] series is one G03297 at the value, for each slot" $ do
       let style = headingFormat "{vars.series}{number}{vars.series?}{title}"
       (ds, srcs) <- buildTitled checkOnly bothManifest style [("a.gm", chapter)]

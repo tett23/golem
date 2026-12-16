@@ -24,6 +24,7 @@ import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import IndexSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
+import MathSpec qualified
 import NoteSpec qualified
 import PathBlockSpec qualified
 import ResolvedSpec qualified
@@ -54,7 +55,7 @@ cddlValidator = do
 
 tests :: TestTree
 tests =
-  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, FrameImageSpec.tests, FigureSourceSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
+  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, FrameImageSpec.tests, FigureSourceSpec.tests, CiteSpec.tests, IndexSpec.tests, MathSpec.tests, headingLevelTests, dropInitialTests]
 
 -- | The levels of a heading are 1 to 6 (docs/adr/0188).
 headingLevelTests :: TestTree
@@ -62,7 +63,7 @@ headingLevelTests =
   testGroup
     "the levels of a heading are 1 to 6 (docs/adr/0188)"
     [ testCase "Validate takes the levels 1 to 6 and rejects 0 and 7" $ do
-        let errs l = validateDocument (const (Just 1)) [] (Document (FileId 0) [Block sp Nothing Nothing (Heading l noHeadingAttrs [Text sp "a"])])
+        let errs l = map snd (validateDocument (const (Just 1)) [] (Document (FileId 0) [Block sp Nothing Nothing (Heading l noHeadingAttrs [Text sp "a"])]))
         mapM_ (\l -> (l, errs l) @?= (l, [])) [1 .. 6]
         errs 7 @?= ["見出しの階層が範囲外です: 7"]
         errs 0 @?= ["見出しの階層が範囲外です: 0"]
@@ -235,19 +236,19 @@ cbor =
       testCase "root ADR 0473 I1: a hard line break stays inside its paragraph through CBOR" $ do
         let input = Document (FileId 0) [Block sp Nothing Nothing (Paragraph Nothing [Text sp "Alpha", LineBreak sp, Text sp "Beta"]), Block sp Nothing Nothing (Paragraph Nothing [Text sp "Gamma"])]
         decodeDocument (encodeDocument input) @?= Right input
-        validateDocument (const (Just 100)) [] input @?= [],
+        map snd (validateDocument (const (Just 100)) [] input) @?= [],
       testCase "line breaks only between inlines at the top of a paragraph (docs/adr ADR 0005)" $ do
         let size (FileId 0) = Just 10
             size _ = Nothing
             para st is = Document (FileId 0) [Block sp Nothing Nothing (Paragraph st is)]
             a = Text sp "a"
             br = LineBreak sp
-        validateDocument size [] (para (Just "verse") [a, br, a]) @?= []
-        validateDocument size [] (para Nothing [CharStyle sp "strong" [a, br, a]]) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
-        validateDocument size [] (para Nothing [br, a]) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
-        validateDocument size [] (para Nothing [a, br]) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
-        validateDocument size [] (para Nothing [a, br, br, a]) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
-        validateDocument size [] (para (Just "body") [a]) @?= ["段落スタイル body は null で表します"]
+        map snd (validateDocument size [] (para (Just "verse") [a, br, a])) @?= []
+        map snd (validateDocument size [] (para Nothing [CharStyle sp "strong" [a, br, a]])) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
+        map snd (validateDocument size [] (para Nothing [br, a])) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
+        map snd (validateDocument size [] (para Nothing [a, br])) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
+        map snd (validateDocument size [] (para Nothing [a, br, br, a])) @?= ["改行は段落の最上位のインラインの間にだけ置けます"]
+        map snd (validateDocument size [] (para (Just "body") [a])) @?= ["段落スタイル body は null で表します"]
         validateInlines size [] [a, br, a] @?= ["改行は段落の最上位のインラインの間にだけ置けます"],
       testCase "the ABI version is 9 and version 8 is rejected (docs/adr/0262)" $ do
         abiVersion @?= 9
@@ -268,9 +269,9 @@ cbor =
         let size (FileId 0) = Just 10
             size _ = Nothing
             code cap nn = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing cap False [] nn))]
-        validateDocument size [] (code Nothing True) @?= ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません"]
-        validateDocument size [] (code (Just [Text sp "例"]) True) @?= []
-        validateDocument size [] (code Nothing False) @?= [],
+        map snd (validateDocument size [] (code Nothing True)) @?= ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません"]
+        map snd (validateDocument size [] (code (Just [Text sp "例"]) True)) @?= []
+        map snd (validateDocument size [] (code Nothing False)) @?= [],
       testCase "a code block survives the CBOR round trip (golem-driver ADR 0023)" $ do
         let code =
               Code
@@ -304,19 +305,22 @@ cbor =
         let size (FileId 0) = Just 10
             size _ = Nothing
             doc l = Document (FileId 0) [Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [l] False))]
-        validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 20)))) @?= ["ソース位置がファイルの範囲外です"]
-        validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 3) 0 1)))) @?= ["存在しないファイルの位置です"]
-        validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 3)))) @?= [],
-      testCase "root ADR 0582 I1, I2, I3: nested font controls keep their argument spans on the wire" $ do
+        map snd (validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 20))))) @?= ["ソース位置がファイルの範囲外です"]
+        map snd (validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 3) 0 1))))) @?= ["存在しないファイルの位置です"]
+        map snd (validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 3))))) @?= [],
+      testCase "root ADR 0582 I1, I2, I3, root ADR 0587 I5: nested font controls round-trip spans and fallbacks" $ do
         let at i = mkSpan (FileId 0) i (i + 1)
             pick :: Inline
             pick = DirectCid sp (at 1, 1234) (at 2, "body") (at 3, "Adobe-Japan1") "葛"
             option = FontAxes sp (Just (at 4, "Semibold")) [(at 5, "wght", 650), (at 6, "opsz", 25 / 2)] [pick]
-            is = [VariationGlyph sp '葛' '\xE0100', OpenTypeFeatures sp [(at 7, "smcp"), (at 8, "-liga")] [option]]
+            is = [VariationGlyph sp '葛' '\xE0100' (Just "木"), OpenTypeFeatures sp [(at 7, "salt=2"), (at 8, "-liga")] (Just "A") [option]]
             fileSize (FileId 0) = Just 20
             fileSize _ = Nothing
         validateInlines fileSize [] is @?= []
         decodeInlines (encodeInlines is) @?= Right is
+        let noFallback = [VariationGlyph sp '葛' '\xE0100' Nothing, OpenTypeFeatures sp [(at 7, "salt=2")] Nothing [option]]
+        decodeInlines (encodeInlines noFallback) @?= Right noFallback
+        validateInlines fileSize [] [VariationGlyph sp '葛' '\xE0100' (Just " ")] @?= ["代替文字は空でない文字列でなければなりません"]
         splitInitialText [pick, Text sp "body"] @?= Just ([pick], [Text sp "body"]),
       testCase "root ADR 0551: the signed kern amount round-trips in the IR" $ do
         let is = [Kern sp (-(1 / 20)), Kern sp 0, Kern sp (1 / 10)]
@@ -369,12 +373,12 @@ cbor =
             doc = Document (FileId 0)
             msgNested = "改ページは文書の最上位にだけ置けます"
             msgLabel = "改ページはラベルを持てません"
-        validateDocument size [] (doc [brk]) @?= []
-        validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [brk]])]) @?= [msgNested]
-        validateDocument size [] (doc [Block sp Nothing Nothing (DefList [DefGroup [[]] [[brk]]])]) @?= [msgNested]
+        map snd (validateDocument size [] (doc [brk])) @?= []
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [brk]])])) @?= [msgNested]
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (DefList [DefGroup [[]] [[brk]]])])) @?= [msgNested]
         -- a caption holds paragraphs only (docs/adr/0144)
-        validateDocument size [] (doc [Block sp Nothing Nothing (FigureBlock (Figure (FigureFile "a.png") Nothing "a" Nothing Nothing [brk] Nothing False False Nothing noPlacement))]) @?= ["図版のキャプションには段落だけを置けます"]
-        validateDocument size [] (doc [Block sp (Just "x") Nothing (ForcedBreak BreakRecto)]) @?= [msgLabel],
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (FigureBlock (Figure (FigureFile "a.png") Nothing "a" Nothing Nothing [brk] Nothing False False Nothing noPlacement))])) @?= ["図版のキャプションには段落だけを置けます"]
+        map snd (validateDocument size [] (doc [Block sp (Just "x") Nothing (ForcedBreak BreakRecto)])) @?= [msgLabel],
       testCase "a caption holds paragraphs only (docs/adr/0144)" $ do
         let size (FileId 0) = Just 10
             size _ = Nothing
@@ -383,14 +387,14 @@ cbor =
             msg = "図版のキャプションには段落だけを置けます"
         mapM_
           ( \b -> do
-              validateDocument size [] (Document (FileId 0) [fig [par, b]]) @?= [msg]
+              map snd (validateDocument size [] (Document (FileId 0) [fig [par, b]])) @?= [msg]
               validateBlocks size [] [fig [b]] @?= [msg]
           )
           [ fig [],
             Block sp Nothing Nothing (BulletList [ListItem Nothing [par]]),
             Block sp Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [] False))
           ]
-        validateDocument size [] (Document (FileId 0) [fig [par, par]]) @?= []
+        map snd (validateDocument size [] (Document (FileId 0) [fig [par, par]])) @?= []
         validateBlocks size [] [fig [par]] @?= [],
       testCase "every page control survives the CBOR round trip (docs/adr ADR 0030)" $ do
         let d = Document (FileId 0) [Block sp Nothing Nothing (PageControl c) | c <- [NoBreak, NeedLines 5, AdjustLines 1, AdjustLines (-2)]]
@@ -400,11 +404,11 @@ cbor =
             size _ = Nothing
             ctl = Block sp Nothing Nothing (PageControl NoBreak)
             doc = Document (FileId 0)
-        validateDocument size [] (doc [ctl, Block sp Nothing Nothing (PageControl (NeedLines 1)), Block sp Nothing Nothing (PageControl (AdjustLines (-1)))]) @?= []
-        validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [ctl]])]) @?= ["改ページの制御は文書の最上位にだけ置けます"]
-        validateDocument size [] (doc [Block sp (Just "x") Nothing (PageControl NoBreak)]) @?= ["改ページの制御はラベルを持てません"]
-        validateDocument size [] (doc [Block sp Nothing Nothing (PageControl (NeedLines 0))]) @?= ["@need-lines の行数は 1 以上です"]
-        validateDocument size [] (doc [Block sp Nothing Nothing (PageControl (AdjustLines 0))]) @?= ["@page-lines の増減は 0 でない整数です"],
+        map snd (validateDocument size [] (doc [ctl, Block sp Nothing Nothing (PageControl (NeedLines 1)), Block sp Nothing Nothing (PageControl (AdjustLines (-1)))])) @?= []
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [ctl]])])) @?= ["改ページの制御は文書の最上位にだけ置けます"]
+        map snd (validateDocument size [] (doc [Block sp (Just "x") Nothing (PageControl NoBreak)])) @?= ["改ページの制御はラベルを持てません"]
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (PageControl (NeedLines 0))])) @?= ["@need-lines の行数は 1 以上です"]
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (PageControl (AdjustLines 0))])) @?= ["@page-lines の増減は 0 でない整数です"],
       testCase "blank lines survive the CBOR round trip as tag 13 (docs/adr ADR 0046)" $ do
         let d = Document (FileId 0) [Block sp Nothing Nothing (BlankLines n) | n <- [1, 9223372036854775807]]
             spT = TList [TInt 0, TInt 0, TInt 1]
@@ -419,10 +423,10 @@ cbor =
             size _ = Nothing
             blank = Block sp Nothing Nothing (BlankLines 1)
             doc = Document (FileId 0)
-        validateDocument size [] (doc [blank, Block sp Nothing Nothing (BlankLines 3)]) @?= []
-        validateDocument size [] (doc [Block sp Nothing Nothing (BlankLines 0)]) @?= ["行アキの行数は 1 以上です"]
-        validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [blank]])]) @?= ["行アキは文書の最上位にだけ置けます"]
-        validateDocument size [] (doc [Block sp (Just "x") Nothing (BlankLines 1)]) @?= ["行アキはラベルを持てません"],
+        map snd (validateDocument size [] (doc [blank, Block sp Nothing Nothing (BlankLines 3)])) @?= []
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (BlankLines 0)])) @?= ["行アキの行数は 1 以上です"]
+        map snd (validateDocument size [] (doc [Block sp Nothing Nothing (BulletList [ListItem Nothing [blank]])])) @?= ["行アキは文書の最上位にだけ置けます"]
+        map snd (validateDocument size [] (doc [Block sp (Just "x") Nothing (BlankLines 1)])) @?= ["行アキはラベルを持てません"],
       testCase "trailing bytes are rejected" $
         decodeInlines (encodeInlines [] <> "\0") @?= Left "CBOR の後に余分なバイト列があります",
       testCase "an enumeration out of its range is rejected (forced breaks)" $ do

@@ -75,8 +75,9 @@ tests =
       testCase "a key of a table in [vars] that is not an identifier is G03110" $ do
         let src = manifestOf "[vars.author]\nshort-name = \"x\"\n"
         parsed src @?= Left [("G03110", offsetOf src "short-name")],
-      testCase "[vars] that is no table is G03001" $
-        either (map fst) (const []) (parsed (manifestOf "vars = 1\n")) @?= ["G03001"],
+      -- vars = 1 at the top, before the tables of manifestOf
+      testCase "root ADR 0547 I2: [vars] that is no table is G03137" $
+        either (map fst) (const []) (parsed ("vars = 1\n" <> manifestOf "")) @?= ["G03137"],
       testCase "{vars.<name>} of a running head format is read" $ do
         parseRunningFormat "{vars.product}" @?= Right [PartRef (RefProjectVar ["product"]) False]
         parseRunningFormat "{vars.author.short?}" @?= Right [PartRef (RefProjectVar ["author", "short"]) True]

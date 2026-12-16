@@ -158,7 +158,7 @@ LaTeX は、`\footnote` の引数の中に `\par` か空行を書けば段落を
 
 - [仕様書](../specifications.md) の「脚注」の節（「複数段落の注は v1 では扱わない」を消し、記法と組み方を書く）、「傍注」の節（本文は一つの段落）、タグ付き PDF の表、HTML の CSS、プラグインのシリアライズ形式、意味論 IR のデータ型を改める。
 - [docs/markup.md](../markup.md) の「脚注」の節（「注の本文はインラインの要素に限る」を改める）と、ブロックコマンドの一覧に `@note` を足す。
-- [docs/diagnostics.md](../diagnostics.md) に G02137 から G02143 を足し、G02013 と G02038 の意味とメッセージを改める。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G02137 から G02143 を足し、G02013 と G02038 の意味とメッセージを改める。
 - マニュアルの記法の章と付録（`manual/chapters/03-markup.gm`、`manual/appendices/a-markup.gm`）に、複数段落の注の書き方を書く。InDesign との対応の付録（`manual/appendices/f-indesign.gm`）にも足す。
 - docs/roadmap.md から、v1.0.0 の「LaTeX との差を埋める項目」の「複数段落の注」の項目を消す。
 - docs/roadmap.md の v2 以降に、「注の本文のリストとコード」（脚注の本文に段落でないブロックを置くこと）を足し、「傍注の拡張」に「複数の段落の傍注」を足す。

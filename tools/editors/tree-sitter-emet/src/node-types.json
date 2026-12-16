@@ -851,6 +851,10 @@
             "named": false
           },
           {
+            "type": "book",
+            "named": false
+          },
+          {
             "type": "filter",
             "named": false
           },
@@ -1106,9 +1110,19 @@
     "type": "import",
     "named": true,
     "fields": {
+      "module": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "module",
+            "named": true
+          }
+        ]
+      },
       "path": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "string",
@@ -1233,6 +1247,10 @@
       "types": [
         {
           "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "symbol",
           "named": true
         }
       ]
@@ -1929,6 +1947,10 @@
     "named": false
   },
   {
+    "type": "book",
+    "named": false
+  },
+  {
     "type": "case",
     "named": false
   },
@@ -2011,6 +2033,10 @@
   },
   {
     "type": "string",
+    "named": true
+  },
+  {
+    "type": "symbol",
     "named": true
   },
   {

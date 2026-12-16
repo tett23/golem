@@ -33,7 +33,7 @@ written as @\\x5C@ and every other backslash as it is, so @\\x@ with two
 hex digits in a golden is always an escaped byte and the escape loses
 nothing: each dump maps back to exactly one sequence of bytes.
 -}
-module OutputGoldenSpec (outputGoldenTests) where
+module OutputGoldenSpec (outputGoldenTests, copyFonts, pdfDump, epubDump) where
 
 import Codec.Archive.Zip (Archive (..), CompressionMethod (..), Entry (..), fromEntry, toArchive)
 import Codec.Compression.Zlib qualified as Z

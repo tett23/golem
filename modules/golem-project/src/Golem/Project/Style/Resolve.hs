@@ -144,7 +144,7 @@ resolveStyleValues fid src (MkTable root) = do
     Just (_, Table' _ (MkTable kinds)) -> do
       entries <- fmap concat . traverse typeEntries $ Map.toList kinds
       foldM insert Map.empty (sortOn (place . third) entries)
-    Just (_, v) -> Left (bad "G03256" (valueAnn v) "values には length、aki、count の表を書きます")
+    Just (_, v) -> Left (bad "G03163" (valueAnn v) "values には length、aki、count の表を書きます")
   resolved <- foldM (\cache name -> snd <$> resolveName definitions cache [] name) Map.empty (Map.keys definitions)
   MkTable changed <- rewrite definitions [] resolved (MkTable (Map.delete "values" root))
   pure (MkTable changed, resolved)
@@ -153,7 +153,7 @@ resolveStyleValues fid src (MkTable root) = do
       ("length", Table' _ (MkTable entries)) -> Right [(name, LengthKind, pos, value) | (name, (pos, value)) <- Map.toList entries]
       ("aki", Table' _ (MkTable entries)) -> Right [(name, AkiKind, pos, value) | (name, (pos, value)) <- Map.toList entries]
       ("count", Table' _ (MkTable entries)) -> Right [(name, CountKind, pos, value) | (name, (pos, value)) <- Map.toList entries]
-      _ -> Left (bad "G03256" (valueAnn v) ("values." <> kindName <> " は length、aki、count の表にします"))
+      _ -> Left (bad "G03163" (valueAnn v) ("values." <> kindName <> " は length、aki、count の表にします"))
     third (_, _, x, _) = x
     place (Position _ line column) = (line, column)
     insert defs (name, kind, pos, value)
@@ -170,7 +170,7 @@ resolveStyleValues fid src (MkTable root) = do
       Nothing -> case Map.lookup name defs of
         Nothing -> Left (bad "G03257" (Position 0 1 1) ("値の名前がありません: " <> name))
         Just (kind, value)
-          | name `elem` stack -> Left (bad "G03256" (valueAnn value) ("値の宣言が循環しています: " <> T.intercalate " → " (reverse (name : stack))))
+          | name `elem` stack -> Left (bad "G03162" (valueAnn value) ("値の宣言が循環しています: " <> T.intercalate " → " (reverse (name : stack))))
           | otherwise -> do
               (resolved, cache') <- resolveValue defs cache (name : stack) kind value
               let result = (kind, resolved)

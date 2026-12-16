@@ -178,7 +178,7 @@ PDF の組版を決めた今の ADR は、コミット済みなので `docs/gole
 
 - [docs/specifications.md](../specifications.md) の「モジュール構成」の図に、PDF 経路の箱として「golem-typeset<br/>PDF の組版と描画」を足す。golem-driver から golem-font、golem-layout、golem-layout-spec への矢印を、golem-typeset からの矢印にし、golem-driver から golem-typeset への矢印を足す。ほかの依存を通して届く矢印を省く今の規則で、図の矢印を引き直す。
 - 同じ節の「golem-driver が golem-svg の描画を golem-pdf の描画に直す」を golem-typeset にし、golem-length を使うモジュールの一覧に golem-typeset を加える。
-- [docs/diagnostics.md](../diagnostics.md) の各コードの「段階とモジュール」が書く `Golem.Driver.Pdf`、`Golem.Driver.Fonts`、`Golem.Driver.Svg` を、新しい名前に直す。`Golem.Driver.Svg` は、G08014（`activeMessage`）の箇所だけに残す。「番号の区分」の 07 と 08 の主なモジュールに golem-typeset を加え、07 に G07029 を出す golem-assemble を加える。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の各コードの「段階とモジュール」が書く `Golem.Driver.Pdf`、`Golem.Driver.Fonts`、`Golem.Driver.Svg` を、新しい名前に直す。`Golem.Driver.Svg` は、G08014（`activeMessage`）の箇所だけに残す。「番号の区分」の 07 と 08 の主なモジュールに golem-typeset を加え、07 に G07029 を出す golem-assemble を加える。
 
 ### パッケージの依存
 

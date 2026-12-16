@@ -14,6 +14,7 @@ module Golem.Project.Style.Checks
     regexStyleErrors,
     styleSpanAt,
     pathStyleWarnings,
+    displayMathStyleWarnings,
     masterFrameProblems,
     manifestBodyFrameDiagnostics,
   )
@@ -22,8 +23,9 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (join)
 import Data.Char (isLetter)
+import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.List (nub, nubBy)
+import Data.List (nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ratio ((%))
@@ -41,11 +43,12 @@ import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
 import Golem.Project.Manifest (decodeStrictTableWith, decodeStrictWith)
 import Golem.Project.PathData (Path (..), SubPath (..))
+import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
-import Golem.Regex (RegexError (..), compile)
+import Golem.Regex (RegexError (..), RegexErrorKind (..), compile)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -120,6 +123,25 @@ styleSyntaxDiagnostics fid src = case Toml.parse src of
       let atY = spanAt (valueAnn y)
           atBaseline = spanAt (valueAnn baseline)
        in if spanStart atY > spanStart atBaseline then atY else atBaseline
+    spanAt (Position _ l c) = case lineColToOffset (mkLineIndex src) (LineCol (l - 1) (c - 1)) of
+      Just off -> mkSpan fid off off
+      Nothing -> mkSpan fid 0 0
+
+{- | G03165 (root ADR 0634): the keys of [quotes] that are primary language
+tags and equal in lower case, one at each key after the first in
+style.toml, naming the first. The keys that are no primary language tag
+are G03164 and are not compared.
+-}
+quotesCaseClashes :: FileId -> Text -> [Diagnostic]
+quotesCaseClashes fid src =
+  [ diagnostic "G03165" Error (spanAt pos) ("[quotes] のキーが大文字と小文字だけ違います: " <> k <> " と " <> first)
+  | Right (MkTable top) <- [Toml.parse src],
+    Just (_, Table' _ (MkTable quotes)) <- [Map.lookup "quotes" top],
+    let keys = sortOn (posIndex . fst) [(pos, k) | (k, (pos, _)) <- Map.toList quotes, isLanguageTag k, not (T.any (== '-') k)],
+    (pos, k) <- keys,
+    Just first <- [lookup (T.toLower k) [(T.toLower k', k') | (_, k') <- takeWhile ((< posIndex pos) . posIndex . fst) keys]]
+  ]
+  where
     spanAt (Position _ l c) = case lineColToOffset (mkLineIndex src) (LineCol (l - 1) (c - 1)) of
       Just off -> mkSpan fid off off
       Nothing -> mkSpan fid 0 0
@@ -211,7 +233,9 @@ parseStyle fid src = do
   case styleLegacyErrors fid src of
     [] -> pure ()
     ds -> Left ds
-  (s0, names) <- case Toml.parse src of
+  -- G03165 fails with the other errors of style.toml (root ADR 0634)
+  let clashes = quotesCaseClashes fid src
+  (s0, names) <- withClashes clashes $ case Toml.parse src of
     Left _ -> (,Map.empty) <$> either (Left . map akiCode) Right (decodeStrictWith styleSchema "G03006" codeAt fid src)
     Right tab -> do
       (resolved, values) <- either (Left . pure) Right (resolveStyleValues fid src tab)
@@ -219,15 +243,22 @@ parseStyle fid src = do
   let s = sited s0 {stIndex = (\ix -> ix {ixColumnsAt = columnsAt}) <$> stIndex s0, stColumnSets = Map.mapWithKey (\n cs -> cs {cssColumnsAt = setColumnsAt n}) (stColumnSets s0), stLayoutValues = names}
   -- the same code and message once, at the path that comes first (golem-project ADR 0008);
   -- missing heading references and anchor problems are per value instead (root ADR 0468 I5, root ADR 0571)
-  case nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s] of
-    [] -> Right s {stKinsokuSets = Map.map canonicalKinsokuSet (stKinsokuSets s)}
-    ds -> Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds]
+  case (nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s], clashes) of
+    ([], []) -> Right s {stKinsokuSets = Map.map canonicalKinsokuSet (stKinsokuSets s)}
+    (ds, _) -> withClashes clashes (Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds])
   where
+    -- the errors of a step with G03165 among them, in the order of their
+    -- places; a step without errors goes on, so that the later steps report
+    -- theirs too, and the last step fails on G03165 alone
+    withClashes clashes = \case
+      Left ds | null clashes -> Left ds
+      Left ds -> Left (sortOn (spanStart . diagSpan) (ds <> clashes))
+      Right x -> Right x
     sameProblem (code, path, message) (otherCode, otherPath, otherMessage) =
       (code, message) == (otherCode, otherMessage)
         && (not (perValue code path || perValue otherCode otherPath) || path == otherPath)
     perValue code path =
-      code `elem` ["G03302", "G03324", "G03325", "G03326", "G03395", "G03396", "G03397"] || case path of
+      code `elem` ["G03302", "G03324", "G03325", "G03326", "G03395", "G03396", "G03397", "G08124"] || case path of
         ScopeKey "paths" : _ : ScopeKey "anchors" : _ -> True
         _ -> False
     -- the facts of G03029 (golem-driver ADR 0041); the other checks have none
@@ -242,10 +273,22 @@ parseStyle fid src = do
     its table, in order -}
     sited st =
       st
-        { stFonts = Map.mapWithKey (\r fr -> fr {frFeatures = siteAll ["fonts", r] (frFeatures fr)}) (stFonts st),
+        { stFonts = Map.mapWithKey siteFont (stFonts st),
           stCharStyles = Map.mapWithKey (\n d -> d {csFeatures = siteAll ["character-styles", n] (csFeatures d)}) (stCharStyles st),
           stParaStyles = Map.mapWithKey (\n d -> d {psFeatures = siteAll ["paragraph-styles", n] (psFeatures d)}) (stParaStyles st)
         }
+    siteFont role fr =
+      fr
+        { frFeatures = siteAll ["fonts", role] (frFeatures fr),
+          frJaEmbedding = siteEmbedding role "ja" <$> frJaEmbedding fr,
+          frLatinEmbedding = siteEmbedding role "latin" <$> frLatinEmbedding fr
+        }
+    siteEmbedding role side embedding =
+      let prefix = ["fonts", role, side <> "-embedding"]
+       in embedding
+            { feAllowSite = Just (at (styleKeys (prefix <> ["allow"]))),
+              feFallbackSites = Map.mapWithKey (\target _ -> at (styleKeys (prefix <> ["fallback", target]))) (feFallback embedding)
+            }
     siteAll prefix fs =
       [ f {ftSite = maybe SiteNone (\(Position _ l c) -> SiteToml l c) (tree >>= \t -> checkPosition t (map ScopeKey (prefix <> ["features"]) <> [ScopeIndex i]))}
       | (i, f) <- zip [0 ..] fs
@@ -254,9 +297,11 @@ parseStyle fid src = do
     columnsAt = spanStart (at [ScopeKey "index", ScopeKey "columns"])
     -- where the value of columns of a set of columns starts, for G07156 and G07001 (root ADR 0717)
     setColumnsAt n = spanStart (at [ScopeKey "column-sets", ScopeKey n, ScopeKey "columns"])
-    -- an aki amount wrong in any key is G03020 (docs/adr ADR 0019)
+    -- an aki amount wrong in any key is G03020 (docs/adr ADR 0019); the order, the classes, a built-in set and an aki name in a dimension keep their codes (root ADR 0547)
     akiCode d
-      | akiError "" `T.isPrefixOf` diagMessage d = d {diagCode = DiagnosticCode "G03020"}
+      | akiError "" `T.isPrefixOf` diagMessage d,
+        diagCode d `notElem` map DiagnosticCode akiCauseCodes =
+          d {diagCode = DiagnosticCode "G03020"}
       | otherwise = d
     -- errors of the page size are G03017 (ADR 0005)
     codeAt = \case
@@ -278,6 +323,9 @@ parseStyle fid src = do
       -- an unknown position of a running head or a folio is G03018 (golem-driver ADR 0016)
       ScopeKey "masters" : _ : ScopeKey k : ScopeKey "position" : _ | k `elem` ["running-head", "folio"] -> "G03018"
       ScopeKey "headings" : _ : ScopeKey "running-head" : _ -> "G03019"
+      ScopeKey "figures" : ScopeKey "align" : _ -> "G03430"
+      ScopeKey "theorems" : _ : ScopeKey k : _ | k `elem` ["name", "counter", "numbered", "number", "name-style", "qed"] -> "G03428"
+      ScopeKey "theorems" : _ -> "G03427"
       -- the keys of kerning, tracking and baseline shift are G03021 (docs/adr/0020)
       ScopeKey t : _ : ScopeKey k : _ | t `elem` ["character-styles", "paragraph-styles"], k `elem` featureKeys -> "G03021"
       -- the tracking inside a ruby base and a tate-chu-yoko, as tracking (root ADR 0507)
@@ -318,10 +366,13 @@ styleChecks owner s =
     <> outlineChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
     <> fontRoleChecks s
+    <> fontEmbeddingChecks s
     <> styleReferenceChecks owner s
     <> regexStyleChecks owner s
     <> paraSizeChecks s
     <> firstLineIndentChecks s
+    <> theoremChecks s
+    <> figureSpacingChecks s
     <> opticalKerningChecks s
     <> spineAlignChecks s
     <> markPositionChecks s
@@ -361,11 +412,11 @@ endnoteChecks s =
 
 paragraphDimensionChecks :: Style -> [(Text, Text, [Scope], Text)]
 paragraphDimensionChecks s =
-  [ ("G03006", "code", paraKey "code" "line-pitch", "code に line-pitch は指定できません")
+  [ ("G03144", "code", paraKey "code" "line-pitch", "code に line-pitch は指定できません")
   | Just d <- [Map.lookup "code" (stParaStyles s)],
     isJust (psLinePitch d)
   ]
-    <> [ ("G03006", n, paraKey (writtenBy n key) key, "格子モードでは " <> key <> " に寸法を指定できません。page.grid.alignment = \"free\" を選んでください")
+    <> [ ("G03144", n, paraKey (writtenBy n key) key, "格子モードでは " <> key <> " に寸法を指定できません。page.grid.alignment = \"free\" を選んでください")
        | maybe True ((== AlignGrid) . gridAlignment) (stPage s >>= pageGrid),
          n <- Map.keys (stParaStyles s),
          n /= "code",
@@ -373,7 +424,8 @@ paragraphDimensionChecks s =
          (key, present) <- [("line-pitch", isPitchDim (psLinePitch d)), ("space-between", isJust (psSpaceBetweenDim d)), ("space-before", isJust (psSpaceBeforeDim d)), ("space-after", isJust (psSpaceAfterDim d))],
          present
        ]
-    <> [ ("G03006", n, paraKey n "line-pitch", "line-pitch は sp に変換した後も正の値が必要です")
+    -- a value out of its range is G03143 (root ADR 0547)
+    <> [ ("G03143", n, paraKey n "line-pitch", "line-pitch は sp に変換した後も正の値が必要です")
        | n <- Map.keys (stParaStyles s),
          Just d <- [paraStyle s (Just n)],
          isPitchDim (psLinePitch d),
@@ -420,7 +472,9 @@ charKey n k = styleKeys ["character-styles", n, k]
 firstWritten :: (Text -> [Scope]) -> Bool -> Text -> Text -> [Scope]
 firstWritten at written a b = if written then at a else at b
 
--- | G03006: the number formats of figures, listings, headings and folios (docs/adr/0177).
+{- | G03006: the number formats of figures, listings, headings and folios
+(docs/adr/0177); G03143: a negative overhang of ruby (root ADR 0547).
+-}
 numberFormatChecks :: Style -> [(Text, Text, [Scope], Text)]
 numberFormatChecks s =
   [ ("G03006", "", path, m)
@@ -430,8 +484,10 @@ numberFormatChecks s =
           (styleKeys ["figures", "number"], stFigureNumber s)
             : (styleKeys ["code", "number"], cdNumber (stCode s))
             : (styleKeys ["tables", "number"], stTableNumber s)
-            -- the format of a folio reads as the other number formats (docs/adr/0177)
-            : [(styleKeys ["masters", m, "folio", "format"], f) | (m, MasterDef {mdFolio = Just (_, f)}) <- Map.toList (stMasterDefs s)],
+            : (styleKeys ["math", "number"], msNumber (stMath s))
+            : [(styleKeys ["theorems", k, "number"], tsNumber td) | (k, td) <- Map.toList (stTheorems s)]
+              -- the format of a folio reads as the other number formats (docs/adr/0177)
+              <> [(styleKeys ["masters", m, "folio", "format"], f) | (m, MasterDef {mdFolio = Just (_, f)}) <- Map.toList (stMasterDefs s)],
         not (validNumberFormat f)
       ]
         <> [ (styleKeys ["headings", T.pack (show l), "number"], m)
@@ -442,24 +498,50 @@ numberFormatChecks s =
         <> [(styleKeys ["code", "number"], "[code] の number には {n} などの差し込みを書きます: " <> cdNumber (stCode s)) | not ("{" `T.isInfixOf` cdNumber (stCode s))]
         -- likewise a table number (docs/adr/0262)
         <> [(styleKeys ["tables", "number"], "[tables] の number には {n} などの差し込みを書きます: " <> stTableNumber s) | not ("{" `T.isInfixOf` stTableNumber s)]
+        -- and math and theorem numbers (root ADR 0641)
+        <> [(styleKeys ["math", "number"], "[math] の number には {n} などの差し込みを書きます: " <> msNumber (stMath s)) | not ("{" `T.isInfixOf` msNumber (stMath s))]
+        <> [(styleKeys ["theorems", k, "number"], "[theorems." <> k <> "] の number には {n} などの差し込みを書きます: " <> tsNumber td) | (k, td) <- Map.toList (stTheorems s), not ("{" `T.isInfixOf` tsNumber td)]
   ]
 
--- | G03006: the names of the character and paragraph styles.
+theoremChecks :: Style -> [(Text, Text, [Scope], Text)]
+theoremChecks s =
+  [ ("G03425", k, styleKeys ["theorems", k], "[theorems." <> k <> "] の段落スタイルがありません: " <> k)
+  | k <- Map.keys (stTheorems s),
+    Map.notMember k (stParaStyles s)
+  ]
+    <> [ ("G03426", k, styleKeys ["theorems", k], "[theorems." <> k <> "] には空でない name が必要です")
+       | (k, td) <- Map.toList (stTheorems s),
+         T.null (T.strip (tsName td))
+       ]
+    <> [ ("G03429", k, styleKeys ["theorems", k, "name-style"], "[theorems." <> k <> "] の name-style の文字スタイルがありません: " <> tsNameStyle td)
+       | (k, td) <- Map.toList (stTheorems s),
+         Map.notMember (tsNameStyle td) (stCharStyles s)
+       ]
+
+figureSpacingChecks :: Style -> [(Text, Text, [Scope], Text)]
+figureSpacingChecks s =
+  [ ("G03006", "figures", styleKeys ["figures", key], "格子モードでは [figures] の " <> key <> " に寸法を指定できません。page.grid.alignment = \"free\" を選んでください")
+  | maybe True ((== AlignGrid) . gridAlignment) (stPage s >>= pageGrid),
+    (key, present) <- [("space-before", isJust (stFigureSpaceBeforeDim s)), ("space-after", isJust (stFigureSpaceAfterDim s))],
+    present
+  ]
+
+-- | G03146 (root ADR 0547): the names of the character and paragraph styles.
 styleNameChecks :: Style -> [(Text, Text, [Scope], Text)]
 styleNameChecks s =
-  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)) <> map ("column-sets",) (Map.keys (stColumnSets s)), not (validStyleName n)]
+  [("G03146", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)) <> map ("column-sets",) (Map.keys (stColumnSets s)), not (validStyleName n)]
 
 separatorChecks :: Style -> [(Text, Text, [Scope], Text)]
 separatorChecks s =
-  [ ("G03006", n, styleKeys ["separators", n, "character-style"], "区切りの文字スタイルがありません: " <> name)
+  [ ("G03013", n, styleKeys ["separators", n, "character-style"], "区切りの文字スタイルがありません: " <> name)
   | (n, SeparatorText _ _ _ _ (Just name)) <- Map.toList (stSeparators s),
     Map.notMember name (stCharStyles s)
   ]
-    <> [ ("G03006", n, styleKeys ["separators", n, "rule", "color"], "区切りの罫線のスウォッチがありません: " <> color)
+    <> [ ("G03013", n, styleKeys ["separators", n, "rule", "color"], "区切りの罫線のスウォッチがありません: " <> color)
        | (n, SeparatorRule _ _ _ RuleSpec {rsColor = Just color}) <- Map.toList (stSeparators s),
          Map.notMember color (stSwatches s)
        ]
-    <> [ ("G03006", n, styleKeys ["separators", n, "rule", "length"], "区切りの罫線の長さが版面の行長を超えます")
+    <> [ ("G03143", n, styleKeys ["separators", n, "rule", "length"], "区切りの罫線の長さが版面の行長を超えます")
        | Just Grid {gridFontSize = Abs fs, gridCharacters = chars} <- [stPage s >>= pageGrid],
          (n, SeparatorRule _ _ _ RuleSpec {rsLength = Just len}) <- Map.toList (stSeparators s),
          dimToSp fs len > fromIntegral chars * fs
@@ -561,10 +643,10 @@ exceptionWordErrors ws =
   where
     key = T.toLower . T.filter (/= '-')
 
--- | G03006: the ranges of the values of [composition].
+-- | G03143 (root ADR 0547): the ranges of the values of [composition].
 compositionChecks :: Style -> [(Text, Text, [Scope], Text)]
 compositionChecks s =
-  [ ("G03006", "", path, m)
+  [ ("G03143", "", path, m)
   | (path, m) <-
       [ (styleKeys ["composition", "explicit-hyphen-penalty"], "explicit-hyphen-penalty は -9999 から 10000 までです: " <> T.pack (show p))
       | let p = compExplicitHyphenPenalty (stComposition s),
@@ -574,33 +656,33 @@ compositionChecks s =
            | let p = compNumberUnitPenalty (stComposition s),
              p < -9999 || p > 10000
            ]
-        <> [ (styleKeys ["composition", "ruby", "overhang"], "ルビのかけの量は 0 以上です（[composition.ruby] の overhang）")
-           | negativeDim (rdOverhang (compRuby (stComposition s)))
-           ]
   ]
+    <> [ ("G03143", "", styleKeys ["composition", "ruby", "overhang"], "ルビのかけの量は 0 以上です（[composition.ruby] の overhang）")
+       | negativeDim (rdOverhang (compRuby (stComposition s)))
+       ]
 
-{- | G03006: the paragraph style code takes four keys; background and
-padding are for code only; a padding is not negative (golem-driver ADR
-0017).
+{- | The paragraph style code takes four keys; background and padding are
+for code only (G03144); a padding is not negative (G03143); a border width
+is not in zw (G03006) (golem-driver ADR 0017, root ADR 0547).
 -}
 codeStyleChecks :: Style -> [(Text, Text, [Scope], Text)]
 codeStyleChecks s =
-  [ ("G03006", n, path, m)
-  | (n, path, m) <-
-      [ ("code", paraKey "code" k, "段落スタイル code に書けるキーは " <> T.intercalate "、" codeParaKeys <> " だけです: " <> T.intercalate ", " ks)
+  [ (code, n, path, m)
+  | (code, n, path, m) <-
+      [ ("G03144", "code", paraKey "code" k, "段落スタイル code に書けるキーは " <> T.intercalate "、" codeParaKeys <> " だけです: " <> T.intercalate ", " ks)
       | Just d <- [Map.lookup "code" (stParaStyles s)],
         ks@(k : _) <- [writtenOtherKeys d]
       ]
         -- the keys of a box are not for caption, sidenote, table and the entries of the table of contents (docs/adr/0271)
-        <> [ (n, paraKey n k, "段落スタイル " <> n <> " には " <> T.intercalate "、" (map fst (boxKeysOf noParaDef)) <> " を書けません: " <> k)
+        <> [ ("G03144", n, paraKey n k, "段落スタイル " <> n <> " には " <> T.intercalate "、" (map fst (boxKeysOf noParaDef)) <> " を書けません: " <> k)
            | (n, d) <- Map.toList (stParaStyles s),
              n `elem` noBoxStyles,
              k : _ <- [[k | (k, True) <- boxKeysOf d]]
            ]
-        <> [(n, paraKey n "padding", "padding は 0 以上の寸法です") | (n, ParaStyleDef {psPadding = Just p}) <- Map.toList (stParaStyles s), negativeDim p]
-        <> [(n, paraKey n "border-radius", "border-radius は 0 以上の寸法です") | (n, ParaStyleDef {psBorderRadius = Just r}) <- Map.toList (stParaStyles s), negativeDim r]
+        <> [("G03143", n, paraKey n "padding", "padding は 0 以上の寸法です") | (n, ParaStyleDef {psPadding = Just p}) <- Map.toList (stParaStyles s), negativeDim p]
+        <> [("G03143", n, paraKey n "border-radius", "border-radius は 0 以上の寸法です") | (n, ParaStyleDef {psBorderRadius = Just r}) <- Map.toList (stParaStyles s), negativeDim r]
         -- a box and a rule are not written together, through based-on too (docs/adr/0271)
-        <> [ (n, maybe (paraKey n "background") (boxRulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " には囲みと罫線を一緒に書けません")
+        <> [ ("G03144", n, maybe (paraKey n "background") (boxRulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " には囲みと罫線を一緒に書けません")
            | n <- Map.keys (stParaStyles s),
              n `notElem` ("code" : noBoxStyles),
              Just d <- [paraStyle s (Just n)],
@@ -608,28 +690,36 @@ codeStyleChecks s =
              isJust (join (psRuleBefore d)) || isJust (join (psRuleAfter d))
            ]
         -- the background and the padding of inline code are for code styles only (golem-driver ADR 0029)
-        <> [ (n, firstWritten (charKey n) (isJust (csBackground d)) "background" "padding", "文字スタイルの background と padding は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
+        <> [ ("G03144", n, firstWritten (charKey n) (isJust (csBackground d)) "background" "padding", "文字スタイルの background と padding は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
            | (n, d) <- Map.toList (stCharStyles s),
              not (isCodeCharStyle s n),
              isJust (csBackground d) || isJust (csPadding d)
            ]
-        <> [(n, charKey n "padding", "文字スタイル " <> n <> " の padding は 0 以上の寸法です") | (n, CharStyleDef {csPadding = Just p}) <- Map.toList (stCharStyles s), negativeDim p]
+        <> [("G03143", n, charKey n "padding", "文字スタイル " <> n <> " の padding は 0 以上の寸法です") | (n, CharStyleDef {csPadding = Just p}) <- Map.toList (stCharStyles s), negativeDim p]
         -- the wrap mark of inline code is for code styles only (golem-layout ADR 0034)
-        <> [ (n, charKey n "wrap-mark", "文字スタイルの wrap-mark は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
+        <> [ ("G03144", n, charKey n "wrap-mark", "文字スタイルの wrap-mark は code と based-on で code に行き着く文字スタイルにだけ書けます: " <> n)
            | (n, CharStyleDef {csWrapMark = Just _}) <- Map.toList (stCharStyles s),
              not (isCodeCharStyle s n)
            ]
         -- the width of a border is an absolute dimension (golem-driver ADR 0023, docs/adr/0271)
-        <> [ (n, paraKey n "border-width", "border-width は mm、pt、Q、H、in の寸法で書きます")
+        -- a width in zw is no dimension it reads (G03006), a negative one is out of its range (G03143)
+        <> [ (code, n, paraKey n "border-width", m)
            | (n, ParaStyleDef {psBorderWidth = Just w}) <- Map.toList (stParaStyles s),
              n `notElem` noBoxStyles,
-             badWidth w
+             (code, m) <- case w of
+               Zw _ -> [("G03006", "border-width は mm、pt、Q、H、in の寸法で書きます")]
+               Abs x -> [("G03143", "border-width は 0 以上の寸法です") | x < 0]
            ]
         -- the box of a heading, as that of a paragraph style (root ADR 0720)
-        <> [("", headingKey l "padding", "padding は 0 以上の寸法です") | (l, HeadingStyle {hsPadding = Just p}) <- Map.toList (stHeadings s), negativeDim p]
-        <> [("", headingKey l "border-radius", "border-radius は 0 以上の寸法です") | (l, HeadingStyle {hsBorderRadius = Just r}) <- Map.toList (stHeadings s), negativeDim r]
-        <> [("", headingKey l "border-width", "border-width は mm、pt、Q、H、in の寸法で書きます") | (l, HeadingStyle {hsBorderWidth = Just w}) <- Map.toList (stHeadings s), badWidth w]
-        <> [ ("", headingKey l (if isJust (hsRuleBefore h) then "rule-before" else "rule-after"), "見出し " <> T.pack (show l) <> " には囲みと罫線を一緒に書けません")
+        <> [("G03143", "", headingKey l "padding", "padding は 0 以上の寸法です") | (l, HeadingStyle {hsPadding = Just p}) <- Map.toList (stHeadings s), negativeDim p]
+        <> [("G03143", "", headingKey l "border-radius", "border-radius は 0 以上の寸法です") | (l, HeadingStyle {hsBorderRadius = Just r}) <- Map.toList (stHeadings s), negativeDim r]
+        <> [ (code, "", headingKey l "border-width", m)
+           | (l, HeadingStyle {hsBorderWidth = Just w}) <- Map.toList (stHeadings s),
+             (code, m) <- case w of
+               Zw _ -> [("G03006", "border-width は mm、pt、Q、H、in の寸法で書きます")]
+               Abs x -> [("G03143", "border-width は 0 以上の寸法です") | x < 0]
+           ]
+        <> [ ("G03144", "", headingKey l (if isJust (hsRuleBefore h) then "rule-before" else "rule-after"), "見出し " <> T.pack (show l) <> " には囲みと罫線を一緒に書けません")
            | (l, h) <- Map.toList (stHeadings s),
              hasBox (headingBoxDef h),
              isJust (hsRuleBefore h) || isJust (hsRuleAfter h)
@@ -637,9 +727,6 @@ codeStyleChecks s =
   ]
   where
     headingKey l k = styleKeys ["headings", T.pack (show l), k]
-    badWidth = \case
-      Zw _ -> True
-      Abs x -> x < 0
     -- the rule the style writes, or else the key of the box it writes
     boxRulePath n d
       | isJust (psRuleBefore d) || isJust (psRuleAfter d) = firstWritten (paraKey n) (isJust (psRuleBefore d)) "rule-before" "rule-after"
@@ -693,22 +780,22 @@ codeStyleChecks s =
         written
       ]
 
-{- | G03006: paragraph rules (golem-driver ADR 0027): not on caption,
-sidenote and code; with a grid, a length left by the indents greater than
-0.
+{- | Paragraph rules (golem-driver ADR 0027): not on caption, sidenote and
+code (G03144); with a grid, a length left by the indents greater than 0
+(G03143) (root ADR 0547).
 -}
 ruleStyleChecks :: Style -> [(Text, Text, [Scope], Text)]
 ruleStyleChecks s =
-  [ ("G03006", n, path, m)
-  | (n, path, m) <-
-      [ (n, rulePath n d, "段落スタイル " <> n <> " には rule-before と rule-after を書けません")
+  [ (code, n, path, m)
+  | (code, n, path, m) <-
+      [ ("G03144", n, rulePath n d, "段落スタイル " <> n <> " には rule-before と rule-after を書けません")
       | (n, d) <- Map.toList (stParaStyles s),
         n `elem` ["caption", "sidenote", "table", "code"],
         isJust (psRuleBefore d) || isJust (psRuleAfter d)
       ]
         <> case stPage s >>= pageGrid of
           Just Grid {gridFontSize = Abs fs, gridCharacters = chars} ->
-            [ (n, maybe (paraKey n "rule-before") (rulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください")
+            [ ("G03143", n, maybe (paraKey n "rule-before") (rulePath n) (Map.lookup n (stParaStyles s)), "段落スタイル " <> n <> " の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください")
             | n <- Map.keys (stParaStyles s),
               Just d <- [paraStyle s (Just n)],
               let size = maybe fs (dimToSp fs) (psSize d),
@@ -738,24 +825,81 @@ fontRoleChecks s =
 {- | G03013: based-on names an existing style without a cycle; body has
 none; colours exist (docs/adr ADR 0005). @owner@ starts the message.
 -}
+
+{- | Validate declared paths and the graph for each target. The driver
+also checks file identities after resolving them against the project.
+-}
+fontEmbeddingChecks :: Style -> [(Text, Text, [Scope], Text)]
+fontEmbeddingChecks style =
+  [ problem (role, side) ["allow"] "埋め込みの設定に対応するフォントファイルがありません"
+  | (role, side, Nothing, _) <- entries
+  ]
+    <> [ problem (role, side) ["allow"] ("同じフォントファイルに異なる埋め込み許可があります: " <> T.pack file)
+       | (role, side, Just file, policy) <- entries,
+         Just policies <- [Map.lookup (identity file) byFile],
+         any ((/= feAllow policy) . feAllow) policies
+       ]
+    <> [ problem (role, side) ["fallback", target] ("代替フォントの役割がありません: " <> next)
+       | (role, side, _, policy) <- entries,
+         (target, candidates) <- Map.toList (feFallback policy),
+         next <- candidates,
+         Map.notMember next roles
+       ]
+    <> [ problem (role, side) ["fallback", target] ("代替フォントの参照が循環しています: " <> role)
+       | (role, side, _, policy) <- entries,
+         (target, candidates) <- Map.toList (feFallback policy),
+         any (reaches role side target Set.empty) candidates
+       ]
+  where
+    roles = stFonts style
+    entries =
+      [ (role, side, file, policy)
+      | (role, fr) <- Map.toAscList roles,
+        (side, file, Just policy) <- fontEmbeddingSides fr
+      ]
+    identity file = fromRight file (normalizeRelative file)
+    byFile = Map.fromListWith (<>) [(identity file, [policy]) | (_, _, Just file, policy) <- entries]
+    reaches goal side target seen role
+      | role == goal = True
+      | role `Set.member` seen = False
+      | Just fr <- Map.lookup role roles =
+          let sameSide = [policy | (key, Just _, Just policy) <- fontEmbeddingSides fr, key == side]
+              otherSide = [policy | (_, Just _, Just policy) <- fontEmbeddingSides fr]
+              next = concatMap (Map.findWithDefault [] target . feFallback) (if null sameSide then otherSide else sameSide)
+           in any (reaches goal side target (Set.insert role seen)) next
+      | otherwise = False
+    problem (role, side) keys message =
+      ("G08124", role, styleKeys (["fonts", role, side <> "-embedding"] <> keys), message)
+
 styleReferenceChecks :: Text -> Style -> [(Text, Text, [Scope], Text)]
 styleReferenceChecks owner s =
-  [("G03013", n, path, owner <> "スタイルの参照が不正です: " <> m) | (n, path, m) <- referenceChecks]
+  [(code, n, path, owner <> "スタイルの参照が不正です: " <> m) | (code, n, path, m) <- [("G03013", n, path, m) | (n, path, m) <- referenceChecks] <> basedOnChecks]
   where
+    cs = stCharStyles s
+    ps = stParaStyles s
+    cyclic parent styles n = go [n] (Map.lookup n styles >>= parent n)
+      where
+        go seen = \case
+          Nothing -> False
+          Just m
+            | m `elem` seen -> True
+            | otherwise -> go (m : seen) (Map.lookup m styles >>= parent m)
+    charCycle = [n | n <- Map.keys cs, cyclic (const csBasedOn) cs n]
+    paraCycle = [n | n <- Map.keys ps, n /= "body", cyclic paraParent ps n]
+    akiCycle = [n | n <- Map.keys (stAkiSets s), cyclic (const asBasedOn) (stAkiSets s) n]
+    -- based-on in a cycle is G03147, a based-on body and code do not take G03148 (root ADR 0547)
+    basedOnChecks =
+      [("G03147", n, charKey n "based-on", "文字スタイルの based-on が循環しています: " <> T.intercalate ", " charCycle) | n <- charCycle]
+        <> [("G03148", "body", paraKey "body" "based-on", "段落スタイル body には based-on を書けません") | Just ParaStyleDef {psBasedOn = Just _} <- [Map.lookup "body" ps]]
+        -- code is not a base of other styles (golem-driver ADR 0017)
+        <> [ ("G03148", n, paraKey n "based-on", "段落スタイル code は based-on に書けません。コードブロックの段落スタイルです: " <> n)
+           | (n, ParaStyleDef {psBasedOn = Just "code"}) <- Map.toList ps,
+             n /= "code"
+           ]
+        <> [("G03147", n, paraKey n "based-on", "段落スタイルの based-on が循環しています: " <> T.intercalate ", " paraCycle) | n <- paraCycle]
+        <> [("G03147", "", styleKeys ["aki-sets", n, "based-on"], "アキ量のセットの based-on が循環しています: " <> T.intercalate ", " akiCycle) | n <- take 1 akiCycle]
     referenceChecks =
-      let cs = stCharStyles s
-          ps = stParaStyles s
-          cyclic parent styles n = go [n] (Map.lookup n styles >>= parent n)
-            where
-              go seen = \case
-                Nothing -> False
-                Just m
-                  | m `elem` seen -> True
-                  | otherwise -> go (m : seen) (Map.lookup m styles >>= parent m)
-          charCycle = [n | n <- Map.keys cs, cyclic (const csBasedOn) cs n]
-          paraCycle = [n | n <- Map.keys ps, n /= "body", cyclic paraParent ps n]
-          akiKnown n = n `elem` builtinAkiSetNames || Map.member n (stAkiSets s)
-          akiCycle = [n | n <- Map.keys (stAkiSets s), cyclic (const asBasedOn) (stAkiSets s) n]
+      let akiKnown n = n `elem` builtinAkiSetNames || Map.member n (stAkiSets s)
        in [ ("", styleKeys ["notes", k], "[notes] の " <> k <> " の文字スタイルがありません: " <> n)
           | -- the character styles of the marks of notes (docs/adr/0177)
             (k, Just n) <- [("mark-style", Just (stNotesMarkStyle s)), ("body-mark-style", stNotesBodyMarkStyle s)],
@@ -798,7 +942,6 @@ styleReferenceChecks owner s =
                | Just n <- [hfCharacterStyle (stHiddenFolio s)],
                  Map.notMember n cs
                ]
-            <> [(n, charKey n "based-on", "文字スタイルの based-on が循環しています: " <> T.intercalate ", " charCycle) | n <- charCycle]
             <> [(n, charKey n "color", "文字スタイル " <> n <> " の color のスウォッチがありません: " <> c) | (n, CharStyleDef {csColor = Just c}) <- Map.toList cs, Map.notMember c (stSwatches s)]
             <> [(n, charKey n "background", "文字スタイル " <> n <> " の background のスウォッチがありません: " <> c) | (n, CharStyleDef {csBackground = Just (Just c)}) <- Map.toList cs, Map.notMember c (stSwatches s)]
             -- the swatches of the underline and the strikethrough (docs/adr/0270)
@@ -807,7 +950,6 @@ styleReferenceChecks owner s =
                  (k, Just (Just DecorationSpec {dsColor = Just c})) <- [("underline", csUnderline d), ("strikethrough", csStrikethrough d)],
                  Map.notMember c (stSwatches s)
                ]
-            <> [("body", paraKey "body" "based-on", "段落スタイル body には based-on を書けません") | Just ParaStyleDef {psBasedOn = Just _} <- [Map.lookup "body" ps]]
             <> [ (n, paraKey n "based-on", "段落スタイル " <> n <> " の based-on がありません: " <> b)
                | (n, ParaStyleDef {psBasedOn = Just b}) <- Map.toList ps,
                  n `notElem` ["body", "code"],
@@ -821,11 +963,6 @@ styleReferenceChecks owner s =
             <> [ (n, paraKey n "initial-style", "段落スタイル " <> n <> " の initial-style の文字スタイルがありません: " <> x)
                | (n, ParaStyleDef {psInitialStyle = Just x}) <- Map.toList ps,
                  Map.notMember x cs
-               ]
-            -- code is not a base of other styles (golem-driver ADR 0017)
-            <> [ (n, paraKey n "based-on", "段落スタイル code は based-on に書けません。コードブロックの段落スタイルです: " <> n)
-               | (n, ParaStyleDef {psBasedOn = Just "code"}) <- Map.toList ps,
-                 n /= "code"
                ]
             -- the swatch of a background (golem-driver ADR 0017)
             <> [(n, paraKey n "background", "段落スタイル " <> n <> " の background のスウォッチがありません: " <> c) | (n, ParaStyleDef {psBackground = Just (Just c)}) <- Map.toList ps, Map.notMember c (stSwatches s)]
@@ -859,7 +996,6 @@ styleReferenceChecks owner s =
                ]
             -- the swatches of [code] and [code.colors] (golem-driver ADR 0023)
             <> [("", ScopeKey "code" : path, "[code] の " <> k <> " のスウォッチがありません: " <> c) | (k, path, c) <- codeSwatches, Map.notMember c (stSwatches s)]
-            <> [(n, paraKey n "based-on", "段落スタイルの based-on が循環しています: " <> T.intercalate ", " paraCycle) | n <- paraCycle]
             -- aki sets: aki-set and based-on name a set, without a cycle (docs/adr ADR 0019)
             <> [ (n, paraKey n "aki-set", "段落スタイル " <> n <> " の aki-set のアキ量のセットがありません: " <> a)
                | (n, ParaStyleDef {psAkiSet = Just a}) <- Map.toList ps,
@@ -869,7 +1005,6 @@ styleReferenceChecks owner s =
                | (n, AkiSetDef {asBasedOn = Just b}) <- Map.toList (stAkiSets s),
                  not (akiKnown b)
                ]
-            <> [("", styleKeys ["aki-sets", n, "based-on"], "アキ量のセットの based-on が循環しています: " <> T.intercalate ", " akiCycle) | n <- take 1 akiCycle]
     codeSwatches =
       let c = stCode s
        in [(k, [ScopeKey k], v) | (k, Just v) <- [("line-number-color", cdLineNumberColor c), ("highlight", cdHighlight c), ("added", cdAdded c), ("removed", cdRemoved c)]]
@@ -923,10 +1058,10 @@ opticalKerningChecks s =
       [("character-styles", "文字スタイル", n) | (n, CharStyleDef {csKerning = Just KernOptical}) <- Map.toList (stCharStyles s)]
         <> [("paragraph-styles", "段落スタイル", n) | (n, ParaStyleDef {psKerning = Just KernOptical}) <- Map.toList (stParaStyles s)]
 
--- | G03118: the spine is beside the lines only in horizontal writing (docs/adr/0189).
+-- | G03118: the spine is beside the lines only in horizontal writing (docs/adr/0189); G03144 in single-page mode (root ADR 0547).
 spineAlignChecks :: Style -> [(Text, Text, [Scope], Text)]
 spineAlignChecks s =
-  [ (if singlePage s then "G03006" else "G03118", n, paraKey n "align", if singlePage s then "左右固定モードでは、段落スタイル " <> n <> " の align に " <> v <> " を書けません。left、right、center などを使います" else "縦組みの本では、段落スタイル " <> n <> " の align に " <> v <> " を書けません。ノドと小口は横組みの本でだけ使えます")
+  [ (if singlePage s then "G03144" else "G03118", n, paraKey n "align", if singlePage s then "左右固定モードでは、段落スタイル " <> n <> " の align に " <> v <> " を書けません。left、right、center などを使います" else "縦組みの本では、段落スタイル " <> n <> " の align に " <> v <> " を書けません。ノドと小口は横組みの本でだけ使えます")
   | singlePage s || maybe False pageVertical (stPage s),
     (n, ParaStyleDef {psAlign = Just a}) <- Map.toList (stParaStyles s),
     (v, a') <- [("towards-spine", ParaTowardsSpine), ("away-from-spine", ParaAwayFromSpine)],
@@ -1072,7 +1207,7 @@ shorter across the lines than the font size of [page.grid] (G03323). The
 lengths are in the size of the paragraph style of the frame, as the
 frame is drawn. A frame [frames] does not have, or of a shape that is
 wrong (G03285, G03286), has none; without [page.grid] or its font size as
-an absolute length (G07001), the lengths are not compared.
+an absolute length (G07001, G07155), the lengths are not compared.
 -}
 masterFrameProblems :: Style -> Text -> [(Text, Text)]
 masterFrameProblems s name = case Map.lookup name (stFrames s) of
@@ -1090,7 +1225,7 @@ masterFrameProblems s name = case Map.lookup name (stFrames s) of
             let size = maybe fs (dimToSp fs) (paraStyle s (Just (fromMaybe "body" (frParagraphStyle f))) >>= psSize)
                 (measure, across) = if pageVertical page then (dimToSp size h, dimToSp size w) else (dimToSp size w, dimToSp size h)
                 typeMeasure = typeAreaMeasure fs g
-             in [("G03321", "行長の向きの長さ（" <> L.mmText measure <> "）が、版面の行長（" <> L.mmText typeMeasure <> "）と違います") | measure /= typeMeasure]
+             in [("G03321", "行長の向きの長さ（" <> L.mmText measure <> "）が、版面の行長（" <> L.mmText typeMeasure <> "）と違います") | abs (unSp measure - unSp typeMeasure) >= 1858]
                   <> [("G03323", "行の進む向きの長さ（" <> L.mmText across <> "）が、文字の大きさ（" <> L.mmText fs <> "）より短くなっています") | across < fs]
       _ -> []
 
@@ -1173,21 +1308,21 @@ pathChecks s =
 -- | Named fills and the colours of their stops (root ADR 0576).
 gradientChecks :: Style -> [(Text, Text, [Scope], Text)]
 gradientChecks s =
-  [ ("G03006", n, styleKeys ["gradients", n], "グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n)
+  [ ("G03146", n, styleKeys ["gradients", n], "グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n)
   | n <- Map.keys (stGradients s),
     not (validStyleName n)
   ]
-    <> [ ("G03006", n, styleKeys ["gradients", n, "stops"] <> [ScopeIndex i, ScopeKey "color"], "停止点のスウォッチがありません: " <> name)
+    <> [ ("G03013", n, styleKeys ["gradients", n, "stops"] <> [ScopeIndex i, ScopeKey "color"], "停止点のスウォッチがありません: " <> name)
        | (n, gradient) <- Map.toAscList (stGradients s),
          (i, (_, name)) <- zip [0 ..] (toList (gradientStops gradient)),
          Map.notMember name (stSwatches s)
        ]
-    <> [ ("G03006", n, styleKeys ["paths", n, "fill"], message)
+    <> [ (code, n, styleKeys ["paths", n, "fill"], message)
        | (n, p) <- Map.toAscList (stPaths s),
          Just name <- [pdFillName p],
-         message <-
-           ["グラデーションの名前がありません: " <> name | isNothing (pdGradient p)]
-             <> ["グラデーションで塗るパスはすべての部分パスを Z で閉じます" | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
+         (code, message) <-
+           [("G03013", "グラデーションの名前がありません: " <> name) | isNothing (pdGradient p)]
+             <> [("G03169", "グラデーションで塗るパスはすべての部分パスを Z で閉じます") | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
        ]
 
 -- | Anchor indices and handles, then the anchor references of rectangular frames (root ADR 0571).
@@ -1225,6 +1360,81 @@ pathStyleWarnings fid src s =
     n <- nub (mdPaths md),
     Just PathDef {pdLineStyle = Nothing, pdGradient = Nothing} <- [Map.lookup n (stPaths s)]
   ]
+    <> frameLinkWarnings fid src s
+
+{- | G03400 (root ADR 0709): a warning for each continuation frame in
+[frame-links] whose paragraph-style or writing-mode differs from the
+first frame of its thread; once per continuation frame.
+-}
+frameLinkWarnings :: FileId -> Text -> Style -> [Diagnostic]
+frameLinkWarnings fid src s =
+  [ diagnostic
+      "G03400"
+      Warning
+      (styleSpanAt fid src (styleKeys ["frames", contName]))
+      ( "続きのフレーム "
+          <> contName
+          <> " の paragraph-style や writing-mode は使われません（最初のフレーム "
+          <> firstName
+          <> " の指定で組みます）"
+      )
+  | firstName <- Map.keys links,
+    firstName `Set.notMember` nextNames,
+    Just firstDef <- [Map.lookup firstName (stFrames s)],
+    contName <- drop 1 (chainFrom firstName),
+    Just contDef <- [Map.lookup contName (stFrames s)],
+    effectivePara contDef /= effectivePara firstDef || effectiveVertical contDef /= effectiveVertical firstDef
+  ]
+  where
+    links = stFrameLinks s
+    nextNames = Set.fromList (map flNext (Map.elems links))
+    bookVertical = maybe False pageVertical (stPage s)
+    effectivePara f = fromMaybe "body" (frParagraphStyle f)
+    effectiveVertical f = maybe bookVertical (== "vertical") (frWritingMode f)
+    chainFrom = go []
+      where
+        go seen n
+          | n `elem` seen = []
+          | otherwise = n : maybe [] (go (n : seen) . flNext) (Map.lookup n links)
+
+-- | Warn (G08804) on unsupported keys or error on justified/distributed align in [paragraph-styles.display-math] (root ADR 0640).
+displayMathStyleWarnings :: FileId -> Text -> [Diagnostic]
+displayMathStyleWarnings fid src = case Toml.parse src of
+  Left _ -> []
+  Right (MkTable top) -> case Map.lookup "paragraph-styles" top of
+    Just (_, Table' _ (MkTable pstyles))
+      | Just (_, Table' _ (MkTable m)) <- Map.lookup "display-math" pstyles ->
+          [ diagnostic "G08804" Warning (styleSpanAt fid src (styleKeys ["paragraph-styles", "display-math", k])) ("display-math 段落スタイルではこの欄は適用されません: " <> k)
+          | k <- Map.keys m,
+            k `notElem` supportedKeys
+          ]
+            <> [ diagnostic "G08804" Error (styleSpanAt fid src (styleKeys ["paragraph-styles", "display-math", "align"])) ("display-math 段落スタイルの align に両端揃えや distributed は使えません: " <> a)
+               | Just (_, Text' _ a) <- [Map.lookup "align" m],
+                 a `elem` ["left-justified", "center-justified", "right-justified", "justified", "distributed"]
+               ]
+    _ -> []
+  where
+    supportedKeys =
+      [ "based-on",
+        "space-before",
+        "space-after",
+        "space-between",
+        "rule-before",
+        "rule-after",
+        "size",
+        "align",
+        "indent",
+        "end-indent",
+        "keep-with-next",
+        "page-break",
+        "background",
+        "padding",
+        "border",
+        "border-width",
+        "border-style",
+        "border-sides",
+        "border-radius"
+      ]
 
 {- | The outlines of figures that cannot be read or are not closed
 (root ADR 0464): G03300 at the path of each.
@@ -1240,8 +1450,8 @@ singlePageChecks :: Style -> [(Text, Text, [Scope], Text)]
 singlePageChecks s
   | not (singlePage s) = []
   | otherwise =
-      [("G03006", "", styleKeys ["sidenotes", "side"], "左右固定モードの傍注には side = \"left\" または \"right\" を明記します") | Just sn <- [stSidenotes s], snSide sn == "outside"]
-        <> [("G03006", "", styleKeys ["hidden-folio", "enabled"], "左右固定モードでは隠しノンブルを有効にできません") | hfEnabled (stHiddenFolio s)]
+      [("G03144", "", styleKeys ["sidenotes", "side"], "左右固定モードの傍注には side = \"left\" または \"right\" を明記します") | Just sn <- [stSidenotes s], snSide sn == "outside"]
+        <> [("G03144", "", styleKeys ["hidden-folio", "enabled"], "左右固定モードでは隠しノンブルを有効にできません") | hfEnabled (stHiddenFolio s)]
         <> [ ("G03018", "", styleKeys ["masters", name, kind, "position"], "左右固定モードでは柱とノンブルの inside と outside を使えません。left、right、center を使います（masters." <> name <> "." <> kind <> ".position）")
            | (name, md) <- Map.toList (stMasterDefs s),
              (kind, Just pos) <- [("running-head", rhPosition <$> mdRunningHead md), ("folio", fst <$> mdFolio md)],
@@ -1259,12 +1469,13 @@ singlePageChecks s
            ]
 
 {- | The errors of the i-th (from 0) regex style of a paragraph style
-(docs/adr ADR 0015): a pattern outside the dialect is G03015, a character
-style that does not exist G03013.
+(docs/adr ADR 0015): a pattern outside the dialect is G03015, a pattern
+over a limit of the matcher G03151 (root ADR 0547), a character style that
+does not exist G03013.
 -}
 regexStyleErrors :: Text -> Style -> Text -> Int -> RegexStyleDef -> [(Text, [Scope], Text)]
 regexStyleErrors owner s para i (RegexStyleDef p st box width) =
-  [ ( "G03015",
+  [ ( if reKind e == RegexLimit then "G03151" else "G03015",
       at "pattern",
       "正規表現を解釈できません: "
         <> reMessage e

@@ -58,9 +58,11 @@ punctuation = [Opening, Closing, MiddleDot, FullStop, Comma, IdeographicSpace]
 ranges :: String
 ranges = ['\x3000' .. '\x30FF'] <> ['\xFF00' .. '\xFFEF']
 
--- | Every position, in the order of 'AkiPos'.
+{- | Every position, in the order of 'AkiPos'; Phonetic is none, as an IPA
+word is a Latin word box, spaced as western (root ADR 0601).
+-}
 positions :: [AkiPos]
-positions = map AkiChar [minBound .. maxBound] <> [AkiLineStart, AkiParagraphStart, AkiLineEnd]
+positions = [AkiChar c | c <- [minBound .. maxBound], c /= Phonetic] <> [AkiLineStart, AkiParagraphStart, AkiLineEnd]
 
 -- | The name of a class in the rules of style.toml.
 className :: CharClass -> Text

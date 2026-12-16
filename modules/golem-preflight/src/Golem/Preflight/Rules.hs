@@ -27,7 +27,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length (Sp)
-import Golem.Project.Manifest (decodeStrictWithReasons, naturalOf)
+import Golem.Project.Manifest (decodeStrictWithReasons, failAtCode, naturalOf)
 import Golem.Project.Style.Types (Dim (..), parseDim, printPlateRoles)
 import Golem.Project.TomlSchema (Leaf (..), Node (..))
 import Golem.Syntax (Diagnostic, FileId)
@@ -87,9 +87,17 @@ data Rules = Rules
     ruFontEmbedding :: !Level,
     -- | G09112: the tables of the input fonts (root ADR 0676)
     ruFontTables :: !Level,
+    -- | G09113: the subsetted font tables, CID-to-GID, and ToUnicode (root ADR 0676)
+    ruFontSubset :: !Level,
+    -- | G09114: the glyph widths, vertical metrics, and placement (root ADR 0676)
+    ruFontMetrics :: !Level,
     ruSpotColors :: !Level,
     ruSpotColorsAllowed :: ![(Text, Text)],
     ruCmyPlates :: !Level,
+    -- | G09107 to G09109 (root ADR 0644)
+    ruPageImageColorSpace :: !Level,
+    ruPageRgbPaint :: !Level,
+    ruTransparency :: !Level,
     -- | G09115 and G09116: the redlines of .golem/redlines/ (root ADR 0678)
     ruRedlines :: !Level
   }
@@ -142,9 +150,14 @@ printRules =
       ruStrokeMin = len "0.1mm",
       ruFontEmbedding = LevelError,
       ruFontTables = LevelError,
+      ruFontSubset = LevelError,
+      ruFontMetrics = LevelError,
       ruSpotColors = LevelError,
       ruSpotColorsAllowed = [],
       ruCmyPlates = LevelOff,
+      ruPageImageColorSpace = LevelWarning,
+      ruPageRgbPaint = LevelWarning,
+      ruTransparency = LevelOff,
       ruRedlines = LevelError
     }
 
@@ -167,8 +180,12 @@ basicRules =
       ruInkCoverage = LevelOff,
       ruStrokeWeight = LevelOff,
       ruSpotColors = LevelOff,
+      ruPageImageColorSpace = LevelOff,
+      ruPageRgbPaint = LevelOff,
       ruRedlines = LevelWarning,
-      ruFontTables = LevelWarning
+      ruFontTables = LevelWarning,
+      ruFontSubset = LevelWarning,
+      ruFontMetrics = LevelWarning
     }
 
 -- | screen: basic checks without the PDF/X-4 requirement.
@@ -185,7 +202,9 @@ noneRules =
       ruPdfX = LevelOff,
       ruFontEmbedding = LevelOff,
       ruRedlines = LevelOff,
-      ruFontTables = LevelOff
+      ruFontTables = LevelOff,
+      ruFontSubset = LevelOff,
+      ruFontMetrics = LevelOff
     }
 
 builtinRules :: [(Text, Rules)]
@@ -199,7 +218,16 @@ newtype RulesFile = RulesFile Rules
 
 -- | @<key> の値が正しくありません: <value>（<why>）@
 bad :: l -> Text -> Text -> Text -> Matcher l a
-bad l key value why = failAt l (T.unpack (key <> " の値が正しくありません: " <> value <> "（" <> why <> "）"))
+bad l key value why = failAt l (badMessage key value why)
+
+{- | 'bad' with its own code (root ADR 0547): G09105, a count out of its
+range, and G09106, an error-below above its warning-below.
+-}
+badAt :: l -> Text -> Text -> Text -> Text -> Matcher l a
+badAt l code key value why = failAtCode l code (badMessage key value why)
+
+badMessage :: Text -> Text -> Text -> String
+badMessage key value why = T.unpack (key <> " の値が正しくありません: " <> value <> "（" <> why <> "）")
 
 instance FromValue RulesFile where
   fromValue = parseTableFromValue $ do
@@ -258,9 +286,14 @@ instance FromValue RulesFile where
       allowed <- optKey "allowed"
       pure (maybe a (\xs -> a {ruSpotColorsAllowed = [pair | SpotAllowance pair <- xs]}) allowed)
     r21 <- check "cmy-plates" r20 $ \r -> levelKey r ruCmyPlates (\x -> r {ruCmyPlates = x})
-    r22 <- check "redlines" r21 $ \r -> levelKey r ruRedlines (\x -> r {ruRedlines = x})
-    r23 <- check "font-tables" r22 $ \r -> levelKey r ruFontTables (\x -> r {ruFontTables = x})
-    pure (RulesFile r23)
+    r22 <- check "page-image-color-space" r21 $ \r -> levelKey r ruPageImageColorSpace (\x -> r {ruPageImageColorSpace = x})
+    r23 <- check "page-rgb-paint" r22 $ \r -> levelKey r ruPageRgbPaint (\x -> r {ruPageRgbPaint = x})
+    r24 <- check "transparency" r23 $ \r -> levelKey r ruTransparency (\x -> r {ruTransparency = x})
+    r25 <- check "redlines" r24 $ \r -> levelKey r ruRedlines (\x -> r {ruRedlines = x})
+    r26 <- check "font-tables" r25 $ \r -> levelKey r ruFontTables (\x -> r {ruFontTables = x})
+    r27 <- check "font-subset" r26 $ \r -> levelKey r ruFontSubset (\x -> r {ruFontSubset = x})
+    r28 <- check "font-metrics" r27 $ \r -> levelKey r ruFontMetrics (\x -> r {ruFontMetrics = x})
+    pure (RulesFile r28)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -329,8 +362,13 @@ rulesSchema =
       ("font-embedding", check []),
       ("spot-colors", check [("allowed", NArray (NTable [("name", NValue LString), ("role", NValue (LEnum printPlateRoles))]))]),
       ("cmy-plates", check []),
+      ("page-image-color-space", check []),
+      ("page-rgb-paint", check []),
+      ("transparency", check []),
       ("redlines", check []),
-      ("font-tables", check [])
+      ("font-tables", check []),
+      ("font-subset", check []),
+      ("font-metrics", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)
@@ -356,10 +394,10 @@ countOf k low = \case
   v@(Integer' l _) ->
     naturalOf v >>= \n ->
       if n < low
-        then bad l k (T.pack (show n)) (T.pack (show low) <> " 以上の整数にします")
+        then badAt l "G09105" k (T.pack (show n)) (T.pack (show low) <> " 以上の整数にします")
         else
           if n > 1000000
-            then bad l k (T.pack (show n)) "大きすぎます"
+            then badAt l "G09105" k (T.pack (show n)) "大きすぎます"
             else pure n
   v -> typeError "integer" v
 
@@ -375,6 +413,6 @@ tierOf k base v@(Table' l _) = do
   (e, w) <- parseTableFromValue ((,) <$> optKeyOf "error-below" (countOf "error-below" 0) <*> optKeyOf "warning-below" (countOf "warning-below" 0)) v
   let t = Tier (fromMaybe (tierErrorBelow base) e) (fromMaybe (tierWarningBelow base) w)
   when (tierWarningBelow t /= 0 && tierErrorBelow t > tierWarningBelow t) $
-    bad l (k <> ".error-below") (T.pack (show (tierErrorBelow t))) ("warning-below の " <> T.pack (show (tierWarningBelow t)) <> " より大きくできません")
+    badAt l "G09106" (k <> ".error-below") (T.pack (show (tierErrorBelow t))) ("warning-below の " <> T.pack (show (tierWarningBelow t)) <> " より大きくできません")
   pure t
 tierOf _ _ v = typeError "table" v

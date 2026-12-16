@@ -29,6 +29,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Layout.Warichu
+                    Golem.Layout.NestedKagi
                     Golem.Layout.BoxModel
                     Golem.Layout.KnuthPlass
                     Golem.Layout.Align
@@ -74,6 +75,7 @@ library
     , golem-unicode
     , template-haskell
     , text               >=2.0  && <2.2
+    , vector             >=0.13 && <0.14
   default-language: GHC2021
 
 test-suite golem-layout-test
@@ -88,9 +90,12 @@ test-suite golem-layout-test
   -- -N needs it (docs/adr/0293)
   if !arch(wasm32)
     ghc-options:    -threaded "-with-rtsopts=-N -qg -A64m"
-  other-modules:    AdjacentRules FillSpec
+  other-modules:    AdjacentRules FillSpec UnitSpec
+                    AsciiBracketKinsokuSpec
+                    RefNumberKeepSpec
                     AvoidSpec
                     BookPartsEnum
+                    DeferredHeadingEnum
                     BoxModelSpec
                     InsidePolygons
                     WrapOutlineSpec
@@ -107,6 +112,8 @@ test-suite golem-layout-test
                     CodeSpaceSpec
                     CodeStopSpec
                     CombiningSpec
+                    NestedKagiSpec
+                    EmojiBoxClassSpec
                     RubyAdjacentSpec
                     CompressedNoteMarksSpec
                     DoubleDashSpec
@@ -118,6 +125,7 @@ test-suite golem-layout-test
                     FeaturesSpec
                     ScriptSpec
                     PhysicalPaginateSpec
+                    SplitFigureSpec
                     FreeGeometrySpec
                     LinePitchGapSpec
                     Fixtures
@@ -125,6 +133,7 @@ test-suite golem-layout-test
                     KinsokuSetSpec
                     KnuthPlassBrute
                     KnuthPlassReference
+                    KnuthPlassVectorSpec
                     LineBreakEnum
                     LineBreakInvariants
                     LineBreakInvariantsSpec
@@ -132,6 +141,7 @@ test-suite golem-layout-test
                     NarrowPunctuationSpec
                     NoBreakEnum
                     NumberUnitSpec
+                    PhoneticSpec
                     TcyBoundarySpec
                     SoftHyphenSpec
                     OverflowSpec

@@ -181,10 +181,7 @@ Tables
           (argument
             (word))))
       (table_cell
-        (number_shorthand
-          (number_mark)
-          (number_body)
-          (number_mark))))
+        (text)))
     (table_row
       (table_cell
         (text)))))
@@ -223,21 +220,38 @@ code at the left
         (fence)))))
 
 ================================================================================
-A number shorthand starts a paragraph; # starts a heading (Golem also wants a space after it)
+## is ordinary text inside a line; # at the start of a line starts a heading (Golem also wants a space after it)
 ================================================================================
 
-##12## は数。
+令和##12##年。
 #tag
 
 --------------------------------------------------------------------------------
 
 (document
   (paragraph
-    (number_shorthand
-      (number_mark)
-      (number_body)
-      (number_mark))
     (text))
   (heading
     (heading_marker)
     (text)))
+
+================================================================================
+A Symbol names the style of a block, and @set may take a body (root ADR 0583, root ADR 0611)
+================================================================================
+
+@style :adr
+本文。
+
+@set title
+
+--------------------------------------------------------------------------------
+
+(document
+  (block_command
+    (command_name)
+    (argument
+      (symbol)))
+  (paragraph
+    (text))
+  (set_command
+    (set_name)))

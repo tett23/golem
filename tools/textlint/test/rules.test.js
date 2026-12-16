@@ -83,6 +83,16 @@ const cases = [
   ["prh: asset named in quotes", "「資産」と書かない。\n", {}, []],
   ["prh: asset is not a rule for users", "リリースの資産である。\n", { prh: "user" }, []],
   ["prh: tool for users", "外部の道具を使う。\n", { prh: "user" }, ["1:prh"]],
+  ["prh: resource", "ページの資源を共有する。\n", {}, ["1:prh"]],
+  ["prh: resource named in quotes", "「資源」と書かない。\n", {}, []],
+  ["prh: resource for users", "ページの資源を共有する。\n", { prh: "user" }, ["1:prh"]],
+  ["prh: fuel", "燃料が尽きる。\n", {}, ["1:prh"]],
+  ["prh: fuel named in quotes", "「燃料」と書かない。\n", {}, []],
+  ["prh: fixture", "図版の試料を置く。\n", {}, ["1:prh"]],
+  ["prh: fixture named in quotes", "「試料」と書かない。\n", {}, []],
+  ["prh: golden", "出力のゴールデンを書き直す。\n", {}, ["1:prh"]],
+  ["prh: golden named in quotes", "「ゴールデン」と書かない。\n", {}, []],
+  ["prh: golden for users", "出力のゴールデンを書き直す。\n", { prh: "user" }, ["1:prh"]],
 ];
 
 describe("textlint-rule-preset-golem and prh", { concurrency: true }, () => {

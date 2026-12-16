@@ -21,7 +21,7 @@ theorem literal_roundtrip (grammar : PegModel.Grammar) (value written : String)
   simp [PegModel.recognize, PegModel.recognizeEnv, prefix_self_append, drop_self_append, Id.run]
   rfl
 
-theorem literal_production_count : Generated.literalProductions.length = 24 := by rfl
+theorem literal_production_count : Generated.literalProductions.length = 23 := by rfl
 
 theorem class_plus_production_count : Generated.classPlusProductions.length = 2 := by rfl
 

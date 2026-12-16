@@ -18,12 +18,12 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0475 TOML roundtrip"
-    [ testCase "root ADR 0475 I1: Style rejects every missing mandatory key at runtime" $
+    [ testCase "root ADR 0475 I1, root ADR 0547 I2, I3: Style rejects every missing mandatory key at runtime (G03166)" $
         forM_ ["citation-mode", "citation", "citation-delimiter", "citation-sort", "sort", "hanging-indent", "year-suffix", "page-range", "range-delimiter"] $ \key ->
           let omitted = T.unlines [line | line <- T.lines source, not ((key <> "=") `T.isPrefixOf` line)]
            in case parseStyle (FileId 0) omitted of
                 Left ds -> do
-                  map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= ["G03006"]
+                  map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= ["G03166"]
                   assertBool (T.unpack key) (all (T.isInfixOf key . diagMessage) ds)
                 Right _ -> assertFailure ("missing key accepted: " <> T.unpack key),
       testCase "root ADR 0475 I1: Style rejects incomplete unused declarations" $
@@ -34,16 +34,16 @@ tests =
         style <- declaration source
         bibliographyRequiredChecks "mine" (BibliographyUse Nothing []) style @?= []
         names <- maybe (assertFailure "author" >> fail "author") pure (Map.lookup "author" (D.bsNames style))
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyNames names)
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyNames names)
         formatBibliographyNamesWith extras options people @?= "Alpha, Ann; …; Gina Gamma"
         formatBibliographyNamesWith extras options (take 2 people) @?= "Alpha, Ann and Bea Beta"
         (D.bsCitationPrefix style, D.bsCitationSuffix style) @?= (Just "(", Just ")"),
       testCase "root ADR 0475 I2: no max means unlimited instead of a borrowed cap" $ do
         let names = raw {D.bnMax = Nothing, D.bnUseFirst = Nothing, D.bnUseLast = Nothing, D.bnEtAl = Nothing}
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyNames names)
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyNames names)
         formatBibliographyNamesWith extras options people @?= "Alpha, Ann, Bea Beta, and Gina Gamma",
       testCase "root ADR 0475 I3: et-al is literal and the empty pair delimiter stays empty" $ do
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyNames raw {D.bnEtAl = Just "&[cite x]<>", D.bnPairDelimiter = Just ""})
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyNames raw {D.bnEtAl = Just "&[cite x]<>", D.bnPairDelimiter = Just ""})
         formatBibliographyNamesWith extras options people @?= "Alpha, Ann&[cite x]<>Gina Gamma"
         formatBibliographyNamesWith extras options (take 2 people) @?= "Alpha, AnnBea Beta",
       testCase "root ADR 0475 I1: canonical name resolution rejects invalid retention sums" $ do
@@ -51,7 +51,7 @@ tests =
         assertBool "no max" (isLeft (resolveBibliographyNames raw {D.bnMax = Nothing})),
       testCase "root ADR 0475 I2: short-name resolution needs no full-name defaults" $ do
         let names = D.emptyBibliographyNames {D.bnDelimiter = Just ", ", D.bnLastDelimiter = Just " & ", D.bnPairDelimiter = Just " and "}
-        (options, extras) <- either (assertFailure . T.unpack) pure (resolveBibliographyShortNames names)
+        (options, extras) <- either (assertFailure . show) pure (resolveBibliographyShortNames names)
         formatShortNamesWith extras options (take 2 people) @?= "Alpha and Beta",
       testCase "root ADR 0475 A3: language overlay preserves explicit zero and empty new controls" $ do
         style <- declaration (source <> "\n[bibliography.styles.mine.languages.JA.names.author]\nuse-last=0\npair-delimiter=''\n")
@@ -59,13 +59,13 @@ tests =
         let names = Map.lookup "author" (D.bsNames effective)
         fmap D.bnUseLast names @?= Just (Just 0)
         fmap D.bnPairDelimiter names @?= Just (Just ""),
-      testCase "root ADR 0475 I1: TOML enforces new-key types and Int32 bounds" $
+      testCase "root ADR 0475 I1, root ADR 0547 I2: TOML enforces new-key types (G03142) and Int32 bounds (G03143)" $
         mapM_
-          ( \line -> case parseStyle (FileId 0) (source <> "\n[bibliography.styles.mine.names.short]\n" <> line <> "\n") of
-              Left ds -> map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= ["G03006"]
+          ( \(line, c) -> case parseStyle (FileId 0) (source <> "\n[bibliography.styles.mine.names.short]\n" <> line <> "\n") of
+              Left ds -> map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= [c]
               Right _ -> assertFailure (T.unpack line)
           )
-          ["use-last=-1", "use-last=2147483648", "pair-delimiter=1"]
+          [("use-last=-1", "G03143"), ("use-last=2147483648", "G03143"), ("pair-delimiter=1", "G03142")]
     ]
 
 raw :: D.BibliographyNames

@@ -1,8 +1,8 @@
 {- | The explanations of the diagnostic codes (golem-cli ADR 0005), shown by
-golem explain and linked from the LSP. scripts/gen-embedded.sh writes
-docs/diagnostics.md into "Golem.Evaluate.Explain.Embedded" (docs/adr/0203);
-the tests of golem-driver check that the module is the document and that
-the document has the form of "Golem.Evaluate.Explain.Catalog".
+golem explain and linked from the LSP. scripts/gen-embedded.sh writes the
+documents of docs/diagnostics/ into "Golem.Evaluate.Explain.Embedded"
+(docs/adr/0203); the tests of golem-driver check that the module is the
+documents and that they have the form of "Golem.Evaluate.Explain.Catalog".
 -}
 module Golem.Evaluate.Explain
   ( catalog,
@@ -19,16 +19,12 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Evaluate.Explain.Catalog
-import Golem.Evaluate.Explain.Embedded (documentText)
+import Golem.Evaluate.Explain.Embedded (documentTexts)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 
--- | The content of docs/diagnostics.md.
-document :: Text
-document = documentText
-
--- | Every section of docs/diagnostics.md by its code.
+-- | Every section of the documents of docs/diagnostics/ by its code.
 catalog :: Map Text Explanation
-catalog = Map.fromList [(exCode e, e) | e <- fromRight [] (parseCatalog document)]
+catalog = Map.fromList [(exCode e, e) | (path, doc) <- documentTexts, e <- fromRight [] (parseCatalog path doc)]
 
 -- | The section of a code, which may be written in lower case.
 lookupExplanation :: Text -> Maybe Explanation
@@ -50,5 +46,5 @@ main also holds for the codes of older versions.
 -}
 codeDescriptionUrl :: DiagnosticCode -> Maybe Text
 codeDescriptionUrl (DiagnosticCode c)
-  | Map.member c catalog = Just ("https://github.com/tett23/golem/blob/main/docs/diagnostics.md#" <> T.toLower c)
+  | Map.member c catalog = Just ("https://github.com/tett23/golem/blob/main/docs/diagnostics/" <> T.pack (partFile c) <> "#" <> T.toLower c)
   | otherwise = Nothing

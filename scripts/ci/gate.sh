@@ -11,7 +11,7 @@
 # Add new jobs here and to the needs of ci. The optional caches and
 # cache-dist jobs are in neither list (docs/adr/0228).
 set -eu
-BUILD_JOBS="build determinism visual release-scripts scripts-macos format plugins editors editors-lsp verapdf wasm parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof"
+BUILD_JOBS="build determinism visual release-scripts scripts-macos format plugins editors editors-lsp verapdf wasm parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof emet"
 NAMES="changes scripts-linux $BUILD_JOBS"
 if [ "${1-}" = --names ]; then
   printf '%s\n' $NAMES

@@ -1,6 +1,6 @@
 # リストの字下げ
 
-@style adr
+@style :adr
 golem-driver ADR 0013
 
 入れ子のリストは、外の項目の本文の行頭から始まる。

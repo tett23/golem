@@ -58,7 +58,7 @@ Golem の `style.css` は CSS の `hanging-punctuation` を書かず、PDF の�
 
 - [docs/specifications.md](../specifications.md) の「style.toml」の `hanging-punctuation` の説明に、囲みを持つ段落ではぶら下げないことを書き、この ADR へのリンクを付ける。段落の囲みの節の、行の領域を述べる段落にも同じことを書く。行分割の不変条件の段落に、この ADR の H1 から H3 を足す。
 - マニュアルの style.toml の章（`manual/chapters/05-style.gm`）の `hanging-punctuation` の項目と、style.toml の付録（`manual/appendices/c-style.gm`）の `hanging-punctuation` の行に、囲みを持つ段落ではぶら下げないことを足す。
-- [docs/diagnostics.md](../diagnostics.md) と docs/markup.md は変えない。コードと記法を変えないためである。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) と docs/markup.md は変えない。コードと記法を変えないためである。
 - [ロードマップ](../roadmap.md) にこの項目はないので、変えない。
 
 ## 実装しないこと

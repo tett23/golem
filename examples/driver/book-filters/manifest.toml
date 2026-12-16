@@ -1,0 +1,26 @@
+chapters = ["01.gm", "02.gm", "03.gm"]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000610"
+title = "本のフィルタの見本"
+language = "ja"
+date = 2026-12-08
+
+[targets.html]
+[targets.epub]
+[targets.text]
+[targets.pdf]
+
+[functions.requires]
+file = ["data/terms.tsv", "data/words.tsv"]
+
+[[book-filters]]
+function = "fn/book.emet"
+filter = "first-ruby"
+
+[[book-filters]]
+function = "fn/book.emet"
+filter = "glossary"
+
+[source]
+paragraph-separator = "blank-line"

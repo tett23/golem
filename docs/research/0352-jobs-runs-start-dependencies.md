@@ -18,7 +18,7 @@ Lean 4.7.0 で、公開定理 6 本の証明と公理の依存を確認した。
 ## 定理と公理
 
 `JobsRunsStart.lean` は、`besideParagraphs` の `go` の写し `besideGo` と、図版の先頭 id `EngineRun.ownerFirst` を定める。
-`besideGo` は、残る単位の数を燃料にして `go` と同じ三つの分岐をたどる。
+`besideGo` は、残る単位の数を fuel にして `go` と同じ三つの分岐をたどる。
 `EngineRun.ownerFirst` は、図版より前の単位の寄与（`unitContributions`）を、流れの最初の id（`EngineRun` の `next`）から足した値で、本体の `numberComposedFlow` の外側の走査が図版に与える先頭 id に対応する。
 
 公開定理は次の六つで、完全名は次の名前に `JobsRunsStart.` を付けたものである。
@@ -73,8 +73,8 @@ flowchart LR
 変異の後に本体のソースを元に戻し、コミットに含めていない。
 制御の判定（本体の `besideControlFlow` が値を返すこと）と Lean の種類 `control` の対応は定理ではない。
 `besideControlFlow` の全体は、`check-jobs-runs-shape.sh` が Flow.hs と比べる。
-`besideGo` の燃料は残る単位の数である。
-本体の `go` は単位の表の外のキーで値も制御もなく止まるが、燃料の尽きるところと本体の止まるところが一致することは定理ではない。
+`besideGo` の fuel は残る単位の数である。
+本体の `go` は単位の表の外のキーで値も制御もなく止まるが、fuel の尽きるところと本体の止まるところが一致することは定理ではない。
 
 ```sh
 LEAN_PATH=<olean の場所> lean experiments/pagination-proof/JobsRunsStart.lean

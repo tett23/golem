@@ -67,7 +67,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec LanguageSpec LintSpec RequirementSpec Support
+  other-modules:    AliasCycleSpec BookSpec DiagnosticSplitSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
   build-depends:
     , base
     , bytestring
@@ -75,6 +75,7 @@ test-suite golem-emet-test
     , golem-doc
     , golem-eval
     , golem-emet
+    , golem-parser
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

@@ -204,7 +204,7 @@ tests =
         inl (TList [TInt 25, spT, TList [item "a" (TList [TString "pages", TList [TInt 0, TInt 5]])]]) @?= Left "スキーマに合いません: 位置の種類"
         inl (TList [TInt 25, spT, TList [item "a" (TList [TString "page", TList [TInt 0, TInt (-1)]])]]) @?= Left "スキーマに合いません: 自然数",
       testCase "root ADR 0385: Validate accepts declared locator kinds and literal affixes, while rejecting malformed values" $ do
-        let errs is = validateDocument size [] (docOf is)
+        let errs is = map snd (validateDocument size [] (docOf is))
             loc v = CiteItem "a" (page v) [] []
         errs [Cite sp [citeItem "a", citeItem "b"]] @?= []
         errs [Cite sp []] @?= ["引用は一つ以上の文献を持ちます"]

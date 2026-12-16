@@ -86,7 +86,7 @@ tests =
     "SVG drawings (ADR 0009)"
     [ testCase "a drawing is one Form XObject without fonts, its colours in the sRGB ICCBased" $ do
         let r = Rect 0 0 (40 * 65536) (20 * 65536)
-            pdf = writePdf (doc [Form (FormRef 1) r, Form (FormRef 1) r] [(FormRef 1, DrawnForm redSquare)] Map.empty)
+            pdf = writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) r, Form (FormRef 1) r] [(FormRef 1, DrawnForm redSquare)] Map.empty)
         count "/Subtype /Form" pdf @?= 1
         count "/Font" pdf @?= 0
         count "DeviceRGB" pdf @?= 0
@@ -180,7 +180,7 @@ tests =
                ]
         ),
       testCase "golem-pdf ADR 0022 I1: a drawing keeps its size and identity Matrix" $ do
-        let pdf = writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
+        let pdf = writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
         -- redSquare keeps its 20 by 10 box without scaling in the Matrix
         assertBool (show pdf) ("/BBox [0 0 20 10]" `BS.isInfixOf` pdf)
         assertBool (show pdf) ("/Matrix [1 0 0 1 0 0]" `BS.isInfixOf` pdf),
@@ -194,19 +194,50 @@ tests =
         img <- either (assertFailure . show) pure (readImage rgbPng)
         page <- either (assertFailure . show) pure (importPage 1 rgbFigure)
         let r = Rect 0 0 65536 65536
-            pdf = writePdf (doc [Image (ImageRef 1) r, Form (FormRef 1) r, Form (FormRef 2) r] [(FormRef 1, DrawnForm redSquare), (FormRef 2, ImportedForm page)] (Map.fromList [(ImageRef 1, img)]))
+            pdf = writePdfWithImageDigests Map.empty (doc [Image (ImageRef 1) r, Form (FormRef 1) r, Form (FormRef 2) r] [(FormRef 1, DrawnForm redSquare), (FormRef 2, ImportedForm page)] (Map.fromList [(ImageRef 1, img)]))
         count "/N 3" pdf @?= 1,
       testCase "the same drawing gives the same bytes" $ do
         let d = doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty
-        writePdf d @?= writePdf d,
+        writePdfWithImageDigests Map.empty d @?= writePdfWithImageDigests Map.empty d,
       needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
         testCase "qpdf --check accepts a drawing" $ do
           exe <- qpdf
           withSystemTempDirectory "golem-pdf" $ \dir -> do
             let path = dir </> "drawing.pdf"
-            BS.writeFile path (writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty))
+            BS.writeFile path (writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty))
             (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
-            assertEqual (out <> err) ExitSuccess code
+            assertEqual (out <> err) ExitSuccess code,
+      testCase "root ADR 0580 I1, I2: DrawPdfOps serializes PDF operators and converts process colors for screen" $ do
+        let ops =
+              [ PdfSaveState,
+                PdfConcatMatrix [1, 0, 0, 1, 2, 3],
+                PdfRect 0 0 10 10,
+                PdfClip,
+                PdfMove (0, 0),
+                PdfLine (10, 0),
+                PdfCurve (10, 5) (5, 10) (0, 10),
+                PdfClose,
+                PdfFillEvenOdd,
+                PdfLineWidth 2,
+                PdfLineCap 1,
+                PdfLineJoin 2,
+                PdfMiterLimit 5,
+                PdfDash [3, 1] 0,
+                PdfFillColorSpace "DeviceCMYK",
+                PdfFillProcessColor (0, 100, 100, 0),
+                PdfStrokeColorSpace "DeviceCMYK",
+                PdfStrokeProcessColor (100, 0, 0, 0),
+                PdfRect 1 1 5 5,
+                PdfClipEvenOdd,
+                PdfRect 1 1 5 5,
+                PdfFillStroke,
+                PdfRestoreState
+              ]
+            d = Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0]
+            content = drawingContent d
+            screenContent = drawingContent (screenDrawing d)
+        mapM_ (\needle -> assertBool (show needle) (needle `BS.isInfixOf` content)) ["q\n", "1 0 0 1 2 3 cm\n", "0 0 10 10 re\n", "W n\n", "W* n\n", "f*\n", "2 w\n", "1 J\n", "2 j\n", "5 M\n", "[3 1] 0 d\n", "/DeviceCMYK cs\n", "sc\n", "SC\n", "B\n", "Q\n"]
+        assertBool "screenDrawing uses GolemSRGB" ("/GolemSRGB cs" `BS.isInfixOf` screenContent && not ("/DeviceCMYK cs 0 1 1 0 sc" `BS.isInfixOf` screenContent))
     ]
   where
     black = PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0
@@ -221,7 +252,7 @@ strokeDrawing item = Drawing (120, 30) [item] [1, 0, 0, 1, 0, 0]
 
 formStroke :: DrawItem -> [ByteString]
 formStroke item =
-  pathOperators . BS.concat . streams . writePdf $
+  pathOperators . BS.concat . streams . writePdfWithImageDigests Map.empty $
     doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm (strokeDrawing item))] Map.empty
 
 pathOperators :: ByteString -> [ByteString]

@@ -490,7 +490,7 @@ withMiniInput provider manifest style source files act = withSystemTempDirectory
         loadFonts provider (diskFiles tmp) (evStyleFile e) (evStyle e) [] >>= \case
           Left ds -> pure (Left ds)
           Right fonts -> do
-            (_, _, bib) <- loadBibliography (diskFiles tmp) (projectManifest (evProject e))
+            (_, _, bib) <- loadBibliography (diskFiles tmp) (evProject e)
             Right <$> act (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] bib Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)) geom fonts
       (_, Left ds) -> pure (Left ds)
       (Nothing, _) -> pure (Left (filter isError (evDiagnostics e)))
@@ -672,6 +672,9 @@ fakeFonts =
       lfWordAdvance = \s -> sum . map (advOf (shRole s)) . T.unpack,
       lfPairKern = \_ _ _ -> 0,
       lfCode = \_ g -> g,
+      -- the fake fonts have no outlines: a test of [outline] gives its own (PdfSpec)
+      lfGlyphOutline = \_ _ -> error "fakeFonts: no glyph outlines",
+      lfColour = const Nothing,
       lfShape = \s t -> [Shaped (faceOf (shRole s)) (fromEnum c `mod` 65536) (advOf (shRole s) c) (T.singleton c) False i (0, 0) ClusterWhole 1 | (i, c) <- zip [0 ..] (T.unpack t)],
       lfUnicodeFont = Nothing,
       lfEmBoxCentral = const (38 / 100),
@@ -688,9 +691,10 @@ fakeFonts =
       lfRoleFeatures = const [],
       lfPunctuationProportional = const False,
       lfHasFeature = \_ _ -> True,
-      lfEmbed = \_ vertical _ used ->
+      lfFontOf = const Nothing,
+      lfEmbed = \_ vertical used ->
         pure . Right $
-          Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 used ("Adobe", "Identity", 0)
+          (Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 (filter (not . T.null . snd) used) ("Adobe", "Identity", 0), False)
     }
   where
     -- the role "wide" sets every character one em wide
@@ -721,13 +725,14 @@ qpdfCheck pdf = do
       (code, out, err) <- readProcessWithExitCode exe ["--check", dir </> "out.pdf"] ""
       assertEqual (out <> err) ExitSuccess code
 
-{- | pdftoppm and pdfinfo of Poppler (docs/adr ADR 0232), found as
-'qpdfCheck' finds qpdf: a missing one is a failure with
+{- | pdftoppm, pdfinfo and pdftotext of Poppler (docs/adr ADR 0232), found
+as 'qpdfCheck' finds qpdf: a missing one is a failure with
 GOLEM_REQUIRE_EXTERNAL_TOOLS=1.
 -}
-pdftoppmTool, pdfinfoTool :: IO (Maybe FilePath)
+pdftoppmTool, pdfinfoTool, pdftotextTool :: IO (Maybe FilePath)
 pdftoppmTool = optionalTool "pdftoppm" (findExecutable "pdftoppm")
 pdfinfoTool = optionalTool "pdfinfo" (findExecutable "pdfinfo")
+pdftotextTool = optionalTool "pdftotext" (findExecutable "pdftotext")
 
 -- | Every Flate stream of a PDF, inflated (others as they are).
 inflateAll :: BS.ByteString -> IO [BS.ByteString]
@@ -764,9 +769,13 @@ data Notified = Notified
 
 -- | Builds a project of the given files with the options.
 buildNotified :: [(FilePath, BS.ByteString)] -> (BuildOptions -> BuildOptions) -> IO Notified
-buildNotified files f = withSystemTempDirectory "golem-notice" $ \tmp -> do
+buildNotified = buildNotifiedWith fakeProvider
+
+-- | 'buildNotified' with the fonts of a provider: the real fonts for the colour glyphs (root ADR 0638).
+buildNotifiedWith :: FontProvider -> [(FilePath, BS.ByteString)] -> (BuildOptions -> BuildOptions) -> IO Notified
+buildNotifiedWith provider files f = withSystemTempDirectory "golem-notice" $ \tmp -> do
   writeFiles tmp files
-  r <- build (f (defaultOptions tmp) {optFonts = fakeProvider})
+  r <- build (f (defaultOptions tmp) {optFonts = provider})
   outs <- forM (sort (brWritten r)) $ \p -> (drop (length (tmp </> "build/")) p,) <$> BS.readFile p
   pure (Notified (brDiagnostics r) outs)
 
@@ -1158,3 +1167,19 @@ gridCount :: Sp -> Sp -> Int
 gridCount pitch (Sp n)
   | n `mod` unSp pitch == 0 = fromInteger (n `div` unSp pitch)
   | otherwise = error "grid fixture produced a non-grid position"
+
+-- | A retained TrueType glyph has a nonempty slice of the glyf table.
+trueTypeGlyphPresent :: BS.ByteString -> Int -> Bool
+trueTypeGlyphPresent font gid =
+  or
+    [ gid < readAt 2 (maxp + 4)
+        && readAt entry (loca + gid * entry) < readAt entry (loca + (gid + 1) * entry)
+    | headTable <- table "head",
+      let entry = if readAt 2 (headTable + 50) == 0 then 2 else 4,
+      loca <- table "loca",
+      maxp <- table "maxp"
+    ]
+  where
+    readAt :: Int -> Int -> Int
+    readAt len at = BS.foldl' (\n b -> 256 * n + fromIntegral b) 0 (BS.take len (BS.drop at font))
+    table tag = [readAt 4 (at + 8) | n <- [0 .. readAt 2 4 - 1], let at = 12 + n * 16, BS.take 4 (BS.drop at font) == tag]

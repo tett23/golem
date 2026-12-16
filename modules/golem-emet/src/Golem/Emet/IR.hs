@@ -27,7 +27,10 @@ module Golem.Emet.IR
     validationCarried,
     decodeInlines,
     decodeBlocks,
+    decodeFilterBlocks,
+    hiddenSpan,
     decodeDrawing,
+    decodePdfProgram,
   )
 where
 
@@ -45,7 +48,7 @@ import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Emet.Eval (Result (..))
 import Golem.Emet.Host (TableMaterial (..))
-import Golem.Eval.Value (Value (..), numberOf)
+import Golem.Eval.Value (Value (..), kentenConstructor, kentenShapeWire, legacyKentenShape, numberOf)
 import Golem.Syntax
 import Numeric.Natural (Natural)
 
@@ -70,6 +73,7 @@ data Carried = Carried
     cPendingNotes :: !(Map.Map Natural PendingNote),
     cTables :: !(Seq Table),
     cFontArgumentSpans :: !(Map.Map Natural [SrcSpan]),
+    cGlyphFallbacks :: !(Map.Map Natural Text),
     -- | the boxes of regex styles that came in, by the index of their text (root ADR 0661)
     cBoxes :: !(Map.Map Natural Inline),
     cBundled :: !Bool,
@@ -77,7 +81,7 @@ data Carried = Carried
   }
 
 emptyCarried :: Carried
-emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty False False
+emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty Map.empty False False
 
 emptyBundledCarried :: Carried
 emptyBundledCarried = emptyCarried {cBundled = True}
@@ -105,12 +109,45 @@ runEnc = runEncWith emptyCarried
 runEncWith :: Carried -> Enc a -> (a, Carried)
 runEncWith = flip runState
 
--- | A node with the index of what it carries after its fields.
+-- | A node with the index of what it carries after its fields, as @$in@, which no program can write.
 node :: Text -> [Result] -> Hidden -> Enc Result
 node c fs h = do
   i <- gets (Seq.length . cHidden)
   modify' (\s -> s {cHidden = cHidden s Seq.|> h})
-  pure (RCon c (fs <> [nat i]))
+  pure (RCon c (fs <> [RCon "$in" [nat i]]))
+
+-- | The span of a node that came in, by its index (root ADR 0609).
+hiddenSpan :: Carried -> Integer -> Maybe SrcSpan
+hiddenSpan carried i
+  | i < 0 || i > toInteger (maxBound :: Int) = Nothing
+  | otherwise = (\(Hidden sp _ _ _ _) -> sp) <$> Seq.lookup (fromInteger i) (cHidden carried)
+
+{- | What a node carries after its fields (root ADR 0609): the index of
+what came in with it (@$in@), the construction position of a node a
+filter made (@$made@) and the ranges given with @at@ (@$at@), the last
+of which counts.
+-}
+trailing :: Int -> [Result] -> ([Result], Maybe Natural, Maybe SrcSpan, Maybe SrcSpan)
+trailing n fs =
+  let (own, rest) = splitAt n fs
+   in ( own,
+        case [i | RCon "$in" [RPrim (VNat i)] <- rest] of
+          i : _ -> Just i
+          [] -> Nothing,
+        lastOf [sp | RCon "$made" xs <- rest, Just sp <- [rangeOf xs]],
+        lastOf [sp | RCon "$at" xs <- rest, Just sp <- [rangeOf xs]]
+      )
+  where
+    lastOf xs = case reverse xs of
+      x : _ -> Just x
+      [] -> Nothing
+    rangeOf = \case
+      [RPrim (VNat f), RPrim (VNat a), RPrim (VNat b)] | a <= b -> Just (mkSpan (FileId (fromIntegral f)) (fromIntegral a) (fromIntegral b))
+      _ -> Nothing
+
+-- | The index after the fields of a node, Nothing for a node made.
+trailingIndex :: Int -> [Result] -> Maybe Natural
+trailingIndex n fs = let (_, i, _, _) = trailing n fs in i
 
 nat :: (Integral a) => a -> Result
 nat = RPrim . VNat . fromIntegral
@@ -120,6 +157,12 @@ int = RPrim . VInt . toInteger
 
 str :: Text -> Result
 str = RPrim . VString
+
+symbol :: Text -> Result
+symbol = RPrim . VSymbol
+
+kentenResult :: Text -> Result
+kentenResult name = maybe (str name) (\shape -> con (T.pack (show shape)) []) (legacyKentenShape name)
 
 bool :: Bool -> Result
 bool = RPrim . VBool
@@ -151,6 +194,7 @@ withRuby = \case
   Tcy s t -> Tcy s t
   Warichu s t -> Warichu s t
   Upright s t -> Upright s t
+  InlineUnit s a t -> InlineUnit s a t
   Number s n st -> Number s n st
   Ref s k l -> Ref s k l
   Deferred s e -> Deferred s e
@@ -161,19 +205,26 @@ withRuby = \case
   Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
+  JoinLeft s -> JoinLeft s
+  JoinUp s -> JoinUp s
   Aki s a -> Aki s a
   Kern s q -> Kern s q
-  VariationGlyph s b v -> VariationGlyph s b v
+  VariationGlyph s b v fallback -> VariationGlyph s b v fallback
   DirectCid s n role collection fallback -> DirectCid s n role collection fallback
-  OpenTypeFeatures s features xs -> OpenTypeFeatures s features (map withRuby xs)
+  OpenTypeFeatures s features fallback xs -> OpenTypeFeatures s features fallback (map withRuby xs)
   FontAxes s name axes xs -> FontAxes s name axes (map withRuby xs)
+  FontFallback s roles xs -> FontFallback s roles (map withRuby xs)
+  Outlined s xs -> Outlined s (map withRuby xs)
   Fill s -> Fill s
+  HideInline s w -> HideInline s w
   Distribute s w xs -> Distribute s w (map withRuby xs)
   Boxed s w xs -> Boxed s w (map withRuby xs)
+  MathInline s src expr -> MathInline s src expr
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
   Resolved s k l xs -> Resolved s k l (map withRuby xs)
+  QuoteMark s q t -> QuoteMark s q t
 
 -- | The characters of the inlines of a box (root ADR 0661): texts in character styles.
 boxedText :: [Inline] -> Text
@@ -205,9 +256,9 @@ encodeInline = \case
           modify' (\cx -> cx {cRubyFormatting = cRubyFormatting cx Seq.|> raOptions a})
           pure (con "RubyAnnotation" (fields <> [nat i]))
     at sp "Ruby" [annotation]
-  Kenten sp sh xs -> encodeInlines xs >>= \b -> at sp "Kenten" [maybeR str sh, b]
-  Color sp c xs -> encodeInlines xs >>= \b -> at sp "Color" [str c, b]
-  CharStyle sp c xs -> encodeInlines xs >>= \b -> at sp "CharStyle" [str c, b]
+  Kenten sp sh xs -> encodeInlines xs >>= \b -> at sp "Kenten" [maybeR kentenResult sh, b]
+  Color sp c xs -> encodeInlines xs >>= \b -> at sp "Color" [symbol c, b]
+  CharStyle sp c xs -> encodeInlines xs >>= \b -> at sp "CharStyle" [symbol c, b]
   Tcy sp t -> at sp "Tcy" [case t of TcyLiteral literal -> con "TcyLiteral" [str literal]; TcyNumber q -> con "TcyNumber" [RPrim (VRat q)]]
   Warichu sp t -> at sp "Warichu" [str t]
   Upright sp t -> at sp "Upright" [str t]
@@ -227,19 +278,32 @@ encodeInline = \case
   Cite sp is -> listE citeItemE is >>= \items -> at sp "Cite" [items]
   ProofComment sp t -> at sp "ProofComment" [str t]
   LineBreak sp -> at sp "LineBreak" []
+  -- the marks of the joins of table cells (root ADR 0636)
+  JoinLeft sp -> at sp "JoinLeft" []
+  JoinUp sp -> at sp "JoinUp" []
   Aki sp a -> at sp "Aki" [aki a]
   Kern sp q -> at sp "Kern" [RPrim (VRat q)]
-  VariationGlyph sp base selector -> at sp "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
+  VariationGlyph sp base selector fallback -> glyphAt sp fallback "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
   DirectCid sp (nsp, n) (rsp, role) (csp, collection) fallback ->
-    fontAt sp [nsp, rsp, csp] "DirectCid" [nat n, str role, str collection, str fallback]
-  OpenTypeFeatures sp features xs -> do
+    fontAt sp [nsp, rsp, csp] "DirectCid" [nat n, symbol role, str collection, str fallback]
+  OpenTypeFeatures sp features fallback xs -> do
     body <- encodeInlines xs
+    carryFallback fallback
     fontAt sp (map fst features) "OpenTypeFeatures" [RList (map (str . snd) features), body]
   FontAxes sp name axes xs -> do
     body <- encodeInlines xs
     let spans = maybe sp fst name : [atSpan | (atSpan, _, _) <- axes]
         axis (_, tag, value) = con "FontAxis" [str tag, RPrim (VRat value)]
     fontAt sp spans "FontAxes" [maybeR (str . snd) name, RList (map axis axes), body]
+  Outlined sp xs -> do
+    body <- encodeInlines xs
+    at sp "Outlined" [body]
+  -- a string set as one unit (root ADR 0602)
+  InlineUnit sp (UnitAttrs f c v a) t -> at sp "Unit" [maybeR symbol f, unitClassR c, unitVerticalR v, maybeR str a, str t]
+  FontFallback sp roles xs -> do
+    body <- encodeInlines xs
+    let pair (target, _, role) = con "FontFallbackRole" [str target, symbol role]
+    fontAt sp [a | (_, a, _) <- roles] "FontFallback" [RList (map pair roles), body]
   ChannelItem sp (ChannelItemData c k r body) -> encodeInlines body >>= \b -> at sp "ChannelItem" [str c, maybeR str k, maybeR str r, b]
   -- a link to an external URL (docs/adr ADR 0182)
   Link sp u xs -> encodeInlines xs >>= \b -> at sp "Link" [str u, b]
@@ -247,7 +311,9 @@ encodeInline = \case
   Lang sp l xs -> encodeInlines xs >>= \b -> at sp "Lang" [str l, b]
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill sp -> at sp "Fill" []
+  HideInline sp w -> at sp "HideInline" [aki w]
   Distribute sp w xs -> encodeInlines xs >>= \b -> at sp "Distribute" [aki w, b]
+  MathInline sp src expr -> at sp "MathInline" [str src, mathExprR expr]
   {- the functions run in S0, before the regex styles lay their boxes
   (root ADR 0661): a box is the text of its characters, and comes back
   as it came in when the text is the same -}
@@ -258,8 +324,15 @@ encodeInline = \case
   {- the functions run in S0, before the assembly resolves the references
   (docs/adr/0215): a resolved one would be the reference as written -}
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
+  -- a quotation mark [q] placed (root ADR 0631)
+  QuoteMark sp q t -> at sp "QuoteMark" [quoteSideR q, str t]
   where
     at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+    carryFallback :: Maybe Text -> Enc ()
+    carryFallback = mapM_ $ \alt -> do
+      index <- gets (fromIntegral . Seq.length . cHidden)
+      modify' (\carried -> carried {cGlyphFallbacks = Map.insert index alt (cGlyphFallbacks carried)})
+    glyphAt sp fallback c fs = carryFallback fallback >> at sp c fs
     fontAt sp spans c fs = do
       index <- gets (fromIntegral . Seq.length . cHidden)
       modify' (\carried -> carried {cFontArgumentSpans = Map.insert index spans (cFontArgumentSpans carried)})
@@ -272,9 +345,6 @@ encodeInline = \case
       RefNumber -> "RefNumber"
       RefTitle -> "RefTitle"
       RefPage -> "RefPage"
-    aki = \case
-      AkiZw q -> con "Zw" [RPrim (VRat q)]
-      a@(AkiAbs _) -> con "Sp" [nat (fromMaybe 0 (akiAbsoluteSp a))]
     indexKind = \case
       IndexPoint -> con "IndexPoint" []
       IndexRangeBegin -> con "IndexRangeBegin" []
@@ -314,11 +384,11 @@ tableMaterialValue :: TableMaterial -> Result
 tableMaterialValue (TableMaterial index) = con "$tableMaterial" [nat index]
 
 encodeTable :: Table -> Enc Result
-encodeTable (Table al ws cap nonum st h rows _) = do
+encodeTable (Table al ws cap nonum st h rows _ _) = do
   c <- maybeE encodeInlines cap
   hs <- listE encodeInlines h
   rs <- listE (listE encodeInlines) rows
-  pure (con "Table" [RList (map alignment al), RList (map columnWidth ws), c, bool nonum, maybeR (str . styleRefName) st, hs, rs])
+  pure (con "Table" [RList (map alignment al), RList (map columnWidth ws), c, bool nonum, maybeR (symbol . styleRefName) st, hs, rs])
   where
     columnWidth = \case
       ColumnAuto -> con "ColumnAuto" []
@@ -338,8 +408,8 @@ encodeBlock :: Block -> Enc Result
 encodeBlock (Block sp lbl blang body) = do
   (c, fs) <- case body of
     -- a style with keys (root ADR 0467) is a KeyedParagraph; one without keys is as before
-    Paragraph (Just r) xs | hasKeys r -> encodeInlines xs >>= \b -> pure ("KeyedParagraph", [str (styleRefName r), styleKeysR r, b])
-    Paragraph st xs -> encodeInlines xs >>= \b -> pure ("Paragraph", [maybeR (str . styleRefName) st, b])
+    Paragraph (Just r) xs | hasKeys r -> encodeInlines xs >>= \b -> pure ("KeyedParagraph", [symbol (styleRefName r), styleKeysR r, b])
+    Paragraph st xs -> encodeInlines xs >>= \b -> pure ("Paragraph", [maybeR (symbol . styleRefName) st, b])
     Heading lv (HeadingAttrs toc n nonum notoc) xs -> do
       t <- maybeE encodeInlines toc
       b <- encodeInlines xs
@@ -368,15 +438,29 @@ encodeBlock (Block sp lbl blang body) = do
     ForcedBreak k -> pure ("ForcedBreak", [con (breakKind k) []])
     PageControl pc -> pure ("PageControl", [pageControl pc])
     BlankLines n -> pure ("BlankLines", [nat n])
-    Separator name -> pure ("Separator", [str name])
-    FrameBlock name bs -> (\b -> ("FrameBlock", [str name, b])) <$> encodeBlocks bs
+    Separator name -> pure ("Separator", [symbol name])
+    FrameBlock name bs -> (\b -> ("FrameBlock", [symbol name, b])) <$> encodeBlocks bs
     -- a quote of paragraphs (root ADR 0696)
     QuoteBlock bs -> (\b -> ("QuoteBlock", [b])) <$> encodeBlocks bs
+    -- a display math block (root ADR 0700)
+    MathBlock (MathBlockBody src env rows) -> (\rs -> ("MathBlock", [str src, str env, RList rs])) <$> mapM mathRowR rows
+    -- a theorem paragraph (root ADR 0700)
+    TheoremBlock st (TheoremHead name num qed) is -> do
+      xs <- encodeInlines is
+      let th = con "TheoremHead" [str name, maybeR str num, bool qed]
+      pure $
+        if hasKeys st
+          then ("KeyedTheoremBlock", [str (styleRefName st), styleKeysR st, th, xs])
+          else ("TheoremBlock", [str (styleRefName st), th, xs])
     -- a path of the manuscript, by its number or declared (root ADR 0525)
     PathBlock (PathNumber n) -> pure ("PathBlock", [con "PathNumber" [nat n]])
-    PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR str st]])
-    PathBlock (PathPainted (PathDecl d u x st) g) -> pure ("PathBlock", [con "PathPainted" [str d, str u, str x, maybeR str st, con "GradientFill" [str g]]])
-    MasterBlock name -> pure ("MasterBlock", [str name])
+    PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR symbol st]])
+    PathBlock (PathPainted (PathDecl d u x st) g) -> pure ("PathBlock", [con "PathPainted" [str d, str u, str x, maybeR symbol st, con "GradientFill" [symbol g]]])
+    MasterBlock name -> pure ("MasterBlock", [symbol name])
+    HideBlock w h -> pure ("HideBlock", [maybeR aki w, aki h])
+    HidePage page x y w h -> pure ("HidePage", nat page : map (aki . AkiAbs) [x, y, w, h])
+    -- a picture drawn with characters (root ADR 0602)
+    TextArtBlock (TextArt ls f a q) -> pure ("TextArtBlock", [RList (map str ls), maybeR symbol f, maybeR str a, RPrim (VRat q)])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
@@ -412,21 +496,82 @@ encodeBlock (Block sp lbl blang body) = do
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
       ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
+    mathRowR (MathRow s src cells num tag rowLbl) =
+      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+
+mathExprR :: MathExpr -> Result
+mathExprR = \case
+  MathAtom t -> con "MathAtom" [str t]
+  MathSeq xs -> con "MathSeq" [RList (map mathExprR xs)]
+  MathOp op args -> con "MathOp" [str op, RList (map mathExprR args)]
+  MathScript base sub sup -> con "MathScript" [mathExprR base, maybeR mathExprR sub, maybeR mathExprR sup]
+  MathMatrix env rows -> con "MathMatrix" [str env, RList (map (RList . map mathExprR) rows)]
+
+{- | The class of a unit in .emet (root ADR 0602).
+| The side of a quotation mark [q] placed in .emet (root ADR 0631).
+-}
+quoteSideR :: QuoteSide -> Result
+quoteSideR = \case
+  QuoteOpening -> con "QuoteOpening" []
+  QuoteClosing -> con "QuoteClosing" []
+
+quoteSideD :: Result -> Dec QuoteSide
+quoteSideD = \case
+  RCon "QuoteOpening" [] -> pure QuoteOpening
+  RCon "QuoteClosing" [] -> pure QuoteClosing
+  r -> bad ("引用符の側ではない値です: " <> shown r)
+
+unitClassR :: UnitClass -> Result
+unitClassR = \case
+  UnitIdeograph -> con "UnitIdeograph" []
+  UnitWestern -> con "UnitWestern" []
+
+-- | The orientation of a unit in vertical text in .emet (root ADR 0602).
+unitVerticalR :: UnitVertical -> Result
+unitVerticalR = \case
+  UnitSideways -> con "UnitSideways" []
+  UnitUpright -> con "UnitUpright" []
 
 -- * Decoding
+
+unitClassD :: Result -> Dec UnitClass
+unitClassD = \case
+  RCon "UnitIdeograph" [] -> pure UnitIdeograph
+  RCon "UnitWestern" [] -> pure UnitWestern
+  r -> bad ("一塊のインラインの種類ではない値です: " <> shown r)
+
+unitVerticalD :: Result -> Dec UnitVertical
+unitVerticalD = \case
+  RCon "UnitSideways" [] -> pure UnitSideways
+  RCon "UnitUpright" [] -> pure UnitUpright
+  r -> bad ("一塊のインラインの向きではない値です: " <> shown r)
 
 -- | Why a value is no IR; the types of .emet keep it from happening, but for the ranges of integers.
 type Dec = Either Text
 
-data Ctx = Ctx !Carried !SrcSpan
+{- | What a value is read back for: the output of a command, whose new
+nodes take the span of the call, or that of a filter, whose new nodes
+take the top of the file and their construction position, the place of
+the constructor, or the one given for a node without it (root ADR 0609).
+-}
+data Mode = ForCall | ForFilter !SrcSpan
+
+data Ctx = Ctx !Carried !SrcSpan !Mode
 
 {- | The fields of a node of n fields, and what it carries: its own when it
-came in, a new one at the span of new nodes otherwise.
+came in, a new one at the span of new nodes otherwise; a range given with
+@at@ is its range (root ADR 0609).
 -}
 fieldsOf :: Ctx -> Int -> [Result] -> ([Result], Hidden)
-fieldsOf (Ctx carried sp) n fs = case drop n fs of
-  [RPrim (VNat i)] | Just h <- Seq.lookup (fromIntegral i) (cHidden carried) -> (take n fs, h)
-  _ -> (take n fs, Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+fieldsOf (Ctx carried sp mode) n fs =
+  let (own, index, made, given) = trailing n fs
+      fresh = case mode of
+        ForCall -> sp
+        ForFilter c -> sp {spanMade = Placeless (fromMaybe c made)}
+      Hidden hsp lbl lang num extra = case index of
+        Just i | Just h <- Seq.lookup (fromIntegral i) (cHidden carried) -> h
+        _ -> Hidden fresh Nothing Nothing 0 (Nothing, noPlacement, Nothing)
+   in (own, Hidden (fromMaybe hsp given) lbl lang num extra)
 
 bad :: Text -> Dec a
 bad = Left
@@ -446,6 +591,14 @@ strD :: Result -> Dec Text
 strD = \case
   RPrim (VString t) -> pure t
   r -> bad ("文字列ではない値です: " <> shown r)
+
+symbolD :: Result -> Dec Text
+symbolD (RPrim (VSymbol name)) = pure name
+symbolD legacy = strD legacy
+
+kentenD :: Result -> Dec Text
+kentenD (RCon tag []) | Just shape <- kentenConstructor tag = pure (kentenShapeWire shape)
+kentenD legacy = strD legacy
 
 boolD :: Result -> Dec Bool
 boolD = \case
@@ -486,7 +639,7 @@ shown = \case
 the span of the nodes a function made.
 -}
 decodeInlines :: Carried -> SrcSpan -> Result -> Dec [Inline]
-decodeInlines carried sp = listD (inlineD (Ctx carried sp))
+decodeInlines carried sp = listD (inlineD (Ctx carried sp ForCall))
 
 inlinesD :: Ctx -> Result -> Dec [Inline]
 inlinesD cx = listD (inlineD cx)
@@ -496,13 +649,13 @@ inlineD cx = \case
   RCon c fs -> case c of
     "Text" -> one1 $ \s t -> do
       written <- strD t
-      pure $ case drop 1 fs of
-        [RPrim (VNat i)] | Just x@(Boxed _ _ ys) <- Map.lookup i (cBoxes carried), boxedText ys == written -> x
+      pure $ case trailingIndex 1 fs of
+        Just i | Just x@(Boxed _ _ ys) <- Map.lookup i (cBoxes carried), boxedText ys == written -> x
         _ -> Text s written
     "Ruby" -> one1 $ \s a -> Ruby s () <$> annotation a
-    "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD strD sh <*> inlinesD cx xs
-    "Color" -> one2 $ \s n xs -> Color s <$> strD n <*> inlinesD cx xs
-    "CharStyle" -> one2 $ \s n xs -> CharStyle s <$> strD n <*> inlinesD cx xs
+    "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD kentenD sh <*> inlinesD cx xs
+    "Color" -> one2 $ \s n xs -> Color s <$> symbolD n <*> inlinesD cx xs
+    "CharStyle" -> one2 $ \s n xs -> CharStyle s <$> symbolD n <*> inlinesD cx xs
     "Tcy" -> one1 $ \s t ->
       Tcy s
         <$> ( case t of
@@ -527,14 +680,16 @@ inlineD cx = \case
     "Cite" -> one1 $ \s items -> Cite s <$> listD citeItemD items
     "ProofComment" -> one1 $ \s t -> ProofComment s <$> strD t
     "LineBreak" -> one 0 $ \s _ -> pure (LineBreak s)
+    "JoinLeft" -> one 0 $ \s _ -> pure (JoinLeft s)
+    "JoinUp" -> one 0 $ \s _ -> pure (JoinUp s)
     "Aki" -> one1 $ \s a -> Aki s <$> akiD a
     "Kern" -> one1 $ \s q -> Kern s <$> ratD q
-    "VariationGlyph" -> one2 $ \s base selector -> VariationGlyph s <$> scalarD base <*> scalarD selector
+    "VariationGlyph" -> one2 $ \s base selector -> VariationGlyph s <$> scalarD base <*> scalarD selector <*> pure (glyphFallback 2)
     "DirectCid" -> one 4 $ \s -> \case
       [rawNumber, rawRole, rawCollection, rawFallback] -> do
         number <- natD rawNumber
         when (number < 1 || number > 65535) (bad "CID は 1 から 65535 の範囲です")
-        role <- strD rawRole
+        role <- symbolD rawRole
         collection <- strD rawCollection
         fallback <- strD rawFallback
         let at i = fromMaybe s (numberedSpan 4 i)
@@ -543,7 +698,7 @@ inlineD cx = \case
     "OpenTypeFeatures" -> one2 $ \s rawFeatures rawBody -> do
       features <- listD strD rawFeatures
       body <- inlinesD cx rawBody
-      pure (OpenTypeFeatures s (zipWith (\i feature -> (fromMaybe s (numberedSpan 2 i), feature)) [0 ..] features) body)
+      pure (OpenTypeFeatures s (zipWith (\i feature -> (fromMaybe s (numberedSpan 2 i), feature)) [0 ..] features) (glyphFallback 2) body)
     "FontAxes" -> one 3 $ \s -> \case
       [rawName, rawAxes, rawBody] -> do
         name <- maybeD strD rawName
@@ -552,18 +707,35 @@ inlineD cx = \case
         let at i = fromMaybe s (numberedSpan 3 i)
         pure (FontAxes s ((at 0,) <$> name) (zipWith (\i (tag, q) -> (at i, tag, q)) [1 ..] axes) body)
       _ -> arity
+    "Outlined" -> one1 $ \s body -> Outlined s <$> inlinesD cx body
+    "Unit" -> one 5 $ \s -> \case
+      [f, k, v, a, t] -> InlineUnit s <$> (UnitAttrs <$> maybeD symbolD f <*> unitClassD k <*> unitVerticalD v <*> maybeD strD a) <*> strD t
+      _ -> arity
+    "FontFallback" -> one2 $ \s rawRoles rawBody -> do
+      let pair = \case
+            RCon "FontFallbackRole" [target, role] -> (,) <$> strD target <*> symbolD role
+            _ -> Left "FontFallbackRole の値が不正です"
+      roles <- listD pair rawRoles
+      body <- inlinesD cx rawBody
+      pure (FontFallback s (zipWith (\i (target, role) -> (target, fromMaybe s (numberedSpan 2 i), role)) [0 ..] roles) body)
     "ChannelItem" -> one 4 $ \s -> \case
       [ch, k, r, xs] -> (\a b d e -> ChannelItem s (ChannelItemData a b d e)) <$> strD ch <*> maybeD strD k <*> maybeD strD r <*> inlinesD cx xs
       _ -> arity
     "Link" -> one2 $ \s u xs -> Link s <$> strD u <*> inlinesD cx xs
     "Lang" -> one2 $ \s l xs -> Lang s <$> strD l <*> inlinesD cx xs
     "Fill" -> one 0 $ \s _ -> pure (Fill s)
+    "QuoteMark" -> one2 $ \s q t -> QuoteMark s <$> quoteSideD q <*> strD t
+    "HideInline" -> one1 $ \s w -> HideInline s <$> akiD w
     "Distribute" -> one2 $ \s w xs -> Distribute s <$> akiD w <*> inlinesD cx xs
+    "MathInline" -> one2 $ \s src expr -> MathInline s <$> strD src <*> mathExprD expr
     _ -> bad ("インラインではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
+      glyphFallback arityCount = do
+        index <- trailingIndex arityCount fs
+        Map.lookup index (cGlyphFallbacks carried)
       numberedSpan arityCount i = do
-        [RPrim (VNat index)] <- Just (drop arityCount fs)
+        index <- trailingIndex arityCount fs
         spans <- Map.lookup index (cFontArgumentSpans carried)
         case drop i spans of
           at : _ -> Just at
@@ -581,7 +753,8 @@ inlineD cx = \case
         let (xs, Hidden s lbl _ num _) = fieldsOf cx 1 fs
             decodedBody body
               | cCheckingBundled carried,
-                [RList [], RPrim (VNat index)] <- fs,
+                RList [] : _ <- fs,
+                Just index <- trailingIndex 1 fs,
                 Just kind <- pending,
                 Map.lookup index (cPendingNotes carried) == Just kind =
                   pure [Block s Nothing Nothing (Paragraph Nothing [])]
@@ -591,7 +764,7 @@ inlineD cx = \case
               _ -> arity
   r -> bad ("インラインではない値です: " <> shown r)
   where
-    Ctx carried _ = cx
+    Ctx carried _ _ = cx
     scalarD value =
       strD value >>= \t -> case T.uncons t of
         Just (ch, rest) | T.null rest -> pure ch
@@ -646,20 +819,34 @@ inlineD cx = \case
       RCon "LocRange" [a, b] -> (\x y -> LocRange (toInteger x) (toInteger y)) <$> natD a <*> natD b
       RCon "LocText" [t] -> LocText <$> strD t
       r -> bad ("引用の位置の値ではない値です: " <> shown r)
-    akiD = \case
-      RCon "Zw" [q] -> AkiZw <$> ratD q
-      RCon "Sp" [n] -> akiAbsolute . toInteger <$> natD n
-      r -> bad ("アキの量ではない値です: " <> shown r)
+
+akiD :: Result -> Dec AkiAmount
+akiD = \case
+  RCon "Zw" [q] -> AkiZw <$> ratD q
+  RCon "Sp" [n] -> akiAbsolute . toInteger <$> natD n
+  r -> bad ("アキの量ではない値です: " <> shown r)
+
+aki :: AkiAmount -> Result
+aki = \case
+  AkiZw q -> con "Zw" [RPrim (VRat q)]
+  a@(AkiAbs _) -> con "Sp" [nat (fromMaybe 0 (akiAbsoluteSp a))]
 
 -- | The blocks of a value of @Blocks@, as 'decodeInlines'.
 decodeBlocks :: Carried -> SrcSpan -> Result -> Dec [Block]
-decodeBlocks carried sp = listD (blockD (Ctx carried sp))
+decodeBlocks carried sp = listD (blockD (Ctx carried sp ForCall))
+
+{- | The blocks a filter returns (root ADR 0609): a node it made has the top
+of the file given and its construction position, the place of its
+constructor, or the one given for a node without it.
+-}
+decodeFilterBlocks :: Carried -> SrcSpan -> SrcSpan -> Result -> Dec [Block]
+decodeFilterBlocks carried top made = listD (blockD (Ctx carried top (ForFilter made)))
 
 blockD :: Ctx -> Result -> Dec Block
 blockD cx = \case
   RCon c fs -> case c of
     "Paragraph" -> one 2 $ \case
-      [st, xs] -> Paragraph <$> maybeD (fmap styleNamed . strD) st <*> inls xs
+      [st, xs] -> Paragraph <$> maybeD (fmap styleNamed . symbolD) st <*> inls xs
       _ -> arity
     "KeyedParagraph" -> one 3 $ \case
       [n, ks, xs] -> Paragraph . Just <$> keyedD n ks <*> inls xs
@@ -679,12 +866,12 @@ blockD cx = \case
     "DefList" -> one1 (fmap DefList . listD group)
     "TableBlock" -> case fs of
       RCon "$tableMaterial" [RPrim (VNat index)] : _
-        | Ctx carried _ <- cx,
+        | Ctx carried _ _ <- cx,
           cBundled carried,
           index <= fromIntegral (maxBound :: Int),
           Just table <- Seq.lookup (fromIntegral index) (cTables carried) ->
             let (fields, Hidden source label lang _ _) = fieldsOf cx 1 fs
-                view = if cCheckingBundled carried then Table [] [] Nothing False Nothing [] [] Nothing else table
+                view = if cCheckingBundled carried then Table [] [] Nothing False Nothing [] [] Nothing False else table
              in case fields of
                   [_] -> pure (Block source label lang (TableBlock view))
                   _ -> arity
@@ -695,19 +882,51 @@ blockD cx = \case
     "ForcedBreak" -> one1 (fmap ForcedBreak . breakKind)
     "PageControl" -> one1 (fmap PageControl . pageControl)
     "BlankLines" -> one1 $ \n -> BlankLines . fromInteger <$> (intD n >>= \m -> if m < 0 then bad "負の数です" else pure m)
-    "Separator" -> one1 (fmap Separator . strD)
+    "Separator" -> one1 (fmap Separator . symbolD)
     "FrameBlock" -> one 2 $ \case
-      [name, bs] -> FrameBlock <$> strD name <*> blocks bs
+      [name, bs] -> FrameBlock <$> symbolD name <*> blocks bs
       _ -> arity
     "QuoteBlock" -> one1 (fmap QuoteBlock . blocks)
+    "MathBlock" -> one 3 $ \case
+      [src, env, rs] -> do
+        src' <- strD src
+        env' <- strD env
+        rows <- listD (mathRowD cx) rs
+        if null rows
+          then bad "ディスプレイ数式の行が空です"
+          else pure (MathBlock (MathBlockBody src' env' rows))
+      _ -> arity
+    "TheoremBlock" -> one 3 $ \case
+      [st, th, is] -> (TheoremBlock . styleNamed <$> strD st) <*> theoremHeadD th <*> inls is
+      _ -> arity
+    "KeyedTheoremBlock" -> one 4 $ \case
+      [st, ks, th, is] -> TheoremBlock <$> keyedD st ks <*> theoremHeadD th <*> inls is
+      _ -> arity
     "PathBlock" -> one1 $ \case
       RCon "PathNumber" [n] -> PathBlock . PathNumber . fromInteger <$> (intD n >>= \m -> if m < 1 then bad "パスの番号は 1 以上です" else pure m)
-      RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st)
-      RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st) <*> strD g)
+      RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st)
+      RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st) <*> symbolD g)
       r -> bad ("パスではない値です: " <> shown r)
-    "MasterBlock" -> one1 (fmap MasterBlock . strD)
+    "MasterBlock" -> one1 (fmap MasterBlock . symbolD)
+    "TextArtBlock" -> one 4 $ \case
+      [ls, f, a, q] -> TextArtBlock <$> (TextArt <$> listD strD ls <*> maybeD symbolD f <*> maybeD strD a <*> ratD q)
+      _ -> arity
+    "HideBlock" -> one 2 $ \case
+      [w, h] -> HideBlock <$> maybeD akiD w <*> akiD h
+      _ -> arity
+    "HidePage" -> one 5 $ \case
+      [p, x, y, w, h] -> do
+        page <- natD p
+        if page <= fromIntegral (maxBound :: Int)
+          then HidePage (fromIntegral page) <$> absolute x <*> absolute y <*> absolute w <*> absolute h
+          else bad "黒塗りのページ番号が範囲外です"
+      _ -> arity
     _ -> bad ("ブロックではない値です: " <> c)
     where
+      absolute v =
+        akiD v >>= \case
+          AkiAbs n -> pure n
+          _ -> bad "黒塗りの位置は絶対寸法で指定します"
       arity = bad ("欄の数が合いません: " <> c)
       one n k =
         let (xs, Hidden s lbl blang _ outline) = fieldsOf cx n fs
@@ -726,7 +945,7 @@ blockD cx = \case
     blocks = listD (blockD cx)
     -- a paragraph style and its keys, each key once (root ADR 0467)
     keyedD n ks = do
-      name <- strD n
+      name <- symbolD n
       pairs <- listD keyD ks
       let names = map fst pairs
       if length names /= Map.size (Map.fromList pairs)
@@ -755,7 +974,7 @@ blockD cx = \case
       RCon "AlignRight" [] -> pure AlignRight
       r -> bad ("揃えではない値です: " <> shown r)
     tableD = \case
-      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . strD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing
+      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . symbolD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing <*> pure False
       r -> bad ("表ではない値です: " <> shown r)
     columnWidthD = \case
       RCon "ColumnAuto" [] -> pure ColumnAuto
@@ -771,9 +990,9 @@ blockD cx = \case
       r -> bad ("コードの行ではない値です: " <> shown r)
     -- the span a line carries when it came in (docs/adr/0218)
     carriedSpan fs =
-      let Ctx carried _ = cx
-       in case drop 5 fs of
-            [RPrim (VNat i)] | Just (Hidden s _ _ _ _) <- Seq.lookup (fromIntegral i) (cHidden carried) -> Just s
+      let Ctx carried _ _ = cx
+       in case trailingIndex 5 fs of
+            Just i | Just (Hidden s _ _ _ _) <- Seq.lookup (fromIntegral i) (cHidden carried) -> Just s
             _ -> Nothing
     diffMark = \case
       RCon "Added" [] -> pure DiffAdded
@@ -817,7 +1036,37 @@ blockD cx = \case
       RCon "ColumnSwitch" [name] -> ColumnSwitch <$> maybeD strD name
       r -> bad ("改ページの制御ではない値です: " <> shown r)
 
--- | The layout drawing returned by a public block function (root ADR 0579).
+mathRowD :: Ctx -> Result -> Dec MathRow
+mathRowD cx = \case
+  RCon "MathRow" fs ->
+    let (xs, Hidden s _ _ _ _) = fieldsOf cx 5 fs
+     in case xs of
+          [src, cells, num, tag, lbl] -> do
+            src' <- strD src
+            cs <- listD mathExprD cells
+            if null cs
+              then bad "ディスプレイ数式の列が空です"
+              else MathRow s src' cs <$> boolD num <*> maybeD strD tag <*> maybeD strD lbl
+          _ -> bad "欄の数が合いません: MathRow"
+  r -> bad ("ディスプレイ数式の行ではない値です: " <> shown r)
+
+mathExprD :: Result -> Dec MathExpr
+mathExprD = \case
+  RCon "MathAtom" [a] -> MathAtom <$> strD a
+  RCon "MathSeq" [ps] -> MathSeq <$> listD mathExprD ps
+  RCon "MathOp" [op, args] -> MathOp <$> strD op <*> listD mathExprD args
+  RCon "MathScript" [base, sub, sup] -> MathScript <$> mathExprD base <*> maybeD mathExprD sub <*> maybeD mathExprD sup
+  RCon "MathMatrix" [env, rows] -> MathMatrix <$> strD env <*> listD (listD mathExprD) rows
+  r -> bad ("数式の構文木ではない値です: " <> shown r)
+
+theoremHeadD :: Result -> Dec TheoremHead
+theoremHeadD = \case
+  RCon "TheoremHead" [name, num, qed] -> TheoremHead <$> strD name <*> maybeD strD num <*> boolD qed
+  r -> bad ("定理の頭書きではない値です: " <> shown r)
+
+{- | The layout drawing (root ADR 0579) or the PDF drawing operators (root
+ADR 0580) returned by a public block function.
+-}
 decodeDrawing :: Result -> Dec D.DeclaredDrawing
 decodeDrawing = \case
   RCon "Drawing" [w, h, alt, items] -> D.Drawing <$> ratD w <*> ratD h <*> strD alt <*> listD item items
@@ -828,11 +1077,11 @@ decodeDrawing = \case
       RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items
       _ -> bad "図版の描画項目が不正です"
     fill = \case
-      RCon "SolidFill" [n] -> D.SolidFill <$> strD n
-      RCon "GradientFill" [n] -> D.GradientFill <$> strD n
+      RCon "SolidFill" [n] -> D.SolidFill <$> symbolD n
+      RCon "GradientFill" [n] -> D.GradientFill <$> symbolD n
       _ -> bad "図版の塗りが不正です"
     stroke = \case
-      RCon "Stroke" [n, w] -> D.Stroke <$> strD n <*> ratD w
+      RCon "Stroke" [n, w] -> D.Stroke <$> symbolD n <*> ratD w
       _ -> bad "図版の線が不正です"
     segment = \case
       RCon "MoveTo" [x, y] -> D.MoveTo <$> point x y
@@ -846,3 +1095,39 @@ decodeDrawing = \case
       RCon "Translate" [x, y] -> D.Translate <$> ratD x <*> ratD y
       _ -> bad "図版の変換が不正です"
     point x y = (,) <$> ratD x <*> ratD y
+
+decodePdfProgram :: Result -> Dec D.DeclaredDrawing
+decodePdfProgram = \case
+  RCon "Program" [w, h, alt, ops] -> D.PdfProgram <$> ratD w <*> ratD h <*> strD alt <*> listD pdfOp ops
+  _ -> bad "Pdf.Program が必要です"
+  where
+    pdfOp = \case
+      RCon "MoveTo" [x, y] -> D.PdfMove <$> ratD x <*> ratD y
+      RCon "LineTo" [x, y] -> D.PdfLine <$> ratD x <*> ratD y
+      RCon "CurveTo" [x1, y1, x2, y2, x3, y3] ->
+        D.PdfCurve <$> ratD x1 <*> ratD y1 <*> ratD x2 <*> ratD y2 <*> ratD x3 <*> ratD y3
+      RCon "ClosePath" [] -> pure D.PdfClose
+      RCon "Rect" [x, y, w, h] -> D.PdfRect <$> ratD x <*> ratD y <*> ratD w <*> ratD h
+      RCon "Stroke" [] -> pure D.PdfStroke
+      RCon "Fill" [] -> pure D.PdfFill
+      RCon "FillEvenOdd" [] -> pure D.PdfFillEvenOdd
+      RCon "FillStroke" [] -> pure D.PdfFillStroke
+      RCon "FillStrokeEvenOdd" [] -> pure D.PdfFillStrokeEvenOdd
+      RCon "EndPath" [] -> pure D.PdfEndPath
+      RCon "Clip" [] -> pure D.PdfClip
+      RCon "ClipEvenOdd" [] -> pure D.PdfClipEvenOdd
+      RCon "SaveState" [] -> pure D.PdfSaveState
+      RCon "RestoreState" [] -> pure D.PdfRestoreState
+      RCon "ConcatMatrix" [a, b, c, d, e, f] ->
+        D.PdfConcatMatrix <$> ratD a <*> ratD b <*> ratD c <*> ratD d <*> ratD e <*> ratD f
+      RCon "LineWidth" [w] -> D.PdfLineWidth <$> ratD w
+      RCon "LineCap" [c] -> D.PdfLineCap <$> smallD c
+      RCon "LineJoin" [j] -> D.PdfLineJoin <$> smallD j
+      RCon "MiterLimit" [m] -> D.PdfMiterLimit <$> ratD m
+      RCon "Dash" [ds, off] -> D.PdfDash <$> listD ratD ds <*> ratD off
+      RCon "FillColorSpace" [cs] -> D.PdfFillColorSpace <$> strD cs
+      RCon "FillColor" [c] -> D.PdfFillColor <$> strD c
+      RCon "StrokeColorSpace" [cs] -> D.PdfStrokeColorSpace <$> strD cs
+      RCon "StrokeColor" [c] -> D.PdfStrokeColor <$> strD c
+      RCon "Shading" [s] -> D.PdfShading <$> strD s
+      _ -> bad "Pdf.Operator の値が不正です"

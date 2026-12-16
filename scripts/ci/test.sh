@@ -117,8 +117,9 @@ printf 'docs/research/a.md' >"$WORK/in"
 run needs_build
 expect "needs-build: no newline at the end" 0 false
 
-paths "a document that the tests read" true docs/diagnostics.md
-paths "it with another document" true docs/diagnostics.md docs/specifications.md
+paths "a document that the tests read" true docs/diagnostics/02.md
+paths "the rules of the diagnostic codes, which the tests read" true docs/diagnostics/diagnostics.md
+paths "it with another document" true docs/diagnostics/e05.md docs/specifications.md
 paths "the policy of the manuals (docs/adr/0024)" false docs/manual-policy.md
 paths "the developer manual (docs/adr/0024)" true manual-dev/style.toml
 paths "the textlint dependency lock (root ADR 0681)" true tools/textlint/package-lock.json tools/textlint/rules/scan.js
@@ -136,7 +137,7 @@ paths "root_adr0681_i2_inputs: a configuration file under docs" true docs/resear
 needs_build_list() { sh "$HERE/needs-build.sh" --list; }
 : >"$WORK/in"
 run needs_build_list
-expect "needs-build: the documents that the build reads (docs/adr/0024)" 0 "docs/diagnostics.md"
+expect "needs-build: the documents that the build reads (docs/adr/0024)" 0 "docs/diagnostics/*.md"
 
 # ---------------------------------------------------------------- changed-paths.sh
 # (docs/adr/0021-docs-workflow-and-ci-gate.md)
@@ -389,32 +390,44 @@ abi_change "1.0.1-rc1: a prerelease of a patch keeps the ABI" 1 "patch"
 
 DC=$WORK/codes
 dc_git() { fixture "diagnostic-codes: git $*" git -C "$DC" "$@"; }
-# dc_section CODE SEVERITY STATE: one section of docs/diagnostics.md
+# dc_section CODE SEVERITY STATE: one section of a document of docs/diagnostics/
 dc_section() {
   printf '## %s\n\n題。\n\n- 重大度: %s\n- 状態: %s\n\n### 意味\n\n意味。\n\n' "$1" "$2" "$3"
 }
-# dc_doc: docs/diagnostics.md of the release
+# dc_file CODE: the document of docs/diagnostics/ of CODE
+dc_file() {
+  case $1 in
+    E*) printf '%s/docs/diagnostics/e%s.md' "$DC" "$(printf '%s' "$1" | cut -c2-3)" ;;
+    *) printf '%s/docs/diagnostics/%s.md' "$DC" "$(printf '%s' "$1" | cut -c2-3)" ;;
+  esac
+}
+# dc_add CODE SEVERITY STATE: adds the section of CODE to its document,
+# which starts with its title
+dc_add() {
+  f=$(dc_file "$1")
+  [ -f "$f" ] || printf '# %s\n\n[diagnostic のコード](diagnostics.md)\n\n' "$(printf '%s' "$1" | cut -c1-3)" >"$f"
+  dc_section "$@" >>"$f"
+}
+# dc_doc: docs/diagnostics/ of the release
 dc_doc() {
-  {
-    printf '# diagnostic のコード\n\n## 節の形\n\n- **重大度**：`- 重大度:` の行。\n\n'
-    dc_section E01100 エラー 使用中
-    dc_section E02109 お知らせ 使用中
-    dc_section G01001 エラー 使用中
-    dc_section G02065 お知らせ 使用中
-    dc_section G02070 警告 使用中
-    dc_section G02071 警告 使用中
-    dc_section G02072 情報 使用中
-    dc_section G03010 'dev では警告、prod ではエラー' 使用中
-    dc_section G04001 エラー 廃止
-    dc_section G09002 'プリフライトの設定による（print の既定は警告、3mm）' 使用中
-    dc_section G09003 'プリフライトの設定による（print の既定は off）' 使用中
-  } >"$DC/docs/diagnostics.md"
+  mkdir -p "$DC/docs/diagnostics"
+  printf '# diagnostic のコード\n\n## 節の形\n\n- **重大度**：`- 重大度:` の行。\n' >"$DC/docs/diagnostics/diagnostics.md"
+  dc_add E01100 エラー 使用中
+  dc_add E02109 お知らせ 使用中
+  dc_add G01001 エラー 使用中
+  dc_add G02065 お知らせ 使用中
+  dc_add G02070 警告 使用中
+  dc_add G02071 警告 使用中
+  dc_add G02072 情報 使用中
+  dc_add G03010 'dev では警告、prod ではエラー' 使用中
+  dc_add G04001 エラー 廃止
+  dc_add G09002 'プリフライトの設定による（print の既定は警告、3mm）' 使用中
+  dc_add G09003 'プリフライトの設定による（print の既定は off）' 使用中
 }
 # dc_repo TAG VERSION: the repository tagged TAG, with VERSION
 dc_repo() {
   rm -rf "$DC"
   fixture "diagnostic-codes: the repository" git_repo "$DC"
-  mkdir -p "$DC/docs"
   dc_doc
   printf '%s\n' "$2" >"$DC/VERSION"
   dc_git add .
@@ -423,12 +436,13 @@ dc_repo() {
 }
 # dc_set CODE SEVERITY STATE: rewrites the lines of the section of CODE
 dc_set() {
+  f=$(dc_file "$1")
   awk -v code="$1" -v sev="$2" -v state="$3" '
     /^## / { cur = substr($0, 4) }
     cur == code && /^- 重大度: / { print "- 重大度: " sev; next }
     cur == code && /^- 状態: / { print "- 状態: " state; next }
     { print }
-  ' "$DC/docs/diagnostics.md" >"$DC/d" && mv "$DC/d" "$DC/docs/diagnostics.md"
+  ' "$f" >"$DC/d" && mv "$DC/d" "$f"
 }
 dc_version() { printf '%s\n' "$1" >"$DC/VERSION"; }
 # dc_check NAME CODE [STDERR-WORD...]: commits the changes made in $DC, then runs the script
@@ -453,7 +467,7 @@ dc_set G02065 お知らせ 廃止
 dc_check "a G code in use made obsolete" 1 G02065
 dc_repo v1.0.0 1.0.0
 dc_version 1.0.1
-awk '/^## G02070$/ { skip = 1 } /^## G02071$/ { skip = 0 } !skip' "$DC/docs/diagnostics.md" >"$DC/d" && mv "$DC/d" "$DC/docs/diagnostics.md"
+awk '/^## G02070$/ { skip = 1 } /^## G02071$/ { skip = 0 } !skip' "$DC/docs/diagnostics/02.md" >"$DC/d" && mv "$DC/d" "$DC/docs/diagnostics/02.md"
 dc_check "a G code in use removed" 1 G02070
 dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
@@ -500,7 +514,7 @@ dc_set E02109 エラー 使用中
 dc_check "E codes made obsolete and raised" 0
 dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
-dc_section G02200 エラー 使用中 >>"$DC/docs/diagnostics.md"
+dc_add G02200 エラー 使用中
 dc_check "a code added" 0
 dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
@@ -533,6 +547,22 @@ dc_repo v1.0.0 1.0.0
 dc_version 1.1.0
 dc_set G02070 致命的 使用中
 dc_check "a severity it does not know" 1 G02070
+# a release before the split, with docs/diagnostics.md, against the
+# documents of docs/diagnostics/
+dc_repo v1.0.0 1.0.0
+cat "$DC/docs/diagnostics/"*.md >"$WORK/dc-whole.md"
+dc_git rm -q -r docs/diagnostics
+mkdir -p "$DC/docs"
+mv "$WORK/dc-whole.md" "$DC/docs/diagnostics.md"
+dc_git add -A
+dc_git commit -q -m "before the split"
+dc_git tag -f v1.0.0
+dc_git rm -q docs/diagnostics.md
+dc_doc
+dc_version 1.1.0
+dc_check "a release with docs/diagnostics.md, nothing changed" 0
+dc_set G02070 エラー 使用中
+dc_check "a release with docs/diagnostics.md, a warning made an error" 1 G02070
 run env GOLEM_ROOT="$HERE/../.." sh "$HERE/diagnostic-codes.sh"
 expect "diagnostic-codes: the repository" 0
 
@@ -547,7 +577,7 @@ printf 'main = readFile "../../docs/new.md"\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: a document that is not in the list" 1
 if grep -q 'docs/new.md' "$WORK/err"; then ok; else ng "docs-refs: the document is named"; fi
-printf -- '-- docs/adr/0001-x.md\nmain = readFile "../../docs/diagnostics.md"\n' >"$R/modules/x/test/Main.hs"
+printf -- '-- docs/adr/0001-x.md\nmain = readFile "../../docs/diagnostics/01.md"\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: an ADR and a listed document" 0
 printf -- '-- Examples are transcribed in docs/research/bibliography-styles.md\nmain = readFile "test/fixtures/bibliography/ieee.toml"\n' >"$R/modules/x/test/Main.hs"
@@ -562,7 +592,7 @@ printf 'main = readFile ("../.." </> "docs" </> "new.md") -- docs-refs: docs/new
 run docs_refs "$R"
 expect "docs-refs: the annotation names a document that is not in the list" 1
 if grep -q 'docs/new.md' "$WORK/err"; then ok; else ng "docs-refs: the annotated document is named"; fi
-printf 'main = readFile ("../.." </> "docs" </> "diagnostics.md") -- docs-refs: docs/diagnostics.md\n' >"$R/modules/x/test/Main.hs"
+printf 'main = readFile ("../.." </> "docs" </> "diagnostics" </> "01.md") -- docs-refs: docs/diagnostics/01.md\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: the annotation names a listed document" 0
 printf 'd="docs"\n' >"$R/scripts/a.sh"
@@ -1036,6 +1066,12 @@ printf 'main = setNumCapabilities 8\n' >"$Q/modules/a/test/Main.hs"
 run rts_capabilities "$Q"
 expect "rts-capabilities: a call of setNumCapabilities" 1
 if grep -qx 'modules/a/test/Main.hs:1' "$WORK/err"; then ok; else ng "rts-capabilities: the call is named by file and line"; fi
+printf 'main = pure ()\n' >"$Q/modules/a/test/Main.hs"
+printf 'void change_capabilities(void) { setNumCapabilities(2); }\n' >"$Q/modules/a/startup.c"
+run rts_capabilities "$Q"
+expect "root ADR 0590 I1: native startup cannot change capabilities after initialization" 1
+if grep -qx 'modules/a/startup.c:1' "$WORK/err"; then ok; else ng "rts-capabilities: the C call is named by file and line"; fi
+rm "$Q/modules/a/startup.c"
 # the forms that slipped past the check (docs/adr/0069); cabal 3.18.1 reads
 # a field on the lines after its name and the names of sections and fields
 # in any case, and GHC 9.10.3 keeps the last -with-rtsopts only
@@ -1941,7 +1977,7 @@ expect "pdf-text.sh: an unknown check is a usage error" 2
 # test wrapper is in cabal.project.local, not on the command line of one
 # command. A flag that changes the configuration of the local packages on
 # one command (cabal test --test-wrapper, say) makes the next command
-# configure them again, and golem-font compile HarfBuzz again.
+# configure them again, and golem-font compile its C sources again.
 CI_YML=$HERE/../../.github/workflows/ci.yml
 if grep -nE '\bcabal +(build|test|run|install|list-bin)\b.*--(test-|benchmark-|enable-|disable-|ghc-options|constraint|flags|haddock-)' "$CI_YML" >"$WORK/out"; then
   ng "ci.yml: a cabal command sets the configuration on its command line"
@@ -2015,7 +2051,7 @@ if step_if "name: Outputs for the determinism check" "if: matrix.outputs"; then 
 job_lines() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "$CI_YML"; }
 # the generated modules of golem-driver are checked in the same way, right
 # after the parser (docs/adr/0203)
-EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics.md"
+EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics/"
 if step_if "$EMBEDDED_STEP" "if: matrix.tests && matrix.suites == 'rest-a'" &&
   step_has "$EMBEDDED_STEP" "sh scripts/gen-embedded.sh" &&
   step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
@@ -2079,7 +2115,7 @@ fi
 # every runner of build configures the packages alike: a step before cabal
 # build that adds a directory to PATH changes the configuration of every
 # package on that runner alone, and cabal configures and builds them all
-# again, golem-font and its HarfBuzz too (docs/adr/0097). The GHC
+# again, golem-font and its C sources too (docs/adr/0097). The GHC
 # directory is the same on every runner of an architecture
 build_before_cabal() { awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on && /- id: build$/ { on = 0 } on' "$CI_YML"; }
 if [ "$(build_before_cabal | grep -c 'GITHUB_PATH')" = 1 ] && build_before_cabal | grep -qF 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"'; then ok; else
@@ -2111,7 +2147,7 @@ if step_if "name: epubcheck in the background" "$EPUBCHECK_IF" &&
 fi
 if step_if "name: epubcheck is installed" "$EPUBCHECK_IF" && step_has "name: epubcheck is installed" "bg.sh wait epubcheck"; then ok; else ng "ci.yml: the x86-64 runner of the outputs waits for epubcheck"; fi
 # the four EPUBs of the fixtures pass epubcheck; epub-forms takes glossary
-# from plugins/wasm through a cache (docs/adr/0232)
+# from extensions/ through a cache (docs/adr/0232)
 if step_if "name: The EPUB of epub-forms passes epubcheck" "$EPUBCHECK_IF" && step_has "name: The EPUB of epub-forms passes epubcheck" 'XDG_CACHE_HOME="$cache"' && step_has "name: The EPUB of epub-forms passes epubcheck" "epubcheck build/epub/book.epub"; then ok; else ng "ci.yml: the EPUB of epub-forms passes epubcheck on the x86-64 runner of the outputs"; fi
 # the EPUB whose fonts carry their license documents, built in prod, passes
 # epubcheck (docs/adr/0433)
@@ -2721,10 +2757,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success emet=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped emet=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -2975,11 +3011,12 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver" "$DR/samples/kanikosen/fonts" "$DR/modules/golem-font/test/fonts"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver" "$DR/samples/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/modules/golem-driver/test/fixtures"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
-for f in sample functions emet-samples complex-vertical complex-horizontal; do
+cp -R "$HERE/../../modules/golem-driver/test/fixtures/bundled-diagnostics" "$DR/modules/golem-driver/test/fixtures/"
+for f in sample functions emet-samples bundled complex-vertical complex-horizontal book-filters; do
   cp -R "$HERE/../../examples/driver/$f" "$DR/examples/driver/"
   rm -rf "${DR:?}/examples/driver/$f/build"
 done
@@ -3000,6 +3037,7 @@ expect "determinism: a build that exits with 1" 0
 if grep -qx 'exit 1  diagnostics' "$WORK/out"; then ok; else ng "determinism: the exit code of diagnostics"; fi
 if grep -qx 'exit 0  sample' "$WORK/out"; then ok; else ng "determinism: the exit code of sample"; fi
 if grep -qx 'exit 0  functions' "$WORK/out"; then ok; else ng "determinism: the fixture of the functions of .emet (docs/adr/0162)"; fi
+if grep -qx 'exit 0  sample-markdown' "$WORK/out" && grep -qx 'exit 0  complex-horizontal-markdown' "$WORK/out"; then ok; else ng "determinism: the Markdown of sample and complex-horizontal in builds of their own (root ADR 0606)"; fi
 for book in complex-vertical complex-horizontal; do
   if grep -qx "exit 0  $book" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stdout\$" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stderr\$" "$WORK/out"; then ok; else ng "determinism: the book $book (docs/adr/0175)"; fi
   if grep -qE "^[0-9a-f]{64}  $book/build/fonts\$" "$WORK/out"; then ok; else ng "determinism: $book is built with the fonts copied in (docs/adr/0175)"; fi
@@ -3219,13 +3257,15 @@ expect "race-needed: a workflow that is not a file" 2
 # ---------------------------------------------------------------- github-anchors.sh
 # (docs/adr/0235)
 
-# A docs/diagnostics.md of three codes, and headings that are not of a code
-# (another level, more than the code); the fake gh prints $FAKE_HTML, a
-# small HTML of GitHub, and writes its arguments to $WORK/gh.args.
+# docs/diagnostics/ of the rules without a code, 01.md of three codes and
+# headings that are not of a code (another level, more than the code), and
+# e01.md of one E code; the fake gh prints $FAKE_HTML/<file>, a small HTML
+# of GitHub, and adds its arguments to $WORK/gh.args.
 GA=$WORK/github-anchors
-mkdir -p "$GA/root/docs"
-cat >"$GA/root/docs/diagnostics.md" <<'MD'
-# diagnostics
+mkdir -p "$GA/root/docs/diagnostics" "$GA/html"
+printf '# diagnostic のコード\n\n## 節の形\n' >"$GA/root/docs/diagnostics/diagnostics.md"
+cat >"$GA/root/docs/diagnostics/01.md" <<'MD'
+# G01
 
 ## G01001
 
@@ -3241,36 +3281,47 @@ b
 
 ## G01003
 MD
+printf '# E01\n\n## E01100\n\nc\n' >"$GA/root/docs/diagnostics/e01.md"
 cat >"$GA/gh" <<GH
 #!/bin/sh
-printf '%s\n' "\$*" >"$WORK/gh.args"
+printf '%s\n' "\$*" >>"$WORK/gh.args"
 [ -z "\${FAKE_GH_FAIL-}" ] || exit 1
-cat "\$FAKE_HTML"
+file=\${2#*/docs/diagnostics/}
+cat "\$FAKE_HTML/\${file%%\\?*}"
 GH
 chmod +x "$GA/gh"
-ga_html() { # ga_html CODE...: the HTML with the ids of the codes
+ga_html() { # ga_html FILE CODE...: the HTML of FILE with the ids of the codes
+  f=$1
+  shift
   for c in "$@"; do
-    printf '<div class="markdown-heading"><h2 class="heading-element">%s</h2><a id="user-content-%s" class="anchor" href="#%s"></a></div>\n' "$c" "$(printf '%s' "$c" | tr G g)" "$(printf '%s' "$c" | tr G g)"
-  done >"$GA/html"
+    l=$(printf '%s' "$c" | tr GE ge)
+    printf '<div class="markdown-heading"><h2 class="heading-element">%s</h2><a id="user-content-%s" class="anchor" href="#%s"></a></div>\n' "$c" "$l" "$l"
+  done >"$GA/html/$f"
 }
 github_anchors() { GH=$GA/gh FAKE_HTML=$GA/html GOLEM_ROOT=$GA/root GITHUB_REPOSITORY=tett23/golem sh "$HERE/github-anchors.sh" "$@"; }
 SHA_GA=0123456789abcdef0123456789abcdef01234567
 : >"$WORK/in"
-ga_html G01001 G01002 G01003
+ga_html 01.md G01001 G01002 G01003
+ga_html e01.md E01100
+rm -f "$WORK/gh.args"
 run github_anchors "$SHA_GA"
-expect "github-anchors: I2 every code has its id" 0
-if [ "$(cat "$WORK/gh.args" 2>/dev/null)" = "api repos/tett23/golem/contents/docs/diagnostics.md?ref=$SHA_GA -H Accept: application/vnd.github.html" ]; then ok; else ng "github-anchors: the HTML of docs/diagnostics.md of the commit, rendered by GitHub"; fi
-ga_html G01001 G01003
+expect "github-anchors: I2 every code of every file has its id" 0
+printf 'api repos/tett23/golem/contents/docs/diagnostics/%s.md?ref=%s -H Accept: application/vnd.github.html\n' 01 "$SHA_GA" e01 "$SHA_GA" >"$GA/args"
+if cmp -s "$GA/args" "$WORK/gh.args"; then ok; else ng "github-anchors: the HTML of each file with a code of the commit, rendered by GitHub, and not of the rules"; fi
+if grep -q '4 codes' "$WORK/out"; then ok; else ng "github-anchors: counts the codes of every file"; fi
+ga_html 01.md G01001 G01003
 run github_anchors "$SHA_GA"
 expect "github-anchors: I2 a code without its id" 1
-if grep -q 'G01002' "$WORK/err" && ! grep -q 'G01001\|G01003' "$WORK/err"; then ok; else ng "github-anchors: names the code without its id, and only it"; fi
+if grep -q 'G01002' "$WORK/err" && ! grep -q 'G01001\|G01003\|E01100' "$WORK/err"; then ok; else ng "github-anchors: names the code without its id, and only it"; fi
 # ### G01004 and ## G01005（説明） are not headings of a code: their ids
 # are not asked for above
 if ! grep -q 'G01004\|G01005' "$WORK/err"; then ok; else ng "github-anchors: ### G01004 and ## G01005（説明） are not codes"; fi
-: >"$GA/html"
+ga_html 01.md G01001 G01002 G01003
+: >"$GA/html/e01.md"
 run github_anchors "$SHA_GA"
 expect "github-anchors: an HTML without any id (a file over the size GitHub renders)" 1
-ga_html G01001 G01002 G01003
+if grep -q 'E01100' "$WORK/err" && grep -q 'docs/diagnostics/e01.md' "$WORK/err"; then ok; else ng "github-anchors: names the E code and its file"; fi
+ga_html e01.md E01100
 FAKE_GH_FAIL=1 run github_anchors "$SHA_GA"
 expect "github-anchors: a commit the API does not give" 1
 FAKE_GH_FAIL=1 GITHUB_ANCHORS_SKIP_UNREACHABLE=1 run github_anchors "$SHA_GA"
@@ -5439,9 +5490,11 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof/' \
+      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof emet/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
     printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes'
+    # Root ADR 0659 A2 adds the job that builds emet.
+    printf '%s\n' 'emet: changes'
   } | cp_norm
 )
 run cpath --needs
@@ -6094,9 +6147,15 @@ CC=$HERE/testdata/ci-checks
     # the generated module of docs/diagnostics.md is that of golem-evaluate
     # (root ADR 0434)
     sed 's|modules/golem-driver/src/Golem/Driver/Explain/Embedded.hs|modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs|' |
+    # docs/diagnostics.md is split into the documents of docs/diagnostics/,
+    # and the step that checks their generated module is named after them
+    sed 's|- name: Generated modules match VERSION and docs/diagnostics\.md|- name: Generated modules match VERSION and docs/diagnostics/|' |
     # Root ADR 0578 moves the EPUB inputs and their font source paths.
     sed -e 's|working-directory: modules/golem-driver/test/fixtures/|working-directory: examples/driver/|' \
         -e 's|\.\./\.\./\.\./\.\./golem-font/test/fonts/|../../../modules/golem-font/test/fonts/|g' |
+    # Root ADR 0604 moves the built sample plugins into extensions/ (the [p]
+    # keeps this line out of the search of root ADR 0604 I6).
+    sed 's|\$GITHUB_WORKSPACE/[p]lugins/wasm/glossary\.wasm|$GITHUB_WORKSPACE/extensions/glossary.wasm|' |
     # Root ADR 0716 moves the fonts of kanikosen to samples/.
     sed 's|\.\./kanikosen/fonts/|../../../samples/kanikosen/fonts/|g' |
     # root ADR 0470 adds its bundled declaration to the same generated-file
@@ -6107,7 +6166,8 @@ CC=$HERE/testdata/ci-checks
     # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
     sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
   # root ADR 0670 adds the job of the line-breaking proof
-  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof
+  # Root ADR 0659 A2 adds the job that builds emet.
+  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof emet
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
@@ -6118,11 +6178,15 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
 # Root ADR 0500 adds the check of the watchdog of the threaded suites of
 # golem-driver. Root ADR 0523 adds golem-test-support-debug-rts-test, which
-# checks root ADR 0520 I2 on the pull requests.
+# checks root ADR 0520 I2 on the pull requests. Root ADR 0600 adds
+# golem-evaluate-test, which checks its I3 on the pull requests.
 # Golem-pdf ADR 0016 adds the checks of the written print PDFs.
 # Root ADR 0585 adds the shaping test after generating the Japanese locales.
+# Root ADR 0606 adds golem-markdown-test.
 # Root ADR 0687 adds the Markdown parser suite for workspace rename plans.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' "$WORK/out" |
+# Root ADR 0642 adds the TikZ compiler suite.
+# Root ADR 0702 adds the math parser suite.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
@@ -6236,7 +6300,7 @@ expect "root ADR 0457 I4: build-targets: a name of REST_A in no module leaves th
 # I6: the two checks of the generated modules run on tests-rest-a alone,
 # which runs the suites of rest-a and builds peg-hs, on each architecture
 if step_if "name: Generated parser matches the grammar" "if: matrix.tests && matrix.suites == 'rest-a'" &&
-  step_if "name: Generated modules match VERSION and docs/diagnostics.md" "if: matrix.tests && matrix.suites == 'rest-a'"; then ok; else
+  step_if "name: Generated modules match VERSION and docs/diagnostics/" "if: matrix.tests && matrix.suites == 'rest-a'"; then ok; else
   ng "root ADR 0457 I6: ci.yml: the checks of the generated parser and modules run where suites is rest-a"
 fi
 if [ "$(matrix_rows "$CI_YML" | awk '$7 == "rest-a" { print $1, $2, $8 }')" = "ubuntu-24.04 tests-rest-a rest-a
@@ -6959,7 +7023,7 @@ if [ "$(grep -c -F "$fcf" "$HERE/test-only-code-allow.tsv")" = 1 ] &&
   ng "root ADR 0504 I1: test-only-code-allow.tsv has one row of fontCoordinatesFor, decided by root ADR 0504"
 fi
 # root ADR 0503 I1: no src, src-* nor app of modules/ names noFontProvider,
-# but the embedded explanations made from docs/diagnostics.md
+# but the embedded explanations made from docs/diagnostics/*.md
 run git -C "$HERE/../.." grep -n noFontProvider -- 'modules/*/src*/*' 'modules/*/app/*'
 if [ -z "$(grep -v '^[^:]*/Golem/Evaluate/Explain/Embedded\.hs:' "$WORK/out")" ]; then ok; else
   ng "root ADR 0503 I1: no src, src-* nor app of modules/ names noFontProvider but Embedded.hs"
@@ -7357,6 +7421,180 @@ rm "$SM/modules/golem-eval/src/Golem/Eval/File/B.hs"
 run split_modules "$SM"
 expect "root ADR 0497 I3: a module of the .cabal without its source" 1 "root ADR 0497 I3: Golem.Eval.File.B has no source"
 
+# ---------------------------------------------------------------- root ADR 0615
+
+# "module NAME" and "src DIR" of the library stanza of a .cabal; an if or
+# an else line ends the field before it
+vc_fields() {
+  awk '
+    /^[^ \t-]/ { lib = ($1 == "library"); field = ""; next }
+    !lib { next }
+    /^[ \t]*--/ { next }
+    /^[ \t]+(if|else)([ \t]|$)/ { field = ""; next }
+    {
+      line = $0
+      if (match(line, /^[ \t]+[A-Za-z-]+:/)) {
+        name = substr(line, RSTART, RLENGTH); gsub(/[ \t:]/, "", name)
+        field = name; line = substr(line, RSTART + RLENGTH)
+      }
+      n = split(line, w, /[ \t,]+/)
+      for (i = 1; i <= n; i++) {
+        if (w[i] == "") continue
+        if (field == "exposed-modules" || field == "other-modules") print "module " w[i]
+        else if (field == "hs-source-dirs") print "src " w[i]
+      }
+    }' "$1"
+}
+
+# the Golem.Eval. modules a Haskell file imports, one a line, sorted
+vc_imports() {
+  grep -E '^import[[:space:]]+(qualified[[:space:]]+)?Golem\.Eval\.' "$1" |
+    sed -E 's/^import[[:space:]]+(qualified[[:space:]]+)?//; s/[^A-Za-z0-9_.].*$//' | LC_ALL=C sort -u
+}
+
+# vc_check INVARIANT FILE: one line for each import of FILE outside the list
+vc_check() {
+  for vc_i in $(vc_imports "$2"); do
+    case " $vc_list " in
+      *" $vc_i "*) ;;
+      *)
+        echo "root ADR 0615 $1: ${2#"$vc_root"/} imports $vc_i"
+        vc_bad=1
+        ;;
+    esac
+  done
+}
+
+# eval_value_core ROOT: the value core of golem-eval stays fenced (root ADR
+# 0615). Every module of the list is in the library of golem-eval.cabal and
+# has a source (I1); the sources of the list import no other Golem.Eval.
+# module (I2); the sources of every hs-source-dirs of the libraries of
+# golem-emet and golem-plugin, those under an if included, import no
+# Golem.Eval. module outside the list (I3). Each finding is one line on
+# stdout; exit code 1 when there is one (I4).
+eval_value_core() {
+  vc_root=$1 vc_bad=0
+  vc_list="Golem.Eval.Value Golem.Eval.Builtin Golem.Eval.LiteralChecks Golem.Eval.Number Golem.Eval.Functions Golem.Eval.Expr Golem.Eval.Analysis"
+  vc_eval=$vc_root/modules/golem-eval/golem-eval.cabal
+  vc_fields "$vc_eval" >"$WORK/vc-eval"
+  for vc_m in $vc_list; do
+    if ! grep -qxF "module $vc_m" "$WORK/vc-eval"; then
+      echo "root ADR 0615 I1: $vc_m is not in golem-eval.cabal"
+      vc_bad=1
+    fi
+    vc_file=
+    for vc_d in $(awk '$1 == "src" { print $2 }' "$WORK/vc-eval"); do
+      vc_f=$vc_root/modules/golem-eval/$vc_d/$(printf '%s' "$vc_m" | tr . /).hs
+      if [ -f "$vc_f" ]; then vc_file=$vc_f; break; fi
+    done
+    if [ -z "$vc_file" ]; then
+      echo "root ADR 0615 I1: $vc_m has no source"
+      vc_bad=1
+      continue
+    fi
+    vc_check I2 "$vc_file"
+  done
+  for vc_pkg in golem-emet golem-plugin; do
+    vc_cabal=$vc_root/modules/$vc_pkg/$vc_pkg.cabal
+    [ -f "$vc_cabal" ] || continue
+    for vc_d in $(vc_fields "$vc_cabal" | awk '$1 == "src" { print $2 }' | sort -u); do
+      [ -d "$vc_root/modules/$vc_pkg/$vc_d" ] || continue
+      for vc_f in $(find "$vc_root/modules/$vc_pkg/$vc_d" -name '*.hs' | LC_ALL=C sort); do
+        vc_check I3 "$vc_f"
+      done
+    done
+  done
+  return "$vc_bad"
+}
+
+# tests of eval_value_core (root ADR 0615): the repository, then a fixture
+# with the seven modules of the value core, four modules outside it,
+# golem-emet (a library and a test suite) and golem-plugin (a
+# library with a directory under a flag)
+: >"$WORK/in"
+run eval_value_core "$HERE/../.."
+expect "root ADR 0615 I1, I2, I3, I4: the repository keeps the value core fenced" 0 ""
+VC=$WORK/value-core
+vc_core="Golem.Eval.Value Golem.Eval.Builtin Golem.Eval.LiteralChecks Golem.Eval.Number Golem.Eval.Functions Golem.Eval.Expr Golem.Eval.Analysis"
+vc_cabal() { # MODULES: the .cabal of golem-eval with MODULES in its library
+  {
+    printf 'cabal-version: 3.0\nname:          golem-eval\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:\n'
+    for m in $1; do printf '    %s\n' "$m"; done
+    printf '  other-modules:    Golem.Eval.Settings\n  build-depends:    base\n\ntest-suite golem-eval-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n'
+  } >"$VC/modules/golem-eval/golem-eval.cabal"
+}
+vc_module() { # DIR MODULE IMPORTS...: a source of MODULE under DIR
+  vc_dir=$1 vc_m=$2
+  shift 2
+  vc_file=$vc_dir/$(printf '%s' "$vc_m" | tr . /).hs
+  mkdir -p "$(dirname "$vc_file")"
+  {
+    printf 'module %s (x) where\n\n' "$vc_m"
+    for i in "$@"; do printf '%s\n' "$i"; done
+    printf '\nx :: Int\nx = 1\n'
+  } >"$vc_file"
+}
+vc_fixture() {
+  rm -rf "$VC"
+  mkdir -p "$VC/modules/golem-eval" "$VC/modules/golem-emet" "$VC/modules/golem-plugin"
+  vc_cabal "$vc_core Golem.Eval.File.Context Golem.Eval.File.Block Golem.Eval.PdfStatic"
+  for m in $vc_core; do vc_module "$VC/modules/golem-eval/src" "$m" 'import Data.Text (Text)'; done
+  vc_module "$VC/modules/golem-eval/src" Golem.Eval.Expr 'import Golem.Eval.Value' 'import qualified Golem.Eval.Number as N' 'import Golem.Eval.Builtin qualified as B'
+  for m in Golem.Eval.File.Context Golem.Eval.File.Block Golem.Eval.PdfStatic Golem.Eval.Settings; do
+    vc_module "$VC/modules/golem-eval/src" "$m" 'import Golem.Eval.Expr'
+  done
+  printf 'cabal-version: 3.0\nname:          golem-emet\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:  Golem.Emet\n  build-depends:    golem-eval\n\ntest-suite golem-emet-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n' >"$VC/modules/golem-emet/golem-emet.cabal"
+  vc_module "$VC/modules/golem-emet/src" Golem.Emet 'import Golem.Eval.Expr (evalExpr)' 'import qualified Golem.Eval.Functions'
+  vc_module "$VC/modules/golem-emet/test" Main 'import Golem.Eval.Analysis'
+  printf 'cabal-version: 3.0\nname:          golem-plugin\n\nflag wasm\n  default: False\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:  Golem.Plugin\n                    Golem.Plugin.Lock\n  build-depends:    golem-eval\n  if flag(wasm)\n    hs-source-dirs: wasm\n    other-modules:  Golem.Plugin.Wasm\n  else\n    cpp-options:    -DNO_WASM\n\ntest-suite golem-plugin-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n' >"$VC/modules/golem-plugin/golem-plugin.cabal"
+  vc_module "$VC/modules/golem-plugin/src" Golem.Plugin 'import Golem.Eval.Value (Value (..))'
+  vc_module "$VC/modules/golem-plugin/src" Golem.Plugin.Lock
+  vc_module "$VC/modules/golem-plugin/wasm" Golem.Plugin.Wasm 'import Golem.Eval.Number'
+}
+vc_fixture
+run eval_value_core "$VC"
+expect "root ADR 0615 I1, I2, I3, I4: a fixture whose value core is fenced" 0 ""
+vc_fixture
+vc_module "$VC/modules/golem-emet/src" Golem.Emet
+vc_module "$VC/modules/golem-plugin/src" Golem.Plugin
+vc_module "$VC/modules/golem-plugin/wasm" Golem.Plugin.Wasm
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: golem-emet and golem-plugin import no Golem.Eval module" 0 ""
+vc_fixture
+vc_module "$VC/modules/golem-eval/src" Golem.Eval.Value 'import Golem.Eval.File.Context (Ctx)'
+run eval_value_core "$VC"
+expect "root ADR 0615 I2, I4: Golem.Eval.Value imports Golem.Eval.File.Context" 1 "root ADR 0615 I2: modules/golem-eval/src/Golem/Eval/Value.hs imports Golem.Eval.File.Context"
+vc_fixture
+vc_module "$VC/modules/golem-eval/src" Golem.Eval.Expr 'import Golem.Eval.Value' 'import qualified Golem.Eval.Settings as S'
+run eval_value_core "$VC"
+expect "root ADR 0615 I2, I4: Golem.Eval.Expr imports qualified Golem.Eval.Settings" 1 "root ADR 0615 I2: modules/golem-eval/src/Golem/Eval/Expr.hs imports Golem.Eval.Settings"
+vc_fixture
+vc_module "$VC/modules/golem-emet/src" Golem.Emet 'import Golem.Eval.File.Block qualified'
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: golem-emet imports Golem.Eval.File.Block qualified after the name" 1 "root ADR 0615 I3: modules/golem-emet/src/Golem/Emet.hs imports Golem.Eval.File.Block"
+vc_fixture
+vc_module "$VC/modules/golem-plugin/wasm" Golem.Plugin.Wasm 'import Golem.Eval.PdfStatic'
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: a source directory of golem-plugin under a flag imports Golem.Eval.PdfStatic" 1 "root ADR 0615 I3: modules/golem-plugin/wasm/Golem/Plugin/Wasm.hs imports Golem.Eval.PdfStatic"
+vc_fixture
+vc_cabal "Golem.Eval.Value Golem.Eval.Builtin Golem.Eval.LiteralChecks Golem.Eval.Number Golem.Eval.Functions Golem.Eval.Expr Golem.Eval.File.Context Golem.Eval.File.Block Golem.Eval.PdfStatic"
+run eval_value_core "$VC"
+expect "root ADR 0615 I1, I4: Golem.Eval.Analysis is only taken out of the .cabal" 1 "root ADR 0615 I1: Golem.Eval.Analysis is not in golem-eval.cabal"
+vc_fixture
+rm "$VC/modules/golem-eval/src/Golem/Eval/Analysis.hs"
+run eval_value_core "$VC"
+expect "root ADR 0615 I1, I4: only the source of Golem.Eval.Analysis is removed" 1 "root ADR 0615 I1: Golem.Eval.Analysis has no source"
+vc_fixture
+vc_module "$VC/modules/golem-eval/src" Golem.Eval.Value 'import Golem.Eval.File.Context (Ctx)'
+vc_module "$VC/modules/golem-emet/src" Golem.Emet 'import Golem.Eval.File.Block qualified'
+run eval_value_core "$VC"
+expect "root ADR 0615 I2, I3, I4: one finding of I2 and one of I3" 1 "root ADR 0615 I2: modules/golem-eval/src/Golem/Eval/Value.hs imports Golem.Eval.File.Context
+root ADR 0615 I3: modules/golem-emet/src/Golem/Emet.hs imports Golem.Eval.File.Block"
+vc_fixture
+vc_module "$VC/modules/golem-emet/test" Main 'import Golem.Eval.File.Context'
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: a test of golem-emet imports Golem.Eval.File.Context" 0 ""
+
 # ---------------------------------------------------------------- root ADR 0521
 # golem-cli-test and golem-driver-pdf-test run their whole tree one test at
 # a time, under the watchdog, as golem-emet-test does (root ADR 0207)
@@ -7600,6 +7838,51 @@ else ok; fi
 if grep -q 'SUITE_TIMEOUT' "$D705/ci.yml"; then ok; else
   ng "root_adr0705_i2_pr_timeout: a ci.yml that passes SUITE_TIMEOUT fails the check"
 fi
+
+# root ADR 0604: the samples of Emet and the plugins are in extensions/.
+# I6: no path points at the old functions/ and plugins/ of the root; the
+# records that are never changed (ADRs, audits, benchmarks, CI timings and
+# testdata) and the test plugins of golem-plugin keep theirs. A path of a
+# project (its functions/ or plugins/) is not one of them: the patterns
+# name the files of the old directories, the paths from the root and the
+# links to them. The [p] and [f] keep this file out of its own search.
+R604=$HERE/../..
+if git -C "$R604" grep -nE \
+  -e '(^|[^A-Za-z0-9_-])[p]lugins/(wasm|target|auto-tcy|bar-chart|first-ruby|glossary|kansuji|lookup|sou-ruby|tsv-table|ruby-common|golem-plugin-sdk)([/ "'"'"'`)]|$)' \
+  -e '(^|[^A-Za-z0-9_-])[p]lugins/(build\.sh|rustc-wrapper(-test)?\.sh|Cargo\.(toml|lock)|rust-toolchain\.toml)' \
+  -e '[f]unctions/README' \
+  -e '(\.\./|\]\(\./|\$[A-Za-z_{}]+/|"\.\." </> "\.\." </> ")"?([p]lugins|[f]unctions)([/"]|$)' \
+  -e 'working-directory: *([p]lugins|[f]unctions) *$' \
+  -e '/(blob|tree)/main/([p]lugins|[f]unctions)(/|$)' \
+  -- . ':!docs/adr' ':!docs/*/adr' ':!docs/audits' ':!docs/audit' ':!docs/benchmarks' ':!docs/benchmark' ':!docs/ci-timings' ':!scripts/ci/testdata' ':!modules/golem-plugin/test/plugins' >"$WORK/out" 2>"$WORK/err"; then
+  ng "root ADR 0604 I6: no path points at functions/ or plugins/ of the root"
+else ok; fi
+if [ -z "$(git -C "$R604" ls-files -- functions plugins)" ]; then ok; else
+  ng "root ADR 0604 I6: functions/ and plugins/ of the root are gone"
+fi
+: >"$WORK/out"; : >"$WORK/err"
+# I7: the two READMEs have the same levels of headings in the same order,
+# and the list of samples (the second section of level 2) of each names
+# every .emet and .wasm at the top of extensions/
+E604=$R604/extensions
+heading_levels() { awk '/^```/ { code = !code; next } !code && /^#+ / { match($0, /^#+/); print RLENGTH }' "$1"; }
+if [ -f "$E604/README.md" ] && [ -f "$E604/README.en.md" ] &&
+  [ "$(heading_levels "$E604/README.md")" = "$(heading_levels "$E604/README.en.md")" ] &&
+  [ -n "$(heading_levels "$E604/README.md")" ]; then ok; else
+  ng "root ADR 0604 I7: README.md and README.en.md of extensions/ have the same headings"
+fi
+sample_list() { awk '/^```/ { code = !code } !code && /^## / { n++ } n == 2' "$1"; }
+for readme in README.md README.en.md; do
+  missing=
+  for f in "$E604"/*.emet "$E604"/*.wasm; do
+    [ -e "$f" ] || continue
+    name=$(basename "$f")
+    sample_list "$E604/$readme" | grep -qF "\`$name\`" || missing="$missing $name"
+  done
+  if [ -f "$E604/README.md" ] && [ -z "$missing" ] && ls "$E604"/*.wasm >/dev/null 2>&1; then ok; else
+    ng "root ADR 0604 I7: the list of samples of extensions/$readme names every .emet and .wasm (missing:$missing)"
+  fi
+done
 
 # ---------------------------------------------------------------- x4-ledger.sh
 # golem-pdf ADR 0017 A1: the rule ledger is closed, the clause-rule index has

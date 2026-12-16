@@ -38,4 +38,5 @@ bundledBibliographyDeclaration fid name = traverse readSource (bundledBibliograp
       style <- parseStyle fid copied
       case Map.lookup "bundled-copy" (bibStyles (stBibliography style)) of
         Just declaration -> pure declaration
-        Nothing -> Left [diagnostic "G03006" Error (mkSpan fid 0 0) ("同梱の参考文献スタイルに名前の表がありません: " <> name)]
+        -- a missing item, as the other items a declaration lacks (G03166, root ADR 0547)
+        Nothing -> Left [diagnostic "G03166" Error (mkSpan fid 0 0) ("同梱の参考文献スタイルに名前の表がありません: " <> name)]

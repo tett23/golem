@@ -17,7 +17,8 @@ The outlines are read with exact numbers: the operands are integers or
 16.16 fixed numbers, and only the operators that keep them exact are run
 (the path, hint and subroutine operators, and the arithmetic of add, sub,
 neg, abs and the stack). A glyph whose outline needs div, mul, sqrt or
-random cannot be written again exactly, and is a 'CidKeyedUnreadable'.
+random cannot be written again exactly, and is a 'CidKeyedUnreadable' when
+the glyph is used (golem-pdf ADR 0020).
 -}
 module Golem.Font.CidKeyed
   ( CidKeyedError (..),
@@ -31,6 +32,8 @@ import Control.Monad (unless, when)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.IntSet (IntSet)
+import Data.IntSet qualified as IntSet
 import Data.List (elemIndex)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -42,7 +45,7 @@ import Golem.Font.Cff (sidGlyph, standardEncoding)
 data CidKeyedError
   = -- | the table cannot be read as a CFF table
     CidKeyedMalformed
-  | -- | the glyph's seac names a base or an accent glyph the font has not (G08135)
+  | -- | the seac of a glyph used names a base or an accent glyph the font has not (G08115, golem-pdf ADR 0020)
     CidKeyedMissingComponent !Int
   | -- | the outline of the glyph's seac cannot be read exactly
     CidKeyedUnreadable !Int
@@ -629,12 +632,14 @@ standardStrings :: Int
 standardStrings = 391
 
 {- | The table made CID-keyed (golem-pdf ADR 0019); a CID-keyed table as it
-is. The glyphs whose seac names a glyph the font has not are each a
+is. Of the glyphs used, given with .notdef always among them (golem-pdf ADR
+0020), those whose seac names a glyph the font has not are each a
 'CidKeyedMissingComponent', in the order of their numbers, before any other
-error.
+error. A glyph not used whose seac names a glyph the font has not, or
+cannot be read, is written as a CharString of length 0.
 -}
-cidKeyedCff :: ByteString -> Either [CidKeyedError] ByteString
-cidKeyedCff t = do
+cidKeyedCff :: IntSet -> ByteString -> Either [CidKeyedError] ByteString
+cidKeyedCff usedGlyphs t = do
   parts <- maybe (Left [CidKeyedMalformed]) Right (readParts t)
   if isJust (lookup 1230 (pTop parts))
     then Right t
@@ -646,11 +651,17 @@ cidKeyedCff t = do
           rewritten = [(g, oSeac <$> runGlyph font g) | g <- glyphs]
           seacGlyphs = [g | (g, Right (Just _)) <- rewritten]
           flattened = [(g, glyphContours font g) | g <- seacGlyphs]
-          missing = [CidKeyedMissingComponent g | (g, Left Missing) <- flattened]
-          unreadable = [CidKeyedUnreadable g | (g, Left Unreadable) <- flattened]
+          isUsed g = g == 0 || IntSet.member g usedGlyphs
+          missing = [CidKeyedMissingComponent g | (g, Left Missing) <- flattened, isUsed g]
+          unreadable = [CidKeyedUnreadable g | (g, Left Unreadable) <- flattened, isUsed g]
+          -- a glyph not used that cannot be written again is written empty (golem-pdf ADR 0020)
+          rewrite g = \case
+            Right (w, cs, _) | Just b <- encodeOutline w cs -> Right (g, b)
+            _ | isUsed g -> Left [CidKeyedUnreadable g]
+            _ -> Right (g, BS.empty)
       unless (null missing) (Left missing)
       unless (null unreadable) (Left unreadable)
-      replaced <- mapM (\(g, r) -> either (const (Left [CidKeyedUnreadable g])) (\(w, cs, _) -> maybe (Left [CidKeyedUnreadable g]) (\b -> Right (g, b)) (encodeOutline w cs)) r) flattened
+      replaced <- mapM (uncurry rewrite) flattened
       let replacements = Map.fromList replaced
           charStrings = [Map.findWithDefault cs g replacements | (g, cs) <- zip glyphs (fCharStrings font)]
       Right (assemble parts charStrings)

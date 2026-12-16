@@ -19,9 +19,9 @@ import Data.Bifunctor (first)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
-import Data.Text (Text)
 import Golem.Assemble (NoteChannelKind (..), NoteCitationContext (..))
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord, formatBibliographyCitationMark)
+import Golem.Assemble.BibliographyRecords (BibliographyProblem)
 import Golem.Bibliography.Style (BibliographyStyle)
 import Golem.Doc.Citation (CitePiece, citationCount, citationOffsets)
 import Golem.Doc.IR
@@ -44,7 +44,7 @@ The first resolver or formatter error retains its structural occurrence;
 no partial table is returned. This pass neither generates notes nor chooses
 between note channels, and it does not connect the normal CLI's note mode.
 -}
-formatBibliographyNoteCitations :: BibliographyStyle d -> (NoteCitationOccurrence -> Int -> CiteItem () -> Either Text (BibliographyCitationRecord d)) -> [Document] -> Either (NoteCitationOccurrence, Text) (Map.Map NoteCitationContext (SrcSpan, [CiteItem ()], [CitePiece]))
+formatBibliographyNoteCitations :: BibliographyStyle d -> (NoteCitationOccurrence -> Int -> CiteItem () -> Either BibliographyProblem (BibliographyCitationRecord d)) -> [Document] -> Either (NoteCitationOccurrence, BibliographyProblem) (Map.Map NoteCitationContext (SrcSpan, [CiteItem ()], [CitePiece]))
 formatBibliographyNoteCitations global resolve documents = Map.fromList <$> traverse format (bibliographyNoteCitations documents)
   where
     format occurrence = first (occurrence,) $ do
@@ -76,8 +76,10 @@ bibliographyNoteCitations documents =
       Kenten _ _ xs -> notesInlines xs
       Color _ _ xs -> notesInlines xs
       CharStyle _ _ xs -> notesInlines xs
-      OpenTypeFeatures _ _ xs -> notesInlines xs
+      OpenTypeFeatures _ _ _ xs -> notesInlines xs
       FontAxes _ _ _ xs -> notesInlines xs
+      FontFallback _ _ xs -> notesInlines xs
+      Outlined _ xs -> notesInlines xs
       Link _ _ xs -> notesInlines xs
       Lang _ _ xs -> notesInlines xs
       Resolved _ _ _ xs -> notesInlines xs
@@ -104,6 +106,7 @@ blockLists = concatMap (bodyLists . blockBody)
       FigureBlock figure -> blockLists (figCaption figure)
       FrameBlock _ blocks -> blockLists blocks
       QuoteBlock blocks -> blockLists blocks
+      TheoremBlock _ _ xs -> [xs]
       _ -> []
 
 citationsInlines :: [InlineF r] -> [(SrcSpan, [CiteItem ()])]
@@ -116,8 +119,10 @@ citationsInlines = concatMap citation
       Kenten _ _ xs -> citationsInlines xs
       Color _ _ xs -> citationsInlines xs
       CharStyle _ _ xs -> citationsInlines xs
-      OpenTypeFeatures _ _ xs -> citationsInlines xs
+      OpenTypeFeatures _ _ _ xs -> citationsInlines xs
       FontAxes _ _ _ xs -> citationsInlines xs
+      FontFallback _ _ xs -> citationsInlines xs
+      Outlined _ xs -> citationsInlines xs
       Link _ _ xs -> citationsInlines xs
       Lang _ _ xs -> citationsInlines xs
       Resolved _ _ _ xs -> citationsInlines xs

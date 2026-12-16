@@ -12,11 +12,11 @@
 # ADRs cannot change and are never checked.
 #
 # The profiles in tools/textlint/config/:
-#   docs         docs/**/*.md but the ADRs, docs/diagnostics.md and the
+#   docs         docs/**/*.md but the ADRs, docs/diagnostics/*.md and the
 #                records (docs/audit/, docs/audits/, docs/benchmark/,
 #                docs/benchmarks/, docs/ci-timings/); README.md;
-#                CONTRIBUTING.md; functions/README.md
-#   diagnostics  docs/diagnostics.md
+#                CONTRIBUTING.md; extensions/README.md
+#   diagnostics  docs/diagnostics/*.md
 #   adr          the ADRs added since BASE
 #   manual       manual/**/*.gm
 #   manual-dev   manual-dev/**/*.gm
@@ -100,10 +100,10 @@ RECORDS='^docs/(audit|audits|benchmark|benchmarks|ci-timings)/'
 ADR='(^|/)adr/'
 
 # shellcheck disable=SC2046
-each docs $(git ls-files -- 'docs/*.md' README.md CONTRIBUTING.md functions/README.md |
-  grep -v -E "$RECORDS|$ADR|^docs/diagnostics\.md$")
+each docs $(git ls-files -- 'docs/*.md' README.md CONTRIBUTING.md extensions/README.md |
+  grep -v -E "$RECORDS|$ADR|^docs/diagnostics/")
 # shellcheck disable=SC2046
-each diagnostics $(git ls-files -- docs/diagnostics.md)
+each diagnostics $(git ls-files -- 'docs/diagnostics/*.md')
 
 BASE=${1-}
 if [ -z "$BASE" ]; then
@@ -146,8 +146,19 @@ if [ "$key" != - ] && grep -q -x -F -e "$key" "$OUT/cache"; then
   echo "$key" >"$OUT/$n.clean"
   exit 0
 fi
-# shellcheck disable=SC2086
-if "$TEXTLINT" --config "$TOOL/config/$profile.js" ${TEXTLINT_ARGS-} "$@" >"$OUT/$n" 2>&1; then
+# The status line of an ADR is the syntax of adr-guard (superseded [...]
+# with its JSON), not a sentence: an ADR is checked with that line read as
+# "Status: proposed", which keeps the line numbers. --fix reads the file.
+lint() {
+  if [ "$profile" = adr ] && [ $# -eq 1 ] && [ -z "${TEXTLINT_ARGS-}" ]; then
+    sed "s/^Status: .*/Status: proposed/" "$1" |
+      "$TEXTLINT" --config "$TOOL/config/$profile.js" --stdin --stdin-filename "$1"
+  else
+    # shellcheck disable=SC2086
+    "$TEXTLINT" --config "$TOOL/config/$profile.js" ${TEXTLINT_ARGS-} "$@"
+  fi
+}
+if lint "$@" >"$OUT/$n" 2>&1; then
   if [ "$key" != - ] && [ ! -s "$OUT/$n" ]; then
     echo "$key" >"$OUT/$n.clean"
   fi

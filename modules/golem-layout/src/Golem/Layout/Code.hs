@@ -25,7 +25,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Layout.Japanese (isExtending)
 import Golem.Length (Sp (..))
-import Golem.Unicode.CharClass (CharClass (..), charClass)
+import Golem.Unicode.CharClass (charClass, isLatinClass)
 
 -- | A part of a line of code: a space, a tab, or a cluster of glyphs with its advance.
 data CodeAtom
@@ -51,7 +51,7 @@ glyphs (golem-driver ADR 0023): the runs of each token are shaped apart.
 codeAtomsColored :: (Bool -> Text -> [(Text, Sp)]) -> [(Maybe Text, Text)] -> [CodeAtom]
 codeAtomsColored shape = concatMap (\(col, t) -> concatMap (atoms col) (T.groupBy sameRun t))
   where
-    latin c = charClass c == Western
+    latin c = isLatinClass (charClass c)
     blank c = c == ' ' || c == '\t'
     sameRun a b
       | blank a || blank b = False

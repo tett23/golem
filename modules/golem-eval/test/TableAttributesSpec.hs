@@ -55,9 +55,9 @@ tests =
         (map tableWidths . fst . run ctx) "@column-widths 30%\n| a | b |\n|---|---|\n| 1 | 2 |\n" @?= [[ColumnPercent 30, ColumnPercent 30]]
         (map tableWidths . fst . run ctx) "@column-widths 2.5zw auto\n| a | b |\n|---|---|\n| 1 | 2 |\n" @?= [[ColumnZw 2.5, ColumnAuto]]
         (map (map isAbs . tableWidths) . fst . run ctx) "@column-widths 10mm 72pt\n| a | b |\n|---|---|\n| 1 | 2 |\n" @?= [[True, True]],
-      testCase "G02135 at each value of @column-widths that is not a width, and every column auto" $ do
-        first (map tableWidths) (run ctx "@column-widths wide 0zw\n| a | b |\n|---|---|\n| 1 | 2 |\n") @?= ([[]], ["G02135", "G02135"])
-        snd (run ctx "@column-widths [= 3] auto\n| a | b |\n|---|---|\n| 1 | 2 |\n") @?= ["G02135"],
+      testCase "G02135 at each value of @column-widths that is not a width, G02177 at 0, G02116 at an expression, and every column auto (root ADR 0547)" $ do
+        first (map tableWidths) (run ctx "@column-widths wide 0zw\n| a | b |\n|---|---|\n| 1 | 2 |\n") @?= ([[]], ["G02135", "G02177"])
+        snd (run ctx "@column-widths [= 3] auto\n| a | b |\n|---|---|\n| 1 | 2 |\n") @?= ["G02116"],
       testCase "G02136 when the values are neither one nor as many as the columns" $
         mapM_
           (\ws -> first (map tableWidths) (run ctx ("@column-widths " <> ws <> "\n| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n")) @?= ([[]], ["G02136"]))
@@ -66,8 +66,8 @@ tests =
         snd (run ctx "@column-widths auto\n本文\n") @?= ["G02013"],
       testCase "@nonumber on a table without a caption is G02134, and the table has no nonumber" $
         mapM_ (\src -> first (map tableNoNumber) (run ctx src) @?= ([False], ["G02134"])) (both "@nonumber\n"),
-      testCase "@caption without text is G02069" $
-        snd (run ctx "@caption\n| a |\n|---|\n| 1 |\n") @?= ["G02069"],
+      testCase "@caption without text is G02170 (root ADR 0547)" $
+        snd (run ctx "@caption\n| a |\n|---|\n| 1 |\n") @?= ["G02170"],
       testCase "an undefined table style is G02318, and the cells have the built-in paragraph style" $
         first (map tableStyle) (run ctx "@style nothing\n| a |\n|---|\n| 1 |\n") @?= ([Nothing], ["G02318"]),
       testCase "in the line style the attributes go to the whole table" $ do

@@ -46,17 +46,17 @@ tests =
       testCase "a string of an expression" $ do
         inlinesOf "[link [= \"https://example.com/\"]: 例]\n" @?= [[Link z "https://example.com/" [Text z "例"]]]
         inlinesOf "@set site = \"https://example.com/\"\n\n[link [= site]: 例]\n" @?= [[Link z "https://example.com/" [Text z "例"]]],
-      testCase "G02124: a URL written without quotes tells to quote it" $ do
-        msgs "[link https://example.com/: 例]\n" @?= [("G02124", "link の引数が誤っています。URL は \"https://...\" のように引用符で囲みます")]
+      testCase "G02176: a URL written without quotes tells to quote it (root ADR 0547)" $ do
+        msgs "[link https://example.com/: 例]\n" @?= [("G02176", "link の URL は文字列で書きます。URL は \"https://...\" のように引用符で囲みます")]
         inlinesOf "[link https://example.com/: 例]\n" @?= [[]],
-      testCase "G02124: no URL, two, a keyword argument, a URL that is not a string" $ do
+      testCase "G02124: no URL, two, a keyword argument; G02176: a URL that is not a string (root ADR 0547)" $ do
         msgs "[link]\n" @?= [wrongArgs]
         msgs "[link: 例]\n" @?= [wrongArgs]
         msgs "[link \"https://a.example/\" \"https://b.example/\": 例]\n" @?= [wrongArgs]
         msgs "[link \"https://example.com/\" title=x: 例]\n" @?= [wrongArgs]
-        msgs "[link 3: 例]\n" @?= [wrongArgs]
-        msgs "[link [= 3]: 例]\n" @?= [wrongArgs]
-        msgs "[link example: 例]\n" @?= [wrongArgs],
+        msgs "[link 3: 例]\n" @?= [("G02176", "link の URL は文字列で書きます")]
+        msgs "[link [= 3]: 例]\n" @?= [("G02176", "link の URL は文字列で書きます")]
+        msgs "[link example: 例]\n" @?= [("G02176", "link の URL は文字列で書きます")],
       testCase "G02038: two prose slots" $
         msgs "[link \"https://example.com/\": a | b]\n" @?= [("G02038", "link の散文スロットは一つまでです")],
       testCase "G02125: the form of a URL" $ do

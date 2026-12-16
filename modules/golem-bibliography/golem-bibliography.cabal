@@ -39,7 +39,7 @@ test-suite golem-bibliography-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    BibliographySpec BibliographyFormatsSpec BibliographyNamesSpec CslSpec CslRecordSpec
+  other-modules:    BibliographySpec Bibliography0626Spec BibliographyFormatsSpec BibliographyNamesSpec CslSpec CslRecordSpec
   build-depends:
     , aeson
     , base
@@ -48,8 +48,10 @@ test-suite golem-bibliography-test
     , golem-bibliography
     , golem-numerals
     , golem-test-support
+    , hedgehog       >=1.4 && <1.6
     , scientific
     , tasty          >=1.4 && <1.6
+    , tasty-hedgehog >=1.4 && <1.5
     , tasty-hunit    >=0.10 && <0.11
     , text
   default-language: GHC2021

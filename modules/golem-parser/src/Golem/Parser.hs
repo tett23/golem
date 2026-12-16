@@ -5,6 +5,9 @@ module Golem.Parser
   ( parse,
     parseFile,
     parseAst,
+    ParserOptions (..),
+    defaultParserOptions,
+    parseAstWith,
     commentBoundaryInfos,
     labelCode,
   )
@@ -17,11 +20,11 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser.AST (File)
+import Golem.Parser.AST (Block (..), DefGroup (..), File (..), Inline (..), Located (..))
 import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
-import Golem.Parser.Lower (lower)
+import Golem.Parser.Lower (concealedSpans, lower)
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
 import Peg.Runtime (SyntaxError (..))
@@ -50,7 +53,9 @@ parse fid src =
           || ( diagCode d `elem` [DiagnosticCode "G01010", DiagnosticCode "G01017", DiagnosticCode "G01020"]
                  && any (spanContains (diagSpan d) . diagSpan) recovered
              )
-   in (cst, sortOn (spanStart . diagSpan) (filter (not . covered) (map (syntaxErrorDiagnostic fid) errs) <> extra))
+      hidden = [s | T.isInfixOf "[hide" src || T.isInfixOf "@hide" src, s <- concealedSpans fid cst]
+      visible d = not (any (\s -> spanStart s <= spanStart (diagSpan d) && spanStart (diagSpan d) < spanEnd s) hidden)
+   in (cst, sortOn (spanStart . diagSpan) (filter visible (filter (not . covered) (map (syntaxErrorDiagnostic fid) errs) <> extra)))
 
 {- | The diagnostics of the blocks between ::: lines (root ADR 0459), at
 the line that opens: G01030 without the line that closes. G01031 is
@@ -163,11 +168,130 @@ recoverExpressionComments fid = walk False 0
       let line = T.dropWhile (`elem` [' ', '\t']) t
        in "@set " `T.isPrefixOf` line || "@set\t" `T.isPrefixOf` line
 
--- | Parse and lower to the AST in one step.
+-- | Options controlling optional syntax extensions in the parser (root ADR 0703).
+newtype ParserOptions = ParserOptions
+  { poMath :: Bool
+  }
+  deriving stock (Eq, Ord, Show)
+
+defaultParserOptions :: ParserOptions
+defaultParserOptions = ParserOptions {poMath = False}
+
+-- | Parse and lower to the AST in one step (built-in math disabled).
 parseAst :: FileId -> Text -> (File, Node, [Diagnostic])
-parseAst fid src =
+parseAst = parseAstWith defaultParserOptions
+
+-- | Parse and lower to the AST with explicit syntax options (root ADR 0703).
+parseAstWith :: ParserOptions -> FileId -> Text -> (File, Node, [Diagnostic])
+parseAstWith opts fid src =
   let (cst, ds) = parse fid src
-   in (lower fid cst, cst, ds)
+      ast0 = lower fid cst
+   in if poMath opts
+        then
+          let (ast1, mathDs) = enableMathInAst fid ast0
+           in (ast1, cst, ds <> mathDs)
+        else (ast0, cst, ds)
+
+enableMathInAst :: FileId -> File -> (File, [Diagnostic])
+enableMathInAst fid (File f bs) =
+  let (bs', ds) = mapMBlocks bs
+   in (File f bs', ds)
+  where
+    mapMBlocks = foldMList goBlock
+    goBlock (Located sp b) = case b of
+      Paragraph is -> (\(is', ds) -> (Located sp (Paragraph is'), ds)) (splitMathInlines is)
+      Heading lvl is -> (\(is', ds) -> (Located sp (Heading lvl is'), ds)) (splitMathInlines is)
+      BulletList items -> (\(items', ds) -> (Located sp (BulletList items'), ds)) (foldMList mapMBlocks items)
+      OrderedList items -> (\(items', ds) -> (Located sp (OrderedList items'), ds)) (foldMList mapMBlocks items)
+      DefList gs -> (\(gs', ds) -> (Located sp (DefList gs'), ds)) (foldMList goDefGroup gs)
+      Table al h rows ->
+        let (h', ds1) = foldMList splitMathInlines h
+            (rows', ds2) = foldMList (foldMList splitMathInlines) rows
+         in (Located sp (Table al h' rows'), ds1 <> ds2)
+      BlockCommand name args body ->
+        (\(body', ds) -> (Located sp (BlockCommand name args body'), ds)) (mapMBlocks body)
+      Attributed attrs body ->
+        let (attrs', ds1) = mapMBlocks attrs
+            (body', ds2) = case body of
+              Nothing -> (Nothing, [])
+              Just blk -> let (blk', ds) = goBlock blk in (Just blk', ds)
+         in (Located sp (Attributed attrs' body'), ds1 <> ds2)
+      Fenced closed body -> (\(body', ds) -> (Located sp (Fenced closed body'), ds)) (mapMBlocks body)
+      Quoted body -> (\(body', ds) -> (Located sp (Quoted body'), ds)) (mapMBlocks body)
+      ProseFence body -> (\(body', ds) -> (Located sp (ProseFence body'), ds)) (mapMBlocks body)
+      _ -> (Located sp b, [])
+    goDefGroup (DefGroup ts ds) =
+      let (ts', d1) = foldMList splitMathInlines ts
+          (ds', d2) = foldMList mapMBlocks ds
+       in (DefGroup ts' ds', d1 <> d2)
+
+    foldMList step xs =
+      let pairs = map step xs
+       in (map fst pairs, concatMap snd pairs)
+
+    splitMathInlines :: [Located Inline] -> ([Located Inline], [Diagnostic])
+    splitMathInlines [] = ([], [])
+    splitMathInlines (x@(Located sp inl) : rest) = case inl of
+      Command name@(Located _ cmdName) args slots
+        | cmdName `elem` ["code", "url", "href", "cid", "vs", "raw", "include"] ->
+            let (rest', ds) = splitMathInlines rest
+             in (x : rest', ds)
+        | cmdName `elem` ["ruby", "index"] ->
+            case slots of
+              s1 : sRest ->
+                let (s1', ds1) = splitMathInlines s1
+                    (rest', ds2) = splitMathInlines rest
+                 in (Located sp (Command name args (s1' : sRest)) : rest', ds1 <> ds2)
+              [] ->
+                let (rest', ds) = splitMathInlines rest
+                 in (x : rest', ds)
+        | otherwise ->
+            let (slots', ds1) = foldMList splitMathInlines slots
+                (rest', ds2) = splitMathInlines rest
+             in (Located sp (Command name args slots') : rest', ds1 <> ds2)
+      Text t
+        | T.any (== '$') t ->
+            let (before, afterDollar) = T.breakOn "$" t
+                beforeBytes = BS.length (TE.encodeUtf8 before)
+                openOff = spanStart sp + beforeBytes
+                afterText = T.drop 1 afterDollar
+                afterSpan = mkSpan fid (openOff + 1) (spanEnd sp)
+                beforeNode = [Located (mkSpan fid (spanStart sp) openOff) (Text before) | not (T.null before)]
+                (resNodes, ds1, remaining) = collectMath openOff (Located afterSpan (Text afterText) : rest)
+                (rest', ds2) = splitMathInlines remaining
+             in (beforeNode <> resNodes <> rest', ds1 <> ds2)
+      _ ->
+        let (rest', ds) = splitMathInlines rest
+         in (x : rest', ds)
+
+    collectMath :: Int -> [Located Inline] -> ([Located Inline], [Diagnostic], [Located Inline])
+    collectMath openOff = go ""
+      where
+        go acc [] =
+          let errSp = mkSpan fid openOff (openOff + 1)
+           in ([Located errSp (Text ("$" <> acc))], [diagnostic "G02800" Error errSp "数式の閉じる $ がありません"], [])
+        go acc (Located sp inl : xs) = case inl of
+          Text t ->
+            case T.breakOn "$" t of
+              (chunk, after)
+                | not (T.null after) ->
+                    let inner = acc <> chunk
+                        chunkBytes = BS.length (TE.encodeUtf8 chunk)
+                        closeOff = spanStart sp + chunkBytes
+                        innerSpan = mkSpan fid (openOff + 1) closeOff
+                        fullSpan = mkSpan fid openOff (closeOff + 1)
+                        tailText = T.drop 1 after
+                        tailSpan = mkSpan fid (closeOff + 1) (spanEnd sp)
+                        tailNodes = [Located tailSpan (Text tailText) | not (T.null tailText)]
+                     in if T.null inner
+                          then ([], [diagnostic "G02801" Error fullSpan "空の数式です"], tailNodes <> xs)
+                          else ([Located innerSpan (MathInline inner)], [], tailNodes <> xs)
+                | otherwise -> go (acc <> t) xs
+          Escaped c -> go (acc <> "\\" <> T.singleton c) xs
+          SoftBreak -> go (acc <> "\n") xs
+          _ ->
+            let errSp = mkSpan fid openOff (openOff + 1)
+             in ([Located errSp (Text ("$" <> acc))], [diagnostic "G02800" Error errSp "数式の閉じる $ がありません"], Located sp inl : xs)
 
 -- | Reading stage followed by 'parse'.
 parseFile :: FileId -> ByteString -> Either [Diagnostic] (Node, [Diagnostic])
@@ -188,11 +312,15 @@ labelCode = \case
   Just "close" -> ("G01017", "ここに閉じ括弧 ] が必要です")
   Just "comment_close" -> ("G01018", "コメントが段落の中で閉じていません")
   Just "arg_order" -> ("G01019", "位置引数と *[...] は、key=value と **[...] より前に書きます")
+  -- the same cause in the parentheses of a call, which have no *[...] nor **[...] (root ADR 0613)
+  Just "call_arg_order" -> ("G01019", "位置引数は、key=value より前に書きます")
   Just "expr" -> ("G01020", "式を解釈できません")
   Just "bracket" -> ("G01021", "[ の後にはコマンド名か = が必要です。本文の [ は \\[ と書きます")
   Just "table_row" -> ("G01023", "表の行は | で始まり | で終わります")
   Just "hard_break" -> ("G01024", "行末の \\ は段落の中の強制改行です。次の行に段落の続きが要ります。本文の \\ は \\\\ と書きます")
   Just "reserved" -> ("G01100", "予約された記法です。今のバージョンでは使えません")
+  -- the .. of a range, which is fixed otherwise than [! and @! (root ADR 0547)
+  Just "reserved_range" -> ("G01103", "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります")
   Just "range_end" -> ("G02110", "範囲の端には数を書きます")
   Just other -> ("G01029", "構文エラー（" <> other <> "）")
   Nothing -> ("G01022", "解釈できない入力が残っています")
@@ -205,8 +333,10 @@ syntaxErrorDiagnostic fid e =
 
 -- | Each missing separator at a comment boundary is one lint info.
 commentBoundaryInfos :: FileId -> Node -> [Diagnostic]
-commentBoundaryInfos fid = go 0
+commentBoundaryInfos fid root = filter visible (go 0 root)
   where
+    hidden = concealedSpans fid root
+    visible d = not (any (\s -> spanStart s <= spanStart (diagSpan d) && spanStart (diagSpan d) < spanEnd s) hidden)
     go start n =
       let cs = childrenAt start (nodeChildren n)
           nested = concat [go offset m | (offset, ElemNode m) <- cs]

@@ -1,3 +1,5 @@
+import Golem.Inline
+
 -- 3 人までは並べ、4 人以上は最初の 1 人と「ほか」
 pub inline authors :: Varargs String -> Inlines
 authors names = Inline.text (byline names)

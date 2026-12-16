@@ -3,7 +3,7 @@
 
 Golem の処理には、二つの中間表現がある。
 原稿を評価した結果の[strong: 意味論 IR]と、[code: style.toml] から作る[strong: レイアウト IR] である。[index reading=いみろんあいあーる: 意味論 IR][index reading=れいあうとあいあーる: レイアウト IR]
-すべての出力は意味論 IR から分かれ、PDF の経路だけがレイアウト IR を合わせて読む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#処理の流れ]（仕様書の「処理の流れ」の節）]
+すべての出力は意味論 IR から分かれ、PDF の経路だけがレイアウト IR を合わせて読む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#処理の流れ]（仕様書の「処理の流れ」の節）]
 
 二つを分けている理由は、仕様書が「幾何の隔離」と呼ぶ原則にある。
 EPUB と HTML はリフローの媒体であり、行もページも読者の側で決まる。
@@ -42,7 +42,7 @@ EPUB と HTML はリフローの媒体であり、行もページも読者の側
 
 Golem は、この循環を、評価を三つの階層に分けることで断っている。[index reading=ひょうかのかいそう: 評価の階層（S0、S1、S2）]
 各階層の値は、それより下の階層の値にだけ依存できる。
-仕様書は、S0 から S2 を「階層」とも「段階」とも呼んでいる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#目次と文書構造の参照]（仕様書の「目次と文書構造の参照」の節）]
+仕様書は、S0 から S2 を「階層」とも「段階」とも呼んでいる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#目次と文書構造の参照]（仕様書の「目次と文書構造の参照」の節）]
 
 @label fig-stages
 @figure images/stages.svg alt="下から S0（ファイル内評価）、S1（文書構造）、S2（レイアウト後）の三つの帯を重ね、S0 の各ファイルの結果が S1 に集まり、S1 の結果が S2 に渡ることと、プラグイン、golem check と LSP、HTML と EPUB とテキスト、golem build の PDF がそれぞれどの階層まで使うかを示した図"
@@ -63,7 +63,7 @@ S0 は、ファイルを一つずつ、そのファイルと import 先だけを
 ほかの章のファイルは見ない。
 このため、各ファイルは単独で検査でき、依存のないファイルは並列に評価でき、LSP は変わったファイルだけを評価し直せる。
 S0 は脚注の番号もファイルごとに振るが、これは [code: golem check] と LSP のための仮の番号である。
-出力の番号は、章ごとのように本の構成に依存する範囲で振るので、S1 が振り直す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0018-footnote-marks-and-numbers.md]（golem-driver ADR 0018「脚注の印と番号」）]
+出力の番号は、章ごとのように本の構成に依存する範囲で振るので、S1 が振り直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0018-footnote-marks-and-numbers.md]（golem-driver ADR 0018「脚注の印と番号」）]
 [code: meta] はマニフェストだけで決まるので、S0 の値として見出しの中でも使える。
 S0 で決められない値（[code: doc] を使う式と、ラベルへの参照）は、評価せずに意味論 IR に残す（後の「[ref-title deferred]」の節）。
 S0 は、式を評価する前に式の型を推論して調べる（評価の前の解析）。[index reading=ひょうかのまえのかいせき: 評価の前の解析]
@@ -86,7 +86,7 @@ S2 は、PDF の経路だけにある。[index reading="S2": S2（レイアウ�
 しかも、ページ番号の表記の幅が行の幅を変え、行が改ページを変え、改ページがページ番号を変える。
 そこで、ページ番号への参照を仮の値で組み、求めたページ番号を入れて組み直すことを、すべてのページ番号が前回と変わらなくなるまで繰り返す。
 5 回までに収束しなければ、エラー（G07021）で止まる。
-各回の組版は入力だけで決まるので、繰り返しの過程も決定的である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
+各回の組版は入力だけで決まるので、繰り返しの過程も決定的である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
 目次の見出しのページは、繰り返しが収束した後に、最終回のページから一度だけ求める。
 
 下の階層にだけ依存するという規則から、次のことが決まる。
@@ -102,30 +102,36 @@ S2 は、PDF の経路だけにある。[index reading="S2": S2（レイアウ�
 ファイルは golem-doc のパッケージの [code: schema/] にある。[index reading=cddl: CDDL]
 Haskell の型（golem-doc の [code: Golem.Doc.IR]）は手で書き、CDDL と一致することをテストで確かめている。
 同じ CDDL がプラグインとの ABI にもなる。
-二つを別々に定義すると、処理系の内部の型とプラグインの ABI が次第にずれていくからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0001-semantic-ir-in-cddl.md]（golem-doc ADR 0001「意味論 IR の正典を CDDL で定める」）]
+二つを別々に定義すると、処理系の内部の型とプラグインの ABI が次第にずれていくからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0001-semantic-ir-in-cddl.md]（golem-doc ADR 0001「意味論 IR の正典を CDDL で定める」）]
 
 符号化の規則は次のとおりである。
 
 - 直和型は [code: \[タグ番号, フィールド...\]] の配列で表す。タグ番号は一度割り当てたら変えず、使わなくなった番号も再利用しない。
 - マップを使わず、フィールドの順序で区別する。マップのキーの順序に依存しないためである。
 - CBOR は RFC 8949 [cite rfc8949] の決定的な符号化で書く。
-- 整数のフィールドは 64 ビットの符号付き整数（-2 の 63 乗以上、2 の 63 乗未満）に限り、CDDL では [code: int64] と書く。評価が 0 以上の値しか入れない欄（番号、図版のページ、行番号、アキの量）は [code: uint64] と書き、Haskell の型は [code: Natural] である。bignum（CBOR の tag 2 と 3）は書かない。評価器は範囲の外の整数を IR に入れずに G02091 のエラーにし、復号は範囲の外の整数をスキーマの誤りにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0006-integer-range-in-ir.md]（golem-doc ADR 0006「意味論 IR の大きな整数」）]
-- スキーマの先頭にバージョンを置き、ABI のバージョンと一致させる。ノードやフィールドを変えたときは、その ABI が公開済みならバージョンを上げ、未公開なら保つ。今のバージョンは 9 である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）が式の数のリテラルと有理数を足して 8 にし、v0.1.0-rc4 の後に [style url: https://github.com/tett23/golem/blob/main/docs/adr/0262-table-numbers-captions-column-widths-and-cell-styles.md]（ADR 0262「表の番号とキャプション、列の幅、文字の大きさ」）が表の欄を足して 9 にした。[style url: https://github.com/tett23/golem/blob/main/docs/adr/0263-notes-with-more-than-one-paragraph.md]（ADR 0263「複数段落の注」）の注の本文の変更と、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0266-citation-locators-and-multiple-keys.md]（ADR 0266「引用の頁の指定と複数の文献」）の引用の変更と、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md]（ADR 0265「索引の参照、ページの範囲、見出し」）の索引の印の種類も、同じ 9 に含む。]
+- 整数のフィールドは 64 ビットの符号付き整数（-2 の 63 乗以上、2 の 63 乗未満）に限り、CDDL では [code: int64] と書く。評価が 0 以上の値しか入れない欄（番号、図版のページ、行番号、アキの量）は [code: uint64] と書き、Haskell の型は [code: Natural] である。bignum（CBOR の tag 2 と 3）は書かない。評価器は範囲の外の整数を IR に入れずに G02091 のエラーにし、復号は範囲の外の整数をスキーマの誤りにする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0006-integer-range-in-ir.md]（golem-doc ADR 0006「意味論 IR の大きな整数」）]
+- スキーマの先頭にバージョンを置き、ABI のバージョンと一致させる。ノードやフィールドを変えたときは、その ABI が公開済みならバージョンを上げ、未公開なら保つ。今のバージョンは 9 である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）が式の数のリテラルと有理数を足して 8 にし、v0.1.0-rc4 の後に [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0262-table-numbers-captions-column-widths-and-cell-styles.md]（ADR 0262「表の番号とキャプション、列の幅、文字の大きさ」）が表の欄を足して 9 にした。[style :url: https://github.com/tett23/golem/blob/main/docs/adr/0263-notes-with-more-than-one-paragraph.md]（ADR 0263「複数段落の注」）の注の本文の変更と、[style :url: https://github.com/tett23/golem/blob/main/docs/adr/0266-citation-locators-and-multiple-keys.md]（ADR 0266「引用の頁の指定と複数の文献」）の引用の変更と、[style :url: https://github.com/tett23/golem/blob/main/docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md]（ADR 0265「索引の参照、ページの範囲、見出し」）の索引の印の種類も、同じ 9 に含む。]
 
 数のインライン [code: Number] は、整数ではなく正確な有理数を持つ。
 CBOR のタグ 9 の値の欄は、タグ 30 を付けた分子と分母の組である。
 分子は [code: int64]、分母は 1 以上 9223372036854775807 以下とし、既約な組だけを受け付ける。
 旧整数ペイロード、分母 0、負の分母、未約分の組、範囲外の組は拒否する。
-数の糖衣構文と明示コマンドは、位置を除いて同じ IR を作る。
-ABI のバージョンは、リリース済みかどうかを調べて root ADR 0052 の規則で決める。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0478-accept-rational-values-in-number-text.md]（root ADR 0478「number-text で有理数を受け付け、小数を含む糖衣構文を追加する」）]
+ABI のバージョンは、リリース済みかどうかを調べて root ADR 0052 の規則で決める。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0478-accept-rational-values-in-number-text.md]（root ADR 0478「number-text で有理数を受け付け、小数を含む糖衣構文を追加する」）]
 
 明示した縦中横は、共通の [code: Tcy] ノードを使う。
 中身は原綴りを保つ [code: TcyLiteral Text] か、正確な有理数を保つ [code: TcyNumber Rational] である。
 [code: Number] に [code: StyleTcy] を残さず、明示した数の縦中横を [code: TcyNumber] へ変える。
-糖衣構文も位置を除いて同じ IR になり、本の設定から縦中横に決まる数も同じ箱へ解決する。
+本の設定から縦中横に決まる数も、同じ箱へ解決する。
 CBOR のインラインのタグ 8 は、中身を文字列なら [code: \[0, tstr\]]、数値なら [code: \[1, rational\]] にする。
 旧文字列ペイロードと、タグ 9 の表記 2 は拒否する。
-横組みでは文字列の既存の箱と数値の通常の表示を保つため、数値を意味論 IR の段階で文字列へ潰さない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md]（root ADR 0479「縦中横の外側を和文一字として扱い、縦中横の IR を共通にする」）]
+横組みでは文字列の既存の箱と数値の通常の表示を保つため、数値を意味論 IR の段階で文字列へ潰さない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md]（root ADR 0479「縦中横の外側を和文一字として扱い、縦中横の IR を共通にする」）]
+
+数式と定理の段落は、プラグイン ABI に型付きの節点として載る。
+インライン数式は [code: inline-no-ruby] のタグ 37（[code: MathInline]）、ディスプレイ数式は [code: block-body] のタグ 37（[code: MathBlock]）、定理の段落は [code: block-body] のタグ 38（[code: TheoremBlock]）で表す。
+数式の原文と展開済みの構文木（[code: MathExpr]）は別の欄に置き、ディスプレイ数式は各行（[code: MathRow]）の原文、位置、列、採番情報を持つ。
+ディスプレイ数式の行と列はマクロ展開前の原稿から分け、マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境を作ったときは G02818 を出す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0702-preserve-display-math-rows-and-columns.md]（root ADR 0702「ディスプレイ数式の行の原文と整列列を保持する」）]
+定理の段落は、段落スタイル、定理の頭書き（[code: TheoremHead]）、本文のインラインを持つ。
+ABI のバージョンは未リリースの 9 のままとする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md]（root ADR 0700「数式と定理の意味論 IR をプラグイン ABI に載せる」）と [style url: https://github.com/tett23/golem/blob/main/docs/adr/0723-assign-free-cbor-tag-to-inline-math.md]（root ADR 0723「インライン数式の CBOR タグを空いている 37 に移す」）]
 
 ## 文書とブロック
 
@@ -172,12 +178,12 @@ diagnostic の位置と同じ単位で、プラグインの出力の位置の検
 位置と形は [code: style.toml] の [code: \[frames.名前\]] にあり、PDF の経路だけが読む（「幾何の隔離」）。
 評価は本体の段落でないブロックを G02256 で除き、[code: Golem.Doc.Validate] は名前の形と中身が段落だけであることを検査する。
 PDF の組版は、本文の単位を作る前にテキストフレームを除くので、フレームは本文の流れで場所を占めない。
-CDDL の型は [code: \[* block\]] のままで、この制約は不変条件の側が受け持つ。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0144-figure-captions-hold-paragraphs-only.md]（docs/adr/0144「図版のキャプションには段落だけを置く」）]
+CDDL の型は [code: \[* block\]] のままで、この制約は不変条件の側が受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0144-figure-captions-hold-paragraphs-only.md]（docs/adr/0144「図版のキャプションには段落だけを置く」）]
 
 コードブロックの行は、差分の印と注釈の印を取り除いた文字列、行番号（削除した行は [code: null]）、差分の印（追加、削除、変わらないの 0 から 2、差分でなければ [code: null]）、強調するか、注釈の印の番号の列、行の本文の原稿の範囲である。
 行番号、差分、注釈の印、強調は評価の段階で決め、PDF、HTML、プレーンテキストが同じ読み方を共有する。
 原稿の範囲は、差分の印の後から、注釈の印を外す前の行の終わりまでで、[code: @listing] の行と Emet の関数が作った行では [code: null] である。
-PDF の組版はこの範囲で、コードブロックの途中で始まるページの [code: pages.json] の位置を決める。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0218-page-starts-inside-code-blocks.md]（docs/adr/0218「コードブロックの途中で始まるページの pages.json に、そのページの最初の行の位置を書く」）]
+PDF の組版はこの範囲で、コードブロックの途中で始まるページの [code: pages.json] の位置を決める。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0218-page-starts-inside-code-blocks.md]（docs/adr/0218「コードブロックの途中で始まるページの pages.json に、そのページの最初の行の位置を書く」）]
 
 ```cddl
 code = [lang: tstr / null, numbers: bool / null, file: tstr / null,
@@ -226,23 +232,23 @@ code-line = [text: tstr, number: uint64 / null, diff-mark: (0..2) / null,
 [code: \[code: ...\]] も、文字スタイル [code: code] として表す。
 
 タグの 12 と 13（インラインの列を本文とする脚注と傍注）も廃止した番号である。
-注の本文が複数の段落を持てるようになり、本文の型がブロックの列に変わったので、新しいタグの 23 と 24 にした。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0263-notes-with-more-than-one-paragraph.md]（ADR 0263「複数段落の注」）]
+注の本文が複数の段落を持てるようになり、本文の型がブロックの列に変わったので、新しいタグの 23 と 24 にした。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0263-notes-with-more-than-one-paragraph.md]（ADR 0263「複数段落の注」）]
 本文の型は任意のブロックの列だが、置けるのは段落スタイルのない段落だけで、傍注の段落はちょうど一つである。
-タグの 26 の章末の注は、脚注と同じ形の本文を持ち、どの出力でも章の終わりの一覧に出る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0412-a-separate-channel-for-endnotes.md]（root ADR 0412「章末の注を、脚注と別のチャネルにする」）]
+タグの 26 の章末の注は、脚注と同じ形の本文を持ち、どの出力でも章の終わりの一覧に出る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0412-a-separate-channel-for-endnotes.md]（root ADR 0412「章末の注を、脚注と別のチャネルにする」）]
 CDDL の型はブロックの列のままで、この制約は不変条件の側が受け持つ。
 後で注にリストやコードを置けるようにするときに、ABI を変えずに済む。
 
-三つの注は、[code: label=] でラベルを付けたときだけ、本文の後にラベルの文字列を持つ。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0422-references-to-notes.md]（root ADR 0422「注にラベルを付けて、番号とページを参照する」）]
+三つの注は、[code: label=] でラベルを付けたときだけ、本文の後にラベルの文字列を持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0422-references-to-notes.md]（root ADR 0422「注にラベルを付けて、番号とページを参照する」）]
 ラベルのない注は要素が一つ少ないだけで、そのバイト列はラベルを足す前と同じである。
 ラベルは参照の行先を決めるので、注を作り直すプラグインは、受け取ったラベルをそのまま返す。
 
 タグの 15（文献のキーを一つだけ持つ引用）も廃止した番号である。
-一つの印で複数の文献を引き、文献の頁を書けるようになり、欄の形が変わったので、新しいタグの 25 にした。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0266-citation-locators-and-multiple-keys.md]（ADR 0266「引用の頁の指定と複数の文献」）]
+一つの印で複数の文献を引き、文献の頁を書けるようになり、欄の形が変わったので、新しいタグの 25 にした。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0266-citation-locators-and-multiple-keys.md]（ADR 0266「引用の頁の指定と複数の文献」）]
 引用の一件は、位置として CSL の 26 の種類のどれかと値を、ほかに前置きと後置きのインラインを持てる。
 記法が作るのは種類が [code: page] の位置だけで、ほかの種類と前置きと後置きは不変条件の側が止める。
 参考文献のスタイルを入れるときに、ABI を変えずに済む。
 
-索引の印のタグ 14 は、番号を変えずに欄を一つ足した。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md]（ADR 0265「索引の参照、ページの範囲、見出し」）]
+索引の印のタグ 14 は、番号を変えずに欄を一つ足した。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md]（ADR 0265「索引の参照、ページの範囲、見出し」）]
 足した欄は印の種類で、一つのページ、範囲の始め、範囲の終わり、ほかの項目の語（一つか二つ）への参照のどれかである。
 参照の種類は、ページの有無で決まる自動、を見よ、をも見よの三つを持つ。
 記法が作るのは自動だけで、ほかの二つはプラグインと Emet の関数が作れる。
@@ -260,11 +266,11 @@ Haskell では、インラインの型を [code: InlineF ruby] のように型�
 S0 で作る意味論 IR には、まだ決まっていない値が残る。[index reading="DeferredExpr": DeferredExpr]
 章の番号や題への参照（タグ 10）と、[code: doc] の名前空間を使う式（タグ 11 の [code: DeferredExpr]）である。
 式は、リテラル、名前、関数の呼び出し、演算子の式を CDDL の [code: expr] の形で持つ。
-範囲 [code: a...b] は二項演算子とは別の形 [code: \[14, span, expr, expr\]] で持ち、演算子の番号の表に足さない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0113-closed-range-literal.md]（ADR 0113「閉じた範囲のリテラル 1...10 を設け、.. を予約する」）]
+範囲 [code: a...b] は二項演算子とは別の形 [code: \[14, span, expr, expr\]] で持ち、演算子の番号の表に足さない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0113-closed-range-literal.md]（ADR 0113「閉じた範囲のリテラル 1...10 を設け、.. を予約する」）]
 
 golem-assemble の [code: assemble] は、全ファイルの S0 の結果をマニフェストの順に受け取り、S1 の値をすべて解決した文書の全体（[code: Doc.Book]）を作る。
 見出しの番号、ラベルの解決、目次、図番号、索引の並べ替え、参考文献の番号がここで決まる。
-ページへの参照だけが、S2 まで残る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0002-document-assembly.md]（golem-doc ADR 0002「文書構造（S1）の集約」）]
+ページへの参照だけが、S2 まで残る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0002-document-assembly.md]（golem-doc ADR 0002「文書構造（S1）の集約」）]
 
 プラグインの出力は、要求に含まれていた参照と [code: DeferredExpr] をそのまま運べるが、新しく作れない。
 プラグインが値を読めない参照を作れないようにすることで、評価の階層のあいだに循環ができないようにしている。
@@ -279,7 +285,7 @@ golem-assemble の [code: assemble] は、全ファイルの S0 の結果をマ�
 目次は、各章の見出しを前付けの一か所に並べたものである。
 
 Golem は、この四つを同じ形の仕組みとして扱い、[strong: チャネル]と呼ぶ。
-チャネルは、文書の各所で書いた項目を本の全体から集め、別の一か所に一覧として出す経路である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#チャネル]（仕様書の「チャネル」の節）]
+チャネルは、文書の各所で書いた項目を本の全体から集め、別の一か所に一覧として出す経路である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#チャネル]（仕様書の「チャネル」の節）]
 TeX の [code: \\tableofcontents] や [code: \\printindex] が補助ファイルを介してしていることを、Golem は評価の階層の中で行う。
 チャネルという語は Golem の仕様書の語で、ほかの組版システムで通じる名前ではない。
 
@@ -325,14 +331,14 @@ S0 の時点では、一覧の中身は決まらない。
 脚注だけは、出す位置をブロックコマンドで指定しない。
 PDF は [code: style.toml] の [code: \[notes\]] の [code: placement] に従い、ページの下（[code: "page-foot"]、既定）か、マニフェストの章の終わり（[code: "chapter-end"]）に置く。
 HTML、EPUB、プレーンテキストは、[code: placement] によらず、章の最後のファイルの出力の末尾に、章のすべての注を見出し「注」（日本語でない本では「Notes」）の下にまとめる。
-章を複数のファイルに分けたとき、HTML と EPUB の本文の参照と注のあいだのリンクは、ファイルをまたぐ相対のリンクになる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0026-chapter-end-notes.md]（golem-driver ADR 0026「章末の注」）]
+章を複数のファイルに分けたとき、HTML と EPUB の本文の参照と注のあいだのリンクは、ファイルをまたぐ相対のリンクになる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0026-chapter-end-notes.md]（golem-driver ADR 0026「章末の注」）]
 章の一覧の見出しは意味論 IR に入らず、出力の経路が足すので、目次と見出しの番号には入らない。
 
 ### 意味論 IR の中のチャネル
 
 送る側の印は、意味論 IR のインライン（脚注、索引の印、引用）か、見出しのブロックそのものである。
 印をチャネルごとの別の表に書き出すことはしない。
-golem-eval ADR 0002 は、S0 が意味論 IR と別に、見出し、ラベル、チャネルへの項目を並べた [code: FileIndex] を出すと書いているが、今の実装にこの型はない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-eval/adr/0002-file-evaluation.md]（golem-eval ADR 0002「ファイル内評価（S0）」）]
+golem-eval ADR 0002 は、S0 が意味論 IR と別に、見出し、ラベル、チャネルへの項目を並べた [code: FileIndex] を出すと書いているが、今の実装にこの型はない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-eval/adr/0002-file-evaluation.md]（golem-eval ADR 0002「ファイル内評価（S0）」）]
 S1 の [code: assemble] が、意味論 IR のブロックとインラインをたどって印を拾う。
 箇条書き、定義リスト、図版のキャプション、表のセル、脚注の本文の中の印も拾う。
 
@@ -357,7 +363,7 @@ data ChannelBlock = TocOutput !Int | IndexOutput | BibliographyOutput
 各出力はこの共通の一覧と頭の文字列を使い、PDF、HTML、EPUB は二行目以降に字下げを当てる。
 
 [code: @bibliography] がなければ、[code: bookBibliographies] は位置のない一つの一覧を持ち、文書の全体で番号を振る。
-[code: bookCiteMarks] は、引用の印ごとに、載る一覧と番号を持つ。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0008-multiple-index-and-bibliography.md]（golem-doc ADR 0008「複数の [code: @index] と [code: @bibliography]」）]
+[code: bookCiteMarks] は、引用の印ごとに、載る一覧と番号を持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0008-multiple-index-and-bibliography.md]（golem-doc ADR 0008「複数の [code: @index] と [code: @bibliography]」）]
 脚注の本文は [code: bookDocs] の中の脚注のインラインに保持し、S1 がそのインラインの番号を振り直す。
 
 ライブラリの [code: bookNoteCitationPieces] は、注の原稿位置、チャネル、S1 の番号と、ゼロから数える注内の引用の出現順をキーにして、引用の片を保持する。
@@ -382,7 +388,7 @@ PDF のルビの中の注の配置は未完成である。
 ライブラリのページ別脚注の [code: first-note] の片は、最初の注の原稿位置と S1 の番号を保持して、PDF のページ付けの後に実際の番号へ差し替える。
 S1 の仮の番号だけで数の表記の範囲を検査せず、確定した番号が範囲外なら、ほかの書誌の書式の誤りと同じ G03006 を [code: style.toml] の先頭で報告して PDF の生成を中止する。
 通常の CLI は、[code: note] のスタイルの本で、注の中の二度目からの引用に、この遅延経路を使う。
-PDF のルビの親文字の中の引用の描画は、実装途中である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md]（root ADR 0470「参考文献のスタイルを、決まった名前と宣言の二つで選ぶ」）]
+PDF のルビの親文字の中の引用の描画は、実装途中である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md]（root ADR 0470「参考文献のスタイルを、決まった名前と宣言の二つで選ぶ」）]
 
 出力の経路は、タグ 8 のブロックに出会うと、そのブロックの位置で [code: Doc.Book] の該当するフィールドから一覧を引いて書く。
 一覧の中身を作り直すことはしないので、四つの出力の一覧は、同じ集約の結果から作られる。
@@ -478,10 +484,10 @@ HTML の経路と EPUB の経路は本文の要素の木を共有し、書き方
 
 PDF の目次と索引のページ番号は、S2 で決まる。
 目次のページ番号は、S2 の繰り返しが収束した後に、最終回のページから一度だけ求める。
-目次の行分割はページ番号の値によらないので、目次のページ番号が後ろのページを動かすことはない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0009-pdf-toc-page-numbers.md]（golem-driver ADR 0009「PDF の目次にページ番号を出す」）]
+目次の行分割はページ番号の値によらないので、目次のページ番号が後ろのページを動かすことはない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0009-pdf-toc-page-numbers.md]（golem-driver ADR 0009「PDF の目次にページ番号を出す」）]
 索引のページ番号は、ページ番号への参照と同じく繰り返しの中で求め、5 回までに収束しなければ G07021 の error になる。
 索引の印のページは、印を含む行のページである。
-脚注の本文の中の印は、その脚注の印を含む本文の行のページ、図版のキャプションの中の印は、図版を置いたページになる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0007-pdf-index-and-bibliography.md]（golem-driver ADR 0007「PDF に索引と参考文献を出力する」）]
+脚注の本文の中の印は、その脚注の印を含む本文の行のページ、図版のキャプションの中の印は、図版を置いたページになる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0007-pdf-index-and-bibliography.md]（golem-driver ADR 0007「PDF に索引と参考文献を出力する」）]
 [code: style.toml] の [code: \[index\]] の [code: columns] が版面の段数と違えば、PDF は [code: @index] の位置で段数を切り替える。
 
 HTML の索引は、出現位置へのリンクに 1、2、3 のように順の番号を付ける。
@@ -490,7 +496,7 @@ HTML の索引は、出現位置へのリンクに 1、2、3 のように順の�
 
 EPUB のナビゲーション文書は、目次のチャネルから作る。
 [code: @toc] の有無と [code: depth] によらず、[code: @notoc] のない見出しをすべて載せる。
-EPUB 3.3 がナビゲーション文書を必須にしており、読書システムはそれを目次として使うからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-epub/adr/0001-epub-packaging.md]（golem-epub ADR 0001「EPUB のパッケージング」）]
+EPUB 3.3 がナビゲーション文書を必須にしており、読書システムはそれを目次として使うからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-epub/adr/0001-epub-packaging.md]（golem-epub ADR 0001「EPUB のパッケージング」）]
 
 ### 既定の値と境界の場合
 
@@ -498,7 +504,7 @@ EPUB 3.3 がナビゲーション文書を必須にしており、読書シス�
 どの diagnostic も、印か出す位置のブロックの位置を指す。
 
 = [strong: 目次]
-  [code: @toc] の [code: depth] の既定は 2 で、1 から 6 の整数でなければ G02025 の error になる。[code: @toc] は文書に一つだけで、二つ目からは G04002 の error が、最初の [code: @toc] を関連の位置として出る。見出しに [code: @toc-title] があれば、目次にはその短い題を載せる。見出しの中の索引の印とチャネルの項目は、どの出力でも見出しの位置だけで数え、目次の項目と [code: \[ref-title\]] の写しでは数えない。S1 が、写す題から入れ子の中の印まで除く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0145-title-copies-drop-anchor-inlines.md]（docs/adr/0145「目次と \[ref-title\] に写す題から、索引の印とチャネルの項目を除く」）]
+  [code: @toc] の [code: depth] の既定は 2 で、1 から 6 の整数でなければ G02025 の error になる。[code: @toc] は文書に一つだけで、二つ目からは G04002 の error が、最初の [code: @toc] を関連の位置として出る。見出しに [code: @toc-title] があれば、目次にはその短い題を載せる。見出しの中の索引の印とチャネルの項目は、どの出力でも見出しの位置だけで数え、目次の項目と [code: \[ref-title\]] の写しでは数えない。S1 が、写す題から入れ子の中の印まで除く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0145-title-copies-drop-anchor-inlines.md]（docs/adr/0145「目次と \[ref-title\] に写す題から、索引の印とチャネルの項目を除く」）]
 = [strong: 脚注]
   S0 はファイルごとに 1 から番号を振るが、これは [code: golem check] と LSP のための仮の番号である。S1 が、[code: \[notes\]] の [code: numbering] の範囲（[code: "chapter"] が既定、ほかに [code: "file"] と [code: "book"]）ごとに振り直す。[code: "page"] では、S1 は本の全体の通し番号を仮に振り、PDF のレイアウトが改ページの後でページごとに振り直す。マニフェストの章を複数のファイルに分けても、既定では章の途中で 1 に戻らない。
 = [strong: 索引]
@@ -528,7 +534,7 @@ S0 を並列に実行し、完了の順が変わっても、一覧は変わら�
 [code: note]、[code: index]、[code: cite] のコマンドは上書きできない。
 上書きを許すと、S1 が前提にする印の形（索引の読み、引用のキー）を処理系が保証できなくなるからである。
 
-組み込みのチャネルのほかに、プラグインは独自のチャネルを宣言できる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0007-plugin-channel-lists.md]（golem-doc ADR 0007「プラグインの独自のチャネル」）]
+組み込みのチャネルのほかに、プラグインは独自のチャネルを宣言できる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-doc/adr/0007-plugin-channel-lists.md]（golem-doc ADR 0007「プラグインの独自のチャネル」）]
 宣言は [code: golem_describe] の応答の欄 [code: channels] で、名前、並べ方（文書の順か読みの順）、出現の位置を付けるかどうか（[code: locators]）を持つ。
 プラグインは、出力のインラインにチャネルの項目（タグ 19）を含めて項目を送り、原稿はブロックコマンド [code: @channel 名前] で一覧を置く（タグ 8 の [code: channel] の 3）。
 ホストは、項目のチャネルがそのプラグインの宣言したものであること、読みの順のチャネルの項目に読みがあること、本文がほかのチャネルへ項目を送らないことを確かめ、違えば G06009 にする。
@@ -547,9 +553,9 @@ ABI のバージョンは 9 である（第[ref-number plugins]章の「呼び�
 値は [code: style.toml] に書かれ、golem-project が読み込んで [code: Style] にする。
 寸法は、この時点で整数の sp に変換する。
 1pt は 65536sp であり、レイアウトの計算は浮動小数点数を使わない。
-浮動小数点数の結果は、計算の順序や計算機の命令によって最後の桁が変わりうるからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-project/adr/0002-style-toml.md]（golem-project ADR 0002「style.toml の読み込み」）]
+浮動小数点数の結果は、計算の順序や計算機の命令によって最後の桁が変わりうるからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-project/adr/0002-style-toml.md]（golem-project ADR 0002「style.toml の読み込み」）]
 
-golem-layout-spec は、[code: Style] からページの幾何を計算し、[code: PageGeometry] にする。[index reading="PageGeometry": PageGeometry][note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout-spec/adr/0001-page-geometry.md]（golem-layout-spec ADR 0001「ページの幾何」）]
+golem-layout-spec は、[code: Style] からページの幾何を計算し、[code: PageGeometry] にする。[index reading="PageGeometry": PageGeometry][note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-layout-spec/adr/0001-page-geometry.md]（golem-layout-spec ADR 0001「ページの幾何」）]
 
 | フィールド | 内容 |
 | --- | --- |
@@ -584,3 +590,18 @@ v1 のエンジンが実装しているのはレベル 1 だけである。
 
 レイアウト IR から PDF までは、golem-layout（行分割、禁則、改ページ）、golem-font（シェイピングとサブセット化）、golem-pdf（PDF/X-4 [cite pdfx4] の決定的な直列化）が受け持つ。
 モジュールの全体の構成は第[ref-number modules]章で説明する。
+
+## 実行できる例の一組
+
+開発者のマニュアルが示す例は、テスト入力の [code: examples/ir-cbor/] から直接取り込み、掲載用のコピーを手で更新しない。
+見出し一つの原稿、CBOR の diagnostic 表記とバイト列、プラグインの入出力、ABI 不一致の失敗例を一組で示す。
+
+@listing examples/ir-cbor/heading.gm
+
+@listing examples/ir-cbor/cbor-diag.txt
+
+@listing examples/ir-cbor/cbor-hex.txt
+
+@listing examples/ir-cbor/plugin-io.json lang=json
+
+@listing examples/ir-cbor/abi-mismatch.txt

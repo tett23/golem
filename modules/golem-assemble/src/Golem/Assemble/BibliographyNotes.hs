@@ -27,6 +27,7 @@ prepareBibliographyNotes style
       FigureBlock figure -> FigureBlock figure {figCaption = map block (figCaption figure)}
       FrameBlock name blocks -> FrameBlock name (map block blocks)
       QuoteBlock blocks -> QuoteBlock (map block blocks)
+      TheoremBlock st hd xs -> TheoremBlock st hd (map inline xs)
       other -> other
     item entry = entry {itemBlocks = map block (itemBlocks entry)}
     inline :: InlineF r -> InlineF r
@@ -42,8 +43,10 @@ prepareBibliographyNotes style
       Kenten sp shape xs -> Kenten sp shape (map inline xs)
       Color sp color xs -> Color sp color (map inline xs)
       CharStyle sp name xs -> CharStyle sp name (map inline xs)
-      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features (map inline xs)
+      OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (map inline xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map inline xs)
+      FontFallback sp roles xs -> FontFallback sp roles (map inline xs)
+      Outlined sp xs -> Outlined sp (map inline xs)
       Lang sp language xs -> Lang sp language (map inline xs)
       Resolved sp kind target xs -> Resolved sp kind target (map inline xs)
       Distribute sp w xs -> Distribute sp w (map inline xs)

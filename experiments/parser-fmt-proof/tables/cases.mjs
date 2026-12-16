@@ -75,8 +75,11 @@ export function inspectedCells(ir) {
       }
       value = '[' + rows.join(',') + ']';
     }
-    return JSON.parse(value.replace(/\[Text @\d+\.\.\d+ ("(?:\\.|[^"\\])*")\]/gu, '$1'));
+    // a line break inside a cell is LineBreak (root ADR 0636): read it as "\n"
+    return JSON.parse(value
+      .replace(/LineBreak @\d+\.\.\d+/gu, '"\\n"')
+      .replace(/Text @\d+\.\.\d+ ("(?:\\.|[^"\\])*")/gu, '$1'));
   };
   return [values('tableHeader'), ...values('tableRows')].map(row =>
-    row.map(cell => Array.isArray(cell) && cell.length === 0 ? '' : cell));
+    row.map(cell => Array.isArray(cell) ? cell.join('') : cell));
 }

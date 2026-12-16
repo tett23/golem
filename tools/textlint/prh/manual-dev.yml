@@ -1,0 +1,9 @@
+# Words checked only in the developer manual (docs/manual-policy.md).
+version: 1
+rules:
+  - expected: ビジュアルリグレッションテスト
+    pattern: /見た目の回帰テスト(?![^「」\n]*」)/
+    prh: 開発者のマニュアルでは「見た目の回帰テスト」と書かず、ビジュアルリグレッションテストと書く（docs/manual-policy.md）
+    specs:
+      - from: 見た目の回帰テストの参照
+        to: ビジュアルリグレッションテストの参照

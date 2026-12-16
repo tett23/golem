@@ -75,7 +75,7 @@ webOutputs style source = withSystemTempDirectory "golem-captions" $ \tmp -> do
 htmlParagraphs :: Text -> [Text]
 htmlParagraphs page =
   [ stripTags (T.drop 1 (T.dropWhile (/= '>') p))
-  | caption <- drop 1 (T.splitOn "<figcaption>" page),
+  | caption <- drop 1 (T.splitOn "<figcaption" page),
     p <- drop 1 (T.splitOn "<span class=\"para\"" (fst (T.breakOn "</figcaption>" caption)))
   ]
   where

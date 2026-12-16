@@ -257,13 +257,13 @@ adr0041Tests =
         do
           r <- total (svg ("<path d=\"M0 0" <> T.replicate 3 " A 1e9999 1e9999 0 0 1 10 0 A 1e9999 1e9999 0 0 1 0 0" <> "\" stroke=\"#000\" fill=\"none\"/>"))
           unsupportedNames r @?= ["d（読めない数）"],
-    testCase "C11: a width of 1e9999 is G08010, 大きさの数が大きすぎます" $
+    testCase "C11, root ADR 0547 I2: a width of 1e9999 is G08137, 大きさの数が大きすぎます" $
       withinTimeLimits hangLimits $
         do
           r <- total "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e9999\" height=\"1e9999\"><rect width=\"1\" height=\"1\"/></svg>"
-          r @?= Left (SvgMalformed "大きさの数が大きすぎます"),
-    testCase "a viewBox of a number too large is G08010, 大きさの数が大きすぎます" $
-      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e10 1\"/>" @?= Left (SvgMalformed "大きさの数が大きすぎます"),
+          r @?= Left (SvgBadSize "大きさの数が大きすぎます"),
+    testCase "root ADR 0547 I2: a viewBox of a number too large is G08137, 大きさの数が大きすぎます" $
+      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e10 1\"/>" @?= Left (SvgBadSize "大きさの数が大きすぎます"),
     testCase "a radius of 1e9 is read" $ do
       r <- total (arcOf "1e9")
       unsupportedNames r @?= [],
@@ -326,11 +326,13 @@ adr0083Tests =
       names "<polyline points=\"0 0 1e-10 1\"/>" @?= ["points（読めない数）"]
       names "<rect fill=\"rgb(1e-10, 0, 0)\" width=\"1\" height=\"1\"/>" @?= ["fill（読めない数）"]
       names "<defs><marker id=\"m\" refX=\"1e-10\"><path d=\"M0 0 L1 1\"/></marker></defs>" @?= ["refX（読めない数）"],
-    testCase "a root of a viewBox or a width of a number too small is G08010, 大きさの数が小さすぎます" $ do
-      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e-10 1\"/>" @?= Left (SvgMalformed "大きさの数が小さすぎます")
-      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e-10\" height=\"1\"/>" @?= Left (SvgMalformed "大きさの数が小さすぎます"),
+    testCase "root ADR 0547 I2: a root of a viewBox or a width of a number too small is G08137, 大きさの数が小さすぎます" $ do
+      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e-10 1\"/>" @?= Left (SvgBadSize "大きさの数が小さすぎます")
+      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e-10\" height=\"1\"/>" @?= Left (SvgBadSize "大きさの数が小さすぎます"),
     testCase "a root of a number too large and one too small is 大きさの数が大きすぎます" $
-      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e10\" viewBox=\"0 0 1e-10 1\"/>" @?= Left (SvgMalformed "大きさの数が大きすぎます"),
+      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e10\" viewBox=\"0 0 1e-10 1\"/>" @?= Left (SvgBadSize "大きさの数が大きすぎます"),
+    testCase "root ADR 0547 I2: a root without a size is G08137, SVG の大きさがありません" $
+      readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" @?= Left (SvgBadSize "SVG の大きさがありません"),
     testCase "the heaviest arcs within the range (coordinates of 10^9, radii of 10^-9, thirty) are read in time" $
       withinTimeLimits hangLimits $
         do

@@ -12,6 +12,7 @@ module Golem.Eval.Settings
     fileHyphenationExceptions,
     keywordArgs,
     localValue,
+    styleDefValue,
     notWordDiagnostic,
     styleDefValueDiagnostic,
   )
@@ -27,11 +28,12 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST qualified as A
+import Golem.Parser.SourceSettings (manifestKeys)
 import Golem.Project.Feature (Feature (..), FeatureSite (..))
 import Golem.Project.Style.Checks (captionZeroIndentMessage, exceptionWordErrors)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localGradientDef, localRegexStyleDef, localStyleDefWithValues, noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Read (validStyleName)
-import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), captionZeroIndentKeys, gradientStops, singlePage)
+import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), akiCauseCodes, captionZeroIndentKeys, gradientStops, singlePage)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 
@@ -80,25 +82,29 @@ G02077 for each argument of a key after its first. A key written twice
 is left out as a whole.
 -}
 keywordArgs :: [A.Located A.Argument] -> ([(Text, SrcSpan, LocalValue)], [Diagnostic])
-keywordArgs args =
+keywordArgs = keywordArgsWith (const localValue)
+
+keywordArgsWith :: (Text -> A.ArgValue -> Maybe LocalValue) -> [A.Located A.Argument] -> ([(Text, SrcSpan, LocalValue)], [Diagnostic])
+keywordArgsWith valueOf args =
   let kws = [(k, sp, v) | A.Located sp (A.Keyword (A.Located _ k) v) <- args]
       keys = [k | (k, _, _) <- kws]
       repeated i k = k `elem` take i keys
       dup = nub [k | (i, k) <- zip [0 :: Int ..] keys, repeated i k]
-      values = [(k, sp, lv) | (k, sp, v) <- kws, k `notElem` dup, Just lv <- [localValue v]]
+      values = [(k, sp, lv) | (k, sp, v) <- kws, k `notElem` dup, Just lv <- [valueOf k v]]
       diags =
         concat
-          [ [notWordDiagnostic sp | isNothing (localValue v)] <> [err "G02077" sp ("同じキーを二度書いています: " <> k) | repeated i k]
+          [ [notWordDiagnostic sp | isNothing (valueOf k v)] <> [err "G02077" sp ("同じキーを二度書いています: " <> k) | repeated i k]
           | (i, (k, sp, v)) <- zip [0 :: Int ..] kws
           ]
    in (values, diags)
 
 {- | An error of a value of a paragraph or a character style, of @style-def
 or of the keys of @style (root ADR 0467): an aki amount in a dimension is
-G03020 (docs/adr ADR 0019); the other codes are those of the reading.
+G03020 (docs/adr ADR 0019) unless the reading gives it the code of its
+cause (root ADR 0547); the other codes are those of the reading.
 -}
 styleDefValueDiagnostic :: Text -> Text -> SrcSpan -> Text -> Diagnostic
-styleDefValueDiagnostic owner code sp m = err (if "アキの量の指定が正しくありません" `T.isPrefixOf` m then "G03020" else code) sp (owner <> " の値が不正です: " <> m)
+styleDefValueDiagnostic owner code sp m = err (if "アキの量の指定が正しくありません" `T.isPrefixOf` m && code `notElem` akiCauseCodes then "G03020" else code) sp (owner <> " の値が不正です: " <> m)
 
 -- | A value or a positional argument written as a word or a string.
 localValue :: A.ArgValue -> Maybe LocalValue
@@ -106,6 +112,12 @@ localValue = \case
   A.Word w -> Just (LocalWord w)
   A.StringLit s -> Just (LocalString s)
   _ -> Nothing
+
+-- | The style keys whose value names a declaration rather than text.
+styleDefValue :: Text -> A.ArgValue -> Maybe LocalValue
+styleDefValue key (A.ExprArg (A.Located _ (A.ESymbol name)))
+  | key `elem` ["based-on", "style", "font", "color"] = Just (LocalString name)
+styleDefValue _ value = localValue value
 
 -- | G02116: a value or a positional argument that is no word nor string (docs/adr ADR 0132).
 notWordDiagnostic :: SrcSpan -> Diagnostic
@@ -126,7 +138,9 @@ out. Otherwise a wrong argument is left out (G02052, G02077, G02114,
 G02116; docs/adr ADR 0132) and the others take effect. A body does not
 hide the errors of the arguments: each cause has its code (docs/adr ADR
 0132; the audit of 2026-11-04, F-44), but the keys of a @manifest left
-out are not checked against the table (G02050, G02051).
+out are not checked against the table (G02050, G02051, G02164). A key
+of manifest.toml other than those of the table is G02164, any other key
+G02050 (root ADR 0547).
 -}
 fileSettings :: [(Text, Text -> Either Text (s -> s))] -> s -> [A.Located A.Block] -> (s, [Diagnostic])
 fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "manifest") args body) <- header]
@@ -137,7 +151,9 @@ fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located
       | not (null body) = (s, ds <> argDiags <> bodyDiagnostics "@manifest" body)
       | otherwise =
           let apply (s', ds') (k, ksp, v) = case lookup k table of
-                Nothing -> (s', ds' <> [err "G02050" ksp (notOverridable k)])
+                Nothing
+                  | k `elem` manifestKeys -> (s', ds' <> [err "G02164" ksp (manifestOnly k)])
+                  | otherwise -> (s', ds' <> [err "G02050" ksp (notOverridable k)])
                 Just f -> case f (valueText v) of
                   Left m -> (s', ds' <> [err "G02051" ksp m])
                   Right g -> (g s', ds')
@@ -158,12 +174,11 @@ fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located
     valueText = \case
       LocalWord w -> w
       LocalString t -> t
-    notOverridable k =
-      "ファイルの中で上書きできない設定です: "
-        <> k
-        <> case map fst table of
-          [] -> ""
-          keys -> "。上書きできるのは " <> T.intercalate "、" keys <> " です"
+    notOverridable k = "ファイルの中で上書きできない設定です: " <> k <> overridable
+    manifestOnly k = "manifest.toml のキーはファイルの中で上書きできません: " <> k <> overridable
+    overridable = case map fst table of
+      [] -> ""
+      keys -> "。上書きできるのは " <> T.intercalate "、" keys <> " です"
 
 -- | One @style-def read: its span, kind, name and keys, or a regex style for a paragraph style (docs/adr ADR 0015).
 data Def
@@ -199,7 +214,7 @@ fileStyles style header =
             forbiddenSpineRoots =
               [ name
               | singlePage style,
-                ("G03006", name, _) <- cs,
+                ("G03144", name, _) <- cs,
                 Just d <- [Map.lookup name (lsParaStyles ls)],
                 psAlign d `elem` [Just ParaTowardsSpine, Just ParaAwayFromSpine]
               ]
@@ -212,7 +227,8 @@ fileStyles style header =
                       ]
                  in (nub (ps <> dependants), chars)
               | (code, name, _) <- cs,
-                code `elem` ["G03006", "G03008", "G03013", "G03118"]
+                -- the causes split off G03006 and G03013 drop the style as before (root ADR 0547)
+                code `elem` ["G03006", "G03008", "G03013", "G03118", "G03136", "G03142", "G03143", "G03144", "G03145", "G03146", "G03147", "G03148", "G03166"]
               ]
             ls' =
               ls
@@ -283,7 +299,7 @@ fileStyles style header =
           k' == k
         ]
       -- each definition with the keys written on its line
-      defKeys = [(def, fst (keywordArgs args)) | def@(Def sp _ _ _) <- defs, A.Located sp' (A.BlockCommand (A.Located _ "style-def") args _) <- header, sp' == sp]
+      defKeys = [(def, fst (keywordArgsWith styleDefValue args)) | def@(Def sp _ _ _) <- defs, A.Located sp' (A.BlockCommand (A.Located _ "style-def") args _) <- header, sp' == sp]
       written = \case
         LocalWord w -> w
         LocalString t -> "\"" <> t <> "\""
@@ -297,7 +313,7 @@ fileStyles style header =
     readDef (defs, ds) (sp, args, body) =
       let positionals = [(asp, v) | A.Located asp (A.Positional v) <- args]
           spreads = [spreadBeforeEvaluation "@style-def" asp | A.Located asp a <- args, isSplat a]
-          (kvs, kwDiags) = keywordArgs args
+          (kvs, kwDiags) = keywordArgsWith styleDefValue args
           -- G02052: the number of the positional arguments, at each one past the two or at the line
           countDiags = case positionals of
             [_, _] -> []
@@ -310,29 +326,30 @@ fileStyles style header =
               Just w | isNothing (kindOf w) -> [err "G02117" asp ("未知のスタイルの種類です: " <> w <> "。character、paragraph、regex、gradient のどれかを書きます")]
               Just _ -> []
             [] -> []
-          nameDiags = [notWordDiagnostic asp | _ : (asp, v) : _ <- [positionals], isNothing (textOf v)]
+          nameDiags = [notWordDiagnostic asp | _ : (asp, v) : _ <- [positionals], isNothing (styleNameOf v)]
           errs = inOrder (spreads <> countDiags <> kindDiags <> nameDiags <> kwDiags) <> bodyDiagnostics "@style-def" body
        in case positionals of
             [(_, kv), (nameSp, nv)]
               | null errs,
                 Just kindW <- textOf kv,
-                Just name <- textOf nv,
+                Just name <- styleNameOf nv,
                 Just kind <- kindOf kindW ->
                   case kind of
                     -- a word is read as a string: the pattern and the style are strings (docs/adr ADR 0015)
                     RegexKind -> case localRegexStyleDef [(key, asString v) | (key, _, v) <- kvs] of
-                      Left ms -> (defs, ds <> [err "G03006" sp ("@style-def の値が不正です: " <> m) | m <- ms])
+                      -- an unknown key G03136, a missing one G03166, a wrong type G03142 (root ADR 0547)
+                      Left ms -> (defs, ds <> [err code sp ("@style-def の値が不正です: " <> m) | (code, m) <- ms])
                       Right d -> (defs <> [RegexDef sp name d], ds)
                     GradientKind
-                      | not (validStyleName name) -> (defs, ds <> [err "G03006" nameSp ("グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name)])
+                      | not (validStyleName name) -> (defs, ds <> [err "G03146" nameSp ("グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name)])
                       | name `elem` [n | GradientDeclaration n _ <- defs] -> (defs, ds <> [err "G02053" nameSp ("同じ名前のグラデーションを二度定義しています: " <> name)])
                       | otherwise -> case localGradientDef [(key, v) | (key, _, v) <- kvs] of
-                          Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" "G03006" (keySpan key sp kvs) m | (key, m) <- ms])
+                          Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" code (keySpan key sp kvs) m | (code, key, m) <- ms])
                           Right d ->
                             let missing = [n | (_, n) <- toList (gradientStops d), Map.notMember n (stSwatches style)]
                              in if null missing
                                   then (defs <> [GradientDeclaration name (Just d)], ds)
-                                  else (defs <> [GradientDeclaration name Nothing], ds <> [err "G03006" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
+                                  else (defs <> [GradientDeclaration name Nothing], ds <> [err "G03013" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
                     OrdinaryKind k
                       | not (null [() | Def _ k' n _ <- defs, k' == k, n == name]) -> (defs, ds <> [err "G02053" sp ("同じ名前のスタイルを二度定義しています: " <> name)])
                       | otherwise -> case localStyleDefWithValues style k [(key, v) | (key, _, v) <- kvs] of
@@ -340,11 +357,13 @@ fileStyles style header =
                           Left ms -> (defs, ds <> [styleDefValueDiagnostic "@style-def" code (valueSite sp code m kvs) m | (code, m) <- ms])
                           Right d -> (defs <> [Def sp k name (sited sp d)], ds)
             _ -> (defs, ds <> errs)
-    -- the kind and the name, as a word or a string literal (docs/adr ADR 0132)
+    -- The kind is a word or a string literal (docs/adr ADR 0132).
     textOf v = case localValue v of
       Just (LocalWord w) -> Just w
       Just (LocalString t) -> Just t
       Nothing -> Nothing
+    styleNameOf (A.ExprArg (A.Located _ (A.ESymbol name))) = Just name
+    styleNameOf v = textOf v
     asString = \case
       LocalWord w -> LocalString w
       v -> v

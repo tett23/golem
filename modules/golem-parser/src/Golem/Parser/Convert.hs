@@ -25,6 +25,9 @@ kindForRule = \case
   "Paragraph" -> Just NParagraph
   "InlineCommand" -> Just NInlineCommand
   "Argument" -> Just NArgument
+  -- the parts of the text of @caption and @toc-title (docs/markup.md)
+  "LineTextArgument" -> Just NArgument
+  "LineTextQuoted" -> Just NArgument
   "KeywordArgument" -> Just NKeywordArgument
   "SplatArgument" -> Just NSplatArgument
   "ProseSlot" -> Just NProseSlot
@@ -36,8 +39,10 @@ kindForRule = \case
   "PowExpr" -> Just NBinaryExpr
   "UnaryExpr" -> Just NUnaryExpr
   "CallExpr" -> Just NCallExpr
+  "CallKwArg" -> Just NCallKeywordArgument
   "NumberLiteral" -> Just NLiteral
   "StringLiteral" -> Just NLiteral
+  "SymbolLiteral" -> Just NLiteral
   "KeywordLiteral" -> Just NLiteral
   "VarExpr" -> Just NVarExpr
   "ArrayExpr" -> Just NArrayExpr
@@ -66,7 +71,6 @@ kindForRule = \case
   "ProseBlock" -> Just NProseBlock
   "ProseParagraph" -> Just NParagraph
   "HardBreak" -> Just NHardBreak
-  "NumberShorthand" -> Just NNumberShorthand
   "ERROR" -> Just NErrorNode
   _ -> Nothing
 
@@ -77,8 +81,6 @@ kindForToken = \case
   "CellText" -> KText
   "Escape" -> KEscape
   "Backslash" -> KBackslash
-  "NumberMark" -> KNumberMark
-  "NumberBody" -> KNumberBody
   "Ws" -> KWhitespace
   "Ind" -> KWhitespace
   "Nl" -> KNewline
@@ -88,8 +90,10 @@ kindForToken = \case
   "ExprIdent" -> KIdent
   "SetIdent" -> KIdent
   "Word" -> KWord
+  "LineTextWord" -> KWord
   "Number" -> KNumber
   "StringLit" -> KString
+  "SymbolLit" -> KSymbol
   "Fence" -> KFence
   "DivMark" -> KDivMark
   "CodeLine" -> KCodeText
@@ -125,6 +129,7 @@ kindForToken = \case
   "Keyword" -> KKeyword
   "Rest" -> KError
   "SkippedArgs" -> KError
+  "SkippedCallArgs" -> KError
   "SkippedExpr" -> KError
   "SkippedReserved" -> KError
   "ERROR" -> KError

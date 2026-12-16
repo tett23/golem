@@ -31,6 +31,8 @@ struct golem_font {
   uint32_t num_glyphs;
   uint8_t cff;
   uint8_t cff2;
+  /* No glyf, CFF or CFF2 table: a CBDT or sbix font (root ADR 0638). */
+  uint8_t no_outlines;
   int32_t cid_keyed;
   char *postscript_name;
   char *registry;
@@ -201,6 +203,9 @@ golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_p
   f->cff = !plain_cff && has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' '));
   f->cff2 = has_table(f->font, SOFEL_TAG('C', 'F', 'F', '2'));
   if (!f->bare_cff && !has_sfnt_glyph_data(f)) goto failed;
+  f->no_outlines = !f->bare_cff && !plain_cff && !has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' ')) && !f->cff2 &&
+                   !has_table(f->font, SOFEL_TAG('g', 'l', 'y', 'f')) &&
+                   !has_table(f->font, SOFEL_TAG('G', 'L', 'Y', 'F'));
   if (keep_cmap_error_behavior(f) != 0) goto failed;
   f->outline = sofel_outline_scratch_create();
   if (!f->outline) goto failed;
@@ -314,6 +319,278 @@ static int read_bare_cff_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   return 0;
 }
 
+/* Each segment is a tag followed by three pairs of coordinates. */
+struct outline_path {
+  int32_t *segments;
+  size_t count;
+  size_t capacity;
+  int failed;
+};
+
+static void append_outline(void *user, int32_t tag, int32_t x1, int32_t y1,
+                           int32_t x2, int32_t y2, int32_t x3, int32_t y3) {
+  struct outline_path *path = user;
+  if (path->failed) return;
+  if (path->count == path->capacity) {
+    size_t capacity = path->capacity ? path->capacity * 2 : 32;
+    if (capacity < path->capacity || capacity > SIZE_MAX / (7 * sizeof(int32_t))) {
+      path->failed = 1;
+      return;
+    }
+    int32_t *new_segments = realloc(path->segments, capacity * 7 * sizeof(int32_t));
+    if (!new_segments) {
+      path->failed = 1;
+      return;
+    }
+    path->segments = new_segments;
+    path->capacity = capacity;
+  }
+  int32_t segment[] = {tag, x1, y1, x2, y2, x3, y3};
+  memcpy(path->segments + 7 * path->count++, segment, sizeof segment);
+}
+
+static void outline_move(void *user, int32_t x, int32_t y) {
+  append_outline(user, 0, x, y, 0, 0, 0, 0);
+}
+static void outline_line(void *user, int32_t x, int32_t y) {
+  append_outline(user, 1, x, y, 0, 0, 0, 0);
+}
+static void outline_quad(void *user, int32_t cx, int32_t cy, int32_t x, int32_t y) {
+  append_outline(user, 2, cx, cy, x, y, 0, 0);
+}
+static void outline_cubic(void *user, int32_t ax, int32_t ay, int32_t bx, int32_t by,
+                          int32_t x, int32_t y) {
+  append_outline(user, 3, ax, ay, bx, by, x, y);
+}
+static void outline_close(void *user) {
+  append_outline(user, 4, 0, 0, 0, 0, 0, 0);
+}
+
+/* The number of bitmap strikes: sofel reports it with a buffer too small. */
+static size_t strike_count(golem_font *f) {
+  size_t count = 0;
+  int32_t rc = sofel_bitmap_strikes(f->font, NULL, 0, &count);
+  return rc == SOFEL_OK || rc == SOFEL_ERROR_BUFFER_TOO_SMALL ? count : 0;
+}
+
+static int has_bitmap(golem_font *f, uint32_t gid) {
+  size_t count = strike_count(f);
+  for (size_t i = 0; i < count; i++) {
+    sofel_glyph_bitmap_t glyph;
+    if (sofel_glyph_bitmap(f->font, (uint32_t)i, gid, &glyph) == SOFEL_OK)
+      return 1;
+  }
+  return 0;
+}
+static int glyph_outline(golem_font *f, uint32_t gid, int colour, int32_t **out,
+                         size_t *count, uint32_t *units) {
+  *out = NULL;
+  *count = 0;
+  if (gid >= f->num_glyphs) return -1;
+  uint32_t format;
+  if (colour && !f->bare_cff && sofel_glyph_color_format(f->font, gid, &format) == SOFEL_OK)
+    return format == SOFEL_PAINTED_CBDT || format == SOFEL_PAINTED_SBIX ? 2 : 1;
+  if (colour && !f->bare_cff) {
+    /* An OpenType SVG glyph is a colour glyph too (root ADR 0598). */
+    const uint8_t *svg = NULL;
+    size_t svg_len = 0;
+    uint32_t index = 0, range[2];
+    if (sofel_svg_document(f->font, gid, &svg, &svg_len, &index, range) == SOFEL_OK && svg_len > 0)
+      return 1;
+  }
+  /* A font without glyf, CFF or CFF2 (a CBDT or sbix font): a glyph with
+     a bitmap is a bitmap glyph, any other glyph has an empty outline
+     rather than one that cannot be read (root ADR 0638). */
+  if (f->no_outlines) {
+    if (has_bitmap(f, gid)) return 2;
+    *units = (uint32_t)golem_font_upem(f);
+    return *units ? 0 : -1;
+  }
+  struct outline_path path = {NULL, 0, 0, 0};
+  int32_t box[4];
+  uint32_t overlap;
+  int32_t rc;
+  pthread_mutex_lock(&f->outline_lock);
+  if (f->bare_cff) {
+    *units = 64 * f->bare_cff_ppem;
+    rc = sofel_face_outline_draw(f->bare_cff, gid, f->bare_cff_ppem, f->outline,
+                                 outline_move, outline_line, outline_quad, outline_cubic,
+                                 outline_close, &path, box, &overlap);
+  } else {
+    *units = (uint32_t)golem_font_upem(f);
+    rc = sofel_outline_load(f->font, f->location, gid, SOFEL_SCALE_NONE, 0, 0,
+                            f->outline, box, &overlap);
+    if (rc == SOFEL_OK)
+      rc = sofel_outline_decompose(f->outline, 0, 0, 1, outline_move,
+                                   outline_line, outline_quad, outline_cubic,
+                                   outline_close, &path);
+  }
+  pthread_mutex_unlock(&f->outline_lock);
+  if (!f->bare_cff && !path.failed && path.count == 0 && has_bitmap(f, gid)) {
+    free(path.segments);
+    return 2;
+  }
+  if (rc != SOFEL_OK || path.failed || !*units) {
+    free(path.segments);
+    return -1;
+  }
+  *out = path.segments;
+  *count = path.count;
+  return 0;
+}
+
+int golem_font_glyph_outline(golem_font *f, uint32_t gid, int32_t **out,
+                              size_t *count, uint32_t *units) {
+  return glyph_outline(f, gid, 1, out, count, units);
+}
+
+int golem_font_glyph_layer_outline(golem_font *f, uint32_t gid, int32_t **out,
+                                    size_t *count, uint32_t *units) {
+  return glyph_outline(f, gid, 0, out, count, units);
+}
+
+enum { PAINT_FIELDS = 28, STOP_FIELDS = 7 };
+
+int golem_font_paint_glyph(golem_font *f, uint32_t gid, double **commands, size_t *ncommands,
+                           double **stops, size_t *nstops, uint8_t **bytes, size_t *nbytes) {
+  *commands = NULL;
+  *stops = NULL;
+  *bytes = NULL;
+  *ncommands = *nstops = *nbytes = 0;
+  if (f->bare_cff || gid >= f->num_glyphs) return -1;
+  sofel_paint_commands_t painted = {0};
+  sofel_color_t foreground = {0, 0, 0, 255};
+  int32_t rc = sofel_paint_glyph(f->font, f->location, gid, 0, NULL, 0, foreground, 0, &painted);
+  if (rc < 0) return -1;
+  size_t n = painted.count, total_stops = 0, total_bytes = 0;
+  for (size_t i = 0; i < n; i++) {
+    const sofel_paint_command_t *c = &painted.commands[i];
+    if (c->n_stops > SIZE_MAX / 2 - total_stops || c->len > SIZE_MAX / 2 - total_bytes) {
+      sofel_paint_commands_free(&painted);
+      return -1;
+    }
+    total_stops += c->n_stops;
+    total_bytes += c->len;
+  }
+  double *cs = calloc(n ? n * PAINT_FIELDS : 1, sizeof(double));
+  double *ss = calloc(total_stops ? total_stops * STOP_FIELDS : 1, sizeof(double));
+  uint8_t *bs = malloc(total_bytes ? total_bytes : 1);
+  if (!cs || !ss || !bs) {
+    free(cs);
+    free(ss);
+    free(bs);
+    sofel_paint_commands_free(&painted);
+    return -1;
+  }
+  size_t stop = 0, offset = 0;
+  for (size_t i = 0; i < n; i++) {
+    const sofel_paint_command_t *c = &painted.commands[i];
+    double *d = cs + i * PAINT_FIELDS;
+    d[0] = c->kind;
+    d[1] = c->glyph;
+    d[2] = c->mode;
+    d[3] = c->palette_index;
+    d[4] = c->color.r;
+    d[5] = c->color.g;
+    d[6] = c->color.b;
+    d[7] = c->color.a;
+    d[8] = c->alpha;
+    for (int k = 0; k < 9; k++) d[9 + k] = c->values[k];
+    d[18] = c->has_extents;
+    for (int k = 0; k < 4; k++) d[19 + k] = c->extents[k];
+    d[23] = c->width;
+    d[24] = c->height;
+    d[25] = (double)c->n_stops;
+    d[26] = (double)offset;
+    d[27] = (double)c->len;
+    for (size_t k = 0; k < c->n_stops; k++, stop++) {
+      const sofel_color_stop_t *t = &c->stops[k];
+      double *e = ss + stop * STOP_FIELDS;
+      e[0] = t->offset;
+      e[1] = t->color.r;
+      e[2] = t->color.g;
+      e[3] = t->color.b;
+      e[4] = t->color.a;
+      e[5] = t->palette_index;
+      e[6] = t->alpha;
+    }
+    if (c->len) memcpy(bs + offset, c->data, c->len);
+    offset += c->len;
+  }
+  sofel_paint_commands_free(&painted);
+  *commands = cs;
+  *ncommands = n;
+  *stops = ss;
+  *nstops = total_stops;
+  *bytes = bs;
+  *nbytes = total_bytes;
+  return rc;
+}
+
+#define GOLEM_TAG(a, b, c, d) \
+  (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
+
+/* The image of a glyph in one strike, following sbix dupe records: 1 PNG,
+   2 JPEG, 0 another format or none. */
+static int strike_image(golem_font *f, uint32_t strike, uint32_t gid, sofel_glyph_bitmap_t *out) {
+  for (int hops = 0; hops < 8; hops++) {
+    if (gid >= f->num_glyphs || sofel_glyph_bitmap(f->font, strike, gid, out) != SOFEL_OK)
+      return 0;
+    if (out->tag == GOLEM_TAG('d', 'u', 'p', 'e')) {
+      if (out->len < 2) return 0;
+      gid = ((uint32_t)out->data[0] << 8) | out->data[1];
+      continue;
+    }
+    if (out->tag == GOLEM_TAG('p', 'n', 'g', ' ') ||
+        (out->tag == 0 && out->format >= 17 && out->format <= 19))
+      return 1;
+    if (out->tag == GOLEM_TAG('j', 'p', 'g', ' ')) return 2;
+    return 0;
+  }
+  return 0;
+}
+
+int golem_font_glyph_bitmap(golem_font *f, uint32_t gid, uint8_t **data, size_t *len,
+                            int32_t *info) {
+  *data = NULL;
+  *len = 0;
+  if (f->bare_cff) return 0;
+  size_t count = strike_count(f);
+  if (count == 0) return 0;
+  sofel_strike_t *strikes = calloc(count, sizeof *strikes);
+  if (!strikes) return -1;
+  if (sofel_bitmap_strikes(f->font, strikes, count, &count) != SOFEL_OK) {
+    free(strikes);
+    return -1;
+  }
+  int best = 0;
+  sofel_glyph_bitmap_t chosen = {0};
+  sofel_strike_t chosen_strike = {0};
+  for (size_t i = 0; i < count; i++) {
+    sofel_glyph_bitmap_t image;
+    int kind = strike_image(f, strikes[i].index, gid, &image);
+    /* The largest strike wins; the first of equal ones, so that the same
+       font gives the same image (root ADR 0594). */
+    if (kind && (!best || strikes[i].y_ppem > chosen_strike.y_ppem)) {
+      best = kind;
+      chosen = image;
+      chosen_strike = strikes[i];
+    }
+  }
+  free(strikes);
+  if (!best) return 0;
+  uint8_t *copy = malloc(chosen.len ? chosen.len : 1);
+  if (!copy) return -1;
+  if (chosen.len) memcpy(copy, chosen.data, chosen.len);
+  int32_t values[] = {chosen.width, chosen.height, chosen.hori_bearing_x, chosen.hori_bearing_y,
+                      chosen.hori_advance, chosen.vert_bearing_x, chosen.vert_bearing_y,
+                      chosen.vert_advance, chosen_strike.x_ppem, chosen_strike.y_ppem};
+  memcpy(info, values, sizeof values);
+  *data = copy;
+  *len = chosen.len;
+  return best;
+}
+
 int golem_font_variation_glyph(golem_font *f, uint32_t base, uint32_t selector, uint32_t *out) {
   if (f->bare_cff) return -1;
   return sofel_font_variation_glyph(f->font, base, selector, out);
@@ -330,6 +607,10 @@ static int read_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   out[3] = metrics[3] - metrics[1];
   out[4] = metrics[2] + metrics[0];
   out[5] = metrics[3];
+  if (metrics[0] != 0 || metrics[1] != 0) {
+    out[6] = 1;
+    return 0;
+  }
   out[6] = 0;
   int32_t cbox[4];
   uint32_t overlap = 0;
@@ -346,19 +627,26 @@ static int read_metrics(golem_font *f, uint32_t gid, int32_t *out) {
 
 int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   if (gid >= f->num_glyphs) return -1;
-  pthread_mutex_lock(&f->outline_lock);
-  int result;
   if (!f->metrics) {
-    result = read_metrics(f, gid, out);
-  } else {
-    struct cached_metrics *entry = &f->metrics[gid];
-    if (!entry->state)
-      entry->state = read_metrics(f, gid, entry->values) == 0 ? 1 : -1;
-    result = entry->state == 1 ? 0 : -1;
-    if (!result) memcpy(out, entry->values, sizeof entry->values);
+    pthread_mutex_lock(&f->outline_lock);
+    int result = read_metrics(f, gid, out);
+    pthread_mutex_unlock(&f->outline_lock);
+    return result;
   }
-  pthread_mutex_unlock(&f->outline_lock);
-  return result;
+  struct cached_metrics *entry = &f->metrics[gid];
+  signed char state = __atomic_load_n(&entry->state, __ATOMIC_ACQUIRE);
+  if (!state) {
+    pthread_mutex_lock(&f->outline_lock);
+    state = __atomic_load_n(&entry->state, __ATOMIC_RELAXED);
+    if (!state) {
+      state = read_metrics(f, gid, entry->values) == 0 ? 1 : -1;
+      __atomic_store_n(&entry->state, state, __ATOMIC_RELEASE);
+    }
+    pthread_mutex_unlock(&f->outline_lock);
+  }
+  if (state != 1) return -1;
+  memcpy(out, entry->values, sizeof entry->values);
+  return 0;
 }
 
 void golem_font_v_origin(golem_font *f, uint32_t gid, int32_t *x, int32_t *y) {
@@ -587,3 +875,97 @@ char *golem_font_postscript_name(golem_font *f) {
 }
 
 void golem_font_free(void *p) { free(p); }
+
+int golem_font_has_colour(golem_font *f) {
+  uint32_t formats = 0;
+  if (f->bare_cff || sofel_color_formats(f->font, &formats) != SOFEL_OK) return 0;
+  return (formats & (SOFEL_COLOR_COLRV0 | SOFEL_COLOR_COLRV1 | SOFEL_COLOR_CBDT | SOFEL_COLOR_SBIX)) != 0;
+}
+
+/* OpenType MATH table queries via sofel_math_* in font units (root ADR 0640). */
+int golem_font_math_has(golem_font *f) {
+  int32_t has = 0;
+  if (f->bare_cff || sofel_math_has_data(f->font, &has) != SOFEL_OK) return 0;
+  return has != 0;
+}
+
+int32_t golem_font_math_constant(golem_font *f, uint32_t index) {
+  int32_t v = 0;
+  if (f->bare_cff || sofel_math_constant(f->font, f->location, NULL, index, &v) != SOFEL_OK) return 0;
+  return v;
+}
+
+int32_t golem_font_math_italics(golem_font *f, uint32_t gid) {
+  int32_t v = 0;
+  if (f->bare_cff || sofel_math_italics_correction(f->font, f->location, NULL, gid, &v) != SOFEL_OK) return 0;
+  return v;
+}
+
+/* returns INT32_MIN when the glyph has no attachment */
+int32_t golem_font_math_top_accent(golem_font *f, uint32_t gid) {
+  int32_t v = 0;
+  if (f->bare_cff || sofel_math_top_accent_attachment(f->font, f->location, NULL, gid, &v) != SOFEL_OK) return INT32_MIN;
+  return v;
+}
+
+int golem_font_math_extended(golem_font *f, uint32_t gid) {
+  int32_t v = 0;
+  if (f->bare_cff || sofel_math_is_extended_shape(f->font, gid, &v) != SOFEL_OK) return 0;
+  return v != 0;
+}
+
+int32_t golem_font_math_kern(golem_font *f, uint32_t gid, int32_t corner, int32_t height) {
+  int32_t v = 0;
+  if (f->bare_cff || sofel_math_kerning(f->font, f->location, NULL, gid, corner, height, &v) != SOFEL_OK) return 0;
+  return v;
+}
+
+int32_t golem_font_math_min_overlap(golem_font *f, int32_t vertical) {
+  int32_t v = 0;
+  if (f->bare_cff ||
+      sofel_math_min_connector_overlap(f->font, f->location, NULL,
+                                       vertical ? SOFEL_DIRECTION_VERTICAL : SOFEL_DIRECTION_HORIZONTAL, &v) != SOFEL_OK)
+    return 0;
+  return v;
+}
+
+/* up to cap variants: glyph and advance; returns the count stored */
+int golem_font_math_variants(golem_font *f, uint32_t gid, int32_t vertical, uint32_t *glyphs,
+                             int32_t *advances, int cap) {
+  if (f->bare_cff || cap <= 0) return 0;
+  sofel_math_glyph_variant_t buf[64];
+  size_t stored = 0, total = 0;
+  size_t want = cap < 64 ? (size_t)cap : 64;
+  if (sofel_math_variants(f->font, f->location, NULL, gid,
+                          vertical ? SOFEL_DIRECTION_VERTICAL : SOFEL_DIRECTION_HORIZONTAL, 0, buf, want,
+                          &stored, &total) != SOFEL_OK)
+    return 0;
+  for (size_t i = 0; i < stored; i++) {
+    glyphs[i] = buf[i].glyph;
+    advances[i] = buf[i].advance;
+  }
+  return (int)stored;
+}
+
+/* up to cap parts: glyph, start connector, end connector, full advance,
+ * extender flag; returns the count stored, the italics correction in *ic */
+int golem_font_math_assembly(golem_font *f, uint32_t gid, int32_t vertical, uint32_t *glyphs,
+                             int32_t *out4, int cap, int32_t *ic) {
+  if (f->bare_cff || cap <= 0) return 0;
+  sofel_math_glyph_part_t buf[64];
+  size_t stored = 0, total = 0;
+  size_t want = cap < 64 ? (size_t)cap : 64;
+  *ic = 0;
+  if (sofel_math_assembly(f->font, f->location, NULL, gid,
+                          vertical ? SOFEL_DIRECTION_VERTICAL : SOFEL_DIRECTION_HORIZONTAL, 0, buf, want,
+                          &stored, &total, ic) != SOFEL_OK)
+    return 0;
+  for (size_t i = 0; i < stored; i++) {
+    glyphs[i] = buf[i].glyph;
+    out4[4 * i] = buf[i].start_connector_length;
+    out4[4 * i + 1] = buf[i].end_connector_length;
+    out4[4 * i + 2] = buf[i].full_advance;
+    out4[4 * i + 3] = buf[i].flags;
+  }
+  return (int)stored;
+}

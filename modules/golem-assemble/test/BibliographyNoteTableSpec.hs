@@ -54,7 +54,7 @@ tests =
     [ testCase "root ADR 0470 I5: shared spans and items are formatted by stable S1 note and occurrence" $ withRecords $ \a _ ->
         forM_ [FootnoteChannel, SidenoteChannel, EndnoteChannel] $ \channel -> do
           let mark = Cite sp [citeItem "a"]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
               (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") [document [note channel 0 [mark, mark], note channel 0 [mark]]]
               resolver occurrence _ _ = let c = ncoContext occurrence in Right (resolved a) {bcrStyle = style {bsCitation = Just [T.pack (show (nccNumber c, nccOccurrence c)) <> ":{title}"]}}
               expected = Map.fromList [(context channel n ordinal, (sp, [citeItem "a"], "(" <> T.pack (show (n, ordinal)) <> ":A)")) | (n, ordinal) <- [(1, 0), (1, 1), (2, 0)]]
@@ -78,7 +78,7 @@ tests =
                 _ -> Paragraph Nothing [mark]
               selected = style {bsNoteChannel = Just name}
               prepared = prepareBibliographyNotes selected [Document (FileId 1) [Block sp Nothing Nothing body]]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
               (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") prepared
           diagnostics @?= []
           bookCitationItems book @?= [(sp, [citeItem "a"])]
@@ -88,12 +88,12 @@ tests =
               Map.keys table @?= [context channel 1 0]
               fmap citationText (resolvedNoteCitationPieces book {bookNoteCitationPieces = table} (context channel 1 0) sp [citeItem "a"]) @?= Just "(A)",
       testCase "root ADR 0470 I5: repeated documents keep reset numbers with independent record resolutions" $ withRecords $ \a b -> do
-        let cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerChapter [] "{n}" "{n}" Map.empty 16 NumberPerChapter
+        let cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerChapter [] "{n}" "{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
             (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") (replicate 2 (document [note FootnoteChannel 0 [Cite sp [citeItem "a"]]]))
             resolver occurrence _ _ = case ncoContext occurrence of
               NoteCitationContextInDocument {nccDocumentIndex = 0} -> Right (resolved a)
               NoteCitationContextInDocument {nccDocumentIndex = 1} -> Right (resolved b)
-              _ -> Left "document identity missing"
+              _ -> Left ("G02021", "document identity missing")
         diagnostics @?= []
         fmap (Map.map (\(_, _, pieces) -> citationText pieces)) (formatBibliographyNoteCitations style resolver (bookDocs book)) @?= Right (Map.fromList [(NoteCitationContextInDocument sp FootnoteChannel 1 0 0, "(A)"), (NoteCitationContextInDocument sp FootnoteChannel 1 0 1, "(B)")]),
       testCase "root ADR 0470 I5: identical items in one mark retain independent explicit item ordinals" $ withRecords $ \a _ -> do
@@ -122,14 +122,16 @@ tests =
             docs = [document [note FootnoteChannel 1 [Cite sp [citeItem "a"], Cite missingSpan [citeItem "missing"]]]]
             resolver _ _ item
               | citKey item == "a" = Right (resolved a)
-              | otherwise = Left "missing record"
-        formatBibliographyNoteCitations style resolver docs @?= Left (NoteCitationOccurrence (context FootnoteChannel 1 1) missingSpan [citeItem "missing"], "missing record")
+              | otherwise = Left ("G02021", "missing record")
+        formatBibliographyNoteCitations style resolver docs @?= Left (NoteCitationOccurrence (context FootnoteChannel 1 1) missingSpan [citeItem "missing"], ("G02021", "missing record"))
         let invalid = (resolved a) {bcrStyle = style {bsSubsequent = Just ["{first-note:circled}"]}, bcrUse = BibliographySubsequentCitation 60}
         case formatBibliographyNoteCitations style (\_ _ _ -> Right invalid) docs of
           Left (at, message) -> do
             at @?= NoteCitationOccurrence (context FootnoteChannel 1 0) sp [citeItem "a"]
-            assertBool "the existing formatter error is retained" (not (T.null message))
+            -- root ADR 0547 I2, I3: a first note its notation cannot write has the code of that cause
+            assertBool "the existing formatter error is retained" (not (T.null (snd message)))
+            fst message @?= "G03171"
           Right _ -> assertFailure "out-of-range direct notation must fail",
       testCase "root ADR 0470 I5: outside-note and raw ruby citations do not invoke the note resolver" $
-        formatBibliographyNoteCitations style (\_ _ _ -> Left "must not be called") [document [Cite sp [citeItem "a"], Ruby sp () (RubyAnnotation [Cite sp [citeItem "a"]] "a" Nothing defaultRubyOptions)]] @?= Right Map.empty
+        formatBibliographyNoteCitations style (\_ _ _ -> Left ("G02021", "must not be called")) [document [Cite sp [citeItem "a"], Ruby sp () (RubyAnnotation [Cite sp [citeItem "a"]] "a" Nothing defaultRubyOptions)]] @?= Right Map.empty
     ]

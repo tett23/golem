@@ -63,6 +63,8 @@ node above n = case kindName n of
   "QualVar" -> qualified n (fst (varType above n))
   "QualCon" -> qualified n (if any ((== "TyConLoc") . kindName) (take 1 above) then HlType else HlEnumMember)
   "NumTok" -> [Highlight s e HlNumber False | let (s, e) = syntaxRange n]
+  -- the name of a module of the Golem library after import, as a qualifier (root ADR 0616)
+  "ModName" -> [Highlight s e HlNamespace False | let (s, e) = syntaxRange n]
   _ -> concatMap child (syntaxChildrenWithTokens n)
   where
     child = \case
@@ -85,6 +87,7 @@ token parent t = [Highlight s e ty False | Just ty <- [typeOf (G.nameOfSyntaxKin
     typeOf = \case
       "Comment" -> Just HlComment
       "StrTok" -> Just HlString
+      "SymbolTok" -> Just HlString
       "CharTok" -> Just HlString
       "GuardBar" -> Just HlOperator
       "RowOpen" -> Just HlMacro

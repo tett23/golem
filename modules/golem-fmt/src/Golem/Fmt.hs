@@ -2,15 +2,16 @@
 never changes the AST: every rule is checked against the AST of the
 original source and a rule that would change it is not applied. The rule
 that removes escapes is checked with the escapes it may remove made text
-(golem-parser ADR 0010).
+(golem-parser ADR 0010). It does not move an old notation to the current
+one; golem migrate does (root ADR 0657).
 -}
 module Golem.Fmt
   ( preprocess,
     formatTable,
-    formatWith,
-    formatWithOverrides,
+    format,
+    formatWithOptions,
     FormatResult (..),
-    astFingerprintWith,
+    astFingerprintWithOpts,
     removableEscape,
     rules,
   )
@@ -18,14 +19,12 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isPunctuation, isSpace, isSymbol)
-import Data.Either (lefts, rights)
 import Data.List (sortOn, stripPrefix)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Fmt.RubyNotation (importedNames, rubyNotation)
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parse, parseAst, parseAstWith)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
@@ -60,9 +59,9 @@ normalizeLineEndings = T.replace "\r" "\n" . T.replace "\r\n" "\n"
 {- | The AST without source positions, with the escaped characters that
 match made text (golem-parser ADR 0010).
 -}
-astFingerprintWith :: (Char -> Bool) -> Text -> Text
-astFingerprintWith p src =
-  let (f, _, _) = parseAst (FileId 0) src
+astFingerprintWithOpts :: ParserOptions -> (Char -> Bool) -> Text -> Text
+astFingerprintWithOpts opts p src =
+  let (f, _, _) = parseAstWith opts (FileId 0) src
    in T.pack (eraseSpans (show (plainEscapesIn p f)))
   where
     -- Skip records only outside the quoted Text and Char literals of Show.
@@ -79,102 +78,46 @@ astFingerprintWith p src =
       | otherwise = c : quoted delimiter rest
     quoted _ [] = []
 
-{- | Formats a source of a project whose plugins override the inline
-commands named: the old notation of those of ruby and index is left as it
-is (root ADR 0511). The AST of the preprocessed source is what every rule
-must keep.
+{- | Formats a source. The AST of the preprocessed source is what every rule
+must keep; only the spaces of a list of names of @import change how its
+words are split, and not what it imports (root ADR 0451, 0458).
 -}
-formatWith :: [Text] -> Text -> FormatResult
-formatWith overridden = formatWithOverrides overridden []
+format :: Text -> FormatResult
+format = formatWithOptions defaultParserOptions
 
--- | The inline and block names overridden by the project, respectively.
-formatWithOverrides :: [Text] -> [Text] -> Text -> FormatResult
-formatWithOverrides inlineOverrides blockOverrides src0 =
+-- | Format with explicit parser options (e.g. @[syntax] math = true@) (root ADR 0703).
+formatWithOptions :: ParserOptions -> Text -> FormatResult
+formatWithOptions opts src0 =
   let src1 = preprocess src0
-      (_, diags) = parse (FileId 0) src1
+      (_, _, diags) = parseAstWith opts (FileId 0) src1
    in if hasErrors diags
         then Unformattable diags
-        else case migrateTableStyles blockOverrides src1 of
-          Left ds -> Unformattable ds
-          Right migrated ->
-            let rewritten = rubyNotation inlineOverrides (importForms migrated)
-                src = if hasErrors (snd (parse (FileId 0) rewritten)) then migrated else rewritten
-                (root, _) = parse (FileId 0) src
-             in Formatted (foldl' (apply src) (render root) rulesWith)
+        else
+          let spaced = importLists src1
+              (_, _, sDiags) = parseAstWith opts (FileId 0) spaced
+              src = if hasErrors sDiags then src1 else spaced
+              (root, _) = parse (FileId 0) src
+           in Formatted (foldl' (apply src) (render root) rulesWith)
   where
     -- the AST of the rule's result against the original's, compared with
     -- the escapes the rule may remove made text (golem-parser ADR 0010)
     apply orig cur (removable, rule) =
       let (r, _) = parse (FileId 0) cur
           next = render (rule r)
-       in if next /= cur && astFingerprintWith removable next == astFingerprintWith removable orig && not (hasErrors (snd (parse (FileId 0) next)))
+          (_, _, nextDiags) = parseAstWith opts (FileId 0) next
+       in if next /= cur && astFingerprintWithOpts opts removable next == astFingerprintWithOpts opts removable orig && not (hasErrors nextDiags)
             then next
             else cur
 
-{- | Move a sole built-in @table-style to @style before its table.
-If both spellings are written, the user must resolve the conflict.
+{- | A list of names of @import (root ADR 0451) is written @{ a, b }@, a
+space inside the braces and after each comma, and an item with an alias
+@a as b@, one space on each side of @as@ (root ADR 0458). The words of the
+list are split otherwise, so this comes before the rules, which keep the
+AST. An @import with anything but spaces between its words (a comment),
+with a body, or of another form is left as it is.
 -}
-migrateTableStyles :: [Text] -> Text -> Either [Diagnostic] Text
-migrateTableStyles overridden source =
-  let (A.File _ blocks, _, _) = parseAst (FileId 0) source
-      protected = overridden <> importedNames blocks
-      isBuiltin name = name `notElem` protected
-      result = concatMap (editsOf isBuiltin) blocks
-      errors = lefts result
-      edits = sortOn spanStart (rights result)
-      bytes = TE.encodeUtf8 source
-      splice at [] = [BS.drop at bytes]
-      splice at (sp : rest) =
-        BS.take (spanStart sp - at) (BS.drop at bytes) : "style" : splice (spanEnd sp) rest
-   in if null errors then Right (TE.decodeUtf8 (BS.concat (splice 0 edits))) else Left errors
-  where
-    editsOf isBuiltin (A.Located _ block') = case block' of
-      A.Attributed commands body ->
-        let table = case body of
-              Just target -> isTable isBuiltin target && all tableAttribute commands
-              Nothing -> case reverse commands of
-                target : attrs -> isTable isBuiltin target && all tableAttribute attrs
-                [] -> False
-            legacy = [nsp | A.Located _ (A.BlockCommand (A.Located nsp "table-style") _ _) <- commands]
-            hasStyle = any (isCommand "style") commands
-            own
-              | table,
-                isBuiltin "table-style",
-                old : rest <- legacy =
-                  if hasStyle || not (null rest) || not (isBuiltin "style")
-                    then [Left (diagnostic "G02012" Error old "重なる表のスタイル指定を解消してから整形してください")]
-                    else [Right old]
-              | otherwise = []
-         in own <> concatMap (editsOf isBuiltin) commands <> maybe [] (editsOf isBuiltin) body
-      A.BlockCommand _ _ body -> concatMap (editsOf isBuiltin) body
-      A.Fenced _ body -> concatMap (editsOf isBuiltin) body
-      A.Quoted body -> concatMap (editsOf isBuiltin) body
-      A.ProseFence body -> concatMap (editsOf isBuiltin) body
-      A.BulletList items -> concatMap (concatMap (editsOf isBuiltin)) items
-      A.OrderedList items -> concatMap (concatMap (editsOf isBuiltin)) items
-      A.DefList groups -> concat [concatMap (editsOf isBuiltin) body | A.DefGroup _ items <- groups, body <- items]
-      _ -> []
-    tableAttribute (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
-      name `elem` ["table-style", "style", "caption", "column-widths", "label", "number", "nonumber", "notoc", "toc-title"]
-    tableAttribute _ = False
-    isCommand name (A.Located _ (A.BlockCommand (A.Located _ n) _ _)) = n == name
-    isCommand _ _ = False
-    isTable isBuiltin = \case
-      A.Located _ A.Table {} -> True
-      A.Located _ (A.Fenced _ [target]) -> isTable isBuiltin target
-      target -> isBuiltin "table" && isCommand "table" target
-
-{- | The two forms of @import (root ADR 0451): the form without @*@,
-@path as ns@, is written @path * as ns@, and a list of names is written
-@{ a, b }@, a space inside the braces and after each comma. An item with
-an alias is written @a as b@, one space on each side of @as@, and one
-whose alias is its original name is written @a@ (root ADR 0458). This is the
-one rewriting that changes the AST, so it is applied before the rules.
-An @import with anything but spaces between its words (a comment), with
-a body, or of another form is left as it is.
--}
-importForms :: Text -> Text
-importForms src =
+importLists :: Text -> Text
+importLists src =
   let (A.File _ bs, _, _) = parseAst (FileId 0) src
    in splice (concatMap site bs)
   where
@@ -191,7 +134,8 @@ importForms src =
               end = maximum (map (spanEnd . A.locSpan) rest)
               written = slice start end,
           T.words written == ws,
-          Just new <- shape ws,
+          Just items <- listed (concatMap pieces ws),
+          let new = " { " <> T.intercalate ", " items <> " }",
           new /= written ->
             [(start, end, new)]
       _ -> []
@@ -202,9 +146,6 @@ importForms src =
     word = \case
       A.Located _ (A.Positional (A.Word w)) -> Just w
       _ -> Nothing
-    shape = \case
-      ["as", ns] -> Just (" * as " <> ns)
-      ws -> (\ns -> " { " <> T.intercalate ", " ns <> " }") <$> listed (concatMap pieces ws)
     pieces w = case T.uncons w of
       Nothing -> []
       Just (c, rest)
@@ -216,7 +157,7 @@ importForms src =
       Left '{' : rest -> item rest
       _ -> Nothing
     item = \case
-      Right n : Right "as" : Right a : rest -> ((if a == n then n else n <> " as " <> a) :) <$> more rest
+      Right n : Right "as" : Right a : rest -> ((n <> " as " <> a) :) <$> more rest
       Right n : rest -> (n :) <$> more rest
       _ -> Nothing
     more = \case

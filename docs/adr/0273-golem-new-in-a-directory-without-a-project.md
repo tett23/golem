@@ -133,7 +133,7 @@ G03131 を一つでも出したら、ほかのパスの衝突（G03132）は報�
 
 `<パス>` は、引数のパスと雛形のパスを `</>` でつなぎ、`System.FilePath.normalise` で整えたものである。
 `golem new .` なら `manifest.toml`、`golem new book` なら `book/manifest.toml` になる。
-位置は、[G03002](../diagnostics.md#g03002) の引数のファイルと同じく、そのパスの先頭（`<パス>:1:1`）とする。
+位置は、[G03002](../diagnostics/03.md#g03002) の引数のファイルと同じく、そのパスの先頭（`<パス>:1:1`）とする。
 人が読む形で標準エラー出力に書き、`golem explain` の案内の行も付ける（`putHuman`）。
 `golem new` は `--format` と `--no-notices` を受け付けないので、それは変えない。
 
@@ -301,7 +301,7 @@ G03134 は `Golem.Syntax.Diagnostic.noticeCodes` に加える。
 - [golem-cli ADR 0006](../golem-cli/adr/0006-preflight.md)（雛形の `preflight.toml`）
 - [ADR 0002](0002-determinism.md)（決定性）
 - [ADR 0204](0204-pagination-invariants-by-exhaustive-small-inputs.md)（不変条件と小さな入力の列挙）
-- [docs/diagnostics.md の G03002](../diagnostics.md#g03002)（引数のファイルの位置の形）
+- [docs/diagnostics.md の G03002](../diagnostics/03.md#g03002)（引数のファイルの位置の形）
 - [仕様書の「CLI」](../specifications.md#cli)
 - [`Golem.Driver.New`](https://github.com/tett23/golem/blob/e0de85a3ceca2ebf850adf986a5867fe764c96e0/modules/golem-driver/src-plugins/Golem/Driver/New.hs)
 - [`newProject`](https://github.com/tett23/golem/blob/e0de85a3ceca2ebf850adf986a5867fe764c96e0/modules/golem-cli/app/Main.hs#L423-L435)

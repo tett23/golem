@@ -42,10 +42,10 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
   どれも流れの分け方とブックパートの id だけを決め、行と図版の並びを変えない。
 - 写しのブックパートは、本体の `FBookPart` が持つ出典の範囲と種類の名前（「リスト項目」など）を持たない。
   `Physical.lean` の `Flow.bookPart` がこの二つを持たないためである。
-- 写しの再帰は、引数の燃料を一つずつ減らし、燃料が尽きたところで流れをそのまま返す。
-  本体の再帰の回数以上の燃料を与えれば写しは本体と同じ値を返すと考えるが、これは定理にしていない。
+- 写しの再帰は、引数の fuel を一つずつ減らし、fuel が尽きたところで流れをそのまま返す。
+  本体の再帰の回数以上の fuel を与えれば写しは本体と同じ値を返すと考えるが、これは定理にしていない。
 
-`root_adr0352_i5_inputs_hret` は、どの燃料でも、写しの `retain` が流れの行を順に保つこと（`hret`）を示す。
+`root_adr0352_i5_inputs_hret` は、どの fuel でも、写しの `retain` が流れの行を順に保つこと（`hret`）を示す。
 前提は、所有者の列が流れと同じ長さであること（`hlen`）だけである。
 `root_adr0352_i5_inputs_owners_length` は、所有者を `itemOwners` の写しで求めれば `hlen` が成り立つことを示す。
 `root_adr0352_i5_flow_jobsFromT_inputs` は、所有者をこの形（`ownersC`）で求めるので、`hlen` を置かない。
@@ -73,7 +73,7 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
 | `root_adr0352_i5_inputs_hkey` | [JobsRunsInputs.lean 44 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L44) | 前提なしで、`itemOfC` は `hkey` を満たす。 |
 | `root_adr0352_i5_inputs_keyAt` | [JobsRunsInputs.lean 124 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L124) | `m.Ok` と `G` のもとで、`keyAt` は `itemOfC` に等しい。 |
 | `root_adr0352_i5_inputs_nextIn` | [JobsRunsInputs.lean 140 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L140) | `m.Ok` と、前の図版と次の図版が昇順の回り込みの図版であることのもとで、前の図版の後に残る流れ（`done` なし）での `nextIn` は、`itemOfC true` が次の図版に `key` を返すことと同値である。 |
-| `root_adr0352_i5_inputs_hret` | [JobsRunsInputs.lean 302 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L302) | 所有者の列が流れと同じ長さであるもとで（`hlen`）、どの燃料でも `retainC` は行を保つ。 |
+| `root_adr0352_i5_inputs_hret` | [JobsRunsInputs.lean 302 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L302) | 所有者の列が流れと同じ長さであるもとで（`hlen`）、どの fuel でも `retainC` は行を保つ。 |
 | `root_adr0352_i5_inputs_owners_length` | [JobsRunsInputs.lean 326 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L326) | 前提なしで、`itemOwners` は流れと同じ数の所有者を返す。 |
 | `root_adr0352_i5_inputs_combined_size` | [JobsRunsInputs.lean 379 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L379) | 前提なしで、`combined` の行の数は確定済みの行の数と組み直した行の数の和である。 |
 | `root_adr0352_i5_flow_jobsFromT_inputs` | [JobsRunsInputs.lean 394 行](../../experiments/pagination-proof/JobsRunsInputs.lean#L394) | `root_adr0352_i5_flow_jobsFromT_emit` の結論。所有者を `ownersC` で求め、前提 `hkey`、`hret` を置かない。 |
@@ -137,5 +137,5 @@ sh experiments/pagination-proof/check-jobs-runs-inputs-shape.sh
   ループの各表での写しは `m.withShape t` で、最初の表とキーが同じなら `remaining` と `firstOf` は `m` のものと同じである（`JobsRunsKeys.withShape_remaining`、`withShape_firstOf`）。
   ループが `itemOfC` を読むたびにこの二つの定理を当てはめることは、まだ定理にしていない。
 - 写しの `retain` が受け取る各流れの所有者 `owner` が、本体の `itemOwners` の `owner f`（最初の id 以下で最大の最初の id を持つ単位）であること。
-- 燃料が本体の再帰の回数以上であるとき、写しの `markBookParts` が本体と同じ値を返すこと。
+- fuel が本体の再帰の回数以上であるとき、写しの `markBookParts` が本体と同じ値を返すこと。
 - 前の文書から引き継ぐ `OtherOk`、`raw` と `Contiguous`、`Wrap` と行の注と幅、`hc` の `units`、`hfirst`、`hinc`、`hjobs`、`h0`。

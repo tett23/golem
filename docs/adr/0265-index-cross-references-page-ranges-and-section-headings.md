@@ -239,7 +239,7 @@ G07021 の語の表を作る `indexGroups` は、`AtMark` と `Between` の両�
 
 - [docs/specifications.md](../specifications.md) の「索引」の節と `style.toml` の `[index]` の表。項目間の参照を v1 で扱わないとする文を消す。
 - [docs/markup.md](../markup.md) の「索引」の節に、`range` と `see` を書く。
-- [docs/diagnostics.md](../diagnostics.md) に、下の新しいコードを足し、G03025 の意味に `section-headings` を足す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に、下の新しいコードを足し、G03025 の意味に `section-headings` を足す。
 - マニュアルの索引の章に、範囲と参照の書き方を足す。
 
 実装を終えたら、[docs/roadmap.md](../roadmap.md) から次の記述を消す。

@@ -13,7 +13,12 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import GutterFramesSpec (framesFirstTests, gutterFramesTests)
+import KaomojiAaEmojiSpec (kaomojiAaEmojiTests)
+import KunojiSpec (kunojiTests)
+import LatinWordFontSpec (latinWordFontTests)
 import LinkSpec (linkTests)
+import MathPdfSpec (mathPdfTests)
+import NestedKagiSpec (nestedKagiTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
 import PdfSpec
@@ -21,9 +26,12 @@ import PdfX4FontsSpec (pdfX4FontsTests)
 import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
+import QuoteMarkPdfSpec (quoteMarkPdfTests)
 import QuoteSpec (quoteTests)
 import RedlinesSpec (redlinesTests)
+import RefNumberPdfSpec (refNumberPdfTests)
 import RegexBoxSpec (regexBoxTests)
+import RunningHeadAkiSpec (runningHeadAkiTests)
 import ScriptsSpec (scriptsTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
@@ -57,6 +65,13 @@ tests =
     "golem-driver (ADR 0001)"
     [ qpdfInstalled,
       visualSubsetTests,
+      kaomojiAaEmojiTests,
+      kunojiTests,
+      latinWordFontTests,
+      nestedKagiTests,
+      quoteMarkPdfTests,
+      refNumberPdfTests,
+      runningHeadAkiTests,
       testGroup "code blocks and code (golem-driver ADR 0017)" codeTests,
       testGroup "the background of inline code (golem-driver ADR 0029)" inlineCodeBackgroundTests,
       testGroup "the link annotations of the PDF (docs/adr ADR 0182)" linkTests,
@@ -94,5 +109,6 @@ tests =
       galleySnapshotTests,
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
-      FontInstanceSpec.tests
+      FontInstanceSpec.tests,
+      mathPdfTests
     ]
