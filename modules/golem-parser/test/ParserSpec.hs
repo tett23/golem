@@ -10,7 +10,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Parser
 import Golem.Parser.AST qualified
 import Golem.Parser.CST
-import Golem.Parser.Read (checkText, readSource)
+import Golem.Parser.Read (ReadFailure (..), checkText, readSource, readTomlFile)
 import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -616,6 +616,17 @@ codeTests =
               map (map fixTitle . diagFixes) (readDiags src) @?= [["golem fmt で LF に直す"]]
           )
           ["a\rb\r\n", "a\rb\n"],
+      testCase "root_adr0713_i2_source_has_fix: manuscript G01003 keeps the fix and TOML G01003 has no fix" $ do
+        case readSource fid "a\rb\n" of
+          Left ds -> do
+            map diagCode ds @?= [g "G01003"]
+            map diagFixes ds @?= [[Fix "golem fmt で LF に直す" []]]
+          Right _ -> assertFailure "expected G01003"
+        case readTomlFile fid "manifest.toml" "a\r\nb\n" of
+          Left rf -> do
+            map diagCode (rfDiagnostics rf) @?= [g "G01003"]
+            concatMap diagFixes (rfDiagnostics rf) @?= []
+          Right _ -> assertFailure "expected G01003",
       testCase "a BOM after the start is accepted" $
         readSource fid "a\n\xEF\xBB\xBF\&b\n" @?= Right "a\n\xFEFF\&b\n",
       testCase "checking a text gives the diagnostics of reading its bytes" $
