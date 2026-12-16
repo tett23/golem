@@ -50,7 +50,7 @@ prepare_font_licenses() {
 
 prepare_epub_forms() {
   # Verify the plugin against the project's lock before writing any cache entry.
-  plugin=$root/plugins/wasm/glossary.wasm
+  plugin=$root/extensions/glossary.wasm
   expected=$(awk -F '"' '/^sha256 = / { print $2 }' "$driver/epub-forms/plugins.lock")
   if command -v sha256sum >/dev/null 2>&1; then
     checksum=$(sha256sum "$plugin")
@@ -154,7 +154,7 @@ prepare_target() {
       fi
       ;;
     "$driver/sample" | "$driver/bibliographies" | \
-    "$driver/functions" | "$driver/emet-samples" | \
+    "$driver"/functions | "$driver/emet-samples" | \
     "$examples/emet-generative-art")
       ;;
     *)

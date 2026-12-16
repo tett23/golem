@@ -206,7 +206,6 @@ memoPdfActionWith action = do
       result <- action arg
       pure (Just result, result)
 
-
 {- | Which PDFs are written from one layout (root ADRs 0431, 0686):
 that for print, that for the screen with its PDF/UA, and their versions.
 -}
