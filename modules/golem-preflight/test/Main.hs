@@ -19,6 +19,7 @@ import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import PageColourSpec qualified
 import PlatesSpec qualified
 import RedlinesSpec qualified
 import RulesSchemaSpec qualified
@@ -62,6 +63,8 @@ emptyView =
       vwPaints = [],
       vwUnembeddedFonts = [],
       vwSpotColorants = [],
+      vwPageImages = [],
+      vwTransparencies = [],
       vwSpotRoles = Map.empty,
       vwFrames = [],
       vwFontExpectations = []
@@ -138,11 +141,14 @@ tests :: TestTree
 tests =
   testGroup
     "golem-preflight (golem-cli ADR 0006)"
-    [ rulesTests,
+    [ testCase "root ADR 0590 I5: glyph checks do not generate PDF objects or bytes" $
+        missingGlyphs emptyView {vwX4 = error "PDF objects", vwPdf = error "PDF bytes"} @?= [],
+      rulesTests,
       testGroup "checks" checkTests,
       auditTests,
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
+      PageColourSpec.tests,
       RedlinesSpec.tests,
       FontTablesSpec.tests,
       FontSubsetSpec.tests,
@@ -226,7 +232,13 @@ rulesTests =
       testCase "an unknown check is G09103" $ ruleError "G09103" "[no-such-check]\nseverity = \"off\"\n" 0,
       testCase "severity = notice is G09102 at its line" $ ruleError "G09102" "[pdf-x]\nseverity = \"notice\"\n" 1,
       testCase "zw is G09102 at its line" $ ruleError "G09102" "[bleed-size]\nmin = \"1zw\"\n" 1,
-      testCase "error-below above warning-below is G09102 at its line" $ ruleError "G09102" "[image-resolution]\ngray = { error-below = 400, warning-below = 300 }\n" 1,
+      testCase "root ADR 0547 I2: error-below above warning-below is G09106 at its line" $ ruleError "G09106" "[image-resolution]\ngray = { error-below = 400, warning-below = 300 }\n" 1,
+      testCase "root ADR 0547 I2: a count out of its range is G09105 at its line, and the other causes of a value stay G09102" $ do
+        ruleError "G09105" "[page-count]\nmultiple-of = 0\n" 1
+        ruleError "G09105" "[ink-coverage]\nmax = 1000001\n" 1
+        ruleError "G09105" "[image-resolution]\ncolor = { error-below = 1000001 }\n" 1
+        ruleError "G09102" "[pdf-x]\nseverity = \"notice\"\n" 1
+        ruleError "G09102" "[ink-coverage]\nmax = \"x\"\n" 1,
       testCase "an unknown based-on is G09102" $ ruleError "G09102" "based-on = \"strict\"\n" 0,
       testCase "TOML that does not parse is G09001" $
         either codesOf (const []) (parseRules (FileId 0) "[[") @?= ["G09001"],
@@ -278,6 +290,9 @@ rulesTests =
                 "[font-embedding]\nseverity = \"warning\"",
                 "[spot-colors]\nseverity = \"warning\"\nallowed = [{ name = \"Gold\", role = \"foil\" }]",
                 "[cmy-plates]\nseverity = \"error\"",
+                "[page-image-color-space]\nseverity = \"error\"",
+                "[page-rgb-paint]\nseverity = \"error\"",
+                "[transparency]\nseverity = \"warning\"",
                 "[redlines]\nseverity = \"error\"",
                 "[font-tables]\nseverity = \"error\"",
                 "[font-subset]\nseverity = \"error\"",
@@ -322,6 +337,9 @@ rulesTests =
               ruSpotColors = LevelWarning,
               ruSpotColorsAllowed = [("Gold", "foil")],
               ruCmyPlates = LevelError,
+              ruPageImageColorSpace = LevelError,
+              ruPageRgbPaint = LevelError,
+              ruTransparency = LevelWarning,
               ruRedlines = LevelError,
               ruFontTables = LevelError,
               ruFontSubset = LevelError,
@@ -332,16 +350,16 @@ rulesTests =
         ruResolutionColor (parsed "[image-resolution]\ncolor = { error-below = 400, warning-below = 0 }\n") @?= Tier 400 0
         ruInkMax (parsed "[ink-coverage]\nmax = 1000000\n") @?= 1000000
         ruInkMax (parsed "[ink-coverage]\nmax = 0\n") @?= 0
-        ruleError "G09102" "[ink-coverage]\nmax = 1000001\n" 1
+        ruleError "G09105" "[ink-coverage]\nmax = 1000001\n" 1
         ruPageMultiple (parsed "[page-count]\nmultiple-of = 1\n") @?= 1
-        ruleError "G09102" "[page-count]\nmultiple-of = 0\n" 1,
+        ruleError "G09105" "[page-count]\nmultiple-of = 0\n" 1,
       -- docs/adr ADR 0102
       testCase "a negative count is G02103 at its value, with the message of the key" $ do
         let errs src = either (map (\d -> let DiagnosticCode c = diagCode d in (c, diagMessage d, spanStart (diagSpan d)))) (const []) (parseRules (FileId 0) src)
         errs "[ink-coverage]\nmax = -1\n" @?= [("G02103", "ink-coverage.max には 0 以上の整数を書きます", 21)]
         errs "[page-count]\nmultiple-of = -1\n" @?= [("G02103", "page-count.multiple-of には 0 以上の整数を書きます", 27)]
         errs "[image-resolution]\ncolor = { error-below = -1 }\n" @?= [("G02103", "image-resolution.color.error-below には 0 以上の整数を書きます", 43)],
-      testCase "the messages of G09102 name the key, the value and what to write" $ do
+      testCase "the messages of G09102, G09105 and G09106 name the key, the value and what to write (root ADR 0547: the words stay)" $ do
         let msgs src = either (map diagMessage) (const []) (parseRules (FileId 0) src)
         msgs "[image-resolution]\ngray = { error-below = 400, warning-below = 300 }\n"
           @?= ["gray.error-below の値が正しくありません: 400（warning-below の 300 より大きくできません） (image-resolution.gray)"]

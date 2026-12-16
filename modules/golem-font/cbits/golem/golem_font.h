@@ -26,6 +26,34 @@ int golem_font_embox_central(golem_font *f);
    nonempty outline flag. 0 on success. */
 int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out7);
 
+/* 0: owned segment array; 1: color glyph; 2: bitmap glyph; negative: read failure. */
+int golem_font_glyph_outline(golem_font *f, uint32_t gid, int32_t **out,
+                             size_t *count, uint32_t *units);
+
+/* The outline of a glyph as a layer or clip of a colour glyph: as
+   golem_font_glyph_outline, without returning 1 for colour glyphs. */
+int golem_font_glyph_layer_outline(golem_font *f, uint32_t gid, int32_t **out,
+                                   size_t *count, uint32_t *units);
+
+/* The paint commands of a colour glyph at the font's location, with CPAL
+   palette 0 and the largest bitmap strike (root ADR 0596), copied so that
+   they outlive sofel's list: 28 values a command (kind, glyph, mode, palette
+   index, r, g, b, a, alpha, values[9], has_extents, extents[4], width,
+   height, stops, data offset, data length), 7 a stop (offset, r, g, b, a,
+   palette index, alpha), and the image bytes. Free the three arrays with
+   golem_font_free. Returns SOFEL_PAINTED_* (0 for a glyph without colour),
+   or -1. */
+int golem_font_paint_glyph(golem_font *f, uint32_t gid, double **commands, size_t *ncommands,
+                           double **stops, size_t *nstops, uint8_t **bytes, size_t *nbytes);
+
+/* The PNG or JPEG of a glyph in the largest strike that has one, sbix dupe
+   records followed (root ADR 0594): 1 PNG, 2 JPEG, 0 none, -1 failure. The
+   bytes are malloc'd (free with golem_font_free); info gets width, height,
+   horizontal bearing x and y, horizontal advance, vertical bearing x and y,
+   vertical advance (pixels), x ppem and y ppem. */
+int golem_font_glyph_bitmap(golem_font *f, uint32_t gid, uint8_t **data, size_t *len,
+                            int32_t *info);
+
 /* A glyph explicitly covered by cmap format 14. Zero on success. */
 int golem_font_variation_glyph(golem_font *f, uint32_t base, uint32_t selector, uint32_t *out);
 
@@ -57,6 +85,8 @@ int golem_font_is_cid_keyed(golem_font *f);
 int golem_font_ros(golem_font *f, const char **registry, const char **ordering,
                    int *supplement);
 void golem_font_free(void *p);
+/* Whether the font has COLR, CBDT or sbix glyphs (root ADR 0596, root ADR 0594): 1 or 0. */
+int golem_font_has_colour(golem_font *f);
 
 /* Variable fonts (Golem ADR 0358). The axes of fvar, 4 values each (tag,
    minimum, default, maximum; 16.16): the first max to out; returns the

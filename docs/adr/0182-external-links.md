@@ -224,7 +224,7 @@ Knuth と Plass の行分割は、今のとおり `Look` を読まない。
 
 - [docs/markup.md](../markup.md) のインラインの節に「リンク」を加え、文字スタイル `url` の項から `[link]` を案内する。
 - [docs/specifications.md](../specifications.md) に、リンクの記法、検査、IR と CDDL、PDF の注釈、HTML と EPUB とプレーンテキストの出力、G09014 の例外を書く。改行の規則の節に、URL の文字を分綴しないことと、リンクの中の欧文の語を語の中で分けないことを書く。
-- [docs/diagnostics.md](../diagnostics.md) に G02124 から G02128 を加える。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G02124 から G02128 を加える。
 - [docs/roadmap.md](../roadmap.md) から「PDF のリンク」を消す。
 - マニュアルの `[style url: ...]` を `[link]` に書き換えるかは、マニュアルの方針に従い、マニュアルのプルリクエストで決める。この ADR では書き換えない。
 

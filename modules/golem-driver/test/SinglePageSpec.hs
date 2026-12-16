@@ -18,7 +18,7 @@ import Golem.Preflight.Rules (printRules)
 import Golem.Preflight.View qualified as V
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutLabels, layoutPdf, renderPdfOutputs)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutLabels, layoutPdf, renderPdfOutputsWithDiagnostics)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -49,7 +49,7 @@ tests =
     [ testCase "root ADR 0400 A1, A2, root ADR 0495 I3: physical right folios and multiline heads keep their anchors on three pages" $
         forM_ ["horizontal", "vertical"] $ \mode -> do
           let style = replaceIn "writing-mode = \"horizontal\"" ("writing-mode = \"" <> mode <> "\"") (if mode == "vertical" then replaceIn "lines = 30" "lines = 20" singleStyle else singleStyle) <> "\n[masters.body]\nrunning-head = { position = \"top-left\", content = [\"Heading\", \"Second\"] }\nfolio = { position = \"bottom-right\", format = \"{n}\" }\n"
-          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "甲。\n@page-break\n乙。\n@page-break\n丙。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputs True Nothing "test" fakeProvider inp
+          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "甲。\n@page-break\n乙。\n@page-break\n丙。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputsWithDiagnostics True Nothing [] "test" fakeProvider inp
           case result of
             Right (Right (_, _, view, _, _)) -> do
               let pages = V.vwPages view
@@ -66,7 +66,7 @@ tests =
             source = T.unlines ["[index reading=あ: 項目" <> T.pack (show n) <> "]本文。" | n <- [1 .. 120 :: Int]] <> "@index\n"
         result <- withMiniInput fakeProvider miniManifest (withBodyFont wide) source fakeFontFiles $ \inp geom fonts -> do
           pl <- layoutPdf inp geom fonts
-          pdf <- renderPdfOutputs True Nothing "test" fakeProvider inp
+          pdf <- renderPdfOutputsWithDiagnostics True Nothing [] "test" fakeProvider inp
           pure ((\layout drawn -> (geom, layout, drawn)) <$> pl <*> pdf)
         case result of
           Right (Right (geom, pl, (_, _, view, _, _))) -> do
@@ -87,7 +87,7 @@ tests =
         noto <- notoBytes
         result <- withMiniInput realProvider manifest style source [("fonts/ja.otf", noto)] $ \inp geom _ -> do
           typeAreaFor geom 1 @?= typeAreaFor geom 2
-          drawn <- renderPdfOutputs True Nothing "test" realProvider inp
+          drawn <- renderPdfOutputsWithDiagnostics True Nothing [] "test" realProvider inp
           pure ((geom,) <$> drawn)
         case result of
           Right (Right (geom, (_, _, view, _, _))) -> do
@@ -142,30 +142,30 @@ tests =
       testCase "root ADR 0400 I6: a labelled section does not change the parity of later breaks" $ do
         result <- sectionBook 2 "" "甲。\n@page-break recto\n乙。\n"
         expectLayout result $ \pl -> maximum (map poNumber (plPages pl)) @?= 3,
-      testCase "root ADR 0400 I4: an unused manuscript style definition cannot introduce a spine alignment" $ do
+      testCase "root ADR 0400 I4, root ADR 0547 I2, I3: an unused manuscript style definition cannot introduce a spine alignment (G03144)" $ do
         result <- layoutMini singleStyle "@style-def paragraph unused align=towards-spine\n本文。\n" []
         case result of
-          Left ds -> codesOf ds @?= ["G03006"]
+          Left ds -> codesOf ds @?= ["G03144"]
           Right _ -> assertFailure "accepted a spine alignment in an unused definition",
-      testCase "root ADR 0400 I4: local inheritance reports the defining forbidden alignment once" $ do
+      testCase "root ADR 0400 I4, root ADR 0547 I3: local inheritance reports the defining forbidden alignment once (G03144)" $ do
         let prefix = "@style-def paragraph valid align=left\n"
             source = prefix <> "@style-def paragraph parent align=towards-spine\n@style-def paragraph child based-on=parent\n@style-def paragraph grandchild based-on=child\n本文。\n"
         result <- layoutMini singleStyle source []
         case result of
           Left ds -> do
-            codesOf ds @?= ["G03006"]
+            codesOf ds @?= ["G03144"]
             map (spanStart . diagSpan) ds @?= [BS.length (TE.encodeUtf8 prefix)]
           Right _ -> assertFailure "accepted a locally inherited spine alignment",
       testCase "root ADR 0400 I7, root ADR 0495 I3: all crop mark styles and ordinary folio choices leave hidden folios absent" $
         forM_ [Nothing, Just P.Western, Just P.Japanese] $ \marks -> forM_ [False, True] $ \folio -> do
           let page = replaceIn "layout = \"single\"" "layout = \"single\"\nbleed = \"3mm\"" singleStyle
               style = page <> if folio then "\n[masters.body]\nfolio = { position = \"bottom-right\", format = \"{n}\" }\n" else ""
-          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "本文。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputs True Nothing "test" fakeProvider inp {piMarks = marks}
+          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "本文。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputsWithDiagnostics True Nothing [] "test" fakeProvider inp {piMarks = marks}
           case result of
             Right (Right (_, _, view, _, _)) -> assertBool "hidden folios were drawn" (all (all ((/= SourceHiddenFolio) . V.gvSizeSource) . V.pvGlyphs) (V.vwPages view))
             other -> assertFailure (either show (either show (const "unexpected PDF result")) other),
       testCase "root ADR 0400 I8, root ADR 0495 I3: rendered single-page views report the physical left edge on both parities" $ do
-        result <- withMiniInput fakeProvider miniManifest (withBodyFont singleStyle) "甲。\n@page-break\n乙。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputs True Nothing "test" fakeProvider inp
+        result <- withMiniInput fakeProvider miniManifest (withBodyFont singleStyle) "甲。\n@page-break\n乙。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputsWithDiagnostics True Nothing [] "test" fakeProvider inp
         case result of
           Right (Right (_, _, view, _, _)) -> do
             let rectangle = Rect 65536 6553600 655360 655360

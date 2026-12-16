@@ -137,3 +137,25 @@ f (Book { title = t }) [a, _] (p, q) = Book { title = 'x', year = -2 ** 2 }
           (binary_expression
             (number)
             (number)))))))
+
+================================================================================
+A Symbol in parentheses, and xs :rest as the cons of a list (root ADR 0583)
+================================================================================
+
+f xs = g (:memo) (x :xs)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (equation
+    (function_name)
+    (parameter)
+    (application
+      (application
+        (function)
+        (parenthesized_expression
+          (symbol)))
+      (parenthesized_expression
+        (binary_expression
+          (variable)
+          (variable))))))

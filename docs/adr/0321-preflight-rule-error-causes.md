@@ -9,7 +9,7 @@ Status: accepted
 後者を直すにはファイルの中のキーを変える。
 現行の CLI で六つの入力を試すと、ファイル不在、不正な UTF-8、TOML の構文違反、キーの二重定義、未知のキー、値の誤りがすべて G09001 になった。
 
-[diagnostics の一覧](../diagnostics.md) の全 409 節と生成済みの説明文を除く Haskell の実装を照合した。
+[diagnostics の一覧](../diagnostics/diagnostics.md) の全 409 節と生成済みの説明文を除く Haskell の実装を照合した。
 試作の `experiments/diagnostics/catalog.tsv` は使用中の 402 件と廃止した 7 件について、説明の位置とコードの文字列が現れる行を記録する。
 出現箇所の数だけで違う原因とは決められない。
 たとえば G01001 は読むファイルの種類が違っても、直す対象は不正な UTF-8 のバイト列である。

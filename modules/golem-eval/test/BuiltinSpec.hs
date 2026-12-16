@@ -97,7 +97,7 @@ tests =
               expected =
                 ["G02038" | invalidSlots name args slots]
                   <> argumentCodes name args
-                  <> ["G02342" | slots == 1, name `elem` ["ivs", "cid", "ot-features", "font-axes"]]
+                  <> ["G02342" | slots == 1, name `elem` ["ivs", "cid", "ot-features", "font-axes", "font-fallback"]]
                   <> ["G02820" | slots == 1, name == "dakuten"]
           assertEqual (T.unpack src) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0515 I1: all block commands have fixtures with zero to three arguments and optional bodies" $
@@ -119,7 +119,7 @@ tests =
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
               file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
               ctx = baseCtx {ctxMeta = Map.fromList [("language", VString "ja"), ("printings", VArray [VHash Map.empty])], ctxParaStyles = Map.singleton "body" JoinLines, ctxPlugins = noPlugins {phChannels = Map.singleton "x" (ChannelDecl "x" OrderReading False)}}
-              expected = blockCodes name args body <> ["G02092" | name == "blank-line", args > 0, body]
+              expected = blockCodes name args body <> ["G02097" | name == "blank-line", args > 0, body]
           assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0518 I1, I3: source layout names use the spans of the unmodified IR" $ do
         let src = "[= missing]\n\n@frame absent-frame\n  本文。\n\n@separator absent-separator\n"
@@ -170,12 +170,12 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "shy", "fill", "distribute", "ivs", "cid", "ot-features", "font-axes", "dakuten"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide", "dakuten"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,
       testCase "takesNoSlot marks the commands without a prose slot" $
-        [builtinName b | b <- allBuiltins, takesNoSlot b] @?= ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill"],
+        [builtinName b | b <- allBuiltins, takesNoSlot b] @?= ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up"],
       testCase "pluginCommandName refuses every built-in name" $ do
         map pluginCommandName builtinInlineCommands @?= map (const Nothing) builtinInlineCommands
         fmap unPluginCommandName (pluginCommandName "greet") @?= Just "greet"
@@ -187,7 +187,7 @@ tests =
     unknowns ds = [(start, end) | ("G02339", _, start, end) <- map diagSite ds]
     site src key = let start = T.length (fst (T.breakOn key src)) in (start, start + T.length key)
     invalidSlots name args slots
-      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill"] = slots > 0
+      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill", "br", "join-left", "join-up"] = slots > 0
       | name `elem` ["note", "endnote"] = slots > 1 || slots > 0 && args > 0
       | name == "cites" = slots == 0 || args > 0
       | name == "link" = slots > 1
@@ -203,9 +203,9 @@ tests =
       ["G02096" | name `elem` ["column-break", "printings"], count > 0]
         <> ["G02096" | name == "no-page-break", count > 1]
         <> ["G02158" | name == "separator", count /= 1 || body]
-        <> ["G02009" | name == "set", count /= 1]
+        <> ["G02183" | name == "set", count /= 1]
         <> ["G02255" | name == "frame", count `notElem` [1, 2]]
-        <> ["G02090" | name == "channel", count /= 1]
+        <> ["G02174" | name == "channel", count /= 1]
         <> ["G02032" | name == "figure", count /= 1]
         <> ["G02034" | name == "table", count == 0]
         <> ["G02130" | name == "table", count > 1]

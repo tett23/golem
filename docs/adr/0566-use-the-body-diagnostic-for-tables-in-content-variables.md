@@ -53,4 +53,4 @@ golem-eval の `FrameImageSpec.hs` で、表を含む本体に G02256 が出て�
 ## 参考文献
 
 - [root ADR 0531](0531-content-variables-declared-by-set.md)
-- [G02256](../diagnostics.md#g02256)
+- [G02256](../diagnostics/02.md#g02256)

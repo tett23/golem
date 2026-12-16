@@ -1,15 +1,15 @@
-@style verse
+@style :verse
   　　　　　　函館なる郁雨宮崎大四郎君\
   　　　　　　同国の友文学士花明金田一京助君
 
-@style verse
+@style :verse
   この集を両君に捧ぐ。予はすでに予のすべてを両君の前に示しつくしたるものの如し。従つて両君はここに歌はれたる歌の一一につきて最も多く知るの人なるを信ずればなり。\
   また一本をとりて亡児真一に手向く。この集の稿本を書肆の手に渡したるは汝の生れたる朝なりき。この集の稿料は汝の薬餌となりたり。而してこの集の見本刷を予の閲したるは汝の火葬の夜なりき。\
   著者
 
 @page-break
 
-@style verse
+@style :verse
   明治四十一年夏以後の作一千余首中より五百五十一首を抜きてこの集に収む。集中五章、感興の来由するところ相[ruby ちか: 邇]きをたづねて仮にわかてるのみ。「秋風のこころよさに」は明治四十一年秋の紀念なり。
 
 @page-break
@@ -17,757 +17,757 @@
 @nonumber
 # 我を愛する歌
 
-@style verse
+@style :verse
   [ruby とうかい: 東海]の[ruby こじま: 小島]の[ruby いそ: 磯]の[ruby しらすな: 白砂]に\
   われ[ruby な: 泣]きぬれて\
   [ruby かに: 蟹]とたはむる
 
-@style verse
+@style :verse
   [ruby ほ: 頬]につたふ\
   なみだのごはず\
   [ruby いちあく: 一握]の砂を[ruby しめ: 示]しし人を忘れず
 
-@style verse
+@style :verse
   [ruby だいかい: 大海]にむかひて[ruby ひとり: 一人]\
   [ruby ななやうか: 七八日]\
   泣きなむとすと家を[ruby い: 出]でにき
 
-@style verse
+@style :verse
   いたく[ruby さ: 錆]びしピストル[ruby い: 出]でぬ\
   [ruby すなやま: 砂山]の\
   砂を指もて[ruby ほ: 掘]りてありしに
 
-@style verse
+@style :verse
   ひと[ruby よ: 夜]さに[ruby あらし: 嵐][ruby きた: 来]りて[ruby きづ: 築]きたる\
   この砂山は\
   [ruby なに: 何]の[ruby はか: 墓]ぞも
 
-@style verse
+@style :verse
   砂山の砂に[ruby はらば: 腹這]ひ\
   初恋の\
   いたみを遠くおもひ[ruby い: 出]づる日
 
-@style verse
+@style :verse
   砂山の[ruby すそ: 裾]によこたはる[ruby りうぼく: 流木]に\
   あたり見まはし\
   [ruby もの: 物][ruby い: 言]ひてみる
 
-@style verse
+@style :verse
   いのちなき砂のかなしさよ\
   さらさらと\
   [ruby にぎ: 握]れば指のあひだより落つ
 
-@style verse
+@style :verse
   しっとりと\
   なみだを[ruby す: 吸]へる砂の玉\
   なみだは重きものにしあるかな
 
-@style verse
+@style :verse
   [ruby だい: 大]という字を百あまり\
   砂に書き\
   死ぬことをやめて帰り[ruby きた: 来]れり
 
-@style verse
+@style :verse
   目さまして[ruby なほ: 猶][ruby お: 起]き[ruby い: 出]でぬ児の[ruby くせ: 癖]は\
   かなしき癖ぞ\
   母よ[ruby とが: 咎]むな
 
-@style verse
+@style :verse
   ひと[ruby くれ: 塊]の土に[ruby よだれ: 涎]し\
   泣く母の[ruby にがほ: 肖顔]つくりぬ\
   かなしくもあるか
 
-@style verse
+@style :verse
   [ruby ほかげ: 燈影]なき[ruby しつ: 室]に我あり\
   父と母\
   壁のなかより[ruby つゑ: 杖]つきて[ruby い: 出]づ
 
-@style verse
+@style :verse
   たはむれに母を[ruby せお: 背負]ひて\
   そのあまり[ruby かろ: 軽]きに泣きて\
   三歩あゆまず
 
-@style verse
+@style :verse
   [ruby へうぜん: 飄然]と家を[ruby い: 出]でては\
   飄然と帰りし癖よ\
   友はわらへど
 
-@style verse
+@style :verse
   ふるさとの父の[ruby せき: 咳]する[ruby たび: 度]に[ruby か: 斯]く\
   咳の[ruby い: 出]づるや\
   [ruby や: 病]めばはかなし
 
-@style verse
+@style :verse
   わが泣くを[ruby をとめら: 少女等]きかば\
   [ruby やまいぬ: 病犬]の\
   月に[ruby ほ: 吠]ゆるに似たりといふらむ
 
-@style verse
+@style :verse
   [ruby いづく: 何処]やらむかすかに虫のなくごとき\
   こころ[ruby ぼそ: 細]さを\
   [ruby けふ: 今日]もおぼゆる
 
-@style verse
+@style :verse
   いと暗き\
   [ruby あな: 穴]に心を[ruby す: 吸]はれゆくごとく思ひて\
   つかれて眠る
 
-@style verse
+@style :verse
   こころよく\
   我にはたらく仕事あれ\
   それを[ruby しと: 仕遂]げて死なむと思ふ
 
-@style verse
+@style :verse
   こみ[ruby あ: 合]へる電車の[ruby すみ: 隅]に\
   ちぢこまる\
   ゆふべゆふべの我のいとしさ
 
-@style verse
+@style :verse
   [ruby あさくさ: 浅草]の[ruby よ: 夜]のにぎはひに\
   まぎれ[ruby い: 入]り\
   まぎれ[ruby い: 出]で[ruby き: 来]しさびしき心
 
-@style verse
+@style :verse
   [ruby あいけん: 愛犬]の耳[ruby き: 斬]りてみぬ\
   あはれこれも\
   物に[ruby う: 倦]みたる心にかあらむ
 
-@style verse
+@style :verse
   [ruby かがみ: 鏡]とり\
   [ruby あた: 能]ふかぎりのさまざまの顔をしてみぬ\
   泣き[ruby あ: 飽]きし時
 
-@style verse
+@style :verse
   なみだなみだ\
   不思議なるかな\
   それをもて[ruby あら: 洗]へば心[ruby おど: 戯]けたくなれり
 
-@style verse
+@style :verse
   [ruby あき: 呆]れたる母の言葉に\
   気がつけば\
   [ruby ちやわん: 茶碗]を[ruby はし: 箸]もて[ruby たた: 敲]きてありき
 
-@style verse
+@style :verse
   草に[ruby ね: 臥]て\
   おもふことなし\
   わが[ruby ぬか: 額]に[ruby ふん: 糞]して鳥は空に遊べり
 
-@style verse
+@style :verse
   わが[ruby ひげ: 髭]の\
   下向く[ruby くせ: 癖]がいきどほろし\
   このごろ[ruby にく: 憎]き男に似たれば
 
-@style verse
+@style :verse
   森の奥より[ruby じうせい: 銃声]聞ゆ\
   あはれあはれ\
   [ruby みづか: 自]ら死ぬる音のよろしさ
 
-@style verse
+@style :verse
   [ruby たいぼく: 大木]の[ruby みき: 幹]に耳あて\
   [ruby こはんにち: 小半日]\
   [ruby かた: 堅]き皮をばむしりてありき
 
-@style verse
+@style :verse
   「さばかりの事に死ぬるや」\
   「さばかりの事に生くるや」\
   [ruby よ: 止]せ止せ問答
 
-@style verse
+@style :verse
   まれにある\
   この[ruby たひら: 平]なる心には\
   時計の鳴るもおもしろく[ruby き: 聴]く
 
-@style verse
+@style :verse
   ふと深き怖れを覚え\
   ぢっとして\
   やがて静かに[ruby ほそ: 臍]をまさぐる
 
-@style verse
+@style :verse
   [ruby たかやま: 高山]のいただきに登り\
   なにがなしに[ruby ばうし: 帽子]をふりて\
   [ruby くだ: 下]り来しかな
 
-@style verse
+@style :verse
   [ruby どこ: 何処]やらに[ruby たくさん: 沢山]の人があらそひて\
   [ruby くじ: 鬮][ruby ひ: 引]くごとし\
   われも引きたし
 
-@style verse
+@style :verse
   [ruby いか: 怒]る時\
   かならずひとつ[ruby はち: 鉢]を[ruby わ: 割]り\
   [ruby くひやくくじふく: 九百九十九]割りて死なまし
 
-@style verse
+@style :verse
   いつも[ruby あ: 逢]ふ電車の中の[ruby こをとこ: 小男]の\
   [ruby かど: 稜]ある[ruby まなこ: 眼]\
   このごろ気になる
 
-@style verse
+@style :verse
   [ruby かがみや: 鏡屋]の前に来て\
   ふと驚きぬ\
   見すぼらしげに[ruby あゆ: 歩]むものかも
 
-@style verse
+@style :verse
   [ruby なに: 何]となく汽車に乗りたく思ひしのみ\
   汽車を[ruby お: 下]りしに\
   ゆくところなし
 
-@style verse
+@style :verse
   [ruby あきや: 空家]に[ruby い: 入]り\
   [ruby たばこ: 煙草]のみたることありき\
   あはれただ一人[ruby い: 居]たきばかりに
 
-@style verse
+@style :verse
   何がなしに\
   さびしくなれば[ruby で: 出]てあるく男となりて\
   [ruby みつき: 三月]にもなれり
 
-@style verse
+@style :verse
   やはらかに積れる雪に\
   [ruby ほ: 熱]てる[ruby ほ: 頬]を[ruby うづ: 埋]むるごとき\
   恋してみたし
 
-@style verse
+@style :verse
   かなしきは\
   [ruby あ: 飽]くなき[ruby りこ: 利己]の一念を\
   持てあましたる男にありけり
 
-@style verse
+@style :verse
   手も足も\
   [ruby へや: 室]いっぱいに投げ[ruby だ: 出]して\
   やがて静かに起きかへるかな
 
-@style verse
+@style :verse
   [ruby ももとせ: 百年]の長き眠りの[ruby さ: 覚]めしごと\
   〓[ruby あくび: 呻]してまし\
   思ふことなしに
 
-@style verse
+@style :verse
   [ruby うで: 腕][ruby く: 拱]みて\
   このごろ思ふ\
   [ruby おほ: 大]いなる[ruby てき: 敵]目の前に[ruby をど: 躍]り[ruby い: 出]でよと
 
-@style verse
+@style :verse
   手が白く\
   [ruby か: 且]つ[ruby だい: 大]なりき\
   [ruby ひぼん: 非凡]なる人といはるる男に会ひしに
 
-@style verse
+@style :verse
   こころよく\
   人を[ruby ほ: 讃]めてみたくなりにけり\
   [ruby りこ: 利己]の心に[ruby う: 倦]めるさびしさ
 
-@style verse
+@style :verse
   雨降れば\
   わが[ruby いへ: 家]の人[ruby たれ: 誰]も誰も沈める顔す\
   雨[ruby は: 霽]れよかし
 
-@style verse
+@style :verse
   高きより飛びおりるごとき心もて\
   この一生を\
   終るすべなきか
 
-@style verse
+@style :verse
   この日頃\
   ひそかに胸にやどりたる[ruby くい: 悔]あり\
   われを笑はしめざり
 
-@style verse
+@style :verse
   へつらひを聞けば\
   [ruby はらだ: 腹立]つわがこころ\
   あまりに我を知るがかなしき
 
-@style verse
+@style :verse
   知らぬ[ruby いへ: 家]たたき起して\
   [ruby に: 遁]げ[ruby く: 来]るがおもしろかりし\
   昔の恋しさ
 
-@style verse
+@style :verse
   [ruby ひぼん: 非凡]なる人のごとくにふるまへる\
   [ruby のち: 後]のさびしさは\
   [ruby なに: 何]にかたぐへむ
 
-@style verse
+@style :verse
   [ruby おほ: 大]いなる彼の[ruby からだ: 身体]が\
   [ruby にく: 憎]かりき\
   その前にゆきて物を言ふ時
 
-@style verse
+@style :verse
   実務には役に立たざるうた[ruby びと: 人]と\
   我を見る人に\
   金借りにけり
 
-@style verse
+@style :verse
   遠くより笛の[ruby ね: 音]きこゆ\
   うなだれてある[ruby ゆゑ: 故]やらむ\
   なみだ流るる
 
-@style verse
+@style :verse
   それもよしこれもよしとてある人の\
   その気がるさを\
   [ruby ほ: 欲]しくなりたり
 
-@style verse
+@style :verse
   死ぬことを\
   [ruby ぢやく: 持薬]をのむがごとくにも我はおもへり\
   心いためば
 
-@style verse
+@style :verse
   [ruby みちばた: 路傍]に犬ながながと〓[ruby あくび: 呻]しぬ\
   われも[ruby まね: 真似]しぬ\
   うらやましさに
 
-@style verse
+@style :verse
   真剣になりて竹もて犬を[ruby う: 撃]つ\
   [ruby せうに: 小児]の顔を\
   よしと思へり
 
-@style verse
+@style :verse
   ダイナモの\
   重き[ruby うな: 唸]りのここちよさよ\
   あはれこのごとく物を言はまし
 
-@style verse
+@style :verse
   [ruby へうきん: 剽軽]の[ruby さが: 性]なりし友の死顔の\
   青き疲れが\
   いまも目にあり
 
-@style verse
+@style :verse
   気の変る人に[ruby つか: 仕]へて\
   つくづくと\
   わが世がいやになりにけるかな
 
-@style verse
+@style :verse
   [ruby りよう: 龍]のごとくむなしき空に[ruby をど: 躍]り[ruby い: 出]でて\
   消えゆく煙\
   見れば[ruby あ: 飽]かなく
 
-@style verse
+@style :verse
   こころよき疲れなるかな\
   息もつかず\
   仕事をしたる[ruby のち: 後]のこの疲れ
 
-@style verse
+@style :verse
   [ruby そらねいり: 空寝入]生〓[ruby なまあくび: 呻]など\
   なぜするや\
   思ふこと人にさとらせぬため
 
-@style verse
+@style :verse
   [ruby はし: 箸][ruby と: 止]めてふっと思ひぬ\
   やうやくに\
   世のならはしに慣れにけるかな
 
-@style verse
+@style :verse
   朝はやく\
   [ruby こんき: 婚期]を過ぎし妹の\
   [ruby こひぶみ: 恋文]めける[ruby ふみ: 文]を読めりけり
 
-@style verse
+@style :verse
   しっとりと\
   水を[ruby す: 吸]ひたる[ruby かいめん: 海綿]の\
   重さに似たる[ruby ここち: 心地]おぼゆる
 
-@style verse
+@style :verse
   死ね死ねと[ruby おのれ: 己]を[ruby いか: 怒]り\
   もだしたる\
   心の底の暗きむなしさ
 
-@style verse
+@style :verse
   けものめく顔あり口をあけたてす\
   とのみ見てゐぬ\
   人の語るを
 
-@style verse
+@style :verse
   親と子と\
   はなればなれの心もて静かに[ruby むか: 対]ふ\
   気まづきや[ruby な: 何]ぞ
 
-@style verse
+@style :verse
   かの船の\
   かの航海の[ruby せんかく: 船客]の一人にてありき\
   死にかねたるは
 
-@style verse
+@style :verse
   目の前の[ruby くわしざら: 菓子皿]などを\
   かりかりと[ruby か: 噛]みてみたくなりぬ\
   もどかしきかな
 
-@style verse
+@style :verse
   よく笑ふ若き男の\
   死にたらば\
   すこしはこの世さびしくもなれ
 
-@style verse
+@style :verse
   何がなしに\
   [ruby いき: 息]きれるまで[ruby か: 駆]け[ruby だ: 出]してみたくなりたり\
   [ruby くさはら: 草原]などを
 
-@style verse
+@style :verse
   あたらしき背広など着て\
   旅をせむ\
   しかく[ruby ことし: 今年]も思ひ過ぎたる
 
-@style verse
+@style :verse
   ことさらに[ruby ともしび: 燈火]を消して\
   まぢまぢと思ひてゐしは\
   わけもなきこと
 
-@style verse
+@style :verse
   浅草の[ruby りよううんかく: 凌雲閣]のいただきに\
   腕組みし日の\
   長き[ruby にき: 日記]かな
 
-@style verse
+@style :verse
   [ruby じんじやう: 尋常]のおどけならむや\
   ナイフ持ち死ぬまねをする\
   その顔その顔
 
-@style verse
+@style :verse
   こそこその話がやがて高くなり\
   ピストル鳴りて\
   人生終る
 
-@style verse
+@style :verse
   時ありて\
   子供のやうにたはむれす\
   恋ある人のなさぬ[ruby わざ: 業]かな
 
-@style verse
+@style :verse
   とかくして家を[ruby い: 出]づれば\
   日光のあたたかさあり\
   息ふかく吸ふ
 
-@style verse
+@style :verse
   つかれたる牛のよだれは\
   たらたらと\
   千万年も尽きざるごとし
 
-@style verse
+@style :verse
   [ruby みちばた: 路傍]の[ruby きりいし: 切石]の上に\
   腕[ruby く: 拱]みて\
   空を見上ぐる男ありたり
 
-@style verse
+@style :verse
   何やらむ\
   [ruby おだや: 穏]かならぬ[ruby めつき: 目付]して\
   [ruby つるはし: 鶴嘴]を打つ群を見てゐる
 
-@style verse
+@style :verse
   心より[ruby けふ: 今日]は逃げ去れり\
   [ruby やまひ: 病]ある[ruby けもの: 獣]のごとき\
   不平逃げ去れり
 
-@style verse
+@style :verse
   おほどかの心来れり\
   あるくにも\
   腹に力のたまるがごとし
 
-@style verse
+@style :verse
   ただひとり泣かまほしさに\
   来て寝たる\
   [ruby やどや: 宿屋]の[ruby やぐ: 夜具]のこころよさかな
 
-@style verse
+@style :verse
   友よさは\
   [ruby こじき: 乞食]の[ruby いや: 卑]しさ[ruby いと: 厭]ふなかれ\
   [ruby う: 餓]ゑたる時は我も[ruby しか: 爾]りき
 
-@style verse
+@style :verse
   新しきインクのにほひ\
   [ruby せん: 栓][ruby ぬ: 抜]けば\
   餓ゑたる腹に[ruby し: 沁]むがかなしも
 
-@style verse
+@style :verse
   かなしきは\
   [ruby のど: 喉]のかわきをこらへつつ\
   [ruby よざむ: 夜寒]の夜具にちぢこまる時
 
-@style verse
+@style :verse
   一度でも我に頭を下げさせし\
   人みな死ねと\
   いのりてしこと
 
-@style verse
+@style :verse
   我に似し友の[ruby ふたり: 二人]よ\
   一人は死に\
   一人は[ruby らう: 牢]を[ruby い: 出]でて今[ruby や: 病]む
 
-@style verse
+@style :verse
   あまりある才を[ruby いだ: 抱]きて\
   妻のため\
   おもひわづらふ友をかなしむ
 
-@style verse
+@style :verse
   打明けて語りて\
   何か[ruby そん: 損]をせしごとく思ひて\
   友とわかれぬ
 
-@style verse
+@style :verse
   どんよりと\
   くもれる空を見てゐしに\
   人を殺したくなりにけるかな
 
-@style verse
+@style :verse
   [ruby ひとなみ: 人並]の[ruby さい: 才]に過ぎざる\
   わが友の\
   深き不平もあはれなるかな
 
-@style verse
+@style :verse
   [ruby たれ: 誰]が見てもとりどころなき男来て\
   [ruby ゐば: 威張]りて帰りぬ\
   かなしくもあるか
 
-@style verse
+@style :verse
   はたらけど\
   はたらけど[ruby なほ: 猶]わが[ruby くらし: 生活]楽にならざり\
   ぢっと手を見る
 
-@style verse
+@style :verse
   何もかも[ruby ゆくすゑ: 行末]の事みゆるごとき\
   このかなしみは\
   [ruby ぬぐ: 拭]ひあへずも
 
-@style verse
+@style :verse
   とある日に\
   酒をのみたくてならぬごとく\
   [ruby けふ: 今日]われ[ruby せち: 切]に[ruby かね: 金]を[ruby ほ: 欲]りせり
 
-@style verse
+@style :verse
   [ruby すゐしやう: 水晶]の玉をよろこびもてあそぶ\
   わがこの心\
   [ruby なに: 何]の心ぞ
 
-@style verse
+@style :verse
   事もなく\
   [ruby か: 且]つこころよく[ruby こ: 肥]えてゆく\
   わがこのごろの物足らぬかな
 
-@style verse
+@style :verse
   大いなる水晶の玉を\
   ひとつ[ruby ほ: 欲]し\
   それにむかひて物を思はむ
 
-@style verse
+@style :verse
   うぬ[ruby ぼ: 惚]るる友に\
   [ruby あひづち: 合槌]うちてゐぬ\
   [ruby ほどこし: 施与]をするごとき心に
 
-@style verse
+@style :verse
   ある朝のかなしき夢のさめぎはに\
   鼻に[ruby い: 入]り[ruby き: 来]し\
   [ruby みそ: 味噌]を[ruby に: 煮]る[ruby か: 香]よ
 
-@style verse
+@style :verse
   こつこつと[ruby あきち: 空地]に石をきざむ音\
   耳につき[ruby き: 来]ぬ\
   [ruby いへ: 家]に[ruby い: 入]るまで
 
-@style verse
+@style :verse
   何がなしに\
   [ruby あたま: 頭]のなかに[ruby がけ: 崖]ありて\
   [ruby ひごと: 日毎]に土のくづるるごとし
 
-@style verse
+@style :verse
   [ruby ゑんぱう: 遠方]に電話の[ruby りん: 鈴]の鳴るごとく\
   [ruby けふ: 今日]も耳鳴る\
   かなしき日かな
 
-@style verse
+@style :verse
   [ruby あか: 垢]じみし[ruby あはせ: 袷]の[ruby えり: 襟]よ\
   かなしくも\
   ふるさとの[ruby くるみ: 胡桃][ruby や: 焼]くるにほひす
 
-@style verse
+@style :verse
   死にたくてならぬ時あり\
   はばかりに人目を[ruby さ: 避]けて\
   [ruby こは: 怖]き顔する
 
-@style verse
+@style :verse
   一隊の兵を見送りて\
   かなしかり\
   [ruby なに: 何]ぞ彼等のうれひ[ruby な: 無]げなる
 
-@style verse
+@style :verse
   [ruby くにびと: 邦人]の顔たへがたく[ruby いや: 卑]しげに\
   目にうつる日なり\
   家にこもらむ
 
-@style verse
+@style :verse
   この次の[ruby やすみ: 休日]に一日寝てみむと\
   思ひすごしぬ\
   [ruby みとせ: 三年]このかた
 
-@style verse
+@style :verse
   或る時のわれのこころを\
   焼きたての\
   [ruby ぱん: 麺麭]に似たりと思ひけるかな
 
-@style verse
+@style :verse
   たんたらたらたんたらたらと\
   [ruby あまだれ: 雨滴]が\
   痛むあたまにひびくかなしさ
 
-@style verse
+@style :verse
   ある日のこと\
   [ruby へや: 室]の[ruby しやうじ: 障子]をはりかへぬ\
   その日はそれにて心なごみき
 
-@style verse
+@style :verse
   かうしては[ruby を: 居]られずと思ひ\
   立ちにしが\
   [ruby おもて: 戸外]に馬の[ruby いなな: 嘶]きしまで
 
-@style verse
+@style :verse
   気ぬけして[ruby らうか: 廊下]に立ちぬ\
   あららかに[ruby ドア: 扉]を[ruby お: 推]せしに\
   すぐ[ruby あ: 開]きしかば
 
-@style verse
+@style :verse
   ぢっとして\
   黒はた赤のインク吸ひ\
   堅くかわける[ruby かいめん: 海綿]を見る
 
-@style verse
+@style :verse
   [ruby たれ: 誰]が見ても\
   われをなつかしくなるごとき\
   長き手紙を書きたき[ruby ゆふべ: 夕]
 
-@style verse
+@style :verse
   うすみどり\
   飲めば[ruby からだ: 身体]が水のごと[ruby す: 透]きとほるてふ\
   薬はなきか
 
-@style verse
+@style :verse
   いつも[ruby にら: 睨]むラムプに[ruby あ: 飽]きて\
   [ruby みか: 三日]ばかり\
   [ruby らふそく: 蝋燭]の火にしたしめるかな
 
-@style verse
+@style :verse
   人間のつかはぬ言葉\
   ひょっとして\
   われのみ知れるごとく思ふ日
 
-@style verse
+@style :verse
   あたらしき心もとめて\
   名も知らぬ\
   街など[ruby けふ: 今日]もさまよひて[ruby き: 来]ぬ
 
-@style verse
+@style :verse
   友がみなわれよりえらく見ゆる日よ\
   花を買ひ[ruby き: 来]て\
   [ruby つま: 妻]としたしむ
 
-@style verse
+@style :verse
   [ruby なに: 何]すれば\
   [ruby ここ: 此処]に我ありや\
   時にかく[ruby うちおどろ: 打驚]きて[ruby へや: 室]を眺むる
 
-@style verse
+@style :verse
   人ありて電車のなかに[ruby つば: 唾]を[ruby は: 吐]く\
   それにも\
   心いたまむとしき
 
-@style verse
+@style :verse
   夜明けまであそびてくらす場所が[ruby ほ: 欲]し\
   [ruby いへ: 家]をおもへば\
   こころ[ruby つめ: 冷]たし
 
-@style verse
+@style :verse
   人みなが[ruby いへ: 家]を持つてふかなしみよ\
   墓に[ruby い: 入]るごとく\
   かへりて眠る
 
-@style verse
+@style :verse
   何かひとつ不思議を示し\
   人みなのおどろくひまに\
   消えむと思ふ
 
-@style verse
+@style :verse
   人といふ人のこころに\
   一人づつ[ruby しうじん: 囚人]がゐて\
   うめくかなしさ
 
-@style verse
+@style :verse
   [ruby しか: 叱]られて\
   わっと泣き[ruby だ: 出]す子供心\
   その心にもなりてみたきかな
 
-@style verse
+@style :verse
   盗むてふことさへ[ruby あ: 悪]しと思ひえぬ\
   心はかなし\
   かくれ[ruby が: 家]もなし
 
-@style verse
+@style :verse
   [ruby はな: 放]たれし女のごときかなしみを\
   よわき男の\
   [ruby かん: 感]ずる日なり
 
-@style verse
+@style :verse
   [ruby にはいし: 庭石]に\
   はたと時計をなげうてる\
   昔のわれの[ruby いか: 怒]りいとしも
 
-@style verse
+@style :verse
   顔あかめ[ruby いか: 怒]りしことが\
   あくる日は\
   さほどにもなきをさびしがるかな
 
-@style verse
+@style :verse
   いらだてる心よ[ruby なれ: 汝]はかなしかり\
   いざいざ\
   すこし〓[ruby あくび: 呻]などせむ
 
-@style verse
+@style :verse
   女あり\
   わがいひつけに[ruby そむ: 背]かじと心を[ruby くだ: 砕]く\
   見ればかなしも
 
-@style verse
+@style :verse
   ふがひなき\
   わが[ruby ひ: 日]の[ruby もと: 本]の[ruby をんなら: 女等]を\
   [ruby あきさめ: 秋雨]の[ruby よ: 夜]にののしりしかな
 
-@style verse
+@style :verse
   男とうまれ男と[ruby まじ: 交]り\
   負けてをり\
   かるがゆゑにや秋が身に[ruby し: 沁]む
 
-@style verse
+@style :verse
   わが[ruby いだ: 抱]く思想はすべて\
   [ruby かね: 金]なきに[ruby いん: 因]するごとし\
   秋の風吹く
 
-@style verse
+@style :verse
   くだらない小説を書きてよろこべる\
   男[ruby あは: 憐]れなり\
   [ruby はつあき: 初秋]の風
 
-@style verse
+@style :verse
   秋の風\
   [ruby けふ: 今日]よりは[ruby か: 彼]のふやけたる男に\
   口を[ruby き: 利]かじと思ふ
 
-@style verse
+@style :verse
   はても見えぬ\
   [ruby ますぐ: 真直]の街をあゆむごとき\
   こころを今日は持ちえたるかな
 
-@style verse
+@style :verse
   何事も思ふことなく\
   いそがしく\
   暮らせし[ruby ひとひ: 一日]を忘れじと思ふ
 
-@style verse
+@style :verse
   何事も[ruby かねかね: 金金]とわらひ\
   すこし[ruby へ: 経]て\
   またも[ruby には: 俄]かに不平つのり[ruby く: 来]
 
-@style verse
+@style :verse
   [ruby た: 誰]そ[ruby われ: 我]に\
   ピストルにても[ruby う: 撃]てよかし\
   伊藤のごとく死にて見せなむ
 
-@style verse
+@style :verse
   やとばかり\
   [ruby かつら: 桂]首相に手とられし夢みて[ruby さ: 覚]めぬ\
   秋の夜の二時
@@ -778,237 +778,237 @@
 @nonumber
 # 一
 
-@style verse
+@style :verse
   [ruby やまひ: 病]のごと\
   [ruby しきやう: 思郷]のこころ[ruby わ: 湧]く日なり\
   目にあをぞらの[ruby けむり: 煙]かなしも
 
-@style verse
+@style :verse
   [ruby おの: 己]が名をほのかに呼びて\
   涙せし\
   [ruby じふし: 十四]の春にかへる[ruby すべ: 術]なし
 
-@style verse
+@style :verse
   青空に消えゆく煙\
   さびしくも消えゆく煙\
   われにし似るか
 
-@style verse
+@style :verse
   かの旅の汽車の[ruby しやしやう: 車掌]が\
   ゆくりなくも\
   我が中学の友なりしかな
 
-@style verse
+@style :verse
   ほとばしる[ruby ポンプ: 喞筒]の水の\
   [ruby ここち: 心地]よさよ\
   しばしは若きこころもて見る
 
-@style verse
+@style :verse
   師も友も知らで[ruby せ: 責]めにき\
   [ruby なぞ: 謎]に似る\
   わが学業のおこたりの[ruby もと: 因]
 
-@style verse
+@style :verse
   教室の窓より[ruby に: 遁]げて\
   ただ一人\
   かの[ruby しろあと: 城址]に寝に行きしかな
 
-@style verse
+@style :verse
   [ruby こずかた: 不来方]のお城の草に寝ころびて\
   空に吸はれし\
   [ruby じふご: 十五]の心
 
-@style verse
+@style :verse
   かなしみといはばいふべき\
   物の[ruby あぢ: 味]\
   我の[ruby な: 嘗]めしはあまりに早かり
 
-@style verse
+@style :verse
   晴れし空[ruby あふ: 仰]げばいつも\
   口笛を吹きたくなりて\
   吹きてあそびき
 
-@style verse
+@style :verse
   夜寝ても口笛吹きぬ\
   口笛は\
   十五の我の歌にしありけり
 
-@style verse
+@style :verse
   よく[ruby しか: 叱]る師ありき\
   [ruby ひげ: 髯]の似たるより[ruby やぎ: 山羊]と名づけて\
   口真似もしき
 
-@style verse
+@style :verse
   われと[ruby とも: 共]に\
   小鳥に石を投げて遊ぶ\
   [ruby こうびたいゐ: 後備大尉]の子もありしかな
 
-@style verse
+@style :verse
   [ruby しろあと: 城址]の\
   石に[ruby こしか: 腰掛]け\
   禁制の[ruby こ: 木]の[ruby み: 実]をひとり[ruby あぢは: 味]ひしこと
 
-@style verse
+@style :verse
   その[ruby のち: 後]に我を捨てし友も\
   あの頃は共に[ruby ふみよ: 書読]み\
   ともに遊びき
 
-@style verse
+@style :verse
   学校の[ruby としよぐら: 図書庫]の裏の秋の草\
   [ruby き: 黄]なる花咲きし\
   今も名知らず
 
-@style verse
+@style :verse
   花散れば\
   [ruby ま: 先]づ人さきに白の[ruby ふく: 服][ruby き: 着]て[ruby いへ: 家][ruby い: 出]づる\
   我にてありしか
 
-@style verse
+@style :verse
   今は亡き姉の恋人のおとうとと\
   なかよくせしを\
   かなしと思ふ
 
-@style verse
+@style :verse
   夏休み[ruby は: 果]ててそのまま\
   かへり[ruby こ: 来]ぬ\
   若き英語の教師もありき
 
-@style verse
+@style :verse
   ストライキ思ひ[ruby い: 出]でても\
   今は[ruby は: 早]や吾が血[ruby をど: 躍]らず\
   ひそかに[ruby さび: 淋]し
 
-@style verse
+@style :verse
   [ruby もりをか: 盛岡]の中学校の\
   [ruby バルコン: 露台]の\
   [ruby てすり: 欄干]に[ruby もいちど: 最一度]我を[ruby よ: 倚]らしめ
 
-@style verse
+@style :verse
   神有りと言ひ張る友を\
   [ruby と: 説]きふせし\
   かの[ruby みちばた: 路傍]の[ruby くり: 栗]の[ruby き: 樹]の[ruby もと: 下]
 
-@style verse
+@style :verse
   西風に\
   [ruby うちまるおほぢ: 内丸大路]の桜の葉\
   かさこそ散るを[ruby ふ: 踏]みてあそびき
 
-@style verse
+@style :verse
   そのかみの愛読の[ruby しよ: 書]よ\
   [ruby おほかた: 大方]は\
   今は[ruby はや: 流行]らずなりにけるかな
 
-@style verse
+@style :verse
   石ひとつ\
   坂をくだるがごとくにも\
   我けふの日に到り着きたる
 
-@style verse
+@style :verse
   [ruby うれ: 愁]ひある[ruby せうねん: 少年]の眼に[ruby うらや: 羨]みき\
   小鳥の飛ぶを\
   飛びてうたふを
 
-@style verse
+@style :verse
   [ruby ふわけ: 解剖]せし\
   [ruby みみず: 蚯蚓]のいのちもかなしかり\
   かの校庭の[ruby もくさく: 木柵]の[ruby もと: 下]
 
-@style verse
+@style :verse
   かぎりなき知識の[ruby よく: 慾]に燃ゆる眼を\
   姉は[ruby いた: 傷]みき\
   人恋ふるかと
 
-@style verse
+@style :verse
   [ruby そほう: 蘇峯]の[ruby しよ: 書]を我に[ruby すす: 薦]めし友早く\
   [ruby かう: 校]を[ruby しりぞ: 退]きぬ\
   まづしさのため
 
-@style verse
+@style :verse
   おどけたる手つきをかしと\
   我のみはいつも笑ひき\
   博学の師を
 
-@style verse
+@style :verse
   [ruby し: 自]が[ruby さい: 才]に身をあやまちし人のこと\
   かたりきかせし\
   師もありしかな
 
-@style verse
+@style :verse
   そのかみの学校一のなまけ者\
   今は[ruby まじめ: 真面目]に\
   はたらきて[ruby を: 居]り
 
-@style verse
+@style :verse
   [ruby ゐなか: 田舎]めく旅の姿を\
   [ruby みか: 三日]ばかり都に[ruby さら: 曝]し\
   かへる友かな
 
-@style verse
+@style :verse
   [ruby ばらじま: 茨島]の松の並木の街道を\
   われと行きし[ruby をとめ: 少女]\
   [ruby さい: 才]をたのみき
 
-@style verse
+@style :verse
   眼を病みて黒き[ruby めがね: 眼鏡]をかけし頃\
   その頃よ\
   一人泣くをおぼえし
 
-@style verse
+@style :verse
   わがこころ\
   けふもひそかに泣かむとす\
   友みな[ruby おの: 己]が道をあゆめり
 
-@style verse
+@style :verse
   [ruby さき: 先]んじて恋のあまさと\
   かなしさを知りし我なり\
   先んじて[ruby お: 老]ゆ
 
-@style verse
+@style :verse
   [ruby きよう: 興][ruby きた: 来]れば\
   友なみだ[ruby た: 垂]れ手を[ruby ふ: 揮]りて\
   [ruby ゑひどれ: 酔漢]のごとくなりて語りき
 
-@style verse
+@style :verse
   人ごみの中をわけ[ruby く: 来]る\
   わが友の\
   むかしながらの[ruby ふと: 太]き[ruby つゑ: 杖]かな
 
-@style verse
+@style :verse
   見よげなる年賀の[ruby ふみ: 文]を書く人と\
   おもひ過ぎにき\
   [ruby みとせ: 三年]ばかりは
 
-@style verse
+@style :verse
   夢さめてふっと悲しむ\
   わが眠り\
   昔のごとく安からぬかな
 
-@style verse
+@style :verse
   そのむかし[ruby しうさい: 秀才]の名の高かりし\
   友[ruby らう: 牢]にあり\
   秋のかぜ吹く
 
-@style verse
+@style :verse
   [ruby ちかめ: 近眼]にて\
   おどけし歌をよみ[ruby い: 出]でし\
   [ruby しげを: 茂雄]の恋もかなしかりしか
 
-@style verse
+@style :verse
   わが妻のむかしの願ひ\
   音楽のことにかかりき\
   今はうたはず
 
-@style verse
+@style :verse
   友はみな[ruby あるひ: 或日][ruby しはう: 四方]に散り[ruby ゆ: 行]きぬ\
   その[ruby のち: 後][ruby やとせ: 八年]\
   [ruby な: 名][ruby あ: 挙]げしもなし
 
-@style verse
+@style :verse
   わが恋を\
   はじめて友にうち明けし[ruby よる: 夜]のことなど\
   思ひ[ruby い: 出]づる日
 
-@style verse
+@style :verse
   糸切れし[ruby たこ: 紙鳶]のごとくに\
   若き日の心かろくも\
   とびさりしかな
@@ -1016,272 +1016,272 @@
 @nonumber
 # 二
 
-@style verse
+@style :verse
   ふるさとの[ruby なまり: 訛]なつかし\
   [ruby ていしやば: 停車場]の人ごみの中に\
   そを[ruby き: 聴]きにゆく
 
-@style verse
+@style :verse
   やまひある[ruby けもの: 獣]のごとき\
   わがこころ\
   ふるさとのこと聞けばおとなし
 
-@style verse
+@style :verse
   ふと思ふ\
   ふるさとにゐて[ruby ひごと: 日毎][ruby き: 聴]きし[ruby すずめ: 雀]の鳴くを\
   [ruby みとせ: 三年]聴かざり
 
-@style verse
+@style :verse
   [ruby な: 亡]くなれる師がその昔\
   たまひたる\
   地理の本など取りいでて見る
 
-@style verse
+@style :verse
   その昔\
   小学校の[ruby まさやね: 柾屋根]に我が投げし[ruby まり: 鞠]\
   いかにかなりけむ
 
-@style verse
+@style :verse
   ふるさとの\
   かの[ruby みちばた: 路傍]のすて石よ\
   今年も草に[ruby うづ: 埋]もれしらむ
 
-@style verse
+@style :verse
   わかれをれば[ruby いもと: 妹]いとしも\
   赤き[ruby を: 緒]の\
   [ruby げた: 下駄]など[ruby ほ: 欲]しとわめく子なりし
 
-@style verse
+@style :verse
   [ruby ふつか: 二日]前に山の[ruby ゑ: 絵]見しが\
   [ruby けさ: 今朝]になりて\
   にはかに恋しふるさとの山
 
-@style verse
+@style :verse
   [ruby あめうり: 飴売]のチャルメラ[ruby き: 聴]けば\
   うしなひし\
   をさなき心ひろへるごとし
 
-@style verse
+@style :verse
   このごろは\
   母も[ruby ときどき: 時時]ふるさとのことを言ひ[ruby い: 出]づ\
   秋に[ruby い: 入]れるなり
 
-@style verse
+@style :verse
   それとなく\
   [ruby くに: 郷里]のことなど語り[ruby い: 出]でて\
   秋の[ruby よ: 夜]に焼く[ruby もち: 餅]のにほひかな
 
-@style verse
+@style :verse
   かにかくに[ruby しぶたみむら: 渋民村]は恋しかり\
   おもひでの山\
   おもひでの川
 
-@style verse
+@style :verse
   田も[ruby はた: 畑]も売りて酒のみ\
   ほろびゆくふるさと[ruby びと: 人]に\
   心寄する日
 
-@style verse
+@style :verse
   あはれかの我の教へし\
   [ruby こら: 子等]もまた\
   やがてふるさとを[ruby す: 棄]てて[ruby い: 出]づるらむ
 
-@style verse
+@style :verse
   ふるさとを[ruby い: 出]で[ruby き: 来]し子等の\
   [ruby あいあ: 相会]ひて\
   よろこぶにまさるかなしみはなし
 
-@style verse
+@style :verse
   石をもて追はるるごとく\
   ふるさとを[ruby い: 出]でしかなしみ\
   消ゆる時なし
 
-@style verse
+@style :verse
   やはらかに柳あをめる\
   [ruby きたかみ: 北上]の[ruby きしべ: 岸辺]目に見ゆ\
   泣けとごとくに
 
-@style verse
+@style :verse
   ふるさとの\
   [ruby そんい: 村医]の妻のつつましき[ruby くしまき: 櫛巻]なども\
   なつかしきかな
 
-@style verse
+@style :verse
   かの村の[ruby とうきしよ: 登記所]に来て\
   [ruby はい: 肺][ruby や: 病]みて\
   間もなく死にし男もありき
 
-@style verse
+@style :verse
   小学の首席を我と[ruby あらそ: 争]ひし\
   友のいとなむ\
   [ruby きちんやど: 木賃宿]かな
 
-@style verse
+@style :verse
   [ruby ちよぢら: 千代治等]も[ruby ちやう: 長]じて恋し\
   子を[ruby あ: 挙]げぬ\
   わが旅にしてなせしごとくに
 
-@style verse
+@style :verse
   ある年の[ruby ぼん: 盆]の祭に\
   [ruby きぬ: 衣][ruby か: 貸]さむ踊れと言ひし\
   女を思ふ
 
-@style verse
+@style :verse
   うすのろの兄と\
   [ruby かたは: 不具]の父もてる[ruby さんた: 三太]はかなし\
   [ruby よる: 夜]も[ruby ふみ: 書][ruby よ: 読]む
 
-@style verse
+@style :verse
   我と共に\
   [ruby くりげ: 栗毛]の[ruby こうま: 仔馬]走らせし\
   母の無き子の[ruby ぬすみぐせ: 盗癖]かな
 
-@style verse
+@style :verse
   [ruby おほがた: 大形]の[ruby ひふ: 被布]の模様の赤き花\
   今も目に見ゆ\
   [ruby むつ: 六歳]の日の恋
 
-@style verse
+@style :verse
   その名さへ忘られし頃\
   [ruby へうぜん: 飄然]とふるさとに来て\
   [ruby せき: 咳]せし男
 
-@style verse
+@style :verse
   [ruby いぢわる: 意地悪]の[ruby だいく: 大工]の子などもかなしかり\
   [ruby いくさ: 戦]に[ruby い: 出]でしが\
   生きてかへらず
 
-@style verse
+@style :verse
   肺を病む\
   [ruby ごくだうぢぬし: 極道地主]の[ruby そうりやう: 総領]の\
   よめとりの日の春の[ruby らい: 雷]かな
 
-@style verse
+@style :verse
   [ruby そうじろ: 宗次郎]に\
   おかねが泣きて[ruby くど: 口説]き[ruby を: 居]り\
   [ruby だいこん: 大根]の花白きゆふぐれ
 
-@style verse
+@style :verse
   [ruby せうしん: 小心]の役場の書記の\
   気の[ruby ふ: 狂]れし[ruby うはさ: 噂]に立てる\
   ふるさとの秋
 
-@style verse
+@style :verse
   わが[ruby いとこ: 従兄]\
   野山の[ruby かり: 猟]に[ruby あ: 飽]きし[ruby のち: 後]\
   酒のみ[ruby いへ: 家]売り[ruby や: 病]みて死にしかな
 
-@style verse
+@style :verse
   我ゆきて手をとれば\
   泣きてしづまりき\
   [ruby ゑ: 酔]ひて[ruby あば: 荒]れしそのかみの友
 
-@style verse
+@style :verse
   酒のめば\
   [ruby かたな: 刀]をぬきて妻を[ruby お: 逐]ふ[ruby けうし: 教師]もありき\
   村を[ruby お: 遂]はれき
 
-@style verse
+@style :verse
   年ごとに[ruby はいびやう: 肺病]やみの[ruby ふ: 殖]えてゆく\
   村に迎へし\
   若き医者かな
 
-@style verse
+@style :verse
   ほたる[ruby がり: 狩]\
   川にゆかむといふ我を\
   [ruby やまぢ: 山路]にさそふ人にてありき
 
-@style verse
+@style :verse
   [ruby ばれいしよ: 馬鈴薯]のうす紫の花に[ruby ふ: 降]る\
   雨を思へり\
   [ruby みやこ: 都]の雨に
 
-@style verse
+@style :verse
   あはれ我がノスタルジヤは\
   [ruby きん: 金]のごと\
   心に照れり清くしみらに
 
-@style verse
+@style :verse
   友として遊ぶものなき\
   [ruby しやうわる: 性悪]の巡査の[ruby こら: 子等]も\
   あはれなりけり
 
-@style verse
+@style :verse
   [ruby かんこどり: 閑古鳥]\
   鳴く日となれば[ruby おこ: 起]るてふ\
   友のやまひのいかになりけむ
 
-@style verse
+@style :verse
   わが思ふこと\
   おほかたは[ruby ただ: 正]しかり\
   ふるさとのたより[ruby つ: 着]ける[ruby あした: 朝]は
 
-@style verse
+@style :verse
   今日聞けば\
   かの[ruby さち: 幸]うすきやもめ[ruby びと: 人]\
   きたなき恋に身を[ruby い: 入]るるてふ
 
-@style verse
+@style :verse
   わがために\
   なやめる[ruby たま: 魂]をしづめよと\
   讃美歌うたふ人ありしかな
 
-@style verse
+@style :verse
   あはれかの男のごときたましひよ\
   今は[ruby いづこ: 何処]に\
   何を思ふや
 
-@style verse
+@style :verse
   わが庭の白き[ruby つつじ: 躑躅]を\
   [ruby うすづき: 薄月]の[ruby よ: 夜]に\
   [ruby を: 折]りゆきしことな忘れそ
 
-@style verse
+@style :verse
   わが村に\
   初めてイエス・クリストの道を[ruby と: 説]きたる\
   若き女かな
 
-@style verse
+@style :verse
   霧ふかき[ruby かうま: 好摩]の[ruby はら: 原]の\
   停車場の\
   朝の虫こそすずろなりけれ
 
-@style verse
+@style :verse
   汽車の窓\
   はるかに北にふるさとの山見え[ruby く: 来]れば\
   [ruby えり: 襟]を[ruby ただ: 正]すも
 
-@style verse
+@style :verse
   ふるさとの土をわが踏めば\
   何がなしに足[ruby かろ: 軽]くなり\
   心[ruby おも: 重]れり
 
-@style verse
+@style :verse
   ふるさとに[ruby い: 入]りて[ruby ま: 先]づ心[ruby いた: 傷]むかな\
   道広くなり\
   橋もあたらし
 
-@style verse
+@style :verse
   見もしらぬ[ruby をんなけうし: 女教師]が\
   そのかみの\
   わが[ruby まなびや: 学舎]の窓に立てるかな
 
-@style verse
+@style :verse
   かの[ruby いへ: 家]のかの窓にこそ\
   春の[ruby よ: 夜]を\
   [ruby ひでこ: 秀子]とともに[ruby かはづ: 蛙][ruby き: 聴]きけれ
 
-@style verse
+@style :verse
   そのかみの[ruby しんどう: 神童]の名の\
   かなしさよ\
   ふるさとに来て泣くはそのこと
 
-@style verse
+@style :verse
   ふるさとの[ruby ていしやばみち: 停車場路]の\
   川ばたの\
   [ruby くるみ: 胡桃]の下に小石[ruby ひろ: 拾]へり
 
-@style verse
+@style :verse
   ふるさとの山に向ひて\
   言ふことなし\
   ふるさとの山はありがたきかな
@@ -1289,257 +1289,257 @@
 @nonumber
 # 秋風のこころよさに
 
-@style verse
+@style :verse
   ふるさとの空[ruby とほ: 遠]みかも\
   [ruby たか: 高]き[ruby や: 屋]にひとりのぼりて\
   [ruby うれ: 愁]ひて[ruby くだ: 下]る
 
-@style verse
+@style :verse
   [ruby かう: 皎]として玉をあざむく[ruby せうじん: 小人]も\
   [ruby あき: 秋][ruby く: 来]といふに\
   物を思へり
 
-@style verse
+@style :verse
   かなしきは\
   秋風ぞかし\
   [ruby まれ: 稀]にのみ[ruby わ: 湧]きし涙の[ruby しじ: 繁]に流るる
 
-@style verse
+@style :verse
   青に[ruby す: 透]く\
   かなしみの玉に[ruby まくら: 枕]して\
   松のひびきを夜もすがら[ruby き: 聴]く
 
-@style verse
+@style :verse
   神[ruby さ: 寂]びし[ruby ななやま: 七山]の杉\
   火のごとく染めて日[ruby い: 入]りぬ\
   静かなるかな
 
-@style verse
+@style :verse
   そを読めば\
   [ruby うれ: 愁]ひ知るといふ[ruby ふみ: 書][ruby た: 焚]ける\
   いにしへ[ruby びと: 人]の心よろしも
 
-@style verse
+@style :verse
   ものなべてうらはかなげに\
   暮れゆきぬ\
   とりあつめたる悲しみの日は
 
-@style verse
+@style :verse
   [ruby みづたまり: 水潦]\
   暮れゆく空とくれなゐの[ruby ひも: 紐]を浮べぬ\
   [ruby あきさめ: 秋雨]の[ruby のち: 後]
 
-@style verse
+@style :verse
   秋立つは水にかも似る\
   [ruby あら: 洗]はれて\
   思ひことごと新しくなる
 
-@style verse
+@style :verse
   [ruby うれ: 愁]ひ来て\
   丘にのぼれば\
   名も知らぬ鳥[ruby ついば: 啄]めり赤き[ruby ばら: 茨]の[ruby み: 実]
 
-@style verse
+@style :verse
   秋の[ruby つじ: 辻]\
   [ruby よ: 四]すぢの[ruby みち: 路]の三すぢへと吹きゆく風の\
   あと見えずかも
 
-@style verse
+@style :verse
   秋の声まづいち早く耳に[ruby い: 入]る\
   かかる[ruby さが: 性]持つ\
   かなしむべかり
 
-@style verse
+@style :verse
   目になれし山にはあれど\
   秋[ruby く: 来]れば\
   神や住まむとかしこみて見る
 
-@style verse
+@style :verse
   わが[ruby な: 為]さむこと世に[ruby つ: 尽]きて\
   長き日を\
   かくしもあはれ物を思ふか
 
-@style verse
+@style :verse
   さらさらと雨落ち[ruby きた: 来]り\
   庭の[ruby も: 面]の[ruby ぬ: 濡]れゆくを見て\
   涙わすれぬ
 
-@style verse
+@style :verse
   ふるさとの寺の[ruby みらう: 御廊]に\
   [ruby ふ: 踏]みにける\
   [ruby をぐし: 小櫛]の[ruby てふ: 蝶]を夢にみしかな
 
-@style verse
+@style :verse
   こころみに\
   いとけなき日の我となり\
   物言ひてみむ人あれと思ふ
 
-@style verse
+@style :verse
   はたはたと[ruby きび: 黍]の葉鳴れる\
   ふるさとの[ruby のきば: 軒端]なつかし\
   秋風吹けば
 
-@style verse
+@style :verse
   [ruby す: 摩]れあへる肩のひまより\
   はつかにも見きといふさへ\
   [ruby にき: 日記]に残れり
 
-@style verse
+@style :verse
   [ruby みやびを: 風流男]は今も昔も\
   [ruby あわゆき: 泡雪]の\
   [ruby たまで: 玉手]さし[ruby ま: 捲]く[ruby よ: 夜]にし[ruby お: 老]ゆらし
 
-@style verse
+@style :verse
   かりそめに忘れても見まし\
   石だたみ\
   春[ruby お: 生]ふる草に[ruby うも: 埋]るるがごと
 
-@style verse
+@style :verse
   その昔[ruby ゆりかご: 揺籃]に寝て\
   あまたたび夢にみし人か\
   [ruby せち: 切]になつかし
 
-@style verse
+@style :verse
   [ruby かみなづき: 神無月]\
   [ruby いはて: 岩手]の山の\
   初雪の[ruby まゆ: 眉]にせまりし朝を思ひぬ
 
-@style verse
+@style :verse
   ひでり雨さらさら落ちて\
   [ruby せんざい: 前栽]の\
   [ruby はぎ: 萩]のすこしく[ruby みだ: 乱]れたるかな
 
-@style verse
+@style :verse
   秋の空[ruby くわくれう: 廓寥]として影もなし\
   あまりにさびし\
   [ruby からす: 烏]など飛べ
 
-@style verse
+@style :verse
   [ruby うご: 雨後]の月\
   ほどよく[ruby ぬ: 濡]れし[ruby やねがはら: 屋根瓦]の\
   そのところどころ光るかなしさ
 
-@style verse
+@style :verse
   われ[ruby う: 饑]ゑてある日に\
   細き尾を[ruby ふ: 掉]りて\
   饑ゑて我を見る犬の[ruby つら: 面]よし
 
-@style verse
+@style :verse
   いつしかに\
   泣くといふこと忘れたる\
   我泣かしむる人のあらじか
 
-@style verse
+@style :verse
   [ruby わうぜん: 汪然]として\
   ああ酒のかなしみぞ我に[ruby きた: 来]れる\
   立ちて[ruby ま: 舞]ひなむ
 
-@style verse
+@style :verse
   [ruby いとど: 〓][ruby な: 鳴]く\
   そのかたはらの石に[ruby きよ: 踞]し\
   泣き笑ひしてひとり物言ふ
 
-@style verse
+@style :verse
   力なく[ruby や: 病]みし[ruby ころ: 頃]より\
   口すこし[ruby あ: 開]きて[ruby ねむ: 眠]るが\
   [ruby くせ: 癖]となりにき
 
-@style verse
+@style :verse
   人ひとり[ruby う: 得]るに過ぎざる事をもて\
   [ruby たいぐわん: 大願]とせし\
   若きあやまち
 
-@style verse
+@style :verse
   物[ruby ゑ: 怨]ずる\
   そのやはらかき[ruby うはめ: 上目]をば\
   [ruby め: 愛]づとことさらつれなくせむや
 
-@style verse
+@style :verse
   かくばかり[ruby あつ: 熱]き涙は\
   初恋の日にもありきと\
   泣く日またなし
 
-@style verse
+@style :verse
   長く長く忘れし友に\
   会ふごとき\
   よろこびをもて水の音[ruby き: 聴]く
 
-@style verse
+@style :verse
   秋の夜の\
   [ruby はがね: 鋼鉄]の色の大空に\
   火を[ruby は: 噴]く山もあれなど思ふ
 
-@style verse
+@style :verse
   [ruby いはてやま: 岩手山]\
   秋はふもとの[ruby さんぱう: 三方]の\
   野に満つる虫を[ruby なに: 何]と聴くらむ
 
-@style verse
+@style :verse
   父のごと秋はいかめし\
   母のごと秋はなつかし\
   [ruby いへ: 家]持たぬ[ruby こ: 児]に
 
-@style verse
+@style :verse
   秋[ruby く: 来]れば\
   [ruby こ: 恋]ふる心のいとまなさよ\
   [ruby よ: 夜]もい[ruby ね: 寝]がてに[ruby かり: 雁]多く聴く
 
-@style verse
+@style :verse
   [ruby ながつき: 長月]も[ruby なか: 半]ばになりぬ\
   いつまでか\
   かくも幼く[ruby うちい: 打出]でずあらむ
 
-@style verse
+@style :verse
   思ふてふこと言はぬ人の\
   おくり[ruby き: 来]し\
   忘れな[ruby ぐさ: 草]もいちじろかりし
 
-@style verse
+@style :verse
   秋の雨に[ruby さかぞ: 逆反]りやすき[ruby ゆみ: 弓]のごと\
   このごろ\
   君のしたしまぬかな
 
-@style verse
+@style :verse
   松の風[ruby よひる: 夜昼]ひびきぬ\
   人[ruby と: 訪]はぬ山の[ruby ほこら: 祠]の\
   [ruby いしうま: 石馬]の耳に
 
-@style verse
+@style :verse
   ほのかなる[ruby くちき: 朽木]の[ruby かを: 香]り\
   そがなかの[ruby たけ: 蕈]の香りに\
   秋やや深し
 
-@style verse
+@style :verse
   [ruby しぐれ: 時雨]降るごとき音して\
   [ruby こづた: 木伝]ひぬ\
   人によく似し森の[ruby さる: 猿]ども
 
-@style verse
+@style :verse
   森の奥\
   遠きひびきす\
   [ruby き: 木]のうろに[ruby うす: 臼]ひく[ruby しゆじゆ: 侏儒]の国にかも[ruby き: 来]し
 
-@style verse
+@style :verse
   世のはじめ\
   まづ森ありて\
   [ruby はんしん: 半神]の人そが中に火や守りけむ
 
-@style verse
+@style :verse
   はてもなく砂うちつづく\
   [ruby ゴビ: 戈壁]の野に住みたまふ神は\
   秋の神かも
 
-@style verse
+@style :verse
   あめつちに\
   わが悲しみと[ruby げつくわう: 月光]と\
   あまねき秋の[ruby よ: 夜]となれりけり
 
-@style verse
+@style :verse
   うらがなしき\
   [ruby よる: 夜]の物の[ruby ね: 音][ruby も: 洩]れ[ruby く: 来]るを\
   [ruby ひろ: 拾]ふがごとくさまよひ[ruby ゆ: 行]きぬ
 
-@style verse
+@style :verse
   旅の子の\
   ふるさとに[ruby き: 来]て眠るがに\
   げに静かにも冬の[ruby き: 来]しかな
@@ -1550,557 +1550,557 @@
 @nonumber
 # 一
 
-@style verse
+@style :verse
   [ruby しほ: 潮]かをる北の[ruby はまべ: 浜辺]の\
   砂山のかの[ruby はまなす: 浜薔薇]よ\
   今年も咲けるや
 
-@style verse
+@style :verse
   たのみつる年の若さを[ruby かぞ: 数]へみて\
   指を見つめて\
   旅がいやになりき
 
-@style verse
+@style :verse
   [ruby みたび: 三度]ほど\
   汽車の窓よりながめたる町の名なども\
   したしかりけり
 
-@style verse
+@style :verse
   [ruby はこだて: 函館]の[ruby とこや: 床屋]の[ruby でし: 弟子]を\
   おもひ[ruby い: 出]でぬ\
   耳[ruby そ: 剃]らせるがこころよかりし
 
-@style verse
+@style :verse
   わがあとを追ひ[ruby き: 来]て\
   知れる人もなき\
   [ruby へんど: 辺土]に住みし母と妻かな
 
-@style verse
+@style :verse
   船に[ruby ゑ: 酔]ひてやさしくなれる\
   いもうとの[ruby め: 眼]見ゆ\
   [ruby つがる: 津軽]の海を思へば
 
-@style verse
+@style :verse
   目を[ruby と: 閉]ぢて\
   [ruby しやうしん: 傷心]の句を[ruby ず: 誦]してゐし\
   友の手紙のおどけ悲しも
 
-@style verse
+@style :verse
   をさなき時\
   橋の[ruby らんかん: 欄干]に[ruby くそ: 糞][ruby ぬ: 塗]りし\
   話も友はかなしみてしき
 
-@style verse
+@style :verse
   おそらくは[ruby しやうがい: 生涯]妻をむかへじと\
   わらひし友よ\
   今もめとらず
 
-@style verse
+@style :verse
   あはれかの\
   [ruby めがね: 眼鏡]の[ruby ふち: 縁]をさびしげに光らせてゐし\
   女教師よ
 
-@style verse
+@style :verse
   友われに[ruby めし: 飯]を与へき\
   その友に[ruby そむ: 背]きし我の\
   [ruby さが: 性]のかなしさ
 
-@style verse
+@style :verse
   [ruby はこだて: 函館]の[ruby あをやぎちやう: 青柳町]こそかなしけれ\
   友の[ruby こひうた: 恋歌]\
   矢ぐるまの花
 
-@style verse
+@style :verse
   ふるさとの\
   麦のかをりを[ruby なつ: 懐]かしむ\
   女の[ruby まゆ: 眉]にこころひかれき
 
-@style verse
+@style :verse
   あたらしき洋書の紙の\
   [ruby か: 香]をかぎて\
   [ruby いちづ: 一途]に[ruby かね: 金]を[ruby ほ: 欲]しと思ひしが
 
-@style verse
+@style :verse
   しらなみの寄せて[ruby さわ: 騒]げる\
   函館の[ruby おほもりはま: 大森浜]に\
   思ひしことども
 
-@style verse
+@style :verse
   朝な朝な\
   [ruby しな: 支那]の[ruby ぞくか: 俗歌]をうたひ[ruby い: 出]づる\
   まくら時計を[ruby め: 愛]でしかなしみ
 
-@style verse
+@style :verse
   [ruby へうはく: 漂泊]の[ruby うれ: 愁]ひを[ruby じよ: 叙]して[ruby な: 成]らざりし\
   [ruby さうかう: 草稿]の字の\
   読みがたさかな
 
-@style verse
+@style :verse
   いくたびか死なむとしては\
   死なざりし\
   わが[ruby こ: 来]しかたのをかしく悲し
 
-@style verse
+@style :verse
   函館の[ruby ぐわぎう: 臥牛]の[ruby やま: 山]の[ruby はんぷく: 半腹]の\
   [ruby ひ: 碑]の[ruby からうた: 漢詩]も\
   なかば忘れぬ
 
-@style verse
+@style :verse
   むやむやと\
   口の[ruby うち: 中]にてたふとげの事を[ruby つぶや: 呟]く\
   [ruby こじき: 乞食]もありき
 
-@style verse
+@style :verse
   とるに足らぬ男と思へと言ふごとく\
   山に[ruby い: 入]りにき\
   神のごとき友
 
-@style verse
+@style :verse
   [ruby まきたばこ: 巻煙草]口にくはへて\
   [ruby なみ: 浪]あらき\
   [ruby いそ: 磯]の夜霧に立ちし女よ
 
-@style verse
+@style :verse
   演習のひまにわざわざ\
   汽車に乗りて\
   [ruby と: 訪]ひ[ruby き: 来]し友とのめる酒かな
 
-@style verse
+@style :verse
   [ruby おほかは: 大川]の水の[ruby おもて: 面]を見るごとに\
   [ruby いくう: 郁雨]よ\
   君のなやみを思ふ
 
-@style verse
+@style :verse
   [ruby ちゑ: 智慧]とその深き[ruby じひ: 慈悲]とを\
   もちあぐみ\
   [ruby な: 為]すこともなく友は遊べり
 
-@style verse
+@style :verse
   こころざし[ruby え: 得]ぬ人人の\
   あつまりて酒のむ場所が\
   我が家なりしかな
 
-@style verse
+@style :verse
   かなしめば高く笑ひき\
   酒をもて\
   [ruby もん: 悶]を[ruby げ: 解]すといふ年上の友
 
-@style verse
+@style :verse
   若くして\
   [ruby すにん: 数人]の父となりし友\
   子なきがごとく[ruby ゑ: 酔]へばうたひき
 
-@style verse
+@style :verse
   さりげなき高き笑ひが\
   酒とともに\
   我が[ruby はらわた: 腸]に[ruby し: 沁]みにけらしな
 
-@style verse
+@style :verse
   〓[ruby あくび: 呻][ruby か: 噛]み\
   夜汽車の窓に別れたる\
   別れが今は[ruby ものた: 物足]らぬかな
 
-@style verse
+@style :verse
   雨に濡れし夜汽車の窓に\
   [ruby うつ: 映]りたる\
   [ruby やまあひ: 山間]の町のともしびの色
 
-@style verse
+@style :verse
   雨つよく降る夜の汽車の\
   たえまなく[ruby しづく: 雫]流るる\
   [ruby まどガラス: 窓硝子]かな
 
-@style verse
+@style :verse
   真夜中の\
   [ruby くちあんえき: 倶知安駅]に[ruby お: 下]りゆきし\
   女の[ruby びん: 鬢]の古き[ruby きず: 痍]あと
 
-@style verse
+@style :verse
   [ruby さつぽろ: 札幌]に\
   かの秋われの持てゆきし\
   しかして今も持てるかなしみ
 
-@style verse
+@style :verse
   アカシヤの街[ruby なみき: 〓]にポプラに\
   秋の風\
   吹くがかなしと[ruby にき: 日記]に残れり
 
-@style verse
+@style :verse
   しんとして幅広き[ruby まち: 街]の\
   秋の夜の\
   [ruby たうもろこし: 玉蜀黍]の焼くるにほひよ
 
-@style verse
+@style :verse
   わが宿の姉と[ruby いもと: 妹]のいさかひに\
   [ruby しよや: 初夜]過ぎゆきし\
   札幌の雨
 
-@style verse
+@style :verse
   [ruby いしかり: 石狩]の[ruby びくに: 美国]といへる停車場の\
   [ruby さく: 柵]に[ruby ほ: 乾]してありし\
   赤き[ruby きれ: 布片]かな
 
-@style verse
+@style :verse
   かなしきは[ruby をたる: 小樽]の町よ\
   歌ふことなき人人の\
   声の荒さよ
 
-@style verse
+@style :verse
   泣くがごと首ふるはせて\
   手の[ruby さう: 相]を見せよといひし\
   [ruby えきしや: 易者]もありき
 
-@style verse
+@style :verse
   いささかの[ruby ぜに: 銭][ruby か: 借]りてゆきし\
   わが友の\
   [ruby うしろすがた: 後姿]の[ruby かた: 肩]の雪かな
 
-@style verse
+@style :verse
   世わたりの[ruby つたな: 拙]きことを\
   ひそかにも\
   [ruby ほこ: 誇]りとしたる我にやはあらぬ
 
-@style verse
+@style :verse
   [ruby な: 汝]が[ruby や: 痩]せしからだはすべて\
   [ruby むほんぎ: 謀叛気]のかたまりなりと\
   いはれてしこと
 
-@style verse
+@style :verse
   かの年のかの新聞の\
   初雪の記事を書きしは\
   我なりしかな
 
-@style verse
+@style :verse
   [ruby いす: 椅子]をもて我を[ruby う: 撃]たむと[ruby みがま: 身構]へし\
   かの友の[ruby ゑ: 酔]ひも\
   今は[ruby さ: 醒]めつらむ
 
-@style verse
+@style :verse
   負けたるも我にてありき\
   あらそひの[ruby もと: 因]も我なりしと\
   今は思へり
 
-@style verse
+@style :verse
   [ruby なぐ: 殴]らむといふに\
   殴れとつめよせし\
   昔の我のいとほしきかな
 
-@style verse
+@style :verse
   [ruby なれ: 汝][ruby みたび: 三度]\
   この[ruby のど: 咽喉]に[ruby けん: 剣]を[ruby ぎ: 擬]したりと\
   [ruby かれ: 彼][ruby こくべつ: 告別]の[ruby じ: 辞]に言へりけり
 
-@style verse
+@style :verse
   あらそひて\
   いたく[ruby にく: 憎]みて別れたる\
   友をなつかしく思ふ日も[ruby き: 来]ぬ
 
-@style verse
+@style :verse
   あはれかの[ruby まゆ: 眉]の[ruby ひい: 秀]でし少年よ\
   弟と呼べば\
   はつかに[ruby ゑ: 笑]みしが
 
-@style verse
+@style :verse
   わが妻に着物[ruby ぬ: 縫]はせし友ありし\
   冬早く[ruby く: 来]る\
   植民地かな
 
-@style verse
+@style :verse
   [ruby ひらて: 平手]もて\
   [ruby ふぶき: 吹雪]にぬれし顔を[ruby ふ: 拭]く\
   友共産を主義とせりけり
 
-@style verse
+@style :verse
   酒のめば[ruby おに: 鬼]のごとくに青かりし\
   大いなる顔よ\
   かなしき顔よ
 
-@style verse
+@style :verse
   [ruby からふと: 樺太]に[ruby い: 入]りて\
   新しき宗教を[ruby はじ: 創]めむといふ\
   友なりしかな
 
-@style verse
+@style :verse
   [ruby をさ: 治]まれる世の[ruby ことな: 事無]さに\
   [ruby あ: 飽]きたりといひし頃こそ\
   かなしかりけれ
 
-@style verse
+@style :verse
   共同の薬屋開き\
   [ruby まう: 儲]けむといふ友なりき\
   [ruby さぎ: 詐欺]せしといふ
 
-@style verse
+@style :verse
   あをじろき[ruby ほほ: 頬]に涙を光らせて\
   死をば語りき\
   若き[ruby あきびと: 商人]
 
-@style verse
+@style :verse
   子を[ruby お: 負]ひて\
   雪の吹き[ruby い: 入]る停車場に\
   われ見送りし妻の[ruby まゆ: 眉]かな
 
-@style verse
+@style :verse
   敵として憎みし友と\
   やや長く手をば[ruby にぎ: 握]りき\
   わかれといふに
 
-@style verse
+@style :verse
   ゆるぎ[ruby い: 出]づる汽車の窓より\
   [ruby ひと: 人][ruby さき: 先]に顔を引きしも\
   [ruby ま: 負]けざらむため
 
-@style verse
+@style :verse
   みぞれ降る\
   [ruby いしかり: 石狩]の野の汽車に読みし\
   ツルゲエネフの物語かな
 
-@style verse
+@style :verse
   わが去れる[ruby のち: 後]の[ruby うはさ: 噂]を\
   おもひやる[ruby たびで: 旅出]はかなし\
   死ににゆくごと
 
-@style verse
+@style :verse
   わかれ[ruby き: 来]てふと[ruby またた: 瞬]けば\
   ゆくりなく\
   つめたきものの頬をつたへり
 
-@style verse
+@style :verse
   忘れ[ruby き: 来]し[ruby たばこ: 煙草]を思ふ\
   ゆけどゆけど\
   山なほ遠き雪の野の汽車
 
-@style verse
+@style :verse
   うす[ruby あか: 紅]く雪に流れて\
   [ruby いりひかげ: 入日影]\
   [ruby あらの: 曠野]の汽車の窓を[ruby てら: 照]せり
 
-@style verse
+@style :verse
   腹すこし[ruby いた: 痛]み[ruby い: 出]でしを\
   しのびつつ\
   [ruby ちやうろ: 長路]の汽車にのむ[ruby たばこ: 煙草]かな
 
-@style verse
+@style :verse
   [ruby のりあひ: 乗合]の[ruby はうへいしくわん: 砲兵士官]の\
   剣の[ruby さや: 鞘]\
   がちゃりと鳴るに思ひやぶれき
 
-@style verse
+@style :verse
   名のみ知りて[ruby えん: 縁]もゆかりもなき土地の\
   [ruby やどや: 宿屋]安けし\
   我が[ruby いへ: 家]のごと
 
-@style verse
+@style :verse
   [ruby つれ: 伴]なりしかの代議士の\
   口あける青き[ruby ねがほ: 寐顔]を\
   かなしと思ひき
 
-@style verse
+@style :verse
   今夜こそ思ふ[ruby ぞんぶん: 存分]泣いてみむと\
   [ruby とま: 泊]りし宿屋の\
   茶のぬるさかな
 
-@style verse
+@style :verse
   水蒸気\
   列車の窓に花のごと[ruby い: 凍]てしを[ruby そ: 染]むる\
   あかつきの色
 
-@style verse
+@style :verse
   ごおと鳴る[ruby こがらし: 凩]のあと\
   [ruby かわ: 乾]きたる雪舞ひ立ちて\
   林を[ruby つつ: 包]めり
 
-@style verse
+@style :verse
   [ruby そらちがは: 空知川]雪に[ruby うも: 埋]れて\
   鳥も見えず\
   [ruby きしべ: 岸辺]の林に人ひとりゐき
 
-@style verse
+@style :verse
   [ruby せきばく: 寂莫]を敵とし友とし\
   雪のなかに\
   長き一生を送る人もあり
 
-@style verse
+@style :verse
   いたく汽車に疲れて[ruby なほ: 猶]も\
   きれぎれに思ふは\
   我のいとしさなりき
 
-@style verse
+@style :verse
   うたふごと駅の名呼びし\
   [ruby にうわ: 柔和]なる\
   若き[ruby えきふ: 駅夫]の眼をも忘れず
 
-@style verse
+@style :verse
   雪のなか\
   [ruby しよしよ: 処処]に屋根見えて\
   [ruby えんとつ: 煙突]の[ruby けむり: 煙]うすくも空にまよへり
 
-@style verse
+@style :verse
   遠くより\
   [ruby ふえ: 笛]ながながとひびかせて\
   汽車今とある森林に[ruby い: 入]る
 
-@style verse
+@style :verse
   何事も思ふことなく\
   [ruby ひいちにち: 日一日]\
   汽車のひびきに心まかせぬ
 
-@style verse
+@style :verse
   さいはての駅に[ruby お: 下]り立ち\
   雪あかり\
   さびしき町にあゆみ[ruby い: 入]りにき
 
-@style verse
+@style :verse
   しらしらと氷かがやき\
   千鳥なく\
   [ruby くしろ: 釧路]の海の冬の月かな
 
-@style verse
+@style :verse
   こほりたるインクの[ruby びん: 罎]を\
   火に[ruby かざ: 翳]し\
   涙ながれぬともしびの[ruby もと: 下]
 
-@style verse
+@style :verse
   顔とこゑ\
   それのみ昔に変らざる友にも会ひき\
   国の[ruby はて: 果]にて
 
-@style verse
+@style :verse
   あはれかの国のはてにて\
   酒のみき\
   かなしみの[ruby をり: 滓]を[ruby すす: 啜]るごとくに
 
-@style verse
+@style :verse
   酒のめば悲しみ一時に[ruby わ: 湧]き[ruby く: 来]るを\
   [ruby ね: 寐]て夢みぬを\
   うれしとはせし
 
-@style verse
+@style :verse
   [ruby だ: 出]しぬけの女の笑ひ\
   身に[ruby し: 沁]みき\
   [ruby くりや: 厨]に酒の[ruby こほ: 凍]る真夜中
 
-@style verse
+@style :verse
   わが[ruby ゑ: 酔]ひに心いためて\
   うたはざる女ありしが\
   いかになれるや
 
-@style verse
+@style :verse
   [ruby こやつこ: 小奴]といひし女の\
   やはらかき\
   [ruby みみたぼ: 耳朶]なども忘れがたかり
 
-@style verse
+@style :verse
   よりそひて\
   [ruby しんや: 深夜]の雪の中に立つ\
   女の[ruby めて: 右手]のあたたかさかな
 
-@style verse
+@style :verse
   死にたくはないかと言へば\
   これ見よと\
   [ruby のんど: 咽喉]の[ruby きず: 痍]を見せし女かな
 
-@style verse
+@style :verse
   [ruby げいごと: 芸事]も顔も\
   かれより[ruby すぐ: 優]れたる\
   女あしざまに我を言へりとか
 
-@style verse
+@style :verse
   [ruby ま: 舞]へといへば立ちて舞ひにき\
   おのづから\
   [ruby あくしゆ: 悪酒]の[ruby ゑ: 酔]ひにたふるるまでも
 
-@style verse
+@style :verse
   死ぬばかり我が[ruby ゑ: 酔]ふをまちて\
   いろいろの\
   かなしきことを[ruby ささや: 囁]きし人
 
-@style verse
+@style :verse
   いかにせしと言へば\
   あをじろき[ruby ゑ: 酔]ひざめの\
   [ruby おもて: 面]に[ruby し: 強]ひて[ruby ゑ: 笑]みをつくりき
 
-@style verse
+@style :verse
   かなしきは\
   かの[ruby しらたま: 白玉]のごとくなる腕に残せし\
   キスの[ruby あと: 痕]かな
 
-@style verse
+@style :verse
   [ruby ゑ: 酔]ひてわがうつむく時も\
   水ほしと[ruby め: 眼]ひらく時も\
   呼びし名なりけり
 
-@style verse
+@style :verse
   火をしたふ虫のごとくに\
   ともしびの明るき[ruby いへ: 家]に\
   かよひ[ruby な: 慣]れにき
 
-@style verse
+@style :verse
   きしきしと寒さに踏めば[ruby いた: 板][ruby きし: 軋]む\
   かへりの廊下の\
   不意のくちづけ
 
-@style verse
+@style :verse
   その[ruby ひざ: 膝]に[ruby まくら: 枕]しつつも\
   我がこころ\
   思ひしはみな我のことなり
 
-@style verse
+@style :verse
   さらさらと氷の[ruby くづ: 屑]が\
   波に鳴る\
   磯の月夜のゆきかへりかな
 
-@style verse
+@style :verse
   死にしとかこのごろ聞きぬ\
   恋がたき\
   [ruby さい: 才]あまりある男なりしが
 
-@style verse
+@style :verse
   [ruby ととせ: 十年]まへに作りしといふ[ruby からうた: 漢詩]を\
   [ruby ゑ: 酔]へば[ruby とな: 唱]へき\
   旅に[ruby お: 老]いし友
 
-@style verse
+@style :verse
   吸ふごとに\
   鼻がぴたりと[ruby こほ: 凍]りつく\
   寒き空気を吸ひたくなりぬ
 
-@style verse
+@style :verse
   波もなき二月の[ruby わん: 湾]に\
   [ruby しろぬり: 白塗]の\
   外国船が低く浮かべり
 
-@style verse
+@style :verse
   [ruby さみせん: 三味線]の[ruby いと: 絃]のきれしを\
   火事のごと騒ぐ子ありき\
   大雪の[ruby よ: 夜]に
 
-@style verse
+@style :verse
   神のごと\
   遠く姿をあらはせる\
   [ruby あかん: 阿寒]の山の雪のあけぼの
 
-@style verse
+@style :verse
   [ruby くに: 郷里]にゐて\
   身投げせしことありといふ\
   女の[ruby さみ: 三味]にうたへるゆふべ
 
-@style verse
+@style :verse
   [ruby えびいろ: 葡萄色]の\
   古き手帳にのこりたる\
   かの[ruby あひびき: 会合]の時と[ruby ところ: 処]かな
 
-@style verse
+@style :verse
   よごれたる[ruby たび: 足袋][ruby は: 穿]く時の\
   [ruby きみ: 気味]わるき思ひに似たる\
   [ruby おもひで: 思出]もあり
 
-@style verse
+@style :verse
   わが[ruby へや: 室]に女泣きしを\
   小説のなかの事かと\
   おもひ[ruby い: 出]づる日
 
-@style verse
+@style :verse
   [ruby らうたうさ: 浪淘沙]\
   ながくも声をふるはせて\
   うたふがごとき旅なりしかな
@@ -2108,112 +2108,112 @@
 @nonumber
 # 二
 
-@style verse
+@style :verse
   いつなりけむ\
   夢にふと[ruby き: 聴]きてうれしかりし\
   その声もあはれ長く聴かざり
 
-@style verse
+@style :verse
   [ruby ほ: 頬]の寒き\
   [ruby りうり: 流離]の旅の人として\
   [ruby みち: 路][ruby と: 問]ふほどのこと言ひしのみ
 
-@style verse
+@style :verse
   さりげなく言ひし言葉は\
   さりげなく君も聴きつらむ\
   それだけのこと
 
-@style verse
+@style :verse
   ひややかに清き[ruby なめいし: 大理石]に\
   春の日の静かに照るは\
   かかる思ひならむ
 
-@style verse
+@style :verse
   世の中の明るさのみを吸ふごとき\
   黒き[ruby ひとみ: 瞳]の\
   今も目にあり
 
-@style verse
+@style :verse
   かの時に言ひそびれたる\
   大切の言葉は今も\
   胸にのこれど
 
-@style verse
+@style :verse
   [ruby ましろ: 真白]なるラムプの[ruby かさ: 笠]の\
   [ruby きず: 瑕]のごと\
   流離の記憶消しがたきかな
 
-@style verse
+@style :verse
   [ruby はこだて: 函館]のかの[ruby やけあと: 焼跡]を去りし[ruby よ: 夜]の\
   こころ残りを\
   今も残しつ
 
-@style verse
+@style :verse
   人がいふ\
   [ruby びん: 鬢]のほつれのめでたさを\
   物書く時の君に見たりし
 
-@style verse
+@style :verse
   [ruby ばれいしよ: 馬鈴薯]の花咲く頃と\
   なれりけり\
   君もこの花を好きたまふらむ
 
-@style verse
+@style :verse
   山の子の\
   山を思ふがごとくにも\
   かなしき時は君を思へり
 
-@style verse
+@style :verse
   忘れをれば\
   ひょっとした事が思ひ出の[ruby たね: 種]にまたなる\
   忘れかねつも
 
-@style verse
+@style :verse
   [ruby や: 病]むと聞き\
   [ruby い: 癒]えしと聞きて\
   [ruby しひやくり: 四百里]のこなたに我はうつつなかりし
 
-@style verse
+@style :verse
   君に似し姿を[ruby まち: 街]に見る時の\
   こころ[ruby をど: 躍]りを\
   あはれと思へ
 
-@style verse
+@style :verse
   かの声を[ruby もいちど: 最一度][ruby き: 聴]かば\
   すっきりと\
   胸や[ruby は: 霽]れむと[ruby けさ: 今朝]も思へる
 
-@style verse
+@style :verse
   いそがしき[ruby くらし: 生活]のなかの\
   [ruby ときおり: 時折]のこの物おもひ\
   [ruby たれ: 誰]のためぞも
 
-@style verse
+@style :verse
   しみじみと\
   物うち語る友もあれ\
   君のことなど語り[ruby い: 出]でなむ
 
-@style verse
+@style :verse
   死ぬまでに一度会はむと\
   言ひやらば\
   君もかすかにうなづくらむか
 
-@style verse
+@style :verse
   時として\
   君を思へば\
   安かりし心にはかに騒ぐかなしさ
 
-@style verse
+@style :verse
   わかれ[ruby き: 来]て[ruby とし: 年]を重ねて\
   [ruby とし: 年]ごとに恋しくなれる\
   君にしあるかな
 
-@style verse
+@style :verse
   [ruby いしかり: 石狩]の[ruby みやこ: 都]の外の\
   君が家\
   [ruby りんご: 林檎]の花の散りてやあらむ
 
-@style verse
+@style :verse
   長き[ruby ふみ: 文]\
   [ruby みとせ: 三年]のうちに[ruby みたび: 三度][ruby き: 来]ぬ\
   我の書きしは[ruby よたび: 四度]にかあらむ
@@ -2221,577 +2221,577 @@
 @nonumber
 # 手套を脱ぐ時
 
-@style verse
+@style :verse
   [ruby てぶくろ: 手套]を[ruby ぬ: 脱]ぐ手ふと[ruby や: 休]む\
   何やらむ\
   こころかすめし思ひ出のあり
 
-@style verse
+@style :verse
   いつしかに\
   [ruby じやう: 情]をいつはること知りぬ\
   [ruby ひげ: 髭]を立てしもその頃なりけむ
 
-@style verse
+@style :verse
   朝の湯の\
   [ruby ゆぶね: 湯槽]のふちにうなじ[ruby の: 載]せ\
   ゆるく[ruby いき: 息]する物思ひかな
 
-@style verse
+@style :verse
   夏[ruby く: 来]れば\
   うがひ薬の\
   [ruby やまひ: 病]ある歯に[ruby し: 沁]む朝のうれしかりけり
 
-@style verse
+@style :verse
   つくづくと手をながめつつ\
   おもひ[ruby い: 出]でぬ\
   キスが[ruby じやうず: 上手]の女なりしが
 
-@style verse
+@style :verse
   さびしきは\
   色にしたしまぬ目のゆゑと\
   赤き花など買はせけるかな
 
-@style verse
+@style :verse
   新しき本を買ひ来て読む[ruby よは: 夜半]の\
   そのたのしさも\
   長くわすれぬ
 
-@style verse
+@style :verse
   [ruby たび: 旅][ruby なのか: 七日]\
   かへり[ruby き: 来]ぬれば\
   わが窓の赤きインクの[ruby し: 染]みもなつかし
 
-@style verse
+@style :verse
   [ruby こもんじよ: 古文書]のなかに見いでし\
   よごれたる\
   [ruby すひとりがみ: 吸取紙]をなつかしむかな
 
-@style verse
+@style :verse
   手にためし雪の[ruby と: 融]くるが\
   ここちよく\
   わが[ruby ねあ: 寐飽]きたる心には[ruby し: 沁]む
 
-@style verse
+@style :verse
   薄れゆく[ruby しやうじ: 障子]の[ruby ひかげ: 日影]\
   そを見つつ\
   こころいつしか暗くなりゆく
 
-@style verse
+@style :verse
   ひやひやと\
   夜は薬の[ruby か: 香]のにほふ\
   医者が住みたるあとの[ruby いへ: 家]かな
 
-@style verse
+@style :verse
   [ruby まどガラス: 窓硝子]\
   [ruby ちり: 塵]と雨とに[ruby くも: 曇]りたる窓硝子にも\
   かなしみはあり
 
-@style verse
+@style :verse
   [ruby むとせ: 六年]ほど[ruby ひごとひごと: 日毎日毎]にかぶりたる\
   古き帽子も\
   [ruby す: 棄]てられぬかな
 
-@style verse
+@style :verse
   こころよく\
   春のねむりをむさぼれる\
   目にやはらかき庭の草かな
 
-@style verse
+@style :verse
   [ruby あかれんぐわ: 赤煉瓦]遠くつづける[ruby たかべい: 高塀]の\
   むらさきに見えて\
   春の日ながし
 
-@style verse
+@style :verse
   春の雪\
   銀座の裏の三階の煉瓦[ruby づくり: 造]に\
   やはらかに降る
 
-@style verse
+@style :verse
   よごれたる煉瓦の壁に\
   降りて[ruby と: 融]け降りては融くる\
   春の雪かな
 
-@style verse
+@style :verse
   目を[ruby や: 病]める\
   若き女の[ruby よ: 倚]りかかる\
   窓にしめやかに春の雨降る
 
-@style verse
+@style :verse
   あたらしき木のかをりなど\
   ただよへる\
   [ruby しんかいまち: 新開町]の春の静けさ
 
-@style verse
+@style :verse
   春の[ruby まち: 街]\
   見よげに書ける[ruby をんなな: 女名]の\
   [ruby かどふだ: 門札]などを読みありくかな
 
-@style verse
+@style :verse
   そことなく\
   [ruby みかん: 蜜柑]の皮の焼くるごときにほひ残りて\
   [ruby ゆふべ: 夕]となりぬ
 
-@style verse
+@style :verse
   にぎはしき若き女の[ruby あつまり: 集会]の\
   こゑ[ruby き: 聴]き[ruby う: 倦]みて\
   さびしくなりたり
 
-@style verse
+@style :verse
   [ruby どこ: 何処]やらに\
   若き女の死ぬごとき[ruby なや: 悩]ましさあり\
   春の[ruby みぞれ: 霙]降る
 
-@style verse
+@style :verse
   コニャックの[ruby ゑ: 酔]ひのあとなる\
   やはらかき\
   このかなしみのすずろなるかな
 
-@style verse
+@style :verse
   白き[ruby さら: 皿]\
   [ruby ふ: 拭]きては[ruby たな: 棚]に[ruby かさ: 重]ねゐる\
   酒場の[ruby すみ: 隅]のかなしき女
 
-@style verse
+@style :verse
   乾きたる冬の[ruby おほぢ: 大路]の\
   [ruby いづく: 何処]やらむ\
   [ruby せきたんさん: 石炭酸]のにほひひそめり
 
-@style verse
+@style :verse
   [ruby あかあか: 赤赤]と[ruby いりひ: 入日]うつれる\
   河ばたの酒場の窓の\
   白き顔かな
 
-@style verse
+@style :verse
   新しきサラドの[ruby さら: 皿]の\
   [ruby す: 酢]のかをり\
   こころに[ruby し: 沁]みてかなしき[ruby ゆふべ: 夕]
 
-@style verse
+@style :verse
   [ruby そらいろ: 空色]の[ruby びん: 罎]より\
   [ruby やぎ: 山羊]の乳をつぐ\
   手のふるひなどいとしかりけり
 
-@style verse
+@style :verse
   すがた見の\
   [ruby いき: 息]のくもりに消されたる\
   [ruby ゑ: 酔]ひうるみの[ruby まみ: 眸]のかなしさ
 
-@style verse
+@style :verse
   ひとしきり静かになれる\
   ゆふぐれの\
   [ruby くりや: 厨]にのこるハムのにほひかな
 
-@style verse
+@style :verse
   ひややかに[ruby びん: 罎]のならべる[ruby たな: 棚]の前\
   [ruby は: 歯]せせる女を\
   かなしとも見き
 
-@style verse
+@style :verse
   やや長きキスを[ruby かは: 交]して別れ[ruby き: 来]し\
   深夜の街の\
   遠き火事かな
 
-@style verse
+@style :verse
   病院の窓のゆふべの\
   ほの[ruby じろ: 白]き顔にありたる\
   [ruby あは: 淡]き[ruby みおぼ: 見覚]え
 
-@style verse
+@style :verse
   [ruby いつ: 何時]なりしか\
   かの[ruby おほかは: 大川]の[ruby いうせん: 遊船]に\
   [ruby ま: 舞]ひし女をおもひ[ruby で: 出]にけり
 
-@style verse
+@style :verse
   用もなき[ruby ふみ: 文]など長く書きさして\
   ふと人こひし\
   街に[ruby で: 出]てゆく
 
-@style verse
+@style :verse
   しめらへる[ruby たばこ: 煙草]を吸へば\
   おほよその\
   わが思ふことも[ruby かろ: 軽]くしめれり
 
-@style verse
+@style :verse
   するどくも\
   夏の[ruby きた: 来]るを感じつつ\
   [ruby うご: 雨後]の[ruby こには: 小庭]の土の[ruby か: 香]を[ruby か: 嗅]ぐ
 
-@style verse
+@style :verse
   すずしげに[ruby かざ: 飾]り立てたる\
   [ruby ガラスや: 硝子屋]の前にながめし\
   夏の夜の月
 
-@style verse
+@style :verse
   君来るといふに[ruby と: 夙]く起き\
   白シャツの\
   [ruby そで: 袖]のよごれを気にする日かな
 
-@style verse
+@style :verse
   おちつかぬ我が弟の\
   このごろの\
   眼のうるみなどかなしかりけり
 
-@style verse
+@style :verse
   どこやらに[ruby くひ: 杭]打つ音し\
   [ruby おほをけ: 大桶]をころがす音し\
   雪ふりいでぬ
 
-@style verse
+@style :verse
   [ruby ひとけ: 人気]なき[ruby よ: 夜]の事務室に\
   けたたましく\
   電話の[ruby りん: 鈴]の鳴りて止みたり
 
-@style verse
+@style :verse
   目さまして\
   ややありて耳に[ruby い: 入]り[ruby きた: 来]る\
   真夜中すぎの話声かな
 
-@style verse
+@style :verse
   見てをれば時計とまれり\
   吸はるるごと\
   心はまたもさびしさに[ruby ゆ: 行]く
 
-@style verse
+@style :verse
   [ruby あさあさ: 朝朝]の\
   うがひの[ruby しろ: 料]の[ruby すゐやく: 水薬]の\
   [ruby びん: 罎]がつめたき秋となりにけり
 
-@style verse
+@style :verse
   [ruby なだら: 夷]かに麦の青める\
   丘の根の\
   [ruby こみち: 小径]に赤き[ruby をぐし: 小櫛]ひろへり
 
-@style verse
+@style :verse
   裏山の[ruby すぎふ: 杉生]のなかに\
   [ruby まだら: 斑]なる[ruby ひかげ: 日影][ruby は: 這]ひ[ruby い: 入]る\
   秋のひるすぎ
 
-@style verse
+@style :verse
   港町\
   とろろと鳴きて輪を描く[ruby とび: 鳶]を[ruby あつ: 圧]せる\
   [ruby しほ: 潮]ぐもりかな
 
-@style verse
+@style :verse
   [ruby こはるび: 小春日]の[ruby くもりガラス: 曇硝子]にうつりたる\
   [ruby とりかげ: 鳥影]を見て\
   すずろに思ふ
 
-@style verse
+@style :verse
   ひとならび泳げるごとき\
   [ruby いへいへ: 家家]の[ruby たかひく: 高低]の[ruby のき: 軒]に\
   冬の日の舞ふ
 
-@style verse
+@style :verse
   京橋の[ruby たきやまちやう: 滝山町]の\
   新聞社\
   [ruby ひ: 灯]ともる頃のいそがしさかな
 
-@style verse
+@style :verse
   よく[ruby いか: 怒]る人にてありしわが父の\
   日ごろ[ruby いか: 怒]らず\
   怒れと思ふ
 
-@style verse
+@style :verse
   あさ風が電車のなかに吹き[ruby い: 入]れし\
   [ruby やなぎ: 柳]のひと葉\
   手にとりて見る
 
-@style verse
+@style :verse
   ゆゑもなく海が見たくて\
   海に来ぬ\
   こころ[ruby いた: 傷]みてたへがたき日に
 
-@style verse
+@style :verse
   たひらなる海につかれて\
   そむけたる\
   目をかきみだす赤き[ruby おび: 帯]かな
 
-@style verse
+@style :verse
   今日[ruby あ: 逢]ひし町の女の\
   どれもどれも\
   恋にやぶれて帰るごとき日
 
-@style verse
+@style :verse
   汽車の旅\
   とある[ruby のなか: 野中]の停車場の\
   夏草の[ruby か: 香]のなつかしかりき
 
-@style verse
+@style :verse
   朝まだき\
   やっと[ruby ま: 間]に[ruby あ: 合]ひし[ruby はつあき: 初秋]の[ruby たびで: 旅出]の汽車の\
   [ruby かた: 堅]き[ruby ぱん: 麺麭]かな
 
-@style verse
+@style :verse
   かの旅の夜汽車の窓に\
   おもひたる\
   我がゆくすゑのかなしかりしかな
 
-@style verse
+@style :verse
   ふと見れば\
   とある林の停車場の時計とまれり\
   雨の[ruby よ: 夜]の汽車
 
-@style verse
+@style :verse
   わかれ[ruby き: 来]て\
   [ruby あかり: 燈火][ruby をぐら: 小暗]き夜の汽車の窓に[ruby もてあそ: 弄]ぶ\
   青き[ruby りんご: 林檎]よ
 
-@style verse
+@style :verse
   いつも[ruby く: 来]る\
   この[ruby さかみせ: 酒肆]のかなしさよ\
   ゆふ日[ruby あかあか: 赤赤]と酒に[ruby さ: 射]し[ruby い: 入]る
 
-@style verse
+@style :verse
   白き[ruby はすぬま: 蓮沼]に咲くごとく\
   かなしみが\
   [ruby ゑ: 酔]ひのあひだにはっきりと浮く
 
-@style verse
+@style :verse
   [ruby かべ: 壁]ごしに\
   若き女の泣くをきく\
   旅の宿屋の秋の[ruby かや: 蚊帳]かな
 
-@style verse
+@style :verse
   取りいでし[ruby こぞ: 去年]の[ruby あはせ: 袷]の\
   なつかしきにほひ身に[ruby し: 沁]む\
   [ruby はつあき: 初秋]の朝
 
-@style verse
+@style :verse
   気にしたる左の[ruby ひざ: 膝]の痛みなど\
   いつか[ruby なほ: 癒]りて\
   秋の風吹く
 
-@style verse
+@style :verse
   売り売りて\
   [ruby てあか: 手垢]きたなきドイツ語の辞書のみ残る\
   夏の末かな
 
-@style verse
+@style :verse
   ゆゑもなく[ruby にく: 憎]みし友と\
   いつしかに親しくなりて\
   秋の暮れゆく
 
-@style verse
+@style :verse
   [ruby あかがみ: 赤紙]の表紙[ruby てず: 手擦]れし\
   [ruby こくきん: 国禁]の\
   [ruby ふみ: 書]を[ruby かうり: 行李]の底にさがす日
 
-@style verse
+@style :verse
   売ることを差し[ruby と: 止]められし\
   本の著者に\
   [ruby みち: 路]にて会へる秋の朝かな
 
-@style verse
+@style :verse
   今日よりは\
   我も酒など[ruby あふ: 呷]らむと思へる日より\
   秋の風吹く
 
-@style verse
+@style :verse
   [ruby だいかい: 大海]の\
   その[ruby かたすみ: 片隅]につらなれる[ruby しまじま: 島島]の上に\
   秋の風吹く
 
-@style verse
+@style :verse
   うるみたる目と\
   目の下の[ruby ほくろ: 黒子]のみ\
   いつも目につく友の妻かな
 
-@style verse
+@style :verse
   いつ見ても\
   毛糸の玉をころがして\
   [ruby くつした: 韈]を[ruby あ: 編]む女なりしが
 
-@style verse
+@style :verse
   [ruby えびいろ: 葡萄色]の\
   [ruby ながいす: 長椅子]の上に眠りたる猫ほの[ruby じろ: 白]き\
   秋のゆふぐれ
 
-@style verse
+@style :verse
   ほそぼそと\
   [ruby そこ: 其処]ら[ruby ここ: 此処]らに虫の鳴く\
   昼の野に来て読む手紙かな
 
-@style verse
+@style :verse
   [ruby よる: 夜]おそく戸を[ruby く: 繰]りをれば\
   白きもの庭を走れり\
   犬にやあらむ
 
-@style verse
+@style :verse
   夜の二時の窓の[ruby ガラス: 硝子]を\
   うす[ruby あか: 紅]く\
   染めて音なき火事の色かな
 
-@style verse
+@style :verse
   あはれなる恋かなと\
   ひとり[ruby つぶや: 呟]きて\
   [ruby よは: 夜半]の[ruby ひをけ: 火桶]に[ruby すみ: 炭][ruby そ: 添]へにけり
 
-@style verse
+@style :verse
   [ruby ましろ: 真白]なるラムプの[ruby かさ: 笠]に\
   手をあてて\
   寒き夜にする物思ひかな
 
-@style verse
+@style :verse
   水のごと\
   [ruby からだ: 身体]をひたすかなしみに\
   [ruby ねぎ: 葱]の[ruby か: 香]などのまじれる[ruby ゆふべ: 夕]
 
-@style verse
+@style :verse
   時ありて\
   猫のまねなどして笑ふ\
   [ruby みそぢ: 三十路]の友のひとり[ruby ず: 住]みかな
 
-@style verse
+@style :verse
   [ruby きよわ: 気弱]なる[ruby せきこう: 斥候]のごとく\
   おそれつつ\
   深夜の街を一人散歩す
 
-@style verse
+@style :verse
   [ruby ひふ: 皮膚]がみな耳にてありき\
   しんとして眠れる[ruby まち: 街]の\
   重き靴音
 
-@style verse
+@style :verse
   [ruby よる: 夜]おそく停車場に[ruby い: 入]り\
   立ち[ruby すわ: 坐]り\
   やがて[ruby い: 出]でゆきぬ[ruby ばう: 帽]なき男
 
-@style verse
+@style :verse
   気がつけば\
   しっとりと夜霧[ruby お: 下]りて[ruby を: 居]り\
   ながくも街をさまよへるかな
 
-@style verse
+@style :verse
   [ruby も: 若]しあらば[ruby たばこ: 煙草][ruby めぐ: 恵]めと\
   寄りて[ruby く: 来]る\
   あとなし[ruby びと: 人]と深夜に語る
 
-@style verse
+@style :verse
   [ruby あらの: 曠野]より帰るごとくに\
   帰り[ruby き: 来]ぬ\
   東京の[ruby よ: 夜]をひとりあゆみて
 
-@style verse
+@style :verse
   銀行の窓の下なる\
   [ruby しきいし: 舗石]の[ruby しも: 霜]にこぼれし\
   青インクかな
 
-@style verse
+@style :verse
   ちょんちょんと\
   とある[ruby こやぶ: 小藪]に[ruby ほほじろ: 頬白]の遊ぶを眺む\
   雪の[ruby や: 野]の[ruby みち: 路]
 
-@style verse
+@style :verse
   十月の朝の空気に\
   あたらしく\
   息[ruby す: 吸]ひそめし[ruby あかんぼ: 赤坊]のあり
 
-@style verse
+@style :verse
   十月の産病院の\
   しめりたる\
   長き廊下のゆきかへりかな
 
-@style verse
+@style :verse
   むらさきの[ruby そで: 袖][ruby た: 垂]れて\
   空を見上げゐる[ruby しな: 支那]人ありき\
   公園の午後
 
-@style verse
+@style :verse
   [ruby をさなご: 孩児]の手ざはりのごとき\
   思ひあり\
   公園に来てひとり[ruby あゆ: 歩]めば
 
-@style verse
+@style :verse
   ひさしぶりに公園に来て\
   友に会ひ\
   [ruby かた: 堅]く手握り[ruby くちど: 口疾]に語る
 
-@style verse
+@style :verse
   公園の[ruby こ: 木]の[ruby ま: 間]に\
   小鳥あそべるを\
   ながめてしばし[ruby いこ: 憩]ひけるかな
 
-@style verse
+@style :verse
   晴れし日の公園に来て\
   あゆみつつ\
   わがこのごろの[ruby おとろ: 衰]へを知る
 
-@style verse
+@style :verse
   思出のかのキスかとも\
   おどろきぬ\
   プラタヌの葉の散りて[ruby ふ: 触]れしを
 
-@style verse
+@style :verse
   公園の[ruby すみ: 隅]のベンチに\
   二度ばかり見かけし男\
   このごろ見えず
 
-@style verse
+@style :verse
   公園のかなしみよ\
   君の[ruby とつ: 嫁]ぎてより\
   すでに[ruby ななつき: 七月][ruby き: 来]しこともなし
 
-@style verse
+@style :verse
   公園のとある[ruby こかげ: 木蔭]の[ruby すていす: 捨椅子]に\
   思ひあまりて\
   身をば寄せたる
 
-@style verse
+@style :verse
   忘られぬ顔なりしかな\
   今日[ruby まち: 街]に\
   [ruby ほり: 捕吏]にひかれて[ruby ゑ: 笑]める男は
 
-@style verse
+@style :verse
   マチ[ruby す: 擦]れば\
   二尺ばかりの明るさの\
   中をよぎれる白き[ruby が: 蛾]のあり
 
-@style verse
+@style :verse
   目をとぢて\
   口笛かすかに吹きてみぬ\
   [ruby ね: 寐]られぬ夜の窓にもたれて
 
-@style verse
+@style :verse
   わが友は\
   今日も母なき子を負ひて\
   かの[ruby しろあと: 城址]にさまよへるかな
 
-@style verse
+@style :verse
   [ruby よる: 夜]おそく\
   つとめ先よりかへり[ruby き: 来]て\
   今死にしてふ[ruby こ: 児]を[ruby だ: 抱]けるかな
 
-@style verse
+@style :verse
   [ruby ふたみ: 二三]こゑ\
   いまはのきはに[ruby かす: 微]かにも泣きしといふに\
   なみだ[ruby さそ: 誘]はる
 
-@style verse
+@style :verse
   [ruby ましろ: 真白]なる大根の根の[ruby こ: 肥]ゆる頃\
   うまれて\
   やがて死にし[ruby こ: 児]のあり
 
-@style verse
+@style :verse
   おそ秋の空気を\
   [ruby さんじやくしはう: 三尺四方]ばかり\
   吸ひてわが児の死にゆきしかな
 
-@style verse
+@style :verse
   死にし児の\
   胸に注射の針を刺す\
   医者の手もとにあつまる心
 
-@style verse
+@style :verse
   底知れぬ[ruby なぞ: 謎]に[ruby むか: 対]ひてあるごとし\
   [ruby しじ: 死児]のひたひに\
   またも手をやる
 
-@style verse
+@style :verse
   かなしみのつよくいたらぬ\
   さびしさよ\
   わが児のからだ[ruby ひ: 冷]えてゆけども
 
-@style verse
+@style :verse
   かなしくも\
   [ruby よ: 夜][ruby あ: 明]くるまでは残りゐぬ\
   [ruby いき: 息]きれし児の[ruby はだ: 肌]のぬくもり

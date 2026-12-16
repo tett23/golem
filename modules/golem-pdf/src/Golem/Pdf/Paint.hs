@@ -3,13 +3,20 @@
 pages with the colour space and the colour at that time, the fonts it does
 not embed, and the spot colorants of its colour spaces. golem preflight
 reads them for G09019 to G09021, the tests of golem-driver for the plates
-Golem draws on.
+Golem draws on. The images a page paints with their colour spaces, and
+what is transparent in a page and in the Form XObjects it calls, are read
+the same way for G09107 and G09109 (root ADR 0644).
 -}
 module Golem.Pdf.Paint
   ( Paint (..),
     PaintSource (..),
     PaintSpace (..),
     paintsOf,
+    PageImage (..),
+    pageImagesOf,
+    Transparency (..),
+    TransparencyKind (..),
+    transparenciesOf,
     unembeddedFonts,
     spotColorants,
   )
@@ -63,6 +70,42 @@ data Paint = Paint
     paComponents :: ![Text]
   }
   deriving stock (Eq, Show)
+
+{- | An image a content stream paints with @Do@ (root ADR 0644): its page,
+where it is painted from, the name of its XObject resource and its colour
+space, that of the base for an Indexed image. An image mask has no colour
+space of its own and is not one.
+-}
+data PageImage = PageImage
+  { pimPage :: !Int,
+    pimSource :: !PaintSource,
+    pimName :: !Text,
+    pimSpace :: !PaintSpace
+  }
+  deriving stock (Eq, Show)
+
+-- | What is transparent (root ADR 0644).
+data TransparencyKind
+  = -- | an image with a soft mask, by the name of its XObject resource
+    SoftMaskImage !Text
+  | -- | a graphics state with a soft mask, by the name of its resource
+    SoftMaskState !Text
+  | -- | a graphics state with @ca@ or @CA@ below 1: its name, the key and the value
+    ConstantAlpha !Text !Text !Rational
+  | -- | a graphics state with a blend mode other than Normal (or Compatible): its name and the mode
+    BlendMode !Text !Text
+  deriving stock (Eq, Show)
+
+-- | Something transparent, on a page, painted from its content stream or a Form XObject (root ADR 0644).
+data Transparency = Transparency
+  { trPage :: !Int,
+    trSource :: !PaintSource,
+    trKind :: !TransparencyKind
+  }
+  deriving stock (Eq, Show)
+
+-- | What the reading of the content streams finds, in the order painted.
+data Event = EvPaint !Paint | EvImage !PageImage | EvTransparency !Transparency
 
 -- ------------------------------------------------------------------ objects
 
@@ -188,25 +231,62 @@ which come back after its Do. Images paint nothing here; a text rendering
 mode of 3 or 7 neither.
 -}
 paintsOf :: PdfObjects -> [Paint]
-paintsOf pdf =
+paintsOf pdf = [p | EvPaint p <- eventsOf pdf]
+
+{- | The images the content streams of the pages paint, in the order
+painted, each with its colour space (root ADR 0644).
+-}
+pageImagesOf :: PdfObjects -> [PageImage]
+pageImagesOf pdf = [i | EvImage i <- eventsOf pdf]
+
+{- | What is transparent in the content streams of the pages and the Form
+XObjects they call, in the order painted (root ADR 0644): an image with a
+soft mask, and a graphics state set with @gs@ that has a soft mask, a
+@ca@ or @CA@ below 1, or a blend mode other than Normal and Compatible.
+-}
+transparenciesOf :: PdfObjects -> [Transparency]
+transparenciesOf pdf = [t | EvTransparency t <- eventsOf pdf]
+
+eventsOf :: PdfObjects -> [Event]
+eventsOf pdf =
   concat
     [ snd (run i PageContent 0 (pageResources os p) initialGs (pageContent os p))
     | (i, p) <- zip [1 ..] (pagesOf pdf)
     ]
   where
     os = objsOf pdf
-    run :: Int -> PaintSource -> Int -> Obj -> Gs -> ByteString -> (Gs, [Paint])
+    run :: Int -> PaintSource -> Int -> Obj -> Gs -> ByteString -> (Gs, [Event])
     run page src depth res gs0 content = case contentOperations content of
       Nothing -> (gs0, [])
       Just ops -> let (gs', _, out) = foldl' step (gs0, [], []) ops in (gs', concat (reverse out))
       where
-        paint op (sp, cs) = Paint page op src sp cs
+        paint op (sp, cs) = EvPaint (Paint page op src sp cs)
         fillAndStroke op gs = [paint op (gsFill gs), paint op (gsStroke gs)]
         textPaints op gs = case gsRender gs of
           m | m `elem` [0, 4] -> [paint op (gsFill gs)]
           m | m `elem` [1, 5] -> [paint op (gsStroke gs)]
           m | m `elem` [2, 6] -> fillAndStroke op gs
           _ -> []
+        transparent = EvTransparency . Transparency page src
+        stateEvents n state =
+          [transparent (SoftMaskState n) | Just m <- [look os "SMask" state], m /= OName "None"]
+            <> [transparent (ConstantAlpha n k v) | k <- ["ca", "CA"], Just v <- [look os k state >>= number], v < 1]
+            <> [transparent (BlendMode n mode) | Just b <- [look os "BM" state], mode <- take 1 (blendModes b), mode `notElem` ["Normal", "Compatible"]]
+        blendModes = \case
+          OName b -> [b]
+          OArr bs -> [b | OName b <- map (deref os) bs]
+          _ -> []
+        number = \case
+          OInt v -> Just (fromInteger v)
+          OReal t -> case reads (T.unpack (if "." `T.isPrefixOf` t then "0" <> t else if "-." `T.isPrefixOf` t then "-0" <> T.drop 1 t else t)) of
+            [(v, "")] -> Just (toRational (v :: Double))
+            _ -> Nothing
+          _ -> Nothing
+        imageSpace x = case look os "ColorSpace" x of
+          Just o -> case deref os o of
+            OArr (f : base : _) | deref os f == OName "Indexed" -> fst (spaceOf os res (deref os base))
+            other -> fst (spaceOf os res other)
+          Nothing -> PsUnknown ""
         step (gs, stack, out) (opB, args) =
           let op = TE.decodeLatin1 opB
               argsT = map TE.decodeLatin1 args
@@ -237,6 +317,20 @@ paintsOf pdf =
                   | [a] <- args,
                     Just n <- nameOperand a ->
                       emit [paint op (maybe (gsFill gs) (spaceOf os res) (look os "Shading" res >>= look os n >>= look os "ColorSpace"))]
+                "gs"
+                  | [a] <- args,
+                    Just n <- nameOperand a,
+                    Just state <- look os "ExtGState" res >>= look os n ->
+                      emit (stateEvents n state)
+                "Do"
+                  | [a] <- args,
+                    Just n <- nameOperand a,
+                    Just x <- look os "XObject" res >>= look os n,
+                    look os "Subtype" x == Just (OName "Image") ->
+                      emit
+                        ( [EvImage (PageImage page src n (imageSpace x)) | look os "ImageMask" x /= Just (OBool True)]
+                            <> [transparent (SoftMaskImage n) | Just _ <- [look os "SMask" x]]
+                        )
                 "Do"
                   | [a] <- args,
                     Just n <- nameOperand a,

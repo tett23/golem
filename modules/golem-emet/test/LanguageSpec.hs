@@ -151,9 +151,9 @@ separatorTests =
         codes "data T = A deriving Eq\n" @?= ["E01102"]
         forM_ ["let", "for", "while", "lazy", "instance", "default", "then", "else", "in"] $ \w ->
           (w, codes ("f :: Nat -> Nat\nf x = " <> w <> " x\n")) @?= (w, ["E01102"]),
-      testCase "a \\u{...} that is no scalar value is E01100" $ do
-        codes "f :: String\nf = \"\\u{D800}\"\n" @?= ["E01100"]
-        codes "f :: Char\nf = '\\u{110000}'\n" @?= ["E01100"],
+      testCase "a \\u{...} that is no scalar value is E01104" $ do
+        codes "f :: String\nf = \"\\u{D800}\"\n" @?= ["E01104"]
+        codes "f :: Char\nf = '\\u{110000}'\n" @?= ["E01104"],
       testCase "the escapes of strings and characters" $ do
         r <- call "f :: String\nf = \"\\\"\\'\\\\\\n\\t\\u{6F22}\"\n" "f" [] >>= ok
         r @?= str "\"'\\\n\t漢"
@@ -181,8 +181,8 @@ whereTests =
         codes "f :: Nat -> Nat\nf x\n  | x > 1 = g\n  where {\n    g = 1\n  }\n  | otherwise = 2\n" @?= ["E01103"],
       testCase "a variable of the patterns of the arguments is not seen in where: E02100" $
         codes "f :: Nat -> Nat\nf x = g\n  where {\n    g = x + 1\n  }\n" @?= ["E02100"],
-      testCase "an equation with more arguments than the signature's arrows is E02106" $
-        codes "f :: Nat -> Nat\nf x y = x\n" @?= ["E02106"],
+      testCase "an equation with more arguments than the signature's arrows is E02115" $
+        codes "f :: Nat -> Nat\nf x y = x\n" @?= ["E02115"],
       testCase "equations with different numbers of arguments are E02106" $
         codes "f :: Nat -> Nat -> Nat\nf 0 y = y\nf x = g\n  where {\n    g y = y\n  }\n" @?= ["E02106"],
       testCase "fewer arguments than arrows return a function" $ do
@@ -378,7 +378,7 @@ evalTests =
       testCase "a binding that needs itself is E04102" $ do
         d <- call "f :: Nat\nf = a\n  where {\n    a :: Nat\n    a = a + 1\n  }\n" "f" [] >>= failure
         diagCode d @?= DiagnosticCode "E04102"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "where の束縛が評価の途中で自分自身の値を求めました: a → a（f、main.emet:1）",
       testCase "two bindings that need each other are E04102" $ do
         d <- call "f :: Nat\nf = a\n  where {\n    a :: Nat\n    a = b + 1\n    b :: Nat\n    b = a + 1\n  }\n" "f" [] >>= failure
@@ -411,7 +411,7 @@ importTests =
       testCase "pub data types, constructors and aliases come too" $ do
         let files = [("main.emet", "import \"lib/a.emet\"\nf :: Name -> Shape\nf _ = Circle 1\n"), ("lib/a.emet", "pub data Shape = Circle Nat | Square Nat\npub type Name = String\n")]
         r <- callAt files "f" [str "x"] >>= ok
-        r @?= RCon "Circle" [nat 1],
+        r @?= RCon "lib/a.emet#Shape\tCircle" [nat 1],
       testCase "a name that is not pub is E02105" $
         codesOf (loadMany [("main.emet", "import \"lib/a.emet\"\nf :: Nat\nf = g\n"), ("lib/a.emet", "g :: Nat\ng = 1\n")]) @?= ["E02105"],
       testCase "two imports of the same name are E02108, unused too" $ do
@@ -447,7 +447,7 @@ tailTests =
         small @?= int (9000 * 9001 `div` 2)
         d <- call src "sum" [nat 20000] >>= failure
         diagCode d @?= DiagnosticCode "E04101"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "末尾でない呼び出しの深さが上限（10000）を超えました: sum（main.emet:1）"
     ]
 
@@ -534,7 +534,7 @@ limitTests =
         a @?= b
         d <- failure a
         diagCode d @?= DiagnosticCode "E04100"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "関数の評価の手数が上限（" <> T.pack (show stepLimit) <> " 手）を超えました: spin（main.emet:1）",
       testCase "doubling a string is E04100 before the memory runs out" $ do
         d <- call "grow :: String -> String\ngrow s = grow (s ++ s)\n" "grow" [str "ab"] >>= failure
@@ -619,13 +619,13 @@ sizeTests =
         (range, ranged) <- stepsOf takeSrc "f" [int (2 ^ (64 :: Int))]
         fmap diagCode (either Just (const Nothing) range) @?= Just (DiagnosticCode "E04100")
         ranged @?= stepLimit + 1,
-      testCase "S6: E04100 of a size is at the call, with the name and the line of the function, the same twice" $ do
+      testCase "S6: E04100 of a size is in the .emet with the call as related (root ADR 0609), with the name and the line of the function, the same twice" $ do
         a <- call takeSrc "f" [int (2 ^ (64 :: Int))]
         b <- call takeSrc "f" [int (2 ^ (64 :: Int))]
         a @?= b
         d <- failure a
         diagCode d @?= DiagnosticCode "E04100"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "関数の評価の手数が上限（" <> T.pack (show stepLimit) <> " 手）を超えました: f（main.emet:1）",
       testCase "S6: the limit of a filter is that of a command and 10000 steps a byte, up to the largest Int64" $ do
         filterFuel 0 @?= stepLimit
@@ -666,7 +666,7 @@ sizeTests =
       below <- limited (c - 1) src args
       fmap diagCode (either Just (const Nothing) below) @?= Just (DiagnosticCode "E04100")
     limited limit src args = case load src of
-      (ds, Just p) | not (any isError ds) -> pure (callFunctionLimited limit noHandlers p callSpan "main.emet" "f" args)
+      (ds, Just p) | not (any isError ds) -> pure (fst (callFunctionCountedWithLimit limit noHandlers p callSpan "main.emet" "f" args))
       (ds, _) -> assertFailure (show ds) >> fail "unreachable"
     -- the result forced, and the bytes this thread allocated for it
     allocated act = do

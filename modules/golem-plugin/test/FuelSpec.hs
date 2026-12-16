@@ -61,9 +61,9 @@ fuelTests =
         p <- spinning
         let small = documentOf 10
             large = documentOf 200000
-            (r1, used1) = applyFilterFuel p "spin" small
-            (r2, used2) = applyFilterFuel p "spin" large
-            (r3, used3) = applyFilterFuel p "spin" large
+            (r1, used1) = applyFilterFuel p "spin" (mkSpan (FileId 0) 0 0) small
+            (r2, used2) = applyFilterFuel p "spin" (mkSpan (FileId 0) 0 0) large
+            (r3, used3) = applyFilterFuel p "spin" (mkSpan (FileId 0) 0 0) large
         outOfFuel r1
         outOfFuel r2
         used1 @?= filterFuel defaultFuel (documentBytes small)
@@ -73,7 +73,7 @@ fuelTests =
       testCase "a filter that finishes uses fewer than the limit, and more than none" $ do
         p <- identity
         let doc = documentOf 100
-            (r, used) = applyFilterFuel p "same" doc
+            (r, used) = applyFilterFuel p "same" (mkSpan (FileId 0) 0 0) doc
         fmap fst r @?= Right doc
         assertBool (show used) (used > 0 && used < filterFuel defaultFuel (documentBytes doc))
     ]

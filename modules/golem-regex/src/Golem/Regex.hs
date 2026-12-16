@@ -13,6 +13,7 @@ does not depend on the path that reached it.
 module Golem.Regex
   ( Regex,
     RegexError (..),
+    RegexErrorKind (..),
     compile,
     matches,
     matchesCounting,
@@ -46,8 +47,16 @@ instance Show Regex where
 data RegexError = RegexError
   { -- | the position in the pattern, in characters
     reOffset :: !Int,
-    reMessage :: !Text
+    reMessage :: !Text,
+    reKind :: !RegexErrorKind
   }
+  deriving stock (Eq, Show)
+
+{- | What an error is (root ADR 0547): a limit of the program or of a
+repetition count, which the pattern reaches by its size, or any other
+error of the pattern.
+-}
+data RegexErrorKind = RegexSyntax | RegexLimit
   deriving stock (Eq, Show)
 
 -- | The largest program, in instructions, a pattern may compile to.
@@ -111,7 +120,11 @@ data Env = Env
   }
 
 failAt :: Int -> Text -> Either RegexError a
-failAt o m = Left (RegexError o m)
+failAt o m = Left (RegexError o m RegexSyntax)
+
+-- | An error of a limit (root ADR 0547).
+failLimit :: Int -> Text -> Either RegexError a
+failLimit o m = Left (RegexError o m RegexLimit)
 
 -- | Compiles a pattern, or the first error in it.
 compile :: Text -> Either RegexError Regex
@@ -127,7 +140,7 @@ compile src = do
     [] -> pure ()
     (o, _) : _ -> failAt o "対応する ( がありません"
   let total = nodeSize node + 1
-  when (total > toInteger maxProgramSize) $ failAt 0 tooLarge
+  when (total > toInteger maxProgramSize) $ failLimit 0 tooLarge
   let code = emit 0 node <> [IMatch]
       n = length code
   pure (Regex src (listArray (0, n - 1) code))
@@ -203,7 +216,7 @@ parseQuantifier atom input = case input of
     | c == '{',
       Just ((lo, hi, _), rest') <- braces input -> do
         when (maybe False (< lo) hi) $ failAt o "量指定子の {n,m} は n ≦ m です"
-        when (lo > maxRepetition || maybe False (> maxRepetition) hi) $ failAt o tooManyRepetitions
+        when (lo > maxRepetition || maybe False (> maxRepetition) hi) $ failLimit o tooManyRepetitions
         lazy o (fromInteger lo) (fromInteger <$> hi) rest'
   _ -> pure (atom, input)
   where
@@ -216,7 +229,7 @@ parseQuantifier atom input = case input of
         (p, _) : _ | isQuantifierStart rest' -> failAt p "量指定子が続いています"
         _ -> pure ()
       let node = NRep lo hi greedy atom
-      when (nodeSize node > toInteger maxProgramSize) $ failAt o tooLarge
+      when (nodeSize node > toInteger maxProgramSize) $ failLimit o tooLarge
       pure (node, rest')
 
 parseAtom :: Env -> Input -> Either RegexError (Node, Input)

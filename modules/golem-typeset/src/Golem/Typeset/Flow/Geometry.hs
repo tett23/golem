@@ -44,7 +44,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Fonts
 
 {- | What style.toml alone decides before the layout (golem-driver ADR
-0016): the page geometry (G07001) and the indent of each paragraph style
+0016): the page geometry (G07001, G07155 to G07159) and the indent of each paragraph style
 (G07025), at the top of @fid@. The driver reports them for golem check too.
 -}
 styleLayoutDiagnostics :: FileId -> Bool -> Style -> [LocalStyles] -> [Diagnostic]
@@ -163,7 +163,7 @@ namedColumnSet style geom = \case
   Nothing -> Just (pageColumnSet style geom)
   Just name -> columnSetOf style geom <$> Map.lookup name (stColumnSets style)
 
-{- | G07156: a set of two or more columns of [column-sets] whose measure
+{- | G07172: a set of two or more columns of [column-sets] whose measure
 is shorter than 8 characters of the type area's size, and G07001: such a
 set in a book with a sidenote column (root ADR 0717), each at the value
 of its columns.
@@ -174,7 +174,7 @@ columnSetDiagnostics fid style geom =
     [ [ diagnostic "G07001" Error (mkSpan fid at at) ("段組みの版面には傍注の領域を設けられません: [column-sets." <> name <> "]")
       | isJust (stSidenotes style)
       ]
-        <> [ diagnostic "G07156" Error (mkSpan fid at at) ("段組み " <> name <> " の段の行長が足りません。columns を減らすか column-gap を狭めてください")
+        <> [ diagnostic "G07172" Error (mkSpan fid at at) ("段組み " <> name <> " の段の行長が足りません。columns を減らすか column-gap を狭めてください")
            | csMeasure set < 8 * pgFontSize geom
            ]
     | (name, cs) <- Map.toList (stColumnSets style),

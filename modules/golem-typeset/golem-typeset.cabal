@@ -25,8 +25,10 @@ library
   exposed-modules:  Golem.Typeset
                     Golem.Typeset.Box
                     Golem.Typeset.Ccitt
+                    Golem.Typeset.ColourGlyph
                     Golem.Typeset.Draw
                     Golem.Typeset.FigureColor
+                    Golem.Typeset.Flatten
                     Golem.Typeset.Galley
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
@@ -42,9 +44,11 @@ library
                     Golem.Typeset.Overhang
                     Golem.Typeset.PdfColor
                     Golem.Typeset.PdfDct
+                    Golem.Typeset.Positioned
                     Golem.Typeset.RuleShape
                     Golem.Typeset.Svg
                     Golem.Typeset.Tcy
+                    Golem.Typeset.TextArt
                     Golem.Typeset.TextLayer
                     Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
@@ -95,9 +99,11 @@ test-suite golem-typeset-test
     BoxSpec
     CcittEncode
     CcittSpec
+    ColourGlyphSpec
     DakutenSpec
     DrawGlyphSpec
     FigureColorSpec
+    FlattenSpec
     HalftoneSpec
     FigureCaptionSpec
     FitFigureSpec
@@ -105,11 +111,13 @@ test-suite golem-typeset-test
     GalleySpec
     GlyphRunsSpec
     HeadingBoxSpec
+    LatinWordWidthSpec
     MemoSpec
     NoBreakProductSpec
     OpeningIndentSpec
     FitCharactersSpec
     DropCapsSpec
+    FrameAlignSpec
     PathMarksSpec
     RuleShapeSpec
     PdfColorCcittSpec
@@ -124,6 +132,7 @@ test-suite golem-typeset-test
     PdfColorSpec
     PdfDctSpec
     PositionEnumSpec
+    PositionedSpec
     SvgColorSpec
     TcySpec
     UnicodeFontsSpec

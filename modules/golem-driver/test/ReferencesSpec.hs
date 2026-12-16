@@ -30,7 +30,7 @@ import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor
 import Golem.Length (Sp (..))
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf (spToPt)
-import Golem.Project (Project (..), ProjectFailure (..))
+import Golem.Project (ProjectFailure (..))
 import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Checks (parseStyle)
@@ -240,7 +240,7 @@ bibPartsOf bibLine files = withBibProject bibLine "本文。\n" files $ \tmp -> 
   case ev of
     Left f -> assertFailure (show (pfDiagnostics f))
     Right e -> do
-      (ds, _, m) <- loadBibliography (diskFiles tmp) (projectManifest (evProject e))
+      (ds, _, m) <- loadBibliography (diskFiles tmp) (evProject e)
       pure (ds, m)
 
 customBibliographyDeclaration :: T.Text
@@ -441,7 +441,7 @@ bibliographyFormatTests =
           either (assertFailure . show) pure result
       | (name, channel, atChapterEnd, vertical, keeps) <- [(name, channel, atChapterEnd, vertical, False) | (name, channel, atChapterEnd) <- [("footnotes", FootnoteChannel, False), ("chapter notes", FootnoteChannel, True), ("endnotes", EndnoteChannel, False)], vertical <- [False, True]] <> [("sidenotes", SidenoteChannel, False, False, False), ("kept sidenotes", SidenoteChannel, False, False, True)]
       ],
-    testCase "root ADR 0470 I5 root ADR 0495 I3: final page-local first-note notation ranges stop PDF generation" $
+    testCase "root ADR 0470 I5 root ADR 0495 I3, root ADR 0547 I2, I3: final page-local first-note notation ranges stop PDF generation (G03171)" $
       forM_ [(50, False, True), (51, False, True), (51, True, True), (51, False, False)] $ \(targetNumber, resetPage, usePieces) -> do
         let style = replaceIn "size = \"A5\"" "size = { width = \"841mm\", height = \"1189mm\" }" (replaceIn "lines = 30" "lines = 150" horizontalStyle) <> "\n[notes]\nnumbering='page'\n"
         result <- withMiniInput fakeProvider miniManifest style "seed" [] $ \input geom fonts -> do
@@ -465,7 +465,8 @@ bibliographyFormatTests =
               finalReferenceText @?= [if resetPage then "①" else "㊿" | usePieces]
             else case final of
               Left ds -> do
-                codesOf ds @?= ["G03006"]
+                -- root ADR 0547 I2, I3: a first-note number the notation cannot write is G03171
+                codesOf ds @?= ["G03171"]
                 map diagSpan ds @?= [mkSpan (piStyleFile input) 0 0]
               Right _ -> assertFailure "an actual first-note number outside circled must stop the PDF"
         either (assertFailure . show) pure result,
@@ -558,15 +559,18 @@ bibliographyFormatTests =
           Left failure -> assertFailure (show (pfDiagnostics failure))
           Right e -> do
             let files = diskFiles tmp
-                manifest = projectManifest (evProject e)
-            (ds, keys, records) <- loadBibliographyRecords files manifest
-            (legacyDs, legacyKeys, legacy) <- loadBibliography files manifest
+            (ds, keys, records) <- loadBibliographyRecords files (evProject e)
+            (legacyDs, legacyKeys, legacy) <- loadBibliography files (evProject e)
             ds @?= []
             (legacyDs, legacyKeys) @?= (ds, keys)
             keys @?= Map.keysSet records
             (Map.lookup "shared" records >>= recordText "DOI") @?= Just "10.1/later"
             (Map.lookup "shared" records >>= recordText "publisher-place") @?= Just "Kyoto"
             legacy @?= Map.map (formatEntry . recordEntry) records,
+    testCase "root ADR 0547 I2, I3: a locator label without a declared style is G03166 at the citation" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
     testCase "root ADR 0385 I1: locator and literal affixes reach every text output" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2 prefix=\"<a>&[cite x]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
         let declaration = T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ', {locator}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
@@ -672,7 +676,7 @@ bibliographyFormatTests =
         assertBool (T.unpack output) ("[<a>&[cite x]1?]" `T.isInfixOf` output)
         html <- TIO.readFile (tmp </> "build/html/a.html")
         assertBool (T.unpack html) ("&lt;a&gt;&amp;[cite x]" `T.isInfixOf` html),
-    testCase "root ADR 0480 I1: final record language controls the required sort separator" $
+    testCase "root ADR 0480 I1, root ADR 0547 I2, I3: final record language controls the required sort separator (G03166)" $
       forM_ ["en", "ja"] $ \language ->
         withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。\n" [("refs.json", TE.encodeUtf8 ("[{\"id\":\"a\",\"language\":\"" <> language <> "\",\"author\":[{\"family\":\"Smith\",\"given\":\"John\",\"golem-sort-key\":\"Smith\"}]}]"))] $ \tmp -> do
           let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
@@ -682,7 +686,8 @@ bibliographyFormatTests =
           let errors = filter isError (brDiagnostics result)
           if language == "en"
             then do
-              map diagCode errors @?= [DiagnosticCode "G03006"]
+              -- root ADR 0547 I2, I3: a missing item is G03166
+              map diagCode errors @?= [DiagnosticCode "G03166"]
               assertBool (show errors) (all (T.isInfixOf "names.author.part-delimiter" . diagMessage) errors)
             else assertEqual "explicit empty Japanese separator" [] errors,
     testCase "root ADR 0480 I2: explicit locator placement and spacing reach all text outputs" $
@@ -809,12 +814,27 @@ bibliographyFormatTests =
           assertBool (T.unpack page) ("href=\"https://example.org/c?q=1&amp;x=2\"" `T.isInfixOf` page)
           assertBool "DOI suppresses the alternative URL" (not ("https://example.org/hidden" `T.isInfixOf` page))
           assertBool "literal values are escaped once" (not ("&amp;lt;" `T.isInfixOf` page)),
-    testCase "root ADR 0480 I6: zero and negative string or JSON integer ordinals report G03006" $
+    testCase "root ADR 0480 I6, root ADR 0547 I2, I3: zero and negative string or JSON integer ordinals report G03171" $
       forM_ ["0", "-1", "\"0\"", "\"-1\""] $ \edition ->
         withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":" <> edition <> "}]")] $ \tmp -> do
           TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
           result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-          map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
+          map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03171"],
+    testCase "root ADR 0547 I2, I3: a record whose type has no format and no default is G03166" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"type\":\"article-journal\",\"DOI\":\"10.1/a\"}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") customBibliographyDeclaration
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
+    testCase "root ADR 0547 I2, I3: a locator of a declared style without its label is G03166" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ' {locator}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
+    testCase "root ADR 0547 I2: a key not in the data is G02021 at the citation alone" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a] [cite nosuch]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G02021"],
     testCase "root ADR 0480 I6: unscaled JSON integer coefficients reach explicit ordinal formatting without narrowing" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":123456789012345678901,\"volume\":123456789012345678903,\"issued\":{\"date-parts\":[[1e1000000000]]}}]")] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "citation=['ref-{number}']" "citation=['citation={edition}', 'ref-{number}']" (T.replace "pieces=['DOI {DOI}.']" "pieces=['edition={edition:ordinal-en}', ' plain={edition}', '{!edition} ABSENT', ' other={volume}', ' year={year:kanji}']" customBibliographyDeclaration)))
@@ -837,13 +857,13 @@ bibliographyFormatTests =
         assertEqual "no errors" [] (filter isError (brDiagnostics result))
         output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
         forM_ ["E=2.5\n", "E=100th\n", "E=2nd\n", "E=1234567890123456789010th\n", "E=1.0e1000000000\n"] $ \expected -> assertBool (T.unpack output) (expected `T.isInfixOf` output),
-    testCase "root ADR 0480 I6: negative unscaled JSON integer coefficients retain G03006" $
+    testCase "root ADR 0480 I6, root ADR 0547 I2, I3: negative unscaled JSON integer coefficients report G03171" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":-123456789012345678901}]")] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
-    testCase "root ADR 0480 I5: malformed absence guards retain G03304 and required name tables retain G03006" $
-      forM_ [("{!DOI?}", "G03304"), ("{!DOI:kanji}", "G03304"), ("{!unknown}", "G03304"), ("{!author}fallback", "G03006")] $ \(piece, code) ->
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03171"],
+    testCase "root ADR 0480 I5, root ADR 0547 I2, I3: malformed absence guards retain G03304 and a missing name table is G03166" $
+      forM_ [("{!DOI?}", "G03304"), ("{!DOI:kanji}", "G03304"), ("{!unknown}", "G03304"), ("{!author}fallback", "G03166")] $ \(piece, code) ->
         withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
           TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" ("pieces=['" <> piece <> "']") customBibliographyDeclaration))
           result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
@@ -979,7 +999,7 @@ bibliographyFormatTests =
                 citationText (citationPiecesFor book shared [(CiteYearItem "knuth1981" Nothing [] [], Just 1)]) @?= "(1981)"
                 citationText (citationPiecesFor book shared [(citeItem "knuth1981", Just 1)]) @?= "(Knuth, 1981)",
     testCase "root ADR 0470: an actual SDK Wasm filter preserves the explicit year form" $ do
-      wasm <- BS.readFile (".." </> ".." </> "plugins" </> "wasm" </> "auto-tcy.wasm")
+      wasm <- BS.readFile (".." </> ".." </> "extensions" </> "auto-tcy.wasm")
       withBibProject "bibliography = [\"refs.json\"]" "12\n\n[cite knuth1981 form=year]。\n" [("refs.json", refsJson), ("auto-tcy.wasm", wasm)] $ \tmp -> do
         TIO.writeFile (tmp </> "style.toml") (T.replace "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" (TE.decodeUtf8 horizontalStyle))
         let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
@@ -1084,15 +1104,16 @@ bibliographyFormatTests =
       ds @?= []
       Map.lookup "lit" m @?= Just "日本規格協会、照合順番、n.d.。"
       Map.lookup "jisx4061" m @?= Just "JIS X 4061:1996 日本語文字列照合順番、日本規格協会、1996。",
-    testCase "a missing file is G03026 at the head of manifest.toml" $ do
+    testCase "root ADR 0609 I13: a missing file is G03026 at the start of its element of bibliography" $ do
       (ds, m) <- bibOf "bibliography = [\"nope.json\"]" []
-      map (\d -> (diagCode d, diagSeverity d, diagSpan d, diagMessage d)) ds @?= [(DiagnosticCode "G03026", Error, mkSpan (FileId 0) 0 0, "参考文献のファイルがありません: nope.json")]
+      map (\d -> (diagCode d, diagSeverity d, diagSpan d, diagMessage d)) ds @?= [(DiagnosticCode "G03026", Error, mkSpan (FileId 0) 16 16, "参考文献のファイルがありません: nope.json")]
       m @?= Map.empty,
-    testCase "a file that is not JSON, or not an array, is G03026" $ do
+    testCase "root ADR 0547 I2, I3: a file that is not JSON is G03160, one that is not an array G03161" $ do
       (ds1, _) <- bibOf "bibliography = [\"refs.json\"]" [("refs.json", "{")]
-      map diagCode ds1 @?= [DiagnosticCode "G03026"]
+      map (\d -> (diagCode d, diagSeverity d)) ds1 @?= [(DiagnosticCode "G03160", Error)]
       assertBool (show ds1) (all (("参考文献のファイルを JSON として読めません: refs.json（" `T.isPrefixOf`) . diagMessage) ds1)
       (ds2, _) <- bibOf "bibliography = [\"refs.json\"]" [("refs.json", "{}")]
+      map (\d -> (diagCode d, diagSeverity d)) ds2 @?= [(DiagnosticCode "G03161", Error)]
       map diagMessage ds2 @?= ["参考文献のファイルは CSL-JSON の配列で書きます: refs.json"],
     unwritableTests,
     testCase "an absolute path is G03003" $ do
@@ -1361,7 +1382,7 @@ tableTests =
           dX a @?= dX b
           assertBool (show (dY a, dY b)) (ptToRational (dY b) < ptToRational (dY a))
         other -> assertFailure (show other),
-    testCase "columns too wide for the measure, or a row taller than a page, are errors" $ do
+    testCase "columns too wide for the measure, or a row taller than a page, are errors (root ADR 0637: the row as written)" $ do
       let wide = "| " <> T.intercalate " | " (replicate 13 "字") <> " |\n|" <> T.replicate 13 "---|" <> "\n| " <> T.intercalate " | " (replicate 13 "字") <> " |\n"
       (e1, p1) <- buildMini fakeProvider True horizontalStyle wide []
       (e1, p1) @?= ([DiagnosticCode "G07041"], Nothing)
@@ -1369,7 +1390,7 @@ tableTests =
       let tall = "| 項目 | 値 |\n|---|---|\n| " <> T.replicate 60 "あ" <> " | 1 |\n"
       (e2, p2) <- buildMini fakeProvider True fiveLines tall []
       (e2, p2) @?= ([DiagnosticCode "G07042"], Nothing)
-      layoutMini fiveLines tall [] >>= (@?= [("G07042", "表の 1 行目が見出しの行とともに一ページに収まりません", FileId 1, 0, 216)]) . layoutErrors,
+      layoutMini fiveLines tall [] >>= (@?= [("G07042", "表の 3 行目が見出しの行とともに一ページに収まりません", FileId 1, 0, 216)]) . layoutErrors,
     testCase "a table from CSV is set the same way" $ do
       content <- miniPdf fakeProvider True horizontalStyle "@table data.csv\n" [("data.csv", TE.encodeUtf8 "項目,値\n幅,10\n")] >>= fmap BS.concat . inflateAll
       length (rulesIn content) @?= 3
@@ -1551,7 +1572,7 @@ indexColumnTests =
       bPdf b @?= Nothing
       c <- buildMarksFilesWith indexSource (\o -> o {optCheckOnly = True}) (Just (style <> fakeBody)) fakeFontFiles
       map diagCode (ofCode "G07044" c) @?= [DiagnosticCode "G07044"],
-    testCase "PDF: with a sidenote column, two index columns are not G07001 and leave the column out" $ do
+    testCase "PDF: with a sidenote column, two index columns are not G07157 and leave the column out" $ do
       let style = withIndexColumns "2" (replaceIn "characters = 12" "characters = 24" sidenoteStyle) <> "column-gap = \"2zw\"\n"
       (_, pl) <- layoutOk style indexSource []
       nub [lineTarget (slLine sl) | p <- gridPages pl, sl <- indexLinesOn pl p] @?= [11 * 10 * pt],

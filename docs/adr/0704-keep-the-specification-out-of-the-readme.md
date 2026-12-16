@@ -6,7 +6,7 @@ Status: accepted
 
 README.md は、Usage の節に CLI のコマンドの表と、原稿の記法、設定、diagnostics、出力の振る舞いを書いていた。
 コミット `1795812` の README.md は 1447 行あり、Usage の節だけで約 430 行あった。
-その内容は、[docs/specifications.md](../specifications.md)、[docs/markup.md](../markup.md)、[docs/diagnostics.md](../diagnostics.md) と重なる。
+その内容は、[docs/specifications.md](../specifications.md)、[docs/markup.md](../markup.md)、[docs/diagnostics.md](../diagnostics/diagnostics.md) と重なる。
 仕様書の「CLI」の節は、README と同じコマンドの表を持つ。
 
 重なりが増え続けるのは、手順がそう求めているからである。

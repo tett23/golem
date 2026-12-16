@@ -26,9 +26,9 @@ tests =
       testCase "root ADR 0717: the position of columns is that of its value" $
         fmap (Map.map cssColumnsAt . stColumnSets) (parseStyle (FileId 0) "[column-sets.body]\ncolumns = 2\n")
           @?= Right (Map.fromList [("body", 29)]),
-      testCase "root ADR 0717: a name of the wrong form and an unknown key are G03006" $ do
-        codes "[column-sets.Body]\ncolumns = 2\n" @?= ["G03006"]
-        codes "[column-sets.body]\ncolumns = 2\ncolums = 2\n" @?= ["G03006"],
+      testCase "root ADR 0717: a name of the wrong form and an unknown key are G03146 and G03136" $ do
+        codes "[column-sets.Body]\ncolumns = 2\n" @?= ["G03146"]
+        codes "[column-sets.body]\ncolumns = 2\ncolums = 2\n" @?= ["G03136"],
       testCase "root ADR 0717: columns missing, out of range or not an integer is G03399" $ do
         codes "[column-sets.body]\ncolumn-gap = \"2zw\"\n" @?= ["G03399"]
         codes "[column-sets.body]\ncolumns = 0\n" @?= ["G03399"]

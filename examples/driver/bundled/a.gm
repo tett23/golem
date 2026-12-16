@@ -1,0 +1,19 @@
+% the commands that the bundled Emet implements (root ADR 0611), each called once
+@import values.gm { amount as price }
+
+@set title
+枠の本文。
+
+価格は[= price]円です。
+
+@lang en
+  English text.
+
+@table rows.tsv align=left,right
+
+本文に注を付けます[note one]。
+
+@note one
+  注の本文。
+
+@frame side title

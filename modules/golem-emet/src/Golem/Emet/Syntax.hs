@@ -11,6 +11,8 @@ module Golem.Emet.Syntax
     qnameText,
     Module (..),
     Decl (..),
+    ImportTarget (..),
+    importTargetText,
     Signature (..),
     Kind (..),
     kindWord,
@@ -69,8 +71,8 @@ newtype Module = Module [Decl]
   deriving stock (Eq, Show)
 
 data Decl
-  = -- | the whole declaration, the path and the range of the path
-    DImport !Loc !Text !Loc
+  = -- | the whole declaration, what it imports and the range of the path or the name
+    DImport !Loc !ImportTarget !Loc
   | DSig !Signature
   | DEq !Equation
   | {- | @pub@, the name, its parameters and the constructors in the order
@@ -81,11 +83,23 @@ data Decl
     DType !Loc !Bool !Name ![Name] !TypeE
   deriving stock (Eq, Show)
 
-{- | The kind of a function .gm uses (docs/adr/0162), the word after @pub@:
-an inline command, a block command, a filter, or a function of the
-expression context.
+{- | What an @import@ names: a file by its path, or a module of the Golem
+library by its name (@Golem.Inline@, root ADR 0616).
 -}
-data Kind = KindInline | KindBlock | KindFilter | KindFn
+data ImportTarget = ImportPath !Text | ImportModule !Text
+  deriving stock (Eq, Show)
+
+-- | The path or the name an @import@ writes, without the quotes of a path.
+importTargetText :: ImportTarget -> Text
+importTargetText = \case
+  ImportPath p -> p
+  ImportModule n -> n
+
+{- | The kind of a function .gm uses (docs/adr/0162), the word after @pub@:
+an inline command, a block command, a filter, a book filter (root ADR
+0610), or a function of the expression context.
+-}
+data Kind = KindInline | KindBlock | KindFilter | KindBook | KindFn
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 kindWord :: Kind -> Text
@@ -93,6 +107,7 @@ kindWord = \case
   KindInline -> "inline"
   KindBlock -> "block"
   KindFilter -> "filter"
+  KindBook -> "book"
   KindFn -> "fn"
 
 data Signature = Signature
@@ -256,6 +271,7 @@ data Expr
   | ECon !Loc !QName
   | ENum !Loc !Value
   | EStr !Loc !Text
+  | ESymbol !Loc !Text
   | EChar !Loc !Char
   | EList !Loc ![Expr]
   | -- | a tuple of two expressions or more
@@ -277,6 +293,7 @@ instance Eq Expr where
     (ECon _ x, ECon _ y) -> x == y
     (ENum _ x, ENum _ y) -> x == y
     (EStr _ x, EStr _ y) -> x == y
+    (ESymbol _ x, ESymbol _ y) -> x == y
     (EChar _ x, EChar _ y) -> x == y
     (EList _ xs, EList _ ys) -> xs == ys
     (ETuple _ xs, ETuple _ ys) -> xs == ys
@@ -306,6 +323,7 @@ exprLoc = \case
   ECon l _ -> l
   ENum l _ -> l
   EStr l _ -> l
+  ESymbol l _ -> l
   EChar l _ -> l
   EList l _ -> l
   ETuple l _ -> l

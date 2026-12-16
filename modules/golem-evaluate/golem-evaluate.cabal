@@ -10,9 +10,9 @@ build-type:         Simple
 -- read by the tests that compare it with the module that
 -- scripts/gen-embedded.sh generates (docs/adr/0203, root ADR 0434): the
 -- explanations of the diagnostic codes (golem-cli ADR 0005), a symbolic
--- link to docs/diagnostics.md
+-- link to docs/diagnostics/
 extra-source-files:
-  diagnostics.md
+  diagnostics/*.md
 
 -- plugins (docs/adr/0199, root ADR 0434): the plugins of golem-plugin
 -- (wasmtime). Without it, Golem.Evaluate.Plugins of src-no-plugins/
@@ -34,13 +34,13 @@ library
                     Golem.Evaluate.Explain
                     Golem.Evaluate.Explain.Catalog
                     Golem.Evaluate.Explain.Embedded
+                    Golem.Evaluate.Bundled
                     Golem.Evaluate.Functions
                     Golem.Evaluate.Lint
                     Golem.Evaluate.Plugins
                     Golem.Evaluate.TitleFormats
                     Golem.Evaluate.Verse
-  other-modules:    Golem.Evaluate.Bundled
-                    Golem.Evaluate.ProjectVars
+  other-modules:    Golem.Evaluate.ProjectVars
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
@@ -68,3 +68,18 @@ library
     build-depends:   golem-plugin
   else
     hs-source-dirs:  src-no-plugins
+
+-- root ADR 0600 I3: the sections of docs/diagnostics/
+test-suite golem-evaluate-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  build-depends:
+    , base
+    , golem-evaluate
+    , golem-test-support
+    , text
+    , tasty          >=1.4 && <1.6
+    , tasty-hunit    >=0.10 && <0.11
+  default-language: GHC2021

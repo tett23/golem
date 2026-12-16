@@ -18,6 +18,7 @@ where
 
 import Data.Text (Text)
 import Golem.Emet.Syntax (BinOp, Loc, Name)
+import Golem.Emet.Types (CompatibleName)
 import Golem.Eval.Value (Value)
 
 -- | A top-level function: the path of its module and its name.
@@ -30,9 +31,12 @@ data Lit = LValue !Value | LChar !Char
 data CExpr
   = CLocal !Name
   | CGlobal !Loc !GKey
-  | -- | a constructor and its arity
-    CConV !Name !Int
+  | {- | a constructor, its arity, and the place of the expression that
+    applies it when it makes a node of the IR (root ADR 0609)
+    -}
+    CConV !Name !Int !(Maybe Loc)
   | CLit !Lit
+  | CCompatibleName !CompatibleName !CExpr
   | CList ![CExpr]
   | CTuple ![CExpr]
   | -- | the application of a function to one argument or more
@@ -71,7 +75,9 @@ data CBind = CBind
     cbArity :: !Int,
     cbEqs :: ![CEq],
     -- | the line of the binding, from 1
-    cbLine :: !Int
+    cbLine :: !Int,
+    -- | the place of the name of the binding (root ADR 0609)
+    cbLoc :: !Loc
   }
   deriving stock (Show)
 
@@ -80,6 +86,8 @@ data CFun = CFun
     cfPath :: !FilePath,
     -- | the line of the declaration, from 1
     cfLine :: !Int,
+    -- | the place of the declaration (root ADR 0609)
+    cfLoc :: !Loc,
     cfArity :: !Int,
     cfEqs :: ![CEq],
     cfWhere :: ![CBind]

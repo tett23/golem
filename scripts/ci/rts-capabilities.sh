@@ -18,7 +18,7 @@
 #   rts-capabilities.sh [ROOT]
 #
 # Two rules:
-#   - no Haskell file under ROOT/modules calls setNumCapabilities;
+#   - no Haskell or C file under ROOT/modules calls setNumCapabilities;
 #   - every component (executable, test-suite, benchmark) built with
 #     -threaded starts on every processor: the last -with-rtsopts of its
 #     ghc-options (those of the common stanzas it imports, then its own)
@@ -26,6 +26,8 @@
 #     (docs/adr/0249). GHC keeps the last -with-rtsopts only (9.10.3).
 #     tasty (1.5) calls setNumCapabilities at start when the program has
 #     fewer capabilities than processors; with -N it never does.
+# The native golem C entry point selects a profile before starting the RTS
+# (root ADR 0590). RtsSpec checks the profiles of that executable.
 # The .cabal files are read as cabal reads them: the names of sections and
 # fields in any case, and a field on the lines indented under its name
 # (docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md).
@@ -37,7 +39,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=${1:-$HERE/../..}
 STATUS=0
-calls=$(grep -rn --include='*.hs' 'setNumCapabilities' "$ROOT/modules" || true)
+calls=$(grep -rn --include='*.hs' --include='*.c' 'setNumCapabilities' "$ROOT/modules" || true)
 if [ -n "$calls" ]; then
   printf '%s\n' "$calls" | cut -d: -f1,2 | sed "s|^${ROOT}/||" >&2
   STATUS=1

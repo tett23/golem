@@ -101,6 +101,21 @@ semanticTokensTests =
                 (3, 43, 1, L.SemanticTokenTypes_Operator, []),
                 (3, 47, 11, L.SemanticTokenTypes_Comment, [L.SemanticTokenModifiers_Modification])
               ],
+      testCase "root ADR 0613: the name of a keyword argument of an expression call is a parameter, and its = an operator" $ do
+        let ts = toks Utf8 "[= f(a, tax = b, n=g(m=1))]\n"
+        mapM_
+          (\t -> assertBool (show (t, ts)) (t `elem` ts))
+          [ (0, 3, 1, L.SemanticTokenTypes_Function, []),
+            (0, 5, 1, L.SemanticTokenTypes_Variable, []),
+            (0, 8, 3, L.SemanticTokenTypes_Parameter, []),
+            (0, 12, 1, L.SemanticTokenTypes_Operator, []),
+            (0, 14, 1, L.SemanticTokenTypes_Variable, []),
+            (0, 17, 1, L.SemanticTokenTypes_Parameter, []),
+            (0, 18, 1, L.SemanticTokenTypes_Operator, []),
+            (0, 19, 1, L.SemanticTokenTypes_Function, []),
+            (0, 21, 1, L.SemanticTokenTypes_Parameter, []),
+            (0, 22, 1, L.SemanticTokenTypes_Operator, [])
+          ],
       testCase "root ADR 0459: the lines of ::: that open and close a body are marks" $
         toks Utf8 "@x\n:::\n一\n\n二\n:::\n"
           @?= [ (0, 0, 1, L.SemanticTokenTypes_Decorator, []),
@@ -133,13 +148,8 @@ semanticTokensTests =
                 (13, 17, 1, L.SemanticTokenTypes_Operator, []),
                 (13, 18, 5, L.SemanticTokenTypes_String, [])
               ],
-      testCase "escapes and number shorthands" $
-        toks Utf8 "\\[ ##12##\n"
-          @?= [ (0, 0, 2, L.SemanticTokenTypes_Macro, []),
-                (0, 3, 2, L.SemanticTokenTypes_Operator, []),
-                (0, 5, 2, L.SemanticTokenTypes_Number, []),
-                (0, 7, 2, L.SemanticTokenTypes_Operator, [])
-              ],
+      testCase "root ADR 0603 I1: an escape is a token and ##12## is plain text" $
+        toks Utf8 "\\[ ##12##\n" @?= [(0, 0, 2, L.SemanticTokenTypes_Macro, [])],
       testCase "columns after Japanese text are counted in the negotiated unit" $ do
         toks Utf8 "あ😀[em: x]\n" @?= [(0, 7, 1, L.SemanticTokenTypes_Operator, []), (0, 8, 2, L.SemanticTokenTypes_Function, []), (0, 10, 1, L.SemanticTokenTypes_Operator, []), (0, 11, 1, L.SemanticTokenTypes_Operator, []), (0, 13, 1, L.SemanticTokenTypes_Operator, [])]
         toks Utf16 "あ😀[em: x]\n" @?= [(0, 3, 1, L.SemanticTokenTypes_Operator, []), (0, 4, 2, L.SemanticTokenTypes_Function, []), (0, 6, 1, L.SemanticTokenTypes_Operator, []), (0, 7, 1, L.SemanticTokenTypes_Operator, []), (0, 9, 1, L.SemanticTokenTypes_Operator, [])],
@@ -288,7 +298,7 @@ semanticTokensTests =
         isRight (L.makeSemanticTokens L.defaultSemanticTokensLegend [L.SemanticTokenAbsolute l c n t m | (l, c, n, t, m) <- ts]) === True,
       testCase "the initialize response keeps semanticTokensProvider" $ do
         let resp = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
-            expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1}},\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
+            expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1,\"multiRoot\":1}},\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
             decode = J.decode :: BL.ByteString -> Maybe J.Value
         (decode =<< rewriteInitializeResponse (M.IdInt 1) Utf8 resp) @?= decode expected,
       testCase "the server advertises full semantic tokens with a legend, without range or delta" $ withFixture $ \dir -> do

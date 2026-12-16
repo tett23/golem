@@ -81,20 +81,16 @@ fontLicensesTests =
         codeSeverities r @?= [(DiagnosticCode "G03283", Error)]
         doesFileExist (tmp </> "build/html/style.css") >>= assertBool "HTML"
         doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "no EPUB" . not,
-    testCase "root ADR 0433 I4: in dev, a font without ja-license is a G03282 warning and both outputs are written without a license" $
+    testCase "root ADR 0587 I4: in dev, a font without ja-license is a G03282 error" $
       withLicenseProject embedBoth (bodyStyle "ja = \"fonts/b.otf\"\n") (font "b.otf") $ \tmp -> do
         r <- buildWeb tmp Dev
-        codeSeverities r @?= [(DiagnosticCode "G03282", Warning)]
-        htmlFonts tmp >>= (@?= ["b.otf"])
-        names <- epubEntries tmp
-        filter ("OEBPS/fonts/" `isPrefixOf`) names @?= ["OEBPS/fonts/b.otf"],
-    testCase "root ADR 0433 I4: in dev, a missing ja-license file is a G03283 warning and both outputs are written without it" $
+        codeSeverities r @?= [(DiagnosticCode "G03282", Error)]
+        assertNoWeb tmp,
+    testCase "root ADR 0587 I4: in dev, a missing ja-license file is a G03283 error" $
       withLicenseProject embedBoth (bodyStyle "ja = \"fonts/b.otf\"\nja-license = \"fonts/OFL.txt\"\n") (font "b.otf") $ \tmp -> do
         r <- buildWeb tmp Dev
-        codeSeverities r @?= [(DiagnosticCode "G03283", Warning)]
-        htmlFonts tmp >>= (@?= ["b.otf"])
-        names <- epubEntries tmp
-        filter ("OEBPS/fonts/" `isPrefixOf`) names @?= ["OEBPS/fonts/b.otf"],
+        codeSeverities r @?= [(DiagnosticCode "G03283", Error)]
+        assertNoWeb tmp,
     testCase "root ADR 0433 I4: golem check reports the same codes as the build" $
       forM_ [Dev, Prod] $ \p ->
         withLicenseProject embedBoth (bodyStyle "ja = \"fonts/b.otf\"\nlatin = \"fonts/l.otf\"\nlatin-license = \"fonts/OFL.txt\"\n") (font "b.otf" <> font "l.otf") $ \tmp -> do

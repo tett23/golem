@@ -52,6 +52,7 @@ data SyntaxKind
   | KIdent
   | KNumber
   | KString
+  | KSymbol
   | KOperator
   | KComma
   | KLBrace
@@ -72,10 +73,6 @@ data SyntaxKind
   | KDelim
   | KKeyword
   | KBackslash
-  | -- | the ## of ##…## (golem-parser ADR 0011)
-    KNumberMark
-  | -- | what is between the ## of ##…##
-    KNumberBody
   | KError
   | -- nodes
     NFile
@@ -114,6 +111,8 @@ data SyntaxKind
   | NBinaryExpr
   | NUnaryExpr
   | NCallExpr
+  | -- | a keyword argument name=expr of a call in the expression context (root ADR 0613)
+    NCallKeywordArgument
   | NLiteral
   | NVarExpr
   | NArrayExpr
@@ -123,8 +122,6 @@ data SyntaxKind
   | -- | the closed range a...b (docs/adr ADR 0113)
     NRangeExpr
   | NHardBreak
-  | -- | ##…## (golem-parser ADR 0011)
-    NNumberShorthand
   | NErrorNode
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 

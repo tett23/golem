@@ -1,6 +1,6 @@
 # ADR 0001: wasm のホストと ABI
 
-Status: superseded [{"by":["docs/adr/0031-adr-code-mismatches.md"],"part":"`golem_dealloc`"},{"by":["docs/golem-doc/adr/0007-plugin-channel-lists.md"],"part":"`golem_describe` のチャネルの宣言と、チャネルの項目の出力の検証"},{"by":["docs/adr/0105-plugin-data.md"],"part":"要求の `data` の欄"},{"by":["docs/adr/0106-sample-plugins-in-rust.md"],"part":"最初の SDK（Rust）の置き場所"}]
+Status: superseded [{"by":["docs/adr/0031-adr-code-mismatches.md"],"part":"`golem_dealloc`"},{"by":["docs/golem-doc/adr/0007-plugin-channel-lists.md"],"part":"`golem_describe` のチャネルの宣言と、チャネルの項目の出力の検証"},{"by":["docs/adr/0105-plugin-data.md"],"part":"要求の `data` の欄"},{"by":["docs/adr/0106-sample-plugins-in-rust.md"],"part":"最初の SDK（Rust）の置き場所"},{"part":"実装すること の 出力の検証 の 出力のノードのソース位置の項目","by":["docs/adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md"],"kind":"replace"}]
 
 ## 文脈
 

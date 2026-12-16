@@ -19,7 +19,7 @@ import Golem.Project (Manifest (..), Project (..), ProjectFailure (..), styleFil
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), labelSpans, renderPdfOutputs)
+import Golem.Typeset (PdfInput (..), labelSpans, renderPdfOutputsWithDiagnostics)
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Support
 import System.FilePath ((</>))
@@ -71,7 +71,7 @@ diagnosticSiteTests =
       testCase "G08006, root ADR 0495 I3: rendering a PDF whose output intent is missing stops at the top of style.toml" $
         withMiniEvaluated (horizontalStyle <> "\n[color]\nintent = \"icc/none.icc\"\n") "本文。\n" $ \tmp e -> do
           inp <- inputOf tmp e
-          r <- renderPdfOutputs True Nothing golemVersion fakeProvider inp
+          r <- renderPdfOutputsWithDiagnostics True Nothing [] golemVersion fakeProvider inp
           either (map (\d -> (diagCode d, diagSpan d, diagMessage d))) (const []) r
             @?= [(DiagnosticCode "G08006", mkSpan (styleFileId (evProject e)) 0 0, "出力インテントの ICC プロファイルがありません: icc/none.icc")],
       testCase "root ADR 0518 I1, I3: missing frame and separator names are reported once with or without an evaluation error" $
@@ -121,7 +121,7 @@ diagnosticSiteTests =
         withSystemTempDirectory "golem-sites" $ \tmp -> do
           let source = "@import names.emet * as names\n\n@separator missing\n\n@names.make\n"
               location written = T.length (fst (T.breakOn written source))
-              function = "pub block make :: Blocks\nmake = Block.separator \"generated-style\"\n"
+              function = "import Golem.Block\npub block make :: Blocks\nmake = Block.separator \"generated-style\"\n"
           writeProject tmp miniManifest horizontalStyle source [("names.emet", function)]
           evaluated <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
           irNameSites (evDiagnostics evaluated)

@@ -76,7 +76,7 @@ tests =
         codesOf ctx "本文[note k]。\n\n@endnote k\n  注。\n" @?= ["G02137", "G02138"]
         codesOf ctx "本文[endnote k][endnote k]。\n\n@endnote k\n  注。\n" @?= ["G02139"]
         codesOf ctx "本文[endnote k]。\n\n@endnote k\n  注。\n\n@endnote k\n  注。\n" @?= ["G02140"]
-        codesOf ctx "本文[endnote K]。\n" @?= ["G02142"]
+        codesOf ctx "本文[endnote K]。\n" @?= ["G02178"]
         codesOf ctx "本文[endnote k: 本文]。\n" @?= ["G02038"]
         codesOf ctx "本文[endnote k]。\n\n@endnote k\n" @?= ["G02143"]
         codesOf ctx "本文[endnote k]。\n\n@endnote k\n  - 項目\n" @?= ["G02141"]
@@ -106,10 +106,10 @@ tests =
         codesOf ctx "本文[note k]。\n\n@note k\n  注。\n" @?= []
         notesOf ctx "本文[note k]と[note k]。\n\n@note k\n  注。\n" @?= ([[(Nothing, "注。")]], ["G02139"])
         notesOf ctx "本文[note k]。\n\n@note k\n  一。\n\n@note k\n  二。\n" @?= ([[(Nothing, "一。")]], ["G02140"]),
-      testCase "G02142: [note] and @note without one word of a name" $ do
+      testCase "G02142: [note] and @note without one name; G02116 for a name written as an expression (root ADR 0547)" $ do
         codesOf ctx "本文[note]。\n" @?= ["G02142"]
         codesOf ctx "本文[note a b]。\n" @?= ["G02142"]
-        codesOf ctx "本文[note [= 1]]。\n" @?= ["G02142"]
+        codesOf ctx "本文[note [= 1]]。\n" @?= ["G02116"]
         codesOf ctx "@note\n  注。\n" @?= ["G02142"]
         codesOf ctx "@note a b\n  注。\n" @?= ["G02142"],
       testCase "G02038: a name and a prose slot together" $ do

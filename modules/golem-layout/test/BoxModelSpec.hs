@@ -11,6 +11,7 @@ import Data.Text qualified as T
 import Fixtures (look0)
 import Golem.Geometry
 import Golem.Geometry.Polygon (RPoint, flattenPath)
+import Golem.Layout.Align (LineAlign (..), ParaAlign (..), breakAligned)
 import Golem.Layout.BoxModel
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (noBoxSource)
@@ -85,12 +86,19 @@ boxModelTests =
         let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
             flow = flowInBox defaultParams box size pitch
             targets = fmap (map (map (lineTarget . snd)))
-        targets (flow [BoxParagraph (para 12) (\k -> if k < 2 then pt 30 else 0) 2 0]) @?= Right [[pt 70, pt 70]]
-        fmap (map (map (length . lineItems . snd))) (flow [BoxParagraph (para 1) (const (pt 30)) 3 0]) @?= Right [[3, 0, 0]]
-        targets (flow [BoxParagraph (para 1) (const (pt 30)) 3 0]) @?= Right [[pt 70, pt 70, pt 70]]
-        flow [BoxParagraph (para 1) (const 0) 4 0] @?= Left BoxOverflow
-        flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 100 else 0) 3 0] @?= Left BoxNoRoom
-        targets (flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 99 else 0) 3 0]) @?= Right [[pt 100, pt 100, pt 1]],
+        targets (flow [BoxParagraph (para 12) (\k -> if k < 2 then pt 30 else 0) 2 0 justified]) @?= Right [[pt 70, pt 70]]
+        fmap (map (map (length . lineItems . snd))) (flow [BoxParagraph (para 1) (const (pt 30)) 3 0 justified]) @?= Right [[3, 0, 0]]
+        targets (flow [BoxParagraph (para 1) (const (pt 30)) 3 0 justified]) @?= Right [[pt 70, pt 70, pt 70]]
+        flow [BoxParagraph (para 1) (const 0) 4 0 justified] @?= Left BoxOverflow
+        flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 100 else 0) 3 0 justified] @?= Left BoxNoRoom
+        targets (flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 99 else 0) 3 0 justified]) @?= Right [[pt 100, pt 100, pt 1]],
+      testCase "root ADR 0624 I1: each paragraph of a box is broken by its own breaking, the default as before" $ do
+        let box = textBox Horizontal (rectPath (Rect 0 0 (pt 95) (pt 40)))
+            flow b = fmap (map (map snd)) (flowInBox defaultParams box size pitch [BoxParagraph (para 12) (const 0) 0 0 b])
+            byItself b = brLines (b defaultParams (const (pt 95)) (para 12))
+        flow justified @?= Right [map flattenLine (brLines (breakParagraph defaultParams (const (pt 95)) (para 12)))]
+        flow (breakAligned (Ragged LineCenter)) @?= Right [byItself (breakAligned (Ragged LineCenter))]
+        assertBool "the ragged lines differ" (flow (breakAligned (Ragged LineCenter)) /= flow justified),
       testCase "root ADR 0512 I1: the first n lines start at the innermost start of theirs, in either writing" $ do
         let horizontal = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
             vertical = textBox Vertical (rectPath (Rect 0 0 (pt 40) (pt 100)))
@@ -114,9 +122,13 @@ pitch = pt 15
 pt :: Rational -> Sp
 pt r = Sp (round (r * 65536))
 
+-- | The breaking of a paragraph left-justified, as the body breaks it.
+justified :: Params -> (Int -> Sp) -> [Item] -> Breaks
+justified = breakAligned (Justified (Just LineStart))
+
 -- | Paragraphs set in a box with no inset and no least number of lines.
 flowPlain :: Params -> LayoutBox -> Sp -> Sp -> [[Item]] -> Either BoxOverflow [[(LineSlot, Line)]]
-flowPlain params box size' pitch' = flowInBox params box size' pitch' . map (\items -> BoxParagraph items (const 0) 0 0)
+flowPlain params box size' pitch' = flowInBox params box size' pitch' . map (\items -> BoxParagraph items (const 0) 0 0 justified)
 
 -- | The rectangles of the virtual bodies of the glyphs placed in a box.
 flowed :: LayoutBox -> [[Item]] -> IO [Rect]

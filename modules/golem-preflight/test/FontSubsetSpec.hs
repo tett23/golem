@@ -7,7 +7,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import FontTablesSpec (glyphs, sfnt, tablesOf)
 import Golem.Length (Sp (..))
-import Golem.Pdf (ArtifactKind (..), Content (..), Document (..), Font (..), FontProgram (..), FontRef (..), Mark (..), Page (..), StructType (..), writePdf)
+import Golem.Pdf (ArtifactKind (..), Content (..), Document (..), Font (..), FontProgram (..), FontRef (..), Mark (..), Page (..), StructType (..), writePdfWithImageDigests)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Structure (structElem)
 import Golem.Preflight.FontSubset (fontSubset)
@@ -119,7 +119,7 @@ buildSimplePdf f pageMarks =
             docOutline = [],
             docScreen = False
           }
-   in writePdf doc
+   in writePdfWithImageDigests mempty doc
 
 samplePdf :: FontProgram -> [(Int, Text)] -> [Mark] -> ByteString
 samplePdf prog toU marks = buildSimplePdf (sampleFont prog toU) [marks]
@@ -139,6 +139,8 @@ baseView pdf exps =
       vwPaints = [],
       vwUnembeddedFonts = [],
       vwSpotColorants = [],
+      vwPageImages = [],
+      vwTransparencies = [],
       vwSpotRoles = Map.empty,
       vwFrames = [],
       vwFontExpectations = exps

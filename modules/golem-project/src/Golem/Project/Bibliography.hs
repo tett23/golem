@@ -15,7 +15,7 @@ import Golem.Bibliography.Formats (parseBibliographyPiece)
 import Golem.Bibliography.Names (parseInitialFormat)
 import Golem.Bibliography.Style
 import Golem.Project.BibliographyRequirements (bibliographyAllRequiredChecks)
-import Golem.Project.Manifest (maxNaturalInt)
+import Golem.Project.Manifest (FailureCause (..), failAtCause, maxNaturalInt)
 import Golem.Project.TomlSchema
 import Toml.Schema
 import Toml.Semantics (valueAnn)
@@ -27,7 +27,7 @@ bibliographyOf dimension = parseTableFromValue $ Bibliography . fromMaybe "golem
 namedOf :: (Value' l -> Matcher l a) -> Value' l -> Matcher l (Map Text a)
 namedOf reader value@(Table' _ (MkTable entries)) =
   flip parseTableFromValue value $ Map.fromList <$> traverse (\key -> (key,) <$> reqKeyOf key reader) (Map.keys entries)
-namedOf _ value = failAt (valueAnn value) "名前をキーに持つ表を書きます"
+namedOf _ value = failAtCause (valueAnn value) WrongType "名前をキーに持つ表を書きます"
 
 declarationOf :: (Value' l -> Matcher l d) -> Bool -> Value' l -> Matcher l (BibliographyStyle d)
 declarationOf dimension languages = parseTableFromValue $ do
@@ -103,11 +103,12 @@ nameOf short editor = parseTableFromValue $ do
   where
     unlessShort action = if short then pure Nothing else action
 
--- | A name count reports the style's G03006, not the general G02103.
+-- | A name count out of its range reports G03143, not the general G02103; one that is no integer G03142 (root ADR 0547).
 countOf :: Value' l -> Matcher l Int
 countOf value = case value of
   Integer' _ number | number >= 0 && number <= toInteger maxNaturalInt -> pure (fromInteger number)
-  _ -> failAt (valueAnn value) "名前の数は0以上の整数です"
+  Integer' {} -> failAtCause (valueAnn value) OutOfRange "名前の数は0以上の整数です"
+  _ -> failAtCause (valueAnn value) WrongType "名前の数は0以上の整数です"
 
 enumKey :: Text -> [Text] -> ParseTable l (Maybe Text)
 enumKey key allowed = optKeyOf key (enumOf key allowed)

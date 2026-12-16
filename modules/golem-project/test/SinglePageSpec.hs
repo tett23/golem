@@ -41,20 +41,20 @@ tests =
       testCase "root ADR 0400 I4: an unknown layout is rejected at its value" $ do
         let src = "[page]\nsize = \"A4\"\nlayout = \"singles\"\n"
         at src "G03006" "\"singles\"",
-      testCase "root ADR 0400 I4: binding is forbidden even without a grid" $ do
+      testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I4: binding is forbidden even without a grid" $ do
         let src = "[page]\nsize = \"A4\"\nlayout = \"single\"\nbinding = \"right\"\n"
-        at src "G03006" "\"right\"",
-      testCase "root ADR 0400 I4: both and missing physical anchors point to the position table" $
+        at src "G03144" "\"right\"",
+      testCase "root ADR 0400 I4, root ADR 0547 I3: both and missing physical anchors are G03144 at the position table" $
         forM_ ["left = \"25mm\", right = \"20mm\"", ""] $ \pos -> do
           let src = page "layout = \"single\"\n" pos
-          at src "G03006" "{ top",
-      testCase "root ADR 0400 I4: a gutter is forbidden in single mode" $ do
+          at src "G03144" "{ top",
+      testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I4: a gutter is forbidden in single mode" $ do
         let src = page "layout = \"single\"\n" "left = \"25mm\", gutter = \"20mm\""
-        at src "G03006" "\"20mm\" }",
-      testCase "root ADR 0400 I4: physical anchors are forbidden in facing mode" $
+        at src "G03144" "\"20mm\" }",
+      testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I4: physical anchors are forbidden in facing mode" $
         forM_ ["left", "right"] $ \side -> do
           let src = page "layout = \"facing\"\n" ("gutter = \"20mm\", " <> side <> " = \"25mm\"")
-          at src "G03006" "\"25mm\"",
+          at src "G03144" "\"25mm\"",
       testCase "root ADR 0400 I4: single rejects unused relative master positions" $
         forM_ ["running-head", "folio"] $ \kind -> do
           let src = single <> "[masters.unused]\n" <> kind <> " = { position = \"top-outside\", " <> (if kind == "folio" then "format = \"{n}\"" else "content = \"title\"") <> " }\n"
@@ -65,17 +65,17 @@ tests =
       testCase "root ADR 0400 I4: physical and central positions work for either master element" $
         forM_ ["facing", "single"] $ \mode -> forM_ ["running-head", "folio"] $ \kind -> forM_ ["top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"] $ \pos ->
           valid (page ("layout = \"" <> mode <> "\"\n") (if mode == "single" then "left = \"25mm\"" else "gutter = \"25mm\"") <> "[masters.default]\n" <> kind <> " = { position = \"" <> pos <> "\", " <> (if kind == "folio" then "format = \"{n}\"" else "content = \"title\"") <> " }\n"),
-      testCase "root ADR 0400 I4: sidenotes require an explicit physical side" $ do
+      testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I4: sidenotes require an explicit physical side" $ do
         let src = single <> "[sidenotes]\nwidth = \"10mm\"\ngap = \"2mm\"\n"
-        at src "G03006" "sidenotes]"
-        at (src <> "side = \"outside\"\n") "G03006" "\"outside\""
+        at src "G03144" "sidenotes]"
+        at (src <> "side = \"outside\"\n") "G03144" "\"outside\""
         forM_ ["left", "right"] $ \side -> valid (src <> "side = \"" <> side <> "\"\n"),
-      testCase "root ADR 0400 I4: a forbidden inherited alignment is reported only at its defining source" $
+      testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I4: a forbidden inherited alignment is reported only at its defining source" $
         forM_ ["horizontal", "vertical"] $ \wm -> do
           let src = T.replace "layout = \"single\"" ("layout = \"single\"\nwriting-mode = \"" <> wm <> "\"") single <> "[paragraph-styles.unused]\nalign = \"towards-spine\"\n[paragraph-styles.child]\nbased-on = \"unused\"\n[paragraph-styles.grandchild]\nbased-on = \"child\"\n"
-          at src "G03006" "\"towards-spine\"",
-      testCase "root ADR 0400 I7: explicit hidden folios are rejected and false is accepted" $ do
+          at src "G03144" "\"towards-spine\"",
+      testCase "root ADR 0400, root ADR 0547 I2, I3 (G03144): I7: explicit hidden folios are rejected and false is accepted" $ do
         let src = single <> "[hidden-folio]\nenabled = true\n"
-        at src "G03006" "true"
+        at src "G03144" "true"
         valid (T.replace "true" "false" src)
     ]

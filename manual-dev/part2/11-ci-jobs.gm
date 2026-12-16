@@ -4,7 +4,7 @@
 Golem の CI は、GitHub Actions の二つのワークフローからなる。[index reading=CI: CI]
 [code: .github/workflows/docs.yml] は ADR とドキュメントを、[code: .github/workflows/ci.yml] はコードを検査する。
 どちらも、[code: main] への push とプルリクエストで動く。
-[code: ci.yml] は、リリースのワークフローからも呼ばれる（第[ref-number release]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0021-docs-workflow-and-ci-gate.md]（docs/adr の ADR 0021「ドキュメントの検査の分離と CI の判定ジョブ」）]
+[code: ci.yml] は、リリースのワークフローからも呼ばれる（第[ref-number release]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0021-docs-workflow-and-ci-gate.md]（docs/adr の ADR 0021「ドキュメントの検査の分離と CI の判定ジョブ」）]
 
 二つに分けたのは、ドキュメントの検査を、コードの検査の取り消しや省略に巻き込まないためである。
 ADR の検査は、ドキュメントだけの変更こそが対象なので、必ず走らなければならない。
@@ -30,9 +30,9 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 | --- | --- |
 | [code: changes] | ビルドが読む文書の一覧の検査、不完全なパターンをエラーにするフラグの検査、capability の数を実行中に変えないことの検査、プラグインの ABI のバージョンの検査、diagnostic のコードの約束の検査、ビルドの要否の判定 |
 | [code: scripts-linux] | action の固定の検査と、Linux でのスクリプトのテスト |
-| [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、二つのマニュアル、見た目の回帰テストの PDF、実行の環境を変える検査 |
+| [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、二つのマニュアル、ビジュアルリグレッションテストの PDF、実行の環境を変える検査 |
 | [code: determinism] | 二つのアーキテクチャの出力のハッシュの比較 |
-| [code: visual] | 見た目の回帰テスト（PDF のページの画像と、コミットした参照の比較） |
+| [code: visual] | ビジュアルリグレッションテスト（PDF のページの画像と、コミットした参照の比較） |
 | [code: release-scripts] | [code: VERSION] と全パッケージのバージョンの一致、リリースのスクリプトのテスト |
 | [code: scripts-macos] | macOS の BSD 版の道具での、スクリプトのテスト |
 | [code: format] | fourmolu と hlint |
@@ -50,14 +50,14 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 どれも 1 秒に満たない。
 
 - [code: scripts/ci/docs-refs.sh]：コードとスクリプトが名指す [code: docs/] の下の文書が、ビルドの読む文書の一覧にあること（第[ref-number docs]章）。
-- [code: scripts/ci/incomplete-patterns.sh]：[code: modules/] の下のすべてのパッケージのすべてのコンポーネントが、[code: -Werror=incomplete-patterns] でビルドされること。フラグの後の [code: -Wno-error=incomplete-patterns]、[code: -Wno-incomplete-patterns]、[code: -Wwarn=incomplete-patterns] は、.cabal、ソースの [code: OPTIONS_GHC]、[code: cabal.project] と [code: cabal.project.local] のどこに書いても失敗にする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0027-exhaustive-command-dispatch-by-types.md]（docs/adr の ADR 0027「到達しない診断の分岐を型で除く」）]
-- [code: scripts/ci/unsafe-io.sh]：[code: unsafePerformIO] とその仲間を使う定義が、[code: scripts/ci/unsafe-io-allowed.txt] に残す理由とともに書いたものだけであること（第[ref-number purity]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
+- [code: scripts/ci/incomplete-patterns.sh]：[code: modules/] の下のすべてのパッケージのすべてのコンポーネントが、[code: -Werror=incomplete-patterns] でビルドされること。フラグの後の [code: -Wno-error=incomplete-patterns]、[code: -Wno-incomplete-patterns]、[code: -Wwarn=incomplete-patterns] は、.cabal、ソースの [code: OPTIONS_GHC]、[code: cabal.project] と [code: cabal.project.local] のどこに書いても失敗にする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0027-exhaustive-command-dispatch-by-types.md]（docs/adr の ADR 0027「到達しない診断の分岐を型で除く」）]
+- [code: scripts/ci/unsafe-io.sh]：[code: unsafePerformIO] とその仲間を使う定義が、[code: scripts/ci/unsafe-io-allowed.txt] に残す理由とともに書いたものだけであること（第[ref-number purity]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
 - [code: scripts/ci/rts-capabilities.sh]：[code: modules/] の下の Haskell のコードが [code: setNumCapabilities] を呼ばないこと、[code: -threaded] でビルドする実行ファイルとテストのスイートが [code: -with-rtsopts=-N] でリンクされること。GHC は最後の [code: -with-rtsopts] だけを使うので、最後のものが [code: -N] で始まることを求める。
-- [code: scripts/ci/abi-version.sh]：プラグインの ABI のバージョンが、直前のリリースのタグからの ABI の変更に合っていること。CDDL と [code: Golem.Doc.Validate] がコメントと空白を除いてリリースと同じならバージョンも同じで、違えばバージョンが一つ上がっていなければならない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0052-plugin-abi-version-bump-rule.md]（docs/adr の ADR 0052「プラグインの ABI のバージョンは、リリースしたバージョンからだけ上げる」）] 直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、ABI のバージョンを変えるときは直前のリリースの [code: docs/compatibility.md] に予告の見出しがあり、[code: VERSION] が直前のリリースの patch なら ABI を変えていないことも確かめる（第[ref-number plugins]章の「[ref-title plugin-abi-notice]」）。
-- [code: scripts/ci/diagnostic-codes.sh]：直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、直前のリリースの [code: docs/diagnostics.md] で使用中の [code: G] のコードが今も使用中で、重大度が error の側へ上がっていないこと。[code: E] のコードは比べない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
+- [code: scripts/ci/abi-version.sh]：プラグインの ABI のバージョンが、直前のリリースのタグからの ABI の変更に合っていること。CDDL と [code: Golem.Doc.Validate] がコメントと空白を除いてリリースと同じならバージョンも同じで、違えばバージョンが一つ上がっていなければならない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0052-plugin-abi-version-bump-rule.md]（docs/adr の ADR 0052「プラグインの ABI のバージョンは、リリースしたバージョンからだけ上げる」）] 直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、ABI のバージョンを変えるときは直前のリリースの [code: docs/compatibility.md] に予告の見出しがあり、[code: VERSION] が直前のリリースの patch なら ABI を変えていないことも確かめる（第[ref-number plugins]章の「[ref-title plugin-abi-notice]」）。
+- [code: scripts/ci/diagnostic-codes.sh]：直前のリリースが [code: v1.0.0] 以降で、[code: VERSION] の [code: X] が同じなら、直前のリリースの [code: docs/diagnostics/] の文書で使用中の [code: G] のコードが今も使用中で、重大度が error の側へ上がっていないこと。[code: E] のコードは比べない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
 
 [code: incomplete-patterns.sh] と [code: rts-capabilities.sh] は、.cabal を cabal と同じように読む。
-セクションとフィールドの名前の大文字と小文字を区別せず、フィールドの名前の下に字下げした行もそのフィールドの値とする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md]（docs/adr の ADR 0069「CI の検査のスクリプトを、素朴な書き換えで迂回できないようにする」）]
+セクションとフィールドの名前の大文字と小文字を区別せず、フィールドの名前の下に字下げした行もそのフィールドの値とする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md]（docs/adr の ADR 0069「CI の検査のスクリプトを、素朴な書き換えで迂回できないようにする」）]
 
 二つの [code: setNumCapabilities] が同時に capability を増やすと、GHC 9.10.3 のランタイムは止まる。
 先に増やした呼び出しが足した capability を、あとの呼び出しが手放さずに残し、次の GC がその capability を待ち続けるからである。
@@ -66,7 +66,7 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 [code: -N] でリンクすれば、capability の数は起動のときからプロセッサの数で、実行中に変わらない。
 
 そのあと、変更のパスから、ビルドが要るかを決める。
-パスは [code: scripts/ci/changed-paths.sh] が NUL で区切って出力し、[code: scripts/ci/needs-build.sh] が判定する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0681-docs-only-ci.md]（root ADR 0681「文書だけの変更で CI のビルドとテストを省く」）]
+パスは [code: scripts/ci/changed-paths.sh] が NUL で区切って出力し、[code: scripts/ci/needs-build.sh] が判定する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0681-docs-only-ci.md]（root ADR 0681「文書だけの変更で CI のビルドとテストを省く」）]
 
 | 起動 | 変更のパスの範囲 |
 | --- | --- |
@@ -77,10 +77,10 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 分岐点からの差分にするのは、ベースのブランチの先端がほかのプルリクエストのマージで進むからである。
 二点の差分では、ほかのプルリクエストの変更まで数えてしまう。
 ファイルの移動は、移動元と移動先の両方を変更のパスとして数える。
-[code: modules/] の下のファイルを [code: docs/] へ移すと、移動元が消えたことでビルドの結果が変わりうるので、ビルドする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0070-changed-paths-without-rename-detection.md]（docs/adr の ADR 0070「変更のパスを取るときにリネームの検出を切り、移動元のパスも数える」）]
+[code: modules/] の下のファイルを [code: docs/] へ移すと、移動元が消えたことでビルドの結果が変わりうるので、ビルドする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0070-changed-paths-without-rename-detection.md]（docs/adr の ADR 0070「変更のパスを取るときにリネームの検出を切り、移動元のパスも数える」）]
 
 [code: needs-build.sh] は、変更が README、CONTRIBUTING、調査記録など、入力に使わないと確認した文書だけなら [code: false] を書く。
-[code: docs/diagnostics.md] やマニュアルの原稿のように、ビルドやテストが読む文書を変えたときは [code: true] を書く。
+[code: docs/diagnostics/] の文書やマニュアルの原稿のように、ビルドやテストが読む文書を変えたときは [code: true] を書く。
 判定器が見つからないときや差分を取得できないときも、ビルドとテストを実行する。
 
 [code: changes] が [code: false] を出すと、ビルドとテストのジョブは省かれる。
@@ -94,41 +94,41 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 - [code: scripts/ci/test.sh]：CI のスクリプトのテスト。
 - [code: scripts/manual/test.sh]：マニュアルのスクリプトのテスト。
 - [code: scripts/env-determinism/test.sh]：実行の環境を変える検査（第[ref-number determinism]章）のテスト。偽の [code: golem] で、検査が各変化を実際に当てていることを確かめる。
-- [code: scripts/test.sh]：手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/copy-fonts.sh]、[code: scripts/fixtures/fetch-public-domain.sh]）のテスト。各スクリプトは置かれたリポジトリに書き込むので、一時ディレクトリに作った偽の根に写して動かす。[code: curl] などは [code: PATH] の先頭に置いた偽物で差し替え、ネットワークを使わない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
-- [code: scripts/visual/test.sh]：見た目の回帰テストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。偽の [code: gh] で、[code: visual-pdfs] の待ち方も確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「見た目の回帰テストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
+- [code: scripts/test.sh]：手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/copy-fonts.sh]、[code: scripts/fixtures/fetch-public-domain.sh]）のテスト。各スクリプトは置かれたリポジトリに書き込むので、一時ディレクトリに作った偽の根に写して動かす。[code: curl] などは [code: PATH] の先頭に置いた偽物で差し替え、ネットワークを使わない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
+- [code: scripts/visual/test.sh]：ビジュアルリグレッションテストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。偽の [code: gh] で、[code: visual-pdfs] の待ち方も確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
 
 テストのほかに、ワークフローのすべてのアクションがコミットの SHA と版の注釈で指定されていることを、[code: sh scripts/ci/actions-pins.sh check] で確かめる（この章の「Actions のバージョン」）。
 
 以前は、これらのテストを [code: changes] が実行していた。
 [code: build] と [code: scripts-macos] は [code: changes] の後に始まるので、ビルドの要否の判定に使わないテストの十数秒を、毎回待っていた。
 [code: scripts-linux] は [code: changes] の判定を待ち、ビルドが要ると判定された場合にスクリプトをテストする。
-スクリプトのテストが失敗しても [code: build] は止まらないが、[code: ci] が両方の結果を見るので、必須の検査の結果は変わらない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md]（docs/adr の ADR 0097「build のランナーの PATH をそろえ、環境を変える検査とスクリプトのテストを臨界経路から外す」）]
+スクリプトのテストが失敗しても [code: build] は止まらないが、[code: ci] が両方の結果を見るので、必須の検査の結果は変わらない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md]（docs/adr の ADR 0097「build のランナーの PATH をそろえ、環境を変える検査とスクリプトのテストを臨界経路から外す」）]
 
 ## build
 
 [code: build] は、[code: ubuntu-24.04]（x86-64）と [code: ubuntu-24.04-arm]（aarch64）のランナーで実行する。
 x86-64 では同じコミットを七つのランナーでビルドし、[code: tests-driver-a]、[code: tests-driver-b]、[code: tests-rest-a]、[code: tests-rest-b] がテストを、[code: outputs] と [code: outputs-checks] が出力を作る手順を、[code: env] が実行の環境を変える検査を受け持つ。[note: [code: https://github.com/tett23/golem/blob/main/docs/adr/0045-split-x86-build-and-pull-request-cache.md]（docs/adr の ADR 0045「x86-64 の build をテストと出力の二つのランナーに分け、プルリクエストの dist-newstyle を残す」）]
-aarch64 では五つのランナーでビルドし、x86-64 と同じく [code: tests-driver-a]、[code: tests-driver-b]、[code: tests-rest-a]、[code: tests-rest-b] がテストを、[code: outputs] が出力を作る手順を受け持つ。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0140-ci-split-test-runners-and-visual-pdfs-first.md]（docs/adr の ADR 0140「build のテストを四つのランナーに分け、visual-pdfs を決定性の検査の出力より先に組む」）]
+aarch64 では五つのランナーでビルドし、x86-64 と同じく [code: tests-driver-a]、[code: tests-driver-b]、[code: tests-rest-a]、[code: tests-rest-b] がテストを、[code: outputs] が出力を作る手順を受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0140-ci-split-test-runners-and-visual-pdfs-first.md]（docs/adr の ADR 0140「build のテストを四つのランナーに分け、visual-pdfs を決定性の検査の出力より先に組む」）]
 x86-64 の出力の手順は二つに分ける。
-[code: outputs] は、ほかのジョブ（[code: visual]、[code: verapdf]、[code: wasm]、[code: editors-lsp]）が待つ成果物を作り、[code: outputs-checks] はそのほかの手順を受け持つ。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md]（docs/adr の ADR 0395「プルリクエストの CI を 5 分の予算に収める」）]
+[code: outputs] は、ほかのジョブ（[code: visual]、[code: verapdf]、[code: wasm]、[code: editors-lsp]）が待つ成果物を作り、[code: outputs-checks] はそのほかの手順を受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md]（docs/adr の ADR 0395「プルリクエストの CI を 5 分の予算に収める」）]
 主な手順は次のとおりである。
 
 + テストを受け持つランナーでは qpdf を、x86-64 の [code: outputs-checks] では epubcheck を、裏で入れ始める。入れ終わるのを待つのは、ビルドの直後である。
 + テストのラッパー [code: scripts/ci/suite-timeout.sh] を [code: cabal.project.local] に書く。
-+ GHC 9.10.3 と cabal-install 3.18.2.0 を用意する。その前に [code: CABAL_DIR] を [code: $HOME/.cabal] にして、cabal が設定ファイル、Hackage の索引、store をすべて [code: ~/.cabal] の下に置くようにする。用意した後で、[code: cabal path] が答えるディレクトリが [code: ~/.cabal] の下にあることを確かめる。[code: ~/.cabal] と [code: ~/.config/cabal/config] の両方があると、cabal は [code: ~/.cabal] を読まず、キャッシュから戻した索引を見つけられないからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0201-pin-cabal-dir-in-ci.md]（docs/adr の ADR 0201「CI の cabal に CABAL_DIR を与え、~/.cabal の配置に固定する」）]GHC のディレクトリ、Hackage の索引、cabal の store、[code: dist-newstyle] をキャッシュから戻す。GHC のキャッシュには、CI が読まない文書とプロファイリング用のライブラリを入れない。キャッシュが外れたときは、GHC を入れた後にそれらを消してから保存する。Hackage の索引のキャッシュには、cabal がビルドの計画に使わない圧縮した索引（[code: 01-index.tar.gz]）を入れない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0141-smaller-ghc-and-hackage-index-caches.md]（docs/adr の ADR 0141「GHC と Hackage の索引のキャッシュから、CI が読まないファイルを除く」）]キャッシュが外れたときは、[code: cabal update] の後に [code: 01-index.tar.gz] を消してから保存する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0152-remove-hackage-index-tar-gz-before-cache.md]（docs/adr の ADR 0152「Hackage の索引のキャッシュから 01-index.tar.gz を rm で除く」）]
++ GHC 9.10.3 と cabal-install 3.18.2.0 を用意する。その前に [code: CABAL_DIR] を [code: $HOME/.cabal] にして、cabal が設定ファイル、Hackage の索引、store をすべて [code: ~/.cabal] の下に置くようにする。用意した後で、[code: cabal path] が答えるディレクトリが [code: ~/.cabal] の下にあることを確かめる。[code: ~/.cabal] と [code: ~/.config/cabal/config] の両方があると、cabal は [code: ~/.cabal] を読まず、キャッシュから戻した索引を見つけられないからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0201-pin-cabal-dir-in-ci.md]（docs/adr の ADR 0201「CI の cabal に CABAL_DIR を与え、~/.cabal の配置に固定する」）]GHC のディレクトリ、Hackage の索引、cabal の store、[code: dist-newstyle] をキャッシュから戻す。GHC のキャッシュには、CI が読まない文書とプロファイリング用のライブラリを入れない。キャッシュが外れたときは、GHC を入れた後にそれらを消してから保存する。Hackage の索引のキャッシュには、cabal がビルドの計画に使わない圧縮した索引（[code: 01-index.tar.gz]）を入れない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0141-smaller-ghc-and-hackage-index-caches.md]（docs/adr の ADR 0141「GHC と Hackage の索引のキャッシュから、CI が読まないファイルを除く」）]キャッシュが外れたときは、[code: cabal update] の後に [code: 01-index.tar.gz] を消してから保存する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0152-remove-hackage-index-tar-gz-before-cache.md]（docs/adr の ADR 0152「Hackage の索引のキャッシュから 01-index.tar.gz を rm で除く」）]
 + [code: scripts/fetch-wasmtime.sh] で wasmtime を用意する。そのアーカイブは、キャッシュから [code: third_party/downloads] に戻し、SHA-256 を照合してから展開する。キャッシュになければ取得し、[code: main] への push ではジョブ [code: cache-dist] が保存する。
 + テストを受け持つランナーでは、[code: cddl] の CLI を用意する（キャッシュがなければ [code: cargo install]）。
-+ ランナーが使うものだけを [code: cabal build] で組み（[code: scripts/ci/build-targets.sh]）、テストを受け持つランナーでは続けて [code: cabal test] を実行する。テストを受け持つランナーは自分が走らせるスイートを、出力と [code: env] のランナーは実行ファイルの [code: golem] だけを組む。[code: tests-rest-a] は [code: peg-hs] も、[code: tests-rest-b] はテストのスイートが組まない [code: golem] のほかの、ネイティブで組める実行ファイルも組む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0457-split-the-tests-rest-runner-in-two.md]（docs/adr の ADR 0457「プルリクエストの CI の tests-rest の脚を二つに分ける」）]
-+ どちらのアーキテクチャでも、[code: tests-driver-a] は golem-driver-pdf-test、golem-driver-cli-test、golem-driver-global-test を、[code: tests-driver-b] は golem-driver のそのほかのスイート（golem-driver-page-test、golem-driver-output-test、golem-driver-parallel-test）を、[code: tests-rest-a] は golem-emet-test、golem-parser-test、golem-typeset-test を、[code: tests-rest-b] はそのほかのすべてのスイートを実行する。四つへの振り分けは [code: scripts/ci/test-suites.sh] が [code: modules/] の [code: .cabal] のファイルから決めるので、golem-driver の新しいスイートは [code: tests-driver-b] で、ほかのパッケージの新しいスイートは [code: tests-rest-b] で走る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0416-shorten-the-build-of-the-pull-request-ci.md]（docs/adr の ADR 0416「キャッシュを保存する組み立てを臨界経路から外し、golem-driver-test を分けて、プルリクエストの CI を縮める」）]
-+ [code: tests-rest-a] と [code: tests-rest-b] では、[code: scripts/ci/run-rest-suites.sh] が [code: test-suites.sh] の一覧と終了コードを受け取ってから、一覧の順に [code: cabal test --jobs=1 TARGET] を一つずつ呼ぶ。一覧の取得に失敗すれば、スイートを実行せず失敗する。空の一覧なら成功し、スイートが失敗しても残りを実行して、一つでも失敗したら脚を失敗にする。driver の両脚は、従来どおり一覧を一度の [code: cabal test] に渡す。rest のテストの後にも、ビルド済みの計画との要素の一覧を [code: scripts/ci/same-plan.sh] で照合する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0481-run-rest-test-suites-one-at-a-time.md]（docs/adr の ADR 0481「CI の rest の各脚でスイートを一つずつ実行する」）]
-+ テストのスイートはそれぞれラッパーを通して動かし、10 分で終わらないスイートは止めて失敗にする。終わったスイートも、[code: scripts/ci/suite-limits.tsv] に書いた、アーキテクチャと実行機のクラウド（AWS か Azure）の組ごとの上限の秒を超えれば失敗にし、表にそのアーキテクチャの行のないスイートは走らせずに失敗にする。上限は、直近の [code: main] への push の 20 回の、その組の秒の中央値の 2 倍（10 秒より小さければ 10 秒）である。x86-64 の実行機には AWS と Azure の二種類があり、Azure ではスイートが遅いので、組を分ける。新しいスイートを足すときは、表に x86-64 の AWS、x86-64 の Azure、aarch64 の Azure の三行を足す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md]（docs/adr の ADR 0292「テストのスイートごとの時間に、main の中央値から決めた上限を置く」）]手順そのものも 20 分で止める。テストには [code: GOLEM_PD_BOOKS] を付け、フィクスチャの十冊をすべてのターゲットに組む（第[ref-number fixtures]章）。[code: TASTY_NO_CREATE=true] も付け、ゴールデンのファイルが欠けていれば失敗にする（第[ref-number build-test]章）。ビルドとテストのあいだで、計画を [code: cabal build all] のものに作り直し、組んだときの計画と要素の一覧が等しいことを [code: scripts/ci/same-plan.sh] で確かめる。続けて [code: scripts/ci/test-only-deps.sh] がビルドの計画（[code: dist-newstyle/cache/plan.json]）を読み、golem-test-support に依存するのがテストのスイートだけであることと、golem-test-support が golem のパッケージに依存しないことを確かめる。
++ ランナーが使うものだけを [code: cabal build] で組み（[code: scripts/ci/build-targets.sh]）、テストを受け持つランナーでは続けて [code: cabal test] を実行する。テストを受け持つランナーは自分が走らせるスイートを、出力と [code: env] のランナーは実行ファイルの [code: golem] だけを組む。[code: tests-rest-a] は [code: peg-hs] も、[code: tests-rest-b] はテストのスイートが組まない [code: golem] のほかの、ネイティブで組める実行ファイルも組む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0457-split-the-tests-rest-runner-in-two.md]（docs/adr の ADR 0457「プルリクエストの CI の tests-rest の脚を二つに分ける」）]
++ どちらのアーキテクチャでも、[code: tests-driver-a] は golem-driver-pdf-test、golem-driver-cli-test、golem-driver-global-test を、[code: tests-driver-b] は golem-driver のそのほかのスイート（golem-driver-page-test、golem-driver-output-test、golem-driver-parallel-test）を、[code: tests-rest-a] は golem-emet-test、golem-parser-test、golem-typeset-test を、[code: tests-rest-b] はそのほかのすべてのスイートを実行する。四つへの振り分けは [code: scripts/ci/test-suites.sh] が [code: modules/] の [code: .cabal] のファイルから決めるので、golem-driver の新しいスイートは [code: tests-driver-b] で、ほかのパッケージの新しいスイートは [code: tests-rest-b] で走る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0416-shorten-the-build-of-the-pull-request-ci.md]（docs/adr の ADR 0416「キャッシュを保存する組み立てを臨界経路から外し、golem-driver-test を分けて、プルリクエストの CI を縮める」）]
++ [code: tests-rest-a] と [code: tests-rest-b] では、[code: scripts/ci/run-rest-suites.sh] が [code: test-suites.sh] の一覧と終了コードを受け取ってから、一覧の順に [code: cabal test --jobs=1 TARGET] を一つずつ呼ぶ。一覧の取得に失敗すれば、スイートを実行せず失敗する。空の一覧なら成功し、スイートが失敗しても残りを実行して、一つでも失敗したら脚を失敗にする。driver の両脚は、従来どおり一覧を一度の [code: cabal test] に渡す。rest のテストの後にも、ビルド済みの計画との要素の一覧を [code: scripts/ci/same-plan.sh] で照合する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0481-run-rest-test-suites-one-at-a-time.md]（docs/adr の ADR 0481「CI の rest の各脚でスイートを一つずつ実行する」）]
++ テストのスイートはそれぞれラッパーを通して動かし、10 分で終わらないスイートは止めて失敗にする。終わったスイートも、[code: scripts/ci/suite-limits.tsv] に書いた、アーキテクチャと実行機のクラウド（AWS か Azure）の組ごとの上限の秒を超えれば失敗にし、表にそのアーキテクチャの行のないスイートは走らせずに失敗にする。上限は、直近の [code: main] への push の 20 回の、その組の秒の中央値の 2 倍（10 秒より小さければ 10 秒）である。x86-64 の実行機には AWS と Azure の二種類があり、Azure ではスイートが遅いので、組を分ける。新しいスイートを足すときは、表に x86-64 の AWS、x86-64 の Azure、aarch64 の Azure の三行を足す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md]（docs/adr の ADR 0292「テストのスイートごとの時間に、main の中央値から決めた上限を置く」）]手順そのものも 20 分で止める。テストには [code: GOLEM_PD_BOOKS] を付け、フィクスチャの十冊をすべてのターゲットに組む（第[ref-number fixtures]章）。[code: TASTY_NO_CREATE=true] も付け、golden のファイルが欠けていれば失敗にする（第[ref-number build-test]章）。ビルドとテストのあいだで、計画を [code: cabal build all] のものに作り直し、組んだときの計画と要素の一覧が等しいことを [code: scripts/ci/same-plan.sh] で確かめる。続けて [code: scripts/ci/test-only-deps.sh] がビルドの計画（[code: dist-newstyle/cache/plan.json]）を読み、golem-test-support に依存するのがテストのスイートだけであることと、golem-test-support が golem のパッケージに依存しないことを確かめる。
 + [code: tests-rest-a] では、[code: scripts/gen-parser.sh] でパーサーを生成し直し、コミットした生成物と差分がないことを確かめる。続けて [code: scripts/gen-embedded.sh] で golem-driver の二つのモジュールを生成し直し、同じく差分がないことを確かめる。
 + 出力を受け持つランナーと [code: env] では、二つのマニュアルのフォントをキャッシュから戻す。
-+ x86-64 の [code: outputs] では、[code: scripts/visual/build.sh] で見た目の回帰テストの 24 の PDF を組み、成果物 [code: visual-pdfs] として上げる。比べるのは [code: visual] ジョブで、この成果物だけを待つので、出力の手順のうちで最初に組む。
++ x86-64 の [code: outputs] では、[code: scripts/visual/build.sh] でビジュアルリグレッションテストの 24 の PDF を組み、成果物 [code: visual-pdfs] として上げる。比べるのは [code: visual] ジョブで、この成果物だけを待つので、出力の手順のうちで最初に組む。
 + x86-64 の [code: outputs-checks] では、テストのサンプルのプロジェクトを EPUB にして epubcheck にかける。
 + 出力を受け持つランナーでは、[code: scripts/determinism.sh] の出力をファイルにし、成果物として上げる。このスクリプトは [code: scripts/manual/build.sh] で二つのマニュアルも組むので、diagnostic が一つでも出ればここで失敗する。
-+ [code: env] では、[code: locale-gen] で日本語のロケール（UTF-8 と EUC-JP）を作り、golem-font-test でロケールを変えたシェイピングを検査する。[code: GOLEM_REQUIRE_LOCALES=1] を付け、対象のロケールが足りなければ検査を失敗させる。続いてマニュアルのフォントを用意し、[code: scripts/env-determinism/check.sh] で環境を変えても出力が一致することを確かめる（第[ref-number determinism]章）。
-プルリクエストでは [code: --quick] を付けて小さな入力だけを検査し、[code: main] への push とリリースではすべての入力を検査する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0038-env-determinism-quick-on-pull-requests.md]（docs/adr の ADR 0038「プルリクエストでは環境を変える検査を小さな入力に絞る」）]
++ [code: env] では、[code: locale-gen] で日本語のロケール（UTF-8 と EUC-JP）を作り、golem-font-test でロケールを変えたシェイピングを検査する。[code: GOLEM_REQUIRE_LOCALES=1] を付け、対象のロケールが足りなければ検査を失敗させる。続いて [code: scripts/manual/fetch-fonts.sh] で二つのマニュアルのフォントを取る（キャッシュにあれば取らない）。出力を受け持つランナーでは [code: scripts/manual/build.sh] がフォントを取るが、[code: env] はマニュアルを組まないからである。続けて[code: GOLEM_REQUIRE_LOCALES=1] と [code: GOLEM_REQUIRE_FONTS=1] を付けて [code: scripts/env-determinism/check.sh] を実行する。実行の環境を変えても出力が変わらないことを確かめる（第[ref-number determinism]章）。
+プルリクエストでは [code: --quick] を付けて小さな入力だけを検査し、[code: main] への push とリリースではすべての入力を検査する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0038-env-determinism-quick-on-pull-requests.md]（docs/adr の ADR 0038「プルリクエストでは環境を変える検査を小さな入力に絞る」）]
 + x86-64 の [code: outputs-checks] では、組んだマニュアルの PDF と HTML を、成果物 [code: manual] と [code: manual-dev] として上げる。
 
 キャッシュのキーは、[code: cabal.project] と [code: cabal.project.freeze] のハッシュ、ランナーの OS とアーキテクチャ、GHC のバージョンから作る。
@@ -142,7 +142,7 @@ x86-64 の出力の手順は二つに分ける。
 プルリクエストのキャッシュは、ワークフロー [code: pr-caches.yml] が消す。
 [code: ci.yml] の実行が終わったときと、プルリクエストが閉じたときに走り、閉じたプルリクエストのキャッシュのすべてと、開いているプルリクエストの [code: dist-] のキャッシュのうちアーキテクチャごとの最新のもの以外を消す。
 キャッシュの合計が 9 GB を超えていれば、開いているプルリクエストの [code: dist-] のキャッシュを古いものから消す。
-このワークフローは既定のブランチの定義で走り、何もチェックアウトしないので、プルリクエストは消すものを変えられない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md]（docs/adr の ADR 0395「プルリクエストの CI を 5 分の予算に収める」）]
+このワークフローは既定のブランチの定義で走り、何もチェックアウトしないので、プルリクエストは消すものを変えられない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md]（docs/adr の ADR 0395「プルリクエストの CI を 5 分の予算に収める」）]
 マニュアルのフォントのキャッシュのキーは、[code: scripts/manual/fetch-fonts.sh] のハッシュである。
 フォントの URL と SHA-256 はこのスクリプトに書いてあるので、フォントを変えればキーも変わる。
 
@@ -151,7 +151,7 @@ x86-64 の出力の手順は二つに分ける。
 [code: cabal test] にだけ引数で渡すと、[code: cabal build] と [code: cabal test] のあいだで設定が変わり、どちらのコマンドもすべてのパッケージを設定し直す。
 設定し直したパッケージの C と C++ のソースは、更新時刻で再コンパイルの要否が決まる。
 チェックアウトした C と C++ のソースはキャッシュのオブジェクトより新しいので、設定し直すとコンパイルもやり直す。
-[code: cabal.project.local] に書けば、CI の中のすべての [code: cabal] のコマンドが同じ設定を読む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0037-ci-build-job-speedup.md]（docs/adr の ADR 0037「CI の build ジョブの手戻りをなくす」）]
+[code: cabal.project.local] に書けば、CI の中のすべての [code: cabal] のコマンドが同じ設定を読む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0037-ci-build-job-speedup.md]（docs/adr の ADR 0037「CI の build ジョブの手戻りをなくす」）]
 [code: cabal] のコマンドに設定を変える引数を付けないことは、[code: scripts/ci/test.sh] が [code: ci.yml] を読んで確かめる。
 
 [code: PATH] も同じ理由で、ランナーのあいだでそろえる。
@@ -160,7 +160,7 @@ cabal はプロジェクトの計画を作るときに [code: PATH] を読み、
 以前は、[code: outputs] だけが [code: cabal build] より前に epubcheck のディレクトリを [code: PATH] に足しており、[code: dist-newstyle] のキャッシュがあっても golem-font の C のソースまですべてをコンパイルし直していた。
 そこで、[code: cabal build] より前に [code: PATH] を変えてよいのは、どのランナーでも同じディレクトリを足す GHC の手順だけとし、epubcheck は [code: cabal build] の後の「epubcheck is installed」の手順で [code: PATH] に足す。
 これも [code: scripts/ci/test.sh] が確かめる。
-ただし、確かめるのは [code: GITHUB_PATH] への書き込みだけで、[code: GITHUB_ENV] やアクションの中で [code: PATH] を変える場合は捕まえない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md]（docs/adr の ADR 0097「build のランナーの PATH をそろえ、環境を変える検査とスクリプトのテストを臨界経路から外す」）]
+ただし、確かめるのは [code: GITHUB_PATH] への書き込みだけで、[code: GITHUB_ENV] やアクションの中で [code: PATH] を変える場合は捕まえない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md]（docs/adr の ADR 0097「build のランナーの PATH をそろえ、環境を変える検査とスクリプトのテストを臨界経路から外す」）]
 
 qpdf と epubcheck の導入には 20 秒ほどかかるが、使うのはテストと epubcheck だけである。
 そこで [code: scripts/ci/bg.sh] で裏で走らせ、キャッシュの復元とビルドのあいだに済ませる。
@@ -170,7 +170,7 @@ qpdf と Poppler は apt で一緒に入れる。
 apt は、止まったダウンロードを 30 秒で切り、3 回まで取り直す。
 パッケージ一覧の更新とインストールの組は 80 秒で打ち切り、さらに 5 秒後には終了を強制する。
 失敗した場合は、次の試行の前に [code: sudo dpkg --configure -a] で中断した設定の復旧を試みる。
-試すのは最大 3 回で、二回目か三回目で成功したときは回数を標準エラーに書く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0522-retry-the-apt-install-of-qpdf-in-ci.md]（root ADR 0522）]
+試すのは最大 3 回で、二回目か三回目で成功したときは回数を標準エラーに書く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0522-retry-the-apt-install-of-qpdf-in-ci.md]（root ADR 0522）]
 
 epubcheck は apt で入れない。
 apt の epubcheck は Java の実行環境を含めて 80 MB ほどを Ubuntu のミラーから取り、ミラーが途中で止まって 5 分の時間切れになることがたびたびあった。
@@ -180,7 +180,7 @@ SHA-256 が合わない zip は、取ってきたものもキャッシュのも�
 zip は版と SHA-256 をキーにキャッシュするので、取りに行くのは版を上げたときとキャッシュが消えたときだけである。
 取り出した jar は、ランナーにもとからある Java 17（[code: JAVA_HOME_17_X64]）で動かす。
 [code: epubcheck] の名前で呼べるよう、jar を動かす小さなシェルのスクリプトを [code: PATH] に置く。
-版を上げるときは、[code: ci.yml] の版と SHA-256 を変えるプルリクエストを出す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0062-epubcheck-from-release-with-cache.md]（docs/adr の ADR 0062「epubcheck を apt ではなく配布元の release から取り、キャッシュする」）]
+版を上げるときは、[code: ci.yml] の版と SHA-256 を変えるプルリクエストを出す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0062-epubcheck-from-release-with-cache.md]（docs/adr の ADR 0062「epubcheck を apt ではなく配布元の release から取り、キャッシュする」）]
 
 テストと出力を別のランナーに分けるのは、テストも出力を作る手順も、ランナーの四つのコアを使い切るからである。
 同じランナーの上で二つを同時に走らせても、どちらも遅くなり、合わせた時間はほとんど縮まらない。
@@ -188,7 +188,7 @@ zip は版と SHA-256 をキーにキャッシュするので、取りに行く�
 各ランナーにかかる時間は、ビルドに、受け持つ手順を足したものになる。
 x86-64 のテストは、golem-driver のスイートが最初に始まって最後に終わり、ほかのスイートとコアを取り合っていたので、golem-driver とそのほかの二つのランナーに分けた。
 aarch64 も、テストと決定性の検査の出力を一つのランナーで続けて走らせると、ほかのランナーより遅く終わっていたので、二つに分けた。
-その後、すべてのスイートを走らせる aarch64 の [code: tests] が最後に終わることが多くなったので、x86-64 と同じくテストも二つのランナーに分けた。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0155-split-aarch64-test-runner.md]（docs/adr の ADR 0155「aarch64 の build のテストを、x86-64 と同じく二つのランナーに分ける」）]
+その後、すべてのスイートを走らせる aarch64 の [code: tests] が最後に終わることが多くなったので、x86-64 と同じくテストも二つのランナーに分けた。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0155-split-aarch64-test-runner.md]（docs/adr の ADR 0155「aarch64 の build のテストを、x86-64 と同じく二つのランナーに分ける」）]
 
 環境を変える検査を [code: outputs] から [code: env] に分けたのも、同じ理由である。
 この検査は [code: outputs] のほかの手順の結果を使わず、要るのはビルドした golem、日本語のロケール、マニュアルのフォントだけである。
@@ -197,7 +197,7 @@ aarch64 も、テストと決定性の検査の出力を一つのランナーで
 行列の一つにすれば、ほかのランナーと同時に始まり、[code: PATH] がそろっていればビルドは十数秒で済む。
 
 aarch64 のランナーで同じことをするのは、時間がかかっても省けない。
-ネイティブライブラリの結果と、それを使う組版の結果が二つのアーキテクチャで一致することが、決定性の主張の根拠そのものだからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0001-haskell-workspace-and-ci.md]（docs/adr の ADR 0001「Haskell のワークスペースと CI」）]
+ネイティブライブラリの結果と、それを使う組版の結果が二つのアーキテクチャで一致することが、決定性の主張の根拠そのものだからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0001-haskell-workspace-and-ci.md]（docs/adr の ADR 0001「Haskell のワークスペースと CI」）]
 
 ## determinism
 
@@ -212,7 +212,7 @@ aarch64 のランナーで同じことをするのは、時間がかかっても
 
 意図して出力を変えるプルリクエストは、同じプルリクエストで [code: hashes.txt] を書き直す。
 書き直すには、[code: scripts/determinism.sh --no-manuals] の出力を [code: hashes.txt] に書く。
-[code: VERSION] を上げると PDF の Producer とインスタンス ID が変わるので、リリースのプルリクエストも書き直す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0173-rc4-refactoring.md]（docs/adr の ADR 0173「rc4 の前に、出力を変えずにコードを整理する」）]
+[code: VERSION] を上げると PDF の Producer とインスタンス ID が変わるので、リリースのプルリクエストも書き直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0173-rc4-refactoring.md]（docs/adr の ADR 0173「rc4 の前に、出力を変えずにコードを整理する」）]
 
 [code: scripts/determinism.sh] は、決まった入力を組み、すべての出力のファイルの SHA-256 を一行に一つずつ書く。[index reading="determinism.sh": determinism.sh]
 入力は次のとおりである。
@@ -227,14 +227,14 @@ aarch64 のランナーで同じことをするのは、時間がかかっても
 マニュアルのほかの入力は [code: --format json] で組み、出力のファイルに加えて、標準出力と標準エラー出力の SHA-256 と終了コードも書く。
 行の形は [code: <SHA-256>  <入力>/stderr] と [code: exit <コード>  <入力>] である。
 これで、二つのアーキテクチャの diagnostics の違いも見つかる。
-マニュアルは diagnostic を一つでも出せば [code: scripts/manual/build.sh] が失敗にするので、diagnostics を一覧に書かない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0071-determinism-check-compares-diagnostics.md]（docs/adr の ADR 0071「アーキテクチャ間の決定性の検査で、diagnostics と終了コードも比べる」）]
+マニュアルは diagnostic を一つでも出せば [code: scripts/manual/build.sh] が失敗にするので、diagnostics を一覧に書かない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0071-determinism-check-compares-diagnostics.md]（docs/adr の ADR 0071「アーキテクチャ間の決定性の検査で、diagnostics と終了コードも比べる」）]
 
 ファイルの一覧は [code: LC_ALL=C] で並べてからハッシュを取るので、一覧の順もファイルシステムに左右されない。
 決定性の詳しい規則は第[ref-number determinism]章で説明する。
 
 ## visual
 
-[code: visual] は、見た目の回帰テスト（第[ref-number determinism]章）を動かす。
+[code: visual] は、ビジュアルリグレッションテスト（第[ref-number determinism]章）を動かす。
 x86-64 の [code: outputs] のランナーが、ビルドの直後、ほかの成果物より先に、[code: scripts/visual/build.sh] で 24 の入力の PDF を組み、成果物 [code: visual-pdfs] として上げる。
 epubcheck と [code: scripts/determinism.sh] は、別のランナー [code: outputs-checks] で走る。
 [code: scripts/visual/build.sh] は入力を一時ディレクトリに写して組み、マニュアルのフォントも自分で取るので、ほかの出力を待たない。
@@ -274,10 +274,10 @@ API が利用上限を返したときは、応答の指定に従って待ち、�
 成果物があれば終わり、[code: build (ubuntu-24.04, outputs)] のジョブが成果物を上げずに終わったか、そのジョブがなければ失敗する。
 待つのは名前で探したジョブなので、[code: build] の行列の [code: name] か [code: part] を変えると [code: visual] は失敗する。
 [code: scripts/ci/test.sh] が、待つ名前と行列から作られる名前の一致を確かめる。
-[code: release.yml] から呼ばれたときはジョブの名前の前に [code: ci / ] がつくが、[code: wait-pdfs.sh] は名前が [code: / build (ubuntu-24.04, outputs)] で終わるジョブも待つジョブとして見つける。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0165-wait-pdfs-finds-the-job-under-a-caller-prefix.md]（docs/adr の ADR 0165「wait-pdfs.sh は、呼び出し元の接頭辞のついたジョブの名前でも待つジョブを見つける」）]
+[code: release.yml] から呼ばれたときはジョブの名前の前に [code: ci / ] がつくが、[code: wait-pdfs.sh] は名前が [code: / build (ubuntu-24.04, outputs)] で終わるジョブも待つジョブとして見つける。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0165-wait-pdfs-finds-the-job-under-a-caller-prefix.md]（docs/adr の ADR 0165「wait-pdfs.sh は、呼び出し元の接頭辞のついたジョブの名前でも待つジョブを見つける」）]
 待つ上限の 60 分は、キャッシュのない [code: build] でも届く長さである。
 [code: build] が [code: visual-pdfs] を上げずに失敗すると、[code: visual] も失敗する（以前は省かれた）。
-どちらの場合も [code: ci] は失敗するので、必須の検査の結果は変わらない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0099-visual-job-waits-only-for-visual-pdfs.md]（docs/adr の ADR 0099「visual ジョブを build と同時に始め、成果物 visual-pdfs だけを待つ」）]
+どちらの場合も [code: ci] は失敗するので、必須の検査の結果は変わらない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0099-visual-job-waits-only-for-visual-pdfs.md]（docs/adr の ADR 0099「visual ジョブを build と同時に始め、成果物 visual-pdfs だけを待つ」）]
 
 待ち終えた後の取り寄せには、[code: actions/download-artifact] を使わない。
 [code: wait-pdfs.sh] が成果物を見つけた 1 秒以内に、[code: actions/download-artifact] が同じ成果物を見つけられずに失敗したことがあるためである。
@@ -286,16 +286,16 @@ zip の SHA-256 が成果物の [code: digest] と一致したときだけ展開
 成果物がない、[code: digest] がない、取り寄せが 404 か利用上限で失敗した、のどれかなら、5 秒おきに 12 回まで取り直す。
 SHA-256 が一致しないときと、取り寄せがほかの理由（401 や 403 など）で失敗したときは、取り直しても直らないので、すぐに失敗する。
 成果物の zip を取り寄せるには、トークンに [code: actions: read] が要る。
-[code: wasm]、[code: editors-lsp]、[code: verapdf] も、待った成果物を同じスクリプトで取り寄せる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md]（docs/adr の ADR 0442「wait-pdfs.sh で待った成果物を、digest で確かめて取り直しつきで取り寄せる」）]
+[code: wasm]、[code: editors-lsp]、[code: verapdf] も、待った成果物を同じスクリプトで取り寄せる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md]（docs/adr の ADR 0442「wait-pdfs.sh で待った成果物を、digest で確かめて取り直しつきで取り寄せる」）]
 
 上げる側のジョブを再実行した実行では、前の試行の成果物が同じ名前で一覧に残る。
 一覧の API は試行の番号を返さないので、[code: download-artifact.sh] は、名前の一致する成果物のうち [code: created_at] がいちばん新しいものを選ぶ。
 いちばん新しいものが二つ以上あれば、取り寄せずに失敗する。
 選んだ成果物の id と [code: created_at] と、名前の一致した成果物の数は、標準エラーに書く。
-上げる側の再実行が成果物を上げる前に取り寄せる側が走ると、前の試行の成果物を使う。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md]（docs/adr の ADR 0446「同じ名前の成果物が試行をまたいで残るときは、いちばん新しいものを取り寄せる」）]
+上げる側の再実行が成果物を上げる前に取り寄せる側が走ると、前の試行の成果物を使う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md]（docs/adr の ADR 0446「同じ名前の成果物が試行をまたいで残るときは、いちばん新しいものを取り寄せる」）]
 
 [code: unreadable] は、Golem の Writer が shem の読む部分集合の外を書いたことを意味するので、参照を書き直しても通らない。
-shem を直してリリースし、固定した版を上げる（第[ref-number build-test]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0095-visual-job-in-ci.md]（docs/adr の ADR 0095「見た目の回帰テストを、CI の新しいジョブ visual で動かす」）]
+shem を直してリリースし、固定した版を上げる（第[ref-number build-test]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0095-visual-job-in-ci.md]（docs/adr の ADR 0095「ビジュアルリグレッションテストを、CI の新しいジョブ visual で動かす」）]
 
 ### 失敗したときの報告
 
@@ -340,7 +340,7 @@ shem を直してリリースし、固定した版を上げる（第[ref-number 
 ジョブは比べる手順の失敗で、すでに失敗している。
 
 [code: pages/] の一覧を [code: scripts/visual/pages/] に写せば、手元で [code: --accept] したのと同じ参照になる。
-ただし、受け入れは、前と後の画像と差分の画像を見てから行う。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「見た目の回帰テストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
+ただし、受け入れは、前と後の画像と差分の画像を見てから行う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「ビジュアルリグレッションテストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
 
 ## release-scripts、scripts-macos、format
 
@@ -359,10 +359,10 @@ API キーは渡さない。
 スクリプトが BSD 版の [code: awk]、[code: sed]、[code: find]、[code: grep] で動かないことを、リリースや手元で初めて知るのではなく、プルリクエストで知るためである（第[ref-number build-test]章）。
 [code: jq] は macOS 15 の [code: /usr/bin] にある。
 [code: timeout] のようにない道具を使う検査は飛ばし、飛ばした数をテストの要約に書く。
-[code: claude --help] の検査は [code: release-scripts] が受け持つので、ここでは飛ばす。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0079-shell-tests-on-macos.md]（docs/adr の ADR 0079「スクリプトのテストを macOS の BSD の道具でも走らせる」）]
+[code: claude --help] の検査は [code: release-scripts] が受け持つので、ここでは飛ばす。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0079-shell-tests-on-macos.md]（docs/adr の ADR 0079「スクリプトのテストを macOS の BSD の道具でも走らせる」）]
 六本は [code: scripts/ci/run-all.sh] でランナーのコアの上に同時に走らせ、すべてが終わってから、引数の順に一本ずつ、終了コードと秒数の行の後に出力を書く。
 600 秒の期限を過ぎても終わらないテストは止め、そこまでに書いた出力を「timed out」の行の後に書いて、手順を失敗にする。
-ジョブの 15 分の時間切れより前に止めるので、どのテストのどこまでが動いたかがログに残る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0154-scripts-macos-tests-at-once-with-deadline.md]（docs/adr の ADR 0154「scripts-macos の六本のテストを同時に走らせ、期限を過ぎたテストを止めて出力を残す」）]
+ジョブの 15 分の時間切れより前に止めるので、どのテストのどこまでが動いたかがログに残る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0154-scripts-macos-tests-at-once-with-deadline.md]（docs/adr の ADR 0154「scripts-macos の六本のテストを同時に走らせ、期限を過ぎたテストを止めて出力を残す」）]
 
 [code: format] は、fourmolu 0.21.0.0 で整形済みであることと、hlint 3.10 の指摘がないことを確かめる（第[ref-number build-test]章）。
 hlint は [code: -j] でランナーのすべてのコアを使う。
@@ -417,14 +417,14 @@ hlint は [code: -j] でランナーのすべてのコアを使う。
 
 ただし、テストを走らせるのは、前回の成功した実行から [code: main] が変わった日だけである。
 判定は [code: scripts/ci/race-needed.sh] が行い、起動した実行のコミットと、[code: gh run list] で得た [code: race.yml] の直近の成功した実行のコミットを比べる。
-時刻の窓ではなくコミットで比べるのは、[code: schedule] の起動が遅れても判定が変わらないようにするためである。
+コミットを比べれば、[code: schedule] の起動が遅れても判定は変わらない。
 [code: workflow_dispatch] で手で起動したときは、判定せずに走らせる。
 権限は [code: contents: read] と [code: actions: read] だけで、キャッシュは復元するだけで保存しない。
 
 [code: race.yml] が落ちたら、[code: ci-failure.yml] が落ちたジョブの issue を立てる（後の「定期の実行の失敗と予算の確かめ」の節）。
 その issue に、落ちたテストの名前、ログに出たシードとサイズを書き足す。
 tasty-hedgehog は、落ちたプロパティを再現する [code: --hedgehog-replay] の引数をログに書く。
-手元では [code: GOLEM_RACE_TESTS=40] を付けて同じスイートを走らせ、その引数で落ちた例を再現する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0075-race-search-repetitions.md]（docs/adr の ADR 0075「並行の競合を探すテストの回数を、CI の夜間の実行で増やす」）]
+手元では [code: GOLEM_RACE_TESTS=40] を付けて同じスイートを走らせ、その引数で落ちた例を再現する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0075-race-search-repetitions.md]（docs/adr の ADR 0075「並行の競合を探すテストの回数を、CI の夜間の実行で増やす」）]
 
 ## enum.yml
 
@@ -440,22 +440,22 @@ golem-layout のテストは、段の行の数が 3 から 5、段の数が 1 �
 抜き取りの数は環境変数 [code: GOLEM_ENUM_PAGINATION_SAMPLES] で渡し、毎晩は 500 万、プルリクエストでは 0 である。
 擬似乱数の種は固定してあり、同じコミットでは同じ入力を調べる。
 [code: enum.yml] は範囲ごとに段（step）を分け、それぞれに上限と抜き取りの数を環境変数で渡す。
-すべての段の和は 60 分以内に収める。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0208-widen-lightweight-formal-methods.md]（docs/adr の ADR 0208「軽量な形式手法を、ページ分割のほかの範囲に広げる」）]
+すべての段の和は 60 分以内に収める。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0208-widen-lightweight-formal-methods.md]（docs/adr の ADR 0208「軽量な形式手法を、ページ分割のほかの範囲に広げる」）]
 
 違反があれば、テストは最も小さい入力を、[code: PaginateSpec] の例に貼れる形で表示する。
 抜き取りで見つけた違反は、違反が残るかぎり要素を一つずつ取り除いた入力を表示する。
 仕様書の「既知の不具合」に載っている違反は、テストの中の一覧で入力の形を限って除き、除いた入力の数を固定する。
-数が変われば、テストが落ちる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0204-pagination-invariants-by-exhaustive-small-inputs.md]（docs/adr の ADR 0204「ページ分割の不変条件を、小さな入力のすべてで確かめる」）]
+数が変われば、テストが落ちる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0204-pagination-invariants-by-exhaustive-small-inputs.md]（docs/adr の ADR 0204「ページ分割の不変条件を、小さな入力のすべてで確かめる」）]
 
 行分割の規則も、同じやり方で確かめる。
 和文の文字クラスごとの一字、欧文の語、語間の空白、欧文の約物の 23 の部品を並べた段落を、組み方の環境と行の幅のすべてで組み、仕様書の行分割の規則を述語にした L1 から L13 が成り立つことを確かめる。
 字の送りはフォントを使わず、欧文の字を三通りの幅にした表で決める。
 L7 は、分割の候補の部分集合をすべて調べる素朴な探索と、罰点の和の最小を比べる。
 プルリクエストの CI では部品 2 個までを 4 字までの行で調べ、[code: enum.yml] は毎晩、環境変数 [code: GOLEM_ENUM_LINES_DEPTH=3] で部品 3 個までを 5 字までの行で調べ、[code: GOLEM_ENUM_LINES_SAMPLES] で部品 4 個の段落を 500 万抜き取る。
-違反があれば、テストは最も小さい入力を、[code: LineBreakingSpec] の例に貼れる形で表示する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0209-line-breaking-invariants-by-exhaustive-small-inputs.md]（docs/adr の ADR 0209「和文と欧文の行分割の不変条件を、小さな入力のすべてで確かめる」）]
+違反があれば、テストは最も小さい入力を、[code: LineBreakingSpec] の例に貼れる形で表示する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0209-line-breaking-invariants-by-exhaustive-small-inputs.md]（docs/adr の ADR 0209「和文と欧文の行分割の不変条件を、小さな入力のすべてで確かめる」）]
 本文の中のコードの和文の改行も、同じテストで確かめる。
 和文の約物と仮名、欧文の字、[code: /]、[code: _]、[code: "]、空白の 15 の部品の並びを [code: \[code: …\]] に入れ、禁則の強さと区間の言語のすべてで組み、L1 から L13 と、コードの改行の述語 C1 から C8 が成り立つことを確かめる。
-部品の数と行の幅は、23 の部品の並びと同じである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md]（golem-layout の ADR 0034「本文の中のコードの和文の字のあいだで改行できるようにする」）]
+部品の数と行の幅は、23 の部品の並びと同じである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md]（golem-layout の ADR 0034「本文の中のコードの和文の字のあいだで改行できるようにする」）]
 
 ## parser-fmt-proofs.yml
 
@@ -468,7 +468,7 @@ L7 は、分割の候補の部分集合をすべて調べる素朴な探索と�
 夜間の実行が落ちたことが、メンテナーへの知らせになる。
 落ちたら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
 文法の入力（[code: modules/golem-parser/grammar/Golem.hpeg] と [code: experiments/parser-fmt-proof/grammar/]）を変えるプルリクエストでは、そのブランチで [code: workflow_dispatch] を一度動かし、結果をプルリクエストの本文に書く。
-CI は、これを強制しない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0484-run-the-grammar-proof-only-at-night.md]（root ADR 0484「文法の証明を夜間だけで動かす」）]
+CI は、これを強制しない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0484-run-the-grammar-proof-only-at-night.md]（root ADR 0484「文法の証明を夜間だけで動かす」）]
 
 ## debug-rts-nightly.yml
 
@@ -491,7 +491,7 @@ debug の RTS ではスイートがおよそ 2 倍遅く、最も長いスイー
 見張りが止めたときは、ログの [code: watchdog: the Haskell threads, by printAllThreads of the debug RTS:] の行の後に、スレッドごとの状態と止まっている理由が出る。
 その一覧を [code: docs/research/2026-12-03-watchdog-hang-haskell-threads.md] に足し、原因と対策は別の ADR で決める。
 プルリクエストの CI は、このフラグを使わない。
-[code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
+[code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style :url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
 
 ## windows.yml
 
@@ -522,7 +522,7 @@ CI を待つ時間は変更を一つ入れるたびにかかるので、CI が�
 直列のジョブは時間を足し、並列のジョブと matrix の脚は最も長い時間を使う。
 呼出元と子の時間は二重に数えず、matrix の呼出元が違う子の時間も混ぜない。
 外部の再利用ワークフロー、読めない呼出先、循環、対応しない実行済みか実行中のジョブがあれば、理由を出して計測を中止する。
-[code: --needs] は呼出元の依存関係、[code: --graph] は展開したグラフを表示する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0472-count-reusable-workflows-in-ci-timing.md]（root ADR 0472「CI の時間の計測で再利用ワークフローのジョブも数える」）]
+[code: --needs] は呼出元の依存関係、[code: --graph] は展開したグラフを表示する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0472-count-reusable-workflows-in-ci-timing.md]（root ADR 0472「CI の時間の計測で再利用ワークフローのジョブも数える」）]
 
 保存したジョブの JSON を、計測のスクリプトの引数に渡して再計測できる。
 入力に [code: workflow_revision] があれば、そのコミットの [code: .github/workflows/] をローカルの Git の履歴から読む。
@@ -557,6 +557,6 @@ GitHub Actions のアクションは、Node 24 以降で動く最新のメジャ
 [code: advisories.yml] の [code: actions] ジョブが毎日一回、固定したアクションを上流と照合する。
 失敗したら、手元で [code: sh scripts/ci/actions-pins.sh update] を実行し、書き換えたワークフローのプルリクエストを出す。
 プルリクエストの説明には、[code: update] の出力（どのアクションをどの版からどの版へ上げたか）を書く。
-メジャーバージョンが上がるときは、上流のリリースノートを読み、入力の変わったアクションの [code: with:] を同じプルリクエストで直す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0296-pin-every-github-action-by-commit-sha.md]（docs/adr の ADR 0296「GitHub Actions の action を、コミットの SHA と版の注釈で指定する」）]
+メジャーバージョンが上がるときは、上流のリリースノートを読み、入力の変わったアクションの [code: with:] を同じプルリクエストで直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0296-pin-every-github-action-by-commit-sha.md]（docs/adr の ADR 0296「GitHub Actions の action を、コミットの SHA と版の注釈で指定する」）]
 Node を使う手順では、最新の LTS を使う。
 リリースのワークフローがリリースノートを書く道具を入れる手順も、[code: actions/setup-node] に [code: lts/*] を渡している。

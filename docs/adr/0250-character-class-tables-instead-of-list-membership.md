@@ -1,6 +1,6 @@
 # ADR 0250: 文字の種類の判定を `String` への `elem` から表の参照に変える
 
-Status: superseded [{"by":["docs/adr/0255-record-what-implementations-decided-on-2026-11-09.md"],"part":"判定の関数の公開と割り当ての見積もり"}]
+Status: superseded [{"by":["docs/adr/0255-record-what-implementations-decided-on-2026-11-09.md"],"part":"判定の関数の公開と割り当ての見積もり"},{"by":["docs/adr/0601-typeset-ipa-as-a-class-of-its-own.md"],"part":"表と参照実装","kind":"supplement"}]
 
 ## 文脈
 

@@ -152,7 +152,7 @@ token、value、rawFields、keyword と arguments の論理定義は公理に依
 TokenLowering.lean の SHA-256 は `294613c8ad5c04ece685aa48105762a0aed7c13faec14b53426edc0e5576e8c8`。
 
 このモデルは [Golem.Parser.commentDiagnostics](../../modules/golem-parser/src/Golem/Parser.hs#L86) を含まない。
-引用符なしの Word 値に %% が含まれると、文法の認識が成功しても公開の parse は [G01102](../diagnostics.md#g01102) を報告する。
+引用符なしの Word 値に %% が含まれると、文法の認識が成功しても公開の parse は [G01102](../diagnostics/01.md#g01102) を報告する。
 一般定理を、公開 API で diagnostics が無いことの証明とは数えない。
 
 ## 再現と残る範囲

@@ -39,17 +39,17 @@ the files it uses (golem-project ADR 0004).
 loadStyle :: FileId -> Maybe Text -> Either [Diagnostic] Style
 loadStyle fid = maybe (Right defaultStyle) (parseStyle fid)
 
--- | Font files named by [fonts]: role, then Japanese before Latin, roles in name order.
+-- | Font files named by [fonts]: role, then Japanese, Latin and IPA (root ADR 0601), roles in name order.
 fontFiles :: Style -> [(Text, FilePath)]
-fontFiles s = [(r, p) | (r, FontRole {frJa = ja, frLatin = la}) <- Map.toAscList (stFonts s), Just p <- [ja, la]]
+fontFiles s = [(r, p) | (r, FontRole {frJa = ja, frLatin = la, frIpa = ipa}) <- Map.toAscList (stFonts s), Just p <- [ja, la, ipa]]
 
 -- | A font file of a role with the key it is written in and its license document (root ADR 0433).
 data FontFile = FontFile
   { ffRole :: !Text,
-    -- | ja or latin
+    -- | ja, latin or ipa
     ffKey :: !Text,
     ffPath :: !FilePath,
-    -- | the value of ja-license or latin-license
+    -- | the value of ja-license, latin-license or ipa-license
     ffLicense :: !(Maybe FilePath)
   }
   deriving stock (Eq, Show)
@@ -115,13 +115,13 @@ fontFilesWithLicenses :: Style -> [FontFile]
 fontFilesWithLicenses s =
   [ FontFile r k p l
   | (r, fr) <- Map.toAscList (stFonts s),
-    (k, Just p, l) <- [("ja", frJa fr, frJaLicense fr), ("latin", frLatin fr, frLatinLicense fr)]
+    (k, Just p, l) <- [("ja", frJa fr, frJaLicense fr), ("latin", frLatin fr, frLatinLicense fr), ("ipa", frIpa fr, frIpaLicense fr)]
   ]
 
 {- | G03282 (root ADRs 0433 and 0448): one for each @present@ font file
 whose role has no license document for its key, whether or not the
 outputs embed the fonts; the callers ask that. At the top of style.toml, a
-warning that the profile prod makes an error. The language server, which
+warning in the editor and an error when the build selects the font. The language server, which
 looks at no file, takes every font as present.
 -}
 fontLicenseKeyDiagnostics :: FileId -> Style -> (FilePath -> Bool) -> [Diagnostic]

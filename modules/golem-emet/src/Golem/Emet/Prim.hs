@@ -89,6 +89,8 @@ sizeOf name args = case (name, args) of
   ("String.fromNat", [PV v]) -> numberSize v
   ("String.fromInt", [PV v]) -> numberSize v
   ("String.fromRat", [PV v]) -> numberSize v
+  ("Symbol.name", [PV (VSymbol s)]) -> tlen s
+  ("Symbol.name", [PV (VString s)]) -> tlen s
   _ -> 0
   where
     len :: [a] -> Integer
@@ -126,6 +128,9 @@ build name args = case (name, args) of
     | otherwise -> list (map (PV . VString) (T.splitOn sep s))
   ("String.lines", [PV (VString s)]) -> list (map (PV . VString) (T.lines s))
   ("String.trim", [PV (VString s)]) -> text (T.strip s)
+  -- the name a symbol has in the semantic IR (root ADR 0608)
+  ("Symbol.name", [PV (VSymbol s)]) -> text s
+  ("Symbol.name", [PV (VString s)]) -> text s
   ("String.startsWith", [PV (VString p), PV (VString s)]) -> value (PV (VBool (p `T.isPrefixOf` s)))
   ("String.endsWith", [PV (VString p), PV (VString s)]) -> value (PV (VBool (p `T.isSuffixOf` s)))
   ("String.contains", [PV (VString p), PV (VString s)]) -> value (PV (VBool (p `T.isInfixOf` s)))

@@ -198,11 +198,11 @@ common =
         styleValue "[paragraph-styles.title]" "align" s == Just "\"center\""
           && styleValue "[paragraph-styles.signature]" "align" s == Just "\"right\""
           && all (\k -> isJust (styleValue "[paragraph-styles.quote]" k s)) ["indent", "end-indent", "space-before", "space-after"]
-          && all (\n -> lineStarts ("@style " <> n) s) ["title", "signature", "quote"]
+          && all (\n -> lineStarts ("@style :" <> n) s) ["title", "signature", "quote"]
     ),
     ("a filter of [[filters]] that changes headings", \s -> "[[filters]]" `T.isInfixOf` srcManifest s && "pub filter" `T.isInfixOf` srcEmet s && "Block.Heading" `T.isInfixOf` srcEmet s),
     ("[fonts.code] with the same two fonts as [fonts.body], and no G08008", \s -> tableBody "[fonts.code]" s /= [] && tableBody "[fonts.code]" s == tableBody "[fonts.body]" s),
-    ("no sidenotes: no [sidenotes] and no [sidenote ...] (G07001)", \s -> not (any (("[sidenotes" `T.isPrefixOf`) . fst) (srcStyle s)) && null (commands "sidenote" s))
+    ("no sidenotes: no [sidenotes] and no [sidenote ...] (G07157)", \s -> not (any (("[sidenotes" `T.isPrefixOf`) . fst) (srcStyle s)) && null (commands "sidenote" s))
   ]
 
 -- | The lines of the table of the header, without blank lines and comments.
@@ -222,7 +222,7 @@ ruledStyles s =
   ]
 
 {- | A wrapped figure whose following blocks, before the next heading or
-figure, include a paragraph of a style with rules (@\@style <name>@): the
+figure, include a paragraph of a style with rules (@\@style :<name>@): the
 paragraph is set after the figure, not beside it.
 -}
 ruledAfterWrapped :: Sources -> Bool
@@ -236,7 +236,7 @@ ruledAfterWrapped s = any (go . T.lines) (srcGm s)
           any isRuled (takeWhile (\x -> not ("#" `T.isPrefixOf` x) && not (isFigure x)) ls) || go ls
       | otherwise = go ls
     isRuled l = case T.words l of
-      ("@style" : name : _) -> name `elem` ruled
+      ("@style" : name : _) | Just symbol <- T.stripPrefix ":" name -> symbol `elem` ruled
       _ -> False
 
 -- | The features of the vertical book only.
@@ -244,7 +244,7 @@ vertical :: [Feature]
 vertical =
   [ ("vertical writing on B6, one column", \s -> styleValue "[page]" "writing-mode" s == Just "\"vertical\"" && styleValue "[page]" "size" s == Just "\"B6\"" && maybe True (== "1") (styleValue "[page.grid]" "columns" s)),
     ("[tcy: ...]", \s -> commands "tcy" s /= []),
-    ("[number-text ... style=tcy]", commandWith "number-text" "style=tcy"),
+    ("[number-text ... style=NumberStyle.TateChuYoko]", commandWith "number-text" "style=NumberStyle.TateChuYoko"),
     ("a wrapped figure", lineWith "@figure" "wrap="),
     ("a paragraph with rules after a wrapped figure", ruledAfterWrapped),
     ("a figure turned to fit the column (rotate=true, golem-driver ADR 0034)", lineWith "@figure" "rotate=true"),

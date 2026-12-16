@@ -63,17 +63,17 @@ tests =
         errors src @?= [(DiagnosticCode "G03314", offsetOf src "\"none-such\"")]
         codes (page <> "[tables]\ntable-style = \"default\"\n") @?= []
         codes (page <> "[tables]\ntable-style = \"a\"\n[table-styles.a]\n") @?= [],
-      testCase "root ADR 0526: the keys of a rule are those of a line style, any other is G03006"
+      testCase "root ADR 0526: the keys of a rule are those of a line style, any other is G03136 (root ADR 0547), a wrong value G03006, one out of its range G03143, one of a wrong type G03142"
         $ forM_
-          [ "frame-before = { length = \"10mm\" }\n",
-            "frame-before = { weight = \"0pt\" }\n",
-            "frame-before = true\n",
-            "frame-before = 1\n",
-            "diagonal = false\n"
+          [ ("frame-before = { length = \"10mm\" }\n", "G03136"),
+            ("frame-before = { weight = \"0pt\" }\n", "G03143"),
+            ("frame-before = true\n", "G03006"),
+            ("frame-before = 1\n", "G03142"),
+            ("diagonal = false\n", "G03136")
           ]
-        $ \body -> codes (page <> "[table-styles.a]\n" <> body) @?= [DiagnosticCode "G03006"],
-      testCase "root ADR 0526: the name of a table style is a style name (G03006)" $
-        codes (page <> "[table-styles.Bad]\n") @?= [DiagnosticCode "G03006"],
+        $ \(body, code) -> codes (page <> "[table-styles.a]\n" <> body) @?= [DiagnosticCode code],
+      testCase "root ADR 0526: the name of a table style is a style name (G03146, root ADR 0547)" $
+        codes (page <> "[table-styles.Bad]\n") @?= [DiagnosticCode "G03146"],
       testCase "root ADR 0526: a name of a rule that [line-styles] does not have is G03311, at each value" $
         codes (page <> "[table-styles.a]\nframe-before = \"none-such\"\ncolumns = \"none-such\"\n") @?= [DiagnosticCode "G03311", DiagnosticCode "G03311"],
       testCase "root ADR 0526: the swatch of a rule must be there (G03013)" $

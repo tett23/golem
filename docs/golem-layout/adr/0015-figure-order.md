@@ -1,6 +1,6 @@
 # ADR 0015: 図版を原稿の順にページに置く
 
-Status: superseded [{"by":["docs/golem-driver/adr/0034-fit-figures-to-column.md"],"part":"回した図版の待ち"}]
+Status: superseded [{"by":["docs/golem-driver/adr/0034-fit-figures-to-column.md"],"part":"回した図版の待ち"},{"part":"図版の順序の規則（golem-layout）","by":["docs/adr/0623-keep-the-parts-of-a-split-figure-together.md"],"kind":"supplement"},{"part":"送った図版より後の本文は、今までどおり図版の前に詰めてよい","by":["docs/adr/0652-do-not-pull-headings-before-deferred-figures.md"],"kind":"replace"}]
 
 ## 文脈
 

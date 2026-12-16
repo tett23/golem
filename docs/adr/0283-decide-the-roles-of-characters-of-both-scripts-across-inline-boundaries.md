@@ -1,6 +1,6 @@
 # ADR 0283: 両用の字の役割と語の頭のアポストロフィを、インラインの境目をまたいで決める
 
-Status: superseded [{"by":["docs/adr/0298-read-the-text-of-a-citation-mark-for-characters-of-both-scripts.md"],"part":"引用の印で探すのをやめること"}]
+Status: superseded [{"by":["docs/adr/0298-read-the-text-of-a-citation-mark-for-characters-of-both-scripts.md"],"part":"引用の印で探すのをやめること"},{"part":"実装しないこと の両用の字の書体","by":["docs/adr/0628-set-characters-of-both-scripts-in-latin-words-in-the-latin-font.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -19,18 +19,20 @@ module Golem.Parser.AST
     contentVariableName,
     variableReference,
     Expr (..),
+    keywordNameSpan,
     UnaryOp (..),
     BinaryOp (..),
     plainEscapes,
     plainEscapesIn,
-    shorthandsAsText,
     joinText,
   )
 where
 
+import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Syntax.Span
 import Numeric.Natural (Natural)
 
@@ -86,10 +88,6 @@ data Inline
   | Expr (Located Expr)
   | Command (Located Name) [Located Argument] [[Located Inline]]
   | ProofComment Text
-  | {- | ##…## (golem-parser ADR 0011): the source text from the opening
-    ## to the closing ## or to where it stopped without one
-    -}
-    NumberShorthand Text
   | -- | inline TeX math between $...$, with the inner source (root ADR 0703)
     MathInline Text
   | ErrorInline
@@ -141,18 +139,30 @@ data Expr
   | EInt Integer
   | ERat Rational
   | EString Text
+  | ESymbol Text
   | EBool Bool
   | ENil
   | EArray [Located Expr]
   | EHash [(Text, Located Expr)]
   | EVar [Name]
-  | ECall Name [Located Expr]
+  | {- | the name, the positional arguments and the keyword arguments
+    name=expr in the order written, each with its span from the start of
+    its name to the end of its value (root ADR 0613, root ADR 0618)
+    -}
+    ECall Name [Located Expr] [Located (Name, Located Expr)]
   | EUnary UnaryOp (Located Expr)
   | EBinary BinaryOp (Located Expr) (Located Expr)
   | -- | the closed range a...b, both ends included (docs/adr ADR 0113)
     ERange (Located Expr) (Located Expr)
   | EError
   deriving stock (Eq, Show)
+
+{- | The span of the name of a keyword argument of a call (root ADR 0618):
+from the start of the keyword argument, as long as the name in UTF-8. The
+AST does not hold it, so that it cannot differ from that of the argument.
+-}
+keywordNameSpan :: Located (Name, Located Expr) -> SrcSpan
+keywordNameSpan (Located sp (name, _)) = mkSpan (spanFile sp) (spanStart sp) (spanStart sp + BS.length (TE.encodeUtf8 name))
 
 data UnaryOp = Negate
   deriving stock (Eq, Show)
@@ -168,30 +178,14 @@ plainEscapes :: [Located Inline] -> [Located Inline]
 plainEscapes = joinText . map plain
   where
     plain = \case
-      Located sp (Escaped c) -> Located sp (Text (T.singleton c))
+      -- the character maps to the whole escape (root ADR 0609)
+      Located sp (Escaped c) -> Located (tokenOrigins sp) (Text (T.singleton c))
       other -> other
 
-{- | Every ##…## in the inlines, in the prose slots of the commands in
-them and in their command arguments, as the text it was written with
-(golem-parser ADR 0011), joined with the text around it.
--}
-shorthandsAsText :: [Located Inline] -> [Located Inline]
-shorthandsAsText = joinText . map (fmap inline)
-  where
-    inline = \case
-      NumberShorthand t -> Text t
-      Command n args slots -> Command n (map (fmap argument) args) (map shorthandsAsText slots)
-      other -> other
-    argument = \case
-      Positional v -> Positional (value v)
-      Keyword k v -> Keyword k (value v)
-      other -> other
-    value = \case
-      CommandArg i -> CommandArg (fmap inline i)
-      other -> other
-
-{- | Neighbouring 'Text' joined into one, whose span covers both; 'Escaped' is not
-joined (golem-parser ADR 0010).
+{- | Each run of neighbouring 'Text' joined into one at once, whose span
+covers the run, with the tables of the texts, each taken as written
+('verbatimOrigins'), in a row (root ADR 0617); 'Escaped' is not joined
+(golem-parser ADR 0010).
 -}
 joinText :: [Located Inline] -> [Located Inline]
 joinText = \case

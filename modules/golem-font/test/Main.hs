@@ -231,6 +231,79 @@ tests race han sans serif noto =
             glyfVariable <- loadFont serif >>= either (assertFailure . show) pure
             map fontIsCff2 [cff2, sans, glyfVariable] @?= [True, False, False]
             map fontIsCff [cff2, sans, glyfVariable] @?= [False, True, False],
+          testCase "root ADR 0588 I2: quadratic, cubic, and variable outlines use the selected face" $ do
+            cff2 <- load "SourceSerif4Variable-Roman.otf"
+            regular <- loadFontAt (FontInstance Nothing [("wght", 400)]) serif >>= either (assertFailure . show) pure
+            bold <- loadFontAt (FontInstance Nothing [("wght", 900)]) serif >>= either (assertFailure . show) pure
+            let outline f text = case shapeUnits f (shapeRequest text) of
+                  [(gid, _, _)] -> glyphOutline f gid
+                  _ -> OutlineReadFailure
+                has segment = \case OutlinePath ss -> any segment ss; _ -> False
+                quad = \case OutlineQuad {} -> True; _ -> False
+                cubic = \case OutlineCubic {} -> True; _ -> False
+            assertBool "glyf emits a quadratic" (has quad (outline regular "O"))
+            assertBool "CFF emits a cubic" (has cubic (outline sans "O"))
+            assertBool "CFF2 emits a cubic" (has cubic (outline cff2 "O"))
+            assertBool "weight changes the outline" (outline regular "O" /= outline bold "O")
+            outline regular " " @?= OutlinePath [],
+          testCase "root ADR 0598 I1: an OpenType SVG glyph is a colour glyph whose outline is not converted" $ do
+            svg <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/samples-picosvg.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            -- glyph 26 is the SVG ligature of simple_linear; glyph 2 is a plain a
+            glyphOutline svg 26 @?= OutlineUnconvertible ColorGlyph
+            glyphLayerOutline svg 26 @?= OutlinePath []
+            glyphOutline svg 2 @?= OutlinePath [],
+          testCase "root ADR 0596 I1, I2: the paint of a COLR glyph is its layers in order, at the coordinates of the face" $ do
+            colr <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            fontHasColour colr >>= (@?= True)
+            fontHasColour sans >>= (@?= False)
+            let glyphOf t = case shapeUnits colr (shapeRequest t) of
+                  [(g, _, _)] -> g
+                  _ -> 0
+                fills = \case
+                  GlyphPaint ColrV0 cs -> [(r, g, b) | c <- cs, PaletteColour r g b _ <- [colourOf c]]
+                  other -> error (show other)
+                colourOf = \case
+                  FillSolid c -> c
+                  FillGlyph _ c -> c
+                  _ -> ForegroundColour 0
+            take 3 (fills (glyphPaint colr (glyphOf "\xF0E00"))) @?= [(255, 0, 0), (255, 165, 0), (255, 255, 0)]
+            case glyphPaint colr (glyphOf "\xF0200") of
+              GlyphPaint ColrV1 cs -> assertBool (show cs) (not (null [() | FillSweep {} <- cs]))
+              other -> assertFailure (show other)
+            glyphPaint colr (glyphOf "\xFE003") @?= NoGlyphPaint,
+          testCase "root ADR 0594 I1, I4: the image of a bitmap glyph is that of the largest strike, its dupe followed" $ do
+            sbix <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/sbix-strikes.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            cbdt <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            let glyphOf f t = case shapeUnits f (shapeRequest t) of
+                  [(g, _, _)] -> g
+                  _ -> 0
+                bitmap f t = glyphBitmap f (glyphOf f t)
+            fontHasColour sbix >>= (@?= True)
+            case bitmap sbix "\x1F3FF" of
+              Just b -> do
+                (gbFormat b, gbPpemY b) @?= (BitmapPng, 109)
+                assertBool "not the red square of 64 ppem" (gbWidth b /= 64)
+                assertBool "a PNG" (BS.take 4 (gbData b) == "\x89PNG")
+                -- the light skin tone is a dupe of the dark one
+                fmap gbData (bitmap sbix "\x1F3FB") @?= Just (gbData b)
+              Nothing -> assertFailure "no bitmap of U+1F3FF"
+            fmap gbFormat (bitmap sbix "\x1F3FC") @?= Just BitmapJpeg
+            fmap (BS.take 2 . gbData) (bitmap sbix "\x1F3FC") @?= Just "\xFF\xD8"
+            -- the broken PNG of the largest strike is given, for the reader to refuse
+            fmap (\b -> (gbFormat b, gbPpemY b)) (bitmap sbix "\x270D") @?= Just (BitmapPng, 109)
+            case bitmap cbdt "\x1F600" of
+              Just b -> (gbFormat b, gbWidth b, gbHeight b, BS.take 4 (gbData b)) @?= (BitmapPng, 136, 128, "\x89PNG")
+              Nothing -> assertFailure "no bitmap of U+1F600"
+            bitmap sbix "a" @?= Nothing,
+          testCase "root ADR 0638 I5: in a font without glyf, CFF or CFF2 a glyph without a bitmap has an empty outline" $ do
+            cbdt <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            let glyphOf t = case shapeUnits cbdt (shapeRequest t) of
+                  [(g, _, _)] -> g
+                  _ -> 0
+            assertBool "the subset keeps space" (glyphOf " " /= 0)
+            glyphOutline cbdt (glyphOf " ") @?= OutlinePath []
+            glyphLayerOutline cbdt (glyphOf " ") @?= OutlinePath []
+            glyphOutline cbdt (glyphOf "\x2764") @?= OutlineUnconvertible BitmapGlyph,
           testCase "fsType as the OpenType specification reads it: the least restrictive usage, no subsetting (golem-driver ADR 0016)" $ do
             sequence_ [loadFont (withFsType v serif) >>= (@?= Left (EmbeddingRestricted v)) . void | v <- [0x0102, 0x0100, 0x0302]]
             sequence_ [loadFont (withFsType v serif) >>= (@?= Right ()) . void | v <- [0x0000, 0x0004, 0x0008, 0x0006, 0x000A]],

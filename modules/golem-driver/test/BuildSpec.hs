@@ -1,6 +1,6 @@
 {-# LANGUAGE CPP #-}
 
-module BuildSpec (buildTests, allTargetsTests, versionTests, producerTests, publicDomainTests, numberSeparatorTests, bulletTests, styleFileTests) where
+module BuildSpec (buildTests, allTargetsTests, unwrittenTargetTests, versionTests, producerTests, publicDomainTests, numberSeparatorTests, bulletTests, styleFileTests) where
 
 import Control.Monad (forM_, unless, when)
 import Data.ByteString qualified as BS
@@ -9,7 +9,7 @@ import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (isRight)
 #endif
 import Data.IORef (newIORef, readIORef)
-import Data.List (isSuffixOf, sort)
+import Data.List (isPrefixOf, isSuffixOf, sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
@@ -171,6 +171,55 @@ buildTests =
            exists @?= False
            T.length (T.pack "") @?= 0
        ]
+
+{- | A build that writes no output of a requested target ends with G08136
+(root ADR 0620).
+-}
+unwrittenTargetTests :: TestTree
+unwrittenTargetTests =
+  testGroup
+    "a requested target left unwritten (root ADR 0620)"
+    ( [ testCase ("root ADR 0620 I1: --target " <> T.unpack (targetName t) <> " alone writes a file under its folder without G08136") $
+          withSystemTempDirectory "golem-0620" $ \tmp -> do
+            copyTree fixture tmp
+            r <- build (defaultOptions tmp) {optTargets = Just [t]}
+            map diagCode (filter isError (brDiagnostics r)) @?= []
+            assertBool (show (brWritten r)) (any (isUnder (tmp </> dir)) (brWritten r))
+      | (t, dir) <- [(TargetHtml, "build/html"), (TargetEpub, "build/epub"), (TargetText, "build/text"), (TargetMarkdown, "build/markdown")]
+      ]
+        <> [ testCase "root ADR 0620 I2, I3: one requested target, nothing written and no error give one G08136 at the manifest" $
+               map codeAndMessage (unwrittenTargetDiagnostics at "/p" [TargetPdfScreen] [] [])
+                 @?= [(DiagnosticCode "G08136", Error, "頼んだ形式 pdf-screen の出力を書きませんでした")],
+             testCase "root ADR 0620 I2, I3: two requested targets with one written give one G08136 for the other" $
+               map codeAndMessage (unwrittenTargetDiagnostics at "/p" [TargetHtml, TargetPdf] ["/p/build/html/a.html"] [warning])
+                 @?= [(DiagnosticCode "G08136", Error, "頼んだ形式 pdf の出力を書きませんでした")],
+             testCase "root ADR 0620 I2: a file under a subfolder of the folder of the target is written; one under another folder is not" $ do
+               unwrittenTargetDiagnostics at "/p" [TargetText] ["/p/build/text/vertical/a.txt"] [] @?= []
+               map diagCode (unwrittenTargetDiagnostics at "/p" [TargetPdf] ["/p/build/pdf-screen/a.pdf"] []) @?= [DiagnosticCode "G08136"],
+             testCase "root ADR 0620 I3: with an error already reported, nothing written gives no G08136" $
+               unwrittenTargetDiagnostics at "/p" [TargetPdf, TargetHtml] [] [diagnostic "G01017" Error at "x"] @?= [],
+             testCase "root ADR 0620 I1: all requested targets written give no G08136" $
+               unwrittenTargetDiagnostics at "/p" [TargetPdf, TargetPdfScreen] ["/p/build/pdf/a.pdf", "/p/build/pdf/pages.json", "/p/build/pdf-screen/a.pdf"] [] @?= [],
+             testCase "root ADR 0620 I2, I3: a source with an error writes nothing and reports its error without G08136" $
+               withSystemTempDirectory "golem-0620" $ \tmp -> do
+                 copyTree fixture tmp
+                 BS.writeFile (tmp </> "chapters/02.gm") "[nope: x] [strong: y\n"
+                 r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+                 map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01017"]
+                 brWritten r @?= [],
+             testCase "root ADR 0620: --check writes nothing and gives no G08136" $
+               withSystemTempDirectory "golem-0620" $ \tmp -> do
+                 copyTree fixture tmp
+                 r <- build (defaultOptions tmp) {optCheckOnly = True, optTargets = Just [TargetHtml, TargetText]}
+                 filter ((== DiagnosticCode "G08136") . diagCode) (brDiagnostics r) @?= []
+                 brWritten r @?= []
+           ]
+    )
+  where
+    at = mkSpan (FileId 0) 0 0
+    warning = diagnostic "G02005" Warning at "x"
+    codeAndMessage d = (diagCode d, diagSeverity d, diagMessage d)
+    isUnder dir p = (dir <> "/") `isPrefixOf` p
 
 allTargetsTests :: TestTree
 allTargetsTests =
@@ -382,6 +431,7 @@ styleFileTests =
             horizontalStyle
               <> "\n[fonts.body]\n"
               <> "ja = \"fonts/pin.otf\"\n"
+              <> "ja-license = \"fonts/LICENSE\"\n"
               <> "instance = \"Regular\"\n"
               <> "ja-version = \"v2.001\"\n"
               <> "ja-sha256 = \""
@@ -396,12 +446,12 @@ styleFileTests =
             lookup "version" fs @?= Just (FactText "v2.001")
             lookup "sha256" fs @?= Just (FactText fakeSha)
           ds -> assertFailure ("expected 1 G08002, got " <> show ds)
-      withStyleProject pinStyle [("fonts/pin.otf", "wrong")] $ \tmp -> do
+      withStyleProject pinStyle [("fonts/pin.otf", "wrong"), ("fonts/LICENSE", "license")] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         assertBool "G08021 on mismatch" (DiagnosticCode "G08021" `elem` map diagCode (filter isError (brDiagnostics r)))
-      withStyleProject pinStyle [("fonts/pin.otf", "abc")] $ \tmp -> do
+      withStyleProject pinStyle [("fonts/pin.otf", "abc"), ("fonts/LICENSE", "license")] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-        filter isError (brDiagnostics r) @?= [],
+        filter (\d -> isError d && diagCode d /= DiagnosticCode "G08003") (brDiagnostics r) @?= [],
     testCase "root_adr0718_i4_strings: every fact on G03010 and G08002 is a string" $ do
       let style =
             horizontalStyle

@@ -332,9 +332,9 @@ securityTests =
         assertBool (T.unpack page) ("<img src=\"q&quot; onerror=&quot;alert(1).jpg\"" `T.isInfixOf` page)
         assertBool (T.unpack page) (not ("onerror=\"" `T.isInfixOf` page)),
       testCase "a font role with a quote stays inside the CSS strings" $ withSystemTempDirectory "golem-sec" $ \tmp -> do
-        let style = horizontalStyle <> "\n[fonts.\"x\\\" } body { color: red } x { a: \\\"\"]\nlatin = \"fonts/a\\\").otf\"\n"
-        -- the fonts embedded, so that the CSS names the role (docs/adr/0423)
-        project tmp "" style "本文。\n" [("fonts/a\").otf", "font")]
+        let style = horizontalStyle <> "\n[fonts.\"x\\\" } body { color: red } x { a: \\\"\"]\nlatin = \"fonts/a\\\").otf\"\nlatin-license = \"fonts/OFL.txt\"\n"
+        -- the fonts embedded, so that the CSS names the role (docs/adr/0423), with their license document (root ADR 0433)
+        project tmp "" style "本文。\n" [("fonts/a\").otf", "font"), ("fonts/OFL.txt", "OFL")]
         embedFonts tmp
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         map diagCode (filter isError (brDiagnostics r)) @?= []

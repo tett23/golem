@@ -15,7 +15,7 @@ v0.1.0-rc4 の「1.0 で約束すること」は、守る対象（原稿の記�
 仕様書の「バージョン」の節は、「1.0.0 までは、原稿の記法、CLI、出力の互換性を壊す変更で `Y` を、それ以外の変更で `Z` を上げる」とする（[仕様書の「バージョン」](../specifications.md#バージョン)）。
 1.0.0 の後に、どの変更でどの桁を上げるかは書いていない。
 
-廃止の手順は、仕様書と [docs/diagnostics.md](../diagnostics.md) の「廃止予定の手順」にある（[golem-syntax ADR 0002](../golem-syntax/adr/0002-notice-severity.md)）。
+廃止の手順は、仕様書と [docs/diagnostics.md](../diagnostics/diagnostics.md) の「廃止予定の手順」にある（[golem-syntax ADR 0002](../golem-syntax/adr/0002-notice-severity.md)）。
 
 1. 廃止を決める ADR で、廃止予定の notice のコードを決める。
 2. その notice を出すバージョンを、少なくとも一つの minor のバージョンとしてリリースする。プレリリースは数えない。
@@ -41,9 +41,9 @@ fixture の `sample` を写して `@listing src=front.gm` と `@listing front.gm
 
 - **出力のバイト列**：同じ入力と同じバージョンからは、同じバイト列を得る（[ADR 0002](0002-determinism.md)）。PDF の Producer とインスタンス ID は Golem のバージョンを含むので、バージョンを変えると PDF のバイト列はかならず変わる（[仕様書の「メタデータ」の節](../specifications.md#メタデータ)、[`Fonts.hs`](https://github.com/tett23/golem/blob/50b9fca8a0744f6f9d92808db231e6c04ac35d2c/modules/golem-driver/src/Golem/Driver/Pdf/Fonts.hs#L176-L182)）。Golem のバージョンを出力に書くのはここだけである（`golemVersion` を使う箇所を `rg` で探した）。見た目の回帰テストの参照は、`VERSION` だけを変えても変わらない（[ADR 0094](0094-visual-regression-page-hashes-at-72-dpi.md)）。
 - **意味論 IR とプラグインの ABI**：プラグインとホストは、意味論 IR を CBOR にして受け渡す。IR の正本は CDDL であり（[golem-doc ADR 0001](../golem-doc/adr/0001-semantic-ir-in-cddl.md)）、IR を変えれば ABI も変わる。ABI のバージョンは、リリースごとに、変えたときだけ一つ上げる（[ADR 0052](0052-plugin-abi-version-bump-rule.md)）。ホストは、プラグインの返すバージョンが自分のものと違えば読み込まない。ABI のバージョンは、rc1 で 3、rc2 で 6、rc3 で 7、今の main で 8 である（各タグの `Golem.Doc.IR` の `abiVersion` で確かめた）。今まで、プレリリースのたびに、すべてのプラグインが読み込めなくなった。
-- **diagnostic のコード**：一度使った番号は、ほかの意味に使い回さない。使わなくなったコードは、節を消さずに状態を「廃止」にする（[docs/diagnostics.md](../diagnostics.md) の「番号の区分」）。マニフェストの `silence-notices` に notice でないコードを書くと G03024 のエラーになる。上の fixture の写しに `silence-notices = ["G02065", "G01001"]` を書き、`G01001` に G03024 が出ることを確かめた。notice のコードを廃止にすると、それを `silence-notices` に書いたプロジェクトは組めなくなる。
+- **diagnostic のコード**：一度使った番号は、ほかの意味に使い回さない。使わなくなったコードは、節を消さずに状態を「廃止」にする（[docs/diagnostics.md](../diagnostics/diagnostics.md) の「番号の区分」）。マニフェストの `silence-notices` に notice でないコードを書くと G03024 のエラーになる。上の fixture の写しに `silence-notices = ["G02065", "G01001"]` を書き、`G01001` に G03024 が出ることを確かめた。notice のコードを廃止にすると、それを `silence-notices` に書いたプロジェクトは組めなくなる。
 - **JSON の diagnostics**：一つの diagnostic は、`code`、`severity`、`span`、`message`、`related`、`fixes` を持ち、事実を持つものだけが `facts` を持つ（[仕様書の「構文木と diagnostics」](../specifications.md#構文木と-diagnostics)）。`facts` と重大度 `info` は後から足した（[golem-cli ADR 0006](../golem-cli/adr/0006-preflight.md)、[ADR 0104](0104-info-severity.md)）。
-- **Emet とエディタ向けの構文の定義**：関数の言語 Emet（[ADR 0160](0160-emet-function-language-core.md)）と、`tools/editors/` の構文の定義（[ADR 0170](0170-emet-editor-support.md)）は、rc3 の後に入った。`v0.1.0-rc3` のツリーには `modules/golem-emet` も `tools/editors` もない（`git ls-tree` で確かめた）。どちらも、利用者が手にする最初のリリースは rc4 になる。Emet を使うのは、`.emet` のファイルのほかに、マニフェストの `[functions.requires]` と `[[filters]]` の `function`、`.gm` の `.emet` を取り込む `@import` とその名前空間を通した呼び出しである（[仕様書の「関数の言語 Emet」](../specifications.md#関数の言語-emet)）。Emet のコードは `E` で始まる（[docs/diagnostics.md](../diagnostics.md) の「番号の区分」）。
+- **Emet とエディタ向けの構文の定義**：関数の言語 Emet（[ADR 0160](0160-emet-function-language-core.md)）と、`tools/editors/` の構文の定義（[ADR 0170](0170-emet-editor-support.md)）は、rc3 の後に入った。`v0.1.0-rc3` のツリーには `modules/golem-emet` も `tools/editors` もない（`git ls-tree` で確かめた）。どちらも、利用者が手にする最初のリリースは rc4 になる。Emet を使うのは、`.emet` のファイルのほかに、マニフェストの `[functions.requires]` と `[[filters]]` の `function`、`.gm` の `.emet` を取り込む `@import` とその名前空間を通した呼び出しである（[仕様書の「関数の言語 Emet」](../specifications.md#関数の言語-emet)）。Emet のコードは `E` で始まる（[docs/diagnostics.md](../diagnostics/diagnostics.md) の「番号の区分」）。
 - **LSP**：LSP は、初期化のときにサーバーとクライアントが、使える機能を互いに知らせる（LSP 3.17 の `initialize`）。機能を足しても減らしても、クライアントは知らされた機能だけを使う。
 
 ### 仕様書の長さ

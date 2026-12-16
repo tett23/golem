@@ -526,7 +526,7 @@ jobs:
       # and the LICENSE of Golem (docs/adr/0133)
       - name: SHA256SUMS, the sample plugins, the sample books and the source of GMP
         run: |
-          cp plugins/wasm/*.wasm dist/
+          cp extensions/*.wasm dist/
           lic=golem-plugins-licenses-$TAG
           mkdir -p "$RUNNER_TEMP/$lic"
           cp LICENSE "$RUNNER_TEMP/$lic/LICENSE"

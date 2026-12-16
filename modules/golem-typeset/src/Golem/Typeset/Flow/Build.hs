@@ -21,7 +21,7 @@ import Control.Monad (join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight)
-import Data.List (intercalate, mapAccumL, mapAccumR, unsnoc, zip4)
+import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -71,6 +71,7 @@ import Golem.Typeset.Math (displayMathKey, inlineMathBox, inlineMathPieces, isDi
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
+import Golem.Typeset.TextArt (textArtBook, textArtSource)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -98,7 +99,14 @@ settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic
 settlePages = settlePagesWith False
 
 settlePagesWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWith printed inp0 geom fonts =
+settlePagesWith printed inp1 geom fonts =
+  -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
+  case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
+    Left ds -> pure (Left ds)
+    Right drawn -> settlePagesOf printed inp1 {piBook = drawn} geom fonts
+
+settlePagesOf :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesOf printed inp0 geom fonts =
   let inp = codeInput inp0
       mathErrors
         | not (bookHasMath (piBook inp)) = []
@@ -295,7 +303,7 @@ paginateBuilt inp geom capacity built
       PhysicalHeadingTooTall ident -> diagnostic "G07024" Error (atLine ident) "見出しが版面に入りません"
       PhysicalTableTooTall ident -> diagnostic "G07042" Error (atLine ident) "表の最小部分が段に収まりません"
       PhysicalTableCaptionTooTall ident -> diagnostic "G07116" Error (atLine ident) "表とキャプションの最小部分が段に収まりません"
-      PhysicalCodeTooTall ident -> diagnostic "G07043" Error (atLine ident) "コードの最小部分が段に収まりません"
+      PhysicalCodeTooTall ident -> diagnostic "G07162" Error (atLine ident) "コードの最小部分が段に収まりません"
       PhysicalBoxTooTall ident -> diagnostic "G07121" Error (atLine ident) "囲みの一行と padding が段に収まりません"
       PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
 
@@ -346,15 +354,15 @@ physicalSettings inp geom capacity built =
              in [(lbId firstRow, (firstOffset, lastEnd))]
       _ -> []
 
--- | why @page-lines was cut short, at the head of G07037 (docs/adr ADR 0030)
+-- | why @page-lines was cut short, at the head of G07161 (docs/adr ADR 0030, root ADR 0547)
 adjustReason :: AdjustLimit -> Text
 adjustReason = \case
   AdjustNoRoom -> "段に余りがないため、"
   AdjustLinesPlaced -> "段にすでに行を置いているため、"
   AdjustOneLine -> "段には少なくとも 1 行を残すため、"
 
-{- | G07037: the manual controls of page breaks not met (docs/adr ADR
-0030); G07047: the blank lines dropped (docs/adr ADR 0046); G07100: the
+{- | G07037, G07160 and G07161: the manual controls of page breaks not met
+(docs/adr ADR 0030, root ADR 0547); G07047: the blank lines dropped (docs/adr ADR 0046); G07100: the
 headings taller than the rest of their columns, named by @names@
 (golem-layout ADR 0020).
 -}
@@ -367,12 +375,12 @@ paraOfLine built lid = (\(_, sp) -> (sp, styleAtSpan built sp)) <$> Map.lookupLE
 styleAtSpan :: Built -> SrcSpan -> Text
 styleAtSpan built sp = fromMaybe "body" (listToMaybe [n | (_, u) <- bUnits built, uSpan u == sp, Just n <- [uParaStyle u]])
 
-{- | G07037: a need-lines in a separator hold that no column fits with the
+{- | G07160: a need-lines in a separator hold that no column fits with the
 lines of the hold before it (root ADR 0398 I7).
 -}
 heldNeedNotices :: [(Int, Unit)] -> [Diagnostic]
 heldNeedNotices units =
-  [ diagnostic "G07037" Warning (uSpan u) ("区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show columnLines) <> " を超えます")
+  [ diagnostic "G07160" Warning (uSpan u) ("区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show columnLines) <> " を超えます")
   | (_, u@Unit {uKind = UHeldNeedLines before k columnLines}) <- units
   ]
 
@@ -397,7 +405,7 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
       UnmetKeepNext sp | held sp -> []
       UnmetNeedLines sp k ->
         [ diagnostic
-            "G07037"
+            "G07160"
             Warning
             sp
             ( if free
@@ -405,7 +413,7 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
                 else "@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show (unSp (poLines p) `div` unSp pagePitch)) <> " を超えます"
             )
         ]
-      UnmetAdjust sp k limit -> [diagnostic "G07037" Warning sp (adjustReason limit <> "@page-lines の増減を " <> T.pack (show k) <> " 行に切り詰めました")]
+      UnmetAdjust sp k limit -> [diagnostic "G07161" Warning sp (adjustReason limit <> "@page-lines の増減を " <> T.pack (show k) <> " 行に切り詰めました")]
       -- G07047: blank lines dropped at the top of a column (docs/adr ADR 0046), an info (docs/adr 0104)
       DroppedBlank sp -> [infoDiagnostic "G07047" sp "段の先頭に来た @blank-line の空きを捨てました"]
       -- G07142 is an error of the layout (root ADR 0456)
@@ -690,6 +698,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       (_, ForcedBreak _) -> 0
       (_, PageControl _) -> 0
       (_, MasterBlock _) -> 0
+      (_, HidePage {}) -> 0
       -- the styles without a name are named by now ('anonymousInput', root ADR 0467)
       (Paragraph s1 _, Paragraph s2 _) | s1 == s2 -> paragraphSpace style (styleRefNameOf s2) psSpaceBetween psSpaceBetweenDim
       (TheoremBlock s1 _ _, TheoremBlock s2 _ _) | s1 == s2 -> paragraphSpace style (Just (styleRefName s2)) psSpaceBetween psSpaceBetweenDim
@@ -719,6 +728,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     before prev b = case blockBody b of
       PageControl _ -> prev
       MasterBlock _ -> prev
+      HidePage {} -> prev
       _ -> Just b
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
@@ -770,6 +780,10 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             -- always in the paragraph style code (golem-driver ADR 0017)
             CodeBlock code -> (n, [unit (UCode 0 code) lbl [] (codeLook style geom) (paraSizeSource style (Just "code"))])
             FigureBlock fig -> (n, [plainUnit (UFigure fig) lbl []])
+            HideBlock w h -> (n, [plainUnit (UHide w h) Nothing []])
+            HidePage {} -> (n, [])
+            -- a picture drawn with characters is a figure before the units are made (root ADR 0602)
+            TextArtBlock _ -> (n, [])
             -- S1 has dropped the index marks and channel items of the title (docs/adr/0145)
             -- each entry a paragraph of the style toc-<l> of its level (docs/adr/0264); its reserve is filled by flowUnits
             ChannelOutput (TocOutput depth) ->
@@ -1200,8 +1214,8 @@ numberUnit fe cu nb (i, u) = case uKind u of
   UTable t -> maybe nb (\r -> numberTable fe u t r nb) (Map.lookup i (cuTables cu))
   _ -> headingAndTocLines (pgFontSize (feGeom fe)) cu (nuNext nb) i u (numberOther fe cu nb (i, u))
 
--- | Numbers the lines of a table, or adds its errors (G07108, G07041, G07042, G07114, G07115, G07116).
-numberTable :: FlowEnv -> Unit -> Table -> Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]) -> Numbered -> Numbered
+-- | Numbers the lines of a table, or adds its errors (G07108, G07041, G07042, G07114, G07115, G07116, G07163).
+numberTable :: FlowEnv -> Unit -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]]) -> Numbered -> Numbered
 numberTable fe u tbl r nb = case r of
   Left (TooManyCells n) ->
     nb {nuErrors = nuErrors nb <> [diagnostic "G07108" Error (uSpan u) ("表のセルが多すぎて PDF に組めません（" <> T.pack (show n) <> " 個、上限は " <> T.pack (show maxTableCells) <> " 個）")]}
@@ -1211,7 +1225,7 @@ numberTable fe u tbl r nb = case r of
         nb
           { nuErrors =
               nuErrors nb
-                <> [diagnostic "G07042" Error (uSpan u) ("表の " <> T.pack (show row) <> " 行目が見出しの行とともに一ページに収まりません") | row <- tall]
+                <> [diagnostic "G07042" Error (uSpan u) ("表の " <> T.pack (show (row + rowsBefore)) <> " 行目が見出しの行とともに一ページに収まりません") | row <- tall]
                 <> captionTall
           }
     | otherwise ->
@@ -1220,23 +1234,39 @@ numberTable fe u tbl r nb = case r of
             rowsStart = if below then nextId else nextId + capN
             rowsEnd = rowsStart + sum heights
             starts = scanl (+) rowsStart heights
-            -- the grid line of the j-th line of a row: its own at the size of the grid, else where it starts
-            gridOf j = if sized then j else min (gridLines j - 1) (unSp (fromIntegral j * cellPitch) `div'` unSp pitch)
+            {- the lines of every cell on the grid lines of the table, from the
+            first line of its row; a region over rows runs into the rows below
+            (root ADR 0636): the row and the cell, the line, its shift and what
+            is attached to it -}
+            placed =
+              Map.fromListWith
+                (flip (<>))
+                [ (start + gridOf j, [(ri, ci, j, l, sh, a)])
+                | (ri, start, cells, catts) <- zip4 [0 :: Int ..] starts (stHeader t : stRows t) atts,
+                  (ci, c, cellAtts) <- zip3 [0 :: Int ..] cells (catts <> repeat []),
+                  (j, (l, sh), a) <- zip3 [0 :: Int ..] (zip (scLines c) (scShifts c)) (cellAtts <> repeat ([], [], []))
+                ]
+            -- the cells' lines in the order of the cells, what is attached in the order of the lines
+            cellOrder lid = sortOn (\(ri, ci, j, _, _, _) -> (ri, ci, j)) (Map.findWithDefault [] lid placed)
+            lineOrder lid = sortOn (\(ri, ci, j, _, _, _) -> (j, ri, ci)) (Map.findWithDefault [] lid placed)
             rowsOut =
-              [ ( [ LineBox lid [NoteBody key (length nls) | (key, nls) <- ns] (if lid == nextId then unitLabel u else []) ms (maximum (0 : [lineReach fe l | c <- cells, (j, l) <- zip [0 :: Int ..] (scLines c), gridOf j == k]))
-                  | (k, lid) <- zip [0 ..] ids,
-                    let here = [a | (j, a) <- zip [0 :: Int ..] att, gridOf j == k]
-                        ns = concat [x | (x, _, _) <- here]
-                        ms = concat [x | (_, _, x) <- here]
+              [ ( [ LineBox lid [NoteBody key (length nls) | (key, nls) <- ns] (if lid == nextId then unitLabel u else []) ms (maximum (0 : [lineReach fe l | (_, _, _, l, _, _) <- cellOrder lid]))
+                  | lid <- ids,
+                    let ns = concat [x | (_, _, _, _, _, (x, _, _)) <- lineOrder lid]
+                        ms = concat [x | (_, _, _, _, _, (_, _, x)) <- lineOrder lid]
                   ],
-                  Map.fromList [(lid, SetLine emptyLine fs 0 (concat [x | (j, (x, _, _)) <- zip [0 :: Int ..] att, gridOf j == k]) (concat [x | (j, (_, x, _)) <- zip [0 :: Int ..] att, gridOf j == k]) Nothing) | (k, lid) <- zip [0 ..] ids],
-                  Map.fromList [(lid, [(if sized then 0 else j, SetLine l ts (scOffset c + sh) [] [] Nothing) | c <- cells, (j, (l, sh)) <- zip [0 :: Int ..] (zip (scLines c) (scShifts c)), gridOf j == k]) | (k, lid) <- zip [0 ..] ids]
+                  Map.fromList [(lid, SetLine emptyLine fs 0 (concat [x | (_, _, _, _, _, (x, _, _)) <- lineOrder lid]) (concat [x | (_, _, _, _, _, (_, x, _)) <- lineOrder lid]) Nothing) | lid <- ids],
+                  Map.fromList [(lid, [(if sized then 0 else j, SetLine l ts (scOffset c + sh) [] [] Nothing) | (ri, ci, j, l, sh, _) <- cellOrder lid, Just c <- [cellAt ri ci]]) | lid <- ids]
                 )
-              | (start, h, cells, att) <- zip4 starts heights (stHeader t : stRows t) atts,
+              | (start, h) <- zip starts heights,
                 let ids = [start .. start + h - 1]
               ]
+            cellAt ri ci = case drop ri (stHeader t : stRows t) of
+              (cs : _) -> listToMaybe (drop ci cs)
+              [] -> Nothing
+            -- the rows of a region over rows stay together (root ADR 0636)
             (headerBoxes, rowBoxes) = case [bs | (bs, _, _) <- rowsOut] of
-              (hb : rbs) -> (hb, rbs)
+              (hb : rbs) -> (hb, map concat (groupInto groups rbs))
               [] -> ([], [])
             -- the grid lines of the caption, with its index marks on the first; the label on the first line of the table
             captionBoxes = [LineBox lid [NoteBody key (length body) | k == (0 :: Int), (key, body) <- captionFootnotes cap] (if lid == nextId then unitLabel u else []) (if k == (0 :: Int) then ccMarks cap else []) 0 | (k, lid) <- zip [0 ..] capIds]
@@ -1253,22 +1283,51 @@ numberTable fe u tbl r nb = case r of
                 nuFlow = nuFlow nb <> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
                 nuLines = Map.unions (nuLines nb : Map.fromList [(lid, SetLine emptyLine fs 0 (if lid == nextId then captionFootnotes cap else []) [] Nothing) | lid <- capIds] : [m | (_, m, _) <- rowsOut]),
                 nuTableLines = Map.unions (nuTableLines nb : [m | (_, _, m) <- rowsOut]),
-                nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights) rules (zip (map (+ shift) (scanl (\p w -> p + w + ts) 0 (stWidths t))) (stWidths t)) ts rowEnds) (nuTables nb),
+                nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights) rules (zip (map (+ shift) (scanl (\p w -> p + w + ts) 0 (stWidths t))) (stWidths t)) ts rowEnds hiddenDowns hiddenAcross) (nuTables nb),
                 nuTableCaptions = Map.union (Map.fromList [(c0, cap) | c0 <- take 1 capIds]) (nuTableCaptions nb)
               }
     where
       -- the grid lines of a row of m lines: the least that hold them, as a caption (docs/adr/0262)
       gridLines m = if sized then max 1 m else hbSpan (headingBlock fs pitch ts m 1)
+      -- the grid line of the j-th line of a cell: its own at the size of the grid, else where it starts
+      gridOf j = if sized then j else min (gridLines j - 1) (unSp (fromIntegral j * cellPitch) `div'` unSp pitch)
       -- a table without a header row takes no grid line for it (golem-driver ADR 0031)
       headerLines = if null (stHeader t) then 0 else gridLines (stHeaderLines t)
-      heights = headerLines : map gridLines (stRowLines t)
-      rowLines = map gridLines (stRowLines t)
+      {- the spans of the rows of the header row and the body (root ADR 0636);
+      a region over rows whose lines its rows do not hold makes its last row
+      taller -}
+      rowSpans = case stSpans t of
+        [] -> []
+        ss -> if null (stHeader t) then [] : ss else ss
+      downRegions = [(ri, ci, cs, rs) | (ri, row) <- zip [0 :: Int ..] rowSpans, (ci, CellOrigin cs rs) <- zip [0 :: Int ..] row, rs >= 2]
+      heights = foldl extend (headerLines : map gridLines (stRowLines t)) downRegions
+      extend hs (ri, ci, _, rs) =
+        let need = gridLines (maybe 0 (length . scLines) (listToMaybe (drop ci (concat (take 1 (drop ri (stHeader t : stRows t)))))))
+            have = sum (take rs (drop ri hs))
+         in [if k == ri + rs - 1 then h + max 0 (need - have) else h | (k, h) <- zip [0 ..] hs]
+      rowLines = drop 1 heights
+      -- the body rows that a region over rows holds together, by their numbers of rows (root ADR 0636)
+      groups = rowGroups (length rowLines) [(ri - 1, rs) | (ri, _, _, rs) <- downRegions]
+      groupLines = map sum (groupInto groups rowLines)
+      groupFirsts = scanl (+) 1 groups
       -- the last grid line of each body row from the first line of the table (root ADR 0526)
-      rowEnds = [o + h - 1 | (o, h) <- zip (scanl (+) headerLines rowLines) rowLines]
-      tall = [row | (row, h) <- zip [1 :: Int ..] rowLines, h > capacity || headerLines > capacity || toInteger headerLines + toInteger h > retentionCapacity]
+      rowStarts = scanl (+) headerLines rowLines
+      rowEnds = [o + h - 1 | (o, h) <- zip rowStarts rowLines]
+      -- the rules inside the regions are left out (root ADR 0636)
+      hiddenDowns =
+        if null downRegions && all (all (== CellOrigin 1 1)) rowSpans
+          then []
+          else
+            [ [b | (ri, ci, cs, rs) <- regions, k `elem` [ri .. ri + rs - 1], b <- [ci .. ci + cs - 2]]
+            | line <- [0 .. sum heights - 1],
+              let k = length (takeWhile (<= line) (drop 1 (scanl (+) 0 heights)))
+            ]
+      hiddenAcross = if null downRegions then [] else [[(ci, ci + cs - 1) | (ri, ci, cs, rs) <- downRegions, i + 1 >= ri, i + 1 < ri + rs - 1] | i <- [0 .. length rowLines - 1]]
+      regions = [(ri, ci, cs, rs) | (ri, row) <- zip [0 :: Int ..] rowSpans, (ci, CellOrigin cs rs) <- zip [0 :: Int ..] row]
+      tall = [row | (row, h) <- zip groupFirsts groupLines, h > capacity || headerLines > capacity || toInteger headerLines + toInteger h > retentionCapacity]
       capN = ccSpan (tableCaptionOf fe u tbl)
       -- the row the caption is kept with: the first above, the last below; none when it is too tall itself
-      touching = if below then lastOf rowLines else take 1 rowLines
+      touching = if below then lastOf groupLines else take 1 groupLines
       lastOf xs = [last xs | not (null xs)]
       captionTall =
         [ diagnostic "G07116" Error (uSpan u) ("表のキャプションが、" <> (if below then "見出しの行と本体の最後の行" else "見出しの行と本体の最初の行") <> "とともに一つの段に収まりません")
@@ -1277,6 +1336,8 @@ numberTable fe u tbl r nb = case r of
           capN > capacity || (compKeepParts (stComposition (piStyle (feInput fe))) == KeepColumn && toInteger headerLines + sum (map toInteger touching) + toInteger capN > retentionCapacity)
         ]
   where
+    -- the rows written before the first body row: the header row, if any, and the rule row of a | table (root ADR 0637)
+    rowsBefore = (if null (tableHeader tbl) then 0 else 1) + (if tableRuleRow tbl then 1 else 0)
     nextId = nuNext nb
     fs = pgFontSize (feGeom fe)
     pitch = pgLinePitch (feGeom fe)
@@ -1297,7 +1358,30 @@ numberTable fe u tbl r nb = case r of
     layoutError = \case
       ColumnsTooWide mn avail -> diagnostic "G07041" Error (uSpan u) ("表の列の最小の幅の合計（" <> L.mmText mn <> "）が使える幅（" <> L.mmText avail <> "）に収まりません")
       WidthsTooWide total avail -> diagnostic "G07114" Error (uSpan u) ("表の列に指定した幅の合計（" <> L.mmText total <> "）が、列の間隔を除いた行長（" <> L.mmText avail <> "）を超えます")
+      -- the rows counted as written, the header row the first (root ADR 0637)
+      RegionTooNarrow row c -> diagnostic "G07163" Error (uSpan u) ("表の結合したセルが、またがる列の幅に収まりません（" <> T.pack (show (maybe 1 (\k -> k + 1 + rowsBefore) row)) <> " 行目の " <> T.pack (show (c + 1)) <> " 列目から）")
       ColumnTooNarrow c w mn -> diagnostic "G07115" Error (uSpan u) ("表の " <> T.pack (show (c + 1)) <> " 列目に指定した幅（" <> L.mmText w <> "）が、列のセルの最小の幅（" <> L.mmText mn <> "）より狭くなっています")
+
+{- | The numbers of the body rows held together, in order (root ADR 0636):
+from the number of rows and each region over rows, its first row from 0
+and its number of rows; a group runs on while a region in it reaches
+further.
+-}
+rowGroups :: Int -> [(Int, Int)] -> [Int]
+rowGroups n regions = go 0
+  where
+    go b
+      | b >= n = []
+      | otherwise = let e = reach b b in (e - b + 1) : go (e + 1)
+    reach s e =
+      let e' = maximum (e : [r + k - 1 | (r, k) <- regions, r >= s, r <= e])
+       in if e' == e then e else reach s e'
+
+-- | A list cut into parts of the lengths given.
+groupInto :: [Int] -> [a] -> [[a]]
+groupInto ns xs = case ns of
+  [] -> []
+  n : rest -> let (a, b) = splitAt n xs in a : groupInto rest b
 
 -- | Headings and table of contents entries by their lines (golem-driver ADR 0009); @fs@ is the font size of the grid.
 headingAndTocLines :: Sp -> ComposedUnits -> Int -> Int -> Unit -> Numbered -> Numbered
@@ -1322,6 +1406,7 @@ numberOther fe cu nb (i, u)
     Map.member (i + 1) (cuBesides cu) =
       nb -- included in the figure's side job
   | otherwise = case uKind u of
+      UHide width height -> numberHide fe u width height nb
       UFigure _ -> maybe nb (\placed -> numberFigure fe cu i u placed nb) (Map.lookup i (cuFigures cu))
       UGap n -> nb {nuFlow = nuFlow nb <> [FSpace n]}
       UCode {} -> maybe nb (\cb -> numberCode (pgLinePitch (feGeom fe)) u cb nb) (Map.lookup i (cuCodeBlocks cu))
@@ -1344,6 +1429,27 @@ numberOther fe cu nb (i, u)
       UHeldNeedLines {} -> nb
       UMaster k -> nb {nuFlow = nuFlow nb <> [FMaster k]}
       _ -> numberText fe (partsAround cu i u) u (cuSingles cu Map.! i) nb
+
+numberHide :: FlowEnv -> Unit -> Maybe AkiAmount -> AkiAmount -> Numbered -> Numbered
+numberHide fe u width height nb =
+  let geom = feGeom fe
+      measure = feMeasure fe
+      amount (AkiZw r) = L.zwToSp (lkSize (uLook u)) r
+      amount (AkiAbs x) = x
+      w = maybe measure amount width
+      h = amount height
+      ident = nuNext nb
+      pitch = pgLinePitch geom
+      rows = fromInteger ((unSp h + unSp pitch - 1) `div` unSp pitch)
+      -- The rectangle is painted directly. The empty content carries no image resource.
+      content = P.SvgFigure (P.Drawing (1, 1) [] [])
+      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
+   in nb
+        { nuNext = ident + 1,
+          nuFlow = nuFlow nb <> [FFigure ident h [] []],
+          nuFigures = Map.insert ident placed (nuFigures nb),
+          nuErrors = nuErrors nb <> [diagnostic "G07165" Error (uSpan u) "黒塗りの幅は段の幅以内の正の寸法で指定します" | w <= 0 || w > measure || h <= 0]
+        }
 
 {- | Numbers a figure; a wrapped figure with the lines beside it, and the
 rest of a paragraph cut short continues after it.
@@ -1377,10 +1483,9 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
               let (bs, set) = numberedLines fe nid (unitAt Map.! j) c (\k -> indentOf j off distance k + unitLineIndent fs (uKind (unitAt Map.! j)) k)
                   before = if gap > 0 && not (null bs) then Map.singleton nid gap else Map.empty
                in (nid + length (cLines c), boxAcc <> bs, Map.union setAcc set, Map.union gapAcc before)
+            -- a list item as any paragraph: G07028 (root ADR 0547)
             tooNarrow =
-              [ if null (uLists (unitAt Map.! j))
-                  then diagnostic "G07028" Error (uSpan (unitAt Map.! j)) "回り込む図版の脇で、字下げを引くと行が残りません"
-                  else listTooDeep (uSpan (unitAt Map.! j))
+              [ diagnostic "G07028" Error (uSpan (unitAt Map.! j)) "回り込む図版の脇で、字下げを引くと行が残りません"
               | (j, c, off, distance, _) <- parasAt,
                 any (\k -> if free && isJust (cActualIndents c) then lineTarget (cLines c !! k) <= 0 else feMeasure (forUnit fe (unitAt Map.! j)) - (if narrowed j off distance k then takes j off distance k else 0) - unitLineIndent fs (uKind (unitAt Map.! j)) k - unitEndIndent (uKind (unitAt Map.! j)) <= 0) [0 .. length (cLines c) - 1]
               ]
@@ -1416,7 +1521,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | pfSplit pf > 1 ->
         let parts = zip [nextId ..] [p {pfPart = (\fp -> fp {fprBase = nextId}) <$> pfPart p} | p <- figureParts (pgLinePitch (feGeom fe)) pf]
             flows = [FFigure j (fromIntegral (pfLines p) * pgLinePitch (feGeom fe)) (if j == nextId then unitLabel u else []) (if null (pfCaption p) then [] else fmarks) | (j, p) <- parts]
-         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb <> flows, nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
+         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb <> [FSplitFigure flows], nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
   _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
   where
     nextId = nuNext nb
@@ -1677,6 +1782,7 @@ buildFlow inp geom fonts images prev assumed = do
         _ -> False
       isFigure u = case uKind u of
         UFigure _ -> True
+        UHide {} -> True
         _ -> False
       isTable u = case uKind u of
         UTable {} -> True
@@ -1717,7 +1823,8 @@ numberComposedFlow inp geom fe units widths composed =
       codeErrors = concatMap cbErrors (Map.elems codeBlocks)
       dimensionalBetween st name = maybe False (isJust . psSpaceBetweenDim) (paraStyle st (Just name))
       internalSpacingErrors =
-        [ diagnostic "G03006" Error (uSpan u) "キャプション内部の space-between には整数行を指定してください"
+        -- a dimension the caption and the sidenote styles cannot take inside (G03144, root ADR 0547)
+        [ diagnostic "G03144" Error (uSpan u) "キャプション内部の space-between には整数行を指定してください"
         | (_, u) <- units,
           dimensionalBetween (uStyle u) "caption",
           case uKind u of
@@ -1726,7 +1833,7 @@ numberComposedFlow inp geom fe units widths composed =
             UCode _ code -> isJust (codeCaption code)
             _ -> False
         ]
-          <> [ diagnostic "G03006" Error sp "傍注内部の space-between には整数行を指定してください"
+          <> [ diagnostic "G03144" Error sp "傍注内部の space-between には整数行を指定してください"
              | (i, c) <- Map.toList singles <> [(i, c) | (i, (c, _)) <- Map.toList besides],
                Just u <- [Map.lookup i unitAt],
                dimensionalBetween (uStyle u) "sidenote",
@@ -2276,6 +2383,7 @@ destAnchors book units firsts figs headingSpans flow =
       FHeading {fhLines = lbs} -> concatMap ofBox lbs
       FDefTerm lbs -> concatMap ofBox lbs
       FFigure {ffId = fid, ffLabels = ls, ffMarks = ms} -> ofFigure fid ls ms
+      FSplitFigure parts -> concatMap ofFlow parts
       FWrapped {fwId = fid, fwLabels = ls, fwMarks = ms, fwBeside = lbs} -> ofFigure fid ls ms <> concatMap ofBox lbs
       FPageFigure {fpId = fid, fpLabels = ls, fpMarks = ms} -> ofFigure fid ls ms
       FContinued _ lbs -> concatMap ofBox lbs
@@ -2312,8 +2420,10 @@ inlinesReferToPage = any $ \case
   Kenten _ _ is -> inlinesReferToPage is
   Color _ _ is -> inlinesReferToPage is
   CharStyle _ _ is -> inlinesReferToPage is
-  OpenTypeFeatures _ _ is -> inlinesReferToPage is
+  OpenTypeFeatures _ _ _ is -> inlinesReferToPage is
   FontAxes _ _ _ is -> inlinesReferToPage is
+  FontFallback _ _ is -> inlinesReferToPage is
+  Outlined _ is -> inlinesReferToPage is
   Note _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
   Sidenote _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))
   Endnote _ _ _ nb -> inlinesReferToPage (concat (noteParagraphs nb))

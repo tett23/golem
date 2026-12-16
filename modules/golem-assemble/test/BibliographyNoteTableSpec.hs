@@ -93,7 +93,7 @@ tests =
             resolver occurrence _ _ = case ncoContext occurrence of
               NoteCitationContextInDocument {nccDocumentIndex = 0} -> Right (resolved a)
               NoteCitationContextInDocument {nccDocumentIndex = 1} -> Right (resolved b)
-              _ -> Left "document identity missing"
+              _ -> Left ("G02021", "document identity missing")
         diagnostics @?= []
         fmap (Map.map (\(_, _, pieces) -> citationText pieces)) (formatBibliographyNoteCitations style resolver (bookDocs book)) @?= Right (Map.fromList [(NoteCitationContextInDocument sp FootnoteChannel 1 0 0, "(A)"), (NoteCitationContextInDocument sp FootnoteChannel 1 0 1, "(B)")]),
       testCase "root ADR 0470 I5: identical items in one mark retain independent explicit item ordinals" $ withRecords $ \a _ -> do
@@ -122,14 +122,16 @@ tests =
             docs = [document [note FootnoteChannel 1 [Cite sp [citeItem "a"], Cite missingSpan [citeItem "missing"]]]]
             resolver _ _ item
               | citKey item == "a" = Right (resolved a)
-              | otherwise = Left "missing record"
-        formatBibliographyNoteCitations style resolver docs @?= Left (NoteCitationOccurrence (context FootnoteChannel 1 1) missingSpan [citeItem "missing"], "missing record")
+              | otherwise = Left ("G02021", "missing record")
+        formatBibliographyNoteCitations style resolver docs @?= Left (NoteCitationOccurrence (context FootnoteChannel 1 1) missingSpan [citeItem "missing"], ("G02021", "missing record"))
         let invalid = (resolved a) {bcrStyle = style {bsSubsequent = Just ["{first-note:circled}"]}, bcrUse = BibliographySubsequentCitation 60}
         case formatBibliographyNoteCitations style (\_ _ _ -> Right invalid) docs of
           Left (at, message) -> do
             at @?= NoteCitationOccurrence (context FootnoteChannel 1 0) sp [citeItem "a"]
-            assertBool "the existing formatter error is retained" (not (T.null message))
+            -- root ADR 0547 I2, I3: a first note its notation cannot write has the code of that cause
+            assertBool "the existing formatter error is retained" (not (T.null (snd message)))
+            fst message @?= "G03171"
           Right _ -> assertFailure "out-of-range direct notation must fail",
       testCase "root ADR 0470 I5: outside-note and raw ruby citations do not invoke the note resolver" $
-        formatBibliographyNoteCitations style (\_ _ _ -> Left "must not be called") [document [Cite sp [citeItem "a"], Ruby sp () (RubyAnnotation [Cite sp [citeItem "a"]] "a" Nothing defaultRubyOptions)]] @?= Right Map.empty
+        formatBibliographyNoteCitations style (\_ _ _ -> Left ("G02021", "must not be called")) [document [Cite sp [citeItem "a"], Ruby sp () (RubyAnnotation [Cite sp [citeItem "a"]] "a" Nothing defaultRubyOptions)]] @?= Right Map.empty
     ]

@@ -235,7 +235,7 @@ G07037 は、07 の区分（レイアウト）の空きの番号である。
 
 - [docs/markup.md](../markup.md)：ブロックコマンドの一覧に三つを加え、「改ページ」の節に、記法、置ける位置、意味、守れない指定を書く。
 - 仕様書の「改ページ」の節に、三つの印の規則と、HTML と EPUB の出力を書く。
-- [docs/diagnostics.md](../diagnostics.md) に G02070、G02071、G02072、G07037 の節を加え、「使っていない番号」の空きから G07037 を除く。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G02070、G02071、G02072、G07037 の節を加え、「使っていない番号」の空きから G07037 を除く。
 - [docs/roadmap.md](../roadmap.md) の「改ページの手での制御」の項目を消す。
 - 使い手のマニュアルの `manual/chapters/03-markup.gm` の改ページの節と `manual/appendices/a-markup.gm` のブロックコマンドの一覧に三つの記法を、`manual/appendices/e-errors.gm` に四つのコードを加える。`manual/appendices/f-indesign.gm` の対応の表に、「次の段落と連動」と `@no-page-break` の行を加える。`manual/appendices/h-roadmap.gm` から項目を消す。
 - [docs/adr/0017](0017-forced-page-breaks.md) のステータスの行に、「実装しないこと」の「改ページを禁じる指定」をこの ADR で扱ったことを、この ADR へのリンクで書き足す。

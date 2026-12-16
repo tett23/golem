@@ -41,7 +41,7 @@ data BibliographyCitationRecord d = BibliographyCitationRecord
 the use of each citation. This function keeps those choices with the item
 through sorting, then applies its literal affixes and the book's envelope.
 -}
-formatBibliographyCitationMark :: BibliographyStyle d -> [(CiteItem (), BibliographyCitationRecord d)] -> Either Text [CitePiece]
+formatBibliographyCitationMark :: BibliographyStyle d -> [(CiteItem (), BibliographyCitationRecord d)] -> Either BibliographyProblem [CitePiece]
 formatBibliographyCitationMark global input = do
   ordered <- case bsCitationSort global of
     Just "year" -> pure (sortOn citationYear input)
@@ -56,7 +56,7 @@ formatBibliographyCitationMark global input = do
       Just (DateParts year _ _) -> Just year
       _ -> Nothing
     citationAuthorYear pair@(_, value) = do
-      separator <- maybe (Left "names.author.part-delimiter がありません") Right (Map.lookup "author" (bsNames (bcrStyle value)) >>= bnPartDelimiter)
+      separator <- maybe (Left (missingItem "names.author.part-delimiter がありません")) Right (Map.lookup "author" (bsNames (bcrStyle value)) >>= bnPartDelimiter)
       -- The whole author list, as in the list's author key (root ADR 0488).
       let bibName = \case
             PersonalName family given -> Names.PersonalName family given
@@ -71,7 +71,7 @@ formatBibliographyCitationMark global input = do
 period meets the next literal's (root ADR 0487), in input order. The
 literal affixes and the envelope of the mark are not looked at.
 -}
-bibliographyCitationMarkDoubledPeriods :: [(CiteItem (), BibliographyCitationRecord d)] -> Either Text [(Text, Text)]
+bibliographyCitationMarkDoubledPeriods :: [(CiteItem (), BibliographyCitationRecord d)] -> Either BibliographyProblem [(Text, Text)]
 bibliographyCitationMarkDoubledPeriods = fmap concat . traverse doubled
   where
     doubled (item, value) = map (citKey item,) <$> bibliographyCitationDoubledPeriodsWithSuffix (citationForm item value) (bcrYearSuffix value) (bcrStyle value) (bcrNumber value) (citLocator item) (bcrRecord value)

@@ -141,6 +141,12 @@ jobs:
         if: needs.changes.outputs.build != 'false'
         with:
           node-version: lts/*
+      # qpdf and pdftotext of Poppler, which the tests of pdf-fonts.sh and
+      # pdf-text.sh need and skip without; jq is in the runner image. A
+      # stalled mirror fails it in 5 minutes, as in the build job
+      # (docs/adr/0009)
+      - name: qpdf and Poppler for the tests of the CI scripts
+        run: timeout -k 10 300 sh scripts/ci/apt-install.sh qpdf poppler-utils
       - name: Tests of the CI scripts (docs/adr/0009)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/ci/test.sh
@@ -602,10 +608,10 @@ jobs:
         run: |
           scripts/gen-parser.sh
           git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated.hs modules/golem-parser/test/StrippedGrammar.hs modules/golem-emet/src/Golem/Emet/Generated.hs modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-parser/test/MemoAllGrammar.hs
-      # the modules that embed VERSION in golem-driver and docs/diagnostics.md in
+      # the modules that embed VERSION in golem-driver and docs/diagnostics/*.md in
       # golem-evaluate in place of Template Haskell, on tests-rest-a (docs/adr/0203,
       # root ADR 0434, root ADR 0457)
-      - name: Generated modules match VERSION and docs/diagnostics.md
+      - name: Generated modules match VERSION and docs/diagnostics/
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           sh scripts/gen-embedded.sh
@@ -709,7 +715,7 @@ jobs:
           cache="$RUNNER_TEMP/epub-forms-cache"
           mkdir -p "$cache/golem/plugins"
           sha=$(sed -n 's/^sha256 = "\([0-9a-f]*\)"$/\1/p' plugins.lock)
-          cp "$GITHUB_WORKSPACE/plugins/wasm/glossary.wasm" "$cache/golem/plugins/$sha.wasm"
+          cp "$GITHUB_WORKSPACE/extensions/glossary.wasm" "$cache/golem/plugins/$sha.wasm"
           XDG_CACHE_HOME="$cache" "$(cabal list-bin -v0 golem)" build --target epub
           epubcheck build/epub/book.epub
       - name: The EPUB with math passes epubcheck (root ADR 0643)
@@ -1433,10 +1439,11 @@ jobs:
       # -j checks the files on every core of the runner (docs/adr/0037)
       - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
 
-  # The sample plugins and their helper crate (docs/adr/0106): the tests of
-  # the crates, and the committed plugins/wasm/*.wasm are the bytes the
-  # sources build with the toolchain of plugins/rust-toolchain.toml, which
-  # rustup installs on the first cargo there
+  # The sample plugins and their helper crate (docs/adr/0106, root ADR
+  # 0604): the tests of the crates, and the committed extensions/*.wasm are
+  # the bytes the sources build with the toolchain of
+  # extensions/rust-toolchain.toml, which rustup installs on the first cargo
+  # there
   plugins:
     needs: changes
     if: needs.changes.outputs.build == 'true'
@@ -1444,7 +1451,7 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: plugins
+        working-directory: extensions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

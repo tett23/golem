@@ -214,11 +214,11 @@ keyTests =
         -- a paragraph style is not a character style, nor the other way
         styleCodes "[character-styles.c]\n\n[paragraph-styles.a]\nnext-style = \"c\"\n" @?= ["G03013"]
         styleCodes "[paragraph-styles.a]\ninitial-style = \"body\"\n" @?= ["G03013"],
-      testCase "ADR 0374: a value of a wrong type or out of the values is an error at the key (G03006)" $ do
+      testCase "ADR 0374, root ADR 0547 I2: a value out of the values is G03006 at the key, a value of a wrong type G03142" $ do
         styleCodes "[paragraph-styles.a]\nopening-indent = \"full\"\n" @?= ["G03006"]
-        styleCodes "[paragraph-styles.a]\nopening-indent = 1\n" @?= ["G03006"]
-        styleCodes "[paragraph-styles.a]\nnext-style = 1\n" @?= ["G03006"]
-        styleCodes "[paragraph-styles.a]\ninitial-style = true\n" @?= ["G03006"],
+        styleCodes "[paragraph-styles.a]\nopening-indent = 1\n" @?= ["G03142"]
+        styleCodes "[paragraph-styles.a]\nnext-style = 1\n" @?= ["G03142"]
+        styleCodes "[paragraph-styles.a]\ninitial-style = true\n" @?= ["G03142"],
       testCase "ADR 0374: @style-def takes the keys with the same checks" $ do
         let s = styleOf "[character-styles.drop]\n"
         evalCodes s "@style-def paragraph a next-style=nope\n\n本文\n" @?= ["G03013"]

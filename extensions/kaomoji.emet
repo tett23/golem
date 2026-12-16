@@ -1,0 +1,28 @@
+import Golem.Inline
+
+-- 顔文字を崩さずに組むインライン命令（root ADR 0602）。
+-- 原稿では `@import functions/kaomoji.emet { kaomoji }` で取り込む。
+-- 本文を一塊のインライン（Inline.Unit）にして返す。塊の中では行を分けず、
+-- 分綴も和欧間のアキも入れず、和文と欧文の両方を一つのフォントの役割で組む。
+-- font を省くと本文の役割で組む。縦組みでは塊を横組みで組んで時計回りに
+-- 90 度回し、vertical=upright なら文字ごとの向きの規則に従う。alt は塊の
+-- 読みで、PDF の Span の /Alt と HTML の aria-label になる。
+-- >>> [kaomoji: (´・ω・`)]
+-- (´・ω・`)
+pub inline kaomoji :: (font :: String = "") -> (vertical :: String = "sideways") -> (alt :: String = "") -> Inlines -> Inlines
+kaomoji font vertical alt xs = unit font vertical alt (Inline.plain xs)
+
+-- 文字列の塊。空の本文は何も返さない。
+unit :: String -> String -> String -> String -> Inlines
+unit _ _ _ "" = []
+unit font vertical alt s = [Inline.Unit (optional font) Inline.UnitIdeograph (orientation vertical) (optional alt) s]
+
+-- 空の文字列は、書かなかったものとする。
+optional :: String -> Maybe String
+optional "" = Nothing
+optional s = Just s
+
+-- 縦組みでの向き。upright のほかは、塊を横に倒す。
+orientation :: String -> Inline.UnitVertical
+orientation "upright" = Inline.UnitUpright
+orientation _ = Inline.UnitSideways

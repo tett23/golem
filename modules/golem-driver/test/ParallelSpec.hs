@@ -5,7 +5,7 @@ The PDF pipeline composes paragraphs, figure captions and tables with
 (golem-driver ADR 0001 and 0002). The tests of the suites split from
 golem-driver-test (root ADR 0416) compare parallel and sequential builds
 on one capability, where the green threads never run at the same time
-and the foreign calls into HarfBuzz and FreeType never overlap.
+and the foreign calls into sofel never overlap.
 This suite is built with -threaded and -N (one capability per
 processor), so that the threads really run at once;
 its tests check what ADR 0001 requires of parallel runs: the output and the
@@ -116,7 +116,7 @@ parallelTests race =
             p === s
         ),
       testPropertyNamed
-        "a generated manuscript shaped by HarfBuzz gives the bytes and diagnostics of a sequential build"
+        "a generated manuscript shaped by sofel gives the bytes and diagnostics of a sequential build"
         "prop_parallelRealFontsMatchSequential"
         ( withTests (fromIntegral (8 * race)) . property $ do
             chapters <- forAll genChapters

@@ -1,6 +1,7 @@
 {- | The PDFs of Golem as Poppler reads them (docs/adr ADR 0232): the
-transparent pixels of the PNGs with tRNS rendered by pdftoppm, and the
-links of the pages listed by pdfinfo -url. Poppler is an executable CI
+transparent pixels of the PNGs with tRNS rendered by pdftoppm, the
+links of the pages listed by pdfinfo -url, and the marks of IPA rendered
+by pdftoppm and read back by pdftotext (root ADR 0597). Poppler is an executable CI
 runs, never linked to Golem; without it these are SKIP, failures with
 GOLEM_REQUIRE_EXTERNAL_TOOLS=1.
 -}
@@ -12,6 +13,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (isSpace)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
 import Golem.Driver
 import Golem.Length (Sp (..))
@@ -28,7 +30,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 
 popplerTests :: [TestTree]
-popplerTests = [trnsTest, linkTest]
+popplerTests = [trnsTest, linkTest, ipaInkTest, ipaTextTest]
 
 -- ------------------------------------------------------------------ pixels
 
@@ -159,3 +161,72 @@ linkTest = testCase "the link annotations as pdfinfo -url lists them: the URLs o
     -- the first two on the first page, the third after the fillers on the last
     (length listed, pageOf "https://example.com/a", pageOf "https://example.org/b?x=1", pageOf "https://example.com/c")
       @?= (3, ["1"], ["1"], [show pages])
+
+-- ------------------------------------------------------------------ IPA
+
+-- | A horizontal page whose Latin face is Andika (root ADR 0597).
+ipaStyle :: BS.ByteString
+ipaStyle = replaceIn "characters = 12" "characters = 30" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+
+ipaFiles :: IO [(FilePath, BS.ByteString)]
+ipaFiles = (\andika -> [("fonts/andika.ttf", andika)]) <$> BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+
+{- | The rows of the dark pixels of the first page as pdftoppm renders
+it at 600 dpi: the top, the bottom and how many there are.
+-}
+inkRows :: FilePath -> FilePath -> BS.ByteString -> IO (Int, Int, Int)
+inkRows pdftoppm tmp pdf = do
+  BS.writeFile (tmp </> "ipa.pdf") pdf
+  (code, out, err) <- readProcessWithExitCode pdftoppm ["-r", "600", "-f", "1", "-l", "1", "-singlefile", tmp </> "ipa.pdf", tmp </> "ipa"] ""
+  assertEqual (out <> err) ExitSuccess code
+  (w, _, px) <- maybe (assertFailure "not a PPM") pure . readPpm =<< BS.readFile (tmp </> "ipa.ppm")
+  let dark i = sum [fromIntegral (BS.index px (3 * i + k)) | k <- [0 .. 2]] < (384 :: Int)
+      rows = [i `div` w | i <- [0 .. BS.length px `div` 3 - 1], dark i]
+  case rows of
+    [] -> assertFailure "nothing is drawn"
+    _ -> pure (minimum rows, maximum rows, length rows)
+
+{- | I1, A1: each IPA sample rendered by pdftoppm against its bases alone:
+the marks above reach higher and those below lower, so the glyphs of the
+marks are drawn with their outlines where the font places them.
+-}
+ipaInkTest :: TestTree
+ipaInkTest = testCase "root ADR 0597 I1, A1: the marks above and below the IPA bases and the ties are drawn in pdftoppm" $ do
+  tool <- pdftoppmTool
+  forM_ tool $ \pdftoppm -> withSystemTempDirectory "golem-ipa" $ \tmp -> do
+    files <- ipaFiles
+    let rowsOf source = miniPdf realProvider False ipaStyle (source <> "\n") files >>= inkRows pdftoppm tmp
+        -- the sample, its bases, whether a mark is above and whether one is below
+        samples' =
+          [ ("ã", "a", True, False),
+            ("t̪", "t", False, True),
+            ("n̩", "n", False, True),
+            ("ã̰", "a", True, True),
+            ("ḁ̈", "a", True, True),
+            ("t͡ʃ", "tʃ", True, False),
+            ("t͜s", "ts", False, True)
+          ]
+    forM_ samples' $ \(sample, bases, above, below) -> do
+      (top, bottom, n) <- rowsOf sample
+      (top0, bottom0, n0) <- rowsOf bases
+      let what = T.unpack sample <> " against " <> T.unpack bases <> ": " <> show ((top, bottom, n), (top0, bottom0, n0))
+      assertBool ("more ink, " <> what) (n > n0)
+      assertBool ("a mark above, " <> what) (not above || top < top0)
+      assertBool ("a mark below, " <> what) (not below || bottom > bottom0)
+
+{- | I3, A3: the text pdftotext reads from IPA beside plain Latin: the
+words of the source with their marks in order and the spaces between
+them, the plain Latin as it is.
+-}
+ipaTextTest :: TestTree
+ipaTextTest = testCase "root ADR 0597 I3, A3: pdftotext reads IPA and the plain Latin beside it as the source, with the spaces" $ do
+  tool <- pdftotextTool
+  forM_ tool $ \pdftotext -> withSystemTempDirectory "golem-ipa-text" $ \tmp -> do
+    files <- ipaFiles
+    let source = "ˈkʰæ̃t͡ʃ kʷ a˥˧˩ t̪ n̩ ã̰ n̪̩ ḁ̈ t͜s\n\nthe cat sat\n"
+    pdf <- miniPdf realProvider False ipaStyle source files
+    BS.writeFile (tmp </> "ipa.pdf") pdf
+    (code, out, err) <- readProcessWithExitCode pdftotext ["-enc", "UTF-8", tmp </> "ipa.pdf", tmp </> "ipa.txt"] ""
+    assertEqual (out <> err) ExitSuccess code
+    text <- TE.decodeUtf8 <$> BS.readFile (tmp </> "ipa.txt")
+    filter (not . null) (map T.words (T.lines text)) @?= filter (not . null) (map T.words (T.lines source))

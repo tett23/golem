@@ -127,7 +127,7 @@ NumLitLoc(nl) ::= NumTok Sp(nl)
 数の直後に英字、数字、`_` を続けることはできない。
 負の数のリテラルはなく、式では単項の `-`、パターンでは `-` と数の並び（`APat`）で書く。
 
-### 文字列と文字のリテラル
+### 文字列、文字、Symbol のリテラル
 
 ```text
 StrTok ::= "\"" StrChar* StrClose
@@ -138,6 +138,9 @@ Escape ::= "\\" ["'\\nt]
 StrClose ::= "\""
            / &("\n" / !.) Never ^unclosed_string
 StrLitLoc(nl) ::= StrTok Sp(nl)
+SymbolTok ::= ":" StrTok
+            / ":" [a-zA-Z_] [a-zA-Z0-9_\-]*
+SymbolLitLoc(nl) ::= SymbolTok Sp(nl)
 CharTok ::= "'" (Escape / !['\\\n] .) CharClose
 CharClose ::= "'"
             / &("\n" / !.) Never ^unclosed_char
@@ -148,7 +151,7 @@ Never ::= !. .
 文字列は `"` で囲み、改行を含められない。
 文字は `'` で囲んだ一字かエスケープ一つである。
 エスケープは `\"`、`\'`、`\\`、`\n`、`\t`、`\u{16 進数}` に限る。
-`\u{...}` の値が Unicode のスカラー値でなければ（サロゲートか U+10FFFF を超える値）、文法の後の検査で E01100 とする。
+`\u{...}` の値が Unicode のスカラー値でなければ（サロゲートか U+10FFFF を超える値）、文法の後の検査で E01104 とする（[root ADR 0547](../adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 閉じる `"` か `'` がないまま行かファイルが終われば、E01101 とする。
 
 `Never` は決して成功しない規則で、`^label` と組んで、その位置で解析を止める（「誤りのラベル」の節）。
@@ -264,14 +267,22 @@ Emet に文（statement）はなく、関数の本体は一つの式である。
 
 ```text
 Import ::= KS<"import">(False) StrLitLoc(False)
+         / KS<"import">(False) ModNameLoc
+ModNameLoc ::= ModName Sp(False)
+ModName ::= [A-Z] IdChar* ("." [A-Z] IdChar*)* !IdChar !"."
 ```
 
+`import` の後には、文字列のパスか、大文字で始まる語を `.` でつないだモジュールの名前を書く（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 `import "パス"` は、ほかの `.emet` の公開された名前を、名前空間を付けずに取り込む。
 パスはプロジェクトのルートからの相対パスである。
+`import Golem.Inline` は、Golem のライブラリのモジュールを取り込み、その名前を最後の語で修飾して使えるようにする（`Inline.text`）。
+文法はどの大文字の名前も読み、Golem のライブラリのモジュールでない名前は検査器が E02100 にする。
+小文字で始まる語（`import golem.inline`）は、どちらの選択肢にも一致せず、構文の誤り（E01100）になる。
 文法は `import` を最上位のどこに置いても読む。
 `as` を付けた取り込みはない。
 
 ```haskell
+import Golem.Inline
 import "functions/numbers.emet"
 ```
 
@@ -373,7 +384,7 @@ sign n
 
 文法は等式とガードの後ろに `where` をいくつでも読むが、検査が位置を限る（E01103、次の節）。
 同じ関数の等式は続けて書く（E02107）。
-等式の引数の数はどれも同じで、シグネチャの矢印の数を超えない（E02106）。
+等式の引数の数はどれも同じで（E02106）、シグネチャの矢印の数を超えない（E02115）。
 ガードの並びの最後は `otherwise` でなければならない（E03102）。
 
 ### where
@@ -439,8 +450,8 @@ DefaultOpt ::= EqS Expr(True)
 
 `(名前 :: 型 = 既定の値)` は、`.gm` から呼ぶ関数のキーワード引数である（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
 名前は識別子か文字列（`("font-size" :: Rat = 10)`）である。
-既定の値は式の文法で読み、リテラルかどうかは後で検査する（E06103）。
-既定の値を省いた形（`(tax :: Bool)`）も文法としては読み、E06103 とする。
+既定の値は式の文法で読み、リテラルかどうかは後で検査する（E06110）。
+既定の値を省いた形（`(tax :: Bool)`）も文法としては読み、E06110 とする。
 型の上では、括弧で囲んだ型と同じ一つの引数である。
 
 ### 要求の列
@@ -476,7 +487,7 @@ apply f s = f s
 ```
 
 文法は、種類の名前と文字列の数を限らない。
-v1 の種類は `file` だけで、ほかの種類は E05100、文字列が一つでない `file` は E02101 である。
+v1 の種類は `file` だけで、ほかの種類は E05100、文字列が一つでない `file` は E02114 である。
 種類のない列（`<>`）も文法としては読む。
 
 ## パターン
@@ -652,7 +663,8 @@ grade n = n >= 80 ? "優" : n >= 60 ? "可" : "不可"
 ### 関数の適用と項
 
 ```text
-App(nl) ::= Atom(nl) Atom(nl)*
+App(nl) ::= SymbolLitLoc(nl)
+          / Atom(nl) Atom(nl)*
 Atom(nl) ::= OpenParenS Expr(True) (CommaS Expr(True))* CloseParenS(nl)
            / OpenBracketS CommaList<Expr(True)> CloseBracketS(nl)
            / NumLitLoc(nl)
@@ -666,6 +678,8 @@ FieldExpr ::= VarNameLoc(True) EqS Expr(True)
 ```
 
 関数の適用は、項を空白で区切って並べる。
+Symbol のリテラルは `:accent` や `:"見出し"` と書く。
+関数の引数に渡すときは `f (:accent)` のように括弧で囲む。
 項は、括弧の式、組、リスト、リテラル、名前、レコード、コンストラクタである。
 括弧の中に式を二つ以上並べると組になる。
 空の組（`()`）はない。
@@ -713,18 +727,19 @@ before = shift (-1)
 ## 文法の後の検査
 
 文法が読んでも、次の検査が誤りにするものがある。
-コードの意味と直し方は [docs/diagnostics.md](../diagnostics.md) にある。
+コードの意味と直し方は [docs/diagnostics/](../diagnostics/diagnostics.md) の文書（Emet のコードは `e01.md` から `e07.md`）にある。
 
 | 検査 | diagnostic |
 | --- | --- |
-| `\u{...}` がスカラー値でない | E01100 |
+| `\u{...}` がスカラー値でない | E01104 |
 | `where` の位置（「where」の節） | E01103 |
 | シグネチャのない最上位の関数 | E02102 |
-| 等式の引数の数がそろわないか、矢印の数を超える | E02106 |
+| 等式の引数の数がそろわない | E02106 |
+| 等式の引数の数が矢印の数を超える | E02115 |
 | 同じ関数の等式のあいだに、ほかの宣言がある | E02107 |
 | ガードの並びの最後が `otherwise` でない | E03102 |
 | 一覧にない要求の種類 | E05100 |
-| `.gm` から使う関数の宣言（名前、引数の並び、キーワード引数、可変長引数） | E06100 から E06106 |
+| `.gm` から使う関数の宣言（名前、引数の並び、キーワード引数、可変長引数） | E06100 から E06111 |
 
 ## .gm からの呼び出し
 

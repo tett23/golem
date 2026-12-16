@@ -1,5 +1,10 @@
 # 構文と Emet の diagnostic の改番案
 
+この案は使わない。
+2026-12-08 のレビューで、[root ADR 0547 の対応表](2026-12-08-adr-0547-diagnostic-split-table.md) がこの案を置き換えると決めた。
+番号は、その表のものが正である。
+この文書は、コミット済みの ADR（[root ADR 0610](../adr/0610-emet-book-filters-over-the-whole-document.md)、[root ADR 0611](../adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)、[root ADR 0613](../adr/0613-keyword-arguments-in-expression-calls.md)）が引いているので消さずに残す。
+
 [root ADR 0547](../adr/0547-split-audited-diagnostics-by-cause-before-v1.md) に従い、[監査の候補](../audits/2026-11-17-diagnostic-cause-audit.md#候補) のうち、構文の E01、G01 と、Emet の型と公開宣言の E02、E06 の割り当てをレビューに出す。
 
 E01 と G01 は別に割り当てる。
@@ -22,6 +27,8 @@ E01 は E01100 から E01104、G01 は G01100 から G01102 までが割り当�
 ## Emet の型と要求
 
 E02100 から E02109 は割り当て済みである。
+[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md) の実装が、E02110 を「Golem のライブラリのモジュールを取り込まずに使った」に割り当てた。
+下の表の E02110 から E02114 の番号案は、0547 を実装するときに、この割り当てと重ならないように決め直す。
 要求の列の形も、発生する検査の段に合わせて E02 に置く。
 
 | 旧番号 | 原因 | 番号案 | 根拠 | 再現テスト |

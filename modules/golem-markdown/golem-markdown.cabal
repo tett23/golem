@@ -1,7 +1,7 @@
 cabal-version:      3.0
 name:               golem-markdown
 version:            0.1.0
-synopsis:           CommonMark and GFM parsing for Golem
+synopsis:           Markdown output and import for Golem
 license:            MIT
 author:             tett23
 maintainer:         tett23@gmail.com
@@ -15,13 +15,23 @@ common warnings
 library
   import:           warnings
   hs-source-dirs:   src
-  exposed-modules:  Golem.Markdown.Parse
-                    Golem.Markdown.Tree
-  other-modules:    Golem.Markdown.Entities
+  exposed-modules:  Golem.Markdown
+                    Golem.Markdown.Entities
+                    Golem.Markdown.Import
                     Golem.Markdown.Inline
+                    Golem.Markdown.Parse
+                    Golem.Markdown.Tree
   build-depends:
     , base          >=4.20 && <4.21
+    , bytestring    >=0.11 && <0.13
     , containers    >=0.6  && <0.8
+    , filepath      >=1.4  && <1.6
+    , golem-assemble
+    , golem-bibliography
+    , golem-doc
+    , golem-numerals
+    , golem-syntax
+    , golem-unicode
     , text          >=2.0  && <2.2
   default-language: GHC2021
 
@@ -30,8 +40,21 @@ test-suite golem-markdown-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
+  other-modules:
+    Html
+    SpecExamples
   build-depends:
     , base
+    , bytestring
+    , containers
+    , golem-assemble
+    , golem-doc
     , golem-markdown
+    , golem-syntax
+    , golem-test-support
+    , hedgehog       >=1.4 && <1.6
+    , tasty          >=1.4 && <1.6
+    , tasty-hedgehog >=1.4 && <1.5
+    , tasty-hunit    >=0.10 && <0.11
     , text
   default-language: GHC2021

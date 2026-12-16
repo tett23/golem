@@ -167,7 +167,7 @@ fixture は、インラインのコマンド、ブロックコマンド、`File.
 
 - [docs/specifications.md](../specifications.md)：「関数」の節を足し、プラグインとの立ち位置の違いと、手数と深さの上限を書く。モジュールの図に golem-gmx を足す。
 - [docs/markup.md](../markup.md)：上の「立場の変更」の書き換えと、関数のコマンドの呼び方。
-- [docs/diagnostics.md](../diagnostics.md)：上 2 桁 `10` の段階と、三つの ADR のコードの節。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md)：上 2 桁 `10` の段階と、三つの ADR のコードの節。
 - [docs/roadmap.md](../roadmap.md)：「`.gm` の中の関数の宣言」の項目を消す。
 
 ## 実装しないこと

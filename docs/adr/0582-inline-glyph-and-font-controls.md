@@ -1,6 +1,6 @@
 # ADR 0582: インライン命令で字形とフォントの機能を指定する
 
-Status: accepted
+Status: superseded [{"part":"実装すること の 異体字セレクタと CID における Web の出力","by":["docs/adr/0587-select-fonts-by-output-embedding-permissions.md"],"kind":"replace"}]
 
 ## 文脈
 

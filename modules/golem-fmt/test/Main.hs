@@ -12,6 +12,7 @@ import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
+import MigrateSpec (migrateTests, oldNotations)
 import Peg.Grammar qualified as Grammar
 import Peg.Grammar.Parser (parseGrammar)
 import Test.Tasty
@@ -20,17 +21,7 @@ import Test.Tasty.HUnit
 import Test.Tasty.Hedgehog (testProperty)
 
 main :: IO ()
-main = defaultMain tests
-
--- | Formats a source of a project whose plugins override no command.
-format :: Text -> FormatResult
-format = formatWithOptions defaultParserOptions [] []
-
-formatWith :: [Text] -> Text -> FormatResult
-formatWith overridden = formatWithOptions defaultParserOptions overridden []
-
-formatWithOverrides :: [Text] -> [Text] -> Text -> FormatResult
-formatWithOverrides = formatWithOptions defaultParserOptions
+main = defaultMain (testGroup "golem-fmt" [tests, migrateTests])
 
 astFingerprintWith :: (Char -> Bool) -> Text -> Text
 astFingerprintWith = astFingerprintWithOpts defaultParserOptions
@@ -102,7 +93,7 @@ spaces :: Gen Text
 spaces = Gen.element ["", " ", "  ", "   "]
 
 word :: Gen Text
-word = Gen.element ["語", "word", "漢字", "\\a", "\\[", "x", "日本語の文", "##36##", "\\##1##"]
+word = Gen.element ["語", "word", "漢字", "\\a", "\\[", "x", "日本語の文", "a##36##", "\\##1##"]
 
 inline :: Gen Text
 inline =
@@ -209,58 +200,20 @@ tests =
         let source = "前。\n\n\n@style   resume-rule\n@path   d=\"M 20 40 L 190 40\"   unit=mm\n"
         formatted source @?= "前。\n\n@style resume-rule\n@path d=\"M 20 40 L 190 40\" unit=mm\n"
         formatted (formatted source) @?= formatted source,
-      testCase "root ADR 0542 I2, I3: only a sole built-in table style is migrated" $ do
-        formatted "@table-style grid\n| a |\n|---|\n| b |\n" @?= "@style grid\n| a |\n|---|\n| b |\n"
-        formatted "@table-style grid\n@table t.csv\n" @?= "@style grid\n@table t.csv\n"
-        formatted "@table-style grid\n本文。\n" @?= "@table-style grid\n本文。\n"
-        case format "@style body\n@table-style grid\n| a |\n|---|\n| b |\n" of
-          Unformattable ds -> map diagCode ds @?= [DiagnosticCode "G02012"]
-          Formatted t -> assertFailure (T.unpack t)
-        case formatWithOverrides [] ["table-style"] "@table-style grid\n@table t.csv\n" of
-          Formatted t -> t @?= "@table-style grid\n@table t.csv\n"
-          Unformattable ds -> assertFailure (show ds),
-      testCase "root ADR 0511 I9: the old notation of ruby is written as rubies of one reading" $ do
-        formatted "[ruby: 東/京|とう/きょう]\n" @?= "[ruby とう: 東][ruby きょう: 京]\n"
-        formatted "[ruby side=both: 東/京|とう/きょう|Tō/kyō]\n" @?= "[ruby とう other=Tō: 東][ruby きょう other=kyō: 京]\n"
-        formatted "[ruby: お/父/さん|/とう/]\n" @?= "お[ruby とう: 父]さん\n"
-        formatted "[ruby: 五月雨|さみだれ]\n" @?= "[ruby さみだれ: 五月雨]\n"
-        formatted "[ruby: 漢字|]\n" @?= "[ruby \"\": 漢字]\n"
-        formatted "[ruby side=after size=0.5zw: 東/京|とう/きょう]\n" @?= "[ruby とう side=after size=0.5zw: 東][ruby きょう side=after size=0.5zw: 京]\n"
-        formatted "[ruby: 東|[kenten: とう]]\n" @?= "[ruby [kenten: とう]: 東]\n"
-        formatted "[ruby: 東京タワー|Tokyo Tower]\n" @?= "[ruby \"Tokyo Tower\": 東京タワー]\n"
-        formatted "[ruby: 字|\"か\\\\な\"]\n" @?= "[ruby \"\\\"か\\\\な\\\"\": 字]\n"
-        formatted "[ruby: a\\/b|えー]\n" @?= "[ruby えー: a\\/b]\n"
-        formatted "[ruby: [bold: 東]/京|とう/きょう]\n" @?= "[ruby とう: [bold: 東]][ruby きょう: 京]\n"
-        formatted "前[strong: [ruby: 東/京|とう/きょう]]後\n" @?= "前[strong: [ruby とう: 東][ruby きょう: 京]]後\n",
-      testCase "root ADR 0544 I2: the formatter preserves literal and already migrated index terms" $ do
-        formatted "[index reading=くみはん/わぶん: 組版/和文]\n" @?= "[index reading=くみはん/わぶん: 組版/和文]\n"
-        formatted "[index reading=えー: a\\/b]\n" @?= "[index reading=えー: a/b]\n"
-        formatted "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n" @?= "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n"
-        formatted "@import f.emet { index }\n\n[index reading=えー: a\\/b]\n" @?= "@import f.emet { index }\n\n[index reading=えー: a\\/b]\n",
-      testCase "root ADR 0511 I9: what the old evaluation rejected, a comment, or an overridden name is left alone" $ do
+      testCase "root ADR 0657 I3: golem fmt keeps the AST of every old notation the rules of golem migrate rewrite" $
         mapM_
-          (\src -> formatted src @?= src)
-          [ "[ruby: 東/京 | とう]\n",
-            "[ruby: 東 | と/う]\n",
-            "[ruby: 東 | [bold: とう]]\n",
-            "[ruby: 東 | と[kenten: う]]\n",
-            "[ruby: [ruby: a | b] | c]\n",
-            "[ruby: 東[fill] | とう]\n",
-            "[ruby: 東 %%注%%/京 | とう/きょう]\n",
-            "[ruby side=both: 東 | とう | ]\n",
-            "[index reading=あ/い/う: a/b/c]\n",
-            "@import f.emet { ruby }\n\n[ruby: 東/京 | とう/きょう]\n"
-          ]
-        case formatWith ["ruby"] "[ruby: 東/京 | とう/きょう]\n" of
-          Formatted t -> t @?= "[ruby: 東/京 | とう/きょう]\n"
-          Unformattable ds -> assertFailure (show ds),
-      testCase "root ADR 0511 I9: the rewriting is idempotent" $
-        mapM_ (\src -> formatted (formatted src) @?= formatted src) ["[ruby: 東/京|とう/きょう]\n", "[index reading=くみはん/わぶん: 組版/和文]\n", "[ruby: お/父/さん|/とう/]\n"],
-      testCase "root ADR 0451 I5: the form without * is written with * as" $ do
-        formatted "@import common/values.gm as v\n\n[= v.price]\n" @?= "@import common/values.gm * as v\n\n[= v.price]\n"
-        formatted "@import   \"a b.gm\"   as   v\n" @?= "@import \"a b.gm\" * as v\n"
-        formatted "@label x\n@import f.emet as f\n" @?= "@label x\n@import f.emet * as f\n"
-        formatted "@import f.emet * as f\n" @?= "@import f.emet * as f\n",
+          ( \src -> case format src of
+              Formatted r -> assertEqual (T.unpack src) (astFingerprintWith removableEscape (preprocess src)) (astFingerprintWith removableEscape r)
+              Unformattable ds -> assertFailure (show (src, ds))
+          )
+          [src | src <- oldNotations, not (T.isInfixOf "{a" src || T.isInfixOf "{  " src)],
+      testCase "root ADR 0657 I3: golem fmt leaves the old notations as they are" $ do
+        formatted "[ruby: 東/京 | とう/きょう]\n" @?= "[ruby: 東/京 | とう/きょう]\n"
+        formatted "@import common/values.gm as v\n" @?= "@import common/values.gm as v\n"
+        formatted "@import f.emet { total as total }\n" @?= "@import f.emet { total as total }\n"
+        formatted "@table-style grid\n| a |\n|---|\n| b |\n" @?= "@table-style grid\n| a |\n|---|\n| b |\n"
+        formatted "@style body\n@table-style grid\n| a |\n|---|\n| b |\n" @?= "@style body\n@table-style grid\n| a |\n|---|\n| b |\n"
+        formatted "[index reading=えー: a\\/b]\n" @?= "[index reading=えー: a\\/b]\n",
       testCase "root ADR 0451 I6: a list of names is written { a, b }" $ do
         formatted "@import f.emet {a,b}\n" @?= "@import f.emet { a, b }\n"
         formatted "@import f.emet {  a ,b   }\n" @?= "@import f.emet { a, b }\n"
@@ -271,15 +224,13 @@ tests =
         formatted "@import f.emet {}\n" @?= "@import f.emet {}\n"
         formatted "@import f.emet as\n" @?= "@import f.emet as\n"
         formatted "@import f.emet %%注%% as f\n" @?= "@import f.emet %%注%% as f\n",
-      testCase "root ADR 0451 I5: formatting the imports is idempotent" $
-        mapM_ (\src -> formatted (formatted src) @?= formatted src) ["@import a.gm as v\n", "@import f.emet {a,b}\n", "@import \"x.gm\"  as  w\n\n@import f.emet{ c }\n"],
-      testCase "root ADR 0458 I6: an item with an alias is written a as b" $ do
+      testCase "root ADR 0451 I6: formatting the imports is idempotent" $
+        mapM_ (\src -> formatted (formatted src) @?= formatted src) ["@import a.gm * as v\n", "@import f.emet {a,b}\n", "@import \"x.gm\"  *  as  w\n\n@import f.emet{ c }\n"],
+      testCase "root ADR 0458 I6: an item with an alias is written a as b, an alias of its own name kept" $ do
         formatted "@import f.emet {a as b}\n" @?= "@import f.emet { a as b }\n"
         formatted "@import f.emet {  a   as   b ,c,d as e}\n" @?= "@import f.emet { a as b, c, d as e }\n"
-        formatted "@import f.emet { as as b, c as as }\n" @?= "@import f.emet { as as b, c as as }\n",
-      testCase "root ADR 0458 I6: an alias written as the original name is dropped" $ do
-        formatted "@import f.emet { total as total }\n" @?= "@import f.emet { total }\n"
-        formatted "@import f.emet { as as as, a }\n" @?= "@import f.emet { as, a }\n",
+        formatted "@import f.emet { as as b, c as as }\n" @?= "@import f.emet { as as b, c as as }\n"
+        formatted "@import f.emet {x as x,y}\n" @?= "@import f.emet { x as x, y }\n",
       testCase "root ADR 0458 I6: a malformed list with as is left alone" $
         mapM_ (\src -> formatted src @?= src) ["@import f.emet { a as }\n", "@import f.emet { a as b as c }\n", "@import f.emet { as as }\n"],
       testCase "root ADR 0458 I6: formatting the aliases is idempotent" $
@@ -344,12 +295,7 @@ tests =
         case format "[strong: a\n" of
           Unformattable ds -> assertBool "diagnostics" (not (null ds))
           Formatted r -> assertFailure ("formatted: " <> show r),
-      -- golem-parser ADR 0011
-      testCase "##36## and [number-text 36] are kept; the escape of \\##1## stays" $ do
-        formatted "##36##\n" @?= "##36##\n"
-        formatted "[number-text 36]\n" @?= "[number-text 36]\n"
-        formatted "\\##1##\n" @?= "\\##1##\n",
-      testCase "golem-parser ADR 0014 I5: styled shorthands and explicit commands retain their own spelling (root ADR 0495 I3)" $
+      testCase "root ADR 0603 I1: ##…## is text that formatting keeps; the escape of \\##1## stays" $
         mapM_
           ( \source -> do
               assertBool ("formattable: " <> show source) (isFormatted (format source))
@@ -357,37 +303,17 @@ tests =
               once @?= source
               astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
               formatted once @?= once
-              formatted (formatted once) @?= once
           )
-          [ "##0:tcy####47:kanji####804:kanji-digits##\n",
-            "##23:custom## [number-text 23 style=custom]\n",
-            "##23:future9-style##\n",
+          [ "a##36## [number-text 36]\n",
+            "a##0:tcy####47:kanji####804:kanji-digits##\n",
             "# 第##47:kanji##章\n\n本文##23:tcy##。\n",
-            "| ##47:tcy## | [number-text 47 style=tcy] |\n|---|---|\n| ##804:kanji-digits## | ##23:kanji## |\n"
-          ],
-      testCase "golem-parser ADR 0014 I3, I5: code and escaped styled shorthands survive repeated formatting (root ADR 0495 I3)" $
-        mapM_
-          ( \source -> do
-              assertBool ("formattable: " <> show source) (isFormatted (format source))
-              let once = formatted source
-              once @?= source
-              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
-              formatted once @?= once
-          )
-          [ "[code: ##47:tcy##]\n",
+            "| ##47:tcy## | [number-text 47 style=tcy] |\n|---|---|\n| ##804:kanji-digits## | ##23:kanji## |\n",
+            "[code: ##47:tcy##]\n",
             "```\n##47:tcy##\n##804:kanji-digits##\n```\n",
-            "\\##47:tcy##\n"
+            "\\##1##\n",
+            "\\##47:tcy##\n",
+            "a##047:tcy## ##47:## ##47:Tcy## ##47:tcy\n"
           ],
-      testCase "golem-parser ADR 0014 I4, I5: formatting retains malformed bodies for evaluation diagnostics (root ADR 0495 I3)" $
-        mapM_
-          ( \source -> do
-              assertBool ("formattable: " <> show source) (isFormatted (format source))
-              let once = formatted source
-              once @?= source
-              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
-              formatted once @?= once
-          )
-          ["##047:tcy##\n", "##47:##\n", "##47::tcy##\n", "##47: tcy##\n", "##47:Tcy##\n", "##47:tcy\n"],
       -- golem-parser ADR 0013
       testCase "**[...] after a keyword argument is formatted" $
         case format "[f k=v **[h]]\n" of
@@ -434,10 +360,10 @@ tests =
       tableTests,
       grammarRoundTrips,
       testCase "root ADR 0703 I1, I2: formatter honors ParserOptions math setting" $ do
-        case formatWithOptions (ParserOptions True) [] [] "式 $x$ と \\$5\n" of
+        case formatWithOptions (ParserOptions True) "式 $x$ と \\$5\n" of
           Formatted out -> out @?= "式 $x$ と \\$5\n"
           Unformattable ds -> assertFailure (show ds)
-        case formatWithOptions (ParserOptions True) [] [] "閉じない $x\n" of
+        case formatWithOptions (ParserOptions True) "閉じない $x\n" of
           Unformattable _ -> pure ()
           Formatted out -> assertFailure ("expected unformattable, got: " <> T.unpack out)
     ]

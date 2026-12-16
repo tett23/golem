@@ -27,6 +27,15 @@ based-on = "print"
 # [ink-coverage]
 # severity = "warning"
 # max = 350
+#
+# [page-image-color-space]
+# severity = "warning"
+#
+# [page-rgb-paint]
+# severity = "warning"
+#
+# [transparency]
+# severity = "off"
 
 # If your printer wants the pages in multiples of a signature, take the # off the lines below (off in print).
 # [page-count]

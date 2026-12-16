@@ -1,7 +1,7 @@
-@style title
+@style :title
 小さなビルドツール
 
-@style signature
+@style :signature
 Golem プロジェクト
 
 @page-break

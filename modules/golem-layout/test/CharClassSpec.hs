@@ -6,7 +6,7 @@ characters golem-layout ADR 0049 added are in it).
 -}
 module CharClassSpec (charClassTests) where
 
-import Data.Char (chr)
+import Data.Char (GeneralCategory (..), chr, generalCategory)
 import Data.Text (Text)
 import Golem.Unicode.CharClass
 import Test.Tasty
@@ -35,6 +35,13 @@ charClassTests =
         [c | c <- points, isHyphenCharacter c /= refIsHyphen c] @?= [],
       testCase "the boundaries: examples of each class" $
         map charClass "「」‐？・。、—々ーぁ\x3000あ亜A" @?= [Opening, Closing, Hyphen, Dividing, MiddleDot, FullStop, Comma, Inseparable, Iteration, ProlongedSound, SmallKana, IdeographicSpace, Kana, Ideograph, Western],
+      testCase "root ADR 0601 I1: charClass c == Phonetic exactly when c is in the ranges of the ADR, on every code point" $
+        mismatches (\c -> (charClass c == Phonetic) == refIsPhonetic c) @?= [],
+      testCase "root ADR 0601 I1: the boundaries of the table of the ADR" $
+        map charClass "\x0283z\x0233\x02B0\x02D8" @?= [Phonetic, Western, Western, Phonetic, Ideograph],
+      testCase "root ADR 0601 I1: the ends of the ranges of Phonetic and their neighbours" $
+        map charClass "\x024F\x0250\x02AF\x02E5\x02E9\x02EA\x02FF\x0300\x1CFF\x1D00\x1D2C\x1DBF\x1DC0"
+          @?= [Western, Phonetic, Phonetic, Phonetic, Phonetic, Ideograph, Ideograph, Ideograph, Ideograph, Phonetic, Phonetic, Phonetic, Ideograph],
       testCase "dualCharacters is still the list of the characters of both scripts" $
         filter isDualCharacter dualCharacters @?= dualCharacters
     ]
@@ -72,7 +79,9 @@ refLists =
     "—…",
     "‘’“”—‐‑–",
     "-‐‑–—",
-    [chr 0x3041, chr 0x309F, chr 0x30A0, chr 0x30FF, chr 0x00A0, chr 0x024F, chr 0x0370, chr 0x04FF]
+    [chr 0x3041, chr 0x309F, chr 0x30A0, chr 0x30FF, chr 0x00A0, chr 0x024F, chr 0x0370, chr 0x04FF],
+    -- the ranges of Phonetic (root ADR 0601)
+    [chr 0x0250, chr 0x02AF, chr 0x02B0, chr 0x02FF, chr 0x02E5, chr 0x02E9, chr 0x1D00, chr 0x1DBF]
   ]
 
 -- the reference: Golem.Layout.CharClass before docs/adr/0250
@@ -92,10 +101,20 @@ refCharClass c
   | c `elem` ("ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ" :: String) = SmallKana
   | c == '\x3000' = IdeographicSpace
   | (c >= '\x3041' && c <= '\x309F') || (c >= '\x30A0' && c <= '\x30FF') = Kana
+  -- IPA, a class of its own (root ADR 0601)
+  | refIsPhonetic c = Phonetic
   | isAsciiRef c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
   | otherwise = Ideograph
   where
     isAsciiRef x = x < '\x80'
+
+-- | The characters of Phonetic (root ADR 0601), as the ADR lists them.
+refIsPhonetic :: Char -> Bool
+refIsPhonetic c =
+  (c >= '\x0250' && c <= '\x02AF')
+    || (c >= '\x02B0' && c <= '\x02FF' && generalCategory c == ModifierLetter)
+    || (c >= '\x02E5' && c <= '\x02E9')
+    || (c >= '\x1D00' && c <= '\x1DBF' && generalCategory c `elem` [UppercaseLetter, LowercaseLetter, TitlecaseLetter, ModifierLetter, OtherLetter])
 
 refIsDualCharacter :: Char -> Bool
 refIsDualCharacter c = c `elem` ("‘’“”«»‹›—–‐‑…" :: String)

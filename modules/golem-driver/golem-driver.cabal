@@ -11,10 +11,10 @@ build-type:         Simple
 -- scripts/gen-embedded.sh generates (docs/adr/0203): the version of Golem
 -- (docs/adr/0004), a symbolic link to VERSION at the root of the
 -- repository, and the explanations of the diagnostic codes (golem-cli ADR
--- 0005), a symbolic link to docs/diagnostics.md
+-- 0005), a symbolic link to docs/diagnostics/
 extra-source-files:
   VERSION
-  diagnostics.md
+  diagnostics/*.md
 
 -- plugins (docs/adr/0199, root ADR 0434): golem new, Golem.Driver.New of
 -- src-plugins/. The plugins themselves are those of golem-evaluate, which
@@ -52,7 +52,9 @@ library
                     Golem.Driver.Svg
                     Golem.Driver.Version
                     Golem.Driver.Version.Embedded
-  other-modules:    Golem.Driver.LayoutMap
+  other-modules:    Golem.Driver.FontApproval
+                    Golem.Driver.FontEmbedding
+                    Golem.Driver.LayoutMap
                     Golem.Driver.PageMap.Alignment
   build-depends:
     , aeson         >=2.2 && <2.3
@@ -67,8 +69,10 @@ library
     , golem-epub
     , golem-eval
     , golem-evaluate
+    , golem-font
     , golem-html
     , golem-length
+    , golem-markdown
     , golem-numerals
     , golem-pdf
     , golem-parser
@@ -128,6 +132,7 @@ common driver-suite
     , golem-emet
     , golem-epub
     , golem-eval
+    , golem-font
     , golem-layout
     , golem-layout-spec
     , golem-length
@@ -177,8 +182,15 @@ test-suite golem-driver-pdf-test
     FrameWritingModeSpec
     GalleySnapshotSpec
     GutterFramesSpec
+    KaomojiAaEmojiSpec
+    KunojiSpec
+    LatinWordFontSpec
     MathPdfSpec
+    QuoteMarkPdfSpec
+    RefNumberPdfSpec
+    RunningHeadAkiSpec
     LinkSpec
+    NestedKagiSpec
     OpenTypeFeaturesSpec
     PdfScreenSpec
     PdfSpec
@@ -213,6 +225,7 @@ test-suite golem-driver-page-test
     AlignSpaceSpec
     StyleArgumentsPdfSpec
     AroundBlocksSpec
+    AroundGapSpec
     BoxesSpec
     CaptionSidenoteIndentSpec
     CaptionSidenoteParagraphsSpec
@@ -227,6 +240,7 @@ test-suite golem-driver-page-test
     DropCapsSpec
     FrameLinksSpec
     FramesSpec
+    FrameAlignSpec
     HeadingBoxesSpec
     HeadingLevelsSpec
     KeepBookPartsSpec
@@ -254,6 +268,7 @@ test-suite golem-driver-page-test
     WrapOutlineSpec
     FigureCaptionPlacementSpec
     FigurePageSpec
+    SplitFigureVerticalSpec
     ReuseSpec
     SeparatorSpec
     ShapePathsSpec
@@ -276,9 +291,12 @@ test-suite golem-driver-output-test
   build-depends:    golem-evaluate
   other-modules:
     RubyAdjacentSpec
+    Bibliography0626Spec
     BibliographyExamplesSpec
     BookLanguageSpec
     BuildSpec
+    BundledGoldenSpec
+    BundledSpec
     CaptionParagraphsHtmlSpec
     ColophonSpec
     ComplexFixtureSpec
@@ -294,12 +312,16 @@ test-suite golem-driver-output-test
     IndexRangeSpec
     InsideLinksSpec
     ManualEmetSpec
+    MarkdownTargetSpec
     OutputGoldenSpec
     OutputFormatsSpec
     ReferencesSpec
     Support
     TableCaptionsSpec
     TableRulesSpec
+    StyleTablesSpec
+    TableJoinPdfSpec
+    TableRowNumbersSpec
     TableFilesSpec
     TocStylesSpec
 
@@ -313,7 +335,10 @@ test-suite golem-driver-cli-test
   -- the modules of golem-evaluate that the tests import (root ADR 0434)
   build-depends:    golem-evaluate
   other-modules:
+    BookFiltersSpec
     CallsSpec
+    SugarCallSpec
+    SugarFiltersSpec
     CliSpec
     DiagnosticSitesSpec
     DiagnosticsSpec
@@ -326,6 +351,8 @@ test-suite golem-driver-cli-test
     PublicationSpec
     PathDrawingSpec
     SecuritySpec
+    SettingSpec
+    SourcePositionSpec
     Support
     UnwritableNumbersSpec
     VarsSpec

@@ -18,12 +18,15 @@ module Golem.Emet.Types
     showRow,
     Scheme (..),
     Pred (..),
+    CompatibleName (..),
+    nameType,
     tNat,
     tInt,
     tRat,
     tBool,
     tChar,
     tString,
+    tSymbol,
     tList,
     tTuple,
     tupleKey,
@@ -68,10 +71,12 @@ data Ty
   deriving stock (Eq, Ord, Show)
 
 {- | A requirement. Project modules have @file@, with the normalised
-path from the project root (docs/adr/0161). The private scopes of
+path from the project root (docs/adr/0161), and @command@, the calls of
+inline commands from a filter (root ADR 0608), and @setting@, a
+setting of the book by its name (root ADR 0614). The private scopes of
 bundled commands can also name the driver's effects (root ADR 0570).
 -}
-data Req = ReqFile !Text | ReqHost !HostEffect
+data Req = ReqFile !Text | ReqCommand | ReqSetting !Text | ReqHost !HostEffect
   deriving stock (Eq, Ord, Show)
 
 {- | A row of requirements: a set, and the variable of the rest for an
@@ -93,6 +98,8 @@ rowVar v = Row Set.empty (Just v)
 showReq :: Req -> Text
 showReq = \case
   ReqFile p -> "file \"" <> p <> "\""
+  ReqCommand -> "command"
+  ReqSetting n -> "setting \"" <> n <> "\""
   ReqHost e -> effectName e
 
 {- | A row as written in .emet, in the order of fmt: @<file "a.tsv"|e>@, a
@@ -121,16 +128,26 @@ data Scheme = Scheme ![Text] !Row !Ty
 that compare (== and <), and types that join (++). They are the built-in
 classes Num, Ord and Concat to be.
 -}
-data Pred = IsNum | IsOrd | IsConcat
+data Pred = IsNum | IsOrd | IsConcat | IsCompatibleName !CompatibleName
   deriving stock (Eq, Ord, Show)
 
-tNat, tInt, tRat, tBool, tChar, tString :: Ty
+data CompatibleName = StyleSymbol | KentenShape | OptionalName !CompatibleName
+  deriving stock (Eq, Ord, Show)
+
+nameType :: CompatibleName -> Ty
+nameType = \case
+  StyleSymbol -> tSymbol
+  KentenShape -> TC "<builtin>/Inline.emet#KentenShape" []
+  OptionalName name -> TC "Maybe" [nameType name]
+
+tNat, tInt, tRat, tBool, tChar, tString, tSymbol :: Ty
 tNat = TC "Nat" []
 tInt = TC "Int" []
 tRat = TC "Rat" []
 tBool = TC "Bool" []
 tChar = TC "Char" []
 tString = TC "String" []
+tSymbol = TC "Symbol" []
 
 tList :: Ty -> Ty
 tList t = TC "List" [t]
@@ -168,6 +185,7 @@ holds p t = case (p, t) of
   (IsOrd, TC c []) -> isJust (numRank c) || c `elem` ["Bool", "Char", "String"]
   (IsConcat, TC "String" []) -> True
   (IsConcat, TC "List" [_]) -> True
+  (IsCompatibleName name, _) -> t == nameType name || t == tString
   _ -> False
 
 -- | What a predicate asks, for messages.
@@ -176,10 +194,11 @@ predText = \case
   IsNum -> "数（Nat、Int、Rat）"
   IsOrd -> "数、Bool、Char、String"
   IsConcat -> "String か List"
+  IsCompatibleName name -> showTy (nameType name) <> " か互換の String"
 
 -- | The built-in types and their numbers of parameters.
 builtinTypes :: Map Text Int
-builtinTypes = Map.fromList [("Nat", 0), ("Int", 0), ("Rat", 0), ("Bool", 0), ("Char", 0), ("String", 0), ("List", 1), ("Maybe", 1)]
+builtinTypes = Map.fromList [("Nat", 0), ("Int", 0), ("Rat", 0), ("Bool", 0), ("Char", 0), ("String", 0), ("Symbol", 0), ("List", 1), ("Maybe", 1)]
 
 -- | The name of a type as written: the part after @#@ of a key.
 typeKeyName :: Text -> Text

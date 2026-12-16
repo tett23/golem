@@ -14,7 +14,7 @@ import Golem.Pdf qualified as P
 import Golem.Preflight.View qualified as V
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
-import Golem.Typeset.Draw (GlyphUse (..), PageDrawn (..), collectGlyphMaps)
+import Golem.Typeset.Draw (GlyphUse (..), OutlineStatus (..), PageDrawn (..), collectGlyphMaps)
 import Golem.Typeset.TextLayer (ClusterPart (..), toUnicodeOf)
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -41,7 +41,8 @@ mkUse ref glyph txt part atSpan =
       guLook = plainLook "body" (Sp 100),
       guBox = Rect 0 0 0 0,
       guOrigins = Nothing,
-      guJoined = False
+      guJoined = False,
+      guOutlineStatus = RegularGlyph
     }
 
 mkPage :: [GlyphUse] -> PageDrawn

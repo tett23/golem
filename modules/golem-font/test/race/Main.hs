@@ -1,11 +1,13 @@
-{- | FreeType's face of one 'Font' from many OS threads (a Medium test).
+{- | One 'Font' asked for metrics from many OS threads (a Medium test).
 
-FreeType loads a glyph into the one glyph slot of its face, so two
-threads asking for metrics at once used to read each other's glyph or
-crash the process. 'glyphMetrics' and 'glyphCid' look pure (ADR 0001),
-so Golem may evaluate them on any capability; the font takes a lock
-around FreeType. This is a test executable of its own: before the lock,
-the race killed the process, and a crash here fails this suite alone.
+The font keeps one outline work area and its cached CFF metrics, which
+its calls into sofel share (root ADR 0581), as FreeType kept one glyph slot
+per face before it; two threads asking for metrics at once without a lock used to
+read each other's glyph or crash the process. 'glyphMetrics' and
+'glyphCid' look pure (ADR 0001), so Golem may evaluate them on any
+capability; the font takes a lock around that work area. This is a test
+executable of its own: before the lock, the race killed the process, and
+a crash here fails this suite alone.
 -}
 module Main (main) where
 
@@ -34,7 +36,7 @@ glyphsFrom k = [k .. k + 1999]
 raceTests :: Font -> TestTree
 raceTests noto =
   testGroup
-    "FreeType from many threads (golem-font ADR 0001; Medium)"
+    "one font from many threads (golem-font ADR 0001; Medium)"
     [ testCase "glyph metrics asked from eight threads at once are those asked in sequence" $ do
         let alone = [map (glyphMetrics noto) (glyphsFrom k) | k <- [1 .. threads]]
         _ <- evaluate (length (show alone))

@@ -71,8 +71,9 @@ b1Tests :: [TestTree]
 b1Tests =
   [ testCase "B1: each character of the table is of its class" $
       [(c, charClass c) | (c, _) <- added] @?= added,
-    testCase "B1: on U+0000 to U+FFFF and U+1B000 to U+1B16F, charClass differs from before the ADR on the characters of the table only" $
-      [c | c <- ['\x0000' .. '\xFFFF'] <> ['\x1B000' .. '\x1B16F'], charClass c /= pre0049CharClass c] @?= sort (map fst added),
+    -- the characters of Phonetic, a class root ADR 0601 added later, are left out
+    testCase "B1: on U+0000 to U+FFFF and U+1B000 to U+1B16F, charClass differs from before the ADR on the characters of the table only, but for those root ADR 0601 made Phonetic" $
+      [c | c <- ['\x0000' .. '\xFFFF'] <> ['\x1B000' .. '\x1B16F'], charClass c /= Phonetic, charClass c /= pre0049CharClass c] @?= sort (map fst added),
     testCase "B1: a character of the table is no character of both scripts, and its class is the same in every span" $
       [(c, l) | (c, k) <- added, l <- [Nothing, Just "ja", Just "en"], charClassIn l c /= k] @?= []
   ]

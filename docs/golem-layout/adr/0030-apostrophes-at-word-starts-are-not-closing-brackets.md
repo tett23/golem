@@ -1,6 +1,6 @@
 # ADR 0030: 語の頭のアポストロフィを、行頭禁則の終わり括弧類として扱わない
 
-Status: superseded [{"by":["docs/adr/0283-decide-the-roles-of-characters-of-both-scripts-across-inline-boundaries.md"],"part":"（次の字の範囲）"}]
+Status: superseded [{"by":["docs/adr/0283-decide-the-roles-of-characters-of-both-scripts-across-inline-boundaries.md"],"part":"（次の字の範囲）"},{"part":"実装しないこと のアポストロフィの書体","by":["docs/adr/0628-set-characters-of-both-scripts-in-latin-words-in-the-latin-font.md"],"kind":"replace"}]
 
 ## 文脈
 

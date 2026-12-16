@@ -1,21 +1,31 @@
 module Main (main) where
 
+import AliasCycleSpec (aliasCycleTests)
+import BookSpec (bookTests)
 import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text (Text)
+import DiagnosticSplitSpec (diagnosticSplitTests)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)
 import Golem.Doc.IR qualified as D
+import Golem.Emet (Result (..))
 import Golem.Emet.IR qualified as IR
+import Golem.Eval.Value (Value (VSymbol))
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
-import HostSpec (hostTests)
+import HostSpec (bundledErrorTests, hostTests)
 import IdeSpec (ideTests)
+import ImportSpec (importTests)
+import InheritSpec (inheritTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
+import SettingSpec (settingTests)
+import SpanSpec (spanTests)
+import SpreadSpec (spreadTests)
 import Support qualified as S
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -50,20 +60,29 @@ tests =
             year = D.CiteYearItem "a" (Just (D.Locator D.LocatorChapter (D.LocNumber 3))) [D.Text sp "<see>& "] [D.Text sp "!"]
             input = [D.Cite sp [year, citeItem "b"]]
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
-        result <- S.call "identity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        result <- S.call "import Golem.Inline\nidentity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeInlines carried sp result @?= Right input,
       testCase "root ADR 0470: Emet can construct the explicit year citation form" $ do
-        result <- S.call "make :: Inlines\nmake = [Inline.Cite [Inline.CiteYearItem \"a\" Nothing [] []]]\n" "make" [] >>= S.ok
+        result <- S.call "import Golem.Inline\nmake :: Inlines\nmake = [Inline.Cite [Inline.CiteYearItem \"a\" Nothing [] []]]\n" "make" [] >>= S.ok
         IR.decodeInlines IR.emptyCarried S.callSpan result @?= Right [D.Cite S.callSpan [D.CiteYearItem "a" Nothing [] []]],
-      testCase "root ADR 0582 I1, I2, I3: Emet identity preserves the controls and their source spans" $ do
+      testCase "root ADR 0583 I2, I3: Symbol terms preserve the attached list-cons separator" $ do
+        let src = "identity :: Symbol -> Symbol\nidentity s = s\nexample :: (Symbol, Symbol, List Nat, Nat)\nexample = (identity (:accent), identity (:\"accent\"), add 1 [2], True ? 4 : 5)\nadd :: Nat -> List Nat -> List Nat\nadd xs rest = xs :rest\n"
+        result <- S.call src "example" [] >>= S.ok
+        result @?= RTuple [RPrim (VSymbol "accent"), RPrim (VSymbol "accent"), RList [S.nat 1, S.nat 2], S.nat 4],
+      testCase "root ADR 0583 I2, I3: Layout constructors convert only their old String names at the call boundary" $ do
+        let src = "import Golem.Layout\nmake :: String -> (Layout.Fill, Layout.Fill, Layout.Stroke)\nmake name = (Layout.SolidFill name, Layout.GradientFill (:accent), Layout.Stroke (:\"線\") 1)\n"
+        result <- S.call src "make" [S.str "accent"] >>= S.ok
+        result @?= RTuple [RCon "SolidFill" [RPrim (VSymbol "accent")], RCon "GradientFill" [RPrim (VSymbol "accent")], RCon "Stroke" [RPrim (VSymbol "線"), S.nat 1]]
+        assertBool "Symbol is not ordinary text" (not (null (S.codes "bad :: String\nbad = :accent\n"))),
+      testCase "root ADR 0582 I1, I2, I3, root ADR 0587 I5: Emet identity preserves font controls and their source spans" $ do
         let sp = S.callSpan
             at n = mkSpan (FileId 1) n (n + 1)
-            glyph = D.VariationGlyph sp '葛' '\xE0100'
+            glyph = D.VariationGlyph sp '葛' '\xE0100' (Just "木")
             cid = D.DirectCid sp (at 1, 1234) (at 2, "body") (at 3, "Adobe-Japan1") "葛"
             axes = D.FontAxes sp (Just (at 4, "Semibold")) [(at 5, "wght", 652)] [glyph, cid]
-            input = [D.OpenTypeFeatures sp [(at 6, "smcp"), (at 7, "-liga")] [axes]]
+            input = [D.OpenTypeFeatures sp [(at 6, "salt=2"), (at 7, "-liga")] (Just "A") [axes]]
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
-        result <- S.call "identity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        result <- S.call "import Golem.Inline\nidentity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeInlines carried sp result @?= Right input,
       testCase "root ADR 0479 I4: Emet identity preserves both TCY contents" $ do
         let sp = mkSpan (FileId 1) 0 1
@@ -74,13 +93,13 @@ tests =
         let sp = S.callSpan
             input = [D.Tcy sp (D.TcyLiteral "001"), D.Tcy sp (D.TcyNumber (1 % 3))]
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
-        result <- S.call "identity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        result <- S.call "import Golem.Inline\nidentity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeInlines carried sp result @?= Right input,
       testCase "root ADR 0479 I3, I4: Emet constructs literal and normalized numeric TCY" $ do
-        result <- S.call "make :: Inlines\nmake = [Inline.Tcy (Inline.TcyLiteral \"001\"), Inline.Tcy (Inline.TcyNumber (1 / 10))]\n" "make" [] >>= S.ok
+        result <- S.call "import Golem.Inline\nmake :: Inlines\nmake = [Inline.Tcy (Inline.TcyLiteral \"001\"), Inline.Tcy (Inline.TcyNumber (1 / 10))]\n" "make" [] >>= S.ok
         IR.decodeInlines IR.emptyCarried S.callSpan result @?= Right [D.Tcy S.callSpan (D.TcyLiteral "001"), D.Tcy S.callSpan (D.TcyNumber (1 % 10))],
       testCase "root ADR 0479 I3: Emet Number TateChuYoko is rejected" $ do
-        result <- S.call "make :: Inlines\nmake = [Inline.Number 12 (Just Inline.TateChuYoko)]\n" "make" [] >>= S.ok
+        result <- S.call "import Golem.Inline\nmake :: Inlines\nmake = [Inline.Number 12 (Just Inline.TateChuYoko)]\n" "make" [] >>= S.ok
         case IR.decodeInlines IR.emptyCarried S.callSpan result of
           Left _ -> pure ()
           Right nodes -> assertFailure (show nodes),
@@ -116,22 +135,31 @@ tests =
                 )
             input = [D.Block sp Nothing Nothing (D.Paragraph Nothing [inlineMath]), mathBlk, thmBlk]
             (encoded, carried) = IR.runEnc (IR.encodeBlocks input)
-        result <- S.call "identity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        result <- S.call "import Golem.Block\nidentity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeBlocks carried sp result @?= Right input,
       testCase "root ADR 0700 I3: Emet rejects empty math rows and empty math cells" $ do
-        emptyRows <- S.call "make :: Blocks\nmake = [Block.MathBlock \"x\" \"equation\" []]\n" "make" [] >>= S.ok
+        emptyRows <- S.call "import Golem.Block\nmake :: Blocks\nmake = [Block.MathBlock \"x\" \"equation\" []]\n" "make" [] >>= S.ok
         case IR.decodeBlocks IR.emptyCarried S.callSpan emptyRows of
           Left _ -> pure ()
           Right bs -> assertFailure (show bs)
-        emptyCells <- S.call "make :: Blocks\nmake = [Block.MathBlock \"x\" \"equation\" [Block.MathRow { source = \"x\", cells = [], numbered = True, tag = Nothing, label = Nothing }]]\n" "make" [] >>= S.ok
+        emptyCells <- S.call "import Golem.Block\nmake :: Blocks\nmake = [Block.MathBlock \"x\" \"equation\" [Block.MathRow { source = \"x\", cells = [], numbered = True, tag = Nothing, label = Nothing }]]\n" "make" [] >>= S.ok
         case IR.decodeBlocks IR.emptyCarried S.callSpan emptyCells of
           Left _ -> pure ()
           Right bs -> assertFailure (show bs),
       languageTests,
+      diagnosticSplitTests,
+      aliasCycleTests,
       requirementTests,
+      settingTests,
+      spanTests,
+      spreadTests,
+      bookTests,
+      inheritTests,
       hostTests,
+      bundledErrorTests,
       exportTests,
       lintTests,
+      importTests,
       fmtTests,
       gmFigureTests,
       gmPathTests,
@@ -141,7 +169,7 @@ tests =
             table = (D.plainTable [D.AlignDefault] [[D.Text sp "a"]] [[[D.Text sp "1"]]]) {D.tableStyleName = Just "grid"}
             input = [D.Block sp Nothing Nothing (D.TableBlock table)]
             (encoded, carried) = IR.runEnc (IR.encodeBlocks input)
-        result <- S.call "identity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        result <- S.call "import Golem.Block\nidentity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeBlocks carried sp result @?= Right input,
       testCase "root ADR 0379 I1: Emet identity preserves both readings and formatting" $ do
         let sp = mkSpan (FileId 1) 0 1

@@ -277,7 +277,7 @@ PDF では、行分割に渡す行ごとの行長から `end-indent` を引く�
 [docs/specifications.md](../specifications.md) の「style.toml」の節の段落スタイルのキーの一覧、字下げの記述、「行アキ」の節（`space-between` と並べて前後のアキを書く）、HTML の CSS の節を更新する。
 使い手のマニュアルの段落スタイルの章に、扉、献辞、引用の例を加える。
 [docs/roadmap.md](../roadmap.md) の三つの項目を外し、v2 の「段落スタイルの拡張」から、段落の前後の空き、行揃え、行の終わりの側の字下げを外す。
-[docs/diagnostics.md](../diagnostics.md) に G03118 の節を足す。
+[docs/diagnostics.md](../diagnostics/diagnostics.md) に G03118 の節を足す。
 
 ### InDesign との差異の文書
 

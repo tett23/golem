@@ -465,16 +465,18 @@ pageControlTests =
             length ps @?= 6
             assertBool (show steps) (all (\s -> abs (s - 15) < 0.01) steps)
           [] -> assertFailure "no glyphs",
-    testCase "PDF: page-lines +1 past the trimmed page is G07037 and changes nothing" $ do
+    testCase "PDF, root ADR 0547 I3: page-lines +1 past the trimmed page is a warning G07161 and changes nothing" $ do
       let style = replaceIn "lines = 30" "lines = 36" horizontalStyle
       r <- layoutMini style "@page-lines +1\n\n一\n" []
       (_, layout) <- either (assertFailure . show) pure r
       map poLines (gridPages layout) @?= [36]
-      map described (plNotices layout) @?= [("G07037", "段に余りがないため、@page-lines の増減を 0 行に切り詰めました", FileId 1, 0, 15)],
-    testCase "PDF: a no-break that cannot be met and need-lines past the column are G07037, and the PDF is written" $ do
+      map diagSeverity (plNotices layout) @?= [Warning]
+      map described (plNotices layout) @?= [("G07161", "段に余りがないため、@page-lines の増減を 0 行に切り詰めました", FileId 1, 0, 15)],
+    testCase "PDF, root ADR 0547 I2, I3: a no-break that cannot be met and need-lines past the column are warnings G07037 and G07160 once each, and the PDF is written" $ do
       r <- layoutMini fiveLines "@no-page-break\n\n一\n\n@need-lines 9\n\n二\n" []
       (_, layout) <- either (assertFailure . show) pure r
-      map described (plNotices layout) @?= [("G07037", "ここで改ページを止められませんでした", FileId 1, 0, 15), ("G07037", "@need-lines 9 は段の行数 5 を超えます", FileId 1, 21, 35)]
+      map diagSeverity (plNotices layout) @?= [Warning, Warning]
+      map described (plNotices layout) @?= [("G07037", "ここで改ページを止められませんでした", FileId 1, 0, 15), ("G07160", "@need-lines 9 は段の行数 5 を超えます", FileId 1, 21, 35)]
       _ <- miniPdf fakeProvider True fiveLines "@no-page-break\n\n一\n" []
       pure (),
     testCase "PDF: the same bytes in parallel and in sequence with the controls" $ do
