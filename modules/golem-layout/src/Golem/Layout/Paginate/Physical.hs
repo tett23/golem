@@ -157,18 +157,22 @@ data Waiting
   | WaitingTurned !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
   | -- | a figure across a spread, waiting for an even page (root ADR 0509)
     WaitingSpread !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
+  | -- | a split figure waiting whole: its parts, each a 'WaitingFigure' (root ADR 0623)
+    WaitingSplit ![Waiting]
 
-waitingId :: Waiting -> Int
-waitingId = \case
-  WaitingFigure ident _ _ _ -> ident
-  WaitingTurned ident _ _ -> ident
-  WaitingSpread ident _ _ -> ident
+waitingIds :: Waiting -> [Int]
+waitingIds = \case
+  WaitingFigure ident _ _ _ -> [ident]
+  WaitingTurned ident _ _ -> [ident]
+  WaitingSpread ident _ _ -> [ident]
+  WaitingSplit parts -> concatMap waitingIds parts
 
 isTurned :: Waiting -> Bool
 isTurned = \case
   WaitingTurned {} -> True
   WaitingSpread {} -> True
   WaitingFigure {} -> False
+  WaitingSplit {} -> False
 
 {- | A complete, immutable placement snapshot, including notes, labels,
 marks, diagnostics, deferred figures and the columns already closed.
@@ -197,7 +201,7 @@ retainPhysicalPart cfg unit source kind cursor@(PhysicalCursor initialState) com
       (value, identifiers, PhysicalCursor placed) <- compose at
       let wanted = IS.fromList identifiers
           settle st
-            | any (\waiting -> IS.member (waitingId waiting) wanted) (psDeferred st) = settle (nextColumn cfg st)
+            | any (any (`IS.member` wanted) . waitingIds) (psDeferred st) = settle (nextColumn cfg st)
             | otherwise = st
       pure (value, wanted, settle placed, key (psPage starting) (psColumn starting))
     accepted (value, _, placed, _) = (value, PhysicalCursor placed)
@@ -408,7 +412,35 @@ placeDeferred cfg st = case psDeferred st of
       | v /= psUsed st || extent <= room cfg st -> placeDeferred cfg ((putSlot st {psUsed = v} extent (SFigure ident) labels marks) {psDeferred = later})
     SpotUnplaced -> placeDeferred cfg st {psDeferred = later, psUnmet = psUnmet st <> [UnplacedBlock ident]}
     _ -> st
+  -- a split figure waits whole until its first part fits (root ADR 0623)
+  WaitingSplit parts : later -> case parts of
+    WaitingFigure ident extent _ _ : _
+      | not (placeable ident extent) -> st
+    _ -> placeParts cfg False st {psDeferred = later} parts
   _ -> st
+  where
+    placeable ident extent = case spotIn cfg st ident (psUsed st) extent of
+      SpotAt v -> v /= psUsed st || extent <= room cfg st
+      SpotUnplaced -> True
+      SpotNone -> False
+
+{- | The parts of a split figure, then the figures waiting after it (root
+ADR 0623): nothing between two parts; a part in the column of the part
+before it when it fits there, else at the top of the next column, the
+rest of the column left empty. A part at the top of a column it does not
+fit is placed there, as a figure in an empty column.
+-}
+placeParts :: PhysicalSettings -> Bool -> PhysicalState -> [Waiting] -> PhysicalState
+placeParts cfg atTop st = \case
+  [] -> placeDeferred cfg st
+  parts@(WaitingFigure ident extent labels marks : more) -> case spotIn cfg st ident (psUsed st) extent of
+    SpotAt v
+      | atTop || v /= psUsed st || extent <= room cfg st -> placeParts cfg False (putSlot st {psUsed = v} extent (SFigure ident) labels marks) more
+    SpotUnplaced -> placeParts cfg atTop st {psUnmet = psUnmet st <> [UnplacedBlock ident]} more
+    SpotNone
+      | atTop -> placeParts cfg False (putSlot st extent (SFigure ident) labels marks) more
+    _ -> placeParts cfg True ((nextColumn cfg st {psDeferred = []}) {psDeferred = psDeferred st}) parts
+  _ : more -> placeParts cfg atTop st more
 
 {- | The place of the least part of extent @extent@ of the block @ident@
 from position @u@ of the column (root ADR 0456): there without an area of
@@ -813,6 +845,7 @@ occupies = \case
   FDefTerm {} -> True
   FHeading {} -> True
   FFigure {} -> True
+  FSplitFigure {} -> True
   FWrapped {} -> True
   FPageFigure {} -> True
   FSpreadFigure {} -> True
@@ -892,6 +925,8 @@ firstNeed cfg hasNotes wanted = \case
   FHeading {fhSpan = extent, fhLines = lines'} : rest -> extent + noteNeed lines' + firstNeed cfg (hasNotes || not (all (null . lbNotes) lines')) 1 rest
   FDefTerm lines' : _ -> lineNeed lines'
   FFigure {ffLines = extent} : _ -> extent
+  -- of a split figure, its first part (root ADR 0623)
+  FSplitFigure parts : rest -> firstNeed cfg hasNotes wanted (take 1 parts <> rest)
   FWrapped {fwLines = extent} : _ -> extent
   FTable {ftSpaceBefore = before, ftHeader = header, ftRows = rows, ftCaption = caption, ftCaptionBelow = below} : _ ->
     let chosen = header <> fromMaybe [] (safeHead rows) <> (if not below || length rows <= 1 then caption else [])
@@ -1084,6 +1119,19 @@ placeFlow cfg st = \case
   FStanza keep verses -> placeStanza cfg keep st verses
   FSpace n -> Right st {psPendingSpace = if psBlankActive st then psPendingSpace st else psPendingSpace st + max 0 n}
   FBlank span' n -> Right st {psPendingSpace = (if psBlankActive st then psPendingSpace st else 0) + fromIntegral n * physicalPagePitch cfg, psBlankActive = True, psBlankSpans = psBlankSpans st <> [span' | n > 0]}
+  -- a split figure waits whole; placed, its parts follow its first with nothing between (root ADR 0623)
+  FSplitFigure parts -> case ([ident | FFigure ident extent _ _ <- parts, extent > physicalCapacity cfg], [WaitingFigure ident extent labels marks | FFigure ident extent labels marks <- parts]) of
+    (tall : _, _) -> Left (PhysicalFigureTooTall tall)
+    (_, waiting@(WaitingFigure ident extent _ _ : _))
+      | not (null (psDeferred st)) -> Right st {psDeferred = psDeferred st <> [WaitingSplit waiting]}
+      | extent + psPendingSpace st > room cfg st && not (empty st) ->
+          Right st {psDeferred = psDeferred st <> [WaitingSplit waiting], psPendingSpace = 0, psBlankActive = False}
+      | otherwise ->
+          let ready = fit cfg st extent
+           in Right $ case spotIn cfg ready ident (psUsed ready) extent of
+                SpotNone -> ready {psDeferred = psDeferred ready <> [WaitingSplit waiting], psPendingSpace = 0, psBlankActive = False}
+                _ -> placeParts cfg (empty ready) ready waiting
+    _ -> Right st
   FFigure ident extent labels marks
     | extent > physicalCapacity cfg -> Left (PhysicalFigureTooTall ident)
     | not (null (psDeferred st)) ->

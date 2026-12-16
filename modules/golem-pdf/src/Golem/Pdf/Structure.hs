@@ -66,6 +66,8 @@ data StructType
   | SRT
   | -- | a quote (root ADR 0696)
     SBlockQuote
+  | -- | a formula (root ADR 0640, root ADR 0643)
+    SFormula
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The name of a structure type, as written after /S.
@@ -103,6 +105,7 @@ structTypeName = \case
   SRB -> "RB"
   SRT -> "RT"
   SBlockQuote -> "BlockQuote"
+  SFormula -> "Formula"
 
 -- | An attribute object: its owner (Layout, List, Table) and its entries.
 data Attribute = Attribute

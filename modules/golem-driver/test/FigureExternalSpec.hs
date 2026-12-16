@@ -96,7 +96,7 @@ figureExternalTests =
             assertEqual file [] codes
             maybe (assertFailure (file <> ": no PDF")) qpdfCheck (headMaybe pdf)
           Refused e -> do
-            assertEqual file ["G08010"] codes
+            assertEqual file ["G08123"] codes -- root ADR 0547 I2
             assertBool (file <> ": " <> show (map diagMessage ds)) (all ((importErrorText e `T.isInfixOf`) . diagMessage) ds)
           OutOfRange cs -> assertEqual file cs codes,
     testCase "the README names every sample" $ do

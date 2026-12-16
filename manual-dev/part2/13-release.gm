@@ -3,14 +3,14 @@
 
 Golem の実行ファイルは、GitHub Releases で配布する。[index reading=りりーす: リリース]
 配布物を作り、検査し、下書きのリリースを作るところまでは [code: .github/workflows/release.yml] が自動で行う。
-リリースノートを読んで直し、公開するのは人である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0004-binary-distribution-and-release.md]（docs/adr の ADR 0004「実行ファイルの配布とリリースの自動化」）]
+リリースノートを読んで直し、公開するのは人である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0004-binary-distribution-and-release.md]（docs/adr の ADR 0004「実行ファイルの配布とリリースの自動化」）]
 
 ## バージョン
 
 Golem のバージョンは [code: X.Y.Z] か、プレリリースの識別子を付けた [code: X.Y.Z-<識別子>]（例：[code: 0.1.0-rc1]）で表す。
 1.0.0 までは、原稿の記法、CLI、出力の互換性を壊す変更で [code: Y] を、それ以外の変更で [code: Z] を上げる。
 1.0.0 の後は、互換を壊す変更で [code: X] を、足すだけの変更、出力を変える変更、意味論 IR と ABI の変更、廃止の予告で [code: Y] を、出力を変えない修正で [code: Z] を上げる。
-1.0.0 から守る範囲と、互換を壊してよい条件は、互換性の文書 [code: docs/compatibility.md] にある。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
+1.0.0 から守る範囲と、互換を壊してよい条件は、互換性の文書 [code: docs/compatibility.md] にある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
 
 リポジトリのルートのファイル [code: VERSION] が、バージョンの正本である。[index reading="VERSION": VERSION]
 この値は golem-driver の [code: Golem.Driver.Version] がコンパイルの時点に埋め込み、[code: golem --version] と PDF の Producer が使う。
@@ -22,7 +22,7 @@ Golem のバージョンは [code: X.Y.Z] か、プレリリースの識別子�
 [code: v] で始まるタグをリリースとして扱う。
 [code: v0.1.0-rc1] のようにバージョンの後に識別子が付くタグは、プレリリースとする。
 
-タグは次のとおり扱う。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0008-first-release-verification.md]（docs/adr の ADR 0008「最初のプレリリース v0.1.0-rc1 でリリースのワークフローを確かめる」）]
+タグは次のとおり扱う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0008-first-release-verification.md]（docs/adr の ADR 0008「最初のプレリリース v0.1.0-rc1 でリリースのワークフローを確かめる」）]
 
 - push したタグを、別のコミットに付け直さない。
 - 公開していないリリースのタグは、ワークフローが失敗したとき、または配布物の確かめが通らなかったときに限り削除してよい。削除したタグの名前は再び使わず、プレリリースの識別子を進める（[code: rc1] の次は [code: rc2]）。
@@ -43,12 +43,12 @@ $ gh run rerun <実行の ID> --failed
 + 下書きのリリースノートを読み、分類やまとめ方がおかしければ手で直す。
 + GitHub の Releases の画面で、下書きを公開する。
 
-監査は、プレリリース（[code: rc] などの識別子が付くタグ）を含め、[code: v] で始まるタグのリリースのたびにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0035-security-hardening.md]（docs/adr の ADR 0035「信頼できない入力に対する防御を固める」）]
+監査は、プレリリース（[code: rc] などの識別子が付くタグ）を含め、[code: v] で始まるタグのリリースのたびにする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0035-security-hardening.md]（docs/adr の ADR 0035「信頼できない入力に対する防御を固める」）]
 監査の記録は、ほかの記録と同じく、コミットしたあとは変更しない。
 見つかった問題は、失敗するテストを先に書いてから直し、仕様を変える修正には ADR を書く。
 監査の記録と修正が [code: main] に入るまで、タグを付けない。
 リリースの前に、プラグインの ABI のバージョンを確かめる必要はない。
-直前のリリースからの ABI の変更に合っているかは、CI の [code: changes] ジョブの [code: scripts/ci/abi-version.sh] がプルリクエストごとに検査する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0052-plugin-abi-version-bump-rule.md]（docs/adr の ADR 0052「プラグインの ABI のバージョンは、リリースしたバージョンからだけ上げる」）]
+直前のリリースからの ABI の変更に合っているかは、CI の [code: changes] ジョブの [code: scripts/ci/abi-version.sh] がプルリクエストごとに検査する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0052-plugin-abi-version-bump-rule.md]（docs/adr の ADR 0052「プラグインの ABI のバージョンは、リリースしたバージョンからだけ上げる」）]
 1.0.0 の後の minor のリリースでは、[code: docs/compatibility.md] の「予告している ABI の変更」と「廃止予定の書き方」を、リリースノートの「予告」と「変更」の項に合わせて直しておく。
 ABI を変えたリリースの後は、その予告を互換性の文書から消す。
 
@@ -66,7 +66,7 @@ $ gh workflow run release.yml --ref <ブランチ>
 | ジョブ | 内容 |
 | --- | --- |
 | [code: ci] | [code: ci.yml] を再利用可能なワークフローとして呼ぶ。CI と同じビルド、テスト、決定性の検査を通す |
-| [code: version] | [code: check-version.sh] で [code: VERSION] とタグを検査し、タグのコミットが [code: main] に含まれることを確かめる。タグの push では、[code: scripts/release/check-patch.sh] で、[code: v1.0.0] 以降の直前のリリースの patch なら、見た目の回帰テストの参照と、出力のハッシュの一覧の PDF でない行が直前のリリースと同じであることも確かめる |
+| [code: version] | [code: check-version.sh] で [code: VERSION] とタグを検査し、タグのコミットが [code: main] に含まれることを確かめる。タグの push では、[code: scripts/release/check-patch.sh] で、[code: v1.0.0] 以降の直前のリリースの patch なら、ビジュアルリグレッションテストの参照と、出力のハッシュの一覧の PDF でない行が直前のリリースと同じであることも確かめる |
 | [code: build] | Linux の二つのアーキテクチャでは Alpine のコンテナの中で musl に静的にリンクし、macOS では [code: macos-15] でビルドしてアーカイブを作る |
 | [code: smoke] | アーカイブを別のランナーと、[code: alpine] と [code: debian:stable-slim] のコンテナの中で展開して動かす |
 | [code: determinism] | 三つの配布物と CI のビルドの、[code: scripts/determinism.sh] の出力を比べる |
@@ -80,7 +80,7 @@ $ gh workflow run release.yml --ref <ブランチ>
 [code: golem new] の雛形と sample を [code: --format json] で組み、標準エラー出力が diagnostics の空の一覧 [code: \[\]] であることを求める。
 notice も許さない。
 雛形を組んで警告が出るなら、利用者が最初に見る出力が警告になるからである。
-[code: golem new --no-fonts] は、置くべきフォントの一覧のほかに何も書かないことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0080-release-smoke-checks-diagnostics.md]（docs/adr の ADR 0080「リリースの smoke の検査で、ビルドが diagnostics を出さないことも確かめる」）]
+[code: golem new --no-fonts] は、置くべきフォントの一覧のほかに何も書かないことを確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0080-release-smoke-checks-diagnostics.md]（docs/adr の ADR 0080「リリースの smoke の検査で、ビルドが diagnostics を出さないことも確かめる」）]
 
 [code: determinism] は、CI のビルドの出力と三つの配布物の出力が、一行も違わないことを確かめる。
 配布物は CI とは別の環境（Alpine の musl、macOS）でビルドするので、そこで出力が変わらないことを、ここで初めて確かめられる。
@@ -138,7 +138,7 @@ Windows と x86-64 の macOS は配布の対象にしていない。
 ## suite.lock.toml と配布物の照合
 
 Golem と Aleph を一緒に検証した版の組を記録するため、root ADR 0665 は [code: suite.lock.toml] の形式 1 を定めた。
-採択済みの設計であり、ロックの生成、通常のビルドでの照合、配布への接続は実装待ちである。[note: [link "https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md": root ADR 0665「suite のツールと配布物を一つのロックファイルで固定する」]]
+Golem の側では形式 1 の検査、生成、ソースハッシュ計算と [code: publication.lock.json] への記録を実装し、九ツールの配布物を用いた本番発行と Aleph 側の結合が未完了である。[note: [link "https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md": root ADR 0665「suite のツールと配布物を一つのロックファイルで固定する」]]
 
 現行の Golem は、[code: cabal.project] と取得スクリプトなどに依存を固定している（第[ref-number modules]章）。
 現行の Aleph は、リポジトリの [code: tools.versions] に同梱する Golem、shem、ktav、sofel のタグ、アーカイブ名、SHA-256 を記録する。
@@ -195,7 +195,7 @@ v1.0.0 より前のノートには、PDF/X-4 の本文にクリック領域を�
 検査は、Markdown のリンク、参照形式のリンク、生の URL、[code: <https://…>] の自動リンク、[code: www.] の自動リンク、[code: <a>] のタグをすべて見る。
 [code: http://] の URL は、許可リストに書いてあっても失敗にする。
 兄弟のリポジトリへリンクする必要ができたら、許可リストに 1 行足すプルリクエストを出す。
-[code: https://github.com/tett23/] の一行で済ませないのは、どのリポジトリへのリンクを許すかをレビューで見えるようにするためである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0044-release-workflow-hardening.md]（docs/adr の ADR 0044「リリースのワークフローの固め方」）]
+[code: https://github.com/tett23/] の一行で済ませないのは、どのリポジトリへのリンクを許すかをレビューで見えるようにするためである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0044-release-workflow-hardening.md]（docs/adr の ADR 0044「リリースのワークフローの固め方」）]
 
 ノートを書く処理は、配布物を公開する [code: release] ジョブから分けた [code: notes] ジョブで動く。
 [code: notes] の権限は [code: contents: read] だけであり、来歴の証明に使う OIDC のトークンを持たない。
@@ -206,7 +206,7 @@ Claude Code のバージョンは、リポジトリのルートの [code: mise.t
 [code: notes] は [code: jdx/mise-action] でこのバージョンを入れ、開発者も同じ [code: mise.toml] で同じものを入れられる。
 Claude Code を入れる mise 自身も、版と、Linux の x86-64 の実行ファイルの SHA-256 で固定してある。
 値は [code: release.yml] と [code: ci.yml] の最上位の [code: env] の [code: MISE_VERSION] と [code: MISE_SHA256] に同じものを書き、[code: jdx/mise-action] の [code: version] と [code: sha256] に渡す。
-action は入れた実行ファイルの SHA-256 が違えば失敗するので、mise の配布物が差し替えられても、API キーを持つ [code: notes] でそれが動くことはない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0085-pin-mise-version-in-workflows.md]（docs/adr の ADR 0085「CI とリリースのワークフローで、mise の版と SHA-256 を固定する」）]
+action は入れた実行ファイルの SHA-256 が違えば失敗するので、mise の配布物が差し替えられても、API キーを持つ [code: notes] でそれが動くことはない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0085-pin-mise-version-in-workflows.md]（docs/adr の ADR 0085「CI とリリースのワークフローで、mise の版と SHA-256 を固定する」）]
 mise の版を上げるときは、二つのワークフローの値を変えるプルリクエストを出し、SHA-256 を求めた手順を本文に書く。
 SHA-256 は、GitHub の release の [code: mise-v<版>-linux-x64.tar.zst] を署名つきの [code: SHASUMS256.txt] で確かめてから展開した、[code: mise] の実行ファイルの値である。
 mise は npm のパッケージのインストールのスクリプトを既定で動かさないので、[code: allow_builds] で Claude Code のスクリプトだけを許している。
@@ -227,3 +227,9 @@ AI の API キーは、リポジトリの秘密の情報 [code: ANTHROPIC_API_KE
 最初のプレリリースの記録は [code: docs/audits/releases/v0.1.0-rc1.md] にある。
 タグを削除してやり直した場合も、削除したタグの記録に失敗を書いて残し、次のタグの記録を別に作る。
 記録はコミットした後は変えない（第[ref-number docs]章）。
+
+## 出版 CI イメージの実行手順
+
+公式の出版 CI イメージの定義は [code: docker/publication/Dockerfile] に、共通の実行手順は [code: scripts/publication/run.sh] に置く。
+入力と出力の領域外へのシンボリックリンクを拒み、組版、校正、プリフライトの工程結果と相対パスを [code: report.json] に記録する。
+校正プロファイルを扱える [code: panini] が未配布の間は、公式イメージを発行しない。

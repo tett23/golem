@@ -17,11 +17,11 @@ tests =
     [ testCase "root ADR 0470 I5: deferred fragment metadata keeps each slot notation while other values are formatted" $ do
         parsed <- either (assertFailure . T.unpack) pure (parseBibliographyPiece ["first-note", "edition"] "({first-note:kanji})/{first-note:circled}/{first-note}/{edition:ordinal-en}")
         let values key _ = lookup key [("first-note", "60"), ("edition", "2")]
-        fmap (map (second (fmap notationName))) (renderBibliographyFragmentsDeferring (== "first-note") values [parsed])
+        fmap (map (second (fmap notationName)) . concat) (renderBibliographyFragmentsDeferring (== "first-note") values [parsed])
           @?= Right [(BibliographyLiteral "(", Nothing), (BibliographyField "first-note" "60", Just "kanji"), (BibliographyLiteral ")/", Nothing), (BibliographyField "first-note" "60", Just "circled"), (BibliographyLiteral "/", Nothing), (BibliographyField "first-note" "60", Nothing), (BibliographyLiteral "/", Nothing), (BibliographyField "edition" "2nd", Just "ordinal-en")],
       testCase "root ADR 0470 I5: deferred fragment omission still uses required, optional and absence contexts" $ do
         parsed <- either (assertFailure . T.unpack) pure (traverse (parseBibliographyPiece ["first-note", "title"]) ["{title}{first-note:circled}", "({first-note?:kanji})", "{!first-note}missing"])
-        let output given = renderBibliographyFragmentsDeferring (== "first-note") (\key _ -> if key == "first-note" then given else Nothing) parsed
+        let output given = concat <$> renderBibliographyFragmentsDeferring (== "first-note") (\key _ -> if key == "first-note" then given else Nothing) parsed
         fmap (map fst) (output (Just "60")) @?= Right [BibliographyLiteral "(", BibliographyField "first-note" "60", BibliographyLiteral ")"]
         fmap (map fst) (output Nothing) @?= Right [BibliographyLiteral "(", BibliographyLiteral ")", BibliographyLiteral "missing"],
       testCase "root ADR 0480 I5, root ADR 0495 I3: DOI and URL absence conditions cover all presence combinations" $
@@ -87,10 +87,10 @@ tests =
       testCase "root ADR 0470 I8, root ADR 0495 I3: contextual numeric values retain notation range errors" $
         assertBool "Roman 4000 is not hidden by the plain month label" (isLeft (contextual (Just . maybe "Oct." (const "4000")) ["{month:upper-roman}"])),
       testCase "root ADR 0470 I2: character styles affect fields and preserve URL parts" $
-        bibliographyEntryParts (Map.fromList [("title", "italic"), ("URL", "strong")]) [BibliographyField "title" "Title", BibliographyLiteral ". ", BibliographyField "URL" "https://example.org"]
+        bibliographyEntryParts (Map.fromList [("title", "italic"), ("URL", "strong")]) [[BibliographyField "title" "Title", BibliographyLiteral ". ", BibliographyField "URL" "https://example.org"]]
           @?= [EntryStyled "italic" [EntryText "Title"], EntryText ". ", EntryStyled "strong" [EntryUrl "https://example.org"]],
       testCase "root ADR 0470 I2: an unstyled field retains ordinary text" $
-        bibliographyEntryParts Map.empty [BibliographyField "title" "Title", BibliographyField "URL" "https://example.org"] @?= [EntryText "Title", EntryUrl "https://example.org"],
+        bibliographyEntryParts Map.empty [[BibliographyField "title" "Title", BibliographyField "URL" "https://example.org"]] @?= [EntryText "Title", EntryUrl "https://example.org"],
       testCase "root ADR 0470 I8, root ADR 0495 I3: fragment rendering preserves notation errors" $
         assertBool "Roman 4000 must report the same error" (isLeft (fragments [("volume", "4000")] ["{volume:upper-roman}"])),
       testCase "root ADR 0470 I3, root ADR 0495 I3: fragment values remain literal text" $
@@ -173,4 +173,4 @@ contextual value source = traverse (parseBibliographyPiece ["month"]) source >>=
 
 -- | The product renderer with no deferred field (root ADR 0495 I3).
 plain :: (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [BibliographyFragment]
-plain value = fmap (map fst) . renderBibliographyFragmentsDeferring (const False) value
+plain value = fmap (concatMap (map fst)) . renderBibliographyFragmentsDeferring (const False) value

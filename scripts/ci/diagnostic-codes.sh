@@ -3,7 +3,8 @@
 # (docs/adr/0174-compatibility-promises-for-1-0.md, docs/compatibility.md):
 # a G code in use in the last release is still in use, and its severity has
 # not gone up toward an error. The last release is the latest tag v* that
-# HEAD reaches; its docs/diagnostics.md is compared with the one of the
+# HEAD reaches; its documents of docs/diagnostics/ (docs/diagnostics.md in
+# a release before the documents were split) are compared with those of the
 # working tree, by the lines "- 重大度:" and "- 状態:" of each section.
 #
 # Severities go up in this order: info (情報), notice (お知らせ), warning
@@ -24,7 +25,7 @@ set -u
 ROOT=${GOLEM_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$ROOT" || exit 2
 
-DOC=docs/diagnostics.md
+DIR=docs/diagnostics
 
 fail() {
   printf 'diagnostic-codes: %s\n' "$*" >&2
@@ -58,7 +59,7 @@ if [ "${VERSION%%.*}" != "${RELEASE%%.*}" ]; then
   exit 0
 fi
 
-# codes: "CODE RANK STATE" for each G section of the document on stdin;
+# codes: "CODE RANK STATE" for each G section of the documents on stdin;
 # RANK is ? for a severity it does not know
 codes() {
   awk '
@@ -89,10 +90,23 @@ codes() {
 
 T=$(mktemp -d)
 trap 'rm -rf "${T:?}"' EXIT
-git show "$TAG:$DOC" >"$T/release.md" 2>/dev/null || fail "$DOC is not in the release $TAG"
-[ -f "$DOC" ] || fail "$DOC is missing"
-codes <"$T/release.md" >"$T/old" || fail "cannot read $DOC of the release $TAG"
-codes <"$DOC" >"$T/new" || fail "cannot read $DOC"
+# release_docs: the documents of docs/diagnostics/ of the release, one after
+# the other, or its docs/diagnostics.md
+release_docs() {
+  files=$(git ls-tree --name-only "$TAG" "$DIR/" 2>/dev/null | grep '\.md$') || files=
+  if [ -z "$files" ]; then
+    git show "$TAG:docs/diagnostics.md" 2>/dev/null
+    return
+  fi
+  for f in $files; do
+    git show "$TAG:$f" || return 1
+  done
+}
+release_docs >"$T/release.md" || fail "neither $DIR/ nor docs/diagnostics.md is in the release $TAG"
+set -- "$DIR"/*.md
+[ -f "$1" ] || fail "$DIR/*.md is missing"
+codes <"$T/release.md" >"$T/old" || fail "cannot read $DIR/ of the release $TAG"
+cat -- "$@" | codes >"$T/new" || fail "cannot read $DIR/"
 
 awk -v tag="$TAG" '
   function name(r) {

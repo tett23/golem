@@ -3,7 +3,7 @@
 
 Golem をソースからビルドする手順は、README の Development の節にある。
 この章はその手順を、なぜその順序なのかと一緒に並べ直す。
-手順の多くは、依存のバージョンを固定して、どのマシンでも同じ実行ファイルの振る舞いを得るためにある。[note: [style url: https://github.com/tett23/golem/blob/main/README.md#development]（README の Development の節）]
+手順の多くは、依存のバージョンを固定して、どのマシンでも同じ実行ファイルの振る舞いを得るためにある。[note: [style :url: https://github.com/tett23/golem/blob/main/README.md#development]（README の Development の節）]
 
 ## 道具をそろえる
 
@@ -18,7 +18,7 @@ GHC のバージョンを上げるときは ADR を書く。
 
 依存のライブラリのバージョンは、[code: cabal.project.freeze] で固定してコミットしてある。
 このファイルを消してビルドすると依存のバージョンが変わりうるので、消さない。
-固定したバージョンを変えるときは、変更の理由をプルリクエストに書く。[note: [style url: https://github.com/tett23/golem/blob/main/CONTRIBUTING.md]（CONTRIBUTING.md の「テストと実装」の節）]
+固定したバージョンを変えるときは、変更の理由をプルリクエストに書く。[note: [style :url: https://github.com/tett23/golem/blob/main/CONTRIBUTING.md]（CONTRIBUTING.md の「テストと実装」の節）]
 
 ほかに、次のものを入れておく。
 
@@ -56,7 +56,7 @@ $ scripts/fetch-sofel.sh
 
 [code: scripts/fetch-wasmtime.sh] は、プラットフォームに合う wasmtime 50.0.1 の C API の配布物を取得し、SHA-256 を検証して [code: third_party/wasmtime] に置く。[index reading="fetch-wasmtime.sh": fetch-wasmtime.sh]
 [code: third_party/wasmtime/VERSION] には配布物の名前と SHA-256 を書き、どちらもスクリプトのものと一致するときだけ、取得済みのものを使う。
-[code: scripts/fetch-sofel.sh] は、sofel v1.0.0-rc1 のヘッダーと静的ライブラリを用意する。
+[code: scripts/fetch-sofel.sh] は、sofel v1.0.0-rc4 のヘッダーと静的ライブラリを用意する。
 どちらも絶対パスを [code: cabal.project.local] に書き込むので、以後の [code: cabal] はそれを使ってリンクする。
 [code: third_party/] と [code: cabal.project.local] は [code: .gitignore] に入っている。
 
@@ -66,12 +66,12 @@ $ scripts/fetch-sofel.sh
 読めない範囲の書き方や、一覧にないパッケージが現れたときも、黙って通さずに失敗する。
 失敗の通知が届いたら、出力の行（GHSA の ID、重大度、パッケージ、範囲、概要）を読み、ADR を書いて版を上げる。
 プルリクエストの CI では照合しない。
-[code: scripts/fetch-wasmtime.sh] を変えたプルリクエストでは、手元で [code: sh scripts/wasmtime-advisories.sh] を実行し、出力をプルリクエストの説明に貼る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0157-check-wasmtime-pin-against-advisories.md]（docs/adr の ADR 0157「固定した wasmtime の版を、上流のアドバイザリと毎日照合する」）][note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0166-read-wasmtime-advisory-ranges-as-written.md]（docs/adr の ADR 0166「wasmtime のアドバイザリの範囲、修正版、パッケージを、上流の書き方のまま読む」）]
+[code: scripts/fetch-wasmtime.sh] を変えたプルリクエストでは、手元で [code: sh scripts/wasmtime-advisories.sh] を実行し、出力をプルリクエストの説明に貼る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0157-check-wasmtime-pin-against-advisories.md]（docs/adr の ADR 0157「固定した wasmtime の版を、上流のアドバイザリと毎日照合する」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0166-read-wasmtime-advisory-ranges-as-written.md]（docs/adr の ADR 0166「wasmtime のアドバイザリの範囲、修正版、パッケージを、上流の書き方のまま読む」）]
 
 同じワークフローの [code: actions] ジョブは、ワークフローで固定したアクションを上流と照合する。
 [code: sh scripts/ci/actions-pins.sh verify] は、注釈のタグが固定したコミットを指すことを [code: git ls-remote] で確かめる。
 [code: sh scripts/ci/actions-pins.sh latest] は、固定した版が上流のいちばん新しい版であることと、その [code: action.yml] の [code: runs.using] が Node 24 以降か [code: composite] であることを確かめる。
-失敗したら、[code: sh scripts/ci/actions-pins.sh update] で書き換えて、プルリクエストを出す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0296-pin-every-github-action-by-commit-sha.md]（docs/adr の ADR 0296「GitHub Actions の action を、コミットの SHA と版の注釈で指定する」）]
+失敗したら、[code: sh scripts/ci/actions-pins.sh update] で書き換えて、プルリクエストを出す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0296-pin-every-github-action-by-commit-sha.md]（docs/adr の ADR 0296「GitHub Actions の action を、コミットの SHA と版の注釈で指定する」）]
 
 ```sh
 $ cabal build all
@@ -98,9 +98,9 @@ macOS でビルドした実行ファイルは OS の標準のライブラリだ�
 単体テストとプロパティテストには tasty と hedgehog を、出力を固定の値と比べるテストには tasty-golden を使う。[index reading=てすと: テスト]
 各パッケージの [code: cabal test] が単独で通ることを保つ。
 
-tasty-golden は、ゴールデンのファイルがなければ作ってテストを通す。
-このままでは、ゴールデンを消したり名前を変え間違えたりしたコミットもテストを通ってしまう。
-そこで CI は、環境変数 [code: TASTY_NO_CREATE=true] を付けてテストを走らせ、欠けたゴールデンを失敗にする。
+tasty-golden は、golden のファイルがなければ作ってテストを通す。
+このままでは、golden を消したり名前を変え間違えたりしたコミットもテストを通ってしまう。
+そこで CI は、環境変数 [code: TASTY_NO_CREATE=true] を付けてテストを走らせ、欠けた golden を失敗にする。
 コマンドラインの [code: --no-create] を使わないのは、tasty-golden を使わないスイートがこの引数を知らずに失敗するからである。
 環境変数なら、その選択肢を持つスイートだけが読む。
 
@@ -108,7 +108,7 @@ tasty-golden は、ゴールデンのファイルがなければ作ってテス�
 $ TASTY_NO_CREATE=true cabal test all
 ```
 
-出力を意図して変えたときは、テストのスイートを指定して [code: --accept] を付け、ゴールデンを書き直す。
+出力を意図して変えたときは、テストのスイートを指定して [code: --accept] を付け、golden を書き直す。
 書き直したファイルの差分を読み、意図した変更だけであることを確かめてからコミットする。
 [code: --accept] を受け付けるのも、tasty-golden を使うスイートだけである。
 
@@ -116,7 +116,7 @@ $ TASTY_NO_CREATE=true cabal test all
 $ cabal test golem-driver:golem-driver-output-test --test-options=--accept
 ```
 
-PDF の見た目を意図して変えたときは、見た目の回帰テスト（第[ref-number determinism]章）の参照も書き直す。
+PDF の見た目を意図して変えたときは、ビジュアルリグレッションテスト（第[ref-number determinism]章）の参照も書き直す。
 [code: scripts/visual/run.sh --accept] が、入力を組み、shem を取り、描いた結果で [code: scripts/visual/pages/] の参照を書き直す。
 書き直した参照は、同じプルリクエストに入れる。
 参照の差分が、どのページの見た目が変わったかの記録になる。
@@ -127,20 +127,20 @@ $ GOLEM=$(cabal list-bin -v0 golem) scripts/visual/run.sh --accept
 
 golem-cli のテストは、[code: build-tool-depends] で [code: golem] の実行ファイルをビルドし、それを一時ディレクトリで実行して、終了コードと出力を確かめる。
 このテストができる前は、ADR 0001 が終了コード 2 と決めていた使い方の誤りが、実際には 1 を返していた。
-テスト設計に書いたテストを実際に書かないと、決定と実装のずれに誰も気付かない、という実例である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0004-usage-error-exit-code.md]（golem-cli ADR 0004「使い方の誤りの終了コードを 2 にし、使い方の文言を日本語にする」）]
+テスト設計に書いたテストを実際に書かないと、決定と実装のずれに誰も気付かない、という実例である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0004-usage-error-exit-code.md]（golem-cli ADR 0004「使い方の誤りの終了コードを 2 にし、使い方の文言を日本語にする」）]
 
 CDDL のスキーマへの適合のテスト（golem-doc）は、外部の検証器 [code: cddl] の CLI を使う。
 [code: PATH] にあるか、環境変数 [code: GOLEM_CDDL] でパスを指定したときだけ実行し、なければ飛ばす。
 CI では必ず実行する。
 Haskell には成熟した CDDL の検証器がないので、テストにだけ外部の道具を使うと決めている。
-外部の道具を使うテストは、テストスイートだけが使うパッケージ golem-test-support の [code: needsTool] か [code: optionalTool] で書き、道具がなければ [code: SKIP] と表示される。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0028-shared-test-support-package.md]（ADR 0028「テストの補助を共有するパッケージ」）]
-どのテストスイートも golem-test-support に依存してよく、二つ以上のパッケージのテストが使う補助はそこに置き、一つのテストスイートしか使わない補助はそのパッケージのテストに置く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0086-any-test-suite-may-depend-on-test-support.md]（ADR 0086「どのテストスイートも golem-test-support に依存してよいとする」）]
+外部の道具を使うテストは、テストスイートだけが使うパッケージ golem-test-support の [code: needsTool] か [code: optionalTool] で書き、道具がなければ [code: SKIP] と表示される。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0028-shared-test-support-package.md]（ADR 0028「テストの補助を共有するパッケージ」）]
+どのテストスイートも golem-test-support に依存してよく、二つ以上のパッケージのテストが使う補助はそこに置き、一つのテストスイートしか使わない補助はそのパッケージのテストに置く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0086-any-test-suite-may-depend-on-test-support.md]（ADR 0086「どのテストスイートも golem-test-support に依存してよいとする」）]
 tasty は [code: SKIP] を通ったテストとして数えるので、最後の件数だけを見ると、検査を一度も走らせずにすべて通ったように見える。
 そこで、飛ばした数をテストのスイートの最後に、道具ごとに標準エラー出力へ一行で書く。
 テストを切り替える環境変数（[code: GOLEM_REQUIRE_EXTERNAL_TOOLS] や [code: GOLEM_PD_BOOKS]）は、golem-test-support の [code: envFlag] で読み、値が [code: 1] のときだけ有効にする。
-[code: 0] や [code: yes] は、付けていないのと同じである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0074-test-switches-by-environment-variables.md]（ADR 0074「テストを切り替える環境変数の値の読み方をそろえ、省いたテストを数える」）]
+[code: 0] や [code: yes] は、付けていないのと同じである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0074-test-switches-by-environment-variables.md]（ADR 0074「テストを切り替える環境変数の値の読み方をそろえ、省いたテストを数える」）]
 
-テストのうち、[code: docs/diagnostics.md] の節とソースのコードの一致を確かめるのは golem-driver のテストである（第[ref-number docs]章）。
+テストのうち、[code: docs/diagnostics/] の文書の節とソースのコードの一致を確かめるのは golem-driver のテストである（第[ref-number docs]章）。
 
 ## パーサーを生成する
 
@@ -156,15 +156,15 @@ golem-parser のテストは、二つの文法が同じ入力を受理するこ�
 同じスクリプトは、[code: %nomemo-repeat] の行を外した文法（[code: modules/golem-parser/test/MemoAllGrammar.hs]）も生成する。
 golem-parser のテストは、この文法のパーサーと生成したパーサーが同じ構文木と構文エラーを返すことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-parser/adr/0015-disable-memoization-of-text-and-whitespace-repetitions.md]（golem-parser ADR 0015「本文と空白の繰り返しのメモ化を外す」）]
 文法にラベルを足すときは、ラベルを外しても受理する言語が変わらないことを確かめ、理由のコメントを添えて [code: %safe] を書く。
-[code: scripts/gen-parser.sh] は peg-hs の警告を誤りとして扱う（[code: --Werror]）ので、[code: %safe] のないラベルがあると生成が失敗する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-parser/adr/0007-grammar-label-safety.md]（golem-parser ADR 0007「文法のラベルを安全にする」）]
+[code: scripts/gen-parser.sh] は peg-hs の警告を誤りとして扱う（[code: --Werror]）ので、[code: %safe] のないラベルがあると生成が失敗する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-parser/adr/0007-grammar-label-safety.md]（golem-parser ADR 0007「文法のラベルを安全にする」）]
 
 CI の [code: build] ジョブは、[code: scripts/gen-parser.sh] を実行し、生成物に差分がないことを [code: git diff --exit-code] で確かめる。
 文法だけを変えて生成し忘れると、CI が止まる。
 
 ## 埋め込むモジュールを生成する
 
-golem-driver はリポジトリのルートの [code: VERSION] を、golem-evaluate は [code: docs/diagnostics.md] を、生成してコミットしたモジュールで埋め込む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
-[code: VERSION] は [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] に、[code: docs/diagnostics.md] は [code: modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs] になる。
+golem-driver はリポジトリのルートの [code: VERSION] を、golem-evaluate は [code: docs/diagnostics/] の文書を、生成してコミットしたモジュールで埋め込む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
+[code: VERSION] は [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] に、[code: docs/diagnostics/] の文書は [code: modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs] になる。
 どちらかのファイルを変えたら、同じ変更で生成し直して生成物もコミットする。
 
 ```sh
@@ -201,7 +201,7 @@ $ hlint modules \
 
 CI の hlint は、GHC でビルドせず、hlint のリリースの x86-64 の Linux の配布物を [code: scripts/ci/fetch-hlint.sh] で取得して使う。
 以前の [code: format] ジョブは、hlint を動かすためだけに GHC の導入と [code: cabal install hlint-3.10] に時間を払っていた。
-配布物に替えて、ジョブの時間はおよそ 168 秒から 30 秒前後に縮んだと ADR は見積もっている。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0009-ci-speed.md]（docs/adr の ADR 0009「CI の高速化」）]
+配布物に替えて、ジョブの時間はおよそ 168 秒から 30 秒前後に縮んだと ADR は見積もっている。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0009-ci-speed.md]（docs/adr の ADR 0009「CI の高速化」）]
 
 ## シェルのスクリプトとそのテスト
 
@@ -217,14 +217,14 @@ Golem の方針として、小さな道具を組み合わせ、Python のスク�
 | [code: scripts/manual/test.sh] | [code: scripts/manual/] のスクリプト（組み方、奥付の版の情報、更新の検査、フォントの取得） |
 | [code: scripts/release/test.sh] | [code: scripts/release/] のスクリプト（バージョンの検査、リリースノート、ライセンス、アーカイブの作成と検査、GMP の版と取得、macOS のビルドの順序） |
 | [code: scripts/test.sh] | 手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/] の二本、[code: scripts/plugin-licenses.sh]）と、アドバイザリの照合（[code: scripts/wasmtime-advisories.sh]） |
-| [code: scripts/visual/test.sh] | [code: scripts/visual/] のスクリプト（見た目の回帰テストの、ラスタライザ shem の取得、入力の組み方、参照との比較） |
+| [code: scripts/visual/test.sh] | [code: scripts/visual/] のスクリプト（ビジュアルリグレッションテストの、ラスタライザ shem の取得、入力の組み方、参照との比較） |
 
 どれも一時ディレクトリに Git のリポジトリや偽の [code: golem] を作り、スクリプトの終了コードと出力を確かめる。
 [code: curl]、[code: uname]、[code: ghc]、[code: cabal]、[code: strip] などの外部のコマンドは、[code: PATH] の先頭に置いた偽物で差し替え、ネットワークも本物のツールチェーンも使わない。
 リポジトリに書き込むスクリプトは、一時ディレクトリに作った偽の根に写して動かす。
 Linux のリリースのビルド（[code: scripts/release/build-linux.sh]）は Alpine のコンテナの中で道具を入れるので、引数の検査と、Alpine の外で断ることだけを確かめる。
 [code: scripts/wasmtime-licenses.sh] は、偽物で差し替える道具が多すぎるので、テストを持たない。
-出力はリリースのときに [code: scripts/release/licenses.sh] が検査する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
+出力はリリースのときに [code: scripts/release/licenses.sh] が検査する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
 CI の [code: scripts-linux] ジョブが [code: scripts/release/test.sh] のほかを、[code: release-scripts] ジョブが [code: scripts/release/test.sh] を実行する（第[ref-number ci-jobs]章）。
 スクリプトを変えたら、手元でも [code: sh scripts/ci/test.sh] のように実行して確かめる。
 
@@ -252,7 +252,7 @@ $ GOLEM=$(cabal list-bin golem) scripts/fixtures/fetch-public-domain.sh
 
 ## ラスタライザ shem を取得する
 
-見た目の回帰テスト（第[ref-number determinism]章）は、PDF のページを、別のリポジトリで作るラスタライザ shem で画像にする。[index reading=しぇむ: shem]
+ビジュアルリグレッションテスト（第[ref-number determinism]章）は、PDF のページを、別のリポジトリで作るラスタライザ shem で画像にする。[index reading=しぇむ: shem]
 shem はテストと CI からコマンドとして呼び、golem の実行ファイルにはリンクしない。
 手元でこのテストを動かすには、[code: scripts/visual/fetch-shem.sh] で shem を取得する。
 
@@ -276,7 +276,7 @@ CI は [code: SHEM] を使わない。
 shem の版を上げるときは、[code: fetch-shem.sh] の版と三つの SHA-256 を変えるプルリクエストを出す。
 SHA-256 は、取ったアーカイブから自分で計算し、release の [code: SHA256SUMS] と一致することを確かめてから書く。
 shem は、同じ入力の画素を変える変更でマイナーバージョンを上げ、画素を変えない変更でパッチバージョンを上げると決めている。
-マイナーバージョンを上げるときは、同じプルリクエストで見た目の回帰テストの参照を作り直し、shem のリリースノートの「変更」を説明に引く。
+マイナーバージョンを上げるときは、同じプルリクエストでビジュアルリグレッションテストの参照を作り直し、shem のリリースノートの「変更」を説明に引く。
 パッチバージョンを上げて参照が変わったら、shem が約束に反しているので、参照を受け入れずに shem の側で直す。
 
 古い版と新しい版のどちらかが pre-release の識別子（[code: -rc3] など）を持つ版上げは、マイナーバージョンを上げるときと同じに扱い、参照を作り直してよい。
@@ -292,8 +292,8 @@ CI の [code: visual] は新しい版だけで描くので、この比べ方は�
 これは Golem の入力が変わったためで、shem の画素が変わったためではない。
 このように版上げのプルリクエストが Golem の入力を変えたために変わったページの参照は、版上げの種類によらず直してよい。
 直してよいのは、古い版と新しい版で同じ SHA-256 になるページに限る。
-パッチバージョンの規則（参照を変えない）は、shem の画素のために変わる参照に限る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0100-raise-shem-to-v0-1-0-rc3-and-pre-release-bumps.md]（docs/adr の ADR 0100「shem を v0.1.0-rc3 に上げ、pre-release の識別子を変える版の上げ方を決める」）]
+パッチバージョンの規則（参照を変えない）は、shem の画素のために変わる参照に限る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0100-raise-shem-to-v0-1-0-rc3-and-pre-release-bumps.md]（docs/adr の ADR 0100「shem を v0.1.0-rc3 に上げ、pre-release の識別子を変える版の上げ方を決める」）]
 
 shem は、読む PDF の部分集合の外の入力に出会うと、画像を一枚も書かずに失敗する。
-Golem の Writer が新しい演算子や資源を書く変更は、先に shem を直してリリースし、その版に上げてから入れる。
-版を上げる変更は、Writer の変更と同じプルリクエストか、その前のプルリクエストに入れる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「見た目の回帰テストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
+Golem の Writer が新しい演算子やリソースを書く変更は、先に shem を直してリリースし、その版に上げてから入れる。
+版を上げる変更は、Writer の変更と同じプルリクエストか、その前のプルリクエストに入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]

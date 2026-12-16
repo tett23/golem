@@ -1,6 +1,6 @@
 # ADR 0271: 段落の背景と囲み罫
 
-Status: superseded [{"part":"自由な配置での padding と囲みの占有範囲","by":["docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md"]},{"part":"実装しないこと（見出しの囲み）","by":["docs/adr/0720-draw-boxes-around-headings.md"]}]
+Status: superseded [{"part":"自由な配置での padding と囲みの占有範囲","by":["docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md"]},{"part":"実装しないこと（見出しの囲み）","by":["docs/adr/0720-draw-boxes-around-headings.md"]},{"part":"角の丸み（四分円からクロソイド曲線へ変更）","by":["docs/adr/0724-clothoid-rounded-corners.md"]}]
 
 ## 文脈
 
@@ -250,7 +250,7 @@ EPUB の読書環境が `border-block-start` などの論理的な指定を読�
 ### 文書
 
 - [docs/specifications.md](../specifications.md) の「style.toml」の段落スタイルの節に、囲みの欄と規則を書く。段落スタイル `code` の節の「`background` と `padding` は、v1 では `code` にだけ書ける」と、`border` の同じ文を消し、`code` の組み方のうち囲みと同じ部分は、囲みの節を指す文にする。「改ページ」の節に囲みの分け方を書き、不変条件の段落に B1 から B6 と B8、B9 を足す。「HTML」の節に囲みの CSS を書く。
-- [docs/diagnostics.md](../diagnostics.md) に G07121 を足し、G03006 の主な原因の「`background` か `padding` を、`code` のほかの段落スタイルに書いた」と、`border` の同じ項目を、新しい条件（`border-style`、`border-sides`、罫線との組み合わせ）に書き換える。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G07121 を足し、G03006 の主な原因の「`background` か `padding` を、`code` のほかの段落スタイルに書いた」と、`border` の同じ項目を、新しい条件（`border-style`、`border-sides`、罫線との組み合わせ）に書き換える。
 - マニュアルの style.toml の章（`manual/chapters/05-style.gm`）、style.toml の付録（`manual/appendices/c-style.gm`）、InDesign との対応の付録（`manual/appendices/f-indesign.gm`）に囲みを足す。
 - docs/markup.md は変えない（記法を変えないため）。
 - [ロードマップ](../roadmap.md) の「LaTeX との差を埋める項目」の「段落の背景と囲み罫」の項目を消す。ほかの項目から取り出した部分はない。

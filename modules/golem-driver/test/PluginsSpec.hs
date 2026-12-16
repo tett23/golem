@@ -12,7 +12,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..), inlineText)
-import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..))
+import Golem.Doc.Cbor (encodeDocument)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..), plainTable)
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
@@ -77,9 +78,9 @@ lockIn plugins tmp act = do
     act
   where
     pluginUrl name = "https://example.com/" <> name <> ".wasm"
-    -- a wat file of golem-plugin's tests, or a sample plugin built into plugins/wasm (docs/adr/0106)
+    -- a wat file of golem-plugin's tests, or a sample plugin built into extensions/ (docs/adr/0106, root ADR 0604)
     serve (name, file)
-      | ".wasm" `T.isSuffixOf` T.pack file = (pluginUrl name,) <$> BS.readFile (".." </> ".." </> "plugins" </> "wasm" </> file)
+      | ".wasm" `T.isSuffixOf` T.pack file = (pluginUrl name,) <$> BS.readFile (".." </> ".." </> "extensions" </> file)
       | otherwise = do
           src <- TIO.readFile ("../golem-plugin/test/plugins" </> file)
           wasm <- watToWasm src >>= either (assertFailure . T.unpack) pure
@@ -93,6 +94,14 @@ pluginDeclOf name extra = "\n[plugins." <> name <> "]\nurl = \"https://example.c
 filterDecl :: BS.ByteString -> BS.ByteString -> BS.ByteString
 filterDecl plugin name = "\n[[filters]]\nplugin = \"" <> plugin <> "\"\nfilter = \"" <> name <> "\"\nfiles = [\"chapters/01.gm\"]\n"
 
+-- | Where the value plugin of the item of [[filters]] of a plugin starts in manifest.toml (root ADR 0609).
+pluginValue :: BuildResult -> FilePath -> BS.ByteString -> IO (Maybe SrcSpan)
+pluginValue r tmp name = do
+  m <- BS.readFile (tmp </> "manifest.toml")
+  let (before, _) = BS.breakSubstring ("plugin = \"" <> name <> "\"\nfilter") m
+      start = BS.length before + BS.length "plugin = "
+  pure ((\fid -> mkSpan fid start start) <$> sourceFileId r "manifest.toml")
+
 -- | The span at the top of a file of the build.
 topOf :: BuildResult -> FilePath -> Maybe SrcSpan
 topOf r path = (\fid -> mkSpan fid 0 0) <$> sourceFileId r path
@@ -103,6 +112,19 @@ atManifestTop r0 = do
   let r = withoutFollowOns r0
       ds = brDiagnostics r
   assertEqual "at the top of manifest.toml" (map (const (topOf r "manifest.toml")) ds) (map (Just . diagSpan) ds)
+  pure [(diagCode d, diagMessage d) | d <- ds]
+
+{- | The codes and messages of the diagnostics, all at the start of the
+value of the first key of manifest.toml written as @key = @ (root ADR 0609).
+-}
+atManifestValue :: BuildResult -> FilePath -> BS.ByteString -> IO [(DiagnosticCode, T.Text)]
+atManifestValue r0 tmp key = do
+  m <- BS.readFile (tmp </> "manifest.toml")
+  let r = withoutFollowOns r0
+      ds = brDiagnostics r
+      start = BS.length (fst (BS.breakSubstring (key <> " = ") m)) + BS.length (key <> " = ")
+      at = (\fid -> mkSpan fid start start) <$> sourceFileId r "manifest.toml"
+  assertEqual ("at the value of " <> show key <> " in manifest.toml") (map (const at) ds) (map (Just . diagSpan) ds)
   pure [(diagCode d, diagMessage d) | d <- ds]
 
 {- | A build without G02282, which follows from an error of the plugins at
@@ -137,14 +159,29 @@ pdfPages tmp = do
 -- | The channels of plugins (golem-doc ADR 0007).
 channelTests :: [TestTree]
 channelTests =
-  [ testCase "G06012: a reserved name and a malformed name" $
+  [ testCase "root ADR 0547 I2, I3: a reserved name and a malformed name are G06109 each, an error at the top of manifest.toml" $
       withPlugins [("bad", "channels-bad.wat")] (pluginDeclOf "bad" "") $ \tmp -> do
         r <- build (defaultOptions tmp)
         ds <- atManifestTop r
+        map diagSeverity (brDiagnostics (withoutFollowOns r)) @?= [Error, Error]
         sort ds
           @?= sort
-            [ (DiagnosticCode "G06012", "bad: このチャネルの名前は使えません: index"),
-              (DiagnosticCode "G06012", "bad: このチャネルの名前は使えません: Glossary")
+            [ (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
+              (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
+            ],
+    testCase "root ADR 0547 I2: two plugins declaring glossary and a reserved name are G06012 and G06109" $
+      withPlugins [("a", "channels.wat"), ("b", "channels.wat"), ("bad", "channels-bad.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "" <> pluginDeclOf "bad" "") $ \tmp -> do
+        r <- build (defaultOptions tmp)
+        ds <- atManifestTop r
+        -- a and b, both channels.wat, also give the commands term and person, each G06006 once
+        sort ds
+          @?= sort
+            [ (DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: person（a、b）"),
+              (DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: term（a、b）"),
+              (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: glossary（a、b）"),
+              (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: people（a、b）"),
+              (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
+              (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
             ],
     testCase "G06012: two plugins declare glossary" $
       withPlugins [("a", "channels.wat"), ("b", "channels.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "") $ \tmp -> do
@@ -277,6 +314,118 @@ blocksOf tmp = do
   let bs = [b | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "a.gm", Just r <- [Map.lookup fid (evResults e)], b <- docBlocks (erDocument r)]
   pure (bs, [(diagCode d, diagMessage d) | d <- evDiagnostics e])
 
+{- | A one-chapter project, a.gm, with the plugin tb of fixed.wat whose
+block command tbl answers with one table of one column, a header cell and
+a body cell, of the table style other, and the table styles personal and
+other (root ADR 0635). The table stands at the span of the call, the line
+of @tbl in a.gm (FileId 1), as the spans of a block command's output are
+the call's or those of its body (docs/adr/0122).
+-}
+withTablePlugin :: T.Text -> (FilePath -> IO a) -> IO a
+withTablePlugin source k = withSystemTempDirectory "golem-style-table" $ \tmp -> do
+  let start = BS.length (TE.encodeUtf8 (fst (T.breakOn "@tbl\n" source)))
+      call = mkSpan (FileId 1) start (start + BS.length "@tbl\n")
+      cell = [Text call "表"]
+      table = Block call Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "other") False))
+      -- [abi, file, blocks]: the blocks after the three bytes of the heads
+      blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [table]))
+      -- {"blocks": ["tbl"]}, and [[blocks, []], []]: no images, no diagnostics
+      describe = "\xa1\x66" <> "blocks" <> "\x81\x63" <> "tbl"
+      response = "\x82\x82" <> blocks <> "\x80\x80"
+      escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
+  src <- TIO.readFile "../golem-plugin/test/plugins/fixed.wat"
+  TIO.writeFile (tmp </> "tb.wat")
+    $ T.replace "{{ABI}}" "9"
+      . T.replace "{{DESCRIBE}}" (escape describe)
+      . T.replace "{{DESCRIBE_LEN}}" (T.pack (show (BS.length describe)))
+      . T.replace "{{RESPONSE}}" (escape response)
+      . T.replace "{{RESPONSE_LEN}}" (T.pack (show (BS.length response)))
+    $ src
+  let project = tmp </> "p"
+  createDirectoryIfMissing True project
+  BS.writeFile (project </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["text"]}) <> pluginDeclOf "tb" "")
+  BS.writeFile (project </> "style.toml") (horizontalStyle <> "\n[table-styles.personal]\ncolumns = false\n\n[table-styles.other]\nrows = false\n")
+  TIO.writeFile (project </> "a.gm") source
+  lockIn [("tb", tmp </> "tb.wat")] project (k project)
+
+{- | The codes and the messages of the errors of a one-chapter project, a.gm,
+built to PDF in fiveLines with the plugins (name, wat file) locked and the
+declarations given (root ADR 0637).
+-}
+pdfErrorsWith :: [(T.Text, FilePath)] -> BS.ByteString -> T.Text -> IO [(T.Text, T.Text)]
+pdfErrorsWith plugins decl source = withSystemTempDirectory "golem-row-numbers" $ \tmp -> do
+  let project = tmp </> "p"
+  createDirectoryIfMissing True project
+  writeProject project (miniManifest <> decl) fiveLines source []
+  lockIn plugins project $ do
+    r <- build (defaultOptions project) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+    pure [(c, diagMessage d) | d <- brDiagnostics r, isError d, let DiagnosticCode c = diagCode d]
+
+{- | fixed.wat in a directory as a plugin whose block command tbl answers with
+the table given, at the span of the call @tbl at the start of a.gm; the
+path of its wat file.
+-}
+tablePluginAt :: FilePath -> (SrcSpan -> Table) -> IO FilePath
+tablePluginAt dir table = do
+  let call = mkSpan (FileId 1) 0 (BS.length "@tbl\n")
+      blocks = BS.drop 3 (encodeDocument (Document (FileId 1) [Block call Nothing Nothing (TableBlock (table call))]))
+      describe = "\xa1\x66" <> "blocks" <> "\x81\x63" <> "tbl"
+      response = "\x82\x82" <> blocks <> "\x80\x80"
+      escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
+  src <- TIO.readFile "../golem-plugin/test/plugins/fixed.wat"
+  TIO.writeFile (dir </> "tb.wat")
+    $ T.replace "{{ABI}}" "9"
+      . T.replace "{{DESCRIBE}}" (escape describe)
+      . T.replace "{{DESCRIBE_LEN}}" (T.pack (show (BS.length describe)))
+      . T.replace "{{RESPONSE}}" (escape response)
+      . T.replace "{{RESPONSE_LEN}}" (T.pack (show (BS.length response)))
+    $ src
+  pure (dir </> "tb.wat")
+
+-- | A cell of more lines than a page of fiveLines holds.
+tallCell :: T.Text
+tallCell = T.replicate 400 "あ"
+
+-- | G07042 at a row.
+rowTooTall :: Int -> (T.Text, T.Text)
+rowTooTall n = ("G07042", "表の " <> T.pack (show n) <> " 行目が見出しの行とともに一ページに収まりません")
+
+-- | The numbers of the rows of the tables of plugins in diagnostics (root ADR 0637).
+pluginTableRowTests :: [TestTree]
+pluginTableRowTests =
+  [ -- a table of no header row and a body of cells is not valid IR (Golem.Doc.Validate): the plugin's table has one
+    testCase "root ADR 0637 I4: G07042 for the first body row of a table a plugin returns with a header row is row 2" $
+      withSystemTempDirectory "golem-plugin-table" $ \dir -> do
+        wat <- tablePluginAt dir (\call -> plainTable [AlignDefault] [[Text call "項"]] [[[Text call tallCell]]])
+        pdfErrorsWith [("tb", wat)] (pluginDeclOf "tb" "") "@tbl\n" >>= (@?= [rowTooTall 2]),
+    testCase "root ADR 0637 I5: G07042 for the first body row of a | table through a filter of a plugin is row 2" $
+      pdfErrorsWith
+        [("identity", "identity.wat")]
+        (pluginDeclOf "identity" "" <> "\n[[filters]]\nplugin = \"identity\"\nfilter = \"same\"\nfiles = [\"a.gm\"]\n")
+        ("| 項 |\n|---|\n| " <> tallCell <> " |\n")
+        >>= (@?= [rowTooTall 2])
+  ]
+
+-- | The table style names of the tables of a.gm, and the codes of the diagnostics.
+pluginTableStyles :: FilePath -> IO ([Maybe T.Text], [DiagnosticCode])
+pluginTableStyles tmp = do
+  (bs, ds) <- blocksOf tmp
+  pure ([tableStyleName t | Block _ _ _ (TableBlock t) <- bs], map fst ds)
+
+-- | @style before a block command of a plugin that returns one table (root ADR 0635).
+styleTableTests :: [TestTree]
+styleTableTests =
+  [ testCase "root ADR 0635 I1: @style personal on a plugin's table of the table style other is personal" $
+      withTablePlugin "@style personal\n@tbl\n" $ \tmp ->
+        pluginTableStyles tmp >>= (@?= ([Just "personal"], [])),
+    testCase "root ADR 0635 I2: @style of an unknown name on a plugin's table of the table style other is one G02318, and the table other" $
+      withTablePlugin "@style nosuch\n@tbl\n" $ \tmp ->
+        pluginTableStyles tmp >>= (@?= ([Just "other"], [DiagnosticCode "G02318"])),
+    testCase "root ADR 0635 I4: a plugin's table without @style keeps its table style" $
+      withTablePlugin "@tbl\n" $ \tmp ->
+        pluginTableStyles tmp >>= (@?= ([Just "other"], []))
+  ]
+
 -- | Block commands of plugins (docs/adr/0122), with grid.wat.
 blockCommandTests :: [TestTree]
 blockCommandTests =
@@ -350,10 +499,20 @@ blockOverrideTests =
       withBlockProject [("sp", "block-separator.wat", "")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
         atManifestTop r >>= (@?= [(DiagnosticCode "G06007", "組み込みのブロックコマンドと衝突しています（block-overrides で宣言してください）: sp.@separator")]),
-    testCase "root ADR 0453 I7: a fixed built-in block command is G06007 once" $
+    testCase "root ADR 0453 I7, root ADR 0547 I3: a fixed built-in block command is G06108 once, an error" $
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06007", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")]),
+        map diagSeverity (brDiagnostics (withoutFollowOns r)) @?= [Error]
+        atManifestTop r >>= (@?= [(DiagnosticCode "G06108", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")]),
+    testCase "root ADR 0547 I2: an undeclared @separator and @frame are G06007 and G06108 once each" $
+      withBlockProject [("bb", "block-builtins.wat", "")] "本文\n" $ \tmp -> do
+        r <- build (defaultOptions tmp)
+        ds <- atManifestTop r
+        sort ds
+          @?= sort
+            [ (DiagnosticCode "G06007", "組み込みのブロックコマンドと衝突しています（block-overrides で宣言してください）: bb.@separator"),
+              (DiagnosticCode "G06108", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")
+            ],
     testCase "root ADR 0453 I7: a fixed name in block-overrides is G06008 once" $
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\", \"frame\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
@@ -380,16 +539,16 @@ blockOverrideTests =
         paragraphs "a.gm" @?= [["表"]]
         paragraphs "b.gm" @?= [["本文。"], ["表"]]
         [(diagCode d, diagMessage d) | d <- evDiagnostics e] @?= [],
-    testCase "root ADR 0471 I7: a plugin that provides frame is G06007, and block-overrides = [\"frame\"] G06008" $ do
+    testCase "root ADR 0471 I7: a plugin that provides frame is G06108 (root ADR 0547), and block-overrides = [\"frame\"] G06008" $ do
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06007", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")])
+        atManifestTop r >>= (@?= [(DiagnosticCode "G06108", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")])
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\", \"frame\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
         atManifestTop r >>= (@?= [(DiagnosticCode "G06008", "上書きできる組み込みのブロックコマンドではありません: bb.@frame")]),
     testCase "root ADR 0471: a file that overrides @figure and @table reads none of their files" $
       withBlockProject [] "@import f.emet { figure, table }\n\n@figure a.png\n\n@table t.tsv\n" $ \tmp -> do
-        BS.writeFile (tmp </> "f.emet") "pub block figure :: String -> Blocks\nfigure _ = Block.paragraph (Inline.text \"F\")\n\npub block table :: String -> Blocks\ntable _ = Block.paragraph (Inline.text \"T\")\n"
+        BS.writeFile (tmp </> "f.emet") "import Golem.Inline\nimport Golem.Block\npub block figure :: String -> Blocks\nfigure _ = Block.paragraph (Inline.text \"F\")\n\npub block table :: String -> Blocks\ntable _ = Block.paragraph (Inline.text \"T\")\n"
         BS.writeFile (tmp </> "t.tsv") "a\tb\n1\t2\n"
         e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
         assertBool "t.tsv is not read" ("t.tsv" `notElem` evTableFiles e)
@@ -398,13 +557,13 @@ blockOverrideTests =
         [[t | Paragraph _ is <- [blockBody b], Text _ t <- is] | b <- bs] @?= [["F"], ["T"]],
     testCase "root ADR 0453 I5: a plugin's override and a listed name are G02271 once, and @separator calls the plugin" $
       withBlockProject [("sp", "block-separator.wat", "block-overrides = [\"separator\"]\n")] "@import f.emet { separator }\n\n@separator\n" $ \tmp -> do
-        BS.writeFile (tmp </> "f.emet") "pub block separator :: Blocks\nseparator = Block.paragraph (Inline.text \"EMET\")\n"
+        BS.writeFile (tmp </> "f.emet") "import Golem.Inline\nimport Golem.Block\npub block separator :: Blocks\nseparator = Block.paragraph (Inline.text \"EMET\")\n"
         (bs, ds) <- blocksOf tmp
         ds @?= [(DiagnosticCode "G02271", "プラグインのコマンドと同じ名前は取り込めません: separator")]
         [[t | Paragraph _ is <- [blockBody b], Text _ t <- is] | b <- bs] @?= [["表"]],
     testCase "root ADR 0453: golem lint counts a call of an overridden name as a use of the listed name (G05003)" $
       withBlockProject [] "@import f.emet { toc, bibliography }\n\n@toc\n" $ \tmp -> do
-        BS.writeFile (tmp </> "f.emet") "pub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub block bibliography :: Blocks\nbibliography = Block.paragraph (Inline.text \"B\")\n"
+        BS.writeFile (tmp </> "f.emet") "import Golem.Inline\nimport Golem.Block\npub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub block bibliography :: Blocks\nbibliography = Block.paragraph (Inline.text \"B\")\n"
         (_, ds) <- lintProject Dev False True tmp
         [(diagCode d, diagMessage d) | d <- ds, diagCode d `elem` [DiagnosticCode "G05003", DiagnosticCode "G02270"]] @?= [(DiagnosticCode "G05003", "使われていない import の名前です: bibliography")]
   ]
@@ -514,7 +673,7 @@ contextTests =
   ]
 
 {- | A one-chapter project, a.gm, in a style, with a sample plugin of
-plugins/wasm (docs/adr/0106) declared under its own name with the given
+extensions/ (docs/adr/0106) declared under its own name with the given
 keys after its url, the given extra text of the manifest, and the given
 files.
 -}
@@ -548,7 +707,7 @@ the integration tests of docs/adr/0110, 0112 and 0121 that need it.
 kansujiTests :: [TestTree]
 kansujiTests =
   [ testCase "integers, decimals, fractions and negative numbers in kanji in vertical writing" $
-      kansuji verticalStyle "[number-text 123]、##12##、[number-text 123 style=kanji-digits]、[number-text [= 3.14]]、[number-text [= 2 / 3]]、[number-text [= -3]]、[number-text [= 3.0]]\n" $ \r ->
+      kansuji verticalStyle "[number-text 123]、[number-text 12]、[number-text 123 style=kanji-digits]、[number-text [= 3.14]]、[number-text [= 2 / 3]]、[number-text [= -3]]、[number-text [= 3.0]]\n" $ \r ->
         -- the text of the plugin and the text around it are one text node
         r @?= (["百二十三、十二、一二三、三・一四、三分の二、マイナス三、三"], []),
     testCase "the words -3 and 3.14 reach the plugin as numbers (docs/adr/0111)" $
@@ -558,7 +717,7 @@ kansujiTests =
       kansuji verticalStyle "[number-text 12 style=tcy][number-text [= 0.5] form=fraction]\n" $ \r ->
         r @?= (["#12", "二分の一"], []),
     testCase "the default style is [numbers] vertical of style.toml, the context vertical-numbers (docs/adr/0121)" $
-      kansuji (verticalStyle <> "\n[numbers]\nvertical = \"auto\"\n") "##12##と##120##\n" $ \r ->
+      kansuji (verticalStyle <> "\n[numbers]\nvertical = \"auto\"\n") "[number-text 12]と[number-text 120]\n" $ \r ->
         r @?= (["#12", "と百二十"], []),
     testCase "in horizontal writing an integer is the number node and a rational is in Arabic numerals (the context writing-mode)" $
       kansuji horizontalStyle "[number-text 123]、[number-text [= 3.14]]、[number-text [= 2 / 3]]、[number-text [= -3]]、[number-text 12 style=kanji]\n" $ \r ->
@@ -622,7 +781,9 @@ autoTcyTests =
     testCase "the filters of .emet and of plugins apply in the order of [[filters]]" $ do
       let emet =
             TE.encodeUtf8 . T.unlines $
-              [ "pub filter add :: Blocks -> Blocks",
+              [ "import Golem.Inline",
+                "import Golem.Block",
+                "pub filter add :: Blocks -> Blocks",
                 "add bs = bs ++ Block.paragraph (Inline.text \"12\")",
                 "",
                 "pub filter count :: Blocks -> Blocks",
@@ -644,10 +805,12 @@ autoTcyTests =
     testCase "root ADR 0398 A3 I8: separators expand once after Emet and plugin filters in either order" $ do
       let emet =
             TE.encodeUtf8 . T.unlines $
-              [ "pub filter add :: Blocks -> Blocks",
+              [ "import Golem.Inline",
+                "import Golem.Block",
+                "pub filter add :: Blocks -> Blocks",
                 "add bs = bs ++ Block.paragraph (Inline.text \"12\") ++ Block.separator \"default\""
               ]
-          definition = "pub block scene :: Blocks\nscene = Block.paragraph (Inline.text \"12\")\n"
+          definition = "import Golem.Inline\nimport Golem.Block\npub block scene :: Blocks\nscene = Block.paragraph (Inline.text \"12\")\n"
           style = verticalStyle <> "\n[separators.default]\nfunction = \"scene.emet\"\ncommand = \"scene\"\n"
           function = "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"add\"\nfiles = [\"a.gm\"]\n"
           ordered order = withSample style "auto-tcy" "" order "本文。\n---\n" [("f.emet", emet), ("scene.emet", definition)] $ \tmp -> do
@@ -931,12 +1094,12 @@ localPluginTests =
     testCase "G06104: a plugin of the project's path that is not there" $
       withLocal "path = \"plugins/none.wasm\"\n" "本文\n" [] $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06104", "プラグインのファイルがありません: lk: plugins/none.wasm")]),
+        atManifestValue r tmp "path" >>= (@?= [(DiagnosticCode "G06104", "プラグインのファイルがありません: lk: plugins/none.wasm")]),
     testCase "G03003: a path of a plugin outside the project, absolute or a URL" $
       mapM_
         ( \(path, why) -> withLocal ("path = \"" <> path <> "\"\n") "本文\n" [] $ \tmp -> do
             r <- build (defaultOptions tmp)
-            atManifestTop r >>= (@?= [(DiagnosticCode "G03003", why <> ": lk: " <> TE.decodeUtf8 path)])
+            atManifestValue r tmp "path" >>= (@?= [(DiagnosticCode "G03003", why <> ": lk: " <> TE.decodeUtf8 path)])
         )
         [ ("../datum.wasm", "プロジェクトルートの外を指しています"),
           ("/etc/hosts", "絶対パスは使えません"),
@@ -949,7 +1112,7 @@ glossaryTsv :: BS.ByteString
 glossaryTsv = TE.encodeUtf8 "# 語\t読み\t定義\t参照\n組版\tくみはん\t版を組むこと\nカーニング\t\t字間の調整\tkern\n組む\tくむ\t版を作ること\n"
 
 {- | A one-chapter project, a.gm, with the sample plugin glossary of
-plugins/wasm (docs/adr/0126) and its words in terms.tsv, for PDF, HTML and
+extensions/ (docs/adr/0126) and its words in terms.tsv, for PDF, HTML and
 plain text.
 -}
 withGlossary :: BS.ByteString -> T.Text -> (FilePath -> IO a) -> IO a
@@ -1068,7 +1231,7 @@ glossaryTests =
   ]
 
 {- | A two-chapter project, a.gm and b.gm, with a sample ruby plugin of
-plugins/wasm declared as the given name with the given data, as a filter of
+extensions/ declared as the given name with the given data, as a filter of
 both chapters, and the given files.
 -}
 withRubyFilter :: T.Text -> BS.ByteString -> [(FilePath, BS.ByteString)] -> (FilePath -> IO a) -> IO a
@@ -1197,7 +1360,7 @@ dataTests =
       mapM_
         ( \(path, why) -> withDatum ("data = { table = \"" <> path <> "\" }\n") "[datum]\n" [] $ \tmp -> do
             r <- build (defaultOptions tmp)
-            atManifestTop r >>= (@?= [(DiagnosticCode "G03003", why <> ": lk.table: " <> TE.decodeUtf8 path)])
+            atManifestValue r tmp "table" >>= (@?= [(DiagnosticCode "G03003", why <> ": lk.table: " <> TE.decodeUtf8 path)])
         )
         [ ("../w.tsv", "プロジェクトルートの外を指しています"),
           ("/etc/hosts", "絶対パスは使えません"),
@@ -1209,7 +1372,7 @@ dataTests =
         withDatum "data = { table = \"w.tsv\" }\n" "[datum]\n" [] $ \tmp -> do
           createFileLink (out </> "w.tsv") (tmp </> "w.tsv")
           r <- build (defaultOptions tmp)
-          atManifestTop r >>= (@?= [DiagnosticCode "G03003"]) . map fst,
+          atManifestValue r tmp "table" >>= (@?= [DiagnosticCode "G03003"]) . map fst,
     testCase "G06103: data over the limit, all the files of a plugin together" $
       withDatum "data = { table = \"big.tsv\" }\n" "[datum]\n" [] $ \tmp -> do
         BS.writeFile (tmp </> "big.tsv") (BS.replicate (fromIntegral maxDataBytes + 1) 0x20)
@@ -1226,19 +1389,19 @@ sha256Hex :: BS.ByteString -> T.Text
 sha256Hex = T.pack . concatMap (printf "%02x") . BS.unpack . sha256
 
 {- | The fixture epub-forms, whose EPUB CI runs epubcheck on (docs/adr ADR
-0232): its plugin glossary is plugins/wasm/glossary.wasm, put in a cache
+0232): its plugin glossary is extensions/glossary.wasm, put in a cache
 by the SHA-256 of its plugins.lock, so that the url is not fetched.
 -}
 epubFormsTests :: [TestTree]
 epubFormsTests =
-  [ testCase "I12: plugins.lock of epub-forms has the SHA-256 of plugins/wasm/glossary.wasm" $ do
-      wasm <- BS.readFile "../../plugins/wasm/glossary.wasm"
+  [ testCase "I12: plugins.lock of epub-forms has the SHA-256 of extensions/glossary.wasm" $ do
+      wasm <- BS.readFile "../../extensions/glossary.wasm"
       lock <- TIO.readFile "../../examples/driver/epub-forms/plugins.lock"
       assertBool (T.unpack lock) (("sha256 = \"" <> sha256Hex wasm <> "\"") `T.isInfixOf` lock),
     testCase "I12: the EPUB of epub-forms has a citation linking into another file, a navigation of depth 1 and the list of a channel" $
       withSystemTempDirectory "golem-epub-forms" $ \tmp -> do
         copyTree "../../examples/driver/epub-forms" tmp
-        wasm <- BS.readFile "../../plugins/wasm/glossary.wasm"
+        wasm <- BS.readFile "../../extensions/glossary.wasm"
         createDirectoryIfMissing True (tmp </> "cache/golem/plugins")
         BS.writeFile (tmp </> "cache/golem/plugins" </> T.unpack (sha256Hex wasm) <> ".wasm") wasm
         r <- withEnv "XDG_CACHE_HOME" (tmp </> "cache") $ build (defaultOptions tmp) {optTargets = Just [TargetEpub]}
@@ -1261,7 +1424,7 @@ epubFormsTests =
 
 {- | The tests of the plugins. Those that serve a plugin written in wat
 need wat2wasm, and are a SKIP without it (root ADR 0495); the sample
-plugins of plugins/wasm need nothing.
+plugins of extensions/ need nothing.
 -}
 pluginTests :: [TestTree]
 pluginTests =
@@ -1274,7 +1437,7 @@ pluginTests =
     <> kansujiTests
     <> autoTcyTests
     <> tsvTableTests
-    <> map needsWat2wasm (blockCommandTests <> blockOverrideTests)
+    <> map needsWat2wasm (blockCommandTests <> styleTableTests <> pluginTableRowTests <> blockOverrideTests)
     <> pluginFigureTests
     <> map needsWat2wasm watPluginTests
   where
@@ -1297,14 +1460,52 @@ pluginTests =
                 Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/02.gm"
                 assertBool (show d) (spanStart (diagSpan d) > 0)
               ds -> assertFailure (show ds),
-        testCase "G06009: a filter that fails points at the top of the file it was applied to" $
+        testCase "root ADR 0609 I1: G06009 of a filter that fails is at the value plugin of its item of [[filters]]" $
           withPlugins [("loop", "loop-filter.wat")] (pluginDeclOf "loop" "" <> filterDecl "loop" "spin") $ \tmp -> do
             r <- build (defaultOptions tmp)
+            at <- pluginValue r tmp "loop"
             case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
               [d] -> do
                 assertBool (show d) ("loop.spin: " `T.isPrefixOf` diagMessage d)
-                Just (diagSpan d) @?= topOf r "chapters/01.gm"
+                Just (diagSpan d) @?= at
               ds -> assertFailure (show ds),
+        testCase "root ADR 0609 I1: G06009 of a filter that traps is at the value plugin, with the function and the offset" $
+          withPlugins [("crash", "trap-filter.wat")] (pluginDeclOf "crash" "" <> filterDecl "crash" "crash") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            at <- pluginValue r tmp "crash"
+            case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
+              [d] -> do
+                assertBool (show d) ("（関数 4 のオフセット " `T.isInfixOf` diagMessage d)
+                Just (diagSpan d) @?= at
+              ds -> assertFailure (show ds),
+        testCase "root ADR 0609 I7, I8: a table with an unknown table style a plugin puts first is G02318 at the block after it, with the value plugin as related" $
+          withSystemTempDirectory "golem-prepend" $ \dir -> do
+            -- a table of one column, a header cell and a body cell, of the table style nostyle,
+            -- at the top of the file of chapters/01.gm (FileId 2, after front.gm)
+            let top = mkSpan (FileId 2) 0 0
+                cell = [Text top "表"]
+                table = Block top Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [cell] [[cell]] (Just "nostyle") False))
+                -- [abi, file, [table]]: the block after the four bytes of the heads
+                block = BS.drop 4 (encodeDocument (Document (FileId 2) [table]))
+                escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
+            src <- TIO.readFile "../golem-plugin/test/plugins/prepend-block.wat"
+            let filled =
+                  T.replace "{{BLOCK_LEN_PLUS_2}}" (T.pack (show (BS.length block + 2)))
+                    . T.replace "{{BLOCK_LEN}}" (T.pack (show (BS.length block)))
+                    . T.replace "{{BLOCK}}" (escape block)
+                    . T.replace "{{FILE}}" "2"
+                    . T.replace "{{ABI}}" "9"
+                    $ src
+            TIO.writeFile (dir </> "prepend.wat") filled
+            withPlugins [("pre", dir </> "prepend.wat")] (pluginDeclOf "pre" "" <> filterDecl "pre" "prepend") $ \tmp -> do
+              r <- build (defaultOptions tmp)
+              at <- pluginValue r tmp "pre"
+              case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G02318"] of
+                [d] -> do
+                  Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/01.gm"
+                  assertBool (show d) (spanEnd (diagSpan d) > 0)
+                  diagRelated d @?= [(fromMaybe (mkSpan (FileId 0) 0 0) at, madeHereMessage)]
+                ds -> assertFailure (show (brDiagnostics r, ds)),
         -- docs/adr ADR 0101
         testCase "G06100: a command that writes NaN, Infinity or -Infinity in a deferred expression, at the call" $
           mapM_
@@ -1318,14 +1519,15 @@ pluginTests =
                   ds -> assertFailure (show ds)
             )
             nonFinite,
-        testCase "G06100: a filter that writes NaN, Infinity or -Infinity in a deferred expression, at the top of the file" $
+        testCase "root ADR 0609 I1: G06100 of a filter that writes NaN, Infinity or -Infinity in a deferred expression, at the value plugin" $
           mapM_
             ( \(name, v) -> withPlugins [("nf", "nonfinite.wat")] (pluginDeclOf "nf" "" <> filterDecl "nf" (TE.encodeUtf8 name)) $ \tmp -> do
                 r <- build (defaultOptions tmp)
+                at <- pluginValue r tmp "nf"
                 case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06100"] of
                   [d] -> do
                     diagMessage d @?= "nf." <> name <> ": 遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
-                    Just (diagSpan d) @?= topOf r "chapters/01.gm"
+                    Just (diagSpan d) @?= at
                   ds -> assertFailure (show ds)
             )
             nonFinite,
@@ -1449,7 +1651,7 @@ pluginTests =
                 cache <- defaultCacheDir
                 lockText <- TIO.readFile (tmp </> "plugins.lock")
                 m <- TIO.readFile (tmp </> "manifest.toml") >>= either (assertFailure . show) pure . parseManifest (FileId 0)
-                hook <- loadPlugins tmp Map.empty cache (FileId 0) (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
+                hook <- loadPlugins tmp Map.empty cache (FileId 0) "" (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
                 let overrides = map builtinName (Map.keys (phOverrides hook))
                 pure (sort (overrides <> map unPluginCommandName (Map.keys (phCommands hook))), sort overrides)
           keysOf [("ov", "override-ruby.wat")] (pluginDeclOf "ov" "overrides = [\"ruby\"]\n") >>= (@?= (["greet", "ruby"], ["ruby"]))

@@ -369,7 +369,7 @@ Japan Color 2001 Coated の再配布の条件は、この ADR を書くときに
 ### 文書
 
 - [docs/specifications.md](../specifications.md) に、タグ付き PDF の構造の木の対応（上の表）、アーティファクト、読む順、`[targets.pdf]` の `pdfa` と `pdfua`、G03113、G03119、G07103、G07104、PDF/A-2a と PDF/UA-1 の PDF に足すもの、すべての PDF の `/Lang` と `DisplayDocTitle`、CI の veraPDF の検証を書く。
-- [docs/diagnostics.md](../diagnostics.md) に G03113、G03119、G07103、G07104 を加え、G03001 の条件に `pdfa` と `pdfua` の値の誤りを加える。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G03113、G03119、G07103、G07104 を加え、G03001 の条件に `pdfa` と `pdfua` の値の誤りを加える。
 - [docs/roadmap.md](../roadmap.md) の v0.1.0-rc4 から「タグ付き PDF と PDF/A」を消す。v2 以降には何も足さない。
 - [docs/roadmap.md](../roadmap.md) の「手で確かめる項目」に、タグ付き PDF をスクリーンリーダー（macOS の VoiceOver と Acrobat Reader、Windows の NVDA と Acrobat Reader）で読み、縦組みとルビと注の読む順を確かめる項目を足す。
 - 使い手のマニュアルに、`pdfa` と `pdfua` の書き方と、図版の `alt` が支援技術で読まれることを書く。

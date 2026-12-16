@@ -32,7 +32,7 @@ lintTests =
         lintOf (T.unlines ["data T = A | B", "", "pub f :: Nat", "f = 1"]) >>= (@?= ["E07100"])
         lintOf (T.unlines ["data T = A | B", "", "pub f :: Bool", "f = isA A", "", "isA :: T -> Bool", "isA A = True", "isA B = False"]) >>= (@?= []),
       testCase "an unused function with pub is no error" $
-        lintOf (T.unlines ["pub f :: Nat", "f = 1", "", "pub inline g :: Inlines", "g = []"]) >>= (@?= []),
+        lintOf (T.unlines ["import Golem.Inline", "pub f :: Nat", "f = 1", "", "pub inline g :: Inlines", "g = []"]) >>= (@?= []),
       testCase "an unused import is E07101" $ do
         lintCodes [("main.emet", "import \"lib.emet\"\n\npub f :: Nat\nf = 1\n"), ("lib.emet", "pub g :: Nat\ng = 2\n")] >>= (@?= ["E07101"])
         lintCodes [("main.emet", "import \"lib.emet\"\n\npub f :: Nat\nf = g\n"), ("lib.emet", "pub g :: Nat\ng = 2\n")] >>= (@?= []),

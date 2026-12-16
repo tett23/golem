@@ -26,8 +26,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (ChannelDecl (..), Document (..))
-import Golem.Eval.Builtin (BuiltinInline, OverridableBlock, PluginCommandName, builtinBlockCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
+import Golem.Eval.Builtin (BuiltinInline (BHide), OverridableBlock, PluginCommandName, builtinBlockCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
 import Golem.Eval.File.Context (PluginBlockCommand (..), PluginCommand (..), PluginHook (..), noPlugins)
+import Golem.Eval.Functions (CommandHandler)
 import Golem.Plugin
 import Golem.Plugin.Lock
 import Golem.Project.Manifest
@@ -58,31 +59,35 @@ data Pending
 name: over the document of a .gm by its path, Nothing for one the
 functions do not have (Golem.Evaluate reports it).
 -}
-type FunctionFilter = FilePath -> Text -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
+type FunctionFilter = FilePath -> Text -> Maybe SrcSpan -> FilePath -> CommandHandler -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic], CommandHandler))
 
 {- | The filters of [[filters]] over the document of a file, in their order,
 those of plugins and of .emet alike (docs/adr/0162). A filter of a
-plugin that fails points at the top of the file (golem-plugin ADR 0003).
+plugin that fails points at the value plugin of its item of [[filters]],
+an error of a node of its output at that node (root ADR 0609).
 -}
-filtersOver :: (Text -> Maybe Plugin) -> FunctionFilter -> Manifest -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic])
-filtersOver lookupPlugin functionFilter manifest path doc0 =
+filtersOver :: (Text -> Maybe Plugin) -> FunctionFilter -> Manifest -> CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler)
+filtersOver lookupPlugin functionFilter manifest commands0 path doc0 =
   foldl
     ( \acc f -> case acc of
         Left ds -> Left ds
-        Right (doc, ws)
-          | path `notElem` fdFiles f -> Right (doc, ws)
+        Right (doc, ws, h)
+          | path `notElem` fdFiles f -> Right (doc, ws, h)
           | otherwise -> case fdSource f of
               FilterPlugin pname
-                | Just p <- lookupPlugin pname -> case applyFilter p (fdFilter f) doc of
-                    Left pe -> Left [diagnostic (pluginErrorCode pe) Error (mkSpan (docFile doc0) 0 0) (qualified pname (fdFilter f) pe)]
-                    Right (doc', ws') -> Right (doc', ws <> map (ofPlugin pname) ws')
-                | otherwise -> Right (doc, ws)
-              FilterFunction emet -> case functionFilter emet (fdFilter f) path doc of
+                -- the failure at the value plugin of the item, which also made the nodes the plugin makes (root ADR 0609)
+                | Just p <- lookupPlugin pname,
+                  made <- fromMaybe (mkSpan (docFile doc0) 0 0) (fdPluginSpan f) -> case applyFilter p (fdFilter f) made doc of
+                    Left (InvalidNodes es) -> Left [diagnostic (pluginErrorCode (InvalidNodes [])) Error at (qualified pname (fdFilter f) (InvalidNodes [e])) | e@(at, _) <- es]
+                    Left pe -> Left [diagnostic (pluginErrorCode pe) Error made (qualified pname (fdFilter f) pe)]
+                    Right (doc', ws') -> Right (doc', ws <> map (ofPlugin pname) ws', h)
+                | otherwise -> Right (doc, ws, h)
+              FilterFunction emet -> case functionFilter emet (fdFilter f) (fdFilterSpan f) path h doc of
                 Just (Left ds) -> Left ds
-                Just (Right (doc', ws')) -> Right (doc', ws <> ws')
-                Nothing -> Right (doc, ws)
+                Just (Right (doc', ws', h')) -> Right (doc', ws <> ws', h')
+                Nothing -> Right (doc, ws, h)
     )
-    (Right (doc0, []))
+    (Right (doc0, [], commands0))
     (manifestFilters manifest)
 
 {- | Given the root of the project, the texts of the editor (the LSP), the
@@ -94,9 +99,9 @@ paths, the context of the book a plugin may ask for (docs/adr/0121), and
 the filters of the .emet (docs/adr/0162), which apply in one order with
 those of the plugins.
 -}
-loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
-loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context functionFilter manifest
-  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ <- manifestFilters manifest] =
+loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> Text -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
+loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) context functionFilter manifest
+  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] =
       pure (LoadedPlugins (Right noPlugins {phApplyFilters = filtersOver (const Nothing) functionFilter manifest}) [] Map.empty)
   | otherwise =
       case parseLock lfid lockText of
@@ -116,14 +121,16 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
             dss -> LoadedPlugins (Left (concat dss)) warnings sources
   where
     err code = diagnostic code Error (mkSpan mfid 0 0)
+    -- a value of [plugins.<name>] (root ADR 0609)
+    errAt keys code = diagnostic code Error (manifestValueAt mfid mtext (map ValueKey ("plugins" : keys)))
     loadOne lock (name, decl) = case pdSource decl of
       -- a plugin of the project: not in plugins.lock nor in the cache (docs/adr/0109)
       PluginPath path -> do
         let what = name <> ": " <> T.pack path
         res <- resolveInRoot root path
         case res of
-          Left Missing -> pure (Left [Ready (err "G06104" ("プラグインのファイルがありません: " <> what))])
-          Left e -> pure (Left [Ready (err "G03003" (T.pack (pathErrorMessage e) <> ": " <> what))])
+          Left Missing -> pure (Left [Ready (errAt [name, "path"] "G06104" ("プラグインのファイルがありません: " <> what))])
+          Left e -> pure (Left [Ready (errAt [name, "path"] "G03003" (T.pack (pathErrorMessage e) <> ": " <> what))])
           Right rel -> BS.readFile (root </> rel) >>= loaded name decl
       PluginUrl url -> case Map.lookup name lock of
         Just e | leUrl e == url -> do
@@ -140,7 +147,7 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
         Left pe@(UnknownContext _) -> pure (Left [Ready (err "G06105" (name <> ": " <> describePluginError pe))])
         Left pe -> pure (Left [Ready (err "G06005" (name <> ": " <> describePluginError pe))])
         Right p ->
-          loadData root overlay err name decl p >>= \case
+          loadData root overlay err (\k -> errAt [name, "data", k]) name decl p >>= \case
             Left ds -> pure (Left (map Ready ds))
             Right files -> do
               let p' = withPluginData (Map.map snd files) (withPluginContext context p)
@@ -163,7 +170,7 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
           checkedOverrides = [((n, o), overrideTarget o n p) | (o, n, p) <- overrides]
           overrideTarget o n p
             | o `notElem` pluginCommands p = Left ("プラグインが提供していないコマンドを overrides に書いています: " <> n <> "." <> o)
-            | Just b <- parseBuiltin o = Right b
+            | Just b <- parseBuiltin o, b /= BHide = Right b
             | otherwise = Left ("上書きできる組み込みのコマンドではありません: " <> n <> "." <> o)
           -- each command a plugin provides as a key of the hook (docs/adr ADR 0027):
           -- a name of its own, a declared override, or G06007 for an undeclared
@@ -189,10 +196,12 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
             | Just b <- parseOverridableBlock o = Right b
             | otherwise = Left ("上書きできる組み込みのブロックコマンドではありません: " <> n <> ".@" <> o)
           (undeclaredBlocks, keyedBlocks) = partitionEithers (mapMaybe (blockKey checkedBlockOverrides) [(c, name, p) | (name, _, p) <- plugins, c <- pluginBlocks p])
+          -- a fixed built-in block command is G06108: no declaration mends it (root ADR 0547)
+          blockCollisionCode (c, _) = maybe "G06108" (const "G06007") (parseOverridableBlock c)
           blockCollisionMessage (c, n)
             | Just _ <- parseOverridableBlock c = "組み込みのブロックコマンドと衝突しています（block-overrides で宣言してください）: " <> n <> ".@" <> c
             | otherwise = "上書きできない組み込みのブロックコマンドと衝突しています: " <> n <> ".@" <> c
-          -- the channels of the plugins (golem-doc ADR 0007): G06012 for a name declared twice, reserved or malformed
+          -- the channels of the plugins (golem-doc ADR 0007): G06012 for a name declared twice, G06109 for one reserved or malformed (root ADR 0547)
           declared = [(channelName d, (name, d)) | (name, _, p) <- plugins, d <- pluginChannels p]
           channelProviders = Map.fromListWith (flip (<>)) [(c, [n]) | (c, (n, _)) <- declared]
           channelCollisions = [(c, ns) | (c, ns) <- Map.toList channelProviders, length ns > 1]
@@ -202,11 +211,11 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
               <> [err "G06006" ("複数のプラグインが同じブロックコマンドを提供しています: @" <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- blockCollisions]
               <> [err "G06007" (collisionMessage u) | u <- undeclared]
               <> [err "G06008" m | (_, Left m) <- checkedOverrides]
-              <> [err "G06007" (blockCollisionMessage u) | u <- undeclaredBlocks]
+              <> [err (blockCollisionCode u) (blockCollisionMessage u) | u <- undeclaredBlocks]
               <> [err "G06008" m | (_, Left m) <- checkedBlockOverrides]
               <> [diagnostic code Error (fromMaybe (mkSpan mfid 0 0) spanAt) message | Just (code, spanAt, message) <- map filterError (manifestFilters manifest)]
               <> [err "G06012" ("複数のプラグインが同じチャネルを宣言しています: " <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- channelCollisions]
-              <> [err "G06012" (n <> ": このチャネルの名前は使えません: " <> c) | (n, c) <- badChannels]
+              <> [err "G06109" (n <> ": このチャネルの名前は使えません: " <> c) | (n, c) <- badChannels]
           call pname p name = PluginCommand $ \vals slots sp ->
             either (\pe -> Left [diagnostic (pluginErrorCode pe) Error sp (qualified pname name pe)]) (Right . fmap (map (ofPlugin pname))) (callCommand p name vals slots sp)
           callBlock pname p name = PluginBlockCommand $ \vals body sp ->
@@ -265,8 +274,8 @@ project (G03003, G06101), and all of them together at most
 as for @table. Every error of the plugin is reported; the size is
 checked when there is none.
 -}
-loadData :: FilePath -> Map.Map FilePath Text -> (Text -> Text -> Diagnostic) -> Text -> PluginDecl -> Plugin -> IO (Either [Diagnostic] (Map.Map Text (FilePath, ByteString)))
-loadData root overlay err name decl p = do
+loadData :: FilePath -> Map.Map FilePath Text -> (Text -> Text -> Diagnostic) -> (Text -> Text -> Text -> Diagnostic) -> Text -> PluginDecl -> Plugin -> IO (Either [Diagnostic] (Map.Map Text (FilePath, ByteString)))
+loadData root overlay err errAt name decl p = do
   let -- \* takes any well-formed name (docs/adr/0119)
       takes = [if n == "*" then "英小文字で始まる任意の名前" else n | n <- pluginDataNames p]
       unknown =
@@ -292,7 +301,8 @@ loadData root overlay err name decl p = do
       res <- resolveInRoot root path
       case res of
         Left Missing -> pure (Left (err "G06101" ("プラグインのデータのファイルがありません: " <> what)))
-        Left e -> pure (Left (err "G03003" (T.pack (pathErrorMessage e) <> ": " <> what)))
+        -- at the value of the data (root ADR 0609)
+        Left e -> pure (Left (errAt k "G03003" (T.pack (pathErrorMessage e) <> ": " <> what)))
         Right rel -> case Map.lookup rel overlay of
           Just t -> let b = TE.encodeUtf8 t in pure (Right (k, (rel, Left b), toInteger (BS.length b)))
           Nothing -> (\n -> Right (k, (rel, Right (root </> rel)), n)) <$> getFileSize (root </> rel)

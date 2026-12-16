@@ -57,12 +57,12 @@ tests =
       testCase "root ADR 0518 I1, I3: extra arguments cannot hide written swatch and character style names" $ do
         let source = "[color missing extra: text][style \"missing\" *[0]: text]\n"
         staticCodes baseCtx source @?= ["G02017", "G02018"]
-        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02017", "G02018", "G02111"],
+        -- the extra argument of color is a cause of its own (root ADR 0547 I2)
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02017", "G02018", "G02111", "G02161"],
       testCase "root ADR 0518 I1, I3: written int64 overflow is checked in each receiving command" $ do
         let n = "9223372036854775808"
             commands =
               [ "[number-text " <> n <> "]\n",
-                "##" <> n <> "##\n",
                 "@number " <> n <> "\n# Heading\n",
                 "@no-page-break " <> n <> "\n",
                 "@blank-line " <> n <> "\n",
@@ -107,13 +107,13 @@ tests =
         staticCodes ctx ("@style verse line-breaks=join\n" <> paragraph) @?= [],
       testCase "root ADR 0518 I1, I3: invalid written labels and note names survive slot and evaluation errors" $ do
         let source = "[ref-title Bad: text][note Bad label=\"Bad\": text][sidenote label=Bad: text]\n\n@label \"Bad\"\nText.\n\n@endnote \"Bad\"\n  Text.\n"
-        staticCodes baseCtx source @?= ["G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
-        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
+        staticCodes baseCtx source @?= ["G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02178", "G02178"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02178", "G02178"]
         staticCodes baseCtx "[ref-title valid][note valid label=tag]\n\n@label valid\nText.\n" @?= [],
       testCase "root ADR 0518 I2: invalid names from a spread stay in evaluation" $ do
         let source = "[ref-title *[[\"Bad\"]]][note *[[\"Bad\"]]]\n"
         staticCodes baseCtx source @?= []
-        runtimeCodes baseCtx source @?= ["G02026", "G02142"],
+        runtimeCodes baseCtx source @?= ["G02026", "G02178"],
       testCase "root ADR 0518 I1, I3: an invalid written index range survives another index error" $ do
         let source = "[index range=start: entry][index range=\"middle\" reading=word: entry]\n"
         staticCodes baseCtx source @?= ["G02144", "G02144"]
@@ -139,7 +139,8 @@ tests =
       testCase "root ADR 0518 I1, I3: a written aki amount is checked with an invalid prose slot" $ do
         let source = "[aki nope: text][aki \"bogus\"]\n"
         staticCodes baseCtx source @?= ["G02055", "G02055"]
-        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02055", "G02055"]
+        -- the prose slot is a cause of its own (root ADR 0547 I2)
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02038", "G02055", "G02055"]
         staticCodes baseCtx "[aki 0.2zw][aki \"25%\"]\n" @?= [],
       testCase "root ADR 0518 I2: a spread aki amount keeps its evaluation error" $ do
         let source = "[aki *[[\"bogus\"]]]\n"
@@ -158,9 +159,10 @@ tests =
       testCase "root ADR 0518 I1, I2, I3: written widths are diagnosed without a table, expressions stay in evaluation" $ do
         let widths = "@column-widths wide \"0zw\" [= 3]\n"
             table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
-        staticCodes baseCtx (widths <> "@table missing.csv\n") @?= ["G02135", "G02135"]
-        staticCodes baseCtx (widths <> table) @?= ["G02135", "G02135"]
-        runtimeCodes baseCtx (widths <> table) @?= ["G02135", "G02135", "G02135"],
+        -- a width of 0 is G02177 and an expression G02116 (root ADR 0547)
+        staticCodes baseCtx (widths <> "@table missing.csv\n") @?= ["G02135", "G02177"]
+        staticCodes baseCtx (widths <> table) @?= ["G02135", "G02177"]
+        runtimeCodes baseCtx (widths <> table) @?= ["G02116", "G02135", "G02177"],
       testCase "root ADR 0518 I4: reusable name and profile checks retain the diagnostic sites" $ do
         let sp = mkSpan (FileId 1) 7 15
             knownName = (== "known")
@@ -230,7 +232,7 @@ tests =
         map (spanStart . diagSpan) (staticFor failed literal) @?= [0]
         staticCodes failed dynamic @?= []
         runtimeCodes failed dynamic @?= ["G02282"]
-        staticCodes failed "@channel\n" @?= ["G02090"]
+        staticCodes failed "@channel\n" @?= ["G02174"]
         staticCodes known "@channel glossary style=body\n" @?= []
         staticCodes known "@channel glossary style=missing **[unknown]\n" @?= ["G02047"]
         runtimeCodes known "@channel glossary style=missing **[unknown]\n" @?= ["G02002", "G02047"],
@@ -273,8 +275,8 @@ tests =
           (cases <> quoted),
       testCase "root ADR 0518 I1: invalid layout bodies do not hide explicit page control values" $ do
         let source = "@page-lines 0\n  本体\n\n@blank-line invalid\n  本体\n"
-        staticCodes baseCtx source @?= ["G02092", "G02097", "G02099"]
-        runtimeCodes baseCtx source @?= ["G02092", "G02097", "G02099"],
+        staticCodes baseCtx source @?= ["G02097", "G02097", "G02099"]
+        runtimeCodes baseCtx source @?= ["G02097", "G02097", "G02099"],
       testCase "root ADR 0518 I1, I3: a bad spread cannot hide a written page control value" $ do
         let source = "@need-lines invalid *[0]\n"
         staticCodes baseCtx source @?= ["G02070"]
@@ -297,7 +299,7 @@ tests =
           cases,
       testCase "root ADR 0518 I1, I3: written URLs keep the four dedicated diagnostics" $ do
         let cases =
-              [ ("[link https://example.com/: 例]\n", "G02124"),
+              [ ("[link https://example.com/: 例]\n", "G02176"),
                 ("[link \"https://example.com/%zz\": 例]\n", "G02125"),
                 ("[link \"mailto:a@example.com\": 例]\n", "G02126"),
                 ("[link \"https://例え.jp/\": 例]\n", "G02127")
@@ -317,7 +319,7 @@ tests =
         runtimeCodes baseCtx badSpread @?= ["G02111", "G02125"],
       testCase "root ADR 0518 I2, I3: URLs supplied by evaluation retain their diagnostics" $ do
         let cases =
-              [ ("[link [= 3]: 例]\n", "G02124"),
+              [ ("[link [= 3]: 例]\n", "G02176"),
                 ("[link [= \"https://example.com/%zz\"]: 例]\n", "G02125"),
                 ("[link *[[\"mailto:a@example.com\"]]: 例]\n", "G02126"),
                 ("[link [= \"https://例え.jp/\"]: 例]\n", "G02127")
@@ -336,25 +338,24 @@ tests =
           )
           [ ("[number-text invalid]\n", "G02019"),
             ("[number-text \"1\"]\n", "G02019"),
-            ("[number-text 3 style=roman]\n", "G02019"),
+            ("[number-text 3 style=roman]\n", "G02162"),
             ("@number invalid\n# 見出し\n", "G02027"),
-            ("@number \"1\"\n# 見出し\n", "G02027"),
-            ("##1.2.3##\n", "G02078"),
-            ("##3:roman##\n", "G02019")
+            ("@number \"1\"\n# 見出し\n", "G02027")
           ],
       testCase "root ADR 0518 I1, I3: numeric style errors survive unrelated failures without repeated codes" $ do
         let missingNumber = "[number-text [= missing] style=roman]\n"
             wrongSlot = "[number-text 3 style=roman: 文]\n"
             redundant = "[number-text [= \"invalid\"] style=roman]\n"
-        staticCodes baseCtx missingNumber @?= ["G02019"]
-        runtimeCodes baseCtx missingNumber @?= ["G02002", "G02019"]
-        staticCodes baseCtx wrongSlot @?= ["G02019", "G02038"]
-        runtimeCodes baseCtx wrongSlot @?= ["G02019", "G02038"]
-        runtimeCodes baseCtx redundant @?= ["G02019"],
+        staticCodes baseCtx missingNumber @?= ["G02162"]
+        runtimeCodes baseCtx missingNumber @?= ["G02002", "G02162"]
+        staticCodes baseCtx wrongSlot @?= ["G02038", "G02162"]
+        runtimeCodes baseCtx wrongSlot @?= ["G02038", "G02162"]
+        -- a number and a style that are both wrong are two causes (root ADR 0547 I2)
+        runtimeCodes baseCtx redundant @?= ["G02019", "G02162"],
       testCase "root ADR 0518 I2: numeric values from evaluation and literal code keep their existing behavior" $ do
         let computed = ["[number-text [= \"invalid\"]]\n", "[number-text 3 **[{style: \"roman\"}]]\n", "@number [= \"invalid\"]\n# 見出し\n"]
         mapM_ (\src -> staticCodes baseCtx src @?= []) computed
-        map (runtimeCodes baseCtx) computed @?= [["G02019"], ["G02019"], ["G02027"]]
+        map (runtimeCodes baseCtx) computed @?= [["G02019"], ["G02162"], ["G02027"]]
         staticCodes baseCtx "[code: ##1.2.3## ##3:roman##]\n" @?= []
         staticCodes baseCtx "[style *[[\"code\"]]: ##1.2.3##]\n" @?= [],
       testCase "root ADR 0518 I1, I3: written numeric and range errors use their original codes" $
@@ -379,7 +380,7 @@ tests =
               runtimeCodes baseCtx src @?= expected
           )
           [ ("[number-text 1e1301 extra]\n", ["G02019", "G02086"]),
-            ("@blank-line 1e1301\n  body\n", ["G02086", "G02092"])
+            ("@blank-line 1e1301\n  body\n", ["G02086", "G02097"])
           ],
       testCase "root ADR 0518 I1: listing checks written ranges even when the file cannot be read" $
         mapM_
@@ -420,7 +421,7 @@ tests =
         let src = "[color mauve extra: 文]\n"
             ctx = baseCtx {ctxSwatches = Set.singleton "mauve"}
         staticCodes ctx src @?= []
-        runtimeCodes ctx src @?= ["G02017"],
+        runtimeCodes ctx src @?= ["G02161"],
       testCase "root ADR 0518 I2, I3: a kenten shape from a spread is checked once by evaluation" $ do
         let src = "[kenten **[{shape: \"star\"}]: 文]\n"
         staticCodes baseCtx src @?= []

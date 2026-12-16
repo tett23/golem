@@ -73,7 +73,7 @@ LSP に対応したエディタでは、[code: .emet] のファイルでも誤�
 たとえば [code: { note }] と並べると、そのファイルの [code: @note] は取り込んだ関数を呼び、注の本文にはなりません。
 同じ関数のファイルを、二つの書き方の両方で取り込んでも構いません。
 
-関数には、原稿からの呼び方で分けた四つの種類があります。
+関数には、原稿からの呼び方で分けた五つの種類があります。
 種類は、関数のファイルの中で、関数の名前の前に書く語で決まります。
 
 | 書き方 | 種類 | 原稿からの呼び方 |
@@ -82,6 +82,7 @@ LSP に対応したエディタでは、[code: .emet] のファイルでも誤�
 | [code: pub block] | ブロックコマンド | 行頭の [code: @book.名前 …] |
 | [code: pub fn] | 式の関数 | [code: \[= book.名前(…)\]] |
 | [code: pub filter] | フィルタ | [code: \[\[filters\]\]] |
+| [code: pub book] | 本のフィルタ | [code: \[\[book-filters\]\]] |
 
 [code: pub] は、ほかのファイルから使えるようにする（公開する）印です。
 種類の語のない [code: pub] だけの関数は、原稿からは呼べず、ほかの [code: .emet] のファイルからだけ使えます。
@@ -100,7 +101,7 @@ LSP に対応したエディタでは、[code: .emet] のファイルでも誤�
 関数は、型を書いた一行（シグネチャ）と、計算を書いた一行以上（等式）からなります。[index reading=しぐねちゃ: シグネチャ]
 税込みの価格を返す関数は、次のように書いています。
 
-@listing functions/book.emet lines=3...6 lang=haskell
+@listing functions/book.emet lines=7...10 lang=haskell
 
 [code: ::] の左が関数の名前、右がその型です。
 型は、値の種類（数、文字列、本文の要素など）を表す名前です。
@@ -126,7 +127,7 @@ Golem は、組む前に、すべての関数の計算が型に合っている�
 | [code: List a] | 同じ型の値の並び（リスト）。[code: \[1, 2, 3\]] のように書きます |
 | [code: Maybe a] | 値があるか（[code: Just 値]）、ないか（[code: Nothing]） |
 | [code: (a, b)] | 二つ以上の値の組。[code: (1, "円")] のように書きます |
-| [code: Inlines]、[code: Blocks] | 本文の要素。[code: Inlines] は段落の中の文字やルビの並び、[code: Blocks] は段落や箇条書きのようなブロックの並び |
+| [code: Inlines]、[code: Blocks] | 本文の要素。[code: Inlines] は段落の中の文字やルビの並び、[code: Blocks] は段落や箇条書きのようなブロックの並び。[code: Inlines] は [code: import Golem.Inline] を、[code: Blocks] は [code: import Golem.Block] を書いたファイルで使えます（この付録の「Golem のライブラリを使う」） |
 
 [code: List a] の [code: a] には、要素の型が入ります（[code: List String] は文字列のリスト）。
 自然数は整数を、整数は有理数を求める位置に、そのまま渡せます。
@@ -159,7 +160,7 @@ Emet には、ほかの言語にある [code: if] と [code: for] がありま�
 上から順に条件を調べ、最初に成り立った行の右辺を返します。
 次の関数は、3 桁に満たない数の前に 0 を補います。
 
-@listing functions/book.emet lines=17...21 lang=haskell
+@listing functions/book.emet lines=21...25 lang=haskell
 
 ガードの並びの最後は、必ず [code: otherwise]（どれにも当たらなかったとき）にします。
 [code: otherwise] で終わらない並びは、値によっては返すものがなくなるので、エラー（E03102）になります。
@@ -167,7 +168,7 @@ Emet には、ほかの言語にある [code: if] と [code: for] がありま�
 三項演算子は、[code: 条件 ? 成り立つときの値 : 成り立たないときの値] と書きます。
 3 桁ごとにカンマを入れる関数は、1000 より小さいかどうかで分けています。
 
-@listing functions/book.emet lines=12...15 lang=haskell
+@listing functions/book.emet lines=16...19 lang=haskell
 
 この関数は、計算の中で自分自身を呼んでいます（再帰）。[index reading=さいき: 再帰]
 1000 以上の数は、1000 で割った商にカンマを入れたものと、余りを 3 桁にしたものをつなぎます。
@@ -178,7 +179,7 @@ Emet では、繰り返しをこのように再帰で書きます。
 パターンは、引数の値の形で等式を選ぶ書き方です。[index reading=ぱたーん: パターン]
 次の関数は、段落を受け取ったら段落スタイルを [code: memo] にし、ほかのブロックはそのまま返します。
 
-@listing functions/book.emet lines=46...49 lang=haskell
+@listing functions/book.emet lines=50...53 lang=haskell
 
 上の等式から順に、引数がパターンの形に合うかを調べます。
 [code: Block.Paragraph _ xs] は「段落スタイルと中身を持つ段落」の形で、[code: _] は使わない値の印です。
@@ -217,7 +218,7 @@ Emet では、改行が等式や選択肢の区切りになります。
 関数の中でだけ使う名前は、関数の最後の等式の後ろの [code: where { }] に書きます。[index reading=うぇあ: where]
 定価の表示の関数は、税込みかどうかの注記を [code: where] の [code: note] で決めています。
 
-@listing functions/book.emet lines=23...29 lang=haskell
+@listing functions/book.emet lines=27...33 lang=haskell
 
 [code: where] の中の名前は、使われたときに一度だけ計算します。
 [code: where] の中からは、等式の引数（ここでは [code: n] と [code: tax]）が見えません。
@@ -248,22 +249,24 @@ Emet では、改行が等式や選択肢の区切りになります。
 | [code: List.concatMap f xs] | 各要素に [code: f] を当てたリストをつなぐ |
 | [code: List.zip xs ys] | 二つのリストの要素の組のリスト |
 
-本文の要素は、組み込みの [code: Inline] と [code: Block] の関数で作ります。
+本文の要素は、Golem のライブラリ（この付録の「Golem のライブラリを使う」）の [code: Inline] と [code: Block] の関数で作ります。
+使うファイルの先頭に [code: import Golem.Inline] と [code: import Golem.Block] を書きます。
 
 | 関数 | 作るもの |
 |:---|:---|
 | [code: Inline.text s] | 文字 |
 | [code: Inline.ruby 読み 親文字] | ルビ。読みは文字列、親文字は [code: Inlines] で、原稿の [code: \[ruby 読み: 親文字\]] と同じ順に受け取ります |
-| [code: Inline.style 名前 xs] | 文字スタイルを付けた要素 |
+| [code: Inline.style (:emphasis) xs] | 文字スタイルを付けた要素 |
 | [code: Inline.kenten xs]、[code: Inline.tcy s] | 圏点、縦中横 |
 | [code: Inline.note xs] | 注 |
 | [code: Block.paragraph xs] | 段落 |
-| [code: Block.styled 名前 xs] | 段落スタイルを付けた段落 |
+| [code: Block.styled (:lead) xs] | 段落スタイルを付けた段落 |
 | [code: Block.bullets xss]、[code: Block.numbered xss] | 箇条書き、番号付きの箇条書き |
 | [code: Block.table 見出し 行] | 表 |
 
 [code: Inline.Text] や [code: Block.Paragraph] のように大文字で始まる名前は、要素の形そのもの（コンストラクタ）です。
 パターンに書けば、受け取った本文の要素の中身を読めます。
+スタイルの名前は [code: (:lead)] のように、括弧で囲んだ Symbol を関数に渡します。
 ルビの要素は [code: Inline.Ruby (Inline.RubyAnnotation 親文字 読み 反対側の読み)] の形で、反対側の読みは [code: Maybe String] です。
 
 原稿の [code: ruby] を関数で置き換えるときは、読みを [code: String] の引数で、親文字を [code: Inlines] の引数で受け取ります。
@@ -282,6 +285,32 @@ import "functions/numbers.emet"
 
 原稿の [code: @import] と違い、名前を並べずに、公開された名前をすべて、名前の前に何も付けずに使えます。
 取り込んだ名前が、ほかのファイルから取り込んだ名前や、そのファイルの名前と重なると、エラー（E02108）になります。
+
+@nonumber
+### Golem のライブラリを使う
+
+本文の要素、図版、ファイルの読み込み、本の設定のような Golem に固有の関数と型は、Golem のライブラリにまとまっています。
+Golem のライブラリのモジュールは、使うファイルの先頭に [code: import Golem.モジュール名] を書いて取り込みます。
+
+```haskell
+import Golem.Inline
+import Golem.Block
+```
+
+| 取り込みの行 | 使えるようになる名前 |
+|:---|:---|
+| [code: import Golem.Inline] | [code: Inline.text] などの [code: Inline.] で始まる名前と、型の [code: Inlines] |
+| [code: import Golem.Block] | [code: Block.paragraph] などの [code: Block.] で始まる名前と、型の [code: Blocks] |
+| [code: import Golem.Layout] | [code: Layout.Drawing] などの [code: Layout.] で始まる名前 |
+| [code: import Golem.File] | [code: File.read] |
+| [code: import Golem.Setting] | [code: Setting.writingMode] などの [code: Setting.] で始まる名前 |
+
+取り込まずに使うと、使った箇所ごとにエラー（E02110）になります。
+[code: List]、[code: String]、[code: Symbol] のモジュールは言語に備わったもので、取り込まずに使えます。
+取り込みはファイルごとに要ります。
+ほかのファイルを [code: import "パス"] で取り込んでも、そのファイルが取り込んだ Golem のライブラリは引き継がれません。
+同じモジュールを二度取り込むとエラー（E02108）に、取り込んだのに使わないと [code: golem lint] のエラー（E07101）になります。
+[code: golem repl emet] では、Golem のライブラリをすべて取り込んだ状態で始まるので、取り込みの行を書かずに試せます。
 
 @nonumber
 ## 引数の受け取り方
@@ -307,12 +336,12 @@ import "functions/numbers.emet"
 数の決まっていない引数（可変長引数）は、[code: Varargs String] のように書くと、残りの引数をまとめてリストで受け取ります。
 確かめる項目の一覧の関数は、こう書いています。
 
-@listing functions/book.emet lines=35...40 lang=haskell
+@listing functions/book.emet lines=39...44 lang=haskell
 
 段落の中のコマンドの [code: :] の後ろの文章（散文スロット）は、最後の引数の [code: Inlines] で受け取ります。
 次の関数は、散文スロットを【】で囲みます。
 
-@listing functions/book.emet lines=31...33 lang=haskell
+@listing functions/book.emet lines=35...37 lang=haskell
 
 [code: \[book.boxed: 校了\]] は「[book.boxed: 校了]」になります。
 
@@ -353,11 +382,12 @@ Emet の関数の名前には [code: -] を使えないので、[code: -] を含
 読むファイルは、関数のシグネチャと [code: manifest.toml] の両方に書きます。
 次の関数は、[code: data/units.tsv] の 1 列目と 3 列目を表にします。
 
-@listing functions/book.emet lines=51...70 lang=haskell numbers=true
+@listing functions/book.emet lines=55...74 lang=haskell numbers=true
 
-53 行目の [code: <file "data/units.tsv">] が、この関数がファイルを読むことの宣言です（要求）。[index reading=ようきゅう: 要求]
+57 行目の [code: <file "data/units.tsv">] が、この関数がファイルを読むことの宣言です（要求）。[index reading=ようきゅう: 要求]
 要求は、型の [code: ->] の後ろ、返す値の型の前に [code: < >] で囲んで書きます。
 [code: File.read] は、パスのファイルの中身を文字列で返します。
+[code: File.read] を使うファイルには、[code: import Golem.File] を書きます。
 パスは、文字列で直に書きます（変数に入れたパスは読めません）。
 シグネチャに書いていないファイルを読むと、エラー（E05101）になります。
 
@@ -385,12 +415,14 @@ UTF-8 でないファイル（E05103）と、64 MiB を超えるファイル（E
 次のフィルタは、ファイルの中の段落のうち、段落スタイルのないものを段落スタイル [code: lead] で組みます。
 
 ```haskell
+import Golem.Block
+
 pub filter lead :: Blocks -> Blocks
 lead bs = List.map toLead bs
 
 toLead :: Block.Block -> Block.Block
 toLead (Block.Paragraph Nothing xs) =
-  Block.Paragraph (Just "lead") xs
+  Block.Paragraph (Just (:lead)) xs
 toLead b = b
 ```
 
@@ -405,19 +437,101 @@ files = ["chapters/00-preface.gm"]
 
 プラグインのフィルタと関数のフィルタは、[code: \[\[filters\]\]] に書いた順に当てます。
 
+本のフィルタは、本のすべての章をまとめて受け取り、書き換えた章を返す関数です。
+一つのファイルの中では決まらない書き換え、たとえば本の全体で最初に出た語にだけルビを振ることや、本で使った用語の一覧を最後の章に足すことに使います。
+型は [code: List Blocks -> List Blocks] にします。
+受け取る一覧の [code: k] 番めの要素は、章の並びの [code: k] 番めのファイルの本文で、返す一覧も同じ数の要素を持ちます。
+ブロックを別の章の要素へ移しても、空の要素を返しても構いません。
+返す一覧の要素の数が受け取った一覧と違うと、エラー（E06120）になります。
+
+```haskell
+import Golem.Block
+
+pub book "drop-empty" dropEmpty :: List Blocks -> List Blocks
+dropEmpty chapters = List.map (List.select nonEmpty) chapters
+
+nonEmpty :: Block.Block -> Bool
+nonEmpty b = case b of {
+  Block.Paragraph _ xs -> List.isEmpty xs ? False : True
+  _ -> True
+}
+```
+
+本のフィルタは、[code: manifest.toml] の [code: \[\[book-filters\]\]] に、関数のファイルと名前だけを書いて当てます。
+章の全体に当たるので、[code: files] は書きません。
+二つ以上書くと、書いた順に当て、前の本のフィルタの出力が次の入力になります。
+
+```toml
+[[book-filters]]
+function = "functions/book.emet"
+filter = "drop-empty"
+```
+
+本のフィルタは、すべての章を評価した後、章番号や相互参照の番号を決める前に動きます。
+そのため、章番号、相互参照の題と番号、ページ番号は読めません。
+本のフィルタがエラーになったときは、その診断を出し、どの本のフィルタも当てない章で組みます。
+[code: pub filter] と [code: pub book] は別の種類なので、[code: \[\[filters\]\]] に本のフィルタを、[code: \[\[book-filters\]\]] にフィルタを書くと、エラー（G03141）になります。
+
+@nonumber
+## 本の設定を読む
+
+関数は、本の書字方向と、縦組みの数の表記を読めます。
+読む設定は、ファイルと同じく要求としてシグネチャに書きます。
+次のフィルタは、縦組みの本では漢数字を、横組みの本では算用数字を、本文の末尾に足します。
+
+```haskell
+import Golem.Inline
+import Golem.Block
+import Golem.Setting
+
+pub filter "numerals" numerals ::
+  Blocks -> <setting "writing-mode"> Blocks
+numerals bs =
+  bs ++ Block.paragraph (Inline.text (digits 123))
+
+digits :: Nat -> <setting "writing-mode"> String
+digits n = case Setting.writingMode of {
+  Setting.Vertical -> String.map kanji (String.fromNat n)
+  Setting.Horizontal -> String.fromNat n
+}
+
+kanji :: Char -> Char
+kanji '1' = '一'
+kanji '2' = '二'
+kanji '3' = '三'
+kanji c = c
+```
+
+要求 [code: setting] には、読む設定の名前を文字列で一つ書きます。[index reading=せってい: 設定]
+名前は、書字方向の [code: writing-mode] と、縦組みの数の表記の [code: vertical-numbers] の二つです。
+ほかの名前を書くと、エラー（E05111）になります。
+[code: import Golem.Setting] を書いたファイルでは、値を次の二つで読みます。
+
+| 値 | 型 | とりうる値 |
+|:---|:---|:---|
+| [code: Setting.writingMode] | [code: Setting.WritingMode] | [code: Setting.Horizontal]、[code: Setting.Vertical] |
+| [code: Setting.verticalNumbers] | [code: Setting.VerticalNumbers] | [code: Setting.Kanji]、[code: Setting.KanjiDigits]、[code: Setting.Tcy]、[code: Setting.Auto]、[code: Setting.AutoDigits] |
+
+値は [code: style.toml] の [code: \[page\]] の [code: writing-mode] と、[code: \[numbers\]] の [code: vertical] で決まり、プラグインが受け取る本の文脈と同じです。
+書いていなければ、横組みと漢数字（[code: Setting.Horizontal] と [code: Setting.Kanji]）です。
+本の全体で一つに決まるので、どの章のどこから呼んでも同じ値です。
+ファイルと違い、[code: manifest.toml] の [code: \[functions.requires\]] には書きません。
+[code: golem svg] で図版を書き出すときは [code: --style] のファイルの値を、[code: golem repl emet] では横組みと漢数字を読みます。
+
 @nonumber
 ## 関数にできないこと
 
 関数は、同じ引数からは必ず同じ結果を返します。
 組むたびに結果が変わらないように、関数にできることを限っています。
 
-- [code: manifest.toml] の [code: \[functions.requires\]] に並べたファイルのほかは、読めません。ネットワーク、今日の日付、ほかのプログラムにも触れられません。
+- [code: manifest.toml] の [code: \[functions.requires\]] に並べたファイルと、本の書字方向と数の表記（[code: setting]）のほかは、読めません。ネットワーク、今日の日付、ほかのプログラムにも触れられません。
 - 原稿の [code: @set] の変数と [code: manifest.toml] の [code: \[vars\]] は、関数の中から直に読めません。[code: vars.prices] のような値を、原稿から引数として渡します。
 - 関数を呼ぶのは、ページを組む前です。ページ番号の値は読めません。ページを指す相互参照の要素を返すことはできます。
 - ブロックコマンドの関数は、見出し、目次や索引の位置、改ページ、行アキを作れません。作るとエラー（E06104）になります。
 - ブロックコマンドの関数が作れる図版は、SVG の文字列を持つものだけです。図版の [code: source] に、[code: data:image/svg+xml,] に続けて SVG をそのまま書き、出力の最上位に置きます。[code: web] は持てません。プロジェクトのファイルを指す図版、PNG や JPEG の [code: data:]、箇条書きの中の図版、区切りの定義が返す図版は、エラー（E06104）になります。ファイルの図版は、原稿の [code: @figure] で書きます。原稿の [code: @figure] に [code: data:] を書くと、URL としてエラー（G02060）になります。
-- 原稿から一回呼んだ関数の計算は、1 億手までです。フィルタは、当てる原稿のファイルが大きいほど上限が増えます。超えるとエラー（E04100）になります。止まらない再帰を書いたときに出ます。組み込みの関数が作る文字列とリストの長さも手数に数え、作る前に数えます。
+- 原稿から一回呼んだ関数の計算は、1 億手までです。フィルタは、当てる原稿のファイルが大きいほど、本のフィルタは、章のファイルの合計が大きいほど上限が増えます。超えるとエラー（E04100）になります。止まらない再帰を書いたときに出ます。組み込みの関数が作る文字列とリストの長さも手数に数え、作る前に数えます。
 - 計算の途中で関数を呼ぶ深さは、1 万までです。超えるとエラー（E04101）になります。計算の最後で呼ぶ呼び出し（呼んだ結果をそのまま返すもの）は、深さを増やしません。長いリストは、組み込みの [code: List] の関数で処理すれば、この上限に当たりません。
+- 関数が原稿に返す値の大きさも、計算の手数の上限と同じ数（コマンドでは 1 億）と比べます。文字列、リスト、組、本文の要素をそれぞれ 1 と数え、文字列にはさらに字数を足します。同じ値を何度も並べたときは、並べた数だけ数えます。超えるとエラー（E04103）になり、その呼び出しは何も出力しません。
 - 値を大きい順に並べ替える関数や、自分で作った型の値を [code: ==] で比べる書き方はありません。
 
 @nonumber
@@ -429,12 +543,13 @@ files = ["chapters/00-preface.gm"]
 
 | コード | 原因 |
 |:---|:---|
-| E01100 から E01103 | 関数のファイルの書き方の誤り |
-| E02100 から E02108 | 名前と型の誤り |
+| E01100 から E01105 | 関数のファイルと REPL の入力の書き方の誤り |
+| E02100 から E02115 | 名前と型の誤り |
 | E03100 から E03102 | 場合分けの漏れと、選ばれない場合分け |
-| E04100 から E04102 | 計算の手数と深さの上限、自分の値を求める [code: where] |
-| E05100 から E05108 | 要求とファイルの読み込み |
-| E06100 から E06106 | 原稿から呼ぶ関数の宣言と、関数が返した本文の要素 |
+| E04100 から E04103 | 計算の手数と深さの上限、自分の値を求める [code: where]、関数が返した値の大きさの上限 |
+| E05100 から E05108、E05111 | 要求とファイルの読み込み、本の設定の名前 |
+| E06100 から E06111 | 原稿から呼ぶ関数の宣言と、関数が返した本文の要素 |
+| E06130 から E06134 | 組み込みのコマンドを実装する同梱の [code: .emet] の誤り（Golem の誤り） |
 | E07100 から E07102 | 使われていない宣言（[code: golem lint] とエディタだけが出す） |
 | G02119 から G02123 | 原稿からの呼び方の誤り（引数の数と型、散文スロット、本体） |
 | G03101、G03102 | [code: manifest.toml] の [code: \[functions.requires\]] の誤り |

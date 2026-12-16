@@ -169,8 +169,9 @@ Markdown を書いたことがあれば、ブロックの書き方はほぼ同�
 - [code: \[italic: ...\]]：斜体にします。
 - [code: \[kenten: ...\]]：文字の上（縦組みでは右）に圏点を打ちます。
 
-この段落の[kenten: ここ]には圏点[index reading=けんてん: 圏点]を打ち、[color accent: ここ]には色を付けています。
-圏点の形は [code: shape=] で変えられ、[kenten shape=circle: ここ]は [code: \[kenten shape=circle: ここ\]] と書いて黒丸にしています。
+この段落の[kenten: ここ]には圏点[index reading=けんてん: 圏点]を打ち、[color :accent: ここ]には色を付けています。
+圏点の形は [code: shape=] で変えられます。
+[code: \[kenten shape=Kenten.Circle: ここ\]] と書くと、[kenten shape=Kenten.Circle: ここ]のように黒丸の圏点を打ちます。
 
 強調をどの書体で表すかは、[code: style.toml] の文字スタイル[index reading=もじすたいる: 文字スタイル]で決めます。
 文字スタイルは、InDesign の文字スタイルに当たります（違いは「[ref-title styles]」、[ref-page styles] ページ）。
@@ -180,16 +181,22 @@ Markdown を書いたことがあれば、ブロックの書き方はほぼ同�
 文字に色を付けるときは、[code: style.toml] で名前を付けた色（InDesign のスウォッチに当たります）を指定します（「[ref-title colors]」、[ref-page colors] ページ）。
 
 ```
-[color accent: 色を付ける語]
+[color :accent: 色を付ける語]
 ```
 
-自分で定義した文字スタイルは、[code: \[style 名前: ...\]] で使います。
+スタイルや色の名前は、[code: :accent] のようにコロンを前に置いて参照します。
+この形の名前を Symbol と呼びます。
+英字またはアンダースコアで始まり、英数字、アンダースコア、ハイフンだけが続く名前をこの形で書けます。
+それ以外の名前は [code: :"本文の強調"] のように引用符で囲みます。
+
+自分で定義した文字スタイルも同じ形で参照します。
+たとえば、[code: emphasis] という文字スタイルは [code: \[style :emphasis: 語\]] で使います。
 コマンドやファイルの名前は、[code: \[code: ...\]] で書きます（「[ref-title code-blocks]」、[ref-page code-blocks] ページ）。
 このマニュアルは、組み込みの文字スタイル [code: code] に色を足して、それらの名前を組んでいます。
 
 縦組みの本では、[code: \[tcy: !?\]] のように書くと、短い文字列を横に並べて一字分の幅に組みます（縦中横）。
 縦中横の外側は和文の一字として扱い、中身が数字でも、既定では前後の和文との間に余分な四分アキを入れません。
-数の [code: \[number-text 1 style=tcy\]] と [code: ##1:tcy##] も同じ扱いです。
+数の [code: \[number-text 1 style=NumberStyle.TateChuYoko\]] も同じ扱いです。
 自分で指定した字間や [code: \[aki ...\]] の空きは残ります。
 [code: \[upright: ABC\]] は、欧文を一字ずつ回転せずに並べます。
 横組みでは普通の本文と同じです。
@@ -278,7 +285,7 @@ PDF は書体の送りで測り、HTML と EPUB は一字ずつの等幅枠で�
 両側の読みや圏点が隣の行と重なるときは、版面の行送りを広げます。
 
 以前の版の [code: \[ruby: 東/京\|とう/きょう\]] のように、読みを [code: \|] の後に書く書き方は、エラーになります。
-[code: golem fmt] を実行すると、原稿のこの書き方を新しい書き方に書き換えます。
+[code: golem migrate] を実行すると、原稿のこの書き方を新しい書き方に書き換えます（「[ref-title migrate]」、[ref-page migrate] ページ）。
 
 親文字の中にも、[code: \[ref-number ...\]] と [code: \[ref-title ...\]] を書けます（「[ref-title cross-references]」、[ref-page cross-references] ページ）。
 その参照の文字だけが参照先へのリンクになり、読みはリンクに入りません。
@@ -333,23 +340,22 @@ PDF は書体の送りで測り、HTML と EPUB は一字ずつの等幅枠で�
 [code: \[= doc.chapters.count\]] は、本の章の数になります。
 このマニュアルの書名は「[= meta.title]」、発行日は [= meta.date] で、[= doc.chapters.count] の章からなります。
 
-数は、[code: ##10##] のように [code: ##] と [code: ##] で算用数字を挟んで書けます。
-横組みでは「##10##」と組み、縦組みでは「十」や「一〇」のような漢数字か、縦中横の「10」で組みます。
+数は、[code: \[number-text 10\]] のように、[code: number-text] に算用数字を渡して書きます。
+横組みでは「[number-text 10]」と組み、縦組みでは「十」や「一〇」のような漢数字か、縦中横の「10」で組みます。
 縦組みでどの表記にするかは、[code: style.toml] の [code: \[numbers\]] で本ごとに決めます（第[ref-number style]章）。
-数には、先頭に 0 を付けない算用数字を書きます（0 自体は書けます）。
-小数は [code: ##0.1##] のように、小数点と一文字以上の算用数字を続けて書けます。
-小数点を二つ以上書いたり、全角の数字を混ぜたりするとエラーになります。
-[code: \[code: ...\]] の中では、この書き方は使えず、書いたとおりの文字になります。
+小数は [code: \[number-text 0.1\]] のように、小数点と一文字以上の算用数字を続けて書けます。
 
-一つの数だけ表記を変えるときは、[code: ##17:tcy##]、[code: ##17:kanji##]、[code: ##2027:kanji-digits##] と書けます。
-[code: ##17:kanji##] は、[code: \[number-text 17 style=kanji\]] と同じ意味です。
-コロンの前後には空白を入れません。
-[code: style=] には [code: kanji]（十）、[code: kanji-digits]（一〇）、[code: tcy]（縦中横の 10）を書けます。
+一つの数だけ表記を変えるときは、[code: \[number-text 17 style=NumberStyle.Kanji\]] のように [code: style=] を書きます。
+[code: style=] には [code: NumberStyle.Kanji]（十）、[code: NumberStyle.KanjiDigits]（一〇）、[code: NumberStyle.TateChuYoko]（縦中横の 10）を書けます。
 負の数も、[code: \[number-text -3\]] のようにそのまま書けます。
-[code: \[number-text 0.10\]] と [code: ##0.1##] は、同じ有理数を受け取り、ともに「0.1」と組みます。
-[code: ##1.0##] は「1」になり、末尾の 0 は残りません。
+[code: \[number-text 0.10\]] と [code: \[number-text 0.1\]] は、同じ有理数を受け取り、ともに「0.1」と組みます。
+[code: \[number-text 1.0\]] は「1」になり、末尾の 0 は残りません。
 整数でない値は漢数字にせず、有限小数は正確に、循環小数は有効数字 17 桁に丸めて表示します。
-[code: ##0.10:tcy##] は、縦組みで「0.1」の全体を一つの縦中横にします。
+[code: \[number-text 0.10 style=NumberStyle.TateChuYoko\]] は、縦組みで「0.1」の全体を一つの縦中横にします。
+
+[code: ##10##] のように [code: ##] で数を挟む書き方は、Golem の本体の記法ではありません。
+行の途中に書いた [code: ##10##] は、書いたとおりの文字として組みます。
+この書き方を使いたいときは、見本のフィルタを足します（「[ref-title sugar-filters]」、[ref-page sugar-filters] ページ）。
 
 ## 空きを入れる
 
@@ -483,6 +489,41 @@ PDF では、引用符、ダッシュ、三点リーダーのように和文に�
 HTML と EPUB には [code: lang] の属性を、PDF にはタグ付き PDF の言語の情報を書きます。
 画面の読み上げソフトは、この情報で読み上げの言語を切り替えます。
 
+## 引用符で囲む
+
+語句を引用符[index reading=いんようふ: 引用符]で囲むときは、[code: \[q: 文\]] と書きます。
+Golem は、その位置の言語と入れ子の深さで引用符を選びます。
+日本語の部分では外側から「」、『』、英語のようなほかの言語の部分では “”、‘’ の順で、三重めからは初めの引用符に戻ります。
+
+```
+彼は[q: 東京と[q: 大阪]]と書いた。
+
+英語では [lang en: [q: Tokyo]] と書く。
+
+[q "〝〟": 東京]と[q "«»": Paris]
+```
+
+組むと、次のようになります。
+
+彼は[q: 東京と[q: 大阪]]と書いた。
+
+英語では [lang en: [q: Tokyo]] と書く。
+
+[q "〝〟": 東京]と[q "«»": Paris]
+
+三つめの例のように、開きと閉じの二つの字を一つの文字列で書くと、その引用符で囲みます。
+SNS 向けの文書で使う飾りの引用符も書けます。
+飾りの引用符のように和文の括弧に当たらない字も、[code: \[q\]] で置けば、PDF では和文の括弧と同じ空きと行頭や行末の禁則で組みます。
+言語ごとの既定の引用符は、[code: style.toml] の [code: \[quotes\]] で変えられます。
+
+```
+[quotes]
+fr = ["«»", "“”"]
+```
+
+二つの字でない文字列を書くとエラー（G02182）、文字列を二つ以上書くかキーワード引数を書くとエラー（G02181）になり、引用符を置かずに文だけを組みます。
+原稿に直に書いた引用符の字は、置き換えません。
+
 @import common/values.gm * as values
 
 ## 変数をファイルで共有する
@@ -506,7 +547,7 @@ HTML と EPUB には [code: lang] の属性を、PDF にはタグ付き PDF の�
 関数は、第[ref-number emet-intro]章「[ref-title emet-intro]」と[ref-title app-emet]（[ref-page app-emet] ページ）で説明します。
 取り込んだ変数は、[code: as] で付けた名前を前に付けて参照します。
 [code: *] を落とした [code: @import common/values.gm as values] はエラーになります。
-[code: golem fmt] を動かすと、[code: * as] の形に書き換わります。
+[code: golem migrate] を実行すると、[code: * as] の形に書き換わります（「[ref-title migrate]」、[ref-page migrate] ページ）。
 
 使う変数の名前を [code: { }] の中に [code: ,] で区切って並べると、名前を前に付けずに参照できます。
 
@@ -646,8 +687,37 @@ PDF では、傍注は版面の外の傍注の領域に、注の印のある行�
 | EPUB | 電子書籍 | なし |
 | テキスト | 転載 | あり |
 
-セルの中には、段落の中の要素だけを書けます。
-セルの結合はできません。
+セルの中には、段落の中の要素と、この後で説明するセルのためのコマンドを書けます。
+
+セルの中身を [code: \[join-left\]] だけにすると、そのセルは左のセルと一つにつながります（セルの結合[index reading=せるのけつごう: セルの結合]）。
+[code: \[join-up\]] だけにすると、上のセルとつながります。
+つながったセルの中身は、左上のセルに書いた中身です。
+
+```
+| 項目 | 内容 | [join-left] |
+|---|---|---|
+| 住所 | 東京都千代田区千代田1-1 | [join-left] |
+| 電話 | 090-0000-0000 | 携帯 |
+| [join-up] | 03-0000-0000 | 自宅 |
+```
+
+上の例を組むと、次のようになります。
+見出しの「内容」と住所は二つの列に、「電話」は二つの行にまたがります。
+
+| 項目 | 内容 | [join-left] |
+|---|---|---|
+| 住所 | 東京都千代田区千代田1-1 | [join-left] |
+| 電話 | 090-0000-0000 | 携帯 |
+| [join-up] | 03-0000-0000 | 自宅 |
+
+つながったセルの形は、長方形にします。
+L 字の形になる結合、最初の列の [code: \[join-left\]]、見出しの行と本体の最初の行の [code: \[join-up\]] はエラー（G02185）になり、その表は結合なしで組まれます。
+CSV と TSV のファイルから作る表のセルは、結合できません。
+
+セルの中で行を改めるには、[code: \[br\]] を書きます（[code: \| 東京都千代田区\[br\]千代田1-1 \|]）。
+行末の [code: \\] は、表のセルには書けないためです。
+[code: \[br\]] は、セルの中の、ほかのコマンドの外にだけ書けます。
+段落の中や、[code: \[lang en: ...\]] のようなコマンドの中に書くと、エラー（G02186）になります。
 
 データが CSV のファイルにあるときは、[code: @table data/sizes.csv] のように最初の引数にファイルのパスを書くと、そのファイルから表を作ります。
 CSV の一行目が見出しの行になります。
@@ -657,7 +727,7 @@ CSV の一行目が見出しの行になります。
 
 タブで区切ったファイル（TSV）からも表を作れます。
 拡張子が [code: .tsv] のファイルは TSV として読み、ほかの拡張子のファイルは CSV として読みます。
-拡張子が [code: .txt] の TSV のように、拡張子と形式が合わないときは、[code: format=tsv] を書きます。
+拡張子が [code: .txt] の TSV のように、拡張子と形式が合わないときは、[code: format=TableFormat.Tsv] を書きます。
 [code: align] には、列の揃えを左の列から順にカンマで区切って書きます。
 値は [code: left]（左寄せ）、[code: center]（中央）、[code: right]（右寄せ）、[code: default]（既定）です。
 値を一つだけ書くと、すべての列がその揃えになります。
@@ -749,9 +819,10 @@ columns = { }
 [code: \[table-styles.default\]] を書けば、すべての表の既定の罫を変えられます。
 
 表のスタイルは、表の直前の行に書いた [code: @style] で表ごとに当てるか、[code: \[tables\]] の [code: table-style] ですべての表に当てます。
+関数やプラグインのブロックコマンドが表一つだけを返すときも、その直前の行に書いた [code: @style] は、その表の表のスタイルになります。
 
 ```
-@style grid
+@style :grid
 | 形式 | 用途 |
 |:---|:---|
 | PDF | 印刷 |
@@ -760,7 +831,7 @@ columns = { }
 
 組むと、次のようになります。
 
-@style grid
+@style :grid
 | 形式 | 用途 |
 |:---|:---|
 | PDF | 印刷 |
@@ -770,7 +841,7 @@ columns = { }
 HTML と EPUB では、罫を CSS の枠線として書きます。
 二重線と三重線は CSS の二重線に、波線は実線になります。
 
-旧 [code: @table-style] のある原稿は [code: golem fmt 原稿.gm] で移行します。
+旧 [code: @table-style] のある原稿は [code: golem migrate] で移行します（「[ref-title migrate]」、[ref-page migrate] ページ）。
 同じ表に新旧の指定があるときは、使う罫を確認して指定を一つにしてください。
 旧 [code: @style] でセルの書体や大きさを変えていた場合は、表ごとに書式を確かめ、すべての表で共通にする値を [code: \[paragraph-styles.table\]] に書きます。
 同じ名前の表のスタイルを作っても、旧指定の書体や大きさは引き継がれません。
@@ -945,7 +1016,7 @@ PDF の画像は、図のまま（ベクターのまま）PDF に置かれます
 何ページもある PDF からは、[code: page=3] のように置くページを選べます。
 省けば 1 ページ目です。
 [code: page] は PDF の画像にだけ書けます。
-負の数はエラー（G02103）に、整数でない数はエラー（G02104）に、0 と数でない値はエラー（G02075）になります。
+負の数はエラー（G02103）に、整数でない数はエラー（G02104）に、0 と数でない値はエラー（G02075）に、PDF でない画像の [code: page] はエラー（G02171）になります。
 
 ```
 @figure images/f.pdf page=3 web=images/f3.png alt="図"
@@ -953,7 +1024,8 @@ PDF の画像は、図のまま（ベクターのまま）PDF に置かれます
 
 壊れた画像や PDF に置けない画像があると、PDF を組むときにエラー（G08010）になり、PDF は書かれません。
 PDF の画像では、暗号化した PDF、フォントを埋め込んでいない PDF、特色やレイヤーを含む PDF などが置けません。
-暗号化した PDF は G08105、指定した [code: page] が存在しない PDF は G08106 で知らせます。
+暗号化した PDF は G08105、指定した [code: page] が存在しない PDF は G08106、フォントを埋め込んでいない PDF や特色やレイヤーを含む PDF などの、Golem が取り込まない機能を使う PDF は G08123 で知らせます。
+大きさ（[code: width]、[code: height]、[code: viewBox]）のない SVG の画像は G08137 で知らせます。
 Golem が圧縮をほどいて読む中身（ページを描く命令や ICC プロファイルなど）が、合わせて 256 MiB を超える PDF も置けません。
 PDF の中の写真などの画像は、ほどかずにそのまま写すので、この大きさに数えません。
 ページを描く命令のかたまりをつないだ中身が 256 MiB を超える PDF も置けず、エラー（G08015）になります。
@@ -973,7 +1045,7 @@ SVG に書くときは、[code: gradientUnits="userSpaceOnUse"] と不透明な�
 扱えない機能は、ツールの側で使わずに書き出すか、PDF で書き出して PDF の画像として置きます。
 SVG の中の数は、絶対値が 10 億（10 の 9 乗）までです。
 0 でない数は、絶対値が 10 億分の 1（10 の -9 乗）より小さくてもいけません。
-この範囲の外の数があると、その属性がエラー（G08011）になり、大きさ（[code: width]、[code: height]、[code: viewBox]）の数ならエラー（G08010）になります。
+この範囲の外の数があると、その属性がエラー（G08011）になり、大きさ（[code: width]、[code: height]、[code: viewBox]）の数ならエラー（G08137）になります。
 数は丸めずに拒むので、図の作成ツールで座標を小さくするか、座標と行列の値を丸めて書き出し直します。
 [code: 6.123233995736766e-17] のような計算の誤差を書き出すツールもあるので、エラーになったら書き出しの精度の設定を確かめます。
 矢印などのマーカーの中に別のマーカーを置くのは、9 段までです。
@@ -988,7 +1060,7 @@ HTML と EPUB には、SVG のファイルをそのまま写します。
 そのため、読者が SVG を開いたときに動的なコンテンツを持つ SVG は写せず、HTML と EPUB を組むときにエラー（G08014）になります。
 動的なコンテンツとは、スクリプト（[code: script]）、[code: onload] などのイベントの属性、ほかのファイルを指す [code: href]、HTML を埋め込む [code: foreignObject] と HTML の要素、CSS の [code: @import]、ほかのファイルを指す [code: url()]、[code: image-set()]、スタイルシートを読む [code: <?xml-stylesheet?>] などです。
 [code: url()] は、[code: style] だけでなく、[code: fill] や [code: filter] などのどの属性に書いても同じです。
-XML として読めない SVG も、中身を確かめられないので同じエラーになります。
+XML として読めない SVG は、中身を確かめられないので、PDF を組むときと同じエラー（G08010）になります。
 図の作成ツールで、これらを使わずに書き出し直します。
 [code: web] に書いた SVG も同じです。
 
@@ -1035,7 +1107,7 @@ XML として読めない SVG も、中身を確かめられないので同じ�
 [code: width] を書くと、その長さで置きます。
 [code: width] は、図版の行の方向の長さ（横組みでは幅、縦組みでは高さ）です。
 [code: width=12zw]、[code: width=40mm] のような寸法か、[code: width=50%] のような行長に対する割合で書きます。
-寸法としても割合としても読めない [code: width] と、0 の [code: width] は、エラー（G02133）になります。
+寸法としても割合としても読めない [code: width] はエラー（G02133）に、0 の [code: width] はエラー（G02177）になります。
 行長にそろえると段からはみ出す図版は、縦横の比を保って、段に収まる大きさに縮めます。
 縦組みの横長の図や、横組みの縦長の図が縮みます。
 行長より大きい [code: width] を書いた図版も、行長に縮めます。
@@ -1051,17 +1123,21 @@ HTML と EPUB でも、[code: width] を書いた図版は、その長さで置�
 置く側、行の揃え、画像とのあいだの空きは、[code: caption-position]、[code: caption-align]、[code: caption-gap] で変えられます。
 
 ```
-@figure map.png alt="地図" width=20zw caption-position=side
+@set p = FigureCaptionPosition.Side
+
+@figure map.png alt=地図 width=20zw caption-position=[= p]
   市街の地図。
 ```
 
-[code: caption-position] には、[code: above]（画像の前。横組みでは上、縦組みでは右）、[code: below]（画像の後）、[code: side]（画像の横。横組みでは右、縦組みでは下）のどれかを書きます。
-[code: side] では、画像を行の始まりに寄せ、残った長さでキャプションを組みます。
+[code: FigureCaptionPosition.Above] は画像の前（横組みでは上、縦組みでは右）、[code: FigureCaptionPosition.Below] は画像の後にキャプションを置きます。
+[code: FigureCaptionPosition.Side] は画像の横（横組みでは右、縦組みでは下）に置きます。
+[code: FigureCaptionPosition.Side] では、画像を行の始まりに寄せ、残った長さでキャプションを組みます。
 残りがキャプションの文字の 4 字に満たないときは、警告（G07148）が出て、キャプションを画像の下に置きます。
-[code: side] にするときは、[code: width] で画像を小さくしてください。
-[code: caption-align] には、[code: start]、[code: center]、[code: end] のどれかを書き、キャプションの各行を行の始まり、中央、終わりに寄せます。
-書かなければ [code: \[figures\]] の値を使い、それも無ければ、[code: above] と [code: below] のキャプションは中央に、[code: side] のキャプションは行の始まりに寄せます。
-[code: side] のつもりのキャプションを、G07148 で画像の下に置き直したときも、行の始まりに寄せます。
+画像の横にキャプションを置くときは、[code: width] で画像を小さくしてください。
+[code: caption-align] には、[code: FigureCaptionAlign.Start]、[code: FigureCaptionAlign.Center]、[code: FigureCaptionAlign.End] のどれかを書きます。
+キャプションの各行を、順に行の始まり、中央、終わりに寄せます。
+書かなければ [code: \[figures\]] の値を使い、それも無ければ、[code: FigureCaptionPosition.Above] と [code: FigureCaptionPosition.Below] のキャプションは中央に、[code: FigureCaptionPosition.Side] のキャプションは行の始まりに寄せます。
+[code: FigureCaptionPosition.Side] のつもりのキャプションを、G07148 で画像の下に置き直したときも、行の始まりに寄せます。
 [code: caption-gap] は、画像とキャプションのあいだの空きの最小の長さで、[code: 1zw] や [code: 3mm] のような寸法で書きます。
 PDF では、キャプションも画像も行の格子に載るので、実際の空きは [code: caption-gap] より最大で一行分広くなります。
 本のすべての図版で同じにしたいときは、[code: style.toml] の [code: \[figures\]] に同じ名前のキーを書きます（「[ref-title style-figures]」、[ref-page style-figures] ページ）。
@@ -1076,7 +1152,7 @@ PDF では、キャプションも画像も行の格子に載るので、実際�
 
 PDF で、画像を行の送りの方向（横組みでは上から下、縦組みでは右から左）に、書いた数に等分し、部分を順に段やページに置きます。
 画像は、どの部分も一つの段に収まる大きさに一度だけ縮めます。
-キャプションは、ふつうは最後の部分に付き、[code: caption-position=above] なら最初の部分の前に付きます。
+キャプションは、ふつうは最後の部分に付き、画像の前を指定したときは最初の部分の前に付きます。
 [code: split] は [code: wrap] とも [code: rotate] とも一緒に書けません（G02312）。
 HTML と EPUB では、分けずに一つの画像として置きます。
 
@@ -1111,7 +1187,7 @@ PDF で、図版とキャプションを一緒に 90 度回し、本文のない
 回した図版が次のページを待っているあいだに [code: @column-break] を書くと、改ページとして扱います。
 回した図版のページの直後に [code: @page-break] を書いても、白いページは足されません。
 [code: @page-break] を二つ以上続けて書いても同じです。
-白いページが要るときは、回した図版のページの次のページが奇数なら [code: @page-break verso] を、偶数なら [code: @page-break recto] を書きます。
+白いページが要るときは、回した図版のページの次のページが奇数なら [code: @page-break BreakKind.BreakVerso] を、偶数なら [code: @page-break BreakKind.BreakRecto] を書きます。
 HTML と EPUB では回さずに置きます。
 [code: rotate=true] と [code: wrap] は一緒に書けず、エラー（G02312）になります。
 
@@ -1161,7 +1237,7 @@ HTML と EPUB の [code: \[ref-page 名前\]] は、注が題を持たないの�
 ```
 
 URL は引用符で囲みます。
-[code: :] は本文の始まりの印なので、[code: \[link https://...: ...\]] のように囲まずに書くと、エラー（G02124）になります。
+[code: :] は本文の始まりの印なので、[code: \[link https://...: ...\]] のように囲まずに書くと、エラー（G02176）になります。
 [code: :] の後を省くと、URL そのものがリンクの文字になり、文字スタイル [code: url] で組まれます。
 リンクにできる URL は、[code: http://] か [code: https://] で始まるものだけです（G02126）。
 日本語のドメイン名は、[code: xn--] で始まる形（Punycode）に直して書きます（G02127）。
@@ -1207,17 +1283,17 @@ HTML と EPUB の目次は、見出しへのリンクの一覧になります。
 二つめのように、副項目の語を [code: sub] に、その読みを [code: sub-reading] に書くと、主項目と副項目の二段になります。
 [code: sub] と [code: sub-reading] は、両方を書きます。
 索引の語、読み、参照先に書いた [code: /] と [code: \\/] は、どちらもスラッシュ一字になります。
-旧記法で [code: /] を段の区切りに使った原稿は、この変更を含まない [code: golem fmt] で先に名前付きの段へ変換してください。
+旧記法で [code: /] を段の区切りに使った原稿は、[code: golem migrate --rule index-levels-0511] で名前付きの段へ変換してください（「[ref-title migrate]」、[ref-page migrate] ページ）。
 配布物は v1.0.0 から、開発用ビルドは索引の変更を含む時点から、新しい規則を使います。
 読みを省くとエラーになります。
 並べ方は、日本語の文字列の照合の規格 JIS X 4061 [cite jisx4061] に基づいています。
 
-話題が数ページにわたるときは、その範囲の始めと終わりに [code: range=begin] と [code: range=end] の印を置きます。[index reading=さくいん sub=範囲 sub-reading=はんい: 索引]
+話題が数ページにわたるときは、その範囲の始めと終わりに [code: range=IndexRange.Begin] と [code: range=IndexRange.End] の印を置きます。[index reading=さくいん sub=範囲 sub-reading=はんい: 索引]
 
 ```
-[index reading=くみはん range=begin: 組版]
+[index reading=くみはん range=IndexRange.Begin: 組版]
 （組版について数ページ書く）
-[index reading=くみはん range=end: 組版]
+[index reading=くみはん range=IndexRange.End: 組版]
 ```
 
 始めと終わりの印には、同じ語と読みを書きます。
@@ -1313,11 +1389,11 @@ CSL-JSON は、多くの文献管理のソフトウェアが書き出せる形�
 InDesign と違い、段落スタイルは行送りを持たず、本文はどの段落スタイルでも版面の行の格子に載ります（「[ref-title styles]」、[ref-page styles] ページ）。
 
 ```
-@style memo
+@style :memo
 この段落だけが memo の体裁になります。
 ```
 
-@style memo
+@style :memo
 この段落には、マニュアルの [code: style.toml] で定義した段落スタイル [code: memo] を付けています。
 小さめのゴシック体で、二字下げて組んでいます。
 
@@ -1326,7 +1402,7 @@ InDesign と違い、段落スタイルは行送りを持たず、本文はど�
 字下げした本体は一ブロックだけを渡す書き方で、複数ブロックになると G02290 で生成を止めます。
 
 ```
-@style memo
+@style :memo
 :::
 一つめの段落。
 
@@ -1337,13 +1413,14 @@ InDesign と違い、段落スタイルは行送りを持たず、本文はど�
 段落の本体には、箇条書きやコードブロックも書けます。
 箇条書きの中の段落にも段落スタイルが付きます。
 本体が表一つの場合は表のスタイル、パス一つの場合は線のスタイルが付きます。
+関数やプラグインのブロックコマンドが表一つだけを返す場合も、表のスタイルが付きます。
 本体に表やパスをほかのブロックと混ぜると、エラーになります。
 コードブロックや見出しはそのまま組まれ、段落スタイルは付きません。
 
 本体を受け取るほかのブロックコマンド（[code: @note]、[code: @frame]、[code: @lang]、関数やプラグインのコマンド）も、同じ三つの書き方で本体を受け取ります。
 本体を受け取るコマンドを続けて書くと、後のコマンドが前のコマンドの本体になります。
 たとえば、[code: .emet] でト書きを組む関数 [code: @stage-direction] を定義したとします（「[ref-title emet-intro]」、[ref-page emet-intro] ページ）。
-関数が複数のブロックを生成する場合も、[code: @style memo] の本体を [code: :::] で囲みます。
+関数が複数のブロックを生成する場合も、[code: @style :memo] の本体を [code: :::] で囲みます。
 その中で [code: @stage-direction] を呼ぶと、生成した各段落に [code: memo] が付きます。
 [code: :::] で囲んだ中の最後がブロックコマンドの行なら、閉じる [code: :::] の前に空行を一つ置きます。
 空行が無いと、その [code: :::] は内側のコマンドの本体を開く行になります。
@@ -1353,7 +1430,7 @@ InDesign と違い、段落スタイルは行送りを持たず、本文はど�
 一つの連の途中では、行末に [code: \\] を書いて段落内の改行を明示します。
 
 ```
-@style verse
+@style :verse
   古池や\
   蛙飛びこむ\
   水の音
@@ -1361,7 +1438,7 @@ InDesign と違い、段落スタイルは行送りを持たず、本文はど�
 
 組むと、次のようになります。
 
-@style verse
+@style :verse
   古池や\
   蛙飛びこむ\
   水の音
@@ -1419,7 +1496,7 @@ HTML と EPUB では空の行を、プレーンテキストでは空行を、行
 ```
 第一章の最後の段落。
 
-@frame chapter-quote
+@frame :chapter-quote
 :::
 旅はいつも、地図の端から始まる。
 
@@ -1446,7 +1523,7 @@ HTML と EPUB では、段落を [code: @frame] の位置に囲みとして書�
 @set quote
 旅はいつも、地図の端から始まる。
 
-@frame chapter-quote quote
+@frame :chapter-quote quote
 ```
 
 [code: @set quote] の位置には何も出力されません。
@@ -1468,19 +1545,19 @@ HTML と EPUB では、段落を [code: @frame] の位置に囲みとして書�
 ```
 
 - [code: @page-break]：次のページから続けます。
-- [code: @page-break recto]：次の奇数ページから続けます（改丁）。間の偶数ページは白ページになります。
-- [code: @page-break verso]：次の偶数ページから続けます。
+- [code: @page-break BreakKind.BreakRecto]：次の奇数ページから続けます（改丁）。間の偶数ページは白ページになります。
+- [code: @page-break BreakKind.BreakVerso]：次の偶数ページから続けます。
 - [code: @column-break]：次の段から続けます（改段）。最後の段にいるときは、次のページの最初の段から続けます。一段組みの版面では [code: @page-break] と同じです。
 
 [code: @page-break] を二つ続けると、白ページが一ページできます。
 白ページには、柱もノンブルも入りません。
-[code: @page-break recto] は、すでに空の奇数ページにいるときは何もしません。
+[code: @page-break BreakKind.BreakRecto] は、すでに空の奇数ページにいるときは何もしません。
 本の最後に書いた改ページは無視されます。
 
 ラベルを付けた見出しの前で改めるときは、[code: @label] と同じまとまりに書けます。
 
 ```
-@page-break recto
+@page-break BreakKind.BreakRecto
 @label appendix
 # 付録
 ```
@@ -1505,7 +1582,7 @@ HTML と EPUB では、改ページの後の段落や見出しが次のページ
 ```
 
 段組みの版面では、ページの代わりに段に適用されます。
-指定を守れないときは警告（G07037）が出て、PDF はそのまま組まれます。
+指定を守れないときは警告（[code: @no-page-break] は G07037、[code: @need-lines] は G07160、[code: @page-lines] は G07161）が出て、PDF はそのまま組まれます。
 前の段落に 1 行しか残らないときは段落全体を送ります。
 [code: @no-page-break 0] は前後の段落を結びません。
 
@@ -1545,7 +1622,6 @@ HTML と EPUB では、行数の省略時と正の行数を指定したときに
 - 本文の [code: \[] は [code: \\\[] と書きます。
 - 段落を [code: #]、[code: -]、[code: +]、[code: =]、[code: @]、[code: \|] で始めるときは、その文字の前に [code: \\] を置きます。
 - 本文の [code: \%%] は [code: \\\%%] と書きます。
-- [code: ##] の直後に算用数字を続けて本文に書くときは、[code: \\##1##] のように最初の [code: #] の前に [code: \\] を置きます。
 - 角括弧の中の [code: \]] と [code: \|] は [code: \\\]]、[code: \\\|] と書きます。
 - [code: \\] 自身は [code: \\\\] と書きます。
 

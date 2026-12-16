@@ -22,9 +22,9 @@ tests =
         let plain = book False
             screen = book True
             profiles = plain {docPdfX = Just (PdfX "profile" "JP" ["既存"] [] (Just PdfA2a)), docPdfUa = Just PdfUa1}
-        writePdfWithVersion Pdf16 (["unused"], []) Map.empty plain @?= writePdf plain
-        writePdfWithVersion Pdf17 (["unused"], []) Map.empty screen @?= writePdf screen
-        writePdfWithVersion Pdf16 ([], ["unused"]) Map.empty profiles @?= writePdf profiles,
+        writePdfWithVersion Pdf16 (["unused"], []) Map.empty plain @?= writePdfWithImageDigests Map.empty plain
+        writePdfWithVersion Pdf17 (["unused"], []) Map.empty screen @?= writePdfWithImageDigests Map.empty screen
+        writePdfWithVersion Pdf16 ([], ["unused"]) Map.empty profiles @?= writePdfWithImageDigests Map.empty profiles,
       testCase "root ADR 0686 I2: final objects contain PDF 2.0 XMP and two identical initial IDs" $ do
         let input = book False
             output = writePdfWithVersion Pdf20 (["山田&", "Lin"], ["編集"]) Map.empty input
@@ -42,7 +42,7 @@ tests =
         assertBool "valid UTF-8" (either (const False) (const True) (TE.decodeUtf8' packet))
         assertBool "no conformance declaration" (not (any (`BS.isInfixOf` packet) ["pdfxid:", "pdfaid:", "pdfuaid:"])),
       testCase "root ADR 0686 I2: changing just the header does not produce these PDF 2.0 objects" $
-        case inspect20 (pdf20Header (writePdf (book False))) of
+        case inspect20 (pdf20Header (writePdfWithImageDigests Map.empty (book False))) of
           Left _ -> pure ()
           Right _ -> assertFailure "accepted legacy objects with a PDF 2.0 header",
       testCase "root ADR 0686 I4: the target keeps its page boxes, content bytes and link structure" $
@@ -105,7 +105,7 @@ checkGeometry :: Bool -> IO ()
 checkGeometry onScreen = do
   let input = book onScreen
       after = writePdfWithVersion Pdf20 ([], []) Map.empty input
-  (beforeObjects, _) <- either (assertFailure . show) pure (readInspectionObjects (writePdf input))
+  (beforeObjects, _) <- either (assertFailure . show) pure (readInspectionObjects (writePdfWithImageDigests Map.empty input))
   (afterObjects, catalog, _) <- either assertFailure pure (inspect20 after)
   beforePage <- either assertFailure pure (object beforeObjects (Just (ORef 3)) >>= asDict)
   afterPage <- either assertFailure pure (object afterObjects (Just (ORef 3)) >>= asDict)

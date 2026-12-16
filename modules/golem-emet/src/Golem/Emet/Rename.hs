@@ -43,7 +43,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet.Check (builtinCons, builtinModuleNames, gmName)
+import Golem.Emet.Check (builtinCons, gmName, namedTypeNames, reservedModuleNames)
 import Golem.Emet.Parse (parseModule)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Syntax
@@ -109,6 +109,7 @@ reservedWords =
     "inline",
     "block",
     "filter",
+    "book",
     "fn",
     "data",
     "type",
@@ -221,12 +222,12 @@ resolveEmetRename files path off = do
           | otherwise = Left (RenameInvalid new)
         builtinClash = \case
           NsValue -> new == "div"
-          NsType -> Map.member new builtinTypes || new `elem` ["Inlines", "Blocks", "Varargs"] || new `elem` builtinModuleNames
-          NsCon -> Map.member new builtinCons || new `elem` builtinModuleNames
+          NsType -> Map.member new builtinTypes || new `elem` namedTypeNames || new `elem` reservedModuleNames
+          NsCon -> Map.member new builtinCons || new `elem` reservedModuleNames
 
 -- | The paths a module imports.
 importsOf :: Module -> [FilePath]
-importsOf (Module decls) = [p | DImport _ raw _ <- decls, Right p <- [normalizePath (T.unpack raw)]]
+importsOf (Module decls) = [p | DImport _ (ImportPath raw) _ <- decls, Right p <- [normalizePath (T.unpack raw)]]
 
 -- | The names a module declares in a namespace.
 ownNames :: Module -> Ns -> [Name]

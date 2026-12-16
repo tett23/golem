@@ -52,6 +52,7 @@ import Control.Monad (forM, forM_, guard, unless, when)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
 import Data.Either (fromRight, rights)
+import Data.Foldable (asum)
 import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -59,18 +60,20 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet (Export (..), Kind (..), Program, formatEmet, programExports, programModules)
+import Golem.Emet (Export (..), Kind (..), Program, formatEmet, noHandlers, programExports, programModules)
+import Golem.Emet.Gm (functionNamespaces)
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
 import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetTypeDefinitions)
 import Golem.Emet.Lint (unusedPatternVariables)
 import Golem.Emet.Rename qualified as R
 import Golem.Emet.Syntax (Loc (Loc))
+import Golem.Emet.Syntax qualified as Emet
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (fileOverrides)
-import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
-import Golem.Eval.Functions (FunctionTable (..))
-import Golem.Eval.Value (Value (..), projectVarValues, typeName)
+import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), attributeCommands, builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
+import Golem.Eval.Functions (BlockFunction (bfParams), ExprFunction (ExprConstructor, efParams, efResult), FunctionNamespace (fnBlock, fnExpr, fnInline), FunctionTable (..), InlineFunction (ifParams), KeywordParam (..), Params (..))
+import Golem.Eval.Value (ArgType (..), Value (..), nullaryChoiceNames, projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
 import Golem.Fmt (FormatResult (..), formatWithOptions)
@@ -146,6 +149,8 @@ data Occurrence
   = OccImport Text -- the path of @import
   | OccVar (Maybe Text) Text -- namespace, variable
   | OccSettingRef Namespace Text
+  | OccSymbolRef Namespace Text
+  | OccGradientDef Text
   | OccFontRole Text Bool
   | OccFontControl Text (Maybe Text)
   | OccLabelDef Text
@@ -173,13 +178,9 @@ labelCommands = ["ref-number", "ref-title", "ref-page"]
 noteCommands :: [Text]
 noteCommands = ["note", "sidenote", "endnote"]
 
--- | Every occurrence in a file with its span, as a file that overrides no built-in command.
-occurrences :: File -> [(SrcSpan, Occurrence)]
-occurrences = occurrencesWith noOverrides
-
 -- | Every occurrence in a source, told by where it overrides the built-in commands (root ADR 0471).
 occurrencesOf :: Source -> [(SrcSpan, Occurrence)]
-occurrencesOf s = occurrencesWith (sourceOverrides s) (srcAst s)
+occurrencesOf s = occurrencesWith (sourceOverrides s) (TE.encodeUtf8 (srcText s)) (srcAst s)
 
 {- | Where a source overrides the built-in commands, by its evaluation
 (root ADR 0471). A source not evaluated (one being typed with a syntax
@@ -195,8 +196,8 @@ the built-in commands name are occurrences only where the command calls
 the built-in one (root ADR 0471); a call of an overridden name is the
 function listed.
 -}
-occurrencesWith :: Overrides -> File -> [(SrcSpan, Occurrence)]
-occurrencesWith overrides file@(File _ bs) = concatMap block bs
+occurrencesWith :: Overrides -> BS.ByteString -> File -> [(SrcSpan, Occurrence)]
+occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
   where
     -- the names the @import lines of the file list, which .gm calls without a namespace: the aliases (root ADR 0451, root ADR 0458)
     listed = [a | Right site <- importsOf file, a <- map lnAlias (importNames site)]
@@ -214,8 +215,8 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
         | Right site <- [importSite bsp args],
           ListedName n nsp a asp <- importNames site
         ]
-    block (Located sp b) = blockWithStyle False (Located sp b)
-    blockWithStyle lineStyle (Located sp b) = case b of
+    block = blockWithStyle Nothing
+    blockWithStyle attachedStyle (Located sp b) = case b of
       Paragraph is -> concatMap inline is
       Heading _ is -> concatMap inline is
       BulletList items -> concatMap (concatMap block) items
@@ -223,7 +224,7 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       DefList gs -> concatMap (\g -> concatMap (concatMap inline) (dgTerms g) <> concatMap (concatMap block) (dgDefs g)) gs
       Table _ h rows -> concatMap (concatMap inline) h <> concatMap (concatMap (concatMap inline)) rows
       SetVar (Located vsp v) e -> (vsp, OccVar Nothing v) : expr e
-      BlockCommand (Located nsp name) args prose body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (lineStyle || isSinglePath body) sp name args <> maybe [] (concatMap inline . locValue) prose <> concatMap block body
+      BlockCommand (Located nsp name) args prose body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (attachedStyle <|> styleTarget body) sp name args <> maybe [] (concatMap inline . locValue) prose <> concatMap block body
       Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
       Quoted fbs -> concatMap block fbs
@@ -231,27 +232,44 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       _ -> []
     tailsAfter [] _ = []
     tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
-    styleFor (rest, target) = isSinglePath (rest <> maybe [] pure target)
-    isSinglePath [Located _ (BlockCommand (Located nsp "path") _ _ _)] = builtinAt BlockSpace "path" nsp
-    isSinglePath _ = False
-    blockCommand lineStyle importSp name args = case (name, args) of
+    styleFor (rest, target) = styleTarget (rest <> maybe [] pure target)
+    styleTarget blocks = case dropWhile isAttribute blocks of
+      [Located _ Table {}] -> Just TableStyles
+      [Located _ (BlockCommand (Located nsp "table") _ _ _)] | builtinAt BlockSpace "table" nsp -> Just TableStyles
+      [Located _ (BlockCommand (Located nsp "path") _ _ _)] | builtinAt BlockSpace "path" nsp -> Just LineStyles
+      [Located _ (Attributed attrs target)] -> styleFor (attrs, target)
+      _ -> Nothing
+    isAttribute (Located _ (BlockCommand (Located nsp name) _ _ _)) = name `elem` attributeCommands && builtinAt BlockSpace name nsp
+    isAttribute _ = False
+    blockCommand targetStyle importSp name args = case (name, args) of
       ("import", Located asp (Positional (Word p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("import", Located asp (Positional (StringLit p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("set", _) | Just (Located asp n) <- contentVariableName args -> [(asp, OccVar Nothing n)]
-      ("frame", [_, variable]) | builtinAt BlockSpace "frame" importSp, Just reference <- variableReference variable -> expr reference
       ("label", Located asp (Positional (Word l)) : _) -> [(asp, OccLabelDef l)]
+      ("style", Located _ (Positional (ExprArg e)) : _)
+        | builtinAt BlockSpace "style" importSp ->
+            symbolReference (fromMaybe ParaStyles targetStyle) e
       ("style", [Located asp (Positional (Word n))])
         | builtinAt BlockSpace "style" importSp ->
-            [(asp, if lineStyle then OccSettingRef LineStyles n else OccStyleRef ParagraphKind n)]
-      ("frame", Located asp (Positional (Word n)) : _) | builtinAt BlockSpace "frame" importSp -> [(asp, OccSettingRef Frames n)]
-      ("master", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "master" importSp -> [(asp, OccSettingRef Masters n)]
+            [(asp, maybe (OccStyleRef ParagraphKind n) (`OccSettingRef` n) targetStyle)]
+      ("frame", Located asp (Positional nameValue') : rest)
+        | builtinAt BlockSpace "frame" importSp ->
+            nameReference Frames asp nameValue' <> concat [expr reference | arg <- rest, Just reference <- [variableReference arg]]
+      ("master", [Located asp (Positional value')]) | builtinAt BlockSpace "master" importSp -> nameReference Masters asp value'
+      ("separator", [Located asp (Positional value')]) | builtinAt BlockSpace "separator" importSp -> nameReference Separators asp value'
+      ("path", _)
+        | builtinAt BlockSpace "path" importSp ->
+            concat [gradientArgument arg | arg <- args] <> concatMap argument args
       ("table-style", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "table-style" importSp -> [(asp, OccSettingRef TableStyles n)]
       -- a regex style names a paragraph style and a character style (docs/adr ADR 0015)
-      ("style-def", Located _ (Positional (Word "regex")) : Located nsp (Positional (Word n)) : rest) ->
-        (nsp, OccStyleRef ParagraphKind n) : [(vsp, OccStyleRef CharacterKind v) | Located vsp (Keyword (Located _ "style") (Word v)) <- rest]
-      ("style-def", Located _ (Positional (Word k)) : Located nsp (Positional (Word n)) : rest)
-        | Just kind <- styleKindOf k ->
-            (nsp, OccStyleDef kind n) : [(bsp, OccStyleRef kind b) | Located bsp (Keyword (Located _ "based-on") (Word b)) <- rest]
+      ("style-def", Located _ (Positional (Word "regex")) : Located nsp (Positional spec) : rest) ->
+        nameReference ParaStyles nsp spec <> styleDefRefs CharStyles rest
+      ("style-def", Located _ (Positional (Word "gradient")) : Located nsp (Positional spec) : _)
+        | Just (site, n) <- nameSite nsp spec -> [(site, OccGradientDef n)]
+      ("style-def", Located _ (Positional (Word k)) : Located nsp (Positional spec) : rest)
+        | Just kind <- styleKindOf k,
+          Just (site, n) <- nameSite nsp spec ->
+            (site, OccStyleDef kind n) : styleDefRefs (styleNamespace kind) rest
       _ -> concatMap argument args
     inline (Located sp i) = case i of
       Expr e -> (sp, OccExpr e) : expr e
@@ -261,6 +279,8 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
                  _ | not (builtinAt InlineSpace name sp) -> concatMap argument args
                  (n, Located asp (Positional (Word l)) : _)
                    | n `elem` labelCommands -> [(asp, OccLabelRef l)] <> [(sp, OccPageRef l) | n == "ref-page"]
+                 ("style", [Located _ (Positional (ExprArg e))]) -> symbolReference CharStyles e <> expr e
+                 ("color", [Located _ (Positional (ExprArg e))]) -> symbolReference Swatches e <> expr e
                  ("style", [Located asp (Positional (Word n))]) -> [(asp, OccStyleRef CharacterKind n)]
                  ("color", [Located asp (Positional (Word n))]) -> [(asp, OccSettingRef Swatches n)]
                  (n, _)
@@ -268,6 +288,7 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
                        (nsp, OccFontControl n Nothing)
                          : [(argSpan, OccFontControl n key) | Located argSpan arg <- args, key <- fontArgumentKey arg]
                            <> [(argSpan, OccFontRole role quoted) | n == "cid", Located argSpan (Keyword (Located _ "font") v) <- args, (role, quoted) <- roleNames v]
+                           <> concat [symbolReference FontRoles e | n == "cid", Located _ (Keyword (Located _ "font") (ExprArg e)) <- args]
                            <> concatMap argument args
                  -- the label of a note, its value at the end of the argument (root ADR 0422)
                  (n, _)
@@ -290,17 +311,55 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       ExprArg e -> expr e
       CommandArg i -> inline i
       _ -> []
+    symbolReference ns (Located sp (ESymbol name))
+      | BS.take 1 (BS.drop (spanStart sp) sourceBytes) == ":" =
+          [(sp, OccSymbolRef ns name)]
+    symbolReference _ _ = []
+    nameSite asp = \case
+      Word n -> Just (asp, n)
+      StringLit n -> Just (asp, n)
+      ExprArg (Located at (ESymbol n)) -> Just (at, n)
+      _ -> Nothing
+    nameReference ns asp = \case
+      ExprArg e -> symbolReference ns e <> expr e
+      Word name -> [(asp, plainReference ns name)]
+      StringLit name -> [(asp {spanEnd = spanEnd asp - 1}, plainReference ns name)]
+      _ -> []
+    plainReference ns n = maybe (OccSettingRef ns n) (`OccStyleRef` n) (symbolStyleKind ns)
+    styleDefRefs ns args =
+      concat
+        [ nameReference namespace at v
+        | Located at (Keyword (Located _ key) v) <- args,
+          Just namespace <- [lookup key [("based-on", ns), ("style", CharStyles), ("font", FontRoles), ("color", Swatches)]]
+        ]
+    gradientArgument (Located asp (Keyword (Located _ "fill") arg)) = case arg of
+      Word written -> gradientToken asp written
+      StringLit written -> gradientToken (asp {spanEnd = spanEnd asp - 1}) written
+      _ -> []
+    gradientArgument _ = []
+    gradientToken asp written =
+      [(asp, OccSettingRef Gradients name) | Just name <- [T.stripPrefix "gradient:" written], validStyleName name]
     expr (Located sp e) = case e of
       EVar [v] -> [(sp, OccVar Nothing v)]
       EVar ("vars" : _ : _) -> []
       EVar (ns : v : _) -> [(sp, OccVar (Just ns) v)]
       EArray es -> concatMap expr es
       EHash kvs -> concatMap (expr . snd) kvs
-      ECall f es -> [(sp, OccFunction f) | called ExprSpace f sp] <> concatMap expr es
+      ECall "PathFill.Gradient" [name] [] -> symbolReference Gradients name <> expr name
+      ECall f es kws -> [(callNameSpan sourceBytes sp f, OccFunction f) | called ExprSpace f sp] <> concatMap expr (es <> map (snd . locValue) kws)
       EUnary _ a -> expr a
       EBinary _ a b -> expr a <> expr b
       ERange a b -> expr a <> expr b
       _ -> []
+
+-- | Top-level argument expressions may start at the opening @[=@.
+callNameSpan :: BS.ByteString -> SrcSpan -> Text -> SrcSpan
+callNameSpan bytes sp name =
+  let needle = TE.encodeUtf8 name
+      written = BS.take (spanLength sp) (BS.drop (spanStart sp) bytes)
+      (prefix, rest) = BS.breakSubstring needle written
+      start = spanStart sp + BS.length prefix
+   in if BS.null rest then sp else sp {spanStart = start, spanEnd = start + BS.length needle}
 
 -- ------------------------------------------------------------------ functions of .emet
 
@@ -347,11 +406,48 @@ exportOf ws src kind q = programOf ws >>= \p -> exportIn p src kind q
 -- | The same, in a program.
 exportIn :: Program -> Source -> Kind -> Text -> Maybe Export
 exportIn p src kind q = do
-  let (ns, rest) = T.breakOn "." q
-  (path, n) <- case T.stripPrefix "." rest of
-    Just n -> (,n) <$> Map.lookup ns (emetImports src)
-    Nothing -> Map.lookup q (emetListed src)
+  (path, n) <- emetTarget src q
   listToMaybe [e | e <- Map.findWithDefault [] path (programExports p), exKind e == kind, exName e == n]
+
+-- | The path and original name of an explicit Emet import reference.
+emetTarget :: Source -> Text -> Maybe (FilePath, Text)
+emetTarget src q =
+  let (ns, rest) = T.breakOn "." q
+   in case T.stripPrefix "." rest of
+        Just n -> (,n) <$> Map.lookup ns (emetImports src)
+        Nothing -> Map.lookup q (emetListed src)
+
+{- | The constructor name ranges of the public types callable
+from .gm. The expression namespace supplies the same eligibility checks
+as evaluation, including ADTs with fields that cannot cross the boundary.
+-}
+constructorSites :: Program -> FilePath -> [(Text, Location)]
+constructorSites prog path = [(name, site) | (name, site, _) <- constructorsOf prog path]
+
+constructorsOf :: Program -> FilePath -> [(Text, Location, ArgType)]
+constructorsOf prog path =
+  [ (name, Location path start (start + BS.length (TE.encodeUtf8 name)), result)
+  | Just namespace <- [Map.lookup path (functionNamespaces noHandlers prog)],
+    Just (_, _, Emet.Module decls) <- [Map.lookup path (programModules prog)],
+    Emet.DData _ True _ _ constructors <- decls,
+    constructor <- constructors,
+    let (Loc start _, name) = case constructor of
+          Emet.ConPos at n _ -> (at, n)
+          Emet.ConRec at n _ -> (at, n),
+    Just ExprConstructor {efResult = result} <- [Map.lookup name (fnExpr namespace)]
+  ]
+
+-- | Resolve a constructor call or the constructor named in an import list.
+constructorDefinition :: Workspace -> Source -> Int -> Maybe Location
+constructorDefinition ws src off = do
+  prog <- programOf ws
+  (sp, occ) <- occurrenceAt src off
+  (path, name) <- case occ of
+    OccFunction q | off < spanStart sp + BS.length (TE.encodeUtf8 q) -> emetTarget src q
+    OccListed path n -> (,n) <$> either (const Nothing) Just (emetPath path)
+    OccAlias path n _ -> (,n) <$> either (const Nothing) Just (emetPath path)
+    _ -> Nothing
+  lookup name (constructorSites prog path)
 
 -- | The function a name in the list of an @import names (root ADR 0451): the first kind the .emet gives it.
 listedExport :: Program -> Text -> Text -> Maybe Export
@@ -412,6 +508,7 @@ loc s sp = Location (srcPath s) (spanStart sp) (spanEnd sp)
 
 data ProjectName
   = StyleName !Namespace !Text
+  | LocalStyleName !FilePath !Namespace !Text
   | ManifestName ![Text]
   | LayoutName !Text !Text
   deriving stock (Eq, Show)
@@ -420,7 +517,8 @@ data ProjectSite = ProjectSite
   { psKey :: !ProjectName,
     psLocation :: !Location,
     psDeclaration :: !Bool,
-    psQuote :: !(Maybe Quote)
+    psQuote :: !(Maybe Quote),
+    psSymbol :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -436,6 +534,11 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
       (_, Just n)
         | Just ns <- nodeAt styleSchema ps >>= referenceKind ->
             [atName "style.toml" site (StyleName ns n) False]
+      (["fill", _, "paths"], Just written)
+        | Just name <- T.stripPrefix "gradient:" written,
+          validStyleName name ->
+            let end = nameEnd site
+             in [ProjectSite (StyleName Gradients name) (Location "style.toml" (end - BS.length (TE.encodeUtf8 name)) end) False (Just (nameQuote site)) False]
       _ -> []
       where
         ps = namePath site
@@ -450,30 +553,50 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
         "vars" : n : rest <- [namePath site]
       ]
     layoutNames =
-      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing
+      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing False
       | (k, n, start, end, def) <- layoutValueSites styleText
       ]
-    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site))
+    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site)) False
 
 projectSourceSites :: Source -> [ProjectSite]
 projectSourceSites src
   | not (srcInProject src) = []
   | otherwise = concatMap fromOccurrence (occurrencesOf src) <> manifestRefs <> concatMap (fst . projectFormatSites (srcPath src)) (sourceFormats src)
   where
+    localNames = Set.fromList (mapMaybe (localDeclaration . snd) (occurrencesOf src))
     fromOccurrence (sp, occ) = case occ of
       OccFontRole role quoted -> [fontRoleSite sp role quoted]
-      OccStyleRef kind n | null (styleDefs src kind n) -> [styleRef sp (case kind of CharacterKind -> CharStyles; ParagraphKind -> ParaStyles) n]
-      OccSettingRef ns n -> [styleRef sp ns n]
+      OccStyleDef kind n -> [localSite sp (styleNamespace kind) n]
+      OccGradientDef n -> [localSite sp Gradients n]
+      OccStyleRef kind n -> [withScope (styleNamespace kind) n (styleRef sp (styleNamespace kind) n)]
+      OccSettingRef ns n -> [withScope ns n (styleRef sp ns n)]
+      OccSymbolRef ns n -> [withScope ns n (symbolSite sp ns n)]
       _ -> []
+    withScope ns n site
+      | Set.member (ns, n) localNames = site {psKey = LocalStyleName (srcPath src) ns n}
+      | otherwise = site
+    localSite sp ns n =
+      let initial = BS.take 1 (BS.drop (spanStart sp) symbolBytes)
+          site
+            | initial == ":" = symbolSite sp ns n
+            | initial == "\"" = styleRef (sp {spanEnd = spanEnd sp - 1}) ns n
+            | otherwise = styleRef sp ns n
+       in site {psDeclaration = True, psKey = LocalStyleName (srcPath src) ns n}
     fontRoleSite sp role False = (styleRef sp FontRoles role) {psQuote = Just Bare}
-    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic)
+    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic) False
       where
         encoded = TE.encodeUtf8 (srcText src)
         start = spanStart sp
         value = BS.take (spanLength sp) (BS.drop start encoded)
         content = maybe start (start + 1 +) (BS.elemIndex 34 value)
         location = Location (srcPath src) content (spanEnd sp - 1)
-    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing
+    symbolBytes = TE.encodeUtf8 (srcText src)
+    symbolSite sp ns n =
+      let start = spanStart sp + 1
+          quoted = BS.take 1 (BS.drop start symbolBytes) == "\""
+          location = Location (srcPath src) (start + fromEnum quoted) (spanEnd sp - fromEnum quoted)
+       in ProjectSite (StyleName ns n) location False (Just (if quoted then Basic else Bare)) True
+    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing False
       where
         end = spanEnd sp
         nameLocation = Location (srcPath src) (end - BS.length (TE.encodeUtf8 n)) end
@@ -490,12 +613,29 @@ projectSourceSites src
     varRefs (_ : rest) = varRefs rest
     varParts path parts = projectPathSites (srcPath src) path [(spanStart sp, n) | (sp, n) <- parts]
 
+symbolStyleKind :: Namespace -> Maybe StyleKind
+symbolStyleKind CharStyles = Just CharacterKind
+symbolStyleKind ParaStyles = Just ParagraphKind
+symbolStyleKind _ = Nothing
+
+styleNamespace :: StyleKind -> Namespace
+styleNamespace CharacterKind = CharStyles
+styleNamespace ParagraphKind = ParaStyles
+
+locallyDefined :: Source -> Namespace -> Text -> Bool
+locallyDefined src ns name = any ((== Just (ns, name)) . localDeclaration . snd) (occurrencesOf src)
+
+localDeclaration :: Occurrence -> Maybe (Namespace, Text)
+localDeclaration (OccGradientDef name) = Just (Gradients, name)
+localDeclaration (OccStyleDef kind name) = Just (styleNamespace kind, name)
+localDeclaration _ = Nothing
+
 projectPathSites :: FilePath -> [Text] -> [(Int, Text)] -> [ProjectSite]
 projectPathSites _ _ [] = []
 projectPathSites file path ((start, name) : rest) =
   let key = path <> [name]
       end = start + BS.length (TE.encodeUtf8 name)
-   in ProjectSite (ManifestName key) (Location file start end) False Nothing : projectPathSites file key rest
+   in ProjectSite (ManifestName key) (Location file start end) False Nothing False : projectPathSites file key rest
 
 type FormatSource = (Int, Text, [(RunningRef, Bool)])
 
@@ -541,7 +681,7 @@ projectSites ws = projectSettingSites ws <> concatMap projectSourceSites (allSou
 
 layoutSourceSites :: Workspace -> [ProjectSite]
 layoutSourceSites ws =
-  [ ProjectSite (LayoutName k n) at' def Nothing
+  [ ProjectSite (LayoutName k n) at' def Nothing False
   | text <- maybe [] pure (settingsText ws "style.toml"),
     not (null (layoutValueSites text)),
     (k, n, at', def) <- layoutSites ws text,
@@ -558,13 +698,17 @@ projectSiteAt ws path off =
 
 projectDefinitions :: Workspace -> ProjectName -> [Location]
 projectDefinitions ws key =
-  take 1 [psLocation s | s <- projectSettingSites ws, psDeclaration s, psKey s == key]
+  take 1 [psLocation s | s <- declarations key, psDeclaration s, psKey s == key]
+  where
+    declarations (LocalStyleName file _ _) = maybe [] projectSourceSites (sourceOf ws file)
+    declarations _ = projectSettingSites ws
 
 projectNameHover :: Workspace -> ProjectName -> Maybe Text
 projectNameHover ws key = do
   guard (not (null (projectDefinitions ws key)))
   case key of
     StyleName ns n -> Just (n <> " :: " <> namespaceType ns <> display ns n)
+    LocalStyleName _ ns n -> Just (n <> " :: " <> namespaceType ns)
     ManifestName path -> do
       value <- valueAt path (projectVarsOf ws)
       Just (T.intercalate "." path <> " :: " <> typeName value)
@@ -585,6 +729,8 @@ projectNameHover ws key = do
       LineStyles -> "線のスタイル"
       Paths -> "パス"
       TableStyles -> "表のスタイル"
+      Gradients -> "グラデーション"
+      Separators -> "区切りスタイル"
       KinsokuSets -> "禁則の集合"
     valueAt [n] table = Map.lookup n table
     valueAt (n : rest) table = case Map.lookup n table of
@@ -603,6 +749,7 @@ resolveProjectTarget ws path off = do
       pure (RenameTarget (psLocation site) (nameOf key) (rename key))
   where
     nameOf (StyleName _ n) = n
+    nameOf (LocalStyleName _ _ n) = n
     nameOf (ManifestName keys) = last keys
     nameOf (LayoutName _ n) = n
     rename key new = do
@@ -624,8 +771,12 @@ resolveProjectTarget ws path off = do
         : [(srcPath src, concatMap (snd . projectFormatSites (srcPath src)) (sourceFormats src)) | src <- allSources ws, srcInProject src]
     renamed new (StyleName ns n)
       | elem n (reserved ns) || elem new (reserved ns) = Left (ProjectNameTaken new)
-      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles, KinsokuSets] && not (validStyleName new) = Left (InvalidProjectName new)
+      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles, Gradients, Separators, KinsokuSets] && not (validStyleName new) = Left (InvalidProjectName new)
       | otherwise = Right (StyleName ns new)
+    renamed new (LocalStyleName file ns n)
+      | not (validStyleName new) = Left (InvalidProjectName new)
+      | new /= n, not (null (projectDefinitions ws (StyleName ns new))) = Left (ProjectNameTaken new)
+      | otherwise = Right (LocalStyleName file ns new)
     renamed new key@(ManifestName ks)
       | validSource new key = Right (ManifestName (init ks <> [new]))
       | otherwise = Left (InvalidProjectName new)
@@ -641,15 +792,11 @@ resolveProjectTarget ws path off = do
       forM_ [s | s <- allSources ws, srcInProject s] $ \s -> do
         let (_, _, ds) = parseAst (srcFile s) (srcText s)
         when (hasErrors ds) (Left (ProjectNameUnclear (srcPath s)))
-    shadowed target (StyleName ns n)
-      | Just kind <- kindOf ns =
-          any (\s -> elem (srcPath s) paths && not (null (styleDefs s kind n))) (allSources ws)
+    shadowed target (StyleName ns n) =
+      any (\s -> elem (srcPath s) paths && locallyDefined s ns n) (allSources ws)
       where
         paths = map (locPath . psLocation) target
     shadowed _ _ = False
-    kindOf CharStyles = Just CharacterKind
-    kindOf ParaStyles = Just ParagraphKind
-    kindOf _ = Nothing
     edit new s = case psQuote s of
       _ | T.null new || T.any isControl new -> Left (InvalidProjectName new)
       Nothing | validSource new (psKey s) -> Right (psLocation s, new)
@@ -657,7 +804,8 @@ resolveProjectTarget ws path off = do
       Just Basic -> Right (psLocation s, escaped new)
       Just Literal | not (T.any (== '\'') new) -> Right (psLocation s, new)
       Just Literal -> Left (InvalidProjectName new)
-      Just Bare | T.all bare new -> Right (psLocation s, new)
+      Just Bare | psSymbol s && isBareSymbolName new -> Right (psLocation s, new)
+      Just Bare | not (psSymbol s) && T.all bare new -> Right (psLocation s, new)
       Just Bare -> Right (psLocation s, "\"" <> escaped new <> "\"")
     validSource new (ManifestName _) = case T.uncons new of
       Just (first, rest) -> exprNameStart first && T.all (\c -> exprNameStart c || isDigit c) rest
@@ -679,6 +827,7 @@ ordinaryDefinition ws path off = case sourceOf ws path of
   -- a name in a .emet: its declaration in the file or an import (docs/adr/0162)
   Nothing -> [Location p s e | Just text <- [emetText ws path], Just prog <- [programOf ws], Just (p, s, e) <- [emetDefinition prog path text off]]
   Just src | Just e <- occurrenceAt src off >>= occurrenceExport ws src . snd -> [exportLocation e]
+  Just src | Just l <- constructorDefinition ws src off -> [l]
   -- A syntax error in any chapter can skip evaluation while leaving the
   -- import graph and the declarations of its variable files available.
   Just src
@@ -711,6 +860,7 @@ ordinaryDefinition ws path off = case sourceOf ws path of
     Just (OccLabelDef l) -> labelDefs ws l
     -- a style defined (or overridden) in the file; style.toml keeps no positions (docs/adr ADR 0014)
     Just (OccStyleRef k n) -> styleDefs src k n
+    Just (OccSymbolRef ns n) -> maybe [] (\k -> styleDefs src k n) (symbolStyleKind ns)
     Just (OccStyleDef k n) -> styleDefs src k n
     _ -> []
   where
@@ -771,6 +921,11 @@ labelRefs ws l = [loc s sp | s <- allSources ws, (sp, OccLabelRef l') <- occurre
 a variable in its file and through namespaces in the files importing it.
 -}
 references :: Workspace -> FilePath -> Int -> [Location]
+references ws path off
+  | Just site <- projectSiteAt ws path off,
+    let key = psKey site,
+    not (null (projectDefinitions ws key)) =
+      nub [psLocation occurrence | occurrence <- projectSites ws, psKey occurrence == key]
 references ws path off = case sourceOf ws path of
   -- a function of a .emet: the calls of it in the sources (docs/adr/0162)
   Nothing -> [l | Just text <- [emetText ws path], Just prog <- [programOf ws], Just e <- [emetExportAt prog path text off], l <- callsOf ws e]
@@ -1031,7 +1186,8 @@ emetEdits ws manifest prog rename new = do
                 -- the aliases and the references by them stay (root ADR 0458)
                 Just l <- map (nameIn old) (filter (`notElem` byAlias) (callsIn prog ws e))
               ]
-                <> [l | kind == KindFilter, l <- filterNames manifest p old]
+                <> [l | kind == KindFilter, l <- filterNames "[[filters]]" manifest p old]
+                <> [l | kind == KindBook, l <- filterNames "[[book-filters]]" manifest p old]
         _ -> []
   pure ([(Location p s e, new) | (p, s, e) <- R.rnEdits r] <> [(l, new) | l <- gmEdits])
   where
@@ -1080,22 +1236,22 @@ emetUnusedPatternEdits prog path start end =
 emetTextOf :: Workspace -> FilePath -> Maybe Text
 emetTextOf ws p = emetText ws p <|> (lastProgramOf ws >>= \prog -> (\(_, t, _) -> t) <$> Map.lookup p (programModules prog))
 
-{- | The values of filter of the tables of [[filters]] of manifest.toml
-whose function is a path and whose filter is a name: the ranges of the
-names in their strings.
+{- | The values of filter of the tables of [[filters]], or of
+[[book-filters]] (root ADR 0610), of manifest.toml whose function is a
+path and whose filter is a name: the ranges of the names in their strings.
 -}
-filterNames :: Maybe Text -> FilePath -> Text -> [Location]
-filterNames manifest path old = maybe [] scan manifest
+filterNames :: Text -> Maybe Text -> FilePath -> Text -> [Location]
+filterNames header manifest path old = maybe [] scan manifest
   where
     scan txt =
       let ls = T.splitOn "\n" txt
           offsets = scanl (\o l -> o + BS.length (TE.encodeUtf8 l) + 1) 0 ls
        in tables False [] (zip offsets ls)
-    -- each table of [[filters]]: its keys and their strings with their ranges
+    -- each table of the header: its keys and their strings with their ranges
     tables inFilters acc = \case
       [] -> close inFilters acc
       (o, l) : rest
-        | "[" `T.isPrefixOf` T.strip l -> close inFilters acc <> tables (T.strip l == "[[filters]]") [] rest
+        | "[" `T.isPrefixOf` T.strip l -> close inFilters acc <> tables (T.strip l == header) [] rest
         | inFilters, Just kv <- keyValue o l -> tables inFilters (kv : acc) rest
         | otherwise -> tables inFilters acc rest
     close inFilters acc =
@@ -1240,6 +1396,8 @@ completions ws path off = case sourceOf ws path of
   Nothing -> [Completion n (emetKind k) | Just text <- [emetText ws path], (n, k) <- emetCompletions (programOf ws) path text off]
   Just src
     | codeBlockAt off (srcAst src) -> []
+    | Just names <- typedStyleCompletions ws src off -> names
+    | Just names <- expectedConstructors ws src off -> names
     | Just names <- namespaceCompletions ws src off -> names
     | Just names <- importListCompletions ws src off -> names
   Just src ->
@@ -1266,6 +1424,11 @@ completions ws path off = case sourceOf ws path of
         -- code is the style of code blocks, not of @style, based-on or regex styles (golem-driver ADR 0017)
         paraNames = filter (/= "code") (nub (Map.keys (stParaStyles style) <> Map.keys (lsParaStyles local) <> defined ParagraphKind))
         charNames = nub (Map.keys (stCharStyles style) <> Map.keys (lsCharStyles local) <> defined CharacterKind)
+        blockStylePrefix = T.stripPrefix "@style " (T.stripStart lineBefore)
+        blockStyleNames
+          | pathNext && builtinHere BlockSpace "path" = (CkSettingValue, Map.keys (stLineStyles style))
+          | tableNext = (CkSettingValue, nub ("default" : Map.keys (stTableStyles style)))
+          | otherwise = (CkParaStyle, paraNames)
         separatorNames = nub ("default" : Map.keys (stSeparators style))
         labels = nub [l | s <- allSources ws, (_, OccLabelDef l) <- occurrencesOf s]
         -- the dotted name before the cursor in an expression
@@ -1305,12 +1468,10 @@ completions ws path off = case sourceOf ws path of
                         then [Completion k CkSettingValue | k <- ["+1", "-1"]]
                         else
                           -- paragraph styles after the built-in @style at the start of a line (docs/adr ADR 0005, root ADR 0471)
-                          if "@style " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore) && builtinHere BlockSpace "style"
-                            then
-                              -- the line styles of [line-styles] for the @style before a built-in @path (root ADR 0525)
-                              if pathNext && builtinHere BlockSpace "path"
-                                then [Completion n CkSettingValue | n <- Map.keys (stLineStyles style)]
-                                else if tableNext then [Completion n CkSettingValue | n <- nub ("default" : Map.keys (stTableStyles style))] else [Completion n CkParaStyle | n <- paraNames]
+                          if isJust blockStylePrefix
+                            && builtinHere BlockSpace "style"
+                            && (isJust (blockStylePrefix >>= symbolPrefix . T.stripStart) || (length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)))
+                            then let (kind, names) = blockStyleNames in settingNameCompletions kind (fromMaybe "" blockStylePrefix) names
                             else
                               if "@separator " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)
                                 then [Completion n CkSettingValue | n <- separatorNames]
@@ -1331,7 +1492,7 @@ completions ws path off = case sourceOf ws path of
                                               Just ["meta", "roles", _] | Just (VHash rs) <- Map.lookup "roles" meta -> [Completion k CkSettingKey | k <- Map.keys rs]
                                               -- the keys of [vars] and of its tables (docs/adr/0185)
                                               Just ("vars" : keyPath@(_ : _)) | Just keys <- varKeys projectVars (init keyPath) -> [Completion k CkSettingKey | k <- keys]
-                                              Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- visibleSetNames src off]
+                                              Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> listedConstructorCompletions ws src <> [Completion n CkSettingKey | n <- visibleSetNames src off]
                                               Just [ns, _] -> [Completion n CkSettingKey | n <- namespacedSetNames ws src off ns]
                                               Just _ -> []
                                               _ -> case ws' of
@@ -1344,8 +1505,8 @@ completions ws path off = case sourceOf ws path of
                                                   | Just _ <- fontCommandDetail cmd,
                                                     builtinHere InlineSpace cmd ->
                                                       fontControlCompletions style cmd lastOpen
-                                                  | cmd == "color" -> [Completion n CkSwatch | n <- Map.keys (stSwatches style)]
-                                                  | cmd == "style", builtinHere InlineSpace "style" -> [Completion n CkCharStyle | n <- charNames]
+                                                  | cmd == "color", builtinHere InlineSpace cmd -> settingNameCompletions CkSwatch (T.drop (T.length cmd) lastOpen) (Map.keys (stSwatches style))
+                                                  | cmd == "style", builtinHere InlineSpace "style" -> settingNameCompletions CkCharStyle (T.drop (T.length cmd) lastOpen) charNames
                                                 _ -> []
   where
     nameChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c == '_' || c == '-'
@@ -1362,6 +1523,39 @@ completions ws path off = case sourceOf ws path of
       ]
     -- the built-in commands, then those of the plugins (docs/adr ADR 0031)
     commandNames = builtinInlineCommands <> maybe [] evPluginCommands (wsEvaluated ws)
+
+typedStyleCompletions :: Workspace -> Source -> Int -> Maybe [Completion]
+typedStyleCompletions ws src off =
+  let line = T.stripStart (T.takeWhileEnd (/= '\n') (TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 (srcText src)))))
+      inCommand = T.isPrefixOf "@" line || isJust (activeBracket line)
+      style = fromMaybe (maybe defaultStyle evStyle (wsEvaluated ws)) $ do
+        edited <- settingsText ws "style.toml"
+        either (const Nothing) Just (parseStyle (FileId 0) edited)
+      completeSymbols prefix names = do
+        spelling <- symbolPrefix (T.stripStart prefix)
+        pure [Completion value CkSettingValue | name <- names, Just value <- [symbolCandidate spelling name]]
+      settings =
+        [ ("@frame ", Map.keys (stFrames style)),
+          ("@master ", Map.keys (stMasters style)),
+          ("@separator ", builtinNames Separators <> Map.keys (stSeparators style))
+        ]
+      gradientNames = nub ([n | (_, OccGradientDef n) <- occurrencesOf src] <> Map.keys (stGradients style))
+      gradient = case T.breakOnEnd "PathFill.Gradient(" line of
+        (written, prefix) | inCommand, not (T.null written) -> completeSymbols prefix gradientNames
+        _ -> Nothing
+      choice =
+        let typed = T.takeWhileEnd (\c -> isAsciiLower c || isAsciiUpper c || c == '.') line
+            (before, suffix) = T.breakOn "." typed
+            names = if before == "PathFill" then ["Gradient"] else nullaryChoiceNames before
+         in case T.stripPrefix "." suffix of
+              Just prefix
+                | inCommand,
+                  not (null names) ->
+                    Just [Completion value CkSettingValue | value <- names, prefix `T.isPrefixOf` value]
+              _ -> Nothing
+   in gradient
+        <|> listToMaybe [names | (command, values) <- settings, Just prefix <- [T.stripPrefix command line], Just names <- [completeSymbols prefix values]]
+        <|> choice
 
 fontArgumentKey :: Argument -> [Maybe Text]
 fontArgumentKey = \case
@@ -1401,6 +1595,10 @@ fontControlCompletions style command text
   | otherwise = case command of
       "ivs" -> [Completion (if inQuotes then selector else "\"" <> selector <> "\"") CkSettingValue | selector <- ["U+FE0E", "U+FE0F", "U+E0100"]]
       "cid"
+        | (before, value) <- T.breakOnEnd " font=" text,
+          not (T.null before),
+          Just prefix <- symbolPrefix value ->
+            [Detailed candidate CkSettingValue (fromMaybe name (frDisplayName font)) | (name, font) <- Map.toList (stFonts style), Just candidate <- [symbolCandidate prefix name]]
         | Just role <- argumentPrefix "font" text ->
             [ Detailed
                 (fontCompletionValue (T.isPrefixOf "\"" role) name)
@@ -1426,10 +1624,49 @@ fontControlCompletions style command text
       ]
 
 isFontCommandHeader :: Text -> Bool
-isFontCommandHeader = not . any (T.isInfixOf ":") . outsideQuotes
+isFontCommandHeader = not . any (T.isInfixOf ":" . T.replace "=:" "=") . outsideQuotes
 
 outsideQuotes :: Text -> [Text]
 outsideQuotes text = [part | (idx, part) <- zip [0 :: Int ..] (T.splitOn "\"" text), even idx]
+
+symbolNameStart :: Char -> Bool
+symbolNameStart c = isAsciiLower c || isAsciiUpper c || c == '_'
+
+symbolNameChar :: Char -> Bool
+symbolNameChar c = symbolNameStart c || isDigit c || c == '-'
+
+isBareSymbolName :: Text -> Bool
+isBareSymbolName name = case T.uncons name of
+  Just (c, rest) -> symbolNameStart c && T.all symbolNameChar rest
+  Nothing -> False
+
+-- The opening colon belongs to the manuscript. Return the part of the
+-- spelling that completion can replace, even inside an unfinished quote.
+symbolPrefix :: Text -> Maybe (Bool, Text)
+symbolPrefix text = do
+  rest <- T.stripPrefix ":" text
+  case T.stripPrefix "\"" rest of
+    Just quoted | openQuote (T.unpack quoted) -> Just (True, quoted)
+    _ | T.all symbolNameChar rest -> Just (False, rest)
+    _ -> Nothing
+  where
+    openQuote ('\\' : _ : xs) = openQuote xs
+    openQuote ('"' : _) = False
+    openQuote (_ : xs) = openQuote xs
+    openQuote [] = True
+
+symbolCandidate :: (Bool, Text) -> Text -> Maybe Text
+symbolCandidate (quoted, prefix) name
+  | quoted, prefix `T.isPrefixOf` escaped = Just escaped
+  | not quoted, prefix `T.isPrefixOf` name = Just (if isBareSymbolName name then name else fontCompletionValue False name)
+  | otherwise = Nothing
+  where
+    escaped = fontCompletionValue True name
+
+settingNameCompletions :: CompletionKind -> Text -> [Text] -> [Completion]
+settingNameCompletions kind argument names = case symbolPrefix (T.stripStart argument) of
+  Just prefix -> [Completion candidate kind | name <- names, Just candidate <- [symbolCandidate prefix name]]
+  Nothing -> [Completion name kind | name <- names]
 
 fontCompletionValue :: Bool -> Text -> Text
 fontCompletionValue quoted value =
@@ -1482,7 +1719,7 @@ fontMetadataCompletions readMetadata ws path off = case context of
       (key, prefix) <- listToMaybe [(key, p) | key <- ["instance", "axes"], Just p <- [argumentPrefix key command]]
       font <- Map.lookup role (stFonts style)
       guard (null (frUnicodeFonts font))
-      case nub (catMaybes [frJa font, frLatin font]) of
+      case nub (catMaybes [frJa font, frLatin font, frIpa font]) of
         [file] -> Just (key, prefix, file)
         _ -> Nothing
 
@@ -1513,6 +1750,138 @@ listedNamesOf ws src kind =
     any (\e -> exKind e == kind && exName e == o) (Map.findWithDefault [] path (programExports p))
   ]
 
+-- | A constructor listed in an @import is completed by its local alias.
+listedConstructorCompletions :: Workspace -> Source -> [Completion]
+listedConstructorCompletions ws src =
+  [ Completion alias CkSettingValue
+  | Just prog <- [lastProgramOf ws],
+    (alias, (path, name)) <- Map.toList (emetListed src),
+    name `elem` constructorNamesAt prog path Nothing
+  ]
+
+constructorCompletions :: Program -> FilePath -> [Completion]
+constructorCompletions prog path =
+  [Completion name CkSettingValue | name <- constructorNamesAt prog path Nothing]
+
+constructorNamesAt :: Program -> FilePath -> Maybe ArgType -> [Text]
+constructorNamesAt prog path expected =
+  [ name
+  | (name, _, ArgAdt key params) <- constructorsOf prog path,
+    case expected of
+      Nothing -> null params
+      Just (ArgAdt target _) -> target == key
+      _ -> False
+  ]
+
+-- | An imported command's argument gives its constructors a nominal type.
+expectedConstructors :: Workspace -> Source -> Int -> Maybe [Completion]
+expectedConstructors ws src off = do
+  program <- programOf ws
+  let source = TE.encodeUtf8 (srcText src)
+      bytes = BS.take off source
+      line = T.takeWhileEnd (/= '\n') (TE.decodeUtf8Lenient bytes)
+      open = snd (T.breakOnEnd "[=" line)
+      typed = T.takeWhileEnd nameChar open
+      (qualified, prefix) = T.breakOnEnd "." typed
+      namespaces = functionNamespaces noHandlers program
+      -- the first of the arguments at the cursor whose type is a data type
+      expectedOf (site, command, selection) = do
+        (modulePath, commandName) <- emetTarget src command
+        functions <- Map.lookup modulePath namespaces
+        params <- case site of
+          InlineSite -> ifParams <$> Map.lookup commandName (fnInline functions)
+          BlockSite -> bfParams <$> Map.lookup commandName (fnBlock functions)
+          CallSite -> efParams <$> Map.lookup commandName (fnExpr functions)
+        expected <- case selection of
+          Left index -> case drop index (prPositional params) of
+            first : _ -> Just first
+            [] -> prVarargs params
+          Right key -> kpType <$> listToMaybe [p | p <- prKeywords params, kpName p == key]
+        case expected of
+          ArgAdt {} -> Just expected
+          _ -> Nothing
+  expected <- asum [argument >>= expectedOf | argument <- argumentAt source off (srcAst src) : recoverArguments line]
+  let atPath path = constructorNamesAt program path (Just expected)
+      offered = case T.stripSuffix "." qualified of
+        Just alias -> [name | Just path <- [Map.lookup alias (emetImports src)], name <- atPath path]
+        Nothing ->
+          [alias | (alias, (path, name)) <- Map.toList (emetListed src), name `elem` atPath path]
+            <> [alias <> "." <> name | (alias, path) <- Map.toList (emetImports src), name <- atPath path]
+  pure [Completion name CkSettingValue | name <- nub offered, prefix `T.isPrefixOf` name]
+  where
+    nameChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c `elem` ("._-" :: String)
+    recoverArguments line =
+      [ argumentAt (TE.encodeUtf8 manuscript) (BS.length (TE.encodeUtf8 line)) ast
+      | "[=" `T.isInfixOf` line,
+        -- Close an unfinished expression and, in a paragraph, its outer
+        -- command; or a call of a pub fn too (root ADR 0613).
+        let ending = if "@" `T.isPrefixOf` T.stripStart line then "]" else "]]",
+        closing <- [ending, ")" <> ending],
+        let manuscript = line <> "Completion" <> closing <> "\n"
+            (ast, _, _) = parseAst (FileId 0) manuscript
+      ]
+
+-- | Where an argument whose value is completed belongs.
+data ArgumentSite = InlineSite | BlockSite | CallSite
+
+{- | The command or the pub fn (root ADR 0613) an argument at an offset is
+passed to, with its index or its key, when the offset is at the head of its
+value.
+-}
+argumentAt :: BS.ByteString -> Int -> File -> Maybe (ArgumentSite, Text, Either Int Text)
+argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
+  where
+    blockArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
+    blockArgs (Located _ block) = case block of
+      BlockCommand (Located _ name) args body -> commandArgs BlockSite name args <> concatMap blockArgs body
+      Paragraph nodes -> concatMap inlineArgs nodes
+      Heading _ nodes -> concatMap inlineArgs nodes
+      BulletList items -> concatMap (concatMap blockArgs) items
+      OrderedList items -> concatMap (concatMap blockArgs) items
+      DefList groups -> concat [concatMap (concatMap inlineArgs) (dgTerms g) <> concatMap (concatMap blockArgs) (dgDefs g) | g <- groups]
+      Table _ headers rows -> concatMap (concatMap inlineArgs) (headers <> concat rows)
+      Attributed attrs target -> concatMap blockArgs attrs <> maybe [] blockArgs target
+      Fenced _ body -> concatMap blockArgs body
+      _ -> []
+    inlineArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
+    inlineArgs (Located _ node) = case node of
+      Command (Located _ name) args slots -> commandArgs InlineSite name args <> concatMap (concatMap inlineArgs) slots
+      Expr e -> exprArgs e
+      _ -> []
+    commandArgs site name args =
+      [ (site, name, Left index)
+      | (index, ExprArg e) <- zip [0 ..] [v | Located _ (Positional v) <- args],
+        atHead e
+      ]
+        <> [(site, name, Right key) | Located _ (Keyword (Located _ key) (ExprArg e)) <- args, atHead e]
+        <> concat [valueArgs v | Located _ argument <- args, v <- argValues argument]
+    argValues = \case
+      Positional v -> [v]
+      Keyword _ v -> [v]
+      _ -> []
+    valueArgs = \case
+      ExprArg e -> exprArgs e
+      CommandArg i -> inlineArgs i
+      _ -> []
+    -- the keyword arguments of the calls of an expression, the inner first
+    exprArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
+    exprArgs (Located _ expression) = case expression of
+      ECall name xs kws ->
+        concatMap exprArgs (xs <> map (snd . locValue) kws)
+          <> [(CallSite, name, Right key) | Located _ (key, v) <- kws, atHead v]
+      EArray xs -> concatMap exprArgs xs
+      EHash kvs -> concatMap (exprArgs . snd) kvs
+      EUnary _ x -> exprArgs x
+      EBinary _ a b -> exprArgs a <> exprArgs b
+      ERange a b -> exprArgs a <> exprArgs b
+      _ -> []
+    atHead (Located sp expression) =
+      spanStart sp <= off
+        && case expression of
+          EVar _ -> off <= spanEnd sp
+          ECall name _ _ -> let exact = callNameSpan source sp name in spanStart exact <= off && off <= spanEnd exact
+          _ -> False
+
 {- | Completion in the list of names of an @import (root ADR 0451): the
 names a .emet gives .gm, or the variables a .gm sets. Nothing when the
 cursor is not in the braces of an @import.
@@ -1539,13 +1908,16 @@ importListCompletions ws src off = do
           else
             if ".emet" `T.isSuffixOf` path
               then
-                nub
-                  [ Described (exName e) CkCommand (exSignature e)
-                  | Just p <- [lastProgramOf ws],
-                    Right file <- [emetPath path],
-                    e <- Map.findWithDefault [] file (programExports p),
-                    exKind e `elem` [KindInline, KindBlock, KindFn]
-                  ]
+                nub $
+                  concat
+                    [ [ Described (exName e) CkCommand (exSignature e)
+                      | e <- Map.findWithDefault [] file (programExports p),
+                        exKind e `elem` [KindInline, KindBlock, KindFn]
+                      ]
+                        <> constructorCompletions p file
+                    | Just p <- [lastProgramOf ws],
+                      Right file <- [emetPath path]
+                    ]
               else
                 [ Completion v CkSettingKey
                 | Right file <- [normalizeRelative (T.unpack path)],
@@ -1595,12 +1967,12 @@ namespaceCompletions ws src off = do
   path <- Map.lookup ns (emetImports src)
   let exports = Map.findWithDefault [] path (programExports p)
       rest = T.dropEnd (T.length typed) lineBefore
-      names kind = Just [Described (exName e) CkCommand (exSignature e) | e <- exports, exKind e == kind]
+      names kind = [Described (exName e) CkCommand (exSignature e) | e <- exports, exKind e == kind]
   case () of
     _
-      | T.strip rest == "@" -> names KindBlock
-      | Just expr <- activeBracket lineBefore, "=" `T.isPrefixOf` expr -> names KindFn
-      | Just inner <- activeBracket lineBefore, inner == typed -> names KindInline
+      | T.strip rest == "@" -> Just (names KindBlock)
+      | Just expr <- activeBracket lineBefore, "=" `T.isPrefixOf` expr -> Just (names KindFn <> constructorCompletions p path)
+      | Just inner <- activeBracket lineBefore, inner == typed -> Just (names KindInline)
       | otherwise -> Nothing
   where
     isAsciiAlphaNum c = isAsciiLower c || isAsciiUpper c || isDigit c
@@ -1808,6 +2180,7 @@ builtinNames = \case
   AkiSets -> builtinAkiSetNames
   -- the built-in table style (root ADR 0526)
   TableStyles -> ["default"]
+  Separators -> ["default"]
   _ -> []
 
 nameKind :: Namespace -> CompletionKind
@@ -1846,7 +2219,15 @@ hover ws path off
 -- | The hover of a .gm.
 gmHover :: Workspace -> Source -> Int -> Maybe Text
 gmHover ws src off =
-  listToMaybe [doc | (sp, OccFontControl name key) <- occurrencesOf src, spanStart sp <= off, off < spanEnd sp, Just doc <- [fontArgumentDetail name key]]
+  listToMaybe
+    [ name <> " :: " <> case kind of CharacterKind -> "文字スタイル"; ParagraphKind -> "段落スタイル"
+    | (sp, OccSymbolRef ns name) <- occurrencesOf src,
+      spanStart sp <= off,
+      off < spanEnd sp,
+      Just kind <- [symbolStyleKind ns],
+      not (null (styleDefs src kind name))
+    ]
+    <|> listToMaybe [doc | (sp, OccFontControl name key) <- occurrencesOf src, spanStart sp <= off, off < spanEnd sp, Just doc <- [fontArgumentDetail name key]]
     <|> setHover ws src off
     <|> expressionHover ws src off
 
@@ -1885,7 +2266,7 @@ expressionHover ws src off = do
       EBinary _ a b -> usesDoc (locValue a) || usesDoc (locValue b)
       ERange a b -> usesDoc (locValue a) || usesDoc (locValue b)
       EUnary _ a -> usesDoc (locValue a)
-      ECall _ es -> any (usesDoc . locValue) es
+      ECall _ es kws -> any (usesDoc . locValue) (es <> map (snd . locValue) kws)
       _ -> False
 
 -- ------------------------------------------------------------------ formatting
@@ -1903,10 +2284,9 @@ formatting ws path
         _ -> Nothing
   | otherwise = do
       src <- sourceOf ws path
-      -- the inline commands the plugins of the project override keep their old notation, as in golem fmt (root ADR 0511)
-      let plugins = maybe [] (Map.elems . manifestPlugins . projectManifest . evProject) (wsEvaluated ws)
-          mathOn = maybe False (manifestSyntaxMath . projectManifest . evProject) (wsEvaluated ws)
-      case formatWithOptions (ParserOptions mathOn) (concatMap pdOverrides plugins) (concatMap pdBlockOverrides plugins) (srcText src) of
+      -- the old notations are left to golem migrate, as in golem fmt (root ADR 0657)
+      let mathOn = maybe False (manifestSyntaxMath . projectManifest . evProject) (wsEvaluated ws)
+      case formatWithOptions (ParserOptions mathOn) (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 
@@ -1983,7 +2363,7 @@ commandNodes = [C.NInlineCommand, C.NBlockCommand, C.NArgument, C.NKeywordArgume
 
 -- | The nodes of expressions (golem-lsp ADR 0008).
 expressionNodes :: [C.SyntaxKind]
-expressionNodes = [C.NExpr, C.NBinaryExpr, C.NUnaryExpr, C.NCallExpr, C.NLiteral, C.NVarExpr, C.NArrayExpr, C.NHashExpr, C.NHashEntry, C.NParenExpr, C.NRangeExpr]
+expressionNodes = [C.NExpr, C.NBinaryExpr, C.NUnaryExpr, C.NCallExpr, C.NCallKeywordArgument, C.NLiteral, C.NVarExpr, C.NArrayExpr, C.NHashExpr, C.NHashEntry, C.NParenExpr, C.NRangeExpr]
 
 {- | The semantic tokens of a .emet text (docs/adr/0170): the tokens of its
 lossless syntax tree, placed as those of a .gm.
@@ -2067,6 +2447,8 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent == C.NInlineCommand, null idents -> plain SemanticTokenTypes_Function
     -- both names of ns.f (golem-lsp ADR 0007)
     | parent == C.NCallExpr -> plain SemanticTokenTypes_Function
+    -- the name of a keyword argument of a call (root ADR 0613)
+    | parent == C.NCallKeywordArgument -> plain SemanticTokenTypes_Parameter
     | parent == C.NVarExpr -> plain SemanticTokenTypes_Variable
     -- the key of a hash (golem-lsp ADR 0008)
     | parent == C.NHashEntry -> plain SemanticTokenTypes_Property
@@ -2075,21 +2457,21 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent == C.NArgument -> plain SemanticTokenTypes_String
     | parent == C.NCodeBlock -> plain SemanticTokenTypes_Type
   C.KString -> plain SemanticTokenTypes_String
+  C.KSymbol -> plain SemanticTokenTypes_String
   C.KExprOpen -> plain SemanticTokenTypes_Keyword
   C.KNumber -> plain SemanticTokenTypes_Number
   C.KKeyword -> plain SemanticTokenTypes_Keyword
   C.KOperator -> plain SemanticTokenTypes_Operator
   C.KEscape -> plain SemanticTokenTypes_Macro
-  C.KNumberMark -> plain SemanticTokenTypes_Operator
-  C.KNumberBody -> plain SemanticTokenTypes_Number
   C.KHash | parent == C.NHeading -> plain SemanticTokenTypes_Keyword
   C.KText | parent == C.NHeading -> plain SemanticTokenTypes_Namespace
   C.KDash | parent == C.NListItem -> plain SemanticTokenTypes_Keyword
   C.KPlus | parent == C.NListItem -> plain SemanticTokenTypes_Keyword
   C.KEquals
     | parent == C.NDefTerm -> plain SemanticTokenTypes_Keyword
-    -- the equals signs of keyword arguments and of @set (golem-lsp ADR 0008)
-    | parent `elem` [C.NKeywordArgument, C.NBlockCommand] -> plain SemanticTokenTypes_Operator
+    -- the equals signs of keyword arguments and of @set (golem-lsp ADR 0008), and
+    -- of keyword arguments of calls (root ADR 0613)
+    | parent `elem` [C.NKeywordArgument, C.NCallKeywordArgument, C.NBlockCommand] -> plain SemanticTokenTypes_Operator
   -- the mark of a new definition (golem-lsp ADR 0008)
   C.KNewDefMark -> plain SemanticTokenTypes_Keyword
   C.KPipe -> plain SemanticTokenTypes_Operator
@@ -2443,8 +2825,9 @@ validVariableName :: Text -> Bool
 validVariableName n =
   not (T.null n)
     && not (T.any (`elem` ['.', ',', '{', '}']) n)
-    && let (file, _, ds) = parseAst (FileId 0) ("@set " <> n <> " = 1\n\n[= " <> n <> "]\n")
-        in not (hasErrors ds) && map fst (setSites file) == [n] && [v | (_, OccVar Nothing v) <- occurrences file] == [n, n]
+    && let sample = "@set " <> n <> " = 1\n\n[= " <> n <> "]\n"
+           (file, _, ds) = parseAst (FileId 0) sample
+        in not (hasErrors ds) && map fst (setSites file) == [n] && [v | (_, OccVar Nothing v) <- occurrencesWith noOverrides (TE.encodeUtf8 sample) file] == [n, n]
 
 {- | The places of style.toml that write a variable in the format of a
 running head: @{set.name}@ and @{set.ns.name}@, with the name and its line

@@ -14,11 +14,12 @@ module Golem.Typeset.Svg
     unsupportedMessage,
     markerMessage,
     markerSegmentsMessage,
+    svgProblemMessages,
   )
 where
 
 import Data.Foldable (toList)
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty (NonEmpty (..), nonEmpty)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -122,6 +123,18 @@ markers draw; no line and column, since the count is of the whole drawing.
 markerSegmentsMessage :: Text -> Integer -> Text
 markerSegmentsMessage path n = "SVG の図版の marker が描くパスの区間が 1000000 を超えます: " <> path <> "（" <> T.pack (show n) <> "）"
 
+{- | The codes and the messages of an SVG figure outside the subset, in
+this order: G08011, G08016, G08017 and G08101, each that applies (golem-pdf
+ADR 0009, docs/adr ADR 0054, 0084). The PDF and, with a figure colour,
+HTML and EPUB report them alike (root ADR 0547).
+-}
+svgProblemMessages :: Text -> S.SvgProblems -> [(Text, Text)]
+svgProblemMessages path ps =
+  [("G08011", unsupportedMessage path us) | Just us <- [nonEmpty (S.spUnsupported ps)]]
+    <> [("G08016", markerMessage "SVG の図版の marker が循環しています: " path rs) | Just rs <- [nonEmpty (S.spMarkerCycles ps)]]
+    <> [("G08017", markerMessage "SVG の図版の marker の入れ子が 9 段を超えます: " path rs) | Just rs <- [nonEmpty (S.spMarkerDepth ps)]]
+    <> [("G08101", markerSegmentsMessage path n) | Just n <- [S.spMarkerSegments ps]]
+
 -- | Reuse the PDF colour traversal without changing the ordinary SVG writer.
 drawingImportedPage :: P.Drawing -> P.ImportedPage
 drawingImportedPage drawing =
@@ -159,16 +172,58 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
     colors (P.DrawGroup _ _ items) = concatMap colors items
     colors P.DrawProcessPath {} = []
     colors P.DrawProcessGradient {} = []
+    colors (P.DrawPdfOps ops) = concatMap opColors ops
+    opColors (P.PdfFillRgbColor c) = [c]
+    opColors (P.PdfStrokeRgbColor c) = [c]
+    opColors (P.PdfRgbShading _ stops) = map snd stops
+    opColors _ = []
     paint convert = P.SvgFigure drawing {P.drItems = map (replace convert) (P.drItems drawing)}
     replace convert (P.DrawPath p segments) = P.DrawPath p {P.ppFill = convert <$> P.ppFill p, P.ppStroke = (\stroke -> stroke {P.psColor = convert (P.psColor stroke)}) <$> P.ppStroke p} segments
     replace convert (P.DrawGradient rule geometry stops segments) = P.DrawGradient rule geometry [(at, convert c) | (at, c) <- stops] segments
     replace convert (P.DrawGroup matrix clip items) = P.DrawGroup matrix clip (map (replace convert) items)
     replace _ x@P.DrawProcessPath {} = x
     replace _ x@P.DrawProcessGradient {} = x
+    replace convert (P.DrawPdfOps ops) = P.DrawPdfOps (map (replaceOp convert) ops)
+    replaceOp convert = \case
+      P.PdfFillRgbColor c -> P.PdfFillRgbColor (convert c)
+      P.PdfStrokeRgbColor c -> P.PdfStrokeRgbColor (convert c)
+      P.PdfRgbShading geometry stops -> P.PdfRgbShading geometry [(at, convert c) | (at, c) <- stops]
+      op -> op
 recolorFigure _ figure = figure
 
 -- | The resolved layout IR becomes a vector form without a file parser.
 layoutDrawing :: D.ResolvedDrawing -> P.Drawing
+layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdfOp ops)] [1, 0, 0, 1, 0, 0]
+  where
+    pdfOp = \case
+      D.PdfMove x y -> P.PdfMove (x, y)
+      D.PdfLine x y -> P.PdfLine (x, y)
+      D.PdfCurve x1 y1 x2 y2 x3 y3 -> P.PdfCurve (x1, y1) (x2, y2) (x3, y3)
+      D.PdfClose -> P.PdfClose
+      D.PdfRect x y w' h' -> P.PdfRect x y w' h'
+      D.PdfStroke -> P.PdfStroke
+      D.PdfFill -> P.PdfFill
+      D.PdfFillEvenOdd -> P.PdfFillEvenOdd
+      D.PdfFillStroke -> P.PdfFillStroke
+      D.PdfFillStrokeEvenOdd -> P.PdfFillStrokeEvenOdd
+      D.PdfEndPath -> P.PdfEndPath
+      D.PdfClip -> P.PdfClip
+      D.PdfClipEvenOdd -> P.PdfClipEvenOdd
+      D.PdfSaveState -> P.PdfSaveState
+      D.PdfRestoreState -> P.PdfRestoreState
+      D.PdfConcatMatrix a b c d e f -> P.PdfConcatMatrix [a, b, c, d, e, f]
+      D.PdfLineWidth lw -> P.PdfLineWidth lw
+      D.PdfLineCap c -> P.PdfLineCap c
+      D.PdfLineJoin j -> P.PdfLineJoin j
+      D.PdfMiterLimit m -> P.PdfMiterLimit m
+      D.PdfDash ds off -> P.PdfDash ds off
+      D.PdfFillColorSpace cs -> P.PdfFillColorSpace cs
+      D.PdfFillColor c -> P.PdfFillProcessColor c
+      D.PdfStrokeColorSpace cs -> P.PdfStrokeColorSpace cs
+      D.PdfStrokeColor c -> P.PdfStrokeProcessColor c
+      D.PdfShading g -> case g of
+        D.Axial a b stops -> P.PdfProcessShading (P.Axial a b) stops
+        D.Concentric center radius stops -> P.PdfProcessShading (P.Concentric center radius) stops
 layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
   where
     item = \case
@@ -322,6 +377,7 @@ drawingSvgWith unit number (width, height) initial parts =
     item ident = \case
       P.DrawProcessPath {} -> ""
       P.DrawProcessGradient {} -> ""
+      P.DrawPdfOps {} -> ""
       P.DrawGroup matrix clip xs ->
         "<g"
           <> attribute "transform" ("matrix(" <> T.intercalate " " (map number matrix) <> ")")

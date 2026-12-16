@@ -22,7 +22,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Length (Unit (Mm))
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readStylePath, zeroLength)
-import Golem.Project.Style.Types (FrameXFrom (..), PathDef (..), Style (..), gradientRef)
+import Golem.Project.Style.Types (FrameXFrom (..), PathDef (..), Style (..))
 import Golem.Syntax
 
 {- | Where the diagnostics of a path point: its command, its d, its unit,
@@ -56,7 +56,7 @@ subpath of length 0 G02327 for each subpath; any of them leaves the path
 out. A line style [line-styles] does not have is G02321, and the path
 draws no line; no @style is G02322, a warning, as the path draws nothing.
 -}
-checkPath :: Style -> PathSites -> Maybe Text -> Maybe Text -> Maybe Text -> Maybe Text -> PathStyle -> ([Diagnostic], Maybe PathDef)
+checkPath :: Style -> PathSites -> Maybe Text -> Maybe Text -> Maybe Text -> Maybe (Either Diagnostic Text) -> PathStyle -> ([Diagnostic], Maybe PathDef)
 checkPath style sites d unit xFrom fill lineStyle =
   let unitR = case pathUnit unit of
         Right u -> Right u
@@ -77,17 +77,14 @@ checkPath style sites d unit xFrom fill lineStyle =
             case [i | (i, sub) <- zip [1 :: Int ..] (pathSubPaths p), zeroLength sub] of
               [] -> Right p
               zs -> Left [diagnostic "G02327" Error (siteData sites) ("@path のパスに長さが 0 の部分パスがあります（" <> T.pack (show i) <> " 番目の部分パス）") | i <- zs]
-      fillR = case fill of
-        Nothing -> Right Nothing
-        Just syntax -> case gradientRef syntax of
-          Nothing -> Left (fillError "@path の fill は gradient:<名前> と書きます")
-          Just name -> case Map.lookup name (stGradients style) of
-            Nothing -> Left (fillError ("グラデーションの名前がありません: " <> name))
-            Just _
-              | Right (Path subs) <- pathR,
-                not (all subClosed subs) ->
-                  Left (fillError "グラデーションで塗るパスはすべての部分パスを Z で閉じます")
-            Just gradient -> Right (Just gradient)
+      fillR = traverse (>>= gradient) fill
+      gradient name = case Map.lookup name (stGradients style) of
+        Nothing -> Left (fillError ("グラデーションの名前がありません: " <> name))
+        Just _
+          | Right (Path subs) <- pathR,
+            not (all subClosed subs) ->
+              Left (fillError "グラデーションで塗るパスはすべての部分パスを Z で閉じます")
+        Just def -> Right (name, def)
       fillError = diagnostic "G02326" Error (siteFill sites)
       (styleDiags, styleName) = case lineStyle of
         NoPathStyle | Just _ <- fill -> ([], Nothing)
@@ -98,7 +95,7 @@ checkPath style sites d unit xFrom fill lineStyle =
           | otherwise -> ([diagnostic "G02321" Error (siteStyle sites) ("[line-styles] にない線のスタイルの名前です: " <> n)], Nothing)
       diags = either pure (const []) unitR <> either pure (const []) xFromR <> fromLeft [] pathR <> either pure (const []) fillR <> styleDiags
       row = case (unitR, xFromR, pathR, fillR) of
-        (Right _, Right x, Right p, Right gradient) -> Just (PathDef (Just p) x styleName (fill >>= gradientRef) gradient Map.empty [])
+        (Right _, Right x, Right p, Right resolved) -> Just (PathDef (Just p) x styleName (fst <$> resolved) (snd <$> resolved) Map.empty [])
         _ -> Nothing
    in (diags, row)
 
@@ -117,7 +114,7 @@ takeDeclared style used0 bs0 =
     blocks acc bs = let (acc', xss) = mapAccumL block acc bs in (acc', concat xss)
     block acc@(used, ds, rows) b@(Block sp lbl lang body) = case body of
       PathBlock (PathDeclared decl) -> checked decl Nothing
-      PathBlock (PathPainted decl name) -> checked decl (Just ("gradient:" <> name))
+      PathBlock (PathPainted decl name) -> checked decl (Just (Right name))
       BulletList items -> wrap BulletList (items' items)
       OrderedList items -> wrap OrderedList (items' items)
       DefList gs ->

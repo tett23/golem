@@ -21,7 +21,7 @@ import Test.Tasty.HUnit
 
 pathMarksTests :: [TestTree]
 pathMarksTests =
-  [ testCase "root ADR 0437 I6: the boxes of paragraph styles with round and square corners draw the bytes of before" $
+  [ testCase "root ADR 0437 I6, root ADR 0724: the boxes of paragraph styles with clothoid round and square corners draw the expected bytes" $
       hex (stream boxes) @?= boxesBefore,
     testCase "root ADR 0437 I6: the line styles of rules draw the bytes of before" $
       hex (stream rules) @?= rulesBefore,
@@ -29,15 +29,15 @@ pathMarksTests =
       hex (stream wraps) @?= wrapsBefore
   ]
 
--- | The hashes of the streams, by the code of 2635598c5 (before the change).
+-- | The hashes of the streams (boxes updated for clothoid corners in root ADR 0724).
 boxesBefore, rulesBefore, wrapsBefore :: String
-boxesBefore = "68d2298de018a76fcaaf0f659ecbdb8d1d05a06d1eaead12dfded51c3ad02b2a"
+boxesBefore = "8d9e58b4528fdbbfbd263b695ce365cc075039a5892926933fcdb07d6be44136"
 rulesBefore = "4f048d6064f9d01066a4f648f2c960674455f8e49332b79a28402c78bf26c78e"
 wrapsBefore = "9f1ab1de6aa0fde04db6145bf9c92b156db5d8a89d359d8e9ecccba631ce52bc"
 
 -- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 stream :: [P.Mark] -> BS.ByteString
-stream = BL.toStrict . B.toLazyByteString . foldMap (P.markBuilder mempty mempty mempty mempty)
+stream = BL.toStrict . B.toLazyByteString . foldMap (P.markWithCarrier mempty mempty mempty mempty mempty)
 
 hex :: BS.ByteString -> String
 hex = map (toEnum . fromEnum) . BL.unpack . B.toLazyByteString . B.byteStringHex . sha256

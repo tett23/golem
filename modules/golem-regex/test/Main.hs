@@ -250,7 +250,14 @@ errorTests =
              testCase "the message of a{70000}" $
                either (Just . reMessage) (const Nothing) (compile "a{70000}") @?= Just repetitionMessage,
              testCase "the message names the bound" $
-               either (T.isInfixOf "65535" . reMessage) (const False) (compile "(?:){65536}") @? "names 65535"
+               either (T.isInfixOf "65535" . reMessage) (const False) (compile "(?:){65536}") @? "names 65535",
+             -- the limits are a cause of their own, G03151 in style.toml (root ADR 0547)
+             testCase "root ADR 0547 I2: a repetition count and a program over the limit are RegexLimit" $ do
+               either (Just . reKind) (const Nothing) (compile "a{70000}") @?= Just RegexLimit
+               either (Just . reKind) (const Nothing) (compile "(?:a{100}){200}") @?= Just RegexLimit,
+             testCase "root ADR 0547 I2: an error of the syntax is RegexSyntax" $ do
+               either (Just . reKind) (const Nothing) (compile "(a") @?= Just RegexSyntax
+               either (Just . reKind) (const Nothing) (compile "\\1") @?= Just RegexSyntax
            ]
     )
 

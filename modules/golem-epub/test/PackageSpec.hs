@@ -12,6 +12,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
@@ -56,7 +57,7 @@ linesWith :: Text -> Text -> [Text]
 linesWith prefix = filter (T.isPrefixOf prefix) . T.lines
 
 opf :: EpubConfig -> Text
-opf cfg = packageDocumentWithLicenses cfg [] ["a.xhtml", "b.xhtml"] ["style.css"]
+opf cfg = packageDocumentWithProperties cfg [] [] ["a.xhtml", "b.xhtml"] ["style.css"]
 
 -- | A book with a heading of each level, and the depth of its @toc (golem-epub ADR 0002).
 threeLevels :: Maybe Int -> Book
@@ -87,6 +88,7 @@ emptyBook =
       bookChannelDecls = Map.empty,
       bookTitleSeparators = Map.empty,
       bookTitleFormats = Map.empty,
+      bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
       bookDrawings = Map.empty,
       bookSeparators = Map.empty
@@ -97,17 +99,17 @@ entry l fid anchor title = TocEntry l Nothing [Text (mkSpan fid 0 1) title] anch
 
 htmlConfig :: HtmlConfig
 htmlConfig =
-  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow (Just FigCaptionStart) (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing
+  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow (Just FigCaptionStart) (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Nothing False Nothing
 
 -- | A face that sets neither a font nor a size.
 noFace :: Face
 noFace = Face Nothing Nothing
 
--- | The archive writeEpub writes for a book of two empty files.
+-- | The archive writeEpubWith writes for a book of two empty files.
 written :: IO Archive
 written = withSystemTempDirectory "golem-epub" $ \tmp -> do
   let out = tmp </> "book.epub"
-  writeEpub tmp out cfg0 ft emptyBook (renderXhtml htmlConfig ft emptyBook)
+  writeEpubWith (BS.readFile . (tmp </>)) out cfg0 ft emptyBook (renderXhtml htmlConfig ft emptyBook)
   -- read strictly: the directory is removed on return
   toArchive . BL.fromStrict <$> BS.readFile out
 
@@ -126,7 +128,7 @@ archiveBytes epoch names = withSystemTempDirectory "epub-project" $ \root -> do
         setModificationTime (root </> name) (posixSecondsToUTCTime (fromInteger epoch))
     )
     names
-  writeEpub root out cfg0 ft emptyBook site
+  writeEpubWith (BS.readFile . (root </>)) out cfg0 ft emptyBook site
   -- read strictly: the directory is removed on return
   bytes <- BS.readFile out
   pure (root, bytes)
@@ -181,7 +183,7 @@ genericFonts =
     epubOf embed = withSystemTempDirectory "golem-epub" $ \root -> do
       BS.writeFile (root </> "b.otf") "fake"
       let site = renderXhtml htmlConfig {hcFonts = Map.singleton "body" (Just "b.otf", Nothing), hcEmbedFonts = embed} ft emptyBook
-      writeEpub root (root </> "book.epub") cfg0 ft emptyBook site
+      writeEpubWith (BS.readFile . (root </>)) (root </> "book.epub") cfg0 ft emptyBook site
       archive <- toArchive . BL.fromStrict <$> BS.readFile (root </> "book.epub")
       let textOf path = maybe "" (T.pack . map (toEnum . fromEnum) . BL.unpack . fromEntry) (findEntryByPath path archive)
       pure (map eRelativePath (zEntries archive), textOf "OEBPS/package.opf", textOf "OEBPS/style.css")
@@ -201,7 +203,7 @@ fontLicenses =
                 "href=\"fonts/b.otf\" media-type=\"font/otf\"/>"
               ],
       testCase "root ADR 0433 I2: the media type of a license document is not that of its extension" $
-        filter (T.isInfixOf "<item id=\"item") (T.lines (packageDocumentWithLicenses cfg0 ["fonts/LICENSE.css", "fonts/OFL.MD"] [] ["fonts/LICENSE.css", "fonts/OFL.MD", "fonts/x.otf", "fonts/y.css"]))
+        filter (T.isInfixOf "<item id=\"item") (T.lines (packageDocumentWithProperties cfg0 ["fonts/LICENSE.css", "fonts/OFL.MD"] [] [] ["fonts/LICENSE.css", "fonts/OFL.MD", "fonts/x.otf", "fonts/y.css"]))
           @?= [ "<item id=\"item1\" href=\"fonts/LICENSE.css\" media-type=\"text/plain\"/>",
                 "<item id=\"item2\" href=\"fonts/OFL.MD\" media-type=\"text/markdown\"/>",
                 "<item id=\"item3\" href=\"fonts/x.otf\" media-type=\"font/otf\"/>",
@@ -216,7 +218,7 @@ fontLicenses =
       BS.writeFile (root </> "b.otf") "fake"
       mapM_ (\l -> createDirectoryIfMissing True (takeDirectory (root </> l)) >> BS.writeFile (root </> l) "license") licenses
       let site = renderXhtml htmlConfig {hcFonts = Map.singleton "body" (Just "b.otf", Nothing), hcEmbedFonts = embed, hcFontLicenses = licenses} ft emptyBook
-      writeEpub root (root </> "book.epub") cfg0 ft emptyBook site
+      writeEpubWith (BS.readFile . (root </>)) (root </> "book.epub") cfg0 ft emptyBook site
       archive <- toArchive . BL.fromStrict <$> BS.readFile (root </> "book.epub")
       let textOf path = maybe "" (T.pack . map (toEnum . fromEnum) . BL.unpack . fromEntry) (findEntryByPath path archive)
       pure (map eRelativePath (zEntries archive), textOf "OEBPS/package.opf")
@@ -229,7 +231,7 @@ tests =
             book = emptyBook {bookDocs = [Document fidA [figure 0 "z.png" "first", figure 1 "a.png" "second"]], bookImages = Map.fromList [("z.png", "same"), ("a.png", "same")]}
             site = renderXhtml htmlConfig ft book
             out = root </> "book.epub"
-        writeEpub root out cfg0 ft book site
+        writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
         archive <- toArchive . BL.fromStrict <$> BS.readFile out
         filter (\p -> p == "OEBPS/z.png" || p == "OEBPS/a.png") (map eRelativePath (zEntries archive)) @?= ["OEBPS/z.png"],
     determinism,
@@ -272,13 +274,13 @@ tests =
         testCase "a horizontal book has no page-progression-direction" $
           linesWith "<spine" (opf cfg0) @?= ["<spine>"],
         testCase "the spine lists the pages in the order of the book, not the other items (root ADR 0495 I3)" $
-          linesWith "<itemref" (packageDocumentWithLicenses cfg0 [] ["b.xhtml", "a.xhtml"] ["style.css", "images/a.png"])
+          linesWith "<itemref" (packageDocumentWithProperties cfg0 [] [] ["b.xhtml", "a.xhtml"] ["style.css", "images/a.png"])
             @?= ["<itemref idref=\"item1\"/>", "<itemref idref=\"item2\"/>"],
         testCase "an SVG figure is image/svg+xml (golem-pdf ADR 0009, root ADR 0495 I3)" $
-          linesWith "<item id=\"item2\"" (packageDocumentWithLicenses cfg0 [] ["a.xhtml"] ["images/a.svg"])
+          linesWith "<item id=\"item2\"" (packageDocumentWithProperties cfg0 [] [] ["a.xhtml"] ["images/a.svg"])
             @?= ["<item id=\"item2\" href=\"images/a.svg\" media-type=\"image/svg+xml\"/>"],
         testCase "the manifest has the navigation document and each item with its media type (root ADR 0495 I3)" $
-          linesWith "<item " (packageDocumentWithLicenses cfg0 [] ["b.xhtml"] ["style.css", "images/a.png", "images/b.JPG", "fonts/x.otf"])
+          linesWith "<item " (packageDocumentWithProperties cfg0 [] [] ["b.xhtml"] ["style.css", "images/a.png", "images/b.JPG", "fonts/x.otf"])
             @?= [ "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>",
                   "<item id=\"item1\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/>",
                   "<item id=\"item2\" href=\"style.css\" media-type=\"text/css\"/>",
@@ -287,7 +289,7 @@ tests =
                   "<item id=\"item5\" href=\"fonts/x.otf\" media-type=\"font/otf\"/>"
                 ],
         testCase "every extension has its media type; an unknown one is application/octet-stream (root ADR 0495 I3)" $
-          linesWith "<item id=\"item" (packageDocumentWithLicenses cfg0 [] [] ["a.jpeg", "a.ttf", "a.woff2", "a.TTF", "a.webp", "a"])
+          linesWith "<item id=\"item" (packageDocumentWithProperties cfg0 [] [] [] ["a.jpeg", "a.ttf", "a.woff2", "a.TTF", "a.webp", "a"])
             @?= [ "<item id=\"item1\" href=\"a.jpeg\" media-type=\"image/jpeg\"/>",
                   "<item id=\"item2\" href=\"a.ttf\" media-type=\"font/ttf\"/>",
                   "<item id=\"item3\" href=\"a.woff2\" media-type=\"font/woff2\"/>",
@@ -360,7 +362,7 @@ tests =
                 book = emptyBook {bookDocs = [Document fidA [sep], Document fidB []], bookSeparators = Map.singleton (sp, "scene") (SeparatorRuleAppearance 1 1 "center" (Just 655360) 32768 Nothing (StrokeDashed 131072 65536))}
                 site = renderXhtml htmlConfig ft book
                 out = root </> "book.epub"
-            writeEpub root out cfg0 ft book site
+            writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
             archive <- toArchive . BL.fromStrict <$> BS.readFile out
             case findEntryByPath "OEBPS/a.xhtml" archive of
               Just archiveEntry -> assertBool "dash and gap in EPUB XHTML" ("stroke-dasharray=\"2pt 1pt\"" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
@@ -369,18 +371,31 @@ tests =
           withSystemTempDirectory "golem-epub-inline-fonts" $ \root -> do
             let sp = mkSpan fidA 1 2
                 axes = FontAxes sp Nothing [(sp, "wght", 650)] [Text sp "office"]
-                inline = OpenTypeFeatures sp [(sp, "-liga"), (sp, "smcp")] [axes]
+                inline = OpenTypeFeatures sp [(sp, "-liga"), (sp, "smcp")] Nothing [axes]
                 book = emptyBook {bookDocs = [Document fidA [Block sp Nothing Nothing (Paragraph Nothing [inline])]]}
                 resolve _ _ _ = Just ("", Right [("wght", 650)])
                 site = renderXhtml htmlConfig {hcInlineFontAxes = Just resolve} ft book
                 out = root </> "book.epub"
-            writeEpub root out cfg0 ft book site
+            writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
             archive <- toArchive . BL.fromStrict <$> BS.readFile out
             case findEntryByPath "OEBPS/a.xhtml" archive of
               Just archiveEntry ->
                 assertBool
                   "local feature and axis declarations in EPUB XHTML"
                   ("<span style=\"font-feature-settings: &quot;liga&quot; 0, &quot;smcp&quot; 1; font-variation-settings: &quot;wght&quot; 650\">office</span>" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
+              Nothing -> assertFailure "a.xhtml is missing",
+        testCase "root ADR 0587 I5, A4: generic EPUB packages the variation fallback" $
+          withSystemTempDirectory "golem-epub-glyph-fallback" $ \root -> do
+            let sp = mkSpan fidA 1 2
+                body = VariationGlyph sp '葛' '\xE0100' (Just "木")
+                book = emptyBook {bookDocs = [Document fidA [Block sp Nothing Nothing (Paragraph Nothing [body])]]}
+                site = renderXhtml htmlConfig {hcEmbedFonts = False} ft book
+                out = root </> "book.epub"
+            siteDiagnostics site @?= []
+            writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
+            archive <- toArchive . BL.fromStrict <$> BS.readFile out
+            case findEntryByPath "OEBPS/a.xhtml" archive of
+              Just archiveEntry -> assertBool "fallback in EPUB page" (TE.encodeUtf8 "<p>木</p>" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
               Nothing -> assertFailure "a.xhtml is missing",
         testCase "the first entry is mimetype, stored without compression" $ do
           archive <- written

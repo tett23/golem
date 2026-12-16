@@ -41,13 +41,15 @@ Markdown の文書は一つずつ、マニュアルはプロファイルごと�
 
 | プロファイル | 対象 |
 | --- | --- |
-| `docs` | `docs/` の Markdown（ADR、`docs/diagnostics.md`、記録を除く）、README.md、CONTRIBUTING.md |
-| `diagnostics` | `docs/diagnostics.md` |
+| `docs` | `docs/` の Markdown（ADR、`docs/diagnostics/` の Markdown、記録を除く）、README.md、CONTRIBUTING.md |
+| `diagnostics` | `docs/diagnostics/` の Markdown |
 | `adr` | ブランチが加えた ADR |
 | `manual` | `manual/` の `.gm` |
 | `manual-dev` | `manual-dev/` の `.gm` |
 
 コミット済みの ADR は変えられないので検査しない。
+ADR のステータスの行は adr-guard の構文（`superseded [...]` とその JSON）で文ではないので、`Status: proposed` に置き換えて検査する。
+行の番号は変わらない。
 CONTRIBUTING.en.md は英語なので検査しない。
 マニュアルの `.gm` は平文として読み、Golem の規則と prh だけを当てる。
 インラインのコマンド（`[code: ...]`、`[note: ...]`、`[index ...]`）が文に混ざるので、公開のプリセットは数千件の誤検知を出すからである。
@@ -80,7 +82,7 @@ CONTRIBUTING.en.md は英語なので検査しない。
 | `max-kanji-continuous-len` | 団体、規格、書名を許す | 日本産業標準調査会のような固有名詞 |
 | `no-ai-list-formatting` | 止める | `- **語**：説明` は用語集と仕様書の定義の並べ方である |
 | `no-ai-hype-expressions` | 「完全に静的」「完全に同じ」を許す | 事実を言う表現である |
-| `ja-no-mixed-period` | `diagnostics` と `adr` で止める | `docs/diagnostics.md` の題はメッセージそのもので句点がない。ADR のステータスの行も句点で終わらない |
+| `ja-no-mixed-period` | `diagnostics` と `adr` で止める | `docs/diagnostics/` の文書の題はメッセージそのもので句点がない。ADR のステータスの行も句点で終わらない |
 | `no-mix-dearu-desumasu` | `diagnostics` で止める | メッセージは敬体である |
 | `no-unmatched-pair`、`ja-no-space-around-parentheses` | `diagnostics` で止める | メッセージが Golem の括弧（`[`、`]`）を含む |
 

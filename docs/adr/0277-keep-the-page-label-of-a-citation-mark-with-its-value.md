@@ -106,7 +106,7 @@ golem-* のあいだの依存も変わらない。
 ### 5. 文書
 
 - [docs/specifications.md](../specifications.md) の「引用と参考文献」の節の印の書式の規則の後に、頁の文言と値のあいだで行を分けないこと、ほかの位置は地の文の規則で分けうること、HTML と EPUB では U+00A0 で書くことを足す。「行分割」の節の、行を分けない位置を並べた箇所にも一文を足す。
-- [docs/diagnostics.md](../diagnostics.md) の G07105 の節に、引用の印の頁の文言と値が行に収まらない場合を足す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G07105 の節に、引用の印の頁の文言と値が行に収まらない場合を足す。
 - [TeX と InDesign との差異](../differences-from-tex-and-indesign.md) に、印の中の分割を biblatex の `\ppspace` と番号の区切りに合わせたこと、LaTeX の標準の `\cite` の番号のあいだの罰点 1000 は採らないことを書く。
 
 ### 6. 出力の変化

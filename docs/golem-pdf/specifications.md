@@ -40,7 +40,10 @@ CID キーの CFF は、そのまま書く。
 - charset は、CID とグリフ番号を等しくする（format 2 の一つの範囲）。
 - FDArray は、元の Private DICT を持つ Font DICT を一つだけ持ち、FDSelect はすべてのグリフに 0 を当てる（format 3 の一つの範囲）。
 - seac の形の `endchar` を持つグリフは、基のグリフの輪郭と、付けるグリフの輪郭を (adx, ady) だけ動かしたものを、一つのグリフの輪郭として書き直す。書き直した輪郭はヒントを持たない。部品のグリフは、サブセットに残す（サブセットが部品を含むことは [root ADR 0420](../adr/0420-validate-the-seac-components-of-embedded-cff.md) の検査が確かめる）。
-- seac が指す部品のグリフが元のフォントに無いときは G08135 のエラーとし、PDF を書かない。seac のグリフか部品の輪郭が `div`、`mul`、`sqrt`、`random` を使い、ちょうどの値で読めないときは G08108 のエラーとする。
+- `cidKeyedCff` は、使うグリフの集合を受け取る。使うグリフは、原稿が使うグリフと .notdef（グリフの番号 0）である（[golem-pdf ADR 0020](adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
+- 使うグリフの seac が指す部品のグリフが元のフォントに無いときは、G08115 のエラーとし、PDF を書かない。位置は `cffFontProgram` に渡したファイルの先頭（ビルドでは `style.toml` の先頭）、メッセージは G08115 のものとする。サブセットを作る前の [root ADR 0420](../adr/0420-validate-the-seac-components-of-embedded-cff.md) の検査が先に同じ原因を G08115 として止めるので、この経路は二つの判定がずれたときにだけ通る（[golem-pdf ADR 0020](adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
+- 使うグリフの seac のグリフか部品の輪郭が `div`、`mul`、`sqrt`、`random` を使い、ちょうどの値で読めないときは G08108 のエラーとする。
+- 使わないグリフの seac が指す部品のグリフが元のフォントに無いとき、または使わないグリフの seac を読めないときは、そのグリフを長さ 0 の CharString として書き、diagnostic を出さない（[golem-pdf ADR 0020](adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
 
 seac の形でないグリフの CharString、Global Subrs と local Subrs は、バイト列を変えずに書く。
 ただし、CharStrings の INDEX の中で、終わりのオフセットが始まりのオフセットより前にある項目は、FreeType が読めないグリフなので、空の CharString として書く。
@@ -188,9 +191,9 @@ CI は、`scripts/ci/x4-ledger.sh` で台帳の形式と参照を確かめる。
 
 記録の一つ目の Markdown 表は、項目と値の二列である。
 項目は `決定`（D- で始まる識別子）、`OS`、`Acrobat`（ビルド番号）、`プロファイル`（PDF/X-4 への準拠を確認）、`プロファイルの版`（変更日かハッシュ）、`解析設定`、`条件`、`変更点` である。
-二つ目の表は、試料、SHA-256、1 回目、2 回目の四列で、`陽性対照`、`陰性対照`、`対象` の三行を持つ。
+二つ目の表は、fixture、SHA-256、1 回目、2 回目の四列で、`陽性対照`、`陰性対照`、`対象` の三行を持つ。
 結果は `指摘なし`、または `エラー` か `警告` に空白を挟んでページ、対象、指摘文を続けたものである。
-記録には試料の所在と再現手順も記す。
+記録には fixture の所在と再現手順も記す。
 
 CI は記録のハッシュと表の必須項目、対照の結果、反復の一致を検査する。
 同じ検査項目を調べたことと、対象以外の条件を変えていないことはメンテナーが確認する。
@@ -303,12 +306,12 @@ xref の表の各行のオフセットは、0 で左から埋めた 10 桁の 10
 
 ### ページごとの並列
 
-`writePdf` は、各ページの内容のストリームを作って Flate で圧縮する仕事を、ページごとに spark で並列に計算する（[ADR 0252](../adr/0252-draw-and-serialise-the-pages-of-the-pdf-in-parallel.md)）。
+`writePdfWithImageDigests` は、各ページの内容のストリームを作って Flate で圧縮する仕事を、ページごとに spark で並列に計算する（[ADR 0252](../adr/0252-draw-and-serialise-the-pages-of-the-pdf-in-parallel.md)）。
 `parPages` は、列のすべての要素を `GHC.Conc.par` で先に投げ、`pseq` で列の順に弱頭部正規形まで待ってから列を返す（`parallel` パッケージの `parList rseq` と同じ）。
 `ByteString` は正格なので、弱頭部正規形でストリームの全体が決まる。
 ページの描画は内容のストリームの評価で進むので、描画も並列になる。
 フォントと画像とフォームの番号付け、xref と trailer の直列化、`instanceId` の SHA-256 は逐次である。
-テストは、`writePdfWith id`（逐次）と `writePdf` のバイト列が一致することを確かめる。
+テストは、`writePdfWith id`（逐次）と `writePdfWithImageDigests` のバイト列が一致することを確かめる。
 スレッドのないランタイム（golem.wasm）では `par` は何もせず、同じバイト列を逐次に作る。
 
 golem-typeset の `writeDocumentView` は、各ページで使うグリフ（`pdUses`）を集める前に、ページごとのグリフの決定を `parPages` で並列に評価する。

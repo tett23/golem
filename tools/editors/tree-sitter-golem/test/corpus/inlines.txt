@@ -43,7 +43,7 @@ continued | b] and [x.y-z 1 key=v *[xs] **[h]].
     (text)))
 
 ================================================================================
-Comments over a line, escapes, number shorthands
+Comments over a line, escapes, ## in the text
 ================================================================================
 
 Text %% a comment
@@ -58,11 +58,6 @@ over two lines %% and %%= proof %% \[ and ##1,000## and 100%.
     (text)
     (proof_comment)
     (escape)
-    (text)
-    (number_shorthand
-      (number_mark)
-      (number_body)
-      (number_mark))
     (text)))
 
 ================================================================================
@@ -99,3 +94,31 @@ Expressions
     (text)
     (expression
       (keyword))))
+
+================================================================================
+Symbols as arguments and keyword values (root ADR 0583)
+================================================================================
+
+[style :em: 強調] [cid 1 font=:"本文": 葛]
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_command
+      (command_name)
+      (argument
+        (symbol))
+      (prose_slots
+        (prose_slot
+          (text))))
+    (inline_command
+      (command_name)
+      (argument
+        (word))
+      (keyword_argument
+        (argument_name)
+        (symbol))
+      (prose_slots
+        (prose_slot
+          (text))))))

@@ -12,22 +12,29 @@ module Golem.Emet.Gm
   ( functionNamespaces,
     separatorFunction,
     filterOf,
+    bookFilterOf,
     filterFuel,
+    withinSpread,
   )
 where
 
+import Control.Monad (guard, zipWithM, (>=>))
+import Data.Either (partitionEithers)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Made (settleMade)
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (tDrawing)
+import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing, tPdfProgram)
+import Golem.Emet.Core (CFun (..), Global (..))
 import Golem.Emet.IR
-import Golem.Emet.Types (Ty (..))
+import Golem.Emet.Syntax (Loc (..))
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
@@ -40,11 +47,23 @@ functionNamespaces hs p =
         FunctionNamespace
           { fnInline = Map.fromList [(exName e, inlineFunction hs p e) | e <- exports, exKind e == KindInline],
             fnBlock = Map.fromList [(exName e, blockFunction hs p e) | e <- exports, exKind e == KindBlock],
-            fnExpr = Map.fromList [(exName e, f) | e <- exports, exKind e == KindFn, Just f <- [exprFunction hs p e]],
+            fnExpr =
+              Map.fromList [(exName e, f) | e <- exports, exKind e == KindFn, Just f <- [exprFunction hs p publicConstructors e]]
+                <> Map.fromList [(ciName c, f) | c <- maybe [] (Map.elems . miCons) (Map.lookup path (programModInfos p)), Map.member (conKey c) publicConstructors, Just f <- [constructorFunction c]],
             fnOthers = Map.findWithDefault Map.empty path (programOthers p)
           }
     )
     (programExports p)
+  where
+    constructors = concatMap (Map.elems . miCons) (Map.elems (programModInfos p))
+    adts = gmAdtTypes constructors
+    publicConstructors = Map.fromList [(conKey c, c) | c <- constructors, ciPub c, Set.member (ciTypeKey c) adts]
+    constructorFunction c = do
+      let typeKey = ciTypeKey c
+          key = conKey c
+      fields <- traverse (gmFieldType adts (ciParams c)) (ciArgs c)
+      let typeParams = map ArgTypeVar [0 .. ciParams c - 1]
+      pure (ExprConstructor (Params fields Nothing []) (ArgAdt typeKey typeParams) (ciName c) key)
 
 -- | What a function takes from .gm.
 paramsOf :: Export -> Params
@@ -58,14 +77,22 @@ paramsOf e =
 toResult :: Value -> Result
 toResult = \case
   VArray xs -> RList (map toResult xs)
+  VPublicAdt _ _ key fields -> RCon key (map toResult fields)
   v -> RPrim v
 
 -- | A value of .emet a pub fn returns as one of .gm.
-fromResult :: Result -> Maybe Value
-fromResult = \case
-  RPrim v -> Just v
-  RList xs -> VArray <$> traverse fromResult xs
-  _ -> Nothing
+fromResult :: Map Text ConInfo -> ArgType -> Result -> Maybe Value
+fromResult constructors = readValue
+  where
+    adts = Set.fromList (map ciTypeKey (Map.elems constructors))
+    readValue (ArgList t) (RList xs) = VArray <$> traverse (readValue t) xs
+    readValue (ArgAdt typeKey typeArgs) (RCon key fields) = do
+      c <- Map.lookup key constructors
+      guard (ciTypeKey c == typeKey && ciParams c == length typeArgs && length (ciArgs c) == length fields)
+      types <- traverse (gmFieldType adts (ciParams c) >=> instantiateArgType typeArgs) (ciArgs c)
+      VPublicAdt typeKey typeArgs key <$> zipWithM readValue types fields
+    readValue t (RPrim v) = fitValue t v
+    readValue _ _ = Nothing
 
 {- | The arguments of a call in the order of the signature: the values of
 .gm (the positional ones, the variable ones as one array, the keyword
@@ -91,25 +118,44 @@ invalid sp e why = diagnostic "E06104" Error sp ("関数の出力が意味論 IR
   where
     exPath' = T.pack (exPath e)
 
+{- | E04103 for a value a function returns to .gm whose expanded size is
+over the limit of the call (root ADR 0612), before it is read back: at the
+declaration of the function, with the caller as related, as E04100 is
+without a frame with a place (root ADR 0609).
+-}
+oversized :: Program -> Export -> Int64 -> SrcSpan -> Result -> Maybe Diagnostic
+oversized p e limit caller r
+  | withinSpread (toInteger limit) r = Nothing
+  | otherwise =
+      let d = diagnostic "E04103" Error (fromMaybe caller (declarationOf p (exPath e) (exFunction e))) message
+       in Just d {diagRelated = [(caller, "呼び出しの元")]}
+  where
+    line = case Map.lookup (exPath e, exFunction e) (prGlobals p) of
+      Just (GFun f) -> T.pack (show (cfLine f))
+      _ -> "?"
+    message = "関数が返した値の延べの大きさが上限（" <> T.pack (show limit) <> "）を超えました: " <> exFunction e <> "（" <> T.pack (exPath e) <> ":" <> line <> "）"
+
 inlineFunction :: Handlers -> Program -> Export -> InlineFunction
 inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgProse <- exArgs e]) (exSignature e) call callMetered
   where
-    call vals slots sp = fst (callMetered stepLimit vals slots sp)
+    call vals slots sp = let (out, _, _) = callMetered Nothing vals slots sp in out
     callMetered limit vals slots sp =
       let (args, carried) = runEnc (arguments e vals (map encodeInlines slots))
-          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+          (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) (withNodes carried hs) p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
+            Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
             Right r -> case decodeInlines carried sp r of
               Left why -> Left [invalid sp e why]
               Right out -> case validateInlines (const (Just maxBound)) (carriedDeferred carried) out of
                 [] -> Right out
                 errs -> Left [invalid sp e (T.intercalate "、" errs)]
-       in (checked, spent)
+       in (checked, warnings, spent)
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
 blockFunction hs p e
-  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasProse hasBody (exSignature e) callDrawing
+  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasProse hasBody (exSignature e) (callDrawing decodeDrawing)
+  | exResult e == tPdfProgram = DrawingBlockFunction (paramsOf e) hasProse hasBody (exSignature e) (callDrawing decodePdfProgram)
   | otherwise = MeteredBlockFunction (paramsOf e) hasProse hasBody (exSignature e) call callMetered
   where
     hasProse = not (null [() | ArgProse <- exArgs e])
@@ -117,21 +163,35 @@ blockFunction hs p e
     slotsFor mProse body =
       [encodeInlines prose | ArgProse <- exArgs e, Just prose <- [mProse]]
         <> [encodeBlocks body | ArgBody <- exArgs e]
-    callDrawing limit vals mProse body sp =
+    callDrawing decode limit vals mProse body sp =
       let (args, _) = runEnc (arguments e vals (slotsFor mProse body))
           (result, spent) = callFunctionCountedWithLimit (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
-            Right r -> case decodeDrawing r of
+            Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
+            Right r -> case decode r of
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
        in (checked, spent)
+<<<<<<< HEAD
     call vals mProse body sp = fst (callMetered stepLimit vals mProse body sp)
     callMetered limit vals mProse body sp =
       let (args, carried) = runEnc (arguments e vals (slotsFor mProse body))
           (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+||||||| 6186c29de
+    call vals body sp = fst (callMetered stepLimit vals body sp)
+    callMetered limit vals body sp =
+      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+=======
+    call vals body sp = let (out, _, _) = callMetered Nothing vals body sp in out
+    callMetered limit vals body sp =
+      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+          (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) (withNodes carried hs) p sp (exPath e) (exFunction e) args
+>>>>>>> origin/main
           checked = case result of
             Left d -> Left [d]
+            Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
             Right r -> case decodeBlocks carried sp r of
               Left why -> Left [invalid sp e why]
               Right out ->
@@ -140,19 +200,33 @@ blockFunction hs p e
                     case concatMap madeKind made <> validateCommandBlocks (const (Just maxBound)) (carriedDeferred carried) out <> pathErrors (pathNumbers body) out of
                       [] -> Right out
                       errs -> Left [invalid sp e (T.intercalate "、" errs)]
-       in (checked, spent)
+       in (checked, warnings, spent)
 
+<<<<<<< HEAD
 -- | A separator renderer may return top-level blank lines, but no separator.
 separatorFunction :: Handlers -> Program -> Export -> BlockFunction
 separatorFunction hs p e = BlockFunction (paramsOf e) False False (exSignature e) $ \_ _ _ sp ->
+||||||| 6186c29de
+-- | A separator renderer may return top-level blank lines, but no separator.
+separatorFunction :: Handlers -> Program -> Export -> BlockFunction
+separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
+=======
+{- | A separator renderer may return top-level blank lines, but no separator.
+Given the place of the value command of its separator style in style.toml,
+the caller of E04103 (root ADR 0612).
+-}
+separatorFunction :: Handlers -> Program -> SrcSpan -> Export -> BlockFunction
+separatorFunction hs p site e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
+>>>>>>> origin/main
   case callFunction hs p sp (exPath e) (exFunction e) [] of
     Left d -> Left [d]
+    Right r | Just d <- oversized p e stepLimit site r -> Left [d]
     Right r -> case decodeBlocks emptyCarried sp r of
       Left why -> Left [invalid sp e why]
       Right out ->
         let kinds = concatMap (\b -> case blockBody b of BlankLines _ -> []; PathBlock _ -> ["区切りの定義はパスを返せません"]; _ -> blockKind b) out
             recursive = ["区切りの定義から区切りを返せません" | any hasSeparator out]
-            errs = kinds <> recursive <> validateDocument (const (Just maxBound)) [] (Document (spanFile sp) out)
+            errs = kinds <> recursive <> map snd (validateDocument (const (Just maxBound)) [] (Document (spanFile sp) out))
          in if null errs then Right out else Left [invalid sp e (T.intercalate "、" errs)]
   where
     hasSeparator b = case blockBody b of
@@ -165,25 +239,28 @@ separatorFunction hs p e = BlockFunction (paramsOf e) False False (exSignature e
       QuoteBlock bs -> any hasSeparator bs
       _ -> False
 
-exprFunction :: Handlers -> Program -> Export -> Maybe ExprFunction
-exprFunction hs p e = case gmResult (exResult e) of
-  Nothing -> Nothing
-  Just t -> Just $ ExprFunction (paramsOf e) t (exSignature e) $ \vals sp ->
-    let (args, _) = runEnc (arguments e vals [])
-     in case callFunction hs p sp (exPath e) (exFunction e) args of
-          Left d -> Left d
-          Right r -> maybe (Left (diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e))) Right (fromResult r)
-
--- | The type of the result of a pub fn as .gm sees it.
-gmResult :: Ty -> Maybe ArgType
-gmResult = \case
-  TC "Nat" [] -> Just ArgNat
-  TC "Int" [] -> Just ArgInt
-  TC "Rat" [] -> Just ArgRat
-  TC "String" [] -> Just ArgString
-  TC "Bool" [] -> Just ArgBool
-  TC "List" [t] -> ArgList <$> gmResult t
-  _ -> Nothing
+exprFunction :: Handlers -> Program -> Map Text ConInfo -> Export -> Maybe ExprFunction
+exprFunction hs p constructors e = do
+  let adts = Set.fromList (map ciTypeKey (Map.elems constructors))
+      arity = exTypeArity e
+      params = paramsOf e
+      signature = exSignature e
+  result <- gmFieldType adts arity (exResult e)
+  pure $
+    if arity == 0
+      then ExprFunction params result signature (invoke result)
+      else ExprPolymorphic params result signature invoke
+  where
+    invoke result values sp =
+      let (args, _) = runEnc (arguments e values [])
+       in case callFunction hs p sp (exPath e) (exFunction e) args of
+            Left d -> Left d
+            Right r | Just d <- oversized p e stepLimit sp r -> Left d
+            Right r -> maybe (Left (unmapped sp)) Right (fromResult constructors result r)
+    -- at the call, with the declaration of the pub fn (root ADR 0609)
+    unmapped sp =
+      let d = diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e)
+       in d {diagRelated = diagRelated d <> [(decl, "pub fn の宣言") | Just decl <- [declarationOf p (exPath e) (exFunction e)]]}
 
 {- | A block a block command makes, at the top of its output: a figure
 whose image is an SVG in its source (root ADR 0439), or a block of the
@@ -235,6 +312,10 @@ blockKind (Block _ _ _ body) = case body of
   PathBlock _ -> []
   -- a master page takes no room in the flow (root ADR 0530)
   MasterBlock _ -> []
+  HideBlock {} -> []
+  HidePage {} -> []
+  -- a picture drawn with characters (root ADR 0602)
+  TextArtBlock _ -> []
   MathBlock _ -> []
   TheoremBlock {} -> []
   where
@@ -249,31 +330,129 @@ largest Int64, so that it does not wrap round where Int has 32 bits
 filterFuel :: Int -> Int64
 filterFuel bytes = fromInteger (min (toInteger (maxBound :: Int64)) (toInteger stepLimit + 10000 * toInteger bytes))
 
-{- | The filter of a name of a module of the program: given the size of the
-.gm in bytes, the document of the file and what it returns. A node the
-filter makes takes the top of the file; the output is checked as a
-document (E06104), and a figure it did not get is refused, as its image
-is not read.
+{- | The filter of a name of a module of the program: given the place of
+the value of @filter@ of its item of [[filters]] (the top of the file
+without it), the size of the .gm in bytes, the document of the file and
+what it returns. A node the filter makes takes the range of a node near
+it as a borrowed range, with the place of its constructor as its
+construction position (root ADR 0609); the output is checked as a
+document, E06104 at each node in error, and a figure it did not get is
+refused, as its image is not read. The limits and the cycles of the
+evaluation point into the .emet, with the value of @filter@ as the
+caller. The warnings of the builtins the filter called (G02348, G02350,
+G02351) come with the document, at the ranges the filter gives them (root
+ADR 0608), and so do the diagnostics of the inline commands it called
+with @Inline.call@, through the handler given, in the order of the calls;
+the inlines of a call come in as nodes of the source at their ranges.
 -}
-filterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Int -> Document -> Either [Diagnostic] Document)
+filterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Maybe SrcSpan -> Int -> CommandHandler -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler))
 filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExports p), exKind e == KindFilter, exName e == name] of
-  e : _ -> Just $ \bytes doc ->
+  e : _ -> Just $ \site bytes commands0 doc ->
     let top = mkSpan (docFile doc) 0 0
-        (arg, carried) = runEnc (encodeBlocks (docBlocks doc))
-     in case callFunctionLimited (filterFuel bytes) hs p top path (exFunction e) [arg] of
+        caller = fromMaybe top site
+        (arg, carried0) = runEnc (encodeBlocks (docBlocks doc))
+        hs' = (withNodes carried0 hs) {handleCaller = Just caller}
+        call remaining sp command args (h, c) =
+          let CommandCall out ds cost next = chCall h remaining sp command args
+              (r, c') = runEncWith c (encodeInlines out)
+           in (r, ds, cost, (next, c'))
+        (result, _, warnings, (commands, carried)) = callFunctionFiltered (filterFuel bytes) hs' p top path (exFunction e) [arg] (Calls (commands0, carried0) call)
+     in case result of
           Left d -> Left [d]
-          Right r -> case decodeBlocks carried top r of
+          Right r | Just d <- oversized p e (filterFuel bytes) caller r -> Left [d]
+          Right r -> case decodeFilterBlocks carried top caller r of
             Left why -> Left [invalid top e why]
-            Right out ->
-              let doc' = Document (docFile doc) out
+            Right out0 ->
+              let doc' = settleMade (Document (docFile doc) out0)
+                  out = docBlocks doc'
                   figures = [b | b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks doc)]
-                  newFigures = [() | b@(Block _ _ _ (FigureBlock _)) <- allBlocks out, b `notElem` figures]
-               in case ["フィルタが作った図版です" | not (null newFigures)] <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc' <> pathErrors (pathNumbers (docBlocks doc)) out of
-                    [] -> Right doc'
-                    errs -> Left [invalid top e (T.intercalate "、" errs)]
+                  newFigures = [bsp | b@(Block bsp _ _ (FigureBlock _)) <- allBlocks out, b `notElem` figures]
+               in case [(bsp, "フィルタが作った図版です") | bsp <- newFigures]
+                    <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc'
+                    <> map (top,) (pathErrors (pathNumbers (docBlocks doc)) out) of
+                    [] -> Right (doc', warnings, commands)
+                    errs -> Left [invalid at e why | (at, why) <- errs]
+  [] -> Nothing
+
+{- | The book filter of a name of a module of the program (root ADR 0610):
+given the place of the value of @filter@ of its item of [[book-filters]]
+(the declaration without it), the bytes of the files of the chapters
+together and the document of each chapter after S0, the document of each
+chapter it returns, with the warnings of the builtins it called. Its limit
+of steps is that of a filter over the bytes of the whole book. A value of
+an expanded size over the limit is E04103 (root ADR 0612); a list of
+another length than the chapters is E06120, at the value of @filter@. Each
+element is the document of the file of the chapter of its place, read
+back and checked as the output of a filter is ('filterOf'), and a path it
+declares is E06104 too, as are the paths of the number form the table of
+the shapes of that file does not have; each error is at its node.
+-}
+bookFilterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Maybe SrcSpan -> Int -> [Document] -> Either [Diagnostic] ([Document], [Diagnostic]))
+bookFilterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExports p), exKind e == KindBook, exName e == name] of
+  e : _ -> Just $ \site bytes docs ->
+    let declared = declarationOf p (exPath e) (exFunction e)
+        limit = filterFuel bytes
+        caller = fromMaybe (fromMaybe (mkSpan (FileId 0) 0 0) declared) site
+        top = case docs of
+          d : _ -> mkSpan (docFile d) 0 0
+          [] -> caller
+        (args, carried) = runEnc (traverse (encodeBlocks . docBlocks) docs)
+        hs' = (withNodes carried hs) {handleCaller = Just caller}
+        -- a book filter cannot have the requirement command (E05110), so it calls no command
+        noCommands = Calls () (\_ _ _ _ st -> (RList [], [], 0, st))
+        (result, _, warnings, ()) = callFunctionFiltered limit hs' p top path (exFunction e) [RList args] noCommands
+        figures = [b | d <- docs, b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks d)]
+        count n = T.pack (show n)
+        miscounted m =
+          let d = diagnostic "E06120" Error caller ("本のフィルタが返した一覧の要素の数（" <> count m <> "）が、章のファイルの数（" <> count (length docs) <> "）と違います: " <> exName e)
+           in d {diagRelated = [(sp, "pub book の宣言") | Just sp <- [declared]]}
+        element doc x =
+          let fileTop = mkSpan (docFile doc) 0 0
+           in case decodeFilterBlocks carried fileTop caller x of
+                Left why -> Left [invalid fileTop e why]
+                Right out0 ->
+                  let doc' = settleMade (Document (docFile doc) out0)
+                      out = allBlocks (docBlocks doc')
+                      known = pathNumbers (docBlocks doc)
+                      numbers = [(bsp, n) | Block bsp _ _ (PathBlock (PathNumber n)) <- out]
+                   in case [(bsp, "本のフィルタが作った図版です") | b@(Block bsp _ _ (FigureBlock _)) <- out, b `notElem` figures]
+                        <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc'
+                        <> [(bsp, "本のフィルタはパスを宣言できません") | Block bsp _ _ (PathBlock ref) <- out, declaresPath ref]
+                        <> [(bsp, "原稿の形の表にないパスの番号です: " <> count n) | (bsp, n) <- numbers, n `notElem` known]
+                        <> [(bsp, "同じ番号のパスが二つあります: " <> count n) | (i, (bsp, n)) <- zip [0 :: Int ..] numbers, n `elem` map snd (take i numbers)] of
+                        [] -> Right doc'
+                        errs -> Left [invalid at e why | (at, why) <- errs]
+     in case result of
+          Left d -> Left [d]
+          Right r | Just d <- oversized p e limit caller r -> Left [d]
+          Right (RList xs)
+            | length xs /= length docs -> Left [miscounted (length xs)]
+            | otherwise -> case partitionEithers (zipWith element docs xs) of
+                ([], docs') -> Right (docs', warnings)
+                (errs, _) -> Left (concat errs)
+          Right _ -> Left [invalid top e "本のフィルタの戻り値が一覧ではありません"]
   [] -> Nothing
   where
-    allBlocks = concatMap (\b -> b : allBlocks (inner b))
+    declaresPath = \case
+      PathNumber _ -> False
+      _ -> True
+
+-- | The handlers with the spans of the nodes that came in, for @spanOf@ (root ADR 0609).
+withNodes :: Carried -> Handlers -> Handlers
+withNodes carried hs = hs {handleNode = hiddenSpan carried}
+
+-- | The place of the declaration of a function of the program (root ADR 0609).
+declarationOf :: Program -> FilePath -> Text -> Maybe SrcSpan
+declarationOf p path name = do
+  GFun f <- Map.lookup (path, name) (prGlobals p)
+  fid <- Map.lookup (cfPath f) (prFiles p)
+  let Loc a b = cfLoc f
+  pure (mkSpan fid a (max a b))
+
+-- | The blocks and the blocks inside them, in order.
+allBlocks :: [Block] -> [Block]
+allBlocks = concatMap (\b -> b : allBlocks (inner b))
+  where
     inner (Block _ _ _ body) = case body of
       BulletList items -> concatMap itemBlocks items
       OrderedList items -> concatMap itemBlocks items
@@ -282,3 +461,29 @@ filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExp
       FrameBlock _ bs -> bs
       QuoteBlock bs -> bs
       _ -> []
+
+{- | Whether the expanded size of a value is the limit or less (root ADR
+0612): the size of the value as a tree without sharing, a string 1 and
+its characters, another atom or a character 1, a list, a tuple or a
+constructor 1 and what it holds. The walk stops once the sum is over the
+limit, so that it reads about as many nodes as the limit, however large
+the value is when sharing is undone; the sum is an Integer, and does not
+wrap round.
+-}
+withinSpread :: Integer -> Result -> Bool
+withinSpread limit v = left limit v >= 0
+  where
+    -- what is left of the limit after the value, negative once it is over
+    left !n x
+      | n < 0 = n
+      | otherwise = case x of
+          RPrim (VString s) -> n - 1 - toInteger (T.length s)
+          RCon _ fields -> many (n - 1) fields
+          RList xs -> many (n - 1) xs
+          RTuple xs -> many (n - 1) xs
+          _ -> n - 1
+    many !n = \case
+      [] -> n
+      y : ys
+        | n < 0 -> n
+        | otherwise -> many (left n y) ys

@@ -51,7 +51,7 @@ figureWithErrors codes =
       | has "G02133" = ["width=wrong"]
       | wraps && not (has "G02031") = ["width=4zw"]
       | otherwise = []
-    page = ["page=0" | has "G02075"]
+    page = ["page=0" | has "G02171"]
     rotate = ["rotate=45" | has "G02087"]
     outline
       | has "G02285" = ["outline=missing"]
@@ -59,7 +59,7 @@ figureWithErrors codes =
       | otherwise = []
 
 figureCodes :: [Text]
-figureCodes = ["G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+figureCodes = ["G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02087", "G02133", "G02171", "G02285", "G02286"]
 
 failedChecks :: Text -> [Text]
 failedChecks src = sort [code | (code, _, _) <- snd (run src)]
@@ -72,6 +72,8 @@ figureArgumentTests =
     b <- rest,
     (a, b)
       `notElem` [ ("G02029", "G02073"),
+                  -- page= on a PDF is G02075, not G02171 (root ADR 0547)
+                  ("G02029", "G02171"),
                   ("G02029", "G02074"),
                   ("G02030", "G02031"),
                   ("G02030", "G02286"),

@@ -89,6 +89,7 @@ required here k = case here of
   ["aki-sets", _, "rules", _] -> [("before", Text "opening"), ("after", Text "closing"), ("optimum", Text "四分")]
   ["paragraph-styles", _, "regex-styles", _] -> [("pattern", Text "x"), ("style", Text "bold")]
   ["fonts", _, "unicode-fonts", "[]"] -> [("match", List [Text "gc=P"]), ("font", Text "punctuation.otf")]
+  ["fonts", _, side] | side `elem` ["ja-embedding", "latin-embedding"] -> [("allow", List [Text "pdf"])]
   ["composition", "expansion"] -> [("limit", Integer 1), ("step", Integer 1)]
   ["sidenotes"] -> [("width", Text "10mm"), ("gap", Text "1mm")]
   ["masters", _, "running-head"] ->
@@ -165,6 +166,8 @@ sample here node = case (reverse here, node) of
   -- an OpenType feature (docs/adr/0268)
   ("features" : _, _) -> List [Text "smcp"]
   ("match" : "[]" : "unicode-fonts" : _, _) -> List [Text "gc=P"]
+  -- pinned SHA-256 digests (root ADR 0718)
+  (k : _, _) | k `elem` ["ja-sha256", "latin-sha256", "sha256"] -> Text (T.replicate 64 "0")
   -- the path data of a text frame (root ADR 0438)
   ("path" : _ : "frames" : _, _) -> Text "M 0 0 L 1 0 L 1 1 Z"
   -- the path data of a path (root ADR 0525)
@@ -267,23 +270,23 @@ tests =
                 (enumValues node)
           )
           (keyPaths styleSchema),
-      testCase "an unknown key of [page]: G03006 at the key" $
-        errorsOf "[page]\nsize = \"B6\"\nunknown = 1\n" @?= [("G03006", "知らないキーです: page.unknown", 3, 1)],
-      testCase "an unknown key of a paragraph style: G03006 at the key" $
-        errorsOf "[paragraph-styles.body]\ncolour = \"x\"\n" @?= [("G03006", "知らないキーです: paragraph-styles.body.colour", 2, 1)],
-      testCase "an unknown key of [page.size]: G03017 at the key" $
-        errorsOf "[page.size]\nwidth = \"100mm\"\nheight = \"100mm\"\ndepth = \"1mm\"\n" @?= [("G03017", "知らないキーです: page.size.depth", 4, 1)],
-      testCase "an unknown key of a regex style: G03006 with the index in the path" $
+      testCase "root ADR 0547 I2: an unknown key of [page]: G03136 at the key" $
+        errorsOf "[page]\nsize = \"B6\"\nunknown = 1\n" @?= [("G03136", "知らないキーです: page.unknown", 3, 1)],
+      testCase "root ADR 0547 I2: an unknown key of a paragraph style: G03136 at the key" $
+        errorsOf "[paragraph-styles.body]\ncolour = \"x\"\n" @?= [("G03136", "知らないキーです: paragraph-styles.body.colour", 2, 1)],
+      testCase "root ADR 0547 I2: an unknown key of [page.size]: G03136 at the key" $
+        errorsOf "[page.size]\nwidth = \"100mm\"\nheight = \"100mm\"\ndepth = \"1mm\"\n" @?= [("G03136", "知らないキーです: page.size.depth", 4, 1)],
+      testCase "root ADR 0547 I2: an unknown key of a regex style: G03136 with the index in the path" $
         errorsOf "[paragraph-styles.body]\nregex-styles = [{ pattern = \"x\", style = \"bold\", colour = 1 }]\n"
-          @?= [("G03006", "知らないキーです: paragraph-styles.body.regex-styles[0].colour", 2, 50)],
+          @?= [("G03136", "知らないキーです: paragraph-styles.body.regex-styles[0].colour", 2, 50)],
       testCase "an error of a value and an unknown key are both reported, in the order of their positions" $
         errorsOf "[page]\nsize = \"B6\"\nbleed = \"1zw\"\nunknown = 1\n"
           @?= [ ("G03006", "塗り足しには zw を使えません (page.bleed)", 3, 9),
-                ("G03006", "知らないキーです: page.unknown", 4, 1)
+                ("G03136", "知らないキーです: page.unknown", 4, 1)
               ],
       testCase "an unknown key before an error of a value comes first" $
         errorsOf "[page]\nunknown = 1\nsize = \"B6\"\nbleed = \"1zw\"\n"
-          @?= [ ("G03006", "知らないキーです: page.unknown", 2, 1),
+          @?= [ ("G03136", "知らないキーです: page.unknown", 2, 1),
                 ("G03006", "塗り足しには zw を使えません (page.bleed)", 4, 9)
               ],
       testCase "a value outside an enumeration keeps its message" $

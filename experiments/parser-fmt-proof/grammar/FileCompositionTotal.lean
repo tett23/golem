@@ -71,7 +71,7 @@ theorem generated_file (env : Params) (fuel : Nat) (input : List Char) :
           next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["0"]) rest)
             (fun tail => optional tail
               (recognizeEnv Generated.pegGrammar [] (fuel + 1) (.ref "BlankLines" []) tail)))) := by
-  rw [file_ref _ _ _ _ 179 (some " () ") (by rfl)]
+  rw [file_ref _ _ _ _ 181 (some " () ") (by rfl)]
   simp only [← body_eq]
   change runChoices (fun items => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 4) item rest)

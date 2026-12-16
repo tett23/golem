@@ -57,7 +57,7 @@ tests =
         assertBool "kind 4" (isLeft (inl (mark (TList [TInt 4]))))
         assertBool "see kind 3" (isLeft (inl (mark (TList [TInt 3, TInt 3, TList [TString "b"]])))),
       testCase "I8: the checks of the output of a plugin reject a target of no level, three levels or an empty level" $ do
-        let errs k = validateDocument size [] (docOf [IndexMark sp (IndexEntry ["a"] ["あ"] k)])
+        let errs k = map snd (validateDocument size [] (docOf [IndexMark sp (IndexEntry ["a"] ["あ"] k)]))
         forM_ kinds $ \k -> errs k @?= []
         errs (IndexSee SeeAuto []) @?= ["索引の参照先の段の数が不正です"]
         errs (IndexSee SeeOnly ["a", "b", "c"]) @?= ["索引の参照先の段の数が不正です"]

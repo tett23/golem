@@ -336,9 +336,10 @@ Emet には、ほかの言語にある [code: if] がありません。
 [code: book.title] のように、名前でフィールドを読む書き方はありません。
 [code: \[= records.sample(264)\]] は「[= records.sample(264)]」になります。
 
-[code: data] で作った型の値は、原稿から渡せず、原稿へ返すこともできません。
-原稿から関数に渡せるのは、数、文字列、真偽値と、それらのリストだけです。
-[code: data] の型は、関数のファイルの中で計算を整理するために使います。
+公開していない [code: data] の型は、関数のファイルの中で計算を整理するために使い、原稿から渡すことも、原稿へ返すこともできません。
+[code: pub data] と書いて公開した型は、すべてのフィールドが原稿から渡せる型なら、原稿から渡すことも、原稿へ返すこともできます。
+原稿では、取り込んだ名前空間の後ろに選択肢の名前を書いて、その型の値を作ります。
+原稿から関数に渡せる値は、ほかに数、文字列、Symbol、真偽値と、それらのリストです。
 
 @label emet-mistakes
 ## よく出会う誤り
@@ -478,6 +479,12 @@ Emet では、改行が等式の区切りになるからです。
 [code: Inlines] は、段落の中の文字やルビの並び（本文の要素）の型です。
 [code: Inline.text] は、文字列から本文の要素を作ります。
 
+一行目の [code: import Golem.Inline] は、本文の要素を扱う Golem のライブラリ [code: Golem.Inline] を取り込みます。
+[code: Inline.text] や [code: Inlines] のような Golem に固有の名前は、その名前の属するモジュール（[code: Inline.text] と [code: Inlines] なら [code: Golem.Inline]）を取り込んだファイルでだけ使えます。
+取り込まずに使うと、エラー（E02110）になります。
+Golem のライブラリには、ほかにブロックの [code: Golem.Block]、図版の [code: Golem.Layout]、ファイルを読む [code: Golem.File] があります。
+[code: List] や [code: String] は言語に備わったモジュールなので、取り込まずに使えます。
+
 原稿では、組み込みのコマンドと同じく角括弧で呼び、引数を空白で区切って並べます。
 
 ```
@@ -489,17 +496,165 @@ Emet では、改行が等式の区切りになるからです。
 一つ目は「[authors.authors 泉鏡花]」に、二つ目は「[authors.authors 山田 佐藤 鈴木 高橋]」になります。
 原稿の式と違い、コマンドの引数の語は [code: "] で囲まなくても文字列として渡ります。
 
-関数の種類には、ほかに、行頭の [code: @] で呼ぶブロックコマンドの [code: pub block] と、原稿のファイルの全体を書き換えるフィルタの [code: pub filter] があります。
+関数の種類には、ほかに、行頭の [code: @] で呼ぶブロックコマンドの [code: pub block]、原稿のファイルの全体を書き換えるフィルタの [code: pub filter]、本のすべての章をまとめて書き換える本のフィルタの [code: pub book] があります。
 
 図版を組み立てるブロックコマンドは [code: Layout.Drawing] を返せます。
+[code: Layout] の名前を使うファイルには、[code: import Golem.Layout] を書きます。
 図版に幅、高さ、代替テキストと、描くパスを順に渡します。
 パスの座標は図版の左上を原点とし、ポイントで指定します。
 [code: Layout.GradientFill] に名前を渡すと、原稿や [code: style.toml] に定義したグラデーションで閉じたパスを塗れます。
 この図版は PDF と [code: pdf-screen] に出力できます。
 
+キャプションや図番号を付けるには、[code: @figure] の本体の先頭で図を返すコマンドを呼び、その後にキャプションの段落を書きます。
+[code: @label] を付けると相互参照できます。
+
+```golem
+@import functions/gallery.emet * as gallery
+
+# 作品
+
+@label meridian
+@figure width=80mm
+:::
+@gallery.meridian "白地に細い黒線が重なる。"
+
+子午線の習作。
+:::
+```
+
+
 ルビや表を返す関数、キーワード引数、ファイルを読む関数の書き方は、[ref-title app-emet]（[ref-page app-emet] ページ）にあります。
 作った関数をほかの本でも使うときは、ファイルをそのプロジェクトにコピーします。
 関数には、プラグインのように配る仕組みがありません（第[ref-number plugins]章「[ref-title plugins]」）。
+
+## 顔文字、AA、絵文字の短縮名
+
+顔文字、AA（文字で描いた絵）、[code: :tada:] のような絵文字の短縮名は、ふつうの本文として書くと崩れます。
+顔文字は途中で行が分かれ、AA は長い行が折り返されます。
+Golem のリポジトリの [code: extensions/] には、これらを崩さずに組む三つの関数があります。
+使うファイルをプロジェクトの [code: functions/] に写し、使う関数を取り込みます。
+[code: emoji.emet] は表の [code: emoji-names.emet] を読むので、二つを一緒に写します。
+
+```golem
+@import functions/kaomoji.emet { kaomoji }
+@import functions/aa.emet { aa }
+@import functions/emoji.emet { emoji }
+
+今日も [kaomoji: (´・ω・`)] な一日でした。
+[emoji: 完成しました :tada:]
+```
+
+[code: kaomoji] は、顔文字を一つの塊として組みます。
+塊の途中では行を分けず、和文と欧文を一つの書体で組みます。
+縦組みでは塊を横に倒し、[code: vertical=upright] なら文字ごとに立てます。
+[code: alt] に読みを書くと、PDF と HTML の読み上げに使われます。
+
+[code: aa] は、本体の行を一つの絵として描きます。
+絵は折り返さず、置く場所に収まらなければ全体を縮めます。
+[code: alt] に絵が何を表すかを書きます。
+書かなければ警告（G02349）が出ます。
+一行を一つの段落として書く様式（改行の様式）の原稿では、本体の一行が絵の一行になります。
+空行で段落を区切る様式の原稿と、空の行を含む絵では、本体をコードブロックで書きます。
+
+```golem
+@aa alt="こちらを見る猫"
+:::
+　　∧＿∧
+　 （　´∀｀）
+:::
+```
+
+[code: emoji] は、本文の [code: :名前:] を絵文字に置き換えます。
+表に無い名前は、そのまま残して警告（G02348）を出します。
+[code: 12:30:00] のように、コロンの外側に英数字が続く箇所は置き換えません。
+
+## くの字点
+
+くの字点（〳〵、〴〵）は、縦組みで繰り返しを表す二字の記号です。
+キーボードからは入力しにくいので、[code: extensions/] の [code: kunoji.emet] の命令で書けます。
+ほかの関数と同じく、ファイルをプロジェクトの [code: functions/] に写して取り込みます。
+
+```golem
+@import functions/kunoji.emet { kunoji }
+
+いよいよ[kunoji]、さまざま[kunoji voiced]
+```
+
+[code: \[kunoji\]] は〳〵を、[code: \[kunoji voiced\]] は濁点の付いた〴〵を返します。
+二字のあいだでは行を分けません。
+[code: voiced] のほかの引数を書くとエラー（G02352）になり、何も組みません。
+
+@label sugar-filters
+## 糖衣構文を足す
+
+糖衣構文は、よく書く命令を短く書くための記法です。
+Golem の本体の文法に無い記法は、Emet のフィルタで足します。
+フィルタ（[code: pub filter]）は、当てた原稿のファイル一つを評価した後の文書を受け取り、書き換えた文書を返す関数です。
+糖衣構文のフィルタは、文書の地の文の文字列から記法を探し、その部分を命令と同じ本文の要素に置き換えます。
+
+例として、本文の [code: (c)] を [code: ©] にするフィルタを書きます。
+
+```haskell
+import Golem.Inline
+import Golem.Block
+
+pub filter "copyright" copyright :: Blocks -> Blocks
+copyright bs = List.map rewriteBlock bs
+
+rewriteBlock :: Block.Block -> Block.Block
+rewriteBlock b = case b of {
+  Block.Paragraph style xs ->
+    List.any marked xs
+      ? Block.inherit b (Block.Paragraph style
+          (List.map rewriteInline xs))
+      : b
+  _ -> b
+}
+
+marked :: Inline.Inline -> Bool
+marked (Inline.Text s) = String.contains "(c)" s
+marked _ = False
+
+rewriteInline :: Inline.Inline -> Inline.Inline
+rewriteInline (Inline.Text s) =
+  Inline.Text (String.replace "(c)" "©" s)
+rewriteInline x = x
+```
+
+[code: Blocks] は文書のブロックの並び、[code: Block.Paragraph] は段落、[code: Inline.Text] は地の文の文字列です。
+記法の無い段落は、受け取ったものをそのまま返します。
+作り直した段落には、[code: Block.inherit b] を当てて、元の段落 [code: b] の [code: @label] のラベルと原稿の位置を受け継がせます。
+当てないと、作り直した段落はラベルを持たず、そのラベルへの参照がエラーになります。
+コンストラクタの違う要素（段落から見出しなど）に当てると、エラー（G02353）になります。
+
+フィルタは、[code: manifest.toml] の [code: \[\[filters\]\]] に、ファイル、フィルタの名前、当てる原稿を書いて使います。
+二つ以上書くと、書いた順に当てます。
+
+```toml
+[[filters]]
+function = "functions/copyright.emet"
+filter = "copyright"
+files = ["chapters/01.gm"]
+```
+
+Golem のリポジトリの [code: extensions/] には、見本のフィルタが三つあります。
+使うファイルをプロジェクトの [code: functions/] に写し、上と同じく [code: \[\[filters\]\]] に書きます。
+
+- [code: number-sugar.emet] の [code: number-sugar] は、[code: ##6##] を [code: \[number-text 6\]] の、[code: ##17:tcy##] を [code: \[number-text 17 style=tcy\]] の呼び出しにします。表記名には [code: kanji]（[code: NumberStyle.Kanji] と同じ）、[code: kanji-digits]（[code: NumberStyle.KanjiDigits] と同じ）、[code: tcy]（[code: NumberStyle.TateChuYoko] と同じ）を書きます。知らない表記名と大きすぎる数は、[code: number-text] と同じエラー（G02162、G02091）になります。数や表記名の形が合わないものは、書いたとおり残して警告（G02350）を出します。
+- [code: ruby-sugar.emet] の [code: ruby-sugar] は、[code: 東京((とうきょう))] を [code: \[ruby とうきょう: 東京\]] と同じルビにします。親文字は、[code: ((] の直前に続く漢字の連なりです。直前に漢字が無いときと、読みが空のときは、書いたとおり残して警告（G02351）を出します。
+- [code: emoji-sugar.emet] の [code: emoji-sugar] は、地の文の [code: :tada:] を、[code: emoji] と同じく絵文字にします。[code: emoji.emet] と [code: emoji-names.emet] も一緒に写します。表に無い名前は、書いたとおり残して警告（G02348）を出します。
+
+三つの見本は、文字スタイルの中も書き換えますが、[code: \[code: …\]] と [code: \[style code: …\]] の中は書き換えません。
+ルビ、縦中横、コードブロックの中も書き換えません。
+書き換えた段落、見出し、注は、元のラベルと原稿の位置を受け継ぎます。
+[code: number-sugar] は、組み込みの [code: Inline.call] で [code: number-text] の命令を呼ぶので、[code: number-text] を置き換えたプラグインや [code: @import] の関数も当たります。
+
+フィルタで作れる記法には、限りがあります。
+
+- フィルタが受け取るのは、パーサーが読んだ後の文書です。そのため、パーサーが先に読む記号（[code: \[]、[code: \]]、[code: @]、[code: %]、[code: \\] など）を使う記法は作れません。
+- 一つの記法は、一つの文字列の中で閉じていなければなりません。記法の途中に命令があると、文字列が分かれるので、書き換えられません。
+- [code: golem fmt] とエディタ（LSP）は、フィルタの記法を知りません。補完や色分けは付かず、整形でも書き換わりません。
+- 見本のフィルタの警告とエラーの位置は、その記法を書いたところです。自分で書くフィルタでも、[code: Inline.spanOf] で記法の範囲を求め、[code: Inline.at] で作ったノードに付けると、同じ位置に出せます。
 
 @label emet-signature
 ## コマンドの引数の決め方

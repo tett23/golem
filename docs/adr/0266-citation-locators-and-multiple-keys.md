@@ -29,7 +29,7 @@ IR とプラグインの ABI を変えるので、1.0.0 の前に入れる（[AD
 一覧の書誌の一件は golem-bibliography が組み、媒体はその文字列を共有する（[golem-doc ADR 0005](../golem-doc/adr/0005-bibliography-fields.md)）。
 この ADR は一覧の書誌を変えない。
 
-G02021 は二つの原因（キーが書誌データにないことと、キーを一つ書かなかったこと）を一つのコードにまとめている（[docs/diagnostics.md の G02021](../diagnostics.md#g02021)）。
+G02021 は二つの原因（キーが書誌データにないことと、キーを一つ書かなかったこと）を一つのコードにまとめている（[docs/diagnostics.md の G02021](../diagnostics/02.md#g02021)）。
 複数のキーを許すと「一つ書かなかった」は原因でなくなるので、この機会に原因ごとのコードに分ける。
 
 ### ほかの処理系
@@ -197,7 +197,7 @@ PDF は、`citationPieces` の文字列を、今の `[n]` と同じ経路で組�
 
 - [docs/specifications.md](../specifications.md) の「引用と参考文献」の節と、「索引」の節の末尾の PDF の引用の印の段落。
 - [docs/markup.md](../markup.md) の「引用」の節に、複数のキーと `page` を書く。
-- [docs/diagnostics.md](../diagnostics.md) に新しいコードを足し、G02021 の意味とメッセージから、キーを一つ書くことを求める側を除く。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に新しいコードを足し、G02021 の意味とメッセージから、キーを一つ書くことを求める側を除く。
 - マニュアルの参考文献の章に、頁と複数の文献の書き方を足す。
 
 実装を終えたら、[docs/roadmap.md](../roadmap.md) から次の記述を消す。

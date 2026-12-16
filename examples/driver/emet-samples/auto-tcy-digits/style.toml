@@ -1,0 +1,7 @@
+[page]
+size = "A5"
+binding = "right"
+writing-mode = "vertical"
+
+[paragraph-styles.example]
+space-between = 0

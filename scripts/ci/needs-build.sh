@@ -4,10 +4,13 @@
 #
 #   needs-build.sh < paths        one path per line
 #   bash needs-build.sh --null    NUL-delimited paths from changed-paths.sh
-#   needs-build.sh --list         docs read by the build or tests
+#   needs-build.sh --list         docs read by the build or tests, as
+#                                 patterns of the shell (one per line)
 set -eu
+# BUILD_DOCS holds patterns; they are matched by case, never expanded
+set -f
 
-BUILD_DOCS="docs/diagnostics.md"
+BUILD_DOCS="docs/diagnostics/*.md"
 case "${1-}" in
   --list)
     printf '%s\n' $BUILD_DOCS
@@ -24,7 +27,7 @@ esac
 
 is_document() {
   for input in $BUILD_DOCS; do
-    if [ "$1" = "$input" ]; then return 1; fi
+    case "$1" in $input) return 1 ;; esac
   done
   case "$1" in
     docs/adr/*.md | docs/*/adr/*.md | \
@@ -35,7 +38,7 @@ is_document() {
     docs/roadmap.md | docs/*/roadmap.md | docs/specifications.md | docs/*/specifications.md | \
     docs/ci-timings/*.md | docs/compatibility.md | docs/differences-from-tex-and-indesign.md | \
     docs/golem-emet/grammar.md | docs/heap-measurement.md | docs/lean-dependencies.md | \
-    docs/manual-policy.md | docs/markup.md | functions/README.md)
+    docs/manual-policy.md | docs/markup.md)
       return 0 ;;
     */*) return 1 ;;
     README | README.md | README.*.md | CONTRIBUTING | CONTRIBUTING.md | CONTRIBUTING.*.md)

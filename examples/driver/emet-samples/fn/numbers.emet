@@ -1,6 +1,7 @@
 -- Numbers: prices, kansuji, circled numbers, units and page ranges.
 -- In .gm: `@import fn/numbers.emet * as n`.
 
+import Golem.Inline
 import "fn/lib.emet"
 
 -- 1. The price with tax, in whole yen, rounded down; the rate in percent.

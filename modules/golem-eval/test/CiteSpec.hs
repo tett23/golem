@@ -50,7 +50,7 @@ tests =
         forM_ [minBound .. maxBound] $ \label ->
           citesOf ("[cite a " <> locatorLabelName label <> "=2]\n") @?= ([[CiteItem "a" (Just (Locator label (LocNumber 2))) [] []]], []),
       testCase "root ADR 0518 I1, I3: written citation values keep their dedicated diagnostics and sites" $
-        forM_ [("page=-1", "G02148"), ("page=\"\"", "G02148"), ("chapter=-1", "G02298"), ("chapter=\"\"", "G02298"), ("form=author", "G02289"), ("form=\"author\"", "G02289"), ("prefix=7", "G02299"), ("suffix=2...3", "G02299")] $ \(arg, code) -> do
+        forM_ [("page=-1", "G02103"), ("page=\"\"", "G02148"), ("chapter=-1", "G02298"), ("chapter=\"\"", "G02298"), ("form=author", "G02289"), ("form=\"author\"", "G02289"), ("prefix=7", "G02299"), ("suffix=2...3", "G02299")] $ \(arg, code) -> do
           let src = "[= missing]\n\n[cite a " <> arg <> "]\n"
               (evaluated, _) = evalSource ctx src
               site d = (diagCodeText d, diagSpan d, diagMessage d)
@@ -60,12 +60,12 @@ tests =
       testCase "root ADR 0518 I1, I3: cite value checks survive unrelated slot and spread failures" $ do
         let wrongSlot = "[cite a page=-1 form=author: 例]\n"
             wrongSpread = "[cite a *[0] chapter=-1 prefix=7]\n"
-        sort (map diagCodeText (staticDiagnostics wrongSlot)) @?= ["G02038", "G02148", "G02289"]
-        sort (codes wrongSlot) @?= ["G02038", "G02148", "G02289"]
+        sort (map diagCodeText (staticDiagnostics wrongSlot)) @?= ["G02038", "G02103", "G02289"]
+        sort (codes wrongSlot) @?= ["G02038", "G02103", "G02289"]
         sort (map diagCodeText (staticDiagnostics wrongSpread)) @?= ["G02298", "G02299"]
         sort (codes wrongSpread) @?= ["G02111", "G02298", "G02299"],
       testCase "root ADR 0518 I2, I3: citation values supplied by expressions or spreads still diagnose in evaluation" $
-        forM_ [("page=[= -1]", "G02148"), ("**[{chapter: -1}]", "G02298"), ("form=[= \"author\"]", "G02289"), ("prefix=[= true]", "G02299")] $ \(arg, code) -> do
+        forM_ [("page=[= -1]", "G02103"), ("**[{chapter: -1}]", "G02298"), ("form=[= \"author\"]", "G02289"), ("prefix=[= true]", "G02299")] $ \(arg, code) -> do
           let src = "[cite a " <> arg <> "]\n"
           map diagCodeText (staticDiagnostics src) @?= []
           codes src @?= [code],
@@ -179,9 +179,9 @@ tests =
       testCase "I6: G02147 for a key written twice in one citation" $ do
         citesOf "[cite a a]\n" @?= ([], [("G02147", "一つの引用に同じキーを二度書いています: a")])
         citesOf "[cite a b a a]\n" @?= ([], [("G02147", "一つの引用に同じキーを二度書いています: a"), ("G02147", "一つの引用に同じキーを二度書いています: a")]),
-      testCase "I6: G02148 for a page that is no page" $
-        forM_ ["\"\"", "-1", "[= 1/2]", "[= true]", "[= nil]", "[= [1, 2]]", "[= -1...3]"] $ \v ->
-          assertEqual (show v) ["G02148"] (codes ("[cite a page=" <> v <> "]\n")),
+      testCase "I6: G02148 for a page that is no page, root ADR 0547 I2: G02103 for a negative one and G02104 for one that is no integer" $
+        forM_ [("\"\"", "G02148"), ("-1", "G02103"), ("[= 1/2]", "G02104"), ("[= true]", "G02148"), ("[= nil]", "G02148"), ("[= [1, 2]]", "G02148"), ("[= -1...3]", "G02103")] $ \(v, code) ->
+          assertEqual (show v) [code] (codes ("[cite a page=" <> v <> "]\n")),
       testCase "I6: G02149 for a page of two keys or more" $ do
         citesOf "[cite a b page=5]\n" @?= ([], [("G02149", "page は文献を一つだけ引く cite に書きます")])
         codes "[cite a b c page=5]\n" @?= ["G02149"],
@@ -195,7 +195,7 @@ tests =
         codes "[cite x a a]\n" @?= ["G02021", "G02147"]
         codes "[cite a x page=\"\"]\n" @?= ["G02021", "G02148", "G02149"]
         codes "[cite [= 1] y y]\n" @?= ["G02150", "G02021", "G02147"]
-        codes "[cite page=-1]\n" @?= ["G02148", "G02151"]
+        codes "[cite page=-1]\n" @?= ["G02103", "G02151"]
         -- the same source, the same diagnostics in the same order
         citesOf "[cite x a a page=-1]\n" @?= citesOf "[cite x a a page=-1]\n",
       testCase "cite takes no prose slot, as before (G02038)" $

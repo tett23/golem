@@ -27,6 +27,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (unless)
 import Data.Bifunctor qualified as Bi
+import Data.List (intercalate)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isNothing, listToMaybe)
 import Data.Text (Text)
@@ -39,6 +40,7 @@ import Golem.Eval.Builtin (CellReading (..), TableFormat (..), TableKeywords (..
 import Golem.Eval.File.Code
 import Golem.Eval.File.Context
 import Golem.Eval.File.Inline
+import Golem.Eval.Value (BuiltinChoice (TableFormatChoice))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (checkTableText)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
@@ -48,7 +50,8 @@ import Golem.Syntax.Text (tshow)
 {- | @table: a table of a CSV or a TSV file. The path is the first argument;
 src= is G02252, and two paths are G02130 (ADR 0343).
 The arguments are checked before the file is read: format= (G02080),
-align= (G02081) and cells= (G02084); the number of align= values is
+align= (G02081) and cells= (G02084); the number of align= values
+(G02172, root ADR 0547) is
 checked against the header row.
 -}
 csvTable :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
@@ -78,6 +81,7 @@ tableLiteralDiagnostics reading = concatMap writtenDiagnostic
     writtenDiagnostic (A.Located sp (A.Keyword (A.Located _ key) value))
       | Just t <- nameArg value,
         key == tableFormatKey reading,
+        isNothing (writtenChoice value),
         Left d <- tableFormatArg reading sp t =
           [d]
       | Just t <- nameArg value,
@@ -91,9 +95,13 @@ csvTableValid ctx reading sp args = do
   let arg k = listToMaybe [(asp, v) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k]
       paths = [argText v | A.Located _ (A.Positional v) <- args] <> maybe [] (pure . argText) (lookup "src" kw)
       src = listToMaybe paths
+      typedFormat (TableFormatChoice value) = Just value
+      typedFormat _ = Nothing
   format <- case arg (tableFormatKey reading) of
     Nothing -> pure (Just (tableFormatOfPath (fromMaybe "" src)))
-    Just (asp, v) -> either (\d -> report d >> pure Nothing) (pure . Just) (tableFormatArg reading asp (argText v))
+    Just (asp, v) ->
+      choiceArgument ctx sp (A.Located asp v) (tableFormatArg reading asp) typedFormat
+        >>= either (\d -> report d >> pure Nothing) (pure . Just)
   align <- case arg "align" of
     Nothing -> pure (Just Nothing)
     Just (asp, v) -> case maybe (Left (AlignBadValue "[= ...]")) tableAlign (nameArg v) of
@@ -111,7 +119,7 @@ csvTableValid ctx reading sp args = do
                   asset ctx sp path >>= \case
                     Just (AssetText fid content) ->
                       let (rows, cell) = case fmt of
-                            TableCsv -> (parseCsv fid content, \t -> [Text sp t])
+                            TableCsv -> (parseCsv fid content, csvCell sp)
                             -- an empty cell of a TSV has no inlines, as in a | table
                             TableTsv -> (parseTsv fid content, \t -> [Text sp t | not (T.null t)])
                        in case rows of
@@ -122,7 +130,7 @@ csvTableValid ctx reading sp args = do
                               Just (_, [a]) -> pure (TableParsed (table (map (const a) h) cell h body))
                               Just (asp, as)
                                 | length as == length h -> pure (TableParsed (table as cell h body))
-                                | otherwise -> err "G02081" asp ("align の値の数が表の列の数と違います（列は " <> tshow (length h) <> "、align は " <> tshow (length as) <> "）") >> pure TableRejectedAsset
+                                | otherwise -> err "G02172" asp ("align の値の数が表の列の数と違います（列は " <> tshow (length h) <> "、align は " <> tshow (length as) <> "）") >> pure TableRejectedAsset
                     Just (AssetTableUnreadable _ _) -> pure TableRejectedAsset
                     Just (AssetTableTooLarge n _) -> report (tableDiagnostic sp path (TableOverLimit (OverBytes n))) >> pure TableRejectedAsset
                     Just AssetPresent -> missing sp path >> pure TableRejectedAsset
@@ -243,6 +251,15 @@ parseTsv fid t0 = do
     tsvLines !off (l : ls) =
       let content = fromMaybe l (T.stripSuffix "\r" l)
        in Right (off, off + byteLen content, take (tableMaxCells + 1) (T.split (== '\t') content)) : tsvLines (off + byteLen l + 1) ls
+
+{- | The inlines of a cell of a CSV file (root ADR 0636): a line break in
+quotes is a 'LineBreak'; the line breaks at the start and the end of the
+cell are dropped, and a run of them is one, without a diagnostic.
+-}
+csvCell :: SrcSpan -> Text -> [Inline]
+csvCell sp t
+  | T.any (== '\n') t = intercalate [LineBreak sp] [[Text sp l] | l <- T.split (== '\n') t, not (T.null l)]
+  | otherwise = [Text sp t]
 
 {- | A CSV file as rows of cells (RFC 4180): comma-separated, double-quoted
 fields with "" escapes, LF or CRLF ending a record; CRLF in quotes is LF

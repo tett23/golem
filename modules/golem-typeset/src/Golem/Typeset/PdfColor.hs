@@ -624,17 +624,17 @@ cmykGroup fields state = case lookup "Group" fields of
 
 resourceName :: [ByteString] -> Either Text Text
 resourceName [name] | BS.take 1 name == "/" = Right (TE.decodeLatin1 (BS.drop 1 name))
-resourceName _ = Left "PDF 図版の資源名が不正です"
+resourceName _ = Left "PDF 図版のリソース名が不正です"
 
 resourceScope :: Scope -> P.ObjOf P.ObjNum -> Resources -> Either Text Scope
 resourceScope fallback object state = go Set.empty Nothing object
   where
     go seen _ (P.ORef key) = do
       guardForm seen key
-      value <- maybe (Left "PDF 図版の資源の参照先がありません") Right (Map.lookup key (sourceObjects state))
+      value <- maybe (Left "PDF 図版のリソースの参照先がありません") Right (Map.lookup key (sourceObjects state))
       go (Set.insert key seen) (Just key) value
     go _ reference (P.ODict _) = Right (maybe fallback IndirectResources reference)
-    go _ _ _ = Left "PDF 図版の資源辞書が不正です"
+    go _ _ _ = Left "PDF 図版のリソース辞書が不正です"
 
 sourceTable :: Scope -> P.ObjOf P.ObjNum -> Resources -> Either Text (Map.Map Text (P.ObjOf P.ObjNum), Resources)
 sourceTable scope resources state = case Map.lookup scope (sourceTables state) of
@@ -668,12 +668,12 @@ dictionary object state = do
   resolved <- dereference Set.empty object state
   case resolved of
     P.ODict fields -> Right fields
-    _ -> Left "PDF 図版の資源辞書が不正です"
+    _ -> Left "PDF 図版のリソース辞書が不正です"
 
 dereference :: Set.Set P.ObjNum -> P.ObjOf P.ObjNum -> Resources -> Either Text (P.ObjOf P.ObjNum)
 dereference seen (P.ORef key) state = do
   guardForm seen key
-  object <- maybe (Left "PDF 図版の資源の参照先がありません") Right (Map.lookup key (sourceObjects state))
+  object <- maybe (Left "PDF 図版のリソースの参照先がありません") Right (Map.lookup key (sourceObjects state))
   dereference (Set.insert key seen) object state
 dereference _ object _ = Right object
 
@@ -1542,7 +1542,7 @@ freshObject state =
 -- Generated names leave every original binding available to unmodified masks.
 freshAlias :: Scope -> P.ObjNum -> Resources -> Either Text Text
 freshAlias scope clone state = do
-  names <- maybe (Left "PDF 図版の資源辞書を準備できません") Right (Map.lookup scope (sourceTables state))
+  names <- maybe (Left "PDF 図版のリソース辞書を準備できません") Right (Map.lookup scope (sourceTables state))
   let choose candidate = if Map.member candidate names then choose (candidate <> "_") else candidate
   Right (choose ("GolemFigureColor" <> TE.decodeLatin1 (BC.pack (show (negate (toInteger clone))))))
 
@@ -1568,14 +1568,14 @@ bindScopeRaw scope resources state = case [(category, additions, tables) | (cate
   [] -> Right resources
   categories -> do
     values <- dictionary resources state
-    replaced <- traverse (\(category, additions, tables) -> (\originals -> (category, P.ODict (Map.toAscList (Map.union (Map.map P.ORef additions) originals)))) <$> maybe (Left "PDF 図版の資源辞書を準備できません") Right (Map.lookup scope tables)) categories
+    replaced <- traverse (\(category, additions, tables) -> (\originals -> (category, P.ODict (Map.toAscList (Map.union (Map.map P.ORef additions) originals)))) <$> maybe (Left "PDF 図版のリソース辞書を準備できません") Right (Map.lookup scope tables)) categories
     Right (P.ODict ([(k, v) | (k, v) <- values, k `notElem` map fst replaced] <> replaced))
 
 finalizeClone :: Map.Map P.ObjNum Scope -> Resources -> (P.ObjNum, P.ObjOf P.ObjNum) -> Either Text (P.ObjNum, P.ObjOf P.ObjNum)
 finalizeClone scopes state (key, P.OStream fields content) = case lookup "Resources" fields of
   Nothing -> Right (key, P.OStream fields content)
   Just resources -> do
-    scope <- maybe (Left "PDF 図版の Form の資源辞書がありません") Right (Map.lookup key scopes)
+    scope <- maybe (Left "PDF 図版の Form のリソース辞書がありません") Right (Map.lookup key scopes)
     bound <- bindScope scope resources state
     Right (key, P.OStream ([(k, v) | (k, v) <- fields, k /= "Resources"] <> [("Resources", bound)]) content)
 -- A converted Type 3 font with its own resources binds them (root ADR 0425).
@@ -1796,7 +1796,7 @@ resolveDeep :: Int -> Set.Set P.ObjNum -> P.ObjOf P.ObjNum -> Resources -> Eithe
 resolveDeep depth _ _ _ | depth > P.maxNesting = Left "PDF 図版の色空間の辞書が深すぎます"
 resolveDeep depth seen (P.ORef reference) state = do
   guardForm seen reference
-  value <- maybe (Left "PDF 図版の資源の参照先がありません") Right (Map.lookup reference (sourceObjects state))
+  value <- maybe (Left "PDF 図版のリソースの参照先がありません") Right (Map.lookup reference (sourceObjects state))
   resolveDeep (depth + 1) (Set.insert reference seen) value state
 resolveDeep depth seen (P.OArr values) state = P.OArr <$> traverse (\value -> resolveDeep (depth + 1) seen value state) values
 resolveDeep depth seen (P.ODict values) state = P.ODict <$> traverse (\(name, value) -> (name,) <$> resolveDeep (depth + 1) seen value state) values
@@ -2128,7 +2128,7 @@ resolveFunction depth seen value state
   | otherwise = case value of
       P.ORef key -> do
         guardForm seen key
-        object <- maybe (Left "PDF 図版の資源の参照先がありません") Right (Map.lookup key (sourceObjects state))
+        object <- maybe (Left "PDF 図版のリソースの参照先がありません") Right (Map.lookup key (sourceObjects state))
         case object of
           P.OStream fields _ -> do
             (body, decoded) <- decodePdfStream key fields state

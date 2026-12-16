@@ -27,8 +27,10 @@ import Data.Text qualified as T
 import Golem.Color qualified as Color
 import Golem.Length (Sp)
 import Golem.Length qualified as L
-import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..), reasonText, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
+import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), reasonText, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Preflight.FontMetrics (fontMetrics)
+import Golem.Preflight.FontSubset (fontSubset)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Project.Style.Resolve (sizeSourcePath, sizeSourceText)
@@ -56,7 +58,12 @@ check r v =
       strokeWeight r v,
       fontEmbedding r v,
       spotColors r v,
-      cmyPlates r v
+      cmyPlates r v,
+      pageImageColorSpace r v,
+      pageRgbPaint r v,
+      transparency r v,
+      fontSubset r v,
+      fontMetrics r v
     ]
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
@@ -82,7 +89,12 @@ pageChecks r =
         ("font-embedding", on ruFontEmbedding),
         ("spot-colors", on ruSpotColors),
         ("cmy-plates", on ruCmyPlates),
-        ("font-tables", on ruFontTables)
+        ("font-tables", on ruFontTables),
+        ("page-image-color-space", on ruPageImageColorSpace),
+        ("page-rgb-paint", on ruPageRgbPaint),
+        ("transparency", on ruTransparency),
+        ("font-subset", on ruFontSubset),
+        ("font-metrics", on ruFontMetrics)
       ],
     enabled
   ]
@@ -598,6 +610,71 @@ cmyPlates r v
           name : _ -> name <> "、"
           [] -> ""
       _ -> ""
+
+{- | G09107: an image the content stream of a page paints itself, not a
+figure, in a colour space the @allowed@ of [image-color-space] does not
+have, one per colour space in the order they first appear, with their pages
+(root ADR 0644). The colour emoji drawn as images are such images. An
+Indexed image is named by its base.
+-}
+pageImageColorSpace :: Rules -> View -> [Diagnostic]
+pageImageColorSpace r v
+  | ruPageImageColorSpace r == LevelOff = []
+  | otherwise =
+      concat
+        [ at (ruPageImageColorSpace r) "G09107" (vwStyleSpan v) ("この設定では使えない色空間の画像がページにあります: " <> cs <> "（" <> pagesPhrase ps <> "）") [("color-space", FactText cs), pagesFact ps]
+        | (cs, ps, _) <- groups [(name, pimPage i, ()) | i <- vwPageImages v, pimSource i == PageContent, let name = paintSpaceName (pimSpace i), name `notElem` ruColorSpacesAllowed r]
+        ]
+
+{- | G09108: a fill or stroke of the content stream of a page in an RGB
+colour space (DeviceRGB, CalRGB or an ICCBased space of three components),
+one per colour space in the order they first appear, with their pages
+(root ADR 0644). The colours inside Form XObjects (the figures) are not
+read.
+-}
+pageRgbPaint :: Rules -> View -> [Diagnostic]
+pageRgbPaint r v
+  | ruPageRgbPaint r == LevelOff = []
+  | otherwise =
+      concat
+        [ at (ruPageRgbPaint r) "G09108" (vwStyleSpan v) ("ページに RGB の色があります: " <> spaceName sp <> "（" <> pagesPhrase ps <> "）") [("color-space", FactText (spaceName sp)), pagesFact ps]
+        | (sp, ps, _) <- groups [(paSpace p, paPage p, ()) | p <- vwPaints v, paSource p == PageContent, paSpace p `elem` [PsDeviceRgb, PsIccBased 3]]
+        ]
+
+{- | G09109: something transparent in a page or a figure (a soft mask, a
+constant alpha below 1, a blend mode other than Normal), one per kind in
+the order they first appear, with their pages (root ADR 0644).
+-}
+transparency :: Rules -> View -> [Diagnostic]
+transparency r v
+  | ruTransparency r == LevelOff = []
+  | otherwise =
+      concat
+        [ at (ruTransparency r) "G09109" (vwStyleSpan v) ("透明を使っています: " <> kind <> "（" <> pagesPhrase ps <> "）") [("transparency", FactText kind), pagesFact ps]
+        | (kind, ps, _) <- groups [(kindName (trKind t), trPage t, ()) | t <- vwTransparencies v]
+        ]
+  where
+    kindName = \case
+      SoftMaskImage _ -> "画像の soft mask"
+      SoftMaskState _ -> "グラフィックス状態の soft mask"
+      ConstantAlpha _ k _ -> k <> " が 1 未満"
+      BlendMode _ mode -> "描画モード " <> mode
+
+{- | The name of the colour space of an image in the words of @allowed@
+(root ADR 0644): an ICC profile by its number of components, as
+'colorUseName' names one.
+-}
+paintSpaceName :: PaintSpace -> Text
+paintSpaceName = \case
+  PsDeviceGray -> "gray"
+  PsDeviceRgb -> "rgb"
+  PsDeviceCmyk -> "cmyk"
+  PsIccBased 1 -> "gray"
+  PsIccBased 3 -> "rgb"
+  PsIccBased 4 -> "cmyk"
+  PsIccBased _ -> "icc"
+  PsLab -> "lab"
+  other -> spaceName other
 
 -- | Whether a colour is on the C, M or Y plate (docs/adr ADR 0232).
 onCmy :: PaintSpace -> [Text] -> Bool

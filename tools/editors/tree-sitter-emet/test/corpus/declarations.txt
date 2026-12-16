@@ -3,6 +3,7 @@ Import, data, type alias
 ================================================================================
 
 import "fn/lib.emet"
+import Golem.Inline
 
 pub data Shape a = Circle Nat
   | Rect { width :: Nat, height :: Nat }
@@ -14,6 +15,8 @@ type Pair a = (a, a)
 (source_file
   (import
     (string))
+  (import
+    (module))
   (data
     (type)
     (type_variable)
@@ -41,6 +44,7 @@ Signatures of the functions .gm uses
 
 pub inline "tax-included" taxIncluded :: Nat -> (tax :: Bool = True) -> Inlines
 pub block wordTable :: Blocks -> <file "data/words.tsv"> Blocks
+pub book "first-ruby" firstRuby :: List Blocks -> List Blocks
 pub tags :: String -> Varargs String -> Inlines
 lookup :: String -> e String -> <file "a" | e> Maybe String
 
@@ -69,6 +73,17 @@ lookup :: String -> e String -> <file "a" | e> Maybe String
           (requirement_kind)
           (string)))
       (type)))
+  (signature
+    (export
+      (string))
+    (function_name)
+    (function_type
+      (type_application
+        (type)
+        (type))
+      (type_application
+        (type)
+        (type))))
   (signature
     (export)
     (function_name)

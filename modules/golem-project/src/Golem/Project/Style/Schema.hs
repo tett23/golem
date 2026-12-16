@@ -26,11 +26,11 @@ styleSchema =
   NTable
     [ ("values", NTable [("length", NNamed Nothing dim), ("aki", NNamed Nothing str), ("count", NNamed Nothing int)]),
       ("page", pageNode),
-      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str), ("unicode-fonts", NArray (NTable [("match", NArray str), ("font", str)])), ("display-name", str)])),
+      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("ipa", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str), ("ipa-license", str), ("ja-sha256", str), ("latin-sha256", str), ("ja-version", str), ("latin-version", str), ("ja-embedding", fontEmbeddingNode), ("latin-embedding", fontEmbeddingNode), ("unicode-fonts", NArray (NTable [("match", NArray str), ("font", str), ("sha256", str), ("version", str)])), ("display-name", str)])),
       ("character-styles", NNamed (Just CharStyles) charStyleNode),
       ("paragraph-styles", NNamed (Just ParaStyles) paraStyleNode),
       ("bibliography", BibParser.bibliographySchema),
-      ("separators", NNamed Nothing separatorNode),
+      ("separators", NNamed (Just Separators) separatorNode),
       ("headings", NNamed Nothing headingNode),
       ("composition", compositionNode),
       ("kinsoku-sets", NNamed (Just KinsokuSets) (NTable [(key, NArray str) | key <- ["start-add", "start-remove", "end-add", "end-remove"]])),
@@ -50,7 +50,9 @@ styleSchema =
           ]
       ),
       ("sidenotes", NTable [("side", enum sideValues), ("width", dim), ("gap", dim), ("font", NRejected), ("size", NRejected), ("marker", enum markerValues), ("marker-style", ref CharStyles)]),
-      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str)]),
+      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str), ("align", enum figureCaptionAlignValues), ("space-before", NEither [int, dim]), ("space-after", NEither [int, dim])]),
+      ("theorems", NNamed (Just ParaStyles) (NTable [("name", str), ("counter", str), ("numbered", bool), ("number", str), ("name-style", ref CharStyles), ("qed", bool)])),
+      ("math", NTable [("number", str), ("macros", NNamed Nothing str)]),
       ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
       ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles), ("keep-first-rows", int), ("keep-last-rows", int)]),
       ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int)])),
@@ -63,7 +65,7 @@ styleSchema =
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),
-      ("gradients", NNamed Nothing (NTable gradientFields)),
+      ("gradients", NNamed (Just Gradients) (NTable gradientFields)),
       -- the table styles (root ADR 0526)
       ("table-styles", NNamed (Just TableStyles) (NTable [(k, tableRuleNode) | k <- tableRuleKeys])),
       -- the outlines of figures (root ADR 0464)
@@ -72,7 +74,6 @@ styleSchema =
       ("printings", NTable [("format", str)]),
       ("toc", NTable [("leader", enum leaderValues)]),
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
-      ("math", NTable [("macros", NNamed Nothing str)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
       -- the named sets of columns (root ADR 0717)
@@ -80,7 +81,9 @@ styleSchema =
       ("code", codeNode),
       -- the format of the galley alone (root ADR 0662)
       ("galley", NTable [("paper", enum (map fst pageSizes)), ("writing-mode", enum ["horizontal", "vertical"]), ("columns", int), ("font-size-pt", numberNode), ("line-height-pt", numberNode), ("margin-mm", NArray numberNode), ("redline-width-mm", numberNode), ("redline-gap-mm", numberNode)]),
-      ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)])
+      ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)]),
+      -- the quotation marks of [q] by primary language (root ADR 0631)
+      ("quotes", NNamed Nothing (NArray str))
     ]
   where
     swatchNode = NTable [("cmyk", NArray int), ("plates", NNamed Nothing int), ("overprint-stroke", bool), ("overprint-fill", bool), ("overprint-mode", int)]
@@ -129,6 +132,7 @@ styleSchema =
       NTable
         [ ("keep-parts", enum keepPartsValues),
           ("kinsoku", enum kinsokuValues),
+          ("nested-kagi", enum nestedKagiValues),
           ("kinsoku-set", kinsokuChoiceNode),
           ("hanging-punctuation", bool),
           ( "ruby",
@@ -198,6 +202,8 @@ styleSchema =
           ("paragraph-style", ref ParaStyles),
           ("writing-mode", enum writingModeValues),
           ("wrap", enum ["none", "around"]),
+          -- the gap around a frame of wrap around (root ADR 0625)
+          ("wrap-gap", dim),
           ("text", str),
           ("line-style", ref LineStyles),
           -- the image of a frame a master page puts, and how it is fitted (root ADR 0527)
@@ -435,6 +441,13 @@ bool = NValue LBoolean
 -- | a finite number, integer or not (the coordinates of axes, Golem ADR 0358)
 numberNode :: Node
 numberNode = NValue LNumber
+
+fontEmbeddingNode :: Node
+fontEmbeddingNode =
+  NTable
+    [ ("allow", NArray (enum fontEmbeddingTargets)),
+      ("fallback", NTable [(target, NArray (ref FontRoles)) | target <- fontEmbeddingTargets])
+    ]
 
 enum :: [Text] -> Node
 enum = NValue . LEnum

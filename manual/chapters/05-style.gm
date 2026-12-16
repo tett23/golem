@@ -1,8 +1,8 @@
 %% この章でだけ使う段落スタイル（「ファイルの中のスタイル」の節の例） %%
-@style-def paragraph example based-on=memo first-line-indent=2zw
+@style-def paragraph :example based-on=:memo first-line-indent=2zw
 %% 正規表現スタイルの例（「正規表現スタイル」の節の例） %%
-@style-def paragraph regex-example based-on=memo
-@style-def regex regex-example pattern="[0-9０-９]+" style=bold
+@style-def paragraph :regex-example based-on=:memo
+@style-def regex :regex-example pattern="[0-9０-９]+" style=:bold
 @import functions/logo.emet { tex }
 
 @label style
@@ -119,6 +119,8 @@ HTML と EPUB のレイアウトは変えません。
 書体は、明朝体やゴシック体のような文字のデザインのことです。
 フォントは、その書体をコンピューターで使うためのファイルとデータのことで、取得し、置き、埋め込み、ライセンスの条件が付くのはフォントです。
 
+Golem に組み込まれた sofel が字形の配置を計算し、PDF に埋め込むフォントの部分を取り出します。
+
 書体[index reading=しょたい: 書体]は、役割ごとに [code: \[fonts.<役割>\]] でフォント[index reading=ふぉんと: フォント]のファイルを指定して決めます。
 この役割を、フォントの役割と呼びます。
 役割の名前は自由に付けられますが、[code: body] が本文の書体、[code: code] がコードの書体になります。
@@ -131,6 +133,8 @@ HTML と EPUB のレイアウトは変えません。
 
 コードブロックと [code: \[code: ...\]] は、役割 [code: code] の書体で組みます。
 [code: \[fonts.code\]] がなければ本文の書体で組み、お知らせ G08008 で知らせます（「[ref-title notices]」、[ref-page notices] ページ）。
+PDF に数式を含める場合は、[code: \[fonts.math\]] の [code: latin] に OpenType [code: MATH] テーブルを持つ数式用フォントを指定します（G08800、G08801）。
+数式内の [code: \\text\{...\}] は周囲のテキストと同じ書体で組みます。
 
 書体の組み合わせを補完で見分けるには、フォントの役割に [code: display-name = "本文明朝と約物"] のように表示名を付けます。
 [code: style.toml] で [code: font] の値を書くと、候補に表示名が添えられ、選んだ役割名が挿入されます。
@@ -139,7 +143,7 @@ HTML と EPUB のレイアウトは変えません。
 ### 特定の文字の書体を替える
 
 PDF で特定の文字を別の書体にするには、その文字を組むフォントをプロジェクトに置き、[code: unicode-fonts] に条件とファイルを指定します。
-次の設定は、全角の疑問符 [code: ？] を [code: alternate.otf] で、アウトラインを持つ絵文字を [code: NotoEmoji.ttf] で組みます。
+次の設定は、全角の疑問符 [code: ？] を [code: alternate.otf] で、絵文字を [code: NotoEmoji.ttf] で組みます。
 
 ```toml
 [fonts.body]
@@ -155,6 +159,17 @@ unicode-fonts = [
 条件は書いた順に調べ、最初に一致したフォントを使います。
 見出しなど本文以外の役割は、その役割の条件を先に調べ、一致するものがなければ本文の条件を調べます。
 当てはまる条件がないか、選んだフォントに必要な字形がなければ、[code: ja] と [code: latin] から通常のフォントを選びます。
+
+色の付いた図形を重ねて字を描くカラーフォント（COLR 形式。Noto Color Emoji の COLRv1 版など）の字は、PDF と閲覧用 PDF にカラーで描きます。
+ベクトルで描けない塗り（半透明の色や円周方向のグラデーションなど）を持つ字は、その字の全体を画像にして描きます。
+字ごとの画像を収めた絵文字のフォント（CBDT 形式や sbix 形式。通常版の Noto Color Emoji など）の字は、フォントの画像をそのまま置きます。
+どの場合も、検索やコピーには原稿の文字を使います。
+SVG 形式のカラーフォントの字は、今はカラーで描かず、通常の字として描きます。
+
+字の後に U+FE0E（異体字セレクタの一つ）を付けた字（U+2764 U+FE0E など）は、単色の文字として描くことを求めています。
+条件 [code: emoji] はこの字に一致しないので、[code: ja] と [code: latin] のフォントか、[code: U+2764] のような [code: unicode-fonts] の条件で当てたフォントで組みます。
+組んだフォントにその字の単色の字形があれば、その字形で描きます。
+カラーの字形しか持たないフォントでは、字が消えないようにカラーで描き、お知らせ（G08139）で知らせます。
 
 ### フォントをプロジェクトの中に置く理由
 
@@ -173,7 +188,7 @@ HTML と EPUB は、既定ではフォントのファイルを同梱しません
 [code: fonts = "embed"] で同梱した HTML と EPUB を公開すると、フォントも配ることになります。
 フォントのライセンスが、この使い方を許しているかを確かめてください。
 同梱するフォントには、そのライセンスの文書を添えます。
-フォントの役割の [code: ja-license] と [code: latin-license] に、[code: ja] と [code: latin] のフォントのライセンスの文書のパスを書くと、Golem はフォントの隣の [code: fonts/] にその文書を写します。
+フォントの役割の [code: ja-license]、[code: latin-license]、[code: ipa-license] に、[code: ja]、[code: latin]、[code: ipa] のフォントのライセンスの文書のパスを書くと、Golem はフォントの隣の [code: fonts/] にその文書を写します。
 
 ```toml
 [fonts.body]
@@ -182,7 +197,7 @@ ja-license = "fonts/LICENSE-NotoSerifJP.txt"
 ```
 
 同梱するフォントにライセンスの文書を書かないと G03282、書いた文書のファイルがないと G03283 になります。
-どちらも [code: --profile dev] では警告で、その文書なしで書き、[code: --profile prod] ではエラーで、その出力を書きません。
+どちらもプロファイルによらずエラーで、その出力を書きません。
 配る出力に、ライセンスの文書が欠けないようにするためです。
 [code: golem new] で作ったプロジェクトの [code: style.toml] には、取ってきたフォントのライセンスの文書がはじめから書いてあります。
 このマニュアルで使っているフォントは、どれも SIL Open Font License 1.1 で配布されていて、文書への埋め込みと、ほかのソフトウェアと一緒に配ることを許しています [cite ofl][note: SIL Open Font License 1.1。[code: https://openfontlicense.org/]]。
@@ -333,7 +348,7 @@ InDesign の段落スタイルと文字スタイルに当たり、ほかのス�
 - 文字の送りの四つのキーと、OpenType の機能の [code: features] も書けます。
 - [code: based-on]：引き継ぐ段落スタイルです。省くと [code: body] を引き継ぎます。
 
-はじめから定義されている段落スタイルは、[code: body]（本文）、[code: verse]（韻文）、[code: caption]（図のキャプション）、[code: sidenote]（傍注の本文）、[code: table]（表のセル）、[code: code]（コードブロック）の六つです。
+はじめから定義されている段落スタイルは、[code: body]（本文）、[code: verse]（韻文）、[code: caption]（図のキャプション）、[code: sidenote]（傍注の本文）、[code: table]（表のセル）、[code: code]（コードブロック）、[code: display-math]（ディスプレイ数式）の七つです。
 段落スタイルを付けない段落は [code: body] で組みます。
 
 [code: caption]、[code: sidenote]、[code: table] は、[code: body] の字下げを引き継ぎません。
@@ -355,6 +370,9 @@ PDF の格子モードでは、表の行がセルの全体を収める最も少�
 本文の字下げやアキ量のセットがコードに及ばないようにするためです。
 背景か枠のあるコードブロックの直後の行に、背景に届くルビか圏点があれば、そのあいだに空きの行を一行入れて、読みと圏点が網に重ならないようにします。
 原稿で [code: @style code] とは書けず、コードは [code: ```] か [code: @listing] で書きます（「[ref-title code-blocks]」、[ref-page code-blocks] ページ）。
+
+[code: display-math] も [code: body] を引き継がず、書けるキーは [code: space-before]、[code: space-after]、[code: space-between]、[code: align]（[code: "left"]、[code: "center"]、[code: "right"]）、[code: size] の五つだけです（G08804）。
+既定の揃えは [code: "center"] です。
 
 [code: rule-before] と [code: rule-after] には、脚注の区切り線と同じキーの表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
 InDesign の段落境界線に当たり、節の区切りの罫線に使います。
@@ -433,7 +451,7 @@ Golem は、出力はそのままにして、その段落スタイルについ�
 line-number-interval = 5
 ```
 
-[code: @style verse] の段落で、空でない原稿行を1から数え、5の倍数の行の先頭に番号と空白を付けます。
+[code: @style :verse] の段落で、空でない原稿行を1から数え、5の倍数の行の先頭に番号と空白を付けます。
 長い原稿行が組版で折り返しても、続きの行には番号を重ねて付けません。
 空白だけの行は数えず、次の段落では1から数え直します。
 PDF、HTML、EPUB、プレーンテキストに同じ番号が付きます。
@@ -465,7 +483,7 @@ keep-with-next = "more"
 単位やアキ量の組み込み名は、名前に使えません。
 宣言の順番は自由で、行数の式には足し算を使えます。
 行数は 0 から 2147483647 までです。
-原稿の [code: @style-def paragraph letter indent=indent] でも、同じ宣言を参照できます。
+原稿の [code: @style-def paragraph :letter indent=indent] でも、同じ宣言を参照できます。
 長さの [code: zw] は、値を使う欄の文字の大きさで決まります。
 
 ## 行揃えと段落の前後のアキ
@@ -775,10 +793,10 @@ CSS では内側の要素の値が外側の値を置き換えるので、文字�
 上付きと下付きの文字[index reading=うわつき: 上付き][index reading=したつき: 下付き]は、はじめから定義されている文字スタイル [code: superscript] と [code: subscript] で組みます。
 
 ```
-1m[style superscript: 2]、H[style subscript: 2]O
+1m[style :superscript: 2]、H[style :subscript: 2]O
 ```
 
-これは「1m[style superscript: 2]、H[style subscript: 2]O」のように組まれます。
+これは「1m[style :superscript: 2]、H[style :subscript: 2]O」のように組まれます。
 
 文字スタイルの [code: position] に [code: "superscript"] か [code: "subscript"] を書けば、ほかの名前の文字スタイルでも同じになります。
 InDesign の文字パネルの「位置」の上付き文字と下付き文字に当たります。
@@ -821,7 +839,7 @@ weight = "0.08zw"
 offset = "0.05zw"
 ```
 
-この設定で、[style emphasis-line: 下線を引いた字]、[style deleted: 打ち消した字]、[style wavy: 波線の下線] のように組まれます。
+この設定で、[style :emphasis-line: 下線を引いた字]、[style :deleted: 打ち消した字]、[style :wavy: 波線の下線] のように組まれます。
 
 表のキーは、罫線の表と同じ [code: weight]、[code: style]、[code: dash]、[code: gap]、[code: color] と、線の位置をずらす [code: offset] です。
 [code: weight] の既定は [code: "0.05zw"] で、[code: zw] は線を引く文字の大きさを一字とします。
@@ -852,11 +870,11 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 ファイルの中で定義したスタイルは、そのファイルにだけ適用されます。
 
 ```
-@style-def paragraph letter indent=2zw first-line-indent=0zw
-@style-def character sender font=heading
+@style-def paragraph :letter indent=2zw first-line-indent=0zw
+@style-def character :sender font=:heading
 
-@style letter
-拝啓[style sender: 浅川]殿
+@style :letter
+拝啓[style :sender: 浅川]殿
 ```
 
 最初の語は種類で、[code: paragraph]（段落スタイル）か [code: character]（文字スタイル）です。
@@ -866,7 +884,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 一つのスタイルは一行で定義します。
 
 [code: style.toml] にある名前を書くと、そのファイルの中でだけ、書いたキーが置き換わります。
-たとえば [code: @style-def paragraph body indent=1zw] は、その章の本文の字下げだけを変えます。
+たとえば [code: @style-def paragraph :body indent=1zw] は、その章の本文の字下げだけを変えます。
 [code: body] を引き継ぐ段落スタイルの字下げも、その章の中では一緒に変わります。
 置き換えたときは、お知らせ G02062 で知らせます。
 
@@ -874,7 +892,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 前に置けるのは、コメントと空行だけです。
 [code: @import] で取り込んだファイルの [code: @style-def] は、取り込んだ側では使えません。
 
-@style example
+@style :example
 :::
 この段落には、この章のファイルの先頭で定義した段落スタイル [code: example] を付けています。
 
@@ -886,7 +904,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 一つの段落だけ段落スタイルのキーを変えるときは、[code: @style] の名前の後に [code: キー=値] を並べます。
 
 ```
-@style quote indent=4zw space-before=1
+@style :quote indent=4zw space-before=1
 この段落だけ、字下げを四字にし、前を一行空けます。
 ```
 
@@ -898,7 +916,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 その段落は、[code: @style-def paragraph 名前 based-on=quote indent=4zw space-before=1] と定義した名前の無い段落スタイルで組みます。
 [code: @style] の本体に複数の段落や表を置いたときは、そのすべてに同じキーが当たります。
 名前と、キーと値がすべて等しい段落は同じ段落スタイルとして扱うので、続けば [code: space-between] で空きます。
-[code: @style quote] の段落と [code: @style quote indent=4zw] の段落は、別の段落スタイルです。
+[code: @style :quote] の段落と [code: @style :quote indent=4zw] の段落は、別の段落スタイルです。
 
 次の段落の段落スタイルは、名前の段落スタイルの [code: next-style] で決まります。
 [code: next-style=…] を書くと、次の段落はその段落スタイルになります。
@@ -907,7 +925,7 @@ HTML と EPUB では、段落に [code: ps-quote] に加えて [code: pso-1] の
 番号は、名前の無い段落スタイルが本の文書の順で最初に出た順に、1 から振ります。
 プレーンテキストの出力は、上書きの無い段落と同じです。
 
-名前を書かずに [code: @style indent=4zw] と書くと、エラー（G02047）になります。
+名前を書かずに [code: @style indent=4zw] と書くと、エラー（G02161）になります。
 
 @label regex-styles
 ## 正規表現スタイル
@@ -941,7 +959,6 @@ regex-styles = [
 後方参照、[code: \\p{Han}] のような文字体系の指定、長さの決まらない後読み、InDesign の [code: ~] で始まる記号は使えず、エラー（G03015）になります。
 和文の文字の範囲は [code: \[\\x{4E00}-\\x{9FFF}\]] のように符号位置で書きます。
 縦中横と [code: \[number-text ...\]] の数は一字として扱うので、[code: \[0-9\]+] はその中の数字には一致しません。
-[code: ##10##] の数も同じです。
 
 正規表現スタイルは、一致した文字を決まった字数の幅の箱に収めることもできます。
 組か文字スタイルに [code: box] を書くと、[code: "fit"] は行の方向に、[code: "tcy"] は縦組みで横に並べて、[code: box-width] の字数（既定は 1）に収めます。
@@ -969,13 +986,13 @@ HTML と EPUB では、箱は元の文字を入れた [code: span] になり、�
 一つの章でだけ使う正規表現スタイルは、[code: @style-def regex] で書けます。
 
 ```
-@style-def regex body pattern="\\d+" style=bold
+@style-def regex :body pattern="\\d+" style=:bold
 ```
 
 二つ目の語が組を足す段落スタイルの名前で、一行が一つの組です。
 文字列の中では [code: \\] を [code: \\\\] と書きます。
 
-@style regex-example
+@style :regex-example
 :::
 この段落には、数字だけを太字にする正規表現スタイルを、この章のファイルの先頭で付けています。
 
@@ -1076,6 +1093,8 @@ HTML と EPUB では、背景と枠と角の丸みを、[code: h1] から [code:
 [code: running-head] と [code: folio] には、それぞれ [code: character-style] で文字スタイルを指定できます。
 指定すれば、柱やノンブルをその文字スタイルの書体、文字の大きさ、色で組みます。
 書かなければ、本文の書体と版面の文字の大きさで組みます。
+字と字のあいだの空き（和文と欧文のあいだの空きなど）は、段落スタイル [code: body] のアキ量のセット（「[ref-title aki-sets]」、[ref-page aki-sets] ページ）のとおりに入れます。
+そのため、本文で「第 1 章」と組む章の番号は、柱でも同じ空きで組みます。
 このマニュアルのように、柱を天の小口側に、ノンブルを地の小口側に置くのが普通です。
 
 柱の内容には、次の値を書けます。
@@ -1347,7 +1366,7 @@ HTML と EPUB では、[code: @frame] の段落をその位置の囲みとして
 ただし、フレームの中の図版は、図番号もキャプションも持たず、[code: width] や [code: wrap] などの配置の引数も使えません。
 
 ```
-@frame photo
+@frame :photo
   @figure images/photo.jpg alt="証明写真"
 ```
 
@@ -1442,7 +1461,7 @@ line-style = "rule"
 [code: unit] と [code: x-from] も、[code: \[paths.名前\]] と同じく書けます。
 
 ```gm
-@style rule
+@style :rule
 @path d="M 20 40 L 190 40" unit=mm
 ```
 
@@ -1456,7 +1475,8 @@ line-style = "rule"
 見開きの本では、のどを越える枠も、のどを越えた行と同じく反対のページに続けて描きます。
 
 パスの線と塗りは PDF にだけ描きます。
-閉じたパスをグラデーションで塗るには、[code: style.toml] の [code: \[gradients.名前\]] か原稿の先頭の [code: @style-def gradient] で定義し、パスに [code: fill="gradient:名前"] を書きます。
+閉じたパスに使うグラデーションは、[code: style.toml] の [code: \[gradients.名前\]] か原稿の先頭の [code: @style-def gradient] で定義します。
+パスでは [code: fill=\[= PathFill.Gradient(:sunset)\]] のように、グラデーション名を Symbol で指定します。
 線と塗りの指定がどちらもないと、マスターページのパスは G03313、原稿のパスは G02322 で知らせます。
 
 @label notes-style
@@ -1781,6 +1801,7 @@ JLReq は、日本語の組版の規格 JIS X 4051 [cite jisx4051] と、組版�
 - [code: kinsoku]：禁則[index reading=きんそく: 禁則]の強さです。[code: "strict"]（既定）は、小書きの仮名（ぁ、っ、ゃ など）と長音記号も行頭に置きません。[code: "loose"] は、それらの行頭を許します。
 - [code: kinsoku-set]：禁則に足し引きする字の集合の名前です。書籍ごとに行頭に置きたくない記号を足したり、一部の段落だけで禁則を緩めたりするときに使います。
 - [code: hanging-punctuation]：[code: true] にすると、行末の句読点を版面の外に出すことを許します（ぶら下げ組[index reading=ぶらさげぐみ: ぶら下げ組]）。このマニュアルはぶら下げ組で組んでいます。背景か枠で囲んだ段落では、句読点をぶら下げません。
+- [code: nested-kagi]：[code: "short"] にすると、PDF で、かぎ括弧の中のかぎ括弧（[code: 「彼は『海』と言った」] の [code: 『』]）を、画の短い字形（小かぎ[index reading=こかぎ: 小かぎ]）で組みます。既定の [code: "normal"] では、すべてのかぎ括弧をフォントの既定の字形で組みます。小かぎを持つのは、名前に Pr6N などを含む Adobe-Japan1 の OpenType のフォントです。小かぎを持たないフォントでは、普通の字形で組み、かぎ括弧の一つずつに警告（G08138）を出します。HTML、EPUB、プレーンテキストのかぎ括弧は変わりません。
 - [code: tolerance]、[code: pretolerance]、[code: emergency-stretch]：欧文の段落を行に分けるときの、語間の伸び縮みの許容度です。既定値は [tex] と同じ 200、100、0 です。どうしても行に分けられないときは、行が版面からはみ出します。はみ出した行は、[code: golem build] が警告（G07105）で、[code: golem preflight] が警告（G07105 と G09013）で知らせます。
 
 書籍ごとに禁則を足し引きするときは、[code: \[kinsoku-sets.名前\]] に集合を定義し、[code: \[composition\]] の [code: kinsoku-set] で選びます（キーは付録C）。
@@ -1823,7 +1844,7 @@ overhang-onto = "kana"
   読みの字のあいだの空きは、[code: reading-style] の文字スタイルの [code: tracking] で決めます。[code: reading-style] が無いか、その文字スタイルが [code: tracking] を書かなければ、段落の [code: tracking] があっても読みの中には空きを足しません。
 - [code: base-tracking]：親文字の隣り合う字のあいだに足す空きです。[code: tracking] と同じく、字の大きさの 1/1000 を単位に、-1000 から 10000 までの整数で書きます。既定は 0 です。モノルビでは、区切りをまたいで隣り合う字のあいだにも足します。最後の字の後ろには足しません。
 
-縦組みの本で [code: ##10##] や [code: \[number-text ...\]] の数をどう組むかは、[code: \[numbers\]] の [code: vertical] で決めます。
+縦組みの本で [code: \[number-text ...\]] の数をどう組むかは、[code: \[numbers\]] の [code: vertical] で決めます。
 [code: "kanji"]（十、百二十）、[code: "kanji-digits"]（一〇、一二〇）、[code: "tcy"]（縦中横の算用数字）から選べます。
 [code: "auto"] は 2 桁までの数を縦中横に、それより大きい数を位取りをする漢数字（百二十）にします。
 [code: "auto-digits"] は 2 桁までの数を縦中横に、それより大きい数を一字ずつの漢数字（二〇二六）にします。

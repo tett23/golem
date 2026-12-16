@@ -7,6 +7,7 @@ InDesign の書き出しと違い、形式ごとの設定を書き出すたび�
 設定はすべて [code: manifest.toml] と [code: style.toml] に書いてあり、同じコマンドで同じ設定から四つの形式を作ります。
 入稿用のトンボのように、同じ原稿から作り分けたいものだけを、コマンドのオプションで選びます。
 PDF は、入稿用の PDF のほかに、同じ組版から画面で読むための PDF も作れます（「[ref-title pdf-screen]」、[ref-page pdf-screen] ページ）。
+Web やブログで表示するための Markdown も、指定すれば作れます（「[ref-title markdown-output]」、[ref-page markdown-output] ページ）。
 
 四つの形式は、見た目までは同じになりません。
 本文、見出し、注、図版といった中身はどの形式でも同じで、ページ番号や柱のようにページがあって初めて決まるものは、形式ごとに表し方が変わります[note: 仕様書の「成果物」の節の「媒体契約」。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
@@ -38,6 +39,29 @@ SVG の図版は、sRGB の色のまま描きます。
 [code: \[figures\]] の [code: color] で単色図版の色を指定した場合は、スウォッチの CMYK の値をそのまま使います。
 印刷用の色への変換は、印刷所の出力機（RIP）に任せる形です。
 印刷所が CMYK の画像での入稿を求めているときは、画像を前もって CMYK に変換しておいてください。
+
+@label color-glyphs
+### 絵文字を入稿の形にする
+
+カラーの絵文字のフォントで組んだ絵文字は、印刷用 PDF でも、フォントが持つ sRGB の色と透明のまま描きます。
+印刷所によっては、RGB の色や透明を含む PDF を受け付けません。
+そうした印刷所に入稿するときは、[code: manifest.toml] の [code: \[targets.pdf\]] に [code: color-glyphs = "flatten"] を書きます。
+
+```toml
+[targets.pdf]
+color-glyphs = "flatten"
+```
+
+[code: flatten] にすると、絵文字の色を CMYK にし、透明を無くして描きます。
+画像の絵文字は、透明だった部分に下の地の色を塗り込めた CMYK の画像になります。
+地は、絵文字の下の段落の背景やコードの背景の色で、何も無ければ紙の白です。
+絵文字が背景の端にかかる場合、図版、グラデーション、ほかの字に重なる場合、トンボの線に重なる場合は、地の色を一つに決められないので、エラー（G08140〜G08142）になり、PDF を書きません。
+色の変換は、ICC プロファイルを使わない固定の式なので、色が大事な絵文字は校正刷りで確かめてください。
+既定の [code: "keep"] は、今までどおり sRGB の色と透明のまま描きます。
+画面で読む PDF では、この設定は書けません。
+
+横組みの絵文字は、[code: color-glyphs] によらず、幅も絵も 1 字（1 em）に収めます。
+フォントによっては絵文字の幅が 1 字より広いので、そのままでは行の字数がそろわないからです。
 
 ### 図版を網点にする
 
@@ -337,7 +361,7 @@ $ golem preflight --rules ../printer.toml
 [code: --rules] のパスは、コマンドを実行したフォルダからの相対パスか、絶対パスで書きます。
 [code: --marks japanese] も、いっしょに付けられます。
 同じ本を別の印刷所に出すときは、[code: --rules] だけを替えれば済みます。
-設定のファイルに誤りがあると、原因に応じて G09001、G09100〜G09104 のエラーになり、PDF を組まずに終わります。
+設定のファイルに誤りがあると、原因に応じて G09001、G09100〜G09106 のエラーになり、PDF を組まずに終わります。
 設定に [code: name] を書くと、要約の行の「設定」にその名前が出ます。
 
 @label pdf-screen
@@ -491,11 +515,36 @@ fonts = "embed"
 同梱する出力は、フォントのファイルがなければ、[code: --profile dev] ではそのフォントを除いて書き、G03010 の警告を出します。
 [code: --profile prod] ではエラーになり、書きません。
 
-同梱する出力は、フォントの役割の [code: ja-license] と [code: latin-license] に書いたライセンスの文書を、フォントの隣の [code: fonts/] に写します（「[ref-title fonts]」、[ref-page fonts] ページ）。
-ライセンスの文書を書いていないか、書いたファイルがなければ、G03282 か G03283 になり、[code: --profile dev] では警告で、[code: --profile prod] ではエラーです。
+同梱する出力は、フォントの役割の [code: ja-license]、[code: latin-license]、[code: ipa-license] に書いたライセンスの文書を、フォントの隣の [code: fonts/] に写します（「[ref-title fonts]」、[ref-page fonts] ページ）。
+ライセンスの文書を書いていないか、書いたファイルがなければ、G03282 か G03283 のエラーになり、その出力を書きません。
 EPUB は、写した文書を [code: package.opf] の manifest に挙げ、拡張子が [code: .md] なら [code: text/markdown]、ほかは [code: text/plain] とします。
 フォントとライセンスの文書が [code: fonts/] の同じ名前になり、中身が違えば、エラー（G03284）になり、その出力を書きません。
 中身が同じなら、一つだけ写します。
+
+PDF にだけ埋め込めるフォントを HTML にも指定したいときは、[code: style.toml] でフォントの役割に許可と代替先を書きます。
+日本語のフォントには [code: ja-embedding]、欧文のフォントには [code: latin-embedding] を使います。
+次の例では、本文は PDF では [code: PrintBody.otf]、HTML では [code: WebBody.otf] で表示されます。
+
+```toml
+[fonts.body]
+latin = "fonts/PrintBody.otf"
+
+[fonts.body.latin-embedding]
+allow = ["pdf"]
+
+[fonts.body.latin-embedding.fallback]
+html = ["web-body"]
+
+[fonts.web-body]
+latin = "fonts/WebBody.otf"
+latin-license = "fonts/LICENSE-WebBody.txt"
+
+[fonts.web-body.latin-embedding]
+allow = ["html"]
+```
+
+原稿に [code: \[font-fallback html=:web-body: 本文\]] と書くと、その範囲だけ HTML の代替先を先に試します。
+許可の条件を満たす代替先が見つからなければ、G08124 のエラーになります。
 
 ## EPUB
 
@@ -550,6 +599,26 @@ $ golem build --target text
 ルビは「組版（くみはん）」のように親文字の後に括弧で書き、注は章の終わりにまとめます。
 索引は出力しません。
 
+@label markdown-output
+## Markdown
+
+```sh
+$ golem build --target markdown
+```
+
+Markdown は、Web やブログ、GitHub で文章を表示するための形式です。
+[code: build/markdown/] に、原稿のファイルごとに GitHub Flavored Markdown のファイルを、原稿と同じ相対パスで拡張子を [code: .md] に替えて書きます。
+図版の画像は、HTML と同じ画像を同じ相対パスで写します。
+
+Markdown に無いルビ、圏点、言語の指定は、Markdown の中に HTML の要素で書きます。
+そのため、HTML を受け付けない表示先では、タグが文字のまま見えることがあります。
+注は、注を置いたファイルの終わりに、GitHub Flavored Markdown の脚注として書きます。
+相互参照と目次の項目は、参照先の見出しを持つファイルへのリンクになります。
+索引とページの指定は出力しません。
+
+[code: manifest.toml] に [code: \[targets.markdown\]] を書けば、[code: --target] を省いた [code: golem build] でも Markdown を作ります。
+書かなければ、[code: --target markdown] を指定したときだけ作ります。
+
 ## 図形だけを SVG にする
 
 原稿に書いたパスや Emet の図版は、[code: golem svg] で一枚の SVG に書き出せます。
@@ -572,6 +641,20 @@ golem svg art.emet --entry tide \
 ```
 
 [code: -o] を省くと SVG は標準出力に出ます。
+
+## 原稿の図版を個別の SVG にする
+
+[code: @figure] の本体で呼び出した Emet の図を取り出すには、[code: manifest.toml] を渡します。
+一枚だけを書き出すときは、[code: --figure] に [code: @label] で付けたラベルを書きます。
+すべてを書き出すときは、[code: --figures] と [code: --out-dir] を使います。
+
+```sh
+golem svg manifest.toml --figure meridian -o meridian.svg
+golem svg manifest.toml --figures --out-dir build/svg
+```
+
+一括出力のファイル名にはラベルを使います。
+ラベルがない図版は、対象の図版のうち何番目かに応じて [code: figure-0001.svg] のような名前になります。
 
 @label same-output
 ## 同じ原稿から同じ出力

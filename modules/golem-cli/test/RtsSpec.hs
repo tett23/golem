@@ -1,11 +1,9 @@
-{- | The runtime of the golem executable: the threaded RTS on every
-processor, so that the PDF pipeline's parallel composition (golem-driver
-ADR 0002) runs on several OS threads, with a 64 MB allocation area, so
-that the collections of the youngest generation are few (docs/adr/0249).
--}
+-- | The native executable's startup settings (root ADR 0590).
 module RtsSpec (rtsTests) where
 
+import Control.Monad (forM_)
 import Data.List (isInfixOf, isPrefixOf)
+import GHC.Conc (getNumProcessors)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode, readProcessWithExitCode)
@@ -16,26 +14,37 @@ rtsTests :: TestTree
 rtsTests =
   testGroup
     "the runtime of golem"
-    [ testCase "I2: golem is linked with the threaded RTS, -N and -A64m (docs/adr/0249)" $ do
-        (code, out, _) <- readProcessWithExitCode "golem" ["+RTS", "--info", "-RTS"] ""
-        let ws = maybe [] words (infoValue "Flag -with-rtsopts" out)
-        (code, rtsWay `isInfixOf` out, filter (`elem` ws) ["-N", "-A64m"])
-          @?= (ExitSuccess, True, ["-N", "-A64m"]),
+    [ testCase "root ADR 0590 I1: lsp, check and --version set the small startup profile" $ do
+        processors <- getNumProcessors
+        let expected = [if processors == 1 then "-N1" else "-N2", "-A64m"]
+        forM_ ["lsp", "check", "--version"] $ \command -> do
+          assertSettings [command, "+RTS", "--info", "-RTS"] expected
+          assertSettings ["+RTS", "--info", "-RTS", command] expected,
+      testCase "root ADR 0590 I2: build and unrecognized commands set the threaded build profile" $
+        forM_ [[], ["build"], ["unknown"], ["+RTS", "lsp", "-RTS"]] $ \args ->
+          assertSettings (["+RTS", "--info", "-RTS"] <> args) ["-N", "-A64m"],
       -- GHCRTS comes after -with-rtsopts, so the check of the environment
       -- can change the number of capabilities (docs/adr/0050)
-      testCase "I3: GHCRTS=-N1 runs golem on one capability" $ usingN "-N1" >>= assertBool "using -N1",
-      testCase "I3: GHCRTS=-N2 runs golem on two capabilities" $ usingN "-N2" >>= assertBool "using -N2",
+      testCase "root ADR 0590 I3: GHCRTS=-N1 overrides the small startup profile" $
+        usingN "-N1" [] "-N1",
+      testCase "root ADR 0590 I3: command-line -N4 overrides GHCRTS=-N1" $
+        usingN "-N1" ["-N4"] "-N4",
       -- golem is not linked with -rtsopts: the options of the collector
       -- cannot be changed from outside (docs/adr/0050, docs/adr/0249)
-      testCase "I4: +RTS -A4m is refused, golem is not linked with -rtsopts" $ do
-        (code, _, err) <- readProcessWithExitCode "golem" ["+RTS", "-A4m", "-RTS", "--version"] ""
+      testCase "root ADR 0590 I3: +RTS -A8m is refused" $ do
+        (code, _, err) <- readProcessWithExitCode "golem" ["check", "+RTS", "-A8m", "-RTS"] ""
         (code, "Most RTS options are disabled" `isInfixOf` err) @?= (ExitFailure 1, True)
     ]
   where
-    usingN n = do
-      env <- filter ((/= "GHCRTS") . fst) <$> getEnvironment
-      (_, _, err) <- readCreateProcessWithExitCode (proc "golem" ["+RTS", "-s", "-RTS", "--version"]) {env = Just (("GHCRTS", n) : env)} ""
-      pure (("using " <> n <> ")") `isInfixOf` err)
+    cleanEnv = filter ((/= "GHCRTS") . fst) <$> getEnvironment
+    assertSettings args expected = do
+      clean <- cleanEnv
+      (code, out, _) <- readCreateProcessWithExitCode (proc "golem" args) {env = Just clean} ""
+      assertEqual (show args) (ExitSuccess, True, Just expected) (code, rtsWay `isInfixOf` out, words <$> infoValue "Flag -with-rtsopts" out)
+    usingN inherited cli expected = do
+      clean <- cleanEnv
+      (code, _, err) <- readCreateProcessWithExitCode (proc "golem" (["--version", "+RTS", "-s"] <> cli <> ["-RTS"])) {env = Just (("GHCRTS", inherited) : clean)} ""
+      assertEqual err (ExitSuccess, True) (code, ("using " <> expected <> ")") `isInfixOf` err)
     rtsWay = "(\"RTS way\", \"rts_thr\")"
 
 {- | The value of a field of @+RTS --info@, whose lines are

@@ -17,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Path (..), Point, Segment (..), SubPath (..), segmentEnd)
 import Golem.Length (Sp (..), Unit, toSp)
+import Golem.Project.Manifest (FailureCause (..), failAtCause)
 import Golem.Project.Style.Read (validStyleName)
 import Toml.Schema
 import Toml.Schema.Matcher (inIndex, inKey)
@@ -38,7 +39,7 @@ data AnchorSpec = AnchorSpec
 readAnchors :: Value' l -> Matcher l (Map Text AnchorSpec)
 readAnchors = \case
   Table' _ (MkTable entries) -> Map.traverseWithKey readNamed entries
-  v -> failAt (valueAnn v) "anchors にはアンカーポイントの表を書きます"
+  v -> failAtCause (valueAnn v) WrongType "anchors にはアンカーポイントの表を書きます"
   where
     readNamed name (pos, value) =
       inKey name $
@@ -51,16 +52,20 @@ readAnchors = \case
     readSpec v = AnchorSpec <$> indices v <*> pure [] <*> pure Nothing <*> pure Nothing
     indices = pair "アンカーポイントには部分パス番号と節点番号の配列を書きます" integer
     displacement = pair "ハンドルには dx と dy の数の配列を書きます" number
+    -- an array of another length is written in a wrong form (G03006), any other value and a
+    -- component of a wrong type are G03142, a number that is not finite G03143 (root ADR 0547)
     pair message readComponent = \case
       List' _ [x, y] -> (,) <$> inIndex 0 (readComponent x) <*> inIndex 1 (readComponent y)
-      v -> failAt (valueAnn v) message
+      v@List' {} -> failAt (valueAnn v) message
+      v -> failAtCause (valueAnn v) WrongType message
     integer = \case
       Integer' _ n -> pure n
-      v -> failAt (valueAnn v) "アンカーポイントの番号には整数を書きます"
+      v -> failAtCause (valueAnn v) WrongType "アンカーポイントの番号には整数を書きます"
     number = \case
       Integer' _ n -> pure (fromInteger n)
       Double' _ n | not (isNaN n || isInfinite n) -> pure (toRational n)
-      v -> failAt (valueAnn v) "ハンドルの座標には有限の数を書きます"
+      v@Double' {} -> failAtCause (valueAnn v) OutOfRange "ハンドルの座標には有限の数を書きます"
+      v -> failAtCause (valueAnn v) WrongType "ハンドルの座標には有限の数を書きます"
 
 data SubpathNodes = SubpathNodes
   { nodes :: !(Map Integer (Point, Displacement)),
@@ -115,7 +120,8 @@ applyAnchors unit path@(Path subpaths) originals specs =
               Just (point, orig) -> Right (name, pos, point, orig, spec)
 
     checkControl (sub, node, direction) requests =
-      let issue name = AnchorIssue name [ScopeKey (directionKey direction)] "G03006"
+      -- no segment in the direction G03167, a handle out of the range G03143, two handles G03168 (root ADR 0547)
+      let issue code name = AnchorIssue name [ScopeKey (directionKey direction)] code
           adjacent info =
             implicitReturn info || case direction of
               Incoming -> node > 1
@@ -123,12 +129,12 @@ applyAnchors unit path@(Path subpaths) originals specs =
        in case requests of
             [(name, (x, y), (dx, dy))]
               | not (maybe False adjacent (Map.lookup sub indexed)) ->
-                  Left [issue name "この方向にパスの区間がないため、ハンドルを指定できません"]
+                  Left [issue "G03167" name "この方向にパスの区間がないため、ハンドルを指定できません"]
               | let point = (toSp unit (x + dx), toSp unit (y + dy)),
                 all inRange [toSp unit dx, toSp unit dy, fst point, snd point] ->
                   Right point
-              | otherwise -> Left [issue name "ハンドルの変位か制御点の座標が範囲外です"]
-            _ -> Left [issue name "同じ節点の同じ方向にハンドルを複数指定できません" | (name, _, _) <- requests]
+              | otherwise -> Left [issue "G03143" name "ハンドルの変位か制御点の座標が範囲外です"]
+            _ -> Left [issue "G03168" name "同じ節点の同じ方向にハンドルを複数指定できません" | (name, _, _) <- requests]
 
     inRange (Sp n) = n >= toInteger (minBound :: Int64) && n <= toInteger (maxBound :: Int64)
 

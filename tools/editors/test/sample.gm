@@ -9,13 +9,11 @@
 %%<- entity.name.tag.golem
 %%<~--- entity.name.tag.golem
 %%             ^ constant.numeric.golem
-# Title of edition [= edition] ##3##
+# Title of edition [= edition]
 %%<- keyword.control.heading.golem
 %%^^^^^ markup.heading.golem
 %%                 ^^ keyword.control.expression.golem
 %%                    ^^^^^^^ variable.other.golem
-%%                             ^^ keyword.operator.number.golem
-%%                               ^ constant.numeric.golem
 #### Four
 %%<---- keyword.control.heading.golem
 %%   ^^^^ markup.heading.golem
@@ -68,9 +66,7 @@ Plain text with \[ an escape, [ruby kanji: reading] and [note alt="x": a | b].
 %%     ^^ entity.name.function.golem
 |:--|--:|
 %%<~--- keyword.operator.table.golem
-| ##1## | x |
-%%^^ keyword.operator.number.golem
-%%  ^ constant.numeric.golem
+| 1 | x |
 
 ```toml numbers=true
 %%<--- keyword.control.fence.golem

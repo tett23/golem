@@ -222,6 +222,7 @@ step env st f rest = case f of
           | otherwise = checkNoBreak (placeFlow env (placeBlank env (needBefore env stB (f : rest)) f rest) f rest)
         deferred = case f of
           FFigure i _ _ _ -> any (\case FFigure j _ _ _ -> i == j; _ -> False) (sDeferred st1)
+          FSplitFigure {} -> f `elem` sDeferred st1
           -- the flow after a turned figure is never on its page
           FPageFigure {} -> True
           FSpreadFigure {} -> True
@@ -313,6 +314,7 @@ page now ('place', golem-layout ADR 0015, golem-driver ADR 0034).
 waitsBehind :: St -> Flow -> Bool
 waitsBehind st = \case
   FFigure {} -> not (null (sDeferred st))
+  FSplitFigure {} -> not (null (sDeferred st))
   FPageFigure {} -> not (null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0)
   FSpreadFigure {} -> not (null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 && even (sPage st))
   _ -> False
@@ -545,6 +547,10 @@ place env st f rest = case f of
         st2 = if headingNeed env st1 n ls <= free env st1 || isEmpty st1 then st1 else nextColumn env st1
      in putBlock env st2 n ls
   -- figures keep the order written: after a figure sent on, the next ones wait too (golem-layout ADR 0015)
+  -- a split figure waits whole; placed, its parts follow its first with nothing between (root ADR 0623)
+  FSplitFigure _
+    | not (null (sDeferred st)) -> st {sDeferred = sDeferred st <> [f]}
+    | otherwise -> placeDeferred env st [f]
   FFigure i n labels marks
     | not (null (sDeferred st)) -> st {sDeferred = sDeferred st <> [f]}
     | otherwise -> case spotOf env st i n of

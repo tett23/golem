@@ -57,7 +57,7 @@ LSP は、この関数で、評価し直すかどうかを決め、監視する�
 ### ドキュメント
 
 - [docs/markup.md](../markup.md) の「表」の節の例と引数の表を、位置引数のパスに書き換え、`src=` を廃止予定と書く。ブロックコマンドの一覧の `@table` の行も同じ。
-- [docs/diagnostics.md](../diagnostics.md) に G02129 と G02130 を足し、G02034 のメッセージと直し方を改める。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G02129 と G02130 を足し、G02034 のメッセージと直し方を改める。
 - 使い手のマニュアルの `@table src=` の説明と例（`manual/chapters/03-markup.gm` と `manual/appendices/a-markup.gm`）を、位置引数に書き換える。マニュアルの原稿が使う `@table` も位置引数にするので、マニュアルを組んでも G02129 は出ない。
 - [golem-eval ADR 0004](../golem-eval/adr/0004-tsv-tables.md) はコミット済みなので書き換えず、ステータスの行を「採択→`@table` のパスの書き方は docs/adr/0184」にし、この ADR へのリンクを付ける。
 

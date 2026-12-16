@@ -16,8 +16,9 @@ module Golem.Layout.Table
   )
 where
 
-import Data.Maybe (catMaybes, isJust)
-import Golem.Doc.IR (Alignment (..), ColumnWidth (..))
+import Data.List (elemIndex, sortOn)
+import Data.Maybe (catMaybes, isJust, listToMaybe)
+import Golem.Doc.IR (Alignment (..), CellSpan (..), ColumnWidth (..))
 import Golem.Layout.KnuthPlass
 
 {- | The minimum width of a cell (its widest piece between break
@@ -26,12 +27,20 @@ a pattern hyphen; an explicit hyphen is one, golem-layout ADR 0008; a
 piece that ends at a penalty holds its width, the wrap mark of a break of
 code that a line broken there ends with, golem-layout ADR 0034 and 0045,
 docs/adr ADR 0255)
-and its natural width (boxes and glue on one line).
+and its natural width (boxes and glue on one line; of the widest line
+between forced breaks, root ADR 0636).
 -}
 cellExtent :: [Item] -> (Sp, Sp)
-cellExtent items = (maximum (0 : segments), natural)
+cellExtent items = (maximum (0 : segments), maximum (0 : map naturalOf (forcedLines items)))
   where
-    natural = sum [w | Box w _ <- items] + sum [w | Glue w y _ _ _ <- items, y < filStretch]
+    -- the natural width of the widest line between forced breaks (root ADR 0636)
+    naturalOf xs = sum [w | Box w _ <- xs] + sum [w | Glue w y _ _ _ <- xs, y < filStretch]
+    forcedLines xs = case break forced xs of
+      (l, []) -> [l]
+      (l, _ : rest) -> l : forcedLines rest
+    forced = \case
+      Penalty _ p _ -> p <= negate infPenalty
+      _ -> False
     segments = go 0 Nothing items
     go acc _ [] = [acc]
     go acc prev (x : xs) = case x of
@@ -57,6 +66,8 @@ data TableError
   = ColumnsTooWide !Sp !Sp
   | WidthsTooWide !Sp !Sp
   | ColumnTooNarrow !Int !Sp !Sp
+  | -- | a region of joined cells wider than its columns, none of them auto: the body row of its first cell, from 0, Nothing for the header row (root ADR 0637), and its column, from 0 (G07163, root ADR 0636)
+    RegionTooNarrow !(Maybe Int) !Int
   deriving stock (Eq, Show)
 
 {- | Column widths from the width available and each column's (minimum,
@@ -145,59 +156,126 @@ data SetTable = SetTable
     stRows :: ![[SetCell]],
     -- | the height of the header row in grid lines
     stHeaderLines :: !Int,
-    stRowLines :: ![Int]
+    stRowLines :: ![Int],
+    -- | the spans of the cells, the header row first when there is one (root ADR 0636); [] when no cell is joined
+    stSpans :: ![[CellSpan]]
   }
   deriving stock (Eq, Show)
 
 {- | Lays out a table: the line breaking parameters, the measure, the gap
 between columns (one character of the cells), the specified widths of
-the columns (docs/adr/0262), the alignments, the items of the header
-cells and of each row's cells. Cells never protrude or hang into the gaps.
+the columns (docs/adr/0262), the alignments, the spans of the cells (root
+ADR 0636; [] when no cell is joined), the items of the header cells and of
+each row's cells. Cells never protrude or hang into the gaps.
+
+The widths of the columns are found from the cells of one column; then
+each region over two columns or more, the fewest columns first, then by
+its row and its column, widens its auto columns to its minimum width, the
+difference shared equally and the remainder 1sp at a time from the first
+(root ADR 0636). A region of no auto column too narrow is G07163; the
+columns widened past the width available are G07041. A region is set in
+the width of its columns and the gaps between them; a row is as high as
+its tallest cell of one row.
 -}
-layoutTable :: Params -> Sp -> Sp -> [ColumnWidth] -> [Alignment] -> [[Item]] -> [[[Item]]] -> Either [TableError] SetTable
-layoutTable params measure gap specs aligns header rows = do
+layoutTable :: Params -> Sp -> Sp -> [ColumnWidth] -> [Alignment] -> [[CellSpan]] -> [[Item]] -> [[[Item]]] -> Either [TableError] SetTable
+layoutTable params measure gap specs aligns spans header rows = do
   let ncols = maximum (0 : map length (header : rows))
+      grid = [header | not (null header)] <> rows
       cell r c = case drop c r of
         (x : _) -> x
         [] -> []
-      columns = [[cellExtent (cell r c) | r <- header : rows] | c <- [0 .. ncols - 1]]
+      spanAt r c = case drop r spans of
+        (row : _) -> case drop c row of
+          (s : _) -> s
+          [] -> CellOrigin 1 1
+        [] -> CellOrigin 1 1
+      -- the rows of the grid of the spans: the header row first when there is one
+      gridRows = zip [0 ..] grid
+      single r c = case spanAt r c of
+        CellOrigin 1 _ -> True
+        _ -> False
+      columns = [[cellExtent (cell row c) | (r, row) <- gridRows, single r c] | c <- [0 .. ncols - 1]]
       extents = [(maximum (0 : map fst col), maximum (0 : map snd col)) | col <- columns]
       available = measure - gap * fromIntegral (max 0 (ncols - 1))
-  widths <- tableColumnWidths available gap specs extents
+      autos = [maybe True (== ColumnAuto) (listToMaybe (drop c specs)) | c <- [0 .. ncols - 1]]
+      regions =
+        sortOn
+          (\(r, c, cs, _) -> (cs, r, c))
+          [(r, c, cs, fst (cellExtent (cell row c))) | (r, row) <- gridRows, c <- [0 .. ncols - 1], CellOrigin cs _ <- [spanAt r c], cs >= 2]
+  base <- tableColumnWidths available gap specs extents
+  widths <- widen autos base regions
   let positions = scanl (\p w -> p + w + gap) 0 widths
       ps = params {pProtrusion = False}
       alignOf c = case drop c aligns of
         (a : _) -> a
         [] -> AlignDefault
-      setCell r c =
-        let w = widths !! c
-            items = cell r c
-            ls = if null items then [] else map flattenLine (brLines (breakParagraph ps (const w) items))
-            shift l =
-              let room = max 0 (w - contentWidth l)
-               in case alignOf c of
-                    AlignRight -> room
-                    AlignCenter -> Sp (unSp room `div` 2)
-                    _ -> 0
-            shifts = map shift ls
-            first = case shifts of
-              (x : _) -> x
-              [] -> 0
-         in SetCell (positions !! c + first) ls [s - first | s <- shifts]
-      setRow r = [setCell r c | c <- [0 .. ncols - 1]]
-      height cs = maximum (1 : map (length . scLines) cs)
+      regionWidth c cs = sum (take cs (drop c widths)) + gap * fromIntegral (max 0 (cs - 1))
+      setCell r row c = case spanAt r c of
+        CellCovered -> SetCell (positions !! c) [] []
+        CellOrigin cs _ ->
+          let w = regionWidth c cs
+              items = cell row c
+              ls = if null items then [] else map flattenLine (brLines (breakParagraph ps (const w) items))
+              shift l =
+                let room = max 0 (w - contentWidth l)
+                 in case alignOf c of
+                      AlignRight -> room
+                      AlignCenter -> Sp (unSp room `div` 2)
+                      _ -> 0
+              shifts = map shift ls
+              first = case shifts of
+                (x : _) -> x
+                [] -> 0
+           in SetCell (positions !! c + first) ls [s - first | s <- shifts]
+      setRow (r, row) = [setCell r row c | c <- [0 .. ncols - 1]]
+      -- a cell over two rows or more takes no part in the height of its first row
+      height r cs = maximum (1 : [length (scLines x) | (c, x) <- zip [0 ..] cs, oneRow r c])
+      oneRow r c = case spanAt r c of
+        CellOrigin _ 1 -> True
+        _ -> False
+      setRows = map (\gr@(r, _) -> (r, setRow gr)) gridRows
       -- an empty header is a table without a header row (golem-driver ADR 0031)
-      headerCells = if null header then [] else setRow header
-      rowCells = map setRow rows
+      (headerSet, rowSets) = if null header then (Nothing, setRows) else (listToMaybe setRows, drop 1 setRows)
   pure
     SetTable
       { stWidths = widths,
         stWidth = sum widths + gap * fromIntegral (max 0 (ncols - 1)),
-        stHeader = headerCells,
-        stRows = rowCells,
-        stHeaderLines = if null header then 0 else height headerCells,
-        stRowLines = map height rowCells
+        stHeader = maybe [] snd headerSet,
+        stRows = map snd rowSets,
+        stHeaderLines = maybe 0 (uncurry height) headerSet,
+        stRowLines = map (uncurry height) rowSets,
+        stSpans = spans
       }
+  where
+    -- the body row of a row of the grid, from 0; Nothing for the header row (root ADR 0637)
+    bodyRow r
+      | null header = Just r
+      | r == 0 = Nothing
+      | otherwise = Just (r - 1)
+    widen autos ws0 regions =
+      let step (ws, errs) (r, c, cs, mn) =
+            let inside = [c .. c + cs - 1]
+                have = sum [w | (k, w) <- zip [0 ..] ws, k `elem` inside] + gap * fromIntegral (cs - 1)
+                open = [k | k <- inside, autos !! k]
+                d = mn - have
+                n = fromIntegral (length open)
+                extra k = case toInteger <$> elemIndex k open of
+                  Just i -> Sp (unSp d `div` n) + (if i < unSp d `mod` n then 1 else 0)
+                  Nothing -> 0
+             in if mn <= have
+                  then (ws, errs)
+                  else
+                    if null open
+                      then (ws, errs <> [RegionTooNarrow (bodyRow r) c])
+                      else ([w + extra k | (k, w) <- zip [0 ..] ws], errs)
+          (widened, errors) = foldl step (ws0, []) regions
+          total = sum widened
+          avail = measure - gap * fromIntegral (max 0 (length ws0 - 1))
+       in case errors of
+            (_ : _) -> Left errors
+            []
+              | total > avail -> Left [ColumnsTooWide total avail]
+              | otherwise -> Right widened
 
 -- | Where the last box of a set line ends.
 contentWidth :: Line -> Sp

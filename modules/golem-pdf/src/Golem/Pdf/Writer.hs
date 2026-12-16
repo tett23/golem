@@ -8,6 +8,7 @@ module Golem.Pdf.Writer
     GlyphId,
     FontRef (..),
     ImageRef (..),
+    glyphImageRef,
     FormRef (..),
     Swatch (..),
     SpotInk (..),
@@ -18,6 +19,7 @@ module Golem.Pdf.Writer
     Turn (..),
     turnRect,
     Mark (..),
+    OutlineDirection (..),
     Segment (..),
     SubPath (..),
     Path (..),
@@ -49,13 +51,15 @@ module Golem.Pdf.Writer
     PdfObjects (..),
     documentObjects,
     documentObjectsWith,
-    writePdf,
+    imageResourceNames,
     writePdfWith,
     writePdfWithImageDigests,
+    writePdfFileWithImageDigests,
+    writePdfFileWithVersion,
     writePdfWithVersion,
     parPages,
-    pageStream,
-    markBuilder,
+    pageStreamWithCarrier,
+    markWithCarrier,
     contentLeaves,
     orphanLeaves,
     rectObj,
@@ -67,6 +71,7 @@ module Golem.Pdf.Writer
   )
 where
 
+import Control.Monad (foldM)
 import Data.Bits ((.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -86,7 +91,7 @@ import Data.Text.Encoding qualified as TE
 import GHC.Conc (par, pseq)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), solidStroke)
-import Golem.Length (Sp (..), Unit (Pt), fromSp)
+import Golem.Length (Unit (Pt), fromSp)
 import Golem.Pdf.Drawing
 import Golem.Pdf.Gradient
 import Golem.Pdf.Image
@@ -98,8 +103,10 @@ import Golem.Pdf.Sha1 (sha1)
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.Srgb (srgbProfile)
 import Golem.Pdf.Structure
+import Golem.Pdf.TextCarrier (textCarrierProgram)
 import Golem.Pdf.X4
 import Golem.Syntax.Text (tshow)
+import System.IO (IOMode (WriteMode), hTell, withBinaryFile)
 import Text.Printf (printf)
 
 type GlyphId = Int
@@ -107,8 +114,37 @@ type GlyphId = Int
 newtype FontRef = FontRef Int
   deriving stock (Eq, Ord, Show)
 
-newtype ImageRef = ImageRef Int
-  deriving stock (Eq, Ord, Show)
+{- | An image XObject of the document: a number of 'docImages', or the
+image of a colour glyph (root ADR 0596, root ADR 0594), named by the
+SHA-256 of its samples and carrying them, so that the glyphs drawn alike
+share one image wherever they are drawn. Two glyph images are equal when
+their names are.
+-}
+data ImageRef = ImageRef !Int | GlyphImageRef !ByteString ImageData
+
+instance Eq ImageRef where
+  a == b = imageRefKey a == imageRefKey b
+
+instance Ord ImageRef where
+  compare a b = compare (imageRefKey a) (imageRefKey b)
+
+instance Show ImageRef where
+  showsPrec d = \case
+    ImageRef n -> showParen (d > 10) (showString "ImageRef " . showsPrec 11 n)
+    GlyphImageRef digest _ -> showParen (d > 10) (showString "GlyphImageRef " . showsPrec 11 digest)
+
+imageRefKey :: ImageRef -> Either Int ByteString
+imageRefKey = \case
+  ImageRef n -> Left n
+  GlyphImageRef digest _ -> Right digest
+
+-- | The image of a colour glyph, named by its samples (root ADR 0596).
+glyphImageRef :: ImageData -> ImageRef
+glyphImageRef img =
+  GlyphImageRef (sha256 (BS.concat (BC.pack (show (imgWidth img, imgHeight img, imgBits img, imgColor img, imgDct img, imgInvertedCmyk img, fmap alphaBits (imgAlpha img))) : concatMap part parts))) img
+  where
+    parts = [imgData img, fromMaybe BS.empty (imgIcc img), maybe BS.empty alphaSamples (imgAlpha img)]
+    part b = [BC.pack (show (BS.length b) <> ":"), b]
 
 -- | A Form XObject: a page of a PDF figure (ADR 0008).
 newtype FormRef = FormRef Int
@@ -154,6 +190,9 @@ width, ends and corners, its dash array (empty for a solid line) and the
 phase of the dash array (root ADR 0525).
 -}
 data LineStroke = LineStroke {lsStroke :: !Stroke, lsDash :: ![Sp], lsPhase :: !Sp}
+  deriving stock (Eq, Show)
+
+data OutlineDirection = OutlineHorizontal | OutlineVertical
   deriving stock (Eq, Show)
 
 data Mark
@@ -218,6 +257,16 @@ data Mark
     text, outside BT and ET; not nested (golem-driver ADR 0030)
     -}
     ActualText !Text ![Mark]
+  | -- | A shaped cluster and its ink bounds, before PDF serialization.
+    ConcealableGlyphs !(Maybe Rect) ![(FontRef, Int, Text)] [Mark]
+  | -- | Outlined cluster, with selection bounds and logical text (root ADR 0588).
+    OutlineCluster !OutlineDirection !Rect !Text ![Mark]
+  | {- | the drawing of an emoji colour glyph in its glyph box (the advance by
+    the height of the virtual body) and the keys of its glyphs, before the
+    PDF for print with @color-glyphs = "flatten"@ composites it onto the
+    colour under the box (root ADR 0644); written as its marks
+    -}
+    ColourGlyphBox !Rect ![(FontRef, Int, Text)] ![Mark]
   | {- | marks drawn in a frame whose origin is its lower left corner,
     turned and placed in the rectangle, inside q and Q (golem-driver ADR
     0034); the frame is as wide as the rectangle is high
@@ -459,7 +508,7 @@ pdfDate (y, m, d) = BC.pack (printf "D:%04d%02d%02d000000Z" y m d)
 -- ------------------------------------------------------------------ content
 
 num :: Sp -> B.Builder
-num = B.byteString . TE.encodeUtf8 . spToPt
+num = spToPtBuilder
 
 {- | A rectangle filled by its edges each rounded to pt as 'num' rounds
 them, the width and height the differences of the rounded edges: the
@@ -470,7 +519,7 @@ edgeRule :: Rect -> B.Builder
 edgeRule (Rect x y w h) =
   let x0 = rounded x
       y0 = rounded y
-      text = B.byteString . TE.encodeUtf8 . showRational4
+      text = showRational4Builder
    in text x0 <> " " <> text y0 <> " " <> text (rounded (x + w) - x0) <> " " <> text (rounded (y + h) - y0) <> " re f\n"
   where
     -- sp as pt at four decimals, half to even, as 'spToPt' writes it
@@ -484,38 +533,60 @@ edgeRule (Rect x y w h) =
        in n % 10000
 
 ratio :: Rational -> B.Builder
-ratio = B.byteString . TE.encodeUtf8 . showRational4
+ratio = showRational4Builder
 
 {- | The content stream of a page of tagged content and artifacts (docs/adr
 ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
 order of the stream, each tagged piece with marks one. A piece without
-marks writes nothing. The tag of each leaf is the type of its element.
+marks writes nothing. The tag of each leaf is the type of its element. The
+carrier gives the text of each outlined cluster its carrier font and code;
+a cluster it lacks is drawn without a text layer.
 -}
-pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
-pageStream fontNames imageNames forms tagOf shadingNames contents =
-  let (leaves, b) = go [] contents
+pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
+pageStreamWithCarrier fontNames imageNames forms tagOf shadingNames carrier contents =
+  let (_, leaves, b) = go 0 [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markBuilder fontNames imageNames forms shadingNames)
+    marks = mconcat . map (markWithCarrier fontNames imageNames forms shadingNames carrier) . outlineSpans
     nl = B.char7 '\n'
-    go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
-    one ls = \case
-      Tagged _ [] -> (ls, mempty)
-      Artifact _ [] -> (ls, mempty)
-      Tagged l ms -> (l : ls, "/" <> B.byteString (TE.encodeUtf8 (tagOf l)) <> " << /MCID " <> B.intDec (length ls) <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
-      Artifact k ms -> (ls, "/Artifact << /Type /" <> (case k of Pagination -> "Pagination"; Layout -> "Layout") <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
+    go !mcid acc = foldl' (\(n, ls, b) c -> let (n', ls', b') = one n ls c in (n', ls', b <> b')) (mcid, acc, mempty)
+    one !n ls = \case
+      Tagged _ [] -> (n, ls, mempty)
+      Artifact _ [] -> (n, ls, mempty)
+      Tagged l ms -> (n + 1, l : ls, "/" <> B.byteString (TE.encodeUtf8 (tagOf l)) <> " << /MCID " <> B.intDec n <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
+      Artifact k ms -> (n, ls, "/Artifact << /Type /" <> (case k of Pagination -> "Pagination"; Layout -> "Layout") <> " >> BDC" <> nl <> marks ms <> "EMC" <> nl)
       Moved m cs ->
-        let (ls', inner) = go ls cs
+        let (n', ls', inner) = go n ls cs
             open = case m of
               MoveBy x y -> "q 1 0 0 1 " <> num x <> " " <> num y <> " cm" <> nl
               -- as 'Turned'
               MoveTurn TurnedRight (Rect x y _ h) -> "q 0 -1 1 0 " <> num x <> " " <> num (y + h) <> " cm" <> nl
               MoveTurn TurnedLeft (Rect x y w _) -> "q 0 1 -1 0 " <> num (x + w) <> " " <> num y <> " cm" <> nl
-         in (ls', open <> inner <> "Q" <> nl)
+         in (n', ls', open <> inner <> "Q" <> nl)
 
--- | The operators of a mark.
-markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Mark -> B.Builder
-markBuilder fontNames imageNames forms shadingNames = mark
+{- | Part of an outlined line, kept together for the PDF text layer so
+a typesetter's gap cannot be inferred as a space between its clusters.
+The original cluster marks remain separate before serialization.
+-}
+outlineSpans :: [Mark] -> [Mark]
+outlineSpans = go
+  where
+    go [] = []
+    go (OutlineCluster dir r t ms : rest) = collect dir r t [ms] rest
+    go (m : rest) = m : go rest
+    collect dir rect txt paths (OutlineCluster d r t ms : rest)
+      | dir == d,
+        T.length txt + T.length t <= 120 =
+          collect dir (cover rect r) (txt <> t) (ms : paths) rest
+    collect dir rect txt paths rest = OutlineCluster dir rect txt (concat (reverse paths)) : go rest
+    cover (Rect x y w h) (Rect x' y' w' h') =
+      let l = min x x'
+          b = min y y'
+       in Rect l b (max (x + w) (x' + w') - l) (max (y + h) (y' + h') - b)
+
+-- | The operators of a mark, with the carrier of 'pageStreamWithCarrier'.
+markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
+markWithCarrier fontNames imageNames forms shadingNames carrier = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
@@ -598,15 +669,58 @@ markBuilder fontNames imageNames forms shadingNames = mark
               <> mconcat [mconcat [ratio v <> sp | v <- [a, b, c, d]] <> num x <> sp <> num y <> " Tm <" <> hex4 (fromIntegral g) <> "> Tj" <> nl | ((a, b, c, d), g, x, y) <- gs]
               <> close
               <> nl
-      Saved ms -> "q" <> nl <> mconcat (map mark ms) <> "Q" <> nl
-      Clipped (Rect x y w h) ms -> "q " <> num x <> sp <> num y <> sp <> num w <> sp <> num h <> " re W n" <> nl <> mconcat (map mark ms) <> "Q" <> nl
-      ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark ms) <> "Q" <> nl
+      Saved ms -> "q" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
+      Clipped (Rect x y w h) ms -> "q " <> num x <> sp <> num y <> sp <> num w <> sp <> num h <> " re W n" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
+      ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
-      ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark ms) <> "EMC" <> nl
-      Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
+      ConcealableGlyphs _ _ ms -> mconcat (map mark ms)
+      ColourGlyphBox _ _ ms -> mconcat (map mark ms)
+      OutlineCluster dir (Rect x y w h) t ms ->
+        case Map.lookup t carrier of
+          Nothing -> mconcat (map mark (outlineSpans ms))
+          Just (f, code) ->
+            -- Readers use the active text state at EMC to locate ActualText.
+            let (matrix, originY, along, across) = case dir of
+                  OutlineHorizontal -> ("1 0 0 1 ", y, w, h)
+                  OutlineVertical -> ("0 -1 1 0 ", y + h, h, w)
+                size = max 1 across
+                scale = 200 * unSp along % unSp size
+                drawText =
+                  "BT /Outline"
+                    <> B.intDec f
+                    <> sp
+                    <> num size
+                    <> " Tf "
+                    <> ratio scale
+                    <> " Tz 3 Tr"
+                    <> nl
+                    <> matrix
+                    <> num x
+                    <> sp
+                    <> num originY
+                    <> " Tm <"
+                    <> hex4 (fromIntegral code)
+                    <> "> Tj"
+                    <> nl
+                    <> "ET"
+                    <> nl
+             in "q"
+                  <> nl
+                  <> "/Span << /ActualText "
+                  <> serialize (pdfTextString t)
+                  <> " >> BDC"
+                  <> nl
+                  <> drawText
+                  <> mconcat (map mark (outlineSpans ms))
+                  <> "EMC"
+                  <> nl
+                  <> "Q"
+                  <> nl
+      ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
+      Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
-      Turned TurnedRight (Rect x y _ h) ms -> "q 0 -1 1 0 " <> num x <> sp <> num (y + h) <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
-      Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
+      Turned TurnedRight (Rect x y _ h) ms -> "q 0 -1 1 0 " <> num x <> sp <> num (y + h) <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
+      Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
       RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
       Form f (Rect x y w h) ->
@@ -687,22 +801,42 @@ registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
 data PdfVersion = Pdf16 | Pdf17 | Pdf20
   deriving stock (Eq, Show)
 
--- | Writes the document: 'documentObjects', serialized.
-writePdf :: Document -> ByteString
-writePdf = writePdfWith parPages
-
-{- | 'writePdf' with the compressed content streams of the pages, in their
-order, passed through a function: 'parPages' computes them in parallel,
-'id' in order (the tests of docs/adr ADR 0252).
+{- | Writes the document: 'documentObjects', serialized, with the
+compressed content streams of the pages, in their order, passed through a
+function: 'parPages' computes them in parallel, 'id' in order (the tests of
+docs/adr ADR 0252).
 -}
 writePdfWith :: ([ByteString] -> [ByteString]) -> Document -> ByteString
 writePdfWith strategy = serializePdf . documentObjectsWith strategy
 
 -- | References with the same source SHA-256 use the first referenced image.
 writePdfWithImageDigests :: Map ImageRef ByteString -> Document -> ByteString
-writePdfWithImageDigests digests
-  | Map.null digests = writePdf
-  | otherwise = serializePdf . documentObjectsWithImages parPages digests
+writePdfWithImageDigests digests = serializePdf . documentObjectsWithImages parPages digests
+
+-- | Write each object directly to disk and use its file position in the cross-reference table.
+writePdfFileWithImageDigests :: Map ImageRef ByteString -> Document -> FilePath -> IO ()
+writePdfFileWithImageDigests digests doc = writePdfObjectsFile (documentObjectsWithImages parPages digests doc)
+
+-- | 'writePdfWithVersion', written directly to disk as 'writePdfFileWithImageDigests'.
+writePdfFileWithVersion :: PdfVersion -> ([Text], [Text]) -> Map ImageRef ByteString -> Document -> FilePath -> IO ()
+writePdfFileWithVersion version people digests doc = writePdfObjectsFile (documentObjectsForVersion version people parPages digests doc)
+
+-- | Write the objects to disk one by one, with their file positions in the cross-reference table.
+writePdfObjectsFile :: PdfObjects -> FilePath -> IO ()
+writePdfObjectsFile (PdfObjects version objects trailerDict) path =
+  withBinaryFile path WriteMode $ \handle -> do
+    B.hPutBuilder handle (pdfHeader (TE.encodeUtf8 version))
+    reversedOffsets <-
+      foldM
+        ( \offsets (n, obj) -> do
+            offset <- fromIntegral <$> hTell handle
+            B.hPutBuilder handle (pdfObject n obj)
+            pure (offset : offsets)
+        )
+        []
+        (zip [1 ..] objects)
+    xrefAt <- fromIntegral <$> hTell handle
+    B.hPutBuilder handle (pdfEnd (reverse reversedOffsets) xrefAt trailerDict)
 
 {- | Writes the selected PDF version. The ordered creators and contributors
 supply the metadata for PDF 2.0. Colours and page boxes follow the target.
@@ -722,24 +856,30 @@ parPages xs = foldr par () xs `pseq` foldr pseq () xs `pseq` xs
 -- | The header, the objects, a classic xref table and the trailer.
 serializePdf :: PdfObjects -> ByteString
 serializePdf (PdfObjects version objects trailerDict) =
-  let header = "%PDF-" <> B.byteString (TE.encodeUtf8 version) <> "\n%" <> B.word8 0xE2 <> B.word8 0xE3 <> B.word8 0xCF <> B.word8 0xD3 <> "\n"
-      headerLen = 12 + BS.length (TE.encodeUtf8 version)
-      bodies = [BL.toStrict (B.toLazyByteString (B.intDec n <> " 0 obj\n" <> serialize o <> "\nendobj\n")) | (n, o) <- zip [1 :: Int ..] objects]
+  let versionBytes = TE.encodeUtf8 version
+      headerLen = 12 + BS.length versionBytes
+      bodies = [BL.toStrict (B.toLazyByteString (pdfObject n obj)) | (n, obj) <- zip [1 ..] objects]
       offsets = scanl (+) headerLen (map BS.length bodies)
-      xrefAt = last offsets
-      size = length objects + 1
-      xref =
-        "xref\n0 "
-          <> B.intDec size
-          <> "\n0000000000 65535 f \n"
-          <> mconcat [decimal10 o <> " 00000 n \n" | o <- init offsets]
-      trailer =
-        "trailer\n"
-          <> serialize trailerDict
-          <> "\nstartxref\n"
-          <> B.intDec xrefAt
-          <> "\n%%EOF\n"
-   in BL.toStrict (B.toLazyByteString (header <> mconcat (map B.byteString bodies) <> xref <> trailer))
+   in BL.toStrict (B.toLazyByteString (pdfHeader versionBytes <> mconcat (map B.byteString bodies) <> pdfEnd (init offsets) (last offsets) trailerDict))
+
+pdfHeader :: ByteString -> B.Builder
+pdfHeader version =
+  "%PDF-" <> B.byteString version <> "\n%" <> B.word8 0xE2 <> B.word8 0xE3 <> B.word8 0xCF <> B.word8 0xD3 <> "\n"
+
+pdfObject :: Int -> Obj -> B.Builder
+pdfObject n obj = B.intDec n <> " 0 obj\n" <> serialize obj <> "\nendobj\n"
+
+pdfEnd :: [Int] -> Int -> Obj -> B.Builder
+pdfEnd offsets xrefAt trailerDict =
+  "xref\n0 "
+    <> B.intDec (length offsets + 1)
+    <> "\n0000000000 65535 f \n"
+    <> mconcat [decimal10 offset <> " 00000 n \n" | offset <- offsets]
+    <> "trailer\n"
+    <> serialize trailerDict
+    <> "\nstartxref\n"
+    <> B.intDec xrefAt
+    <> "\n%%EOF\n"
 
 {- | The objects of the document. Objects are numbered: catalog, page tree,
 each page (with its content), fonts and images in order of first
@@ -774,20 +914,30 @@ printLinksAsText doc
 documentObjectsWith :: ([ByteString] -> [ByteString]) -> Document -> PdfObjects
 documentObjectsWith strategy = documentObjectsWithImages strategy Map.empty
 
-documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
-documentObjectsWithImages strategy imageDigests doc =
-  documentObjectsForVersion (if docScreen doc then Pdf17 else Pdf16) ([], []) strategy imageDigests doc
+{- | The document whose pages are written, and those pages: the links of a
+PDF/X printed as text, the swatches of the PDF for the screen in sRGB (root
+ADR 0431), the glyphs of the vertical fonts at their own position vectors
+(golem-pdf ADR 0019).
+-}
+writtenPages :: Document -> (Document, [Page])
+writtenPages = writtenPagesFor True
 
-documentObjectsForVersion :: PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
-documentObjectsForVersion version people strategy imageDigests input =
-  let isPdf20 = version == Pdf20
-      doc = if isPdf20 then input else printLinksAsText input
-      -- the swatches of the PDF for the screen in sRGB (root ADR 0431)
-      -- the glyphs of the vertical fonts at their own position vectors (golem-pdf ADR 0019)
+{- | 'writtenPages', printing the links as text only when asked: PDF 2.0
+keeps its links (root ADR 0686).
+-}
+writtenPagesFor :: Bool -> Document -> (Document, [Page])
+writtenPagesFor printLinks input =
+  let doc = (if printLinks then printLinksAsText else id) input
       aligned = map (alignVerticalGlyphs (docFonts doc))
-      pages = [p {pageContent = (if docScreen doc then map screenContent else id) (aligned (pageContent p))} | p <- docPages doc]
-      fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
-      imageRefs = nub [i | p <- pages, m <- pageMarks p, i <- imagesOf m]
+   in (doc, [p {pageContent = (if docScreen doc then map screenContent else id) (aligned (pageContent p))} | p <- docPages doc])
+
+{- | The images of written pages in the order of their XObjects, and the
+number of the XObject of each image and of each image drawn: an image whose
+digest is that of an earlier one is drawn with the XObject of the earlier.
+-}
+imageNumbering :: Map ImageRef ByteString -> [Page] -> ([ImageRef], Map ImageRef Int, Map ImageRef Int)
+imageNumbering imageDigests pages =
+  let imageRefs = nub [i | p <- pages, m <- concatMap contentMarks (pageContent p), i <- markImages m]
       canonical seen i = case Map.lookup i imageDigests of
         Nothing -> (seen, i)
         Just digest
@@ -795,9 +945,44 @@ documentObjectsForVersion version people strategy imageDigests input =
           | otherwise -> (Map.insert digest i seen, i)
       imageAliases = snd (mapAccumL canonical Map.empty imageRefs)
       imageOrder = nub imageAliases
-      fontNames = Map.fromList (zip fontOrder [1 ..])
       imageNames = Map.fromList (zip imageOrder [1 ..])
-      imageNamesByRef = Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases))
+   in (imageOrder, imageNames, Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases)))
+
+{- | The name of the XObject resource each image of a document is drawn with,
+as 'documentObjectsWithImages' writes it with the same digests: @Im@ and a
+number (root ADR 0644).
+-}
+imageResourceNames :: Map ImageRef ByteString -> Document -> Map ImageRef Text
+imageResourceNames imageDigests input =
+  let (_, _, byRef) = imageNumbering imageDigests (snd (writtenPages input))
+   in Map.map (\n -> "Im" <> T.pack (show n)) byRef
+
+-- | The images a mark draws, in order.
+markImages :: Mark -> [ImageRef]
+markImages = \case
+  Image i _ -> [i]
+  Saved ms -> concatMap markImages ms
+  Clipped _ ms -> concatMap markImages ms
+  ClippedPath _ ms -> concatMap markImages ms
+  ConcealableGlyphs _ _ ms -> concatMap markImages ms
+  ColourGlyphBox _ _ ms -> concatMap markImages ms
+  ActualText _ ms -> concatMap markImages ms
+  OutlineCluster _ _ _ ms -> concatMap markImages ms
+  Translated _ _ ms -> concatMap markImages ms
+  Turned _ _ ms -> concatMap markImages ms
+  _ -> []
+
+documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsWithImages strategy imageDigests doc =
+  documentObjectsForVersion (if docScreen doc then Pdf17 else Pdf16) ([], []) strategy imageDigests doc
+
+documentObjectsForVersion :: PdfVersion -> ([Text], [Text]) -> ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsForVersion version people strategy imageDigests input =
+  let isPdf20 = version == Pdf20
+      (doc, pages) = writtenPagesFor (not isPdf20) input
+      fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
+      (imageOrder, imageNames, imageNamesByRef) = imageNumbering imageDigests pages
+      fontNames = Map.fromList (zip fontOrder [1 ..])
       formPlacements = concatMap formsOf marks
       formOrder = filter (`Map.member` docForms doc) (nub (map fst formPlacements))
       formExtents = Map.fromListWith (\(a, b) (c, d) -> (max a c, max b d)) [(f, (abs (fromSp Pt w), abs (fromSp Pt h))) | (f, Rect _ _ w h) <- formPlacements]
@@ -807,7 +992,12 @@ documentObjectsForVersion version people strategy imageDigests input =
       afterPages = 3 + 2 * nPages
       fontObjs = 5 -- Type0, CIDFont, descriptor, program, ToUnicode
       fontBase = Map.fromList (zip fontOrder [afterPages, afterPages + fontObjs ..])
-      afterFonts = afterPages + fontObjs * length fontOrder
+      carrierStart = afterPages + fontObjs * length fontOrder
+      outlineGroups = chunksOf 65535 (Map.keys (Map.fromList [(t, ()) | p <- pages, c <- pageContent p, t <- contentOutlineTexts c]))
+      carrierGroups = [(n, zip [1 ..] ts) | (n, ts) <- zip [1 ..] outlineGroups]
+      carrier = Map.fromList [(t, (n, c)) | (n, entries) <- carrierGroups, (c, t) <- entries]
+      carrierBase n = carrierStart + (fontObjs + 1) * (n - 1)
+      afterFonts = carrierStart + (fontObjs + 1) * length carrierGroups
       imageSizes = [(i, imageObjCount i) | i <- imageOrder]
       imageBase = Map.fromList (zip imageOrder (scanl (+) afterFonts (map snd imageSizes)))
       afterImages0 = afterFonts + sum (map snd imageSizes)
@@ -821,7 +1011,7 @@ documentObjectsForVersion version people strategy imageDigests input =
         ]
       -- one sRGB profile for images without a profile, PDF figures and drawings (ADR 0009)
       needSrgb =
-        any defaultSrgb [img | i <- imageOrder, Just img <- [Map.lookup i (docImages doc)]]
+        any defaultSrgb [img | i <- imageOrder, Just img <- [imageOf i]]
           || any (\case (_, DrawnForm _, _, _) -> True; (_, ImportedForm ip, _, _) -> any ((== 0) . fst) (ipObjects ip)) forms
           || screenRgb
       srgbRef = afterImages0
@@ -871,16 +1061,18 @@ documentObjectsForVersion version people strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
-      streams = [pageStream fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
+      streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
       infoObj = structBase + length structObjs
-      imageObjCount i = case Map.lookup i (docImages doc) of
+      imageObjCount i = case imageOf i of
         Just img -> 1 + maybe 0 (const 1) (imgIcc img) + maybe 0 (const 1) (imgAlpha img)
         Nothing -> 1
       commonResources =
-        [("Font", ODict [("F" <> tshow n, ORef (fontBase Map.! f)) | (f, n) <- Map.toList fontNames]) | not (null fontOrder)]
+        [ ("Font", ODict ([("F" <> tshow n, ORef (fontBase Map.! f)) | (f, n) <- Map.toList fontNames] <> [("Outline" <> tshow n, ORef (carrierBase n)) | (n, _) <- carrierGroups]))
+        | not (null fontOrder && null carrierGroups)
+        ]
           <> [ ( "XObject",
                  ODict
                    ( [("Im" <> tshow n, ORef (imageBase Map.! i)) | (i, n) <- Map.toList imageNames]
@@ -935,7 +1127,11 @@ documentObjectsForVersion version people strategy imageDigests input =
       withAnnots (ODict kvs) refs = ODict (kvs <> [("Annots", OArr refs) | not (null refs)] <> [("Tabs", OName "S") | not (null refs)])
       withAnnots o _ = o
       fontObjsAll = concat [fontObjects (fontBase Map.! f) (docFonts doc Map.! f) | f <- fontOrder, Map.member f (docFonts doc)]
-      imageObjsAll = concat [imageObjects srgbRef (imageBase Map.! i) img | i <- imageOrder, Just img <- [Map.lookup i (docImages doc)]]
+      carrierObjsAll = concat [carrierFontObjects (carrierBase n) entries | (n, entries) <- carrierGroups]
+      imageObjsAll = concat [imageObjects srgbRef (imageBase Map.! i) img | i <- imageOrder, Just img <- [imageOf i]]
+      imageOf = \case
+        GlyphImageRef _ img -> Just img
+        i -> Map.lookup i (docImages doc)
       info =
         ODict
           [ ("Title", utf16Hex (docTitle doc)),
@@ -946,7 +1142,7 @@ documentObjectsForVersion version people strategy imageDigests input =
           `addInfo` [("Trapped", OName "False"), ("GTS_PDFXVersion", OStr "PDF/X-4")]
       addInfo (ODict kvs) extra = ODict (kvs <> (if isJust (docPdfX doc) then extra else []))
       addInfo o _ = o
-      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info | not isPdf20]
+      objects = [catalog, pageTree] <> pageObjs <> fontObjsAll <> carrierObjsAll <> imageObjsAll <> srgbObjs <> formObjsAll <> xObjs <> plateObjects <> annotObjs <> outlineObjs <> structObjs <> [info | not isPdf20]
       size = length objects + 1
       marks = [m | p <- pages, m <- pageMarks p]
       screenRgb = any usesRgb marks
@@ -961,6 +1157,23 @@ documentObjectsForVersion version people strategy imageDigests input =
         )
   where
     pageMarks = concatMap contentMarks . pageContent
+    chunksOf _ [] = []
+    chunksOf n xs = take n xs : chunksOf n (drop n xs)
+    contentOutlineTexts = \case
+      Tagged _ ms -> markOutlineTexts ms
+      Artifact _ ms -> markOutlineTexts ms
+      Moved _ cs -> concatMap contentOutlineTexts cs
+    markOutlineTexts = concatMap outlineTexts . outlineSpans
+    outlineTexts = \case
+      OutlineCluster _ _ t _ -> [t | not (T.null t)]
+      Saved ms -> markOutlineTexts ms
+      Clipped _ ms -> markOutlineTexts ms
+      ClippedPath _ ms -> markOutlineTexts ms
+      ActualText _ ms -> markOutlineTexts ms
+      ColourGlyphBox _ _ ms -> markOutlineTexts ms
+      Translated _ _ ms -> markOutlineTexts ms
+      Turned _ _ ms -> markOutlineTexts ms
+      _ -> []
     fontsOf = \case
       GlyphRun f _ _ -> [f]
       ScaledGlyphRun f _ _ _ -> [f]
@@ -970,25 +1183,22 @@ documentObjectsForVersion version people strategy imageDigests input =
       Saved ms -> concatMap fontsOf ms
       Clipped _ ms -> concatMap fontsOf ms
       ClippedPath _ ms -> concatMap fontsOf ms
+      ConcealableGlyphs _ _ ms -> concatMap fontsOf ms
+      ColourGlyphBox _ _ ms -> concatMap fontsOf ms
       ActualText _ ms -> concatMap fontsOf ms
+      OutlineCluster _ _ _ ms -> concatMap fontsOf ms
       Translated _ _ ms -> concatMap fontsOf ms
       Turned _ _ ms -> concatMap fontsOf ms
-      _ -> []
-    imagesOf = \case
-      Image i _ -> [i]
-      Saved ms -> concatMap imagesOf ms
-      Clipped _ ms -> concatMap imagesOf ms
-      ClippedPath _ ms -> concatMap imagesOf ms
-      ActualText _ ms -> concatMap imagesOf ms
-      Translated _ _ ms -> concatMap imagesOf ms
-      Turned _ _ ms -> concatMap imagesOf ms
       _ -> []
     formsOf = \case
       Form f r -> [(f, r)]
       Saved ms -> concatMap formsOf ms
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
+      ConcealableGlyphs _ _ ms -> concatMap formsOf ms
+      ColourGlyphBox _ _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
+      OutlineCluster _ _ _ ms -> concatMap formsOf ms
       Translated _ _ ms -> concatMap formsOf ms
       Turned _ _ ms -> concatMap formsOf ms
       _ -> []
@@ -1225,19 +1435,6 @@ type FormBox = (FormEdge, FormEdge, FormEdge, FormEdge)
 halfSp :: Rational
 halfSp = 1 / 131072
 
-terminatingDigits :: Rational -> Maybe Int
-terminatingDigits value =
-  let (twos, withoutTwos) = removeFactors 2 (denominator value)
-      (fives, rest) = removeFactors 5 withoutTwos
-   in if rest == 1 then Just (max twos fives) else Nothing
-  where
-    removeFactors factor = go 0
-      where
-        go n remaining =
-          case remaining `quotRem` factor of
-            (q, 0) -> go (n + 1) q
-            _ -> (n, remaining)
-
 {- | For a shared Form, use the largest placement along each source axis
 to limit the error from rounding its edges to half a sp.
 -}
@@ -1338,7 +1535,10 @@ usesRgb = \case
   Saved ms -> any usesRgb ms
   Clipped _ ms -> any usesRgb ms
   ClippedPath _ ms -> any usesRgb ms
+  ConcealableGlyphs _ _ ms -> any usesRgb ms
+  ColourGlyphBox _ _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
+  OutlineCluster _ _ _ ms -> any usesRgb ms
   Translated _ _ ms -> any usesRgb ms
   Turned _ _ ms -> any usesRgb ms
   _ -> False
@@ -1349,10 +1549,17 @@ markGradients = \case
   Saved ms -> concatMap markGradients ms
   Clipped _ ms -> concatMap markGradients ms
   ClippedPath _ ms -> concatMap markGradients ms
+  ConcealableGlyphs _ _ ms -> concatMap markGradients ms
+  ColourGlyphBox _ _ ms -> concatMap markGradients ms
   ActualText _ ms -> concatMap markGradients ms
+  OutlineCluster _ _ _ ms -> concatMap markGradients ms
   Translated _ _ ms -> concatMap markGradients ms
   Turned _ _ ms -> concatMap markGradients ms
   _ -> []
+
+{- | Content with each 'SetColor' as the 'SetRgbColor' of 'cmykToRgb' (root
+ADR 0431).
+-}
 
 {- | The glyphs of the vertical fonts moved from the nominal position vector
 (500, 880) of the marks to the position vector of each in W2 (golem-pdf
@@ -1394,14 +1601,14 @@ alignVerticalGlyphs fonts = content
       Saved ms -> Saved (map mark ms)
       Clipped r ms -> Clipped r (map mark ms)
       ClippedPath p ms -> ClippedPath p (map mark ms)
+      ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map mark ms)
+      ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map mark ms)
       ActualText t ms -> ActualText t (map mark ms)
+      OutlineCluster d r t ms -> OutlineCluster d r t (map mark ms)
       Translated x y ms -> Translated x y (map mark ms)
       Turned t r ms -> Turned t r (map mark ms)
       other -> other
 
-{- | Content with each 'SetColor' as the 'SetRgbColor' of 'cmykToRgb' (root
-ADR 0431).
--}
 screenContent :: Content -> Content
 screenContent = \case
   Tagged l ms -> Tagged l (map screenMark ms)
@@ -1415,7 +1622,10 @@ screenContent = \case
       Saved ms -> Saved (map screenMark ms)
       Clipped r ms -> Clipped r (map screenMark ms)
       ClippedPath p ms -> ClippedPath p (map screenMark ms)
+      ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map screenMark ms)
+      ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
+      OutlineCluster d r t ms -> OutlineCluster d r t (map screenMark ms)
       Translated x y ms -> Translated x y (map screenMark ms)
       Turned t r ms -> Turned t r (map screenMark ms)
       other -> other
@@ -1514,7 +1724,10 @@ usesRegistration = \case
   Saved ms -> any usesRegistration ms
   Clipped _ ms -> any usesRegistration ms
   ClippedPath _ ms -> any usesRegistration ms
+  ConcealableGlyphs _ _ ms -> any usesRegistration ms
+  ColourGlyphBox _ _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
+  OutlineCluster _ _ _ ms -> any usesRegistration ms
   Translated _ _ ms -> any usesRegistration ms
   Turned _ _ ms -> any usesRegistration ms
   _ -> False
@@ -1539,8 +1752,34 @@ registrationColorSpace =
         ]
     ]
 
+-- | One embedded neutral glyph, aliased from each CID of the text layer.
+carrierFontObjects :: Int -> [(GlyphId, Text)] -> [Obj]
+carrierFontObjects base entries =
+  let font =
+        Font
+          "GolemTextCarrier"
+          (TrueTypeProgram textCarrierProgram)
+          False
+          [(c, 500) | (c, _) <- entries]
+          []
+          (880, -1000)
+          800
+          (-200)
+          700
+          50
+          (0, 0, 400, 700)
+          0
+          entries
+          ("Adobe", "Identity", 0)
+      aliases = BS.pack (0 : 0 : concatMap (const [0, 1]) entries)
+      gidMap = OStream [("Filter", OName "FlateDecode")] (flate aliases)
+   in fontObjectsWithGidMap (ORef (base + 5)) base font <> [gidMap]
+
 fontObjects :: Int -> Font -> [Obj]
-fontObjects base f =
+fontObjects = fontObjectsWithGidMap (OName "Identity")
+
+fontObjectsWithGidMap :: Obj -> Int -> Font -> [Obj]
+fontObjectsWithGidMap gidMap base f =
   let (bx0, by0, bx1, by1) = fontBBox f
       isCff = case fontProgram f of TrueTypeProgram _ -> False; CffProgram _ -> True
       programBytes = case fontProgram f of CffProgram b -> b; TrueTypeProgram b -> b
@@ -1568,7 +1807,7 @@ fontObjects base f =
               ("FontDescriptor", ORef (base + 2)),
               ("W", OArr (concat [[OInt (fromIntegral g), OArr [metricObj w]] | (g, w) <- sortOn fst (fontWidths f)]))
             ]
-              <> [("CIDToGIDMap", OName "Identity") | not isCff]
+              <> [("CIDToGIDMap", gidMap) | not isCff]
               <> [("DW2", let (vy, w1) = fontDefaultVertical f in OArr [metricObj vy, metricObj w1]) | fontVertical f]
               <> [ ("W2", OArr (concat [[OInt (fromIntegral g), OInt (fromIntegral g), metricObj w1, metricObj vx, metricObj vy] | (g, (w1, vx, vy)) <- sortOn fst (fontVerticalMetrics f)]))
                  | fontVertical f,
@@ -1601,6 +1840,19 @@ metricObj :: Rational -> Obj
 metricObj v
   | denominator v == 1 = OInt (numerator v)
   | otherwise = OReal (showRationalDigits (fromMaybe 6 (terminatingDigits v)) v)
+
+{- | The number of decimals of a rational that is a terminating decimal,
+the exponent of 2 or 5 in its denominator, whichever is larger; Nothing
+when the denominator has another prime factor.
+-}
+terminatingDigits :: Rational -> Maybe Int
+terminatingDigits v = go (denominator v) 0 0
+  where
+    go d twos fives
+      | even d = go (d `div` 2) (twos + 1) fives
+      | d `mod` 5 == 0 = go (d `div` 5) twos (fives + 1)
+      | d == 1 = Just (max twos fives)
+      | otherwise = Nothing
 
 toUnicodeCMap :: [(GlyphId, Text)] -> ByteString
 toUnicodeCMap entries =

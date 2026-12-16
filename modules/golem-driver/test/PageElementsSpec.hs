@@ -265,9 +265,9 @@ noteRuleTests =
             length (nub ys) @?= 2
           other -> assertFailure (show other)
         [] -> assertFailure "no pages",
-    testCase "a rule longer than the line is G07001" $ do
+    testCase "a rule longer than the line is G07158 (root ADR 0547)" $ do
       (errs, pdf) <- buildMini fakeProvider True (horizontalStyle <> "\n[notes.rule]\nlength = \"13zw\"\n") "漢[note: 注。]字\n" []
-      (errs, pdf) @?= ([DiagnosticCode "G07001"], Nothing),
+      (errs, pdf) @?= ([DiagnosticCode "G07158"], Nothing),
     testCase "a coloured rule is filled with the CMYK of its swatch inside q and Q (golem-driver ADR 0028)" $ do
       let style = horizontalStyle <> "\n[color.swatches]\naccent = { cmyk = [0, 100, 100, 0] }\n" <> "\n[notes.rule]\nlength = \"5zw\"\nweight = \"0.3pt\"\ncolor = \"accent\"\n"
       content <- miniPdf fakeProvider True style "漢[note: 注。]字\n" [] >>= fmap BS.concat . inflateAll
@@ -831,9 +831,10 @@ emphasisTests =
       qpdfCheck a,
     testCase "HTML: a bold role is declared bold and b names it before the body" $ withSystemTempDirectory "golem-mini" $ \tmp -> do
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\nfonts = \"embed\"\n")
-      BS.writeFile (tmp </> "style.toml") "[fonts.body]\nja = \"fonts/b.otf\"\n\n[fonts.gothic]\nja = \"fonts/h.otf\"\n\n[character-styles.bold]\nfont = \"gothic\"\n"
+      -- the license document of each embedded font (root ADR 0433, root ADR 0587)
+      BS.writeFile (tmp </> "style.toml") "[fonts.body]\nja = \"fonts/b.otf\"\nja-license = \"fonts/OFL.txt\"\n\n[fonts.gothic]\nja = \"fonts/h.otf\"\nja-license = \"fonts/OFL.txt\"\n\n[character-styles.bold]\nfont = \"gothic\"\n"
       BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 "[bold: 太い]\n")
-      writeFiles tmp fakeFontFiles
+      writeFiles tmp (("fonts/OFL.txt", "OFL") : fakeFontFiles)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
       assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
       cssText <- TIO.readFile (tmp </> "build/html/style.css")
@@ -1179,10 +1180,11 @@ captionTests =
     testCase "HTML: figcaption takes the caption's font and size relative to the grid" $ do
       let css keys = withSystemTempDirectory "golem-mini" $ \tmp -> do
             BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\nfonts = \"embed\"\n")
-            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.caption]\nlatin = \"fonts/c.otf\"\n\n[paragraph-styles.caption]\n" <> keys)
+            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.caption]\nlatin = \"fonts/c.otf\"\nlatin-license = \"fonts/OFL.txt\"\n\n[paragraph-styles.caption]\n" <> keys)
             BS.writeFile (tmp </> "a.gm") "x\n"
             createDirectoryIfMissing True (tmp </> "fonts")
             BS.writeFile (tmp </> "fonts/c.otf") "fake"
+            BS.writeFile (tmp </> "fonts/OFL.txt") "OFL"
             r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
             TIO.readFile (tmp </> "build/html/style.css")
@@ -1384,10 +1386,11 @@ sidenoteTests =
     testCase "HTML: .sidenote takes the sidenote's font and size" $ do
       let css keys = withSystemTempDirectory "golem-mini" $ \tmp -> do
             BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\nfonts = \"embed\"\n")
-            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.note]\nlatin = \"fonts/n.otf\"\n\n[paragraph-styles.sidenote]\n" <> keys)
+            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.note]\nlatin = \"fonts/n.otf\"\nlatin-license = \"fonts/OFL.txt\"\n\n[paragraph-styles.sidenote]\n" <> keys)
             BS.writeFile (tmp </> "a.gm") "x\n"
             createDirectoryIfMissing True (tmp </> "fonts")
             BS.writeFile (tmp </> "fonts/n.otf") "fake"
+            BS.writeFile (tmp </> "fonts/OFL.txt") "OFL"
             r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
             TIO.readFile (tmp </> "build/html/style.css")

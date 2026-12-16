@@ -1,6 +1,6 @@
 # ADR 0583: 命令の選択肢を代数的データ型とし、スタイル名を Symbol で参照する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

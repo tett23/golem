@@ -1,12 +1,13 @@
 {- | The width of a figure as written (docs/adr/0190): a length in mm, pt,
 Q, H or in, a number of characters of the body (zw), or a percentage of
 the measure. The one reader of the width of every figure, wrapped or not:
-the evaluation checks it (G02133), the PDF sets the figure by it, and HTML
+the evaluation checks it (G02133, G02177), the PDF sets the figure by it, and HTML
 and EPUB write it on the image.
 -}
 module Golem.Doc.FigureWidth
   ( FigureWidth (..),
     parseFigureWidth,
+    readFigureWidth,
     figureWidthSp,
     parseCaptionGap,
   )
@@ -31,11 +32,23 @@ even, as the dimensions of style.toml (golem-project ADR 0010). A width
 of 0, or a length that is 0sp, is not a width.
 -}
 parseFigureWidth :: Text -> Maybe FigureWidth
-parseFigureWidth t =
+parseFigureWidth t = readFigureWidth t >>= \w -> if positive w then Just w else Nothing
+  where
+    positive = \case
+      WidthLength s -> s > 0
+      WidthZw r -> r > 0
+      WidthPercent r -> r > 0
+
+{- | Reads a width as 'parseFigureWidth' does, a width of 0 included: the
+evaluation tells a width of 0 (G02177) from one it cannot read (root ADR
+0547).
+-}
+readFigureWidth :: Text -> Maybe FigureWidth
+readFigureWidth t =
   let (num, unit) = T.span (\c -> isDigit c || c == '.') (T.strip t)
    in do
         r <- decimal num
-        w <- case unit of
+        case unit of
           "pt" -> Just (WidthLength (toSp Pt r))
           "in" -> Just (WidthLength (toSp In r))
           "mm" -> Just (WidthLength (toSp Mm r))
@@ -44,12 +57,6 @@ parseFigureWidth t =
           "zw" -> Just (WidthZw r)
           "%" -> Just (WidthPercent r)
           _ -> Nothing
-        if positive w then Just w else Nothing
-  where
-    positive = \case
-      WidthLength s -> s > 0
-      WidthZw r -> r > 0
-      WidthPercent r -> r > 0
 
 {- | Reads the gap between the image of a figure and its caption (root ADR
 0509): a dimension of 0 or more, an unsigned integer or decimal and its

@@ -97,7 +97,7 @@ paragraph-separator = "blank-line"
 通常の改行は段落の区切りなので、段落の途中で折り返すためには使えません。
 
 段落の区切りは、段落スタイルを付ける前に決まります。
-[code: @style verse] や [code: line-breaks=keep] を指定しても、[code: "line"] の通常の改行は別の段落になります。
+[code: @style :verse] や [code: line-breaks=keep] を指定しても、[code: "line"] の通常の改行は別の段落になります。
 段落を分けずに行を改めるには、行末に [code: \\] を書きます。
 [code: @style] や [code: @lang] の暗黙の本体は直後の一ブロックだけです。
 複数の段落やブロックを渡すときは、[code: :::] で囲みます。
@@ -126,6 +126,11 @@ chapters = [
 [code: \[syntax\]] の [code: math] に [code: true] を書くと、そのプロジェクトで組み込みの数式（[code: $…$] と [code: math] の囲み）と [code: tikz] の囲みが有効になります。
 既定値は [code: false] であり、無効時は [code: $…$] を文字として読み、[code: math] と [code: tikz] をコードブロックの言語名として扱います。
 有効時は、文字の [code: $] には [code: \\$] を書き、プロジェクト共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
+
+出力ごとの数式の扱いは次のとおりです。
+PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
+HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。
+プレーンテキストでは書き手の原文を [code: $…$] のまま出します。
 
 ```toml
 [syntax]
@@ -166,7 +171,7 @@ role = "author"
 
 [code: role] には、次の表の語で役割を書きます。
 EPUB には、Golem がこの語を MARC の役割のコード（MARC Relator）に直して書き込みます[note: EPUB 3.3。[code: https://www.w3.org/TR/epub-33/]]。
-[code: "aut"] のようなコードを書くと、エラー（G03001）になり、代わりに書く語がメッセージに出ます。
+[code: "aut"] のようなコードを書くと、エラー（G03137）になり、代わりに書く語がメッセージに出ます。
 
 | 語 | 役割 |
 |:---|:---|
@@ -310,9 +315,9 @@ pdfua = "1"
 ```
 
 画面で読む PDF に PDF/UA-1 を宣言するときは、[code: \[targets.pdf-screen\]] に [code: pdfua = "1"] を書きます。
-画面で読む PDF には出力インテントがないので、[code: pdfa] は書けません（G03001）。
+画面で読む PDF には出力インテントがないので、[code: pdfa] は書けません（G03136）。
 
-- [code: pdfa] に書ける値は [code: "2a"] だけ、[code: pdfua] に書ける値は [code: "1"] だけです。ほかの値はエラー（G03001）になります。
+- [code: pdfa] に書ける値は [code: "2a"] だけ、[code: pdfua] に書ける値は [code: "1"] だけです。[code: pdfa] のほかの値と文字列でない値はエラー（G03137）、[code: pdfua] のほかの文字列はエラー（G03001）になります。
 - 二つは別々に書けます。PDF/A は印刷用の PDF/X-4 の上に作るので、[code: pdfa] を書くときは、[code: style.toml] の [code: \[color\]] に [code: intent] を書きます。ないとエラー（G03113）になります。[code: pdfua] だけなら [code: intent] は要りません。
 - 二つのどちらかを書いた本では、[code: language] を [code: "ja"] や [code: "en-US"] のような言語のタグで書きます（G03119）。
 - [code: pdfua] を書いた本では、見出しの段を飛ばせません。最初の見出しは [code: #] にし、[code: #] の次に [code: ###] を置かずに [code: ##] を置きます（G07103）。浅くするほうは、いくつ段を戻ってもかまいません。

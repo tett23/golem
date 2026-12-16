@@ -189,7 +189,7 @@ tests =
         let r = rules [("body", [("[0-9\\n]+", "n")])]
             out = para r [t "a1", LineBreak sp, t "2b"]
         out @?= [t "a", cs "n" [t "1"], LineBreak sp, cs "n" [t "2"], t "b"]
-        validateDocument (const (Just 100)) [] (doc [Paragraph Nothing out]) @?= [],
+        map snd (validateDocument (const (Just 100)) [] (doc [Paragraph Nothing out])) @?= [],
       testCase "headings and terms use body; table cells use table" $ do
         let h = Heading 1 noHeadingAttrs [t "1"]
             tbl = TableBlock (plainTable [AlignDefault] [[t "1"]] [[[t "2"]]])
@@ -219,7 +219,7 @@ tests =
                 }
             r = regexRules st
         -- toc-1 to toc-6 are based on body too (docs/adr/0264)
-        Map.keys r @?= ["body", "caption", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
+        Map.keys r @?= ["body", "caption", "display-math", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
         [s' | (_, s', _) <- Map.findWithDefault [] "quote" r] @?= ["bold"]
     ]
   where

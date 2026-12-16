@@ -45,7 +45,7 @@ concurrencyTests =
     [ testCase "64 filter calls on every capability each return their own document" $ do
         p <- loadWat "identity.wat"
         let docs = map numbered [1 .. 64]
-        results <- inParallel [pure (fst <$> applyFilter p "same" d) | d <- docs]
+        results <- inParallel [pure (fst <$> applyFilter p "same" (mkSpan (FileId 0) 0 0) d) | d <- docs]
         results @?= map (Right . Right) docs,
       testCase "calls that run out of fuel beside calls that finish do not change either" $ do
         identity <- loadWat "identity.wat"
@@ -53,7 +53,7 @@ concurrencyTests =
         let calls = concat [[Left i, Right i] | i <- [1 .. 16 :: Int]]
             run = \case
               Left i -> Left (outOfFuel (invokeRaw loop (TE.encodeUtf8 (T.pack (show i)))))
-              Right i -> Right (fst <$> applyFilter identity "same" (numbered i))
+              Right i -> Right (fst <$> applyFilter identity "same" (mkSpan (FileId 0) 0 0) (numbered i))
         results <- inParallel [pure (run c) | c <- calls]
         results @?= concat [[Right (Left True), Right (Right (Right (numbered i)))] | i <- [1 .. 16]]
     ]

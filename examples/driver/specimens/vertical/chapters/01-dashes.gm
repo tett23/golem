@@ -1,6 +1,6 @@
 # 縦組みのダッシュ
 
-@style adr
+@style :adr
 golem-driver ADR 0015
 
 縦組みのダッシュは、行の方向に引かれる。

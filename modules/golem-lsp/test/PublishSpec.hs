@@ -93,7 +93,7 @@ publishTests =
   testGroup
     "publishing and evaluation order (golem-lsp ADR 0005)"
     [ testCase "root ADR 0565 A1: LSP publishes the two missing positions in declaration order" $ withFixture $ \dir -> do
-        TIO.writeFile (dir </> "arity.emet") "pub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n"
+        TIO.writeFile (dir </> "arity.emet") "import Golem.Inline\npub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n"
         diagnostics <- session dir $ do
           doc <- LT.openDoc "b.gm" "golem"
           _ <- settle dir doc
@@ -116,7 +116,7 @@ publishTests =
             spreadRange = range 16 (16 + fromIntegral (T.length spread))
             unknowns = [location | L.Diagnostic location _ (Just (L.InR "G02339")) _ _ _ _ _ _ <- diagnostics]
         sort unknowns @?= [range 8 13, spreadRange, spreadRange]
-        let setting = [location | L.Diagnostic location _ (Just (L.InR "G02050")) _ _ _ _ _ _ <- diagnostics]
+        let setting = [location | L.Diagnostic location _ (Just (L.InR "G02164")) _ _ _ _ _ _ <- diagnostics]
         setting @?= [L.Range (L.Position 0 10) (L.Position 0 17)]
         let codes = [code | L.Diagnostic _ _ (Just (L.InR code)) _ _ _ _ _ _ <- diagnostics]
         assertBool "G02077 is limited to known keys" ("G02077" `notElem` codes),

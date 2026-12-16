@@ -3,6 +3,7 @@
    limits, a limit on table elements, the types of results checked, a fresh
    instance per call (docs/adr ADR 0035). */
 #include "golem_plugin.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wasmtime.h>
@@ -30,10 +31,24 @@ static char *error_text(wasmtime_error_t *e) {
   return r;
 }
 
+/* The message of a trap, with the index of the wasm function that trapped
+   and the offset in it, from the innermost frame of wasm_trap_trace (root
+   ADR 0609): the plugin has no other source than its .wasm. */
 static char *trap_text(wasm_trap_t *t) {
   wasm_message_t msg;
   wasm_trap_message(t, &msg);
-  char *r = copy_msg(msg.data, msg.size ? msg.size - 1 : 0);
+  size_t n = msg.size ? msg.size - 1 : 0;
+  wasm_frame_vec_t trace;
+  wasm_trap_trace(t, &trace);
+  char where[96] = "";
+  if (trace.size > 0 && trace.data[0]) {
+    snprintf(where, sizeof where, "（関数 %u のオフセット %zu）",
+             (unsigned)wasm_frame_func_index(trace.data[0]), wasm_frame_func_offset(trace.data[0]));
+  }
+  wasm_frame_vec_delete(&trace);
+  size_t w = strlen(where);
+  char *r = malloc(n + w + 1);
+  if (r) { memcpy(r, msg.data, n); memcpy(r + n, where, w); r[n + w] = 0; }
   wasm_byte_vec_delete(&msg);
   return r;
 }

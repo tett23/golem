@@ -22,7 +22,7 @@ Status: accepted
 `@path` は、キーワード引数の `d`、`unit`、`x-from` を取る。
 これら以外の引数には、引数ごとに G02324 が出る。
 `[cite]` のロケータとして扱えない未知のキーには G02297 が出る。
-[root ADR 0467](0467-override-paragraph-style-keys-with-style-arguments.md)、[root ADR 0525](0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[G02297](../diagnostics.md#g02297)
+[root ADR 0467](0467-override-paragraph-style-keys-with-style-arguments.md)、[root ADR 0525](0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[G02297](../diagnostics/02.md#g02297)
 
 `@table` と `@listing` の旧記法 `src=` は、現在も位置引数に移す方法を案内する diagnostic の対象である。
 使い方によってコードは異なり、位置引数を併記したときと `src=` だけのときも区別する。

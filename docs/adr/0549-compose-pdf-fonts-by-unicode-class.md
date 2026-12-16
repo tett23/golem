@@ -1,6 +1,6 @@
 # ADR 0549: 任意の文字や文字種ごとに PDF のフォントを組み合わせる
 
-Status: accepted
+Status: superseded [{"part":"実装すること の「組版と欠字」","by":["docs/adr/0622-give-emoji-boxes-the-class-of-an-ideograph.md"],"kind":"supplement"},{"part":"実装すること の横組みの進み量と I4 の横組みの絵文字の送り","by":["docs/adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -220,7 +220,7 @@ Haskell の各パスが作る active な候補と選ばれた履歴がこの検�
 `I1_caption_scan_history_step` は、通常の更新と追い出しによる再開と救済のどの分岐でも、各 active の履歴についての不変条件が保たれることを示す。
 履歴は実際の候補だけからなり、原稿位置が厳密に減る順に並ぶ。
 履歴の長さは行数と一致し、候補の原稿位置は最後の改行の次の位置に一致する。
-`I1_caption_scan_reaches_final` と `I1_caption_generated_scan_completes` は、項目から作る候補列の走査が燃料や再試行の上限なしに最終状態へ達することを示す。
+`I1_caption_scan_reaches_final` と `I1_caption_generated_scan_completes` は、項目から作る候補列の走査が fuel や再試行の上限なしに最終状態へ達することを示す。
 `I1_caption_chosen_history_assembles` は、その最終状態で最終項目に達した候補のどれを選んでも、履歴から作る改行列が組立検査を通り、表示行の数が候補の行数と一致し、原稿のボックスが原稿順に一度ずつ出ることを示す。
 この定理は最終の選択規則を仮定しない。
 Haskell は最小デメリットと fitness、履歴のキーで最終項目の候補から一つを選ぶので、どの選択でもこの結論が成り立つ。
@@ -1863,7 +1863,7 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
      前の版の `hcomb`（`hset` に代わる前提）と、それに代わった `hsize`、`hb`、`hrows` は、`root_adr0352_i5_committed_values_inputs` で定理になった。
      確定した行は `partsC` が運ぶ列で、行の数はその長さであり、呼び出しの行は部分に `numberedLines` が振る行で、番号付けは `sizeC` を読む。
      写しの `Composed` は本体の値の字下げの列（`cActualIndents`）を持たない。
-   - 保持の写しが受け取る各流れの所有者が本体の `owner f` であることと、燃料が本体の再帰の回数以上のとき写しの `markBookParts` が本体と同じ値を返すこと。
+   - 保持の写しが受け取る各流れの所有者が本体の `owner f` であることと、fuel が本体の再帰の回数以上のとき写しの `markBookParts` が本体と同じ値を返すこと。
    - 本体の各単位が写しの `UnitClass` のどれに当たるかと、各単位の id の数（前提 `hc : m.Classified units` が読む `units`）。
    - 最初の表のキーが `composeBeside` の与えるキーであること（`hfirst`）。
      前のラウンドの組版を使い回す `reusedBeside` の経路は、この前提の外にある。

@@ -1,7 +1,8 @@
 {- | The fonts of a PDF/X-4 as golem-pdf ADR 0019 reads golem-pdf ADR 0017:
 no .notdef drawn (G08100 an error in dev too), widths and vertical metrics
 that are terminating decimals (G08134), and the CFF of a name-keyed font
-made CID-keyed, whose seac components must be in the font (G08135).
+made CID-keyed, whose seac components must be in the font (G08115,
+golem-pdf ADR 0020).
 -}
 module PdfX4FontsSpec (pdfX4FontsTests) where
 
@@ -72,14 +73,14 @@ pdfX4FontsTests =
         -- Noto Serif JP is CID-keyed already, Source Sans Pro made so
         length cffs @?= 2
         map startsWithRos cffs @?= [True, True],
-      testCase "golem-pdf ADR 0019 I8: a seac whose component the font has not is G08135 at its first character, and no PDF" $ do
+      testCase "golem-pdf ADR 0020 I2, I3: a seac whose component the font has not is one G08115 at the top of style.toml, no G08135, and no PDF" $ do
         noto <- notoBytes
         (sans, _) <- realLatinFonts
         -- b (glyph 29) as a seac of the code 0, which StandardEncoding has no character for
         let broken = patch 51650 56 14 (num 0 <> num 0 <> num 0 <> num 193 <> [14]) sans
         b <- buildWith True (latinStyle horizontalStyle) [("fonts/body.otf", noto), ("fonts/latin.otf", broken)] "本文 ab の文字。\n"
-        map (whereIs b) (ofCode "G08135" b) @?= [(Just "a.gm", 8)]
-        length (ofCode "G08115" b) @?= 1
+        map (whereIs b) (ofCode "G08115" b) @?= [(Just "style.toml", 0)]
+        ofCode "G08135" b @?= []
         bPdf b @?= Nothing
     ]
   where

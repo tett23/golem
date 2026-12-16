@@ -173,7 +173,8 @@ block c ind (Block sp _ _ body) = case body of
   -- the caption a line before or after the rows, as that of a code block (docs/adr/0262)
   TableBlock t ->
     let caption = [numbered sp Nothing (inlines c is) (Map.lookup sp (bookTables (cBook c))) | Just is <- [tableCaption t]]
-        rows = map (T.intercalate "\t" . map (inlines c)) (tableHeader t : tableRows t)
+        -- a joined cell is empty, and the lines of a cell are joined by a space (root ADR 0636)
+        rows = map (T.intercalate "\t" . map (T.intercalate " " . map (inlines c) . splitAtLineBreaks)) (tableHeader t : tableRows t)
      in T.intercalate "\n" (if cTableCaptionBelow c then rows <> caption else caption <> rows) <> sidenotes (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
   -- the caption, the file name, the diff marks and the callouts (golem-driver ADR 0023)
   CodeBlock code ->
@@ -212,11 +213,18 @@ block c ind (Block sp _ _ body) = case body of
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   MathBlock m -> mathBlockText m
-  TheoremBlock _ _ is -> inlines c is
+  TheoremBlock _ (TheoremHead name num qed) is ->
+    let headText = name <> maybe "" (" " <>) num <> "\x3000"
+        qedText = if qed then " □" else ""
+     in headText <> inlines c is <> qedText
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> ""
+  HideBlock _ _ -> "[黒塗り]"
+  HidePage {} -> ""
+  -- a picture drawn with characters: its lines as they are (root ADR 0602)
+  TextArtBlock t -> T.intercalate "\n" (taLines t)
   ChannelOutput BibliographyOutput ->
     -- the entry, or the key that has none (golem-doc ADR 0004, 0005)
     T.intercalate "\n" [bibliographyLabelFor (cBook c) (Just (spanFile sp, sp)) k n <> maybe k entryText (Map.lookup k (bibliographyEntriesFor (cBook c) (Just (spanFile sp, sp)) (cBibliography c))) | (k, n) <- bibliographyAt (cBook c) sp]
@@ -254,18 +262,23 @@ inlines c = T.concat . map one . rubyRuns (cRubyAdjacent c) snd . inlineContexts
 inline :: Ctx -> InlineF r -> Text
 inline c = \case
   Text _ t -> t
+  -- a quotation mark [q] placed, as its text (root ADR 0631)
+  QuoteMark _ _ t -> t
   Ruby _ _ a -> ruby [(c, a)]
   Kenten _ _ xs -> inlines c xs
   Color _ _ xs -> inlines c xs
   CharStyle _ _ xs -> inlines c xs
-  VariationGlyph _ base selector -> T.pack [base, selector]
+  VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ text -> text
-  OpenTypeFeatures _ _ xs -> inlines c xs
+  OpenTypeFeatures _ _ _ xs -> inlines c xs
   FontAxes _ _ _ xs -> inlines c xs
+  FontFallback _ _ xs -> inlines c xs
+  Outlined _ xs -> inlines c xs
   Tcy _ (TcyLiteral t) -> t
   Tcy _ (TcyNumber q) -> renderNumber (cVariant c) (cNumberDefault c) q (Just StyleTcy)
   Warichu _ t -> t
   Upright _ t -> t
+  InlineUnit _ _ t -> t
   Number _ n st -> renderNumber (cVariant c) (cNumberDefault c) n st
   Ref _ RefPage l -> case Map.lookup l (bookLabels (cBook c)) of
     -- a note has no title: its number, as [ref-number] gives it (root ADR 0422)
@@ -286,12 +299,15 @@ inline c = \case
     Nothing -> ""
   ProofComment _ t -> if cProfileDev c then "【校正：" <> t <> "】" else ""
   LineBreak _ -> "\n"
+  JoinLeft _ -> ""
+  JoinUp _ -> ""
   -- the whole part of an amount in zw as ideographic spaces; less than one, and absolute amounts, are nothing (docs/adr ADR 0019)
   Kern {} -> ""
   Aki _ (AkiZw r) -> T.replicate (fromInteger (max 0 (floor r))) "\x3000"
   Aki _ (AkiAbs _) -> ""
   -- one space (root ADR 0491)
   Fill _ -> " "
+  HideInline _ _ -> "[黒塗り]"
   -- the text and the URL in full-width parentheses, as ruby; the URL alone when it is the text (docs/adr ADR 0182)
   Link _ u xs ->
     let t = inlines c xs
@@ -303,7 +319,7 @@ inline c = \case
   -- the phrase alone (root ADR 0491)
   Distribute _ _ xs -> inlines c xs
   Boxed _ _ xs -> inlines c xs
-  MathInline _ src _ -> src
+  MathInline _ src _ -> "$" <> src <> "$"
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each

@@ -1,6 +1,6 @@
 # ADR 0222: 行分割の不変条件の述語が判定しなかった仕様の点を決める
 
-Status: superseded [{"by":["docs/golem-layout/adr/0031-line-breaks-after-low-lines-in-identifiers.md"],"part":"（`_` を含む語の分綴と改行）"},{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"L7 の上限"}]
+Status: superseded [{"by":["docs/golem-layout/adr/0031-line-breaks-after-low-lines-in-identifiers.md"],"part":"（`_` を含む語の分綴と改行）"},{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"L7 の上限"},{"part":"メンテナーが決めること の 6","by":["docs/adr/0628-set-characters-of-both-scripts-in-latin-words-in-the-latin-font.md"],"kind":"supplement"}]
 
 ## 文脈
 

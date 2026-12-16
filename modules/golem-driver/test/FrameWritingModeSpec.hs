@@ -39,7 +39,7 @@ inVertical = Input "frame-writing-modes-vertical" "specimens/frame-writing-modes
 
 -- | The paragraph of the frame of @frame of each book, as its chapter has it.
 frameParagraph :: T.Text -> T.Text
-frameParagraph first = first <> "Golem は [tcy: 12] 月に ##2026## 年の見本を組んだ。ひらがなとカタカナの幅は、組む方向ごとに違うので、行の分かれ目も変わりうる。"
+frameParagraph first = first <> "Golem は [tcy: 12] 月に [number-text 2026] 年の見本を組んだ。ひらがなとカタカナの幅は、組む方向ごとに違うので、行の分かれ目も変わりうる。"
 
 tateParagraph, yokoParagraph :: T.Text
 tateParagraph = frameParagraph "かなの送りは、縦組みでは vpal で、横組みでは palt で詰まる。ﾊﾝｶｸの字は、横組みでは半角の送りになる。"

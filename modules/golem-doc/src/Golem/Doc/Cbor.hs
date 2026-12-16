@@ -30,8 +30,9 @@ import Control.Monad (when, (>=>))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
+import Data.Functor.Identity (Identity (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (isJust, listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.String (IsString (..))
 import Data.Text (Text)
@@ -39,6 +40,7 @@ import Data.Text qualified as T
 import Data.Void (Void, absurd)
 import GHC.Float (float2Double)
 import Golem.Doc.IR
+import Golem.Doc.Made (traverseInlineSpans, withoutOrigins)
 import Golem.Length (Sp (..))
 import Golem.Parser.AST qualified as AST
 import Golem.Syntax.Span
@@ -46,11 +48,15 @@ import Numeric.Natural (Natural)
 
 -- ------------------------------------------------------------------ encoding
 
+{- | The CBOR of a document as an output: without the tables of the
+origins of its texts, which only a request to a plugin carries (root ADR
+0609).
+-}
 encodeDocument :: Document -> ByteString
-encodeDocument = toStrictByteString . encodeTerm . documentTerm
+encodeDocument = toStrictByteString . encodeTerm . documentTerm . withoutOrigins
 
 encodeInlines :: [Inline] -> ByteString
-encodeInlines = toStrictByteString . encodeTerm . inlinesTerm
+encodeInlines = toStrictByteString . encodeTerm . inlinesTerm . map (runIdentity . traverseInlineSpans (\s -> Identity s {spanOrigins = Nothing}))
 
 int :: (Integral a) => a -> Term
 int = TInteger . checked . toInteger
@@ -78,6 +84,10 @@ tagged t xs = TList (int t : xs)
 
 spanT :: SrcSpan -> Term
 spanT (SrcSpan (FileId f) s e) = TList [int f, int s, int e]
+
+-- | A segment of the table of the origins of a text (root ADR 0609): its kind, the number of its characters and its range.
+segmentT :: Segment -> Term
+segmentT (Segment k n sp) = TList [int (fromEnum k), int n, spanT sp]
 
 {- | A rational as the CDDL @rational@: tag 30 of the numerator and the
 denominator in lowest terms (RFC 8949, docs/adr ADR 0101), the
@@ -119,8 +129,23 @@ bodyT = \case
   PathBlock (PathPainted (PathDecl d u x st) g) -> tagged 17 [text d, text u, text x, opt text st, text g]
   MasterBlock name -> tagged 18 [text name]
   QuoteBlock bs -> tagged 19 [list blockT bs]
+  HideBlock w h -> tagged 22 [opt hideSizeT w, hideSizeT h]
+  HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
+  -- a picture drawn with characters (root ADR 0602)
+  TextArtBlock (TextArt ls f a q) -> tagged 24 [list text ls, opt text f, opt text a, rationalTerm q]
   MathBlock (MathBlockBody src env rows) -> tagged 37 [text src, text env, list mathRowT rows]
   TheoremBlock st (TheoremHead name num qed) is -> tagged 38 [styleRefT st, TList [text name, opt text num, TBool qed], inlinesTerm is]
+
+hideSizeT :: AkiAmount -> Term
+hideSizeT (AkiZw r) = tagged 0 [rationalTerm r]
+hideSizeT (AkiAbs x) = tagged 1 [int (unSp x)]
+
+termHideSize :: Term -> D AkiAmount
+termHideSize t =
+  asList t >>= \case
+    [tag, value] | Right 0 <- asIntI tag -> AkiZw <$> asRational value
+    [tag, value] | Right 1 <- asIntI tag -> AkiAbs . Sp <$> asInt value
+    _ -> bad "黒塗りの寸法"
 
 mathRowT :: MathRow -> Term
 mathRowT (MathRow s src cells num tag lbl) =
@@ -157,10 +182,11 @@ pageControlT = \case
   ColumnSwitch name -> TList (int (4 :: Int) : maybe [] (pure . text) name)
 
 {- | A table (docs/adr/0262); the name of its table style is an eighth
-field, written only when it has one (root ADR 0526).
+field, written only when it has one (root ADR 0526). Whether it has a
+rule row is the host's alone and not written (root ADR 0637).
 -}
 tableT :: Table -> Term
-tableT (Table al ws cap nn st h rows tsn) =
+tableT (Table al ws cap nn st h rows tsn _) =
   TList ([list (int . fromEnum) al, list columnWidthT ws, opt inlinesTerm cap, TBool nn, opt styleRefT st, list inlinesTerm h, list (list inlinesTerm) rows] <> maybe [] (pure . text) tsn)
 
 -- | The width of a column: auto, zw, sp or percent (docs/adr/0262).
@@ -200,8 +226,13 @@ locatedTextT (LocatedText sp t) = TList [spanT sp, text t]
 
 -- | The arguments of root ADR 0509 of a figure, written only when some is.
 placementT :: FigurePlacement -> Term
-placementT (FigurePlacement cpos calign cgap split spread extent preset) =
-  TList ([opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent] <> maybe [] (pure . text) preset)
+placementT (FigurePlacement cpos calign cgap split spread extent preset al sb sa) =
+  let base = [opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent]
+      extra =
+        if isJust al || isJust sb || isJust sa
+          then [opt text preset, opt (int . fromEnum) al, opt text sb, opt text sa]
+          else maybe [] (pure . text) preset
+   in TList (base <> extra)
 
 channelT :: ChannelBlock -> Term
 channelT = \case
@@ -215,7 +246,8 @@ inlinesTerm = list (inlineT (const TNull))
 
 inlineT :: (r -> Term) -> InlineF r -> Term
 inlineT rt = \case
-  Text s t -> tagged 0 [spanT s, text t]
+  -- the table of the origins of a text, when it has one (root ADR 0609)
+  Text s t -> tagged 0 ([spanT s, text t] <> [list segmentT segs | Just segs <- [spanOrigins s], textSegments s t == segs])
   Ruby s r a -> let _ = rt r in tagged 4 [spanT s, list (inlineT absurd) (raBase a), text (raReading a), opt text (raOtherReading a), rubyOptionsT (raOptions a)]
   Kenten s sh xs -> tagged 5 [spanT s, opt text sh, sub xs]
   Color s c xs -> tagged 6 [spanT s, text c, sub xs]
@@ -242,12 +274,17 @@ inlineT rt = \case
   Aki s (AkiAbs x) -> tagged 18 [spanT s, TNull, int (unSp x)]
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill s -> tagged 29 [spanT s]
+  HideInline s w -> tagged 48 [spanT s, hideSizeT w]
   Kern s q -> tagged 31 [spanT s, rationalTerm q]
-  VariationGlyph s b v -> tagged 32 [spanT s, text (T.singleton b), text (T.singleton v)]
+  VariationGlyph s b v fallback -> tagged 32 ([spanT s, text (T.singleton b), text (T.singleton v)] <> foldMap (pure . text) fallback)
   DirectCid s (nsp, n) role collection fallback ->
     tagged 33 [spanT s, TList [spanT nsp, int n], locatedText role, locatedText collection, text fallback]
-  OpenTypeFeatures s fs xs -> tagged 34 [spanT s, list locatedText fs, sub xs]
+  OpenTypeFeatures s fs fallback xs -> tagged 34 ([spanT s, list locatedText fs, sub xs] <> foldMap (pure . text) fallback)
+  Outlined s xs -> tagged 39 [spanT s, sub xs]
+  -- a string set as one unit (root ADR 0602)
+  InlineUnit s (UnitAttrs f c v a) t -> tagged 40 [spanT s, opt text f, int (fromEnum c), int (fromEnum v), opt text a, text t]
   FontAxes s name axes xs -> tagged 35 [spanT s, opt locatedText name, list axis axes, sub xs]
+  FontFallback s roles xs -> tagged 38 [spanT s, list (\(target, at, role) -> TList [text target, locatedText (at, role)]) roles, sub xs]
   Distribute s (AkiZw r) xs -> tagged 30 [spanT s, TList [int (numerator r), int (denominator r)], TNull, sub xs]
   Distribute s (AkiAbs x) xs -> tagged 30 [spanT s, TNull, int (unSp x), sub xs]
   -- the box of a regex style (root ADR 0661): its kind, its width and the tracking inside
@@ -259,6 +296,11 @@ inlineT rt = \case
   -- a language span (docs/adr ADR 0187)
   Lang s l xs -> tagged 21 [spanT s, text l, sub xs]
   Resolved s k l xs -> tagged 22 [spanT s, int (fromEnum k), text l, sub xs]
+  -- a quotation mark [q] placed, its side and its grapheme (root ADR 0631)
+  QuoteMark s q t -> tagged 49 [spanT s, int (fromEnum q), text t]
+  -- the marks of the joins of table cells (root ADR 0636)
+  JoinLeft s -> tagged 50 [spanT s]
+  JoinUp s -> tagged 51 [spanT s]
   where
     sub = list (inlineT rt)
     citeItemT item = TList ([text (citKey item), opt locatorT (citLocator item), sub (citPrefix item), sub (citSuffix item)] <> [text "year" | citationYearOnly item])
@@ -288,12 +330,14 @@ exprT (AST.Located s e) = case e of
   AST.ENat n -> tagged 12 [spanT s, int n]
   AST.ERat q -> tagged 13 [spanT s, rationalTerm q]
   AST.EString t -> tagged 2 [spanT s, text t]
+  AST.ESymbol t -> tagged 15 [spanT s, text t]
   AST.EBool b -> tagged 3 [spanT s, TBool b]
   AST.ENil -> tagged 4 [spanT s]
   AST.EArray xs -> tagged 5 [spanT s, list exprT xs]
   AST.EHash kvs -> tagged 6 [spanT s, list (\(k, v) -> TList [text k, exprT v]) kvs]
   AST.EVar ns -> tagged 7 [spanT s, list text ns]
-  AST.ECall f xs -> tagged 8 [spanT s, text f, list exprT xs]
+  -- the keyword arguments with their spans (root ADR 0613, root ADR 0618)
+  AST.ECall f xs kws -> tagged 8 [spanT s, text f, list exprT xs, list (\(AST.Located ks (k, v)) -> TList [spanT ks, text k, exprT v]) kws]
   AST.EUnary _ x -> tagged 9 [spanT s, exprT x]
   AST.EBinary op a b -> tagged 10 [spanT s, int (binopIndex op), exprT a, exprT b]
   -- the closed range a...b, not an operator of 10 (docs/adr ADR 0113)
@@ -450,6 +494,12 @@ termSpan t =
       if s' < 0 || e' < s' then bad "位置の範囲" else Right (SrcSpan (FileId f') s' e')
     _ -> bad "位置"
 
+segment :: Term -> D Segment
+segment t =
+  asList t >>= \case
+    [k, n, sp] -> Segment <$> asEnum k <*> asIntI n <*> termSpan sp
+    _ -> bad "出どころの表の区間"
+
 termDocumentE :: Term -> D Document
 termDocumentE t =
   asList t >>= \case
@@ -495,6 +545,11 @@ termBody t =
         17 | [d, u, x, st, g] <- fs -> PathBlock <$> (PathPainted <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st) <*> asText g)
         18 | [name] <- fs -> MasterBlock <$> asText name
         19 | [bs] <- fs -> QuoteBlock <$> (asList bs >>= traverse termBlock)
+        22 | [w, h] <- fs -> HideBlock <$> asOpt termHideSize w <*> termHideSize h
+        23 | [page, x, y, w, h] <- fs -> HidePage <$> asIntI page <*> spValue x <*> spValue y <*> spValue w <*> spValue h
+          where
+            spValue = fmap Sp . asInt
+        24 | [ls, f, a, q] <- fs -> TextArtBlock <$> (TextArt <$> (asList ls >>= traverse asText) <*> asOpt asText f <*> asOpt asText a <*> asRational q)
         37 | [src, env, rows] <- fs -> do
           src' <- asText src
           env' <- asText env
@@ -564,6 +619,8 @@ termTable t =
         <*> (asList h >>= traverse termInlinesE)
         <*> (asList rows >>= traverse (asList >=> traverse termInlinesE))
         <*> asOpt asText tsn
+        -- the rule row is not in the CBOR (root ADR 0637)
+        <*> pure False
     _ -> bad "表"
 
 {- | A paragraph style (root ADR 0467): a name, or a name and its keys,
@@ -657,7 +714,19 @@ termPlacement :: Term -> D FigurePlacement
 termPlacement t =
   asList t >>= \case
     [cpos, calign, cgap, split, spread, extent] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, TNull])
-    [cpos, calign, cgap, split, spread, extent, preset] -> FigurePlacement <$> asOpt asEnum cpos <*> asOpt asEnum calign <*> asOpt asText cgap <*> asOpt asNatural split <*> asBool spread <*> asOpt asEnum extent <*> asOpt asText preset
+    [cpos, calign, cgap, split, spread, extent, preset] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, preset, TNull, TNull, TNull])
+    [cpos, calign, cgap, split, spread, extent, preset, al, sb, sa] ->
+      FigurePlacement
+        <$> asOpt asEnum cpos
+        <*> asOpt asEnum calign
+        <*> asOpt asText cgap
+        <*> asOpt asNatural split
+        <*> asBool spread
+        <*> asOpt asEnum extent
+        <*> asOpt asText preset
+        <*> asOpt asEnum al
+        <*> asOpt asText sb
+        <*> asOpt asText sa
     _ -> bad "図版の配置"
 
 termChannel :: Term -> D ChannelBlock
@@ -693,6 +762,12 @@ termInline rd t =
       let sub x = asList x >>= traverse (termInline rd)
       case (i, fs) of
         (0, [x]) -> Text s <$> asText x
+        -- a table of the origins that fits the text (root ADR 0609)
+        (0, [x, o]) -> do
+          t' <- asText x
+          segs <- asList o >>= traverse segment
+          let s' = withOrigins segs s
+          if textSegments s' t' == segs then Right (Text s' t') else bad "地の文の出どころの表"
         (4, [base, reading, other, options]) -> Ruby s <$> rd TNull <*> termRuby base reading other options
         (5, [sh, x]) -> Kenten s <$> asOpt asText sh <*> sub x
         (6, [c, x]) -> Color s <$> asText c <*> sub x
@@ -721,13 +796,19 @@ termInline rd t =
         (18, [TNull, x]) -> Aki s . AkiAbs . Sp . toInteger <$> asNatural x
         -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
         (29, []) -> Right (Fill s)
+        (48, [w]) -> HideInline s <$> termHideSize w
         (31, [q]) -> Kern s <$> asRational q
-        (32, [b, v]) -> VariationGlyph s <$> asScalar b <*> asScalar v
+        (32, [b, v]) -> VariationGlyph s <$> asScalar b <*> asScalar v <*> pure Nothing
+        (32, [b, v, alt]) -> VariationGlyph s <$> asScalar b <*> asScalar v <*> (Just <$> asText alt)
         (33, [n, role, collection, fallback]) ->
           DirectCid s <$> termLocated asIntI n <*> termLocated asText role <*> termLocated asText collection <*> asText fallback
-        (34, [features, xs]) -> OpenTypeFeatures s <$> (asList features >>= traverse (termLocated asText)) <*> sub xs
+        (34, [features, xs]) -> OpenTypeFeatures s <$> (asList features >>= traverse (termLocated asText)) <*> pure Nothing <*> sub xs
+        (34, [features, xs, alt]) -> OpenTypeFeatures s <$> (asList features >>= traverse (termLocated asText)) <*> (Just <$> asText alt) <*> sub xs
         (35, [name, axes, xs]) ->
           FontAxes s <$> asOpt (termLocated asText) name <*> (asList axes >>= traverse termFontAxis) <*> sub xs
+        (39, [xs]) -> Outlined s <$> sub xs
+        (40, [f, c, v, a, x]) -> InlineUnit s <$> (UnitAttrs <$> asOpt asText f <*> asEnum c <*> asEnum v <*> asOpt asText a) <*> asText x
+        (38, [roles, xs]) -> FontFallback s <$> (asList roles >>= traverse termFontFallback) <*> sub xs
         (30, [TList [n, d], TNull, x]) -> do
           n' <- toInteger <$> asNatural n
           d' <- asInt d
@@ -743,6 +824,10 @@ termInline rd t =
         (21, [l, x]) -> Lang s <$> asText l <*> sub x
         -- a reference that the assembly resolved (docs/adr/0215)
         (22, [k, l, x]) -> Resolved s <$> asEnum k <*> asText l <*> sub x
+        -- a quotation mark [q] placed (root ADR 0631)
+        (49, [q, x]) -> QuoteMark s <$> asEnum q <*> asText x
+        (50, []) -> Right (JoinLeft s)
+        (51, []) -> Right (JoinUp s)
         -- 1, 2 and 3 (strong, bold, italic) are retired: they are character styles (docs/adr ADR 0005)
         _ -> bad "インラインの種類"
     _ -> bad "インライン"
@@ -783,12 +868,13 @@ termExpr t =
         (12, [x]) -> AST.ENat <$> asNatural x
         (13, [x]) -> AST.ERat <$> asRational x
         (2, [x]) -> AST.EString <$> asText x
+        (15, [x]) -> AST.ESymbol <$> asText x
         (3, [x]) -> AST.EBool <$> asBool x
         (4, []) -> Right AST.ENil
         (5, [xs]) -> AST.EArray <$> (asList xs >>= traverse termExpr)
         (6, [kvs]) -> AST.EHash <$> (asList kvs >>= traverse kv)
         (7, [ns]) -> AST.EVar <$> (asList ns >>= traverse asText)
-        (8, [f, xs]) -> AST.ECall <$> asText f <*> (asList xs >>= traverse termExpr)
+        (8, [f, xs, kws]) -> AST.ECall <$> asText f <*> (asList xs >>= traverse termExpr) <*> (asList kws >>= traverse keyword)
         (9, [x]) -> AST.EUnary AST.Negate <$> termExpr x
         (10, [op, a, b]) -> do
           o <- asIntI op
@@ -802,6 +888,16 @@ termExpr t =
       asList x >>= \case
         [k, v] -> (,) <$> asText k <*> termExpr v
         _ -> bad "連想配列の要素"
+    -- the value in the file of the keyword argument, after its name, and ending with it (root ADR 0618)
+    keyword x =
+      asList x >>= \case
+        [ks, k, v] -> do
+          kw <- (\sp' n e -> AST.Located sp' (n, e)) <$> termSpan ks <*> asText k <*> termExpr v
+          let AST.Located kSpan (_, AST.Located vSpan _) = kw
+          if spanFile vSpan == spanFile kSpan && spanEnd (AST.keywordNameSpan kw) <= spanStart vSpan && spanEnd vSpan == spanEnd kSpan
+            then Right kw
+            else bad "キーワード引数の位置"
+        _ -> bad "キーワード引数"
 
 -- | The common TCY payload of root ADR 0479.
 tcyTerm :: TcyContent -> Term
@@ -832,6 +928,14 @@ termLocated readValue t =
   asList t >>= \case
     [sp, value] -> (,) <$> termSpan sp <*> readValue value
     _ -> Left (SchemaError "引数の位置と値が必要です")
+
+termFontFallback :: Term -> D (Text, SrcSpan, Text)
+termFontFallback = \case
+  TList [target, loc] -> do
+    t <- asText target
+    (at, name) <- termLocated asText loc
+    pure (t, at, name)
+  _ -> bad "代替先フォント"
 
 termFontAxis :: Term -> D (SrcSpan, Text, Rational)
 termFontAxis t =

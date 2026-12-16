@@ -8,7 +8,12 @@ module Golem.Preflight.FontTables
   ( TableProblem (..),
     Verification (..),
     tableProblems,
+    embeddedSfntProblems,
     fontTables,
+    u8,
+    u16,
+    i16,
+    u32,
   )
 where
 
@@ -70,7 +75,14 @@ the tables and their reasons; a collection is read at its first face, and
 the tables its faces share are not duplicates.
 -}
 tableProblems :: ByteString -> [TableProblem]
-tableProblems font = nub (sortOn (\p -> (tpTable p, tpReason p)) (maybe [violation "directory" "表の一覧を読めません"] fromDirectory directory))
+tableProblems = sfntProblems ["head", "maxp", "cmap", "hhea", "hmtx"]
+
+-- | Table problems for an embedded FontFile2 TrueType subset (G09113, root ADR 0676): requires head, hhea, hmtx, maxp, loca, glyf without cmap.
+embeddedSfntProblems :: ByteString -> [TableProblem]
+embeddedSfntProblems = sfntProblems ["head", "maxp", "hhea", "hmtx", "loca", "glyf"]
+
+sfntProblems :: [Text] -> ByteString -> [TableProblem]
+sfntProblems requiredTables font = nub (sortOn (\p -> (tpTable p, tpReason p)) (maybe [violation "directory" "表の一覧を読めません"] fromDirectory directory))
   where
     directory = do
       start <- if BS.take 4 font == "ttcf" then u32 font 12 else Just 0
@@ -82,7 +94,7 @@ tableProblems font = nub (sortOn (\p -> (tpTable p, tpReason p)) (maybe [violati
     record start k = do
       let o = start + 12 + 16 * k
       Record (TE.decodeLatin1 (BS.take 4 (BS.drop o font))) . fromIntegral <$> u32 font (o + 4) <*> u32 font (o + 8) <*> u32 font (o + 12)
-    fromDirectory rs = directoryProblems font rs <> contentProblems font (Map.fromList [(rTag r, r) | r <- rs, inside r])
+    fromDirectory rs = directoryProblems font rs <> contentProblemsWith requiredTables font (Map.fromList [(rTag r, r) | r <- rs, inside r])
     inside r = rOffset r + rLength r <= BS.length font
 
 -- | Duplicate tags, tables outside the file, tables that overlap, and checksums.
@@ -114,9 +126,9 @@ checksum tag bytes = sum [fromIntegral (fromMaybe 0 (u32 padded o)) | o <- [0, 4
     padded = zeroed <> BS.replicate ((4 - BS.length zeroed `mod` 4) `mod` 4) 0
 
 -- | The tables that count one another.
-contentProblems :: ByteString -> Map.Map Text Record -> [TableProblem]
-contentProblems font tables =
-  [violation t "表がありません" | t <- ["head", "maxp", "cmap", "hhea", "hmtx"], not (Map.member t tables)]
+contentProblemsWith :: [Text] -> ByteString -> Map.Map Text Record -> [TableProblem]
+contentProblemsWith requiredTables font tables =
+  [violation t "表がありません" | t <- requiredTables, not (Map.member t tables)]
     <> maybe [] headProblems (table "head")
     <> metricsProblems "hhea" "hmtx" 34
     <> verticalProblems

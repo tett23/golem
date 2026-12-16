@@ -20,6 +20,10 @@
           "named": true
         },
         {
+          "type": "symbol",
+          "named": true
+        },
+        {
           "type": "word",
           "named": true
         }
@@ -360,10 +364,6 @@
         },
         {
           "type": "list_marker",
-          "named": true
-        },
-        {
-          "type": "number_shorthand",
           "named": true
         },
         {
@@ -748,10 +748,6 @@
           "named": true
         },
         {
-          "type": "number_shorthand",
-          "named": true
-        },
-        {
           "type": "proof_comment",
           "named": true
         },
@@ -836,6 +832,10 @@
             "named": true
           },
           {
+            "type": "symbol",
+            "named": true
+          },
+          {
             "type": "word",
             "named": true
           }
@@ -857,25 +857,6 @@
         },
         {
           "type": "term_marker",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "number_shorthand",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "number_body",
-          "named": true
-        },
-        {
-          "type": "number_mark",
           "named": true
         }
       ]
@@ -915,10 +896,6 @@
         },
         {
           "type": "list_marker",
-          "named": true
-        },
-        {
-          "type": "number_shorthand",
           "named": true
         },
         {
@@ -973,10 +950,6 @@
         },
         {
           "type": "inline_command",
-          "named": true
-        },
-        {
-          "type": "number_shorthand",
           "named": true
         },
         {
@@ -1071,10 +1044,6 @@
         },
         {
           "type": "inline_command",
-          "named": true
-        },
-        {
-          "type": "number_shorthand",
           "named": true
         },
         {
@@ -1174,7 +1143,7 @@
       },
       "value": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "array",
@@ -1222,6 +1191,28 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "argument",
+          "named": true
+        },
+        {
+          "type": "body",
+          "named": true
+        },
+        {
+          "type": "keyword_argument",
+          "named": true
+        },
+        {
+          "type": "splat_argument",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1323,10 +1314,6 @@
           "named": true
         },
         {
-          "type": "number_shorthand",
-          "named": true
-        },
-        {
           "type": "text",
           "named": true
         }
@@ -1389,10 +1376,6 @@
         },
         {
           "type": "inline_command",
-          "named": true
-        },
-        {
-          "type": "number_shorthand",
           "named": true
         },
         {
@@ -1652,14 +1635,6 @@
     "named": true
   },
   {
-    "type": "number_body",
-    "named": true
-  },
-  {
-    "type": "number_mark",
-    "named": true
-  },
-  {
     "type": "proof_comment",
     "named": true
   },
@@ -1673,6 +1648,10 @@
   },
   {
     "type": "string",
+    "named": true
+  },
+  {
+    "type": "symbol",
     "named": true
   },
   {

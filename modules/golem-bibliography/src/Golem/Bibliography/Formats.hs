@@ -16,6 +16,9 @@ module Golem.Bibliography.Formats
 where
 
 import Data.Bifunctor (first)
+import Data.Char (isSpace, ord, toLower)
+import Data.List (sort)
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
@@ -59,16 +62,90 @@ data BibliographyFragment = BibliographyLiteral !Text | BibliographyField !Text 
   deriving stock (Eq, Show)
 
 {- | Apply per-field character styles without styling adjacent punctuation.
-URL fields keep the existing URL behavior of each output.
+URL fields keep the existing URL behavior of each output, one part for the
+whole value. Within one piece and outside URL values, text that starts with
+@http://@ or @https://@ (in any case) is one URL part too, across literals
+and other fields (root ADR 0626). It ends before white space, kanji, kana,
+full-width punctuation, a URL value or the end of the piece; final @.@,
+@,@, @;@ and @:@ stay outside. A URL part takes no field style; the text
+around it keeps the parts of its fragments.
 -}
-bibliographyEntryParts :: Map Text Text -> [BibliographyFragment] -> [EntryPart]
-bibliographyEntryParts styles = map $ \case
-  BibliographyLiteral text -> EntryText text
-  BibliographyField name text ->
-    let part = if name == "URL" then EntryUrl text else EntryText text
-     in maybe part (\style -> EntryStyled style [part]) (Map.lookup name styles)
+bibliographyEntryParts :: Map Text Text -> [[BibliographyFragment]] -> [EntryPart]
+bibliographyEntryParts styles = concatMap (concatMap run . runs)
+  where
+    runs fragments = case break isUrlField fragments of
+      (texts, []) -> [Left texts]
+      (texts, url : rest) -> Left texts : Right url : runs rest
+    isUrlField = \case
+      BibliographyField "URL" _ -> True
+      _ -> False
+    run = \case
+      Right fragment -> [fragmentPart fragment (fragmentText fragment)]
+      Left fragments -> case pieceUrlSpans (T.concat (map fragmentText fragments)) of
+        [] -> [fragmentPart fragment (fragmentText fragment) | fragment <- fragments]
+        spans -> withUrls spans fragments
+    withUrls spans fragments =
+      let bounds = scanl (+) 0 (map (T.length . fragmentText) fragments)
+          located = zip3 fragments bounds (drop 1 bounds)
+          whole = T.concat (map fragmentText fragments)
+          cuts = nubOrd (sort (concat [[a, b] | (a, b) <- spans] <> bounds))
+          segment (a, b) = case [s | s@(start, end) <- spans, start <= a, b <= end] of
+            (start, end) : _
+              | a == start -> [EntryUrl (slice start end whole)]
+              | otherwise -> []
+            [] -> [fragmentPart fragment (slice a b whole) | (fragment, from, to) <- located, from <= a, b <= to]
+       in concatMap segment [(a, b) | (a, b) <- zip cuts (drop 1 cuts), a < b]
+    fragmentPart fragment text = case fragment of
+      BibliographyLiteral _ -> EntryText text
+      BibliographyField name _ ->
+        let part = if name == "URL" then EntryUrl text else EntryText text
+         in maybe part (\style -> EntryStyled style [part]) (Map.lookup name styles)
+    slice a b = T.take (b - a) . T.drop a
+    nubOrd = map NE.head . NE.group
 
-{- | Render the retained pieces. A missing required value removes its
+fragmentText :: BibliographyFragment -> Text
+fragmentText = \case
+  BibliographyLiteral text -> text
+  BibliographyField _ text -> text
+
+{- | The URLs of one run of a piece as character offsets (start, end):
+from @http://@ or @https://@ in any case to the character before white
+space, kanji, kana or full-width punctuation, or to the end of the run,
+less final @.@, @,@, @;@ and @:@ (root ADR 0626).
+-}
+pieceUrlSpans :: Text -> [(Int, Int)]
+pieceUrlSpans = go 0
+  where
+    go offset text = case [i | (i, rest) <- zip [0 ..] (T.tails text), startsUrl rest] of
+      [] -> []
+      i : _ ->
+        let body = T.dropWhileEnd (`elem` (".,;:" :: String)) (T.takeWhile (not . endsUrl) (T.drop i text))
+            start = offset + i
+            end = start + T.length body
+         in (start, end) : go end (T.drop (i + T.length body) text)
+    startsUrl rest = any (\scheme -> T.map toLower (T.take (T.length scheme) rest) == scheme) ["http://", "https://"]
+
+{- | White space, kanji, kana and full-width punctuation end a URL in a
+piece (root ADR 0626).
+-}
+endsUrl :: Char -> Bool
+endsUrl c =
+  isSpace c
+    || within 0x3000 0x30FF -- CJK symbols and punctuation, hiragana, katakana
+    || within 0x31F0 0x31FF -- katakana phonetic extensions
+    || within 0x3400 0x4DBF -- CJK unified ideographs extension A
+    || within 0x4E00 0x9FFF -- CJK unified ideographs
+    || within 0xF900 0xFAFF -- CJK compatibility ideographs
+    || within 0xFF01 0xFF0F -- full-width punctuation
+    || within 0xFF1A 0xFF20
+    || within 0xFF3B 0xFF40
+    || within 0xFF5B 0xFF9F -- full-width punctuation, half-width katakana
+    || within 0x20000 0x3FFFF -- CJK unified ideographs, extensions B and later
+  where
+    within a b = let n = ord c in a <= n && n <= b
+
+{- | Render the retained pieces, one list of fragments for each piece
+(root ADR 0626 reads a URL within one piece). A missing required value removes its
 entire piece, including punctuation; optional values alone vanish. Empty
 values count as missing. Values are literal text, never formats. An
 integer uses the requested notation; other values stay as written. Field
@@ -79,8 +156,8 @@ Keep a selected field's literal value and explicit notation for a later
 numbering pass. Other fields use the existing formatting and range checks.
 Missing fields and conditional pieces are resolved before deferral.
 -}
-renderBibliographyFragmentsDeferring :: (Text -> Bool) -> (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [(BibliographyFragment, Maybe Notation)]
-renderBibliographyFragmentsDeferring defer value = fmap concat . traverse render
+renderBibliographyFragmentsDeferring :: (Text -> Bool) -> (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [[(BibliographyFragment, Maybe Notation)]]
+renderBibliographyFragmentsDeferring defer value = traverse render
   where
     present name notation = value name notation >>= \t -> if T.null t then Nothing else Just t
     render (BibliographyPiece pieces)

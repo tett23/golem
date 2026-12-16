@@ -100,6 +100,13 @@ data FlowAt position
   | FDefTerm [LineBox]
   | -- | a figure with its caption, in grid lines
     FFigure {ffId :: !Int, ffLines :: !position, ffLabels :: ![Text], ffMarks :: ![SrcSpan]}
+  | {- | a split figure (root ADR 0509): its parts in order, each an
+    'FFigure' of a column. The first part is placed as a figure is; the
+    others follow it with nothing between, each in the column of the part
+    before it or at the top of the next column, and the figure waits
+    whole (root ADR 0623)
+    -}
+    FSplitFigure {fxParts :: ![FlowAt position]}
   | -- | a wrapped figure and the shortened lines set beside it (ADR 0004)
     FWrapped {fwId :: !Int, fwLines :: !position, fwLabels :: ![Text], fwMarks :: ![SrcSpan], fwBeside :: [LineBox]}
   | {- | a figure turned onto a page of its own (golem-driver ADR 0034): on

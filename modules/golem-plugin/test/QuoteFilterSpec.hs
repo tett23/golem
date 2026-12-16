@@ -26,5 +26,5 @@ quoteFilterTests =
         src <- TIO.readFile "test/plugins/identity.wat"
         wasm <- watToWasm src >>= either (assertFailure . T.unpack) pure
         p <- loadPluginWith 200000 defaultMemoryLimit wasm >>= either (assertFailure . show) pure
-        (fst <$> applyFilter p "same" quoted) @?= Right quoted
+        (fst <$> applyFilter p "same" (mkSpan (FileId 1) 0 0) quoted) @?= Right quoted
     ]

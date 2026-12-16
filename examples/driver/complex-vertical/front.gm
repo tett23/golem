@@ -1,7 +1,7 @@
-@style title
+@style :title
 町の活版所
 
-@style signature
+@style :signature
 Golem プロジェクト
 
 @page-break

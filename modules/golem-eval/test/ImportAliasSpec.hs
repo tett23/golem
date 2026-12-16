@@ -195,8 +195,7 @@ tests =
         sites ctx (emet "x as j.oin" "" <> "@import functions/other.emet { x as j.oin }\n") @?= [("G02278", "j.oin"), ("G02278", "j.oin")],
       testCase "root ADR 0458: the preprocessing of a built-in name follows the alias" $ do
         texts ctx (emet "my-code as code" "[code: **a**]\n") @?= ["MC**a**"]
-        texts ctx (emet "n as number-text" "##3##\n") @?= texts ctx (emet "n as number-text" "[number-text 3]\n")
-        texts ctx (emet "n as number-text" "##3##\n") @?= ["N3"],
+        texts ctx (emet "n as number-text" "[number-text 3]\n") @?= ["N3"],
       testCase "root ADR 0458: the lint counts the aliases, at the aliases" $ do
         let u = erUsage (evalResult ctx (emet "total as sum, x as y" "[= sum([1])]\n"))
         [(a, o) | (a, o, _, _) <- usageListed u] @?= [("sum", "total"), ("y", "x")]

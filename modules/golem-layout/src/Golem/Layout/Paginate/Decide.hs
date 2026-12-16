@@ -79,6 +79,8 @@ nextNeed env = \case
   -- a heading keeps what follows it, a heading after it too (golem-driver ADR 0032)
   (FHeading _ _ n ls : rest) -> Need n (noteLinesOf ls) <> nextNeed env rest
   (FFigure _ n _ _ : _) -> grid (min n capacity)
+  -- of a split figure, its first part (root ADR 0623)
+  (FSplitFigure parts : rest) -> nextNeed env (take 1 parts <> rest)
   (FPageFigure {} : _) -> mempty
   (FSpreadFigure {} : _) -> mempty
   -- with the notes of the side lines (root ADR 0443)

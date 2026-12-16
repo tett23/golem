@@ -60,7 +60,7 @@ build() {
   printf 'exit %s  %s\n' "$code" "$name"
 }
 
-for project in "$ROOT/scripts/determinism" "$ROOT/examples/driver/sample" "$ROOT/examples/driver/functions" "$ROOT/examples/driver/emet-samples"; do
+for project in "$ROOT/scripts/determinism" "$ROOT/examples/driver/sample" "$ROOT/examples/driver/functions" "$ROOT/examples/driver/emet-samples" "$ROOT/examples/driver/bundled"; do
   build "$(basename "$project")" "$project" --target html --target epub --target text
   rm -rf "$project/build"
 done
@@ -73,9 +73,10 @@ cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/pdf/fo
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/pdf/style.toml"
 # with the PDF for the screen of the same layout (root ADR 0431)
 build pdf "$WORK/pdf" --target pdf --target pdf-screen
-# the two books that combine the features (docs/adr/0175), to every target,
+# the two books that combine the features (docs/adr/0175), and the book of
+# two book filters applied in their order (root ADR 0610), to every target,
 # with the same fonts
-for book in complex-vertical complex-horizontal; do
+for book in complex-vertical complex-horizontal book-filters; do
   cp -R "$ROOT/examples/driver/$book" "$WORK/$book"
   rm -rf "$WORK/$book/build"
   mkdir -p "$WORK/$book/fonts"
@@ -83,6 +84,11 @@ for book in complex-vertical complex-horizontal; do
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/$book/fonts/latin.otf"
   build "$book" "$WORK/$book" --target pdf --target html --target epub --target text
 done
+# the Markdown (root ADR 0606), in builds of their own so that the lines
+# of the builds above do not change
+build sample-markdown "$ROOT/examples/driver/sample" --target markdown
+rm -rf "$ROOT/examples/driver/sample/build"
+build complex-horizontal-markdown "$WORK/complex-horizontal" --target markdown
 # the four résumés of the paths, the frames of images and the master pages
 # chosen by the manuscript (root ADR 0525, 0527, 0530), with the font that
 # samples/resumes/prepare-fonts.sh copies
@@ -94,6 +100,10 @@ build resumes "$WORK/resumes" --target pdf
 # docs/adr/0071)
 cp -R "$ROOT/scripts/env-determinism/diagnostics" "$WORK/diagnostics"
 build diagnostics "$WORK/diagnostics"
+# the commands that bundled Emet implements, each with a diagnostic (root
+# ADR 0611)
+cp -R "$ROOT/modules/golem-driver/test/fixtures/bundled-diagnostics" "$WORK/bundled-diagnostics"
+build bundled-diagnostics "$WORK/bundled-diagnostics" --target html --target epub --target text
 # the manuals (docs/adr/0022, docs/adr/0024)
 [ "$MANUALS_TOO" = 1 ] || exit 0
 GOLEM=$GOLEM sh "$ROOT/scripts/manual/build.sh" manual manual-dev

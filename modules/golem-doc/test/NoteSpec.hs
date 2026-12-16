@@ -52,7 +52,7 @@ tests =
         inl (TList [TInt 12, spT, TInt 1, TList [text]]) @?= Left "スキーマに合いません: インラインの種類"
         inl (TList [TInt 13, spT, TInt 1, TList [text]]) @?= Left "スキーマに合いません: インラインの種類",
       testCase "I7: Validate rejects a footnote of no paragraph, a sidenote of other than one, a block other than a paragraph without a style" $ do
-        let errs is = validateDocument size [] (docOf is)
+        let errs is = map snd (validateDocument size [] (docOf is))
             p = para Nothing [Text sp "a"]
         errs [Note sp 1 Nothing [p]] @?= []
         errs [Note sp 1 Nothing [p, p, p]] @?= []
@@ -83,7 +83,7 @@ tests =
         -- without a label, the bytes of before: the tag, the span, the number and the body
         encodeInlines [Note sp 3 Nothing body] @?= bytes [TList [TInt 23, spT, TInt 3, bodyT]],
       testCase "root ADR 0412 I2: Validate rejects an endnote of no paragraph and a block other than a paragraph without a style" $ do
-        let errs is = validateDocument size [] (docOf is)
+        let errs is = map snd (validateDocument size [] (docOf is))
             p = para Nothing [Text sp "a"]
         errs [Endnote sp 1 Nothing [p, p]] @?= []
         errs [Endnote sp 1 Nothing []] @?= ["章末の注の本文は一つ以上の段落です"]

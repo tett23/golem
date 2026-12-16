@@ -1,6 +1,6 @@
 # ADR 0433: HTML と EPUB に写したフォントに、そのライセンスの文書を添える
 
-Status: accepted
+Status: superseded [{"part":"実装すること の diagnostic における dev のライセンス不足","by":["docs/adr/0587-select-fonts-by-output-embedding-permissions.md"],"kind":"replace"},{"part":"不変条件 の I4","by":["docs/adr/0587-select-fonts-by-output-embedding-permissions.md"],"kind":"replace"}]
 
 ## 文脈
 

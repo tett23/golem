@@ -23,6 +23,7 @@ module Golem.Project.Manifest
     embedsFonts,
     PdfAPart (..),
     PdfUaPart (..),
+    ColorGlyphs (..),
     PdfVersionSetting (..),
     PdfVersion (..),
     pdfVersionFor,
@@ -38,10 +39,15 @@ module Golem.Project.Manifest
     PluginDecl (..),
     PluginSource (..),
     FilterDecl (..),
+    BookFilterDecl (..),
     FilterSource (..),
     ProjectVar (..),
     parseManifest,
     manifestValueSpan,
+    chapterSites,
+    ValuePath (..),
+    manifestPathSpan,
+    manifestValueAt,
     manifestChoiceValues,
     chapterFiles,
     applyEdits,
@@ -51,7 +57,13 @@ module Golem.Project.Manifest
     decodeStrictTableWith,
     decodeStrictWithReasons,
     failAtCode,
+    FailureCause (..),
+    failAtCause,
+    withCause,
     codedMessage,
+    messageCode,
+    schemaCauseCode,
+    withCode,
     naturalOf,
     naturalIntOf,
     maxNaturalInt,
@@ -101,9 +113,13 @@ data Manifest = Manifest
   { manifestMetadata :: !Metadata,
     manifestChapters :: ![ChapterEntry],
     manifestTargets :: !Targets,
+    -- | Whether standalone builds check their output fonts with ktav (root ADR 0592).
+    manifestCheckFontLicenses :: !Bool,
     manifestPdfOutputs :: !(Map PdfOutputName PdfOutput),
     manifestPlugins :: !(Map Text PluginDecl),
     manifestFilters :: ![FilterDecl],
+    -- | the book filters of [[book-filters]], in order (root ADR 0610)
+    manifestBookFilters :: ![BookFilterDecl],
     manifestBibliography :: ![FilePath],
     -- | the [source] table (docs/adr ADR 0013)
     manifestSource :: !SourceSettings,
@@ -284,10 +300,14 @@ data Targets = Targets
     tgEpub :: !(Maybe (Maybe Text)),
     tgHtml :: !Bool,
     tgText :: ![TextVariant],
+    -- | [targets.markdown]: the Markdown target is declared (root ADR 0606)
+    tgMarkdown :: !Bool,
     -- | [targets.pdf] pdfa: the PDF/A the PDF declares (docs/adr ADR 0183)
     tgPdfA :: !(Maybe PdfAPart),
     -- | [targets.pdf] pdfua: the PDF/UA the PDF declares (docs/adr ADR 0183)
     tgPdfUa :: !(Maybe PdfUaPart),
+    -- | [targets.pdf] color-glyphs: how the PDF for print draws the colour glyphs of emoji (root ADR 0644)
+    tgPdfColorGlyphs :: !ColorGlyphs,
     {- | [targets.pdf-screen]: the PDF for the screen is configured, with the
     PDF/UA it declares (root ADR 0431); it is built only when chosen
     -} tgPdfScreen :: !(Maybe (Maybe PdfUaPart)),
@@ -300,6 +320,17 @@ data Targets = Targets
     tgEpubFonts :: !WebFonts
   }
   deriving stock (Eq, Show)
+
+{- | How the PDF for print draws the colour glyphs of emoji (root ADR 0644):
+in their sRGB colours and soft masks (the default), or flattened into
+process colour without transparency.
+-}
+data ColorGlyphs = ColorGlyphsKeep | ColorGlyphsFlatten
+  deriving stock (Eq, Show)
+
+-- | The values of color-glyphs in [targets.pdf] (root ADR 0644).
+colorGlyphsValues :: [(Text, ColorGlyphs)]
+colorGlyphsValues = [("keep", ColorGlyphsKeep), ("flatten", ColorGlyphsFlatten)]
 
 {- | How HTML and EPUB give the fonts of the roles (docs/adr/0423): only
 the generic family of each place, without the font files (the default),
@@ -502,7 +533,21 @@ data FilterDecl = FilterDecl
     fdFilter :: !Text,
     fdFiles :: ![FilePath],
     fdPluginSpan :: !(Maybe SrcSpan),
-    fdFilterSpan :: !(Maybe SrcSpan)
+    fdFilterSpan :: !(Maybe SrcSpan),
+    -- | where the value function of the item starts (root ADR 0609)
+    fdFunctionSpan :: !(Maybe SrcSpan)
+  }
+  deriving stock (Eq, Show)
+
+{- | A book filter of [[book-filters]] (root ADR 0610): the .emet, the name
+of its pub book, and where the values function and filter start. The book
+filters apply in the order of the manifest, after S0 and before S1.
+-}
+data BookFilterDecl = BookFilterDecl
+  { bfFunction :: !FilePath,
+    bfFilter :: !Text,
+    bfFunctionSpan :: !(Maybe SrcSpan),
+    bfFilterSpan :: !(Maybe SrcSpan)
   }
   deriving stock (Eq, Show)
 
@@ -538,9 +583,11 @@ instance FromValue Manifest where
     md <- reqKey "metadata"
     chs <- reqKey "chapters"
     tg <- optKey "targets"
+    fontLicenses <- optKeyOf "font-licenses" fontLicenseTable
     pdfOutputs <- optKeyOf "pdf-outputs" pdfOutputTable
     pl <- optKey "plugins"
     fl <- optKey "filters"
+    bfl <- optKey "book-filters"
     bib <- optKey "bibliography"
     src <- optKey "source"
     dg <- optKey "diagnostics"
@@ -552,9 +599,11 @@ instance FromValue Manifest where
         { manifestMetadata = md,
           manifestChapters = chs,
           manifestTargets = fromMaybe defaultTargets tg,
+          manifestCheckFontLicenses = fromMaybe False fontLicenses,
           manifestPdfOutputs = fromMaybe Map.empty pdfOutputs,
           manifestPlugins = fromMaybe Map.empty pl,
           manifestFilters = fromMaybe [] fl,
+          manifestBookFilters = fromMaybe [] bfl,
           manifestBibliography = maybe [] (map T.unpack) bib,
           manifestSource = applyEdits (maybe [] sourceTableEdits src) defaultSourceSettings,
           manifestParagraphSeparatorWritten = any ((== "paragraph-separator") . seKey) (maybe [] sourceTableEdits src),
@@ -564,6 +613,14 @@ instance FromValue Manifest where
           manifestVars = fromMaybe Map.empty vs,
           manifestSyntaxMath = maybe False stMath syn
         }
+
+fontLicenseTable :: Value' l -> Matcher l Bool
+fontLicenseTable = parseTableFromValue (reqKeyOf "check" check)
+  where
+    check = \case
+      Text' _ "ktav" -> pure True
+      Text' l _ -> failAt l "font-licenses.check には \"ktav\" を指定します"
+      v -> typeError "string" v
 
 {- | [vars] (docs/adr/0185): a table of the values of 'ProjectVar'. The
 values and keys it does not take are reported before the schema
@@ -647,6 +704,23 @@ numberingSites fid src (MkTable top) = case Map.lookup "chapters" top of
       Table' _ (MkTable kvs) -> NumberingSite (at (valueAnn v)) (valued <$> lookupValue "style" kvs) (valued <$> lookupValue "start" kvs)
       _ -> NumberingSite (at (valueAnn v)) Nothing Nothing
     valued x = (at (valueAnn x), x)
+
+{- | Where the path of each chapter file is written (root ADR 0609), in
+the order of 'chapterFiles': the start of the string of an entry, or of
+the value file of an entry of a table; the top of manifest.toml when the
+TOML does not read.
+-}
+chapterSites :: FileId -> Text -> [SrcSpan]
+chapterSites fid src = case parseToml src of
+  Right (MkTable top) | Just (_, List' _ xs) <- Map.lookup "chapters" top -> concatMap entry xs
+  _ -> []
+  where
+    at = positionSpan fid src . Just . valueAnn
+    entry = \case
+      v@Text' {} -> [at v]
+      List' _ xs -> concatMap entry xs
+      v@(Table' _ (MkTable kvs)) -> [maybe (at v) (at . snd) (Map.lookup "file" kvs)]
+      _ -> []
 
 {- | G03121 at a style of page-numbering that is no name of a notation, and
 G03122 at a start of 0 (docs/adr/0260), in the order of the chapters.
@@ -742,14 +816,15 @@ silenceList sl = \case
   where
     element = \case
       Text' l t
-        | not (isCodeShape t) -> warnAt l ("診断のコードは大文字の " <> T.unpack codeShapeWording <> "を続けて書きます: " <> T.unpack t) >> pure Nothing
-        | DiagnosticCode t `notElem` slAccepts sl ->
-            warnAt l (slRefusal sl <> T.unpack t <> (if DiagnosticCode t `elem` slOther sl then slOtherHint sl else "")) >> pure Nothing
+        | not (isCodeShape t) -> warnAtCode l "G03158" ("診断のコードは大文字の " <> T.unpack codeShapeWording <> "を続けて書きます: " <> T.unpack t) >> pure Nothing
+        | DiagnosticCode t `elem` slOther sl -> warnAtCode l "G03159" (slRefusal sl <> T.unpack t <> slOtherHint sl) >> pure Nothing
+        | DiagnosticCode t `notElem` slAccepts sl -> warnAt l (slRefusal sl <> T.unpack t) >> pure Nothing
         | otherwise -> pure (Just (DiagnosticCode t))
-      v -> warnAt (Toml.valueAnn v) "診断のコードは文字列で書きます" >> pure Nothing
+      v -> warnAtCode (Toml.valueAnn v) "G03158" "診断のコードは文字列で書きます" >> pure Nothing
 
 {- | The code of a schema message of the manifest: G03024 for an element of
-silence-notices or silence-info, G03101 for an unknown kind of
+silence-notices or silence-info (G03158 and G03159 are chosen by the
+reader, root ADR 0547), G03101 for an unknown kind of
 [functions.requires] (docs/adr/0161), G03001 otherwise.
 -}
 manifestCode :: [Scope] -> Text
@@ -762,7 +837,7 @@ manifestCode = \case
   _ -> "G03001"
 
 defaultTargets :: Targets
-defaultTargets = Targets Nothing Nothing True [] Nothing Nothing Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric
+defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing ColorGlyphsKeep Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric
 
 instance FromValue Metadata where
   fromValue = parseTableFromValue $ do
@@ -796,9 +871,9 @@ instance FromValue Creator where
         Text' l v
           | Just r <- lookup v [(roleWord r, r) | r <- [minBound .. maxBound]] -> pure r
           | Just r <- lookup v [(marcRelator r, r) | r <- [minBound .. maxBound]] ->
-              failAt l (T.unpack ("役割は語で書きます。\"" <> v <> "\" は \"" <> roleWord r <> "\" です"))
-          | v == "publisher" -> failAt l "発行所は [metadata] の publisher に、発行人は publisher-person に書きます"
-          | otherwise -> failAt l (T.unpack ("役割は " <> T.intercalate "、" (map roleWord [minBound .. maxBound]) <> " のどれかです: " <> v))
+              failAtCode l "G03137" (T.unpack ("役割は語で書きます。\"" <> v <> "\" は \"" <> roleWord r <> "\" です"))
+          | v == "publisher" -> failAtCode l "G03137" "発行所は [metadata] の publisher に、発行人は publisher-person に書きます"
+          | otherwise -> failAtCode l "G03137" (T.unpack ("役割は " <> T.intercalate "、" (map roleWord [minBound .. maxBound]) <> " のどれかです: " <> v))
         v -> typeError "string" v
 
 {- | The printings: editions and printings from 1, increasing strictly in
@@ -813,8 +888,8 @@ printings = \case
   v -> typeError "array" v
   where
     ordered (_, a) (l, b)
-      | (prEdition b, prNumber b) <= (prEdition a, prNumber a) = failAt l "printings は版と刷の順に、同じ版と刷を二度書かずに並べます"
-      | prDate b < prDate a = failAt l "printings の date が前の項目の date より前です"
+      | (prEdition b, prNumber b) <= (prEdition a, prNumber a) = failAtCode l "G03140" "printings は版と刷の順に、同じ版と刷を二度書かずに並べます"
+      | prDate b < prDate a = failAtCode l "G03140" "printings の date が前の項目の date より前です"
       | otherwise = pure ()
 
 instance FromValue Printing where
@@ -874,14 +949,17 @@ instance FromValue Targets where
     epub <- optKey "epub"
     html <- optKey "html"
     txt <- optKey "text"
+    markdown <- optKey "markdown"
     pure
       Targets
         { tgPdf = fmap ptIsbn pdf,
           tgEpub = fmap isbnOf epub,
           tgHtml = isJust (html :: Maybe WebTable),
           tgText = maybe [] textVariants txt,
+          tgMarkdown = isJust (markdown :: Maybe MarkdownTable),
           tgPdfA = pdf >>= ptPdfA,
           tgPdfUa = pdf >>= ptPdfUa,
+          tgPdfColorGlyphs = maybe ColorGlyphsKeep ptColorGlyphs pdf,
           tgPdfScreen = fmap screenPdfUa screen,
           tgPdfVersion = maybe Default ptVersion pdf,
           tgPdfScreenVersion = maybe Default screenVersion screen,
@@ -890,11 +968,14 @@ instance FromValue Targets where
           tgEpubFonts = maybe WebFontsGeneric epubFonts epub
         }
 
--- | [targets.pdf]: the ISBN, and the PDF/A and PDF/UA it declares (docs/adr ADR 0183).
+{- | [targets.pdf]: the ISBN, the PDF/A and PDF/UA it declares (docs/adr ADR
+0183), and how it draws the colour glyphs of emoji (root ADR 0644).
+-}
 data PdfTable = PdfTable
   { ptIsbn :: Maybe Text,
     ptPdfA :: Maybe PdfAPart,
     ptPdfUa :: Maybe PdfUaPart,
+    ptColorGlyphs :: ColorGlyphs,
     ptVersion :: PdfVersionSetting
   }
 
@@ -920,10 +1001,12 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["metadata", group, "role"], False) | group `elem` ["creators", "contributors"] -> map roleWord [minBound .. maxBound]
   (["targets", "pdf", "pdfa"], False) -> map fst pdfAValues
   (["targets", "pdf", "pdfua"], False) -> map fst pdfUaValues
+  (["targets", "pdf", "color-glyphs"], False) -> map fst colorGlyphsValues
   (["targets", "pdf-screen", "pdfua"], False) -> map fst pdfUaValues
   (pathKeys, False) | pdfVersionKey pathKeys -> map fst pdfVersionValues
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
   (["targets", "text", "variants"], True) -> map fst textVariantNames
+  (["font-licenses", "check"], False) -> ["ktav"]
   (["pdf-outputs", _, "from"], False) -> ["pdf", "pdf-screen"]
   (["pdf-outputs", _, "pdf-version"], False) -> ["default", "2.0"]
   (["pdf-outputs", _, "pdfa"], False) -> ["none", "2a"]
@@ -936,14 +1019,21 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
     separators = map fst paragraphSeparators
 
 instance FromValue PdfTable where
-  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> pdfVersionSetting)
+  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> (fromMaybe ColorGlyphsKeep <$> optKeyOf "color-glyphs" colorGlyphs) <*> pdfVersionSetting)
     where
       pdfa = \case
         Text' _ v | Just part <- lookup v pdfAValues -> pure part
-        Text' l v -> failAt l (T.unpack ("pdfa に書けるのは \"2a\" だけです: " <> v))
+        Text' l v -> failAtCode l "G03137" (T.unpack ("pdfa に書けるのは \"2a\" だけです: " <> v))
+        v -> typeError "string" v
+      -- "keep" or "flatten"; any other string is G03137 at the value (root ADR 0644)
+      colorGlyphs = \case
+        Text' _ v | Just c <- lookup v colorGlyphsValues -> pure c
+        Text' l v -> failAtCode l "G03137" (T.unpack ("color-glyphs に書けるのは \"keep\" か \"flatten\" です: " <> v))
         v -> typeError "string" v
 
--- | [targets.pdf-screen] has its own PDF/UA and version (root ADRs 0431, 0686).
+{- | [targets.pdf-screen] has its own PDF/UA and version (root ADRs 0431,
+0686); any other key, pdfa among them, is unknown (G03136, root ADR 0547).
+-}
 data ScreenTable = ScreenTable
   { screenPdfUa :: Maybe PdfUaPart,
     screenVersion :: PdfVersionSetting
@@ -989,6 +1079,12 @@ epubFonts (IsbnTable _ _ f) = f
 instance FromValue IsbnTable where
   fromValue = parseTableFromValue (IsbnTable <$> optKey "isbn" <*> optKey "page-map" <*> webFontsKey)
 
+-- | [targets.markdown]: a table without keys (root ADR 0606).
+data MarkdownTable = MarkdownTable
+
+instance FromValue MarkdownTable where
+  fromValue = parseTableFromValue (pure MarkdownTable)
+
 -- | [targets.html]: fonts alone (docs/adr/0423).
 newtype WebTable = WebTable {webTableFonts :: WebFonts}
 
@@ -1031,6 +1127,12 @@ instance FromValue PluginDecl where
       (Nothing, Nothing) -> failAt (valueAnn v) "プラグインには url か path のどちらかを書きます"
     pure (PluginDecl src (fromMaybe [] o) (fromMaybe [] bo) (maybe Map.empty (Map.map T.unpack) d))
 
+instance FromValue BookFilterDecl where
+  fromValue = parseTableFromValue $ do
+    fn <- reqKey "function"
+    f <- reqKey "filter"
+    pure (BookFilterDecl (T.unpack fn) f Nothing Nothing)
+
 instance FromValue FilterDecl where
   fromValue v = do
     (p, fn, f, fs) <- parseTableFromValue ((,,,) <$> optKey "plugin" <*> optKey "function" <*> reqKey "filter" <*> reqKey "files") v
@@ -1040,7 +1142,7 @@ instance FromValue FilterDecl where
       (Nothing, Just x) -> pure (FilterFunction (T.unpack x))
       (Just _, Just _) -> failAt (valueAnn v) "フィルタには plugin と function のどちらか一方だけを書きます"
       (Nothing, Nothing) -> failAt (valueAnn v) "フィルタには plugin か function のどちらかを書きます"
-    pure (FilterDecl src f (map T.unpack fs) Nothing Nothing)
+    pure (FilterDecl src f (map T.unpack fs) Nothing Nothing Nothing)
 
 {- | Parses TOML and matches it against a schema. Unknown keys (warnings
 in toml-parser) are errors: a misspelt key must not be silently ignored.
@@ -1112,12 +1214,15 @@ decodeStrictWithReasons schema fid src =
       Right tab ->
         let unknown = unknownKeys schema tab
             report = Left . map one . sortOn (fmap (\(Position _ l c) -> (l, c)) . matchAnn)
-            one (MatchMessage loc path msg) =
-              diagnostic
-                (if msg == naturalOutOfRange then "G02103" else if "unexpected key: " `isPrefixOf` msg then "G09103" else "G09102")
-                Error
-                (positionSpan fid src loc)
-                (schemaMessage path msg)
+            -- a failure that carries its code keeps it (G09105 and G09106, root ADR 0547)
+            one (MatchMessage loc path coded) =
+              let msg = snd (codedMessage coded)
+                  (code, _) = messageCode (if msg == naturalOutOfRange then "G02103" else if "unexpected key: " `isPrefixOf` msg then "G09103" else "G09102") coded
+               in diagnostic
+                    code
+                    Error
+                    (positionSpan fid src loc)
+                    (schemaMessage path msg)
          in case runMatcher (fromValue (Table' (Position 0 1 1) tab)) of
               Failure es -> report (es <> unknown)
               Success ws a -> case filter (not . isPrefixOf "unexpected key: " . matchMessage) ws <> unknown of
@@ -1245,24 +1350,35 @@ parseManifest fid src = do
     Right _ | not (null varsDiags) -> Left varsDiags
     Right m -> Right m
   let filterSites = maybe [] (filterValueSpans fid src) raw
-      filters = zipWith (\f (pluginSpan, filterSpan) -> f {fdPluginSpan = pluginSpan, fdFilterSpan = filterSpan}) (manifestFilters m0) (filterSites <> repeat (Nothing, Nothing))
-      m = m0 {manifestChapters = withNumberingSpans sites (manifestChapters m0), manifestFilters = filters}
+      filters = zipWith (\f (pluginSpan, filterSpan, functionSpan) -> f {fdPluginSpan = pluginSpan, fdFilterSpan = filterSpan, fdFunctionSpan = functionSpan}) (manifestFilters m0) (filterSites <> repeat (Nothing, Nothing, Nothing))
+      bookFilters = zipWith (\b (functionSpan, filterSpan) -> b {bfFunctionSpan = functionSpan, bfFilterSpan = filterSpan}) (manifestBookFilters m0) (maybe [] (bookFilterValueSpans fid src) raw <> repeat (Nothing, Nothing))
+      m = m0 {manifestChapters = withNumberingSpans sites (manifestChapters m0), manifestFilters = filters, manifestBookFilters = bookFilters}
       t = manifestTargets m
       tag = mdLanguage (manifestMetadata m)
       loc = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src ["metadata", "language"])
   unless (isLanguageTag tag) $
     Left [diagnostic "G03119" Error loc ("language を言語のタグの形で書きます: " <> tag)]
-  if tgHtml t || not (null (tgText t)) || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
+  if tgHtml t || not (null (tgText t)) || tgMarkdown t || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
     then Right m
-    else Left [diagnostic "G03001" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
+    else Left [diagnostic "G03138" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
 
-filterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan)]
+-- | Where the values function and filter of each item of [[book-filters]] start (root ADR 0610).
+bookFilterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan)]
+bookFilterValueSpans fid src (MkTable top) = case Map.lookup "book-filters" top of
+  Just (_, List' _ values) -> map spans values
+  _ -> []
+  where
+    spans (Table' _ (MkTable fields)) = (value "function" fields, value "filter" fields)
+    spans _ = (Nothing, Nothing)
+    value key fields = positionSpan fid src . Just . valueAnn . snd <$> Map.lookup key fields
+
+filterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan, Maybe SrcSpan)]
 filterValueSpans fid src (MkTable top) = case Map.lookup "filters" top of
   Just (_, List' _ values) -> map spans values
   _ -> []
   where
-    spans (Table' _ (MkTable fields)) = (value "plugin" fields, value "filter" fields)
-    spans _ = (Nothing, Nothing)
+    spans (Table' _ (MkTable fields)) = (value "plugin" fields, value "filter" fields, value "function" fields)
+    spans _ = (Nothing, Nothing, Nothing)
     value key fields = positionSpan fid src . Just . valueAnn . snd <$> Map.lookup key fields
 
 {- | The span of a value of manifest.toml by the keys of its tables and its
@@ -1271,17 +1387,36 @@ whole value (root ADR 0686); other keys use its start (docs/adr ADR 0183).
 Nothing when the key is not there or the TOML does not read.
 -}
 manifestValueSpan :: FileId -> Text -> [Text] -> Maybe SrcSpan
-manifestValueSpan fid src keys = case parseToml src of
+manifestValueSpan fid src = manifestPathSpan fid src . map ValueKey
+
+-- | A step of the way to a value of manifest.toml: a key of a table, or an element of an array from 0 (root ADR 0609).
+data ValuePath = ValueKey !Text | ValueIndex !Int
+  deriving stock (Eq, Show)
+
+{- | 'manifestValueSpan' by keys and elements of arrays, such as
+@[ValueKey "chapters", ValueIndex 1]@ (root ADR 0609).
+-}
+manifestPathSpan :: FileId -> Text -> [ValuePath] -> Maybe SrcSpan
+manifestPathSpan fid src keys = case parseToml src of
   Left _ -> Nothing
-  Right tab -> spanOf . Just <$> go tab keys
+  Right (MkTable top) -> case keys of
+    ValueKey k : rest -> spanOf . Just . valueAnn <$> (Map.lookup k top >>= (`go` rest) . snd)
+    _ -> Nothing
   where
-    spanOf = if pdfVersionValueKey keys then pdfVersionValueSpan fid src else positionSpan fid src
-    go (MkTable kvs) = \case
-      [k] -> valueAnn . snd <$> Map.lookup k kvs
-      k : rest -> case snd <$> Map.lookup k kvs of
-        Just (Table' _ t) -> go t rest
-        _ -> Nothing
-      [] -> Nothing
+    spanOf = case traverse (\case ValueKey k -> Just k; ValueIndex _ -> Nothing) keys of
+      Just names | pdfVersionValueKey names -> pdfVersionValueSpan fid src
+      _ -> positionSpan fid src
+    go v = \case
+      [] -> Just v
+      ValueKey k : rest | Table' _ (MkTable kvs) <- v -> Map.lookup k kvs >>= (`go` rest) . snd
+      ValueIndex i : rest | List' _ xs <- v, i >= 0, x : _ <- drop i xs -> go x rest
+      _ -> Nothing
+
+{- | 'manifestPathSpan', or the top of manifest.toml for a value that is
+not there (root ADR 0609).
+-}
+manifestValueAt :: FileId -> Text -> [ValuePath] -> SrcSpan
+manifestValueAt fid src = fromMaybe (mkSpan fid 0 0) . manifestPathSpan fid src
 
 -- The TOML value annotation gives its start. The lexer also handles
 -- multiline strings, escapes and the nested values of arrays and tables.
@@ -1335,11 +1470,70 @@ tomlDiagnosticsBy :: ([Scope] -> Text) -> FileId -> Text -> [MatchMessage Positi
 tomlDiagnosticsBy codeAt fid src = map one
   where
     one (MatchMessage loc path coded) =
-      let (own, msg) = codedMessage coded
+      let (code, msg) = messageCode (codeAt path) coded
           site = case path of
             [ScopeKey a, ScopeKey b, ScopeKey c] | pdfVersionValueKey [a, b, c] -> pdfVersionValueSpan fid src loc
             _ -> positionSpan fid src loc
-       in diagnostic (fromMaybe (if msg == naturalOutOfRange then "G02103" else codeAt path) own) Error site (schemaMessage path msg)
+       in diagnostic (if msg == naturalOutOfRange then "G02103" else code) Error site (schemaMessage path msg)
+
+{- | The code of a message of toml-parser by its cause (root ADR 0547): an
+unknown key of manifest.toml and style.toml is G03136 (the codes of its
+path G03001, G03006, G03017, G03020 and G03022 before), a missing key of
+manifest.toml G03135 and of style.toml G03166, and a value of the wrong type G03137 in
+manifest.toml and G03142 in style.toml. The other messages, and those of
+the other paths, keep the code of their path.
+-}
+schemaCauseCode :: Text -> String -> Text
+schemaCauseCode code msg
+  | "unexpected key: " `isPrefixOf` msg, code `elem` ["G03001", "G03006", "G03017", "G03020", "G03022"] = "G03136"
+  | "missing key: " `isPrefixOf` msg, code == "G03001" = "G03135"
+  | "missing key: " `isPrefixOf` msg, code == "G03006" = "G03166"
+  | wrongType = causeCode WrongType code
+  | otherwise = code
+  where
+    wrongType = "expected " `isPrefixOf` msg && " but got " `T.isInfixOf` T.pack msg
+
+{- | The causes that a reader of Golem knows when it rejects a value, but
+whose code the path of the value decides (root ADR 0547): a value of a
+wrong type and a value out of its range. Where the path is G03006 of
+style.toml they are G03142 and G03143, as the same causes found by
+toml-parser and by the checks after reading; a wrong type at G03001 of
+manifest.toml is G03137; the other paths keep their code.
+-}
+data FailureCause = WrongType | OutOfRange
+  deriving stock (Eq, Show)
+
+-- | The code of a cause at the code of its path.
+causeCode :: FailureCause -> Text -> Text
+causeCode cause code = case (cause, code) of
+  (WrongType, "G03001") -> "G03137"
+  (WrongType, "G03006") -> "G03142"
+  (OutOfRange, "G03006") -> "G03143"
+  _ -> code
+
+-- | The text a cause rides in, in place of a code ('withCode'); no code has it.
+causeText :: FailureCause -> Text
+causeText = \case
+  WrongType -> "type"
+  OutOfRange -> "range"
+
+-- | A failure of a value of a known cause, as 'failAtCode'; its code is 'causeCode'.
+failAtCause :: l -> FailureCause -> String -> Matcher l a
+failAtCause l cause = failAt l . withCause cause
+
+-- | A message that carries its cause, for 'failAtCause' and the failures of a table.
+withCause :: FailureCause -> String -> String
+withCause = withCode . causeText
+
+{- | The code and the text of a message of toml-parser at a path of the
+given code: the code a reader chose ('failAtCode'), the code of the cause a
+reader knew ('failAtCause'), or else the code of the cause of a message of
+toml-parser ('schemaCauseCode').
+-}
+messageCode :: Text -> String -> (Text, String)
+messageCode code coded = case codedMessage coded of
+  (Just own, msg) -> (maybe own (`causeCode` code) (lookup own [(causeText c, c) | c <- [WrongType, OutOfRange]]), msg)
+  (Nothing, msg) -> (schemaCauseCode code msg, msg)
 
 {- | A failure of a value that carries its code (root ADR 0413): the
 reader that knows the cause chooses the code, where the path of the value
@@ -1348,7 +1542,15 @@ toml-parser, between two unit separators, and 'codedMessage' takes it
 out; a failure without a code takes the code of its path.
 -}
 failAtCode :: l -> Text -> String -> Matcher l a
-failAtCode l code msg = failAt l (codeMark : T.unpack code <> (codeMark : msg))
+failAtCode l code = failAt l . withCode code
+
+-- | A warning of a value that carries its code, as 'failAtCode'.
+warnAtCode :: l -> Text -> String -> Matcher l ()
+warnAtCode l code = warnAt l . withCode code
+
+-- | A message that carries its code, for 'failAtCode' and the failures of a table.
+withCode :: Text -> String -> String
+withCode code msg = codeMark : T.unpack code <> (codeMark : msg)
 
 -- | The code of a message of 'failAtCode', and the message without it.
 codedMessage :: String -> (Maybe Text, String)
@@ -1381,7 +1583,7 @@ target, so that the native builds and golem.wasm take the same values
 naturalIntOf :: Value' l -> Matcher l Natural
 naturalIntOf v =
   naturalOf v >>= \n ->
-    if n > maxNaturalInt then failAt (valueAnn v) "integer out of range for Int" else pure n
+    if n > maxNaturalInt then failAtCause (valueAnn v) OutOfRange "integer out of range for Int" else pure n
 
 -- | The largest natural number used as an 'Int': 2^31 - 1 on every target (docs/adr ADR 0247).
 maxNaturalInt :: Natural

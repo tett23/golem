@@ -22,7 +22,7 @@ import Test.Tasty.HUnit
 
 -- | The inline commands, every one of them overridable (root ADR 0471).
 overridableInline :: [Text]
-overridableInline = map builtinName allBuiltins
+overridableInline = filter (/= "hide") (map builtinName allBuiltins)
 
 {- | functions/over.emet: an inline command of each built-in inline name,
 and a block command of each built-in block name. Each puts out a text
@@ -118,8 +118,8 @@ tests =
           )
           overridableBlockCommands,
       -- the overridable commands of root ADR 0471, which replaced those of 0453
-      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), font commands (root ADR 0582) and columns (root ADR 0717)" $
-        length overridableInline + length overridableBlockCommands @?= 54,
+      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), font commands (root ADR 0582), q (root ADR 0631), br, join-left and join-up (root ADR 0636), dakuten (root ADR 0673) and columns (root ADR 0717)" $
+        length overridableInline + length overridableBlockCommands @?= 60,
       testCase "root ADR 0453 I2: a listed fixed block command is G02270 once, and the built-in one is called" $
         mapM_
           ( \n -> do
@@ -155,7 +155,7 @@ tests =
         sites c (listed "separator" "") @?= [g02271 "separator"]
         texts c (listed "separator" "@separator\n") @?= ["PLUGIN"],
       testCase "root ADR 0453 I6: each built-in block command is no G02009, another name is" $ do
-        -- set is the name of @set name = 式, which the parser reads apart; @set alone is G02009 as before (FileSpec)
+        -- set is the name of @set name = 式, which the parser reads apart; @set alone is G02183 (root ADR 0547)
         mapM_ (\n -> assertBool (T.unpack n) ("G02009" `notElem` codes baseCtx ("@" <> n <> "\n"))) (filter (/= "set") builtinBlockCommands)
         codes baseCtx "@nonexistent\n" @?= ["G02009"],
       -- I6 of 0453, as root ADR 0471 replaced it
@@ -177,9 +177,8 @@ tests =
         sort (codes ctx (twice "@toc\n")) @?= replicate 4 "G02272" <> ["G02280"]
         resultBodies (evalResult ctx (twice "@toc\n")) @?= []
         texts ctx (twice "[strong: a]\n") @?= [""],
-      testCase "root ADR 0453 I9: ##N## after { number-text } is [number-text N]" $ do
-        texts ctx (listed "number-text" "##3##\n") @?= texts ctx (listed "number-text" "[number-text 3]\n")
-        texts ctx (listed "number-text" "##3##\n") @?= ["F:number-text3"],
+      testCase "root ADR 0453: [number-text N] after { number-text } calls the listed function" $
+        texts ctx (listed "number-text" "[number-text 3]\n") @?= ["F:number-text3"],
       testCase "root ADR 0453: the lint counts an overridden name as used" $ do
         usageListedRefs (erUsage (evalResult ctx (listed "toc" "@toc\n"))) @?= Set.fromList ["toc"]
         usageListedRefs (erUsage (evalResult ctx (listed "strong" "[strong: a]\n"))) @?= Set.fromList ["strong"]

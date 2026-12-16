@@ -9,6 +9,7 @@ module FunctionSpec (tests) where
 import Control.Monad.State.Strict (modify')
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified
@@ -32,13 +33,14 @@ book =
             ("price", InlineFunction (Params [ArgNat] Nothing [KeywordParam "tax" ArgBool (VBool True), KeywordParam "unit" ArgString (VString "円")]) 0 "" (\vs _ sp -> Right [Text sp (shown vs)])),
             ("tags", InlineFunction (Params [ArgString] (Just ArgString) []) 0 "" (\vs _ sp -> Right [Text sp (shown vs)])),
             ("emph-twice", InlineFunction noParams 1 "" (\_ slots sp -> Right [CharStyle sp "strong" (concat slots)])),
+            ("boxed", InlineFunction (Params [] Nothing [KeywordParam "box" (ArgAdt boxType [ArgInt]) (VPublicAdt boxType [ArgInt] boxConstructor [VInt 0])]) 0 "" (\vs _ sp -> Right [Text sp (shown vs)])),
             ("styled", InlineFunction noParams 0 "" (\_ _ sp -> Right [CharStyle sp "nonexistent" [Text sp "x"]]))
           ],
       fnBlock =
         Map.fromList
           [ ("word-table", BlockFunction (Params [ArgString] Nothing []) False True "" (\_ _ body _ -> Right body)),
-            ("stage-direction", BlockFunction noParams True False "" (\_ mProse _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing (maybe [] id mProse))])),
-            ("box", BlockFunction (Params [ArgString] Nothing []) True True "" (\_ mProse body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing (maybe [] id mProse)) : body))),
+            ("stage-direction", BlockFunction noParams True False "" (\_ mProse _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing (fromMaybe [] mProse))])),
+            ("box", BlockFunction (Params [ArgString] Nothing []) True True "" (\_ mProse body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing (fromMaybe [] mProse)) : body))),
             ("rule", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "―"])])),
             ("two-separators", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Separator "scene"), Block sp Nothing Nothing (Separator "rule")])),
             ("styled", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph (Just "nonexistent") [Text sp "x"])]))
@@ -46,11 +48,14 @@ book =
       fnExpr =
         Map.fromList
           [ ("total", ExprFunction (Params [ArgList ArgNat] Nothing []) ArgNat "" (\vs _ -> Right (VNat (sum [n | VArray xs <- vs, VNat n <- xs])))),
+            ("Box", ExprConstructor (Params [ArgTypeVar 0] Nothing []) (ArgAdt boxType [ArgTypeVar 0]) "Box" boxConstructor),
             ("sum", ExprFunction (Params [] (Just ArgNat) []) ArgNat "" (\vs _ -> Right (VNat (sum [n | VArray xs <- vs, VNat n <- xs]))))
           ],
       fnOthers = Map.fromList [("helper", "pub だけの関数です")]
     }
   where
+    boxType = "functions/book.emet#Box"
+    boxConstructor = boxType <> "\tBox"
     shown = foldMap valueShown
     valueShown = \case
       VNat n -> "N" <> tshow n
@@ -58,6 +63,7 @@ book =
       VString t -> "S" <> t <> ";"
       VBool b -> if b then "T" else "F"
       VArray xs -> "[" <> foldMap valueShown xs <> "]"
+      VPublicAdt _ _ _ xs -> foldMap valueShown xs
       _ -> "?"
     tshow :: (Show a) => a -> Text
     tshow = Data.Text.pack . show
@@ -154,14 +160,14 @@ tests =
                 False
                 ""
                 (\_ _ _ sp -> Right [paragraph sp "default"])
-                (\fuel _ _ _ sp -> (Right [paragraph sp (Data.Text.pack (show fuel))], 2))
+                (\fuel _ _ _ sp -> (Right [paragraph sp (maybe "default" (Data.Text.pack . show) fuel)], [], 2))
             meteredInline =
               MeteredInlineFunction
                 noParams
                 0
                 ""
                 (\_ _ sp -> Right [Text sp "default"])
-                (\fuel _ _ sp -> (Right [Text sp (Data.Text.pack (show fuel))], 3))
+                (\fuel _ _ sp -> (Right [Text sp (maybe "default" (Data.Text.pack . show) fuel)], [], 3))
         render c @?= ["default", "default default"]
         render (hosted 9) @?= ["9", "7 4"]
         render (hosted 4) @?= ["4", "2 0"],
@@ -199,6 +205,10 @@ tests =
         texts "[book.price 1000]\n" @?= ["N1000TS円;"]
         texts "[book.price 1000 tax=false unit=\" 円\"]\n" @?= ["N1000FS 円;"]
         codesOf "[book.price 1000 rate=1]\n" @?= ["G02119"],
+      testCase "root ADR 0583 I1: a concrete ADT keyword specializes its manuscript argument" $ do
+        texts "[book.boxed]\n" @?= ["I0"]
+        texts "[book.boxed box=[= book.Box(8)]]\n" @?= ["I8"]
+        codesOf "[book.boxed box=[= book.Box(\"eight\")]]\n" @?= ["G02121"],
       testCase "a keyword argument written twice is G02077, as for a built-in command" $
         codesOf "[book.price 1000 tax=false tax=true]\n" @?= ["G02077"],
       testCase "Golem ADR 0351 I7, I8: every unknown occurrence and later duplicate keeps its own site" $ do
@@ -272,9 +282,9 @@ tests =
         texts "[= book.sum()]\n" @?= ["0"]
         codesOf "[= book.total(1)]\n" @?= ["G02121"]
         codesOf "[= book.total()]\n" @?= ["G02120"],
-      testCase "a function that is no pub fn in an expression is G02002, which tells why" $ do
+      testCase "a function that is no pub fn in an expression is G02100, which tells why (root ADR 0547)" $ do
         let (ds, _) = evalSource functionCtx (withImport "[= book.helper(1)]\n")
-        map diagCodeText ds @?= ["G02002"]
+        map diagCodeText ds @?= ["G02100"]
         assertBool "says pub fn" (any (Data.Text.isInfixOf "pub fn" . diagMessage) ds),
       testCase "root ADR 0693 I1, I2: pass inline prose and a block body separately" $ do
         let src1 = "@book.stage-direction: ああ[strong: する]こうする\n"

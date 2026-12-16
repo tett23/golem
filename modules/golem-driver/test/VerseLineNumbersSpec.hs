@@ -76,10 +76,10 @@ verseLineNumberTests =
         forM_ ["horizontal", "vertical"] $ \variant -> do
           text <- TIO.readFile (tmp </> "build/text" </> variant </> "a.txt")
           T.count "2 " text @?= 2,
-    testCase "root ADR 0384 I1: zero interval is rejected and one is accepted" $ do
+    testCase "root ADR 0384 I1, root ADR 0547 I2: zero interval is rejected as out of its range (G03143) and one is accepted" $ do
       let parsed n = parseStyle (FileId 0) ("[paragraph-styles.verse]\nline-number-interval = " <> n <> "\n")
       case parsed "0" of
-        Left ds -> map diagCode ds @?= [DiagnosticCode "G03006"]
+        Left ds -> map diagCode ds @?= [DiagnosticCode "G03143"]
         Right _ -> assertFailure "zero interval accepted"
       case parsed "1" of
         Right style -> (paraStyle style (Just "verse") >>= psLineNumberInterval) @?= Just 1

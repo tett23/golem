@@ -340,9 +340,9 @@ drawingTests =
           w / h @?= 2
           length (groups (svgDrawing s)) @?= 1
         Left e -> assertFailure (show e),
-    testCase "an SVG without a size is malformed" $
+    testCase "root ADR 0547 I2: an SVG without a size is SvgBadSize (G08137), not malformed" $
       case readSvg "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>" of
-        Left (SvgMalformed _) -> pure ()
+        Left (SvgBadSize "SVG の大きさがありません") -> pure ()
         other -> assertFailure (show other)
   ]
 

@@ -183,5 +183,29 @@ tests =
               [("ColorSpace", ODict [("A", OArr [OName "Separation", OName "Gold", OName "DeviceCMYK", ORef 99]), ("B", OArr [OName "DeviceN", OArr [OName "Silver", OName "Gold", OName "None"], OName "DeviceCMYK", ORef 99])])]
               [OStream [("Resources", ODict [("ColorSpace", ODict [("C", OArr [OName "Separation", OName "Copper", OName "DeviceCMYK", ORef 99])])])] ""]
           )
-          @?= ["Gold", "Silver", "Copper"]
+          @?= ["Gold", "Silver", "Copper"],
+      testCase "root ADR 0644 I7: the images a page paints, the base of an Indexed one, and not an image mask" $ do
+        let srgb = OArr [OName "ICCBased", ORef (extraBase 1)]
+            image extra = OStream ([("Type", OName "XObject"), ("Subtype", OName "Image")] <> extra) ""
+            res = [("XObject", ODict [("A", image [("ColorSpace", OName "DeviceRGB")]), ("B", image [("ColorSpace", OArr [OName "Indexed", srgb, OInt 1, OStr ""])]), ("M", image [("ImageMask", OBool True)])])]
+            pdf = onePage "q 1 0 0 1 0 0 cm /A Do Q /B Do /M Do" res [OStream [("N", OInt 3)] ""]
+        map (\i -> (pimPage i, pimSource i, pimName i, pimSpace i)) (pageImagesOf pdf)
+          @?= [(1, PageContent, "A", PsDeviceRgb), (1, PageContent, "B", PsIccBased 3)],
+      testCase "root ADR 0644 I7: an image inside a Form XObject is painted from the form" $ do
+        let image = OStream [("Subtype", OName "Image"), ("ColorSpace", OName "DeviceCMYK")] ""
+            form = OStream [("Subtype", OName "Form"), ("Resources", ODict [("XObject", ODict [("I", ORef (extraBase 1 + 1))])])] "/I Do"
+            pdf = onePage "/F Do" [("XObject", ODict [("F", ORef (extraBase 1))])] [form, image]
+        map (\i -> (pimSource i, pimSpace i)) (pageImagesOf pdf) @?= [(FormXObject ["F"], PsDeviceCmyk)],
+      testCase "root ADR 0644 I7: soft masks, constant alpha below 1 and blend modes other than Normal are transparent" $ do
+        let image = OStream [("Subtype", OName "Image"), ("ColorSpace", OName "DeviceRGB"), ("SMask", ORef 99)] ""
+            states =
+              ODict
+                [ ("Opaque", ODict [("ca", OInt 1), ("CA", OReal "1.0"), ("BM", OName "Normal"), ("SMask", OName "None")]),
+                  ("Half", ODict [("ca", OReal ".5")]),
+                  ("Multiply", ODict [("BM", OArr [OName "Multiply", OName "Normal"])]),
+                  ("Masked", ODict [("SMask", ODict [("S", OName "Luminosity")])])
+                ]
+            pdf = onePage "/Opaque gs /Half gs /Multiply gs /Masked gs /I Do" [("ExtGState", states), ("XObject", ODict [("I", image)])] []
+        map trKind (transparenciesOf pdf)
+          @?= [ConstantAlpha "Half" "ca" (1 / 2), BlendMode "Multiply" "Multiply", SoftMaskState "Masked", SoftMaskImage "I"]
     ]

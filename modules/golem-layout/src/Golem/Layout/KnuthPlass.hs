@@ -13,6 +13,8 @@ module Golem.Layout.KnuthPlass
     isOpened,
     GlueKind (..),
     glueKindName,
+    adjustableGlueKinds,
+    outlinedSpaceCount,
     AdjustOrder (..),
     Hyphen (..),
     isPatternHyphen,
@@ -49,6 +51,7 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ord (Down (..), comparing)
 import Data.Ratio ((%))
 import Data.Text (Text)
+import Data.Vector qualified as V
 import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
 
@@ -278,21 +281,39 @@ data GlueKind
     OtherGlue
   | -- | the glue of a [fill] (root ADR 0491): the only glue that stretches in its line
     FillGlue
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  | OutlinedWordSpaceGlue !Int
+  | OutlinedOtherSpaceGlue !Int
+  deriving stock (Eq, Ord, Show)
+
+-- | The kinds that can have a named stage in line adjustment.
+adjustableGlueKinds :: [GlueKind]
+adjustableGlueKinds = [WordSpaceGlue, MiddleDotGlue, BracketsGlue, CommaGlue, FullStopGlue, ParagraphStartGlue, JapaneseWesternGlue, BetweenCharactersGlue]
+
+-- | A written inter-word space can concatenate whitespace with one glue.
+outlinedSpaceCount :: GlueKind -> Maybe Int
+outlinedSpaceCount (OutlinedWordSpaceGlue n) = Just n
+outlinedSpaceCount (OutlinedOtherSpaceGlue n) = Just n
+outlinedSpaceCount _ = Nothing
+
+adjustmentKind :: GlueKind -> GlueKind
+adjustmentKind OutlinedWordSpaceGlue {} = WordSpaceGlue
+adjustmentKind OutlinedOtherSpaceGlue {} = OtherGlue
+adjustmentKind kind = kind
 
 -- | The name of a kind in shrink-order and stretch-order (docs/adr/0278); 'OtherGlue' has none.
 glueKindName :: GlueKind -> Maybe Text
-glueKindName = \case
-  WordSpaceGlue -> Just "word-space"
-  MiddleDotGlue -> Just "middle-dot"
-  BracketsGlue -> Just "brackets"
-  CommaGlue -> Just "comma"
-  FullStopGlue -> Just "full-stop"
-  ParagraphStartGlue -> Just "paragraph-start"
-  JapaneseWesternGlue -> Just "japanese-western"
-  BetweenCharactersGlue -> Just "between-characters"
-  OtherGlue -> Nothing
-  FillGlue -> Nothing
+glueKindName = name . adjustmentKind
+  where
+    name = \case
+      WordSpaceGlue -> Just "word-space"
+      MiddleDotGlue -> Just "middle-dot"
+      BracketsGlue -> Just "brackets"
+      CommaGlue -> Just "comma"
+      FullStopGlue -> Just "full-stop"
+      ParagraphStartGlue -> Just "paragraph-start"
+      JapaneseWesternGlue -> Just "japanese-western"
+      BetweenCharactersGlue -> Just "between-characters"
+      _ -> Nothing
 
 {- | How the shortfall or the excess of a set line is spread over its glue
 (docs/adr/0278): by one ratio over all of it, or in stages of kinds, each
@@ -493,17 +514,16 @@ breakParagraph ps lineWidth items =
             then Nothing
             else fmap (\r -> r {brPass = pass}) (run tol emergency usePatterns (pass == 4))
     firstJust = listToMaybe . concatMap (maybe [] pure)
-    arr = Map.fromList (zip [0 ..] items)
-    n = length items
-    at i = arr Map.! i
+    arr = V.fromList items
+    n = V.length arr
+    at i = arr `V.unsafeIndex` i
     -- prefix sums of width, stretch, shrink, expandable box width
-    prefix = scanl add (Totals 0 0 0 0) items
+    prefix = V.scanl' add (Totals 0 0 0 0) arr
     add (Totals w y z e) = \case
       Box w' c -> Totals (w + w') y z (if bcExpandable c then e + w' else e)
       Glue w' y' z' _ _ -> Totals (w + w') (y + y') (z + z') e
       Penalty {} -> Totals w y z e
-    pre = Map.fromList (zip [0 ..] prefix)
-    sumsTo i = pre Map.! i -- totals of items [0, i)
+    sumsTo i = prefix `V.unsafeIndex` i -- totals of items [0, i)
     isBreak i = case at i of
       Penalty _ p _ -> p < infPenalty
       -- no line breaks at a fill (root ADR 0491)
@@ -811,7 +831,7 @@ glueAmounts l
     limit; what is left past the last stage to 'extra' -}
     staged order limitOf amount sign extra =
       let limits = map (num . limitOf) gs
-          kinds = map (stageOf order . itemKind) gs
+          kinds = map (stageOf order . adjustmentKind . itemKind) gs
           go _ [] = []
           go remaining (k : ks) =
             let cap = sum [lim | (lim, k') <- zip limits kinds, k' == k]

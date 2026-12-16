@@ -26,10 +26,15 @@ module Golem.Emet.Eval
   ( Result (..),
     Globals,
     Handlers (..),
+    BookSettings (..),
+    defaultBookSettings,
     noHandlers,
     evalCall,
     evalCallCounted,
     evalCallLimited,
+    evalCallWarned,
+    Calls (..),
+    evalCallFiltered,
     evalExpressionLimited,
     evalCallBundled,
     HostValue (..),
@@ -42,16 +47,19 @@ import Control.Monad.ST (ST, runST)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
+import Data.Maybe (fromMaybe)
+import Data.STRef (STRef, modifySTRef', newSTRef, readSTRef, writeSTRef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Emet.Core
 import Golem.Emet.Host (HostReference)
 import Golem.Emet.Prim (PrimStop (..), PrimValue (..), runPrim)
 import Golem.Emet.Syntax (BinOp (..), Loc (..), Name, binOpText)
+import Golem.Emet.Types (CompatibleName (..))
 import Golem.Eval.Expr (binaryAt)
 import Golem.Eval.Expr qualified as E
-import Golem.Eval.Value (NumType (..), Value (..), mkNumber, numberOf)
+import Golem.Eval.Functions (CommandArg (..))
+import Golem.Eval.Value (NumType (..), Value (..), kentenConstructor, legacyKentenShape, mkNumber, numberOf)
 import Golem.Syntax
 
 {- | A value that a call returns or takes: a value of the expression
@@ -101,10 +109,25 @@ data V s
 data Fn s
   = FnClo !(Clo s)
   | FnPrim !Text !Int
-  | FnCon !Text !Int
+  | -- | a constructor, its arity, and the construction position of the node of the IR it makes (root ADR 0609)
+    FnCon !Text !Int !(Maybe SrcSpan)
 
--- | A function: its name, the path of its module and the line of its declaration.
-data FunMeta = FunMeta !Name !FilePath !Int
+compatibleName :: CompatibleName -> V s -> Maybe (V s, Int64)
+compatibleName name value = case (name, value) of
+  (StyleSymbol, VP (VSymbol _)) -> Just (value, 0)
+  (StyleSymbol, VP (VString text)) -> Just (VP (VSymbol text), 1)
+  (KentenShape, VC tag []) -> (value, 0) <$ kentenConstructor tag
+  (KentenShape, VP (VString text)) -> do
+    shape <- legacyKentenShape text
+    pure (VC (T.pack (show shape)) [], 1)
+  (OptionalName _, VC "Nothing" []) -> Just (value, 0)
+  (OptionalName inner, VC "Just" [item]) -> do
+    (new, cost) <- compatibleName inner item
+    pure (VC "Just" [new], cost)
+  _ -> Nothing
+
+-- | A function: its name, the path of its module, the line of its declaration and its place (root ADR 0609).
+data FunMeta = FunMeta !Name !FilePath !Int !Loc
 
 data Clo s = Clo
   { cloMeta :: !FunMeta,
@@ -133,6 +156,7 @@ data Frame s
   | KBinR !Loc !BinOp !(V s)
   | KAndOr !BinOp !(Env s) !CExpr
   | KNeg !Loc
+  | KCompatibleName !CompatibleName
   | KCase !(Env s) ![CAlt]
   | KTern !(Env s) !CExpr !CExpr
   | KList !(Env s) ![V s] ![CExpr]
@@ -150,14 +174,46 @@ data Step s = Step !(Ctl s) ![Frame s] !Int64 !Int
 {- | The handlers of the requirements (docs/adr/0161), which the driver
 gives: @file@ returns the text of a file by its path from the root, read
 when the project was loaded, or Nothing for a path it was not given.
+@node@ gives the span of a node that came in by its index, for
+@Inline.spanOf@ and @Block.spanOf@, and @caller@ the place that called
+the function when it is not the span of the call: the value of @filter@
+of the item of [[filters]] for a filter (root ADR 0609). @settings@ are
+the settings of the book the requirement @setting@ reads (root ADR 0614).
 -}
-newtype Handlers = Handlers
-  { handleFile :: Text -> Maybe Text
+data Handlers = Handlers
+  { handleFile :: Text -> Maybe Text,
+    handleNode :: Integer -> Maybe SrcSpan,
+    handleCaller :: Maybe SrcSpan,
+    handleSettings :: !BookSettings
   }
 
--- | No file: every File.read is E05104.
+{- | The settings of the book that @Setting.writingMode@ and
+@Setting.verticalNumbers@ read (root ADR 0614): the values of
+@writing-mode@ and @vertical-numbers@ as the context of a plugin has them
+(docs/adr/0121), @horizontal@ and @kanji-digits@ for instance.
+-}
+data BookSettings = BookSettings
+  { bookWritingMode :: !Text,
+    bookVerticalNumbers :: !Text
+  }
+  deriving stock (Eq, Show)
+
+-- | The built-in default of the settings: horizontal writing and kanji (root ADR 0614).
+defaultBookSettings :: BookSettings
+defaultBookSettings = BookSettings "horizontal" "kanji"
+
+{- | The constructor of @Golem.Setting@ of a value of a setting: its words
+between @-@, each with its head in upper case, joined (@kanji-digits@ is
+@KanjiDigits@, root ADR 0614).
+-}
+settingConstructor :: Text -> Text
+settingConstructor = T.concat . map (\w -> T.toUpper (T.take 1 w) <> T.drop 1 w) . T.splitOn "-"
+
+{- | No file: every File.read is E05104; no node came in; the settings are
+the built-in default, as in the REPL (root ADR 0614).
+-}
 noHandlers :: Handlers
-noHandlers = Handlers (const Nothing)
+noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings
 
 {- | Calls a top-level function with arguments. @at@ is the span of the
 call in .gm, where the limits and the cycles of bindings are reported;
@@ -176,16 +232,50 @@ with the document (docs/adr/0162).
 -}
 evalCallLimited :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> [Result] -> (Either Diagnostic Result, Int64)
 evalCallLimited limit hs globals files at key args =
+  let (result, used, _) = evalCallWarned limit hs globals files at key args
+   in (result, used)
+
+{- | 'evalCallLimited' with the warnings the call gave, in order: those of
+the built-in functions that warn (root ADR 0602), at the call.
+-}
+evalCallWarned :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> [Result] -> (Either Diagnostic Result, Int64, [Diagnostic])
+evalCallWarned limit hs globals files at key args =
   evaluateEntry limit hs globals files at key (Left args)
+
+{- | The calls of the inline commands of a filter with @Inline.call@
+(root ADR 0608), which the driver handles: its state, and the call given
+the steps left, the range to report at, the name and the arguments,
+which gives the inlines as a value of .emet, the diagnostics, the steps
+it took and the next state.
+-}
+data Calls st = Calls st (Int64 -> SrcSpan -> Text -> [CommandArg] -> st -> (Result, [Diagnostic], Int64, st))
+
+-- | 'evalCallWarned' with the handler of the requirement @command@ (root ADR 0608), and its state after the call.
+evalCallFiltered :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> [Result] -> Calls st -> (Either Diagnostic Result, Int64, [Diagnostic], st)
+evalCallFiltered limit hs globals files at key args (Calls initial run) = runST $ do
+  ref <- newSTRef initial
+  let call remaining sp name cargs = do
+        st <- readSTRef ref
+        let (r, ds, cost, st') = run remaining sp name cargs st
+        writeSTRef ref st'
+        pure (r, ds, cost)
+  warnings <- newSTRef []
+  (result, used) <- evaluateWith warnings (\_ _ _ -> pure Nothing) (Just call) limit hs globals files at key (Left (map fromResult args))
+  given <- readSTRef warnings
+  final <- readSTRef ref
+  pure (result, used, reverse given, final)
 
 -- | A checked REPL expression starts before its first reduction, with no implicit call.
 evalExpressionLimited :: Int64 -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> CExpr -> Either Diagnostic Result
 evalExpressionLimited limit globals files at key expr =
-  fst (evaluateEntry limit noHandlers globals files at key (Right expr))
+  let (result, _, _) = evaluateEntry limit noHandlers globals files at key (Right expr) in result
 
-evaluateEntry :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> Either [Result] CExpr -> (Either Diagnostic Result, Int64)
-evaluateEntry limit hs globals files at key entry =
-  runST (evaluateWith (\_ _ _ -> pure Nothing) limit hs globals files at key (either (Left . map fromResult) Right entry))
+evaluateEntry :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> Either [Result] CExpr -> (Either Diagnostic Result, Int64, [Diagnostic])
+evaluateEntry limit hs globals files at key entry = runST $ do
+  warnings <- newSTRef []
+  (result, used) <- evaluateWith warnings (\_ _ _ -> pure Nothing) Nothing limit hs globals files at key (either (Left . map fromResult) Right entry)
+  given <- readSTRef warnings
+  pure (result, used, reverse given)
 
 {- | Run one private command with a driver-supplied state. The command
 wrapper validates the result before committing the returned state.
@@ -206,13 +296,16 @@ evalCallBundled limit globals at key args dispatch initial = runST $ do
         case dispatch remaining name values st of
           Nothing -> pure Nothing
           Just (result, used, st') -> writeSTRef ref st' >> pure (Just (result, used))
-  (result, used) <- evaluateWith handle (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
+  warnings <- newSTRef []
+  (result, used) <- evaluateWith warnings handle Nothing (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
   final <- readSTRef ref
   pure (result, final, used)
 
 evaluateWith ::
   forall s.
+  STRef s [Diagnostic] ->
   (Int64 -> Text -> [HostValue] -> ST s (Maybe (Either Diagnostic HostValue, Int64))) ->
+  Maybe (Int64 -> SrcSpan -> Text -> [CommandArg] -> ST s (Result, [Diagnostic], Int64)) ->
   Int64 ->
   Handlers ->
   Globals ->
@@ -221,7 +314,7 @@ evaluateWith ::
   GKey ->
   Either [V s] CExpr ->
   ST s (Either Diagnostic Result, Int64)
-evaluateWith dispatch limit hs globals files at key entry = do
+evaluateWith warnings dispatch commandCall limit hs globals files at key entry = do
   (result, used) <- case entry of
     Right expr -> loop (Eval Map.empty expr) [] 0 0
     Left args -> case Map.lookup key globals of
@@ -239,7 +332,7 @@ evaluateWith dispatch limit hs globals files at key entry = do
     loop :: Ctl s -> [Frame s] -> Int64 -> Int -> ST s (Either Diagnostic (V s), Int64)
     loop ctl k !steps !depth
       | steps > limit = stop (limit + 1) (overLimit k)
-      | depth > depthLimit = stop steps (diagnostic "E04101" Error at ("末尾でない呼び出しの深さが上限（" <> T.pack (show depthLimit) <> "）を超えました: " <> current k))
+      | depth > depthLimit = stop steps (inEmet k (diagnostic "E04101" Error at ("末尾でない呼び出しの深さが上限（" <> T.pack (show depthLimit) <> "）を超えました: " <> current k)))
       | otherwise = case ctl of
           Eval env e -> evalE env e k steps depth
           Ret v -> ret v k steps depth
@@ -247,7 +340,59 @@ evaluateWith dispatch limit hs globals files at key entry = do
           Choose sel -> select sel k steps depth
 
     -- E04100, whether a reduction or the size of a value is over the limit (S6)
-    overLimit k = diagnostic "E04100" Error at ("関数の評価の手数が上限（" <> T.pack (show limit) <> " 手）を超えました: " <> current k)
+    overLimit k = inEmet k (diagnostic "E04100" Error at ("関数の評価の手数が上限（" <> T.pack (show limit) <> " 手）を超えました: " <> current k))
+
+    {- a limit or a cycle in the .emet (root ADR 0609): at the innermost
+    frame of the stack with a place, or the declaration of the function
+    being evaluated without one, and the caller as the related position -}
+    inEmet k d =
+      let here = case innermost k of
+            Just sp -> sp
+            Nothing -> declaration k
+       in d {diagSpan = here, diagRelated = diagRelated d <> [(fromMaybe at (handleCaller hs), "呼び出しの元")]}
+
+    -- the place of the declaration of the function being evaluated
+    declaration k = case [m | m <- map metaOf k, Just _ <- [m]] of
+      Just (FunMeta _ p _ l) : _ | Map.member p files -> spanAt p l
+      _ -> case Map.lookup key globals of
+        Just (GFun f) | Map.member (cfPath f) files -> spanAt (cfPath f) (cfLoc f)
+        _ -> at
+
+    -- the function a frame belongs to: a call, or a binding of where being evaluated
+    metaOf = \case
+      KCall m -> Just m
+      KUpdate _ m _ -> Just m
+      _ -> Nothing
+
+    -- the place of a frame of the stack
+    placeOf = \case
+      KArgs l _ _ _ -> Just l
+      KBinL l _ _ _ -> Just l
+      KBinR l _ _ -> Just l
+      KNeg l -> Just l
+      KMore l _ -> Just l
+      _ -> Nothing
+
+    {- the innermost frame with a place in a .emet of the project, each frame
+    in the module of the function it belongs to: the nearest call or binding
+    at it or below it, or the function called first -}
+    innermost k =
+      case [spanAt p l | (i, fr) <- zip [0 :: Int ..] k, let p = ownerPath (drop i k), Map.member p files, Just l <- [placeOf fr]] of
+        sp : _ -> Just sp
+        [] -> Nothing
+
+    ownerPath ks = case [p | Just (FunMeta _ p _ _) <- map metaOf ks] of
+      p : _ -> p
+      [] -> fst key
+
+    -- the construction position of a node of the IR made at a place (root ADR 0609)
+    madeAt k l
+      | Map.member (pathOf k) files = Just (spanAt (pathOf k) l)
+      | otherwise = innermost k
+
+    madeMark = \case
+      Just sp -> [VC "$made" (spanFields sp)]
+      Nothing -> []
 
     {- the steps left before one more step: a value longer than this is not
     made (docs/adr/0223), and the steps of the call are then limit + 1 (S5) -}
@@ -258,17 +403,18 @@ evaluateWith dispatch limit hs globals files at key entry = do
       m : _ -> metaText m
       [] -> snd key
 
-    metaText (FunMeta n p l) = n <> "（" <> T.pack p <> ":" <> T.pack (show l) <> "）"
+    metaText (FunMeta n p l _) = n <> "（" <> T.pack p <> ":" <> T.pack (show l) <> "）"
 
     -- an error of an operation, at its place in the .emet
     fault k l d = Fail (d {diagSpan = spanAt (pathOf k) l})
 
-    pathOf k = case [p | KCall (FunMeta _ p _) <- k] of
+    pathOf k = case [p | KCall (FunMeta _ p _ _) <- k] of
       p : _ -> p
       [] -> fst key
 
     evalE env e k steps depth = case e of
       CLit (LValue v) -> loop (Ret (VP v)) k steps depth
+      CCompatibleName name nameExpr -> loop (Eval env nameExpr) (KCompatibleName name : k) steps depth
       CLit (LChar c) -> loop (Ret (VCh c)) k steps depth
       CLocal n -> case Map.lookup n env of
         Just (SV v) -> loop (Ret v) k steps depth
@@ -279,10 +425,14 @@ evaluateWith dispatch limit hs globals files at key entry = do
         Just gl@(GFun f) | cfArity f == 0 -> do
           Step c k' n d <- apply steps l (globalValue gl) [] k
           loop c k' (steps + n) (depth + d)
+        -- and so is a primitive of none: Setting.writingMode (root ADR 0614)
+        Just gl@(GPrim _ 0) -> do
+          Step c k' n d <- apply steps l (globalValue gl) [] k
+          loop c k' (steps + n) (depth + d)
         Just gl -> loop (Ret (globalValue gl)) k steps depth
         Nothing -> stop steps (diagnostic "E02100" Error at ("未定義の関数 " <> snd g <> " です"))
-      CConV c 0 -> loop (Ret (VC c [])) k steps depth
-      CConV c n -> loop (Ret (VF (FnCon c n) [])) k steps depth
+      CConV c 0 made -> loop (Ret (VC c (madeMark (made >>= madeAt k)))) k steps depth
+      CConV c n made -> loop (Ret (VF (FnCon c n (made >>= madeAt k)) [])) k steps depth
       CList [] -> loop (Ret (VL [])) k steps depth
       CList (x : xs) -> loop (Eval env x) (KList env [] xs : k) steps depth
       CTuple [] -> loop (Ret (VT [])) k steps depth
@@ -304,9 +454,9 @@ evaluateWith dispatch limit hs globals files at key entry = do
         Busy ->
           let chain = reverse (n : takeUntil ref k)
               owner = case [m | KUpdate _ m r <- k, r == ref] of
-                FunMeta f p l : _ -> "（" <> f <> "、" <> T.pack p <> ":" <> T.pack (show l) <> "）"
+                FunMeta f p l _ : _ -> "（" <> f <> "、" <> T.pack p <> ":" <> T.pack (show l) <> "）"
                 [] -> ""
-           in stop steps (diagnostic "E04102" Error at ("where の束縛が評価の途中で自分自身の値を求めました: " <> T.intercalate " → " chain <> owner))
+           in stop steps (inEmet k $ diagnostic "E04102" Error at ("where の束縛が評価の途中で自分自身の値を求めました: " <> T.intercalate " → " chain <> owner))
         Pending meta env b -> do
           writeSTRef ref Busy
           select (Sel env (cbEqs b) []) (KUpdate n meta ref : k) (steps + 1) depth
@@ -323,6 +473,9 @@ evaluateWith dispatch limit hs globals files at key entry = do
       [] -> pure (Right v, steps)
       fr : rest -> case fr of
         KCall _ -> loop (Ret v) rest steps (depth - 1)
+        KCompatibleName name -> case compatibleName name v of
+          Just (converted, cost) -> loop (Ret converted) rest (steps + cost) depth
+          Nothing -> loop (Fail (diagnostic "G02001" Error at "スタイルの名前か圏点の形が正しくありません")) rest steps depth
         KUpdate _ _ ref -> writeSTRef ref (Done v) >> loop (Ret v) rest steps depth
         KArgs l _ done [] -> case reverse (v : done) of
           f : as -> do
@@ -395,16 +548,99 @@ evaluateWith dispatch limit hs globals files at key entry = do
     arity = \case
       FnClo c -> cloArity c
       FnPrim _ n -> n
-      FnCon _ n -> n
+      FnCon _ n _ -> n
 
     enter steps l fn vs k = case fn of
-      FnCon c _ -> pure (Step (Ret (VC c vs)) k 1 0)
+      FnCon c _ made -> pure (Step (Ret (VC c (vs <> madeMark made))) k 1 0)
+      {- the range of the source of a node (root ADR 0609): that of a text
+      from its table of origins, G02355 for a range outside the text -}
+      FnPrim "Inline.spanOf" _ -> pure $ case vs of
+        [VC c fs, VP sv, VP ev]
+          | Just s <- natOf sv,
+            Just e <- natOf ev ->
+              let src = nodeSource fs
+               in case (c, fs) of
+                    ("Text", VP (VString t) : _)
+                      | s > e || e > toInteger (T.length t) ->
+                          let d = diagnostic "G02355" Error at ("Inline.spanOf の範囲が地の文の外です: " <> T.pack (show s) <> " から " <> T.pack (show e) <> "（地の文の長さ " <> T.pack (show (T.length t)) <> "）")
+                           in Step (fault k l d {diagRelated = [(plainSpan sp, "地の文の原稿の位置") | Just sp <- [src]]}) k 1 0
+                      | otherwise -> Step (Ret (spanValue (src >>= \sp -> originSpan sp t (fromInteger s) (fromInteger e)))) k 1 0
+                    _ -> Step (Ret (spanValue src)) k 1 0
+        _ -> Step (fault k l (diagnostic "G02007" Error at "Inline.spanOf の引数が不正です")) k 1 0
+      FnPrim "Block.spanOf" _ -> pure $ case vs of
+        [VC _ fs] -> Step (Ret (spanValue (nodeSource fs))) k 1 0
+        _ -> Step (fault k l (diagnostic "G02007" Error at "Block.spanOf の引数が不正です")) k 1 0
+      -- a node at a range of the source; the empty Span leaves it as it is (root ADR 0609)
+      FnPrim name _ | name `elem` ["Inline.at", "Block.at"] -> pure $ case vs of
+        [VC "$span" [], x] -> Step (Ret x) k 1 0
+        [VC "$span" fields, VC c fs] -> Step (Ret (VC c (fs <> [VC "$at" fields]))) k 1 0
+        _ -> Step (fault k l (diagnostic "G02007" Error at (name <> " の引数が不正です"))) k 1 0
+      -- a setting of the book the handler has (root ADR 0614): one step
+      FnPrim "Setting.writingMode" _ -> pure (Step (Ret (VC (settingConstructor (bookWritingMode (handleSettings hs))) [])) k 1 0)
+      FnPrim "Setting.verticalNumbers" _ -> pure (Step (Ret (VC (settingConstructor (bookVerticalNumbers (handleSettings hs))) [])) k 1 0)
       -- the text the driver read (docs/adr/0161): one step, as it makes no new string
       FnPrim "File.read" _ -> pure $ case vs of
         [VP (VString p)] -> case handleFile hs p of
           Just t -> Step (Ret (VP (VString t))) k 1 0
           Nothing -> Step (Fail (diagnostic "E05104" Error at ("manifest.toml の [functions.requires] の file にないファイルです: " <> p))) k 1 0
         _ -> Step (fault k l (diagnostic "G02007" Error at "File.read の引数が不正です")) k 1 0
+      {- a shortcode the table of emoji does not have (root ADR 0602): the
+      text as it is, and G02348 at the call, one for each -}
+      FnPrim "Inline.unknownEmojiShortcode" _ -> case vs of
+        [VP (VString t)] -> do
+          modifySTRef' warnings (diagnostic "G02348" Warning at ("表に無い絵文字の短縮名です: " <> t) :)
+          pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.unknownEmojiShortcode の引数が不正です")) k 1 0)
+      {- a number sugar of a wrong form and a ruby sugar without a base or
+      a reading, in the sample filters (root ADR 0603): the text as it is,
+      and G02350 or G02351 at the call, one for each -}
+      {- the same at a range of the source, for a filter (root ADR 0608):
+      at the range given, or at the call in the .emet for the empty Span -}
+      FnPrim "Inline.unknownEmojiShortcodeAt" _ -> warnAt "G02348" "表に無い絵文字の短縮名です: "
+      FnPrim "Inline.malformedNumberSugar" _ -> warnAt "G02350" "数の糖衣構文の形が合いません: "
+      FnPrim "Inline.malformedRubySugar" _ -> warnAt "G02351" "ルビの糖衣構文に親文字か読みがありません: "
+      {- an inline command called from a filter (root ADR 0608), by the
+      handler of the requirement command; its steps are those of the
+      filter, and its diagnostics come in the order of the calls -}
+      FnPrim "Inline.call" _ -> case vs of
+        [VC "$span" spf, VP (VString name), VL argVs]
+          | Just cargs <- traverse commandArg argVs -> case commandCall of
+              Nothing -> pure (Step (fault k l (diagnostic "E05109" Error at "この段階では使えない組み込みの要求です: command")) k 1 0)
+              Just run
+                | steps >= limit -> pure (Step (Fail (overLimit k)) k 1 0)
+                | otherwise -> do
+                    let remaining = limit - steps - 1
+                        sp = fromMaybe (spanAt (pathOf k) l) (spanOfFields spf)
+                    (r, ds, cost) <- run remaining sp name cargs
+                    if cost > remaining
+                      then pure (Step (Fail (overLimit k)) k (limit + 1 - steps) 0)
+                      else do
+                        modifySTRef' warnings (reverse ds <>)
+                        pure (Step (Ret (fromResult r)) k (1 + max 0 cost) 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.call の引数が不正です")) k 1 0)
+      {- the hidden fields of a node for a node of the same constructor
+      (root ADR 0608): nothing for an old node made by a filter, G02353 at
+      the old node for another constructor; a text of another string is
+      at the whole range of the old one -}
+      FnPrim name _ | name `elem` ["Inline.inherit", "Block.inherit"] -> case vs of
+        [VC co fo, new@(VC cn fnew)] -> case nodeSource fo of
+          Nothing -> pure (Step (Ret new) k 1 0)
+          Just osp
+            | co /= cn -> do
+                modifySTRef' warnings (diagnostic "G02353" Error (plainSpan osp) (name <> " の二つのノードの構成子が違います: " <> co <> " と " <> cn) :)
+                pure (Step (Ret new) k 1 0)
+            | otherwise ->
+                let whole = [VC "$at" (spanFields (plainSpan osp)) | co == "Text", ownFields fo `differs` ownFields fnew]
+                 in pure (Step (Ret (VC cn (ownFields fnew <> hiddenFields fo <> whole))) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at (name <> " の引数が不正です"))) k 1 0)
+      {- a positional argument of the kunojiten other than voiced, in the
+      sample function (root ADR 0604): nothing, and the error G02352 at the
+      call, one for each call -}
+      FnPrim "Inline.unknownKunojiArgument" _ -> case vs of
+        [VP (VString t)] -> do
+          modifySTRef' warnings (diagnostic "G02352" Error at ("kunoji の位置引数は voiced だけです: " <> t) :)
+          pure (Step (Ret (VL [])) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.unknownKunojiArgument の引数が不正です")) k 1 0)
       FnPrim name _
         | "Host." `T.isPrefixOf` name ->
             if steps >= limit
@@ -414,7 +650,7 @@ evaluateWith dispatch limit hs globals files at key entry = do
                 outcome <- dispatch remaining name (map toHostValue vs)
                 pure $ case outcome of
                   Just (_, cost) | cost > remaining -> Step (Fail (overLimit k)) k (limit + 1 - steps) 0
-                  Just (_, cost) | cost < 0 -> Step (Fail (diagnostic "E06104" Error at "同梱の命令が不正な評価の手数を返しました")) k 1 0
+                  Just (_, cost) | cost < 0 -> Step (Fail (diagnostic "E06133" Error at ("同梱の命令のハンドラが負の評価の手数を返しました（" <> name <> "）。Golem の誤りです。この入力を添えて報告してください"))) k 1 0
                   Just (Right value, cost) -> Step (Ret (fromHostValue value)) k (1 + cost) 0
                   Just (Left d, cost) -> Step (Fail d) k (1 + cost) 0
                   Nothing -> Step (Fail (diagnostic "E05109" Error at ("この段階では使えない組み込み命令の要求です: " <> name))) k 1 0
@@ -430,15 +666,70 @@ evaluateWith dispatch limit hs globals files at key entry = do
               _ -> (KCall meta : k, 1)
         env <- whereEnv (cloEnv c) (cloWhere c) meta
         pure (Step (Choose (Sel env (cloEqs c) vs)) k' 1 d)
+      where
+        -- a warning of a sample filter at the range given, or at the call in the .emet for the empty Span (root ADR 0608)
+        warnAt code message = case vs of
+          [VC "$span" spf, VP (VString t)] -> do
+            let sp = fromMaybe (spanAt (pathOf k) l) (spanOfFields spf)
+            modifySTRef' warnings (diagnostic code Warning sp (message <> t) :)
+            pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
+          _ -> pure (Step (fault k l (diagnostic "G02007" Error at (primName fn <> " の引数が不正です"))) k 1 0)
+        primName = \case
+          FnPrim n _ -> n
+          _ -> ""
+
+    -- an argument of Inline.call (root ADR 0608), whatever it carries after its fields
+    commandArg = \case
+      VC "Word" (VP (VString w) : _) -> Just (CommandWord w)
+      VC "Keyword" (VP (VString kw) : VP (VString w) : _) -> Just (CommandKeyword kw w)
+      _ -> Nothing
+
+    -- what a node carries after its fields (root ADR 0609), and its own fields
+    isHiddenField = \case
+      VC name _ -> name `elem` ["$in", "$made", "$at"]
+      _ -> False
+    hiddenFields fs = reverse (takeWhile isHiddenField (reverse fs))
+    ownFields fs = reverse (dropWhile isHiddenField (reverse fs))
+    differs a b = case (a, b) of
+      ([VP (VString x)], [VP (VString y)]) -> x /= y
+      _ -> True
+
+    {- the range of the source of a node from what it carries after its fields
+    (root ADR 0609): the last range given with at, or the span of the node
+    that came in when it has a range of its own; none for a node made, or
+    one whose range was borrowed -}
+    nodeSource fs =
+      let hidden = reverse (takeWhile isHidden (reverse fs))
+          isHidden = \case
+            VC name _ -> name `elem` ["$in", "$made", "$at"]
+            _ -> False
+       in case [xs | VC "$at" xs <- reverse hidden] of
+            xs : _ -> spanOfFields xs
+            [] -> case [i | VC "$in" [VP (VNat i)] <- hidden] of
+              i : _ | Just sp <- handleNode hs (toInteger i), spanMade sp == Unmade -> Just sp
+              _ -> Nothing
+
+    spanOfFields = \case
+      [VP (VNat f), VP (VNat a), VP (VNat b)] | a <= b -> Just (mkSpan (FileId (fromIntegral f)) (fromIntegral a) (fromIntegral b))
+      _ -> Nothing
+
+    spanValue = \case
+      Just sp -> VC "$span" (spanFields sp)
+      Nothing -> VC "$span" []
+
+    natOf = \case
+      VNat n -> Just (toInteger n)
+      VInt n | n >= 0 -> Just n
+      _ -> Nothing
 
     -- the bindings of a where for one call: cells for values, closures for local functions
-    whereEnv base binds meta@(FunMeta _ path _) = do
+    whereEnv base binds meta@(FunMeta _ path _ _) = do
       cells <- mapM (\b -> (b,) <$> newSTRef Busy) [b | b <- binds, cbArity b == 0]
       let refs = Map.fromList [(cbName b, r) | (b, r) <- cells]
           env = foldl' add base binds
           add m b = case Map.lookup (cbName b) refs of
             Just r -> Map.insert (cbName b) (SC r) m
-            Nothing -> Map.insert (cbName b) (SV (VF (FnClo (Clo (FunMeta (cbName b) path (cbLine b)) (cbArity b) (cbEqs b) [] env)) [])) m
+            Nothing -> Map.insert (cbName b) (SV (VF (FnClo (Clo (FunMeta (cbName b) path (cbLine b) (cbLoc b)) (cbArity b) (cbEqs b) [] env)) [])) m
       mapM_ (\(b, r) -> writeSTRef r (Pending meta env b)) cells
       pure env
 
@@ -530,9 +821,13 @@ golemOp = \case
   OpPow -> Just E.Pow
   _ -> Nothing
 
+-- | The fields of a range, as values of the evaluator.
+spanFields :: SrcSpan -> [V s]
+spanFields sp = let FileId f = spanFile sp in map (VP . VNat . fromIntegral) [f, spanStart sp, spanEnd sp]
+
 globalValue :: Global -> V s
 globalValue = \case
-  GFun f -> VF (FnClo (Clo (FunMeta (cfName f) (cfPath f) (cfLine f)) (cfArity f) (cfEqs f) (cfWhere f) Map.empty)) []
+  GFun f -> VF (FnClo (Clo (FunMeta (cfName f) (cfPath f) (cfLine f) (cfLoc f)) (cfArity f) (cfEqs f) (cfWhere f) Map.empty)) []
   GPrim name n -> VF (FnPrim name n) []
 
 matchAll :: [CPat] -> [V s] -> Maybe (Map Name (V s))

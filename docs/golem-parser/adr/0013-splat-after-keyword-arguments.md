@@ -1,6 +1,6 @@
 # ADR 0013: `**[式]` をキーワード引数と同じ位置に書けるようにする
 
-Status: superseded [{"by":["docs/adr/0132-setting-command-codes-by-cause.md"],"part":"設定の同じキーのコード"}]
+Status: superseded [{"by":["docs/adr/0132-setting-command-codes-by-cause.md"],"part":"設定の同じキーのコード"},{"part":"規則","by":["docs/adr/0613-keyword-arguments-in-expression-calls.md"],"kind":"supplement"},{"part":"G01019 のメッセージ","by":["docs/adr/0613-keyword-arguments-in-expression-calls.md"],"kind":"supplement"}]
 
 ## 文脈
 

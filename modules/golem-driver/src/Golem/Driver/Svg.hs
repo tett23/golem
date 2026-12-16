@@ -2,7 +2,7 @@
 and EPUB refuse (docs/adr ADR 0039).
 -}
 module Golem.Driver.Svg
-  ( activeMessage,
+  ( activeDiagnostic,
   )
 where
 
@@ -34,3 +34,13 @@ activeMessage path = \case
     prefix = "SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: "
     tshow :: Int -> Text
     tshow = T.pack . show
+
+{- | The code and the wording of an SVG figure that HTML and EPUB copy:
+G08010 when it cannot be read as XML, as for the PDF (root ADR 0547), and
+G08014 when it has active content (docs/adr ADR 0039). Nothing when the SVG
+has nothing active.
+-}
+activeDiagnostic :: Text -> Either Text [A.Active] -> Maybe (Text, Text)
+activeDiagnostic path = \case
+  Left why -> Just ("G08010", "SVG の図版を読めません: " <> path <> "（" <> why <> "）")
+  active -> ("G08014",) <$> activeMessage path active

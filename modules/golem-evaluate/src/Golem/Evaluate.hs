@@ -4,6 +4,9 @@ bibliography. golem-driver writes the outputs from what this evaluates.
 -}
 module Golem.Evaluate
   ( Evaluated (..),
+    evReassemble,
+    evReevaluate,
+    evRecheckPdfSourceFor,
     evaluateProject,
     evaluateProjectWith,
     evaluateProjectWithBookChecks,
@@ -64,12 +67,12 @@ import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExports)
-import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
+import Golem.Emet (BookSettings (..), Export (..), Handlers (..), Kind (..), Program, Req (..), noHandlers, programExports, programRequirements)
+import Golem.Emet.Gm (bookFilterOf, filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (evalFile, fileOverrides, prepareFileEvaluation, styleMathMacroDiags)
-import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins)
+import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation, styleMathMacroDiags)
+import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins, withFileStyles)
 import Golem.Eval.File.Drawing (resolveDrawing)
 import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), FunctionTable (..), noFunctions)
@@ -91,11 +94,11 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
 import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (manifestBodyFrameDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
+import Golem.Project.Style.Checks (displayMathStyleWarnings, manifestBodyFrameDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), MathStyle (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), TheoremStyle (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
@@ -122,11 +125,11 @@ data Evaluated = Evaluated
     last evaluation; without S1 when there is an error among the
     diagnostics of the project stage and of S0 (golem-lsp ADR 0004),
     except the source name checks repeated against the IR (root ADR 0518).
-    -} evReassemble :: Map FileId EvalResult -> (Maybe Book, [Diagnostic]),
+    -} evAssembleWith :: Project -> Map FileId EvalResult -> (Maybe Book, [Diagnostic]),
     {- | S0 of one file again, in the context of the last evaluation
     (the LSP re-evaluates the edited file alone when nothing that other
     files depend on has changed).
-    -} evReevaluate :: FileId -> SourceFile -> EvalResult,
+    -} evEvaluateWith :: Project -> Map FileId EvalResult -> FileId -> SourceFile -> EvalResult,
     {- | the names of the commands of the plugins, in order, for completion;
     empty when the plugins failed to load (docs/adr ADR 0031)
     -} evPluginCommands :: ![Text],
@@ -139,8 +142,23 @@ data Evaluated = Evaluated
     -- | The error of a PDF/A declaration without an output intent, when selected.
     evPdfaIntentDiagnostics :: [Diagnostic],
     -- | Rechecks the edited file without repeating the walk of other files.
-    evRecheckPdfSource :: SourceFile -> [Diagnostic]
+    evPdfCheckWith :: SourceSettings -> SourceFile -> [Diagnostic]
   }
+
+-- | Reassemble with the current project, including its replacement sources.
+evReassemble :: Evaluated -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+evReassemble e = evAssembleWith e (evProject e)
+
+-- | Evaluate one edited file with the current project and its imports.
+evReevaluate :: Evaluated -> FileId -> SourceFile -> EvalResult
+evReevaluate e = evEvaluateWith e (evProject e) (evResults e)
+
+-- | Select the file's checker without retaining the evaluated workspace.
+evRecheckPdfSourceFor :: Evaluated -> FileId -> SourceFile -> [Diagnostic]
+evRecheckPdfSourceFor e fid =
+  let !settings = sourceSettingsOf (evProject e) fid
+      !check = evPdfCheckWith e
+   in check settings
 
 -- | The styles each file defines, of the files that define any (docs/adr ADR 0014).
 localStylesOf :: Evaluated -> Map FileId LocalStyles
@@ -172,7 +190,7 @@ withEvaluatedSources e =
 sourceInfos :: Project -> Map FileId SourceInfo
 sourceInfos p =
   Map.insert (projectManifestFile p) (SourceInfo "manifest.toml" (mkLineIndex (projectManifestText p))) $
-    Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources p)
+    Map.map sourceInfoOf (projectSources p)
 
 {- | The context of the book a plugin may ask for (docs/adr/0121): the
 values the layout uses, horizontal writing without [page] and kanji
@@ -180,6 +198,12 @@ without [numbers] vertical.
 -}
 hostContext :: Style -> HostContext
 hostContext style = HostContext (if maybe False pageVertical (stPage style) then "vertical" else "horizontal") (stNumbersVertical style)
+
+{- | The settings of the book the requirement @setting@ of .emet reads
+(root ADR 0614): the context of a plugin, from the same style.
+-}
+bookSettings :: Style -> BookSettings
+bookSettings style = let HostContext mode numbers = hostContext style in BookSettings mode numbers
 
 -- | Everything up to S1. Stops after a stage that produced errors.
 evaluateProject :: Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
@@ -230,18 +254,18 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
           cacheDir <- defaultCacheDir
           lockText <- readMaybeText files "plugins.lock"
           -- the files functions may read, whether or not a chapter calls a function (docs/adr/0161)
-          required <- loadRequiredFiles files overlay (projectManifestFile project) manifest0
+          required <- loadRequiredFiles files overlay (projectManifestFile project) (projectManifestText project) manifest0
           -- the functions of the .emet of @import and [[filters]] (docs/adr/0162)
           (filterRootDiags, emetRoots) <- functionRoots files project style
           functions <-
             if null emetRoots
               then pure (LoadedFunctions [] Map.empty Nothing)
               else loadFunctions files overlay (functionsFileBase project) manifest0 emetRoots
-          let handlers = requirementHandlers required
+          let handlers = requirementHandlers (bookSettings style) required
               table = functionTableOf handlers project emetRoots functions
               functionFilter = functionFilterOf handlers project (lfProgram functions)
               filterNameDiags = unknownFilters project (lfProgram functions)
-          LoadedPlugins hookE checkWarnings pluginSources <- loadPlugins root overlay cacheDir (projectManifestFile project) (lockFileId project) (fromMaybe "" lockText) (dataFileBase project) (hostContext style) functionFilter manifest0
+          LoadedPlugins hookE checkWarnings pluginSources <- loadPlugins root overlay cacheDir (projectManifestFile project) (projectManifestText project) (lockFileId project) (fromMaybe "" lockText) (dataFileBase project) (hostContext style) functionFilter manifest0
           -- after the plugins failed, a name one might have given is G02282 (root ADR 0461)
           let (pluginErrors, hook) = either (,noPlugins {phFailed = True}) ([],) hookE
               -- the warnings of the checks of the data (docs/adr/0120) do not stop the plugins
@@ -253,16 +277,25 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               runningVarDiags = projectVarDiagnostics styleFid (fromMaybe "" styleText) (manifestVars manifest0) <> titleFormatStyleDiagnostics styleFid (fromMaybe "" styleText) manifest0 <> styleMathMacroDiags styleFid (stMathMacros style)
               -- G03308 of line pitches smaller than their sizes, once for each style and heading level (root ADR 0489)
               -- and G03313 of the paths of master pages without a line style (root ADR 0525)
-              pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
-              -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
-              contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
-              pdfCheck source
+              pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style <> displayMathStyleWarnings styleFid (fromMaybe "" styleText)
+              -- style.toml, which the context comes from, when a plugin asks for it (docs/adr/0121)
+              -- or a signature of .emet asks for setting (root ADR 0614): the LSP watches it
+              readsSettings = or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- programRequirements p]
+              contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook)) || readsSettings]
+              pdfCheck settings source
                 | hasErrors (sfSyntaxDiagnostics source) = []
                 | otherwise =
-                    let ast@(A.File fid _) = sfAst source
-                     in pdfSourceDiagnostics style (sourceSettingsOf project fid) (fileOverrides table hook ast) ast
-              pdfByFile = LazyMap.map pdfCheck (projectSources project)
-              intentDiags = pdfaIntentDiagnostics project style
+                    let ast = sfAst source
+                     in pdfSourceDiagnostics style settings (fileOverrides table hook ast) ast
+              !sourceSettings = projectSourceSettings project
+              !defaultSource = manifestSource (projectManifest project)
+              pdfByFile =
+                LazyMap.mapWithKey
+                  (\fid -> pdfCheck (Map.findWithDefault defaultSource fid sourceSettings))
+                  (projectSources project)
+              !intentFile = projectManifestFile project
+              !intentText = projectManifestText project
+              intentDiags = pdfaIntentDiagnostics intentFile intentText manifest0 style
           -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
           frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           let styleSource = if isJust styleBytes then styleFid else projectManifestFile project
@@ -282,12 +315,12 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
             then do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
-              (bibDiags, citeKeys, _) <- loadBibliography files manifest0
+              (bibDiags, citeKeys, _) <- loadBibliography files project
               let checks = checksFor assets citeKeys
                   staticDiags = concatMap fst (Map.elems checks)
                   staticBook = bookDiagnostics checks
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
             else do
               let manifest = manifest0
                   -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
@@ -301,7 +334,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
-              (bibDiags, citeKeys, records) <- loadBibliographyRecords files manifest
+              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project
               let checks = checksFor assets citeKeys
                   staticBook = bookDiagnostics checks
                   results = length staticBook `seq` evalAll project (Map.map snd checks)
@@ -309,13 +342,19 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
                   projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
-                  reassemble values =
-                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
+                  -- the context of each file, in which the outputs of the book filters are checked (root ADR 0610)
+                  contextOf current values fid = do
+                    sf <- Map.lookup fid (projectSources current)
+                    r <- Map.lookup fid values
+                    let bookTable = table {ftFilterFiles = Set.insert (sfPath sf) (ftFilterFiles table)}
+                    pure (withFileStyles (erStyles r) (projectEvalContext profile current style assets citeKeys hook bookTable fid sf))
+                  reassemble current values =
+                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
                      in case assembled of
                           Nothing -> (Nothing, diagnostics)
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
-                  (book, s1Diags) = reassemble results
-                  again = reeval profile project style assets citeKeys hook table results
+                  (book, s1Diags) = reassemble project results
+                  again current = reeval profile current style assets citeKeys hook table
               length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
 
 {- | PDF-only findings of the source walk (root ADR 0516). Target selection
@@ -325,13 +364,12 @@ pdfStaticDiagnostics :: Evaluated -> [Diagnostic]
 pdfStaticDiagnostics = concat . Map.elems . evPdfStaticByFile
 
 -- | PDF/A requires an intent in style.toml, regardless of evaluation.
-pdfaIntentDiagnostics :: Project -> Style -> [Diagnostic]
-pdfaIntentDiagnostics project style =
+pdfaIntentDiagnostics :: FileId -> Text -> Manifest -> Style -> [Diagnostic]
+pdfaIntentDiagnostics fid text manifest style =
   [ diagnostic "G03113" Error sp "PDF/A には [color] の intent が要ります"
-  | isJust (tgPdfA (manifestTargets (projectManifest project))),
+  | isJust (tgPdfA (manifestTargets manifest)),
     isNothing (stIntent style),
-    let fid = projectManifestFile project
-        sp = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid (projectManifestText project) ["targets", "pdf", "pdfa"])
+    let sp = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid text ["targets", "pdf", "pdfa"])
   ]
 
 -- | Resolve list entries once, before any output (root ADR 0470).
@@ -340,18 +378,22 @@ resolveBibliographyRecords style fid manifest records book = case selected of
   Left problems -> (book, problems)
   Right Nothing ->
     let missing = Map.fromListWith (\_ earlier -> earlier) [(locatorLabelName label, sp) | (sp, items) <- bookCitationItems book, item <- items, Just (Locator label _) <- [citLocator item], label /= LocatorPage]
-     in (book, [diagnostic "G03006" Error sp ("引用の位置 " <> label <> " のラベルがありません。参考文献のスタイルを宣言して指定します") | (label, sp) <- Map.toList missing])
+     in (book, [diagnostic "G03166" Error sp ("引用の位置 " <> label <> " のラベルがありません。参考文献のスタイルを宣言して指定します") | (label, sp) <- Map.toList missing])
   Right (Just declaration) ->
     let language = mdLanguage (manifestMetadata manifest)
-        effectiveFor record = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
+        -- language tags that differ only in case, as the declaration checks them (G03165, root ADR 0547)
+        sameTags = Left . ("G03165",) . T.intercalate ", "
+        -- a key not in the data is G02021 at its citation, which then cites nothing, so these keys are found
+        unknownKey = Left ("G02021", "文献キーがありません")
+        effectiveFor record = either sameTags Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
         usedKeys = Set.fromList ([citKey item | (_, items) <- bookCitationItems book, item <- items] <> [key | (_, entries) <- bookBibliographies book, (key, _) <- entries])
         requiredProblems =
           nub
-            [ message
+            [ (code, message)
             | key <- Set.toList usedKeys,
               Just record <- [Map.lookup key records],
               Right effective <- [effectiveFor record],
-              (_, _, _, message) <- bibliographyRequiredChecks (Bib.bibSelected (stBibliography style)) (BibliographyUse Nothing []) effective
+              (code, _, _, message) <- bibliographyRequiredChecks (Bib.bibSelected (stBibliography style)) (BibliographyUse Nothing []) effective
             ]
         suffixes = Map.fromList [((at, key), suffix) | (at, entries) <- bookBibliographies book, let groups = [(key, number, identity) | (key, number) <- entries, Just record <- [Map.lookup key records], Just identity <- [recordIdentity record]], (key, suffix) <- Map.toList (bibliographyYearSuffixes groups)]
         recordIdentity record = do
@@ -365,16 +407,16 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           | Bib.bsYearSuffix effective == Just True = Map.findWithDefault "" (at, key) suffixes
           | otherwise = ""
         entry at (key, number) = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          record <- maybe unknownKey Right (Map.lookup key records)
           effective <- effectiveFor record
           parts <- formatBibliographyRecordWithSuffix (suffixFor at key effective) effective number record
           pure ((at, key), parts)
         label at (key, number) = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          record <- maybe unknownKey Right (Map.lookup key records)
           effective <- effectiveFor record
           text <- formatBibliographyLabelWithSuffix (suffixFor at key effective) effective number record
           pure ((at, key), text)
-        listControls = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+        listControls = either sameTags Right (Bib.bibliographyForLanguage language declaration)
         bibName = \case
           PersonalName family given -> BibNames.PersonalName family given
           LiteralName literal -> BibNames.LiteralName literal
@@ -382,7 +424,7 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           CslPerson person reading : _ -> (Just (bibName person), reading)
           [] -> (Nothing, Nothing)
         fields (key, number) = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          record <- maybe unknownKey Right (Map.lookup key records)
           effective <- effectiveFor record
           let separator = fromMaybe "" (Map.lookup "author" (Bib.bsNames effective) >>= Bib.bnPartDelimiter)
               year = case recordDate "issued" record of Just (DateParts value _ _) -> Just value; _ -> Nothing
@@ -413,13 +455,14 @@ resolveBibliographyRecords style fid manifest records book = case selected of
                 ]
           ]
         mark (sp, items) = do
-          global <- either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+          global <- either sameTags Right (Bib.bibliographyForLanguage language declaration)
           values <- traverse (citation sp) items
           pieces <- formatBibliographyCitationMark global values
           pure (sp, [(items, pieces)])
         citation sp item = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
-          number <- maybe (Left "引用番号がありません") Right (citeNumber book sp (citKey item))
+          record <- maybe unknownKey Right (Map.lookup (citKey item) records)
+          -- numberCitations numbers each mark it collects, as the note citations below read it
+          let number = fromMaybe 0 (citeNumber book sp (citKey item))
           effective <- effectiveFor record
           let at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
           pure (item, BibliographyCitationRecord record effective number (suffixFor at (citKey item) effective) BibliographyInitialCitation)
@@ -435,7 +478,7 @@ resolveBibliographyRecords style fid manifest records book = case selected of
             | otherwise -> (firsts, Map.insert (context, index) (BibliographyDeferredSubsequentCitation (nccNoteSpan earlier) (nccNumber earlier)) uses)
         sameNote left right = left {nccOccurrence = 0} == right {nccOccurrence = 0}
         noteCitation occurrence index item = do
-          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
+          record <- maybe unknownKey Right (Map.lookup (citKey item) records)
           effective <- effectiveFor record
           let sp = ncoSpan occurrence
               at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
@@ -445,7 +488,8 @@ resolveBibliographyRecords style fid manifest records book = case selected of
         noteTable = case listControls of
           Right global
             | Bib.bsCitationMode global == Just "note" ->
-                first (\(occurrence, message) -> diagnostic "G03006" Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
+                -- each formatting error has the code of its cause (root ADR 0547)
+                first (\(occurrence, (code, message)) -> diagnostic code Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
           _ -> Right Map.empty
         results = [entry at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
         -- G03307: a field's period before a literal's, per list entry and per note citation (root ADR 0487)
@@ -469,7 +513,8 @@ resolveBibliographyRecords style fid manifest records book = case selected of
                     ]
               _ -> []
         doubledPeriod key field = diagnostic "G03307" Warning (mkSpan fid 0 0) ("文献 " <> key <> " の " <> field <> " が「.」で終わり、続く書式の文字列が「.」で始まるので、「..」と出力します")
-        problems messages = [diagnostic "G03006" Error (mkSpan fid 0 0) message | message <- messages]
+        -- the code of the required checks of each item, and of the cause of each formatting error (root ADR 0547)
+        problems messages = [diagnostic code Error (mkSpan fid 0 0) message | (code, message) <- messages]
      in if null requiredProblems
           then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings <> doubledPeriods)
           else (book, problems requiredProblems)
@@ -498,21 +543,26 @@ pluginDataFiles m = Set.fromList [rel | d <- Map.elems (manifestPlugins m), Righ
 
 {- | S1 from the S0 results of the files (golem-lsp ADR 0004): the book
 and the diagnostics of S1; nothing when the diagnostics of the project
-stage or of S0 have an error that prevents assembly.
+stage or of S0 have an error that prevents assembly. The book filters
+rewrite the chapters first, their outputs checked in the context of each
+file that @contextOf@ gives (root ADR 0610).
 -}
-assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe Program -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
-assembleResults channels handlers program style styleFid styleText manifest project projectDiags results
+assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe Program -> (FileId -> Maybe EvalContext) -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+assembleResults channels handlers program contextOf style styleFid styleText manifest project projectDiags results
   | hasErrors (projectDiags <> filter (not . repeatedNameCheck) sourceDiags <> localFormatDiags) = (Nothing, localFormatDiags)
   | otherwise =
       let -- the chapter of the manifest of each file: a top-level entry, a nested array as one (golem-driver ADR 0018)
           chapterOfFile = [i | (i, e) <- zip [0 :: Int ..] (manifestChapters manifest), _ <- chapterFiles [e]] <> [length (manifestChapters manifest) ..]
           chapterRuns = [(erDocument r, ch) | ((fid, _), ch) <- zip (projectChapters project) chapterOfFile, Just r <- [Map.lookup fid results]]
-          (resolvedDocs, resolvedSeparators, separatorDiags) = resolveSeparators handlers program style styleFid styleText (map fst chapterRuns)
+          -- the book filters over the chapters, before the names are resolved (root ADR 0610)
+          (filteredDocs, bookFilterDiags) = applyBookFilters handlers program project contextOf (map fst chapterRuns)
+          (resolvedDocs, resolvedSeparators, separatorDiags) = resolveSeparators handlers program style styleFid styleText filteredDocs
           -- G02334 of a MasterBlock a plugin or Emet made of a name [masters] does not have, dropped (root ADR 0530)
           (masteredDocs, masterDiags) = unzip [(Document fid bs', ds) | Document fid bs <- resolvedDocs, let (bs', ds) = knownMasters style bs]
           -- where G04007 points (golem-syntax ADR 0002)
           numberSites = Map.unions (map erNumberSites (Map.elems results))
-          cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style))
+          theoremSpecs = Map.map (\ts -> TheoremSpec (tsCounter ts) (tsNumbered ts) (tsNumber ts) (tsNameStyle ts) (tsQed ts)) (stTheorems style)
+          cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style)) theoremSpecs (msNumber (stMath style))
           -- the lines of a page; without [page.grid], no limit (docs/adr ADR 0047)
           pageLines = maybe maxBound (fromIntegral . gridLines) (stPage style >>= pageGrid)
           -- a note-mode style turns each citation outside a writer's note into a note before S1 numbers the notes (root ADR 0470 I5)
@@ -549,7 +599,7 @@ assembleResults channels handlers program style styleFid styleText manifest proj
               Block sp _ _ (FrameBlock name _) <- framesIn bs,
               Map.notMember name (stFrames style)
             ]
-       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookDrawings = Map.unions (map erDrawings (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
+       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookDrawings = Map.unions (map erDrawings (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> bookFilterDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
   where
     -- These source errors used to be reported in S1. Still run the IR
     -- checks so names produced by functions or plugins are checked too.
@@ -561,6 +611,32 @@ assembleResults channels handlers program style styleFid styleText manifest proj
 
     -- G03297 to G03299 of the title formats of @style-def, at the definitions (root ADR 0463)
     localFormatDiags = localTitleFormatDiagnostics manifest project results
+
+{- | The book filters of [[book-filters]] over the documents of the
+chapters (root ADR 0610): each once, in the order of the items, the
+output of one the input of the next, under a limit of steps from the bytes
+of all the chapters. A failure drops the outputs before it too and keeps
+the documents of S0; after the chain, each element takes the checks and
+rewrites after the filters in the context of its file ('afterFilters'),
+whose diagnostics are no failure. Without a program, the .emet has an
+error already reported, and nothing is applied.
+-}
+applyBookFilters :: Handlers -> Maybe Program -> Project -> (FileId -> Maybe EvalContext) -> [Document] -> ([Document], [Diagnostic])
+applyBookFilters handlers program project contextOf docs0 = case (manifestBookFilters (projectManifest project), program) of
+  ([], _) -> (docs0, [])
+  (_, Nothing) -> (docs0, [])
+  (decls, Just p) -> chain p decls docs0 []
+  where
+    bytes = sum [lengthWord8 (sfText sf) | Document fid _ <- docs0, Just sf <- [Map.lookup fid (projectSources project)]]
+    chain _ [] docs warnings = let (checked, ds) = unzip (map after docs) in (checked, warnings <> concat ds)
+    chain p (BookFilterDecl emet name _ site : rest) docs warnings =
+      case either (const Nothing) Just (normalizeRelative emet) >>= \rel -> bookFilterOf handlers p rel name of
+        -- G03141 of the project stage, which stops assembly before this
+        Nothing -> (docs0, warnings)
+        Just f -> case f site bytes docs of
+          Left ds -> (docs0, ds)
+          Right (docs', ws) -> chain p rest docs' (warnings <> ws)
+    after d = maybe (d, []) (`afterFilters` d) (contextOf (docFile d))
 
 {- | The blocks without the MasterBlocks of a name [masters] does not have,
 at any depth, and G02334 at each, in order (root ADR 0530). The @master of
@@ -622,12 +698,17 @@ resolveSeparators handlers program style styleFid styleText docs =
             Just (SeparatorRule before after align rule) ->
               ([b], [Right ((sp, name), SeparatorRuleAppearance before after align (dimension <$> rsLength rule) (unSp (rsWeight rule)) (rsColor rule) (stroke (rsStyle rule)))])
             Just (SeparatorFunction path command) ->
-              case [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command, null (exArgs e)] of
-                e : _ | Just p <- program ->
-                  case bfCall (separatorFunction handlers p e) [] Nothing [] sp of
-                    Right blocks' -> (blocks', [])
-                    Left ds -> ([], map Left ds)
-                _ -> ([], [Left (diagnostic "G03006" Error (separatorSettingSite styleFid styleText name "command") ("区切りの Emet 関数が見つからないか、引数があります: " <> command))])
+              let named = [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command]
+                  site = separatorSettingSite styleFid styleText name "command"
+               in case filter (null . exArgs) named of
+                    e : _ | Just p <- program ->
+                      case bfCall (separatorFunction handlers p site e) [] Nothing [] sp of
+                        Right blocks' -> (blocks', [])
+                        Left ds -> ([], map Left ds)
+                    -- a function the .emet does not have G03141, one with arguments G03170 (root ADR 0547)
+                    _
+                      | null named -> ([], [Left (diagnostic "G03141" Error site ("区切りの Emet 関数が .emet にありません: " <> command))])
+                      | otherwise -> ([], [Left (diagnostic "G03170" Error site ("区切りの Emet 関数には引数を書けません: " <> command))])
     resolveBlock b = ([b], [])
 
 separatorSettingSite :: FileId -> Text -> Text -> Text -> SrcSpan
@@ -771,9 +852,9 @@ evaluateDrawingManuscript root path style = do
     Right project -> do
       let roots = nub [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
       functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
-      let table = functionTableOf drawingHandlers project roots functions
+      let table = functionTableOf (drawingHandlers style) project roots functions
           results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
-          infos = Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources project) <> lfSources functions
+          infos = Map.map sourceInfoOf (projectSources project) <> lfSources functions
           ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
       pure $ case projectChapters project of
         [(fid, _)] | not (hasErrors ds), Just result <- Map.lookup fid results -> Right (infos, result)
@@ -803,32 +884,38 @@ evaluateDrawingEntry root path style entry = do
         [] -> bad ("公開ブロック関数がありません: " <> entry)
         (sig : _)
           | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
-          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces drawingHandlers program) >>= Map.lookup entry . fnBlock ->
+          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces (drawingHandlers style) program) >>= Map.lookup entry . fnBlock ->
               case fst (call Nothing [] Nothing [] at) of
                 Left ds -> Left (ProjectFailure ds infos)
                 Right declared -> either bad Right (resolveDrawing style declared)
           | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
 
-drawingHandlers :: Handlers
-drawingHandlers = Handlers (const Nothing)
+{- | The handlers of golem svg: no file, and the settings of the style it
+reads, that of --style or the built-in one (root ADR 0614).
+-}
+drawingHandlers :: Style -> Handlers
+drawingHandlers style = noHandlers {handleSettings = bookSettings style}
 
 drawingManifest :: [ChapterEntry] -> Manifest
 drawingManifest chapters =
   Manifest
-    (Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [])
-    chapters
-    (Targets Nothing Nothing False [] Nothing Nothing Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric)
-    Map.empty
-    Map.empty
-    []
-    []
-    defaultSourceSettings
-    True
-    Set.empty
-    Set.empty
-    Nothing
-    Map.empty
-    False
+    { manifestMetadata = Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [],
+      manifestChapters = chapters,
+      manifestTargets = Targets Nothing Nothing False [] False Nothing Nothing ColorGlyphsKeep Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric,
+      manifestCheckFontLicenses = False,
+      manifestPdfOutputs = Map.empty,
+      manifestPlugins = Map.empty,
+      manifestFilters = [],
+      manifestBookFilters = [],
+      manifestBibliography = [],
+      manifestSource = defaultSourceSettings,
+      manifestParagraphSeparatorWritten = True,
+      manifestSilencedNotices = Set.empty,
+      manifestSilencedInfo = Set.empty,
+      manifestRequiredFiles = Nothing,
+      manifestVars = Map.empty,
+      manifestSyntaxMath = False
+    }
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =
@@ -957,15 +1044,17 @@ assetTextPaths project = [p | (p, us) <- Map.toList (assetUses project), any (`S
 
 {- | The .emet the project uses (docs/adr/0162), in the order they are met:
 those of @import of the sources, in the order of the files, then those of
-[[filters]]. A .emet of [[filters]] that is missing is G03002, one outside
-the root G03003, at the top of manifest.toml; the project checks those of
-@import as it checks the .gm.
+[[filters]], [[book-filters]] (root ADR 0610) and the separators of
+style.toml. A .emet of those items that is missing is G03002, one outside
+the root G03003, at its value function (root ADR 0609, root ADR 0547); the
+project checks those of @import as it checks the .gm.
 -}
 functionRoots :: Files -> Project -> Style -> IO ([Diagnostic], [FilePath])
 functionRoots files project style = do
   let imported = [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
-      filtered = [(p, Nothing) | FilterDecl (FilterFunction p) _ _ _ _ <- manifestFilters (projectManifest project)] <> [(p, Just name) | (name, SeparatorFunction p _) <- Map.toList (stSeparators style)]
-      at = mkSpan (projectManifestFile project) 0 0
+      filtered = [(p, Left ("[[filters]]", site)) | FilterDecl (FilterFunction p) _ _ _ _ site <- manifestFilters (projectManifest project)] <> [(p, Left ("[[book-filters]]", site)) | BookFilterDecl p _ site _ <- manifestBookFilters (projectManifest project)] <> [(p, Right name) | (name, SeparatorFunction p _) <- Map.toList (stSeparators style)]
+      -- at the value function of the item of [[filters]] or [[book-filters]] (root ADR 0609)
+      at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
   styleText <- maybe "" TE.decodeUtf8Lenient <$> readMaybeBytes files "style.toml"
   checked <- forM filtered $ \(p, separatorName) ->
     filesResolve files p >>= \case
@@ -973,16 +1062,16 @@ functionRoots files project style = do
         pure
           ( Left
               ( case separatorName of
-                  Just name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
-                  Nothing -> diagnostic "G03002" Error at ("[[filters]] の function のファイルがありません: " <> T.pack p)
+                  Right name -> diagnostic "G03002" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
+                  Left (items, site) -> diagnostic "G03002" Error (at site) (items <> " の function のファイルがありません: " <> T.pack p)
               )
           )
       Left e ->
         pure
           ( Left
               ( case separatorName of
-                  Just name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
-                  Nothing -> diagnostic "G03003" Error at (T.pack (pathErrorMessage e <> ": " <> p))
+                  Right name -> diagnostic "G03003" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
+                  Left (_, site) -> diagnostic "G03003" Error (at site) (T.pack (pathErrorMessage e <> ": " <> p))
               )
           )
       Right rel -> pure (Right rel)
@@ -1009,7 +1098,7 @@ calls are G02279 (root ADR 0461).
 -}
 functionTableOf :: Handlers -> Project -> [FilePath] -> LoadedFunctions -> FunctionTable
 functionTableOf hs project roots lf =
-  let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
+  let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
    in case lfProgram lf of
         Just p -> FunctionTable (functionNamespaces hs p) False filterFiles
         Nothing
@@ -1020,25 +1109,35 @@ functionTableOf hs project roots lf =
 bytes for their limit of steps. None after an error of the .emet.
 -}
 functionFilterOf :: Handlers -> Project -> Maybe Program -> FunctionFilter
-functionFilterOf hs project program emet name _path doc = do
+functionFilterOf hs project program emet name site _path commands doc = do
   p <- program
   rel <- either (const Nothing) Just (normalizeRelative emet)
   f <- filterOf hs p rel name
   let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
-  pure ((,[]) <$> f bytes doc)
+  pure (f site bytes commands doc)
 
-{- | G03001 at the top of manifest.toml for a filter of [[filters]] its .emet
-does not have (docs/adr/0162).
+{- | G03141 (root ADR 0547) for a filter of [[filters]] its .emet does not have
+(docs/adr/0162), and for a book filter of [[book-filters]] its .emet does
+not have (root ADR 0610), at the value filter of the item (root ADR 0609).
+A name of a filter of the other kind says where to write it.
 -}
 unknownFilters :: Project -> Maybe Program -> [Diagnostic]
 unknownFilters project = \case
   Nothing -> []
   Just p ->
-    [ diagnostic "G03001" Error (mkSpan (projectManifestFile project) 0 0) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name)
-    | FilterDecl (FilterFunction emet) name _ _ _ <- manifestFilters (projectManifest project),
+    [ diagnostic "G03141" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (bookFilterOf noHandlers p rel name))
+    | FilterDecl (FilterFunction emet) name _ _ site _ <- manifestFilters (projectManifest project),
       Right rel <- [normalizeRelative emet],
-      Nothing <- [filterOf (Handlers (const Nothing)) p rel name]
+      Nothing <- [filterOf noHandlers p rel name]
     ]
+      <> [ diagnostic "G03141" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (filterOf noHandlers p rel name))
+         | BookFilterDecl emet name _ site <- manifestBookFilters (projectManifest project),
+           Right rel <- [normalizeRelative emet],
+           Nothing <- [bookFilterOf noHandlers p rel name]
+         ]
+  where
+    at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
+    hint text = maybe "" (const text)
 
 {- | The first FileId of the .emet (docs/adr/0162): after the files of data
 of the plugins, as many as their declarations name at most.
@@ -1157,21 +1256,23 @@ assetRefsWith overrides (A.File _ bs) = concatMap blk bs
 {- | CSL-JSON: G03026 and G03003 for the files of the bibliography that
 cannot be read, G03108 for those with a character that cannot be written to
 the output (docs/adr/0159), the keys, and the entries formatted by golem-doc
-(golem-doc ADR 0004, 0005). The diagnostics point at the head of manifest.toml,
-FileId 0, as G03002 does, because the manifest keeps no positions.
+(golem-doc ADR 0004, 0005). The diagnostics point at the path of the file
+in the value bibliography of manifest.toml (root ADR 0609).
 -}
-loadBibliography :: Files -> Manifest -> IO ([Diagnostic], Set.Set Text, Map Text [EntryPart])
-loadBibliography files manifest = do
-  (diagnostics, keys, records) <- loadBibliographyRecords files manifest
+loadBibliography :: Files -> Project -> IO ([Diagnostic], Set.Set Text, Map Text [EntryPart])
+loadBibliography files project = do
+  (diagnostics, keys, records) <- loadBibliographyRecords files project
   pure (diagnostics, keys, Map.map (formatEntry . recordEntry) records)
 
 {- | The same file and character checks as 'loadBibliography', retaining
 all eligible CSL fields for the declared formatter (root ADR 0470).
 Duplicate IDs retain the last record, as the legacy entry map does.
 -}
-loadBibliographyRecords :: Files -> Manifest -> IO ([Diagnostic], Set.Set Text, Map Text CslRecord)
-loadBibliographyRecords files manifest = do
-  results <- forM (manifestBibliography manifest) $ \p -> do
+loadBibliographyRecords :: Files -> Project -> IO ([Diagnostic], Set.Set Text, Map Text CslRecord)
+loadBibliographyRecords files project = do
+  results <- forM (zip [0 ..] (manifestBibliography (projectManifest project))) $ \(i, p) -> do
+    let manifestHead = bibliographySite i
+        unreadable = diagnostic "G03026" Error manifestHead
     res <- filesResolve files p
     case res of
       Left Missing -> pure (Left (unreadable ("参考文献のファイルがありません: " <> T.pack p)))
@@ -1180,8 +1281,8 @@ loadBibliographyRecords files manifest = do
         r <- try (BL.fromStrict <$> filesRead files rel) :: IO (Either SomeException BL.ByteString)
         pure $ case decodeCslRecords <$> r of
           Left _ -> Left (unreadable ("参考文献のファイルがありません: " <> T.pack p))
-          Right (Left (CslNotJson err)) -> Left (unreadable ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
-          Right (Left CslNotArray) -> Left (unreadable ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
+          Right (Left (CslNotJson err)) -> Left (diagnostic "G03160" Error manifestHead ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
+          Right (Left CslNotArray) -> Left (diagnostic "G03161" Error manifestHead ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
           Right (Left (CslUnwritable c ptr more)) ->
             Left
               ( diagnostic "G03108" Error manifestHead $
@@ -1198,5 +1299,7 @@ loadBibliographyRecords files manifest = do
   let m = Map.fromList [(ceId (recordEntry c), c) | c <- concat (rights results)]
   pure (lefts results, Map.keysSet m, m)
   where
-    manifestHead = mkSpan (FileId 0) 0 0
-    unreadable = diagnostic "G03026" Error manifestHead
+    -- the element of the array bibliography, or its string (root ADR 0609)
+    bibliographySite i =
+      let at = manifestPathSpan (projectManifestFile project) (projectManifestText project)
+       in fromMaybe (mkSpan (projectManifestFile project) 0 0) (at [ValueKey "bibliography", ValueIndex i] <|> at [ValueKey "bibliography"])

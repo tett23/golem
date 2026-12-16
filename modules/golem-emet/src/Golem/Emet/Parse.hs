@@ -1,6 +1,6 @@
 {- | Reading and parsing a .emet file (docs/adr/0160): UTF-8 without a BOM
 or CR, as a .gm file (G01001 to G01003), then the grammar (E01100 to
-E01102).
+E01102) and the escapes (E01104).
 -}
 module Golem.Emet.Parse
   ( readEmet,
@@ -85,7 +85,7 @@ parsedPrefix p text = case p text of
 
 -- | The words that are reserved and cannot be used (E01102).
 unusableWords :: [Text]
-unusableWords = ["if", "then", "else", "for", "while", "let", "in", "lazy", "class", "instance", "deriving", "default"]
+unusableWords = ["book", "if", "then", "else", "for", "while", "let", "in", "lazy", "class", "instance", "deriving", "default"]
 
 {- | E01101 for a label of an unclosed bracket or quote; E01102 when the
 parse stops at a word that is reserved and cannot be used (no rule reads
@@ -121,6 +121,7 @@ parseErrorDiagnostic fid src e =
       | w `elem` ["for", "while"] = "。繰り返しは再帰で書きます"
       | w `elem` ["let", "in"] = "。局所の定義は関数の末尾の where に書きます"
       | w == "lazy" = "。where の束縛はどれも、使ったときに一度だけ評価します"
+      | w == "book" = "。本のフィルタの種類の語（pub book）です"
       | otherwise = "。型クラスのために予約しています"
     expected es = case sort (Set.toList es) of
       [] -> "ここは解釈できません"
@@ -138,7 +139,7 @@ afterOffset off src = T.pack (decodeAfter (BS.drop off (encodeUtf8 src)))
     decodeAfter b = either (const "") T.unpack (decodeUtf8' b)
 
 {- | The escapes @\\u{...}@ of string and character literals that are no
-Unicode scalar value (a surrogate or past U+10FFFF): E01100 at the
+Unicode scalar value (a surrogate or past U+10FFFF): E01104 at the
 escape. A string cannot hold them, and the text is not changed silently.
 -}
 escapeErrors :: FileId -> Text -> [Diagnostic]
@@ -159,7 +160,7 @@ escapeErrors fid src = go 0 (T.unpack src) Nothing
                   _ -> 0
                 len = 3 + length h + 1
                 bad = n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF)
-             in [diagnostic "E01100" Error (mkSpan fid off (off + len)) ("\\u{" <> T.pack h <> "} は Unicode のスカラー値ではありません") | bad] <> go (off + len) (drop 1 r) quote
+             in [diagnostic "E01104" Error (mkSpan fid off (off + len)) ("\\u{" <> T.pack h <> "} は Unicode のスカラー値ではありません") | bad] <> go (off + len) (drop 1 r) quote
       '\\' : c : rest | isJust quote -> go (off + 1 + bytes [c]) rest quote
       c : rest -> go (off + bytes [c]) rest quote
     bytes = BS.length . encodeUtf8 . T.pack

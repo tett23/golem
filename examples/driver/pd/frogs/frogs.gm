@@ -45,14 +45,14 @@ Servants of Pluto, &c.
 
 *****
 
-@style quote
+@style :quote
 [italic: XANTHIAS]
 
-@style verse
+@style :verse
   Shall I crack any of those old jokes, master,
   At which the audience never fail to laugh?
 
-@style verse
+@style :verse
   [strong: DIONYSUS.] Aye, what you will, except [italic: I'm getting crushed:] Fight shy of that: I'm sick of that already.
 
 [strong: XAN.] Nothing else smart?
@@ -61,7 +61,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Come now, that comical joke?
 
-@style verse
+@style :verse
   [strong: DIO.] With all my heart. Only be careful not to shift your pole,
   And—
 
@@ -69,7 +69,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] And vow that you've a bellyache.
 
-@style verse
+@style :verse
   [strong: XAN.] May I not say I'm overburdened so
   That if none ease me, I must ease myself?
 
@@ -77,7 +77,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.]
 
-@style verse
+@style :verse
   What! must I bear these burdens, and not make
   One of the jokes Ameipsias and Lycis
   And Phrynichus, in every play they write,
@@ -85,20 +85,20 @@ Servants of Pluto, &c.
 
 [strong: DIO.]
 
-@style verse
+@style :verse
   Don't make them; no! I tell you when I see
   Their plays, and hear those jokes, I come away
   More than a twelvemonth older than I went.
 
 [strong: XAN.]
 
-@style verse
+@style :verse
   O thrice unlucky neck of mine, which now
   Is [italic: getting crushed], yet must not crack its joke!
 
 [strong: DIO.]
 
-@style verse
+@style :verse
   Now is not this fine pampered insolence
   When I myself, Dionysus, son of—Pipkin,
   Toil on afoot, and let this fellow ride,
@@ -124,19 +124,19 @@ Servants of Pluto, &c.
 
 [strong: DIO.]
 
-@style verse
+@style :verse
   Then since you say the donkey helps you not,
   You lift him up and carry him in turn.
 
 [strong: XAN.]
 
-@style verse
+@style :verse
   O hang it all! why didn't I fight at sea?
   You should have smarted bitterly for this.
 
 [strong: DIO.]
 
-@style verse
+@style :verse
   Get down, you rascal; I've been trudging on
   Till now I've reached the portal, where I'm going
   First to turn in.
@@ -144,7 +144,7 @@ Servants of Pluto, &c.
 
 [strong: HERACLES.]
 
-@style verse
+@style :verse
   Who banged the door? How like a prancing Centaur
   He drove against it! Mercy o' me, what's this?
 
@@ -160,13 +160,13 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Aye truly, lest you've lost your wits.
 
-@style verse
+@style :verse
   [strong: HER.] O by Demeter, I can't choose but laugh.
   Biting my lips won't stop me. Ha! ha! ha!
 
 [strong: DIO.] Pray you, come hither, I have need of you.
 
-@style verse
+@style :verse
   [strong: HER.] I vow I can't help laughing, I can't help it.
   A lion's hide upon a yellow silk, a club and buskin!
   What's it all about? Where were you going?
@@ -183,7 +183,7 @@ Servants of Pluto, &c.
 
 [strong: HER.] And then I awoke, and lo!
 
-@style verse
+@style :verse
   [strong: DIO.] There as, on deck, I'm reading to myself
   The Andromeda, a sudden pang of longing
   Shoots through my heart, you can't conceive how keenly.
@@ -206,13 +206,13 @@ Servants of Pluto, &c.
 
 [strong: HER.] Was it for Cleisthenes?
 
-@style verse
+@style :verse
   [strong: DIO.] Don't mock me, brother; on my life I am
   In a bad way: such fierce desire consumes me.
 
 [strong: HER.] Aye, little brother? how?
 
-@style verse
+@style :verse
   [strong: DIO.] I can't describe it. But yet I'll tell you in a riddling way.
   Have you e'er felt a sudden lust for soup?
 
@@ -222,7 +222,7 @@ Servants of Pluto, &c.
 
 [strong: HER.] Not of the soup: I'm clear about the soup.
 
-@style verse
+@style :verse
   [strong: DIO.] Well, just that sort of pang devours my heart
   For lost Euripides.
 
@@ -236,19 +236,19 @@ Servants of Pluto, &c.
 
 [strong: HER.] What on earth for?
 
-@style verse
+@style :verse
   [strong: DIO.] I want a genuine poet, "For some are not, and those that are, are bad."
 
 [strong: HER.] What! does not Iophon live?
 
-@style verse
+@style :verse
   [strong: DIO.] Well, he's the sole Good thing remaining, if even he is good.
   For even of that I'm not exactly certain.
 
-@style verse
+@style :verse
   [strong: HER.] If go you must, there's Sophocles—he comes Before Euripides—why not take [italic: him]?
 
-@style verse
+@style :verse
   [strong: DIO.] Not till I've tried if Iophon's coin rings true
   When he's alone, apart from Sophocles.
   Besides, Euripides the crafty rogue,
@@ -257,7 +257,7 @@ Servants of Pluto, &c.
 
 [strong: HER.] But Agathon, where is he?
 
-@style verse
+@style :verse
   [strong: DIO.] He has gone and left us, A genial poet, by his friends much
   missed.
 
@@ -271,16 +271,16 @@ Servants of Pluto, &c.
 
 [strong: HER.] Pythangelus?
 
-@style verse
+@style :verse
   [strong: XAN.] But never a word of me, Not though my shoulder's chafed so
   terribly.
 
-@style verse
+@style :verse
   [strong: HER.] But have you not a shoal of little songsters,
   Tragedians by the myriad, who can chatter
   A furlong faster than Euripides?
 
-@style verse
+@style :verse
   [strong: DIO.] Those be mere vintage-leavings, jabberers, choirs
   Of swallow-broods, degraders of their art,
   Who get one chorus, and are seen no more,
@@ -290,7 +290,7 @@ Servants of Pluto, &c.
 
 [strong: HER.] Creative? how do you mean?
 
-@style verse
+@style :verse
   [strong: DIO.] I mean a man Who'll dare some novel venturesome conceit,
   [italic: Air, Zeus's chamber], or [italic: Time's foot], or this,
   [italic: 'Twas not my mind that swore: my tongue committed]
@@ -310,7 +310,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.] But never a word of me.
 
-@style verse
+@style :verse
   [strong: DIO.] But tell me truly—'twas for this I came
   Dressed up to mimic you—what friends received
   And entertained you when you went below
@@ -324,18 +324,18 @@ Servants of Pluto, &c.
 
 [strong: HER.] You are really game to go?
 
-@style verse
+@style :verse
   [strong: DIO.] O drop that, can't you? And tell me this: of all the roads you know
   Which is the quickest way to get to Hades? I want one not too warm, nor yet too cold.
 
-@style verse
+@style :verse
   [strong: HER.] Which shall I tell you first? which shall it be?
   There's one by rope and bench: you launch away
   And—hang yourself.
 
 [strong: DIO.] No thank you: that's too stifling.
 
-@style verse
+@style :verse
   [strong: HER.] Then there's a track, a short and beaten cut.
   By pestle and mortar.
 
@@ -343,7 +343,7 @@ Servants of Pluto, &c.
 
 [strong: HER.] Just so.
 
-@style verse
+@style :verse
   [strong: DIO.] No, that's too deathly cold a way;
   You have hardly started ere your shins get numbed.
 
@@ -359,7 +359,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] And then?
 
-@style verse
+@style :verse
   [strong: HER.] Observe the torch-race started, and when all
   The multitude is shouting [italic: Let them go],
   Let yourself go.
@@ -374,29 +374,29 @@ Servants of Pluto, &c.
 
 [strong: DIO.] The way you went yourself.
 
-@style verse
+@style :verse
   [strong: HER.] A parlous voyage that,
   For first you'll come to an enormous lake Of fathomless depth.
 
 [strong: DIO.] And how am I to cross?
 
-@style verse
+@style :verse
   [strong: HER.] An ancient mariner will row you over
   In a wee boat, [italic: so] big.
   The fare's two obols.
 
-@style verse
+@style :verse
   [strong: DIO.] Fie! The power two obols have, the whole world through!
   How came they thither?
 
-@style verse
+@style :verse
   [strong: HER.] Theseus took them down.
   And next you'll see great snakes and savage monsters
   In tens of thousands.
 
 [strong: DIO.] You needn't try to scare me, I'm going to go.
 
-@style verse
+@style :verse
   [strong: HER.] Then weltering seas of filth
   And ever-rippling dung: and plunged therein,
   Whoso has wronged the stranger here on earth,
@@ -405,11 +405,11 @@ Servants of Pluto, &c.
   His father's cheek, or sworn an oath forsworn,
   Or copied out a speech of Morsimus.
 
-@style verse
+@style :verse
   [strong: DIO.] There too, perdie, should [italic: he] be plunged, whoe'er
   Has danced the sword-dance of Cinesias.
 
-@style verse
+@style :verse
   [strong: HER.] And next the breath of flutes will float around you,
   And glorious sunshine, such as ours, you'll see,
   And myrtle groves, and happy bands who clap
@@ -419,11 +419,11 @@ Servants of Pluto, &c.
 
 [strong: HER.] The happy mystic bands.
 
-@style verse
+@style :verse
   [strong: XAN.] And I'm the donkey in the mystery show.
   But I'll not stand it, not one instant longer.
 
-@style verse
+@style :verse
   [strong: HER.] Who'll tell you everything you want to know.
   You'll find them dwelling close beside the road
   You are going to travel, just at Pluto's gate.
@@ -431,14 +431,14 @@ Servants of Pluto, &c.
 
 [strong: DIO.] And to you Good cheer.
 
-@style quote
+@style :quote
 ([italic: To Xan.]) Now sirrah, pick you up the traps.
 
 [strong: XAN.] Before I've put them down?
 
 [strong: DIO.] And quickly too.
 
-@style verse
+@style :verse
   [strong: XAN.] No, prithee, no; but hire a body, one
   They're carrying out, on purpose for the trip.
 
@@ -446,7 +446,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Then I'll take them.
 
-@style verse
+@style :verse
   [strong: DIO.] Good. And see! they are carrying out a body now.
   Hallo! you there, you deadman, are you willing
   To carry down our little traps to Hades?
@@ -469,11 +469,11 @@ Servants of Pluto, &c.
 
 [strong: CORP.] I'd liefer live again!
 
-@style verse
+@style :verse
   [strong: XAN.] How absolute the knave is!
   He be hanged! I'll go myself.
 
-@style verse
+@style :verse
   [strong: DIO.] You're the right sort, my man.
   Now to the ferry.
 
@@ -481,7 +481,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Whatever's that?
 
-@style verse
+@style :verse
   [strong: DIO.] Why, that's the lake, by Zeus,
   Whereof he spake, and yon's the ferry-boat.
 
@@ -489,7 +489,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] Charon! O welcome, Charon! welcome, Charon.
 
-@style verse
+@style :verse
   [strong: CHAR.] Who's for the Rest from every pain and ill?
   Who's for the Lethe's plain? the Donkey-shearings?
   Who's for Cerberia? Taenarum? or the Ravens?
@@ -504,7 +504,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] ([italic: To Xan.]) Now, lad.
 
-@style verse
+@style :verse
   [strong: CHAR.] A slave? I take no slave,
   Unless he has fought for his bodyrights at sea.
 
@@ -514,7 +514,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Where must I wait?
 
-@style verse
+@style :verse
   [strong: CHAR.] Beside the Withering stone,
   Hard by the Rest.
 
@@ -522,14 +522,14 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Too well. O, what ill omen crost me as I started!
 
-@style verse
+@style :verse
   [strong: CHAR.] ([italic: To DIO.]) Sit to the oar. ([italic: Calling.]) Who else for the boat?
   Be quick.
 
-@style quote
+@style :quote
 ([italic: To DIO.]) Hi! what are you doing?
 
-@style verse
+@style :verse
   [strong: DIO.] What am I doing? Sitting On to the oar.
   You told me to, yourself.
 
@@ -541,15 +541,15 @@ Servants of Pluto, &c.
 
 [strong: DIO.] So?
 
-@style verse
+@style :verse
   [strong: CHAR.] Come, don't keep fooling; plant your feet, and now
   Pull with a will.
 
-@style verse
+@style :verse
   [strong: DIO.] Why, how am [italic: I] to pull? I'm not an oarsman, seaman,
   Salaminian. I can't!
 
-@style verse
+@style :verse
   [strong: CHAR.] You can. Just dip your oar in once,
   You'll hear the loveliest timing songs.
 
@@ -563,7 +563,7 @@ Servants of Pluto, &c.
 
 [strong: FROGS.]
 
-@style verse
+@style :verse
   Brekekekex, ko-ax, ko-ax!
   Brekekekex, ko-ax, ko-ax!
   We children of the fountain and the lake
@@ -586,10 +586,10 @@ Servants of Pluto, &c.
 
 [strong: FR.] Brekekekex, ko-ax, ko-ax.
 
-@style verse
+@style :verse
   [strong: DIO.] Hang you, and your ko-axing too! There's nothing but ko-ax with you.
 
-@style verse
+@style :verse
   [strong: FR.] That is right, Mr. Busybody, right!
   For the Muses of the lyre love us well;
   And hornfoot Pan who plays on the pipe his jocund lays;
@@ -600,7 +600,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.]
 
-@style verse
+@style :verse
   My hands are blistered very sore;
   My stern below is sweltering so,
   'Twill soon, I know, upturn and roar
@@ -608,7 +608,7 @@ Servants of Pluto, &c.
   O tuneful race, O pray give o'er,
   O sing no more.
 
-@style verse
+@style :verse
   [strong: FR.] Ah, no! ah, no! Loud and louder our chant must flow.
   Sing if ever ye sang of yore,
   When in sunny and glorious days
@@ -626,7 +626,7 @@ Servants of Pluto, &c.
 
 [strong: FR.] That's a dreadful thing to do.
 
-@style verse
+@style :verse
   [strong: DIO.] Much more dreadful, if I row
   Till I burst myself, I trow.
 
@@ -634,7 +634,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] Go, hang yourselves; for what care I?
 
-@style verse
+@style :verse
   [strong: FR.] All the same we'll shout and cry,
   Stretching all our throats with song,
   Shouting, crying, all day long.
@@ -645,7 +645,7 @@ Servants of Pluto, &c.
 
 [strong: FR.] This you shall not beat us in.
 
-@style verse
+@style :verse
   [strong: DIO.] No, nor ye prevail o'er me.
   Never! never! I'll my song
   Shout, if need be, all day long,
@@ -653,10 +653,10 @@ Servants of Pluto, &c.
   Brekekekex, ko-ax, ko-ax.
   I thought I'd put a stop to your ko-ax.
 
-@style verse
+@style :verse
   [strong: CHAR.] Stop! Easy! Take the oar and push her to now pay your fare and go.
 
-@style verse
+@style :verse
   [strong: DIO.] Here 'tis: two obols. Xanthias! where's Xanthias?
   Is it Xanthias there?
 
@@ -670,22 +670,22 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Nothing but filth and darkness.
 
-@style verse
+@style :verse
   [strong: DIO.] But tell me, did you see the parricides
   And perjured folk he mentioned?
 
 [strong: XAN.] Didn't you?
 
-@style verse
+@style :verse
   [strong: DIO.] Poseidon, yes. Why look! ([italic: pointing to the audience])
   I see them now. What's the next step?
 
-@style verse
+@style :verse
   [strong: XAN.] We'd best be moving on.
   This is the spot where Heracles declared
   Those savage monsters dwell.
 
-@style verse
+@style :verse
   [strong: DIO.] O hang the fellow.
   That's all his bluff: he thought to scare me off,
   The jealous dog, knowing my plucky ways.
@@ -709,7 +709,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] O, what's it like?
 
-@style verse
+@style :verse
   [strong: XAN.] Like everything by turns.
   Now it's a bull: now it's a mule: and now
   The loveliest girl.
@@ -720,7 +720,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] It is Empusa!
 
-@style verse
+@style :verse
   [strong: XAN.] Well, its face is all
   Ablaze with fire.
 
@@ -742,13 +742,13 @@ Servants of Pluto, &c.
 
 [strong: DIO.] O, that's worse again.
 
-@style verse
+@style :verse
   [strong: XAN.] ([italic: To the Spectre].) Aye, go thy way.
   O master, here, come here.
 
 [strong: DIO.] O, what's up now?
 
-@style verse
+@style :verse
   [strong: XAN.] Take courage; all's serene.
   And, like Hegelochus, we now may say
   "Out of the storm there comes a new fine wether."
@@ -764,16 +764,16 @@ Servants of Pluto, &c.
 
 [strong: DIO.] Again
 
-@style verse
+@style :verse
   [strong: XAN.] By Zeus. O dear, O dear, how pale I grew to see her,
   But he, from fright has yellowed me all over.
 
-@style verse
+@style :verse
   [strong: DIO.] Ah me, whence fall these evils on my head?
   Who is the god to blame for my destruction?
   Air, Zeus's chamber, or the Foot of Time?
 
-@style quote
+@style :quote
 ([italic: A flute is played behind the scenes].)
 
 [strong: DIO.] Hist!
@@ -786,7 +786,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] The breath of flutes.
 
-@style verse
+@style :verse
   [strong: XAN.] Aye, and a whiff of torches
   Breathed o'er me too; a very mystic whiff.
 
@@ -794,21 +794,21 @@ Servants of Pluto, &c.
 
 [strong: CHORUS.] ([italic: In the distance].) O Iacchus! O Iacchus! O Iacchus!
 
-@style verse
+@style :verse
   [strong: XAN.] I have it, master: 'tis those blessed Mystics,
   Of whom he told us, sporting hereabouts.
   They sing the Iacchus which Diagoras made.
 
-@style verse
+@style :verse
   [strong: DIO.] I think so too: we had better both keep quiet
   And so find out exactly what it is.
 
-@style quote
+@style :quote
 ([italic: The calling forth of Iacchus].)
 
 [strong: CHOR.]
 
-@style verse
+@style :verse
   O Iacchus! power excelling, here in stately temple dwelling,
   O Iacchus! O Iacchus!
   Come to tread this verdant level,
@@ -820,15 +820,15 @@ Servants of Pluto, &c.
   Pure and holy, which embraces all the charms of all the Graces
   When the mystic choirs advance.
 
-@style verse
+@style :verse
   [strong: XAN.] Holy and sacred queen, Demeter's daughter, O, what a jolly whiff of pork breathed o'er me!
 
 [strong: DIO.] Hist! and perchance you'll get some tripe yourself.
 
-@style quote
+@style :quote
 [italic: (The welcome to Iacchus.)]
 
-@style verse
+@style :verse
   [strong: CHOR.] Come, arise, from sleep awaking,
   [aki 1zw]come the fiery torches shaking,
   [aki 1zw]O Iacchus! O Iacchus!
@@ -842,10 +842,10 @@ Servants of Pluto, &c.
   [aki 1zw]lead the lovely youthful Chorus
   [aki 1zw]To the marshy flowery plain.
 
-@style quote
+@style :quote
 [italic: (The warning-off of the profane.)]
 
-@style verse
+@style :verse
   All evil thoughts and profane be still: far hence, far hence from our choirs depart,
   Who knows not well what the Mystics tell, or is not holy and pure of heart;
   Who ne'er has the noble revelry learned, or danced the dance of the
@@ -866,10 +866,10 @@ Servants of Pluto, &c.
   To the sacred dance of the Mystic choir. But YE, my comrades, awake the song,
   The night-long revels of joy and mirth which ever of right to our feast belong.
 
-@style quote
+@style :quote
 ([italic: The start of the procession].)
 
-@style verse
+@style :verse
   Advance, true hearts, advance!
   On to the gladsome bowers,
   On to the sward, with flowers
@@ -877,10 +877,10 @@ Servants of Pluto, &c.
   March on with jest, and jeer, and dance,
   Full well ye've supped to-night.
 
-@style quote
+@style :quote
 ([italic: The processional hymn to Persephone].)
 
-@style verse
+@style :verse
   March, chanting loud your lays,
   Your hearts and voices raising,
   The Saviour goddess praising
@@ -888,14 +888,14 @@ Servants of Pluto, &c.
   Our city save to endless days,
   Whate'er Thorycion's will.
 
-@style verse
+@style :verse
   Break off the measure, and change the time; and now with chanting and hymns adorn
   Demeter, goddess mighty and high, the harvest-queen, the giver of corn.
 
-@style quote
+@style :quote
 ([italic: The processional hymn to Demeter].)
 
-@style verse
+@style :verse
   O Lady, over our rites presiding,
   Preserve and succour thy choral throng,
   And grant us all, in thy help confiding,
@@ -905,14 +905,14 @@ Servants of Pluto, &c.
   And when we have bantered and laughed our best,
   The victor's wreath be it ours to win.
 
-@style verse
+@style :verse
   Call we now the youthful god, call him hither without delay,
   Him who travels amongst his chorus, dancing along on the Sacred Way.
 
-@style quote
+@style :quote
 ([italic: The processional hymn to Iacchus].)
 
-@style verse
+@style :verse
   O, come with the joy of thy festival song,
   O, come to the goddess, O, mix with our throng
   Untired, though the journey be never so long.
@@ -929,16 +929,16 @@ Servants of Pluto, &c.
   [aki 2.5zw]O Lord of the frolic and dance,
   [aki 2.5zw]Iacchus, beside me advance!
 
-@style verse
+@style :verse
   [strong: DIO.] Wouldn't I like to follow on, and try
   A little sport and dancing?
 
 [strong: XAN.] Wouldn't I?
 
-@style quote
+@style :quote
 ([italic: The banter at the bridge of Cephisus].)
 
-@style verse
+@style :verse
   [strong: CHOR.] Shall we all a merry joke
   At Archedemus poke,
   Who has not cut his guildsmen yet, though seven years old;
@@ -951,33 +951,33 @@ Servants of Pluto, &c.
   Has become a sailor bold,
   And casts a lion's hide o'er his members feminine.
 
-@style verse
+@style :verse
   [strong: DIO.] Can any of you tell
   Where Pluto here may dwell,
   For we, sirs, are two strangers who were never here before?
 
-@style verse
+@style :verse
   [strong: CHOR.] O, then no further stray,
   Nor again enquire the way,
   For know that ye have journeyed to his very entrance-door
 
 [strong: DIO.] Take up the wraps, my lad.
 
-@style verse
+@style :verse
   [strong: XAN.] Now is not this too bad?
   Like "Zeus's Corinth," he "the wraps" keeps saying o'er and o'er.
 
-@style verse
+@style :verse
   [strong: CHOR.] Now wheel your sacred dances through the glade with flowers
   [aki 2zw]bedight,
   All ye who are partakers of the holy festal rite;
   And I will with the women and the holy maidens go
   Where they keep the nightly vigil, an auspicious light to show.
 
-@style quote
+@style :quote
 ([italic: The departure for the Thriasian Plain])
 
-@style verse
+@style :verse
   Now haste we to the roses,
   And the meadows full of posies,
   Now haste we to the meadows
@@ -995,11 +995,11 @@ Servants of Pluto, &c.
   Alike by friend and stranger
   [aki 2.5zw]To guide our steps aright.
 
-@style verse
+@style :verse
   [strong: DIO.] What's the right way to knock? I wonder how
   The natives here are wont to knock at doors.
 
-@style verse
+@style :verse
   [strong: XAN.] No dawdling: taste the door. You've got, remember,
   The lion-hide and pride of Heracles.
 
@@ -1009,7 +1009,7 @@ Servants of Pluto, &c.
 
 [strong: DIO.] I, Heracles the strong!
 
-@style verse
+@style :verse
   [strong: AEAC.] O, you most shameless desperate ruffian, you!
   O, villain, villain, arrant vilest villain!
   Who seized our Cerberus by the throat, and fled,
@@ -1031,7 +1031,7 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Get up, you laughing-stock; get up directly, Before you're seen.
 
-@style verse
+@style :verse
   [strong: DIO.] What, [italic: I] get up? I'm fainting. Please dab a sponge of water on my heart.
 
 [strong: XAN.] Here!
@@ -1040,46 +1040,46 @@ Servants of Pluto, &c.
 
 [strong: XAN.] Where? O, ye golden gods, Lies your heart THERE?
 
-@style verse
+@style :verse
   [strong: DIO.] It got so terrified
   It fluttered down into my stomach's pit.
 
 [strong: XAN.] Cowardliest of gods and men!
 
-@style verse
+@style :verse
   [strong: DIO.] The cowardliest? I? What I, who asked you for a sponge, a thing
   A coward never would have done!
 
 [strong: XAN.] What then?
 
-@style verse
+@style :verse
   [strong: DIO.] A coward would have lain there wallowing;
   But I stood up, and wiped myself withal.
 
 [strong: XAN.] Poseidon! quite heroic.
 
-@style verse
+@style :verse
   [strong: DIO.] 'Deed I think so. But weren't [italic: you] frightened at those dreadful threats And shoutings?
 
-@style quote
+@style :quote
 XAN, Frightened? Not a bit. I cared not.
 
-@style verse
+@style :verse
   [strong: DIO.] Come then, if you're so [italic: very] brave a man,
   Will you be I, and take the hero's club
   And lion's skin, since you're so monstrous plucky?
   And I'll be now the slave, and bear the luggage.
 
-@style verse
+@style :verse
   [strong: XAN.] Hand them across. I cannot choose but take them.
   And now observe the Xanthio-heracles
   If I'm a coward and a sneak like you.
 
-@style verse
+@style :verse
   [strong: DIO.] Nay, you're the rogue from Melite's own self.
   And I'll pick up and carry on the traps.
 
-@style verse
+@style :verse
   [strong: MAID.] O welcome, Heracles! come in, sweetheart.
   My Lady, when they told her, set to work,
   Baked mighty loaves, boiled two or three tureens
@@ -1088,52 +1088,52 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] (Declining.) You are too kind.
 
-@style verse
+@style :verse
   [strong: MAID.] I will not let you go. I will not LET you! Why, she's stewing slices Of juicy bird's-flesh, and she's making comfits, And tempering down her richest wine. Come, dear, Come along in.
 
 [strong: XAN.] (Still declining.) Pray thank her.
 
-@style verse
+@style :verse
   [strong: MAID.] O you're jesting, I shall not let you off: there's such a lovely
   Flute-girl all ready, and we've two or three Dancing-girls also.
 
 [strong: XAN.] Eh! what! Dancing-girls?
 
-@style verse
+@style :verse
   [strong: MAID.] Young budding virgins, freshly tired and trimmed.
   Come, dear, come in. The cook was dishing up
   The cutlets, and they are bringing in the tables.
 
-@style verse
+@style :verse
   [strong: XAN.] Then go you in, and tell those dancing-girls
   Of whom you spake, I'm coming in
   Myself. Pick up the traps, my lad, and follow me.
 
-@style verse
+@style :verse
   [strong: DIO.] Hi! stop! you're not in earnest, just because I dressed you up, in fun, as Heracles? Come, don't keep fooling, Xanthias, but lift
   And carry in the traps yourself.
 
-@style verse
+@style :verse
   [strong: XAN.] Why! what! You are never going to strip me of these togs
   You gave me!
 
-@style verse
+@style :verse
   [strong: DIO.] Going to? No, I'm doing it now.
   Off with that lion-skin.
 
-@style verse
+@style :verse
   [strong: XAN.] Bear witness all
   The gods shall judge between us.
 
-@style verse
+@style :verse
   [strong: DIO.] Gods indeed! Why how could [italic: you] (the vain and foolish thought!)
   A slave, a mortal, act Alcmena's son?
 
-@style verse
+@style :verse
   [strong: XAN.] All right then, take them; maybe, if God will,
   You'll soon require my services again.
 
-@style verse
+@style :verse
   [strong: CHOR.] This is the part of a dexterous clever
   Man with his wits about him ever,
   One who has travelled the world to see;
@@ -1157,7 +1157,7 @@ XAN, Frightened? Not a bit. I cared not.
   Straight on my mouth deliver a facer,
   Knocking my ivory choirmen out.
 
-@style verse
+@style :verse
   [strong: HOSTESS.] O Plathane! Plathane! Here's that naughty man,
   That's he who got into our tavern once,
   And ate up sixteen loaves.
@@ -1166,7 +1166,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] Bad luck for somebody!
 
-@style verse
+@style :verse
   [strong: HOS.] O and, besides, those twenty bits of stew,
   Half-obol pieces.
 
@@ -1176,7 +1176,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Woman, you're talking nonsense. You don't know what you're saying.
 
-@style verse
+@style :verse
   [strong: HOS.] O, you thought I shouldn't know you with your buskins on!
   Ah, and I've not yet mentioned all that fish,
   No, nor the new-made cheese: he gulped it down,
@@ -1190,7 +1190,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: PLA.] O, that he did.
 
-@style verse
+@style :verse
   [strong: HOS.] And terrified us so
   We sprang up to the cockloft, she and I.
   Then out he hurled, decamping with the rugs.
@@ -1201,13 +1201,13 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: PLA.] O, if you meet him, call Hyperbolus! We'll pay you out to-day.
 
-@style verse
+@style :verse
   [strong: HOS.] O filthy throat, O how I'd like to take a stone, and hack
   Those grinders out with which you chawed my wares.
 
 [strong: PLA.] I'd like to pitch you in the deadman's pit.
 
-@style verse
+@style :verse
   [strong: HOS.] I'd like to get a reaping-hook and scoop
   That gullet out with which you gorged my tripe.
   But I'll to Cleon: he'll soon serve his writs;
@@ -1215,7 +1215,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DRO.] Perdition seize me, if I don't love Xanthias.
 
-@style verse
+@style :verse
   [strong: XAN.] Aye, aye, I know your drift: stop, stop that talking.
   I won't be Heracles.
 
@@ -1223,7 +1223,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] Why, how can I, A slave, a mortal, act Alcmena's son!
 
-@style verse
+@style :verse
   [strong: DRO.] Aye, aye, I know you are vexed, and I deserve it,
   And if you pummel me, I won't complain.
   But if I strip you of these togs again,
@@ -1232,7 +1232,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] That oath contents me: on those terms I take them.
 
-@style verse
+@style :verse
   [strong: CHOR.] Now that at last you appear once more,
   Wearing the garb that at first you wore,
   Wielding the club and the tawny skin,
@@ -1245,7 +1245,7 @@ XAN, Frightened? Not a bit. I cared not.
   Then will your master at once undrape you,
   Then you'll again be the toiling slave.
 
-@style verse
+@style :verse
   [strong: XAN.] There, I admit, you have given to me a
   Capital hint, and the like idea,
   Friends, had occurred to myself before.
@@ -1258,7 +1258,7 @@ XAN, Frightened? Not a bit. I cared not.
   Aye and methinks it will soon be tested,
   Hark! how the portals are rustling there.
 
-@style verse
+@style :verse
   [strong: AEAC.] Seize the dog-stealer, bind him, pinion him,
   Drag him to justice!
 
@@ -1266,11 +1266,11 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] ([italic: Striking out].) Hands off! get away! stand back!
 
-@style verse
+@style :verse
   [strong: ABAC.] Eh? You're for fighting. Ho! Ditylas, Sceblyas, and Pardocas,
   Come hither, quick; fight me this sturdy knave.
 
-@style verse
+@style :verse
   [strong: DIO.] Now isn't it a shame the man should strike
   And he a thief besides?
 
@@ -1278,7 +1278,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] A regular burning shame!
 
-@style verse
+@style :verse
   [strong: XAN.] By the Lord Zeus,
   If ever I was here before, if ever
   I stole one hair's-worth from you, let me die!
@@ -1288,25 +1288,25 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AEAC.] Torture him, how?
 
-@style verse
+@style :verse
   [strong: XAN.] In any mode you please.
   Pile bricks upon him: stuff his nose with acid:
   Flay, rack him, hoist him; flog him with a scourge
   Of prickly bristles: only not with this,
   A soft-leaved onion, or a tender leek.
 
-@style verse
+@style :verse
   [strong: AEAC.] A fair proposal. If I strike too hard
   And maim the boy, I'll make you compensation.
 
 [strong: XAN.] I shan't require it. Take him out and flog him.
 
-@style verse
+@style :verse
   [strong: ABAC.] Nay, but I'll do it here before your eyes.
   Now then, put down the traps, and mind you speak
   The truth, young fellow.
 
-@style verse
+@style :verse
   [strong: DIO.] ([italic: In agony].) Man! don't torture ME!
   I am a god. You'll blame yourself hereafter
   If you touch ME.
@@ -1317,20 +1317,20 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AEAC.] You hear him?
 
-@style verse
+@style :verse
   [strong: XAN.] Hear him? Yes. All the more reason you should flog him well.
   For if he is a god, he won't perceive it.
 
-@style verse
+@style :verse
   [strong: DIO.] Well, but you say that you're a god yourself.
   So why not [italic: you] be flogged as well as I?
 
-@style verse
+@style :verse
   [strong: XAN.] A fair proposal. And be this the test,
   Whichever of us two you first behold
   Flinching or crying out—he's not the god.
 
-@style verse
+@style :verse
   [strong: AEAC.] Upon my word you're quite the gentleman,
   You're all for right and justice. Strip then, both.
 
@@ -1338,14 +1338,14 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AEAC.] Easily, I'll give you blow for blow.
 
-@style verse
+@style :verse
   [strong: XAN.] A good idea. We're ready! Now! ([italic: Aeacus strikes him]), see if you catch me flinching.
 
 [strong: AEAC.] I struck you.
 
 [strong: XAN.] ([italic: Incredulously].) No!
 
-@style verse
+@style :verse
   ABAC Well, it seems "no," indeed.
   Now then I'll strike the other ([italic: Strikes DIO].).
 
@@ -1403,22 +1403,22 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] There! he's flinching.
 
-@style verse
+@style :verse
   [strong: DIO.] (Singing) who dost reign
   Amongst the Aegean peaks and creeks
   And o'er the deep blue main.
 
-@style verse
+@style :verse
   [strong: AEAC.] No, by Demeter, still I can't find out
   Which is the god, but come ye both indoors;
   My lord himself and Persephassa there,
   Being gods themselves, will soon find out the truth.
 
-@style verse
+@style :verse
   [strong: DIO.] Right! right! I only wish you had thought of that
   Before you gave me those tremendous whacks.
 
-@style verse
+@style :verse
   [strong: CHOR.] Come, Muse, to our Mystical Chorus, O come to the joy of my
   [aki 2zw]song,
   O see on the benches before us that countless and wonderful throng,
@@ -1433,7 +1433,7 @@ XAN, Frightened? Not a bit. I cared not.
   That e'en though the voting be equal, his ruin will soon be the
   [aki 2zw]sequel.
 
-@style verse
+@style :verse
   Well it suits the holy Chorus evermore with counsel wise
   To exhort and teach the city: this we therefore now
   [aki 2zw]advise—
@@ -1459,7 +1459,7 @@ XAN, Frightened? Not a bit. I cared not.
   Now when she is rocked and reeling in the cradles of the sea,
   Here again will after ages deem we acted brainlessly.
 
-@style verse
+@style :verse
   And O if I'm able to scan the habits and life of a man
   Who shall rue his iniquities soon! not long shall that little baboon,
   That Cleigenes shifty and small, the wickedest bathman of all
@@ -1472,7 +1472,7 @@ XAN, Frightened? Not a bit. I cared not.
   And being addicted to blows he carries a stick as he goes,
   Lest while he is tipsy and reeling, some robber his cloak should be stealing.
 
-@style verse
+@style :verse
   Often has it crossed my fancy, that the city loves to deal
   With the very best and noblest members of her commonweal,
   Just as with our ancient coinage, and the newly-minted gold.
@@ -1480,7 +1480,7 @@ XAN, Frightened? Not a bit. I cared not.
   All of perfect die and metal, all the fairest of the fair,
   All of workmanship unequalled, proved and valued every-where
 
-@style verse
+@style :verse
   Both amongst our own Hellenes and Barbarians far away,
   These we use not: but the worthless pinchbeck coins of yesterday,
   Vilest die and basest metal, now we always use instead.
@@ -1498,31 +1498,31 @@ XAN, Frightened? Not a bit. I cared not.
   'Twill be due to this your wisdom: if ye fall, at least 'twill be
   Not a fall that brings dishonour, falling from a worthy tree.
 
-@style verse
+@style :verse
   [strong: AEAC.] By Zeus the Saviour, quite the gentleman
   Your master is.
 
-@style verse
+@style :verse
   [strong: XAN.] Gentleman? I believe you. He's all for wine and women, is my
   master.
 
-@style verse
+@style :verse
   [strong: AEAC.] But not to have flogged you, when the truth came out
   That you, the slave, were passing off as master!
 
 [strong: XAN.] He'd get the worst of that.
 
-@style verse
+@style :verse
   [strong: AEAC.] Bravo! that's spoken Like a true slave: that's what I love
   myself.
 
 [strong: XAN.] You love it, do you?
 
-@style verse
+@style :verse
   [strong: AEAC.] Love it? I'm entranced
   When I can curse my lord behind his back.
 
-@style verse
+@style :verse
   [strong: XAN.] How about grumbling, when you have felt the stick,
   And scurry out of doors?
 
@@ -1532,7 +1532,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AEAC.] That beats everything!
 
-@style verse
+@style :verse
   [strong: XAN.] Great Kin-god Zeus! And what of overhearing
   Your master's secrets?
 
@@ -1542,19 +1542,19 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AEAC.] O heaven and earth! When I do that, I can't contain myself.
 
-@style verse
+@style :verse
   [strong: XAN.] Phoebus Apollo! clap your hand in mine, Kiss and be kissed: and prithee tell me this, Tell me by Zeus, our rascaldom's own god, What's all that noise within? What means this hubbub And row?
 
 [strong: AEAC.] That's Aeschylus and Euripides.
 
 [strong: XAN.] Eh?
 
-@style verse
+@style :verse
   [strong: AEAC.] Wonderful, wonderful things are going on. The dead are rioting, taking different sides.
 
 [strong: XAN.] Why, what's the matter?
 
-@style verse
+@style :verse
   [strong: AEAC.] There's a custom here
   With all the crafts, the good and noble crafts,
   That the chief master of his art in each
@@ -1563,19 +1563,19 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] I understand.
 
-@style verse
+@style :verse
   [strong: AEAC.] Until another comes, more wise than he
   In the same art: then must the first give way.
 
 [strong: XAN.] And how has this disturbed our Aeschylus?
 
-@style verse
+@style :verse
   [strong: AEAC.] 'Twas he that occupied the tragic chair,
   As, in his craft, the noblest.
 
 [strong: XAN.] Who does now?
 
-@style verse
+@style :verse
   [strong: AEAC.] But when Euripides came down, he kept
   Flourishing off before the highwaymen,
   Thieves, burglars, parricides—these form our mob
@@ -1587,7 +1587,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] Wasn't he pelted?
 
-@style verse
+@style :verse
   [strong: AEAC.] Not he: the populace clamoured out to try
   Which of the twain was wiser in his art.
 
@@ -1597,18 +1597,18 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] But were there none to side with Aeschylus?
 
-@style verse
+@style :verse
   [strong: AEAC.] Scanty and sparse the good, ([italic: Regards the audience]) the same as here.
 
 [strong: XAN.] And what does Pluto now propose to do?
 
-@style verse
+@style :verse
   [strong: AEAC.] He means to hold a tournament, and bring
   Their tragedies to the proof.
 
 [strong: XAN.] But Sophocles, How came not he to claim the tragic chair?
 
-@style verse
+@style :verse
   [strong: AEAC.] Claim it? Not he! When [italic: he] came down, he kissed
   With reverence Aeschylus, and clasped his hand,
   And yielded willingly the chair to him.
@@ -1619,20 +1619,20 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] Will it come off?
 
-@style verse
+@style :verse
   [strong: AEAC.] O yes, by Zeus, directly.
   And then, I hear, will wonderful things be done,
   The art poetic will be weighed in scales.
 
 [strong: XAN.] What! weigh out tragedy, like butcher's meat?
 
-@style verse
+@style :verse
   [strong: AEAC.] Levels they'll bring, and measuring-tapes for words,
   And moulded oblongs.
 
 [strong: XAN.] Is it bricks they are making?
 
-@style verse
+@style :verse
   [strong: AEAC.] Wedges and compasses: for Euripides Vows that he'll test the dramas, word by word.
 
 [strong: XAN.] Aeschylus chafes at this, I fancy.
@@ -1641,20 +1641,20 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: XAN.] And who's to be the judge?
 
-@style verse
+@style :verse
   [strong: AEAC.] There came the rub. Skilled men were hard to find: for with the
   Athenians Aeschylus, somehow, did not hit it off.
 
 [strong: XAN.] Too many burglars, I expect, he thought.
 
-@style verse
+@style :verse
   [strong: AEAC.] And all the rest, he said, were trash and nonsense
   To judge poetic wits. So then at last
   They chose your lord, an expert in the art.
   But go we in: for when our lords are bent
   On urgent business, that means blows for us.
 
-@style verse
+@style :verse
   [strong: CHOR.] O surely with terrible wrath will the thunder-voiced monarch be filled,
   When he sees his opponent beside him, the tonguester, the
   [aki 2zw]artifice-skilled,
@@ -1677,24 +1677,24 @@ XAN, Frightened? Not a bit. I cared not.
   Shaking the envious bits, and with subtle analysis paring
   The lung's large labour away.
 
-@style verse
+@style :verse
   [strong: EURIPIDES.] Don't talk to me; I won't give up the chair, I say I am better in the art than he.
 
 [strong: DIO.] You hear him, Aeschylus: why don't you speak?
 
-@style verse
+@style :verse
   [strong: EUR.] He'll do the grand at first, the juggling trick
   He used to play in all his tragedies.
 
 [strong: DIO.] Come, my fine fellow, pray don't talk too big.
 
-@style verse
+@style :verse
   [strong: EUR.] I know the man, I've scanned him through and through,
   A savage-creating stubborn-pulling fellow,
   Uncurbed, unfettered, uncontrolled of speech,
   Unperiphrastic, bombastiloquent.
 
-@style verse
+@style :verse
   [strong: AESCHYLUS.] Hah! sayest thou so, child of the garden quean!
   And this to ME, thou chattery-babble-collector,
   Thou pauper-creating rags-and-patches-stitcher?
@@ -1702,19 +1702,19 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Pray, be still; Nor heat thy soul to fury, Aeschylus.
 
-@style verse
+@style :verse
   [strong: AESCH.] Not till I've made you see the sort of man
   This cripple-maker is who crows so loudly.
 
-@style verse
+@style :verse
   [strong: DIO.] Bring out a ewe, a black-fleeced ewe, my boys:
   Here's a typhoon about to burst upon us.
 
-@style verse
+@style :verse
   [strong: AESCH.] Thou picker-up of Cretan monodies,
   Foisting thy tales of incest on the stage—
 
-@style verse
+@style :verse
   [strong: DIO.] Forbear, forbear, most honoured Aeschylus;
   And you, my poor Euripides, begone
   If you are wise, out of this pitiless hail,
@@ -1725,7 +1725,7 @@ XAN, Frightened? Not a bit. I cared not.
   To scold each other, like two baking-girls.
   But you go roaring like an oak on fire.
 
-@style verse
+@style :verse
   [strong: EUR.] I'm ready, I!
   I don't draw back one bit.
   I'll lash or, if he will, let him lash first
@@ -1735,24 +1735,24 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] And what do [italic: you] propose? Speak, Aeschylus.
 
-@style verse
+@style :verse
   [strong: AESCH.] I could have wished to meet him otherwhere.
   We fight not here on equal terms.
 
 [strong: DIO.] Why not?
 
-@style verse
+@style :verse
   [strong: AESCH.] My poetry survived me: his died with him:
   He's got it here, all handy to recite.
   Howbeit, if so you wish it, so we'll have it.
 
-@style verse
+@style :verse
   [strong: DIO.] O bring me fire, and bring me frankincense.
   I'll pray, or e'er the clash of wits begin,
   To judge the strife with high poetic skill.
   Meanwhile ([italic: to the Chorus]) invoke the Muses with a song.
 
-@style verse
+@style :verse
   [strong: CHOR.] O Muses, the daughters divine of Zeus, the immaculate Nine,
   Who gaze from your mansions serene on intellects subtle and keen,
   When down to the tournament lists, in bright-polished wit they
@@ -1766,7 +1766,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Ye two, put up your prayers before ye start.
 
-@style verse
+@style :verse
   [strong: AESCH.] Demeter, mistress, nourisher of my soul,
   O make me worthy of thy mystic rites!
 
@@ -1780,12 +1780,12 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Pray then to them, those private gods of yours.
 
-@style verse
+@style :verse
   [strong: EUR.] Ether, my pasture, volubly-rolling tongue,
   Intelligent wit and critic nostrils keen,
   O well and neatly may I trounce his plays!
 
-@style verse
+@style :verse
   [strong: CHOR.] We also are yearning from these to be learning
   Some stately measure, some majestic grand
   Movement telling of conflicts nigh.
@@ -1801,11 +1801,11 @@ XAN, Frightened? Not a bit. I cared not.
   Soon will scatter a world of these
   Superscholastic subtleties.
 
-@style verse
+@style :verse
   [strong: DIO.] Now then, commence your arguments, and mind you both display
   True wit, not metaphors, nor things which any fool could say.
 
-@style verse
+@style :verse
   [strong: EUR.] As for myself, good people all, I'll tell you by-and-by
   My own poetic worth and claims; but first of all I'll try
   To show how this portentous quack beguiled the silly fools
@@ -1817,29 +1817,29 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Tis true.
 
-@style verse
+@style :verse
   [strong: EUR.] Then in the Chorus came, and rattled off a string
   Of four continuous lyric odes: the mourner never stirred.
 
-@style verse
+@style :verse
   [strong: DIO.] I liked it too. I sometimes think that I those mutes preferred
   To all your chatterers now-a-days.
 
-@style verse
+@style :verse
   [strong: EUR.] Because, if you must know,
   You were an ass.
 
 [strong: DIO.] An ass, no doubt: what made him do it though?
 
-@style verse
+@style :verse
   [strong: EUR.] That was his quackery, don't you see, to set the audience guessing
   When Niobe would speak; meanwhile, the drama was progressing.
 
-@style verse
+@style :verse
   [strong: DIO.] The rascal, how he took me in! 'Twas shameful, was it not?
   ([italic: To Aesch].) What makes you stamp and fidget so?
 
-@style verse
+@style :verse
   [strong: EUR.] He's catching it so hot.
   So when he had humbugged thus awhile, and now his wretched play
   Was halfway through, a dozen words, great wild-bull words, he'd say,
@@ -1854,10 +1854,10 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] St! don't your teeth be gnashing.
 
-@style verse
+@style :verse
   [strong: EUR.] 'Twas all Scamanders, moated camps, and griffin-eagles flashing In burnished copper on the shields, chivalric-precipice-high Expressions, hard to comprehend.
 
-@style verse
+@style :verse
   [strong: DIO.] Aye, by the Powers, and I
   Full many a sleepless night have spent in anxious thought, because
   I'd find the tawny cock-horse out, what sort of bird it was!
@@ -1870,7 +1870,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AESCH.] You enemy of gods and men, what was [italic: your] practice, pray?
 
-@style verse
+@style :verse
   [strong: EUR.] No cock-horse in [italic: my] plays, by Zeus, no goat-stag there you'll see,
   Such figures as are blazoned forth in Median tapestry.
   When first I took the art from you, bloated and swoln, poor thing,
@@ -1885,7 +1885,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Its source, I really trust, was better than your own.
 
-@style verse
+@style :verse
   [strong: EUR.] Then from the very opening lines no idleness was shown;
   The mistress talked with all her might, the servant talked as much,
   The master talked, the maiden talked, the beldame talked.
@@ -1894,24 +1894,24 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: EUR.] No, by Apollo, no: That was my democratic way.
 
-@style verse
+@style :verse
   [strong: DIO.] Ah, let that topic go. Your record is not there, my friend,
   particularly good.
 
 [strong: EUR.] Then next I taught all these to speak.
 
-@style verse
+@style :verse
   [strong: AESCH.] You did so, and I would
   That ere such mischief you had wrought, your very lungs had split.
 
-@style verse
+@style :verse
   [strong: EUR.] Canons of verse I introduced, and neatly chiselled wit;
   To look, to scan: to plot, to plan: to twist, to turn, to woo:
   On all to spy; in all to pry.
 
 [strong: AESCH.] You did: I say so too.
 
-@style verse
+@style :verse
   [strong: EUR.] I showed them scenes of common life, the things we know and see,
   Where any blunder would at once by all detected be.
   I never blustered on, or took their breath and wits away
@@ -1922,12 +1922,12 @@ XAN, Frightened? Not a bit. I cared not.
   Great long-beard-lance-and-trumpet-men, flesh-tearers with the pine:
   But natty smart Theramenes, and Cleitophon are mine.
 
-@style verse
+@style :verse
   [strong: DIO.] Theramenes? a clever man and wonderfully sly:
   Immerse him in a flood of ills, he'll soon be high and dry,
   "A Kian with a kappa, sir, not Chian with a chi."
 
-@style verse
+@style :verse
   [strong: EUR.] I taught them all these knowing ways
   By chopping logic in my plays,
   And making all my speakers try
@@ -1939,7 +1939,7 @@ XAN, Frightened? Not a bit. I cared not.
   Scanning and searching [italic: What's amiss?]
   And, [italic: Why was that?] And, [italic: How is this?]
 
-@style verse
+@style :verse
   [strong: DIO.] Ay, truly, never now a man
   Comes home, but he begins to scan;
   And to his household loudly cries,
@@ -1953,7 +1953,7 @@ XAN, Frightened? Not a bit. I cared not.
   Would sit, with open mouths and eyes,
   Like any dull-brained Mammacouths.
 
-@style verse
+@style :verse
   [strong: CHOR.] "All this thou beholdest, Achilles our boldest."
   And what wilt thou reply?
   Draw tight the rein
@@ -1974,62 +1974,62 @@ XAN, Frightened? Not a bit. I cared not.
   And tragic phrase from the dust to raise, pour forth thy fountain
   [aki 2zw]with right good cheer.
 
-@style verse
+@style :verse
   [strong: AESCH.] My wrath is hot at this vile mischance, and my spirit revolts at the thought that I
   Must bandy words with a fellow like [italic: him]: but lest he should vaunt that I can't reply—
   Come, tell me what are the points for which a noble poet our praise obtains.
 
-@style verse
+@style :verse
   [strong: EUR.] For his ready wit, and his counsels sage, and because the citizen folk he trains
   To be better townsmen and worthier men.
 
-@style verse
+@style :verse
   [strong: AESCH.] If then you have done the very reverse,
   Found noble-hearted and virtuous men, and altered them, each and all, for the worse,
   Pray what is the need you deserve to get?
 
 [strong: DIO.] Nay, ask not [italic: him]. He deserves to die.
 
-@style verse
+@style :verse
   [strong: AESCH.] For just consider what style of men he received from me, great six-foot-high
   Heroical souls, who never would blench from a townsman's duties in peace or war;
   Not idle loafers, or low buffoons, or rascally scamps such as now they are.
   But men who were breathing spears and helms, and the snow-white plume in its crested pride
   The greave, and the dart, and the warrior's heart in its seven-fold casing of tough bull-hide.
 
-@style verse
+@style :verse
   [strong: DIO.] He'll stun me, I know, with his armoury-work; this business is going from bad to worse.
 
-@style verse
+@style :verse
   [strong: EUR.] And how did you manage to make them so grand, exalted, and brave with your wonderful verse?
 
-@style verse
+@style :verse
   [strong: DIO.] Come, Aeschylus, answer, and don't stand mute in your self-willed pride and arrogant spleen.
 
 [strong: AESCH.] A drama I wrote with the War-god filled.
 
 [strong: DIO.] Its name?
 
-@style verse
+@style :verse
   [strong: AESCH.] 'Tis the "Seven against Thebes" that I mean. Which who so
   beheld, with eagerness swelled to rush to the battlefield there and then.
 
-@style verse
+@style :verse
   [strong: DIO.] O that was a scandalous thing you did! You have made the Thebans mightier men,
   More eager by far for the business of war.
   Now, therefore, receive this punch on the head.
 
-@style verse
+@style :verse
   [strong: AESCH.] Ah, [italic: ye] might have practised the same yourselves, but ye turned to other pursuits instead.
   Then next the "Persians" I wrote, in praise of the noblest deed that the world can show,
   And each man longed for the victor's wreath, to fight and to vanquish his country's foe.
 
-@style verse
+@style :verse
   [strong: DIO.] I was pleased, I own, when I heard their moan for old Darius, their great king, dead;
   When they smote together their hands, like this, and [italic: Evir alake] the
   [aki 2.5zw]Chorus said.
 
-@style verse
+@style :verse
   [strong: AESCH.] Aye, such are the poet's appropriate works: and just consider how all along
   From the very first they have wrought you good, the noble bards, the masters of song.
   First, Orpheus taught you religious rites, and from bloody murder to stay your hands:
@@ -2039,13 +2039,13 @@ XAN, Frightened? Not a bit. I cared not.
   [aki 2.5zw]battle-extended line,
   The ranging of troops and the arming of men?
 
-@style verse
+@style :verse
   [strong: DIO.] O ay, but he didn't teach [italic: that], I opine,
   To Pantacles; when he was leading the show I couldn't imagine what he was at,
   He had fastened his helm on the top of his head, he was trying to
   [aki 2.5zw]fasten his plume upon that.
 
-@style verse
+@style :verse
   [strong: AESCH.] But others, many and brave, he taught, of whom was Lamachus, hero true;
   And thence my spirit the impress took, and many a lion-heart chief I drew,
   Parocluses, Teucers, illustrious names; for I fain the citizen-folk would spur
@@ -2055,37 +2055,37 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: EUR.] For [italic: you] no lot or portion had got in Queen Aphrodite.
 
-@style verse
+@style :verse
   [strong: AESCH.] Thank Heaven for that.
   But ever on you and yours, my friend, the mighty goddess mightily sat;
   Yourself she cast to the ground at last.
 
-@style verse
+@style :verse
   [strong: DIO.] O ay, that came uncommonly pat.
   You showed how cuckolds are made, and lo, you were struck yourself by the very same fate.
 
-@style verse
+@style :verse
   [strong: EUR.] But say, you cross-grained censor of mine, how [italic: my] Stheneboeas could harm the state.
 
-@style verse
+@style :verse
   [strong: AESCH.] Full many a noble dame, the wife of a noble citizen, hemlock took,
   And died, unable the shame and sin of your Bellerophonscenes to brook.
 
-@style verse
+@style :verse
   [strong: EUR.] Was then, I wonder, the tale I told of Phaedra's passionate love untrue?
 
-@style verse
+@style :verse
   [strong: AESCH.] Not so: but tales of incestuous vice the sacred poet should hide from view,
   Nor ever exhibit and blazon forth on the public stage to the public ken.
   For boys a teacher at school is found, but we, the poets, are teachers of men.
   We are BOUND things honest and pure to speak.
 
-@style verse
+@style :verse
   [strong: EUR.] And to speak great Lycabettuses, pray,
   And massive blocks of Parnassian rocks, is [italic: that] things honest and pure to say?
   In human fashion we ought to speak.
 
-@style verse
+@style :verse
   [strong: AESCH.] Alas, poor witling, and can't you see
   That for mighty thoughts and heroic aims, the words themselves
   [aki 2.5zw]must appropriate be?
@@ -2095,20 +2095,20 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: EUR.] How so?
 
-@style verse
+@style :verse
   [strong: AESCH.] Your kings in tatters and rags you dressed, and brought them on, a beggarly show,
   To move, forsooth, our pity and ruth.
 
 [strong: EUR.] And what was the harm, I should like to know.
 
-@style verse
+@style :verse
   [strong: AESCH.] No more will a wealthy citizen now equip for the state a galley of war. He wraps his limbs in tatters and rags, and whines [italic: he is poor, too poor by far].
 
-@style verse
+@style :verse
   [strong: DIO.] But under his rags he is wearing a vest, as woolly and soft as a man could wish.
   Let him gull the state, and he's off to the mart; an eager, extravagant buyer of fish.
 
-@style verse
+@style :verse
   [strong: AESCH.] Moreover to prate, to harangue, to debate, is now the ambition of all in the state.
   Each exercise-ground is in consequence found deserted and empty: to evil repute
   Your lessons have brought our youngsters, and taught our sailors to challenge, discuss, and refute
@@ -2116,11 +2116,11 @@ XAN, Frightened? Not a bit. I cared not.
   [aki 2.5zw]I protest that the knaves
   Knew nothing at all, save for rations' to call, and to sing "Rhyppapae" as they pulled through the waves.
 
-@style verse
+@style :verse
   [strong: DIO.] And bedad to let fly from their sterns in the eye of the fellow who tugged at the undermost oar,
   And a jolly young messmate with filth to besmirch, and to land for a filching adventure ashore; But now they harangue, and dispute, and won't row, And idly and aimlessly float to and fro.
 
-@style verse
+@style :verse
   [strong: AESCH.] Of what ills is he NOT the creator and cause?
   Consider the scandalous scenes that he draws,
   His bawds, and his panders, his women who give
@@ -2135,7 +2135,7 @@ XAN, Frightened? Not a bit. I cared not.
   Has training enough in athletics to run
   [aki 2.5zw]With the torch in his hand at the races.
 
-@style verse
+@style :verse
   [strong: DIO.] By the Powers, you are right! At the Panathenaea
   I laughed till I felt like a potsherd to see a
   Pale, paunchy young gentleman pounding along,
@@ -2147,7 +2147,7 @@ XAN, Frightened? Not a bit. I cared not.
   Till at one mighty cuff, he discharged such a puff
   [aki 2.5zw]That he blew out his torch and levanted.
 
-@style verse
+@style :verse
   [strong: CHOR.] [aki 1zw]Dread the battle, and stout the combat, mighty and manifold
   [aki 1.5zw]looms the war.
   Hard to decide in the fight they're waging,
@@ -2161,7 +2161,7 @@ XAN, Frightened? Not a bit. I cared not.
   Old and new from your stores display,
   Yea, and strive with venturesome daring something subtle and neat to say.
 
-@style verse
+@style :verse
   [aki 1zw]Fear ye this, that to-day's spectators lack the grace of artistic
   [aki 2.5zw]lore,
   [aki 1zw]Lack the knowledge they need for taking
@@ -2175,7 +2175,7 @@ XAN, Frightened? Not a bit. I cared not.
   [aki 2.5zw]Dread not any defect of wit,
   Battle away without misgiving, sure that the audience, at least, are fit.
 
-@style verse
+@style :verse
   [strong: EUR.] Well then I'll turn me to your prologues now,
   Beginning first to test the first beginning
   Of this fine poet's plays. Why he's obscure
@@ -2187,7 +2187,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] St! Silence all! Now, Aeschylus, begin.
 
-@style verse
+@style :verse
   [strong: AESCH.] [italic: Grave Hermes, witnessing a father's power. Be thou my saviour and mine aid to-day, For here I come and hither I return.]
 
 [strong: DIO.] Any fault there?
@@ -2198,7 +2198,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: EUR.] But every one contains a score of faults.
 
-@style verse
+@style :verse
   [strong: DIO.] Now Aeschylus, keep silent; if you don't
   You won't get off with three iambic lines.
 
@@ -2222,17 +2222,17 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AESCH.] I say not otherwise.
 
-@style verse
+@style :verse
   [strong: EUR.] Then does he mean that when his father fell
   By craft and violence at a woman's hand,
   The god of craft was witnessing the deed?
 
-@style verse
+@style :verse
   [strong: AESCH.] It was not he: it was the Helper Hermes
   He called the grave: and this he showed by adding
   It was his sire's prerogative he held.
 
-@style verse
+@style :verse
   [strong: EUR.] Why this is worse than all. If from his father
   He held this office grave, why then—
 
@@ -2242,70 +2242,70 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Give him another: ([italic: to Eur].) you, look out for faults.
 
-@style verse
+@style :verse
   [strong: AESCH.] [italic: Be thou my saviour and mine aid to-day, For here I come, and hither I return].
 
 [strong: EUR.] The same thing twice says clever Aeschylus.
 
 [strong: DIO.] How twice?
 
-@style verse
+@style :verse
   [strong: EUR.] Why, just consider: I'll explain. "I come," says he; and "I
   return," says he: It's the same thing, to "come" and to "return."
 
-@style verse
+@style :verse
   [strong: DIO.] Aye, just as if you said, "Good fellow, lend me
   A kneading trough: likewise, a trough to knead in."
 
-@style verse
+@style :verse
   [strong: AESCH.] It is not so, you everlasting talker,
   They're not the same, the words are right enough.
 
 [strong: DIO.] How so? inform me how you use the words.
 
-@style verse
+@style :verse
   [strong: AESCH.] A man, not banished from his home, may "come"
   To any land, with no especial chance.
   A home-bound exile both "returns" and "comes."
 
 [strong: DIO.] O good, by Apollo! What do you say, Euripides, to that?
 
-@style verse
+@style :verse
   [strong: EUR.] I say Orestes never did "return." He came in secret: nobody
   recalled him.
 
-@style verse
+@style :verse
   [strong: DIO.] O good, by Hermes! ([italic: Aside].) I've not the least suspicion what he means.
 
 [strong: EUR.] Repeat another line.
 
 [strong: DIO.] Ay, Aeschylus, Repeat one instantly: [italic: you], mark what's wrong.
 
-@style verse
+@style :verse
   [strong: AESCH.] [italic: Now on this funeral mound I call my father To hear, to]
   [italic: hearken.]
 
-@style verse
+@style :verse
   [strong: EUR.] There he is again. To "hear," to "hearken"; the same thing,
   exactly.
 
-@style verse
+@style :verse
   [strong: DIO.] Aye, but he's speaking to the dead, you knave,
   Who cannot hear us though we call them thrice.
 
 [strong: AESCH.] And how do you make [italic: your] prologues?
 
-@style verse
+@style :verse
   [strong: EUR.] You shall hear; And if you find one single thing said twice,
   Or any useless padding, spit upon me.
 
-@style verse
+@style :verse
   [strong: DIO.] Well, fire away: I'm all agog to hear
   Your very accurate and faultless prologues.
 
 [strong: EUR.] [italic: A happy man was Oedipus at first]—
 
-@style verse
+@style :verse
   [strong: AESCH.] Not so, by Zeus; a most unhappy man.
   Who, not yet born nor yet conceived, Apollo
   Foretold would be his father's murderer.
@@ -2313,20 +2313,20 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: EUR.] [italic: Then he became the wretchedest of men.]
 
-@style verse
+@style :verse
   [strong: AESCH.] Not so, by Zeus; he never ceased to be. No sooner born, than they exposed the babe (And that in winter), in an earthen crock, lest he should grow a man, and slay his father. Then with both ankles pierced and swoln, he limped away to Polybus: still young, he married an ancient crone, and her his mother too. Then scratched out both his eyes.
 
 [strong: DIO.] Happy indeed had he been Erasinides's colleague!
 
 [strong: EUR.] Nonsense; I say my prologues are first rate.
 
-@style verse
+@style :verse
   [strong: AESCH.] Nay then, by Zeus, no longer line by line I'll maul your
   phrases: but with heaven to aid I'll smash your prologues with a bottle of oil.
 
 [strong: EUR.] You mine with a bottle of oil?
 
-@style verse
+@style :verse
   [strong: AESCH.] With only one. You frame your prologues so that each and all
   Fit in with a "bottle of oil," or "coverlet-skin," Or "reticule-bag."
   I'll prove it here, and now.
@@ -2337,7 +2337,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Well then, begin.
 
-@style verse
+@style :verse
   [strong: EUR.] [italic: 'Aegyptus, sailing with his fifty sons, As ancient legends mostly tell the tale, Touching at Argos],
 
 [strong: AESCH.] Lost his bottle of oil.
@@ -2346,7 +2346,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Give him another: let him try again.
 
-@style verse
+@style :verse
   [strong: EUR.] [italic: Bacchus, who, clad in fawnskins, leaps and bounds]
   [italic: With torch and thyrsus in the choral dance Along Parnassus].
 
@@ -2354,7 +2354,7 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] Ah me, we are stricken—with that bottle again!
 
-@style verse
+@style :verse
   [strong: EUR.] Pooh, pooh, that's nothing. I've a prologue here, He'll never tack his bottle of oil to this: [italic: No man is blest in every single thing. One is of noble birth, but lacking means. Another, baseborn],
 
 [strong: AESCH.] Lost his bottle of oil.
@@ -2363,11 +2363,11 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: EUR.] Well?
 
-@style verse
+@style :verse
   [strong: DIO.] Lower your sails, my boy;
   This bottle of oil is going to blow a gale.
 
-@style verse
+@style :verse
   [strong: EUR.] O, by Demeter, I don't care one bit;
   Now from his hands I'll strike that bottle of oil.
 
@@ -2377,48 +2377,48 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: AESCH.] Lost his bottle of oil.
 
-@style verse
+@style :verse
   [strong: DIO.] O pray, my man, buy off that bottle of oil, Or else he'll smash our prologues all to bits.
 
 [strong: EUR.] I buy of [italic: him]?
 
 [strong: DIO.] If my advice you'll take.
 
-@style verse
+@style :verse
   [strong: EUR.] No, no, I've many a prologue yet to say, To which he can't tack on his bottle of oil. [italic: Pelops, the son of Tantalus, while driving His mares to Pisa]
 
 [strong: AESCH.] Lost his bottle of oil.
 
-@style verse
+@style :verse
   [strong: DIO.] There! he tacked on the bottle of oil again. O for heaven's sake, pay him its price, dear boy; You'll get it for an obol, spick and span.
 
-@style verse
+@style :verse
   [strong: EUR.] Not yet, by Zeus; I've plenty of prologues left. [italic: Oeneus once reaping]
 
 [strong: AESCH.] Lost his bottle of oil.
 
-@style verse
+@style :verse
   [strong: EUR.] Pray let me finish one entire line first. [italic: Oeneus once reaping an abundant harvest, Offering the firstfruits]
 
 [strong: AESCH.] Lost his bottle of oil.
 
 [strong: DIO.] What in the act of offering? Fie! Who stole it?
 
-@style verse
+@style :verse
   [strong: EUR.] O don't keep bothering! Let him try with this! [italic: Zeus, as by]
   [italic: Truth's own voice the tale is told,]
 
-@style verse
+@style :verse
   [strong: DIO.] No, he'll cut in with "Lost his bottle of oil!"
   Those bottles of oil on all your prologues seem
   To gather and grow, like styes upon the eye.
   Turn to his melodies now for goodness' sake.
 
-@style verse
+@style :verse
   [strong: EUR.] O I can easily show that he's a poor
   Melody-maker; makes them all alike.
 
-@style verse
+@style :verse
   [strong: CHOR.] [aki 1zw]What, O what will be done!
   Strange to think that he dare
   Blame the bard who has won,
@@ -2430,40 +2430,40 @@ XAN, Frightened? Not a bit. I cared not.
   'Gainst our tragedy king;
   Yea for himself do I fear.
 
-@style verse
+@style :verse
   [strong: EUR.] Wonderful lays! O yes, you'll see directly. I'll cut down all his metrical strains to one.
 
 [strong: DIO.] And I, I'll take some pebbles, and keep count.
 
-@style verse
+@style :verse
   ([italic: A slight pause, during which the music of a flute is heard. The music continues to the end of line 1277 as an accompaniment to the recitative].)
 
-@style verse
+@style :verse
   [strong: EUR.] Lord of Phthia, Achilles, [italic: why hearing the voice of the]
   [italic: hero-dividing. Hah! smiting! approachest thou not to the rescue]? We, by the lake who [italic: abide, are adoring our ancestor Hermes. Hah! smiting! approachest thou not to the rescue?]
 
 [strong: DIO.] O Aeschylus, twice art thou smitten!
 
-@style verse
+@style :verse
   [strong: EUR.] Hearken to me, great king; yea, hearken [italic: Atreides, thou noblest of all the Achaeans. Hah! smiting! approachest thou not to the rescue]?
 
 [strong: DIO.] Thrice, Aeschylus, thrice art thou smitten!
 
-@style verse
+@style :verse
   [strong: EUR.] Hush! the bee-wardens are here: they [italic: will quickly the Temple of]
   [italic: Artemis open. Hah! smiting! approachest thou not to the rescue?] I will expound (for [italic: I know it]) [italic: the omen the chieftains encountered. Hah! smiting! approachest thou not to the rescue?]
 
-@style verse
+@style :verse
   [strong: DIO.] O Zeus and King, the terrible lot of smitings! I'll to the bath:
   I'm very sure my kidneys Are quite inflamed and swoln with all these smitings.
 
-@style verse
+@style :verse
   [strong: EUR.] Wait till you've heard another batch of lays Culled from his
   lyre-accompanied melodies.
 
 [strong: DIO.] Go on then, go: but no more smitings, please.
 
-@style verse
+@style :verse
   [strong: EUR.] How the twin-throned powers of [italic: Achaea, the lords of the mighty]
   [italic: Hellenes].
   O phlattothrattophlattothrat!
@@ -2476,11 +2476,11 @@ XAN, Frightened? Not a bit. I cared not.
   The throng down-bearing on Aias.
   O phlattothrattophlattothrat!
 
-@style verse
+@style :verse
   [strong: DIO.] Whence comes that phlattothrat? From Marathon, or
   Where picked you up these cable-twister's strains?
 
-@style verse
+@style :verse
   [strong: AESCH.] From noblest source for noblest ends I brought them,
   Unwilling in the Muses' holy field
   The self-same flowers as Phrynichus to cull.
@@ -2494,33 +2494,33 @@ XAN, Frightened? Not a bit. I cared not.
 
 [strong: DIO.] The Muse herself can't be a wanton? No!
 
-@style verse
+@style :verse
   [strong: AESCH.] [aki 0.5zw]Halcyons, who by the ever-rippling
   Waves of the sea are babbling,
   Dewing your plumes with the drops that fall
   From wings in the salt spray dabbling.
 
-@style verse
+@style :verse
   Spiders, ever with twir-r-r-r-r-rling fingers
   Weaving the warp and the woof,
   Little, brittle, network, fretwork,
   Under the coigns of the roof.
 
-@style quote
+@style :quote
 The minstrel shuttle's care.
 
-@style verse
+@style :verse
   Where in the front of the dark-prowed ships
   Yarely the flute-loving dolphin skips.
 
-@style verse
+@style :verse
   Races here and oracles there.
   And the joy of the young vines smiling,
 
-@style quote
+@style :quote
 And the tendril of grapes, care-beguiling.
 
-@style verse
+@style :verse
   [aki 3.5zw]O embrace me, my child, O embrace me.
   ([italic: To Dio].) You see this foot?
 
@@ -2530,7 +2530,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] And that one too.
 
-@style verse
+@style :verse
   [strong: AESCH.] [aki 2.5zw]([italic: To Eur].) You, such stuff who compile,
   [aki 1zw]Dare my songs to upbraid;
   [aki 1zw]You, whose songs in the style
@@ -2548,12 +2548,12 @@ And the tendril of grapes, care-beguiling.
   [aki 1zw]With murder, murder in its eyes,
   [aki 1zw]And great enormous nails?
 
-@style verse
+@style :verse
   Light ye the lanterns, my maidens, and dipping your jugs in the stream,
   Draw me the dew of the water, and heat it to boiling and steam,
   So will I wash me away the ill effects of my dream.
 
-@style verse
+@style :verse
   [aki 1zw]"God of the sea!
   My dream's come true.
   Ho, lodgers, ho,
@@ -2590,16 +2590,16 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] Enough of both your odes.
 
-@style verse
+@style :verse
   [strong: AESCH.] Enough for me. Now would I bring the fellow to the scales. That, that alone, shall test our poetry now, And prove whose words are weightiest, his or mine.
 
-@style verse
+@style :verse
   [strong: DIO.] Then both come hither, since I needs must weigh
   The art poetic like a pound of cheese.
 
 [strong: CHOR.]
 
-@style verse
+@style :verse
   O the labour these wits go through!
   O the wild, extravagant, new,
   Wonderful things they are going to do!
@@ -2614,7 +2614,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: AESCH. and EUR.] We're here.
 
-@style verse
+@style :verse
   [strong: DIO.] And grasp it firmly whilst ye speak your lines,
   And don't let go until I cry "Cuckoo."
 
@@ -2622,17 +2622,17 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] Now speak your lines into the scale.
 
-@style verse
+@style :verse
   [strong: EUR.] [italic: O that the Argo had not winged her way]—
   AESCH. [italic: River Spercheius, cattle-grazing haunts]—
 
-@style verse
+@style :verse
   [strong: DIO.] [italic: Cuckoo! let go. O look, by far the lowest]
   His scale sinks down.
 
 [strong: EUR.] Why, how came that about?
 
-@style verse
+@style :verse
   [strong: DIO.] He threw a river in, like some wool-seller
   Wetting his wool, to make it weight the more.
   But [italic: you] threw in a light and winged word.
@@ -2649,19 +2649,19 @@ And the tendril of grapes, care-beguiling.
 
 [strong: AESCH.] [italic: Death loves not gifts, alone amongst the gods]
 
-@style verse
+@style :verse
   [strong: DIO.] Let go, let go. Down goes his scale again. He threw in Death, the heaviest ill of all.
 
 [strong: EUR.] And I Persuasion, the most lovely word.
 
-@style verse
+@style :verse
   [strong: DIO.] A vain and empty sound, devoid of sense.
   Think of some heavier-weighted line of yours,
   To drag your scale down: something strong and big.
 
 [strong: EUR.] Where have I got one? Where? Let's see.
 
-@style verse
+@style :verse
   [strong: DIO.] I'll tell you. [italic: "Achilles threw two singles and a four]."
   Come, speak your lines: this is your last set-to.
 
@@ -2673,17 +2673,17 @@ And the tendril of grapes, care-beguiling.
 
 [strong: EUR.] Done me? How?
 
-@style verse
+@style :verse
   [strong: DIO.] He threw two chariots and two corpses in;
   Five-score Egyptians could not lift that weight.
 
-@style verse
+@style :verse
   [strong: AESCH.] No more of "line for line"; let him—himself,
   His children, wife, Cephisophon—get in,
   With all his books collected in his arms,
   Two lines of mine shall overweigh the lot.
 
-@style verse
+@style :verse
   [strong: DIO.] Both are my friends; I can't decide between them:
   I don't desire to be at odds with either:
   One is so clever, one delights me so.
@@ -2692,17 +2692,17 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] And how, if I decide?
 
-@style verse
+@style :verse
   [strong: PLUTO.] Then take the winner;
   So will your journey not be made in vain.
 
-@style verse
+@style :verse
   [strong: DIO.] Heaven bless your Highness! Listen, I came down
   After a poet.
 
 [strong: EUR.] To what end?
 
-@style verse
+@style :verse
   [strong: DIO.] That so The city, saved, may keep her choral games.
   Now then, whichever of you two shall best
   Advise the city, [italic: he] shall come with me.
@@ -2711,56 +2711,56 @@ And the tendril of grapes, care-beguiling.
 
 [strong: EUR.] What does she think herself about him?
 
-@style verse
+@style :verse
   [strong: DIO.] What? She loves, and hates, and longs to have him back.
   But give me [italic: your] advice about the man.
 
-@style verse
+@style :verse
   [strong: EUR.] I loathe a townsman who is slow to aid,
   And swift to hurt, his town: who ways and means
   Finds for himself, but finds not for the state.
 
 [strong: DIO.] Poseidon, but that's smart! ([italic: To Aesch].) And what say [italic: you?]
 
-@style verse
+@style :verse
   [strong: AESCH.] 'Twere best to rear no lion in the state:
   But having reared, 'tis best to humour him.
 
-@style verse
+@style :verse
   [strong: DIO.] By Zeus the Saviour, still I can't decide.
   One is so clever, and so clear the other.
   But once again. Let each in turn declare
   What plan of safety for the state ye've got.
 
-@style verse
+@style :verse
   [strong: EUR.] \[First with Cinesias wing Cleocritus,
   Then zephyrs waft them o'er the watery plain.
 
 [strong: DIO.] A funny sight, I own: but where's the sense?
 
-@style verse
+@style :verse
   [strong: EUR.] If, when the fleets engage, they holding cruets
   Should rain down vinegar in the foemen's eyes,]
   I know, and I can tell you.
 
 [strong: DIO.] Tell away.
 
-@style verse
+@style :verse
   [strong: EUR.] When things, mistrusted now, shall trusted be,
   And trusted things, mistrusted.
 
-@style verse
+@style :verse
   [strong: DIO.] How! I don't quite comprehend.
   Be clear, and not so clever.
 
-@style verse
+@style :verse
   [strong: EUR.] If we mistrust those citizens of ours
   Whom now we trust, and those employ whom now
   We don't employ, the city will be saved.
   If on our present tack we fail, we surely
   Shall find salvation in the opposite course.
 
-@style verse
+@style :verse
   [strong: DIO.] Good, O Palamedes! Good, you genius you. \[Is this [italic: your]
   cleverness or Cephisophon's?
 
@@ -2776,7 +2776,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] Not love them, no: she uses them perforce.
 
-@style verse
+@style :verse
   [strong: AESCH.] How can one save a city such as this,
   Whom neither frieze nor woollen tunic suits?
 
@@ -2786,7 +2786,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] Nay, nay; send up your guerdon from below.
 
-@style verse
+@style :verse
   [strong: AESCH.] When they shall count the enemy's soil their own,
   And theirs the enemy's: when they know that ships
   Are their true wealth, their so-called wealth delusion.
@@ -2795,10 +2795,10 @@ And the tendril of grapes, care-beguiling.
 
 [strong: PLUTO.] Now then, decide.
 
-@style verse
+@style :verse
   [strong: DIO.] I will; and thus I'll do it. I'll choose the man in whom my soul delights.
 
-@style verse
+@style :verse
   [strong: EUR.] O, recollect the gods by whom you swore
   You'd take me home again; and choose your friends.
 
@@ -2806,7 +2806,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: EUR.] Hah! what have you done?
 
-@style verse
+@style :verse
   [strong: DIO.] Done? Given the victor's prize
   To Aeschylus; why not?
 
@@ -2816,7 +2816,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: EUR.] Have you no heart? Wretch; would you leave me dead?
 
-@style verse
+@style :verse
   [strong: DIO.] Who knows if death be life, and life be death, And breath be
   mutton broth, and sleep a sheepskin?
 
@@ -2828,7 +2828,7 @@ And the tendril of grapes, care-beguiling.
 
 [strong: DIO.] A bright idea. I' faith, I'm nowise indisposed for that.
 
-@style verse
+@style :verse
   [strong: CHOR.] Blest the man who possesses a
   Keen intelligent mind.
   This full often we find.
@@ -2848,12 +2848,12 @@ And the tendril of grapes, care-beguiling.
   Fine-set phrases to speak,
   Is but the part of a fool!
 
-@style verse
+@style :verse
   [strong: PLUTO.] Farewell then, Aeschylus, great and wise,
   Go, save our state by the maxims rare
   Of thy noble thought; and the fools chastise,
 
-@style verse
+@style :verse
   For many a fool dwells there.
   And [italic: this] to Cleophon give, my friend,
   And [italic: this] to the revenue-raising crew,
@@ -2868,7 +2868,7 @@ And the tendril of grapes, care-beguiling.
   Adeimantus, son of Leucolophus, down,
   Down, down to the darkness below.
 
-@style verse
+@style :verse
   [strong: AESCH.] I take the mission. This chair of mine
   Meanwhile to Sophocles here commit,
   (For I count him next in our craft divine,)
@@ -2878,12 +2878,12 @@ And the tendril of grapes, care-beguiling.
   O let him not sit in my vacant chair,
   Not even against his will.
 
-@style verse
+@style :verse
   [strong: PLUTO.] (To the Chorus.) Escort him up with your mystic throngs,
   While the holy torches quiver and blaze.
   Escort him up with his own sweet songs and his noble festival lays.
 
-@style verse
+@style :verse
   [strong: CHOR.] First, as the poet triumphant is passing away to the light,
   Grant him success on his journey, ye powers that are ruling below.
   Grant that he find for the city good counsels to guide her aright;
