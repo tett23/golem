@@ -616,6 +616,8 @@ blockKind (Block _ lbl _ body)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
       MasterBlock _ -> Right ()
+      MathBlock _ -> Right ()
+      TheoremBlock {} -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
@@ -771,6 +773,7 @@ inlineSpans = \case
   Fill s -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
   Boxed s _ xs -> s : concatMap inlineSpans xs
+  MathInline s _ _ -> [s]
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs
@@ -814,6 +817,7 @@ blockInlines b = case blockBody b of
   Heading _ _ is -> is
   DefList gs -> concat (concatMap dgTerms gs)
   TableBlock t -> concat (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t))
+  TheoremBlock _ _ is -> is
   _ -> []
 
 documentSpans :: Document -> [SrcSpan]

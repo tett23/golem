@@ -1876,7 +1876,7 @@ paragraph-separator = "line"
 まとまりは、次の順に読む。
 
 1. ファイルの設定（`@manifest` など）をまとまりから抜き、G02049 とする。
-2. 改ページの仲間（`@page-break`、`@column-break`、`@no-page-break`、`@need-lines`、`@page-lines`、`@blank-line`、`@separator`）をまとまりから抜き、まとまりの前に置く。内容の変数を宣言する `@set` と、内容の変数を渡す `@frame` より後に書いたものは本体に入る。
+2. 改ページの仲間（`@page-break`、`@column-break`、`@no-page-break`、`@need-lines`、`@page-lines`、`@columns`、`@blank-line`、`@separator`）をまとまりから抜き、まとまりの前に置く。内容の変数を宣言する `@set` と、内容の変数を渡す `@frame` より後に書いたものは本体に入る。
 3. `@note` か `@endnote` があれば、その外側（前）の属性、`@style`、`@lang` を G02013 として除く。
 4. 同じ属性か、同じ `@style` か `@lang` を二度以上書けば、先に同じものがある二つ目以降の行のそれぞれに G02012 を出す。エラーの後の評価では、`@style` も含めて、最後に書いたものを残す（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
 5. 残ったコマンドを書いた順に c1、…、cn とし、後のコマンドほど内側にある一つのコマンドとして評価する。
@@ -1905,7 +1905,7 @@ G02011 と G02123 では、解いた先が分からない名前を出すだけ�
 | 種類 | コマンド | 本体の中の改ページの仲間 |
 | --- | --- | --- |
 | 結果をその場に置く本体 | `@style`、`@lang`、`.emet` のブロック関数、プラグインのブロックコマンド | 誤りにせず、結果の同じ順の位置に残す |
-| 入れ物を作る本体 | `@frame`、`@set 名前`、`@note`、`@endnote`、図版のキャプション | 一つごとに報告して捨てる。コードは、`@frame` と `@set 名前` では G02256、`@note` と `@endnote` では G02141 である。キャプションでは、`@page-break` と `@column-break` が G02059、`@no-page-break`、`@need-lines`、`@page-lines` が G02071、`@blank-line` が G02093、区切りが G02159 である |
+| 入れ物を作る本体 | `@frame`、`@set 名前`、`@note`、`@endnote`、図版のキャプション | 一つごとに報告して捨てる。コードは、`@frame` と `@set 名前` では G02256、`@note` と `@endnote` では G02141 である。キャプションでは、`@page-break` と `@column-break` が G02059、`@no-page-break`、`@need-lines`、`@page-lines`、`@columns` が G02071、`@blank-line` が G02093、区切りが G02159 である |
 
 結果をその場に置く本体の改ページの仲間は、置かれた位置が最上位でなければ（箇条書きの項目の中など）、ファイルの評価の最後の検査が G02059、G02071、G02093、G02159 にする。
 入れ物を作る本体では、改ページの仲間を単独のブロックとして書いても、段落の前に置いて同じまとまりにしても、同じく報告する。
@@ -3072,6 +3072,71 @@ HTML と EPUB のレイアウトには反映しないが、スタイルの設定
 HTML と EPUB は版面の段組みを出力せず、CSS の `columns` も `column-count` も書かない。
 プレーンテキストも段組みを出力しない。
 
+#### 原稿の途中の段組みの切り替え
+
+原稿の `@columns` は、その位置から後の内容を、`style.toml` で名前を付けた段組みで組む（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
+論文の題と要旨を一段で組み、その下（縦組みでは左）から本文を二段で組む体裁が、この仕組みで組める。
+段組みの形は `style.toml` にだけ書き、原稿には名前だけを書く。
+
+名前を付けた段組みは、`[column-sets.<名前>]` の表に書く。
+
+```toml
+[column-sets.body]
+columns = 2
+column-gap = "2zw"
+```
+
+| キー | 型 | 既定 | 意味 |
+| --- | --- | --- | --- |
+| `columns` | 1 以上 2147483647 以下の整数 | なし（必須） | 段数 |
+| `column-gap` | 0 以上の寸法 | `[page.grid]` の `column-gap` | 段間の最小。`zw` は版面の文字の大きさを一字とする |
+
+名前の形はフレームの名前と同じであり、形の誤った名前と、表の知らないキーは G03006 とする。
+`columns` が無いか、範囲の外か、整数でないこと、`column-gap` が寸法として読めないか負であることは G03399 とする。
+G03399 の位置は、`columns` が無いときはその表の名前、ほかはその値である。
+
+二段以上の段組みの段の行長は、版面の行長と同じく、字送りの格子の整数の字数で決める。
+版面の文字の領域の幅を `W`、版面の文字の大きさを `f`、字送りを `a`、段数を `n`、段間の最小を `g` とし、長さはすべて sp で扱う。
+
+```
+c = floor((W − (n − 1) × g − n × f) ÷ (n × a)) + 1   段の字数
+L = (c − 1) × a + f                                 段の行長
+G = floor((W − n × L) ÷ (n − 1))                    段間
+```
+
+段の字数 `c` は、`n` 段と最小の段間が `W` に収まる最大の字数である。
+段間 `G` は、最初の段の行頭と最後の段の行末を版面の両端にそろえるように広げた値であり、`g` 以上になる。
+割り切れない余りの sp（`n − 1` 未満）は、最後の段の行末の後ろに残す。
+一段の段組みの行長は `W` とし、上の式を当てない。
+行の位置は版面の行の格子のままであり、どの段組みの段も版面と同じ行送りで行を置く。
+
+`L` が版面の文字の大きさの 8 字分に満たない段組みは、その段組みの `columns` の値の位置で G07156 とする。
+傍注の領域（`[sidenotes]`）のある本で二段以上の段組みを定義したものは、版面の段組みと同じく、その段組みの `columns` の値の位置で G07001 とする。
+二つの検査は `style.toml` だけで決まるので、`golem check` も報告する[^check-pdf]。
+
+ブロックコマンド `@columns <名前>` は、その位置から後の内容を `[column-sets.<名前>]` の段組みで組み、引数の無い `@columns` は版面の段組み（`[page.grid]` の `columns` と `column-gap`）に戻す。
+内容をその時点で組んでいる段組みを、**今の段組み**と呼ぶ。
+今の段組みは、本の始まりでは版面の段組みであり、次の `@columns` まで続き、ソースファイルの境をまたいで続く。
+`@columns` は本体を持たない。
+引数が二つ以上あるか本体を書いたものは G02821、名前が `[column-sets]` に無いものは G03398 とし、どちらもその `@columns` を捨てて無いものとして組む。
+`@columns` は改ページの仲間に入り（「続けて書いたブロックコマンドと本体」の節）、文書の最上位にだけ置ける。
+
+PDF は、`@columns` の位置で次のように段組みを切り替える。
+二つの段組みは、段数、段の行長、段間（二段以上では `L` と `G`、一段では `W`）がすべて等しいとき、等しいとする。
+
+- 今の段組みと切り替え先の段組みが等しければ、何もしない。
+- 今の段組みが一段なら、`@columns` の前の内容を置いた行の後から、そのページの残りの行を切り替え先の段に分け、最初の段から組む。残りの行が無ければ、次のページの最初から分ける。
+- 今の段組みが二段以上なら、今のページを閉じ、次のページの最初から切り替え先の段組みで組む。今のページの残りの段は空のまま残す。ただし、今のページにまだ何も置いていなければ、ページを閉じずに、そのページの最初から切り替え先の段組みで組む。
+- 切り替えのページでは、切り替え先のどの段も、行の番号が `min(版面の行数, 切り替える前の段の行数 − 脚注の行数)` より小さい行だけを使う（「索引の段組み」の節と同じ）。
+- 縦組みでは、段は上から下に並び、切り替えの行より左の残りの行を段に分ける。
+- 次のページからは、ページの全体の行を今の段組みの段に分ける。切り替えた段組みは、次の `@columns` か本の終わりまで続く。
+- 段の高さはそろえない。柱とノンブルは、切り替えによらずページに一度だけ描く。
+
+本文の段を使うほかの規則（改段、表と図版とコードブロックの幅、脚注の行長、マスターページの `wrap = "around"` のフレーム）は、その行が属する段組みの段を「段」とする。
+二段以上の段組みで回り込ませる図版（`wrap`）は、段組みの版面と同じく G07026 とする。
+HTML、EPUB、プレーンテキストは段組みを出力せず、`@columns` は何も出力しない。
+`@columns` の名前と引数は、どの出力でも同じく検査する。
+
 ### 縦組みの数の表記
 
 明示した縦中横の意味論 IR は、文字列と数値を共通の `Tcy` ノードで表す（[root ADR 0479](adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md)）。
@@ -3369,7 +3434,9 @@ golem preflight は、罫線の太さとして、線の種類の最も細い部�
 - `section-headings` が真偽値でない
 
 `[index]` の未知のキーは G03006 とする。
-`[index]` がない本と、`columns` が版面の段数と等しい本は、版面の段組みのまま索引を組む。
+`[index]` の `columns` は、`@index` の位置の今の段組み（「原稿の途中の段組みの切り替え」の節）の段数と比べる（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
+`[index]` がない本と、`columns` が今の段組みの段数と等しい本は、今の段組みのまま索引を組む。
+`@columns` を書かない本では、今の段組みは版面の段組みである。
 
 索引の段の行長は、版面の文字の領域の幅 W を、`columns` の数の段と段間に等しく分けた値であり、sp に切り捨てる。
 
@@ -3386,6 +3453,7 @@ W に傍注の領域は含めない。
 索引の段の行長が版面の文字の大きさの 8 字分に満たない場合は、`[index]` の `columns` の値の位置で G07044 とする。
 `golem check` も G07044 を報告する[^check-pdf]。
 索引の段数を切り替える位置は、「索引」の節に書く。
+索引の切り替えの規則の「版面の段組み」は、`@index` の位置の今の段組みと読み替え、索引の後は `@index` の前の段組みに戻す（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）。
 
 [^check-pdf]: `golem check` は四つのターゲットを検査するので、検査の対象はつねに PDF を含む（[golem-pdf ADR 0010](golem-pdf/adr/0010-golem-check-g0702-and-template-bleed.md)）。
 
@@ -11537,13 +11605,14 @@ PDF の索引は、一つの項目を一つの段落として、本文と同じ�
 - 繰り返しの二周め以降は、前の周と同じ位置にあって値の等しい単位のうち、`[ref-page]` を含まないものを組み直さず、前の周の組版を使う（[ADR 0251](adr/0251-reuse-the-compositions-of-unchanged-units-between-fixpoint-rounds.md)）。`[ref-page]` を含む単位と、索引の行のように前の周と値の異なる単位は毎周組み直す。単位の数か、リストの印の幅が前の周と異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
 
 `style.toml` の `[index]` の `columns` が版面の段数と異なる場合、PDF は `@index` の位置で段数を切り替える（[docs/adr/0025](adr/0025-index-columns.md)）。
+`@columns` で段組みを切り替えた本では、版面の段数の代わりに `@index` の位置の今の段組みの段数と比べ、次の規則の「版面」を今の段組みと読み替える（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)、「原稿の途中の段組みの切り替え」の節）。
 段の行長の決め方は「style.toml」の節に書く。
 切り替えは次のように行う。
 
 - 版面が一段組みなら、`@index` の前の内容が置かれた行の後から、そのページの残りの行を `columns` の段に分ける。`# 索引` のような見出しは一段の行長のまま、索引の段の上に置かれる。ページに脚注があれば、脚注が占める行をページの下から除いた残りを分ける。残りの行がなければ、次のページの最初から分ける。`@page-lines` は印の位置の段の行の数だけを変えるので（[docs/adr/0030](adr/0030-manual-page-break-control.md)）、その段で増やした行は残りの行に数えず、索引の段の行の数は版面の行の数のままとする。切り替えのページでは、どの索引の段も、行の番号が min(版面の行数, 切り替える前の段の行数 − 脚注の行数) より小さい行だけを使う（[root ADR 0441](adr/0441-index-columns-on-a-page-with-adjusted-lines.md)）。切り替える前の段の行数は `@page-lines` で変えた後の行数、脚注の行数は区切りを含む行数である。そのため、行数を減らしたページでは索引が脚注の区切りの前で終わり、行数を増やしたページでは版面の終わりまで使う。同じページで切り替えるかも、この終わりから使った行数を引いた残りが正かで決める。自由な配置でも、行の数の代わりに行の進む方向の長さで、同じ終わりと判定を使う。
 - 版面が二段以上なら、今のページを閉じ、次のページの最初から索引の段で組む。今のページの残りの段は空のまま残す。
 - 次のページからは、ページの全体の行を索引の段に分ける。縦組みでは段は上から下に並ぶ。
-- 索引の最後の項目の後はページを閉じ、次の内容を次のページから版面の段組みで組む。本の最後が索引なら、白ページは作らない。
+- 索引の最後の項目の後はページを閉じ、次の内容を次のページから `@index` の前の段組み（`@columns` を書かない本では版面の段組み）で組む。本の最後が索引なら、白ページは作らない。
 - 段の高さはそろえない。柱とノンブルは、切り替えによらずページに一度だけ描く。
 - HTML と EPUB には索引の段組みを出力しない。
 
@@ -12363,13 +12432,13 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
 | インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、段組みの切り替えの `columns`（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。
 もう一つは無いと組版そのものができないもので、`frame` がこれに当たる。
 この二つの種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
-組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
+組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十一（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
 
 評価とツールがコマンドの名前で特別に扱う箇所は、呼ぶ先が組み込みのコマンドのときだけ当てる（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
 上書きした名前の呼び出しは、ほかの取り込んだ関数とプラグインのコマンドと同じく、関数の型で扱いが決まる。
@@ -12467,6 +12536,13 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 そのため、プラグインと `golem inspect` と Emet の関数に渡る IR は、この要素によって変わらない。
 プラグインの出力にこの要素があれば、不変条件の違反（`解決した参照は文書の組み立てだけが作ります`、G06009）とする。
 プラグインの SDK は、この要素を受け取ることも作ることもないので、この要素を持たない。
+
+インライン数式は `inline-no-ruby` のタグ 37 の `[37, span, source, math-expr]`、ディスプレイ数式は `block-body` のタグ 37 の `[37, source, environment, rows]`、定理の段落は `block-body` のタグ 38 の `[38, style-ref, theorem-head, inlines]` で表す（[root ADR 0700](adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md)、[root ADR 0723](adr/0723-assign-free-cbor-tag-to-inline-math.md)）。
+`math-row` は `[span, source, cells, numbered, tag, label]` であり、`rows` と `cells` はそれぞれ一つ以上の要素を持つ。
+`math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
+`theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
+Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リリースの 9 のままとする。
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
 
@@ -13070,6 +13146,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)） |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose] [--format human\|json]` | lint を実行する |
@@ -13531,6 +13608,25 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+### golem cover
+
+`golem cover` は、本体表紙またはブックカバーの PDF と加工指示を作る（[root ADR 0697](adr/0697-build-book-covers-and-dust-jackets.md)）。
+JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left` または `right` を取る。
+右綴じでは左から表、背、裏を配置し、左綴じでは順を逆にする。
+ブックカバーでは外側に表と裏の袖を配置する。
+`widthMm` と `heightMm` は表と裏それぞれの仕上がり寸法を表す。
+
+`bodyPaper` と `outputPaper` には名前と重さを指定する。
+重さは `grammageGsm` で坪量を表すか、`kg`、`widthMm`、`heightMm`、`sheets` で斤量と基準となる寸法、枚数を表す。
+背を `widthMm` で指定するか、`bodyPages` を二で割って切り上げた枚数に本文用紙の `thicknessMm` を掛けて、`adjustmentMm` を足す。
+
+`trim` は出力用紙の左上からの断裁位置と仕上がり寸法を表す。
+`bleedMm` の塗り足しを加えた範囲は出力用紙に収まる必要がある。
+`--plan` は設定から求めた寸法を JSON で出す。
+`--output` は新しいディレクトリに `cover.pdf` または `jacket.pdf` と `finishing.json` を書く。
+PDF のページボックスには用紙、断裁、塗り足しを記録する。
+外面のグロス PP またはマット PP は加工指示に記録する。
 
 ### golem preflight
 

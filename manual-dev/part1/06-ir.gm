@@ -127,6 +127,12 @@ CBOR のインラインのタグ 8 は、中身を文字列なら [code: \[0, ts
 旧文字列ペイロードと、タグ 9 の表記 2 は拒否する。
 横組みでは文字列の既存の箱と数値の通常の表示を保つため、数値を意味論 IR の段階で文字列へ潰さない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md]（root ADR 0479「縦中横の外側を和文一字として扱い、縦中横の IR を共通にする」）]
 
+数式と定理の段落は、プラグイン ABI に型付きの節点として載る。
+インライン数式は [code: inline-no-ruby] のタグ 37（[code: MathInline]）、ディスプレイ数式は [code: block-body] のタグ 37（[code: MathBlock]）、定理の段落は [code: block-body] のタグ 38（[code: TheoremBlock]）で表す。
+数式の原文と展開済みの構文木（[code: MathExpr]）は別の欄に置き、ディスプレイ数式は各行（[code: MathRow]）の原文、位置、列、採番情報を持つ。
+定理の段落は、段落スタイル、定理の頭書き（[code: TheoremHead]）、本文のインラインを持つ。
+ABI のバージョンは未リリースの 9 のままとする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md]（root ADR 0700「数式と定理の意味論 IR をプラグイン ABI に載せる」）と [style url: https://github.com/tett23/golem/blob/main/docs/adr/0723-assign-free-cbor-tag-to-inline-math.md]（root ADR 0723「インライン数式の CBOR タグを空いている 37 に移す」）]
+
 ## 文書とブロック
 
 ファイル一つ分の文書は、ABI のバージョン、ファイルの番号、ブロックの列である。

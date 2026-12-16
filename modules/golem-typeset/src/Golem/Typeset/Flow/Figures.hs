@@ -303,9 +303,9 @@ placeFigure fe u fig content =
       zeroErrs = [zeroAcrossError (uSpan u) | across0 == 0, not tooDeep, not noLine]
       errs = (<> zeroErrs) $ case (figWrap fig, ex) of
         (Nothing, _) | noLine -> [diagnostic "G07131" Error (uSpan u) "図版の一行分の領域が段に収まりません"]
-        -- no wrapping on a page of columns (docs/adr ADR 0018)
+        -- no wrapping on a page of columns (docs/adr ADR 0018), nor in a set of columns (root ADR 0717)
         (Just _, _)
-          | length (pgColumns geom) > 1 -> [diagnostic "G07026" Error (uSpan u) "段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください"]
+          | length (pgColumns geom) > 1 || maybe False ((> 1) . csColumns) (uColumnSet u) -> [diagnostic "G07026" Error (uSpan u) "段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください"]
         (Just _, Just e)
           | isNothing written || measure - widest e < 8 * fs ->
               [diagnostic "G07022" Error (uSpan u) ("回り込む図版の幅が不正です。行の残りを本文の 8 字分以上にしてください: " <> fromMaybe "" (figWidth fig))]
@@ -635,7 +635,7 @@ captionLinesOf fe u lead number = \case
         captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
         -- a paragraph of caption over the measure less the lead (docs/adr/0367)
         -- in the style of the file of the caption (docs/adr/0389)
-        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure fe - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
+        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure (forUnit fe u) - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
         cb = headingBlock fs pitch cs (partRows ls) 1
         notes = unitNotes fe u captionAnchors
         lineOf = lineIndexOfItems [] (map ptLine ls)
@@ -652,7 +652,7 @@ captionLinesOf fe u lead number = \case
 -- | The code blocks of the units, set line by line, by the index of their units (golem-driver ADR 0017).
 codeBlocksOf :: FlowEnv -> [(Int, Unit)] -> Map Int SetCode
 codeBlocksOf fe units =
-  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure fe) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
+  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure (forUnit fe u)) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
 
 -- | G07027: the text of a list item leaves 8 characters of the type area (golem-driver ADR 0013).
 listTooDeep :: SrcSpan -> Diagnostic
@@ -669,7 +669,7 @@ deepListErrors fe widths units =
         UPara _ -> True
         UTerm _ -> True
         _ -> False,
-      feMeasure fe - listsOuter widths u < 8 * pgFontSize (feGeom fe)
+      feMeasure (forUnit fe u) - listsOuter widths u < 8 * pgFontSize (feGeom fe)
     ]
 
 {- | Sets a code block of a unit that starts @lead@ from the line start in
