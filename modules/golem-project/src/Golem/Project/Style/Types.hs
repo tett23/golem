@@ -3588,7 +3588,7 @@ rowsKept :: Value' l -> Matcher l Int
 rowsKept v =
   naturalIntOf v >>= \n ->
     if n < 1
-      then failAtCause (valueAnn v) OutOfRange ("1 以上の整数を書きます: " <> show n)
+      then failAt (valueAnn v) ("1 以上の整数を書きます: " <> show n)
       else pure (fromIntegral n)
 
 {- | A rule of a table style (root ADR 0526): false, the name of a line
