@@ -1877,7 +1877,7 @@ mod tests {
                             span: sp(2, 12),
                             instance: Some((sp(3, 7), "Bold".into())),
                             axes: vec![(sp(8, 12), "wght".into(), Rational::from(700))],
-                            body: vec![Inline::Text { span: sp(2, 3), text: "x".into() }],
+                            body: vec![Inline::Text { span: sp(2, 3), text: "x".into(), origins: None }],
                         },
                     ],
                 },
