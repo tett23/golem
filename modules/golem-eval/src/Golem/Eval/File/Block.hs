@@ -365,7 +365,8 @@ staticCommandChecks ctx file =
       A.SoftBreak -> Just ""
       _ -> Nothing
     checkBlockCall held sp name args prose body
-      | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = do
+      | Just b <- parseOverridableBlock name,
+        Map.member b (phBlockOverrides (ctxPlugins ctx)) = do
           checkPluginNumbers sp args
           mapM_ report (unexpectedBlockProse sp ("@" <> name) prose)
       | Map.member name (phBlocks (ctxPlugins ctx)) = do
@@ -736,7 +737,8 @@ the built-in one whatever the file overrides (root ADR 0471).
 standalone :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> Maybe (A.Located [A.Located A.Inline]) -> [A.Located A.Block] -> M [Block]
 standalone ctx sp lname@(A.Located nsp name) args prose body
   | name == nextStyleName = builtinBlock ctx sp (A.Located nsp "style") args prose body
-  | Just o <- parseOverridableBlock name, Just pb <- Map.lookup o (phBlockOverrides (ctxPlugins ctx)) =
+  | Just o <- parseOverridableBlock name,
+    Just pb <- Map.lookup o (phBlockOverrides (ctxPlugins ctx)) =
       maybe (pluginBlock ctx sp pb args body) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
   | Just _ <- parseOverridableBlock name =
       listedFunction BlockSpace name >>= \case
@@ -783,71 +785,71 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
         Just (Loaded _) -> pure []
         Nothing -> report d >> pure []
   | otherwise = case name of
-  "import" -> do
-    case importSite sp args of
-      Right site -> do
-        let getExports = pure (lookupImportExports ctx (isPath site))
-            bind = bindImportSite ctx site
-        case ctxBuiltinImport ctx of
-          Just runImport -> runImport (isSpan site) getExports bind
-          Nothing -> getExports >>= bind
-      Left d -> report d
-    pure []
-  "toc" -> do
-    depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
-      Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
-      Nothing -> pure (Just 2)
-    pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
-  -- the body of a note of more than one paragraph (docs/adr/0263)
-  "note" -> noteDefinition ctx FootKind sp args body
-  -- the body of an endnote of more than one paragraph (root ADR 0412)
-  "endnote" -> noteDefinition ctx EndKind sp args body
-  "index" -> pure [block sp (ChannelOutput IndexOutput)]
-  "bibliography" -> pure [block sp (ChannelOutput BibliographyOutput)]
-  "channel" -> channelBlock ctx sp args
-  "printings" -> printingsBlock ctx sp args body
-  "separator" -> case separatorName args body of
-    Just name' -> pure [block sp (Separator name')]
-    Nothing -> report (separatorDiagnostic sp) >> pure []
-  -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
-  "frame" -> frameBlock ctx sp args body
-  -- a path of the manuscript without a @style before it (root ADR 0525)
-  "path" -> pathCommand ctx sp sp NoPathStyle args
-  {- the master page of the pages after it in the file (root ADR 0530): one
-  name and no body (G02333), of [masters] (G02334); else dropped -}
-  "master" -> case (map A.locValue args, body) of
-    ([A.Positional v], [])
-      | Just name' <- nameArg v,
-        not (T.null name') ->
-          if Map.member name' (stMasters (ctxStyle ctx))
-            then pure [block sp (MasterBlock name')]
-            else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
-    _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
-  -- the set of columns of what follows (root ADR 0717)
-  "columns" -> columnsCommand ctx sp args body
-  "column-break"
-    | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
-    | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
-  _ | Just rule <- blockSignature name >>= signaturePaginationArgument -> paginationCommand ctx sp name rule args body
-  "figure" -> figure ctx sp args body
-  "table" -> csvTable ctx sp args
-  "listing" -> listing ctx sp args
-  "style" -> styleBody ctx sp (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
-  "lang" | not (null body) -> langBody ctx sp args body
-  -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
-  _ | name `elem` settingCommands -> pure []
-  _
-    | name `elem` attributeCommands -> err "G02010" sp ("@" <> name <> " の後にブロックがありません") >> pure []
-    | Just pb <- Map.lookup name (phBlocks (ctxPlugins ctx)) ->
-        maybe (pluginBlock ctx sp pb args body) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
-    | Just (ns, n) <- splitNamespace name -> functionBlock ctx sp nsp ns n args prose body
-    | otherwise ->
-        -- a block command listed by @import (root ADR 0451)
-        listedFunction BlockSpace name >>= \case
-          Nothing -> maybe (pure []) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
-          Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args prose body
-          Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
-          Just (Loaded _) -> pure []
+      "import" -> do
+        case importSite sp args of
+          Right site -> do
+            let getExports = pure (lookupImportExports ctx (isPath site))
+                bind = bindImportSite ctx site
+            case ctxBuiltinImport ctx of
+              Just runImport -> runImport (isSpan site) getExports bind
+              Nothing -> getExports >>= bind
+          Left d -> report d
+        pure []
+      "toc" -> do
+        depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
+          Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
+          Nothing -> pure (Just 2)
+        pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
+      -- the body of a note of more than one paragraph (docs/adr/0263)
+      "note" -> noteDefinition ctx FootKind sp args body
+      -- the body of an endnote of more than one paragraph (root ADR 0412)
+      "endnote" -> noteDefinition ctx EndKind sp args body
+      "index" -> pure [block sp (ChannelOutput IndexOutput)]
+      "bibliography" -> pure [block sp (ChannelOutput BibliographyOutput)]
+      "channel" -> channelBlock ctx sp args
+      "printings" -> printingsBlock ctx sp args body
+      "separator" -> case separatorName args body of
+        Just name' -> pure [block sp (Separator name')]
+        Nothing -> report (separatorDiagnostic sp) >> pure []
+      -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
+      "frame" -> frameBlock ctx sp args body
+      -- a path of the manuscript without a @style before it (root ADR 0525)
+      "path" -> pathCommand ctx sp sp NoPathStyle args
+      {- the master page of the pages after it in the file (root ADR 0530): one
+      name and no body (G02333), of [masters] (G02334); else dropped -}
+      "master" -> case (map A.locValue args, body) of
+        ([A.Positional v], [])
+          | Just name' <- nameArg v,
+            not (T.null name') ->
+              if Map.member name' (stMasters (ctxStyle ctx))
+                then pure [block sp (MasterBlock name')]
+                else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
+        _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
+      -- the set of columns of what follows (root ADR 0717)
+      "columns" -> columnsCommand ctx sp args body
+      "column-break"
+        | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
+        | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
+      _ | Just rule <- blockSignature name >>= signaturePaginationArgument -> paginationCommand ctx sp name rule args body
+      "figure" -> figure ctx sp args body
+      "table" -> csvTable ctx sp args
+      "listing" -> listing ctx sp args
+      "style" -> styleBody ctx sp (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
+      "lang" | not (null body) -> langBody ctx sp args body
+      -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
+      _ | name `elem` settingCommands -> pure []
+      _
+        | name `elem` attributeCommands -> err "G02010" sp ("@" <> name <> " の後にブロックがありません") >> pure []
+        | Just pb <- Map.lookup name (phBlocks (ctxPlugins ctx)) ->
+            maybe (pluginBlock ctx sp pb args body) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
+        | Just (ns, n) <- splitNamespace name -> functionBlock ctx sp nsp ns n args prose body
+        | otherwise ->
+            -- a block command listed by @import (root ADR 0451)
+            listedFunction BlockSpace name >>= \case
+              Nothing -> maybe (pure []) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
+              Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args prose body
+              Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
+              Just (Loaded _) -> pure []
 
 {- | The names of the variables a file sets, wherever they are, for G02274
 (root ADR 0451): an @import clashes with a @set before it or after it.
