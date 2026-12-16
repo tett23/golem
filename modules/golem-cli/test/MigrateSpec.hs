@@ -27,6 +27,16 @@ import Test.Tasty.HUnit
 project :: [Text] -> [(FilePath, Text)] -> [(FilePath, Text)]
 project chapters files = ("manifest.toml", manifestToml testManifest {tmChapters = chapters}) : files
 
+checkUnreadable :: FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+checkUnreadable _ = pure ()
+#else
+checkUnreadable tmp = do
+  Directory.setPermissions (tmp </> "b.gm") Directory.emptyPermissions
+  (code', out', err') <- golemIn tmp ["migrate", "a.gm", "b.gm"]
+  (code', out', codesIn err') @?= (ExitFailure 1, "", ["G03329"])
+#endif
+
 -- | The runs of golem in a folder of the files, and the files after them.
 runs :: [(FilePath, Text)] -> [[String]] -> IO ([(ExitCode, String, String)], [(FilePath, Text)])
 runs files steps = withSystemTempDirectory "golem-migrate" $ \tmp -> do
@@ -120,11 +130,7 @@ migrateTests =
           Directory.createFileLink "b.gm" (tmp </> "l.gm")
           (code, out, err) <- golemIn tmp ["migrate", "a.gm", "l.gm"]
           (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03331"])
-#if !defined(mingw32_HOST_OS)
-          Directory.setPermissions (tmp </> "b.gm") Directory.emptyPermissions
-          (code', out', err') <- golemIn tmp ["migrate", "a.gm", "b.gm"]
-          (code', out', codesIn err') @?= (ExitFailure 1, "", ["G03329"])
-#endif
+          checkUnreadable tmp
           BS.readFile (tmp </> "a.gm") >>= (@?= TE.encodeUtf8 oldRuby),
       testCase "root ADR 0657 I5: a file changed after it was read stops the replacement from it on, the files before it replaced" $
         withSystemTempDirectory "golem-migrate" $ \tmp -> do
