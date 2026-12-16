@@ -19,7 +19,7 @@ import Data.Either (lefts)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isNothing)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver.Version (golemVersion)
@@ -148,7 +148,7 @@ loadPublication root file = do
               Right txt -> case parseSuiteLock txt of
                 Left es -> pure (Left ("suite.lock.toml の検査に失敗しました: " <> T.intercalate "、" es))
                 Right sl ->
-                  pure (Right (Just (maybe (sha256Hex bytes) id (suiteVerificationSha256 sl))))
+                  pure (Right (Just (fromMaybe (sha256Hex bytes) (suiteVerificationSha256 sl))))
 
 -- | The files of the project with style.toml replaced by @bytes@.
 overlayStyle :: ByteString -> Files -> Files
