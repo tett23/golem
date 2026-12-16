@@ -1,6 +1,6 @@
 # ADR 0724: 囲みの角丸をクロソイド曲線で描く
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
