@@ -1108,8 +1108,8 @@ command env st t
       let (o, rest') = bracket (T.stripStart rest)
       (opts, styles) <- pathOpts env st (defaults <> parseKVs o)
       (st', segs, after) <- buildPath env st {stCtx = (stCtx st) {cStyles = styles}} opts rest'
-      let drawnPath = paintPath env opts segs
-          st'' = st' {stCtx = stCtx st}
+      drawnPath <- paintPath env opts segs
+      let st'' = st' {stCtx = stCtx st}
       if oUseBB opts
         then pure st'' {stBBox = Just (concatMap segPoints segs), stDrawn = reverse after <> stDrawn st''}
         else pure st'' {stDrawn = reverse after <> reverse drawnPath <> stDrawn st''}
@@ -1133,13 +1133,14 @@ clipCommand env st t = do
       (o, rest') = bracket (T.stripStart rest)
   (opts, _) <- pathOpts env st (defaults <> parseKVs o)
   (st', segs, after) <- buildPath env st opts rest'
-  pure (st' {stDrawn = reverse after <> reverse (paintPath env opts segs) <> stDrawn st'}, segs)
+  drawnPath <- paintPath env opts segs
+  pure (st' {stDrawn = reverse after <> reverse drawnPath <> stDrawn st'}, segs)
 
 -- ------------------------------------------------------------------ painting
 
 -- | The drawn things of a path: its decoration, its rounded corners, its double line and its tips.
-paintPath :: TikzEnv -> Opts -> [Seg] -> [Drawn]
-paintPath env opts segs0 =
+paintPath :: TikzEnv -> Opts -> [Seg] -> Either Text [Drawn]
+paintPath env opts segs0 = do
   let strokeC = case oDraw opts of
         CNone -> Nothing
         CCur -> Just (oColor opts)
@@ -1152,7 +1153,6 @@ paintPath env opts segs0 =
       segs2 = maybe segs1 (`roundCorners` segs1) (oRounded opts)
       lw = oWidth opts
       inner = maybe 0 (const (oDoubleDist opts)) (oDouble opts)
-      outerW = if isJust (oDouble opts) then 2 * lw + inner else lw
       (lineSegs, tipDrawn) = case strokeC of
         Just c | not (oDecorate opts) -> tips c lw inner segs2
         _ -> (segs2, [])
@@ -1165,24 +1165,23 @@ paintPath env opts segs0 =
         Nothing -> []
       fillPath = [DPath (Paint (Just c) Nothing lw ([], 0) (oFillA opts) 1 Nothing Nothing) segs2 | Just c <- [fillC]]
       shaded = [DShade segs2 (shadeAt s (concatMap segPoints segs2)) | Just s <- [oShade opts]]
-      strokes = case strokeC of
-        Nothing -> []
+      strokesE = case strokeC of
+        Nothing -> Right []
         Just c -> case oDouble opts of
-          Nothing -> [DPath (base lw c dash) lineSegs]
+          Nothing -> Right [DPath (base lw c dash) lineSegs]
           Just dc
-            -- Fill separate rails so a viewer cannot snap the two coaxial
-            -- strokes to the same thickness. Keep the specified gap colour
-            -- so it still covers artwork below the line.
+            | inner <= 0 || lw <= 0 -> Left "G08816: 二重線の間隔と線幅は正の数で指定します"
             | [SMove start, SLine end] <- lineSegs,
-              start /= end,
-              lw > 0,
-              inner > 0,
-              null (fst dash),
-              oDrawA opts == 1,
-              maybe True (== TikzCapButt) (oCap opts) ->
-                [DDoubleLine c dc lw inner start end]
-            | otherwise -> [DPath (base outerW c dash) lineSegs, DPath (base inner dc ([], 0)) lineSegs]
-   in if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else []
+              start == end ->
+                Left "G08816: 二重線の始点と終点が一致しています"
+            | not (null (fst dash)) -> Left "G08812: 破線の二重線は範囲外です"
+            | oDrawA opts < 1 -> Left "G08812: 不透明度が 1 未満の二重線は範囲外です"
+            | any (/= TikzCapButt) (oCap opts) -> Left "G08812: 平らでない線端の二重線は範囲外です"
+            | [SMove start, SLine end] <- lineSegs ->
+                Right [DDoubleLine c dc lw inner start end]
+            | otherwise -> Left "G08812: 曲線や複数線分の二重線は範囲外です"
+  strokes <- strokesE
+  pure (if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else [])
   where
     hasDrawn = any (\case SLine _ -> True; SCurve {} -> True; SClose -> True; _ -> False)
     tips c lw inner segs =
@@ -1398,7 +1397,7 @@ buildPath env st0 opts src = do
             eopts <- subOpts st ("every edge," <> o)
             (st', edgePs) <- lineOp' st ps {psSegs = maybe [] (\p -> [SMove p]) (psCur ps), psAfter = []} KToOp eopts r1
             let segs = reverse (psSegs (fst' edgePs))
-                drawnEdge = paintPath env eopts segs
+            drawnEdge <- paintPath env eopts segs
             go st' ps {psAfter = psAfter (fst' edgePs) <> reverse drawnEdge <> psAfter ps} (snd' edgePs)
         | Just rest <- T.stripPrefix ".." t -> do
             r2 <- maybe (Left "TikZ の .. の後に controls がありません") pure (T.stripPrefix "controls" (T.stripStart rest))
@@ -1795,8 +1794,8 @@ placeNode env st frame base spec cur piece = do
       let tipAt = borderAngle g angle
           tailAt = add tipAt (scaleP d (dirOf angle))
       ao <- foldM (applyKV env) (nodeBase env o) [("draw", Nothing), ("->", Nothing)]
-      let arrow = paintPath env ao [SMove tailAt, SLine tipAt]
-          tspec = NodeSpec [("anchor", Just (compassAnchor (angle + 180)))] Nothing Nothing txt False False
+      arrow <- paintPath env ao [SMove tailAt, SLine tipAt]
+      let tspec = NodeSpec [("anchor", Just (compassAnchor (angle + 180)))] Nothing Nothing txt False False
       (s', d') <- placeNode env st2 (Frame idM (cm, 0) (0, cm)) (nodeBase env o) tspec (Just tailAt) Nothing
       pure (s', arrow <> d')
   pure (st3, shape <> text <> labels <> initial)
