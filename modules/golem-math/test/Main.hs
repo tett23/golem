@@ -1,0 +1,118 @@
+module Main (main) where
+
+import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Doc.IR (MathExpr (..))
+import Golem.Math.MathML (Xml (..), mathExprToMathML)
+import Golem.Math.Symbols
+import Golem.Math.Syntax
+import Golem.Syntax.Span (FileId (..), mkSpan)
+import Test.Tasty
+import Test.Tasty.HUnit
+
+parseMath' :: Map.Map Text Macro -> Text -> ([Node], [MathError])
+parseMath' ms src = let (ns, ds) = parseMathWithDiags ms src in (ns, map mdError ds)
+
+parseDisplay' :: Map.Map Text Macro -> Text -> (Display, [MathError])
+parseDisplay' ms src = let (d, ds) = parseDisplayWithDiags ms src in (d, map mdError ds)
+
+mkMacro :: Int -> Text -> Macro
+mkMacro k b = Macro k b Nothing
+
+main :: IO ()
+main =
+  defaultMain $
+    testGroup
+      "golem-math"
+      [ testCase "letters and operators" $
+          fst (parseMath' Map.empty "a+b") @?= [NChar VNormal 'a' Ord, NChar VNormal '+' Bin, NChar VNormal 'b' Ord],
+        testCase "scripts and primes" $
+          fst (parseMath' Map.empty "x_i^2") @?= [NScripts (NChar VNormal 'x' Ord) (Just [NChar VNormal '2' Ord]) (Just [NChar VNormal 'i' Ord])],
+        testCase "frac and sqrt index" $
+          fst (parseMath' Map.empty "\\frac{1}{\\sqrt[3]{x}}")
+            @?= [NFrac FracRule Nothing [NChar VNormal '1' Ord] [NSqrt (Just [NChar VNormal '3' Ord]) [NChar VNormal 'x' Ord]]],
+        testCase "unknown commands are each reported" $
+          snd (parseMath' Map.empty "\\foo + \\bar x + \\color{red}") @?= [UnknownCommand "foo", Unsupported "color"],
+        testCase "left right" $
+          snd (parseMath' Map.empty "\\left( x \\right]") @?= [],
+        testCase "unmatched left" $
+          snd (parseMath' Map.empty "\\left( x") @?= [UnmatchedLeft],
+        testCase "newcommand in the formula" $
+          fst (parseMath' Map.empty "\\newcommand{\\RR}{\\mathbb{R}} \\RR")
+            @?= [NVariant VDoubleStruck [NChar VNormal 'R' Ord]],
+        testCase "book macros with an argument" $
+          fst (parseMath' (Map.fromList [("norm", mkMacro 1 "\\lVert #1 \\rVert")]) "\\norm{x}")
+            @?= [NChar VNormal '‖' Open, NChar VNormal 'x' Ord, NChar VNormal '‖' Close],
+        testCase "align rows with tags, labels and notag" $ do
+          let (Display rows, es) = parseDisplay' Map.empty "\\begin{align} a &= b \\label{e1} \\\\ c &= d \\notag \\\\ e &= f \\tag{*} \\end{align}"
+          es @?= []
+          map drLabel rows @?= [Just "e1", Nothing, Nothing]
+          map drNumbered rows @?= [True, False, True]
+          map drTag rows @?= [Nothing, Nothing, Just "*"]
+          map (length . drCells) rows @?= [2, 2, 2],
+        testCase "root ADR 0702 I1, I2: retain display rows and cells" $ do
+          let src = "\\begin{align}\n  \\vec{x} &= \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix} \\label{eq1} \\\\\n  &= \\vec{y} \\tag{*}\n\\end{align}"
+              macros = Map.fromList [("vec", mkMacro 1 "\\mathbf{#1}")]
+              (Display rows, diags) = parseDisplayWithDiags macros src
+          diags @?= []
+          length rows @?= 2
+          case rows of
+            [r1, r2] -> do
+              -- Original source retains macro call & inner '&', excludes numbering commands
+              drSource r1 @?= "\\vec{x} &= \\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}"
+              drSource r2 @?= "&= \\vec{y}"
+              drLabel r1 @?= Just "eq1"
+              drTag r2 @?= Just "*"
+              drNumbered r1 @?= True
+              drNumbered r2 @?= True
+              -- UTF-8 byte spans point into the original formula excluding outer env and \\\\
+              let slice (s, e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 src)))
+              assertBool "r1 span starts with \\vec{x}" ("\\vec{x}" `T.isPrefixOf` slice (drSpan r1))
+              assertBool "r1 span ends with \\label{eq1}" ("\\label{eq1}" `T.isSuffixOf` slice (drSpan r1))
+              assertBool "r2 span starts with &=" ("&=" `T.isPrefixOf` slice (drSpan r2))
+              -- Cell counts and empty leading cell in r2
+              length (drCells r1) @?= 2
+              length (drCells r2) @?= 2
+              case drCells r2 of
+                c1 : _ -> do
+                  c1 @?= []
+                  nodesToMathExpr c1 @?= MathSeq []
+                [] -> assertFailure "expected 2 cells"
+            _ -> assertFailure "expected 2 rows"
+          -- Single expression without outer delimiters gives 1 row, 1 cell
+          let (Display singleRows, singleDiags) = parseDisplayWithDiags macros "\\vec{a} + b"
+          singleDiags @?= []
+          case singleRows of
+            [sr] -> do
+              drSource sr @?= "\\vec{a} + b"
+              length (drCells sr) @?= 1
+            _ -> assertFailure "expected 1 row",
+        testCase "root ADR 0702 I3: diagnose macro-generated display structure" $ do
+          let defSpan = mkSpan (FileId 0) 0 15
+              macros =
+                Map.fromList
+                  [ ("rowbrk", Macro 0 "a \\\\ b" (Just defSpan)),
+                    ("maketag", Macro 0 "\\tag{1}" (Just defSpan)),
+                    ("mat", Macro 0 "\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}" (Just defSpan))
+                  ]
+              src = "\\begin{align} \\rowbrk & \\maketag \\\\ \\mat &= 0 \\end{align}"
+              (Display rows, diags) = parseDisplayWithDiags macros src
+          length rows @?= 2
+          -- \\rowbrk and \\maketag produce G02818; nested \\mat does not
+          let g02818 = [d | d@(MathDiag _ (MacroGeneratedDisplayStructure _) _ _) <- diags]
+          length g02818 @?= 2
+          case g02818 of
+            [d1, d2] -> do
+              let slice (s, e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 src)))
+              slice (mdSpan d1) @?= "\\rowbrk"
+              mdDefSpan d1 @?= Just defSpan
+              slice (mdSpan d2) @?= "\\maketag"
+              mdDefSpan d2 @?= Just defSpan
+            _ -> assertFailure "expected 2 G02818 diagnostics",
+        testCase "mathml escapes alttext and converts MathExpr" $ do
+          let expr = nodesToMathExpr (fst (parseMath' Map.empty "a<b"))
+          mathExprToMathML False "a<b" expr @?= XEl "math" [("alttext", "a<b")] [XEl "mrow" [] [XEl "mi" [] [XText "\119886"], XEl "mo" [] [XText "<"], XEl "mi" [] [XText "\119887"]]]
+      ]

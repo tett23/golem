@@ -70,7 +70,7 @@ cfg0 =
       hcTableStyle = "default",
       hcTableRules = Map.empty,
       hcFigureCaptionPosition = FigCaptionBelow,
-      hcFigureCaptionAlign = FigCaptionStart,
+      hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
@@ -936,7 +936,7 @@ tests =
           out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
-          out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
+          out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = Just FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
             @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\"><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove} noPlacement {fpCaptionPosition = Just FigCaptionBelow, fpCaptionGap = Just "0"} @?= out cfg0 noPlacement
           -- a figure of extent or spread is one image, its caption below for [figures] side
@@ -1722,7 +1722,20 @@ inlineFontTests =
             cfg = cfg0 {hcInlineFontAxes = Just (\_ _ _ -> Just ("body", Left [finding]))}
             book = bookOf [para 0 [FontAxes (at 1) Nothing [(at 2, "wght", 650)] [txt "aa"]]]
         forM_ [renderHtml, renderXhtml] $ \render ->
-          siteDiagnostics (render cfg ft book) @?= [finding]
+          siteDiagnostics (render cfg ft book) @?= [finding],
+      testCase "root ADR 0702 I4: render expanded cells as MathML in HTML and XHTML" $ do
+        let row1 = MathRow (at 1) "\\vec{x} &= a" [MathAtom "x", MathAtom "a"] True (Just "*") Nothing
+            mb = MathBlockBody "\\begin{align} \\vec{x} &= a \\tag{*} \\end{align}" "align" [row1]
+            inlineM = MathInline (at 2) "\\vec{y}" (MathAtom "y")
+            book = bookOf [Block (at 0) Nothing Nothing (MathBlock mb), para 3 [inlineM]]
+        forM_ [renderHtml, renderXhtml] $ \render -> do
+          case map (bodyOf . snd) (sitePages (render cfg0 ft book)) of
+            [out] -> do
+              assertBool "display mathml cells" ("<math display=\"block\" alttext=\"\\vec{x} &amp;= a\"><mi>x</mi></math>" `T.isInfixOf` out)
+              assertBool "second cell" ("<math display=\"block\" alttext=\"\\vec{x} &amp;= a\"><mi>a</mi></math>" `T.isInfixOf` out)
+              assertBool "math tag once" ("<span class=\"math-tag\">(*)</span>" `T.isInfixOf` out)
+              assertBool "inline mathml" ("<math alttext=\"\\vec{y}\"><mi>y</mi></math>" `T.isInfixOf` out)
+            _ -> assertFailure "expected 1 page"
     ]
   where
     checkBoth cfg xs expected =

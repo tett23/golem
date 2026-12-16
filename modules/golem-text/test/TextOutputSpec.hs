@@ -287,7 +287,13 @@ tests =
     testCase "root ADR 0491 I9: a fill is one U+0020, a distribute its phrase alone" $ do
       only (horizontal (bookOf [para 0 [txt "本文", Fill (at 1), txt "署名"]])) @?= "本文 署名\n"
       only (horizontal (bookOf [para 0 [Distribute (at 1) (AkiZw 5) [txt "東京都"]]])) @?= "東京都\n"
-      only (vertical (bookOf [para 0 [txt "本文", Fill (at 1), txt "署名", Distribute (at 2) (AkiZw 2) [txt "東京都"]]])) @?= "本文 署名東京都\n"
+      only (vertical (bookOf [para 0 [txt "本文", Fill (at 1), txt "署名", Distribute (at 2) (AkiZw 2) [txt "東京都"]]])) @?= "本文 署名東京都\n",
+    testCase "root ADR 0702 I4: render original rows in plain text with tag once" $
+      let row1 = MathRow (at 1) "\\vec{x} &= a\n  + b" [MathOp "op" [MathAtom "x"], MathAtom "b"] True (Just "*") Nothing
+          row2 = MathRow (at 2) "&= c" [MathSeq [], MathAtom "c"] False Nothing Nothing
+          mb = MathBlockBody "\\begin{align} ... \\end{align}" "align" [row1, row2]
+       in only (horizontal (bookOf [Block (at 0) Nothing Nothing (MathBlock mb)]))
+            @?= "\\vec{x} &= a + b (*)\n&= c\n"
   ]
 
 textOutputTests :: TestTree

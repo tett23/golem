@@ -28,6 +28,7 @@ packages:
   modules/golem-length
   modules/golem-lint
   modules/golem-markdown
+  modules/golem-math
   modules/golem-numerals
   modules/golem-parser
   modules/golem-pdf

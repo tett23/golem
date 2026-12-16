@@ -1,3 +1,4 @@
+@import functions/logo.emet { tex, latex }
 @set characters = 32
 @set lines = 29
 
@@ -285,21 +286,21 @@ InDesign で当たり前にしていることのうち、今の Golem にでき�
 @label preface-tex
 ## TeX との違い
 
-テキストとコマンドで組版をするなら、TeX（とその上の LaTeX）があります。
+テキストとコマンドで組版をするなら、[tex]（とその上の [latex]）があります。
 それでも Golem を選ぶ理由を、確かめられる事実に限って挙げます。
 
 一つ目は、誤りの報告です。
-TeX は文字列を置き換えるマクロの上に組み立てられているので、マクロを展開した後の誤りが、原稿のどこに当たるのかを失いやすい仕組みです[note: 仕様書の「解決する問題」の節。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
+[tex] は文字列を置き換えるマクロの上に組み立てられているので、マクロを展開した後の誤りが、原稿のどこに当たるのかを失いやすい仕組みです[note: 仕様書の「解決する問題」の節。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
 Golem にはテキストを置き換えるマクロがなく、誤りの位置は常に原稿の位置です。
 原稿や設定に誤りがあれば、Golem はファイルの名前と行、それに [code: G02015] のような番号を添えて、日本語で知らせます。
 番号ごとの説明は、[code: golem explain] のコマンドと、付録E で引けます。
 
 二つ目は、日本語の組版です。
 禁則、ルビ、圏点、縦中横、縦組み、約物の空きを決めるアキ量のセットは、Web の規格を定める団体 W3C がまとめた「日本語組版処理の要件」（JLReq）[cite jlreq]に従って組みます[note: 仕様書の「仕様が不明瞭な場合」の節。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
-どれも Golem に初めから入っていて、TeX のように、追加の部品（パッケージ）を選んで組み合わせる必要はありません。
+どれも Golem に初めから入っていて、[tex] のように、追加の部品（パッケージ）を選んで組み合わせる必要はありません。
 
 三つ目は、体裁の書き方です。
-TeX では体裁をマクロ（プログラム）で書きますが、Golem では [code: style.toml] にデータとして書きます。
+[tex] では体裁をマクロ（プログラム）で書きますが、Golem では [code: style.toml] にデータとして書きます。
 値を並べるだけで、プログラムを書く必要はありません。
 
 四つ目は、ページの参照です。
@@ -310,9 +311,9 @@ TeX では体裁をマクロ（プログラム）で書きますが、Golem で�
 Golem には、LSP（Language Server Protocol）という、テキストエディタとほかのプログラムがやりとりするための共通の規格で、エディタとやりとりする機能が入っています。
 対応したエディタなら、書いている途中の原稿の誤りの表示や、入力の補完ができます（第[ref-number editor]章）。
 
-逆に、TeX にあって Golem にないものもあります。
+逆に、[tex] にあって Golem にないものもあります。
 数式の組版は、今の Golem にはありません（今後の予定は付録H）[note: 仕様書の「意図的に採用しなかったもの」の節。数式は画像にして図版として入れます。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
-また、TeX には四十年を超える歴史と、多くの人が作ってきたパッケージの蓄積があります。
+また、[tex] には四十年を超える歴史と、多くの人が作ってきたパッケージの蓄積があります。
 Golem は生まれたばかりで、そうした蓄積はありません。
 
 @nonumber
