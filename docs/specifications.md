@@ -13461,24 +13461,25 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 `composition` の値は、`style.toml` に書いた値か、省いたときの既定値であり、どちらなのかは区別しない。
 値を書いたときの終了コードは 0 である。
 
-`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
+`--schema 2` は、名前付きの禁則の集合と、本と段落スタイルごとの選択と、選択から解決した追加と除去を加えた版 2 の JSON を出す（[root ADR 0675](adr/0675-custom-kinsoku.md)、[root ADR 0707](adr/0707-fix-the-kinsoku-snapshot-contract.md)）。
 `--schema` を省くか `--schema 1` とすると、上の版 1 のままである。
-版 2 のキーの順は `schema`、`revision`、`project`、`composition`、`sets`、`paragraphs` である。
+版 2 のキーの順は `schema`、`revision`、`project`、`composition`（`kinsoku`、`hangingPunctuation`、`kinsokuSet`、`effective`）、`sets`、`paragraphs`（`choice`、`effective`）である。
+同じ入力からは常に同じバイト列を出力する。
 
 ```json
 {"schema":2,"revision":null,"project":"/path/to/project","composition":{"kinsoku":"strict","hangingPunctuation":false,"kinsokuSet":{"kind":"named","name":"book"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"sets":{"book":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}},"paragraphs":{"body":{"choice":{"kind":"inherit"},"effective":{"start-add":["★"],"start-remove":["ー"],"end-add":["※"],"end-remove":[]}}}}
 ```
 
 - `revision`：`--snapshot-stdin` で読んだ版の番号であり、無いときは `null` である。
-- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` である。
+- `composition.kinsokuSet`：本の選択である。書かないときは `{"kind":"inherit"}`、`"none"` は `{"kind":"none"}`、名前は `{"kind":"named","name":<名前>}` であり、ほかのキーは持たない。段落の `choice` も同じ形で表す。
 - `composition.effective`：本の選択から解決した集合である。選択が無いか `none` なら、四つの配列がどれも空である。
 - `sets`：定義した集合を、名前の UTF-8 の順に並べる。
 - `paragraphs`：組み込みのものを含む段落スタイルを名前の UTF-8 の順に並べ、`based-on` を継承した後の選択（`choice`）と、解決した集合（`effective`）を持つ。
 
 集合の四つの配列は、重複を除き、UTF-8 の順に並べる。
 
-`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)）。
-版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして終了コード 2 で終える。
+`--snapshot-stdin` は、エディタがまだ保存していないファイルを標準入力から読み、ディスクのファイルの代わりに使う（[root ADR 0675](adr/0675-custom-kinsoku.md)、[root ADR 0707](adr/0707-fix-the-kinsoku-snapshot-contract.md)）。
+版 2 とだけ使え、`--schema 2` の無いときは使い方の誤りとして理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 2 で終える。
 標準入力は UTF-8 の JSON のオブジェクトで、版を表す 0 以上の整数 `revision` と、プロジェクトからの相対パスから全文への表 `files` を持つ。
 
 ```json
@@ -13488,7 +13489,7 @@ diagnostics は、ほかのコマンドと同じく人が読む形で標準エ�
 `files` のパスは、字面の上で `.` と `..` を打ち消してから比べる。
 絶対パス、プロジェクトの外に出るパス、打ち消した後に同じになるパスの重なりは拒む。
 表にあるファイルは表の全文を使い、表に無いファイルだけをディスクから読む。
-JSON として読めないか形が違う入力と拒んだパスは、理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
+JSON として読めないか形が違う入力と拒んだパスは、diagnostic のコードを付けない理由を標準エラー出力に一行で書き、標準出力には何も書かず、終了コード 1 で終える。
 出力の `revision` は、入力の `revision` をそのまま返す。
 
 `style.toml` の誤りは、値を出さずに終わらせる。
