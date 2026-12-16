@@ -1313,6 +1313,24 @@ jobs:
           name: visual-diff
           path: ${{ runner.temp }}/visual-diff
 
+  # The static libraries of tett23/emet for the native target and for
+  # wasm32-wasip1, built from the commits, the SHA-256 of the archives and
+  # the version of Rust that scripts/fetch-emet.sh pins, by the tests of
+  # the script (root ADR 0659 A2). The built packages are not cached: no
+  # cache holds an unpacked tree of third_party/ (docs/adr/0243, I6).
+  emet:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests of fetch-emet.sh (root ADR 0659 A2)
+        timeout-minutes: 30
+        run: sh scripts/test-fetch-emet.sh
+
   release-scripts:
     needs: changes
     if: needs.changes.outputs.build == 'true'
@@ -1747,7 +1765,7 @@ jobs:
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
