@@ -262,7 +262,8 @@ genTopBlock =
                     [ pure NoBreak,
                       NoBreakLines . fromIntegral <$> Gen.int (Range.linear 0 8),
                       NeedLines <$> Gen.int (Range.linear 1 40),
-                      AdjustLines <$> Gen.filter (/= 0) (Gen.int (Range.linear (-5) 5))
+                      AdjustLines <$> Gen.filter (/= 0) (Gen.int (Range.linear (-5) 5)),
+                      ColumnSwitch <$> Gen.maybe (Gen.element ["body", "wide", "a"])
                     ]
               )
       ),

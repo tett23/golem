@@ -82,6 +82,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
             <> case c of
               NeedLines n | n < 1 -> ["@need-lines の行数は 1 以上です"]
               AdjustLines 0 -> ["@page-lines の増減は 0 でない整数です"]
+              ColumnSwitch (Just name) | not (frameName name) -> ["段組みの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name]
               _ -> []
         -- blank lines likewise, at least one (docs/adr ADR 0046)
         BlankLines n ->

@@ -181,8 +181,16 @@ data FlowAt position
     FBoxed {fbId :: !Int, fbBefore :: !position, fbAfter :: !position, fbBody :: ![FlowAt position]}
   | -- | the start of the index in its own columns (docs/adr ADR 0025)
     FSwitchColumns !(ColumnSetAt position)
-  | -- | the end of the index: the next page, in the columns of the page
+  | {- | the end of the index: the next page, in the set of columns before
+    the index, that of the page or of the last 'FSetColumns' (root ADR 0717)
+    -}
     FRestoreColumns
+  | {- | what follows in another set of columns, up to the next one (root
+    ADR 0717): as 'FSwitchColumns', after the lines used on a page of
+    one column (the 'Bool', which what comes before it keeps with what
+    follows it) or on the next page otherwise
+    -}
+    FSetColumns !Bool !(ColumnSetAt position)
   | -- | no page or column break between the flows around (docs/adr ADR 0030)
     FNoBreak !SrcSpan
   | FNoBreakLines !SrcSpan !Int

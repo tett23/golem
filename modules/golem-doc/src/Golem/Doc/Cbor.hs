@@ -139,6 +139,8 @@ pageControlT = \case
   NoBreakLines n -> TList [int (3 :: Int), int n]
   NeedLines n -> TList [int (1 :: Int), int n]
   AdjustLines n -> TList [int (2 :: Int), int n]
+  -- the set of columns from here on (root ADR 0717)
+  ColumnSwitch name -> TList (int (4 :: Int) : maybe [] (pure . text) name)
 
 {- | A table (docs/adr/0262); the name of its table style is an eighth
 field, written only when it has one (root ADR 0526).
@@ -489,6 +491,8 @@ termPageControl t =
     [k, n] | Right 3 <- asIntI k -> NoBreakLines <$> asNatural n
     [k, n] | Right 1 <- asIntI k -> NeedLines <$> asIntI n
     [k, n] | Right 2 <- asIntI k -> AdjustLines <$> asIntI n
+    [k] | Right 4 <- asIntI k -> Right (ColumnSwitch Nothing)
+    [k, name] | Right 4 <- asIntI k -> ColumnSwitch . Just <$> asText name
     _ -> bad "改ページの制御"
 
 termTable :: Term -> D Table

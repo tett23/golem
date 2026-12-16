@@ -6,11 +6,10 @@ writing-mode = "horizontal"
 
 [page.grid]
 font-size = "10pt"
-characters = 24
+characters = 50
 lines = 44
 line-pitch = "15pt"
-columns = 2
-column-gap = "2zw"
+columns = 1
 position = { top = "20mm", gutter = "20mm" }
 
 [fonts.body]
@@ -28,12 +27,39 @@ latin-license = "fonts/LICENSE-SourceSans3.md"
 [headings.1]
 font = "heading"
 size = "16pt"
+paragraph-style = "title"
 [headings.2]
 font = "heading"
 size = "12pt"
 
 [paragraph-styles.body]
 first-line-indent = "1zw"
+
+# The title, the subtitle, the author and the abstract are set in one
+# column across the type area; the body in the two columns of body
+# (root ADR 0717).
+[paragraph-styles.title]
+align = "center"
+
+[paragraph-styles.subtitle]
+font = "heading"
+align = "center"
+space-after = 1
+
+[paragraph-styles.author]
+align = "center"
+space-after = 1
+
+[paragraph-styles.abstract]
+size = "9pt"
+indent = "4zw"
+end-indent = "4zw"
+first-line-indent = "1zw"
+space-after = 1
+
+[column-sets.body]
+columns = 2
+column-gap = "2zw"
 
 [masters.body]
 folio = { position = "bottom-outside", format = "{n}" }
