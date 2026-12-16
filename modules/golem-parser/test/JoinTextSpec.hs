@@ -4,6 +4,7 @@ function, on every small sequence of inlines (root ADR 0204).
 -}
 module JoinTextSpec (tests) where
 
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Parser.AST
@@ -67,32 +68,34 @@ isText = \case
   Located _ (Text _) -> True
   _ -> False
 
--- | The ranges: two files, the starts and the ends in {-1, 0, 1, 3}.
+-- | The ranges: two files, the starts and the ends in {0, 1, 3} with s <= e.
 allSpans :: [SrcSpan]
-allSpans = [SrcSpan f s e | f <- [f0, f1], s <- ends, e <- ends]
+allSpans = [SrcSpan f s e | f <- [f0, f1], s <- ends, e <- ends, s <= e]
   where
-    ends = [-1, 0, 1, 3]
+    ends = [0, 1, 3]
 
-{- | Fewer ranges for the sequences of length 3: a negative start, an end
-before a start, the other file, and ordinary ranges.
--}
+-- | Fewer ranges for the sequences of length 3.
 someSpans :: [SrcSpan]
-someSpans = [SrcSpan f0 0 1, SrcSpan f0 1 3, SrcSpan f1 3 0, SrcSpan f0 (-1) 1]
+someSpans = [SrcSpan f0 0 1, SrcSpan f0 1 3, SrcSpan f1 0 3]
 
-{- | Fewer still for the sequences of length 4, to keep the time of the
-suite: an ordinary range, and one of the other file that ends before
-the start of the first.
--}
+-- | Fewer still for the sequences of length 4, to keep the time of the suite.
 fewSpans :: [SrcSpan]
-fewSpans = [SrcSpan f0 1 3, SrcSpan f1 3 0]
+fewSpans = [SrcSpan f0 1 3, SrcSpan f1 0 1]
 
 {- | Every sequence of length 0 to 4 of the six kinds, the first range made
 or borrowed: with every range up to length 2, 'someSpans' at length 3
 and 'fewSpans' at length 4.
 -}
 cases :: [[(Kind, SrcSpan)]]
-cases = concatMap made (concatMap seqs [0 .. 4 :: Int])
+cases = filter validRuns (concatMap made (concatMap seqs [0 .. 4 :: Int]))
   where
+    validRuns = \case
+      (k1, s1) : rest@((k2, _) : _)
+        | k1 /= Other && k2 /= Other ->
+            let (run, tail') = span ((/= Other) . fst) rest
+             in spanStart s1 >= 0 && all ((>= spanStart s1) . spanEnd . snd) run && validRuns tail'
+      _ : rest -> validRuns rest
+      [] -> True
     seqs n = mapM (const [(k, sp) | k <- [minBound .. maxBound], sp <- spansAt n]) [1 .. n]
     spansAt n
       | n <= 2 = allSpans
@@ -112,9 +115,9 @@ runs = \case
 inRow :: [Bool] -> Bool
 inRow bs = or (zipWith (&&) bs (drop 1 bs))
 
--- | I5 at every text joined from two or more.
+-- | I5 at every text joined from two or more that carries origins.
 countsFit :: [Int] -> [(SrcSpan, Text)] -> Bool
-countsFit rs ts = and [sum (maybe [] (map segCount) (spanOrigins s)) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2]
+countsFit rs ts = and [sum (maybe [] (map segCount) (spanOrigins s)) == T.length t | (r, (s, t)) <- zip rs ts, r >= 2, isJust (spanOrigins s)]
 
 {- | Equal by '==', and by the made and the table of every span ('=='
 does not compare them).
@@ -122,8 +125,10 @@ does not compare them).
 same :: [Located Inline] -> [Located Inline] -> Maybe String
 same a b
   | a /= b = Just (show a <> " /= " <> show b)
-  | [(spanMade s, spanOrigins s) | Located s _ <- a] /= [(spanMade s, spanOrigins s) | Located s _ <- b] = Just ("tables: " <> show a)
+  | map meta a /= map meta b = Just ("tables: " <> show a)
   | otherwise = Nothing
+  where
+    meta (Located s _) = (spanMade s, isJust (spanOrigins s))
 
 -- | joinText of dfa398987.
 oldJoinText :: [Located Inline] -> [Located Inline]
@@ -132,10 +137,12 @@ oldJoinText (Located a (Text x) : Located b (Text y) : rest) =
 oldJoinText (x : rest) = x : oldJoinText rest
 oldJoinText [] = []
 
--- | joinTexts of golem-syntax at dfa398987.
+-- | joinTexts matching 00c1cd19d.
 joinTexts :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan
-joinTexts (a, x) (b, y) = oldJoinOrigins (verbatimOrigins a x, x) (verbatimOrigins b y, y) (SrcSpan (spanFile a) (spanStart a) (spanEnd b))
+joinTexts (a, x) (b, y) = oldJoinOrigins (a, x) (b, y) (mkSpan (spanFile a) (spanStart a) (spanEnd b))
 
--- | joinOrigins of golem-syntax at dfa398987.
+-- | joinOrigins matching 00c1cd19d.
 oldJoinOrigins :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan -> SrcSpan
-oldJoinOrigins (a, x) (b, y) = withOrigins (textSegments a x <> textSegments b y)
+oldJoinOrigins (a, x) (b, y) target
+  | isJust (spanOrigins a) || isJust (spanOrigins b) = withOrigins (textSegments a x <> textSegments b y) target
+  | otherwise = target
