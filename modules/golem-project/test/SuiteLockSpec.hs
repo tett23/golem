@@ -1,5 +1,6 @@
--- | Suite lock (root ADR 0665): canonical ordering, source tree hashing,
--- missing tools, artifact hash verification, ABI check, and verification-sha256.
+{- | Suite lock (root ADR 0665): canonical ordering, source tree hashing,
+missing tools, artifact hash verification, ABI check, and verification-sha256.
+-}
 module SuiteLockSpec (tests) where
 
 import Data.Map.Strict qualified as Map
