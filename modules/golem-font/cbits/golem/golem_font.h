@@ -106,4 +106,16 @@ int golem_font_set_coords(golem_font *f, const int32_t *coords, int n);
 /* The coordinates as the shaping (0), the metrics (1) or the subset (2)
    holds them, as floats: the first max to out; returns their number. */
 int golem_font_coords_for(golem_font *f, int use, float *out, int max);
+/* OpenType MATH table queries through sofel_math_* in font units (root ADR 0640). */
+int golem_font_math_has(golem_font *f);
+int32_t golem_font_math_constant(golem_font *f, uint32_t index);
+int32_t golem_font_math_italics(golem_font *f, uint32_t gid);
+int32_t golem_font_math_top_accent(golem_font *f, uint32_t gid);
+int golem_font_math_extended(golem_font *f, uint32_t gid);
+int32_t golem_font_math_kern(golem_font *f, uint32_t gid, int32_t corner, int32_t height);
+int32_t golem_font_math_min_overlap(golem_font *f, int32_t vertical);
+int golem_font_math_variants(golem_font *f, uint32_t gid, int32_t vertical, uint32_t *glyphs,
+                             int32_t *advances, int cap);
+int golem_font_math_assembly(golem_font *f, uint32_t gid, int32_t vertical, uint32_t *glyphs,
+                             int32_t *out4, int cap, int32_t *ic);
 #endif

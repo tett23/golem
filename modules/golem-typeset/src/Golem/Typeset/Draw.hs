@@ -69,6 +69,7 @@ import Golem.Length
   ( Sp (..),
     zwToSp,
   )
+import Golem.Math.Layout qualified as ML
 import Golem.Numerals.Format (Unwritable (..), formatNumberIn)
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
@@ -100,6 +101,7 @@ import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..), GalleyOverlay (..), GalleyTicket (..), galleyMarks)
 import Golem.Typeset.GlyphRuns (glyphRuns)
+import Golem.Typeset.Math (inlineMathBox, mathFontOf, mathSourceText)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
@@ -1407,6 +1409,44 @@ featureWarnings inp fonts pages =
 ref :: Int -> Bool -> P.FontRef
 ref ix v = P.FontRef (2 * ix + (if v then 1 else 0))
 
+-- | Marks and glyph uses of an inline math piece or display row (root ADR 0640, root ADR 0643).
+inlineMathAt :: DrawEnv -> Look -> Bool -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart, Rect)])
+inlineMathAt env look vertical (ox, oy) src = case mathFontOf fonts (lkFace look) of
+  Nothing -> ([], [])
+  Just mf ->
+    let box = inlineMathBox mf src
+        size = lkSize look
+        w = toSp size (ML.bW box)
+        h = toSp size (ML.bH box)
+        d = toSp size (ML.bD box)
+        shift = lkBaselineShift look
+        baselineX = ox + shift - Sp (unSp (size * 3) `div` 10)
+        (marks, uses) = mathMarks fonts size (if vertical then (0, d) else (ox, oy + shift)) box
+        missingUses =
+          [ (ref (ML.mfFace mf) False, 0, T.singleton c, ClusterWhole, Rect ox oy size size)
+          | c <- ML.missingChars box
+          ]
+        placed
+          | vertical = [P.Turned P.TurnedRight (Rect (baselineX - d) (oy - w) (h + d) w) marks]
+          | otherwise = marks
+        alt = mathSourceText src
+     in (if T.null alt then placed else [P.ActualText alt placed], uses <> missingUses)
+  where
+    fonts = deFonts env
+
+mathMarks :: LoadedFonts -> Sp -> (Sp, Sp) -> ML.Box -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart, Rect)])
+mathMarks fonts size (ox, oy) box =
+  let at = toSp size
+      mark = \case
+        ML.IGlyph x y s face g -> Just (P.GlyphRun (ref face False) (at s) [(lfCode fonts face g, ox + at x, oy + at y)])
+        ML.IRule x y w h -> Just (P.Rule (Rect (ox + at x) (oy + at y) (at w) (at h)))
+        ML.IMissing _ -> Nothing
+      uses =
+        [ (ref face False, g, "", ClusterWhole, Rect (ox + at x) (oy + at y) (at s) (at s))
+        | ML.IGlyph x y s face g <- ML.bItems box
+        ]
+   in (mapMaybe mark (ML.bItems box), uses)
+
 toSp :: Sp -> Rational -> Sp
 toSp = zwToSp
 
@@ -2460,6 +2500,8 @@ drawLineAt env (x0, y0) sl =
                 KindTcy | vertical -> whole (joined (usesOf (whoOf V.PartBase c) look (tcyAt env look (origin (off + bcPadStart c)) (bcText c))))
                 -- the run of a box of a regex style, fitted to its box along the line (root ADR 0661)
                 KindFit -> whole (joined (usesOf (whoOf V.PartBase c) look (fitAt env look vertical (origin off) (bcText c))))
+                -- a piece of inline math or a row of a display formula (root ADR 0640)
+                KindMath -> whole (usesOf (whoOf V.PartBase c) look (inlineMathAt env look vertical (origin off) (bcText c)))
                 -- the empty box of an [aki] draws nothing (golem-layout ADR 0012)
                 KindAki -> ([], [])
                 KindKern -> ([], [])

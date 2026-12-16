@@ -18,6 +18,8 @@ module Golem.Math.Syntax
     parseStyleMacros,
     nodesToMathExpr,
     nodeToMathExpr,
+    mathExprToNodes,
+    mathExprToTex,
   )
 where
 
@@ -1109,3 +1111,109 @@ nodeToMathExpr = \case
       MAligned -> "aligned"
       MGathered -> "gathered"
       MArray -> "array"
+
+-- | Convert a semantic IR 'MathExpr' back to layout 'Node's (root ADR 0640).
+mathExprToNodes :: MathExpr -> [Node]
+mathExprToNodes = \case
+  MathSeq xs -> concatMap mathExprToNodes xs
+  other -> [mathExprToNode other]
+
+mathExprToNode :: MathExpr -> Node
+mathExprToNode = \case
+  MathAtom t -> textToNode Ord t
+  MathSeq xs -> NGroup (concatMap mathExprToNodes xs)
+  MathScript b sup sub ->
+    NScripts (mathExprToNode b) (mathExprToNodes <$> sup) (mathExprToNodes <$> sub)
+  MathMatrix envNm rows ->
+    NMatrix (parseMatrixKind envNm) (map (map mathExprToNodes) rows)
+  MathOp tag args -> case (tag, args) of
+    ("mn", [MathAtom t]) -> textToNode Ord t
+    ("mo", [MathAtom t]) -> textToNode (maybe Ord fst (T.uncons t >>= operatorClass . fst)) t
+    ("frac", [a, b]) -> NFrac FracRule Nothing (mathExprToNodes a) (mathExprToNodes b)
+    ("dfrac", [a, b]) -> NFrac FracRule (Just SDisplay) (mathExprToNodes a) (mathExprToNodes b)
+    ("tfrac", [a, b]) -> NFrac FracRule (Just SText) (mathExprToNodes a) (mathExprToNodes b)
+    ("frac-norule", [a, b]) -> NFrac FracNoRule Nothing (mathExprToNodes a) (mathExprToNodes b)
+    ("dfrac-norule", [a, b]) -> NFrac FracNoRule (Just SDisplay) (mathExprToNodes a) (mathExprToNodes b)
+    ("tfrac-norule", [a, b]) -> NFrac FracNoRule (Just SText) (mathExprToNodes a) (mathExprToNodes b)
+    ("sqrt", [b]) -> NSqrt Nothing (mathExprToNodes b)
+    ("mroot", [b, i]) -> NSqrt (Just (mathExprToNodes i)) (mathExprToNodes b)
+    ("leftright", [MathAtom l, b, MathAtom r]) ->
+      NLeftRight (fst <$> T.uncons l) (mathExprToNodes b) (fst <$> T.uncons r)
+    ("middle", [MathAtom d]) -> NMiddle (fst <$> T.uncons d)
+    ("big", [MathAtom d]) -> NBig 1 Ord (fst <$> T.uncons d)
+    ("bigop", [MathAtom c]) -> NBigOp (maybe '\x2211' fst (T.uncons c)) False Nothing
+    ("op", [MathAtom t]) -> NOpName t False Nothing
+    ("mtext", [MathAtom t]) -> NText t
+    ("mover-accent", [b, MathAtom c]) -> NAccent (maybe '^' fst (T.uncons c)) False (mathExprToNodes b)
+    ("overline", [b]) -> NOverline (mathExprToNodes b)
+    ("underline", [b]) -> NUnderline (mathExprToNodes b)
+    ("mphantom", [b]) -> NPhantom True True (mathExprToNodes b)
+    ("munderover", [b, lo, up]) -> NOver Op (mathExprToNodes b) (Just (mathExprToNodes up)) (Just (mathExprToNodes lo))
+    ("mover", [b, up]) -> NOver Op (mathExprToNodes b) (Just (mathExprToNodes up)) Nothing
+    ("munder", [b, lo]) -> NOver Op (mathExprToNodes b) Nothing (Just (mathExprToNodes lo))
+    ("merror", [MathAtom t]) -> NError (T.dropWhile (== '\\') t)
+    _ -> NGroup (concatMap mathExprToNodes args)
+  where
+    textToNode cls t = case T.uncons t of
+      Just (c, rest) | T.null rest -> NChar VNormal c cls
+      _ -> NGroup [NChar VNormal c cls | c <- T.unpack t]
+    operatorClass c
+      | c `elem` ['=', '<', '>', '\x2264', '\x2265', '\x2260', '\x2248', '\x223c', '\x2261', '\x2192', '\x2190', '\x2194', '\x21d2', '\x21d0', '\x21d4', '\x2208', '\x2209', '\x2282', '\x2286', '\x2283', '\x2287', '\x22a2', '\x22a8', '\x21a6'] = Just (Rel, c)
+      | c `elem` ['+', '-', '*', '\x00d7', '\x00f7', '\x00b1', '\x2213', '\x22c5', '\x2218', '\x2295', '\x2297', '\x222a', '\x2229', '\x2227', '\x2228'] = Just (Bin, c)
+      | c `elem` ['(', '[', '{', '\x27e8', '\x230a', '\x2308'] = Just (Open, c)
+      | c `elem` [')', ']', '}', '\x27e9', '\x230b', '\x2309'] = Just (Close, c)
+      | c `elem` [',', ';', ':'] = Just (Punct, c)
+      | otherwise = Just (Ord, c)
+    parseMatrixKind = \case
+      "pmatrix" -> MParen
+      "bmatrix" -> MBracket
+      "Bmatrix" -> MBrace
+      "vmatrix" -> MVert
+      "Vmatrix" -> MDoubleVert
+      "smallmatrix" -> MSmall
+      "cases" -> MCases
+      "aligned" -> MAligned
+      "gathered" -> MGathered
+      "array" -> MArray
+      _ -> MPlain
+
+-- | Render an expanded semantic IR 'MathExpr' back to TeX string for ActualText and alttext (root ADR 0643).
+mathExprToTex :: MathExpr -> Text
+mathExprToTex = \case
+  MathAtom t -> t
+  MathSeq xs -> T.intercalate " " (filter (not . T.null) (map mathExprToTex xs))
+  MathScript b sup sub ->
+    mathExprToTex b
+      <> maybe "" (\s -> "^{" <> mathExprToTex s <> "}") sup
+      <> maybe "" (\s -> "_{" <> mathExprToTex s <> "}") sub
+  MathMatrix envNm rows ->
+    "\\begin{"
+      <> envNm
+      <> "} "
+      <> T.intercalate " \\\\ " [T.intercalate " & " (map mathExprToTex r) | r <- rows]
+      <> " \\end{"
+      <> envNm
+      <> "}"
+  MathOp tag args -> case (tag, args) of
+    ("mn", [MathAtom t]) -> t
+    ("mo", [MathAtom t]) -> t
+    ("frac", [a, b]) -> "\\frac{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
+    ("dfrac", [a, b]) -> "\\dfrac{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
+    ("tfrac", [a, b]) -> "\\tfrac{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
+    ("frac-norule", [a, b]) -> "\\binom{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
+    ("dfrac-norule", [a, b]) -> "\\dbinom{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
+    ("tfrac-norule", [a, b]) -> "\\tbinom{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
+    ("sqrt", [b]) -> "\\sqrt{" <> mathExprToTex b <> "}"
+    ("mroot", [b, i]) -> "\\sqrt[" <> mathExprToTex i <> "]{" <> mathExprToTex b <> "}"
+    ("leftright", [MathAtom l, b, MathAtom r]) ->
+      "\\left" <> (if T.null l then "." else l) <> " " <> mathExprToTex b <> " \\right" <> (if T.null r then "." else r)
+    ("middle", [MathAtom d]) -> "\\middle" <> (if T.null d then "." else d)
+    ("big", [MathAtom d]) -> "\\big" <> d
+    ("bigop", [MathAtom c]) -> c
+    ("op", [MathAtom t]) -> "\\operatorname{" <> t <> "}"
+    ("mtext", [MathAtom t]) -> "\\text{" <> t <> "}"
+    ("overline", [b]) -> "\\overline{" <> mathExprToTex b <> "}"
+    ("underline", [b]) -> "\\underline{" <> mathExprToTex b <> "}"
+    ("mphantom", [b]) -> "\\phantom{" <> mathExprToTex b <> "}"
+    ("merror", [MathAtom t]) -> t
+    _ -> T.intercalate " " (map mathExprToTex args)

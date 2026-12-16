@@ -315,8 +315,8 @@ tests =
         ws <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n@style \n本文。\n\n[style \n"
         let src = textOf ws "b.gm"
             found = completions ws "b.gm"
-        map cmpLabel (found (offsetIn src "@style " 7)) @?= ["body", "caption", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
-        map cmpKind (found (offsetIn src "@style " 7)) @?= replicate 12 CkParaStyle
+        map cmpLabel (found (offsetIn src "@style " 7)) @?= ["body", "caption", "display-math", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
+        map cmpKind (found (offsetIn src "@style " 7)) @?= replicate 13 CkParaStyle
         map cmpLabel (found (offsetIn src "[style " 7)) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "theorem-name", "toc-page-number", "url"],
       testCase "root ADR 0438 I11: every name of [frames] is completed after @frame" $
         withFrameProject frameStyle "前。\n\n@frame \n" $ \ws -> do

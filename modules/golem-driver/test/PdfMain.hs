@@ -17,6 +17,7 @@ import KaomojiAaEmojiSpec (kaomojiAaEmojiTests)
 import KunojiSpec (kunojiTests)
 import LatinWordFontSpec (latinWordFontTests)
 import LinkSpec (linkTests)
+import MathPdfSpec (mathPdfTests)
 import NestedKagiSpec (nestedKagiTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
@@ -108,5 +109,6 @@ tests =
       galleySnapshotTests,
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
-      FontInstanceSpec.tests
+      FontInstanceSpec.tests,
+      mathPdfTests
     ]

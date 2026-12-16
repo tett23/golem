@@ -162,6 +162,7 @@ noticeCodes =
       "G07171", -- a table broken where no break keeps keep-first-rows and keep-last-rows (root ADR 0646)
       "G08008", -- code in the body role without [fonts.code] (golem-driver ADR 0017)
       "G08139", -- a cluster with U+FE0E drawn in colour, its font without the text glyph (root ADR 0638)
+      "G08803", -- inline math taller or deeper than the line pitch (root ADR 0640)
       "E02109" -- a binding of where of .emet that nothing uses (docs/adr/0160)
     ]
 

@@ -1,6 +1,6 @@
 # ADR 0640: 数式の組み方
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

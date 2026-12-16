@@ -13918,6 +13918,16 @@ ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) �
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
 
+PDF の数式組版では、数式用フォントを `[fonts.math]` の `latin` に指定し、その OpenType `MATH` テーブルを使って分数、根号、上下添字、大型演算子、伸縮括弧、アクセント、行列を組む（[root ADR 0640](adr/0640-math-layout.md)）。
+`\text{...}` は周囲のテキストと同じフォントロールで組む。
+PDF に数式があるのに `[fonts.math]` がない場合は G08800、OpenType `MATH` テーブルがない場合は G08801 のエラーを出す。
+HTML、EPUB、プレーンテキストのみを出力する場合はこれらのエラーを出さない。
+
+数式のアトム種別（Ord、Op、Bin、Rel、Open、Close、Punct、Inner）間のスペースは TeXbook 第 18 章の表（thin 3/18 em、med 4/18 em、thick 5/18 em、スクリプト時は med と thick を省略）に従う。
+インライン数式では二項演算子と関係演算子の後に行分割の候補を置き、縦書き本文中のインライン数式は 90 度時計回りに回転して配置する。
+ディスプレイ数式には組み込みの段落スタイル `display-math`（`body` を継承せず、`space-before`、`space-after`、`space-between`、`align`、`size` の 5 キーのみ対応、既定値 `align = "center"`）を適用し、未対応キーや `align = "justified"` と `"distributed"` には G08804 を出す。
+行幅超過には G08802（警告）、行送りを超えるインライン数式には G08803（notice）、不足グリフには G08100（エラー）を出す。
+
 コードの行は `[text, number, diff-mark, highlight, callouts, span]` であり、`span` は行の本文の原稿の範囲か null である（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）。
 範囲は、差分の印の後から、注釈の印を外す前の行の終わりまでとする。
 `@listing` の行と、Emet の関数が作ったコードの行は null を持つ。
