@@ -331,12 +331,13 @@ import "functions/numbers.emet"
 関数は [code: Inlines -> Blocks -> Blocks] の型で、同じ行の散文と後の本体を別々に受け取ります。
 
 ```
-pub block "titled-box" titledBox :: Inlines -> Blocks -> Blocks
-titledBox title body = [Block.paragraph title] ++ body
+pub block box :: Inlines -> Blocks -> Blocks
+box title body =
+  [Block.paragraph title] ++ body
 ```
 
 ```
-@book.titled-box: [strong: 注意] の見出し
+@book.box: [strong: 注意] の見出し
   この段落は、見出しの下の本体です。
 ```
 
