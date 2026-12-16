@@ -321,7 +321,7 @@ roundCorners r segs0 = concatMap sub' (splitSub segs0)
       other -> other
     isLine = \case SLine _ -> True; _ -> False
     isClose = \case SClose -> True; _ -> False
-    closedLines rest = all (\s -> isLine s || isClose s) rest
+    closedLines = all (\s -> isLine s || isClose s)
     rounded closed pts
       | length pts < 3 && not closed = SMove (head' pts) : map SLine (drop 1 pts)
       | otherwise =

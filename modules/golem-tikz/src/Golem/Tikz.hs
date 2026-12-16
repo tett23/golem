@@ -48,11 +48,13 @@ module Golem.Tikz
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 import Data.Char (isAlpha, isSpace)
+import Data.Either (fromRight)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (LocatedText (..))
@@ -482,7 +484,7 @@ applyKV env o (k, mv) = case k of
   "min distance" -> (\x -> o {oMinDist = x}) <$> dim v
   "max distance" -> (\x -> o {oMaxDist = Just x}) <$> dim v
   "accepting by double" -> pure o {oDouble = Just (fromMaybe white (oDouble o))}
-  "initial by arrow" -> pure o {oInitial = Just (maybe (180, "start", 3 * 0.43 * teFontSize env) id (oInitial o))}
+  "initial by arrow" -> pure o {oInitial = Just (fromMaybe (180, "start", 3 * 0.43 * teFontSize env) (oInitial o))}
   "initial text" -> pure o {oInitial = Just ((\(a, _, d) -> (a, unbrace v, d)) (initialOf o))}
   "initial distance" -> (\x -> o {oInitial = Just ((\(a, t, _) -> (a, t, x)) (initialOf o))}) <$> dim v
   "initial where" -> case lookup v whereAngles of
@@ -605,7 +607,7 @@ applyKV env o (k, mv) = case k of
       "none" -> Right CNone
       _ -> CCol <$> color t
     num t = fst <$> evalExpr Map.empty (unbrace t)
-    dim t = (\(x, u) -> if u then x else x) <$> evalExpr Map.empty (unbrace t)
+    dim t = fst <$> evalExpr Map.empty (unbrace t)
     dropBetween t = T.strip (fromMaybe t (T.stripSuffix ",between origins" t))
     tipName t = case parseArrows KTo ("-" <> t) of
       Just (_, [tp]) -> Right (tKind tp)
@@ -813,7 +815,7 @@ toFigureItems out clipSegs = \case
   DPath pa segs
     | not (null segs),
       isJust (paFill pa) || isJust (paStroke pa) ->
-        let ls = LineStyle (fst (paDash pa)) (snd (paDash pa)) (fromMaybe TikzCapButt (paCap pa)) (fromMaybe TikzJoinMiter (paJoin pa))
+        let ls = uncurry LineStyle (paDash pa) (fromMaybe TikzCapButt (paCap pa)) (fromMaybe TikzJoinMiter (paJoin pa))
             opacity = min (paFillA pa) (paStrokeA pa)
          in [PathItem (TikzPath (map convSeg segs) (paStroke pa) (paFill pa) (paWidth pa) ls opacity clipSegs)]
     | otherwise -> []
@@ -1018,7 +1020,7 @@ foreachBindings names fopts values = sequence (snd (mapAccumLE step [] (zip [0 :
           evaluated = foldM (\bs (src, t, ex) -> (\x -> bs <> [(t, showNum x)]) <$> evalNumber Map.empty (substAll bs (if src == t && ex == src then src else ex))) (base <> counts <> remembered) [(src, t, ex) | FEvaluate src t ex <- fopts]
           -- an evaluated variable of the same name replaces the value
           final = (\bs -> reverse (nubFirst (reverse bs))) <$> evaluated
-       in (either (const prev) id final, final)
+       in (fromRight prev final, final)
     nubFirst = foldr (\(k, x) acc -> (k, x) : filter ((/= k) . fst) acc) []
 
 -- | The body of an environment up to its matching end, and what follows it.
@@ -1276,7 +1278,7 @@ decorate _ kvs segs = case (pointsOf segs, name) of
       k : _ -> Just k
       [] -> Nothing
     val k d = fromMaybe d (lookup k [(a, b) | (a, Just b) <- kvs] >>= \t -> either (const Nothing) (Just . fst) (evalExpr Map.empty t))
-    amp = val "amplitude" (if name == Just "brace" then 2.5 else 2.5)
+    amp = val "amplitude" 2.5
     aspect = val "aspect" 0.5
     raise = val "raise" 0
     segLen = val "segment length" 10
@@ -1478,7 +1480,7 @@ buildPath env st0 opts src = do
         | otherwise -> Left ("TikZ のパスを読めません: " <> T.take 30 t)
     fst' (a, _) = a
     snd' (_, b) = b
-    orElse a b = maybe b Just a
+    orElse a b = a <|> b
     startsOp rest = case T.uncons rest of
       Just (c, _) -> not (isAlpha c)
       Nothing -> True
@@ -1808,7 +1810,7 @@ placeNode env st frame base spec cur piece = do
             "above right" -> 45
             "below left" -> 225
             "below right" -> 315
-            n -> either (const 90) id (evalNumber Map.empty n)
+            n -> fromRight 90 (evalNumber Map.empty n)
           at = add (borderAngle g angle) (scaleP (oLabelDist o) (dirOf angle))
           lspec = NodeSpec ([("every label", Nothing), ("anchor", Just (compassAnchor (angle + 180)))] <> parseKVs lo) Nothing Nothing (unbrace txt) False False
       (s', d) <- placeNode env s (Frame idM (cm, 0) (0, cm)) (nodeBase env o) lspec (Just at) Nothing
@@ -1961,7 +1963,7 @@ matrixCmd env st rest0 = do
             (zip [1 :: Int ..] row)
       )
       (zip [1 :: Int ..] rows)
-  let flat = concatMap (mapMaybe id) cells
+  let flat = concatMap catMaybes cells
       nCols = maximum (1 : map length rows)
       -- the cells line up by their pictures' bounding boxes: their background paths, without the outer sep
       colL j = maximum (0 : [ngL g - outerSep co - fst (ngC g) | ((_, j'), co, _, g, _) <- flat, j' == j])
@@ -1980,7 +1982,7 @@ matrixCmd env st rest0 = do
       -- the matrix's anchor (centre unless it says) at its point
       mgeom0 = NodeGeom centre ((maxX - minX) / 2) ((maxX - minX) / 2) ((maxY - minY) / 2) ((maxY - minY) / 2) ShRect 0
       padA = fromMaybe 0 (oInnerX o)
-      anchorOff = maybe centre id (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padA, ngR = ngR mgeom0 + padA, ngT = ngT mgeom0 + padA, ngB = ngB mgeom0 + padA} (fromMaybe "center" (oAnchor o)))
+      anchorOff = fromMaybe centre (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padA, ngR = ngR mgeom0 + padA, ngT = ngT mgeom0 + padA, ngB = ngB mgeom0 + padA} (fromMaybe "center" (oAnchor o)))
       shift = add (sub p anchorOff) (oNodeShift o)
       placed =
         [ (((i, j), co, nb, ctxt), moveGeom (add shift (xs !! (j - 1), ys !! (i - 1))) (g {ngC = sub (ngC g) (0, ngBase g), ngBase = 0}))
@@ -2022,7 +2024,7 @@ matrixCmd env st rest0 = do
 
 -- | A point in the canvas, and the node when the coordinate is a node's name.
 coordAt :: TikzEnv -> St -> Frame -> Text -> Either Text (P, Maybe NodeGeom)
-coordAt env st frame ct = coordAtVars env st frame Map.empty ct
+coordAt env st frame = coordAtVars env st frame Map.empty
 
 coordWithVars :: TikzEnv -> St -> Frame -> Map Text Double -> Text -> Either Text P
 coordWithVars env st frame vars ct = fst <$> coordAtVars env st frame vars ct
@@ -2072,7 +2074,7 @@ coordAtVars env st frame@(Frame fm _ _) vars ct0 =
 
 -- | A vector of a coordinate in the frame (its linear part only).
 vecOf :: TikzEnv -> Frame -> Text -> Either Text P
-vecOf _ frame ct = vecVars Map.empty frame ct
+vecOf _ = vecVars Map.empty
 
 vecVars :: Map Text Double -> Frame -> Text -> Either Text P
 vecVars vars (Frame fm xv yv) ct

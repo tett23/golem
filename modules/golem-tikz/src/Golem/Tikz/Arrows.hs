@@ -13,6 +13,7 @@ module Golem.Tikz.Arrows
 where
 
 import Data.Char (isSpace)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Tikz.Geometry
@@ -160,7 +161,7 @@ direction out of the path; the line width and the inner width of a double
 line (0 when single); how far to pull the line back.
 -}
 tipShapes :: Double -> Double -> P -> P -> [Tip] -> ([TipShape], Double)
-tipShapes lw inner end u tips = go end 0 tips
+tipShapes lw inner end u = go end 0
   where
     go _ back [] = ([], back)
     go at back (t : rest) =
@@ -175,18 +176,18 @@ tipShapes lw inner end u tips = go end 0 tips
       let sc = tScale t
           rev = tReversed t
        in case tKind t of
-            KTo -> cm at t (sc * maybe (1.6 + 2.2 * lw) id (tLength t)) rev
-            KCmTo -> cm at t (sc * maybe (6.2 * lw) id (tLength t)) rev
+            KTo -> cm at t (sc * fromMaybe (1.6 + 2.2 * lw) (tLength t)) rev
+            KCmTo -> cm at t (sc * fromMaybe (6.2 * lw) (tLength t)) rev
             KStealth ->
-              let l = sc * maybe (3 + 4.5 * lw) id (tLength t)
-                  w = sc * maybe (0.75 * l) id (tWidth t)
+              let l = sc * fromMaybe (3 + 4.5 * lw) (tLength t)
+                  w = sc * fromMaybe (0.75 * l) (tWidth t)
                   inset = 0.325 * l
                   f = frame at (tSwap t)
                   pts = if rev then [(-l, 0), (0, w / 2), (-inset, 0), (0, -w / 2)] else [(0, 0), (-l, w / 2), (-l + inset, 0), (-l, -w / 2)]
                in ([poly (tOpen t) (map f pts)], if rev then 0 else l - inset, l)
             KLatex ->
-              let l = sc * maybe (3 + 4.5 * lw) id (tLength t)
-                  w = sc * maybe (0.75 * l) id (tWidth t)
+              let l = sc * fromMaybe (3 + 4.5 * lw) (tLength t)
+                  w = sc * fromMaybe (0.75 * l) (tWidth t)
                   f = frame at (tSwap t)
                   base = if rev then 0 else -l
                   tipX = if rev then -l else 0
@@ -199,7 +200,7 @@ tipShapes lw inner end u tips = go end 0 tips
                     ]
                in ([if tOpen t then Stroked lw segs else Filled segs], if rev then 0 else 0.75 * l, l)
             KBar ->
-              let w = sc * maybe (3 + 4 * lw) id (tWidth t)
+              let w = sc * fromMaybe (3 + 4 * lw) (tWidth t)
                   f = frame at False
                in ([Stroked lw [SMove (f (-lw / 2, w / 2)), SLine (f (-lw / 2, -w / 2))]], 0, lw)
             KCircle ->
@@ -207,8 +208,8 @@ tipShapes lw inner end u tips = go end 0 tips
                   c = sub at (scaleP r u)
                   segs = circleSegs c id r
                in ([if tOpen t then Stroked lw segs else Filled segs], 2 * r, 2 * r)
-            KHooks -> hooks at t (sc * maybe (0.75 + 1.25 * lw) id (tLength t)) (sc * maybe (4 * (0.75 + 1.25 * lw)) id (tWidth t))
-            KCmHook -> hooks at t {tHarpoon = True} (sc * maybe (3.6 * lw) id (tLength t)) (sc * maybe (10.8 * lw) id (tWidth t))
+            KHooks -> hooks at t (sc * fromMaybe (0.75 + 1.25 * lw) (tLength t)) (sc * fromMaybe (4 * (0.75 + 1.25 * lw)) (tWidth t))
+            KCmHook -> hooks at t {tHarpoon = True} (sc * fromMaybe (3.6 * lw) (tLength t)) (sc * fromMaybe (10.8 * lw) (tWidth t))
             KImplies ->
               let outer = 2 * lw + inner
                   a = 0.25 * outer + 0.25 * inner
