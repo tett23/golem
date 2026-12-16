@@ -262,7 +262,7 @@
   [code: prod] では校正のためのコメントが出力から落ち、いくつかの警告がエラーになります。
   「[ref-title profiles]」（[ref-page profiles] ページ）。
 = [strong: lint]
-  記法としては正しいものの、ほぼ確実に誤りである書き方を探す検査です。[index reading=りんと: lint]
+  記法としては正しいものの、誤りである書き方や、誤りの疑いのある書き方を探す検査です。[index reading=りんと: lint]
   [code: golem lint] で行います。
   第[ref-number check]章「[ref-title check]」。
 = [strong: 入稿用の PDF]

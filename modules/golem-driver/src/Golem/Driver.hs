@@ -105,6 +105,7 @@ import Golem.Eval.File.Block (collapseBlankLines)
 import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides)
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
+import Golem.Evaluate.Lint (checkNotices)
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
@@ -642,7 +643,9 @@ buildCore inMemory opts0 = do
                         ]
                   pure (nub (concatMap siteDiagnostics sites))
             _ -> pure []
-          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
+          -- the notices of the lint rules that golem check reports too (root ADR 0647)
+          let lintNotices = if optCheckOnly opts then checkNotices e else []
+          pure (BuildResult (reportWithStatic (evDiags <> lintNotices <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)

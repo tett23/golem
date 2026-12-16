@@ -38,6 +38,8 @@ block-body =
   / [17, d: tstr, unit: tstr, x-from: tstr, line-style: tstr / null] ; path declared by a plugin or Emet (root ADR 0525)
   / [18, name: tstr]                                ; the master page of the pages that follow (root ADR 0530)
   / [19, [* block]]                                ; quote holding paragraphs (root ADR 0696)
+  / math-block-body                                ; display math (root ADR 0700)
+  / theorem-body                                   ; theorem paragraph (root ADR 0700)
 ; 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005);
 ; 5 (table without caption and widths) is retired (docs/adr/0262)
 
@@ -102,6 +104,7 @@ inline-no-ruby =
   / [34, span, [* [span, tstr]], inlines]               ; OpenType features
   / [35, span, ([span, tstr] / null), [* [span, tstr, rational]], inlines] ; font instance and axes
   / [36, span, kind: 0..1, width: rational, inner-tracking: int64 / null, inlines] ; box of a regex style: fit (0) or tcy (1), the width in em greater than 0, and the run (root ADR 0661)
+  / math-inline                                    ; inline math (root ADR 0700, root ADR 0723)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);
 ; 15 (a citation of one key) is retired (docs/adr/0266)
@@ -197,3 +200,15 @@ channel-decl = [name: tstr, order: 0 / 1, locators: bool] ; order: document, rea
 
 ; root ADR 0479: literal spelling or a normalized exact number
 tcy-content = [0, tstr] / [1, rational]
+
+; math and theorem nodes (root ADR 0700, root ADR 0723)
+math-inline = [37, span, source: tstr, math-expr]
+math-block-body = [37, source: tstr, environment: tstr, rows: [+ math-row]]
+math-row = [span, source: tstr, cells: [+ math-expr], numbered: bool, tag: tstr / null, label: tstr / null]
+math-expr = [0, atom: tstr]
+          / [1, parts: [* math-expr]]
+          / [2, operation: tstr, args: [* math-expr]]
+          / [3, base: math-expr, sub: math-expr / null, sup: math-expr / null]
+          / [4, environment: tstr, rows: [* [* math-expr]]]
+theorem-body = [38, style: style-ref, theorem-head, inlines]
+theorem-head = [name: tstr, number: tstr / null, qed: bool]
