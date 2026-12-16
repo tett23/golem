@@ -13690,8 +13690,10 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 `publication.lock.json` は、`version`（1）、`selection`（層ごとの選んだ ID）、`origins`（キーごとに、値を書いた層を `<層>:<ID>` の形で層の順に並べたもの）、`files`（パスとファイルの SHA-256）、`tools`（`golem` の版）、`extensions`（拡張の実行順）を持つ JSON である。
 `files` には、解決した資源のファイル（`style`、`preflight`、`lint`、`extensions`、`fonts` の `recipe`、`sources`、`ja`、`latin`、`ja-license`、`latin-license`）と、初期値として使ったプロジェクトの `style.toml` と `preflight.toml` が載る。
 オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
-日時と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
-[root ADR 0665](adr/0665-suite-lock.md) の検査用ロックの SHA-256 は、まだ記録しない。
+日付と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
+出版プロファイルの隣またはプロジェクトのルートに `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）があるときは、そのロック（版 1、九つの必須ツール、ソースと配布物の SHA-256 形式、`source-only` と `artifacts` の整合）を検査し、違反があれば G03422 で組版を止める。
+検査を通ったときは、検査用ロックの SHA-256（最終ロックの `verification-sha256`、無ければ検査用ロック自身の SHA-256）を `publication.lock.json` の `suiteSha256` に記録する。
+`suite.lock.toml` のソースハッシュは、コミットツリーの相対パスを UTF-8 順に並べ、各エントリの 6 桁八進モード、パス、内容それぞれに 64 ビットビッグエンディアンの長さを前置して連結したバイト列の SHA-256 とする。
 
 `publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
