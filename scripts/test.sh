@@ -847,6 +847,9 @@ fake "$PD/bin" golem 'exit 1'
 run env PATH="$PD/bin:$PATH" sh "$PD/scripts/bench/path-drawing/measure.sh"
 expect "root ADR 0439 I5: measure.sh fails when golem fails" 1
 
+run sh "$HERE/publication/test.sh"
+expect "root ADR 0677: publication runner self-tests" 0
+
 # ----------------------------------------------------------------
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"
 [ "$FAILURES" -eq 0 ]

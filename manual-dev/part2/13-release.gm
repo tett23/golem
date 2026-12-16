@@ -227,3 +227,9 @@ AI の API キーは、リポジトリの秘密の情報 [code: ANTHROPIC_API_KE
 最初のプレリリースの記録は [code: docs/audits/releases/v0.1.0-rc1.md] にある。
 タグを削除してやり直した場合も、削除したタグの記録に失敗を書いて残し、次のタグの記録を別に作る。
 記録はコミットした後は変えない（第[ref-number docs]章）。
+
+## 出版 CI イメージの実行手順
+
+公式の出版 CI イメージの定義は [code: docker/publication/Dockerfile] に、共通の実行手順は [code: scripts/publication/run.sh] に置く。
+入力と出力の領域外へのシンボリックリンクを拒み、組版、校正、プリフライトの工程結果と相対パスを [code: report.json] に記録する。
+校正プロファイルを扱える [code: panini] が未配布の間は、公式イメージを発行しない。

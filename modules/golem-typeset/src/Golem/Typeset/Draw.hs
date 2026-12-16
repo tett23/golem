@@ -3,6 +3,7 @@ module Golem.Typeset.Draw
   ( renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
     renderPdfOutputsWithVersions,
+    renderPdfOutputsWithVersionsTimed,
     renderNamedPdfOutputs,
     PdfComposition,
     preparePdfComposition,
@@ -90,6 +91,7 @@ import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathF
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
+import Golem.Typeset.Timings (TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -114,7 +116,11 @@ renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsWithVersions pr
 
 -- | Write the selected PDFs with the resolved print and screen versions, in that order.
 renderPdfOutputsWithVersions :: Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsWithVersions printed screen (printVersion, screenVersion) = renderPdfOutputsUsing Nothing (PdfOutputs printed screen printVersion screenVersion Nothing)
+renderPdfOutputsWithVersions = renderPdfOutputsWithVersionsTimed Nothing
+
+-- | 'renderPdfOutputsWithVersions' with an optional timings observer (root ADR 0683).
+renderPdfOutputsWithVersionsTimed :: Maybe TimingsObserver -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsWithVersionsTimed obs printed screen (printVersion, screenVersion) = renderPdfOutputsTimed obs Nothing (PdfOutputs printed screen printVersion screenVersion Nothing)
 
 {- | The galley (root ADR 0662): the PDF of the layout of the input, with
 the line numbers and the redlines of the overlay drawn over its pages.
@@ -131,19 +137,21 @@ data PdfComposition = PdfComposition
 {- | Prepare the shared font and layout actions on first use. A print-only
 image check can fail before composition while the screen remains usable.
 -}
-preparePdfComposition :: Bool -> Bool -> FontProvider -> PdfInput -> IO PdfComposition
-preparePdfComposition wantPrint wantScreen provider input = do
-  fonts <- memoPdfAction (loadPdfFontsWithChecks provider inp)
-  layout <- memoPdfActionWith $ \(geom, loaded) -> do
+preparePdfComposition :: Maybe TimingsObserver -> Bool -> Bool -> FontProvider -> PdfInput -> IO PdfComposition
+preparePdfComposition obs wantPrint wantScreen provider input = do
+  let pdfTargets = [TTargetPdf | wantPrint] <> [TTargetPdfScreen | wantScreen]
+  fonts <- memoPdfAction (observeSpan obs PhasePdfFonts pdfTargets (loadPdfFontsWithChecks provider inp))
+  layout <- memoPdfActionWith $ \(geom, loaded) -> observeSpan obs PhasePdfLayout pdfTargets $ do
     laid <- (if wantPrint then layoutPrintPdf else layoutPdf) inp geom loaded
     case laid of
       Left ds
         | wantPrint && wantScreen && any ((== DiagnosticCode "G07154") . diagCode) ds ->
             (,ds) <$> layoutPdf inp geom loaded
       _ -> pure (laid, [])
-  pure $ PdfComposition fonts $ \printed geom loaded -> do
-    (laid, printStops) <- layout (geom, loaded)
-    pure (if printed && not (null printStops) then Left printStops else laid)
+  pure $
+    PdfComposition fonts $ \printed geom loaded -> do
+      (laid, printStops) <- layout (geom, loaded)
+      pure (if printed && not (null printStops) then Left printStops else laid)
   where
     inp = codeInput input
 
@@ -160,9 +168,9 @@ memoPdfActionWith action = do
       pure (Just result, result)
 
 -- | The legacy writer and its checks, with an independently shared composition.
-renderPdfOutputsWithComposition :: PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsWithComposition shared printed screen (printVersion, screenVersion) =
-  renderPdfOutputsUsing (Just shared) (PdfOutputs printed screen printVersion screenVersion Nothing)
+renderPdfOutputsWithComposition :: Maybe TimingsObserver -> PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsWithComposition obs shared printed screen (printVersion, screenVersion) =
+  renderPdfOutputsTimed obs (Just shared) (PdfOutputs printed screen printVersion screenVersion Nothing)
 
 {- | Which PDFs are written from one layout (root ADRs 0431, 0686):
 that for print, that for the screen with its PDF/UA, and their versions.
@@ -273,63 +281,72 @@ masterFlowText provider input = case checkedGeometry inp of
 screen last (root ADR 0431).
 -}
 renderPdfOutputsUsing :: Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing shared (PdfOutputs printed screen printVersion screenVersion galley) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
-  (ds, Left gs) -> pure (Left (ds <> gs))
-  (ds@(_ : _), Right _) -> pure (Left ds)
-  ([], Right geom) -> do
-    lf <- maybe (loadPdfFontsWithChecks provider inp) compositionFonts shared
-    case lf of
-      Left ds -> pure (Left ds)
-      Right (fonts, validate) -> do
-        -- a missing profile is reported before any time is spent on the layout (golem-project ADR 0004);
-        -- the PDF for the screen alone has no output intent (root ADR 0431)
-        li <- if printed then loadIntent inp else pure (Right Nothing)
-        case li of
-          Left ds -> pure (Left ds)
-          Right intent -> do
-            laid <- maybe ((if printed then layoutPrintPdf else layoutPdf) inp geom fonts) (\c -> compositionLayout c printed geom fonts) shared
-            -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
-            case laid of
-              Left ds -> pure (Left ds)
-              -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
-              -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
-              Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
-              Right layout | Just checkFonts <- validate, ds@(_ : _) <- inlineErrors (pgVertical geom) fonts checkFonts layout -> pure (Left ds)
-              Right layout | ds@(_ : _) <- kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout -> pure (Left ds)
-              Right layout -> do
-                screened <- if printed then halftonePlacements geom (piStyle inp) intent layout else pure (Right (Map.empty, []))
-                case screened of
-                  Left ds -> pure (Left ds)
-                  Right (halftones, moireNotices) -> do
-                    -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
-                    screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                    let (used, printStops, overfull, missingFeatures, finish, firstUses) = writeDocumentViewWith galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent
-                        screenView = [writeDocumentView False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
-                        stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _, _) <- screenView])
-                    {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
-                    G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
-                    and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
-                    if not (null stops)
-                      then pure (Left stops)
-                      else do
-                        -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
-                        let embedWith firsts = Map.traverseWithKey (\fontRef@(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) (\g -> Map.lookup (fontRef, g) firsts) gts)
-                        embedded <- embedWith firstUses used
-                        -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
-                        screenEmbedded <- forM screenView $ \(u, _, _, _, f, firsts) -> if u == used then pure (embedded, f) else (,f) <$> embedWith firsts u
-                        -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
-                        let inexact = if printed && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) Just) embedded) else []
-                        -- a face used horizontally and vertically is reported once
-                        case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded))) <> inexact) of
-                          [] -> do
-                            let fontsOf = Map.mapMaybe (either (const Nothing) Just)
-                                (bytes, view) = finish (fontsOf embedded)
-                                screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
-                            -- G07101: dashes without ink (docs/adr ADR 0172)
-                            -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
-                            -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                            pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenBytes))
-                          ds -> pure (Left ds)
+renderPdfOutputsUsing = renderPdfOutputsTimed Nothing
+
+renderPdfOutputsTimed :: Maybe TimingsObserver -> Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenVersion galley) diagnostics version provider inp0 =
+  let pdfTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | isJust screen]
+   in observeSpan obs PhasePdfPrepare pdfTargets $ case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
+        (ds, Left gs) -> pure (Left (ds <> gs))
+        (ds@(_ : _), Right _) -> pure (Left ds)
+        ([], Right geom) -> do
+          lf <- maybe (observeSpan obs PhasePdfFonts pdfTargets (loadPdfFontsWithChecks provider inp)) compositionFonts shared
+          case lf of
+            Left ds -> pure (Left ds)
+            Right (fonts, validate) -> do
+              -- a missing profile is reported before any time is spent on the layout (golem-project ADR 0004);
+              -- the PDF for the screen alone has no output intent (root ADR 0431)
+              li <- if printed then observeSpan obs PhasePdfIntent [TTargetPdf] (loadIntent inp) else pure (Right Nothing)
+              case li of
+                Left ds -> pure (Left ds)
+                Right intent -> do
+                  laid <- maybe (observeSpan obs PhasePdfLayout pdfTargets ((if printed then layoutPrintPdf else layoutPdf) inp geom fonts)) (\c -> compositionLayout c printed geom fonts) shared
+                  -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
+                  case laid of
+                    Left ds -> pure (Left ds)
+                    -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
+                    -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
+                    Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
+                    Right layout | Just checkFonts <- validate, ds@(_ : _) <- inlineErrors (pgVertical geom) fonts checkFonts layout -> pure (Left ds)
+                    Right layout | ds@(_ : _) <- kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout -> pure (Left ds)
+                    Right layout -> do
+                      screened <- if printed then observeSpan obs PhasePdfHalftone [TTargetPdf] (halftonePlacements geom (piStyle inp) intent layout) else pure (Right (Map.empty, []))
+                      case screened of
+                        Left ds -> pure (Left ds)
+                        Right (halftones, moireNotices) -> do
+                          -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
+                          screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
+                          let (used, printStops, overfull, missingFeatures, finish, firstUses) = writeDocumentViewWith galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent
+                              screenView = [writeDocumentView False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
+                              stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _, _) <- screenView])
+                          {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
+                          G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
+                          and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
+                          if not (null stops)
+                            then pure (Left stops)
+                            else do
+                              -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
+                              let embedWith firsts = Map.traverseWithKey (\fontRef@(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) (\g -> Map.lookup (fontRef, g) firsts) gts)
+                                  primaryTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | not printed && isJust screen]
+                              embedded <- observeSpan obs PhasePdfEmbed primaryTargets (embedWith firstUses used)
+                              -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
+                              screenEmbedded <- forM screenView $ \(u, _, _, _, f, firsts) ->
+                                if u == used
+                                  then pure (embedded, f)
+                                  else (,f) <$> observeSpan obs PhasePdfEmbed [TTargetPdfScreen] (embedWith firsts u)
+                              -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
+                              let inexact = if printed && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) Just) embedded) else []
+                              -- a face used horizontally and vertically is reported once
+                              case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded))) <> inexact) of
+                                [] -> do
+                                  let fontsOf = Map.mapMaybe (either (const Nothing) Just)
+                                      (bytes, view) = finish (fontsOf embedded)
+                                      screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
+                                  -- G07101: dashes without ink (docs/adr ADR 0172)
+                                  -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
+                                  -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
+                                  pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenBytes))
+                                ds -> pure (Left ds)
   where
     inp = codeInput inp0
 
@@ -373,23 +390,24 @@ inexactMetrics fonts firstUses embedded =
 {- | Write independent named PDFs from one composition. The caller groups
 requests by the composition inputs (including whether there are crop marks).
 -}
-renderNamedPdfOutputs :: PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)])]
-renderNamedPdfOutputs composition version input = traverse render
+renderNamedPdfOutputs :: Maybe TimingsObserver -> PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)])]
+renderNamedPdfOutputs obs composition version input = traverse render
   where
     inp = codeInput input
     printed = (== PdfBasePrint) . resolvedPdfBase
+    targetOf setting = if printed setting then TTargetPdf else TTargetPdfScreen
     screenUa setting = if printed setting then Nothing else Just (resolvedPdfUa setting)
-    render request@(_, output) = do
+    render request@(setting, _) = observeSpan obs PhasePdfPrepare [targetOf setting] $ do
       attempt <- try (renderOutput request)
       pure $ case attempt of
         Left (err :: IOException) ->
-          Left [diagnostic "G08123" Error (mkSpan (piStyleFile output) 0 0) ("PDF を書き出せません: " <> T.pack (show err))]
+          Left [diagnostic "G08123" Error (mkSpan (piStyleFile input) 0 0) ("PDF を書き出せません: " <> T.pack (show err))]
         Right rendered -> rendered
     renderOutput (setting, output) = case (declarationErrors (printed setting) (screenUa setting) output, checkedGeometry inp) of
       (ds, Left gs) -> pure (Left (ds <> gs))
       (ds@(_ : _), _) -> pure (Left ds)
       ([], Right geom) -> do
-        intentResult <- if printed setting then loadIntent output else pure (Right Nothing)
+        intentResult <- if printed setting then observeSpan obs PhasePdfIntent [TTargetPdf] (loadIntent output) else pure (Right Nothing)
         case intentResult of
           Left ds -> pure (Left ds)
           Right intent -> do
@@ -410,9 +428,10 @@ renderNamedPdfOutputs composition version input = traverse render
                     | otherwise -> draw setting output intent geom fonts layout
     draw setting output intent geom fonts layout = do
       let outputInput = codeInput output
+          t = targetOf setting
       drawn <-
         if printed setting
-          then fmap (first PrintPdf) <$> halftonePlacements geom (piStyle outputInput) intent layout
+          then observeSpan obs PhasePdfHalftone [TTargetPdf] (fmap (first PrintPdf) <$> halftonePlacements geom (piStyle outputInput) intent layout)
           else Right . (,[]) . ScreenPdf (resolvedPdfUa setting) <$> loadScreenFigures outputInput
       case drawn of
         Left ds -> pure (Left ds)
@@ -421,7 +440,7 @@ renderNamedPdfOutputs composition version input = traverse render
           if not (null stops)
             then pure (Left stops)
             else do
-              embedded <- Map.traverseWithKey (\fontRef@(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) (\g -> Map.lookup (fontRef, g) firstUses) gts) used
+              embedded <- observeSpan obs PhasePdfEmbed [t] (Map.traverseWithKey (\fontRef@(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) (\g -> Map.lookup (fontRef, g) firstUses) gts) used)
               -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
               let inexact = if printed setting && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) Just) embedded) else []
               case nub (concat (lefts (Map.elems embedded)) <> inexact) of
@@ -963,10 +982,42 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
                   V.vwSpotColorants = P.spotColorants objects,
                   V.vwSpotRoles = Map.map plateRole (stPlates style),
-                  V.vwFrames = frames
+                  V.vwFrames = frames,
+                  V.vwFontExpectations = fontExpectations
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
+            fontExpectations =
+              [ V.FontExpectation
+                  { V.feFontName = P.fontName pf,
+                    V.fePath = T.pack path,
+                    V.feSourceSha256 = "",
+                    V.feFaceIndex = ix,
+                    V.feAxes = [],
+                    V.feVertical = P.fontVertical pf,
+                    V.feIsComposite = False,
+                    V.feHasEvidence = True,
+                    V.feDefaultVertical = P.fontDefaultVertical pf,
+                    V.feGlyphs =
+                      [ V.ExpectedGlyph
+                          { V.egOriginalGid = fromIntegral cid,
+                            V.egSubsetGid = fromIntegral cid,
+                            V.egText = fromMaybe "" (Map.lookup cid toU),
+                            V.egAdvance = w,
+                            V.egVerticalAdvance = maybe (snd (P.fontDefaultVertical pf)) (\(w1, _, _) -> w1) (Map.lookup cid vm),
+                            V.egOrigin = maybe (500, fst (P.fontDefaultVertical pf)) (\(_, vx, vy) -> (vx, vy)) (Map.lookup cid vm),
+                            V.egBaseline = 0,
+                            V.egSpan = styleSpan
+                          }
+                      | (cid, w) <- P.fontWidths pf
+                      ]
+                  }
+              | (P.FontRef k, pf) <- Map.toAscList fontsUsed,
+                let ix = k `div` 2
+                    (path, _) = lfFaceFile fonts ix
+                    toU = Map.fromList (P.fontToUnicode pf)
+                    vm = Map.fromList (P.fontVerticalMetrics pf)
+              ]
          in (bytes, view)
       {- the boxes, the writing mode and the columns of each page in the
       default user space (root ADR 0663): the columns of the column set of

@@ -20,6 +20,8 @@ module Golem.Preflight.View
     SizeSource (..),
     RuleView (..),
     RuleGutter (..),
+    FontExpectation (..),
+    ExpectedGlyph (..),
     frameLineKind,
   )
 where
@@ -67,7 +69,37 @@ data View = View
     {- | the boxes, the writing mode and the column rectangles of each page,
     in the order of the pages (root ADR 0663); lazy, read only for the
     source map
-    -} vwFrames :: [PageFrame]
+    -} vwFrames :: [PageFrame],
+    -- | pre-subset font expectations for G09113 and G09114 (root ADR 0676); lazy
+    vwFontExpectations :: [FontExpectation]
+  }
+  deriving stock (Eq, Show)
+
+-- | Expected pre-subset glyph mapping and metrics for one embedded PDF font (root ADR 0676).
+data FontExpectation = FontExpectation
+  { feFontName :: !Text,
+    fePath :: !Text,
+    feSourceSha256 :: !Text,
+    feFaceIndex :: !Int,
+    feAxes :: ![(Text, Rational)],
+    feVertical :: !Bool,
+    feIsComposite :: !Bool,
+    feHasEvidence :: !Bool,
+    feDefaultVertical :: !(Rational, Rational),
+    feGlyphs :: ![ExpectedGlyph]
+  }
+  deriving stock (Eq, Show)
+
+-- | Expected pre-subset mapping and metrics for a single glyph/CID (root ADR 0676).
+data ExpectedGlyph = ExpectedGlyph
+  { egOriginalGid :: !Int,
+    egSubsetGid :: !Int,
+    egText :: !Text,
+    egAdvance :: !Rational,
+    egVerticalAdvance :: !Rational,
+    egOrigin :: !(Rational, Rational),
+    egBaseline :: !Rational,
+    egSpan :: !SrcSpan
   }
   deriving stock (Eq, Show)
 

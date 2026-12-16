@@ -38,7 +38,8 @@ viewWith paints fonts spots =
       vwUnembeddedFonts = fonts,
       vwSpotColorants = spots,
       vwSpotRoles = Map.empty,
-      vwFrames = []
+      vwFrames = [],
+      vwFontExpectations = []
     }
 
 -- | All three checks as errors.
