@@ -1,0 +1,11 @@
+{
+  "input": {
+    "abi": 9,
+    "kind": "inline",
+    "text": "見出し"
+  },
+  "output": {
+    "abi": 9,
+    "blocks": [{"kind": "text", "text": "見出し"}]
+  }
+}

@@ -591,3 +591,18 @@ v1 のエンジンが実装しているのはレベル 1 だけである。
 
 レイアウト IR から PDF までは、golem-layout（行分割、禁則、改ページ）、golem-font（シェイピングとサブセット化）、golem-pdf（PDF/X-4 [cite pdfx4] の決定的な直列化）が受け持つ。
 モジュールの全体の構成は第[ref-number modules]章で説明する。
+
+## 実行できる例の一組
+
+開発者のマニュアルが示す例は、テスト入力の [code: examples/ir-cbor/] から直接取り込み、掲載用のコピーを手で更新しない。
+見出し一つの原稿、CBOR の diagnostic 表記とバイト列、プラグインの入出力、ABI 不一致の失敗例を一組で示す。
+
+@listing examples/ir-cbor/heading.gm
+
+@listing examples/ir-cbor/cbor-diag.txt
+
+@listing examples/ir-cbor/cbor-hex.txt
+
+@listing examples/ir-cbor/plugin-io.json lang=json
+
+@listing examples/ir-cbor/abi-mismatch.txt

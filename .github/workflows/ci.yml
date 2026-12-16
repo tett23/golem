@@ -156,6 +156,9 @@ jobs:
       - name: Tests of the environment check (docs/adr/0029)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/env-determinism/test.sh
+      - name: Tests of versioned product manifests (root ADR 0672)
+        if: needs.changes.outputs.build != 'false'
+        run: sh scripts/release/test-product-manifest.sh
       - name: Tests of the scripts run by hand (docs/adr/0078)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/test.sh
