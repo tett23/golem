@@ -21,7 +21,7 @@ import Control.Monad (join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight)
-import Data.List (mapAccumL, mapAccumR, unsnoc, zip4)
+import Data.List (intercalate, mapAccumL, mapAccumR, unsnoc, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -63,6 +63,7 @@ import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
+import Golem.Typeset.Math (displayMathKey, mathFontOf, numberKey, phantomKey)
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
@@ -98,7 +99,14 @@ settlePages = settlePagesWith False
 settlePagesWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
 settlePagesWith printed inp0 geom fonts =
   let inp = codeInput inp0
-   in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
+      mathErrors
+        | not (bookHasMath (piBook inp)) = []
+        | ds@(_ : _) <- mathFontDiagnostics (piStyleFile inp) (piStyle inp) (piBook inp) = ds
+        | isJust (lfFontOf fonts 0),
+          isNothing (mathFontOf fonts (bodyRole (piStyle inp))) =
+            [diagnostic "G08801" Error (mkSpan (piStyleFile inp) 0 0) "[fonts.math] のフォントに OpenType MATH テーブルがありません"]
+        | otherwise = []
+   in case mathErrors <> sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do
           sources <- loadFigureSources inp
@@ -807,7 +815,30 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
-            MathBlock {} -> (n, [])
+            MathBlock (MathBlockBody _ env rows) ->
+              let rowTagText r = case mathRowTag r of
+                    Nothing -> ""
+                    Just t -> if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                  numbers = map rowTagText rows
+                  widest = case [x | x <- numbers, not (T.null x)] of
+                    [] -> ""
+                    xs -> snd (maximum [(T.length x, x) | x <- xs])
+                  (face, _) = paraLook style geom (Just "display-math")
+                  align = psAlign =<< paraStyle style (Just "display-math")
+                  rowUnit i r =
+                    let number = rowTagText r
+                        mathBox k = MathInline sp k (MathAtom "")
+                        numbered = [mathBox (numberKey widest number) | not (T.null widest)]
+                        inlines = case align of
+                          Just ParaLeft -> [mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                          Just ParaRight -> [Fill sp, mathBox (displayMathKey i env rows)] <> numbered
+                          _ -> [mathBox (phantomKey widest) | not (T.null widest)] <> [Fill sp, mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                        rowLbl = case (if i == 0 then lbl else Nothing, mathRowLabel r) of
+                          (Just o, Just t) -> Just (o <> "\x1f" <> t)
+                          (o, t) -> t <|> o
+                     in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math"}
+                  keep = plainUnit (UKeepNext 1) Nothing []
+               in (n, intercalate [keep] [[rowUnit i r] | (i, r) <- zip [0 ..] rows])
             TheoremBlock {} -> (n, [])
     {- the items of the list numbered n: their units are inside it, the first
     unit of an item that starts with a paragraph carries the marker -}

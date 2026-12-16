@@ -14,6 +14,7 @@ import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import GutterFramesSpec (framesFirstTests, gutterFramesTests)
 import LinkSpec (linkTests)
+import MathPdfSpec (mathPdfTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
 import PdfSpec
@@ -94,5 +95,6 @@ tests =
       galleySnapshotTests,
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
-      FontInstanceSpec.tests
+      FontInstanceSpec.tests,
+      mathPdfTests
     ]

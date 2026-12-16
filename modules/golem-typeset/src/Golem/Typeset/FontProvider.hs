@@ -330,7 +330,8 @@ provide fid faces body roles ruleFaces variants =
           lfRoleFeatures = \role -> let (_, _, fs, _) = roleOf role in fs,
           lfPunctuationProportional = \role -> let (_, _, _, allowed) = roleOf role in allowed,
           -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
-          lfHasFeature = fontHasFeature . fontAt
+          lfHasFeature = fontHasFeature . fontAt,
+          lfFontOf = Just . fontAt
         }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}

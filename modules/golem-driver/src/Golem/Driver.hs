@@ -817,7 +817,7 @@ Filters can change these observations, so a book with a filter uses the IR check
 staticBookDiagnostics :: Maybe [Target] -> Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]
 staticBookDiagnostics selected project style styleSource overrides
   | not (null (manifestFilters manifest)) = []
-  | otherwise = numbers <> blanks <> headingJumps <> codeFontNoticeWhen styleSource style (pdf && any hasCode blocks)
+  | otherwise = numbers <> blanks <> headingJumps <> codeFontNoticeWhen styleSource style (pdf && any hasCode blocks) <> mathFontDiagnosticsWhen styleSource style (pdf && any hasMath blocks)
   where
     manifest = projectManifest project
     targets = fromMaybe (targetsOf manifest) selected
@@ -850,6 +850,25 @@ staticBookDiagnostics selected project style styleSource overrides
       _ -> False
     isCode (A.Located sp (A.Command (A.Located _ "code") [] [body])) = all plain body && builtin InlineSpace "code" sp
     isCode _ = False
+    hasMath (_, b) = maybe False writtenMath b
+    writtenMath (A.Located sp node) = case node of
+      A.CodeBlock (Just lang) _ _
+        | lang `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"] ->
+            True
+      A.BlockCommand (A.Located _ name) _ _
+        | name `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"],
+          builtin BlockSpace name sp ->
+            True
+      A.Paragraph xs -> any isMathInline xs
+      A.Heading _ xs -> any isMathInline xs
+      A.BulletList items -> any (any writtenMath) items
+      A.OrderedList items -> any (any writtenMath) items
+      A.DefList groups -> any (\(A.DefGroup terms defs) -> any (any isMathInline) terms || any (any writtenMath) defs) groups
+      A.Table _ headers rows -> any (any isMathInline) (headers <> concat rows)
+      _ -> False
+    isMathInline (A.Located _ (A.MathInline _)) = True
+    isMathInline (A.Located sp (A.Command (A.Located _ "math") _ _)) = builtin InlineSpace "math" sp
+    isMathInline _ = False
     numbers
       | web && stNotesNumbering style == NumberPerPage = maybe [] ((: []) . pageNumberingAt) (firstNote blocks)
       | otherwise = []

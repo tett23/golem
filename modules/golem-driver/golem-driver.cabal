@@ -177,6 +177,7 @@ test-suite golem-driver-pdf-test
     FrameWritingModeSpec
     GalleySnapshotSpec
     GutterFramesSpec
+    MathPdfSpec
     LinkSpec
     OpenTypeFeaturesSpec
     PdfScreenSpec

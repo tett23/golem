@@ -53,6 +53,9 @@ module Golem.Font
     variationGlyph,
     subsetFont,
     subsetTag,
+    MathPart (..),
+    MathTable (..),
+    fontMathTable,
   )
 where
 
@@ -128,6 +131,24 @@ foreign import capi unsafe "golem_font.h golem_font_name" c_name :: Ptr CFont ->
 foreign import capi unsafe "golem_font.h golem_font_set_coords" c_setCoords :: Ptr CFont -> Ptr Int32 -> CInt -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_coords_for" c_coordsFor :: Ptr CFont -> CInt -> Ptr CFloat -> CInt -> IO CInt
+
+foreign import capi unsafe "golem_font.h golem_font_math_has" c_mathHas :: Ptr CFont -> IO CInt
+
+foreign import capi unsafe "golem_font.h golem_font_math_constant" c_mathConstant :: Ptr CFont -> Word32 -> IO Int32
+
+foreign import capi unsafe "golem_font.h golem_font_math_italics" c_mathItalics :: Ptr CFont -> Word32 -> IO Int32
+
+foreign import capi unsafe "golem_font.h golem_font_math_top_accent" c_mathTopAccent :: Ptr CFont -> Word32 -> IO Int32
+
+foreign import capi unsafe "golem_font.h golem_font_math_extended" c_mathExtended :: Ptr CFont -> Word32 -> IO CInt
+
+foreign import capi unsafe "golem_font.h golem_font_math_kern" c_mathKern :: Ptr CFont -> Word32 -> Int32 -> Int32 -> IO Int32
+
+foreign import capi unsafe "golem_font.h golem_font_math_min_overlap" c_mathMinOverlap :: Ptr CFont -> Int32 -> IO Int32
+
+foreign import capi unsafe "golem_font.h golem_font_math_variants" c_mathVariants :: Ptr CFont -> Word32 -> Int32 -> Ptr Word32 -> Ptr Int32 -> CInt -> IO CInt
+
+foreign import capi unsafe "golem_font.h golem_font_math_assembly" c_mathAssembly :: Ptr CFont -> Word32 -> Int32 -> Ptr Word32 -> Ptr Int32 -> CInt -> Ptr Int32 -> IO CInt
 
 data Font = Font
   { fontPtr :: !(ForeignPtr CFont),
@@ -549,3 +570,57 @@ fontInstanceCoordinates f inst =
 -- | Why the font cannot be set at the instance; none when it can (Golem ADR 0358).
 fontInstanceErrors :: Font -> FontInstance -> [InstanceError]
 fontInstanceErrors f inst = fromLeft [] (resolveInstance (fontAxisRecords f) (fontNamedInstances f) inst)
+
+-- | One glyph piece of an extensible math glyph assembly (root ADR 0640).
+data MathPart = MathPart
+  { mpGlyph :: !Int,
+    mpStart :: !Int,
+    mpEnd :: !Int,
+    mpAdvance :: !Int,
+    mpExtender :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | The OpenType MATH table of a font, read through sofel's @sofel_math_*@ functions in font units (root ADR 0640).
+data MathTable = MathTable
+  { mtConstant :: Int -> Int,
+    mtItalics :: Int -> Int,
+    mtTopAccent :: Int -> Maybe Int,
+    mtExtended :: Int -> Bool,
+    mtKern :: Int -> Int -> Int -> Int,
+    mtVariants :: Bool -> Int -> [(Int, Int)],
+    mtAssembly :: Bool -> Int -> ([MathPart], Int),
+    mtMinOverlap :: Bool -> Int
+  }
+
+-- | The MATH table of a font, if it has one (root ADR 0640).
+fontMathTable :: Font -> Maybe MathTable
+fontMathTable f
+  | not has = Nothing
+  | otherwise =
+      Just
+        MathTable
+          { mtConstant = \i -> if i >= 0 && i < 56 then constants !! i else 0,
+            mtItalics = \g -> fromIntegral (io (\p -> c_mathItalics p (fromIntegral g))),
+            mtTopAccent = \g -> let v = io (\p -> c_mathTopAccent p (fromIntegral g)) in if v == minBound then Nothing else Just (fromIntegral v),
+            mtExtended = \g -> io (\p -> c_mathExtended p (fromIntegral g)) /= 0,
+            mtKern = \g corner h -> fromIntegral (io (\p -> c_mathKern p (fromIntegral g) (fromIntegral corner) (fromIntegral h))),
+            mtVariants = \v g -> io $ \p -> allocaArray 64 $ \gs -> allocaArray 64 $ \as -> do
+              n <- c_mathVariants p (fromIntegral g) (if v then 1 else 0) gs as 64
+              zip <$> (map fromIntegral <$> peekArray (fromIntegral n) gs) <*> (map fromIntegral <$> peekArray (fromIntegral n) as),
+            mtAssembly = \v g -> io $ \p -> allocaArray 64 $ \gs -> allocaArray 256 $ \vs -> alloca $ \ic -> do
+              n <- fromIntegral <$> c_mathAssembly p (fromIntegral g) (if v then 1 else 0) gs vs 64 ic
+              glyphs <- peekArray n gs
+              values <- peekArray (4 * n) vs
+              italic <- peek ic
+              let part k gl = case map fromIntegral (take 4 (drop (4 * k) values)) of
+                    [a, b, c, d] -> MathPart (fromIntegral gl) a b c (d /= (0 :: Int))
+                    _ -> MathPart (fromIntegral gl) 0 0 0 False
+              pure (zipWith part [0 ..] glyphs, fromIntegral italic),
+            mtMinOverlap = \v -> fromIntegral (io (\p -> c_mathMinOverlap p (if v then 1 else 0)))
+          }
+  where
+    io :: (Ptr CFont -> IO a) -> a
+    io act = unsafePerformIO (withForeignPtr (fontPtr f) act)
+    has = io c_mathHas /= 0
+    constants = [fromIntegral (io (\p -> c_mathConstant p (fromIntegral i))) | i <- [0 .. 55 :: Int]]
