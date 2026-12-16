@@ -124,6 +124,7 @@ noticeCodes =
       "G04008", -- page breaks at the very end of the book
       "G04009", -- @blank-line at the very end of the book (docs/adr ADR 0046)
       "G04011", -- @blank-line of as many lines as a page or more (docs/adr ADR 0047)
+      "G05101", -- a line of a paragraph that starts with a number and a period (root ADR 0647)
       "G07030", -- a line of a code block wrapped (golem-driver ADR 0017)
       "G07039", -- a figure fitted to the column (golem-driver ADR 0034)
       "G07045", -- kenten with ruby, not drawn in the PDF (golem-driver ADR 0019)
