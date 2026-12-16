@@ -58,6 +58,7 @@ module Golem.Doc.IR
     FigureCaptionAlign (..),
     figureCaptionPositionNames,
     figureCaptionAlignNames,
+    defaultFigureCaptionAlign,
     FigureExtent (..),
     figureExtentNames,
     InlineF (..),
@@ -601,6 +602,15 @@ figureCaptionPositionNames = [("above", FigCaptionAbove), ("below", FigCaptionBe
 -- | The values of caption-align, by their names.
 figureCaptionAlignNames :: [(Text, FigureCaptionAlign)]
 figureCaptionAlignNames = [("start", FigCaptionStart), ("center", FigCaptionCenter), ("end", FigCaptionEnd)]
+
+{- | The alignment of the caption of a figure that neither the figure nor
+[figures] writes, by where the caption goes (root ADR 0645): centred
+before or after the image, at the start beside it.
+-}
+defaultFigureCaptionAlign :: FigureCaptionPosition -> FigureCaptionAlign
+defaultFigureCaptionAlign = \case
+  FigCaptionSide -> FigCaptionStart
+  _ -> FigCaptionCenter
 
 {- | Inline content. With @r = ()@ every constructor is available; with
 @r = Void@ the 'Ruby' constructor cannot be built, which is how ruby

@@ -123,7 +123,7 @@ data HtmlConfig = HtmlConfig
     hcTableRules :: !(Map Text HtmlTableRules),
     -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them (root ADR 0509)
     hcFigureCaptionPosition :: !FigureCaptionPosition,
-    hcFigureCaptionAlign :: !FigureCaptionAlign,
+    hcFigureCaptionAlign :: !(Maybe FigureCaptionAlign),
     hcFigureCaptionGap :: !FigureWidth,
     -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
     hcFigureNumberStyle :: !(Maybe Text),
@@ -2647,8 +2647,9 @@ columnWidthCss = \case
 
 {- | Where the caption of a figure goes and the style of its figcaption
 (root ADR 0509): the argument of the figure, or [figures]; caption-align
-as its text-align, the gap as its margin on the side of the image. The
-defaults, start and a gap of 0, write no style.
+as its text-align, the gap as its margin on the side of the image. Start
+and a gap of 0 write no style; without caption-align the caption is
+centred before or after the image (root ADR 0645).
 -}
 figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
 figureCaptionStyle cfg placement =
@@ -2657,7 +2658,8 @@ figureCaptionStyle cfg placement =
       position = case fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement) of
         FigCaptionSide | pageFigure -> FigCaptionBelow
         p -> p
-      align = fromMaybe (hcFigureCaptionAlign cfg) (fpCaptionAlign placement)
+      -- not written, centred before or after the image and at the start beside it (root ADR 0645)
+      align = fromMaybe (defaultFigureCaptionAlign position) (fpCaptionAlign placement <|> hcFigureCaptionAlign cfg)
       gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
       alignDecl = case align of
         FigCaptionStart -> []
