@@ -35,7 +35,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector qualified as V
 import Golem.Assemble (Book (..))
-import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), InlineF (..), ListItem (..))
+import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), InlineF (..), ListItem (..), figureFileSource)
 import Golem.Length (Unit (..), toSp)
 import Golem.Project.Galley (Galley (..), GalleyArea (..))
 import Golem.Project.Style.Types (Dim (..), Grid (..), GridAlignment (..), GridPosition (..), Page (..), PageLayout (..), PageSize (..), Style (..))
@@ -112,7 +112,7 @@ galleyBook book = book {bookDocs = [d {docBlocks = concatMap block (docBlocks d)
     item i = i {itemBlocks = concatMap block (itemBlocks i)}
     figureText sp fig =
       let number = Map.lookup sp (bookFigures book)
-          alt = if T.null (figAlt fig) then figSource fig else figAlt fig
+          alt = if T.null (figAlt fig) then fromMaybe "tikz" (figureFileSource (figSource fig)) else figAlt fig
        in "［" <> fromMaybe "図" number <> "　" <> alt <> "］"
     inline :: InlineF r -> InlineF r
     inline = \case
