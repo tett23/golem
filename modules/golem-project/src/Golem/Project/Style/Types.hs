@@ -2491,7 +2491,9 @@ data Style = Style
     -- | [hidden-folio] (golem-driver ADR 0021)
     stHiddenFolio :: !HiddenFolio,
     -- | [quotes]: the quotation marks of [q] by primary language, in lower case, outermost first (root ADR 0631)
-    stQuotes :: !(Map Text [Text])
+    stQuotes :: !(Map Text [Text]),
+    -- | [math.macros]: project-wide TeX math macros (root ADR 0639)
+    stMathMacros :: !(Map Text Text)
   }
   deriving stock (Eq, Show)
 
@@ -2564,7 +2566,8 @@ defaultStyle =
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio,
-      stQuotes = Map.empty
+      stQuotes = Map.empty,
+      stMathMacros = Map.empty
     }
 
 -- | JIS B series, A series, 四六判, 菊判, 新書判 and mass-market, in millimetres.
@@ -4112,6 +4115,7 @@ instance FromValue Style where
     columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
+    mathMacros <- fromMaybe Map.empty <$> optKeyOf "math" (parseTableFromValue (fromMaybe Map.empty <$> optKey "macros"))
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
     hidden <- fmap (fromMaybe hiddenDefault) . optKeyOf "hidden-folio" $ \v -> do
       h <- fromValue v
@@ -4187,7 +4191,8 @@ instance FromValue Style where
           stBibliography = bibliography,
           stCode = code,
           stHiddenFolio = hidden,
-          stQuotes = quotes
+          stQuotes = quotes,
+          stMathMacros = mathMacros
         }
     where
       -- the levels 1 to 6 (docs/adr/0188)

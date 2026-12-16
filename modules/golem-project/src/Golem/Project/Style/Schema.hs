@@ -72,6 +72,7 @@ styleSchema =
       ("printings", NTable [("format", str)]),
       ("toc", NTable [("leader", enum leaderValues)]),
       ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
+      ("math", NTable [("macros", NNamed Nothing str)]),
       ("aki-sets", NNamed (Just AkiSets) akiSetNode),
       ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
       -- the named sets of columns (root ADR 0717)

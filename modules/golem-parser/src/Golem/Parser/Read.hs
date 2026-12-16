@@ -89,10 +89,13 @@ readSourceFile = readFileWith readSource
 {- | The reading stage of manifest.toml and style.toml: a BOM at the start,
 invalid UTF-8 and any CR, CRLF too, in this order (golem-syntax's
 'readSourceBytes', golem-parser ADR 0009); CRLF of a manuscript does not
-change it (root ADR 0685).
+change it (root ADR 0685). golem fmt does not format TOML files, so
+G01003 on them carries no fix (root ADR 0713).
 -}
 readTomlFile :: FileId -> FilePath -> ByteString -> Either ReadFailure Text
-readTomlFile = readFileWith readSourceBytes
+readTomlFile fid path bs = case readFileWith readSourceBytes fid path bs of
+  Left (ReadFailure ds infos) -> Left (ReadFailure (map (\d -> d {diagFixes = []}) ds) infos)
+  Right t -> Right t
 
 readFileWith :: (FileId -> ByteString -> Either [Diagnostic] Text) -> FileId -> FilePath -> ByteString -> Either ReadFailure Text
 readFileWith reader fid path bs = case reader fid bs of

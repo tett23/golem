@@ -283,8 +283,6 @@ jobs:
       #   separator (book\manifest.toml), and the tests expect /
       # - a Windows file name cannot have a quotation mark
       # - GHC on Windows has no iconv, so mkTextEncoding has no SHIFT_JIS
-      # - replacing a named PDF fails: MoveFileEx of build/pdf-outputs/<name>
-      #   is denied
       - name: golem-cli-test (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 30

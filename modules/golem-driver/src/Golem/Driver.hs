@@ -57,10 +57,14 @@ module Golem.Driver
     builtinKeepStyles,
     cssFontSize,
     targetsOf,
+    module Golem.Typeset.Timings,
+    retryDelays,
+    renameDirectoryWithRetry,
   )
 where
 
 import Control.Applicative ((<|>))
+import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
 import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, zipWithM)
@@ -157,9 +161,11 @@ import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscoped
 import Golem.Typeset.Galley (GalleyTicket (..))
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
+import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
+import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.FilePath qualified as FilePath
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
@@ -363,11 +369,13 @@ data BuildOptions = BuildOptions
     -- | --source-map: layout-map.json next to the PDF for print (root ADR 0663)
     optSourceMap :: !Bool,
     -- | --galley: the galley alone, to build/galley (root ADR 0662)
-    optGalley :: !(Maybe GalleyRequest)
+    optGalley :: !(Maybe GalleyRequest),
+    -- | --timings FILE: optional phase timings observer (root ADR 0683)
+    optTimings :: !(Maybe TimingsObserver)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -512,10 +520,18 @@ build opts = withOutputLock (optRoot opts) $ do
     when (not keepPrevious && not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) $ case t of
-        TargetNamedPdf _ -> do
-          -- Failed publication may also make cleanup impossible.
-          _ <- try (cleanDir dir) :: IO (Either IOException ())
-          pure ()
+        TargetNamedPdf name -> do
+          let publishFailed =
+                any
+                  ( \d ->
+                      diagCode d == DiagnosticCode "G08143"
+                        && lookup "target" (diagFacts d) == Just (FactText (namedPdfLabel name))
+                  )
+                  (brDiagnostics result)
+          -- Failed publication keeps the previous output (root ADR 0715).
+          unless publishFailed $ do
+            _ <- try (cleanDir dir) :: IO (Either IOException ())
+            pure ()
         _ -> cleanDir dir
   pure result
 
@@ -691,8 +707,9 @@ buildPdfInMemory table = do
 its view (golem preflight, golem-cli ADR 0006).
 -}
 buildCore :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
-buildCore approval inMemory opts0 = do
-  ev <- evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+buildCore approval inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild [] $ do
+  let obs = optTimings opts0
+  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> do
       let report = finishWith Set.empty Set.empty
@@ -1583,8 +1600,9 @@ is made once, for the site that HTML and EPUB share (docs/adr/0173).
 writeTargetsChecked :: Maybe FontApproval -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map FilePath PathError -> (Target -> Style) -> [Target] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targets named = do
   let root = maybe (optRoot opts) approvalStage approval
+      obs = optTimings opts
       ft = projectFiles (evProject e)
-  (_, _, bib) <- loadBibliography (optFiles opts) (evProject e)
+  (_, _, bib) <- observeSpan obs PhaseBibliography [] (loadBibliography (optFiles opts) (evProject e))
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
       -- the Markdown has the figures and the images of HTML (root ADR 0606)
@@ -1594,7 +1612,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       printRequested = TargetPdf `elem` targets || any ((== PdfBasePrint) . resolvedPdfBase . snd) named
       independentScreen = (TargetPdfScreen `elem` targets && TargetPdf `notElem` targets) || any ((== PdfBaseScreen) . resolvedPdfBase . snd) named
       plainOpts = opts {optMarks = NoMarks}
-      prepare hasPrint hasScreen o = preparePdfComposition hasPrint hasScreen (optFonts opts) (pdfInputOf o (eFor TargetPdf) diagFid book bib)
+      prepare hasPrint hasScreen o = preparePdfComposition obs hasPrint hasScreen (optFonts opts) (pdfInputOf o (eFor TargetPdf) diagFid book bib)
   plain <- prepare (optMarks opts == NoMarks && printRequested) independentScreen plainOpts
   marked <- if optMarks opts == NoMarks then pure plain else prepare printRequested False opts
   let composition marks = if marks == NoMarks then plain else marked
@@ -1629,17 +1647,17 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
                 pure (written, ds <> writeDiags, pdf)
               else cleanDir (root </> targetOutputDir t) >> pure ([], ds, Nothing)
       write pdfApproval = \case
-        TargetHtml -> web TargetHtml (writeHtmlTarget root (optFiles opts))
-        TargetEpub -> web TargetEpub (writeEpubTarget root opts (eFor TargetEpub))
-        TargetText -> writeTextTarget root (optProfile opts == Dev) e bib ft book
+        TargetHtml -> observeSpan obs PhaseTarget [TTargetHtml] (web TargetHtml (writeHtmlTarget root (optFiles opts)))
+        TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
+        TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft book)
         TargetMarkdown
           | null webDiags -> writeMarkdownTarget root opts e bib ft webBook
           | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
-        TargetPdf -> writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib
+        TargetPdf -> observeSpan obs PhaseTarget (if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]) (writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib)
         TargetPdfScreen
           | TargetPdf `elem` targets -> pure ([], [], Nothing)
-          | otherwise -> writePdfTarget root pdfApproval (sharedWithNamed NoMarks) inMemory False True plainOpts (eFor TargetPdfScreen) diagFid book bib
+          | otherwise -> observeSpan obs PhaseTarget [TTargetPdfScreen] (writePdfTarget root pdfApproval (sharedWithNamed NoMarks) inMemory False True plainOpts (eFor TargetPdfScreen) diagFid book bib)
         TargetNamedPdf _ -> pure ([], [], Nothing)
   results <- case approval of
     Nothing -> mapM (write Nothing) targets
@@ -2130,7 +2148,8 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
       keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
       hiddenSource = hasConcealmentSyntax . sfText
-  r <- preparePdfOutputs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+      obs = optTimings opts
+  r <- preparePdfOutputsTimed obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
@@ -2156,7 +2175,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
             else do
               printedFiles <-
                 if printed
-                  then do
+                  then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
                     cleanDir dir
                     createDirectoryIfMissing True dir
                     -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
@@ -2175,7 +2194,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
-                Just prepared | screen -> do
+                Just prepared | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
                   cleanDir screenDir
                   createDirectoryIfMissing True screenDir
                   writePdfToFile prepared screenOut
@@ -2343,7 +2362,7 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
                 effectiveStyle = style {stIntent = resolvedPdfIntent setting}
                 identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
              in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
-      outputs <- renderNamedPdfOutputs (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
+      outputs <- renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
       zipWithM (publish groupOpts) group outputs
     publish groupOpts (name, setting) output =
       let fontNotices = codeFontNotice fid style book <> kentenRubyNotices book
@@ -2375,6 +2394,35 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
               where
                 ds = notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
 
+{- | Delays in milliseconds between retries when replacing a named PDF
+directory on Windows (root ADR 0715): at most 4 retries, totalling 1.5s.
+-}
+retryDelays :: [Int]
+retryDelays = [100, 200, 400, 800]
+
+{- | Rename a directory, retrying on permission or sharing errors with the
+given millisecond delays.
+-}
+renameDirectoryWithRetry :: [Int] -> FilePath -> FilePath -> IO ()
+renameDirectoryWithRetry delays from to = go delays
+  where
+    go ds =
+      try (renameDirectory from to) >>= \case
+        Right () -> pure ()
+        Left err
+          | isPermissionError err || isAlreadyInUseError err,
+            d : rest <- ds -> do
+              threadDelay (d * 1000)
+              go rest
+          | otherwise -> ioError err
+
+platformRetryDelays :: [Int]
+#if defined(mingw32_HOST_OS)
+platformRetryDelays = retryDelays
+#else
+platformRetryDelays = []
+#endif
+
 {- | Stage all artifacts before touching the previous build. Both renames
 are within the same filesystem and protected by the build lock.
 -}
@@ -2385,12 +2433,13 @@ publishPdfDirectory dir artifacts = do
   withTempDirectory parent ".golem-pdf-" $ \temp -> do
     let staging = temp </> "new"
         backup = temp </> "old"
+        delays = platformRetryDelays
     createDirectoryIfMissing False staging
     forM_ artifacts $ \(name, bytes) -> BS.writeFile (staging </> name) bytes
     mask_ $ do
       exists <- doesDirectoryExist dir
-      when exists (renameDirectory dir backup)
-      renameDirectory staging dir `onException` when exists (renameDirectory backup dir)
+      when exists (renameDirectoryWithRetry delays dir backup)
+      renameDirectory staging dir `onException` when exists (renameDirectoryWithRetry delays backup dir)
     pure [dir </> name | (name, _) <- artifacts]
 
 -- | Read the generated file's catalog, output intent and XMP stream.
