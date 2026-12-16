@@ -3634,7 +3634,11 @@ defaultMathStyle :: MathStyle
 defaultMathStyle = MathStyle "({chapter}.{n})"
 
 instance FromValue MathStyle where
-  fromValue = parseTableFromValue (MathStyle . fromMaybe (msNumber defaultMathStyle) <$> optKey "number")
+  fromValue =
+    parseTableFromValue $ do
+      num <- fromMaybe (msNumber defaultMathStyle) <$> optKey "number"
+      (_ :: Maybe Value) <- optKey "macros"
+      pure (MathStyle num)
 
 {- | The side of the captions of tables (docs/adr/0262): above is before
 the table (on its right in vertical text), below after it (on its left).
@@ -3972,7 +3976,15 @@ instance FromValue Style where
     side <- optKey "sidenotes"
     Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle falign fsb fsa <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
     theorems <- fromMaybe Map.empty <$> optKey "theorems"
-    mathStyle <- fromMaybe defaultMathStyle <$> optKey "math"
+    (mathStyle, mathMacros) <-
+      fromMaybe (defaultMathStyle, Map.empty)
+        <$> optKeyOf
+          "math"
+          ( parseTableFromValue $
+              (,)
+                <$> (MathStyle . fromMaybe (msNumber defaultMathStyle) <$> optKey "number")
+                <*> (fromMaybe Map.empty <$> optKey "macros")
+          )
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
     TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
     plateDeclarations <- fmap (fromMaybe []) . optKeyOf "plate" $ \v -> do
@@ -4017,7 +4029,6 @@ instance FromValue Style where
     columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
-    mathMacros <- fromMaybe Map.empty <$> optKeyOf "math" (parseTableFromValue (fromMaybe Map.empty <$> optKey "macros"))
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
     hidden <- fmap (fromMaybe hiddenDefault) . optKeyOf "hidden-folio" $ \v -> do
       h <- fromValue v
