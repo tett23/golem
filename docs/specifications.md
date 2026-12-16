@@ -13799,6 +13799,8 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `stroke-weight`（細すぎる線） | G09018 | off | warning（0.1mm 未満） |
 | `font-embedding`（埋め込んでいないフォント） | G09019 | error | error |
 | `font-tables`（壊れたフォントの表） | G09112 | warning | error |
+| `font-subset`（埋め込みフォントの対応） | G09113 | warning | error |
+| `font-metrics`（フォントの寸法の照合） | G09114 | warning | error |
 | `spot-colors`（特色の色空間） | G09020 | off | error |
 | `cmy-plates`（C、M、Y の版に出る色） | G09021 | off | off |
 | `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
@@ -13826,6 +13828,10 @@ TrueType の輪郭では、`loca` の項目の数、位置が減らないこと�
 組版が止まって PDF を作れないときは、検査を `skipped-checks` に載せる。
 埋め込み自体の欠落は G09019 が報告し、PDF/X-4 の検査の判定は変えない。
 検査の有無で PDF のバイト列は変わらない。
+
+`font-subset`（G09113）と `font-metrics`（G09114）の検査も同じく `print` で error、`basic` と `screen` で warning、`none` で off である（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
+`font-subset` は最終 PDF のページと Form XObject から使用コードを集め、`FontFile2`（TrueType サブセットの `head`、`hhea`、`hmtx`、`maxp`、`loca`、`glyf`）と `FontFile3`（裸の CFF の `CIDFontType0C`）、`CIDToGIDMap`、および `ToUnicode` CMap（`ActualText` が代表する範囲を除く）を照合する。
+`font-metrics` は組版時の期待寸法と PDF の `W`、`DW`、`W2`、`DW2` を丸め後に照合し、合成フォントや外字で元の根拠がない場合は合成前との比較だけを未検査として報告する。
 
 #### 赤字の検査
 
