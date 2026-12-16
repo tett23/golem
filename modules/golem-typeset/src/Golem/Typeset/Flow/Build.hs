@@ -79,7 +79,7 @@ layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
 -- | The print layout guards the original screen input before decoding PNG.
 layoutPrintPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPrintPdf inp geom fonts = (>>= numberPages) <$> settlePagesWith True inp geom fonts
+layoutPrintPdf inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWith True inp geom fonts
 
 {- | A layout whose pages are settled, before its notes are numbered per
 page (docs/adr/0383): the input of the layout, with the code styles in it
@@ -166,7 +166,10 @@ and the text frames placed, and the layout finished. The pages, the lines
 and their widths are those of the settled layout.
 -}
 numberPages :: Settled -> Either [Diagnostic] PdfLayout
-numberPages (Settled inp geom built0 pages) =
+numberPages = numberPagesWith False
+
+numberPagesWith :: Bool -> Settled -> Either [Diagnostic] PdfLayout
+numberPagesWith printed (Settled inp geom built0 pages) =
   -- sidenotes are placed once, on the settled pages (golem-driver ADR 0006)
   -- in the size of the document of each sidenote (docs/adr ADR 0014)
   let -- the lines towards and away from the spine on their pages (docs/adr/0189)
@@ -194,8 +197,10 @@ numberPages (Settled inp geom built0 pages) =
    in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
         [] ->
           let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
+              bleed = if printed then maybe 0 pageBleed (stPage (piStyle inp)) else 0
+              origin = P.frameOrigin (piMarks inp) bleed (pgPageSize geom)
               -- the text frames, once, on the settled pages (root ADR 0438)
-              (frameErrors0, frameWarnings, frames) = layoutFrames inp geom (bFrameImages built0) layout0
+              (frameErrors0, frameWarnings, frames) = layoutFrames origin inp geom (bFrameImages built0) layout0
               frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
            in -- the text of linked frames may go on after the last page (root ADR 0674)
               if null frameErrors then Right layout0 {plFrames = frames, plPages = pages <> continuationPages pages frames, plNotices = plNotices layout0 <> frameWarnings} else Left (frameErrors <> bCaptionWarnings built)
