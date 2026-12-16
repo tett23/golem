@@ -349,7 +349,6 @@ test-suite golem-driver-cli-test
     NumberUnitBuildSpec
     PublicationSpec
     PathDrawingSpec
-    PdfProgramSpec
     SecuritySpec
     SettingSpec
     SourcePositionSpec

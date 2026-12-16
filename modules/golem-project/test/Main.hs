@@ -1865,7 +1865,7 @@ styleTests =
         noBase (paraStyle s (Just "caption")) @?= noBase (paraStyle s Nothing)
         noBase (paraStyle s (Just "sidenote")) @?= noBase (paraStyle s Nothing)
         Map.keys (stParaStyles s) @?= ["body", "caption", "code", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
-        Map.keys (stCharStyles s) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "toc-page-number", "url"],
+        Map.keys (stCharStyles s) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "theorem-name", "toc-page-number", "url"],
       testCase "a user definition overrides the keys it writes" $ do
         s <- parsed "[paragraph-styles.caption]\nsize = \"0.8zw\"\n"
         (paraStyle s (Just "caption") >>= psSize) @?= Just (Zw (4 / 5))
@@ -2087,6 +2087,17 @@ noteMarkTests =
         codes (parseStyle (FileId 0) "[headings.0]\n") @?= ["G03143"]
         let ms = msgs (parseStyle (FileId 0) "[headings.7]\n")
         assertBool (show ms) (any ("見出しの段は 1 から 6 のどれかです: 7" `T.isInfixOf`) ms),
+      testCase "root ADR 0641: [theorems], [math], and [figures] align/space-before/space-after" $ do
+        let ok = "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\n[math]\nnumber = \"({chapter}.{n})\"\n[figures]\nalign = \"center\"\nspace-before = 1\nspace-after = 1\n"
+        codes (parseStyle (FileId 0) ok) @?= []
+        codes (parseStyle (FileId 0) "[theorems.nosuch]\nname = \"定理\"\n") @?= ["G03425"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\ncounter = \"t\"\n") @?= ["G03426"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nunknown = 1\n") @?= ["G03427"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nqed = \"yes\"\n") @?= ["G03428"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nname-style = \"missing\"\n") @?= ["G03429"]
+        codes (parseStyle (FileId 0) "[figures]\nalign = \"middle\"\n") @?= ["G03430"]
+        codes (parseStyle (FileId 0) "[math]\nnumber = \"no-slot\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nnumber = \"no-slot\"\n") @?= ["G03006"],
       testCase "{k} of a heading's format is below its level (docs/adr/0188)" $ do
         codes (parseStyle (FileId 0) "[headings.2]\nnumber = \"{2}.{n}\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[headings.1]\nnumber = \"{2}\"\n") @?= ["G03006"]

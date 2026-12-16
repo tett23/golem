@@ -2286,7 +2286,7 @@ inlineCodeBackgroundTests =
         bytes <- mapM BS.readFile files
         let digest = hex (sha256 (BS.concat [BC.pack (drop (length tmp) f) <> "\0" <> b <> "\0" | (f, b) <- zip files bytes]))
         -- the digest from the build before golem-layout ADR 0048, with the HTML of root ADR 0432
-        digest @?= "7e9cd5342b8fd31dc6c083ed4f5f4c30a3cf637bbdf9e0420616fb0bc0db2a3f",
+        digest @?= "d64033227477762746e47ac1bee12a79fbf73de23395df5a735049c79bfb3157",
     testCase "HTML: the background and the padding of code" $
       withCodeHtml (horizontalStyle <> cbg) "[code: y]\n" $ \css ->
         rulesOf "code" css @?= ["code { background-color: rgb(235, 235, 235); padding-inline: 0.25em; }"]

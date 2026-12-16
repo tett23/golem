@@ -692,10 +692,28 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       (_, HidePage {}) -> 0
       -- the styles without a name are named by now ('anonymousInput', root ADR 0467)
       (Paragraph s1 _, Paragraph s2 _) | s1 == s2 -> paragraphSpace style (styleRefNameOf s2) psSpaceBetween psSpaceBetweenDim
-      _ -> max (spaceOf psSpaceAfter psSpaceAfterDim a) (spaceOf psSpaceBefore psSpaceBeforeDim b)
+      (TheoremBlock s1 _ _, TheoremBlock s2 _ _) | s1 == s2 -> paragraphSpace style (Just (styleRefName s2)) psSpaceBetween psSpaceBetweenDim
+      _ -> max (spaceOf True a) (spaceOf False b)
       where
-        spaceOf key dimKey = \case
-          Paragraph st _ | spaced, null ctx -> paragraphSpace style (styleRefNameOf st) key dimKey
+        spaceOf isAfter = \case
+          Paragraph st _
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then paragraphSpace style (styleRefNameOf st) psSpaceAfter psSpaceAfterDim
+                  else paragraphSpace style (styleRefNameOf st) psSpaceBefore psSpaceBeforeDim
+          TheoremBlock st _ _
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then paragraphSpace style (Just (styleRefName st)) psSpaceAfter psSpaceAfterDim
+                  else paragraphSpace style (Just (styleRefName st)) psSpaceBefore psSpaceBeforeDim
+          FigureBlock fig
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then figureSpace style (fpSpaceAfter (figPlacement fig)) stFigureSpaceAfter stFigureSpaceAfterDim
+                  else figureSpace style (fpSpaceBefore (figPlacement fig)) stFigureSpaceBefore stFigureSpaceBeforeDim
           _ -> 0
     -- the block before, past the controls of page breaks (docs/adr ADR 0030)
     before prev b = case blockBody b of
@@ -709,26 +727,32 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing
           -- the body role at the size of the grid (golem-cli ADR 0008)
           plainUnit kind l is = unit kind l is (bodyLook style fs) SourceGrid
+          setParagraph st is =
+            let (face, ind) = paraLook style geom st
+                keeps = (paraStyle style st >>= psLineBreaks) == Just KeepLines
+                parts = if keeps then splitBreaks is else [is]
+                -- a paragraph in a list has no rules (golem-driver ADR 0027)
+                (rb, ra) = if null ctx then paraRules style st else (Nothing, Nothing)
+                rulesOf i = (if i == 0 then rb else Nothing, if i == length parts - 1 then ra else Nothing)
+                -- the verse lines of a paragraph without rules are one stanza (docs/adr/0180)
+                stanzaOf i = if keeps && (rb, ra) == (Nothing, Nothing) then Just i else Nothing
+                -- each part starts as a paragraph, with the indent of an opening bracket (docs/adr/0374)
+                indentOf = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind
+                us = [(unit (UPara (if null ctx then indentOf part else noIndent)) (if i == 0 then lbl else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uRules = rulesOf i, uStanza = stanzaOf i} | (i, part) <- zip [0 :: Int ..] parts]
+             in -- the lines of the paragraph are one P (docs/adr ADR 0183)
+                if length parts > 1 then (n + 1, inFrame (frame n FPara) us) else (n, us)
        in case body of
             -- a style that keeps its lines: a unit for each line, each indented as a
             -- paragraph (docs/adr ADR 0005, 0006); otherwise the line breaks are
             -- hard breaks inside one unit, and only its first line has the
             -- first-line indent (docs/adr ADR 0016)
-            Paragraph ref is ->
-              let st = styleRefNameOf ref
-                  (face, ind) = paraLook style geom st
-                  keeps = (paraStyle style st >>= psLineBreaks) == Just KeepLines
-                  parts = if keeps then splitBreaks is else [is]
-                  -- a paragraph in a list has no rules (golem-driver ADR 0027)
-                  (rb, ra) = if null ctx then paraRules style st else (Nothing, Nothing)
-                  rulesOf i = (if i == 0 then rb else Nothing, if i == length parts - 1 then ra else Nothing)
-                  -- the verse lines of a paragraph without rules are one stanza (docs/adr/0180)
-                  stanzaOf i = if keeps && (rb, ra) == (Nothing, Nothing) then Just i else Nothing
-                  -- each part starts as a paragraph, with the indent of an opening bracket (docs/adr/0374)
-                  indentOf = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind
-                  us = [(unit (UPara (if null ctx then indentOf part else noIndent)) (if i == 0 then lbl else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uRules = rulesOf i, uStanza = stanzaOf i} | (i, part) <- zip [0 :: Int ..] parts]
-               in -- the lines of the paragraph are one P (docs/adr ADR 0183)
-                  if length parts > 1 then (n + 1, inFrame (frame n FPara) us) else (n, us)
+            Paragraph ref is -> setParagraph (styleRefNameOf ref) is
+            TheoremBlock ref (TheoremHead name num qed) is ->
+              let nameStyle = Map.findWithDefault "theorem-name" (styleRefName ref) (bookTheoremNameStyles book)
+                  headText = name <> maybe "" (" " <>) num
+                  headInlines = [CharStyle sp nameStyle [Text sp headText], Text sp "\x3000"]
+                  qedInlines = if qed then [Fill sp, CharStyle sp "no-break" [Text sp "\x3000\x25A1"]] else []
+               in setParagraph (Just (styleRefName ref)) (headInlines <> is <> qedInlines)
             Heading l attrs is ->
               let num = Map.lookup sp (bookHeadings book) >>= hiNumberText
                   -- the number is at the heading (golem-cli ADR 0008)
@@ -827,7 +851,6 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
             MathBlock {} -> (n, [])
-            TheoremBlock {} -> (n, [])
     {- the items of the list numbered n: their units are inside it, the first
     unit of an item that starts with a paragraph carries the marker -}
     list style ctx n items =
@@ -1358,7 +1381,7 @@ numberHide fe u width height nb =
       rows = fromInteger ((unSp h + unSp pitch - 1) `div` unSp pitch)
       -- The rectangle is painted directly. The empty content carries no image resource.
       content = P.SvgFigure (P.Drawing (1, 1) [] [])
-      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing
+      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
    in nb
         { nuNext = ident + 1,
           nuFlow = nuFlow nb <> [FFigure ident h [] []],

@@ -177,7 +177,8 @@ pathDrawingTests =
             emet =
               TE.encodeUtf8 $
                 T.unlines
-                  [ "pub block prog :: Pdf.Program",
+                  [ "import Golem.Pdf",
+                    "pub block prog :: Pdf.Program",
                     "prog = Pdf.Program 50 50 \"PDF Program Alt\" ops",
                     "ops :: List Pdf.Operator",
                     "ops =",
@@ -222,7 +223,7 @@ pathDrawingTests =
           texts <- traverse BS.readFile (filter (".txt" `isSuffixOf`) (brWritten webAndText))
           assertBool "plain text includes the alternate description" (any ("PDF Program Alt" `BS.isInfixOf`) texts),
       testCase "root ADR 0580 I1: an empty Pdf.Program operator list succeeds and draws nothing" $
-        withArt "@import f.emet * as f\n\n@f.empty\n" [("f.emet", "pub block empty :: Pdf.Program\nempty = Pdf.Program 40 40 \"empty\" []\n")] "" $ \tmp -> do
+        withArt "@import f.emet * as f\n\n@f.empty\n" [("f.emet", "import Golem.Pdf\npub block empty :: Pdf.Program\nempty = Pdf.Program 40 40 \"empty\" []\n")] "" $ \tmp -> do
           built <- build (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [TargetPdf]}
           filter isError (brDiagnostics built) @?= [],
       testCase "root ADR 0580 I3, A2: invalid Pdf.Program operands report E06104 at the call and place no figure"
@@ -234,7 +235,7 @@ pathDrawingTests =
             ("invalid line cap", "Pdf.Program 50 50 \"alt\" [Pdf.LineCap 9]")
           ]
         $ \(label, expr) ->
-          withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", TE.encodeUtf8 ("pub block fig :: Pdf.Program\nfig = " <> expr <> "\n"))] "" $ \tmp -> do
+          withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", TE.encodeUtf8 ("import Golem.Pdf\npub block fig :: Pdf.Program\nfig = " <> expr <> "\n"))] "" $ \tmp -> do
             e <- evaluated tmp
             assertEqual label ["E06104"] (codesIn e)
             assertEqual label [23] (map (spanStart . diagSpan) (filter isError (evDiagnostics e)))

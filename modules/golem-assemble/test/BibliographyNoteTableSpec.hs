@@ -54,7 +54,7 @@ tests =
     [ testCase "root ADR 0470 I5: shared spans and items are formatted by stable S1 note and occurrence" $ withRecords $ \a _ ->
         forM_ [FootnoteChannel, SidenoteChannel, EndnoteChannel] $ \channel -> do
           let mark = Cite sp [citeItem "a"]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
               (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") [document [note channel 0 [mark, mark], note channel 0 [mark]]]
               resolver occurrence _ _ = let c = ncoContext occurrence in Right (resolved a) {bcrStyle = style {bsCitation = Just [T.pack (show (nccNumber c, nccOccurrence c)) <> ":{title}"]}}
               expected = Map.fromList [(context channel n ordinal, (sp, [citeItem "a"], "(" <> T.pack (show (n, ordinal)) <> ":A)")) | (n, ordinal) <- [(1, 0), (1, 1), (2, 0)]]
@@ -78,7 +78,7 @@ tests =
                 _ -> Paragraph Nothing [mark]
               selected = style {bsNoteChannel = Just name}
               prepared = prepareBibliographyNotes selected [Document (FileId 1) [Block sp Nothing Nothing body]]
-              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+              cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook Map.empty "({chapter}.{n})"
               (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") prepared
           diagnostics @?= []
           bookCitationItems book @?= [(sp, [citeItem "a"])]
@@ -88,7 +88,7 @@ tests =
               Map.keys table @?= [context channel 1 0]
               fmap citationText (resolvedNoteCitationPieces book {bookNoteCitationPieces = table} (context channel 1 0) sp [citeItem "a"]) @?= Just "(A)",
       testCase "root ADR 0470 I5: repeated documents keep reset numbers with independent record resolutions" $ withRecords $ \a b -> do
-        let cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerChapter [] "{n}" "{n}" Map.empty 16 NumberPerChapter
+        let cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerChapter [] "{n}" "{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
             (book, diagnostics) = assemble cfg (\_ _ _ -> Right "") (replicate 2 (document [note FootnoteChannel 0 [Cite sp [citeItem "a"]]]))
             resolver occurrence _ _ = case ncoContext occurrence of
               NoteCitationContextInDocument {nccDocumentIndex = 0} -> Right (resolved a)

@@ -21,6 +21,8 @@ module Golem.Numerals.Format
     renderMarkFormat,
     formatNumber,
     formatNumberIn,
+    formatRefNumber,
+    formatTagNumber,
     Unwritable (..),
     NumberSlotName (..),
     numberFormatSlots,
@@ -281,7 +283,41 @@ its section (docs/adr/0260). A number that notation cannot write is the
 formatNumberIn :: Maybe Notation -> Text -> [Integer] -> Maybe Integer -> Either Unwritable Text
 formatNumberIn implicit fmt levels chapter = case parseHeadingNumberFormatText fmt of
   Left _ -> Right fmt
-  Right ps -> T.concat <$> traverse fill ps
+  Right ps -> formatPieces implicit levels chapter ps
+
+{- | 'formatNumber' for @[ref-number]@ (root ADR 0641): strips any literal
+pieces before the first slot and after the last slot.
+-}
+formatRefNumber :: Text -> [Integer] -> Maybe Integer -> Either Unwritable Text
+formatRefNumber fmt levels chapter = case parseHeadingNumberFormatText fmt of
+  Left _ -> Right fmt
+  Right ps ->
+    let trimmed = reverse (dropWhile isLit (reverse (dropWhile isLit ps)))
+     in if null trimmed
+          then Right fmt
+          else formatPieces Nothing levels chapter trimmed
+  where
+    isLit = \case
+      PLit _ -> True
+      _ -> False
+
+{- | Formats an explicit @\\tag{...}@ by replacing the span from the first
+slot to the last slot of a number format with the tag text (root ADR 0641).
+-}
+formatTagNumber :: Text -> Text -> Text
+formatTagNumber fmt tag = case parseHeadingNumberFormatText fmt of
+  Left _ -> tag
+  Right ps ->
+    let (pre, rest) = span isLit ps
+        post = reverse (takeWhile isLit (reverse rest))
+     in T.concat [t | PLit t <- pre] <> tag <> T.concat [t | PLit t <- post]
+  where
+    isLit = \case
+      PLit _ -> True
+      _ -> False
+
+formatPieces :: Maybe Notation -> [Integer] -> Maybe Integer -> [Piece NumberSlotName] -> Either Unwritable Text
+formatPieces implicit levels chapter ps = T.concat <$> traverse fill ps
   where
     own = if null levels then 0 else last levels
     fill = \case
