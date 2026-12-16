@@ -2348,6 +2348,7 @@ mapBlockInlines f = map blk
       FigureBlock fig -> FigureBlock fig {figCaption = map blk (figCaption fig)}
       FrameBlock name bs -> FrameBlock name (map blk bs)
       QuoteBlock bs -> QuoteBlock (map blk bs)
+      TheoremBlock st hd is -> TheoremBlock st hd (inls is)
       other -> other
     inls = concatMap (f . inner)
     inner = \case
@@ -2983,6 +2984,8 @@ figure ctx sp args body =
       PathBlock _ -> Just "パス"
       MasterBlock _ -> Just "マスターページの指定"
       QuoteBlock _ -> Just "引用"
+      MathBlock _ -> Just "ディスプレイ数式"
+      TheoremBlock {} -> Just "定理"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)
