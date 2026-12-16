@@ -11,6 +11,7 @@ module Golem.Tikz.Cd
 where
 
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
+import Data.Either (fromRight)
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -62,7 +63,7 @@ tikzcdSource fs src = do
           <> ", column sep="
           <> pt colSep
           <> ", nodes={asymmetrical rectangle, inner xsep="
-          <> pt (ex * 1)
+          <> pt ex
           <> ", inner ysep="
           <> pt (ex * 0.85)
           <> T.concat [", " <> c | c <- cellExtra]
@@ -91,8 +92,8 @@ tikzcdSource fs src = do
       let (k, v0) = T.breakOn "=" g
           v = unbrace (T.strip (T.drop 1 v0))
        in case T.strip k of
-            "row sep" -> (\x -> (x, cs, ae, le, ce)) <$> sepVal v True
-            "column sep" -> (\x -> (rs, x, ae, le, ce)) <$> sepVal v False
+            "row sep" -> let upd x = (x, cs, ae, le, ce) in upd <$> sepVal v True
+            "column sep" -> let upd x = (rs, x, ae, le, ce) in upd <$> sepVal v False
             "sep" -> (\x y -> (x, y, ae, le, ce)) <$> sepVal v True <*> sepVal v False
             "arrows" -> Right (rs, cs, ae <> [v], le, ce)
             "labels" -> Right (rs, cs, ae, le <> [v], ce)
@@ -108,7 +109,7 @@ tikzcdSource fs src = do
     cellOf i j c =
       let (txt, specs) = extract c
        in (txt, traverse (arrowOf i j) specs)
-    extract c = go' "" c
+    extract = go' ""
       where
         go' acc t = case T.breakOn "\\ar" t of
           (a, b)
@@ -122,9 +123,9 @@ tikzcdSource fs src = do
                          in (txt, o : more)
                       Just ('{', _) ->
                         -- the old form \arrow{dir}{label}
-                        let (d, r1) = either (const ("", "")) id (braced (T.stripStart afterName))
+                        let (d, r1) = fromRight ("", "") (braced (T.stripStart afterName))
                             (lbl, r2) = case T.uncons (T.stripStart r1) of
-                              Just ('{', _) -> either (const ("", r1)) id (braced (T.stripStart r1))
+                              Just ('{', _) -> fromRight ("", r1) (braced (T.stripStart r1))
                               _ -> ("", r1)
                             (txt, more) = go' (acc <> a) r2
                          in (txt, (d <> (if T.null lbl then "" else ", \"" <> lbl <> "\"")) : more)
@@ -299,7 +300,7 @@ tikzcdSource fs src = do
           '{' : more -> go' ('{' : acc) more (depth + 1)
           '}' : more -> go' ('}' : acc) more (depth - 1)
           c : more -> go' (c : acc) more depth
-    splitCells _ row = topSplitAmp row
+    splitCells _ = topSplitAmp
     topSplitAmp row = go' "" (T.unpack row) (0 :: Int) False
       where
         go' acc s depth inQ = case s of

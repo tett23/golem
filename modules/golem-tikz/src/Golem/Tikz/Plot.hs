@@ -16,10 +16,11 @@ module Golem.Tikz.Plot
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 import Data.Char (isSpace)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Tikz.Expr
@@ -72,8 +73,8 @@ axisSource fs sizeOf o body = do
       (x0, x1) = span' (fromMaybe (minimum (0 : dataX)) (axXMin ax `orIf` nonEmpty dataX minimum)) (fromMaybe (maximum (1 : dataX)) (axXMax ax `orIf` nonEmpty dataX maximum))
       (y0, y1) = span' (fromMaybe (minimum (0 : dataY)) (axYMin ax `orIf` nonEmpty dataY minimum)) (fromMaybe (maximum (1 : dataY)) (axYMax ax `orIf` nonEmpty dataY maximum))
       enl lo hi isSet = if axEnlarge ax && not isSet then (lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo)) else (lo, hi)
-      (xa, xb) = enl x0 x1 (maybe False (const True) (axXMin ax))
-      (ya, yb) = enl y0 y1 (maybe False (const True) (axYMin ax))
+      (xa, xb) = enl x0 x1 (isJust (axXMin ax))
+      (ya, yb) = enl y0 y1 (isJust (axYMin ax))
       bw0 = if axScaleOnly ax then axW ax else axW ax - 45
       bh0 = if axScaleOnly ax then axH ax else axH ax - 35
       (bw, bh) =
@@ -109,8 +110,16 @@ axisSource fs sizeOf o body = do
       frame
         | noLines = ""
         | middle || leftLines =
-            "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] " <> at xa xAxisY <> " -- " <> at' (px xb + 6) (py xAxisY) <> ";\n"
-              <> "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] " <> at yAxisX ya <> " -- " <> at' (px yAxisX) (py yb + 6) <> ";\n"
+            "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] "
+              <> at xa xAxisY
+              <> " -- "
+              <> at' (px xb + 6) (py xAxisY)
+              <> ";\n"
+              <> "\\draw[-{Stealth[length=4pt]}, line width=0.4pt] "
+              <> at yAxisX ya
+              <> " -- "
+              <> at' (px yAxisX) (py yb + 6)
+              <> ";\n"
         | otherwise = "\\draw[line width=0.4pt] " <> at xa ya <> " rectangle " <> at xb yb <> ";\n"
       ticks
         | noLines = ""
@@ -164,10 +173,18 @@ axisSource fs sizeOf o body = do
         if null others
           then ""
           else
-            "\\begin{scope}[x={(" <> num sx <> "pt,0pt)}, y={(0pt," <> num sy <> "pt)}, shift={(" <> num (negate (xa * sx)) <> "pt," <> num (negate (ya * sy)) <> "pt)}]\n"
+            "\\begin{scope}[x={("
+              <> num sx
+              <> "pt,0pt)}, y={(0pt,"
+              <> num sy
+              <> "pt)}, shift={("
+              <> num (negate (xa * sx))
+              <> "pt,"
+              <> num (negate (ya * sy))
+              <> "pt)}]\n"
               <> T.concat [s <> ";\n" | s <- reverse others]
               <> "\\end{scope}\n"
-      legendPlots = filter (not . plForget) (reverse plots)
+      legendPlots = reverse (filter (not . plForget) plots)
       legendSrc
         | null legend = ""
         | otherwise =
@@ -199,7 +216,7 @@ axisSource fs sizeOf o body = do
   pure (gridLines <> clipped <> frame <> ticks <> tickLabels <> axisLabels <> othersSrc <> legendSrc)
   where
     defaults = AxisOpts 240 207 False Nothing Nothing Nothing Nothing "box" Nothing Nothing Nothing Nothing Nothing Nothing Nothing False "north east" [] ("-5", "5") 101 False False True False
-    orIf a b = maybe b Just a
+    orIf a b = a <|> b
     nonEmpty xs f = if null xs then Nothing else Just (f xs)
     clamp lo hi v = max lo (min hi v)
     at' :: Double -> Double -> Text
@@ -367,7 +384,7 @@ axisSource fs sizeOf o body = do
           next = T.stripStart after
        in case T.uncons next of
             Just ('\\', _)
-              | not (any (`T.isPrefixOf` next) ["\\closedcycle"]) ->
+              | not ("\\closedcycle" `T.isPrefixOf` next) ->
                   Left ("G08810: pgfplots の \\addplot の後に ; がありません: " <> T.take 30 next)
             _ -> Right ()
     isColorName c = c `elem` ["black", "red", "blue", "green", "cyan", "magenta", "yellow", "gray", "orange", "purple", "brown", "teal", "violet", "olive", "darkgray", "lightgray"] || "!" `T.isInfixOf` c

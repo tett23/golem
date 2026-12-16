@@ -39,8 +39,9 @@ defaultSwatches =
       ("violet", CmykColor 5000 10000 0 0)
     ]
 
--- | Resolve a TikZ colour expression: swatch name, {cmyk:...}, or name!p[!name2].
--- Returns Left (code, message) on error (G08814 undefined, G08815 unsupported model, G08810 syntax).
+{- | Resolve a TikZ colour expression: swatch name, {cmyk:...}, or name!p[!name2].
+Returns Left (code, message) on error (G08814 undefined, G08815 unsupported model, G08810 syntax).
+-}
 resolveColor :: (Text -> Maybe CmykColor) -> Text -> Either (Text, Text) CmykColor
 resolveColor lookupSwatch raw = case T.stripPrefix "{" t >>= T.stripSuffix "}" of
   Just inner -> parseBracedColor inner

@@ -21,6 +21,7 @@ import Data.Text.IO qualified as TIO
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
 import FrameSnapshotSpec (frameSnapshotTests)
+import GalleySpec (galleyTests)
 import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
 import Golem.Syntax.Sha256 (sha256)
@@ -236,6 +237,7 @@ tests =
       kinsokuTests,
       kinsokuSetsTests,
       frameSnapshotTests,
+      galleyTests,
       layoutMapTests,
       cffRandomTests,
       localeTests,

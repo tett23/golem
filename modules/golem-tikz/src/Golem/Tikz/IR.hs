@@ -29,10 +29,10 @@ data CmykColor = CmykColor
   }
   deriving stock (Eq, Show)
 
-data LineCapStyle = CapButt | CapRound | CapSquare
+data LineCapStyle = TikzCapButt | TikzCapRound | TikzCapSquare
   deriving stock (Eq, Show)
 
-data LineJoinStyle = JoinMiter | JoinRound | JoinBevel
+data LineJoinStyle = TikzJoinMiter | TikzJoinRound | TikzJoinBevel
   deriving stock (Eq, Show)
 
 data LineStyle = LineStyle
