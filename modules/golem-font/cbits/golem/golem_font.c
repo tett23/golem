@@ -599,7 +599,7 @@ char *golem_font_postscript_name(golem_font *f) {
 
 void golem_font_free(void *p) { free(p); }
 
-/* OpenType MATH table queries through sofel_math_* in font units (root ADR 0640). */
+/* OpenType MATH table queries via sofel_math_* in font units (root ADR 0640). */
 int golem_font_math_has(golem_font *f) {
   int32_t has = 0;
   if (f->bare_cff || sofel_math_has_data(f->font, &has) != SOFEL_OK) return 0;
