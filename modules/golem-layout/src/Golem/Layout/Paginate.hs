@@ -210,8 +210,9 @@ step env st f rest = case f of
   -- nor the spaces before it, written after the block before (golem-layout ADR 0043)
   FSpace n -> placeSpace env (needBeforeSpaces env (applyBreaks env st)) n
   _ ->
-    let -- the breaks first: going on to the next page places the figures waiting, and this one may not wait
-        stB = applyBreaks env st
+    let -- the breaks first: going on to the next page places the figures waiting, and this one may not wait;
+        -- the figures waiting go before a heading, the rest of the column left empty (root ADR 0652)
+        stB = (if isHeadingFlow f then flushFigures env else id) (applyBreaks env st)
         waiting = waitsBehind stB f
         -- a figure that waits takes neither the need-lines nor the blank lines before it (golem-layout ADR 0026)
         st1
@@ -314,6 +315,15 @@ waitsBehind st = \case
   FSplitFigure {} -> not (null (sDeferred st))
   FPageFigure {} -> not (null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0)
   FSpreadFigure {} -> not (null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 && even (sPage st))
+  _ -> False
+
+{- | A heading of any level, with rules or without: the text before it is
+not pulled before the figures waiting (root ADR 0652).
+-}
+isHeadingFlow :: Flow -> Bool
+isHeadingFlow = \case
+  FHeading {} -> True
+  FRuled {frBody = RuledHeading {}} -> True
   _ -> False
 
 -- | The flows that place nothing of their own: the breaks, the controls of page breaks, the blank lines and the spaces.
