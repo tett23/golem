@@ -30,6 +30,7 @@ module Golem.Emet.IR
     decodeFilterBlocks,
     hiddenSpan,
     decodeDrawing,
+    decodePdfProgram,
   )
 where
 
@@ -1069,47 +1070,8 @@ ADR 0580) returned by a public block function.
 decodeDrawing :: Result -> Dec D.DeclaredDrawing
 decodeDrawing = \case
   RCon "Drawing" [w, h, alt, items] -> D.Drawing <$> ratD w <*> ratD h <*> strD alt <*> listD item items
-  RCon "Program" [w, h, alt, ops] -> D.Program <$> ratD w <*> ratD h <*> strD alt <*> listD operator ops
-  _ -> bad "Layout.Drawing か Pdf.Program が必要です"
+  _ -> bad "Layout.Drawing が必要です"
   where
-    operator = \case
-      RCon "MoveTo" [p] -> D.OpMoveTo <$> at p
-      RCon "LineTo" [p] -> D.OpLineTo <$> at p
-      RCon "CurveTo" [a, b, c] -> D.OpCurveTo <$> at a <*> at b <*> at c
-      RCon "ClosePath" [] -> pure D.OpClosePath
-      RCon "Rectangle" [p, w, h] -> D.OpRectangle <$> at p <*> ratD w <*> ratD h
-      RCon "StrokePath" [] -> pure D.OpStroke
-      RCon "FillPath" [r] -> D.OpFill <$> winding r
-      RCon "FillStrokePath" [r] -> D.OpFillStroke <$> winding r
-      RCon "EndPath" [] -> pure D.OpEndPath
-      RCon "ClipPath" [r] -> D.OpClip <$> winding r
-      RCon "Group" [t, ops] -> D.OpGroup <$> maybeD transform t <*> listD operator ops
-      RCon "LineWidth" [w] -> D.OpLineWidth <$> ratD w
-      RCon "LineCap" [c] -> D.OpLineCap <$> cap c
-      RCon "LineJoin" [j] -> D.OpLineJoin <$> join j
-      RCon "MiterLimit" [m] -> D.OpMiterLimit <$> ratD m
-      RCon "Dash" [ds, phase] -> D.OpDash <$> listD ratD ds <*> ratD phase
-      RCon "FillColor" [n] -> D.OpFillColor <$> symbolD n
-      RCon "StrokeColor" [n] -> D.OpStrokeColor <$> symbolD n
-      RCon "Shade" [RCon "Gradient" [n]] -> D.OpShade <$> symbolD n
-      _ -> bad "PDF の描画命令が不正です"
-    at = \case
-      RCon "Point" [x, y] -> point x y
-      _ -> bad "PDF の描画命令の点が不正です"
-    winding = \case
-      RCon "NonZero" [] -> pure D.NonZero
-      RCon "EvenOdd" [] -> pure D.EvenOdd
-      _ -> bad "PDF の描画命令の巻き数規則が不正です"
-    cap = \case
-      RCon "ButtCap" [] -> pure D.ButtCap
-      RCon "RoundCap" [] -> pure D.RoundCap
-      RCon "SquareCap" [] -> pure D.SquareCap
-      _ -> bad "PDF の描画命令の線端が不正です"
-    join = \case
-      RCon "MiterJoin" [] -> pure D.MiterJoin
-      RCon "RoundJoin" [] -> pure D.RoundJoin
-      RCon "BevelJoin" [] -> pure D.BevelJoin
-      _ -> bad "PDF の描画命令の線の結合が不正です"
     item = \case
       RCon "Path" [f, s, ps] -> D.Path <$> maybeD fill f <*> maybeD stroke s <*> listD segment ps
       RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items
@@ -1133,3 +1095,39 @@ decodeDrawing = \case
       RCon "Translate" [x, y] -> D.Translate <$> ratD x <*> ratD y
       _ -> bad "図版の変換が不正です"
     point x y = (,) <$> ratD x <*> ratD y
+
+decodePdfProgram :: Result -> Dec D.DeclaredDrawing
+decodePdfProgram = \case
+  RCon "Program" [w, h, alt, ops] -> D.PdfProgram <$> ratD w <*> ratD h <*> strD alt <*> listD pdfOp ops
+  _ -> bad "Pdf.Program が必要です"
+  where
+    pdfOp = \case
+      RCon "MoveTo" [x, y] -> D.PdfMove <$> ratD x <*> ratD y
+      RCon "LineTo" [x, y] -> D.PdfLine <$> ratD x <*> ratD y
+      RCon "CurveTo" [x1, y1, x2, y2, x3, y3] ->
+        D.PdfCurve <$> ratD x1 <*> ratD y1 <*> ratD x2 <*> ratD y2 <*> ratD x3 <*> ratD y3
+      RCon "ClosePath" [] -> pure D.PdfClose
+      RCon "Rect" [x, y, w, h] -> D.PdfRect <$> ratD x <*> ratD y <*> ratD w <*> ratD h
+      RCon "Stroke" [] -> pure D.PdfStroke
+      RCon "Fill" [] -> pure D.PdfFill
+      RCon "FillEvenOdd" [] -> pure D.PdfFillEvenOdd
+      RCon "FillStroke" [] -> pure D.PdfFillStroke
+      RCon "FillStrokeEvenOdd" [] -> pure D.PdfFillStrokeEvenOdd
+      RCon "EndPath" [] -> pure D.PdfEndPath
+      RCon "Clip" [] -> pure D.PdfClip
+      RCon "ClipEvenOdd" [] -> pure D.PdfClipEvenOdd
+      RCon "SaveState" [] -> pure D.PdfSaveState
+      RCon "RestoreState" [] -> pure D.PdfRestoreState
+      RCon "ConcatMatrix" [a, b, c, d, e, f] ->
+        D.PdfConcatMatrix <$> ratD a <*> ratD b <*> ratD c <*> ratD d <*> ratD e <*> ratD f
+      RCon "LineWidth" [w] -> D.PdfLineWidth <$> ratD w
+      RCon "LineCap" [c] -> D.PdfLineCap <$> smallD c
+      RCon "LineJoin" [j] -> D.PdfLineJoin <$> smallD j
+      RCon "MiterLimit" [m] -> D.PdfMiterLimit <$> ratD m
+      RCon "Dash" [ds, off] -> D.PdfDash <$> listD ratD ds <*> ratD off
+      RCon "FillColorSpace" [cs] -> D.PdfFillColorSpace <$> strD cs
+      RCon "FillColor" [c] -> D.PdfFillColor <$> strD c
+      RCon "StrokeColorSpace" [cs] -> D.PdfStrokeColorSpace <$> strD cs
+      RCon "StrokeColor" [c] -> D.PdfStrokeColor <$> strD c
+      RCon "Shading" [s] -> D.PdfShading <$> strD s
+      _ -> bad "Pdf.Operator の値が不正です"

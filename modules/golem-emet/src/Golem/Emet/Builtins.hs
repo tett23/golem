@@ -525,27 +525,6 @@ stringSource =
       "map f s = fromChars (List.map f (chars s))"
     ]
 
-{- | The typed PDF drawing operators (root ADR 0580): a program has its
-width, height, alt text and operators; colours and shadings name the
-swatches and gradients visible at the call.
--}
-pdfSource :: Text
-pdfSource =
-  T.unlines
-    [ "pub data Program = Program Rat Rat String (List Operator)",
-      "pub data Point = Point Rat Rat",
-      "pub data Operator = MoveTo Point | LineTo Point | CurveTo Point Point Point | ClosePath | Rectangle Point Rat Rat",
-      "  | StrokePath | FillPath Fill | FillStrokePath Fill | EndPath | ClipPath Fill",
-      "  | Group (Maybe Transform) (List Operator)",
-      "  | LineWidth Rat | LineCap Cap | LineJoin Join | MiterLimit Rat | Dash (List Rat) Rat",
-      "  | FillColor Symbol | StrokeColor Symbol | Shade Shading",
-      "pub data Fill = NonZero | EvenOdd",
-      "pub data Cap = ButtCap | RoundCap | SquareCap",
-      "pub data Join = MiterJoin | RoundJoin | BevelJoin",
-      "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat",
-      "pub data Shading = Gradient Symbol"
-    ]
-
 layoutSource :: Text
 layoutSource =
   T.unlines
@@ -555,4 +534,11 @@ layoutSource =
       "pub data Stroke = Stroke Symbol Rat",
       "pub data Segment = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath",
       "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat"
+    ]
+
+pdfSource :: Text
+pdfSource =
+  T.unlines
+    [ "pub data Program = Program Rat Rat String (List Operator)",
+      "pub data Operator = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath | Rect Rat Rat Rat Rat | Stroke | Fill | FillEvenOdd | FillStroke | FillStrokeEvenOdd | EndPath | Clip | ClipEvenOdd | SaveState | RestoreState | ConcatMatrix Rat Rat Rat Rat Rat Rat | LineWidth Rat | LineCap Int | LineJoin Int | MiterLimit Rat | Dash (List Rat) Rat | FillColorSpace String | FillColor String | StrokeColorSpace String | StrokeColor String | Shading String"
     ]

@@ -36,6 +36,7 @@ library
   other-modules:
     Golem.Eval.File.Code
     Golem.Eval.File.Functions
+    Golem.Eval.File.PdfProgram
     Golem.Eval.Paths
   build-depends:
     , base          >=4.20 && <4.21

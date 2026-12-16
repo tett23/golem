@@ -11,6 +11,9 @@ module Golem.Typeset.Svg
     layoutDrawing,
     standalonePath,
     figureColor,
+    unsupportedMessage,
+    markerMessage,
+    markerSegmentsMessage,
     svgProblemMessages,
   )
 where
@@ -169,51 +172,60 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
     colors (P.DrawGroup _ _ items) = concatMap colors items
     colors P.DrawProcessPath {} = []
     colors P.DrawProcessGradient {} = []
-    colors P.DrawOperators {} = []
+    colors (P.DrawPdfOps ops) = concatMap opColors ops
+    opColors (P.PdfFillRgbColor c) = [c]
+    opColors (P.PdfStrokeRgbColor c) = [c]
+    opColors (P.PdfRgbShading _ stops) = map snd stops
+    opColors _ = []
     paint convert = P.SvgFigure drawing {P.drItems = map (replace convert) (P.drItems drawing)}
     replace convert (P.DrawPath p segments) = P.DrawPath p {P.ppFill = convert <$> P.ppFill p, P.ppStroke = (\stroke -> stroke {P.psColor = convert (P.psColor stroke)}) <$> P.ppStroke p} segments
     replace convert (P.DrawGradient rule geometry stops segments) = P.DrawGradient rule geometry [(at, convert c) | (at, c) <- stops] segments
     replace convert (P.DrawGroup matrix clip items) = P.DrawGroup matrix clip (map (replace convert) items)
     replace _ x@P.DrawProcessPath {} = x
     replace _ x@P.DrawProcessGradient {} = x
-    replace _ x@P.DrawOperators {} = x
+    replace convert (P.DrawPdfOps ops) = P.DrawPdfOps (map (replaceOp convert) ops)
+    replaceOp convert = \case
+      P.PdfFillRgbColor c -> P.PdfFillRgbColor (convert c)
+      P.PdfStrokeRgbColor c -> P.PdfStrokeRgbColor (convert c)
+      P.PdfRgbShading geometry stops -> P.PdfRgbShading geometry [(at, convert c) | (at, c) <- stops]
+      op -> op
 recolorFigure _ figure = figure
 
 -- | The resolved layout IR becomes a vector form without a file parser.
 layoutDrawing :: D.ResolvedDrawing -> P.Drawing
-layoutDrawing = \case
-  D.Drawing w h _ items -> P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
-  D.Program w h _ ops -> P.Drawing (w, h) [P.DrawOperators (map operator ops)] [1, 0, 0, 1, 0, 0]
+layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdfOp ops)] [1, 0, 0, 1, 0, 0]
   where
-    -- the PDF drawing operators, with the colours and shadings resolved (root ADR 0580)
-    operator = \case
-      D.OpMoveTo p -> P.OpMove p
-      D.OpLineTo p -> P.OpLine p
-      D.OpCurveTo a b c -> P.OpCurve a b c
-      D.OpClosePath -> P.OpClose
-      D.OpRectangle p w h -> P.OpRect p w h
-      D.OpStroke -> P.OpStroke
-      D.OpFill r -> P.OpFill (winding r)
-      D.OpFillStroke r -> P.OpFillStroke (winding r)
-      D.OpEndPath -> P.OpEndPath
-      D.OpClip r -> P.OpClip (winding r)
-      D.OpGroup t ops -> P.OpGroup (matrix <$> t) (map operator ops)
-      D.OpLineWidth w -> P.OpLineWidth w
-      D.OpLineCap c -> P.OpLineCap (case c of D.ButtCap -> G.ButtCap; D.RoundCap -> G.RoundCap; D.SquareCap -> G.SquareCap)
-      D.OpLineJoin j -> P.OpLineJoin (case j of D.MiterJoin -> G.MiterJoin; D.RoundJoin -> G.RoundJoin; D.BevelJoin -> G.BevelJoin)
-      D.OpMiterLimit m -> P.OpMiterLimit m
-      D.OpDash ds phase -> P.OpDash ds phase
-      D.OpFillColor c -> P.OpFillColor (P.ProcessColor c)
-      D.OpStrokeColor c -> P.OpStrokeColor (P.ProcessColor c)
-      D.OpShade g ->
-        P.OpShade
-          ( case g of
-              D.Axial a b stops -> P.Gradient (P.Axial a b) (P.CmykGradient stops)
-              D.Concentric center radius stops -> P.Gradient (P.Concentric center radius) (P.CmykGradient stops)
-          )
-    winding = \case
-      D.NonZero -> G.NonZero
-      D.EvenOdd -> G.EvenOdd
+    pdfOp = \case
+      D.PdfMove x y -> P.PdfMove (x, y)
+      D.PdfLine x y -> P.PdfLine (x, y)
+      D.PdfCurve x1 y1 x2 y2 x3 y3 -> P.PdfCurve (x1, y1) (x2, y2) (x3, y3)
+      D.PdfClose -> P.PdfClose
+      D.PdfRect x y w' h' -> P.PdfRect x y w' h'
+      D.PdfStroke -> P.PdfStroke
+      D.PdfFill -> P.PdfFill
+      D.PdfFillEvenOdd -> P.PdfFillEvenOdd
+      D.PdfFillStroke -> P.PdfFillStroke
+      D.PdfFillStrokeEvenOdd -> P.PdfFillStrokeEvenOdd
+      D.PdfEndPath -> P.PdfEndPath
+      D.PdfClip -> P.PdfClip
+      D.PdfClipEvenOdd -> P.PdfClipEvenOdd
+      D.PdfSaveState -> P.PdfSaveState
+      D.PdfRestoreState -> P.PdfRestoreState
+      D.PdfConcatMatrix a b c d e f -> P.PdfConcatMatrix [a, b, c, d, e, f]
+      D.PdfLineWidth lw -> P.PdfLineWidth lw
+      D.PdfLineCap c -> P.PdfLineCap c
+      D.PdfLineJoin j -> P.PdfLineJoin j
+      D.PdfMiterLimit m -> P.PdfMiterLimit m
+      D.PdfDash ds off -> P.PdfDash ds off
+      D.PdfFillColorSpace cs -> P.PdfFillColorSpace cs
+      D.PdfFillColor c -> P.PdfFillProcessColor c
+      D.PdfStrokeColorSpace cs -> P.PdfStrokeColorSpace cs
+      D.PdfStrokeColor c -> P.PdfStrokeProcessColor c
+      D.PdfShading g -> case g of
+        D.Axial a b stops -> P.PdfProcessShading (P.Axial a b) stops
+        D.Concentric center radius stops -> P.PdfProcessShading (P.Concentric center radius) stops
+layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
+  where
     item = \case
       D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
       D.Path fill stroke segments ->
@@ -365,8 +377,7 @@ drawingSvgWith unit number (width, height) initial parts =
     item ident = \case
       P.DrawProcessPath {} -> ""
       P.DrawProcessGradient {} -> ""
-      -- the driver refuses to write a PDF program as SVG (G08122, root ADR 0580)
-      P.DrawOperators {} -> ""
+      P.DrawPdfOps {} -> ""
       P.DrawGroup matrix clip xs ->
         "<g"
           <> attribute "transform" ("matrix(" <> T.intercalate " " (map number matrix) <> ")")
