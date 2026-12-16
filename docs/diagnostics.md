@@ -18420,7 +18420,8 @@ PDF に数式がありますが、`[fonts.math]` が設定されていません
 
 ### 意味
 
-PDF 出力に数式が含まれるにもかかわらず、`style.toml` に `[fonts.math]` が定義されていないか、`[fonts.math]` に `latin` が指定されていない。HTML、EPUB、プレーンテキストだけが出力対象である場合はこのエラーを出さない。
+PDF 出力に数式が含まれるにもかかわらず、`style.toml` に `[fonts.math]` が定義されていないか、`[fonts.math]` に `latin` が指定されていない。
+HTML、EPUB、プレーンテキストだけが出力対象である場合はこのエラーを出さない。
 
 - メッセージ: `PDF に数式がありますが、[fonts.math] が設定されていません`
 - 段階とモジュール: PDF 出力と検査（golem-typeset の `Golem.Typeset.Fonts` と `Golem.Typeset.Flow.Build`、golem-driver の `Golem.Driver`）
@@ -18444,7 +18445,8 @@ PDF 出力に数式が含まれるにもかかわらず、`style.toml` に `[fon
 
 ### 意味
 
-`[fonts.math]` の `latin` に指定されたフォントファイルに OpenType `MATH` テーブルが存在しないため、数式を組めない。HTML、EPUB、プレーンテキストだけが出力対象である場合はこのエラーを出さない。
+`[fonts.math]` の `latin` に指定されたフォントファイルに OpenType `MATH` テーブルが存在しないため、数式を組めない。
+HTML、EPUB、プレーンテキストだけが出力対象である場合はこのエラーを出さない。
 
 - メッセージ: `[fonts.math] のフォントに OpenType MATH テーブルがありません`
 - 段階とモジュール: PDF 出力（golem-typeset の `Golem.Typeset.Flow.Build`）
@@ -18514,7 +18516,8 @@ Latin Modern Math や STIX Two Math のような OpenType `MATH` テーブルを
 
 ### 意味
 
-組み込みの段落スタイル `display-math` が受け付けるのは `space-before`、`space-after`、`space-between`、`align`、`size` の 5 つのキーだけであり、`align` には `"left"`、`"center"`、`"right"` だけを指定できる。これ以外のキーは無視して警告を出し、`align` に `"justified"` または `"distributed"` を指定した場合はエラーになる。
+組み込みの段落スタイル `display-math` が受け付けるのは `space-before`、`space-after`、`space-between`、`align`、`size` の 5 つのキーだけであり、`align` には `"left"`、`"center"`、`"right"` だけを指定できる。
+これ以外のキーは無視して警告を出し、`align` に `"justified"` または `"distributed"` を指定した場合はエラーになる。
 
 - メッセージ: `[paragraph-styles.display-math]` に未対応のキーまたは不正な値が指定されている旨の診断メッセージ
 - 段階とモジュール: スタイル検査（golem-project の `Golem.Project.Style.Checks`）

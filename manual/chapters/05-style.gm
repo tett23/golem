@@ -358,7 +358,8 @@ PDF の格子モードでは、表の行がセルの全体を収める最も少�
 背景か枠のあるコードブロックの直後の行に、背景に届くルビか圏点があれば、そのあいだに空きの行を一行入れて、読みと圏点が網に重ならないようにします。
 原稿で [code: @style code] とは書けず、コードは [code: ```] か [code: @listing] で書きます（「[ref-title code-blocks]」、[ref-page code-blocks] ページ）。
 
-[code: display-math] も [code: body] を引き継がず、書けるキーは [code: space-before]、[code: space-after]、[code: space-between]、[code: align]（[code: "left"]、[code: "center"]、[code: "right"]）、[code: size] の五つだけです（G08804）。既定の揃えは [code: "center"] です。
+[code: display-math] も [code: body] を引き継がず、書けるキーは [code: space-before]、[code: space-after]、[code: space-between]、[code: align]（[code: "left"]、[code: "center"]、[code: "right"]）、[code: size] の五つだけです（G08804）。
+既定の揃えは [code: "center"] です。
 
 [code: rule-before] と [code: rule-after] には、脚注の区切り線と同じキーの表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
 InDesign の段落境界線に当たり、節の区切りの罫線に使います。
