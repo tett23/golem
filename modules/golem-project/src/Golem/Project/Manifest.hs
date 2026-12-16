@@ -117,7 +117,9 @@ data Manifest = Manifest
     written, relative to the root; Nothing without the key (docs/adr/0161)
     -} manifestRequiredFiles :: !(Maybe [FilePath]),
     -- | [vars]: the variables of the whole project, read through the namespace vars (docs/adr/0185)
-    manifestVars :: !(Map Text ProjectVar)
+    manifestVars :: !(Map Text ProjectVar),
+    -- | [syntax] math: enable built-in math and tikz syntax (root ADR 0703)
+    manifestSyntaxMath :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -544,6 +546,7 @@ instance FromValue Manifest where
     dg <- optKey "diagnostics"
     fns <- optKey "functions"
     vs <- optKeyOf "vars" varsTable
+    syn <- optKey "syntax"
     pure
       Manifest
         { manifestMetadata = md,
@@ -558,7 +561,8 @@ instance FromValue Manifest where
           manifestSilencedNotices = maybe Set.empty silenced dg,
           manifestSilencedInfo = maybe Set.empty silencedInfo dg,
           manifestRequiredFiles = fns >>= \(FunctionsTable fs) -> fs,
-          manifestVars = fromMaybe Map.empty vs
+          manifestVars = fromMaybe Map.empty vs,
+          manifestSyntaxMath = maybe False stMath syn
         }
 
 {- | [vars] (docs/adr/0185): a table of the values of 'ProjectVar'. The
@@ -694,6 +698,12 @@ instance FromValue FunctionsTable where
             Nothing -> pure Nothing
             Just (_, v) -> Just . map T.unpack <$> inKey "file" (fromValue v)
         v -> typeError "table" v
+
+-- | The [syntax] table (root ADR 0703).
+newtype SyntaxTable = SyntaxTable {stMath :: Bool}
+
+instance FromValue SyntaxTable where
+  fromValue = parseTableFromValue (SyntaxTable . fromMaybe False <$> optKey "math")
 
 -- | The [diagnostics] table (golem-syntax ADR 0002, docs/adr 0104).
 data DiagnosticsTable = DiagnosticsTable {silenced :: Set DiagnosticCode, silencedInfo :: Set DiagnosticCode}

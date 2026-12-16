@@ -3030,13 +3030,21 @@ signedDimKey k example = optKeyOf k $ \case
   v -> withValue (\l t -> maybe (failAt l ("長さの書き方が不正です: " <> T.unpack t <> example)) pure (parseSignedDim t)) v
 
 {- | A paragraph or heading rule (golem-driver ADR 0027): a rule spec, or
-false for none; true is an error.
+false for none; true is an error. One space written alone stands for both
+(root ADR 0649).
 -}
 ruleOrFalse :: Value' l -> Matcher l (Maybe RuleSpec)
 ruleOrFalse = \case
   Bool' _ False -> pure Nothing
   Bool' l True -> failAt l "罫線には表か false を書きます。true は書けません"
-  v -> Just <$> fromValue v
+  v -> Just . mirrorRuleSpace <$> fromValue v
+
+-- | The space not written takes the written one (root ADR 0649).
+mirrorRuleSpace :: RuleSpec -> RuleSpec
+mirrorRuleSpace r = case (rsSpaceBefore r, rsSpaceAfter r) of
+  (Just b, Nothing) -> r {rsSpaceAfter = Just b}
+  (Nothing, Just a) -> r {rsSpaceBefore = Just a}
+  _ -> r
 
 instance FromValue RegexStyleDef where
   fromValue = parseTableFromValue (RegexStyleDef <$> reqKey "pattern" <*> reqKey "style" <*> boxKey <*> boxWidthKey)

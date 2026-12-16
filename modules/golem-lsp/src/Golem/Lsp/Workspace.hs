@@ -45,7 +45,7 @@ import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoo
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
-import Golem.Parser (parseAst)
+import Golem.Parser (ParserOptions (..), parseAst, parseAstWith)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST (Node)
 import Golem.Parser.Read (checkText)
@@ -273,7 +273,8 @@ updateFile ws0 path text = do
   case wsEvaluated ws of
     Just e
       | Just (fid, old) <- findSource e path ->
-          let (ast, cst, synDiags0) = parseAst fid text
+          let opts = ParserOptions (manifestSyntaxMath (projectManifest (evProject e)))
+              (ast, cst, synDiags0) = parseAstWith opts fid text
               synDiags = checkText fid text <> synDiags0
               sf = old {sfText = text, sfCst = cst, sfAst = ast, sfSyntaxDiagnostics = synDiags}
               res = evReevaluate e fid sf

@@ -7,10 +7,9 @@ that removes escapes is checked with the escapes it may remove made text
 module Golem.Fmt
   ( preprocess,
     formatTable,
-    formatWith,
-    formatWithOverrides,
+    formatWithOptions,
     FormatResult (..),
-    astFingerprintWith,
+    astFingerprintWithOpts,
     removableEscape,
     rules,
   )
@@ -25,7 +24,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Fmt.RubyNotation (importedNames, rubyNotation)
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions (..), parse, parseAst, parseAstWith)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
@@ -60,9 +59,9 @@ normalizeLineEndings = T.replace "\r" "\n" . T.replace "\r\n" "\n"
 {- | The AST without source positions, with the escaped characters that
 match made text (golem-parser ADR 0010).
 -}
-astFingerprintWith :: (Char -> Bool) -> Text -> Text
-astFingerprintWith p src =
-  let (f, _, _) = parseAst (FileId 0) src
+astFingerprintWithOpts :: ParserOptions -> (Char -> Bool) -> Text -> Text
+astFingerprintWithOpts opts p src =
+  let (f, _, _) = parseAstWith opts (FileId 0) src
    in T.pack (eraseSpans (show (plainEscapesIn p f)))
   where
     -- Skip records only outside the quoted Text and Char literals of Show.
@@ -79,26 +78,19 @@ astFingerprintWith p src =
       | otherwise = c : quoted delimiter rest
     quoted _ [] = []
 
-{- | Formats a source of a project whose plugins override the inline
-commands named: the old notation of those of ruby and index is left as it
-is (root ADR 0511). The AST of the preprocessed source is what every rule
-must keep.
--}
-formatWith :: [Text] -> Text -> FormatResult
-formatWith overridden = formatWithOverrides overridden []
-
--- | The inline and block names overridden by the project, respectively.
-formatWithOverrides :: [Text] -> [Text] -> Text -> FormatResult
-formatWithOverrides inlineOverrides blockOverrides src0 =
+-- | Format with explicit parser options (e.g. @[syntax] math = true@) and overrides (root ADR 0703).
+formatWithOptions :: ParserOptions -> [Text] -> [Text] -> Text -> FormatResult
+formatWithOptions opts inlineOverrides blockOverrides src0 =
   let src1 = preprocess src0
-      (_, diags) = parse (FileId 0) src1
+      (_, _, diags) = parseAstWith opts (FileId 0) src1
    in if hasErrors diags
         then Unformattable diags
-        else case migrateTableStyles blockOverrides src1 of
+        else case migrateTableStylesWith opts blockOverrides src1 of
           Left ds -> Unformattable ds
           Right migrated ->
             let rewritten = rubyNotation inlineOverrides (importForms migrated)
-                src = if hasErrors (snd (parse (FileId 0) rewritten)) then migrated else rewritten
+                (_, _, rDiags) = parseAstWith opts (FileId 0) rewritten
+                src = if hasErrors rDiags then migrated else rewritten
                 (root, _) = parse (FileId 0) src
              in Formatted (foldl' (apply src) (render root) rulesWith)
   where
@@ -107,16 +99,17 @@ formatWithOverrides inlineOverrides blockOverrides src0 =
     apply orig cur (removable, rule) =
       let (r, _) = parse (FileId 0) cur
           next = render (rule r)
-       in if next /= cur && astFingerprintWith removable next == astFingerprintWith removable orig && not (hasErrors (snd (parse (FileId 0) next)))
+          (_, _, nextDiags) = parseAstWith opts (FileId 0) next
+       in if next /= cur && astFingerprintWithOpts opts removable next == astFingerprintWithOpts opts removable orig && not (hasErrors nextDiags)
             then next
             else cur
 
 {- | Move a sole built-in @table-style to @style before its table.
 If both spellings are written, the user must resolve the conflict.
 -}
-migrateTableStyles :: [Text] -> Text -> Either [Diagnostic] Text
-migrateTableStyles overridden source =
-  let (A.File _ blocks, _, _) = parseAst (FileId 0) source
+migrateTableStylesWith :: ParserOptions -> [Text] -> Text -> Either [Diagnostic] Text
+migrateTableStylesWith opts overridden source =
+  let (A.File _ blocks, _, _) = parseAstWith opts (FileId 0) source
       protected = overridden <> importedNames blocks
       isBuiltin name = name `notElem` protected
       result = concatMap (editsOf isBuiltin) blocks

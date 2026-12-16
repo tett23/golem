@@ -3325,7 +3325,9 @@ HTML、EPUB、プレーンテキストは、`placement` によらず注を章末
 | `space-after` | なし | 区切り線の下端から、脚注の一行目の字面の上端までの間隔 |
 
 `length` がなければ、`[notes.rule]` の表の位置で G03006 とする。
-`space-before` と `space-after` は、どちらか一方だけを書いてもよく、書かなかった側は 0 とする。
+`space-before` と `space-after` は、どちらか一方だけを書いてもよい。
+`[notes.rule]` では、書かなかった側は 0 とする。
+段落と見出しの罫線では、書かなかった側を書いた側と同じ値にする（「[段落の罫線](#段落の罫線)」、[root ADR 0649](adr/0649-mirror-the-unwritten-gap-of-a-rule.md)）。
 `length` が、区切り線を引く行の行長（段組みでは段の行長）より長ければ、版面を計算できないエラー（G07001）とする。
 この検査は版面の段の行長と比べるので、索引の段（`[index]`）の行長は数えない。
 そのため、索引の段の行長より長い区切り線は、切り詰めずにそのまま引く。
@@ -4383,6 +4385,15 @@ InDesign の段落境界線にあたる。
 罫線と段落のあいだの間隔（前の罫線の `space-after`、後の罫線の `space-before`）を内側の間隔、罫線と前後の要素のあいだの間隔を外側の間隔と呼ぶ。
 間隔は、段落の行が載る格子の行の字面（`[page.grid]` の `font-size` の高さ）から測る。
 間隔（`space-before` と `space-after`）は `mm`、`pt`、`Q`、`H`、`in`、`zw` のどれでも書ける（[golem-driver ADR 0035](golem-driver/adr/0035-paragraph-rules-split-and-space-units.md)）。
+0 は単位の無い整数の `0` でも書ける（[Golem ADR 0345](adr/0345-revise-unitless-zero-in-length-fields.md)）。
+
+内側と外側の間隔のうち片方だけを書いた罫線は、書かなかった間隔を書いた間隔と同じ値にする（[root ADR 0649](adr/0649-mirror-the-unwritten-gap-of-a-rule.md)）。
+書かなかった間隔を 0 にすると、内側だけを書いた罫線と次の行の字面のあいだに空きが残らないことがあるので、対称にする。
+片側を 0 にしたいときは、0 を明示して両方を書く。
+たとえば、`rule-after` の外側を空けないときは、内側の `space-before` に加えて `space-after = 0` を書く。
+この規則は、段落スタイルと見出しの罫線の両方に、PDF の格子への配置と自由な配置、HTML と EPUB の CSS のすべてで当てはめる。
+両方を書いた罫線と、どちらも書かない罫線の扱いは変わらない。
+脚注の区切り線（`[notes.rule]`）は段落の罫線ではないので、この規則を当てはめず、書かなかった側を 0 とする（「[注の番号と置き場所](#注の番号と置き場所)」）。
 
 罫線の `zw` を解決する字の大きさは、キーによって違う。
 
@@ -5493,7 +5504,7 @@ S を改めたファイルの番号が n₁、n₂、… なら、その規則�
 
 段落スタイルと見出しの罫線は、前の罫線を `::before`、後の罫線を `::after` の擬似要素として書く（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
 
-- `content: ""`、`display: block`、`border-block-start`、`margin-block`（`space-before` と `space-after`、書かなければ 0）を書く。
+- `content: ""`、`display: block`、`border-block-start`、`margin-block`（`space-before` と `space-after`）を書く。どちらも書かなければ両方を 0 にし、片方だけを書けば、書かなかった側にも同じ値を書く（[root ADR 0649](adr/0649-mirror-the-unwritten-gap-of-a-rule.md)）。
 - `width` は、`length` があればその寸法とし、`start-indent` か `end-indent` を書けば書かず、どちらもなければ `100%` とする。
 - `start-indent` と `end-indent` は `margin-inline-start` と `margin-inline-end` に書く。
 - `length`、`start-indent`、`end-indent` の `zw` は `em` にする。
@@ -5602,7 +5613,9 @@ HTML と EPUB の CSS は、見出しの囲みを、段落スタイルの囲み�
 
 PDF の格子への配置では、段落と見出しの罫線を、格子の行を単位とする罫線の領域に引く（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
 行の格子は変えない。
-`p` を格子の行送り、`h` を格子の字面の高さ、`w` を太さ、`i` を内側の間隔、`o` を外側の間隔、`r` を領域の後の行（前の罫線では段落の一行目、後の罫線では次の要素の最初の行）のルビと圏点の張り出しとし、書かなかった間隔は 0 とする。
+`p` を格子の行送り、`h` を格子の字面の高さ、`w` を太さ、`i` を内側の間隔、`o` を外側の間隔、`r` を領域の後の行（前の罫線では段落の一行目、後の罫線では次の要素の最初の行）のルビと圏点の張り出しとする。
+片方だけを書いた間隔は、書かなかった側にも同じ値を入れてから式に当てる（[root ADR 0649](adr/0649-mirror-the-unwritten-gap-of-a-rule.md)）。
+この節で間隔を「書かない」「未指定」と言うときは、両方の間隔を書かないことを指す。
 張り出しは、コードブロックの直後の行と同じ関数で求める（[golem-driver ADR 0033](golem-driver/adr/0033-ruby-after-code-block.md)）。
 
 - 段の中の罫線の領域の行の数は `k = max(0, ceil((i + w + o + r - (p - h)) / p))` である。罫線は段落の字面（前の罫線では一行目の字面を `r` だけ延ばした端）から `i` だけ離して引き、切り上げで余った距離は外側の間隔に入れる。どちらの間隔も書かなければ、距離 `k × p + (p - h)` から `r` を除いた範囲の中央に引く。
@@ -12585,6 +12598,9 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 `math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
 `theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+`manifest.toml` の `[syntax]` に真偽値の `math`（既定値 `false`）を置き、`true` のプロジェクトでは CLI、フォーマッター、LSP が同じ有効状態で散文の `$…$` と `math` の囲みを数式として読み、`tikz` の囲みを図版として扱う（[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。
+`golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
+マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。
