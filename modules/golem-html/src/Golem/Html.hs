@@ -70,6 +70,7 @@ import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
+import Golem.Math.MathML qualified as MathML
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
@@ -160,7 +161,7 @@ data HtmlConfig = HtmlConfig
     hcTableRules :: !(Map Text HtmlTableRules),
     -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them (root ADR 0509)
     hcFigureCaptionPosition :: !FigureCaptionPosition,
-    hcFigureCaptionAlign :: !FigureCaptionAlign,
+    hcFigureCaptionAlign :: !(Maybe FigureCaptionAlign),
     hcFigureCaptionGap :: !FigureWidth,
     -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
     hcFigureNumberStyle :: !(Maybe Text),
@@ -672,6 +673,11 @@ relLink from to =
 el :: Text -> [(Text, Text)] -> [Node] -> Node
 el = M.element
 
+xmlToHtmlNode :: MathML.Xml -> Node
+xmlToHtmlNode = \case
+  MathML.XText t -> textOf t
+  MathML.XEl n attrs kids -> el n attrs (map xmlToHtmlNode kids)
+
 textOf :: Text -> Node
 textOf = M.text
 
@@ -1097,7 +1103,19 @@ blockHtml c (Block sp lbl blang body) = case body of
     [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
-  MathBlock m -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
+  MathBlock m ->
+    case mathBlockRows m of
+      [] -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
+      rows -> [el "div" [("class", "math-display")] (concatMap mathRowHtml rows), nl]
+    where
+      mathRowHtml r =
+        let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathRowSource r) cell) | cell <- mathRowCells r]
+            tagEl = case mathRowTag r of
+              Nothing -> []
+              Just t ->
+                let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                 in [el "span" [("class", "math-tag")] [textOf tagTxt]]
+         in [el "div" [("class", "math-row")] (cells <> tagEl)]
   TheoremBlock st _ xs -> [el "p" [("class", "para-" <> styleRefName st)] (inlines c xs), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
@@ -1700,7 +1718,7 @@ inlineBody c = \case
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
-  MathInline _ src _ -> [el "span" [("class", "math-inline")] [textOf src]]
+  MathInline _ src expr -> [xmlToHtmlNode (MathML.mathExprToMathML False src expr)]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -2860,8 +2878,9 @@ columnWidthCss = \case
 
 {- | Where the caption of a figure goes and the style of its figcaption
 (root ADR 0509): the argument of the figure, or [figures]; caption-align
-as its text-align, the gap as its margin on the side of the image. The
-defaults, start and a gap of 0, write no style.
+as its text-align, the gap as its margin on the side of the image. Start
+and a gap of 0 write no style; without caption-align the caption is
+centred before or after the image (root ADR 0645).
 -}
 figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
 figureCaptionStyle cfg placement =
@@ -2870,7 +2889,8 @@ figureCaptionStyle cfg placement =
       position = case fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement) of
         FigCaptionSide | pageFigure -> FigCaptionBelow
         p -> p
-      align = fromMaybe (hcFigureCaptionAlign cfg) (fpCaptionAlign placement)
+      -- not written, centred before or after the image and at the start beside it (root ADR 0645)
+      align = fromMaybe (defaultFigureCaptionAlign position) (fpCaptionAlign placement <|> hcFigureCaptionAlign cfg)
       gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
       alignDecl = case align of
         FigCaptionStart -> []

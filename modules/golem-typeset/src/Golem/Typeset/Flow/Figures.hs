@@ -44,6 +44,7 @@ module Golem.Typeset.Flow.Figures
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Exception (evaluate)
 import Control.Monad (join)
 import Data.Bifunctor (first, second)
@@ -201,7 +202,8 @@ placeFigure fe u fig content =
       captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
       -- the arguments of root ADR 0509, or those of [figures]
       placement = figPlacement fig
-      captionAlign = fromMaybe (styleCaptionAlign style) (fpCaptionAlign placement)
+      -- not written, by the place the caption is written at, side for a figure of a page of its own below (root ADR 0645)
+      captionAlign = fromMaybe (defaultFigureCaptionAlign written0) (fpCaptionAlign placement <|> styleCaptionAlign style)
       captionGap = maybe (dimToSp fs (stFigureCaptionGap style)) (figureGapSp fs) (fpCaptionGap placement >>= parseCaptionGap)
       -- the caption as paragraphs of caption over the inner width (docs/adr/0367)
       -- in the style of the file of the caption (docs/adr/0389), each line aligned as caption-align asks (root ADR 0509)
@@ -468,9 +470,9 @@ figureGapSp fs = \case
 styleCaptionPosition :: Style -> FigureCaptionPosition
 styleCaptionPosition st = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition st) figureCaptionPositionNames)
 
--- | [figures] caption-align (root ADR 0509).
-styleCaptionAlign :: Style -> FigureCaptionAlign
-styleCaptionAlign st = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign st) figureCaptionAlignNames)
+-- | [figures] caption-align (root ADR 0509), if it is written (root ADR 0645).
+styleCaptionAlign :: Style -> Maybe FigureCaptionAlign
+styleCaptionAlign st = stFigureCaptionAlign st >>= (`lookup` figureCaptionAlignNames)
 
 {- | The lines of a paragraph of a caption (root ADR 0509): justified for
 start, as before; ragged for the centre and the end.

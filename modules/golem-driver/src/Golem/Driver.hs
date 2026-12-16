@@ -116,6 +116,7 @@ import Golem.Eval.File.Block (collapseBlankLines)
 import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides)
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
+import Golem.Evaluate.Lint (checkNotices)
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
@@ -896,7 +897,9 @@ buildCore approval inMemory opts0 = do
                     pure (siteDiagnostics (render config (projectFiles project) book))
                   pure (nub (concat reports))
             _ -> pure []
-          pure (BuildResult (reportWritten [] (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
+          -- the notices of the lint rules that golem check reports too (root ADR 0647)
+          let lintNotices = if optCheckOnly opts then checkNotices e else []
+          pure (BuildResult (reportWritten [] (evDiags <> lintNotices <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
   where
     -- the root where the outputs are written: the stage of a build with font approval (root ADR 0591)
     outputRoot = maybe (optRoot opts0) approvalStage approval
@@ -1828,7 +1831,7 @@ htmlConfig dev embed e book missing bib resolver =
       hcTableRules = Map.fromList [(n, htmlTableRules style (tableRulesOf style (Just n))) | n <- Map.keys (stTableStyles style)],
       -- [figures] for the figures that do not write their own (root ADR 0509)
       hcFigureCaptionPosition = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition style) figureCaptionPositionNames),
-      hcFigureCaptionAlign = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign style) figureCaptionAlignNames),
+      hcFigureCaptionAlign = stFigureCaptionAlign style >>= (`lookup` figureCaptionAlignNames),
       hcFigureCaptionGap = case stFigureCaptionGap style of
         Abs x -> WidthLength x
         Zw r -> WidthZw r,

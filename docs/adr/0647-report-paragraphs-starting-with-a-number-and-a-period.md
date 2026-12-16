@@ -1,6 +1,6 @@
 # ADR 0647: 数とピリオドで始まる段落を notice で知らせる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
