@@ -212,7 +212,10 @@ block c ind (Block sp _ _ body) = case body of
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   MathBlock m -> mathBlockText m
-  TheoremBlock _ _ is -> inlines c is
+  TheoremBlock _ (TheoremHead name num qed) is ->
+    let headText = name <> maybe "" (" " <>) num <> "\x3000"
+        qedText = if qed then " □" else ""
+     in headText <> inlines c is <> qedText
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)

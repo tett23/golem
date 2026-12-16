@@ -3,6 +3,7 @@ whole document. Page numbers (S2) remain as 'Ref' 'RefPage'.
 -}
 module Golem.Assemble
   ( AssembleConfig (..),
+    TheoremSpec (..),
     DocValues (..),
     Book (..),
     BibliographyHangingIndent (..),
@@ -66,10 +67,19 @@ import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Numerals.Format (Unwritable (..), formatNumber, formatUsesChapter)
+import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Syntax
+
+data TheoremSpec = TheoremSpec
+  { thsCounter :: !Text,
+    thsNumbered :: !Bool,
+    thsNumber :: !Text,
+    thsNameStyle :: !Text,
+    thsQed :: !Bool
+  }
+  deriving stock (Eq, Show)
 
 data AssembleConfig = AssembleConfig
   { acHeadingFormats :: !(Map Int Text),
@@ -92,7 +102,11 @@ data AssembleConfig = AssembleConfig
     as many lines or more is dropped (docs/adr ADR 0047)
     -} acPageLines :: !Int,
     -- | the range over which endnotes are numbered, [endnotes] numbering (root ADR 0412)
-    acEndnoteNumbering :: !NoteNumbering
+    acEndnoteNumbering :: !NoteNumbering,
+    -- | [theorems.<paragraph style>] (root ADR 0641)
+    acTheorems :: !(Map Text TheoremSpec),
+    -- | [math] number (root ADR 0641)
+    acMathNumber :: !Text
   }
 
 {- | An entry of a list of a channel of a plugin (golem-doc ADR 0007): the
@@ -269,6 +283,8 @@ data Book = Book
     and of the numbered captions by their file (root ADR 0463), the values
     of their variables in place
     -} bookTitleFormats :: !(Map (FileId, Maybe Int) [TitlePiece]),
+    -- | [theorems.<style>] name-style by paragraph style name (root ADR 0641)
+    bookTheoremNameStyles :: !(Map Text Text),
     {- | the images plugins made for figures, by the source of the figure
     (docs/adr/0123); the outputs read them instead of a file of the project
     -} bookImages :: !(Map Text ByteString),
@@ -489,11 +505,17 @@ data NumSt = NumSt
     -- | the counter of tables with a caption, apart from figures and code blocks (docs/adr/0262)
     nsTable :: !Integer,
     nsTables :: !(Map SrcSpan (Maybe Integer, Integer)),
+    -- | theorem-like paragraph counters and assigned numbers (root ADR 0641)
+    nsTheoremCounts :: !(Map Text Integer),
+    nsTheorems :: !(Map SrcSpan (Maybe (Maybe Integer, Integer), TheoremSpec)),
+    -- | display math equation counter and assigned row numbers (root ADR 0641)
+    nsMathCount :: !Integer,
+    nsMathRows :: !(Map SrcSpan (Maybe Integer, Integer)),
     nsDiags :: ![Diagnostic]
   }
 
 numberDocs :: AssembleConfig -> [Document] -> NumSt
-numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty [])
+numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
   where
     doc (Document fid bs) = mapM_ (blk fid) bs
     blk fid (Block sp lbl lang b) = case b of
@@ -527,6 +549,8 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
               nsFigure = figureReset,
               nsListing = if l == 1 then 0 else nsListing st,
               nsTable = if l == 1 then 0 else nsTable st,
+              nsTheoremCounts = if l == 1 then Map.empty else nsTheoremCounts st,
+              nsMathCount = if l == 1 then 0 else nsMathCount st,
               nsHeadings = Map.insert sp info (nsHeadings st)
             }
       -- a figure with @nonumber takes no number and uses none up (docs/adr/0200)
@@ -546,10 +570,32 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
         st <- get
         let n = nsTable st + 1
         put st {nsTable = n, nsTables = Map.insert sp (nsChapter st, n) (nsTables st)}
+      TheoremBlock stRef _ _ -> case Map.lookup (styleRefName stRef) (acTheorems cfg) of
+        Nothing -> pure ()
+        Just ts -> do
+          st <- get
+          if thsNumbered ts
+            then do
+              let counter = thsCounter ts
+                  n = Map.findWithDefault 0 counter (nsTheoremCounts st) + 1
+              put
+                st
+                  { nsTheoremCounts = Map.insert counter n (nsTheoremCounts st),
+                    nsTheorems = Map.insert sp (Just (nsChapter st, n), ts) (nsTheorems st)
+                  }
+            else put st {nsTheorems = Map.insert sp (Nothing, ts) (nsTheorems st)}
+      MathBlock (MathBlockBody _ _ rows) -> mapM_ numberMathRow rows
+      QuoteBlock bs -> mapM_ (blk fid) bs
       BulletList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       OrderedList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       DefList gs -> mapM_ (mapM_ (mapM_ (blk fid)) . dgDefs) gs
       _ -> pure ()
+    numberMathRow r
+      | mathRowNumbered r && isNothing (mathRowTag r) = do
+          st <- get
+          let n = nsMathCount st + 1
+          put st {nsMathCount = n, nsMathRows = Map.insert (mathRowSpan r) (nsChapter st, n) (nsMathRows st)}
+      | otherwise = pure ()
     head' = \case
       (x : _) -> x
       [] -> 0
@@ -568,23 +614,41 @@ assemble cfg evalDeferred docs0 =
       figureWritten = Map.map (\(ch, n) -> formatNumber (acFigureFormat cfg) [n] ch) (nsFigures ns)
       listingWritten = Map.map (\(ch, n) -> formatNumber (acListingFormat cfg) [n] ch) (nsListings ns)
       tableWritten = Map.map (\(ch, n) -> formatNumber (acTableFormat cfg) [n] ch) (nsTables ns)
+      theoremWritten = Map.mapMaybe (\(mnum, ts) -> (\(ch, n) -> formatNumber (thsNumber ts) [n] ch) <$> mnum) (nsTheorems ns)
+      mathWritten = Map.map (\(ch, n) -> formatNumber (acMathNumber cfg) [n] ch) (nsMathRows ns)
       -- G04013, G04014 and G04100: a number the format cannot write leaves the block without its number text (docs/adr/0213, docs/adr/0262)
       unwritableErrors =
         [unwritableNumber "G04013" "[figures]" (acFigureFormat cfg) sp u | (sp, Left u) <- Map.toList figureWritten]
           <> [unwritableNumber "G04014" "[code]" (acListingFormat cfg) sp u | (sp, Left u) <- Map.toList listingWritten]
           <> [unwritableNumber "G04100" "[tables]" (acTableFormat cfg) sp u | (sp, Left u) <- Map.toList tableWritten]
+          <> [ unwritableNumber "G04100" "[theorems]" (thsNumber ts) sp u
+             | (sp, Left u) <- Map.toList theoremWritten,
+               Just (_, ts) <- [Map.lookup sp (nsTheorems ns)]
+             ]
+          <> [unwritableNumber "G04100" "[math]" (acMathNumber cfg) sp u | (sp, Left u) <- Map.toList mathWritten]
       -- G04004 for figures, tables and code blocks (golem-driver ADR 0023, docs/adr/0262)
       outside fmt numbered =
         [ diagnostic "G04004" Error sp "章の外にある図版、表、コードには、章番号を使う番号を振れません。章は番号を持つ階層 1 の見出しから始まります。番号を振らないなら @nonumber を付けます"
         | formatUsesChapter fmt,
           (sp, (Nothing, _)) <- Map.toList numbered
         ]
-      figureErrors = outside (acFigureFormat cfg) (nsFigures ns) <> outside (acListingFormat cfg) (nsListings ns) <> outside (acTableFormat cfg) (nsTables ns)
+      theoremOutside =
+        [ diagnostic "G04004" Error sp "章の外にある定理には、章番号を使う番号を振れません。章は番号を持つ階層 1 の見出しから始まります。"
+        | (sp, (Just (Nothing, _), ts)) <- Map.toList (nsTheorems ns),
+          formatUsesChapter (thsNumber ts)
+        ]
+      figureErrors =
+        outside (acFigureFormat cfg) (nsFigures ns)
+          <> outside (acListingFormat cfg) (nsListings ns)
+          <> outside (acTableFormat cfg) (nsTables ns)
+          <> outside (acMathNumber cfg) (nsMathRows ns)
+          <> theoremOutside
       -- the labels of notes take the numbers the notes take in the book (root ADR 0422)
-      (labels, labelDiags) = collectLabels ns (renumberNotes cfg docs)
+      (labels, labelDiags) = collectLabels cfg ns (renumberNotes cfg docs)
       chapterCount = toInteger (length [() | HeadingInfo {hiLevel = 1, hiNumbers = Just _} <- Map.elems (nsHeadings ns)])
       dv = DocValues chapterCount
       (docs', (refd, resolveDiags)) = runState (mapM (resolveDoc labels dv evalDeferred) docs) (Set.empty, [])
+      docsFinal = applyTheoremsAndMath cfg theoremWritten mathWritten (renumberNotes cfg docs')
       tocs = [(d, sp) | Document _ bs <- docs, Block sp _ _ (ChannelOutput (TocOutput d)) <- allBlocks bs]
       tocDiags = case tocs of
         ((_, firstToc) : rest) ->
@@ -602,7 +666,7 @@ assemble cfg evalDeferred docs0 =
       (bibliographies, citeMarks) = numberCitations docs
       (indexes, indexDiags) = indexLists docs
    in ( Book
-          { bookDocs = renumberNotes cfg docs',
+          { bookDocs = docsFinal,
             bookSeparators = Map.empty,
             bookHeadings = nsHeadings ns,
             bookFigures = Map.mapMaybe (either (const Nothing) Just) figureWritten,
@@ -627,6 +691,7 @@ assemble cfg evalDeferred docs0 =
             bookChannelDecls = acChannels cfg,
             bookTitleSeparators = Map.empty,
             bookTitleFormats = Map.empty,
+            bookTheoremNameStyles = Map.map thsNameStyle (acTheorems cfg),
             bookImages = Map.empty,
             bookDrawings = Map.empty
           },
@@ -798,8 +863,8 @@ allBlocks = concatMap go
         QuoteBlock bs -> allBlocks bs
         _ -> []
 
-collectLabels :: NumSt -> [Document] -> (Map Text LabelTarget, [Diagnostic])
-collectLabels ns docs = foldl add (Map.empty, []) targets
+collectLabels :: AssembleConfig -> NumSt -> [Document] -> (Map Text LabelTarget, [Diagnostic])
+collectLabels cfg ns docs = foldl add (Map.empty, []) targets
   where
     -- the label of each block, then those of the notes in it, in the order of the book (root ADR 0422)
     targets =
@@ -808,14 +873,26 @@ collectLabels ns docs = foldl add (Map.empty, []) targets
         Block sp l _ body <- allBlocks bs,
         t <-
           [(name, LabelTarget sp num title (headingAnchor (Just name) sp) fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
+            <> [(lbl, LabelTarget (mathRowSpan r) (mathRowRef r) [] lbl fid Nothing) | MathBlock (MathBlockBody _ _ rows) <- [body], r <- rows, Just lbl <- [mathRowLabel r]]
             <> [(name, LabelTarget nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- noteInlines Nothing (bodyInlineRoots body)]]
       ]
+    mathRowRef r = case mathRowTag r of
+      Just t | not ("\x1d" `T.isPrefixOf` t) -> Just (Text (mathRowSpan r) t)
+      _
+        | mathRowNumbered r,
+          Just (ch, n) <- Map.lookup (mathRowSpan r) (nsMathRows ns),
+          Right t <- formatRefNumber (acMathNumber cfg) [n] ch ->
+            Just (Text (mathRowSpan r) t)
+        | otherwise -> Nothing
     -- a note has a number and no title (root ADR 0422)
     noteLabel = \case
       Note nsp n (Just name) _ -> Just (nsp, FootnoteChannel, n, name)
       Sidenote nsp n (Just name) _ -> Just (nsp, SidenoteChannel, n, name)
       Endnote nsp n (Just name) _ -> Just (nsp, EndnoteChannel, n, name)
       _ -> Nothing
+    refText sp fmt (ch, n) = case formatRefNumber fmt [n] ch of
+      Right t -> Just (Text sp t)
+      Left _ -> Nothing
     describe sp = \case
       Heading _ _ is -> case Map.lookup sp (nsHeadings ns) of
         Just HeadingInfo {hiNumbers = Just [n], hiTitle = t} -> (Just (Number sp (fromInteger n) Nothing), t)
@@ -823,16 +900,21 @@ collectLabels ns docs = foldl add (Map.empty, []) targets
         Just h -> (Nothing, hiTitle h)
         Nothing -> (Nothing, withoutAnchors is)
       FigureBlock f -> case Map.lookup sp (nsFigures ns) of
-        Just (ch, n) -> (Just (Text sp (maybe "" (\c -> T.pack (show c) <> "-") ch <> T.pack (show n))), [Text sp (figAlt f)])
+        Just chn -> (refText sp (acFigureFormat cfg) chn, [Text sp (figAlt f)])
         Nothing -> (Nothing, [Text sp (figAlt f)])
       -- the number and the caption of a code block (golem-driver ADR 0023)
       CodeBlock c -> case Map.lookup sp (nsListings ns) of
-        Just (ch, n) -> (Just (Text sp (maybe "" (\x -> T.pack (show x) <> "-") ch <> T.pack (show n))), withoutAnchors (fromMaybe [] (codeCaption c)))
+        Just chn -> (refText sp (acListingFormat cfg) chn, withoutAnchors (fromMaybe [] (codeCaption c)))
         Nothing -> (Nothing, withoutAnchors (fromMaybe [] (codeCaption c)))
       -- the number and the caption of a table (docs/adr/0262)
       TableBlock t -> case Map.lookup sp (nsTables ns) of
-        Just (ch, n) -> (Just (Text sp (maybe "" (\x -> T.pack (show x) <> "-") ch <> T.pack (show n))), withoutAnchors (fromMaybe [] (tableCaption t)))
+        Just chn -> (refText sp (acTableFormat cfg) chn, withoutAnchors (fromMaybe [] (tableCaption t)))
         Nothing -> (Nothing, withoutAnchors (fromMaybe [] (tableCaption t)))
+      TheoremBlock _ hd _ ->
+        let num = case Map.lookup sp (nsTheorems ns) of
+              Just (Just chn, ts) -> refText sp (thsNumber ts) chn
+              _ -> Nothing
+         in (num, [Text sp (thName hd)])
       _ -> (Nothing, [])
     add (m, ds) (l, t) = case Map.lookup l m of
       Just prev ->
@@ -861,6 +943,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
         FigureBlock f -> (\c -> FigureBlock f {figCaption = c}) <$> mapM blk (figCaption f)
         FrameBlock name bs' -> FrameBlock name <$> mapM blk bs'
         QuoteBlock bs' -> QuoteBlock <$> mapM blk bs'
+        TheoremBlock st hd is -> TheoremBlock st hd <$> inls is
         CodeBlock c -> (\cap -> CodeBlock c {codeCaption = cap}) <$> traverse inls (codeCaption c)
         other -> pure other
     item (ListItem n bs') = ListItem n <$> mapM blk bs'
@@ -1266,3 +1349,68 @@ inLang :: SrcSpan -> Maybe Text -> [Inline] -> [Inline]
 inLang sp = \case
   Just t -> \is -> [Lang sp t is]
   Nothing -> id
+
+applyTheoremsAndMath ::
+  AssembleConfig ->
+  Map SrcSpan (Either Unwritable Text) ->
+  Map SrcSpan (Either Unwritable Text) ->
+  [Document] ->
+  [Document]
+applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) -> Document fid (mergeQed (map fillBlock bs)))
+  where
+    fillBlock b@(Block sp _ _ body) = case body of
+      TheoremBlock st hd is ->
+        let num = case Map.lookup sp theoremWritten of
+              Just (Right t) -> Just t
+              _ -> Nothing
+         in b {blockBody = TheoremBlock st hd {thNumber = num} is}
+      MathBlock mb -> b {blockBody = MathBlock mb {mathBlockRows = map fillRow (mathBlockRows mb)}}
+      QuoteBlock bs -> b {blockBody = QuoteBlock (mergeQed (map fillBlock bs))}
+      FrameBlock n bs -> b {blockBody = FrameBlock n (mergeQed (map fillBlock bs))}
+      BulletList items -> b {blockBody = BulletList [i {itemBlocks = mergeQed (map fillBlock (itemBlocks i))} | i <- items]}
+      OrderedList items -> b {blockBody = OrderedList [i {itemBlocks = mergeQed (map fillBlock (itemBlocks i))} | i <- items]}
+      DefList gs -> b {blockBody = DefList [g {dgDefs = map (mergeQed . map fillBlock) (dgDefs g)} | g <- gs]}
+      _ -> b
+    fillRow r =
+      let tag' = case mathRowTag r of
+            Just t
+              | "\x1d" `T.isPrefixOf` t -> Just t
+              | otherwise -> Just ("\x1d" <> formatTagNumber (acMathNumber cfg) t)
+            Nothing
+              | mathRowNumbered r,
+                Just (Right numTxt) <- Map.lookup (mathRowSpan r) mathWritten ->
+                  Just ("\x1d" <> numTxt)
+              | otherwise -> Nothing
+       in r {mathRowTag = tag'}
+    mergeQed = \case
+      b@(Block _ _ _ (TheoremBlock st hd _)) : rest
+        | thQed hd,
+          (grp, after) <- spanGroup (styleRefName st) rest,
+          not (null grp) ->
+            placeQed (styleRefName st) (b : grp) <> mergeQed after
+      b : rest -> b : mergeQed rest
+      [] -> []
+    spanGroup styleName bs = case bs of
+      b@(Block _ _ _ (TheoremBlock st _ _)) : rest | styleRefName st == styleName -> let (g, r) = spanGroup styleName rest in (b : g, r)
+      b@(Block _ _ _ (MathBlock _)) : rest -> let (g, r) = spanGroup styleName rest in (b : g, r)
+      _ -> ([], bs)
+    placeQed styleName grp = case reverse grp of
+      [] -> []
+      lastB : initRev ->
+        let clearQed b = case blockBody b of
+              TheoremBlock st hd is | styleRefName st == styleName -> b {blockBody = TheoremBlock st hd {thQed = False} is}
+              _ -> b
+            lastB' = case blockBody lastB of
+              TheoremBlock st hd is -> lastB {blockBody = TheoremBlock st hd {thQed = True} is}
+              MathBlock mb -> lastB {blockBody = MathBlock mb {mathBlockRows = appendQedToLastRow (mathBlockRows mb)}}
+              _ -> lastB
+         in map clearQed (reverse initRev) <> [lastB']
+    appendQedToLastRow rs = case reverse rs of
+      [] -> []
+      lastR : initRev ->
+        let qedTag = case mathRowTag lastR of
+              Nothing -> Just "\x1d\x25A1"
+              Just t ->
+                let txt = fromMaybe t (T.stripPrefix "\x1d" t)
+                 in if "\x25A1" `T.isPrefixOf` txt then Just t else Just ("\x1d\x25A1\x3000" <> txt)
+         in reverse initRev <> [lastR {mathRowTag = qedTag}]

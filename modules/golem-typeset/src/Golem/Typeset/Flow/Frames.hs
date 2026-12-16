@@ -777,13 +777,19 @@ imageRectAt geom paper ta d pf =
         Nothing -> along < pfFullAlong pf && pfCaptionAt pf /= FigCaptionSide && nearerEnd (pgVertical geom) paper ta
       -- the image after a caption above it (root ADR 0509)
       d' = d + pfImageOffset pf
+      measure = if pgVertical geom then rectH ta else rectW ta
+      offset = case pfImageAlign pf of
+        Just FigCaptionStart -> 0
+        Just FigCaptionCenter -> Sp (unSp (max 0 (measure - along)) `div` 2)
+        Just FigCaptionEnd -> max 0 (measure - along)
+        Nothing -> if atEnd then max 0 (measure - along) else 0
    in if pgVertical geom
         then
           let right = rectX ta + rectW ta - d'
-           in Rect (right - across) (if atEnd then rectY ta else rectY ta + rectH ta - along) across along
+           in Rect (right - across) (rectY ta + rectH ta - along - offset) across along
         else
           let top = rectY ta + rectH ta - d'
-           in Rect (if atEnd then rectX ta + rectW ta - along else rectX ta) (top - across) along across
+           in Rect (rectX ta + offset) (top - across) along across
 
 {- | Whether the end of the lines of an area is nearer the edge of the
 paper than their start (golem-driver ADR 0034): the bottom against the

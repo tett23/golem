@@ -19,7 +19,7 @@ citeItem :: Text -> CiteItem r
 citeItem k = CiteItem k Nothing [] []
 
 cfg :: AssembleConfig
-cfg = AssembleConfig (Map.fromList [(1, "第{n:kanji}章")]) "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter
+cfg = AssembleConfig (Map.fromList [(1, "第{n:kanji}章")]) "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
 
 sp :: Int -> Int -> SrcSpan
 sp f s = mkSpan (FileId f) s (s + 1)
@@ -184,7 +184,7 @@ sixLevelTests =
     ]
   where
     numbersOf fmts ls =
-      let c = AssembleConfig fmts "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter
+      let c = AssembleConfig fmts "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter Map.empty "({chapter}.{n})"
           docs = [Document (FileId 1) [heading 1 (i * 10) l noHeadingAttrs Nothing "見出し" | (i, l) <- zip [0 ..] ls]]
           (book, ds) = assemble c noEval docs
        in if null ds then map (hiNumberText . snd) (Map.toAscList (bookHeadings book)) else error (show ds)
@@ -687,5 +687,76 @@ unwritableTests =
       testCase "N2: the 50th heading of {n:circled} and a @nonumber heading report nothing" $ do
         let c = cfg {acHeadingFormats = Map.fromList [(1, "{n:circled}")]}
             docs = [Document (FileId 1) ([heading 1 i 1 noHeadingAttrs Nothing "章" | i <- [0 .. 49]] <> [heading 1 50 1 noHeadingAttrs {haNoNumber = True} Nothing "付録"])]
-        snd (assemble c noEval docs) @?= []
+        snd (assemble c noEval docs) @?= [],
+      testCase "root ADR 0641 I1, I2, I3, I5: theorem counters, unnumbered, chapter reset, qed, and no control chars" $ do
+        let thms =
+              Map.fromList
+                [ ("definition", TheoremSpec "theorem" True "{chapter}.{n}" "theorem-name" False),
+                  ("theorem", TheoremSpec "theorem" True "{chapter}.{n}" "theorem-name" False),
+                  ("remark", TheoremSpec "theorem" False "{chapter}.{n}" "theorem-name" False),
+                  ("proof", TheoremSpec "theorem" False "{chapter}.{n}" "theorem-name" True)
+                ]
+            c = cfg {acTheorems = thms}
+            thmBlk s' stName hdName qed lbl = Block (sp 1 s') lbl Nothing (TheoremBlock (StyleRef stName Map.empty) (TheoremHead hdName Nothing qed) [Text (sp 1 s') "本文"])
+            docs =
+              [ Document
+                  (FileId 1)
+                  [ heading 1 0 1 noHeadingAttrs Nothing "一",
+                    heading 1 1 1 noHeadingAttrs Nothing "二",
+                    heading 1 2 1 noHeadingAttrs Nothing "三",
+                    thmBlk 10 "definition" "定義" False (Just "def1"),
+                    thmBlk 11 "theorem" "定理" False (Just "thm1"),
+                    thmBlk 12 "remark" "注意" False (Just "rem1"),
+                    thmBlk 13 "definition" "定義" False Nothing,
+                    thmBlk 14 "theorem" "定理" False Nothing,
+                    thmBlk 15 "proof" "証明" True Nothing,
+                    thmBlk 16 "proof" "証明" True Nothing,
+                    heading 1 20 1 noHeadingAttrs Nothing "四",
+                    thmBlk 21 "theorem" "定理" False Nothing
+                  ]
+              ]
+            (book, ds) = assemble c noEval docs
+            bs = concatMap docBlocks (bookDocs book)
+            heads = [(styleRefName st, thName hd, thNumber hd, thQed hd) | Block _ _ _ (TheoremBlock st hd _) <- bs]
+            hasCtrl = T.any (\ch -> ch == '\x1e' || ch == '\x1f')
+        ds @?= []
+        heads
+          @?= [ ("definition", "定義", Just "3.1", False),
+                ("theorem", "定理", Just "3.2", False),
+                ("remark", "注意", Nothing, False),
+                ("definition", "定義", Just "3.3", False),
+                ("theorem", "定理", Just "3.4", False),
+                ("proof", "証明", Nothing, False),
+                ("proof", "証明", Nothing, True),
+                ("theorem", "定理", Just "4.1", False)
+              ]
+        assertBool "no U+001E or U+001F in IR" (not (any (\(Block _ _ _ b) -> case b of TheoremBlock _ hd is -> hasCtrl (thName hd) || maybe False hasCtrl (thNumber hd) || any (\case Text _ x -> hasCtrl x; _ -> False) is; _ -> False) bs)),
+      testCase "root ADR 0641 I4: ref-number strips surrounding literals and supports theorem and math tag" $ do
+        let thms =
+              Map.fromList
+                [ ("theorem", TheoremSpec "theorem" True "{chapter}.{n}" "theorem-name" False),
+                  ("remark", TheoremSpec "theorem" False "{chapter}.{n}" "theorem-name" False)
+                ]
+            fig s' lbl fmt =
+              let f = Block (sp 1 s') (Just lbl) Nothing (FigureBlock (Figure (FigureFile "a.png") Nothing "alt" Nothing Nothing [] Nothing False False Nothing noPlacement))
+                  refP = Block (sp 1 (s' + 100)) Nothing Nothing (Paragraph Nothing [Ref (sp 1 (s' + 100)) RefNumber lbl])
+                  (book, ds) = assemble cfg {acFigureFormat = fmt} noEval [Document (FileId 1) [heading 1 0 1 noHeadingAttrs Nothing "一", heading 1 1 1 noHeadingAttrs Nothing "二", heading 1 2 1 noHeadingAttrs Nothing "三", f, refP]]
+               in (ds, [t | Block _ _ _ (Paragraph _ [Resolved _ _ _ [Text _ t]]) <- concatMap docBlocks (bookDocs book)])
+        fig 10 "f1" "図{chapter}-{n}" @?= ([], ["3-1"])
+        fig 11 "f2" "図{chapter}.{n}" @?= ([], ["3.1"])
+        fig 12 "f3" "({chapter}.{n})" @?= ([], ["3.1"])
+        fig 13 "f4" "図{n}" @?= ([], ["1"])
+        fig 14 "f5" "{n}番" @?= ([], ["1"])
+        fig 15 "f6" "{chapter:kanji}-{n}" @?= ([], ["三-1"])
+        let row1 = MathRow (sp 1 30) "x=1" [MathAtom "x=1"] True (Just "A") (Just "eqA")
+            row2 = MathRow (sp 1 31) "x=2" [MathAtom "x=2"] True Nothing (Just "eq2")
+            thmB = Block (sp 1 32) (Just "thm") Nothing (TheoremBlock (StyleRef "theorem" Map.empty) (TheoremHead "定理" Nothing False) [Text (sp 1 32) "a"])
+            remB = Block (sp 1 33) (Just "rem") Nothing (TheoremBlock (StyleRef "remark" Map.empty) (TheoremHead "注意" Nothing False) [Text (sp 1 33) "b"])
+            refAll = Block (sp 1 34) Nothing Nothing (Paragraph Nothing [Ref (sp 1 34) RefNumber "eqA", Ref (sp 1 35) RefNumber "eq2", Ref (sp 1 36) RefNumber "thm", Ref (sp 1 37) RefTitle "thm"])
+            (book2, ds2) = assemble cfg {acTheorems = thms} noEval [Document (FileId 1) [heading 1 0 1 noHeadingAttrs Nothing "一", Block (sp 1 29) Nothing Nothing (MathBlock (MathBlockBody "x" "align" [row1, row2])), thmB, remB, refAll]]
+        ds2 @?= []
+        let resolvedRefs = [t | Block _ _ _ (Paragraph _ xs) <- concatMap docBlocks (bookDocs book2), Resolved _ _ _ [Text _ t] <- xs]
+        resolvedRefs @?= ["A", "1.1", "1.1", "定理"]
+        let (_, dsBad) = assemble cfg {acTheorems = thms} noEval [Document (FileId 1) [remB, Block (sp 1 40) Nothing Nothing (Paragraph Nothing [Ref (sp 1 40) RefNumber "rem"])]]
+        map diagCode dsBad @?= [DiagnosticCode "G04005"]
     ]

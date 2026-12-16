@@ -31,7 +31,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (isJust, listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.String (IsString (..))
 import Data.Text (Text)
@@ -200,8 +200,13 @@ locatedTextT (LocatedText sp t) = TList [spanT sp, text t]
 
 -- | The arguments of root ADR 0509 of a figure, written only when some is.
 placementT :: FigurePlacement -> Term
-placementT (FigurePlacement cpos calign cgap split spread extent preset) =
-  TList ([opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent] <> maybe [] (pure . text) preset)
+placementT (FigurePlacement cpos calign cgap split spread extent preset al sb sa) =
+  let base = [opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent]
+      extra =
+        if isJust al || isJust sb || isJust sa
+          then [opt text preset, opt (int . fromEnum) al, opt text sb, opt text sa]
+          else maybe [] (pure . text) preset
+   in TList (base <> extra)
 
 channelT :: ChannelBlock -> Term
 channelT = \case
@@ -657,7 +662,19 @@ termPlacement :: Term -> D FigurePlacement
 termPlacement t =
   asList t >>= \case
     [cpos, calign, cgap, split, spread, extent] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, TNull])
-    [cpos, calign, cgap, split, spread, extent, preset] -> FigurePlacement <$> asOpt asEnum cpos <*> asOpt asEnum calign <*> asOpt asText cgap <*> asOpt asNatural split <*> asBool spread <*> asOpt asEnum extent <*> asOpt asText preset
+    [cpos, calign, cgap, split, spread, extent, preset] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, preset, TNull, TNull, TNull])
+    [cpos, calign, cgap, split, spread, extent, preset, al, sb, sa] ->
+      FigurePlacement
+        <$> asOpt asEnum cpos
+        <*> asOpt asEnum calign
+        <*> asOpt asText cgap
+        <*> asOpt asNatural split
+        <*> asBool spread
+        <*> asOpt asEnum extent
+        <*> asOpt asText preset
+        <*> asOpt asEnum al
+        <*> asOpt asText sb
+        <*> asOpt asText sa
     _ -> bad "図版の配置"
 
 termChannel :: Term -> D ChannelBlock
