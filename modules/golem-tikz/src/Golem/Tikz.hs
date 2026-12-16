@@ -759,7 +759,7 @@ toDiag sp raw = case T.breakOn ": " raw of
 parseLabelParts :: Bool -> Text -> [LabelPart]
 parseLabelParts True t =
   let stripped = T.strip t
-   in if T.null stripped then [] else [Formula stripped]
+   in [Formula stripped | not (T.null stripped)]
 parseLabelParts False t = go False "" t
   where
     go inMath acc remTxt = case T.uncons remTxt of
@@ -1019,7 +1019,7 @@ foreachBindings names fopts values = sequence (snd (mapAccumLE step [] (zip [0 :
           remembered = [(t, fromMaybe ini (lookup src prev)) | FRemember src t ini <- fopts]
           evaluated = foldM (\bs (src, t, ex) -> (\x -> bs <> [(t, showNum x)]) <$> evalNumber Map.empty (substAll bs (if src == t && ex == src then src else ex))) (base <> counts <> remembered) [(src, t, ex) | FEvaluate src t ex <- fopts]
           -- an evaluated variable of the same name replaces the value
-          final = (\bs -> reverse (nubFirst (reverse bs))) <$> evaluated
+          final = reverse . nubFirst . reverse <$> evaluated
        in (fromRight prev final, final)
     nubFirst = foldr (\(k, x) acc -> (k, x) : filter ((/= k) . fst) acc) []
 
@@ -1156,7 +1156,7 @@ paintPath env opts segs0 =
       (lineSegs, tipDrawn) = case strokeC of
         Just c | not (oDecorate opts) -> tips c lw inner segs2
         _ -> (segs2, [])
-      dash = (map (fromMaybe lw) (fromMaybe [] (oDash opts)), oDashPhase opts)
+      dash = (maybe [] (map (fromMaybe lw)) (oDash opts), oDashPhase opts)
       base w col dsh = Paint Nothing (Just col) w dsh (oFillA opts) (oDrawA opts) (oCap opts) (oJoin opts)
       pre = case oPre opts of
         Just kvs -> case foldM (applyKV env) (opts0 env) kvs of
@@ -1225,13 +1225,19 @@ paintPath env opts segs0 =
     endDir p0 = \case
       SLine p -> (p, norm (sub p p0))
       SCurve a b p ->
-        let back = if dist b p > 1e-6 then b else if dist a p > 1e-6 then a else p0
+        let back
+              | dist b p > 1e-6 = b
+              | dist a p > 1e-6 = a
+              | otherwise = p0
          in (p, norm (sub p (chordPoint p0 a b p back)))
       _ -> (p0, (1, 0))
     startDir p0 = \case
       SLine p -> (p0, norm (sub p0 p))
       SCurve a b p ->
-        let fwd = if dist a p0 > 1e-6 then a else if dist b p0 > 1e-6 then b else p
+        let fwd
+              | dist a p0 > 1e-6 = a
+              | dist b p0 > 1e-6 = b
+              | otherwise = p
          in (p0, norm (sub p0 (chordPointStart p0 a b p fwd)))
       _ -> (p0, (1, 0))
     -- the point a tip's length back along a curve, for the direction of the tip (its chord)
@@ -1260,7 +1266,7 @@ shadeAt s pts =
    in case shKind s of
         "radial" -> RadialAt c (sqrtD (w * w + h * h) / 2) [(0, shInner s), (1, shOuter s)]
         "ball" ->
-          let hc = add c (-0.2 * w, 0.2 * h)
+          let hc = add c (-(0.2 * w), 0.2 * h)
            in RadialAt hc (sqrtD (w * w + h * h) * 0.7) [(0, white), (0.45, shBall s), (1, mixColor (shBall s) (1 / 2) black)]
         _ ->
           let (dx, dy) = (negate (sinD (shAngle s)), cosD (shAngle s))
@@ -1642,7 +1648,7 @@ buildPath env st0 opts src = do
             let n = max 2 (oSamples o)
             pure [av + (bv - av) * fromIntegral k / fromIntegral (n - 1) | k <- [0 .. n - 1]]
         pts <- traverse (\x -> coordWithVars env st frame (Map.fromList [(oVariable o, x)]) ct) xs
-        let runs = splitRuns [p | p <- pts]
+        let runs = splitRuns pts
         pure (runs, rest)
     splitRuns ps = filter (not . null) (go' ps)
       where
@@ -1720,7 +1726,7 @@ placeNode env st frame base spec cur piece = do
         (Just p, _) -> p
         (Nothing, Just (pc, t)) -> along pc t
         _ -> fromMaybe (0, 0) cur
-      tangent = (\(pc, t) -> tangentAt pc t) <$> onPiece
+      tangent = uncurry tangentAt <$> onPiece
       autoAnchor = case tangent of
         Just (dx, dy)
           | oAuto o && isNothing (oAnchor o) && isNothing (oPlace o) ->
@@ -1766,7 +1772,7 @@ placeNode env st frame base spec cur piece = do
       shapeG = shrink (outerSep o) g
       rotM = mulM (translateM c) (mulM (rotateM rot) (translateM (scaleP (-1) c)))
       shapePath = map (mapSeg (appM rotM)) (shapeSegs shapeG)
-      nodeDash = (map (fromMaybe (oWidth o)) (fromMaybe [] (oDash o)), oDashPhase o)
+      nodeDash = (maybe [] (map (fromMaybe (oWidth o))) (oDash o), oDashPhase o)
       -- a double border: the line as wide as both and the gap, the gap drawn over it in its colour
       strokeW = maybe (oWidth o) (const (2 * oWidth o + oDoubleDist o)) (oDouble o)
       -- a node neither drawn nor filled still makes its background path, which counts in the picture's bounding box (pgf's \\pgfnode)
@@ -1775,9 +1781,9 @@ placeNode env st frame base spec cur piece = do
         | shapeOf /= ShCoordinate
         ]
           <> [ DPath (Paint Nothing (Just dc) (oDoubleDist o) ([], 0) 1 (oDrawA o) Nothing Nothing) shapePath
-             | Just dc <- [oDouble o],
-               isJust strokeC,
-               shapeOf /= ShCoordinate
+             | isJust strokeC,
+               shapeOf /= ShCoordinate,
+               Just dc <- [oDouble o]
              ]
       textBL = (fst c - nbWidth nb / 2, ngBase g)
       textM = mulM rotM (translateM textBL)
@@ -1952,7 +1958,10 @@ matrixCmd env st rest0 = do
                   else do
                     (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> parseKVs cellOpts)
                     co <- foldM (applyKV env) cellBase ckvs
-                    let txt = if T.null (T.strip content) then "" else if isMath then "$" <> T.strip content <> "$" else T.strip content
+                    let txt
+                          | T.null (T.strip content) = ""
+                          | isMath = "$" <> T.strip content <> "$"
+                          | otherwise = T.strip content
                         nb = scaleBox (oFontScale co) (nodeText env co txt)
                         g0 = nodeGeometry fs co (oShape co) nb
                         -- the cells of a column line up at their anchors (centres unless they say)

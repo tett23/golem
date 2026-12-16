@@ -183,7 +183,7 @@ tipShapes lw inner end u = go end 0
                   w = sc * fromMaybe (0.75 * l) (tWidth t)
                   inset = 0.325 * l
                   f = frame at (tSwap t)
-                  pts = if rev then [(-l, 0), (0, w / 2), (-inset, 0), (0, -w / 2)] else [(0, 0), (-l, w / 2), (-l + inset, 0), (-l, -w / 2)]
+                  pts = if rev then [(-l, 0), (0, w / 2), (-inset, 0), (0, -(w / 2))] else [(0, 0), (-l, w / 2), (-l + inset, 0), (-l, -(w / 2))]
                in ([poly (tOpen t) (map f pts)], if rev then 0 else l - inset, l)
             KLatex ->
               let l = sc * fromMaybe (3 + 4.5 * lw) (tLength t)
@@ -194,15 +194,15 @@ tipShapes lw inner end u = go end 0
                   segs =
                     [ SMove (f (tipX, 0)),
                       SCurve (f (lerpX tipX base 0.5, 0.17 * w)) (f (lerpX tipX base 0.9, 0.42 * w)) (f (base, w / 2)),
-                      SLine (f (base, -w / 2)),
-                      SCurve (f (lerpX tipX base 0.9, -0.42 * w)) (f (lerpX tipX base 0.5, -0.17 * w)) (f (tipX, 0)),
+                      SLine (f (base, -(w / 2))),
+                      SCurve (f (lerpX tipX base 0.9, -(0.42 * w))) (f (lerpX tipX base 0.5, -(0.17 * w))) (f (tipX, 0)),
                       SClose
                     ]
                in ([if tOpen t then Stroked lw segs else Filled segs], if rev then 0 else 0.75 * l, l)
             KBar ->
               let w = sc * fromMaybe (3 + 4 * lw) (tWidth t)
                   f = frame at False
-               in ([Stroked lw [SMove (f (-lw / 2, w / 2)), SLine (f (-lw / 2, -w / 2))]], 0, lw)
+               in ([Stroked lw [SMove (f (-(lw / 2), w / 2)), SLine (f (-(lw / 2), -(w / 2)))]], 0, lw)
             KCircle ->
               let r = sc * maybe (1.2 + 1.5 * lw) (/ 2) (tLength t)
                   c = sub at (scaleP r u)
@@ -218,9 +218,9 @@ tipShapes lw inner end u = go end 0
                   origin = sub at (scaleP tipEnd u)
                   f (x, y) = frame origin False (x + 0.06 * a, y)
                   segs =
-                    [ SMove (f (-1.4 * a, 2.65 * a)),
-                      SCurve (f (-0.75 * a, 1.25 * a)) (f (a, 0.05 * a)) (f (2 * a, 0)),
-                      SCurve (f (a, -0.05 * a)) (f (-0.75 * a, -1.25 * a)) (f (-1.4 * a, -2.65 * a))
+                    [ SMove (f (-(1.4 * a), 2.65 * a)),
+                      SCurve (f (-(0.75 * a), 1.25 * a)) (f (a, 0.05 * a)) (f (2 * a, 0)),
+                      SCurve (f (a, -(0.05 * a))) (f (-(0.75 * a), -(1.25 * a))) (f (-(1.4 * a), -(2.65 * a)))
                     ]
                in ([Stroked b segs], tipEnd - 0.4 * a, tipEnd + 1.4 * a)
     lerpX a b k = a + (b - a) * k
@@ -234,8 +234,8 @@ tipShapes lw inner end u = go end 0
           b = w - lw
           origin = sub at (scaleP (lw / 2) u)
           f (x, y) = frame origin (tSwap t) (if rev then negate x - a else x, y)
-          upper = [SMove (f (-a, 0.5 * b)), SCurve (f (-0.81731 * a, 0.2 * b)) (f (-0.41019 * a, 0.05833333 * b)) (f (0, 0))]
-          lower = [SCurve (f (-0.41019 * a, -0.05833333 * b)) (f (-0.81731 * a, -0.2 * b)) (f (-a, -0.5 * b))]
+          upper = [SMove (f (-a, 0.5 * b)), SCurve (f (-(0.81731 * a), 0.2 * b)) (f (-(0.41019 * a), 0.05833333 * b)) (f (0, 0))]
+          lower = [SCurve (f (-(0.41019 * a), -(0.05833333 * b))) (f (-(0.81731 * a), -(0.2 * b))) (f (-a, -(0.5 * b)))]
           segs = if tHarpoon t then upper else upper <> lower
        in ([Stroked lw segs], if rev then lw / 2 else lw, a + lw)
     -- a hook: half an ellipse curling back from the line's end

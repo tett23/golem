@@ -87,8 +87,8 @@ tikzcdSource fs src = do
       let (k, v0) = T.breakOn "=" g
           v = unbrace (T.strip (T.drop 1 v0))
        in case T.strip k of
-            "row sep" -> (\x -> (x, cs, ae, le, ce)) <$> sepVal v True
-            "column sep" -> (\x -> (rs, x, ae, le, ce)) <$> sepVal v False
+            "row sep" -> let upd x = (x, cs, ae, le, ce) in upd <$> sepVal v True
+            "column sep" -> let upd x = (rs, x, ae, le, ce) in upd <$> sepVal v False
             "sep" -> (\x y -> (x, y, ae, le, ce)) <$> sepVal v True <*> sepVal v False
             "arrows" -> Right (rs, cs, ae <> [v], le, ce)
             "labels" -> Right (rs, cs, ae, le <> [v], ce)

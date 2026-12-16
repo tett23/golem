@@ -206,7 +206,7 @@ shortenEnd d start segs
                 let l = dist s0 p
                  in SLine (if l <= d then s0 else add p (scaleP (d / l) (sub s0 p)))
               SCurve a b c ->
-                let t = paramAtDistance (\u -> bezier s0 a b c u) c d
+                let t = paramAtDistance (bezier s0 a b c) c d
                     ((a', b', m), _) = splitBezier s0 a b c t
                  in SCurve a' b' m
               other -> other
@@ -228,7 +228,7 @@ shortenStart d start segs
                 let l = dist s0 p
                  in if l <= d then (p, SLine p) else (add s0 (scaleP (d / l) (sub p s0)), SLine p)
               SCurve a b c ->
-                let t = 1 - paramAtDistance (\u -> bezier c b a s0 u) s0 d
+                let t = 1 - paramAtDistance (bezier c b a s0) s0 d
                     (_, (a', b', c')) = splitBezier s0 a b c t
                  in (bezier s0 a b c t, SCurve a' b' c')
               other -> (s0, other)
@@ -316,7 +316,10 @@ roundCorners r segs0 = concatMap sub' (splitSub segs0)
         | all isLine rest || closedLines rest ->
             let closed = any isClose rest
                 pts = p0 : [p | SLine p <- rest]
-                pts' = if closed && length pts > 1 && last pts /= p0 then pts else if closed then init pts else pts
+                pts'
+                  | closed && length pts > 1 && last pts /= p0 = pts
+                  | closed = init pts
+                  | otherwise = pts
              in rounded closed pts'
       other -> other
     isLine = \case SLine _ -> True; _ -> False
