@@ -8,7 +8,7 @@ import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
-import PaginateFixtures (noAvoid)
+import PaginateFixtures (breakingBefore, noAvoid)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -17,7 +17,7 @@ line i = LineBox i [] [] [] 0
 
 -- | A column tall enough for two of the tallest lines and the widest space.
 settings :: PhysicalSettings
-settings = PhysicalSettings 16 10 100 100 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+settings = PhysicalSettings 16 10 100 100 0 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty breakingBefore
 
 -- | Every pitch and face of 1 to 24 sp whose face is not larger than the pitch.
 pitches :: [(Sp, Sp)]
