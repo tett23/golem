@@ -9,13 +9,13 @@ import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Driver
-import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, codeDescriptionUrl, explainHint, lookupExplanation, parseCatalog)
-import Golem.Evaluate.Explain.Embedded (documentText)
+import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, codeDescriptionUrl, explainHint, lookupExplanation, parseCatalog, partFile)
+import Golem.Evaluate.Explain.Embedded (documentTexts)
 import Golem.Layout.Paginate (ColumnSetAt (..), PageOut, PageOutAt (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
@@ -134,11 +134,11 @@ projectDiagnosticTests =
         assertBool "style.toml is a source" (isJust (sourceFileId r "style.toml"))
         let out = renderHuman (brSources r) (brDiagnostics r)
         assertBool (T.unpack out) ("style.toml:" `T.isPrefixOf` out),
-    testCase "a missing chapter is shown at manifest.toml" $
+    testCase "a missing chapter is shown at manifest.toml, at its entry (root ADR 0609 I13)" $
       withEntries "" ["\"nope.gm\""] [] [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optCheckOnly = True}
         let out = renderHuman (brSources r) (brDiagnostics r)
-        assertBool (T.unpack out) ("manifest.toml:1:1:" `T.isPrefixOf` out)
+        assertBool (T.unpack out) ("manifest.toml:1:13:" `T.isPrefixOf` out)
   ]
   where
     g03007 tmp = do
@@ -188,7 +188,7 @@ everyNoticeProjects =
       [ ("manifest.toml", replaceIn "[targets.pdf]\n" "" (noticeManifest extra) <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n"),
         ("style.toml", horizontalStyle),
         ("a.gm", "@import f.emet * as f\n\n[f.x]\n"),
-        ("f.emet", "pub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n  where {\n    unused = 1\n  }\n"),
+        ("f.emet", "import Golem.Inline\npub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n  where {\n    unused = 1\n  }\n"),
         ("w.tsv", "w\n")
       ],
     -- root ADR 0401: a list item larger than the empty page (G07133).
@@ -268,7 +268,18 @@ everyNoticeProjects =
           "@page-break\n\n@blank-line\n" -- G04008 and G04009
         ]
 
--- | G07155 is emitted for the explicitly selected screen PDF target.
+{- | A project that gives the notice G08139 (root ADR 0638) with the real
+fonts: a heart with VS15 drawn in colour by the bitmap of Noto Color Emoji,
+which has no glyph of the text presentation.
+-}
+colourNoticeProject :: IO (BS.ByteString -> [(FilePath, BS.ByteString)])
+colourNoticeProject = do
+  noto <- notoBytes
+  emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-space-subset.ttf"
+  let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['U+2764'], font = 'fonts/colour.ttf'}]\n"
+  pure $ \extra -> [("manifest.toml", noticeManifest extra), ("style.toml", style), ("a.gm", TE.encodeUtf8 "\x6D77\x2764\xFE0E\x6D77\n"), ("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)]
+
+-- | G07168 is emitted for the explicitly selected screen PDF target.
 buildScreenPlateNotice :: BS.ByteString -> (BuildOptions -> BuildOptions) -> IO Notified
 buildScreenPlateNotice extra configure =
   buildNotified files (\opts -> configure opts {optTargets = Just [TargetPdfScreen]})
@@ -350,10 +361,10 @@ noticeTests =
         let src = "a\n\n@page-break\n\n@blank-line\n\nb\n"
         n <- buildNotified (noticeProject "\n[diagnostics]\nsilence-info = [\"G07047\"]\n" src) (\o -> o {optVerbose = True})
         codesOf (nDiagnostics n) @?= [],
-      testCase "silence-notices with G07047 is G03024 (docs/adr 0104)" $ do
+      testCase "root ADR 0547 I2: silence-notices with G07047 is G03159 (docs/adr 0104)" $ do
         let src = "a\n\n@page-break\n\n@blank-line\n\nb\n"
         n <- buildNotified (noticeProject "\n[diagnostics]\nsilence-notices = [\"G07047\"]\n" src) id
-        codesOf (nDiagnostics n) @?= ["G03024"],
+        codesOf (nDiagnostics n) @?= ["G03159"],
       testCase "--verbose with --no-notices gives the infos and no notice (docs/adr 0104)" $ do
         let src = noticeSource <> "\na\n\n@page-break\n\n@blank-line\n\nb\n"
         n <- buildNotified (noticeProject "" src) (\o -> o {optVerbose = True, optNoNotices = True})
@@ -458,7 +469,7 @@ noticeTests =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"], tmTargets = ["html"]})),
                 ("style.toml", horizontalStyle <> "\n[notes]\nnumbering = \"page\"\n"),
                 ("a.gm", "@import f.emet * as f\n\nFirst[f.mark] and[note: written].\n"),
-                ("f.emet", "pub inline mark :: Inlines\nmark = Inline.note (Inline.text \"generated\")\n")
+                ("f.emet", "import Golem.Inline\npub inline mark :: Inlines\nmark = Inline.note (Inline.text \"generated\")\n")
               ]
         n <- buildNotified files id
         let warnings = filter ((== DiagnosticCode "G03259") . diagCode) (nDiagnostics n)
@@ -468,7 +479,7 @@ noticeTests =
               [ ("manifest.toml", miniManifest <> "pdfua = \"1\"\n"),
                 ("style.toml", withBodyFont horizontalStyle),
                 ("a.gm", "@import f.emet * as f\n\n# One\n\n@f.middle\n\n### Three\n"),
-                ("f.emet", "pub block middle :: Blocks\nmiddle = Block.paragraph (Inline.text \"second\")\n")
+                ("f.emet", "import Golem.Inline\nimport Golem.Block\npub block middle :: Blocks\nmiddle = Block.paragraph (Inline.text \"second\")\n")
               ]
                 <> fakeFontFiles
             jumps = filter (== "G07103") . codesOf . nDiagnostics
@@ -481,7 +492,7 @@ noticeTests =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
                 ("style.toml", horizontalStyle <> "\n[separators.default]\nfunction = \"f.emet\"\ncommand = \"gap\"\n"),
                 ("a.gm", "First.\n\n@blank-line 15\n\n---\n\nLast.\n"),
-                ("f.emet", "pub block gap :: Blocks\ngap = [Block.BlankLines 15]\n")
+                ("f.emet", "import Golem.Block\npub block gap :: Blocks\ngap = [Block.BlankLines 15]\n")
               ]
         checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
         let spaces = [diagSpan d | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
@@ -489,7 +500,7 @@ noticeTests =
       testCase "root ADR 0546 I2, I3: generated code uses the PDF diagnostic and direct code reaches preflight" $ do
         let generated =
               noticeProject "" "@import f.emet * as f\n\nCode: [f.snippet]\n"
-                <> [("f.emet", "pub inline snippet :: Inlines\nsnippet = Inline.style \"code\" (Inline.text \"text\")\n")]
+                <> [("f.emet", "import Golem.Inline\npub inline snippet :: Inlines\nsnippet = Inline.style \"code\" (Inline.text \"text\")\n")]
             codes = filter (== "G08008") . codesOf
         checked <- buildNotified generated (\opts -> opts {optCheckOnly = True})
         built <- buildNotified generated id
@@ -510,7 +521,8 @@ noticeTests =
         assertBool "notices after the error" (length (nDiagnostics n') > 1),
       -- the spec: a notice or an info does not change the bytes of the outputs (docs/adr 0104)
       testCase "no notice of noticeCodes and no info of infoCodes changes the outputs of the four targets" $ do
-        let builds = map (buildNotified .) everyNoticeProjects <> [buildScreenPlateNotice, buildMathNotice]
+        colour <- colourNoticeProject
+        let builds = map (buildNotified .) everyNoticeProjects <> [buildNotifiedWith realProvider . colour, buildScreenPlateNotice, buildMathNotice]
         raised <- forM builds $ \buildProject -> do
           loud <- buildProject "" id
           [diagCode d | d <- nDiagnostics loud, diagSeverity d /= Notice] @?= []
@@ -529,9 +541,10 @@ noticeTests =
           map withoutInstanceId (nOutputs silencedInfo) @?= map withoutInstanceId (nOutputs loud)
           pure (map diagCode (nDiagnostics loud), [diagCode d | d <- nDiagnostics verbose, diagSeverity d == Info], map fst (nOutputs loud))
         -- a new notice or info must be added to the projects; G03134 is a
-        -- notice of golem new, which builds nothing (docs/adr/0273); G05101 is
-        -- a notice of golem lint and golem check (root ADR 0647)
-        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G05101"]) noticeCodes)
+        -- notice of golem new (docs/adr/0273) and G03333 one of golem migrate
+        -- (root ADR 0657), which build nothing; G05101 is a notice of golem
+        -- lint and golem check (root ADR 0647)
+        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G03333", "G05101"]) noticeCodes)
         -- G05100 belongs to golem lint, while these projects exercise golem build.
         sort (nub (concatMap (\(_, i, _) -> i) raised)) @?= sort (filter (/= DiagnosticCode "G05100") infoCodes)
         let written = concatMap (\(_, _, w) -> w) raised
@@ -655,20 +668,25 @@ explainTests =
   testGroup
     "explanations of the diagnostic codes (golem-cli ADR 0005)"
     [ testGroup
-        "the generated module of docs/diagnostics.md (docs/adr/0203)"
-        [ testCase "documentText is docs/diagnostics.md byte for byte" $ do
-            -- modules/golem-driver/diagnostics.md links to docs/diagnostics.md
-            file <- BS.readFile "diagnostics.md"
+        "the generated module of docs/diagnostics/ (docs/adr/0203)"
+        [ testCase "documentTexts are the documents of docs/diagnostics/ byte for byte" $ do
+            -- modules/golem-driver/diagnostics links to docs/diagnostics
+            names <- sort . filter (".md" `isSuffixOf`) <$> listDirectory "diagnostics"
+            files <- mapM (\n -> (,) ("docs/diagnostics/" <> n) <$> BS.readFile ("diagnostics" </> n)) names
             assertBool
-              "Golem.Evaluate.Explain.Embedded differs from docs/diagnostics.md; run sh scripts/gen-embedded.sh"
-              (TE.encodeUtf8 documentText == file),
-          testCase "documentText has the form of the catalog, with a section or more" $
-            case parseCatalog documentText of
-              Left e -> assertFailure ("docs/diagnostics.md breaks the form of the catalog: " <> T.unpack e)
-              Right es -> assertBool "no section" (not (null es))
+              "Golem.Evaluate.Explain.Embedded differs from docs/diagnostics/; run sh scripts/gen-embedded.sh"
+              ([(path, TE.encodeUtf8 doc) | (path, doc) <- documentTexts] == files),
+          testCase "every document of documentTexts has the form of the catalog, with a section or more in all" $ do
+            assertBool "no document" (not (null documentTexts))
+            sections <- forM documentTexts $ \(path, doc) -> case parseCatalog path doc of
+              Left e -> assertFailure (path <> " breaks the form of the catalog: " <> T.unpack e)
+              Right es -> pure es
+            assertBool "no section" (not (all null sections)),
+          testCase "docs/diagnostics/diagnostics.md holds the rules and no section" $
+            fmap (fmap length . parseCatalog "docs/diagnostics/diagnostics.md") (lookup "docs/diagnostics/diagnostics.md" documentTexts) @?= Just (Right 0)
         ],
       testGroup
-        "docs/diagnostics.md covers the codes in the sources"
+        "docs/diagnostics/ covers the codes in the sources"
         [ testCase "every code in the sources is in the catalog and in use" $ do
             used <- sourceCodes
             assertBool "no code found in the sources" (not (null used))
@@ -682,7 +700,7 @@ explainTests =
               unused -> assertFailure ("codes in use but not in the sources (make them retired): " <> unwords (map T.unpack unused)),
           testCase "every code in the catalog is G or E, the two digits of a stage and three digits (docs/adr 0061, docs/adr/0160)" $ do
             let stages = \case
-                  "G" -> ["01", "02", "03", "04", "05", "06", "07", "08", "09"]
+                  "G" -> ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]
                   "E" -> ["01", "02", "03", "04", "05", "06", "07"]
                   _ -> []
                 malformed c = T.length c /= 6 || T.take 2 (T.drop 1 c) `notElem` stages (T.take 1 c)
@@ -704,11 +722,11 @@ explainTests =
           testCase "ADR 0389 A1: the paragraph of the profile-dependent codes names every code of profileDependentCodes, G07127 and G07128 among them" $ do
             let dependent = [c | DiagnosticCode c <- profileDependentCodes]
                 -- the line after the one that names profileDependentCodes
-                listed = case dropWhile (not . ("重大度がプロファイルで変わるコードは" `T.isPrefixOf`)) (T.lines documentText) of
+                listed = case dropWhile (not . ("重大度がプロファイルで変わるコードは" `T.isPrefixOf`)) (T.lines rules) of
                   _ : l : _ -> l
                   _ -> ""
             assertBool "G07127 and G07128 are profile-dependent" (all (`elem` dependent) ["G07127", "G07128"])
-            [c | c <- dependent, not (("[" <> c <> "](#" <> T.toLower c <> ")") `T.isInfixOf` listed)] @?= []
+            [c | c <- dependent, not (("[" <> c <> "](" <> T.pack (partFile c) <> "#" <> T.toLower c <> ")") `T.isInfixOf` listed)] @?= []
             fmap exTitle (lookupExplanation "G07127") @?= Just "キャプションの字下げが行の幅を使い切ります"
             fmap exTitle (lookupExplanation "G07128") @?= Just "傍注の字下げが傍注の領域の幅を使い切ります",
           testCase "the infos of the catalog are infoCodes (docs/adr 0104)" $ do
@@ -790,28 +808,34 @@ explainTests =
       testGroup
         "the form of the document"
         [ testCase "two good sections give their titles, statuses and bodies" $
-            case parseCatalog (T.unlines (preamble <> inUse "G01001" <> retired "G02044")) of
+            case parseCatalog part (T.unlines (preamble <> inUse "G01001" <> retired "G01044")) of
               Left e -> assertFailure (T.unpack e)
               Right es -> do
-                map exCode es @?= ["G01001", "G02044"]
-                map exTitle es @?= ["G01001 の題", "G02044 の題"]
+                map exCode es @?= ["G01001", "G01044"]
+                map exTitle es @?= ["G01001 の題", "G01044 の題"]
                 map exStatus es @?= [InUse, Retired]
-                map exBody es @?= [T.intercalate "\n" (dropLast (inUse "G01001")), T.intercalate "\n" (dropLast (retired "G02044"))],
+                map exBody es @?= [T.intercalate "\n" (dropLast (inUse "G01001")), T.intercalate "\n" (dropLast (retired "G01044"))],
           bad "no 直し方" (preamble <> inUse "G01001" <> without "### 直し方" (inUse "G01002")) "## G01002",
           bad "no title" (preamble <> inUse "G01001" <> without "G01002 の題" (inUse "G01002")) "## G01002",
           bad "no status" (preamble <> inUse "G01001" <> without "- 状態: 使用中" (inUse "G01002")) "## G01002",
           bad "a bad severity" (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: 致命的" else l) (inUse "G01002")) "- 重大度: 致命的",
           testCase "お知らせ is a severity (golem-syntax ADR 0002)" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: お知らせ" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
+            fmap (map exCode) (parseCatalog part (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: お知らせ" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
           testCase "a severity by the preflight rules, with the default of print (golem-cli ADR 0006)" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: プリフライトの設定による（print では警告）" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
+            fmap (map exCode) (parseCatalog part (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: プリフライトの設定による（print では警告）" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
           testCase "情報 is a severity (docs/adr 0104)" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: 情報" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
+            fmap (map exCode) (parseCatalog part (T.unlines (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: 情報" else l) (inUse "G01002")))) @?= Right ["G01001", "G01002"],
           bad "a severity that is none of the five" (preamble <> inUse "G01001" <> map (\l -> if l == "- 重大度: エラー" then "- 重大度: ヒント" else l) (inUse "G01002")) "- 重大度: ヒント",
           bad "out of order" (preamble <> inUse "G01002" <> inUse "G01001") "## G01001",
           bad "a code twice" (preamble <> inUse "G01001" <> inUse "G01001") "## G01001",
           testCase "a retired section without 主な原因 is accepted" $
-            fmap (map exCode) (parseCatalog (T.unlines (preamble <> retired "G02044"))) @?= Right ["G02044"]
+            fmap (map exCode) (parseCatalog "docs/diagnostics/02.md" (T.unlines (preamble <> retired "G02044"))) @?= Right ["G02044"],
+          bad "a section in the document of another stage" (preamble <> inUse "G01001" <> inUse "G02001") "## G02001",
+          badAt "docs/diagnostics/diagnostics.md" "a section in the document of the rules" (preamble <> inUse "G01001") "## G01001",
+          testCase "an E code is in e and the two digits of its stage, a G code in the two digits" $
+            map partFile ["E01100", "E05108", "G01001", "G02003", "G10001"] @?= ["e01.md", "e05.md", "01.md", "02.md", "10.md"],
+          testCase "an E code is in the document of its stage" $
+            fmap (map exCode) (parseCatalog "docs/diagnostics/e05.md" (T.unlines (preamble <> inUse "E05108"))) @?= Right ["E05108"]
         ],
       testGroup
         "lookup, hint and URL"
@@ -825,11 +849,17 @@ explainTests =
             explainHint [d "X001"] @?= ""
             explainHint [] @?= "",
           testCase "a code's description URL points at its section on main" $ do
-            codeDescriptionUrl (DiagnosticCode "G01017") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics.md#g01017"
+            codeDescriptionUrl (DiagnosticCode "G01017") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics/01.md#g01017"
+            codeDescriptionUrl (DiagnosticCode "G02003") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics/02.md#g02003"
+            codeDescriptionUrl (DiagnosticCode "E05108") @?= Just "https://github.com/tett23/golem/blob/main/docs/diagnostics/e05.md#e05108"
             codeDescriptionUrl (DiagnosticCode "X001") @?= Nothing
         ]
     ]
   where
+    -- The rules, without the sections (docs/diagnostics/diagnostics.md).
+    rules = fromMaybe "" (lookup "docs/diagnostics/diagnostics.md" documentTexts)
+    -- The document of the stage 01, for the sections of the tests of the form.
+    part = "docs/diagnostics/01.md"
     -- The lines of 主な原因 and 直し方 of a body, without the blank lines at the end (root ADR 0428).
     causeAndFixOf = reverse . dropWhile T.null . reverse . dropWhile (/= "### 主な原因") . T.lines
     preamble = ["# 診断のコード", "", "前書き。", "", "## 番号の区分", "", "表。", ""]
@@ -837,8 +867,9 @@ explainTests =
     retired c = ["## " <> c, "", c <> " の題", "", "- 重大度: エラー", "- 状態: 廃止", "", "### 意味", "", "廃止した。", "", "### 直し方", "", "代わりに書く。", ""]
     dropLast xs = take (length xs - 1) xs
     without l = filter (/= l)
-    bad name ls at = testCase (name <> " is rejected with the line number") $
-      case parseCatalog (T.unlines ls) of
+    bad = badAt part
+    badAt path name ls at = testCase (name <> " is rejected with the line number") $
+      case parseCatalog path (T.unlines ls) of
         Right _ -> assertFailure "accepted"
         Left e -> do
           let n = last [i | (i, l) <- zip [1 :: Int ..] ls, l == at]
@@ -858,13 +889,13 @@ sourceCodes = do
 {- | The folders of the sources of every package: src, and src-plugins and
 src-no-plugins of golem-evaluate and golem-driver, which their flags
 plugins choose between (docs/adr/0199, root ADR 0434); and the app of
-golem-cli.
+golem-cli and the modules it shares with its tests (root ADR 0657).
 -}
 sourceDirs :: IO [FilePath]
 sourceDirs = do
   pkgs <- listDirectory ".." >>= filterM doesDirectoryExist . map (".." </>)
   dirs <- concat <$> mapM (\p -> map (p </>) . filter isSourceDir <$> listDirectory p) pkgs
-  filterM doesDirectoryExist (dirs <> ["../golem-cli/app"])
+  filterM doesDirectoryExist (dirs <> ["../golem-cli/app", "../golem-cli/shared"])
   where
     isSourceDir d = d == "src" || "src-" `isPrefixOf` d
 
@@ -1008,7 +1039,7 @@ outputDiagnosticTests =
         ]
       $ \(source, generated) ->
         withSystemTempDirectory "golem-pdf-static-web" $ \tmp -> do
-          let emet = [("f.emet", TE.encodeUtf8 "pub inline mark :: Inlines\nmark = [Inline.Sidenote [Block.Paragraph Nothing [Inline.Text \"注\"]]]\n") | generated]
+          let emet = [("f.emet", TE.encodeUtf8 "import Golem.Inline\nimport Golem.Block\npub inline mark :: Inlines\nmark = [Inline.Sidenote [Block.Paragraph Nothing [Inline.Text \"注\"]]]\n") | generated]
           writeProject tmp (miniManifest <> "\n[targets.html]\n\n[targets.epub]\n") pdfStyle source emet
           let opts = (defaultOptions tmp) {optFonts = fakeProvider}
               codes = map diagCode . filter (\d -> diagCode d == DiagnosticCode "G07032") . brDiagnostics
@@ -1122,6 +1153,17 @@ outputDiagnosticTests =
           diagMessage d @?= "回り込む図版の脇で、字下げを引くと行が残りません"
           spanStart (diagSpan d) @?= BS.length (TE.encodeUtf8 (wrapped "start" "12zw"))
         other -> assertFailure (show (either (map diagCode) (const []) other)),
+    testCase "root ADR 0547 I2, I3: a list item beside a wrapped figure that leaves no line is an error G07028 at the item, not G07027" $ do
+      img <- tinyImage
+      -- the bullet and a gap of 11zw leave 12 of 24 characters, not G07027; beside a figure of 12zw, none
+      let src = wrapped "start" "12zw" <> "- " <> T.replicate 40 "あ" <> "\n"
+          lists = horizontal24 <> "\n[lists]\ngap = \"11zw\"\n"
+      alone <- layoutMini lists ("- " <> T.replicate 40 "あ" <> "\n") img
+      either (map diagCode) (const []) alone @?= []
+      r <- layoutMini lists src img
+      case r of
+        Left ds -> [(diagCode d, diagSeverity d, diagMessage d, spanStart (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07028", Error, "回り込む図版の脇で、字下げを引くと行が残りません", BS.length (TE.encodeUtf8 (wrapped "start" "12zw")))]
+        Right _ -> assertFailure "the list item unexpectedly fitted",
     testCase "G07032: every sidenote in vertical writing, captions and notes included" $ do
       a <- layoutMini pdfStyle "本文[sidenote: 注]。\n" []
       either (map diagMessage) (const []) a @?= ["縦組みの版面では傍注を使えません。脚注に替えてください"]

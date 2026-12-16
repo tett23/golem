@@ -20,6 +20,11 @@ module Golem.Project.Style.Types
     Page (..),
     GalleySection (..),
     FontRole (..),
+    FontEmbedding (..),
+    fontEmbeddingTargets,
+    fontEmbeddingSides,
+    fontSideInstance,
+    FontEmbeddingSelection (..),
     validFontDisplayName,
     UnicodeFontRule (..),
     GenericFamily (..),
@@ -165,6 +170,7 @@ module Golem.Project.Style.Types
     pageTrimSize,
     mmToSp,
     akiError,
+    akiCauseCodes,
     featureKeys,
     masterPositions,
     NotesPlacement (..),
@@ -208,14 +214,16 @@ import Golem.Numerals.Notation (arabic)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
 import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
-import Golem.Project.Manifest (failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable)
+import Golem.Project.Manifest (FailureCause (..), failAtCause, failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable, withCause, withCode)
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readOutlinePath, readStylePath)
-import Golem.Project.Paths (normalizeRelative)
+import Golem.Project.Paths (normalizeRelative, pathErrorMessage)
 import Golem.Project.Position qualified as P
 import Golem.Project.Style.PathAnchors (AnchorIssue (..), applyAnchors, readAnchors)
 import Golem.Project.Style.Read
 import Golem.Syntax
+import Golem.Syntax.LanguageTag (isLanguageTag)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (readFloat, readSigned)
 import Numeric.Natural (Natural)
 import Toml.Schema
@@ -298,22 +306,22 @@ instance FromValue Halftone where
     dpi <- reqKeyOf "dpi" $ withValue $ \l n ->
       if (n :: Integer) >= 300 && n <= 2400
         then pure (fromInteger n)
-        else failAt l "ハーフトーンの dpi は 300 から 2400 までの整数です"
+        else failAtCause l OutOfRange "ハーフトーンの dpi は 300 から 2400 までの整数です"
     plates <- traverse (\(k, ink) -> fmap (ink,) <$> optKey k) processInks
     pure (Halftone dpi (Map.fromList (catMaybes plates)))
 
 instance FromValue HalftonePlate where
   fromValue = parseTableFromValue $ do
     lpi <- reqKeyOf "lpi" $ withValue $ \l n ->
-      if (n :: Integer) > 0 then pure n else failAt l "網点の lpi は正の整数です"
+      if (n :: Integer) > 0 then pure n else failAtCause l OutOfRange "網点の lpi は正の整数です"
     angle <- reqKeyOf "angle" $ \case
       Integer' _ n -> pure ((n * 1000) `mod` 90000)
       Double' l d
         | not (isNaN d || isInfinite d),
           [(r, "")] <- readSigned readFloat (show d) ->
             pure (round ((r :: Rational) * 1000) `mod` 90000)
-        | otherwise -> failAt l "網点の angle は有限の数で指定します"
-      v -> failAt (valueAnn v) "網点の angle は数で指定します"
+        | otherwise -> failAtCause l OutOfRange "網点の angle は有限の数で指定します"
+      v -> failAtCause (valueAnn v) WrongType "網点の angle は数で指定します"
     origin <- optKeyOf "origin" $ withValue $ \l -> \case
       [x, y]
         | Just (Abs a) <- absolute x,
@@ -439,6 +447,16 @@ data FontRole = FontRole
     frUnicodeFonts :: ![UnicodeFontRule],
     -- | The optional display name. Its default is the key in stFonts (root ADR 0550).
     frDisplayName :: !(Maybe Text),
+    frJaEmbedding :: !(Maybe FontEmbedding),
+    frLatinEmbedding :: !(Maybe FontEmbedding),
+    -- | A target can select a different role for either side (root ADR 0587).
+    frJaInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
+    frLatinInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
+    {- | ipa: the font of the IPA words, before latin and ja (root ADR 0601),
+    in the instance and the axes of the role
+    -} frIpa :: !(Maybe FilePath),
+    -- | ipa-license: the license document of the ipa font (root ADRs 0433 and 0601)
+    frIpaLicense :: !(Maybe FilePath),
     -- | Pinned SHA-256 hex digest (64 lowercase hex chars) and upstream version for ja and latin (root ADR 0718).
     frJaSha256 :: !(Maybe Text),
     frLatinSha256 :: !(Maybe Text),
@@ -446,6 +464,35 @@ data FontRole = FontRole
     frLatinVersion :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
+
+-- | Per-file permission and ordered candidates for each embedding target (root ADR 0587).
+data FontEmbedding = FontEmbedding
+  { feAllow :: !(Set.Set Text),
+    feFallback :: !(Map Text [Text]),
+    feAllowSite :: !(Maybe SrcSpan),
+    feFallbackSites :: !(Map Text SrcSpan)
+  }
+  deriving stock (Eq, Show)
+
+-- | Resolved against the project files only when building an embedded target.
+data FontEmbeddingSelection = FontEmbeddingSelection
+  { fesTarget :: !Text,
+    -- | (normal role, scoped fallback role, Latin) to the selected role.
+    fesScopeRoles :: !(Map (Text, Text, Bool) Text)
+  }
+  deriving stock (Eq, Show)
+
+fontEmbeddingTargets :: [Text]
+fontEmbeddingTargets = ["pdf", "html", "epub"]
+
+fontEmbeddingSides :: FontRole -> [(Text, Maybe FilePath, Maybe FontEmbedding)]
+fontEmbeddingSides role =
+  [("ja", frJa role, frJaEmbedding role), ("latin", frLatin role, frLatinEmbedding role)]
+
+-- | The named instance and axes of the physical face selected for this side.
+fontSideInstance :: Bool -> FontRole -> (Maybe Text, [(Text, Double)])
+fontSideInstance latin role =
+  fromMaybe (frInstance role, frAxes role) (if latin then frLatinInstanceOverride role else frJaInstanceOverride role)
 
 -- | The predicates of a rule form a disjunction.
 data UnicodeFontRule = UnicodeFontRule
@@ -1319,7 +1366,11 @@ data Composition = Composition
     {- | [composition.tate-chu-yoko] tracking: the space between two
     characters inside a tate-chu-yoko, in thousandths of its size (root ADR
     0507)
-    -} compTcyTracking :: !Int
+    -} compTcyTracking :: !Int,
+    {- | [composition] nested-kagi = "short": the nested kagi brackets are
+    set in their short glyphs in the PDF (root ADR 0632); "normal", the
+    default, is False
+    -} compNestedKagiShort :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -1446,10 +1497,12 @@ data HiddenFolio = HiddenFolio
 defaultHiddenFolio :: HiddenFolio
 defaultHiddenFolio = HiddenFolio True HiddenUnnumbered (Abs (L.toSp L.Pt 6)) (Abs (mmToSp (3 % 2))) False Nothing False
 
-{- | Every error of reading [hidden-folio] is G03006: a dimension in zw, of
-0 or less or unreadable, a value of pages outside the table and an
-unknown key (golem-driver ADR 0021). A gutter less than half the size is
-G03029, a check after reading ('hiddenFolioChecks', golem-driver ADR 0041).
+{- | The errors of reading [hidden-folio] (golem-driver ADR 0021): a
+dimension in zw or unreadable and a value of pages outside the table are
+G03006, a dimension of 0 or less G03143, a value that is not a string
+G03142 and an unknown key G03136 (root ADR 0547). A gutter less than half
+the size is G03029, a check after reading ('hiddenFolioChecks',
+golem-driver ADR 0041).
 -}
 instance FromValue HiddenFolio where
   fromValue = parseTableFromValue $ do
@@ -1468,11 +1521,13 @@ instance FromValue HiddenFolio where
           Text' l t ->
             (l,) <$> case parseDim t of
               Just (Abs x) | x > 0 -> pure (Abs x)
-              Just (Abs _) -> failAt l ("[hidden-folio] の " <> T.unpack k <> " は 0 より大きい寸法です: " <> T.unpack t)
+              Just (Abs _) -> failAtCause l OutOfRange ("[hidden-folio] の " <> T.unpack k <> " は 0 より大きい寸法です: " <> T.unpack t)
               -- not relative to the size of the type, as the page size (golem-driver ADR 0021)
               Just (Zw _) -> failAt l ("[hidden-folio] の " <> T.unpack k <> " には zw を使えません")
-              Nothing -> failAt l ("[hidden-folio] の " <> T.unpack k <> " の長さの書き方が不正です: " <> T.unpack t)
-          _ -> failAt (valueAnn v) ("[hidden-folio] の " <> T.unpack k <> " は文字列で書きます")
+              Nothing
+                | isJust (parseSignedDim t) -> failAtCause l OutOfRange ("[hidden-folio] の " <> T.unpack k <> " は 0 より大きい寸法です: " <> T.unpack t)
+                | otherwise -> failAt l ("[hidden-folio] の " <> T.unpack k <> " の長さの書き方が不正です: " <> T.unpack t)
+          _ -> failAtCause (valueAnn v) WrongType ("[hidden-folio] の " <> T.unpack k <> " は文字列で書きます")
     character <- optKey "character-style"
     sizeAt <- len "size"
     gutterAt <- len "gutter"
@@ -1699,7 +1754,9 @@ data FrameDef = FrameDef
     frAlt :: !(Maybe Text),
     -- | how its image is fitted to it, and the reference point (root ADR 0527)
     frFit :: !FrameFit,
-    frFitAnchor :: !FitAnchor
+    frFitAnchor :: !FitAnchor,
+    -- | the gap between a frame of wrap around and the body, 1zw by default (root ADR 0625)
+    frWrapGap :: !Dim
   }
   deriving stock (Eq, Show)
 
@@ -2119,17 +2176,18 @@ ruleStyleNames =
   ]
 
 {- | Reads a rule spec from its table; every error is at the value or,
-for an unknown key, at the table (G03006 by the path of its user). The
-swatch of color is checked by the user of the style (G03013).
+for an unknown key, at the table (G03136, root ADR 0547). A dimension out
+of its range is G03143, a value that is not a string G03142 (root ADR
+0547). The swatch of color is checked by the user of the style (G03013).
 -}
 instance FromValue RuleSpec where
   fromValue = parseTableFromValue $ do
     len <- optKeyOf "length" $ ruleDim "length" $ \l d ->
-      if positiveDim d then pure d else failAt l "罫線の length は 0 より大きい寸法です"
+      if positiveDim d then pure d else failAtCause l OutOfRange "罫線の length は 0 より大きい寸法です"
     LineKeys weight' color styleOf dashOf gapOf <- lineKeys False
     let weight = (\case Abs x -> x; Zw _ -> 0) <$> weight'
         space key = optKeyOf key $ ruleDim key $ \l d ->
-          if negativeDim d then failAt l (T.unpack ("罫線の " <> key <> " は 0 以上の寸法です")) else pure d
+          if negativeDim d then failAtCause l OutOfRange (T.unpack ("罫線の " <> key <> " は 0 以上の寸法です")) else pure d
     before <- space "space-before"
     after <- space "space-after"
     -- the place of a paragraph or heading rule (golem-driver ADR 0027); negative is out of the column
@@ -2139,7 +2197,8 @@ instance FromValue RuleSpec where
     let endIndent = snd <$> endIndentAt
     keepIn <- optKey "keep-in-column"
     case (len, endIndentAt) of
-      (Just _, Just (l, _)) -> failTableAt l "罫線の length と end-indent は一緒に書けません"
+      -- two keys that cannot go together (G03144, root ADR 0547)
+      (Just _, Just (l, _)) -> failTableAt l (withCode "G03144" "罫線の length と end-indent は一緒に書けません")
       _ -> pure ()
     let w = fromMaybe defaultRuleWeight weight
         abs' = fmap (\case Abs x -> x; Zw _ -> 0)
@@ -2149,7 +2208,7 @@ instance FromValue RuleSpec where
       ruleDim key check v = case v of
         Integer' l 0 -> check l (Abs 0)
         Text' l t -> maybe (failAt l (T.unpack ("罫線の " <> key <> " を寸法として読めません: " <> t))) (check l) (parseSignedDim t)
-        _ -> failAt (valueAnn v) (T.unpack ("罫線の " <> key <> " は \"0.3pt\" のように文字列で書きます"))
+        _ -> failAtCause (valueAnn v) WrongType (T.unpack ("罫線の " <> key <> " は \"0.3pt\" のように文字列で書きます"))
       positiveDim = \case
         Abs x -> x > 0
         Zw r -> r > 0
@@ -2168,26 +2227,26 @@ lineKeys zwAllowed = do
         Zw r
           | not zwAllowed -> failAt l (T.unpack ("罫線の " <> key <> " には zw を使えません"))
           | r > 0 -> pure (l, Zw r)
-          | otherwise -> failAt l (T.unpack ("罫線の " <> key <> " は 0 より大きい寸法です"))
+          | otherwise -> failAtCause l OutOfRange (T.unpack ("罫線の " <> key <> " は 0 より大きい寸法です"))
         Abs x
           | x > 0 -> pure (l, Abs x)
-          | otherwise -> failAt l (T.unpack ("罫線の " <> key <> " は 0 より大きい寸法です"))
+          | otherwise -> failAtCause l OutOfRange (T.unpack ("罫線の " <> key <> " は 0 より大きい寸法です"))
   weight <- positive "weight"
   color <- optKeyOf "color" $ \case
     Text' _ t -> pure t
-    v -> failAt (valueAnn v) "罫線の color はスウォッチの名前を文字列で書きます"
+    v -> failAtCause (valueAnn v) WrongType "罫線の color はスウォッチの名前を文字列で書きます"
   styleName <- optKeyOf "style" $ \case
     Text' l t
       | Just multi <- lookup t ruleStyleNames -> pure (l, t, multi)
       | otherwise -> failAt l (T.unpack ("罫線の style に使えない値です: " <> t <> "（" <> T.intercalate ", " (map fst ruleStyleNames) <> " のどれか）"))
-    v -> failAt (valueAnn v) "罫線の style は \"solid\" のように文字列で書きます"
+    v -> failAtCause (valueAnn v) WrongType "罫線の style は \"solid\" のように文字列で書きます"
   dash <- positive "dash"
   gap <- positive "gap"
   let name = maybe "solid" (\(_, t, _) -> t) styleName
       multi = styleName >>= \(_, _, m) -> m
       -- a key without effect on the style is an error (golem-driver ADR 0028)
       refuse key = \case
-        Just (l, _) -> liftMatcher (failAt l (T.unpack ("罫線の " <> key <> " は style が " <> name <> " のときには書けません")))
+        Just (l, _) -> liftMatcher (failAtCode l "G03144" (T.unpack ("罫線の " <> key <> " は style が " <> name <> " のときには書けません")))
         Nothing -> pure ()
   case (multi, name) of
     (Just _, _) -> refuse "dash" dash >> refuse "gap" gap
@@ -2199,11 +2258,11 @@ lineKeys zwAllowed = do
     ruleDim key check v = case v of
       Integer' l 0 -> check l (Abs 0)
       Text' l t -> maybe (failAt l (T.unpack ("罫線の " <> key <> " を寸法として読めません: " <> t))) (check l) (parseSignedDim t)
-      _ -> failAt (valueAnn v) (T.unpack ("罫線の " <> key <> " は \"0.3pt\" のように文字列で書きます"))
+      _ -> failAtCause (valueAnn v) WrongType (T.unpack ("罫線の " <> key <> " は \"0.3pt\" のように文字列で書きます"))
 
 {- | The table of an underline or a strikethrough (docs/adr/0270): the keys
 of a rule spec that draw the line, zw allowed, and offset; the keys of
-the length and the place of a rule are unknown keys (G03006).
+the length and the place of a rule are unknown keys (G03136, root ADR 0547).
 -}
 instance FromValue DecorationSpec where
   fromValue = parseTableFromValue $ do
@@ -2211,7 +2270,7 @@ instance FromValue DecorationSpec where
     offset <- optKeyOf "offset" $ \case
       Integer' _ 0 -> pure (Abs 0)
       Text' l t -> maybe (failAt l (T.unpack ("offset の長さの書き方が不正です: " <> t <> "（0.05zw や -1pt のように書きます）"))) pure (parseSignedDim t)
-      v -> failAt (valueAnn v) "offset は \"0.05zw\" のように文字列で書きます"
+      v -> failAtCause (valueAnn v) WrongType "offset は \"0.05zw\" のように文字列で書きます"
     side <- enumKey "side" ["left", "right"]
     let d = defaultDecoration
     pure (DecorationSpec (fromMaybe (dsWeight d) weight) (fromMaybe (dsOffset d) offset) style dash gap color (fromMaybe "right" side))
@@ -2258,6 +2317,14 @@ data SeparatorDef
   | SeparatorFunction !FilePath !Text
   deriving stock (Eq, Show)
 
+{- | A separator of style.toml (root ADR 0398). Each cause has the code of
+the same cause elsewhere (root ADR 0547): a key the kind cannot take, or
+kind with function, G03144; no kind nor function, or a key the kind
+needs, G03166; a negative space or no line G03143; a function outside the
+root G03003, as when the build finds it; a kind not of the three, an
+align not of the three, a text empty or of more than one line and a
+function that is no .emet G03006.
+-}
 instance FromValue SeparatorDef where
   fromValue v =
     parseTableFromValue
@@ -2275,24 +2342,61 @@ instance FromValue SeparatorDef where
           let b = fromMaybe 0 before
               a = fromMaybe 0 after
               centered = fromMaybe "center" align
-              noVisual = isNothing before && isNothing after && isNothing content && isNothing characterStyleName && isNothing align && isNothing rule
-              noLines = isNothing lines'
-              bad = failTableAt (valueAnn v) "区切りの種類に合わないキーがあります"
+              written =
+                [ ("lines", isJust (lines' :: Maybe Int)),
+                  ("space-before", isJust before),
+                  ("space-after", isJust after),
+                  ("text", isJust content),
+                  ("character-style", isJust (characterStyleName :: Maybe Text)),
+                  ("align", isJust align),
+                  ("rule", isJust rule),
+                  ("function", isJust function),
+                  ("command", isJust command)
+                ]
+              -- the keys written that the kind does not take
+              others allowed = [key | (key, True) <- written, key `notElem` allowed]
+              at = valueAnn v
+              cannotTake name keys = failTableAt at (withCode "G03144" (T.unpack ("区切りの " <> name <> " には " <> T.intercalate "、" keys <> " を書けません")))
+              needs key = failTableAt at (withCode "G03166" (T.unpack ("区切りには " <> key <> " が要ります")))
+              negativeSpace = failTableAt at (withCause OutOfRange "区切りの space-before と space-after は 0 以上の整数です")
+              wrongAlign = failTableAt at "区切りの align は start、center、end のどれかです"
+              spaced = b >= 0 && a >= 0
+              aligned = centered `elem` ["start", "center", "end"]
           case (kind :: Maybe Text, function :: Maybe Text, command :: Maybe Text) of
-            (Nothing, Just path, Just cmd)
-              | noLines && noVisual && not (T.null path) && ".emet" `T.isSuffixOf` path && not (T.null cmd) && either (const False) (not . null) (normalizeRelative (T.unpack path)) -> pure (SeparatorFunction (T.unpack path) cmd)
-            (Just "blank", Nothing, Nothing)
-              | Just n <- lines', n > 0, noVisual -> pure (SeparatorBlank n)
-            (Just "rule", Nothing, Nothing)
-              | noLines && isNothing content && isNothing characterStyleName && b >= 0 && a >= 0 && centered `elem` ["start", "center", "end"] ->
-                  pure (SeparatorRule b a centered (fromMaybe (RuleSpec Nothing defaultRuleWeight Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True) rule))
-            (Just "text", Nothing, Nothing)
-              | Just txt <- content,
-                not (T.null txt),
-                not (T.any (`elem` ['\n', '\r']) txt),
-                noLines && isNothing rule && b >= 0 && a >= 0 && centered `elem` ["start", "center", "end"] ->
-                  pure (SeparatorText b a centered txt characterStyleName)
-            _ -> bad
+            (Nothing, Nothing, _) -> needs "kind か function"
+            (Just _, Just _, _) -> failTableAt at (withCode "G03144" "区切りには kind と function を一緒に書けません")
+            (Nothing, Just path, cmd)
+              | keys@(_ : _) <- others ["function", "command"] -> cannotTake "function" keys
+              | otherwise -> case cmd of
+                  Nothing -> needs "command"
+                  Just c
+                    | not (".emet" `T.isSuffixOf` path) -> failTableAt (keyPosition v "function") (T.unpack ("区切りの function には .emet のパスを書きます: " <> path))
+                    | Left e <- normalizeRelative (T.unpack path) -> failTableAt (keyPosition v "function") (withCode "G03003" (pathErrorMessage e <> ": " <> T.unpack path))
+                    | T.null c -> failTableAt (keyPosition v "command") "区切りの command には関数の名前を書きます"
+                    | otherwise -> pure (SeparatorFunction (T.unpack path) c)
+            (Just name, Nothing, _)
+              | name `notElem` ["blank", "rule", "text"] -> failTableAt (keyPosition v "kind") (T.unpack ("区切りの kind は blank、rule、text のどれかです: " <> name))
+            (Just "blank", Nothing, _)
+              | keys@(_ : _) <- others ["lines"] -> cannotTake "blank" keys
+              | otherwise -> case lines' of
+                  Nothing -> needs "lines"
+                  Just n
+                    | n > 0 -> pure (SeparatorBlank n)
+                    | otherwise -> failTableAt (keyPosition v "lines") (withCause OutOfRange "区切りの lines は 1 以上の整数です")
+            (Just "rule", Nothing, _)
+              | keys@(_ : _) <- others ["space-before", "space-after", "align", "rule"] -> cannotTake "rule" keys
+              | not spaced -> negativeSpace
+              | not aligned -> wrongAlign
+              | otherwise -> pure (SeparatorRule b a centered (fromMaybe (RuleSpec Nothing defaultRuleWeight Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True) rule))
+            (Just _, Nothing, _)
+              | keys@(_ : _) <- others ["space-before", "space-after", "align", "text", "character-style"] -> cannotTake "text" keys
+              | not spaced -> negativeSpace
+              | not aligned -> wrongAlign
+              | otherwise -> case content of
+                  Nothing -> needs "text"
+                  Just txt
+                    | T.null txt || T.any (`elem` ['\n', '\r']) txt -> failTableAt (keyPosition v "text") "区切りの text には空でない一行の文字列を書きます"
+                    | otherwise -> pure (SeparatorText b a centered txt characterStyleName)
       )
       v
 
@@ -2300,6 +2404,7 @@ data Style = Style
   { stPage :: !(Maybe Page),
     stLayoutValues :: !(Map Text (QuantityKind, QuantityValue)),
     stFonts :: !(Map Text FontRole),
+    stFontEmbeddingSelection :: !(Maybe FontEmbeddingSelection),
     -- | the built-in character styles with the user's definitions over them
     stCharStyles :: !(Map Text CharStyleDef),
     -- | the built-in paragraph styles with the user's definitions over them
@@ -2409,13 +2514,15 @@ data Style = Style
     stCode :: !CodeStyle,
     -- | [hidden-folio] (golem-driver ADR 0021)
     stHiddenFolio :: !HiddenFolio,
+    -- | [quotes]: the quotation marks of [q] by primary language, in lower case, outermost first (root ADR 0631)
+    stQuotes :: !(Map Text [Text]),
     -- | [math.macros]: project-wide TeX math macros (root ADR 0639)
     stMathMacros :: !(Map Text Text)
   }
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0
+defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False
 
 defaultStyle :: Style
 defaultStyle =
@@ -2423,6 +2530,7 @@ defaultStyle =
     { stPage = Nothing,
       stLayoutValues = Map.empty,
       stFonts = Map.empty,
+      stFontEmbeddingSelection = Nothing,
       stCharStyles = builtinCharStyles,
       stParaStyles = builtinParaStyles,
       stSeparators = Map.empty,
@@ -2489,6 +2597,7 @@ defaultStyle =
       stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio,
+      stQuotes = Map.empty,
       stMathMacros = Map.empty
     }
 
@@ -2536,15 +2645,15 @@ instance FromValue PageSize where
       (w, h) <- parseTableFromValue ((,) <$> dimKey "width" <*> dimKey "height") v
       case (w, h) of
         (Just w', Just h') -> CustomSize <$> side l w' <*> side l h'
-        _ -> failAt l "判型の width と height はどちらも必須です"
-    _ -> failAt (valueAnn v) "判型の名前か { width = ..., height = ... } を書きます"
+        _ -> failAtCode l "G03152" "判型の width と height はどちらも必須です"
+    _ -> failAtCause (valueAnn v) WrongType "判型の名前か { width = ..., height = ... } を書きます"
     where
       side l = \case
         Abs x
           | x > 0 -> pure x
-          | otherwise -> failAt l "判型の幅と高さは 0 より大きい寸法です"
+          | otherwise -> failAtCode l "G03153" "判型の幅と高さは 0 より大きい寸法です"
         -- the page size does not depend on the size of the type, as the bleed
-        Zw _ -> failAt l "判型には zw を使えません"
+        Zw _ -> failAtCode l "G03153" "判型には zw を使えません"
 
 newtype DimV = DimV Dim
 
@@ -2553,14 +2662,24 @@ instance FromValue DimV where
   fromValue (Text' l t) = case parseDim t of
     Just d -> pure (DimV d)
     Nothing
-      -- the names of aki amounts and percentages are only for aki (docs/adr ADR 0019): G03020
-      | Just _ <- parseAki t -> failAt l (T.unpack (akiError ("アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。寸法は 0.5zw や 2mm のように書きます: " <> t)))
+      -- the names of aki amounts and percentages are only for aki (docs/adr ADR 0019): G03157 (root ADR 0547)
+      | Just _ <- parseAki t -> failAtCode l "G03157" (T.unpack (akiError ("アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。寸法は 0.5zw や 2mm のように書きます: " <> t)))
+      -- a negative dimension where it cannot be negative is out of the range (G03143, root ADR 0547)
+      | isJust (parseSignedDim t) -> failAtCause l OutOfRange ("長さには 0 以上の寸法を書きます: " <> T.unpack t)
       | otherwise -> failAt l ("長さの書き方が不正です: " <> T.unpack t <> "（13Q や 20mm のように書きます）")
-  fromValue v = failAt (valueAnn v) "長さは文字列で書きます"
+  fromValue v = failAtCause (valueAnn v) WrongType "長さは文字列で書きます"
 
 -- | The message of G03020 (docs/adr ADR 0019).
 akiError :: Text -> Text
 akiError why = "アキの量の指定が正しくありません: " <> why
+
+{- | The codes of the causes of aki that have the message of 'akiError' and
+keep their code where an error of aki is otherwise G03020 (root ADR 0547):
+the order of the amounts, the classes, a set of the name of a built-in set
+and an aki name in a dimension.
+-}
+akiCauseCodes :: [Text]
+akiCauseCodes = ["G03154", "G03155", "G03156", "G03157"]
 
 -- | An aki amount of a rule.
 newtype AkiV = AkiV Rational
@@ -2576,7 +2695,7 @@ newtype ClassesV = ClassesV [Text]
 instance FromValue ClassesV where
   fromValue (Text' _ t) = pure (ClassesV [t])
   fromValue v@(List' _ _) = ClassesV <$> fromValue v
-  fromValue v = failAt (valueAnn v) (T.unpack (akiError "クラスは名前の文字列か、その配列で書きます"))
+  fromValue v = failAtCode (valueAnn v) "G03155" (T.unpack (akiError "クラスは名前の文字列か、その配列で書きます"))
 
 instance FromValue AkiRuleDef where
   fromValue = parseTableFromValue $ do
@@ -2587,8 +2706,8 @@ instance FromValue AkiRuleDef where
     mx <- optKeyAt "maximum"
     let n = maybe o (\(_, AkiV x) -> x) mn
         m = maybe o (\(_, AkiV x) -> x) mx
-        -- each error is at the value it asks to fix (golem-project ADR 0008)
-        bad l why = failTableAt l (T.unpack (akiError why))
+        -- each error is at the value it asks to fix (golem-project ADR 0008); a class is G03155, the order G03154 (root ADR 0547)
+        bad l why = failTableAt l (withCode "G03155" (T.unpack (akiError why)))
         known = (`elem` akiClassNames)
     case [c | c <- before, not (known c || c `elem` ["line-start", "paragraph-start"])] of
       (c : _)
@@ -2602,7 +2721,7 @@ instance FromValue AkiRuleDef where
       [] -> pure ()
     when (null before || null after) $ bad (if null before then lb else la) "before と after には一つ以上のクラスを書きます"
     unless (n <= o && o <= m) $
-      bad (if n > o then maybe lo fst mn else maybe lo fst mx) "minimum、optimum、maximum の順に小さくない値を書きます"
+      failTableAt (if n > o then maybe lo fst mn else maybe lo fst mx) (withCode "G03154" (T.unpack (akiError "minimum、optimum、maximum の順に小さくない値を書きます")))
     pure (AkiRuleDef before after n o m)
 
 instance FromValue AkiSetDef where
@@ -2632,16 +2751,19 @@ gridOf layout = parseTableFromValue $ do
   gap <- dimKey "column-gap"
   (top, pos) <- reqKeyOf "position" (positionOf layout)
   case colsAt of
-    Just (l, c) | c > 1 && isNothing gap -> failTableAt l "columns が 2 以上のときは column-gap が要ります"
+    Just (l, c) | c > 1 && isNothing gap -> failTableAt l (withCode "G03144" "columns が 2 以上のときは column-gap が要ります")
     _ -> pure ()
   advance <- optKeyOf "character-advance" $ \v -> do
     d <- case v of
-      Text' l text -> maybe (failAt l "character-advance は寸法で書きます") pure (parseDim text)
-      _ -> failAt (valueAnn v) "character-advance は寸法で書きます"
+      Text' l text
+        | Just d <- parseDim text -> pure d
+        | isJust (parseSignedDim text) -> failAtCause l OutOfRange "character-advance は 0 より大きい寸法です"
+        | otherwise -> failAt l "character-advance は寸法で書きます"
+      _ -> failAtCause (valueAnn v) WrongType "character-advance は寸法で書きます"
     case d of
       Abs x | x > 0 -> pure d
       Zw x | x > 0 -> pure d
-      _ -> failAt (valueAnn v) "character-advance は 0 より大きい寸法です"
+      _ -> failAtCause (valueAnn v) OutOfRange "character-advance は 0 より大きい寸法です"
   pure (Grid fs ch ls lp (if alignment == Just "free" then AlignFree else AlignGrid) cols gap top pos advance)
 
 -- | Validate the mode before constructing an unambiguous physical position.
@@ -2653,19 +2775,19 @@ positionOf layout v = flip parseTableFromValue v $ do
   right <- optKeyOf "right" (\x -> (valueAnn x,) <$> positionDim layout x)
   pos <- case layout of
     SinglePage -> case gutter of
-      Just (l, DimV _) -> failTableAt l "左右固定モードでは gutter を書けません。left または right を使います"
+      Just (l, DimV _) -> failTableAt l (withCode "G03144" "左右固定モードでは gutter を書けません。left または right を使います")
       Nothing -> case (left, right) of
         (Just (_, DimV d), Nothing) -> pure (LeftPosition d)
         (Nothing, Just (_, DimV d)) -> pure (RightPosition d)
-        _ -> failTableAt (valueAnn v) "左右固定モードの position には left または right のちょうど一方を書きます"
+        _ -> failTableAt (valueAnn v) (withCode "G03144" "左右固定モードの position には left または right のちょうど一方を書きます")
     _ -> case left <|> right of
-      Just (l, DimV _) -> failTableAt l "見開きモードでは left と right を書けません。gutter を使います"
+      Just (l, DimV _) -> failTableAt l (withCode "G03144" "見開きモードでは left と right を書けません。gutter を使います")
       Nothing -> case gutter of
         Just (_, DimV d) -> pure (GutterPosition d)
-        Nothing -> failTableAt (valueAnn v) "必須のキーがありません: page.grid.position.gutter"
+        Nothing -> failTableAt (valueAnn v) (withCode "G03166" "必須のキーがありません: page.grid.position.gutter")
   pure (top, pos)
 
--- | Negative physical margins reach the geometric G07001 check.
+-- | Negative physical margins reach the geometric G07156 check (root ADR 0547).
 positionDim :: PageLayout -> Value' l -> Matcher l DimV
 positionDim SinglePage v@(Text' _ text) = maybe (fromValue v) (pure . DimV) (parseSignedDim text)
 positionDim _ v = fromValue v
@@ -2680,7 +2802,7 @@ instance FromValue Page where
           | binding == Just "right" = FacingRight
           | otherwise = FacingLeft
     when (mode == SinglePage && isJust binding) $
-      failTableAt (keyPosition v "binding") "左右固定モードでは binding を書けません"
+      failTableAt (keyPosition v "binding") (withCode "G03144" "左右固定モードでは binding を書けません")
     wm <- enumKey "writing-mode" writingModeValues
     grid <- optKeyOf "grid" (gridOf mode)
     bleed <-
@@ -2704,6 +2826,12 @@ instance FromValue FontRole where
         <*> (fmap T.unpack <$> optKey "latin-license")
         <*> (fromMaybe [] <$> optKey "unicode-fonts")
         <*> optKeyOf "display-name" displayName
+        <*> optKey "ja-embedding"
+        <*> optKey "latin-embedding"
+        <*> pure Nothing
+        <*> pure Nothing
+        <*> (fmap T.unpack <$> optKey "ipa")
+        <*> (fmap T.unpack <$> optKey "ipa-license")
         <*> sha256Key "ja-sha256"
         <*> sha256Key "latin-sha256"
         <*> optKey "ja-version"
@@ -2711,7 +2839,18 @@ instance FromValue FontRole where
     where
       displayName = \case
         Text' _ name | validFontDisplayName name -> pure name
-        v -> failAt (valueAnn v) "display-name には空白以外の文字を含む一行の文字列を書きます。制御文字は使えません"
+        v@Text' {} -> failAt (valueAnn v) displayNameMessage
+        v -> failAtCause (valueAnn v) WrongType displayNameMessage
+      displayNameMessage = "display-name には空白以外の文字を含む一行の文字列を書きます。制御文字は使えません"
+
+instance FromValue FontEmbedding where
+  fromValue = parseTableFromValue $ do
+    allow <- reqKeyOf "allow" $ withValue $ \site targets ->
+      if all (`elem` fontEmbeddingTargets) targets
+        then pure (Set.fromList targets)
+        else failAt site "allow には pdf、html、epub を指定できます"
+    fallback <- fromMaybe Map.empty <$> optKey "fallback"
+    pure (FontEmbedding allow fallback Nothing Map.empty)
 
 -- | Parse a pinned SHA-256 key (64 lowercase hex digits; root ADR 0718).
 sha256Key :: Text -> ParseTable l (Maybe Text)
@@ -2839,7 +2978,7 @@ decorationOrFalse = \case
   Bool' _ False -> pure Nothing
   Bool' _ True -> pure (Just defaultDecoration)
   v@Table' {} -> Just <$> fromValue v
-  v -> failAt (valueAnn v) "下線と打ち消し線には true、false か表を書きます"
+  v -> failAtCause (valueAnn v) WrongType "下線と打ち消し線には true、false か表を書きます"
 
 {- | The key features (docs/adr/0268): an array of the four forms of
 'parseFeature'. Each element that is not one fails at itself, all of them
@@ -2853,7 +2992,7 @@ featuresKey =
       case [inIndex i (failAt l (T.unpack (featureMessage t))) | (i, (l, t)) <- zip [0 ..] read', Nothing <- [parseFeature t]] of
         [] -> pure [Feature tag v SiteNone | (_, t) <- read', Just (tag, v) <- [parseFeature t]]
         bad -> asum bad
-    v -> failAt (valueAnn v) "features には配列を書きます（[\"smcp\", \"-liga\"] のように書きます）"
+    v -> failAtCause (valueAnn v) WrongType "features には配列を書きます（[\"smcp\", \"-liga\"] のように書きます）"
 
 {- | kerning, tracking, proportional-metrics and baseline-shift
 (docs/adr/0020), and punctuation-width (docs/adr/0302). Every error is
@@ -2885,19 +3024,27 @@ paragraphPitchOf :: Value' l -> Matcher l ParagraphPitch
 paragraphPitchOf v = case v of
   Text' _ "auto" -> pure PitchAuto
   Text' l raw -> case parseDim raw of
-    Just d | positivePitchDim d -> pure (PitchDim d)
-    _ -> failAt l ("line-pitch は正の寸法か auto です: " <> T.unpack raw)
-  _ -> failAt (valueAnn v) "line-pitch は正の寸法か auto です"
+    Just d
+      | positivePitchDim d -> pure (PitchDim d)
+      -- a dimension that is not positive is out of the range (G03143, root ADR 0547)
+      | otherwise -> failAtCode l "G03143" (T.unpack ("line-pitch は正の寸法か auto です: " <> raw))
+    Nothing
+      | isJust (parseSignedDim raw) -> failAtCode l "G03143" (T.unpack ("line-pitch は正の寸法か auto です: " <> raw))
+      | otherwise -> failAt l ("line-pitch は正の寸法か auto です: " <> T.unpack raw)
+  _ -> failAtCause (valueAnn v) WrongType "line-pitch は正の寸法か auto です"
 
 paragraphSpacingOf :: Text -> Value' l -> Matcher l ParagraphSpacing
 paragraphSpacingOf key v = case v of
   Integer' l n
     | n >= 0 && n <= toInteger (maxBound :: Int) -> pure (SpacingLines (fromInteger n))
-    | otherwise -> failAt l (T.unpack key <> " は 0 以上です（整数行か寸法）")
+    | otherwise -> failAtCause l OutOfRange (T.unpack key <> " は 0 以上です（整数行か寸法）")
   Text' l raw -> case parseSignedDim raw of
-    Just d | not (negativeDim d) -> pure (SpacingDim d)
-    _ -> failAt l (T.unpack key <> " は 0 以上の整数か寸法です: " <> T.unpack raw)
-  _ -> failAt (valueAnn v) (T.unpack key <> " は 0 以上の整数か寸法です")
+    Just d
+      | not (negativeDim d) -> pure (SpacingDim d)
+      -- a negative space is out of the range (G03143, root ADR 0547)
+      | otherwise -> failAtCause l OutOfRange (T.unpack key <> " は 0 以上の整数か寸法です: " <> T.unpack raw)
+    Nothing -> failAt l (T.unpack key <> " は 0 以上の整数か寸法です: " <> T.unpack raw)
+  _ -> failAtCause (valueAnn v) WrongType (T.unpack key <> " は 0 以上の整数か寸法です")
 
 positivePitchDim :: Dim -> Bool
 positivePitchDim = \case
@@ -2940,9 +3087,9 @@ instance FromValue ParaStyleDef where
     kfl <- optKeyOf "keep-first-lines" (keepCount 1 Nothing)
     kll <- optKeyOf "keep-last-lines" (keepCount 1 Nothing)
     pbk <- enumKey "page-break" paraStartValues
-    -- the line adjustment and the limit of the stretch (docs/adr/0274): a negative limit is G03006, not G02103
+    -- the line adjustment and the limit of the stretch (docs/adr/0274): a negative limit is G03143 (root ADR 0547), not G02103
     ladj <- enumKey "line-adjustment" lineAdjustmentValues
-    slim <- optKeyOf "stretch-limit" (withValue (\l x -> if x < 0 then failAt l ("stretch-limit は 0 以上の整数です（千分率）: " <> show x) else pure x))
+    slim <- optKeyOf "stretch-limit" (withValue (\l x -> if x < 0 then failAtCause l OutOfRange ("stretch-limit は 0 以上の整数です（千分率）: " <> show x) else pure x))
     -- the order of the places of line adjustment (docs/adr/0278)
     sord <- optKeyOf "shrink-order" (adjustOrderOf "shrink-order")
     tord <- optKeyOf "stretch-order" (adjustOrderOf "stretch-order")
@@ -2956,21 +3103,21 @@ instance FromValue ParaStyleDef where
     separator <- optKey "number-title-separator"
     interval <- optKeyOf "line-number-interval" (keepCount 1 Nothing)
     format <- optKeyOf "title-format" titleFormatOf
-    -- a natural number greater than 0; any other value is G03006, a negative one too (root ADR 0465, 0466)
+    -- a natural number greater than 0; 0 and a negative one are G03143 (root ADR 0465, 0466, 0547)
     drop' <- optKeyOf "drop-lines" (positiveCount "drop-lines")
     gap <- dimKey "drop-gap"
     fit <- optKeyOf "fit-characters" (positiveCount "fit-characters")
     pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit kinsoku)
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
-      positiveCount key = withValue $ \l x -> if x < 1 then failAt l (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
+      positiveCount key = withValue $ \l x -> if x < 1 then failAtCause l OutOfRange (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
 
 -- | A natural count within optional bounds (docs/adr/0261).
 keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
 keepCount lo hi v =
   naturalIntOf v >>= \n ->
     if n < lo || maybe False (n >) hi
-      then failAt (valueAnn v) (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
+      then failAtCause (valueAnn v) OutOfRange (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
       else pure (fromIntegral n)
 
 -- | A swatch or false (golem-driver ADR 0029, docs/adr/0271); true is an error.
@@ -3004,17 +3151,17 @@ adjustOrderOf key = \case
     case bad of
       [] -> pure (map (map (snd . snd)) stages)
       _ -> asum bad
-  v -> failAt (valueAnn v) (T.unpack (key <> " には配列を書きます（[\"word-space\", [\"brackets\", \"comma\"]] のように書きます）"))
+  v -> failAtCause (valueAnn v) WrongType (T.unpack (key <> " には配列を書きます（[\"word-space\", [\"brackets\", \"comma\"]] のように書きます）"))
   where
     -- a stage: its names with their places, each marked whether it is in an array of its own
     stageOf = \case
       Text' l t -> pure [(False, (l, t))]
       List' l [] -> failAt l (T.unpack (key <> " の段に空の配列は書けません"))
       List' _ ys -> sequence [inIndex j (nameOf y) | (j, y) <- zip [0 ..] ys]
-      v -> failAt (valueAnn v) (T.unpack (key <> " の要素には名前か名前の配列を書きます"))
+      v -> failAtCause (valueAnn v) WrongType (T.unpack (key <> " の要素には名前か名前の配列を書きます"))
     nameOf = \case
       Text' l t -> pure (True, (l, t))
-      v -> failAt (valueAnn v) (T.unpack (key <> " の段の配列には名前だけを書きます"))
+      v -> failAtCause (valueAnn v) WrongType (T.unpack (key <> " の段の配列には名前だけを書きます"))
 
 {- | The seven keys of a box (docs/adr/0271), of a paragraph style or a
 heading (root ADR 0720): the background (a swatch or false), the padding,
@@ -3054,7 +3201,7 @@ boxSidesOf = \case
     case bad of
       [] -> pure [side | (_, t) <- read', Just side <- [sideOf t]]
       _ -> asum bad
-  v -> failAt (valueAnn v) "border-sides には配列を書きます（[\"start\"] のように書きます）"
+  v -> failAtCause (valueAnn v) WrongType "border-sides には配列を書きます（[\"start\"] のように書きます）"
 
 {- | A dimension that may be negative, read in its key so that an error is
 at the value and names the key (golem-project ADR 0008).
@@ -3090,7 +3237,7 @@ instance FromValue HeadingStyle where
     s <- dimKey "size"
     n <- optKey "number"
     pb <- enumKey "page-break" pageBreakValues
-    ls <- optKeyOf "lines" $ \v -> naturalIntOf v >>= \l -> if l < 1 then failAt (valueAnn v) ("lines は 1 以上の整数です: " <> show l) else pure l
+    ls <- optKeyOf "lines" $ \v -> naturalIntOf v >>= \l -> if l < 1 then failAtCause (valueAnn v) OutOfRange ("lines は 1 以上の整数です: " <> show l) else pure l
     -- retired (golem-driver ADR 0014): G03019
     pickKey
       [ Key "running-head" (\v -> failAt (valueAnn v) "[headings.<l>] の running-head は廃止しました。柱に使う見出しは [masters.<名前>] の running-head の content で指定してください"),
@@ -3166,6 +3313,7 @@ instance FromValue Composition where
     hx <- optKey "hyphenation-exceptions"
     parts <- enumKey "keep-parts" keepPartsValues
     tcy <- optKey "tate-chu-yoko"
+    nk <- enumKey "nested-kagi" nestedKagiValues
     let d = defaultComposition
     pure
       Composition
@@ -3183,7 +3331,8 @@ instance FromValue Composition where
           compNumberUnitPenalty = fromMaybe (compNumberUnitPenalty d) nu,
           compHyphenationExceptions = fromMaybe Map.empty hx,
           compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn,
-          compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy
+          compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy,
+          compNestedKagiShort = maybe (compNestedKagiShort d) (== "short") nk
         }
 
 instance FromValue SidenoteStyle where
@@ -3194,7 +3343,7 @@ instance FromValue SidenoteStyle where
     f <- textAt "font"
     s <- textAt "size"
     case fmap fst f <|> fmap fst s of
-      Just l -> failTableAt l "[sidenotes] の font と size は廃止しました。[paragraph-styles.sidenote] の font と size に書き換えます"
+      Just l -> failTableAt l (withCode "G03145" "[sidenotes] の font と size は廃止しました。[paragraph-styles.sidenote] の font と size に書き換えます")
       Nothing -> pure ()
     m <- enumKey "marker" markerValues
     markerStyle <- optKey "marker-style"
@@ -3272,7 +3421,7 @@ instance FromValue RunningHeadDef where
     o <- optKeyOf "odd" runningContentOf
     let written = T.intercalate ", " [k <> " = " <> t | (k, Just (t, _)) <- [("content", c), ("even", e), ("odd", o)]]
         -- at the value of the key, or at the running head when the key is not written (golem-project ADR 0008)
-        wrong k = liftMatcher (inKey k (failAt (keyPosition v k) (runningContentMessage (if T.null written then "（なし）" else written))))
+        wrong k = liftMatcher (inKey k (failAtCode (keyPosition v k) "G03149" (runningContentMessage (if T.null written then "（なし）" else written))))
     case (c, e, o) of
       (Just (_, x), Nothing, Nothing) -> pure (RunningHeadDef p x x char)
       (Nothing, Just (_, x), Just (_, y)) -> pure (RunningHeadDef p y x char)
@@ -3305,44 +3454,45 @@ instance FromValue FrameDef where
           Nothing -> dimKey key
           Just _ -> signedDimKey key "（2mm や -1zw のように書きます）"
     when (isJust position && written "path") $
-      liftMatcher (inKey "position-anchor" (failAt (keyPosition tableValue "position-anchor") "position-anchor は矩形のフレームにだけ指定します"))
+      liftMatcher (inKey "position-anchor" (failAtCode (keyPosition tableValue "position-anchor") "G03144" "position-anchor は矩形のフレームにだけ指定します"))
     when (isJust position && written "x-from") $
-      liftMatcher (inKey "x-from" (failAt (keyPosition tableValue "x-from") "position-anchor を指定したフレームには x-from を書けません"))
+      liftMatcher (inKey "x-from" (failAtCode (keyPosition tableValue "x-from") "G03144" "position-anchor を指定したフレームには x-from を書けません"))
     x <- dimension "x"
     y <- dimension "y"
     w <- optKeyOf "width" positive
     h <- optKeyOf "height" positive
     unitText <- optKeyOf "unit" $ \case
       Text' l t -> either (\_ -> failAt l ("パスの unit は mm、pt、Q のどれかです: " <> T.unpack t)) pure (pathUnit (Just t))
-      v -> failAt (valueAnn v) "パスの unit は文字列で書きます"
+      v -> failAtCause (valueAnn v) WrongType "パスの unit は文字列で書きます"
     let unit = fromMaybe L.Mm unitText
     path <- optKeyOf "path" $ \case
       Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readStylePath unit t)
-      v -> failAt (valueAnn v) "パスは文字列で書きます"
+      v -> failAtCause (valueAnn v) WrongType "パスは文字列で書きます"
     xFrom <- optKeyOf "x-from" $ \case
       Text' _ "left" -> pure FromLeft
       Text' _ "inside" -> pure FromInside
       Text' _ "outside" -> pure FromOutside
-      v -> failAt (valueAnn v) "x-from は left、inside、outside のどれかです"
+      v -> failWord v "x-from は left、inside、outside のどれかです"
     para <- optKey "paragraph-style"
     wm <- optKeyOf "writing-mode" $ \case
       Text' _ t | t `elem` ["horizontal", "vertical"] -> pure t
-      v -> failAt (valueAnn v) "writing-mode は horizontal か vertical です"
+      v -> failWord v "writing-mode は horizontal か vertical です"
     wrap <- optKeyOf "wrap" $ \case
       Text' _ "none" -> pure FrameWrapNone
       Text' _ "around" -> pure FrameWrapAround
-      v -> failAt (valueAnn v) "wrap は none か around です"
+      v -> failWord v "wrap は none か around です"
     text <- optKey "text"
     lineStyle' <- optKey "line-style"
     image <- optKey "image"
     alt <- optKey "alt"
     fit <- optKeyOf "fit" $ \case
       Text' _ t | Just v <- lookup t frameFitNames -> pure v
-      v -> failAt (valueAnn v) "fit は none、fill-proportionally、fit-proportionally、fit-content、center のどれかです"
+      v -> failWord v "fit は none、fill-proportionally、fit-proportionally、fit-content、center のどれかです"
     anchor <- optKeyOf "fit-anchor" $ \case
       Text' _ t | Just v <- lookup t fitAnchorNames -> pure v
-      v -> failAt (valueAnn v) "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
+      v -> failWord v "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
+    gap <- dimKey "wrap-gap"
+    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor) (fromMaybe (Zw 1) gap))
     where
       written k = case tableValue of
         Table' _ (MkTable entries) -> Map.member k entries
@@ -3350,12 +3500,21 @@ instance FromValue FrameDef where
       positive v = do
         DimV d <- fromValue v
         case d of
-          Abs n | n <= 0 -> failAt (valueAnn v) "フレームの幅と高さは 0 より大きい長さです"
-          Zw r | r <= 0 -> failAt (valueAnn v) "フレームの幅と高さは 0 より大きい長さです"
+          Abs n | n <= 0 -> failAtCause (valueAnn v) OutOfRange "フレームの幅と高さは 0 より大きい長さです"
+          Zw r | r <= 0 -> failAtCause (valueAnn v) OutOfRange "フレームの幅と高さは 0 より大きい長さです"
           _ -> pure d
 
+{- | A value of a key that takes one word of a list: a string not of the
+list is written in a wrong form (G03006), any other value is of a wrong
+type (G03142, root ADR 0547).
+-}
+failWord :: Value' l -> String -> Matcher l a
+failWord v message = case v of
+  Text' l _ -> failAt l message
+  _ -> failAtCause (valueAnn v) WrongType message
+
 {- | A line style (root ADR 0525): weight, color, style, dash and gap as
-in a rule spec, read by 'lineKeys'; any other key is unknown (G03006).
+in a rule spec, read by 'lineKeys'; any other key is unknown (G03136, root ADR 0547).
 -}
 instance FromValue LineStyleDef where
   fromValue = parseTableFromValue $ do
@@ -3365,14 +3524,14 @@ instance FromValue LineStyleDef where
     pure (LineStyleDef w color (lineStyle w styleOf (abs' dashOf) (abs' gapOf)))
 
 {- | A path of [paths] (root ADR 0525): path read in its unit (G03006 when
-it cannot be read), x-from and line-style; a missing path is G03309 in
-the checks of the style.
+it cannot be read, G03142 when it is not a string), x-from and
+line-style; a missing path is G03309 in the checks of the style.
 -}
 instance FromValue PathDef where
   fromValue = parseTableFromValue $ do
     unitText <- optKeyOf "unit" $ \case
       Text' l t -> either (\_ -> failAt l ("パスの unit は mm、pt、Q のどれかです: " <> T.unpack t)) pure (pathUnit (Just t))
-      v -> failAt (valueAnn v) "パスの unit は文字列で書きます"
+      v -> failAtCause (valueAnn v) WrongType "パスの unit は文字列で書きます"
     specs <- fromMaybe Map.empty <$> optKeyOf "anchors" readAnchors
     let unit = fromMaybe L.Mm unitText
         readPath t
@@ -3380,12 +3539,12 @@ instance FromValue PathDef where
           | otherwise = (\(p, nodes) -> applyAnchors unit p nodes specs) <$> parsePathDataAndNodes (L.toSp unit) t
     parsed <- optKeyOf "path" $ \case
       Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readPath t)
-      v -> failAt (valueAnn v) "パスは文字列で書きます"
+      v -> failAtCause (valueAnn v) WrongType "パスは文字列で書きます"
     xFrom <- optKeyOf "x-from" $ \case
       Text' _ "left" -> pure FromLeft
       Text' _ "inside" -> pure FromInside
       Text' _ "outside" -> pure FromOutside
-      v -> failAt (valueAnn v) "x-from は left、inside、outside のどれかです"
+      v -> failWord v "x-from は left、inside、outside のどれかです"
     lineStyle' <- optKey "line-style"
     fill <- optKeyOf "fill" $ withValue $ \l t ->
       maybe (failAt l "パスの fill は gradient:<名前> と書きます") pure (gradientRef t)
@@ -3399,8 +3558,13 @@ instance FromValue GradientStop where
     at <- reqKeyOf "at" $ \v -> case v of
       Integer' _ i | i == 0 || i == 1 -> pure (fromInteger i)
       Double' _ d | d >= 0 && d <= 1, [(r, "")] <- readSigned readFloat (show d) -> pure r
-      _ -> failAt (valueAnn v) "グラデーションの停止点の位置は 0 から 1 までの数で書きます"
+      -- a number outside 0 to 1 is out of the range, anything else of a wrong type (root ADR 0547)
+      Integer' {} -> failAtCause (valueAnn v) OutOfRange stopMessage
+      Double' {} -> failAtCause (valueAnn v) OutOfRange stopMessage
+      _ -> failAtCause (valueAnn v) WrongType stopMessage
     GradientStop . (at,) <$> reqKey "color"
+    where
+      stopMessage = "グラデーションの停止点の位置は 0 から 1 までの数で書きます"
 
 instance FromValue GradientDef where
   fromValue = parseTableFromValue $ do
@@ -3420,15 +3584,18 @@ instance FromValue GradientDef where
         from <- reqKeyOf "from" point
         to <- reqKeyOf "to" $ \v -> do
           target <- point v
+          -- from and to at one point do not go together (G03144, root ADR 0547)
           if from == target
-            then failAt (valueAnn v) "グラデーションの from と to は異なる点を指定します"
+            then failAtCode (valueAnn v) "G03144" "グラデーションの from と to は異なる点を指定します"
             else pure target
         pure (LinearGradient (from, to) stops)
       else do
         center <- reqKeyOf "center" point
         radius <- reqKeyOf "radius" $ withValue $ \l t -> case absolute t of
           Just r | r > 0 -> pure r
-          _ -> failAt l "放射状のグラデーションの radius は正の絶対長さで書きます"
+          -- a radius of 0 or less is out of the range (G03143, root ADR 0547)
+          Just _ -> failAtCause l OutOfRange "放射状のグラデーションの radius は正の絶対長さで書きます"
+          Nothing -> failAt l "放射状のグラデーションの radius は正の絶対長さで書きます"
         pure (RadialGradient center radius stops)
     where
       point = withValue $ \l -> \case
@@ -3442,7 +3609,7 @@ instance FromValue Swatch where
   fromValue = parseTableFromValue $ do
     reqKeyOf "cmyk" $ withValue $ \l cs -> case cs of
       [c, m, y, k] | all (\x -> x >= 0 && x <= 100) cs -> pure (Swatch (c, m, y, k))
-      _ -> failAt l "cmyk は 0 から 100 までの整数四つです"
+      _ -> failAtCode l "G03143" "cmyk は 0 から 100 までの整数四つです"
 
 -- | [numbers]: vertical and ref-page (golem-parser ADR 0011, docs/adr/0118).
 data Numbers = Numbers (Maybe Text) (Maybe Text)
@@ -3457,7 +3624,7 @@ instance FromValue EmphasisV where
   fromValue v =
     failAt
       (valueAnn v)
-      "[emphasis] は廃止しました。strong = \"italic\" は [character-styles.strong] の based-on = \"italic\" に、bold-font は [character-styles.bold] の font に、italic-font は [character-styles.italic] の font に書き換えます"
+      $ withCode "G03145" "[emphasis] は廃止しました。strong = \"italic\" は [character-styles.strong] の based-on = \"italic\" に、bold-font は [character-styles.bold] の font に、italic-font は [character-styles.italic] の font に書き換えます"
 
 -- | Where the notes of the PDF are set (golem-driver ADR 0026).
 data NotesPlacement = PlaceFoot | PlaceChapterEnd
@@ -3576,7 +3743,7 @@ instance FromValue Notes where
       markSize l d = case d of
         Abs n | n > 0 -> pure d
         Zw r | r > 0 && r <= 1 -> pure d
-        _ -> failAt l "[notes] の mark-size は 0 より大きい寸法で、zw では 1 以下です"
+        _ -> failAtCause l OutOfRange "[notes] の mark-size は 0 より大きい寸法で、zw では 1 以下です"
       -- the format of note marks: one number, {n} or {n:<notation>} (golem-driver ADR 0025, docs/adr/0177)
       markFormat l f = either (\why -> failAt l (T.unpack ("[notes] の mark-format が正しくありません（" <> why <> "）: " <> f))) pure (parseMarkFormat f)
       {- the rule before footnotes (golem-driver ADR 0024): length is
@@ -3586,10 +3753,11 @@ instance FromValue Notes where
         case v of
           Table' l (MkTable m)
             | (k : _) <- filter (`Map.member` m) ["start-indent", "end-indent", "keep-in-column"] ->
-                failAt l (T.unpack ("[notes.rule] には " <> k <> " を書けません。段落スタイルと見出しの罫線だけのキーです"))
+                failAtCode l "G03144" (T.unpack ("[notes.rule] には " <> k <> " を書けません。段落スタイルと見出しの罫線だけのキーです"))
           _ -> pure ()
         r <- fromValue v
-        when (isNothing (rsLength r)) $ failAt (valueAnn v) "[notes.rule] には length が要ります"
+        -- a missing item is G03166, a key the rule cannot take G03144 (root ADR 0547)
+        when (isNothing (rsLength r)) $ failAtCode (valueAnn v) "G03166" "[notes.rule] には length が要ります"
         pure $ case (rsSpaceBefore r, rsSpaceAfter r) of
           (Nothing, Nothing) -> r
           (b, a) -> r {rsSpaceBefore = Just (fromMaybe (Abs 0) b), rsSpaceAfter = Just (fromMaybe (Abs 0) a)}
@@ -3601,7 +3769,7 @@ instance FromValue Notes where
         "page" -> NumberPerPage
         _ -> NumberPerChapter
 
--- | [code] (golem-driver ADR 0023): an unknown key or kind is G03006.
+-- | [code] (golem-driver ADR 0023): an unknown key and an unknown kind of [code.colors] are G03136 (root ADR 0547).
 newtype CodeSec = CodeSec CodeStyle
 
 instance FromValue CodeSec where
@@ -3619,7 +3787,7 @@ instance FromValue CodeSec where
       fmap (fromMaybe Map.empty) . optKeyOf "colors" $ \v -> do
         cs <- fromValue v
         case filter (`notElem` codeTokenKinds) (Map.keys cs) of
-          (k : _) -> inKey k (failAt (keyPosition v k) (T.unpack ("[code.colors] に書けない字句の種類です: " <> k <> "。" <> T.intercalate "、" codeTokenKinds <> " を書けます")))
+          (k : _) -> inKey k (failAtCode (keyPosition v k) "G03136" (T.unpack ("[code.colors] に書けない字句の種類です: " <> k <> "。" <> T.intercalate "、" codeTokenKinds <> " を書けます")))
           [] -> pure cs
     pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors))
 
@@ -3681,17 +3849,20 @@ instance FromValue TablesSec where
   fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues <*> optKey "table-style" <*> optKeyOf "keep-first-rows" (keepCount 1 Nothing) <*> optKeyOf "keep-last-rows" (keepCount 1 Nothing))
 
 {- | A rule of a table style (root ADR 0526): false, the name of a line
-style, or the keys of a line style ('LineStyleDef'); true and any other
-value are G03006.
+style, or the keys of a line style ('LineStyleDef'); true is G03006, any
+other value G03142 (root ADR 0547).
 -}
 instance FromValue TableRuleDef where
   fromValue = \case
     Bool' _ False -> pure TableRuleOff
     Text' _ t -> pure (TableRuleNamed t)
     v@Table' {} -> TableRuleLine <$> fromValue v
-    v -> failAt (valueAnn v) "表の罫には、線のスタイルの名前か、線のスタイルの表か、false を書きます"
+    v@Bool' {} -> failAt (valueAnn v) tableRuleMessage
+    v -> failAtCause (valueAnn v) WrongType tableRuleMessage
+    where
+      tableRuleMessage = "表の罫には、線のスタイルの名前か、線のスタイルの表か、false を書きます"
 
--- | A table style (root ADR 0526): its rules by their keys; any other key is unknown (G03006).
+-- | A table style (root ADR 0526): its rules by their keys; any other key is unknown (G03136, root ADR 0547).
 instance FromValue TableStyleDef where
   fromValue = parseTableFromValue (TableStyleDef . Map.fromList . catMaybes <$> traverse (\k -> fmap (k,) <$> optKey k) tableRuleKeys)
 
@@ -3719,7 +3890,7 @@ instance FromValue VerseV where
   fromValue v =
     failAt
       (valueAnn v)
-      "[verse] は廃止しました。indent = I と hang = H は [paragraph-styles.verse] の indent = I + H と first-line-indent = -H に、stanza-gap は [paragraph-styles.verse] の space-between に書き換えます"
+      $ withCode "G03145" "[verse] は廃止しました。indent = I と hang = H は [paragraph-styles.verse] の indent = I + H と first-line-indent = -H に、stanza-gap は [paragraph-styles.verse] の space-between に書き換えます"
 
 {- | [lists] (golem-driver ADR 0013): every error names its key; they are
 G03022 by their path.
@@ -3948,7 +4119,7 @@ instance FromValue SwatchInput where
 cmykOf :: Int -> Value' l -> Matcher l (Int, Int, Int, Int)
 cmykOf limit = withValue $ \l cs -> case cs of
   [c, m, y, k] | all (\x -> x >= 0 && x <= limit) cs -> pure (c, m, y, k)
-  _ -> failAt l ("cmyk は 0 から " <> show limit <> " までの整数四つです")
+  _ -> failAtCause l OutOfRange ("cmyk は 0 から " <> show limit <> " までの整数四つです")
 
 resolvePaint :: Map Text PrintPlate -> SwatchInput -> Either String (Swatch, Maybe PrintPaint)
 resolvePaint plates (SwatchInput process tints stroke fill mode) = do
@@ -3978,7 +4149,7 @@ instance FromValue Style where
             let style = case v of
                   Table' _ (MkTable t) -> maybe v snd (Map.lookup n t)
                   _ -> v
-             in inKey n (inKey k (failAt (keyPosition style k) (T.unpack (captionIndentMessage n k))))
+             in inKey n (inKey k (failAt (keyPosition style k) (withCode "G03144" (T.unpack (captionIndentMessage n k)))))
           [] -> pure styles
     hs <-
       fmap (fromMaybe []) . optKeyOf "headings" $ \v -> do
@@ -3994,7 +4165,7 @@ instance FromValue Style where
         notes@(Notes _ _ _ size _ markStyle _ _ _ _ _ _) <- fromValue v
         -- two values that decide the size of the marks: neither wins (docs/adr/0177)
         case (size, markSizeConflict cstyles markStyle) of
-          (Just _, Just d) -> inKey "mark-size" (failAt (keyPosition v "mark-size") (T.unpack (markSizeConflictMessage markStyle d)))
+          (Just _, Just d) -> inKey "mark-size" (failAtCode (keyPosition v "mark-size") "G03144" (T.unpack (markSizeConflictMessage markStyle d)))
           _ -> pure notes
     -- the endnotes (root ADR 0412)
     endnotes <- fromMaybe defaultEndnotes <$> optKey "endnotes"
@@ -4047,7 +4218,7 @@ instance FromValue Style where
       fmap (fromMaybe Map.empty) . optKeyOf "aki-sets" $ \v -> do
         sets <- fromValue v
         case filter (`elem` builtinAkiSetNames) (Map.keys sets) of
-          (n : _) -> inKey n (failAt (keyPosition v n) (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
+          (n : _) -> inKey n (failAtCode (keyPosition v n) "G03156" (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
           [] -> pure sets
     index <- fmap (\(IndexSec ix) -> ix) <$> optKey "index"
     -- the named sets of columns (root ADR 0717)
@@ -4061,12 +4232,15 @@ instance FromValue Style where
             Table' _ (MkTable t) -> Map.member "enabled" t
             _ -> False
       pure (if not enabledWritten then h {hfEnabled = hfEnabled hiddenDefault} else h)
+    -- the quotation marks of [q] by language (root ADR 0631)
+    quotes <- fromMaybe Map.empty <$> optKeyOf "quotes" quotesTable
     let d = defaultStyle
     pure
       Style
         { stPage = page,
           stLayoutValues = Map.empty,
           stFonts = fonts,
+          stFontEmbeddingSelection = Nothing,
           stCharStyles = markSizeOver nms nmst (Map.unionWith overChar cstyles builtinCharStyles),
           stParaStyles = Map.unionWith overPara pstyles builtinParaStyles,
           stSeparators = separators,
@@ -4133,13 +4307,41 @@ instance FromValue Style where
           stBibliography = bibliography,
           stCode = code,
           stHiddenFolio = hidden,
+          stQuotes = quotes,
           stMathMacros = mathMacros
         }
     where
       -- the levels 1 to 6 (docs/adr/0188)
       headingLevel v (k, h) = case T.unpack k of
         [c] | c >= '1', c <= '6' -> pure (fromEnum c - fromEnum '0', h)
-        _ -> inKey k (failAt (keyPosition v k) ("見出しの段は 1 から 6 のどれかです: " <> T.unpack k))
+        -- a level out of 1 to 6 is out of the range (G03143, root ADR 0547)
+        _ -> inKey k (failAtCause (keyPosition v k) OutOfRange ("見出しの段は 1 から 6 のどれかです: " <> T.unpack k))
+
+{- | [quotes] (root ADR 0631): a table whose keys are primary language
+tags and whose values are non-empty arrays of strings of two graphemes,
+the opening and the closing mark; anything else is G03164 at the value.
+The keys are kept in lower case; keys that differ only in case are G03165
+(root ADR 0634, quotesCaseClashes of "Golem.Project.Style.Checks").
+-}
+quotesTable :: Value' l -> Matcher l (Map Text [Text])
+quotesTable v = case v of
+  Table' _ (MkTable t) -> Map.fromList <$> traverse entry (Map.toList t)
+  _ -> bad (valueAnn v) "[quotes] は言語のタグをキーにした表で書きます"
+  where
+    bad l why = failAtCode l "G03164" (T.unpack why)
+    entry (k, (kl, x)) = inKey k $ do
+      unless (isLanguageTag k && not (T.any (== '-') k)) $
+        bad kl ("[quotes] のキーは ja や fr のような主言語のタグで書きます: " <> k)
+      marks <- case x of
+        List' l [] -> bad l ("[quotes] の " <> k <> " に空の配列は書けません")
+        List' _ ys -> traverse (mark k) ys
+        _ -> bad (valueAnn x) ("[quotes] の " <> k <> " は引用符の文字列の配列で書きます")
+      pure (T.toLower k, marks)
+    mark k = \case
+      Text' l s
+        | length (graphemeClusters s) == 2 -> pure s
+        | otherwise -> bad l ("[quotes] の " <> k <> " の引用符は開きと閉じの二つの字で書きます: " <> s)
+      y -> bad (valueAnn y) ("[quotes] の " <> k <> " は引用符の文字列の配列で書きます")
 
 negativeDim :: Dim -> Bool
 negativeDim = \case

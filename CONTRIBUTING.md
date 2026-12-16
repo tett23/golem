@@ -206,13 +206,13 @@ golem-test-support と golem-doc-gen は、テストだけが使うパッケー�
 一覧の行の列が三つでないとき、根拠の ADR のファイルが一つでも無いとき、組を検査が報告しない（もう使われているか、名前かファイルが無い）ときは、検査がその行を標準エラーに書いて失敗する。
 古い行を一覧に残さないためである。
 
-ゴールデンのファイルは手で作らず、`--accept` で書き出す（手順は [README.md](./README.md) の Development の節）。
+golden のファイルは手で作らず、`--accept` で書き出す（手順は [README.md](./README.md) の Development の節）。
 書き出したファイルの差分を読み、意図した出力であることを確かめてからコミットする。
-CI はテストに `TASTY_NO_CREATE=true` を付けるので、ゴールデンのファイルを消したり名前を変え間違えたりすると失敗する。
+CI はテストに `TASTY_NO_CREATE=true` を付けるので、golden のファイルを消したり名前を変え間違えたりすると失敗する。
 PDF の見た目を意図して変えたときは、`scripts/visual/run.sh --accept` で見た目の回帰テストの参照（`scripts/visual/pages/`）を書き直し、同じプルリクエストに入れる（[docs/adr/0094](./docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 参照の差分が、どのページの見た目が変わったかの記録になる。
 機能を組み合わせた二冊の fixture（`examples/driver/complex-vertical` と `complex-horizontal`）は、一つの変更で多くのページが変わりやすい（[docs/adr/0175](./docs/adr/0175-complex-typesetting-fixture.md)）。
-二冊の参照（`scripts/visual/pages/complex-vertical.txt` と `complex-horizontal.txt`）か出力のゴールデン（`pdf-complex-*.txt` と `epub-complex-*.txt`）を書き直すプルリクエストは、説明に、変わったページと、変わった理由（どの機能の変更か）を書く。
+二冊の参照（`scripts/visual/pages/complex-vertical.txt` と `complex-horizontal.txt`）か出力の golden（`pdf-complex-*.txt` と `epub-complex-*.txt`）を書き直すプルリクエストは、説明に、変わったページと、変わった理由（どの機能の変更か）を書く。
 レビューでは、CI の要約と成果物 `visual-diff` にある、変わったページの前後の画像と差分の画像を見る（[docs/adr/0096](./docs/adr/0096-before-and-after-images-of-changed-pages.md)）。
 
 改ページの規則は、小さな入力のすべてで不変条件として確かめる（[docs/adr/0204](./docs/adr/0204-pagination-invariants-by-exhaustive-small-inputs.md)）。
@@ -301,7 +301,7 @@ SHA-256 は取ったアーカイブから自分で計算し、shem の release �
 違うページがあれば、shem のリリースノートの「変更」を引き、そのページの前後の画像（成果物 `visual-diff`）を見てから参照を受け入れる。
 版上げが Golem の入力（固定した版の名前を書いた開発者のマニュアルの本文など）を変えたために変わったページの参照は、版上げの種類によらず直してよい。
 直してよいのは、古い版と新しい版で同じ SHA-256 になるページに限る。
-Golem の PDF の Writer が新しい演算子や資源を書く変更は、先に shem を直してリリースし、固定した版を上げてから入れる。
+Golem の PDF の Writer が新しい演算子やリソースを書く変更は、先に shem を直してリリースし、固定した版を上げてから入れる。
 shem は読めない PDF に出会うと、画像を書かずに失敗するからである。
 `cabal.project.freeze` で固定した依存のバージョンを変えるときも、変更の理由をプルリクエストに書く。
 リリースノートを書く Claude Code のバージョンは、`mise.toml` の `"npm:@anthropic-ai/claude-code"` に正確な値で固定してある（[docs/adr/0044](./docs/adr/0044-release-workflow-hardening.md)）。
@@ -343,7 +343,7 @@ README は、そのどれかが変わったときに、同じプルリクエス�
 仕様書から ADR を参照するときは、ADR のファイルへのリンクを付ける。
 新しい用語を導入したら、[docs/glossary.md](./docs/glossary.md) にも加える。
 
-[docs/diagnostics.md](./docs/diagnostics.md) を変えたら、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs` もコミットする。
+[docs/diagnostics/](./docs/diagnostics/diagnostics.md) の文書を変えたら、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs` もコミットする。
 golem-driver は、この生成したモジュールで文書を埋め込む（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 生成し直すのを忘れると、golem-driver のテストと CI の `build` ジョブが失敗する。
 
@@ -364,9 +364,9 @@ ADR を実装して使い手から見える振る舞いが変わるときは同�
 
 ビルドやテストが `docs/` の下の文書を読むようにしたときは、その文書を `scripts/ci/needs-build.sh` の一覧に加える。
 一覧にない文書は docs だけの変更として扱われ、変えてもビルドが走らない。
-コードの中では、文書のパスを一つの文字列（`"../../docs/diagnostics.md"` のような形）で書く。
+コードの中では、文書のパスを一つの文字列（`"../../docs/diagnostics/01.md"` のような形）で書く。
 CI の `changes` ジョブは、そうした文字列を拾って一覧と照らし合わせる（[docs/adr/0021](./docs/adr/0021-docs-workflow-and-ci-gate.md)）。
-パスを `"docs" </> "diagnostics.md"` のように組み立てるときは、その行に `-- docs-refs: docs/diagnostics.md` の注釈で読む文書を書く。
+パスを `"docs" </> "diagnostics" </> "01.md"` のように組み立てるときは、その行に `-- docs-refs: docs/diagnostics/01.md` の注釈で読む文書を書く。
 `"docs"` という文字列を含む行に注釈がないと、同じジョブ（`scripts/ci/docs-refs.sh`）が失敗する（[docs/adr/0069](./docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md)）。
 
 すべてのパッケージは、網羅していない `case` と関数の定義を `-Werror=incomplete-patterns` でエラーにする（[docs/adr/0027](./docs/adr/0027-exhaustive-command-dispatch-by-types.md)）。
@@ -438,7 +438,7 @@ aarch64 の GHC の threaded のランタイムには、.emet を構文解析す
 外来語の区切りのような、並列でない中黒は使ってよい。
 
 用語は [docs/manual-policy.md](./docs/manual-policy.md) の規則に従う。
-開発者のマニュアルの規則（「診断」ではなく diagnostic、「資産」ではなくアセット、「機械」ではなくマシンか計算機、「お知らせ」ではなく notice と info）と、二つのマニュアルに共通する規則（「書体」と「フォント」の使い分け、version は「版」ではなくバージョン、public domain は「公有」ではなくパブリックドメイン）は、`docs/` の仕様書、README、CONTRIBUTING、新しい ADR にも当てはめる。
+開発者のマニュアルの規則（「診断」ではなく diagnostic、「資産」ではなくアセット、「機械」ではなくマシンか計算機、「お知らせ」ではなく notice と info）と、二つのマニュアルに共通する規則（「書体」と「フォント」の使い分け、version は「版」ではなくバージョン、public domain は「公有」ではなくパブリックドメイン、「資源」ではなくリソース、「燃料」ではなく fuel、「試料」ではなく fixture、「ゴールデン」ではなく golden）は、`docs/` の仕様書、README、CONTRIBUTING、新しい ADR にも当てはめる。
 コミット済みの ADR は変えられないので、古い用語のまま残す。
 
 文字と行で判定できる規則は、textlint で検査する（[docs/adr/0036](./docs/adr/0036-textlint-for-documents.md)）。

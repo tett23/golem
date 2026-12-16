@@ -133,7 +133,7 @@ G02133 は評価で出すので、プレーンテキストだけを組むビル�
 ### 仕様書とマニュアル
 
 [docs/specifications.md](../specifications.md) の「図版」の節の、回り込ませない図版の大きさの規則に `width` を加え、[markup.md](../markup.md) の「図版」の節に `width` の書き方（`%` を含む）と G02133 を書く。
-[docs/diagnostics.md](../diagnostics.md) に G02133 を加え、G07022 と G07039 の説明を改める。
+[docs/diagnostics.md](../diagnostics/diagnostics.md) に G02133 を加え、G07022 と G07039 の説明を改める。
 [golem-driver ADR 0034](../golem-driver/adr/0034-fit-figures-to-column.md) のステータスの行に、「図版の大きさ」の手順 1 をこの ADR が改めたことを書く。
 [docs/roadmap.md](../roadmap.md) の項目を外し、v2 の「図版とキャプションの拡張」から「回り込ませない図版の幅の指定」を外す。
 

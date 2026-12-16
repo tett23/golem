@@ -19,7 +19,7 @@
 | 意味論 IR | なし | minor のバージョンで変えること。IR はプラグインの ABI なので、変えるときは ABI の手順に従う |
 | プラグインの ABI と CBOR | ABI を変えるのは、予告した後の minor のバージョンに限る。予告では、どこがどう変わるかを開発者に示す。patch のバージョンは ABI を変えない。`golem inspect --as cbor` のバイト列も ABI の CBOR である | 予告した後の minor のバージョンで、ABI のバージョンを上げること。そのとき、古い ABI のプラグインは読み込めなくなる |
 | JSON の diagnostics（`--format json`） | キーと値の型。重大度の値は `error`、`warning`、`notice`、`info` の四つに限る | キーを足すこと（読む側は知らないキーを読み飛ばす）。`message` の文言 |
-| diagnostic のコード（`G` で始まるもの） | 使用中のコードの意味。1.x のあいだ、コードを廃止せず、分けず、重大度をエラーの側へ上げない | コードを足すこと。重大度を下げること。[docs/diagnostics.md](diagnostics.md) と `golem explain` の文言 |
+| diagnostic のコード（`G` で始まるもの） | 使用中のコードの意味。1.x のあいだ、コードを廃止せず、分けず、重大度をエラーの側へ上げない | コードを足すこと。重大度を下げること。[docs/diagnostics/](diagnostics/diagnostics.md) の文書と `golem explain` の文言 |
 | 関数の言語 Emet | なし。1.x のあいだ、実験的な機能とする | すべて（範囲は「約束しないもの」の節） |
 | LSP | なし | すべて |
 | エディタ向けの構文の定義 | なし | すべて |
@@ -55,7 +55,7 @@ Golem は、壊れた出力を黙って作るより止めるほうを選ぶ（�
 
 記法と設定のキーを廃止するときは、次の順に進める。
 
-1. 廃止を決める ADR で、廃止予定の notice のコードを決める。メッセージと [docs/diagnostics.md](diagnostics.md) の書き方は、docs/diagnostics.md の「廃止予定の手順」のとおりとする。
+1. 廃止を決める ADR で、廃止予定の notice のコードを決める。メッセージと `docs/diagnostics/` の節の書き方は、[docs/diagnostics/diagnostics.md](diagnostics/diagnostics.md#廃止予定の手順) の「廃止予定の手順」のとおりとする。
 2. 1.0.0 の後は、その notice を minor のバージョンで出し始めることで、廃止を予告する。予告した書き方は、1.x のあいだ受け付け続け、出力も変えない。リリースノートの「変更」の項と、この文書の「廃止予定の書き方」の一覧に挙げる。
 3. 次の major のバージョンで、ADR を作ってその書き方をエラーにする。エラーには新しいコードを割り当て、notice のコードは状態を「廃止」にする。`silence-notices` にそのコードを書いたプロジェクトは G03024 になるので、リリースノートに、その行を消すよう書く。
 4. 1.0.0 より前は、手順の 2 の「minor のバージョン」を「プレリリースを含むリリース」と読み替える。notice を少なくとも一つのリリースで出した後なら、次のリリースでエラーにしてよい。
@@ -112,7 +112,7 @@ LSP とエディタ向けの構文の定義は、エディタで書く人にと�
 1.0.0 のプレリリース（`v1.0.0-rc1` など）は `v1.0.0` より前に数える。
 
 - **ABI のバージョン**：CI の `changes` ジョブの `scripts/ci/abi-version.sh` は、直前のリリースが `v1.0.0` 以降のとき、次のことを確かめる。HEAD の `VERSION` が patch（下の「patch の判定」）なら、ABI のバージョンが直前のリリースと同じであり、HEAD から辿れる patch の基準のリリースがあること。patch でなく、`VERSION` の `X` が直前のリリースと同じなら、ABI のバージョンが直前のリリースと違うとき、直前のリリースのこの文書に、HEAD の ABI のバージョンの見出し（`### ABI のバージョン 9` の形）があること。どの場合も、1.0.0 より前の規則（ABI を変えたら一つ上げる）も確かめる（[ADR 0212](adr/0212-patch-release-check-on-the-inputs-of-the-previous-release.md)）。
-- **diagnostic のコード**：CI の `changes` ジョブの `scripts/ci/diagnostic-codes.sh` は、直前のリリースが `v1.0.0` 以降で、HEAD の `VERSION` の `X` が同じとき、直前のリリースの [docs/diagnostics.md](diagnostics.md) と今のものを比べる。直前のリリースで使用中の `G` のコードが、今も使用中であり、重大度がエラーの側へ上がっていないことを確かめる。`E` のコード（Emet）は比べない。重大度は docs/diagnostics.md の重大度の欄の値で比べ、上がる向きは「情報」（info）、「お知らせ」（notice）、「警告」、「dev では警告、prod ではエラー」、「エラー」の順とする。プリフライトの設定によるコードは、組み込みの `print` の既定の値で比べ、off を info より下に置く。
+- **diagnostic のコード**：CI の `changes` ジョブの `scripts/ci/diagnostic-codes.sh` は、直前のリリースが `v1.0.0` 以降で、HEAD の `VERSION` の `X` が同じとき、直前のリリースの [docs/diagnostics/](diagnostics/diagnostics.md) の文書と今のものを比べる。直前のリリースで使用中の `G` のコードが、今も使用中であり、重大度がエラーの側へ上がっていないことを確かめる。`E` のコード（Emet）は比べない。重大度は `docs/diagnostics/` の文書の重大度の欄の値で比べ、上がる向きは「情報」（info）、「お知らせ」（notice）、「警告」、「dev では警告、prod ではエラー」、「エラー」の順とする。プリフライトの設定によるコードは、組み込みの `print` の既定の値で比べ、off を info より下に置く。
 - **patch の判定**：バージョン `X.Y.Z` は、`X` が 1 以上で `Z` が 1 以上のとき、そのときに限り patch である。プレリリースの部分は見ないので、`v1.0.1-rc1` も patch である。patch の基準のリリースは、作るタグ（`abi-version.sh` では HEAD）から辿れる `v` で始まるタグのうち、プレリリースでなく、`X.Y` が同じで、作るタグとは別のものの最も新しいものである。patch なのに基準のリリースがない（`v1.0.1` の前に `v1.0.0` のタグがない）ときは、タグの誤りとして検査は失敗する。`scripts/release/check-patch.sh` と `scripts/ci/abi-version.sh` は、この同じ規則を書く（[ADR 0212](adr/0212-patch-release-check-on-the-inputs-of-the-previous-release.md)）。
 - **patch のリリース**：リリースのワークフローの `version` ジョブの `scripts/release/check-patch.sh` は、作るタグが patch かを決め、patch なら基準のリリースのタグを `patch` ジョブに渡す。`patch` ジョブの `scripts/release/check-patch-output.sh` は、基準のリリースの木を取り出し、その木の `scripts/visual/build.sh` と `scripts/visual/check.sh` を作るタグの `golem` で走らせて、基準のリリースの見た目の回帰テストの参照 `scripts/visual/pages/` と比べる。基準のリリースに決定性の検査の出力のハッシュの一覧 `scripts/determinism/hashes.txt`（[ADR 0173](adr/0173-rc4-refactoring.md)）があれば、その木の `scripts/determinism.sh` も作るタグの `golem` で走らせ、PDF のファイルの行を除いて一覧と同じであることを確かめる。入力は基準のリリースのものなので、patch の前にマニュアルや fixture の原稿を直しても、検査の結果は変わらない。patch でなければ、何も比べない（[ADR 0212](adr/0212-patch-release-check-on-the-inputs-of-the-previous-release.md)）。
 

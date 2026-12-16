@@ -138,6 +138,7 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
     inlineTexts :: InlineF r -> [(SrcSpan, Text)]
     inlineTexts = \case
       Text sp text -> [(sp, text)]
+      QuoteMark sp _ text -> [(sp, text)]
       Tcy sp _ -> [(sp, "")]
       Number sp _ _ -> [(sp, "")]
       Ref sp _ _ -> [(sp, "")]
@@ -147,10 +148,12 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
       Kenten _ _ xs -> concatMap inlineTexts xs
       Color _ _ xs -> concatMap inlineTexts xs
       CharStyle _ _ xs -> concatMap inlineTexts xs
-      VariationGlyph sp base _ -> [(sp, T.singleton base)]
+      VariationGlyph sp base _ _ -> [(sp, T.singleton base)]
       DirectCid sp _ _ _ text -> [(sp, text)]
-      OpenTypeFeatures _ _ xs -> concatMap inlineTexts xs
+      OpenTypeFeatures _ _ _ xs -> concatMap inlineTexts xs
       FontAxes _ _ _ xs -> concatMap inlineTexts xs
+      FontFallback _ _ xs -> concatMap inlineTexts xs
+      Outlined _ xs -> concatMap inlineTexts xs
       Lang _ _ xs -> concatMap inlineTexts xs
       Link _ _ xs -> concatMap inlineTexts xs
       Resolved _ _ _ xs -> concatMap inlineTexts xs

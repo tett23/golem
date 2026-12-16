@@ -110,7 +110,7 @@ golem-typeset のライブラリは golem-eval に依存せず、依存の向き
 ### 文書
 
 - [docs/specifications.md](../specifications.md) は直さない。柱が `[vars]` を示す振る舞いは変わらず、仕様書は `PdfInput` を書いていない（2026-11-07 に `rg` で確かめた）。
-- [docs/diagnostics.md](../diagnostics.md) の G03111 と G03112 の「段階とモジュール」（`Golem.Driver.ProjectVars`）も直さない。二つを出すのは、golem-driver に残る `projectVarDiagnostics` である。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G03111 と G03112 の「段階とモジュール」（`Golem.Driver.ProjectVars`）も直さない。二つを出すのは、golem-driver に残る `projectVarDiagnostics` である。
 
 ## 実装しないこと
 

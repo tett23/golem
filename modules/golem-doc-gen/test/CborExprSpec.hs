@@ -12,7 +12,7 @@ import Codec.CBOR.Term (Term (..), decodeTerm)
 import Data.ByteString.Lazy qualified as BL
 import Golem.Doc.Cbor
 import Golem.Doc.IR
-import Golem.DocGen (genExpr)
+import Golem.DocGen (genCallWithKeywords, genExpr)
 import Golem.Parser.AST qualified as AST
 import Golem.Syntax.Span
 import Hedgehog
@@ -45,7 +45,11 @@ tests =
         e <- forAll genExpr
         let t = wireExpr e
         annotateShow t
-        assert (isExpr t)
+        assert (isExpr t),
+      testProperty "root ADR 0613 I13, root ADR 0618 I1: a call with keyword arguments survives the round trip, with its spans, and has the shape of the CDDL" $ withTests 300 $ property $ do
+        e <- forAll genCallWithKeywords
+        decodeInlines (encodeInlines (deferred e)) === Right (deferred e)
+        assert (isExpr (wireExpr e))
     ]
 
 -- ------------------------------------------------------------------ the CDDL, transcribed
@@ -91,7 +95,7 @@ isBool = \case
 
 {- | expr = [0, span, int64] / [2, span, tstr] / [3, span, bool]
 / [4, span] / [5, span, [* expr]] / [6, span, [* [tstr, expr]]] / [7, span, [+ tstr]]
-/ [8, span, tstr, [* expr]] / [9, span, expr] / [10, span, 0..11, expr, expr] / [11, span]
+/ [8, span, tstr, [* expr], [* [span, tstr, expr]]] / [9, span, expr] / [10, span, 0..11, expr, expr] / [11, span]
 / [12, span, uint64] / [13, span, rational]; the host writes no [1, span, float]
 -}
 isExpr :: Term -> Bool
@@ -104,7 +108,7 @@ isExpr = \case
     (5, [TList xs]) -> all isExpr xs
     (6, [TList kvs]) -> all isEntry kvs
     (7, [TList ns@(_ : _)]) -> all isTstr ns
-    (8, [f, TList xs]) -> isTstr f && all isExpr xs
+    (8, [f, TList xs, TList kws]) -> isTstr f && all isExpr xs && all isKeyword kws
     (9, [x]) -> isExpr x
     (10, [op, a, b]) -> isInt op && termInteger op >= 0 && termInteger op <= 11 && isExpr a && isExpr b
     (11, []) -> True
@@ -116,4 +120,8 @@ isExpr = \case
   where
     isEntry = \case
       TList [k, v] -> isTstr k && isExpr v
+      _ -> False
+    -- root ADR 0618
+    isKeyword = \case
+      TList [s', k, v] -> isSpan s' && isTstr k && isExpr v
       _ -> False

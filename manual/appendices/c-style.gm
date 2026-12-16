@@ -115,14 +115,17 @@ TrueType の輪郭の可変フォント（[code: .ttf]）は、[code: instance] 
 |:---|:---|
 | [code: ja] | 和文のフォントのファイルです。 |
 | [code: latin] | 欧文のフォントのファイルです。 |
+| [code: ipa] | 国際音声記号（IPA）の語のフォントのファイルです。IPA の字を一つ以上含む、空白のない欧文と IPA の字の連なりを、語の中の欧文の字も含めてこのフォントで組みます。書かなければ [code: latin]、[code: latin] もなければ [code: ja] のフォントで組みます。HTML と EPUB では、IPA の語を [code: class="ipa"] の要素で囲みます。埋め込みの許可のキーはなく、同じファイルを [code: ja] か [code: latin] に書いた役割の許可があればそれに従います。 |
 | [code: display-name] | [code: font] の補完候補に添える表示名です。空白以外の文字を含む一行の文字列を書きます。制御文字は使えません。既定は役割名です。 |
 | [code: unicode-fonts] | PDF で特定の文字や文字種を別のフォントで組む設定の配列です。各要素の [code: match] に一つ以上の条件を、[code: font] にフォントの相対パスを書きます。任意で [code: sha256] と [code: version] を添えられます。最初に一致する要素が優先されます。 |
 | [code: ja-sha256] | [code: ja] のフォントのファイルの SHA-256 を 64 桁の小文字の 16 進数で固定します。読み込むときに一致しなければエラー（G08021）になります。 |
 | [code: latin-sha256] | [code: latin] のフォントのファイルの SHA-256 を 64 桁の小文字の 16 進数で固定します。扱いは [code: ja-sha256] と同じです。 |
 | [code: ja-version] | [code: ja] のフォントの版の名前を書く文字列です。不足時の診断に載ります。 |
 | [code: latin-version] | [code: latin] のフォントの版の名前を書く文字列です。不足時の診断に載ります。 |
-| [code: ja-license] | [code: ja] のフォントのライセンスの文書のファイルです。[code: fonts = "embed"] の HTML と EPUB が、フォントと一緒に [code: fonts/] に写します。同梱するフォントにこのキーを書かないと G03282、書いたファイルがないと G03283 になります。[code: --profile dev] では警告で、その文書なしで書き、[code: --profile prod] ではエラーで、その出力を書きません。別のフォルダにある同じ名前で中身の違うファイルとぶつかると、エラー（G03284）になります。拡張子が [code: .md] の文書は、EPUB の中で Markdown（[code: text/markdown]）、ほかは平文（[code: text/plain]）として扱います（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
+| [code: ja-license] | [code: ja] のフォントのライセンスの文書のファイルです。[code: fonts = "embed"] の HTML と EPUB が、フォントと一緒に [code: fonts/] に写します。同梱するフォントにこのキーを書かないと G03282、書いたファイルがないと G03283 になります。プロファイルによらずエラーになり、その出力を書きません。別のフォルダにある同じ名前で中身の違うファイルとぶつかると、エラー（G03284）になります。拡張子が [code: .md] の文書は、EPUB の中で Markdown（[code: text/markdown]）、ほかは平文（[code: text/plain]）として扱います（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: latin-license] | [code: latin] のフォントのライセンスの文書のファイルです。扱いは [code: ja-license] と同じです。 |
+| [code: ipa-license] | [code: ipa] のフォントのライセンスの文書のファイルです。扱いは [code: ja-license] と同じです。 |
+| [code: ja-embedding]、[code: latin-embedding] | 対応するフォントを埋め込める出力先を [code: allow] に並べます。元のフォントを埋め込めない場合、[code: fallback.pdf]、[code: fallback.html]、[code: fallback.epub] に書いた役割を順に試します（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: generic-family] | HTML と EPUB で使う総称の書体です。[code: "serif"]（明朝の系統）、[code: "sans-serif"]（ゴシックの系統）、[code: "monospace"]（等幅）のどれかです。ほかの値はエラー（G03281）になります。PDF は使いません（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: features] | OpenType の機能の名前の配列です。たとえば [code: \["palt"\]] で、和文の仮名などを詰めて組みます。PDF では、[code: punctuation-proportional] が [code: true] でなければ、括弧類、句読点、中点類には [code: palt] と [code: vpal] を当てません。省くと、フォントの標準の機能だけを使います[note: OpenType の機能のタグの一覧。[code: https://learn.microsoft.com/en-us/typography/opentype/spec/featurelist]]。 |
 | [code: punctuation-proportional] | 真偽値です。[code: true] にすると、PDF で括弧類、句読点、中点類にも、[code: features] や [code: proportional-metrics] で指定した [code: palt]（縦組みでは [code: vpal]）を当てます。当てた約物には、Golem が全角の字形の機能（[code: fwid]）を足しません。これだけでは機能を足しません。[code: kerning = "japanese-equal-width"] の文字は全角の送りのままです。既定は [code: false] です。 |
@@ -232,7 +235,7 @@ TrueType の輪郭の可変フォント（[code: .ttf]）は、[code: instance] 
 [code: rule.length] の [code: zw] は版面の文字の大きさを一字とし、長さを省くと段の行長いっぱいに引きます。
 関数は原稿の見た目を自由に生成でき、空の結果や複数のブロックも返せます。
 
-次の設定では、[code: ---] を三行のアキにし、[code: @separator scene] を約物と前後一行のアキにします。
+次の設定では、[code: ---] を三行のアキにし、[code: @separator :scene] を約物と前後一行のアキにします。
 
 ```toml
 [separators.default]
@@ -313,7 +316,7 @@ space-after = 1
 [code: \[paragraph-styles.body\]] に書くと、本の全体の既定になります。
 [code: aki-set]、[code: line-adjustment]、[code: stretch-limit]、[code: shrink-order]、[code: stretch-order] は [code: body] から引き継ぐので、[code: body] に書けば本の全体が変わります。
 キャプション、傍注、表のセル、目次の項目は、それぞれの段落スタイルの値で組み、注の本文とリストは [code: body] の値で組みます。
-[code: line-adjustment]、[code: stretch-limit]、[code: shrink-order]、[code: stretch-order] は [code: code] には書けません（G03006）。
+[code: line-adjustment]、[code: stretch-limit]、[code: shrink-order]、[code: stretch-order] は [code: code] には書けません（G03144）。
 [code: body] で書かなければ、組み込みのセット [code: gyomatsu-yakumono-hankaku] になります。
 
 [code: rule-before] と [code: rule-after] の表には、[code: \[notes.rule\]] と同じキー（[code: weight]、[code: space-before]、[code: space-after]、[code: color]、[code: style]、[code: dash]、[code: gap]）と、次のキーを書けます。
@@ -332,13 +335,14 @@ space-after = 1
 脚注の区切り線（[code: \[notes.rule\]]）とは違い、0 にはなりません。
 間隔は [code: mm]、[code: pt]、[code: Q]、[code: H]、[code: in]、[code: zw] のどれでも書けます。
 間隔の [code: zw] は、PDF でも HTML と EPUB でも、版面の文字の大きさ（[code: \[page.grid\]] の [code: font-size]）を一字とします。
-罫線が仕上がりの線か段間の半分を超えると、版面を計算できないエラー（G07001）です。
-[code: true] を書いたとき、[code: caption]、[code: sidenote]、[code: table]、[code: code] に書いたとき、[code: @style-def] に書いたときはエラー（G03006）です。
+罫線が仕上がりの線か段間の半分を超えると、版面を計算できないエラー（G07159）です。
+[code: true] を書いたときはエラー（G03006）、[code: caption]、[code: sidenote]、[code: table]、[code: code] に書いたときはエラー（G03144）です。
+[code: @style-def] には罫線の表を書けず、[code: solid] などの語を書くとエラー（G03142）です。
 罫線を持つ段落が一ページ（一段）に入らないときは、お知らせ（G07046）を出し、前と後の罫線を省いて分けて組みます。
 
 [code: background] か [code: border] を持つ段落スタイルの段落を囲みます（「[ref-title paragraph-boxes]」、[ref-page paragraph-boxes] ページ）。
 囲みの七つのキーは、[code: caption]、[code: sidenote]、[code: table]、[code: toc-1] から [code: toc-6] には書けません。
-囲みのある段落スタイルに罫線を書いたときと、表にない値を書いたときはエラー（G03006）です。
+囲みのある段落スタイルに罫線を書いたときはエラー（G03144）、表にない値を書いたときはエラー（G03006）です。
 
 [code: regex-styles] の組は、[code: pattern]（正規表現）と [code: style]（文字スタイルの名前）を持ちます。
 組には、一致した文字を収める箱の [code: box]（[code: "fit"] か [code: "tcy"]）と、その幅の字数の [code: box-width] も書けます。
@@ -358,7 +362,7 @@ space-after = 1
 - [code: table]：表のセルです。[code: caption] と同じく、字下げは 0 です。既定では本文と同じ書体と大きさで組みます。本文より小さい文字の表にするなら、ここに [code: size] を書きます。
 
 [code: table] には、0 でない [code: indent]、[code: first-line-indent]、[code: end-indent] を書けません。
-書くとエラー（G03006）です。
+書くとエラー（G03144）です。
 0 を書いたときは、組んだ結果が変わらないことを知らせるお知らせ（G03100）を出します。
 キャプションと傍注の本文と表のセルに適用されるのは、[code: font]、[code: size]、[code: regex-styles] と、PDF では [code: aki-set]、[code: kinsoku-set] と文字の送りの五つのキーです。
 キャプションと傍注の本文には、[code: caption] と [code: sidenote] の字下げ、[code: space-between]、[code: line-breaks] も適用されます。
@@ -384,7 +388,7 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 
 コードブロックは、行と上下の余白を収める行数を占め、その中の中央に組みます。
 後の本文は、行の格子からずれません。
-ファイルの先頭の [code: @style-def paragraph code] にも、同じキーだけを書けます。
+ファイルの先頭の [code: @style-def paragraph :code] にも、同じキーだけを書けます。
 
 @nonumber
 ## [code: \[headings.階層\]]
@@ -431,6 +435,7 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: kinsoku] | [code: "strict"] | 禁則の強さです。[code: "loose"] にすると、小書きの仮名と長音記号の行頭を許します。 |
 | [code: kinsoku-set] | なし | 禁則に足し引きする字の集合の名前です。[code: \[kinsoku-sets.名前\]] で定義したものか、集合を使わない [code: "none"] を書きます。 |
 | [code: hanging-punctuation] | [code: false] | [code: true] にすると、行末の句読点のぶら下げを許します。囲みを持つ段落ではぶら下げません。 |
+| [code: nested-kagi] | [code: "normal"] | [code: "short"] にすると、PDF で入れ子のかぎ括弧を小かぎ（画の短い字形）で組みます。Adobe-Japan1-4 以降の CID キーのフォントが必要で、小かぎを持たないフォントでは普通の字形で組み、G08138 を出します。 |
 | [code: kenten] | [code: "sesame"] | 圏点の形の既定です。値は [code: \[kenten: ...\]] の [code: shape] と同じです（付録A）。 |
 | [code: pretolerance] | [code: 100] | 欧文の段落を、ハイフンを入れずに行に分けるときの、語間の伸び縮みの許容度です。 |
 | [code: tolerance] | [code: 200] | ハイフンを入れて行に分けるときの許容度です。 |
@@ -505,7 +510,7 @@ HTML、EPUB、プレーンテキストには線を出しません。
 
 | キー | 既定 | 意味 |
 |:---|:---|:---|
-| [code: length] | なし（必須） | 線の長さです。[code: zw] は版面の文字の大きさを一字とします。一行の長さ（段組みでは一段の長さ）より長いとエラー（G07001）です。 |
+| [code: length] | なし（必須） | 線の長さです。[code: zw] は版面の文字の大きさを一字とします。一行の長さ（段組みでは一段の長さ）より長いとエラー（G07158）です。 |
 | [code: weight] | [code: "0.3pt"] | 線の太さです。[code: zw] では書けません。 |
 | [code: space-before] | なし | 本文の最後の行の字面の下端から線までの、少なくとも空ける間隔です。 |
 | [code: space-after] | なし | 線から脚注の一行目の字面の上端までの間隔です。 |
@@ -518,8 +523,9 @@ HTML、EPUB、プレーンテキストには線を出しません。
 段落スタイルと見出しの罫線では、0 ではなく、書いたほうと同じ値になります。
 どちらも書かなければ、本文と脚注のあいだの一行の中央に線を引きます。
 間隔を書くと、本文と脚注のあいだの行の数が、間隔と線の太さが収まるまで増えます。
-[code: length] がないとき、値が 0 以下か負のとき、未知のキーを書いたときはエラー（G03006）です。
-[code: style] に表にない値を書いたとき、[code: dash] と [code: gap] を [code: zw] で書いたとき、0 以下のとき、その線の種類に書けないときもエラー（G03006）です。
+[code: length] がないときはエラー（G03166）、値が 0 以下か負のときはエラー（G03143）、未知のキーを書いたときはエラー（G03136）です。
+[code: style] に表にない値を書いたとき、[code: dash] と [code: gap] を [code: zw] で書いたときはエラー（G03006）です。
+[code: dash] と [code: gap] が 0 以下のときはエラー（G03143）、その線の種類に書けないときはエラー（G03144）です。
 [code: color] のスウォッチが [code: \[color.swatches\]] にないときはエラー（G03013）です。
 
 | [code: style] | 形 | [code: gap] の既定 |
@@ -612,6 +618,9 @@ RGB の三つの成分が同じ画素も、白黒の濃淡として扱います�
 HTML と EPUB ではスウォッチの CMYK を RGB に換算し、色を変えた JPEG は PNG として書きます。
 元のファイルは変更しません。
 変換できない画像には G08113 を出し、その図版を使う出力を作りません。
+壊れた PNG や JPEG のファイル、インターレースの PNG、読めない SVG は、PDF でも HTML と EPUB でも、[code: color] によらず G08010 になります。
+大きさのない SVG は G08137、Golem が扱わないものを持つ SVG は G08011 です。
+どれも G08113 と同じく、その図版を使う出力を作りません。
 JPEG の色変換は、8-bit の Huffman 符号化による baseline、extended sequential、progressive の DCT 方式を扱います。
 12-bit、lossless、arithmetic coding などの非対応方式を指定すると、G08113 のエラーになります。
 [code: color] を省くと、この復号方式の制限は適用しません。
@@ -702,7 +711,7 @@ string = "code-st"
 [code: \[code.colors\]] を書かなければ、コードを色分けせず、本文の文字の色で組みます。
 墨一色で刷る本で、色を消す設定を書かずに済むようにするためです。
 色の名前は [code: \[color.swatches\]] で付けたものを書き、ないとエラー（G03013）になります。
-一覧にないキーと字句の種類は、エラー（G03006）になります。
+一覧にない字句の種類と、一覧にないキーはエラー（G03136）になります。
 
 @nonumber
 ## [code: \[toc\]]
@@ -776,6 +785,28 @@ HTML と EPUB には適用されません。
 数字の列が版面か傍注の領域に重なると、エラー（G07050）になります。
 どちらの検査も、数字の列の幅を、上の優先順位で決めた文字サイズと同じとして測ります。
 実際の数字の幅より広く測るので、余白がぎりぎりの設定では、重ならない数字でもエラーになることがあります。
+
+@nonumber
+## [code: \[quotes\]]
+
+インラインのコマンド [code: \[q\]] が引数なしで置く引用符を、言語ごとに決めます。
+PDF、HTML、EPUB、プレーンテキストのどれにも適用されます。
+キーは [code: ja] や [code: fr] のような言語のタグで、[code: ja-JP] の [code: -JP] のような、[code: -] から後ろ（地域や用字）を付けずに書きます。
+値は、開きと閉じの二つの字の文字列を、外側の深さから順に並べた配列です。
+
+```
+[quotes]
+ja = ["「」", "『』"]
+fr = ["«»", "“”"]
+```
+
+書かない言語は、日本語なら「」、『』、ほかの言語なら “”、‘’ を使います。
+入れ子が配列より深ければ、配列の初めに戻ります。
+入れ子の深さは、外側にある [code: \[q\]] の数です。
+[code: \[note: …\]] の注の中の [code: \[q\]] は、注の外にある [code: \[q\]] も数えるので、日本語の本では、[code: \[q: a\[note: \[q: b\]\]\]] の注の中は『b』になります。
+原稿に直に書いた「」や『』は [code: \[q\]] ではないので数えず、日本語の本では、[code: 「彼は\[q: 海\]と言った」] は「彼は「海」と言った」になります。
+空の配列、二つの字でない文字列、[code: -] を含むキーなどはエラー（G03164）になります。
+[code: ja] と [code: JA] のように、大文字と小文字だけが違うキーを二つ以上書いても、エラー（G03165）になります。
 
 @nonumber
 ## [code: \[lists\]]

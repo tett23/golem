@@ -57,13 +57,13 @@ visibleSeparatorTests =
       pdf <- miniPdf fakeProvider True style "前。\n---\n後。\n" []
       content <- BS.concat <$> inflateAll pdf
       length (rulesIn content) @?= 1,
-    testCase "root ADR 0398 A5: oversized text reports G07134 and rule length G03006" $ do
+    testCase "root ADR 0398 A5, root ADR 0547 I2, I3: oversized text reports G07134 and rule length G03143" $ do
       let textStyle = horizontalStyle <> TE.encodeUtf8 "\n[separators.default]\nkind = \"text\"\ntext = \"あいうえおかきくけこさしすせそ\"\n"
           ruleStyle = horizontalStyle <> "\n[separators.default]\nkind = \"rule\"\n[separators.default.rule]\nlength = \"1000zw\"\n"
       (textCodes, _) <- buildMini fakeProvider True textStyle "---\n後。\n" []
       (ruleCodes, _) <- buildMini fakeProvider True ruleStyle "---\n後。\n" []
       assertBool "text too long" (DiagnosticCode "G07134" `elem` textCodes)
-      assertBool "rule length is a style error" (DiagnosticCode "G03006" `elem` ruleCodes)
+      assertBool "rule length is a value out of its range" (DiagnosticCode "G03143" `elem` ruleCodes && DiagnosticCode "G03006" `notElem` ruleCodes)
   ]
     <> [ testCase ("root ADR 0398 I4: rule is centered inside its occupied line in " <> T.unpack mode <> " " <> T.unpack direction) $ do
            let fitting = if direction == "vertical" then replaceIn "lines = 30" "lines = 12" horizontalStyle else horizontalStyle
@@ -128,14 +128,14 @@ visibleSeparatorTests =
     <> [ testCase ("root ADR 0398 I7: a separator hold over a need-lines that no column fits with the hold stays together in " <> T.unpack mode <> " with " <> show need <> " lines needed") $ do
            (_, layout) <- layoutOk (heldStyle mode lines' "") ("lead\n---\n@need-lines " <> T.pack (show need) <> "\n後。\n") []
            -- only the need-lines written is reported, at its position
-           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07037", "区切りからの 1 行と合わせると、@need-lines " <> T.pack (show need) <> " は段の行数 " <> T.pack (show lines') <> " を超えます", 9)]
+           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07160", "区切りからの 1 行と合わせると、@need-lines " <> T.pack (show need) <> " は段の行数 " <> T.pack (show lines') <> " を超えます", 9)]
            map (map ((/ 15) . fromSp Pt . fst) . poSlots) (plPages layout) @?= [[0], [0, 1]]
        | mode <- ["grid", "free"],
          (lines', need) <- [(2, 2 :: Int), (3, 5)]
        ]
     <> [ testCase ("root ADR 0398 I7: a separator hold over a need-lines that the hold leaves no room for stays in its empty column in " <> T.unpack mode <> " with " <> show before <> " lines of the hold before it") $ do
            (_, layout) <- layoutOk (heldStyle mode lines' "" <> TE.encodeUtf8 ("space-after = " <> T.pack (show (before - 1)) <> "\n")) "---\n@need-lines 2\n後。\n" []
-           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07037", "区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines 2 は段の行数 " <> T.pack (show lines') <> " を超えます", 4)]
+           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07160", "区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines 2 は段の行数 " <> T.pack (show lines') <> " を超えます", 4)]
            map (map ((/ 15) . fromSp Pt . fst) . poSlots) (plPages layout) @?= [[0, fromIntegral before]]
        | mode <- ["grid", "free"],
          (lines', before) <- [(2, 1 :: Int), (3, 2)]

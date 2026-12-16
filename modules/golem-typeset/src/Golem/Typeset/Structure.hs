@@ -73,6 +73,9 @@ structureTree fe units figureAttrs tocNumber =
       NodeElem (RoleLang l) ns -> P.KidElem ((P.structElem P.SSpan [toKid (site, m) | m <- ns]) {P.seLang = Just l})
       -- a range with a line of its own: a Span with its TextDecorationType (docs/adr/0270)
       NodeElem RoleUnderline ns -> P.KidElem (decorated "Underline" [toKid (site, m) | m <- ns])
+      NodeElem RoleHide ns -> P.KidElem (hideFigure [toKid (site, m) | m <- ns])
+      -- a unit with a reading: a Span with it as its /Alt (root ADR 0602)
+      NodeElem (RoleAlt alt) ns -> P.KidElem ((P.structElem P.SSpan [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
       NodeElem RoleStrikethrough ns -> P.KidElem (decorated "LineThrough" [toKid (site, m) | m <- ns])
       NodeElem (RoleFormula alt) ns -> P.KidElem ((P.structElem P.SFormula [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
       NodeElem role ns -> P.KidElem (P.structElem (roleType role) [toKid (site, m) | m <- ns])
@@ -105,6 +108,8 @@ structureTree fe units figureAttrs tocNumber =
       RoleLang _ -> P.SSpan
       RoleUnderline -> P.SSpan
       RoleStrikethrough -> P.SSpan
+      RoleHide -> P.SFigure
+      RoleAlt _ -> P.SSpan
       RoleFormula _ -> P.SFormula
     decorated kind kids = (P.structElem P.SSpan kids) {P.seAttrs = [P.Attribute "Layout" [("TextDecorationType", P.OName kind)]]}
     -- a Note: the mark (Lbl), then the body (P)
@@ -157,6 +162,7 @@ structureTree fe units figureAttrs tocNumber =
       UTable tbl -> [NKid (P.KidElem (tableElem i u tbl))]
       UCode _ code -> [NKid (P.KidElem (codeElem i u code))]
       UFigure fig -> [NKid (P.KidElem (figureElem i u fig))]
+      UHide {} -> [NKid (P.KidElem (hideFigure [P.KidLeaf (P.LeafId (figureSite i <> [0]))]))]
       _ -> []
     headingType = \case
       1 -> P.SH1
@@ -293,3 +299,6 @@ numberNotes = snd . go 1
     kid n = \case
       P.KidElem c -> P.KidElem <$> go n c
       k -> (n, k)
+
+hideFigure :: [P.StructKid] -> P.StructElem
+hideFigure kids = (P.structElem P.SFigure kids) {P.seAlt = Just "黒塗り"}

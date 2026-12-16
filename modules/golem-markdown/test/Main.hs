@@ -1,17 +1,414 @@
 module Main (main) where
 
 import Control.Monad (unless)
+import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding (decodeUtf8, encodeUtf8)
+import Golem.Assemble
+import Golem.Doc.IR
+import Golem.Markdown
+import Golem.Markdown.Import (convertMarkdown, importMarkdown)
 import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
-import Golem.Markdown.Tree (DestinationSpan (..), Inline (..))
+import Golem.Markdown.Tree (DestinationSpan (..))
+import Golem.Markdown.Tree qualified as P
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..))
+import Golem.Syntax.Span
+import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import Hedgehog
+import Hedgehog.Gen qualified as Gen
+import Hedgehog.Range qualified as Range
+import Html (renderHtml)
+import SpecExamples
+import Test.Tasty
+import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (testProperty)
 
 main :: IO ()
 main = do
-  check
+  enterPackageDirectory
+  checkDestinations
+  commonMark <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/spec.txt"
+  gfm <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/gfm-extensions.txt"
+  defaultMain (tests commonMark gfm)
+
+config :: MarkdownConfig
+config = MarkdownConfig "ja" False False Map.empty (maybe "" T.unpack . figureFileSource . figSource)
+
+-- | A book of files at the paths, each of its blocks at offsets 0, 1, ...
+bookOf :: [(FilePath, [BlockBody])] -> (FileTable, Book)
+bookOf files =
+  let (ft, docs) = foldl add (emptyFileTable, []) files
+      add (t, ds) (path, bodies) =
+        let (fid, t') = registerFile path t
+         in (t', ds <> [Document fid [Block (mkSpan fid i (i + 1)) Nothing Nothing b | (i, b) <- zip [0 ..] bodies]])
+   in ( ft,
+        Book
+          { bookDocs = docs,
+            bookHeadings = Map.empty,
+            bookFigures = Map.empty,
+            bookListings = Map.empty,
+            bookTables = Map.empty,
+            bookToc = [],
+            bookTocDepth = Nothing,
+            bookIndexes = [],
+            bookBibliographies = [],
+            bookBibliographyEntries = Map.empty,
+            bookBibliographyLabels = Map.empty,
+            bookBibliographyHangingIndent = Nothing,
+            bookCitationPieces = Map.empty,
+            bookNoteCitationPieces = Map.empty,
+            bookCiteMarks = Map.empty,
+            bookLabels = Map.empty,
+            bookReferenced = Set.empty,
+            bookChapterOf = [],
+            bookChannels = [],
+            bookChannelDecls = Map.empty,
+            bookTitleSeparators = Map.empty,
+            bookTitleFormats = Map.empty,
+            bookImages = Map.empty,
+            bookDrawings = Map.empty,
+            bookSeparators = Map.empty,
+            bookTheoremNameStyles = Map.empty
+          }
+      )
+
+render :: [(FilePath, [BlockBody])] -> [(FilePath, Text)]
+render files = let (ft, book) = bookOf files in renderMarkdown config ft book
+
+-- | The Markdown of one file of the blocks.
+one :: [BlockBody] -> Text
+one bodies = case render [("a.gm", bodies)] of
+  [(_, t)] -> t
+  other -> error ("not one file: " <> show other)
+
+sp :: SrcSpan
+sp = mkSpan (FileId 0) 0 1
+
+txt :: Text -> Inline
+txt = Text sp
+
+para :: [Inline] -> BlockBody
+para = Paragraph Nothing
+
+-- | The characters of the boundary table (root ADR 0606).
+boundaryChars :: String
+boundaryChars = "*_[<`\\|"
+
+-- | Starts of a line that are blocks in Markdown (root ADR 0606).
+lineStarts :: [Text]
+lineStarts = ["#", "# ", "-", "- ", "1.", "1. ", "1)", ">", "+ ", "* ", "=", "===", "---", "    ", "\t", "```", "~~~", "| a |", "<div>", "[^1]: ", "2. "]
+
+genText :: Gen Text
+genText = do
+  start <- Gen.element ("" : lineStarts)
+  xs <- Gen.list (Range.linear 0 20) genChar
+  mixed <- Gen.shuffle (xs <> boundaryChars)
+  end <- Gen.element ["", " ", "  ", "\\", "#", " #"]
+  pure (start <> T.pack mixed <> end)
+  where
+    genChar =
+      Gen.frequency
+        [ (4, Gen.element ("\\`*_{}[]()<>#+-.!|~&=:;'\"^/0123456789 \t" :: String)),
+          (3, Gen.alphaNum),
+          (2, Gen.element ("あ漢字ルビ　「」、。（）" :: String)),
+          (1, Gen.filter (\c -> c >= ' ' && c /= '\DEL') Gen.unicode)
+        ]
+
+-- | A code line: text without a line break.
+genCode :: Gen Text
+genCode = do
+  xs <- Gen.list (Range.linear 0 12) (Gen.element ("`~ \tab*_<>\\|#-" :: String))
+  fence <- Gen.element ["", "```", "````", "~~~"]
+  pure (fence <> T.pack xs)
+
+-- | The blocks with every offset at 0, to compare the shape of a tree.
+unpos :: [P.Block] -> [P.Block]
+unpos = map block
+  where
+    block = \case
+      P.Paragraph _ is -> P.Paragraph 0 (map inl is)
+      P.Heading _ n is -> P.Heading 0 n (map inl is)
+      P.ThematicBreak _ -> P.ThematicBreak 0
+      P.CodeBlock _ info ls -> P.CodeBlock 0 info [(0, l) | (_, l) <- ls]
+      P.HtmlBlock _ ls -> P.HtmlBlock 0 [(0, l) | (_, l) <- ls]
+      P.BlockQuote _ bs -> P.BlockQuote 0 (map block bs)
+      P.List _ k t items -> P.List 0 k t [P.Item 0 task (map block bs) | P.Item _ task bs <- items]
+      P.Table _ as h rs -> P.Table 0 as (map (map inl) h) (map (map (map inl)) rs)
+      P.FootnoteDef _ l bs -> P.FootnoteDef 0 l (map block bs)
+    inl = \case
+      P.Emph is -> P.Emph (map inl is)
+      P.Strong is -> P.Strong (map inl is)
+      P.Strikethrough _ is -> P.Strikethrough 0 (map inl is)
+      P.Link u t is -> P.Link u t (map inl is)
+      P.Image _ u t is -> P.Image 0 u t (map inl is)
+      P.RawHtml _ t -> P.RawHtml 0 t
+      P.FootnoteRef _ l -> P.FootnoteRef 0 l
+      i -> i
+
+-- | The text of inlines that are all text.
+plainOf :: [P.Inline] -> Maybe Text
+plainOf = fmap T.concat . traverse (\case P.Str t -> Just t; _ -> Nothing)
+
+paragraphText :: [P.Block] -> Maybe Text
+paragraphText = \case
+  [P.Paragraph _ is] -> plainOf is
+  _ -> Nothing
+
+codeOf :: [P.Block] -> Maybe (Maybe Text, [Text])
+codeOf = \case
+  [P.CodeBlock _ info ls] -> Just (info, map snd ls)
+  _ -> Nothing
+
+-- | The Golem source of Markdown text and the codes of its diagnostics.
+convert :: Text -> (Text, [Text])
+convert md = let (out, ds) = convertMarkdown (FileId 0) md in (out, codesOf ds)
+
+codesOf :: [Diagnostic] -> [Text]
+codesOf ds = [c | Diagnostic {diagCode = DiagnosticCode c} <- ds]
+
+-- | Lines of Markdown: block starts and the characters that are syntax.
+genMarkdown :: Gen Text
+genMarkdown = T.unlines <$> Gen.list (Range.linear 0 12) line
+  where
+    line = do
+      start <- Gen.element ["", "", "# ", "## ", "- ", "+ ", "* ", "1. ", "3) ", "> ", "> > ", "    ", "  ", "```", "````", "~~~", "---", "===", "| a | b |", "| --- | :-: |", "[^1]: ", "[^2]: ", "<div>", "- [ ] ", "- [x] "]
+      xs <- Gen.list (Range.linear 0 16) piece
+      pure (start <> T.concat xs)
+    piece =
+      Gen.frequency
+        [ (6, T.singleton <$> Gen.element ("*_`~[]()<>!\\#+-.|&;:%\"' \tabc" :: String)),
+          (3, T.singleton <$> Gen.element ("あ漢字ルビ「」、。" :: String)),
+          (2, Gen.element ["**a**", "*b*", "`c`", "~~d~~", "[e](f)", "![g](h.png)", "<i>", "&amp;", "&#x41;", "[^1]", "[^2]", "<https://example.com>", "www.example.com", "<ruby>親<rt>おや</rt></ruby>", "  ", "%%"])
+        ]
+
+{- | The inputs of the boundary table of root ADR 0607: the Markdown, the
+Golem source, and the codes of the diagnostics.
+-}
+boundaries :: [(String, Text, Text, [Text])]
+boundaries =
+  [ ("an empty input", "", "", []),
+    ("one paragraph", "本文\n", "本文\n", []),
+    ("a soft break between Latin letters", "a\nb\n", "a b\n", []),
+    ("a soft break between kana", "あ\nい\n", "あい\n", []),
+    ("an escaped number sign", "\\# a\n", "\\# a\n", []),
+    ("strong emphasis with [ ] \\ %% |", "**a[b]c\\\\d%%e|f**\n", "[strong: a\\[b\\]c\\\\d\\%%e\\|f]\n", []),
+    ("a line of --- that is not a setext underline", "\\---\n", "\\---\n", []),
+    ("a line of --- after a hard break", "a\\\n\\---\n", "a\\\n\\---\n", []),
+    ("two paragraphs and a code block in an item", "- a\n\n  b\n\n  ```\n  c\n  ```\n", "- a\n\n  b\n\n  ```\n  c\n  ```\n", []),
+    ("an ordered list from 3", "3. a\n4. b\n", "@number 3\n+ a\n+ b\n", []),
+    ("a line of ``` in a block of ````", "````\n```\nx\n````\n", "```\n ```\nx\n```\n", ["G10007"]),
+    ("two strikethroughs", "~~a~~ ~~b~~\n", "a b\n", ["G10002", "G10002"]),
+    ("a footnote with two references", "a[^1] b[^1]\n\n[^1]: n\n", "a[note fn-1] b\n\n@note fn-1\n  n\n", ["G10010"]),
+    ("a footnote that is not referenced", "a\n\n[^1]: n\n", "a\n", ["G10009"]),
+    ("ruby with rp", "<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>\n", "[ruby かんじ: 漢字]\n", [])
+  ]
+
+-- | Elements that are changed or dropped, with the codes they give.
+changed :: [(String, Text, [Text])]
+changed =
+  [ ("an image in a paragraph", "a ![b](c.png)\n", ["G10003"]),
+    ("two inline HTML tags", "a <b>c</b>\n", ["G10004", "G10004"]),
+    ("an HTML block", "<div>\na\n</div>\n", ["G10004"]),
+    ("a heading in a quote", "> # h\n", ["G10005"]),
+    ("a nested quote", "> > a\n", ["G10006"]),
+    ("a heading in a footnote", "a[^1]\n\n[^1]: n\n\n    # h\n", ["G10008"]),
+    ("two lines of ``` in one code block", "````\n```\n```\n````\n", ["G10007", "G10007"]),
+    ("two unreferenced footnotes", "a\n\n[^1]: n\n[^2]: m\n", ["G10009", "G10009"]),
+    ("three references to one footnote", "a[^1][^1][^1]\n\n[^1]: n\n", ["G10010", "G10010"]),
+    ("an image alone in a quote", "> ![a](b.png)\n", ["G10003"]),
+    ("an image alone in a footnote", "a[^1]\n\n[^1]: ![x](y.png)\n", ["G10003"])
+  ]
+
+-- | Elements that are kept, with no diagnostics.
+kept :: [(String, Text)]
+kept =
+  [ ("headings", "# a\n\nb\n=\n"),
+    ("emphasis, strong emphasis and code", "*a* **b** `c`\n"),
+    ("links and autolinks", "[a](https://example.com/ \"t\") <https://example.com> www.example.com\n"),
+    ("a lone image", "![a](b.png)\n"),
+    ("lists and tasks", "- a\n- [ ] b\n\n1. c\n2. [x] d\n"),
+    ("a table", "| a | b |\n| :- | -: |\n| c | d |\n"),
+    ("code blocks", "```hs\nx\n```\n\n    y\n"),
+    ("a thematic break and a quote", "---\n\n> a\n"),
+    ("a footnote", "a[^1]\n\n[^1]: n\n"),
+    ("entities", "&amp; &#x41; &copy;\n")
+  ]
+
+specTest :: Text -> Example -> TestTree
+specTest file ex =
+  testCase ("root ADR 0607 I4: " <> T.unpack file <> " example " <> show (exNumber ex) <> " (" <> T.unpack (exSection ex) <> ")") $
+    renderHtml (parseMarkdown (exMarkdown ex)) @?= expected
+  where
+    expected
+      | file == "spec.txt", Just html <- lookup (exNumber ex) withExtensions = html
+      | otherwise = exHtml ex
+
+{- | The CommonMark examples that the extended autolinks of GFM change: the
+HTML of cmark-gfm with the autolink extension, in place of that of the
+CommonMark specification.
+-}
+withExtensions :: [(Int, Text)]
+withExtensions =
+  [ (602, "<p>&lt;<a href=\"https://foo.bar/baz\">https://foo.bar/baz</a> bim&gt;</p>\n"),
+    (606, "<p>&lt;<a href=\"mailto:foo+@bar.example.com\">foo+@bar.example.com</a>&gt;</p>\n"),
+    (608, "<p>&lt; <a href=\"https://foo.bar\">https://foo.bar</a> &gt;</p>\n"),
+    (611, "<p><a href=\"https://example.com\">https://example.com</a></p>\n"),
+    (612, "<p><a href=\"mailto:foo@bar.example.com\">foo@bar.example.com</a></p>\n")
+  ]
+
+-- | The blocks with every list tight, for a reader that does not tell them apart.
+tightened :: [P.Block] -> [P.Block]
+tightened = map block
+  where
+    block = \case
+      P.List o k _ items -> P.List o k True [P.Item io t (tightened bs) | P.Item io t bs <- items]
+      P.BlockQuote o bs -> P.BlockQuote o (tightened bs)
+      b -> b
+
+tests :: [Example] -> [Example] -> TestTree
+tests commonMark gfm =
+  testGroup
+    "golem-markdown"
+    [ testCase "root ADR 0606 I2: the files of a book of 0, 1 and 2 files" $ do
+        map fst (render []) @?= []
+        map fst (render [("a.gm", [])]) @?= ["a.md"]
+        map fst (render [("a.gm", []), ("chapters/02.gm", [])]) @?= ["a.md", "chapters/02.md"],
+      testCase "root ADR 0606 I2: an empty source file is an empty Markdown file" $
+        render [("a.gm", [])] @?= [("a.md", "")],
+      testCase "root ADR 0606 I2, I4: one paragraph is its line and a newline" $ do
+        one [para [txt "本文"]] @?= "本文\n"
+        unpos (parseMarkdown (one [para [txt "本文"]])) @?= [P.Paragraph 0 [P.Str "本文"]],
+      testCase "root ADR 0606 I3, I4: a paragraph that starts as a block stays a paragraph" $
+        mapM_
+          (\t -> paragraphText (parseMarkdown (one [para [txt t]])) @?= Just t)
+          ["# 見出し", "- 項目", "1. 項目", "> 引用", "1) 項目", "===", "    字下げ", "| a | b |", "```", "* * *"],
+      testProperty "root ADR 0606 I3, I4: text read back as a paragraph, a heading, an item and a cell is the same text" $ property $ do
+        t <- forAll genText
+        paragraphText (parseMarkdown (one [para [txt t]])) === Just t
+        case parseMarkdown (one [Heading 1 noHeadingAttrs [txt t]]) of
+          [P.Heading _ 1 is] -> plainOf is === Just t
+          other -> annotateShow other >> failure
+        case parseMarkdown (one [BulletList [ListItem Nothing [Block sp Nothing Nothing (para [txt t])]]]) of
+          [P.List _ (P.Bullet _) _ [P.Item _ Nothing [P.Paragraph _ is]]] -> plainOf is === Just t
+          other -> annotateShow other >> failure
+        case parseMarkdown (one [TableBlock (plainTable [AlignLeft, AlignLeft] [[txt "h"], [txt "i"]] [[[txt t], [txt "x"]]])]) of
+          [P.Table _ _ [_, _] [[cell, _]]] -> plainOf cell === Just t
+          other -> annotateShow other >> failure,
+      testCase "root ADR 0606 I3, I4: a heading that ends in U+3000 keeps it" $
+        case parseMarkdown (one [Heading 1 noHeadingAttrs [txt "a\x3000"]]) of
+          [P.Heading _ 1 is] -> plainOf is @?= Just "a\x3000"
+          other -> assertFailure (show other),
+      testCase "root ADR 0636: a joined cell is an empty cell of the GFM table, a line break in a cell br" $
+        T.lines (one [TableBlock (plainTable [AlignLeft, AlignLeft] [[txt "h"], [JoinLeft sp]] [[[txt "a", LineBreak sp, txt "b"], [txt "x"]], [[JoinUp sp], [txt "y"]]])])
+          @?= ["| h |  |", "| :--- | :--- |", "| a<br>b | x |", "|  | y |"],
+      testCase "root ADR 0606 I3, I4: a cell with a pipe is not split" $
+        case parseMarkdown (one [TableBlock (plainTable [AlignLeft] [[txt "h"]] [[[txt "a|b"]]])]) of
+          [P.Table _ _ [_] [[cell]]] -> plainOf cell @?= Just "a|b"
+          other -> assertFailure (show other),
+      testCase "root ADR 0606 I6: a code block with three backticks has a fence of four, and its content back" $ do
+        let code = CodeBlock (Code (Just "hs") Nothing Nothing Nothing False [CodeLine "```" Nothing Nothing False [] Nothing, CodeLine "x" Nothing Nothing False [] Nothing] False)
+        T.lines (one [code]) @?= ["````hs", "```", "x", "````"]
+        codeOf (parseMarkdown (one [code])) @?= Just (Just "hs", ["```", "x"]),
+      testProperty "root ADR 0606 I6: the lines of a code block read back are the same" $ property $ do
+        ls <- forAll (Gen.list (Range.linear 0 5) genCode)
+        let code = CodeBlock (Code (Just "txt") Nothing Nothing Nothing False [CodeLine l Nothing Nothing False [] Nothing | l <- ls] False)
+        codeOf (parseMarkdown (one [code])) === Just (Just "txt", ls),
+      testCase "root ADR 0606 I6: inline code with one backtick is in two backticks, and its content back" $ do
+        one [para [CharStyle sp "code" [txt "a`b"]]] @?= "``a`b``\n"
+        unpos (parseMarkdown (one [para [CharStyle sp "code" [txt "a`b"]]])) @?= [P.Paragraph 0 [P.CodeSpan "a`b"]],
+      testProperty "root ADR 0606 I6: the content of inline code read back is the same" $ property $ do
+        t <- forAll (Gen.filter (not . T.null) genCode)
+        unpos (parseMarkdown (one [para [txt "x", CharStyle sp "code" [txt t], txt "y"]])) === [P.Paragraph 0 [P.Str "x", P.CodeSpan t, P.Str "y"]],
+      testCase "root ADR 0606 I4: two notes of a file are [^1] and [^2], defined at its end" $ do
+        let note n body = Note sp n Nothing (noteBody sp [txt body])
+            md = one [para [txt "本文", note 1 "一つめ", txt "と", note 2 "二つめ"]]
+        unpos (parseMarkdown md)
+          @?= [ P.Paragraph 0 [P.Str "本文", P.FootnoteRef 0 "1", P.Str "と", P.FootnoteRef 0 "2"],
+                P.FootnoteDef 0 "1" [P.Paragraph 0 [P.Str "一つめ"]],
+                P.FootnoteDef 0 "2" [P.Paragraph 0 [P.Str "二つめ"]]
+              ],
+      testCase "root ADR 0606: ruby, kenten, a language, emphasis and links" $ do
+        let ruby = Ruby sp () (RubyAnnotation [Text sp "漢<字"] "かん" Nothing defaultRubyOptions)
+        one [para [ruby]] @?= "<ruby>漢&lt;字<rp>（</rp><rt>かん</rt><rp>）</rp></ruby>\n"
+        one [para [Kenten sp Nothing [txt "圏"]]] @?= "<span class=\"kenten kenten-sesame\">圏</span>\n"
+        one [para [Lang sp "en" [txt "a*b"]]] @?= "<span lang=\"en\">a\\*b</span>\n"
+        one [para [CharStyle sp "strong" [txt "強"], CharStyle sp "italic" [txt "斜"]]] @?= "**強***斜*\n"
+        one [para [Link sp "https://example.com/" [txt "https://example.com/"]]] @?= "<https://example.com/>\n"
+        one [para [Link sp "https://example.com/a b" [txt "例"]]] @?= "[例](<https://example.com/a b>)\n"
+        one [para [Link sp "x(1).md" [txt "例"]]] @?= "[例](x\\(1\\).md)\n",
+      testCase "root ADR 0606 I4: a heading, lists and their nesting are read as such" $ do
+        let item bs = ListItem Nothing [Block sp Nothing Nothing b | b <- bs]
+            md =
+              one
+                [ Heading 2 noHeadingAttrs [txt "節"],
+                  BulletList [item [para [txt "a"], BulletList [item [para [txt "b"]]]], item [para [txt "c"]]],
+                  OrderedList [ListItem (Just 3) [Block sp Nothing Nothing (para [txt "d"])], item [para [txt "e"], OrderedList [ListItem (Just 5) [Block sp Nothing Nothing (para [txt "f"])]]]]
+                ]
+            list k bs = P.List 0 k True [P.Item 0 Nothing b | b <- bs]
+            p t = P.Paragraph 0 [P.Str t]
+        tightened (unpos (parseMarkdown md))
+          @?= [ P.Heading 0 2 [P.Str "節"],
+                list (P.Bullet '-') [[p "a", list (P.Bullet '-') [[p "b"]]], [p "c"]],
+                list (P.Ordered 3 '.') [[p "d"], [p "e", list (P.Ordered 5 '.') [[p "f"]]]]
+              ],
+      testGroup "root ADR 0607: the CommonMark 0.31.2 examples" (map (specTest "spec.txt") commonMark),
+      testGroup "root ADR 0607: the GFM 0.29 extension examples" (map (specTest "gfm-extensions.txt") gfm),
+      testCase "root ADR 0607 I4: the specification files have their examples" $ do
+        length commonMark @?= 652
+        length gfm @?= 23,
+      testProperty "root ADR 0607 I1: the same Markdown gives the same source and diagnostics" $ property $ do
+        md <- forAll genMarkdown
+        convertMarkdown (FileId 0) md === convertMarkdown (FileId 0) md
+        importMarkdown (FileId 0) (encodeUtf8 md) === importMarkdown (FileId 0) (encodeUtf8 md),
+      testCase "root ADR 0607 I1: the inputs of the boundary table give the same source twice" $
+        mapM_ (\(_, md, _, _) -> convertMarkdown (FileId 0) md @?= convertMarkdown (FileId 0) md) boundaries,
+      testGroup
+        "root ADR 0607: the boundary table"
+        [ testCase ("root ADR 0607 I3, I4, I5: " <> name) $ convert md @?= (out, codes)
+        | (name, md, out, codes) <- boundaries
+        ],
+      testCase "root ADR 0607 I5: bytes that are not UTF-8 write nothing and give one G10001" $ do
+        let (out, ds) = importMarkdown (FileId 0) (BS.pack [0x61, 0xff, 0x62])
+        out @?= Nothing
+        codesOf ds @?= ["G10001"]
+        map (spanStart . diagSpan) ds @?= [1],
+      testCase "root ADR 0607 I5: UTF-8 bytes give the source of their text" $
+        importMarkdown (FileId 0) (encodeUtf8 "あ\nい\n") @?= (Just "あい\n", []),
+      testGroup
+        "root ADR 0607 I5: an element that is changed gives its code each time"
+        [testCase ("root ADR 0607 I5: " <> name) $ snd (convert md) @?= codes | (name, md, codes) <- changed],
+      testGroup
+        "root ADR 0607 I5: an element that is kept gives no diagnostic"
+        [testCase ("root ADR 0607 I5: " <> name) $ snd (convert md) @?= [] | (name, md) <- kept],
+      testProperty "root ADR 0607 I5: every diagnostic is a warning of a code of the ADR" $ property $ do
+        md <- forAll genMarkdown
+        let codes = snd (convert md)
+        annotateShow codes
+        Hedgehog.assert (all (`elem` ["G10002", "G10003", "G10004", "G10005", "G10006", "G10007", "G10008", "G10009", "G10010"]) codes),
+      testCase "root ADR 0606 I3, I4: U+3000 at the ends of a cell, a heading and a paragraph is text" $ do
+        unpos (parseMarkdown "| a |\n| - |\n| \x3000b\x3000 |\n") @?= [P.Table 0 [P.AlignNone] [[P.Str "a"]] [[[P.Str "\x3000b\x3000"]]]]
+        unpos (parseMarkdown "# \x3000h\x3000\n\n\x3000p\x3000\n") @?= [P.Heading 0 1 [P.Str "\x3000h\x3000"], P.Paragraph 0 [P.Str "\x3000p\x3000"]]
+        unpos (parseMarkdown "\x3000\n") @?= [P.Paragraph 0 [P.Str "\x3000"]],
+      testCase "root ADR 0607 I3: a hard break in a prose slot is a soft break" $
+        convert "**a\\\nb** *c  \nd*\n" @?= ("[strong: a b] [italic: c d]\n", []),
+      testCase "root ADR 0607 I3: an image alone in a quote or a note is its alternative text" $ do
+        convert "> ![a](b.png)\n" @?= ("@style quote\na\n", ["G10003"])
+        fst (convert "a[^1]\n\n[^1]: ![x](y.png)\n") @?= "a[note fn-1]\n\n@note fn-1\n  x\n",
+      testCase "root ADR 0607 I5: a diagnostic points at the Markdown line of its element" $ do
+        let (_, ds) = convertMarkdown (FileId 0) "a\n\n~~b~~\n"
+        map (spanStart . diagSpan) ds @?= [3]
+    ]
+
+checkDestinations :: IO ()
+checkDestinations = do
+  checkDestination
     "root ADR 0687 I1: inline destinations preserve title and punctuation"
     "[chapter](<a b.gm#section> \"label\") ![plate](a(b).png?rev=1#crop)"
     ["a b.gm#section", "a(b).png?rev=1#crop"]
-  check
+  checkDestination
     "root ADR 0687 I1: used definitions resolve and code is literal"
     "[chapter][r]\n\n[r]: a.gm#section\n\n`[sample](example.gm)`\n\n    ![code](code.png)\n"
     ["a.gm#section"]
@@ -21,21 +418,21 @@ main = do
     [(DestinationSpan 18 27, "|old.png"), (DestinationSpan 33 41, "a|b.png?q#f")]
 
 checkSpans :: String -> Text -> [(DestinationSpan, Text)] -> IO ()
-checkSpans label source expected = do
+checkSpans lbl source expected = do
   let actual = parseLinkDestinations source
-  unless (actual == expected) (fail (label ++ ": " ++ show actual))
-  putStrLn label
+  unless (actual == expected) (fail (lbl ++ ": " ++ show actual))
+  putStrLn lbl
 
-check :: String -> Text -> [Text] -> IO ()
-check label source expected = do
+checkDestination :: String -> Text -> [Text] -> IO ()
+checkDestination caseName source expected = do
   let actual = concatMap (concatMap (concatMap urls)) (parseMarkdown source)
-  unless (actual == expected) (fail (label ++ ": " ++ show actual))
-  putStrLn label
+  unless (actual == expected) (fail (caseName ++ ": " ++ show actual))
+  putStrLn caseName
   where
     urls = \case
-      Link url _ xs -> url : concatMap urls xs
-      Image _ url _ xs -> url : concatMap urls xs
-      Emph xs -> concatMap urls xs
-      Strong xs -> concatMap urls xs
-      Strikethrough _ xs -> concatMap urls xs
+      P.Link url _ xs -> url : concatMap urls xs
+      P.Image _ url _ xs -> url : concatMap urls xs
+      P.Emph xs -> concatMap urls xs
+      P.Strong xs -> concatMap urls xs
+      P.Strikethrough _ xs -> concatMap urls xs
       _ -> []

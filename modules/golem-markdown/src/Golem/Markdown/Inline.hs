@@ -11,7 +11,6 @@ module Golem.Markdown.Inline
     parseInlines,
     normalizeLabel,
     linkLabel,
-    linkDestination,
     linkDestinationWithSpan,
     linkTitle,
     unescapeText,
@@ -279,10 +278,6 @@ linkLabel = \case
 -- | Labels match after Unicode case folding and the collapse of whitespace.
 normalizeLabel :: Text -> Text
 normalizeLabel = T.unwords . T.words . T.toCaseFold
-
--- | A link destination, its backslash escapes and references undone.
-linkDestination :: Src -> Maybe (Text, Src)
-linkDestination = fmap (\((text, _), rest) -> (text, rest)) . linkDestinationWithSpan
 
 -- | Capture the path before unescaping the destination.
 linkDestinationWithSpan :: Src -> Maybe (Destination, Src)

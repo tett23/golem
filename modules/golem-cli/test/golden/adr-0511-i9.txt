@@ -31,7 +31,7 @@
   ruby a/b えー - [] [] before RubyOverhangBoth Nothing Nothing
 [ruby: 漢字|かん\/じ]
   ruby 漢字 かん/じ - [] [] before RubyOverhangBoth Nothing Nothing
-[ruby: 第##1##|だいいち]
+[ruby: 第[number-text 1]|だいいち]
   ruby 第#1 % 1 だいいち - [] [] before RubyOverhangBoth Nothing Nothing
 前[ruby: 東/京|とう/きょう]後
   ruby 東 とう - [] [] before RubyOverhangBoth Nothing Nothing

@@ -280,7 +280,7 @@ When an item is implemented, remove it from roadmap.md and describe the behavior
 References to ADRs from the specification must link to the ADR file.
 When introducing a new term, add it to [docs/glossary.md](./docs/glossary.md).
 
-When you change [docs/diagnostics.md](./docs/diagnostics.md), run `sh scripts/gen-embedded.sh` in the same change and commit the regenerated `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`.
+When you change a document of [docs/diagnostics/](./docs/diagnostics/diagnostics.md), run `sh scripts/gen-embedded.sh` in the same change and commit the regenerated `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`.
 golem-driver embeds the document through this generated module ([docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)).
 If you forget to regenerate it, the tests of golem-driver and the `build` job of CI fail.
 
@@ -301,9 +301,9 @@ The hook checks from the merge base with your local `origin/main`; if it stops a
 
 When the build or the tests start to read a document under `docs/`, add it to the list in `scripts/ci/needs-build.sh`.
 A document not in the list counts as documentation only, and changing it does not run the build.
-In the code, write the path of the document as one string (like `"../../docs/diagnostics.md"`).
+In the code, write the path of the document as one string (like `"../../docs/diagnostics/01.md"`).
 The `changes` job of CI picks up such strings and checks them against the list ([docs/adr/0021](./docs/adr/0021-docs-workflow-and-ci-gate.md)).
-When you build the path from parts, like `"docs" </> "diagnostics.md"`, name the document on that line with the comment `-- docs-refs: docs/diagnostics.md`.
+When you build the path from parts, like `"docs" </> "diagnostics" </> "01.md"`, name the document on that line with the comment `-- docs-refs: docs/diagnostics/01.md`.
 A line with the string `"docs"` and without the comment fails the same job (`scripts/ci/docs-refs.sh`, [docs/adr/0069](./docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md)).
 
 Every package turns an incomplete `case` or function definition into an error with `-Werror=incomplete-patterns` ([docs/adr/0027](./docs/adr/0027-exhaustive-command-dispatch-by-types.md)).

@@ -3,6 +3,7 @@ module Main (main) where
 import AdjustOrderSpec (adjustOrderTests)
 import AlignSpaceSpec (alignSpaceTests)
 import AroundBlocksSpec (aroundBlocksTests)
+import AroundGapSpec (aroundGapTests)
 import BoxesSpec (boxesTests)
 import CaptionSidenoteIndentSpec (captionSidenoteIndentTests)
 import CaptionSidenoteParagraphsSpec (captionSidenoteParagraphsTests)
@@ -17,6 +18,7 @@ import FigureSpec
 import FileSpacesSpec (fileSpacesTests)
 import FillDistributeSpec (fillDistributeTests)
 import FitCharactersSpec (fitCharactersTests)
+import FrameAlignSpec (frameAlignTests)
 import FrameLinksSpec (frameLinkTests)
 import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -49,6 +51,7 @@ import SeparatorSpec (visibleSeparatorTests)
 import ShapePathsSpec (shapePathsTests)
 import SinglePageSpec qualified
 import SoftHyphenSpec (softHyphenTests)
+import SplitFigureVerticalSpec qualified
 import StyleArgumentsPdfSpec (styleArgumentsPdfTests)
 import StylesSpec
 import TableRowsSpec qualified
@@ -106,12 +109,14 @@ tests =
       testGroup "figures of zero extent across the lines (root ADR 0440)" zeroExtentFigureTests,
       testGroup "PDF sidenotes (ADR 0006)" sidenoteTests,
       testGroup "text frames (root ADR 0438)" framesTests,
+      testGroup "the align of text frames (root ADR 0624)" frameAlignTests,
       frameLinkTests,
       testGroup "master pages from manuscripts (root ADR 0530)" masterPagesTests,
       testGroup "fit-characters (root ADR 0466)" fitCharactersTests,
       testGroup "root ADR 0491: fill and distribute" fillDistributeTests,
       testGroup "drop caps (root ADR 0465)" dropCapsTests,
       testGroup "blocks around the frames of wrap around (root ADR 0456)" aroundBlocksTests,
+      testGroup "the gap around the frames of wrap around (root ADR 0625)" aroundGapTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,
       pageStartsTests,
       crlfTests,
@@ -149,6 +154,7 @@ tests =
       WrapOutlineSpec.tests,
       FigureCaptionPlacementSpec.tests,
       FigurePageSpec.tests,
+      SplitFigureVerticalSpec.tests,
       testGroup "root ADR 0398: visible separators" visibleSeparatorTests,
       testGroup "the alignment, spaces and end indent of paragraph styles (docs/adr/0189)" alignSpaceTests,
       testGroup "the named arguments of @style in the PDF (root ADR 0467)" styleArgumentsPdfTests,

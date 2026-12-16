@@ -34,9 +34,9 @@ tests =
     [ testCase "root ADR 0700 I1: preserve existing document nodes" $ do
         let nodes =
               [ Kern sp (1 % 4),
-                VariationGlyph sp '葛' '\xE0100',
+                VariationGlyph sp '葛' '\xE0100' Nothing,
                 DirectCid sp (sp, 123) (sp, "body") (sp, "Adobe-Japan1") "葛",
-                OpenTypeFeatures sp [(sp, "smcp")] [Text sp "a"],
+                OpenTypeFeatures sp [(sp, "smcp")] Nothing [Text sp "a"],
                 FontAxes sp (Just (sp, "Bold")) [(sp, "wght", 700 % 1)] [Text sp "b"]
               ]
             doc = Document (FileId 0) [Block sp Nothing Nothing (Paragraph Nothing nodes)]

@@ -7,7 +7,7 @@ module Golem.Epub
     packageDocumentWithLicenses,
     navDocument,
     containerXml,
-    writeEpub,
+    writeEpubWith,
   )
 where
 
@@ -162,13 +162,16 @@ navDocument cfg ft book =
       let (children, after) = span ((> teLevel e) . teLevel) rest
        in "<li>" <> entry e <> (if null children then "" else "<ol>" <> go children <> "</ol>") <> "</li>" <> go after
 
--- | Writes the EPUB. Assets are read from the project root.
-writeEpub :: FilePath -> FilePath -> EpubConfig -> FileTable -> Book -> XhtmlSite -> IO ()
-writeEpub root out cfg ft book site = do
+{- | Writes the EPUB, reading the assets with the build's reader; approved
+builds supply the same immutable inputs they presented in the font plan
+(root ADR 0591).
+-}
+writeEpubWith :: (FilePath -> IO BS.ByteString) -> FilePath -> EpubConfig -> FileTable -> Book -> XhtmlSite -> IO ()
+writeEpubWith readAsset out cfg ft book site = do
   -- the images plugins made come from the book (docs/adr/0123)
   -- the assets go in by their output path, whatever order the site lists them in (Golem ADR 0361)
   let orderedAssets = sortOn fst (siteAssets site)
-  assets <- mapM (\(o, src) -> (o,) <$> maybe (BS.readFile (root </> src)) pure (Map.lookup (T.pack src) (bookImages book))) orderedAssets
+  assets <- mapM (\(o, src) -> (o,) <$> maybe (readAsset src) pure (Map.lookup (T.pack src) (bookImages book))) orderedAssets
   let pages = map fst (sitePages site)
       others = "style.css" : map fst assets
       text p t = toEntry ("OEBPS" </> p) 0 (BL.fromStrict (TE.encodeUtf8 t))

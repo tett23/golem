@@ -6,6 +6,8 @@ module Golem.Syntax.Diagnostic
     Fact (..),
     Profile (..),
     diagnostic,
+    settleDiagnostic,
+    madeHereMessage,
     isCodeShape,
     codeShapeWording,
     notice,
@@ -97,7 +99,22 @@ codeShapeWording :: Text
 codeShapeWording = "G か E の後に 5 桁の数字"
 
 diagnostic :: Text -> Severity -> SrcSpan -> Text -> Diagnostic
-diagnostic code sev sp msg = Diagnostic (DiagnosticCode code) sev sp msg [] [] []
+diagnostic code sev sp msg = settleDiagnostic (Diagnostic (DiagnosticCode code) sev sp msg [] [] [])
+
+{- | A diagnostic about a node a filter made (root ADR 0609): at a range the
+node borrowed, with the construction position as one related position
+('madeHereMessage'); at the construction position for a node without any
+range. Other diagnostics are as they are, and so is one settled before.
+-}
+settleDiagnostic :: Diagnostic -> Diagnostic
+settleDiagnostic d = case spanMade (diagSpan d) of
+  Unmade -> d
+  Borrowed c -> d {diagSpan = plainSpan (diagSpan d), diagRelated = diagRelated d <> [(plainSpan c, madeHereMessage)]}
+  Placeless c -> d {diagSpan = plainSpan c}
+
+-- | The message of the related position of a node a filter made (root ADR 0609).
+madeHereMessage :: Text
+madeHereMessage = "フィルタがこのノードを作った"
 
 -- | A diagnostic of severity 'Notice'; its code must be in 'noticeCodes'.
 notice :: Text -> SrcSpan -> Text -> Diagnostic
@@ -105,7 +122,7 @@ notice code = diagnostic code Notice
 
 {- | The codes of the notices (golem-syntax ADR 0002), in one place as
 'profileDependentCodes'. silence-notices of the manifest accepts these
-only, and docs/diagnostics.md must agree with them (a golem-driver test).
+only, and docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 noticeCodes :: [DiagnosticCode]
 noticeCodes =
@@ -120,6 +137,7 @@ noticeCodes =
       "G03100", -- a zero indent of caption or sidenote (golem-driver ADR 0043)
       "G03120", -- no paragraph-separator in [source] (docs/adr/0193)
       "G03134", -- golem new kept an existing .gitignore (docs/adr/0273)
+      "G03333", -- golem migrate leaves a @table-style of a table with @style (root ADR 0657)
       "G04007", -- @number equal to the automatic number
       "G04008", -- page breaks at the very end of the book
       "G04009", -- @blank-line at the very end of the book (docs/adr ADR 0046)
@@ -139,10 +157,11 @@ noticeCodes =
       "G07133", -- a book part falls back after an empty retention unit fails (root ADR 0401)
       "G07151", -- low effective resolution in a print PDF (root ADR 0548)
       "G07153", -- possible moiré in a halftoned figure (root ADR 0574)
-      "G07155", -- the screen PDF shows the alternate colors of the plates (root ADR 0660)
+      "G07168", -- the screen PDF shows the alternate colors of the plates (root ADR 0660)
       "G07170", -- the box of a heading past the area of its grid lines (root ADR 0720)
       "G07171", -- a table broken where no break keeps keep-first-rows and keep-last-rows (root ADR 0646)
       "G08008", -- code in the body role without [fonts.code] (golem-driver ADR 0017)
+      "G08139", -- a cluster with U+FE0E drawn in colour, its font without the text glyph (root ADR 0638)
       "G08803", -- inline math taller or deeper than the line pitch (root ADR 0640)
       "E02109" -- a binding of where of .emet that nothing uses (docs/adr/0160)
     ]
@@ -161,7 +180,7 @@ infoDiagnostic :: Text -> SrcSpan -> Text -> Diagnostic
 infoDiagnostic code = diagnostic code Info
 
 {- | The codes of the infos (docs/adr 0104), in one place as 'noticeCodes'.
-silence-info of the manifest accepts these only, and docs/diagnostics.md
+silence-info of the manifest accepts these only, and docs/diagnostics/
 must agree with them (a golem-driver test).
 -}
 infoCodes :: [DiagnosticCode]
@@ -197,8 +216,6 @@ profileDependentCodes :: [DiagnosticCode]
 profileDependentCodes =
   [ DiagnosticCode "G05004", -- unreferenced label
     DiagnosticCode "G03010", -- a font missing from HTML and EPUB (golem-project ADR 0004)
-    DiagnosticCode "G03282", -- a font HTML and EPUB copy without the key of its license document (root ADR 0433)
-    DiagnosticCode "G03283", -- a license document of a font HTML and EPUB copy is missing (root ADR 0433)
     DiagnosticCode "G08100", -- a character the font of the PDF has not (docs/adr 0081)
     DiagnosticCode "G08103", -- an OpenType feature the font of the PDF has not (docs/adr/0268)
     DiagnosticCode "G07127", -- caption indents that leave no character (docs/adr/0389)
@@ -206,14 +223,17 @@ profileDependentCodes =
     DiagnosticCode "G07139" -- text left past the last frame of a thread (root ADR 0674)
   ]
 
-{- | The codes of golem preflight whose severity the preflight rules decide,
-but G09005, retired (golem-pdf ADR 0008)
-(golem-cli ADR 0006), G09112, G09113, and G09114 of font integrity (root ADR 0676),
-and G09115 and G09116 of the redlines (root ADR 0678). They are neither notices nor profile-dependent, and
-docs/diagnostics.md must agree with them (a golem-driver test).
+{- | The codes of golem preflight whose severity the preflight rules decide:
+G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), G09107 to
+G09109 (root ADR 0644), G09112, G09113, and G09114 of font integrity (root ADR 0676),
+and G09115 and G09116 of the redlines (root ADR 0678)
+(golem-cli ADR 0006). They are neither notices nor profile-dependent, and
+docs/diagnostics/ must agree with them (a golem-driver test).
 -}
 preflightCodes :: [DiagnosticCode]
-preflightCodes = [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5] <> [DiagnosticCode "G09112", DiagnosticCode "G09113", DiagnosticCode "G09114", DiagnosticCode "G09115", DiagnosticCode "G09116"]
+preflightCodes =
+  [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
+    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 
@@ -237,7 +257,7 @@ finishDiagnostics prof silenced silencedInfo verbose =
     . (if verbose then id else dropInfo)
     . silenceInfo silencedInfo
     . silenceNotices silenced
-    . map (adjustForProfile prof)
+    . map (adjustForProfile prof . settleDiagnostic)
 
 {- | Deterministic order: errors and warnings first, notices after them
 (golem-syntax ADR 0002), infos last (docs/adr 0104); within each, the code,

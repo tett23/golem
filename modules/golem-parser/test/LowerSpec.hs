@@ -118,35 +118,29 @@ tests =
   testGroup
     "CST to AST (ADR 0005)"
     [ whitespaceTests,
-      testCase "golem-parser ADR 0014 I2: styled shorthand keeps its source spelling and complete UTF-8 span" $
-        case ast "前##47:kanji##後\n" of
-          [Paragraph [Located _ (Text "前"), Located sp (NumberShorthand t), Located _ (Text "後")]] ->
-            (t, spanStart sp, spanEnd sp) @?= ("##47:kanji##", 3, 15)
+      testCase "root ADR 0583 I2: block style and declaration names lower as Symbols" $ do
+        let source = "@style-def paragraph :letter based-on=:body\n\n@frame :chapter-quote quote\n\n@master :letter\n\n@separator :rule\n"
+            declarations =
+              [ (locValue command, [name | Located _ (Positional (ExprArg (Located _ (ESymbol name)))) <- args])
+              | BlockCommand command args _ <- ast source
+              ]
+        codes source @?= []
+        declarations @?= [("style-def", ["letter"]), ("frame", ["chapter-quote"]), ("master", ["letter"]), ("separator", ["rule"])],
+      testCase "root ADR 0603 I1: ##6## in the middle of text is plain text of its own spelling" $
+        case ast "令和##6##年\n" of
+          [Paragraph [Located sp (Text t)]] -> (t, spanStart sp, spanEnd sp) @?= ("令和##6##年", 0, 14)
           other -> assertFailure (show other),
-      testCase "golem-parser ADR 0014 I3: styled shorthand in a code slot is recoverable as literal text" $
+      testCase "root ADR 0603 I1: styled and malformed ##…## stay text in a code slot, after an escape and in a code block" $ do
         case ast "[code: ##47:tcy##]\n" of
           [Paragraph [Located _ (Command name [] [slot])]] -> do
             locValue name @?= "code"
-            inl (shorthandsAsText slot) @?= [Text "##47:tcy##"]
-          other -> assertFailure (show other),
-      testCase "golem-parser ADR 0014 I3: styled shorthand remains literal in code blocks and after an escape" $ do
-        case ast "```\n##47:tcy##\n##804:kanji-digits##\n```\n" of
-          [CodeBlock Nothing [] source] -> map locValue source @?= ["##47:tcy##", "##804:kanji-digits##"]
+            inl slot @?= [Text "##47:tcy##"]
           other -> assertFailure (show other)
-        plainParas "\\##47:tcy##\n" @?= [[Text "##47:tcy##"]],
-      -- golem-parser ADR 0011
-      testCase "##36## is a NumberShorthand of six bytes" $
-        case ast "##36##\n" of
-          [Paragraph [Located sp (NumberShorthand t)]] -> (t, spanStart sp, spanEnd sp) @?= ("##36##", 0, 6)
+        paraTexts "前##47:kanji##後 ##12年 ##007##\n" @?= [[Text "前##47:kanji##後 ##12年 ##007##"]]
+        plainParas "\\##47:tcy##\n" @?= [[Text "##47:tcy##"]]
+        case ast "```\n##47:tcy##\n```\n" of
+          [CodeBlock Nothing [] source] -> map locValue source @?= ["##47:tcy##"]
           other -> assertFailure (show other),
-      testCase "##12年 is a NumberShorthand without its close" $
-        paraTexts "##12年\n" @?= [[NumberShorthand "##12年"]],
-      testCase "shorthandsAsText makes ##…## text, inside commands too" $ do
-        let at = mkSpan fid
-            src = [Located (at 0 1) (Text "a"), Located (at 1 6) (NumberShorthand "##1##"), Located (at 6 7) (Text "b")]
-        shorthandsAsText src @?= [Located (at 0 7) (Text "a##1##b")]
-        let cmd = Located (at 0 10) (Command (Located (at 1 7) "strong") [] [[Located (at 9 14) (NumberShorthand "##1##")]])
-        map locValue (shorthandsAsText [cmd]) @?= [Command (Located (at 1 7) "strong") [] [[Located (at 9 14) (Text "##1##")]]],
       testGroup
         "newlines in a paragraph become SoftBreak (docs/adr ADR 0003)"
         [ testCase "a paragraph" $
@@ -313,6 +307,20 @@ tests =
       testCase "figure caption becomes the command body" $ case ast "@figure a.png alt=\"x\"\n  キャプション。\n" of
         [BlockCommand n args [Located _ (Paragraph _)]] -> (locValue n, length args) @?= ("figure", 2)
         other -> assertFailure (show other),
+      testCase "@caption takes the rest of the line: words, escapes and = are positional text" $ do
+        let words' src = case ast src of
+              [BlockCommand n args []] | locValue n == "caption" -> Just [v | Located _ (Positional v) <- args]
+              _ -> Nothing
+        mapM_ (\src -> codes src @?= []) ["@caption 式 a = b の表\n", "@caption 式 a \\= b の表\n", "@caption C:\\\\dir\n", "@caption x=1 の表\n", "@caption \"a b\"\n"]
+        words' "@caption x=1 の表\n" @?= Just [Word "x=1", Word "の表"]
+        words' "@caption C:\\\\dir\n" @?= Just [Word "C:", Word "\\", Word "dir"]
+        words' "@caption \"a b\"\n" @?= Just [StringLit "a b"]
+        codes "@caption a [b\n" @?= codes "a [b\n",
+      testCase "@toc-title takes the rest of the line as @caption does" $ do
+        mapM_ (\src -> codes (src <> "# 題\n") @?= []) ["@toc-title 式 a = b\n", "@toc-title a \\= b\n", "@toc-title C:\\\\dir $HOME\n", "@toc-title x=1 [code: y]\n"]
+        case ast "@toc-title x=1 の章\n" of
+          [BlockCommand n args []] -> (locValue n, [v | Located _ (Positional v) <- args]) @?= ("toc-title", [Word "x=1", Word "の章"])
+          other -> assertFailure (show other),
       testCase "root ADR 0398 I1: separator line is an independent block" $ do
         shape "前\n---\n後\n" @?= shape "前\n---   \n後\n"
         case ast "前\n---\n後\n" of

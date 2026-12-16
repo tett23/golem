@@ -99,6 +99,7 @@ test-suite golem-project-test
                     UnderlineSpec
                     FilesSpec
                     FunctionsSpec
+                    BookFiltersSpec
                     HyphenationExceptionsSpec
                     NamedPdfSpec
                     KinsokuSetsSpec
@@ -110,6 +111,7 @@ test-suite golem-project-test
                     SignedDimSpaceSpec
                     SinglePageSpec
                     StyleCauseCodesSpec
+                    DiagnosticSplitSpec
                     StylePositionSpec
                     StyleSchemaSpec
                     SuiteLockSpec
@@ -117,6 +119,7 @@ test-suite golem-project-test
                     Support
                     TomlMessageSpec
                     TitleFormatSpec
+                    QuotesSpec
                     VarsSpec
   build-depends:
     , base

@@ -56,7 +56,7 @@ $ golem plugin fetch
 $ golem build
 ```
 
-プラグインを読み込めないときは、[code: plugins.lock] やキャッシュの問題を示すエラー（G06002 から G06012 と G06101 から G06105。付録E）だけを出します。
+プラグインを読み込めないときは、[code: plugins.lock] やキャッシュの問題を示すエラー（G06002 から G06012、G06101 から G06105、G06108、G06109。付録E）だけを出します。
 そのプラグインのコマンドと一覧を使った箇所は、未知のコマンドや未知の一覧の代わりに、箇所ごとに G02282 になります。
 プラグインのエラーを直すと、G02282 も消えます。
 [code: plugins.lock] が壊れて読めないときは、[code: plugins.lock] を消してから [code: golem plugin lock] を実行し直してください。
@@ -122,7 +122,7 @@ https://github.com/tett23/golem/releases/download/<版>
 - [code: \[number-text 12 style=tcy\]]：縦中横の 12
 - [code: \[number-text 0.5 form=fraction\]]：二分の一
 
-[code: style] を書かない数と [code: ##12##] の表記は、組み込みと同じく [code: style.toml] の [code: \[numbers\]] の [code: vertical] に従います。
+[code: style] を書かない数の表記は、組み込みと同じく [code: style.toml] の [code: \[numbers\]] の [code: vertical] に従います。
 横組みの本では、組み込みと同じく算用数字（[code: 123]、[code: 3.14]、[code: 2/3]）で組みます。
 ページ番号や箇条書きの番号は、このプラグインを通らず、組み込みのとおりに組まれます。
 

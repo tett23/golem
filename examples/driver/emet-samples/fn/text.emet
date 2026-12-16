@@ -1,6 +1,8 @@
 -- Text: ruby, manuscript pages, page references and index terms.
 -- In .gm: `@import fn/text.emet * as t`.
 
+import Golem.Inline
+
 -- 6. Mono ruby: one ruby for each character of the base, next to each
 -- other, which are set as one jukugo ruby. A character without a reading
 -- is outside a ruby.

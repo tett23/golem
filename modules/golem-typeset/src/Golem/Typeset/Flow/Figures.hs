@@ -17,7 +17,6 @@ module Golem.Typeset.Flow.Figures
     forceTable,
     tableCaptionOf,
     codeBlocksOf,
-    listTooDeep,
     deepListErrors,
     figureKey,
     fitFigure,
@@ -53,10 +52,10 @@ import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Either (fromRight, lefts)
 import Data.List (nub, sortOn, zipWith4)
-import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -99,7 +98,9 @@ import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.RuleShape (pdfSwatch)
-import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
+import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, recolorFigure, svgDrawing, svgProblemMessages)
+import Golem.Typeset.TextArt (textArtMinScale)
+import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import System.FilePath (takeBaseName)
@@ -180,8 +181,9 @@ placeFigure fe u fig content =
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
       written = case figureFileSource (figSource fig) >>= (`Map.lookup` bookDrawings (piBook inp)) of
-        Just drawing -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
-        Nothing -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
+        Just drawing
+          | not (D.isFigureDrawingSource (fromMaybe "" (figureFileSource (figSource fig)))) -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
+        _ -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
       alongSp = fromMaybe lineLen written
       -- the pixels of an image, the crop box of a PDF figure after its rotation (golem-pdf ADR 0008)
@@ -265,11 +267,19 @@ placeFigure fe u fig content =
       place' = if turned then "ページ" else "段"
       tooDeep = isNothing (figWrap fig) && n > 0 && acrossRoom <= 0
       captionLinesTaken = if captionPos == FigCaptionAbove then cgImageLine geometry else span'
+      -- a picture drawn with characters (root ADR 0602): shrunk silently, but below its least scale
+      textArtScale = figureFileSource (figSource fig) >>= textArtMinScale
       notices =
         [ notice "G07039" (uSpan u) ("図版を" <> place' <> "に収めるため " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました" <> hint)
         | fitted,
-          not tooDeep
+          not tooDeep,
+          isNothing textArtScale
         ]
+          <> [ diagnostic "G07167" Warning (uSpan u) ("文字で描いた絵を置く場所に収めるため、min-scale より小さい " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました")
+             | not tooDeep,
+               Just q <- [textArtScale],
+               toInteger (unSp alongFit) % max 1 (toInteger (unSp alongSp)) < q
+             ]
           <> sideWarnings
       pageNotices = [diagnostic "G07149" Warning (uSpan u) "単ページの本の見開きの図版を、一ページの図版として置きました" | singleSpread]
       depth = cgDepth geometry
@@ -559,7 +569,7 @@ forceComposed c = evaluate (length (show (map lineRatio (cLines c))) + length (c
 (golem-driver ADR 0008), with the notes, sidenotes and index marks of each
 line of each row, the header row first.
 -}
-composeTable :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])
+composeTable :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 composeTable fe i fid st lang t
   -- counted before any cell is composed (docs/adr/0224)
   | cells > maxTableCells = Left (TooManyCells cells)
@@ -593,7 +603,7 @@ forceTable r = evaluate (either refusal (table . fst) r) >> pure r
     spine :: [b] -> ()
     spine = foldr seq ()
 
-composeTableCells :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])
+composeTableCells :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 composeTableCells fe i fid st lang t =
   let env = withFileExceptions fe fid (tableEnv fe st lang t)
       h = tableHeader t
@@ -602,24 +612,31 @@ composeTableCells fe i fid st lang t =
       cellOf r c is = first keepLastTwo (composeInlines env {ceSite = cellSite i r c} is)
       hCells = zipWith (cellOf 0) [0 ..] h
       rCells = [zipWith (cellOf r) [0 ..] row | (r, row) <- zip [1 ..] rows]
-      rowAttached cells setCells height =
-        let perCell = [anchoredByLine fe st items anchors (scLines sc) | ((items, anchors), sc) <- zip cells setCells]
-         in [(concat [Map.findWithDefault [] k ns | (ns, _, _) <- perCell], concat [Map.findWithDefault [] k sn | (_, sn, _) <- perCell], concat [Map.findWithDefault [] k ms | (_, _, ms) <- perCell]) | k <- [0 .. height - 1]]
+      -- the notes, sidenotes and index marks of each line of each cell (root ADR 0636: a cell may run into the rows below)
+      rowAttached cells setCells =
+        [ [(Map.findWithDefault [] k ns, Map.findWithDefault [] k sn, Map.findWithDefault [] k ms) | k <- [0 .. length (scLines sc) - 1]]
+        | ((items, anchors), sc) <- zip cells setCells,
+          let (ns, sn, ms) = anchoredByLine fe st items anchors (scLines sc)
+        ]
       {- a header row of empty cells: a table without a header row
       (golem-driver ADR 0031) -}
       blank = \case
         Box _ c -> T.all isSpace (bcText c)
         _ -> True
       header = if all (all blank . fst) hCells then [] else hCells
+      -- the spans of the joined cells, the header row first when it is set (root ADR 0636)
+      spans = case tableSpans h rows of
+        Right (hs, bs) | any (any (/= CellOrigin 1 1)) (hs : bs) -> [hs | not (null header)] <> bs
+        _ -> []
       -- the line less half a gap at each edge with a rule, the columns from half a gap after frame-start (root ADR 0526)
       (_, shift, measure) = tableFrame fe st t
       shifted c = c {scOffset = scOffset c + shift}
    in -- the gap between columns: one character of the cells (docs/adr/0262)
-      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (feParams fe)) measure (tableCellSize fe st t) (tableWidths t) (tableAligns t) (map fst header) (map (map fst) rCells) of
+      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (feParams fe)) measure (tableCellSize fe st t) (tableWidths t) (tableAligns t) spans (map fst header) (map (map fst) rCells) of
         Left e -> Left e
         Right set0 ->
           let set = set0 {stHeader = map shifted (stHeader set0), stRows = map (map shifted) (stRows set0)}
-           in Right (set, rowAttached header (stHeader set) (stHeaderLines set) : zipWith3 rowAttached rCells (stRows set) (stRowLines set))
+           in Right (set, rowAttached header (stHeader set) : zipWith rowAttached rCells (stRows set))
 
 {- | The caption of a table (docs/adr/0262): the table number, the
 separator of the language of the book (golem-driver ADR 0042) and the
@@ -727,7 +744,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
                       let ordinary = shapingForFonts fonts vertical lk c
                           emoji = isEmojiCluster t
                           shaping = if emoji then ordinary {shVertical = vertical} else ordinary
-                       in [AGlyph t (toSp (lfWordAdvance fonts shaping t)) (not emoji && lookClass lk c == Western) color]
+                       in [AGlyph t (toSp (lfWordAdvance fonts shaping t)) (not emoji && isLatinClass (lookClass lk c)) color]
                   | otherwise = codeAtomsColored shape [(color, t)]
              in concatMap (\(color, t) -> concatMap (atom color) (unicodeFontUnits keepWhole (: []) t))
         | otherwise = codeAtomsColored shape
@@ -863,7 +880,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
         pure (sw, borderWidth)
       errs =
         [diagnostic "G07043" Error (uSpan u) "コードブロックの行長が足りません" | avail < 8 * size]
-          <> [diagnostic "G07043" Error (uSpan u) "コードブロックの一行が一ページに収まりません" | codeSpan g (if isJust continuedLine then 2 else 1) > capacity]
+          <> [diagnostic "G07162" Error (uSpan u) "コードブロックの一行が一ページに収まりません" | codeSpan g (if isJust continuedLine then 2 else 1) > capacity]
       blockRows = fileRows <> codeRows
    in SetCode
         { cbRows = blockRows,
@@ -971,7 +988,7 @@ keepLastTwo items = case reverse boxes of
     boxes = [i | (i, Box {}) <- zip [0 :: Int ..] items]
     jaBoxes = [i | (i, Box _ c) <- zip [0 :: Int ..] items, japanese c]
     japanese c = case T.unpack (bcText c) of
-      [ch] -> boxKind c `elem` [KindText, KindPunctuation, KindKenten] && lookClass (bcLook c) ch /= Western
+      [ch] -> boxKind c `elem` [KindText, KindPunctuation, KindKenten] && not (isLatinClass (lookClass (bcLook c) ch))
       _ -> False
     hold = \case
       Penalty w p h | p < infPenalty -> [Penalty w infPenalty h]
@@ -1001,18 +1018,21 @@ loadFigures inp = do
             Left (P.NoSuchPage requested count) -> pure (Left (MissingPdfPage requested count))
             Left (P.ContentTooLarge _) -> pure (Left ContentTooLarge)
             Left (P.StreamNumberTooLarge k) -> pure (Left (StreamNumberTooLarge k))
-            Left e -> pure (Left (Unplaced (P.importErrorText e)))
+            Left e
+              | unsupportedPdf e -> pure (Left (UnsupportedPdf (P.importErrorText e)))
+              | otherwise -> pure (Left (Unplaced (P.importErrorText e)))
             Right ip -> recolorPdf (P.VectorFigure ip) ip
         | ".svg" `T.isSuffixOf` T.toLower s -> case S.readSvg bytes of
-            Left (S.SvgMalformed why) -> pure (Left (unreadable why))
-            Left (S.SvgUnsupported us) -> pure $ Left $ case figureColor (piStyle inp) of
-              Nothing -> UnsupportedSvg us
-              Just _ -> ColorConversion "SVG の色の変換で扱えない要素または属性があります"
+            -- a figure Golem cannot read is G08010, G08137 or G08011 with a colour too;
+            -- G08113 is only for one it reads and cannot recolour (root ADR 0547)
+            Left (S.SvgMalformed why) -> pure (Left (Unplaced why))
+            Left (S.SvgBadSize why) -> pure (Left (UnsizedSvg why))
+            Left (S.SvgUnsupported us) -> pure (Left (UnsupportedSvg us))
             Right svg ->
               let drawing = svgDrawing svg
                in recolorPdf (P.SvgFigure drawing) (drawingImportedPage drawing)
         | otherwise -> case P.readImage bytes of
-            Left why -> pure (Left (unreadable (T.pack why)))
+            Left why -> pure (Left (Unplaced (T.pack why)))
             Right image -> case figureColor (piStyle inp) of
               Nothing -> pure (Right (P.RasterFigure image))
               Just swatch -> do
@@ -1021,9 +1041,15 @@ loadFigures inp = do
                   Left why -> Left (ColorConversion why)
                   Right result -> Right (P.RasterFigure (fromMaybe image (raImage result)))
 
-    unreadable why = case figureColor (piStyle inp) of
-      Nothing -> Unplaced why
-      Just _ -> ColorConversion why
+    -- the features of a PDF Golem does not import (G08123, root ADR 0547)
+    unsupportedPdf = \case
+      P.UnsupportedFilter _ -> True
+      P.FontNotEmbedded _ -> True
+      P.SpotColor -> True
+      P.RgbInlineImage -> True
+      P.OptionalContent -> True
+      P.UnsupportedUserUnit -> True
+      _ -> False
 
     recolorPdf original page = case figureColor (piStyle inp) of
       Nothing -> pure (Right original)
@@ -1195,14 +1221,12 @@ figureDiagnostics inp loaded =
     Just (Left why) <- [Map.lookup key loaded],
     d <- case why of
       Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
+      UnsupportedPdf reason -> [diagnostic "G08123" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
+      UnsizedSvg reason -> [diagnostic "G08137" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
       ColorConversion reason -> [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> source <> "（" <> reason <> "）")]
       EncryptedPdf -> [diagnostic "G08105" Error sp ("暗号化された PDF の図版は使えません: " <> source)]
       MissingPdfPage requested count -> [diagnostic "G08106" Error sp ("図版の PDF に " <> T.pack (show requested) <> " ページ目がありません（全 " <> T.pack (show count) <> " ページ）: " <> source)]
-      UnsupportedSvg ps ->
-        [diagnostic "G08011" Error sp (unsupportedMessage source us) | Just us <- [nonEmpty (S.spUnsupported ps)]]
-          <> [diagnostic "G08016" Error sp (markerMessage "SVG の図版の marker が循環しています: " source rs) | Just rs <- [nonEmpty (S.spMarkerCycles ps)]]
-          <> [diagnostic "G08017" Error sp (markerMessage "SVG の図版の marker の入れ子が 9 段を超えます: " source rs) | Just rs <- [nonEmpty (S.spMarkerDepth ps)]]
-          <> [diagnostic "G08101" Error sp (markerSegmentsMessage source n) | Just n <- [S.spMarkerSegments ps]]
+      UnsupportedSvg ps -> [diagnostic code Error sp message | (code, message) <- svgProblemMessages source ps]
       ContentTooLarge -> [diagnostic "G08015" Error sp ("図版の PDF のページの内容をつなぐと 256 MiB を超えます: " <> source)]
       StreamNumberTooLarge k -> [diagnostic "G08020" Error sp ("図版の PDF のページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます: " <> source <> "（" <> T.pack (show k) <> "）")]
   ]

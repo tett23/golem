@@ -23,7 +23,7 @@ import FunctionsLspSpec (functionsLspTests)
 import Golem.Eval.File.Context (builtinInlineCommands)
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
-import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles)
+import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles, toDiagnostic)
 import Golem.Lsp.Workspace
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Syntax
@@ -40,6 +40,7 @@ import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
 import MovedReferencesSpec (movedReferencesTests)
+import MultiRootSpec (multiRootTests)
 import PositionEnumSpec (positionEnumTests)
 import PublishSpec (publishTests)
 import SemanticTokensSpec (semanticTokensTests)
@@ -136,8 +137,9 @@ tests =
     [ fileRenameTests,
       fileMoveTests,
       movedReferencesTests,
+      multiRootTests,
       positionEnumTests,
-      testCase "no codeDescription for a code outside docs/diagnostics.md (golem-cli ADR 0005)" $
+      testCase "no codeDescription for a code outside docs/diagnostics/ (golem-cli ADR 0005)" $
         codeDescriptionUrl (DiagnosticCode "X001") @?= Nothing,
       testCase "definition: label across files, import path, namespaced variable" $ do
         ws <- openWorkspace root
@@ -195,6 +197,55 @@ tests =
         assertBool "commands" ("color" `elem` names (offsetIn src "[co" 3))
         names (offsetIn src "[color " 7) @?= ["accent"]
         assertBool "paths" ("common/values.gm" `elem` names (offsetIn src "@import " 8)),
+      testCase "root ADR 0583 I2, I3, A2: Symbol navigation and rename keep the name and its namespace" $ do
+        let styleText = "[character-styles.shared]\nsize = \"1zw\"\n[paragraph-styles.shared]\nindent = \"0zw\"\n[color.swatches]\nshared = { cmyk = [0,0,0,100] }\n\"潮 影\" = { cmyk = [0,0,0,50] }\n[fonts.shared]\nja = \"font.otf\"\n"
+            src = "@style :shared\nParagraph [style :shared: character] [color :shared: swatch] [color :\"潮 影\": quoted] [cid 1234 font=:shared collection=\"Adobe-Japan1\": 葛].\n"
+            sourceCases = [("@style :shared", 9, "paragraph-styles.shared", 18, "段落スタイル"), ("[style :shared", 9, "character-styles.shared", 18, "文字スタイル"), ("[color :shared", 9, "shared = {", 1, "色見本"), ("font=:shared", 7, "fonts.shared", 7, "フォント役割")]
+            bytes p = TE.encodeUtf8 (if p == "style.toml" then styleText else src)
+            selected (Location p a b) = TE.decodeUtf8 (BS.take (b - a) (BS.drop a (bytes p)))
+        withFrameProject styleText src $ \ws -> do
+          forM_ sourceCases $ \(needle, inner, declaration, atDeclaration, kind) -> do
+            let off = offsetIn src needle inner
+                named = offsetIn styleText declaration atDeclaration
+            map (\l -> (locPath l, selected l, locStart l <= named && named < locEnd l)) (definition ws "a.gm" off) @?= [("style.toml", "shared", True)]
+            hover ws "a.gm" off @?= Just ("shared :: " <> kind)
+          let colourAt = offsetIn src "[color :shared" 9
+              quotedAt = offsetIn src "潮 影" 1
+              escapedName = "夜 " <> T.pack [toEnum 92, '"', '潮', toEnum 92, '"']
+          fmap (map (\(l, name) -> (locPath l, selected l, name))) (renameAt ws Nothing Nothing "a.gm" colourAt "shade")
+            @?= Right [("style.toml", "shared", "shade"), ("a.gm", "shared", "shade")]
+          fmap (map (\(l, name) -> (locPath l, selected l, name))) (renameAt ws Nothing Nothing "a.gm" colourAt "123")
+            @?= Right [("style.toml", "shared", "123"), ("a.gm", "shared", "\"123\"")]
+          fmap (map (\(l, name) -> (locPath l, selected l, name))) (renameAt ws Nothing Nothing "a.gm" quotedAt "夜 \"潮\"")
+            @?= Right [("style.toml", "潮 影", escapedName), ("a.gm", "潮 影", escapedName)]
+          let labels needle n = map cmpLabel (completions ws "a.gm" (offsetIn src needle n))
+          assertBool "Symbol completions stay in their namespace" (all (elem "shared") [labels "@style :shared" 8, labels "[style :shared" 8, labels "font=:shared" 6])
+          assertBool "quoted Symbol completion uses the existing quotes" ("潮 影" `elem` labels "[color :\"" 9),
+      testCase "root ADR 0583 I2, A2: block style Symbols select the table or line declaration" $ do
+        let styleText = "[paragraph-styles.shared]\nindent = \"0zw\"\n[table-styles.shared]\n[line-styles.shared]\nweight = \"1pt\"\n"
+            src = "@style :shared\n| a |\n|---|\n| b |\n\n@style :shared\n@path d=\"M 0 0 L 1 1\"\n"
+            tableAt = offsetIn src ":shared\n|" 2
+            lineAt = offsetIn src ":shared\n@path" 2
+        withFrameProject styleText src $ \ws -> do
+          hover ws "a.gm" tableAt @?= Just "shared :: 表のスタイル"
+          hover ws "a.gm" lineAt @?= Just "shared :: 線のスタイル"
+          forM_ [(tableAt, "table-styles.shared", 14), (lineAt, "line-styles.shared", 13)] $ \(cursor, key, inner) -> do
+            let named = offsetIn styleText key inner
+            map (\l -> locPath l == "style.toml" && locStart l <= named && named < locEnd l) (definition ws "a.gm" cursor) @?= [True],
+      testCase "root ADR 0583 I2, A2: a local gradient Symbol has file-scoped navigation and rename" $ do
+        let styleText = "[color.swatches.red]\ncmyk = [0,100,100,0]\n[color.swatches.blue]\ncmyk = [100,100,0,0]\n"
+            src =
+              "@style-def gradient :dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:red, 1:blue\"\n"
+                <> "@set paint = PathFill.Gradient(:dusk)\n"
+                <> "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=[= paint]\n"
+            declaration = offsetIn src "gradient :dusk" 10
+            reference = offsetIn src "(:dusk)" 2
+            location start = Location "a.gm" start (start + 4)
+        withFrameProject styleText src $ \ws -> do
+          definition ws "a.gm" reference @?= [location declaration]
+          hover ws "a.gm" reference @?= Just "dusk :: グラデーション"
+          references ws "a.gm" reference @?= [location declaration, location reference]
+          renameAt ws Nothing Nothing "a.gm" reference "dawn" @?= Right [(location declaration, "dawn"), (location reference, "dawn")],
       testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
         let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
             src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"
@@ -243,7 +294,9 @@ tests =
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["
         map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n["))) @?= builtinInlineCommands
-        length builtinInlineCommands @?= 33
+        length builtinInlineCommands @?= 40
+        assertBool "root ADR 0631: q is a command completion" ("q" `elem` builtinInlineCommands)
+        assertBool "root ADR 0587: font-fallback is a command completion" ("font-fallback" `elem` builtinInlineCommands)
         assertBool "root ADR 0551: kern is a command completion" ("kern" `elem` builtinInlineCommands)
         assertBool "cites" ("cites" `elem` builtinInlineCommands)
         -- [endnote] is built in, and @endnote is a block command (root ADR 0412)
@@ -465,11 +518,11 @@ tests =
         codesIn "manifest.toml" @?= [],
       testCase "a style.toml error is reported on style.toml (golem-project ADR 0006)" $ withSystemTempDirectory "golem-lsp" $ \tmp -> do
         mapM_ (\f -> createDirectoryIfMissing True (takeDirectory (tmp </> f)) >> copyFile (root </> f) (tmp </> f)) ["manifest.toml", "a.gm", "b.gm", "common/values.gm"]
-        -- with size: without it, the missing key is a second G03006 (docs/adr ADR 0169)
+        -- with size: without it, the missing key is a G03166 (docs/adr ADR 0169, root ADR 0547)
         BS.writeFile (tmp </> "style.toml") "[page]\nsize = \"B6\"\nunknown = 1\n"
         ws <- openWorkspace tmp
         let codesIn p = [c | d <- fromMaybe [] (Map.lookup p (diagnosticsFor ws)), let DiagnosticCode c = diagCode d]
-        codesIn "style.toml" @?= ["G03006"]
+        codesIn "style.toml" @?= ["G03136"]
         codesIn "manifest.toml" @?= [],
       testCase "ADR 0389 I10: inv10_lsp: the LSP reports neither G07127 nor G07128" $ withSystemTempDirectory "golem-lsp" $ \tmp -> do
         BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"]}))
@@ -543,6 +596,16 @@ tests =
         let offset = BS.length (TE.encodeUtf8 (src <> fst (T.breakOn "[ref-number" ref)))
         [(c, spanStart (diagSpan d)) | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws')), let DiagnosticCode c = diagCode d]
           @?= [("G04005", offset)],
+      testCase "root ADR 0609 I16: each related position of a diagnostic is one relatedInformation, in order" $ do
+        let here = mkSpan (FileId 1) 3 5
+            there = mkSpan (FileId 2) 7 9
+            elsewhere = mkSpan (FileId 3) 0 1
+            locate sp = L.Location (L.Uri (T.pack (show (spanFile sp)))) (L.Range (L.Position 0 (fromIntegral (spanStart sp))) (L.Position 0 (fromIntegral (spanEnd sp))))
+            d = (diagnostic "G02018" Error here "m") {diagRelated = [(there, "一つめ"), (elsewhere, "二つめ")]}
+            L.Diagnostic _ _ _ _ _ _ _ related _ = toDiagnostic Utf8 (mkLineIndex "abcdefghij") locate d
+        fmap (map (\(L.DiagnosticRelatedInformation l m) -> (l, m))) related @?= Just [(locate there, "一つめ"), (locate elsewhere, "二つめ")]
+        let L.Diagnostic _ _ _ _ _ _ _ none _ = toDiagnostic Utf8 (mkLineIndex "abcdefghij") locate (diagnostic "G02018" Error here "m")
+        none @?= Nothing,
       testCase "a notice is published as Information (golem-syntax ADR 0002)" $ do
         lspSeverity Notice @?= L.DiagnosticSeverity_Information
         lspSeverity Warning @?= L.DiagnosticSeverity_Warning
@@ -702,7 +765,7 @@ tests =
         encodingKind Utf16 @?= L.PositionEncodingKind_UTF16,
       testCase "only the matching initialize response gets its positionEncoding replaced (ADR 0002)" $ do
         let resp = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
-            expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1}},\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
+            expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1,\"multiRoot\":1}},\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
             decode = J.decode :: BL.ByteString -> Maybe J.Value
         (decode =<< rewriteInitializeResponse (M.IdInt 1) Utf8 resp) @?= decode expected
         rewriteInitializeResponse (M.IdInt 2) Utf8 resp @?= Nothing

@@ -27,6 +27,15 @@ based-on = "print"
 # [ink-coverage]
 # severity = "warning"
 # max = 350
+#
+# [page-image-color-space]
+# severity = "warning"
+#
+# [page-rgb-paint]
+# severity = "warning"
+#
+# [transparency]
+# severity = "off"
 
 # ページ数を折の単位にそろえる印刷所では、次の行の # を外します（print では off です）。
 # [page-count]

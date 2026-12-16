@@ -22,6 +22,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR (Document (..))
 import Golem.Eval.File.Context (PluginHook (..), noPlugins)
+import Golem.Eval.Functions (CommandHandler)
 import Golem.Project.Manifest
 import Golem.Syntax
 
@@ -33,7 +34,7 @@ data LoadedPlugins = LoadedPlugins
   }
 
 -- | As in src-plugins/Golem/Evaluate/Plugins.hs.
-type FunctionFilter = FilePath -> Text -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
+type FunctionFilter = FilePath -> Text -> Maybe SrcSpan -> FilePath -> CommandHandler -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic], CommandHandler))
 
 -- | The type of golem-plugin, of the same form (docs/adr/0121).
 data HostContext = HostContext
@@ -51,29 +52,29 @@ maxDataBytes :: Int64
 maxDataBytes = 64 * 1024 * 1024
 
 -- | The filters of [[filters]] of the .emet over the document of a file, in their order (docs/adr/0162).
-filtersOver :: FunctionFilter -> Manifest -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic])
-filtersOver functionFilter manifest path doc0 =
+filtersOver :: FunctionFilter -> Manifest -> CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler)
+filtersOver functionFilter manifest commands0 path doc0 =
   foldl
     ( \acc f -> case acc of
         Left ds -> Left ds
-        Right (doc, ws)
-          | path `notElem` fdFiles f -> Right (doc, ws)
+        Right (doc, ws, h)
+          | path `notElem` fdFiles f -> Right (doc, ws, h)
           | otherwise -> case fdSource f of
-              FilterPlugin _ -> Right (doc, ws)
-              FilterFunction emet -> case functionFilter emet (fdFilter f) path doc of
+              FilterPlugin _ -> Right (doc, ws, h)
+              FilterFunction emet -> case functionFilter emet (fdFilter f) (fdFilterSpan f) path h doc of
                 Just (Left ds) -> Left ds
-                Just (Right (doc', ws')) -> Right (doc', ws <> ws')
-                Nothing -> Right (doc, ws)
+                Just (Right (doc', ws', h')) -> Right (doc', ws <> ws', h')
+                Nothing -> Right (doc, ws, h)
     )
-    (Right (doc0, []))
+    (Right (doc0, [], commands0))
     (manifestFilters manifest)
 
 {- | The arguments of src-plugins/Golem/Evaluate/Plugins.hs; only the FileId
 of manifest.toml, the filters of the .emet and the manifest are used.
 -}
-loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
-loadPlugins _ _ _ mfid _ _ _ _ functionFilter manifest
-  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ <- manifestFilters manifest] =
+loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> Text -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
+loadPlugins _ _ _ mfid _ _ _ _ _ functionFilter manifest
+  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] =
       pure (LoadedPlugins (Right noPlugins {phApplyFilters = filtersOver functionFilter manifest}) [] Map.empty)
   | otherwise =
       pure (LoadedPlugins (Left [diagnostic "G06106" Error (mkSpan mfid 0 0) "このビルドの Golem にはプラグインの機能がありません"]) [] Map.empty)

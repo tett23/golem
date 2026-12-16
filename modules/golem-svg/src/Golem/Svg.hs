@@ -143,6 +143,8 @@ data SvgProblems = SvgProblems
 data SvgError
   = -- | the reason of G08010
     SvgMalformed !Text
+  | -- | the reason of G08137: no size, or a number of the size out of range (root ADR 0547)
+    SvgBadSize !Text
   | -- | G08011, G08016, G08017 and G08101; at least one is not empty
     SvgUnsupported !SvgProblems
   deriving stock (Eq, Show)
@@ -974,8 +976,8 @@ rootGeometry root = do
   -- a size of a number outside the range is no size (docs/adr ADR 0041, ADR 0083); too large wins
   let sizeHas p = any (\k -> maybe False p (attr k root)) ["width", "height", "viewBox"]
   if
-    | sizeHas tooLarge -> Left (SvgMalformed "大きさの数が大きすぎます")
-    | sizeHas tooSmall -> Left (SvgMalformed "大きさの数が小さすぎます")
+    | sizeHas tooLarge -> Left (SvgBadSize "大きさの数が大きすぎます")
+    | sizeHas tooSmall -> Left (SvgBadSize "大きさの数が小さすぎます")
     | otherwise -> Right ()
   let attrPos k = case [atPos a | a <- elAttrs root, atName a == k] of
         q : _ -> q
@@ -995,7 +997,7 @@ rootGeometry root = do
     (Just w, Nothing, Just (_, _, vw, vh)) | w > 0 -> Right (w, w * vh / vw)
     (Nothing, Just h, Just (_, _, vw, vh)) | h > 0 -> Right (h * vw / vh, h)
     (Nothing, Nothing, Just (_, _, vw, vh)) -> Right (vw, vh)
-    _ -> if null probs then Left (SvgMalformed "SVG の大きさがありません") else Right (1, 1)
+    _ -> if null probs then Left (SvgBadSize "SVG の大きさがありません") else Right (1, 1)
   let (m, clip) = case vb of
         Nothing -> (identity, Nothing)
         Just box -> viewBoxMatrix (fromMaybe "" (attr "preserveAspectRatio" root)) box size

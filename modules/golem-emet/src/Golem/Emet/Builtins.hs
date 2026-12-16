@@ -11,6 +11,11 @@ are given as their own (docs/adr/0161): @List.map :: (a -> e b) -> List a
 its argument, a string literal: the checker gives it the type
 @<file "path"> String@, and the evaluator calls the handler of the
 driver for it.
+
+@Inline@, @Block@, @Layout@, @File@ and @Setting@ are the Golem library: a file
+sees them only when it imports them (@import Golem.Inline@, root ADR
+0616). The built-in sources see one another without import; the bundled
+commands import what they use.
 -}
 module Golem.Emet.Builtins
   ( builtinSources,
@@ -36,15 +41,32 @@ builtinSources =
     ("Inline", "<builtin>/Inline.emet", inlineSource),
     ("Block", "<builtin>/Block.emet", blockSource),
     ("Layout", "<builtin>/Layout.emet", layoutSource),
-    ("Pdf", "<builtin>/Pdf.emet", pdfSource)
+    ("Pdf", "<builtin>/Pdf.emet", pdfSource),
+    ("Symbol", "<builtin>/Symbol.emet", "pub name :: Symbol -> String\n"),
+    ("Setting", "<builtin>/Setting.emet", settingSource)
   ]
+
+{- | The settings of the book (root ADR 0614): the writing mode and the
+numbers in vertical text, each read by a primitive of no arguments whose
+requirement is its setting. The evaluator gives the values of the
+handler.
+-}
+settingSource :: Text
+settingSource =
+  T.unlines
+    [ "pub data WritingMode = Horizontal | Vertical",
+      "pub data VerticalNumbers = Kanji | KanjiDigits | Tcy | Auto | AutoDigits",
+      "pub writingMode :: <setting \"writing-mode\"> WritingMode",
+      "pub verticalNumbers :: <setting \"vertical-numbers\"> VerticalNumbers"
+    ]
 
 {- | The constructors of the built-in modules that no module may use: the
 one of @Inline.Deferred@, whose value is the index of a deferred
-expression of the IR (docs/adr/0162).
+expression of the IR (docs/adr/0162), and the one of @Inline.Span@, a range
+of the source only @spanOf@ makes (root ADR 0609).
 -}
 hiddenConstructors :: [(Text, Text)]
-hiddenConstructors = [("Inline", "Opaque")]
+hiddenConstructors = [("Inline", "Opaque"), ("Inline", "SpanOpaque")]
 
 {- | Private signatures for the driver operations of root ADR 0570.
 Only the bundled compiler loads this module.
@@ -52,7 +74,9 @@ Only the bundled compiler loads this module.
 bundledHostSource :: Text
 bundledHostSource =
   T.unlines
-    [ "pub data ImportSite = ImportSite",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "pub data ImportSite = ImportSite",
       "pub data ImportExports = ImportExports",
       "pub data ImportLookup = Found ImportExports | Missing ImportExports | Unreadable ImportExports",
       "pub data TableSource = TableSource",
@@ -72,7 +96,7 @@ bundledHostSource =
       "pub reportDiagnostic :: Diagnostic -> <diagnostics> Blocks",
       "pub bindVariable :: VariableSource -> <bindings> Blocks",
       "pub evaluateBody :: BodySource -> Maybe String -> <body> Blocks",
-      "pub lookupFrameValue :: FrameSource -> <bindings> Maybe (String, Blocks)",
+      "pub lookupFrameValue :: FrameSource -> <bindings> Maybe (Symbol, Blocks)",
       "pub readPrintingContext :: PrintingSource -> <context> List Inlines",
       "pub lookupPrintingStyle :: PrintingSource -> <context> Maybe (List Inlines)",
       "pub registerNamedNote :: NoteSource -> <notes> Blocks",
@@ -83,7 +107,9 @@ bundledHostSource =
 bundledCommandsSource :: Text
 bundledCommandsSource =
   T.unlines
-    [ "collectImport :: Host.ImportSite -> <importDeclaration> Blocks",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "collectImport :: Host.ImportSite -> <importDeclaration> Blocks",
       "collectImport site = Host.declareImport site",
       "",
       "bindImport :: Host.ImportSite -> <importBinding> Blocks",
@@ -144,9 +170,9 @@ inlineSource =
     [ "pub data Inline =",
       "  Text String",
       "  | Ruby RubyAnnotation",
-      "  | Kenten (Maybe String) (List Inline)",
-      "  | Color String (List Inline)",
-      "  | CharStyle String (List Inline)",
+      "  | Kenten (Maybe KentenShape) (List Inline)",
+      "  | Color Symbol (List Inline)",
+      "  | CharStyle Symbol (List Inline)",
       "  | Tcy TcyContent",
       "  | Warichu String",
       "  | Upright String",
@@ -160,18 +186,32 @@ inlineSource =
       "  | Cite (List CiteItem)",
       "  | ProofComment String",
       "  | LineBreak",
+      "  | JoinLeft",
+      "  | JoinUp",
       "  | Aki AkiAmount",
       "  | Kern Rat",
       "  | VariationGlyph String String",
-      "  | DirectCid Nat String String String",
+      "  | DirectCid Nat Symbol String String",
       "  | OpenTypeFeatures (List String) (List Inline)",
       "  | FontAxes (Maybe String) (List FontAxis) (List Inline)",
       "  | ChannelItem String (Maybe String) (Maybe String) (List Inline)",
       "  | Link String (List Inline)",
       "  | Lang String (List Inline)",
       "  | Fill",
+      "  | HideInline AkiAmount",
       "  | Distribute AkiAmount (List Inline)",
+      "  | FontFallback (List FontFallbackRole) (List Inline)",
+      "  | Outlined (List Inline)",
+      "  | Unit (Maybe Symbol) UnitClass UnitVertical (Maybe String) String",
+      "  | QuoteMark QuoteSide String",
       "  | MathInline String MathExpr",
+      "",
+      "pub data QuoteSide = QuoteOpening | QuoteClosing",
+      "pub data UnitClass = UnitIdeograph | UnitWestern",
+      "",
+      "pub data UnitVertical = UnitSideways | UnitUpright",
+      "",
+      "pub data FontFallbackRole = FontFallbackRole String Symbol",
       "",
       "pub data MathExpr = MathAtom String | MathSeq (List MathExpr) | MathOp String (List MathExpr) | MathScript MathExpr (Maybe MathExpr) (Maybe MathExpr) | MathMatrix String (List (List MathExpr))",
       "",
@@ -191,6 +231,8 @@ inlineSource =
       "",
       "pub data NumberStyle = Kanji | KanjiDigits | TateChuYoko",
       "",
+      "pub data KentenShape = Sesame | OpenSesame | Dot | OpenDot | Circle | OpenCircle | DoubleCircle | OpenDoubleCircle | Triangle | OpenTriangle",
+      "",
       "pub data RefKind = RefNumber | RefTitle | RefPage",
       "",
       "pub data AkiAmount = Zw Rat | Sp Nat",
@@ -199,16 +241,28 @@ inlineSource =
       "",
       "pub data Deferred = Opaque Nat",
       "",
+      "pub data Span = SpanOpaque",
+      "",
+      "pub spanOf :: Inline -> Nat -> Nat -> Span",
+      "",
+      "pub at :: Span -> Inline -> Inline",
+      "",
+      "pub inherit :: Inline -> Inline -> Inline",
+      "",
+      "pub data Arg = Word String | Keyword String String",
+      "",
+      "pub call :: Span -> String -> List Arg -> <command> List Inline",
+      "",
       "pub text :: String -> List Inline",
       "text s = [Text s]",
       "",
       "pub ruby :: String -> List Inline -> List Inline",
       "ruby reading base = [Ruby (RubyAnnotation base reading Nothing)]",
       "",
-      "pub style :: String -> List Inline -> List Inline",
+      "pub style :: Symbol -> List Inline -> List Inline",
       "style name xs = [CharStyle name xs]",
       "",
-      "pub color :: String -> List Inline -> List Inline",
+      "pub color :: Symbol -> List Inline -> List Inline",
       "color name xs = [Color name xs]",
       "",
       "pub kenten :: List Inline -> List Inline",
@@ -218,6 +272,16 @@ inlineSource =
       "tcy s = [Tcy (TcyLiteral s)]",
       "",
       "pub note :: List Inline -> List Inline",
+      "",
+      "pub unknownEmojiShortcode :: String -> List Inline",
+      "",
+      "pub unknownEmojiShortcodeAt :: Span -> String -> List Inline",
+      "",
+      "pub malformedNumberSugar :: Span -> String -> List Inline",
+      "",
+      "pub malformedRubySugar :: Span -> String -> List Inline",
+      "",
+      "pub unknownKunojiArgument :: String -> List Inline",
       "",
       "pub plain :: List Inline -> String",
       "plain xs = String.join \"\" (List.map plainOf xs)",
@@ -232,6 +296,10 @@ inlineSource =
       "plainOf (DirectCid _ _ _ fallback) = fallback",
       "plainOf (OpenTypeFeatures _ xs) = plain xs",
       "plainOf (FontAxes _ _ xs) = plain xs",
+      "plainOf (FontFallback _ xs) = plain xs",
+      "plainOf (Outlined xs) = plain xs",
+      "plainOf (Unit _ _ _ _ s) = s",
+      "plainOf (QuoteMark _ s) = s",
       "plainOf (Link _ xs) = plain xs",
       "plainOf (Lang _ xs) = plain xs",
       "plainOf (Distribute _ xs) = plain xs",
@@ -251,8 +319,8 @@ blockSource :: Text
 blockSource =
   T.unlines
     [ "pub data Block =",
-      "  Paragraph (Maybe String) Inlines",
-      "  | KeyedParagraph String (List StyleKey) Inlines",
+      "  Paragraph (Maybe Symbol) Inlines",
+      "  | KeyedParagraph Symbol (List StyleKey) Inlines",
       "  | Heading Nat HeadingAttrs Inlines",
       "  | BulletList (List ListItem)",
       "  | OrderedList (List ListItem)",
@@ -265,17 +333,20 @@ blockSource =
       "  | ForcedBreak BreakKind",
       "  | PageControl PageControl",
       "  | BlankLines Nat",
-      "  | Separator String",
-      "  | FrameBlock String (List Block)",
+      "  | Separator Symbol",
+      "  | FrameBlock Symbol (List Block)",
       "  | QuoteBlock (List Block)",
       "  | MathBlock String String (List MathRow)",
       "  | TheoremBlock String TheoremHead Inlines",
       "  | KeyedTheoremBlock String (List StyleKey) TheoremHead Inlines",
       "  | PathBlock PathRef",
+      "  | MasterBlock Symbol",
+      "  | HideBlock (Maybe Inline.AkiAmount) Inline.AkiAmount",
+      "  | HidePage Nat Inline.AkiAmount Inline.AkiAmount Inline.AkiAmount Inline.AkiAmount",
+      "  | TextArtBlock (List String) (Maybe Symbol) (Maybe String) Rat",
       "",
-      "pub data PathRef = PathNumber Nat | PathDeclared String String String (Maybe String) | PathPainted String String String (Maybe String) PathFill",
-      "  | MasterBlock String",
-      "pub data PathFill = GradientFill String",
+      "pub data PathRef = PathNumber Nat | PathDeclared String String String (Maybe Symbol) | PathPainted String String String (Maybe Symbol) PathFill",
+      "pub data PathFill = GradientFill Symbol",
       "",
       "pub data StyleKey = StyleKey String StyleValue",
       "",
@@ -293,7 +364,7 @@ blockSource =
       "",
       "pub data Alignment = AlignDefault | AlignLeft | AlignCenter | AlignRight",
       "",
-      "pub data Table = Table { aligns :: List Alignment, widths :: List ColumnWidth, caption :: Maybe Inlines, nonumber :: Bool, style :: Maybe String, header :: List Inlines, rows :: List (List Inlines) }",
+      "pub data Table = Table { aligns :: List Alignment, widths :: List ColumnWidth, caption :: Maybe Inlines, nonumber :: Bool, style :: Maybe Symbol, header :: List Inlines, rows :: List (List Inlines) }",
       "",
       "pub data ColumnWidth = ColumnAuto | ColumnZw Rat | ColumnAbs Nat | ColumnPercent Rat",
       "",
@@ -319,13 +390,19 @@ blockSource =
       "",
       "pub data PageControl = NoBreak | NoBreakLines Nat | NeedLines Nat | AdjustLines Int | ColumnSwitch (Maybe String)",
       "",
+      "pub spanOf :: Block -> Inline.Span",
+      "",
+      "pub at :: Inline.Span -> Block -> Block",
+      "",
+      "pub inherit :: Block -> Block -> Block",
+      "",
       "pub paragraph :: Inlines -> Blocks",
       "paragraph xs = [Paragraph Nothing xs]",
       "",
-      "pub styled :: String -> Inlines -> Blocks",
+      "pub styled :: Symbol -> Inlines -> Blocks",
       "styled name xs = [Paragraph (Just name) xs]",
       "",
-      "pub separator :: String -> Blocks",
+      "pub separator :: Symbol -> Blocks",
       "separator name = [Separator name]",
       "",
       "pub bullets :: List Blocks -> Blocks",
@@ -453,8 +530,8 @@ layoutSource =
   T.unlines
     [ "pub data Drawing = Drawing Rat Rat String (List Item)",
       "pub data Item = Path (Maybe Fill) (Maybe Stroke) (List Segment) | Group Transform (List Item)",
-      "pub data Fill = SolidFill String | GradientFill String",
-      "pub data Stroke = Stroke String Rat",
+      "pub data Fill = SolidFill Symbol | GradientFill Symbol",
+      "pub data Stroke = Stroke Symbol Rat",
       "pub data Segment = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath",
       "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat"
     ]

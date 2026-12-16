@@ -70,8 +70,8 @@ tests =
         codes "@style body\n本文\n" @?= [],
       testCase "root ADR 0467 I1: @style quote without named arguments is the style quote without keys" $
         styles "@style quote\n本文\n" @?= [Just "quote"],
-      testCase "root ADR 0467 I1: @style line-pitch=\"16pt\" without a name is G02047, as before" $ do
-        codes "@style line-pitch=\"16pt\"\n本文\n" @?= ["G02047"]
+      testCase "root ADR 0467 I1, root ADR 0547 I2: @style line-pitch=\"16pt\" without a name is G02161" $ do
+        codes "@style line-pitch=\"16pt\"\n本文\n" @?= ["G02161"]
         styles "@style line-pitch=\"16pt\"\n本文\n" @?= [Nothing],
       testCase "root ADR 0467 I2: @style body line-pitch=\"16pt\" is body with the key line-pitch" $ do
         styles "@style body line-pitch=\"16pt\"\n本文\n" @?= [Just (keyed "body" [("line-pitch", "16pt")])]

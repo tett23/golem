@@ -1,0 +1,18 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "10pt"
+characters = 30
+lines = 33
+line-pitch = "14pt"
+columns = 1
+position = { top = "18mm", gutter = "20mm" }
+
+# scripts/release/font-approval.sh copies the font and its license from
+# modules/golem-font/test/fonts (SIL Open Font License 1.1)
+[fonts.body]
+latin = "fonts/SourceSansPro-Regular.otf"
+latin-license = "fonts/OFL.txt"

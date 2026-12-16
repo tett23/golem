@@ -1,6 +1,6 @@
 # ADR 0362: 分割禁止の字間を行の調整で伸ばさない
 
-Status: accepted
+Status: superseded [{"part":"字間を伸ばさない組","by":["docs/adr/0653-keep-ref-numbers-with-the-preceding-character.md"],"kind":"supplement"}]
 
 ## 文脈
 

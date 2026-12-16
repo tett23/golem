@@ -98,7 +98,7 @@ CSV と TSV で前処理は同じなので、`golem fmt` は形式（`format`）
 
 - 仕様書の「fmt」の節に、表のファイルの前処理と、引数なしと引数ありの扱いを書く。「`golem fmt` は TOML を整形しない」の段落の近くに、表のファイルでは BOM と改行のほかを直さないことを書く。
 - 仕様書の `@table` の節（表のファイルの読み方）に、`golem fmt` で BOM と改行を直せることを書く。
-- [docs/diagnostics.md](../diagnostics.md) の G02082 の直し方に、`golem fmt` で LF に直せることを足す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G02082 の直し方に、`golem fmt` で LF に直せることを足す。
 - 使い手のマニュアルの `golem fmt` の説明に、表のファイルを直すことと、別の拡張子の表のファイルの注意を書く。
 - [golem-eval ADR 0004](../golem-eval/adr/0004-tsv-tables.md) と [golem-fmt ADR 0004](../golem-fmt/adr/0004-fmt-without-arguments-fixes-cr.md) はコミット済みなので書き換えず、ステータスの行から、この ADR へのリンクを付ける。
 

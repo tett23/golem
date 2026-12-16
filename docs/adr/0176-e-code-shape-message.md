@@ -50,7 +50,7 @@ manifest.toml:21:57: error[G03024]: 診断のコードは文字列で書きま�
 
 | 文書 | 場所 | 中身 |
 | --- | --- | --- |
-| [docs/diagnostics.md](../diagnostics.md) | G03024 の「意味」のメッセージと「直し方」 | `診断のコードは G と 5 桁の数字で書きます: <文字列>`、「コードは大文字の `G` と 5 桁の数字で書く」 |
+| [docs/diagnostics.md](../diagnostics/diagnostics.md) | G03024 の「意味」のメッセージと「直し方」 | `診断のコードは G と 5 桁の数字で書きます: <文字列>`、「コードは大文字の `G` と 5 桁の数字で書く」 |
 | [docs/specifications.md](../specifications.md) | 「構文木と diagnostics」の節 | 「コードは `G`、diagnostic を出す段階の 2 桁、番号の 3 桁からなる 5 桁である」 |
 | README.md | diagnostics の段落 | 「コードは `G` と、段階の 2 桁と番号の 3 桁からなる 5 桁の数字である」 |
 | 使い手のマニュアル | 付録 E の冒頭（`manual/appendices/e-errors.gm` の 10 行め） | 「コードは G と 5 桁の数字です」 |
@@ -58,7 +58,7 @@ manifest.toml:21:57: error[G03024]: 診断のコードは文字列で書きま�
 | 開発者のマニュアル | 「diagnostic のコード」の節（`manual-dev/part1/02-diagnostics.gm` の 116 行め） | 「diagnostic のコードは、G と 5 桁の数字である」 |
 | 開発者のマニュアル | 「diagnostic のコードの説明」の節（同 169 行めと 177 行め） | 形の誤りの説明と、`golem explain` の出力の例 |
 
-[docs/diagnostics.md](../diagnostics.md) の「番号の区分」の節は、`E` のコードと段階の表をすでに持つ。
+[docs/diagnostics.md](../diagnostics/diagnostics.md) の「番号の区分」の節は、`E` のコードと段階の表をすでに持つ。
 仕様書の Emet の節も、「誤りのコードは `E` と 5 桁の数字である」と書く。
 使い手のマニュアルの付録 E は、E02109 の項目を持つのに、冒頭では、コードを G と 5 桁の数字だとしている。
 
@@ -90,7 +90,7 @@ golem-cli と golem-project は、すでに golem-syntax から `isCodeShape` �
 
 ### 文書
 
-- [docs/diagnostics.md](../diagnostics.md) の G03024 の「意味」のメッセージを新しい文言にし、「直し方」を「コードは大文字の `G` か `E` の後に 5 桁の数字を続けて書く」にする。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G03024 の「意味」のメッセージを新しい文言にし、「直し方」を「コードは大文字の `G` か `E` の後に 5 桁の数字を続けて書く」にする。
 - [docs/specifications.md](../specifications.md) の「構文木と diagnostics」の節に、Emet のコードは `E` で始まることと、`golem explain`、`silence-notices`、`silence-info` が `E` のコードも受け付けることを書く。
 - README.md の diagnostics の段落に、Emet のコードは `E` で始まることを書く。
 - 使い手のマニュアルの付録 E の冒頭と G03024 の項目を、新しい形の言い方に直す。冒頭には、`E` で始まるコードが関数を書くファイル（`.emet`）の誤りであることを一文で足す。
@@ -169,5 +169,5 @@ golem-syntax のテストで、形の言い方の値が `G` と `E` の両方を
 - [docs/roadmap.md](../roadmap.md) の v0.1.0-rc4 の「`E` のコードの形の誤りのメッセージ」
 - [ADR 0160](0160-emet-function-language-core.md)、[docs/adr/0061](0061-five-digit-diagnostic-codes.md)、[docs/adr/0104](0104-info-severity.md)、[ADR 0094](0094-visual-regression-page-hashes-at-72-dpi.md)、[ADR 0096](0096-before-and-after-images-of-changed-pages.md)
 - [golem-cli ADR 0005](../golem-cli/adr/0005-explain-diagnostic-codes.md)、[golem-cli ADR 0009](../golem-cli/adr/0009-explain-several-codes.md)、[golem-syntax ADR 0002](../golem-syntax/adr/0002-notice-severity.md)
-- [docs/diagnostics.md](../diagnostics.md) の G03024
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) の G03024
 - [docs/manual-policy.md](../manual-policy.md)

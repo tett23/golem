@@ -23,14 +23,15 @@ import Test.Tasty.HUnit
 of wrap around on the master page, from the outside: it covers the last
 @n@ characters of the column on the odd pages, the first on the even
 ones, the margin beyond them to the fore-edge, from @y0@ to @y1@ pt down
-the page. With @free@, the lines are placed without the grid.
+the page. With @free@, the lines are placed without the grid. Its wrap-gap
+is 0, so that the blocks keep off the frame alone (root ADR 0625 I2).
 -}
 aroundAt :: Bool -> Integer -> Integer -> Integer -> Integer -> BS.ByteString
 aroundAt free chars n y0 y1 =
   let base = replaceIn "characters = 12" ("characters = " <> T.pack (show chars)) horizontalStyle
       placed = if free then replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" base else base
       width = toSp Mm 148 - toSp Mm 20 - ptSp (10 * chars - 10 * n)
-      keys = "x = \"0pt\"\ny = \"" <> T.pack (show y0) <> "pt\"\nwidth = \"" <> T.pack (spPt width) <> "\"\nheight = \"" <> T.pack (show (y1 - y0)) <> "pt\"\nwrap = \"around\"\nx-from = \"outside\"\n"
+      keys = "x = \"0pt\"\ny = \"" <> T.pack (show y0) <> "pt\"\nwidth = \"" <> T.pack (spPt width) <> "\"\nheight = \"" <> T.pack (show (y1 - y0)) <> "pt\"\nwrap = \"around\"\nx-from = \"outside\"\nwrap-gap = \"0\"\n"
    in figStyle (placed <> frameDef "side" keys <> "\n[masters.body]\nframes = [\"side\"]\n")
 
 -- | The style of 'aroundAt' without the frame on the master page.

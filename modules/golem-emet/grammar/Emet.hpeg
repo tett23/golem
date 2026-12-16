@@ -38,6 +38,7 @@
 %trivia Comment
 %token SepNl
 %token StrTok
+%token SymbolTok
 %token CharTok
 %token OpenBlock
 %token CloseBlock
@@ -71,7 +72,7 @@ loc (Span s e) = Loc (posOffset s) (posOffset e)
 -- | The words that are no names: those of the language, and those it reserves (E01102).
 reservedWords :: [Text]
 reservedWords =
-  [ "pub", "inline", "block", "filter", "fn", "data", "type", "import", "as", "where", "case", "of", "otherwise",
+  [ "pub", "inline", "block", "filter", "book", "fn", "data", "type", "import", "as", "where", "case", "of", "otherwise",
     "if", "then", "else", "for", "while", "let", "in", "lazy", "class", "instance", "deriving", "default"
   ]
 
@@ -127,8 +128,17 @@ Decl <- Import
       / s:Signature { DSig s }
       / q:Equation { DEq q }
 
+# A file by its path, or a module of the Golem library by its name (root ADR 0616).
 Import :: Decl
-Import <- s:KS<'import'>(False) p:StrLitLoc(False) { DImport (s <-> snd p) (fst p) (snd p) }
+Import <- s:KS<'import'>(False) p:StrLitLoc(False) { DImport (s <-> snd p) (ImportPath (fst p)) (snd p) }
+        / s:KS<'import'>(False) m:ModNameLoc { DImport (s <-> snd m) (ImportModule (fst m)) (snd m) }
+
+ModNameLoc :: (Text, Loc)
+ModNameLoc <- m:ModName Sp(False) { m }
+
+# Words with an uppercase head joined by dots: Golem.Inline.
+ModName :: (Text, Loc)
+ModName <- w:$([A-Z] IdChar* ('.' [A-Z] IdChar*)*) !IdChar !'.' { (w, loc _span) }
 
 Data :: Decl
 Data <- p:PubOpt s:KS<'data'>(False) n:ConNameLoc(False) vs:VarName(False)* EqS c:ConDecl cs:(DataBarS ConDecl)* { DData (maybe s id p <-> conDeclLoc (last (c : cs))) (maybe False (const True) p) (fst n) vs (c : cs) }
@@ -160,6 +170,7 @@ KindWord :: (Kind, Loc)
 KindWord <- l:KS<'inline'>(False) { (KindInline, l) }
           / l:KS<'block'>(False) { (KindBlock, l) }
           / l:KS<'filter'>(False) { (KindFilter, l) }
+          / l:KS<'book'>(False) { (KindBook, l) }
           / l:KS<'fn'>(False) { (KindFn, l) }
 
 LocalSignature :: Signature
@@ -370,7 +381,8 @@ CmpOp <- SpN '==' SpN { OpEq }
        / SpN '>' SpN { OpGt }
 
 App(nl :: Bool) :: Expr
-App <- f:Atom(nl) as:Atom(nl)* { apps f as }
+App <- s:SymbolLitLoc(nl) { ESymbol (snd s) (fst s) }
+     / f:Atom(nl) as:Atom(nl)* { apps f as }
 
 Atom(nl :: Bool) :: Expr
 Atom <- s:OpenParenS e:Expr(True) es:(CommaS Expr(True))* c:CloseParenS(nl) { tupleOr (ETuple (s <-> c)) (EParen (s <-> c)) e es }
@@ -431,6 +443,14 @@ NumLitLoc <- n:NumTok Sp(nl) { n }
 
 NumTok :: (Value, Loc)
 NumTok <- t:$([0-9]+ ('.' [0-9]+)? ('e' [+\-]? [0-9]+)?) !IdChar { (numberValue t, loc _span) }
+
+# Only at the start of a term. The following argument atoms keep : for cons.
+SymbolLitLoc(nl :: Bool) :: (Text, Loc)
+SymbolLitLoc <- s:SymbolTok Sp(nl) { s }
+
+SymbolTok :: (Text, Loc)
+SymbolTok <- ':' s:StrTok { (fst s, loc _span) }
+           / ':' n:$([a-zA-Z_] [a-zA-Z0-9_\-]*) { (n, loc _span) }
 
 StrLitLoc(nl :: Bool) :: (Text, Loc)
 StrLitLoc <- s:StrTok Sp(nl) { s }

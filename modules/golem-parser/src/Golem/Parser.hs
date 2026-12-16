@@ -24,7 +24,7 @@ import Golem.Parser.AST (Block (..), DefGroup (..), File (..), Inline (..), Loca
 import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
-import Golem.Parser.Lower (lower)
+import Golem.Parser.Lower (concealedSpans, lower)
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
 import Peg.Runtime (SyntaxError (..))
@@ -53,7 +53,9 @@ parse fid src =
           || ( diagCode d `elem` [DiagnosticCode "G01010", DiagnosticCode "G01017", DiagnosticCode "G01020"]
                  && any (spanContains (diagSpan d) . diagSpan) recovered
              )
-   in (cst, sortOn (spanStart . diagSpan) (filter (not . covered) (map (syntaxErrorDiagnostic fid) errs) <> extra))
+      hidden = [s | T.isInfixOf "[hide" src || T.isInfixOf "@hide" src, s <- concealedSpans fid cst]
+      visible d = not (any (\s -> spanStart s <= spanStart (diagSpan d) && spanStart (diagSpan d) < spanEnd s) hidden)
+   in (cst, sortOn (spanStart . diagSpan) (filter visible (filter (not . covered) (map (syntaxErrorDiagnostic fid) errs) <> extra)))
 
 {- | The diagnostics of the blocks between ::: lines (root ADR 0459), at
 the line that opens: G01030 without the line that closes. G01031 is
@@ -310,11 +312,15 @@ labelCode = \case
   Just "close" -> ("G01017", "ここに閉じ括弧 ] が必要です")
   Just "comment_close" -> ("G01018", "コメントが段落の中で閉じていません")
   Just "arg_order" -> ("G01019", "位置引数と *[...] は、key=value と **[...] より前に書きます")
+  -- the same cause in the parentheses of a call, which have no *[...] nor **[...] (root ADR 0613)
+  Just "call_arg_order" -> ("G01019", "位置引数は、key=value より前に書きます")
   Just "expr" -> ("G01020", "式を解釈できません")
   Just "bracket" -> ("G01021", "[ の後にはコマンド名か = が必要です。本文の [ は \\[ と書きます")
   Just "table_row" -> ("G01023", "表の行は | で始まり | で終わります")
   Just "hard_break" -> ("G01024", "行末の \\ は段落の中の強制改行です。次の行に段落の続きが要ります。本文の \\ は \\\\ と書きます")
   Just "reserved" -> ("G01100", "予約された記法です。今のバージョンでは使えません")
+  -- the .. of a range, which is fixed otherwise than [! and @! (root ADR 0547)
+  Just "reserved_range" -> ("G01103", "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります")
   Just "range_end" -> ("G02110", "範囲の端には数を書きます")
   Just other -> ("G01029", "構文エラー（" <> other <> "）")
   Nothing -> ("G01022", "解釈できない入力が残っています")
@@ -327,8 +333,10 @@ syntaxErrorDiagnostic fid e =
 
 -- | Each missing separator at a comment boundary is one lint info.
 commentBoundaryInfos :: FileId -> Node -> [Diagnostic]
-commentBoundaryInfos fid = go 0
+commentBoundaryInfos fid root = filter visible (go 0 root)
   where
+    hidden = concealedSpans fid root
+    visible d = not (any (\s -> spanStart s <= spanStart (diagSpan d) && spanStart (diagSpan d) < spanEnd s) hidden)
     go start n =
       let cs = childrenAt start (nodeChildren n)
           nested = concat [go offset m | (offset, ElemNode m) <- cs]

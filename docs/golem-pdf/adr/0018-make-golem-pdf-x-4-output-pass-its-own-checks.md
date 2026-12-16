@@ -29,7 +29,7 @@ PDF Reference 1.6 の 5.8 節は、埋め込む TrueType のフォントに `cvt
 PDF/X-4 の検査は、規格の文面か Acrobat のプリフライトのどちらかが違反とするものを違反とする方針である（2026-12-08 にメンテナーが決めた）。
 この三つは、その例外として求めないとメンテナーが決めたので、直さない。
 
-一つめと二つめのため、root ADR 0596 の A3（色のグリフを含む PDF が PDF/X-4 の検査を通る）のテストが落ちる。
+一つめと二つめのため、root [ADR 0596](../../adr/0596-draw-colr-glyphs-in-pdf.md) の A3（色のグリフを含む PDF が PDF/X-4 の検査を通る）のテストが落ちる。
 印刷用の PDF は PDF/X-4 に適合することを売りにしているので、テストを緩めずに、出力を直す。
 
 ## 調査した事項
@@ -54,7 +54,7 @@ PDF/X-4 の検査は、規格の文面か Acrobat のプリフライトのどち
 - 検査器は、`RegistryName` も `Info` も無い出力インテントを `output-condition-info` の違反にする（[X4/Color.hs の 66–70 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-pdf/src/Golem/Pdf/X4/Color.hs#L66-L70)）。
 - 検査器は、版が v4.2 より新しいプロファイルを読まず（[X4/Color.hs の 136–138 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-pdf/src/Golem/Pdf/X4/Color.hs#L136-L138)）、描画に使うプロファイルなら `print-icc-profile` の違反にする（[X4/Draw.hs の 277 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-pdf/src/Golem/Pdf/X4/Draw.hs#L277)）。
 - `GOLEM_PD_BOOKS=1 TASTY_NO_CREATE=true cabal test all` で、43 のスイートのうち `golem-driver-pdf-test` だけが落ちた。
-  落ちたのは root ADR 0596 の A3 のテストで、G09014 が 3 件出た。
+  落ちたのは root [ADR 0596](../../adr/0596-draw-colr-glyphs-in-pdf.md) の A3 のテストで、G09014 が 3 件出た。
 - PDF Reference 1.6 の表 5.24 は、`Length1` を Type 1 と TrueType のフォントのストリームに必須とする。
 - フォントのストリームの辞書は、`Length1` を内部のフォント `GolemTextCarrier` のときだけ書く（[Writer.hs の 1441–1442 行](https://github.com/tett23/golem/blob/a598823d82ed337b831f8cfb743101434b9b3ec5/modules/golem-pdf/src/Golem/Pdf/Writer.hs#L1441-L1442)）。
 - Source Serif（`SourceSerifVariable-Roman.ttf`）で組んだ印刷用の PDF の `FontFile2` は、`cvt `、`prep`、`fpgm` を持たなかった。
@@ -132,7 +132,7 @@ sRGB のプロファイルの中身（白色点、原色、応答曲線）は変
 | 入力 | 期待 | 不変条件 |
 | --- | --- | --- |
 | Japan Color 2001 Coated の出力インテントで、画像の無い本 | `RegistryName` が `http://www.color.org`、`OutputCondition` が `Japan Color 2001 Coated`、`Info` 無し、違反なし | I2, I4, I6 |
-| 同じ出力インテントで、色のグリフの画像を含む本（root ADR 0596 A3 のfixture） | sRGB のプロファイルの版が v4.2、違反なし | I1, I6 |
+| 同じ出力インテントで、色のグリフの画像を含む本（root [ADR 0596](../../adr/0596-draw-colr-glyphs-in-pdf.md) A3 のfixture） | sRGB のプロファイルの版が v4.2、違反なし | I1, I6 |
 | ファイルの名前が ASCII の、登録簿に無いプロファイル | `RegistryName` 無し、`Info` と `OutputCondition` がファイルの名前、違反なし | I3, I4, I6 |
 | ファイルの名前に日本語を含む、登録簿に無いプロファイル | 識別子、`OutputCondition`、`Info` が UTF-16BE のテキスト文字列、違反なし | I3, I4, I6 |
 | PDF/A を重ねた出力（`GTS_PDFA1` の出力インテントも書く） | 二つの出力インテントの両方に同じ項目 | I2, I3, I4 |
@@ -144,7 +144,7 @@ sRGB のプロファイルの中身（白色点、原色、応答曲線）は変
 
 ## 受けいれ条件
 
-- A1: root ADR 0596 A3 のテストが、期待を変えずに通る。
+- A1: root [ADR 0596](../../adr/0596-draw-colr-glyphs-in-pdf.md) A3 のテストが、期待を変えずに通る。
 - A2: 青空文庫の見本（`haru-to-shura` と `ushiyama-hotel`）と、マニュアルのビジュアルリグレッションテストで、ページの見た目が変わらない。
 
 ## テスト設計
@@ -174,4 +174,4 @@ InDesign の出力も同じく落ちるので、印刷の受け手がその検�
 - `ISO 15930-7:2010, Graphic technology — Prepress digital data exchange using PDF — Part 7: Complete exchange of printing data (PDF/X-4) and partial exchange of printing data with external profile reference (PDF/X-4p) using PDF 1.6`
 - `ISO 15076-1:2005, Image technology colour management — Architecture, profile format and data structure — Part 1: Based on ICC.1:2004-10`
 - [golem-pdf ADR 0016](0016-check-generated-pdf-x-4-against-iso-15930-7.md)
-- root ADR 0596
+- root [ADR 0596](../../adr/0596-draw-colr-glyphs-in-pdf.md)

@@ -44,7 +44,7 @@
 - **字形の寸法**：golem-font は、字形の送り、外接の矩形（`gmBBox`）、縦書きの原点、フォントの高さを返す（`modules/golem-font/src/Golem/Font.hs:321-326`）。フォントのバイト列（`fontBytes`、`Font.hs:40`）と、sfnt から一つのテーブルを取り出す関数（`sfntCffTable`、`Cff.hs:64-75`）もある。シェイピングには script と feature を渡せる（`Font.hs:260-267`）。グリフの輪郭を取る API は無い。PDF では字形を GlyphId で描けば足りるが、HTML と EPUB の SVG には GlyphId を書けない。
 - **数の扱い**：Golem は回り込みと図形の計算を有理数で行い、ネイティブと wasm で同じ結果になることを支えにしている（`docs/specifications.md:6254`、`:7748`）。golem-svg は有理数の平方根を自前で持つ（`modules/golem-svg/src/Golem/Svg/Number.hs:148-157`）。
 - **番号と参照**：番号とラベルと参照は golem-assemble が決める（`modules/golem-assemble/src/Golem/Assemble.hs:1-3`、`IR.hs:554` の `RefKind`）。
-- **テストの基盤**：tasty-golden のゴールデン、shem で描いたページの SHA-256 を比べる visual のテスト（`scripts/visual/`）、hedgehog と自前の LeanCheck（`modules/golem-test-support/src/Golem/TestSupport/Enum.hs`）がある。Knuth-Plass には、TeX に測らせた値をコミットして比べる参照のテストがある（[golem-layout ADR 0007](../golem-layout/adr/0007-knuth-plass-reference-test.md)）。
+- **テストの基盤**：tasty-golden の golden、shem で描いたページの SHA-256 を比べる visual のテスト（`scripts/visual/`）、hedgehog と自前の LeanCheck（`modules/golem-test-support/src/Golem/TestSupport/Enum.hs`）がある。Knuth-Plass には、TeX に測らせた値をコミットして比べる参照のテストがある（[golem-layout ADR 0007](../golem-layout/adr/0007-knuth-plass-reference-test.md)）。
 
 ### 依存の向きと IR の変更の広がり
 

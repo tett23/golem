@@ -24,7 +24,9 @@ import Test.Tasty.HUnit
 bookEmet :: Text
 bookEmet =
   T.unlines
-    [ "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
       "taxIncluded n = Inline.text (String.fromNat n)",
       "",
       "pub block rule :: Blocks",

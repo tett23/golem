@@ -30,7 +30,7 @@ import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Golem.Length (Sp)
-import Golem.Pdf (FigureContent, Paint, X4Problem)
+import Golem.Pdf (FigureContent, PageImage, Paint, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
@@ -48,10 +48,11 @@ data View = View
     vwBleed :: !Sp,
     -- | the ICC profile of [color] intent, when there is one
     vwIntentProfile :: !(Maybe ByteString),
-    -- | PDF/X-4 findings, evaluated only by a preflight rule that needs them.
-    vwX4 :: [X4Problem],
-    -- | the bytes of the PDF
-    vwPdf :: !ByteString,
+    {- | the PDF/X-4 requirements the PDF does not meet (Golem.Pdf.X4.verify),
+    computed only if preflight needs them
+    -} vwX4 :: [X4Problem],
+    -- | the PDF bytes, kept lazy so glyph checks do not serialize the PDF
+    vwPdf :: ByteString,
     -- | where diagnostics about style.toml point: its top, or the manifest's
     vwStyleSpan :: !SrcSpan,
     -- | the top of manifest.toml
@@ -64,6 +65,11 @@ data View = View
     vwUnembeddedFonts :: [Text],
     -- | the spot colorants of the colour spaces (Golem.Pdf.spotColorants)
     vwSpotColorants :: [Text],
+    {- | the images the content streams of the pages paint themselves, not
+    the images of the figures (Golem.Pdf.pageImagesOf, root ADR 0644); lazy
+    -} vwPageImages :: [PageImage],
+    -- | what is transparent in the pages and their figures (Golem.Pdf.transparenciesOf, root ADR 0644); lazy
+    vwTransparencies :: [Transparency],
     -- | The roles declared for the print plate colorants.
     vwSpotRoles :: Map Text Text,
     {- | the boxes, the writing mode and the column rectangles of each page,

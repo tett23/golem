@@ -3,7 +3,8 @@ mistakes, as errors without a way to silence them, like the lint of .gm.
 
 - E07100: a top-level function, data type or type alias without @pub@
   that nothing else in its file uses.
-- E07101: an @import@ none of whose public names the file uses.
+- E07101: an @import@ none of whose public names the file uses, and an
+  @import Golem.X@ whose module the file names nowhere (root ADR 0616).
 - E07102: a variable of a pattern that its right-hand side does not use;
   a name that starts with @_@ is meant to be unused.
 
@@ -17,12 +18,14 @@ module Golem.Emet.Lint
   )
 where
 
+import Data.List (find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Golem.Emet
+import Golem.Emet.Check (GolemModule (..), golemLibrary, golemUses)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Syntax
 import Golem.Syntax
@@ -65,12 +68,18 @@ lintModule infos fid (Module decls) = unusedDecls <> unusedImports <> unusedVars
     allUsed = Set.unions (map snd usedBy)
     unusedImports =
       [ err "E07101" pl ("使われていない import です: " <> path)
-      | DImport _ path pl <- decls,
+      | DImport _ (ImportPath path) pl <- decls,
         Right target <- [normalizePath (T.unpack path)],
         Just mi <- [Map.lookup target infos],
         let names = publicNames mi,
         not (any (`Set.member` allUsed) names)
       ]
+        <> [ err "E07101" l ("使われていない import です: " <> n)
+           | DImport _ (ImportModule n) l <- decls,
+             Just g <- [find ((== n) . glName) golemLibrary],
+             not (Set.member (glQualifier g) golemUsed)
+           ]
+    golemUsed = Set.fromList (map fst (golemUses (Module decls)))
     unusedVars =
       [ err "E07102" l ("使われていないパターンの変数です: " <> v <> "（使わない変数は _ で始めます）")
       | (v, l) <- unusedPatternVariables (Module decls)

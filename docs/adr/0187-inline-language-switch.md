@@ -1,6 +1,6 @@
 # ADR 0187: 原稿の一部の言語を `[lang]` と `@lang` で指定する
 
-Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"欧文の区間の両用の文字の隣の改行"},{"part":"区切りを結果に含む命令への言語付与の拒否","by":["docs/adr/0398-styled-separators-in-manuscripts.md"]},{"part":"HTML と EPUB の、HTML の出力に xml:lang を書くこと","by":["docs/adr/0432-write-the-html-target-in-the-html-syntax.md"],"kind":"replace"},{"part":"ブロックの `@lang`","by":["docs/adr/0462-breaks-in-command-bodies-and-repeated-commands.md"],"kind":"replace"}]
+Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"欧文の区間の両用の文字の隣の改行"},{"part":"区切りを結果に含む命令への言語付与の拒否","by":["docs/adr/0398-styled-separators-in-manuscripts.md"]},{"part":"HTML と EPUB の、HTML の出力に xml:lang を書くこと","by":["docs/adr/0432-write-the-html-target-in-the-html-syntax.md"],"kind":"replace"},{"part":"ブロックの `@lang`","by":["docs/adr/0462-breaks-in-command-bodies-and-repeated-commands.md"],"kind":"replace"},{"part":"区間の外の両用の文字","by":["docs/adr/0628-set-characters-of-both-scripts-in-latin-words-in-the-latin-font.md"],"kind":"supplement"}]
 
 ## 文脈
 
@@ -244,7 +244,7 @@ ADR は番号の順に実装するので、この ADR を実装するときに�
 - 仕様書に「原稿の中の言語」の節を足し、区間の言語の決め方、両用の文字の一覧と扱い、分綴、HTML と EPUB の属性を書く。和欧の扱いの節（欧文の単語の箱）と分綴の節から、この節を指す。
 - [docs/markup.md](../markup.md) のインラインのコマンドの一覧に `[lang]` を、ブロックコマンドの一覧と「ブロックへの属性」の節に `@lang` を足す。
 - IR の CDDL（`modules/golem-doc/schema/golem-doc.cddl`）と、仕様書のプラグインの ABI の節に、言語の区間を足す。
-- [docs/diagnostics.md](../diagnostics.md) に G02131 と G02132 を足す。
+- [docs/diagnostics.md](../diagnostics/diagnostics.md) に G02131 と G02132 を足す。
 - 使い手のマニュアルに、`[lang]` と `@lang` の使い方と、区間の外は今のとおりであることを書く。
 - ロードマップの v1.x に、「区間の言語の決め方」の節に書いた「中国語と韓国語の組版」の項目を足す。
 - ロードマップの v1.0.0 の「本の中の別の言語の分綴」を、この ADR の区間と、言語からパターンを引く関数を使うと書き換える。

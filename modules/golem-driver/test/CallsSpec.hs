@@ -25,7 +25,7 @@ import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import Support
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -35,7 +35,9 @@ import Test.Tasty.Hedgehog (testProperty)
 book :: Text
 book =
   T.unlines
-    [ "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
       "taxIncluded n = Inline.text (String.fromNat (div (n * 11) 10) ++ \"円\")",
       "",
       "pub inline price :: Nat -> (tax :: Bool = True) -> (unit :: String = \"円\") -> Inlines",
@@ -76,6 +78,25 @@ book =
       "helper = 1"
     ]
 
+{- | pub fn with keyword arguments (root ADR 0613), and one that calls yen
+in the .emet, where the values are positional.
+-}
+keywordBook :: Text
+keywordBook =
+  T.unlines
+    [ "pub fn yen :: Nat -> (tax :: Bool = True) -> (unit :: String = \"円\") -> String",
+      "yen n tax unit = String.fromNat n ++ unit ++ (tax ? \"（税込）\" : \"\")",
+      "",
+      "pub fn positional :: Nat -> Bool -> String -> String",
+      "positional n tax unit = yen n tax unit",
+      "",
+      "pub fn sum :: Varargs Nat -> (scale :: Nat = 1) -> Nat",
+      "sum xs scale = List.foldl add 0 xs * scale",
+      "  where {",
+      "    add a b = a + b",
+      "  }"
+    ]
+
 -- | A project of chapters, with files of .emet and more, and lines added to the manifest.
 withBook :: [(FilePath, Text)] -> [(FilePath, Text)] -> Text -> (FilePath -> IO a) -> IO a
 withBook chapters files extra k =
@@ -106,10 +127,35 @@ texts e path = [concatMap inlineTexts is | Block _ _ _ (Paragraph _ is) <- block
 
 -- | A .emet with an error of types (E02101).
 badEmet :: Text
-badEmet = "pub inline f :: Nat -> Inlines\nf n = n\n"
+badEmet = "import Golem.Inline\npub inline f :: Nat -> Inlines\nf n = n\n"
 
 imported :: Text -> Text
 imported body = "@import functions/book.emet * as book\n\n" <> body
+
+{- | A book whose chapter calls a block command of a .emet that returns a
+table of two columns with the body rows given, the cells a and b of text:
+the codes of the evaluation and the number of tables in the chapter
+(root ADR 0636 I10).
+-}
+joinedTable :: Text -> ([Text] -> Int -> IO a) -> IO a
+joinedTable rows k =
+  withBook [("a.gm", imported "@book.joined\n")] [("functions/book.emet", source)] "" $ \tmp -> do
+    e <- evaluated tmp
+    k (codesIn e) (length [() | Block _ _ _ (TableBlock _) <- blocksOf e "a.gm"])
+  where
+    source =
+      T.unlines
+        [ "import Golem.Inline",
+          "import Golem.Block",
+          "pub block joined :: Blocks",
+          "joined = Block.table [Inline.text \"h\", Inline.text \"i\"] " <> rows,
+          "",
+          "a :: Inlines",
+          "a = Inline.text \"a\"",
+          "",
+          "b :: Inlines",
+          "b = Inline.text \"b\""
+        ]
 
 -- | The files under a folder and their bytes, by their paths from it.
 filesUnder :: FilePath -> IO [(FilePath, BS.ByteString)]
@@ -127,31 +173,87 @@ callsTests :: TestTree
 callsTests =
   testGroup
     "the functions of .emet in a book (docs/adr/0162)"
-    [ testCase "root ADR 0398 I6: two generated separator names at one span resolve separately" $
-        withBook [("a.gm", "@import functions/scene.emet * as scene\n\n@scene.two\n")] [("style.toml", "[separators.scene]\nkind = \"text\"\ntext = \"＊\"\n[separators.rule]\nkind = \"rule\"\n"), ("functions/scene.emet", "pub block two :: Blocks\ntwo = Block.separator \"scene\" ++ Block.separator \"rule\"\n")] "" $ \tmp -> do
+    [ testCase "root ADR 0612 I8: a call over the expanded size is one E04103 and leaves the output of the other call as it is" $ do
+        let library =
+              T.unlines
+                [ "import Golem.Inline",
+                  -- 10,001 texts of the same 10,000 characters: over 100,000,000 once sharing is undone
+                  "pub inline big :: Inlines",
+                  "big = List.map (pick (Inline.Text \"" <> T.replicate 10000 "a" <> "\")) (List.range 1 10001)",
+                  "pick :: Inline.Inline -> Int -> Inline.Inline",
+                  "pick t i = t",
+                  "pub inline fine :: Inlines",
+                  "fine = Inline.text \"良\""
+                ]
+        withBook [("a.gm", imported "前[book.big]中[book.fine]後\n")] [("functions/book.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= ["E04103"]
+          withBook [("a.gm", imported "前中[book.fine]後\n")] [("functions/book.emet", library)] "" $ \tmp' -> do
+            e' <- evaluated tmp'
+            codesIn e' @?= []
+            map T.concat (texts e "a.gm") @?= map T.concat (texts e' "a.gm"),
+      testCase "root ADR 0583 I2, I3: Symbol survives public Emet signatures and remains distinct from String" $ do
+        let library =
+              T.unlines
+                [ "import Golem.Inline",
+                  "import Golem.Block",
+                  "pub fn echo :: Symbol -> Symbol",
+                  "echo name = name",
+                  "pub fn echoMany :: List Symbol -> List Symbol",
+                  "echoMany names = names",
+                  "pub fn textId :: String -> String",
+                  "textId text = text",
+                  "pub inline stamp :: (ink :: Symbol = :accent) -> Inlines",
+                  "stamp ink = Inline.text \"stamp\"",
+                  "pub block mark :: List Symbol -> Blocks",
+                  "mark names = Block.paragraph (Inline.text \"mark\")"
+                ]
+            source = imported "@set name = book.echo(:accent)\n\n[book.stamp] [book.stamp ink=[= name]] [book.stamp ink=:accent] [= book.textId(\"text\")]\n\n@book.mark [= book.echoMany([name, :\"別名\"])]\n"
+            bad = imported "[book.stamp ink=\"accent\"] [= book.textId(:accent)]\n\n@book.mark [= [\"accent\"]]\n"
+        withBook [("a.gm", source)] [("functions/book.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= []
+          map T.concat (texts e "a.gm") @?= ["stamp stamp stamp text", "mark"]
+        withBook [("a.gm", bad)] [("functions/book.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          sort (codesIn e) @?= ["G02121", "G02121", "G02121"],
+      testCase "root ADR 0398 I6: two generated separator names at one span resolve separately" $
+        withBook [("a.gm", "@import functions/scene.emet * as scene\n\n@scene.two\n")] [("style.toml", "[separators.scene]\nkind = \"text\"\ntext = \"＊\"\n[separators.rule]\nkind = \"rule\"\n"), ("functions/scene.emet", "import Golem.Block\npub block two :: Blocks\ntwo = Block.separator \"scene\" ++ Block.separator \"rule\"\n")] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= []
           map (Map.size . bookSeparators) (maybe [] pure (evBook e)) @?= [2],
       testCase "root ADR 0398 A3: Emet filters preserve or remove a separator before resolution" $ do
         let style = "[separators.default]\nkind = \"text\"\ntext = \"＊\"\n"
-            filterFile = "pub filter keep :: Blocks -> Blocks\nkeep bs = bs\n\npub filter omit :: Blocks -> Blocks\nomit bs = []\n"
+            filterFile = "import Golem.Block\npub filter keep :: Blocks -> Blocks\nkeep bs = bs\n\npub filter omit :: Blocks -> Blocks\nomit bs = []\n"
         forM_ [("keep", 1), ("omit", 0)] $ \(filterName, expected) ->
           withBook [("a.gm", "前\n---\n後\n")] [("style.toml", style), ("functions/filter.emet", filterFile)] ("[[filters]]\nfunction = \"functions/filter.emet\"\nfilter = \"" <> filterName <> "\"\nfiles = [\"a.gm\"]\n") $ \tmp -> do
             e <- evaluated tmp
             codesIn e @?= []
             map (Map.size . bookSeparators) (maybe [] pure (evBook e)) @?= [expected],
       testCase "root ADR 0398 A5: function paths include a style separator definition" $
-        withBook [("a.gm", "前\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"), ("functions/scene.emet", "pub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n")] "" $ \tmp -> do
+        withBook [("a.gm", "前\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"), ("functions/scene.emet", "import Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n")] "" $ \tmp -> do
           e <- evaluated tmp
           functionPaths tmp (evProject e) >>= (@?= ["functions/scene.emet"]),
-      testCase "root ADR 0398 A5: missing separator function points to style.toml" $
+      testCase "root ADR 0398 A5, root ADR 0547 I2, I3: a missing separator function file is G03002 at style.toml" $
         withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/missing.emet\"\ncommand = \"scene-break\"\n")] "" $ \tmp -> do
           e <- evaluated tmp
-          assertEqual (show (evDiagnostics e)) [("G03006", evStyleFile e)] [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code == "G03006"],
-      testCase "root ADR 0398 A5: invalid separator function signature points to style.toml" $
-        withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"), ("functions/scene.emet", "pub block \"scene-break\" sceneBreak :: String -> Blocks\nsceneBreak name = []\n")] "" $ \tmp -> do
+          assertEqual (show (evDiagnostics e)) [("G03002", evStyleFile e)] [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03002", "G03006"]],
+      -- a path written with .. is refused when style.toml is read; a link that leaves the root reaches the function
+      testCase "root ADR 0547 I2, I3: a separator function file outside the root is G03003 at style.toml" $
+        withSystemTempDirectory "golem-outside" $ \outside -> withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/link.emet\"\ncommand = \"scene-break\"\n")] "" $ \tmp -> do
+          BS.writeFile (outside </> "scene.emet") "import Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n"
+          createDirectoryIfMissing True (tmp </> "functions")
+          createFileLink (outside </> "scene.emet") (tmp </> "functions/link.emet")
           e <- evaluated tmp
-          [("G03006", evStyleFile e)] @?= [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code == "G03006"],
+          assertEqual (show (evDiagnostics e)) [("G03003", evStyleFile e)] [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03003", "G03006"]],
+      testCase "root ADR 0398 A5, root ADR 0547 I2, I3: a separator function with arguments is G03170 at style.toml" $
+        withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"), ("functions/scene.emet", "import Golem.Block\npub block \"scene-break\" sceneBreak :: String -> Blocks\nsceneBreak name = []\n")] "" $ \tmp -> do
+          e <- evaluated tmp
+          [("G03170", evStyleFile e)] @?= [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03006", "G03141", "G03170"]],
+      testCase "root ADR 0547 I2, I3: a separator function the .emet does not have is G03141 at style.toml" $
+        withBook [("a.gm", "前\n---\n後\n")] [("style.toml", "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"nothing\"\n"), ("functions/scene.emet", "import Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = []\n")] "" $ \tmp -> do
+          e <- evaluated tmp
+          [("G03141", evStyleFile e)] @?= [(code, spanFile (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G03006", "G03141", "G03170"]],
       testCase "root ADR 0398 I8 A6: separator function expands empty, blank and multiple blocks" $ do
         let style = "[separators.default]\nfunction = \"functions/scene.emet\"\ncommand = \"scene-break\"\n"
             cases =
@@ -160,7 +262,7 @@ callsTests =
                 ("Block.paragraph (Inline.text \"A\") ++ Block.paragraph (Inline.text \"B\")", ["前", "A", "B", "後"])
               ]
         forM_ cases $ \(result, expected) ->
-          withBook [("a.gm", "前\n---\n後\n")] [("style.toml", style), ("functions/scene.emet", "pub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = " <> result <> "\n")] "" $ \tmp -> do
+          withBook [("a.gm", "前\n---\n後\n")] [("style.toml", style), ("functions/scene.emet", "import Golem.Inline\nimport Golem.Block\npub block \"scene-break\" sceneBreak :: Blocks\nsceneBreak = " <> result <> "\n")] "" $ \tmp -> do
             e <- evaluated tmp
             codesIn e @?= []
             let kinds = [case blockBody b of BlankLines _ -> "blank"; Paragraph _ xs -> T.concat [t | Text _ t <- xs]; _ -> "other" | assembled <- maybe [] pure (evBook e), doc <- bookDocs assembled, b <- docBlocks doc]
@@ -226,12 +328,38 @@ callsTests =
         withBook [("a.gm", imported "[book.price 1000 rate=1]\n\n[book.tax-included]\n\n[book.tax-included abc]\n\n[book.emph-twice]\n\n@book.rule\n  本体\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["G02119", "G02120", "G02121", "G02122", "G02123"],
-      testCase "pub fn in the expression context; a function that is no pub fn is G02002, which tells why" $
+      testCase "pub fn in the expression context; a function that is no pub fn is G02100 (root ADR 0547), which tells why" $
         withBook [("a.gm", imported "[= book.total([1, 2])]、[= book.sum(1, 2, 3)]、[= book.sum()]\n\n[= book.helper()]\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= ["G02002"]
+          codesIn e @?= ["G02100"]
           take 1 (texts e "a.gm") @?= [["3、6、0"]]
           assertBool "pub fn" (any (("pub fn" `T.isInfixOf`) . diagMessage) (evDiagnostics e)),
+      testCase "root ADR 0613 I1: a pub fn called with keyword arguments returns the value of the call in the .emet with the values in the order of the signature"
+        $ withBook
+          [ ( "a.gm",
+              imported
+                ( T.unlines
+                    [ "[= book.yen(1000)]、[= book.positional(1000, true, \"円\")]",
+                      "",
+                      "[= book.yen(1000, tax=false)]、[= book.positional(1000, false, \"円\")]",
+                      "",
+                      "[= book.yen(1000, unit=\"ドル\", tax = false)]、[= book.positional(1000, false, \"ドル\")]",
+                      "",
+                      "[= book.sum()]、[= book.sum(1, 2, 3, scale=2)]"
+                    ]
+                )
+            )
+          ]
+          [("functions/book.emet", keywordBook)]
+          ""
+        $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= []
+          texts e "a.gm" @?= [["1000円（税込）、1000円（税込）"], ["1000円、1000円"], ["1000ドル、1000ドル"], ["0、12"]],
+      testCase "root ADR 0613 I3, I4: the errors of a call with keyword arguments in a book" $
+        withBook [("a.gm", imported "[= book.yen(1000, rate=1)]\n")] [("functions/book.emet", keywordBook)] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= ["G02119"],
       testCase "variable arguments" $
         withBook [("a.gm", imported "[book.tags ・ 組版 校正]\n\n[book.tags ・]x\n\n[book.tags]\n\n[book.tags ・ 1]\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
@@ -241,6 +369,18 @@ callsTests =
         withBook [("a.gm", imported "@book.heading\n\n@book.styled\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["E06104", "G02047"],
+      testCase "root ADR 0636 I10: a table with an L-shaped join from a block command of a .emet is E06104, and not used" $
+        joinedTable "[[a, b], [[Inline.JoinUp], a], [[Inline.JoinUp], [Inline.JoinLeft]]]" $ \codes tables -> do
+          codes @?= ["E06104"]
+          tables @?= 0,
+      testCase "root ADR 0636 I10: a mark of a join beside other content from a block command of a .emet is E06104" $
+        joinedTable "[[a, b ++ [Inline.JoinLeft]]]" $ \codes tables -> do
+          codes @?= ["E06104"]
+          tables @?= 0,
+      testCase "root ADR 0636 I10: a rectangle of joins and a line break at the top of a cell from a .emet are used" $
+        joinedTable "[[a, [Inline.JoinLeft]], [a ++ [Inline.LineBreak] ++ b, a]]" $ \codes tables -> do
+          codes @?= []
+          tables @?= 1,
       testCase "root ADR 0461 I1, I6: a .emet with an error of types: G02279 at each call through its namespace" $
         withBook [("a.gm", imported "[book.x 1]\n\n@book.y\n\n[= book.z(1)]\n")] [("functions/book.emet", badEmet)] "" $ \tmp -> do
           e <- evaluated tmp
@@ -262,7 +402,7 @@ callsTests =
       testCase "a filter of a .emet, with a ruby in a ruby, is E06104 at the top of the file"
         $ withBook
           [("a.gm", "本文。\n")]
-          [("functions/f.emet", "pub filter nest :: Blocks -> Blocks\nnest bs = bs ++ Block.paragraph [Inline.Ruby (Inline.RubyAnnotation (Inline.ruby \"b\" (Inline.text \"a\")) \"c\" Nothing)]\n")]
+          [("functions/f.emet", "import Golem.Inline\nimport Golem.Block\npub filter nest :: Blocks -> Blocks\nnest bs = bs ++ Block.paragraph [Inline.Ruby (Inline.RubyAnnotation (Inline.ruby \"b\" (Inline.text \"a\")) \"c\" Nothing)]\n")]
           "[[filters]]\nfunction = \"functions/f.emet\"\nfilter = \"nest\"\nfiles = [\"a.gm\"]\n"
         $ \tmp -> do
           e <- evaluated tmp
@@ -272,7 +412,7 @@ callsTests =
       testCase "a filter of a .emet that makes a link of javascript: is E06104; one of https is a link"
         $ withBook
           [("a.gm", "本文。\n")]
-          [("functions/f.emet", "pub filter bad :: Blocks -> Blocks\nbad bs = bs ++ Block.paragraph [Inline.Link \"javascript:alert(1)\" (Inline.text \"x\")]\n\npub filter good :: Blocks -> Blocks\ngood bs = bs ++ Block.paragraph [Inline.Link \"https://example.com/\" (Inline.text \"x\")]\n")]
+          [("functions/f.emet", "import Golem.Inline\nimport Golem.Block\npub filter bad :: Blocks -> Blocks\nbad bs = bs ++ Block.paragraph [Inline.Link \"javascript:alert(1)\" (Inline.text \"x\")]\n\npub filter good :: Blocks -> Blocks\ngood bs = bs ++ Block.paragraph [Inline.Link \"https://example.com/\" (Inline.text \"x\")]\n")]
           "[[filters]]\nfunction = \"functions/f.emet\"\nfilter = \"bad\"\nfiles = [\"a.gm\"]\n"
         $ \tmp -> do
           e <- evaluated tmp
@@ -280,7 +420,7 @@ callsTests =
       testCase "a filter of a .emet rewrites the document; a node it makes is at the top of the file"
         $ withBook
           [("a.gm", "本文。\n")]
-          [("functions/f.emet", "pub filter \"add-end\" addEnd :: Blocks -> Blocks\naddEnd bs = bs ++ Block.paragraph (Inline.text \"終\")\n")]
+          [("functions/f.emet", "import Golem.Inline\nimport Golem.Block\npub filter \"add-end\" addEnd :: Blocks -> Blocks\naddEnd bs = bs ++ Block.paragraph (Inline.text \"終\")\n")]
           "[[filters]]\nfunction = \"functions/f.emet\"\nfilter = \"add-end\"\nfiles = [\"a.gm\"]\n"
         $ \tmp -> do
           e <- evaluated tmp
@@ -298,27 +438,27 @@ callsTests =
           evaluateProject Dev tmp >>= \case
             Left f -> [c | DiagnosticCode c <- map diagCode (pfDiagnostics f)] @?= ["G03001"]
             Right _ -> assertFailure "no error",
-      testCase "a filter the .emet has not is G03001; a .emet of [[filters]] that is missing is G03002" $ do
-        withBook [("a.gm", "x\n")] [("f.emet", "pub filter k :: Blocks -> Blocks\nk bs = bs\n")] "[[filters]]\nfunction = \"f.emet\"\nfilter = \"nothing\"\nfiles = [\"a.gm\"]\n" $ \tmp -> do
+      testCase "root ADR 0547 I2: a filter the .emet has not is G03141; a .emet of [[filters]] that is missing is G03002" $ do
+        withBook [("a.gm", "x\n")] [("f.emet", "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n")] "[[filters]]\nfunction = \"f.emet\"\nfilter = \"nothing\"\nfiles = [\"a.gm\"]\n" $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= ["G03001"]
+          codesIn e @?= ["G03141"]
         withBook [("a.gm", "x\n")] [] "[[filters]]\nfunction = \"none.emet\"\nfilter = \"k\"\nfiles = [\"a.gm\"]\n" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["G03002"],
       testCase "a requirement of a .emet of [[filters]] not in [functions.requires] is E05104 in a build"
         $ withBook
           [("a.gm", "x\n")]
-          [("f.emet", "pub filter k :: Blocks -> <file \"w.tsv\"> Blocks\nk bs = bs ++ Block.paragraph (Inline.text (File.read \"w.tsv\"))\n"), ("w.tsv", "w\n")]
+          [("f.emet", "import Golem.Inline\nimport Golem.Block\nimport Golem.File\npub filter k :: Blocks -> <file \"w.tsv\"> Blocks\nk bs = bs ++ Block.paragraph (Inline.text (File.read \"w.tsv\"))\n"), ("w.tsv", "w\n")]
           "[[filters]]\nfunction = \"f.emet\"\nfilter = \"k\"\nfiles = [\"a.gm\"]\n"
         $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["E05104"],
       testCase "root ADR 0461 I1: a requirement of a .emet of @import not in [functions.requires] is E05104 in a build, and its call G02279" $
-        withBook [("a.gm", imported "[book.w]\n")] [("functions/book.emet", "pub inline w :: <file \"w.tsv\"> Inlines\nw = Inline.text (File.read \"w.tsv\")\n"), ("w.tsv", "w\n")] "" $ \tmp -> do
+        withBook [("a.gm", imported "[book.w]\n")] [("functions/book.emet", "import Golem.Inline\nimport Golem.File\npub inline w :: <file \"w.tsv\"> Inlines\nw = Inline.text (File.read \"w.tsv\")\n"), ("w.tsv", "w\n")] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["E05104", "G02279"],
       testCase "File.read of a file of [functions.requires] in a command" $
-        withBook [("a.gm", imported "[book.w]\n")] [("functions/book.emet", "pub inline w :: <file \"w.tsv\"> Inlines\nw = Inline.text (String.trim (File.read \"w.tsv\"))\n"), ("w.tsv", "語\n")] "[functions.requires]\nfile = [\"w.tsv\"]\n" $ \tmp -> do
+        withBook [("a.gm", imported "[book.w]\n")] [("functions/book.emet", "import Golem.Inline\nimport Golem.File\npub inline w :: <file \"w.tsv\"> Inlines\nw = Inline.text (String.trim (File.read \"w.tsv\"))\n"), ("w.tsv", "語\n")] "[functions.requires]\nfile = [\"w.tsv\"]\n" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= []
           texts e "a.gm" @?= [["語"]],
@@ -327,7 +467,7 @@ callsTests =
           e <- evaluated tmp
           assertBool (show (evTableFiles e)) ("functions/book.emet" `elem` evTableFiles e),
       testCase "the diagnostics of a .emet point into it" $
-        withBook [("a.gm", imported "[book.x]\n")] [("functions/book.emet", "pub inline f :: Nat -> Inlines\nf n = n\n")] "" $ \tmp -> do
+        withBook [("a.gm", imported "[book.x]\n")] [("functions/book.emet", "import Golem.Inline\npub inline f :: Nat -> Inlines\nf n = n\n")] "" $ \tmp -> do
           e <- evaluated tmp
           sort [siPath si | d <- evDiagnostics e, diagCode d == DiagnosticCode "E02101", Just si <- [Map.lookup (spanFile (diagSpan d)) (evAssetSources e)]] @?= ["functions/book.emet"]
     ]

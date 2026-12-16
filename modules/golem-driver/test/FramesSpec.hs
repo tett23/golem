@@ -231,7 +231,8 @@ framesTests =
 frame of wrap around on the master page, from the outside: it covers the
 last n characters of the column on the odd pages, the first n on the
 even ones, the margin beyond them to the fore-edge, from 150pt to 210pt
-down the page.
+down the page. Its wrap-gap is 0, so that the lines are shortened by the
+frame alone (root ADR 0625 I2).
 -}
 aroundStyle :: Int -> Int -> BS.ByteString
 aroundStyle columns n =
@@ -239,7 +240,7 @@ aroundStyle columns n =
       -- A5, 20mm from the spine to the type area of 120pt (or of 240pt, two columns of 11 characters 2zw apart)
       areaWidth = if columns == 1 then 120 else 240
       width = toSp Mm 148 - toSp Mm 20 - ptSp (areaWidth - 10 * toInteger n)
-   in base <> frameDef "side" ("x = \"0pt\"\ny = \"150pt\"\nwidth = \"" <> T.pack (spPt width) <> "\"\nheight = \"60pt\"\nwrap = \"around\"\nx-from = \"outside\"\n") <> "\n[masters.body]\nframes = [\"side\"]\n"
+   in base <> frameDef "side" ("x = \"0pt\"\ny = \"150pt\"\nwidth = \"" <> T.pack (spPt width) <> "\"\nheight = \"60pt\"\nwrap = \"around\"\nx-from = \"outside\"\nwrap-gap = \"0\"\n") <> "\n[masters.body]\nframes = [\"side\"]\n"
 
 -- | A length in sp written exactly in pt: sp / 65536 = sp * 5^16 / 10^16.
 spPt :: Sp -> String

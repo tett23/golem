@@ -46,6 +46,7 @@ test-suite golem-preflight-test
   other-modules:    FontMetricsSpec
                     FontSubsetSpec
                     FontTablesSpec
+                    PageColourSpec
                     PlatesSpec
                     RedlinesSpec
                     RulesSchemaSpec

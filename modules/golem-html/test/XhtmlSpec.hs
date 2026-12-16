@@ -20,9 +20,11 @@ import Golem.Html
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Notation (arabic, kanjiNotation)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
-import Golem.Syntax.Diagnostic (Severity (Error), diagnostic)
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (Error, Warning), diagnostic)
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
+import Golem.Unicode.FontMatch (isEmojiCluster)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
@@ -57,6 +59,7 @@ cfg0 =
       hcNumberDefault = "kanji",
       hcSwatches = Map.empty,
       hcFonts = Map.empty,
+      hcIpaFonts = Map.empty,
       hcCharStyles = Map.empty,
       hcParaStyles = Map.empty,
       hcLocalStyles = Map.empty,
@@ -91,6 +94,9 @@ cfg0 =
       hcLocalHeadingStyles = Map.empty,
       hcFontRoleFeatures = Map.empty,
       hcInlineFontAxes = Nothing,
+      hcInlineGlyphSupport = Nothing,
+      hcApplyFontDefaults = False,
+      hcFontFallbacks = Nothing,
       hcNoteNotation = arabic,
       hcEndnoteNotation = arabic,
       hcEmbedFonts = True,
@@ -1110,6 +1116,32 @@ blockTests =
             "<tr><td class=\"align-right\">1</td><td class=\"align-center\">2</td><td class=\"align-left\">3</td><td>4</td></tr>\n",
             "</tbody>\n</table>\n"
           ],
+    testCase "root ADR 0636 I6: a region over two columns: colspan on its first cell, the joined cell not written" $
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [] [[txt "a"], [txt "b"]] [[[txt "1"], [JoinLeft (at 0)]]]))])
+        @?= "<table>\n<thead>\n<tr><th>a</th><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td colspan=\"2\">1</td></tr>\n</tbody>\n</table>\n",
+    testCase "root ADR 0636 I6: a region over three rows: rowspan on its first cell" $
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [] [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]], [[JoinUp (at 0)], [txt "3"]], [[JoinUp (at 0)], [txt "4"]]]))])
+        @?= "<table>\n<thead>\n<tr><th>a</th><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td rowspan=\"3\">1</td><td>2</td></tr>\n<tr><td>3</td></tr>\n<tr><td>4</td></tr>\n</tbody>\n</table>\n",
+    testCase "root ADR 0636 I6: the colspans of each row and of the regions from the rows above make the columns, a 2 × 2 region and joins in the header" $ do
+      let j = JoinLeft (at 0)
+          u = JoinUp (at 0)
+          t = plainTable [] [[txt "a"], [j], [txt "c"]] [[[txt "1"], [j], [txt "2"]], [[u], [u], [txt "3"]], [[txt "4"], [txt "5"], [j]]]
+          out = bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock t)])
+          rows = filter ("<tr>" `T.isPrefixOf`) (T.lines out)
+          spanOf key cellText = case T.breakOn (key <> "=\"") cellText of
+            (_, rest) | not (T.null rest) -> read (T.unpack (T.takeWhile (/= '"') (T.drop (T.length key + 2) rest)))
+            _ -> 1 :: Int
+          cellsOf r = drop 2 (T.splitOn "<t" r)
+          -- the columns each row's cells take, and those the regions from the rows above take
+          widths = [sum [spanOf "colspan" x | x <- cellsOf r] | r <- rows]
+          spans = [[(spanOf "colspan" x, spanOf "rowspan" x) | x <- cellsOf r] | r <- rows]
+          fromAbove k = sum [cs | (i, r) <- zip [0 ..] spans, i < k, (cs, rs) <- r, i + rs > k]
+      out
+        @?= "<table>\n<thead>\n<tr><th colspan=\"2\">a</th><th>c</th></tr>\n</thead>\n<tbody>\n<tr><td colspan=\"2\" rowspan=\"2\">1</td><td>2</td></tr>\n<tr><td>3</td></tr>\n<tr><td>4</td><td colspan=\"2\">5</td></tr>\n</tbody>\n</table>\n"
+      [w + fromAbove k | (k, w) <- zip [0 ..] widths] @?= [3, 3, 3, 3],
+    testCase "root ADR 0636 I6: a line break in a cell is br" $
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [] [[txt "a"]] [[[txt "1", LineBreak (at 0), txt "2"]]]))])
+        @?= "<table>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n<tr><td>1<br/>2</td></tr>\n</tbody>\n</table>\n",
     testCase "the cells after the last alignment are not dropped" $
       bodyA cfg0 (bookOf [Block (at 0) (Just "t") Nothing (TableBlock (plainTable [AlignLeft] [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]], [[txt "3"], [txt "4"]]]))])
         @?= "<table id=\"t\">\n<thead>\n<tr><th class=\"align-left\">a</th><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td class=\"align-left\">1</td><td>2</td></tr>\n<tr><td class=\"align-left\">3</td><td>4</td></tr>\n</tbody>\n</table>\n",
@@ -1300,7 +1332,7 @@ langTests =
     ]
 
 xhtmlTests :: TestTree
-xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests])
+xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, ipaFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests, emojiTests])
 
 -- | A book of the paragraph styles caption and sidenote, and body of the defaults.
 captionCfg :: HtmlParaStyle -> HtmlParaStyle -> HtmlConfig
@@ -1485,6 +1517,28 @@ genericFontTests =
   where
     withBody embed = cfg0 {hcFonts = Map.singleton "body" (Just "fonts/b.otf", Nothing), hcEmbedFonts = embed, hcGenericFamilies = Map.singleton "body" "sans-serif"}
 
+-- | IPA words in an element with the font of ipa (root ADR 0601).
+ipaFontTests :: TestTree
+ipaFontTests =
+  testGroup
+    "root ADR 0601"
+    [ testCase "root ADR 0601 I3: each IPA word is in an element of the class ipa, its text unchanged, Latin and Japanese text outside it" $
+        bodyA cfg0 (bookOf [para 0 [txt "発音ˈfoʊnətɪkを word tʃ."]])
+          @?= "<p>発音<span class=\"ipa\">ˈfoʊnətɪk</span>を word <span class=\"ipa\">tʃ.</span></p>\n",
+      testCase "root ADR 0601 I3: a combining mark stays in the IPA word of its base" $
+        bodyA cfg0 (bookOf [para 0 [txt "t̪ʰ"]]) @?= "<p><span class=\"ipa\">t̪ʰ</span></p>\n",
+      testCase "root ADR 0601 I3: a site that embeds the fonts sets .ipa in the ipa face of body, then its latin and ja faces" $ do
+        cssLines "@font-face" (withIpa True) @?= ["@font-face { font-family: \"golem-body-latin\"; src: url(\"fonts/l.otf\"); }", "@font-face { font-family: \"golem-body-ja\"; src: url(\"fonts/b.otf\"); }", "@font-face { font-family: \"golem-body-ipa\"; src: url(\"fonts/i.ttf\"); }"]
+        cssLines ".ipa {" (withIpa True) @?= [".ipa { font-family: \"golem-body-ipa\", \"golem-body-latin\", \"golem-body-ja\", sans-serif; }"]
+        [a | (a, _) <- siteAssets (renderXhtml (withIpa True) ft (bookOf [])), a == "fonts/i.ttf"] @?= ["fonts/i.ttf"],
+      testCase "root ADR 0601 I3, I5: without ipa, or without embedding, the style sheet has no rule for .ipa" $ do
+        cssLines ".ipa" (withIpa True) {hcIpaFonts = Map.empty} @?= []
+        cssLines ".ipa" (withIpa False) @?= []
+        cssLines "@font-face" (withIpa False) @?= []
+    ]
+  where
+    withIpa embed = cfg0 {hcFonts = Map.singleton "body" (Just "fonts/b.otf", Just "fonts/l.otf"), hcIpaFonts = Map.singleton "body" "fonts/i.ttf", hcEmbedFonts = embed, hcGenericFamilies = Map.singleton "body" "sans-serif"}
+
 -- | The license documents of the fonts a site embeds (root ADR 0433).
 fontLicenseTests :: TestTree
 fontLicenseTests =
@@ -1617,19 +1671,53 @@ inlineFontTests =
   testGroup
     "inline font controls"
     [ testCase "root ADR 0582 I1, I2: both web syntaxes keep variation sequences and CID slot text" $
-        checkBoth cfg0 [VariationGlyph (at 1) '葛' '\xE0100', DirectCid (at 2) (at 2, 83) (at 2, "body") (at 2, "Adobe-Japan1") "永"] "<p>葛\xE0100\&永</p>\n",
+        checkBoth cfg0 [VariationGlyph (at 1) '葛' '\xE0100' Nothing, DirectCid (at 2) (at 2, 83) (at 2, "body") (at 2, "Adobe-Japan1") "永"] "<p>葛\xE0100\&永</p>\n",
       testCase "root ADR 0582 I3: inline features keep role, paragraph and character features in both syntaxes" $
         let role = Map.singleton "body" [("liga", 1), ("onum", 1)]
             ps = plainPara {hpsFeatures = noFeatures {hfOpenType = [("kern", 0)]}}
             cs = HtmlCharStyle Nothing False False Nothing noFeatures {hfOpenType = [("ss07", 1)]} False Nothing Nothing Nothing [] False Nothing
             cfg = cfg0 {hcFontRoleFeatures = role, hcParaStyles = Map.singleton "body" ps, hcCharStyles = Map.singleton "custom" cs}
-            phrase = OpenTypeFeatures (at 1) [(at 1, "smcp"), (at 1, "-liga")] [CharStyle (at 2) "custom" [OpenTypeFeatures (at 3) [(at 3, "salt=2")] [txt "abc"]]]
+            phrase = OpenTypeFeatures (at 1) [(at 1, "smcp"), (at 1, "-liga")] Nothing [CharStyle (at 2) "custom" [OpenTypeFeatures (at 3) [(at 3, "salt=2")] Nothing [txt "abc"]]]
          in checkBoth cfg [txt "before", phrase, txt "after"] "<p>before<span class=\"cs-custom\"><span style=\"font-feature-settings: &quot;kern&quot; 0, &quot;liga&quot; 0, &quot;onum&quot; 1, &quot;salt&quot; 2, &quot;smcp&quot; 1, &quot;ss07&quot; 1\">abc</span></span>after</p>\n",
       testCase "root ADR 0582 I3, A2: variation CSS splits Japanese and Latin runs and keeps graphemes together" $
         let resolve _ isLatin _ = Just (if isLatin then "latin" else "ja", Right [("wght", if isLatin then 700 else 500)])
             cfg = cfg0 {hcEmbedFonts = False, hcInlineFontAxes = Just resolve}
             phrase = FontAxes (at 1) Nothing [(at 2, "wght", 650)] [txt "A\x0301\&B葛"]
          in checkBoth cfg [txt "(", phrase, txt ")"] "<p>(<span style=\"font-variation-settings: &quot;wght&quot; 700\">A\x0301\&B</span><span style=\"font-variation-settings: &quot;wght&quot; 500\">葛</span>)</p>\n",
+      testCase "root ADR 0587 I5, A4: embedded IVS support, missing glyphs and generic families in both syntaxes" $ do
+        let ivs = VariationGlyph (at 1) '葛' '\xE0100' (Just "木")
+            unbacked = VariationGlyph (at 2) '葛' '\xE0101' Nothing
+            resolve role latin axes request =
+              Just (role == "body" && not latin && null axes && request == HtmlVariation '葛' '\xE0100')
+            embedded = cfg0 {hcEmbedFonts = True, hcInlineGlyphSupport = Just resolve}
+            generic = embedded {hcEmbedFonts = False}
+            book = bookOf [para 0 [ivs, unbacked]]
+        checkBoth embedded [ivs, unbacked] "<p>葛\xE0100\&葛\xE0101</p>\n"
+        checkBoth generic [ivs, unbacked] "<p>木葛\xE0101</p>\n"
+        checkBoth embedded {hcInlineGlyphSupport = Just (\_ _ _ _ -> Just False)} [ivs] "<p>木</p>\n"
+        forM_ [(renderHtml, "HTML"), (renderXhtml, "EPUB")] $ \(render, target) ->
+          forM_ [embedded, generic] $ \cfg -> do
+            let ds = siteDiagnostics (render cfg ft book)
+            map (\d -> (diagCode d, diagSeverity d, diagSpan d)) ds @?= [(DiagnosticCode "G08125", Warning, at 2)]
+            assertBool "output target in warning" (all (T.isPrefixOf target . diagMessage) ds),
+      testCase "root ADR 0587 I5, A4: explicit alternates probe the active language and features and can replace the slot" $ do
+        let resolve role latin _ request =
+              Just (role == "body" && latin && request == HtmlAlternate "en" False [("liga", 0), ("salt", 2)] "salt" "a")
+            cfg = cfg0 {hcEmbedFonts = True, hcInlineGlyphSupport = Just resolve}
+            atFeatures word fallback =
+              Lang (at 1) "en" [OpenTypeFeatures (at 2) [(at 2, "salt=2"), (at 2, "-liga")] fallback [txt word]]
+        forM_ [renderHtml, renderXhtml] $ \render -> do
+          let siteOf value = render cfg ft (bookOf [para 0 [value]])
+              bodyOfSite = T.concat . map (bodyOf . snd) . sitePages
+              supported = siteOf (atFeatures "a" (Just "A"))
+              replaced = siteOf (atFeatures "b" (Just "B"))
+              site = siteOf (atFeatures "b" Nothing)
+          siteDiagnostics supported @?= []
+          assertBool "original glyph request kept on supported face" (T.isInfixOf "&quot;salt&quot; 2\">a</span>" (bodyOfSite supported))
+          siteDiagnostics replaced @?= []
+          assertBool "alternative kept" (T.isInfixOf ">B</span>" (bodyOfSite replaced))
+          map diagSpan (siteDiagnostics site) @?= [at 2]
+          assertBool "original slot kept" (any (T.isInfixOf ">b</span>" . snd) (sitePages site)),
       testCase "root ADR 0582 I5: web diagnostics keep the axis argument's source span" $ do
         let finding = diagnostic "G08111" Error (at 2) "bad axis"
             cfg = cfg0 {hcInlineFontAxes = Just (\_ _ _ -> Just ("body", Left [finding]))}
@@ -1654,3 +1742,100 @@ inlineFontTests =
     checkBoth cfg xs expected =
       forM_ [renderHtml, renderXhtml] $ \render ->
         map (bodyOf . snd) (sitePages (render cfg ft (bookOf [para 0 xs]))) @?= [expected]
+
+{- | Emoji upright in vertical HTML and EPUB (root ADR 0621): each RGI
+emoji cluster of the body text of a vertical book in a span of the class
+emoji, and the rule of .emoji in the style sheet only with one.
+-}
+emojiTests :: TestTree
+emojiTests =
+  testGroup
+    "emoji upright in vertical text (root ADR 0621)"
+    [ testCase "root ADR 0621 I1, I3: a vertical body without emoji has no span.emoji and no rule of .emoji" $
+        forBoth vertical [para 0 [txt "あいう"]] $ \body sheet -> do
+          body @?= "<p>あいう</p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I1, I3, I4: one emoji in a vertical body is in span.emoji and the rule is written" $
+        forBoth vertical [para 0 [txt "あ😀い"]] $ \body sheet -> do
+          body @?= "<p>あ" <> wrapped "😀" <> "い</p>\n"
+          emojiRules sheet @?= [emojiRule],
+      testCase "root ADR 0621 I1, I4: adjacent emoji, keycaps, flags and ZWJ sequences are a span each" $
+        forBoth vertical [para 0 [txt "ハート\x2764\xFE0F番号1\xFE0F\x20E3旗🇯🇵家族\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466"]] $ \body _ ->
+          body @?= "<p>ハート" <> wrapped "\x2764\xFE0F" <> "番号" <> wrapped "1\xFE0F\x20E3" <> "旗" <> wrapped "🇯🇵" <> "家族" <> wrapped "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466" <> "</p>\n",
+      testCase "root ADR 0621 I1, I4: emoji next to each other are separate spans" $
+        forBoth vertical [para 0 [txt "\x2764\xFE0F\&1\xFE0F\x20E3🇯🇵\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466"]] $ \body _ ->
+          body @?= "<p>" <> T.concat (map wrapped ["\x2764\xFE0F", "1\xFE0F\x20E3", "🇯🇵", "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466"]) <> "</p>\n",
+      testCase "root ADR 0621 I5: a lone writing hand without VS16 is not wrapped" $
+        forBoth vertical [para 0 [txt "✍"]] $ \body sheet -> do
+          body @?= "<p>✍</p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I5: a heart with VS15 is not wrapped" $
+        forBoth vertical [para 0 [txt "❤\xFE0E"]] $ \body _ ->
+          body @?= "<p>❤\xFE0E</p>\n",
+      testCase "root ADR 0621 I6, I3: emoji in inline code is not wrapped and writes no rule" $
+        forBoth vertical [para 0 [CharStyle (at 1) "code" [txt "😀"]]] $ \body sheet -> do
+          body @?= "<p><code>😀</code></p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I6: emoji in a code block is not wrapped" $
+        forBoth vertical [Block (at 0) Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine "😀" Nothing Nothing False [] Nothing] False))] $ \body sheet -> do
+          assertBool (T.unpack body) (not (hasEmojiSpan body))
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I6: emoji in upright is not wrapped" $
+        forBoth vertical [para 0 [Upright (at 1) "😀"]] $ \body sheet -> do
+          body @?= "<p><span class=\"upright\">😀</span></p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I6: emoji in tate-chu-yoko is not wrapped" $
+        forBoth vertical [para 0 [Tcy (at 1) (TcyLiteral "😀")]] $ \body sheet -> do
+          body @?= "<p><span class=\"tcy\">😀</span></p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I1, I5: emoji in a heading is wrapped" $
+        forBoth vertical [Block (at 0) Nothing Nothing (Heading 1 noHeadingAttrs [txt "題😀"])] $ \body sheet -> do
+          assertBool (T.unpack body) (("題" <> wrapped "😀") `T.isInfixOf` body)
+          emojiRules sheet @?= [emojiRule],
+      testCase "root ADR 0621 I1: emoji in the base of a ruby, in a warichu and in an upright unit is wrapped" $ do
+        forBoth vertical [para 0 [ruby 1 "😀" "えがお"]] $ \body _ ->
+          assertBool (T.unpack body) (wrapped "😀" `T.isInfixOf` body)
+        forBoth vertical [para 0 [Warichu (at 1) "あ😀"]] $ \body _ ->
+          assertBool (T.unpack body) (wrapped "😀" `T.isInfixOf` body)
+        forBoth vertical [para 0 [InlineUnit (at 1) (UnitAttrs Nothing UnitIdeograph UnitUpright Nothing) "(^_^)😀"]] $ \body _ ->
+          assertBool (T.unpack body) (wrapped "😀" `T.isInfixOf` body),
+      testCase "root ADR 0621 I1: emoji in a note is wrapped" $
+        forBoth vertical [para 0 [txt "本文", Note (at 1) 1 Nothing [para 2 [txt "注😀"]]]] $ \body _ ->
+          assertBool (T.unpack body) (("注" <> wrapped "😀") `T.isInfixOf` body),
+      testCase "root ADR 0621: a sideways unit is turned as a whole, its emoji not wrapped (root ADR 0602 I3)" $
+        forBoth vertical [para 0 [InlineUnit (at 1) (UnitAttrs Nothing UnitIdeograph UnitSideways Nothing) "(^_^)😀"]] $ \body sheet -> do
+          assertBool (T.unpack body) (not (hasEmojiSpan body))
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I1: with a character advance, the emoji is in span.emoji inside its advance" $
+        forBoth vertical {hcCharacterAdvance = Just "1em"} [para 0 [txt "😀"]] $ \body _ ->
+          body @?= "<p><span class=\"character-advance\">" <> wrapped "😀" <> "</span></p>\n",
+      testCase "root ADR 0621 I2: a horizontal book does not wrap emoji and writes no rule" $
+        forBoth cfg0 [para 0 [txt "あ😀\x2764\xFE0F"]] $ \body sheet -> do
+          body @?= "<p>あ😀\x2764\xFE0F</p>\n"
+          emojiRules sheet @?= []
+          sheet @?= siteCss (renderXhtml cfg0 ft (bookOf [para 0 [txt "あ"]])),
+      testProperty "root ADR 0621 I1, I4, I5: emoji mixed with Japanese, each RGI cluster in its own span.emoji and the text unchanged" $ property $ do
+        pieces <- forAll (Gen.list (Range.linear 0 12) (Gen.element ["あ", "漢", "a", "1", "😀", "\x2764\xFE0F", "1\xFE0F\x20E3", "🇯🇵", "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466", "✍", "❤\xFE0E", "👍🏽"]))
+        let input = T.concat pieces
+            body = bodyA vertical (bookOf [para 0 [txt input]])
+            spans = [fst (T.breakOn "</span>" s) | s <- drop 1 (T.splitOn emojiOpen body)]
+            expected = filter isEmojiCluster (graphemeClusters input)
+        stripTags body === input <> "\n"
+        spans === expected
+        all isEmojiCluster spans === True
+    ]
+  where
+    vertical = cfg0 {hcVertical = True}
+    emojiOpen = "<span class=\"emoji\">"
+    wrapped e = emojiOpen <> e <> "</span>"
+    emojiRule = ".emoji { text-orientation: upright; -epub-text-orientation: upright; }"
+    emojiRules = filter (T.isInfixOf ".emoji") . T.lines
+    hasEmojiSpan = T.isInfixOf "class=\"emoji\""
+    forBoth cfg blocks check =
+      forM_ [renderHtml, renderXhtml] $ \render -> do
+        let site = render cfg ft (bookOf blocks)
+        check (T.concat (map (bodyOf . snd) (sitePages site))) (siteCss site)
+    stripTags t = case T.breakOn "<" t of
+      (before, rest)
+        | T.null rest -> before
+        | otherwise -> before <> stripTags (T.drop 1 (T.dropWhile (/= '>') rest))

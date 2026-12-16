@@ -373,7 +373,8 @@ grid lines of its rows. The writer fills a and d from the glyphs it
 draws in the cells; the layout leaves them 0. The rules of its table
 style, the start and the width of each column from the start of the
 line, the gap between the columns, and the last grid line of each body
-row from its first line (root ADR 0526).
+row from its first line (root ADR 0526); the rules left out inside the
+regions of joined cells (root ADR 0636).
 -}
 data TableGeometry = TableGeometry
   { tgWidth :: !Sp,
@@ -383,7 +384,11 @@ data TableGeometry = TableGeometry
     tgRules :: !TableRules,
     tgColumns :: ![(Sp, Sp)],
     tgColumnGap :: !Sp,
-    tgRowEnds :: ![Int]
+    tgRowEnds :: ![Int],
+    -- | for each grid line from the first line of the table, the rules between the columns it leaves out, the rule after column k as k (root ADR 0636)
+    tgHiddenDowns :: ![[Int]],
+    -- | for each body row, the first and the last column of each region the rule after the row leaves out (root ADR 0636)
+    tgHiddenAcross :: ![[(Int, Int)]]
   }
   deriving stock (Eq, Show)
 
@@ -520,15 +525,7 @@ data TocPage = TocPage
 
 -- | Inline lists for collecting note sites, including code captions.
 blockNoteInlineLists :: Block -> [[Inline]]
-blockNoteInlineLists b@(Block _ _ _ body) = case body of
-  CodeBlock c -> maybe [] pure (codeCaption c)
-  BulletList items -> concatMap (concatMap blockNoteInlineLists . itemBlocks) items
-  OrderedList items -> concatMap (concatMap blockNoteInlineLists . itemBlocks) items
-  DefList gs -> concat [dgTerms g <> concatMap (concatMap blockNoteInlineLists) (dgDefs g) | g <- gs]
-  FigureBlock fig -> concatMap blockNoteInlineLists (figCaption fig)
-  FrameBlock _ held -> concatMap blockNoteInlineLists held
-  QuoteBlock held -> concatMap blockNoteInlineLists held
-  _ -> blockInlineLists b
+blockNoteInlineLists = blockInlineListsWithCodeCaptions
 
 -- | The page labels assumed in a round of S2: of labels and of index marks (golem-driver ADR 0007, docs/adr/0260).
 data Assumed = Assumed
@@ -553,6 +550,8 @@ composeEnv bookLang style geom fonts assumed look =
         { ceAdvance = \lk c -> lfAdvance fonts (shaping lk c) c,
           ceCellRatio = maybe 1 (\d -> toRational (unSp (dimToSp (pgFontSize geom) d)) / toRational (unSp (pgFontSize geom))) (stPage style >>= pageGrid >>= gridCharacterAdvance),
           ceWordAdvance = \lk t -> lfWordAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) t,
+          -- a unit as it is drawn (root ADR 0602)
+          ceUnitAdvance = unitAdvance fonts,
           ceUnicodeFont = unicodeFontMatcher fonts,
           -- a character of a word alone, in the shaping of the word (docs/adr/0222)
           ceWordCharAdvance = \lk t c -> lfAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) c,
@@ -562,6 +561,8 @@ composeEnv bookLang style geom fonts assumed look =
           ceSizeSourceOf = restyleSource style,
           ceVertical = pgVertical geom,
           ceKinsokuStrict = compKinsokuStrict comp,
+          -- [composition] nested-kagi (root ADR 0632)
+          ceNestedKagi = compNestedKagiShort comp,
           ceHanging = compHanging comp,
           ceProtrusion = compProtrusion comp,
           ceExplicitHyphenPenalty = compExplicitHyphenPenalty comp,
@@ -738,7 +739,7 @@ adjustedParams style st ps =
 
 -- | The kind of glue of a name of shrink-order and stretch-order (docs/adr/0278).
 kindNamed :: Text -> Maybe GlueKind
-kindNamed n = lookup n [(name, k) | k <- [minBound .. maxBound], Just name <- [glueKindName k]]
+kindNamed n = lookup n [(name, k) | k <- adjustableGlueKinds, Just name <- [glueKindName k]]
 
 kpParams :: Style -> PageGeometry -> Params
 kpParams style geom =
@@ -935,6 +936,7 @@ data UnitKind
   | -- | a term of a definition list; indented in a list item (golem-driver ADR 0013)
     UTerm !Indent
   | UFigure Figure
+  | UHide !(Maybe AkiAmount) !AkiAmount
   | UTable Table
   | -- | grid lines between paragraphs of a style (docs/adr ADR 0005)
     UGap Sp
@@ -962,7 +964,7 @@ data UnitKind
     UKeepNext !Int
   | {- | a need-lines in a separator hold that no column fits with the lines
     of the hold before it, in a column of so many lines: it places
-    nothing and is reported, G07037 (root ADR 0398 I7)
+    nothing and is reported, G07160 (root ADR 0398 I7, root ADR 0547)
     -}
     UHeldNeedLines !Int !Int !Int
   | -- | the grid lines of each column of the master frame of the pages after it (root ADR 0530)
@@ -1022,12 +1024,16 @@ firstCharOf lang = \case
     let inner l ys = firstCharOf l ys <|> firstCharOf lang xs
      in case x of
           Text _ t -> maybe (firstCharOf lang xs) (\(c, _) -> Just (lang, c)) (T.uncons t)
+          -- a quotation mark [q] placed is a bracket of its side, whatever its character (root ADR 0631)
+          QuoteMark _ side _ -> Just (lang, if side == QuoteOpening then '「' else '」')
           Kenten _ _ ys -> inner lang ys
           Color _ _ ys -> inner lang ys
           CharStyle _ _ ys -> inner lang ys
-          OpenTypeFeatures _ _ ys -> inner lang ys
+          OpenTypeFeatures _ _ _ ys -> inner lang ys
           FontAxes _ _ _ ys -> inner lang ys
-          VariationGlyph _ c _ -> Just (lang, c)
+          FontFallback _ _ ys -> inner lang ys
+          Outlined _ ys -> inner lang ys
+          VariationGlyph _ c _ _ -> Just (lang, c)
           DirectCid _ _ _ _ t -> maybe (firstCharOf lang xs) (\(c, _) -> Just (lang, c)) (T.uncons t)
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
@@ -1186,8 +1192,10 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
       Kenten _ _ xs -> concatMap inlineNotes xs
       Color _ _ xs -> concatMap inlineNotes xs
       CharStyle _ _ xs -> concatMap inlineNotes xs
-      OpenTypeFeatures _ _ xs -> concatMap inlineNotes xs
+      OpenTypeFeatures _ _ _ xs -> concatMap inlineNotes xs
       FontAxes _ _ _ xs -> concatMap inlineNotes xs
+      FontFallback _ _ xs -> concatMap inlineNotes xs
+      Outlined _ xs -> concatMap inlineNotes xs
       Lang _ _ xs -> concatMap inlineNotes xs
       Link _ _ xs -> concatMap inlineNotes xs
       Resolved _ _ _ xs -> concatMap inlineNotes xs
@@ -1270,7 +1278,7 @@ the end of a chapter goes back to its mark in the text.
 unitLabelLink :: Unit -> Maybe LinkTarget
 unitLabelLink u = listToMaybe [LinkTo (DestNoteMark (NoteId sp 0)) | Frame _ (FEndNote _ sp _ _) _ <- uFrames u]
 
--- | Why a table is not set: too many cells (G07108), or its layout (G07041, G07114, G07115).
+-- | Why a table is not set: too many cells (G07108), or its layout (G07041, G07114, G07115, G07163).
 data TableRefusal
   = TooManyCells !Int
   | LayoutRefused ![TableError]
@@ -1285,7 +1293,7 @@ data ComposedUnits = ComposedUnits
     cuFigures :: Map Int (PlacedFigure, [Diagnostic], [Diagnostic], [SrcSpan]),
     -- | the other units of text
     cuSingles :: Map Int Composed,
-    cuTables :: Map Int (Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])),
+    cuTables :: Map Int (Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])),
     cuCodeBlocks :: Map Int SetCode,
     cuBesideControls :: Set.Set Int
   }
@@ -1341,15 +1349,18 @@ data SetCode = SetCode
     -- | the index marks of the caption
     cbMarks :: [SrcSpan],
     cbNotes :: [(NoteId, [Line])],
-    -- | G07043
+    -- | G07043 and G07162
     cbErrors :: [Diagnostic],
     -- | G07030
     cbNotices :: [Diagnostic]
   }
 
-{- | Why a figure cannot be placed: G08010 with the reason, what an SVG
+{- | Why a figure cannot be placed: G08010 with the reason, G08123 a PDF
+with a feature Golem does not import and G08137 an SVG without a size or
+with a number of its size out of range, both with the reason (root ADR
+0547), what an SVG
 figure cannot be drawn for, G08011, G08016, G08017 and G08101 (golem-pdf ADR
 0008, 0009, docs/adr ADR 0054, 0084), or G08015, the joined content of a PDF page over
 256 MiB (docs/adr ADR 0051).
 -}
-data Unplaced = Unplaced !Text | ColorConversion !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64
+data Unplaced = Unplaced !Text | UnsupportedPdf !Text | UnsizedSvg !Text | ColorConversion !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64

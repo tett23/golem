@@ -1,48 +1,144 @@
 # Generative Studies
 
-Emet のブロック関数が返すレイアウト IR の図版 20 点を、Golem で A4 の冊子に組む。
-後半の 10 点は、閉じたパスを線形または放射状のグラデーションで塗る。
+Generative Studies は、Emet が生成した図版 100 点を、Golem で 1 ページに 1 点ずつ組んだ A4 の冊子である。
 Aleph では、このディレクトリの `manifest.toml` をプロジェクトとして開く。
-原稿の `gallery.gm` は作品名のブロック命令を呼び、1 ページに 1 点を置く。
-図版は原稿を組むときに生成し、同梱のフォントで題とキャプションを組む。
+題、キャプション、代替テキスト、ページの順は `gallery.gm` に書く。
+Emet のブロック関数は、図版の寸法と描画項目に原稿の代替テキストを添えた `Layout.Drawing` を返す。
 
-- [冊子の PDF](editions/generative-studies.pdf)
-- [Meridian の単独 PDF](editions/meridian.pdf)
-- [Tidal Archive の単独 PDF](editions/tidal-archive.pdf)
+21–30 ページは、織り目、同心円、方眼、扇、放射線、干渉縞、包絡線、段差、放物線、二枚貝を、配置後の線幅が約 0.001–0.010 pt の黒い線で描く。
+通常の印刷や画面表示では、装置の解像度や処理によって線が消えたり、指定より太く見えたりする。
 
-| 作品 | 形を作る規則 | プレビュー |
+### 出力で限界を確かめるページ
+
+印刷用と画面用の PDF を同じ倍率で開く。
+紙で試すときは印刷用 PDF を実寸で出力し、次の箇所と画面表示を比べる。
+表中の pt はページに配置した後の値である。
+
+| ページ | 条件 | 確かめる箇所 |
 | --- | --- | --- |
-| Tidal Archive | ベジェ曲線で描く海流の等値線と測量点 | [01](previews/01-tidal-archive.png) |
-| Meridian | 白地に黒の細線だけで描く、ねじれた曲面 | [02](previews/02-meridian.png) |
-| Equinox | 長さの異なる放射線と中心の食 | [03](previews/03-equinox.png) |
-| Dune Memory | ベタ色の層を重ねた砂丘 | [04](previews/04-dune-memory.png) |
-| Intertidal Cells | 4方向に回転する正方形タイル | [05](previews/05-intertidal-cells.png) |
-| Red Shift | 交差する曲線が作る赤い場 | [06](previews/06-red-shift.png) |
-| Petal Relay | 共通の点を軸に回る花弁 | [07](previews/07-petal-relay.png) |
-| Night Transit | 街路の格子に重なる交通網 | [08](previews/08-night-transit.png) |
-| Ledger of Rain | 長さと位置が異なる雨の軌跡 | [09](previews/09-ledger-of-rain.png) |
-| Offset Quarry | 高さと色が異なる等角投影の石柱 | [10](previews/10-offset-quarry.png) |
-| Fold Survey | 54本の明暗が変わる細いベジェ曲線 | [11](previews/11-fold-survey.png) |
-| Copper Halo | 中心の周りに角度をずらして並べた15本の三日月 | [12](previews/12-copper-halo.png) |
-| Fault Lines | 上下にうねる14層の地層 | [13](previews/13-fault-lines.png) |
-| Deep Lantern | 中心からの距離が異なる33個の灯 | [14](previews/14-deep-lantern.png) |
-| Shutter Field | 上下の輪郭に沿って長さが変わる34本の細板 | [15](previews/15-shutter-field.png) |
-| Heliotrope | 共通の花芯を軸に回る26枚の花弁 | [16](previews/16-heliotrope.png) |
-| Prism Register | 格子の位置ごとに傾きが変わる25個のプリズム | [17](previews/17-prism-register.png) |
-| Glissade | 終点の高さが異なる52本の軌跡 | [18](previews/18-glissade.png) |
-| Seed Atlas | 137度ずつ回して配置した176粒の種 | [19](previews/19-seed-atlas.png) |
-| Loom Index | 切れ目のある25本の帯を重ねた織り模様 | [20](previews/20-loom-index.png) |
+| 22 | Silver Thread 02 | CONCENTRIC RINGS / REFERENCE STROKES 0.002, 0.2, 1 PT |
+| 56 | Folded Light 06 | COMPRESSED LAMINAE / GRADIENT STOP GAPS 0.20 AND 0.0002 |
+| 58 | Overprint Order | CROSSED STRIPS / REVERSED PAINT ORDER |
+| 67 | Woven Crossing 07 | DIAGONAL WARP / 360 STROKES AT APPROX. 0.40 PT PITCH |
 
-冊子を作り直すには、このディレクトリで次を実行する。
+冊子を組むには、このディレクトリで次を実行する。
 
 ```sh
 ./build.sh
 ```
 
-`build.sh` は `golem build --target pdf` を実行し、PDF を `build/pdf/` に書く。
-前半の作品の命令は `functions/gallery.emet`、後半は `functions/gradients.emet` にある。
-各命令は引数を取らず、図版の寸法と代替テキスト、描画項目を `Layout.Drawing` として返す。
-たとえば、Meridian は `@gallery.meridian`、Fold Survey は `@gradients.fold-survey` で描く。
+`build.sh` は `golem build --target pdf` を実行し、印刷用の冊子を `build/pdf/` に書く。
+画面用は `golem build --target pdf-screen` で `build/pdf-screen/` に書く。
+最初の 10 点の命令は `functions/gallery.emet`、グラデーションの 10 点は `functions/gradients.emet`、21 点目以降は `functions/series.emet` にある。
+21 点目以降の描画規則は `functions/studies.emet` と `functions/experiments.emet` に書く。
+原稿では `@gallery.meridian "Thin black curves on white paper."` や `@series.silver-thread-01 "Fine black curves crossing in a warped loom."` のように、命令に代替テキストを渡す。
 グラデーションと色は `style.toml` で定義する。
 別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とする。
-`functions/tide.emet` の `edition` を変更すると、シード値を読む作品の図柄と Tidal Archive のモデル番号が変わる。
+Tidal Archive のモデル番号と図柄を変えるには、`.gm` の `tidalModel` を変更する。
+
+### 全100点
+
+ページ順に、各作品の生成規則か構図を記した。
+
+| ページ | 作品 | 構成 |
+| --- | --- | --- |
+| 01 | Tidal Archive | BENTHIC SURVEY / MODEL 571 / 36 CONTOURS |
+| 02 | Meridian | UMBRA STUDY / 73 BLACK LINES |
+| 03 | Equinox | SOLAR REGISTER / 96 RADIAL MARKS |
+| 04 | Dune Memory | SEDIMENT PROFILE / 13 OPAQUE BANDS |
+| 05 | Intertidal Cells | TIDAL LATTICE / 48 ROTATING TILES |
+| 06 | Red Shift | SPECTRAL FIELD / 48 CURVE TRAJECTORIES |
+| 07 | Petal Relay | POLAR SPECIMEN / 24 LOBES |
+| 08 | Night Transit | NETWORK SURVEY / FOUR ROUTES |
+| 09 | Ledger of Rain | WEATHER TALLY / 151 MARKS |
+| 10 | Offset Quarry | QUARRY SCAN / 48 SOLID BLOCKS |
+| 11 | Fold Survey | CONTOUR SURVEY / 54 BÉZIER RIBBONS |
+| 12 | Copper Halo | ORBITAL STUDY / 15 CRESCENTS |
+| 13 | Fault Lines | GEOLOGICAL SECTION / 14 STRATA |
+| 14 | Deep Lantern | PELAGIC SIGNAL / 33 LANTERNS |
+| 15 | Shutter Field | APERTURE SERIES / 34 SHUTTERS |
+| 16 | Heliotrope Folds | FOLDED PETAL FACETS |
+| 17 | Prism Register | OPTICAL REGISTER / 25 PRISMS |
+| 18 | Glissade Arcs | ACCELERATING GRADIENT ARCS |
+| 19 | Seed Atlas | PHYLLOTAXIS / 176 SEEDS |
+| 20 | Loom Index | WOVEN SECTION / 25 RIBBONS |
+| 21 | Silver Thread 01 | WARPED LOOM / PLACED STROKE 0.001 PT |
+| 22 | Silver Thread 02 | CONCENTRIC RINGS / REFERENCE STROKES 0.002, 0.2, 1 PT |
+| 23 | Silver Thread 03 | ORTHOGONAL GRID / PLACED STROKE 0.003 PT |
+| 24 | Silver Thread 04 | OPPOSED FANS / PLACED STROKE 0.004 PT |
+| 25 | Silver Thread 05 | RADIAL SPOKES / PLACED STROKE 0.005 PT |
+| 26 | Moiré Fences | DRIFTING FENCES / PLACED STROKE 0.006 PT |
+| 27 | Caustic | CAUSTIC CHORDS / PLACED STROKE 0.007 PT |
+| 28 | Switchbacks | ORTHOGONAL TERRACES / PLACED STROKE 0.008 PT |
+| 29 | Parabola Net | PARABOLIC ENVELOPE / PLACED STROKE 0.009 PT |
+| 30 | Split Shell | MIRRORED CUBIC SHELLS / PLACED STROKE 0.010 PT |
+| 31 | Tidal Echo 01 | PARALLEL TIDE |
+| 32 | Tidal Echo 02 | CONCENTRIC RIPPLES |
+| 33 | Tidal Echo 03 | OPPOSED CHANNELS |
+| 34 | Tidal Echo 04 | EDDY |
+| 35 | Tidal Echo 05 | STANDING SHOAL |
+| 36 | River Branches | CONFLUENT STREAMS |
+| 37 | Rain Shadows | DROPS AND BROKEN SHADOWS |
+| 38 | Ice Fractures | BRANCHING FRACTURES |
+| 39 | Delta Banks | SOLID BANKS IN A DELTA |
+| 40 | Tidal Windows | WAVE PANELS |
+| 41 | Orbital Drift 01 | SINGLE SYSTEM |
+| 42 | Orbital Drift 02 | BINARY SYSTEM |
+| 43 | Orbital Crossfeed | CROSS-CONNECTED SENSOR CABLES |
+| 44 | Orbital Drift 04 | ECCENTRIC SHELLS |
+| 45 | Orbital Drift 05 | SATELLITE CHAIN |
+| 46 | Transit Chords | ROTATING TRANSIT CHORDS |
+| 47 | Eclipse Steps | TWELVE OCCULTATION STAGES |
+| 48 | Lunar Dial | RADIAL DIAL AND MARKERS |
+| 49 | Drift Lattice | EXPANDING GRID WITH TAILS |
+| 50 | Broken Orbit | INTERRUPTED ARC FAMILIES |
+| 51 | Folded Light 01 | LAMINATED BANDS |
+| 52 | Folded Light 02 | FACETED PANELS |
+| 53 | Folded Light 03 | NESTED DISCS |
+| 54 | Folded Light 04 | SAWTOOTH RIDGES |
+| 55 | Folded Light 05 | CLOCKWISE BLADES |
+| 56 | Folded Light 06 | COMPRESSED LAMINAE / GRADIENT STOP GAPS 0.20 AND 0.0002 |
+| 57 | Crease Map | FACING PAPER CREASES |
+| 58 | Folded Light 08 | OFFSET DISCS / OPAQUE OVERLAPS IN REVERSE PAINT ORDER |
+| 59 | Fan Hinges | LOCAL FAN HINGES |
+| 60 | Paper Stair | THREE FACES PER STEP |
+| 61 | Woven Crossing 01 | CURVED CROSSING |
+| 62 | Woven Crossing 02 | SQUARE WARP |
+| 63 | Woven Crossing 03 | BRAID |
+| 64 | Woven Crossing 04 | TRIANGULAR MESH |
+| 65 | Woven Crossing 05 | DOUBLE KNOT |
+| 66 | Linked Ribbons | INTERLEAVED RIBBON LINKS |
+| 67 | Woven Crossing 07 | DIAGONAL WARP / 360 STROKES AT APPROX. 0.40 PT PITCH |
+| 68 | Bias Ladder | SKEWED LADDER |
+| 69 | Knot Ledger | CLOSED CROSSING CURVES |
+| 70 | Spaced Pickets | SLATTED PANE |
+| 71 | Seed Rain 01 | FREE DISPERSAL |
+| 72 | Seed Rain 02 | FOUR COLONIES |
+| 73 | Particle Front | PHASE LINE BETWEEN RINGS AND SQUARES |
+| 74 | Seed Rain 04 | CURVED ROWS |
+| 75 | Seed Rain 05 | SEED FAN |
+| 76 | Seed Spiral | GOLD COIL |
+| 77 | Paired Spores | CONNECTED SPORE PAIRS |
+| 78 | Seed Comb | RAKED DOT ROWS |
+| 79 | Seed Rings | PHASED DOT ORBITS |
+| 80 | Seed Dust | CURVED DUST BAND |
+| 81 | Hinged Tiles 01 | HINGED GRID |
+| 82 | Hinge Cascade | ROTATING JOINTS ON A PARABOLA |
+| 83 | Hinged Tiles 03 | HINGE WHEEL |
+| 84 | Hinged Tiles 04 | ALTERNATING SCALE |
+| 85 | Hinged Aperture | OPPOSED FACETS AND A CENTRAL OPENING |
+| 86 | Domino Walls | INLAID RECTANGULAR COURSES |
+| 87 | Isometric Pavers | TWO-PLANE PAVING |
+| 88 | Radial Keystones | STAGGERED RADIAL JOINTS |
+| 89 | Stacks | STEPPED COLUMN HEIGHTS |
+| 90 | Tiled Mirror | MIRRORED TRIANGULAR FACETS |
+| 91 | Germination | SHOOTS AND ROOTS ACROSS A SEAM |
+| 92 | Flower Cross Section | PAIRED CUTS AND FIBERS |
+| 93 | Leaf Veins | MIDRIB AND ASYMMETRIC VEINS |
+| 94 | Petal Compass 04 | OPEN SPRAY |
+| 95 | Floating Sepals | DISJOINT HOOKED SILHOUETTES |
+| 96 | Wild Iris | OVERLAID CURVED FLAGS |
+| 97 | Stem Fork | ALTERNATING STEM BRANCHES |
+| 98 | Rosette Chain | STAGGERED ROSETTE CHAIN |
+| 99 | Plume | DIAGONAL FEATHER BARBS |
+| 100 | Canopy | BRANCHED SILHOUETTE CANOPY |

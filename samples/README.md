@@ -9,7 +9,7 @@
 - [The Tempest](tempest/) は、シェイクスピアの『テンペスト』を一冊まるごと横組みで組む。
 - [数式組版の教科書と試験原稿](math/README.md)
 - [水面の庭](monet-catalog/README.md) は作品 50 点の図録と加工版の RIP 検査用サンプル。
-- [Generative Studies](emet-generative-art/README.md) は Emet で生成した 20 点の冊子。
+- [Generative Studies](emet-generative-art/README.md) は Emet で生成した 100 点の冊子。
 - [Emet プログラミング入門](emet-book/README.md) は Emet の入門書で、まえがき、目次、部と章の扉、コラム、演習問題と解答、参考文献、索引、奥付と、カバーと表紙を持つ。
 - [Surface Studies](surface-study/README.md) は 16 種のベクトル模様と、加工版・マット PP 指示を持つ表紙のサンプル。
 - [Golem suite のスライド](golem-suite-slides/README.md) は 16:9 の横長の判型に組んだ、勉強会の発表の 33 枚。

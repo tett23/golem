@@ -1,10 +1,10 @@
-@style lead
+@style :lead
 The opening letter stands beside the first three lines. This specimen uses the cap height of the typeface to align its top with the capitals of the first line and its baseline with the third line. After the third line, the text returns to the full measure of the paragraph. A short paragraph below tests the reserved height. The last paragraph has no drop cap.
 
-@style lead
+@style :lead
 A.
 
 The paragraph after the short initial starts below all three reserved lines.
 
-@frame opening
+@frame :opening
   Frames take drop caps as well. The opening letter of this paragraph stands beside its first three lines inside the frame, and the lines after the third return to the full width of the frame.

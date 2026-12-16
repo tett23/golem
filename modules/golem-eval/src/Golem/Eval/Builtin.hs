@@ -77,16 +77,27 @@ data BuiltinInline
     BLink
   | -- | a language span (docs/adr ADR 0187)
     BLang
+  | -- | prose between quotation marks (root ADR 0631)
+    BQuote
   | -- | a soft hyphen, U+00AD (docs/adr ADR 0272)
     BShy
   | -- | a space in the line that stretches without bound (root ADR 0491)
     BFill
+  | -- | a line break at the top of a table cell (root ADR 0636)
+    BBr
+  | -- | a table cell joined to the cell on its left (root ADR 0636)
+    BJoinLeft
+  | -- | a table cell joined to the cell above it (root ADR 0636)
+    BJoinUp
   | -- | a phrase spread evenly over a width (root ADR 0491)
     BDistribute
   | BIvs
   | BCid
   | BOtFeatures
   | BFontAxes
+  | BFontFallback
+  | BOutline
+  | BHide
   | -- | a kana with a voiced sound mark (root ADR 0673)
     BDakuten
   deriving stock (Eq, Ord, Show, Enum, Bounded)
@@ -124,12 +135,19 @@ builtinName = \case
   BCid -> "cid"
   BOtFeatures -> "ot-features"
   BFontAxes -> "font-axes"
+  BFontFallback -> "font-fallback"
+  BOutline -> "outline"
   BDakuten -> "dakuten"
   BLink -> "link"
   BLang -> "lang"
+  BQuote -> "q"
   BShy -> "shy"
   BFill -> "fill"
+  BBr -> "br"
+  BJoinLeft -> "join-left"
+  BJoinUp -> "join-up"
   BDistribute -> "distribute"
+  BHide -> "hide"
 
 -- | The command of a name, the inverse of 'builtinName'.
 parseBuiltin :: Text -> Maybe BuiltinInline
@@ -245,15 +263,22 @@ inlineSignature = \case
   BCites -> signature none [] OneOrMoreSlots
   BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
   BKern -> signature (one "amount") [] NoSlots
-  BIvs -> signature (one "selector") [] OneSlot
+  BIvs -> signature (one "selector") ["fallback"] OneSlot
   BCid -> signature (one "cid") ["font", "collection"] OneSlot
-  BOtFeatures -> signature (one "features") [] OneSlot
+  BOtFeatures -> signature (one "features") ["fallback"] OneSlot
   BFontAxes -> signature none ["instance", "axes"] OneSlot
+  BFontFallback -> signature none ["pdf", "html", "epub"] OneSlot
+  BOutline -> signature none [] OneSlot
   BDakuten -> plain
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
+  BQuote -> signature (Arguments [] ["marks"] Nothing) [] OneSlot
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
+  BBr -> signature none [] NoSlots
+  BJoinLeft -> signature none [] NoSlots
+  BJoinUp -> signature none [] NoSlots
+  BHide -> signature none ["width"] OneSlot
   BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where
     signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
@@ -377,7 +402,8 @@ fixedBlockCommands =
     "column-widths",
     -- root ADR 0526
     -- root ADR 0438
-    "frame"
+    "frame",
+    "hide"
   ]
 
 -- | The source-level signatures of block commands (root ADR 0515).
@@ -398,7 +424,7 @@ blockSignatures =
       ("need-lines", pagination (required "lines") (RequiredLineCount 1 999999999)),
       ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
       ("blank-line", pagination (optional "lines") BlankLineCount),
-      ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone", "align", "space-before", "space-after"]),
+      ("figure", body (optional "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone", "align", "space-before", "space-after"]),
       ( "table",
         (withKeywords (required "path") [tableFormatKey tableReadingKeywords, "align", tableCellsKey tableReadingKeywords])
           { signatureTableKeywords = Just tableReadingKeywords
@@ -426,6 +452,7 @@ blockSignatures =
       ("caption", required "caption"),
       ("column-widths", signature (Arguments ["width"] [] (Just "width"))),
       ("table-style", required "name"),
+      ("hide", body noArguments ["page", "x", "y", "width", "height"]),
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where

@@ -46,7 +46,7 @@ tests =
       testCase "I11: G03126 for a key not of the form of a tag, G03130 for two keys that differ only in case" $ do
         map fst (diags (listed "\"e n\" = [\"ta-ble\"]")) @?= ["G03126"]
         map fst (diags (listed "en = [\"ta-ble\"]\nEN = [\"pro-ject\"]")) @?= ["G03130"],
-      testCase "a value that is not an array of strings is G03006" $ do
-        map fst (diags (listed "en = \"ta-ble\"")) @?= ["G03006"]
-        map fst (diags (listed "en = [1]")) @?= ["G03006"]
+      testCase "a value that is not an array of strings is G03142 (root ADR 0547)" $ do
+        map fst (diags (listed "en = \"ta-ble\"")) @?= ["G03142"]
+        map fst (diags (listed "en = [1]")) @?= ["G03142"]
     ]

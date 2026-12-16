@@ -39,11 +39,11 @@ Golem のハイフネーション（分綴）の照合器はすでに Haskell �
 
 [Golem の分綴の仕様](../specifications.md#分綴) ／ [行分割への接続](../../modules/golem-layout/src/Golem/Layout/Japanese.hs) ／ [RFC 4647 の lookup](https://www.rfc-editor.org/rfc/rfc4647#section-3.4)
 
-## 置き換えの照合に使う試料
+## 置き換えの照合に使うfixture
 
 現行の Haskell モジュールを `runghc` で直接読み込み、同じパターンを読んだ LuaTeX の参照データにある八言語の 61 語と比較した。
 61 語すべてで分割位置が一致した。
-そのほかに、次の四つの試料を現行の関数に通した。
+そのほかに、次の四つの fixture を現行の関数に通した。
 
 | 入力 | 結果 | 確かめる性質 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ hyph-utf8 を外す作業の中心は、各言語で分綴してよい語を収�
 既存パターンを保持する配布には、今のライセンス収集をそのまま使う。
 [同梱データの出典](../../modules/golem-layout/data/hyphenation/README.md) ／ [リリースのライセンス収集](../../scripts/release/licenses.sh)
 
-## hyph-utf8 全体を基準にした追加試料
+## hyph-utf8 全体を基準にした追加fixture
 
 比較の基準は、Golem が採用した hyph-utf8 のリビジョンにある全言語の配布データとした。
 `patterns/txt` には 81 のパターンファイルがあり、空白で区切って数えると 434,002 パターンと 1,020 例外があった。
@@ -73,14 +73,14 @@ hyph-utf8 を外す作業の中心は、各言語で分綴してよい語を収�
 `patterns` 全体で、テキストの例外と TeX の `\hyphenation` ブロックを形式間の重複も含めて足すと 2,931 件になる。
 [上流の比較対象](https://github.com/hyphenation/tex-hyphen/tree/5684c0f51c0b81133db2efbe60a408b4155a3ff5/hyph-utf8/tex/generic/hyph-utf8/patterns) ／ [CTAN の配布情報](https://www.ctan.org/pkg/hyph-utf8)
 
-| 項目 | hyph-utf8 全体 | 生成した試料 |
+| 項目 | hyph-utf8 全体 | 生成したfixture |
 | --- | --- | --- |
 | 言語コード | 75 | 218 |
 | 語に結び付いた例外 | テキスト版 1,020 件、配布形式の重複込みで 2,931 件 | 5,545 件 |
-| 照合器の境界条件 | 試験の目的ごとに形式が異なる。Cucumber の分綴シナリオにはアポストロフィの 8 ケースが明記されている | 人工試料 1,554 ケース。うち 1,458 ケースが重みの重なりと入力順の組み合わせ |
+| 照合器の境界条件 | 試験の目的ごとに形式が異なる。Cucumber の分綴シナリオにはアポストロフィの 8 ケースが明記されている | 人工fixture 1,554 ケース。うち 1,458 ケースが重みの重なりと入力順の組み合わせ |
 
 上流には、アフリカーンス語の 1,000 語の試験リストなど、言語ごとの試験もある。
-表の人工試料は、語彙数とは別に、同じ位置に重なった三つの重み、前後の最小字数、語境界、Unicode の文字、例外による分綴の抑止と上書きを検査する。
+表の人工 fixture は、語彙数とは別に、同じ位置に重なった三つの重み、前後の最小字数、語境界、Unicode の文字、例外による分綴の抑止と上書きを検査する。
 1,554 ケースすべてを現行の Golem の分綴関数に通し、期待した分割と一致した。
 [上流の Cucumber 試験](https://github.com/hyphenation/tex-hyphen/blob/5684c0f51c0b81133db2efbe60a408b4155a3ff5/tests/features/hyphenation.feature) ／ [上流の語彙試験](https://github.com/hyphenation/tex-hyphen/tree/5684c0f51c0b81133db2efbe60a408b4155a3ff5/tests/wordlists) ／ [人工試料](hyphenation-fixtures/edges.jsonl)
 
@@ -535,7 +535,7 @@ Golem の照合器は位置を返し、`hyphenate` はその位置で元の文�
 現行表と生成した 6 表の全 53 語、371 件で Golem の照合器と調査用の照合器が示す位置が一致した。
 [分綴で綴りが変わる単語の例](https://woordenlijst.org/zoeken/leidraad/inrichting_van_de_woordenlijst.html) ／ [分音記号の扱い §14.2.2](https://woordenlijst.org/img/Technische_Handleiding.pdf#page=134) ／ [指小辞の前で変わる綴り §5.3.3](https://woordenlijst.org/img/Technische_Handleiding.pdf#page=55) ／ [試料](hyphenation-fixtures/pattern-study/bundled/nl-orthography.tsv) ／ [語ごとの予測](hyphenation-fixtures/pattern-study/bundled/results/transfer/nl-orthography.tsv) ／ [比較集計](hyphenation-fixtures/pattern-study/bundled/results/transfer/nl-orthography.json)
 
-小塚明朝 Pr6N R の 10 pt を使い、Golem の行分割に 6 試料を渡して 15～75 pt を 1 pt 刻みで試した。
+小塚明朝 Pr6N R の 10 pt を使い、Golem の行分割に 6 fixture を渡して 15～75 pt を 1 pt 刻みで試した。
 20 pt の `creëren` は現行表で `cre- / ëren` として枠に収まり、15 万語の表では 1 行のまま約 13.86 pt 超過した。
 元の語の分音記号の直前にソフトハイフンを入れると、15 万語の表でも `cre- / ëren` になった。
 `koosjer` は同じ幅で、現行は `koos- / jer` で約 3.94 pt 超過し、15 万語の表は `koo- / sjer` で収まった。
@@ -549,7 +549,7 @@ US Geological Survey（USGS）の組版手引き §5.03.1 から、許容位置 
 原文が明記した位置だけを採点し、ハイフン付きの語についても行分割をせず、分綴の照合器に直接入れた。
 左右の最小字数を 2 字と 3 字に設定すると、現行の米国英語の表と UTFPatgen による初回学習の表はともに、許容位置を 5 件出し、禁止位置を 1 件出した。
 初回学習の表は `nonessential` の接頭辞の位置を出したが、現行の表が出す `calling` の位置を出せなかった。
-試料に既存の最小字数で禁止される位置も含むため、この結果は組版手引きの例の確認に使い、米国英語の未学習語の品質を判定する集計には含めない。
+fixture に既存の最小字数で禁止される位置も含むため、この結果は組版手引きの例の確認に使い、米国英語の未学習語の品質を判定する集計には含めない。
 [USGS の手引き §5.03.1](https://pubs.usgs.gov/of/1987/0205/report.pdf#page=224) ／ [各語の位置](hyphenation-fixtures/pattern-study/bundled/usgs-typography.tsv) ／ [米国英語の比較表](hyphenation-fixtures/pattern-study/utfpatgen/generated/patterns/en.pat.txt)
 
 米国の Government Publishing Office のスタイルマニュアルは、約 20,000 語の分綴を載せた別冊を参照している。
@@ -604,8 +604,8 @@ CELEX 由来の語彙には米国向けと英国向けの区別がない。
 
 USGS の指定位置では、新しいモデルも現行表と同じ 5 個の許容位置を出した。
 どちらも `nonessential` と `anteater` の指定位置を逃し、`tax-supported` では禁止位置を出した。
-この試料の 8 語中 5 語は今回の学習語にも含まれる。
-ハイフンを含む試料は照合器に直接渡した結果で、ASCII の字母だけを使った語彙試験とは条件が異なる。
+この fixture の 8 語中 5 語は今回の学習語にも含まれる。
+ハイフンを含む fixture は照合器に直接渡した結果で、ASCII の字母だけを使った語彙試験とは条件が異なる。
 
 置き換えの判断には、CELEX 由来の語彙で学習したモデルの配布条件と、Golem の行分割に組み込んだ場合の検証が残る。
 [再現手順](hyphenation-fixtures/pattern-study/bundled/README.md#celex-由来の語彙を学習に加える) ／ [語彙の集計](hyphenation-fixtures/pattern-study/bundled/results/transfer/en-us-celex-context.json) ／ [USGS の指定位置の結果](hyphenation-fixtures/pattern-study/bundled/results/transfer/en-us-celex-usgs.json)
@@ -629,7 +629,7 @@ USGS の指定位置では、新しいモデルも現行表と同じ 5 個の許
 | CELEX 由来 | 6,285 | 163／1,654 | 156／1,426 |
 
 CELEX 由来の語彙では誤分綴が 133 件解消し、新たに 126 件生じたため、差は 7 件だった。
-3 出典の試験の綴りを重複なしで数えると 21,688 語で、USGS の試料にだけある 7 語を加え、両表の予測 43,390 件が Golem の照合器と一致した。
+3 出典の試験の綴りを重複なしで数えると 21,688 語で、USGS の fixture にだけある 7 語を加え、両表の予測 43,390 件が Golem の照合器と一致した。
 USGS の指定位置では現行表と生成表ともに、許容 7 位置のうち 2 位置を逃し、禁止位置を 1 件出した。
 生成表は `nonessential` の位置を新たに出したが、`calling` の位置は現行表だけが出した。
 
@@ -698,9 +698,9 @@ Golem の照合器に各候補と現行の予測を渡し、候補ごとに 48 �
 ### 米国英語の表を差し替えたときの行分割
 
 3 出典から生成した独立表を Golem の `composeInlines` と `breakParagraph` に渡した。
-小塚明朝 Pr6N R の 10 pt で字幅を測り、左揃え相当、`pretolerance = -1` とし、24 試料を 15～75 pt の 1 pt 刻みで組んだ。
+小塚明朝 Pr6N R の 10 pt で字幅を測り、左揃え相当、`pretolerance = -1` とし、24 fixture を 15～75 pt の 1 pt 刻みで組んだ。
 現行例外を候補にも適用した場合と、候補だけを使う場合を試した。
-表の 1 条件は試料と行長の組であり、「超過」は 1 行でも行長を超えた条件を数えた。
+表の 1 条件は fixture と行長の組であり、「超過」は 1 行でも行長を超えた条件を数えた。
 現行同梱表と、現行表と例外をファイルから再読込した対照は全条件で一致した。
 
 | 表 | 現行から改行が変わった条件 | 新たに超過した条件 | 超過が解消した条件 |
@@ -715,7 +715,7 @@ Golem の照合器に各候補と現行の予測を渡し、候補ごとに 48 �
 未学習語で誤分綴と分綴漏れを減らせても、幅が狭い組版では新たに超過する語がある。
 [24 試料の全計測](hyphenation-fixtures/pattern-study/bundled/results/transfer/en-us-line-break.tsv)
 
-ソフトハイフンの 4 試料と U+2011 の 2 試料は、現行と候補で全 61 幅の改行が一致した。
+ソフトハイフンの 4 fixture と U+2011 の 2 fixture は、現行と候補で全 61 幅の改行が一致した。
 米国英語を指定した `coopérative` は、合成済みの `é` と結合文字で表した `é` のどちらを使うかで、現行と候補の両方で 24 幅の改行が変わった。
 候補への切り替えでは、結合文字で表した語の改行が 10 幅で変わった。
 同じ原稿にフランス語を指定して現行のフランス語表に渡すと、2 種類の Unicode 表現の改行と超過が全 61 幅で一致した。
@@ -992,7 +992,7 @@ Wortliste 表を同じ出典に適用した場合、誤分綴は 646 件から 2
 同じ語幹を持つ語が集合をまたぐ可能性があり、Wortliste は hyph-utf8 の学習元でもある。
 単一表と現行表を Golem の既存の照合器に読み込ませ、両出典と両試験の予測 34,000 件が調査用の照合器と一致した。
 
-正書法の固定試料 19 語にも単一表を適用すると、明示された分綴位置の欠落が 16 件から 21 件に増えた。
+正書法の固定 fixture 19 語にも単一表を適用すると、明示された分綴位置の欠落が 16 件から 21 件に増えた。
 明示された位置が一つも出ない語は 0 語から 6 語に増えた。
 避けるよう明示された位置の予測は両表とも 0 件だった。
 19 語のうち 3 語は単一表の学習にも入っている。
@@ -1031,7 +1031,7 @@ Duden の 9 語では明示位置の欠落が 4 件に減り、避ける位置�
 ## ポルトガル語の Porlex と 1990 年正書法協定による評価
 
 Porlex v3 の正書法の音節区切りを英語版 Wiktionary 由来の語彙に追加し、各出典だけで学習する表と 2 出典を混ぜる表を作った。
-両方にある綴り、同じ出典内で区切りが衝突する綴り、1990 年正書法協定の試料にした 22 語は学習と検証から外した。
+両方にある綴り、同じ出典内で区切りが衝突する綴り、1990 年正書法協定の fixture にした 22 語は学習と検証から外した。
 出典に固有の 6～50 字の語を学習、検証、試験に分け、混合の表は 24,015 語で学習した。
 設定を選ぶ際に、表の試験語は使っていない。
 [Porlex の配布元](https://www.ler.edulog.pt/texto/porlex) ／ [再現手順](hyphenation-fixtures/pattern-study/bundled/README.md#ポルトガル語の出典を分けた評価) ／ [集計](hyphenation-fixtures/pattern-study/bundled/results/transfer/pt.json)

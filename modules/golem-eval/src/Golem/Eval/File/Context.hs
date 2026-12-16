@@ -98,7 +98,10 @@ data PluginHook = PluginHook
     phBlockOverrides :: !(Map OverridableBlock PluginBlockCommand),
     -- | the channels the plugins declare (golem-doc ADR 0007)
     phChannels :: !(Map Text ChannelDecl),
-    phApplyFilters :: FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic]),
+    {- | the filters of [[filters]] over the document of a file, given the
+    handler of @Inline.call@ (root ADR 0608): the document, the
+    diagnostics and the handler after the calls of the filters
+    -} phApplyFilters :: CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler),
     -- | the names of the context of the book the plugins ask for, in order (docs/adr/0121)
     phContextNames :: ![Text],
     -- | the plugins failed to load or to pass the checks: a name one might have given is G02282 (root ADR 0461)
@@ -106,7 +109,7 @@ data PluginHook = PluginHook
   }
 
 noPlugins :: PluginHook
-noPlugins = PluginHook Map.empty Map.empty Map.empty Map.empty Map.empty (\_ d -> Right (d, [])) [] False
+noPlugins = PluginHook Map.empty Map.empty Map.empty Map.empty Map.empty (\h _ d -> Right (d, [], h)) [] False
 
 data EvalContext = EvalContext
   { ctxFile :: !FileId,
@@ -250,6 +253,7 @@ noOverrides = Overrides Set.empty []
 calls the built-in command (root ADR 0471).
 -}
 callsBuiltin :: Overrides -> Space -> Text -> Int -> Bool
+callsBuiltin _ InlineSpace "hide" _ = True
 callsBuiltin (Overrides plugins listed) s n pos = not (Set.member (s, n) plugins || or [True | (s', n', from) <- listed, s' == s, n' == n, from <= pos])
 
 data St = St
@@ -299,6 +303,12 @@ data St = St
     -- | The budget of the bundled call currently evaluating an Emet body.
     stBuiltinFuel :: !(Maybe Int64),
     stDrawings :: !(Map Text ResolvedDrawing),
+    -- | the language of the innermost [lang] or @lang around the inline being evaluated; Nothing is the book's (root ADR 0631)
+    stSpanLanguage :: !(Maybe Text),
+    -- | the number of [q] around the inline being evaluated (root ADR 0631)
+    stQuoteDepth :: !Int,
+    -- | the span of the command at the top of a table cell being evaluated, where [br], [join-left] and [join-up] are written (root ADR 0636)
+    stCellCommand :: !(Maybe SrcSpan),
     -- | TeX math macros defined earlier in the current file (root ADR 0703)
     stFileMathMacros :: !(Map Text MS.Macro)
   }

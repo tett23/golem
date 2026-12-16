@@ -6,7 +6,7 @@ import Control.Monad (forM_)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import Golem.Emet (Result (..), callFunctionLimited, evaluateExpression, fileHandlers, loadProgram, sessionPath)
+import Golem.Emet (Result (..), callFunctionCountedWithLimit, evaluateExpression, fileHandlers, loadProgram, sessionPath)
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax (DiagnosticCode (..), FileId (..), diagCode, mkSpan)
 
@@ -39,7 +39,7 @@ main = do
     putStrLn (show budget ++ " " ++ source ++ " => " ++ value)
   forM_ [Nothing, Just "", Just "甲𠮷"] $ \contents -> forM_ [0 .. 4] $ \budget -> do
     let handlers = fileHandlers (maybe Map.empty (Map.singleton (T.pack "input.tsv") . T.pack) contents)
-        result = callFunctionLimited budget handlers session (mkSpan (FileId 1) 0 0) sessionPath (T.pack "readInput") [RPrim (VNat 0)]
+        result = fst (callFunctionCountedWithLimit budget handlers session (mkSpan (FileId 1) 0 0) sessionPath (T.pack "readInput") [RPrim (VNat 0)])
     value <- case result of
       Right (RPrim (VString t)) -> pure ("string " ++ T.unpack t)
       Left d -> let DiagnosticCode code = diagCode d in pure (T.unpack code)

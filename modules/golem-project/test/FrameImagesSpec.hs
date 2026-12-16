@@ -45,10 +45,10 @@ tests =
               [AnchorTopLeft, AnchorTop, AnchorTopRight, AnchorLeft, AnchorCenter, AnchorRight, AnchorBottomLeft, AnchorBottom, AnchorBottomRight]
           )
           $ \(t, v) -> fmap frFitAnchor (Map.lookup "x" (framesOf (horizontal (frameX ("fit-anchor = \"" <> t <> "\"\n"))))) @?= Just v,
-      testCase "root ADR 0527: a wrong value of fit or fit-anchor is G03006 at the value" $
-        forM_ [("fit = \"stretch\"\n", "\"stretch\""), ("fit-anchor = \"middle\"\n", "\"middle\""), ("fit = 1\n", "1\n")] $ \(keys, at) -> do
+      testCase "root ADR 0527, root ADR 0547 I2, I3: a wrong word of fit or fit-anchor is G03006 at the value, one that is no string G03142" $
+        forM_ [("fit = \"stretch\"\n", "\"stretch\"", "G03006"), ("fit-anchor = \"middle\"\n", "\"middle\"", "G03006"), ("fit = 1\n", "1\n", "G03142")] $ \(keys, at, code) -> do
           let src = horizontal (frameX keys)
-          errors src @?= [(DiagnosticCode "G03006", offsetOf src at)],
+          errors src @?= [(DiagnosticCode code, offsetOf src at)],
       testCase "root ADR 0527 I9: a frame with both text and image is G03315 once, at image" $ do
         let src = horizontal (frameX "text = \"文\"\nimage = \"a.png\"\n")
         errors src @?= [(DiagnosticCode "G03315", offsetOf src "\"a.png\"")],

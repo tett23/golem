@@ -17,11 +17,11 @@
  *   (continuation: no blank line between, and the indentation of the text
  *   of that block, or more, without a character that starts a block);
  * - the start of a paragraph: a line that does not start a block;
- * - the text, which stops at [, \, the end of the line, %% and ##N (and at
+ * - the text, which stops at [, \, the end of the line and %% (and at
  *   | and ] in a prose slot, at | in a cell of a table);
  * - comments, which may cross lines but not a blank line;
- * - the ## of the number shorthand, and the lines of a code block, which
- *   end at the fence of the same indentation.
+ * - the lines of a code block, which end at the fence of the same
+ *   indentation.
  *
  * Both separators of paragraphs (the blank line and the line, docs/adr/0013)
  * give the same tree: a paragraph node holds the lines that the scanner
@@ -61,8 +61,6 @@ module.exports = grammar({
     $._cell_text,
     $.comment,
     $.proof_comment,
-    $._number_open,
-    $._number_close,
     $.code_content,
     $._code_close,
     $._error_sentinel,
@@ -119,7 +117,6 @@ module.exports = grammar({
       $.comment,
       $.expression,
       $.inline_command,
-      $.number_shorthand,
       alias($._text, $.text),
     ),
 
@@ -127,13 +124,6 @@ module.exports = grammar({
 
     // a backslash at the end of a line, and the line that goes on
     hard_break: $ => seq('\\', $._continuation),
-
-    // ##12##
-    number_shorthand: $ => seq(
-      alias($._number_open, $.number_mark),
-      alias(/[^#\n\[\]|\\]+/, $.number_body),
-      optional(alias($._number_close, $.number_mark)),
-    ),
 
     // ---------------------------------------------------------- commands
 
@@ -159,6 +149,7 @@ module.exports = grammar({
 
     _argument_value: $ => choice(
       alias($._string, $.string),
+      $.symbol,
       $.expression,
       $.inline_command,
       alias($._word, $.word),
@@ -168,6 +159,9 @@ module.exports = grammar({
     splat_argument: $ => seq(choice('*[', '**['), $._expr, ']'),
 
     _word: _ => /[^ \t\n\]:|=\["\\]+/,
+
+    // :name, :"本文の強調" (root ADR 0583)
+    symbol: _ => token(seq(':', choice(/[A-Za-z_][A-Za-z0-9_\-]*/, /"(\\.|[^"\\\n])*"/))),
 
     _string: _ => /"(\\.|[^"\\\n])*"/,
 
@@ -184,7 +178,6 @@ module.exports = grammar({
       $.comment,
       $.expression,
       $.inline_command,
-      $.number_shorthand,
       alias($._slot_text, $.text),
       $._continuation,
     )),
@@ -265,13 +258,15 @@ module.exports = grammar({
       optional($.body),
     ),
 
-    // @set name = expression
+    // @set name = expression, and @set name with a body (root ADR 0611)
     set_command: $ => seq(
       '@',
       token.immediate('set'),
       field('name', alias($._identifier, $.set_name)),
-      '=',
-      field('value', $._expr),
+      choice(
+        seq('=', field('value', $._expr)),
+        seq(repeat($._argument), optional($.body)),
+      ),
     ),
 
     // ---------------------------------------------------------- lists
@@ -315,7 +310,6 @@ module.exports = grammar({
       $.comment,
       $.expression,
       $.inline_command,
-      $.number_shorthand,
       alias($._cell_text, $.text),
     )),
 

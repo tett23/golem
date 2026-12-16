@@ -154,7 +154,8 @@ highlightTests =
 outlineSource :: Text
 outlineSource =
   T.unlines
-    [ "import \"lib.emet\"",
+    [ "import Golem.Inline",
+      "import \"lib.emet\"",
       "",
       "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
       "taxIncluded n = Inline.text (show n ++ unit)",
@@ -187,7 +188,8 @@ outlineTests =
     "the outline"
     [ testCase "functions, bindings of where, data types, constructors, fields, aliases and imports" $
         map tree (emetOutline outlineSource)
-          @?= [ Tree "lib.emet" SymModule [],
+          @?= [ Tree "Golem.Inline" SymModule [],
+                Tree "lib.emet" SymModule [],
                 Tree "taxIncluded" SymFunction [Tree "show" SymFunction [], Tree "unit" SymVariable []],
                 Tree "total" SymFunction [],
                 Tree "Shape" SymEnum [Tree "Circle" SymEnumMember [], Tree "Rect" SymEnumMember [Tree "w" SymField [], Tree "h" SymField []]],
@@ -216,7 +218,9 @@ outlineTests =
 mainEmet :: Text
 mainEmet =
   T.unlines
-    [ "import \"lib.emet\"",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "import \"lib.emet\"",
       "",
       "pub fn total :: List Nat -> Nat",
       "total xs = count xs + twice (size (Circle unit))",
@@ -342,7 +346,9 @@ renameTests =
 typedEmet :: Text
 typedEmet =
   T.unlines
-    [ "pub fn count :: List String -> <file \"data/words.tsv\"> Nat",
+    [ "import Golem.Inline",
+      "import Golem.File",
+      "pub fn count :: List String -> <file \"data/words.tsv\"> Nat",
       "count xs = List.length (List.select known xs) + pick (List.at 0 xs) + konst xs",
       "  where {",
       "    words = String.lines (File.read \"data/words.tsv\")",

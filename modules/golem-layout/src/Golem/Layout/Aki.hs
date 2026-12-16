@@ -67,7 +67,8 @@ akiPositions = \case
   "kana" -> chars [Kana]
   "ideograph" -> chars [Ideograph]
   "western" -> chars [Western]
-  "japanese" -> chars [c | c <- [minBound .. maxBound], c /= Western]
+  -- not Phonetic: an IPA word is a Latin word box, spaced as western (root ADR 0601)
+  "japanese" -> chars [c | c <- [minBound .. maxBound], not (isLatinClass c)]
   "line-start" -> [AkiLineStart]
   "paragraph-start" -> [AkiParagraphStart]
   "line-end" -> [AkiLineEnd]

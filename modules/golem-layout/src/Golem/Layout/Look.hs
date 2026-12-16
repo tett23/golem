@@ -25,6 +25,7 @@ module Golem.Layout.Look
   )
 where
 
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR (RubyOptions, defaultRubyOptions)
 import Golem.Length (Sp (..))
@@ -32,6 +33,7 @@ import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Project.Style.Types (RuleStyle)
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
+import Golem.Unicode.CharClass (CharClass)
 
 {- | Where the size of a box comes from and where its characters are in the
 source (golem-cli ADR 0008), for golem preflight. Kept beside the look,
@@ -53,7 +55,7 @@ A ruby box whose reading has a character style carries its look in
 'lkRubyReading' (docs/adr/0369).
 -}
 readingLook :: Look -> Look
-readingLook lk | Just reading <- lkRubyReading lk = reading
+readingLook lk | Just reading <- lkRubyReading lk = reading {lkOutline = lkOutline lk}
 readingLook lk =
   lk
     { lkSize = half,
@@ -178,8 +180,14 @@ data Look = Look
     lkInlineFeatures :: ![(SrcSpan, Text)],
     -- | Outer to inner variable-font coordinates (root ADR 0582).
     lkAxisSettings :: ![AxisSetting],
+    -- | Scoped embedding fallback and the chosen Japanese and Latin roles.
+    lkEmbeddingScope :: !(Maybe (Map.Map (Text, Bool) Text)),
     -- | An explicit glyph request applies to just one grapheme (root ADR 0582).
     lkInlineGlyph :: !(Maybe InlineGlyph),
+    -- | Source of the PDF outline scope (root ADR 0588).
+    lkOutline :: !(Maybe SrcSpan),
+    -- | Partial outline ranges of a box, in character offsets.
+    lkOutlineRanges :: ![(Int, Int, SrcSpan)],
     -- | normal, superscript or subscript (docs/adr/0269)
     lkPosition :: !Position,
     {- | the size the character styles give, position aside (docs/adr/0269):
@@ -213,6 +221,21 @@ data Look = Look
     one: the base-tracking goes after its last base character (root ADR
     0507); set on the look of a composed ruby box alone
     -} lkRubyFollowed :: !Bool,
+    {- | the text is a Latin word outside a language span that a quotation
+    mark, an apostrophe, a hyphen or a dash joined (root ADR 0628): its
+    characters of both scripts are set in the Latin font, as in a Latin
+    span. Only the choice of the font reads it, not the classes of the
+    line breaking
+    -} lkLatinWord :: !Bool,
+    {- | the class of a quotation mark [q] placed that is no bracket
+    (root ADR 0631): an opening or a closing bracket for the aki and the
+    line breaking, whatever the character; Nothing for any other text.
+    A character of both scripts keeps its own class
+    -} lkQuoteClass :: !(Maybe CharClass),
+    {- | the text is the number a [ref-number] sets (root ADR 0653): the
+    line does not break between its first character and an ideograph
+    right before it. Only the line breaking reads it
+    -} lkRefNumber :: !Bool,
     {- | of the box of a regex style (root ADR 0661): its width along the
     line, or across it for a tate-chu-yoko, in sp, and the tracking
     between its graphemes in 1/1000 of the size when its style writes
@@ -224,6 +247,11 @@ data Look = Look
 data InlineGlyph
   = VariationRequest !SrcSpan !Char !Char
   | CidRequest !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text)
+  | {- | a nested kagi bracket set in its short glyph, at the span of the
+    character (root ADR 0632): the face of the look draws the CID of the
+    direction, or else the bracket as it is, with G08138
+    -}
+    ShortKagiRequest !SrcSpan
   deriving stock (Eq, Ord, Show)
 
 data AxisSetting = AxisSetting !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)]
@@ -285,4 +313,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False Nothing
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False False Nothing False Nothing

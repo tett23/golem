@@ -6,6 +6,8 @@ module Golem.Html
   ( HtmlConfig (..),
     HtmlAxisSetting,
     HtmlAxisResolver,
+    HtmlGlyphRequest (..),
+    HtmlGlyphResolver,
     htmlFontFamily,
     HtmlLists (..),
     HtmlCharStyle (..),
@@ -32,6 +34,8 @@ module Golem.Html
     Syntax (..),
     allFigures,
     webSource,
+    webOutput,
+    imageAliases,
     pagePath,
     escapeXml,
     cmykToRgb,
@@ -41,7 +45,8 @@ module Golem.Html
 where
 
 import Control.Applicative ((<|>))
-import Data.Char (isAsciiUpper)
+import Data.Char (isAsciiUpper, isDigit)
+import Data.Either (fromRight)
 import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
@@ -71,12 +76,13 @@ import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
-import Golem.Syntax.Diagnostic (Diagnostic)
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (Error, Warning), diagnostic)
 import Golem.Syntax.OpenType (parseFeature)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
-import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn)
+import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn, ipaWords, isLatinClass)
+import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (showHex)
 import Skylighting qualified as S
@@ -89,8 +95,38 @@ The Bool selects the Latin face. A role with no project font returns Nothing.
 -}
 type HtmlAxisResolver = Text -> Bool -> [HtmlAxisSetting] -> Maybe (Text, Either [Diagnostic] [(Text, Double)])
 
+{- | A variation sequence or a requested substitution in its effective
+settings. An alternate carries language, vertical writing, feature
+settings, the tag to check, and the run of text.
+-}
+data HtmlGlyphRequest
+  = HtmlVariation !Char !Char
+  | HtmlAlternate !Text !Bool ![(Text, Int)] !Text !Text
+  deriving stock (Eq, Show)
+
+{- | Role, Latin side and axis scope, as in 'HtmlAxisResolver'. Nothing
+means that the actual face could not be determined.
+-}
+type HtmlGlyphResolver = Text -> Bool -> [HtmlAxisSetting] -> HtmlGlyphRequest -> Maybe Bool
+
 htmlFontFamily :: Text -> Bool -> Text
 htmlFontFamily role latin = "golem-" <> role <> (if latin then "-latin" else "-ja")
+
+-- | The family of the ipa font of a role (root ADR 0601).
+htmlIpaFontFamily :: Text -> Text
+htmlIpaFontFamily role = "golem-" <> role <> "-ipa"
+
+{- | The font-family of the IPA words of a role in a site that embeds the
+fonts (root ADR 0601): its ipa font, then its latin and its ja fonts, then
+its generic family, serif without one.
+-}
+ipaFontStack :: HtmlConfig -> Text -> Text
+ipaFontStack cfg role =
+  T.intercalate ", " $
+    ["\"" <> cssString (htmlIpaFontFamily role) <> "\"" | Map.member role (hcIpaFonts cfg)]
+      <> ["\"" <> cssString (htmlFontFamily role True) <> "\"" | Just (_, Just _) <- [Map.lookup role (hcFonts cfg)]]
+      <> ["\"" <> cssString (htmlFontFamily role False) <> "\"" | Just (Just _, _) <- [Map.lookup role (hcFonts cfg)]]
+      <> [Map.findWithDefault "serif" role (hcGenericFamilies cfg)]
 
 data HtmlConfig = HtmlConfig
   { hcTitle :: !Text,
@@ -102,6 +138,8 @@ data HtmlConfig = HtmlConfig
     hcSwatches :: !(Map Text (Int, Int, Int, Int)),
     hcFonts :: !(Map Text (Maybe FilePath, Maybe FilePath)), -- role -> (ja, latin)
 
+    -- | the ipa font of each role that has one, for the IPA words (root ADR 0601)
+    hcIpaFonts :: !(Map Text FilePath),
     -- | the character styles, built-in ones included (docs/adr ADR 0005)
     hcCharStyles :: !(Map Text HtmlCharStyle),
     -- | the paragraph styles, body included (docs/adr ADR 0005)
@@ -180,7 +218,10 @@ data HtmlConfig = HtmlConfig
     hcHeadingStyles :: !(Map Int HtmlHeadingStyle),
     hcLocalHeadingStyles :: !(Map FileId (Map Int HtmlHeadingStyle)),
     hcFontRoleFeatures :: !(Map Text [(Text, Int)]),
-    hcInlineFontAxes :: !(Maybe HtmlAxisResolver)
+    hcInlineFontAxes :: !(Maybe HtmlAxisResolver),
+    hcInlineGlyphSupport :: !(Maybe HtmlGlyphResolver),
+    hcApplyFontDefaults :: !Bool,
+    hcFontFallbacks :: !(Maybe (Text, Map (Text, Text, Bool) Text))
   }
 
 {- | A rule before or after a paragraph or a heading as CSS (golem-driver
@@ -469,7 +510,10 @@ data Ctx = Ctx
     -- | only top-level paragraphs receive drop caps (root ADR 0465)
     cDropAllowed :: Bool,
     cImageAliases :: Map Text Text,
-    cInlineFont :: InlineFont
+    cInlineFont :: InlineFont,
+    {- | each RGI emoji cluster of the text is in a span of the class emoji:
+    in a vertical book, outside code (root ADR 0621)
+    -} cEmoji :: Bool
   }
 
 data InlineFont = InlineFont
@@ -478,11 +522,13 @@ data InlineFont = InlineFont
     ifProportional :: !Bool,
     ifOverrides :: !(Maybe (Map Text Int)),
     ifAxes :: [HtmlAxisSetting],
-    ifLanguage :: !(Maybe Text)
+    ifLanguage :: !(Maybe Text),
+    ifAlternateScopes :: !(Map Text SrcSpan),
+    ifFallbackRole :: !(Maybe Text)
   }
 
 defaultInlineFont :: InlineFont
-defaultInlineFont = InlineFont "body" Map.empty False Nothing [] Nothing
+defaultInlineFont = InlineFont "body" Map.empty False Nothing [] Nothing Map.empty Nothing
 
 {- | Where the notes of a page go (golem-driver ADR 0026): the file whose
 page ends the chapter, the id of a note of the page by its number, and
@@ -511,6 +557,13 @@ chapterNotes notesOf docs =
       keyed = [(docIndex, f, keyOf k, d) | (k, (docIndex, d@(Document f _))) <- zip [1 :: Int ..] docs]
    in [((docIndex, d), ChapterNotes home key (if f == home then keyed else [])) | (docIndex, f, key, d) <- keyed]
 
+-- | Whether a span of the class emoji is in the nodes (root ADR 0621).
+hasEmojiSpan :: [Node] -> Bool
+hasEmojiSpan = any $ \case
+  Element "span" attrs children -> lookup "class" attrs == Just (Plain "emoji") || hasEmojiSpan children
+  Element _ _ children -> hasEmojiSpan children
+  _ -> False
+
 -- | The site of EPUB: the pages in the XHTML syntax (root ADR 0432).
 renderXhtml :: HtmlConfig -> FileTable -> Book -> XhtmlSite
 renderXhtml cfg ft book = renderXhtmlWithPageBreaks cfg ft book Map.empty
@@ -528,7 +581,8 @@ renderSite :: Syntax -> HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Te
 renderSite syntax cfg ft book pageBreaks =
   XhtmlSite
     { sitePages = [(pagePathIn syntax ft fid, M.writeDocument syntax tree) | (fid, tree) <- trees],
-      siteCss = css cfg book,
+      -- the rule of .emoji only when a page has a span of the class emoji (root ADR 0621)
+      siteCss = css cfg book <> T.unlines [".emoji { text-orientation: upright; -epub-text-orientation: upright; }" | any (hasEmojiSpan . snd) trees],
       siteAssets =
         sortOn fst
           $ Map.toList
@@ -536,13 +590,20 @@ renderSite syntax cfg ft book pageBreaks =
           $ images
             -- the fonts only when the site embeds them (docs/adr/0423)
             <> [(fontOut p, p) | hcEmbedFonts cfg, (ja, la) <- Map.elems (hcFonts cfg), Just p <- [ja, la]]
+            <> [(fontOut p, p) | hcEmbedFonts cfg, p <- Map.elems (hcIpaFonts cfg)]
             -- and their license documents beside them (root ADR 0433)
             <> [(fontOut p, p) | hcEmbedFonts cfg, p <- hcFontLicenses cfg],
       siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg]),
-      siteDiagnostics = if isJust (hcInlineFontAxes cfg) then nub [d | (_, tree) <- trees, node <- tree, d <- M.nodeDiagnostics node] else []
+      siteDiagnostics = nub [nameTarget d | (_, tree) <- trees, node <- tree, d <- M.nodeDiagnostics node]
     }
   where
     (trees, images) = pageTrees cfg ft book pageBreaks
+    nameTarget d
+      | diagCode d == DiagnosticCode "G08125" = d {diagMessage = target <> ": " <> diagMessage d}
+      | otherwise = d
+    target = case syntax of
+      HtmlSyntax -> "HTML"
+      XhtmlSyntax -> "EPUB"
 
 {- | The trees and figure assets of the page of each document, after its doctype: the same
 for HTML and EPUB, which write it in their syntaxes (root ADR 0432).
@@ -647,7 +708,7 @@ page aliases cfg ft book pageBreaks notes endnotes docIndex (Document fid bs) =
       local = Map.lookup fid (hcLocalStyles cfg)
       anonymous = Map.union (Map.findWithDefault Map.empty fid (hcLocalAnonymousStyles cfg)) (hcAnonymousStyles cfg)
       numbered = Map.fromList [(r, (n, Map.lookup r anonymous)) | (r, n) <- Map.toList (anonymousStyleNumbers book)]
-      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)})
+      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)}) (hcVertical cfg)
       -- a page with styles of its own has the class of its position (docs/adr ADR 0014)
       classes = ["vertical" | hcVertical cfg] <> ["file-" <> tshow n | Just _ <- [local], (n, Document fid' _) <- zip [1 :: Int ..] (bookDocs book), fid' == fid]
       body = topBlocks c bs <> notesSection c <> endnotesSection c
@@ -694,8 +755,10 @@ titleNodes = concatMap one
       Kenten _ _ xs -> titleNodes xs
       Color _ _ xs -> titleNodes xs
       CharStyle _ _ xs -> titleNodes xs
-      OpenTypeFeatures _ _ xs -> titleNodes xs
+      OpenTypeFeatures _ _ _ xs -> titleNodes xs
       FontAxes _ _ _ xs -> titleNodes xs
+      FontFallback _ _ xs -> titleNodes xs
+      Outlined _ xs -> titleNodes xs
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
@@ -840,11 +903,15 @@ firstCharOf lang = \case
     let inner l ys = firstCharOf l ys <|> firstCharOf lang xs
      in case x of
           Text _ t -> maybe (firstCharOf lang xs) (\(ch, _) -> Just (lang, ch)) (T.uncons t)
+          -- a quotation mark [q] placed is a bracket of its side, whatever its character (root ADR 0631)
+          QuoteMark _ side _ -> Just (lang, if side == QuoteOpening then '「' else '」')
           Kenten _ _ ys -> inner lang ys
           Color _ _ ys -> inner lang ys
           CharStyle _ _ ys -> inner lang ys
-          OpenTypeFeatures _ _ ys -> inner lang ys
+          OpenTypeFeatures _ _ _ ys -> inner lang ys
           FontAxes _ _ _ ys -> inner lang ys
+          FontFallback _ _ ys -> inner lang ys
+          Outlined _ ys -> inner lang ys
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
@@ -925,7 +992,13 @@ blockHtml c (Block sp lbl blang body) = case body of
           AlignRight -> [("class", "align-right")]
           AlignDefault -> []
         cell = withParaFont c (paraStyleOf c (Just (fromMaybe (StyleRef "table" Map.empty) (tableStyle t))))
-        row tag cells = [el "tr" [] (zipWith (\a x -> el tag (cls a) (inlines cell x)) (al <> repeat AlignDefault) cells), nl]
+        {- the first cell of a region has its colspan and rowspan, a joined
+        cell is not written (root ADR 0636) -}
+        (headerSpans, rowSpans) = fromRight ([], []) (tableSpans (tableHeader t) (tableRows t))
+        spanAttrs = \case
+          CellOrigin cs rs -> [("colspan", tshow cs) | cs > 1] <> [("rowspan", tshow rs) | rs > 1]
+          CellCovered -> []
+        row tag spans cells = [el "tr" [] [el tag (cls a <> spanAttrs s) (inlines cell x) | (a, s, x) <- zip3 (al <> repeat AlignDefault) (spans <> repeat (CellOrigin 1 1)) cells, s /= CellCovered], nl]
         -- the paragraph style of the cells, the built-in table without a class (docs/adr/0262); a table style but default after it (root ADR 0526)
         styleClass = case maybe [] (pure . styleClasses c) (tableStyle t) <> maybe [] (\n -> ["table-style-" <> n]) (tableStyleClass (cCfg c) t) of
           [] -> []
@@ -938,7 +1011,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         colgroup
           | null (tableWidths t) = []
           | otherwise = [el "colgroup" [] [el "col" (maybe [] (\w' -> [("style", "width: " <> w')]) (columnWidthCss w)) [] | w <- tableWidths t], nl]
-     in [el "table" (idAttr lbl <> styleClass) (nl : caption <> colgroup <> [el "thead" [] (nl : row "th" (tableHeader t)), nl, el "tbody" [] (nl : concatMap (row "td") (tableRows t)), nl]), nl] <> sidenotes c blang (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
+     in [el "table" (idAttr lbl <> styleClass) (nl : caption <> colgroup <> [el "thead" [] (nl : row "th" headerSpans (tableHeader t)), nl, el "tbody" [] (nl : concat (zipWith (row "td") (rowSpans <> repeat []) (tableRows t))), nl]), nl] <> sidenotes c blang (fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t)))
   CodeBlock code ->
     let co = hcCode (cCfg c)
         lang = codeLang code
@@ -1026,6 +1099,14 @@ blockHtml c (Block sp lbl blang body) = case body of
   PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
+  HidePage {} -> []
+  {- a picture drawn with characters (root ADR 0602): the driver writes it as
+  an SVG figure before the site is made; a picture left here keeps its lines
+  as an image of preformatted text -}
+  TextArtBlock t ->
+    [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
+  HideBlock w h ->
+    [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
   MathBlock m ->
     case mathBlockRows m of
       [] -> [el "div" [("class", "math-display")] [textOf (mathBlockSource m)], nl]
@@ -1457,7 +1538,7 @@ inline c value = anchor <> inlineBody c value
   where
     anchor = maybe [] (\sp -> pageText (Map.findWithDefault [] sp (cPageBreaks c)) "") atom
     atom = case value of
-      VariationGlyph sp _ _ -> Just sp
+      VariationGlyph sp _ _ _ -> Just sp
       DirectCid sp _ _ _ _ -> Just sp
       Tcy sp _ -> Just sp
       Number sp _ _ -> Just sp
@@ -1469,11 +1550,33 @@ inline c value = anchor <> inlineBody c value
 inlineBody :: Ctx -> InlineF r -> [Node]
 inlineBody c = \case
   Text sp t -> pageTextWith (textHtml c) (Map.findWithDefault [] sp (cPageBreaks c)) t
-  VariationGlyph _ base selector -> textHtml c (T.pack [base, selector])
+  VariationGlyph sp base selector fallback ->
+    let original = textHtml c (T.pack [base, selector])
+     in case glyphSupport c base (HtmlVariation base selector) of
+          Just True -> original
+          support -> useGlyphFallback c sp "ivs" (isNothing support) fallback original
   DirectCid _ _ _ _ slot -> textHtml c slot
-  OpenTypeFeatures _ features xs ->
-    inlines (mapInlineFont (\font -> font {ifOverrides = Just (Map.union (Map.fromList (mapMaybe (parseFeature . snd) features)) (fromMaybe Map.empty (ifOverrides font)))}) c) xs
+  OpenTypeFeatures sp features fallback xs ->
+    let overrides = Map.fromList (mapMaybe (parseFeature . snd) features)
+        alternates = Map.filterWithKey selectsAlternate overrides
+        scoped font =
+          font
+            { ifOverrides = Just (Map.union overrides (fromMaybe Map.empty (ifOverrides font))),
+              ifAlternateScopes = Map.union (sp <$ alternates) (Map.difference (ifAlternateScopes font) overrides)
+            }
+        original = inlines (mapInlineFont scoped c) xs
+        checked = Map.fromListWith (<>) [(tag, [result]) | (tag, result) <- concatMap (M.nodeGlyphChecks sp) original]
+        failed = filter (notElem (Just True)) [Map.findWithDefault [] tag checked | tag <- Map.keys alternates]
+        unknown = any (all isNothing) failed
+     in if null failed then original else useGlyphFallback c sp "ot-features" unknown fallback original
   FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
+  Outlined _ xs -> inlines c xs
+  FontFallback _ roles xs ->
+    let candidate = do
+          (target, _) <- hcFontFallbacks (cCfg c)
+          (_, _, role) <- find (\(name, _, _) -> name == target) roles
+          pure role
+     in inlines (mapInlineFont (\font -> font {ifFallbackRole = candidate <|> ifFallbackRole font}) c) xs
   Ruby _ _ a -> rubyRun [(c, a)]
   -- the shape of the IR; none (from a plugin) is sesame (golem-driver ADR 0019)
   Kenten _ sh xs ->
@@ -1485,8 +1588,10 @@ inlineBody c = \case
         Ruby {} -> True
         Color _ _ ys -> any containsRuby ys
         CharStyle _ _ ys -> any containsRuby ys
-        OpenTypeFeatures _ _ ys -> any containsRuby ys
+        OpenTypeFeatures _ _ _ ys -> any containsRuby ys
         FontAxes _ _ _ ys -> any containsRuby ys
+        FontFallback _ _ ys -> any containsRuby ys
+        Outlined _ ys -> any containsRuby ys
         Link _ _ ys -> any containsRuby ys
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
@@ -1499,8 +1604,10 @@ inlineBody c = \case
         Right run -> rubyRun [(context, marked a) | ((context, _), _, a) <- run]
       emphasized context (Color sp name ys) = inline context (Color sp name [Kenten sp sh ys])
       emphasized context (CharStyle sp name ys) = inline context (CharStyle sp name [Kenten sp sh ys])
-      emphasized context (OpenTypeFeatures sp features ys) = inline context (OpenTypeFeatures sp features [Kenten sp sh ys])
+      emphasized context (OpenTypeFeatures sp features fallback ys) = inline context (OpenTypeFeatures sp features fallback [Kenten sp sh ys])
       emphasized context (FontAxes sp name axes ys) = inline context (FontAxes sp name axes [Kenten sp sh ys])
+      emphasized context (FontFallback sp roles ys) = inline context (FontFallback sp roles [Kenten sp sh ys])
+      emphasized context (Outlined sp ys) = inline context (Outlined sp [Kenten sp sh ys])
       emphasized context (Link sp target ys) = inline context (Link sp target [Kenten sp sh ys])
       emphasized context (Lang sp lang ys) = inline context (Lang sp lang [Kenten sp sh ys])
       emphasized context (Resolved sp kind label ys) = inline context (Resolved sp kind label [Kenten sp sh ys])
@@ -1516,7 +1623,7 @@ inlineBody c = \case
   CharStyle _ "italic" xs -> [el "i" [] (inlines (styled "italic") xs)]
   CharStyle _ "code" xs ->
     let code = withFontRole (hcoFont (hcCode (cCfg c))) (styled "code")
-     in [el "code" [] (inlines code {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} xs)]
+     in [el "code" [] (inlines code {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}, cEmoji = False} xs)]
   -- superscript and subscript are sup and sub; the built-in ones without a class (docs/adr/0269)
   CharStyle _ s xs
     | Just e <- Map.lookup s (cCharStyles c) >>= hcsElement ->
@@ -1524,11 +1631,18 @@ inlineBody c = \case
   CharStyle _ s xs -> [el "span" [("class", "cs-" <> s)] (inlines (styled s) xs)]
   Tcy _ content -> tcyNodes c content
   Upright _ t -> [el "span" [("class", "upright")] (fontText c (pure . textOf) t)]
+  {- a unit (root ADR 0602): not broken, turned as a whole in vertical text
+  unless upright, and with its reading as the label of an image -}
+  InlineUnit _ a t ->
+    let style = "white-space:nowrap" <> (if unitVertical a == UnitSideways then ";text-orientation:sideways" else "")
+        -- a sideways unit is turned as a whole (root ADR 0602): its emoji are not upright (root ADR 0621)
+        emit = if unitVertical a == UnitSideways then pure . textOf else emojiText c (pure . textOf)
+     in [el "span" ([("style", style)] <> concat [[("role", "img"), ("aria-label", alt)] | Just alt <- [unitAlt a]]) (fontText c emit t)]
   Warichu _ "" -> []
   Warichu _ t ->
     let units = graphemeClusters t
         (first, second) = splitAt (length units `div` 2) units
-        row xs = el "span" [("class", "warichu-line")] [el "span" [("class", "warichu-cell")] (fontText c (pure . textOf) u) | u <- xs]
+        row xs = el "span" [("class", "warichu-line")] [el "span" [("class", "warichu-cell")] (fontText c (emojiText c (pure . textOf)) u) | u <- xs]
      in [el "span" [("class", "warichu")] [row first, row second]]
   Number _ q st
     | denominator q /= 1 ->
@@ -1592,6 +1706,9 @@ inlineBody c = \case
     Nothing -> []
   ProofComment _ t -> [el "span" [("class", "proof")] [textOf t] | hcDev (cCfg c)]
   LineBreak _ -> [el "br" [] []]
+  -- the mark of a join holds nothing (root ADR 0636)
+  JoinLeft _ -> []
+  JoinUp _ -> []
   -- an empty span with a margin; word joiners keep the line from breaking around it (docs/adr ADR 0019)
   Kern {} -> []
   Aki _ a -> [CharRef 0x2060, el "span" [("class", "aki"), ("style", "margin-inline-start: " <> akiLength a)] [], CharRef 0x2060]
@@ -1608,6 +1725,10 @@ inlineBody c = \case
   Resolved _ _ _ xs -> inlines c xs
   -- one space: the line is not aligned inside (root ADR 0491)
   Fill _ -> [textOf " "]
+  -- a quotation mark [q] placed, as its text: no q element (root ADR 0631)
+  QuoteMark _ _ t -> textHtml c t
+  HideInline _ w ->
+    [el "span" [("role", "img"), ("aria-label", "黒塗り"), ("style", "display:inline-block;background:black;inline-size:" <> akiLength w <> ";block-size:1em")] []]
   {- a block in the line as wide as written, the phrase spread over it,
   whether it fits or not (root ADR 0491) -}
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
@@ -1619,18 +1740,38 @@ inlineBody c = \case
       Nothing -> c
       Just cs ->
         let next = withFontStyle (hcsFont cs) (hcsFeatures cs) c
-         in if hcsCode cs then next {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} else next
+         in if hcsCode cs then next {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}, cEmoji = False} else next
 
 {- | The nodes of a run of text: with a character advance, each grapheme
-cluster that is not Western is wrapped so that it takes the advance (root ADR
-0380).
+cluster that is not Latin is wrapped so that it takes the advance (root ADR
+0380); each IPA word is in an element of the class ipa (root ADR 0601); each
+RGI emoji cluster is in an element of the class emoji where the context
+wraps them (root ADR 0621).
 -}
 textHtml :: Ctx -> Text -> [Node]
-textHtml c = fontText c emit
+textHtml c t
+  | any fst segments = concat [if ipa then [ipaElement (fontText c emit seg)] else fontText c emit seg | (ipa, seg) <- segments]
+  | otherwise = fontText c emit t
   where
-    emit t = case hcCharacterAdvance (cCfg c) of
-      Just _ -> [if maybe False (\(ch, _) -> charClass ch /= Western && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons u) then el "span" [("class", "character-advance")] [textOf u] else textOf u | u <- graphemeClusters t]
-      Nothing -> [textOf t]
+    segments = ipaWords (charClassIn (ifLanguage (cInlineFont c))) t
+    emit u = case hcCharacterAdvance (cCfg c) of
+      Just _ -> [if maybe False (\(ch, _) -> not (isLatinClass (charClass ch)) && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons g) then el "span" [("class", "character-advance")] (emojiText c (pure . textOf) g) else textOf g | g <- graphemeClusters u]
+      Nothing -> emojiText c (pure . textOf) u
+    -- the ipa font of a role other than body on the element itself; that of body is the rule of .ipa
+    cfg = cCfg c
+    role = selectedInlineFontRole c True
+    ipaElement = el "span" (("class", "ipa") : [("style", "font-family: " <> ipaFontStack cfg role) | hcEmbedFonts cfg, role /= "body", not (Map.null (hcIpaFonts cfg))])
+
+{- | A run of text with each RGI emoji cluster in a span of the class emoji
+where the context wraps them (root ADR 0621): those of the body text of a
+vertical book outside code; the other runs as emit writes them.
+-}
+emojiText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
+emojiText c emit t
+  | not (cEmoji c) = emit t
+  | otherwise = concat [if isEmojiCluster g then map emojiSpan run else emit (T.concat run) | run@(g : _) <- groupBy (\a b -> isEmojiCluster a == isEmojiCluster b) (graphemeClusters t)]
+  where
+    emojiSpan e = el "span" [("class", "emoji")] [textOf e]
 
 mapInlineFont :: (InlineFont -> InlineFont) -> Ctx -> Ctx
 mapInlineFont f c = c {cInlineFont = f (cInlineFont c)}
@@ -1652,39 +1793,130 @@ withFontStyle role features =
 withParaFont :: Ctx -> Maybe HtmlParaStyle -> Ctx
 withParaFont c = maybe c (\ps -> withFontStyle (hpsFont ps) (hpsFeatures ps) c)
 
-{- | CSS declarations are a complete list. Resolve axis locations by face, and
-keep adjacent graphemes with the same face and coordinates in one element.
--}
-fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
-fontText c emit input
-  | T.null input || (isNothing (ifOverrides f) && null (ifAxes f)) = emit input
-  | otherwise = case (ifAxes f, hcInlineFontAxes cfg) of
-      (scope@(_ : _), Just resolve) ->
-        let face side = resolve role side scope
-            latin = face True
-            japanese = face False
-            choose g = if charClassIn (ifLanguage f) (T.head g) == Western then latin else japanese
-            runs = groupBy (\a b -> snd a == snd b) [(g, choose g) | g <- graphemeClusters input]
-         in concat [render selected (T.concat (g : map fst rest)) | ((g, selected) : rest) <- runs]
-      _ -> render Nothing input
+selectsAlternate :: Text -> Int -> Bool
+selectsAlternate tag value =
+  value > 1
+    || ( value == 1
+           && ( elem tag ["aalt", "salt", "swsh", "cswh"]
+                  || numbered "ss" "20"
+                  || numbered "cv" "99"
+              )
+       )
+  where
+    numbered prefix limit =
+      case T.stripPrefix prefix tag of
+        Just n -> T.length n == 2 && T.all isDigit n && n > "00" && n <= limit
+        Nothing -> False
+
+glyphSupport :: Ctx -> Char -> HtmlGlyphRequest -> Maybe Bool
+glyphSupport c ch request
+  | hcEmbedFonts cfg =
+      hcInlineGlyphSupport cfg >>= \resolve -> resolve (selectedInlineFontRole c side) side (ifAxes f) request
+  | otherwise = Nothing
   where
     cfg = cCfg c
     f = cInlineFont c
-    role = ifRole f
+    side = isLatin f ch
+
+isLatin :: InlineFont -> Char -> Bool
+isLatin f ch = isLatinClass (charClassIn (ifLanguage f) ch)
+
+useGlyphFallback :: Ctx -> SrcSpan -> Text -> Bool -> Maybe Text -> [Node] -> [Node]
+useGlyphFallback c sp command unknown fallback original =
+  case fallback of
+    Just alternative ->
+      [DiagnosticNode d | d <- concatMap M.nodeDiagnostics original, diagSeverity d == Error]
+        <> textHtml c alternative
+    Nothing -> DiagnosticNode (diagnostic "G08125" Warning sp message) : original
+  where
+    message =
+      command
+        <> ( if unknown
+               then " で指定した字形を表示できるか確認できません"
+               else " で指定した字形を同梱フォントで表示できません"
+           )
+        <> "。fallback に代替文字を指定できます"
+
+fontSettings :: HtmlConfig -> InlineFont -> Text -> Map Text Int
+fontSettings cfg f role =
+  Map.unions [fromMaybe Map.empty (ifOverrides f), proportional, ifStyleFeatures f, initial]
+  where
     initial = Map.fromList (Map.findWithDefault [] role (hcFontRoleFeatures cfg))
     proportional = Map.fromList [(if hcVertical cfg then "vpal" else "palt", 1) | ifProportional f]
-    settings = Map.unions [fromMaybe Map.empty (ifOverrides f), proportional, ifStyleFeatures f, initial]
-    feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]
-    render :: Maybe (Text, Either [Diagnostic] [(Text, Double)]) -> Text -> [Node]
-    render selected t =
-      let (diagnostics, axes) = case selected of
-            Just (_, Left ds) -> (map DiagnosticNode ds, [])
+
+glyphChecks :: Ctx -> Text -> [Node]
+glyphChecks c input
+  | Map.null active || isNothing (hcInlineGlyphSupport cfg) || not (hcEmbedFonts cfg) = []
+  | otherwise =
+      [ GlyphCheck scope tag (glyphSupport c (T.head first) request)
+      | run <- groupBy (\a b -> isLatin f (T.head a) == isLatin f (T.head b)) (graphemeClusters input),
+        first : _ <- [run],
+        (tag, scope) <- Map.toList active,
+        let role = selectedInlineFontRole c (isLatin f (T.head first))
+            settings = Map.toAscList (fontSettings cfg f role)
+            request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run)
+      ]
+  where
+    cfg = cCfg c
+    f = cInlineFont c
+    active = ifAlternateScopes f
+    language = fromMaybe (hcLanguage cfg) (ifLanguage f)
+
+-- | Select the same role for CSS, axes and glyph checks in an inline scope.
+selectedInlineFontRole :: Ctx -> Bool -> Text
+selectedInlineFontRole c latin = fromMaybe role $ do
+  (_, selections) <- hcFontFallbacks (cCfg c)
+  candidate <- ifFallbackRole font
+  Map.lookup (role, candidate, latin) selections
+  where
+    font = cInlineFont c
+    role = ifRole font
+
+{- | CSS declarations are a complete list. Resolve axes and scoped
+embedding choices by face, grouping adjacent clusters with the same face.
+-}
+fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
+fontText c emit input = glyphChecks c input <> rendered
+  where
+    rendered
+      | T.null input = emit input
+      | noFaceSelection && isNothing (ifOverrides f) = emit input
+      | noFaceSelection = render japanese input
+      | otherwise =
+          concat [render selected (T.concat (g : map fst rest)) | ((g, selected) : rest) <- runs]
+    cfg = cCfg c
+    f = cInlineFont c
+    select side =
+      let role = selectedInlineFontRole c side
+          axis
+            | null (ifAxes f) && not (hcApplyFontDefaults cfg) = Nothing
+            | otherwise = hcInlineFontAxes cfg >>= (\resolve -> resolve role side (ifAxes f))
+       in (side, role, axis)
+    latinFace@(_, _, latinAxes) = select True
+    japanese@(_, _, japaneseAxes) = select False
+    noFaceSelection = null (ifAxes f) && isNothing (ifFallbackRole f) && isNothing latinAxes && isNothing japaneseAxes
+    choose g = if isLatin f (T.head g) then latinFace else japanese
+    runs = groupBy (\a b -> snd a == snd b) [(g, choose g) | g <- graphemeClusters input]
+    render :: (Bool, Text, Maybe (Text, Either [Diagnostic] [(Text, Double)])) -> Text -> [Node]
+    render (latin, role, selected) t =
+      let settings = fontSettings cfg f role
+          feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]
+          useFamily family =
+            ["font-family: \"" <> cssString family <> "\", " <> Map.findWithDefault "serif" role (hcGenericFamilies cfg) | hcEmbedFonts cfg, not (T.null family)]
+          scopedFamily =
+            [ property
+            | role /= ifRole f,
+              let sameSide = Map.lookup role (hcFonts cfg) >>= if latin then snd else fst,
+              property <- useFamily (htmlFontFamily role (if isJust sameSide then latin else not latin))
+            ]
+          (diagnostics, axes) = case selected of
+            Just (_, Left ds) -> (map DiagnosticNode ds, scopedFamily)
             Just (family, Right coords) ->
               ( [],
-                ["font-family: \"" <> cssString family <> "\", " <> Map.findWithDefault "serif" role (hcGenericFamilies cfg) | hcEmbedFonts cfg, not (T.null family)]
+                useFamily family
                   <> ["font-variation-settings: " <> cssSettings [(tag, showRationalDigits 16 (toRational value)) | (tag, value) <- sortOn fst coords] | not (null coords)]
               )
-            Nothing -> ([], [])
+            Nothing -> ([], scopedFamily)
           properties = feature <> axes
        in diagnostics <> case properties of
             [] -> emit t
@@ -1991,8 +2223,10 @@ extendedInlineCss book
       Upright {} -> True
       Ruby _ _ a -> any hasInline (raBase a)
       CharStyle _ _ xs -> any hasInline xs
-      OpenTypeFeatures _ _ xs -> any hasInline xs
+      OpenTypeFeatures _ _ _ xs -> any hasInline xs
       FontAxes _ _ _ xs -> any hasInline xs
+      FontFallback _ _ xs -> any hasInline xs
+      Outlined _ xs -> any hasInline xs
       Color _ _ xs -> any hasInline xs
       Kenten _ _ xs -> any hasInline xs
       Link _ _ xs -> any hasInline xs
@@ -2024,6 +2258,19 @@ css cfg book =
       (role, (ja, la)) <- Map.toAscList (hcFonts cfg),
       (kind, Just p) <- [("latin" :: Text, la), ("ja", ja)]
     ]
+      -- the ipa fonts (root ADR 0601)
+      <> [ "@font-face { font-family: \""
+             <> cssString (htmlIpaFontFamily role)
+             <> "\"; src: url(\""
+             <> cssString (T.pack (fontOut p))
+             <> "\");"
+             <> (if role `elem` boldRoles then " font-weight: bold;" else "")
+             <> (if role `elem` italicRoles then " font-style: italic;" else "")
+             <> " }"
+         | hcEmbedFonts cfg,
+           (role, p) <- Map.toAscList (hcIpaFonts cfg)
+         ]
+      <> [".ipa { font-family: " <> ipaFontStack cfg "body" <> "; }" | hcEmbedFonts cfg, not (Map.null (hcIpaFonts cfg))]
       <> [ "body { font-family: " <> fontStack "body" <> "; }",
            "body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }",
            -- code blocks and code (golem-driver ADR 0017)

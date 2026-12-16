@@ -24,8 +24,8 @@ Golem の振る舞いと計画は、次の文書に分けて書いている。
 マニュアルの読み手と書き方の方針は [docs/manual-policy.md](./docs/manual-policy.md) にある。
 
 関数とプラグインには、それぞれ見本がある。
-本を作る人が自分の本のために書く関数（Emet の `.emet`）の見本は [`functions/`](./functions/) に、プログラムを書く技術者が作って配るプラグインの見本は [`plugins/`](./plugins/) にある。
-関数の見本の使い方は [functions/README.md](./functions/README.md) にある。
+本を作る人が自分の本のために書く関数（Emet の `.emet`）の見本と、プログラムを書く技術者が作って配るプラグインの見本は、どちらも [`extensions/`](./extensions/) にある（[root ADR 0604](docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+見本の一覧と使い方、自分で関数やプラグインを作るときの案内は [extensions/README.md](./extensions/README.md)（英語は [extensions/README.en.md](./extensions/README.en.md)）にある。
 
 ## Installation
 
@@ -85,6 +85,25 @@ ca-certificates の入っていない最小構成のコンテナでは、ca-cert
 
 見本のプラグイン（`<名前>.wasm`）に入るクレートと Rust の標準ライブラリのライセンスは、リリースに添えた `golem-plugins-licenses-<タグ>.tar.gz` にある（[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）。
 
+### Aleph のフォントの外部承認
+
+Golem のプロジェクトを開いて編集する GUI のアプリの Aleph は、フォントの埋め込みと同梱を確かめるために、`golem build --font-approval` を外部プロセスとして起動する（[root ADR 0591](./docs/adr/0591-build-with-externally-approved-font-inputs.md)、[root ADR 0593](./docs/adr/0593-distribute-font-approval-cli.md)）。
+このオプションを持つ配布物は、まだリリースしていない。
+`v0.1.0-rc4` までのアーカイブの `golem` は外部承認に対応しておらず、Aleph は互換性の問題を示して出力を止める。
+最初の対応リリースは、リリースの検査を通ったアーカイブのタグとしてここに記録する。
+
+対応リリースのアーカイブは、上の手順どおりに展開し、`~/.local/bin/golem` に置く。
+macOS の Aleph は、このパスの実行ファイルを起動する。
+置いた実行ファイルが外部承認に対応しているかは、次の二つで確かめる。
+
+```bash
+golem --version
+golem build --help | grep -e --font-approval -e --staging-dir
+```
+
+一つ目は `golem` とバージョン（タグから先頭の `v` を除いた文字列）を表示し、二つ目は `--font-approval` と `--staging-dir` の行を表示する。
+Aleph が起動した実行ファイルとアーカイブの中身が同じかは、`shasum -a 256 ~/.local/bin/golem` の値をアーカイブの `golem` の値と比べて確かめる。
+
 ### wasm の版
 
 `golem-<タグ>-wasm32-wasi.tar.gz` の `golem.wasm` は、同じ版の `golem build --target pdf` と同じ手順で PDF を組む WebAssembly の reactor モジュールである（[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
@@ -103,7 +122,7 @@ golem build
 
 コマンドとオプションの一覧は [仕様書の「CLI」の節](./docs/specifications.md#cli) にある。
 原稿の記法は [docs/markup.md](./docs/markup.md) に、`manifest.toml` と `style.toml` の設定は [docs/specifications.md](./docs/specifications.md) にある。
-diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagnostics.md](./docs/diagnostics.md) にあり、`golem explain <コード>` でも表示できる。
+diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagnostics/](./docs/diagnostics/diagnostics.md) にあり、`golem explain <コード>` でも表示できる。
 
 ## Development
 
@@ -171,7 +190,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 | ライブラリ | バージョン |
 |---|---|
-| sofel | v1.0.0-rc1 |
+| sofel | v1.0.0-rc4 |
 | wasmtime | 50.0.1 |
 | zlib | 1.3.2 |
 | hyph-utf8（欧文の八つの言語のハイフネーションのパターン） | コミット 5684c0f |
@@ -236,18 +255,18 @@ package *
 この `cabal.project.local` は CI に持ちこめない。
 `scripts/ci/werror.sh` が、`cabal.project.local` の `-Wwarn` を見つけて失敗する。
 
-#### ゴールデン
+#### golden
 
-ゴールデン（出力を固定したファイル）は tasty-golden で比べる。
-tasty-golden は、ゴールデンのファイルがなければ作ってテストを通す。
-CI は環境変数 `TASTY_NO_CREATE=true` を付けてテストを走らせるので、ゴールデンが欠けていると失敗する。
+golden（出力を固定したファイル）は tasty-golden で比べる。
+tasty-golden は、golden のファイルがなければ作ってテストを通す。
+CI は環境変数 `TASTY_NO_CREATE=true` を付けてテストを走らせるので、golden が欠けていると失敗する。
 手元でも同じ条件で確かめるには、この変数を付ける。
 
 ```bash
 TASTY_NO_CREATE=true cabal test all
 ```
 
-出力を意図して変えたときは、パッケージを指定して `--accept` を付け、ゴールデンを書き直す。
+出力を意図して変えたときは、パッケージを指定して `--accept` を付け、golden を書き直す。
 `--accept` は tasty-golden を使うテストのスイートだけが受け付ける（`golem-cli-test`、golem-driver の `golem-driver-pdf-test`、`golem-driver-page-test`、`golem-driver-output-test`、`golem-driver-cli-test`、`golem-fmt-test`、`golem-font-test`、`golem-layout-test`、`golem-lsp-test`、`golem-pdf-test`、`golem-svg-test`）。
 golem-driver と golem-font はほかのスイートも持ち、そちらは `--accept` を拒むので、スイートの名前まで指定する。
 書き直したファイルの差分を読み、意図した変更だけであることを確かめてからコミットする。
@@ -260,8 +279,8 @@ cabal test golem-driver:golem-driver-output-test --test-options=--accept
 
 見た目の回帰テストは、24 の入力の PDF を shem で 72 dpi の画像に描き、ページごとの SHA-256 を `scripts/visual/pages/` の参照と比べる（[docs/adr/0094](./docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 入力には、機能を組み合わせた二冊の fixture（`examples/driver/complex-vertical` と `complex-horizontal`）を含む（[docs/adr/0175](./docs/adr/0175-complex-typesetting-fixture.md)）。
-二冊は、出力のゴールデンと決定性の検査（`scripts/determinism.sh` と `scripts/env-determinism/check.sh`）の入力でもある。
-二冊の参照やゴールデンを書き直すプルリクエストは、説明に、変わったページと変わった理由を書く（`CONTRIBUTING.md`）。
+二冊は、出力の golden と決定性の検査（`scripts/determinism.sh` と `scripts/env-determinism/check.sh`）の入力でもある。
+二冊の参照や golden を書き直すプルリクエストは、説明に、変わったページと変わった理由を書く（`CONTRIBUTING.md`）。
 
 手元で動かすには、PDF のページを画像にするラスタライザ [shem](https://github.com/tett23/shem) が要る。
 `scripts/visual/fetch-shem.sh` が、固定した版の shem を shem の release から取り、SHA-256 を確かめて `third_party/shem/` に入れる（[docs/adr/0093](./docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md)）。
@@ -276,7 +295,7 @@ shem の配布物があるのは macOS の aarch64 と、Linux の x86-64 と aa
 `SHEM` の shem も、`shem --version` が固定した版でなければ使われない。
 
 `scripts/visual/run.sh` が、入力を組み、shem を取り、比べるまでを続けて行う。
-PDF の見た目を意図して変えたときは、ゴールデンと同じく `--accept` を付けて参照を書き直し、どのページが変わったかを参照の差分で確かめてから、同じプルリクエストに入れる。
+PDF の見た目を意図して変えたときは、golden と同じく `--accept` を付けて参照を書き直し、どのページが変わったかを参照の差分で確かめてから、同じプルリクエストに入れる。
 
 ```bash
 GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh
@@ -296,8 +315,8 @@ GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh --accept
 scripts/gen-parser.sh
 ```
 
-golem-driver が埋め込む `VERSION` と golem-evaluate が埋め込む `docs/diagnostics.md` も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
-どちらかのファイルを変えたら、同じ変更で生成し直す。
+golem-driver が埋め込む `VERSION` と golem-evaluate が埋め込む `docs/diagnostics/` の文書も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
+これらのファイルを変えたら、同じ変更で生成し直す。
 golem-font に依存するパッケージは、wasm で組むために Template Haskell を使わない（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 
 ```bash
@@ -481,7 +500,7 @@ API の計測では不足するコミットを同じリポジトリの origin �
 変更が README、CONTRIBUTING、調査記録など、ビルドやテストが読まないと確認した文書だけなら、CI はビルドとテストを省く（[root ADR 0681](docs/adr/0681-docs-only-ci.md)）。
 文書、ADR、監査とベンチマークの記録の検査は続ける。
 `scripts-linux` は action の固定を確かめ、Node の準備とスクリプトのテストを省く。
-コード、設定、ビルドやテストが読む文書（たとえば `docs/diagnostics.md`）が一つでも変わると、CI はビルドとテストを実行する。
+コード、設定、ビルドやテストが読む文書（たとえば `docs/diagnostics/` の文書）が一つでも変わると、CI はビルドとテストを実行する。
 
 プルリクエストでは、ベース側のスクリプトが分岐点からヘッドまでの差分を分類する。
 既存ブランチへの push では、push の前後のコミットを比べる。
@@ -501,7 +520,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
   `main` への push では省く。
 - `textlint`：`tools/textlint/` の規則のテストを実行し、`docs/` の文書（ADR と記録を除く）、README.md、CONTRIBUTING.md、変更で加わった ADR、二つのマニュアルの原稿の表記を textlint で検査する（`scripts/ci/textlint.sh`、[docs/adr/0036](./docs/adr/0036-textlint-for-documents.md)）。
   何も報告しなかったファイルのキーをキャッシュに保つ（[docs/adr/0258](./docs/adr/0258-textlint-per-file-jobs-and-a-cache-of-clean-results.md)）。
-- `anchors`：`docs/diagnostics.md` か `modules/golem-evaluate/src/Golem/Evaluate/Explain.hs` を変えたプルリクエストと `main` への push で、GitHub の API が描いた `docs/diagnostics.md` の HTML に、すべての diagnostic のコードの見出しの `id`（`user-content-g01017` の形）があることを確かめる（`scripts/ci/github-anchors.sh`）。
+- `anchors`：`docs/diagnostics/` の文書か `modules/golem-evaluate/src/Golem/Evaluate/Explain.hs` を変えたプルリクエストと `main` への push で、GitHub の API が描いた `docs/diagnostics/` の各文書の HTML に、その文書のすべての diagnostic のコードの見出しの `id`（`user-content-g01017` の形）があることを確かめる（`scripts/ci/github-anchors.sh`）。
   API から引けないフォークのコミットは飛ばし、`main` への push で確かめる（[docs/adr/0235](./docs/adr/0235-check-the-manual-wat-example-the-diagnostic-anchors-and-the-alloy-models-in-ci.md)）。
 
 #### コードのワークフロー（ci.yml）
@@ -543,7 +562,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 80 個を選んだ CI の結果は、[行の帯の区間の列挙テストの計測記録](docs/benchmarks/2026-12-05-strip-interval-test-samples.md) にある。
 
 ビルドの後に、生成物と出力を確かめる。
-生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics.md` と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。
+生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics/` の文書と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。
 `scripts/determinism.sh` の出力を作り、その中で `manual/` と `manual-dev/` を notice も含めて diagnostic を一つも出さずに組む。
 
 x86-64 では、さらに次のことを行う。
@@ -650,8 +669,8 @@ shem は、shem のアーカイブを `third_party/downloads` に `scripts/visua
 
 ##### `plugins`
 
-`plugins` は、`plugins/` の Rust のクレート（見本のプラグインと、それを書く補助のクレート `golem-plugin-sdk`）のテストを実行する。
-コミットした `plugins/wasm/*.wasm` が、`plugins/rust-toolchain.toml` の版のツールチェーンでソースから作ったバイト列と一致することを `plugins/build.sh --check` で確かめる（[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)）。
+`plugins` は、`extensions/` の Rust のクレート（見本のプラグインと、それを書く補助のクレート `golem-plugin-sdk`）のテストを実行する。
+コミットした `extensions/*.wasm` が、`extensions/rust-toolchain.toml` の版のツールチェーンでソースから作ったバイト列と一致することを `extensions/build.sh --check` で確かめる（[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)、[root ADR 0604](./docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
 `licenses/plugins/` が、依存のクレートとツールチェーンから作り直したものと一致することを `scripts/plugin-licenses.sh --check` で確かめる（[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）。
 
 ##### `editors`
@@ -920,7 +939,7 @@ step を一つも走らせずに取り消されたジョブは、ジョブの一
 - `notes`：`mise.toml` で固定した Claude Code を、版と SHA-256 で固定した mise（[docs/adr/0085](./docs/adr/0085-pin-mise-version-in-workflows.md)）で `jdx/mise-action` を使って入れ、`scripts/release/write-notes.sh` でリリースノートを書き、`notes.md` を成果物として上げる。
   権限は `contents: read` だけである（[docs/adr/0044](./docs/adr/0044-release-workflow-hardening.md)）。
 - `release`：タグの push のときだけ、下書きのリリースを作る。
-  添えるのは、`SHA256SUMS`、来歴の証明、GMP のソース、x86-64 の Linux の配布物で組んだ二つのマニュアルの PDF と HTML（`golem-manual-<タグ>` と `golem-dev-manual-<タグ>`）、コミットした見本のプラグイン（`plugins/wasm/*.wasm`、[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)）、そのライセンスの文書のアーカイブ（`golem-plugins-licenses-<タグ>.tar.gz`、[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）、`notes` が書いたリリースノートである。
+  添えるのは、`SHA256SUMS`、来歴の証明、GMP のソース、x86-64 の Linux の配布物で組んだ二つのマニュアルの PDF と HTML（`golem-manual-<タグ>` と `golem-dev-manual-<タグ>`）、コミットした見本のプラグイン（`extensions/*.wasm`、[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)）、そのライセンスの文書のアーカイブ（`golem-plugins-licenses-<タグ>.tar.gz`、[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）、`notes` が書いたリリースノートである。
   その後に、下書きの `SHA256SUMS` を下ろして `dist/` のファイルと照らし、上げたアーカイブのそれぞれに `gh attestation verify` を走らせる（[docs/adr/0230](./docs/adr/0230-check-the-release-workflow-and-ci-history-by-scripts.md)）。
   Node と Claude Code は入れない。
 

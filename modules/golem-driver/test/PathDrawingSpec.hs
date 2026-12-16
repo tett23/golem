@@ -45,7 +45,7 @@ withArt source files extra k = withSystemTempDirectory "golem-art" $ \tmp -> do
 
 -- | A .emet whose block command fig returns a figure of the source.
 figureEmet :: Text -> Text -> BS.ByteString
-figureEmet name src = TE.encodeUtf8 ("pub block " <> name <> " :: Blocks\n" <> name <> " = [" <> figureOf src <> "]\n")
+figureEmet name src = TE.encodeUtf8 ("import Golem.Block\npub block " <> name <> " :: Blocks\n" <> name <> " = [" <> figureOf src <> "]\n")
 
 -- | A figure of Emet of the source, without a number.
 figureOf :: Text -> Text
@@ -132,7 +132,8 @@ pathDrawingTests =
             emet =
               TE.encodeUtf8 $
                 T.unlines
-                  [ "pub block fig :: Layout.Drawing",
+                  [ "import Golem.Layout",
+                    "pub block fig :: Layout.Drawing",
                     "fig = Layout.Drawing 50 50 \"Alt from Emet\" [pane, dome]",
                     "pane :: Layout.Item",
                     "pane = Layout.Path (Just (Layout.GradientFill \"dawn\")) (Just (Layout.Stroke \"ink\" 1)) [Layout.MoveTo 0 0, Layout.LineTo 30 0, Layout.LineTo 0 30, Layout.ClosePath]",
@@ -164,7 +165,7 @@ pathDrawingTests =
           texts <- traverse BS.readFile (filter (".txt" `isSuffixOf`) (brWritten webAndText))
           assertBool "plain text includes the alternate description" (any ("Alt from Emet" `BS.isInfixOf`) texts),
       testCase "root ADR 0579 I5: a zero-height drawing reports E06104 at the call and places no figure" $
-        withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", "pub block fig :: Layout.Drawing\nfig = Layout.Drawing 50 0 \"alt\" []\n")] "" $ \tmp -> do
+        withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", "import Golem.Layout\npub block fig :: Layout.Drawing\nfig = Layout.Drawing 50 0 \"alt\" []\n")] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["E06104"]
           map (spanStart . diagSpan) (filter isError (evDiagnostics e)) @?= [23]
@@ -176,7 +177,8 @@ pathDrawingTests =
             emet =
               TE.encodeUtf8 $
                 T.unlines
-                  [ "pub block prog :: Pdf.Program",
+                  [ "import Golem.Pdf",
+                    "pub block prog :: Pdf.Program",
                     "prog = Pdf.Program 50 50 \"PDF Program Alt\" ops",
                     "ops :: List Pdf.Operator",
                     "ops =",
@@ -221,7 +223,7 @@ pathDrawingTests =
           texts <- traverse BS.readFile (filter (".txt" `isSuffixOf`) (brWritten webAndText))
           assertBool "plain text includes the alternate description" (any ("PDF Program Alt" `BS.isInfixOf`) texts),
       testCase "root ADR 0580 I1: an empty Pdf.Program operator list succeeds and draws nothing" $
-        withArt "@import f.emet * as f\n\n@f.empty\n" [("f.emet", "pub block empty :: Pdf.Program\nempty = Pdf.Program 40 40 \"empty\" []\n")] "" $ \tmp -> do
+        withArt "@import f.emet * as f\n\n@f.empty\n" [("f.emet", "import Golem.Pdf\npub block empty :: Pdf.Program\nempty = Pdf.Program 40 40 \"empty\" []\n")] "" $ \tmp -> do
           built <- build (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [TargetPdf]}
           filter isError (brDiagnostics built) @?= [],
       testCase "root ADR 0580 I3, A2: invalid Pdf.Program operands report E06104 at the call and place no figure"
@@ -233,7 +235,7 @@ pathDrawingTests =
             ("invalid line cap", "Pdf.Program 50 50 \"alt\" [Pdf.LineCap 9]")
           ]
         $ \(label, expr) ->
-          withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", TE.encodeUtf8 ("pub block fig :: Pdf.Program\nfig = " <> expr <> "\n"))] "" $ \tmp -> do
+          withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", TE.encodeUtf8 ("import Golem.Pdf\npub block fig :: Pdf.Program\nfig = " <> expr <> "\n"))] "" $ \tmp -> do
             e <- evaluated tmp
             assertEqual label ["E06104"] (codesIn e)
             assertEqual label [23] (map (spanStart . diagSpan) (filter isError (evDiagnostics e)))
@@ -242,7 +244,7 @@ pathDrawingTests =
         let source =
               "@style-def gradient dusk kind=radial center=\"20pt,20pt\" radius=15pt stops=\"0:paper, 1:ink\"\n"
                 <> "@import f.emet * as f\n\n@f.draw\n"
-            emet = "pub block draw :: Blocks\ndraw = [Block.PathBlock (Block.PathPainted \"M 10 10 L 60 10 L 60 60 Z\" \"pt\" \"left\" Nothing (Block.GradientFill \"dusk\"))]\n"
+            emet = "import Golem.Block\npub block draw :: Blocks\ndraw = [Block.PathBlock (Block.PathPainted \"M 10 10 L 60 10 L 60 60 Z\" \"pt\" \"left\" Nothing (Block.GradientFill \"dusk\"))]\n"
         withArt source [("f.emet", emet)] "" $ \tmp -> do
           BS.appendFile (tmp </> "style.toml") "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n[color.swatches.ink]\ncmyk = [0, 0, 0, 100]\n[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"30pt\", \"30pt\"]\nstops = [{ at = 0, color = \"paper\" }, { at = 1, color = \"ink\" }]\n"
           forM_ [TargetPdf, TargetPdfScreen] $ \target -> do
@@ -315,13 +317,13 @@ pathDrawingTests =
         let codes ds = sort [diagCode d | d <- ds, isError d]
         assertBool "an error" (not (null (codes fileDiags)))
         codes dataDiags @?= codes fileDiags,
-      testCase "root ADR 0517 I2, root ADR 0568 I2: Emet figures report independent page and width errors" $ do
-        let emet = TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString ("data:image/svg+xml," <> triangle) <> ") Nothing \"x\" (Just Block.WrapStart) Nothing [] (Just 1) False True)]\n")
+      testCase "root ADR 0517 I2, root ADR 0568 I2: Emet figures report independent page and width errors (a page of an SVG is G02171, root ADR 0547)" $ do
+        let emet = TE.encodeUtf8 ("import Golem.Block\npub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString ("data:image/svg+xml," <> triangle) <> ") Nothing \"x\" (Just Block.WrapStart) Nothing [] (Just 1) False True)]\n")
             manuscript = "@import f.emet * as f\n\n@f.fig\n"
         withArt manuscript [("f.emet", emet)] "" $ \tmp -> do
           e <- evaluated tmp
-          sort [(code, spanStart (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G02031", "G02075"]]
-            @?= [("G02031", 23), ("G02075", 23)]
+          sort [(code, spanStart (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G02031", "G02075", "G02171"]]
+            @?= [("G02031", 23), ("G02171", 23)]
           figuresOf e "a.gm" @?= [],
       testCase "root ADR 0439 I4: two figures of the same SVG point at one image" $
         withArt "@import f.emet * as f\n\n@f.fig\n\n@f.fig\n" [("f.emet", figureEmet "fig" ("data:image/svg+xml," <> triangle))] "" $ \tmp -> do
@@ -352,8 +354,8 @@ pathDrawingTests =
         $ forM_
           [ ("a file of the project", figureEmet "fig" "images/a.svg"),
             ("a data: source of PNG", figureEmet "fig" "data:image/png,x"),
-            ("a web image", TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString ("data:image/svg+xml," <> triangle) <> ") (Just \"images/a.png\") \"x\" Nothing Nothing [] Nothing False True)]\n")),
-            ("a figure in a bulleted list", TE.encodeUtf8 ("pub block fig :: Blocks\nfig = [Block.BulletList [Block.ListItem Nothing [" <> figureOf ("data:image/svg+xml," <> triangle) <> "]]]\n"))
+            ("a web image", TE.encodeUtf8 ("import Golem.Block\npub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure (Block.FigureFile " <> emetString ("data:image/svg+xml," <> triangle) <> ") (Just \"images/a.png\") \"x\" Nothing Nothing [] Nothing False True)]\n")),
+            ("a figure in a bulleted list", TE.encodeUtf8 ("import Golem.Block\npub block fig :: Blocks\nfig = [Block.BulletList [Block.ListItem Nothing [" <> figureOf ("data:image/svg+xml," <> triangle) <> "]]]\n"))
           ]
         $ \(what, emet) ->
           withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", emet), ("images/a.svg", TE.encodeUtf8 triangle), ("images/a.png", "\x89PNG\r\n\x1a\n")] "" $ \tmp -> do
@@ -363,7 +365,7 @@ pathDrawingTests =
       testCase "root ADR 0439 I7: a filter that makes a figure of a data: source is E06104"
         $ withArt
           "本文。\n"
-          [("f.emet", TE.encodeUtf8 ("pub filter add :: Blocks -> Blocks\nadd bs = bs ++ [" <> figureOf ("data:image/svg+xml," <> triangle) <> "]\n"))]
+          [("f.emet", TE.encodeUtf8 ("import Golem.Block\npub filter add :: Blocks -> Blocks\nadd bs = bs ++ [" <> figureOf ("data:image/svg+xml," <> triangle) <> "]\n"))]
           "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"add\"\nfiles = [\"a.gm\"]\n"
         $ \tmp -> do
           e <- evaluated tmp

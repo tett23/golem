@@ -8,7 +8,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text qualified as T
@@ -178,7 +178,7 @@ pdfVersionTests =
             writeProject tmp manifest horizontalStyle "本文です。\n" []
             checked <- build opts {optCheckOnly = True}
             built <- build opts
-            map (\d -> (diagCode d, diagSpan d)) (errors checked) @?= [(DiagnosticCode "G03001", mkSpan (FileId 0) start (start + BS.length value))]
+            map (\d -> (diagCode d, diagSpan d)) (errors checked) @?= [(DiagnosticCode "G03137", mkSpan (FileId 0) start (start + BS.length value))]
             errors built @?= errors checked
             brWritten built @?= [],
       testCase "root ADR 0686 I3: a print conflict leaves the valid screen output eligible" $ do
@@ -416,6 +416,19 @@ pdfScreenTests =
         streams <- inflateAll screen
         assertBool "white" (any (has' "/GolemSRGB cs 1 1 1 sc") streams)
         assertBool "black" (any (has' "/GolemSRGB cs 0 0 0 sc") streams),
+      testCase "root ADR 0620 I1: --target pdf-screen alone writes a PDF under build/pdf-screen without G08136" $ do
+        o <- buildTargets [TargetPdfScreen] "" horizontalStyle "本文。\n" []
+        map diagCode (oErrors o) @?= []
+        assertBool "a PDF for the screen" (isJust (oScreen o)),
+      testCase "root ADR 0620 I1: --target pdf --target pdf-screen writes both PDFs without G08136" $ do
+        o <- buildTargets both "" horizontalStyle "本文。\n" []
+        map diagCode (oErrors o) @?= []
+        assertBool "a PDF for print" (isJust (oPdf o))
+        assertBool "a PDF for the screen" (isJust (oScreen o)),
+      testCase "root ADR 0620 I1: --target pdf alone writes a PDF under build/pdf without G08136" $ do
+        o <- buildTargets [TargetPdf] "" horizontalStyle "本文。\n" []
+        map diagCode (oErrors o) @?= []
+        assertBool "a PDF for print" (isJust (oPdf o)),
       testCase "root ADR 0431 I6: without --target, build/pdf-screen is not made, with or without [targets.pdf-screen]" $
         forM_ ["", "\n[targets.pdf-screen]\n"] $ \extra -> do
           o <- buildOut extra horizontalStyle "本文。\n" [] (\opt -> opt {optTargets = Just allTargets})
@@ -429,10 +442,10 @@ pdfScreenTests =
         c <- buildTargets [TargetPdfScreen] "" (accentStyle bleedStyle) linkSource [] >>= screenOf
         a == b @? "two builds differ"
         a == c @? "the PDF for the screen differs with the PDF for print",
-      testCase "root ADR 0431 I8: a print-only setting or an unsupported screen PDF/UA value writes no PDF" $
-        forM_ ["pdfa = \"2a\"\n", "pdfua = \"2\"\n"] $ \key -> do
+      testCase "root ADR 0431 I8: a key of [targets.pdf-screen] other than pdfua, and a pdfua other than \"1\", are G03136 and G03001 and write no PDF (root ADR 0547)" $
+        forM_ [("pdfa = \"2a\"\n", "G03136"), ("pdfua = \"2\"\n", "G03001")] $ \(key, wanted) -> do
           o <- buildTargets [TargetPdfScreen] ("\n[targets.pdf-screen]\n" <> key) horizontalStyle "本文。\n" []
-          map diagCode (oErrors o) @?= [DiagnosticCode "G03001"]
+          map diagCode (oErrors o) @?= [DiagnosticCode wanted]
           oScreen o @?= Nothing,
       testCase "root ADR 0431 I9: the PDF for print and the PDF for the screen have the same document ID and other instance IDs" $ do
         o <- buildTargets both "" horizontalStyle "本文。\n" []
@@ -462,6 +475,24 @@ pdfScreenTests =
           assertBool (show (map diagCode (brDiagnostics r))) (DiagnosticCode "G08002" `elem` map diagCode (filter isError (brDiagnostics r)))
           exists <- doesDirectoryExist (tmp </> "build/pdf-screen")
           exists @?= False,
+      testCase "root ADR 0597 I1, A1: the PDF for the screen draws the IPA bases, marks and ties as the PDF for print does" $ do
+        andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+        let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+            -- glyphs Andika 7.000 shapes for U+032A, U+0329, U+0330, U+0308 (of ḁ̈) and the ties U+0361 and U+035C
+            marks = [2712, 2663, 2553, 2623, 2495, 2524]
+        o <- buildOut "" style "t̪ n̩ ã̰ ḁ̈ t͡ʃ t͜s kʰ\n" [("fonts/andika.ttf", andika)] (\opts -> opts {optTargets = Just both, optFonts = realProvider})
+        pdf <- printOf o
+        screen <- screenOf o
+        printed <- pageGlyphs pdf
+        shown <- pageGlyphs screen
+        shown @?= printed
+        let drawn = map snd (concat shown)
+        assertBool ("the marks among " <> show drawn) (all (`elem` drawn) marks)
+        -- the subset embedded in the PDF for the screen has the outlines of the marks
+        streams <- inflateAll screen
+        case [f | f <- streams, BS.take 4 f == "\0\1\0\0"] of
+          [embedded] -> mapM_ (\g -> assertBool ("embedded glyph " <> show g) (trueTypeGlyphPresent embedded g)) marks
+          subsets -> assertFailure ("expected one TrueType subset, found " <> show (length subsets)),
       testGroup "root ADR 0445: the colours of the figures of the PDF for the screen" figureTests
     ]
   where

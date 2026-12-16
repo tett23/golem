@@ -99,5 +99,5 @@ Markdown では引用の段落を `>` で出力する。
 ## 参考文献
 
 - [記法の仕様](../markup.md) の「コードブロック」と「引用符」。
-- [G07030](../diagnostics.md#g07030)。
+- [G07030](../diagnostics/07.md#g07030)。
 - [golem-driver ADR 0017](../golem-driver/adr/0017-pdf-code-blocks.md)、[root ADR 0183](0183-tagged-pdf-and-pdf-a.md)、[root ADR 0631](https://github.com/tett23/golem/blob/633dbcd93dcfcce5887e0fcccc42eaaa8430faa9/docs/adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)。

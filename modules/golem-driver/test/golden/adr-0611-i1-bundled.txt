@@ -1,0 +1,112 @@
+# IR
+## a.gm
+Document
+  docFile = FileId 1
+  docBlocks =
+    - Block
+        blockSpan = @0..82
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody =
+          Paragraph
+            Nothing
+            - Text
+                @0..81
+                "% the commands that the bundled Emet implements (root ADR 0611), each called once"
+    - Block
+        blockSpan = @149..180
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody = Paragraph Nothing [Text @149..179 "価格は12円です。"]
+    - Block
+        blockSpan = @190..206
+        blockLabel = Nothing
+        blockLang = Just "en"
+        blockBody = Paragraph Nothing [Text @192..205 "English text."]
+    - Block
+        blockSpan = @207..240
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody =
+          TableBlock
+            Table
+              tableAligns = [AlignLeft, AlignRight]
+              tableWidths = []
+              tableCaption = Nothing
+              tableNoNumber = False
+              tableStyle = Nothing
+              tableHeader = [[Text @207..240 "key"], [Text @207..240 "value"]]
+              tableRows =
+                - [[Text @207..240 "一"], [Text @207..240 "2"]]
+                - [[Text @207..240 "二"], [Text @207..240 "3"]]
+              tableStyleName = Nothing
+              tableRuleRow = False
+    - Block
+        blockSpan = @241..282
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody =
+          Paragraph
+            Nothing
+            - Text @241..268 "本文に注を付けます"
+            - Note
+                @268..278
+                1
+                Nothing
+                - Block
+                    blockSpan = @293..311
+                    blockLabel = Nothing
+                    blockLang = Nothing
+                    blockBody = Paragraph Nothing [Text @295..310 "注の本文。"]
+            - Text @278..281 "。"
+    - Block
+        blockSpan = @312..330
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody =
+          FrameBlock
+            "side"
+            - Block
+                blockSpan = @132..148
+                blockLabel = Nothing
+                blockLang = Nothing
+                blockBody = Paragraph Nothing [Text @132..147 "枠の本文。"]
+## b.gm
+Document
+  docFile = FileId 2
+  docBlocks =
+    - Block
+        blockSpan = @0..11
+        blockLabel = Nothing
+        blockLang = Nothing
+        blockBody =
+          Paragraph
+            Nothing
+            - Number @0..11 (2026 % 1) (Just StyleKanjiDigits)
+            - Text @0..11 "年"
+            - Number @0..11 (12 % 1) Nothing
+            - Text @0..11 "月"
+            - Number @0..11 (8 % 1) Nothing
+            - Text @0..11 "日　"
+            - Text @0..11 "初版"
+            - Text @0..11 "第"
+            - Number @0..11 (1 % 1) Nothing
+            - Text @0..11 "刷発行"
+## values.gm
+Document {docFile = FileId 3, docBlocks = []}
+# diagnostics
+# dependencies
+import a.gm -> values.gm
+read rows.tsv
+# outputs
+build/epub/book.epub  5539dcc8f9601b4a28884a9874ad95ba5ecc0eacc502bbbd9b1970624b9e70eb
+build/html/a.html  98fb7eb05ea31a2a0e704d8ab214c52c733730a720e6ba6ad7d48e781e6a3204
+build/html/b.html  c5322280c52fa8a694e1b843927ec49ed166080b296b3fc78573c6017e6e6d38
+build/html/index.html  113658772c209612117d2ee94d5e6df9b57080d0d80e0ad0441be5cfc1e755db
+build/html/style.css  627eb08c46d3a3146eefbe95d6d5e32b68ebbd7503eba6c4393233364c852a99
+build/pdf/pages.json  90a53adf3a84c91a6e1781cc3ecabdc9fdb1aeaf03afe60ee4051c2faf1a8d2f
+build/pdf/urn-uuid-00000000-0000-4000-8000-000000000611.pdf  c88ec453b3c42e9d77b12964825bb9face94f13802250e94502b07c8c01aea59
+build/text/horizontal/a.txt  03cebb2d4c4a23c3f1bcd59e28f51a3820afd49b9080a45abbab1d604fb254b0
+build/text/horizontal/b.txt  de49c3712f66bd97748913526d542eb1139ff35fdd55058090bd581c06dbaf46
+build/text/vertical/a.txt  278ea3d2c8bafea4312b6963b3c01f05c7b32a0d33b68511bcbba115c81615f5
+build/text/vertical/b.txt  d0d8f2e0585cb7c8d45c849030eb1ba8223d851f8203af2c3d9db4566469f17d

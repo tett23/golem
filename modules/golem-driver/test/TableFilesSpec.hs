@@ -245,7 +245,9 @@ cellLimitTests =
     emetFile =
       ( "functions/book.emet",
         TE.encodeUtf8 . T.unlines $
-          [ "pub block big :: Blocks",
+          [ "import Golem.Inline",
+            "import Golem.Block",
+            "pub block big :: Blocks",
             "big = Block.table (cells 11) (List.map (row 11) (List.range 1 9090))",
             "",
             "pub block \"blank-header\" blankHeader :: Blocks",

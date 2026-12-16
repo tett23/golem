@@ -3,6 +3,7 @@ module Main (main) where
 import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
+import ColourGlyphSpec (colourGlyphTests)
 import DakutenSpec (dakutenTests)
 import DrawGlyphSpec (drawGlyphTests)
 import DropCapsSpec (dropCapsTests)
@@ -10,12 +11,15 @@ import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
 import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
+import FlattenSpec (flattenTests)
 import FontMetricsSpec (fontMetricsTests)
+import FrameAlignSpec (frameAlignTests)
 import GalleySpec (galleyTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
 import HeadingBoxSpec (headingBoxTests)
+import LatinWordWidthSpec (latinWordWidthTests)
 import MemoSpec (memoTests)
 import NoBreakProductSpec (noBreakProductTests)
 import OpeningIndentSpec (openingIndentTests)
@@ -32,6 +36,7 @@ import PdfColorSpec (pdfColorTests)
 import PdfColorType3Spec (pdfColorType3Tests)
 import PdfDctSpec (pdfDctTests)
 import PositionEnumSpec (positionEnumTests)
+import PositionedSpec (positionedTests)
 import RuleShapeSpec (ruleShapeTests)
 import SvgColorSpec (svgColorTests)
 import TcySpec (tcyTests)
@@ -74,13 +79,18 @@ tests =
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
       headingBoxTests,
       noBreakProductTests,
+      latinWordWidthTests,
       positionEnumTests,
+      positionedTests,
       openingIndentTests,
       fitCharactersTests,
       dropCapsTests,
+      testGroup "the align of the lines of text frames (root ADR 0624)" frameAlignTests,
       unicodeFontTests,
       dakutenTests,
       drawGlyphTests,
       fontMetricsTests,
+      colourGlyphTests,
+      flattenTests,
       galleyTests
     ]

@@ -145,7 +145,13 @@ module.exports = grammar({
 
     // ---------------------------------------------------------- declarations
 
-    import: $ => seq('import', field('path', $.string)),
+    // import "fn/lib.emet", import Golem.Inline (root ADR 0616)
+    import: $ => seq('import', choice(
+      field('path', $.string),
+      field('module', alias($._module_name, $.module)),
+    )),
+
+    _module_name: _ => /[A-Z][A-Za-z0-9_]*(\.[A-Z][A-Za-z0-9_]*)*/,
 
     data: $ => seq(
       optional('pub'),
@@ -191,7 +197,7 @@ module.exports = grammar({
     export: $ => seq(
       'pub',
       optional(seq(
-        field('kind', choice('inline', 'block', 'filter', 'fn')),
+        field('kind', choice('inline', 'block', 'filter', 'book', 'fn')),
         optional(field('name', $.string)),
       )),
     ),
@@ -390,7 +396,12 @@ module.exports = grammar({
       $._constructor_ref,
     ),
 
-    parenthesized_expression: $ => seq('(', $._expression, ')'),
+    // a Symbol is read only at the start of a term in parentheses, so that
+    // xs :rest stays the cons of a list (root ADR 0583)
+    parenthesized_expression: $ => seq('(', choice($._expression, $.symbol), ')'),
+
+    // :name, :"本文の強調" (root ADR 0583)
+    symbol: _ => token(seq(':', choice(/[A-Za-z_][A-Za-z0-9_\-]*/, /"(\\.|[^"\\\n])*"/))),
 
     tuple: $ => seq('(', $._expression, repeat1(seq(',', $._expression)), ')'),
 

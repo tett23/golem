@@ -1,8 +1,8 @@
-// docs/diagnostics.md. Its section titles and quoted messages are the
+// docs/diagnostics/*.md. Their section titles and quoted messages are the
 // messages Golem shows to users: the polite style (です, ます) without a final
 // 。, in a form the build checks, and some of them name Golem's brackets
 // ("[ の後にコマンド名も = もありません"). The checks of the sentence end, of
-// the style and of the brackets are off for this document only.
+// the style and of the brackets are off for these documents only.
 "use strict";
 
 const { prh, words, markdownRules, golemRules } = require("./common");

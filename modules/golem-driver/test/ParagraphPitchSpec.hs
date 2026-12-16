@@ -93,7 +93,7 @@ paragraphPitchTests =
         map (map fst . poSlots) (plPages local) @?= [[0, pt 24]],
       testCase "root ADR 0397 I7: Emet styled output has the same physical slots" $ do
         let style = freeStyle <> "\n[paragraph-styles.dialogue]\nline-pitch = \"18pt\"\nspace-between = \"6pt\"\n"
-            library = "pub block dialogue :: Blocks -> Blocks\ndialogue body = List.map styled body\nstyled :: Block.Block -> Block.Block\nstyled (Block.Paragraph _ xs) = Block.Paragraph (Just \"dialogue\") xs\nstyled b = b\n"
+            library = "import Golem.Block\npub block dialogue :: Blocks -> Blocks\ndialogue body = List.map styled body\nstyled :: Block.Block -> Block.Block\nstyled (Block.Paragraph _ xs) = Block.Paragraph (Just \"dialogue\") xs\nstyled b = b\n"
         (_, direct) <- layoutOk style "@style dialogue\nあ\n\n@style dialogue\nい\n" []
         (_, emitted) <- layoutOk style "@import script.emet * as script\n\n@script.dialogue\n  あ\n\n@script.dialogue\n  い\n" [("script.emet", library)]
         map poSlots (plPages emitted) @?= map poSlots (plPages direct),
@@ -106,6 +106,15 @@ paragraphPitchTests =
             map diagCode ds @?= [DiagnosticCode "G07129"]
             map (spanFile . diagSpan) ds @?= [FileId 1]
           Right _ -> assertFailure "oversized line unexpectedly fitted",
+      testCase "root ADR 0397 I13, root ADR 0547 I3: a code block whose least part fits no column is an error G07162 at its source" $ do
+        -- a caption of three lines and one row of code on a column of three lines
+        let style = replaceIn "lines = 30" "lines = 3" freeStyle
+        result <- layoutMini style ("@nonumber\n@caption " <> T.replicate 30 "題" <> "\n```\nx\n```\n") []
+        case result of
+          Left ds -> do
+            [(diagCode d, diagSeverity d, diagMessage d) | d <- ds] @?= [(DiagnosticCode "G07162", Error, "コードの最小部分が段に収まりません")]
+            map (spanFile . diagSpan) ds @?= [FileId 1]
+          Right _ -> assertFailure "oversized code unexpectedly fitted",
       testCase "root ADR 0397 I13: a footnote minimum fails at its reference" $ do
         let style = replaceIn "lines = 30" "lines = 1" freeStyle <> "\n[paragraph-styles.body]\nline-pitch = \"6pt\"\n"
         assertPdfFailure "G07130" style "本文[note k]。\n\n@note k\n  注。\n" []
@@ -115,11 +124,11 @@ paragraphPitchTests =
             map diagCode ds @?= [DiagnosticCode "G07130"]
             map (spanFile . diagSpan) ds @?= [FileId 1]
           Right _ -> assertFailure "impossible footnote unexpectedly fitted",
-      testCase "root ADR 0397 I6: dimensional caption interior spacing is diagnosed at use" $ do
+      testCase "root ADR 0397 I6, root ADR 0547 I2, I3: dimensional caption interior spacing is G03144 at use" $ do
         let style = freeStyle <> "\n[paragraph-styles.caption]\nspace-between = \"2pt\"\n"
         result <- layoutMini style "# 章\n\n@caption 題\n```text\nx\n```\n" []
         case result of
-          Left ds -> assertBool (show ds) (DiagnosticCode "G03006" `elem` map diagCode ds)
+          Left ds -> assertBool (show ds) (DiagnosticCode "G03144" `elem` map diagCode ds && DiagnosticCode "G03006" `notElem` map diagCode ds)
           Right _ -> assertFailure "dimensional caption spacing unexpectedly accepted",
       testCase "root ADR 0397 I10: a wrapping edge touched by a line box does not shorten it" $ do
         imageFiles <- tinyImage

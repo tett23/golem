@@ -36,6 +36,7 @@ module Golem.Layout.Paginate.State
     spreadFigure,
     flushDeferred,
     flushFigures,
+    placeDeferred,
     drainPendingNotes,
     avoidHere,
     spotOf,
@@ -483,10 +484,31 @@ placeDeferred env st (FFigure i n labels marks : rest) = case spotOf env st i n 
   SpotAt u -> placeDeferred env (putSlot st {sUsed = u} n (SFigure i) labels marks) rest
   SpotUnplaced -> placeDeferred env (addUnmet (UnplacedBlock i) st) rest
   SpotNone -> st {sDeferred = FFigure i n labels marks : rest}
+-- a split figure waits whole until its first part fits (root ADR 0623)
+placeDeferred env st (FSplitFigure parts : rest) = case parts of
+  FFigure i n _ _ : _ | SpotNone <- spotOf env st i n -> st {sDeferred = FSplitFigure parts : rest}
+  _ -> placeParts env False st parts rest
 -- a turned figure waits for the next page, and the figures after it with it (golem-driver ADR 0034)
 placeDeferred _ st rest@(FPageFigure {} : _) = st {sDeferred = rest}
 placeDeferred _ st rest@(FSpreadFigure {} : _) = st {sDeferred = rest}
 placeDeferred env st (_ : rest) = placeDeferred env st rest
+
+{- | The parts of a split figure, then the figures waiting after it
+(root ADR 0623): nothing between two parts; a part in the column of the
+part before it when it fits there, else at the top of the next column,
+the rest of the column left empty. A part at the top of a column it does
+not fit is placed there, past its end, as a figure in an empty column.
+-}
+placeParts :: Env -> Bool -> St -> [Flow] -> [Flow] -> St
+placeParts env atTop st parts rest = case parts of
+  [] -> placeDeferred env st rest
+  FFigure i n labels marks : more -> case spotOf env st i n of
+    SpotAt u -> placeParts env False (putSlot st {sUsed = u} n (SFigure i) labels marks) more rest
+    SpotUnplaced -> placeParts env atTop (addUnmet (UnplacedBlock i) st) more rest
+    SpotNone
+      | atTop -> placeParts env False (putSlot st n (SFigure i) labels marks) more rest
+      | otherwise -> placeParts env True (nextColumn env st {sDeferred = []}) parts rest
+  _ : more -> placeParts env atTop st more rest
 
 flushDeferred :: Env -> St -> St
 flushDeferred env st
