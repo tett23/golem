@@ -36,6 +36,7 @@ packages:
   modules/golem-svg
   modules/golem-syntax
   modules/golem-text
+  modules/golem-tikz
   modules/golem-typeset
   modules/golem-unicode
   modules/golem-wasm
