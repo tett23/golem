@@ -138,7 +138,7 @@ Windows と x86-64 の macOS は配布の対象にしていない。
 ## suite.lock.toml と配布物の照合
 
 Golem と Aleph を一緒に検証した版の組を記録するため、root ADR 0665 は [code: suite.lock.toml] の形式 1 を定めた。
-採択済みの設計であり、ロックの生成、通常のビルドでの照合、配布への接続は実装待ちである。[note: [link "https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md": root ADR 0665「suite のツールと配布物を一つのロックファイルで固定する」]]
+Golem の側では形式 1 の検査、生成、ソースハッシュ計算と [code: publication.lock.json] への記録を実装し、九ツールの配布物を用いた本番発行と Aleph 側の結合が未完了である。[note: [link "https://github.com/tett23/golem/blob/main/docs/adr/0665-suite-lock.md": root ADR 0665「suite のツールと配布物を一つのロックファイルで固定する」]]
 
 現行の Golem は、[code: cabal.project] と取得スクリプトなどに依存を固定している（第[ref-number modules]章）。
 現行の Aleph は、リポジトリの [code: tools.versions] に同梱する Golem、shem、ktav、sofel のタグ、アーカイブ名、SHA-256 を記録する。
