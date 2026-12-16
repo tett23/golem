@@ -14,9 +14,7 @@ module Golem.Preflight.FontSubset
     dictOf,
     fieldOf,
     nameOf,
-    intOf,
     numOf,
-    streamOf,
     hexCode,
     sortNub,
   )
@@ -100,11 +98,6 @@ nameOf = \case
   OName n -> Just n
   _ -> Nothing
 
-intOf :: Obj -> Maybe Int
-intOf = \case
-  OInt n -> Just (fromIntegral n)
-  _ -> Nothing
-
 numOf :: Obj -> Maybe Rational
 numOf = \case
   OInt n -> Just (fromIntegral n)
@@ -128,11 +121,6 @@ parseDecimal t = case T.uncons t of
     readDigits d
       | T.null d || not (T.all (\c -> c >= '0' && c <= '9') d) = Nothing
       | otherwise = Just (T.foldl' (\acc c -> acc * 10 + toInteger (fromEnum c - fromEnum '0')) 0 d)
-
-streamOf :: Obj -> Maybe ByteString
-streamOf = \case
-  OStream _ bs -> Just bs
-  _ -> Nothing
 
 decodeStreamObj :: IntMap.IntMap Obj -> Obj -> Maybe ByteString
 decodeStreamObj objs = \case
