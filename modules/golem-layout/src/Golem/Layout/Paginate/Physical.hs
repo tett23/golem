@@ -792,8 +792,10 @@ placeNext :: PhysicalSettings -> PhysicalState -> FlowAt Sp -> [FlowAt Sp] -> Ei
 -- the lines of the master frame of the pages after it (root ADR 0530)
 placeNext cfg st (FMaster k) _ = Right (masterExtent cfg st k)
 -- a column is as long as the master frame of its page (root ADR 0530)
-placeNext cfg0 st flow rest = do
-  let cfg = cfg0 {physicalCapacity = psCapacity st}
+placeNext cfg0 st0 flow rest = do
+  let cfg = cfg0 {physicalCapacity = psCapacity st0}
+      -- the figures waiting go before a heading, the rest of the column left empty (root ADR 0652)
+      st = if headingFlow flow then flushWaiting cfg st0 else st0
   let boundaryNeed = min (physicalCapacity cfg) (psPendingSpace st + firstNeed cfg (psNotesUsed st > 0) 1 (flow : rest))
       afterBlank = if psBlankActive st && occupies flow && not (empty st) && boundaryNeed > room cfg st then nextColumn cfg st else st
       before = case flow of
@@ -819,6 +821,19 @@ placeNext cfg0 st flow rest = do
     (ruled@FRuled {}, _) -> placeRuledKeeping cfg before ruled rest
     _ -> placeFlow cfg before flow
   pure (if occupies flow then checkWaits placed else placed)
+
+-- | A heading of any level, with rules or without (root ADR 0652).
+headingFlow :: FlowAt Sp -> Bool
+headingFlow = \case
+  FHeading {} -> True
+  FRuled {frBody = RuledHeading {}} -> True
+  _ -> False
+
+-- | The next columns until the figures waiting are placed (root ADR 0652).
+flushWaiting :: PhysicalSettings -> PhysicalState -> PhysicalState
+flushWaiting cfg st
+  | null (psDeferred st) = st
+  | otherwise = flushWaiting cfg (nextColumn cfg st)
 
 occupies :: FlowAt Sp -> Bool
 occupies = \case
