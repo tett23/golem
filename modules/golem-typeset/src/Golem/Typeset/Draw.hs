@@ -1410,7 +1410,7 @@ ref :: Int -> Bool -> P.FontRef
 ref ix v = P.FontRef (2 * ix + (if v then 1 else 0))
 
 -- | Marks and glyph uses of an inline math piece or display row (root ADR 0640, root ADR 0643).
-inlineMathAt :: DrawEnv -> Look -> Bool -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart, Rect)])
+inlineMathAt :: DrawEnv -> Look -> Bool -> (Sp, Sp) -> Text -> ([P.Mark], [RunGlyph])
 inlineMathAt env look vertical (ox, oy) src = case mathFontOf fonts (lkFace look) of
   Nothing -> ([], [])
   Just mf ->
@@ -1423,7 +1423,7 @@ inlineMathAt env look vertical (ox, oy) src = case mathFontOf fonts (lkFace look
         baselineX = ox + shift - Sp (unSp (size * 3) `div` 10)
         (marks, uses) = mathMarks fonts size (if vertical then (0, d) else (ox, oy + shift)) box
         missingUses =
-          [ (ref (ML.mfFace mf) False, 0, T.singleton c, ClusterWhole, Rect ox oy size size)
+          [ (ref (ML.mfFace mf) False, 0, T.singleton c, ClusterWhole, RegularGlyph, Rect ox oy size size)
           | c <- ML.missingChars box
           ]
         placed
@@ -1434,7 +1434,7 @@ inlineMathAt env look vertical (ox, oy) src = case mathFontOf fonts (lkFace look
   where
     fonts = deFonts env
 
-mathMarks :: LoadedFonts -> Sp -> (Sp, Sp) -> ML.Box -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart, Rect)])
+mathMarks :: LoadedFonts -> Sp -> (Sp, Sp) -> ML.Box -> ([P.Mark], [RunGlyph])
 mathMarks fonts size (ox, oy) box =
   let at = toSp size
       mark = \case
@@ -1442,7 +1442,7 @@ mathMarks fonts size (ox, oy) box =
         ML.IRule x y w h -> Just (P.Rule (Rect (ox + at x) (oy + at y) (at w) (at h)))
         ML.IMissing _ -> Nothing
       uses =
-        [ (ref face False, g, "", ClusterWhole, Rect (ox + at x) (oy + at y) (at s) (at s))
+        [ (ref face False, g, "", ClusterWhole, RegularGlyph, Rect (ox + at x) (oy + at y) (at s) (at s))
         | ML.IGlyph x y s face g <- ML.bItems box
         ]
    in (mapMaybe mark (ML.bItems box), uses)

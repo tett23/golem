@@ -491,7 +491,6 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
 
-<<<<<<< HEAD
 {- the runs of a text in a look: its role and whether it is a Latin
 run; split into Latin and other runs where the two sides differ in
 role or in synthetic bold and slant (golem-driver ADR 0004, docs/adr ADR 0005);
@@ -616,7 +615,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
     inlineHas = \case
       MathInline {} -> True
       CharStyle _ _ xs -> any inlineHas xs
-      OpenTypeFeatures _ _ xs -> any inlineHas xs
+      OpenTypeFeatures _ _ _ xs -> any inlineHas xs
       FontAxes _ _ _ xs -> any inlineHas xs
       Color _ _ xs -> any inlineHas xs
       Kenten _ _ xs -> any inlineHas xs
