@@ -1300,6 +1300,42 @@ pathStyleWarnings fid src s =
     n <- nub (mdPaths md),
     Just PathDef {pdLineStyle = Nothing, pdGradient = Nothing} <- [Map.lookup n (stPaths s)]
   ]
+    <> frameLinkWarnings fid src s
+
+{- | G03400 (root ADR 0709): a warning for each continuation frame in
+[frame-links] whose paragraph-style or writing-mode differs from the
+first frame of its thread; once per continuation frame.
+-}
+frameLinkWarnings :: FileId -> Text -> Style -> [Diagnostic]
+frameLinkWarnings fid src s =
+  [ diagnostic
+      "G03400"
+      Warning
+      (styleSpanAt fid src (styleKeys ["frames", contName]))
+      ( "続きのフレーム "
+          <> contName
+          <> " の paragraph-style や writing-mode は使われません（最初のフレーム "
+          <> firstName
+          <> " の指定で組みます）"
+      )
+  | firstName <- Map.keys links,
+    firstName `Set.notMember` nextNames,
+    Just firstDef <- [Map.lookup firstName (stFrames s)],
+    contName <- drop 1 (chainFrom firstName),
+    Just contDef <- [Map.lookup contName (stFrames s)],
+    effectivePara contDef /= effectivePara firstDef || effectiveVertical contDef /= effectiveVertical firstDef
+  ]
+  where
+    links = stFrameLinks s
+    nextNames = Set.fromList (map flNext (Map.elems links))
+    bookVertical = maybe False pageVertical (stPage s)
+    effectivePara f = fromMaybe "body" (frParagraphStyle f)
+    effectiveVertical f = maybe bookVertical (== "vertical") (frWritingMode f)
+    chainFrom = go []
+      where
+        go seen n
+          | n `elem` seen = []
+          | otherwise = n : maybe [] (go (n : seen) . flNext) (Map.lookup n links)
 
 {- | The outlines of figures that cannot be read or are not closed
 (root ADR 0464): G03300 at the path of each.
