@@ -71,7 +71,7 @@ import Golem.Emet (BookSettings (..), Export (..), Handlers (..), Kind (..), Pro
 import Golem.Emet.Gm (bookFilterOf, filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation)
+import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation, styleMathMacroDiags)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins, withFileStyles)
 import Golem.Eval.File.Drawing (resolveDrawing)
 import Golem.Eval.File.Table (tableMaxBytes)
@@ -94,11 +94,11 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
 import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (manifestBodyFrameDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
+import Golem.Project.Style.Checks (displayMathStyleWarnings, manifestBodyFrameDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), MathStyle (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), TheoremStyle (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
@@ -244,7 +244,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
           -- G03100: a zero indent of table (golem-driver ADR 0043, docs/adr/0367)
           styleNoticeDiags = maybe [] (styleNotices styleFid) styleText
           synDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-      case first (map noFix . rfDiagnostics) styleRead >>= loadStyle styleFid of
+      case first rfDiagnostics styleRead >>= loadStyle styleFid of
         -- style.toml is where its errors point (golem-project ADR 0006)
         Left ds -> pure (Left (ProjectFailure ds (Map.insert styleFid (maybe (SourceInfo "style.toml" (mkLineIndex "")) (readInfo "style.toml") styleBytes) (sourceInfos project))))
         Right style -> do
@@ -274,10 +274,10 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               pluginCommands = sort (map unPluginCommandName (Map.keys (phCommands hook)))
               -- G03111 and G03112 of {vars.<name>} of the running heads, once for the project (docs/adr/0185)
               -- and G03297 to G03299 of the title formats of style.toml, once for each slot (root ADR 0463)
-              runningVarDiags = projectVarDiagnostics styleFid (fromMaybe "" styleText) (manifestVars manifest0) <> titleFormatStyleDiagnostics styleFid (fromMaybe "" styleText) manifest0
+              runningVarDiags = projectVarDiagnostics styleFid (fromMaybe "" styleText) (manifestVars manifest0) <> titleFormatStyleDiagnostics styleFid (fromMaybe "" styleText) manifest0 <> styleMathMacroDiags styleFid (stMathMacros style)
               -- G03308 of line pitches smaller than their sizes, once for each style and heading level (root ADR 0489)
               -- and G03313 of the paths of master pages without a line style (root ADR 0525)
-              pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
+              pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style <> displayMathStyleWarnings styleFid (fromMaybe "" styleText)
               -- style.toml, which the context comes from, when a plugin asks for it (docs/adr/0121)
               -- or a signature of .emet asks for setting (root ADR 0614): the LSP watches it
               readsSettings = or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- programRequirements p]
@@ -561,7 +561,8 @@ assembleResults channels handlers program contextOf style styleFid styleText man
           (masteredDocs, masterDiags) = unzip [(Document fid bs', ds) | Document fid bs <- resolvedDocs, let (bs', ds) = knownMasters style bs]
           -- where G04007 points (golem-syntax ADR 0002)
           numberSites = Map.unions (map erNumberSites (Map.elems results))
-          cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style))
+          theoremSpecs = Map.map (\ts -> TheoremSpec (tsCounter ts) (tsNumbered ts) (tsNumber ts) (tsNameStyle ts) (tsQed ts)) (stTheorems style)
+          cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style)) theoremSpecs (msNumber (stMath style))
           -- the lines of a page; without [page.grid], no limit (docs/adr ADR 0047)
           pageLines = maybe maxBound (fromIntegral . gridLines) (stPage style >>= pageGrid)
           -- a note-mode style turns each citation outside a writer's note into a note before S1 numbers the notes (root ADR 0470 I5)
@@ -756,10 +757,6 @@ frameImageDiagnostics files styleFid styleText style =
 isPresent :: Files -> FilePath -> IO Bool
 isPresent files p = (/= Left Missing) <$> filesResolve files p
 
--- | golem fmt does not format style.toml, so its G01003 has no fix (golem-parser ADR 0009).
-noFix :: Diagnostic -> Diagnostic
-noFix d = d {diagFixes = []}
-
 -- | A deferred expression; G02008 is at the inline @sp@ (golem-eval ADR 0003).
 evalDeferred :: DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text
 evalDeferred dv sp (DeferredExpr e) =
@@ -812,6 +809,7 @@ projectEvalContext profile project style assets citeKeys hook table fid sf =
         ctxStyle = style,
         ctxLocalStyles = noLocalStyles,
         ctxFunctions = table,
+        ctxMathEnabled = manifestSyntaxMath (projectManifest project),
         ctxBuiltinImport = Nothing,
         ctxBuiltinTable = Nothing,
         ctxBuiltinSet = Nothing,
@@ -915,12 +913,13 @@ drawingManifest chapters =
       manifestSilencedNotices = Set.empty,
       manifestSilencedInfo = Set.empty,
       manifestRequiredFiles = Nothing,
-      manifestVars = Map.empty
+      manifestVars = Map.empty,
+      manifestSyntaxMath = False
     }
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =
-  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions False Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | How a file of the project is read (docs/adr ADR 0013).
 sourceSettingsOf :: Project -> FileId -> SourceSettings

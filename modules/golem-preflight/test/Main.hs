@@ -6,9 +6,13 @@ import Data.Either (fromLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import FontMetricsSpec qualified
+import FontSubsetSpec (buildSimplePdf)
+import FontSubsetSpec qualified
+import FontTablesSpec (glyphs, sfnt, tablesOf)
 import FontTablesSpec qualified
 import Golem.Length (Sp (..))
-import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), ImageData (..), ImportedPage (..), ObjOf (..), X4Problem (..))
+import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), Font (..), FontProgram (..), ImageData (..), ImportedPage (..), ObjOf (..), X4Problem (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight
 import Golem.Preflight.Rules
@@ -53,7 +57,7 @@ emptyView =
       vwBleed = mm 3,
       vwIntentProfile = Just "intent",
       vwX4 = [],
-      vwPdf = "%PDF-1.6",
+      vwPdf = buildSimplePdf cleanFont [[]],
       vwStyleSpan = styleSpan,
       vwManifestSpan = manifestSpan,
       vwPaints = [],
@@ -62,7 +66,27 @@ emptyView =
       vwPageImages = [],
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
-      vwFrames = []
+      vwFrames = [],
+      vwFontExpectations = []
+    }
+
+cleanFont :: Font
+cleanFont =
+  Font
+    { fontName = "ABCDEF+Clean",
+      fontProgram = TrueTypeProgram (sfnt (tablesOf (glyphs []))),
+      fontVertical = False,
+      fontWidths = [(0, 500)],
+      fontVerticalMetrics = [],
+      fontDefaultVertical = (880, -1000),
+      fontAscent = 800,
+      fontDescent = -200,
+      fontCapHeight = 700,
+      fontStemV = 80,
+      fontBBox = (0, -200, 1000, 800),
+      fontItalicAngle = 0,
+      fontToUnicode = [],
+      fontCidSystemInfo = ("Adobe", "Identity", 0)
     }
 
 withPages :: [PageView] -> View
@@ -126,7 +150,9 @@ tests =
       PlatesSpec.tests,
       PageColourSpec.tests,
       RedlinesSpec.tests,
-      FontTablesSpec.tests
+      FontTablesSpec.tests,
+      FontSubsetSpec.tests,
+      FontMetricsSpec.tests
     ]
 
 -- | G08100 of golem build groups the glyphs of a whole book: in time n log n (security audit 2026-10-24).
@@ -268,7 +294,9 @@ rulesTests =
                 "[page-rgb-paint]\nseverity = \"error\"",
                 "[transparency]\nseverity = \"warning\"",
                 "[redlines]\nseverity = \"error\"",
-                "[font-tables]\nseverity = \"error\""
+                "[font-tables]\nseverity = \"error\"",
+                "[font-subset]\nseverity = \"error\"",
+                "[font-metrics]\nseverity = \"error\""
               ]
           )
           @?= Rules
@@ -313,7 +341,9 @@ rulesTests =
               ruPageRgbPaint = LevelError,
               ruTransparency = LevelWarning,
               ruRedlines = LevelError,
-              ruFontTables = LevelError
+              ruFontTables = LevelError,
+              ruFontSubset = LevelError,
+              ruFontMetrics = LevelError
             },
       testCase "the edges of the numbers: error-below may equal warning-below, a million is the largest count" $ do
         ruResolutionColor (parsed "[image-resolution]\ncolor = { error-below = 300, warning-below = 300 }\n") @?= Tier 300 300

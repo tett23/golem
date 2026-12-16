@@ -32,6 +32,7 @@ module Golem.Typeset.Flow.Types
     adjustedParams,
     kpParams,
     Unit (..),
+    forUnit,
     UnitBox (..),
     BoxInfo (..),
     Frame (..),
@@ -53,6 +54,7 @@ module Golem.Typeset.Flow.Types
     UnitKind (..),
     paraLook,
     paragraphSpace,
+    figureSpace,
     openingIndent,
     codeLook,
     codePadding,
@@ -107,17 +109,20 @@ import Golem.Layout.Table (SetTable (..), TableError (..))
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
+import Golem.Math.Layout (bW)
+import Golem.Math.Syntax (mathExprToTex)
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolveKinsokuSet, resolvedParagraphSpacing)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..))
 import Golem.Typeset.Fonts
+import Golem.Typeset.Math (inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathAltText, mathFontOf)
 
 -- | One line of the flow, with what is needed to draw it.
 data SetLine = SetLine
@@ -333,7 +338,9 @@ data PlacedFigure = PlacedFigure
     pfSplit :: !Int,
     pfPart :: !(Maybe FigurePart),
     -- | a figure on a page of its own that covers it, or a half of one across a spread (root ADR 0509)
-    pfPageFigure :: !(Maybe PageFigure)
+    pfPageFigure :: !(Maybe PageFigure),
+    -- | figure alignment along the lines (root ADR 0641)
+    pfImageAlign :: !(Maybe FigureCaptionAlign)
   }
 
 {- | A figure on a page of its own (root ADR 0509): what it covers, whether
@@ -779,7 +786,9 @@ data Unit = Unit
     -- | Explicit S1 note context of a chapter-note paragraph, when prepared.
     uNoteCitationContext :: Maybe NoteCitationContext,
     -- | The immutable occurrence of the source document in the book.
-    uDocumentIndex :: Int
+    uDocumentIndex :: Int,
+    -- | the set of columns the unit is set in, Nothing for that of the page (root ADR 0717)
+    uColumnSet :: Maybe ColumnSet
   }
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
@@ -943,6 +952,10 @@ data UnitKind
     UIndexEntry !Sp
   | -- | the start (with the set) and the end of the columns of the index
     UColumns !(Maybe ColumnSet)
+  | {- | what follows in another set of columns (root ADR 0717): whether it
+    goes on in the page of a set of one column, and the set
+    -}
+    USetColumns !Bool !ColumnSet
   | -- | a manual control of page breaks (docs/adr ADR 0030)
     UPageControl !PageControl
   | -- | blank lines before what follows (docs/adr ADR 0046)
@@ -974,6 +987,17 @@ paragraphSpace style name countOf dimOf = fromMaybe 0 $ do
   d <- paraStyle style name
   amount <- (SpacingDim <$> dimOf d) <|> (SpacingLines <$> countOf d)
   resolvedParagraphSpacing style d amount
+
+figureSpace :: Style -> Maybe Text -> (Style -> Maybe Int) -> (Style -> Maybe Dim) -> Sp
+figureSpace style written countOf dimOf = fromMaybe 0 $ do
+  let parsed = written >>= parseSpacingText
+      amount = parsed <|> (SpacingDim <$> dimOf style) <|> (SpacingLines <$> countOf style)
+  amt <- amount
+  resolvedParagraphSpacing style (fromMaybe noParaDef (paraStyle style (Just "body"))) amt
+  where
+    parseSpacingText t = case reads (T.unpack t) :: [(Int, String)] of
+      [(k, "")] | k >= 0 -> Just (SpacingLines k)
+      _ -> SpacingDim <$> parseDim t
 
 {- | The indent of a paragraph that starts with an opening bracket
 (docs/adr/0374): with opening-indent = "half", the first-line indent f less
@@ -1123,7 +1147,7 @@ noteCitationEnv fe context env
 
 -- | The composition of a look; citations show their numbers (golem-driver ADR 0007).
 lookEnv :: FlowEnv -> Look -> ComposeEnv
-lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
+lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe)), ceMathPieces = \lk' src expr -> case mathFontOf (feFonts fe) (lkFace lk') of Nothing -> []; Just mf | isDisplayKey src || isPhantomKey src || isNumberKey src -> [(src, bW (inlineMathBox mf src), (0, 0, 0), 10000)] | otherwise -> inlineMathPieces mf expr, ceMathAlt = \src expr -> if isDisplayKey src || isPhantomKey src || isNumberKey src then mathAltText src else mathExprToTex expr}
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the
 mark of the note it is on, followed as an index mark by its span (root
@@ -1192,6 +1216,13 @@ withDocStyle :: Style -> ComposeEnv -> ComposeEnv
 withDocStyle st e = e {ceRestyle = restyle st, ceRubyReading = styledReading st, ceSizeSourceOf = restyleSource st}
 
 -- | The composition of the text of a unit: its look, its document's style and the aki set of its paragraph style.
+
+{- | The flow environment of a unit: the measure of a column of its set of
+columns (root ADR 0717).
+-}
+forUnit :: FlowEnv -> Unit -> FlowEnv
+forUnit fe u = maybe fe (\set -> fe {feMeasure = csMeasure set}) (uColumnSet u)
+
 unitEnv :: FlowEnv -> Unit -> ComposeEnv
 unitEnv fe u = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (unitParaStyle u), ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
   where

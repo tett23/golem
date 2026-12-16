@@ -185,6 +185,7 @@ test-suite golem-driver-pdf-test
     KaomojiAaEmojiSpec
     KunojiSpec
     LatinWordFontSpec
+    MathPdfSpec
     QuoteMarkPdfSpec
     RefNumberPdfSpec
     RunningHeadAkiSpec
@@ -243,6 +244,7 @@ test-suite golem-driver-page-test
     HeadingBoxesSpec
     HeadingLevelsSpec
     KeepBookPartsSpec
+    TableRowsSpec
     KeepOptionsSpec
     LineAdjustmentSpec
     LinkSpec
@@ -305,6 +307,7 @@ test-suite golem-driver-output-test
     GenericFontsSpec
     HtmlSyntaxBuildSpec
     InMemorySpec
+    ColumnSetsSpec
     IndexColumnsSpec
     IndexRangeSpec
     InsideLinksSpec
@@ -347,7 +350,6 @@ test-suite golem-driver-cli-test
     NumberUnitBuildSpec
     PublicationSpec
     PathDrawingSpec
-    PdfProgramSpec
     SecuritySpec
     SettingSpec
     SourcePositionSpec

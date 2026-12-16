@@ -27,6 +27,7 @@ prepareBibliographyNotes style
       FigureBlock figure -> FigureBlock figure {figCaption = map block (figCaption figure)}
       FrameBlock name blocks -> FrameBlock name (map block blocks)
       QuoteBlock blocks -> QuoteBlock (map block blocks)
+      TheoremBlock st hd xs -> TheoremBlock st hd (map inline xs)
       other -> other
     item entry = entry {itemBlocks = map block (itemBlocks entry)}
     inline :: InlineF r -> InlineF r

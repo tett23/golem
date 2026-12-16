@@ -1,6 +1,6 @@
 # ADR 0002: 決定性の規則
 
-Status: superseded [{"by":["docs/golem-pdf/adr/0004-crop-marks-and-bleed.md"],"part":"入力に出力を変える CLI のオプションを加える点"},{"by":["docs/golem-syntax/adr/0003-diagnostic-order.md"],"part":"診断の出力順"},{"by":["docs/adr/0361-epub-byte-determinism.md"],"part":"EPUB の決定性を v2 で扱うこと"},{"by":["docs/adr/0581-use-sofel-for-shaping-and-font-processing.md"],"part":"ネイティブライブラリの HarfBuzz と FreeType の固定と同梱"}]
+Status: superseded [{"by":["docs/golem-pdf/adr/0004-crop-marks-and-bleed.md"],"part":"入力に出力を変える CLI のオプションを加える点"},{"by":["docs/golem-syntax/adr/0003-diagnostic-order.md"],"part":"診断の出力順"},{"by":["docs/adr/0361-epub-byte-determinism.md"],"part":"EPUB の決定性を v2 で扱うこと"},{"by":["docs/adr/0581-use-sofel-for-shaping-and-font-processing.md"],"part":"ネイティブライブラリの HarfBuzz と FreeType の固定と同梱"},{"by":["docs/adr/0683-build-profiler.md"],"kind":"supplement","part":"計測専用の単調時計の参照（成果物から分離）"}]
 
 ## 文脈
 

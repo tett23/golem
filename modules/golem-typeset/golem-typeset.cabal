@@ -50,12 +50,14 @@ library
                     Golem.Typeset.Tcy
                     Golem.Typeset.TextArt
                     Golem.Typeset.TextLayer
+                    Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
   other-modules:    Golem.Typeset.Flow.Frames
                     Golem.Typeset.Flow.Notes
                     Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
                     Golem.Typeset.Structure
+                    Golem.Typeset.Math
                     Golem.Typeset.Pages
   build-depends:
     , JuicyPixels   ==3.3.9
@@ -74,6 +76,7 @@ library
     , golem-layout
     , golem-layout-spec
     , golem-length
+    , golem-math
     , golem-numerals
     , golem-pdf
     , golem-preflight
@@ -98,6 +101,7 @@ test-suite golem-typeset-test
     CcittSpec
     ColourGlyphSpec
     DakutenSpec
+    DrawGlyphSpec
     FigureColorSpec
     FlattenSpec
     HalftoneSpec
@@ -146,6 +150,7 @@ test-suite golem-typeset-test
     , golem-length
     , golem-layout-spec
     , golem-pdf
+    , golem-preflight
     , golem-project
     , golem-syntax
     , golem-typeset

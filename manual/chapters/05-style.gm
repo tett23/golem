@@ -3,6 +3,7 @@
 %% 正規表現スタイルの例（「正規表現スタイル」の節の例） %%
 @style-def paragraph :regex-example based-on=:memo
 @style-def regex :regex-example pattern="[0-9０-９]+" style=:bold
+@import functions/logo.emet { tex }
 
 @label style
 # スタイルの設定
@@ -67,6 +68,7 @@ Golem には、テキストフレームを描いて置く操作がありませ�
 本文は、横組みでは左の段から右の段へ、縦組みでは上の段から下の段へ流れ、最後の段の次は次のページに進みます。
 見出し、図版、表、索引も、段の中に一段の幅で組まれます。
 索引だけは、[code: \[index\]] で版面と異なる段数にできます（「[ref-title index-columns]」、[ref-page index-columns] ページ）。
+原稿の途中で段数を変えるには、[code: @columns] を使います（「[ref-title column-sets]」、[ref-page column-sets] ページ）。
 脚注は、注の印のある段の下に入ります。
 章の終わりでは、後ろの段が空いたまま残ることがあります。
 段組みの版面では、傍注の領域（[code: \[sidenotes\]]）と図版の回り込み（[code: wrap]）は使えず、エラーになります。
@@ -131,6 +133,8 @@ Golem に組み込まれた sofel が字形の配置を計算し、PDF に埋め
 
 コードブロックと [code: \[code: ...\]] は、役割 [code: code] の書体で組みます。
 [code: \[fonts.code\]] がなければ本文の書体で組み、お知らせ G08008 で知らせます（「[ref-title notices]」、[ref-page notices] ページ）。
+PDF に数式を含める場合は、[code: \[fonts.math\]] の [code: latin] に OpenType [code: MATH] テーブルを持つ数式用フォントを指定します（G08800、G08801）。
+数式内の [code: \\text\{...\}] は周囲のテキストと同じ書体で組みます。
 
 書体の組み合わせを補完で見分けるには、フォントの役割に [code: display-name = "本文明朝と約物"] のように表示名を付けます。
 [code: style.toml] で [code: font] の値を書くと、候補に表示名が添えられ、選んだ役割名が挿入されます。
@@ -344,7 +348,7 @@ InDesign の段落スタイルと文字スタイルに当たり、ほかのス�
 - 文字の送りの四つのキーと、OpenType の機能の [code: features] も書けます。
 - [code: based-on]：引き継ぐ段落スタイルです。省くと [code: body] を引き継ぎます。
 
-はじめから定義されている段落スタイルは、[code: body]（本文）、[code: verse]（韻文）、[code: caption]（図のキャプション）、[code: sidenote]（傍注の本文）、[code: table]（表のセル）、[code: code]（コードブロック）の六つです。
+はじめから定義されている段落スタイルは、[code: body]（本文）、[code: verse]（韻文）、[code: caption]（図のキャプション）、[code: sidenote]（傍注の本文）、[code: table]（表のセル）、[code: code]（コードブロック）、[code: display-math]（ディスプレイ数式）の七つです。
 段落スタイルを付けない段落は [code: body] で組みます。
 
 [code: caption]、[code: sidenote]、[code: table] は、[code: body] の字下げを引き継ぎません。
@@ -367,7 +371,10 @@ PDF の格子モードでは、表の行がセルの全体を収める最も少�
 背景か枠のあるコードブロックの直後の行に、背景に届くルビか圏点があれば、そのあいだに空きの行を一行入れて、読みと圏点が網に重ならないようにします。
 原稿で [code: @style code] とは書けず、コードは [code: ```] か [code: @listing] で書きます（「[ref-title code-blocks]」、[ref-page code-blocks] ページ）。
 
-[code: rule-before] と [code: rule-after] には、脚注の区切り線と同じ形の表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
+[code: display-math] も [code: body] を引き継がず、書けるキーは [code: space-before]、[code: space-after]、[code: space-between]、[code: align]（[code: "left"]、[code: "center"]、[code: "right"]）、[code: size] の五つだけです（G08804）。
+既定の揃えは [code: "center"] です。
+
+[code: rule-before] と [code: rule-after] には、脚注の区切り線と同じキーの表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
 InDesign の段落境界線に当たり、節の区切りの罫線に使います。
 
 ```toml
@@ -393,6 +400,11 @@ PDF でも HTML と EPUB でも同じです。
 weight = "0.3pt"
 space-before = "2mm"
 ```
+
+この例のように [code: space-before] と [code: space-after] の片方だけを書くと、書かなかったほうも同じ値になります。
+段落と罫線のあいだが 2mm 空くのに加えて、罫線の外側にも 2mm 以上（格子への配置では、行の格子にそろうまで）の空きができます。
+罫線の外側に空きを取らないときは、[code: space-after = 0] のように [code: 0] を書きます。
+この扱いは脚注の区切り線とは違い、脚注の区切り線では書かなかったほうが 0 になります。
 
 罫線を持つ段落は、罫線とともに一つの段に置き、ページの境で分けません。
 一つの段に入らないほど長い段落だけは、前と後の罫線を省いて分けて組み、お知らせ（G07046）を出します。
@@ -1634,6 +1646,52 @@ font = "latin"
 字下げが大きすぎて、項目の行に一字も入らなくなると、エラー（G07117）になります。
 HTML では、[code: toc-1] などの [code: font] だけを目次の項目に使います。
 
+@label column-sets
+## 原稿の途中で段組みを切り替える
+
+論文では、題と要旨を一段で組み、その下から本文を二段で組むことがよくあります。[index reading=だんぐみ sub=切り替え sub-reading=きりかえ: 段組み]
+このような体裁は、[code: style.toml] に名前を付けた段組みを書き、原稿の [code: @columns] で切り替えて組みます。
+
+```toml
+[page.grid]
+characters = 50
+columns = 1
+
+[column-sets.body]
+columns = 2
+column-gap = "2zw"
+```
+
+- [code: columns]：段数です。1 以上の整数で、必ず書きます。
+- [code: column-gap]：段と段のあいだの最小の空きです。書かなければ、[code: \[page.grid\]] の [code: column-gap] を使います。
+
+段の幅は、版面の幅に収まる最大の字数で決まります。
+段と段のあいだの空きは、最初の段の行頭と最後の段の行末が版面の両端にそろうように広がります。
+上の例では、50 字の版面が、24 字の段二つと 2 字分の空きに分かれます。
+段の幅が本文の文字の 8 字分に満たないと、エラーになります。
+
+原稿では、段組みを切り替える位置に [code: @columns 名前] を書きます。
+
+```
+# 論文の題
+
+要旨の段落。
+
+@columns body
+
+## はじめに
+
+本文の段落。
+```
+
+[code: @columns body] の後の内容は、[code: body] の段組みで組まれ、次の [code: @columns] まで続きます。
+名前を書かない [code: @columns] は、[code: \[page.grid\]] の段組みに戻します。
+一段から切り替えるときは、そのページの残りの行を段に分けるので、題と要旨の下から本文の段が始まります。
+縦組みでは、題と要旨の左から、上下の段に分かれます。
+二段以上から切り替えるときは、次のページから新しい段組みになります。
+[code: \[column-sets\]] にない名前を書くと、エラーになり、その [code: @columns] は無視されます。
+HTML と EPUB は、段組みにしません。
+
 @label index-columns
 ## 索引の段組み
 
@@ -1661,7 +1719,7 @@ column-gap = "2zw"
 [code: @page-lines -N] で減らしたページでは、索引の段は脚注の区切りの前で終わります。
 残りの行がなければ、次のページの最初から索引を組みます。
 二段以上の版面では、次のページの最初から索引を組みます。
-索引の後の内容は、次のページから版面の段組みに戻ります。
+索引の後の内容は、次のページから版面の段組み（[code: @columns] で切り替えた後なら、[code: @index] の前の段組み）に戻ります。
 HTML と EPUB は、索引を段組みにしません。
 このマニュアルの索引は、二段で組んでいます。
 
@@ -1744,7 +1802,7 @@ JLReq は、日本語の組版の規格 JIS X 4051 [cite jisx4051] と、組版�
 - [code: kinsoku-set]：禁則に足し引きする字の集合の名前です。書籍ごとに行頭に置きたくない記号を足したり、一部の段落だけで禁則を緩めたりするときに使います。
 - [code: hanging-punctuation]：[code: true] にすると、行末の句読点を版面の外に出すことを許します（ぶら下げ組[index reading=ぶらさげぐみ: ぶら下げ組]）。このマニュアルはぶら下げ組で組んでいます。背景か枠で囲んだ段落では、句読点をぶら下げません。
 - [code: nested-kagi]：[code: "short"] にすると、PDF で、かぎ括弧の中のかぎ括弧（[code: 「彼は『海』と言った」] の [code: 『』]）を、画の短い字形（小かぎ[index reading=こかぎ: 小かぎ]）で組みます。既定の [code: "normal"] では、すべてのかぎ括弧をフォントの既定の字形で組みます。小かぎを持つのは、名前に Pr6N などを含む Adobe-Japan1 の OpenType のフォントです。小かぎを持たないフォントでは、普通の字形で組み、かぎ括弧の一つずつに警告（G08138）を出します。HTML、EPUB、プレーンテキストのかぎ括弧は変わりません。
-- [code: tolerance]、[code: pretolerance]、[code: emergency-stretch]：欧文の段落を行に分けるときの、語間の伸び縮みの許容度です。既定値は TeX と同じ 200、100、0 です。どうしても行に分けられないときは、行が版面からはみ出します。はみ出した行は、[code: golem build] が警告（G07105）で、[code: golem preflight] が警告（G07105 と G09013）で知らせます。
+- [code: tolerance]、[code: pretolerance]、[code: emergency-stretch]：欧文の段落を行に分けるときの、語間の伸び縮みの許容度です。既定値は [tex] と同じ 200、100、0 です。どうしても行に分けられないときは、行が版面からはみ出します。はみ出した行は、[code: golem build] が警告（G07105）で、[code: golem preflight] が警告（G07105 と G09013）で知らせます。
 
 書籍ごとに禁則を足し引きするときは、[code: \[kinsoku-sets.名前\]] に集合を定義し、[code: \[composition\]] の [code: kinsoku-set] で選びます（キーは付録C）。
 
@@ -1765,7 +1823,7 @@ kinsoku-set = "none"
 
 段落は、一行ずつ先頭から分けるのではなく、段落の全体を見て、語間や字間の伸び縮みが全体として最も少なくなる位置で行に分けます。
 InDesign の段落コンポーザーに近い考え方です。
-この分け方は Knuth-Plass の方式で [cite knuth-plass]、TeX も同じ方式で行を分けます。
+この分け方は Knuth-Plass の方式で [cite knuth-plass]、[tex] も同じ方式で行を分けます。
 
 ルビの配置は [code: \[composition.ruby\]] で変えます（ルビの書き方は「[ref-title ruby]」、[ref-page ruby] ページ）。
 

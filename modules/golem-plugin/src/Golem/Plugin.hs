@@ -630,6 +630,8 @@ blockKind (Block _ lbl _ body)
       HidePage {} -> Right ()
       -- a picture drawn with characters (root ADR 0602)
       TextArtBlock _ -> Right ()
+      MathBlock _ -> Right ()
+      TheoremBlock {} -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
@@ -827,6 +829,7 @@ inlineSpans = \case
   HideInline s _ -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
   Boxed s _ xs -> s : concatMap inlineSpans xs
+  MathInline s _ _ -> [s]
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs
@@ -870,6 +873,7 @@ blockInlines b = case blockBody b of
   Heading _ _ is -> is
   DefList gs -> concat (concatMap dgTerms gs)
   TableBlock t -> concat (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t))
+  TheoremBlock _ _ is -> is
   _ -> []
 
 documentSpans :: Document -> [SrcSpan]

@@ -137,11 +137,11 @@ noticeCodes =
       "G03100", -- a zero indent of caption or sidenote (golem-driver ADR 0043)
       "G03120", -- no paragraph-separator in [source] (docs/adr/0193)
       "G03134", -- golem new kept an existing .gitignore (docs/adr/0273)
-      "G03333", -- golem migrate leaves a @table-style of a table with @style (root ADR 0657)
       "G04007", -- @number equal to the automatic number
       "G04008", -- page breaks at the very end of the book
       "G04009", -- @blank-line at the very end of the book (docs/adr ADR 0046)
       "G04011", -- @blank-line of as many lines as a page or more (docs/adr ADR 0047)
+      "G05101", -- a line of a paragraph that starts with a number and a period (root ADR 0647)
       "G07030", -- a line of a code block wrapped (golem-driver ADR 0017)
       "G07039", -- a figure fitted to the column (golem-driver ADR 0034)
       "G07045", -- kenten with ruby, not drawn in the PDF (golem-driver ADR 0019)
@@ -158,8 +158,10 @@ noticeCodes =
       "G07153", -- possible moiré in a halftoned figure (root ADR 0574)
       "G07168", -- the screen PDF shows the alternate colors of the plates (root ADR 0660)
       "G07170", -- the box of a heading past the area of its grid lines (root ADR 0720)
+      "G07171", -- a table broken where no break keeps keep-first-rows and keep-last-rows (root ADR 0646)
       "G08008", -- code in the body role without [fonts.code] (golem-driver ADR 0017)
       "G08139", -- a cluster with U+FE0E drawn in colour, its font without the text glyph (root ADR 0638)
+      "G08803", -- inline math taller or deeper than the line pitch (root ADR 0640)
       "E02109" -- a binding of where of .emet that nothing uses (docs/adr/0160)
     ]
 
@@ -222,7 +224,7 @@ profileDependentCodes =
 
 {- | The codes of golem preflight whose severity the preflight rules decide:
 G09002 to G09021 but G09005, retired (golem-pdf ADR 0008), G09107 to
-G09109 (root ADR 0644), G09112 of the tables of the fonts (root ADR 0676),
+G09109 (root ADR 0644), G09112, G09113, and G09114 of font integrity (root ADR 0676),
 and G09115 and G09116 of the redlines (root ADR 0678)
 (golem-cli ADR 0006). They are neither notices nor profile-dependent, and
 docs/diagnostics/ must agree with them (a golem-driver test).
@@ -230,7 +232,7 @@ docs/diagnostics/ must agree with them (a golem-driver test).
 preflightCodes :: [DiagnosticCode]
 preflightCodes =
   [DiagnosticCode (T.pack ("G090" <> pad n)) | n <- [2 .. 21 :: Int], n /= 5]
-    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09115", "G09116"]
+    <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116"]
   where
     pad n = (if n < 10 then "0" else "") <> show n
 

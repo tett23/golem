@@ -76,6 +76,8 @@ unwritableText = concatMap blockDiags . docBlocks
       Separator _ -> []
       FrameBlock _ bs -> concatMap blockDiags bs
       QuoteBlock bs -> concatMap blockDiags bs
+      MathBlock _ -> []
+      TheoremBlock _ _ is -> inlines is
       PathBlock _ -> []
       MasterBlock _ -> []
       HideBlock {} -> []
@@ -124,6 +126,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Resolved _ _ _ xs -> inlines xs
       Distribute _ _ xs -> inlines xs
       Boxed _ _ xs -> inlines xs
+      MathInline {} -> []
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.
@@ -146,6 +149,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       FigureBlock f -> concatMap blockChecks (figCaption f)
       FrameBlock _ bs -> concatMap blockChecks bs
       QuoteBlock bs -> concatMap blockChecks bs
+      TheoremBlock _ _ xs -> inlines xs
       _ -> []
 
     inlines :: [InlineF r] -> [Diagnostic]

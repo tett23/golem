@@ -21,7 +21,7 @@ import Control.Monad (join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight)
-import Data.List (mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
+import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -50,6 +50,7 @@ import Golem.Layout.Wrap (Exclusion (..), lineTake)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Math.Layout (bW)
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
@@ -66,6 +67,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
+import Golem.Typeset.Math (displayMathKey, inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathFontOf, mathMetricsEm, numberKey, phantomKey)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
@@ -80,7 +82,7 @@ layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
 -- | The print layout guards the original screen input before decoding PNG.
 layoutPrintPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPrintPdf inp geom fonts = (>>= numberPages) <$> settlePagesWith True inp geom fonts
+layoutPrintPdf inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWith True inp geom fonts
 
 {- | A layout whose pages are settled, before its notes are numbered per
 page (docs/adr/0383): the input of the layout, with the code styles in it
@@ -106,7 +108,14 @@ settlePagesWith printed inp1 geom fonts =
 settlePagesOf :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
 settlePagesOf printed inp0 geom fonts =
   let inp = codeInput inp0
-   in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
+      mathErrors
+        | not (bookHasMath (piBook inp)) = []
+        | ds@(_ : _) <- mathFontDiagnostics (piStyleFile inp) (piStyle inp) (piBook inp) = ds
+        | isJust (lfFontOf fonts 0),
+          isNothing (mathFontOf fonts (bodyRole (piStyle inp))) =
+            [diagnostic "G08801" Error (mkSpan (piStyleFile inp) 0 0) "[fonts.math] のフォントに OpenType MATH テーブルがありません"]
+        | otherwise = []
+   in case mathErrors <> sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do
           sources <- loadFigureSources inp
@@ -174,7 +183,10 @@ and the text frames placed, and the layout finished. The pages, the lines
 and their widths are those of the settled layout.
 -}
 numberPages :: Settled -> Either [Diagnostic] PdfLayout
-numberPages (Settled inp geom built0 pages) =
+numberPages = numberPagesWith False
+
+numberPagesWith :: Bool -> Settled -> Either [Diagnostic] PdfLayout
+numberPagesWith printed (Settled inp geom built0 pages) =
   -- sidenotes are placed once, on the settled pages (golem-driver ADR 0006)
   -- in the size of the document of each sidenote (docs/adr ADR 0014)
   let -- the lines towards and away from the spine on their pages (docs/adr/0189)
@@ -202,8 +214,10 @@ numberPages (Settled inp geom built0 pages) =
    in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
         [] ->
           let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bHeadingBoxes built) (bDestAnchors built) tocNumbers Map.empty (bFigureDigests built0)
+              bleed = if printed then maybe 0 pageBleed (stPage (piStyle inp)) else 0
+              origin = P.frameOrigin (piMarks inp) bleed (pgPageSize geom)
               -- the text frames, once, on the settled pages (root ADR 0438)
-              (frameErrors0, frameWarnings, frames) = layoutFrames inp geom (bFrameImages built0) layout0
+              (frameErrors0, frameWarnings, frames) = layoutFrames origin inp geom (bFrameImages built0) layout0
               frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
            in -- the text of linked frames may go on after the last page (root ADR 0674)
               if null frameErrors then Right layout0 {plFrames = frames, plPages = pages <> continuationPages pages frames, plNotices = plNotices layout0 <> frameWarnings} else Left (frameErrors <> bCaptionWarnings built)
@@ -250,6 +264,7 @@ separatorHoldErrors built pages =
       UBreak _ -> groups [] rest
       USection _ _ -> groups [] rest
       UColumns _ -> groups [] rest
+      USetColumns {} -> groups [] rest
       UGap _ -> groups pending rest
       UBlank _ -> groups pending rest
       UKeepNext _ -> groups pending rest
@@ -267,7 +282,7 @@ separatorSpans built = Set.fromList [uSpan u | (_, u) <- bUnits built, USeparato
 paginateBuilt :: PdfInput -> PageGeometry -> Int -> Built -> Either [Diagnostic] [PageOutAt Sp]
 paginateBuilt inp geom capacity built
   | free = either (Left . pure . physicalError) Right (fromMaybe (paginatePhysical settings (bRetainedFlow built)) (bFreePages built))
-  | otherwise = Right (map normalize (paginateHardPrefixes (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
+  | otherwise = Right (map normalize (paginateHardPrefixes (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
   where
     pitch = pgLinePitch geom
     face = pgFontSize geom
@@ -318,7 +333,7 @@ hardPrefixes built =
 -- | Resolve the same physical geometry for a causal trial and final pagination.
 physicalSettings :: PdfInput -> PageGeometry -> Int -> Built -> PhysicalSettings
 physicalSettings inp geom capacity built =
-  PhysicalSettings pitch face height (fromIntegral (max 0 (adjustLimit geom - 1)) * pitch + face) (fromIntegral (pgNoteSeparator geom) * pitch) (fmap (\n -> fromIntegral n * pitch) (pageColumnSet (piStyle inp) geom)) (bLinePitches built) (Map.map slSize (bLines built)) (bBoxPadding built) (bWrappedBefore built) headingBounds Nothing (separatorSpans built) (avoidAcross inp geom built) (hardPrefixes built)
+  PhysicalSettings pitch face height (fromIntegral (max 0 (adjustLimit geom - 1)) * pitch + face) (fromIntegral (pgNoteSeparator geom) * pitch) (fmap (\n -> fromIntegral n * pitch) (pageColumnSet (piStyle inp) geom)) (bLinePitches built) (Map.map slSize (bLines built)) (bBoxPadding built) (bWrappedBefore built) headingBounds Nothing (separatorSpans built) (avoidAcross inp geom built) (hardPrefixes built) (pageBreaking (piStyle inp))
   where
     pitch = pgLinePitch geom
     face = pgFontSize geom
@@ -369,6 +384,10 @@ heldNeedNotices units =
   | (_, u@Unit {uKind = UHeldNeedLines before k columnLines}) <- units
   ]
 
+-- | How the pages are broken, from style.toml (root ADR 0646).
+pageBreaking :: Style -> PageBreaking
+pageBreaking style = PageBreaking (stTableKeepFirstRows style) (stTableKeepLastRows style)
+
 unmetWarnings :: Sp -> Bool -> (SrcSpan -> Bool) -> Map Int (SrcSpan, Text) -> (Int -> Maybe (SrcSpan, Text)) -> (SrcSpan -> Text) -> [PageOutAt Sp] -> [Diagnostic]
 unmetWarnings pagePitch free held names paraOf styleAt pages =
   [ d
@@ -411,6 +430,8 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
       -- G07111, G07112, G07113: the keep options not met (docs/adr/0261)
       UnmetKeepNext sp -> [diagnostic "G07111" Warning sp ("段落スタイル " <> styleAt sp <> " の keep-with-next を守れませんでした")]
       UnplaceableFootnote {} -> []
+      -- G07171: no break of the table keeps keep-first-rows and keep-last-rows body rows on its sides (root ADR 0646)
+      UnkeptTableRows i -> [notice "G07171" sp "表の分け目の両側に keep-first-rows と keep-last-rows の本体の行を置けないため、通常の位置で分けました" | Just (sp, _) <- [paraOf i]]
       SplitKept i -> [notice "G07112" sp ("段落スタイル " <> name <> " の段落が段に入らないので、keep-all-lines を外して分けました") | Just (sp, name) <- [paraOf i]]
       ShortPart part i asked placed ->
         [ notice "G07113" sp ("段の行が足りないので、段落の" <> (if part == FirstPart then "最初" else "最後") <> "の部分を " <> T.pack (show placed) <> " 行にしました（keep-" <> (if part == FirstPart then "first" else "last") <> "-lines = " <> T.pack (show asked) <> "）")
@@ -514,9 +535,9 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
           -- a text frame takes no room in the flow: the blocks around it are set as without it (root ADR 0438 I3)
           bs = withoutFrames bs0
           start =
-            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | Just st <- [Map.lookup k sections]]
+            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing | Just st <- [Map.lookup k sections]]
               -- a file starts with the master frame of the manifest; @master of another file does not reach it (root ADR 0530)
-              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | Just linesOf <- [masterLinesOf]]
+              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing | Just linesOf <- [masterLinesOf]]
        in map (\u -> u {uDocumentIndex = k}) . (start <>) <$> blocks style [] True n bs
     {- the documents of a chapter of the manifest; at the end of the chapter,
     before the breaks that end its last file, its notes when they are set
@@ -551,11 +572,11 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
               bodyStyle = stNotesBodyStyle style
               look = noteBodyLook style geom
               source = noteBodySource style
-           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex
+           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex Nothing
                 -- the first paragraph after the mark, the others without one and without space between (docs/adr/0263)
                 : concat
-                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k
-                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
+                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k Nothing
+                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k Nothing | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
                   | (k, nsp, n, para0 : rest) <- ns
                   ]
           where
@@ -659,7 +680,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       Just (Block _ _ _ a)
         | g <- gapLines style ctx spaced a b,
           g > 0 ->
-            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0]
+            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing]
       _ -> []
     {- the grid lines between two blocks (docs/adr/0189): only the blank
     lines across them; none before a forced break or a control of page
@@ -680,10 +701,28 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       (_, HidePage {}) -> 0
       -- the styles without a name are named by now ('anonymousInput', root ADR 0467)
       (Paragraph s1 _, Paragraph s2 _) | s1 == s2 -> paragraphSpace style (styleRefNameOf s2) psSpaceBetween psSpaceBetweenDim
-      _ -> max (spaceOf psSpaceAfter psSpaceAfterDim a) (spaceOf psSpaceBefore psSpaceBeforeDim b)
+      (TheoremBlock s1 _ _, TheoremBlock s2 _ _) | s1 == s2 -> paragraphSpace style (Just (styleRefName s2)) psSpaceBetween psSpaceBetweenDim
+      _ -> max (spaceOf True a) (spaceOf False b)
       where
-        spaceOf key dimKey = \case
-          Paragraph st _ | spaced, null ctx -> paragraphSpace style (styleRefNameOf st) key dimKey
+        spaceOf isAfter = \case
+          Paragraph st _
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then paragraphSpace style (styleRefNameOf st) psSpaceAfter psSpaceAfterDim
+                  else paragraphSpace style (styleRefNameOf st) psSpaceBefore psSpaceBeforeDim
+          TheoremBlock st _ _
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then paragraphSpace style (Just (styleRefName st)) psSpaceAfter psSpaceAfterDim
+                  else paragraphSpace style (Just (styleRefName st)) psSpaceBefore psSpaceBeforeDim
+          FigureBlock fig
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then figureSpace style (fpSpaceAfter (figPlacement fig)) stFigureSpaceAfter stFigureSpaceAfterDim
+                  else figureSpace style (fpSpaceBefore (figPlacement fig)) stFigureSpaceBefore stFigureSpaceBeforeDim
           _ -> 0
     -- the block before, past the controls of page breaks (docs/adr ADR 0030)
     before prev b = case blockBody b of
@@ -694,29 +733,35 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
     blockUnits style ctx n (Block sp lbl blang body) =
-      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0
+      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing
           -- the body role at the size of the grid (golem-cli ADR 0008)
           plainUnit kind l is = unit kind l is (bodyLook style fs) SourceGrid
+          setParagraph st is =
+            let (face, ind) = paraLook style geom st
+                keeps = (paraStyle style st >>= psLineBreaks) == Just KeepLines
+                parts = if keeps then splitBreaks is else [is]
+                -- a paragraph in a list has no rules (golem-driver ADR 0027)
+                (rb, ra) = if null ctx then paraRules style st else (Nothing, Nothing)
+                rulesOf i = (if i == 0 then rb else Nothing, if i == length parts - 1 then ra else Nothing)
+                -- the verse lines of a paragraph without rules are one stanza (docs/adr/0180)
+                stanzaOf i = if keeps && (rb, ra) == (Nothing, Nothing) then Just i else Nothing
+                -- each part starts as a paragraph, with the indent of an opening bracket (docs/adr/0374)
+                indentOf = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind
+                us = [(unit (UPara (if null ctx then indentOf part else noIndent)) (if i == 0 then lbl else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uRules = rulesOf i, uStanza = stanzaOf i} | (i, part) <- zip [0 :: Int ..] parts]
+             in -- the lines of the paragraph are one P (docs/adr ADR 0183)
+                if length parts > 1 then (n + 1, inFrame (frame n FPara) us) else (n, us)
        in case body of
             -- a style that keeps its lines: a unit for each line, each indented as a
             -- paragraph (docs/adr ADR 0005, 0006); otherwise the line breaks are
             -- hard breaks inside one unit, and only its first line has the
             -- first-line indent (docs/adr ADR 0016)
-            Paragraph ref is ->
-              let st = styleRefNameOf ref
-                  (face, ind) = paraLook style geom st
-                  keeps = (paraStyle style st >>= psLineBreaks) == Just KeepLines
-                  parts = if keeps then splitBreaks is else [is]
-                  -- a paragraph in a list has no rules (golem-driver ADR 0027)
-                  (rb, ra) = if null ctx then paraRules style st else (Nothing, Nothing)
-                  rulesOf i = (if i == 0 then rb else Nothing, if i == length parts - 1 then ra else Nothing)
-                  -- the verse lines of a paragraph without rules are one stanza (docs/adr/0180)
-                  stanzaOf i = if keeps && (rb, ra) == (Nothing, Nothing) then Just i else Nothing
-                  -- each part starts as a paragraph, with the indent of an opening bracket (docs/adr/0374)
-                  indentOf = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind
-                  us = [(unit (UPara (if null ctx then indentOf part else noIndent)) (if i == 0 then lbl else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uRules = rulesOf i, uStanza = stanzaOf i} | (i, part) <- zip [0 :: Int ..] parts]
-               in -- the lines of the paragraph are one P (docs/adr ADR 0183)
-                  if length parts > 1 then (n + 1, inFrame (frame n FPara) us) else (n, us)
+            Paragraph ref is -> setParagraph (styleRefNameOf ref) is
+            TheoremBlock ref (TheoremHead name num qed) is ->
+              let nameStyle = Map.findWithDefault "theorem-name" (styleRefName ref) (bookTheoremNameStyles book)
+                  headText = name <> maybe "" (" " <>) num
+                  headInlines = [CharStyle sp nameStyle [Text sp headText], Text sp "\x3000"]
+                  qedInlines = if qed then [Fill sp, CharStyle sp "no-break" [Text sp "\x3000\x25A1"]] else []
+               in setParagraph (Just (styleRefName ref)) (headInlines <> is <> qedInlines)
             Heading l attrs is ->
               let num = Map.lookup sp (bookHeadings book) >>= hiNumberText
                   -- the number is at the heading (golem-cli ADR 0008)
@@ -750,7 +795,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                         (face, ind) = paraLook style geom st
                      in (unit (UTocEntry (teLevel e) (teSpan e) ind 0) Nothing (bookNumberedTitle book (Just (teLevel e)) lang (teSpan e) (teNumber e) (teTitle e)) face {lkLink = Just (LinkTo (DestHeading (teSpan e)))} SourceGrid) {uParaStyle = st, uRules = paraRules style st}
                   spaceOf key dimKey st = paragraphSpace style st key dimKey
-                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | g > 0]
+                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing | g > 0]
                   -- the spaces before the first entry, between the entries and after the last (docs/adr/0264)
                   between a b
                     | styleOf' a == styleOf' b = spaceOf psSpaceBetween psSpaceBetweenDim (styleOf' b)
@@ -814,6 +859,30 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
+            MathBlock (MathBlockBody _ env rows) ->
+              let rowTagText r = case mathRowTag r of
+                    Nothing -> ""
+                    Just t -> if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                  numbers = map rowTagText rows
+                  widest = case [x | x <- numbers, not (T.null x)] of
+                    [] -> ""
+                    xs -> snd (maximum [(T.length x, x) | x <- xs])
+                  (face, _) = paraLook style geom (Just "display-math")
+                  align = psAlign =<< paraStyle style (Just "display-math")
+                  rowUnit i r =
+                    let number = rowTagText r
+                        mathBox k = MathInline sp k (MathAtom "")
+                        numbered = [mathBox (numberKey widest number) | not (T.null widest)]
+                        inlines = case align of
+                          Just ParaLeft -> [mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                          Just ParaRight -> [Fill sp, mathBox (displayMathKey i env rows)] <> numbered
+                          _ -> [mathBox (phantomKey widest) | not (T.null widest)] <> [Fill sp, mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                        rowLbl = case (if i == 0 then lbl else Nothing, mathRowLabel r) of
+                          (Just o, Just t) -> Just (o <> "\x1f" <> t)
+                          (o, t) -> t <|> o
+                     in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math"}
+                  keep = plainUnit (UKeepNext 1) Nothing []
+               in (n, intercalate [keep] [[rowUnit i r] | (i, r) <- zip [0 ..] rows])
     {- the items of the list numbered n: their units are inside it, the first
     unit of an item that starts with a paragraph carries the marker -}
     list style ctx n items =
@@ -930,7 +999,7 @@ flowEnv inp geom fonts assumed = fe
 M of each list; a unit in lists is indented by them (golem-driver ADR 0013).
 -}
 flowUnits :: FlowEnv -> ([(Int, Unit)], Map Int Sp)
-flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | (i, u) <- zip [0 :: Int ..] rawUnits], widths)
+flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | (i, u) <- zip [0 :: Int ..] (withColumnSets style geom rawUnits)], widths)
   where
     -- Split off the initial grapheme without losing its inline wrappers.
     withDrop u = case (uKind u, unitDropLines u, splitInitialText (uInlines u)) of
@@ -965,7 +1034,7 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
     markPage sp = Map.lookup sp (asMarks (feAssumed fe)) <|> (if Map.null (asMarks (feAssumed fe)) then Just (plainLabel 1) else Nothing)
     -- the lines of the master frames, when a page of the book may have one (root ADR 0530)
     masterLines = if usesMasterFrames inp then Just (\fid selected -> masterFrameLines inp geom (bodyFrameOf inp (fid, selected))) else Nothing
-    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSet style geom) (docStyle inp) markPage (piBibliography inp) (Map.map secStart (bookSections inp)) masterLines
+    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSetAny style geom) (docStyle inp) markPage (piBibliography inp) (Map.map secStart (bookSections inp)) masterLines
     widths = listWidths (unitEnv fe) (pgFontSize geom) (lsGap (stLists style)) rawUnits
     withListIndent u
       | null (uLists u) = u
@@ -974,6 +1043,41 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
           UTerm _ -> u {uKind = UTerm (Indent (listsOuter widths u) 0 0 ParaLeftJustified)}
           UCode _ code -> u {uKind = UCode (listsOuter widths u) code}
           _ -> u
+
+{- | The units in the sets of columns of @@columns (root ADR 0717). A
+@@columns to a set equal to the one the units before it are in, or to a
+set [column-sets] does not have, is dropped; another one starts its set,
+on the same page when the set before it has one column. The index of
+[index] columns as many as those of its set is set in that set, its
+entries paragraphs of its measure; otherwise in its own columns, after
+which the set before it goes on. A unit of a set other than that of the
+page carries it.
+-}
+withColumnSets :: Style -> PageGeometry -> [Unit] -> [Unit]
+withColumnSets style geom = go page
+  where
+    page = pageColumnSet style geom
+    tagged cur u = u {uColumnSet = if cur == page then Nothing else Just cur}
+    same a b = (csColumns a, csMeasure a, csGap a) == (csColumns b, csMeasure b, csGap b)
+    endOfIndex u = case uKind u of
+      UColumns Nothing -> True
+      _ -> False
+    go _ [] = []
+    go cur (u : us) = case uKind u of
+      UPageControl (ColumnSwitch name) -> case namedColumnSet style geom name of
+        Just set | not (same cur set) -> u {uKind = USetColumns (csColumns cur == 1) set} : go set us
+        _ -> go cur us
+      UColumns (Just set)
+        | csColumns set == csColumns cur ->
+            let (entries, rest) = break endOfIndex us
+                asParagraph e = case uKind e of
+                  UIndexEntry _ -> tagged cur e {uKind = UPara noIndent}
+                  _ -> tagged cur e
+             in map asParagraph entries <> go cur (drop 1 rest)
+        | otherwise ->
+            let (entries, rest) = break endOfIndex us
+             in u : entries <> take 1 rest <> go cur (drop 1 rest)
+      _ -> tagged cur u : go cur us
 
 {- | The box of the keys of a box of a paragraph style (docs/adr/0271)
 or a heading (root ADR 0720) at a size, from the indent to the end indent:
@@ -996,7 +1100,37 @@ fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let fe = flowEnv inp geom fonts emptyAssumed
       units = fst (flowUnits fe)
-   in fitWarnings fe units <> fillDistributeWarnings fe units
+   in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
+
+-- | Diagnostics for math overflow (G08802) and tall/deep inline math (G08803) (root ADR 0640).
+mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+mathLayoutDiagnostics fe = concatMap perUnit
+  where
+    pitch = pgLinePitch (feGeom fe)
+    perUnit (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of
+      Nothing -> []
+      Just mf ->
+        let measure = feMeasure (forUnit fe u)
+            size = lkSize (uLook u)
+         in concatMap (perInline mf measure size) (uInlines u)
+    perInline mf measure size = \case
+      MathInline sp src expr
+        | isDisplayKey src ->
+            [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+            | L.zwToSp size (bW (inlineMathBox mf src)) > measure
+            ]
+        | not (isPhantomKey src || isNumberKey src) ->
+            let pieces = inlineMathPieces mf expr
+                over =
+                  [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+                  | any (\(_, w, _, _) -> L.zwToSp size w > measure) pieces
+                  ]
+                tall =
+                  [ notice "G08803" sp "インライン数式の高さまたは深さが大きいため行送りに収まりません"
+                  | any (\(k, _, _, _) -> let (_, h, d) = mathMetricsEm (inlineMathBox mf k) in L.zwToSp size (h + d) > pitch) pieces
+                  ]
+             in over <> tall
+      _ -> []
 
 -- | The label of a unit, on its first line.
 unitLabel :: Unit -> [Text]
@@ -1281,12 +1415,15 @@ numberOther fe cu nb (i, u)
       USection k start -> nb {nuFlow = nuFlow nb <> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
       UPageControl c ->
         let control = case c of
-              NoBreak -> FNoBreak (uSpan u)
-              NoBreakLines k -> FNoBreakLines (uSpan u) (fromInteger (min (toInteger k) (toInteger (maxBound :: Int))))
-              NeedLines k -> FNeedLines (uSpan u) k
-              AdjustLines k -> FAdjustLines (uSpan u) k
-         in nb {nuFlow = nuFlow nb <> [control]}
+              NoBreak -> [FNoBreak (uSpan u)]
+              NoBreakLines k -> [FNoBreakLines (uSpan u) (fromInteger (min (toInteger k) (toInteger (maxBound :: Int))))]
+              NeedLines k -> [FNeedLines (uSpan u) k]
+              AdjustLines k -> [FAdjustLines (uSpan u) k]
+              -- made USetColumns by flowUnits, or nothing (root ADR 0717)
+              ColumnSwitch _ -> []
+         in nb {nuFlow = nuFlow nb <> control}
       UColumns set -> nb {nuFlow = nuFlow nb <> [maybe FRestoreColumns (FSwitchColumns . fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe))) set]}
+      USetColumns same set -> nb {nuFlow = nuFlow nb <> [FSetColumns same (fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe)) set)]}
       UBlank k -> nb {nuFlow = nuFlow nb <> [FBlank (uSpan u) (fromIntegral k)]}
       UKeepNext k -> nb {nuFlow = nuFlow nb <> [FKeepNext (uSpan u) k]}
       UHeldNeedLines {} -> nb
@@ -1306,7 +1443,7 @@ numberHide fe u width height nb =
       rows = fromInteger ((unSp h + unSp pitch - 1) `div` unSp pitch)
       -- The rectangle is painted directly. The empty content carries no image resource.
       content = P.SvgFigure (P.Drawing (1, 1) [] [])
-      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing
+      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
    in nb
         { nuNext = ident + 1,
           nuFlow = nuFlow nb <> [FFigure ident h [] []],
@@ -1350,7 +1487,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
             tooNarrow =
               [ diagnostic "G07028" Error (uSpan (unitAt Map.! j)) "回り込む図版の脇で、字下げを引くと行が残りません"
               | (j, c, off, distance, _) <- parasAt,
-                any (\k -> if free && isJust (cActualIndents c) then lineTarget (cLines c !! k) <= 0 else feMeasure fe - (if narrowed j off distance k then takes j off distance k else 0) - unitLineIndent fs (uKind (unitAt Map.! j)) k - unitEndIndent (uKind (unitAt Map.! j)) <= 0) [0 .. length (cLines c) - 1]
+                any (\k -> if free && isJust (cActualIndents c) then lineTarget (cLines c !! k) <= 0 else feMeasure (forUnit fe (unitAt Map.! j)) - (if narrowed j off distance k then takes j off distance k else 0) - unitLineIndent fs (uKind (unitAt Map.! j)) k - unitEndIndent (uKind (unitAt Map.! j)) <= 0) [0 .. length (cLines c) - 1]
               ]
             (nextId', allBoxes, sets, wrappedBefore) = foldl go (nextId + 1, [], Map.empty, Map.empty) parasAt
             naturalCount = if free then length (takeWhile id [narrowed j off distance k | (j, c, off, distance, _) <- parasAt, k <- [0 .. length (cLines c) - 1]]) else exLines ex
@@ -1622,7 +1759,7 @@ buildFlow inp geom fonts images prev assumed = do
       mapper :: (a -> IO b) -> [a] -> IO [b]
       mapper = if piParallel inp then mapConcurrently else mapM
       -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
-      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure fe u fig <$> Map.lookup (figureKey fig) images]]
+      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
       -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
   besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (composeBeside fe widths unitAt i pf) pure (reusedBeside i)) jobs
@@ -1641,6 +1778,7 @@ buildFlow inp geom fonts images prev assumed = do
         -- code blocks are set by codeBlocks (golem-driver ADR 0017)
         UCode {} -> True
         UColumns _ -> True
+        USetColumns {} -> True
         _ -> False
       isFigure u = case uKind u of
         UFigure _ -> True
@@ -1649,13 +1787,13 @@ buildFlow inp geom fonts images prev assumed = do
       isTable u = case uKind u of
         UTable {} -> True
         _ -> False
-      tableUnits = [(i, uDocumentIndex u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
+      tableUnits = [(i, u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
   _ <- mapper (\(_, (pf, _, _, _)) -> evaluate (length (show (map (lineRatio . ptLine) (pfCaption pf))))) (Map.toList figures)
   -- the lines under the frames of wrap around are shorter by their cuts (root ADR 0438)
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
       startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
-  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (forceComposed (composeUnit fe widths (\k -> unitLineWidth fe (uKind u) k - cutWidth i k) (startCut i) u)) pure (reused cuSingles i)) rest
-  tables <- Map.fromList <$> mapper (\(i, documentIndex, fid, st, l, t) -> maybe (let r = composeTable fe {feDocumentIndex = documentIndex} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (reused cuTables i)) tableUnits
+  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (reused cuSingles i)) rest
+  tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (reused cuTables i)) tableUnits
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -1714,7 +1852,7 @@ numberComposedFlow inp geom fe units widths composed =
                 [diagnostic "G07134" Error (uSpan u) "区切りの約物が一行に収まりません" | length ls /= 1 || any ((> 0) . lineOverflow) ls]
                   <> [diagnostic "G07134" Error (uSpan u) "区切りの文字サイズが行送りを超えます" | maximum (lkSize (uLook u) : [lkSize (bcLook c) | l <- ls, Box _ c <- lineItems l]) > pgLinePitch geom]
               SeparatorRuleAppearance _ _ _ len weight _ _ ->
-                [diagnostic "G07134" Error (uSpan u) "区切りの罫線が行長または行送りを超えます" | maybe False (> unSp (feMeasure fe)) len || weight > unSp (pgLinePitch geom)]
+                [diagnostic "G07134" Error (uSpan u) "区切りの罫線が行長または行送りを超えます" | maybe False (> unSp (feMeasure (forUnit fe u))) len || weight > unSp (pgLinePitch geom)]
           | (i, u) <- units,
             let ls = maybe [] cLines (Map.lookup i (cuSingles composed)),
             USeparator appearance <- [uKind u]
@@ -1739,12 +1877,12 @@ numberComposedFlow inp geom fe units widths composed =
       codeNotices = concatMap cbNotices (Map.elems codeBlocks)
       -- G07127: each caption over its inner width, in the order of the units (docs/adr/0389); G07144 after them (root ADR 0466)
       captionWarnings =
-        (<> (fitWarnings fe units <> fillDistributeWarnings fe units)) $
+        (<> (fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units)) $
           concat
             [ case uKind u of
                 UFigure _ | Just (pf, _, _, _) <- Map.lookup i figures -> captionIndentWarnings fe u (pfFullAlong pf) (pfCaption pf)
-                UTable t -> captionIndentWarnings fe u (feMeasure fe) (ccLines (tableCaptionOf fe u t))
-                UCode lead _ | Just cb <- Map.lookup i codeBlocks -> captionIndentWarnings fe u (feMeasure fe - lead) (ciCaption (cbInfo cb))
+                UTable t -> captionIndentWarnings fe u (feMeasure (forUnit fe u)) (ccLines (tableCaptionOf fe u t))
+                UCode lead _ | Just cb <- Map.lookup i codeBlocks -> captionIndentWarnings fe u (feMeasure (forUnit fe u) - lead) (ciCaption (cbInfo cb))
                 _ -> []
             | (i, u) <- units
             ]
@@ -1968,7 +2106,7 @@ causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Not
           initialRows = maybe 0 (subtract countBefore . fst) (cDropInset source)
           startTake k = if pfWrap pf == Just WrapStart && narrowed k then exclusionWidth k else 0
           corrections = dropStartCorrections initialRows startTake
-          width k = feMeasure fe - (if narrowed k then exclusionWidth k else 0) - indent k - unitEndIndent (uKind unit) - dropCut k - dropCorrectionAt corrections k
+          width k = feMeasure (forUnit fe unit) - (if narrowed k then exclusionWidth k else 0) - indent k - unitEndIndent (uKind unit) - dropCut k - dropCorrectionAt corrections k
           rebroken = rebreakComposed fe unit width start source
           tailComposed = rebroken {cLines = padDropLines initialRows width (cLines rebroken)}
           tailIndents = [indent k + dropCut k + startTake k + dropCorrectionAt corrections k | k <- [0 .. length (cLines tailComposed) - 1]]

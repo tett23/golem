@@ -79,6 +79,26 @@ readingTests =
         r <- build (defaultOptions tmp) {optCheckOnly = True}
         map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01003"]
         concatMap diagFixes (brDiagnostics r) @?= [],
+    testCase "root_adr0713_i1_toml_has_no_fix: manifest.toml, style.toml and --style with CR have no fix" $
+      withChapters "" [("a.gm", "一。\n")] [] $ \tmp -> do
+        m <- BS.readFile (tmp </> "manifest.toml")
+        BS.writeFile (tmp </> "manifest.toml") (BS.intercalate "\r\n" (BS.split 10 m))
+        rm <- build (defaultOptions tmp) {optCheckOnly = True}
+        map diagCode (brDiagnostics rm) @?= [DiagnosticCode "G01003"]
+        concatMap diagFixes (brDiagnostics rm) @?= []
+        BS.writeFile (tmp </> "manifest.toml") m
+        BS.writeFile (tmp </> "style.toml") "[lists]\r\n"
+        rs <- build (defaultOptions tmp) {optCheckOnly = True}
+        map diagCode (brDiagnostics rs) @?= [DiagnosticCode "G01003"]
+        concatMap diagFixes (brDiagnostics rs) @?= []
+        let customStyle = tmp </> "custom.toml"
+        BS.writeFile customStyle "[lists]\r\n"
+        ro <- standaloneSvg (tmp </> "a.gm") (Just "10pt") (Just "10pt") Nothing (Just customStyle)
+        case ro of
+          Left (ProjectFailure ds _) -> do
+            map diagCode ds @?= [DiagnosticCode "G01003"]
+            concatMap diagFixes ds @?= []
+          Right _ -> assertFailure "expected G01003 for --style",
     testCase "an empty expression is one G01020" $
       withChapters "" [("a.gm", "[=]\n")] [] $ \tmp -> do
         (codes, _) <- checked tmp
@@ -178,6 +198,13 @@ everyNoticeProjects =
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
       ]
         <> fakeFontFiles,
+    -- root ADR 0646: a table of 8 body rows in columns of 5 lines, no break of which keeps 9 rows before it (G07171).
+    \extra ->
+      [ ("manifest.toml", noticeManifest extra),
+        ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[tables]\nkeep-first-rows = 9\n")),
+        ("a.gm", "@column-widths 4zw\n| h |\n| --- |\n" <> BS.concat (replicate 8 "| r |\n"))
+      ]
+        <> fakeFontFiles,
     -- G07151 on the original pixels and G07153 on the C and M screens.
     \extra ->
       [ ("manifest.toml", noticeManifest extra),
@@ -263,6 +290,24 @@ buildScreenPlateNotice extra configure =
         ("a.gm", "[color spot: x]\n")
       ]
         <> fakeFontFiles
+
+buildMathNotice :: BS.ByteString -> (BuildOptions -> BuildOptions) -> IO Notified
+buildMathNotice extra configure = withSystemTempDirectory "golem-math-notice" $ \tmp -> do
+  ja <- BS.readFile "../../samples/math/fonts/NotoSerifJP-Regular.otf"
+  la <- BS.readFile "../../samples/math/fonts/SourceSerif4-Regular.otf"
+  ma <- BS.readFile "../../samples/math/fonts/STIX2Math.otf"
+  writeFiles
+    tmp
+    [ ("manifest.toml", miniManifest <> "\n[syntax]\nmath = true\n" <> extra),
+      ("style.toml", horizontalStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\nlatin = \"fonts/latin.otf\"\n[fonts.math]\nlatin = \"fonts/math.otf\"\n"),
+      ("a.gm", "$\\frac{\\frac{a}{b}}{\\frac{c}{d}}$\n"),
+      ("fonts/ja.otf", ja),
+      ("fonts/latin.otf", la),
+      ("fonts/math.otf", ma)
+    ]
+  r <- build (configure (defaultOptions tmp) {optFonts = realProvider, optTargets = Just [TargetPdf]})
+  outs <- forM (sort (brWritten r)) $ \p -> (drop (length (tmp </> "build/")) p,) <$> BS.readFile p
+  pure (Notified (brDiagnostics r) outs)
 
 -- | The PDF without its instance ID, which is computed from the text of manifest.toml.
 withoutInstanceId :: (FilePath, BS.ByteString) -> (FilePath, BS.ByteString)
@@ -477,7 +522,7 @@ noticeTests =
       -- the spec: a notice or an info does not change the bytes of the outputs (docs/adr 0104)
       testCase "no notice of noticeCodes and no info of infoCodes changes the outputs of the four targets" $ do
         colour <- colourNoticeProject
-        let builds = map (buildNotified .) everyNoticeProjects <> [buildNotifiedWith realProvider . colour, buildScreenPlateNotice]
+        let builds = map (buildNotified .) everyNoticeProjects <> [buildNotifiedWith realProvider . colour, buildScreenPlateNotice, buildMathNotice]
         raised <- forM builds $ \buildProject -> do
           loud <- buildProject "" id
           [diagCode d | d <- nDiagnostics loud, diagSeverity d /= Notice] @?= []
@@ -496,9 +541,9 @@ noticeTests =
           map withoutInstanceId (nOutputs silencedInfo) @?= map withoutInstanceId (nOutputs loud)
           pure (map diagCode (nDiagnostics loud), [diagCode d | d <- nDiagnostics verbose, diagSeverity d == Info], map fst (nOutputs loud))
         -- a new notice or info must be added to the projects; G03134 is a
-        -- notice of golem new (docs/adr/0273) and G03333 one of golem migrate
-        -- (root ADR 0657), which build nothing
-        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G03333"]) noticeCodes)
+        -- notice of golem new (docs/adr/0273), which builds nothing; G05101 is
+        -- a notice of golem lint and golem check (root ADR 0647)
+        sort (nub (concatMap (\(n, _, _) -> n) raised)) @?= sort (filter (`notElem` map DiagnosticCode ["G03134", "G05101"]) noticeCodes)
         -- G05100 belongs to golem lint, while these projects exercise golem build.
         sort (nub (concatMap (\(_, i, _) -> i) raised)) @?= sort (filter (/= DiagnosticCode "G05100") infoCodes)
         let written = concatMap (\(_, _, w) -> w) raised

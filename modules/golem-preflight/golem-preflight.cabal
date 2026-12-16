@@ -16,6 +16,8 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Preflight
+                    Golem.Preflight.FontMetrics
+                    Golem.Preflight.FontSubset
                     Golem.Preflight.FontTables
                     Golem.Preflight.Redlines
                     Golem.Preflight.Rules
@@ -41,7 +43,9 @@ test-suite golem-preflight-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    FontTablesSpec
+  other-modules:    FontMetricsSpec
+                    FontSubsetSpec
+                    FontTablesSpec
                     PageColourSpec
                     PlatesSpec
                     RedlinesSpec

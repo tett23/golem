@@ -117,7 +117,11 @@ TrueType の輪郭の可変フォント（[code: .ttf]）は、[code: instance] 
 | [code: latin] | 欧文のフォントのファイルです。 |
 | [code: ipa] | 国際音声記号（IPA）の語のフォントのファイルです。IPA の字を一つ以上含む、空白のない欧文と IPA の字の連なりを、語の中の欧文の字も含めてこのフォントで組みます。書かなければ [code: latin]、[code: latin] もなければ [code: ja] のフォントで組みます。HTML と EPUB では、IPA の語を [code: class="ipa"] の要素で囲みます。埋め込みの許可のキーはなく、同じファイルを [code: ja] か [code: latin] に書いた役割の許可があればそれに従います。 |
 | [code: display-name] | [code: font] の補完候補に添える表示名です。空白以外の文字を含む一行の文字列を書きます。制御文字は使えません。既定は役割名です。 |
-| [code: unicode-fonts] | PDF で特定の文字や文字種を別のフォントで組む設定の配列です。各要素の [code: match] に一つ以上の条件を、[code: font] にフォントの相対パスを書きます。最初に一致する要素が優先されます。 |
+| [code: unicode-fonts] | PDF で特定の文字や文字種を別のフォントで組む設定の配列です。各要素の [code: match] に一つ以上の条件を、[code: font] にフォントの相対パスを書きます。任意で [code: sha256] と [code: version] を添えられます。最初に一致する要素が優先されます。 |
+| [code: ja-sha256] | [code: ja] のフォントのファイルの SHA-256 を 64 桁の小文字の 16 進数で固定します。読み込むときに一致しなければエラー（G08021）になります。 |
+| [code: latin-sha256] | [code: latin] のフォントのファイルの SHA-256 を 64 桁の小文字の 16 進数で固定します。扱いは [code: ja-sha256] と同じです。 |
+| [code: ja-version] | [code: ja] のフォントの版の名前を書く文字列です。不足時の診断に載ります。 |
+| [code: latin-version] | [code: latin] のフォントの版の名前を書く文字列です。不足時の診断に載ります。 |
 | [code: ja-license] | [code: ja] のフォントのライセンスの文書のファイルです。[code: fonts = "embed"] の HTML と EPUB が、フォントと一緒に [code: fonts/] に写します。同梱するフォントにこのキーを書かないと G03282、書いたファイルがないと G03283 になります。プロファイルによらずエラーになり、その出力を書きません。別のフォルダにある同じ名前で中身の違うファイルとぶつかると、エラー（G03284）になります。拡張子が [code: .md] の文書は、EPUB の中で Markdown（[code: text/markdown]）、ほかは平文（[code: text/plain]）として扱います（「[ref-title web-fonts]」、[ref-page web-fonts] ページ）。 |
 | [code: latin-license] | [code: latin] のフォントのライセンスの文書のファイルです。扱いは [code: ja-license] と同じです。 |
 | [code: ipa-license] | [code: ipa] のフォントのライセンスの文書のファイルです。扱いは [code: ja-license] と同じです。 |
@@ -327,6 +331,8 @@ space-after = 1
 間隔は、格子への配置では段落の行が載る格子の字面から、自由な配置では行ボックス内の文字の仮想ボディから測ります。
 罫線と段落のあいだ（前の罫線の [code: space-after]、後の罫線の [code: space-before]）は書いたとおりに空き、外側の空きは、格子への配置では罫線の領域が行の格子の行の数にそろうまで広がります。
 自由な配置では、必要な追加の長さだけを取り、格子の単位には切り上げません。
+[code: space-before] と [code: space-after] の片方だけを書くと、書かなかったほうも同じ値になります。
+脚注の区切り線（[code: \[notes.rule\]]）とは違い、0 にはなりません。
 間隔は [code: mm]、[code: pt]、[code: Q]、[code: H]、[code: in]、[code: zw] のどれでも書けます。
 間隔の [code: zw] は、PDF でも HTML と EPUB でも、版面の文字の大きさ（[code: \[page.grid\]] の [code: font-size]）を一字とします。
 罫線が仕上がりの線か段間の半分を超えると、版面を計算できないエラー（G07159）です。
@@ -439,7 +445,9 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: explicit-hyphen-penalty] | [code: 50] | 欧文の語に書かれたハイフンやダッシュの後ろで行を分けるときの、避けたさの度合いです。-9999 から 10000 までで、10000 にするとそこでは分けません。 |
 | [code: number-unit-penalty] | [code: 10000] | 数字とその後の仮名か漢字（[code: 100円]、[code: 3人]）のあいだで行を分けるときの、避けたさの度合いです。-9999 から 10000 までで、既定の 10000 ではそこで分けません。漢数字の後ろと、空白を挟む組には当てません。 |
 | [code: keep-parts] | [code: "column"] | 表、リスト項目、定義用語と最初の説明行、図版とキャプションを保つ単位です。[code: "column"] は段、[code: "page"] は物理ページ、[code: "spread"] は物理ページ2と3、4と5の見開きです。同じ単位の段の間では分けられます。空の単位にも収まらず分けると G07133 の notice を一度出します。図版とキャプションは従来どおり分けず、一段に置きます。 |
-| [code: hyphenation-exceptions] | なし | 本の欧文の語の分け方（分綴の例外）です。[code: \[composition.hyphenation-exceptions\]] の表に、[code: en = \["ta-ble", "pro-ject"\]] のように言語のタグごとに語の配列を書きます。語の分けてよい位置に [code: -] を書き、[code: -] のない語は分けません。PDF でだけ有効です。語と言語のタグの誤りは、原稿の [code: @hyphenation-exceptions] と同じエラー（G03126 から G03130）になります。 |
+| [code: hyphenation-exceptions] | なし | 本の欧文の語の分け方（分綴の例外）です。[code: \[composition.hyphenation-exceptions\]] の表に、[code: en = \["ta-ble", "pro-ject"\]] のように言語のタグごとに語の配列を書きます。語の分けてよい位置に [code: -] を書き、[code: -] のない語は分けません。 |
+
+[code: hyphenation-exceptions] の語と言語のタグの誤りは、原稿の [code: @hyphenation-exceptions] と同じエラー（G03126 から G03130）になります。
 
 @nonumber
 ## [code: \[composition.ruby\]]
@@ -512,6 +520,7 @@ HTML、EPUB、プレーンテキストには線を出しません。
 | [code: gap] | 線の種類による | 破線の線分のあいだ、点線の点のあいだの間隔です。[code: "dashed"]、[code: "dotted"]、[code: "japanese-dots"] のときだけ書けます。 |
 
 [code: space-before] と [code: space-after] のどちらか一方だけを書くと、もう一方は 0 になります。
+段落スタイルと見出しの罫線では、0 ではなく、書いたほうと同じ値になります。
 どちらも書かなければ、本文と脚注のあいだの一行の中央に線を引きます。
 間隔を書くと、本文と脚注のあいだの行の数が、間隔と線の太さが収まるまで増えます。
 [code: length] がないときはエラー（G03166）、値が 0 以下か負のときはエラー（G03143）、未知のキーを書いたときはエラー（G03136）です。
@@ -557,10 +566,30 @@ HTML、EPUB、プレーンテキストには線を出しません。
 | [code: wrap-gap] | 回り込ませた図版と本文のあいだの空きです。既定は [code: "1zw"] です。 |
 | [code: color] | 単色図版に使うスウォッチの名前です。省くと元の色のままです。 |
 | [code: caption-position] | [code: caption-position] を書かない図版のキャプションを置く側です。[code: "above"]、[code: "below"]、[code: "side"] のどれかで、既定は [code: "below"] です。 |
-| [code: caption-align] | [code: caption-align] を書かない図版のキャプションの行の揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかで、既定は [code: "start"] です。 |
+| [code: caption-align] | [code: caption-align] を書かない図版のキャプションの行の揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかです。既定は、キャプションを画像の前か後に置く図版では [code: "center"]、画像の横に置く図版では [code: "start"] です。 |
 | [code: caption-gap] | [code: caption-gap] を書かない図版の、画像とキャプションのあいだの空きの最小の長さです。既定は [code: "0"] です。 |
 | [code: number-style] | キャプションの図番号と、番号と題のあいだの区切りに当てる文字スタイルの名前です。省くと段落スタイル [code: caption] のままです。 |
 | [code: title-style] | キャプションの題（本文）に当てる文字スタイルの名前です。省くと段落スタイル [code: caption] のままです。 |
+| [code: align] | 図版の画像を置く揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかで、既定は [code: "start"] です（[code: caption-position = "side"] と [code: wrap] の図版には当てません）。 |
+| [code: space-before] | 図版の前に空ける空きです。段落スタイルの [code: space-before] と同じ形式で書き、既定は [code: 0] です。 |
+| [code: space-after] | 図版の後に空ける空きです。段落スタイルの [code: space-after] と同じ形式で書き、既定は [code: 0] です。 |
+
+## [code: \[theorems.段落スタイル\]]
+
+| キー | 意味 |
+|:---|:---|
+| [code: name] | 定理の頭書きの語（「定義」「定理」など）です。省けません。 |
+| [code: counter] | 番号の数え方の名前です。同じ名前のスタイルは番号を共有します。既定は [code: "theorem"] です。 |
+| [code: numbered] | 番号を付けるかです。既定は [code: true] です。 |
+| [code: number] | 番号の書式です。既定は [code: "\{chapter\}.\{n\}"] です。 |
+| [code: name-style] | 頭書きの文字スタイルです。既定は組み込みの文字スタイル [code: "theorem-name"]（[code: strong] と同じ見た目）です。 |
+| [code: qed] | 定理の段落の終わりに、行末に寄せた □ を置くかです。既定は [code: false] です。 |
+
+## [code: \[math\]]
+
+| キー | 意味 |
+|:---|:---|
+| [code: number] | ディスプレイの数式の番号の書式です。階層 1 の見出しごとに 1 から数え、既定は [code: "(\{chapter\}.\{n\})"] です。 |
 
 [code: \[outlines.名前\]] には、本文を回り込ませる図版の輪郭を書きます。
 キーは [code: path] だけで、値は閉じたパスです。
@@ -620,9 +649,16 @@ CalRGB は三つの成分が等しいとき、Lab は a* と b* がともに 0 �
 | [code: number] | 表番号の書式です。[code: {n}] などの差し込みを必ず含めます。既定は [code: "表{chapter}-{n}"] で、「表2-1」のように組みます。 |
 | [code: caption-position] | 表のキャプションを置く側です。[code: "above"]（横組みでは上、縦組みでは右）か [code: "below"]（横組みでは下、縦組みでは左）を書きます。既定は [code: "above"] です。 |
 | [code: table-style] | [code: @style] を書かない表の表のスタイルの名前です。既定は [code: "default"] です。 |
+| [code: keep-first-rows] | PDF で表を分けるとき、分け目の前に置く本体の行の最小の数です。1 以上の整数を書きます。既定は [code: 2] です。 |
+| [code: keep-last-rows] | PDF で表を分けるとき、分け目の後に置く本体の行の最小の数です。1 以上の整数を書きます。既定は [code: 2] です。 |
 
 キャプションの位置は本ごとに一つで、表ごとには変えられません。
 PDF では、上のキャプションは見出しの行と本体の最初の行と、下のキャプションは本体の最後の行と、同じページに置きます。
+
+PDF で表を分けるとき、見出しの行は数えず、分け目の前に [code: keep-first-rows] 行以上、後に [code: keep-last-rows] 行以上の本体の行を置きます。
+そのため、既定では、本体の行が 4 行より少ない表は、空の段にも収まらない場合のほかは分けません。
+そう分けられる位置が表の始まりの段に無ければ、表を次の段の先頭に送ります。
+送った先でも分けられなければ、通常の位置で分け、G07171 のお知らせを出します。
 
 @nonumber
 ## [code: \[table-styles.名前\]]
@@ -713,6 +749,21 @@ string = "code-st"
 | [code: section-headings] | [code: true] | 索引に「あ」「か」のような行の見出しを入れます。[code: true] か [code: false] で書きます。PDF、HTML、EPUB に適用されます。 |
 
 索引の一段の行長が、版面の文字の大きさで 8 字分に満たないと、エラー（G07044）になります。
+
+@nonumber
+## [code: \[column-sets.名前\]]
+
+原稿の [code: @columns 名前] で切り替える段組みです。
+段組みは PDF だけに適用され、HTML と EPUB には適用されません。
+
+| キー | 既定 | 意味 |
+|:---|:---|:---|
+| [code: columns] | なし（必須） | 段数です。1 以上の整数で書きます。 |
+| [code: column-gap] | [code: \[page.grid\]] の [code: column-gap] | 段と段のあいだの最小の空きです。[code: zw] は版面の文字の大きさを一字とします。 |
+
+名前は英小文字で始め、英小文字、数字、[code: -] だけで書きます。
+一段の行長が、版面の文字の大きさで 8 字分に満たないと、エラー（G07156）になります。
+傍注の領域のある本では、2 段以上の段組みを定義できません（G07001）。
 
 @nonumber
 ## [code: \[hidden-folio\]]

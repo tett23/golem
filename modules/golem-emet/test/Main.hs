@@ -2,6 +2,7 @@ module Main (main) where
 
 import AliasCycleSpec (aliasCycleTests)
 import BookSpec (bookTests)
+import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text (Text)
 import DiagnosticSplitSpec (diagnosticSplitTests)
@@ -102,6 +103,49 @@ tests =
         case IR.decodeInlines IR.emptyCarried S.callSpan result of
           Left _ -> pure ()
           Right nodes -> assertFailure (show nodes),
+      testCase "root ADR 0700 I2: Emet identity preserves math and theorem nodes" $ do
+        let sp = S.callSpan
+            rowSp1 = mkSpan (FileId 1) 10 20
+            rowSp2 = mkSpan (FileId 1) 21 30
+            expr = D.MathScript (D.MathAtom "x") Nothing (Just (D.MathAtom "2"))
+            inlineMath = D.MathInline sp "x^2" expr
+            mathBlk =
+              D.Block
+                sp
+                (Just "eq:align")
+                Nothing
+                ( D.MathBlock
+                    ( D.MathBlockBody
+                        "a &= b \\\\\n  &= c"
+                        "align"
+                        [ D.MathRow rowSp1 "a &= b" [D.MathAtom "a", D.MathAtom "b"] True (Just "(1)") (Just "eq:first"),
+                          D.MathRow rowSp2 "  &= c" [D.MathSeq [], D.MathAtom "c"] False Nothing Nothing
+                        ]
+                    )
+                )
+            thmBlk =
+              D.Block
+                sp
+                (Just "thm:1")
+                (Just "ja")
+                ( D.TheoremBlock
+                    (D.StyleRef "theorem" (Map.singleton "indent" (D.StyleWord "0")))
+                    (D.TheoremHead "定理" Nothing True)
+                    [inlineMath]
+                )
+            input = [D.Block sp Nothing Nothing (D.Paragraph Nothing [inlineMath]), mathBlk, thmBlk]
+            (encoded, carried) = IR.runEnc (IR.encodeBlocks input)
+        result <- S.call "import Golem.Block\nidentity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        IR.decodeBlocks carried sp result @?= Right input,
+      testCase "root ADR 0700 I3: Emet rejects empty math rows and empty math cells" $ do
+        emptyRows <- S.call "import Golem.Block\nmake :: Blocks\nmake = [Block.MathBlock \"x\" \"equation\" []]\n" "make" [] >>= S.ok
+        case IR.decodeBlocks IR.emptyCarried S.callSpan emptyRows of
+          Left _ -> pure ()
+          Right bs -> assertFailure (show bs)
+        emptyCells <- S.call "import Golem.Block\nmake :: Blocks\nmake = [Block.MathBlock \"x\" \"equation\" [Block.MathRow { source = \"x\", cells = [], numbered = True, tag = Nothing, label = Nothing }]]\n" "make" [] >>= S.ok
+        case IR.decodeBlocks IR.emptyCarried S.callSpan emptyCells of
+          Left _ -> pure ()
+          Right bs -> assertFailure (show bs),
       languageTests,
       diagnosticSplitTests,
       aliasCycleTests,

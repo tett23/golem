@@ -418,7 +418,8 @@ provide fid colouredFaces body roles ruleFaces variants =
           lfRoleFeatures = \role -> let (_, _, _, fs, _) = roleOf role in fs,
           lfPunctuationProportional = \role -> let (_, _, _, _, allowed) = roleOf role in allowed,
           -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
-          lfHasFeature = fontHasFeature . fontAt
+          lfHasFeature = fontHasFeature . fontAt,
+          lfFontOf = Just . fontAt
         }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}
@@ -851,7 +852,7 @@ provide fid colouredFaces body roles ruleFaces variants =
                     P.fontStemV = 80,
                     P.fontBBox = (per1000 bx0, per1000 by0, per1000 bx1, per1000 by1),
                     P.fontItalicAngle = 0,
-                    P.fontToUnicode = Map.toList (Map.fromListWith (\_ old -> old) [(cid g, t) | (g, t) <- used, g /= 0, not (T.null t)]),
+                    P.fontToUnicode = Map.toList (Map.fromListWith (\new old -> if old == " " then new else old) [(cid g, t) | (g, t) <- used, g /= 0, not (T.null t)]),
                     P.fontCidSystemInfo = maybe ("Adobe", "Identity", 0) (\c -> (csiRegistry c, csiOrdering c, csiSupplement c)) (fontCidSystemInfo f)
                   },
                 isNothing subset

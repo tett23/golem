@@ -198,6 +198,8 @@ block c (Block sp _ _ body) = case body of
   -- the art the web output did not make an image of: its lines
   TextArtBlock t -> paragraphText (T.intercalate "\\\n" (map (esc c) (taLines t)))
   QuoteBlock bs -> T.intercalate "\n" [if T.null line then ">" else "> " <> line | line <- T.lines (joinBlocks (map (block c) bs))]
+  MathBlock m -> "$$\n" <> mathBlockSource m <> "\n$$"
+  TheoremBlock _ _ xs -> paragraph c xs
   where
     item marker it = listItem marker (itemBody it)
     itemBody (ListItem _ bs) = joinItem [(b, t) | b <- bs, let t = block c b, not (T.null t)]
@@ -407,6 +409,7 @@ inline c = \case
   Aki _ (AkiAbs _) -> ""
   Fill _ -> " "
   HideInline _ _ -> esc c "[黒塗り]"
+  MathInline _ src _ -> "$" <> src <> "$"
   Link _ u xs
     | cMode c == Raw -> inlines c xs
     | inlines c {cMode = Raw} xs == u && autolinkable u -> "<" <> pipes c u <> ">"

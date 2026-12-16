@@ -86,7 +86,8 @@ tableRulesTests =
       [r | r <- across (rects c), approxEq (rh r) 0.4] @?= [],
     testCase "root ADR 0526 I3: three body rows on two pages as two and one have one rule on the first and none on the next" $ do
       let source = "一。\n\n| 項 | 値 |\n|---|---|\n| 甲 | 1 |\n| 乙 | 2 |\n| 丙 | 3 |\n"
-      pages <- pagesOf (styled fiveLines "rows = { weight = \"0.4pt\" }\n") source
+      -- keep-first-rows = 1 and keep-last-rows = 1 break the three rows as two and one (root ADR 0646)
+      pages <- pagesOf (replaceIn "table-style = \"t\"\n" "table-style = \"t\"\nkeep-first-rows = 1\nkeep-last-rows = 1\n" (styled fiveLines "rows = { weight = \"0.4pt\" }\n")) source
       [length [r | r <- across (rects p), approxEq (rh r) 0.4] | p <- pages] @?= [1, 0]
       -- the last row of each part has the rule after the part alone
       [length [r | r <- across (rects p), approxEq (rh r) 0.6] | p <- pages] @?= [2, 2],

@@ -170,6 +170,76 @@ pathDrawingTests =
           codesIn e @?= ["E06104"]
           map (spanStart . diagSpan) (filter isError (evDiagnostics e)) @?= [23]
           figuresOf e "a.gm" @?= [],
+      testCase "root ADR 0580 I1, I2, A1: a Pdf.Program draws PDF operators, clips, and shadings in both PDF targets" $ do
+        let source =
+              "@style-def gradient dusk kind=radial center=\"20pt,20pt\" radius=15pt stops=\"0:paper, 1:ink\"\n"
+                <> "@import f.emet * as f\n\n@f.prog\n"
+            emet =
+              TE.encodeUtf8 $
+                T.unlines
+                  [ "import Golem.Pdf",
+                    "pub block prog :: Pdf.Program",
+                    "prog = Pdf.Program 50 50 \"PDF Program Alt\" ops",
+                    "ops :: List Pdf.Operator",
+                    "ops =",
+                    "  [ Pdf.SaveState,",
+                    "    Pdf.Rect 5 5 40 40,",
+                    "    Pdf.Clip,",
+                    "    Pdf.Shading \"dusk\",",
+                    "    Pdf.RestoreState,",
+                    "    Pdf.SaveState,",
+                    "    Pdf.FillColor \"ink\",",
+                    "    Pdf.StrokeColor \"ink\",",
+                    "    Pdf.LineWidth 2,",
+                    "    Pdf.LineCap 1,",
+                    "    Pdf.LineJoin 1,",
+                    "    Pdf.MiterLimit 4,",
+                    "    Pdf.Dash [2, 1] 0,",
+                    "    Pdf.MoveTo 10 10,",
+                    "    Pdf.LineTo 40 40,",
+                    "    Pdf.Stroke,",
+                    "    Pdf.RestoreState",
+                    "  ]"
+                  ]
+        withArt source [("f.emet", emet)] "" $ \tmp -> do
+          BS.appendFile (tmp </> "style.toml") "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n[color.swatches.ink]\ncmyk = [0, 0, 0, 100]\n"
+          let options = (defaultOptions tmp) {optFonts = fakeProvider}
+              checkPdf target = do
+                built <- build options {optTargets = Just [target]}
+                filter isError (brDiagnostics built) @?= []
+                case filter (".pdf" `isSuffixOf`) (brWritten built) of
+                  [p] -> do
+                    pdf <- BS.readFile p
+                    forM_ ["/ShadingType 3", "/Alt (PDF Program Alt)", "/BBox [0 0 50 50]"] $ \needle ->
+                      assertBool (show needle) (needle `BS.isInfixOf` pdf)
+                    ops <- inflateAll pdf
+                    assertBool "writes W n clip" (any (BS.isInfixOf "W n") ops)
+                    assertBool "writes /Sh1 sh" (any (BS.isInfixOf "/Sh1 sh") ops)
+                  paths -> assertFailure (show paths)
+          checkPdf TargetPdf
+          checkPdf TargetPdfScreen
+          webAndText <- build options {optTargets = Just [TargetHtml, TargetEpub, TargetText]}
+          [code | d <- brDiagnostics webAndText, isError d, DiagnosticCode code <- [diagCode d]] @?= ["G08118"]
+          texts <- traverse BS.readFile (filter (".txt" `isSuffixOf`) (brWritten webAndText))
+          assertBool "plain text includes the alternate description" (any ("PDF Program Alt" `BS.isInfixOf`) texts),
+      testCase "root ADR 0580 I1: an empty Pdf.Program operator list succeeds and draws nothing" $
+        withArt "@import f.emet * as f\n\n@f.empty\n" [("f.emet", "import Golem.Pdf\npub block empty :: Pdf.Program\nempty = Pdf.Program 40 40 \"empty\" []\n")] "" $ \tmp -> do
+          built <- build (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [TargetPdf]}
+          filter isError (brDiagnostics built) @?= [],
+      testCase "root ADR 0580 I3, A2: invalid Pdf.Program operands report E06104 at the call and place no figure"
+        $ forM_
+          [ ("unbalanced q", "Pdf.Program 50 50 \"alt\" [Pdf.SaveState]"),
+            ("line without moveto", "Pdf.Program 50 50 \"alt\" [Pdf.LineTo 10 10, Pdf.Stroke]"),
+            ("missing swatch", "Pdf.Program 50 50 \"alt\" [Pdf.FillColor \"no-such\"]"),
+            ("missing gradient", "Pdf.Program 50 50 \"alt\" [Pdf.Shading \"no-such\"]"),
+            ("invalid line cap", "Pdf.Program 50 50 \"alt\" [Pdf.LineCap 9]")
+          ]
+        $ \(label, expr) ->
+          withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", TE.encodeUtf8 ("import Golem.Pdf\npub block fig :: Pdf.Program\nfig = " <> expr <> "\n"))] "" $ \tmp -> do
+            e <- evaluated tmp
+            assertEqual label ["E06104"] (codesIn e)
+            assertEqual label [23] (map (spanStart . diagSpan) (filter isError (evDiagnostics e)))
+            assertEqual label [] (figuresOf e "a.gm"),
       testCase "root ADR 0579 I2: an Emet path uses the call-site gradient in both PDF targets" $ do
         let source =
               "@style-def gradient dusk kind=radial center=\"20pt,20pt\" radius=15pt stops=\"0:paper, 1:ink\"\n"

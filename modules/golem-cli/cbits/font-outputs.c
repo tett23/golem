@@ -5,11 +5,19 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#if !defined(_WIN32)
 #include <sys/file.h>
+#endif
 
 int golem_lock_font_output(int root)
 {
+#if defined(_WIN32)
+    (void)root;
+    errno = ENOTSUP;
+    return -1;
+#else
     return flock(root, LOCK_EX);
+#endif
 }
 
 int golem_replace_font_output(const char* prepared, const char* output, int previous)

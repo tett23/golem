@@ -1,6 +1,6 @@
 # ADR 0717: 原稿の途中で段組みを切り替える
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -33,7 +33,6 @@ cases = \case
       ("[index reading=わぶんくみはん see=組版/和文組版: 和文組版]\n", "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]\n"),
       ("[index reading=くみはん/わぶん range=begin: 組版/和文]\n", "[index reading=くみはん sub=和文 sub-reading=わぶん range=begin: 組版]\n"),
       same "[index reading=くみはん: 組版]\n",
-      same "[index reading=あ/い/う: a/b/c]\n",
       same "[index reading=えー: a\\/b]\n"
     ]
   ImportStar0451 ->
@@ -70,14 +69,6 @@ cases = \case
       ("[ruby: a\\/b|えー]\n", "[ruby えー: a\\/b]\n"),
       ("[ruby: [bold: 東]/京|とう/きょう]\n", "[ruby とう: [bold: 東]][ruby きょう: 京]\n"),
       ("前[strong: [ruby: 東/京|とう/きょう]]後\n", "前[strong: [ruby とう: 東][ruby きょう: 京]]後\n"),
-      same "[ruby: 東/京 | とう]\n",
-      same "[ruby: 東 | と/う]\n",
-      same "[ruby: 東 | [bold: とう]]\n",
-      same "[ruby: 東 | と[kenten: う]]\n",
-      same "[ruby: [ruby: a | b] | c]\n",
-      same "[ruby: 東[fill] | とう]\n",
-      same "[ruby: 東 %%注%%/京 | とう/きょう]\n",
-      same "[ruby side=both: 東 | とう | ]\n",
       same "@import f.emet { ruby }\n\n[ruby: 東/京 | とう/きょう]\n",
       same "[ruby とう: 東]\n"
     ]
@@ -86,7 +77,6 @@ cases = \case
       ("@table-style grid\n@table t.csv\n", "@style grid\n@table t.csv\n"),
       ("@table-style   grid\n|a|\n|---|\n|b|\n", "@style   grid\n|a|\n|---|\n|b|\n"),
       same "@table-style grid\n本文。\n",
-      same "@style body\n@table-style grid\n| a |\n|---|\n| b |\n",
       same "@import f.emet { table-style }\n\n@table-style grid\n| a |\n|---|\n| b |\n"
     ]
   IndexEscape0544 ->
@@ -139,11 +129,48 @@ migrateTests =
         forM_ allRules $ \r -> forM_ (cases r) $ \(src, _) ->
           after none (filter (/= r) allRules) src >>= \(out, _) ->
             assertBool (show (r, src, out)) (out == src || any (any (\(s, o) -> s == src && o /= s) . cases) (filter (/= r) allRules)),
-      testCase "root ADR 0657: @table-style and @style of one table give one G03333 notice per table" $ do
+      testCase "root ADR 0691 I2, I4: report independent unmapped forms" $ do
+        let src = "[ruby: 東/京 | とう] [ruby: 東 | と/う]\n\n@style body\n@table-style grid\n| a |\n|---|\n| b |\n"
+        case migrate none allRules src of
+          Left ds -> do
+            map (\d -> (diagCode d, diagSeverity d)) ds @?= [(DiagnosticCode "G03337", Error), (DiagnosticCode "G03337", Error), (DiagnosticCode "G03333", Error)]
+            assertBool (show ds) (and (zipWith (<) (map (spanStart . diagSpan) ds) (drop 1 (map (spanStart . diagSpan) ds))))
+          Right result -> assertFailure (show result),
+      testCase "root ADR 0691 I2: old rubies without a proven mapping stop migration"
+        $ forM_
+          [ "[ruby: 東/京 | とう]\n",
+            "[ruby: 東 | と/う]\n",
+            "[ruby: 東 | [bold: とう]]\n",
+            "[ruby: 東 | と[kenten: う]]\n",
+            "[ruby: [ruby: a | b] | c]\n",
+            "[ruby: 東[fill] | とう]\n",
+            "[ruby: 東 %%注%%/京 | とう/きょう]\n",
+            "[ruby side=both: 東 | とう | ]\n"
+          ]
+        $ \src ->
+          case migrate none [Ruby0511] src of
+            Left ds -> assertBool (show ds) (not (null ds) && all ((== DiagnosticCode "G03337") . diagCode) ds)
+            Right result -> assertFailure (show result),
+      testCase "root ADR 0691 I2: find unmapped legacy rubies even inside another ruby" $
+        case migrate none [Ruby0511] "[ruby: [ruby: 春/夏|はる]|季節]\n" of
+          Left ds -> map (\d -> (diagCode d, spanStart (diagSpan d))) ds @?= [(DiagnosticCode "G03337", 0), (DiagnosticCode "G03337", 7)]
+          Right result -> assertFailure (show result),
+      testCase "root ADR 0691 I1, I2: explicit index levels are checked and named levels stay intact" $ do
+        let legacy =
+              "[index reading=あ/い/う: a/b/c]\n[index reading=あ: a/b]\n"
+                <> "[index reading=あ/い see=[= target]: a/b]\n"
+                <> "[index reading=あ/い sub=現行 sub-reading=げんこう: a/b]\n"
+            named = "[index reading=あ sub=い sub-reading=い: a/b]\n"
+        after none (filter ruleByDefault allRules) legacy >>= (@?= (legacy, []))
+        after none [IndexLevels0511] named >>= (@?= (named, []))
+        case migrate none [IndexLevels0511] legacy of
+          Left ds -> map diagCode ds @?= replicate 4 (DiagnosticCode "G03337")
+          Right result -> assertFailure (show result),
+      testCase "root ADR 0691 I2: @table-style and @style give one G03333 error per table" $ do
         let table = "@style body\n@table-style grid\n| a |\n|---|\n| b |\n"
-        (out, ds) <- after none [TableStyle0542] (table <> "\n" <> table)
-        out @?= table <> "\n" <> table
-        map (\d -> (diagCode d, diagSeverity d)) ds @?= replicate 2 (DiagnosticCode "G03333", Notice)
+        case migrate none [TableStyle0542] (table <> "\n" <> table) of
+          Left ds -> map (\d -> (diagCode d, diagSeverity d)) ds @?= replicate 2 (DiagnosticCode "G03333", Error)
+          Right result -> assertFailure (show result)
         (_, ds') <- after none [Ruby0511] table
         ds' @?= [],
       testCase "root ADR 0657: several @table-style on a table without @style are a G03336 error at each from the second, and nothing is rewritten" $ do
@@ -158,10 +185,11 @@ migrateTests =
         errorsOf (sole <> "\n" <> two) >>= (@?= [(DiagnosticCode "G03336", Error, 53)])
         after none [Ruby0511] two >>= (@?= (two, []))
         after (Overrides [] ["table-style"]) allRules two >>= (@?= (two, []))
-        (_, ds) <- after none [TableStyle0542] ("@style body\n" <> two)
-        map diagCode ds @?= [DiagnosticCode "G03333"],
-      testCase "root ADR 0657 I1: every rule, and all of them, rewrite nothing the second time" $
-        forM_ ((allRules, [a <> "\n" <> b | a <- oldNotations, b <- oldNotations]) : [([r], map fst (cases r)) | r <- allRules]) $ \(rs, sources) ->
+        case migrate none [TableStyle0542] ("@style body\n" <> two) of
+          Left ds -> map diagCode ds @?= [DiagnosticCode "G03333"]
+          Right result -> assertFailure (show result),
+      testCase "root ADR 0657 I1: every rule, and the default rules together, rewrite nothing the second time" $
+        forM_ ((filter ruleByDefault allRules, [a <> "\n" <> b | a <- oldNotations, b <- oldNotations]) : [([r], map fst (cases r)) | r <- allRules]) $ \(rs, sources) ->
           forM_ sources $ \src -> do
             (once, _) <- after none rs src
             (twice, _) <- after none rs once

@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 {- | golem migrate (root ADR 0657) as the command runs it: projects in a
 temporary folder, the exit code, the standard output and the bytes of the
 sources. The I8 test is here rather than in golem-driver, which does not
@@ -13,7 +15,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Cli.Migrate (Planned (..), replaceFiles)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import System.Directory (createDirectoryIfMissing, createFileLink, emptyPermissions, listDirectory, setPermissions)
+import System.Directory qualified as Directory
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -25,6 +27,16 @@ import Test.Tasty.HUnit
 project :: [Text] -> [(FilePath, Text)] -> [(FilePath, Text)]
 project chapters files = ("manifest.toml", manifestToml testManifest {tmChapters = chapters}) : files
 
+checkUnreadable :: FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+checkUnreadable _ = pure ()
+#else
+checkUnreadable tmp = do
+  Directory.setPermissions (tmp </> "b.gm") Directory.emptyPermissions
+  (code', out', err') <- golemIn tmp ["migrate", "a.gm", "b.gm"]
+  (code', out', codesIn err') @?= (ExitFailure 1, "", ["G03329"])
+#endif
+
 -- | The runs of golem in a folder of the files, and the files after them.
 runs :: [(FilePath, Text)] -> [[String]] -> IO ([(ExitCode, String, String)], [(FilePath, Text)])
 runs files steps = withSystemTempDirectory "golem-migrate" $ \tmp -> do
@@ -34,7 +46,7 @@ runs files steps = withSystemTempDirectory "golem-migrate" $ \tmp -> do
   pure (rs, after)
 
 write :: FilePath -> [(FilePath, Text)] -> IO ()
-write tmp = mapM_ (\(p, c) -> createDirectoryIfMissing True (takeDirectory (tmp </> p)) >> BS.writeFile (tmp </> p) (TE.encodeUtf8 c))
+write tmp = mapM_ (\(p, c) -> Directory.createDirectoryIfMissing True (takeDirectory (tmp </> p)) >> BS.writeFile (tmp </> p) (TE.encodeUtf8 c))
 
 golemIn :: FilePath -> [String] -> IO (ExitCode, String, String)
 golemIn tmp args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
@@ -115,12 +127,10 @@ migrateTests =
       testCase "root ADR 0657 I4: a symbolic link is G03331 and an unreadable file G03329, and no file changes" $
         withSystemTempDirectory "golem-migrate" $ \tmp -> do
           write tmp (project ["a.gm"] [("a.gm", oldRuby), ("b.gm", oldRuby)])
-          createFileLink "b.gm" (tmp </> "l.gm")
+          Directory.createFileLink "b.gm" (tmp </> "l.gm")
           (code, out, err) <- golemIn tmp ["migrate", "a.gm", "l.gm"]
           (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03331"])
-          setPermissions (tmp </> "b.gm") emptyPermissions
-          (code', out', err') <- golemIn tmp ["migrate", "a.gm", "b.gm"]
-          (code', out', codesIn err') @?= (ExitFailure 1, "", ["G03329"])
+          checkUnreadable tmp
           BS.readFile (tmp </> "a.gm") >>= (@?= TE.encodeUtf8 oldRuby),
       testCase "root ADR 0657 I5: a file changed after it was read stops the replacement from it on, the files before it replaced" $
         withSystemTempDirectory "golem-migrate" $ \tmp -> do
@@ -133,18 +143,64 @@ migrateTests =
           fmap (fmap diagCode) stopped @?= Just ("b.gm", DiagnosticCode "G03334")
           readIORef replaced >>= (@?= ["a.gm"])
           mapM (BS.readFile . (tmp </>)) ["a.gm", "b.gm", "c.gm"] >>= (@?= ["A2\n", "B changed\n", "C\n"])
-          listDirectory tmp >>= (@?= ["a.gm", "b.gm", "c.gm"]) . sort,
+          Directory.listDirectory tmp >>= (@?= ["a.gm", "b.gm", "c.gm"]) . sort,
       testCase "root ADR 0657 I6, I9: the / of an index moves to a level only with --rule index-levels-0511" $ do
         let files = project ["a.gm"] [("a.gm", "[index reading=くみはん/わぶん: 組版/和文]\n")]
         ([(c1, o1, _), (c2, o2, _)], after) <- runs files [["migrate"], ["migrate", "--rule", "index-levels-0511"]]
         (c1, o1) @?= (ExitSuccess, "")
         (c2, o2) @?= (ExitSuccess, "a.gm\n")
         lookup "a.gm" after @?= Just "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n",
-      testCase "root ADR 0657 I2: @table-style and @style on one table are left, with one G03333 notice" $ do
+      testCase "root ADR 0691 I2: an ambiguous index is an error only with the explicit rule" $ do
+        let files = project ["a.gm"] [("a.gm", "[index reading=あ: a/b]\n[index reading=あ/い/う: a/b/c]\n")]
+            explicit = ["migrate", "--rule", "index-levels-0511"]
+        ([(code, out, err), normal@(status, paths, issues), checked], changed) <- runs files [["migrate"], explicit, explicit <> ["--check"]]
+        (code, out, err) @?= (ExitSuccess, "", "")
+        checked @?= normal
+        (status, paths, codesIn issues) @?= (ExitFailure 1, "", ["G03337", "G03337"])
+        changed @?= files,
+      testCase "root ADR 0691 I1: migrate only proven mappings" $ do
+        let codeSpan = "\n```gm\n[ruby: 東/京 | とう]\n```\n"
+            files = project ["a.gm"] [("a.gm", oldRuby <> "\n" <> newRuby <> codeSpan)]
+        ([(code, out, err)], changed) <- runs files [["migrate"]]
+        (code, out, err) @?= (ExitSuccess, "a.gm\n", "")
+        lookup "a.gm" changed @?= Just (newRuby <> "\n" <> newRuby <> codeSpan),
+      testCase "root ADR 0691 I3: errors prevent every write" $ do
+        let bad = "\n[ruby: 東/京 | とう]\n[ruby: 東 | と/う]\n"
+            table = "\n@style body\n@table-style grid\n| a |\n|---|\n| b |\n"
+            files = project ["a.gm", "b.gm", "c.gm"] [("a.gm", oldRuby), ("b.gm", bad <> table), ("c.gm", table)]
+            args = ["migrate", "a.gm", "b.gm", "c.gm"]
+        ([normal@(_, _, err), checked], changed) <- runs files [args, args <> ["--check"]]
+        checked @?= normal
+        let (code, out, _) = normal
+        (code, out, sort (codesIn err)) @?= (ExitFailure 1, "", ["G03333", "G03333", "G03337", "G03337"])
+        mapM_ (\site -> assertBool err (site `isInfixOf` err)) ["b.gm:2:", "b.gm:3:", "b.gm:6:", "c.gm:3:"]
+        changed @?= files,
+      testCase "root ADR 0691 I4: paths omitted still diagnose readable chapters and their imports after a project load error" $ do
+        let files =
+              project
+                ["a.gm", "missing.gm", "b.gm", "absent.gm", "../outside.gm"]
+                [("a.gm", oldRuby), ("b.gm", "@import c.gm as c\n\n[ruby: 東/京 | とう]\n"), ("c.gm", "[ruby: 東 | と/う]\n")]
+        ([normal@(_, _, err), checked], changed) <- runs files [["migrate"], ["migrate", "--check"]]
+        checked @?= normal
+        let (code, out, _) = normal
+        (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03002", "G03002", "G03003", "G03337", "G03337"])
+        mapM_ (\site -> assertBool err (site `isInfixOf` err)) ["manifest.toml:", "absent.gm", "../outside.gm", "b.gm:3:", "c.gm:1:"]
+        changed @?= files,
+      testCase "root ADR 0691 I4: an unreadable chapter does not hide the next diagnostic or repeat the first" $
+        withSystemTempDirectory "golem-migrate" $ \tmp -> do
+          let files = project ["a.gm", "bad.gm", "b.gm"] [("a.gm", oldRuby), ("b.gm", "[ruby: 東 | と/う]\n")]
+          write tmp files
+          BS.writeFile (tmp </> "bad.gm") "\xff\n"
+          (code, out, err) <- golemIn tmp ["migrate"]
+          (code, out, codesIn err) @?= (ExitFailure 1, "", ["G01001", "G03337"])
+          mapM_ (\site -> assertBool err (site `isInfixOf` err)) ["bad.gm:1:", "b.gm:1:"]
+          mapM_ (\(p, text) -> BS.readFile (tmp </> p) >>= (@?= TE.encodeUtf8 text)) files
+          BS.readFile (tmp </> "bad.gm") >>= (@?= "\xff\n"),
+      testCase "root ADR 0691 I2: @table-style and @style on one table are an error" $ do
         let files = project ["a.gm"] [("a.gm", "@style body\n@table-style grid\n| a |\n|---|\n| b |\n")]
         ([(code, out, err)], after) <- runs files [["migrate"]]
-        (code, out, codesIn err) @?= (ExitSuccess, "", ["G03333"])
-        assertBool err ("notice[G03333]" `isInfixOf` err)
+        (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03333"])
+        assertBool err ("error[G03333]" `isInfixOf` err)
         after @?= files,
       testCase "root ADR 0657: two @table-style on a table without @style are G03336, with --check too, and no file changes" $ do
         let files = project ["a.gm", "b.gm"] [("a.gm", oldRuby), ("b.gm", "@table-style a\n@table-style b\n| a |\n|---|\n| b |\n")]
@@ -155,10 +211,11 @@ migrateTests =
         after @?= files,
       testCase "root ADR 0657 I10: a project whose plugin overrides ruby keeps its rubies" $ do
         let manifest = manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
-            files = [("manifest.toml", manifest), ("a.gm", oldRuby <> "\n@import v.gm as v\n"), ("v.gm", "@set x = 1\n")]
+            rubies = oldRuby <> "\n[ruby: 東/京 | とう]\n"
+            files = [("manifest.toml", manifest), ("a.gm", rubies <> "\n@import v.gm as v\n"), ("v.gm", "@set x = 1\n")]
         ([(code, out, err)], after) <- runs files [["migrate", "a.gm"]]
         (code, out, err) @?= (ExitSuccess, "a.gm\n", "")
-        lookup "a.gm" after @?= Just (oldRuby <> "\n@import v.gm * as v\n"),
+        lookup "a.gm" after @?= Just (rubies <> "\n@import v.gm * as v\n"),
       testCase "root ADR 0657 I3: golem fmt leaves an old ruby and an @import without *" $ do
         let files = project ["a.gm"] [("a.gm", "[ruby: 東/京 | とう/きょう]\n\n@import f.emet { total as total }\n")]
         ([(code, _, err)], after) <- runs files [["fmt", "a.gm"]]
@@ -194,7 +251,7 @@ i8Tests =
     pdf = "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
     book rule files fixed = testCase ("root ADR 0657 I8: " <> rule) $
       withSystemTempDirectory "golem-migrate-pdf" $ \tmp -> do
-        createDirectoryIfMissing True (tmp </> "fonts")
+        Directory.createDirectoryIfMissing True (tmp </> "fonts")
         BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (tmp </> "fonts/latin.otf")
         write tmp (("manifest.toml", manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"], tmChapters = ["a.gm"]}) : ("style.toml", style) : files)
         (c1, _, e1) <- golemIn tmp ["build", "--target", "pdf"]

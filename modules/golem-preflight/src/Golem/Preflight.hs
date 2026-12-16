@@ -29,6 +29,8 @@ import Golem.Length (Sp)
 import Golem.Length qualified as L
 import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), reasonText, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Preflight.FontMetrics (fontMetrics)
+import Golem.Preflight.FontSubset (fontSubset)
 import Golem.Preflight.Rules
 import Golem.Preflight.View
 import Golem.Project.Style.Resolve (sizeSourcePath, sizeSourceText)
@@ -59,7 +61,9 @@ check r v =
       cmyPlates r v,
       pageImageColorSpace r v,
       pageRgbPaint r v,
-      transparency r v
+      transparency r v,
+      fontSubset r v,
+      fontMetrics r v
     ]
 
 -- | Enabled rules that need the page view, in the order used by 'check'.
@@ -88,7 +92,9 @@ pageChecks r =
         ("font-tables", on ruFontTables),
         ("page-image-color-space", on ruPageImageColorSpace),
         ("page-rgb-paint", on ruPageRgbPaint),
-        ("transparency", on ruTransparency)
+        ("transparency", on ruTransparency),
+        ("font-subset", on ruFontSubset),
+        ("font-metrics", on ruFontMetrics)
       ],
     enabled
   ]

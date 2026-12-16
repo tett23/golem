@@ -4,6 +4,7 @@ rules. Syntax and evaluation errors are reported as well.
 module Golem.Evaluate.Lint
   ( lintProject,
     lintEvaluated,
+    checkNotices,
   )
 where
 
@@ -47,6 +48,12 @@ the project uses, when they load (docs/adr/0162).
 -}
 lintEvaluated :: Evaluated -> [Diagnostic]
 lintEvaluated e = lintGm e <> maybe [] lintProgram (evFunctions e)
+
+{- | The notices of the lint rules that golem check reports too: G05101,
+of the lines that start with a number and a period (root ADR 0647).
+-}
+checkNotices :: Evaluated -> [Diagnostic]
+checkNotices e = concat [numberPeriodLines fid (sfCst sf) | (fid, sf) <- Map.toList (projectSources (evProject e)), Map.member fid (evResults e)]
 
 lintGm :: Evaluated -> [Diagnostic]
 lintGm e =

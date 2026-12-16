@@ -95,7 +95,7 @@ bookTests =
         less <- runBook (header <> "pub book f :: List Blocks -> List Blocks\nf bs = List.drop 1 bs\n") 30 [chapter 1 "一", chapter 2 "二"]
         either codesOf (const []) less @?= ["E06120"],
       testCase "root ADR 0610 I11, I12: a figure a book filter makes is E06104 at the figure" $ do
-        let fig = "Block.FigureBlock (Block.Figure \"data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>\" Nothing \"x\" Nothing Nothing [] Nothing False True)"
+        let fig = "Block.FigureBlock (Block.Figure (Block.FigureFile \"data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>\") Nothing \"x\" Nothing Nothing [] Nothing False True)"
         r <- runBook (header <> "pub book f :: List Blocks -> List Blocks\nf bs = List.map withFigure bs\nwithFigure :: Blocks -> Blocks\nwithFigure b = b ++ [" <> fig <> "]\n") 30 [chapter 1 "一"]
         case r of
           Left ds -> do

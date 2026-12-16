@@ -212,6 +212,11 @@ block c ind (Block sp _ _ body) = case body of
   -- the paragraphs of a text frame at the place of the command, an empty line between two (root ADR 0438)
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
+  MathBlock m -> mathBlockText m
+  TheoremBlock _ (TheoremHead name num qed) is ->
+    let headText = name <> maybe "" (" " <>) num <> "\x3000"
+        qedText = if qed then " □" else ""
+     in headText <> inlines c is <> qedText
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -314,6 +319,7 @@ inline c = \case
   -- the phrase alone (root ADR 0491)
   Distribute _ _ xs -> inlines c xs
   Boxed _ _ xs -> inlines c xs
+  MathInline _ src _ -> "$" <> src <> "$"
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each
@@ -340,3 +346,16 @@ noteContexts :: Ctx -> NoteChannelKind -> SrcSpan -> Int -> [[Inline]] -> [(Ctx,
 noteContexts c channel sp n = arrayContexts context
   where
     context = c {cNoteCitationContext = if Map.null (bookNoteCitationPieces (cBook c)) then Nothing else Just (NoteCitationContextInDocument sp channel n 0 (cDocumentIndex c))}
+
+mathBlockText :: MathBlockBody -> Text
+mathBlockText m = case mathBlockRows m of
+  [] -> mathBlockSource m
+  rows -> T.intercalate "\n" (map renderRow rows)
+  where
+    renderRow r =
+      let body = T.intercalate " " (filter (not . T.null) (map T.strip (T.lines (mathRowSource r))))
+       in case mathRowTag r of
+            Nothing -> body
+            Just t ->
+              let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+               in if T.null body then tagTxt else body <> " " <> tagTxt

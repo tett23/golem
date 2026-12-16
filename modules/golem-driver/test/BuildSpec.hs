@@ -88,56 +88,89 @@ producerTests =
         assertBool "XMP" (TE.encodeUtf8 ("<pdf:Producer>" <> producer golemVersion <> "</pdf:Producer>") `BS.isInfixOf` x4)
     ]
 
+{- | G05101, a line that starts with a number and a period (root ADR
+0647): golem check reports it, golem build does not, and it changes no
+output.
+-}
+numberPeriodTests :: [TestTree]
+numberPeriodTests =
+  [ testCase "root ADR 0647 I1: golem check reports one G05101 a line that starts with a number and a period, golem build none" $ do
+      (checked, _) <- numbered "" (\o -> o {optCheckOnly = True})
+      map (\d -> (spanStart (diagSpan d), diagSeverity d)) (g05101 checked) @?= [(0, Notice), (13, Notice)]
+      (built, _) <- numbered "" id
+      g05101 built @?= [],
+    testCase "root ADR 0647 I1: silence-notices and --no-notices hide G05101 from golem check" $ do
+      (silenced, _) <- numbered "\n[diagnostics]\nsilence-notices = [\"G05101\"]\n" (\o -> o {optCheckOnly = True})
+      g05101 silenced @?= []
+      (quiet, _) <- numbered "" (\o -> o {optCheckOnly = True, optNoNotices = True})
+      g05101 quiet @?= [],
+    testCase "root ADR 0647 I2: the outputs of a source with G05101 are those with the notices off" $ do
+      (_, loud) <- numbered "" id
+      (_, silenced) <- numbered "" (\o -> o {optNoNotices = True})
+      assertBool "outputs written" (length loud >= 2)
+      loud @?= silenced
+  ]
+  where
+    g05101 r = [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G05101"]
+    -- a chapter of two lines that start with a number and a period, built to PDF and HTML: the result and the outputs
+    numbered manifestExtra f = withSystemTempDirectory "golem-0647" $ \tmp -> do
+      writeProject tmp (miniManifest <> "\n[targets.html]\n" <> manifestExtra) horizontalStyle "1. 一つめ\n2. 二つめ\n" []
+      r <- build (f (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml], optFonts = fakeProvider})
+      assertEqual "no errors" [] (filter isError (brDiagnostics r))
+      outputs <- mapM (\p -> (drop (length tmp) p,) <$> BS.readFile p) (sort (brWritten r))
+      pure (r, outputs)
+
 buildTests :: [TestTree]
 buildTests =
-  [ golden "text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
-    golden "text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
-    golden "html-01.html" "build/html/chapters/01.html",
-    golden "html-front.html" "build/html/front.html",
-    golden "html-02.html" "build/html/chapters/02.html",
-    golden "html-style.css" "build/html/style.css",
-    -- prod drops the proofreading comment of chapters/01.gm (docs/adr/0064)
-    goldenIn Prod "prod-text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
-    goldenIn Prod "prod-text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
-    goldenIn Prod "prod-html-01.html" "build/html/chapters/01.html",
-    differsInProd "build/text/horizontal/chapters/01.txt",
-    differsInProd "build/text/vertical/chapters/01.txt",
-    differsInProd "build/html/chapters/01.html",
-    sameInProd "build/html/front.html",
-    sameInProd "build/html/chapters/02.html",
-    testCase "two builds produce identical bytes" $ do
-      a <- buildAndRead Dev "build/html/chapters/01.html"
-      b <- buildAndRead Dev "build/html/chapters/01.html"
-      a @?= b
-      c <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
-      d <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
-      c @?= d,
-    testCase "S1 again from the results gives the same book and diagnostics (golem-lsp ADR 0004)" $ do
-      e <- evaluateProject Dev fixture >>= either (assertFailure . show . pfDiagnostics) pure
-      let (book, s1) = evReassemble e (evResults e)
-      s1 @?= evS1Diagnostics e
-      fmap bookDocs book @?= fmap bookDocs (evBook e)
-      assertBool "a book" (isJust book),
-    testCase "prod drops proofreading comments and warns" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
-      copyTree fixture tmp
-      r <- build (defaultOptions tmp) {optProfile = Prod}
-      map diagCode (brDiagnostics r) @?= [DiagnosticCode "G02005"]
-      t <- BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
-      assertBool "no proof comment" (not (BS.isInfixOf "校正" t)),
-    testCase "check does not write output" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
-      copyTree fixture tmp
-      _ <- build (defaultOptions tmp) {optCheckOnly = True}
-      exists <- doesDirectoryExist (tmp </> "build")
-      exists @?= False,
-    testCase "errors stop the pipeline and are sorted" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
-      copyTree fixture tmp
-      BS.writeFile (tmp </> "chapters/02.gm") "[nope: x] [strong: y\n"
-      r <- build (defaultOptions tmp)
-      map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01017"]
-      exists <- doesDirectoryExist (tmp </> "build")
-      exists @?= False
-      T.length (T.pack "") @?= 0
-  ]
+  numberPeriodTests
+    <> [ golden "text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
+         golden "text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
+         golden "html-01.html" "build/html/chapters/01.html",
+         golden "html-front.html" "build/html/front.html",
+         golden "html-02.html" "build/html/chapters/02.html",
+         golden "html-style.css" "build/html/style.css",
+         -- prod drops the proofreading comment of chapters/01.gm (docs/adr/0064)
+         goldenIn Prod "prod-text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
+         goldenIn Prod "prod-text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
+         goldenIn Prod "prod-html-01.html" "build/html/chapters/01.html",
+         differsInProd "build/text/horizontal/chapters/01.txt",
+         differsInProd "build/text/vertical/chapters/01.txt",
+         differsInProd "build/html/chapters/01.html",
+         sameInProd "build/html/front.html",
+         sameInProd "build/html/chapters/02.html",
+         testCase "two builds produce identical bytes" $ do
+           a <- buildAndRead Dev "build/html/chapters/01.html"
+           b <- buildAndRead Dev "build/html/chapters/01.html"
+           a @?= b
+           c <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
+           d <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
+           c @?= d,
+         testCase "S1 again from the results gives the same book and diagnostics (golem-lsp ADR 0004)" $ do
+           e <- evaluateProject Dev fixture >>= either (assertFailure . show . pfDiagnostics) pure
+           let (book, s1) = evReassemble e (evResults e)
+           s1 @?= evS1Diagnostics e
+           fmap bookDocs book @?= fmap bookDocs (evBook e)
+           assertBool "a book" (isJust book),
+         testCase "prod drops proofreading comments and warns" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+           copyTree fixture tmp
+           r <- build (defaultOptions tmp) {optProfile = Prod}
+           map diagCode (brDiagnostics r) @?= [DiagnosticCode "G02005"]
+           t <- BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
+           assertBool "no proof comment" (not (BS.isInfixOf "校正" t)),
+         testCase "check does not write output" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+           copyTree fixture tmp
+           _ <- build (defaultOptions tmp) {optCheckOnly = True}
+           exists <- doesDirectoryExist (tmp </> "build")
+           exists @?= False,
+         testCase "errors stop the pipeline and are sorted" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+           copyTree fixture tmp
+           BS.writeFile (tmp </> "chapters/02.gm") "[nope: x] [strong: y\n"
+           r <- build (defaultOptions tmp)
+           map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01017"]
+           exists <- doesDirectoryExist (tmp </> "build")
+           exists @?= False
+           T.length (T.pack "") @?= 0
+       ]
 
 {- | A build that writes no output of a requested target ends with G08136
 (root ADR 0620).
@@ -356,11 +389,88 @@ styleFileTests =
       r <- build (defaultOptions tmp) {optTargets = Just allTargets, optCheckOnly = True}
       codeSeverities r @?= [(DiagnosticCode "G03010", Warning), (DiagnosticCode "G08002", Error), (DiagnosticCode "G08008", Notice)]
       doesDirectoryExist (tmp </> "build") >>= assertBool "no build" . not,
-    testCase "one path named by two roles is reported once for HTML and EPUB" $ do
+    testCase "one path named by two roles is reported once per role and script, and once across HTML and EPUB (root ADR 0718)" $ do
       let style = missingStyle <> "\n[fonts.mono]\nlatin = \"fonts/missing.otf\"\n"
       withStyleProject style [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
-        codeSeverities r @?= [(DiagnosticCode "G03010", Warning)]
+        codeSeverities r @?= [(DiagnosticCode "G03010", Warning), (DiagnosticCode "G03010", Warning)],
+    testCase "root_adr0718_i1_facts: missing fonts report G08002 or G03010 per font with path, role, script, and the value position" $ do
+      let styleJa = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/missing-ja.otf\"\n"
+      withStyleProject styleJa [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"] of
+          [d] -> do
+            lookup "path" (diagFacts d) @?= Just (FactText "fonts/missing-ja.otf")
+            lookup "role" (diagFacts d) @?= Just (FactText "body")
+            lookup "script" (diagFacts d) @?= Just (FactText "ja")
+            lookup "instance" (diagFacts d) @?= Nothing
+            lookup "version" (diagFacts d) @?= Nothing
+            lookup "sha256" (diagFacts d) @?= Nothing
+            let styleText = TE.decodeUtf8 styleJa
+                off = T.length (fst (T.breakOn "\"fonts/missing-ja.otf\"" styleText))
+            spanStart (diagSpan d) @?= off
+          ds -> assertFailure ("expected 1 G08002, got " <> show ds)
+      let styleBoth = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/a.otf\"\nlatin = \"fonts/b.otf\"\n"
+      withStyleProject styleBoth [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        let g8 = [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"]
+        length g8 @?= 2
+        map (lookup "script" . diagFacts) g8 @?= [Just (FactText "ja"), Just (FactText "latin")]
+      let styleLatin = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/missing-latin.otf\"\n"
+      withStyleProject styleLatin [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G03010"] of
+          [d] -> do
+            lookup "script" (diagFacts d) @?= Just (FactText "latin")
+            lookup "role" (diagFacts d) @?= Just (FactText "body")
+            lookup "path" (diagFacts d) @?= Just (FactText "fonts/missing-latin.otf")
+          ds -> assertFailure ("expected 1 G03010, got " <> show ds),
+    testCase "root_adr0718_i2_pin: pinned version, sha256, and instance appear in missing-font facts, and wrong bytes fail with G08021" $ do
+      let fakeSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          pinStyle =
+            horizontalStyle
+              <> "\n[fonts.body]\n"
+              <> "ja = \"fonts/pin.otf\"\n"
+              <> "ja-license = \"fonts/LICENSE\"\n"
+              <> "instance = \"Regular\"\n"
+              <> "ja-version = \"v2.001\"\n"
+              <> "ja-sha256 = \""
+              <> TE.encodeUtf8 fakeSha
+              <> "\"\n"
+      withStyleProject pinStyle [] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08002"] of
+          [d] -> do
+            let fs = diagFacts d
+            lookup "instance" fs @?= Just (FactText "Regular")
+            lookup "version" fs @?= Just (FactText "v2.001")
+            lookup "sha256" fs @?= Just (FactText fakeSha)
+          ds -> assertFailure ("expected 1 G08002, got " <> show ds)
+      withStyleProject pinStyle [("fonts/pin.otf", "wrong"), ("fonts/LICENSE", "license")] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        assertBool "G08021 on mismatch" (DiagnosticCode "G08021" `elem` map diagCode (filter isError (brDiagnostics r)))
+      withStyleProject pinStyle [("fonts/pin.otf", "abc"), ("fonts/LICENSE", "license")] $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        filter (\d -> isError d && diagCode d /= DiagnosticCode "G08003") (brDiagnostics r) @?= [],
+    testCase "root_adr0718_i4_strings: every fact on G03010 and G08002 is a string" $ do
+      let style =
+            horizontalStyle
+              <> "\n[fonts.body]\n"
+              <> "ja = \"fonts/missing.otf\"\n"
+              <> "instance = \"Medium\"\n"
+              <> "ja-version = \"1.0\"\n"
+              <> "ja-sha256 = \"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"\n"
+          isStringFact (_, FactText _) = True
+          isStringFact _ = False
+      withStyleProject style [] $ \tmp -> do
+        rPdf <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        let g8 = [d | d <- brDiagnostics rPdf, diagCode d == DiagnosticCode "G08002"]
+        assertBool "non-empty G08002" (not (null g8))
+        forM_ g8 $ \d -> assertBool (show (diagFacts d)) (all isStringFact (diagFacts d))
+        rHtml <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        let g3 = [d | d <- brDiagnostics rHtml, diagCode d == DiagnosticCode "G03010"]
+        assertBool "non-empty G03010" (not (null g3))
+        forM_ g3 $ \d -> assertBool (show (diagFacts d)) (all isStringFact (diagFacts d))
   ]
     <> outsideFileTests
     <> unicodeFontFileTests
@@ -535,7 +645,7 @@ numberSeparatorTests =
   [ testCase "HTML: an ideographic space after the number of a heading and of a caption in a Japanese book" $ do
       (page, _) <- sepHtml "ja" "第{n:kanji}章" "# 原稿の記法\n\n@figure images/tiny.jpg alt=\"t\"\n  キャプション。\n"
       assertBool (T.unpack page) ("<span class=\"number\">第一章</span>\x3000原稿の記法</h1>" `T.isInfixOf` page)
-      assertBool (T.unpack page) ("<figcaption><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション。</span></figcaption>" `T.isInfixOf` page),
+      assertBool (T.unpack page) ("<figcaption style=\"text-align: center\"><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション。</span></figcaption>" `T.isInfixOf` page),
     testCase "HTML: a space in an English book" $ do
       (page, _) <- sepHtml "en" "{n}" "# Introduction\n"
       assertBool (T.unpack page) ("<span class=\"number\">1</span> Introduction</h1>" `T.isInfixOf` page),

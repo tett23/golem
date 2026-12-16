@@ -5,6 +5,7 @@ import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
 import BookFiltersSpec qualified
 import ColophonSpec qualified
+import ColumnSetsSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
 import Data.Bifunctor (bimap, first)
@@ -44,7 +45,7 @@ import Golem.Project qualified as P
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Paths
 import Golem.Project.Style.Checks (parseStyle, styleNotices)
-import Golem.Project.Style.Fonts (fontFiles, loadStyle)
+import Golem.Project.Style.Fonts (fontFiles, fontHashDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
@@ -72,6 +73,7 @@ import SinglePageSpec qualified
 import StyleCauseCodesSpec qualified
 import StylePositionSpec qualified
 import StyleSchemaSpec qualified
+import SuiteLockSpec qualified
 import System.Directory (createDirectoryIfMissing, createFileLink)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -289,7 +291,11 @@ pluginDataTests =
       testCase "without data a plugin has none" $
         fmap (fmap pdData . Map.lookup "lk" . manifestPlugins) (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\n") @?= Right (Just Map.empty),
       testCase "root ADR 0547 I2: a path that is not a string is G03137" $
-        codes (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\ndata = { table = 1 }\n") @?= ["G03137"]
+        codes (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\ndata = { table = 1 }\n") @?= ["G03137"],
+      testCase "root ADR 0703: [syntax] math defaults to false and rejects non-booleans at value" $ do
+        fmap manifestSyntaxMath (parse "") @?= Right False
+        fmap manifestSyntaxMath (parse "[syntax]\nmath = true\n") @?= Right True
+        codes (parse "[syntax]\nmath = \"yes\"\n") @?= ["G03137"]
     ]
   where
     parse extra = parseManifest (FileId 0) (manifestWith ["\"a.gm\""] extra)
@@ -749,6 +755,14 @@ tomlMessageTests =
           r <- loadProject root
           codes r @?= ["G03135"]
           msgs r @?= ["必須のキーがありません: metadata"],
+      testCase "root_adr0713_i1_toml_has_no_fix: CR in manifest.toml has no golem fmt fix" $
+        withProject [("manifest.toml", T.replace "\n" "\r\n" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
+          r <- loadProject root
+          case r of
+            Left ds -> do
+              map diagCode ds @?= [DiagnosticCode "G01003"]
+              concatMap diagFixes ds @?= []
+            Right _ -> assertFailure "expected G01003",
       testCase "a missing key of [metadata]" $
         withProject [("manifest.toml", T.replace "title = \"テスト\"\n" "" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
           r <- loadProject root
@@ -1108,6 +1122,7 @@ tests =
       FrameImagesSpec.tests,
       PathsSpec.tests,
       PublicationSpec.tests,
+      SuiteLockSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,
@@ -1149,6 +1164,7 @@ tests =
       NamedPdfSpec.tests,
       KinsokuSetsSpec.tests,
       FrameLinksSpec.tests,
+      ColumnSetsSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
       BookFiltersSpec.tests,
@@ -1506,10 +1522,11 @@ tests =
         let rulesOf n src = fmap (\st -> paraRules st (Just n)) (parseStyle (FileId 0) src)
             plain w = RuleSpec Nothing w Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True
         rulesOf "section" "[paragraph-styles.section]\nrule-before = { weight = \"0.5pt\" }\n" @?= Right (Just (plain 32768), Nothing)
+        -- one space written alone stands for both (root ADR 0649)
         rulesOf "lead" "[paragraph-styles.lead]\nrule-after = { length = \"10zw\", space-before = \"0.5zw\" }\n"
-          @?= Right (Nothing, Just (plain 19661) {rsLength = Just (Zw 10), rsSpaceBefore = Just (Zw 0.5)})
+          @?= Right (Nothing, Just (plain 19661) {rsLength = Just (Zw 10), rsSpaceBefore = Just (Zw 0.5), rsSpaceAfter = Just (Zw 0.5)})
         let parent = "[paragraph-styles.section]\nrule-before = { weight = \"0.5pt\", space-before = \"1zw\" }\n\n"
-        fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\n")) @?= Right (Just (plain 32768) {rsSpaceBefore = Just (Zw 1)})
+        fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\n")) @?= Right (Just (plain 32768) {rsSpaceBefore = Just (Zw 1), rsSpaceAfter = Just (Zw 1)})
         fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\nrule-before = { weight = \"1pt\" }\n")) @?= Right (Just (plain 65536))
         fmap fst (rulesOf "sub" (parent <> "[paragraph-styles.sub]\nbased-on = \"section\"\nrule-before = false\n")) @?= Right Nothing
         forM_
@@ -1540,7 +1557,7 @@ tests =
       testCase "heading rules (golem-driver ADR 0027)" $ do
         let headingOf src = fmap (Map.lookup 2 . stHeadings) (parseStyle (FileId 0) src)
         fmap (fmap hsRuleAfter) (headingOf "[headings.2]\nrule-after = { space-before = \"0.25zw\" }\n")
-          @?= Right (Just (Just (RuleSpec Nothing 19661 (Just (Zw 0.25)) Nothing Nothing RuleSolid (Zw 0) Nothing True)))
+          @?= Right (Just (Just (RuleSpec Nothing 19661 (Just (Zw 0.25)) (Just (Zw 0.25)) Nothing RuleSolid (Zw 0) Nothing True)))
         fmap (fmap hsRuleBefore) (headingOf "[headings.2]\nrule-before = false\n") @?= Right (Just Nothing)
         codes (parseStyle (FileId 0) "[headings.2]\nrule-before = true\n") @?= ["G03006"],
       testCase "the spaces of a rule in mm (golem-driver ADR 0035)" $ do
@@ -1567,8 +1584,8 @@ tests =
         codes (parseStyle (FileId 0) "[tables]\nnumber = \"表{x}\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[tables]\nsize = \"8pt\"\n") @?= ["G03136"],
       testCase "root ADR 0509: [figures] caption-position, caption-align and caption-gap, and the errors of their values" $ do
-        fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "") @?= Right ("below", "start", Abs 0)
-        fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "[figures]\ncaption-position = \"side\"\ncaption-align = \"center\"\ncaption-gap = \"1zw\"\n") @?= Right ("side", "center", Zw 1)
+        fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "") @?= Right ("below", Nothing, Abs 0)
+        fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "[figures]\ncaption-position = \"side\"\ncaption-align = \"center\"\ncaption-gap = \"1zw\"\n") @?= Right ("side", Just "center", Zw 1)
         codes (parseStyle (FileId 0) "[figures]\ncaption-position = \"left\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[figures]\ncaption-align = \"middle\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[figures]\ncaption-gap = \"wide\"\n") @?= ["G03257"]
@@ -1640,7 +1657,41 @@ tests =
       findCycleTests,
       testCase "marks is not a key of the manifest (golem-pdf ADR 0004)" $
         withProject [("manifest.toml", manifest ["\"a.gm\""] <> "\n[targets.pdf]\nmarks = \"japanese\"\n"), ("a.gm", "")] $ \root ->
-          loadProject root >>= (@?= ["G03136"]) . codes
+          loadProject root >>= (@?= ["G03136"]) . codes,
+      testCase "root_adr0718_i3_hash_mismatch: pinned sha256 accepts lowercase 64 hex and rejects mismatches with G08021" $ do
+        let goodSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" -- sha256("abc")
+            src sha =
+              T.unlines
+                [ "[fonts.body]",
+                  "ja = \"fonts/body.otf\"",
+                  "ja-sha256 = \"" <> sha <> "\"",
+                  "ja-version = \"1.0.0\"",
+                  "unicode-fonts = [{ match = [\"gc=P\"], font = \"fonts/punct.otf\", sha256 = \"" <> sha <> "\", version = \"2.0\" }]"
+                ]
+        codes (parseStyle (FileId 0) (src "not-a-sha256")) @?= ["G03006"]
+        codes (parseStyle (FileId 0) (src (T.toUpper goodSha))) @?= ["G03006"]
+        case parseStyle (FileId 0) (src goodSha) of
+          Left ds -> assertFailure (show ds)
+          Right st -> do
+            let roles = Map.toAscList (stFonts st)
+            ok <- fontHashDiagnostics (FileId 0) (src goodSha) True roles (\_ -> pure (Just "abc"))
+            ok @?= []
+            ds <- fontHashDiagnostics (FileId 0) (src goodSha) True roles (\p -> pure (if p == "fonts/body.otf" then Just "other" else Just "abc"))
+            case ds of
+              [d] -> do
+                diagCode d @?= DiagnosticCode "G08021"
+                diagSeverity d @?= Error
+                lookup "path" (diagFacts d) @?= Just (FactText "fonts/body.otf")
+                lookup "role" (diagFacts d) @?= Just (FactText "body")
+                lookup "script" (diagFacts d) @?= Just (FactText "ja")
+                lookup "sha256" (diagFacts d) @?= Just (FactText goodSha)
+              _ -> assertFailure ("expected 1 G08021, got " <> show ds)
+            dsUni <- fontHashDiagnostics (FileId 0) (src goodSha) True roles (\p -> pure (if p == "fonts/punct.otf" then Just "other" else Just "abc"))
+            case dsUni of
+              [d] -> do
+                diagCode d @?= DiagnosticCode "G08021"
+                lookup "script" (diagFacts d) @?= Just (FactText "unicode")
+              _ -> assertFailure ("expected 1 G08021, got " <> show dsUni)
     ]
 
 -- | The paths findCycles returns are non-empty (docs/adr ADR 0027).
@@ -1813,8 +1864,8 @@ styleTests =
         paraStyle s (Just "nope") @?= Nothing
         noBase (paraStyle s (Just "caption")) @?= noBase (paraStyle s Nothing)
         noBase (paraStyle s (Just "sidenote")) @?= noBase (paraStyle s Nothing)
-        Map.keys (stParaStyles s) @?= ["body", "caption", "code", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
-        Map.keys (stCharStyles s) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "toc-page-number", "url"],
+        Map.keys (stParaStyles s) @?= ["body", "caption", "code", "display-math", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
+        Map.keys (stCharStyles s) @?= ["bold", "code", "italic", "no-break", "note-mark", "strong", "subscript", "superscript", "theorem-name", "toc-page-number", "url"],
       testCase "a user definition overrides the keys it writes" $ do
         s <- parsed "[paragraph-styles.caption]\nsize = \"0.8zw\"\n"
         (paraStyle s (Just "caption") >>= psSize) @?= Just (Zw (4 / 5))
@@ -2036,6 +2087,17 @@ noteMarkTests =
         codes (parseStyle (FileId 0) "[headings.0]\n") @?= ["G03143"]
         let ms = msgs (parseStyle (FileId 0) "[headings.7]\n")
         assertBool (show ms) (any ("見出しの段は 1 から 6 のどれかです: 7" `T.isInfixOf`) ms),
+      testCase "root ADR 0641: [theorems], [math], and [figures] align/space-before/space-after" $ do
+        let ok = "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\n[math]\nnumber = \"({chapter}.{n})\"\n[figures]\nalign = \"center\"\nspace-before = 1\nspace-after = 1\n"
+        codes (parseStyle (FileId 0) ok) @?= []
+        codes (parseStyle (FileId 0) "[theorems.nosuch]\nname = \"定理\"\n") @?= ["G03425"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\ncounter = \"t\"\n") @?= ["G03426"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nunknown = 1\n") @?= ["G03427"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nqed = \"yes\"\n") @?= ["G03428"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nname-style = \"missing\"\n") @?= ["G03429"]
+        codes (parseStyle (FileId 0) "[figures]\nalign = \"middle\"\n") @?= ["G03430"]
+        codes (parseStyle (FileId 0) "[math]\nnumber = \"no-slot\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[paragraph-styles.theorem]\n[theorems.theorem]\nname = \"定理\"\nnumber = \"no-slot\"\n") @?= ["G03006"],
       testCase "{k} of a heading's format is below its level (docs/adr/0188)" $ do
         codes (parseStyle (FileId 0) "[headings.2]\nnumber = \"{2}.{n}\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[headings.1]\nnumber = \"{2}\"\n") @?= ["G03006"]
@@ -2898,12 +2960,16 @@ regexStyleTests =
         (paraStyle s Nothing >>= psRegexStyles) @?= Just [RegexStyleDef "[―]{2}" "dash" (Just CharBoxTcy) (Just 2)]
         codes (parseStyle (FileId 0) "[character-styles.d]\nbox = \"round\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[character-styles.d]\ninner-tracking = 10001\n") @?= ["G03006"],
-      testCase "root_adr0661_settings: G03338 at a box-width of 0 or less, or without a box, where it is written" $ do
+      testCase "root_adr0710_i1_g03338: G03338 at a box-width of 0 or less, or without a box, where it is written" $ do
         let regex more = "[character-styles.d]\nsynthetic-bold = true\n" <> more <> "\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box = \"fit\", box-width = 0 }, { pattern = 'b', style = \"d\", box-width = 2 }]\n"
         messages (parseStyle (FileId 0) (regex ""))
           @?= [ "G03338 box-width は 0 より大きい数です（body の 1 番目の正規表現）",
                 "G03338 箱のない正規表現スタイルに box-width があります。box を fit か tcy にします（body の 2 番目の正規表現）"
               ]
+        -- both conditions on one rule emit two G03338s
+        codes (parseStyle (FileId 0) "[character-styles.d]\nsynthetic-bold = true\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box-width = 0 }]\n") @?= ["G03338", "G03338"]
+        -- valid box-width = 1 emits no diagnostic
+        codes (parseStyle (FileId 0) "[character-styles.d]\nbox = \"fit\"\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box-width = 1 }]\n") @?= []
         -- the width of the character style, where the character style writes it
         codes (parseStyle (FileId 0) "[character-styles.d]\nbox-width = -1\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = 'a', style = \"d\", box = \"fit\" }]\n") @?= ["G03338"]
         -- a box of the character style takes the width of the regex style

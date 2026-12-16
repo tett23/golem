@@ -219,7 +219,7 @@ tests =
                 }
             r = regexRules st
         -- toc-1 to toc-6 are based on body too (docs/adr/0264)
-        Map.keys r @?= ["body", "caption", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
+        Map.keys r @?= ["body", "caption", "display-math", "quote", "sidenote", "table", "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6", "verse"]
         [s' | (_, s', _) <- Map.findWithDefault [] "quote" r] @?= ["bold"]
     ]
   where
@@ -269,6 +269,13 @@ boxTests =
         para r [cs "manual" [t "b"], t "c"] @?= [cs "n" [cs "manual" [t "b"], t "c"]]
         [rcReason c | c <- matchesOf r [cs "manual" [t "b"], t "c"]] @?= ["manual"]
         [rcReason c | c <- matchesOf r [t "b", IndexMark sp (IndexEntry ["k"] [] IndexPoint), t "c"]] @?= ["manual"],
+      testCase "root_adr0710_i3_ruby: a match inside a ruby base or crossing a ruby boundary makes no box" $ do
+        let inside = boxRules [("body", [("ab", "n", fit 1)])]
+            cross = boxRules [("body", [("bc", "n", fit 1)])]
+        boxesIn 0 (para inside [ruby ["ab"] "えーびー"]) @?= []
+        [rcReason c | c <- matchesOf inside [ruby ["ab"] "えーびー"]] @?= ["ruby"]
+        boxesIn 0 (para cross [ruby ["ab"] "えーびー", t "c"]) @?= []
+        [rcReason c | c <- matchesOf cross [ruby ["ab"] "えーびー", t "c"]] @?= ["ruby"],
       testCase "root_adr0661_i2_overlap: a run that splits a grapheme makes no box" $
         [rcReason c | c <- matchesOf (boxRules [("body", [("a", "n", fit 1)])]) [t "a\x0301"]] @?= ["grapheme"],
       testProperty "root_adr0661_i2_overlap: the boxes do not cross and are the matches recorded as boxed" $

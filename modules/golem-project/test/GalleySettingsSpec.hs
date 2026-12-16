@@ -52,8 +52,8 @@ tests =
         codesAt (parseStyle fid "[galley]\nfont-size-pt = -1\n") @?= [("G03424", T.length "[galley]\nfont-size-pt = ")]
         codesAt (parseStyle fid "[galley]\nmargin-mm = [1, 2, 3]\n") @?= [("G03424", T.length "[galley]\nmargin-mm = ")]
         codesAt (parseStyle fid "[galley]\npaper = \"A3\"\n") @?= [("G03424", T.length "[galley]\npaper = ")],
-      testCase "root_adr0662_a1_isolation: an unknown key of [galley] is G03006 at the key" $
-        map fst (codesAt (parseStyle fid "[galley]\nfont-size = 12\n")) @?= ["G03006"],
+      testCase "root_adr0662_a1_isolation: an unknown key of [galley] is G03136 at the key" $
+        map fst (codesAt (parseStyle fid "[galley]\nfont-size = 12\n")) @?= ["G03136"],
       testCase "root_adr0662_a1_isolation: a format that leaves no text area is G03424 at [galley]" $ do
         -- at the name of the table
         codesAt (resolveGalley fid "[galley]\nmargin-mm = [20, 100, 20, 100]\n") @?= [("G03424", 1)]

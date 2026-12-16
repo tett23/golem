@@ -72,7 +72,9 @@ data PhysicalSettings = PhysicalSettings
     -- | the areas of each column that a block that cannot be shortened is not placed over (root ADR 0456)
     physicalAvoid :: AvoidAt Sp,
     -- | Non-negotiable initial rows, keyed by the first line (root ADR 0476).
-    physicalHardPrefixes :: !(Map Int (Int, Golem.Syntax.SrcSpan))
+    physicalHardPrefixes :: !(Map Int (Int, Golem.Syntax.SrcSpan)),
+    -- | how the pages are broken, from style.toml (root ADR 0646)
+    physicalBreaking :: !PageBreaking
   }
 
 data PhysicalFailure
@@ -99,6 +101,8 @@ data PhysicalState = PhysicalState
   { psPage :: !Int,
     psColumn :: !Int,
     psSet :: !(ColumnSetAt Sp),
+    -- | the set of columns outside the index, from 0 (root ADR 0717)
+    psOuter :: !(ColumnSetAt Sp),
     psUsed :: !Sp,
     psNotesUsed :: !Sp,
     psSlots :: ![(Sp, Slotted)],
@@ -330,7 +334,7 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
@@ -790,8 +794,10 @@ placeNext :: PhysicalSettings -> PhysicalState -> FlowAt Sp -> [FlowAt Sp] -> Ei
 -- the lines of the master frame of the pages after it (root ADR 0530)
 placeNext cfg st (FMaster k) _ = Right (masterExtent cfg st k)
 -- a column is as long as the master frame of its page (root ADR 0530)
-placeNext cfg0 st flow rest = do
-  let cfg = cfg0 {physicalCapacity = psCapacity st}
+placeNext cfg0 st0 flow rest = do
+  let cfg = cfg0 {physicalCapacity = psCapacity st0}
+      -- the figures waiting go before a heading, the rest of the column left empty (root ADR 0652)
+      st = if headingFlow flow then flushWaiting cfg st0 else st0
   let boundaryNeed = min (physicalCapacity cfg) (psPendingSpace st + firstNeed cfg (psNotesUsed st > 0) 1 (flow : rest))
       afterBlank = if psBlankActive st && occupies flow && not (empty st) && boundaryNeed > room cfg st then nextColumn cfg st else st
       before = case flow of
@@ -817,6 +823,19 @@ placeNext cfg0 st flow rest = do
     (ruled@FRuled {}, _) -> placeRuledKeeping cfg before ruled rest
     _ -> placeFlow cfg before flow
   pure (if occupies flow then checkWaits placed else placed)
+
+-- | A heading of any level, with rules or without (root ADR 0652).
+headingFlow :: FlowAt Sp -> Bool
+headingFlow = \case
+  FHeading {} -> True
+  FRuled {frBody = RuledHeading {}} -> True
+  _ -> False
+
+-- | The next columns until the figures waiting are placed (root ADR 0652).
+flushWaiting :: PhysicalSettings -> PhysicalState -> PhysicalState
+flushWaiting cfg st
+  | null (psDeferred st) = st
+  | otherwise = flushWaiting cfg (nextColumn cfg st)
 
 occupies :: FlowAt Sp -> Bool
 occupies = \case
@@ -1048,6 +1067,24 @@ block does not leave it for its own keeps, as from an empty column.
 heldHere :: PhysicalSettings -> PhysicalState -> Bool
 heldHere cfg st = or [Set.member sp (physicalHeld cfg) | (UnmetKeepNext sp, page, column, _, _, _) <- psWaits st, page == psPage st, column == psColumn st]
 
+{- | Another set of columns in free alignment, as 'Golem.Layout.Paginate'
+does on the grid (root ADR 0025, root ADR 0441, root ADR 0717): after the
+length used on a page of a set of one column while room is left there,
+on the next page otherwise.
+-}
+switchPhysicalColumns :: PhysicalSettings -> PhysicalState -> ColumnSetAt Sp -> Either PhysicalFailure PhysicalState
+switchPhysicalColumns cfg st set =
+  let settled = drainCarry cfg st
+      -- the set ends at the type area or above the footnotes of the column before, whichever comes first (root ADR 0441)
+      adjustment = min (psNotesUsed settled) (psAdjustment settled)
+      setRoom = min (physicalCapacity cfg) (limit cfg settled - psNotesUsed settled) - psUsed settled
+   in if (csColumns (psSet settled) == 1 && setRoom > 0) || (empty settled && psColumn settled == 0)
+        then
+          let first = psUsed settled
+              closed = close cfg settled
+           in Right closed {psSet = set {csFirstLine = first}, psColumn = 0, psReserved = psNotesUsed settled, psAdjustment = adjustment, psSetAdjustment = adjustment, psUsed = first, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+        else let fresh = nextPage cfg settled in Right fresh {psSet = set {csFirstLine = 0}}
+
 {- | The extent of a column of the master frame of the pages after an
 'FMaster' of k lines (root ADR 0530), (k - 1) × P + F: of the page it is
 on while nothing is placed on the page, else of the next page.
@@ -1172,18 +1209,10 @@ placeFlow cfg st = \case
   FNoBreakLines _ n | n <= 0 -> Right st
   FNoBreakLines span' _ -> Right (waitForPrior (UnmetNoBreak span') (1, False) st)
   FKeepNext span' _ -> Right (waitForPrior (UnmetKeepNext span') (1, False) st)
-  FRestoreColumns -> Right ((nextPage cfg st) {psSet = physicalColumns cfg})
-  FSwitchColumns set ->
-    let settled = drainCarry cfg st
-        -- the set ends at the type area or above the footnotes of the column before, whichever comes first (root ADR 0441)
-        adjustment = min (psNotesUsed settled) (psAdjustment settled)
-        setRoom = min (physicalCapacity cfg) (limit cfg settled - psNotesUsed settled) - psUsed settled
-     in if (csColumns (physicalColumns cfg) == 1 && setRoom > 0) || (empty settled && psColumn settled == 0)
-          then
-            let first = psUsed settled
-                closed = close cfg settled
-             in Right closed {psSet = set {csFirstLine = first}, psColumn = 0, psReserved = psNotesUsed settled, psAdjustment = adjustment, psSetAdjustment = adjustment, psUsed = first, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
-          else let fresh = nextPage cfg settled in Right fresh {psSet = set {csFirstLine = 0}}
+  FRestoreColumns -> Right ((nextPage cfg st) {psSet = psOuter st})
+  -- the set of columns stays up to the next one, and the index goes back to it (root ADR 0717)
+  FSetColumns _ set -> (\s -> s {psOuter = set {csFirstLine = 0}}) <$> switchPhysicalColumns cfg st set
+  FSwitchColumns set -> switchPhysicalColumns cfg st set
   -- a turned figure takes a page with nothing on it, or waits (golem-driver ADR 0034)
   FPageFigure ident labels marks
     | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st -> Right (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks))
@@ -1193,8 +1222,11 @@ placeFlow cfg st = \case
     | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st && even (psPage st) -> Right (nextPage cfg (putSlot (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks)) (physicalCapacity cfg) (SPageFigure (ident + 1)) [] []))
     | otherwise -> Right st {psDeferred = psDeferred st <> [WaitingSpread ident labels marks]}
   FTable ident before header rows caption below
-    | Just (unit, source) <- physicalRetention cfg -> placeTableAcross cfg unit source st ident before header rows caption below
-    | otherwise -> placeTable cfg st ident before header rows caption below
+    | Just (unit, source) <- physicalRetention cfg ->
+        keptRows cfg st ident $ \keeps s0 -> do
+          placed <- placeTableAcross cfg unit source s0 ident before header rows caption below
+          pure (if maybe True (\k -> keptIn k (rowPartsOf s0 placed rows)) keeps then Just placed else Nothing)
+    | otherwise -> keptRows cfg st ident (\keeps s0 -> placeTable keeps cfg s0 ident before header rows caption below)
   FCode geometry caption first continued rows -> placeCode cfg st geometry caption first continued rows
   ruled@FRuled {} -> placeRuled cfg st ruled []
   FBoxed ident before after [FParagraph keep lines'] -> placeBoxedParagraph cfg st ident before after keep [(0, line) | line <- lines']
@@ -2048,8 +2080,41 @@ tableReady cfg st before lines' =
         then fit cfg st (required + space)
         else tableReady cfg (nextColumn cfg st) before lines'
 
-placeTable :: PhysicalSettings -> PhysicalState -> Int -> Sp -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> Either PhysicalFailure PhysicalState
-placeTable cfg st0 ident before header rows caption below = do
+{- | A table placed by @at@ with the body rows that keep-first-rows and
+keep-last-rows ask for on each side of every break (root ADR 0646): from
+here, or else from the start of the next column once; else as before
+them, recorded ('UnkeptTableRows'). With both 1, as before them.
+-}
+keptRows :: PhysicalSettings -> PhysicalState -> Int -> (Maybe (Int, Int) -> PhysicalState -> Either PhysicalFailure (Maybe PhysicalState)) -> Either PhysicalFailure PhysicalState
+keptRows cfg st ident at
+  | keeps == (1, 1) = ordinary st
+  | otherwise =
+      at (Just keeps) st >>= \case
+        Just placed -> Right placed
+        Nothing
+          | empty st -> unkept <$> ordinary st
+          | otherwise -> let moved = nextColumn cfg st in at (Just keeps) moved >>= maybe (unkept <$> ordinary moved) Right
+  where
+    keeps = (pbKeepFirstRows (physicalBreaking cfg), pbKeepLastRows (physicalBreaking cfg))
+    ordinary s = fromMaybe s <$> at Nothing s
+    unkept placed = placed {psUnmet = psUnmet placed <> [UnkeptTableRows ident]}
+
+{- | The body rows of a table in each column they are placed in, in order,
+of the columns closed after @before@ and the column of @after@.
+-}
+rowPartsOf :: PhysicalState -> PhysicalState -> [[LineBox]] -> [Int]
+rowPartsOf before after rows =
+  let firsts = IS.fromList [lbId l | l : _ <- rows]
+      closed = reverse (takeWhile (\po -> (poNumber po, poColumn po) >= (psPage before, psColumn before)) (psDone after))
+      columns = [poSlots po | po <- closed] <> [psSlots after]
+   in filter (> 0) [length [() | (_, SLine l) <- slots, IS.member l firsts] | slots <- columns]
+
+-- | Whether every break has kf parts or more before it and kl or more after it (root ADR 0646).
+keptIn :: (Int, Int) -> [Int] -> Bool
+keptIn (kf, kl) parts = all (>= kf) (take (length parts - 1) parts) && all (>= kl) (drop 1 parts)
+
+placeTable :: Maybe (Int, Int) -> PhysicalSettings -> PhysicalState -> Int -> Sp -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> Either PhysicalFailure (Maybe PhysicalState)
+placeTable keeps cfg st0 ident before header rows caption below = do
   let pitch = physicalPagePitch cfg
       firstRow = fromMaybe [] (safeHead rows)
       captionRows = if not below || length rows <= 1 then caption else []
@@ -2076,12 +2141,12 @@ placeTable cfg st0 ident before header rows caption below = do
                   reserve = fromIntegral (length header + length firstRow) * pitch
                   continue start = do
                     placedCaption <- if below then Right start else placeTableLinesReserved cfg reserve start caption
-                    placeTableRows cfg ident header rows caption below placedCaption
+                    placeTableRows keeps cfg ident header rows caption below placedCaption
               -- the header row and the first row off the frames of wrap around (root ADR 0456)
               case spotIn cfg start0 ident (psUsed start0) minimumExtent of
                 SpotAt v -> continue start0 {psUsed = v}
-                SpotUnplaced -> Right ready {psUnmet = psUnmet ready <> [UnplacedBlock ident]}
-                SpotNone -> placeTable cfg (nextColumn cfg ready) ident before header rows caption below
+                SpotUnplaced -> Right (Just ready {psUnmet = psUnmet ready <> [UnplacedBlock ident]})
+                SpotNone -> placeTable keeps cfg (nextColumn cfg ready) ident before header rows caption below
 
 {- | A table within page or spread retention (root ADR 0377 and root ADR
 0401): whole rows go on in the next column, the header and the first row
@@ -2175,12 +2240,18 @@ placeTableLinesReserved cfg reserve = go
       placed <- putLineWithReserve True cfg adjusted line
       go (placed {psAdjustment = psAdjustment st}) rest
 
-placeTableRows :: PhysicalSettings -> Int -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> PhysicalState -> Either PhysicalFailure PhysicalState
-placeTableRows cfg ident header rows caption below startingState = do
+{- | The rows of a table from its header row. With @keeps@, a break keeps
+keep-first-rows body rows or more before it and keep-last-rows or more
+after it, moved back over the rows of the part in the column when the
+rows after it are too few; none when no break of the column does
+(root ADR 0646).
+-}
+placeTableRows :: Maybe (Int, Int) -> PhysicalSettings -> Int -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> PhysicalState -> Either PhysicalFailure (Maybe PhysicalState)
+placeTableRows keeps cfg ident header rows caption below startingState = do
   let headerStart = psUsed startingState
       following = fromMaybe [] (safeHead rows) <> (if below && length rows <= 1 then caption else [])
   withHeader <- placeTableLinesReserved cfg (fromIntegral (length following) * pitch) startingState header
-  go headerStart True withHeader rows
+  go headerStart True True [] withHeader rows
   where
     pitch = physicalPagePitch cfg
     -- a part of the table, with the header row or not
@@ -2189,8 +2260,8 @@ placeTableRows cfg ident header rows caption below startingState = do
       | otherwise =
           let segment = TableSegment ident start (if null header || not headed then Nothing else Just (start + fromIntegral (length header - 1) * pitch)) (psUsed st - pitch)
            in st {psTables = psTables st <> [segment]}
-    go start headed st [] = if below then placeTableLinesReserved cfg 0 (finish start headed st) caption else Right (finish start headed st)
-    go start headed st (row : rest) = do
+    go start headed _ _ st [] = Just <$> (if below then placeTableLinesReserved cfg 0 (finish start headed st) caption else Right (finish start headed st))
+    go start headed isFirst part st (row : rest) = do
       let lastCaption = if below && null rest then caption else []
           withLastCaption = row <> lastCaption
           firstRow = psUsed st == start + (if headed then fromIntegral (length header) * pitch else 0)
@@ -2198,22 +2269,36 @@ placeTableRows cfg ident header rows caption below startingState = do
           past = clearFrom (physicalAvoid cfg (psPage st) (psColumn st) (psSet st) ident) (psUsed st) (fromIntegral (length withLastCaption) * pitch)
           moved = (finish start headed st) {psUsed = past}
       if past /= psUsed st && tableNeed cfg moved True withLastCaption <= room cfg moved
-        then go past False moved (row : rest)
+        then go past False isFirst part moved (row : rest)
         else
           if past == psUsed st && (tableNeed cfg st True withLastCaption <= room cfg st || firstRow)
             then do
               placed <- placeTableLinesReserved cfg (fromIntegral (length lastCaption) * pitch) st row
-              go start headed placed rest
-            else do
-              let fresh = nextColumn cfg (finish start headed st)
-                  repeated = [line {lbNotes = [], lbLabels = [], lbMarks = []} | line <- header]
-                  ready0 = tableReady cfg fresh 0 (repeated <> withLastCaption)
-                  -- the header row again and the row off the frames (root ADR 0456)
-                  ready = case spotIn cfg ready0 ident (psUsed ready0) (fromIntegral (length repeated + length withLastCaption) * pitch) of
-                    SpotAt v -> ready0 {psUsed = v}
-                    _ -> ready0
-              withHeader <- placeTableLinesReserved cfg (fromIntegral (length withLastCaption) * pitch) ready repeated
-              go (psUsed ready) True withHeader (row : rest)
+              go start headed isFirst (part <> [(start, headed, st, row : rest)]) placed rest
+            else case keeps of
+              Nothing -> breakBefore start headed st (row : rest)
+              Just (kf, kl) ->
+                let kept = length part - max 0 (kl - length (row : rest))
+                 in if kept < kf || (not isFirst && kept < kl)
+                      then Right Nothing
+                      else case drop kept part of
+                        (startk, headedk, stk, rowsk) : _ -> breakBefore startk headedk stk rowsk
+                        [] -> breakBefore start headed st (row : rest)
+    -- the part closed here and the rows from the next column, the header row again
+    breakBefore start headed st = \case
+      [] -> go start headed False [] st []
+      remaining@(row : rest) -> do
+        let lastCaption = if below && null rest then caption else []
+            withLastCaption = row <> lastCaption
+            fresh = nextColumn cfg (finish start headed st)
+            repeated = [line {lbNotes = [], lbLabels = [], lbMarks = []} | line <- header]
+            ready0 = tableReady cfg fresh 0 (repeated <> withLastCaption)
+            -- the header row again and the row off the frames (root ADR 0456)
+            ready = case spotIn cfg ready0 ident (psUsed ready0) (fromIntegral (length repeated + length withLastCaption) * pitch) of
+              SpotAt v -> ready0 {psUsed = v}
+              _ -> ready0
+        withHeader <- placeTableLinesReserved cfg (fromIntegral (length withLastCaption) * pitch) ready repeated
+        go (psUsed ready) True False [] withHeader remaining
 
 breakAt :: PhysicalSettings -> BreakKind -> PhysicalState -> PhysicalState
 breakAt cfg kind st = case kind of

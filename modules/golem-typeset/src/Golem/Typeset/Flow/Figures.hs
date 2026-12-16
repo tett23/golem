@@ -44,6 +44,7 @@ module Golem.Typeset.Flow.Figures
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Exception (evaluate)
 import Control.Monad (join)
 import Data.Bifunctor (first, second)
@@ -201,7 +202,8 @@ placeFigure fe u fig content =
       captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
       -- the arguments of root ADR 0509, or those of [figures]
       placement = figPlacement fig
-      captionAlign = fromMaybe (styleCaptionAlign style) (fpCaptionAlign placement)
+      -- not written, by the place the caption is written at, side for a figure of a page of its own below (root ADR 0645)
+      captionAlign = fromMaybe (defaultFigureCaptionAlign written0) (fpCaptionAlign placement <|> styleCaptionAlign style)
       captionGap = maybe (dimToSp fs (stFigureCaptionGap style)) (figureGapSp fs) (fpCaptionGap placement >>= parseCaptionGap)
       -- the caption as paragraphs of caption over the inner width (docs/adr/0367)
       -- in the style of the file of the caption (docs/adr/0389), each line aligned as caption-align asks (root ADR 0509)
@@ -313,9 +315,9 @@ placeFigure fe u fig content =
       zeroErrs = [zeroAcrossError (uSpan u) | across0 == 0, not tooDeep, not noLine]
       errs = (<> zeroErrs) $ case (figWrap fig, ex) of
         (Nothing, _) | noLine -> [diagnostic "G07131" Error (uSpan u) "図版の一行分の領域が段に収まりません"]
-        -- no wrapping on a page of columns (docs/adr ADR 0018)
+        -- no wrapping on a page of columns (docs/adr ADR 0018), nor in a set of columns (root ADR 0717)
         (Just _, _)
-          | length (pgColumns geom) > 1 -> [diagnostic "G07026" Error (uSpan u) "段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください"]
+          | length (pgColumns geom) > 1 || maybe False ((> 1) . csColumns) (uColumnSet u) -> [diagnostic "G07026" Error (uSpan u) "段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください"]
         (Just _, Just e)
           | isNothing written || measure - widest e < 8 * fs ->
               [diagnostic "G07022" Error (uSpan u) ("回り込む図版の幅が不正です。行の残りを本文の 8 字分以上にしてください: " <> fromMaybe "" (figWidth fig))]
@@ -332,8 +334,18 @@ placeFigure fe u fig content =
       captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
       -- a figure of a page of its own: its caption over the image at the start or the end of the type area (root ADR 0509)
       pageCaptionOffset = if captionPos == FigCaptionAbove then 0 else fromIntegral (max 0 (capacity - span')) * pitch
-      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
-   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
+      figImageAlign =
+        if captionPos == FigCaptionSide || isJust (figWrap fig)
+          then Nothing
+          else
+            fpAlign placement
+              <|> ( case stFigureAlign style of
+                      "center" -> Just FigCaptionCenter
+                      "end" -> Just FigCaptionEnd
+                      _ -> Nothing
+                  )
+      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure Nothing, [], pageNotices, captionMarks)
+   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (fromMaybe "" (figureFileSource (figSource fig))) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing figImageAlign, errs, notices, captionMarks)
 
 {- | Where the image of a figure of a page of its own goes on a page
 (root ADR 0509), in the coordinates of the page: the rectangle the image
@@ -468,9 +480,9 @@ figureGapSp fs = \case
 styleCaptionPosition :: Style -> FigureCaptionPosition
 styleCaptionPosition st = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition st) figureCaptionPositionNames)
 
--- | [figures] caption-align (root ADR 0509).
-styleCaptionAlign :: Style -> FigureCaptionAlign
-styleCaptionAlign st = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign st) figureCaptionAlignNames)
+-- | [figures] caption-align (root ADR 0509), if it is written (root ADR 0645).
+styleCaptionAlign :: Style -> Maybe FigureCaptionAlign
+styleCaptionAlign st = stFigureCaptionAlign st >>= (`lookup` figureCaptionAlignNames)
 
 {- | The lines of a paragraph of a caption (root ADR 0509): justified for
 start, as before; ragged for the centre and the end.
@@ -652,7 +664,7 @@ captionLinesOf fe u lead number = \case
         captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
         -- a paragraph of caption over the measure less the lead (docs/adr/0367)
         -- in the style of the file of the caption (docs/adr/0389)
-        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure fe - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
+        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure (forUnit fe u) - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
         cb = headingBlock fs pitch cs (partRows ls) 1
         notes = unitNotes fe u captionAnchors
         lineOf = lineIndexOfItems [] (map ptLine ls)
@@ -669,7 +681,7 @@ captionLinesOf fe u lead number = \case
 -- | The code blocks of the units, set line by line, by the index of their units (golem-driver ADR 0017).
 codeBlocksOf :: FlowEnv -> [(Int, Unit)] -> Map Int SetCode
 codeBlocksOf fe units =
-  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure fe) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
+  Map.fromList [(i, codeBlockOf (feSourceAt fe) (feGeom fe) (feFonts fe) (feMeasure (forUnit fe u)) (length (pgLineGrid (feGeom fe))) u lead code (codeCaptionOf fe u lead code)) | (i, u@Unit {uKind = UCode lead code}) <- units]
 
 -- | G07027: the text of a list item leaves 8 characters of the type area (golem-driver ADR 0013).
 listTooDeep :: SrcSpan -> Diagnostic
@@ -686,7 +698,7 @@ deepListErrors fe widths units =
         UPara _ -> True
         UTerm _ -> True
         _ -> False,
-      feMeasure fe - listsOuter widths u < 8 * pgFontSize (feGeom fe)
+      feMeasure (forUnit fe u) - listsOuter widths u < 8 * pgFontSize (feGeom fe)
     ]
 
 {- | Sets a code block of a unit that starts @lead@ from the line start in

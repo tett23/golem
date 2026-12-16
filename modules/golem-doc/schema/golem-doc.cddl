@@ -43,6 +43,8 @@ block-body =
   / [22, hide-size / null, hide-size]
   / [23, page: uint64, x: uint64, y: uint64, width: uint64, height: uint64]
   / [24, lines: [* tstr], font: tstr / null, alt: tstr / null, min-scale: rational] ; text art (root ADR 0602): min-scale greater than 0 and at most 1
+  / math-block-body                                ; display math (root ADR 0700)
+  / theorem-body                                   ; theorem paragraph (root ADR 0700)
 
 hide-size = [0, rational] / [1, uint64]
 ; 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005);
@@ -56,6 +58,7 @@ page-control = [0]                                 ; no page break
              / [1, 1..9223372036854775807]         ; need lines
              / [2, -9223372036854775808..-1 / 1..9223372036854775807] ; adjust the lines of the column
              / [3, uint64]              ; explicit no-page-break line count
+             / [4, ? tstr]                         ; column switch (root ADR 0717)
 alignment = 0..3                                   ; default, left, center, right
 table = [aligns: [* alignment], widths: [* column-width], caption: inlines / null, nonumber: bool, style: style-ref / null, header: [* inlines], rows: [* [* inlines]], ? table-style: tstr / null] ; style: null is table (docs/adr/0262); table-style: root ADR 0526
 column-width = [0] / [1, rational] / [2, uint64] / [3, rational]  ; auto, zw, sp, percent
@@ -63,7 +66,7 @@ figure = [src: figure-source, web: tstr / null, alt: tstr, wrap: (0 / 1) / null,
 figure-source = tstr
               / [0, body: [* located-text], options: located-text / null]
 located-text = [span, tstr]
-figure-placement = [caption-position: (0 / 1 / 2) / null, caption-align: (0 / 1 / 2) / null, caption-gap: tstr / null, split: uint64 / null, spread: bool, extent: (0 / 1) / null, ? halftone: tstr / null] ; caption-position: 0 above, 1 below, 2 side; caption-align: 0 start, 1 center, 2 end; split: 2 or more; extent: 0 trim, 1 bleed (root ADR 0509); halftone: print preset name (root ADR 0574)
+figure-placement = [caption-position: (0 / 1 / 2) / null, caption-align: (0 / 1 / 2) / null, caption-gap: tstr / null, split: uint64 / null, spread: bool, extent: (0 / 1) / null, ? (halftone: tstr / null, ? (align: (0 / 1 / 2) / null, space-before: tstr / null, space-after: tstr / null))] ; caption-position: 0 above, 1 below, 2 side; caption-align: 0 start, 1 center, 2 end; split: 2 or more; extent: 0 trim, 1 bleed (root ADR 0509); halftone: print preset name (root ADR 0574); align/space-before/space-after: root ADR 0641
 code = [lang: tstr / null, numbers: bool / null, file: tstr / null, caption: inlines / null, diff: bool, lines: [* code-line], nonumber: bool] ; nonumber: docs/adr/0200
 code-line = [text: tstr, number: uint64 / null, diff-mark: (0..2) / null, highlight: bool, callouts: [* 1..50], span: span / null] ; added, removed, context; span: docs/adr/0218
 channel = [0, depth: uint64] / [1] / [2]           ; toc, index, bibliography
@@ -115,6 +118,7 @@ inline-no-ruby =
   / [49, span, side: 0..1, tstr]                    ; quotation mark placed by [q] (root ADR 0631): side 0 opening, 1 closing; one grapheme
   / [50, span]                                     ; table cell joined to the cell on its left, the only inline of a table cell (root ADR 0636)
   / [51, span]                                     ; table cell joined to the cell above it, the only inline of a table cell (root ADR 0636)
+  / math-inline                                    ; inline math (root ADR 0700, root ADR 0723)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);
 ; 15 (a citation of one key) is retired (docs/adr/0266)
@@ -218,3 +222,15 @@ channel-decl = [name: tstr, order: 0 / 1, locators: bool] ; order: document, rea
 
 ; root ADR 0479: literal spelling or a normalized exact number
 tcy-content = [0, tstr] / [1, rational]
+
+; math and theorem nodes (root ADR 0700, root ADR 0723)
+math-inline = [37, span, source: tstr, math-expr]
+math-block-body = [37, source: tstr, environment: tstr, rows: [+ math-row]]
+math-row = [span, source: tstr, cells: [+ math-expr], numbered: bool, tag: tstr / null, label: tstr / null]
+math-expr = [0, atom: tstr]
+          / [1, parts: [* math-expr]]
+          / [2, operation: tstr, args: [* math-expr]]
+          / [3, base: math-expr, sub: math-expr / null, sup: math-expr / null]
+          / [4, environment: tstr, rows: [* [* math-expr]]]
+theorem-body = [38, style: style-ref, theorem-head, inlines]
+theorem-head = [name: tstr, number: tstr / null, qed: bool]

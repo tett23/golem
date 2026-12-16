@@ -19,7 +19,7 @@ import Data.Either (lefts)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isNothing)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver.Version (golemVersion)
@@ -27,6 +27,7 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.Manifest (positionSpan, readTomlTable)
 import Golem.Project.Paths (normalizeRelative, pathErrorMessage, resolveInRoot)
 import Golem.Project.Publication
+import Golem.Project.SuiteLock (parseSuiteLock, suiteVerificationSha256)
 import Golem.Syntax
 import System.Directory (doesFileExist)
 import System.FilePath (takeDirectory, (</>))
@@ -42,6 +43,10 @@ data PublicationInputs = PublicationInputs
 -- | The name of the fixed inputs, next to the publication file.
 lockFileName :: FilePath
 lockFileName = "publication.lock.json"
+
+-- | The name of the suite lock, next to the publication file or at the root.
+suiteLockFileName :: FilePath
+suiteLockFileName = "suite.lock.toml"
 
 type Failure = ([Diagnostic], Map FileId SourceInfo)
 
@@ -86,29 +91,33 @@ loadPublication root file = do
                           ["style.toml" | hasStyle, isNothing (Map.lookup KeyStyle res)]
                             <> ["preflight.toml" | hasPreflight, isNothing (Map.lookup KeyPreflight res)]
                     files <- Map.fromList <$> traverse (\p -> (,) p <$> BS.readFile (root </> p)) (nub (initial <> resolvedFilesOf r))
-                    let lock = renderLock pub r (LockInput files (Map.fromList [("golem", golemVersion)]))
-                    old <- try (BS.readFile lockPath) :: IO (Either IOException ByteString)
-                    case old of
-                      Right bytes
-                        | bytes /= TE.encodeUtf8 lock -> do
-                            let before = T.lines (TE.decodeUtf8Lenient bytes)
-                                after = T.lines lock
-                                changes = ["固定: " <> T.strip l | l <- before, l `notElem` after] <> ["今: " <> T.strip l | l <- after, l `notElem` before]
-                                lockText = TE.decodeUtf8Lenient bytes
-                            pure
-                              ( Left
-                                  ( [ diagnostic "G03423" Error (mkSpan lockFid 0 0) $
-                                        "固定した入力と今の入力が違います（"
-                                          <> T.intercalate "、" changes
-                                          <> "）。違いを確かめてから "
-                                          <> T.pack lockFileName
-                                          <> " を消して実行し直すと、今の入力で固定し直します"
-                                    ],
-                                    Map.insert lockFid (SourceInfo lockPath (mkLineIndex lockText)) (info src)
+                    suiteRes <- loadSuiteDigest (takeDirectory file) root
+                    case suiteRes of
+                      Left msg -> pure (Left ([diagnostic "G03422" Error (mkSpan fid 0 0) msg], info src))
+                      Right suiteSha -> do
+                        let lock = renderLock pub r (LockInput files (Map.fromList [("golem", golemVersion)]) suiteSha)
+                        old <- try (BS.readFile lockPath) :: IO (Either IOException ByteString)
+                        case old of
+                          Right bytes
+                            | bytes /= TE.encodeUtf8 lock -> do
+                                let before = T.lines (TE.decodeUtf8Lenient bytes)
+                                    after = T.lines lock
+                                    changes = ["固定: " <> T.strip l | l <- before, l `notElem` after] <> ["今: " <> T.strip l | l <- after, l `notElem` before]
+                                    lockText = TE.decodeUtf8Lenient bytes
+                                pure
+                                  ( Left
+                                      ( [ diagnostic "G03423" Error (mkSpan lockFid 0 0) $
+                                            "固定した入力と今の入力が違います（"
+                                              <> T.intercalate "、" changes
+                                              <> "）。違いを確かめてから "
+                                              <> T.pack lockFileName
+                                              <> " を消して実行し直すと、今の入力で固定し直します"
+                                        ],
+                                        Map.insert lockFid (SourceInfo lockPath (mkLineIndex lockText)) (info src)
+                                      )
                                   )
-                              )
-                      Right _ -> pure (Right (inputs r))
-                      Left _ -> BS.writeFile lockPath (TE.encodeUtf8 lock) >> pure (Right (inputs r))
+                          Right _ -> pure (Right (inputs r))
+                          Left _ -> BS.writeFile lockPath (TE.encodeUtf8 lock) >> pure (Right (inputs r))
   where
     filesOfProfile p = resolvedFilesOf (Resolved (profileResources p) Nothing Map.empty)
     inputs r =
@@ -118,6 +127,28 @@ loadPublication root file = do
             Just (File p) -> Just (root </> p)
             _ -> Nothing
         }
+    loadSuiteDigest dir r = do
+      let primary = dir </> suiteLockFileName
+          fallback = r </> suiteLockFileName
+      hasPrimary <- doesFileExist primary
+      target <-
+        if hasPrimary
+          then pure (Just primary)
+          else do
+            hasFallback <- doesFileExist fallback
+            pure (if hasFallback then Just fallback else Nothing)
+      case target of
+        Nothing -> pure (Right Nothing)
+        Just p -> do
+          raw <- try (BS.readFile p) :: IO (Either IOException ByteString)
+          case raw of
+            Left _ -> pure (Left ("suite.lock.toml を読めません: " <> T.pack p))
+            Right bytes -> case TE.decodeUtf8' bytes of
+              Left _ -> pure (Left ("suite.lock.toml が UTF-8 として読めません: " <> T.pack p))
+              Right txt -> case parseSuiteLock txt of
+                Left es -> pure (Left ("suite.lock.toml の検査に失敗しました: " <> T.intercalate "、" es))
+                Right sl ->
+                  pure (Right (Just (fromMaybe (sha256Hex bytes) (suiteVerificationSha256 sl))))
 
 -- | The files of the project with style.toml replaced by @bytes@.
 overlayStyle :: ByteString -> Files -> Files

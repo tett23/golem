@@ -613,11 +613,12 @@ tshow = T.pack . show
 
 {- | A page of 300 by 400 pt: 10pt on a 15pt pitch, the writing mode, the
 binding, the characters of a column, the lines, the columns (10pt
-apart), and the top and gutter of the type area in pt.
+apart), and the top and gutter of the type area in pt. The captions are
+at the start of their lines (root ADR 0645), as these tests measure them.
 -}
 pageStyle :: T.Text -> T.Text -> Int -> Int -> Int -> Int -> Int -> BS.ByteString
 pageStyle mode binding chars lines' cols top gutter =
-  figStyle . TE.encodeUtf8 . T.concat $
+  (<> "caption-align = \"start\"\n") . figStyle . TE.encodeUtf8 . T.concat $
     [ "[page]\nsize = { width = \"300pt\", height = \"400pt\" }\nbinding = \"",
       binding,
       "\"\nwriting-mode = \"",

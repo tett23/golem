@@ -1,0 +1,19 @@
+-- The TeX and LaTeX logos, with the letters T, E, X and L, A, T, E, X;
+-- the character styles logo-* of style.toml move and kern them.
+
+import Golem.Inline
+
+-- T, kern -0.1667em, E lowered by 0.5ex, kern -0.125em, X
+pub inline tex :: Inlines
+tex =
+  [ Inline.CharStyle "logo-tex-t" [Inline.Text "T"]
+  , Inline.CharStyle "logo-tex-e" [Inline.Text "E"]
+  , Inline.Text "X"
+  ]
+
+-- L, kern -0.36em, a small A raised to the top of T, kern -0.15em, TeX
+pub inline latex :: Inlines
+latex =
+  [ Inline.CharStyle "logo-latex-l" [Inline.Text "L"]
+  , Inline.CharStyle "logo-latex-a" [Inline.Text "A"]
+  ] ++ tex

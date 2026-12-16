@@ -76,10 +76,10 @@ import Golem.Eval.Functions (BlockFunction (bfParams), ExprFunction (ExprConstru
 import Golem.Eval.Value (ArgType (..), Value (..), nullaryChoiceNames, projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Fmt (FormatResult (..), format)
+import Golem.Fmt (FormatResult (..), formatWithOptions)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions (..), parse, parseAst)
 import Golem.Parser.AST
 import Golem.Parser.CST qualified as C
 import Golem.Parser.SourceSettings (paragraphSeparators, sourceKeys)
@@ -2285,7 +2285,8 @@ formatting ws path
   | otherwise = do
       src <- sourceOf ws path
       -- the old notations are left to golem migrate, as in golem fmt (root ADR 0657)
-      case format (srcText src) of
+      let mathOn = maybe False (manifestSyntaxMath . projectManifest . evProject) (wsEvaluated ws)
+      case formatWithOptions (ParserOptions mathOn) (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 
