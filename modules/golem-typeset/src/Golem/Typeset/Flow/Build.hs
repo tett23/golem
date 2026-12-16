@@ -1381,7 +1381,7 @@ numberHide fe u width height nb =
       rows = fromInteger ((unSp h + unSp pitch - 1) `div` unSp pitch)
       -- The rectangle is painted directly. The empty content carries no image resource.
       content = P.SvgFigure (P.Drawing (1, 1) [] [])
-      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing
+      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
    in nb
         { nuNext = ident + 1,
           nuFlow = nuFlow nb <> [FFigure ident h [] []],
