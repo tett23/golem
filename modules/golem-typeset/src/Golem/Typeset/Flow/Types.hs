@@ -115,7 +115,7 @@ import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolveKinsokuSet, resolvedParagraphSpacing)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..))

@@ -710,7 +710,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
               let nameStyle = Map.findWithDefault "theorem-name" (styleRefName ref) (bookTheoremNameStyles book)
                   headText = name <> maybe "" (" " <>) num
                   headInlines = [CharStyle sp nameStyle [Text sp headText], Text sp "\x3000"]
-                  qedInlines = [Fill sp, CharStyle sp "no-break" [Text sp "\x3000\x25A1"] | qed]
+                  qedInlines = if qed then [Fill sp, CharStyle sp "no-break" [Text sp "\x3000\x25A1"]] else []
                in setParagraph (Just (styleRefName ref)) (headInlines <> is <> qedInlines)
             Heading l attrs is ->
               let num = Map.lookup sp (bookHeadings book) >>= hiNumberText
