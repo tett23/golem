@@ -4,6 +4,7 @@ import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
 import DakutenSpec (dakutenTests)
+import DrawGlyphSpec (drawGlyphTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -79,6 +80,7 @@ tests =
       dropCapsTests,
       unicodeFontTests,
       dakutenTests,
+      drawGlyphTests,
       fontMetricsTests,
       galleyTests
     ]
