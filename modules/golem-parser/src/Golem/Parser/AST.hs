@@ -88,6 +88,8 @@ data Inline
   | Expr (Located Expr)
   | Command (Located Name) [Located Argument] [[Located Inline]]
   | ProofComment Text
+  | -- | inline TeX math between $...$, with the inner source (root ADR 0703)
+    MathInline Text
   | ErrorInline
   deriving stock (Eq, Show)
 
