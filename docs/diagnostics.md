@@ -13338,6 +13338,18 @@ HTML、EPUB、プレーンテキストに残ると、媒体のあいだで結果
 境界一つにつき一件を出し、`golem lint` では `--verbose` がなくても表示する。
 `silence-info` に G05100 を指定すると表示しない。
 
+- メッセージ: `コメントとの間に半角スペースを入れます`
+- 段階とモジュール: lint（golem-parser、golem-driver）
+- ADR: [Golem ADR 0339](adr/0339-comments-in-arguments-and-manuscript-expressions.md)
+
+### 主な原因
+
+コメントの前後の区切りを省いた。
+
+### 直し方
+
+`golem fmt` で半角スペース一つに整える。
+
 ## G05101
 
 行頭の数とピリオドは番号付きリストになりません。
@@ -13378,18 +13390,6 @@ Golem の番号付きリストは行頭の `+` と空白で項目を始めるの
 
 地の文として `1. ` で始めたいなら、そのままでよい。
 お知らせを止めるには、`manifest.toml` の `[diagnostics]` の `silence-notices` に G05101 を並べるか、コマンドに `--no-notices` を付ける。
-
-- メッセージ: `コメントとの間に半角スペースを入れます`
-- 段階とモジュール: lint（golem-parser、golem-driver）
-- ADR: [Golem ADR 0339](adr/0339-comments-in-arguments-and-manuscript-expressions.md)
-
-### 主な原因
-
-コメントの前後の区切りを省いた。
-
-### 直し方
-
-`golem fmt` で半角スペース一つに整える。
 
 ## G06002
 
