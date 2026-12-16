@@ -7,6 +7,7 @@ import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
 import Control.Monad (forM_)
+import CoverSpec (coverTests)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
@@ -224,6 +225,7 @@ tests =
       fmtTableTests,
       fmtRubyTests,
       migrateTests,
+      coverTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,
