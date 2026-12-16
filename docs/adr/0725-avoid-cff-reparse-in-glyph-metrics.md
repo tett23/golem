@@ -1,6 +1,6 @@
 # ADR 0725: golem_font_glyph_metrics の CFF 再パース解消と safe FFI 化
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

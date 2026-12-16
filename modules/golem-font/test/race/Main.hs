@@ -40,7 +40,7 @@ raceTests noto =
         _ <- evaluate (length (show alone))
         together <- inParallel [pure (concat (replicate 10 (map (glyphMetrics noto) (glyphsFrom k)))) | k <- [1 .. threads]]
         together @?= [Right (concat (replicate 10 a)) | a <- alone],
-      testCase "CIDs and metrics asked together from eight threads are those asked in sequence" $ do
+      testCase "root ADR 0725 I2: CIDs and metrics asked together from eight threads are those asked in sequence" $ do
         let ask k = [(glyphCid noto g, glyphMetrics noto g) | g <- glyphsFrom k]
             alone = map ask [1 .. threads]
         _ <- evaluate (length (show alone))
