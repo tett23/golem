@@ -2130,7 +2130,7 @@ setSites (File _ bs) = concatMap go bs
       BulletList items -> concatMap (concatMap go) items
       OrderedList items -> concatMap (concatMap go) items
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
-      BlockCommand (Located _ name) args prose body ->
+      BlockCommand (Located _ name) args _prose body ->
         [(n, asp) | name == "set", Just (Located asp n) <- [contentVariableName args]] <> concatMap go body
       Attributed cs t -> concatMap go cs <> maybe [] go t
       Fenced _ fbs -> concatMap go fbs
