@@ -33,11 +33,11 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverrides, preprocess)
+import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
-import Golem.Parser (parseAst, parseFile)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parseAst, parseFile)
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Plugin (pluginCodeForm)
@@ -808,9 +808,10 @@ formatFiles check files0 = do
       overridden <-
         loadProjectWith (diskFiles ".") Map.empty "." >>= \case
           Right p ->
-            let plugins = Map.elems (manifestPlugins (projectManifest p))
-             in pure (concatMap pdOverrides plugins, concatMap pdBlockOverrides plugins)
-          Left _ -> pure ([], [])
+            let m = projectManifest p
+                plugins = Map.elems (manifestPlugins m)
+             in pure (concatMap pdOverrides plugins, concatMap pdBlockOverrides plugins, ParserOptions (manifestSyntaxMath m))
+          Left _ -> pure ([], [], defaultParserOptions)
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
       results <- mapM (uncurry (one overridden)) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
@@ -828,22 +829,18 @@ formatFiles check files0 = do
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
             FmtSource -> formatOne overridden path bytes src
-    formatOne (inlines, blocks) path bytes src
+    formatOne (inlines, blocks, opts) path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case formatter src of
+      | otherwise = case formatWithOptions opts inlines blocks src of
           Unformattable ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Formatted out -> written path bytes out
-      where
-        formatter
-          | null blocks = formatWith inlines
-          | otherwise = formatWithOverrides inlines blocks
     written path bytes out
       | TE.encodeUtf8 out == bytes = pure True
       | check = putStrLn path >> pure False

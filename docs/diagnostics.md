@@ -8333,6 +8333,307 @@ kern の位置が正しくないか、同じ境界への指定が重複してい
 
 結合する文字をすべて同じ範囲に入れる。
 
+## G02800
+
+数式の閉じる `$` がありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[syntax]` の `math = true` のもとで、散文中に開かれた `$` に対応する閉じる `$` が同じ段落内に無い（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `数式の閉じる $ がありません`
+- 段階とモジュール: 構文解析（golem-parser）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 散文中のインライン数式 `$...$` の閉じ `$` を書き忘れた。
+- 金額などの文字の `$` を `\$` とエスケープせずに書いた。
+
+### 直し方
+
+数式を `$` で閉じるか、文字の `$` には `\$` を書く。
+
+## G02801
+
+空の数式です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`$$` のように中身が空のインライン数式を書いた（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `空の数式です`
+- 段階とモジュール: 構文解析（golem-parser）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 中身を書かずに `$$` と書いた。
+
+### 直し方
+
+数式の中身を書くか、ディスプレイ数式には `math` のコードブロックを使う。
+
+## G02802
+
+未知の数式命令です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+数式の中に組み込み命令にも有効なマクロにも無い命令がある（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `未知の数式命令です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 命令名のつづりを誤った。
+- 別の式やファイルで失敗したために定義が破棄されたマクロを呼び出した。
+
+### 直し方
+
+命令のつづりを直すか、`\newcommand` でマクロを定義する。
+
+## G02803
+
+対象外の数式命令です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+数式の中に Golem が対象外とする TeX 命令がある（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `対象外の数式命令です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- `\def` や `\catcode` のような TeX の低水準命令または対象外の命令を書いた。
+
+### 直し方
+
+対象外命令を使わず、対応している記法に書き換える。
+
+## G02804
+
+数式命令の引数が足りません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+数式命令または環境が必要とする引数が不足している（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `数式命令の引数が足りません`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- `\frac` や `\sqrt`、`\begin` などの後に必要な引数が無い。
+
+### 直し方
+
+命令に必要な引数を補う。
+
+## G02805
+
+数式の波括弧が対応していません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+数式内の `{` と `}` の対応が取れていない（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `数式の波括弧が対応していません`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 開き波括弧 `{` に対応する閉じ波括弧 `}` が足りない、または余分な `}` がある。
+
+### 直し方
+
+波括弧の開きと閉じを合わせる。
+
+## G02807
+
+対応する `\right` がありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`\left` に対応する `\right` が無い（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `対応する \right がありません`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- `\left` の後に `\right` を書かずに式が終わった。
+
+### 直し方
+
+対応する `\right`（見えない区切りには `\right.`）を補う。
+
+## G02808
+
+対応する `\left` がありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`\right` に対応する `\left` が無い（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `対応する \left がありません`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 対応する `\left` が無い位置に `\right` を書いた。
+
+### 直し方
+
+対応する `\left` を補うか、余分な `\right` を消す。
+
+## G02809
+
+不正な数式の区切り文字です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`\left`、`\right`、`\middle`、`\big` などの後に区切り文字として使えない文字や命令が置かれた（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `不正な数式の区切り文字です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- `\left` などの後に区切り文字ではない記号や命令を置いた。
+
+### 直し方
+
+`(`、`)`、`[`、`]`、`\{`、`\} `、`.` など有効な区切り文字を書く。
+
+## G02810
+
+未知の数式環境です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`\begin{...}` に未対応の数式環境名が書かれている（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `未知の数式環境です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 環境名のつづりを誤ったか、未対応の環境名を指定した。
+
+### 直し方
+
+`align`、`pmatrix`、`cases` など対応している数式環境名に直す。
+
+## G02811
+
+数式環境の終端が一致しません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`\begin{...}` と `\end{...}` の環境名が一致していない（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `数式環境の終端が一致しません`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- `\begin` と `\end` で違う環境名を書いた、または `\end` を書き忘れた。
+
+### 直し方
+
+開始と終了の環境名を揃える。
+
+## G02812
+
+列区切り `&` または行区切り `\\` の位置が不正です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+列や行を分けられない数式や位置に `&` または `\\` が書かれている（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `列区切り & または行区切り \\ の位置が不正です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- 行列や `align` などの環境の外で `&` または `\\` を使った。
+
+### 直し方
+
+`align` や行列環境の外では `&` や `\\` を使わない。
+
+## G02814
+
+数式マクロの展開が深さの上限 64 を超えました
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+数式マクロの再帰または多重呼び出しが深さの上限 64 を超えた（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `数式マクロの展開が深さの上限 64 を超えました`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
+
+### 主な原因
+
+- マクロが自分自身または相互に再帰呼び出ししている。
+
+### 直し方
+
+自己再帰や深いネストを解消する。
+
 ## G02818
 
 数式のマクロ展開が外側のディスプレイ数式の行、列、採番命令、または環境を作っています

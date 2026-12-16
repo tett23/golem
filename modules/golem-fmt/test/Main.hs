@@ -7,7 +7,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Fmt
-import Golem.Parser (parse)
+import Golem.Parser (ParserOptions (..), defaultParserOptions, parse)
 import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -24,7 +24,16 @@ main = defaultMain tests
 
 -- | Formats a source of a project whose plugins override no command.
 format :: Text -> FormatResult
-format = formatWith []
+format = formatWithOptions defaultParserOptions [] []
+
+formatWith :: [Text] -> Text -> FormatResult
+formatWith overridden = formatWithOptions defaultParserOptions overridden []
+
+formatWithOverrides :: [Text] -> [Text] -> Text -> FormatResult
+formatWithOverrides = formatWithOptions defaultParserOptions
+
+astFingerprintWith :: (Char -> Bool) -> Text -> Text
+astFingerprintWith = astFingerprintWithOpts defaultParserOptions
 
 -- The alternatives come from the grammar used by the parser, not a second
 -- handwritten list of accepted heading marks (Golem ADR 0310).
@@ -423,7 +432,14 @@ tests =
         formatted s @?= "@stage-direction x\n:::\n一\n\n二\n:::\n"
         astFingerprintWith (const False) (formatted s) @?= astFingerprintWith (const False) s,
       tableTests,
-      grammarRoundTrips
+      grammarRoundTrips,
+      testCase "root ADR 0703 I1, I2: formatter honors ParserOptions math setting" $ do
+        case formatWithOptions (ParserOptions True) [] [] "式 $x$ と \\$5\n" of
+          Formatted out -> out @?= "式 $x$ と \\$5\n"
+          Unformattable ds -> assertFailure (show ds)
+        case formatWithOptions (ParserOptions True) [] [] "閉じない $x\n" of
+          Unformattable _ -> pure ()
+          Formatted out -> assertFailure ("expected unformattable, got: " <> T.unpack out)
     ]
 
 -- | The preprocessing of the table files (docs/adr/0186).

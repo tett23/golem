@@ -50,6 +50,7 @@ module Golem.Eval.File.Inline
     outOfInt64Message,
     valueInts,
     intOf,
+    evalMathDiag,
   )
 where
 
@@ -80,6 +81,7 @@ import Golem.Eval.LiteralChecks
 import Golem.Eval.Number (exactText)
 import Golem.Eval.Value
 import Golem.Length (Sp (..))
+import Golem.Math.Syntax qualified as MS
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower qualified as A (numberWord)
 import Golem.Project.Style.Types (Dim (..), Style (stFonts), parseAki, parseDim)
@@ -467,6 +469,14 @@ evalInline ctx inHeading (A.Located sp i) = case i of
   -- the hard breaks of a paragraph are split off before; this one is in a prose slot
   A.HardBreak -> err "G02056" sp "強制改行は段落の中にだけ書けます。コマンドの中では使えません" >> pure []
   A.ErrorInline -> pure []
+  A.MathInline src -> do
+    macros <- gets stFileMathMacros
+    let localMacros = MS.newCommandsWithSpan sp src
+        (nodes, diags) = MS.parseMathWithDiags macros src
+        ds = map (evalMathDiag sp) diags
+    mapM_ report ds
+    when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
+    pure [MathInline sp src (MS.nodesToMathExpr nodes)]
   A.ProofComment t -> case proofCommentDiagnostic (ctxProfile ctx) sp of
     Just d -> report d >> pure []
     Nothing -> pure [ProofComment sp t]
@@ -2080,3 +2090,26 @@ intOf :: Value -> Maybe Integer
 intOf v = case numberOf v of
   Just (_, q) | denominator q == 1 -> Just (numerator q)
   _ -> Nothing
+
+-- | Convert a golem-math diagnostic to a Golem diagnostic with span and macro definition info (root ADR 0703).
+evalMathDiag :: SrcSpan -> MS.MathDiag -> Diagnostic
+evalMathDiag baseSp (MS.MathDiag _ errKind (s, e) defSpan) =
+  let fid = spanFile baseSp
+      dSp = mkSpan fid (spanStart baseSp + s) (spanStart baseSp + e)
+      (code, msg) = mathErrorCodeMsg errKind
+      rel = [(dsp, "マクロの定義位置") | Just dsp <- [defSpan]]
+   in (diagnostic code Error dSp msg) {diagRelated = rel}
+  where
+    mathErrorCodeMsg = \case
+      MS.UnknownCommand cmd -> ("G02802", "未知の数式命令です: \\" <> cmd)
+      MS.Unsupported cmd -> ("G02803", "対象外の数式命令です: \\" <> cmd)
+      MS.MissingArgument ctxName -> ("G02804", "数式命令の引数が足りません: " <> ctxName)
+      MS.UnbalancedBraces -> ("G02805", "数式の波括弧が対応していません")
+      MS.UnmatchedLeft -> ("G02807", "対応する \\right がありません")
+      MS.UnmatchedRight -> ("G02808", "対応する \\left がありません")
+      MS.BadDelimiter d -> ("G02809", "不正な数式の区切り文字です: " <> d)
+      MS.UnknownEnvironment envName -> ("G02810", "未知の数式環境です: " <> envName)
+      MS.MismatchedEnd a b -> ("G02811", "数式環境の終端が一致しません: " <> a <> " と " <> b)
+      MS.AlignmentOutside -> ("G02812", "列区切り & または行区切り \\\\ の位置が不正です")
+      MS.MacroTooDeep -> ("G02814", "数式マクロの展開が深さの上限 64 を超えました")
+      MS.MacroGeneratedDisplayStructure sym -> ("G02818", "マクロの展開結果がディスプレイ数式の行や列の構造を作っています: " <> sym)

@@ -57,6 +57,7 @@ import Golem.Eval.Expr
 import Golem.Eval.Functions
 import Golem.Eval.RegexStyle (RegexCandidate)
 import Golem.Eval.Value
+import Golem.Math.Syntax qualified as MS
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportSite (..))
@@ -134,6 +135,8 @@ data EvalContext = EvalContext
     ctxLocalStyles :: !LocalStyles,
     -- | the functions of the .emet of the project (docs/adr/0162)
     ctxFunctions :: !FunctionTable,
+    -- | whether built-in math and tikz syntax are enabled (root ADR 0703)
+    ctxMathEnabled :: !Bool,
     -- | Bundled command entry points (root ADR 0570).
     ctxBuiltinImport :: !(Maybe (SrcSpan -> M ImportExports -> (ImportExports -> M ()) -> M ())),
     ctxBuiltinTable :: !(Maybe (SrcSpan -> M TableAsset -> M [Block])),
@@ -295,7 +298,9 @@ data St = St
     stStaticArityErrors :: !(Map SrcSpan [Diagnostic]),
     -- | The budget of the bundled call currently evaluating an Emet body.
     stBuiltinFuel :: !(Maybe Int64),
-    stDrawings :: !(Map Text ResolvedDrawing)
+    stDrawings :: !(Map Text ResolvedDrawing),
+    -- | TeX math macros defined earlier in the current file (root ADR 0703)
+    stFileMathMacros :: !(Map Text MS.Macro)
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).

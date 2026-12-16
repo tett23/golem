@@ -127,6 +127,7 @@ test-suite golem-cli-test
     , golem-eval
     , golem-fmt
     , golem-layout
+    , golem-parser
     , golem-pdf
     , golem-project
     , golem-svg
