@@ -215,7 +215,10 @@ blockCommand (PN _ sp cs) =
           | any ((== KEquals) . pkind) sig ->
               Located sp (SetVar (Located vsp var) (exprOf sp [c | c <- sig, isExprNode c]))
         ((nsp, name) : _) ->
-          Located sp (BlockCommand (Located nsp name) (arguments sig) (concat [blocks bcs | PN NCommandBody _ bcs <- cs]))
+          let prose = case [Located psp (inlines pcs) | PN NBlockProse psp pcs <- cs] of
+                p : _ -> Just p
+                [] -> Nothing
+           in Located sp (BlockCommand (Located nsp name) (arguments sig) prose (concat [blocks bcs | PN NCommandBody _ bcs <- cs]))
         [] -> Located sp ErrorBlock
 blockCommand p = Located (pspan p) ErrorBlock
 

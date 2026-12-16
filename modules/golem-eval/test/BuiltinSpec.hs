@@ -117,7 +117,7 @@ tests =
                 _ -> "x"
               argv = replicate args (loc (A.Positional (A.Word positional))) <> [loc (A.Keyword (loc "alt") (A.Word "x")) | name == "figure"]
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
-              file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
+              file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv Nothing blocks)]
               ctx = baseCtx {ctxMeta = Map.fromList [("language", VString "ja"), ("printings", VArray [VHash Map.empty])], ctxParaStyles = Map.singleton "body" JoinLines, ctxPlugins = noPlugins {phChannels = Map.singleton "x" (ChannelDecl "x" OrderReading False)}}
               expected = blockCodes name args body <> ["G02092" | name == "blank-line", args > 0, body]
           assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics ctx file)),

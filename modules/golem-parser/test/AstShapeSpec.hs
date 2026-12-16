@@ -44,7 +44,7 @@ block = \case
   Table al h rows -> Table al (map inlines h) (map (map inlines) rows)
   CodeBlock lang args ls -> CodeBlock lang (map (unspan argument) args) (map (unspan id) ls)
   SetVar n e -> SetVar (unspan id n) (unspan expr e)
-  BlockCommand n args body -> BlockCommand (unspan id n) (map (unspan argument) args) (map (unspan block) body)
+  BlockCommand n args prose body -> BlockCommand (unspan id n) (map (unspan argument) args) (fmap (unspan (map (unspan inline))) prose) (map (unspan block) body)
   Attributed as b -> Attributed (map (unspan block) as) (fmap (unspan block) b)
   Fenced closed bs -> Fenced closed (map (unspan block) bs)
   Quoted bs -> Quoted (map (unspan block) bs)
@@ -139,12 +139,12 @@ tests =
           "@import common/values.gm * as values\n@set version = \"1.0\"\n\n@label intro\n@nonumber\n# はじめに\n\n本文。\n"
           [ -- lines of commands without a block after them are a group without a target
             Attributed
-              [ l (BlockCommand (l "import") (map l [Positional (Word "common/values.gm"), Positional (Word "*"), Positional (Word "as"), Positional (Word "values")]) []),
+              [ l (BlockCommand (l "import") (map l [Positional (Word "common/values.gm"), Positional (Word "*"), Positional (Word "as"), Positional (Word "values")]) Nothing []),
                 l (SetVar (l "version") (l (EString "1.0")))
               ]
               Nothing,
             Attributed
-              [l (BlockCommand (l "label") [l (Positional (Word "intro"))] []), l (BlockCommand (l "nonumber") [] [])]
+              [l (BlockCommand (l "label") [l (Positional (Word "intro"))] Nothing []), l (BlockCommand (l "nonumber") [] Nothing [])]
               (Just (l (Heading 1 [txt "はじめに"]))),
             para [Text "本文。"]
           ],
@@ -193,11 +193,12 @@ tests =
           "@label fig-arch\n@figure images/arch.pdf web=images/arch.png alt=\"構成図\"\n  構成図のキャプション。\n"
           [ -- the figure is the last command of the group, with its body
             Attributed
-              [ l (BlockCommand (l "label") [l (Positional (Word "fig-arch"))] []),
+              [ l (BlockCommand (l "label") [l (Positional (Word "fig-arch"))] Nothing []),
                 l
                   ( BlockCommand
                       (l "figure")
                       (map l [Positional (Word "images/arch.pdf"), Keyword (l "web") (Word "images/arch.png"), Keyword (l "alt") (StringLit "構成図")])
+                      Nothing
                       [l (para [Text "構成図のキャプション。"])]
                   )
               ]
@@ -270,7 +271,7 @@ tests =
                 Text " ",
                 Expr (bin Add (l (ECall "book.total" [l (EArray [int 1, int 2])])) (int 1))
               ],
-            BlockCommand (l "book.word-table") [l (Positional (Word "data/words.tsv"))] []
+            BlockCommand (l "book.word-table") [l (Positional (Word "data/words.tsv"))] Nothing []
           ],
       testCase "a name of two dots is no command" $ do
         let (_, _, ds) = parseAst fid "[a.b.c]\n"

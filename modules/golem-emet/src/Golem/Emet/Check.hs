@@ -1683,10 +1683,16 @@ exportOf cx sig = case sigKind sig of
                   Nothing -> err "E06103" (exprLoc e) ("キーワード引数の既定の値は " <> showTy t <> " のリテラルに限ります: " <> argNameText n)
                   Just v -> (ArgKeyword (argNameText n) a v :) <$> go 2 seenVar rest
           SProse l
-            | kind /= KindInline -> err "E06102" l ("Inlines を受け取れるのはインラインのコマンドの散文スロットだけです: " <> fname)
-            | otherwise -> (ArgProse :) <$> go 3 seenVar rest
+            | kind == KindInline -> (ArgProse :) <$> go 3 seenVar rest
+            | kind == KindBlock -> case rest of
+                [] -> Right [ArgProse]
+                [SBlocks _] -> Right [ArgProse, ArgBody]
+                (SProse l2 : _) -> err "E06108" l2 ("ブロックコマンドの Inlines は一つだけです: " <> fname)
+                _ -> err "E06108" l ("ブロックコマンドの Inlines は位置引数・キーワード引数の後ろ、Blocks の前に置きます: " <> fname)
+            | otherwise -> err "E06102" l ("Inlines を受け取れるのはインラインのコマンドとブロックコマンドだけです: " <> fname)
           SBlocks l
             | kind /= KindBlock -> err "E06102" l ("Blocks を受け取れるのはブロックコマンドの本体だけです: " <> fname)
+            | (SProse _ : _) <- rest -> err "E06108" l ("本体の Blocks はブロックコマンドの最後の引数に置きます: " <> fname)
             | not (null rest) -> err "E06102" l ("本体の Blocks はブロックコマンドの最後の引数に置きます: " <> fname)
             | otherwise -> pure [ArgBody]
     notPassable t = ".gm から渡せない型の引数です（渡せるのは Nat、Int、Rat、String、Bool とそれらの List）: " <> fname <> " の " <> showTy t

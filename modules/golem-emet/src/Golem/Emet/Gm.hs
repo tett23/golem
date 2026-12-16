@@ -109,12 +109,16 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
 blockFunction hs p e
-  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) callDrawing
-  | otherwise = MeteredBlockFunction (paramsOf e) hasBody (exSignature e) call callMetered
+  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasProse hasBody (exSignature e) callDrawing
+  | otherwise = MeteredBlockFunction (paramsOf e) hasProse hasBody (exSignature e) call callMetered
   where
+    hasProse = not (null [() | ArgProse <- exArgs e])
     hasBody = not (null [() | ArgBody <- exArgs e])
-    callDrawing limit vals body sp =
-      let (args, _) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+    slotsFor mProse body =
+      [encodeInlines prose | ArgProse <- exArgs e, Just prose <- [mProse]]
+        <> [encodeBlocks body | ArgBody <- exArgs e]
+    callDrawing limit vals mProse body sp =
+      let (args, _) = runEnc (arguments e vals (slotsFor mProse body))
           (result, spent) = callFunctionCountedWithLimit (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
@@ -122,9 +126,9 @@ blockFunction hs p e
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
        in (checked, spent)
-    call vals body sp = fst (callMetered stepLimit vals body sp)
-    callMetered limit vals body sp =
-      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+    call vals mProse body sp = fst (callMetered stepLimit vals mProse body sp)
+    callMetered limit vals mProse body sp =
+      let (args, carried) = runEnc (arguments e vals (slotsFor mProse body))
           (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
@@ -140,7 +144,7 @@ blockFunction hs p e
 
 -- | A separator renderer may return top-level blank lines, but no separator.
 separatorFunction :: Handlers -> Program -> Export -> BlockFunction
-separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
+separatorFunction hs p e = BlockFunction (paramsOf e) False False (exSignature e) $ \_ _ _ sp ->
   case callFunction hs p sp (exPath e) (exFunction e) [] of
     Left d -> Left [d]
     Right r -> case decodeBlocks emptyCarried sp r of

@@ -223,7 +223,7 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       DefList gs -> concatMap (\g -> concatMap (concatMap inline) (dgTerms g) <> concatMap (concatMap block) (dgDefs g)) gs
       Table _ h rows -> concatMap (concatMap inline) h <> concatMap (concatMap (concatMap inline)) rows
       SetVar (Located vsp v) e -> (vsp, OccVar Nothing v) : expr e
-      BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (lineStyle || isSinglePath body) sp name args <> concatMap block body
+      BlockCommand (Located nsp name) args prose body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (lineStyle || isSinglePath body) sp name args <> maybe [] (concatMap inline . locValue) prose <> concatMap block body
       Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
       Quoted fbs -> concatMap block fbs
@@ -232,7 +232,7 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
     tailsAfter [] _ = []
     tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
     styleFor (rest, target) = isSinglePath (rest <> maybe [] pure target)
-    isSinglePath [Located _ (BlockCommand (Located nsp "path") _ _)] = builtinAt BlockSpace "path" nsp
+    isSinglePath [Located _ (BlockCommand (Located nsp "path") _ _ _)] = builtinAt BlockSpace "path" nsp
     isSinglePath _ = False
     blockCommand lineStyle importSp name args = case (name, args) of
       ("import", Located asp (Positional (Word p)) : _) -> (asp, OccImport p) : listedIn importSp p args
@@ -972,7 +972,7 @@ layoutSites ws styleText = styleSites <> concatMap sourceSites [src | src <- all
       File _ blocks -> concatMap (blockSites src) blocks
     blockSites src (Located _ block) = case block of
       Attributed commands next -> concatMap (blockSites src) commands <> maybe [] (blockSites src) next
-      BlockCommand (Located _ "style-def") (Located _ (Positional (Word kind)) : _ : args) _
+      BlockCommand (Located _ "style-def") (Located _ (Positional (Word kind)) : _ : args) _ _
         | Just styleKind <- styleKindOf kind ->
             [ (kindOf styleKind key, name, loc', False)
             | Located argSpan (Keyword (Located _ key) value) <- args,
@@ -1139,7 +1139,7 @@ rubyEdit src text start end = do
       BulletList items -> concatMap (concatMap paragraphs) items
       OrderedList items -> concatMap (concatMap paragraphs) items
       DefList groups -> [p | DefGroup _ items <- groups, bs <- items, b' <- bs, p <- paragraphs b']
-      BlockCommand _ _ body -> concatMap paragraphs body
+      BlockCommand _ _ _ body -> concatMap paragraphs body
       Fenced _ body -> concatMap paragraphs body
       Quoted body -> concatMap paragraphs body
       ProseFence body -> concatMap paragraphs body
@@ -1221,7 +1221,7 @@ codeBlockAt off (File _ blocks) = any inside blocks
   where
     inside (Located sp block) = case block of
       CodeBlock {} -> spanStart sp <= off && off < spanEnd sp
-      BlockCommand _ _ body -> any inside body
+      BlockCommand _ _ _ body -> any inside body
       Attributed commands body -> any inside commands || maybe False inside body
       Fenced _ fbs -> any inside fbs
       Quoted fbs -> any inside fbs
@@ -2130,7 +2130,7 @@ setSites (File _ bs) = concatMap go bs
       BulletList items -> concatMap (concatMap go) items
       OrderedList items -> concatMap (concatMap go) items
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
-      BlockCommand (Located _ name) args body ->
+      BlockCommand (Located _ name) args prose body ->
         [(n, asp) | name == "set", Just (Located asp n) <- [contentVariableName args]] <> concatMap go body
       Attributed cs t -> concatMap go cs <> maybe [] go t
       Fenced _ fbs -> concatMap go fbs

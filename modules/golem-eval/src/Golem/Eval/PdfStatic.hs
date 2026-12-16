@@ -55,7 +55,7 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
       A.Quoted body -> lastOf inherited body
       A.ProseFence body -> lastOf inherited body
       A.Attributed commands target -> lastInRow inherited commands target
-      A.BlockCommand (A.Located _ name) args body
+      A.BlockCommand (A.Located _ name) args _ body
         | builtin BlockSpace sp name,
           name == "style" ->
             lastOf (writtenStyle args) body
@@ -68,7 +68,7 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
       _ -> Just Nothing
     lastOf inherited = foldr (\b later -> later <|> lastParagraph inherited b) Nothing
     lastInRow inherited [] = (>>= lastParagraph inherited)
-    lastInRow inherited (command@(A.Located sp (A.BlockCommand (A.Located _ name) args body)) : rest)
+    lastInRow inherited (command@(A.Located sp (A.BlockCommand (A.Located _ name) args _ body)) : rest)
       | isBreakCommand (builtin BlockSpace sp) command =
           \target -> lastInRow inherited rest target <|> Just Nothing
       | name == "set",
@@ -105,7 +105,7 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
       A.Fenced _ body -> concatMap (walkBlock context) body
       A.Quoted body -> concatMap (walkBlock context) body
       A.ProseFence body -> concatMap (walkBlock context) body
-      A.BlockCommand (A.Located _ name) args body
+      A.BlockCommand (A.Located _ name) args _ body
         | builtin BlockSpace sp name,
           name /= "set" ->
             blockChecks sp name args <> concatMap (walkBlock (bodyContext context name args)) body
@@ -115,7 +115,7 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
     walkRow context [] target = foldMap (walkBlock context) target
     walkRow context (command@(A.Located sp b) : rest) target =
       walkBlock context command <> case b of
-        A.BlockCommand (A.Located _ name) args _
+        A.BlockCommand (A.Located _ name) args _ _
           -- The body defines a content variable. Only a resolved use
           -- makes it an output block (root ADR 0531).
           | name == "set",

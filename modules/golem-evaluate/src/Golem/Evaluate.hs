@@ -624,7 +624,7 @@ resolveSeparators handlers program style styleFid styleText docs =
             Just (SeparatorFunction path command) ->
               case [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command, null (exArgs e)] of
                 e : _ | Just p <- program ->
-                  case bfCall (separatorFunction handlers p e) [] [] sp of
+                  case bfCall (separatorFunction handlers p e) [] Nothing [] sp of
                     Right blocks' -> (blocks', [])
                     Left ds -> ([], map Left ds)
                 _ -> ([], [Left (diagnostic "G03006" Error (separatorSettingSite styleFid styleText name "command") ("区切りの Emet 関数が見つからないか、引数があります: " <> command))])
@@ -804,7 +804,7 @@ evaluateDrawingEntry root path style entry = do
         (sig : _)
           | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
           | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces drawingHandlers program) >>= Map.lookup entry . fnBlock ->
-              case fst (call Nothing [] [] at) of
+              case fst (call Nothing [] Nothing [] at) of
                 Left ds -> Left (ProjectFailure ds infos)
                 Right declared -> either bad Right (resolveDrawing style declared)
           | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
@@ -1118,7 +1118,7 @@ assetRefsWith :: Overrides -> A.File -> [(FilePath, AssetUse)]
 assetRefsWith overrides (A.File _ bs) = concatMap blk bs
   where
     blk (A.Located sp b) = case b of
-      A.BlockCommand (A.Located _ name) args body -> [r | callsBuiltin overrides BlockSpace name (spanStart sp), r <- cmd name args] <> concatMap blk body
+      A.BlockCommand (A.Located _ name) args _ body -> [r | callsBuiltin overrides BlockSpace name (spanStart sp), r <- cmd name args] <> concatMap blk body
       A.Attributed cs t -> concatMap blk cs <> maybe [] blk t
       A.Fenced _ inner -> concatMap blk inner
       A.Quoted inner -> concatMap blk inner

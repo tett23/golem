@@ -159,7 +159,7 @@ tests =
           testCase "Japanese text is not joined by the parser" $
             paraTexts "吾輩は猫である。\n名前はまだ無い。\n" @?= [[Text "吾輩は猫である。", SoftBreak, Text "名前はまだ無い。"]],
           testCase "the body of @verse" $ case ast "@verse\n  A\n  B\n\n  C\n" of
-            [BlockCommand n [] [Located _ (Paragraph p1), Located _ (Paragraph p2)]] -> do
+            [BlockCommand n [] Nothing [Located _ (Paragraph p1), Located _ (Paragraph p2)]] -> do
               locValue n @?= "verse"
               inl p1 @?= [Text "A", SoftBreak, Text "B"]
               inl p2 @?= [Text "C"]
@@ -230,11 +230,11 @@ tests =
         let (_, _, ds) = parseAst fid "あ\n@blank-line\nい\n"
         ds @?= []
         case ast "あ\n@blank-line\nい\n" of
-          [Paragraph [Located _ (Text "あ")], Attributed [Located _ (BlockCommand (Located _ "blank-line") [] [])] (Just (Located _ (Paragraph [Located _ (Text "い")])))] -> pure ()
+          [Paragraph [Located _ (Text "あ")], Attributed [Located _ (BlockCommand (Located _ "blank-line") [] Nothing [])] (Just (Located _ (Paragraph [Located _ (Text "い")])))] -> pure ()
           other -> assertFailure (show other),
       testCase "@blank-line in the middle of a paragraph is no text of it" $
         case ast "あ\nい\n@blank-line 2\nう\n" of
-          [Paragraph is, Attributed [Located _ (BlockCommand (Located _ "blank-line") [_] [])] (Just (Located _ (Paragraph [Located _ (Text "う")])))] ->
+          [Paragraph is, Attributed [Located _ (BlockCommand (Located _ "blank-line") [_] Nothing [])] (Just (Located _ (Paragraph [Located _ (Text "う")])))] ->
             assertBool (show is) (not ("blank-line" `isInfixOf` show (inl is)))
           other -> assertFailure (show other),
       testCase "set and attributed blocks" $ case ast "@set price = 100\n\n@label intro\n@nonumber\n# はじめに\n" of
@@ -311,8 +311,17 @@ tests =
         [CodeBlock Nothing [] [Located s1 "ab", Located s2 "  c"]] -> (spanStart s1, spanEnd s1, spanStart s2, spanEnd s2) @?= (4, 6, 7, 10)
         other -> assertFailure (show other),
       testCase "figure caption becomes the command body" $ case ast "@figure a.png alt=\"x\"\n  キャプション。\n" of
-        [BlockCommand n args [Located _ (Paragraph _)]] -> (locValue n, length args) @?= ("figure", 2)
+        [BlockCommand n args Nothing [Located _ (Paragraph _)]] -> (locValue n, length args) @?= ("figure", 2)
         other -> assertFailure (show other),
+      testCase "root ADR 0693: a block command can take inline prose and a block body" $
+        case ast "@recipe.box \"a: b\": 次の段落は [strong: 校正] の例です。\n  二度目の校正。\n" of
+          [BlockCommand n [Located _ (Positional (StringLit "a: b"))] (Just (Located _ prose)) [Located _ (Paragraph body)]] -> do
+            locValue n @?= "recipe.box"
+            case inl prose of
+              [Text "次の段落は ", Command (Located _ "strong") [] [[Located _ (Text "校正")]], Text " の例です。"] -> pure ()
+              other -> assertFailure (show other)
+            inl body @?= [Text "二度目の校正。"]
+          other -> assertFailure (show other),
       testCase "root ADR 0398 I1: separator line is an independent block" $ do
         shape "前\n---\n後\n" @?= shape "前\n---   \n後\n"
         case ast "前\n---\n後\n" of

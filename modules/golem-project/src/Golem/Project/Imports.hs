@@ -85,7 +85,7 @@ importsOf :: File -> [Either Diagnostic ImportSite]
 importsOf (File _ bs) = concatMap fromBlock bs
   where
     fromBlock (Located sp b) = case b of
-      BlockCommand (Located _ "import") args _ -> [importSite sp args]
+      BlockCommand (Located _ "import") args _ _ -> [importSite sp args]
       Attributed cmds _ -> concatMap fromBlock cmds
       _ -> []
 

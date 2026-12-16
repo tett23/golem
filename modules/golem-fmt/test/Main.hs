@@ -254,6 +254,12 @@ tests =
         case formatWith ["ruby"] "[ruby: 東/京 | とう/きょう]\n" of
           Formatted t -> t @?= "[ruby: 東/京 | とう/きょう]\n"
           Unformattable ds -> assertFailure (show ds),
+      testCase "root ADR 0693 I1, I2: formatting preserves prose and body" $ do
+        let src = "@recipe.box \"a: b\" :   次の段落は [strong :  校正 ] の例です。  \n  二度目の校正。\n"
+            want = "@recipe.box \"a: b\": 次の段落は [strong: 校正] の例です。\n  二度目の校正。\n"
+        formatted src @?= want
+        formatted want @?= want
+        astFingerprintWith (const False) want @?= astFingerprintWith (const False) src,
       testCase "root ADR 0511 I9: the rewriting is idempotent" $
         mapM_ (\src -> formatted (formatted src) @?= formatted src) ["[ruby: 東/京|とう/きょう]\n", "[index reading=くみはん/わぶん: 組版/和文]\n", "[ruby: お/父/さん|/とう/]\n"],
       testCase "root ADR 0451 I5: the form without * is written with * as" $ do

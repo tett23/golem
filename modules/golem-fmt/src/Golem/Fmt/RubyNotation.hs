@@ -44,7 +44,7 @@ once overridden src =
 -- | The names a listed @import of the file binds (root ADR 0451, 0458).
 importedNames :: [A.Located A.Block] -> [Text]
 importedNames = concatMap $ \(A.Located _ b) -> case b of
-  A.BlockCommand (A.Located _ "import") (_ : rest) [] ->
+  A.BlockCommand (A.Located _ "import") (_ : rest) _ [] ->
     let ws = concatMap pieces [w | A.Located _ (A.Positional (A.Word w)) <- rest]
      in if "*" `elem` ws then [] else bound ws
   A.Attributed cmds _ -> importedNames cmds
@@ -65,7 +65,7 @@ blockCommands names (A.Located _ b) = case b of
   A.OrderedList items -> concatMap (concatMap (blockCommands names)) items
   A.DefList gs -> concat [concatMap inlines ts <> concatMap (concatMap (blockCommands names)) ds | A.DefGroup ts ds <- gs]
   A.Table _ h rows -> concatMap inlines h <> concatMap (concatMap inlines) rows
-  A.BlockCommand _ args body -> concatMap argument args <> concatMap (blockCommands names) body
+  A.BlockCommand _ args prose body -> concatMap argument args <> maybe [] (inlines . A.locValue) prose <> concatMap (blockCommands names) body
   A.Attributed cs t -> concatMap (blockCommands names) cs <> maybe [] (blockCommands names) t
   A.Fenced _ inner -> concatMap (blockCommands names) inner
   A.Quoted inner -> concatMap (blockCommands names) inner

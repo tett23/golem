@@ -46,6 +46,7 @@ kindForRule = \case
   "ParenExpr" -> Just NParenExpr
   "BlockGroup" -> Just NAttributed
   "BlockCommand" -> Just NBlockCommand
+  "BlockProse" -> Just NBlockProse
   "CommandBody" -> Just NCommandBody
   "Div" -> Just NDiv
   "BulletList" -> Just NBulletList

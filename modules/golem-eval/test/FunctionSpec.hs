@@ -36,10 +36,12 @@ book =
           ],
       fnBlock =
         Map.fromList
-          [ ("word-table", BlockFunction (Params [ArgString] Nothing []) True "" (\_ body _ -> Right body)),
-            ("rule", BlockFunction noParams False "" (\_ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "―"])])),
-            ("two-separators", BlockFunction noParams False "" (\_ _ sp -> Right [Block sp Nothing Nothing (Separator "scene"), Block sp Nothing Nothing (Separator "rule")])),
-            ("styled", BlockFunction noParams False "" (\_ _ sp -> Right [Block sp Nothing Nothing (Paragraph (Just "nonexistent") [Text sp "x"])]))
+          [ ("word-table", BlockFunction (Params [ArgString] Nothing []) False True "" (\_ _ body _ -> Right body)),
+            ("stage-direction", BlockFunction noParams True False "" (\_ mProse _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing (maybe [] id mProse))])),
+            ("box", BlockFunction (Params [ArgString] Nothing []) True True "" (\_ mProse body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing (maybe [] id mProse)) : body))),
+            ("rule", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "―"])])),
+            ("two-separators", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Separator "scene"), Block sp Nothing Nothing (Separator "rule")])),
+            ("styled", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph (Just "nonexistent") [Text sp "x"])]))
           ],
       fnExpr =
         Map.fromList
@@ -149,9 +151,10 @@ tests =
               MeteredBlockFunction
                 noParams
                 False
+                False
                 ""
-                (\_ _ sp -> Right [paragraph sp "default"])
-                (\fuel _ _ sp -> (Right [paragraph sp (Data.Text.pack (show fuel))], 2))
+                (\_ _ _ sp -> Right [paragraph sp "default"])
+                (\fuel _ _ _ sp -> (Right [paragraph sp (Data.Text.pack (show fuel))], 2))
             meteredInline =
               MeteredInlineFunction
                 noParams
@@ -273,6 +276,30 @@ tests =
         let (ds, _) = evalSource functionCtx (withImport "[= book.helper(1)]\n")
         map diagCodeText ds @?= ["G02002"]
         assertBool "says pub fn" (any (Data.Text.isInfixOf "pub fn" . diagMessage) ds),
+      testCase "root ADR 0693 I1, I2: pass inline prose and a block body separately" $ do
+        let src1 = "@book.stage-direction: ああ[strong: する]こうする\n"
+            r1 = evalResult functionCtx (withImport src1)
+        case resultBlocks r1 of
+          [Block _ _ _ (Paragraph _ [Text sp1 "ああ", CharStyle _ "strong" [Text _ "する"], Text _ "こうする"])] ->
+            assertBool "prose text keeps its source span" (spanStart sp1 > Data.Text.length (withImport "") && spanEnd sp1 > spanStart sp1)
+          other -> assertFailure (show other)
+        let r2 = evalResult functionCtx (withImport "@book.box \"見出し\": 題[strong: 強調]\n  本体。\n")
+        case resultBlocks r2 of
+          [Block _ _ _ (Paragraph _ [Text _ "題", CharStyle _ "strong" [Text _ "強調"]]), Block _ _ _ (Paragraph _ [Text _ "本体。"])] -> pure ()
+          other -> assertFailure (show other),
+      testCase "root ADR 0693 I3: preserve existing block arguments" $ do
+        let r = evalResult functionCtx (withImport "@book.word-table \"a: b\"\n  本体\n")
+        [t | Block _ _ _ (Paragraph _ [Text _ t]) <- resultBlocks r] @?= ["本体"],
+      testCase "root ADR 0693 I4: a prose slot mismatch reports the call site" $ do
+        let checkMismatch input = do
+              let (ds, r) = evalSource functionCtx (withImport input)
+              map diagCodeText ds @?= ["G02122"]
+              resultBlocks r @?= []
+              let callOffset = Data.Text.length (withImport "")
+              map (spanStart . diagSpan) ds @?= [callOffset]
+        checkMismatch "@book.stage-direction\n"
+        checkMismatch "@book.rule: 散文\n"
+        checkMismatch "@index: 散文\n",
       testCase "root ADR 0461 I1: each call through a namespace whose .emet could not be loaded is G02279" $ do
         let ctx = baseCtx {ctxFunctions = FunctionTable Map.empty True Set.empty}
             (ds, _) = evalSource ctx (withImport "[book.x 1]\n\n@book.y\n\n[= book.z(1)]\n")

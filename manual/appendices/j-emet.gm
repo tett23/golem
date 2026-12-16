@@ -327,6 +327,19 @@ import "functions/numbers.emet"
 @book.memo
   この段落は、関数の memo で組んでいます。
 
+ブロックコマンドでも、命令や引数の後ろに [code: :] と空白を書いて行末までをインラインの散文として渡し、次の行に本体を書けます。
+関数は [code: Inlines -> Blocks -> Blocks] の型で、同じ行の散文と後の本体を別々に受け取ります。
+
+```
+pub block "titled-box" titledBox :: Inlines -> Blocks -> Blocks
+titledBox title body = [Block.paragraph title] ++ body
+```
+
+```
+@book.titled-box: [strong: 注意] の見出し
+  この段落は、見出しの下の本体です。
+```
+
 最後の引数が [code: Blocks] でない関数のブロックコマンドに本体を書くと、エラー（G02123）になります。
 
 原稿でのコマンドの名前は、英小文字、数字、[code: -] で書きます。

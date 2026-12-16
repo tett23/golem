@@ -26,7 +26,7 @@ figure src web = "Block.FigureBlock (Block.Figure (Block.FigureFile \"" <> src <
 callFig :: Text -> IO (Either [Diagnostic] [Block])
 callFig src = case load ("pub block fig :: Blocks\nfig = " <> src <> "\n") of
   (ds, Just p) | not (any isError ds) -> case Map.lookup "main.emet" (functionNamespaces noHandlers p) >>= Map.lookup "fig" . fnBlock of
-    Just f -> pure (bfCall f [] [] callSpan)
+    Just f -> pure (bfCall f [] Nothing [] callSpan)
     Nothing -> assertFailure "no block command fig" >> fail "unreachable"
   (ds, _) -> assertFailure (show ds) >> fail "unreachable"
 

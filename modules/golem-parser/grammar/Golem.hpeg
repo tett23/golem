@@ -682,7 +682,11 @@ AttributedBlock <- ( Heading(ind)
 
 BlockCommand(ind :: Int) :: Bool
 BlockCommand <- Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.) { False }
-              / Ind(ind) At Ident Arguments Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
+              / Ind(ind) At Ident Arguments (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
+
+BlockProse(ind :: Int) :: ()
+BlockProse <- Ws HeadInline(ind)* { () }
+            / &(Sp (Nl / !.)) { () }
 
 At :: ()
 At <- '@' { () }

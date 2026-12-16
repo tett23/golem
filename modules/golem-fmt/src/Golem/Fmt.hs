@@ -128,7 +128,7 @@ migrateTableStylesWith opts overridden source =
               Nothing -> case reverse commands of
                 target : attrs -> isTable isBuiltin target && all tableAttribute attrs
                 [] -> False
-            legacy = [nsp | A.Located _ (A.BlockCommand (A.Located nsp "table-style") _ _) <- commands]
+            legacy = [nsp | A.Located _ (A.BlockCommand (A.Located nsp "table-style") _ _ _) <- commands]
             hasStyle = any (isCommand "style") commands
             own
               | table,
@@ -139,7 +139,7 @@ migrateTableStylesWith opts overridden source =
                     else [Right old]
               | otherwise = []
          in own <> concatMap (editsOf isBuiltin) commands <> maybe [] (editsOf isBuiltin) body
-      A.BlockCommand _ _ body -> concatMap (editsOf isBuiltin) body
+      A.BlockCommand _ _ _ body -> concatMap (editsOf isBuiltin) body
       A.Fenced _ body -> concatMap (editsOf isBuiltin) body
       A.Quoted body -> concatMap (editsOf isBuiltin) body
       A.ProseFence body -> concatMap (editsOf isBuiltin) body
@@ -147,10 +147,10 @@ migrateTableStylesWith opts overridden source =
       A.OrderedList items -> concatMap (concatMap (editsOf isBuiltin)) items
       A.DefList groups -> concat [concatMap (editsOf isBuiltin) body | A.DefGroup _ items <- groups, body <- items]
       _ -> []
-    tableAttribute (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
+    tableAttribute (A.Located _ (A.BlockCommand (A.Located _ name) _ _ [])) =
       name `elem` ["table-style", "style", "caption", "column-widths", "label", "number", "nonumber", "notoc", "toc-title"]
     tableAttribute _ = False
-    isCommand name (A.Located _ (A.BlockCommand (A.Located _ n) _ _)) = n == name
+    isCommand name (A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)) = n == name
     isCommand _ _ = False
     isTable isBuiltin = \case
       A.Located _ A.Table {} -> True
@@ -174,7 +174,7 @@ importForms src =
     bytes = TE.encodeUtf8 src
     slice s e = TE.decodeUtf8Lenient (BS.take (e - s) (BS.drop s bytes))
     site (A.Located _ b) = case b of
-      A.BlockCommand (A.Located _ "import") (path : rest@(_ : _)) [] -> edit path rest
+      A.BlockCommand (A.Located _ "import") (path : rest@(_ : _)) _ [] -> edit path rest
       A.Attributed cmds _ -> concatMap site cmds
       _ -> []
     edit (A.Located psp pathArg) rest = case (pathArg, traverse word rest) of
@@ -327,6 +327,7 @@ commandSpacing = rewrite
        in pre <> spaced body
     spaced = \case
       (sl : rest@(nx : _)) | isNode NProseSlot sl -> slotEnd (isTok KPipe nx) sl : spaced rest
+      (sl : rest) | isNode NBlockProse sl -> blockProseEnd sl : spaced rest
       (w : c : rest) | isTok KWhitespace w && isTok KColon c -> spaced (c : rest)
       (c : rest) | isTok KColon c || isTok KPipe c -> c : oneSpace rest
       (w : r : rest) | isTok KWhitespace w && isTok KRBracket r -> r : spaced rest
@@ -340,9 +341,14 @@ commandSpacing = rewrite
             let trimmed = trimLastText (nodeChildren m)
              in ElemNode (node NProseSlot (trimmed <> [token KText " " | nextIsPipe, not (null trimmed)]))
       e -> e
+    blockProseEnd = \case
+      ElemNode m
+        | nodeKind m == NBlockProse ->
+            ElemNode (node NBlockProse (trimLastText (dropWhile (isTok KWhitespace) (nodeChildren m))))
+      e -> e
     oneSpace = \case
       (w : rest) | isTok KWhitespace w -> token KWhitespace " " : spaced rest
-      rest@(s : _) | isNode NProseSlot s -> token KWhitespace " " : spaced rest
+      rest@(s : _) | isNode NProseSlot s || isNode NBlockProse s -> token KWhitespace " " : spaced rest
       rest -> spaced rest
     startsLine = \case
       (e : _) -> isTok KNewline e || isTok KEquals e || isNode NCommandBody e

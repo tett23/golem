@@ -47,7 +47,7 @@ allNs =
   where
     any' = Params [] (Just ArgString) []
     inline n = InlineFunction any' 1 "" $ \_ slots sp -> Right [Text sp ("F:" <> n <> T.concat [t | s <- slots, Text _ t <- s])]
-    block n = BlockFunction any' True "" (\_ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp ("F:" <> n)]) : body))
+    block n = BlockFunction any' False True "" (\_ _ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp ("F:" <> n)]) : body))
 
 withNs :: FunctionNamespace -> EvalContext
 withNs ns =

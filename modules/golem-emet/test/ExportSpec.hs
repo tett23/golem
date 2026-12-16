@@ -89,6 +89,12 @@ argumentTests =
       testCase "a block command takes the body as its last Blocks" $ do
         codes "pub block f :: String -> Blocks -> Blocks\nf _ bs = bs\n" @?= []
         codes "pub block f :: Blocks -> String -> Blocks\nf bs _ = bs\n" @?= ["E06102"],
+      testCase "root ADR 0693: pub block accepts one Inlines before Blocks, and rejects invalid order or two Inlines with E06108" $ do
+        codes "pub block f :: Inlines -> Blocks\nf _ = []\n" @?= []
+        codes "pub block f :: (title :: String = \"x\") -> Inlines -> Blocks -> Blocks\nf _ _ bs = bs\n" @?= []
+        codes "pub block f :: Inlines -> Inlines -> Blocks\nf _ _ = []\n" @?= ["E06108"]
+        codes "pub block f :: Blocks -> Inlines -> Blocks\nf bs _ = bs\n" @?= ["E06108"]
+        codes "pub block f :: Inlines -> String -> Blocks\nf _ _ = []\n" @?= ["E06108"],
       testCase "prose slots of an inline command" $
         codes "pub inline f :: Nat -> Inlines -> Inlines -> Inlines\nf _ a b = a ++ b\n" @?= []
     ]
