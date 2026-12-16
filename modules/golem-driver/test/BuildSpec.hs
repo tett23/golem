@@ -88,56 +88,89 @@ producerTests =
         assertBool "XMP" (TE.encodeUtf8 ("<pdf:Producer>" <> producer golemVersion <> "</pdf:Producer>") `BS.isInfixOf` x4)
     ]
 
+{- | G05101, a line that starts with a number and a period (root ADR
+0647): golem check reports it, golem build does not, and it changes no
+output.
+-}
+numberPeriodTests :: [TestTree]
+numberPeriodTests =
+  [ testCase "root ADR 0647 I1: golem check reports one G05101 a line that starts with a number and a period, golem build none" $ do
+      (checked, _) <- numbered "" (\o -> o {optCheckOnly = True})
+      map (\d -> (spanStart (diagSpan d), diagSeverity d)) (g05101 checked) @?= [(0, Notice), (13, Notice)]
+      (built, _) <- numbered "" id
+      g05101 built @?= [],
+    testCase "root ADR 0647 I1: silence-notices and --no-notices hide G05101 from golem check" $ do
+      (silenced, _) <- numbered "\n[diagnostics]\nsilence-notices = [\"G05101\"]\n" (\o -> o {optCheckOnly = True})
+      g05101 silenced @?= []
+      (quiet, _) <- numbered "" (\o -> o {optCheckOnly = True, optNoNotices = True})
+      g05101 quiet @?= [],
+    testCase "root ADR 0647 I2: the outputs of a source with G05101 are those with the notices off" $ do
+      (_, loud) <- numbered "" id
+      (_, silenced) <- numbered "" (\o -> o {optNoNotices = True})
+      assertBool "outputs written" (length loud >= 2)
+      loud @?= silenced
+  ]
+  where
+    g05101 r = [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G05101"]
+    -- a chapter of two lines that start with a number and a period, built to PDF and HTML: the result and the outputs
+    numbered manifestExtra f = withSystemTempDirectory "golem-0647" $ \tmp -> do
+      writeProject tmp (miniManifest <> "\n[targets.html]\n" <> manifestExtra) horizontalStyle "1. 一つめ\n2. 二つめ\n" []
+      r <- build (f (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml], optFonts = fakeProvider})
+      assertEqual "no errors" [] (filter isError (brDiagnostics r))
+      outputs <- mapM (\p -> (drop (length tmp) p,) <$> BS.readFile p) (sort (brWritten r))
+      pure (r, outputs)
+
 buildTests :: [TestTree]
 buildTests =
-  [ golden "text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
-    golden "text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
-    golden "html-01.html" "build/html/chapters/01.html",
-    golden "html-front.html" "build/html/front.html",
-    golden "html-02.html" "build/html/chapters/02.html",
-    golden "html-style.css" "build/html/style.css",
-    -- prod drops the proofreading comment of chapters/01.gm (docs/adr/0064)
-    goldenIn Prod "prod-text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
-    goldenIn Prod "prod-text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
-    goldenIn Prod "prod-html-01.html" "build/html/chapters/01.html",
-    differsInProd "build/text/horizontal/chapters/01.txt",
-    differsInProd "build/text/vertical/chapters/01.txt",
-    differsInProd "build/html/chapters/01.html",
-    sameInProd "build/html/front.html",
-    sameInProd "build/html/chapters/02.html",
-    testCase "two builds produce identical bytes" $ do
-      a <- buildAndRead Dev "build/html/chapters/01.html"
-      b <- buildAndRead Dev "build/html/chapters/01.html"
-      a @?= b
-      c <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
-      d <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
-      c @?= d,
-    testCase "S1 again from the results gives the same book and diagnostics (golem-lsp ADR 0004)" $ do
-      e <- evaluateProject Dev fixture >>= either (assertFailure . show . pfDiagnostics) pure
-      let (book, s1) = evReassemble e (evResults e)
-      s1 @?= evS1Diagnostics e
-      fmap bookDocs book @?= fmap bookDocs (evBook e)
-      assertBool "a book" (isJust book),
-    testCase "prod drops proofreading comments and warns" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
-      copyTree fixture tmp
-      r <- build (defaultOptions tmp) {optProfile = Prod}
-      map diagCode (brDiagnostics r) @?= [DiagnosticCode "G02005"]
-      t <- BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
-      assertBool "no proof comment" (not (BS.isInfixOf "校正" t)),
-    testCase "check does not write output" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
-      copyTree fixture tmp
-      _ <- build (defaultOptions tmp) {optCheckOnly = True}
-      exists <- doesDirectoryExist (tmp </> "build")
-      exists @?= False,
-    testCase "errors stop the pipeline and are sorted" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
-      copyTree fixture tmp
-      BS.writeFile (tmp </> "chapters/02.gm") "[nope: x] [strong: y\n"
-      r <- build (defaultOptions tmp)
-      map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01017"]
-      exists <- doesDirectoryExist (tmp </> "build")
-      exists @?= False
-      T.length (T.pack "") @?= 0
-  ]
+  numberPeriodTests
+    <> [ golden "text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
+         golden "text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
+         golden "html-01.html" "build/html/chapters/01.html",
+         golden "html-front.html" "build/html/front.html",
+         golden "html-02.html" "build/html/chapters/02.html",
+         golden "html-style.css" "build/html/style.css",
+         -- prod drops the proofreading comment of chapters/01.gm (docs/adr/0064)
+         goldenIn Prod "prod-text-horizontal-01.txt" "build/text/horizontal/chapters/01.txt",
+         goldenIn Prod "prod-text-vertical-01.txt" "build/text/vertical/chapters/01.txt",
+         goldenIn Prod "prod-html-01.html" "build/html/chapters/01.html",
+         differsInProd "build/text/horizontal/chapters/01.txt",
+         differsInProd "build/text/vertical/chapters/01.txt",
+         differsInProd "build/html/chapters/01.html",
+         sameInProd "build/html/front.html",
+         sameInProd "build/html/chapters/02.html",
+         testCase "two builds produce identical bytes" $ do
+           a <- buildAndRead Dev "build/html/chapters/01.html"
+           b <- buildAndRead Dev "build/html/chapters/01.html"
+           a @?= b
+           c <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
+           d <- buildAndRead Dev "build/text/vertical/chapters/01.txt"
+           c @?= d,
+         testCase "S1 again from the results gives the same book and diagnostics (golem-lsp ADR 0004)" $ do
+           e <- evaluateProject Dev fixture >>= either (assertFailure . show . pfDiagnostics) pure
+           let (book, s1) = evReassemble e (evResults e)
+           s1 @?= evS1Diagnostics e
+           fmap bookDocs book @?= fmap bookDocs (evBook e)
+           assertBool "a book" (isJust book),
+         testCase "prod drops proofreading comments and warns" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+           copyTree fixture tmp
+           r <- build (defaultOptions tmp) {optProfile = Prod}
+           map diagCode (brDiagnostics r) @?= [DiagnosticCode "G02005"]
+           t <- BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
+           assertBool "no proof comment" (not (BS.isInfixOf "校正" t)),
+         testCase "check does not write output" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+           copyTree fixture tmp
+           _ <- build (defaultOptions tmp) {optCheckOnly = True}
+           exists <- doesDirectoryExist (tmp </> "build")
+           exists @?= False,
+         testCase "errors stop the pipeline and are sorted" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+           copyTree fixture tmp
+           BS.writeFile (tmp </> "chapters/02.gm") "[nope: x] [strong: y\n"
+           r <- build (defaultOptions tmp)
+           map diagCode (brDiagnostics r) @?= [DiagnosticCode "G01017"]
+           exists <- doesDirectoryExist (tmp </> "build")
+           exists @?= False
+           T.length (T.pack "") @?= 0
+       ]
 
 allTargetsTests :: TestTree
 allTargetsTests =

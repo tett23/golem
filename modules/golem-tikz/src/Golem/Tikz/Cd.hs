@@ -10,9 +10,11 @@ module Golem.Tikz.Cd
   )
 where
 
-import Data.Char (isSpace)
+import Control.Monad (when)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Either (fromRight)
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Tikz.Text
@@ -35,7 +37,8 @@ data Arrow = Arrow
     aEndAnchor :: !Text,
     -- | from= and to=: a cell (i-j) or a named label in place of the cells
     aFromName :: !Text,
-    aToName :: !Text
+    aToName :: !Text,
+    aHasRelDir :: !Bool
   }
 
 -- | The TikZ statements of a tikz-cd diagram, given the size of the type.
@@ -51,6 +54,8 @@ tikzcdSource fs src = do
       rows = splitRows body'
       cellsArrows = [[cellOf i j (if ampersand then T.replace "\x1" "&" c else c) | (j, c) <- zip [1 ..] (splitCells ampersand r)] | (i, r) <- zip [1 ..] rows]
   arrows <- concat <$> traverse snd (concat cellsArrows)
+  definedNames <- collectNames arrows
+  mapM_ (validateArrow definedNames) arrows
   let cellTexts = [[t | (t, _) <- row] | row <- cellsArrows]
       cellRows = [T.intercalate " & " [if T.null (T.strip c) then "{}" else c | c <- row] | row <- cellTexts]
       matrix =
@@ -66,7 +71,8 @@ tikzcdSource fs src = do
           <> "}] (tikzcd) {"
           <> T.intercalate " \\\\ " cellRows
           <> " \\\\ };\n"
-  pure (matrix <> T.concat (map (arrowSource arrowExtra labelExtra) arrows))
+      preNodes = T.concat [preNodeSource arrowExtra labelExtra a | a <- arrows, any (hasName . snd) (aLabels a)]
+  pure (matrix <> preNodes <> T.concat (map (arrowSource arrowExtra labelExtra) arrows))
   where
     ex = 0.43 * fs
     em = fs
@@ -125,10 +131,10 @@ tikzcdSource fs src = do
                             (txt, more) = go' (acc <> a) r2
                          in (txt, (d <> (if T.null lbl then "" else ", \"" <> lbl <> "\"")) : more)
                       _ -> go' (acc <> a <> "\\ar") (T.drop 3 b)
-    arrowOf i j o = foldl' (\acc item -> acc >>= arrowItem (T.strip item)) (Right (Arrow i j 0 0 "" "{cm to}" [] [] [] [] False False 0 "" "" "" "")) (filter (not . T.null . T.strip) (topSplit ',' o))
+    arrowOf i j o = foldl' (\acc item -> acc >>= arrowItem (T.strip item)) (Right (Arrow i j 0 0 "" "{cm to}" [] [] [] [] False False 0 "" "" "" "" False)) (filter (not . T.null . T.strip) (topSplit ',' o))
     arrowItem item a
       | T.all (`elem` ("rlud" :: String)) item && not (T.null item) =
-          Right a {aDRow = T.count "d" item - T.count "u" item, aDCol = T.count "r" item - T.count "l" item}
+          Right a {aDRow = T.count "d" item - T.count "u" item, aDCol = T.count "r" item - T.count "l" item, aHasRelDir = True}
       | Just ('"', _) <- T.uncons item = do
           (lbl, after) <- quoted item
           let (swap, rest) = case T.uncons (T.stripStart after) of
@@ -218,6 +224,50 @@ tikzcdSource fs src = do
               Just (c, more) -> go' depth (T.snoc acc c) more
          in go' 0 "" rest
       _ -> Left ("tikzcd のラベルを読めません: " <> t)
+    hasName = any ("name=" `T.isPrefixOf`)
+    isValidName n = case T.uncons n of
+      Just (c, rest) ->
+        (isAsciiUpper c || isAsciiLower c)
+          && T.all (\x -> isAsciiUpper x || isAsciiLower x || isDigit x || x == '-' || x == '_') rest
+          && not (T.all (`elem` ("rlud" :: String)) n)
+      Nothing -> False
+    collectNames = foldl' step (Right Set.empty)
+      where
+        step acc a = foldl' addLabel acc (aLabels a)
+        addLabel acc (_, lopts) = foldl' addOpt acc lopts
+        addOpt acc o
+          | Just rawN <- T.stripPrefix "name=" o = do
+              seen <- acc
+              let n = T.strip rawN
+              if not (isValidName n)
+                then Left ("G08810: tikzcd のラベル名が不正です: " <> n)
+                else
+                  if Set.member n seen
+                    then Left ("G08822: tikzcd のラベル名が重複しています: " <> n)
+                    else Right (Set.insert n seen)
+          | otherwise = acc
+    validateArrow defined a = do
+      let hasNamed = any (hasName . snd) (aLabels a)
+          hasEndpoint = not (T.null (aFromName a)) || not (T.null (aToName a))
+      when (hasEndpoint && (aHasRelDir a || hasNamed)) (Left "G08812: from/to を指定した矢印に相対方向やラベルの name は併用できません")
+      let checkRef n
+            | T.null n = pure ()
+            | not (isValidName n) = Left ("G08810: tikzcd のラベル名が不正です: " <> n)
+            | not (Set.member n defined) = Left ("G08817: tikzcd の未定義のラベルを参照しています: " <> n)
+            | otherwise = pure ()
+      checkRef (aFromName a)
+      checkRef (aToName a)
+    preNodeSource _ le a =
+      let from = "tikzcd-" <> tshow (aRow a) <> "-" <> tshow (aCol a) <> anchorSuffix (aStartAnchor a)
+          to = "tikzcd-" <> tshow (aRow a + aDRow a) <> "-" <> tshow (aCol a + aDCol a) <> anchorSuffix (aEndAnchor a)
+          labelBase = if aPhantom a then ["anchor=center"] else ["auto", "inner sep=" <> pt (0.5 * ex)]
+          node (lbl, lopts0) =
+            let names = [n | o <- lopts0, Just n <- [T.stripPrefix "name=" o]]
+                lopts = [o | o <- lopts0, not ("name=" `T.isPrefixOf` o)]
+             in case names of
+                  [] -> ""
+                  nm : _ -> " node[" <> T.intercalate ", " (labelBase <> le <> aLabelAll a <> lopts) <> "] (" <> T.strip nm <> ") {" <> (if T.null (T.strip lbl) then "" else "$" <> (if aPhantom a then "" else "\\scriptstyle ") <> lbl <> "$") <> "}"
+       in "\\path[draw=none" <> T.concat [", shift left=" <> pt (aShift a) | aShift a /= 0] <> "] (" <> from <> ") to[" <> T.intercalate ", " (aTo a) <> "]" <> T.concat (map node (aLabels a)) <> " (" <> to <> ");\n"
     arrowSource ae le a =
       let cellName n = if T.any (== '-') n && T.all (`elem` ("0123456789-" :: String)) n then "tikzcd-" <> n else n
           from = (if T.null (aFromName a) then "tikzcd-" <> tshow (aRow a) <> "-" <> tshow (aCol a) else cellName (aFromName a)) <> anchorSuffix (aStartAnchor a)
@@ -235,9 +285,8 @@ tikzcdSource fs src = do
               <> aPath a
           labelBase = if aPhantom a then ["anchor=center"] else ["auto", "inner sep=" <> pt (0.5 * ex)]
           node (lbl, lopts0) =
-            let names = [n | o <- lopts0, Just n <- [T.stripPrefix "name=" o]]
-                lopts = [o | o <- lopts0, not ("name=" `T.isPrefixOf` o)]
-             in " node[" <> T.intercalate ", " (labelBase <> le <> aLabelAll a <> lopts) <> "]" <> T.concat [" (" <> T.strip n <> ")" | n <- take 1 names] <> " {" <> (if T.null (T.strip lbl) then "" else "$" <> (if aPhantom a then "" else "\\scriptstyle ") <> lbl <> "$") <> "}"
+            let lopts = [o | o <- lopts0, not ("name=" `T.isPrefixOf` o)]
+             in " node[" <> T.intercalate ", " (labelBase <> le <> aLabelAll a <> lopts) <> "] {" <> (if T.null (T.strip lbl) then "" else "$" <> (if aPhantom a then "" else "\\scriptstyle ") <> lbl <> "$") <> "}"
        in "\\path[" <> T.intercalate ", " pathOpts <> "] (" <> from <> ") to[" <> T.intercalate ", " (aTo a) <> "]" <> T.concat (map node (aLabels a)) <> " (" <> to <> ");\n"
     anchorSuffix x = if T.null x then "" else "." <> x
     tshow :: Int -> Text
