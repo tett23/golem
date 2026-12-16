@@ -51,6 +51,7 @@ module Golem.Eval.File.Inline
     valueInts,
     intOf,
     evalMathDiag,
+    styleMathMacroDiags,
   )
 where
 
@@ -2110,6 +2111,16 @@ evalMathDiag baseSp (MS.MathDiag _ errKind (s, e) defSpan) =
       MS.BadDelimiter d -> ("G02809", "不正な数式の区切り文字です: " <> d)
       MS.UnknownEnvironment envName -> ("G02810", "未知の数式環境です: " <> envName)
       MS.MismatchedEnd a b -> ("G02811", "数式環境の終端が一致しません: " <> a <> " と " <> b)
-      MS.AlignmentOutside -> ("G02812", "列区切り & または行区切り \\\\ の位置が不正です")
+      MS.AlignmentOutside -> ("G02812", "列区切り & の位置が不正です")
+      MS.RowBreakOutside -> ("G02813", "行区切り \\\\ の位置が不正です")
       MS.MacroTooDeep -> ("G02814", "数式マクロの展開が深さの上限 64 を超えました")
+      MS.MacroDefinitionError cmd -> ("G02815", "原稿の数式マクロ定義が不正です: " <> cmd)
+      MS.InlineAlignmentEnvironment envName -> ("G02817", "インライン数式では揃え環境を使えません: " <> envName)
       MS.MacroGeneratedDisplayStructure sym -> ("G02818", "マクロの展開結果がディスプレイ数式の行や列の構造を作っています: " <> sym)
+
+-- | Validate @[math.macros]@ in @style.toml@, returning G02816 diagnostics (root ADR 0639).
+styleMathMacroDiags :: FileId -> Map.Map Text Text -> [Diagnostic]
+styleMathMacroDiags fid rawMacros =
+  [ diagnostic "G02816" Error (mkSpan fid 0 0) ("style.toml の [math.macros] の定義が不正です（" <> name <> "）: " <> reason)
+  | (name, reason) <- snd (MS.parseStyleMacros rawMacros)
+  ]

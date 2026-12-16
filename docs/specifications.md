@@ -465,7 +465,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **改ページの大域の最適化**：改ページは、段落の行分割のような大域の最適化をせず、先頭から順に詰める方式とする。見開きの単位の最適化と段の高さの調整も行わない。これらを扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
-- **数式の組版**：数式の組版エンジンを持たないので、数式は画像にして図版として入れる。数式の組版を扱う予定と理由は [docs/roadmap.md](roadmap.md) に書く。
+- **数式の組版**：`[syntax] math = true` のプロジェクトに限り、組み込みの TeX サブセット数式（`$…$` と `math` コードブロック）と `tikz` コードブロックを有効にする（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。既定値（`false`）では `$` を文字として、また `math` と `tikz` を通常のコードブロックとして扱う。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
 - **総ルビ**：全漢字への自動ルビ振りは組み込まない。将来のプラグイン（コンパイル時評価と辞書引き）に委ねる。
 
@@ -12600,7 +12600,10 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
 `manifest.toml` の `[syntax]` に真偽値の `math`（既定値 `false`）を置き、`true` のプロジェクトでは CLI、フォーマッター、LSP が同じ有効状態で散文の `$…$` と `math` の囲みを数式として読み、`tikz` の囲みを図版として扱う（[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。
 `golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
+`$` を数式の区切りとして読むのは段落、リスト項目、表のセル、キャプション、見出しの文字とインラインコマンドの散文スロットに限られ、`[code: …]`、文字列引数、ルビの読み、索引の語と読み、属性値、通常のコードブロック内では文字の `$` として扱う（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
+展開深さの上限は 64 とし、構文と評価のエラーには G02800〜G02818 を割り当てる。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。

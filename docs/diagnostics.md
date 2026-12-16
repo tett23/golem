@@ -8590,26 +8590,49 @@ kern の位置が正しくないか、同じ境界への指定が重複してい
 
 ## G02812
 
-列区切り `&` または行区切り `\\` の位置が不正です
+列区切り `&` の位置が不正です
 
 - 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
-列や行を分けられない数式や位置に `&` または `\\` が書かれている（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+列を分けられない数式や位置に `&` が書かれている（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
 
-- メッセージ: `列区切り & または行区切り \\ の位置が不正です`
+- メッセージ: `列区切り & の位置が不正です`
 - 段階とモジュール: 評価（golem-eval）
 - ADR: [root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)
 
 ### 主な原因
 
-- 行列や `align` などの環境の外で `&` または `\\` を使った。
+- 行列や `align` などの環境の外で `&` を使った。
 
 ### 直し方
 
-`align` や行列環境の外では `&` や `\\` を使わない。
+`align` や行列環境の外では `&` を使わない。
+
+## G02813
+
+行区切り `\\` の位置が不正です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+行を分けられない数式や位置に `\\` が書かれている（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `行区切り \\ の位置が不正です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0639](adr/0639-math-notation-ir-and-packages.md)
+
+### 主な原因
+
+- 行列や `align` などの環境の外で `\\` を使った。
+
+### 直し方
+
+`align` や行列環境の外では `\\` を使わない。
 
 ## G02814
 
@@ -8633,6 +8656,76 @@ kern の位置が正しくないか、同じ境界への指定が重複してい
 ### 直し方
 
 自己再帰や深いネストを解消する。
+
+## G02815
+
+原稿の数式マクロ定義が不正です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+原稿内の `\newcommand`、`\renewcommand`、または `\DeclareMathOperator` に有効なマクロ名または本体が無い（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `原稿の数式マクロ定義が不正です`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0639](adr/0639-math-notation-ir-and-packages.md)
+
+### 主な原因
+
+- `\newcommand{\foo}{...}` の命令名または `{...}` の本体を書き忘れた。
+
+### 直し方
+
+`\newcommand{\名前}{本体}` の形で命令名と本体を正しく書く。
+
+## G02816
+
+`style.toml` の `[math.macros]` の定義が不正です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` の `[math.macros]` に書かれたマクロ名または本体が数式マクロとして不正である（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `style.toml の [math.macros] の定義が不正です`
+- 段階とモジュール: 評価（golem-evaluate）
+- ADR: [root ADR 0639](adr/0639-math-notation-ir-and-packages.md)
+
+### 主な原因
+
+- マクロ名が空文字または ASCII 英字以外を含む。
+- マクロ本体の波括弧 `{` と `}` の対応が取れていない。
+
+### 直し方
+
+`[math.macros]` のキーを ASCII 英字のみにし、本体の波括弧の開閉を揃える。
+
+## G02817
+
+インライン数式では揃え環境を使えません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+インライン数式 `$...$` の中で `align`、`gather`、`equation`、`multline` などのディスプレイ専用の揃え環境を使った（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+
+- メッセージ: `インライン数式では揃え環境を使えません`
+- 段階とモジュール: 評価（golem-eval）
+- ADR: [root ADR 0639](adr/0639-math-notation-ir-and-packages.md)
+
+### 主な原因
+
+- インライン数式の中に `\begin{align}...\end{align}` などを書いた。
+
+### 直し方
+
+`align` などの揃え環境は `math` のコードブロックで書くか、インラインでは `aligned` や `gathered` を使う。
 
 ## G02818
 

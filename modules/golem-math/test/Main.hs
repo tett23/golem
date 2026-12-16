@@ -114,5 +114,22 @@ main =
             _ -> assertFailure "expected 2 G02818 diagnostics",
         testCase "mathml escapes alttext and converts MathExpr" $ do
           let expr = nodesToMathExpr (fst (parseMath' Map.empty "a<b"))
-          mathExprToMathML False "a<b" expr @?= XEl "math" [("alttext", "a<b")] [XEl "mrow" [] [XEl "mi" [] [XText "\119886"], XEl "mo" [] [XText "<"], XEl "mi" [] [XText "\119887"]]]
+          mathExprToMathML False "a<b" expr @?= XEl "math" [("alttext", "a<b")] [XEl "mrow" [] [XEl "mi" [] [XText "\119886"], XEl "mo" [] [XText "<"], XEl "mi" [] [XText "\119887"]]],
+        testCase "root ADR 0639 I6: expansion depth 64 vs 65, blackboard bold R, and non-Latin unchanged" $ do
+          let (validMs, errs) = parseStyleMacros (Map.fromList [("R", "\\mathbb{R}")])
+          errs @?= []
+          let exprSym = nodesToMathExpr (fst (parseMath' validMs "\\symbb{R}"))
+              exprBb = nodesToMathExpr (fst (parseMath' validMs "\\mathbb{R}"))
+              exprUni = nodesToMathExpr (fst (parseMath' validMs "\x211D"))
+              exprMacro = nodesToMathExpr (fst (parseMath' validMs "\\R"))
+          exprSym @?= exprBb
+          exprBb @?= exprUni
+          exprMacro @?= exprBb
+          nodesToMathExpr (fst (parseMath' Map.empty "\\symbb{あ}")) @?= nodesToMathExpr (fst (parseMath' Map.empty "あ"))
+          let nm i = T.replicate (i + 1) "a"
+              chain n = Map.fromList [(nm i, Macro 0 (if i == n then "x" else "\\" <> nm (i + 1)) Nothing) | i <- [0 .. n :: Int]]
+          map mdError (snd (parseMathWithDiags (chain 64) "\\a")) @?= []
+          map mdError (snd (parseMathWithDiags (chain 65) "\\a")) @?= [MacroTooDeep]
+          snd (parseStyleMacros (Map.fromList [("bad1", "x"), ("good", "{a")]))
+            @?= [("bad1", "マクロ名は空でない英字列にします"), ("good", "マクロ本体の波括弧が対応していません")]
       ]
