@@ -87,7 +87,7 @@ or borrowed: with every range up to length 2, 'someSpans' at length 3
 and 'fewSpans' at length 4.
 -}
 cases :: [[(Kind, SrcSpan)]]
-cases = filter validRuns (concatMap made (concatMap seqs [0 .. 4 :: Int]))
+cases = concatMap (filter validRuns . made) (concatMap seqs [0 .. 4 :: Int])
   where
     validRuns = \case
       (k1, s1) : rest@((k2, _) : _)
