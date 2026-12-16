@@ -24,6 +24,7 @@ import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (chr, digitToInt, isHexDigit)
+import Data.Int (Int32)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
@@ -33,6 +34,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Word (Word32)
 import Golem.Pdf (Obj, ObjOf (..), contentOperand, decodeImportedStream, inspectionOperations, maxDecodedBytes, readInspectionObjects)
 import Golem.Preflight.FontTables (TableProblem (..), Verification (..), embeddedSfntProblems, u16, u8)
 import Golem.Preflight.Rules (Level (..), Rules (..))
@@ -539,8 +541,9 @@ parseCffDict = go [] []
             b2 <- u8 rest 1
             b3 <- u8 rest 2
             b4 <- u8 rest 3
-            let v = (b1 `shiftL` 24) .|. (b2 `shiftL` 16) .|. (b3 `shiftL` 8) .|. b4
-                sv = if v >= 0x80000000 then v - 0x100000000 else v
+            let w :: Word32
+                w = (fromIntegral b1 `shiftL` 24) .|. (fromIntegral b2 `shiftL` 16) .|. (fromIntegral b3 `shiftL` 8) .|. fromIntegral b4
+                sv = fromIntegral (fromIntegral w :: Int32)
             go entries (Just sv : ops) (BS.drop 4 rest)
         | b0 == 30 ->
             let n = maybe (BS.length rest) (+ 1) (BS.findIndex (\w -> w .&. 0x0f == 0x0f || w .&. 0xf0 == 0xf0) rest)
