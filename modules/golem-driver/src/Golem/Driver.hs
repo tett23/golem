@@ -165,8 +165,8 @@ import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
-import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.FilePath qualified as FilePath
+import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
 #if !defined(wasm32_HOST_ARCH) && !defined(mingw32_HOST_OS)

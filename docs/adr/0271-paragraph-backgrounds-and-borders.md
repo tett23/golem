@@ -1,6 +1,6 @@
 # ADR 0271: 段落の背景と囲み罫
 
-Status: superseded [{"part":"自由な配置での padding と囲みの占有範囲","by":["docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md"]},{"part":"実装しないこと（見出しの囲み）","by":["docs/adr/0720-draw-boxes-around-headings.md"]}]
+Status: superseded [{"part":"自由な配置での padding と囲みの占有範囲","by":["docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md"]},{"part":"実装しないこと（見出しの囲み）","by":["docs/adr/0720-draw-boxes-around-headings.md"]},{"part":"角の丸み（四分円からクロソイド曲線へ変更）","by":["docs/adr/0724-clothoid-rounded-corners.md"]}]
 
 ## 文脈
 

@@ -51,6 +51,7 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ord (Down (..), comparing)
 import Data.Ratio ((%))
 import Data.Text (Text)
+import Data.Vector qualified as V
 import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
 
@@ -513,17 +514,16 @@ breakParagraph ps lineWidth items =
             then Nothing
             else fmap (\r -> r {brPass = pass}) (run tol emergency usePatterns (pass == 4))
     firstJust = listToMaybe . concatMap (maybe [] pure)
-    arr = Map.fromList (zip [0 ..] items)
-    n = length items
-    at i = arr Map.! i
+    arr = V.fromList items
+    n = V.length arr
+    at i = arr `V.unsafeIndex` i
     -- prefix sums of width, stretch, shrink, expandable box width
-    prefix = scanl add (Totals 0 0 0 0) items
+    prefix = V.scanl' add (Totals 0 0 0 0) arr
     add (Totals w y z e) = \case
       Box w' c -> Totals (w + w') y z (if bcExpandable c then e + w' else e)
       Glue w' y' z' _ _ -> Totals (w + w') (y + y') (z + z') e
       Penalty {} -> Totals w y z e
-    pre = Map.fromList (zip [0 ..] prefix)
-    sumsTo i = pre Map.! i -- totals of items [0, i)
+    sumsTo i = prefix `V.unsafeIndex` i -- totals of items [0, i)
     isBreak i = case at i of
       Penalty _ p _ -> p < infPenalty
       -- no line breaks at a fill (root ADR 0491)

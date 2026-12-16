@@ -19,6 +19,10 @@ module Golem.Typeset.Draw
     linkDestinationErrors,
     folioText,
     pdfPageLabels,
+    PageDrawn (..),
+    GlyphUse (..),
+    OutlineStatus (..),
+    collectGlyphMaps,
   )
 where
 
@@ -832,6 +836,50 @@ data PageDrawn = PageDrawn
     pdLineColumns :: [Maybe Int]
   }
 
+-- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
+collectGlyphMaps ::
+  [PageDrawn] ->
+  ( Map P.FontRef [(Int, Text, ClusterPart)],
+    Map P.FontRef [(Int, Text)],
+    Map (P.FontRef, Int) SrcSpan
+  )
+collectGlyphMaps pages = (uses, used, firstUses)
+  where
+    pageSummaries =
+      P.parPages
+        [ let !uMap = pageUsesMap (pdUses pd)
+              !fMap = pageFirstUsesMap (pdUses pd)
+           in uMap `pseq` fMap `pseq` (uMap, fMap)
+        | pd <- pages
+        ]
+    uses = foldr (Map.unionWith (<>) . fst) Map.empty pageSummaries
+    firstUses = foldl' (Map.unionWith (flip minSpan)) Map.empty (map snd pageSummaries)
+    used =
+      Map.map
+        ( \gs ->
+            let entries = toUnicodeOf gs
+                entrySet = IntSet.fromList (map fst entries)
+                allGlyphs = IntSet.fromList [g | (g, _, _) <- gs, g /= 0]
+             in entries <> [(g, "") | g <- IntSet.toAscList (IntSet.difference allGlyphs entrySet)]
+        )
+        uses
+
+pageUsesMap :: [GlyphUse] -> Map P.FontRef [(Int, Text, ClusterPart)]
+pageUsesMap =
+  foldl'
+    (\m u -> Map.insertWith (<>) (guRef u) [(guGlyph u, guText u, guPart u)] m)
+    Map.empty
+    . reverse
+
+pageFirstUsesMap :: [GlyphUse] -> Map (P.FontRef, Int) SrcSpan
+pageFirstUsesMap =
+  foldl'
+    (\m u -> Map.insertWith minSpan (guRef u, guGlyph u) (guAt u) m)
+    Map.empty
+
+minSpan :: SrcSpan -> SrcSpan -> SrcSpan
+minSpan a b = if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b
+
 {- | What the drawing of a document shares: the input, the page geometry,
 the fonts and the layout, and the values computed once from them. The
 ToUnicode entries come from the glyphs of every page, so they are read
@@ -1128,7 +1176,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd))
                 }
             swatchName sw = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just sw]
-            used' = nub ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
+            used' = nubOrd ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
             view =
               V.View
                 { V.vwPages = zipWith pageView [1 ..] drawn,
