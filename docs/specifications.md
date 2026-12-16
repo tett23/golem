@@ -6412,6 +6412,16 @@ PDF は `generic-family` を使わないので、そのような役割は PDF �
 `fonts = "generic"` の出力は、フォントのファイルの有無を調べず、G03010 を出さない（`golem check` も同じ）。
 ただし、パスがプロジェクトの外を指せば、出力によらず G03279 のエラーとする（「参照するファイルの検査」）。
 
+### フォントの版とハッシュの固定
+
+`[fonts.<役割>]` には、任意の欄として `ja-sha256`、`latin-sha256`、`ja-version`、`latin-version` を書ける（[root ADR 0718](adr/0718-carry-the-requested-font-in-missing-font-diagnostics.md)）。
+`unicode-fonts` の各要素にも、同じく `sha256` と `version` を書ける。
+
+- `*-sha256` と `sha256`: フォントのファイルの SHA-256 を 64 桁の小文字の 16 進の文字列で書く。形式が合わない場合は `style.toml` のエラー（G03006）になる。ファイルを読み込むときに SHA-256 を計算し、一致しなければ G08021 のエラーで停止する。
+- `*-version` と `version`: 取得先での版の名前を書く文字列で、Golem は中身を解釈しない。
+
+フォントのファイルが無く G03010 または G08002 を出すときは、足りないフォントごとに、そのパスを書いた値の位置で報告し、構造化した事実（`facts`）に `path`、`role`、`script`（`ja`、`latin`、`unicode` のどれか）と、書かれていれば `instance`、`version`、`sha256` をすべて文字列で持つ。
+
 ### フォントのライセンスの文書
 
 `fonts = "embed"` の HTML と EPUB は、写したフォントごとに、そのライセンスの文書を `fonts/` に添える（[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。

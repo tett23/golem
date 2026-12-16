@@ -435,14 +435,21 @@ data FontRole = FontRole
     -- | Ordered PDF font overrides for Unicode characters and classes (root ADR 0549).
     frUnicodeFonts :: ![UnicodeFontRule],
     -- | The optional display name. Its default is the key in stFonts (root ADR 0550).
-    frDisplayName :: !(Maybe Text)
+    frDisplayName :: !(Maybe Text),
+    -- | Pinned SHA-256 hex digest (64 lowercase hex chars) and upstream version for ja and latin (root ADR 0718).
+    frJaSha256 :: !(Maybe Text),
+    frLatinSha256 :: !(Maybe Text),
+    frJaVersion :: !(Maybe Text),
+    frLatinVersion :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 -- | The predicates of a rule form a disjunction.
 data UnicodeFontRule = UnicodeFontRule
   { ufMatches :: ![UnicodeFontMatch],
-    ufFont :: !FilePath
+    ufFont :: !FilePath,
+    ufSha256 :: !(Maybe Text),
+    ufVersion :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
@@ -2673,10 +2680,24 @@ instance FromValue FontRole where
         <*> (fmap T.unpack <$> optKey "latin-license")
         <*> (fromMaybe [] <$> optKey "unicode-fonts")
         <*> optKeyOf "display-name" displayName
+        <*> sha256Key "ja-sha256"
+        <*> sha256Key "latin-sha256"
+        <*> optKey "ja-version"
+        <*> optKey "latin-version"
     where
       displayName = \case
         Text' _ name | validFontDisplayName name -> pure name
         v -> failAt (valueAnn v) "display-name には空白以外の文字を含む一行の文字列を書きます。制御文字は使えません"
+
+-- | Parse a pinned SHA-256 key (64 lowercase hex digits; root ADR 0718).
+sha256Key :: Text -> ParseTable l (Maybe Text)
+sha256Key key =
+  optKeyOf key $ \case
+    Text' _ t | isLowerSha256 t -> pure t
+    v -> failAt (valueAnn v) (T.unpack key <> " には 64 桁の小文字の 16 進数で SHA-256 を書きます")
+  where
+    isLowerSha256 t = T.length t == 64 && T.all isLowerHex t
+    isLowerHex c = isDigit c || (c >= 'a' && c <= 'f')
 
 -- | The same rule is used by the parser and by completion while editing (root ADR 0550).
 validFontDisplayName :: Text -> Bool
@@ -2690,7 +2711,9 @@ instance FromValue UnicodeFontRule where
       [] -> failAt location "unicode-fonts の match には一つ以上の条件を書きます"
       _ -> traverse (predicateAt location) conditions
     path <- T.unpack <$> reqKey "font"
-    pure (UnicodeFontRule predicates path)
+    sha <- sha256Key "sha256"
+    ver <- optKey "version"
+    pure (UnicodeFontRule predicates path sha ver)
     where
       predicateAt location condition =
         maybe (failAt location ("unicode-fonts の match の条件が正しくありません: " <> T.unpack condition)) pure (parseUnicodeFontMatch condition)
