@@ -99,10 +99,10 @@ tests =
         negative <- codes "-1"
         text <- codes "\"2\""
         lastZero <- lastCodes "0"
-        assertBool (show zero) (DiagnosticCode "G03143" `elem` zero)
+        assertBool (show zero) (DiagnosticCode "G03006" `elem` zero)
         assertBool (show negative) (DiagnosticCode "G02103" `elem` negative)
-        assertBool (show text) (DiagnosticCode "G03142" `elem` text)
-        assertBool (show lastZero) (DiagnosticCode "G03143" `elem` lastZero)
+        assertBool (show text) (DiagnosticCode "G03006" `elem` text)
+        assertBool (show lastZero) (DiagnosticCode "G03006" `elem` lastZero)
     ]
 
 -- | The parts of 'cases' before root ADR 0646, without the keys, taken from the pagination before it.

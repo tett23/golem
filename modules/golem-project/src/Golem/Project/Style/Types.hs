@@ -2913,12 +2913,14 @@ instance FromValue ParaStyleDef where
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAt l (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
-      keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
-      keepCount lo hi v =
-        naturalIntOf v >>= \n ->
-          if n < lo || maybe False (n >) hi
-            then failAt (valueAnn v) (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
-            else pure (fromIntegral n)
+
+-- | A natural count within optional bounds (docs/adr/0261).
+keepCount :: Natural -> Maybe Natural -> Value' l -> Matcher l Int
+keepCount lo hi v =
+  naturalIntOf v >>= \n ->
+    if n < lo || maybe False (n >) hi
+      then failAt (valueAnn v) (maybe (show lo <> " 以上の整数を書きます: " <> show n) (\h -> show lo <> " から " <> show h <> " までの整数を書きます: " <> show n) hi)
+      else pure (fromIntegral n)
 
 -- | A swatch or false (golem-driver ADR 0029, docs/adr/0271); true is an error.
 swatchOrFalse :: Text -> Value' l -> Matcher l (Maybe Text)
