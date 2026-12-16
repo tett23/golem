@@ -31,7 +31,7 @@ import Golem.Doc.IR
 import Golem.Doc.Made (settleMade)
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing, tProgram)
+import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing, tPdfProgram)
 import Golem.Emet.Core (CFun (..), Global (..))
 import Golem.Emet.IR
 import Golem.Emet.Syntax (Loc (..))
@@ -154,17 +154,18 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
 blockFunction hs p e
-  | exResult e `elem` [tDrawing, tProgram] = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) callDrawing
+  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) (callDrawing decodeDrawing)
+  | exResult e == tPdfProgram = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) (callDrawing decodePdfProgram)
   | otherwise = MeteredBlockFunction (paramsOf e) hasBody (exSignature e) call callMetered
   where
     hasBody = not (null [() | ArgBody <- exArgs e])
-    callDrawing limit vals body sp =
+    callDrawing decode limit vals body sp =
       let (args, _) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
           (result, spent) = callFunctionCountedWithLimit (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
             Right r | Just d <- oversized p e (fromMaybe stepLimit limit) sp r -> Left [d]
-            Right r -> case decodeDrawing r of
+            Right r -> case decode r of
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
        in (checked, spent)

@@ -213,7 +213,7 @@ standaloneSvg file width height entry styleFile = do
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
                       | Just src <- figureFileSource (figSource fig),
-                        Just Drawing.Program {} <- Map.lookup src (erDrawings result) ->
+                        Just Drawing.PdfProgram {} <- Map.lookup src (erDrawings result) ->
                           Left (failure infos span' programSvgMessage)
                       | Just src <- figureFileSource (figSource fig),
                         Just native <- Map.lookup src (erDrawings result) ->
@@ -228,7 +228,7 @@ standaloneSvg file width height entry styleFile = do
       (".emet", _, _, _) -> bad ".emet の SVG には --entry だけを指定します。幅と高さは描画の値で決まります"
       _ -> bad "入力ファイルには .gm または .emet を指定します"
     entrySvg = \case
-      Drawing.Program {} -> Left (failure initial at programSvgMessage)
+      Drawing.PdfProgram {} -> Left (failure initial at programSvgMessage)
       native -> Right (standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
     styles = case styleFile of
       Nothing -> pure (first (`ProjectFailure` initial) (loadStyle (FileId 0) Nothing))
@@ -313,7 +313,7 @@ programFigures book =
     Block sp _ _ (FigureBlock fig) <- allFigures blocks,
     Just src <- [figureFileSource (figSource fig)],
     Drawing.isFigureDrawingSource src,
-    Just Drawing.Program {} <- [Map.lookup src (bookDrawings book)]
+    Just Drawing.PdfProgram {} <- [Map.lookup src (bookDrawings book)]
   ]
 
 projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]

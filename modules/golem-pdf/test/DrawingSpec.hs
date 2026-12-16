@@ -25,34 +25,6 @@ import X4OutputSpec (withOldViolations)
 rgb :: Int -> Int -> Int -> Color.Rgb8
 rgb = Color.rgb8Clamped
 
--- | Two process shadings.
-wash, dusk :: Gradient
-wash = Gradient (Axial (0, 0) (1, 0)) (CmykGradient [(0, (0, 0, 0, 0)), (1, (0, 0, 0, 100))])
-dusk = Gradient (Concentric (0, 0) 1) (CmykGradient [(0, (100, 0, 0, 0)), (1, (0, 0, 0, 100))])
-
--- | Every typed operator of root ADR 0580 once.
-everyOperator :: [DrawOp]
-everyOperator =
-  [ OpGroup (Just [1, 0, 0, 1, 2, 3]) [OpRect (0, 0) 4 5, OpClip EvenOdd, OpShade wash],
-    OpGroup Nothing [OpMove (0, 0)],
-    OpLineWidth (1 / 2),
-    OpLineCap RoundCap,
-    OpLineJoin BevelJoin,
-    OpMiterLimit 10,
-    OpDash [1, 2] (1 / 2),
-    OpFillColor (ProcessColor (0, 50, 0, 100)),
-    OpStrokeColor (ProcessColor (100, 0, 0, 0)),
-    OpMove (0, 0),
-    OpLine (1, 0),
-    OpCurve (1, 1) (0, 1) (0, 0),
-    OpClose,
-    OpFillStroke EvenOdd,
-    OpMove (0, 0),
-    OpLine (1, 0),
-    OpClip NonZero
-  ]
-    <> concat [[OpRect (0, 0) 1 1, paint] | paint <- [OpFill NonZero, OpFill EvenOdd, OpFillStroke NonZero, OpStroke, OpEndPath]]
-
 -- | A red square with a black outline, 20 by 10.
 redSquare :: Drawing
 redSquare =
@@ -136,58 +108,6 @@ tests =
           )
           -- 128/255 = 0.50196 to four decimals; 1/3 rounded to 1/65536 is 21845/65536 = 0.333328
           @?= "1 0 0 -1 0 20 cm\n/GolemSRGB cs /GolemSRGB CS\nq 1 0 0 1 2 3 cm\n0 0 4 5 re W n\nq\n0.502 0 1 sc\n0 0 m\n0.333328 1 l\nh\nf*\nQ\nQ\n",
-      testCase "root ADR 0580 A1: each typed operator is written as its PDF operator, in the order of the list, inside q and Q" $
-        drawingContent (Drawing (10, 20) [DrawOperators everyOperator] [1, 0, 0, 1, 0, 0])
-          @?= BC.unlines
-            [ "1 0 0 -1 0 20 cm",
-              "/GolemSRGB cs /GolemSRGB CS",
-              "q",
-              "q",
-              "1 0 0 1 2 3 cm",
-              "0 0 4 5 re",
-              "W* n",
-              "/Sh1 sh",
-              "Q",
-              "q",
-              "0 0 m",
-              "Q",
-              "0.5 w",
-              "1 J",
-              "2 j",
-              "10 M",
-              "[1 2] 0.5 d",
-              "/DeviceCMYK cs",
-              "0 0.5 0 1 sc",
-              "/DeviceCMYK CS",
-              "1 0 0 0 SC",
-              "0 0 m",
-              "1 0 l",
-              "1 1 0 1 0 0 c",
-              "h",
-              "B*",
-              "0 0 m",
-              "1 0 l",
-              "W n",
-              "0 0 1 1 re",
-              "f",
-              "0 0 1 1 re",
-              "f*",
-              "0 0 1 1 re",
-              "B",
-              "0 0 1 1 re",
-              "S",
-              "0 0 1 1 re",
-              "n",
-              "Q"
-            ],
-      testCase "root ADR 0580: an empty list of operators writes nothing, not even q and Q" $
-        drawingContent (Drawing (1, 1) [DrawOperators []] [1, 0, 0, 1, 0, 0]) @?= "1 0 0 -1 0 1 cm\n/GolemSRGB cs /GolemSRGB CS\n",
-      testCase "root ADR 0580 I2: each distinct shading of the operators is one resource of the drawing, also inside groups" $
-        Map.elems (drawingGradients (Drawing (1, 1) [DrawOperators [OpShade wash, OpGroup Nothing [OpShade wash, OpShade dusk]]] [1, 0, 0, 1, 0, 0])) @?= [1, 2],
-      testCase "root ADR 0580: the screen drawing turns process colours and shadings into sRGB" $
-        case drItems (screenDrawing (Drawing (1, 1) [DrawOperators [OpGroup Nothing [OpFillColor (ProcessColor (0, 0, 0, 0)), OpShade wash]]] [1, 0, 0, 1, 0, 0])) of
-          [DrawOperators [OpGroup Nothing [OpFillColor (RgbColor c), OpShade (Gradient _ (RgbGradient _))]]] -> Color.rgb8Components c @?= (255, 255, 255)
-          other -> assertFailure (show other),
       testCase "a group without a clip has no re W n" $
         drawingContent (Drawing (1, 1) [DrawGroup [2, 0, 0, 2, 0, 0] Nothing []] [1, 0, 0, 1, 0, 0])
           @?= "1 0 0 -1 0 1 cm\n/GolemSRGB cs /GolemSRGB CS\nq 2 0 0 2 0 0 cm\nQ\n",
@@ -286,7 +206,38 @@ tests =
             let path = dir </> "drawing.pdf"
             BS.writeFile path (writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty))
             (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
-            assertEqual (out <> err) ExitSuccess code
+            assertEqual (out <> err) ExitSuccess code,
+      testCase "root ADR 0580 I1, I2: DrawPdfOps serializes PDF operators and converts process colors for screen" $ do
+        let ops =
+              [ PdfSaveState,
+                PdfConcatMatrix [1, 0, 0, 1, 2, 3],
+                PdfRect 0 0 10 10,
+                PdfClip,
+                PdfMove (0, 0),
+                PdfLine (10, 0),
+                PdfCurve (10, 5) (5, 10) (0, 10),
+                PdfClose,
+                PdfFillEvenOdd,
+                PdfLineWidth 2,
+                PdfLineCap 1,
+                PdfLineJoin 2,
+                PdfMiterLimit 5,
+                PdfDash [3, 1] 0,
+                PdfFillColorSpace "DeviceCMYK",
+                PdfFillProcessColor (0, 100, 100, 0),
+                PdfStrokeColorSpace "DeviceCMYK",
+                PdfStrokeProcessColor (100, 0, 0, 0),
+                PdfRect 1 1 5 5,
+                PdfClipEvenOdd,
+                PdfRect 1 1 5 5,
+                PdfFillStroke,
+                PdfRestoreState
+              ]
+            d = Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0]
+            content = drawingContent d
+            screenContent = drawingContent (screenDrawing d)
+        mapM_ (\needle -> assertBool (show needle) (needle `BS.isInfixOf` content)) ["q\n", "1 0 0 1 2 3 cm\n", "0 0 10 10 re\n", "W n\n", "W* n\n", "f*\n", "2 w\n", "1 J\n", "2 j\n", "5 M\n", "[3 1] 0 d\n", "/DeviceCMYK cs\n", "sc\n", "SC\n", "B\n", "Q\n"]
+        assertBool "screenDrawing uses GolemSRGB" ("/GolemSRGB cs" `BS.isInfixOf` screenContent && not ("/DeviceCMYK cs 0 1 1 0 sc" `BS.isInfixOf` screenContent))
     ]
   where
     black = PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0

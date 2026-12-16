@@ -1,9 +1,11 @@
-{- | A drawing returned to the layout by Emet: the items of the layout IR
-(root ADR 0579), or the typed PDF drawing operators of @Pdf.Program@ (root
-ADR 0580). Coordinates are in points, with the origin at the top left.
+{- | A drawing returned to the layout by Emet (root ADR 0579). Coordinates
+are in points, with the origin at the top left.
 -}
 module Golem.Doc.Drawing
   ( Drawing (..),
+    PdfOp (..),
+    drawingSize,
+    drawingAlt,
     Item (..),
     Fill (..),
     Stroke (..),
@@ -13,12 +15,6 @@ module Golem.Doc.Drawing
     ResolvedDrawing,
     ProcessColor,
     Shading (..),
-    Operator (..),
-    Winding (..),
-    Cap (..),
-    Join (..),
-    drawingSize,
-    drawingAlt,
     figureDrawingSource,
     isFigureDrawingSource,
   )
@@ -35,57 +31,46 @@ type ProcessColor = (Int, Int, Int, Int)
 
 data Drawing color gradient
   = Drawing !Rational !Rational !Text ![Item color gradient]
-  | -- | the width, the height, the alt text and the operators in their order (root ADR 0580)
-    Program !Rational !Rational !Text ![Operator color gradient]
+  | PdfProgram !Rational !Rational !Text ![PdfOp color gradient]
   deriving stock (Eq, Show)
 
--- | The width and the height of a drawing, in points.
 drawingSize :: Drawing color gradient -> (Rational, Rational)
 drawingSize = \case
   Drawing w h _ _ -> (w, h)
-  Program w h _ _ -> (w, h)
+  PdfProgram w h _ _ -> (w, h)
 
 drawingAlt :: Drawing color gradient -> Text
 drawingAlt = \case
   Drawing _ _ alt _ -> alt
-  Program _ _ alt _ -> alt
+  PdfProgram _ _ alt _ -> alt
 
-{- | A PDF drawing operator (root ADR 0580): the construction of a path (m
-l c h re), its painting (S f f* B B* n) or clip (W n, W* n), a group (q, an
-optional cm, Q), the state of the line, the colours of swatches, and a
-shading of a gradient.
--}
-data Operator color gradient
-  = OpMoveTo !(Rational, Rational)
-  | OpLineTo !(Rational, Rational)
-  | OpCurveTo !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
-  | OpClosePath
-  | -- | the corner, the width and the height
-    OpRectangle !(Rational, Rational) !Rational !Rational
-  | OpStroke
-  | OpFill !Winding
-  | OpFillStroke !Winding
-  | OpEndPath
-  | OpClip !Winding
-  | OpGroup !(Maybe Transform) ![Operator color gradient]
-  | OpLineWidth !Rational
-  | OpLineCap !Cap
-  | OpLineJoin !Join
-  | OpMiterLimit !Rational
-  | -- | the lengths of the dashes and gaps, and the phase
-    OpDash ![Rational] !Rational
-  | OpFillColor !color
-  | OpStrokeColor !color
-  | OpShade !gradient
-  deriving stock (Eq, Show)
-
-data Winding = NonZero | EvenOdd
-  deriving stock (Eq, Show)
-
-data Cap = ButtCap | RoundCap | SquareCap
-  deriving stock (Eq, Show)
-
-data Join = MiterJoin | RoundJoin | BevelJoin
+data PdfOp color gradient
+  = PdfMove !Rational !Rational
+  | PdfLine !Rational !Rational
+  | PdfCurve !Rational !Rational !Rational !Rational !Rational !Rational
+  | PdfClose
+  | PdfRect !Rational !Rational !Rational !Rational
+  | PdfStroke
+  | PdfFill
+  | PdfFillEvenOdd
+  | PdfFillStroke
+  | PdfFillStrokeEvenOdd
+  | PdfEndPath
+  | PdfClip
+  | PdfClipEvenOdd
+  | PdfSaveState
+  | PdfRestoreState
+  | PdfConcatMatrix !Rational !Rational !Rational !Rational !Rational !Rational
+  | PdfLineWidth !Rational
+  | PdfLineCap !Int
+  | PdfLineJoin !Int
+  | PdfMiterLimit !Rational
+  | PdfDash ![Rational] !Rational
+  | PdfFillColorSpace !Text
+  | PdfFillColor !color
+  | PdfStrokeColorSpace !Text
+  | PdfStrokeColor !color
+  | PdfShading !gradient
   deriving stock (Eq, Show)
 
 data Item color gradient
