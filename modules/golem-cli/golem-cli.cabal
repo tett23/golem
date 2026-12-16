@@ -90,6 +90,7 @@ test-suite golem-cli-test
                     HalftoneSpec
                     KinsokuSetsSpec
                     FrameSnapshotSpec
+                    GalleySpec
                     KinsokuSpec
                     LayoutMapSpec
                     LocaleSpec

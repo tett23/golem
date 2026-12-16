@@ -1,7 +1,7 @@
 # architecture, cloud, suite, seconds: max(10, ceil(2 m)), m the median of the last runs; fewer than 5 runs: the largest of the previous row and the other clouds (scripts/ci/suite-limits.sh, docs/adr ADR 0292, root ADR 0532)
 aarch64	azure	golem-assemble-test	10
 aarch64	azure	golem-bibliography-test	10
-aarch64	azure	golem-cli-test	58
+aarch64	azure	golem-cli-test	80
 aarch64	azure	golem-color-test	10
 aarch64	azure	golem-doc-gen-test	10
 aarch64	azure	golem-doc-test	10
@@ -89,7 +89,7 @@ x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
 x86_64	azure	golem-assemble-test	10
 x86_64	azure	golem-bibliography-test	10
-x86_64	azure	golem-cli-test	64
+x86_64	azure	golem-cli-test	80
 x86_64	azure	golem-color-test	10
 x86_64	azure	golem-doc-gen-test	10
 x86_64	azure	golem-doc-test	10

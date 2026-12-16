@@ -10,6 +10,7 @@ import FigureColorSpec (figureColorTests)
 import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
 import FontMetricsSpec (fontMetricsTests)
+import GalleySpec (galleyTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
@@ -78,5 +79,6 @@ tests =
       dropCapsTests,
       unicodeFontTests,
       dakutenTests,
-      fontMetricsTests
+      fontMetricsTests,
+      galleyTests
     ]

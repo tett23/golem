@@ -48,11 +48,13 @@ module Golem.Tikz
   )
 where
 
+import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 import Data.Char (isAlpha, isSpace)
+import Data.Either (fromRight)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (LocatedText (..))
@@ -482,7 +484,7 @@ applyKV env o (k, mv) = case k of
   "min distance" -> (\x -> o {oMinDist = x}) <$> dim v
   "max distance" -> (\x -> o {oMaxDist = Just x}) <$> dim v
   "accepting by double" -> pure o {oDouble = Just (fromMaybe white (oDouble o))}
-  "initial by arrow" -> pure o {oInitial = Just (maybe (180, "start", 3 * 0.43 * teFontSize env) id (oInitial o))}
+  "initial by arrow" -> pure o {oInitial = Just (fromMaybe (180, "start", 3 * 0.43 * teFontSize env) (oInitial o))}
   "initial text" -> pure o {oInitial = Just ((\(a, _, d) -> (a, unbrace v, d)) (initialOf o))}
   "initial distance" -> (\x -> o {oInitial = Just ((\(a, t, _) -> (a, t, x)) (initialOf o))}) <$> dim v
   "initial where" -> case lookup v whereAngles of
@@ -509,16 +511,18 @@ applyKV env o (k, mv) = case k of
   "outer color" -> (\c -> o {oShade = Just sh {shKind = "radial", shOuter = c}}) <$> color v
   "ball color" -> (\c -> o {oShade = Just sh {shKind = "ball", shBall = c}}) <$> color v
   "use as bounding box" -> pure o {oUseBB = True}
-  "line cap" -> (\c -> o {oCap = Just c}) <$> case v of
-    "round" -> pure CapRound
-    "rect" -> pure CapSquare
-    "butt" -> pure CapButt
-    _ -> Left ("G08812: TikZ の line cap を知りません: " <> v)
-  "line join" -> (\j -> o {oJoin = Just j}) <$> case v of
-    "round" -> pure JoinRound
-    "bevel" -> pure JoinBevel
-    "miter" -> pure JoinMiter
-    _ -> Left ("G08812: TikZ の line join を知りません: " <> v)
+  "line cap" ->
+    (\c -> o {oCap = Just c}) <$> case v of
+      "round" -> pure TikzCapRound
+      "rect" -> pure TikzCapSquare
+      "butt" -> pure TikzCapButt
+      _ -> Left ("G08812: TikZ の line cap を知りません: " <> v)
+  "line join" ->
+    (\j -> o {oJoin = Just j}) <$> case v of
+      "round" -> pure TikzJoinRound
+      "bevel" -> pure TikzJoinBevel
+      "miter" -> pure TikzJoinMiter
+      _ -> Left ("G08812: TikZ の line join を知りません: " <> v)
   "preaction" -> pure o {oPre = Just (parseKVs (unbrace v))}
   -- transforms
   "shift" -> do
@@ -603,7 +607,7 @@ applyKV env o (k, mv) = case k of
       "none" -> Right CNone
       _ -> CCol <$> color t
     num t = fst <$> evalExpr Map.empty (unbrace t)
-    dim t = (\(x, u) -> if u then x else x) <$> evalExpr Map.empty (unbrace t)
+    dim t = fst <$> evalExpr Map.empty (unbrace t)
     dropBetween t = T.strip (fromMaybe t (T.stripSuffix ",between origins" t))
     tipName t = case parseArrows KTo ("-" <> t) of
       Just (_, [tp]) -> Right (tKind tp)
@@ -755,7 +759,7 @@ toDiag sp raw = case T.breakOn ": " raw of
 parseLabelParts :: Bool -> Text -> [LabelPart]
 parseLabelParts True t =
   let stripped = T.strip t
-   in if T.null stripped then [] else [Formula stripped]
+   in [Formula stripped | not (T.null stripped)]
 parseLabelParts False t = go False "" t
   where
     go inMath acc remTxt = case T.uncons remTxt of
@@ -811,7 +815,7 @@ toFigureItems out clipSegs = \case
   DPath pa segs
     | not (null segs),
       isJust (paFill pa) || isJust (paStroke pa) ->
-        let ls = LineStyle (fst (paDash pa)) (snd (paDash pa)) (fromMaybe CapButt (paCap pa)) (fromMaybe JoinMiter (paJoin pa))
+        let ls = uncurry LineStyle (paDash pa) (fromMaybe TikzCapButt (paCap pa)) (fromMaybe TikzJoinMiter (paJoin pa))
             opacity = min (paFillA pa) (paStrokeA pa)
          in [PathItem (TikzPath (map convSeg segs) (paStroke pa) (paFill pa) (paWidth pa) ls opacity clipSegs)]
     | otherwise -> []
@@ -830,7 +834,7 @@ toFigureItems out clipSegs = \case
                 Nothing
                 (Just col)
                 0
-                (LineStyle [] 0 CapButt JoinMiter)
+                (LineStyle [] 0 TikzCapButt TikzJoinMiter)
                 1
                 clipSegs
             )
@@ -990,10 +994,11 @@ foreachOpts o = traverse one (parseKVs o)
           (t, _) -> pure (FEvaluate (cs v) (cs t) (cs v))
         (v, _) -> pure (FEvaluate (cs v) (cs v) (cs v))
       ("remember", Just e) -> case T.breakOn " as " e of
-        (v, rest) | not (T.null rest) ->
-          let (t, ini) = T.breakOn "(initially" (T.drop 4 rest)
-              initial = T.strip (fromMaybe "" (T.stripSuffix ")" (T.strip (T.drop 10 ini))))
-           in pure (FRemember (cs v) (cs t) initial)
+        (v, rest)
+          | not (T.null rest) ->
+              let (t, ini) = T.breakOn "(initially" (T.drop 4 rest)
+                  initial = T.strip (fromMaybe "" (T.stripSuffix ")" (T.strip (T.drop 10 ini))))
+               in pure (FRemember (cs v) (cs t) initial)
         _ -> Left ("\\foreach の remember は \\x as \\y と書きます: " <> e)
       (k, v) -> Left ("\\foreach のオプションを知りません: " <> k <> maybe "" ("=" <>) v)
     cs c = "\\" <> fromMaybe (T.strip c) (T.stripPrefix "\\" (T.strip c))
@@ -1014,8 +1019,8 @@ foreachBindings names fopts values = sequence (snd (mapAccumLE step [] (zip [0 :
           remembered = [(t, fromMaybe ini (lookup src prev)) | FRemember src t ini <- fopts]
           evaluated = foldM (\bs (src, t, ex) -> (\x -> bs <> [(t, showNum x)]) <$> evalNumber Map.empty (substAll bs (if src == t && ex == src then src else ex))) (base <> counts <> remembered) [(src, t, ex) | FEvaluate src t ex <- fopts]
           -- an evaluated variable of the same name replaces the value
-          final = (\bs -> reverse (nubFirst (reverse bs))) <$> evaluated
-       in (either (const prev) id final, final)
+          final = reverse . nubFirst . reverse <$> evaluated
+       in (fromRight prev final, final)
     nubFirst = foldr (\(k, x) acc -> (k, x) : filter ((/= k) . fst) acc) []
 
 -- | The body of an environment up to its matching end, and what follows it.
@@ -1151,7 +1156,7 @@ paintPath env opts segs0 = do
       (lineSegs, tipDrawn) = case strokeC of
         Just c | not (oDecorate opts) -> tips c lw inner segs2
         _ -> (segs2, [])
-      dash = (map (fromMaybe lw) (fromMaybe [] (oDash opts)), oDashPhase opts)
+      dash = (maybe [] (map (fromMaybe lw)) (oDash opts), oDashPhase opts)
       base w col dsh = Paint Nothing (Just col) w dsh (oFillA opts) (oDrawA opts) (oCap opts) (oJoin opts)
       pre = case oPre opts of
         Just kvs -> case foldM (applyKV env) (opts0 env) kvs of
@@ -1171,7 +1176,7 @@ paintPath env opts segs0 = do
                 Left "G08816: 二重線の始点と終点が一致しています"
             | not (null (fst dash)) -> Left "G08812: 破線の二重線は範囲外です"
             | oDrawA opts < 1 -> Left "G08812: 不透明度が 1 未満の二重線は範囲外です"
-            | maybe False (/= CapButt) (oCap opts) -> Left "G08812: 平らでない線端の二重線は範囲外です"
+            | any (/= TikzCapButt) (oCap opts) -> Left "G08812: 平らでない線端の二重線は範囲外です"
             | [SMove start, SLine end] <- lineSegs ->
                 Right [DDoubleLine c dc lw inner start end]
             | otherwise -> Left "G08812: 曲線や複数線分の二重線は範囲外です"
@@ -1206,7 +1211,7 @@ paintPath env opts segs0 = do
           segsB = shortenStart startBack startA (shortenEnd endBack startA segsA)
           draw = \case
             Filled ss -> DPath (Paint (Just c) Nothing lw ([], 0) (oDrawA opts) 1 Nothing Nothing) ss
-            Stroked w ss -> DPath (Paint Nothing (Just c) w ([], 0) 1 (oDrawA opts) (Just CapRound) (Just JoinRound)) ss
+            Stroked w ss -> DPath (Paint Nothing (Just c) w ([], 0) 1 (oDrawA opts) (Just TikzCapRound) (Just TikzJoinRound)) ss
        in (segsB, map draw (endShapes <> startShapes))
     pairs s = zip (scanl segEnd (0, 0) s) s
     lastDrawn s = case reverse [(p0, sg) | (p0, sg) <- pairs s, isDrawnSeg sg] of
@@ -1219,13 +1224,19 @@ paintPath env opts segs0 = do
     endDir p0 = \case
       SLine p -> (p, norm (sub p p0))
       SCurve a b p ->
-        let back = if dist b p > 1e-6 then b else if dist a p > 1e-6 then a else p0
+        let back
+              | dist b p > 1e-6 = b
+              | dist a p > 1e-6 = a
+              | otherwise = p0
          in (p, norm (sub p (chordPoint p0 a b p back)))
       _ -> (p0, (1, 0))
     startDir p0 = \case
       SLine p -> (p0, norm (sub p0 p))
       SCurve a b p ->
-        let fwd = if dist a p0 > 1e-6 then a else if dist b p0 > 1e-6 then b else p
+        let fwd
+              | dist a p0 > 1e-6 = a
+              | dist b p0 > 1e-6 = b
+              | otherwise = p
          in (p0, norm (sub p0 (chordPointStart p0 a b p fwd)))
       _ -> (p0, (1, 0))
     -- the point a tip's length back along a curve, for the direction of the tip (its chord)
@@ -1254,7 +1265,7 @@ shadeAt s pts =
    in case shKind s of
         "radial" -> RadialAt c (sqrtD (w * w + h * h) / 2) [(0, shInner s), (1, shOuter s)]
         "ball" ->
-          let hc = add c (-0.2 * w, 0.2 * h)
+          let hc = add c (-(0.2 * w), 0.2 * h)
            in RadialAt hc (sqrtD (w * w + h * h) * 0.7) [(0, white), (0.45, shBall s), (1, mixColor (shBall s) (1 / 2) black)]
         _ ->
           let (dx, dy) = (negate (sinD (shAngle s)), cosD (shAngle s))
@@ -1272,7 +1283,7 @@ decorate _ kvs segs = case (pointsOf segs, name) of
       k : _ -> Just k
       [] -> Nothing
     val k d = fromMaybe d (lookup k [(a, b) | (a, Just b) <- kvs] >>= \t -> either (const Nothing) (Just . fst) (evalExpr Map.empty t))
-    amp = val "amplitude" (if name == Just "brace" then 2.5 else 2.5)
+    amp = val "amplitude" 2.5
     aspect = val "aspect" 0.5
     raise = val "raise" 0
     segLen = val "segment length" 10
@@ -1363,7 +1374,8 @@ buildPath env st0 opts src = do
             d <- vecOf env frame c
             let p = add (fromMaybe (0, 0) (psCur ps)) d
             go st (moveTo ps p Nothing) rest'
-        | Just rest <- T.stripPrefix "+" t, Just ('(', _) <- T.uncons (T.stripStart rest) -> do
+        | Just rest <- T.stripPrefix "+" t,
+          Just ('(', _) <- T.uncons (T.stripStart rest) -> do
             (c, rest') <- coordText (T.stripStart rest)
             d <- vecOf env frame c
             go st (moveTo ps (add (fromMaybe (0, 0) (psCur ps)) d) Nothing) rest'
@@ -1374,11 +1386,13 @@ buildPath env st0 opts src = do
         | Just rest <- T.stripPrefix "--" t -> lineOp st ps KLine opts rest
         | Just rest <- T.stripPrefix "-|" t -> lineOp st ps KHV opts rest
         | Just rest <- T.stripPrefix "|-" t -> lineOp st ps KVH opts rest
-        | Just rest <- T.stripPrefix "to" t, startsOp rest -> do
+        | Just rest <- T.stripPrefix "to" t,
+          startsOp rest -> do
             let (o, r1) = bracket (T.stripStart rest)
             topts <- subOpts st o
             lineOp st ps KToOp topts r1
-        | Just rest <- T.stripPrefix "edge" t, startsOp rest -> do
+        | Just rest <- T.stripPrefix "edge" t,
+          startsOp rest -> do
             let (o, r1) = bracket (T.stripStart rest)
             eopts <- subOpts st ("every edge," <> o)
             (st', edgePs) <- lineOp' st ps {psSegs = maybe [] (\p -> [SMove p]) (psCur ps), psAfter = []} KToOp eopts r1
@@ -1471,7 +1485,7 @@ buildPath env st0 opts src = do
         | otherwise -> Left ("TikZ のパスを読めません: " <> T.take 30 t)
     fst' (a, _) = a
     snd' (_, b) = b
-    orElse a b = maybe b Just a
+    orElse a b = a <|> b
     startsOp rest = case T.uncons rest of
       Just (c, _) -> not (isAlpha c)
       Nothing -> True
@@ -1633,7 +1647,7 @@ buildPath env st0 opts src = do
             let n = max 2 (oSamples o)
             pure [av + (bv - av) * fromIntegral k / fromIntegral (n - 1) | k <- [0 .. n - 1]]
         pts <- traverse (\x -> coordWithVars env st frame (Map.fromList [(oVariable o, x)]) ct) xs
-        let runs = splitRuns [p | p <- pts]
+        let runs = splitRuns pts
         pure (runs, rest)
     splitRuns ps = filter (not . null) (go' ps)
       where
@@ -1680,7 +1694,8 @@ nodeSpec' isCoord = go (NodeSpec [] Nothing Nothing "" isCoord False) . T.stripS
         (txt, rest) <- braced t
         pure (spec {nsText = txt}, rest)
       _
-        | Just rest <- T.stripPrefix "at" t, startsCoord rest -> do
+        | Just rest <- T.stripPrefix "at" t,
+          startsCoord rest -> do
             (c, rest') <- coordText (T.stripStart rest)
             go spec {nsAt = Just c} (T.stripStart rest')
         | isCoord -> pure (spec, t)
@@ -1710,11 +1725,12 @@ placeNode env st frame base spec cur piece = do
         (Just p, _) -> p
         (Nothing, Just (pc, t)) -> along pc t
         _ -> fromMaybe (0, 0) cur
-      tangent = (\(pc, t) -> tangentAt pc t) <$> onPiece
+      tangent = uncurry tangentAt <$> onPiece
       autoAnchor = case tangent of
-        Just (dx, dy) | oAuto o && isNothing (oAnchor o) && isNothing (oPlace o) ->
-          let nrm = if oSwap o then (dy, negate dx) else (negate dy, dx)
-           in Just (compassAnchor (angleOf (0, 0) nrm + 180))
+        Just (dx, dy)
+          | oAuto o && isNothing (oAnchor o) && isNothing (oPlace o) ->
+              let nrm = if oSwap o then (dy, negate dx) else (negate dy, dx)
+               in Just (compassAnchor (angleOf (0, 0) nrm + 180))
         _ -> Nothing
       rot = case tangent of
         Just (dx, dy) | oSloped o -> let a = atan2D dy dx * 180 / piD in if a > 90 then a - 180 else if a < -90 then a + 180 else a
@@ -1755,7 +1771,7 @@ placeNode env st frame base spec cur piece = do
       shapeG = shrink (outerSep o) g
       rotM = mulM (translateM c) (mulM (rotateM rot) (translateM (scaleP (-1) c)))
       shapePath = map (mapSeg (appM rotM)) (shapeSegs shapeG)
-      nodeDash = (map (fromMaybe (oWidth o)) (fromMaybe [] (oDash o)), oDashPhase o)
+      nodeDash = (maybe [] (map (fromMaybe (oWidth o))) (oDash o), oDashPhase o)
       -- a double border: the line as wide as both and the gap, the gap drawn over it in its colour
       strokeW = maybe (oWidth o) (const (2 * oWidth o + oDoubleDist o)) (oDouble o)
       -- a node neither drawn nor filled still makes its background path, which counts in the picture's bounding box (pgf's \\pgfnode)
@@ -1764,9 +1780,9 @@ placeNode env st frame base spec cur piece = do
         | shapeOf /= ShCoordinate
         ]
           <> [ DPath (Paint Nothing (Just dc) (oDoubleDist o) ([], 0) 1 (oDrawA o) Nothing Nothing) shapePath
-             | Just dc <- [oDouble o],
-               isJust strokeC,
-               shapeOf /= ShCoordinate
+             | isJust strokeC,
+               shapeOf /= ShCoordinate,
+               Just dc <- [oDouble o]
              ]
       textBL = (fst c - nbWidth nb / 2, ngBase g)
       textM = mulM rotM (translateM textBL)
@@ -1799,7 +1815,7 @@ placeNode env st frame base spec cur piece = do
             "above right" -> 45
             "below left" -> 225
             "below right" -> 315
-            n -> either (const 90) id (evalNumber Map.empty n)
+            n -> fromRight 90 (evalNumber Map.empty n)
           at = add (borderAngle g angle) (scaleP (oLabelDist o) (dirOf angle))
           lspec = NodeSpec ([("every label", Nothing), ("anchor", Just (compassAnchor (angle + 180)))] <> parseKVs lo) Nothing Nothing (unbrace txt) False False
       (s', d) <- placeNode env s (Frame idM (cm, 0) (0, cm)) (nodeBase env o) lspec (Just at) Nothing
@@ -1941,7 +1957,10 @@ matrixCmd env st rest0 = do
                   else do
                     (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> parseKVs cellOpts)
                     co <- foldM (applyKV env) cellBase ckvs
-                    let txt = if T.null (T.strip content) then "" else if isMath then "$" <> T.strip content <> "$" else T.strip content
+                    let txt
+                          | T.null (T.strip content) = ""
+                          | isMath = "$" <> T.strip content <> "$"
+                          | otherwise = T.strip content
                         nb = scaleBox (oFontScale co) (nodeText env co txt)
                         g0 = nodeGeometry fs co (oShape co) nb
                         -- the cells of a column line up at their anchors (centres unless they say)
@@ -1952,7 +1971,7 @@ matrixCmd env st rest0 = do
             (zip [1 :: Int ..] row)
       )
       (zip [1 :: Int ..] rows)
-  let flat = concatMap (mapMaybe id) cells
+  let flat = concatMap catMaybes cells
       nCols = maximum (1 : map length rows)
       -- the cells line up by their pictures' bounding boxes: their background paths, without the outer sep
       colL j = maximum (0 : [ngL g - outerSep co - fst (ngC g) | ((_, j'), co, _, g, _) <- flat, j' == j])
@@ -1971,7 +1990,7 @@ matrixCmd env st rest0 = do
       -- the matrix's anchor (centre unless it says) at its point
       mgeom0 = NodeGeom centre ((maxX - minX) / 2) ((maxX - minX) / 2) ((maxY - minY) / 2) ((maxY - minY) / 2) ShRect 0
       padA = fromMaybe 0 (oInnerX o)
-      anchorOff = maybe centre id (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padA, ngR = ngR mgeom0 + padA, ngT = ngT mgeom0 + padA, ngB = ngB mgeom0 + padA} (fromMaybe "center" (oAnchor o)))
+      anchorOff = fromMaybe centre (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padA, ngR = ngR mgeom0 + padA, ngT = ngT mgeom0 + padA, ngB = ngB mgeom0 + padA} (fromMaybe "center" (oAnchor o)))
       shift = add (sub p anchorOff) (oNodeShift o)
       placed =
         [ (((i, j), co, nb, ctxt), moveGeom (add shift (xs !! (j - 1), ys !! (i - 1))) (g {ngC = sub (ngC g) (0, ngBase g), ngBase = 0}))
@@ -2013,7 +2032,7 @@ matrixCmd env st rest0 = do
 
 -- | A point in the canvas, and the node when the coordinate is a node's name.
 coordAt :: TikzEnv -> St -> Frame -> Text -> Either Text (P, Maybe NodeGeom)
-coordAt env st frame ct = coordAtVars env st frame Map.empty ct
+coordAt env st frame = coordAtVars env st frame Map.empty
 
 coordWithVars :: TikzEnv -> St -> Frame -> Map Text Double -> Text -> Either Text P
 coordWithVars env st frame vars ct = fst <$> coordAtVars env st frame vars ct
@@ -2063,7 +2082,7 @@ coordAtVars env st frame@(Frame fm _ _) vars ct0 =
 
 -- | A vector of a coordinate in the frame (its linear part only).
 vecOf :: TikzEnv -> Frame -> Text -> Either Text P
-vecOf _ frame ct = vecVars Map.empty frame ct
+vecOf _ = vecVars Map.empty
 
 vecVars :: Map Text Double -> Frame -> Text -> Either Text P
 vecVars vars (Frame fm xv yv) ct
