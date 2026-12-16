@@ -64,6 +64,7 @@ import InsideTrackingSpec qualified
 import JoinedWordEnum (joinedWordTests)
 import KinsokuSetSpec (kinsokuSetTests)
 import KnuthPlassReference
+import KnuthPlassVectorSpec (knuthPlassVectorTests)
 import LangSpec (langTests)
 import LanguagesSpec (languagesTests)
 import LineBreakInvariantsSpec (lineInvariantTests)
@@ -457,6 +458,7 @@ tests =
       InsideTrackingSpec.tests,
       testGroup "aki sets and [aki] (docs/adr ADR 0019)" akiTests,
       akiTableTests,
+      knuthPlassVectorTests,
       testGroup
         "Knuth-Plass (ADR 0001)"
         [ testCase "TeX badness" $ do
