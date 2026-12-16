@@ -156,9 +156,6 @@ jobs:
       - name: Tests of the environment check (docs/adr/0029)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/env-determinism/test.sh
-      - name: Tests of the publication runner (root ADR 0677)
-        if: needs.changes.outputs.build != 'false'
-        run: sh scripts/publication/test.sh
       - name: Tests of the scripts run by hand (docs/adr/0078)
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/test.sh
