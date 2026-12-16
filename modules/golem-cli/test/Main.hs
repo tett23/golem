@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 {- | The exit codes and the Japanese usage messages of golem (golem-cli ADR
 0004), and golem --version (docs/adr/0004).
 -}
@@ -6,6 +7,11 @@ module Main (main) where
 import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
+#if defined(mingw32_HOST_OS)
+import System.IO (IOMode (ReadMode), withFile)
+#else
+import Control.Exception (finally)
+#endif
 import Control.Monad (forM_)
 import CoverSpec (coverTests)
 import Data.Aeson qualified as J
@@ -36,7 +42,11 @@ import LocaleSpec (localeTests)
 import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
 import SpecimenSpec (specimenTests)
+#if defined(mingw32_HOST_OS)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
+#else
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, setOwnerWritable, setPermissions)
+#endif
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -875,14 +885,35 @@ namedPdfTests =
       testCase "root_adr0689_i2_named: duplicate and reordered selections keep one PDF per name" $
         withPreflightProject files [] $ \tmp -> do
           let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
-              readBuilt = mapM (BL.readFile . (tmp </>) . built) ["exchange", "reader"]
+              readBuilt = mapM (BS.readFile . (tmp </>) . built) ["exchange", "reader"]
           (code, _, err) <- buildNamed ["exchange", "reader", "exchange"]
           assertEqual err ExitSuccess code
           initial <- readBuilt
-          map (BL.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
+          map (BS.take 8) initial @?= ["%PDF-2.0", "%PDF-1.7"]
           (reordered, _, reorderedErr) <- buildNamed ["reader", "exchange"]
           assertEqual reorderedErr ExitSuccess reordered
           readBuilt >>= (@?= initial),
+      testCase "root_adr0715_i2_kept_on_failure: replacing a locked or unwritable named PDF keeps the prior output and reports G08123" $
+        withPreflightProject files [] $ \tmp -> do
+          let buildNamed names = runIn tmp (["build", "--profile", "prod"] <> concatMap (\name -> ["--target", "pdf:" <> name]) names)
+              pdfPath = tmp </> built "exchange"
+              parentDir = tmp </> "build/pdf-outputs"
+          (code0, _, err0) <- buildNamed ["exchange"]
+          assertEqual err0 ExitSuccess code0
+          initial <- BS.readFile pdfPath
+          writeFile (tmp </> "a.gm") "Updated body text.\n"
+          (code1, _, err1) <-
+#if defined(mingw32_HOST_OS)
+            withFile pdfPath ReadMode (\_ -> buildNamed ["exchange"])
+#else
+            do
+              perms <- getPermissions parentDir
+              setPermissions parentDir (setOwnerWritable False perms)
+              buildNamed ["exchange"] `finally` setPermissions parentDir perms
+#endif
+          assertEqual err1 (ExitFailure 1) code1
+          assertBool err1 ("G08123" `isInfixOf` err1)
+          BS.readFile pdfPath >>= (@?= initial),
       testCase "root_adr0689_i3_profiles: preflight checks each named PDF that build would write" $
         forM_ [("exchange", "2.0"), ("reader", "1.7")] $ \(name, version) ->
           withPreflightProject files [] $ \tmp -> do

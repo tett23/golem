@@ -489,6 +489,11 @@ templatePreflightTests =
              any (\d -> diagCode d == DiagnosticCode "G09014" && lookup "iso-clause" (diagFacts d) == Just (FactText "6.4.2.1")) (prDiagnostics q)
        | (lang, tag) <- [(Japanese, "ja"), (English, "en")]
        ]
+    <> [ testCase "root_adr0715_i3_delays: named PDF retry delays are at most 4 and total at most 1.5s" $ do
+           retryDelays @?= [100, 200, 400, 800]
+           assertBool "at most 4 retries" (length retryDelays <= 4)
+           assertBool "at most 1500 ms total" (sum retryDelays <= 1500)
+       ]
 #else
 templatePreflightTests = []
 #endif

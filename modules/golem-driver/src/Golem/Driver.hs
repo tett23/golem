@@ -48,10 +48,13 @@ module Golem.Driver
     cssFontSize,
     targetsOf,
     module Golem.Typeset.Timings,
+    retryDelays,
+    renameDirectoryWithRetry,
   )
 where
 
 import Control.Applicative ((<|>))
+import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 #if !defined(wasm32_HOST_ARCH)
 import Control.Exception qualified as Exception
@@ -89,6 +92,7 @@ import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 #endif
+import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
@@ -407,10 +411,18 @@ build opts = withOutputLock (optRoot opts) $ do
     when (optProfile opts == Prod && not (optCheckOnly opts) && hasErrors (brDiagnostics result) && not wasWritten) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) $ case t of
-        TargetNamedPdf _ -> do
-          -- Failed publication may also make cleanup impossible.
-          _ <- try (cleanDir dir) :: IO (Either IOException ())
-          pure ()
+        TargetNamedPdf name -> do
+          let publishFailed =
+                any
+                  ( \d ->
+                      diagCode d == DiagnosticCode "G08123"
+                        && lookup "target" (diagFacts d) == Just (FactText (namedPdfLabel name))
+                  )
+                  (brDiagnostics result)
+          -- Failed publication keeps the previous output (root ADR 0715).
+          unless publishFailed $ do
+            _ <- try (cleanDir dir) :: IO (Either IOException ())
+            pure ()
         _ -> cleanDir dir
   pure result
 
@@ -1941,6 +1953,28 @@ writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat 
               where
                 ds = notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
 
+{- | Delays in milliseconds between retries when replacing a named PDF
+directory on Windows (root ADR 0715): at most 4 retries, totalling 1.5s.
+-}
+retryDelays :: [Int]
+retryDelays = [100, 200, 400, 800]
+
+{- | Rename a directory, retrying on permission or sharing errors with the
+given millisecond delays.
+-}
+renameDirectoryWithRetry :: [Int] -> FilePath -> FilePath -> IO ()
+renameDirectoryWithRetry delays from to = go delays
+  where
+    go ds =
+      try (renameDirectory from to) >>= \case
+        Right () -> pure ()
+        Left err
+          | (isPermissionError err || isAlreadyInUseError err),
+            d : rest <- ds -> do
+              threadDelay (d * 1000)
+              go rest
+          | otherwise -> ioError err
+
 {- | Stage all artifacts before touching the previous build. Both renames
 are within the same filesystem and protected by the build lock.
 -}
@@ -1951,12 +1985,17 @@ publishPdfDirectory dir artifacts = do
   withTempDirectory parent ".golem-pdf-" $ \temp -> do
     let staging = temp </> "new"
         backup = temp </> "old"
+#if defined(mingw32_HOST_OS)
+        delays = retryDelays
+#else
+        delays = []
+#endif
     createDirectoryIfMissing False staging
     forM_ artifacts $ \(name, bytes) -> BS.writeFile (staging </> name) bytes
     mask_ $ do
       exists <- doesDirectoryExist dir
-      when exists (renameDirectory dir backup)
-      renameDirectory staging dir `onException` when exists (renameDirectory backup dir)
+      when exists (renameDirectoryWithRetry delays dir backup)
+      renameDirectory staging dir `onException` when exists (renameDirectoryWithRetry delays backup dir)
     pure [dir </> name | (name, _) <- artifacts]
 
 -- | Read the generated file's catalog, output intent and XMP stream.
