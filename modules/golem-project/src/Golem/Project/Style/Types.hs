@@ -128,6 +128,9 @@ module Golem.Project.Style.Types
     outlinePath,
     outlineProblem,
     FrameShape (..),
+    TheoremStyle (..),
+    MathStyle (..),
+    defaultMathStyle,
     frameShape,
     ListStyle (..),
     defaultListStyle,
@@ -929,6 +932,8 @@ builtinCharStyles =
       -- the marks of notes in the text (docs/adr/0177): the size of the retired [notes] mark-size
       ("note-mark", noCharDef {csSize = Just (Zw (1 % 2))}),
       ("strong", noCharDef {csBasedOn = Just "bold"}),
+      -- the head of a theorem paragraph (root ADR 0641)
+      ("theorem-name", noCharDef {csBasedOn = Just "strong"}),
       -- superscript and subscript (docs/adr/0269)
       ("subscript", noCharDef {csPosition = Just P.PositionSubscript}),
       ("superscript", noCharDef {csPosition = Just P.PositionSuperscript}),
@@ -2351,6 +2356,16 @@ data Style = Style
     -- | [figures] number-style and title-style: the character styles of the number and of the title of a caption (root ADR 0509)
     stFigureNumberStyle :: !(Maybe Text),
     stFigureTitleStyle :: !(Maybe Text),
+    -- | [figures] align, space-before and space-after (root ADR 0641)
+    stFigureAlign :: !Text,
+    stFigureSpaceBefore :: !(Maybe Int),
+    stFigureSpaceBeforeDim :: !(Maybe Dim),
+    stFigureSpaceAfter :: !(Maybe Int),
+    stFigureSpaceAfterDim :: !(Maybe Dim),
+    -- | [theorems.<paragraph style>] (root ADR 0641)
+    stTheorems :: !(Map Text TheoremStyle),
+    -- | [math] (root ADR 0641)
+    stMath :: !MathStyle,
     stIntent :: !(Maybe FilePath),
     stSwatches :: !(Map Text Swatch),
     stPlates :: !(Map Text PrintPlate),
@@ -2440,6 +2455,13 @@ defaultStyle =
       stFigureCaptionGap = Abs 0,
       stFigureNumberStyle = Nothing,
       stFigureTitleStyle = Nothing,
+      stFigureAlign = "start",
+      stFigureSpaceBefore = Just 0,
+      stFigureSpaceBeforeDim = Nothing,
+      stFigureSpaceAfter = Just 0,
+      stFigureSpaceAfterDim = Nothing,
+      stTheorems = Map.empty,
+      stMath = defaultMathStyle,
       stIntent = Nothing,
       stSwatches = Map.empty,
       stPlates = Map.empty,
@@ -3599,8 +3621,47 @@ instance FromValue CodeSec where
           [] -> pure cs
     pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors))
 
--- | [figures]: number, wrap-gap, color, caption-position, caption-align, caption-gap, number-style and title-style (root ADR 0509).
-data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text)
+-- | [figures]: number, wrap-gap, color, caption-position, caption-align, caption-gap, number-style, title-style, align, space-before and space-after (root ADR 0509, root ADR 0641).
+data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe ParagraphSpacing) (Maybe ParagraphSpacing)
+
+-- | [theorems.<paragraph style>] (root ADR 0641).
+data TheoremStyle = TheoremStyle
+  { tsName :: !Text,
+    tsCounter :: !Text,
+    tsNumbered :: !Bool,
+    tsNumber :: !Text,
+    tsNameStyle :: !Text,
+    tsQed :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue TheoremStyle where
+  fromValue =
+    parseTableFromValue
+      ( TheoremStyle . fromMaybe ""
+          <$> optKey "name"
+          <*> (fromMaybe "theorem" <$> optKey "counter")
+          <*> (fromMaybe True <$> optKey "numbered")
+          <*> (fromMaybe "{chapter}.{n}" <$> optKey "number")
+          <*> (fromMaybe "theorem-name" <$> optKey "name-style")
+          <*> (fromMaybe False <$> optKey "qed")
+      )
+
+-- | [math] (root ADR 0641).
+newtype MathStyle = MathStyle
+  { msNumber :: Text
+  }
+  deriving stock (Eq, Show)
+
+defaultMathStyle :: MathStyle
+defaultMathStyle = MathStyle "({chapter}.{n})"
+
+instance FromValue MathStyle where
+  fromValue =
+    parseTableFromValue $ do
+      num <- fromMaybe (msNumber defaultMathStyle) <$> optKey "number"
+      (_ :: Maybe Value) <- optKey "macros"
+      pure (MathStyle num)
 
 {- | The side of the captions of tables (docs/adr/0262): above is before
 the table (on its right in vertical text), below after it (on its left).
@@ -3633,7 +3694,21 @@ instance FromValue TableStyleDef where
   fromValue = parseTableFromValue (TableStyleDef . Map.fromList . catMaybes <$> traverse (\k -> fmap (k,) <$> optKey k) tableRuleKeys)
 
 instance FromValue Figures where
-  fromValue = parseTableFromValue (Figures <$> optKey "number" <*> dimKey "wrap-gap" <*> optKey "color" <*> enumKey "caption-position" figureCaptionPositionValues <*> enumKey "caption-align" figureCaptionAlignValues <*> dimKey "caption-gap" <*> optKey "number-style" <*> optKey "title-style")
+  fromValue =
+    parseTableFromValue
+      ( Figures
+          <$> optKey "number"
+          <*> dimKey "wrap-gap"
+          <*> optKey "color"
+          <*> enumKey "caption-position" figureCaptionPositionValues
+          <*> enumKey "caption-align" figureCaptionAlignValues
+          <*> dimKey "caption-gap"
+          <*> optKey "number-style"
+          <*> optKey "title-style"
+          <*> enumKey "align" figureCaptionAlignValues
+          <*> optKeyOf "space-before" (paragraphSpacingOf "space-before")
+          <*> optKeyOf "space-after" (paragraphSpacingOf "space-after")
+      )
 
 -- | The retired [verse] (docs/adr ADR 0005, 0006): an error that names its replacement.
 data VerseV
@@ -3922,7 +3997,17 @@ instance FromValue Style where
     -- the endnotes (root ADR 0412)
     endnotes <- fromMaybe defaultEndnotes <$> optKey "endnotes"
     side <- optKey "sidenotes"
-    Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
+    Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle falign fsb fsa <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
+    theorems <- fromMaybe Map.empty <$> optKey "theorems"
+    (mathStyle, mathMacros) <-
+      fromMaybe (defaultMathStyle, Map.empty)
+        <$> optKeyOf
+          "math"
+          ( parseTableFromValue $ do
+              num <- fromMaybe (msNumber defaultMathStyle) <$> optKey "number"
+              macros <- fromMaybe Map.empty <$> optKey "macros"
+              pure (MathStyle num, macros)
+          )
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
     TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
     plateDeclarations <- fmap (fromMaybe []) . optKeyOf "plate" $ \v -> do
@@ -3967,7 +4052,6 @@ instance FromValue Style where
     columnSets <- fromMaybe Map.empty <$> optKey "column-sets"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
-    mathMacros <- fromMaybe Map.empty <$> optKeyOf "math" (parseTableFromValue (fromMaybe Map.empty <$> optKey "macros"))
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
     hidden <- fmap (fromMaybe hiddenDefault) . optKeyOf "hidden-folio" $ \v -> do
       h <- fromValue v
@@ -4015,6 +4099,13 @@ instance FromValue Style where
           stFigureCaptionGap = fromMaybe (stFigureCaptionGap d) fcgap,
           stFigureNumberStyle = fnstyle,
           stFigureTitleStyle = ftstyle,
+          stFigureAlign = fromMaybe (stFigureAlign d) falign,
+          stFigureSpaceBefore = maybe (stFigureSpaceBefore d) spacingLines fsb,
+          stFigureSpaceBeforeDim = spacingDim =<< fsb,
+          stFigureSpaceAfter = maybe (stFigureSpaceAfter d) spacingLines fsa,
+          stFigureSpaceAfterDim = spacingDim =<< fsa,
+          stTheorems = theorems,
+          stMath = mathStyle,
           stIntent = T.unpack <$> intent,
           stSwatches = Map.map fst swatches,
           stPlates = plates,

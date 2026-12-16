@@ -153,10 +153,10 @@ bookLanguageTests =
                 ("/build/html/chapters/02.html", "9f129dc35fdbcea1b756b9d7ea3b3b8a1cebdb6e62e02ba57b9900bab6c26d86"),
                 ("/build/html/front.html", "ab31650c0aff2b663f55b7d85c7fc60c1935504171043bf1040b72362cd4e727"),
                 ("/build/html/index.html", "68bceec6fb1a7f67f8220cf4a21807d18c492372cbf420cdc96895c8baca8e70"),
-                ("/build/html/style.css", "3360b21aaa4acb000f05be9fb92cac49ef48b6277ee0eeb9e7a81115a173bb00")
+                ("/build/html/style.css", "627eb08c46d3a3146eefbe95d6d5e32b68ebbd7503eba6c4393233364c852a99")
               ]
         epub
-          @?= [ ("/build/epub/book.epub", "8b2a8b7ee5285d03af65ad558a6b8b1af563b63bbb88974e4b6b0e92af8f478e")
+          @?= [ ("/build/epub/book.epub", "5befa18560d7b9a418bec6d0f5b68aff1c775413e4a1a19ac7beb349aa22b182")
               ]
         txt
           @?= [ ("/build/text/horizontal/chapters/01.txt", "969d7ea922c84ec6b81c466962dd39d47d395be6d1f8c45de196c50ad588d56c"),

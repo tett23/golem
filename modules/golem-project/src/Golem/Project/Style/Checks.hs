@@ -268,6 +268,9 @@ parseStyle fid src = do
       -- an unknown position of a running head or a folio is G03018 (golem-driver ADR 0016)
       ScopeKey "masters" : _ : ScopeKey k : ScopeKey "position" : _ | k `elem` ["running-head", "folio"] -> "G03018"
       ScopeKey "headings" : _ : ScopeKey "running-head" : _ -> "G03019"
+      ScopeKey "figures" : ScopeKey "align" : _ -> "G03430"
+      ScopeKey "theorems" : _ : ScopeKey k : _ | k `elem` ["name", "counter", "numbered", "number", "name-style", "qed"] -> "G03428"
+      ScopeKey "theorems" : _ -> "G03427"
       -- the keys of kerning, tracking and baseline shift are G03021 (docs/adr/0020)
       ScopeKey t : _ : ScopeKey k : _ | t `elem` ["character-styles", "paragraph-styles"], k `elem` featureKeys -> "G03021"
       -- the tracking inside a ruby base and a tate-chu-yoko, as tracking (root ADR 0507)
@@ -312,6 +315,8 @@ styleChecks owner s =
     <> regexStyleChecks owner s
     <> paraSizeChecks s
     <> firstLineIndentChecks s
+    <> theoremChecks s
+    <> figureSpacingChecks s
     <> opticalKerningChecks s
     <> spineAlignChecks s
     <> markPositionChecks s
@@ -420,8 +425,10 @@ numberFormatChecks s =
           (styleKeys ["figures", "number"], stFigureNumber s)
             : (styleKeys ["code", "number"], cdNumber (stCode s))
             : (styleKeys ["tables", "number"], stTableNumber s)
-            -- the format of a folio reads as the other number formats (docs/adr/0177)
-            : [(styleKeys ["masters", m, "folio", "format"], f) | (m, MasterDef {mdFolio = Just (_, f)}) <- Map.toList (stMasterDefs s)],
+            : (styleKeys ["math", "number"], msNumber (stMath s))
+            : [(styleKeys ["theorems", k, "number"], tsNumber td) | (k, td) <- Map.toList (stTheorems s)]
+              -- the format of a folio reads as the other number formats (docs/adr/0177)
+              <> [(styleKeys ["masters", m, "folio", "format"], f) | (m, MasterDef {mdFolio = Just (_, f)}) <- Map.toList (stMasterDefs s)],
         not (validNumberFormat f)
       ]
         <> [ (styleKeys ["headings", T.pack (show l), "number"], m)
@@ -432,6 +439,32 @@ numberFormatChecks s =
         <> [(styleKeys ["code", "number"], "[code] の number には {n} などの差し込みを書きます: " <> cdNumber (stCode s)) | not ("{" `T.isInfixOf` cdNumber (stCode s))]
         -- likewise a table number (docs/adr/0262)
         <> [(styleKeys ["tables", "number"], "[tables] の number には {n} などの差し込みを書きます: " <> stTableNumber s) | not ("{" `T.isInfixOf` stTableNumber s)]
+        -- and math and theorem numbers (root ADR 0641)
+        <> [(styleKeys ["math", "number"], "[math] の number には {n} などの差し込みを書きます: " <> msNumber (stMath s)) | not ("{" `T.isInfixOf` msNumber (stMath s))]
+        <> [(styleKeys ["theorems", k, "number"], "[theorems." <> k <> "] の number には {n} などの差し込みを書きます: " <> tsNumber td) | (k, td) <- Map.toList (stTheorems s), not ("{" `T.isInfixOf` tsNumber td)]
+  ]
+
+theoremChecks :: Style -> [(Text, Text, [Scope], Text)]
+theoremChecks s =
+  [ ("G03425", k, styleKeys ["theorems", k], "[theorems." <> k <> "] の段落スタイルがありません: " <> k)
+  | k <- Map.keys (stTheorems s),
+    Map.notMember k (stParaStyles s)
+  ]
+    <> [ ("G03426", k, styleKeys ["theorems", k], "[theorems." <> k <> "] には空でない name が必要です")
+       | (k, td) <- Map.toList (stTheorems s),
+         T.null (T.strip (tsName td))
+       ]
+    <> [ ("G03429", k, styleKeys ["theorems", k, "name-style"], "[theorems." <> k <> "] の name-style の文字スタイルがありません: " <> tsNameStyle td)
+       | (k, td) <- Map.toList (stTheorems s),
+         Map.notMember (tsNameStyle td) (stCharStyles s)
+       ]
+
+figureSpacingChecks :: Style -> [(Text, Text, [Scope], Text)]
+figureSpacingChecks s =
+  [ ("G03006", "figures", styleKeys ["figures", key], "格子モードでは [figures] の " <> key <> " に寸法を指定できません。page.grid.alignment = \"free\" を選んでください")
+  | maybe True ((== AlignGrid) . gridAlignment) (stPage s >>= pageGrid),
+    (key, present) <- [("space-before", isJust (stFigureSpaceBeforeDim s)), ("space-after", isJust (stFigureSpaceAfterDim s))],
+    present
   ]
 
 -- | G03006: the names of the character and paragraph styles.

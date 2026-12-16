@@ -29,9 +29,9 @@ tests =
         placements "@figure images/a.png alt=x\n" @?= [noPlacement]
         snd (run "@figure images/a.png alt=x\n") @?= [],
       testCase "root ADR 0509: each value of caption-position and caption-align, and caption-gap as written" $ do
-        placements "@figure images/a.png alt=x caption-position=above caption-align=center caption-gap=1zw\n" @?= [FigurePlacement (Just FigCaptionAbove) (Just FigCaptionCenter) (Just "1zw") Nothing False Nothing Nothing]
-        placements "@figure images/a.png alt=x caption-position=below caption-align=start caption-gap=0\n" @?= [FigurePlacement (Just FigCaptionBelow) (Just FigCaptionStart) (Just "0") Nothing False Nothing Nothing]
-        placements "@figure images/a.png alt=x caption-position=side caption-align=end caption-gap=3mm\n" @?= [FigurePlacement (Just FigCaptionSide) (Just FigCaptionEnd) (Just "3mm") Nothing False Nothing Nothing],
+        placements "@figure images/a.png alt=x caption-position=above caption-align=center caption-gap=1zw\n" @?= [FigurePlacement (Just FigCaptionAbove) (Just FigCaptionCenter) (Just "1zw") Nothing False Nothing Nothing Nothing Nothing Nothing]
+        placements "@figure images/a.png alt=x caption-position=below caption-align=start caption-gap=0\n" @?= [FigurePlacement (Just FigCaptionBelow) (Just FigCaptionStart) (Just "0") Nothing False Nothing Nothing Nothing Nothing Nothing]
+        placements "@figure images/a.png alt=x caption-position=side caption-align=end caption-gap=3mm\n" @?= [FigurePlacement (Just FigCaptionSide) (Just FigCaptionEnd) (Just "3mm") Nothing False Nothing Nothing Nothing Nothing Nothing],
       testCase "root ADR 0509 I6: caption-position=left is G02305 once, and the figure is left out" $ do
         run "@figure images/a.png alt=x caption-position=left\n" @?= ([], ["G02305"]),
       testCase "root ADR 0509 I6: caption-align=middle is G02306 once" $
@@ -87,5 +87,8 @@ tests =
         snd (run "@figure images/a.png alt=x spread=true caption-position=side\n") @?= ["G02313"]
         snd (run "@figure images/a.png alt=x spread=false caption-position=side\n") @?= [],
       testCase "root ADR 0509 I6: each figure reports its own" $
-        snd (run "@figure images/a.png alt=x caption-position=left\n\n@figure images/a.png alt=y caption-position=top\n") @?= ["G02305", "G02305"]
+        snd (run "@figure images/a.png alt=x caption-position=left\n\n@figure images/a.png alt=y caption-position=top\n") @?= ["G02305", "G02305"],
+      testCase "root ADR 0641: @figure align, space-before, space-after and invalid align G03430" $ do
+        placements "@figure images/a.png alt=x align=center space-before=1 space-after=1zw\n" @?= [FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing (Just FigCaptionCenter) (Just "1") (Just "1zw")]
+        snd (run "@figure images/a.png alt=x align=middle\n") @?= ["G03430"]
     ]

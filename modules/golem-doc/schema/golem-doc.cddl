@@ -59,7 +59,7 @@ figure = [src: figure-source, web: tstr / null, alt: tstr, wrap: (0 / 1) / null,
 figure-source = tstr
               / [0, body: [* located-text], options: located-text / null]
 located-text = [span, tstr]
-figure-placement = [caption-position: (0 / 1 / 2) / null, caption-align: (0 / 1 / 2) / null, caption-gap: tstr / null, split: uint64 / null, spread: bool, extent: (0 / 1) / null, ? halftone: tstr / null] ; caption-position: 0 above, 1 below, 2 side; caption-align: 0 start, 1 center, 2 end; split: 2 or more; extent: 0 trim, 1 bleed (root ADR 0509); halftone: print preset name (root ADR 0574)
+figure-placement = [caption-position: (0 / 1 / 2) / null, caption-align: (0 / 1 / 2) / null, caption-gap: tstr / null, split: uint64 / null, spread: bool, extent: (0 / 1) / null, ? (halftone: tstr / null, ? (align: (0 / 1 / 2) / null, space-before: tstr / null, space-after: tstr / null))] ; caption-position: 0 above, 1 below, 2 side; caption-align: 0 start, 1 center, 2 end; split: 2 or more; extent: 0 trim, 1 bleed (root ADR 0509); halftone: print preset name (root ADR 0574); align/space-before/space-after: root ADR 0641
 code = [lang: tstr / null, numbers: bool / null, file: tstr / null, caption: inlines / null, diff: bool, lines: [* code-line], nonumber: bool] ; nonumber: docs/adr/0200
 code-line = [text: tstr, number: uint64 / null, diff-mark: (0..2) / null, highlight: bool, callouts: [* 1..50], span: span / null] ; added, removed, context; span: docs/adr/0218
 channel = [0, depth: uint64] / [1] / [2]           ; toc, index, bibliography

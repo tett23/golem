@@ -48,7 +48,7 @@ application/epub+zip
 </nav>
 </body>
 </html>
-== OEBPS/style.css (deflate, time 315532800, 2037 bytes)
+== OEBPS/style.css (deflate, time 315532800, 2077 bytes)
 body { font-family: serif; }
 body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
 pre, code { font-family: monospace; }
@@ -88,6 +88,7 @@ li p, li p[class] { padding-inline-start: 0; text-indent: 0; }
 .line + br { display: none; }
 code { padding-inline: 0.25em; }
 .cs-no-break { white-space: nowrap; }
+.cs-theorem-name { font-weight: bold; }
 == OEBPS/figures.xhtml (deflate, time 315532800, 4533 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
