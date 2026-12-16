@@ -845,7 +845,6 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
-<<<<<<< HEAD
             MathBlock (MathBlockBody _ env rows) ->
               let rowTagText r = case mathRowTag r of
                     Nothing -> ""
