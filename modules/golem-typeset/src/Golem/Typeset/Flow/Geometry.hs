@@ -219,7 +219,7 @@ indentDiagnostics fid style locals geom =
     [ diagnostic "G07025" Error (mkSpan fid 0 0) ("段落スタイルの字下げが大きすぎます。行長を段落の文字の大きさの 8 字分以上残してください: " <> name)
     | st <- style : map (withLocalStyles style) locals,
       name <- Map.keys (stParaStyles st),
-      name `notElem` ["caption", "sidenote", "code"],
+      name `notElem` ["caption", "sidenote", "code", "display-math"],
       -- the entries of the table of contents are checked by G07117, with the reserve of the page number (docs/adr/0264)
       not ("toc-" `T.isPrefixOf` name),
       let (lk, Indent s f e _) = paraLook st geom (Just name),

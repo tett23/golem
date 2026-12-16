@@ -1062,7 +1062,7 @@ fitCharacterWarnings inp geom fonts =
 
 -- | Diagnostics for math overflow (G08802) and tall/deep inline math (G08803) (root ADR 0640).
 mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
-mathLayoutDiagnostics fe units = concatMap perUnit units
+mathLayoutDiagnostics fe = concatMap perUnit
   where
     pitch = pgLinePitch (feGeom fe)
     perUnit (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of

@@ -646,7 +646,7 @@ assemble e vertical parts ic size =
       place (o, p) =
         let (_, (x0, y0, _, _)) = mfMetrics f (pGlyph p)
          in if vertical then IGlyph 0 (o - y0 * s) s (mfFace f) (pGlyph p) else IGlyph (o - min 0 x0 * s) 0 s (mfFace f) (pGlyph p)
-      items = map place (zip offsets ps)
+      items = zipWith (curry place) offsets ps
       width = maximum (0 : [fst (mfMetrics f (pGlyph p)) * s | p <- ps])
    in if vertical
         then Box width total 0 ic items Nothing False
