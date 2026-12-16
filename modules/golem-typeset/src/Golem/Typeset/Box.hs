@@ -17,7 +17,9 @@ module Golem.Typeset.Box
     cornerRadius,
     boxCorners,
     Point,
-    kappa,
+    clothoidA,
+    clothoidC,
+    clothoidY,
     boxOutline,
     boxBorderRuns,
     boxBands,
@@ -128,11 +130,16 @@ boxCorners border sides isFirst isLast r =
 -- | A point of a path, in rationals, before it is rounded to sp.
 type Point = (Rational, Rational)
 
-{- | 4(√2 − 1)/3, of the control points of a quarter of a circle drawn as
-one cubic curve, as a rational of ten digits.
+{- | Constants for a symmetric pair of clothoid curves approximating a 90-degree
+rounded corner (root ADR 0724): a half-corner from 0 to 45 degrees has
+endpoint (1 - clothoidY, clothoidY) and control points at clothoidA and
+clothoidC along the incoming tangent, keeping curvature 0 at the line
+and matching maximum curvature at the midpoint.
 -}
-kappa :: Rational
-kappa = 5522847498 / 10000000000
+clothoidA, clothoidC, clothoidY :: Rational
+clothoidA = 2279759409 / 10000000000
+clothoidC = 5792022212 / 10000000000
+clothoidY = 2103988894 / 10000000000
 
 -- | The radius of the lower left, the lower right, the upper right and the upper left corner of a rectangle.
 data Physical = Physical !Rational !Rational !Rational !Rational
@@ -148,8 +155,8 @@ physical vertical (Corners bs be as ae)
 
 {- | The four sides of a rectangle on the page from the lower left corner
 counterclockwise, each from where it starts to where it ends, with the
-quarter at its end; the quarter of a radius 0 is none. Each point is
-rounded to sp once.
+clothoid corner at its end (two cubic curves); the corner of a radius 0
+is none. Each point is rounded to sp once.
 -}
 sidesAround :: Rect -> Physical -> [(G.Point, G.Point, [Segment])]
 sidesAround (Rect x0 y0 w0 h0) (Physical bl br tr tl) =
@@ -157,14 +164,26 @@ sidesAround (Rect x0 y0 w0 h0) (Physical bl br tr tl) =
       y = toRational (unSp y0)
       w = toRational (unSp w0)
       h = toRational (unSp h0)
-      quarter r a b c = [CurveTo (spPoint a) (spPoint b) (spPoint c) | r > 0]
+      corner r (cx, cy) (ux, uy) (vx, vy)
+        | r <= 0 = []
+        | otherwise =
+            let sx = cx - r * ux
+                sy = cy - r * uy
+                ex = cx + r * vx
+                ey = cy + r * vy
+                p1 = (sx + clothoidA * r * ux, sy + clothoidA * r * uy)
+                p2 = (sx + clothoidC * r * ux, sy + clothoidC * r * uy)
+                mid = (cx - clothoidY * r * ux + clothoidY * r * vx, cy - clothoidY * r * uy + clothoidY * r * vy)
+                q1 = (ex - clothoidC * r * vx, ey - clothoidC * r * vy)
+                q2 = (ex - clothoidA * r * vx, ey - clothoidA * r * vy)
+             in [CurveTo (spPoint p1) (spPoint p2) (spPoint mid), CurveTo (spPoint q1) (spPoint q2) (spPoint (ex, ey))]
       side (a, b, q) = (spPoint a, spPoint b, q)
    in map
         side
-        [ ((x + bl, y), (x + w - br, y), quarter br (x + w - br + kappa * br, y) (x + w, y + br - kappa * br) (x + w, y + br)),
-          ((x + w, y + br), (x + w, y + h - tr), quarter tr (x + w, y + h - tr + kappa * tr) (x + w - tr + kappa * tr, y + h) (x + w - tr, y + h)),
-          ((x + w - tr, y + h), (x + tl, y + h), quarter tl (x + tl - kappa * tl, y + h) (x, y + h - tl + kappa * tl) (x, y + h - tl)),
-          ((x, y + h - tl), (x, y + bl), quarter bl (x, y + bl - kappa * bl) (x + bl - kappa * bl, y) (x + bl, y))
+        [ ((x + bl, y), (x + w - br, y), corner br (x + w, y) (1, 0) (0, 1)),
+          ((x + w, y + br), (x + w, y + h - tr), corner tr (x + w, y + h) (0, 1) (-1, 0)),
+          ((x + w - tr, y + h), (x + tl, y + h), corner tl (x, y + h) (-1, 0) (0, -1)),
+          ((x, y + h - tl), (x, y + bl), corner bl (x, y) (0, -1) (1, 0))
         ]
 
 {- | The closed path of the background of a part (docs/adr/0271, B9): the
