@@ -90,6 +90,8 @@ data Inline
     ## to the closing ## or to where it stopped without one
     -}
     NumberShorthand Text
+  | -- | inline TeX math between $...$, with the inner source (root ADR 0703)
+    MathInline Text
   | ErrorInline
   deriving stock (Eq, Show)
 

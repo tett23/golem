@@ -15,7 +15,8 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
-import Golem.Fmt (FormatResult (..), formatWith)
+import Golem.Fmt (FormatResult (..), formatWithOptions)
+import Golem.Parser (defaultParserOptions)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax (Diagnostic (..), Profile (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
@@ -58,7 +59,7 @@ described src = withSystemTempDirectory "golem-0511" $ \tmp -> do
   BS.writeFile (tmp </> "style.toml") ""
   -- Keep the golden's original inputs while evaluating the migrated ones.
   let migrated = migratedIndex src <> "\n"
-      written = case formatWith [] migrated of
+      written = case formatWithOptions defaultParserOptions [] [] migrated of
         Formatted out -> out
         Unformattable _ -> migrated
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 written)

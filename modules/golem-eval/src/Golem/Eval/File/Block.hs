@@ -50,6 +50,7 @@ import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared
 import Golem.Eval.RegexStyle (applyInitialStyles, dropCapDiagnostics, regexRules, regexStylesWithMatches)
 import Golem.Eval.Settings
 import Golem.Eval.Value
+import Golem.Math.Syntax qualified as MS
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
@@ -160,7 +161,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Map.empty)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -564,13 +565,50 @@ evalBlockRaw ctx (A.Located sp b) = case b of
     h' <- mapM (evalInlines ctx False) h
     rows' <- mapM (mapM (evalInlines ctx False)) rows
     pure [block sp (TableBlock (plainTable (map alignment al) h' rows'))]
-  A.CodeBlock lang args0 ls ->
-    prepareArgs args0 >>= \case
-      Nothing -> pure []
-      Just args -> do
-        ca <- codeArgs ctx sp [] args
-        c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
-        pure [block sp (CodeBlock c)]
+  A.CodeBlock lang args0 ls
+    | ctxMathEnabled ctx,
+      lang == Just "math" -> do
+        let src = T.intercalate "\n" (map A.locValue ls)
+            bodySpan = case ls of
+              (l : _) -> mkSpan (spanFile sp) (spanStart (A.locSpan l)) (spanEnd (A.locSpan (foldl (\_ x -> x) l ls)))
+              [] -> sp
+        macros <- gets stFileMathMacros
+        let localMacros = MS.newCommandsWithSpan bodySpan src
+            (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
+            ds = map (evalMathDiag bodySpan) diags
+        mapM_ report ds
+        when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
+        let envName = detectMathEnv src
+            irRows =
+              [ MathRow
+                  (mkSpan (spanFile bodySpan) (spanStart bodySpan + s) (spanStart bodySpan + e))
+                  (MS.drSource r)
+                  (map MS.nodesToMathExpr (MS.drCells r))
+                  (MS.drNumbered r)
+                  (MS.drTag r)
+                  (MS.drLabel r)
+              | r <- dRows,
+                let (s, e) = MS.drSpan r
+              ]
+            safeRows = if null irRows then [MathRow sp src [MathSeq []] False Nothing Nothing] else irRows
+        pure [block sp (MathBlock (MathBlockBody src envName safeRows))]
+    | ctxMathEnabled ctx,
+      lang == Just "tikz" -> do
+        let tikzLines = [LocatedText lsp t | A.Located lsp t <- ls]
+            defaultPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing
+        pure [block sp (FigureBlock (Figure (FigureTikz tikzLines Nothing) Nothing "" Nothing Nothing [] Nothing False False Nothing defaultPlacement))]
+    | otherwise ->
+        prepareArgs args0 >>= \case
+          Nothing -> pure []
+          Just args -> do
+            ca <- codeArgs ctx sp [] args
+            c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
+            pure [block sp (CodeBlock c)]
+    where
+      detectMathEnv t =
+        case T.stripPrefix "\\begin{" (T.stripStart t) of
+          Just rest -> T.takeWhile (/= '}') rest
+          Nothing -> ""
   A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
     en <- env

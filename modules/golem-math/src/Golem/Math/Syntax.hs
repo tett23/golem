@@ -13,6 +13,7 @@ module Golem.Math.Syntax
     DisplayRow (..),
     parseMathWithDiags,
     parseDisplayWithDiags,
+    newCommandsWithSpan,
     nodesToMathExpr,
     nodeToMathExpr,
   )
@@ -193,6 +194,12 @@ newCommands :: Text -> (Map Text Macro, [Tok])
 newCommands src =
   let (ms, sts) = newCommandsSpanned (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
    in (ms, map stTok sts)
+
+-- | Extract @\\newcommand@, @\\renewcommand@, and @\\DeclareMathOperator@ with source spans.
+newCommandsWithSpan :: SrcSpan -> Text -> Map Text Macro
+newCommandsWithSpan baseSpan src =
+  let (ms, _) = newCommandsSpanned (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
+   in Map.map (\m -> m {macroDefSpan = Just baseSpan}) ms
 
 newCommandsSpanned :: [SpannedTok] -> (Map Text Macro, [SpannedTok])
 newCommandsSpanned = go Map.empty
