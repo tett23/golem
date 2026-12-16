@@ -194,6 +194,7 @@ styleSchema =
         [ ("position-anchor", NTable [("path", ref Paths), ("point", str)]),
           ("x", dim),
           ("y", dim),
+          ("y-baseline", dim),
           ("width", dim),
           ("height", dim),
           ("unit", enum ["mm", "pt", "Q"]),
