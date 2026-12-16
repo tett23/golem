@@ -3605,7 +3605,8 @@ data TheoremStyle = TheoremStyle
 instance FromValue TheoremStyle where
   fromValue =
     parseTableFromValue
-      ( TheoremStyle . fromMaybe "" <$> optKey "name"
+      ( TheoremStyle . fromMaybe ""
+          <$> optKey "name"
           <*> (fromMaybe "theorem" <$> optKey "counter")
           <*> (fromMaybe True <$> optKey "numbered")
           <*> (fromMaybe "{chapter}.{n}" <$> optKey "number")

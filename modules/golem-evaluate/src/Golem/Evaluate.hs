@@ -95,7 +95,7 @@ import Golem.Project.Style.Checks (manifestBodyFrameDiagnostics, parseStyle, pat
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), MathStyle (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), TheoremStyle (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
