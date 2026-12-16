@@ -48,8 +48,7 @@ data MathFont = MathFont
     mfMinOverlap :: Bool -> Rational,
     {- | the cut-in kern of a glyph at a corner (0 top right, 1 top left,
     2 bottom right, 3 bottom left) at a height above its baseline, em
-    -}
-    mfKern :: Int -> Int -> Rational -> Rational,
+    -} mfKern :: Int -> Int -> Rational -> Rational,
     -- | \text: face, glyph, advance and ink box of each glyph, em
     mfText :: Text -> [(Int, Int, Rational, (Rational, Rational, Rational, Rational))]
   }

@@ -111,8 +111,8 @@ htmlParaStyles style =
           ((,cssLength (fromMaybe (Abs 0) (psDropGap d))) <$> if isJust (psFitCharacters d) then Nothing else psDropLines d)
       )
     | n <- Map.keys (stParaStyles style),
-      -- toc-<l> as built in writes nothing: the table of contents of HTML is as before (docs/adr/0264)
-      not ("toc-" `T.isPrefixOf` n && Map.lookup n (stParaStyles style) == Map.lookup n builtinParaStyles),
+      -- toc-<l> and display-math as built in write nothing: HTML is as before (docs/adr/0264, root ADR 0640)
+      not (("toc-" `T.isPrefixOf` n || n == "display-math") && Map.lookup n (stParaStyles style) == Map.lookup n builtinParaStyles),
       Just d <- [paraStyle style (Just n)]
     ]
   where

@@ -120,8 +120,8 @@ import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..))
-import Golem.Typeset.Math (inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathAltText, mathFontOf)
 import Golem.Typeset.Fonts
+import Golem.Typeset.Math (inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathAltText, mathFontOf)
 
 -- | One line of the flow, with what is needed to draw it.
 data SetLine = SetLine

@@ -27,6 +27,15 @@ modules/golem-font/src/Golem/Font.hs	golem_font_coords_for	1	軸の座標を読�
 modules/golem-font/src/Golem/Font.hs	golem_font_free	1	C の側が確保した領域を解放するだけである
 modules/golem-font/src/Golem/Font.hs	golem_font_glyph_metrics	2	グリフごとに呼び、呼び出しの数が多い。フェイスのロックを取り、CFF のフォントでは初めて読むグリフのためにフェイスを開く
 modules/golem-font/src/Golem/Font.hs	golem_font_shape	2	語ごとに呼び、呼び出しの数が多い。safe にするかは、時間を計ってから別の ADR で決める
+modules/golem-font/src/Golem/Font.hs	golem_font_math_has	1	不変のフォントから OpenType MATH テーブルの有無を読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_constant	1	不変のフォントから OpenType MATH 定数を読み取るだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_italics	1	不変のフォントから OpenType MATH イタリック補正を読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_top_accent	1	不変のフォントから OpenType MATH アクセント位置を読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_extended	1	不変のフォントから OpenType MATH extended shape フラグを読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_kern	1	不変のフォントから OpenType MATH カーニング値を読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_variants	1	不変のフォントから OpenType MATH 伸縮グリフ候補を読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_assembly	1	不変のフォントから OpenType MATH 伸縮パーツ列を読むだけである（root ADR 0640）
+modules/golem-font/src/Golem/Font.hs	golem_font_math_min_overlap	1	不変のフォントから OpenType MATH 最小重なり量を読むだけである（root ADR 0640）
 modules/golem-plugin/src/Golem/Plugin.hs	golem_plugin_import_count	1	読み込んだモジュールの import の表の長さを読むだけである
 modules/golem-plugin/src/Golem/Plugin.hs	golem_plugin_import_name	1	読み込んだモジュールの import の表から名前を一つ複写するだけである
 modules/golem-plugin/src/Golem/Plugin.hs	golem_plugin_has_export	1	読み込んだモジュールの export の表を名前で一つ引くだけである

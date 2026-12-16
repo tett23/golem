@@ -54,51 +54,61 @@ withMathBook hasMathRole hasMathTable vertical action =
     copyFile "../../samples/math/fonts/NotoSerifJP-Regular.otf" (dir </> "fonts/ja.otf")
     copyFile "../../samples/math/fonts/SourceSerif4-Regular.otf" (dir </> "fonts/latin.otf")
     copyFile "../../samples/math/fonts/STIX2Math.otf" (dir </> "fonts/math.otf")
-    BS.writeFile (dir </> "manifest.toml") $
-      TE.encodeUtf8 $
-        T.replace "chapters = [\"a.gm\"]" "chapters = [\"ch01.gm\"]" (TE.decodeUtf8 miniManifest)
-          <> "\n[targets.html]\n[targets.epub]\n[targets.text]\n[syntax]\nmath = true\n"
+    BS.writeFile
+      (dir </> "manifest.toml")
+      ( TE.encodeUtf8
+          ( T.replace "chapters = [\"a.gm\"]" "chapters = [\"ch01.gm\"]" (TE.decodeUtf8 miniManifest)
+              <> "\n[targets.html]\n[targets.epub]\n[targets.text]\n[syntax]\nmath = true\n"
+          )
+      )
     let mathFontPath = if hasMathTable then "fonts/math.otf" else "fonts/latin.otf"
         mathFontSection
           | hasMathRole = ["", "[fonts.math]", "latin = \"" <> mathFontPath <> "\""]
           | otherwise = []
         writingLine = if vertical then ["writing-mode = \"vertical\""] else ["writing-mode = \"horizontal\""]
-    BS.writeFile (dir </> "style.toml") $
-      TE.encodeUtf8 $
-        T.unlines $
-          [ "[page]",
-            "size = \"A5\"",
-            "binding = \"left\""
-          ]
-            <> writingLine
-            <> [ "",
-                 "[page.grid]",
-                 "font-size = \"13Q\"",
-                 "characters = 20",
-                 "lines = 15",
-                 "line-pitch = \"22H\"",
-                 "columns = 1",
-                 "position = { top = \"18mm\", gutter = \"15mm\" }",
-                 "",
-                 "[fonts.body]",
-                 "ja = \"fonts/ja.otf\"",
-                 "latin = \"fonts/latin.otf\""
-               ]
-            <> mathFontSection
-    BS.writeFile (dir </> "ch01.gm") $
-      TE.encodeUtf8 $
-        T.unlines
-          [ "# 数式",
-            "",
-            "本文中の $a + b = \\frac{x}{y}$ と $x^2 + y_1$ です。",
-            "",
-            "```equation",
-            "E = mc^2",
-            "```",
-            "",
-            "```align",
-            "a &= b + c \\\\",
-            "d &= e + f",
-            "```"
-          ]
+    BS.writeFile
+      (dir </> "style.toml")
+      ( TE.encodeUtf8
+          ( T.unlines
+              ( [ "[page]",
+                  "size = \"A5\"",
+                  "binding = \"left\""
+                ]
+                  <> writingLine
+                  <> [ "",
+                       "[page.grid]",
+                       "font-size = \"13Q\"",
+                       "characters = 20",
+                       "lines = 15",
+                       "line-pitch = \"22H\"",
+                       "columns = 1",
+                       "position = { top = \"18mm\", gutter = \"15mm\" }",
+                       "",
+                       "[fonts.body]",
+                       "ja = \"fonts/ja.otf\"",
+                       "latin = \"fonts/latin.otf\""
+                     ]
+                  <> mathFontSection
+              )
+          )
+      )
+    BS.writeFile
+      (dir </> "ch01.gm")
+      ( TE.encodeUtf8
+          ( T.unlines
+              [ "# 数式",
+                "",
+                "本文中の $a + b = \\frac{x}{y}$ と $x^2 + y_1$ です。",
+                "",
+                "```equation",
+                "E = mc^2",
+                "```",
+                "",
+                "```align",
+                "a &= b + c \\\\",
+                "d &= e + f",
+                "```"
+              ]
+          )
+      )
     action dir

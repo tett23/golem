@@ -63,10 +63,10 @@ import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
-import Golem.Typeset.Math (displayMathKey, mathFontOf, numberKey, phantomKey)
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
+import Golem.Typeset.Math (displayMathKey, mathFontOf, numberKey, phantomKey)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
