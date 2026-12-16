@@ -12542,6 +12542,10 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 `math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
 `theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
+各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
+マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。
+出力では、プレーンテキストと Markdown は行の原文の物理改行を空白に置き換えて採番結果を末尾に一度付け、HTML と EPUB は展開済みの構文木を列ごとに MathML にする。
 ABI のバージョンは [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リリースの 9 のままとする。
 出力では、PDF は中のインラインをほかのインラインと同じく組み、構造の木では `Reference` の子にする。
 HTML、EPUB、プレーンテキストは、中のインラインをほかのインラインと同じく書く。
