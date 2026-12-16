@@ -16,5 +16,3 @@ modules/golem-parser/src/Golem/Parser/Anchor.hs	anchorV1	docs/adr/0663-layout-so
 modules/golem-parser/src/Golem/Parser/Anchor.hs	resolveAnchorV1	docs/adr/0663-layout-source-map.md
 modules/golem-driver/src/Golem/Driver/RegexMatches.hs	regexMatchesV1	docs/adr/0661-regex-style-boxes.md
 modules/golem-tikz/src/Golem/Tikz.hs	compileTikz	docs/adr/0642-tikz-drawings.md
-modules/golem-math/src/Golem/Math/Syntax.hs	parseDisplayWithDiags	docs/adr/0702-preserve-display-math-rows-and-columns.md
-modules/golem-math/src/Golem/Math/Syntax.hs	parseMathWithDiags	docs/adr/0702-preserve-display-math-rows-and-columns.md

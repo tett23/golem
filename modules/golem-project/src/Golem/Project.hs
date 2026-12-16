@@ -29,10 +29,9 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (parse)
+import Golem.Parser (ParserOptions (..), parseAstWith)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
-import Golem.Parser.Lower (lower)
 import Golem.Parser.Read (ReadFailure (..), checkText, readSourceFile, readTomlFile)
 import Golem.Parser.SourceSettings (SourceSettings)
 import Golem.Project.Files
@@ -262,9 +261,9 @@ loadSources declareImport files overlay mfid ft0 manifest = do
           case content of
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
             Right (txt, readDiags) -> do
-              let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex txt)) known))
-                  (cst, synDiags) = fmap (readDiags <>) (parse fid txt)
-                  ast = lower fid cst
+              let failed ds = pure (Left (ds, Map.union (Map.singleton fid (SourceInfo path (mkLineIndex txt))) known))
+                  (ast, cst, synDiags0) = parseAstWith (ParserOptions (manifestSyntaxMath manifest)) fid txt
+                  synDiags = readDiags <> synDiags0
                   sites = map (>>= declareImport) (importsOf ast)
                   bad = lefts sites
                   goods = rights sites
