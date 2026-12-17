@@ -5,10 +5,10 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR qualified as D
+import Golem.Emet (Result (..))
 import Golem.Emet.Embed
 import Golem.Emet.IR qualified as IR
 import Golem.Eval.Value (Value (..))
-import Golem.Emet (Result (..))
 import Support qualified as S
 import Test.Tasty
 import Test.Tasty.HUnit

@@ -56,15 +56,19 @@ once a GHC that fixes #28001 is in use.
 main :: IO ()
 main = enterPackageDirectory >> defaultMain (watchTests 300 (localOption (NumThreads 1) tests))
 
+platformEmbedTests :: [TestTree]
+#if !defined(mingw32_HOST_OS)
+platformEmbedTests = [embedTests]
+#else
+platformEmbedTests = []
+#endif
+
 tests :: TestTree
 tests =
   testGroup
     "golem-emet"
-    [
-#if !defined(mingw32_HOST_OS)
-      embedTests,
-#endif
-      testCase "root ADR 0470: Emet identity retains citation forms, locators and affixes" $ do
+    ( platformEmbedTests
+        <> [ testCase "root ADR 0470: Emet identity retains citation forms, locators and affixes" $ do
         let sp = S.callSpan
             year = D.CiteYearItem "a" (Just (D.Locator D.LocatorChapter (D.LocNumber 3))) [D.Text sp "<see>& "] [D.Text sp "!"]
             input = [D.Cite sp [year, citeItem "b"]]
@@ -204,3 +208,4 @@ tests =
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
         IR.decodeInlines carried sp encoded @?= Right input
     ]
+    )

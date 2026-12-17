@@ -2355,7 +2355,7 @@ if [ -n "$SAVES" ] && ! printf '%s\n' "$SAVES" | grep -vF "github.ref == 'refs/h
 fi
 # each job that fetches restores the archives of its own key, without
 # restore-keys, and saves them on main
-for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}" \
+for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}" \
   "ci.yml format downloads-format-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/ci/fetch-hlint.sh') }}" \
   "ci.yml visual downloads-visual-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/visual/fetch-shem.sh') }}" \
   "ci.yml editors downloads-editors-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('tools/editors/helix/test.sh') }}" \
@@ -6501,6 +6501,7 @@ unsafe_ffi_0435() {
         sub(/^[^ \t]*[ \t]*/, "", rest)
         safety = rest
         sub(/[ \t].*$/, "", safety)
+        if (safety ~ /^"wrapper"/) next
         if (safety != "safe" && safety != "unsafe") { print "B\t" file ":" FNR; next }
         if (safety == "safe") next
         if (!match(rest, /"[^"]*"/)) { print "B\t" file ":" FNR; next }

@@ -73,6 +73,7 @@ type HostModuleCallback =
   IO CInt
 
 type CChar = Word8_
+
 type Word8_ = CUChar
 
 foreign import ccall safe "golem_emet_engine_new"
@@ -406,12 +407,14 @@ argToTerm = \case
 decodeEmbedValue :: Term -> Either EmbedError EmbedValue
 decodeEmbedValue = \case
   TList xs
-    | not (null xs), all isGolemInlineTerm xs -> do
+    | not (null xs),
+      all isGolemInlineTerm xs -> do
         rs <- mapM termToResult xs
         case decodeInlines emptyCarried (mkSpan (FileId 0) 0 0) (RList rs) of
           Left err -> Left (EmbedDecodeFailed err)
           Right ins -> Right (ValInlines ins)
-    | not (null xs), all isGolemBlockTerm xs -> do
+    | not (null xs),
+      all isGolemBlockTerm xs -> do
         rs <- mapM termToResult xs
         case decodeBlocks emptyCarried (mkSpan (FileId 0) 0 0) (RList rs) of
           Left err -> Left (EmbedDecodeFailed err)
