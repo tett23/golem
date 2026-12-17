@@ -496,15 +496,12 @@ extractParams ex = do
   defaults <- parseDefaults (exAnnotations ex)
   let arity = exArity ex
       paramTypes = take arity (exParams ex <> repeat (TyOther "unknown"))
-      inferredNames =
-        if not (null explicitNames)
-          then map Just explicitNames <> repeat Nothing
-          else
-            if length defaults == arity
-              then map (Just . fst) defaults
-              else
-                let unnamedCount = max 0 (arity - length defaults)
-                 in replicate unnamedCount Nothing <> map (Just . fst) defaults
+      inferredNames
+        | not (null explicitNames) = map Just explicitNames <> repeat Nothing
+        | length defaults == arity = map (Just . fst) defaults
+        | otherwise =
+            let unnamedCount = max 0 (arity - length defaults)
+             in replicate unnamedCount Nothing <> map (Just . fst) defaults
       defaultMap = Map.fromList defaults
       mkParam pName pTy =
         EmbedParam
@@ -523,8 +520,8 @@ extractParams ex = do
     parseParamName _ = Left (boundaryError "G03401" ("invalid @params annotation on " <> exName ex) (exDeclarationLine ex))
 
     parseDefaults anns =
-      fmap concat $
-        mapM parseDefaultAnn (filter (\a -> eaName a `elem` ["defaults", "default"]) anns)
+      concat
+        <$> mapM parseDefaultAnn (filter (\a -> eaName a `elem` ["defaults", "default"]) anns)
 
     parseDefaultAnn ann = mapM parseDefaultArg (eaArgs ann)
 
