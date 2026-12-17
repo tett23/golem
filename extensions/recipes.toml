@@ -1,0 +1,99 @@
+version = "1"
+
+[[recipes]]
+id = "code-listing"
+purpose = "技術書のコード一覧"
+source = "recipes/code-listing/recipe.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"recipes/code-listing/recipe.emet" = "f0a97bf6f7d6419a83623cf2ebb6c54b64b0d6352bc5b7c85714b7642ece7a41"
+"recipes/code-listing/main.gm" = "dbdd9be402f58aaeb97fda78478caf065a5f991c341aa9d2e264d5ad68049962"
+"recipes/code-listing/style.toml" = "d7df6cd32a89932b3ce719f3aad87c451d8509c2cf0d4c1687fe5832a3de091d"
+
+[[recipes]]
+id = "colophon"
+purpose = "奥付の組版補助関数"
+source = "colophon.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"colophon.emet" = "6ed1bb3b4f0e12f4e0bc2baf53307fca756197e25e778ba6655bb984b5e72eb8"
+
+[[recipes]]
+id = "dates"
+purpose = "日付の整形関数"
+source = "dates.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"dates.emet" = "de42acf4e2899bba88e00baf6c7798c70fce792a45ae8bf8ea728586dce6aee3"
+
+[[recipes]]
+id = "figure-coords-caption"
+purpose = "図の座標とキャプション"
+source = "recipes/figure-coords-caption/recipe.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"recipes/figure-coords-caption/recipe.emet" = "b4308067836170ff9886c900042cd020ba26cc4325a45a476f0acbc4082f0f41"
+"recipes/figure-coords-caption/main.gm" = "cf1683b2a32d07661d56b046bb730b4d8f231909b76572b6383ea50ca82d12fd"
+"recipes/figure-coords-caption/style.toml" = "d7df6cd32a89932b3ce719f3aad87c451d8509c2cf0d4c1687fe5832a3de091d"
+
+[[recipes]]
+id = "number-sugar"
+purpose = "数の糖衣構文フィルタ"
+source = "recipes/number-sugar/recipe.emet"
+requires = ["number-sugar-filter"]
+license = "MIT"
+permissions = []
+[recipes.files]
+"recipes/number-sugar/recipe.emet" = "dda3b0820a7504590f951b01736a8b4fc6def68e886d118554a7b43c66afec6a"
+"recipes/number-sugar/main.gm" = "cf6b682a19f2b173805c58ebe3b1622bfb4ef62ccc5176495d24b9536141c125"
+"recipes/number-sugar/style.toml" = "d7df6cd32a89932b3ce719f3aad87c451d8509c2cf0d4c1687fe5832a3de091d"
+
+[[recipes]]
+id = "number-sugar-filter"
+purpose = "数の糖衣構文フィルタ原本"
+source = "number-sugar.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"number-sugar.emet" = "8dd5502b8954841e4b09694b9a6370fd555a46317aa74464562e6b8dc0d1aee8"
+
+[[recipes]]
+id = "numbers"
+purpose = "数値の整形関数"
+source = "numbers.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"numbers.emet" = "041817451ba7a1e7b2ee408838d14e6a5f7b18b77aa96402ecf43ab4f861dcdd"
+
+[[recipes]]
+id = "table-header-sum"
+purpose = "表の見出しと合計"
+source = "recipes/table-header-sum/recipe.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"recipes/table-header-sum/recipe.emet" = "7eb7b832084dcfd5eb638206fb43c15a79de8708f5f906a13bac5403e26f4dc5"
+"recipes/table-header-sum/main.gm" = "0cb42881e1894b79e4417c29ae47bfcccf874ec38258caf6e5109cc90855fbd0"
+"recipes/table-header-sum/style.toml" = "d7df6cd32a89932b3ce719f3aad87c451d8509c2cf0d4c1687fe5832a3de091d"
+
+[[recipes]]
+id = "text"
+purpose = "テキスト加工関数"
+source = "text.emet"
+requires = []
+license = "MIT"
+permissions = []
+[recipes.files]
+"text.emet" = "1866cbccfab9c33d8191367c98e34fd7ecccaff68a7515aec096642f2f5184ed"

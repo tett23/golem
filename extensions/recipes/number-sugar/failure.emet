@@ -1,0 +1,2 @@
+pub badSugar :: String -> <Clock> String
+badSugar s = if False then perform Clock.now () else s

@@ -1,6 +1,6 @@
 # ADR 0669: 組み込んだ Emet で実用レシピを検査する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

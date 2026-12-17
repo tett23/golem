@@ -1,0 +1,2 @@
+pub badFigure :: String -> <Net> String
+badFigure s = if False then perform Net.get s else s

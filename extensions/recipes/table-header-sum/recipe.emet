@@ -1,0 +1,12 @@
+pub tableWithTotal :: List (String, Nat) -> Blocks
+tableWithTotal rows =
+  block::table header (List.map toRow rows ++ [[inline::text "合計", inline::text (String.fromNat (sumRows rows))]])
+  where {
+    header = [inline::text "項目", inline::text "値"]
+    toRow pair = case pair of { (label, n) -> [inline::text label, inline::text (String.fromNat n)] }
+    addVal acc pair = case pair of { (_, n) -> acc + n }
+    sumRows xs = List.foldl addVal 0 xs
+  }
+
+pub emptyTable :: Blocks
+emptyTable = block::table [] []

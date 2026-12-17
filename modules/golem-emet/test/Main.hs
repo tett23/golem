@@ -10,6 +10,7 @@ import Data.Text (Text)
 import DiagnosticSplitSpec (diagnosticSplitTests)
 #if !defined(mingw32_HOST_OS)
 import EmbedSpec (embedTests)
+import RecipesSpec (recipesTests)
 #endif
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
@@ -61,7 +62,7 @@ main =
 
 platformEmbedTests :: [TestTree]
 #if !defined(mingw32_HOST_OS)
-platformEmbedTests = [embedTests]
+platformEmbedTests = [embedTests, recipesTests]
 #else
 platformEmbedTests = []
 #endif

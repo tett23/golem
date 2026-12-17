@@ -1,0 +1,3 @@
+@import "recipe.emet"
+
+@figureWithCaption "(10,20)" "図 1: 配置例"
