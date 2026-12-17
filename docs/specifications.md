@@ -14024,6 +14024,7 @@ PDF と pdf-screen では、インライン数式とディスプレイ数式の�
 HTML と EPUB では、インライン数式を `display="inline"` の MathML Core `math` 要素に、ディスプレイ数式を `div.equation` の CSS グリッド（行を `div.equation-row`、`&` で区切った各列を `display="block"` の `math` 要素、番号を `math` の外の `span.equation-number`）に出し、`alttext` に展開後の TeX 文字列を入れる。
 見出しの中の数式は本文の見出しで MathML を出し、EPUB の nav 文書、HTML の目次、`title` 要素には `$` を除いた書き手の原文を書き、EPUB のパッケージ文書では数式を含む内容文書の項目にだけ `properties="mathml"` を付ける。
 プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
+Markdown では、インライン数式を見出しを含めて `$原文$` の形で出し、コードスパンとコードブロックの外の、数式でない `$` は `\$` と書く。
 
 `manifest.toml` の `[syntax] math = true` を設定したプロジェクトでは、`tikz` コードブロックを図版として組む（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0701](adr/0701-carry-tikz-source-in-the-figure-ir.md)）。
 囲みの中には `tikzpicture` の中身だけを書き（`tikz-cd` の図式は全体を `\begin{tikzcd}…\end{tikzcd}` で書く）、`tikzpicture` の引数は囲みの `options` に書く。

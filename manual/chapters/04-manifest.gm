@@ -130,6 +130,7 @@ chapters = [
 出力ごとの数式の扱いは次のとおりです。
 PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
 HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。
+プレーンテキストと Markdown では書き手の原文のまま出し、Markdown ではコードの外の数式でない [code: $] を [code: \$] にします。
 プレーンテキストでは書き手の原文を [code: $…$] のまま出します。
 
 ```toml
