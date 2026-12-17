@@ -84,7 +84,7 @@ flowchart TD
 ### 削除時の性能と動作のリスクと緩和策
 
 通常組版の評価経路を切り替える際は、Phase 2 完了時点で既存の `golem-driver` golden テスト（`BundledGoldenSpec`、`FunctionsSpec`、`BookFiltersSpec`、`SugarFiltersSpec`）および組版性能予算が維持されることを CI で検証する[P1]。
-特に、Haskell 側 `Golem.Emet.Eval` に存在したステップ上限（`stepLimit`）と値の展開サイズ上限（[root ADR 0612](../adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）は、`tett23/emet` 側の予算と fuel の機構、および `Embed.hs` 側のデコード上限の両方で等価に担保する必要がある。
+特に、Haskell 側 `Golem.Emet.Eval` に存在したステップ上限（`stepLimit`）と値の展開サイズ上限（[root ADR 0612](../adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）は、`tett23/emet` 側の予算と fuel の機構と、`Embed.hs` 側のデコード上限の両方で等価に担保する必要がある。
 また、Phase 2 から Phase 3 へ進む間は、`Golem.Emet.Embed` のみが `libemet.a` を呼び、旧処理系との二重実行や出力不一致が起きないよう、`golem-evaluate` の窓口を一本化した上で Phase 4 に進む。
 
 ## 再現と残る問い
