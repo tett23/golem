@@ -88,8 +88,8 @@ tests =
         case map blockBody (docBlocks (erDocument res)) of
           [Paragraph Nothing (MathInline _ "\\R" expr : _)] -> expr @?= MathAtom "\x211D"
           other -> assertFailure ("unexpected blocks: " <> show other)
-        map diagCode (styleMathMacroDiags (FileId 9) (Map.singleton "bad_1" "{x")) @?= [DiagnosticCode "G02816"]
-    , testCase "root ADR 0642, 0701: tikz fence builds FigureTikz with alt, options, caption and checks missing alt" $ do
+        map diagCode (styleMathMacroDiags (FileId 9) (Map.singleton "bad_1" "{x")) @?= [DiagnosticCode "G02816"],
+      testCase "root ADR 0642, 0701: tikz fence builds FigureTikz with alt, options, caption and checks missing alt" $ do
         let okSrc = "@label fig-t1\n```tikz alt=\"線\" options=\"scale=2\" caption=\"図の説明\"\n\\draw (0,0) -- (1,0);\n```\n"
             okRes = evalWith True (FileId 1) okSrc
         erDiagnostics okRes @?= []

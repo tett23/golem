@@ -1,4 +1,4 @@
-{- | Integration tests for TikZ drawings in PDF and HTML/EPUB outputs (root ADR 0642, 0690, 0692, 0701). -}
+-- | Integration tests for TikZ drawings in PDF and HTML/EPUB outputs (root ADR 0642, 0690, 0692, 0701).
 module TikzSpec (tikzTests) where
 
 import Data.ByteString qualified as BS
@@ -19,8 +19,8 @@ tikzTests :: TestTree
 tikzTests =
   testGroup
     "TikZ drawings integration (root ADR 0642, 0690, 0692, 0701)"
-    [ testCase "root ADR 0642 I3, I4, I5, I7: PDF DeviceCMYK, page-local ExtGState opacity, text layer, Figure structure, and [tikz.styles]" $
-        withTikzBook
+    [ testCase "root ADR 0642 I3, I4, I5, I7: PDF DeviceCMYK, page-local ExtGState opacity, text layer, Figure structure, and [tikz.styles]"
+        $ withTikzBook
           [ "[tikz.styles]",
             "mybox = \"draw=red!50, fill={cmyk:cyan,0;magenta,0;yellow,0;black,1}\""
           ]
@@ -42,28 +42,28 @@ tikzTests =
               ]
           )
           $ \dir -> do
-            r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
-            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
-            pdfPath <- findPdf "build/pdf/" (brWritten r)
-            pdfRaw <- BS.readFile pdfPath
-            -- I3, I4: ExtGState ca/CA 0.5 is emitted on page 1 only, with no transparency group
-            assertBool "pdf has ExtGState with /ca 0.5" ("/ca 0.5" `BS.isInfixOf` pdfRaw)
-            assertBool "pdf has ExtGState with /CA 0.5" ("/CA 0.5" `BS.isInfixOf` pdfRaw)
-            assertBool "pdf has no transparency group" (not ("/Type /Group" `BS.isInfixOf` pdfRaw))
-            streams <- pageContents pdfRaw
-            let gsStreams = filter ("/GsAlpha5000 gs" `BS.isInfixOf`) streams
-                joined = BS.concat streams
-            assertBool ("expected at least 2 pages, got " <> show (length streams)) (length streams >= 2)
-            assertBool ("expected exactly 1 page with GsAlpha5000 gs, got " <> show (length gsStreams)) (length gsStreams == 1)
-            -- I7: DeviceCMYK (0 0 0 1 k for black-only fill)
-            assertBool "black fill uses 0 0 0 1 k" ("0 0 0 1 k" `BS.isInfixOf` joined)
-            -- I5: text layer contains glyphs (Tj) for node text
-            assertBool "node text drawn as PDF glyphs" (" Tj" `BS.isInfixOf` joined)
-            -- Figure structure without Formula for TikZ math nodes
-            length (occurrences "/S /Figure" pdfRaw) @?= 2
-            length (occurrences "/S /Formula" pdfRaw) @?= 0,
-      testCase "root ADR 0642 I6, ADR 0701 I4: HTML SVG output deduplicates identical figures and outlines glyphs" $
-        withTikzBook
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+          pdfPath <- findPdf "build/pdf/" (brWritten r)
+          pdfRaw <- BS.readFile pdfPath
+          -- I3, I4: ExtGState ca/CA 0.5 is emitted on page 1 only, with no transparency group
+          assertBool "pdf has ExtGState with /ca 0.5" ("/ca 0.5" `BS.isInfixOf` pdfRaw)
+          assertBool "pdf has ExtGState with /CA 0.5" ("/CA 0.5" `BS.isInfixOf` pdfRaw)
+          assertBool "pdf has no transparency group" (not ("/Type /Group" `BS.isInfixOf` pdfRaw))
+          streams <- pageContents pdfRaw
+          let gsStreams = filter ("/GsAlpha5000 gs" `BS.isInfixOf`) streams
+              joined = BS.concat streams
+          assertBool ("expected at least 2 pages, got " <> show (length streams)) (length streams >= 2)
+          assertBool ("expected exactly 1 page with GsAlpha5000 gs, got " <> show (length gsStreams)) (length gsStreams == 1)
+          -- I7: DeviceCMYK (0 0 0 1 k for black-only fill)
+          assertBool "black fill uses 0 0 0 1 k" ("0 0 0 1 k" `BS.isInfixOf` joined)
+          -- I5: text layer contains glyphs (Tj) for node text
+          assertBool "node text drawn as PDF glyphs" (" Tj" `BS.isInfixOf` joined)
+          -- Figure structure without Formula for TikZ math nodes
+          length (occurrences "/S /Figure" pdfRaw) @?= 2
+          length (occurrences "/S /Formula" pdfRaw) @?= 0,
+      testCase "root ADR 0642 I6, ADR 0701 I4: HTML SVG output deduplicates identical figures and outlines glyphs"
+        $ withTikzBook
           []
           ( T.unlines
               [ "# 第一章",
@@ -82,22 +82,22 @@ tikzTests =
               ]
           )
           $ \dir -> do
-            r <- build (defaultOptions dir) {optTargets = Just [TargetHtml], optFonts = realProvider}
-            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
-            svgDir <- pure (dir </> "build/html/images/golem-tikz")
-            svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory svgDir
-            length svgs @?= 2
-            contents <- mapM (\f -> TE.decodeUtf8 <$> BS.readFile (svgDir </> f)) svgs
-            let lineSvgs = [c | c <- contents, "<desc>線1</desc>" `T.isInfixOf` c]
-            case lineSvgs of
-              [s] -> length (T.breakOnAll "<path " s) @?= 1
-              other -> assertFailure ("expected 1 line svg, got " <> show (length other))
-            let mathSvgs = [c | c <- contents, "<desc>数式ノード</desc>" `T.isInfixOf` c]
-            case mathSvgs of
-              [s] -> assertBool "math node outlined as <path>" ("<path " `T.isInfixOf` s)
-              other -> assertFailure ("expected 1 math svg, got " <> show (length other)),
-      testCase "root ADR 0690, 0692: tikzcd double lines and named endpoints build in PDF and HTML" $
-        withTikzBook
+          r <- build (defaultOptions dir) {optTargets = Just [TargetHtml], optFonts = realProvider}
+          [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+          svgDir <- pure (dir </> "build/html/images/golem-tikz")
+          svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory svgDir
+          length svgs @?= 2
+          contents <- mapM (\f -> TE.decodeUtf8 <$> BS.readFile (svgDir </> f)) svgs
+          let lineSvgs = [c | c <- contents, "<desc>線1</desc>" `T.isInfixOf` c]
+          case lineSvgs of
+            [s] -> length (T.breakOnAll "<path " s) @?= 1
+            other -> assertFailure ("expected 1 line svg, got " <> show (length other))
+          let mathSvgs = [c | c <- contents, "<desc>数式ノード</desc>" `T.isInfixOf` c]
+          case mathSvgs of
+            [s] -> assertBool "math node outlined as <path>" ("<path " `T.isInfixOf` s)
+            other -> assertFailure ("expected 1 math svg, got " <> show (length other)),
+      testCase "root ADR 0690, 0692: tikzcd double lines and named endpoints build in PDF and HTML"
+        $ withTikzBook
           []
           ( T.unlines
               [ "# 圏論",
@@ -114,13 +114,13 @@ tikzTests =
               ]
           )
           $ \dir -> do
-            r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
-            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
-            _ <- findPdf "build/pdf/" (brWritten r)
-            svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory (dir </> "build/html/images/golem-tikz")
-            length svgs @?= 1,
-      testCase "root ADR 0642: TikZ diagnostics stop output and report exact codes" $
-        withTikzBook
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
+          [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+          _ <- findPdf "build/pdf/" (brWritten r)
+          svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory (dir </> "build/html/images/golem-tikz")
+          length svgs @?= 1,
+      testCase "root ADR 0642: TikZ diagnostics stop output and report exact codes"
+        $ withTikzBook
           []
           ( T.unlines
               [ "# エラー",
@@ -132,12 +132,12 @@ tikzTests =
               ]
           )
           $ \dir -> do
-            r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
-            let codes = [diagCode d | d <- brDiagnostics r, diagSeverity d == Error]
-            assertBool ("expected G08811 in " <> show codes) (DiagnosticCode "G08811" `elem` codes)
-            assertBool ("expected G08815 in " <> show codes) (DiagnosticCode "G08815" `elem` codes)
-            pdfExists <- doesFileExist (dir </> "build/pdf/book.pdf")
-            assertBool "PDF should not be published on error" (not pdfExists)
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
+          let codes = [diagCode d | d <- brDiagnostics r, diagSeverity d == Error]
+          assertBool ("expected G08811 in " <> show codes) (DiagnosticCode "G08811" `elem` codes)
+          assertBool ("expected G08815 in " <> show codes) (DiagnosticCode "G08815" `elem` codes)
+          pdfExists <- doesFileExist (dir </> "build/pdf/book.pdf")
+          assertBool "PDF should not be published on error" (not pdfExists)
     ]
 
 findPdf :: Text -> [FilePath] -> IO FilePath

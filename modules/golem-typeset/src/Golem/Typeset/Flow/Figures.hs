@@ -93,7 +93,6 @@ import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
-import Golem.Typeset.Tikz (isTikzSource)
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
@@ -101,6 +100,7 @@ import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, recolorFigure, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtMinScale)
+import Golem.Typeset.Tikz (isTikzSource)
 import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -1009,10 +1009,10 @@ loadFigures inp = do
     loadOne k@(s, page)
       | isTikzSource s = pure (k, Right (P.SvgFigure (P.Drawing (1, 1) [] [])))
       | otherwise = case Map.lookup s (bookDrawings (piBook inp)) of
-      Just drawing -> pure (k, Right (P.SvgFigure (layoutDrawing drawing)))
-      Nothing -> do
-        bytes <- figureBytes inp s
-        (k,) <$> decode s page bytes
+          Just drawing -> pure (k, Right (P.SvgFigure (layoutDrawing drawing)))
+          Nothing -> do
+            bytes <- figureBytes inp s
+            (k,) <$> decode s page bytes
 
     decode s page bytes =
       if
