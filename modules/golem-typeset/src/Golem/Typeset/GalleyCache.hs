@@ -14,7 +14,6 @@ module Golem.Typeset.GalleyCache
   )
 where
 
-import Prelude hiding (getLine)
 import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (decodeTerm, encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
@@ -43,6 +42,7 @@ import Golem.Typeset.Flow.Types (Composed (..), PartLine (..), TableRefusal (..)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, renameFile)
 import System.FilePath ((</>))
+import Prelude hiding (getLine)
 
 flowMagic :: ByteString
 flowMagic = "GOLEM_GALLEY_FLOW_V1"
@@ -302,10 +302,11 @@ putAdjustOrder = \case
   AdjustStaged sh st -> putWord8 1 >> putList (putList putGlueKind) sh >> putList (putList putGlueKind) st
 
 getAdjustOrder :: Get AdjustOrder
-getAdjustOrder = getWord8 >>= \case
-  0 -> pure AdjustUniform
-  1 -> AdjustStaged <$> getList (getList getGlueKind) <*> getList (getList getGlueKind)
-  _ -> fail "invalid AdjustOrder"
+getAdjustOrder =
+  getWord8 >>= \case
+    0 -> pure AdjustUniform
+    1 -> AdjustStaged <$> getList (getList getGlueKind) <*> getList (getList getGlueKind)
+    _ -> fail "invalid AdjustOrder"
 
 putGlueKind :: GlueKind -> Put
 putGlueKind = \case
@@ -323,20 +324,21 @@ putGlueKind = \case
   OutlinedOtherSpaceGlue n -> putWord8 11 >> putInt n
 
 getGlueKind :: Get GlueKind
-getGlueKind = getWord8 >>= \case
-  0 -> pure WordSpaceGlue
-  1 -> pure MiddleDotGlue
-  2 -> pure BracketsGlue
-  3 -> pure CommaGlue
-  4 -> pure FullStopGlue
-  5 -> pure ParagraphStartGlue
-  6 -> pure JapaneseWesternGlue
-  7 -> pure BetweenCharactersGlue
-  8 -> pure OtherGlue
-  9 -> pure FillGlue
-  10 -> OutlinedWordSpaceGlue <$> getInt
-  11 -> OutlinedOtherSpaceGlue <$> getInt
-  _ -> fail "invalid GlueKind"
+getGlueKind =
+  getWord8 >>= \case
+    0 -> pure WordSpaceGlue
+    1 -> pure MiddleDotGlue
+    2 -> pure BracketsGlue
+    3 -> pure CommaGlue
+    4 -> pure FullStopGlue
+    5 -> pure ParagraphStartGlue
+    6 -> pure JapaneseWesternGlue
+    7 -> pure BetweenCharactersGlue
+    8 -> pure OtherGlue
+    9 -> pure FillGlue
+    10 -> OutlinedWordSpaceGlue <$> getInt
+    11 -> OutlinedOtherSpaceGlue <$> getInt
+    _ -> fail "invalid GlueKind"
 
 putHyphen :: Hyphen -> Put
 putHyphen = \case
@@ -347,13 +349,14 @@ putHyphen = \case
   SoftHyphen sp -> putWord8 4 >> putSp sp
 
 getHyphen :: Get Hyphen
-getHyphen = getWord8 >>= \case
-  0 -> pure NoHyphen
-  1 -> PatternHyphen <$> getSp
-  2 -> pure ExplicitHyphen
-  3 -> WrapMark <$> getText
-  4 -> SoftHyphen <$> getSp
-  _ -> fail "invalid Hyphen"
+getHyphen =
+  getWord8 >>= \case
+    0 -> pure NoHyphen
+    1 -> PatternHyphen <$> getSp
+    2 -> pure ExplicitHyphen
+    3 -> WrapMark <$> getText
+    4 -> SoftHyphen <$> getSp
+    _ -> fail "invalid Hyphen"
 
 putItem :: Item -> Put
 putItem = \case
@@ -362,11 +365,12 @@ putItem = \case
   Penalty w p h -> putWord8 2 >> putSp w >> putInt p >> putHyphen h
 
 getItem :: Get Item
-getItem = getWord8 >>= \case
-  0 -> Box <$> getSp <*> getBoxContent
-  1 -> Glue <$> getSp <*> getSp <*> getSp <*> getGlueKind <*> getSp
-  2 -> Penalty <$> getSp <*> getInt <*> getHyphen
-  _ -> fail "invalid Item"
+getItem =
+  getWord8 >>= \case
+    0 -> Box <$> getSp <*> getBoxContent
+    1 -> Glue <$> getSp <*> getSp <*> getSp <*> getGlueKind <*> getSp
+    2 -> Penalty <$> getSp <*> getInt <*> getHyphen
+    _ -> fail "invalid Item"
 
 putBoxContent :: BoxContent -> Put
 putBoxContent c = do
@@ -427,10 +431,11 @@ putMarkNumber = \case
   CiteNoteMarkNumber c n cl b m -> putWord8 1 >> putNoteChannel c >> putInt n >> putBool cl >> putBool b >> putMaybe putText m
 
 getMarkNumber :: Get MarkNumber
-getMarkNumber = getWord8 >>= \case
-  0 -> MarkNumber <$> getNoteChannel <*> getInt <*> getBool <*> getBool
-  1 -> CiteNoteMarkNumber <$> getNoteChannel <*> getInt <*> getBool <*> getBool <*> getMaybe getText
-  _ -> fail "invalid MarkNumber"
+getMarkNumber =
+  getWord8 >>= \case
+    0 -> MarkNumber <$> getNoteChannel <*> getInt <*> getBool <*> getBool
+    1 -> CiteNoteMarkNumber <$> getNoteChannel <*> getInt <*> getBool <*> getBool <*> getMaybe getText
+    _ -> fail "invalid MarkNumber"
 
 putNoteChannel :: NoteChannel -> Put
 putNoteChannel = \case
@@ -457,14 +462,15 @@ putSizeSource = \case
   SourceHiddenFolio -> putWord8 5
 
 getSizeSource :: Get SizeSource
-getSizeSource = getWord8 >>= \case
-  0 -> SourceParagraphStyle <$> getText
-  1 -> SourceCharacterStyle <$> getText
-  2 -> SourceHeading <$> getInt
-  3 -> pure SourceNoteMark
-  4 -> pure SourceGrid
-  5 -> pure SourceHiddenFolio
-  _ -> fail "invalid SizeSource"
+getSizeSource =
+  getWord8 >>= \case
+    0 -> SourceParagraphStyle <$> getText
+    1 -> SourceCharacterStyle <$> getText
+    2 -> SourceHeading <$> getInt
+    3 -> pure SourceNoteMark
+    4 -> pure SourceGrid
+    5 -> pure SourceHiddenFolio
+    _ -> fail "invalid SizeSource"
 
 putLook :: Look -> Put
 putLook l = do
@@ -582,11 +588,12 @@ putInlineGlyph = \case
   ShortKagiRequest sp -> putWord8 2 >> putSrcSpan sp
 
 getInlineGlyph :: Get InlineGlyph
-getInlineGlyph = getWord8 >>= \case
-  0 -> VariationRequest <$> getSrcSpan <*> getChar' <*> getChar'
-  1 -> CidRequest <$> getPair getSrcSpan getInt <*> getPair getSrcSpan getText <*> getPair getSrcSpan getText
-  2 -> ShortKagiRequest <$> getSrcSpan
-  _ -> fail "invalid InlineGlyph"
+getInlineGlyph =
+  getWord8 >>= \case
+    0 -> VariationRequest <$> getSrcSpan <*> getChar' <*> getChar'
+    1 -> CidRequest <$> getPair getSrcSpan getInt <*> getPair getSrcSpan getText <*> getPair getSrcSpan getText
+    2 -> ShortKagiRequest <$> getSrcSpan
+    _ -> fail "invalid InlineGlyph"
 
 putDecoration :: Decoration -> Put
 putDecoration (Decoration w o s c sz sh l) = putSp w >> putSp o >> putRuleStyle s >> putMaybe putText c >> putSp sz >> putSp sh >> putBool l
@@ -604,14 +611,15 @@ putRuleStyle = \case
   RuleWavy -> putWord8 5
 
 getRuleStyle :: Get RuleStyle
-getRuleStyle = getWord8 >>= \case
-  0 -> pure RuleSolid
-  1 -> RuleMulti <$> getList getInt
-  2 -> RuleDashed <$> getSp <*> getSp
-  3 -> RuleDotted <$> getSp
-  4 -> RuleJapaneseDots <$> getSp
-  5 -> pure RuleWavy
-  _ -> fail "invalid RuleStyle"
+getRuleStyle =
+  getWord8 >>= \case
+    0 -> pure RuleSolid
+    1 -> RuleMulti <$> getList getInt
+    2 -> RuleDashed <$> getSp <*> getSp
+    3 -> RuleDotted <$> getSp
+    4 -> RuleJapaneseDots <$> getSp
+    5 -> pure RuleWavy
+    _ -> fail "invalid RuleStyle"
 
 putLinkTarget :: LinkTarget -> Put
 putLinkTarget = \case
@@ -631,14 +639,15 @@ putLinkDest = \case
   DestBibEntry sp t -> putWord8 5 >> putSrcSpan sp >> putText t
 
 getLinkDest :: Get LinkDest
-getLinkDest = getWord8 >>= \case
-  0 -> DestLabel <$> getText
-  1 -> DestHeading <$> getSrcSpan
-  2 -> DestNote <$> getNoteId
-  3 -> DestNoteMark <$> getNoteId
-  4 -> DestIndexMark <$> getSrcSpan
-  5 -> DestBibEntry <$> getSrcSpan <*> getText
-  _ -> fail "invalid LinkDest"
+getLinkDest =
+  getWord8 >>= \case
+    0 -> DestLabel <$> getText
+    1 -> DestHeading <$> getSrcSpan
+    2 -> DestNote <$> getNoteId
+    3 -> DestNoteMark <$> getNoteId
+    4 -> DestIndexMark <$> getSrcSpan
+    5 -> DestBibEntry <$> getSrcSpan <*> getText
+    _ -> fail "invalid LinkDest"
 
 putRubyOptions :: RubyOptions -> Put
 putRubyOptions (RubyOptions s oh sz al rk ok) = do
@@ -678,12 +687,13 @@ putAnchor = \case
   AnchorIndex i sp ie -> putWord8 3 >> putInt i >> putSrcSpan sp >> putIndexEntry ie
 
 getAnchor :: Get Anchor
-getAnchor = getWord8 >>= \case
-  0 -> AnchorNote <$> getInt <*> getInt <*> getSrcSpan <*> getList getInlines
-  1 -> AnchorSidenote <$> getInt <*> getInt <*> getSrcSpan <*> getList getInlines
-  2 -> AnchorPageRef <$> getInt <*> getText
-  3 -> AnchorIndex <$> getInt <*> getSrcSpan <*> getIndexEntry
-  _ -> fail "invalid Anchor"
+getAnchor =
+  getWord8 >>= \case
+    0 -> AnchorNote <$> getInt <*> getInt <*> getSrcSpan <*> getList getInlines
+    1 -> AnchorSidenote <$> getInt <*> getInt <*> getSrcSpan <*> getList getInlines
+    2 -> AnchorPageRef <$> getInt <*> getText
+    3 -> AnchorIndex <$> getInt <*> getSrcSpan <*> getIndexEntry
+    _ -> fail "invalid Anchor"
 
 putIndexEntry :: IndexEntry -> Put
 putIndexEntry (IndexEntry ts rs k) = putList putText ts >> putList putText rs >> putIndexKind k
@@ -699,12 +709,13 @@ putIndexKind = \case
   IndexSee sk ts -> putWord8 3 >> putEnum' sk >> putList putText ts
 
 getIndexKind :: Get IndexKind
-getIndexKind = getWord8 >>= \case
-  0 -> pure IndexPoint
-  1 -> pure IndexRangeBegin
-  2 -> pure IndexRangeEnd
-  3 -> IndexSee <$> getEnum' <*> getList getText
-  _ -> fail "invalid IndexKind"
+getIndexKind =
+  getWord8 >>= \case
+    0 -> pure IndexPoint
+    1 -> pure IndexRangeBegin
+    2 -> pure IndexRangeEnd
+    3 -> IndexSee <$> getEnum' <*> getList getText
+    _ -> fail "invalid IndexKind"
 
 putTableResult :: TableResult -> Put
 putTableResult = \case
@@ -714,10 +725,11 @@ putTableResult = \case
     putCellExtras (ns, sns, mks) = putList (putPair putNoteId (putList putLine)) ns >> putList (putPair putSrcSpan (putList putPartLine)) sns >> putList putSrcSpan mks
 
 getTableResult :: Get TableResult
-getTableResult = getWord8 >>= \case
-  0 -> Left <$> getTableRefusal
-  1 -> Right <$> ((,) <$> getSetTable <*> getList (getList (getList getCellExtras)))
-  _ -> fail "invalid TableResult"
+getTableResult =
+  getWord8 >>= \case
+    0 -> Left <$> getTableRefusal
+    1 -> Right <$> ((,) <$> getSetTable <*> getList (getList (getList getCellExtras)))
+    _ -> fail "invalid TableResult"
   where
     getCellExtras = (,,) <$> getList (getPair getNoteId (getList getLine)) <*> getList (getPair getSrcSpan (getList getPartLine)) <*> getList getSrcSpan
 
@@ -737,12 +749,13 @@ putTableError = \case
   RegionTooNarrow m i -> putWord8 3 >> putMaybe putInt m >> putInt i
 
 getTableError :: Get TableError
-getTableError = getWord8 >>= \case
-  0 -> ColumnsTooWide <$> getSp <*> getSp
-  1 -> WidthsTooWide <$> getSp <*> getSp
-  2 -> ColumnTooNarrow <$> getInt <*> getSp <*> getSp
-  3 -> RegionTooNarrow <$> getMaybe getInt <*> getInt
-  _ -> fail "invalid TableError"
+getTableError =
+  getWord8 >>= \case
+    0 -> ColumnsTooWide <$> getSp <*> getSp
+    1 -> WidthsTooWide <$> getSp <*> getSp
+    2 -> ColumnTooNarrow <$> getInt <*> getSp <*> getSp
+    3 -> RegionTooNarrow <$> getMaybe getInt <*> getInt
+    _ -> fail "invalid TableError"
 
 putSetTable :: SetTable -> Put
 putSetTable (SetTable ws w hdr rows hl rls sps) = do

@@ -13,6 +13,7 @@ module Golem.Layout.Paginate.Cache
     paginatePhysicalOptCached,
     encodePhysicalCache,
     decodePhysicalCache,
+
     -- * Serialization helpers reused by golem-typeset
     putText,
     getText,
@@ -61,8 +62,8 @@ import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (PageBreakGreedy))
-import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..), SourceNode (..), SrcSpan (..))
 import Golem.Syntax.Sha256 (sha256)
+import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..), SourceNode (..), SrcSpan (..))
 
 cacheMagic :: ByteString
 cacheMagic = "GOLEM_GALLEY_PAGINATE_V1"
@@ -338,11 +339,12 @@ putMade = \case
   Placeless sp -> putWord8 2 >> putSrcSpan sp
 
 getMade :: Get Made
-getMade = getWord8 >>= \case
-  0 -> pure Unmade
-  1 -> Borrowed <$> getSrcSpan
-  2 -> Placeless <$> getSrcSpan
-  _ -> fail "invalid Made"
+getMade =
+  getWord8 >>= \case
+    0 -> pure Unmade
+    1 -> Borrowed <$> getSrcSpan
+    2 -> Placeless <$> getSrcSpan
+    _ -> fail "invalid Made"
 
 putSegment :: Segment -> Put
 putSegment (Segment k n sp) = putInt (fromEnum k) >> putInt n >> putSrcSpan sp
@@ -370,12 +372,13 @@ putBreakKind = \case
   BreakColumn -> putWord8 3
 
 getBreakKind :: Get BreakKind
-getBreakKind = getWord8 >>= \case
-  0 -> pure BreakPage
-  1 -> pure BreakRecto
-  2 -> pure BreakVerso
-  3 -> pure BreakColumn
-  _ -> fail "invalid BreakKind"
+getBreakKind =
+  getWord8 >>= \case
+    0 -> pure BreakPage
+    1 -> pure BreakRecto
+    2 -> pure BreakVerso
+    3 -> pure BreakColumn
+    _ -> fail "invalid BreakKind"
 
 putKeepParts :: KeepParts -> Put
 putKeepParts = \case
@@ -384,11 +387,12 @@ putKeepParts = \case
   KeepSpread -> putWord8 2
 
 getKeepParts :: Get KeepParts
-getKeepParts = getWord8 >>= \case
-  0 -> pure KeepColumn
-  1 -> pure KeepPage
-  2 -> pure KeepSpread
-  _ -> fail "invalid KeepParts"
+getKeepParts =
+  getWord8 >>= \case
+    0 -> pure KeepColumn
+    1 -> pure KeepPage
+    2 -> pure KeepSpread
+    _ -> fail "invalid KeepParts"
 
 putRuleGrid :: RuleGrid -> Put
 putRuleGrid (RuleGrid p f) = putSp p >> putSp f
@@ -436,14 +440,15 @@ putSlottedRel baseId = \case
   SCode i c g -> putWord8 5 >> putInt (i - baseId) >> putInt c >> putInt g
 
 getSlotted :: Get Slotted
-getSlotted = getWord8 >>= \case
-  0 -> SLine <$> getInt
-  1 -> SFigure <$> getInt
-  2 -> SWrapped <$> getInt
-  3 -> SPageFigure <$> getInt
-  4 -> SHeading <$> getInt <*> getInt
-  5 -> SCode <$> getInt <*> getInt <*> getInt
-  _ -> fail "invalid Slotted"
+getSlotted =
+  getWord8 >>= \case
+    0 -> SLine <$> getInt
+    1 -> SFigure <$> getInt
+    2 -> SWrapped <$> getInt
+    3 -> SPageFigure <$> getInt
+    4 -> SHeading <$> getInt <*> getInt
+    5 -> SCode <$> getInt <*> getInt <*> getInt
+    _ -> fail "invalid Slotted"
 
 putTableSegRel :: Int -> TableSegment -> Put
 putTableSegRel = putTableSegRelWith putInt
@@ -476,11 +481,12 @@ putAdjustLimit = \case
   AdjustOneLine -> putWord8 2
 
 getAdjustLimit :: Get AdjustLimit
-getAdjustLimit = getWord8 >>= \case
-  0 -> pure AdjustNoRoom
-  1 -> pure AdjustLinesPlaced
-  2 -> pure AdjustOneLine
-  _ -> fail "invalid AdjustLimit"
+getAdjustLimit =
+  getWord8 >>= \case
+    0 -> pure AdjustNoRoom
+    1 -> pure AdjustLinesPlaced
+    2 -> pure AdjustOneLine
+    _ -> fail "invalid AdjustLimit"
 
 putPart :: Part -> Put
 putPart FirstPart = putWord8 0
@@ -507,22 +513,23 @@ putUnmetRel baseId = \case
   ShortPart p i a b -> putWord8 13 >> putPart p >> putInt (i - baseId) >> putInt a >> putInt b
 
 getUnmet :: Get Unmet
-getUnmet = getWord8 >>= \case
-  0 -> SplitBookPart <$> getSrcSpan <*> getText <*> getKeepParts
-  1 -> UnmetNoBreak <$> getSrcSpan
-  2 -> UnmetNeedLines <$> getSrcSpan <*> getInt
-  3 -> UnmetAdjust <$> getSrcSpan <*> getInt <*> getAdjustLimit
-  4 -> DroppedBlank <$> getSrcSpan
-  5 -> TallHeading <$> getInt <*> getInt <*> getInt
-  6 -> TallHeadingExtent <$> getInt <*> getSp <*> getSp
-  7 -> UnmetKeepNext <$> getSrcSpan
-  8 -> UnplaceableFootnote <$> getNoteId <*> getInt
-  9 -> UnplaceablePrefix <$> getSrcSpan <*> getInt
-  10 -> SplitKept <$> getInt
-  11 -> UnplacedBlock <$> getInt
-  12 -> UnkeptTableRows <$> getInt
-  13 -> ShortPart <$> getPart <*> getInt <*> getInt <*> getInt
-  _ -> fail "invalid Unmet"
+getUnmet =
+  getWord8 >>= \case
+    0 -> SplitBookPart <$> getSrcSpan <*> getText <*> getKeepParts
+    1 -> UnmetNoBreak <$> getSrcSpan
+    2 -> UnmetNeedLines <$> getSrcSpan <*> getInt
+    3 -> UnmetAdjust <$> getSrcSpan <*> getInt <*> getAdjustLimit
+    4 -> DroppedBlank <$> getSrcSpan
+    5 -> TallHeading <$> getInt <*> getInt <*> getInt
+    6 -> TallHeadingExtent <$> getInt <*> getSp <*> getSp
+    7 -> UnmetKeepNext <$> getSrcSpan
+    8 -> UnplaceableFootnote <$> getNoteId <*> getInt
+    9 -> UnplaceablePrefix <$> getSrcSpan <*> getInt
+    10 -> SplitKept <$> getInt
+    11 -> UnplacedBlock <$> getInt
+    12 -> UnkeptTableRows <$> getInt
+    13 -> ShortPart <$> getPart <*> getInt <*> getInt <*> getInt
+    _ -> fail "invalid Unmet"
 
 putPending :: Pending -> Put
 putPending = \case
@@ -530,10 +537,11 @@ putPending = \case
   PendingStart so bk -> putWord8 1 >> putStartOf so >> putBreakKind bk
 
 getPending :: Get Pending
-getPending = getWord8 >>= \case
-  0 -> PendingBreak <$> getBreakKind
-  1 -> PendingStart <$> getStartOf <*> getBreakKind
-  _ -> fail "invalid Pending"
+getPending =
+  getWord8 >>= \case
+    0 -> PendingBreak <$> getBreakKind
+    1 -> PendingStart <$> getStartOf <*> getBreakKind
+    _ -> fail "invalid Pending"
 
 putStartOf :: StartOf -> Put
 putStartOf = \case
@@ -541,10 +549,11 @@ putStartOf = \case
   OfParagraph sp -> putWord8 1 >> putSrcSpan sp
 
 getStartOf :: Get StartOf
-getStartOf = getWord8 >>= \case
-  0 -> OfSection <$> getInt
-  1 -> OfParagraph <$> getSrcSpan
-  _ -> fail "invalid StartOf"
+getStartOf =
+  getWord8 >>= \case
+    0 -> OfSection <$> getInt
+    1 -> OfParagraph <$> getSrcSpan
+    _ -> fail "invalid StartOf"
 
 putKeep :: Keep -> Put
 putKeep (Keep f l a) = putInt f >> putInt l >> putBool a

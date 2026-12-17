@@ -86,7 +86,6 @@ import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadF
 import Golem.Evaluate.Plugins (FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
 import Golem.Evaluate.TitleFormats (localTitleFormatDiagnostics, resolveTitleFormats, titleFormatSetDiagnostics, titleFormatStyleDiagnostics, titleFormatsOf)
-import Golem.Syntax.Sha256 (sha256)
 import Golem.Evaluate.Verse (numberVerseDocument)
 import Golem.Length (Sp (..))
 import Golem.Parser (parseAst)
@@ -104,6 +103,7 @@ import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyl
 import Golem.Project.Style.Resolve (paraLineBreaks)
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), MathStyle (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), TheoremStyle (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
+import Golem.Syntax.Sha256 (sha256)
 
 data Evaluated = Evaluated
   { evProject :: !Project,

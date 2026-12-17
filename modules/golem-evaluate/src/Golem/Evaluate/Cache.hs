@@ -373,18 +373,20 @@ putBuiltinChoice :: BuiltinChoice -> Put
 putBuiltinChoice = \case
   KentenChoice k -> putWord8 0 >> putEnumWord8 k
   FontTagChoice ft -> putWord8 1 >> putText (fontTagText ft)
-  FeatureChoice f -> putWord8 2 >> case f of
-    FeatureEnable ft -> putWord8 0 >> putText (fontTagText ft)
-    FeatureDisable ft -> putWord8 1 >> putText (fontTagText ft)
-    FeatureSelect ft n -> putWord8 2 >> putText (fontTagText ft) >> put n
+  FeatureChoice f ->
+    putWord8 2 >> case f of
+      FeatureEnable ft -> putWord8 0 >> putText (fontTagText ft)
+      FeatureDisable ft -> putWord8 1 >> putText (fontTagText ft)
+      FeatureSelect ft n -> putWord8 2 >> putText (fontTagText ft) >> put n
   GradientFillChoice t -> putWord8 3 >> putText t
   BreakKindChoice b -> putWord8 4 >> putWord8 (case b of BreakPage -> 0; BreakRecto -> 1; BreakVerso -> 2; BreakColumn -> 3)
   NumberStyleChoice s -> putWord8 5 >> putWord8 (case s of StyleKanji -> 0; StyleKanjiDigits -> 1; StyleTcy -> 2)
-  IndexRangeChoice k -> putWord8 6 >> case k of
-    IndexPoint -> putWord8 0
-    IndexRangeBegin -> putWord8 1
-    IndexRangeEnd -> putWord8 2
-    IndexSee sk ts -> putWord8 3 >> putEnumWord8 sk >> putList putText ts
+  IndexRangeChoice k ->
+    putWord8 6 >> case k of
+      IndexPoint -> putWord8 0
+      IndexRangeBegin -> putWord8 1
+      IndexRangeEnd -> putWord8 2
+      IndexSee sk ts -> putWord8 3 >> putEnumWord8 sk >> putList putText ts
   TableFormatChoice f -> putWord8 7 >> putWord8 (case f of TableCsv -> 0; TableTsv -> 1)
   FigureCaptionPositionChoice p -> putWord8 8 >> putWord8 (case p of FigCaptionAbove -> 0; FigCaptionBelow -> 1; FigCaptionSide -> 2)
   FigureCaptionAlignChoice a -> putWord8 9 >> putWord8 (case a of FigCaptionStart -> 0; FigCaptionCenter -> 1; FigCaptionEnd -> 2)
@@ -400,20 +402,25 @@ getBuiltinChoice =
         Nothing -> fail "bad FontTag"
     2 -> do
       let getFT = getText >>= maybe (fail "bad FontTag") pure . makeFontTag
-      FeatureChoice <$> (getWord8 >>= \case
-        0 -> FeatureEnable <$> getFT
-        1 -> FeatureDisable <$> getFT
-        2 -> FeatureSelect <$> getFT <*> get
-        _ -> fail "bad OpenTypeFeature")
+      FeatureChoice
+        <$> ( getWord8 >>= \case
+                0 -> FeatureEnable <$> getFT
+                1 -> FeatureDisable <$> getFT
+                2 -> FeatureSelect <$> getFT <*> get
+                _ -> fail "bad OpenTypeFeature"
+            )
     3 -> GradientFillChoice <$> getText
     4 -> BreakKindChoice <$> (getWord8 >>= \case 0 -> pure BreakPage; 1 -> pure BreakRecto; 2 -> pure BreakVerso; 3 -> pure BreakColumn; _ -> fail "bad BreakKind")
     5 -> NumberStyleChoice <$> (getWord8 >>= \case 0 -> pure StyleKanji; 1 -> pure StyleKanjiDigits; 2 -> pure StyleTcy; _ -> fail "bad NumberStyle")
-    6 -> IndexRangeChoice <$> (getWord8 >>= \case
-      0 -> pure IndexPoint
-      1 -> pure IndexRangeBegin
-      2 -> pure IndexRangeEnd
-      3 -> IndexSee <$> getEnumWord8 <*> getList getText
-      _ -> fail "bad IndexKind")
+    6 ->
+      IndexRangeChoice
+        <$> ( getWord8 >>= \case
+                0 -> pure IndexPoint
+                1 -> pure IndexRangeBegin
+                2 -> pure IndexRangeEnd
+                3 -> IndexSee <$> getEnumWord8 <*> getList getText
+                _ -> fail "bad IndexKind"
+            )
     7 -> TableFormatChoice <$> (getWord8 >>= \case 0 -> pure TableCsv; 1 -> pure TableTsv; _ -> fail "bad TableFormat")
     8 -> FigureCaptionPositionChoice <$> (getWord8 >>= \case 0 -> pure FigCaptionAbove; 1 -> pure FigCaptionBelow; 2 -> pure FigCaptionSide; _ -> fail "bad FigCapPos")
     9 -> FigureCaptionAlignChoice <$> (getWord8 >>= \case 0 -> pure FigCaptionStart; 1 -> pure FigCaptionCenter; 2 -> pure FigCaptionEnd; _ -> fail "bad FigCapAlign")
