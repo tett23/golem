@@ -1,6 +1,6 @@
 # ADR 0730: tett23/emet の固定版更新と公開関数種別および名前付き引数の規約を定める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

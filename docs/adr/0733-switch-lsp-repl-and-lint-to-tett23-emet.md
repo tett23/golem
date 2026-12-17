@@ -1,6 +1,6 @@
 # ADR 0733: golem-lsp、REPL、および Lint を tett23/emet の API へ切り替える
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
