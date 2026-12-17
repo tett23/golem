@@ -1,6 +1,6 @@
 # ADR 0656: 見開きの左右のページの行の数の差と、見開きの単位の図版の距離を、改ページのコストに入れる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

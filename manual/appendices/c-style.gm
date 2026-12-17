@@ -449,6 +449,8 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: page-breaking] | [code: "optimal"] | 改ページの選び方です。[code: "optimal"] は区間ごとに動的計画法で選び、[code: "greedy"] は先頭から順に詰めます。 |
 | [code: page-shortfall] | [code: 2] | 一つのページを満ちる位置より何行まで早く閉じてよいかを 0 以上の整数で指定します。[code: 0] にすると先頭から順に詰めます。 |
 | [code: figure-distance-weight] | [code: 10] | 送った図版の距離のコストの重みを 0 以上の整数で指定します。 |
+| [code: balance-spreads] | [code: true] | 見開きの左右の行数の差と見開き単位の図版距離をコストに入れるかを決めます。[code: false] にするとページ単位で測ります。 |
+| [code: spread-mismatch-weight] | [code: 4] | 見開きの左右のページの本文の行数の差のコストの重みを 0 以上の整数で指定します。 |
 | [code: hyphenation-exceptions] | なし | 本の欧文の語の分け方（分綴の例外）です。[code: \[composition.hyphenation-exceptions\]] の表に、[code: en = \["ta-ble", "pro-ject"\]] のように言語のタグごとに語の配列を書きます。語の分けてよい位置に [code: -] を書き、[code: -] のない語は分けません。 |
 
 [code: hyphenation-exceptions] の語と言語のタグの誤りは、原稿の [code: @hyphenation-exceptions] と同じエラー（G03126 から G03130）になります。

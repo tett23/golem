@@ -1454,6 +1454,17 @@ tests =
         codes (parseStyle (FileId 0) "[composition]\npage-shortfall = -1\n") @?= ["G02103"]
         codes (parseStyle (FileId 0) "[composition]\nfigure-distance-weight = \"10\"\n") @?= ["G03142"]
         codes (parseStyle (FileId 0) "[composition]\nfigure-distance-weight = -1\n") @?= ["G02103"],
+      testCase "root ADR 0656: balance-spreads and spread-mismatch-weight are read, defaulted, and validated" $ do
+        let composition = fmap stComposition . parseStyle (FileId 0)
+        fmap compBalanceSpreads (composition "") @?= Right True
+        fmap compBalanceSpreads (composition "[composition]\nbalance-spreads = true\n") @?= Right True
+        fmap compBalanceSpreads (composition "[composition]\nbalance-spreads = false\n") @?= Right False
+        fmap compSpreadMismatchWeight (composition "") @?= Right 4
+        fmap compSpreadMismatchWeight (composition "[composition]\nspread-mismatch-weight = 0\n") @?= Right 0
+        fmap compSpreadMismatchWeight (composition "[composition]\nspread-mismatch-weight = 8\n") @?= Right 8
+        codes (parseStyle (FileId 0) "[composition]\nbalance-spreads = \"yes\"\n") @?= ["G03142"]
+        codes (parseStyle (FileId 0) "[composition]\nspread-mismatch-weight = \"4\"\n") @?= ["G03142"]
+        codes (parseStyle (FileId 0) "[composition]\nspread-mismatch-weight = -1\n") @?= ["G02103"],
       testCase "[notes] numbering (golem-driver ADR 0018)" $ do
         fmap stNotesNumbering (parseStyle (FileId 0) "") @?= Right NumberPerChapter
         fmap stNotesNumbering (parseStyle (FileId 0) "[notes]\nplacement = \"page-foot\"\n") @?= Right NumberPerChapter

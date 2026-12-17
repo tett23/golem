@@ -1390,7 +1390,15 @@ data Composition = Composition
     -} compPageShortfall :: !Int,
     {- | [composition] figure-distance-weight: weight of squared page
     distance of deferred figures (root ADR 0655); the default is 10
-    -} compFigureDistanceWeight :: !Int
+    -} compFigureDistanceWeight :: !Int,
+    {- | [composition] balance-spreads: include spread mismatch and
+    spread-based figure distance in page-breaking cost (root ADR 0656);
+    the default is True
+    -} compBalanceSpreads :: !Bool,
+    {- | [composition] spread-mismatch-weight: weight of squared
+    left-right line-count difference per spread (root ADR 0656);
+    the default is 4
+    -} compSpreadMismatchWeight :: !Int
   }
   deriving stock (Eq, Show)
 
@@ -2555,7 +2563,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False True PageBreakOptimal 2 10
+defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False True PageBreakOptimal 2 10 True 4
 
 defaultStyle :: Style
 defaultStyle =
@@ -3352,6 +3360,8 @@ instance FromValue Composition where
     pb <- enumKey "page-breaking" pageBreakingValues
     ps <- optKeyOf "page-shortfall" naturalIntOf
     fdw <- optKeyOf "figure-distance-weight" naturalIntOf
+    bs <- optKey "balance-spreads"
+    smw <- optKeyOf "spread-mismatch-weight" naturalIntOf
     let d = defaultComposition
     pure
       Composition
@@ -3374,7 +3384,9 @@ instance FromValue Composition where
           compBalanceColumns = fromMaybe (compBalanceColumns d) bc,
           compPageBreaking = case pb of Just "greedy" -> PageBreakGreedy; _ -> compPageBreaking d,
           compPageShortfall = maybe (compPageShortfall d) fromIntegral ps,
-          compFigureDistanceWeight = maybe (compFigureDistanceWeight d) fromIntegral fdw
+          compFigureDistanceWeight = maybe (compFigureDistanceWeight d) fromIntegral fdw,
+          compBalanceSpreads = fromMaybe (compBalanceSpreads d) bs,
+          compSpreadMismatchWeight = maybe (compSpreadMismatchWeight d) fromIntegral smw
         }
 
 instance FromValue SidenoteStyle where

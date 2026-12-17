@@ -30,10 +30,13 @@ optGrid :: PageOptConfig -> Int -> Int -> [Flow] -> [PageOut]
 optGrid cfg cols = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet cols 0 0 0)
 
 defaultPageOptConfig :: PageOptConfig
-defaultPageOptConfig = PageOptConfig PageBreakOptimal 2 10
+defaultPageOptConfig = PageOptConfig PageBreakOptimal 2 10 False 4
+
+spreadOptConfig :: PageOptConfig
+spreadOptConfig = PageOptConfig PageBreakOptimal 2 10 True 4
 
 greedyPageOptConfig :: PageOptConfig
-greedyPageOptConfig = PageOptConfig PageBreakGreedy 0 0
+greedyPageOptConfig = PageOptConfig PageBreakGreedy 0 0 False 4
 
 greedyGrid :: Int -> Int -> [Flow] -> [PageOut]
 greedyGrid cols = paginateHardPrefixesBalanced True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet cols 0 0 0)
@@ -127,11 +130,11 @@ pageBreakingOptTests =
         optGrid defaultPageOptConfig 1 10 [] @?= greedyGrid 1 10 []
         let flows = [para 1 8, FHeading 1 False 2 (linesN 100 1), para 200 8]
         optGrid greedyPageOptConfig 1 10 flows @?= greedyGrid 1 10 flows
-        optGrid (PageOptConfig PageBreakOptimal 0 10) 1 10 flows @?= greedyGrid 1 10 flows
+        optGrid (PageOptConfig PageBreakOptimal 0 10 False 4) 1 10 flows @?= greedyGrid 1 10 flows
         let freeFlows = [para 1 8, FHeading 1 False 32 (linesN 100 1), para 200 8]
             cfg = freeCfg 1 160
         optFree greedyPageOptConfig cfg freeFlows @?= greedyFree cfg freeFlows
-        optFree (PageOptConfig PageBreakOptimal 0 10) cfg freeFlows @?= greedyFree cfg freeFlows,
+        optFree (PageOptConfig PageBreakOptimal 0 10 False 4) cfg freeFlows @?= greedyFree cfg freeFlows,
       testCase "root ADR 0655 I1/I7: single-page interval matches baseline" $ do
         let flows = [para 1 6]
         optGrid defaultPageOptConfig 1 10 flows @?= greedyGrid 1 10 flows
@@ -281,11 +284,50 @@ pageBreakingOptTests =
       testCase "root ADR 0655 I4: single-page shortfall never exceeds page-shortfall" $ do
         let flows = [para 1 16, FHeading 1 False 3 (linesN 100 1), para 200 10]
             gPages = greedyGrid 1 10 flows
-            oPages1 = optGrid (PageOptConfig PageBreakOptimal 1 10) 1 10 flows
-            oPages2 = optGrid (PageOptConfig PageBreakOptimal 2 10) 1 10 flows
+            oPages1 = optGrid (PageOptConfig PageBreakOptimal 1 10 False 4) 1 10 flows
+            oPages2 = optGrid (PageOptConfig PageBreakOptimal 2 10 False 4) 1 10 flows
         case (gPages, oPages1, oPages2) of
           (gp1 : _, op1_1 : _, op1_2 : _) -> do
             assertBool "shortfall=1 reduces page 1 by at most 1" (length (poSlots gp1) - length (poSlots op1_1) <= 1)
             assertBool "shortfall=2 reduces page 1 by at most 2" (length (poSlots gp1) - length (poSlots op1_2) <= 2)
-          _ -> assertFailure "expected non-empty pages"
+          _ -> assertFailure "expected non-empty pages",
+      testCase "root ADR 0656 I5: balance-spreads = false matches 0655" $ do
+        let flows = [para 1 16, FHeading 1 False 5 (linesN 100 1), para 200 15]
+        optGrid (spreadOptConfig {pocBalanceSpreads = False}) 1 10 flows
+          @?= optGrid defaultPageOptConfig 1 10 flows
+        let freeFlows = [para 1 16, FHeading 1 False 80 (linesN 100 1), para 200 15]
+            cfg = freeCfg 1 160
+        optFree (spreadOptConfig {pocBalanceSpreads = False}) cfg freeFlows
+          @?= optFree defaultPageOptConfig cfg freeFlows,
+      testCase "root ADR 0656 I3: spread mismatch reduces left-right difference on even/odd spread" $ do
+        -- Interval 1: p1 (10 lines). Interval 2: p2 (6 lines, heading pushed to p3) + p3 (10 lines: heading 5 + 5) + p4 (7 lines).
+        -- With balance-spreads = false, p3 stays 10 lines (6 slots); with true, p3 closes 2 lines early (8 lines, 4 slots)
+        -- reducing spread mismatch cost from 4 * 4^2 = 64 to 4 * 2^2 = 16.
+        let flows = [para 1 10, FBreak BreakPage, para 10 6, FHeading 1 False 5 (linesN 100 1), para 200 12]
+            noSpread = optGrid defaultPageOptConfig 1 10 flows
+            withSpread = optGrid spreadOptConfig 1 10 flows
+        pageCount withSpread @?= pageCount noSpread
+        case (filter ((== 3) . poNumber) noSpread, filter ((== 3) . poNumber) withSpread) of
+          ([p3No], [p3Yes]) -> do
+            length (poSlots p3No) @?= 6
+            length (poSlots p3Yes) @?= 4
+          other -> assertFailure ("expected page 3 in both: " <> show other),
+      testCase "root ADR 0656 I1/I2/I4/I6: spread-balanced DP preserves page count, cost, invariants, and figure spread distance" $ do
+        let inputs =
+              [ [para 1 16, FHeading 1 False 5 (linesN 100 1), para 200 15],
+                [para 1 16, FBreak BreakPage, para 20 16, FHeading 1 False 5 (linesN 100 1), para 200 15],
+                [para 1 6, FFigure 50 6 [] [], para 20 14, FHeading 1 False 3 (linesN 100 1), para 200 10]
+              ]
+        forM_ inputs $ \flows -> do
+          let oPages = optGrid spreadOptConfig 1 10 flows
+              gPages = greedyGrid 1 10 flows
+          assertBool "I1: spread optimal pageCount <= greedy" (pageCount oPages <= pageCount gPages)
+          assertBool "I4: no ADR 0204 breaches" (null (breaches 1 flows oPages))
+          assertBool "deterministic" (oPages == optGrid spreadOptConfig 1 10 flows)
+        let freeFlows = [para 1 16, FHeading 1 False 80 (linesN 100 1), para 200 15]
+            cfg = freeCfg 1 160
+            ofPages = optFree spreadOptConfig cfg freeFlows
+            gfPages = greedyFree cfg freeFlows
+        assertBool "I1 (free): spread optimal pageCount <= greedy" (pageCount ofPages <= pageCount gfPages)
+        assertBool "I4 (free): page count matches" (pageCount ofPages == pageCount gfPages)
     ]

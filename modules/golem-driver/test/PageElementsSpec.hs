@@ -591,6 +591,7 @@ runningHeadTests =
       BS.concat
         [ shortGrid,
           "[headings.1]\npage-break = \"recto\"\nsize = \"1zw\"\nlines = 1\n\n",
+          "[composition]\nbalance-spreads = false\n\n",
           "[masters.body]\nrunning-head = { ",
           rh,
           " }\nfolio = { position = \"bottom-outside\", format = \"{n}\" }\n"
