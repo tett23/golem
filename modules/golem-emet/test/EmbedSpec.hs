@@ -1,7 +1,7 @@
 module EmbedSpec (embedTests) where
 
 import Control.Exception (bracket)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -289,12 +289,10 @@ embedTests =
         forM_ dirs $ \dir -> do
           let recipePath = recipesRoot </> dir </> "recipe.emet"
           exists <- doesFileExist recipePath
-          if exists
-            then do
-              src <- TIO.readFile recipePath
-              withEntry "recipe.emet" (Map.singleton "recipe.emet" src) $ \entry ->
-                assertBool ("expected exports for " <> dir) (not (null (entryExports entry)))
-            else pure ()
+          when exists $ do
+            src <- TIO.readFile recipePath
+            withEntry "recipe.emet" (Map.singleton "recipe.emet" src) $ \entry ->
+              assertBool ("expected exports for " <> dir) (not (null (entryExports entry)))
     ]
   where
     stripInlineSpan = \case

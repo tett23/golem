@@ -22,7 +22,7 @@ import Data.Either (fromRight, isLeft, lefts, partitionEithers)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -74,7 +74,7 @@ migrateCommand showDiagnostics names check paths = do
         | n == emetRuleName = Right Nothing
         | otherwise = maybe (Left n) (Right . Just) (lookup n [(ruleName r, r) | r <- allRules])
       (unknown, parsed) = partitionEithers (map parseNamed names)
-      named = [r | Just r <- parsed]
+      named = catMaybes parsed
       chosen = if null names then filter ruleByDefault allRules else named
       applyEmet = null names || emetRuleName `elem` names
   mapM_ (\n -> pathError report "--rule" "G03327" ("知らない移行の規則です（golem migrate --list で一覧できます）: " <> n)) unknown
