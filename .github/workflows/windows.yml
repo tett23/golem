@@ -172,9 +172,8 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: sh scripts/fetch-sofel.sh
-      - name: emet C API (Linux; root ADR 0659)
-        if: runner.os == 'Linux'
-        timeout-minutes: 15
+      - name: emet C API (root ADR 0659, root ADR 0730)
+        timeout-minutes: 25
         shell: bash
         run: sh scripts/fetch-emet.sh
       # sofel is built from its pinned source for x86_64-pc-windows-msvc,

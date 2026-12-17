@@ -601,6 +601,11 @@ jobs:
           # a flag of the configuration (docs/adr/0037)
           TASTY_NO_CREATE: "true"
         run: |
+          if [ "$SUITES" = "rest-a" ]; then
+            cabal build -v0 peg-cli:exe:peg-hs
+            PATH="$(dirname "$(cabal list-bin -v0 peg-cli:exe:peg-hs)"):$PATH"
+            export PATH
+          fi
           sh scripts/ci/run-rest-suites.sh "$SUITES"
       - name: Rest tests keep the build plan (root ADR 0481 A3)
         if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c') && !cancelled()

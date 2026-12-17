@@ -63,11 +63,15 @@ DEST=$BASE/$TARGET
 if [ "$PATH_ONLY" = true ]; then printf '%s\n' "$DEST"; exit 0; fi
 ID="$EMET_COMMIT $EMET_SHA $MIMOID_COMMIT $MIMOID_SHA $RUST_VERSION $TARGET private-runtime-v1"
 write_cabal_local() {
+  CABAL_DEST=$DEST
+  if command -v cygpath >/dev/null 2>&1; then
+    CABAL_DEST=$(cygpath -m "$DEST")
+  fi
   for project in $PROJECTS; do
     local_file=$ROOT/$project
-    if ! grep -Fq "extra-lib-dirs: $DEST/lib" "$local_file" 2>/dev/null; then
+    if ! grep -Fq "extra-lib-dirs: $CABAL_DEST/lib" "$local_file" 2>/dev/null; then
       printf '\n-- written by scripts/fetch-emet.sh\npackage golem-emet\n  extra-include-dirs: %s/include\n  extra-lib-dirs: %s/lib\n' \
-        "$DEST" "$DEST" >>"$local_file"
+        "$CABAL_DEST" "$CABAL_DEST" >>"$local_file"
     fi
   done
 }
