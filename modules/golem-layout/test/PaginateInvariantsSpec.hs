@@ -725,7 +725,15 @@ breachesOfBalanced input@(Input c k _) =
 breachesOfOpt :: Input -> [Breach]
 breachesOfOpt input@(Input c k _) =
   let flows = enumFlows (inElements input)
-      lay = paginateHardPrefixesOpt (PageOptConfig PageBreakOptimal 2 10) True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet k 0 0 0) c
+      lay = paginateHardPrefixesOpt (PageOptConfig PageBreakOptimal 2 10 False 4) True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet k 0 0 0) c
+      ps = lay flows
+      once = seen flows ps
+   in breachesIn 1 once <> movedBreaches lay once
+
+breachesOfSpreadOpt :: Input -> [Breach]
+breachesOfSpreadOpt input@(Input c k _) =
+  let flows = enumFlows (inElements input)
+      lay = paginateHardPrefixesOpt (PageOptConfig PageBreakOptimal 2 10 True 4) True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet k 0 0 0) c
       ps = lay flows
       once = seen flows ps
    in breachesIn 1 once <> movedBreaches lay once
@@ -857,6 +865,11 @@ exhaustiveTests =
       case checkAllPar depth (inputsOver [3 .. 5] shortElementsFor) (\input -> [Violation (show (breachOf b)) (breachWhy b) | b <- breachesOfOpt input]) of
         Passed _ -> pure ()
         Failed k input vs -> assertFailure (report ("the smallest optimal input that breaks an invariant has " <> show k <> " elements") input vs),
+    testCase "root ADR 0656 A4: I1 to I8, P1 to P5, P9, P11, W3, and PL1, PL2, PL3, PL7 hold with balance-spreads = true for every input up to GOLEM_ENUM_DEPTH elements" $ do
+      depth <- enumDepth
+      case checkAllPar depth (inputsOver [3 .. 5] shortElementsFor) (\input -> [Violation (show (breachOf b)) (breachWhy b) | b <- breachesOfSpreadOpt input]) of
+        Passed _ -> pure ()
+        Failed k input vs -> assertFailure (report ("the smallest spread-optimal input that breaks an invariant has " <> show k <> " elements") input vs),
     testCase "I1 to I8, P1 to P5, P9 (P9′), P11, W3, and PL1, PL2, PL3, PL7 (docs/adr/0260) hold for every input drawn from the enumeration of docs/adr/0204 one element past GOLEM_ENUM_DEPTH, GOLEM_ENUM_PAGINATION_SAMPLES of them, but the known bugs" $ do
       depth <- enumDepth
       count <- enumSamples

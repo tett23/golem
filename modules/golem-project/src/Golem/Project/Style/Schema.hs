@@ -138,6 +138,8 @@ styleSchema =
           ("page-breaking", enum pageBreakingValues),
           ("page-shortfall", int),
           ("figure-distance-weight", int),
+          ("balance-spreads", bool),
+          ("spread-mismatch-weight", int),
           ("kinsoku-set", kinsokuChoiceNode),
           ("hanging-punctuation", bool),
           ( "ruby",

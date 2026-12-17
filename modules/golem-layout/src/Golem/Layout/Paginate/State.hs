@@ -168,12 +168,14 @@ data St = St
     -- | manuscript page where each waiting figure was first deferred (root ADR 0655)
     sDeferredOrigins :: !(Map Int Int),
     -- | (page, empty body lines) for each non-blank column closed (root ADR 0655)
-    sColumnEmpties :: ![(Int, Int)]
+    sColumnEmpties :: ![(Int, Int)],
+    -- | (page, body lines) for each non-blank column closed (root ADR 0656)
+    sColumnBodyLines :: ![(Int, Int)]
   }
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing Nothing Map.empty Map.empty []
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing Nothing Map.empty Map.empty [] []
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int
@@ -356,7 +358,8 @@ closePage env st =
       st
         { sDone = PageOut (sPage st) (sColumn st) False (sSlots st) (sNotes st) (sLabels st) (sMarks st) (sTables st) (sSet st) (sRules st) (columnLines env st) (sUnmet st) [] (sBoxes st) : sDone st,
           sUnmet = [],
-          sColumnEmpties = (sPage st, max 0 (columnLines env st - sNoteLines st - sUsed st)) : sColumnEmpties st
+          sColumnEmpties = (sPage st, max 0 (columnLines env st - sNoteLines st - sUsed st)) : sColumnEmpties st,
+          sColumnBodyLines = (sPage st, max 0 (sUsed st - csFirstLine (sSet st))) : sColumnBodyLines st
         }
 
 -- | The next column of the page, or column 0 of the next page.

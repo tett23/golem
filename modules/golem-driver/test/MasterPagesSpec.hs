@@ -157,7 +157,7 @@ masterPagesTests =
           eqPitch = TE.encodeUtf8 . T.replace "width = \"120pt\"" "width = \"180pt\"" . T.replace "font-size = \"10pt\"" "font-size = \"15pt\"" . TE.decodeUtf8
       (_, pl10) <- layoutOk (free (masterStyle (tallMaster "145pt"))) ("@master tall\n\n" <> longPara 30) []
       map (length . snd) (pageLineIds pl10) @?= [9, 9, 7]
-      (_, pl9) <- layoutOk (free (masterStyle (tallMaster "144.9999847412109375pt"))) ("@master tall\n\n" <> longPara 30) []
+      (_, pl9) <- layoutOk (free (masterStyle (tallMaster "144.9999847412109375pt") <> "\n[composition]\nbalance-spreads = false\n")) ("@master tall\n\n" <> longPara 30) []
       map (length . snd) (pageLineIds pl9) @?= [8, 8, 7, 2]
       (_, plEq) <- layoutOk (eqPitch (free (masterStyle (tallMaster "150pt")))) ("@master tall\n\n" <> longPara 30) []
       map (length . snd) (pageLineIds plEq) @?= [10, 10, 5]

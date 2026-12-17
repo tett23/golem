@@ -429,6 +429,8 @@ data PageBreaking = PageBreaking
 data PageOptConfig = PageOptConfig
   { pocMode :: !PageBreakingMode,
     pocShortfall :: !Int,
-    pocFigureWeight :: !Int
+    pocFigureWeight :: !Int,
+    pocBalanceSpreads :: !Bool,
+    pocSpreadWeight :: !Int
   }
   deriving stock (Eq, Show)

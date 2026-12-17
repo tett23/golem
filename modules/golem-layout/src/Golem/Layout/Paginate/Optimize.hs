@@ -8,13 +8,16 @@ module Golem.Layout.Paginate.Optimize
     pruneLayer,
     pickWinner,
     solveInterval,
+    spreadIndex,
+    figureDistance,
+    accountSpreadMismatch,
   )
 where
 
 import Data.List (minimumBy, sortOn)
 import Data.Ord (comparing)
 import Golem.Doc.IR (BreakKind (..))
-import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..))
+import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..), PageOptConfig (..))
 
 -- | A state in the dynamic programming search for one interval.
 data DPNode key st out = DPNode
@@ -99,3 +102,39 @@ solveInterval maxStates expand initial = go [] [initial]
             _ -> minimum (map dpPages fin')
           cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, dpPages n < bestPages]
        in go fin' cont'
+
+{- | Spread index of a physical page (root ADR 0656): page 1 is 0, pages
+2-3 are 1, pages 4-5 are 2, and so on.
+-}
+spreadIndex :: Int -> Int
+spreadIndex p = p `div` 2
+
+{- | Distance of a deferred figure from its origin page to its placed page,
+measured in spreads when @balanceSpreads@ is 'True' or in pages otherwise.
+-}
+figureDistance :: Bool -> Int -> Int -> Int
+figureDistance balanceSpreads origP placedP
+  | balanceSpreads = max 0 (spreadIndex placedP - spreadIndex origP)
+  | otherwise = max 0 (placedP - origP)
+
+{- | Account for spread left-right line-count mismatch across newly closed
+pages in ascending page-number order, returning the updated carried left-page
+line count and added cost (root ADR 0656).
+-}
+accountSpreadMismatch ::
+  PageOptConfig ->
+  Bool ->
+  Int ->
+  Maybe (Int, Int) ->
+  [(Int, Int)] ->
+  (Maybe (Int, Int), Int)
+accountSpreadMismatch optCfg finished maxP prevLeft pageBodies
+  | not (pocBalanceSpreads optCfg) = (Nothing, 0)
+  | otherwise = foldl' step (prevLeft, 0) pageBodies
+  where
+    w = pocSpreadWeight optCfg
+    step (leftSt, acc) (pg, linesCnt)
+      | finished && pg == maxP = (Nothing, acc)
+      | even pg = (Just (pg, linesCnt), acc)
+      | Just (lp, lLines) <- leftSt, lp == pg - 1 = let d = lLines - linesCnt in (Nothing, acc + w * d * d)
+      | otherwise = (Nothing, acc)

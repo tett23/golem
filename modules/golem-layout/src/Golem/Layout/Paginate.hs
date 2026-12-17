@@ -186,7 +186,8 @@ paginateHardPrefixesOpt optCfg balance breaking hard avoid held maxLines separat
           goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) =
             let winner = solveGridInterval env optCfg hasMore stAcc ivFlows
                 sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
-             in goIntervals (fst (dpState winner)) sfAcc' moreIvs
+                (stAcc', _, _) = dpState winner
+             in goIntervals stAcc' sfAcc' moreIvs
           (_, shortfalls) = goIntervals (initialState env) Map.empty intervals
        in paginateHardPrefixesBalancedWith shortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
 
@@ -1388,12 +1389,13 @@ data DPKeyGrid = DPKeyGrid
     dpgCapacity :: !Int,
     dpgNextCapacity :: !(Maybe Int),
     dpgAfterPageFigure :: !Bool,
+    dpgLeftSpreadLines :: !(Maybe (Int, Int)),
     dpgRemaining :: !(Maybe ResumeGridKey)
   }
   deriving stock (Eq)
 
-dpKeyGrid :: St -> [ResumeGrid] -> DPKeyGrid
-dpKeyGrid st remItems =
+dpKeyGrid :: Bool -> Maybe (Int, Int) -> St -> [ResumeGrid] -> DPKeyGrid
+dpKeyGrid balSpreads leftSpread st remItems =
   DPKeyGrid
     { dpgPage = sPage st,
       dpgColumn = sColumn st,
@@ -1402,7 +1404,7 @@ dpKeyGrid st remItems =
       dpgSlots = sSlots st,
       dpgNotes = sNotes st,
       dpgDeferred = sDeferred st,
-      dpgDeferredOrigins = sDeferredOrigins st,
+      dpgDeferredOrigins = if balSpreads then Map.map spreadIndex (sDeferredOrigins st) else sDeferredOrigins st,
       dpgPendingNotes = sPendingNotes st,
       dpgBreaks = sBreaks st,
       dpgSet = sSet st,
@@ -1423,24 +1425,26 @@ dpKeyGrid st remItems =
       dpgCapacity = sCapacity st,
       dpgNextCapacity = sNextCapacity st,
       dpgAfterPageFigure = afterPageFigure st,
+      dpgLeftSpreadLines = if balSpreads then leftSpread else Nothing,
       dpgRemaining = resumeGridKey remItems
     }
 
-solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid]) PageOut
+solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid], Maybe (Int, Int)) PageOut
 solveGridInterval env optCfg hasMore initSt ivFlows =
   let initItems = map RFlow ivFlows
-      initNode = DPNode (dpKeyGrid initSt initItems) (initSt, initItems) 0 0 [] [] True []
+      initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
    in solveInterval 64 expand initNode
   where
     shortfall = pocShortfall optCfg
     figWeight = pocFigureWeight optCfg
+    balSpreads = pocBalanceSpreads optCfg
     expand node =
-      let (st0, rem0) = dpState node
+      let (st0, rem0, leftSpread0) = dpState node
           p = sPage st0
           prevHead = take 1 (sDone st0)
           prevCount = length prevHead
           runWith d =
-            let stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sUnmet = []}
+            let stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sColumnBodyLines = [], sUnmet = []}
                 res = stepOnePageGrid env hasMore p stRun rem0
                 (finished, st1, rem1) = case res of
                   Left (s', r') -> (False, s', r')
@@ -1450,19 +1454,23 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                 (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
-                maxP = maximum (0 : map fst empties)
+                maxP = maximum (0 : map poNumber newPages)
                 emptyCost =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
                     else sum [e * e | (_, e) <- empties]
-                pageCountAdded = Map.size (Map.fromList [(poNumber c, ()) | c <- newPages])
-                stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = []}
+                pageNums = Map.keys (Map.fromList [(poNumber c, ()) | c <- newPages])
+                bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
+                pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
+                (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
+                pageCountAdded = length pageNums
+                stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
                 node' =
                   DPNode
-                    { dpKey = dpKeyGrid stClean rem1,
-                      dpState = (stClean, rem1),
+                    { dpKey = dpKeyGrid balSpreads leftSpread' stClean rem1,
+                      dpState = (stClean, rem1, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + emptyCost + figCost,
+                      dpCost = dpCost node + emptyCost + figCost + spreadCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,
@@ -1479,7 +1487,7 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
             _ -> (m, acc)
           charge w pg fid (m, acc) = case Map.lookup fid m of
             Just origP ->
-              let dist = max 0 (pg - origP)
+              let dist = figureDistance balSpreads origP pg
                in (Map.delete fid m, acc + w * dist * dist)
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m

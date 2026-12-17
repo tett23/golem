@@ -291,7 +291,7 @@ paginateBuilt inp geom capacity built
   where
     comp = stComposition (piStyle inp)
     balance = compBalanceColumns comp
-    optCfg = PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp)
+    optCfg = PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
     pitch = pgLinePitch geom
     face = pgFontSize geom
     height = fromIntegral (max 0 (capacity - 1)) * pitch + face

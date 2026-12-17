@@ -142,7 +142,9 @@ data PhysicalState = PhysicalState
     -- | manuscript page where each waiting figure was first deferred (root ADR 0655)
     psDeferredOrigins :: !(Map Int Int),
     -- | (page, empty body lines) for each non-blank column closed (root ADR 0655)
-    psColumnEmpties :: ![(Int, Int)]
+    psColumnEmpties :: ![(Int, Int)],
+    -- | (page, body height) for each non-blank column closed (root ADR 0656)
+    psColumnBodyHeight :: ![(Int, Sp)]
   }
 
 {- | The rule after of a ruled block that waits to share its area with
@@ -348,7 +350,7 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing Nothing Map.empty Map.empty []
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing Nothing Map.empty Map.empty [] []
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
@@ -391,10 +393,12 @@ close cfg st
   | otherwise =
       let avail = limit cfg st - psNotesUsed st - psUsed st
           emptyLines = max 0 (fromInteger (unSp avail `div` unSp (physicalPagePitch cfg)))
+          bodyH = max 0 (psUsed st - csFirstLine (psSet st))
        in st
             { psDone = page : psDone st,
               psUnmet = [],
-              psColumnEmpties = (psPage st, emptyLines) : psColumnEmpties st
+              psColumnEmpties = (psPage st, emptyLines) : psColumnEmpties st,
+              psColumnBodyHeight = (psPage st, bodyH) : psColumnBodyHeight st
             }
   where
     page = PageOut (psPage st) (psColumn st) False (psSlots st) (psNotes st) (psLabels st) (psMarks st) (psTables st) (psSet st) (psRules st) (limit cfg st) (psUnmet st) [] (psBoxes st)
@@ -868,7 +872,8 @@ paginatePhysicalOpt optCfg balance cfg flows
           goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) = do
             winner <- solveFreeInterval cfg optCfg hasMore stAcc ivFlows
             let sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
-            goIntervals (fst (dpState winner)) sfAcc' moreIvs
+                (stAcc', _, _) = dpState winner
+            goIntervals stAcc' sfAcc' moreIvs
       (_, shortfalls) <- goIntervals (initial cfg) Map.empty intervals
       paginatePhysicalBalancedWith shortfalls balance cfg flows
 
@@ -2634,12 +2639,13 @@ data DPKeyFree = DPKeyFree
     dpfCapacity :: !Sp,
     dpfNextCapacity :: !(Maybe Sp),
     dpfAfterTurned :: !Bool,
+    dpfLeftSpreadLines :: !(Maybe (Int, Int)),
     dpfRemaining :: !(Maybe ResumeFreeKey)
   }
   deriving stock (Eq)
 
-dpKeyFree :: PhysicalState -> [ResumeFree] -> DPKeyFree
-dpKeyFree st remItems =
+dpKeyFree :: Bool -> Maybe (Int, Int) -> PhysicalState -> [ResumeFree] -> DPKeyFree
+dpKeyFree balSpreads leftSpread st remItems =
   DPKeyFree
     { dpfPage = psPage st,
       dpfColumn = psColumn st,
@@ -2651,7 +2657,7 @@ dpKeyFree st remItems =
       dpfNotes = psNotes st,
       dpfCarry = psCarry st,
       dpfDeferred = psDeferred st,
-      dpfDeferredOrigins = psDeferredOrigins st,
+      dpfDeferredOrigins = if balSpreads then Map.map spreadIndex (psDeferredOrigins st) else psDeferredOrigins st,
       dpfAdjustment = psAdjustment st,
       dpfPendingSpace = psPendingSpace st,
       dpfBlankActive = psBlankActive st,
@@ -2663,6 +2669,7 @@ dpKeyFree st remItems =
       dpfCapacity = psCapacity st,
       dpfNextCapacity = psNextCapacity st,
       dpfAfterTurned = afterTurned st,
+      dpfLeftSpreadLines = if balSpreads then leftSpread else Nothing,
       dpfRemaining = resumeFreeKey remItems
     }
 
@@ -2672,14 +2679,15 @@ solveFreeInterval ::
   Bool ->
   PhysicalState ->
   [FlowAt Sp] ->
-  Either PhysicalFailure (DPNode DPKeyFree (PhysicalState, [ResumeFree]) (PageOutAt Sp))
+  Either PhysicalFailure (DPNode DPKeyFree (PhysicalState, [ResumeFree], Maybe (Int, Int)) (PageOutAt Sp))
 solveFreeInterval cfg optCfg hasMore initSt ivFlows =
   let initItems = map RFFlow ivFlows
-      initNode = DPNode (dpKeyFree initSt initItems) (initSt, initItems) 0 0 [] [] True []
+      initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
    in go [] [initNode]
   where
     shortfall = pocShortfall optCfg
     figWeight = pocFigureWeight optCfg
+    balSpreads = pocBalanceSpreads optCfg
     go finished [] = Right (pickWinner finished)
     go finished active = do
       expanded <- mapM expand active
@@ -2690,12 +2698,12 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
           cont' = pruneLayer 64 [n | n <- concatMap snd expanded, dpPages n < bestPages]
       go fin' cont'
     expand node = do
-      let (st0, rem0) = dpState node
+      let (st0, rem0, leftSpread0) = dpState node
           p = psPage st0
           prevHead = take 1 (psDone st0)
           prevCount = length prevHead
           runWith d = do
-            let stRun = st0 {psPageShortfall = if d > 0 then Map.singleton p d else Map.empty, psDone = prevHead, psColumnEmpties = [], psUnmet = []}
+            let stRun = st0 {psPageShortfall = if d > 0 then Map.singleton p d else Map.empty, psDone = prevHead, psColumnEmpties = [], psColumnBodyHeight = [], psUnmet = []}
             res <- stepOnePageFree cfg hasMore p stRun rem0
             let (finished, st1, rem1) = case res of
                   Left (s', r') -> (False, s', r')
@@ -2705,19 +2713,24 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 (origins', figCost) = foldl' accountPage (psDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
                 empties = psColumnEmpties st1
-                maxP = maximum (0 : map fst empties)
+                maxP = maximum (0 : map poNumber newPages)
                 emptyCost =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
                     else sum [e * e | (_, e) <- empties]
-                pageCountAdded = Map.size (Map.fromList [(poNumber c, ()) | c <- newPages])
-                stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = []}
+                pageNums = Map.keys (Map.fromList [(poNumber c, ()) | c <- newPages])
+                bodyMap = Map.fromListWith (+) (psColumnBodyHeight st1)
+                pitch = unSp (physicalPagePitch cfg)
+                pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]
+                (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
+                pageCountAdded = length pageNums
+                stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = [], psColumnBodyHeight = []}
                 node' =
                   DPNode
-                    { dpKey = dpKeyFree stClean rem1,
-                      dpState = (stClean, rem1),
+                    { dpKey = dpKeyFree balSpreads leftSpread' stClean rem1,
+                      dpState = (stClean, rem1, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + emptyCost + figCost,
+                      dpCost = dpCost node + emptyCost + figCost + spreadCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,
@@ -2734,7 +2747,7 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
             _ -> (m, acc)
           charge w pg fid (m, acc) = case Map.lookup fid m of
             Just origP ->
-              let dist = max 0 (pg - origP)
+              let dist = figureDistance balSpreads origP pg
                in (Map.delete fid m, acc + w * dist * dist)
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
