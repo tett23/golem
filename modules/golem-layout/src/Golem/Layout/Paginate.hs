@@ -183,13 +183,10 @@ placeAllTracked env cps closed st [] =
       st1 = foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st (sNoBreak st)
       st2 = st1 {sBreaks = [], sNeed = Nothing, sNeedAt = Nothing, sNoBreak = [], sBlank = []}
       dropBlanks s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st1)
-      res =
-        if null (sBlank st1)
-          then flushDeferred env st2
-          else
-            if null (sDeferred st2)
-              then flushDeferred env (dropBlanks st2)
-              else flushDeferred env (dropBlanks (nextColumn env st2))
+      res
+        | null (sBlank st1) = flushDeferred env st2
+        | null (sDeferred st2) = flushDeferred env (dropBlanks st2)
+        | otherwise = flushDeferred env (dropBlanks (nextColumn env st2))
       cps'' =
         if (sPage res, top res) /= keyBefore
           then Map.insertWith (\_ old -> old) (sPage res, top res) (st, []) cps'
