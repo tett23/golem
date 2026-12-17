@@ -1,0 +1,6 @@
+pub figureWithCaption :: String -> String -> Blocks
+figureWithCaption coords cap =
+  block::styled :figure (inline::text coords) ++ block::styled :caption (inline::text cap)
+
+pub figureCoordsLabel :: Nat -> Nat -> String
+figureCoordsLabel x y = "(" ++ String.fromNat x ++ "," ++ String.fromNat y ++ ")"

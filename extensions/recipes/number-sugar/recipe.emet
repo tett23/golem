@@ -1,0 +1,10 @@
+pub formatSugarNumber :: String -> Inlines
+formatSugarNumber raw =
+  case String.toNat raw of {
+    Just n -> inline::text (String.fromNat n)
+    Nothing -> inline::text raw
+  }
+
+pub rewriteNumberText :: String -> String
+rewriteNumberText s =
+  String.replace "##1##" "1" (String.replace "##0##" "0" s)

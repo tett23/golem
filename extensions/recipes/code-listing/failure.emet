@@ -1,0 +1,2 @@
+pub badListing :: String -> <Time> String
+badListing s = if False then perform Time.now () else s

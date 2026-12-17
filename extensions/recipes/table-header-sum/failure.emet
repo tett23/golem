@@ -1,0 +1,2 @@
+pub badTable :: String -> <Env> String
+badTable s = if False then perform Env.get s else s

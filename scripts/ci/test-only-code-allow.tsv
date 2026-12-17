@@ -26,3 +26,4 @@ modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyVerificationHash	docs
 modules/golem-emet/src/Golem/Emet/Embed.hs	callEntry	docs/adr/0659-embed-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	closeEntry	docs/adr/0659-embed-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	loadEntry	docs/adr/0659-embed-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Recipes.hs	copyRecipes	docs/adr/0669-emet-recipes.md

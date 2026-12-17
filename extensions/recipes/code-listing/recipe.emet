@@ -1,0 +1,7 @@
+pub renderCodeListing :: String -> String -> Blocks
+renderCodeListing title code =
+  block::styled :caption (inline::text title) ++ block::paragraph (inline::text code)
+
+pub renderCodeSummary :: String -> String
+renderCodeSummary code =
+  "lines:" ++ String.fromInt (List.length (String.lines code))
