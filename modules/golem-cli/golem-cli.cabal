@@ -31,6 +31,7 @@ executable golem
                     Golem.Cli.BibtexImport
                     Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
+                    Golem.Cli.Migrate.Emet
                     Golem.Cli.FontLicense
                     Golem.Cli.Snapshot
                     Golem.Cli.NewFile
@@ -102,6 +103,7 @@ test-suite golem-cli-test
   main-is:          Main.hs
   other-modules:    Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
+                    Golem.Cli.Migrate.Emet
                     BibtexImportSpec
                     CffRandomSpec
                     CommandsSpec

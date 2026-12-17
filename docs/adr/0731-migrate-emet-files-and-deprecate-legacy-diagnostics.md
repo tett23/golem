@@ -1,6 +1,6 @@
 # ADR 0731: golem migrate への .emet 移行規則追加と旧 Golem.Emet diagnostic コードの対応と廃止計画
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
