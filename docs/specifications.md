@@ -13996,6 +13996,58 @@ HTML と EPUB では、インライン数式を `display="inline"` の MathML Co
 見出しの中の数式は本文の見出しで MathML を出し、EPUB の nav 文書、HTML の目次、`title` 要素には `$` を除いた書き手の原文を書き、EPUB のパッケージ文書では数式を含む内容文書の項目にだけ `properties="mathml"` を付ける。
 プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
 
+`manifest.toml` の `[syntax] math = true` を設定したプロジェクトでは、`tikz` コードブロックを図版として組む（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0701](adr/0701-carry-tikz-source-in-the-figure-ir.md)）。
+囲みの中には `tikzpicture` の中身だけを書き（`tikz-cd` の図式は全体を `\begin{tikzcd}…\end{tikzcd}` で書く）、`tikzpicture` の引数は囲みの `options` に書く。
+`\usetikzlibrary` は受け付けず、範囲のライブラリは暗黙に有効とする。
+`alt` は必須（欠落時は G02028）とし、`caption`、`width`、`wrap`、`rotate`、`outline`、配置引数、および `@label`、`@nonumber`、`@caption` 属性はほかの図版と同じ規則に従う（`page` は G02171、`web` は G02073）。
+`style.toml` の `[tikz.styles]` には図全体で使うスタイルを書ける。
+
+図の中で数式として読む場所は次のとおりであり、展開と組版は [root ADR 0639](adr/0639-math-notation-ir-and-packages.md) および [root ADR 0640](adr/0640-math-layout.md) に従う。
+ノードの文字と `label`、`pin` などの値の中の `$…$` は数式として組み、`tikz-cd` のセルと矢印のラベル（`"f"` など）は `$` を書かずに数式として組む。
+座標の中の `($…$)` は `calc` の座標式として扱い、数式にしない。
+ノードやラベルに数式を持つ図を含む本は、ターゲットによらず役割 `math` のフォントを要する。
+
+v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0690](adr/0690-draw-tikz-double-lines.md)、[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
+
+| 対象 | 受け付ける構文 |
+| --- | --- |
+| 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle`、`scope` 環境、列挙した有限の値に対する `\foreach` |
+| 座標 | 直交座標、極座標、名前とアンカー、相対座標 `+` と `++`、calc の加減算と内分 |
+| パス | 線分、水平と垂直の折れ線、`to edge controls rectangle circle ellipse arc grid plot cycle` |
+| 描画キー | `draw fill color line width dashed dotted opacity draw opacity fill opacity scale rotate xshift yshift bend left bend right in out looseness domain samples double double=<スウォッチ名> double distance=<長さ>`、色名、矢印 `-> <- <->` と `Stealth Latex` |
+| ノードとスタイル | `at anchor above below left right label pin inner sep outer sep minimum size rectangle circle ellipse diamond row sep column sep .style` と定義したスタイル名 |
+| 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、曲げ、`name=<名前>`、`from=<名前>`、`to=<名前>`、`Rightarrow`、`equal` |
+| グラフ | `axis` 環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`、`xmin xmax ymin ymax xlabel ylabel xtick ytick domain samples` |
+| 式 | 十進数、`x`、括弧、四則、整数べき、`sin cos sqrt exp ln`、`\pgfmathsetmacro` と `\pgfmathparse` |
+
+二重線は、始点と終点が異なる不透明で端が平らな実線の単一線分に適用し、`double` の既定の内側幅は `0.6pt`、`tikzcd` の `Rightarrow` と `equal` の既定間隔は基準の数式サイズの 5 分の 1 とする（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
+`tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
+名前を参照する矢印に相対方向や新しいラベル名を併用したときは G08812、未定義のラベル参照は G08817、重複定義は G08822、不正な名前は G08810 とする。
+
+TikZ の色は `style.toml` のスウォッチおよび `{cmyk:cyan,c;magenta,m;yellow,y;black,k}` を受け付け、RGB、HTML、HSB の色模型は G08815 のエラーとする。
+TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォッチ（0%〜100%、`style.toml` で上書き可）は次のとおりである。
+
+| 名前 | C | M | Y | K | 名前 | C | M | Y | K |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `red` | 0 | 100 | 100 | 0 | `lightgray` | 0 | 0 | 0 | 25 |
+| `green` | 100 | 0 | 100 | 0 | `brown` | 0 | 50 | 75 | 50 |
+| `blue` | 100 | 100 | 0 | 0 | `lime` | 25 | 0 | 100 | 0 |
+| `cyan` | 100 | 0 | 0 | 0 | `olive` | 0 | 0 | 100 | 50 |
+| `magenta` | 0 | 100 | 0 | 0 | `orange` | 0 | 50 | 100 | 0 |
+| `yellow` | 0 | 0 | 100 | 0 | `pink` | 0 | 25 | 25 | 0 |
+| `black` | 0 | 0 | 0 | 100 | `purple` | 0 | 75 | 25 | 25 |
+| `gray` | 0 | 0 | 0 | 50 | `teal` | 100 | 0 | 50 | 50 |
+| `white` | 0 | 0 | 0 | 0 | `violet` | 50 | 100 | 0 | 0 |
+| `darkgray` | 0 | 0 | 0 | 75 | | | | | |
+
+TikZ の diagnostic コードは、構文エラーに G08810、未対応の命令とライブラリに G08811、未対応キーおよび組み合わせに G08812 を割り当てる。
+未定義スタイルは G08813、未定義色は G08814、未対応色模型は G08815、計算と範囲外寸法は G08816 とする。
+未定義のノードとラベルは G08817、未対応環境は G08818、外部データは G08819 とする。
+三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822 とする。
+
+PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字をフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
+HTML と EPUB では、`golem-typeset` が文字と数式を字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
+
 コードの行は `[text, number, diff-mark, highlight, callouts, span]` であり、`span` は行の本文の原稿の範囲か null である（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）。
 範囲は、差分の印の後から、注釈の印を外す前の行の終わりまでとする。
 `@listing` の行と、Emet の関数が作ったコードの行は null を持つ。

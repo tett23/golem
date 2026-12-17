@@ -53,6 +53,7 @@ styleSchema =
       ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str), ("align", enum figureCaptionAlignValues), ("space-before", NEither [int, dim]), ("space-after", NEither [int, dim])]),
       ("theorems", NNamed (Just ParaStyles) (NTable [("name", str), ("counter", str), ("numbered", bool), ("number", str), ("name-style", ref CharStyles), ("qed", bool)])),
       ("math", NTable [("number", str), ("macros", NNamed Nothing str)]),
+      ("tikz", NTable [("styles", NNamed Nothing str)]),
       ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
       ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles), ("keep-first-rows", int), ("keep-last-rows", int)]),
       ("plate", NArray (NTable [("name", str), ("role", enum printPlateRoles), ("cmyk", NArray int), ("maxUm", int)])),

@@ -2534,7 +2534,9 @@ data Style = Style
     -- | [quotes]: the quotation marks of [q] by primary language, in lower case, outermost first (root ADR 0631)
     stQuotes :: !(Map Text [Text]),
     -- | [math.macros]: project-wide TeX math macros (root ADR 0639)
-    stMathMacros :: !(Map Text Text)
+    stMathMacros :: !(Map Text Text),
+    -- | [tikz.styles]: project-wide TikZ styles (root ADR 0642)
+    stTikzStyles :: !(Map Text Text)
   }
   deriving stock (Eq, Show)
 
@@ -2615,7 +2617,8 @@ defaultStyle =
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio,
       stQuotes = Map.empty,
-      stMathMacros = Map.empty
+      stMathMacros = Map.empty,
+      stTikzStyles = Map.empty
     }
 
 -- | JIS B series, A series, 四六判, 菊判, 新書判 and mass-market, in millimetres.
@@ -4201,6 +4204,13 @@ instance FromValue Style where
               macros <- fromMaybe Map.empty <$> optKey "macros"
               pure (MathStyle num, macros)
           )
+    tikzStyles <-
+      fromMaybe Map.empty
+        <$> optKeyOf
+          "tikz"
+          ( parseTableFromValue $
+              fromMaybe Map.empty <$> optKey "styles"
+          )
     halftones <- fromMaybe Map.empty <$> optKey "halftones"
     TablesSec tnum tcap tstyle tkf tkl <- fromMaybe (TablesSec Nothing Nothing Nothing Nothing Nothing) <$> optKey "tables"
     plateDeclarations <- fmap (fromMaybe []) . optKeyOf "plate" $ \v -> do
@@ -4328,7 +4338,8 @@ instance FromValue Style where
           stCode = code,
           stHiddenFolio = hidden,
           stQuotes = quotes,
-          stMathMacros = mathMacros
+          stMathMacros = mathMacros,
+          stTikzStyles = tikzStyles
         }
     where
       -- the levels 1 to 6 (docs/adr/0188)

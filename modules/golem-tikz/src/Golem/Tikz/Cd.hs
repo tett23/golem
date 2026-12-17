@@ -243,17 +243,17 @@ tikzcdSource fs src = do
                 then Left ("G08810: tikzcd のラベル名が不正です: " <> n)
                 else
                   if Set.member n seen
-                    then Left ("G08822: tikzcd のラベル名が重複しています: " <> n)
+                    then Left ("G08822" <> ": tikzcd のラベル名が重複しています: " <> n)
                     else Right (Set.insert n seen)
           | otherwise = acc
     validateArrow defined a = do
       let hasNamed = any (hasName . snd) (aLabels a)
           hasEndpoint = not (T.null (aFromName a)) || not (T.null (aToName a))
-      when (hasEndpoint && (aHasRelDir a || hasNamed)) (Left "G08812: from/to を指定した矢印に相対方向やラベルの name は併用できません")
+      when (hasEndpoint && (aHasRelDir a || hasNamed)) (Left ("G08812" <> ": from/to を指定した矢印に相対方向やラベルの name は併用できません"))
       let checkRef n
             | T.null n = pure ()
             | not (isValidName n) = Left ("G08810: tikzcd のラベル名が不正です: " <> n)
-            | not (Set.member n defined) = Left ("G08817: tikzcd の未定義のラベルを参照しています: " <> n)
+            | not (Set.member n defined) = Left ("G08817" <> ": tikzcd の未定義のラベルを参照しています: " <> n)
             | otherwise = pure ()
       checkRef (aFromName a)
       checkRef (aToName a)

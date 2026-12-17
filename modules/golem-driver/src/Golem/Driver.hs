@@ -161,6 +161,7 @@ import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscoped
 import Golem.Typeset.Galley (GalleyTicket (..))
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
+import Golem.Typeset.Tikz (tikzWebBook)
 import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
@@ -1648,7 +1649,14 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       sharedWithNamed marks = if null named then Nothing else Just (composition marks)
   -- the pictures drawn with characters are figures of SVG images in HTML and EPUB (root ADR 0602)
   drawnBook <- if null webTargets && not markdown then pure (Right book) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid book bib)
-  let (artBook, artDiags) = either (book,) (,[]) drawnBook
+  let (artBook0, artDiags0) = either (book,) (,[]) drawnBook
+  tikzBookRes <-
+    if (null webTargets && not markdown) || not (null artDiags0)
+      then pure (Right artBook0)
+      else tikzWebBook (optFonts opts) (pdfInputOf opts e diagFid artBook0 bib)
+  let (artBook, artDiags) = case tikzBookRes of
+        Left ds -> (artBook0, artDiags0 <> ds)
+        Right b -> (b, artDiags0)
   configs <- forM webTargets $ \t -> do
     let embed = isJust (targetEmbedding declared t)
     (t,) <$> webConfig opts (eFor t) diagFid missing artBook bib embed
