@@ -48,6 +48,7 @@ import Numeric.Natural (Natural)
 import Text.Read (readMaybe)
 
 data EmetEngine
+
 data EmetProgram
 
 type HostEffectCallback =
