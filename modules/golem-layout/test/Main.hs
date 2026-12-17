@@ -5,6 +5,7 @@ import AkiTableSpec (akiTableTests)
 import AlignSpec (alignTests)
 import AsciiBracketKinsokuSpec (asciiBracketKinsokuTests)
 import AvoidSpec (avoidTests)
+import BalanceColumnsSpec (balanceColumnsTests)
 import BookPartsEnum (bookPartsEnumTests)
 import BookPartsSpec qualified
 import BoxModelSpec (boxModelTests)
@@ -462,6 +463,7 @@ tests =
       noteSplitTests,
       combiningTests,
       nestedKagiTests,
+      balanceColumnsTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,

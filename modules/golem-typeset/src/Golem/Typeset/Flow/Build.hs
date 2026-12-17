@@ -43,7 +43,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
-import Golem.Layout.Paginate.Physical (PhysicalFailure (..), PhysicalPart (..), PhysicalSettings (..), PhysicalWrap (..), beginPhysicalWrapAfter, endPhysicalWrap, finishPhysicalCursor, finishPhysicalUnit, fitsPhysicalFollowing, keepPhysicalNext, movePhysicalCursor, paginatePhysical, physicalCursorIsEmpty, physicalCursorPosition, physicalFollowingRows, physicalKeepAhead, physicalParagraphOrigin, recordPhysicalUnmet, retainPhysicalPart, startPhysicalCursor, stepPhysicalCursor, stepPhysicalPrefix, trialParagraphPart, trialParagraphPartLimit)
+import Golem.Layout.Paginate.Physical (PhysicalFailure (..), PhysicalPart (..), PhysicalSettings (..), PhysicalWrap (..), beginPhysicalWrapAfter, endPhysicalWrap, finishPhysicalCursor, finishPhysicalUnit, fitsPhysicalFollowing, keepPhysicalNext, movePhysicalCursor, paginatePhysicalBalanced, physicalCursorIsEmpty, physicalCursorPosition, physicalFollowingRows, physicalKeepAhead, physicalParagraphOrigin, recordPhysicalUnmet, retainPhysicalPart, startPhysicalCursor, stepPhysicalCursor, stepPhysicalPrefix, trialParagraphPart, trialParagraphPartLimit)
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
@@ -281,9 +281,10 @@ separatorSpans built = Set.fromList [uSpan u | (_, u) <- bUnits built, USeparato
 
 paginateBuilt :: PdfInput -> PageGeometry -> Int -> Built -> Either [Diagnostic] [PageOutAt Sp]
 paginateBuilt inp geom capacity built
-  | free = either (Left . pure . physicalError) Right (fromMaybe (paginatePhysical settings (bRetainedFlow built)) (bFreePages built))
-  | otherwise = Right (map normalize (paginateHardPrefixes (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
+  | free = either (Left . pure . physicalError) Right (fromMaybe (paginatePhysicalBalanced balance settings (bRetainedFlow built)) (bFreePages built))
+  | otherwise = Right (map normalize (paginateHardPrefixesBalanced balance (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
   where
+    balance = compBalanceColumns (stComposition (piStyle inp))
     pitch = pgLinePitch geom
     face = pgFontSize geom
     height = fromIntegral (max 0 (capacity - 1)) * pitch + face

@@ -133,6 +133,7 @@ styleSchema =
         [ ("keep-parts", enum keepPartsValues),
           ("kinsoku", enum kinsokuValues),
           ("nested-kagi", enum nestedKagiValues),
+          ("balance-columns", bool),
           ("kinsoku-set", kinsokuChoiceNode),
           ("hanging-punctuation", bool),
           ( "ruby",

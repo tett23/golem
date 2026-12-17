@@ -707,8 +707,8 @@ columnTests =
       -- the entries alone, without the headings of docs/adr/0265
       (_, pl) <- layoutOk (replaceIn "lines = 30" "lines = 5" horizontal2 <> "\n[index]\nsection-headings = false\n") source []
       let indexIn p = [sl | (_, SLine lid) <- poSlots p, Just sl <- [Map.lookup lid (plLines pl)], "語" `T.isPrefixOf` setLineText sl]
-      -- (page, column, index lines): two lines after the text, five in column 1, the rest on page 2
-      [(poNumber p, poColumn p, length (indexIn p)) | p <- gridPages pl, not (null (indexIn p))] @?= [(1, 0, 2), (1, 1, 5), (2, 0, 3)]
+      -- (page, column, index lines): two lines after the text, five in column 1, balanced on page 2
+      [(poNumber p, poColumn p, length (indexIn p)) | p <- gridPages pl, not (null (indexIn p))] @?= [(1, 0, 2), (1, 1, 5), (2, 0, 2), (2, 1, 1)]
       nub [lineTarget (slLine sl) | p <- gridPages pl, sl <- indexIn p] @?= [12 * 10 * pt],
     testCase "PDF: two columns, parallel and sequential, and two builds, give the same bytes" $ do
       let source = "# 一\n\n本文[note: 注。]。\n\n" <> longPara 80

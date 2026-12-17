@@ -1821,6 +1821,7 @@ JLReq は、日本語の組版の規格 JIS X 4051 [cite jisx4051] と、組版�
 - [code: kinsoku-set]：禁則に足し引きする字の集合の名前です。書籍ごとに行頭に置きたくない記号を足したり、一部の段落だけで禁則を緩めたりするときに使います。
 - [code: hanging-punctuation]：[code: true] にすると、行末の句読点を版面の外に出すことを許します（ぶら下げ組[index reading=ぶらさげぐみ: ぶら下げ組]）。このマニュアルはぶら下げ組で組んでいます。背景か枠で囲んだ段落では、句読点をぶら下げません。
 - [code: nested-kagi]：[code: "short"] にすると、PDF で、かぎ括弧の中のかぎ括弧（[code: 「彼は『海』と言った」] の [code: 『』]）を、画の短い字形（小かぎ[index reading=こかぎ: 小かぎ]）で組みます。既定の [code: "normal"] では、すべてのかぎ括弧をフォントの既定の字形で組みます。小かぎを持つのは、名前に Pr6N などを含む Adobe-Japan1 の OpenType のフォントです。小かぎを持たないフォントでは、普通の字形で組み、かぎ括弧の一つずつに警告（G08138）を出します。HTML、EPUB、プレーンテキストのかぎ括弧は変わりません。
+- [code: balance-columns]：二段以上の段組みで、本の最後のページ、改ページと改丁の前のページ、段数が変わる前のページの各段の高さをそろえます。既定は [code: true] です。[code: false] にすると、段の高さをそろえません。
 - [code: tolerance]、[code: pretolerance]、[code: emergency-stretch]：欧文の段落を行に分けるときの、語間の伸び縮みの許容度です。既定値は [tex] と同じ 200、100、0 です。どうしても行に分けられないときは、行が版面からはみ出します。はみ出した行は、[code: golem build] が警告（G07105）で、[code: golem preflight] が警告（G07105 と G09013）で知らせます。
 
 書籍ごとに禁則を足し引きするときは、[code: \[kinsoku-sets.名前\]] に集合を定義し、[code: \[composition\]] の [code: kinsoku-set] で選びます（キーは付録C）。

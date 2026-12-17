@@ -94,6 +94,7 @@ test-suite golem-layout-test
                     AsciiBracketKinsokuSpec
                     RefNumberKeepSpec
                     AvoidSpec
+                    BalanceColumnsSpec
                     BookPartsEnum
                     DeferredHeadingEnum
                     BoxModelSpec
