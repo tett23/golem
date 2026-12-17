@@ -1,6 +1,6 @@
 # ADR 0729: fit = "none" でも fit-anchor の基準点に揃える
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

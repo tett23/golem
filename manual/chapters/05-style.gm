@@ -1396,13 +1396,13 @@ HTML と EPUB では、[code: @frame] の段落をその位置の囲みとして
 
 | [code: fit] | 置き方 |
 |:---|:---|
-| [code: "none"]（書かないとき） | 合わせません。画像を 100% の大きさで、フレームの左上にそろえて置きます。 |
+| [code: "none"]（書かないとき） | 合わせません。画像を 100% の大きさで、[code: fit-anchor] の基準点にそろえて置きます。 |
 | [code: "fill-proportionally"] | 縦横の比を保ったまま、フレームを覆う最小の大きさにします（InDesign の「フレームに均等に流し込む」）。 |
 | [code: "fit-proportionally"] | 縦横の比を保ったまま、フレームに収まる最大の大きさにします（「内容を縦横比率に応じて合わせる」）。 |
 | [code: "fit-content"] | 縦横の比を変えて、フレームにぴったり合わせます（「内容をフレームに合わせる」）。 |
 | [code: "center"] | 100% の大きさのまま、中心をそろえます（「内容を中央に揃える」）。 |
 
-[code: fit-anchor] は、[code: "fill-proportionally"] と [code: "fit-proportionally"] で、画像とフレームの大きさの差を残すときに画像をそろえる基準点です。
+[code: fit-anchor] は、[code: "none"]、[code: "fill-proportionally"]、[code: "fit-proportionally"] で、画像とフレームの大きさの差を残すときに画像をそろえる基準点です。
 [code: "top-left"] から [code: "bottom-right"] までの 9 か所から選び、書かなければ中央（[code: "center"]）です。
 左右は、[code: x-from] でフレームを鏡に映しても入れ替わりません。
 

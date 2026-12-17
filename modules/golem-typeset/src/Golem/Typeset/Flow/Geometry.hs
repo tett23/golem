@@ -379,8 +379,8 @@ bounding rectangle of the frame on the page and the size of the image at
 proportionally takes the least scale that covers the bounds, fit
 proportionally the largest that fits in them, and fit content the bounds
 themselves. The reference point of the image is put on that of the bounds:
-the top left for none and the centre for center, whatever the anchor,
-and the anchor for the others. The scale and the place are rationals, and
+the centre for center, whatever the anchor, and the anchor for the others
+(including none, root ADR 0729). The scale and the place are rationals, and
 each edge is rounded to sp, half to even. The y of the rectangle goes up.
 -}
 fitImageRect :: FrameFit -> FitAnchor -> Rect -> (Rational, Rational) -> Rect
@@ -394,7 +394,6 @@ fitImageRect fit anchor (Rect (Sp bx) (Sp by) (Sp bw) (Sp bh)) (iw, ih) =
         FitProportionally -> scaled (min (bw' / iw) (bh' / ih))
         FitContent -> (bw', bh')
       (ax, ay) = case fit of
-        FitNone -> (0, 0)
         FitCenter -> (1 / 2, 1 / 2)
         _ -> fitAnchorFractions anchor
       x0 = bx' + ax * (bw' - w)
