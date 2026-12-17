@@ -53,17 +53,18 @@ splitIntervals baseSet = go (csColumns baseSet) (csColumns baseSet) []
              in (reverse (f : acc), hasMore) : if hasMore then go cur outer [] rest else []
       _ -> go cur outer (f : acc) rest
 
--- | Merge nodes with equal DP keys, keeping the best by 'dpRank', then
--- cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path.
+{- | Merge nodes with equal DP keys, keeping the best by 'dpRank', then
+cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path.
+-}
 pruneLayer :: (Eq key) => Int -> [DPNode key st out] -> [DPNode key st out]
 pruneLayer maxStates nodes =
   let merged = foldl' insertMerged [] nodes
       insertMerged acc n = case break (\m -> dpKey m == dpKey n) acc of
         (before, m : after) ->
           let better = if dpRank n < dpRank m then n else m
-              -- If one is greedy and lost strictly on rank, we only drop it because
+           in -- If one is greedy and lost strictly on rank, we only drop it because
               -- the winner has the exact same future key and strictly better rank.
-           in before <> (better : after)
+              before <> (better : after)
         (_, []) -> n : acc
       sorted = sortOn dpRank merged
    in if length sorted <= maxStates

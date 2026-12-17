@@ -1346,7 +1346,7 @@ resolveKinsokuSet style choice = case selected of
       explicit -> explicit
     empty = KinsokuSet [] [] [] []
 
-{- | How pages are broken in [composition] page-breaking (root ADR 0655). -}
+-- | How pages are broken in [composition] page-breaking (root ADR 0655).
 data PageBreakingMode = PageBreakOptimal | PageBreakGreedy
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 

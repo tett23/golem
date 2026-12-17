@@ -88,11 +88,11 @@ gridIntervalCost figWeight figHeights figOrigins pages =
       figCost =
         sum
           [ figWeight * d * d
-            | c <- pages,
-              (_, s) <- poSlots c,
-              Just fid <- [case s of SFigure i -> Just i; SPageFigure i -> Just i; _ -> Nothing],
-              Just orig <- [Map.lookup fid figOrigins],
-              let d = max 0 (poNumber c - orig)
+          | c <- pages,
+            (_, s) <- poSlots c,
+            Just fid <- [case s of SFigure i -> Just i; SPageFigure i -> Just i; _ -> Nothing],
+            Just orig <- [Map.lookup fid figOrigins],
+            let d = max 0 (poNumber c - orig)
           ]
    in emptyCost + figCost
 
@@ -111,11 +111,11 @@ freeIntervalCost figWeight (Sp pitch) figOrigins pages =
       figCost =
         sum
           [ figWeight * d * d
-            | c <- pages,
-              (_, s) <- poSlots c,
-              Just fid <- [case s of SFigure i -> Just i; SPageFigure i -> Just i; _ -> Nothing],
-              Just orig <- [Map.lookup fid figOrigins],
-              let d = max 0 (poNumber c - orig)
+          | c <- pages,
+            (_, s) <- poSlots c,
+            Just fid <- [case s of SFigure i -> Just i; SPageFigure i -> Just i; _ -> Nothing],
+            Just orig <- [Map.lookup fid figOrigins],
+            let d = max 0 (poNumber c - orig)
           ]
    in emptyCost + figCost
 
