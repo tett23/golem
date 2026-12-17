@@ -2,14 +2,14 @@
 
 ## 概要
 
-[前回の性能調査](2026-12-16-typesetting-performance-profile.md)（`cca3d8940`）から [root ADR 0725](../adr/0725-avoid-cff-reparse-in-glyph-metrics.md)〜[root ADR 0728](../adr/0728-use-vector-in-knuth-plass.md) の高速化と、[root ADR 0655](../adr/0655-page-breaking-optimization.md) の改ページ DP や [root ADR 0656](../adr/0656-spread-line-balance-and-figure-distance.md) の見開きバランスが統合された最新 `origin/main`（`6ba6ce1fd`）を対象に、再計測とコード調査を行った（P1、P2）。
+[前回の性能調査](2026-12-16-typesetting-performance-profile.md)（`cca3d8940`）から [root ADR 0725](../adr/0725-avoid-cff-reparse-in-glyph-metrics.md)〜[root ADR 0728](../adr/0728-use-vector-in-knuth-plass.md) の高速化と、[root ADR 0655](../adr/0655-page-breaking-optimization.md) の改ページ DP や [root ADR 0656](../adr/0656-spread-line-balance-and-figure-distance.md) の見開きバランスが統合された最新 `origin/main`（`6ba6ce1fd`）を対象に、再計測とコード調査を実施した（P1、P2）。
 
 `manual` の PDF ビルドは前回 `cca3d8940` の 114.902 秒から 46.231 秒へ 59.8% 短縮した一方、高速化 4 点直後の `84b13b6f0`（9.877 秒）からは `pdf.layout` が 2.899 秒から 34.878 秒（全体の 75.4%）へ増加し、ヒープ割り当て量も 31.38 GB から 56.71 GB へ増えた。
 `sample` とソースコードの照合により、新しい主要なボトルネックを特定した。
 
-- `Paginate/Optimize.hs` の `pruneLayer` が `Ord` ではなく `Eq` による $O(K^2)$ 線形比較を行い、29 フィールドの `DPKeyGrid` を毎回比較している（P3）。
+- `Paginate/Optimize.hs` の `pruneLayer` が `Ord` ではなく `Eq` による $O(K^2)$ 線形比較を使い、29 フィールドの `DPKeyGrid` を毎回比較している（P3）。
 - `Paginate/Decide.hs` と `Paginate/Physical.hs` の `fitting` 系関数が、各行で `acc <> [ok]` と `last acc` を呼ぶ $O(L^2)$ 実装になっている（P4、P5）。
-- `Paginate/State.hs` の `putLineKeeping` や `putSlot` が、毎行 `sSlots st <> [...]` 等のリスト末尾連結を行い、ページ内行数に対して $O(S^2)$ の割り当てを生んでいる（P6）。
+- `Paginate/State.hs` の `putLineKeeping` や `putSlot` が、毎行 `sSlots st <> [...]` 等のリスト末尾へ連結し、ページ内行数に対して $O(S^2)$ の割り当てを生んでいる（P6）。
 
 ## 測定経路
 
@@ -69,7 +69,7 @@ flowchart TD
 | `Golem.Layout.Paginate*` 群（`putLineKeeping`、`fitting`、`Eq DPKeyGrid` 等） | 1,818 | 10.9% | 改ページ DP と状態構築 |
 | `reverse1` / `(++)` / `Ord [a]` / `ZC_con`（リスト操作） | 741 | 4.4% | リスト末尾連結とリストキー比較 |
 | `Golem.Typeset.Memo.trieAt` | 394 | 2.4% | シェイピングのメモ化木探索 |
-| `Golem.Layout.Japanese`（`ComposeEnv`） | 215 | 1.3% | 日本語組版環境の構築 |
+| `Golem.Layout.Japanese`（`ComposeEnv`） | 215 | 1.3% | 日本語の組版環境の構築 |
 | `Data.IntSet.Internal.member` | 121 | 0.7% | グリフと文字集合の検索 |
 
 ## 詳細と再現
@@ -83,7 +83,7 @@ flowchart TD
    結果を束ねる [`pruneLayer`](../../modules/golem-layout/src/Golem/Layout/Paginate/Optimize.hs#L62-L81) が `Ord` ではなく `Eq key` の線形探索 `break (\m -> dpKey m == dpKey n) acc` を使っているため、展開数 $K$ に対して $O(K^2)$ 回の全一致比較が発生している（P3）。
    しかも [`DPKeyGrid`](../../modules/golem-layout/src/Golem/Layout/Paginate.hs#L1400-L1467) は 29 フィールドを持ち、`sSlots` や `sNotes` 等を含む同値比較と `dpRank` の `reverse (dpDRev n)` が毎回走る。
 2. **`fitting` 系関数の $O(L^2)$ リスト末尾連結**:
-   [`Paginate/Decide.hs` の `fitting`](../../modules/golem-layout/src/Golem/Layout/Paginate/Decide.hs#L313-L322) と [`Paginate/Physical.hs` の `fitting`・`fittingWrapped`](../../modules/golem-layout/src/Golem/Layout/Paginate/Physical.hs#L633-L657) は、1 行ごとに `last acc` を呼び、さらに `acc <> [ok]` でリスト末尾へ連結している（P4、P5）。
+   [`Paginate/Decide.hs` の `fitting`](../../modules/golem-layout/src/Golem/Layout/Paginate/Decide.hs#L313-L322) と [`Paginate/Physical.hs` の `fitting` と `fittingWrapped`](../../modules/golem-layout/src/Golem/Layout/Paginate/Physical.hs#L633-L657) は、1 行ごとに `last acc` を呼び、さらに `acc <> [ok]` でリスト末尾へ連結している（P4、P5）。
    また、`ok` が `False` になっても段落末尾まで走査し続けるため、長い段落や DP 反復で $O(L^2)$ の不要な計算と割り当てが生じる。
 3. **`Paginate/State.hs` の毎行 $O(S^2)$ リスト末尾連結**:
    [`putSlot`](../../modules/golem-layout/src/Golem/Layout/Paginate/State.hs#L296-L297)、[`putLineKeeping`](../../modules/golem-layout/src/Golem/Layout/Paginate/State.hs#L303-L318)、[`putBlock`](../../modules/golem-layout/src/Golem/Layout/Paginate/State.hs#L321-L340) は、1 ページ内の各行ごとに `sSlots st <> [...]`、`sNotes st <> shown`、`sMarks st <> lbMarks l` 等を実行している（P6）。
@@ -99,7 +99,7 @@ flowchart TD
 | 優先度 | 対象箇所 | 施策内容 | 期待される効果とリスク |
 | --- | --- | --- | --- |
 | 1 | `Paginate/Decide.hs:313`、`Physical.hs:633, 645` | `fitting` と `fittingWrapped` を早期終了付きの正格末尾再帰へ置換し、`acc <> [ok]` と `last acc` を廃止する | `pdf.layout` の純粋計算とリスト割り当てを即時削減、低リスク |
-| 2 | `Paginate/State.hs:296-340` | `sSlots`、`sNotes`、`sPendingNotes`、`sLabels`、`sMarks`、`sUnmet` を逆順 `cons` 蓄積に変更し、`closePage` 時のみ `reverse` する | ページ内 $O(S^2)$ を $O(S)$ 化し、56.71 GB 割当と GC 時間を大幅に削減、低リスク |
+| 2 | `Paginate/State.hs:296-340` | `sSlots`、`sNotes`、`sPendingNotes`、`sLabels`、`sMarks`、`sUnmet` を逆順 `cons` 蓄積に変更し、`closePage` 時のみ `reverse` する | ページ内 $O(S^2)$ を $O(S)$ 化し、56.71 GB 割当と GC 時間を削減、低リスク |
 | 3 | `Paginate/Optimize.hs:62`、`Paginate.hs:1400` | `DPKeyGrid` に `Ord` を実装して `pruneLayer` を `Map.fromListWith` の $O(K \log K)$ マージへ置換し、`DPKeyGrid` の軽量化を検討する | 改ページ DP の状態マージ計算量を $O(K^2)$ から $O(K \log K)$ へ削減、中リスク（順位タイブレークの保持確認が必要） |
 | 4 | `Golem/Typeset/Memo.hs:61` | 頻出の 1 文字シェイピング（ASCII や JIS 範囲）向けに平坦配列または `IntMap` の高速経路を設ける | `trieAt`（2.4%）のポインタ追跡を削減、低リスク |
 
