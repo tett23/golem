@@ -14,6 +14,11 @@ if targets=$(sh "$HERE/test-suites.sh" "$1"); then
 else
   exit 1
 fi
+if [ "$1" = "rest-a" ]; then
+  cabal build -v0 peg-cli:exe:peg-hs
+  PATH="$(dirname "$(cabal list-bin -v0 peg-cli:exe:peg-hs)"):$PATH"
+  export PATH
+fi
 failed=0
 while IFS= read -r target; do
   [ -n "$target" ] || continue
