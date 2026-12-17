@@ -123,6 +123,55 @@ genericFontsTests =
         denied <- build opts
         map diagCode (filter isError (brDiagnostics denied)) @?= [DiagnosticCode "G08130"]
         BS.readFile path >>= (@?= previous),
+    testCase "root ADR 0589 I1, A1: plain text outputs [黒塗り] and never leaks private slots or bodies" $
+      withProjectOf (manifestOf "[targets.text]\nvariants = [\"horizontal\"]\n") horizontalStyle [] $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "Visible [hide width=2zw: SECRET_INLINE] end.\n\n@hide height=12pt\n:::\nSECRET_BLOCK\n:::\n"
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        filter isError (brDiagnostics r) @?= []
+        txt <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool "contains [黒塗り]" ("[黒塗り]" `T.isInfixOf` txt)
+        assertBool "no original markers" (not ("SECRET_" `T.isInfixOf` txt))
+        assertBool "visible surroundings" ("Visible " `T.isInfixOf` txt && " end." `T.isInfixOf` txt),
+    testCase "root ADR 0589 I1, I2: block hide draws a fixed rectangle and ignores its body in PDF" $ do
+      let pdfOf secret = do
+            (errs, binary) <- buildMini fakeProvider False (horizontal30 "") ("Before.\n\n@hide height=12pt\n:::\n" <> secret <> "\n:::\n\nAfter.\n") []
+            errs @?= []
+            case binary of
+              Just pdf -> pure pdf
+              Nothing -> assertFailure "expected a PDF" >> fail "expected a PDF"
+      first <- pdfOf "PRIVATE_SHORT"
+      second <- pdfOf "PRIVATE_LONG_WITH_MANY_MORE_CHARACTERS"
+      first @?= second
+      assertBool "only surrounding text is extractable" (not ("PRIVATE" `T.isInfixOf` T.concat (pdfLeafRuns first))),
+    testCase "root ADR 0589 I3, I4: overlapping rectangles on one page and across pages remove intersecting units once" $
+      withProjectOf miniManifest (withBodyFont (horizontal30 "")) (bodyFontFiles (horizontal30 "")) $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+            source = "Page1Public.\n\nPage1Secret [link \"https://secret.example/1\": SecretLink1]\n\n@page-break\n\nPage2Public.\n\nPage2Secret\n\n"
+            hides = "@hide page=1 x=18mm y=24mm width=40mm height=4mm\n@hide page=1 x=30mm y=24mm width=40mm height=4mm\n@hide page=2 x=18mm y=24mm width=72mm height=4mm\n"
+        BS.writeFile (tmp </> "a.gm") (source <> hides)
+        r <- build opts
+        filter isError (brDiagnostics r) @?= []
+        pdfPath <- case filter (T.isSuffixOf ".pdf" . T.pack) (brWritten r) of
+          [path] -> pure path
+          paths -> assertFailure (show paths) >> fail "PDF required"
+        pdf <- BS.readFile pdfPath
+        let extracted = T.concat (pdfLeafRuns pdf)
+        assertBool "page 1 secret gone" (not ("Page1Secret" `T.isInfixOf` extracted))
+        assertBool "page 2 secret gone" (not ("Page2Secret" `T.isInfixOf` extracted))
+        assertBool "secret link URI gone" (not ("https://secret.example/1" `BS.isInfixOf` pdf))
+        assertBool ("public text kept: " <> show extracted) ("Page1Public." `T.isInfixOf` extracted && "Page2Public." `T.isInfixOf` extracted),
+    testCase "root ADR 0589 I5: page coordinates fail text output and keep the existing text file" $
+      withProjectOf (manifestOf "[targets.text]\nvariants = [\"horizontal\"]\n") horizontalStyle [] $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetText]}
+            path = tmp </> "build/text/horizontal/a.txt"
+        BS.writeFile (tmp </> "a.gm") "Visible.\n"
+        good <- build opts
+        filter isError (brDiagnostics good) @?= []
+        previous <- BS.readFile path
+        BS.writeFile (tmp </> "a.gm") "@hide page=1 x=5pt y=5pt width=5pt height=5pt\n\nReplacement.\n"
+        denied <- build opts
+        map diagCode (filter isError (brDiagnostics denied)) @?= [DiagnosticCode "G08130"]
+        BS.readFile path >>= (@?= previous),
     testCase "root ADR 0423 I1: fonts = \"generic\" embeds no font file and writes no @font-face in HTML and EPUB" $
       withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}

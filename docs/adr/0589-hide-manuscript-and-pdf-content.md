@@ -1,6 +1,6 @@
 # ADR 0589: hide で原稿の範囲や PDF の任意の矩形を隠す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
