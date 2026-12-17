@@ -1,6 +1,6 @@
 # ADR 0643: 数式の PDF、HTML、EPUB、テキストへの出し方
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

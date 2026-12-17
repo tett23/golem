@@ -86,7 +86,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - PDF/X-4p の外部のプロファイルを、呼び出し側がパスで渡す入力。
   - 台帳を固定する golem-pdf の ADR（A3）。
 - **`golem validate pdf-x4`（未実装）**：検査器を呼ぶコマンド。検査器の台帳を固定する ADR が採択された後に実装し、仕様書とマニュアルに書く（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
-- **Markdown の出力の引用（未実装）**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) は、Markdown の出力で引用の段落を `>` で書くと決めた。今の main には Markdown を出力するターゲットがないので、ターゲットを入れるときに引用の書き方を合わせて実装する。
 
 ### 本の部品の拡張
 
@@ -232,8 +231,8 @@ v3 の GUI は、次の原則に従って作る。
 
 - **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、この三つと四つ目の `unsupervised-proofreading` が診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
 - **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）と、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md) の A1（同じ三つの見本のテキストフレーム `opening` の中のドロップキャップを目で確かめる）が残っている。見本は `examples/driver/specimens/drop-caps/` の三つのプロジェクトで、どれも本文の段落のほかに、ドロップキャップの段落を持つテキストフレームを一つ置く。
-- **図版の分割、見開き、裁ち落としの見本**：[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) の A1（`split`、`spread`、`extent=bleed`、`caption-position` の三つの値の図版を持つ見本を、横組みと縦組みの PDF で組み、メンテナーが目で確かめる。見開きの図版は、左右のページを並べて表示し、のどで画像がつながっていることを確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/figure-extent/horizontal/` と `vertical/` であり、フォントを写してから `golem build` で組む。[root ADR 0382](adr/0382-figure-extent-and-captions.md) と 0509 は、この確かめを終えるまで `superseded-pending` のままとする。
-- **PDF のカラーグリフの見え方**：[root ADR 0596](adr/0596-draw-colr-glyphs-in-pdf.md) の A1（COLR v0 の fixture と Noto の COLRv1 版の絵文字で PDF と閲覧用 PDF を組み、色と文字位置を目で確かめる）、A2（縦組みと横組みの同じ fixture で、ベクトルで描いたグリフと画像で描いたグリフのベースライン、字幅、改行を目で確かめる）、A3 の後半（同じ原稿、フォント、設定から macOS と Linux で組んだ PDF を比べる）が残っている。文字抽出、画像の解像度と再利用、PDF/X-4 の検査は、golem-driver のテストが確かめる。fixture は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。0596 は、この確かめを終えるまで `accepted-pending` のままとする。
+- **図版の分割、見開き、裁ち落としの見本**：[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) の A1（`split`、`spread`、`extent=bleed`、`caption-position` の三つの値の図版を持つ見本を、横組みと縦組みの PDF で組み、メンテナーが目で確かめる。見開きの図版は、左右のページを並べて表示し、のどで画像がつながっていることを確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/figure-extent/horizontal/` と `vertical/` であり、フォントを写してから `golem build` で組む（関連: [root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
+- **PDF のカラーグリフの見え方**：[root ADR 0596](adr/0596-draw-colr-glyphs-in-pdf.md) の A1（COLR v0 の fixture と Noto の COLRv1 版の絵文字で PDF と閲覧用 PDF を組み、色と文字位置を目で確かめる）、A2（縦組みと横組みの同じ fixture で、ベクトルで描いたグリフと画像で描いたグリフのベースライン、字幅、改行を目で確かめる）、A3 の後半（同じ原稿、フォント、設定から macOS と Linux で組んだ PDF を比べる）が残っている。文字抽出、画像の解像度と再利用、PDF/X-4 の検査は、golem-driver のテストが確かめる。fixture は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。
 - **U+FE0E のカラーの絵文字と ktav の合成フォント**：[root ADR 0638](adr/0638-honour-text-presentation-in-colour-emoji-and-check-composite-fonts.md) の A1 と A2 が残っている。手順の詳細は ADR の「テスト設計」にある。
   - A1 は、「海❤海」「海❤️海」「海❤︎海」「海©海」「海©️海」「海©︎海」「海😀︎海」の段落を組んで確かめる。googlefonts/noto-emoji の `NotoColorEmoji.ttf`（CBDT）と `Noto-COLRv1.ttf`（COLR 版 1）のそれぞれで、印刷用 PDF と画面で読む PDF に組み、ページの画像にする。`❤︎` と `©︎` と `😀︎` がカラーで見え、それぞれに G08139 が一つずつ出て、G08129 が出ないことを確かめる。
   - A2 は、ktav 1.0.0-rc7 以降で作る二つの合成フォントで確かめる。どちらも六つの文字種に和文の書体を当て、`emoji` に Noto Color Emoji（CBDT）か COLRv1 版を当てる。それぞれを `[fonts.body]` の `ja` と `unicode-fonts` の `{ match = ["emoji"] }` に当て、横組みと縦組みで組む。確かめることは次のとおりである。
@@ -243,7 +242,7 @@ v3 の GUI は、次の原則に従って作る。
     - `golem preflight` の PDF/X-4 の検査を通る。
   - 手元で合成フォントを作れないとき（ktav のカタログの取得に 9 GB を超える空きが要る）は、Aleph の側で同じ手順で作った合成フォントを受け取って確かめる。
   - U+FE0E の描き方、G08139、輪郭のテーブルを持たないフォントの空のグリフ、A3 の PDF/X-4 の検査は、golem-font と golem-driver のテストが確かめる。
-- **PDF のビットマップの絵文字の見え方**：[root ADR 0594](adr/0594-draw-bitmap-emoji-in-pdf.md) の A1（Noto Color Emoji のカラー描画とコピー）および A2（sbix の横組みと縦組みの画像配置と透明部分）は [2026-12-17 の監査記録](audits/2026-12-17-adr0594-bitmap-emoji-checks.md) で確かめた。A3 の後半（同じ入力の PDF を macOS と Linux で比べる）が残っている。0594 は、この確かめを終えるまで `superseded-pending` のままとする。
+- **PDF のビットマップの絵文字の見え方**：[root ADR 0594](adr/0594-draw-bitmap-emoji-in-pdf.md) の A1（Noto Color Emoji のカラー描画とコピー）および A2（sbix の横組みと縦組みの画像配置と透明部分）は [2026-12-17 の監査記録](audits/2026-12-17-adr0594-bitmap-emoji-checks.md) で確かめた。A3 の後半（同じ入力の PDF を macOS と Linux で比べる）が残っている。
   - G08100 が出ないこと、文字のコピー、画像の選び方と再利用、透明部分の保持、PDF/X-4 の検査は、golem-driver のテストが確かめる。fixture は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **テキストフレームの続きの試し組み**：[root ADR 0674](adr/0674-frame-overflow-severity.md) の A1（幅の違う三つのフレームを `[frame-links]` でつなぎ、同じ段落の続きと、最後に残った最初の字の位置を、Aleph の試し組みから確かめる）が残っている。Golem の側は、`golem build --target pdf --profile dev --snapshot-stdin` の G07139 の事実（通ったフレーム、そのページと外接矩形、残った最初の字と最後の字のバイト区間）と、事実の `revision` で応える。golem-driver の `root_adr0674_a1_facts` と golem-cli の `root_adr0674_a1_help` が、その値を確かめる。
@@ -300,9 +299,13 @@ v3 の GUI は、次の原則に従って作る。
 - **入れ子のかぎ括弧の小かぎ**：[root ADR 0632](adr/0632-set-nested-kagi-brackets-in-short-glyphs.md) の A1（`[composition]` に `nested-kagi = "short"` を書いた横組みと縦組みの PDF を画像にして、入れ子のかぎ括弧が外のかぎ括弧より短い画で描かれていることを目で確かめる）が残っている。見本は無いので、Adobe-Japan1-4 以降の CID キーのフォント（凸版文久明朝 Pr6N など）で確かめるときに作る。I1 から I6 は、golem-layout と golem-driver のテストが確かめる。
 - **`[q]` の引用符の見本**：[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md) の A1（日本語の本で `[q: 東京]`、`[q "❝❞": 東京]`、`[q "〝〟": 東京]` を組み、引用符と前後の字の空きが括弧として組まれていることを、メンテナーがページの画像で目で確かめる）が残っている。実装のときに、入れ子の `[q]`、`[lang en: [q: Tokyo]]`、`[q "🙶🙷": 東京]` を加えた縦組みと横組みの見本を組んでページの画像にしたが、メンテナーの確かめはまだである。
 - **表のセルの結合の見本**：[root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md) の A3（JIS の様式例の履歴書の個人の欄を、結合したセルと、ラベルと値のあいだの縦の罫を引いた表で組み、メンテナーがページの画像で、領域の中に罫が引かれず、中身が領域の左上にそろっていることを目で確かめる）が残っている。
-- **仮名の濁点の見本**：[root ADR 0673](adr/0673-kana-dakuten.md) の A1（縦横のゲラと本組で任意の仮名に濁点が付き、PDF から対応する文字列を抽出できることを、メンテナーが目で確かめる）が残っている。見本は `examples/driver/specimens/dakuten/horizontal/` と `vertical/` の二冊で、本文の書体が合成するか位置を合わせる字と、文字スタイル `substitute` の書体（golem-font のテストの Source Han Sans の部分集合）が代用の濁点を重ねる `ャ` を並べる。フォントを写してから `golem build` で組む。文字列の抽出は golem-driver のテスト `root_adr0673_a1_extract` が確かめるので、目で確かめるのは濁点の位置と大きさである。確かめるまで、0673 は `accepted-pending` のままとする。
+- **仮名の濁点の見本**：[root ADR 0673](adr/0673-kana-dakuten.md) の A1（縦横のゲラと本組で任意の仮名に濁点が付き、PDF から対応する文字列を抽出できることを、メンテナーが目で確かめる）が残っている。見本は `examples/driver/specimens/dakuten/horizontal/` と `vertical/` の二冊で、本文の書体が合成するか位置を合わせる字と、文字スタイル `substitute` の書体（golem-font のテストの Source Han Sans の部分集合）が代用の濁点を重ねる `ャ` を並べる。フォントを写してから `golem build` で組む。文字列の抽出は golem-driver のテスト `root_adr0673_a1_extract` が確かめるので、目で確かめるのは濁点の位置と大きさである。
 - **引用の版面と抽出文字**：[root ADR 0696](adr/0696-typeset-quoted-and-fenced-prose.md) の A2（出典を省いた複数段落の引用を横組みと縦組みの PDF に出し、版面をまたぐ場合の配置と、PDF から抽出した文字を、メンテナーが照合する）が残っている。引用の段落は通常の段落と同じ行分割と改ページで組み、タグ付き PDF では `BlockQuote` の中の `P` になる。
 - **Aleph のパネルで保存した禁則の集合**：[root ADR 0675](adr/0675-custom-kinsoku.md) の A1（Aleph のパネルで禁則の集合を保存し、読み込み直したときと PDF の行分割に同じように反映されることを、メンテナーが Aleph の画面と PDF で確かめる）が残っている。Golem の側は、`golem kinsoku --schema 2` の結果と組版の分割の候補が一致することを `root_adr0675_a1_panel` が確かめる。
+- **数式の HTML での見え方**：[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md) の A4（数式を含む HTML を Chromium、Firefox、Safari で開き、数式が表示されることをメンテナーが目で確かめる）が残っている。I1 から I6 のテスト、EPUB の `epubcheck`、PDF の `veraPDF`（PDF/UA-1）の検査、仕様書とマニュアルへの記述は完了している。
+- **TikZ の二重線の見え方**：[root ADR 0690](adr/0690-draw-tikz-double-lines.md) の A2（圏論サンプルから抽出した図 9.3 と図 9.4 を PDF と SVG に組み、二重線と一重線を見分けられることを目で確かめる）が残っている。I1 から I4 のテスト、仕様書とマニュアルへの記述は完了している。
+- **tikz-cd の名前付きラベルへの矢印の接続**：[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md) の A2（圏論サンプルの米田の補題の図から抽出した fixture を PDF と SVG に出力し、矢印の端を目で確かめる）が残っている。I1 から I4 のテスト、仕様書とマニュアルへの記述は完了している。
+- **見本の本のリリース用 zip と README のリンク**（次のリリースのときに確かめる）：[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md) の A3（次のタグのリリースの下書きに `golem-samples-<タグ>.zip` があり、`SHA256SUMS` に載っていること）と A4（zip の README のリンクから、そのタグの原稿のディレクトリを開けることを手で確かめる）が残っている。
 
 ## 未決事項
 

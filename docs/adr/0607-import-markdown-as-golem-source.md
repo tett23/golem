@@ -1,6 +1,6 @@
 # ADR 0607: Markdown を Golem の原稿に変換する
 
-Status: superseded-pending [{"part":"不変条件 の I6 と境界の表のルビの行","by":["docs/adr/0619-drop-the-markdown-round-trip-of-adr-0607.md"],"kind":"replace"},{"part":"テスト設計 の I6","by":["docs/adr/0619-drop-the-markdown-round-trip-of-adr-0607.md"],"kind":"replace"}]
+Status: superseded [{"part":"不変条件 の I6 と境界の表のルビの行","by":["docs/adr/0619-drop-the-markdown-round-trip-of-adr-0607.md"],"kind":"replace"},{"part":"テスト設計 の I6","by":["docs/adr/0619-drop-the-markdown-round-trip-of-adr-0607.md"],"kind":"replace"}]
 
 ## 文脈
 

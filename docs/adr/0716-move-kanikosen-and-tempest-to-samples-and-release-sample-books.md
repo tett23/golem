@@ -1,6 +1,6 @@
 # ADR 0716: 『蟹工船』と『テンペスト』を samples に移し、見本の本の PDF を zip にしてリリースに添える
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
