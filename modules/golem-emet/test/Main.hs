@@ -1,17 +1,16 @@
-{-# LANGUAGE CPP #-}
-
 module Main (main) where
 
 import AliasCycleSpec (aliasCycleTests)
 import BookSpec (bookTests)
+import Control.Monad (when)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isNothing)
 import Data.Ratio ((%))
 import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.IO qualified as TIO
 import DiagnosticSplitSpec (diagnosticSplitTests)
-#if !defined(mingw32_HOST_OS)
 import EmbedSpec (embedTests)
-import RecipesSpec (recipesTests)
-#endif
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)
@@ -28,11 +27,16 @@ import ImportSpec (importTests)
 import InheritSpec (inheritTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
+import RecipesSpec (recipesTests)
 import RequirementSpec (requirementTests)
 import SettingSpec (settingTests)
 import SpanSpec (spanTests)
 import SpreadSpec (spreadTests)
 import Support qualified as S
+import System.Directory (doesFileExist)
+import System.Environment (getExecutablePath, lookupEnv, setEnv)
+import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.Info (os)
 import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
@@ -55,17 +59,51 @@ works around a GHC bug and is not a property of Golem: an ADR lifts it
 once a GHC that fixes #28001 is in use.
 -}
 main :: IO ()
-main =
+main = do
+  ensurePegHsEnv
   enterPackageDirectory
-    >> defaultMain
-      (watchTests 300 (localOption (NumThreads 1) (testGroup "golem-emet" (platformEmbedTests <> [tests]))))
+  defaultMain
+    (watchTests 300 (localOption (NumThreads 1) (testGroup "golem-emet" (platformEmbedTests <> [tests]))))
+
+ensurePegHsEnv :: IO ()
+ensurePegHsEnv = do
+  existing <- lookupEnv "PEG_HS"
+  when (isNothing existing) $ do
+    exe <- getExecutablePath
+    case findDistDir exe of
+      Nothing -> pure ()
+      Just distDir -> do
+        let planPath = distDir </> "cache" </> "plan.json"
+        hasPlan <- doesFileExist planPath
+        when hasPlan $ do
+          planText <- TIO.readFile planPath
+          let exeSuffix = if os == "mingw32" then "peg-hs.exe" else "peg-hs"
+          case extractPegHsBin exeSuffix planText of
+            Nothing -> pure ()
+            Just binPath -> do
+              ok <- doesFileExist binPath
+              when ok (setEnv "PEG_HS" binPath)
+  where
+    findDistDir p
+      | takeFileName p == "dist-newstyle" = Just p
+      | takeDirectory p == p = Nothing
+      | otherwise = findDistDir (takeDirectory p)
+
+    extractPegHsBin suffix = go
+      where
+        needle = "\"bin-file\":\""
+        go rest = case T.breakOn needle rest of
+          (_, restAfter)
+            | T.null restAfter -> Nothing
+            | otherwise ->
+                let afterKey = T.drop (T.length needle) restAfter
+                    (val, tailText) = T.breakOn "\"" afterKey
+                 in if suffix `T.isSuffixOf` val
+                      then Just (T.unpack val)
+                      else go tailText
 
 platformEmbedTests :: [TestTree]
-#if !defined(mingw32_HOST_OS)
 platformEmbedTests = [embedTests, recipesTests]
-#else
-platformEmbedTests = []
-#endif
 
 tests :: TestTree
 tests =

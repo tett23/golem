@@ -172,11 +172,14 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: sh scripts/fetch-sofel.sh
-      - name: emet C API (Linux; root ADR 0659)
-        if: runner.os == 'Linux'
-        timeout-minutes: 15
+      - name: emet C API (root ADR 0659, root ADR 0730)
+        timeout-minutes: 25
         shell: bash
-        run: sh scripts/fetch-emet.sh
+        run: |
+          sh scripts/fetch-emet.sh
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            cygpath -w "$(pwd)/third_party/emet/x86_64-pc-windows-gnu/bin" >> "$GITHUB_PATH"
+          fi
       # sofel is built from its pinned source for x86_64-pc-windows-msvc,
       # and wasmtime is its MSVC release; both are DLLs, which go on PATH
       - name: wasmtime and sofel (Windows; root ADR 0668)
@@ -230,7 +233,7 @@ jobs:
             $isolated = Join-Path $env:RUNNER_TEMP 'golem-isolated'
             New-Item -ItemType Directory -Force $isolated | Out-Null
             Copy-Item $golem $isolated
-            Copy-Item third_party/wasmtime/bin/*.dll, third_party/sofel/x86_64-pc-windows-msvc/bin/*.dll $isolated
+            Copy-Item third_party/wasmtime/bin/*.dll, third_party/sofel/x86_64-pc-windows-msvc/bin/*.dll, third_party/emet/x86_64-pc-windows-gnu/bin/*.dll $isolated
             # the winpthreads of the MinGW toolchain of GHC, which the C
             # runtime of GHC's clang links dynamically
             $libdir = ghc --print-libdir

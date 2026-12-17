@@ -220,7 +220,52 @@ embedTests =
                 ]
         withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
           res <- callEntry entry "mode" [ArgUnit]
-          res @?= Right (ValString "Horizontal")
+          res @?= Right (ValString "Horizontal"),
+      testCase "root_adr0730_i1_export_kind_and_alias_resolution" $ do
+        let src =
+              T.unlines
+                [ "@inline(\"em-note\")",
+                  "pub makeNote :: String -> List Inline",
+                  "makeNote s = inline::text s",
+                  "",
+                  "pub paraFallback :: String -> List Block",
+                  "paraFallback s = block::paragraph (inline::text s)",
+                  "",
+                  "@filter",
+                  "pub rewriteInlines :: List Inline -> List Inline",
+                  "rewriteInlines xs = xs",
+                  "",
+                  "pub helper :: Int -> Int",
+                  "helper n = n + 1"
+                ]
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
+          let resolved = mapM resolveExportKind (entryExports entry)
+          case resolved of
+            Left err -> assertFailure ("resolveExportKind failed: " <> show err)
+            Right items -> do
+              let byName = Map.fromList [(reSourceName r, (rePublicName r, reKind r)) | Just r <- items]
+              Map.lookup "makeNote" byName @?= Just ("em-note", ExportInline)
+              Map.lookup "paraFallback" byName @?= Just ("paraFallback", ExportBlock)
+              Map.lookup "rewriteInlines" byName @?= Just ("rewriteInlines", ExportFilter)
+              Map.lookup "helper" byName @?= Nothing,
+      testCase "root_adr0730_i2_named_args_and_default_values" $ do
+        let src =
+              T.unlines
+                [ "@inline(\"tag\")",
+                  "@defaults(label = \"note\", suffix = \"!\")",
+                  "pub tagText :: String -> String -> List Inline",
+                  "tagText label suffix = inline::text (label ++ \":\" ++ suffix)"
+                ]
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
+          res1 <- callEntryNamed entry "tag" [] [("label", ArgString "warn")]
+          case res1 of
+            Right (ValInlines [D.Text _ "warn:!"]) -> pure ()
+            other -> assertFailure ("expected warn:!, got: " <> show other)
+          res2 <- callEntryNamed entry "tag" [] [("unknown", ArgString "x")]
+          case res2 of
+            Left (EmbedCallFailed _ (d : _)) ->
+              assertBool ("expected G03xxx, got " <> T.unpack (edCode d)) ("G03" `T.isPrefixOf` edCode d)
+            other -> assertFailure ("expected boundary diagnostic for unknown arg, got: " <> show other)
     ]
   where
     stripInlineSpan = \case

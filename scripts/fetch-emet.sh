@@ -17,15 +17,16 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-EMET_COMMIT=a5cea48c4512cdc4ce19bc9b9af5bea9197f40e8
-EMET_SHA=714150f3b9a0760a096f1924435f928d72b802f990dc8e81c435115e01f3f012
-MIMOID_COMMIT=840acc992e32eb277ff0b87a64a1049c68bde672
-MIMOID_SHA=2f4bbdac6d0ced64e27c9890bbc9a2b9028b1c0f26ab146e037025fbdb9897c4
+EMET_COMMIT=b34bbb81a4195e2f701dee0d7980229004cc2235
+EMET_SHA=9d343bf7d64a02a837ab5be919c4eefb3cd2505e476604f22a3e7ea8b12fe4ff
+MIMOID_COMMIT=755c17731763d79c7d50194cfd0f4f3ecce73952
+MIMOID_SHA=2ba38ca5ac28415da51ab6c5e4290fedd7d5c0525733d7fd439605fa3ce34b80
 RUST_VERSION=1.100.0
 
 native_target() {
   case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) echo aarch64-apple-darwin ;;
+    MINGW*-x86_64|MSYS*-x86_64) echo x86_64-pc-windows-gnu ;;
     Linux-x86_64|Linux-aarch64)
       if [ -f /etc/alpine-release ] || { ldd --version 2>&1 || true; } | grep -q musl; then
         echo "$(uname -m)-unknown-linux-musl"
@@ -53,7 +54,7 @@ esac
 
 case "$TARGET" in
   aarch64-apple-darwin|x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu|\
-  x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|wasm32-wasip1) ;;
+  x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|x86_64-pc-windows-gnu|wasm32-wasip1) ;;
   *) echo "fetch-emet: unsupported target $TARGET" >&2; exit 1 ;;
 esac
 
@@ -62,16 +63,21 @@ DEST=$BASE/$TARGET
 if [ "$PATH_ONLY" = true ]; then printf '%s\n' "$DEST"; exit 0; fi
 ID="$EMET_COMMIT $EMET_SHA $MIMOID_COMMIT $MIMOID_SHA $RUST_VERSION $TARGET private-runtime-v1"
 write_cabal_local() {
+  CABAL_DEST=$DEST
+  if command -v cygpath >/dev/null 2>&1; then
+    CABAL_DEST=$(cygpath -m "$DEST")
+  fi
   for project in $PROJECTS; do
     local_file=$ROOT/$project
-    if ! grep -Fq "extra-lib-dirs: $DEST/lib" "$local_file" 2>/dev/null; then
+    if ! grep -Fq "extra-lib-dirs: $CABAL_DEST/lib" "$local_file" 2>/dev/null; then
       printf '\n-- written by scripts/fetch-emet.sh\npackage golem-emet\n  extra-include-dirs: %s/include\n  extra-lib-dirs: %s/lib\n' \
-        "$DEST" "$DEST" >>"$local_file"
+        "$CABAL_DEST" "$CABAL_DEST" >>"$local_file"
     fi
   done
 }
 if [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
-   [ -s "$DEST/include/emet.h" ] && [ -s "$DEST/lib/libemet.a" ] &&
+   [ -s "$DEST/include/emet.h" ] &&
+   { [ -s "$DEST/lib/libemet.a" ] || [ -s "$DEST/lib/libemet.dll.a" ]; } &&
    [ -s "$DEST/LICENSE" ] && [ -s "$DEST/mimoid-LICENSE" ]; then
   write_cabal_local
   exit 0
@@ -82,7 +88,7 @@ fi
 privatize_rust_personality() {
   archive=$1
   case "$TARGET" in
-    wasm32-wasip1) return 0 ;;
+    wasm32-wasip1|x86_64-pc-windows-gnu) return 0 ;;
     *-apple-darwin) prefix=_ ;;
     *) prefix='' ;;
   esac
@@ -164,6 +170,12 @@ MIMOID=$TMP/vendor/mimoid-$MIMOID_COMMIT
 # Use the already verified archive as Cargo's local source for the locked
 # git dependency. The archive's SHA-256 covers every file in this directory.
 printf '%s\n' '{"files":{},"package":null}' >"$MIMOID/.cargo-checksum.json"
+for subcrate in "$MIMOID"/crates/*; do
+  if [ -f "$subcrate/Cargo.toml" ]; then
+    printf '%s\n' '{"files":{},"package":null}' >"$subcrate/.cargo-checksum.json"
+    ln -s "$subcrate" "$TMP/vendor/$(basename "$subcrate")"
+  fi
+done
 mkdir -p "$SRC/.cargo"
 cat >"$SRC/.cargo/config.toml" <<EOF_CONFIG
 [source.mimoid-git]
@@ -179,11 +191,28 @@ EOF_CONFIG
   cd "$SRC"
   # Let the native Golem executable select the final C runtime on musl.
   case "$TARGET" in *-musl) export RUSTFLAGS='-C target-feature=-crt-static' ;; esac
+  case "$TARGET" in
+    x86_64-pc-windows-gnu) CRATE_TYPE=cdylib ;;
+    *) CRATE_TYPE=staticlib ;;
+  esac
   cargo +"$RUST_VERSION" rustc --offline --locked --release --target-dir "$TMP/rust" \
-    --target "$TARGET" --lib --crate-type staticlib
+    --target "$TARGET" --lib --crate-type "$CRATE_TYPE"
 )
 cp "$SRC/include/emet.h" "$TMP/package/include/"
-cp "$TMP/rust/$TARGET/release/libemet.a" "$TMP/package/lib/"
+case "$TARGET" in
+  x86_64-pc-windows-gnu)
+    mkdir -p "$TMP/package/bin"
+    cp "$TMP/rust/$TARGET/release/emet.dll" "$TMP/package/bin/emet.dll"
+    if [ -f "$TMP/rust/$TARGET/release/libemet.dll.a" ]; then
+      cp "$TMP/rust/$TARGET/release/libemet.dll.a" "$TMP/package/lib/libemet.dll.a"
+    else
+      cp "$TMP/rust/$TARGET/release/emet.dll.a" "$TMP/package/lib/libemet.dll.a"
+    fi
+    ;;
+  *)
+    cp "$TMP/rust/$TARGET/release/libemet.a" "$TMP/package/lib/"
+    ;;
+esac
 cp "$SRC/LICENSE" "$TMP/package/LICENSE"
 cp "$MIMOID/LICENSE" "$TMP/package/mimoid-LICENSE"
 privatize_rust_personality "$TMP/package/lib/libemet.a"
