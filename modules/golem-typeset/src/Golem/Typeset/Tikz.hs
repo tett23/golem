@@ -13,6 +13,7 @@ module Golem.Typeset.Tikz
   )
 where
 
+import Control.Monad (zipWithM)
 import Data.ByteString (ByteString)
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
@@ -154,7 +155,7 @@ bookHasTikz book = or [any hasTikz (docBlocks d) | d <- bookDocs book]
       FigureBlock Figure {figSource = FigureTikz {}} -> True
       BulletList items -> any (any hasTikz . itemBlocks) items
       OrderedList items -> any (any hasTikz . itemBlocks) items
-      DefList gs -> any (any hasTikz) (concatMap dgDefs gs)
+      DefList gs -> any (any (any hasTikz) . dgDefs) gs
       FrameBlock _ held -> any hasTikz held
       QuoteBlock held -> any hasTikz held
       _ -> False
@@ -365,7 +366,7 @@ tikzFigureSvg fonts style size alt tf = do
     pt = realToFrac (fromSp Pt size) :: Double
     macros = fst (parseStyleMacros (stMathMacros style))
     shaping = Shaping (bodyRole style) False [] False
-    zipWithM' f xs ys = sequence (zipWith f xs ys)
+    zipWithM' = zipWithM
     fmtD d = showRationalDigits 6 (toRational d)
     rgbAttr (CmykColor c m y k) =
       let (r8, g8, b8) = Color.cmykPercentToRgb8 (round (fromIntegral c / 100 :: Rational), round (fromIntegral m / 100 :: Rational), round (fromIntegral y / 100 :: Rational), round (fromIntegral k / 100 :: Rational))

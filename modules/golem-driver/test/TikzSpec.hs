@@ -84,7 +84,7 @@ tikzTests =
         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetHtml], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
-          svgDir <- pure (dir </> "build/html/images/golem-tikz")
+          let svgDir = dir </> "build/html/images/golem-tikz"
           svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory svgDir
           length svgs @?= 2
           contents <- mapM (\f -> TE.decodeUtf8 <$> BS.readFile (svgDir </> f)) svgs
