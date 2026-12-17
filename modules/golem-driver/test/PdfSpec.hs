@@ -3022,6 +3022,27 @@ ligatureTests =
       assertBool "the JPEG is kept as DCT" ("/DCTDecode" `BS.isInfixOf` cpRaw pdf)
       (_, again) <- colourPdf style files source
       cpRaw again @?= cpRaw pdf,
+    testCase "root ADR 0594 A2: sbix fixture places images in both horizontal and vertical writing and preserves alpha" $ do
+      noto <- notoBytes
+      sbix <- BS.readFile "test/fixtures/colour-fonts/sbix-strikes.ttf"
+      let vertical = replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)
+          files = [("fonts/body.otf", noto), ("fonts/colour.ttf", sbix)]
+          source = "海\x1F3FF海\x1F3FC海\n"
+      forM_ [horizontalStyle, vertical] $ \base -> do
+        (r, pdf) <- colourPdf (base <> colourStyle "U+1F3FB..U+1F3FF") files source
+        filter isError (brDiagnostics r) @?= []
+        imagesDrawn (pageContent pdf) @?= 2
+        assertBool "the PNG sbix glyph preserves alpha" ("/SMask" `BS.isInfixOf` cpRaw pdf)
+        assertBool ("images have positive size in vertical: " <> show (imageSizes (pageContent pdf))) (all (\(w, h) -> w > 0 && h > 0) (imageSizes (pageContent pdf))),
+    testCase "root ADR 0594 A3: bitmap emoji in PDF/X-4 passes preflight" $ do
+      noto <- notoBytes
+      cbdt <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+      profile <- BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
+      withSystemTempDirectory "golem-emoji-x4" $ \tmp -> do
+        let style = horizontalStyle <> colourStyle "emoji" <> "\n[color]\nintent = \"x.icc\"\n"
+        writeProject tmp miniManifest style "\x1F600海\n" [("fonts/body.otf", noto), ("fonts/colour.ttf", cbdt), ("x.icc", profile)]
+        checked <- preflight (defaultPreflightOptions tmp)
+        [d | d <- prDiagnostics checked, diagCode d == DiagnosticCode "G09014"] @?= [],
     testCase "root ADR 0594 I5: a bitmap that cannot be read is drawn as text with G08131" $ do
       noto <- notoBytes
       sbix <- BS.readFile "test/fixtures/colour-fonts/sbix-strikes.ttf"
