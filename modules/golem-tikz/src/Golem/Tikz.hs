@@ -84,7 +84,9 @@ data TikzEnv = TikzEnv
     -- | the content of a node set in Golem's fonts, @$...$@ as math
     teNode :: Text -> NodeBox,
     -- | the size of the type, in points, for em
-    teFontSize :: !Double
+    teFontSize :: !Double,
+    -- | project-wide styles from style.toml [tikz.styles]
+    teStyles :: !(Map Text Text)
   }
 
 -- ------------------------------------------------------------------ drawn things
@@ -354,8 +356,9 @@ expandKVs = go (0 :: Int)
             | Just name <- T.stripSuffix "/.style" k -> go depth (Map.insert (normKey name) (StyleDef (unbrace (fromMaybe "" v)) (defaultOf (normKey name) styles)) styles) rest
             | Just name <- T.stripSuffix "/.append style" k ->
                 let n = normKey name
-                    StyleDef old d = Map.findWithDefault (StyleDef "" Nothing) n styles
-                 in go depth (Map.insert n (StyleDef (old <> "," <> unbrace (fromMaybe "" v)) d) styles) rest
+                 in case Map.lookup n styles of
+                      Nothing -> Left ("G08813" <> ": 未定義のスタイルです: " <> name)
+                      Just (StyleDef old d) -> go depth (Map.insert n (StyleDef (old <> "," <> unbrace (fromMaybe "" v)) d) styles) rest
             | Just name <- T.stripSuffix "/.default" k ->
                 let n = normKey name
                     StyleDef body _ = Map.findWithDefault (StyleDef "" Nothing) n styles
@@ -516,13 +519,13 @@ applyKV env o (k, mv) = case k of
       "round" -> pure TikzCapRound
       "rect" -> pure TikzCapSquare
       "butt" -> pure TikzCapButt
-      _ -> Left ("G08812: TikZ の line cap を知りません: " <> v)
+      _ -> Left ("G08812" <> ": TikZ の line cap を知りません: " <> v)
   "line join" ->
     (\j -> o {oJoin = Just j}) <$> case v of
       "round" -> pure TikzJoinRound
       "bevel" -> pure TikzJoinBevel
       "miter" -> pure TikzJoinMiter
-      _ -> Left ("G08812: TikZ の line join を知りません: " <> v)
+      _ -> Left ("G08812" <> ": TikZ の line join を知りません: " <> v)
   "preaction" -> pure o {oPre = Just (parseKVs (unbrace v))}
   -- transforms
   "shift" -> do
@@ -595,7 +598,7 @@ applyKV env o (k, mv) = case k of
     | Just d <- placement k -> placeKey d
     | not hasV, Right c <- color k -> pure o {oColor = c, oTextColor = Nothing}
     | not hasV, Left (code, msg) <- resolveColor (teColor env) k, code == "G08815" -> Left (code <> ": " <> msg)
-    | otherwise -> Left ("G08812: TikZ のオプションを知りません: " <> k <> maybe "" ("=" <>) mv)
+    | otherwise -> Left ("G08812" <> ": TikZ のオプションを知りません: " <> k <> maybe "" ("=" <>) mv)
   where
     v = fromMaybe "" mv
     hasV = isJust mv
@@ -713,7 +716,8 @@ compileTikz env mOpts bodyLines =
       defaultSpan = case bodyLines of
         (LocatedText sp _ : _) -> sp
         [] -> maybe (SrcSpan (FileId 0) 0 0) locSpan mOpts
-      ctx0 = Ctx idM (cm, 0) (0, cm) [] builtinStyles
+      envStyles = Map.map (`StyleDef` Nothing) (teStyles env)
+      ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles)
       st0 = St Map.empty [] ctx0 Nothing
       bodyTrimmed = T.strip src1
    in if T.null bodyTrimmed && T.null (T.strip optTxt)
@@ -1174,12 +1178,12 @@ paintPath env opts segs0 = do
             | [SMove start, SLine end] <- lineSegs,
               start == end ->
                 Left "G08816: 二重線の始点と終点が一致しています"
-            | not (null (fst dash)) -> Left "G08812: 破線の二重線は範囲外です"
-            | oDrawA opts < 1 -> Left "G08812: 不透明度が 1 未満の二重線は範囲外です"
-            | any (/= TikzCapButt) (oCap opts) -> Left "G08812: 平らでない線端の二重線は範囲外です"
+            | not (null (fst dash)) -> Left ("G08812" <> ": 破線の二重線は範囲外です")
+            | oDrawA opts < 1 -> Left ("G08812" <> ": 不透明度が 1 未満の二重線は範囲外です")
+            | any (/= TikzCapButt) (oCap opts) -> Left ("G08812" <> ": 平らでない線端の二重線は範囲外です")
             | [SMove start, SLine end] <- lineSegs ->
                 Right [DDoubleLine c dc lw inner start end]
-            | otherwise -> Left "G08812: 曲線や複数線分の二重線は範囲外です"
+            | otherwise -> Left ("G08812" <> ": 曲線や複数線分の二重線は範囲外です")
   strokes <- strokesE
   pure (if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else [])
   where
@@ -2100,7 +2104,7 @@ vecVars vars (Frame fm xv yv) ct
       xp <- comp xv x
       yp <- comp yv y
       pure (linM fm (add xp yp))
-  | otherwise = Left ("G08817: TikZ のノードまたは座標を知りません: (" <> ct <> ")")
+  | otherwise = Left ("G08817" <> ": TikZ のノードまたは座標を知りません: (" <> ct <> ")")
   where
     comp unit t = do
       (v, u) <- evalExpr vars t

@@ -137,6 +137,11 @@ HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文
 math = true
 ```
 
+[code: tikz] の囲みでは [code: tikzpicture] の中身だけを書き（[code: tikzcd] 環境は全体を書きます）、[code: alt="…"] を必須とし、[code: options="…"] や [code: caption="…"] などの図版属性を指定できます。
+直線の二重線には [code: double]、[code: double=<スウォッチ名>]、[code: double distance=<長さ>]（既定 [code: 0.6pt]）、[code: tikzcd] の [code: Rightarrow] と [code: equal]（既定間隔は基準数式サイズの 5 分の 1）を使えます。
+[code: tikzcd] の矢印のラベルに [code: ""\{name=U, below\}] のように名前（ASCII 英字始まり、英数字・ハイフン・アンダースコア、[code: r]/[code: l]/[code: u]/[code: d] のみは不可）を付け、別の矢印から [code: from=U] や [code: to=D] で接続できます。
+二重線の制約違反や [code: from]/[code: to] と相対方向の併用は G08812、0 以下の寸法や一致端点は G08816、未定義スウォッチは G08814、未定義ラベル参照は G08817、重複ラベル名は G08822 となります。
+
 @label metadata
 ## 本の情報を書く
 

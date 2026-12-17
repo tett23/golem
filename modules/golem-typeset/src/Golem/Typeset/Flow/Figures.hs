@@ -93,6 +93,7 @@ import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
+import Golem.Typeset.Tikz (isTikzSource)
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
@@ -1005,7 +1006,9 @@ loadFigures inp = do
   pairs <- mapM loadOne (figureKeys inp)
   pure (Map.fromList pairs)
   where
-    loadOne k@(s, page) = case Map.lookup s (bookDrawings (piBook inp)) of
+    loadOne k@(s, page)
+      | isTikzSource s = pure (k, Right (P.SvgFigure (P.Drawing (1, 1) [] [])))
+      | otherwise = case Map.lookup s (bookDrawings (piBook inp)) of
       Just drawing -> pure (k, Right (P.SvgFigure (layoutDrawing drawing)))
       Nothing -> do
         bytes <- figureBytes inp s
@@ -1063,7 +1066,7 @@ loadFigures inp = do
 loadFigureSources :: PdfInput -> IO (Map Text BS.ByteString)
 loadFigureSources inp = Map.fromList <$> mapM (\source -> (source,) <$> figureBytes inp source) files
   where
-    files = filter (`Map.notMember` bookDrawings (piBook inp)) (nub (map fst (figureKeys inp)))
+    files = filter (\s -> Map.notMember s (bookDrawings (piBook inp)) && not (isTikzSource s)) (nub (map fst (figureKeys inp)))
 
 figureBytes :: PdfInput -> Text -> IO BS.ByteString
 figureBytes inp source =
@@ -1086,7 +1089,7 @@ loadScreenFigures inp = do
   where
     drawings = bookDrawings (piBook inp)
     native = [((s, page), P.SvgFigure (P.screenDrawing (layoutDrawing drawing))) | (s, page) <- figureKeys inp, Just drawing <- [Map.lookup s drawings]]
-    files = filter ((`Map.notMember` drawings) . fst) (figureKeys inp)
+    files = filter (\k -> Map.notMember (fst k) drawings && not (isTikzSource (fst k))) (figureKeys inp)
     loadOne swatch (s, _) = do
       let path = T.unpack s
           lower = T.toLower s
@@ -1126,7 +1129,7 @@ one ('P.imageResolution').
 -}
 loadResolutions :: PdfInput -> IO (Map Text (Rational, Rational))
 loadResolutions inp = do
-  let raster s = Map.notMember s (bookDrawings (piBook inp)) && not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
+  let raster s = Map.notMember s (bookDrawings (piBook inp)) && not (isTikzSource s) && not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
       sources = nub (filter raster ([src | (_, f) <- figureBlocks (piBook inp), f `elem` framed, Just src <- [figureFileSource (figSource f)]] <> map snd (frameImageFiles inp)))
   pairs <- mapM (\s -> (s,) . P.imageResolution <$> maybe (filesRead (piFiles inp) (fromRight (T.unpack s) (normalizeRelative (T.unpack s)))) pure (Map.lookup s (bookImages (piBook inp)))) sources
   pure (Map.fromList [(s, r) | (s, Just r) <- pairs])

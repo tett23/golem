@@ -1,0 +1,192 @@
+{- | Integration tests for TikZ drawings in PDF and HTML/EPUB outputs (root ADR 0642, 0690, 0692, 0701). -}
+module TikzSpec (tikzTests) where
+
+import Data.ByteString qualified as BS
+import Data.List (isSuffixOf)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Driver
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
+import Support
+import System.Directory (copyFile, createDirectoryIfMissing, doesFileExist, listDirectory)
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import Test.Tasty
+import Test.Tasty.HUnit
+
+tikzTests :: TestTree
+tikzTests =
+  testGroup
+    "TikZ drawings integration (root ADR 0642, 0690, 0692, 0701)"
+    [ testCase "root ADR 0642 I3, I4, I5, I7: PDF DeviceCMYK, page-local ExtGState opacity, text layer, Figure structure, and [tikz.styles]" $
+        withTikzBook
+          [ "[tikz.styles]",
+            "mybox = \"draw=red!50, fill={cmyk:cyan,0;magenta,0;yellow,0;black,1}\""
+          ]
+          ( T.unlines
+              [ "# 第一章",
+                "",
+                "```tikz alt=\"不透明度の図\"",
+                "\\fill[opacity=0.5, blue] (0,0) rectangle (1,1);",
+                "\\node at (0.5,0.5) {$x$ と A};",
+                "```",
+                "",
+                "```tikz alt=\"黒箱\"",
+                "\\draw[mybox] (0,0) rectangle (1,1);",
+                "```",
+                "",
+                "@page-break",
+                "",
+                "二ページ目の本文です。"
+              ]
+          )
+          $ \dir -> do
+            r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+            pdfPath <- findPdf "build/pdf/" (brWritten r)
+            pdfRaw <- BS.readFile pdfPath
+            -- I3, I4: ExtGState ca/CA 0.5 is emitted on page 1 only, with no transparency group
+            assertBool "pdf has ExtGState with /ca 0.5" ("/ca 0.5" `BS.isInfixOf` pdfRaw)
+            assertBool "pdf has ExtGState with /CA 0.5" ("/CA 0.5" `BS.isInfixOf` pdfRaw)
+            assertBool "pdf has no transparency group" (not ("/Type /Group" `BS.isInfixOf` pdfRaw))
+            streams <- pageContents pdfRaw
+            let gsStreams = filter ("/GsAlpha5000 gs" `BS.isInfixOf`) streams
+                joined = BS.concat streams
+            assertBool ("expected at least 2 pages, got " <> show (length streams)) (length streams >= 2)
+            assertBool ("expected exactly 1 page with GsAlpha5000 gs, got " <> show (length gsStreams)) (length gsStreams == 1)
+            -- I7: DeviceCMYK (0 0 0 1 k for black-only fill)
+            assertBool "black fill uses 0 0 0 1 k" ("0 0 0 1 k" `BS.isInfixOf` joined)
+            -- I5: text layer contains glyphs (Tj) for node text
+            assertBool "node text drawn as PDF glyphs" (" Tj" `BS.isInfixOf` joined)
+            -- Figure structure without Formula for TikZ math nodes
+            length (occurrences "/S /Figure" pdfRaw) @?= 2
+            length (occurrences "/S /Formula" pdfRaw) @?= 0,
+      testCase "root ADR 0642 I6, ADR 0701 I4: HTML SVG output deduplicates identical figures and outlines glyphs" $
+        withTikzBook
+          []
+          ( T.unlines
+              [ "# 第一章",
+                "",
+                "```tikz alt=\"線1\"",
+                "\\draw (0,0) -- (2,0);",
+                "```",
+                "",
+                "```tikz alt=\"線1\"",
+                "\\draw (0,0) -- (2,0);",
+                "```",
+                "",
+                "```tikz alt=\"数式ノード\"",
+                "\\node at (0,0) {$x$};",
+                "```"
+              ]
+          )
+          $ \dir -> do
+            r <- build (defaultOptions dir) {optTargets = Just [TargetHtml], optFonts = realProvider}
+            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+            svgDir <- pure (dir </> "build/html/images/golem-tikz")
+            svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory svgDir
+            length svgs @?= 2
+            contents <- mapM (\f -> TE.decodeUtf8 <$> BS.readFile (svgDir </> f)) svgs
+            let lineSvgs = [c | c <- contents, "<desc>線1</desc>" `T.isInfixOf` c]
+            case lineSvgs of
+              [s] -> length (T.breakOnAll "<path " s) @?= 1
+              other -> assertFailure ("expected 1 line svg, got " <> show (length other))
+            let mathSvgs = [c | c <- contents, "<desc>数式ノード</desc>" `T.isInfixOf` c]
+            case mathSvgs of
+              [s] -> assertBool "math node outlined as <path>" ("<path " `T.isInfixOf` s)
+              other -> assertFailure ("expected 1 math svg, got " <> show (length other)),
+      testCase "root ADR 0690, 0692: tikzcd double lines and named endpoints build in PDF and HTML" $
+        withTikzBook
+          []
+          ( T.unlines
+              [ "# 圏論",
+                "",
+                "```tikz alt=\"自然変換\"",
+                "\\begin{tikzcd}",
+                "A \\ar[r, bend left=30, \"F\", \"\"{name=U, below}]",
+                "  \\ar[r, bend right=30, \"G\"', \"\"{name=D, above}]",
+                "& B",
+                "\\ar[Rightarrow, from=U, to=D, \"\\alpha\"]",
+                "\\ar[equal, from=U, to=D]",
+                "\\end{tikzcd}",
+                "```"
+              ]
+          )
+          $ \dir -> do
+            r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
+            [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+            _ <- findPdf "build/pdf/" (brWritten r)
+            svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory (dir </> "build/html/images/golem-tikz")
+            length svgs @?= 1,
+      testCase "root ADR 0642: TikZ diagnostics stop output and report exact codes" $
+        withTikzBook
+          []
+          ( T.unlines
+              [ "# エラー",
+                "",
+                "```tikz alt=\"誤り\"",
+                "\\foo (0,0);",
+                "\\draw[color={rgb:red,1}] (0,0) -- (1,0);",
+                "```"
+              ]
+          )
+          $ \dir -> do
+            r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
+            let codes = [diagCode d | d <- brDiagnostics r, diagSeverity d == Error]
+            assertBool ("expected G08811 in " <> show codes) (DiagnosticCode "G08811" `elem` codes)
+            assertBool ("expected G08815 in " <> show codes) (DiagnosticCode "G08815" `elem` codes)
+            pdfExists <- doesFileExist (dir </> "build/pdf/book.pdf")
+            assertBool "PDF should not be published on error" (not pdfExists)
+    ]
+
+findPdf :: Text -> [FilePath] -> IO FilePath
+findPdf sub ws = case [p | p <- ws, sub `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of
+  (p : _) -> pure p
+  [] -> assertFailure ("missing pdf for " <> T.unpack sub <> " in " <> show ws) >> pure ""
+
+withTikzBook :: [Text] -> Text -> (FilePath -> IO a) -> IO a
+withTikzBook extraStyle chapterSrc action =
+  withSystemTempDirectory "golem-tikz-0642" $ \dir -> do
+    createDirectoryIfMissing True (dir </> "fonts")
+    copyFile "../../samples/math/fonts/NotoSerifJP-Regular.otf" (dir </> "fonts/ja.otf")
+    copyFile "../../samples/math/fonts/SourceSerif4-Regular.otf" (dir </> "fonts/latin.otf")
+    copyFile "../../samples/math/fonts/STIX2Math.otf" (dir </> "fonts/math.otf")
+    BS.writeFile
+      (dir </> "manifest.toml")
+      ( TE.encodeUtf8
+          ( T.replace "chapters = [\"a.gm\"]" "chapters = [\"ch01.gm\"]" (TE.decodeUtf8 miniManifest)
+              <> "\n[targets.html]\n[syntax]\nmath = true\n"
+          )
+      )
+    BS.writeFile
+      (dir </> "style.toml")
+      ( TE.encodeUtf8
+          ( T.unlines
+              ( [ "[page]",
+                  "size = \"A5\"",
+                  "binding = \"left\"",
+                  "writing-mode = \"horizontal\"",
+                  "",
+                  "[page.grid]",
+                  "font-size = \"13Q\"",
+                  "characters = 20",
+                  "lines = 15",
+                  "line-pitch = \"22H\"",
+                  "columns = 1",
+                  "position = { top = \"18mm\", gutter = \"15mm\" }",
+                  "",
+                  "[fonts.body]",
+                  "ja = \"fonts/ja.otf\"",
+                  "latin = \"fonts/latin.otf\"",
+                  "",
+                  "[fonts.math]",
+                  "latin = \"fonts/math.otf\"",
+                  ""
+                ]
+                  <> extraStyle
+              )
+          )
+      )
+    BS.writeFile (dir </> "ch01.gm") (TE.encodeUtf8 chapterSrc)
+    action dir

@@ -416,6 +416,30 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 
 `@figure` の前の行に `@nonumber` を書くと、その図版には図番号を振らない（[docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md)）。
 
+#### TikZ の図
+
+`manifest.toml` の `[syntax] math = true` を設定すると、```` ```tikz ```` コードブロックで TikZ の図版を書ける（[root ADR 0642](adr/0642-tikz-drawings.md)）。
+囲みの中には `tikzpicture` の中身だけを書き、`tikzpicture` の引数は `options="..."` に、`alt="..."`（必須）や `caption="..."`、`width`、`wrap` などの属性はコードブロックの開始行に書く。
+`style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
+
+```golem
+@label fig-cd
+```tikz alt="可換図式" caption="自然変換の例"
+\begin{tikzcd}
+A \ar[r, bend left=30, "F", ""{name=U, below}]
+  \ar[r, bend right=30, "G"', ""{name=D, above}]
+& B
+\ar[Rightarrow, from=U, to=D, "\alpha"]
+\end{tikzcd}
+```
+```
+
+直線への二重線には `double`、`double=<スウォッチ名>`、`double distance=<長さ>`（既定 `0.6pt`）、および `tikzcd` での `Rightarrow`、`equal`（既定間隔は基準数式サイズの 1/5）を使える（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
+曲線・破線・不透明度 1 未満・平らでない線端との併用は G08812、0 以下の寸法や一致端点は G08816、未定義スウォッチは G08814 となる。
+
+`tikzcd` の矢印のラベルに `""{name=U, below}` のように名前を付け、別の矢印で `from=U` や `to=D` を指定して接続できる（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
+名前は ASCII 英字で始まり ASCII 英数字・ハイフン・アンダースコアから成り、`r`・`l`・`u`・`d` の小文字だけの名前（G08810）や、`from`/`to` と相対方向や新しいラベル名の併用（G08812）、未定義参照（G08817）、重複定義（G08822）はエラーとなる。
+
 ```
 @label fig-workflow
 @nonumber

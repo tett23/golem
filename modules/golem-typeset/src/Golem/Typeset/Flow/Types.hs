@@ -120,6 +120,7 @@ import Golem.Project.Style.Resolve (TableRules)
 import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), KinsokuChoice (..), KinsokuSet, LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, noParaDef, paraStyle, parseDim, resolveKinsokuSet, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
+import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..))
 import Golem.Typeset.Fonts
 import Golem.Typeset.Math (inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathAltText, mathFontOf)
@@ -418,6 +419,8 @@ data PdfLayout = PdfLayout
     plHeadingSpans :: !(Map Int SrcSpan),
     -- | the code block of each row of code (golem-driver ADR 0017)
     plCodes :: !(Map Int CodeInfo),
+    -- | compiled TikZ figures by their synthetic source key (root ADR 0642)
+    plTikz :: !(Map Text TikzFigure),
     -- | the notices of the layout (G07030)
     plNotices :: ![Diagnostic],
     -- | the block of the unit of each first line (golem-cli ADR 0006)
@@ -507,7 +510,8 @@ data Built = Built
     {- | the images the frames may hold, by file and page, each with its
     size at 100% in sp (root ADR 0527); set once the pages are settled
     -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational)),
-    bFigureDigests :: Map Text ByteString
+    bFigureDigests :: Map Text ByteString,
+    bTikz :: Map Text TikzFigure
   }
 
 -- | The leader and the page number of the last line of an entry.

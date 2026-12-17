@@ -49,6 +49,7 @@ library
                     Golem.Typeset.Svg
                     Golem.Typeset.Tcy
                     Golem.Typeset.TextArt
+                    Golem.Typeset.Tikz
                     Golem.Typeset.TextLayer
                     Golem.Typeset.Timings
                     Golem.Typeset.WrapMark
@@ -83,6 +84,7 @@ library
     , golem-project
     , golem-svg
     , golem-syntax
+    , golem-tikz
     , golem-unicode
     , text          >=2.0  && <2.2
     , time          >=1.12 && <1.15
@@ -153,6 +155,7 @@ test-suite golem-typeset-test
     , golem-preflight
     , golem-project
     , golem-syntax
+    , golem-tikz
     , golem-typeset
     , golem-test-support
     , golem-svg

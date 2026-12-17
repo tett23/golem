@@ -27,6 +27,7 @@ import SecuritySpec
 import SettingSpec (settingTests)
 import SourcePositionSpec (sourcePositionTests)
 import Test.Tasty
+import TikzSpec (tikzTests)
 import UnwritableNumbersSpec (unwritableNumbersTests)
 import VarsSpec (varsTests)
 
@@ -58,6 +59,7 @@ tests =
         callsTests,
         bookFiltersTests,
         sourcePositionTests,
+        tikzTests,
         sugarFiltersTests,
         sugarCallTests,
         pathDrawingTests,
