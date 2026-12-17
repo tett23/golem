@@ -818,7 +818,7 @@ unwritableTests =
                   (FileId 1)
                   [ heading 1 0 1 noHeadingAttrs {haNoNumber = True} Nothing "付録",
                     heading 1 1 2 noHeadingAttrs Nothing "付録節",
-                    (let Block s _ l b = heading 1 2 2 noHeadingAttrs Nothing "ラベル節" in Block s (Just "app-sec") l b),
+                    let Block s _ l b = heading 1 2 2 noHeadingAttrs Nothing "ラベル節" in Block s (Just "app-sec") l b,
                     para 1 3 [Ref (sp 1 4) RefNumber "app-sec"]
                   ]
               ]
