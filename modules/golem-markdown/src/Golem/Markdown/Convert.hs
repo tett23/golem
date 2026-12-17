@@ -24,7 +24,7 @@ import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
-import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
+import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -684,7 +684,7 @@ parseTikzBlocks figureAlts bytes input = case TikzGen.parse input of
         a : as -> put as >> pure (a, False)
         [] -> pure ("", True)
 
-    mapMaybeM f xs = concatMap maybeToList <$> mapM f xs
+    mapMaybeM f xs = catMaybes <$> mapM f xs
 
 -- ------------------------------------------------------------ escaping helpers
 
