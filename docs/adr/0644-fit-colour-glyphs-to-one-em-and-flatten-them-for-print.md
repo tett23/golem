@@ -1,6 +1,6 @@
 # ADR 0644: 絵文字のカラーグリフを横組みでも 1 em に収め、入稿のために平坦にできるようにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

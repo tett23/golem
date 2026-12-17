@@ -1,7 +1,7 @@
 # ADR 0018: Golem の PDF/X-4 の出力を、ISO 15930-7 の検査に通す
 
 ```text
-Status: superseded-pending [{"part":"実装しないこと の フォントに無い字が .notdef を描く場合の扱い","by":["docs/golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md"],"kind":"supplement"}]
+Status: superseded [{"part":"実装しないこと の フォントに無い字が .notdef を描く場合の扱い","by":["docs/golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md"],"kind":"supplement"}]
 ```
 
 ## 文脈
