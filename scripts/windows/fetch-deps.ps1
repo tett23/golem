@@ -40,11 +40,6 @@ $SofelVersion = Get-Pinned 'scripts/fetch-sofel.sh' 'VERSION'
 $SofelCommit = Get-Pinned 'scripts/fetch-sofel.sh' 'COMMIT'
 $SofelSourceSha = Get-Pinned 'scripts/fetch-sofel.sh' 'SOURCE_SHA'
 $RustVersion = Get-Pinned 'scripts/fetch-sofel.sh' 'RUST_VERSION'
-$EmetCommit = Get-Pinned 'scripts/fetch-emet.sh' 'EMET_COMMIT'
-$EmetSha = Get-Pinned 'scripts/fetch-emet.sh' 'EMET_SHA'
-$MimoidCommit = Get-Pinned 'scripts/fetch-emet.sh' 'MIMOID_COMMIT'
-$MimoidSha = Get-Pinned 'scripts/fetch-emet.sh' 'MIMOID_SHA'
-$EmetRustVersion = Get-Pinned 'scripts/fetch-emet.sh' 'RUST_VERSION'
 $RustTarget = 'x86_64-pc-windows-msvc'
 
 # The SHA-256 of the Windows archive of each wasmtime release. A new
@@ -152,73 +147,18 @@ if (-not ((Test-Path $sofelVersionFile) -and (Get-Content -Raw $sofelVersionFile
   }
 }
 
-# --- emet
-$EmetBase = Join-Path $Root 'third_party/emet'
-$EmetDest = Join-Path $EmetBase $RustTarget
-$EmetId = "$EmetCommit $EmetSha $MimoidCommit $MimoidSha $EmetRustVersion $RustTarget dll-v1"
-$emetVersionFile = Join-Path $EmetDest 'VERSION'
-if (-not ((Test-Path $emetVersionFile) -and (Get-Content -Raw $emetVersionFile).Trim() -eq $EmetId)) {
-  $emetArchive = Join-Path $Downloads "emet-$EmetCommit.tar.gz"
-  $mimoidArchive = Join-Path $Downloads "mimoid-$MimoidCommit.tar.gz"
-  Get-Pinned-File $emetArchive $EmetSha "https://codeload.github.com/tett23/emet/tar.gz/$EmetCommit"
-  Get-Pinned-File $mimoidArchive $MimoidSha "https://codeload.github.com/tett23/mimoid/tar.gz/$MimoidCommit"
-  & rustup toolchain install $EmetRustVersion --profile minimal --target $RustTarget | Out-Host
-  if ($LASTEXITCODE -ne 0) { throw 'fetch-deps: rustup (emet) failed' }
-  $tmp = New-TempDir $EmetBase
-  try {
-    $vendor = Join-Path $tmp 'vendor'
-    New-Item -ItemType Directory $vendor | Out-Null
-    & tar -xf $emetArchive -C $tmp | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'fetch-deps: tar (emet) failed' }
-    & tar -xf $mimoidArchive -C $vendor | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'fetch-deps: tar (mimoid) failed' }
-    $src = Join-Path $tmp "emet-$EmetCommit"
-    $mimoid = Join-Path $vendor "mimoid-$MimoidCommit"
-    Set-Content -NoNewline -LiteralPath (Join-Path $mimoid '.cargo-checksum.json') -Value '{"files":{},"package":null}'
-    $cargoDir = Join-Path $src '.cargo'
-    New-Item -ItemType Directory $cargoDir | Out-Null
-    Set-Content -NoNewline -LiteralPath (Join-Path $cargoDir 'config.toml') -Value "[source.mimoid-git]`ngit = `"https://github.com/tett23/mimoid.git`"`nrev = `"$MimoidCommit`"`nreplace-with = `"golem-vendored`"`n`n[source.golem-vendored]`ndirectory = `"../vendor`"`n"
-    Push-Location $src
-    try {
-      & cargo "+$EmetRustVersion" rustc --offline --locked --release --target-dir (Join-Path $tmp 'rust') `
-        --target $RustTarget --lib --crate-type cdylib | Out-Host
-      if ($LASTEXITCODE -ne 0) { throw 'fetch-deps: cargo (emet) failed' }
-    } finally {
-      Pop-Location
-    }
-    $out = Join-Path $tmp "rust/$RustTarget/release"
-    $pkg = Join-Path $tmp 'package'
-    New-Item -ItemType Directory (Join-Path $pkg 'include'), (Join-Path $pkg 'lib'), (Join-Path $pkg 'bin') | Out-Null
-    Copy-Item (Join-Path $src 'include/emet.h') (Join-Path $pkg 'include/emet.h')
-    Copy-Item (Join-Path $out 'emet.dll.lib') (Join-Path $pkg 'lib/libemet.dll.a')
-    Copy-Item (Join-Path $out 'emet.dll') (Join-Path $pkg 'bin/emet.dll')
-    Copy-Item (Join-Path $src 'LICENSE') (Join-Path $pkg 'LICENSE')
-    Copy-Item (Join-Path $mimoid 'LICENSE') (Join-Path $pkg 'mimoid-LICENSE')
-    Set-Content -NoNewline -LiteralPath (Join-Path $pkg 'VERSION') -Value "$EmetId`n"
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath $EmetDest
-    Move-Item -LiteralPath $pkg -Destination $EmetDest
-  } finally {
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath $tmp
-  }
-}
-
 # --- cabal.project.local, with forward slashes, as cabal reads them
 function Format-CabalPath([string]$p) { $p.Replace('\', '/') }
 $local = Join-Path $Root 'cabal.project.local'
 $text = if (Test-Path $local) { Get-Content -Raw $local } else { '' }
 $wasmtimeCabal = Format-CabalPath $WasmtimeDest
 $sofelCabal = Format-CabalPath $SofelDest
-$emetCabal = Format-CabalPath $EmetDest
 if (-not $text.Contains("$wasmtimeCabal/lib")) {
   Add-Content -LiteralPath $local -Value "`n-- written by scripts/windows/fetch-deps.ps1`npackage golem-plugin`n  extra-include-dirs: $wasmtimeCabal/include`n  extra-lib-dirs: $wasmtimeCabal/lib"
 }
 if (-not $text.Contains("$sofelCabal/lib")) {
   Add-Content -LiteralPath $local -Value "`n-- written by scripts/windows/fetch-deps.ps1`npackage golem-font`n  extra-include-dirs: $sofelCabal/include`n  extra-lib-dirs: $sofelCabal/lib"
 }
-if (-not $text.Contains("$emetCabal/lib")) {
-  Add-Content -LiteralPath $local -Value "`n-- written by scripts/windows/fetch-deps.ps1`npackage golem-emet`n  extra-include-dirs: $emetCabal/include`n  extra-lib-dirs: $emetCabal/lib"
-}
 
 Join-Path $WasmtimeDest 'bin'
 Join-Path $SofelDest 'bin'
-Join-Path $EmetDest 'bin'

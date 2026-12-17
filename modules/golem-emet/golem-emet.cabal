@@ -30,7 +30,6 @@ library
     Golem.Emet.Builtins
     Golem.Emet.Check
     Golem.Emet.Core
-    Golem.Emet.Embed
     Golem.Emet.Eval
     Golem.Emet.Exhaust
     Golem.Emet.Fmt
@@ -50,13 +49,16 @@ library
     Golem.Emet.Solve
     Golem.Emet.Syntax
     Golem.Emet.Types
-  other-modules:
-    Golem.Emet.Embed.Prelude
-  include-dirs:     cbits
-  c-sources:        cbits/golem_emet.c
-  extra-libraries:  emet
-  if os(linux)
-    extra-libraries: dl m pthread
+  if !os(windows)
+    exposed-modules:
+      Golem.Emet.Embed
+    other-modules:
+      Golem.Emet.Embed.Prelude
+    include-dirs:     cbits
+    c-sources:        cbits/golem_emet.c
+    extra-libraries:  emet
+    if os(linux)
+      extra-libraries: dl m pthread
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
@@ -76,7 +78,9 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AliasCycleSpec BookSpec DiagnosticSplitSpec EmbedSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
+  other-modules:    AliasCycleSpec BookSpec DiagnosticSplitSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
+  if !os(windows)
+    other-modules:  EmbedSpec
   build-depends:
     , base
     , bytestring

@@ -130,9 +130,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
           restore-keys: |
-            dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
+            dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
       # Windows saves its caches after cabal build, even when the build
       # failed, so that a long first build is not lost
       - id: store
@@ -151,15 +151,15 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}${{ github.sha }}
+          key: dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}${{ github.sha }}
           restore-keys: |
-            dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}
-            dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/windows/fetch-deps.ps1') }}-
+            dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}
+            dist-windows-yml-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze', 'scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}-
       - name: Restore the archives of the downloads (docs/adr/0243)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-windows-yml-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/windows/fetch-deps.ps1') }}
+          key: downloads-windows-yml-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}
       - name: Hackage index
         run: cabal update
       - name: wasmtime C API (Linux; golem-plugin ADR 0001)
@@ -172,21 +172,16 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: sh scripts/fetch-sofel.sh
-      - name: emet C API (Linux; root ADR 0659)
-        if: runner.os == 'Linux'
-        timeout-minutes: 15
-        shell: bash
-        run: sh scripts/fetch-emet.sh
-      # sofel and emet are built from their pinned sources for x86_64-pc-windows-msvc,
-      # and wasmtime is its MSVC release; all three are DLLs, which go on PATH
-      - name: wasmtime, sofel and emet (Windows; root ADR 0668)
+      # sofel is built from its pinned source for x86_64-pc-windows-msvc,
+      # and wasmtime is its MSVC release; both are DLLs, which go on PATH
+      - name: wasmtime and sofel (Windows; root ADR 0668)
         if: runner.os == 'Windows'
         timeout-minutes: 30
         run: |
           $dirs = @(pwsh -NoProfile -File scripts/windows/fetch-deps.ps1)
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $dirs = @($dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) })
-          if ($dirs.Count -ne 3) { throw "fetch-deps.ps1 printed $($dirs.Count) directories" }
+          if ($dirs.Count -ne 2) { throw "fetch-deps.ps1 printed $($dirs.Count) directories" }
           $dirs | Add-Content -LiteralPath $env:GITHUB_PATH
           $dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ }
           rustc "+$((Select-String -Path scripts/fetch-sofel.sh -Pattern '^RUST_VERSION=(.+)$').Matches[0].Groups[1].Value)" --version --verbose
@@ -196,7 +191,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-windows-yml-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/windows/fetch-deps.ps1') }}
+          key: downloads-windows-yml-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/windows/fetch-deps.ps1') }}
       - id: build
         name: cabal build
         run: cabal build golem-cli:exe:golem golem-cli:test:golem-cli-test
