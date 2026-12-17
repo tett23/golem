@@ -155,7 +155,6 @@ test-suite golem-typeset-test
     , golem-preflight
     , golem-project
     , golem-syntax
-    , golem-tikz
     , golem-typeset
     , golem-test-support
     , golem-svg

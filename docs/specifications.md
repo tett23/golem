@@ -14011,10 +14011,10 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 | 式 | 十進数、`x`、括弧、四則、整数べき、`sin cos sqrt exp ln`、`\pgfmathsetmacro` と `\pgfmathparse` |
 
 二重線は、始点と終点が異なる不透明で端が平らな実線の単一線分に適用し、`double` の既定の内側幅は `0.6pt`、`tikzcd` の `Rightarrow` と `equal` の既定間隔は基準の数式サイズの 5 分の 1 とする（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
-`tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字・ハイフン・アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
+`tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前を参照する矢印に相対方向や新しいラベル名を併用したときは G08812、未定義のラベル参照は G08817、重複定義は G08822、不正な名前は G08810 とする。
 
-TikZ の色は `style.toml` のスウォッチおよび `{cmyk:cyan,c;magenta,m;yellow,y;black,k}` を受け付け、RGB・HTML・HSB の色模型は G08815 のエラーとする。
+TikZ の色は `style.toml` のスウォッチおよび `{cmyk:cyan,c;magenta,m;yellow,y;black,k}` を受け付け、RGB、HTML、HSB の色模型は G08815 のエラーとする。
 TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォッチ（0%〜100%、`style.toml` で上書き可）は次のとおりである。
 
 | 名前 | C | M | Y | K | 名前 | C | M | Y | K |
@@ -14030,7 +14030,8 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 | `white` | 0 | 0 | 0 | 0 | `violet` | 50 | 100 | 0 | 0 |
 | `darkgray` | 0 | 0 | 0 | 75 | | | | | |
 
-TikZ の diagnostic コードは、構文エラーに G08810、未対応命令・ライブラリに G08811、未対応キーまたは組み合わせに G08812、未定義スタイルに G08813、未定義色に G08814、未対応色模型に G08815、計算または範囲外寸法に G08816、未定義ノードまたはラベルに G08817、未対応環境に G08818、外部データに G08819、三次元プロットに G08820、範囲外 `samples` に G08821、`tikzcd` 重複ラベルに G08822 を割り当てる。
+TikZ の diagnostic コードは、構文エラーに G08810、未対応の命令とライブラリに G08811、未対応キーまたは組み合わせに G08812、未定義スタイルに G08813、未定義色に G08814、未対応色模型に G08815 を割り当てる。
+また、計算または範囲外寸法に G08816、未定義ノードまたはラベルに G08817、未対応環境に G08818、外部データに G08819、三次元プロットに G08820、範囲外 `samples` に G08821、`tikzcd` 重複ラベルに G08822 を割り当てる。
 
 PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字をフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
 HTML と EPUB では、`golem-typeset` が文字と数式を字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
