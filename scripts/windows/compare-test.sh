@@ -74,12 +74,19 @@ side "$TMP/zip/linux"
 side "$d"
 expect fail "root_adr0668_i1_raw: only the time in the ZIP differs" "$TMP/zip/linux" "$d"
 
-# a file that only one side has
+# a file that only one side has (root_adr0668_i2_missing)
 fresh extra
 printf 'x' > "$TMP/extra/windows/files/sample/build/text/b.txt"
 side "$TMP/extra/linux"
 side "$TMP/extra/windows"
-expect fail "root_adr0668_i1_raw: a file of one side only" "$TMP/extra/linux" "$TMP/extra/windows"
+expect fail "root_adr0668_i2_missing: a missing file on one side" "$TMP/extra/linux" "$TMP/extra/windows"
+
+# a missing file on Windows side (root_adr0668_i2_missing)
+fresh missing
+rm "$TMP/missing/windows/files/sample/build/text/a.txt"
+side "$TMP/missing/linux"
+side "$TMP/missing/windows"
+expect fail "root_adr0668_i2_missing: Windows output missing" "$TMP/missing/linux" "$TMP/missing/windows"
 
 # a list that does not match its own files
 fresh forged

@@ -11,7 +11,6 @@ import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Data.Text.IO qualified as TIO
 import Golem.Pdf.Import (ImportedPage (ipObjects), decodeImportedStream, importPage)
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Syntax.Sha256 (sha256)
@@ -46,8 +45,8 @@ plate samples c = BS.pack [BS.index samples p | p <- [c, c + 4 .. BS.length samp
 
 withProject :: (FilePath -> IO ()) -> IO ()
 withProject action = withSystemTempDirectory "golem-halftone" $ \root -> do
-  TIO.writeFile (root </> "manifest.toml") (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]})
-  writeFile (root </> "a.gm") "@nonumber\n@figure sample.jpg width=36pt alt=\"test image\" halftone=press\n"
+  BS.writeFile (root </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]}))
+  BS.writeFile (root </> "a.gm") "@nonumber\n@figure sample.jpg width=36pt alt=\"test image\" halftone=press\n"
   createDirectory (root </> "fonts")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (root </> "fonts/body.otf")
   -- libjpeg-turbo 3.2.0 at quality 100, with three 8 × 8 blocks of
@@ -98,7 +97,7 @@ readReports line = do
 
 buildPdf :: FilePath -> String -> IO (ByteString, [Report])
 buildPdf root x = do
-  writeFile (root </> "style.toml") (style x)
+  BS.writeFile (root </> "style.toml") (TE.encodeUtf8 (T.pack (style x)))
   (code, out, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf", "--format", "json"]) {cwd = Just root} ""
   assertEqual (out <> err) ExitSuccess code
   reports <- readReports err

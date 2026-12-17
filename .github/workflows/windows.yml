@@ -275,19 +275,16 @@ jobs:
       # On Windows, the tests that fail for these reasons are left out until
       # each is fixed; every other test runs, the import bibtex group with
       # root ADR 0682 I3 among them (root ADR 0668):
-      # - the test writes its input with writeFile, appendFile or the stdin of
-      #   readCreateProcessWithExitCode, which write CRLF on Windows, and golem
-      #   rejects the CR of manifest.toml, style.toml and .emet with G01003 as
-      #   its specification says (a manuscript takes CRLF, root ADR 0685)
-      # - golem new and the tests' listings write paths with the native
-      #   separator (book\manifest.toml), and the tests expect /
+      # - the REPL tests pass stdin/stdout via readCreateProcessWithExitCode
+      #   in text mode on Windows
       # - a Windows file name cannot have a quotation mark
       # - GHC on Windows has no iconv, so mkTextEncoding has no SHIFT_JIS
+      # - replacing a named PDF output fails on Windows (root ADR 0689 I2)
       - name: golem-cli-test (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 30
         env:
-          TASTY_PATTERN: '!(/golem fmt leaves @verse alone/ || /fmt cleans only selected regular Finder files/ || /golem check fails with G08002 and G03010/ || /golem build --target html succeeds with G03010/ || /capacities 1 and 2 report G07125/ || /inv1_grapheme_count/ || /inv2_grid_lines/ || /inv3_grid_pages/ || /inv4_independent_counts/ || /inv5_master_frame/ || /a pipe prints each complete value/ || /100000000 steps and 10000 frames/ || /a rejected import preserves public functions/ || /failed replacement leaves the checked definition/ || /recover after a syntax error without consuming/ || /root ADR 0584 I/ || /root ADR 0571 A/ || /root ADR 0574 I1/ || /--no-fonts writes the five files/ || /--no-fonts names the Japanese font/ || /--no-fonts names the Latin font/ || /a directory of other files gets the template/ || /G03131 for each project file/ || /G03132 for each taken path/ || /G03133 for an argument that is a file/ || /G03134 for an existing .gitignore/ || /accepts @table data/ || /golem build --target html --target text writes the same files/ || /golem new writes the same template/ || /a root with characters that JSON escapes/ || /explicitly decode Shift_JIS/ || /duplicate and reordered selections keep one PDF per name/ || /root ADR 0616 I6/ || /an input that is no one expression is E01105 at its start/ || /root ADR 0586 I/ || /root ADR 0591 I/ || /root ADR 0592 I/)'
+          TASTY_PATTERN: '!(/a pipe prints each complete value/ || /100000000 steps and 10000 frames/ || /a rejected import preserves public functions/ || /failed replacement leaves the checked definition/ || /recover after a syntax error without consuming/ || /a root with characters that JSON escapes/ || /explicitly decode Shift_JIS/ || /duplicate and reordered selections keep one PDF per name/ || /root ADR 0616 I6/ || /an input that is no one expression is E01105 at its start/)'
         run: cabal test golem-cli:test:golem-cli-test --test-show-details=direct
       - name: The outputs for the comparison (root ADR 0668, root ADR 0682 I3)
         run: |
