@@ -4,7 +4,6 @@ generation (root ADR 0642, 0690, 0692, 0701).
 module Golem.Typeset.Tikz
   ( tikzSource,
     isTikzSource,
-    tikzFigureHasMath,
     tikzColorOf,
     tikzEnv,
     tikzBook,
@@ -49,23 +48,6 @@ tikzSource n = tikzPrefix <> T.pack (show n)
 
 isTikzSource :: Text -> Bool
 isTikzSource = T.isPrefixOf tikzPrefix
-
--- | Whether a TikZ figure uses math mode ($...$ outside calc coords, or tikzcd).
-tikzFigureHasMath :: FigureSource -> Bool
-tikzFigureHasMath = \case
-  FigureFile _ -> False
-  FigureTikz body _ ->
-    let src = T.intercalate "\n" (map locText body)
-     in T.isInfixOf "\\begin{tikzcd}" src || hasInlineMath src
-  where
-    hasInlineMath t = case T.breakOn "$" t of
-      (_, rest)
-        | T.null rest -> False
-        | T.isPrefixOf "($" (T.dropWhileEnd (== ' ') (fst (T.breakOn "$" t))) -> False
-        | otherwise ->
-            let after = T.drop 1 rest
-             in case T.breakOn "$" after of
-                  (_, r2) -> not (T.null r2)
 
 tikzColorOf :: Style -> Text -> Maybe CmykColor
 tikzColorOf style name = case Map.lookup name (stSwatches style) of
