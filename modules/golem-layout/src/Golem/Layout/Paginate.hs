@@ -307,8 +307,9 @@ tryBalanceGrid env target@(p, fl) origCols cpSt cpFlows h =
       isLastBookPage = null cpFlows && null (sDeferred resSt) && null (sPendingNotes resSt)
       -- For the last page, unmet controls left in sUnmet go to the last column.
       finalNewCols = case reverse newCols of
-        lastC : earlier | isLastBookPage || all (`elem` origUnmets) (sUnmet resSt) ->
-          reverse (lastC {poUnmet = poUnmet lastC <> sUnmet resSt} : earlier)
+        lastC : earlier
+          | isLastBookPage || all (`elem` origUnmets) (sUnmet resSt) ->
+              reverse (lastC {poUnmet = poUnmet lastC <> sUnmet resSt} : earlier)
         _ -> newCols
       colsLimit = case origCols of
         (c : _) -> csColumns (poColumnSet c)

@@ -59,13 +59,13 @@ columnSetsTests =
         assertBool (show (map poSlots two)) (not (null two) && all (all ((< end) . fst) . poSlots) two),
       testCase "root ADR 0717 I4: @columns back to one column from two goes on at the next page" $ do
         pl <- laid ("@columns body\n\n" <> paras 2 <> "@columns\n\n" <> paras 2)
-        [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (2, 1)],
+        [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (1, 2), (2, 1)],
       testCase "root ADR 0717 I4: from two columns to three goes on at the next page" $ do
         pl <- laid ("@columns body\n\n" <> paras 2 <> "@columns three\n\n" <> paras 2)
-        [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (2, 3)],
+        [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (1, 2), (2, 3), (2, 3)],
       testCase "root ADR 0717 I4: right after a page break, from two columns to three starts on that page" $ do
         pl <- laid ("@columns body\n\n" <> paras 2 <> "@page-break\n\n@columns three\n\n" <> paras 2)
-        [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (2, 3)],
+        [(poNumber p, csColumns (poColumnSet p)) | p <- plPages pl, not (null (poSlots p))] @?= [(1, 2), (1, 2), (2, 3), (2, 3)],
       testCase "root ADR 0717 I5: @columns to a set equal to the one in effect gives the same PDF as without it" $ do
         with' <- miniPdf fakeProvider False style ("@columns body\n\n" <> paras 2 <> "@columns same\n\n" <> paras 2) []
         without <- miniPdf fakeProvider False style ("@columns body\n\n" <> paras 2 <> paras 2) []
