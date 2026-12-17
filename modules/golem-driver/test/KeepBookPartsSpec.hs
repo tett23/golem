@@ -19,7 +19,7 @@ tests =
     [ testCase "root ADR 0401 I2: free page retention keeps a whole item across columns" $ do
         let free = replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" (style "page" 2)
         (_, layout) <- layoutOk free (source 3 3) []
-        positions layout @?= [(2, 0), (2, 0), (2, 1)],
+        positions layout @?= [(2, 0), (2, 1), (2, 1)],
       testCase "root ADR 0401 I2: free page moves a whole item with a wrapped figure to the next page" $ do
         files <- tinyImage
         let free unit = replaceIn "lines = 3" "lines = 6" (replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" (style unit 1))

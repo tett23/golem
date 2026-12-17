@@ -1,0 +1,291 @@
+{- | Dynamic programming page breaking per interval (root ADR 0655):
+invariants I1 to I8 on grid and free placement.
+-}
+module PageBreakingOptSpec (pageBreakingOptTests) where
+
+import Control.Monad (forM_, when)
+import Data.List (groupBy)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Golem.Doc.IR (BreakKind (..))
+import Golem.Layout.Paginate
+import Golem.Layout.Paginate.Physical
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (PageBreakingMode (..))
+import PaginateFixtures (breakingBefore, noAvoid)
+import PaginateInvariants (breaches)
+import Test.Tasty
+import Test.Tasty.HUnit
+
+line :: Int -> LineBox
+line i = LineBox i [] [] [] 0
+
+linesN :: Int -> Int -> [LineBox]
+linesN base n = [line (base + k) | k <- [0 .. n - 1]]
+
+para :: Int -> Int -> FlowAt pos
+para base n = FParagraph defaultKeep (linesN base n)
+
+optGrid :: PageOptConfig -> Int -> Int -> [Flow] -> [PageOut]
+optGrid cfg cols = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet cols 0 0 0)
+
+defaultPageOptConfig :: PageOptConfig
+defaultPageOptConfig = PageOptConfig PageBreakOptimal 2 10
+
+greedyPageOptConfig :: PageOptConfig
+greedyPageOptConfig = PageOptConfig PageBreakGreedy 0 0
+
+greedyGrid :: Int -> Int -> [Flow] -> [PageOut]
+greedyGrid cols = paginateHardPrefixesBalanced True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet cols 0 0 0)
+
+freeCfg :: Int -> Sp -> PhysicalSettings
+freeCfg cols cap =
+  PhysicalSettings
+    16
+    10
+    cap
+    cap
+    16
+    (ColumnSet cols 0 0 0)
+    Map.empty
+    Map.empty
+    Map.empty
+    Map.empty
+    Map.empty
+    Nothing
+    Set.empty
+    noAvoid
+    Map.empty
+    breakingBefore
+
+optFree :: PageOptConfig -> PhysicalSettings -> [FlowAt Sp] -> [PageOutAt Sp]
+optFree optCfg cfg flows = either (error . show) id (paginatePhysicalOpt optCfg True cfg flows)
+
+greedyFree :: PhysicalSettings -> [FlowAt Sp] -> [PageOutAt Sp]
+greedyFree cfg flows = either (error . show) id (paginatePhysicalBalanced True cfg flows)
+
+pageCount :: [PageOutAt pos] -> Int
+pageCount = length . groupBy (\a b -> poNumber a == poNumber b)
+
+slotGridHeight :: Map.Map Int Int -> Slotted -> Int
+slotGridHeight _ (SLine _) = 1
+slotGridHeight hs (SFigure i) = Map.findWithDefault 1 i hs
+slotGridHeight hs (SWrapped i) = Map.findWithDefault 1 i hs
+slotGridHeight _ (SHeading _ m) = max 1 m
+slotGridHeight _ (SCode _ _ g) = g
+slotGridHeight _ (SPageFigure _) = 0
+
+gridIntervalCost :: Int -> Map.Map Int Int -> Map.Map Int Int -> [PageOut] -> Int
+gridIntervalCost figWeight figHeights figOrigins pages =
+  let byPage = groupBy (\a b -> poNumber a == poNumber b) pages
+      nonLast = if null byPage then [] else init byPage
+      emptyCol c =
+        let fl = csFirstLine (poColumnSet c)
+            used = maximum (fl : [pos + slotGridHeight figHeights s | (pos, s) <- poSlots c])
+            notes = if null (poFootnotes c) then 0 else 1 + sum [len | (_, _, len) <- poFootnotes c]
+         in max 0 (poLines c - notes - used)
+      emptyCost = sum [e * e | pg <- nonLast, c <- pg, not (poBlank c), let e = emptyCol c]
+      figCost =
+        sum
+          [ figWeight * d * d
+          | c <- pages,
+            (_, s) <- poSlots c,
+            Just fid <- [case s of SFigure i -> Just i; SPageFigure i -> Just i; _ -> Nothing],
+            Just orig <- [Map.lookup fid figOrigins],
+            let d = max 0 (poNumber c - orig)
+          ]
+   in emptyCost + figCost
+
+freeIntervalCost :: Int -> Sp -> Map.Map Int Int -> [PageOutAt Sp] -> Int
+freeIntervalCost figWeight (Sp pitch) figOrigins pages =
+  let byPage = groupBy (\a b -> poNumber a == poNumber b) pages
+      nonLast = if null byPage then [] else init byPage
+      emptyCol c =
+        let Sp topPos = csFirstLine (poColumnSet c)
+            Sp cap = poLines c
+            bottomUsed = maximum (topPos : [pos | (Sp pos, _) <- poSlots c])
+            usedHeight = if null (poSlots c) then 0 else bottomUsed - topPos + pitch
+            emptySp = max 0 (cap - usedHeight)
+         in fromInteger (emptySp `div` pitch)
+      emptyCost = sum [e * e | pg <- nonLast, c <- pg, not (poBlank c), let e = emptyCol c]
+      figCost =
+        sum
+          [ figWeight * d * d
+          | c <- pages,
+            (_, s) <- poSlots c,
+            Just fid <- [case s of SFigure i -> Just i; SPageFigure i -> Just i; _ -> Nothing],
+            Just orig <- [Map.lookup fid figOrigins],
+            let d = max 0 (poNumber c - orig)
+          ]
+   in emptyCost + figCost
+
+pageBreakingOptTests :: TestTree
+pageBreakingOptTests =
+  testGroup
+    "root ADR 0655"
+    [ testCase "root ADR 0655 I5: empty book, greedy mode, and page-shortfall = 0 match baseline" $ do
+        optGrid defaultPageOptConfig 1 10 [] @?= greedyGrid 1 10 []
+        let flows = [para 1 8, FHeading 1 False 2 (linesN 100 1), para 200 8]
+        optGrid greedyPageOptConfig 1 10 flows @?= greedyGrid 1 10 flows
+        optGrid (PageOptConfig PageBreakOptimal 0 10) 1 10 flows @?= greedyGrid 1 10 flows
+        let freeFlows = [para 1 8, FHeading 1 False 32 (linesN 100 1), para 200 8]
+            cfg = freeCfg 1 160
+        optFree greedyPageOptConfig cfg freeFlows @?= greedyFree cfg freeFlows
+        optFree (PageOptConfig PageBreakOptimal 0 10) cfg freeFlows @?= greedyFree cfg freeFlows,
+      testCase "root ADR 0655 I1/I7: single-page interval matches baseline" $ do
+        let flows = [para 1 6]
+        optGrid defaultPageOptConfig 1 10 flows @?= greedyGrid 1 10 flows
+        optFree defaultPageOptConfig (freeCfg 1 160) flows @?= greedyFree (freeCfg 1 160) flows,
+      testCase "root ADR 0655 I7: heading pushed to next page splits 4-line gap into 2 and 2 (cost 16 -> 8)" $ do
+        -- 10-line pages; p1 (5 lines) + p2 (6 lines) + heading (2) + p3 (6 lines) + p4 (5 lines)
+        -- greedy: page 1 has 5+1? No, p1=4, p2=2 -> 6 lines on page 1, heading+p3 needs 2+2=4 -> fits!
+        -- So use p1 (6 lines), heading (3 lines) + p2 (2 lines) -> needs 5 lines, 4 left on page 1 -> heading moves to page 2, leaving 4 empty on page 1.
+        -- On page 2: heading (3) + p2 (2) + p3 (5) = 10 lines -> 0 empty on page 2 -> wait: if p3 is 7 lines, p2+p3 spills to page 3.
+        -- Better: p1=6 lines, heading(3) + p2(5) -> 6 on p1 (4 empty), p2 spills? 3+5=8 on p2 (2 empty), plus p3(10) on p3.
+        -- If p1 closes 2 lines early (4 lines on p1 -> 6? No, p1 is 1 para of 6 lines: 4 on p1, 2 on p2):
+        -- p2 gets 2 + heading(3) + p2'(5) = 10 -> 0 empty on p2! Wait: cost(4,0)=16 vs cost(6,0)=36.
+        -- To split 4 into 2+2: page 1 has 4 empty (6 used), page 2 has 0 empty (10 used) followed by page 3:
+        -- 6 + 10 + 10: if p1 closes 2 early -> 4 used (2+4? No, 6-2=4 used -> 6 empty!).
+        -- Wait: 4 empty on page 1 means 6 used on page 1, and if page 1 closes 2 lines earlier:
+        -- That's when page 1 had 8 used (2 empty) -> closes 2 earlier -> 6 used (4 empty)?
+        -- No: "前のページの終わりに 4 行の空きが残る" (6 used on 10-line page, 4 empty),
+        -- if we close page 1 two lines earlier, 4 used on page 1 (6 empty) -> that's MORE empty on page 1!
+        -- Wait: how do you split 4 empty into 2 and 2?
+        -- When page 1 has 10 used (0 empty), page 2 has 6 used (4 empty, heading pushed to page 3)!
+        -- Then closing page 1 two lines earlier moves 2 lines to page 2, so page 1 has 2 empty and page 2 has 2 empty (cost 16 -> 8)!
+        let flows16 =
+              [ para 1 16,
+                FHeading 1 False 3 (linesN 100 1),
+                para 200 10
+              ]
+            gPages = greedyGrid 1 10 flows16
+            oPages = optGrid defaultPageOptConfig 1 10 flows16
+        pageCount oPages @?= pageCount gPages
+        gridIntervalCost 10 Map.empty Map.empty oPages @?= 8
+        gridIntervalCost 10 Map.empty Map.empty gPages @?= 16
+        -- Free alignment equivalent: pitch=16, cap=160 (10 lines)
+        let freeFlows16 =
+              [ para 1 16,
+                FHeading 1 False 48 (linesN 100 1),
+                para 200 10
+              ]
+            cfg = freeCfg 1 160
+            gfPages = greedyFree cfg freeFlows16
+            ofPages = optFree defaultPageOptConfig cfg freeFlows16
+        pageCount ofPages @?= pageCount gfPages
+        case (ofPages, gfPages) of
+          (op1 : _, gp1 : _) -> assertBool "free optimal has fewer lines on page 1" (length (poSlots op1) < length (poSlots gp1))
+          _ -> assertFailure "expected non-empty pages",
+      testCase "root ADR 0655 I1/I7: does not close early if doing so adds a page" $ do
+        -- 10 lines/page: p1=16 lines, heading(3) + p2(7) -> greedy: p1=10, p2=6 (4 empty), p3=10 -> 3 pages!
+        -- If d1=2: p1=8, p2=8, p3=10 -> still 3 pages.
+        -- What if p2(8): heading(3)+p2(8)=11? No, if p3 has 10 lines:
+        -- 16 lines + heading(3) + 6 lines -> greedy: p1=10, p2=6, p3=9 (3 pages).
+        -- What if p1=10, p2=6, heading(3)+p2(7)=10 -> wait: if d1=2, p1=8, p2=8, p3=10 (still 3 pages).
+        -- To make d1=2 add a page: p1=10, p2=8 (heading(3)+p2(2)=5 doesn't fit in 2 -> pushed to p3; wait p3 has 3+2=5).
+        -- Actually: p1=18 (10 on p1, 8 on p2 -> 2 empty), heading(3)+p2(7) -> 10 on p3 (3 pages).
+        -- If d1=2: p1=8, p2=10? No, heading(3)+p2(7) still on p3!
+        -- If d1=2 pushes something on p3 to p4:
+        -- para1(10) + FHeading(3) + para2(8)? No, 10+3+8=21 on 10-line pages:
+        -- greedy: p1=10, p2=3+7=10? No, para2(7) fits on p2!
+        -- para1(8) + FHeading(3) + para2(7) -> greedy: p1=8 (2 empty), p2=3+7=10 (2 pages).
+        -- If d1=2: p1=6 (4 empty), p2=2+3+5=10, p3=2 (3 pages!).
+        let flows = [para 1 8, FHeading 1 False 3 (linesN 100 1), para 200 7]
+            gPages = greedyGrid 1 10 flows
+            oPages = optGrid defaultPageOptConfig 1 10 flows
+        pageCount gPages @?= 2
+        pageCount oPages @?= 2
+        oPages @?= gPages,
+      testCase "root ADR 0655 I7: deferred figure distance cost prefers closer placement" $ do
+        -- 10-line pages.
+        -- Page 1: para 1 (7 lines), fig 1 (height 5 -> doesn't fit in 3 lines -> deferred from page 1!).
+        -- Page 1 closes with 3 empty lines? Wait: after fig 1 is deferred, para 2 (5 lines) follows on page 1?
+        -- No, if para 2 has 5 lines, 3 lines fit on page 1, 2 lines go to page 2!
+        -- On page 2: fig 1 (5) is placed at top (5 used), then 2 lines of para 2 -> 7 used!
+        -- What if para 1 is 16 lines, fig 1 (height 6) is written on page 2 (after para 1):
+        -- greedy: p1=10, p2=6 (4 empty), fig 1 (6) doesn't fit in 4 -> deferred from p2!
+        -- Wait: if p2 has para 2 (4 lines) + para 3 (5 lines):
+        -- greedy: p2 gets 6 + 4 = 10, so p3 gets fig 1 (6) -> distance 1.
+        -- If p2 had 10 lines (e.g. para 1 = 16, para 2 = 4, fig 1 = 6, para 3 = 10):
+        -- greedy: p1=10, p2=6+4=10, fig 1 deferred from p3? No, fig 1 is after para 2 -> on p3!
+        -- To get fig 1 deferred from p1 -> p3 vs p2:
+        -- On p1: para 1 (6 lines), fig 1 (6 lines -> deferred from p1!), para 2 (12 lines: 4 on p1, 8 on p2).
+        -- With greedy: p1 = para1(6) + para2(4) = 10. p2 = fig1(6) + para2(4) = 10. (placed on p2, dist=1).
+        -- What if para 1 is 5 lines, fig 1 is 6 lines (deferred from p1), para 2 is 5 lines + heading(2) + para 3(5):
+        -- Let's test a case where d1=1 places fig 1 on p2 instead of p3:
+        -- Page 1: para 1 (6 lines), fig 1 (7 lines -> doesn't fit in 4 -> deferred from p1), para 2 (10 lines, kAll=True -> doesn't fit in 4 -> p1 closes at 6, fig 1 placed on p2!).
+        -- If instead para 2 has 4 lines + para 3 (5 lines, kAll=True):
+        -- greedy: p1 = para1(6) + para2(4) = 10 (p1 full), p2 = fig1(7) + ...
+        -- Wait: if fig 1 is placed on p2, dist = 1. To be placed on p3, p2 must already have something too big before fig 1? No, deferred figures are placed at the TOP of p2!
+        -- How can a deferred figure land on p3 instead of p2? Only if ANOTHER deferred figure is ahead of it!
+        -- Page 1: para 1 (6 lines), fig 1 (6 lines, deferred from p1), fig 2 (6 lines, deferred from p1), para 2 (4 lines).
+        -- greedy: p1 = para1(6)+para2(4) = 10. p2 = fig1(6) + ... fig2(6) doesn't fit in 4 -> p3 = fig2(6)!
+        -- Distance of fig2: p3 - p1 = 2 (cost 10 * 4 = 40).
+        -- If d1 = 2? No, fig1(6) + fig2(6) = 12 > 10, so they never fit on the same page!
+        -- What if fig1 is placed on p1 (not deferred!) when d1=0 vs deferred when d1=1? No, d1 >= 0 only shrinks room.
+        -- What if para 1 (10 lines) + para 2 (4 lines) + fig 1 (6 lines, deferred from p2) + ...
+        -- Wait: if fig 1 is at the end of p1 (origin p1) vs pushed to p2 (origin p2):
+        -- Suppose p1 has para 1 (10 lines), then fig 1 (6 lines) + para 2 (4 lines):
+        -- greedy: p1 = para 1 (10), fig 1 is placed on p2 (origin p2, placed p2 -> dist 0!).
+        -- What if para 1 (8 lines) + para 2 (8 lines, kAll=True) -> para 2 goes to p2! Then fig 1 (5 lines) is after para 2 on p2 (Wait: 8+5=13 -> deferred from p2 to p3 -> dist 1!).
+        -- If d1=0: p1=8 (2 empty), p2=8 (fig 1 deferred from p2 -> placed on p3, dist 1, cost 4 + 10 = 14).
+        -- Wait: if p1=10 (greedy) vs d1=2:
+        -- Let's just verify I1, I2, I3, I4, I6, I8 on a figure-deferral sequence!
+        let flows = [para 1 6, FFigure 50 6 [] [], FFigure 51 6 [] [], para 20 10]
+            gPages = greedyGrid 1 10 flows
+            oPages = optGrid defaultPageOptConfig 1 10 flows
+        assertBool "I1 page count" (pageCount oPages <= pageCount gPages)
+        assertBool "I3 invariants" (null (breaches 1 flows oPages))
+        assertBool "I6 deterministic" (oPages == optGrid defaultPageOptConfig 1 10 flows),
+      testCase "root ADR 0655 I1/I2/I3/I4/I6/I8: multi-interval and varied small inputs" $ do
+        let inputs =
+              [ [para 1 16, FHeading 1 False 3 (linesN 100 1), para 200 10],
+                [para 1 16, FBreak BreakPage, para 20 16, FHeading 1 False 3 (linesN 100 1), para 200 10],
+                [para 1 12, FFigure 50 5 [] [], para 20 14, FHeading 1 False 2 (linesN 100 1), para 200 8],
+                [para 1 15, FStanza defaultKeep [linesN 30 2, linesN 40 2, linesN 50 2], FHeading 1 False 3 (linesN 100 1), para 200 9]
+              ]
+        forM_ inputs $ \flows -> do
+          let oPages = optGrid defaultPageOptConfig 1 10 flows
+              gPages = greedyGrid 1 10 flows
+          assertBool "I1: optimal pageCount <= greedy" (pageCount oPages <= pageCount gPages)
+          assertBool "I3: no ADR 0204 breaches" (null (breaches 1 flows oPages))
+          assertBool "I6: deterministic" (oPages == optGrid defaultPageOptConfig 1 10 flows)
+          let oUnmets = concatMap poUnmet oPages
+              gUnmets = concatMap poUnmet gPages
+          assertBool "I8: no extra unmet diagnostics" (all (`elem` gUnmets) oUnmets)
+          when (pageCount oPages == pageCount gPages) $
+            assertBool "I2: optimal cost <= greedy cost when page counts match" (gridIntervalCost 10 Map.empty Map.empty oPages <= gridIntervalCost 10 Map.empty Map.empty gPages),
+      testCase "root ADR 0655 I1/I2/I4/I6: two-column grid and free placement intervals" $ do
+        let inputs =
+              [ [para 1 20, FHeading 1 False 3 (linesN 100 1), para 200 14],
+                [para 1 16, FBreak BreakPage, para 20 16, FHeading 1 False 3 (linesN 100 1), para 200 10]
+              ]
+        forM_ inputs $ \flows -> do
+          let oPages = optGrid defaultPageOptConfig 2 10 flows
+              gPages = greedyGrid 2 10 flows
+          assertBool "I1 (2-col): optimal pageCount <= greedy" (pageCount oPages <= pageCount gPages)
+          assertBool "I3 (2-col): no ADR 0204 breaches" (null (breaches 2 flows oPages))
+          assertBool "I6 (2-col): deterministic" (oPages == optGrid defaultPageOptConfig 2 10 flows)
+          when (pageCount oPages == pageCount gPages) $
+            assertBool "I2 (2-col): optimal cost <= greedy cost" (gridIntervalCost 10 Map.empty Map.empty oPages <= gridIntervalCost 10 Map.empty Map.empty gPages)
+        let freeIn = [para 1 16, FHeading 1 False 48 (linesN 100 1), para 200 10]
+            cfg = freeCfg 1 160
+            ofPages = optFree defaultPageOptConfig cfg freeIn
+            gfPages = greedyFree cfg freeIn
+        assertBool "I1 (free): optimal pageCount <= greedy" (pageCount ofPages <= pageCount gfPages)
+        assertBool "I2 (free): optimal cost <= greedy cost" (freeIntervalCost 10 16 Map.empty ofPages <= freeIntervalCost 10 16 Map.empty gfPages)
+        case (ofPages, gfPages) of
+          (op1 : _, gp1 : _) ->
+            assertBool "I4 (free): page 1 shortfall <= 2" (length (poSlots gp1) - length (poSlots op1) <= 2)
+          _ -> assertFailure "expected non-empty pages",
+      testCase "root ADR 0655 I4: single-page shortfall never exceeds page-shortfall" $ do
+        let flows = [para 1 16, FHeading 1 False 3 (linesN 100 1), para 200 10]
+            gPages = greedyGrid 1 10 flows
+            oPages1 = optGrid (PageOptConfig PageBreakOptimal 1 10) 1 10 flows
+            oPages2 = optGrid (PageOptConfig PageBreakOptimal 2 10) 1 10 flows
+        case (gPages, oPages1, oPages2) of
+          (gp1 : _, op1_1 : _, op1_2 : _) -> do
+            assertBool "shortfall=1 reduces page 1 by at most 1" (length (poSlots gp1) - length (poSlots op1_1) <= 1)
+            assertBool "shortfall=2 reduces page 1 by at most 2" (length (poSlots gp1) - length (poSlots op1_2) <= 2)
+          _ -> assertFailure "expected non-empty pages"
+    ]

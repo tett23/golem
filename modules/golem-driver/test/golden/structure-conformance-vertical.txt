@@ -10,37 +10,37 @@ Document /Layout /WritingMode /TbRl
     TOCI
       Reference
         Link
-          "一　箇条書き二"
+          "一　箇条書き三"
           OBJR 1
     TOCI
       Reference
         Link
-          "1.1.1　定義リスト三"
+          "1.1.1　定義リスト四"
           OBJR 1
     TOCI
       Reference
         Link
-          "第二章　表とコード四"
+          "第二章　表とコード五"
           OBJR 1
     TOCI
       Reference
         Link
-          "一　表四"
+          "一　表五"
           OBJR 1
     TOCI
       Reference
         Link
-          "二　コード七"
+          "二　コード八"
           OBJR 1
     TOCI
       Reference
         Link
-          "索引八"
+          "索引九"
           OBJR 1
     TOCI
       Reference
         Link
-          "参考文献九"
+          "参考文献十"
           OBJR 1
   H1
     "第一章　見出しと段落"
@@ -166,7 +166,7 @@ Document /Layout /WritingMode /TbRl
     "の"
     Reference
       Link
-        "五"
+        "六"
         OBJR 1
     "ページと、"
     Reference

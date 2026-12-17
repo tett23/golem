@@ -1,6 +1,6 @@
 # ADR 0655: 改ページを、原稿の改ページで区切った範囲ごとの動的計画法で選ぶ
 
-Status: superseded-pending [{"part":"コスト と 選び方 の状態の定義","by":["docs/adr/0656-optimise-page-breaks-per-spread.md"],"kind":"supplement"}]
+Status: superseded [{"part":"コスト と 選び方 の状態の定義","by":["docs/adr/0656-optimise-page-breaks-per-spread.md"],"kind":"supplement"}]
 
 ## 文脈
 

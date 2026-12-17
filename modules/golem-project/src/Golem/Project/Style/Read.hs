@@ -21,6 +21,7 @@ module Golem.Project.Style.Read
     monoAlignValues,
     numberingValues,
     overhangOntoValues,
+    pageBreakingValues,
     rubyAdjacentValues,
     pageBreakValues,
     placementValues,
@@ -90,7 +91,7 @@ enumKey k allowed =
 {- | The values of the enumerations of style.toml, written once for the
 decoder and the schema (docs/adr ADR 0169).
 -}
-bindingValues, writingModeValues, lineBreaksValues, pageBreakValues, monoAlignValues, groupAlignValues, baseSpacingValues, overhangOntoValues, kinsokuValues, nestedKagiValues, keepPartsValues, sideValues, markerValues, verticalValues, refPageValues, placementValues, numberingValues, markShapeValues, leaderValues :: [Text]
+bindingValues, writingModeValues, lineBreaksValues, pageBreakValues, pageBreakingValues, monoAlignValues, groupAlignValues, baseSpacingValues, overhangOntoValues, kinsokuValues, nestedKagiValues, keepPartsValues, sideValues, markerValues, verticalValues, refPageValues, placementValues, numberingValues, markShapeValues, leaderValues :: [Text]
 bindingValues = ["right", "left"]
 writingModeValues = ["vertical", "horizontal"]
 lineBreaksValues = ["join", "keep"]
@@ -102,6 +103,8 @@ overhangOntoValues = ["kana", "none"]
 kinsokuValues = ["strict", "loose"]
 -- [composition] nested-kagi (root ADR 0632)
 nestedKagiValues = ["normal", "short"]
+-- [composition] page-breaking (root ADR 0655)
+pageBreakingValues = ["optimal", "greedy"]
 keepPartsValues = ["column", "page", "spread"]
 sideValues = ["outside", "left", "right"]
 markerValues = ["number", "symbol", "none"]

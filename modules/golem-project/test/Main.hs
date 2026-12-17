@@ -49,7 +49,7 @@ import Golem.Project.Style.Fonts (fontFiles, fontHashDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
-import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageBreakingMode (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
@@ -1437,6 +1437,23 @@ tests =
         fmap compBalanceColumns (composition "[composition]\nbalance-columns = true\n") @?= Right True
         fmap compBalanceColumns (composition "[composition]\nbalance-columns = false\n") @?= Right False
         codes (parseStyle (FileId 0) "[composition]\nbalance-columns = \"yes\"\n") @?= ["G03142"],
+      testCase "root ADR 0655: page-breaking, page-shortfall, figure-distance-weight are read, defaulted, and validated" $ do
+        let composition = fmap stComposition . parseStyle (FileId 0)
+        fmap compPageBreaking (composition "") @?= Right PageBreakOptimal
+        fmap compPageBreaking (composition "[composition]\npage-breaking = \"greedy\"\n") @?= Right PageBreakGreedy
+        fmap compPageBreaking (composition "[composition]\npage-breaking = \"optimal\"\n") @?= Right PageBreakOptimal
+        fmap compPageShortfall (composition "") @?= Right 2
+        fmap compPageShortfall (composition "[composition]\npage-shortfall = 0\n") @?= Right 0
+        fmap compPageShortfall (composition "[composition]\npage-shortfall = 4\n") @?= Right 4
+        fmap compFigureDistanceWeight (composition "") @?= Right 10
+        fmap compFigureDistanceWeight (composition "[composition]\nfigure-distance-weight = 0\n") @?= Right 0
+        fmap compFigureDistanceWeight (composition "[composition]\nfigure-distance-weight = 25\n") @?= Right 25
+        codes (parseStyle (FileId 0) "[composition]\npage-breaking = \"auto\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[composition]\npage-breaking = 1\n") @?= ["G03142"]
+        codes (parseStyle (FileId 0) "[composition]\npage-shortfall = \"2\"\n") @?= ["G03142"]
+        codes (parseStyle (FileId 0) "[composition]\npage-shortfall = -1\n") @?= ["G02103"]
+        codes (parseStyle (FileId 0) "[composition]\nfigure-distance-weight = \"10\"\n") @?= ["G03142"]
+        codes (parseStyle (FileId 0) "[composition]\nfigure-distance-weight = -1\n") @?= ["G02103"],
       testCase "[notes] numbering (golem-driver ADR 0018)" $ do
         fmap stNotesNumbering (parseStyle (FileId 0) "") @?= Right NumberPerChapter
         fmap stNotesNumbering (parseStyle (FileId 0) "[notes]\nplacement = \"page-foot\"\n") @?= Right NumberPerChapter

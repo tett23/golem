@@ -80,6 +80,7 @@ import NoBreakEnum (noBreakTests)
 import NoteSplitSpec (noteSplitTests)
 import NumberUnitSpec (numberUnitTests)
 import OverflowSpec (overflowTests)
+import PageBreakingOptSpec (pageBreakingOptTests)
 import PaginateElementsEnum (paginateElementsTests)
 import PaginateFixtures (paginate, paginateIn)
 import PaginateInvariantsSpec (invariantTests)
@@ -464,6 +465,7 @@ tests =
       combiningTests,
       nestedKagiTests,
       balanceColumnsTests,
+      pageBreakingOptTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,

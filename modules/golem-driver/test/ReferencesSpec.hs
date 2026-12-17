@@ -1538,7 +1538,7 @@ indexColumnTests =
           x1 = TE.encodeUtf8 (spToPt (rectX ta + 17 * 10 * pt))
           grid = [TE.encodeUtf8 (spToPt (rectY ta + rectH ta - g)) | g <- pgLineGrid geom]
           ys = [dY d | c <- content, d <- drawnGlyphs c, dX d == x1]
-      length ys @?= 11
+      length ys @?= 10
       assertBool (show ys) (all (`elem` grid) ys),
     testCase "PDF: the running head is drawn once on the page of the switch and on the index pages" $ do
       let style = withIndexColumns "2" (replaceIn "lines = 30" "lines = 10" horizontal32) <> "\n[masters.body]\nrunning-head = { position = \"top-outside\", content = \"title\" }\n"

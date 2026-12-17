@@ -6,6 +6,7 @@ module Golem.Layout.Paginate.Physical
     PhysicalFailure (..),
     paginatePhysical,
     paginatePhysicalBalanced,
+    paginatePhysicalOpt,
     PhysicalCursor,
     retainPhysicalPart,
     PhysicalPart (..),
@@ -46,10 +47,11 @@ import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.FreeGeometry (boxExtras, faceOffset, ruleAfterEdge, ruleAfterGap, ruleAfterOutside, ruleBeforeEdge, ruleBeforeGap, rulesSharedGap)
 import Golem.Layout.Paginate.BookParts (slotIds)
 import Golem.Layout.Paginate.Decide qualified as Decide
+import Golem.Layout.Paginate.Optimize
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleSide (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
 import Golem.Syntax qualified
 
 {- | Page geometry and resolved body line pitches. A missing pitch uses the
@@ -134,7 +136,13 @@ data PhysicalState = PhysicalState
     -- | that of the master frame of the next page, when an FMaster asks for it
     psNextCapacity :: !(Maybe Sp),
     -- | target page, column-set first line and max body height for balancing (root ADR 0654)
-    psBalanceHeight :: !(Maybe (Int, Sp, Sp))
+    psBalanceHeight :: !(Maybe (Int, Sp, Sp)),
+    -- | target page -> shortfall lines for DP page breaking (root ADR 0655)
+    psPageShortfall :: !(Map Int Int),
+    -- | manuscript page where each waiting figure was first deferred (root ADR 0655)
+    psDeferredOrigins :: !(Map Int Int),
+    -- | (page, empty body lines) for each non-blank column closed (root ADR 0655)
+    psColumnEmpties :: ![(Int, Int)]
   }
 
 {- | The rule after of a ruled block that waits to share its area with
@@ -150,6 +158,7 @@ data PendingRule = PendingRule
     pendingPitch :: !Sp,
     pendingFace :: !Sp
   }
+  deriving stock (Eq, Show)
 
 -- | The end of the face of the block whose rule after waits.
 pendingFaceEnd :: PendingRule -> Sp
@@ -163,6 +172,7 @@ data Waiting
     WaitingSpread !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
   | -- | a split figure waiting whole: its parts, each a 'WaitingFigure' (root ADR 0623)
     WaitingSplit ![Waiting]
+  deriving stock (Eq, Show)
 
 waitingIds :: Waiting -> [Int]
 waitingIds = \case
@@ -338,16 +348,21 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing Nothing
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing Nothing Map.empty Map.empty []
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
 
 bodyMaxSp :: PhysicalSettings -> PhysicalState -> Sp
-bodyMaxSp cfg st = case psBalanceHeight st of
-  Just (p, fl, h)
-    | psPage st == p && csFirstLine (psSet st) == fl -> min (limit cfg st) (fl + h)
-  _ -> limit cfg st
+bodyMaxSp cfg st = min shortfallCap balanceCap
+  where
+    shortfallCap = case Map.lookup (psPage st) (psPageShortfall st) of
+      Just d | d > 0 -> max 0 (limit cfg st - Sp (fromIntegral d * unSp (physicalPagePitch cfg)))
+      _ -> limit cfg st
+    balanceCap = case psBalanceHeight st of
+      Just (p, fl, h)
+        | psPage st == p && csFirstLine (psSet st) == fl -> min (limit cfg st) (fl + h)
+      _ -> limit cfg st
 
 bodyLimit :: PhysicalSettings -> PhysicalState -> Sp
 bodyLimit cfg st = min (limit cfg st - psNotesUsed st) (bodyMaxSp cfg st)
@@ -373,7 +388,14 @@ faceOf cfg line = Map.findWithDefault (physicalFontSize cfg) (lbId line) (physic
 close :: PhysicalSettings -> PhysicalState -> PhysicalState
 close cfg st
   | null (psSlots st) && null (psNotes st) = st
-  | otherwise = st {psDone = page : psDone st, psUnmet = []}
+  | otherwise =
+      let avail = limit cfg st - psNotesUsed st - psUsed st
+          emptyLines = max 0 (fromInteger (unSp avail `div` unSp (physicalPagePitch cfg)))
+       in st
+            { psDone = page : psDone st,
+              psUnmet = [],
+              psColumnEmpties = (psPage st, emptyLines) : psColumnEmpties st
+            }
   where
     page = PageOut (psPage st) (psColumn st) False (psSlots st) (psNotes st) (psLabels st) (psMarks st) (psTables st) (psSet st) (psRules st) (limit cfg st) (psUnmet st) [] (psBoxes st)
 
@@ -654,9 +676,19 @@ splitAtBreak keep isStart total count
 rather than the wrapped display rows inside each verse line.
 -}
 placeStanza :: PhysicalSettings -> Keep -> PhysicalState -> [[LineBox]] -> Either PhysicalFailure PhysicalState
-placeStanza cfg keep0 = go keep0 True
+placeStanza cfg keep0 st0 vs0 =
+  placeStanzaStep Nothing cfg keep0 True st0 vs0
+    >>= either (const (Left (PhysicalLineTooTall 0))) Right . either (const (Right st0)) Right
+
+placeStanzaStep :: Maybe Int -> PhysicalSettings -> Keep -> Bool -> PhysicalState -> [[LineBox]] -> Either PhysicalFailure (Either (PhysicalState, Keep, Bool, [[LineBox]]) PhysicalState)
+placeStanzaStep targetP cfg = go
   where
-    go _ _ st [] = Right st
+    stepCol kp st' isStart' vs' =
+      let next = nextColumn cfg st'
+       in case targetP of
+            Just tp | psPage next > tp -> Right (Left (next, kp, isStart', vs'))
+            _ -> go kp isStart' next vs'
+    go _ _ st [] = Right (Right st)
     go keep start st verses@(firstVerse : remainingVerses) = do
       let count = fitting cfg st (concat verses)
           whole = length (takeWhile (<= count) (drop 1 (scanl (+) 0 (map length verses))))
@@ -666,10 +698,10 @@ placeStanza cfg keep0 = go keep0 True
         then
           if empty st || headingOnly st
             then go (keep {kAll = False}) start (st {psUnmet = psUnmet st <> [SplitKept (maybe 0 lbId (safeHead firstVerse))]}) verses
-            else go keep start (nextColumn cfg st) verses
+            else stepCol keep st start verses
         else
           if selected == 0 && not emptyish
-            then go keep start (nextColumn cfg st) verses
+            then stepCol keep st start verses
             else
               if selected == 0 && whole > 0
                 then do
@@ -680,8 +712,8 @@ placeStanza cfg keep0 = go keep0 True
                   placed <- placeLines cfg defaultKeep start st (concat (take whole verses))
                   let warned = placed {psUnmet = psUnmet placed <> short}
                   if whole == length verses
-                    then Right warned
-                    else go keep False (nextColumn cfg warned) (drop whole verses)
+                    then Right (Right warned)
+                    else stepCol keep warned False (drop whole verses)
                 else
                   if selected == 0
                     then do
@@ -690,8 +722,8 @@ placeStanza cfg keep0 = go keep0 True
                     else do
                       placed <- placeLines cfg (Keep 1 1 False) start st (concat (take selected verses))
                       if selected == length verses
-                        then Right placed
-                        else go keep False (nextColumn cfg placed) (drop selected verses)
+                        then Right (Right placed)
+                        else stepCol keep placed False (drop selected verses)
 
 {- | Trial only the next part. A caller may rebreak the unconsumed source
 items after a move, using the new physical column's available width.
@@ -758,17 +790,29 @@ trialParagraphPartLimit cfg region prefixLimit keep0 start0 cursor0 rows0 = do
                       Right (PhysicalPlaced takeCount (PhysicalCursor placed {psUnmet = psUnmet placed <> short}) keep)
 
 placeLines :: PhysicalSettings -> Keep -> Bool -> PhysicalState -> [LineBox] -> Either PhysicalFailure PhysicalState
-placeLines cfg keep0 start0 st0 = go keep0 start0 (PhysicalCursor st0)
+placeLines cfg keep0 start0 st0 rows0 = do
+  res <- placeLinesStep Nothing cfg keep0 start0 st0 rows0
+  case res of
+    Right st -> Right st
+    Left (st, _, _, _) -> Right st
+
+placeLinesStep :: Maybe Int -> PhysicalSettings -> Keep -> Bool -> PhysicalState -> [LineBox] -> Either PhysicalFailure (Either (PhysicalState, Keep, Bool, [LineBox]) PhysicalState)
+placeLinesStep targetP cfg keep0 start0 st0 = go keep0 start0 (PhysicalCursor st0)
   where
-    go _ _ (PhysicalCursor st) [] = Right st
+    go _ _ (PhysicalCursor st) [] = Right (Right st)
     go keep start cursor rows = do
       part <- trialParagraphPart cfg Nothing keep start cursor rows
       case part of
         PhysicalMoved next relaxed -> go relaxed start next rows
         PhysicalPlaced count next@(PhysicalCursor placed) relaxed ->
           if count == length rows
-            then Right placed
-            else go relaxed False (movePhysicalCursor cfg Nothing next) (drop count rows)
+            then Right (Right placed)
+            else
+              let PhysicalCursor moved = movePhysicalCursor cfg Nothing next
+                  remRows = drop count rows
+               in case targetP of
+                    Just tp | psPage moved > tp -> Right (Left (moved, relaxed, False, remRows))
+                    _ -> go relaxed False (PhysicalCursor moved) remRows
 
 checkPhysicalNotes :: PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure ()
 checkPhysicalNotes cfg flows = do
@@ -788,11 +832,15 @@ paginatePhysical cfg flows = do
 multi-column flow ends when @balance@ is 'True' (root ADR 0654).
 -}
 paginatePhysicalBalanced :: Bool -> PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure [PageOutAt Sp]
-paginatePhysicalBalanced balance cfg flows
-  | not balance = paginatePhysical cfg flows
+paginatePhysicalBalanced = paginatePhysicalBalancedWith Map.empty
+
+paginatePhysicalBalancedWith :: Map Int Int -> Bool -> PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure [PageOutAt Sp]
+paginatePhysicalBalancedWith shortfalls balance cfg flows
+  | not balance && Map.null shortfalls = paginatePhysical cfg flows
   | otherwise = do
       checkPhysicalNotes cfg flows
-      (final0, checkpoints, closedByBreak) <- placeAllTracked cfg Map.empty Set.empty (initial cfg) flows
+      let initSt = (initial cfg) {psPageShortfall = shortfalls}
+      (final0, checkpoints, closedByBreak) <- placeAllTracked cfg Map.empty Set.empty initSt flows
       let closed = close cfg (drainCarry cfg final0)
           rawPages = case reverse (psDone closed) of
             [] -> [PageOut 1 0 False [] [] [] [] [] (physicalColumns cfg) [] (physicalCapacity cfg) [] [] []]
@@ -802,8 +850,27 @@ paginatePhysicalBalanced balance cfg flows
           lastKey = case reverse groups of
             ((c : _) : _) -> Just (pageGroupKeySp c)
             _ -> Nothing
-          balancedGroups = map (balancePhysicalGroup cfg heights checkpoints closedByBreak lastKey) groups
+          balancedGroups = if balance then map (balancePhysicalGroup cfg heights checkpoints closedByBreak lastKey) groups else groups
       pure (decorateSections (psSections closed) (concat balancedGroups))
+
+{- | Like 'paginatePhysicalBalanced', optimizing page breaks per interval
+by dynamic programming when 'pocMode' is 'PageBreakOptimal' and
+'pocShortfall' > 0 (root ADR 0655).
+-}
+paginatePhysicalOpt :: PageOptConfig -> Bool -> PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure [PageOutAt Sp]
+paginatePhysicalOpt optCfg balance cfg flows
+  | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 =
+      paginatePhysicalBalanced balance cfg flows
+  | otherwise = do
+      checkPhysicalNotes cfg flows
+      let intervals = splitIntervals (physicalColumns cfg) flows
+          goIntervals stAcc sfAcc [] = Right (stAcc, sfAcc)
+          goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) = do
+            winner <- solveFreeInterval cfg optCfg hasMore stAcc ivFlows
+            let sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
+            goIntervals (fst (dpState winner)) sfAcc' moreIvs
+      (_, shortfalls) <- goIntervals (initial cfg) Map.empty intervals
+      paginatePhysicalBalancedWith shortfalls balance cfg flows
 
 pageGroupKeySp :: PageOutAt Sp -> (Int, Sp)
 pageGroupKeySp p = (poNumber p, csFirstLine (poColumnSet p))
@@ -1292,28 +1359,28 @@ placeFlow cfg st = \case
   FSplitFigure parts -> case ([ident | FFigure ident extent _ _ <- parts, extent > physicalCapacity cfg], [WaitingFigure ident extent labels marks | FFigure ident extent labels marks <- parts]) of
     (tall : _, _) -> Left (PhysicalFigureTooTall tall)
     (_, waiting@(WaitingFigure ident extent _ _ : _))
-      | not (null (psDeferred st)) -> Right st {psDeferred = psDeferred st <> [WaitingSplit waiting]}
+      | not (null (psDeferred st)) -> Right (deferWaiting st (WaitingSplit waiting))
       | extent + psPendingSpace st > room cfg st && not (empty st) ->
-          Right st {psDeferred = psDeferred st <> [WaitingSplit waiting], psPendingSpace = 0, psBlankActive = False}
+          Right (deferWaiting st {psPendingSpace = 0, psBlankActive = False} (WaitingSplit waiting))
       | otherwise ->
           let ready = fit cfg st extent
            in Right $ case spotIn cfg ready ident (psUsed ready) extent of
-                SpotNone -> ready {psDeferred = psDeferred ready <> [WaitingSplit waiting], psPendingSpace = 0, psBlankActive = False}
+                SpotNone -> deferWaiting ready {psPendingSpace = 0, psBlankActive = False} (WaitingSplit waiting)
                 _ -> placeParts cfg (empty ready) ready waiting
     _ -> Right st
   FFigure ident extent labels marks
     | extent > physicalCapacity cfg -> Left (PhysicalFigureTooTall ident)
     | not (null (psDeferred st)) ->
-        Right st {psDeferred = psDeferred st <> [WaitingFigure ident extent labels marks]}
+        Right (deferWaiting st (WaitingFigure ident extent labels marks))
     | extent + psPendingSpace st > room cfg st && not (empty st) ->
-        Right st {psDeferred = psDeferred st <> [WaitingFigure ident extent labels marks], psPendingSpace = 0, psBlankActive = False}
+        Right (deferWaiting st {psPendingSpace = 0, psBlankActive = False} (WaitingFigure ident extent labels marks))
     | otherwise ->
         let ready = fit cfg st extent
          in Right $ case spotIn cfg ready ident (psUsed ready) extent of
               SpotAt v -> putSlot ready {psUsed = v} extent (SFigure ident) labels marks
               -- left out of an empty column by the frames of wrap around (root ADR 0456)
               SpotUnplaced -> ready {psUnmet = psUnmet ready <> [UnplacedBlock ident]}
-              SpotNone -> ready {psDeferred = psDeferred ready <> [WaitingFigure ident extent labels marks], psPendingSpace = 0, psBlankActive = False}
+              SpotNone -> deferWaiting ready {psPendingSpace = 0, psBlankActive = False} (WaitingFigure ident extent labels marks)
   flow@(FWrapped ident extent labels marks beside) -> do
     let beforeLine line = Map.findWithDefault 0 (lbId line) (physicalWrappedBefore cfg)
         ready = fit cfg st extent
@@ -1385,11 +1452,11 @@ placeFlow cfg st = \case
   -- a turned figure takes a page with nothing on it, or waits (golem-driver ADR 0034)
   FPageFigure ident labels marks
     | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st -> Right (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks))
-    | otherwise -> Right st {psDeferred = psDeferred st <> [WaitingTurned ident labels marks]}
+    | otherwise -> Right (deferWaiting st (WaitingTurned ident labels marks))
   -- a figure across a spread takes an even page with nothing on it and the page after it, or waits (root ADR 0509)
   FSpreadFigure ident labels marks
     | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st && even (psPage st) -> Right (nextPage cfg (putSlot (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks)) (physicalCapacity cfg) (SPageFigure (ident + 1)) [] []))
-    | otherwise -> Right st {psDeferred = psDeferred st <> [WaitingSpread ident labels marks]}
+    | otherwise -> Right (deferWaiting st (WaitingSpread ident labels marks))
   FTable ident before header rows caption below
     | Just (unit, source) <- physicalRetention cfg ->
         keptRows cfg st ident $ \keeps s0 -> do
@@ -2165,15 +2232,27 @@ placeHeading cfg st firstId extent lines'
     required = headingNeed cfg st extent lines'
 
 placeCode :: PhysicalSettings -> PhysicalState -> CodeGeometry -> Sp -> Int -> Bool -> [LineBox] -> Either PhysicalFailure PhysicalState
-placeCode cfg st0 geometry caption first continued rows0 = go st0 True rows0
+placeCode cfg st0 geometry caption first continued rows0 = do
+  res <- placeCodeStep Nothing True cfg st0 geometry caption first continued rows0
+  case res of
+    Right st -> Right st
+    Left (st, _, _) -> Right st
+
+placeCodeStep :: Maybe Int -> Bool -> PhysicalSettings -> PhysicalState -> CodeGeometry -> Sp -> Int -> Bool -> [LineBox] -> Either PhysicalFailure (Either (PhysicalState, Bool, [LineBox]) PhysicalState)
+placeCodeStep targetP isFirst0 cfg st0 geometry caption first continued rows0 = go st0 isFirst0 rows0
   where
     pitch = physicalPagePitch cfg
     ident = maybe 0 lbId (safeHead rows0)
     areasOf st = physicalAvoid cfg (psPage st) (psColumn st) (psSet st) ident
     -- the areas of the frames of wrap around that end the room of the column from a position before its end (root ADR 0456)
     cutsRoom st p = [a | (a, b) <- areasOf st, b > p, a < limit cfg st - psNotesUsed st]
+    stepCol st' isFirst' rows' =
+      let next = nextColumn cfg st'
+       in case targetP of
+            Just tp | psPage next > tp -> Right (Left (next, isFirst', rows'))
+            _ -> go next isFirst' rows'
     go st isFirst rows = case rows of
-      [] -> Right st
+      [] -> Right (Right st)
       firstRow : _ ->
         let total = length rows
             captionLength = if isFirst then caption else 0
@@ -2201,12 +2280,12 @@ placeCode cfg st0 geometry caption first continued rows0 = go st0 True rows0
                     if count == 0
                       then
                         if null (cutsRoom st origin)
-                          then go (nextColumn cfg st) isFirst rows
+                          then stepCol st isFirst rows
                           else case spotIn cfg st ident origin minimumExtent of
                             -- past the frame, as at the top of a column (root ADR 0456)
                             SpotAt v | v /= origin -> go st {psUsed = v, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []} isFirst rows
-                            SpotUnplaced -> Right st {psUnmet = psUnmet st <> [UnplacedBlock ident]}
-                            _ -> go (nextColumn cfg st) isFirst rows
+                            SpotUnplaced -> Right (Right st {psUnmet = psUnmet st <> [UnplacedBlock ident]})
+                            _ -> stepCol st isFirst rows
                       else do
                         let (here, later) = splitAt count rows
                             gridLines = codeSpan geometry (count + if continued && not (null later) then 1 else 0)
@@ -2223,7 +2302,12 @@ placeCode cfg st0 geometry caption first continued rows0 = go st0 True rows0
                               attached <- putLine settings ready virtual
                               pure attached {psSlots = psSlots ready <> [(psUsed ready, slot)]}
                         -- the next part past a frame in the column, or in the next column
-                        if null later then Right placed else go (if null (cutsRoom placed (psUsed placed)) then nextColumn cfg placed else placed) False later
+                        if null later
+                          then Right (Right placed)
+                          else
+                            if null (cutsRoom placed (psUsed placed))
+                              then stepCol placed False later
+                              else go placed False later
 
 {- | Reserve each indivisible table part before accepting its notes. A
 header's note cannot consume the space needed by the first body row.
@@ -2495,3 +2579,224 @@ parityStart cfg accept st =
           if empty next
             then next {psDone = PageOut (psPage next) 0 True [] [] [] [] [] (psSet next) [] (limit cfg next) [] [] [] : psDone next, psPage = psPage next + 1}
             else nextPage cfg next
+
+deferWaiting :: PhysicalState -> Waiting -> PhysicalState
+deferWaiting st w =
+  let origins = case waitingIds w of
+        (fid : _) -> Map.insertWith (\_ old -> old) fid (psPage st) (psDeferredOrigins st)
+        [] -> psDeferredOrigins st
+   in st {psDeferred = psDeferred st <> [w], psDeferredOrigins = origins}
+
+data ResumeFree
+  = RFFlow !(FlowAt Sp)
+  | RFLines !Keep !Bool ![LineBox]
+  | RFStanza !Keep !Bool ![[LineBox]]
+  | RFCode !CodeGeometry !Sp !Int !Bool !Bool ![LineBox]
+  deriving stock (Eq, Show)
+
+data ResumeFreeKey
+  = RFKFlow !Int
+  | RFKLines !Int !Keep !Bool !Int
+  | RFKStanza !Int !Keep !Bool !Int !Int
+  | RFKCode !Int !Bool !Bool !Int
+  deriving stock (Eq)
+
+resumeFreeKey :: [ResumeFree] -> Maybe ResumeFreeKey
+resumeFreeKey [] = Nothing
+resumeFreeKey (x : xs) =
+  let remLen = length xs
+   in Just $ case x of
+        RFFlow _ -> RFKFlow remLen
+        RFLines kp isStart ls -> RFKLines remLen kp isStart (length ls)
+        RFStanza kp isStart vs -> RFKStanza remLen kp isStart (length vs) (maybe 0 length (listToMaybe vs))
+        RFCode _ _ _ isFirst same ls -> RFKCode remLen isFirst same (length ls)
+
+data DPKeyFree = DPKeyFree
+  { dpfPage :: !Int,
+    dpfColumn :: !Int,
+    dpfSet :: !(ColumnSetAt Sp),
+    dpfOuter :: !(ColumnSetAt Sp),
+    dpfUsed :: !Sp,
+    dpfNotesUsed :: !Sp,
+    dpfSlots :: ![(Sp, Slotted)],
+    dpfNotes :: ![(NoteId, Int, Int)],
+    dpfCarry :: ![(NoteId, Int, Int)],
+    dpfDeferred :: ![Waiting],
+    dpfDeferredOrigins :: !(Map Int Int),
+    dpfAdjustment :: !Sp,
+    dpfPendingSpace :: !Sp,
+    dpfBlankActive :: !Bool,
+    dpfBlankSpans :: ![Golem.Syntax.SrcSpan],
+    dpfJoin :: !(Maybe PendingRule),
+    dpfWaits :: ![(Unmet, Int, Int, Int, Int, Bool)],
+    dpfReserved :: !Sp,
+    dpfSetAdjustment :: !Sp,
+    dpfCapacity :: !Sp,
+    dpfNextCapacity :: !(Maybe Sp),
+    dpfAfterTurned :: !Bool,
+    dpfRemaining :: !(Maybe ResumeFreeKey)
+  }
+  deriving stock (Eq)
+
+dpKeyFree :: PhysicalState -> [ResumeFree] -> DPKeyFree
+dpKeyFree st remItems =
+  DPKeyFree
+    { dpfPage = psPage st,
+      dpfColumn = psColumn st,
+      dpfSet = psSet st,
+      dpfOuter = psOuter st,
+      dpfUsed = psUsed st,
+      dpfNotesUsed = psNotesUsed st,
+      dpfSlots = psSlots st,
+      dpfNotes = psNotes st,
+      dpfCarry = psCarry st,
+      dpfDeferred = psDeferred st,
+      dpfDeferredOrigins = psDeferredOrigins st,
+      dpfAdjustment = psAdjustment st,
+      dpfPendingSpace = psPendingSpace st,
+      dpfBlankActive = psBlankActive st,
+      dpfBlankSpans = psBlankSpans st,
+      dpfJoin = psJoin st,
+      dpfWaits = psWaits st,
+      dpfReserved = psReserved st,
+      dpfSetAdjustment = psSetAdjustment st,
+      dpfCapacity = psCapacity st,
+      dpfNextCapacity = psNextCapacity st,
+      dpfAfterTurned = afterTurned st,
+      dpfRemaining = resumeFreeKey remItems
+    }
+
+solveFreeInterval ::
+  PhysicalSettings ->
+  PageOptConfig ->
+  Bool ->
+  PhysicalState ->
+  [FlowAt Sp] ->
+  Either PhysicalFailure (DPNode DPKeyFree (PhysicalState, [ResumeFree]) (PageOutAt Sp))
+solveFreeInterval cfg optCfg hasMore initSt ivFlows =
+  let initItems = map RFFlow ivFlows
+      initNode = DPNode (dpKeyFree initSt initItems) (initSt, initItems) 0 0 [] [] True []
+   in go [] [initNode]
+  where
+    shortfall = pocShortfall optCfg
+    figWeight = pocFigureWeight optCfg
+    go finished [] = Right (pickWinner finished)
+    go finished active = do
+      expanded <- mapM expand active
+      let fin' = finished <> concatMap fst expanded
+          bestPages = case fin' of
+            [] -> maxBound
+            _ -> minimum (map dpPages fin')
+          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, dpPages n < bestPages]
+      go fin' cont'
+    expand node = do
+      let (st0, rem0) = dpState node
+          p = psPage st0
+          prevHead = take 1 (psDone st0)
+          prevCount = length prevHead
+          runWith d = do
+            let stRun = st0 {psPageShortfall = if d > 0 then Map.singleton p d else Map.empty, psDone = prevHead, psColumnEmpties = [], psUnmet = []}
+            res <- stepOnePageFree cfg hasMore p stRun rem0
+            let (finished, st1, rem1) = case res of
+                  Left (s', r') -> (False, s', r')
+                  Right s' -> (True, s', [])
+                newPages = reverse (take (length (psDone st1) - prevCount) (psDone st1))
+                unmets = concatMap poUnmet newPages <> [u | finished, u <- psUnmet st1]
+                (origins', figCost) = foldl' accountPage (psDeferredOrigins st1, 0) newPages
+                origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
+                empties = psColumnEmpties st1
+                maxP = maximum (0 : map fst empties)
+                emptyCost =
+                  if finished
+                    then sum [e * e | (pg, e) <- empties, pg /= maxP]
+                    else sum [e * e | (_, e) <- empties]
+                pageCountAdded = Map.size (Map.fromList [(poNumber c, ()) | c <- newPages])
+                stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = []}
+                node' =
+                  DPNode
+                    { dpKey = dpKeyFree stClean rem1,
+                      dpState = (stClean, rem1),
+                      dpPages = dpPages node + pageCountAdded,
+                      dpCost = dpCost node + emptyCost + figCost,
+                      dpDRev = d : dpDRev node,
+                      dpShortfallsRev = (p, d) : dpShortfallsRev node,
+                      dpIsGreedy = dpIsGreedy node && d == 0,
+                      dpOutRev = reverse newPages <> dpOutRev node
+                    }
+            pure (finished, unmets, node')
+          accountPage (origMap, accCost) c =
+            let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
+                m2 = foldl' dropUnplaced m1 (poUnmet c)
+             in (m2, c1)
+          accountSlot pg (m, acc) (_, slot) = case slot of
+            SFigure fid -> charge figWeight pg fid (m, acc)
+            SPageFigure fid -> charge figWeight pg fid (m, acc)
+            _ -> (m, acc)
+          charge w pg fid (m, acc) = case Map.lookup fid m of
+            Just origP ->
+              let dist = max 0 (pg - origP)
+               in (Map.delete fid m, acc + w * dist * dist)
+            Nothing -> (m, acc)
+          dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
+          dropUnplaced m _ = m
+      (fin0, unmet0, node0) <- runWith 0
+      let restCandidates =
+            [ (finD, nodeD)
+            | d <- [1 .. shortfall],
+              Right (finD, unmetD, nodeD) <- [runWith d],
+              dpPages nodeD > dpPages node,
+              all (`elem` unmet0) unmetD
+            ]
+          allCandidates = (fin0, node0) : restCandidates
+      pure ([n | (True, n) <- allCandidates], [n | (False, n) <- allCandidates])
+
+stepOnePageFree ::
+  PhysicalSettings ->
+  Bool ->
+  Int ->
+  PhysicalState ->
+  [ResumeFree] ->
+  Either PhysicalFailure (Either (PhysicalState, [ResumeFree]) PhysicalState)
+stepOnePageFree cfg hasMore targetP = go
+  where
+    go st []
+      | hasMore = Right (Right st)
+      | otherwise = Right (Right (close cfg (drainCarry cfg st)))
+    go st (item : rest) =
+      let flowRest = [f | RFFlow f <- rest]
+          finishFlow st' = if psPage st' > targetP then Right (Left (st', rest)) else go st' rest
+       in case item of
+            RFLines kp isStart ls -> do
+              res <- placeLinesStep (Just targetP) cfg kp isStart st ls
+              case res of
+                Left (st', kp', isStart', ls') -> Right (Left (st', RFLines kp' isStart' ls' : rest))
+                Right st' -> finishFlow (checkWaits st')
+            RFStanza kp isStart vs -> do
+              res <- placeStanzaStep (Just targetP) cfg kp isStart st vs
+              case res of
+                Left (st', kp', isStart', vs') -> Right (Left (st', RFStanza kp' isStart' vs' : rest))
+                Right st' -> finishFlow (checkWaits st')
+            RFCode geom capt first cont isFirst ls -> do
+              res <- placeCodeStep (Just targetP) isFirst cfg st geom capt first cont ls
+              case res of
+                Left (st', isFirst', ls') -> Right (Left (st', RFCode geom capt first cont isFirst' ls' : rest))
+                Right st' -> finishFlow (checkWaits st')
+            RFFlow f -> case (f, keepAhead flowRest) of
+              (FParagraph kp ls, Nothing) -> stepLinesFlow True kp ls
+              (FContinued kp ls, Nothing) -> stepLinesFlow False kp ls
+              _ -> do
+                st' <- placeNext cfg st f flowRest
+                finishFlow st'
+              where
+                stepLinesFlow isStart kp ls =
+                  let cfg' = cfg {physicalCapacity = psCapacity st}
+                      boundaryNeed = min (physicalCapacity cfg') (psPendingSpace st + firstNeed cfg' (psNotesUsed st > 0) 1 (f : flowRest))
+                      afterBlank = if psBlankActive st && not (empty st) && boundaryNeed > room cfg' st then nextColumn cfg' st else st
+                      before = afterBlank {psJoin = Nothing}
+                   in if psPage before > targetP
+                        then Right (Left (before, item : rest))
+                        else do
+                          res <- placeLinesStep (Just targetP) cfg' kp isStart before ls
+                          case res of
+                            Left (st', kp', isStart', ls') -> Right (Left (st', RFLines kp' isStart' ls' : rest))
+                            Right st' -> finishFlow (checkWaits st')
