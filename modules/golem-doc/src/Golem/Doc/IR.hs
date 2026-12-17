@@ -443,8 +443,10 @@ data Table = Table
     tableStyleName :: !(Maybe Text),
     {- | whether the table has a rule row (|---|) after its header row, as one
     written with | in the source has (root ADR 0637): the host's alone, not
-    in the CBOR of plugins nor in the tables of Emet, False in the tables
-    they return; the numbers of the rows in diagnostics count it
+    in the CBOR of plugins nor in the tables of Emet. The host carries it
+    through Emet for a table that came in (root ADR 0695); the tables that
+    plugins return and those that Emet makes have False. The numbers of the
+    rows in diagnostics count it
     -} tableRuleRow :: !Bool
   }
   deriving stock (Eq, Show)

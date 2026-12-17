@@ -7908,6 +7908,8 @@ HTML と EPUB は表を `<table>` として出力し、罫線と、列の幅の�
 意味論 IR の表は、列の揃え、列の幅、キャプション、`nonumber`、セルの段落スタイル（null は組み込みの `table`）、見出しの行、本体の行と、表のスタイルの名前 `tableStyleName`（null は `[tables]` の `table-style`、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）を持つ。
 ホストの側では、区切りの行を持つか（`tableRuleRow`）も持つ。
 `|` の表から作った表だけが区切りの行を持ち、プラグインとの CBOR と Emet の表には書かない（[root ADR 0637](adr/0637-number-table-rows-in-diagnostics-as-written.md)）。
+Emet のフィルタが入力から持ち越した表と、`Block.inherit` で入力の表の隠れた欄を引き継いだ表は、表のスタイルの名前とともに区切りの行を持つかも保つ。
+Emet が新しく作った表は、区切りの行を持たない（[root ADR 0695](adr/0695-preserve-the-source-rule-row-through-emet.md)）。
 表番号の数え方と参照は「目次と文書構造の参照」の節に、`[tables]` の設定は「style.toml」の節に書く。
 
 - `@column-widths` は、列の幅を左の列から順に並べる。値は `auto`、寸法（`mm`、`pt`、`Q`、`H`、`in`、`zw`）、割合（`%`）であり、数の書き方は図版の `width` と同じである（[ADR 0190](adr/0190-non-wrapping-figure-width.md)）。値を一つだけ書けば、すべての列に当てる。
@@ -8157,7 +8159,7 @@ PDF では、表を行の格子の上に組む（[golem-driver ADR 0008](golem-d
 - 表の行を番号で指すエラー（G07042、G07163）は、行の番号を表を書いた順に数える（[root ADR 0637](adr/0637-number-table-rows-in-diagnostics-as-written.md)）。
   - `|` の表では、見出しの行を 1 行目、区切りの行を 2 行目、本体の最初の行を 3 行目とする。`@table` の表では、見出しの行を 1 行目、本体の最初の行を 2 行目とする。
   - 関数とプラグインが返す表では、見出しの行があれば 1 行目とし、本体はその次から数える。見出しの行が無ければ、本体の最初の行を 1 行目とする。中身のすべて空の見出しの行は、PDF では見出しの行の無い表として組むが、番号では見出しの行として数える。
-  - Emet の関数かプラグインのフィルタが作り直した表は、`|` の表から作ったものでも、関数とプラグインが返す表として数える。区切りの行を持つかは意味論 IR の `Table` の `tableRuleRow` が持ち、プラグインとの CBOR にも Emet の表にも書かないためである。
+  - Emet の関数が入力から持ち越した表（`Block.inherit` で入力の表の隠れた欄を引き継いだ表を含む）は、`|` の表から作ったものなら区切りの行も数える（[root ADR 0695](adr/0695-preserve-the-source-rule-row-through-emet.md)）。Emet が新しく作った表とプラグインのフィルタが作り直した表は、`|` の表から作ったものでも、関数とプラグインが返す表として数える。区切りの行を持つかは意味論 IR の `Table` の `tableRuleRow` が持ち、プラグインとの CBOR にも Emet の表にも書かず、ホストが Emet の入力の表から引き継ぐためである。
   - 見出しの行の中の領域を指す G07163 の行の番号は 1 である。
 - 一つの表のセルの数（見出しの行と本体の行のセルの数の合計。すべて空のセルの見出しの行も数える）は 100,000 以下とする（[ADR 0224](adr/0224-limit-the-cells-of-a-table-set-in-pdf.md)）。
   - 超えればエラー（G07108）とし、セルを一つも組まず、その表には G07041 と G07042 を出さない。

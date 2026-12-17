@@ -55,11 +55,13 @@ import Numeric.Natural (Natural)
 {- | What a node carries that its fields do not show: its span, the label
 of a block or a note (root ADR 0422), the language of a block, the number
 of a note, the outline (root ADR 0464) and the placement (root ADR
-0509) of a figure, which the data type of a figure does not have, and the
-name of the table style of a table (root ADR 0526), which that of a table
-does not have, so a filter passes them through.
+0509) of a figure, and the table style (root ADR 0526) and source rule
+row (root ADR 0695) of a table. A filter passes them through.
 -}
-data Hidden = Hidden !SrcSpan !(Maybe Text) !(Maybe Text) !Int !(Maybe Text, FigurePlacement, Maybe Text)
+data Hidden = Hidden !SrcSpan !(Maybe Text) !(Maybe Text) !Int !(Maybe Text, FigurePlacement, Maybe Text, Bool)
+
+noBlockExtras :: (Maybe Text, FigurePlacement, Maybe Text, Bool)
+noBlockExtras = (Nothing, noPlacement, Nothing, False)
 
 data PendingNote = PendingFootnote | PendingEndnote
   deriving stock (Eq)
@@ -239,7 +241,7 @@ encodeNote name pending sp number label body = do
         let index = fromIntegral (Seq.length (cHidden carried))
          in carried {cPendingNotes = Map.insert index kind (cPendingNotes carried)}
     _ -> pure ()
-  node name [encoded] (Hidden sp label Nothing number (Nothing, noPlacement, Nothing))
+  node name [encoded] (Hidden sp label Nothing number noBlockExtras)
 
 encodeInline :: Inline -> Enc Result
 encodeInline = \case
@@ -327,7 +329,7 @@ encodeInline = \case
   -- a quotation mark [q] placed (root ADR 0631)
   QuoteMark sp q t -> at sp "QuoteMark" [quoteSideR q, str t]
   where
-    at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+    at sp c fs = node c fs (Hidden sp Nothing Nothing 0 noBlockExtras)
     carryFallback :: Maybe Text -> Enc ()
     carryFallback = mapM_ $ \alt -> do
       index <- gets (fromIntegral . Seq.length . cHidden)
@@ -461,14 +463,18 @@ encodeBlock (Block sp lbl blang body) = do
     HidePage page x y w h -> pure ("HidePage", nat page : map (aki . AkiAbs) [x, y, w, h])
     -- a picture drawn with characters (root ADR 0602)
     TextArtBlock (TextArt ls f a q) -> pure ("TextArtBlock", [RList (map str ls), maybeR symbol f, maybeR str a, RPrim (VRat q)])
-  node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
+  let extras = case body of
+        FigureBlock f -> (figOutline f, figPlacement f, Nothing, False)
+        TableBlock t -> (Nothing, noPlacement, tableStyleName t, tableRuleRow t)
+        _ -> noBlockExtras
+  node c fs (Hidden sp lbl blang 0 extras)
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
     {- the span of a line is not a field, as those of the blocks: a line
     that came in carries it, one a function made has none (docs/adr/0218) -}
     codeLine (CodeLine t n m hl cs lsp) =
       let fs = [str t, maybeR nat n, maybeR diffMark m, bool hl, RList (map nat cs)]
-       in maybe (pure (con "CodeLine" fs)) (\s -> node "CodeLine" fs (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing))) lsp
+       in maybe (pure (con "CodeLine" fs)) (\s -> node "CodeLine" fs (Hidden s Nothing Nothing 0 noBlockExtras)) lsp
     diffMark = \case
       DiffAdded -> con "Added" []
       DiffRemoved -> con "Removed" []
@@ -497,7 +503,7 @@ encodeBlock (Block sp lbl blang body) = do
       AdjustLines n -> con "AdjustLines" [int n]
       ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
     mathRowR (MathRow s src cells num tag rowLbl) =
-      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing, False))
 
 mathExprR :: MathExpr -> Result
 mathExprR = \case
@@ -570,7 +576,7 @@ fieldsOf (Ctx carried sp mode) n fs =
         ForFilter c -> sp {spanMade = Placeless (fromMaybe c made)}
       Hidden hsp lbl lang num extra = case index of
         Just i | Just h <- Seq.lookup (fromIntegral i) (cHidden carried) -> h
-        _ -> Hidden fresh Nothing Nothing 0 (Nothing, noPlacement, Nothing)
+        _ -> Hidden fresh Nothing Nothing 0 noBlockExtras
    in (own, Hidden (fromMaybe hsp given) lbl lang num extra)
 
 bad :: Text -> Dec a
@@ -929,12 +935,11 @@ blockD cx = \case
           _ -> bad "黒塗りの位置は絶対寸法で指定します"
       arity = bad ("欄の数が合いません: " <> c)
       one n k =
-        let (xs, Hidden s lbl blang _ outline) = fieldsOf cx n fs
-         in if length xs == n then Block s lbl blang . withOutline outline <$> k xs else arity
-      -- a figure that came in keeps its outline (root ADR 0464) and its placement (root ADR 0509), a table the name of its table style (root ADR 0526)
-      withOutline (outline, placement, tableStyleN) = \case
+        let (xs, Hidden s lbl blang _ extras) = fieldsOf cx n fs
+         in if length xs == n then Block s lbl blang . withBlockExtras extras <$> k xs else arity
+      withBlockExtras (outline, placement, tableStyleN, ruleRow) = \case
         FigureBlock f -> FigureBlock f {figOutline = outline, figPlacement = placement}
-        TableBlock t -> TableBlock t {tableStyleName = tableStyleN}
+        TableBlock t -> TableBlock t {tableStyleName = tableStyleN, tableRuleRow = ruleRow}
         other -> other
       one1 k = one 1 $ \case
         [a] -> k a
