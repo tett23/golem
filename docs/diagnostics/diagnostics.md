@@ -69,6 +69,7 @@ golem をビルドするときに `docs/diagnostics/` の文書を埋め込み�
 | 10 | Markdown の読み込み（`golem import markdown`） | golem-markdown |
 
 Markdown の読み込みのコードは、[root ADR 0607](../adr/0607-import-markdown-as-golem-source.md) が決めたとおり、G10001 から G10010 の番号を使う。
+Zenn Markdown、LaTeX、TikZ の読み込みで追加されたコードは、通常の区分に従い G10100 から割り当てる（[root ADR 0666](../adr/0666-manuscript-conversion.md)）。
 これは、新しいコードに 100 から 999 の番号を割り当てる上の決まりの例外である。
 
 G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）で判定する（[root ADR 0473](../adr/0473-normalize-paragraph-blocks-before-body-binding.md)）。

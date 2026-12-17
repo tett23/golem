@@ -45,6 +45,7 @@ import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
 import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
+import Golem.Markdown.Convert (Dialect (..), MarkdownDialect (..))
 import Golem.Parser (ParserOptions (..), defaultParserOptions, parseAst, parseFile)
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Lower (concealedSource)
@@ -93,7 +94,7 @@ data Command
   | Cover FilePath CoverOutput
   | Migrate [T.Text] Bool Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
-  | ImportMarkdown FilePath FilePath
+  | ImportManuscript Dialect FilePath FilePath (Maybe FilePath)
   | ImportBibtex FilePath FilePath
   | EmetRepl
   | Lsp
@@ -297,6 +298,8 @@ commands =
               ( commandGroup "コマンド:"
                   <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する"
                   <> cmd "markdown" markdownOptions "Markdown を Golem 原稿に変換する"
+                  <> cmd "latex" latexOptions "LaTeX を Golem 原稿に変換する"
+                  <> cmd "tikz" tikzOptions "TikZ を Golem 原稿に変換する"
                   <> cmd "bibtex" bibtexOptions "BibTeX の書誌を CSL-JSON に変換する"
               )
           )
@@ -373,9 +376,25 @@ aozoraOptions =
 
 markdownOptions :: Parser Command
 markdownOptions =
-  ImportMarkdown
-    <$> strArgument (metavar "INPUT" <> help "Markdown のファイル（- は標準入力）")
-    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿（- は標準出力）")
+  ImportManuscript . Markdown
+    <$> option (choice "方言" [("gfm", Gfm), ("zenn", Zenn)]) (long "dialect" <> value Gfm <> metavar "gfm|zenn" <> help "Markdown の方言（既定は gfm）")
+    <*> strArgument (metavar "INPUT" <> help "UTF-8 の原稿（- は標準入力）")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しい .gm ファイル（- は標準出力）")
+    <*> optional (strOption (long "figure-alt" <> metavar "FILE" <> help "図の代替文を入力順に並べた JSON 文字列配列"))
+
+latexOptions :: Parser Command
+latexOptions =
+  ImportManuscript Latex
+    <$> strArgument (metavar "INPUT" <> help "UTF-8 の原稿（- は標準入力）")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しい .gm ファイル（- は標準出力）")
+    <*> optional (strOption (long "figure-alt" <> metavar "FILE" <> help "図の代替文を入力順に並べた JSON 文字列配列"))
+
+tikzOptions :: Parser Command
+tikzOptions =
+  ImportManuscript Tikz
+    <$> strArgument (metavar "INPUT" <> help "UTF-8 の原稿（- は標準入力）")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しい .gm ファイル（- は標準出力）")
+    <*> optional (strOption (long "figure-alt" <> metavar "FILE" <> help "図の代替文を入力順に並べた JSON 文字列配列"))
 
 {- | Puts into Japanese the phrases that optparse-applicative 0.19.0.0
 writes itself (golem-cli ADR 0004). The golden tests of golem-cli catch a
@@ -447,7 +466,7 @@ run = \case
   Migrate rules check False files -> migrateCommand putHuman rules check files
   Cover config output -> coverCommand config output
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
-  ImportMarkdown input output -> MarkdownImport.run putHuman input output
+  ImportManuscript dialect input output mFigureAlt -> MarkdownImport.run putHuman dialect input output mFigureAlt
   ImportBibtex input output -> BibtexImport.run input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp readFontMetadata
   Explain code -> explain code

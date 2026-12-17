@@ -327,6 +327,7 @@ renderInlines env place is = concat <$> mapM one (rubies (softBreaks (if place =
                 warn env "G10010" o "同じ脚注の二つめ以降の参照を落としました"
                 pure []
           Nothing -> pure [PText (escape place ("[^" <> label <> "]"))]
+        MathInline t -> pure [PMark ("$" <> t <> "$")]
     slot open inner = [PMark open] <> guardEnds inner <> [PMark "]"]
 
 -- | The characters of raw HTML, its line endings as spaces.
@@ -406,6 +407,7 @@ plainText = T.concat . map one
       Image _ _ _ xs -> plainText xs
       RawHtml _ t -> htmlText t
       FootnoteRef _ _ -> ""
+      MathInline t -> "$" <> t <> "$"
 
 -- | The alternative text of an image: its characters, soft breaks resolved.
 altText :: [Inline] -> Text

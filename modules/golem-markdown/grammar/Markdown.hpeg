@@ -1,0 +1,124 @@
+# Markdown (CommonMark / GFM + Zenn extensions) segment grammar (root ADR 0666).
+%module Golem.Markdown.Generated
+%language OverloadedStrings
+
+%{
+import qualified Data.Text as T
+import qualified Peg.Runtime
+import Golem.Markdown.Syntax (MdSegment (..), ZennKind (..), parseFenceInfo)
+}%
+
+Document :: [MdSegment]
+Document <- segs:SegmentList(0) !. { segs }
+
+SegmentList(stopColons :: Int) :: [MdSegment]
+SegmentList <- !(ClosingColons(stopColons)) s:Segment(stopColons) rest:SegmentList(stopColons) { s : rest }
+             / { [] }
+
+Segment(maxColons :: Int) :: MdSegment
+Segment <- CodeFence
+         / ZennContainer(maxColons)
+         / ZennMathBlock
+         / ZennEmbed
+         / PlainLine
+
+CodeFence :: MdSegment
+CodeFence <- BacktickFence / TildeFence
+
+BacktickFence :: MdSegment
+BacktickFence <- LeadIndent ticks:$("```" '`'*) info:$(NotNl*) &{ not (T.isInfixOf "`" info) } LineEnd
+                 body:$(BacktickBody(T.length ticks))
+                 closed:BacktickCloseOpt(T.length ticks)
+                 { let (lang, file) = parseFenceInfo info in MdCodeFence _span lang file body closed }
+
+BacktickBody(n :: Int) :: ()
+BacktickBody <- (!(BacktickClose(n)) AnyLine)* { () }
+
+BacktickCloseOpt(n :: Int) :: Bool
+BacktickCloseOpt <- BacktickClose(n) { True }
+                  / !. { False }
+
+BacktickClose(n :: Int) :: ()
+BacktickClose <- LeadIndent ticks:$("```" '`'*) &{ T.length ticks >= n } HSpace* LineEndOrEof { () }
+
+TildeFence :: MdSegment
+TildeFence <- LeadIndent tildes:$("~~~" '~'*) info:$(NotNl*) LineEnd
+              body:$(TildeBody(T.length tildes))
+              closed:TildeCloseOpt(T.length tildes)
+              { let (lang, file) = parseFenceInfo info in MdCodeFence _span lang file body closed }
+
+TildeBody(n :: Int) :: ()
+TildeBody <- (!(TildeClose(n)) AnyLine)* { () }
+
+TildeCloseOpt(n :: Int) :: Bool
+TildeCloseOpt <- TildeClose(n) { True }
+               / !. { False }
+
+TildeClose(n :: Int) :: ()
+TildeClose <- LeadIndent tildes:$("~~~" '~'*) &{ T.length tildes >= n } HSpace* LineEndOrEof { () }
+
+ZennContainer(maxColons :: Int) :: MdSegment
+ZennContainer <- LeadIndent colons:$(":::" ':'*) &{ maxColons == 0 || T.length colons < maxColons }
+                 HSpace* kind:ZennHeader
+                 res:ZennBody(T.length colons, kind)
+                 { res _span }
+
+ZennHeader :: ZennKind
+ZennHeader <- "message" HSpace+ "alert" HSpace* LineEnd { ZennKindAlert }
+            / "message" HSpace* LineEnd { ZennKindMessage }
+            / "details" HSpace+ title:$(NotNl*) LineEnd { ZennKindDetails (T.stripEnd title) }
+            / NotNl* LineEnd { ZennKindUnknown }
+
+ZennBody(n :: Int, kind :: ZennKind) :: (Peg.Runtime.Span -> MdSegment)
+ZennBody <- segs:SegmentList(n) ClosingColonsExact(n)
+            { \sp -> case kind of
+                ZennKindMessage -> MdZennMessage sp segs
+                ZennKindAlert -> MdZennAlert sp segs
+                ZennKindDetails title -> MdZennDetails sp title segs
+                ZennKindUnknown -> MdZennRaw sp "未知の Zenn 囲み属性です"
+            }
+          / .*
+            { \sp -> MdZennRaw sp "Zenn の囲みが閉じていません" }
+
+ClosingColons(n :: Int) :: ()
+ClosingColons <- &{ n > 0 } ClosingColonsExact(n) { () }
+
+ClosingColonsExact(n :: Int) :: ()
+ClosingColonsExact <- LeadIndent colons:$(":::" ':'*) &{ T.length colons == n } HSpace* LineEndOrEof { () }
+
+ZennMathBlock :: MdSegment
+ZennMathBlock <- LeadIndent "$$" HSpace* LineEnd body:$(ZennMathBody)
+                 LeadIndent "$$" HSpace* LineEndOrEof
+                 { MdZennMath _span body }
+               / LeadIndent "$$" HSpace* LineEnd .*
+                 { MdZennRaw _span "数式ブロックが閉じていません" }
+
+ZennMathBody :: ()
+ZennMathBody <- (!(LeadIndent "$$" HSpace* LineEndOrEof) AnyLine)* { () }
+
+ZennEmbed :: MdSegment
+ZennEmbed <- LeadIndent "@[" (![\r\n\]] .)+ "](" (![\r\n)] .)+ ")" HSpace* LineEndOrEof
+             { MdZennEmbed _span }
+
+PlainLine :: MdSegment
+PlainLine <- line:$(NotNl+) LineEndOrEof { MdLine _span line }
+           / LineEnd { MdLine _span "" }
+
+AnyLine :: ()
+AnyLine <- NotNl+ LineEndOrEof { () }
+         / LineEnd { () }
+
+NotNl :: ()
+NotNl <- ![\r\n] . { () }
+
+LeadIndent :: ()
+LeadIndent <- ' '? ' '? ' '? { () }
+
+HSpace :: ()
+HSpace <- [ \t] { () }
+
+LineEnd :: ()
+LineEnd <- "\r\n" { () } / [\r\n] { () }
+
+LineEndOrEof :: ()
+LineEndOrEof <- LineEnd / !. { () }

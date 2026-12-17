@@ -86,6 +86,8 @@ data Inline
   | RawHtml Offset Text
   | -- | the label as written
     FootnoteRef Offset Text
+  | -- | Zenn or LaTeX inline math
+    MathInline Text
   deriving stock (Eq, Show)
 
 pattern Link :: Text -> Text -> [Inline] -> Inline
@@ -98,7 +100,7 @@ pattern Image offset url title children <- ImageAt offset _ url title children
   where
     Image offset url title children = ImageAt offset Nothing url title children
 
-{-# COMPLETE Str, SoftBreak, HardBreak, CodeSpan, Emph, Strong, Strikethrough, Link, Autolink, Image, RawHtml, FootnoteRef #-}
+{-# COMPLETE Str, SoftBreak, HardBreak, CodeSpan, Emph, Strong, Strikethrough, Link, Autolink, Image, RawHtml, FootnoteRef, MathInline #-}
 
 blockOffset :: BlockOf a -> Offset
 blockOffset = \case

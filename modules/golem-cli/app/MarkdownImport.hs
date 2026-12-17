@@ -1,17 +1,20 @@
 {-# LANGUAGE CPP #-}
 
--- | The command @golem import markdown@ of root ADR 0607.
+-- | The commands @golem import markdown@, @latex@, and @tikz@ (root ADR 0607, 0666).
 module MarkdownImport (run) where
 
 import Control.Exception (bracket, finally)
+import Data.Aeson qualified as J
+import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
-import Golem.Markdown.Import (importMarkdown)
-import Golem.Syntax.Diagnostic (Diagnostic, hasErrors)
+import Golem.Markdown.Convert (Dialect (..), importManuscript)
+import Golem.Syntax.Diagnostic (Diagnostic, Severity (..), diagnostic, hasErrors)
 import Golem.Syntax.Position (mkLineIndex)
 import Golem.Syntax.Render (SourceInfo (..))
-import Golem.Syntax.Span (FileId (..))
+import Golem.Syntax.Span (FileId (..), mkSpan)
 #if defined(mingw32_HOST_OS)
 import Control.Monad (when)
 import System.Directory (doesPathExist, removeFile, renameFile)
@@ -28,22 +31,39 @@ import System.IO.Error (tryIOError)
 import System.Posix.Files (createLink)
 #endif
 
-{- | Converts the Markdown of the input into a Golem source at the output,
+{- | Converts the manuscript of the input into a Golem source at the output,
 @-@ being the standard input or output. The diagnostics go to the standard
 error in the human format before the output is written; an error writes
 nothing and exits with 1, as does an output that already exists.
 -}
-run :: (Map.Map FileId SourceInfo -> [Diagnostic] -> IO ()) -> FilePath -> FilePath -> IO ExitCode
-run putHuman input output = do
+run ::
+  (Map.Map FileId SourceInfo -> [Diagnostic] -> IO ()) ->
+  Dialect ->
+  FilePath ->
+  FilePath ->
+  Maybe FilePath ->
+  IO ExitCode
+run putHuman dialect input output mFigureAlt = do
   result <- tryIOError $ do
-    bytes <- if input == "-" then BS.getContents else BS.readFile input
-    let fid = FileId 0
-        (source, ds) = importMarkdown fid bytes
-        sources = Map.singleton fid (SourceInfo input (mkLineIndex (TE.decodeUtf8Lenient bytes)))
-    putHuman sources ds
-    case source of
-      Just out | not (hasErrors ds) -> write (TE.encodeUtf8 out) >> pure ExitSuccess
-      _ -> pure (ExitFailure 1)
+    altsResult <- traverse readFigureAlts mFigureAlt
+    case altsResult of
+      Just (Left (altFile, altBytes, altMsg)) -> do
+        let fid = FileId 0
+            sources = Map.singleton fid (SourceInfo altFile (mkLineIndex (TE.decodeUtf8Lenient altBytes)))
+        putHuman sources [diagnostic "G10001" Error (mkSpan fid 0 0) altMsg]
+        pure (ExitFailure 1)
+      _ -> do
+        let figureAlts = case altsResult of
+              Just (Right xs) -> xs
+              _ -> []
+        bytes <- if input == "-" then BS.getContents else BS.readFile input
+        let fid = FileId 0
+            (source, _warnings, ds) = importManuscript dialect figureAlts fid bytes
+            sources = Map.singleton fid (SourceInfo input (mkLineIndex (TE.decodeUtf8Lenient bytes)))
+        putHuman sources ds
+        case source of
+          Just out | not (hasErrors ds) -> write out >> pure ExitSuccess
+          _ -> pure (ExitFailure 1)
   case result of
     Left problem -> hPrint stderr problem >> pure (ExitFailure 1)
     Right code -> pure code
@@ -51,6 +71,15 @@ run putHuman input output = do
     write bytes
       | output == "-" = BS.putStr bytes
       | otherwise = writeNew output bytes
+
+readFigureAlts :: FilePath -> IO (Either (FilePath, ByteString, Text) [Text])
+readFigureAlts path = do
+  bytes <- BS.readFile path
+  case TE.decodeUtf8' bytes of
+    Left _ -> pure (Left (path, bytes, "図の代替文ファイルを UTF-8 として読めません"))
+    Right _ -> case J.eitherDecodeStrict' bytes of
+      Left _ -> pure (Left (path, bytes, "図の代替文ファイルを JSON の文字列配列として読めません"))
+      Right xs -> pure (Right xs)
 
 {- | Link only the fully written file into place. An occupied path makes
 createLink fail, so an existing file is never overwritten.
