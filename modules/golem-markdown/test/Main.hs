@@ -95,7 +95,7 @@ para = Paragraph Nothing
 
 -- | The characters of the boundary table (root ADR 0606).
 boundaryChars :: String
-boundaryChars = "*_[<`\\|"
+boundaryChars = "*_[<`\\|$"
 
 -- | Starts of a line that are blocks in Markdown (root ADR 0606).
 lineStarts :: [Text]
@@ -399,7 +399,16 @@ tests commonMark gfm =
         fst (convert "a[^1]\n\n[^1]: ![x](y.png)\n") @?= "a[note fn-1]\n\n@note fn-1\n  x\n",
       testCase "root ADR 0607 I5: a diagnostic points at the Markdown line of its element" $ do
         let (_, ds) = convertMarkdown (FileId 0) "a\n\n~~b~~\n"
-        map (spanStart . diagSpan) ds @?= [3]
+        map (spanStart . diagSpan) ds @?= [3],
+      testCase "root ADR 0643 I5, I6: non-math dollar signs outside code are escaped, while code and math keep them" $ do
+        one [para [txt "$5 ", CharStyle sp "code" [txt "$TAG"], txt " ", MathInline sp "x+1" (MathAtom "x")]]
+          @?= "\\$5 `$TAG` $x+1$\n"
+        one [Heading 1 noHeadingAttrs [txt "$h ", MathInline sp "a" (MathAtom "a")]]
+          @?= "# \\$h $a$\n"
+        one [CodeBlock (Code (Just "sh") Nothing Nothing Nothing False [CodeLine "echo $HOME" Nothing Nothing False [] Nothing] False)]
+          @?= "```sh\necho $HOME\n```\n"
+        one [MathBlock (MathBlockBody "a+b" "equation" [])]
+          @?= "$$\na+b\n$$\n"
     ]
 
 checkDestinations :: IO ()

@@ -296,9 +296,9 @@ destination c u =
 pipes :: Ctx -> Text -> Text
 pipes c = if cInTable c then T.replace "|" "\\|" else id
 
--- | The ASCII characters that mean something in Markdown (root ADR 0606).
+-- | The ASCII characters that mean something in Markdown (root ADR 0606, root ADR 0643).
 special :: Char -> Bool
-special ch = ch `elem` ("\\`*_[]<>#+-.!|~&" :: String)
+special ch = ch `elem` ("\\`*_[]<>#+-.!|~&$" :: String)
 
 -- | The characters of text in the mode of the context.
 esc :: Ctx -> Text -> Text
