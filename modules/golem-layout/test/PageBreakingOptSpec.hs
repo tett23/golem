@@ -3,7 +3,7 @@ invariants I1 to I8 on grid and free placement.
 -}
 module PageBreakingOptSpec (pageBreakingOptTests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.List (groupBy)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -253,9 +253,8 @@ pageBreakingOptTests =
           let oUnmets = concatMap poUnmet oPages
               gUnmets = concatMap poUnmet gPages
           assertBool "I8: no extra unmet diagnostics" (all (`elem` gUnmets) oUnmets)
-          if pageCount oPages == pageCount gPages
-            then assertBool "I2: optimal cost <= greedy cost when page counts match" (gridIntervalCost 10 Map.empty Map.empty oPages <= gridIntervalCost 10 Map.empty Map.empty gPages)
-            else pure (),
+          when (pageCount oPages == pageCount gPages) $
+            assertBool "I2: optimal cost <= greedy cost when page counts match" (gridIntervalCost 10 Map.empty Map.empty oPages <= gridIntervalCost 10 Map.empty Map.empty gPages),
       testCase "root ADR 0655 I1/I2/I4/I6: two-column grid and free placement intervals" $ do
         let inputs =
               [ [para 1 20, FHeading 1 False 3 (linesN 100 1), para 200 14],
@@ -267,9 +266,8 @@ pageBreakingOptTests =
           assertBool "I1 (2-col): optimal pageCount <= greedy" (pageCount oPages <= pageCount gPages)
           assertBool "I3 (2-col): no ADR 0204 breaches" (null (breaches 2 flows oPages))
           assertBool "I6 (2-col): deterministic" (oPages == optGrid defaultPageOptConfig 2 10 flows)
-          if pageCount oPages == pageCount gPages
-            then assertBool "I2 (2-col): optimal cost <= greedy cost" (gridIntervalCost 10 Map.empty Map.empty oPages <= gridIntervalCost 10 Map.empty Map.empty gPages)
-            else pure ()
+          when (pageCount oPages == pageCount gPages) $
+            assertBool "I2 (2-col): optimal cost <= greedy cost" (gridIntervalCost 10 Map.empty Map.empty oPages <= gridIntervalCost 10 Map.empty Map.empty gPages)
         let freeIn = [para 1 16, FHeading 1 False 48 (linesN 100 1), para 200 10]
             cfg = freeCfg 1 160
             ofPages = optFree defaultPageOptConfig cfg freeIn

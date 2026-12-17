@@ -676,12 +676,12 @@ splitAtBreak keep isStart total count
 rather than the wrapped display rows inside each verse line.
 -}
 placeStanza :: PhysicalSettings -> Keep -> PhysicalState -> [[LineBox]] -> Either PhysicalFailure PhysicalState
-placeStanza cfg keep0 st0 vs0 = either (const (Right st0)) Right <$> placeStanzaStep Nothing cfg keep0 True st0 vs0 >>= either (const (Left (PhysicalLineTooTall 0))) Right
-  where
-    _ = st0
+placeStanza cfg keep0 st0 vs0 =
+  placeStanzaStep Nothing cfg keep0 True st0 vs0
+    >>= either (const (Left (PhysicalLineTooTall 0))) Right . either (const (Right st0)) Right
 
 placeStanzaStep :: Maybe Int -> PhysicalSettings -> Keep -> Bool -> PhysicalState -> [[LineBox]] -> Either PhysicalFailure (Either (PhysicalState, Keep, Bool, [[LineBox]]) PhysicalState)
-placeStanzaStep targetP cfg keep0 start0 st0 vs0 = go keep0 start0 st0 vs0
+placeStanzaStep targetP cfg = go
   where
     stepCol kp st' isStart' vs' =
       let next = nextColumn cfg st'
