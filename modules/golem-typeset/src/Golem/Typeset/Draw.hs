@@ -11,6 +11,7 @@ module Golem.Typeset.Draw
     PdfComposition,
     preparePdfComposition,
     renderGalleyPdf,
+    renderGalleyPdfWithCache,
     headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
@@ -91,7 +92,7 @@ import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
-import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
+import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdf, layoutPrintPdfCached)
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
@@ -173,7 +174,11 @@ renderPdfOutputsWithVersionsTimed obs printed screen versions diagnostics versio
 the line numbers and the redlines of the overlay drawn over its pages.
 -}
 renderGalleyPdf :: GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
-renderGalleyPdf overlay version provider input = inMemoryPdfs (renderPdfOutputsUsing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) [] version provider input)
+renderGalleyPdf = renderGalleyPdfWithCache Nothing
+
+-- | 'renderGalleyPdf' with an optional chapter-level cache directory (root ADR 0662).
+renderGalleyPdfWithCache :: Maybe FilePath -> GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
+renderGalleyPdfWithCache cacheDir overlay version provider input = inMemoryPdfs (renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) [] version provider input)
 
 -- | A composition shared by outputs whose layout inputs, including marks, agree.
 data PdfComposition = PdfComposition
@@ -322,11 +327,11 @@ masterFlowText provider input = case checkedGeometry inp of
 {- | 'renderPdfOutputsWithDiagnostics' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-renderPdfOutputsUsing = renderPdfOutputsTimed Nothing
-
 renderPdfOutputsTimed :: Maybe TimingsObserver -> Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenVersion galley) diagnostics version provider inp0 =
+renderPdfOutputsTimed = renderPdfOutputsTimedCached Nothing
+
+renderPdfOutputsTimedCached :: Maybe FilePath -> Maybe TimingsObserver -> Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
+renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen printVersion screenVersion galley) diagnostics version provider inp0 =
   let pdfTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | isJust screen]
    in observeSpan obs PhasePdfPrepare pdfTargets $ case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
         (ds, Left gs) -> pure (Left (ds <> gs))
@@ -342,7 +347,7 @@ renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenV
               case li of
                 Left ds -> pure (Left ds)
                 Right intent -> do
-                  laid <- maybe (observeSpan obs PhasePdfLayout pdfTargets ((if printed then layoutPrintPdf else layoutPdf) inp geom fonts)) (\c -> compositionLayout c printed geom fonts) shared
+                  laid <- maybe (observeSpan obs PhasePdfLayout pdfTargets ((if printed then layoutPrintPdfCached cacheDir else layoutPdfCached cacheDir) inp geom fonts)) (\c -> compositionLayout c printed geom fonts) shared
                   -- the errors of the glyphs and axes stop the PDF; G08138, a warning, goes with the notices (root ADR 0632)
                   let inlineChecks layout = maybe [] (\checkFonts -> inlineErrors (pgVertical geom) fonts checkFonts layout) validate
                   -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)

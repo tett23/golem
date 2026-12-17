@@ -9,6 +9,7 @@ module Golem.Evaluate
     evRecheckPdfSourceFor,
     evaluateProject,
     evaluateProjectWith,
+    evaluateProjectWithCache,
     evaluateProjectWithBookChecks,
     evaluateLoose,
     evaluateDrawingManuscript,
@@ -44,6 +45,7 @@ import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromRight, lefts, rights)
+import Data.Foldable (foldlM)
 import Data.List (nub, nubBy, sort)
 import Data.Map.Lazy qualified as LazyMap
 import Data.Map.Strict (Map)
@@ -79,10 +81,12 @@ import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), Functio
 import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
 import Golem.Eval.Value
 import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
+import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
 import Golem.Evaluate.TitleFormats (localTitleFormatDiagnostics, resolveTitleFormats, titleFormatSetDiagnostics, titleFormatStyleDiagnostics, titleFormatsOf)
+import Golem.Syntax.Sha256 (sha256)
 import Golem.Evaluate.Verse (numberVerseDocument)
 import Golem.Length (Sp (..))
 import Golem.Parser (parseAst)
@@ -216,6 +220,11 @@ evaluateProjectWith :: Files -> Map FilePath Text -> Profile -> FilePath -> IO (
 evaluateProjectWith files overlay profile root =
   fmap (fmap fst) (evaluateProjectWithBookChecks Nothing files overlay profile root)
 
+-- | Like 'evaluateProjectWith', with an optional chapter evaluation cache directory.
+evaluateProjectWithCache :: Maybe FilePath -> Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
+evaluateProjectWithCache cacheDir files overlay profile root =
+  fmap (fmap fst) (evaluateProjectWithBookChecksCached cacheDir Nothing files overlay profile root)
+
 {- | Run target-specific book checks before evaluating any of its manuscripts.
 The caller owns the disposition of each target and combines the diagnostics.
 -}
@@ -226,7 +235,17 @@ evaluateProjectWithBookChecks ::
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectWithBookChecks bookChecks files overlay profile root = do
+evaluateProjectWithBookChecks = evaluateProjectWithBookChecksCached Nothing
+
+evaluateProjectWithBookChecksCached ::
+  Maybe FilePath ->
+  Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
+  Files ->
+  Map FilePath Text ->
+  Profile ->
+  FilePath ->
+  IO (Either ProjectFailure (Evaluated, [Diagnostic]))
+evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profile root = do
   lp <- loadProjectWithImportDeclaration declareBundledImport files overlay root
   case lp of
     Left f -> pure (Left f)
@@ -335,10 +354,22 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
               (bibDiags, citeKeys, records) <- loadBibliographyRecords files project
+              emetBytes <- forM (Map.elems (lfSources functions)) (\si -> (siPath si,) <$> readMaybeBytes files (siPath si))
               let checks = checksFor assets citeKeys
                   staticBook = bookDiagnostics checks
-                  results = length staticBook `seq` evalAll project (Map.map snd checks)
-                  s0Diags = concatMap erDiagnostics (Map.elems results)
+                  projectKey =
+                    sha256 . TE.encodeUtf8 . T.pack . show $
+                      ( show profile,
+                        projectManifestText project,
+                        styleText,
+                        lockText,
+                        emetBytes,
+                        Map.toAscList assets,
+                        Set.toAscList citeKeys,
+                        Map.toAscList records
+                      )
+              results <- length staticBook `seq` evalAllCached evalCacheDir projectKey project (Map.map snd checks)
+              let s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
                   projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
@@ -777,6 +808,31 @@ evalAll project prepared = foldl' step Map.empty (projectOrder project)
     step acc fid = case Map.lookup fid prepared of
       Nothing -> acc
       Just evaluateFile -> Map.insert fid (evaluateFile (importExports project acc fid)) acc
+
+evalAllCached ::
+  Maybe FilePath ->
+  BS.ByteString ->
+  Project ->
+  Map FileId (VarImports -> EvalResult) ->
+  IO (Map FileId EvalResult)
+evalAllCached Nothing _ project prepared = pure (evalAll project prepared)
+evalAllCached (Just cacheDir) projectKey project prepared = foldlM step Map.empty (projectOrder project)
+  where
+    step acc fid = case (Map.lookup fid prepared, Map.lookup fid (projectSources project)) of
+      (Just evaluateFile, Just sf) -> do
+        let imports = importExports project acc fid
+            key = evalCacheKey projectKey fid (sfPath sf) (sfText sf) (sourceSettingsOf project fid) imports
+        cached <- loadEvalCache cacheDir key
+        er <- case cached of
+          Just hit -> pure hit
+          Nothing -> do
+            let !fresh = evaluateFile imports
+            saveEvalCache cacheDir key fresh
+            pure fresh
+        pure (Map.insert fid er acc)
+      (Just evaluateFile, Nothing) ->
+        pure (Map.insert fid (evaluateFile (importExports project acc fid)) acc)
+      (Nothing, _) -> pure acc
 
 -- | S0 of one file, with the exports of its imports taken from @acc@.
 reeval :: Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> Map FileId EvalResult -> FileId -> SourceFile -> EvalResult

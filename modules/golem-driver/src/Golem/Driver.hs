@@ -154,7 +154,7 @@ import Golem.Svg.Active (activeContent)
 import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
-import Golem.Typeset.Draw (renderGalleyPdf)
+import Golem.Typeset.Draw (renderGalleyPdfWithCache)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
@@ -2289,7 +2289,9 @@ is G07169 and nothing is written.
 -}
 buildGalley :: GalleyRequest -> BuildOptions -> IO BuildResult
 buildGalley request opts = do
-  ev <- evaluateProjectWith (optFiles opts) Map.empty (optProfile opts) (optRoot opts)
+  hasRoot <- doesDirectoryExist (optRoot opts)
+  let galleyCacheDir = if hasRoot then Just (optRoot opts </> ".golem/cache/galley") else Nothing
+  ev <- evaluateProjectWithCache (fmap (</> "eval") galleyCacheDir) (optFiles opts) Map.empty (optProfile opts) (optRoot opts)
   case ev of
     Left f -> pure (BuildResult (finish (pfDiagnostics f)) (pfSources f) [])
     Right e -> do
@@ -2342,7 +2344,7 @@ buildGalley request opts = do
                   input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) bib) {piMasters = Map.empty, piInputs = inputs}
                   dir = optRoot opts </> galleyDir
                   out = dir </> pdfFileName (mdId (manifestMetadata (projectManifest project)))
-              r <- renderGalleyPdf (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
+              r <- renderGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
               case r of
                 Left ds -> stop (evDiagnostics e <> bds <> ds)
                 Right (bytes, notices, view, _, _) -> do

@@ -30,6 +30,7 @@ library
                     Golem.Typeset.FigureColor
                     Golem.Typeset.Flatten
                     Golem.Typeset.Galley
+                    Golem.Typeset.GalleyCache
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
                     Golem.Typeset.Flow.Figures
@@ -64,8 +65,11 @@ library
     , JuicyPixels   ==3.3.9
     , async         >=2.2  && <2.3
     , base          >=4.20 && <4.21
+    , binary        >=0.8  && <0.9
     , bytestring    >=0.11 && <0.13
+    , cborg         >=0.2  && <0.3
     , containers    >=0.6  && <0.8
+    , directory     >=1.3  && <1.4
     , filepath      >=1.4  && <1.6
     , golem-assemble
     , golem-bibliography
