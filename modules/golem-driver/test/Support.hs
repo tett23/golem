@@ -33,7 +33,7 @@ import Golem.TestSupport.ExternalTool (optionalTool)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (ClusterPart (..), IndexLine (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), Shaped (..), Shaping (..), TocPage (..), layoutLabels, layoutPdf, runningHeads)
 import Golem.Typeset.Draw (folioText)
-import Golem.Typeset.Flow.Build (buildFlow, emptyAssumed)
+import Golem.Typeset.Flow.Build (buildFlowCached, emptyAssumed)
 import Golem.Typeset.Flow.Figures (loadFigures)
 import Golem.Typeset.Flow.Geometry (checkedGeometry)
 import Golem.Typeset.Flow.Heads (drawsFolio, pageMasters, pagesOf)
@@ -177,7 +177,7 @@ flowLines provider inp0 = case checkedGeometry inp of
       Left ds -> pure (Left ds)
       Right fonts -> do
         figures <- Map.mapMaybe (either (const Nothing) Just) <$> loadFigures inp
-        built <- buildFlow inp geom fonts figures Nothing emptyAssumed
+        built <- buildFlowCached Nothing "" inp geom fonts figures Nothing emptyAssumed
         pure (Right (Flow.bFlow built, [(lineTarget (slLine sl), slIndent sl) | sl <- Map.elems (Flow.bLines built)]))
   where
     inp = codeInput inp0

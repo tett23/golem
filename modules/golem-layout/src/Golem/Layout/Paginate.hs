@@ -50,6 +50,7 @@ module Golem.Layout.Paginate
     paginateHardPrefixes,
     paginateHardPrefixesBalanced,
     paginateHardPrefixesOpt,
+    paginateHardPrefixesOptCached,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -74,6 +75,7 @@ import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate.BookParts (flattenBookParts, flowSlotIds, placeBookPart)
+import Golem.Layout.Paginate.Cache (PaginateCheckpoint, placeAllWithCache)
 import Golem.Layout.Paginate.Decide
 import Golem.Layout.Paginate.Optimize
 import Golem.Layout.Paginate.State
@@ -143,6 +145,41 @@ paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capac
    in case reverse done of
         [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
         lastPage : earlier -> withSections (sSections final) (reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier))
+
+{- | Like 'paginateHardPrefixesOpt', reusing unchanged chapters and suffix
+pagination when previous checkpoints match (root ADR 0662).
+-}
+paginateHardPrefixesOptCached :: Maybe [PaginateCheckpoint] -> PageOptConfig -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> ([PageOut], Maybe [PaginateCheckpoint])
+paginateHardPrefixesOptCached prevCache optCfg balance breaking hard avoid held maxLines separatorLines base capacity flows
+  | not balance || (csColumns base == 1 && not (anyMultiCol flows)) =
+      let env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+          shortfalls =
+            if pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0
+              then Map.empty
+              else
+                let intervals = splitIntervals base flows
+                    goIntervals stAcc sfAcc [] = (stAcc, sfAcc)
+                    goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) =
+                      let winner = solveGridInterval env optCfg hasMore stAcc ivFlows
+                          sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
+                          (stAcc', _, _) = dpState winner
+                       in goIntervals stAcc' sfAcc' moreIvs
+                 in snd (goIntervals (initialState env) Map.empty intervals)
+          (final, cps) = placeAllWithCache step (\e s -> closePage e (placeAll e s [])) env prevCache ((initialState env) {sPageShortfall = shortfalls}) flows
+          done = reverse (sDone final)
+          leftover = sUnmet final
+          pages = case reverse done of
+            [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
+            lastPage : earlier -> withSections (sSections final) (reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier))
+       in (pages, Just cps)
+  | otherwise = (paginateHardPrefixesOpt optCfg balance breaking hard avoid held maxLines separatorLines base capacity flows, Nothing)
+  where
+    anyMultiCol = any $ \case
+      FSwitchColumns cs -> csColumns cs > 1
+      FSetColumns _ cs -> csColumns cs > 1
+      FBookPart _ _ _ _ body -> anyMultiCol body
+      FBoxed _ _ _ body -> anyMultiCol body
+      _ -> False
 
 {- | Like 'paginateHardPrefixes', balancing column heights on pages where a
 multi-column flow ends when @balance@ is 'True' (root ADR 0654).

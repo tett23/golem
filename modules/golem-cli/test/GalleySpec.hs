@@ -130,7 +130,39 @@ galleyTests =
           BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 edited)
           build root ["--galley"]
           BS.readFile (root </> "build/galley/" <> pdfName)
-        again @?= fresh
+        again @?= fresh,
+      testCase "root_adr0662_i2_cache: multi-chapter cache writes .golem/cache/galley and matches a fresh build byte for byte after chapter edit and style change" $ do
+        let ch1 = "# 第一章\n\n吾輩は猫である。\n"
+            ch2Before = "# 第二章\n\n名前はまだ無い。\n"
+            ch2After = "# 第二章\n\n名前はまだ無い。どこで生れたかとんと見当がつかぬ。\n\n" <> T.replicate 40 "吾輩はここで始めて人間というものを見た。\n\n"
+            ch3 = "# 第三章\n\n何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。\n"
+            setupMulti act = withProject "" $ \root -> do
+              BS.writeFile (root </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"], tmChapters = ["chapters/01.gm", "chapters/02.gm", "chapters/03.gm"]}))
+              BS.writeFile (root </> "chapters/01.gm") (TE.encodeUtf8 ch1)
+              BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 ch2Before)
+              BS.writeFile (root </> "chapters/03.gm") (TE.encodeUtf8 ch3)
+              act root
+            outputs root = (,) <$> BS.readFile (root </> "build/galley/" <> pdfName) <*> BS.readFile (root </> "build/galley/layout-map.json")
+        cached <- setupMulti $ \root -> do
+          build root ["--galley"]
+          forM_ ["eval", "flow", "paginate"] $ \sub -> do
+            let dir = root </> ".golem/cache/galley" </> sub
+            doesDirectoryExist dir >>= assertBool ("galley cache subdirectory exists: " <> sub)
+            entries <- listDirectory dir
+            assertBool ("galley cache subdirectory non-empty: " <> sub) (not (null entries))
+          BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 ch2After)
+          build root ["--galley"]
+          styleOrig <- BS.readFile (root </> "style.toml")
+          BS.writeFile (root </> "style.toml") (styleOrig <> "\n[galley]\nfont-size-pt = 12\n")
+          build root ["--galley"]
+          outputs root
+        fresh <- setupMulti $ \root -> do
+          BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 ch2After)
+          styleOrig <- BS.readFile (root </> "style.toml")
+          BS.writeFile (root </> "style.toml") (styleOrig <> "\n[galley]\nfont-size-pt = 12\n")
+          build root ["--galley"]
+          outputs root
+        cached @?= fresh
     ]
 
 -- | The PDF of the book of the test manifest.

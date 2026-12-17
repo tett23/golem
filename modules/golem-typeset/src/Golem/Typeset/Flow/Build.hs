@@ -1,7 +1,9 @@
 -- | The entry of the flow: the units of the book, the numbering of their lines, pagination and the parts of the book (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Build
   ( layoutPdf,
+    layoutPdfCached,
     layoutPrintPdf,
+    layoutPrintPdfCached,
     Settled (..),
     settlePages,
     numberPages,
@@ -10,14 +12,14 @@ module Golem.Typeset.Flow.Build
     flowEnv,
     flowUnits,
     fitCharacterWarnings,
-    buildFlow,
+    buildFlowCached,
   )
 where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
 import Control.Exception (evaluate)
-import Control.Monad (join)
+import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight)
@@ -43,6 +45,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
+import Golem.Layout.Paginate.Cache (paginatePhysicalOptCached)
 import Golem.Layout.Paginate.Physical (PhysicalFailure (..), PhysicalPart (..), PhysicalSettings (..), PhysicalWrap (..), beginPhysicalWrapAfter, endPhysicalWrap, finishPhysicalCursor, finishPhysicalUnit, fitsPhysicalFollowing, keepPhysicalNext, movePhysicalCursor, paginatePhysicalOpt, physicalCursorIsEmpty, physicalCursorPosition, physicalFollowingRows, physicalKeepAhead, physicalParagraphOrigin, recordPhysicalUnmet, retainPhysicalPart, startPhysicalCursor, stepPhysicalCursor, stepPhysicalPrefix, trialParagraphPart, trialParagraphPartLimit)
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
@@ -68,6 +71,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
+import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (displayMathKey, inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathFontOf, mathMetricsEm, numberKey, phantomKey)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
@@ -82,9 +86,17 @@ per page on them and the layout finished ('numberPages').
 layoutPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
 layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
+-- | Like 'layoutPdf', reusing chapter-level line breaking and pagination from @cacheDir@ (root ADR 0662).
+layoutPdfCached :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+layoutPdfCached cacheDir inp geom fonts = (>>= numberPages) <$> settlePagesWithCached cacheDir False inp geom fonts
+
 -- | The print layout guards the original screen input before decoding PNG.
 layoutPrintPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPrintPdf inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWith True inp geom fonts
+layoutPrintPdf = layoutPrintPdfCached Nothing
+
+-- | Like 'layoutPrintPdf', reusing chapter-level line breaking and pagination from @cacheDir@ (root ADR 0662).
+layoutPrintPdfCached :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+layoutPrintPdfCached cacheDir inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWithCached cacheDir True inp geom fonts
 
 {- | A layout whose pages are settled, before its notes are numbered per
 page (docs/adr/0383): the input of the layout, with the code styles in it
@@ -101,16 +113,19 @@ settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic
 settlePages = settlePagesWith False
 
 settlePagesWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWith printed inp1 geom fonts =
+settlePagesWith = settlePagesWithCached Nothing
+
+settlePagesWithCached :: Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesWithCached cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
     Right drawn -> case tikzBook fonts (piStyle inp1) (pgFontSize geom) drawn of
       Left ds -> pure (Left ds)
-      Right (drawn2, tikzMap) -> settlePagesOf printed tikzMap inp1 {piBook = drawn2} geom fonts
+      Right (drawn2, tikzMap) -> settlePagesOf cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
-settlePagesOf :: Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesOf printed tikzMap inp0 geom fonts =
+settlePagesOf :: Maybe FilePath -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesOf cacheDir printed tikzMap inp0 geom fonts =
   let inp = codeInput inp0
       mathErrors
         | not (bookHasMath (piBook inp)) = []
@@ -135,11 +150,11 @@ settlePagesOf printed tikzMap inp0 geom fonts =
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
                   let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap]
-                  layoutFigures inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+                  layoutFigures cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
-layoutFigures :: PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
-layoutFigures inp geom fonts resolutions digests tikzMap figures = do
+layoutFigures :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
+layoutFigures cacheDir inp geom fonts resolutions digests tikzMap figures = do
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -150,15 +165,16 @@ layoutFigures inp geom fonts resolutions digests tikzMap figures = do
               <> Map.toList (noteLabelSpans (piBook inp))
           )
   let capacity = length (pgLineGrid geom)
+      globalKey = P.sha256 (mconcat (piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       round' prev assumed = do
-        built <- buildFlow inp geom fonts figures prev assumed
+        built <- buildFlowCached cacheDir globalKey inp geom fonts figures prev assumed
+        pagesResult <- paginateBuiltCached cacheDir inp geom capacity built
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
             else
-              let pagesResult = paginateBuilt inp geom capacity built
-                  pages = fromRight [] pagesResult
+              let pages = fromRight [] pagesResult
                   errors =
                     [ diagnostic "G07145" Error source ("ドロップキャップの先頭 " <> T.pack (show n) <> " 行を空の段にも配置できません")
                     | p <- pages,
@@ -300,6 +316,53 @@ paginateBuilt inp geom capacity built
     normalize page =
       let scaled = fmap (\n -> fromIntegral n * pitch) page
        in scaled {poBoxes = [b {bsLast = bsLast b + pitch} | b <- poBoxes scaled]}
+    settings = physicalSettings inp geom capacity built
+    atLine ident = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) ident (bLineSpans built)
+    physicalError failure = case failure of
+      PhysicalPrefixTooTall source n -> diagnostic "G07145" Error source ("ドロップキャップの先頭 " <> T.pack (show n) <> " 行を空の段にも配置できません")
+      PhysicalLineTooTall ident ->
+        let (sp, name) = fromMaybe (atLine ident, "body") (paraOfLine built ident)
+         in diagnostic "G07129" Error sp ("段落スタイル " <> name <> " の一行が段に収まりません")
+      PhysicalFootnoteTooTall (NoteId sp _) -> diagnostic "G07130" Error sp "脚注の最初の一行を段に配置できません"
+      PhysicalHeadingTooTall ident -> diagnostic "G07024" Error (atLine ident) "見出しが版面に入りません"
+      PhysicalTableTooTall ident -> diagnostic "G07042" Error (atLine ident) "表の最小部分が段に収まりません"
+      PhysicalTableCaptionTooTall ident -> diagnostic "G07116" Error (atLine ident) "表とキャプションの最小部分が段に収まりません"
+      PhysicalCodeTooTall ident -> diagnostic "G07162" Error (atLine ident) "コードの最小部分が段に収まりません"
+      PhysicalBoxTooTall ident -> diagnostic "G07121" Error (atLine ident) "囲みの一行と padding が段に収まりません"
+      PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
+
+paginateBuiltCached :: Maybe FilePath -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp])
+paginateBuiltCached Nothing inp geom capacity built = pure (paginateBuilt inp geom capacity built)
+paginateBuiltCached (Just cacheDir) inp geom capacity built
+  | free = case bFreePages built of
+      Just res -> pure (either (Left . pure . physicalError) Right res)
+      Nothing -> do
+        prevCps <- loadGalleyPhysicalCache cacheDir
+        let comp = stComposition (piStyle inp)
+            balance = compBalanceColumns comp
+            optCfg = PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
+        case paginatePhysicalOptCached prevCps optCfg balance settings (bRetainedFlow built) of
+          Left err -> pure (Left [physicalError err])
+          Right (pages, newCps) -> do
+            forM_ newCps (saveGalleyPhysicalCache cacheDir)
+            pure (Right pages)
+  | otherwise = do
+      prevCps <- loadGalleyPaginateCache cacheDir
+      let comp = stComposition (piStyle inp)
+          balance = compBalanceColumns comp
+          optCfg = PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
+          gridUnits n = fromInteger (unSp n `div` unSp pitch)
+          normalize page =
+            let scaled = fmap (\n -> fromIntegral n * pitch) page
+             in scaled {poBoxes = [b {bsLast = bsLast b + pitch} | b <- poBoxes scaled]}
+          (rawPages, newCps) = paginateHardPrefixesOptCached prevCps optCfg balance (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))
+      forM_ newCps (saveGalleyPaginateCache cacheDir)
+      pure (Right (map normalize rawPages))
+  where
+    free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
+    pitch = pgLinePitch geom
+    face = pgFontSize geom
+    height = fromIntegral (max 0 (capacity - 1)) * pitch + face
     settings = physicalSettings inp geom capacity built
     atLine ident = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) ident (bLineSpans built)
     physicalError failure = case failure of
@@ -1743,8 +1806,8 @@ composed again: its composition is that of the round before, which the
 same unit gives again, since only the references to pages and the units
 made from the pages of the index read the pages assumed.
 -}
-buildFlow :: PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
-buildFlow inp geom fonts images prev assumed = do
+buildFlowCached :: Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
+buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do
   let fe = flowEnv inp geom fonts assumed
       (units, widths) = flowUnits fe
       unitAt = Map.fromList units
@@ -1754,7 +1817,36 @@ buildFlow inp geom fonts images prev assumed = do
           | length (bUnits p) == length units && bWidths p == widths ->
               Set.fromList [i | ((i, u), (_, u')) <- zip units (bUnits p), u == u', not (refersToPage u), Map.lookup i (asCuts assumed) == Map.lookup i (asCuts (feAssumed (bFlowEnv p)))]
         _ -> Set.empty
-      reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
+      docGroups = Map.toList (Map.fromListWith (<>) [(uDocumentIndex u, [(i, u)]) | (i, u) <- units])
+      docKeyFor docUnits =
+        let relUnits = zip [0 ..] docUnits
+            cuts = [(rel, c) | (rel, (i, _)) <- relUnits, Just c <- [Map.lookup i (asCuts assumed)]]
+         in chapterFlowKey globalKey widths cuts (map snd docUnits)
+  (diskMisses, diskSingles, diskBesides, diskTables) <- case cacheDir of
+    Nothing -> pure (Map.empty, Map.empty, Map.empty, Map.empty)
+    Just dir -> do
+      loaded <- forM docGroups $ \(docIdx, docUnits) ->
+        if any (refersToPage . snd) docUnits
+          then pure Nothing
+          else do
+            let key = docKeyFor docUnits
+            mCached <- loadChapterFlowCache dir key
+            pure $ case mCached of
+              Nothing -> Just (Left (docIdx, key, docUnits))
+              Just c ->
+                let absIds = map fst docUnits
+                    idAt rel = if rel >= 0 && rel < length absIds then Just (absIds !! rel) else Nothing
+                    singlesMap = Map.fromList [(absId, v) | (rel, v) <- cfcSingles c, Just absId <- [idAt rel]]
+                    besidesMap = Map.fromList [(absId, v) | (rel, v) <- cfcBesides c, Just absId <- [idAt rel]]
+                    tablesMap = Map.fromList [(absId, v) | (rel, v) <- cfcTables c, Just absId <- [idAt rel]]
+                 in Just (Right (singlesMap, besidesMap, tablesMap))
+      pure
+        ( Map.fromList [(docIdx, (key, docUnits)) | Just (Left (docIdx, key, docUnits)) <- loaded],
+          Map.unions [s | Just (Right (s, _, _)) <- loaded],
+          Map.unions [b | Just (Right (_, b, _)) <- loaded],
+          Map.unions [t | Just (Right (_, _, t)) <- loaded]
+        )
+  let reused :: (ComposedUnits -> Map Int a) -> Int -> Maybe a
       reused field i = if Set.member i unchanged then Map.lookup i . field . bComposed =<< prev else Nothing
       -- the paragraphs beside a wrapped figure, when the figure, they and the unit after them are unchanged
       reusedBeside i = do
@@ -1764,16 +1856,13 @@ buildFlow inp geom fonts images prev assumed = do
             -- the figure, the paragraphs beside it, and the unit after them, if there is one
             around = [k | k <- [i .. maybe (i + 1) (+ 1) (listToMaybe (reverse js))], k < length units]
         if all (`Set.member` unchanged) around then Just [(j, before Map.! j) | j <- js] else Nothing
-      mapper :: (a -> IO b) -> [a] -> IO [b]
-      mapper = if piParallel inp then mapConcurrently else mapM
-      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
-      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
-      -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
-      jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
-  besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (composeBeside fe widths unitAt i pf) pure (reusedBeside i)) jobs
-  -- 2. every other unit on its own
-  let rest = [(i, u) | (i, u) <- units, Map.notMember i besides, not (isFigure u), not (isTable u), not (isGap u)]
-      -- gaps and breaks are not composed
+      reusedBesideDisk i =
+        case Map.lookup i figures of
+          Just _ ->
+            let afterIds = takeWhile (\k -> maybe False (\u -> not (isFigure u) && not (isTable u) && not (isGap u)) (Map.lookup k unitAt)) [i + 1 ..]
+                cached = [(j, v) | j <- afterIds, Just v <- [Map.lookup j diskBesides]]
+             in if not (null cached) && length cached == length afterIds then Just cached else Nothing
+          Nothing -> Nothing
       isGap u = case uKind u of
         UGap _ -> True
         UBreak _ -> True
@@ -1795,13 +1884,22 @@ buildFlow inp geom fonts images prev assumed = do
       isTable u = case uKind u of
         UTable {} -> True
         _ -> False
+      mapper :: (a -> IO b) -> [a] -> IO [b]
+      mapper = if piParallel inp then mapConcurrently else mapM
+      -- figures: the image, its size, its caption and its exclusion (golem-driver ADR 0005)
+      figures = Map.fromList [(i, f) | (i, u@Unit {uKind = UFigure fig}) <- units, Just f <- [placeFigure (forUnit fe u) u fig <$> Map.lookup (figureKey fig) images]]
+      -- 1. a job per wrapped figure: the paragraphs right after it, in order, beside the exclusion
+      jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
+  besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
+  -- 2. every other unit on its own
+  let rest = [(i, u) | (i, u) <- units, Map.notMember i besides, not (isFigure u), not (isTable u), not (isGap u)]
       tableUnits = [(i, u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
   _ <- mapper (\(_, (pf, _, _, _)) -> evaluate (length (show (map (lineRatio . ptLine) (pfCaption pf))))) (Map.toList figures)
   -- the lines under the frames of wrap around are shorter by their cuts (root ADR 0438)
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
       startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
-  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (reused cuSingles i)) rest
-  tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (reused cuTables i)) tableUnits
+  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (maybe (forceComposed (composeUnit (forUnit fe u) widths (\k -> unitLineWidth (forUnit fe u) (uKind u) k - cutWidth i k) (startCut i) u)) pure (Map.lookup i diskSingles)) pure (reused cuSingles i)) rest
+  tables <- Map.fromList <$> mapper (\(i, u, fid, st, l, t) -> maybe (maybe (let r = composeTable (forUnit fe u) {feDocumentIndex = uDocumentIndex u} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (Map.lookup i diskTables)) (pure . (i,)) (reused cuTables i)) tableUnits
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -1813,6 +1911,15 @@ buildFlow inp geom fonts images prev assumed = do
       composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
       built = numberComposedFlow inp geom fe units widths composed
       free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
+  forM_ cacheDir $ \dir ->
+    if free && not (null jobs)
+      then pure ()
+      else forM_ (Map.elems diskMisses) $ \(key, docUnits) ->
+        let relOf = Map.fromList (zip (map fst docUnits) [0 ..])
+            cSingles = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId singles]]
+            cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
+            cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
+         in saveChapterFlowCache dir key (ChapterFlowCache cSingles cBesides cTables)
   pure $
     if free && not (null jobs)
       then case causalFreeFlow inp geom fe units widths (map fst jobs) built of
