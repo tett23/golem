@@ -324,8 +324,8 @@ putSrcSpan (MkSrcSpan (FileId f) s e m orig sn) = do
 
 getSrcSpan :: Get SrcSpan
 getSrcSpan =
-  MkSrcSpan
-    <$> (FileId <$> getInt)
+  MkSrcSpan . FileId
+    <$> getInt
     <*> getInt
     <*> getInt
     <*> getMade
@@ -350,7 +350,7 @@ putSegment :: Segment -> Put
 putSegment (Segment k n sp) = putInt (fromEnum k) >> putInt n >> putSrcSpan sp
 
 getSegment :: Get Segment
-getSegment = Segment <$> (toEnum <$> getInt) <*> getInt <*> getSrcSpan
+getSegment = Segment . toEnum <$> getInt <*> getInt <*> getSrcSpan
 
 putSourceNode :: SourceNode -> Put
 putSourceNode (SourceNode path sp) = putList (\(AnchorStep k i) -> putText k >> putInt i) path >> putSrcSpan sp

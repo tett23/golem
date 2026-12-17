@@ -264,7 +264,7 @@ putSegment (Golem.Syntax.Span.Segment k n sp) =
   putWord8 (fromIntegral (fromEnum k)) >> put n >> putSrcSpan sp
 
 getSegment :: Get Golem.Syntax.Span.Segment
-getSegment = Golem.Syntax.Span.Segment <$> (toEnum . fromIntegral <$> getWord8) <*> get <*> getSrcSpan
+getSegment = Golem.Syntax.Span.Segment . toEnum . fromIntegral <$> getWord8 <*> get <*> getSrcSpan
 
 putSrcSpan :: SrcSpan -> Put
 putSrcSpan (MkSrcSpan f s e made origins node) = do
@@ -536,8 +536,8 @@ putDiagnostic d = do
 
 getDiagnostic :: Get Diagnostic
 getDiagnostic =
-  Diagnostic
-    <$> (DiagnosticCode <$> getText)
+  Diagnostic . DiagnosticCode
+    <$> getText
     <*> (getWord8 >>= \case 0 -> pure Error; 1 -> pure Warning; 2 -> pure Notice; 3 -> pure Info; _ -> fail "bad Severity")
     <*> getSrcSpan
     <*> getText
@@ -817,7 +817,7 @@ putParaStyleDef p = do
   putMaybe putText (psFont p)
   putMaybe putDim (psSize p)
   putMaybe (\lb -> putWord8 $ case lb of JoinLines -> 0; KeepLines -> 1) (psLineBreaks p)
-  putMaybe (\pp -> case pp of PitchAuto -> putWord8 0; PitchDim d -> putWord8 1 >> putDim d) (psLinePitch p)
+  putMaybe (\case PitchAuto -> putWord8 0; PitchDim d -> putWord8 1 >> putDim d) (psLinePitch p)
   putMaybe put (psSpaceBetween p)
   putMaybe putDim (psSpaceBetweenDim p)
   putMaybe putDim (psIndent p)
