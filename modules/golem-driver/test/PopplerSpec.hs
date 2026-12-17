@@ -30,7 +30,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 
 popplerTests :: [TestTree]
-popplerTests = [trnsTest, linkTest, ipaInkTest, ipaTextTest]
+popplerTests = [trnsTest, linkTest, ipaInkTest, ipaTextTest, hideTextTest]
 
 -- ------------------------------------------------------------------ pixels
 
@@ -230,3 +230,21 @@ ipaTextTest = testCase "root ADR 0597 I3, A3: pdftotext reads IPA and the plain 
     assertEqual (out <> err) ExitSuccess code
     text <- TE.decodeUtf8 <$> BS.readFile (tmp </> "ipa.txt")
     filter (not . null) (map T.words (T.lines text)) @?= filter (not . null) (map T.words (T.lines source))
+
+{- | I1, I3, A1, A2: pdftotext cannot extract text suppressed by [hide] or
+removed by @hide page=..., while non-overlapping lines stay extractable.
+-}
+hideTextTest :: TestTree
+hideTextTest = testCase "root ADR 0589 I1, I3, A1, A2: pdftotext cannot extract concealed manuscript or page-coordinate text" $ do
+  tool <- pdftotextTool
+  forM_ tool $ \pdftotext -> withSystemTempDirectory "golem-hide-text" $ \tmp -> do
+    files <- ipaFiles
+    let source = "Public above [hide width=2zw: INLINESECRET].\n\nGEOMETRICSECRET\n\nPublic below.\n\n@hide page=1 x=18mm y=24mm width=72mm height=1mm\n"
+    pdf <- miniPdf realProvider False ipaStyle source files
+    BS.writeFile (tmp </> "hide.pdf") pdf
+    (code, out, err) <- readProcessWithExitCode pdftotext ["-enc", "UTF-8", tmp </> "hide.pdf", tmp </> "hide.txt"] ""
+    assertEqual (out <> err) ExitSuccess code
+    text <- TE.decodeUtf8 <$> BS.readFile (tmp </> "hide.txt")
+    assertBool "inline secret absent" (not ("INLINESECRET" `T.isInfixOf` text))
+    assertBool "geometric secret absent" (not ("GEOMETRICSECRET" `T.isInfixOf` text))
+    assertBool "public text present" ("Public above" `T.isInfixOf` text && "Public below." `T.isInfixOf` text)

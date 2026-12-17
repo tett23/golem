@@ -52,7 +52,7 @@ tests =
   testGroup
     "root ADR 0491: [fill] and [distribute]"
     [ testCase "root ADR 0589 I1, I2: a private slot has no evaluated content or diagnostics" $ do
-        let source = "Before [hide: PRIVATE [unknown-private: nested]] after.\n"
+        let source = "Before [hide: PRIVATE [unknown-private: nested] [= 1 / 0]] after.\n"
         codes source @?= []
         case paragraphsOf source of
           [[Text _ "Before ", HideInline _ (AkiZw w), Text _ " after."]] -> w @?= 4
