@@ -86,7 +86,7 @@ validateCatalog extRoot cat = do
             Right _ -> pure (Right (cat {catRecipes = sorted}))
 
 checkUniqueIds :: Set Text -> [Recipe] -> Either RecipeError (Map Text Recipe)
-checkUniqueIds seen = go Map.empty seen
+checkUniqueIds = go Map.empty
   where
     go acc _ [] = Right acc
     go acc s (r : rs)
