@@ -244,7 +244,7 @@ v3 の GUI は、次の原則に従って作る。
     - `golem preflight` の PDF/X-4 の検査を通る。
   - 手元で合成フォントを作れないとき（ktav のカタログの取得に 9 GB を超える空きが要る）は、Aleph の側で同じ手順で作った合成フォントを受け取って確かめる。
   - U+FE0E の描き方、G08139、輪郭のテーブルを持たないフォントの空のグリフ、A3 の PDF/X-4 の検査は、golem-font と golem-driver のテストが確かめる。
-- **PDF のビットマップの絵文字の見え方**：[root ADR 0594](adr/0594-draw-bitmap-emoji-in-pdf.md) の A1（Noto Color Emoji のカラー描画とコピー）および A2（sbix の横組み・縦組み画像配置と透明部分）は [2026-12-17 の監査記録](audits/2026-12-17-adr0594-bitmap-emoji-checks.md) で確かめた。A3 の後半（同じ入力の PDF を macOS と Linux で比べる）が残っている。0594 は、この確かめを終えるまで `superseded-pending` のままとする。
+- **PDF のビットマップの絵文字の見え方**：[root ADR 0594](adr/0594-draw-bitmap-emoji-in-pdf.md) の A1（Noto Color Emoji のカラー描画とコピー）および A2（sbix の横組みと縦組みの画像配置と透明部分）は [2026-12-17 の監査記録](audits/2026-12-17-adr0594-bitmap-emoji-checks.md) で確かめた。A3 の後半（同じ入力の PDF を macOS と Linux で比べる）が残っている。0594 は、この確かめを終えるまで `superseded-pending` のままとする。
   - G08100 が出ないこと、文字のコピー、画像の選び方と再利用、透明部分の保持、PDF/X-4 の検査は、golem-driver のテストが確かめる。fixture は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **テキストフレームの続きの試し組み**：[root ADR 0674](adr/0674-frame-overflow-severity.md) の A1（幅の違う三つのフレームを `[frame-links]` でつなぎ、同じ段落の続きと、最後に残った最初の字の位置を、Aleph の試し組みから確かめる）が残っている。Golem の側は、`golem build --target pdf --profile dev --snapshot-stdin` の G07139 の事実（通ったフレーム、そのページと外接矩形、残った最初の字と最後の字のバイト区間）と、事実の `revision` で応える。golem-driver の `root_adr0674_a1_facts` と golem-cli の `root_adr0674_a1_help` が、その値を確かめる。
