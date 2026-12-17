@@ -1,6 +1,6 @@
 # ADR 0596: COLR/CPAL のカラーグリフを PDF に描く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
