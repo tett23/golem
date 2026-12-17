@@ -244,13 +244,17 @@ parseCatalogToml raw = do
 
 parseTomlString :: Text -> Maybe Text
 parseTomlString t
-  | T.length t >= 2, T.head t == '"', T.last t == '"' =
+  | T.length t >= 2,
+    T.head t == '"',
+    T.last t == '"' =
       Just (T.drop 1 (T.dropEnd 1 t))
   | otherwise = Nothing
 
 parseTomlStringList :: Text -> Maybe [Text]
 parseTomlStringList t
-  | T.length t >= 2, T.head t == '[', T.last t == ']' =
+  | T.length t >= 2,
+    T.head t == '[',
+    T.last t == ']' =
       let inner = T.strip (T.drop 1 (T.dropEnd 1 t))
        in if T.null inner
             then Just []
