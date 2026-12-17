@@ -1,6 +1,6 @@
 # ADR 0659: Golem の Emet を tett23/emet の埋め込みに替え、Golem のライブラリを emet のソースの prelude で渡す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

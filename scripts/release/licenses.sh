@@ -308,6 +308,15 @@ copy "$SOFEL_ROOT/rust/COPYRIGHT-library.html" sofel/rust
 [ -n "$(find "$SOFEL_ROOT/rust/licenses" -type f 2>/dev/null | head -n 1)" ] ||
   fail "no license files in $SOFEL_ROOT/rust/licenses"
 cp -R "$SOFEL_ROOT/rust/licenses" "$OUT/sofel/rust/"
+if [ -z "${EMET_ROOT:-}" ]; then
+  if [ "$WASM" = true ]; then
+    EMET_ROOT=$(sh "$HERE/../fetch-emet.sh" --path --wasm)
+  else
+    EMET_ROOT=$(sh "$HERE/../fetch-emet.sh" --path)
+  fi
+fi
+copy "$EMET_ROOT/LICENSE" emet
+copy "$EMET_ROOT/mimoid-LICENSE" mimoid
 # the hyphenation patterns of hyph-utf8, one directory a language (docs/adr/0276)
 for l in $HYPH_LANGUAGES; do
   copy "$ROOT/modules/golem-layout/data/hyphenation/LICENSE-hyph-$l.txt" "hyph-$l"

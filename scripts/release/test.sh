@@ -1262,7 +1262,10 @@ printf '/index.crates.io-1949cf8c6b5b557f/ring-0.17.14/src/lib.rs\n/index.crates
 printf '__.SYMDEF\n0123456789abcdef-aes_nohw.o\nwasmtime-1.wasmtime.2-cgu.0.rcgu.o\n' >"$L/ar"
 LINKMAP=$LC/gnu.map
 licenses() {
-  SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
+  mkdir -p "$L/emet"
+  echo emet >"$L/emet/LICENSE"
+  echo mimoid >"$L/emet/mimoid-LICENSE"
+  EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 \
     LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="$LC/installed" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
     WASMTIME_NM="$L/nm" WASMTIME_STRINGS="$L/strings" WASMTIME_AR="$L/ar" \
@@ -1271,7 +1274,7 @@ licenses() {
 run licenses
 expect "licenses: all found" 0
 for f in README LICENSE-golem haskell/foo-1.0/LICENSE haskell/bar-2.1/license.md haskell/bar-2.1/COPYING \
-  haskell/peg-runtime-0.1.0.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
+  haskell/peg-runtime-0.1.0.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md emet/LICENSE mimoid/mimoid-LICENSE golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
   sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt wasmtime/LICENSE hyph-en-us/LICENSE-hyph-en-us.txt \
   hyph-en-gb/LICENSE-hyph-en-gb.txt hyph-fr/LICENSE-hyph-fr.txt hyph-de-1996/LICENSE-hyph-de-1996.txt \
   hyph-es/LICENSE-hyph-es.txt hyph-it/LICENSE-hyph-it.txt hyph-pt/LICENSE-hyph-pt.txt hyph-nl/LICENSE-hyph-nl.txt \
@@ -1424,7 +1427,10 @@ cat >"$LW/plan.json" <<'JSON'
 ]}
 JSON
 licenses_wasm() {
-  SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
+  mkdir -p "$L/emet"
+  echo emet >"$L/emet/LICENSE"
+  echo mimoid >"$L/emet/mimoid-LICENSE"
+  EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 SOURCE_REPOS="$L/root/dist-wasm/src" \
     sh "$HERE/licenses.sh" --wasm "$LW/plan.json" "$L/out" v0.1.0
 }
@@ -1433,7 +1439,7 @@ run licenses_wasm
 expect "licenses --wasm: all found" 0
 for f in README LICENSE-golem haskell/foo-1.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE \
   haskell/cborg-0.2.10.0/LICENSE.txt haskell/cborg-0.2.10.0/SOURCE haskell/skylighting-0.15/LICENSE \
-  haskell/skylighting-0.15/skylighting-0.15.patch haskell/skylighting-0.15/SOURCE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md \
+  haskell/skylighting-0.15/skylighting-0.15.patch haskell/skylighting-0.15/SOURCE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md emet/LICENSE mimoid/mimoid-LICENSE \
   golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
   sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt hyph-en-us/LICENSE-hyph-en-us.txt hyph-fr/LICENSE-hyph-fr.txt \
   hyph-de-1996/LICENSE-hyph-de-1996.txt hyph-it/LICENSE-hyph-it.txt gmp/COPYINGv3 gmp/COPYING.LESSERv3 \

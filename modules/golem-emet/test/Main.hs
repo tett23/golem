@@ -6,6 +6,7 @@ import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text (Text)
 import DiagnosticSplitSpec (diagnosticSplitTests)
+import EmbedSpec (embedTests)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)
@@ -55,7 +56,8 @@ tests :: TestTree
 tests =
   testGroup
     "golem-emet"
-    [ testCase "root ADR 0470: Emet identity retains citation forms, locators and affixes" $ do
+    [ embedTests,
+      testCase "root ADR 0470: Emet identity retains citation forms, locators and affixes" $ do
         let sp = S.callSpan
             year = D.CiteYearItem "a" (Just (D.Locator D.LocatorChapter (D.LocNumber 3))) [D.Text sp "<see>& "] [D.Text sp "!"]
             input = [D.Cite sp [year, citeItem "b"]]

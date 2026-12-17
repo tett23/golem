@@ -190,6 +190,8 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 | ライブラリ | バージョン |
 |---|---|
+| emet | コミット a5cea48c |
+| mimoid | コミット 840acc99 |
 | sofel | v1.0.0-rc4 |
 | wasmtime | 50.0.1 |
 | zlib | 1.3.2 |
@@ -202,6 +204,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 - sofel は `scripts/fetch-sofel.sh` で固定した版のヘッダーと静的ライブラリを用意し、golem-font にリンクする。 [root ADR 0581](docs/adr/0581-use-sofel-for-shaping-and-font-processing.md)
   言語を指定しないシェイピングは、実行環境のロケールによらず同じグリフと配置を使う。 [root ADR 0585](docs/adr/0585-keep-shaping-language-independent-of-process-locale.md)
+- emet は `scripts/fetch-emet.sh` で固定したコミットのヘッダーと静的ライブラリを用意し、golem-emet にリンクする（[root ADR 0659](docs/adr/0659-embed-tett23-emet.md)）。
 - zlib は Hackage の `zlib-clib` 1.3.2 を同梱するバージョンとして使う（`cabal.project` で固定）。
 - wasmtime はプラットフォームごとの C API の配布物を `scripts/fetch-wasmtime.sh` で取得する（SHA-256 を検証し、`third_party/wasmtime` に置く。`third_party/wasmtime/VERSION` の名前と SHA-256 がスクリプトのものと一致しなければ取り直す）。
 - wasm の版（`golem.wasm`）のツールチェーンは、ghc-wasm-meta の配布物を `scripts/fetch-ghc-wasm.sh` で x86-64 の Linux の向けだけ取得する（各アーカイブの SHA-256 と、`autogen.json` の SRI の値を 16 進に直したものを検証し、`third_party/ghc-wasm` に置く、[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
@@ -229,6 +232,7 @@ sofel の配布物がないターゲットで組むには Rust のビルド環�
 ```bash
 scripts/fetch-wasmtime.sh
 scripts/fetch-sofel.sh
+scripts/fetch-emet.sh
 ```
 
 その後にビルドし、テストする。
