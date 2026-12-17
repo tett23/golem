@@ -16,6 +16,7 @@ module Golem.Markdown.Convert
   )
 where
 
+import Control.Monad (when)
 import Control.Monad.State.Strict (State, evalState, get, put)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -23,7 +24,7 @@ import Data.ByteString.Builder (Builder)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isAsciiLower, isAsciiUpper, isDigit)
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -238,9 +239,8 @@ writeGm inputBytes blocks =
                 outStart <- wsPos <$> get
                 emitText (pad <> "@figure " <> argument path <> " alt=" <> quoted alt <> "\n")
                 outEnd <- wsPos <$> get
-                if warnMissing && T.null alt
-                  then addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
-                  else pure ()
+                when (warnMissing && T.null alt) $
+                  addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
               FigureTikz mOpts alt body warnMissing -> do
                 outStart <- wsPos <$> get
                 let optsAttr = maybe "" (\o -> " options=" <> quoted o) mOpts
@@ -248,9 +248,8 @@ writeGm inputBytes blocks =
                     outLines = (pad <> "```tikz" <> optsAttr <> " alt=" <> quoted alt) : map (prefixPad pad) bodyLines <> [pad <> "```"]
                 emitText (T.intercalate "\n" outLines <> "\n")
                 outEnd <- wsPos <$> get
-                if warnMissing && T.null alt
-                  then addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
-                  else pure ()
+                when (warnMissing && T.null alt) $
+                  addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
             IRItems kind items -> do
               case kind of
                 Ordered n _ | n /= 1 -> emitText (pad <> "@number " <> T.pack (show n) <> "\n")
@@ -322,7 +321,7 @@ writeGm inputBytes blocks =
         Nothing <|> b = b
         a <|> _ = a
 
-    stripAround t = T.dropAround (`elem` ("\r\n" :: String)) t
+    stripAround = T.dropAround (`elem` ("\r\n" :: String))
 
     normalizeNewlines = T.replace "\r\n" "\n"
 
@@ -430,7 +429,7 @@ markdownBlocksToIR idx alts (b : bs) =
          in ([IRBlock (ByteSpan o o) (IRTable aligns rendered)], idx, alts)
       HtmlBlock o ls ->
         ([IRBlock (ByteSpan o o) (IRParagraph (escapeBody (T.intercalate "\n" (map snd ls))))], idx, alts)
-      FootnoteDef _ _ _ -> ([], idx, alts)
+      FootnoteDef {} -> ([], idx, alts)
 
     mapAccumItems i a [] = ([], i, a)
     mapAccumItems i a (it : its) =
@@ -685,7 +684,7 @@ parseTikzBlocks figureAlts bytes input = case TikzGen.parse input of
         a : as -> put as >> pure (a, False)
         [] -> pure ("", True)
 
-    mapMaybeM f xs = concatMap (maybe [] (: [])) <$> mapM f xs
+    mapMaybeM f xs = concatMap maybeToList <$> mapM f xs
 
 -- ------------------------------------------------------------ escaping helpers
 
