@@ -3245,6 +3245,43 @@ ligatureTests =
       let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
       assertBool "only the carrier produces text marks" (not ("/F1 " `BS.isInfixOf` content))
       extractedText (toUnicodeEntries streams) content @?= "AB  C",
+    testCase "root ADR 0588 I1, A1: vertical and horizontal PDFs with and without outline keep line breaks and draw paths" $ do
+      noto <- notoBytes
+      (_, serif) <- realLatinFonts
+      let layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
+          fonts = [("fonts/body.otf", noto), ("fonts/latin.ttf", serif)]
+          plainSrc = "和文と欧文Officeを続けます。\n\n左右[kern +0.5zw]試験\n"
+          outlineSrc = "[outline: 和文と欧文Officeを続けます。]\n\n[outline: 左右[kern +0.5zw]試験]\n"
+          content streams = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+      forM_ layouts $ \layout -> do
+        let style = replaceIn "characters = 12" "characters = 16" layout <> "\n[fonts.body]\nja = \"fonts/body.otf\"\nlatin = \"fonts/latin.ttf\"\n"
+        plain <- miniPdf realProvider False style plainSrc fonts >>= inflateAll
+        outlined <- miniPdf realProvider False style outlineSrc fonts >>= inflateAll
+        let plainContent = content plain
+            outlinedContent = content outlined
+        assertBool "plain uses body font" ("/F1 " `BS.isInfixOf` plainContent)
+        assertBool "outlined uses carrier font instead of body font" (not ("/F1 " `BS.isInfixOf` outlinedContent) && "/Outline1 " `BS.isInfixOf` outlinedContent)
+        assertBool "outlined draws paths" (" c\n" `BS.isInfixOf` outlinedContent || " l\n" `BS.isInfixOf` outlinedContent)
+        length (T.lines (extractedText (toUnicodeEntries plain) plainContent)) @?= length (T.lines (extractedText (toUnicodeEntries outlined) outlinedContent)),
+    testCase "root ADR 0588 I4, A2: outlined mixed Japanese, Latin, kern, and spaces extract cleanly across line breaks" $ do
+      noto <- notoBytes
+      (_, serif) <- realLatinFonts
+      let layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
+          fonts = [("fonts/body.otf", noto), ("fonts/latin.ttf", serif)]
+          cases =
+            [ ("[outline: 和文と欧文Officeを続けます。]\n", "和文と欧文Officeを続けます。"),
+              ("[outline: 左右[kern +0.5zw]試験]\n", "左右試験"),
+              ("[outline: 和文 欧文]\n", "和文 欧文"),
+              ("[outline: これは長い日本語とEnglishを含む行をまたぐテストです。]\n", "これは長い日本語とEnglishを含む行をまたぐテストです。")
+            ]
+      forM_ layouts $ \layout -> do
+        let style = replaceIn "characters = 12" "characters = 10" layout <> "\n[fonts.body]\nja = \"fonts/body.otf\"\nlatin = \"fonts/latin.ttf\"\n"
+        forM_ cases $ \(src, expected) -> do
+          pdf <- miniPdf realProvider False style src fonts
+          streams <- inflateAll pdf
+          let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+          assertBool "only the carrier produces text marks" (not ("/F1 " `BS.isInfixOf` content))
+          extractedText (toUnicodeEntries streams) content @?= expected,
     testCase "root_adr0673_a1_extract: vertical and horizontal PDFs give back the kana and U+3099" $ do
       let source = "[dakuten: あ][dakuten: ン][dakuten: ャ]か\x3099[dakuten: ゝ]あ\n"
           layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]

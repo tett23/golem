@@ -1,6 +1,6 @@
 # ADR 0588: PDF の指定範囲を文字のアウトラインで描く
 
-Status: superseded-pending [{"part":"シェイピング済みのグリフをパスとして描く／I2 のカラーグリフとビットマップグリフ","by":["docs/adr/0598-warn-and-preserve-non-outline-glyphs.md"]}]
+Status: superseded [{"part":"シェイピング済みのグリフをパスとして描く／I2 のカラーグリフとビットマップグリフ","by":["docs/adr/0598-warn-and-preserve-non-outline-glyphs.md"]}]
 
 ## 文脈
 

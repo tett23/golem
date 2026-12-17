@@ -30,7 +30,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 
 popplerTests :: [TestTree]
-popplerTests = [trnsTest, linkTest, ipaInkTest, ipaTextTest, hideTextTest]
+popplerTests = [trnsTest, linkTest, ipaInkTest, ipaTextTest, hideTextTest, outlineTextTest]
 
 -- ------------------------------------------------------------------ pixels
 
@@ -248,3 +248,26 @@ hideTextTest = testCase "root ADR 0589 I1, I3, A1, A2: pdftotext cannot extract 
     assertBool "inline secret absent" (not ("INLINESECRET" `T.isInfixOf` text))
     assertBool "geometric secret absent" (not ("GEOMETRICSECRET" `T.isInfixOf` text))
     assertBool "public text present" ("Public above" `T.isInfixOf` text && "Public below." `T.isInfixOf` text)
+
+{- | I4, A2: pdftotext reads outlined mixed Japanese/Latin, manual kern,
+and written spaces without inserting extra spaces at script or kern
+boundaries (root ADR 0588).
+-}
+outlineTextTest :: TestTree
+outlineTextTest = testCase "root ADR 0588 I4, A2: pdftotext reads outlined Japanese, Latin, kern, and written spaces without extra spaces" $ do
+  tool <- pdftotextTool
+  forM_ tool $ \pdftotext -> withSystemTempDirectory "golem-outline-text" $ \tmp -> do
+    ja <- BS.readFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+    latin <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+    let style =
+          "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 16\nlines = 20\nline-pitch = \"16pt\"\nposition = { top = \"20mm\", gutter = \"20mm\" }\n\n[fonts.body]\nja = \"fonts/ja.otf\"\nlatin = \"fonts/latin.otf\"\n"
+        source = "[outline: 和文と欧文Officeを続けます。]\n\n[outline: 左右[kern +0.5zw]試験]\n\n[outline: 和文 欧文]\n\n[outline: これは長い日本語とEnglishを含む行をまたぐテストです。]\n"
+        expected = ["和文と欧文Officeを続けます。", "左右試験", "和文 欧文", "これは長い日本語とEnglishを含む行をまたぐテストです。"]
+    pdf <- miniPdf realProvider False style source [("fonts/ja.otf", ja), ("fonts/latin.otf", latin)]
+    BS.writeFile (tmp </> "outline.pdf") pdf
+    (code, out, err) <- readProcessWithExitCode pdftotext ["-enc", "UTF-8", tmp </> "outline.pdf", tmp </> "outline.txt"] ""
+    assertEqual (out <> err) ExitSuccess code
+    text <- TE.decodeUtf8 <$> BS.readFile (tmp </> "outline.txt")
+    let extractedLines = filter (not . T.null) (map T.strip (T.lines text))
+    take 3 extractedLines @?= take 3 expected
+    T.concat (drop 3 extractedLines) @?= (expected !! 3)
