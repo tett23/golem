@@ -260,11 +260,11 @@ planFile report overrides chosen applyEmet (real, (shown, bytes, text))
             let migrated = TE.encodeUtf8 out
              in pure (Right (if migrated == bytes then Nothing else Just (Planned shown real bytes migrated)))
   | otherwise = case migrate overrides chosen text of
-  Left ds -> shownIn ds >> pure (Left ())
-  Right (out, notices) -> do
-    shownIn notices
-    let migrated = TE.encodeUtf8 out
-    pure (Right (if migrated == bytes then Nothing else Just (Planned shown real bytes migrated)))
+      Left ds -> shownIn ds >> pure (Left ())
+      Right (out, notices) -> do
+        shownIn notices
+        let migrated = TE.encodeUtf8 out
+        pure (Right (if migrated == bytes then Nothing else Just (Planned shown real bytes migrated)))
   where
     shownIn [] = pure ()
     shownIn ds =

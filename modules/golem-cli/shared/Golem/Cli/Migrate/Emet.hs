@@ -1,4 +1,4 @@
-{- | Migration rules for @.emet@ files toward @tett23/emet@ compatibility (root ADR 0731). -}
+-- | Migration rules for @.emet@ files toward @tett23/emet@ compatibility (root ADR 0731).
 module Golem.Cli.Migrate.Emet
   ( migrateEmet,
     emetRuleName,
@@ -119,7 +119,8 @@ rewriteImport line =
       | t == old = Just new
       | (old <> " as ") `T.isPrefixOf` t =
           Just (new <> T.drop (T.length old) t)
-      | (old <> " (") `T.isPrefixOf` t, ")" `T.isSuffixOf` t =
+      | (old <> " (") `T.isPrefixOf` t,
+        ")" `T.isSuffixOf` t =
           let inner = T.strip (T.drop (T.length old + 2) (T.dropEnd 1 t))
            in Just (new <> "::{" <> inner <> "}")
       | otherwise = tryMappings t rest
