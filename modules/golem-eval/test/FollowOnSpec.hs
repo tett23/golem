@@ -26,7 +26,7 @@ book :: FunctionNamespace
 book =
   FunctionNamespace
     { fnInline = Map.fromList [("n", InlineFunction noParams 0 "" (\_ _ sp -> Right [Text sp "N"]))],
-      fnBlock = Map.fromList [("b", BlockFunction noParams False "" (\_ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "B"])]))],
+      fnBlock = Map.fromList [("b", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "B"])]))],
       fnExpr =
         Map.fromList
           [ ("total", ExprFunction (Params [ArgNat] Nothing []) ArgNat "" (\vs _ -> Right (case vs of [VNat k] -> VNat k; _ -> VNat 0))),

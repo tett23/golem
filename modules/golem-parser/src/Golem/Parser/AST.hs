@@ -55,7 +55,7 @@ data Block
   | -- | the language, the arguments after it and the lines with their spans (golem-driver ADR 0023)
     CodeBlock (Maybe Text) [Located Argument] [Located Text]
   | SetVar (Located Name) (Located Expr)
-  | BlockCommand (Located Name) [Located Argument] [Located Block]
+  | BlockCommand (Located Name) [Located Argument] (Maybe (Located [Located Inline])) [Located Block]
   | Attributed [Located Block] (Maybe (Located Block))
   | -- | whether the closing delimiter was written, then the body blocks (root ADR 0459, root ADR 0473)
     Fenced Bool [Located Block]
@@ -215,7 +215,7 @@ plainEscapesIn p (File fid bs) = File fid (map (fmap block) bs)
       OrderedList items -> OrderedList (map (map (fmap block)) items)
       DefList gs -> DefList [DefGroup (map inlines ts) (map (map (fmap block)) ds) | DefGroup ts ds <- gs]
       Table al h rows -> Table al (map inlines h) (map (map inlines) rows)
-      BlockCommand n args body -> BlockCommand n (map (fmap argument) args) (map (fmap block) body)
+      BlockCommand n args prose body -> BlockCommand n (map (fmap argument) args) (fmap (fmap (map (fmap inline))) prose) (map (fmap block) body)
       Attributed cs t -> Attributed (map (fmap block) cs) (fmap (fmap block) t)
       Fenced closed inner -> Fenced closed (map (fmap block) inner)
       Quoted inner -> Quoted (map (fmap block) inner)

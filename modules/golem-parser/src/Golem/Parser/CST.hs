@@ -105,6 +105,7 @@ data SyntaxKind
   | NInlineCommand
   | NExpr
   | NProseSlot
+  | NBlockProse
   | NArgument
   | NKeywordArgument
   | NSplatArgument

@@ -39,7 +39,7 @@ over =
   where
     inline n = InlineFunction (Params [] (Just ArgNat) []) (if n == "number-text" then 0 else 1) "" $ \vs slots sp ->
       Right [Text sp ("F:" <> n <> T.concat [T.pack (show k) | VArray xs <- vs, VNat k <- xs] <> T.concat [t | s <- slots, Text _ t <- s])]
-    block n = BlockFunction noParams True "" (\_ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp ("F:" <> n)]) : body))
+    block n = BlockFunction noParams False True "" (\_ _ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp ("F:" <> n)]) : body))
 
 ctx :: EvalContext
 ctx =

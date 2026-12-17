@@ -167,8 +167,8 @@ meteredInline f limit = case f of
 
 meteredBlock :: BlockFunction -> Maybe Int64 -> Either [Diagnostic] Int
 meteredBlock f limit = case f of
-  MeteredBlockFunction {bfCallMetered = c} -> let (r, _, _) = c limit [] [] callSpan in length <$> r
-  DrawingBlockFunction {bfCallDrawing = c} -> fmap (const 1) (fst (c limit [] [] callSpan))
+  MeteredBlockFunction {bfCallMetered = c} -> let (r, _, _) = c limit [] Nothing [] callSpan in length <$> r
+  DrawingBlockFunction {bfCallDrawing = c} -> fmap (const 1) (fst (c limit [] Nothing [] callSpan))
   BlockFunction {} -> Left []
 
 -- | One E04103, from the declaration in main.emet, with the caller as related.
@@ -271,7 +271,7 @@ spreadTests =
             callSep m'' = do
               p <- program (source m'')
               e <- exportOf p "sep"
-              pure (bfCall (separatorFunction noHandlers p site e) [] [] callSpan)
+              pure (bfCall (separatorFunction noHandlers p site e) [] Nothing [] callSpan)
         atLimit <- callSep m'
         fmap length atLimit @?= Right (fromInteger n + 1)
         over <- callSep (m' + 1)

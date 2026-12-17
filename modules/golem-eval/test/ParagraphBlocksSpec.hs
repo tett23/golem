@@ -47,11 +47,11 @@ functions = FunctionTable (Map.singleton "functions/sample.emet" namespace) Fals
       FunctionNamespace
         Map.empty
         ( Map.fromList
-            [ ("capture", BlockFunction noParams True "" (\_ bs _ -> Right (capture bs))),
-              ("pair", BlockFunction noParams False "" (\_ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp t]) | t <- ["Generated alpha", "Generated beta"]])),
-              ("empty", BlockFunction noParams False "" (\_ _ _ -> Right [])),
-              ("heading", BlockFunction noParams False "" (\_ _ site -> Right [Block site Nothing Nothing (Heading 1 noHeadingAttrs [Text site "Generated heading"])])),
-              ("lead", BlockFunction noParams False "" (\_ _ site -> Right [Block site Nothing Nothing (Paragraph (Just "lead") [Text site "Generated lead"])]))
+            [ ("capture", BlockFunction noParams False True "" (\_ _ bs _ -> Right (capture bs))),
+              ("pair", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp t]) | t <- ["Generated alpha", "Generated beta"]])),
+              ("empty", BlockFunction noParams False False "" (\_ _ _ _ -> Right [])),
+              ("heading", BlockFunction noParams False False "" (\_ _ _ site -> Right [Block site Nothing Nothing (Heading 1 noHeadingAttrs [Text site "Generated heading"])])),
+              ("lead", BlockFunction noParams False False "" (\_ _ _ site -> Right [Block site Nothing Nothing (Paragraph (Just "lead") [Text site "Generated lead"])]))
             ]
         )
         Map.empty

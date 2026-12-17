@@ -142,34 +142,37 @@ images of the plugins (docs/adr/0123).
 svgDataPrefix :: Text
 svgDataPrefix = "data:image/svg+xml,"
 
--- | A block command: whether it takes the indented body.
+-- | A block command: whether it takes inline prose and the indented body.
 data BlockFunction
   = BlockFunction
       { bfParams :: !Params,
+        bfProse :: !Bool,
         bfBody :: !Bool,
         bfSignature :: !Text,
-        bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block]
+        bfCall :: [Value] -> Maybe [Inline] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block]
       }
   | MeteredBlockFunction
       { bfParams :: !Params,
+        bfProse :: !Bool,
         bfBody :: !Bool,
         bfSignature :: !Text,
-        bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block],
+        bfCall :: [Value] -> Maybe [Inline] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block],
         -- | as 'ifCallMetered'
-        bfCallMetered :: Maybe Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], [Diagnostic], Int64)
+        bfCallMetered :: Maybe Int64 -> [Value] -> Maybe [Inline] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], [Diagnostic], Int64)
       }
   | DrawingBlockFunction
       { bfParams :: !Params,
+        bfProse :: !Bool,
         bfBody :: !Bool,
         bfSignature :: !Text,
-        bfCallDrawing :: Maybe Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] DeclaredDrawing, Int64)
+        bfCallDrawing :: Maybe Int64 -> [Value] -> Maybe [Inline] -> [Block] -> SrcSpan -> (Either [Diagnostic] DeclaredDrawing, Int64)
       }
 
 -- | As 'runInlineWithBudget', for a block command.
-runBlockWithBudget :: Maybe Int64 -> BlockFunction -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], [Diagnostic], Int64)
-runBlockWithBudget budget fun values blocks at = case fun of
-  MeteredBlockFunction {bfCallMetered = call} -> call budget values blocks at
-  BlockFunction {bfCall = call} -> (call values blocks at, [], 0)
+runBlockWithBudget :: Maybe Int64 -> BlockFunction -> [Value] -> Maybe [Inline] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], [Diagnostic], Int64)
+runBlockWithBudget budget fun values prose blocks at = case fun of
+  MeteredBlockFunction {bfCallMetered = call} -> call budget values prose blocks at
+  BlockFunction {bfCall = call} -> (call values prose blocks at, [], 0)
   DrawingBlockFunction {} -> (Left [diagnostic "E06104" Error at "レイアウト図版はこの位置で使えません"], [], 0)
 
 -- | A function of the expression context (@pub fn@) and the type of what it returns.

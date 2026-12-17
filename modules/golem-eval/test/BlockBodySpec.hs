@@ -30,10 +30,10 @@ stage =
     { fnInline = Map.empty,
       fnBlock =
         Map.fromList
-          [ ("stage-direction", BlockFunction noParams True "" (\_ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp "SD"]) : body))),
-            ("stamp", BlockFunction noParams False "" (\_ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "ST"])])),
+          [ ("stage-direction", BlockFunction noParams False True "" (\_ _ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp "SD"]) : body))),
+            ("stamp", BlockFunction noParams False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing (Paragraph Nothing [Text sp "ST"])])),
             -- an override of @toc that takes a body (root ADR 0453)
-            ("toc", BlockFunction noParams True "" (\_ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp "TOC"]) : body)))
+            ("toc", BlockFunction noParams False True "" (\_ _ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp "TOC"]) : body)))
           ],
       fnExpr = Map.empty,
       fnOthers = Map.empty

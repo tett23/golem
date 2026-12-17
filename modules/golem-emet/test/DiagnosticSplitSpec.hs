@@ -126,8 +126,8 @@ declarationTests =
         codes "import Golem.Inline\npub inline f :: (k :: Bool = True) -> Varargs Nat -> Inlines\nf _ _ = []\n" @?= ["E06108"]
         noDiagnostics "import Golem.Inline\npub inline f :: Nat -> Inlines -> Inlines\nf _ xs = xs\n",
       testCase "root ADR 0547 I2: Inlines and Blocks against the kind are E06109" $ do
-        let block = "import Golem.Inline\nimport Golem.Block\npub block f :: Inlines -> Blocks\nf _ = []\n"
-        sited block @?= [("E06109", Error, at "Inlines ->" block)]
+        let fn = "import Golem.Inline\npub fn f :: Inlines -> Nat\nf _ = 0\n"
+        sited fn @?= [("E06109", Error, at "Inlines ->" fn)]
         codes "import Golem.Inline\nimport Golem.Block\npub inline f :: Blocks -> Inlines\nf _ = []\n" @?= ["E06109"],
       testCase "root ADR 0547 I2: a type .gm cannot pass stays E06102, and with a wrong order each comes once" $ do
         codes "import Golem.Inline\npub inline f :: Maybe Nat -> Inlines\nf _ = []\n" @?= ["E06102"]

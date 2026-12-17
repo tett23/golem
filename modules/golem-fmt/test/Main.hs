@@ -268,6 +268,12 @@ tests =
         ],
       testCase "@blank-line right after a paragraph is kept as written (docs/adr ADR 0046)" $
         formatted "あ\n@blank-line\nい\n" @?= "あ\n@blank-line\nい\n",
+      testCase "root ADR 0693 I1, I2: formatting preserves prose and body" $ do
+        let src = "@recipe.box \"a: b\" :   次の段落は [strong :  校正 ] の例です。  \n  二度目の校正。\n"
+            want = "@recipe.box \"a: b\": 次の段落は [strong: 校正] の例です。\n  二度目の校正。\n"
+        formatted src @?= want
+        formatted want @?= want
+        astFingerprintWith (const False) want @?= astFingerprintWith (const False) src,
       testCase "root ADR 0398 A5: separator spelling and escape format idempotently" $ do
         let source = "前\n---   \n後\n\n\\---\n"
             once = formatted source

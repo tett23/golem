@@ -52,7 +52,7 @@ book =
     }
   where
     inline t = InlineFunction (Params [] (Just ArgNat) []) 0 "" (\vs _ sp -> Right [Text sp (t <> T.concat [T.pack (show n) | VArray xs <- vs, VNat n <- xs])])
-    block t = BlockFunction noParams True "" (\_ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp t]) : body))
+    block t = BlockFunction noParams False True "" (\_ _ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp t]) : body))
 
 -- | A plugin with the inline command pc and the block command grid.
 plugins :: PluginHook

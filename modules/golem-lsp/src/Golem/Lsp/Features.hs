@@ -224,7 +224,7 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       DefList gs -> concatMap (\g -> concatMap (concatMap inline) (dgTerms g) <> concatMap (concatMap block) (dgDefs g)) gs
       Table _ h rows -> concatMap (concatMap inline) h <> concatMap (concatMap (concatMap inline)) rows
       SetVar (Located vsp v) e -> (vsp, OccVar Nothing v) : expr e
-      BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (attachedStyle <|> styleTarget body) sp name args <> concatMap block body
+      BlockCommand (Located nsp name) args prose body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (attachedStyle <|> styleTarget body) sp name args <> maybe [] (concatMap inline . locValue) prose <> concatMap block body
       Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
       Quoted fbs -> concatMap block fbs
@@ -235,11 +235,11 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
     styleFor (rest, target) = styleTarget (rest <> maybe [] pure target)
     styleTarget blocks = case dropWhile isAttribute blocks of
       [Located _ Table {}] -> Just TableStyles
-      [Located _ (BlockCommand (Located nsp "table") _ _)] | builtinAt BlockSpace "table" nsp -> Just TableStyles
-      [Located _ (BlockCommand (Located nsp "path") _ _)] | builtinAt BlockSpace "path" nsp -> Just LineStyles
+      [Located _ (BlockCommand (Located nsp "table") _ _ _)] | builtinAt BlockSpace "table" nsp -> Just TableStyles
+      [Located _ (BlockCommand (Located nsp "path") _ _ _)] | builtinAt BlockSpace "path" nsp -> Just LineStyles
       [Located _ (Attributed attrs target)] -> styleFor (attrs, target)
       _ -> Nothing
-    isAttribute (Located _ (BlockCommand (Located nsp name) _ _)) = name `elem` attributeCommands && builtinAt BlockSpace name nsp
+    isAttribute (Located _ (BlockCommand (Located nsp name) _ _ _)) = name `elem` attributeCommands && builtinAt BlockSpace name nsp
     isAttribute _ = False
     blockCommand targetStyle importSp name args = case (name, args) of
       ("import", Located asp (Positional (Word p)) : _) -> (asp, OccImport p) : listedIn importSp p args
@@ -1127,7 +1127,7 @@ layoutSites ws styleText = styleSites <> concatMap sourceSites [src | src <- all
       File _ blocks -> concatMap (blockSites src) blocks
     blockSites src (Located _ block) = case block of
       Attributed commands next -> concatMap (blockSites src) commands <> maybe [] (blockSites src) next
-      BlockCommand (Located _ "style-def") (Located _ (Positional (Word kind)) : _ : args) _
+      BlockCommand (Located _ "style-def") (Located _ (Positional (Word kind)) : _ : args) _ _
         | Just styleKind <- styleKindOf kind ->
             [ (kindOf styleKind key, name, loc', False)
             | Located argSpan (Keyword (Located _ key) value) <- args,
@@ -1295,7 +1295,7 @@ rubyEdit src text start end = do
       BulletList items -> concatMap (concatMap paragraphs) items
       OrderedList items -> concatMap (concatMap paragraphs) items
       DefList groups -> [p | DefGroup _ items <- groups, bs <- items, b' <- bs, p <- paragraphs b']
-      BlockCommand _ _ body -> concatMap paragraphs body
+      BlockCommand _ _ _ body -> concatMap paragraphs body
       Fenced _ body -> concatMap paragraphs body
       Quoted body -> concatMap paragraphs body
       ProseFence body -> concatMap paragraphs body
@@ -1377,7 +1377,7 @@ codeBlockAt off (File _ blocks) = any inside blocks
   where
     inside (Located sp block) = case block of
       CodeBlock {} -> spanStart sp <= off && off < spanEnd sp
-      BlockCommand _ _ body -> any inside body
+      BlockCommand _ _ _ body -> any inside body
       Attributed commands body -> any inside commands || maybe False inside body
       Fenced _ fbs -> any inside fbs
       Quoted fbs -> any inside fbs
@@ -1833,7 +1833,7 @@ argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
   where
     blockArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     blockArgs (Located _ block) = case block of
-      BlockCommand (Located _ name) args body -> commandArgs BlockSite name args <> concatMap blockArgs body
+      BlockCommand (Located _ name) args prose body -> commandArgs BlockSite name args <> maybe [] (concatMap inlineArgs . locValue) prose <> concatMap blockArgs body
       Paragraph nodes -> concatMap inlineArgs nodes
       Heading _ nodes -> concatMap inlineArgs nodes
       BulletList items -> concatMap (concatMap blockArgs) items
@@ -2512,7 +2512,7 @@ setSites (File _ bs) = concatMap go bs
       BulletList items -> concatMap (concatMap go) items
       OrderedList items -> concatMap (concatMap go) items
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
-      BlockCommand (Located _ name) args body ->
+      BlockCommand (Located _ name) args _prose body ->
         [(n, asp) | name == "set", Just (Located asp n) <- [contentVariableName args]] <> concatMap go body
       Attributed cs t -> concatMap go cs <> maybe [] go t
       Fenced _ fbs -> concatMap go fbs

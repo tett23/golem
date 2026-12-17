@@ -343,11 +343,11 @@ normalizeBlock isBuiltin lb@(A.Located sp b) = A.Located sp $ case b of
   A.OrderedList items -> A.OrderedList (map (map normalize) items)
   A.DefList gs -> A.DefList [A.DefGroup (map joinSoftBreaks ts) (map (map normalize) ds) | A.DefGroup ts ds <- gs]
   A.Table al h rows -> A.Table al (map joinSoftBreaks h) (map (map joinSoftBreaks) rows)
-  A.BlockCommand n args body
-    | builtinCommand isBuiltin lb == Just "style" -> A.BlockCommand n (map normalizeArg args) (map (styledBlock isBuiltin) body)
+  A.BlockCommand n args prose body
+    | builtinCommand isBuiltin lb == Just "style" -> A.BlockCommand n (map normalizeArg args) prose (map (styledBlock isBuiltin) body)
     -- the newlines of a caption are left to the paragraph style caption (docs/adr/0367)
-    | builtinCommand isBuiltin lb == Just "figure" -> A.BlockCommand n (map normalizeArg args) (map captionBody body)
-    | otherwise -> A.BlockCommand n (map normalizeArg args) (map normalize body)
+    | builtinCommand isBuiltin lb == Just "figure" -> A.BlockCommand n (map normalizeArg args) prose (map captionBody body)
+    | otherwise -> A.BlockCommand n (map normalizeArg args) prose (map normalize body)
   A.Attributed cs t
     | any (isStyleCommand isBuiltin) cs -> A.Attributed (map (styledBlock isBuiltin) cs) (styledBlock isBuiltin <$> t)
     | otherwise -> A.Attributed (map normalize cs) (nextBody <$> t)
@@ -376,7 +376,7 @@ styledBlock isBuiltin lb@(A.Located sp b) = case b of
   A.BulletList items -> A.Located sp (A.BulletList (map (map styled) items))
   A.OrderedList items -> A.Located sp (A.OrderedList (map (map styled) items))
   A.DefList gs -> A.Located sp (A.DefList [A.DefGroup (map joinSoftBreaks ts) (map (map styled) ds) | A.DefGroup ts ds <- gs])
-  A.BlockCommand n args body | isLangCommand isBuiltin lb -> A.Located sp (A.BlockCommand n (map normalizeArg args) (map styled body))
+  A.BlockCommand n args prose body | isLangCommand isBuiltin lb -> A.Located sp (A.BlockCommand n (map normalizeArg args) prose (map styled body))
   A.Attributed cs t -> A.Located sp (A.Attributed (map styled cs) (styled <$> t))
   A.Fenced closed bs -> A.Located sp (A.Fenced closed (map styled bs))
   A.Quoted bs -> A.Located sp (A.Quoted (map styled bs))
@@ -401,7 +401,7 @@ paragraphBlocks source = concatMap normalize
       A.BulletList items -> [A.Located sp (A.BulletList (map (paragraphBlocks source) items))]
       A.OrderedList items -> [A.Located sp (A.OrderedList (map (paragraphBlocks source) items))]
       A.DefList groups -> [A.Located sp (A.DefList [A.DefGroup terms (map (paragraphBlocks source) definitions) | A.DefGroup terms definitions <- groups])]
-      A.BlockCommand name args body -> [A.Located sp (A.BlockCommand name args (paragraphBlocks source body))]
+      A.BlockCommand name args prose body -> [A.Located sp (A.BlockCommand name args prose (paragraphBlocks source body))]
       A.Fenced closed body -> [A.Located sp (A.Fenced closed (paragraphBlocks source body))]
       A.Attributed commands target ->
         let commands' = paragraphBlocks source commands
@@ -448,7 +448,7 @@ one whose name is overridden where it is (root ADR 0471).
 -}
 builtinCommand :: (Text -> Bool) -> A.Located A.Block -> Maybe Text
 builtinCommand isBuiltin = \case
-  A.Located _ (A.BlockCommand (A.Located _ n) _ _)
+  A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)
     | not (isBuiltin n) -> Nothing
     | n == nextStyleName -> Just "style"
     | otherwise -> Just n

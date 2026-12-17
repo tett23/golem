@@ -52,7 +52,7 @@ book =
     }
   where
     inline slotCount t = InlineFunction (Params [] (Just ArgNat) []) slotCount "" (\vs slots sp -> Right [Text sp (t <> T.concat [T.pack (show k) | VArray xs <- vs, VNat k <- xs] <> T.concat [s | sl <- slots, Text _ s <- sl])])
-    block t = BlockFunction noParams True "" (\_ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp t]) : body))
+    block t = BlockFunction noParams False True "" (\_ _ body sp -> Right (Block sp Nothing Nothing (Paragraph Nothing [Text sp t]) : body))
 
 ctx :: EvalContext
 ctx =

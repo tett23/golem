@@ -338,15 +338,15 @@ attributed (PN _ sp cs) =
             t = if i == lastIndex && isNothing fence then target else Nothing
             rects = map lowerCoordinates (filter coordinateHide visible)
             lowerCoordinates commandNode = case (fence, blockCommand commandNode) of
-              (Just (commandAt, bodyAt), Located at (BlockCommand n args bs))
+              (Just (commandAt, bodyAt), Located at (BlockCommand n args prose bs))
                 | at == commandAt ->
-                    Located at (BlockCommand n args (bs <> [Located bodyAt ErrorBlock]))
+                    Located at (BlockCommand n args prose (bs <> [Located bodyAt ErrorBlock]))
               (_, ordinary) -> ordinary
             lcs = map (lowerCommand hidden) (filter (not . coordinateHide) visible)
             lowerCommand payload commandNode = case blockCommand commandNode of
-              Located at (BlockCommand n args bs)
+              Located at (BlockCommand n args prose bs)
                 | takesHiddenBody commandNode ->
-                    Located at (BlockCommand n args (bs <> mutedBlocks payload))
+                    Located at (BlockCommand n args prose (bs <> mutedBlocks payload))
               ordinary -> ordinary
          in case (lcs, t) of
               ([], _) -> rects <> maybe [] pure t
@@ -365,7 +365,10 @@ blockCommand (PN _ sp cs) =
           | any ((== KEquals) . pkind) sig ->
               Located sp (SetVar (Located vsp var) (exprOf sp [c | c <- sig, isExprNode c]))
         ((nsp, name) : _) ->
-          Located sp (BlockCommand (Located nsp name) (arguments sig) (concat [if name == "hide" then mutedBlocks bcs else blocks bcs | PN NCommandBody _ bcs <- cs]))
+          let prose = case [Located psp (inlines pcs) | PN NBlockProse psp pcs <- cs] of
+                p : _ -> Just p
+                [] -> Nothing
+           in Located sp (BlockCommand (Located nsp name) (arguments sig) prose (concat [if name == "hide" then mutedBlocks bcs else blocks bcs | PN NCommandBody _ bcs <- cs]))
         [] -> Located sp ErrorBlock
 blockCommand p = Located (pspan p) ErrorBlock
 

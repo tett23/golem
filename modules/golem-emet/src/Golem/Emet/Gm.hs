@@ -154,13 +154,17 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
 blockFunction hs p e
-  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) (callDrawing decodeDrawing)
-  | exResult e == tPdfProgram = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) (callDrawing decodePdfProgram)
-  | otherwise = MeteredBlockFunction (paramsOf e) hasBody (exSignature e) call callMetered
+  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasProse hasBody (exSignature e) (callDrawing decodeDrawing)
+  | exResult e == tPdfProgram = DrawingBlockFunction (paramsOf e) hasProse hasBody (exSignature e) (callDrawing decodePdfProgram)
+  | otherwise = MeteredBlockFunction (paramsOf e) hasProse hasBody (exSignature e) call callMetered
   where
+    hasProse = not (null [() | ArgProse <- exArgs e])
     hasBody = not (null [() | ArgBody <- exArgs e])
-    callDrawing decode limit vals body sp =
-      let (args, _) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+    slotsFor mProse body =
+      [encodeInlines prose | ArgProse <- exArgs e, Just prose <- [mProse]]
+        <> [encodeBlocks body | ArgBody <- exArgs e]
+    callDrawing decode limit vals mProse body sp =
+      let (args, _) = runEnc (arguments e vals (slotsFor mProse body))
           (result, spent) = callFunctionCountedWithLimit (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
@@ -169,9 +173,9 @@ blockFunction hs p e
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
        in (checked, spent)
-    call vals body sp = let (out, _, _) = callMetered Nothing vals body sp in out
-    callMetered limit vals body sp =
-      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+    call vals mProse body sp = let (out, _, _) = callMetered Nothing vals mProse body sp in out
+    callMetered limit vals mProse body sp =
+      let (args, carried) = runEnc (arguments e vals (slotsFor mProse body))
           (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) (withNodes carried hs) p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
@@ -191,7 +195,7 @@ Given the place of the value command of its separator style in style.toml,
 the caller of E04103 (root ADR 0612).
 -}
 separatorFunction :: Handlers -> Program -> SrcSpan -> Export -> BlockFunction
-separatorFunction hs p site e = BlockFunction (paramsOf e) False (exSignature e) $ \_ _ sp ->
+separatorFunction hs p site e = BlockFunction (paramsOf e) False False (exSignature e) $ \_ _ _ sp ->
   case callFunction hs p sp (exPath e) (exFunction e) [] of
     Left d -> Left [d]
     Right r | Just d <- oversized p e stepLimit site r -> Left [d]

@@ -43,7 +43,7 @@ settingCommands = ["manifest", "style-def", "hyphenation-exceptions"]
 
 isSettingCommand :: A.Located A.Block -> Bool
 isSettingCommand = \case
-  A.Located _ (A.BlockCommand (A.Located _ n) _ _) -> n `elem` settingCommands
+  A.Located _ (A.BlockCommand (A.Located _ n) _ _ _) -> n `elem` settingCommands
   _ -> False
 
 {- | The @manifest and @style-def lines at the top of a file, and the blocks
@@ -143,7 +143,7 @@ of manifest.toml other than those of the table is G02164, any other key
 G02050 (root ADR 0547).
 -}
 fileSettings :: [(Text, Text -> Either Text (s -> s))] -> s -> [A.Located A.Block] -> (s, [Diagnostic])
-fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "manifest") args body) <- header]
+fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "manifest") args _ body) <- header]
   where
     shape = "@manifest には key=value だけを書きます"
     step (s, ds) (sp, args, body)
@@ -196,7 +196,7 @@ line; a wrong one is dropped and the others take effect (docs/adr ADR
 -}
 fileStyles :: Style -> [A.Located A.Block] -> (LocalStyles, [Diagnostic])
 fileStyles style header =
-  let (defs, ds1) = foldl readDef ([], []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "style-def") args body) <- header]
+  let (defs, ds1) = foldl readDef ([], []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "style-def") args _ body) <- header]
       local0 =
         noLocalStyles
           { lsCharStyles = Map.fromList [(n, d) | Def _ _ n (Left d) <- defs],
@@ -299,7 +299,7 @@ fileStyles style header =
           k' == k
         ]
       -- each definition with the keys written on its line
-      defKeys = [(def, fst (keywordArgsWith styleDefValue args)) | def@(Def sp _ _ _) <- defs, A.Located sp' (A.BlockCommand (A.Located _ "style-def") args _) <- header, sp' == sp]
+      defKeys = [(def, fst (keywordArgsWith styleDefValue args)) | def@(Def sp _ _ _) <- defs, A.Located sp' (A.BlockCommand (A.Located _ "style-def") args _ _) <- header, sp' == sp]
       written = \case
         LocalWord w -> w
         LocalString t -> "\"" <> t <> "\""
@@ -407,7 +407,7 @@ for case (G03130) is left out; a keyword argument (G02153), a spread
 alone.
 -}
 fileHyphenationExceptions :: [A.Located A.Block] -> (Map.Map Text [Text], [Diagnostic])
-fileHyphenationExceptions header = foldl step (Map.empty, []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "hyphenation-exceptions") args body) <- header]
+fileHyphenationExceptions header = foldl step (Map.empty, []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "hyphenation-exceptions") args _ body) <- header]
   where
     name = "@hyphenation-exceptions"
     step (m, ds) (sp, args, body) =

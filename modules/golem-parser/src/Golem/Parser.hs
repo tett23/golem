@@ -208,8 +208,12 @@ enableMathInAst fid (File f bs) =
         let (h', ds1) = foldMList splitMathInlines h
             (rows', ds2) = foldMList (foldMList splitMathInlines) rows
          in (Located sp (Table al h' rows'), ds1 <> ds2)
-      BlockCommand name args body ->
-        (\(body', ds) -> (Located sp (BlockCommand name args body'), ds)) (mapMBlocks body)
+      BlockCommand name args prose body ->
+        let (prose', ds1) = case prose of
+              Nothing -> (Nothing, [])
+              Just (Located psp is) -> let (is', ds) = splitMathInlines is in (Just (Located psp is'), ds)
+            (body', ds2) = mapMBlocks body
+         in (Located sp (BlockCommand name args prose' body'), ds1 <> ds2)
       Attributed attrs body ->
         let (attrs', ds1) = mapMBlocks attrs
             (body', ds2) = case body of

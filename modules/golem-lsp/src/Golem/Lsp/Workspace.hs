@@ -117,7 +117,7 @@ summaryOf ast res =
       A.Fenced _ fbs -> concatMap blk fbs
       A.Quoted fbs -> concatMap blk fbs
       A.ProseFence fbs -> concatMap blk fbs
-      A.BlockCommand _ _ body -> concatMap blk body
+      A.BlockCommand _ _ _ body -> concatMap blk body
       A.BulletList items -> concatMap (concatMap blk) items
       A.OrderedList items -> concatMap (concatMap blk) items
       A.DefList gs -> concatMap (concatMap (concatMap blk) . A.dgDefs) gs

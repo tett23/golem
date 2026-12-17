@@ -143,7 +143,7 @@ imports overridden rewrite src
     (A.File _ bs, _, _) = parseAst (FileId 0) src
     bytes = TE.encodeUtf8 src
     site (A.Located _ b) = case b of
-      A.BlockCommand (A.Located _ "import") (A.Located psp pathArg : rest@(_ : _)) []
+      A.BlockCommand (A.Located _ "import") (A.Located psp pathArg : rest@(_ : _)) _ []
         | isPath pathArg,
           Just ws <- traverse word rest,
           let start = spanEnd psp
@@ -204,7 +204,7 @@ importAlias bytes (start, end, _) = fromMaybe [] (list (pieces start (T.unpack (
 -- | The names a listed @import of the file binds (root ADR 0451, 0458).
 importedNames :: [A.Located A.Block] -> [Text]
 importedNames = concatMap $ \(A.Located _ b) -> case b of
-  A.BlockCommand (A.Located _ "import") (_ : rest) [] ->
+  A.BlockCommand (A.Located _ "import") (_ : rest) _ [] ->
     let ws = concatMap pieces [w | A.Located _ (A.Positional (A.Word w)) <- rest]
      in if "*" `elem` ws then [] else bound ws
   A.Attributed cmds _ -> importedNames cmds
@@ -238,7 +238,7 @@ tableStyleSites overrides src = sortOn place (concatMap editsOf blocks)
               Nothing -> case reverse cmds of
                 target : attrs -> isTable target && all tableAttribute attrs
                 [] -> False
-            legacy = [nsp | A.Located _ (A.BlockCommand (A.Located nsp "table-style") _ _) <- cmds]
+            legacy = [nsp | A.Located _ (A.BlockCommand (A.Located nsp "table-style") _ _ _) <- cmds]
             own
               | table,
                 isBuiltin "table-style",
@@ -251,16 +251,16 @@ tableStyleSites overrides src = sortOn place (concatMap editsOf blocks)
                       _ -> [Left (diagnostic "G03336" Error nsp "一つの表に @table-style が二つ以上あるので、どれを @style にするか決められず、書き換えません。一つにしてください") | nsp <- rest]
               | otherwise = []
          in own <> concatMap editsOf cmds <> maybe [] editsOf body
-      A.BlockCommand _ _ body -> concatMap editsOf body
+      A.BlockCommand _ _ _ body -> concatMap editsOf body
       A.Fenced _ body -> concatMap editsOf body
       A.BulletList items -> concatMap (concatMap editsOf) items
       A.OrderedList items -> concatMap (concatMap editsOf) items
       A.DefList groups -> concat [concatMap editsOf body | A.DefGroup _ items <- groups, body <- items]
       _ -> []
-    tableAttribute (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
+    tableAttribute (A.Located _ (A.BlockCommand (A.Located _ name) _ _ [])) =
       name `elem` ["table-style", "style", "caption", "column-widths", "label", "number", "nonumber", "notoc", "toc-title"]
     tableAttribute _ = False
-    isCommand name (A.Located _ (A.BlockCommand (A.Located _ n) _ _)) = n == name
+    isCommand name (A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)) = n == name
     isCommand _ _ = False
     isTable = \case
       A.Located _ A.Table {} -> True
@@ -313,7 +313,7 @@ blockCommands name (A.Located _ b) = case b of
   A.OrderedList items -> concatMap (concatMap (blockCommands name)) items
   A.DefList gs -> concat [concatMap inlines ts <> concatMap (concatMap (blockCommands name)) ds | A.DefGroup ts ds <- gs]
   A.Table _ h rows -> concatMap inlines h <> concatMap (concatMap inlines) rows
-  A.BlockCommand _ args body -> concatMap argument args <> concatMap (blockCommands name) body
+  A.BlockCommand _ args prose body -> concatMap argument args <> maybe [] (inlines . A.locValue) prose <> concatMap (blockCommands name) body
   A.Attributed cs t -> concatMap (blockCommands name) cs <> maybe [] (blockCommands name) t
   A.Fenced _ inner -> concatMap (blockCommands name) inner
   _ -> []

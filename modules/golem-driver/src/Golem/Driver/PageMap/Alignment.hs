@@ -117,7 +117,7 @@ astParts (A.File _ blocks) = concatMap block blocks
       A.OrderedList items -> concatMap (concatMap block) items
       A.DefList groups -> concat [concatMap (concatMap inline) (A.dgTerms group) <> concatMap (concatMap block) (A.dgDefs group) | group <- groups]
       A.Table _ header rows -> concatMap (concatMap inline) (header <> concat rows)
-      A.BlockCommand _ _ bs -> concatMap block bs
+      A.BlockCommand _ _ prose bs -> maybe [] (concatMap inline . A.locValue) prose <> concatMap block bs
       A.Attributed bs body' -> concatMap block bs <> maybe [] block body'
       A.Fenced _ bs -> concatMap block bs
       A.Quoted bs -> concatMap block bs

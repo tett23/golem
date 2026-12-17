@@ -708,7 +708,7 @@ resolveSeparators handlers program style styleFid styleText docs =
                   site = separatorSettingSite styleFid styleText name "command"
                in case filter (null . exArgs) named of
                     e : _ | Just p <- program ->
-                      case bfCall (separatorFunction handlers p site e) [] [] sp of
+                      case bfCall (separatorFunction handlers p site e) [] Nothing [] sp of
                         Right blocks' -> (blocks', [])
                         Left ds -> ([], map Left ds)
                     -- a function the .emet does not have G03141, one with arguments G03170 (root ADR 0547)
@@ -891,7 +891,7 @@ evaluateDrawingEntry root path style entry = do
         (sig : _)
           | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
           | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces (drawingHandlers style) program) >>= Map.lookup entry . fnBlock ->
-              case fst (call Nothing [] [] at) of
+              case fst (call Nothing [] Nothing [] at) of
                 Left ds -> Left (ProjectFailure ds infos)
                 Right declared -> either bad Right (resolveDrawing style declared)
           | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
@@ -1223,7 +1223,7 @@ assetRefsWith :: Overrides -> A.File -> [(FilePath, AssetUse)]
 assetRefsWith overrides (A.File _ bs) = concatMap blk bs
   where
     blk (A.Located sp b) = case b of
-      A.BlockCommand (A.Located _ name) args body -> [r | callsBuiltin overrides BlockSpace name (spanStart sp), r <- cmd name args] <> concatMap blk body
+      A.BlockCommand (A.Located _ name) args _ body -> [r | callsBuiltin overrides BlockSpace name (spanStart sp), r <- cmd name args] <> concatMap blk body
       A.Attributed cs t -> concatMap blk cs <> maybe [] blk t
       A.Fenced _ inner -> concatMap blk inner
       A.Quoted inner -> concatMap blk inner

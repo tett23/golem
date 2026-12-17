@@ -71,7 +71,7 @@ the span of the line, the name of the style and the format as written.
 styleDefTitleFormats :: A.File -> [(SrcSpan, Text, Text)]
 styleDefTitleFormats file =
   [ (sp, name, format)
-  | A.Located sp (A.BlockCommand (A.Located _ "style-def") (A.Located _ (A.Positional kind) : A.Located _ (A.Positional nameArg) : rest) _) <- A.fileBlocks file,
+  | A.Located sp (A.BlockCommand (A.Located _ "style-def") (A.Located _ (A.Positional kind) : A.Located _ (A.Positional nameArg) : rest) _ _) <- A.fileBlocks file,
     Just "paragraph" <- [argText kind],
     Just name <- [argText nameArg],
     A.Located _ (A.Keyword (A.Located _ "title-format") v) <- rest,

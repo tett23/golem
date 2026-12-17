@@ -342,7 +342,7 @@ staticChecksOf ctx file one =
       A.Fenced _ body -> mapM_ (visitBlock False held) body
       A.Quoted body -> mapM_ (visitBlock False held) body
       A.ProseFence body -> mapM_ (visitBlock False held) body
-      A.BlockCommand name args body -> do
+      A.BlockCommand name args prose body -> do
         when (A.locValue name == "style" && not (null body)) (checkWrittenKeepLines node)
         when (isSettingCommand node && Set.notMember sp headerSettings) $
           err "G02049" sp "@manifest、@style-def、@hyphenation-exceptions はファイルの最初に置きます"
@@ -357,10 +357,11 @@ staticChecksOf ctx file one =
             case importSite sp args of
               Right site -> checkImportNames (isForm site)
               Left _ -> pure ()
-            when top (void (builtinBlock staticCtx sp name args []))
+            when top (void (builtinBlock staticCtx sp name args Nothing []))
           _ -> checkName BlockSpace name
-        checkBlockCall held sp (A.locValue name) args body
+        checkBlockCall held sp (A.locValue name) args prose body
         visitArguments args
+        mapM_ (visitInlines False . A.locValue) prose
         mapM_ (visitBlock False (held || holdsFrameContent b)) body
       _ -> pure ()
     checkVariableName (A.Located nsp n) =
@@ -380,9 +381,9 @@ staticChecksOf ctx file one =
         mapM_ knownParagraphs (paragraphBlocks (ctxSource staticCtx) [node])
       where
         knownParagraphs = \case
-          A.Located _ (A.Attributed [A.Located sp (A.BlockCommand (A.Located _ "style") args [])] (Just target)) ->
+          A.Located _ (A.Attributed [A.Located sp (A.BlockCommand (A.Located _ "style") args _ [])] (Just target)) ->
             checked sp args [target]
-          A.Located sp (A.BlockCommand (A.Located _ "style") args body) ->
+          A.Located sp (A.BlockCommand (A.Located _ "style") args _ body) ->
             checked sp args body
           _ -> pure ()
         checked sp args blocks = when (null (spreadsOf args)) $ do
@@ -394,16 +395,16 @@ staticChecksOf ctx file one =
     visitCommand top target held (cmd@(A.Located csp command), later) = do
       isBuiltin <- builtinBlockAt staticCtx
       case command of
-        A.BlockCommand name args []
+        A.BlockCommand name args _ []
           | builtinCommand isBuiltin cmd == Just "figure",
             null later,
             Just (A.Located _ (A.Fenced _ body)) <- target -> do
               checkName BlockSpace name
-              checkBlockCall held csp "figure" args body
+              checkBlockCall held csp "figure" args Nothing body
               visitArguments args
         _ -> visitBlock top held cmd
       case command of
-        A.BlockCommand _ args []
+        A.BlockCommand _ args _ []
           | not held,
             isStyleCommand isBuiltin cmd,
             not (any (isStyleCommand isBuiltin) later) ->
@@ -415,8 +416,8 @@ staticChecksOf ctx file one =
     followingBody _ [command] Nothing = [command]
     followingBody sp commands target = [A.Located sp (A.Attributed commands target)]
     holdsFrameContent = \case
-      A.BlockCommand (A.Located _ "frame") _ _ -> True
-      A.BlockCommand (A.Located _ "set") args _ -> isJust (A.contentVariableName args)
+      A.BlockCommand (A.Located _ "frame") _ _ _ -> True
+      A.BlockCommand (A.Located _ "set") args _ _ -> isJust (A.contentVariableName args)
       _ -> False
     visitInlines inHeading inlines = do
       when (any (inlineCallsFontControl . A.locValue) inlines) $ do
@@ -469,16 +470,23 @@ staticChecksOf ctx file one =
       A.Text t -> Just t
       A.SoftBreak -> Just ""
       _ -> Nothing
-    checkBlockCall held sp name args body
-      | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = checkPluginNumbers sp args
-      | Map.member name (phBlocks (ctxPlugins ctx)) = checkPluginNumbers sp args
+    checkBlockCall held sp name args prose body
+      | Just b <- parseOverridableBlock name,
+        Map.member b (phBlockOverrides (ctxPlugins ctx)) = do
+          checkPluginNumbers sp args
+          mapM_ report (unexpectedBlockProse sp ("@" <> name) prose)
+      | Map.member name (phBlocks (ctxPlugins ctx)) = do
+          checkPluginNumbers sp args
+          mapM_ report (unexpectedBlockProse sp ("@" <> name) prose)
       | otherwise =
           sourceFunction BlockSpace name >>= \case
             Just (Loaded fns, n) -> forM_ (Map.lookup n (fnBlock fns)) $ \f -> do
               checkFunctionArguments sp name (bfParams f) args
+              mapM_ report (functionBlockProse sp ("@" <> name) f prose)
               mapM_ report (functionBlockBody sp ("@" <> name) f body)
             Just _ -> pure ()
             Nothing -> do
+              mapM_ report (unexpectedBlockProse sp ("@" <> name) prose)
               let signature = builtinBlockKeywordSignature name
                   checkedArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
@@ -551,7 +559,7 @@ staticChecksOf ctx file one =
     checkAttachedLang commands target = do
       isBuiltin <- builtinBlockAt staticCtx
       forM_ (zip commands (drop 1 (tails commands))) $ \(A.Located sp command, later) -> case command of
-        A.BlockCommand (A.Located _ "lang") args []
+        A.BlockCommand (A.Located _ "lang") args _ []
           | isBuiltin "lang" && (isJust target || not (null later)) ->
               mapM_ report (builtinInlineCall sp BLang args 1)
         _ -> pure ()
@@ -642,7 +650,7 @@ followingStyle style previous out = case reverse out of
 
 -- | The synthetic built-in @style cannot be overridden by a source command.
 styleCommand :: SrcSpan -> Text -> [A.Located A.Block] -> A.Block
-styleCommand sp n = A.BlockCommand (A.Located sp nextStyleName) [A.Located sp (A.Positional (A.Word n))]
+styleCommand sp n = A.BlockCommand (A.Located sp nextStyleName) [A.Located sp (A.Positional (A.Word n))] Nothing
 
 withStyle :: Text -> A.Located A.Block -> A.Located A.Block
 withStyle n (A.Located sp b) = A.Located sp $ case b of
@@ -651,7 +659,7 @@ withStyle n (A.Located sp b) = A.Located sp $ case b of
   other -> other
 
 evalBlock :: EvalContext -> A.Located A.Block -> M [Block]
-evalBlock ctx lb@(A.Located sp (A.BlockCommand name args body)) | not (null body) = do
+evalBlock ctx lb@(A.Located sp (A.BlockCommand name args _ body)) | not (null body) = do
   existing <- gets (listToMaybe . stBodyScopes)
   if maybe False (\scope -> scopeCommand scope == sp && scopeInput scope == body) existing
     then evalBlockRaw ctx lb
@@ -732,14 +740,14 @@ evalBlockRaw ctx (A.Located sp b) = case b of
     case evalAnalysedAll en e of
       Left ds -> mapM_ report ds >> pure Nothing
       Right value -> pure (Just value)
-  A.BlockCommand name@(A.Located _ n) args body
+  A.BlockCommand name@(A.Located _ n) args prose body
     | n == "set",
       Just variable <- A.contentVariableName args ->
         defineVariable ctx sp variable (contentValue ctx sp body)
     -- @manifest and @style-def read their own arguments (docs/adr ADR 0132)
-    | n `elem` settingCommands -> standalone ctx sp name args body
+    | n `elem` settingCommands -> standalone ctx sp name args prose body
     -- @import is read as written, as the project reads it: a spread is G03009 (docs/adr ADR 0142)
-    | n == "import" -> standalone ctx sp name args body
+    | n == "import" -> standalone ctx sp name args prose body
     | otherwise -> do
         -- the checks of the arguments of @style and @listing, when the built-in command is called (root ADR 0471)
         called' <- (\isBuiltin -> builtinCommand isBuiltin (A.Located sp b)) <$> builtinBlockAt ctx
@@ -752,7 +760,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
                 mapM_ (\(asp, k) -> err "G02077" asp ("同じキーを二度書いています: " <> k)) srcDuplicates
                 pure []
           -- the paths a plugin or Emet declared take numbers of the table of the file (root ADR 0525)
-          _ -> maybe prepareArgs prepareBlockArgs called' args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
+          _ -> maybe prepareArgs prepareBlockArgs called' args >>= maybe (pure []) (\args' -> standalone ctx sp name args' prose body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
   -- a quote holds its paragraphs; a fence of prose puts them out as they are (root ADR 0696)
@@ -784,9 +792,9 @@ prepareBlockArgs name = maybe prepareArgs (prepareBuiltinArgs ("@" <> name)) (bu
 -- | Validate the arguments of an attribute before applying it to the target.
 prepareAttribute :: A.Located A.Block -> M (Maybe (A.Located A.Block))
 prepareAttribute = \case
-  A.Located _ (A.BlockCommand (A.Located _ "style") args _) | ssps@(_ : _) <- spreadsOf args -> mapM_ (report . styleSpread) ssps >> pure Nothing
-  A.Located sp (A.BlockCommand n args body) ->
-    fmap (\args' -> A.Located sp (A.BlockCommand n args' body)) <$> prepareBlockArgs (A.locValue n) args
+  A.Located _ (A.BlockCommand (A.Located _ "style") args _ _) | ssps@(_ : _) <- spreadsOf args -> mapM_ (report . styleSpread) ssps >> pure Nothing
+  A.Located sp (A.BlockCommand n args prose body) ->
+    fmap (\args' -> A.Located sp (A.BlockCommand n args' prose body)) <$> prepareBlockArgs (A.locValue n) args
   other -> pure (Just other)
 
 {- | Keep the existing checks of keywords and argument forms (root ADR 0567).
@@ -842,17 +850,19 @@ root ADR 0471): a listed name that puts out nothing does not fall back to
 the built-in one. The @style the evaluation makes for a next-style calls
 the built-in one whatever the file overrides (root ADR 0471).
 -}
-standalone :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-standalone ctx sp lname@(A.Located nsp name) args body
-  | name == nextStyleName = builtinBlock ctx sp (A.Located nsp "style") args body
-  | Just o <- parseOverridableBlock name, Just pb <- Map.lookup o (phBlockOverrides (ctxPlugins ctx)) = pluginBlock ctx sp pb args body
+standalone :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> Maybe (A.Located [A.Located A.Inline]) -> [A.Located A.Block] -> M [Block]
+standalone ctx sp lname@(A.Located nsp name) args prose body
+  | name == nextStyleName = builtinBlock ctx sp (A.Located nsp "style") args prose body
+  | Just o <- parseOverridableBlock name,
+    Just pb <- Map.lookup o (phBlockOverrides (ctxPlugins ctx)) =
+      maybe (pluginBlock ctx sp pb args body) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
   | Just _ <- parseOverridableBlock name =
       listedFunction BlockSpace name >>= \case
-        Nothing -> builtinBlock ctx sp lname args body
-        Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args body
+        Nothing -> builtinBlock ctx sp lname args prose body
+        Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args prose body
         Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
         Just (Loaded _) -> pure []
-  | otherwise = builtinBlock ctx sp lname args body
+  | otherwise = builtinBlock ctx sp lname args prose body
 
 {- | Whether a block command of a name calls the built-in command where it
 is evaluated (root ADR 0471): neither a plugin's block-overrides nor a
@@ -881,73 +891,82 @@ checkTocDepth ctx sp (key, least, greatest) value = do
       pure Nothing
 
 -- | A block command of the language, a plugin or a function, after the overrides.
-builtinBlock :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-builtinBlock ctx sp (A.Located nsp name) args body = case name of
-  "import" -> do
-    case importSite sp args of
-      Right site -> do
-        let getExports = pure (lookupImportExports ctx (isPath site))
-            bind = bindImportSite ctx site
-        case ctxBuiltinImport ctx of
-          Just runImport -> runImport (isSpan site) getExports bind
-          Nothing -> getExports >>= bind
-      Left d -> report d
-    pure []
-  "hide" -> hideCommand ctx sp args body
-  "toc" -> do
-    depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
-      Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
-      Nothing -> pure (Just 2)
-    pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
-  -- the body of a note of more than one paragraph (docs/adr/0263)
-  "note" -> noteDefinition ctx FootKind sp args body
-  -- the body of an endnote of more than one paragraph (root ADR 0412)
-  "endnote" -> noteDefinition ctx EndKind sp args body
-  "index" -> pure [block sp (ChannelOutput IndexOutput)]
-  "bibliography" -> pure [block sp (ChannelOutput BibliographyOutput)]
-  "channel" -> channelBlock ctx sp args
-  "printings" -> printingsBlock ctx sp args body
-  "separator" -> case separatorName args body of
-    Just name' -> pure [block sp (Separator name')]
-    Nothing -> report (separatorDiagnostic sp) >> pure []
-  -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
-  "frame" -> frameBlock ctx sp args body
-  -- a path of the manuscript without a @style before it (root ADR 0525)
-  "path" -> pathCommand ctx sp sp NoPathStyle args
-  {- the master page of the pages after it in the file (root ADR 0530): one
-  name and no body (G02333), of [masters] (G02334); else dropped -}
-  "master" -> case (map A.locValue args, body) of
-    ([A.Positional v], [])
-      | Just name' <- writtenSymbolReference v,
-        not (T.null name') ->
-          if Map.member name' (stMasters (ctxStyle ctx))
-            then pure [block sp (MasterBlock name')]
-            else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
-    _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
-  -- the set of columns of what follows (root ADR 0717)
-  "columns" -> columnsCommand ctx sp args body
-  "column-break"
-    | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
-    | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
-  _ | Just rule <- blockSignature name >>= signaturePaginationArgument -> paginationCommand ctx sp name rule args body
-  "figure" -> figure ctx sp args body
-  "table" -> csvTable ctx sp args
-  "listing" -> listing ctx sp args
-  "style" -> styleBody ctx sp (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
-  "lang" | not (null body) -> langBody ctx sp args body
-  -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
-  _ | name `elem` settingCommands -> pure []
-  _
-    | name `elem` attributeCommands -> err "G02010" sp ("@" <> name <> " の後にブロックがありません") >> pure []
-    | Just pb <- Map.lookup name (phBlocks (ctxPlugins ctx)) -> pluginBlock ctx sp pb args body
-    | Just (ns, n) <- splitNamespace name -> functionBlock ctx sp nsp ns n args body
-    | otherwise ->
-        -- a block command listed by @import (root ADR 0451)
-        listedFunction BlockSpace name >>= \case
-          Nothing -> pure []
-          Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args body
-          Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
-          Just (Loaded _) -> pure []
+builtinBlock :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> Maybe (A.Located [A.Located A.Inline]) -> [A.Located A.Block] -> M [Block]
+builtinBlock ctx sp (A.Located nsp name) args prose body
+  | Just d <- unexpectedBlockProse sp ("@" <> name) prose,
+    isNothing (splitNamespace name) =
+      listedFunction BlockSpace name >>= \case
+        Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args prose body
+        Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
+        Just (Loaded _) -> pure []
+        Nothing -> report d >> pure []
+  | otherwise = case name of
+      "import" -> do
+        case importSite sp args of
+          Right site -> do
+            let getExports = pure (lookupImportExports ctx (isPath site))
+                bind = bindImportSite ctx site
+            case ctxBuiltinImport ctx of
+              Just runImport -> runImport (isSpan site) getExports bind
+              Nothing -> getExports >>= bind
+          Left d -> report d
+        pure []
+      "hide" -> hideCommand ctx sp args body
+      "toc" -> do
+        depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
+          Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
+          Nothing -> pure (Just 2)
+        pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
+      -- the body of a note of more than one paragraph (docs/adr/0263)
+      "note" -> noteDefinition ctx FootKind sp args body
+      -- the body of an endnote of more than one paragraph (root ADR 0412)
+      "endnote" -> noteDefinition ctx EndKind sp args body
+      "index" -> pure [block sp (ChannelOutput IndexOutput)]
+      "bibliography" -> pure [block sp (ChannelOutput BibliographyOutput)]
+      "channel" -> channelBlock ctx sp args
+      "printings" -> printingsBlock ctx sp args body
+      "separator" -> case separatorName args body of
+        Just name' -> pure [block sp (Separator name')]
+        Nothing -> report (separatorDiagnostic sp) >> pure []
+      -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
+      "frame" -> frameBlock ctx sp args body
+      -- a path of the manuscript without a @style before it (root ADR 0525)
+      "path" -> pathCommand ctx sp sp NoPathStyle args
+      {- the master page of the pages after it in the file (root ADR 0530): one
+      name and no body (G02333), of [masters] (G02334); else dropped -}
+      "master" -> case (map A.locValue args, body) of
+        ([A.Positional v], [])
+          | Just name' <- writtenSymbolReference v,
+            not (T.null name') ->
+              if Map.member name' (stMasters (ctxStyle ctx))
+                then pure [block sp (MasterBlock name')]
+                else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
+        _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
+      -- the set of columns of what follows (root ADR 0717)
+      "columns" -> columnsCommand ctx sp args body
+      "column-break"
+        | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
+        | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
+      _ | Just rule <- blockSignature name >>= signaturePaginationArgument -> paginationCommand ctx sp name rule args body
+      "figure" -> figure ctx sp args body
+      "table" -> csvTable ctx sp args
+      "listing" -> listing ctx sp args
+      "style" -> styleBody ctx sp (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
+      "lang" | not (null body) -> langBody ctx sp args body
+      -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
+      _ | name `elem` settingCommands -> pure []
+      _
+        | name `elem` attributeCommands -> err "G02010" sp ("@" <> name <> " の後にブロックがありません") >> pure []
+        | Just pb <- Map.lookup name (phBlocks (ctxPlugins ctx)) ->
+            maybe (pluginBlock ctx sp pb args body) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
+        | Just (ns, n) <- splitNamespace name -> functionBlock ctx sp nsp ns n args prose body
+        | otherwise ->
+            -- a block command listed by @import (root ADR 0451)
+            listedFunction BlockSpace name >>= \case
+              Nothing -> maybe (pure []) (\d -> report d >> pure []) (unexpectedBlockProse sp ("@" <> name) prose)
+              Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args prose body
+              Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
+              Just (Loaded _) -> pure []
 
 {- | The names of the variables a file sets, wherever they are, for G02274
 (root ADR 0451): an @import clashes with a @set before it or after it.
@@ -958,7 +977,7 @@ setNames (A.Located _ b) = case b of
   A.BulletList items -> concatMap (concatMap setNames) items
   A.OrderedList items -> concatMap (concatMap setNames) items
   A.DefList gs -> concatMap (concatMap (concatMap setNames) . A.dgDefs) gs
-  A.BlockCommand (A.Located _ name) args body ->
+  A.BlockCommand (A.Located _ name) args _ body ->
     [A.locValue v | name == "set", Just v <- [A.contentVariableName args]] <> concatMap setNames body
   A.Attributed cmds t -> concatMap setNames cmds <> maybe [] setNames t
   A.Fenced _ bs -> concatMap setNames bs
@@ -1190,39 +1209,41 @@ dataImages body = foldr place ([], Map.empty)
     hexDigit w = "0123456789abcdef" !! fromIntegral w
 
 -- | A block command of a .emet (docs/adr/0162); after any error, the function is not called.
-functionBlock :: EvalContext -> SrcSpan -> SrcSpan -> Text -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-functionBlock ctx sp nsp ns n args body =
+functionBlock :: EvalContext -> SrcSpan -> SrcSpan -> Text -> Text -> [A.Located A.Argument] -> Maybe (A.Located [A.Located A.Inline]) -> [A.Located A.Block] -> M [Block]
+functionBlock ctx sp nsp ns n args prose body =
   functionNamespace "G02009" nsp ns ("@" <> qualified) >>= \case
     Left _ -> pure []
     Right (Unloaded why) -> unloadedCall why nsp ("@" <> qualified)
     Right (Loaded fns) -> case Map.lookup n (fnBlock fns) of
       Nothing -> pure []
-      Just f -> callBlock ctx sp ("@" <> qualified) f args body
+      Just f -> callBlock ctx sp ("@" <> qualified) f args prose body
   where
     qualified = ns <> "." <> n
 
 -- | The call of a block command of a .emet, by the name it is written with (@ included); after any error, the function is not called.
-callBlock :: EvalContext -> SrcSpan -> Text -> BlockFunction -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-callBlock ctx sp shown f args body = do
+callBlock :: EvalContext -> SrcSpan -> Text -> BlockFunction -> [A.Located A.Argument] -> Maybe (A.Located [A.Located A.Inline]) -> [A.Located A.Block] -> M [Block]
+callBlock ctx sp shown f args prose body = do
   vals <- functionArgs ctx sp (T.drop 1 shown) (bfParams f) args
   case vals of
     Nothing -> pure []
     Just vs
+      | Just d <- functionBlockProse sp shown f prose -> report d >> pure []
       | Just d <- functionBlockBody sp shown f body -> report d >> pure []
       | otherwise -> do
+          prose' <- traverse (evalInlines ctx False . A.locValue) prose
           bodyValues body (evalBlocks ctx body) $ \body' -> case f of
             DrawingBlockFunction {bfCallDrawing = run} -> do
               fuel <- gets stBuiltinFuel
-              let (out, spent) = run fuel vs body' sp
+              let (out, spent) = run fuel vs prose' body' sp
               modify' (\st -> st {stBuiltinFuel = fmap (max 0 . subtract spent) fuel})
               case out of
                 Left ds -> mapM_ report ds >> pure []
                 Right drawing -> placeDrawing ctx sp drawing
-            _ -> ordinary vs body'
+            _ -> ordinary vs prose' body'
   where
-    ordinary vs body' = do
+    ordinary vs prose' body' = do
       fuel <- gets stBuiltinFuel
-      let (result, warnings, spent) = runBlockWithBudget fuel f vs body' sp
+      let (result, warnings, spent) = runBlockWithBudget fuel f vs prose' body' sp
       modify' (\st -> st {stBuiltinFuel = fmap (max 0 . subtract spent) fuel})
       mapM_ report warnings
       case result of
@@ -1252,6 +1273,18 @@ functionBlockBody :: SrcSpan -> Text -> BlockFunction -> [A.Located A.Block] -> 
 functionBlockBody sp name f body
   | not (bfBody f) && not (null body) = Just (diagnostic "G02123" Error sp ("本体を受け取らない関数のブロックコマンドに本体があります: " <> name))
   | otherwise = Nothing
+
+functionBlockProse :: SrcSpan -> Text -> BlockFunction -> Maybe (A.Located [A.Located A.Inline]) -> Maybe Diagnostic
+functionBlockProse sp name f prose = case (bfProse f, prose) of
+  (False, Nothing) -> Nothing
+  (True, Just _) -> Nothing
+  (True, Nothing) -> Just (diagnostic "G02122" Error sp ("散文スロットの数が合いません: " <> name <> " は 1 個の散文スロットを取りますが、0 個あります"))
+  (False, Just _) -> Just (diagnostic "G02122" Error sp ("散文スロットの数が合いません: " <> name <> " は 0 個の散文スロットを取りますが、1 個あります"))
+
+unexpectedBlockProse :: SrcSpan -> Text -> Maybe (A.Located [A.Located A.Inline]) -> Maybe Diagnostic
+unexpectedBlockProse sp name = \case
+  Nothing -> Nothing
+  Just _ -> Just (diagnostic "G02122" Error sp ("散文スロットの数が合いません: " <> name <> " は 0 個の散文スロットを取りますが、1 個あります"))
 
 {- | What a command written in a row with others does with what follows it
 (root ADR 0459), by what its name resolves to where it is written.
@@ -1283,7 +1316,7 @@ newtype Passed = Passed
 commandKind :: EvalContext -> A.Located A.Block -> M CommandKind
 commandKind ctx (A.Located _ b) =
   gets stListedFns >>= \listedFns -> case b of
-    A.BlockCommand (A.Located _ name) args _
+    A.BlockCommand (A.Located _ name) args _ _
       | name == "set", isJust (A.contentVariableName args) -> pure TakesBody
       -- the @style of a next-style is the built-in one (root ADR 0471)
       | name == nextStyleName -> pure TakesBody
@@ -1344,8 +1377,8 @@ attributedWith isBuiltin ctx passed sp cmds0 target
 A frame with a content argument discards all of those commands with the body.
 -}
 keepsBreaksInBody :: A.Located A.Block -> Bool
-keepsBreaksInBody (A.Located _ (A.BlockCommand (A.Located _ "set") args _)) = isJust (A.contentVariableName args)
-keepsBreaksInBody (A.Located _ (A.BlockCommand (A.Located _ "frame") [_, arg] _)) = isJust (A.variableReference arg)
+keepsBreaksInBody (A.Located _ (A.BlockCommand (A.Located _ "set") args _ _)) = isJust (A.contentVariableName args)
+keepsBreaksInBody (A.Located _ (A.BlockCommand (A.Located _ "frame") [_, arg] _ _)) = isJust (A.variableReference arg)
 keepsBreaksInBody _ = False
 
 -- | A block evaluated with the paragraph style of a @style around it, or as it is.
@@ -1402,7 +1435,7 @@ commandRow ctx passed sp cmds0 target = do
           | otherwise -> do
               out <- evalWith ctx passed c
               let style = withLocalStyles (ctxStyle ctx) (ctxLocalStyles ctx)
-                  refresh entry@(_, A.Located csp (A.BlockCommand (A.Located _ n) _ _))
+                  refresh entry@(_, A.Located csp (A.BlockCommand (A.Located _ n) _ _ _))
                     | n == nextStyleName, not (null out) = fmap (\st -> (TakesBody, A.Located csp (styleCommand csp st []))) (followingStyle style Nothing out)
                     | otherwise = Just entry
                   refresh entry = Just entry
@@ -1412,15 +1445,15 @@ commandRow ctx passed sp cmds0 target = do
   let tagged0 = zip kinds0 cmds0
       (outside, fromNote) = break (isNote . snd) tagged0
       noteName = case fromNote of
-        ((_, A.Located _ (A.BlockCommand (A.Located _ n) _ _)) : _) -> n
+        ((_, A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)) : _) -> n
         _ -> "note"
       wrapper (k, c) = k == Attribute || isStyleCommand' c || isLangCommand' c
       misplaced = if null fromNote then [] else filter wrapper outside
   forM_ misplaced $ \case
-    (_, A.Located asp (A.BlockCommand (A.Located _ n) _ _)) -> err "G02013" asp ("@" <> n <> " は @" <> noteName <> " には付けられません")
+    (_, A.Located asp (A.BlockCommand (A.Located _ n) _ _ _)) -> err "G02013" asp ("@" <> n <> " は @" <> noteName <> " には付けられません")
     _ -> pure ()
   let tagged1 = (if null fromNote then outside else filter (not . wrapper) outside) <> fromNote
-      once = [(n, i) | (i, (k, c@(A.Located _ (A.BlockCommand (A.Located _ n) _ _)))) <- zip [0 :: Int ..] tagged1, k == Attribute || isStyleCommand' c || isLangCommand' c]
+      once = [(n, i) | (i, (k, c@(A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)))) <- zip [0 :: Int ..] tagged1, k == Attribute || isStyleCommand' c || isLangCommand' c]
       repeated = [i | (j, (n, i)) <- zip [0 :: Int ..] once, n `elem` map fst (take j once)]
       -- of a command written twice, the one written last is kept (root ADR 0462)
       dropped = [i | (j, (n, i)) <- zip [0 :: Int ..] once, n `elem` map fst (drop (j + 1) once)]
@@ -1467,11 +1500,11 @@ commandRow ctx passed sp cmds0 target = do
       (k : _) -> Just k
       [] -> Nothing
     applyBody canOmit c body = case c of
-      A.Located csp (A.BlockCommand n args own) ->
+      A.Located csp (A.BlockCommand n args prose own) ->
         let input = own <> body
             fence = case target of Just (A.Located fsp (A.Fenced _ _)) -> Just fsp; _ -> Nothing
             closed = case target of Just (A.Located _ (A.Fenced isClosed _)) -> isClosed; _ -> False
-         in withBodyScope csp fence (canOmit && closed) input (evalWith ctx passed (A.Located csp (A.BlockCommand n args input)))
+         in withBodyScope csp fence (canOmit && closed) input (evalWith ctx passed (A.Located csp (A.BlockCommand n args prose input)))
       other -> evalWith ctx passed other
 
 {- | The attributes on the first of the blocks (docs/adr ADR 0005, golem-eval
@@ -1481,7 +1514,7 @@ G02134 for @nonumber on a code block or a table without a caption.
 attach :: EvalContext -> [A.Located A.Block] -> [Block] -> M [Block]
 attach ctx attrs0 bs = do
   attrs <- catMaybes <$> mapM prepareAttribute attrs0
-  let named = [(n, asp) | A.Located asp (A.BlockCommand (A.Located _ n) _ _) <- attrs]
+  let named = [(n, asp) | A.Located asp (A.BlockCommand (A.Located _ n) _ _ _) <- attrs]
   case bs of
     (Block bsp label0 lang0 body : rest) -> do
       -- where G04007 points: the @number line (golem-syntax ADR 0002)
@@ -1524,7 +1557,7 @@ evalStyled ctx ps lb@(A.Located sp b) =
     A.Quoted bs -> one . QuoteBlock <$> inner bs
     A.ProseFence bs -> inner bs
     -- the built-in commands alone (root ADR 0471): an overridden name puts out blocks in the style
-    A.BlockCommand _ args body
+    A.BlockCommand _ args _ body
       | builtinCommand isBuiltin lb `elem` map Just ["style", "frame", "note", "endnote"] -> evalBlock ctx lb
       | isLangCommand isBuiltin lb, not (null body) -> prepareArgs args >>= maybe (pure []) (\args' -> langBodyWith ctx inner sp args' body)
       | otherwise -> evalBlock ctx lb >>= mapM (styledOutput ctx ps)
@@ -1975,7 +2008,7 @@ writtenBlankLineDiagnostics ctx file =
       _ -> fromMaybe [UnknownBoundary] (writtenCommand node)
     hasText (A.Located _ (A.Text t)) = T.any (not . isSpace) t
     hasText _ = False
-    writtenCommand (A.Located sp (A.BlockCommand (A.Located nsp name) args []))
+    writtenCommand (A.Located sp (A.BlockCommand (A.Located nsp name) args _ []))
       | callsBuiltin overrides BlockSpace name (spanStart nsp),
         Map.notMember name (phBlocks (ctxPlugins ctx)) =
           case name of
@@ -2161,7 +2194,7 @@ belowTop = inner
 
 applyAttr :: EvalContext -> (Maybe Text, BlockBody) -> A.Located A.Block -> M (Maybe Text, BlockBody)
 applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
-  A.BlockCommand (A.Located _ name) args _ -> case (name, body) of
+  A.BlockCommand (A.Located _ name) args _ _ -> case (name, body) of
     ("label", _) -> case map A.locValue args of
       [A.Positional v] | Just l <- nameArg v, validLabel l -> pure (Just l, body)
       _ -> report (labelDefinitionDiagnostic sp) >> pure (label, body)
@@ -2317,7 +2350,7 @@ paragraphsOnly ctx (code, message) styleMessage lb0 = builtinBlockAt ctx >>= \is
               unstyled <$> evalBlock ctx (A.Located bsp (A.Attributed (filter (not . isStyleCommand') cmds) t))
             A.Attributed _ (Just (A.Located _ (A.Paragraph _))) -> unstyled <$> evalBlock ctx lb
             -- the body form of the built-in @style: G02013, its paragraphs without the style, its other blocks the code given
-            A.BlockCommand _ _ inner | isStyleCommand' lb -> do
+            A.BlockCommand _ _ _ inner | isStyleCommand' lb -> do
               err "G02013" bsp styleMessage
               concat <$> mapM (inBody isBuiltin . joined) inner
             A.ErrorBlock -> pure []
@@ -2435,7 +2468,7 @@ numbering does not go into frames.
 -}
 figureInFrame :: EvalContext -> A.Located A.Block -> M [Block]
 figureInFrame ctx = \case
-  A.Located fsp (A.BlockCommand _ fargs caption) -> do
+  A.Located fsp (A.BlockCommand _ fargs _ caption) -> do
     case caption of
       A.Located csp _ : _ -> err "G02331" csp "フレームの中の図版には、キャプションを付けられません"
       [] -> pure ()
@@ -2666,7 +2699,7 @@ checkWrittenStyle ctx commandSpan args body = do
         A.Fenced _ bs -> concatMap sites bs
         A.Quoted bs -> concatMap sites bs
         A.ProseFence bs -> concatMap sites bs
-        A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
+        A.BlockCommand _ _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
         A.Attributed commands target
           | not (any startsNewScope commands) -> maybe [] sites target
         _ -> []
@@ -2771,7 +2804,7 @@ styleBody ctx sp headerEnd args body
       isBuiltin <- builtinBlockAt ctx
       case body of
         [target] | styleTarget isBuiltin target == Just "table" -> tableStyled target
-        [target@(A.Located _ (A.BlockCommand _ pathArgs _))]
+        [target@(A.Located _ (A.BlockCommand _ pathArgs _ _))]
           | styleTarget isBuiltin target == Just "path" ->
               prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan target) sp st args')
         _ | any (isJust . styleTarget isBuiltin) body -> do
@@ -2804,7 +2837,7 @@ styleBody ctx sp headerEnd args body
       _ -> False
     -- a call of a function of .emet or of a block command of a plugin, after its attributes
     outputCommand isBuiltin target@(A.Located _ node) = case node of
-      A.BlockCommand (A.Located _ n) _ _ -> case builtinCommand isBuiltin target of
+      A.BlockCommand (A.Located _ n) _ _ _ -> case builtinCommand isBuiltin target of
         Nothing -> True
         Just _ -> isJust (splitNamespace n) || Map.member n (phBlocks (ctxPlugins ctx))
       A.Attributed cmds child ->
@@ -3375,7 +3408,7 @@ figure ctx sp args body =
         pure $ case rest of
           [] -> maybe [] pure t'
           _ -> [A.Located asp (A.Attributed rest t')]
-      lb@(A.Located bsp (A.BlockCommand _ _ inner)) | isStyleCommand isBuiltin lb -> noStyle bsp >> pure (map joinParagraph inner)
+      lb@(A.Located bsp (A.BlockCommand _ _ _ inner)) | isStyleCommand isBuiltin lb -> noStyle bsp >> pure (map joinParagraph inner)
       other -> pure [other]
     joinParagraph = \case
       A.Located psp (A.Paragraph is) -> A.Located psp (A.Paragraph (joinSoftBreaks is))

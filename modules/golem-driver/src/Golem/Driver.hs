@@ -1166,7 +1166,7 @@ staticBookDiagnostics selected project style styleSource overrides
       A.CodeBlock (Just lang) _ _
         | lang `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"] ->
             True
-      A.BlockCommand (A.Located _ name) _ _
+      A.BlockCommand (A.Located _ name) _ _ _
         | name `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"],
           builtin BlockSpace name sp ->
             True
@@ -1210,7 +1210,7 @@ staticBookDiagnostics selected project style styleSource overrides
       A.Separator name -> isFixedSeparator name
       A.SetVar {} -> builtin BlockSpace "set" sp
       A.Heading _ xs -> all plain xs
-      A.BlockCommand (A.Located _ "import") _ [] -> True
+      A.BlockCommand (A.Located _ "import") _ _ [] -> True
       _ -> False
     isFixedSeparator name = case separatorDef name of
       Just SeparatorFunction {} -> False
@@ -1258,7 +1258,7 @@ staticBookDiagnostics selected project style styleSource overrides
     separatorBlock b = case blockBody b of
       Separator name | Just (SeparatorBlank n) <- separatorDef name -> b {blockBody = BlankLines (fromIntegral n)}
       _ -> b
-    blankBlock (A.Located sp (A.BlockCommand (A.Located nsp name) args []))
+    blankBlock (A.Located sp (A.BlockCommand (A.Located nsp name) args _ []))
       | builtin BlockSpace name nsp =
           case name of
             "blank-line" -> (\count -> [Block sp Nothing Nothing (BlankLines count)]) <$> blankCount args
@@ -1278,10 +1278,10 @@ staticBookDiagnostics selected project style styleSource overrides
     blankBlock b@(A.Located sp node)
       | A.Separator name <- node, isFixedSeparator name = Just [Block sp Nothing Nothing (Separator name)]
       | A.SetVar {} <- node, builtin BlockSpace "set" sp = Just []
-      | A.BlockCommand (A.Located _ "import") _ [] <- node = Just []
+      | A.BlockCommand (A.Located _ "import") _ _ [] <- node = Just []
       | knownContent b || isPlainParagraph b = Just [Block sp Nothing Nothing (Paragraph Nothing [])]
       | otherwise = Nothing
-    writtenPageCommand (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
+    writtenPageCommand (A.Located _ (A.BlockCommand (A.Located _ name) _ _ [])) =
       name `elem` ["blank-line", "no-page-break", "need-lines", "page-lines", "columns", "column-break", "page-break"]
     writtenPageCommand _ = False
     blankCount [] = Just 1
