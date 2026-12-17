@@ -152,6 +152,42 @@ publicationHelpTests =
         ]
     )
 
+{- | golem build and golem preflight share the fixed publication lock and apply
+the resolved preflight rules (root ADR 0664).
+-}
+publicationPreflightTests :: TestTree
+publicationPreflightTests =
+  testGroup
+    "root_adr0664_preflight"
+    [ exitsWith (ExitFailure 2) ["preflight", "--publication", "publication.toml", "--rules", "preflight.toml"],
+      testCase "golem build and golem preflight share publication.lock.json and apply resolved preflight rules" $
+        withPreflightProject (preflightProject "Body text.\n") [] $ \tmp -> do
+          createDirectoryIfMissing True (tmp </> "profiles")
+          BS.writeFile (tmp </> "profiles" </> "printer.toml") "based-on = \"none\"\nname = \"PubPrinter\"\n"
+          BS.writeFile (tmp </> "publication.toml") . TE.encodeUtf8 . T.unlines $
+            [ "version = 1",
+              "[selection]",
+              "label = \"house\"",
+              "[profiles.house]",
+              "kind = \"label\"",
+              "preflight = \"profiles/printer.toml\""
+            ]
+          (buildCode, _, buildErr) <- runIn tmp ["build", "--publication", "publication.toml", "--target", "pdf", "--profile", "prod"]
+          assertEqual buildErr ExitSuccess buildCode
+          lockBefore <- BS.readFile (tmp </> "publication.lock.json")
+          (preCode, _, preErr) <- runIn tmp ["preflight", "--publication", "publication.toml"]
+          assertEqual preErr ExitSuccess preCode
+          assertBool preErr ("設定: PubPrinter、基にした設定: none" `isInfixOf` preErr)
+          lockAfter <- BS.readFile (tmp </> "publication.lock.json")
+          lockAfter @?= lockBefore
+          BS.writeFile (tmp </> "profiles" </> "printer.toml") "based-on = \"none\"\nname = \"PubPrinter\" \n"
+          (mismatchCode, _, mismatchErr) <- runIn tmp ["preflight", "--publication", "publication.toml"]
+          assertEqual mismatchErr (ExitFailure 1) mismatchCode
+          assertBool mismatchErr ("G03423" `isInfixOf` mismatchErr)
+          lockKept <- BS.readFile (tmp </> "publication.lock.json")
+          lockKept @?= lockBefore
+    ]
+
 messages :: [(String, [String])]
 messages =
   [ ("help", ["--help"]),
@@ -214,6 +250,7 @@ tests =
         ),
       versionTests,
       publicationHelpTests,
+      publicationPreflightTests,
       testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $
         withSystemTempDirectory "golem-cli" $ \tmp -> do
           writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
