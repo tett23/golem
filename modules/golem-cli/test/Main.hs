@@ -253,18 +253,18 @@ tests =
       publicationPreflightTests,
       testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $
         withSystemTempDirectory "golem-cli" $ \tmp -> do
-          writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
+          BS.writeFile (tmp </> "a.gm") "@verse\n  Full fathom five\n"
           (code, _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "--check", "a.gm"]) {cwd = Just tmp} ""
           code @?= ExitSuccess
           (code', _, _) <- readCreateProcessWithExitCode (proc "golem" ["fmt", "a.gm"]) {cwd = Just tmp} ""
           code' @?= ExitSuccess
-          readFile (tmp </> "a.gm") >>= (@?= "@verse\n  Full fathom five\n"),
+          BS.readFile (tmp </> "a.gm") >>= (@?= "@verse\n  Full fathom five\n"),
       testCase "Golem ADR 0329 O3 and O4: fmt cleans only selected regular Finder files" $
         withSystemTempDirectory "golem-cli" $ \tmp -> do
           createDirectoryIfMissing True (tmp </> "chapters")
           createDirectoryIfMissing True (tmp </> "other")
-          writeFile (tmp </> "chapters/a.gm") "本文。\n"
-          forM_ [tmp, tmp </> "chapters", tmp </> "other"] $ \dir -> writeFile (dir </> ".DS_Store") "finder"
+          BS.writeFile (tmp </> "chapters/a.gm") (TE.encodeUtf8 "本文。\n")
+          forM_ [tmp, tmp </> "chapters", tmp </> "other"] $ \dir -> BS.writeFile (dir </> ".DS_Store") "finder"
           let fmt args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
           (checked, _, _) <- fmt ["fmt", "--check", "chapters/a.gm"]
           checked @?= ExitSuccess
@@ -416,9 +416,9 @@ inMissingProject :: [String] -> IO (ExitCode, String)
 inMissingProject args = withSystemTempDirectory "golem-cli" $ \tmp -> do
   createDirectoryIfMissing True (tmp </> "chapters")
   -- HTML embeds the fonts, so that it looks for their files (docs/adr/0423)
-  TIO.writeFile (tmp </> "manifest.toml") (manifestToml testManifest {tmChapters = ["chapters/01.gm"]} <> "fonts = \"embed\"\n")
-  TIO.writeFile (tmp </> "style.toml") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 12\nlines = 30\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nja = \"fonts/missing.otf\"\n"
-  TIO.writeFile (tmp </> "chapters/01.gm") "# はじめに\n\n本文。\n"
+  BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["chapters/01.gm"]} <> "fonts = \"embed\"\n"))
+  BS.writeFile (tmp </> "style.toml") (TE.encodeUtf8 "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 12\nlines = 30\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nja = \"fonts/missing.otf\"\n")
+  BS.writeFile (tmp </> "chapters/01.gm") (TE.encodeUtf8 "# はじめに\n\n本文。\n")
   (code, _, err) <- readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
   pure (code, err)
 
@@ -460,9 +460,9 @@ shortFootnoteTests =
         forM_ ([1, 2, 3] :: [Int]) $ \capacity -> withSystemTempDirectory "golem-short-note" $ \tmp -> do
           createDirectoryIfMissing True (tmp </> "fonts")
           BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (tmp </> "fonts/latin.otf")
-          TIO.writeFile (tmp </> "manifest.toml") (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]})
-          TIO.writeFile (tmp </> "style.toml") (T.pack ("[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = " <> show capacity <> "\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\n"))
-          TIO.writeFile (tmp </> "a.gm") "A[note: B]\n"
+          BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]}))
+          BS.writeFile (tmp </> "style.toml") (TE.encodeUtf8 (T.pack ("[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = " <> show capacity <> "\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\n")))
+          BS.writeFile (tmp </> "a.gm") "A[note: B]\n"
           -- Golem ADR 0353 I1: a build that never terminates is caught by
           -- 'watchTests' 300 in 'main', which names this test and stops the suite.
           (code, _, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf"]) {cwd = Just tmp} ""
@@ -951,7 +951,7 @@ namedPdfTests =
           (code0, _, err0) <- buildNamed ["exchange"]
           assertEqual err0 ExitSuccess code0
           initial <- BS.readFile pdfPath
-          writeFile (tmp </> "a.gm") "Updated body text.\n"
+          BS.writeFile (tmp </> "a.gm") "Updated body text.\n"
           (code1, _, err1) <- withProtectedPdf pdfPath (tmp </> "build/pdf-outputs") (buildNamed ["exchange"])
           assertEqual err1 (ExitFailure 1) code1
           assertBool err1 ("G08143" `isInfixOf` err1)
@@ -1083,7 +1083,7 @@ preflightTests =
         assertBool err ("\"code\":\"G09006\"" `isInfixOf` err && "\"facts\":{" `isInfixOf` err && "\"ppi\":" `isInfixOf` err),
       testCase "Golem ADR 0321 D1 and D2: explicit missing and invalid UTF-8 rules have distinct codes" $
         withSystemTempDirectory "golem-rules" $ \other -> do
-          writeFile (other </> "printer.toml") "based-on = \"none\"\nname = \"Printer\"\n"
+          BS.writeFile (other </> "printer.toml") "based-on = \"none\"\nname = \"Printer\"\n"
           (code, _, err, _) <- golemPreflight (preflightProject "Body text.\n") ["preflight", "--rules", other </> "printer.toml"]
           assertEqual err ExitSuccess code
           assertBool err ("設定: Printer、基にした設定: none" `isInfixOf` err)

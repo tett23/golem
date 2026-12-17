@@ -115,7 +115,7 @@ filesUnder root = sort <$> go ""
       concat
         <$> mapM
           ( \n -> do
-              let p = if null rel then n else rel </> n
+              let p = if null rel then n else rel <> "/" <> n
               isDir <- doesDirectoryExist (root </> p)
               if isDir then go p else pure [p]
           )
