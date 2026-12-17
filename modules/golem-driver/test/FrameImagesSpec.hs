@@ -114,9 +114,9 @@ frameImagesTests =
         let b = Rect 0 0 (200 * 65536) (200 * 65536)
             s = (300 * 65536, 150 * 65536)
         fitImageRect FitNone AnchorTopLeft b s @?= Rect 0 (50 * 65536) (300 * 65536) (150 * 65536)
-        fitImageRect FitNone AnchorTop b s @?= Rect (-50 * 65536) (50 * 65536) (300 * 65536) (150 * 65536)
-        fitImageRect FitNone AnchorCenter b s @?= Rect (-50 * 65536) (25 * 65536) (300 * 65536) (150 * 65536)
-        fitImageRect FitNone AnchorBottomRight b s @?= Rect (-100 * 65536) 0 (300 * 65536) (150 * 65536),
+        fitImageRect FitNone AnchorTop b s @?= Rect (-(50 * 65536)) (50 * 65536) (300 * 65536) (150 * 65536)
+        fitImageRect FitNone AnchorCenter b s @?= Rect (-(50 * 65536)) (25 * 65536) (300 * 65536) (150 * 65536)
+        fitImageRect FitNone AnchorBottomRight b s @?= Rect (-(100 * 65536)) 0 (300 * 65536) (150 * 65536),
       testCase "root ADR 0527 I2: fill-proportionally keeps the proportions, holds the bounds and meets them on one side" $
         forM_ (cases FitFillProportionally) $ \(b, s, a, r) ->
           assertBool (show (b, s, a, r)) (proportional r s && holds r b && oneSideMeets r b),
