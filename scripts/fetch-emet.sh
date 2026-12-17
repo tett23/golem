@@ -17,15 +17,16 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-EMET_COMMIT=a5cea48c4512cdc4ce19bc9b9af5bea9197f40e8
-EMET_SHA=714150f3b9a0760a096f1924435f928d72b802f990dc8e81c435115e01f3f012
-MIMOID_COMMIT=840acc992e32eb277ff0b87a64a1049c68bde672
-MIMOID_SHA=2f4bbdac6d0ced64e27c9890bbc9a2b9028b1c0f26ab146e037025fbdb9897c4
+EMET_COMMIT=570fe75c07ea396715f58370844c68993072f413
+EMET_SHA=789353f64dbcc0027009166a92dbabc6b7bb3dba9c753862f880d58ce3c898b8
+MIMOID_COMMIT=bd58e5299905920d31942425c2497320c3ed3622
+MIMOID_SHA=a4c0d1639239b5f04c606cafb35a740435b3d5c6068d22585a26cfd63621e104
 RUST_VERSION=1.100.0
 
 native_target() {
   case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) echo aarch64-apple-darwin ;;
+    MINGW*-x86_64|MSYS*-x86_64) echo x86_64-pc-windows-gnu ;;
     Linux-x86_64|Linux-aarch64)
       if [ -f /etc/alpine-release ] || { ldd --version 2>&1 || true; } | grep -q musl; then
         echo "$(uname -m)-unknown-linux-musl"
@@ -53,7 +54,7 @@ esac
 
 case "$TARGET" in
   aarch64-apple-darwin|x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu|\
-  x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|wasm32-wasip1) ;;
+  x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|x86_64-pc-windows-gnu|wasm32-wasip1) ;;
   *) echo "fetch-emet: unsupported target $TARGET" >&2; exit 1 ;;
 esac
 

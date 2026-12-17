@@ -10,8 +10,19 @@ module Golem.Emet.Embed
     EmbedError (..),
     EmbedArg (..),
     EmbedValue (..),
+    EmbedExportKind (..),
+    EmbedAnnotationArg (..),
+    EmbedAnnotation (..),
+    EmbedTypeStruct (..),
+    EmbedParam (..),
+    EmbedExport (..),
+    ResolvedExport (..),
     loadEntry,
+    entryExports,
+    resolveExportKind,
+    resolveCallArgs,
     callEntry,
+    callEntryNamed,
     appendPrelude,
     relocateDiagnostic,
     closeEntry,
@@ -144,8 +155,63 @@ data EmbedEntry = EmbedEntry
   { eeEngine :: !(Ptr EmetEngine),
     eeProgram :: !(Ptr EmetProgram),
     eeEffectCb :: !(FunPtr HostEffectCallback),
-    eeModuleCb :: !(FunPtr HostModuleCallback)
+    eeModuleCb :: !(FunPtr HostModuleCallback),
+    eeExports :: ![EmbedExport]
   }
+
+data EmbedExportKind
+  = ExportInline
+  | ExportBlock
+  | ExportFilter
+  deriving stock (Eq, Ord, Show)
+
+data EmbedAnnotationArg = EmbedAnnotationArg
+  { eaaKey :: !(Maybe Text),
+    eaaValue :: !Term
+  }
+  deriving stock (Eq, Show)
+
+data EmbedAnnotation = EmbedAnnotation
+  { eaName :: !Text,
+    eaArgs :: ![EmbedAnnotationArg]
+  }
+  deriving stock (Eq, Show)
+
+data EmbedTypeStruct
+  = TyUnit
+  | TyCon !Text ![EmbedTypeStruct]
+  | TyQualCon ![Text] !Text ![EmbedTypeStruct]
+  | TyList !EmbedTypeStruct
+  | TyTuple ![EmbedTypeStruct]
+  | TyOther !Text
+  deriving stock (Eq, Show)
+
+data EmbedParam = EmbedParam
+  { epName :: !(Maybe Text),
+    epType :: !EmbedTypeStruct,
+    epDefault :: !(Maybe EmbedArg)
+  }
+  deriving stock (Eq, Show)
+
+data EmbedExport = EmbedExport
+  { exName :: !Text,
+    exSignature :: !Text,
+    exArity :: !Int,
+    exVisibility :: !Text,
+    exAnnotations :: ![EmbedAnnotation],
+    exParams :: ![EmbedTypeStruct],
+    exReturnType :: !EmbedTypeStruct,
+    exDeclarationLine :: !Int
+  }
+  deriving stock (Eq, Show)
+
+data ResolvedExport = ResolvedExport
+  { reSourceName :: !Text,
+    rePublicName :: !Text,
+    reKind :: !EmbedExportKind,
+    reExport :: !EmbedExport
+  }
+  deriving stock (Eq, Show)
 
 data EmbedDiagnostic = EmbedDiagnostic
   { edCode :: !Text,
@@ -275,8 +341,9 @@ loadEntry entryPath closureSources = do
                     Just orig -> relocateDiagnostic orig d
                     Nothing -> d
               pure (Left (EmbedLoadFailed (map relocate (extractDiagnostics diagBytes))))
-            else
-              pure (Right (EmbedEntry engine prog effCb modCb))
+            else do
+              exports <- queryEntryExports engine (T.pack entryPath) allFiles
+              pure (Right (EmbedEntry engine prog effCb modCb exports))
 
 prepareUserFile :: Ptr EmetEngine -> (FilePath, Text) -> IO (Text, Text)
 prepareUserFile engine (path, src) = do
@@ -294,6 +361,290 @@ prepareUserFile engine (path, src) = do
           then extractImportModules respBytes
           else []
   pure (pathT, appendPrelude src imports)
+
+-- | Return the public exports reported by @tett23/emet@ for the loaded entry module.
+entryExports :: EmbedEntry -> [EmbedExport]
+entryExports = eeExports
+
+-- | Resolve the Golem export kind and public name from annotations or return type (root ADR 0730 I1).
+resolveExportKind :: EmbedExport -> Either EmbedError (Maybe ResolvedExport)
+resolveExportKind ex = do
+  let kindAnns = filter (\a -> eaName a `elem` ["inline", "block", "filter"]) (exAnnotations ex)
+  case kindAnns of
+    [] ->
+      pure $
+        case inferKindFromReturnType (exReturnType ex) of
+          Nothing -> Nothing
+          Just k -> Just (ResolvedExport (exName ex) (exName ex) k ex)
+    [ann] -> do
+      k <- case eaName ann of
+        "inline" -> Right ExportInline
+        "block" -> Right ExportBlock
+        "filter" -> Right ExportFilter
+        other -> Left (boundaryError "G03401" ("unknown export annotation: @" <> other) (exDeclarationLine ex))
+      pubName <- case eaArgs ann of
+        [] -> Right (exName ex)
+        [EmbedAnnotationArg Nothing (TString alias)]
+          | not (T.null alias) -> Right alias
+        _ ->
+          Left
+            ( boundaryError
+                "G03401"
+                ("invalid @" <> eaName ann <> " annotation argument on " <> exName ex)
+                (exDeclarationLine ex)
+            )
+      pure (Just (ResolvedExport (exName ex) pubName k ex))
+    _ ->
+      Left
+        ( boundaryError
+            "G03401"
+            ("conflicting export kind annotations on " <> exName ex)
+            (exDeclarationLine ex)
+        )
+
+inferKindFromReturnType :: EmbedTypeStruct -> Maybe EmbedExportKind
+inferKindFromReturnType ts
+  | isInlineStruct ts = Just ExportInline
+  | isBlockStruct ts = Just ExportBlock
+  | otherwise = Nothing
+  where
+    isInlineStruct (TyCon "Inline" []) = True
+    isInlineStruct (TyCon "Inlines" []) = True
+    isInlineStruct (TyQualCon ["golem", "types"] "Inline" []) = True
+    isInlineStruct (TyQualCon ["golem", "types"] "Inlines" []) = True
+    isInlineStruct (TyList inner) = isInlineElement inner
+    isInlineStruct (TyCon "List" [inner]) = isInlineElement inner
+    isInlineStruct _ = False
+
+    isInlineElement (TyCon "Inline" []) = True
+    isInlineElement (TyQualCon ["golem", "types"] "Inline" []) = True
+    isInlineElement _ = False
+
+    isBlockStruct (TyCon "Block" []) = True
+    isBlockStruct (TyCon "Blocks" []) = True
+    isBlockStruct (TyQualCon ["golem", "types"] "Block" []) = True
+    isBlockStruct (TyQualCon ["golem", "types"] "Blocks" []) = True
+    isBlockStruct (TyList inner) = isBlockElement inner
+    isBlockStruct (TyCon "List" [inner]) = isBlockElement inner
+    isBlockStruct _ = False
+
+    isBlockElement (TyCon "Block" []) = True
+    isBlockElement (TyQualCon ["golem", "types"] "Block" []) = True
+    isBlockElement _ = False
+
+-- | Resolve positional, named, and default arguments for an export into a positional 'EmbedArg' list (root ADR 0730 I2).
+resolveCallArgs :: EmbedExport -> [EmbedArg] -> [(Text, EmbedArg)] -> Either EmbedError [EmbedArg]
+resolveCallArgs ex posArgs namedArgs = do
+  params <- extractParams ex
+  let arity = exArity ex
+  if length posArgs > arity
+    then
+      Left
+        ( boundaryError
+            "G03402"
+            ("too many positional arguments for " <> exName ex <> ": expected at most " <> T.pack (show arity))
+            (exDeclarationLine ex)
+        )
+    else do
+      let initialSlots :: Map Int EmbedArg
+          initialSlots = Map.fromList (zip [0 ..] posArgs)
+          namedLookup :: Map Text Int
+          namedLookup =
+            Map.fromList [(n, idx) | (idx, p) <- zip [0 ..] params, Just n <- [epName p]]
+      filledSlots <- foldM (insertNamed namedLookup) initialSlots namedArgs
+      mapM (finalizeSlot filledSlots) (zip [0 ..] params)
+  where
+    foldM _ acc [] = Right acc
+    foldM f acc (x : xs) = case f acc x of
+      Left err -> Left err
+      Right acc' -> foldM f acc' xs
+
+    insertNamed namedLookup slots (name, val) = case Map.lookup name namedLookup of
+      Nothing ->
+        Left
+          ( boundaryError
+              "G03402"
+              ("unknown named argument `" <> name <> "` for " <> exName ex)
+              (exDeclarationLine ex)
+          )
+      Just idx
+        | Map.member idx slots ->
+            Left
+              ( boundaryError
+                  "G03402"
+                  ("duplicate argument `" <> name <> "` for " <> exName ex)
+                  (exDeclarationLine ex)
+              )
+        | otherwise -> Right (Map.insert idx val slots)
+
+    finalizeSlot slots (idx, p) = case Map.lookup idx slots of
+      Just val -> Right val
+      Nothing -> case epDefault p of
+        Just defVal -> Right defVal
+        Nothing ->
+          let label = fromMaybe ("#" <> T.pack (show (idx + 1))) (epName p)
+           in Left
+                ( boundaryError
+                    "G03402"
+                    ("missing required argument `" <> label <> "` for " <> exName ex)
+                    (exDeclarationLine ex)
+                )
+
+extractParams :: EmbedExport -> Either EmbedError [EmbedParam]
+extractParams ex = do
+  explicitNames <- parseParamNames (exAnnotations ex)
+  defaults <- parseDefaults (exAnnotations ex)
+  let arity = exArity ex
+      paramTypes = take arity (exParams ex <> repeat (TyOther "unknown"))
+      inferredNames =
+        if not (null explicitNames)
+          then map Just explicitNames <> repeat Nothing
+          else
+            if length defaults == arity
+              then map (Just . fst) defaults
+              else
+                let unnamedCount = max 0 (arity - length defaults)
+                 in replicate unnamedCount Nothing <> map (Just . fst) defaults
+      defaultMap = Map.fromList defaults
+      mkParam pName pTy =
+        EmbedParam
+          { epName = pName,
+            epType = pTy,
+            epDefault = pName >>= (`Map.lookup` defaultMap)
+          }
+  pure (zipWith mkParam (take arity inferredNames) paramTypes)
+  where
+    parseParamNames anns = case filter (\a -> eaName a == "params") anns of
+      [] -> Right []
+      [ann] -> mapM parseParamName (eaArgs ann)
+      _ -> Left (boundaryError "G03401" ("duplicate @params annotation on " <> exName ex) (exDeclarationLine ex))
+
+    parseParamName (EmbedAnnotationArg Nothing (TString s)) | not (T.null s) = Right s
+    parseParamName _ = Left (boundaryError "G03401" ("invalid @params annotation on " <> exName ex) (exDeclarationLine ex))
+
+    parseDefaults anns =
+      fmap concat $
+        mapM parseDefaultAnn (filter (\a -> eaName a `elem` ["defaults", "default"]) anns)
+
+    parseDefaultAnn ann = mapM parseDefaultArg (eaArgs ann)
+
+    parseDefaultArg (EmbedAnnotationArg (Just k) valTerm) = do
+      arg <- termToEmbedArg valTerm
+      pure (k, arg)
+    parseDefaultArg _ =
+      Left (boundaryError "G03401" ("invalid @default annotation on " <> exName ex <> ": expected key = value") (exDeclarationLine ex))
+
+    termToEmbedArg :: Term -> Either EmbedError EmbedArg
+    termToEmbedArg TNull = Right ArgUnit
+    termToEmbedArg (TBool b) = Right (ArgBool b)
+    termToEmbedArg (TString s) = Right (ArgString s)
+    termToEmbedArg (TInt i) = Right (ArgInt (fromIntegral i))
+    termToEmbedArg (TInteger i) = Right (ArgInt i)
+    termToEmbedArg (TList xs) = ArgList <$> mapM termToEmbedArg xs
+    termToEmbedArg (TMap [(TString "$int", TString s)]) = case readMaybe (T.unpack s) of
+      Just i -> Right (ArgInt i)
+      Nothing -> Left (boundaryError "G03401" ("invalid @default integer: " <> s) (exDeclarationLine ex))
+    termToEmbedArg other =
+      Left (boundaryError "G03401" ("unsupported @default value: " <> T.pack (show other)) (exDeclarationLine ex))
+
+boundaryError :: Text -> Text -> Int -> EmbedError
+boundaryError code msg line =
+  EmbedCallFailed msg [EmbedDiagnostic code "Error" msg "" line 1]
+
+-- | Call an exported function using positional and named arguments with default resolution.
+callEntryNamed :: EmbedEntry -> Text -> [EmbedArg] -> [(Text, EmbedArg)] -> IO (Either EmbedError EmbedValue)
+callEntryNamed entry fnName posArgs namedArgs = do
+  let findMatching [] = Right Nothing
+      findMatching (ex : rest)
+        | exName ex == fnName = Right (Just ex)
+        | otherwise = case resolveExportKind ex of
+            Left err -> Left err
+            Right (Just res) | rePublicName res == fnName -> Right (Just ex)
+            Right _ -> findMatching rest
+  case findMatching (eeExports entry) of
+    Left err -> pure (Left err)
+    Right Nothing ->
+      pure (Left (boundaryError "G03402" ("unknown export: " <> fnName) 1))
+    Right (Just ex) -> case resolveCallArgs ex posArgs namedArgs of
+      Left err -> pure (Left err)
+      Right resolvedArgs -> callEntry entry (exName ex) resolvedArgs
+
+queryEntryExports :: Ptr EmetEngine -> Text -> Map Text Text -> IO [EmbedExport]
+queryEntryExports engine entryKey allFiles = do
+  let reqTerm =
+        TMap
+          [ (TString "kind", TString "exports"),
+            (TString "file", TString entryKey),
+            (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
+          ]
+  (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+    callOutBytes (c_ideQueryCbor engine ptr len)
+  if rc /= 0
+    then pure []
+    else pure (parseExportsResponse respBytes)
+
+parseExportsResponse :: ByteString -> [EmbedExport]
+parseExportsResponse bs = case decodeTermFromBytes bs of
+  Right rootTerm
+    | Just res <- lookupField "result" rootTerm,
+      Just (TList items) <- lookupField "exports" res ->
+        mapMaybe parseExport items
+  _ -> []
+  where
+    parseExport item = do
+      name <- lookupString "name" item
+      let sig = fromMaybe "" (lookupString "signature" item)
+          arity = fromMaybe 0 (lookupInt "arity" item)
+          vis = fromMaybe "pub" (lookupString "visibility" item)
+          anns = case lookupField "annotations" item of
+            Just (TList xs) -> mapMaybe parseAnn xs
+            _ -> []
+          params = case lookupField "params" item of
+            Just (TList xs) -> map parseTypeStruct xs
+            _ -> []
+          retTy = maybe (TyOther "unknown") parseTypeStruct (lookupField "return_type" item)
+          declLine = fromMaybe 1 (lookupInt "declaration_line" item)
+      pure (EmbedExport name sig arity vis anns params retTy declLine)
+
+    parseAnn item = do
+      name <- lookupString "name" item
+      let args = case lookupField "args" item of
+            Just (TList xs) -> mapMaybe parseAnnArg xs
+            _ -> []
+      pure (EmbedAnnotation name args)
+
+    parseAnnArg item = do
+      let key = lookupString "key" item
+      val <- lookupField "value" item
+      pure (EmbedAnnotationArg key val)
+
+    parseTypeStruct term = case lookupString "kind" term of
+      Just "unit" -> TyUnit
+      Just "con" ->
+        let name = fromMaybe "" (lookupString "name" term)
+            args = case lookupField "args" term of
+              Just (TList xs) -> map parseTypeStruct xs
+              _ -> []
+         in TyCon name args
+      Just "qual_con" ->
+        let modPath = case lookupField "module" term of
+              Just (TList xs) -> [s | TString s <- xs]
+              _ -> []
+            name = fromMaybe "" (lookupString "name" term)
+            args = case lookupField "args" term of
+              Just (TList xs) -> map parseTypeStruct xs
+              _ -> []
+         in TyQualCon modPath name args
+      Just "list" ->
+        let elemTy = maybe (TyOther "unknown") parseTypeStruct (lookupField "elem" term)
+         in TyList elemTy
+      Just "tuple" ->
+        let elems = case lookupField "elems" term of
+              Just (TList xs) -> map parseTypeStruct xs
+              _ -> []
+         in TyTuple elems
+      Just other -> TyOther other
+      Nothing -> TyOther "unknown"
 
 -- | Call an exported function in the loaded entry module.
 callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)

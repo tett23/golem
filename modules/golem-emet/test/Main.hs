@@ -1,5 +1,3 @@
-{-# LANGUAGE CPP #-}
-
 module Main (main) where
 
 import AliasCycleSpec (aliasCycleTests)
@@ -8,10 +6,8 @@ import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text (Text)
 import DiagnosticSplitSpec (diagnosticSplitTests)
-#if !defined(mingw32_HOST_OS)
 import EmbedSpec (embedTests)
 import RecipesSpec (recipesTests)
-#endif
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)
@@ -61,11 +57,7 @@ main =
       (watchTests 300 (localOption (NumThreads 1) (testGroup "golem-emet" (platformEmbedTests <> [tests]))))
 
 platformEmbedTests :: [TestTree]
-#if !defined(mingw32_HOST_OS)
 platformEmbedTests = [embedTests, recipesTests]
-#else
-platformEmbedTests = []
-#endif
 
 tests :: TestTree
 tests =
