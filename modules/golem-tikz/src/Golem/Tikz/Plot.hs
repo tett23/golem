@@ -302,7 +302,7 @@ axisSource fs sizeOf o body = do
           c : more -> go' (c : acc) more depth
     statementOf ax (plots, legend, others) s
       | Just _ <- T.stripPrefix "\\addplot3" s =
-          Left "G08820: 三次元プロットは範囲外です"
+          Left ("G08820" <> ": 三次元プロットは範囲外です")
       | Just rest <- T.stripPrefix "\\addplot" s = do
           pl <- addplot ax (length plots) rest
           pure (pl : plots, legend, others)
@@ -343,7 +343,7 @@ axisSource fs sizeOf o body = do
               v <- numOf s
               let k = round v :: Int
               if fromIntegral k /= v || k < 2 || k > 65535
-                then Left ("G08821: samples は 2 以上 65535 以下の整数で指定します: " <> s)
+                then Left ("G08821" <> ": samples は 2 以上 65535 以下の整数で指定します: " <> s)
                 else pure k
             [] -> pure (axSamples ax)
           jump = axJump ax || any (\(k, v) -> k == "unbounded coords" && v == Just "jump") style0
@@ -393,7 +393,7 @@ axisSource fs sizeOf o body = do
           (list, _) <- braced (T.stripStart r)
           coordsIn list
       | Just _ <- T.stripPrefix "table" t =
-          Left "G08819: 外部データの読み込みは範囲外です"
+          Left ("G08819" <> ": 外部データの読み込みは範囲外です")
       | Just ('{', _) <- T.uncons t = do
           (e, _) <- braced t
           traverse (\x -> (x,) <$> evalOr (Map.fromList [(var, x)]) e) xs

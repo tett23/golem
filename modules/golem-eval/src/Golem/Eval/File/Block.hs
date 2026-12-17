@@ -718,10 +718,10 @@ evalBlockRaw ctx (A.Located sp b) = case b of
             safeRows = if null irRows then [MathRow sp src [MathSeq []] False Nothing Nothing] else irRows
         pure [block sp (MathBlock (MathBlockBody src envName safeRows))]
     | ctxMathEnabled ctx,
-      lang == Just "tikz" -> do
-        let tikzLines = [LocatedText lsp t | A.Located lsp t <- ls]
-            defaultPlacement = noPlacement
-        pure [block sp (FigureBlock (Figure (FigureTikz tikzLines Nothing) Nothing "" Nothing Nothing [] Nothing False False Nothing defaultPlacement))]
+      lang == Just "tikz" ->
+        prepareArgs args0 >>= \case
+          Nothing -> pure []
+          Just args -> tikzFigureBlock ctx sp args ls
     | otherwise ->
         prepareArgs args0 >>= \case
           Nothing -> pure []
@@ -2227,6 +2227,11 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
       | otherwise -> do
           is <- evalInlines ctx False (captionInlines args)
           pure (label, TableBlock t {tableCaption = Just is})
+    ("caption", FigureBlock f)
+      | null args -> err "G02170" sp "@caption には本文を書きます" >> pure (label, body)
+      | otherwise -> do
+          is <- evalInlines ctx False (captionInlines args)
+          pure (label, FigureBlock f {figCaption = [Block sp Nothing Nothing (Paragraph Nothing is)]})
     _ -> err "G02013" sp ("@" <> name <> " はこのブロックには付けられません") >> pure (label, body)
     where
       withNumber f = do
@@ -3413,3 +3418,61 @@ figure ctx sp args body =
     joinParagraph = \case
       A.Located psp (A.Paragraph is) -> A.Located psp (A.Paragraph (joinSoftBreaks is))
       other -> other
+
+tikzFigureBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located Text] -> M [Block]
+tikzFigureBlock ctx sp args ls = do
+  (placementErrs, placement) <- figurePlacementArgs ctx sp args
+  let tikzLines = [LocatedText lsp t | A.Located lsp t <- ls]
+      named k = fmap argText <$> keywordAt k args
+      look k = A.locValue <$> named k
+      allowed =
+        [ "options",
+          "alt",
+          "caption",
+          "width",
+          "wrap",
+          "rotate",
+          "outline",
+          "caption-position",
+          "caption-align",
+          "caption-gap",
+          "align",
+          "space-before",
+          "space-after",
+          "split",
+          "spread",
+          "extent",
+          "halftone"
+        ]
+      keyErrs =
+        concatMap
+          ( \(A.Located asp a) -> case a of
+              A.Keyword (A.Located _ k) _
+                | k == "page" -> [diagnostic "G02171" Error asp "TikZ の図版には page を指定できません"]
+                | k == "web" -> [diagnostic "G02073" Error asp "TikZ の図版には web を指定できません"]
+                | k `elem` allowed -> []
+                | otherwise -> [diagnostic "G02069" Error asp ("tikz ブロックに書けないキーです: " <> k)]
+              _ -> [diagnostic "G02069" Error asp "tikz ブロックの開始の行には、言語の名前とキーワード引数だけを書けます"]
+          )
+          args
+      wrap = look "wrap" >>= figureWrap
+      rotate = look "rotate" == Just "true"
+      outline = knownFigureOutline (ctxStyle ctx) wrap (look "outline")
+      indErrs = figureIndependentErrors (ctxStyle ctx) sp Nothing (\k -> if k == "web" then Nothing else named k) (isNothing . named)
+      wrErrs = figureWrapRotateErrors sp look
+      allErrs = placementErrs <> keyErrs <> wrErrs <> indErrs
+      mOpts = case keywordAt "options" args of
+        Just (A.Located asp v) -> Just (LocatedText asp (argText v))
+        Nothing -> Nothing
+      caption = case keywordAt "caption" args of
+        Just (A.Located csp v) -> [Block csp Nothing Nothing (Paragraph Nothing [Text csp (argText v)])]
+        Nothing -> []
+  mapM_ report allErrs
+  pure
+    [ block sp (FigureBlock (Figure (FigureTikz tikzLines mOpts) Nothing alt wrap (look "width") caption Nothing rotate False outline placement))
+    | null placementErrs,
+      null keyErrs,
+      null wrErrs,
+      not (any fatalFigureDiagnostic indErrs),
+      Just alt <- [look "alt"]
+    ]

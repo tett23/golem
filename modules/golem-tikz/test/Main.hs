@@ -1,5 +1,6 @@
 module Main (main) where
 
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (LocatedText (..))
@@ -15,7 +16,8 @@ env =
   TikzEnv
     { teColor = const Nothing,
       teNode = \t -> NodeBox (fromIntegral (T.length t) * 5) 7 2,
-      teFontSize = 10
+      teFontSize = 10,
+      teStyles = Map.empty
     }
 
 loc :: Text -> [LocatedText]

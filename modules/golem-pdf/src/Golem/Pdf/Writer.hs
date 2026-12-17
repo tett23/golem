@@ -225,6 +225,8 @@ data Mark
     in the PDF for the screen (root ADR 0431)
     -}
     SetRgbColor !Int !Int !Int
+  | -- | constant alpha (ca and CA) in [0, 1]; values below 1 emit a page-local ExtGState (root ADR 0642)
+    SetOpacity !Rational
   | -- | a glyph run slanted or emboldened (golem-driver ADR 0004)
     StyledGlyphRun !RunStyle !FontRef !Sp ![(GlyphId, Sp, Sp)]
   | {- | font, size, the width of the outline stroke of synthetic bold (0 for
@@ -642,6 +644,9 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
       SetRgbColor r g b ->
         let vs = mconcat [ratio (Color.sampleRatio v 255) <> sp | v <- [r, g, b]]
          in "/GolemSRGB cs " <> vs <> "sc /GolemSRGB CS " <> vs <> "SC" <> nl
+      SetOpacity a
+        | a < 1 -> "/" <> B.byteString (TE.encodeUtf8 (opacityName a)) <> " gs" <> nl
+        | otherwise -> mempty
       StyledGlyphRun (RunStyle scale rotated slant stroke) f size gs ->
         let matrix
               | rotated = "0 -1 1 " <> ratio (negate slant) <> sp
@@ -1060,8 +1065,8 @@ documentObjectsForVersion version people strategy imageDigests input =
       -- the structure tree after the objects of the pages, before the information dictionary (docs/adr ADR 0183)
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
-      pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
-      streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades) <- pagesWithShadings]
+      pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p)), opacityStates (concatMap markOpacities (pageMarks p))) | p <- pages]
+      streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades, _) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
@@ -1082,12 +1087,13 @@ documentObjectsForVersion version people strategy imageDigests input =
              | not (null imageOrder && null formOrder)
              ]
           <> [("ColorSpace", ODict spaces) | not (null spaces)]
-          <> [("ExtGState", ODict plateStates) | not (null plateStates)]
       spaces =
         [("Reg", registrationColorSpace) | any usesRegistration marks]
           <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb]
           <> fst plateColors
-      resources shades = ODict (commonResources <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) shades)
+      resources shades opStates =
+        let extStates = plateStates <> opStates
+         in ODict (commonResources <> [("ExtGState", ODict extStates) | not (null extStates)] <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) shades)
       -- the language of the book and its title shown by viewers, in every PDF (docs/adr ADR 0183)
       catalog =
         ODict
@@ -1111,7 +1117,7 @@ documentObjectsForVersion version people strategy imageDigests input =
                 ( [ ("Type", OName "Page"),
                     ("Parent", ORef 2),
                     ("MediaBox", rectObj (pageMediaBox p)),
-                    ("Resources", resources shades),
+                    ("Resources", resources shades opStates),
                     ("Contents", ORef (pageObj i + 1)),
                     ("StructParents", OInt (fromIntegral i))
                   ]
@@ -1121,7 +1127,7 @@ documentObjectsForVersion version people strategy imageDigests input =
                 `withAnnots` refs,
               OStream [("Filter", OName "FlateDecode")] stream
             ]
-          | (i, (p, shades), (refs, stream)) <- zip3 [0 ..] pagesWithShadings (zip annotRefs compressed)
+          | (i, (p, shades, opStates), (refs, stream)) <- zip3 [0 ..] pagesWithShadings (zip annotRefs compressed)
           ]
       -- the annotations of a page, in the order of the structure tree (/Tabs /S, docs/adr ADR 0183)
       withAnnots (ODict kvs) refs = ODict (kvs <> [("Annots", OArr refs) | not (null refs)] <> [("Tabs", OName "S") | not (null refs)])
@@ -1647,6 +1653,29 @@ spotSpaceName inks =
 overprintName :: Overprint -> Text
 overprintName (Overprint stroke fill mode) =
   "PlateOP" <> (if stroke then "1" else "0") <> (if fill then "1" else "0") <> tshow mode
+
+opacityName :: Rational -> Text
+opacityName a = "GsAlpha" <> tshow (round (a * 10000) :: Int)
+
+opacityStates :: [Rational] -> [(Text, Obj)]
+opacityStates alphas =
+  [ (opacityName a, ODict [("Type", OName "ExtGState"), ("ca", OReal (showRationalDigits 4 a)), ("CA", OReal (showRationalDigits 4 a))])
+  | a <- Set.toAscList (Set.fromList alphas)
+  ]
+
+markOpacities :: Mark -> [Rational]
+markOpacities = \case
+  SetOpacity a | a < 1 -> [a]
+  Saved ms -> concatMap markOpacities ms
+  Clipped _ ms -> concatMap markOpacities ms
+  ClippedPath _ ms -> concatMap markOpacities ms
+  ConcealableGlyphs _ _ ms -> concatMap markOpacities ms
+  ColourGlyphBox _ _ ms -> concatMap markOpacities ms
+  ActualText _ ms -> concatMap markOpacities ms
+  OutlineCluster _ _ _ ms -> concatMap markOpacities ms
+  Translated _ _ ms -> concatMap markOpacities ms
+  Turned _ _ ms -> concatMap markOpacities ms
+  _ -> []
 
 plateResources :: Int -> [Mark] -> (([(Text, Obj)], [Obj]), [(Text, Obj)])
 plateResources base marks = ((singleSpaces <> multiSpaces, map separation separations <> map calculator combinations), states)

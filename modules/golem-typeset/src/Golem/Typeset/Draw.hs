@@ -87,6 +87,7 @@ import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
+import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
@@ -108,6 +109,7 @@ import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathF
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
+import Golem.Typeset.Tikz (tikzFigureMarks)
 import Golem.Typeset.Timings (TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -921,6 +923,7 @@ data DrawEnv = DrawEnv
     deConcealment :: !Bool,
     -- | whether the PDF is for the screen: colour glyph images at 300 dpi, not 600 (root ADR 0596)
     deScreen :: !Bool,
+    deTikz :: Map Text TikzFigure,
     {- | whether the colour glyphs of emoji are flattened (color-glyphs =
     "flatten" of the PDF for print, root ADR 0644): each in its glyph box,
     and every glyph run with the box of its ink, so that the ground under
@@ -981,6 +984,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
             deFrameImageRefs = Map.fromList frameRasters,
             deConcealment = not (null hideSites) || flatten,
             deScreen = screen,
+            deTikz = plTikz layout,
             deFlatten = flatten
           }
       flatten = not screen && tgPdfColorGlyphs (manifestTargets (projectManifest (piProject inp))) == ColorGlyphsFlatten
@@ -1023,7 +1027,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per source digest and page (root ADR 0531)
-      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), not (T.null (pfSource pf)), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
+      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), not (T.null (pfSource pf)), Map.notMember (pfSource pf) (plTikz layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
       formIdentity k@(source, page) = maybe (Left k) (Right . (,page)) (Map.lookup source (plFigureDigests layout))
       formKeys = nubOrdOn (formIdentity . fst) formSources
       -- the images of the frames in the order of the pages (root ADR 0527)
@@ -2689,7 +2693,7 @@ linePosition env lid position sl
   where
     geom = deGeom env
 
-drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [DrawnFigure]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
+drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
 drawColumn env p =
   let n = poNumber p
       -- the columns of the page, or of the index (docs/adr ADR 0025)
@@ -2818,7 +2822,8 @@ drawColumn env p =
               imageR = imageRect geom paper area 0 pf
               captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
               onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec]}, ([], uses))
-           in (P.Moved (P.MoveTurn t pageTa) (figureMark env fid imageR pf : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions)
+              (figM, figU) = figureMarkWithUses env fid imageR pf
+           in (P.Moved (P.MoveTurn t pageTa) (figM : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions, figU)
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just t <- [pfTurn pf]
@@ -2850,7 +2855,9 @@ drawColumn env p =
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just pgf <- [pfPageFigure pf]
         ]
-      figMarks = [figureMark env fid r pf | (fid, r, pf) <- figures]
+      figResults = [figureMarkWithUses env fid r pf | (fid, r, pf) <- figures]
+      figMarks = map fst figResults
+      figUses = concatMap snd figResults <> concat [u | (_, _, _, u) <- turnedOut]
       -- one note's lines are in one line of the flow (golem-driver ADR 0018)
       noteLines = concat [[(nid, l) | l <- take cnt (drop from (Map.findWithDefault [] nid (deNoteBodies env)))] | (nid, from, cnt) <- poFootnotes p]
       -- the foot of the column, of its lines with @page-lines (docs/adr ADR 0030)
@@ -2908,8 +2915,8 @@ drawColumn env p =
                let (r, t) = noteRule env ta rule (poLines p - fromIntegral (length noteLines) * pgLinePitch geom)
                    sw = ruleSwatch env rule
              ]
-   in ( lineParts <> noteParts <> concat [cs | (_, _, cs) <- turnedOut] <> concat [cs | (_, _, cs) <- pageOut],
-        (figMarks <> [m | (m, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut] <> [i | (_, i, _) <- pageOut]),
+   in ( lineParts <> noteParts <> concat [cs | (_, _, cs, _) <- turnedOut] <> concat [cs | (_, _, cs) <- pageOut],
+        (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _) <- pageOut], figUses),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules])
@@ -3065,7 +3072,11 @@ drawPage env clip ps named bodyFrame = case ps of
         columnParts = concat [t | (t, _, _, _) <- columns]
         allParts = columnParts <> sidenoteParts <> masterParts <> frameParts
         afterFrames = columnParts <> sidenoteParts <> masterParts
-        images = concat [snd f | (_, f, _, _) <- columns]
+        images = concat [snd3 f | (_, f, _, _) <- columns]
+        figUsesAll = concat [thd3 f | (_, f, _, _) <- columns]
+        fst3 (a, _, _) = a
+        snd3 (_, b, _) = b
+        thd3 (_, _, c) = c
         rules = concat [snd r | (_, _, r, _) <- columns]
         backs = concat [fst b | (_, _, _, b) <- columns]
      in PageDrawn
@@ -3075,10 +3086,10 @@ drawPage env clip ps named bodyFrame = case ps of
                 <> concatMap frameContent frames
                 <> backs
                 <> concatMap (fst . snd) afterFrames
-                <> concat [fst f | (_, f, _, _) <- columns]
+                <> concat [fst3 f | (_, f, _, _) <- columns]
                 <> concat [fst r | (_, _, r, _) <- columns]
                 <> concatMap fst hiddenParts,
-            pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts,
+            pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts <> figUsesAll,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
             pdImages = images,
@@ -3467,6 +3478,26 @@ A part of a split figure draws the whole image cut to its rectangle, the
 image of its first part; a part after the first is an artifact (root ADR
 0509).
 -}
+figureMarkWithUses :: DrawEnv -> Int -> Rect -> PlacedFigure -> (P.Content, [GlyphUse])
+figureMarkWithUses env fid r pf
+  | Just tf <- Map.lookup (pfSource pf) (deTikz env) =
+      let leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
+          look = masterLook (piStyle (deInput env)) (pgFontSize (deGeom env)) Nothing
+          toRun (fref, gid, txt, box) = (fref, gid, txt, ClusterWhole, RegularGlyph, box)
+          toUses ms raw = inLeaf (Just leaf) (snd (usesOf (SourceGrid, V.PartBase, pfSpan pf, Nothing) look (ms, map toRun raw)))
+          (marks, rawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) r tf
+       in case pfPart pf of
+            Nothing -> (P.Tagged leaf marks, toUses marks rawUses)
+            Just fp ->
+              let Rect x y w h = r
+                  full
+                    | pgVertical (deGeom env) = Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
+                    | otherwise = Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
+                  (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) full tf
+                  cMarks = [P.Clipped r fMarks]
+               in if fprIndex fp == 0 then (P.Tagged leaf cMarks, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
+  | otherwise = (figureMark env fid r pf, [])
+
 figureMark :: DrawEnv -> Int -> Rect -> PlacedFigure -> P.Content
 figureMark _ _ r pf | T.null (pfSource pf) = P.Tagged (P.LeafId (figureSite (pfUnit pf) <> [0])) [hideRule r]
 figureMark env fid r pf = case pfPart pf of

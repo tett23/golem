@@ -606,7 +606,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
       OrderedList items -> any (any blockHas . itemBlocks) items
       DefList gs -> or [any (any inlineHas) (dgTerms g) || any (any blockHas) (dgDefs g) | g <- gs]
       TableBlock t -> any (any inlineHas) (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
-      FigureBlock fig -> any blockHas (figCaption fig)
+      FigureBlock fig -> any blockHas (figCaption fig) || figureTikzHasMath (figSource fig)
       FrameBlock _ held -> any blockHas held
       QuoteBlock held -> any blockHas held
       TheoremBlock _ _ is -> any inlineHas is
@@ -1153,3 +1153,19 @@ pdfFileName bookId =
 -- | The centre of the em box of the Japanese characters of a look above the baseline, in em (golem-driver ADR 0033).
 emBoxCentralOf :: LoadedFonts -> Look -> Rational
 emBoxCentralOf fonts look = lfEmBoxCentral fonts (maybe 0 shFace (listToMaybe (lfShape fonts (Shaping (lkFace look) False [] False) "漢")))
+
+figureTikzHasMath :: FigureSource -> Bool
+figureTikzHasMath = \case
+  FigureFile _ -> False
+  FigureTikz body _ ->
+    let src = T.intercalate "\n" (map locText body)
+     in T.isInfixOf "\\begin{tikzcd}" src || hasInlineDollar src
+  where
+    hasInlineDollar t = case T.breakOn "$" t of
+      (before, rest)
+        | T.null rest -> False
+        | T.isSuffixOf "(" (T.dropWhileEnd (== ' ') before) -> hasInlineDollar (T.drop 1 rest)
+        | otherwise ->
+            let after = T.drop 1 rest
+             in case T.breakOn "$" after of
+                  (_, r2) -> not (T.null r2)
