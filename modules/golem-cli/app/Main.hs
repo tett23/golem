@@ -376,7 +376,7 @@ aozoraOptions =
 
 markdownOptions :: Parser Command
 markdownOptions =
-  (ImportManuscript . Markdown)
+  ImportManuscript . Markdown
     <$> option (choice "方言" [("gfm", Gfm), ("zenn", Zenn)]) (long "dialect" <> value Gfm <> metavar "gfm|zenn" <> help "Markdown の方言（既定は gfm）")
     <*> strArgument (metavar "INPUT" <> help "UTF-8 の原稿（- は標準入力）")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しい .gm ファイル（- は標準出力）")
