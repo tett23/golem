@@ -58,8 +58,6 @@ library
   extra-libraries:  emet
   if os(linux)
     extra-libraries: dl m pthread
-  if os(windows)
-    extra-libraries: ws2_32 userenv bcrypt ntdll advapi32
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13

@@ -76,7 +76,8 @@ write_cabal_local() {
   done
 }
 if [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
-   [ -s "$DEST/include/emet.h" ] && [ -s "$DEST/lib/libemet.a" ] &&
+   [ -s "$DEST/include/emet.h" ] &&
+   { [ -s "$DEST/lib/libemet.a" ] || [ -s "$DEST/lib/libemet.dll.a" ]; } &&
    [ -s "$DEST/LICENSE" ] && [ -s "$DEST/mimoid-LICENSE" ]; then
   write_cabal_local
   exit 0
@@ -87,7 +88,7 @@ fi
 privatize_rust_personality() {
   archive=$1
   case "$TARGET" in
-    wasm32-wasip1) return 0 ;;
+    wasm32-wasip1|x86_64-pc-windows-gnu) return 0 ;;
     *-apple-darwin) prefix=_ ;;
     *) prefix='' ;;
   esac
@@ -190,11 +191,28 @@ EOF_CONFIG
   cd "$SRC"
   # Let the native Golem executable select the final C runtime on musl.
   case "$TARGET" in *-musl) export RUSTFLAGS='-C target-feature=-crt-static' ;; esac
+  case "$TARGET" in
+    x86_64-pc-windows-gnu) CRATE_TYPE=cdylib ;;
+    *) CRATE_TYPE=staticlib ;;
+  esac
   cargo +"$RUST_VERSION" rustc --offline --locked --release --target-dir "$TMP/rust" \
-    --target "$TARGET" --lib --crate-type staticlib
+    --target "$TARGET" --lib --crate-type "$CRATE_TYPE"
 )
 cp "$SRC/include/emet.h" "$TMP/package/include/"
-cp "$TMP/rust/$TARGET/release/libemet.a" "$TMP/package/lib/"
+case "$TARGET" in
+  x86_64-pc-windows-gnu)
+    mkdir -p "$TMP/package/bin"
+    cp "$TMP/rust/$TARGET/release/emet.dll" "$TMP/package/bin/emet.dll"
+    if [ -f "$TMP/rust/$TARGET/release/libemet.dll.a" ]; then
+      cp "$TMP/rust/$TARGET/release/libemet.dll.a" "$TMP/package/lib/libemet.dll.a"
+    else
+      cp "$TMP/rust/$TARGET/release/emet.dll.a" "$TMP/package/lib/libemet.dll.a"
+    fi
+    ;;
+  *)
+    cp "$TMP/rust/$TARGET/release/libemet.a" "$TMP/package/lib/"
+    ;;
+esac
 cp "$SRC/LICENSE" "$TMP/package/LICENSE"
 cp "$MIMOID/LICENSE" "$TMP/package/mimoid-LICENSE"
 privatize_rust_personality "$TMP/package/lib/libemet.a"
