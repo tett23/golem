@@ -28,7 +28,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Markdown.Generated qualified as MdGen
-import Golem.Markdown.Import (convertMarkdown)
+import Golem.Markdown.Import (convertMarkdown, importMarkdown)
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
 import Golem.Markdown.Parse (parseMarkdownWith)
@@ -108,9 +108,8 @@ importManuscript dialect figureAlts fid bytes = case TE.decodeUtf8' bytes of
   Right text -> case dialect of
     Markdown Gfm ->
       let _ = MdGen.parse text
-          (out, ds) = convertMarkdown fid text
-          outBytes = TE.encodeUtf8 out
-       in (Just outBytes, [], ds)
+          (mOut, ds) = importMarkdown fid bytes
+       in (fmap TE.encodeUtf8 mOut, [], ds)
     Markdown Zenn ->
       let (blocks, extraDs) = parseZennBlocks fid figureAlts text
           (outBytes, ws) = writeGm bytes blocks
