@@ -122,7 +122,7 @@ fontApprovalTests =
                 (complete, confirmedPlan, written) <- either assertFailure pure $ J.eitherDecodeStrict' out >>= parseEither parseComplete
                 complete @?= ("build-complete" :: T.Text)
                 confirmedPlan @?= plan
-                filesUnder stage >>= (@?= sort written)
+                filesUnder stage >>= (@?= sort (map slashes written))
                 doesFileExist (stage </> "build/epub/book.epub") >>= (@?= True)
                 doesFileExist (stage </> "build/html/index.html") >>= (@?= True)
                 pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (stage </> "build/pdf")
