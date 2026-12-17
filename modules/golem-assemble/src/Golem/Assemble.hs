@@ -503,6 +503,7 @@ headingLevels = 6
 
 data NumSt = NumSt
   { nsCounters :: ![Integer], -- current numbers by level (1-based index)
+
     -- | active @nonumber heading level; deeper headings stay unnumbered until a heading of this level or shallower (root ADR 0648)
     nsUnnumberedScope :: !(Maybe Int),
     nsChapter :: !(Maybe Integer),
