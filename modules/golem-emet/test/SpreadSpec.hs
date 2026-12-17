@@ -5,7 +5,7 @@ the call before the value is read back, E04103 when it is over.
 The expanded size of a value is the smallest limit that 'withinSpread'
 takes it within; the tests find it so, and compute no size of their own.
 -}
-module SpreadSpec (spreadTests) where
+module SpreadSpec (spreadTests, lengthsFor, paragraph, paragraphBase, sharedList) where
 
 import Control.Exception (evaluate)
 import Control.Monad (void)

@@ -13,6 +13,7 @@ import Golem.Doc.IR qualified as D
 import Golem.Emet
 import Golem.Emet.Gm (bookFilterOf, filterFuel)
 import Golem.Syntax
+import SpreadSpec (lengthsFor, paragraph, paragraphBase, sharedList)
 import Support (codes, loadMany, stepsOf)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -158,5 +159,22 @@ bookTests =
             spanFile (diagSpan d) @?= FileId 100
             diagRelated d @?= [(site, "呼び出しの元")]
             assertBool (show (diagMessage d)) (("関数が返した値の延べの大きさが上限（" <> T.pack (show (filterFuel 0 :: Int64)) <> "）を超えました: f（main.emet:") `T.isPrefixOf` diagMessage d)
+          other -> assertFailure (show (either codesOf (const []) other)),
+      testCase "root ADR 0612 I2, I3, I9: a book filter of the expanded size of its limit passes, one more is E04103 at the value filter" $ do
+        base <- paragraphBase
+        let bytes = 10
+            limit = filterFuel bytes
+            -- the outer List of one chapter adds 1 to the spread of items
+            (n, m') = lengthsFor base 10000 (toInteger limit - 1)
+            source m'' = header <> sharedList paragraph "Block.Block" n 10000 m'' <> "pub book f :: List Blocks -> List Blocks\nf bs = [items]\n"
+            doc = D.Document (FileId 1) []
+        atLimit <- runBook (source m') bytes [doc]
+        either (Left . codesOf) (Right . map (length . D.docBlocks) . fst) atLimit @?= Right [fromInteger n + 1]
+        over <- runBook (source (m' + 1)) bytes [doc]
+        case over of
+          Left [d] -> do
+            diagCode d @?= DiagnosticCode "E04103"
+            spanFile (diagSpan d) @?= FileId 100
+            diagRelated d @?= [(site, "呼び出しの元")]
           other -> assertFailure (show (either codesOf (const []) other))
     ]
