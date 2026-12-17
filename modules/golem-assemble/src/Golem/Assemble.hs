@@ -57,7 +57,7 @@ import Data.Graph (SCC (..), stronglyConnComp)
 import Data.List (groupBy, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -503,6 +503,9 @@ headingLevels = 6
 
 data NumSt = NumSt
   { nsCounters :: ![Integer], -- current numbers by level (1-based index)
+
+    -- | active @nonumber heading level; deeper headings stay unnumbered until a heading of this level or shallower (root ADR 0648)
+    nsUnnumberedScope :: !(Maybe Int),
     nsChapter :: !(Maybe Integer),
     nsFigure :: !Integer,
     nsHeadings :: !(Map SrcSpan HeadingInfo),
@@ -523,16 +526,23 @@ data NumSt = NumSt
   }
 
 numberDocs :: AssembleConfig -> [Document] -> NumSt
-numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
+numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
   where
     doc (Document fid bs) = mapM_ (blk fid) bs
     blk fid (Block sp lbl lang b) = case b of
       Heading l a is -> do
         st <- get
         let cs = nsCounters st
+            scope = case nsUnnumberedScope st of
+              Just lu | l > lu -> Just lu
+              _ -> Nothing
+            unnumbered = haNoNumber a || (isJust scope && isNothing (haNumber a))
+            scope'
+              | haNoNumber a = Just (fromMaybe l scope)
+              | otherwise = scope
             (cs', nums)
               -- it takes no number at its level, and still resets the deeper levels (the specification of the headings)
-              | haNoNumber a = (take l cs <> replicate (headingLevels - l) 0, Nothing)
+              | unnumbered = (take l cs <> replicate (headingLevels - l) 0, Nothing)
               | otherwise =
                   let cur = cs !! (l - 1)
                       n = maybe (cur + 1) toInteger (haNumber a)
@@ -549,11 +559,13 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
             info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (headingAnchor lbl sp) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
-            redundant = [redundantNumber cfg sp n | not (haNoNumber a), Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
+            -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
+            redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
         put
           st
             { nsDiags = nsDiags st <> redundant <> unwritable,
               nsCounters = cs',
+              nsUnnumberedScope = scope',
               nsChapter = if l == 1 then chapter else nsChapter st,
               nsFigure = figureReset,
               nsListing = if l == 1 then 0 else nsListing st,
