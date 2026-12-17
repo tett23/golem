@@ -16,10 +16,17 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Markdown
+                    Golem.Markdown.Convert
                     Golem.Markdown.Entities
+                    Golem.Markdown.Generated
                     Golem.Markdown.Import
                     Golem.Markdown.Inline
+                    Golem.Markdown.LaTeX.Generated
+                    Golem.Markdown.LaTeX.Syntax
                     Golem.Markdown.Parse
+                    Golem.Markdown.Syntax
+                    Golem.Markdown.TikZ.Generated
+                    Golem.Markdown.TikZ.Syntax
                     Golem.Markdown.Tree
   build-depends:
     , base          >=4.20 && <4.21
@@ -32,6 +39,8 @@ library
     , golem-numerals
     , golem-syntax
     , golem-unicode
+    , mtl           >=2.3  && <2.4
+    , peg-runtime
     , text          >=2.0  && <2.2
   default-language: GHC2021
 

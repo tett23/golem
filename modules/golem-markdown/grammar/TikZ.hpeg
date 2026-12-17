@@ -1,0 +1,89 @@
+# Standalone TikZ figure grammar (root ADR 0666).
+%module Golem.Markdown.TikZ.Generated
+%language OverloadedStrings
+
+%{
+import qualified Data.Text as T
+import Golem.Markdown.TikZ.Syntax (TikzItem (..))
+}%
+
+File :: [TikzItem]
+File <- items:Item* !. { items }
+
+Item :: TikzItem
+Item <- SpaceOrComment { TikzSpace _span }
+      / TikzPictureEnv
+      / TikzCdEnv
+      / TikzAxisEnv
+      / UnknownEnv
+      / UnknownCommand
+      / RawChunk
+
+TikzPictureEnv :: TikzItem
+TikzPictureEnv <- "\\begin{tikzpicture}" opts:OptArg? body:$(EnvBody("tikzpicture")) "\\end{tikzpicture}"
+                  { TikzPicture _span opts body }
+                / "\\begin{tikzpicture}" .*
+                  { TikzRaw _span "tikzpicture 環境が閉じていません" }
+
+TikzCdEnv :: TikzItem
+TikzCdEnv <- raw:$("\\begin{tikzcd}" OptArg? EnvBody("tikzcd") "\\end{tikzcd}")
+             { TikzCd _span raw }
+           / "\\begin{tikzcd}" .*
+             { TikzRaw _span "tikzcd 環境が閉じていません" }
+
+TikzAxisEnv :: TikzItem
+TikzAxisEnv <- raw:$("\\begin{axis}" OptArg? EnvBody("axis") "\\end{axis}")
+               { TikzAxis _span raw }
+             / "\\begin{axis}" .*
+               { TikzRaw _span "axis 環境が閉じていません" }
+
+UnknownEnv :: TikzItem
+UnknownEnv <- "\\begin{" name:$([a-zA-Z*]+) "}" EnvBody(name) "\\end{" name2:$([a-zA-Z*]+) &{ name == name2 } "}"
+              { TikzRaw _span ("未対応の環境 " <> name <> " を原文のまま残しました") }
+            / "\\begin{" name:$([a-zA-Z*]+) "}" .*
+              { TikzRaw _span ("環境 " <> name <> " が閉じていません") }
+
+UnknownCommand :: TikzItem
+UnknownCommand <- "\\" [a-zA-Z]+ CmdArgs
+                  { TikzRaw _span "未対応の命令を原文のまま残しました" }
+                / "\\" ![a-zA-Z] .
+                  { TikzRaw _span "未対応の命令を原文のまま残しました" }
+
+CmdArgs :: ()
+CmdArgs <- (HSpace* (OptArgUnit / BraceArgUnit))* { () }
+
+OptArg :: T.Text
+OptArg <- HSpace* "[" inner:$(OptInner*) "]" { inner }
+
+OptArgUnit :: ()
+OptArgUnit <- "[" OptInner* "]" { () }
+
+OptInner :: ()
+OptInner <- BraceArgUnit / "\\" . { () } / ![\[\]] . { () }
+
+BraceArgUnit :: ()
+BraceArgUnit <- "{" BraceInner* "}" { () }
+
+BraceInner :: ()
+BraceInner <- BraceArgUnit / "\\" . { () } / ![{}] . { () }
+
+EnvBody(target :: T.Text) :: ()
+EnvBody <- (!(EnvEnd(target)) EnvPiece)* { () }
+
+EnvEnd(target :: T.Text) :: ()
+EnvEnd <- "\\end{" name:$([a-zA-Z*]+) "}" &{ name == target } { () }
+
+EnvPiece :: ()
+EnvPiece <- "\\begin{" name:$([a-zA-Z*]+) "}" EnvBody(name) "\\end{" name2:$([a-zA-Z*]+) &{ name == name2 } "}" { () }
+          / "\\" . { () }
+          / . { () }
+
+RawChunk :: TikzItem
+RawChunk <- (!SpaceOrComment !("\\begin{") !"\\" .)+
+            { TikzRaw _span "未対応の TikZ 記述を原文のまま残しました" }
+
+SpaceOrComment :: ()
+SpaceOrComment <- ([ \t\r\n]+ / "%" (![\r\n] .)* ("\r\n" / [\r\n] / !.))+ { () }
+
+HSpace :: ()
+HSpace <- [ \t] { () }

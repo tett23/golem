@@ -1,0 +1,278 @@
+# LaTeX manuscript grammar (root ADR 0666).
+%module Golem.Markdown.LaTeX.Generated
+%language OverloadedStrings
+
+%{
+import qualified Data.Text as T
+import qualified Peg.Runtime
+import Golem.Markdown.LaTeX.Syntax
+import Golem.Markdown.TikZ.Syntax (TikzItem (..))
+}%
+
+Document :: TexDocument
+Document <- pre:BeforeDocSpan "\\begin{document}" body:DocBody post:AfterDoc
+            { let preSpan = if Peg.Runtime.posOffset (Peg.Runtime.spanStart pre) == Peg.Runtime.posOffset (Peg.Runtime.spanEnd pre)
+                              then Nothing
+                              else Just pre
+              in TexWithDocument preSpan body post
+            }
+          / nodes:BodyNodes !.
+            { TexBodyOnly nodes }
+
+BeforeDocSpan :: Peg.Runtime.Span
+BeforeDocSpan <- (!"\\begin{document}" .)* { _span }
+
+DocBody :: [TexNode]
+DocBody <- DocBodyNode*
+
+DocBodyNode :: TexNode
+DocBodyNode <- !"\\end{document}" n:BodyNode { n }
+
+AfterDoc :: (Maybe Peg.Runtime.Span)
+AfterDoc <- "\\end{document}" rest:$(.*) !.
+            { if T.null rest then Nothing else Just _span }
+          / !. { Nothing }
+
+BodyNodes :: [TexNode]
+BodyNodes <- BodyNode*
+
+BodyNode :: TexNode
+BodyNode <- Comment
+          / BlankLine
+          / SectionCmd
+          / MathBlock
+          / InlineMath
+          / TikzEnv
+          / SupportedEnv
+          / UnsupportedEnv
+          / SupportedInlineCmd
+          / UnsupportedCmd
+          / PlainText
+
+Comment :: TexNode
+Comment <- "%" (![\r\n] .)* ("\r\n" / [\r\n] / !.) { TexComment _span }
+
+BlankLine :: TexNode
+BlankLine <- [ \t]* ("\r\n" / [\r\n]) ([ \t]* ("\r\n" / [\r\n]))+ { TexParagraphBreak _span }
+
+SectionCmd :: TexNode
+SectionCmd <- "\\section" "*"? "{" content:BraceNodes "}" { TexSection _span 1 content }
+            / "\\subsection" "*"? "{" content:BraceNodes "}" { TexSection _span 2 content }
+            / "\\subsubsection" "*"? "{" content:BraceNodes "}" { TexSection _span 3 content }
+
+BraceNodes :: [TexNode]
+BraceNodes <- BraceNode*
+
+BraceNode :: TexNode
+BraceNode <- !"}" n:InlineNode { n }
+
+InlineNode :: TexNode
+InlineNode <- Comment
+            / InlineMath
+            / SupportedInlineCmd
+            / UnsupportedCmd
+            / BraceGroupRaw
+            / InlinePlainText
+
+BraceGroupRaw :: TexNode
+BraceGroupRaw <- "{" BraceInner* "}" { TexRaw _span "未対応のグループを原文のまま残しました" }
+
+MathBlock :: TexNode
+MathBlock <- "$$" body:$(MathDollarBody) "$$" { TexDisplayMath _span "equation" body }
+           / "$$" .* { TexRaw _span "数式ブロックが閉じていません" }
+           / "\\[" body:$(MathBracketBody) "\\]" { TexDisplayMath _span "equation" body }
+           / "\\[" .* { TexRaw _span "数式ブロックが閉じていません" }
+           / "\\begin{" env:MathEnvName "}" body:$(EnvBody(env)) "\\end{" env2:MathEnvName &{ env == env2 } "}"
+             { TexDisplayMath _span env body }
+           / "\\begin{" env:MathEnvName "}" .*
+             { TexRaw _span ("数式環境 " <> env <> " が閉じていません") }
+
+MathEnvName :: T.Text
+MathEnvName <- $("align*" / "align" / "gather*" / "gather" / "equation*" / "equation" / "multline*" / "multline")
+
+MathDollarBody :: ()
+MathDollarBody <- (!"$$" ("\\" . / .))* { () }
+
+MathBracketBody :: ()
+MathBracketBody <- (!"\\]" ("\\" . / .))* { () }
+
+InlineMath :: TexNode
+InlineMath <- "$" body:$(SingleDollarBody) "$" { TexInlineMath _span body }
+            / "$" .* { TexRaw _span "インライン数式が閉じていません" }
+            / "\\(" body:$(ParenMathBody) "\\)" { TexInlineMath _span body }
+            / "\\(" .* { TexRaw _span "インライン数式が閉じていません" }
+
+SingleDollarBody :: ()
+SingleDollarBody <- (!"$" !"\n\n" !"\r\n\r\n" ("\\" . / .))* { () }
+
+ParenMathBody :: ()
+ParenMathBody <- (!"\\)" ("\\" . / .))* { () }
+
+TikzEnv :: TexNode
+TikzEnv <- "\\begin{tikzpicture}" opts:OptArg? body:$(EnvBody("tikzpicture")) "\\end{tikzpicture}"
+           { TexTikz _span (TikzPicture _span opts body) }
+         / "\\begin{tikzpicture}" .*
+           { TexRaw _span "tikzpicture 環境が閉じていません" }
+         / raw:$("\\begin{tikzcd}" OptArg? EnvBody("tikzcd") "\\end{tikzcd}")
+           { TexTikz _span (TikzCd _span raw) }
+         / "\\begin{tikzcd}" .*
+           { TexRaw _span "tikzcd 環境が閉じていません" }
+         / raw:$("\\begin{axis}" OptArg? EnvBody("axis") "\\end{axis}")
+           { TexTikz _span (TikzAxis _span raw) }
+         / "\\begin{axis}" .*
+           { TexRaw _span "axis 環境が閉じていません" }
+
+SupportedEnv :: TexNode
+SupportedEnv <- ItemizeEnv / EnumerateEnv / DescriptionEnv / VerbatimEnv / TabularEnv
+
+ItemizeEnv :: TexNode
+ItemizeEnv <- "\\begin{itemize}" items:ListItemList("itemize") "\\end{itemize}" { TexItemize _span items }
+            / "\\begin{itemize}" .* { TexRaw _span "itemize 環境が閉じていません" }
+
+EnumerateEnv :: TexNode
+EnumerateEnv <- "\\begin{enumerate}" items:ListItemList("enumerate") "\\end{enumerate}" { TexEnumerate _span items }
+              / "\\begin{enumerate}" .* { TexRaw _span "enumerate 環境が閉じていません" }
+
+ListItemList(env :: T.Text) :: [TexItem]
+ListItemList <- ListItemLeading items:ListItem(env)* { items }
+
+# Note: let's parse items inside itemize/enumerate cleanly
+ListItem(env :: T.Text) :: TexItem
+ListItem <- "\\item" [ \t\r\n]* nodes:ListItemBody(env) { TexItem nodes }
+
+ListItemBody(env :: T.Text) :: [TexNode]
+ListItemBody <- ListItemBodyNode(env)*
+
+ListItemBodyNode(env :: T.Text) :: TexNode
+ListItemBodyNode <- !"\\item" !(EnvEnd(env)) n:BodyNode { n }
+
+ListItemLeading :: ()
+ListItemLeading <- (!"\\item" !("\\end{") ([ \t\r\n]+ / "%" (![\r\n] .)* LineEndOrEof))* { () }
+
+DescriptionEnv :: TexNode
+DescriptionEnv <- "\\begin{description}" ListItemLeading items:DescItem("description")* "\\end{description}"
+                  { TexDescription _span items }
+                / "\\begin{description}" .*
+                  { TexRaw _span "description 環境が閉じていません" }
+
+DescItem(env :: T.Text) :: TexDescItem
+DescItem <- "\\item" lbl:DescLabel? [ \t\r\n]* nodes:ListItemBody(env) { TexDescItem lbl nodes }
+
+DescLabel :: [TexNode]
+DescLabel <- HSpace* "[" nodes:BracketNodes "]" { nodes }
+
+BracketNodes :: [TexNode]
+BracketNodes <- BracketNode*
+
+BracketNode :: TexNode
+BracketNode <- !"]" n:BracketInlineNode { n }
+
+BracketInlineNode :: TexNode
+BracketInlineNode <- Comment
+                   / InlineMath
+                   / SupportedInlineCmd
+                   / UnsupportedCmd
+                   / BraceGroupRaw
+                   / BracketPlainText
+
+BracketPlainText :: TexNode
+BracketPlainText <- t:$(BracketPlainChar+) { TexText _span t }
+
+BracketPlainChar :: ()
+BracketPlainChar <- !Comment !"\\" !"$" !"{" !"}" !"]" . { () }
+
+VerbatimEnv :: TexNode
+VerbatimEnv <- "\\begin{verbatim}" LineEnd? body:$(VerbatimBody) "\\end{verbatim}"
+               { TexVerbatim _span body }
+             / "\\begin{verbatim}" .*
+               { TexRaw _span "verbatim 環境が閉じていません" }
+
+VerbatimBody :: ()
+VerbatimBody <- (!"\\end{verbatim}" .)* { () }
+
+TabularEnv :: TexNode
+TabularEnv <- "\\begin{tabular}" OptArg? "{" spec:$(BraceInner*) "}" body:$(EnvBody("tabular")) "\\end{tabular}"
+              { TexTabular _span spec body }
+            / "\\begin{tabular}" .*
+              { TexRaw _span "tabular 環境が閉じていません" }
+
+UnsupportedEnv :: TexNode
+UnsupportedEnv <- "\\begin{" name:$([a-zA-Z*]+) "}" EnvBody(name) "\\end{" name2:$([a-zA-Z*]+) &{ name == name2 } "}"
+                  { TexRaw _span ("未対応の環境 " <> name <> " を原文のまま残しました") }
+                / "\\begin{" name:$([a-zA-Z*]+) "}" .*
+                  { TexRaw _span ("環境 " <> name <> " が閉じていません") }
+
+SupportedInlineCmd :: TexNode
+SupportedInlineCmd <- "\\emph{" content:BraceNodes "}" { TexEmph _span content }
+                    / "\\textit{" content:BraceNodes "}" { TexEmph _span content }
+                    / "\\textbf{" content:BraceNodes "}" { TexStrong _span content }
+                    / "\\footnote{" content:BraceNodes "}" { TexFootnote _span content }
+                    / "\\label{" lbl:$(BraceInner*) "}" { TexLabel _span lbl }
+                    / "\\ref{" lbl:$(BraceInner*) "}" { TexRef _span lbl }
+                    / "\\includegraphics" OptArg? "{" path:$(BraceInner*) "}" { TexIncludeGraphics _span path }
+                    / "\\href{" url:$(BraceInner*) "}{" text:BraceNodes "}" { TexHref _span url text }
+                    / "\\url{" url:$(BraceInner*) "}" { TexUrl _span url }
+                    / "\\$" { TexText _span "$" }
+                    / "\\%" { TexText _span "%" }
+                    / "\\&" { TexText _span "&" }
+                    / "\\#" { TexText _span "#" }
+                    / "\\_" { TexText _span "_" }
+                    / "\\{" { TexText _span "{" }
+                    / "\\}" { TexText _span "}" }
+
+UnsupportedCmd :: TexNode
+UnsupportedCmd <- "\\" [a-zA-Z]+ "*"? (HSpace* (OptArgUnit / BraceArgUnit))+
+                  { TexRaw _span "未対応の命令を原文のまま残しました" }
+                / "\\" [a-zA-Z]+ "*"? HSpace* ("{" / "[") .*
+                  { TexRaw _span "命令の引数が閉じていません" }
+                / "\\" [a-zA-Z]+ "*"?
+                  { TexRaw _span "未対応の命令を原文のまま残しました" }
+                / "\\" ![a-zA-Z] .
+                  { TexRaw _span "未対応の命令を原文のまま残しました" }
+
+OptArg :: T.Text
+OptArg <- HSpace* "[" inner:$(OptInner*) "]" { inner }
+
+OptArgUnit :: ()
+OptArgUnit <- "[" OptInner* "]" { () }
+
+OptInner :: ()
+OptInner <- BraceArgUnit / "\\" . { () } / ![\[\]] . { () }
+
+BraceArgUnit :: ()
+BraceArgUnit <- "{" BraceInner* "}" { () }
+
+BraceInner :: ()
+BraceInner <- BraceArgUnit / "\\" . { () } / ![{}] . { () }
+
+EnvBody(target :: T.Text) :: ()
+EnvBody <- (!(EnvEnd(target)) EnvPiece)* { () }
+
+EnvEnd(target :: T.Text) :: ()
+EnvEnd <- "\\end{" name:$([a-zA-Z*]+) "}" &{ name == target } { () }
+
+EnvPiece :: ()
+EnvPiece <- "\\begin{" name:$([a-zA-Z*]+) "}" EnvBody(name) "\\end{" name2:$([a-zA-Z*]+) &{ name == name2 } "}" { () }
+          / "\\" . { () }
+          / . { () }
+
+PlainText :: TexNode
+PlainText <- t:$(PlainChar+) { TexText _span t }
+
+PlainChar :: ()
+PlainChar <- !Comment !BlankLine !"\\" !"$" !"{" !"}" . { () }
+
+InlinePlainText :: TexNode
+InlinePlainText <- t:$(InlinePlainChar+) { TexText _span t }
+
+InlinePlainChar :: ()
+InlinePlainChar <- !Comment !"\\" !"$" !"{" !"}" . { () }
+
+HSpace :: ()
+HSpace <- [ \t] { () }
+
+LineEnd :: ()
+LineEnd <- "\r\n" { () } / [\r\n] { () }
+
+LineEndOrEof :: ()
+LineEndOrEof <- LineEnd / !. { () }

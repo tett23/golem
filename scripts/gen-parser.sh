@@ -32,3 +32,10 @@ sed -e 's/^%nomemo-repeat /# %nomemo-repeat /' \
 # the supported BibTeX subset for the native importer
 "$PEG" gen modules/golem-cli/grammar/Bibtex.hpeg --Werror --export parse \
   -o modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs
+# the manuscript conversion parsers (root ADR 0666)
+"$PEG" gen modules/golem-markdown/grammar/Markdown.hpeg --Werror --export parse \
+  -o modules/golem-markdown/src/Golem/Markdown/Generated.hs
+"$PEG" gen modules/golem-markdown/grammar/LaTeX.hpeg --Werror --export parse \
+  -o modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs
+"$PEG" gen modules/golem-markdown/grammar/TikZ.hpeg --Werror --export parse \
+  -o modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs

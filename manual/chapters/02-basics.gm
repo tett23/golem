@@ -224,6 +224,12 @@ Shift_JIS のテキストには [code: --encoding shift-jis] を付けます。
 出力ファイルは変換に成功したときに作ります。
 出力先に既にファイルがあれば、その名前では変換できません。
 
+### Markdown、LaTeX、TikZ を取り込む
+
+[code: golem import markdown article.md --dialect zenn --output article.gm] で Markdown（GFM または Zenn）を、[code: golem import latex paper.tex --output paper.gm] で LaTeX を、[code: golem import tikz chart.tex --output chart.gm] で TikZ の図を Golem 原稿に変換できます。
+図の代替テキストをまとめて渡すには [code: --figure-alt alt.json] に UTF-8 の JSON 文字列配列を指定します。
+未対応の命令や環境、プリアンブルは原文のまま残し、警告の位置を確認して整えられるようにします。
+
 @label toml
 ## TOML の書き方
 

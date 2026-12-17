@@ -7,6 +7,7 @@ link reference definition is known.
 -}
 module Golem.Markdown.Parse
   ( parseMarkdown,
+    parseMarkdownWith,
     parseLinkDestinations,
   )
 where
@@ -24,15 +25,19 @@ import Data.Text.Foreign qualified as TF
 import Golem.Markdown.Inline
 import Golem.Markdown.Tree
 
--- | The blocks of a Markdown document.
+-- | The blocks of a Markdown document (CommonMark + GFM).
 parseMarkdown :: Text -> [Block]
-parseMarkdown input =
+parseMarkdown = parseMarkdownWith False
+
+-- | The blocks of a Markdown document, optionally enabling Zenn inline math.
+parseMarkdownWith :: Bool -> Text -> [Block]
+parseMarkdownWith zennMath input =
   let s = closeAll (foldl processLine (S [Open KDocument 0 0 [] False] Map.empty 0) (inputLines input))
       raw = case sStack s of
         [root] -> [b | DBlock b <- map dNode (reverse (oKids root))]
         _ -> []
       notes = Set.fromList [normalizeLabel l | l <- concatMap footnoteLabels raw]
-      ctx = Context (sRefs s) notes
+      ctx = Context (sRefs s) notes zennMath
    in map (fmap (parseInlines ctx)) raw
 
 {- | The local source positions of links and images, including reference definitions
