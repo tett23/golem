@@ -41,7 +41,7 @@ tikzTests =
                 "二ページ目の本文です。"
               ]
           )
-          $ \dir -> do
+         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
           pdfPath <- findPdf "build/pdf/" (brWritten r)
@@ -81,7 +81,7 @@ tikzTests =
                 "```"
               ]
           )
-          $ \dir -> do
+         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetHtml], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
           svgDir <- pure (dir </> "build/html/images/golem-tikz")
@@ -113,7 +113,7 @@ tikzTests =
                 "```"
               ]
           )
-          $ \dir -> do
+         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
           _ <- findPdf "build/pdf/" (brWritten r)
@@ -131,7 +131,7 @@ tikzTests =
                 "```"
               ]
           )
-          $ \dir -> do
+         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
           let codes = [diagCode d | d <- brDiagnostics r, diagSeverity d == Error]
           assertBool ("expected G08811 in " <> show codes) (DiagnosticCode "G08811" `elem` codes)
