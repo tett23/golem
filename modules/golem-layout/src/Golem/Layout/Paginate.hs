@@ -145,24 +145,24 @@ paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capac
 multi-column flow ends when @balance@ is 'True' (root ADR 0654).
 -}
 paginateHardPrefixesBalanced :: Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateHardPrefixesBalanced False breaking hard avoid held maxLines separatorLines base capacity flows =
-  paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows
-paginateHardPrefixesBalanced True breaking hard avoid held maxLines separatorLines base capacity flows =
-  let env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
-      (final0, checkpoints, closedByBreak) = placeAllTracked env Map.empty Set.empty (initialState env) flows
-      final = closePage env final0
-      leftover = sUnmet final
-      done = reverse (sDone final)
-      rawPages = case reverse done of
-        [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
-        lastPage : earlier -> reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier)
-      heights = collectFlowHeightsGrid flows
-      groups = groupBySameSet rawPages
-      lastKey = case reverse groups of
-        ((c : _) : _) -> Just (pageGroupKey c)
-        _ -> Nothing
-      balancedGroups = map (balanceGroup env heights checkpoints closedByBreak lastKey) groups
-   in withSections (sSections final) (concat balancedGroups)
+paginateHardPrefixesBalanced balance breaking hard avoid held maxLines separatorLines base capacity flows
+  | not balance = paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows
+  | otherwise =
+      let env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+          (final0, checkpoints, closedByBreak) = placeAllTracked env Map.empty Set.empty (initialState env) flows
+          final = closePage env final0
+          leftover = sUnmet final
+          done = reverse (sDone final)
+          rawPages = case reverse done of
+            [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
+            lastPage : earlier -> reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier)
+          heights = collectFlowHeightsGrid flows
+          groups = groupBySameSet rawPages
+          lastKey = case reverse groups of
+            ((c : _) : _) -> Just (pageGroupKey c)
+            _ -> Nothing
+          balancedGroups = map (balanceGroup env heights checkpoints closedByBreak lastKey) groups
+       in withSections (sSections final) (concat balancedGroups)
 
 pageGroupKey :: PageOutAt pos -> (Int, pos)
 pageGroupKey p = (poNumber p, csFirstLine (poColumnSet p))

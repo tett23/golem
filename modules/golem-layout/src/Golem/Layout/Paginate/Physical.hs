@@ -788,21 +788,22 @@ paginatePhysical cfg flows = do
 multi-column flow ends when @balance@ is 'True' (root ADR 0654).
 -}
 paginatePhysicalBalanced :: Bool -> PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure [PageOutAt Sp]
-paginatePhysicalBalanced False cfg flows = paginatePhysical cfg flows
-paginatePhysicalBalanced True cfg flows = do
-  checkPhysicalNotes cfg flows
-  (final0, checkpoints, closedByBreak) <- placeAllTracked cfg Map.empty Set.empty (initial cfg) flows
-  let closed = close cfg (drainCarry cfg final0)
-      rawPages = case reverse (psDone closed) of
-        [] -> [PageOut 1 0 False [] [] [] [] [] (physicalColumns cfg) [] (physicalCapacity cfg) [] [] []]
-        pages -> pages
-      heights = collectFlowHeightsFree flows
-      groups = groupBy (\a b -> pageGroupKeySp a == pageGroupKeySp b) rawPages
-      lastKey = case reverse groups of
-        ((c : _) : _) -> Just (pageGroupKeySp c)
-        _ -> Nothing
-      balancedGroups = map (balancePhysicalGroup cfg heights checkpoints closedByBreak lastKey) groups
-  pure (decorateSections (psSections closed) (concat balancedGroups))
+paginatePhysicalBalanced balance cfg flows
+  | not balance = paginatePhysical cfg flows
+  | otherwise = do
+      checkPhysicalNotes cfg flows
+      (final0, checkpoints, closedByBreak) <- placeAllTracked cfg Map.empty Set.empty (initial cfg) flows
+      let closed = close cfg (drainCarry cfg final0)
+          rawPages = case reverse (psDone closed) of
+            [] -> [PageOut 1 0 False [] [] [] [] [] (physicalColumns cfg) [] (physicalCapacity cfg) [] [] []]
+            pages -> pages
+          heights = collectFlowHeightsFree flows
+          groups = groupBy (\a b -> pageGroupKeySp a == pageGroupKeySp b) rawPages
+          lastKey = case reverse groups of
+            ((c : _) : _) -> Just (pageGroupKeySp c)
+            _ -> Nothing
+          balancedGroups = map (balancePhysicalGroup cfg heights checkpoints closedByBreak lastKey) groups
+      pure (decorateSections (psSections closed) (concat balancedGroups))
 
 pageGroupKeySp :: PageOutAt Sp -> (Int, Sp)
 pageGroupKeySp p = (poNumber p, csFirstLine (poColumnSet p))
