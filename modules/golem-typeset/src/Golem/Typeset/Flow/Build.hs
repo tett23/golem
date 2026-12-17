@@ -12,7 +12,6 @@ module Golem.Typeset.Flow.Build
     flowEnv,
     flowUnits,
     fitCharacterWarnings,
-    buildFlow,
     buildFlowCached,
   )
 where
@@ -85,7 +84,7 @@ resolved (S2): the pages settled ('settlePages'), then the notes numbered
 per page on them and the layout finished ('numberPages').
 -}
 layoutPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdf = layoutPdfCached Nothing
+layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
 -- | Like 'layoutPdf', reusing chapter-level line breaking and pagination from @cacheDir@ (root ADR 0662).
 layoutPdfCached :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
@@ -1807,9 +1806,6 @@ composed again: its composition is that of the round before, which the
 same unit gives again, since only the references to pages and the units
 made from the pages of the index read the pages assumed.
 -}
-buildFlow :: PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
-buildFlow = buildFlowCached Nothing ""
-
 buildFlowCached :: Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
 buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do
   let fe = flowEnv inp geom fonts assumed

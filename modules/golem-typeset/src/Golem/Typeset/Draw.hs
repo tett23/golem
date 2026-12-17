@@ -10,7 +10,6 @@ module Golem.Typeset.Draw
     renderNamedPdfOutputs,
     PdfComposition,
     preparePdfComposition,
-    renderGalleyPdf,
     renderGalleyPdfWithCache,
     headingLevelJump,
     masterFlowText,
@@ -173,10 +172,7 @@ renderPdfOutputsWithVersionsTimed obs printed screen versions diagnostics versio
 {- | The galley (root ADR 0662): the PDF of the layout of the input, with
 the line numbers and the redlines of the overlay drawn over its pages.
 -}
-renderGalleyPdf :: GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
-renderGalleyPdf = renderGalleyPdfWithCache Nothing
-
--- | 'renderGalleyPdf' with an optional chapter-level cache directory (root ADR 0662).
+-- | 'renderGalleyPdfWithCache' renders a galley PDF with an optional chapter-level cache directory (root ADR 0662).
 renderGalleyPdfWithCache :: Maybe FilePath -> GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
 renderGalleyPdfWithCache cacheDir overlay version provider input = inMemoryPdfs (renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) [] version provider input)
 

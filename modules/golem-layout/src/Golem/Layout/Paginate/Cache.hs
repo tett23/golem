@@ -37,7 +37,6 @@ module Golem.Layout.Paginate.Cache
     putKeepParts,
     getKeepParts,
     putCodeGeometry,
-    getCodeGeometry,
     putPageOut,
     getPageOut,
   )
@@ -405,9 +404,6 @@ getRuleSide = RuleSide <$> getSp <*> getSp <*> getSp <*> getBool <*> getMaybe ge
 
 putCodeGeometry :: CodeGeometry -> Put
 putCodeGeometry (CodeGeometry gs gp s p pad) = putSp gs >> putSp gp >> putSp s >> putSp p >> putSp pad
-
-getCodeGeometry :: Get CodeGeometry
-getCodeGeometry = CodeGeometry <$> getSp <*> getSp <*> getSp <*> getSp <*> getSp
 
 putColumnSet :: ColumnSet -> Put
 putColumnSet = putColumnSetWith putInt
