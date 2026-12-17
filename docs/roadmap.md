@@ -252,6 +252,7 @@ v3 の GUI は、次の原則に従って作る。
   - A2：sbix の fixture で、横組みと縦組みの画像の位置と、画像の透明な部分が保たれることを目で確かめる。
   - A3 の後半：同じ入力の PDF を macOS と Linux で比べる。
   - G08100 が出ないこと、文字のコピー、画像の選び方と再利用、PDF/X-4 の検査は、golem-driver のテストが確かめる。fixture は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。
+- **平坦化した絵文字のカラーグリフの Acrobat での確かめ**：[root ADR 0644](adr/0644-fit-colour-glyphs-to-one-em-and-flatten-them-for-print.md) の A3（`color-glyphs = "flatten"` で組んだ PDF を Acrobat の PDF/X-4 と PDF/X-1a のプリフライトにかけ、絵文字のカラーグリフについて、デバイスに依存しない色と透明の指摘が無いことを確かめる）が残っている。0644 は、この確かめを終えるまで `accepted-pending` のままとする。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **テキストフレームの続きの試し組み**：[root ADR 0674](adr/0674-frame-overflow-severity.md) の A1（幅の違う三つのフレームを `[frame-links]` でつなぎ、同じ段落の続きと、最後に残った最初の字の位置を、Aleph の試し組みから確かめる）が残っている。Golem の側は、`golem build --target pdf --profile dev --snapshot-stdin` の G07139 の事実（通ったフレーム、そのページと外接矩形、残った最初の字と最後の字のバイト区間）と、事実の `revision` で応える。golem-driver の `root_adr0674_a1_facts` と golem-cli の `root_adr0674_a1_help` が、その値を確かめる。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
