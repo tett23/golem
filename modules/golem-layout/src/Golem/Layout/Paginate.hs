@@ -47,6 +47,7 @@ module Golem.Layout.Paginate
     Need (..),
     PageBreaking (..),
     paginateHardPrefixes,
+    paginateHardPrefixesBalanced,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -59,11 +60,13 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
+import Data.List (groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
@@ -137,6 +140,196 @@ paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capac
    in case reverse done of
         [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
         lastPage : earlier -> withSections (sSections final) (reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier))
+
+{- | Like 'paginateHardPrefixes', balancing column heights on pages where a
+multi-column flow ends when @balance@ is 'True' (root ADR 0654).
+-}
+paginateHardPrefixesBalanced :: Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
+paginateHardPrefixesBalanced balance breaking hard avoid held maxLines separatorLines base capacity flows
+  | not balance = paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows
+  | otherwise =
+      let env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+          (final0, checkpoints, closedByBreak) = placeAllTracked env Map.empty Set.empty (initialState env) flows
+          final = closePage env final0
+          leftover = sUnmet final
+          done = reverse (sDone final)
+          rawPages = case reverse done of
+            [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
+            lastPage : earlier -> reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier)
+          heights = collectFlowHeightsGrid flows
+          groups = groupBySameSet rawPages
+          lastKey = case reverse groups of
+            ((c : _) : _) -> Just (pageGroupKey c)
+            _ -> Nothing
+          balancedGroups = map (balanceGroup env heights checkpoints closedByBreak lastKey) groups
+       in withSections (sSections final) (concat balancedGroups)
+
+pageGroupKey :: PageOutAt pos -> (Int, pos)
+pageGroupKey p = (poNumber p, csFirstLine (poColumnSet p))
+
+groupBySameSet :: (Eq pos) => [PageOutAt pos] -> [[PageOutAt pos]]
+groupBySameSet = groupBy (\a b -> pageGroupKey a == pageGroupKey b)
+
+placeAllTracked ::
+  Env ->
+  Map (Int, Int) (St, [Flow]) ->
+  Set (Int, Int) ->
+  St ->
+  [Flow] ->
+  (St, Map (Int, Int) (St, [Flow]), Set (Int, Int))
+placeAllTracked env cps closed st [] =
+  let keyBefore = (sPage st, top st)
+      cps' = Map.insertWith (\_ old -> old) keyBefore (st, []) cps
+      st1 = foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st (sNoBreak st)
+      st2 = st1 {sBreaks = [], sNeed = Nothing, sNeedAt = Nothing, sNoBreak = [], sBlank = []}
+      dropBlanks s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st1)
+      res
+        | null (sBlank st1) = flushDeferred env st2
+        | null (sDeferred st2) = flushDeferred env (dropBlanks st2)
+        | otherwise = flushDeferred env (dropBlanks (nextColumn env st2))
+      cps'' =
+        if (sPage res, top res) /= keyBefore
+          then Map.insertWith (\_ old -> old) (sPage res, top res) (st, []) cps'
+          else cps'
+   in (res, cps'', closed)
+placeAllTracked env cps closed st allFlows@(f : rest) =
+  let keyBefore = (sPage st, top st)
+      cps' = Map.insertWith (\_ old -> old) keyBefore (st, allFlows) cps
+      st' = step env {envCapacity = sCapacity st} st f rest
+      keyAfter = (sPage st', top st')
+      cps'' =
+        if keyAfter /= keyBefore
+          then Map.insertWith (\_ old -> old) keyAfter (st, allFlows) cps'
+          else cps'
+      closed' =
+        if sPage st' > sPage st && closedPageByBreak st f
+          then Set.insert keyBefore closed
+          else closed
+   in placeAllTracked env cps'' closed' st' rest
+
+closedPageByBreak :: St -> Flow -> Bool
+closedPageByBreak st f = case f of
+  FSwitchColumns {} -> True
+  FSetColumns {} -> True
+  FRestoreColumns -> True
+  FHeading _ True _ _ -> True
+  FBreak {} -> False
+  FSection {} -> False
+  FNoBreak {} -> False
+  FNoBreakLines {} -> False
+  FKeepNext {} -> False
+  FNeedLines {} -> False
+  FMaster {} -> False
+  FBlank {} -> False
+  _ -> any isPageOrParityBreak (sBreaks st)
+  where
+    isPageOrParityBreak = \case
+      PendingBreak k -> k /= BreakColumn
+      PendingStart _ k -> k /= BreakColumn
+
+placeAllUntil :: Env -> (Int, Int) -> St -> [Flow] -> St
+placeAllUntil env target@(targetP, targetFl) st flows
+  | sPage st > targetP || (sPage st == targetP && top st > targetFl) = closePage env st
+  | otherwise = case flows of
+      [] ->
+        let st1 = foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st (sNoBreak st)
+            st2 = st1 {sBreaks = [], sNeed = Nothing, sNeedAt = Nothing, sNoBreak = [], sBlank = []}
+            dropBlanks s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st1)
+         in closePage env $
+              if null (sBlank st1)
+                then flushDeferred env st2
+                else
+                  if null (sDeferred st2)
+                    then flushDeferred env (dropBlanks st2)
+                    else flushDeferred env (dropBlanks (nextColumn env st2))
+      (f : rest) ->
+        let st' = step env {envCapacity = sCapacity st} st f rest
+         in placeAllUntil env target st' rest
+
+collectFlowHeightsGrid :: [Flow] -> Map Int Int
+collectFlowHeightsGrid = Map.fromList . concatMap go
+  where
+    go (FFigure i n _ _) = [(i, n)]
+    go (FSplitFigure parts) = concatMap go parts
+    go (FWrapped i n _ _ _) = [(i, n)]
+    go (FHeading _ _ n (l : _)) = [(lbId l, n)]
+    go (FBookPart _ _ _ _ body) = concatMap go body
+    go (FBoxed _ _ _ body) = concatMap go body
+    go _ = []
+
+balanceGroup ::
+  Env ->
+  Map Int Int ->
+  Map (Int, Int) (St, [Flow]) ->
+  Set (Int, Int) ->
+  Maybe (Int, Int) ->
+  [PageOut] ->
+  [PageOut]
+balanceGroup _ _ _ _ _ [] = []
+balanceGroup env heights checkpoints closedByBreak lastKey origCols@(firstCol : _)
+  | cols < 2 = origCols
+  | any poBlank origCols = origCols
+  | any isTurnedSlot origCols = origCols
+  | not isTarget = origCols
+  | otherwise = case Map.lookup key checkpoints of
+      Nothing -> origCols
+      Just (cpSt, cpFlows) ->
+        fromMaybe origCols $ listToMaybe [newCols | h <- candidates, Just newCols <- [tryBalanceGrid env key origCols cpSt cpFlows h]]
+  where
+    key@(_, fl) = pageGroupKey firstCol
+    cols = csColumns (poColumnSet firstCol)
+    isTurnedSlot c = any (\case (_, SPageFigure _) -> True; _ -> False) (poSlots c)
+    isTarget = Set.member key closedByBreak || Just key == lastKey
+    capVal = maximum (map poLines origCols) - fl
+    slotLen (SLine _) = 1
+    slotLen (SFigure i) = Map.findWithDefault 1 i heights
+    slotLen (SWrapped i) = Map.findWithDefault 1 i heights
+    slotLen (SHeading i _) = Map.findWithDefault 1 i heights
+    slotLen (SCode _ _ g) = g
+    slotLen (SPageFigure _) = 0
+    colEnd c = case poSlots c of
+      [] -> fl
+      ss -> maximum [pos + slotLen s | (pos, s) <- ss]
+    origMaxH = maximum (0 : [colEnd c - fl | c <- origCols])
+    totalLines = sum [sum (map (slotLen . snd) (poSlots c)) | c <- origCols]
+    minH = max 1 ((totalLines + cols - 1) `div` cols)
+    candidates = [minH .. min (capVal - 1) (origMaxH - 1)]
+
+tryBalanceGrid :: Env -> (Int, Int) -> [PageOut] -> St -> [Flow] -> Int -> Maybe [PageOut]
+tryBalanceGrid env target@(p, fl) origCols cpSt cpFlows h =
+  let resSt = placeAllUntil env target (cpSt {sBalanceHeight = Just (p, fl, h)}) cpFlows
+      newCols = [c | c <- reverse (sDone resSt), pageGroupKey c == target]
+      origUnmets = concatMap poUnmet origCols
+      newUnmets = concatMap poUnmet newCols
+      isLastBookPage = null cpFlows && null (sDeferred resSt) && null (sPendingNotes resSt)
+      -- For the last page, unmet controls left in sUnmet go to the last column.
+      finalNewCols = case reverse newCols of
+        lastC : earlier
+          | isLastBookPage || all (`elem` origUnmets) (sUnmet resSt) ->
+              reverse (lastC {poUnmet = poUnmet lastC <> sUnmet resSt} : earlier)
+        _ -> newCols
+      colsLimit = case origCols of
+        (c : _) -> csColumns (poColumnSet c)
+        [] -> 0
+      sameElements =
+        not (null finalNewCols)
+          && length finalNewCols <= colsLimit
+          && gridSig origCols == gridSig finalNewCols
+          && all (`elem` origUnmets) newUnmets
+   in if sameElements then Just finalNewCols else Nothing
+
+gridSig :: [PageOutAt pos] -> ([Slotted], [(NoteId, Int)], [Int], [Int], [PlacedRule], [Text], [SrcSpan])
+gridSig ps =
+  ( concatMap (map snd . poSlots) ps,
+    Map.toAscList $ Map.fromListWith (+) [(nid, len) | c <- ps, (nid, _, len) <- poFootnotes c],
+    nubSort (concatMap (map tsTable . poTables) ps),
+    nubSort (concatMap (map bsBox . poBoxes) ps),
+    concatMap poRules ps,
+    concatMap poLabels ps,
+    concatMap poMarks ps
+  )
+  where
+    nubSort = Map.keys . Map.fromList . map (,())
 
 {- | The sections on the first column of the page each opened
 (docs/adr/0260). A section whose page has no column, the book ending

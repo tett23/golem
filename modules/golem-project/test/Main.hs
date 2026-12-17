@@ -1431,6 +1431,12 @@ tests =
         let source = "[composition]\nnested-kagi = \"tiny\"\n"
         codes (parseStyle (FileId 0) source) @?= ["G03006"]
         either (map (spanStart . diagSpan)) (const []) (parseStyle (FileId 0) source) @?= [T.length "[composition]\nnested-kagi = "],
+      testCase "root ADR 0654: balance-columns is read, true when not written, and a non-bool value is G03142" $ do
+        let composition = fmap stComposition . parseStyle (FileId 0)
+        fmap compBalanceColumns (composition "") @?= Right True
+        fmap compBalanceColumns (composition "[composition]\nbalance-columns = true\n") @?= Right True
+        fmap compBalanceColumns (composition "[composition]\nbalance-columns = false\n") @?= Right False
+        codes (parseStyle (FileId 0) "[composition]\nbalance-columns = \"yes\"\n") @?= ["G03142"],
       testCase "[notes] numbering (golem-driver ADR 0018)" $ do
         fmap stNotesNumbering (parseStyle (FileId 0) "") @?= Right NumberPerChapter
         fmap stNotesNumbering (parseStyle (FileId 0) "[notes]\nplacement = \"page-foot\"\n") @?= Right NumberPerChapter

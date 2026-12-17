@@ -11,6 +11,8 @@ module Golem.Layout.Paginate.State
     initialState,
     top,
     cap,
+    bodyMax,
+    bodyCap,
     atBoxStart,
     openBox,
     closeBox,
@@ -155,12 +157,14 @@ data St = St
     -- | the grid lines of a column of this page: of its master frame (root ADR 0530)
     sCapacity :: !Int,
     -- | the grid lines of a column of the master frame of the next page, when an FMaster asks for them
-    sNextCapacity :: !(Maybe Int)
+    sNextCapacity :: !(Maybe Int),
+    -- | target page, column-set first line and max body height for balancing (root ADR 0654)
+    sBalanceHeight :: !(Maybe (Int, Int, Int))
   }
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing Nothing
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int
@@ -176,9 +180,21 @@ cap env st = columnLines env st - maybe 0 baAfter (sBox st)
 columnLines :: Env -> St -> Int
 columnLines _ st = sCapacity st + sAdjust st
 
+-- | The upper grid line for body content in the current column (root ADR 0654).
+bodyMax :: Env -> St -> Int
+bodyMax env st = case sBalanceHeight st of
+  Just (p, fl, h)
+    | sPage st == p && top st == fl ->
+        min (cap env st) (top st + h - maybe 0 baAfter (sBox st))
+  _ -> cap env st
+
+-- | The grid lines of the current column available to body content (root ADR 0654).
+bodyCap :: Env -> St -> Int
+bodyCap env st = min (cap env st - sNoteLines st) (bodyMax env st)
+
 -- | The grid lines left in the current column.
 free :: Env -> St -> Int
-free env st = cap env st - sUsed st - sNoteLines st
+free env st = bodyCap env st - sUsed st
 
 {- | The grid lines left in the current column for the columns of a set
 started after it: they end at the type area or above the footnotes of the
@@ -458,7 +474,7 @@ drainPendingNotes env st
         }
   where
     sep = if sNoteLines st == 0 then envSeparator env else 0
-    room = free env st - sep - (if null (sSlots st) then 1 else 0)
+    room = cap env st - sUsed st - sNoteLines st - sep - (if null (sSlots st) then 1 else 0)
     (shown, rest) = takeNoteLines room (sPendingNotes st)
 
 -- | The first @r@ lines of notes in parts, in their order, and the rest.
@@ -544,4 +560,4 @@ spotFrom env st i u n
   | otherwise = SpotNone
   where
     v = clearFrom (avoidHere env st i) u n
-    fitsAt w = n <= cap env st - w - sNoteLines st
+    fitsAt w = n <= bodyCap env st - w

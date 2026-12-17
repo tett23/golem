@@ -5,6 +5,7 @@ module Golem.Layout.Paginate.Physical
   ( PhysicalSettings (..),
     PhysicalFailure (..),
     paginatePhysical,
+    paginatePhysicalBalanced,
     PhysicalCursor,
     retainPhysicalPart,
     PhysicalPart (..),
@@ -33,9 +34,10 @@ where
 
 import Control.Applicative ((<|>))
 import Data.IntSet qualified as IS
+import Data.List (groupBy, nub, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified
@@ -130,7 +132,9 @@ data PhysicalState = PhysicalState
     -- | the extent of a column of this page across the lines: of its master frame (root ADR 0530)
     psCapacity :: !Sp,
     -- | that of the master frame of the next page, when an FMaster asks for it
-    psNextCapacity :: !(Maybe Sp)
+    psNextCapacity :: !(Maybe Sp),
+    -- | target page, column-set first line and max body height for balancing (root ADR 0654)
+    psBalanceHeight :: !(Maybe (Int, Sp, Sp))
   }
 
 {- | The rule after of a ruled block that waits to share its area with
@@ -334,13 +338,22 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing Nothing
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
 limit _ st = psCapacity st + psAdjustment st
 
+bodyMaxSp :: PhysicalSettings -> PhysicalState -> Sp
+bodyMaxSp cfg st = case psBalanceHeight st of
+  Just (p, fl, h)
+    | psPage st == p && csFirstLine (psSet st) == fl -> min (limit cfg st) (fl + h)
+  _ -> limit cfg st
+
+bodyLimit :: PhysicalSettings -> PhysicalState -> Sp
+bodyLimit cfg st = min (limit cfg st - psNotesUsed st) (bodyMaxSp cfg st)
+
 room :: PhysicalSettings -> PhysicalState -> Sp
-room cfg st = limit cfg st - psUsed st - psNotesUsed st
+room cfg st = bodyLimit cfg st - psUsed st
 
 empty :: PhysicalState -> Bool
 empty st = null (psSlots st) && null (psNotes st) && psUsed st == csFirstLine (psSet st)
@@ -458,7 +471,7 @@ spotIn cfg st ident u extent
   | otherwise = SpotNone
   where
     v = clearFrom (physicalAvoid cfg (psPage st) (psColumn st) (psSet st) ident) u extent
-    fitsAt w = extent <= limit cfg st - w - psNotesUsed st
+    fitsAt w = extent <= bodyLimit cfg st - w
 
 {- | The turned figures waiting at the start of a new page each take a page
 of their own, without notes; the notes carried go on to the next page of
@@ -594,7 +607,7 @@ fitting cfg st = length . takeWhile id . snd . foldl' step ((psUsed st + if empt
           sep = if notes > 0 && notesUsed == 0 then physicalSeparator cfg else 0
           used' = used + pitch
           notes' = notesUsed + sep + fromIntegral notes * physicalPagePitch cfg
-          ok = used' + notes' <= limit cfg st && (null oks || last oks)
+          ok = used' + notes' <= limit cfg st && used' <= bodyMaxSp cfg st && (null oks || last oks)
        in ((used', notes'), oks <> [ok])
 
 fittingWrapped :: PhysicalSettings -> PhysicalState -> Sp -> [LineBox] -> Int
@@ -770,6 +783,162 @@ paginatePhysical cfg flows = do
   checkPhysicalNotes cfg flows
   final <- placeAll cfg (initial cfg) flows
   pure (finishPhysicalCursor cfg (PhysicalCursor final))
+
+{- | Like 'paginatePhysical', balancing column heights on pages where a
+multi-column flow ends when @balance@ is 'True' (root ADR 0654).
+-}
+paginatePhysicalBalanced :: Bool -> PhysicalSettings -> [FlowAt Sp] -> Either PhysicalFailure [PageOutAt Sp]
+paginatePhysicalBalanced balance cfg flows
+  | not balance = paginatePhysical cfg flows
+  | otherwise = do
+      checkPhysicalNotes cfg flows
+      (final0, checkpoints, closedByBreak) <- placeAllTracked cfg Map.empty Set.empty (initial cfg) flows
+      let closed = close cfg (drainCarry cfg final0)
+          rawPages = case reverse (psDone closed) of
+            [] -> [PageOut 1 0 False [] [] [] [] [] (physicalColumns cfg) [] (physicalCapacity cfg) [] [] []]
+            pages -> pages
+          heights = collectFlowHeightsFree flows
+          groups = groupBy (\a b -> pageGroupKeySp a == pageGroupKeySp b) rawPages
+          lastKey = case reverse groups of
+            ((c : _) : _) -> Just (pageGroupKeySp c)
+            _ -> Nothing
+          balancedGroups = map (balancePhysicalGroup cfg heights checkpoints closedByBreak lastKey) groups
+      pure (decorateSections (psSections closed) (concat balancedGroups))
+
+pageGroupKeySp :: PageOutAt Sp -> (Int, Sp)
+pageGroupKeySp p = (poNumber p, csFirstLine (poColumnSet p))
+
+placeAllTracked ::
+  PhysicalSettings ->
+  Map (Int, Sp) (PhysicalState, [FlowAt Sp]) ->
+  Set (Int, Sp) ->
+  PhysicalState ->
+  [FlowAt Sp] ->
+  Either PhysicalFailure (PhysicalState, Map (Int, Sp) (PhysicalState, [FlowAt Sp]), Set (Int, Sp))
+placeAllTracked cfg cps closed st [] =
+  let keyBefore = (psPage st, csFirstLine (psSet st))
+      cps' = Map.insertWith (\_ old -> old) keyBefore (st, []) cps
+      settled = drainCarry cfg st
+      cps'' =
+        if (psPage settled, csFirstLine (psSet settled)) /= keyBefore
+          then Map.insertWith (\_ old -> old) (psPage settled, csFirstLine (psSet settled)) (st, []) cps'
+          else cps'
+   in Right (settled, cps'', closed)
+placeAllTracked cfg cps closed st allFlows@(flow : rest) = do
+  let keyBefore = (psPage st, csFirstLine (psSet st))
+      cps' = Map.insertWith (\_ old -> old) keyBefore (st, allFlows) cps
+  next <- placeNext cfg st flow rest
+  let keyAfter = (psPage next, csFirstLine (psSet next))
+      cps'' =
+        if keyAfter /= keyBefore
+          then Map.insertWith (\_ old -> old) keyAfter (st, allFlows) cps'
+          else cps'
+      closed' =
+        if psPage next > psPage st && closedPageByBreakPhysical flow
+          then Set.insert keyBefore closed
+          else closed
+  placeAllTracked cfg cps'' closed' next rest
+
+closedPageByBreakPhysical :: FlowAt Sp -> Bool
+closedPageByBreakPhysical = \case
+  FBreak BreakPage -> True
+  FBreak BreakRecto -> True
+  FBreak BreakVerso -> True
+  FSection _ BreakPage -> True
+  FSection _ BreakRecto -> True
+  FSection _ BreakVerso -> True
+  FHeading _ True _ _ -> True
+  FSwitchColumns {} -> True
+  FSetColumns {} -> True
+  FRestoreColumns -> True
+  _ -> False
+
+placeAllUntilSp :: PhysicalSettings -> (Int, Sp) -> PhysicalState -> [FlowAt Sp] -> Either PhysicalFailure PhysicalState
+placeAllUntilSp cfg target@(targetP, targetFl) st flows
+  | psPage st > targetP || (psPage st == targetP && csFirstLine (psSet st) > targetFl) = Right (close cfg st)
+  | otherwise = case flows of
+      [] -> Right (close cfg (drainCarry cfg st))
+      (flow : rest) -> do
+        next <- placeNext cfg st flow rest
+        placeAllUntilSp cfg target next rest
+
+collectFlowHeightsFree :: [FlowAt Sp] -> Map Int Sp
+collectFlowHeightsFree = Map.fromList . concatMap go
+  where
+    go (FFigure i n _ _) = [(i, n)]
+    go (FSplitFigure parts) = concatMap go parts
+    go (FWrapped i n _ _ _) = [(i, n)]
+    go (FHeading _ _ n (l : _)) = [(lbId l, n)]
+    go (FBookPart _ _ _ _ body) = concatMap go body
+    go (FBoxed _ _ _ body) = concatMap go body
+    go _ = []
+
+balancePhysicalGroup ::
+  PhysicalSettings ->
+  Map Int Sp ->
+  Map (Int, Sp) (PhysicalState, [FlowAt Sp]) ->
+  Set (Int, Sp) ->
+  Maybe (Int, Sp) ->
+  [PageOutAt Sp] ->
+  [PageOutAt Sp]
+balancePhysicalGroup _ _ _ _ _ [] = []
+balancePhysicalGroup cfg heights checkpoints closedByBreak lastKey origCols@(firstCol : _)
+  | cols < 2 = origCols
+  | any poBlank origCols = origCols
+  | any isTurnedSlot origCols = origCols
+  | not isTarget = origCols
+  | otherwise = case Map.lookup key checkpoints of
+      Nothing -> origCols
+      Just (cpSt, cpFlows) ->
+        fromMaybe origCols $ listToMaybe [newCols | h <- candidates, Just newCols <- [tryBalancePhysical cfg key origCols cpSt cpFlows h]]
+  where
+    key@(_, fl) = pageGroupKeySp firstCol
+    cols = csColumns (poColumnSet firstCol)
+    isTurnedSlot c = any (\case (_, SPageFigure _) -> True; _ -> False) (poSlots c)
+    isTarget = Set.member key closedByBreak || Just key == lastKey
+    capVal = maximum (map poLines origCols) - fl
+    slotExt (SLine i) = Map.findWithDefault (physicalPagePitch cfg) i (physicalPitches cfg)
+    slotExt (SFigure i) = Map.findWithDefault 0 i heights
+    slotExt (SWrapped i) = Map.findWithDefault 0 i heights
+    slotExt (SHeading i _) = Map.findWithDefault 0 i heights
+    slotExt (SCode _ _ g) = fromIntegral g * physicalPagePitch cfg
+    slotExt (SPageFigure _) = 0
+    ends =
+      [ pos + slotExt s - fl
+      | c <- origCols,
+        (pos, s) <- poSlots c
+      ]
+    origMaxH = maximum (0 : ends)
+    candidates = nub (sort [e | e <- ends, e > 0, e < min capVal origMaxH])
+
+tryBalancePhysical :: PhysicalSettings -> (Int, Sp) -> [PageOutAt Sp] -> PhysicalState -> [FlowAt Sp] -> Sp -> Maybe [PageOutAt Sp]
+tryBalancePhysical cfg target@(p, fl) origCols cpSt cpFlows h =
+  case placeAllUntilSp cfg target (cpSt {psBalanceHeight = Just (p, fl, h)}) cpFlows of
+    Left _ -> Nothing
+    Right resSt ->
+      let newCols = [c | c <- reverse (psDone resSt), pageGroupKeySp c == target]
+          origUnmets = concatMap poUnmet origCols
+          newUnmets = concatMap poUnmet newCols
+          colsLimit = case origCols of
+            (c : _) -> csColumns (poColumnSet c)
+            [] -> 0
+          sameElements =
+            not (null newCols)
+              && length newCols <= colsLimit
+              && physicalSig origCols == physicalSig newCols
+              && all (`elem` origUnmets) newUnmets
+       in if sameElements then Just newCols else Nothing
+
+physicalSig :: [PageOutAt Sp] -> ([Slotted], [(NoteId, Int)], [Int], [Int], [PlacedRule], [Data.Text.Text], [Golem.Syntax.SrcSpan])
+physicalSig ps =
+  ( concatMap (map snd . poSlots) ps,
+    Map.toAscList $ Map.fromListWith (+) [(nid, len) | c <- ps, (nid, _, len) <- poFootnotes c],
+    Map.keys (Map.fromList [(tsTable t, ()) | c <- ps, t <- poTables c]),
+    Map.keys (Map.fromList [(bsBox b, ()) | c <- ps, b <- poBoxes c]),
+    concatMap poRules ps,
+    concatMap poLabels ps,
+    concatMap poMarks ps
+  )
 
 decorateSections :: [(Int, Int)] -> [PageOutAt Sp] -> [PageOutAt Sp]
 decorateSections starts = go Nothing

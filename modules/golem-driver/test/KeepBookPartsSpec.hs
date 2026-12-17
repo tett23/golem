@@ -60,7 +60,7 @@ tests =
         filter ((== DiagnosticCode "G07133") . diagCode) (plNotices layout) @?= [],
       testCase "root ADR 0401 I3: nested list source frames retain the inner item after outer fallback" $ do
         (_, layout) <- layoutOk (style "page" 2) "- f\\\n  f\\\n  f\\\n  f\n\n  - x\\\n    x\\\n    x\n" []
-        positions layout @?= replicate 3 (2, 0)
+        positions layout @?= [(2, 0), (2, 0), (2, 1)]
         let notices = filter ((== DiagnosticCode "G07133") . diagCode) (plNotices layout)
         length notices @?= 1
         map (spanStart . diagSpan) notices @?= [0],
@@ -89,7 +89,7 @@ tests =
         assertBool "table spans only physical pages two and three" (all (`elem` [2, 3]) tablePages && 2 `elem` tablePages && 3 `elem` tablePages),
       testCase "root ADR 0401 I2: a definition term follows its first description into a new page" $ do
         (_, layout) <- layoutOk (style "page" 2) (T.intercalate "\\\n" (replicate 5 "f") <> "\n\n= term\n  x\\\n  x\n") []
-        positions layout @?= [(2, 0), (2, 0)]
+        positions layout @?= [(2, 0), (2, 1)]
         let terms = [(poNumber p, poColumn p) | p <- plPages layout, (_, SLine ident) <- poSlots p, Just line <- [Map.lookup ident (plLines layout)], setLineText line == "term"]
         terms @?= [(2, 0)],
       testCase "root ADR 0401 I2: a definition preserves nested table header and first row" $ do
@@ -117,7 +117,7 @@ tests =
         positions layout @?= [(1, 0), (1, 1), (1, 1)],
       testCase "root ADR 0401 I2: page moves a list item that would cross a page" $ do
         (_, layout) <- layoutOk (style "page" 2) (source 4 3) []
-        positions layout @?= replicate 3 (2, 0),
+        positions layout @?= [(2, 0), (2, 0), (2, 1)],
       testCase "root ADR 0401 I2: spread retains an item on physical pages two and three" $ do
         (_, layout) <- layoutOk (style "spread" 1) ("@page-break\n\n" <> source 2 3) []
         positions layout @?= [(2, 0), (3, 0), (3, 0)],

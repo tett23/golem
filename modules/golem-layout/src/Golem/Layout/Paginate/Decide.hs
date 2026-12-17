@@ -318,7 +318,7 @@ fitting env st ls = length (takeWhile id (snd (foldl' step ((sUsed st, sNoteLine
           sep = if nl == 0 && noteLines > 0 then envSeparator env else 0
           u' = u + 1
           nl' = nl + noteLines + sep
-          ok = u' + nl' <= cap env st && (null acc || last acc)
+          ok = u' + nl' <= cap env st && u' <= bodyMax env st && (null acc || last acc)
        in ((u', nl'), acc <> [ok])
 
 -- | Room for the first line, the separator and a line of its notes if it has any.
@@ -326,7 +326,7 @@ roomForLine :: Env -> St -> [LineBox] -> Bool
 roomForLine env st ls =
   let noteLines = noteLinesOf (take 1 ls)
       sep = if sNoteLines st == 0 && noteLines > 0 then envSeparator env else 0
-   in free env st >= 1 + (if noteLines > 0 then sep + 1 else 0)
+   in bodyMax env st - sUsed st >= 1 && cap env st - sUsed st - sNoteLines st >= 1 + (if noteLines > 0 then sep + 1 else 0)
 
 -- | Whether the page before is a turned figure (golem-driver ADR 0039).
 afterPageFigure :: St -> Bool

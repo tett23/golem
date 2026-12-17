@@ -168,8 +168,8 @@ linkTests =
       case columnsFor geom 1 of
         [c1, c2] -> do
           let xs = [x0 | (_, x0 : _) <- as]
-          mapM_ (near (toPt (rectX c1))) (take 30 xs)
-          mapM_ (near (toPt (rectX c2))) (drop 30 xs)
+          mapM_ (near (toPt (rectX c1))) (take 17 xs)
+          mapM_ (near (toPt (rectX c2))) (drop 17 xs)
         other -> assertFailure (show other),
     testCase "[style url: ...] in the text is no link" $ do
       pdf <- miniPdf fakeProvider True horizontalStyle "[style url: https://example.com/]\n" []
