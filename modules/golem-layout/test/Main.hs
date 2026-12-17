@@ -6,6 +6,7 @@ import AlignSpec (alignTests)
 import AsciiBracketKinsokuSpec (asciiBracketKinsokuTests)
 import AvoidSpec (avoidTests)
 import BalanceColumnsSpec (balanceColumnsTests)
+import PageBreakingOptSpec (pageBreakingOptTests)
 import BookPartsEnum (bookPartsEnumTests)
 import BookPartsSpec qualified
 import BoxModelSpec (boxModelTests)
@@ -464,6 +465,7 @@ tests =
       combiningTests,
       nestedKagiTests,
       balanceColumnsTests,
+      pageBreakingOptTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,

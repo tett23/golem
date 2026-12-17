@@ -86,6 +86,7 @@ module Golem.Project.Style.Types
     headingParaStyle,
     headingBoxDef,
     KeepParts (..),
+    PageBreakingMode (..),
     Composition (..),
     KinsokuChoice (..),
     KinsokuSet (..),
@@ -1345,6 +1346,10 @@ resolveKinsokuSet style choice = case selected of
       explicit -> explicit
     empty = KinsokuSet [] [] [] []
 
+{- | How pages are broken in [composition] page-breaking (root ADR 0655). -}
+data PageBreakingMode = PageBreakOptimal | PageBreakGreedy
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
 data Composition = Composition
   { compKinsokuStrict :: !Bool,
     compKinsokuSet :: !KinsokuChoice,
@@ -1376,7 +1381,16 @@ data Composition = Composition
     {- | [composition] balance-columns: balance the heights of the columns
     on a page where a multi-column flow ends (root ADR 0654); the default
     is True
-    -} compBalanceColumns :: !Bool
+    -} compBalanceColumns :: !Bool,
+    {- | [composition] page-breaking: how pages are broken, "optimal" or
+    "greedy" (root ADR 0655); the default is PageBreakOptimal
+    -} compPageBreaking :: !PageBreakingMode,
+    {- | [composition] page-shortfall: maximum lines a page may close
+    earlier than full (root ADR 0655); the default is 2
+    -} compPageShortfall :: !Int,
+    {- | [composition] figure-distance-weight: weight of squared page
+    distance of deferred figures (root ADR 0655); the default is 10
+    -} compFigureDistanceWeight :: !Int
   }
   deriving stock (Eq, Show)
 
@@ -2541,7 +2555,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False True
+defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False True PageBreakOptimal 2 10
 
 defaultStyle :: Style
 defaultStyle =
@@ -3335,6 +3349,9 @@ instance FromValue Composition where
     tcy <- optKey "tate-chu-yoko"
     nk <- enumKey "nested-kagi" nestedKagiValues
     bc <- optKey "balance-columns"
+    pb <- enumKey "page-breaking" pageBreakingValues
+    ps <- optKeyOf "page-shortfall" naturalIntOf
+    fdw <- optKeyOf "figure-distance-weight" naturalIntOf
     let d = defaultComposition
     pure
       Composition
@@ -3354,7 +3371,10 @@ instance FromValue Composition where
           compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn,
           compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy,
           compNestedKagiShort = maybe (compNestedKagiShort d) (== "short") nk,
-          compBalanceColumns = fromMaybe (compBalanceColumns d) bc
+          compBalanceColumns = fromMaybe (compBalanceColumns d) bc,
+          compPageBreaking = case pb of Just "greedy" -> PageBreakGreedy; _ -> compPageBreaking d,
+          compPageShortfall = maybe (compPageShortfall d) fromIntegral ps,
+          compFigureDistanceWeight = maybe (compFigureDistanceWeight d) fromIntegral fdw
         }
 
 instance FromValue SidenoteStyle where

@@ -1,0 +1,7 @@
+run	mode	real	user	sys
+1	greedy	55.22	32.64	2.20
+1	optimal	59.70	38.14	2.17
+2	greedy	64.65	35.40	2.27
+2	optimal	102.99	40.75	2.38
+3	greedy	55.91	29.21	1.43
+3	optimal	86.43	44.55	2.09

@@ -47,6 +47,7 @@ module Golem.Layout.Paginate.State
 where
 
 import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -86,12 +87,14 @@ data Env = Env
 start of a section or a paragraph (docs/adr/0260, docs/adr/0261).
 -}
 data Pending = PendingBreak !BreakKind | PendingStart !StartOf !BreakKind
+  deriving stock (Eq, Show)
 
 {- | The box being placed (docs/adr/0271): its id, its grid lines before
 and after each part, the first grid line of its part in the column, and
 whether that part started at the top of an empty column.
 -}
 data BoxAt = BoxAt {baId :: !Int, baBefore :: !Int, baAfter :: !Int, baStart :: !Int, baTop :: !Bool}
+  deriving stock (Eq, Show)
 
 data St = St
   { sPage :: !Int,
@@ -159,12 +162,18 @@ data St = St
     -- | the grid lines of a column of the master frame of the next page, when an FMaster asks for them
     sNextCapacity :: !(Maybe Int),
     -- | target page, column-set first line and max body height for balancing (root ADR 0654)
-    sBalanceHeight :: !(Maybe (Int, Int, Int))
+    sBalanceHeight :: !(Maybe (Int, Int, Int)),
+    -- | target page -> shortfall lines for DP page breaking (root ADR 0655)
+    sPageShortfall :: !(Map Int Int),
+    -- | manuscript page where each waiting figure was first deferred (root ADR 0655)
+    sDeferredOrigins :: !(Map Int Int),
+    -- | (page, empty body lines) for each non-blank column closed (root ADR 0655)
+    sColumnEmpties :: ![(Int, Int)]
   }
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing Nothing
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing Nothing Map.empty Map.empty []
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int
@@ -180,13 +189,18 @@ cap env st = columnLines env st - maybe 0 baAfter (sBox st)
 columnLines :: Env -> St -> Int
 columnLines _ st = sCapacity st + sAdjust st
 
--- | The upper grid line for body content in the current column (root ADR 0654).
+-- | The upper grid line for body content in the current column (root ADR 0654, 0655).
 bodyMax :: Env -> St -> Int
-bodyMax env st = case sBalanceHeight st of
-  Just (p, fl, h)
-    | sPage st == p && top st == fl ->
-        min (cap env st) (top st + h - maybe 0 baAfter (sBox st))
-  _ -> cap env st
+bodyMax env st = min shortfallCap balanceCap
+  where
+    shortfallCap = case Map.lookup (sPage st) (sPageShortfall st) of
+      Just d | d > 0 -> max 0 (cap env st - d)
+      _ -> cap env st
+    balanceCap = case sBalanceHeight st of
+      Just (p, fl, h)
+        | sPage st == p && top st == fl ->
+            min (cap env st) (top st + h - maybe 0 baAfter (sBox st))
+      _ -> cap env st
 
 -- | The grid lines of the current column available to body content (root ADR 0654).
 bodyCap :: Env -> St -> Int
@@ -338,7 +352,12 @@ closePage :: Env -> St -> St
 closePage env st =
   if null (sSlots st) && null (sNotes st)
     then st
-    else st {sDone = PageOut (sPage st) (sColumn st) False (sSlots st) (sNotes st) (sLabels st) (sMarks st) (sTables st) (sSet st) (sRules st) (columnLines env st) (sUnmet st) [] (sBoxes st) : sDone st, sUnmet = []}
+    else
+      st
+        { sDone = PageOut (sPage st) (sColumn st) False (sSlots st) (sNotes st) (sLabels st) (sMarks st) (sTables st) (sSet st) (sRules st) (columnLines env st) (sUnmet st) [] (sBoxes st) : sDone st,
+          sUnmet = [],
+          sColumnEmpties = (sPage st, max 0 (columnLines env st - sNoteLines st - sUsed st)) : sColumnEmpties st
+        }
 
 -- | The next column of the page, or column 0 of the next page.
 nextColumn :: Env -> St -> St

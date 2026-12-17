@@ -46,8 +46,10 @@ module Golem.Layout.Paginate
     headingBlockAligned,
     Need (..),
     PageBreaking (..),
+    PageOptConfig (..),
     paginateHardPrefixes,
     paginateHardPrefixesBalanced,
+    paginateHardPrefixesOpt,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -73,11 +75,12 @@ import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate.BookParts (flattenBookParts, flowSlotIds, placeBookPart)
 import Golem.Layout.Paginate.Decide
+import Golem.Layout.Paginate.Optimize
 import Golem.Layout.Paginate.State
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..), ruleAfter, ruleAfterAtEnd)
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (HeadingBlockAlign (..), KeepParts (..))
+import Golem.Project.Style.Types (HeadingBlockAlign (..), KeepParts (..), PageBreakingMode (..))
 import Golem.Syntax (SrcSpan)
 
 {- | The pitch, span and offset of a heading of size @s@ and @m@ lines on
@@ -145,11 +148,15 @@ paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capac
 multi-column flow ends when @balance@ is 'True' (root ADR 0654).
 -}
 paginateHardPrefixesBalanced :: Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateHardPrefixesBalanced balance breaking hard avoid held maxLines separatorLines base capacity flows
-  | not balance = paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows
+paginateHardPrefixesBalanced = paginateHardPrefixesBalancedWith Map.empty
+
+paginateHardPrefixesBalancedWith :: Map Int Int -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
+paginateHardPrefixesBalancedWith shortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
+  | not balance && Map.null shortfalls = paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capacity flows
   | otherwise =
       let env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
-          (final0, checkpoints, closedByBreak) = placeAllTracked env Map.empty Set.empty (initialState env) flows
+          initSt = (initialState env) {sPageShortfall = shortfalls}
+          (final0, checkpoints, closedByBreak) = placeAllTracked env Map.empty Set.empty initSt flows
           final = closePage env final0
           leftover = sUnmet final
           done = reverse (sDone final)
@@ -161,8 +168,27 @@ paginateHardPrefixesBalanced balance breaking hard avoid held maxLines separator
           lastKey = case reverse groups of
             ((c : _) : _) -> Just (pageGroupKey c)
             _ -> Nothing
-          balancedGroups = map (balanceGroup env heights checkpoints closedByBreak lastKey) groups
+          balancedGroups = if balance then map (balanceGroup env heights checkpoints closedByBreak lastKey) groups else groups
        in withSections (sSections final) (concat balancedGroups)
+
+{- | Like 'paginateHardPrefixesBalanced', optimizing page breaks per interval
+by dynamic programming when 'pocMode' is 'PageBreakOptimal' and
+'pocShortfall' > 0 (root ADR 0655).
+-}
+paginateHardPrefixesOpt :: PageOptConfig -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
+paginateHardPrefixesOpt optCfg balance breaking hard avoid held maxLines separatorLines base capacity flows
+  | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 =
+      paginateHardPrefixesBalanced balance breaking hard avoid held maxLines separatorLines base capacity flows
+  | otherwise =
+      let env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+          intervals = splitIntervals base flows
+          goIntervals stAcc sfAcc [] = (stAcc, sfAcc)
+          goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) =
+            let winner = solveGridInterval env optCfg hasMore stAcc ivFlows
+                sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
+             in goIntervals (fst (dpState winner)) sfAcc' moreIvs
+          (_, shortfalls) = goIntervals (initialState env) Map.empty intervals
+       in paginateHardPrefixesBalancedWith shortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
 
 pageGroupKey :: PageOutAt pos -> (Int, pos)
 pageGroupKey p = (poNumber p, csFirstLine (poColumnSet p))
@@ -742,23 +768,25 @@ place env st f rest = case f of
   -- figures keep the order written: after a figure sent on, the next ones wait too (golem-layout ADR 0015)
   -- a split figure waits whole; placed, its parts follow its first with nothing between (root ADR 0623)
   FSplitFigure _
-    | not (null (sDeferred st)) -> st {sDeferred = sDeferred st <> [f]}
-    | otherwise -> placeDeferred env st [f]
+    | not (null (sDeferred st)) -> deferFigure st f
+    | otherwise ->
+        let res = placeDeferred env st [f]
+         in if null (sDeferred res) then res else recordDeferredOrigin st res f
   FFigure i n labels marks
-    | not (null (sDeferred st)) -> st {sDeferred = sDeferred st <> [f]}
+    | not (null (sDeferred st)) -> deferFigure st f
     | otherwise -> case spotOf env st i n of
         SpotAt u -> putSlot st {sUsed = u} n (SFigure i) labels marks
         -- left out of an empty column by the frames of wrap around (root ADR 0456)
         SpotUnplaced -> addUnmet (UnplacedBlock i) st
-        SpotNone -> st {sDeferred = sDeferred st <> [f]}
+        SpotNone -> deferFigure st f
   -- a turned figure takes a page with nothing on it, or waits (golem-driver ADR 0034)
   FPageFigure i labels marks
     | null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 -> pageFigure env st {sAdjust = 0} i labels marks
-    | otherwise -> st {sDeferred = sDeferred st <> [f]}
+    | otherwise -> deferFigure st f
   -- a figure across a spread takes an even page with nothing on it and the page after it, or waits (root ADR 0509)
   FSpreadFigure i labels marks
     | null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 && even (sPage st) -> spreadFigure env st {sAdjust = 0} i labels marks
-    | otherwise -> st {sDeferred = sDeferred st <> [f]}
+    | otherwise -> deferFigure st f
   FWrapped i n labels marks beside ->
     let st0 = flushFigures env st
         size = max n (length beside)
@@ -841,8 +869,11 @@ column that the least part fits without the frames, but past them not,
 leaves the code block out.
 -}
 placeCodeFrom :: Env -> St -> Int -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> St
-placeCodeFrom _ st _ _ _ [] = st
-placeCodeFrom env st ident c@(g, cap0, first, cont) isFirst ls =
+placeCodeFrom env st ident c isFirst ls = either undefined id (placeCodeFromStep Nothing env st ident c isFirst ls)
+
+placeCodeFromStep :: Maybe Int -> Env -> St -> Int -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> Either (St, Bool, [LineBox]) St
+placeCodeFromStep _ _ st _ _ _ [] = Right st
+placeCodeFromStep targetP env st ident c@(g, cap0, first, cont) isFirst ls =
   let len = length ls
       captionRows = if isFirst then cap0 else 0
       least = if isFirst then min len (max 1 first) else 1
@@ -852,6 +883,11 @@ placeCodeFrom env st ident c@(g, cap0, first, cont) isFirst ls =
       cutsRoom s = [a | (a, b) <- areas, b > sUsed s, a < sUsed s + free env s]
       room = minimum (free env st : [max 0 (a - sUsed st) | a <- cutsRoom st])
       k0 = length (takeWhile (\j -> headingNeed env st (spanOf j) (take j ls) <= room) [1 .. len])
+      stepCol s nextFirst nextLs =
+        let s' = nextColumn env s
+         in case targetP of
+              Just tp | sPage s' > tp -> Left (s', nextFirst, nextLs)
+              _ -> placeCodeFromStep targetP env s' ident c nextFirst nextLs
       put k =
         let (part, rest) = splitAt k ls
             n = spanOf k
@@ -860,19 +896,24 @@ placeCodeFrom env st ident c@(g, cap0, first, cont) isFirst ls =
               | all (null . lbNotes) part = putSlot st n (SCode l0 k n) (concatMap lbLabels part) (concatMap lbMarks part)
               | otherwise = (putBlock env st n part) {sSlots = sSlots st <> [(sUsed st, SCode l0 k n)], sHeadingOnly = False}
          in -- the next part past the frame in the column, or in the next column
-            if null rest then st1 else placeCodeFrom env (if null (cutsRoom st1) then nextColumn env st1 else st1) ident c False rest
+            if null rest
+              then Right st1
+              else
+                if null (cutsRoom st1)
+                  then stepCol st1 False rest
+                  else placeCodeFromStep targetP env st1 ident c False rest
    in if k0 >= least
         then put k0
         else
           if null (cutsRoom st)
-            then if isEmpty st then put least else placeCodeFrom env (nextColumn env st) ident c isFirst ls
+            then if isEmpty st then put least else stepCol st isFirst ls
             else case spotOf env st ident (spanOf least) of
               SpotAt v
-                | v /= sUsed st -> placeCodeFrom env st {sUsed = v} ident c isFirst ls
+                | v /= sUsed st -> placeCodeFromStep targetP env st {sUsed = v} ident c isFirst ls
                 -- an empty column that it does not fit even without the frames
                 | otherwise -> put least
-              SpotUnplaced -> addUnmet (UnplacedBlock ident) st
-              SpotNone -> placeCodeFrom env (nextColumn env st) ident c isFirst ls
+              SpotUnplaced -> Right (addUnmet (UnplacedBlock ident) st)
+              SpotNone -> stepCol st isFirst ls
 
 {- | Lines of one paragraph; orphans and widows are moved, by the keep of
 the paragraph (docs/adr/0261). A paragraph of keep-all-lines that its
@@ -883,29 +924,37 @@ part shorter than its keep placed in an empty column is recorded
 -}
 placeLines :: Env -> Keep -> St -> Bool -> [LineBox] -> St
 placeLines _ _ st _ [] = st
-placeLines env kp0 st0 isStart0 ls0@(l0 : _) = go kp0 st0 isStart0 ls0
+placeLines env kp0 st0 isStart0 ls0@(l0 : _) = either undefined id (placeLinesFrom Nothing env (lbId l0) kp0 st0 isStart0 ls0)
+
+placeLinesFrom :: Maybe Int -> Env -> Int -> Keep -> St -> Bool -> [LineBox] -> Either (St, Keep, Bool, [LineBox]) St
+placeLinesFrom _ _ _ _ st _ [] = Right st
+placeLinesFrom targetP env pid kp0 st0 isStart0 ls0 = go kp0 st0 isStart0 ls0
   where
-    pid = lbId l0
-    go _ st _ [] = st
+    stepCol kp s isStart' ls' =
+      let s' = nextColumn env s
+       in case targetP of
+            Just tp | sPage s' > tp -> Left (s', kp, isStart', ls')
+            _ -> go kp s' isStart' ls'
+    go _ st _ [] = Right st
     go kp st isStart ls
       | Just (required, source) <- hard,
         k0 < required,
         roomForLine env normal ls =
           if isEmpty st && fitting env normal ls < required
-            then addUnmet (UnplaceablePrefix source required) st
-            else go kp (nextColumn env st) isStart ls
-      | sAdjust st < 0 && isEmpty st && not (roomForLine env st ls) = go kp (nextColumn env st) isStart ls
+            then Right (addUnmet (UnplaceablePrefix source required) st)
+            else stepCol kp st isStart ls
+      | sAdjust st < 0 && isEmpty st && not (roomForLine env st ls) = stepCol kp st isStart ls
       | kAll kp && isStart && k0 < n =
           if isEmpty st || sHeadingOnly st
             then go kp {kAll = False} (addUnmet (SplitKept pid) st) isStart ls
-            else go kp (nextColumn env st) isStart ls
-      | k >= n = foldl' (putLine env) st ls
+            else stepCol kp st isStart ls
+      | k >= n = Right (foldl' (putLine env) st ls)
       | otherwise =
           let short =
                 [ShortPart FirstPart pid (kFirst kp) k | forced, isStart, k < kFirst kp]
                   <> [ShortPart LastPart pid (kLast kp) (n - k) | forced, n - k < kLast kp]
               st1 = foldl' (flip addUnmet) (foldl' (putLine env) st (take k ls)) short
-           in go kp (nextColumn env st1) (isStart && k == 0) (drop k ls)
+           in stepCol kp st1 (isStart && k == 0) (drop k ls)
       where
         n = length ls
         k0 = fitting env st ls
@@ -929,10 +978,18 @@ breaks its first verse line as a paragraph when none fits.
 -}
 placeStanza :: Env -> Keep -> St -> Bool -> [[LineBox]] -> St
 placeStanza _ _ st _ [] = st
-placeStanza env kp0 st0 isStart0 vs0 = go kp0 st0 isStart0 vs0
+placeStanza env kp0 st0 isStart0 vs0 = either undefined id (placeStanzaFrom Nothing env (maybe 0 lbId (listToMaybe (concat vs0))) kp0 st0 isStart0 vs0)
+
+placeStanzaFrom :: Maybe Int -> Env -> Int -> Keep -> St -> Bool -> [[LineBox]] -> Either (St, Keep, Bool, [[LineBox]]) St
+placeStanzaFrom _ _ _ _ st _ [] = Right st
+placeStanzaFrom targetP env pid kp0 st0 isStart0 vs0 = go kp0 st0 isStart0 vs0
   where
-    pid = maybe 0 lbId (listToMaybe (concat vs0))
-    go _ st _ [] = st
+    stepCol kp s isStart' vs' =
+      let s' = nextColumn env s
+       in case targetP of
+            Just tp | sPage s' > tp -> Left (s', kp, isStart', vs')
+            _ -> go kp s' isStart' vs'
+    go _ st _ [] = Right st
     go kp st isStart vs =
       let n = length vs
           room = fitting env st (concat vs)
@@ -943,16 +1000,16 @@ placeStanza env kp0 st0 isStart0 vs0 = go kp0 st0 isStart0 vs0
             let short =
                   [ShortPart FirstPart pid (kFirst kp) k | forced, isStart, k < kFirst kp]
                     <> [ShortPart LastPart pid (kLast kp) (n - k) | forced, n - k < kLast kp]
-             in go kp (nextColumn env (foldl' (flip addUnmet) (putVerses st (take k vs)) short)) False (drop k vs)
+             in stepCol kp (foldl' (flip addUnmet) (putVerses st (take k vs)) short) False (drop k vs)
           emptyish = isEmpty st || (sHeadingOnly st && roomForLine env st (concat vs))
        in if kAll kp && isStart && k0 < n
             then
               if isEmpty st || sHeadingOnly st
                 then go kp {kAll = False} (addUnmet (SplitKept pid) st) isStart vs
-                else go kp (nextColumn env st) isStart vs
+                else stepCol kp st isStart vs
             else
               if k2 >= n
-                then putVerses st vs
+                then Right (putVerses st vs)
                 else
                   if k2 > 0
                     then split False k2
@@ -965,7 +1022,7 @@ placeStanza env kp0 st0 isStart0 vs0 = go kp0 st0 isStart0 vs0
                                     short = [ShortPart LastPart pid (kLast kp) (n - 1) | n - 1 < kLast kp, not (null more)]
                                  in go kp (foldl' (flip addUnmet) st1 short) False more
                           _ -> split True k0
-                        else go kp (nextColumn env st) isStart vs
+                        else stepCol kp st isStart vs
 
 {- | A paragraph or heading with rules (golem-driver ADR 0027): the area of
 its rule before, its lines and the area of its rule after as one block.
@@ -1259,3 +1316,249 @@ markPages sections ps =
 -- | The most rounds of the fixed point of page-number references (S2).
 maxIterations :: Int
 maxIterations = 5
+
+figureKey :: Flow -> Maybe Int
+figureKey = \case
+  FFigure i _ _ _ -> Just i
+  FSplitFigure (FFigure i _ _ _ : _) -> Just i
+  FPageFigure i _ _ -> Just i
+  FSpreadFigure i _ _ -> Just i
+  _ -> Nothing
+
+deferFigure :: St -> Flow -> St
+deferFigure st f = recordDeferredOrigin st (st {sDeferred = sDeferred st <> [f]}) f
+
+recordDeferredOrigin :: St -> St -> Flow -> St
+recordDeferredOrigin origSt resSt f =
+  let origins = case figureKey f of
+        Just i -> Map.insertWith (\_ old -> old) i (sPage origSt) (sDeferredOrigins resSt)
+        Nothing -> sDeferredOrigins resSt
+   in resSt {sDeferredOrigins = origins}
+
+data ResumeGrid
+  = RFlow !Flow
+  | RLines !Int !Keep !Bool ![LineBox]
+  | RStanza !Int !Keep !Bool ![[LineBox]]
+  | RCode !Int !(CodeGeometry, Int, Int, Bool) !Bool ![LineBox]
+  deriving stock (Eq, Show)
+
+data ResumeGridKey
+  = RKFlow !Int
+  | RKLines !Int !Int !Keep !Bool !Int
+  | RKStanza !Int !Int !Keep !Bool !Int !Int
+  | RKCode !Int !Int !Bool !Int
+  deriving stock (Eq)
+
+resumeGridKey :: [ResumeGrid] -> Maybe ResumeGridKey
+resumeGridKey [] = Nothing
+resumeGridKey (x : xs) =
+  let remLen = length xs
+   in Just $ case x of
+        RFlow _ -> RKFlow remLen
+        RLines pid kp isStart ls -> RKLines remLen pid kp isStart (length ls)
+        RStanza pid kp isStart vs -> RKStanza remLen pid kp isStart (length vs) (maybe 0 length (listToMaybe vs))
+        RCode ident _ isFirst ls -> RKCode remLen ident isFirst (length ls)
+
+data DPKeyGrid = DPKeyGrid
+  { dpgPage :: !Int,
+    dpgColumn :: !Int,
+    dpgUsed :: !Int,
+    dpgNoteLines :: !Int,
+    dpgSlots :: ![(Int, Slotted)],
+    dpgNotes :: ![(NoteId, Int, Int)],
+    dpgDeferred :: ![Flow],
+    dpgDeferredOrigins :: !(Map Int Int),
+    dpgPendingNotes :: ![(NoteId, Int, Int)],
+    dpgBreaks :: ![Pending],
+    dpgSet :: !ColumnSet,
+    dpgOuter :: !ColumnSet,
+    dpgReserved :: !Int,
+    dpgNeed :: !(Maybe (SrcSpan, Int)),
+    dpgNeedAt :: !(Maybe (Int, Int)),
+    dpgSpaces :: ![(Int, Int)],
+    dpgAdjust :: !Int,
+    dpgNoBreak :: ![(Unmet, Int, Int, Int, (Int, Bool))],
+    dpgBlank :: ![(SrcSpan, Int)],
+    dpgSeen :: !Bool,
+    dpgLastDeferred :: !Bool,
+    dpgHeadingOnly :: !Bool,
+    dpgBox :: !(Maybe BoxAt),
+    dpgBoxes :: ![BoxSegment],
+    dpgSetAdjust :: !Int,
+    dpgCapacity :: !Int,
+    dpgNextCapacity :: !(Maybe Int),
+    dpgAfterPageFigure :: !Bool,
+    dpgRemaining :: !(Maybe ResumeGridKey)
+  }
+  deriving stock (Eq)
+
+dpKeyGrid :: St -> [ResumeGrid] -> DPKeyGrid
+dpKeyGrid st remItems =
+  DPKeyGrid
+    { dpgPage = sPage st,
+      dpgColumn = sColumn st,
+      dpgUsed = sUsed st,
+      dpgNoteLines = sNoteLines st,
+      dpgSlots = sSlots st,
+      dpgNotes = sNotes st,
+      dpgDeferred = sDeferred st,
+      dpgDeferredOrigins = sDeferredOrigins st,
+      dpgPendingNotes = sPendingNotes st,
+      dpgBreaks = sBreaks st,
+      dpgSet = sSet st,
+      dpgOuter = sOuter st,
+      dpgReserved = sReserved st,
+      dpgNeed = sNeed st,
+      dpgNeedAt = sNeedAt st,
+      dpgSpaces = sSpaces st,
+      dpgAdjust = sAdjust st,
+      dpgNoBreak = sNoBreak st,
+      dpgBlank = sBlank st,
+      dpgSeen = sSeen st,
+      dpgLastDeferred = sLastDeferred st,
+      dpgHeadingOnly = sHeadingOnly st,
+      dpgBox = sBox st,
+      dpgBoxes = sBoxes st,
+      dpgSetAdjust = sSetAdjust st,
+      dpgCapacity = sCapacity st,
+      dpgNextCapacity = sNextCapacity st,
+      dpgAfterPageFigure = afterPageFigure st,
+      dpgRemaining = resumeGridKey remItems
+    }
+
+solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid]) PageOut
+solveGridInterval env optCfg hasMore initSt ivFlows =
+  let initItems = map RFlow ivFlows
+      initNode = DPNode (dpKeyGrid initSt initItems) (initSt, initItems) 0 0 [] [] True []
+   in solveInterval 64 expand initNode
+  where
+    shortfall = pocShortfall optCfg
+    figWeight = pocFigureWeight optCfg
+    expand node =
+      let (st0, rem0) = dpState node
+          p = sPage st0
+          prevHead = take 1 (sDone st0)
+          prevCount = length prevHead
+          runWith d =
+            let stRun = st0 {sPageShortfall = if d > 0 then Map.singleton p d else Map.empty, sDone = prevHead, sColumnEmpties = [], sUnmet = []}
+                res = stepOnePageGrid env hasMore p stRun rem0
+                (finished, st1, rem1) = case res of
+                  Left (s', r') -> (False, s', r')
+                  Right s' -> (True, s', [])
+                newPages = reverse (take (length (sDone st1) - prevCount) (sDone st1))
+                unmets = concatMap poUnmet newPages <> [u | finished, u <- sUnmet st1]
+                (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
+                origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
+                empties = sColumnEmpties st1
+                maxP = maximum (0 : map fst empties)
+                emptyCost =
+                  if finished
+                    then sum [e * e | (pg, e) <- empties, pg /= maxP]
+                    else sum [e * e | (_, e) <- empties]
+                pageCountAdded = Map.size (Map.fromList [(poNumber c, ()) | c <- newPages])
+                stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = []}
+                node' =
+                  DPNode
+                    { dpKey = dpKeyGrid stClean rem1,
+                      dpState = (stClean, rem1),
+                      dpPages = dpPages node + pageCountAdded,
+                      dpCost = dpCost node + emptyCost + figCost,
+                      dpDRev = d : dpDRev node,
+                      dpShortfallsRev = (p, d) : dpShortfallsRev node,
+                      dpIsGreedy = dpIsGreedy node && d == 0,
+                      dpOutRev = reverse newPages <> dpOutRev node
+                    }
+             in (finished, unmets, node')
+          accountPage (origMap, accCost) c =
+            let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
+                m2 = foldl' dropUnplaced m1 (poUnmet c)
+             in (m2, c1)
+          accountSlot pg (m, acc) (_, slot) = case slot of
+            SFigure fid -> charge figWeight pg fid (m, acc)
+            SPageFigure fid -> charge figWeight pg fid (m, acc)
+            _ -> (m, acc)
+          charge w pg fid (m, acc) = case Map.lookup fid m of
+            Just origP ->
+              let dist = max 0 (pg - origP)
+               in (Map.delete fid m, acc + w * dist * dist)
+            Nothing -> (m, acc)
+          dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
+          dropUnplaced m _ = m
+          (fin0, unmet0, node0) = runWith 0
+          candidates =
+            (fin0, node0)
+              : [ (finD, nodeD)
+                  | d <- [1 .. shortfall],
+                    let (finD, unmetD, nodeD) = runWith d,
+                    dpPages nodeD > dpPages node,
+                    all (`elem` unmet0) unmetD
+                ]
+          fins = [n | (True, n) <- candidates]
+          conts = [n | (False, n) <- candidates]
+       in (fins, conts)
+
+stepOnePageGrid :: Env -> Bool -> Int -> St -> [ResumeGrid] -> Either (St, [ResumeGrid]) St
+stepOnePageGrid env hasMore targetP = go
+  where
+    go st []
+      | hasMore =
+          let st1 = applyBreaks env st
+              st2 = foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st1 (sNoBreak st1)
+           in Right st2 {sNoBreak = [], sLastDeferred = True}
+      | otherwise =
+          let st1 = foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st (sNoBreak st)
+              st2 = st1 {sBreaks = [], sNeed = Nothing, sNeedAt = Nothing, sNoBreak = [], sBlank = []}
+              dropBlanks s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st1)
+              res
+                | null (sBlank st1) = flushDeferred env st2
+                | null (sDeferred st2) = flushDeferred env (dropBlanks st2)
+                | otherwise = flushDeferred env (dropBlanks (nextColumn env st2))
+           in Right (closePage env res)
+    go st (item : rest) =
+      let flowRest = [f | RFlow f <- rest]
+          env' = env {envCapacity = sCapacity st}
+          finishFlow st1 =
+            let st2 = checkNoBreak st1
+                st3 = st2 {sSeen = True, sLastDeferred = False, sSpaces = []}
+             in if sPage st3 > targetP then Left (st3, rest) else go st3 rest
+       in case item of
+            RLines pid kp isStart ls -> case placeLinesFrom (Just targetP) env' pid kp st isStart ls of
+              Left (st', kp', isStart', ls') ->
+                let stChecked = if isStart' then st' else checkNoBreak st'
+                 in Left (stChecked, RLines pid kp' isStart' ls' : rest)
+              Right st' -> finishFlow st'
+            RStanza pid kp isStart vs -> case placeStanzaFrom (Just targetP) env' pid kp st isStart vs of
+              Left (st', kp', isStart', vs') ->
+                let stChecked = if isStart' then st' else checkNoBreak st'
+                 in Left (stChecked, RStanza pid kp' isStart' vs' : rest)
+              Right st' -> finishFlow st'
+            RCode ident c isFirst ls -> case placeCodeFromStep (Just targetP) env' st ident c isFirst ls of
+              Left (st', isFirst', ls') ->
+                let stChecked = if isFirst' then st' else checkNoBreak st'
+                 in Left (stChecked, RCode ident c isFirst' ls' : rest)
+              Right st' -> finishFlow st'
+            RFlow f -> case f of
+              FParagraph kp ls ->
+                let stB = applyBreaks env' st
+                 in if sPage stB > targetP
+                      then Left (stB, item : rest)
+                      else
+                        let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
+                         in if sPage stPre > targetP
+                              then Left (stPre, item : rest)
+                              else case ls of
+                                [] -> finishFlow stPre
+                                (l0 : _) ->
+                                  let stKeep = keep env' stPre (\s -> needIn env' s (Need (firstPart kp True (length ls)) 0) (nextNeed env' flowRest))
+                                   in if sPage stKeep > targetP
+                                        then Left (stKeep, item : rest)
+                                        else case placeLinesFrom (Just targetP) env' (lbId l0) kp stKeep True ls of
+                                          Left (st', kp', isStart', ls') ->
+                                            let stChecked = if isStart' then st' else checkNoBreak st'
+                                             in Left (stChecked, RLines (lbId l0) kp' isStart' ls' : rest)
+                                          Right st' -> finishFlow st'
+              _ ->
+                let st' = step env' st f flowRest
+                 in if sPage st' > targetP
+                      then Left (st', rest)
+                      else go st' rest

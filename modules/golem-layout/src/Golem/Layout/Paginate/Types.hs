@@ -31,6 +31,7 @@ module Golem.Layout.Paginate.Types
     clearFrom,
     Spot (..),
     PageBreaking (..),
+    PageOptConfig (..),
   )
 where
 
@@ -40,7 +41,7 @@ import Golem.Layout.Code (CodeGeometry)
 import Golem.Layout.Look (NoteId (..))
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp)
-import Golem.Project.Style.Types (KeepParts)
+import Golem.Project.Style.Types (KeepParts, PageBreakingMode (..))
 import Golem.Syntax (SrcSpan)
 
 data NoteBody = NoteBody {nbId :: !NoteId, nbLines :: !Int}
@@ -419,5 +420,15 @@ keep-last-rows (root ADR 0646).
 data PageBreaking = PageBreaking
   { pbKeepFirstRows :: !Int,
     pbKeepLastRows :: !Int
+  }
+  deriving stock (Eq, Show)
+
+{- | Dynamic programming page-breaking configuration from [composition]
+(root ADR 0655).
+-}
+data PageOptConfig = PageOptConfig
+  { pocMode :: !PageBreakingMode,
+    pocShortfall :: !Int,
+    pocFigureWeight :: !Int
   }
   deriving stock (Eq, Show)

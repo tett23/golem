@@ -473,7 +473,6 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **Markdown のインライン記法**：強調などのインライン要素はすべて角括弧のコマンド記法で書く。行指向の軽量記法はブロック層（見出し、リスト、定義リスト）に限って残す。
 - **マクロ**：構文 `[!` と `@!` の予約のみ行い、実装しない。予約された記法を書くと [G01100](diagnostics/01.md#g01100) になる（[ADR 0115](adr/0115-reserved-syntax-code.md)）。導入する場合も hygienic な AST 変換[^hygienic]に限り、テキスト置換型は採らない。
 - **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
-- **改ページの大域の最適化**：改ページは、段落の行分割のような大域の最適化をせず、先頭から順に詰める方式とする。見開きの単位の最適化と段の高さの調整も行わない。これらを扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 - **数式の組版**：`[syntax] math = true` のプロジェクトに限り、組み込みの TeX サブセット数式（`$…$` と `math` コードブロック）と `tikz` コードブロックを有効にする（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。既定値（`false`）では `$` を文字として、また `math` と `tikz` を通常のコードブロックとして扱う。
@@ -3078,6 +3077,12 @@ folio = { position = "bottom-outside", format = "{n}" }
 値は真偽値で、既定は `true` である。
 型の違う値は G03142 とする。
 段が一つの段の集まりでは何もしない。
+
+`page-breaking`、`page-shortfall`、`figure-distance-weight` は、改ページの選び方を決める（「改ページ」の節、[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）。
+
+- `page-breaking`（既定は `"optimal"`）：改ページの選び方として `"optimal"`（動的計画法）または `"greedy"`（先頭から順に詰める）を指定する。選択肢に無い文字列は G03006、型の違う値は G03142 とする。
+- `page-shortfall`（既定は 2）：一つのページを満ちる位置より何行まで早く閉じてよいかを 0 以上の整数で指定する。型の違う値は G03142、負の整数は G02103 とする。`0` のときは先頭から順に詰める。
+- `figure-distance-weight`（既定は 10）：送った図版の距離のコストの重みを 0 以上の整数で指定する。型の違う値は G03142、負の整数は G02103 とする。
 
 `pretolerance`、`tolerance`、`emergency-stretch` は、PDF の行分割の三つの段階の値である（「行分割」の節、[golem-layout ADR 0001](golem-layout/adr/0001-knuth-plass-line-breaking.md)）。
 
@@ -8787,8 +8792,29 @@ HTML と同じ三つの位置の行アキは、何も出力しない。
 
 ## 改ページ
 
-PDF の改ページは、行を版面の格子に先頭から順に詰めて決める（[golem-layout ADR 0003](golem-layout/adr/0003-pagination-and-s2.md)）。
+PDF の改ページは、`[composition]` の `page-breaking` が `"optimal"`（既定）で `page-shortfall` が 1 以上のとき、原稿の改ページで区切った区間ごとに動的計画法で選ぶ（[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）。
+`page-breaking = "greedy"` または `page-shortfall = 0` のときは、行を版面の格子に先頭から順に詰めて決める（[golem-layout ADR 0003](golem-layout/adr/0003-pagination-and-s2.md)）。
 見出しの `page-break = "recto"` は、その階層の見出しを奇数ページから始める。
+
+### 区間ごとの動的計画法による改ページ
+
+本を、ページを必ず閉じる原稿の改ページ（改ページ、改丁、偶数ページへの改ページと、一段組みで改ページになる改段）で区間に分け、前から順に選ぶ（[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）。
+前の区間で選んだ組み方を閉じた状態（送った図版と続きの脚注を含む）から次の区間を始め、区間をまたいだ最適は求めない。
+
+区間の各ページでは、そのページの始めの状態から今の規則で置いたときに閉じる位置を d = 0 とし、本文の上限を d 行（d = 1 … `page-shortfall`）下げて閉じた位置を候補とする。
+自由な配置では、d 行を版面の格子の行送り（`[page.grid]`）の d 倍の長さとする。
+脚注の入る行と空の段かどうかの判定には、下げる前の段の行の数を使う。
+置き直したときに d = 0 で出ない diagnostic が出る候補は使わず、選んだ組み方の diagnostic だけを出力する。
+
+区間ごとに、まずページの数が最も少なく、その中で次のコスト（すべて整数）の和が最も小さい組み方を選ぶ。
+同じページの数とコストの組み方が二つ以上あれば、前のページから順に比べて d の小さいほうを選ぶ。
+
+- 区間の最後のページを除く各ページの、段ごとの本文の空いた行の数の二乗の和。自由な配置では、空いた長さを版面の格子の行送りで割った商（切り捨て）を空いた行の数とする。
+- 送った図版ごとに、原稿の位置のページから置いたページまでのページの数の二乗に `figure-distance-weight` を掛けた値。
+
+ページを閉じた状態（`advance` の後に残る `St` のすべての項目と、待っている図版ごとの原稿の位置のページ）が等しい候補は一つにまとめ、ページの数とコストの小さいほうを残す。
+一つのページで残す状態は最大 64 個とし、超えたらページの数、コスト、d の並びの順に小さいものを残す。
+ただし、区間の始めから d = 0 だけで進んだ状態はいつも残す。
 
 ### 段落と連の分け方
 

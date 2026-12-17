@@ -446,6 +446,9 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: number-unit-penalty] | [code: 10000] | 数字とその後の仮名か漢字（[code: 100円]、[code: 3人]）のあいだで行を分けるときの、避けたさの度合いです。-9999 から 10000 までで、既定の 10000 ではそこで分けません。漢数字の後ろと、空白を挟む組には当てません。 |
 | [code: keep-parts] | [code: "column"] | 表、リスト項目、定義用語と最初の説明行、図版とキャプションを保つ単位です。[code: "column"] は段、[code: "page"] は物理ページ、[code: "spread"] は物理ページ2と3、4と5の見開きです。同じ単位の段の間では分けられます。空の単位にも収まらず分けると G07133 の notice を一度出します。図版とキャプションは従来どおり分けず、一段に置きます。 |
 | [code: balance-columns] | [code: true] | 二段以上の段組みで、本の最後のページ、改ページと改丁の前のページ、段数が変わる前のページの段の高さをそろえます。[code: false] にするとそろえません。 |
+| [code: page-breaking] | [code: "optimal"] | 改ページの選び方です。[code: "optimal"] は区間ごとに動的計画法で選び、[code: "greedy"] は先頭から順に詰めます。 |
+| [code: page-shortfall] | [code: 2] | 一つのページを満ちる位置より何行まで早く閉じてよいかを 0 以上の整数で指定します。[code: 0] にすると先頭から順に詰めます。 |
+| [code: figure-distance-weight] | [code: 10] | 送った図版の距離のコストの重みを 0 以上の整数で指定します。 |
 | [code: hyphenation-exceptions] | なし | 本の欧文の語の分け方（分綴の例外）です。[code: \[composition.hyphenation-exceptions\]] の表に、[code: en = \["ta-ble", "pro-ject"\]] のように言語のタグごとに語の配列を書きます。語の分けてよい位置に [code: -] を書き、[code: -] のない語は分けません。 |
 
 [code: hyphenation-exceptions] の語と言語のタグの誤りは、原稿の [code: @hyphenation-exceptions] と同じエラー（G03126 から G03130）になります。

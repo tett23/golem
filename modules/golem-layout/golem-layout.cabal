@@ -62,6 +62,7 @@ library
   other-modules:    Golem.Layout.Hyphenation.Embed
                     Golem.Layout.Orientation.Table
                     Golem.Layout.Paginate.BookParts
+                    Golem.Layout.Paginate.Optimize
                     Golem.Layout.Paginate.Types
   build-depends:
     , base               >=4.20 && <4.21
@@ -95,6 +96,7 @@ test-suite golem-layout-test
                     RefNumberKeepSpec
                     AvoidSpec
                     BalanceColumnsSpec
+                    PageBreakingOptSpec
                     BookPartsEnum
                     DeferredHeadingEnum
                     BoxModelSpec
