@@ -11,7 +11,7 @@ aarch64	azure	golem-driver-output-test	111
 aarch64	azure	golem-driver-page-test	226
 aarch64	azure	golem-driver-parallel-test	32
 aarch64	azure	golem-driver-pdf-test	382
-aarch64	azure	golem-emet-test	254
+aarch64	azure	golem-emet-test	630
 aarch64	azure	golem-epub-test	10
 aarch64	azure	golem-eval-test	28
 aarch64	azure	golem-evaluate-test	10
@@ -57,7 +57,7 @@ x86_64	aws	golem-driver-output-test	106
 x86_64	aws	golem-driver-page-test	172
 x86_64	aws	golem-driver-parallel-test	30
 x86_64	aws	golem-driver-pdf-test	220
-x86_64	aws	golem-emet-test	184
+x86_64	aws	golem-emet-test	630
 x86_64	aws	golem-epub-test	10
 x86_64	aws	golem-eval-test	26
 x86_64	aws	golem-evaluate-test	10
@@ -103,7 +103,7 @@ x86_64	azure	golem-driver-output-test	142
 x86_64	azure	golem-driver-page-test	282
 x86_64	azure	golem-driver-parallel-test	42
 x86_64	azure	golem-driver-pdf-test	260
-x86_64	azure	golem-emet-test	234
+x86_64	azure	golem-emet-test	802
 x86_64	azure	golem-epub-test	10
 x86_64	azure	golem-eval-test	26
 x86_64	azure	golem-evaluate-test	10
