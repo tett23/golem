@@ -10,12 +10,14 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Text.IO qualified as TIO
 import Golem.Doc.IR
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
 import Support (copyTree)
+import System.Directory (copyFile)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -73,8 +75,65 @@ emetSamplesTests =
           [segment a | Ruby _ _ a <- inlinesOf filters]
             @?= [("薔薇", "ばら"), ("檸檬水", "れもんすい"), ("檸檬", "れもん"), ("苺", "いちご")]
           -- 20. halfwidth: the code block is left alone
-          [map clText (codeLines c) | Block _ _ _ (CodeBlock c) <- filters] @?= [["ＧＯＬＥＭ"]]
+          [map clText (codeLines c) | Block _ _ _ (CodeBlock c) <- filters] @?= [["ＧＯＬＥＭ"]],
+      testCase "root ADR 0694 I1: horizontal leaves the document unchanged" $
+        withDigitTcySample "horizontal" $
+          \original filtered -> filtered @?= original,
+      testCase "root ADR 0694 I2, I3: only isolated two-digit text in vertical prose" $
+        withDigitTcySample "vertical" $ \original filtered -> do
+          case drop 1 filtered of
+            firstBlock@(Block _ _ _ (Paragraph firstStyle first)) : Block _ _ _ (Paragraph secondStyle second) : _ -> do
+              firstStyle @?= Just (StyleRef "example" Map.empty)
+              secondStyle @?= Just (StyleRef "example" (Map.singleton "indent" (StyleWord "1zw")))
+              pieces first @?= [Left "第", Right "12", Left "回、", Right "09", Left "巻"]
+              pieces second
+                @?= [Left "1、123、3.14、x86、2026/12、１２、１12、+12、12%、ab_12、12:30、12-34、12,345、", Right "12", Left "時", Right "30", Left "分"]
+              blockLabel firstBlock @?= Just "round"
+              blockLang firstBlock @?= Just "ja"
+            _ -> assertFailure "expected two top-level prose paragraphs after the heading"
+          let paragraphMetadata = map (\b -> (blockSpan b, blockLabel b, blockLang b)) . take 2 . drop 1
+          paragraphMetadata filtered @?= paragraphMetadata original
+          take 1 filtered @?= take 1 original
+          drop 3 filtered @?= drop 3 original,
+      testCase "root ADR 0695 I1: the auto-tcy-digits sample keeps the rule row of its | table" $ do
+        let ruleRows bs = [(tableStyleName t, tableRuleRow t) | Block _ _ _ (TableBlock t) <- bs]
+        withDigitTcySample "horizontal" $ \original filtered -> do
+          ruleRows original @?= [(Nothing, True)]
+          ruleRows filtered @?= ruleRows original
+        withDigitTcySample "vertical" $ \original filtered -> do
+          ruleRows original @?= [(Nothing, True)]
+          ruleRows filtered @?= ruleRows original
     ]
+
+{- | Evaluates the sample of auto-tcy-digits with the writing mode given,
+without and with the filter, and passes the blocks of the manuscript of
+both to the check.
+-}
+withDigitTcySample :: Text -> ([Block] -> [Block] -> Assertion) -> Assertion
+withDigitTcySample mode checkBlocks = withSystemTempDirectory "golem-emet-digit-tcy" $ \tmp -> do
+  copyTree "../../examples/driver/emet-samples/auto-tcy-digits" tmp
+  copyFile "../../extensions/auto-tcy-digits.emet" (tmp </> "auto-tcy-digits.emet")
+  let manifest = tmp </> "manifest.toml"
+      style = tmp </> "style.toml"
+      evaluateBlocks = do
+        e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
+        evDiagnostics e @?= []
+        pure (blocksOf e "sample.gm")
+  styleSource <- TIO.readFile style
+  TIO.writeFile style (T.replace "\"vertical\"" ("\"" <> mode <> "\"") styleSource)
+  configured <- TIO.readFile manifest
+  TIO.writeFile manifest (fst (T.breakOn "\n[[filters]]\n" configured))
+  original <- evaluateBlocks
+  TIO.writeFile manifest configured
+  filtered <- evaluateBlocks
+  checkBlocks original filtered
+
+-- | The text and the tate-chu-yoko of a paragraph, in order.
+pieces :: [Inline] -> [Either Text Text]
+pieces = map $ \case
+  Text _ input -> Left input
+  Tcy _ (TcyLiteral digits) -> Right digits
+  inline -> Left (T.pack (show inline))
 
 withSamples :: (FilePath -> IO a) -> IO a
 withSamples k = withSystemTempDirectory "golem-emet-samples" $ \tmp -> do
