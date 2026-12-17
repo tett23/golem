@@ -231,7 +231,7 @@ loadEntry entryPath closureSources = do
       modCb <- mkHostModuleCallback defaultHostModuleHandler
       _ <- c_setHostCallback engine effCb
       (regRc, regBytes) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
-        callOutBytes (\op ol oc -> c_registerHostModule engine ptr len modCb op ol oc)
+        callOutBytes (c_registerHostModule engine ptr len modCb)
       if regRc /= 0
         then do
           c_engineFree engine
@@ -262,7 +262,7 @@ loadEntry entryPath closureSources = do
                   ]
           (loadRc, prog, diagBytes) <- alloca $ \progPtr ->
             withCborBytes reqTerm $ \ptr len -> do
-              (rc, bytes) <- callOutBytes (\op ol oc -> c_loadMemoryProject engine ptr len progPtr op ol oc)
+              (rc, bytes) <- callOutBytes (c_loadMemoryProject engine ptr len progPtr)
               p <- peek progPtr
               pure (rc, p, bytes)
           if loadRc /= 0 || prog == nullPtr
@@ -288,7 +288,7 @@ prepareUserFile engine (path, src) = do
             (TString "source", TString src)
           ]
   (rc, respBytes) <- withCborBytes queryTerm $ \ptr len ->
-    callOutBytes (\op ol oc -> c_ideQueryCbor engine ptr len op ol oc)
+    callOutBytes (c_ideQueryCbor engine ptr len)
   let imports =
         if rc == 0
           then extractImportModules respBytes
@@ -304,7 +304,7 @@ callEntry entry fnName args = do
             (TString "args", TList (map argToTerm args))
           ]
   (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
-    callOutBytes (\op ol oc -> c_callCbor (eeProgram entry) ptr len op ol oc)
+    callOutBytes (c_callCbor (eeProgram entry) ptr len)
   case decodeTermFromBytes respBytes of
     Left err -> pure (Left (EmbedDecodeFailed err))
     Right term ->

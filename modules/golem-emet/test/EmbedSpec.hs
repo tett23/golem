@@ -1,6 +1,7 @@
 module EmbedSpec (embedTests) where
 
 import Control.Exception (bracket)
+import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -222,7 +223,6 @@ embedTests =
           res @?= Right (ValString "Horizontal")
     ]
   where
-    forM_ = flip mapM_
     stripInlineSpan = \case
       D.Text _ s -> D.Text S.callSpan s
       other -> other
