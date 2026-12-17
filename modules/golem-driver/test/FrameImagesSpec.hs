@@ -19,7 +19,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Driver (BuildOptions (..), BuildResult (..), Target (..), build, defaultOptions)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..), Unit (..), toSp)
-import Golem.Project.Style.Types (FitAnchor (..), FrameFit (..))
+import Golem.Project.Style.Types (FitAnchor (..), FrameFit (..), fitAnchorFractions)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), isError)
 import Golem.Typeset (FrameImage (..), PdfLayout (..), PlacedFrame (..))
 import Golem.Typeset.Flow.Geometry (fitImageRect)
@@ -102,9 +102,21 @@ frameImagesTests =
         codes @?= []
         bytes <- maybe (assertFailure "no PDF") pure pdf
         length (filter (BS.isInfixOf "/Subtype /Image") (BC.lines bytes)) @?= 1,
-      testCase "root ADR 0527 I1: none puts the image at 100%, its top left at that of the bounds, whatever the anchor" $
-        forM_ (cases FitNone) $ \(b@(Rect bx by _ bh), s, a, r@(Rect x y _ h)) ->
-          assertBool (show (b, s, a, r)) (ofSize r s && near1 x bx && near1 (y + h) (by + bh)),
+      testCase "root ADR 0729 I1: none puts the image at 100%, its anchor point at that of the bounds" $
+        forM_ (cases FitNone) $ \(b@(Rect (Sp bx) (Sp by) (Sp bw) (Sp bh)), s, a, r@(Rect (Sp x) (Sp y) (Sp w) (Sp h))) ->
+          let (ax, ay) = fitAnchorFractions a
+              rx = fromInteger x + ax * fromInteger w
+              ry = fromInteger y + (1 - ay) * fromInteger h
+              tbx = fromInteger bx + ax * fromInteger bw
+              tby = fromInteger by + (1 - ay) * fromInteger bh
+           in assertBool (show (b, s, a, r)) (ofSize r s && abs (rx - tbx) <= 1 && abs (ry - tby) <= 1),
+      testCase "root ADR 0729 A1: none aligns a 300x150 image in a 200x200 frame at the chosen anchor as InDesign 2027" $ do
+        let b = Rect 0 0 (200 * 65536) (200 * 65536)
+            s = (300 * 65536, 150 * 65536)
+        fitImageRect FitNone AnchorTopLeft b s @?= Rect 0 (50 * 65536) (300 * 65536) (150 * 65536)
+        fitImageRect FitNone AnchorTop b s @?= Rect (-(50 * 65536)) (50 * 65536) (300 * 65536) (150 * 65536)
+        fitImageRect FitNone AnchorCenter b s @?= Rect (-(50 * 65536)) (25 * 65536) (300 * 65536) (150 * 65536)
+        fitImageRect FitNone AnchorBottomRight b s @?= Rect (-(100 * 65536)) 0 (300 * 65536) (150 * 65536),
       testCase "root ADR 0527 I2: fill-proportionally keeps the proportions, holds the bounds and meets them on one side" $
         forM_ (cases FitFillProportionally) $ \(b, s, a, r) ->
           assertBool (show (b, s, a, r)) (proportional r s && holds r b && oneSideMeets r b),
@@ -124,13 +136,13 @@ frameImagesTests =
         fitImageRect FitProportionally AnchorCenter b (13107200, 6553600) @?= Rect 6553600 8192000 6553600 3276800,
       testCase "root ADR 0527 I2: fill-proportionally of a wide image in a square meets its height, and the sides stick out" $
         fitImageRect FitFillProportionally AnchorCenter (Rect 0 0 6553600 6553600) (13107200, 6553600) @?= Rect (-3276800) 0 13107200 6553600,
-      testCase "root ADR 0527 I1: none with an image as large as its frame lays it on the bounds" $
+      testCase "root ADR 0729 I1: none with an image as large as its frame lays it on the bounds" $
         fitImageRect FitNone AnchorBottomRight (Rect 100 200 6553600 6553600) (6553600, 6553600) @?= Rect 100 200 6553600 6553600,
       testCase "root ADR 0527: the edges of the rectangle are rounded half to even" $ do
         fitImageRect FitCenter AnchorCenter (Rect 0 0 3 3) (2, 2) @?= Rect 0 0 2 2
         fitImageRect FitCenter AnchorCenter (Rect 0 0 5 5) (2, 2) @?= Rect 2 2 2 2,
       testCase "root ADR 0527 I8: a PNG of 720 by 720 pixels without a resolution is put at 72 ppi, 10in square" $ do
-        r <- layoutMini (horizontalStyle <> photoFrame "") "@frame photo\n  @figure photo.png alt=写真\n\n本文。\n" [("photo.png", greyPng 720 720 Nothing)]
+        r <- layoutMini (horizontalStyle <> photoFrame "fit-anchor = \"top-left\"\n") "@frame photo\n  @figure photo.png alt=写真\n\n本文。\n" [("photo.png", greyPng 720 720 Nothing)]
         case r of
           Right (geom, pl) -> do
             let top = snd (pgPageSize geom) - toSp Pt 20

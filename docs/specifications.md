@@ -10323,8 +10323,8 @@ G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位�
 | `"center"` | 内容を中央に揃える | 100% |
 
 画像を置く位置は、基準点で決める。
-`fit-anchor` は基準点を `"top-left"`、`"top"`、`"top-right"`、`"left"`、`"center"`（既定）、`"right"`、`"bottom-left"`、`"bottom"`、`"bottom-right"` から選び、画像のその点を外接矩形の同じ点に合わせる。
-ただし、`"none"` は `fit-anchor` によらず左上を、`"center"` は中心をそろえる。
+`fit-anchor` は基準点を `"top-left"`、`"top"`、`"top-right"`、`"left"`、`"center"`（既定）、`"right"`、`"bottom-left"`、`"bottom"`、`"bottom-right"` から選び、画像のその点を外接矩形の同じ点に合わせる（`"none"` も `fit-anchor` に従う、[root ADR 0729](adr/0729-align-fit-none-with-fit-anchor.md)）。
+ただし、`"center"` は `fit-anchor` によらず中心をそろえる。
 `"fit-content"` は外接矩形と同じ大きさなので、基準点によらず同じ位置になる。
 `fit` と `fit-anchor` の誤った値は G03006 とする。
 
