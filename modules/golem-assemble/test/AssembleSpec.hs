@@ -82,7 +82,7 @@ tests =
             (book, ds) = assemble cfg noEval docs
             nums = map (hiNumberText . snd) (Map.toAscList (bookHeadings book))
         ds @?= []
-        nums @?= [Just "第一章", Just "1.1", Just "第二章", Just "2.1", Just "2.2", Just "2.2.1", Nothing, Just "2.1", Just "2.1.1", Nothing, Just "2.1.1", Just "第三章"],
+        nums @?= [Just "第一章", Just "1.1", Just "第二章", Just "2.1", Just "2.2", Just "2.2.1", Nothing, Nothing, Nothing, Nothing, Nothing, Just "第三章"],
       sixLevelTests,
       testCase "labels: cross-file references, duplicates, missing" $ do
         let docs =
@@ -780,5 +780,80 @@ unwritableTests =
         let resolvedRefs = [t | Block _ _ _ (Paragraph _ xs) <- concatMap docBlocks (bookDocs book2), Resolved _ _ _ [Text _ t] <- xs]
         resolvedRefs @?= ["A", "1.1", "1.1", "定理"]
         let (_, dsBad) = assemble cfg {acTheorems = thms} noEval [Document (FileId 1) [remB, Block (sp 1 40) Nothing Nothing (Paragraph Nothing [Ref (sp 1 40) RefNumber "rem"])]]
-        map diagCode dsBad @?= [DiagnosticCode "G04005"]
+        map diagCode dsBad @?= [DiagnosticCode "G04005"],
+      testCase "root ADR 0648 I1: headings deeper than a @nonumber heading have no number unless given @number" $ do
+        let preface =
+              [ heading 1 0 1 noHeadingAttrs {haNoNumber = True} Nothing "まえがき",
+                heading 1 1 2 noHeadingAttrs Nothing "節"
+              ]
+            (book1, ds1) = assemble cfg noEval [Document (FileId 1) preface]
+        ds1 @?= []
+        map (hiNumberText . snd) (Map.toAscList (bookHeadings book1)) @?= [Nothing, Nothing]
+        let appendix =
+              [ heading 1 0 1 noHeadingAttrs Nothing "一章",
+                heading 1 1 1 noHeadingAttrs Nothing "二章",
+                heading 1 2 1 noHeadingAttrs {haNoNumber = True} Nothing "付録",
+                heading 1 3 2 noHeadingAttrs Nothing "付録節",
+                heading 1 4 3 noHeadingAttrs Nothing "付録項",
+                heading 1 5 2 noHeadingAttrs {haNumber = Just 5} Nothing "明示節",
+                heading 1 6 2 noHeadingAttrs Nothing "後続節",
+                heading 1 7 2 noHeadingAttrs {haNumber = Just 1} Nothing "一節"
+              ]
+            (book2, ds2) = assemble cfg noEval [Document (FileId 1) appendix]
+        ds2 @?= []
+        map (hiNumberText . snd) (Map.toAscList (bookHeadings book2))
+          @?= [Just "第一章", Just "第二章", Nothing, Nothing, Nothing, Just "2.5", Nothing, Just "2.1"]
+        let subSection =
+              [ heading 1 0 1 noHeadingAttrs Nothing "一章",
+                heading 1 1 2 noHeadingAttrs {haNoNumber = True} Nothing "無番号節",
+                heading 1 2 3 noHeadingAttrs Nothing "項",
+                heading 1 3 2 noHeadingAttrs Nothing "次の節"
+              ]
+            (book3, ds3) = assemble cfg noEval [Document (FileId 1) subSection]
+        ds3 @?= []
+        map (hiNumberText . snd) (Map.toAscList (bookHeadings book3))
+          @?= [Just "第一章", Nothing, Nothing, Just "1.1"]
+        let refDocs =
+              [ Document
+                  (FileId 1)
+                  [ heading 1 0 1 noHeadingAttrs {haNoNumber = True} Nothing "付録",
+                    heading 1 1 2 noHeadingAttrs Nothing "付録節",
+                    (let Block s _ l b = heading 1 2 2 noHeadingAttrs Nothing "ラベル節" in Block s (Just "app-sec") l b),
+                    para 1 3 [Ref (sp 1 4) RefNumber "app-sec"]
+                  ]
+              ]
+            (_, dsRef) = assemble cfg noEval refDocs
+        map diagCode dsRef @?= [DiagnosticCode "G04005"],
+      testCase "root ADR 0648 I2: a book without @nonumber keeps its heading numbers" $ do
+        let docs =
+              [ Document
+                  (FileId 1)
+                  [ heading 1 0 1 noHeadingAttrs Nothing "一章",
+                    heading 1 1 2 noHeadingAttrs Nothing "節",
+                    heading 1 2 3 noHeadingAttrs Nothing "項",
+                    heading 1 3 1 noHeadingAttrs Nothing "二章",
+                    heading 1 4 2 noHeadingAttrs Nothing "節"
+                  ]
+              ]
+            (book, ds) = assemble cfg noEval docs
+        ds @?= []
+        map (hiNumberText . snd) (Map.toAscList (bookHeadings book))
+          @?= [Just "第一章", Just "1.1", Just "1.1.1", Just "第二章", Just "2.1"],
+      testCase "root ADR 0648 I3: headings outside a @nonumber scope ignore the headings inside it" $ do
+        let docs =
+              [ Document
+                  (FileId 1)
+                  [ heading 1 0 1 noHeadingAttrs Nothing "一章",
+                    heading 1 1 1 noHeadingAttrs Nothing "二章",
+                    heading 1 2 1 noHeadingAttrs {haNoNumber = True} Nothing "付録",
+                    heading 1 3 2 noHeadingAttrs Nothing "付録節",
+                    heading 1 4 3 noHeadingAttrs Nothing "付録項",
+                    heading 1 5 1 noHeadingAttrs Nothing "三章",
+                    heading 1 6 2 noHeadingAttrs Nothing "節"
+                  ]
+              ]
+            (book, ds) = assemble cfg noEval docs
+        ds @?= []
+        map (hiNumberText . snd) (Map.toAscList (bookHeadings book))
+          @?= [Just "第一章", Just "第二章", Nothing, Nothing, Nothing, Just "第三章", Just "3.1"]
     ]
